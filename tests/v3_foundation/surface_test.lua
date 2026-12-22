@@ -2,7 +2,7 @@
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
-local KINDS = { "plain", "raised", "alert", "warn", "gold", "vig", "founder", "sheet", "float" }
+local KINDS = { "plain", "picked", "field", "typing", "raised", "alert", "warn", "gold", "vig", "founder", "sheet", "float" }
 
 local function world(art)
 	local w = T.newWorld()
@@ -15,7 +15,15 @@ local function world(art)
 	return w, c.W, c.W.Theme, host, c.env
 end
 local function word(r, g, b, a) return ("%.3f %.3f %.3f %.3f"):format(r, g, b, a or 1) end
-local function drawn(s) return word((s.parts.M or s.parts.TL):GetVertexColor()) end
+-- (a gradient: the colour at one end of it, where the picture itself is white)
+local function atEnd(t, n)
+	local g = T.H.state[t].gradient
+	if not g then return word(t:GetVertexColor()) end
+	eq(word(t:GetVertexColor()), word(1, 1, 1, 1), "nothing lies in the gradient")
+	return word(g[n].r, g[n].g, g[n].b, g[n].a)
+end
+local function drawn(s) return s.foot and atEnd(s.parts.TL, 3) or word((s.parts.M or s.parts.TL):GetVertexColor()) end
+local function drawnFoot(s) return atEnd(s.parts.BR, 2) end
 local function corner(s) return s.parts.TL:GetWidth() end
 local function shown(s)
 	for _, t in pairs(s.parts) do if t:IsShown() then return true end end
@@ -27,6 +35,8 @@ test("v3 surface: a card of a kind has that kind's colour, corner, line and shad
 	for _, kind in ipairs(KINDS) do
 		local card = Th.Card(host, 300, 120, { kind = kind, radius = 3, border = "teal", colour = "gold", shadow = true })
 		eq(drawn(card.bg), word(Th.RGB(Th.Look(kind .. ".fill"), Th.Look(kind .. ".alpha"))), kind .. ": the fill")
+		local low = Th.Look(kind .. ".low")
+		if low then eq(drawnFoot(card.bg), word(Th.RGB(low, Th.Look(kind .. ".alpha"))), kind .. ": the fill at its foot") end
 		eq(corner(card.bg), Th.Look(kind .. ".radius"), kind .. ": the corner") eq(corner(card.border), corner(card.bg), kind .. ": its line fits it")
 		eq(card.border.colour, Th.Look(kind .. ".border"), kind .. ": the line's colour") eq(shown(card.border), true, kind .. ": it shows")
 		eq(card.surface.shadow ~= nil, Th.Look(kind .. ".shadow") > 0, kind .. ": a shadow only where the look has one")
@@ -215,7 +225,7 @@ test("v3 surface: no new picture is drawn before the restart that brings it; the
 	eq(Th.HasArt(), true, "after the restart")
 	local card = Th.Card(host, 300, 120, { kind = "warn" })
 	v3, old = pictures(card)
-	ok(v3 >= 17, "the new ones draw it: " .. v3) eq(old, 0, "and nothing else")
+	eq(v3, 15, "the new ones draw it: a fill of seven, a line of eight") eq(old, 0, "and nothing else")
 	local k = Th.PixelScale(card)
 	local px = corner(card.bg) * k
 	ok(math.abs(px - math.floor(px + 0.5)) < 0.001, "the corner is whole pixels: " .. px)
@@ -232,12 +242,13 @@ test("v3 surface: no new picture is drawn before the restart that brings it; the
 	card:SetHeight(20)
 	ok(corner(card.bg) <= 10, "a low card is round")
 	eq(card.border.parts.M, nil, "a line has no middle")
-	local thick = card.border.parts.T:GetHeight() * k
-	ok(math.abs(thick - math.floor(thick + 0.5)) < 0.001 and thick >= 1, "a line is whole pixels thick: " .. thick)
-	-- this file may be there before the pictures are: until then only the drawing is tested, not that the files exist
-	local there = io.open("Wuber/Media/v3/corner.tga", "rb")
-	if there then there:close() else
-		for path in pairs(w.missingFiles) do if path:find("\\v3\\", 1, true) then w.missingFiles[path] = nil end end
-	end
+	-- the line's thickness is in the picture: whole pixels, shown one for one (v3_foundation/border_test.lua: at every scale and place)
+	card:SetPoint("CENTER")
+	local top, n = card.border.parts.T, corner(card.border) * k
+	local e, c = Th.SheetAt("edge" .. math.max(1, math.floor(k + 0.5)), n), { top:GetTexCoord() }
+	ok(tostring(top:GetTextureFilePath()):find("\\v3\\edge", 1, true), "a line of the sheet with lines")
+	local tall = top:GetHeight() * k -- (corners that nearly meet: the upper ones go on for what is left, less than two pixels)
+	ok(math.abs(tall - card.border.parts.TL:GetHeight() * k) < 0.001 and tall > e.n - 0.001 and tall < e.n + 2, "as tall as its corner: " .. tall)
+	ok(math.abs(c[3] - e.y / 1024) < 0.0001 and math.abs(c[4] - (e.y + tall) / 1024) < 0.0001, "one for one, the whole pixels thick line of this screen's scale")
 	T.clean(w)
 end)

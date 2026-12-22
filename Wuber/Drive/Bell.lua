@@ -376,11 +376,6 @@ end)
 -- a tipped ride that keeps the tier (the progress line), a SUPERNOVA burn-out (bars never fade below it). No toast, no
 -- sound, no warning colour, and never rung to the alert character (its banner plays the alert sound). Nothing while
 -- "Show my GLOW UP" is off. DR.GlowBellLine(tier, wasTier, why) -> the line or nil (a tier-up is the moment's).
-local function glowName(tier)
-	local name = type(DR.GlowName) == "function" and W.Str((call(DR.GlowName, tier))) or nil
-	name = name or (W.GLOW and W.GLOW.NAMES and W.GLOW.NAMES[tier])
-	return name and W.L[name] or nil
-end
 function DR.GlowBellLine(tier, wasTier, why)
 	if type(W.db) ~= "table" or W.db.glowMine == false then return nil end
 	tier, wasTier = tonumber(tier) or 0, tonumber(wasTier) or 0

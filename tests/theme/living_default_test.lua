@@ -123,7 +123,8 @@ test("living default: a player who never opens the skin setting sees exactly wha
 		eq(Th.activeTheme, case.theme, case.name .. ": active look after 60 s")
 		eq(W.db.theme, case.theme, case.name .. ": saved look")
 		for k, v in pairs(Th.THEMES[case.theme].c) do
-			same(Th.C[k], v, case.name .. ": T.C." .. tostring(k))
+			-- (3.0.0) on the glass the grey words are lighter, so that they read there (tests/v3_foundation/glass_table_test.lua)
+			if k ~= "muted" or not Th.GlassWindow() then same(Th.C[k], v, case.name .. ": T.C." .. tostring(k)) end
 		end
 		local M, P = W.FX.Motion.Stats(), W.FX.Particles.Stats()
 		eq(M.registered, 0, case.name .. ": no motion registered")

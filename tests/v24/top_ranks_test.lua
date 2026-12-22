@@ -492,9 +492,9 @@ test("v292 top ranks: Map pin, Driver Console, Trophy Shelf, all 11 DRIVE_RANK p
 	eq(byId.title8.earned, true, "Free Mints earned at 5,000")
 	eq(byId.title8.name.wuberColor, "white", "earned non-gold tier (rung 8) stays white on Trophy Shelf")
 	eq(byId.title9.earned, true, "Knows a Shortcut earned at 5,000")
-	eq(byId.title9.name.wuberColor, "gold", "earned gold tier (rung 9) is gold on Trophy Shelf")
+	eq(byId.title9.name.wuberColor, "fare", "earned gold tier (rung 9) is gold on Trophy Shelf")
 	eq(byId.title16.earned, false, "Literally Uber not earned at 5,000")
-	eq(byId.title16.name.wuberColor, "muted", "unearned top tier stays muted on Trophy Shelf")
+	eq(byId.title16.name.wuberColor, "quiet", "unearned top tier stays quiet on Trophy Shelf")
 	ok(texName(byId.title6.tile):lower():find("title_emblems_top", 1, true), "Shelf rung 6 uses title_emblems_top")
 	ok(texName(byId.title16.tile):lower():find("title_emblems_top", 1, true), "Shelf rung 16 uses title_emblems_top")
 

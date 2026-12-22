@@ -6,7 +6,7 @@
 -- Internals: onRide (rideMoved, rideToast), buildOffer, buildOfferCard, wireOffer, rankHeld, wireRank, buildRankCard
 -- Uses: UI.Kit, UI.Rider.Ride
 -- Later: UI.Share, UI.WhatsNew (PlaceBeside), UI.Tips (NoteTabAsked)
--- Events: listens login, RIDE, MILESTONE, FAV_ONLINE, WATCH_HIT, RAINCHECK, DRIVE_RANK, DRIVE_PAID, DRIVE, On PLAYER_REGEN_DISABLED, On PLAYER_REGEN_ENABLED; fires (none);
+-- Events: listens login, RIDE, MILESTONE, FAV_ONLINE, WATCH_HIT, RAINCHECK, DRIVE_NEWS, DRIVE, On PLAYER_REGEN_DISABLED, On PLAYER_REGEN_ENABLED; fires (none);
 --   gives Mod.popCount()
 --   (the accessor UI.Window reads pops through), Mod.WhyMilestone() (/wuber why: a held card's reason)
 -- Standalone: no
@@ -662,10 +662,17 @@ end)
 ---------------------------------------------------------------------------
 
 local RANK_SHEET_H = 176
-local CLAIM_AT = 420
 local CLAIM_SHEET_H = 160
 local CLAIM_OPEN_H = 228
-local rankCard, claimCard, lastRank
+local rankCard, claimCard
+
+-- the driver's news is the engine's (Drive.Rank, looked up at call time: it loads later); each card keeps the piece it shows (f.news)
+local function news(name, ...)
+	local DR = W.Drive
+	local fn = type(DR) == "table" and DR[name] or nil
+	if type(fn) ~= "function" then return nil end
+	return fn(...)
+end
 
 local function rankHeld()
 	local why = heldFor("rank")
@@ -687,21 +694,12 @@ local function myShortName()
 end
 
 local function rankBragLine(f)
-	if f.firstFare then
-		local copper = N(f.firstFareCopper) or 0
-		if copper <= 0 then return nil end
-		local ch = W.Char()
-		if type(ch) == "table" and ch.firstFareBrag then return nil end
-		return "[Wuber] " .. myShortName() .. " just took their first Wuber fare (" .. money(copper) .. ")."
+	local x = f.news
+	if not x or not news("NewsToShare", x) then return nil end
+	if x.kind == "firstFare" then
+		return "[Wuber] " .. myShortName() .. " just took their first Wuber fare (" .. money(x.copper) .. ")."
 	end
-	local rung = N(f.rung)
-	local n = N(f.rankN)
-	local title = S(f.rankTitle)
-	if not rung or not n or not title then return nil end
-	local ch = W.Char()
-	local r = type(ch) == "table" and type(ch.rank) == "table" and ch.rank or nil
-	local brag = r and N(r.bragRung) or 0
-	if brag >= rung then return nil end
+	local n, title = x.n, x.title or "New title"
 	local who = myShortName()
 	-- a run of four digits is refused by the line checks (a phone-number look), so 1000 is written 1,000
 	n = tostring(n):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
@@ -760,19 +758,7 @@ local function wireRank(f)
 			label = W.L["Tell the guild"],
 			guild = true,
 			onShared = function()
-				if f.firstFare then
-					local ch = W.Char()
-					if type(ch) == "table" then ch.firstFareBrag = true end
-				else
-					local rung = N(f.rung)
-					if rung then
-						local ch = W.Char()
-						if type(ch) == "table" then
-							if type(ch.rank) ~= "table" then ch.rank = { n = N(f.rankN) or 0, seen = {} } end
-							ch.rank.bragRung = rung
-						end
-					end
-				end
+				news("NewsShared", f.news)
 				p:Hide()
 				f:Close()
 			end,
@@ -819,56 +805,30 @@ local function watchRank(token)
 	W.After(1, function() watchRank(token) end)
 end
 
+-- held back now: asked again in a second, from the top of the chain
+local function rankAgain()
+	if ui.rankWait then return end
+	ui.rankWait = true
+	W.After(1, function()
+		ui.rankWait = false
+		UI.RankCard()
+	end)
+end
+
 -- Shows the waiting new-title card if a rung >= 2 hasn't been seen yet, or the first-fare card.
 function UI.RankCard()
-	local ch = W.Char()
-	local r = type(ch) == "table" and type(ch.rank) == "table" and ch.rank or nil
-	local rung = r and N(r.cardRung)
-	if not rung or rung < 2 then return UI.FirstFareCard() end
-	rung = math.floor(rung)
-	local seen = N(r.cardSeen) or 0
-	if seen >= rung then return UI.FirstFareCard() end
+	local x = news("TitleNews")
+	if not x then return UI.FirstFareCard() end
 	if claimCard and claimCard:IsShown() then
-		ch.pioneerClaimSeen = nil
+		news("NewsUnseen", claimCard.news)
 		claimCard:Close(true)
 	end
-	if rankHeld() then
-		if not ui.rankWait then
-			ui.rankWait = true
-			W.After(1, function()
-				ui.rankWait = false
-				UI.RankCard()
-			end)
-		end
-		return nil
-	end
-	local n = N(r.n)
-	local title
-	if lastRank and lastRank.rung == rung then
-		if not n or n < (lastRank.n or 0) then n = lastRank.n end
-		title = S(lastRank.title)
-	end
-	if not title and type(W.RANKS) == "table" and type(W.RANKS[rung]) == "table" then
-		title = S(W.RANKS[rung].title)
-	end
-	if not title and n and type(W.RankOf) == "function" then
-		local _, t = call(W.RankOf, n)
-		title = S(t)
-	end
-	if not n or n < 0 then
-		n = (type(W.RANKS) == "table" and type(W.RANKS[rung]) == "table" and N(W.RANKS[rung].at)) or 0
-	end
-	n = math.floor(n)
-	title = title or "New title" -- not through W.L here: an English id, drawn through W.L below
+	if rankHeld() then rankAgain() return nil end
+	local rung, title = x.rung, x.title or "New title" -- not through W.L here: an English id, drawn through W.L below
 	rankCard = rankCard or buildRankCard()
 	ui.rankCard = rankCard -- (UI.MayOpen reads it: nothing else opens over the title card)
 	local f = rankCard
-	f.firstFare = nil
-	f.firstFareCopper = nil
-	f.rung = rung
-	f.prevSeen = N(r.cardSeen)
-	f.rankN = n
-	f.rankTitle = title
+	f.news = x
 	f:SetTitle(W.L["New title"])
 	-- (the rank title is an English id from W.RANKS, compared and posted in English: translated only where drawn)
 	local topRank = rung >= (W.TOP_RANK_RUNG or 9)
@@ -890,9 +850,9 @@ function UI.RankCard()
 		end
 	end
 	f.head:SetText(W.L[title])
-	f.sub:SetText(W.Lf("%s verified summons", n))
+	f.sub:SetText(W.Lf("%s verified summons", x.n))
 	T.Tip(f.pill, W.L["Tell the guild"], W.L["Posts one line in guild chat, on this click: your new title and your verified summons. Party or raid chat when you have no guild. Once for each title."])
-	r.cardSeen = rung
+	news("NewsSeen", x)
 	local Sh = UI.Share
 	if type(Sh) == "table" and type(Sh.Sync) == "function" then call(Sh.Sync) end
 	placeRank(f)
@@ -907,51 +867,24 @@ end
 -- Shows the waiting first-fare card once per character (never for a driver who already has a title),
 -- or the Pioneer Driver claim card when nothing else is waiting.
 function UI.FirstFareCard()
-	local ch = W.Char()
-	local ff = type(ch) == "table" and type(ch.firstFare) == "table" and ch.firstFare or nil
-	if not ff or ch.firstFareSeen then return UI.PioneerClaimCard() end
-	local DR = W.Drive
-	local info = type(DR) == "table" and type(DR.RankInfo) == "function" and DR.RankInfo() or nil
-	local rung = info and N(info.rung) or 1
-	if rung >= 2 then
-		ch.firstFareSeen = true
-		return UI.PioneerClaimCard()
-	end
-	if rankHeld() then
-		if not ui.rankWait then
-			ui.rankWait = true
-			W.After(1, function()
-				ui.rankWait = false
-				UI.RankCard()
-			end)
-		end
-		return nil
-	end
-	local n = math.max(0, math.floor((info and N(info.n)) or 0))
-	local title = (info and S(info.title)) or "Learner"
-	local nextRung = type(W.RANKS) == "table" and W.RANKS[rung + 1] or nil
-	local nextAt = (info and N(info.nextAt)) or (nextRung and N(nextRung.at)) or 10
-	local nextTitle = (nextRung and S(nextRung.title)) or "Cabbie"
-	local who = S(ff.who) and W.ShowName(S(ff.who), "rider") or "Rider"
-	local copper = N(ff.copper) or 0
+	local x = news("FirstFareNews")
+	if not x then return UI.PioneerClaimCard() end
+	if rankHeld() then rankAgain() return nil end
+	local who = x.who and W.ShowName(x.who, "rider") or "Rider"
 	rankCard = rankCard or buildRankCard()
 	ui.rankCard = rankCard
 	local f = rankCard
-	f.firstFare = true
-	f.firstFareCopper = copper
-	f.rung = nil
-	f.rankN = nil
-	f.rankTitle = nil
+	f.news = x
 	f:SetTitle(W.L["First fare!"])
 	f.head:SetTextColor(T.RGB("white"))
 	if f.emblem then
 		f.emblem:Hide()
 		f.head:SetPoint("TOPRIGHT", f.body, "TOPRIGHT", -16, -4)
 	end
-	f.head:SetText(W.Lf("%s from %s", money(copper), who))
-	f.sub:SetText(W.Lf("%s \194\183 %s of %s to %s", W.L[title], n, math.floor(nextAt), W.L[nextTitle]))
+	f.head:SetText(W.Lf("%s from %s", money(x.copper), who))
+	f.sub:SetText(W.Lf("%s \194\183 %s of %s to %s", W.L[x.title], x.n, x.nextAt, W.L[x.nextTitle]))
 	T.Tip(f.pill, W.L["Tell the guild"], W.L["Posts one line in guild chat, on this click: your first Wuber fare. Party or raid chat when you have no guild. Once per character."])
-	ch.firstFareSeen = true
+	news("NewsSeen", x)
 	local Sh = UI.Share
 	if type(Sh) == "table" and type(Sh.Sync) == "function" then call(Sh.Sync) end
 	placeRank(f)
@@ -1004,8 +937,12 @@ local function buildClaimCard()
 	f.note:SetPoint("TOPRIGHT", f.when, "BOTTOMRIGHT", 0, -8)
 	Try(f.note, "SetWordWrap", true)
 	f.note:Hide()
+	-- as tall as its words (two lines where they are longer), never less than it was
+	local function promptHeight(self)
+		local width = self:GetWidth() - 32
+		return math.max(CLAIM_SHEET_H, self.card.topPad + 4 + T.FitPart(self.head, width) + 6 + T.FitPart(self.sub, width) + 14 + p:GetHeight() + 14)
+	end
 	function f.showPrompt(self, count)
-		self:SetHeight(CLAIM_SHEET_H)
 		self.claimCount = count
 		self.who:Hide()
 		self.ruleset:Hide()
@@ -1017,6 +954,7 @@ local function buildClaimCard()
 		setShown(self.head, true)
 		setShown(self.sub, true)
 		setShown(self.claimBtn, true)
+		self:SetHeight(promptHeight(self))
 	end
 	function f.showDetails(self)
 		self:SetHeight(CLAIM_OPEN_H)
@@ -1032,7 +970,7 @@ local function buildClaimCard()
 		else
 			self.ruleset:SetText(W.L["Realm type: not known. Please write it in your post."])
 		end
-		local n = self.claimCount or CLAIM_AT
+		local n = self.claimCount or 0
 		self.count:SetText(W.Plural(n, "Confirmed summon: %d", "Confirmed summons: %d"))
 		self.when:SetText(today)
 		self.note:SetText(W.L["Post a picture of this card in the Wuber Discord's pioneers channel."])
@@ -1052,36 +990,17 @@ local function buildClaimCard()
 	return f
 end
 
--- Shows the Pioneer Driver claim card once per character at 420+ confirmed summons while places are left.
+-- Shows the Pioneer Driver claim card, once per character, while there is a claim (DR.ClaimNews).
 function UI.PioneerClaimCard()
-	local left = N(W.PIONEER_LEFT) or 0
-	if left <= 0 then return nil end
-	local ch = W.Char()
-	if type(ch) ~= "table" or ch.pioneerClaimSeen then return nil end
-	if type(W.IsPioneer) == "function" then
-		local me = (type(W.Me) == "function" and call(W.Me)) or W.myKey
-		if me and call(W.IsPioneer, me, "driver") == true then return nil end
-	end
-	local DR = W.Drive
-	local info = type(DR) == "table" and type(DR.RankInfo) == "function" and DR.RankInfo() or nil
-	local n = info and N(info.n)
-	if not n or n < CLAIM_AT then return nil end
-	n = math.floor(n)
-	if rankHeld() then
-		if not ui.rankWait then
-			ui.rankWait = true
-			W.After(1, function()
-				ui.rankWait = false
-				UI.RankCard()
-			end)
-		end
-		return nil
-	end
+	local x = news("ClaimNews")
+	if not x then return nil end
+	if rankHeld() then rankAgain() return nil end
 	claimCard = claimCard or buildClaimCard()
 	ui.rankCard = claimCard
-	claimCard:showPrompt(n)
-	ch.pioneerClaimSeen = true
-	placeRank(claimCard, CLAIM_SHEET_H)
+	claimCard.news = x
+	claimCard:showPrompt(x.n)
+	news("NewsSeen", x)
+	placeRank(claimCard, claimCard:GetHeight())
 	if not (claimCard.open and claimCard:IsShown()) then claimCard:Open() end
 	ui.rankWatch = (ui.rankWatch or 0) + 1
 	local token = ui.rankWatch
@@ -1092,53 +1011,14 @@ end
 -- a cinematic closes the title card: not seen (what was saved before is put back), and it comes again when UI.MayOpen says so
 W.Listen("MAYOPEN_CLOSED", function(reason)
 	if reason ~= "cinematic" then return end
-	local ch = W.Char()
-	if claimCard and claimCard:IsShown() then
-		if type(ch) == "table" then ch.pioneerClaimSeen = nil end
-		claimCard:Close(true)
-		return
-	end
-	if not (rankCard and rankCard:IsShown()) then return end
-	if rankCard.firstFare then
-		if type(ch) == "table" then ch.firstFareSeen = nil end
-		rankCard:Close(true)
-		return
-	end
-	local r = type(ch) == "table" and type(ch.rank) == "table" and ch.rank or nil
-	if r and N(r.cardSeen) == rankCard.rung then r.cardSeen = rankCard.prevSeen end
-	rankCard:Close(true)
+	local f = claimCard and claimCard:IsShown() and claimCard or rankCard and rankCard:IsShown() and rankCard or nil
+	if not f then return end
+	news("NewsUnseen", f.news)
+	f:Close(true)
 end)
 
-W.Listen("DRIVE_PAID", function(name, copper, tip, cashierKey, mine, how)
-	copper = N(copper) or 0
-	if not mine or how == "m" or copper <= 0 then return end
-	local ch = W.Char()
-	if type(ch) ~= "table" or ch.firstFareSeen or type(ch.firstFare) == "table" then return end
-	local DR = W.Drive
-	local info = type(DR) == "table" and type(DR.RankInfo) == "function" and DR.RankInfo() or nil
-	if type(info) == "table" and (N(info.rung) or 1) >= 2 then return end
-	local who = S(name)
-	ch.firstFare = { copper = copper, who = who or "Rider" }
-	UI.FirstFareCard()
-end)
-
-W.Listen("DRIVE_RANK", function(n, rung, title, rungChanged)
-	n = N(n)
-	rung = N(rung)
-	if rungChanged == true and rung and rung >= 2 then
-		rung = math.floor(rung)
-		lastRank = { n = n or 0, rung = rung, title = S(title) }
-		local ch = W.Char()
-		if type(ch) == "table" then
-			if type(ch.rank) ~= "table" then ch.rank = { n = n or 0, seen = {} } end
-			ch.rank.cardRung = rung
-		end
-		UI.RankCard()
-		return
-	end
-	if n and n >= CLAIM_AT then
-		UI.RankCard()
-	end
+W.Listen("DRIVE_NEWS", function()
+	UI.RankCard()
 end)
 
 W.Listen("DRIVE", function()

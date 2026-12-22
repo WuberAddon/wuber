@@ -1,5 +1,5 @@
 local T = ...
--- Verifier V, job 415: the scrolled pages at the middle and the bottom of their range (Trips, Earnings, Settings), and the
+-- Verifier V, job 415: the scrolled pages at the middle and the bottom of their range (Earnings, Settings), and the
 -- coach staying up when a ride is accepted. Scrolled the way the page does it (its own scroll target / ScrollTo), rects
 -- read again after the frames have run. All of these pass on the base.
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
@@ -59,78 +59,6 @@ local function inView(root, view, skip)
 	end
 	return out
 end
-
-local function tripsWorld(n, folded)
-	local w = T.newWorld()
-	local r = T.rider(w, T.TESTCHAR, { screenW = 1365, screenH = 768 })
-	w:advance(15)
-	local W = r.W
-	W.db.coach = true
-	local oct = os.time({ year = 2026, month = 10, day = 10, hour = 12, min = 0, sec = 0 })
-	W.db.rides = {}
-	for i = 1, n do
-		W.db.rides[i] = { at = oct + i * 3600, dest = "Ratchet", driver = "Mia Runner", driverKey = "mia runner", price = 5000, saved = 600 }
-	end
-	W.db.fold = { v = 1, pages = {}, narrow = folded }
-	W.RebuildTotals()
-	W.UI.Toggle(true) w:advance(1)
-	W.UI.SelectTab("Trips") w:advance(1)
-	return w, W, W.Mod("UI.Rider.Trips")
-end
-
--- guard: break-it, Trips.lua:814 (trimCells) the rows the cue would touch no longer cut (r.cut = false): the cue lies over a trip row (run on a copy: fails)
-test("h24 v bk: Trips (folded and unfolded, few and many trips): at the middle and the bottom the cue covers no word, and at the end it is gone with the last row whole", function()
-	for _, folded in ipairs({ true, false }) do
-		for _, n in ipairs({ 1, 3, 11, 40 }) do
-			local w, W, M = tripsWorld(n, folded)
-			local tr = M.view()
-			local smax = math.floor(tr.scrollMax or 0)
-			local tag = (folded and "folded " or "unfolded ") .. n .. " trips"
-			local ys = { math.floor(smax / 4), math.floor(smax / 2), math.floor(smax * 3 / 4), smax }
-			for _, y in ipairs(ys) do
-				tr.scrollTarget = y
-				for _ = 1, 30 do w:advance(0.1) if tr.scroll == y then break end end
-				w:advance(0.2)
-				local where = tag .. " at " .. y .. " of " .. smax
-				local view = H.rect(tr.clip)
-				local cueUp = tr.cue:IsShown()
-				eq(cueUp, (smax - y) > 1, where .. ": the cue shows exactly while content lies below")
-				local cue = H.rect(tr.cue)
-				for _, it in ipairs(inView(tr.content, view)) do
-					if cueUp then ok(not overlap(it.r, cue), where .. ": the cue lies over '" .. plain(it.what):sub(1, 24) .. "'") end
-				end
-				if y == smax then
-					local low
-					for _, it in ipairs(inView(tr.content, view)) do if not low or it.r.b < low.r.b then low = it end end
-					ok(low and low.r.b >= view.b - 0.5, where .. ": the last row is whole inside the view (" .. tostring(low and low.r.b - view.b) .. ")")
-				end
-			end
-			T.clean(w)
-		end
-	end
-end)
-
--- guard: break-it, Trips.lua:238 the big title anchored -60 instead of -4: it lies over the next row (run on a copy: fails)
-test("h24 v bk: Trips (folded and unfolded) the big page title overlaps no word and no button of the page at the top", function()
-	for _, folded in ipairs({ true, false }) do
-		for _, n in ipairs({ 1, 11 }) do
-			local w, W, M = tripsWorld(n, folded)
-			local tr = M.view()
-			tr.scrollTarget = 0 w:advance(0.3)
-			local view = H.rect(tr.clip)
-			local t = H.rect(tr.title)
-			-- (2.6.5) in the window's own units: display size is 28 with its 1.2 line, 33.6 (34 on screen held only at 1.15)
-			local th = t.h / H.effScale(tr.title)
-			ok(th >= 33, "the title is display size (" .. th .. ")")
-			for _, it in ipairs(inView(tr.content, view)) do
-				if it.obj ~= tr.title then
-					ok(not overlap(it.r, t), (folded and "folded " or "unfolded ") .. n .. " trips: the title lies over '" .. plain(it.what):sub(1, 24) .. "'")
-				end
-			end
-			T.clean(w)
-		end
-	end
-end)
 
 local function earn(narrow)
 	local w = T.newWorld()

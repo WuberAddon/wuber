@@ -895,3 +895,48 @@ test("v3 layout: T.Flow is what it was before T.Column: no part of a column, and
 	eq((flow:Layout(300)), 50, "which follows its own options")
 	T.clean(w)
 end)
+
+test("v3 layout: a page that is too tall says 'Scroll for more' in a strip of its own, until its end is in sight", function()
+	local w, c, Th, page = world(360, 300)
+	local col = Th.Column(page, { scroll = true, foot = true, cue = true })
+	local parts = {}
+	for i = 1, 8 do parts[i] = col:Add(box(c, 10, 60)) end
+	local go = col:Foot(box(c, 10, 46))
+	col:Layout(360) w:advance(0.5)
+	local cue = col.cueLabel
+	ok(cue and cue:IsVisible() and cue:GetText() == c.W.L["Scroll for more"], "there is more: it says so")
+	local r, v, f = H.rect(cue), H.rect(col.scroll), H.rect(go)
+	ok(r.b + r.h <= v.b + 0.5, "under the body, over nothing in it") ok(r.b >= f.b + f.h - 0.5, "and over the button")
+	col.scroll:ScrollTo(col.scroll.max / 2, true) w:advance(0.5)
+	ok(cue:IsVisible(), "half way: still")
+	local height = col.scroll:GetHeight()
+	col.scroll:ScrollTo(col.scroll.max, true) w:advance(0.5)
+	ok(not cue:IsVisible(), "at the end: gone") eq(col.scroll:GetHeight(), height, "and nothing jumped")
+	col.scroll:ScrollTo(0, true) w:advance(0.5)
+	ok(cue:IsVisible(), "back up: again")
+	col.cue = "Scroll for your trips"
+	parts[1]:SetHeight(61) col:Layout(360)
+	eq(cue:GetText(), "Scroll for your trips", "a page's own words")
+	for i = 3, 8 do parts[i]:Hide() end
+	col:Layout(360) w:advance(0.5)
+	ok(not cue:IsVisible(), "all of it fits: gone") ok(col.scroll:GetHeight() > height, "with its strip")
+	local plain = Th.Column(box(c, 360, 300), { scroll = true })
+	for i = 1, 8 do plain:Add(box(c, 10, 60)) end
+	plain:Layout(360)
+	eq(plain.cueLabel, nil, "only for a page that asks for it")
+	eq(c.W.lastError, nil)
+	T.clean(w)
+end)
+
+test("v3 layout: the last words of a scrolling body have room for the tails of their letters, and the foot stands where it stood", function()
+	local w, c, Th, page = world(360, 300)
+	local col = Th.Column(page, { scroll = true, foot = true })
+	local words = Th.Text(col.body, "body", "white", "LEFT") words:SetText("Any questions? Say why.")
+	col:Add(words)
+	local go = col:Foot(box(c, 10, 46))
+	col:Layout(360) w:advance(0.2)
+	local fs, body = H.rect(words), H.rect(col.scroll.content or col.body)
+	ok(fs.b + fs.h - Th.TextHeight(words) - body.b >= 3.9, "4 units under the words, are " .. (fs.b + fs.h - Th.TextHeight(words) - body.b))
+	eq(bottomOf(page, go), 18, "the foot is pinned as ever")
+	T.clean(w)
+end)

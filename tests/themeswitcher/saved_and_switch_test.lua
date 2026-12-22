@@ -45,6 +45,7 @@ end)
 test("themeswitcher: live switching recolours existing widgets and backdrops without /reload", function()
 	local w = T.newWorld()
 	local c = T.rider(w, T.ANA)
+	c.W.Theme.PICTURES = nil -- the 2.9 handset (a /reload straight after the update); the glass: tests/v3_shell
 	T.settle(w)
 	local Th = c.W.Theme
 	local env = c.env

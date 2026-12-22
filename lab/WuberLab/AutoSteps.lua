@@ -546,7 +546,7 @@ screen({ id = "a_checkgame_driver", side = "settings", ready = readyOf("wuber_te
 ---------------------------------------------------------------------------
 
 -- (AUD-153) Trips: a long Spent amount is whole, in the chips' own letter size
-screen({ id = "a_trips_spent", side = "rider", title = "Trips: the Spent chip with a long amount (12g 34s 50c)",
+screen({ id = "a_trips_spent", side = "rider", title = "Trips: what you spent, a long amount (12g 34s 50c)",
 	covers = { folded = { verify = { "AUD-153" } } },
 	run = function(W)
 		local r = L.PhotoTrips(W)
@@ -564,23 +564,31 @@ screen({ id = "a_trips_spent", side = "rider", title = "Trips: the Spent chip wi
 	end,
 	verify = function(W)
 		local d = data().spent
-		local S = X.scan(W)
-		local chip = X.find(S, "Spent %d+g %d+s %d+c")
-		local other = X.find(S, "^Go%-to") or X.find(S, "streak")
-		local size, size2
-		if chip and fn(chip.obj, "GetFont") then size = num(select(2, chip.obj:GetFont())) end
-		if other and fn(other.obj, "GetFont") then size2 = num(select(2, other.obj:GetFont())) end
-		local isCut = chip and fn(chip.obj, "IsTruncated") and chip.obj:IsTruncated() == true
+		-- (3.0.0) each habit is a column: its value over what it is. The sum is rounded there and whole in the tooltip.
+		local tr = type(W.UI) == "table" and W.UI.trips
+		local spent, other
+		for _, h in ipairs(type(tr) == "table" and type(tr.habits) == "table" and tr.habits or {}) do
+			if h.habit == "spent" then spent = h elseif h:IsVisible() then other = other or h end
+		end
+		local shown = spent and spent:IsVisible() and X.plain(spent.value:GetText() or "") or nil
+		local tip = shown and type(spent.wuberShown) == "table" and X.plain(tostring(spent.wuberShown.tip)) or ""
+		local size, size2, isCut
+		if shown then
+			size, isCut = num(select(2, spent.value:GetFont())), spent.value:IsTruncated() == true or spent.label:IsTruncated() == true
+			if other then size2 = num(select(2, other.value:GetFont())) end
+		end
 		-- the demo rides as they were
 		if d then
 			d.ride.price = d.price
 			if fn(W, "RebuildTotals") then pcall(W.RebuildTotals) end
 			data().spent = nil
 		end
-		if not chip then return "look", 'no "Spent 12g 34s 50c" chip on Trips' end
-		if isCut then return "look", 'the chip is cut: "' .. chip.text .. '"' end
-		if size and size2 and size < size2 - 0.01 then return "look", ("the chip's letters are smaller (%.1f) than the other chips' (%.1f)"):format(size, size2) end
-		return "pass", '"' .. chip.text .. '" whole' .. ((size and size2) and ", the same letter size as the other chips" or "")
+		if not shown then return "look", 'no "Spent on summons" on Trips' end
+		if isCut then return "look", 'it is cut: "' .. shown .. '"' end
+		if not shown:find("12g 35s", 1, true) then return "look", 'it says "' .. shown .. '", not 12g 35s' end
+		if not tip:find("12g 34s 50c", 1, true) then return "look", 'its tooltip says "' .. tip .. '", not 12g 34s 50c' end
+		if size and size2 and size < size2 - 0.01 then return "look", ("its letters are smaller (%.1f) than the other habits' (%.1f)"):format(size, size2) end
+		return "pass", '"' .. shown .. '" whole, 12g 34s 50c in its tooltip' .. ((size and size2) and ", the same letter size as the other habits" or "")
 	end })
 
 

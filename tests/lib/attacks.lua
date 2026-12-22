@@ -103,6 +103,7 @@ return function(T)
 			for _, for_ in ipairs(entry.proves) do
 				if for_ == id then
 					T.test("proof " .. id .. " <- " .. entry.name, function()
+						T.checked() -- (what comes of the changed body is the check: its promise may break before the body's first ok or eq)
 						local won, err, words = runChanged(entry, body)
 						if entry.fix then
 							if not won then error("the fix does not turn this known red green: " .. tostring(err), 0) end

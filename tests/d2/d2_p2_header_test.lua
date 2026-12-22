@@ -1,6 +1,6 @@
 -- Design round 2, group P2: the header zone carries the page's own first thing. On the Drive console the Sell summons /
 -- Raid summons switch sits in the header zone, left of the window's buttons (and the page under it starts higher);
--- Trips has its title there, as Settings has. Loaded by tests/run.lua with its helper table T.
+-- Trips has its title there (version 3). Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 local Fit = dofile(T.dir .. "/lib/fit.lua")
@@ -148,7 +148,7 @@ test("d2 p2: folded console with three riders: the page visibly goes on (the Cre
 	T.clean(w)
 end)
 
-test("d2 p2: Trips has its title on the page below the header, at display size (folded and unfolded)", function()
+test("d2 p2: Trips has its title in the header row, left of the window's buttons (folded and unfolded)", function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR, { screenW = 1920, screenH = 1080 })
 	r.wide = true
@@ -171,10 +171,11 @@ test("d2 p2: Trips has its title on the page below the header, at display size (
 		ok(title, name .. ": a title 'Trips' besides the tab's word")
 		if not title then return end
 		local top = ui.win:GetTop()
-		ok(title:GetTop() <= top - UI.HEAD_ROW + Fit.SLOP, name .. ": on the page below the header buttons")
+		ok(title:GetTop() <= top and title:GetBottom() >= top - UI.HEAD_ROW - 2 - Fit.SLOP, name .. ": in the header row")
+		ok(title:GetRight() <= ui.phone.fold:GetLeft() + Fit.SLOP, name .. ": left of the window's buttons")
 		ok(title:GetLeft() >= ui.win:GetLeft() - Fit.SLOP and title:GetRight() <= ui.win:GetRight() + Fit.SLOP, name .. ": inside the window horizontally")
 		local _, px = title:GetFont()
-		eq(math.floor((px or 0) + 0.5), r.W.Theme.SIZE.display, name .. ": display size")
+		eq(math.floor((px or 0) + 0.5), r.W.Theme.SIZE.title, name .. ": title size")
 		ok(#r:findText("^Time saved$", true) > 0, name .. ": Time saved still shows")
 		local ts = r:findText("^Time saved$", true)[1]
 		ok(ts:GetTop() <= title:GetBottom() + 0.5, name .. ": Time saved sits below the title")

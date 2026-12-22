@@ -444,7 +444,10 @@ function M.decide(map, root, finer)
 	end
 	if not finer and knownLines(root) ~= map.known then return everything("a line tests/fixtures/alpha-known.txt points at changed") end
 	for _, rel in ipairs(map.miss) do if not finer and slurp(root .. "/" .. rel) then return everything("a file a test looked for in vain is there now: " .. rel) end end
-	for _, rel in ipairs(map.there) do if not finer and not slurp(root .. "/" .. rel) then return everything("a file a test found is gone: " .. rel) end end
+	for _, rel in ipairs(map.there) do
+		-- (a map made on Linux may name a folder too: there a folder opens like a file)
+		if not finer and not slurp(root .. "/" .. rel) and #listDir(root .. "/" .. rel) == 0 then return everything("a file a test found is gone: " .. rel) end
+	end
 
 	local picked, causes = {}, {}
 	local n = #map.parts

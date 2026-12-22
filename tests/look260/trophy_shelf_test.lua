@@ -200,11 +200,9 @@ test("trophy shelf 5 (probe): the trophy button on the Milestones card opens the
 	local b = tr.shelfBtn
 	ok(b ~= nil, "the button")
 	if not b then T.clean(w) return end
-	-- the card scrolled up to the top of the view (the button hides with the Milestones heading while the heading
-	-- lies in the "Scroll for more" band at the bottom, the heading's own rule)
-	tr.scrollTarget = math.max(0, math.min(tr.scrollMax or 0, (tr.gridTop or 0) - 70))
+	r:scrollIntoView(b)
 	w:advance(1)
-	ok(H.visible(b), "shown on the Milestones card (heading shown: " .. tostring(tr.mHead:IsShown()) .. ", scroll " .. tostring(tr.scroll) .. "/" .. tostring(tr.scrollMax) .. ")")
+	ok(H.visible(b), "shown beside the Milestones heading")
 	local tl, tr2, tt, tb = b.glyph:GetTexCoord()
 	local tc = r.W.Theme.ATLAS.trophy
 	ok(texName(b.glyph):find("icons", 1, true)
@@ -271,10 +269,10 @@ test("trophy shelf 6: every milestone, driver title and rider level, grouped; ea
 		local row = byId[id]
 		ok(row and not row.earned, id .. " not earned")
 		if row then
-			eq(row.name.wuberColor, "muted", id .. ": the name grey")
+			eq(row.name.wuberColor, "quiet", id .. ": the name grey")
 			ok((row.how.wuberText or "") ~= "", id .. ": a how-to line")
 			ok(H.visible(row.how) or row.how:IsShown(), id .. ": the how-to line shows")
-			if row.item.kind == "milestone" then
+			if row.item.icon then
 				local l, rr, t, b = row.tile:GetTexCoord()
 				local lc = r.W.Theme.ATLAS.ms_tile_lock
 				ok(texName(row.tile):find("icons", 1, true)

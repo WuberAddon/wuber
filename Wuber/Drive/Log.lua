@@ -14,7 +14,8 @@
 -- Uses: (none)
 -- Later: (none)
 -- Events: listens Listen DRIVE_RAID_DONE, Listen DRIVE_PAID, Listen DRIVE_STATE, Listen DRIVE_PAID,
---   Listen DRIVE_STATE, Listen DRIVE_LOG, Listen DRIVE_STATE, Listen SETTINGS, login; fires DRIVE_LOG, DRIVE_EARNINGS_RESET
+--   Listen DRIVE_STATE, Listen DRIVE_LOG, Listen DRIVE_STATE, Listen SETTINGS, login; fires DRIVE_LOG, DRIVE_EARNINGS_RESET,
+--   DRIVE_NEWS ("firstFare")
 -- Standalone: no
 -- Test: tests/drive/log_test.lua
 -- From: Drive_Log.lua 1-754 (Wuber 2.2.1)
@@ -603,6 +604,18 @@ end
 
 -- gold counted from a hand mark, per ride row, still to be covered by a later trade (HUNT-45)
 local handPaid = setmetatable({}, { __mode = "k" })
+
+-- This character's first fare: gold this window took in a trade, by a driver without a title yet. Kept for its card (DR.FirstFareNews,
+-- Drive.Rank). Before the ride is counted below: the medal of that ride waits behind the card, not in front of it.
+W.Listen("DRIVE_PAID", function(name, copper, _, _, mine, how)
+	copper = W.Num(copper) or 0
+	if not mine or how == "m" or copper <= 0 then return end
+	local ch = W.Char()
+	if type(ch) ~= "table" or ch.firstFareSeen or type(ch.firstFare) == "table" then return end
+	if type(DR.RankInfo) == "function" and (W.Num(DR.RankInfo().rung) or 1) >= 2 then return end
+	ch.firstFare = { copper = copper, who = W.Str(name) or "Rider" }
+	W.Fire("DRIVE_NEWS", "firstFare")
+end)
 
 -- DRIVE_PAID: name, copper, tip, cashierKey, mine, how ("t" traded | "m" by hand), price
 -- (A keeps DR.session; D keeps the lifetime stats and the log lines)

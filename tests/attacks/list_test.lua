@@ -17,7 +17,16 @@ local EXPECTED = {
 	{ "shown-page-price shown-page-place shown-place-price shown-place-driver shown-home-price shown-home-driver", "before after stuck drawn" },
 	{ "better-page better-place better-home", "after stuck drawn" },
 	{ "later limit", "place home" },
+	{ "came-page came-place came-home double-page double-place dearer-place dearer-home", "after stuck drawn" },
+	{ "double-home", "stuck" },
+	{ "unread-page-place unread-page-house unread-page-cover", "after stuck drawn" },
+	{ "moved-double moved-held pick-page pick-home raincheck-off raincheck-switch", "after stuck drawn" },
+	{ "first-page first-place first-home", "after drawn" },
+	{ "moved-tapped", "home" },
+	{ "drag", "page place home" },
 	{ "switch-page switch-place switch-home", "after stuck drawn" },
+	{ "shown-page-house shown-page-cover", "before after stuck drawn" },
+	{ "favourite-place favourite-home unread-page unread-place unread-home", "after stuck drawn" },
 	{ "yes-dearer", "page page-fight place next" },
 	{ "driver-fights", "asked cancelled" },
 	{ "cancel-hop cancel-ask cancel-ride cancel-yes cancel-silent cancel-invited cancel-ingroup cancel-summoning", "after stuck drawn" },
@@ -26,7 +35,10 @@ local EXPECTED = {
 		.. "words-request-ru words-moved-ru words-place-ru words-finding-ru words-ride-ru words-joined-ru words-home-ru words-tiles-ru", "stuck drawn" },
 	{ "fresh", "page place home go heard share" },
 	{ "halves", "page place home" },
-	{ "sheet", "page place cancel" },
+	{ "request-next", "page place home" },
+	{ "edge-cancel", "quiet stuck drawn" },
+	{ "sheet", "page place cancel share" },
+	{ "big-sheet big-card", "calm fight" },
 	{ "reach", "page place home cancel-finding cancel-found" },
 	{ "row", "opens ride" },
 	{ "status", "look tried" },
@@ -62,7 +74,7 @@ test("attacks list: every attack has its test, once, and no test is missing from
 		end
 	end
 	eq(next(seen), nil, "an attack that is not in EXPECTED here")
-	ok(n >= 146, "attacks: " .. n)
+	ok(n >= 180, "attacks: " .. n)
 end)
 
 test("attacks list: no safety test is put off or skipped", function()

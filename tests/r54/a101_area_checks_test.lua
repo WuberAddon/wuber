@@ -130,7 +130,7 @@ test("reply.one_driver_answers still fails when nobody answers a buyer (#101)", 
 end)
 
 test("trips.chips_only_with_data still fails when Trips shows no chips (#101)", function()
-	local addon = scratch("UI/Rider/Trips.lua", "(local out = {}%s*local favN, fav)", "local out = {} if true then return out end local favN, fav")
+	local addon = scratch("UI/Rider/Trips.lua", "(function UI%.TripsChips%(raw%)[^\n]*\n[^\n]*\n%s*local out = {})", "%1 if true then return out end")
 	local verdict, out = sweep("phone=trips_direct,saved=acct3_rider", "trips.chips_only_with_data", addon)
 	ok(verdict == "fail", "the promise fails (it said: " .. tostring(verdict) .. "): " .. out:sub(-600))
 	ok(out:find("no go-to chip", 1, true), "it says the go-to chip is missing")

@@ -68,9 +68,10 @@ end)
 
 test("gallery: a changed file leads to its declared screen", function()
 	local D = declared()
-	eq(table.concat(D.forFile("UI/Rider/Trips.lua"), ","), "trips.", "Trips.lua")
-	eq(select(2, D.forFile("UI/Rider/Trips.lua")), true, "it draws that screen and nothing else")
-	eq(#D.forFile("UI/Window.lua"), 0, "a file no declaration names")
+	eq(table.concat(D.forFile("UI/Rider/Trips.lua"), ","), "trips.,trips_shelf.", "Trips.lua: the page, and the shelf that lies on it")
+	eq(select(2, D.forFile("UI/Rider/Trips.lua")), false, "the month's recap uses it too, and has no declared screen: every other screen is drawn as well")
+	eq(table.concat(D.forFile("UI/Rider/Shelf.lua"), ","), "trips_shelf.", "Shelf.lua")
+	eq(#D.forFile("Net/Base.lua"), 0, "a file no declaration names")
 	D = declared("shared")
 	eq(table.concat(D.forFile("UI/Kit.lua"), ","), "kit.", "a shared file named by a declaration")
 	ok(not select(2, D.forFile("UI/Kit.lua")), "still draws every other screen")
@@ -121,6 +122,20 @@ local function outside(c, within)
 	for _, h in ipairs(Inside.judge(c, E.scan(c), within)) do out[#out + 1] = h.what .. ": " .. h.detail end
 	return table.concat(out, "\n")
 end
+
+-- (3.0.0) tests/gallery/scene.lua changes the fake game of the whole process. When its one keyboard held in every world, the click walk
+-- rider3 found another control name after any test that had loaded the layout check, and was red in one part of the hosted suite only.
+test("gallery scene: the one keyboard holds in a world that is drawn, and a test after it finds the fake game as it was", function()
+	for _, drawn in ipairs({ true, false }) do
+		local c, frame = screen()
+		c.world.oneKeyboard = drawn or nil
+		local one, two = frame("EditBox", nil, 10, 10, 100, 20), frame("EditBox", nil, 10, 40, 100, 20)
+		one:SetFocus()
+		two:SetFocus()
+		eq(two:HasFocus(), true, "the second box has the keyboard")
+		eq(one:HasFocus(), not drawn, "the first box, drawn " .. tostring(drawn))
+	end
+end)
 
 test("gallery outside: what stands past its card, its window or its button is told", function()
 	local c, frame, text = screen()
@@ -179,6 +194,43 @@ test("gallery outside: a window that draws nothing is no edge, what it lies on i
 	t:SetColorTexture(1, 1, 1, 0.2)
 	text(glass, 10, 95, "past the glass")
 	ok(outside(c):find("past the top edge", 1, true), "a see-through window is an edge: " .. outside(c))
+end)
+
+test("gallery outside: a card scrolled away under a window holds nothing", function()
+	local c, frame, text = screen()
+	local win = frame("Frame", nil, 100, 100, 400, 400, true)
+	local hero = frame("Frame", win, 20, 200, 200, 100, true)
+	local view = frame("Frame", win, 0, 20, 400, 170)
+	view:SetClipsChildren(true)
+	local page = frame("Frame", view, 0, 0, 400, 400)
+	local gone = frame("Frame", page, 20, 220, 190, 52, true) -- (it lies behind the button, all of it past the view's top edge)
+	local over = frame("Button", nil, 122, 340, 186, 50) -- (the big button on the hero card)
+	local fs = text(over, 10, 42, "taller than its button")
+	eq(outside(c), "", "inside the hero card")
+	view:SetClipsChildren(false)
+	ok(outside(c):find("past the top edge", 1, true), "control: the same card in sight holds it: " .. outside(c))
+	view:SetClipsChildren(true)
+	fs:SetPoint("BOTTOMLEFT", over, "BOTTOMLEFT", 10, 60)
+	ok(outside(c):find("past the top edge", 1, true), "past the hero card is told: " .. outside(c))
+	ok(hero and gone, "drawn")
+end)
+
+test("gallery outside: a window whose own card fills it is its own edge", function()
+	local c, frame, text = screen()
+	frame("Frame", nil, 100, 100, 400, 400, true)
+	local pop = frame("Frame", nil, 98, 200, 200, 100) -- (a window of its own that happens to stand 2 past the one behind it)
+	local card = frame("Frame", pop, 0, 0, 200, 100, true)
+	eq(outside(c), "", "the window behind it is not its holder")
+	local button = frame("Button", pop, 150, 10, 80, 24, true)
+	ok(outside(c):find("30 past the right edge", 1, true), "past its own card is told: " .. outside(c))
+	button:Hide()
+	text(card, 10, 95, "past its own card")
+	ok(outside(c):find("past the top edge", 1, true), "and so is a text: " .. outside(c))
+	c, frame, text = screen()
+	local peg = frame("Frame", nil, 300, 300, 1, 1) -- (a card much bigger than the bare frame it hangs on)
+	card = frame("Frame", peg, -100, -100, 200, 200, true)
+	text(card, 10, 10, "inside the card")
+	eq(outside(c), "", "the card is the edge, not the frame it hangs on")
 end)
 
 test("gallery outside: a button cut off at the side of its view, and a button with no size", function()
@@ -265,6 +317,15 @@ test("gallery scene: the drawing holds what shows, in its colours", function()
 	local runs = Scene.runs("|cffff0000red|r and plain", { "red and plain" })[1]
 	eq(runs[1].t .. "/" .. tostring(runs[1].c and runs[1].c[1]), "red/1", "the first run is red")
 	eq(runs[2].t .. "/" .. tostring(runs[2].c), " and plain/nil", "the rest has the text's own colour")
+	-- (the pictures of a run are written when its last screen is up: what a fill turns into later is not in this one)
+	local fill
+	for _, i in ipairs(scene.items) do if i.k ~= "text" then fill = i end end
+	for _, r in ipairs({ win:GetRegions() }) do if r:GetObjectType() == "Texture" then r:SetVertexColor(0.25, 0.5, 0.75, 1) end end
+	local again
+	for _, i in ipairs(Scene.take(c).items) do if i.k ~= "text" then again = i end end
+	for _, r in ipairs({ win:GetRegions() }) do if r:GetObjectType() == "Texture" then r:SetVertexColor(1, 0, 0, 1) end end
+	eq(again.vertex and again.vertex[1], 0.25, "the colour it had when the picture was taken")
+	eq(fill.vertex and fill.vertex[1] or 1, 1, "and the first picture has the first one")
 end)
 
 ---------------------------------------------------------------------------
@@ -346,7 +407,7 @@ end)
 
 test("gallery: an exception hides its own words only, and one that matches nothing is told", function()
 	local text, result = layout("--declared " .. q(root .. "/tests/gallery/fixtures/excuse") .. " --screen excuse. --locales deDE")
-	eq(result, "fail", "the grey line is still told:\n" .. text)
+	eq(result, "fail", "the squeezed words are still told:\n" .. text)
 	ok(text:find("excuse.lua: allow[1] (cut", 1, true) and text:find("matches nothing in deDE", 1, true), "and the exception is useless:\n" .. text)
 end)
 

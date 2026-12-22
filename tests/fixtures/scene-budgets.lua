@@ -14,8 +14,9 @@
 --   Driver list merged with Regulars step 1 memory 13350 -> 13800 KB: the note box, the privacy block and the list bar add to the Regulars rows; the local PC measures 13914 to 14075 KB with both over three runs (13620 KB on main), which is over 13500 + 3 % = 13905; 13800 + 3 % = 14214 KB leaves the hosted runner (about 90 KB above local) room.
 --   2.9.0: +330 KB for Living Themes (Particles, Motion, skin definitions ~64 KB), the Request button fix (#1182) and the Santa hat (#1179); lazy-loading is a 2.9.1 follow-up.
 --   2.9.1: 9550 -> 2890 KB: deferred window interior, unshown Ride screens/tabs, lazy skin definitions and lazy Living FX tables until first open or skin activation; measured 2785 KB locally (~2875 KB hosted, 2890 + 3 % = 2977 KB).
+--   3.0.0: 2890 -> 2990 KB (limit 3080): the shared parts of version 3 (Theme/Tokens, Forms, Widgets, Stack, UI/Kit), the four looks and the list of where each new picture lies in its sheet are code and tables every login loads; the number of widgets a login makes did not grow. Before this was raised, T.SheetAt stopped making a table for every size of a picture (90 KB). Measured 3062 KB locally (3151 before that; 2.9.5 holds 2868).
 return {
-	memory = { login_kb = 2890, frozen_at = "2.9.1 (lazy window interior, unshown tabs/screens, lazy skins & living FX)" }, -- KB one login holds after a full collect; measured 2785 locally
+	memory = { login_kb = 3034, frozen_at = "3.0.0 (the shared parts, the looks and the new pictures' list, the window, Trips and the click rules)" }, -- KB one login holds after a full collect; measured 3106 locally (3062 before: the click rules 12, the window 16, Trips 9 and a few more)
 	scenes = {
 	login                 = { chat = 0, sound = 0, alert = 0, raid = 0, auto = 1, ms = 1000 },
 	login_everything_off  = { chat = 0, sound = 0, alert = 0, raid = 0, auto = 1, ms = 1000 },

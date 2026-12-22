@@ -113,7 +113,7 @@ test("f5 stack 4: the six sites lay their titles out by real heights, no typed o
 	ok(home:find("T.TextHeight(s.header, lines)", 1, true) ~= nil, "Home: the heading's real height")
 	ok(home:find("W.Eats.HomeSlot", 1, true) == nil or home:find("s.listTop", 1, true) ~= nil, "Home: s.listTop (the Eats card's slot) is kept")
 	ok(wrapped:find("T.TextHeight(head)", 1, true) ~= nil, "Wrapped: the rows start under the head's real bottom")
-	ok(trips:find('T.Stack(c.disc, { edge = "BOTTOM"', 1, true) ~= nil and not trips:find('c.name:SetPoint("TOP", c, "TOP", 0, -60)', 1, true),
+	ok(trips:find('cell.words:SetPoint("TOP", cell.medal, "BOTTOM"', 1, true) ~= nil and trips:find('cell.name:SetPoint("TOP", cell.words, "TOP"', 1, true) ~= nil and not trips:find('c.name:SetPoint("TOP", c, "TOP", 0, -60)', 1, true),
 		"Trips: a milestone's name hangs from its tile's bottom edge, not a typed -60")
 	ok(pages:find("T.TextHeight(title, shown)", 1, true) ~= nil, "Help: the cards start under the title's real bottom")
 	ok(msgs:find("e.shift = T.LineExtra(e.when)", 1, true) ~= nil and not msgs:find("paraH or 0) - 18", 1, true), "Messages: the edit header by its real lines")

@@ -1,11 +1,10 @@
 -- A sheet with the world map open beside the window. The big button goes above the map, whatever the map's layer; the map lifts the window too, and every click in the window
--- raises it. A sheet has a layer of its own (sheetLayer in UI/Bug.lua, at most 640). So the button can end above a sheet that lies over its slot, in full sight, and the
--- window above a sheet that was opened from it: the player sees no sheet, and every invisible button is away because one is open.
+-- raises it. A sheet takes its layer from both (sheetLayer in UI/Bug.lua); with a fixed one the button could end above a sheet that lies over its slot, in full sight, and
+-- the window above a sheet that was opened from it: the player saw no sheet, and every invisible button was away because one was open.
 local T = ...
 local H, test = T.H, T.test
 local B = assert(loadfile(T.dir .. "/lib/big_button.lua"))(T)
 local C = assert(loadfile(T.dir .. "/lib/click_scenes.lua"))(T)
-local red = dofile(T.dir .. "/lib/known_red.lua")(T)
 
 for _, m in ipairs(B.MAPS) do
 	local function body()
@@ -22,13 +21,8 @@ for _, m in ipairs(B.MAPS) do
 		end
 		S.done()
 	end
-	local name = "clicks big button: " .. m[1] .. ": a sheet over the button's slot takes its own clicks"
-	if m[3] and m[3] >= 9950 then
-		red(name, { fails = m[1] .. ", Report a bug open (at once), a click goes to the wrong thing: the big button lies over the window and takes the click on",
-			turns = "when an open sheet sends the big button away as it does the other secure buttons, or the sheets go above it" }, body)
-	else
-		test(name, body)
-	end
+	-- (3.0.0: an open sheet sends the big button away, UI.Cover; until then it lay over the sheet when the map was at the top of its layer)
+	test("clicks big button: " .. m[1] .. ": a sheet over the button's slot takes its own clicks", body)
 end
 
 for _, m in ipairs(B.MAPS) do
@@ -51,11 +45,5 @@ for _, m in ipairs(B.MAPS) do
 		end
 		T.clean(w)
 	end
-	local name = "clicks sheets: " .. m[1] .. ", then a click in the window: a sheet opens in front of the rider's card"
-	if m[2] == "FULLSCREEN_DIALOG" then
-		red(name, { fails = "Report a bug open, the sheet is not what the player sees",
-			turns = "when the sheets take their level from the window's live one (sheetLayer in UI/Bug.lua)" }, body)
-	else
-		test(name, body)
-	end
+	test("clicks sheets: " .. m[1] .. ", then a click in the window: a sheet opens in front of the rider's card", body)
 end

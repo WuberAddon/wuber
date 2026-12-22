@@ -4,7 +4,7 @@
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
-local KINDS = { "plain", "raised", "alert", "warn", "gold", "vig", "founder", "sheet", "float" }
+local KINDS = { "plain", "picked", "field", "typing", "raised", "alert", "warn", "gold", "vig", "founder", "sheet", "float" }
 local STYLES = { "primary", "dark", "ghost", "danger", "violet" }
 local SIZES = { "gap.small", "gap.usual", "gap.big", "pad.page", "pad.card", "row.h", "main.h", "pill.h" }
 -- what the owner picked in the test screen
@@ -24,7 +24,9 @@ local function names()
 		["tabbar.fill"] = "colour", ["tabbar.line"] = "colour", ["tabbar.pick"] = "colour", ["island.fill"] = "colour", ["island.radius"] = "number",
 		["island.text"] = "colour", ["island.tag"] = "colour",
 		["text.shade"] = "colour", ["off.fill"] = "colour", ["off.text"] = "colour",
+		["track.solid"] = "colour", ["track.fill"] = "colour", ["hair.line"] = "colour", ["sheet.dim"] = "colour",
 	}
+	for _, k in ipairs({ "here", "other", "unknown", "flight", "crossing", "route", "ring", "coin" }) do n["map." .. k] = "colour" end
 	for _, k in ipairs(SIZES) do n[k] = "number" end
 	for _, k in ipairs(KINDS) do
 		n[k .. ".fill"], n[k .. ".border"], n[k .. ".text"] = "colour", "border", "colour"
@@ -186,5 +188,18 @@ test("v3 looktable: once the window is glass there is one Glass: the older calls
 	Th.GlassWindow(false)
 	eq(Th.GlassPercent(), 40, "and it counts again under the older window")
 	eq(#w.errors, 0, "no Lua errors") eq(W.lastError, nil, "and none of Wuber's")
+	T.clean(w)
+end)
+
+test("v3 looktable: on the world map, where you look is the lightest land and an unknown place the darkest, in every theme", function()
+	local w, _, Th = world()
+	local function lum(name) local r, g, b = Th.RGB(Th.Look(name)) return 0.3 * r + 0.59 * g + 0.11 * b, r, g, b end
+	for _, theme in ipairs(Th.THEME_ORDER) do
+		Th.SetTheme(theme)
+		local here, other, unknown = lum("map.here"), lum("map.other"), lum("map.unknown")
+		ok(here > other + 0.03 and other > unknown + 0.03, ("%s: %.2f, %.2f, %.2f"):format(theme, here, other, unknown))
+		local flight, crossing, route = select(4, Th.RGB(Th.Look("map.flight"))), select(4, Th.RGB(Th.Look("map.crossing"))), select(4, Th.RGB(Th.Look("map.route")))
+		ok(flight < crossing and crossing < (route or 1), theme .. ": a flight is quieter than a crossing, and your own way is the strongest")
+	end
 	T.clean(w)
 end)

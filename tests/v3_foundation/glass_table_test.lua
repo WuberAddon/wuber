@@ -7,7 +7,7 @@ local test, eq, ok = T.test, T.eq, T.ok
 
 local RULE = 4.5
 local SNOW, NIGHT = { 1, 1, 1 }, { 0, 0, 0 }
-local KINDS = { "raised", "alert", "warn", "gold", "vig", "founder", "sheet", "float" }
+local KINDS = { "picked", "field", "typing", "raised", "alert", "warn", "gold", "vig", "founder", "sheet", "float" }
 local WORDS = { "white", "quiet", "fare", "owed", "founder", "vig", "danger1", "danger2", "warn", "bad", "good", "waiting", "link", "crossing", "coupon" }
 
 local function round(v) return math.floor(math.max(0, math.min(1, v)) * 255 + 0.5) / 255 end -- as the screen draws it
@@ -89,6 +89,7 @@ local function worst(Th, id, bare)
 		local r = ratio(word, on)
 		if r < low then low, name = r, what end
 	end
+	for _, state in ipairs({ "day", "dayHover", "dayPress" }) do check(colour(Th, Th.Look("primary.dayText")), colour(Th, Th.Look("primary." .. state)), "main button in a light theme, " .. state) end
 	for _, s in ipairs({ "primary", "violet" }) do -- solid: nothing shows through
 		for _, state in ipairs({ "fill", "hover", "press" }) do check(colour(Th, Th.Look(s .. ".text")), colour(Th, Th.Look(s .. "." .. state)), s .. " button, " .. state) end
 	end
@@ -103,6 +104,7 @@ local function worst(Th, id, bare)
 				local on = over(colour(Th, Th.Look(k .. ".fill")), Th.Look(k .. ".alpha"), glass)
 				grounds[k] = on
 				check(colour(Th, Th.Look(k .. ".text")), on, k .. ".text, " .. where)
+				if Th.Look(k .. ".low") then grounds["the foot of " .. k] = over(colour(Th, Th.Look(k .. ".low")), Th.Look(k .. ".alpha"), glass) end
 			end
 			for _, k in ipairs({ "sheet", "float" }) do grounds["plain on " .. k] = over(colour(Th, Th.Look("plain.fill")), Th.Look("plain.alpha"), grounds[k]) end
 			for ground, on in pairs(grounds) do
@@ -210,5 +212,34 @@ test("v3 glass: the older pages' quiet words change only once the window really 
 	Th.GlassWindow(false)
 	Th.SetTheme("classic")
 	eq(("%.3f %.3f"):format(Th.RGB("muted")), ("%.3f %.3f"):format(was[1], was[2]), "and back")
+	T.clean(w)
+end)
+
+-- (speed) the first opening does not work the colours out again (T.GlassWindow): what it is left with must be what the long way gives
+test("v3 glass: a window that becomes glass has the colours a full repaint gives, in every theme and look", function()
+	local w, _, Th = world()
+	local function word(v) return type(v) == "table" and table.concat({ v[1], v[2], v[3], v[4] or 1 }, " ") or tostring(v) end
+	local function all()
+		local out = { glassK = word(Th.glassK) }
+		for k, v in pairs(Th.C) do out["colour " .. k] = word(v) end
+		for _, k in ipairs({ "win.top", "win.low", "text.shade", "plain.fill", "ghost.hover", "danger.text", "sheet.fill", "dark.fill", "off.solid" }) do out[k] = word(Th.Look(k)) end
+		return out
+	end
+	local n = 0
+	for id in pairs(Th.THEMES) do
+		for look in pairs(Th.LOOKS) do
+			Th.GlassWindow(false)
+			Th.SetLook(look)
+			Th.ApplyTheme(id, true)
+			Th.GlassWindow(true)
+			local short = all()
+			Th.ApplyTheme(id, true)
+			for k, v in pairs(all()) do
+				n = n + 1
+				if short[k] ~= v then eq(short[k], v, id .. ", " .. look .. ": " .. k) end
+			end
+		end
+	end
+	ok(n > 1000, "control: many values looked at (" .. n .. ")")
 	T.clean(w)
 end)

@@ -42,7 +42,6 @@ local ordinal = KitMod.ordinal
 local rideView = KitMod.rideView
 local safeScript = KitMod.safeScript
 local setShown = KitMod.setShown
-local doCancel = SecureMod.doCancel
 local buildMapPanel = HomeMapMod.buildMapPanel
 local updateMap = HomeMapMod.updateMap
 local leaveGroup = ConfirmMod.leaveGroup
@@ -777,7 +776,7 @@ local function buildFound(body)
 	-- 2.8.1 BALLER MODE button (per ride, off until pressed; +5g flat tip; press again to undo before trade)
 	local bBtn = T.Pill(pc, W.L["BALLER MODE"], "dark", INNER - 28, s.payRows.ballerH)
 	bBtn:SetFrameLevel((N(pc:GetFrameLevel()) or 0) + 5)
-	bBtn.edge = T.Rounded(bBtn, "gold", 12, "BACKGROUND", -2, 1)
+	bBtn.edge = T.Edge(bBtn, "gold", nil, "BACKGROUND", 3) -- (a line: a filled one shows through a glass button, gold under gold words)
 	bBtn:EnableMouse(true)
 	bBtn:RegisterForClicks("LeftButtonUp")
 	function bBtn.Paint(self, on, wuberHour)
@@ -786,13 +785,14 @@ local function buildFound(body)
 		self:SetLabel(W.L["BALLER MODE"])
 		self:SetStyle(self.on and "primary" or "dark")
 		if self.edge then self.edge:SetColor("gold") end
-		if self.label then self.label:SetTextColor(T.RGB(self.on and "ink" or "gold")) end
+		-- (off: the look's gold for words. On: the style's own words, which are dark on the bright gold of a light theme too)
+		if self.label and not self.on then self.label:SetTextColor(T.RGB("fare")) end
 		if self.wuberHour then
 			if not self.whOld then
 				self.whOld = T.Text(self, "caption", "muted", "LEFT")
 				self.whStrike = self:CreateTexture(nil, "OVERLAY")
 				self.whStrike:SetHeight(1.5)
-				self.whNew = T.Text(self, "caption", "gold", "LEFT", "bold")
+				self.whNew = T.Text(self, "caption", "fare", "LEFT", "bold")
 				local fl = CreateFrame("Frame", nil, self)
 				fl:SetAllPoints(self)
 				fl:EnableMouse(false)
@@ -812,12 +812,10 @@ local function buildFound(body)
 			local newTxt = money(W.BALLER_HOUR_TIP or 25000)
 			self.whOld:SetText(oldTxt)
 			self.whNew:SetText(newTxt)
-			local cOld = self.on and "ink" or "muted"
-			local cNew = self.on and "ink" or "gold"
-			self.whOld:SetTextColor(T.RGB(cOld))
+			local sr, sg, sb = self.label:GetTextColor()
+			if self.on then self.whOld:SetTextColor(sr, sg, sb) else self.whOld:SetTextColor(T.RGB("muted")) end
 			self.whOld:SetAlpha(self.on and 0.7 or 0.9)
-			self.whNew:SetTextColor(T.RGB(cNew))
-			local sr, sg, sb = T.RGB(cNew)
+			self.whNew:SetTextColor(sr, sg, sb)
 			if self.whStrike.SetColorTexture then self.whStrike:SetColorTexture(sr, sg, sb, 0.95)
 			elseif self.whStrike.SetTexture then self.whStrike:SetTexture(sr, sg, sb, 0.95) end
 			local lw = N(Try(self.label, "GetStringWidth")) or N(T.MeasureText(W.L["BALLER MODE"], "body", "bold")) or 90
@@ -1044,7 +1042,6 @@ local function buildFound(body)
 	s.cancel = T.Pill(f, W.L["Cancel ride"], "ghost", INNER, 40)
 	s.cancel:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", PAD, T.MAIN.foot + T.MAIN.h + 8) -- a link above the main button
 	s.cancel.label:SetTextColor(T.RGB("muted"))
-	safeScript(s.cancel, "OnClick", function() doCancel(false) end)
 	-- (AU24-17, as AUD-190) once part or all of the fare is paid, "Nothing to pay" would be wrong
 	T.Tip(s.cancel, W.L["Cancel ride"], function()
 		local rv = rideView()
@@ -1431,6 +1428,7 @@ local function buildFound(body)
 			if s.spin.wuberSpin then s.spin.wuberSpin:Stop() end
 		end
 		setShown(s.cancel, cancellable(rv))
+		UI.Slot("cancel", s.cancel, cancellable(rv) and {} or nil) -- (3.0.0) its click too
 		setShown(s.endRide, paying)
 		-- the arrival share (once per ride, never a price); UI.Share shows the pill when grouped
 		-- (AUD-116: no Share pill over a stranger's-trade warning)
@@ -1889,7 +1887,6 @@ local function buildFinding(body)
 	s.cancel:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -T.MAIN.side, T.MAIN.foot)
 	s.cancel:SetHeight(T.MAIN.h)
 	s.lateInvite:SetPoint("BOTTOM", s.cancel, "TOP", 0, 4)
-	safeScript(s.cancel, "OnClick", function() doCancel(false) end)
 	T.Tip(s.cancel, W.L["Cancel request"], W.L["Take back your request. Nothing to pay."], "ANCHOR_TOP")
 	s.tier = tierChip(f)
 	s.tier:SetPoint("TOPRIGHT", f, "TOPRIGHT", -PAD, -((UI.HEAD_ROW or 44) + 4)) -- (design 2, C) under the window's buttons
@@ -1965,6 +1962,7 @@ local function buildFinding(body)
 			s.leave:SetPoint("TOP", s.group, "BOTTOM", 0, gl >= 2 and 0 or -8)
 		end
 		s.cancel:SetLabel(W.L["Cancel request"])
+		UI.Slot("cancel", s.cancel, {}) -- (3.0.0) its click too
 		s.tier:Update()
 		if rv then
 			s.route:SetMaxWidth(s.tier:IsShown() and (INNER - 120) or INNER)

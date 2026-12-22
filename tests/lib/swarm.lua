@@ -775,21 +775,23 @@ end
 -- Measuring additions (2.6.5): the "Where to?" tiles and the code list
 ---------------------------------------------------------------------------
 
--- The simple "Where to?" screen of a light client (p.where): what the real screen writes for the network code to read (UI.Kit's
--- state: whereTiles = up to three { place, served }, whereOpen = the first-hand open drivers counted), built the way the real
--- screen picks its tiles when nothing else is known (the places with the most first-hand open drivers, then the capitals), and
--- a frame that says it is visible while the window is open. Called when the window opens and every second after.
+-- The simple "Where to?" screen of a light client (p.where): a light client has no screens, so UI.RiderPlaces is stood in for
+-- here and answers what the real one would (UI.Kit): tiles = up to three { place, served }, open = the first-hand open drivers
+-- counted, built the way the real screen picks its tiles when nothing else is known (the places with the most first-hand open
+-- drivers, then the capitals); neither while the window is shut. Called when the window opens and every second after.
+-- (The fake game starts its players in Advanced, where there is no "Where to?". The state this used to write was therefore
+-- never read, and --where on changed nothing.)
 local CAPITALS = { "Orgrimmar", "Thunder Bluff", "Undercity" }
 function Swarm.whereScreen(c)
 	local W = c.W
-	local kit = W.Mod("UI.Kit")
-	kit.ui = kit.ui or {}
-	if not c.swarmWhereFrame then
-		c.swarmWhereFrame = { IsVisible = function() return c.swarmWindow == true and c.swarmWhere == true end }
-		W.UI.state = W.UI.state or {}
-		W.UI.state.screens = W.UI.state.screens or {}
-		W.UI.state.screens.home = W.UI.state.screens.home or {}
-		W.UI.state.screens.home.where = c.swarmWhereFrame
+	if not c.swarmPlaces then
+		c.swarmPlaces = {}
+		local up, away = {}, {}
+		W.UI.RiderPlaces = function()
+			if not (c.swarmWindow == true and c.swarmWhere == true) then return away end
+			up.tiles, up.open = c.swarmPlaces.tiles, c.swarmPlaces.open
+			return up
+		end
 	end
 	local counts, order, openTotal = {}, {}, 0
 	local me = W.Key(c.player.name)
@@ -820,7 +822,7 @@ function Swarm.whereScreen(c)
 	end
 	for _, name in ipairs(order) do add(name, true) end
 	for _, cap in ipairs(CAPITALS) do add(cap, false) end
-	kit.ui.whereTiles, kit.ui.whereOpen = tiles, openTotal
+	c.swarmPlaces.tiles, c.swarmPlaces.open = tiles, openTotal
 end
 
 -- A rider opens the window (after the warm-up): for every place with a truly open driver at that moment (a rider of one

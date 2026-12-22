@@ -256,18 +256,15 @@ test("r7 ui: trips (07 v2) - TIME SAVED hero counting up, the level card, the ch
 	ok(has(r, "^Time saved$"), texts(r))
 	ok(has(r, "^6h 0m$"), "counted up to 6h 0m: " .. texts(r))
 	ok(has(r, "4g 12s saved vs flying · 12 rides across 5 places", true), "the caption: " .. texts(r))
-	ok(has(r, "^Go%-to: Mia %(5%)$") and has(r, "^4%-day streak$"), "the chips: " .. texts(r))
-	-- r50 H24-01: the first medal row hides under the cue at scroll 0, so scroll the folded page a little first
-	do
-		local M, tv = r.W.Mod("UI.Rider.Trips"), r.W.Mod("UI.Rider.Trips").view()
-		local y = math.min(100, tv.scrollMax or 0)
-		tv.scroll, tv.scrollTarget = y, y
-		tv.content:ClearAllPoints()
-		tv.content:SetPoint("TOPLEFT", tv.clip, "TOPLEFT", 0, y)
-		M.trimCells()
-	end
-	-- (#2) the card is hidden while no medal row shows, so its heading is looked for after the view scrolls
+	-- (3.0.0) each habit is a value over what it is; how many rides with Mia is in its tooltip
+	ok(has(r, "^Mia$") and has(r, "^Your go%-to driver$") and has(r, "^4 days$") and has(r, "^Ride streak$"), "the habits: " .. texts(r))
+	eq(r.W.UI.TripsHabits()[1], "Your go-to driver: Mia · 5 rides", "the go-to driver's tooltip")
+	r:scrollIntoView(r.W.UI.trips.cells[1])
+	w:advance(1)
 	ok(has(r, "^Milestones$"), "the medals: " .. texts(r))
+	-- (3.0.0) the narrow page has the newest medals and the next ones; the trophy shelf beside the heading has them all
+	r:clickOn(r.W.UI.trips.shelfBtn)
+	w:advance(1)
 	ok(has(r, "^First Ride$") and has(r, "^5 Rides$"), "the medal names (unchanged): " .. texts(r))
 	clean(w)
 end)

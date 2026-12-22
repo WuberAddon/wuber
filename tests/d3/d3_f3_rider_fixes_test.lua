@@ -81,7 +81,7 @@ test("d3 f3: trips: the Wrapped chip's right end stands on the cards' edge", fun
 	local tr = W.UI.trips
 	local chip = tr.wrapChip
 	ok(chip, "the chip exists")
-	local c = R(chip:GetParent())
+	local c = R(tr.body)
 	local k = R(chip)
 	local scale = k.w / chip:GetWidth() -- the shot's units per layout unit
 	local gap = (c.l + c.w - (k.l + k.w)) / scale	ok(math.abs(gap - W.Mod("UI.Kit").PAD) < 0.5, "the chip ends one page margin from the page's right edge, as the cards do: " .. tostring(gap))

@@ -7,7 +7,7 @@
 -- API: T.TextHeight, T.LineExtra, T.Stack, Stack:Add, Stack:Layout, Stack:Bottom, T.Changed, T.Forget, T.Column,
 --   Column:Add, Column:Row, Column:Grid, Column:Blocks, Column:Foot, Column:Reveal, Column:InView, Column:Clear,
 --   Column:Layout, Column:Fit
--- Internals: lineStep, isText, itemHeight, kindOf, differs, keep, flatten, putAway, measure, lay, run
+-- Internals: lineStep, isText, itemHeight, kindOf, differs, keep, flatten, putAway, measure, cueWords, lay, run
 -- Uses: Theme.Tokens (T.DrawnSize, T.Spacing, T.Try), Theme.Forms (T.PlaceOnce, T.Scroll), Theme.Flow (measuring, rows, grids)
 -- Later: UI.Kit (UI.BlockParts, run time: the blocks of other files on a page)
 -- Events: listens login, FONT_READY, TEXT_SCALE, On PLAYER_REGEN_ENABLED; fires (none)
@@ -128,7 +128,7 @@ Mod.Stack = Stack
 ---------------------------------------------------------------------------
 
 -- An offer (one button as data) and a chip hold these fields and no others.
-local OFFER = { "label", "foot", "act", "off", "tip", "sure", "on", "style", "tipTitle", "title" } -- and arg (what b:Offer reads)
+local OFFER = { "label", "foot", "act", "off", "tip", "sure", "on", "style", "icon", "tipTitle", "title" } -- and arg (what b:Offer reads)
 local CHIP = { "id", "text", "icon", "tone", "tip" }
 local isOffer, isChip = { arg = true }, {}
 for _, k in ipairs(OFFER) do isOffer[k] = true end
@@ -388,6 +388,38 @@ local function spread(stack, left)
 	return left
 end
 
+-- (opts.cue) The words under a body with more in it than fits. They stand in a strip of their own between the body and the foot, so
+-- they lie over nothing. The strip is there as long as the body is too tall, or the body would jump when its end is reached.
+local TAIL, CUE = 4, 24 -- the end of a scrolling body: room for the tails of its last words (of the gap to the foot); the strip's height
+local function cueWords(self)
+	local s, l = self.scroll, self.cueLabel
+	local on = (self.cueH or 0) > 0 and (s.target or s.offset or 0) < s.max - 1
+	if on and not l then
+		l = T.Text(self, "caption", "quiet", "CENTER", "medium")
+		self.cueLabel = l
+	end
+	if not l then return end
+	if on then
+		local words = type(self.cue) == "string" and self.cue or W.L["Scroll for more"]
+		if l.wuberText ~= words then l:SetText(words) end
+		if self.cueAt ~= self.under then
+			self.cueAt = self.under
+			l:ClearAllPoints()
+			l:SetPoint("TOPLEFT", self, "BOTTOMLEFT", 8, self.under - 6)
+			l:SetPoint("TOPRIGHT", self, "BOTTOMRIGHT", -8, self.under - 6)
+		end
+	end
+	if l:IsShown() ~= on then l:SetShown(on) end
+end
+
+local function endsInWords(stack)
+	for i = #stack.items, 1, -1 do
+		local e = stack.items[i]
+		if e.got > 0 then return IsWords(e.region) end
+	end
+	return false
+end
+
 local function lay(self, width)
 	-- the usual room at the sides: a page's; in a card a card's; directly in another column none, that one has it already
 	local usual = "pad.page"
@@ -412,6 +444,10 @@ local function lay(self, width)
 	local inner, low = together(self.main), together(self.low)
 	local bodyH = inner > 0 and pad + inner + (low > 0 and 0 or pad) or 0
 	local footH = low > 0 and (inner > 0 and Size(usualGap) or pad) + low + pad or 0
+	if low > 0 and inner > 0 and self.scroll and endsInWords(self.main) then
+		local tail = math.min(TAIL, Size(usualGap))
+		bodyH, footH = bodyH + tail, footH - tail
+	end
 	local full = bodyH + footH
 	if not self.own and most < math.huge and full < most then
 		local more = spread(self.main, most - full)
@@ -436,12 +472,15 @@ local function lay(self, width)
 	self.main.x, self.main.top = pad, pad
 	self.main:Layout()
 	if self.scroll then
-		local under = math.min(footH, math.max(0, (self.own and shown or math.min(most, 1e6)) - 1))
+		local view = (self.own and shown or most) - footH
+		self.cueH = self.cue and view > 3 * CUE and bodyH > view + 0.5 and CUE or 0
+		local under = math.min(footH + self.cueH, math.max(0, (self.own and shown or math.min(most, 1e6)) - 1))
 		if self.under ~= under then
 			self.under = under
 			self.scroll:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", 0, under)
 		end
 		self.scroll:SetContentHeight(math.max(1, bodyH))
+		if self.cue then cueWords(self) end
 		-- one that stands in another, or was not made to scroll, takes the wheel only while there is something to scroll
 		local wheel = self.long and outerOf(self) == nil or self.scroll.max > 0
 		if self.wheel ~= wheel then
@@ -696,11 +735,14 @@ local function lend(self, card)
 end
 
 -- T.Column(parent, opts) -> c, a frame. opts: width, pad (room at all four sides), gap, scroll, foot, maxHeight, colour (the
--- surface behind a scrolling body, for its soft edges). With any of scroll, foot and maxHeight a body that is too tall scrolls;
+-- surface behind a scrolling body, for its soft edges), lift (how many frame levels its soft edges and its bar lie above it: 40; a page
+-- that something opens over takes fewer). With any of scroll, foot and maxHeight a body that is too tall scrolls;
 -- without scroll a part that fills gives way first. It fills its parent; with maxHeight (c.maxHeight, may be changed) it is
 -- as tall as its parts, up to that, and hangs from the parent's top, or stands on its lower edge when it has a foot.
 --   c.body, c.foot   the frames to make children in (a part made elsewhere is moved there)
 --   c.onHeight(shown, full), c.onScroll(top, max)
+-- opts.cue (c.cue, may be changed before a Layout): true, or the words: a quiet "Scroll for more" under a body that is too tall, until its
+-- end is in sight. It has a strip of its own and lies over nothing.
 -- Hidden parts, words without a word and parts of no height take no room, nor does their gap.
 function T.Column(parent, opts)
 	opts = opts or {}
@@ -708,7 +750,7 @@ function T.Column(parent, opts)
 	for k, v in pairs(Column) do c[k] = v end
 	c.pad, c.gap, c.given, c.maxHeight = opts.pad, opts.gap, real(opts.width), tonumber(opts.maxHeight)
 	c.order, c.feet, c.gone, c.pages, c.rows, c.changed = {}, {}, {}, {}, {}, true
-	c.long = opts.scroll or c.maxHeight
+	c.long, c.cue = opts.scroll or c.maxHeight, opts.cue or nil
 	if c.maxHeight then
 		local edge = opts.foot and "BOTTOM" or "TOP"
 		c:SetPoint(edge .. "LEFT", parent, edge .. "LEFT", 0, 0)
@@ -720,7 +762,7 @@ function T.Column(parent, opts)
 		lend(c, parent)
 	end
 	if c.long or opts.foot then -- (too tall: the body scrolls, never over the foot)
-		local s = T.Scroll(c, { colour = opts.colour, sleeps = true })
+		local s = T.Scroll(c, { colour = opts.colour, lift = opts.lift, sleeps = true })
 		s:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0)
 		s:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", 0, 0)
 		c.scroll, c.body = s, s.content
@@ -731,6 +773,7 @@ function T.Column(parent, opts)
 			update(self)
 			if s.offset == top and s.max == max then return end
 			top, max = s.offset, s.max
+			if c.cue then cueWords(c) end
 			if type(c.onScroll) == "function" then W.Safe("T.Column onScroll", c.onScroll, top, max) end
 		end
 	else

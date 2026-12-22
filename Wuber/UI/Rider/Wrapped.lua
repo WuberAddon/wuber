@@ -3,16 +3,16 @@
 --   (tap or 6 s, progress bars, paused on hover), the share pill and the last 6 months' chip.
 -- API: Mod.Due, Mod.Months, Mod.Card, Mod.Chip, Mod.Open, Mod.Close, Mod.Shown, Mod.Next, Mod.Prev,
 --   Mod.Slides, Mod.ShareText, Mod.Story, Mod.SyncSummary
--- Internals: buildStory, showSlide, slideLines, lastMonth, buildSummary, summary
+-- Internals: buildStory, showSlide, slideLines, buildSummary, summary
 -- Uses: UI.Kit
--- Later: Core.Wrapped (the numbers, through W.Mod at run time), UI.Share (the share pill)
+-- Later: Core.Wrapped (the numbers, through W.Mod at run time), UI.Share (the share pill), UI.Rider.Trips (Cover)
 -- Events: listens (none); fires (none)
 -- Standalone: no
 -- Test: tests/ui/rider/wrapped_test.lua
 -- From: new in Wuber 2.3.0
 --
--- Trips (UI.Rider.Trips) asks Due() on each visit: in the first 10 days of a month, the month
--- before with 3+ rides gives the card once (W.db.wrapped.seen = "2026-10"); afterwards Chip()
+-- Trips (UI.Rider.Trips) asks Core.Wrapped.Due() once when it opens: in the first 10 days of a month, the
+-- month before with 3+ rides gives the card once (W.db.wrapped.seen = "2026-10"); afterwards Chip()
 -- opens any of the last 6 months with rides. Open(year, month) shows the story over the Trips
 -- tab: slides of the recap (Core.Wrapped.Month), the driver's slide when they drove that month,
 -- and a summary with Share (UI.Share: the player's click posts to party or raid, at most once a
@@ -50,18 +50,7 @@ local syncSummary -- (defined below the story)
 local NIGHT = { 0.06, 0.04, 0.12, 1 } -- the story's solid background
 
 -- (I1) the Trips page under the story: out of sight while it shows (on = true), back after
-local function coverTrips(on)
-	local tr = UI.trips
-	if type(tr) ~= "table" then return end
-	local a = on and 0 or 1
-	-- (a field list with holes: ipairs would stop at the first nil, so each is named)
-	local list = { tr.clip, tr.wrapCard, tr.title, tr.cue }
-	list[#list + 1] = tr.side and tr.side.clip or nil
-	for i = 1, 5 do
-		local f = list[i]
-		if f and f.SetAlpha then f:SetAlpha(a) end
-	end
-end
+local function coverTrips(on) W.Mod("UI.Rider.Trips").Cover("story", on) end
 
 local function recap(year, month)
 	local CW = W.Mod("Core.Wrapped")
@@ -70,57 +59,11 @@ local function recap(year, month)
 	return type(m) == "table" and m or nil
 end
 
-local function today()
-	if type(date) ~= "function" then return nil end
-	local ok, t = pcall(date, "*t")
-	if ok and type(t) == "table" and t.year then return t end
-	return nil
-end
-
-local function lastMonth(y, m)
-	if m <= 1 then return y - 1, 12 end
-	return y, m - 1
-end
-
-local function wdb()
-	if type(W.db) ~= "table" then return nil end
-	if type(W.db.wrapped) ~= "table" then W.db.wrapped = { shared = {} } end
-	if type(W.db.wrapped.shared) ~= "table" then W.db.wrapped.shared = {} end
-	return W.db.wrapped
-end
-
--- The month whose card is due on this Trips visit (first 10 days, 3+ rides, not seen): y, m, recap.
-function Mod.Due()
-	local t = today()
-	if not t or t.day > 10 or type(W.db) ~= "table" then return nil end
-	local y, m = lastMonth(t.year, t.month)
-	local seen = type(W.db.wrapped) == "table" and S(W.db.wrapped.seen) or nil
-	local key = string.format("%04d-%02d", y, m)
-	if seen and seen >= key then return nil end
-	local r = recap(y, m)
-	if not r or (N(r.rides) or 0) < 3 then return nil end
-	return y, m, r
-end
-
--- The card was shown: never again for that month.
-function Mod.MarkSeen(y, m)
-	local d = wdb()
-	if d then d.seen = string.format("%04d-%02d", y, m) end
-end
-
--- The last 6 months (before this one) with rides, newest first: { { year, month, recap } }.
-function Mod.Months()
-	local t = today()
-	local out = {}
-	if not t then return out end
-	local y, m = t.year, t.month
-	for _ = 1, 6 do
-		y, m = lastMonth(y, m)
-		local r = recap(y, m)
-		if r and ((N(r.rides) or 0) > 0 or r.driver) then out[#out + 1] = { year = y, month = m, recap = r } end
-	end
-	return out
-end
+-- (3.0.0) which month is due, which can be opened, and what is saved: Core.Wrapped's
+local function wdb() return W.Mod("Core.Wrapped").Kept() end
+function Mod.Due() return W.Mod("Core.Wrapped").Due() end
+function Mod.Months() return W.Mod("Core.Wrapped").Months() end
+function Mod.MarkSeen(y, m) return W.Mod("Core.Wrapped").MarkSeen(y, m) end
 
 -- "My October on Wuber: 14 summons, 3 h 20 min saved, favourite driver Anita."
 function Mod.ShareText(r)

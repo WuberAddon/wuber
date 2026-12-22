@@ -7,7 +7,7 @@
 -- API: T.ItemRow, ItemRow:Set, ItemRow:Fit, ItemRow:Clean, ItemRow:Again, T.List, List:Set, List:Fit, List:Row, List:Again, T.Line, T.Outline, Outline:SetColor, Outline:SetAlpha, Outline:SetShown, T.Field, T.EdgeFade, T.Scroll, T.Sheet, T.SheetCard, T.ListButton, T.ParaLines, T.ParaFit, T.Para, T.Tag, T.AlertCard,
 --   T.CutOneLine, T.WholeOnHover, T.RowGroup, T.FlatCard, Group:Row, Group:Layout, Group:LayoutNow, T.RowHeading, T.ROW, Row:SetTitle, Row:SetSub, Row:SetValue, Row:SetShown, Row:Wash, Row:Unwash, Group:Fit
 --   T.WholeOnHover(fs, owner): hovering the owner (default: the nearest mouse-taking ancestor up to 3 up, else a hover-only frame over the label) shows the whole text of a one-line label that is cut at that moment, as the first words of the tip card, before the owner's own T.Tip words; T.Fit sets it on every label it finds cut.
--- Internals: wholeOwner, WHOLE_MAX_H, fadeTex, paintFade, measure, BAR, barTex, amounts, paintBar, ROW, rowRoom, rowLayout, rowTip, routed, dress, reduced, FIT, MOT, easeOut, easeIn, run, finish, onGlass, sheetSkin, watchSight, asKind, toneOf, asks, turned, setControl, fitChip, lay, inView, stay, cue
+-- Internals: wholeOwner, WHOLE_MAX_H, fadeTex, paintFade, measure, BAR, barTex, amounts, paintBar, ROW, rowRoom, rowLayout, rowTip, routed, dress, reduced, FIT, MOT, easeOut, easeIn, run, finish, onGlass, sheetSkin, bedOf, columnIn, watchSight, asKind, toneOf, asks, turned, setControl, fitChip, lay, inView, stay, cue
 -- Uses: Theme.Widgets
 -- Later: UI.Window (UI.HeadAbove, run time: a sheet with opts.head lifts the header's buttons over its dim while it is up),
 --   UI.Secure (UI.Cover: a sheet covers the buttons under it), Theme.Stack (T.TextHeight, T.LineExtra, T.Column, T.Changed,
@@ -31,10 +31,17 @@ local A = T.Animate
 -- Round four (the driver's screens): fields, scroll areas, bottom sheets, thin lines
 ---------------------------------------------------------------------------
 
--- T.Line(parent, colour, alpha, layer): a 1 px texture (place it with SetPoint).
+-- T.Line(parent, colour, alpha, layer): a 1 px texture (place it with SetPoint). colour "hair": the line between two rows, a whole
+-- number of the player's pixels tall (T.Hairline), on glass in the look's own colour for it ("hair.line").
+local function paintHair(t) t:SetColorTexture(T.RGB(T.GlassWindow() and T.Look("hair.line") or "line")) end
 function T.Line(parent, colour, alpha, layer)
 	local t = parent:CreateTexture(nil, layer or "ARTWORK")
 	local col = colour or "line"
+	if col == "hair" then
+		paintHair(t)
+		T.OnTheme(t, paintHair)
+		return T.Hairline(t, parent)
+	end
 	local r, g, b, a = T.RGB(col, alpha)
 	if not pcall(t.SetColorTexture, t, r, g, b, a) then
 		t:SetTexture(T.MEDIA .. "circle")
@@ -97,14 +104,31 @@ function T.Outline(frame, colour, thick)
 	return o
 end
 
+-- (3.0.0) paint(glass) now, and again when the window becomes glass or stops being it (T.GlassWindow): the older cards and the
+-- sheets are drawn as before until then, and as a card kind of the look from then on. One paint for each owner, the last given.
+local function softDisc(disc) disc:SetVertexColor(T.RGB(disc.wuberTone or "accent", 0.18)) end -- (behind an icon of the same colour)
+local function onGlass(owner, paint)
+	local was = T.GlassWindow()
+	owner.glassKey = owner.glassKey or {}
+	paint(was)
+	if T.Fades(owner) then T.AfterFade(owner, owner.glassKey, function() paint(T.GlassWindow()) end) end -- (what must not be seen would stay solid)
+	T.OnTheme(owner.glassKey, function()
+		if T.GlassWindow() == was then return end
+		was = not was
+		paint(was)
+	end)
+end
+
 -- T.Field(parent, w, h, opts): an edit box on a dark pill.
 -- opts: { justify = "LEFT", max = 32, size = "body", placeholder = text, get = fn() -> text,
 --         onCommit = fn(text) (Enter or focus lost, when the text changed; with get the field shows
 --           get() again after, without get it keeps what was typed),
 --         onChange = fn(text) (every key), onEnter = fn(text) (Enter pressed), onEscape = fn() (after Escape lets go of the keyboard),
---         multi = true (several lines, h is the box), colour = the well's colour }
+--         multi = true (several lines, h is the box; the words follow the cursor), colour = the well's colour }
+--         grows = n: a box of several lines grows with its words, from h up to n lines (in a column by itself)
 --         maxBytes = n: the most the game takes of it (a chat line is counted in bytes; a letter with an accent is two): what
 --           is typed past it is cut after a whole letter
+-- On glass it is the look's "field": a quiet box a step out of the page, with a violet ring ("typing") only while it has the keyboard.
 -- f.edit, f.hint, f:Sync() (shows get() unless typing), f:Text(), f:SetText(t), f.focused, f:Fit(width).
 -- A box with no get is the caller's own (notes, the Messages editor, price, searches):
 -- losing focus, Escape and Sync never touch its text, only the placeholder; the caller reads f:Text().
@@ -114,9 +138,26 @@ local function cutBytes(text, most)
 	while at > 0 and text:byte(at + 1) >= 128 and text:byte(at + 1) < 192 do at = at - 1 end -- (the next byte is the rest of a letter)
 	return text:sub(1, at)
 end
+-- a box that grows (opts.grows) is as tall as its words, from the height it was made with up to that many lines; any other keeps its own
 local function fieldFit(f, width)
 	if not near(f:GetWidth(), width) then f:SetWidth(width) end
-	return tonumber(f:GetHeight()) or 0
+	if not f.grows then return f.ownH or tonumber(f:GetHeight()) or 0 end
+	local text, room, n = f:Text(), math.max(1, width - 2 * f.inset), 0
+	for line in (text .. "\n"):gmatch("([^\n]*)\n") do n = n + linesIn(f.hint, line, room) end
+	local h = math.max(f.ownH, math.ceil(T.TextHeight(f.hint, math.min(f.grows, math.max(1, n))) + 16))
+	if not near(f:GetHeight(), h) then f:SetHeight(h) end
+	return h
+end
+-- the words follow the cursor in a box of several lines, or the player types where nobody sees it
+local function followCursor(f, y, tall)
+	local eb, view = f.edit, (tonumber(f:GetHeight()) or 0) - 16
+	y, tall = -(tonumber(y) or 0), tonumber(tall) or 0
+	local at = f.scrolled or 0
+	if y < at then at = y elseif y + tall > at + view then at = y + tall - view end
+	at = math.max(0, at)
+	if at == f.scrolled then return end
+	f.scrolled = at
+	eb:SetPoint("TOPLEFT", f, "TOPLEFT", f.inset, at - 8)
 end
 function T.Field(parent, w, h, opts)
 	opts = opts or {}
@@ -136,11 +177,15 @@ function T.Field(parent, w, h, opts)
 		-- (the well has the edge's shape: at 34 high a round well stood in an edge with corners)
 		f.bg = T.PillFill(inner, well, h > T.CORNER.round and math.max(h - 2, T.CORNER.round + 1) or h - 2, "BACKGROUND", 0)
 	end
-	f.inner, f.well = inner, well
-	local inset = opts.multi and 10 or math.floor(h / 2)
+	f.inner, f.well, f.ownH, f.grows = inner, well, h, opts.multi and tonumber(opts.grows) or nil
 	local eb = CreateFrame("EditBox", nil, inner)
-	eb:SetPoint("TOPLEFT", f, "TOPLEFT", inset, opts.multi and -8 or 0)
-	eb:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -inset, opts.multi and 8 or 0)
+	-- on glass every box has the look's corner, so its words begin where a row's do, in a box of one line and of many
+	local function lay(inset)
+		f.inset = inset
+		eb:SetPoint("TOPLEFT", f, "TOPLEFT", inset, opts.multi and (f.scrolled or 0) - 8 or 0)
+		eb:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -inset, opts.multi and 8 or 0)
+	end
+	lay(opts.multi and 10 or math.floor(h / 2))
 	eb:SetAutoFocus(false)
 	Try(eb, "SetMultiLine", opts.multi and true or false)
 	T.OwnFont(eb)
@@ -156,7 +201,29 @@ function T.Field(parent, w, h, opts)
 	f.hint = T.Text(inner, opts.size or "body", "off", opts.justify or "LEFT", "regular")
 	f.hint:SetPoint("TOPLEFT", eb, "TOPLEFT", 0, 0)
 	f.hint:SetPoint("BOTTOMRIGHT", eb, "BOTTOMRIGHT", 0, 0)
-	if opts.multi then Try(f.hint, "SetJustifyV", "TOP") end
+	if opts.multi then
+		Try(f.hint, "SetJustifyV", "TOP")
+		T.Lines(f.hint, 99)
+		Try(inner, "SetClipsChildren", true)
+		eb:SetScript("OnCursorChanged", function(_, _, y, _, tall) pcall(followCursor, f, y, tall) end)
+	end
+	local round = f.wuberPill
+	onGlass(f, function(glass)
+		f.wuberPill = not glass and round or nil -- (its corner is the look's then, whatever its height)
+		if glass and not f.surface then f.surface = T.Surface(f, "field", "BACKGROUND", 0) end
+		if f.surface then f.surface:SetShown(glass) end
+		f.edge:SetShown(not glass)
+		f.bg:SetShown(not glass)
+		f.hint:SetTextColor(T.RGB(glass and "quiet" or "off"))
+		lay(glass and 12 or opts.multi and 10 or math.floor(h / 2))
+	end)
+	local function ring(on)
+		f.edge:SetColor(on and "accent" or "line")
+		if f.surface and T.GlassWindow() then f.surface:SetKind(on and "typing" or "field") end
+	end
+	local function grown()
+		if f.grows and f.wuberIn then relay(f) elseif f.grows then fieldFit(f, tonumber(f:GetWidth()) or 0) end
+	end
 	f.hint:SetText(opts.placeholder or "")
 	local function current()
 		if opts.get then
@@ -169,6 +236,7 @@ function T.Field(parent, w, h, opts)
 	function f.SetText(self, t)
 		eb:SetText(t or "")
 		if t and t ~= "" then self.hint:Hide() elseif not self.focused then self.hint:Show() end
+		grown()
 	end
 	function f.Sync(self)
 		if self.focused then return end
@@ -199,11 +267,11 @@ function T.Field(parent, w, h, opts)
 		f.focused = true
 		f.before = f:Text()
 		f.hint:Hide()
-		f.edge:SetColor("accent")
+		ring(true)
 		if not opts.multi then pcall(self.HighlightText, self) end
 	end)
 	eb:SetScript("OnEditFocusLost", function()
-		f.edge:SetColor("line")
+		ring(false)
 		local ok, err = pcall(done, true)
 		if not ok then W.Error("field", err) end
 	end)
@@ -237,6 +305,7 @@ function T.Field(parent, w, h, opts)
 				Try(self, "SetCursorPosition", math.min(at, #kept))
 			end
 		end
+		grown()
 		if opts.onChange then
 			local ok, err = pcall(opts.onChange, f:Text())
 			if not ok then W.Error("field", err) end
@@ -270,7 +339,8 @@ end
 -- content = the frame that holds the rows (default view.content), source = fn() -> offset, max
 -- (instead of measuring content against view), lift = how many frame levels above view the fades
 -- sit (default 40; a list that other screens open over takes less, so its fades stay under them),
--- bar = false (no scroll bar; by default a thin one shows on the right while the list can scroll).
+-- bar = false (no scroll bar; by default a thin one shows on the right while the list can scroll),
+-- barOn = a frame that does not clip (the bar stands beside the rows, in the room at the page's side, and lies over none of them).
 -- (3.0.0) It runs only while something moves, and falls asleep by itself: it wakes when the view, a frame in it or a frame in one
 -- of those is placed, sized, shown or hidden, and at the wheel (fd:Wake(): now). A view with nothing in it has nothing that could wake
 -- it and is asked 5 times a second. managed = true: its maker wakes it (T.Scroll).
@@ -314,11 +384,34 @@ end
 
 -- paints a fade: solid colour at the edge, clear towards the rows (SetGradient with CreateColor, or
 -- SetGradientAlpha on older clients, or a flat half-alpha band where neither exists). (3.0.0) On glass nothing has one colour
--- to fade into (T.GlassWindow): there the edge is a soft shade, no more
-local function paintFade(t, top, colour)
+-- to fade into (T.GlassWindow): there the edge is a soft shade, no more; but on a sheet or a floating card it is that one's colour
+local function bedOf(view)
+	if not T.GlassWindow() then return nil end
+	for _ = 1, 12 do
+		local s = view.wuberSurface
+		if s and (s.kind == "sheet" or s.kind == "float") then return s.kind, view end
+		view = Try(view, "GetParent")
+		if type(view) ~= "table" then return nil end
+	end
+end
+-- the colour a sheet or a floating card has at an edge of the view: it goes from its fill at the top to its low at the foot
+local function bedColour(view, card, bed, top)
+	local fill, low = T.Look(bed .. ".fill"), T.Look(bed .. ".low")
+	if not low then return fill, 0 end
+	local a, b, y = tonumber(Try(card, "GetTop")), tonumber(Try(card, "GetBottom")), tonumber(Try(view, top and "GetTop" or "GetBottom"))
+	local k = top and 0 or 1
+	if a and b and y and a - b > 1 then k = math.floor(math.max(0, math.min(1, (a - y) / (a - b))) * 50 + 0.5) / 50 end
+	local r, g, bl = T.RGB(fill)
+	local r2, g2, b2 = T.RGB(low)
+	return { r + (r2 - r) * k, g + (g2 - g) * k, bl + (b2 - bl) * k }, k
+end
+-- named: the caller said what is behind the list, and that is it. The upper shade is the lighter one: nothing above it is shaded, so a
+-- strong one draws a line there.
+local function paintFade(t, top, colour, bed, named)
 	local full = 1
-	if T.GlassWindow() then colour, full = T.Look("text.shade"), 0.5 end
-	local r, g, b = T.RGB(colour)
+	if bed then colour = bed
+	elseif T.GlassWindow() and not named then colour, full = T.Look("text.shade"), top and 0.3 or 0.5 end
+	local r, g, b = T.RGB(colour or "black")
 	local lo, hi = top and 0 or full, top and full or 0 -- VERTICAL: min is the bottom, max the top
 	local ok = false
 	if type(CreateColor) == "function" and t.SetGradient then
@@ -341,7 +434,7 @@ end
 -- the thin scroll bar every clipped list gets with its fades: a faint track on the right
 -- edge and a thumb as long as the part in view, placed by how far the list is scrolled. Shown only
 -- while the list can scroll; it never takes the mouse (the wheel scrolls) and only moves, never fades.
-local BAR = { w = 3, inset = 4, right = 3, minThumb = 18 }
+local BAR = { w = 3, inset = 4, right = 3, minThumb = 18, beside = 8 }
 local function barTex(holder, colour, alpha)
 	local t = T.Line(holder, colour, alpha, "OVERLAY")
 	Try(t, "SetDrawLayer", "OVERLAY", 7)
@@ -381,7 +474,7 @@ local function paintBar(fd, above, below, h)
 	fd.barAt = at
 	fd.thumb:SetHeight(th)
 	fd.thumb:ClearAllPoints()
-	fd.thumb:SetPoint("TOPRIGHT", fd.holder, "TOPRIGHT", -BAR.right, -y)
+	fd.thumb:SetPoint("TOPRIGHT", fd.holder, "TOPRIGHT", fd.barX, -y)
 end
 
 function T.EdgeFade(view, opts)
@@ -389,19 +482,28 @@ function T.EdgeFade(view, opts)
 	Try(view, "SetClipsChildren", true)
 	local holder = CreateFrame("Frame", nil, view)
 	holder:SetAllPoints(view)
-	local fd = { view = view, holder = holder, colour = opts.colour or "black", size = opts.size or 24,
+	local fd = { view = view, holder = holder, colour = opts.colour, size = opts.size or 24,
 		content = opts.content, source = opts.source, lift = tonumber(opts.lift) or 40, wait = 0, still = 0 }
 	fd.top, fd.bottom = fadeTex(holder, true), fadeTex(holder, false)
 	if opts.bar ~= false then
-		fd.track = barTex(holder, "white", 0.08)
-		fd.track:SetPoint("TOPRIGHT", holder, "TOPRIGHT", -BAR.right, -BAR.inset)
-		fd.track:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", -BAR.right, BAR.inset)
-		fd.thumb = barTex(holder, "muted", 0.7)
+		local on = opts.barOn or holder
+		fd.barX = opts.barOn and BAR.beside or -BAR.right
+		fd.track = barTex(on, "white", 0.08)
+		fd.track:SetPoint("TOPRIGHT", holder, "TOPRIGHT", fd.barX, -BAR.inset)
+		fd.track:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", fd.barX, BAR.inset)
+		fd.thumb = barTex(on, "muted", 0.7)
 	end
 	function fd.SetColour(self, c)
-		self.colour = c or "black"
-		paintFade(self.top, true, self.colour)
-		paintFade(self.bottom, false, self.colour)
+		self.colour = c
+		local bed, card = bedOf(view)
+		self.bed, self.bedCard = bed, card
+		local high, low
+		if bed then
+			high, self.bedHigh = bedColour(view, card, bed, true)
+			low, self.bedLow = bedColour(view, card, bed, false)
+		end
+		paintFade(self.top, true, self.colour, high, c ~= nil)
+		paintFade(self.bottom, false, self.colour, low, c ~= nil)
 	end
 	function fd.Bar(self)
 		paintBar(self, amounts(self))
@@ -440,6 +542,11 @@ function T.EdgeFade(view, opts)
 			self.bottom:SetHeight(size)
 		end
 		local topOn, botOn = above > 1, below > 1
+		if self.bed and (topOn or botOn) then -- (it stands elsewhere on its card now: that has another colour there)
+			local _, high = bedColour(view, self.bedCard, self.bed, true)
+			local _, low = bedColour(view, self.bedCard, self.bed, false)
+			if high ~= self.bedHigh or low ~= self.bedLow then self:SetColour(self.colour) end
+		end
 		if self.topOn ~= topOn then
 			self.topOn = topOn
 			self.top:SetShown(topOn)
@@ -1024,7 +1131,7 @@ function T.Scroll(parent, opts)
 	s.content = c
 	s.offset, s.target, s.max = 0, 0, 0
 	local fd = T.EdgeFade(clip, { colour = opts and opts.colour, size = opts and opts.size, lift = opts and opts.lift, content = c,
-		managed = true, source = snapOn and function() return s.offset, s.max end or nil })
+		managed = true, barOn = opts and opts.barOn, source = snapOn and function() return s.offset, s.max end or nil })
 	s.edgeFade = fd -- (a snap list: the fade is also on s.clip, the frame that clips)
 	local rows, stops, maxStop, spare, glide
 	local sleeps = opts and opts.sleeps -- (3.0.0) no OnUpdate at all while it stands still (T.List)
@@ -1271,8 +1378,36 @@ local function dress(card, close, noTop, grows)
 		self.sub:SetText(sub or "")
 		self:LayTitle()
 	end
+	-- (3.0.0) a word beside the title that says why when the mouse is on it ("Blocked"). nil: none
+	local badge
+	local function placeBadge()
+		local on = badge and badge:IsShown()
+		local beside = on and badge:GetWidth() + 8 or 0
+		card.title:SetPoint("RIGHT", card, "RIGHT", -56 - beside, 0)
+		if not on then return end
+		local room = (tonumber(card:GetWidth()) or 0) - 16 - 56 - beside
+		local x = T.FitWidth(card.title, card.title.wuberText)
+		badge:ClearAllPoints()
+		badge:SetPoint("LEFT", card, "TOPLEFT", 16 + (room > 0 and math.min(x, room) or x) + 8, -18 - T.TextHeight(card.title, 1) / 2)
+	end
+	function card.SetBadge(_, words, colour, title, text)
+		if not words and not badge then return end
+		if not badge then
+			badge = T.Badge(top, words, colour)
+			badge:EnableMouse(true)
+			card.badge = badge
+			card:HookScript("OnSizeChanged", placeBadge)
+		end
+		badge:SetShown(words ~= nil)
+		if words then
+			badge:SetBadge(words, colour)
+			T.Tip(badge, title or words, text)
+		end
+		card:LayTitle()
+	end
 	-- the body starts under the title, where that has two lines too
 	function card.LayTitle(self)
+		if badge then placeBadge() end
 		local sub = (self.sub.wuberText or "") ~= ""
 		if grows then
 			self.topPad = (sub and HEAD.growsSub or HEAD.grows) + math.ceil(T.LineExtra(self.title))
@@ -1326,18 +1461,24 @@ end
 
 -- (3.0.0) A sheet made without a height is as tall as what is in it: f.column (T.Column: f.column:Add, :Foot ...) stands in its
 -- body and scrolls when it would be taller than room(). size(h) gives the card its height.
-local function columnIn(f, card, room, size)
-	local col = T.Column(card.body, { pad = 16, scroll = true, foot = true, maxHeight = 1 }) -- (16: where its title and buttons stand)
+-- tall: always as tall as room(), whatever is in it; a part that fills (fill = true) takes what the others leave.
+local function columnIn(f, card, room, size, tall)
+	local col = T.Column(card.body, { pad = 16, scroll = true, foot = true, maxHeight = not tall and 1 or nil }) -- (16: where its title and buttons stand)
 	f.column = col
 	local function fit(shown)
 		card:LayTitle()
 		size(card.topPad + shown + (card.layFootFoot or 0))
 	end
-	col.onHeight = fit
+	if not tall then col.onHeight = fit end -- (a tall one keeps its height, whatever is in it)
 	-- f:FitColumn(): asked at Open, and while it is open by itself when its title, its main button or its link takes another room.
 	-- What is in the column is measured again by col:Layout().
 	function f.FitColumn()
 		card:LayTitle()
+		if tall then
+			size(room())
+			col:Layout()
+			return
+		end
 		col.maxHeight = math.max(120, room() - card.topPad - (card.layFootFoot or 0))
 		fit((col:Layout(math.floor(tonumber(card:GetWidth()) or 0))))
 	end
@@ -1398,10 +1539,14 @@ end
 -- sheet.body (put rows on it, under the title), sheet:Open(), sheet:Close(instant), sheet:SetTitle(t, sub),
 -- sheet:SetSheetHeight(h), sheet.onClose(byPlayer), sheet:MainButton(label, onClick[, tip]), sheet:Link(label, onClick[, tip]).
 -- (3.0.0) height = nil: the sheet is as tall as what is in sheet.column (a T.Column in its body, with a foot of its own) and
--- never covers its host's top 40; a long title takes a second line. A main button that is an offer: sheet:MainButton(""):Offer(offer, mod).
+-- never covers its host's top 40; a long title takes a second line. sheet:SetBadge(words, colour, title, text): a word beside the
+-- title ("Blocked") that says why under the mouse (title, text: its tooltip); nil: none. A main button that is an offer: sheet:MainButton(""):Offer(offer, mod).
 -- opts.head = n: the dim reaches over the top n of host too, but only below them does it take the mouse (a click
 -- there closes the sheet), and (r49, E1-07) the window's header buttons (fold, cog, x) are lifted over the dim while the
 -- sheet is up (UI.HeadAbove), so they are drawn whole and stay usable; hidden in any way it puts them back.
+-- opts.width = n: where host has room beside it the card is that wide, in the middle, a little above the foot (words over a whole wide
+-- window are hard to read); narrower than that it is the usual one. opts.tall = true (without a height): always as tall as the page
+-- under opts.head allows, for a page of its own; a part of sheet.column that fills takes what is left.
 -- opts.secure = true: the sheet holds a secure frame, so in combat it opens and closes at once. It moves by SetPoint
 -- inside its own clipping frame (no Translation); Reduce motion: a 0.12 s fade in place.
 local sheetCount = 0
@@ -1434,18 +1579,6 @@ local function escGive(sh)
 		if at then list[at] = t[2] end
 	end
 end
--- (3.0.0) paint(glass) now, and again when the window becomes glass or stops being it (T.GlassWindow): the older cards and the
--- sheets are drawn as before until then, and as a card kind of the look from then on. One paint for each owner, the last given.
-local function onGlass(owner, paint)
-	local was = T.GlassWindow()
-	owner.glassKey = owner.glassKey or {}
-	paint(was)
-	T.OnTheme(owner.glassKey, function()
-		if T.GlassWindow() == was then return end
-		was = not was
-		paint(was)
-	end)
-end
 -- a sheet's card: its own flat fill, and on glass the look's kind
 local function sheetSkin(card, kind)
 	local flat = card.bg
@@ -1456,7 +1589,9 @@ local function sheetSkin(card, kind)
 		card.bg = glass and card.surface.fill or flat
 	end)
 end
-local function topRounded(frame, colour, radius, layer, sub)
+-- (a sheet's own fill is made when it is first seen, or first asked for: s.parts. Most sheets of a page are never opened, and on glass
+-- none of them shows it.)
+local function topParts(frame, radius, layer, sub)
 	local px = radius or T.CORNER.radius
 	local c = 0.25
 	local coords = {
@@ -1478,22 +1613,44 @@ local function topRounded(frame, colour, radius, layer, sub)
 	parts.T:SetPoint("BOTTOMRIGHT", parts.TR, "BOTTOMLEFT")
 	parts.M:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -px)
 	parts.M:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
-	local s = { parts = parts, colour = colour or "panel", alpha = 1 }
+	return parts
+end
+local function topRounded(frame, colour, radius, layer, sub)
+	local s = { colour = colour or "panel", alpha = 1, shown = true }
+	local function paint(parts)
+		local r, g, b, al = T.RGB(s.colour, s.alpha)
+		for _, t in pairs(parts) do t:SetVertexColor(r, g, b, al) end
+	end
+	setmetatable(s, { __index = function(_, k)
+		if k ~= "parts" then return nil end
+		s.parts = topParts(frame, radius, layer, sub)
+		paint(s.parts)
+		if not s.shown then s:SetShown(false) end
+		return s.parts
+	end })
 	function s.SetColor(self, col, a)
 		self.colour, self.alpha = col, a or 1
-		local r, g, b, al = T.RGB(col, self.alpha)
-		for _, t in pairs(self.parts) do t:SetVertexColor(r, g, b, al) end
+		local parts = rawget(self, "parts")
+		if parts then paint(parts) end
 	end
-	function s.SetShown(self, shown) for _, t in pairs(self.parts) do t:SetShown(shown) end end
-	s:SetColor(s.colour)
+	function s.SetShown(self, shown)
+		self.shown = shown and true or false
+		local parts = rawget(self, "parts") or self.shown and Try(frame, "IsVisible") == true and self.parts
+		if parts then for _, t in pairs(parts) do t:SetShown(self.shown) end end
+	end
+	function s.Seen() return s.shown and s.parts end
+	Try(frame, "HookScript", "OnShow", s.Seen)
 	if type(T.OnTheme) == "function" then
 		T.OnTheme(s, function() s:SetColor(s.colour, s.alpha) end)
 	end
 	return s
 end
+local SHEET = { aside = 24, lift = 16 } -- (opts.width: at least that much room beside the card; how far above the page's foot)
 function T.Sheet(host, height, title, opts)
 	local secure = type(opts) == "table" and opts.secure
 	local head = type(opts) == "table" and tonumber(opts.head) or nil
+	local widest = type(opts) == "table" and tonumber(opts.width) or nil
+	local tall = height == nil and type(opts) == "table" and opts.tall
 	sheetCount = sheetCount + 1
 	-- (job 2767; #303: with opts.head too) a sheet inside a window is named so Escape can close it ALONE: while it is open it takes
 	-- its window's place in UISpecialFrames (see escTake), so the first Escape closes the sheet and the next the window
@@ -1513,10 +1670,21 @@ function T.Sheet(host, height, title, opts)
 		sh.dim.fill = T.NineSlice(sh.dim, "rounded", T.CORNER.window, 0.25, "BACKGROUND", 0)
 		sh.dim.fill:SetColor("black", 1) -- shown at 50% (put)
 		sh.dim.fill.px = T.CORNER.window
-		onGlass(sh.dim, function(glass) WidgetsMod.Corners(sh.dim.fill, glass and T.Look("sheet.radius") or T.CORNER.window) end)
+		onGlass(sh.dim, function(glass) -- (glass: the window's own corner, cut to the pixel; the older picture's soft one stood out past it)
+			if glass and not sh.dim.shape then sh.dim.shape = T.Wash(sh.dim, "black", "sheet.radius", "BACKGROUND", 0) end
+			if sh.dim.shape then sh.dim.shape:SetShown(glass) end
+			sh.dim.fill:SetShown(not glass)
+		end)
 	else
 		sh.dim.fill = T.Line(sh.dim, "black", 1, "BACKGROUND") -- shown at 50% (put)
 		sh.dim.fill:SetAllPoints(sh.dim)
+	end
+	local function paintDim()
+		local c = T.GlassWindow() and T.Look("sheet.dim") or "black"
+		if head then return (T.GlassWindow() and sh.dim.shape or sh.dim.fill):SetColor(c) end
+		sh.dim.fill:SetColorTexture(T.RGB(c))
+		-- (its foot is the glass window's round one: the card covers the last piece, and beside the card's corners nothing may show)
+		sh.dim.fill:SetPoint("BOTTOMRIGHT", sh.dim, "BOTTOMRIGHT", 0, T.GlassWindow() and not widest and T.Look("sheet.radius") or 0)
 	end
 	sh:SetScript("OnMouseDown", function(self) W.Safe("sheet", self.Close, self, nil, true) end)
 	sh.wuberNoTip = true -- a click blocker (the dim): no tooltip on empty space
@@ -1539,7 +1707,8 @@ function T.Sheet(host, height, title, opts)
 	card:SetHeight(height or 300)
 	card:EnableMouse(true)
 	card.wuberNoTip = true
-	card.bg = topRounded(card, "panel", 14, "BACKGROUND", 0)
+	local flat = topRounded(card, "panel", 14, "BACKGROUND", 0)
+	card.bg = flat
 	sheetSkin(card, "sheet")
 	sh.card = card
 	dress(card, function() sh:Close(nil, true) end, true, height == nil)
@@ -1557,25 +1726,50 @@ function T.Sheet(host, height, title, opts)
 	end
 	-- (from before 3.0.0: a caller with an OnHide script of its own calls this from it)
 	function sh.HeadDown() lift(false) escGive(sh) cover(sh, false) end
+	-- (opts.width) on a page with room to spare the card keeps that width, in the middle, a little above the page's foot
+	local function narrow() return widest ~= nil and (tonumber(sh:GetWidth()) or 0) >= widest + 2 * SHEET.aside end
 	local function put(p, fadeOnly)
-		local y = fadeOnly and 0 or -(1 - p) * sh.sheetH
-		card:SetPoint("BOTTOMLEFT", sh, "BOTTOMLEFT", 0, y)
-		card:SetPoint("BOTTOMRIGHT", sh, "BOTTOMRIGHT", 0, y)
+		local free = narrow() and SHEET.lift or 0
+		local y = free - (fadeOnly and 0 or (1 - p) * (sh.sheetH + free))
+		if free > 0 ~= (sh.freely or false) then
+			sh.freely = free > 0
+			card:ClearAllPoints()
+			if sh.freely then card:SetWidth(widest) end
+		end
+		if sh.freely then
+			card:SetPoint("BOTTOM", sh, "BOTTOM", 0, y)
+		else
+			card:SetPoint("BOTTOMLEFT", sh, "BOTTOMLEFT", 0, y)
+			card:SetPoint("BOTTOMRIGHT", sh, "BOTTOMRIGHT", 0, y)
+		end
+		sh.at = p
 		sh.dim:SetAlpha(0.5 * p)
 		sh:SetAlpha(fadeOnly and p or 1)
 	end
+	if widest then
+		sh:HookScript("OnSizeChanged", function(self)
+			if not self.open or narrow() == (self.freely or false) then return end
+			put(self.at or 1, reduced())
+			if self.FitColumn then self.FitColumn() end
+		end)
+	end
 	function sh.SetTitle(self, t, sub) card:SetTitle(t, sub) end
+	function sh.SetBadge(self, ...) card:SetBadge(...) end
 	function sh.MainButton(self, ...) return card:MainButton(...) end
 	function sh.Link(self, ...) return card:Link(...) end
 	function sh.SetSheetHeight(self, h) self.sheetH = h card:SetHeight(h) end
 	if height == nil then
-		columnIn(sh, card, function() return (tonumber(host:GetHeight()) or 0) - 40 end, function(h) sh:SetSheetHeight(h) end)
+		columnIn(sh, card, function() return (tonumber(host:GetHeight()) or 0) - math.max(44, head and head + 8 or 0) end, -- (44: a page's header)
+			function(h) sh:SetSheetHeight(h) end, tall)
 	end
 	local function instant() return secure and InCombatLockdown and InCombatLockdown() end
 	function sh.Open(self)
 		finish(self)
 		self.open = true
 		self:Show()
+		flat.Seen()
+		paintDim()
+		if widest then put(self.at or 0, true) end -- (its width first: what is in it is measured by that)
 		if self.FitColumn then self.FitColumn() end
 		cover(self, true)
 		lift(true)
@@ -1629,6 +1823,7 @@ function T.SheetCard(parent, width, height, title)
 	dress(card, function() f:Close(nil, true) end, nil, height == nil)
 	f.title, f.sub, f.close, f.body = card.title, card.sub, card.close, card.body
 	function f.SetTitle(self, t, sub) card:SetTitle(t, sub) end
+	function f.SetBadge(self, ...) card:SetBadge(...) end
 	function f.MainButton(self, ...) return card:MainButton(...) end
 	function f.Link(self, ...) return card:Link(...) end
 	local function put(p, still)
@@ -1689,7 +1884,7 @@ end
 local function pickedEdge(f, on)
 	if not on and not f.pickedLine then return end
 	if not f.pickedLine then
-		f.pickedLine = T.Rounded(f, "accent", nil, "BACKGROUND", 2, nil, "line") -- (nil: round the corner the card has)
+		f.pickedLine = T.Edge(f, "accent", nil, "BACKGROUND", 2, 1.5) -- (nil: round the corner the card has)
 	end
 	f.pickedLine:SetShown(on and true or false)
 end
@@ -1713,6 +1908,15 @@ local function listPlace(b, wordsH, underH)
 	T.PlaceOnce(b.label, "TOPLEFT", b, "TOPLEFT", b.textX, -math.floor((b.fitted.height - wordsH - underH) / 2))
 	T.PlaceOnce(b.sub, "TOPLEFT", b.label, "BOTTOMLEFT", 0, -2)
 end
+-- at rest: on glass the look's own card, or its "picked" one
+local function listRest(b)
+	if b.surface and T.GlassWindow() then b.surface:SetKind(b.isPicked and "picked" or "plain") else b.bg:SetColor("card") end
+end
+local function listPicked(b, on)
+	b.isPicked = on and true or nil
+	pickedEdge(b, on)
+	listRest(b)
+end
 local LIST_OFFER = {
 	words = function(b, words, foot)
 		if b.label.wuberText == words and b.sub.wuberText == foot then return end
@@ -1723,7 +1927,7 @@ local LIST_OFFER = {
 	off = function(b, off)
 		b.label:SetTextColor(T.RGB(off and "offText" or b.glyphColour == "red" and "red" or "white"))
 		if b.icon then b.icon:SetVertexColor(T.RGB(off and "offText" or b.glyphColour or "glow")) end
-		b.bg:SetColor("card")
+		listRest(b)
 	end,
 }
 local function listFit(b, width)
@@ -1764,10 +1968,12 @@ function T.ListButton(parent, w, h, label, sub, glyph, colour)
 	T.Box(b.label, b, { min = w, grow = false, pad = x + 14 }) -- (text fit) bound to the row it names (its list sizes it)
 	b.label:SetText(label or "")
 	b.sub:SetText(sub or "")
-	b:SetScript("OnEnter", function(self) if not self.inactive then self.bg:SetColor("hover") end end)
-	b:SetScript("OnLeave", function(self) self.bg:SetColor("card") end)
-	T.Press(b, { fill = b.bg })
-	b.textX, b.ownH, b.glyphColour, b.fitted, b.Fit, b.SetPicked = x, h, colour, {}, listFit, pickedEdge
+	b:SetScript("OnEnter", function(self) if not self.inactive then self.bg:SetColor(T.GlassWindow() and T.Look("ghost.hover") or "hover") end end)
+	b:SetScript("OnLeave", listRest)
+	T.Press(b, { fill = function(self) return self.bg end })
+	b.textX, b.ownH, b.glyphColour, b.fitted, b.Fit, b.SetPicked = x, h, colour, {}, listFit, listPicked
+	sheetSkin(b, "plain")
+	if b.disc then onGlass(b.disc, function(glass) b.disc:SetVertexColor(T.RGB(glass and "accent" or "panel", glass and 0.18 or nil)) end) end
 	T.TakesOffers(b, LIST_OFFER)
 	local show = b.Offer
 	function b.Offer(self, offer, mod) -- (offer.on: this is the one picked. An offer without it is not, unless its screen says so)
@@ -1782,10 +1988,15 @@ end
 -- T.Para(parent, size, colour, width, weight): size is a T.SIZE name; a wrapping paragraph whose height follows its text
 -- (fs:SetPara(text) measures the lines, so nothing is cut off and nothing floats in a gap). The measure is a first guess:
 -- after the text is set, the game is asked whether it is cut and its answer decides the lines (T.ParaFit).
+-- (3.0.0, speed) A text's width is the sum of its letters, so each word is measured once and added up: a settings page asked for the width
+-- of every beginning of every line before. Only a text with the game's own codes in it ("|") is still measured as it grows: a code
+-- may reach over a space.
 local function paraLines(text, px, weight, room, slack)
-	local total = 0
-	for line in (tostring(text or "") .. "\n"):gmatch("([^\n]*)\n") do
-		local n, cur = 1, ""
+	text, slack = tostring(text or ""), slack or 1.07
+	local total, plain = 0, not text:find("|", 1, true)
+	local space = plain and T.MeasureText(" ", px, weight) or 0
+	for line in (text .. "\n"):gmatch("([^\n]*)\n") do
+		local n, cur, far = 1, "", 0
 		for word in line:gmatch("%S+") do
 			-- (wave 4) Chinese and Japanese have no spaces: each character may end a line, so a word holding such characters is
 			-- measured piece by piece (a word without them is the one piece it always was)
@@ -1803,10 +2014,13 @@ local function paraLines(text, px, weight, room, slack)
 			local whole = word
 			for p = 1, pieceList and #pieceList or 1 do
 			word = pieceList and pieceList[p] or whole
-			local try = cur == "" and word or (cur .. ((pieceList and p > 1) and "" or " ") .. word)
+			local joined = pieceList and p > 1
+			local try = plain and word or cur == "" and word or (cur .. (joined and "" or " ") .. word)
+			local wide = (plain or cur ~= "") and T.MeasureText(try, px, weight) or 0
+			local to = plain and cur ~= "" and far + (joined and 0 or space) + wide or wide
 			-- (#265 #269 #270) 7% over the font table (was 4): the game draws small text about 6% wider than the font table (2.4.3 run 3);
 			-- a spare line costs a little height, a cut line loses words
-			if cur ~= "" and T.MeasureText(try, px, weight) * (slack or 1.07) > room then n, cur = n + 1, word else cur = try end
+			if cur ~= "" and to * slack > room then n, cur, far = n + 1, word, wide else cur, far = try, to end
 			end
 		end
 		total = total + n
@@ -1862,7 +2076,7 @@ function T.Para(parent, px, colour, width, weight)
 	fs.paraW = width
 	function fs.SetPara(self, text)
 		-- (wave 4) Chinese is written without spaces: the game must be allowed to wrap between characters (English: as built)
-		local cjk = W.Locale and W.Locale.Code and (W.Locale.Code() == "zhCN" or W.Locale.Code() == "zhTW") or false
+		local cjk = W.Locale and W.Locale.Code and (W.Locale.Code() == "zhCN" or W.Locale.Code() == "zhTW") or self.paraBreak or false
 		if cjk ~= (self.paraCJK or false) then self.paraCJK = cjk Try(self, "SetNonSpaceWrap", cjk) end
 		local lines = paraLines(text, px, weight or "regular", self.paraW, self.paraSlack)
 		-- one line: as it always was; each further line adds the label's own step (its drawn size and line spacing)
@@ -1944,7 +2158,8 @@ end
 local function anchored(f) return f == nil or (tonumber(Try(f, "GetNumPoints")) or 0) > 0 end
 local function rowLayout(row)
 	local belowH = row.below and (tonumber(Try(row.below, "GetHeight")) or 0) or -1
-	local sig = table.concat({ row.titleText, row.subText, row.markLineText or "", rowRoom(row), row.textX, belowH, tostring(row.below), row.lead and 1 or 0,
+	local room = rowRoom(row)
+	local sig = table.concat({ row.titleText, row.subText, row.markLineText or "", room, row.textX, belowH, tostring(row.below), row.lead and 1 or 0,
 		row.rightFrame and 1 or 0, T.DrawnSize(ROW.title), T.DrawnSize(ROW.sub), T.Spacing(ROW.title), T.Spacing(ROW.sub),
 		T.textEpoch or 0 }, "\1") -- (a text refresh, e.g. the font arriving, lays every row out again: its words are set again)
 	-- (review) and only while every part it places still stands where it put it: other code (a card's chips) may have cleared one
@@ -1955,8 +2170,15 @@ local function rowLayout(row)
 	end
 	row.laySig = nil
 	row.laying = true
-	local room = rowRoom(row)
 	local hasSub = row.subText ~= ""
+	-- (3.0.0) one long word that would be cut beside the control: the control goes under the words, and they get the whole width
+	local under = false
+	if row.rightFrame and row.rightW > 0 and row.kind ~= "chevron" then
+		local need = math.max(longest(row.title, row.titleText, room), hasSub and longest(row.sub, row.subText, room) or 0)
+		if need > room then under, room = true, math.max(room, row.group.width - row.textX - ROW.pad) end
+		row.title.paraBreak = need > room or nil -- (wider than even that: broken inside the word, never "...")
+		row.sub.paraBreak = row.title.paraBreak
+	end
 	-- (2.8.0) a mark over the title (Row:SetMark): a short gold line, part of the words' height
 	local mh = 0
 	if row.markLine then
@@ -1990,6 +2212,11 @@ local function rowLayout(row)
 	if mh > 0 then T.PlaceOnce(row.markLine, "TOPLEFT", row, "TOPLEFT", row.textX, -y) end
 	T.PlaceOnce(row.title, "TOPLEFT", row, "TOPLEFT", row.textX, -(y + mh))
 	if hasSub then T.PlaceOnce(row.sub, "TOPLEFT", row.title, "BOTTOMLEFT", 0, -ROW.between) end
+	local mid = top / 2
+	if under then
+		T.PlaceOnce(row.rightFrame, "TOPRIGHT", row, "TOPRIGHT", -ROW.pad, -(top - ROW.textPad + ROW.between))
+		top = top - ROW.textPad + ROW.between + (tonumber(Try(row.rightFrame, "GetHeight")) or 0) + ROW.pad
+	end
 	local h = top
 	if row.below then
 		local bh = tonumber(Try(row.below, "GetHeight")) or 0
@@ -1998,12 +2225,13 @@ local function rowLayout(row)
 	end
 	-- the disc and the control at the right sit at the middle of the words' part
 	if row.lead then
-		T.PlaceOnce(row.lead, "CENTER", row, "TOPLEFT", ROW.pad + ROW.disc / 2, -top / 2)
+		T.PlaceOnce(row.lead, "CENTER", row, "TOPLEFT", ROW.pad + ROW.disc / 2, -mid)
 	end
-	if row.rightFrame then
-		T.PlaceOnce(row.rightFrame, "RIGHT", row, "TOPRIGHT", -ROW.pad, -top / 2)
+	if row.rightFrame and not under then
+		T.PlaceOnce(row.rightFrame, "RIGHT", row, "TOPRIGHT", -ROW.pad, -mid)
 	end
 	row.wordsH = top
+	row.under = under -- (UI.Settings.Rows: such a row's words have the whole width, whatever stands beside its switch)
 	row:SetHeight(h)
 	row.laying = nil
 	row.laySig, row.layH = sig, h
@@ -2128,7 +2356,8 @@ function Group:Row(opts)
 		row.lead = CreateFrame("Frame", nil, row)
 		row.lead:SetSize(ROW.disc, ROW.disc)
 		row.disc = T.Circle(row.lead, ROW.disc, "accent", "ARTWORK")
-		row.disc:SetVertexColor(T.RGB("accent", 0.18)) -- (by its name: another theme repaints it)
+		softDisc(row.disc) -- (by its name: another theme repaints it)
+		T.AfterFade(row.lead, row.disc, softDisc) -- (made while its page fades in it would stay solid, and hide the icon)
 		row.disc:SetPoint("CENTER", row.lead, "CENTER")
 		row.icon = T.Icon(row.lead, opts.icon, 16, "accent", "OVERLAY")
 		row.icon:SetPoint("CENTER", row.lead, "CENTER")
@@ -2200,14 +2429,13 @@ function Group:Row(opts)
 		Try(row.below, "SetParent", row)
 	end
 	-- the line under the row: from where the title starts to the card's edge
-	row.divider = T.Line(row, "line", nil, "ARTWORK")
-	row.divider:SetHeight(1)
+	row.divider = T.Line(row, "hair", nil, "ARTWORK")
 	row.divider:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", row.textX, 0)
 	row.divider:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, 0)
 	Try(row, "EnableMouse", true)
 	if opts.onClick and kind ~= "button" then
 		row:RegisterForClicks("LeftButtonUp")
-		row.fill = T.Rounded(row, ROW.clear, T.CORNER.radius, "BACKGROUND", 1)
+		row.fill = T.Rounded(row, ROW.clear, T.CORNER.radius, "BACKGROUND", 1, nil, "late")
 		row:SetScript("OnEnter", function(r) r.fill:SetColor("hover") end)
 		row:SetScript("OnLeave", function(r) r.fill:SetColor(ROW.clear) end)
 		row:SetScript("OnClick", function(r)
@@ -2256,11 +2484,15 @@ end
 
 -- (#317) the card laid out now, even inside a text refresh: for a page that needs the card's real height to place what is under it
 function Group:LayoutNow()
-	local y, last = 0, nil
+	local y, last, at = 0, nil, T.scaleEpoch or 0
 	for _, row in ipairs(self.rows) do
 		if not row.off then
 			local h = rowLayout(row)
 			T.PlaceOnce(row, "TOPLEFT", self, "TOPLEFT", 0, -y)
+			if row.hairAt ~= at then
+				row.hairAt = at
+				T.Hairline(row.divider)
+			end
 			row.divider:Show()
 			y = y + h
 			last = row
@@ -2293,11 +2525,7 @@ function T.RowGroup(parent, width, opts)
 	group.bg = T.Rounded(group, opts.colour or "card", T.CORNER.radius, "BACKGROUND", 0)
 	-- (2.9.1) Glass: only the card's fill lets a living skin's backdrop through (opts.solid: never)
 	if not opts.solid and type(T.Glass) == "function" then T.Glass(group.bg) end
-	if not opts.colour then
-		onGlass(group, function(glass)
-			if glass then group.bg:SetColor(T.Look("plain.fill"), T.Look("plain.alpha")) elseif group.bg.colour ~= "card" then group.bg:SetColor("card") end
-		end)
-	end
+	if not opts.colour then sheetSkin(group, "plain") end
 	return group
 end
 
@@ -2317,7 +2545,10 @@ function T.FlatCard(frame, fill, opts)
 	if colour and type(T.Glass) == "function" then T.Glass(fill, opts.solid ~= true) end
 	local function paintEdge(glass)
 		if frame.edge and opts.edge ~= false then
-			frame.edge:SetColor(glass and T.Look("plain.border") or "line", glass and T.Look("plain.borderAlpha") or nil)
+			local c, alpha = T.Look("plain.border"), T.Look("plain.borderAlpha")
+			if not glass then frame.edge:SetColor("line")
+			elseif frame.edge.Fade then frame.edge:Fade(c, c, alpha, T.Look("plain.borderLow"))
+			else frame.edge:SetColor(c, alpha) end
 		end
 	end
 	-- (3.0.0) on glass the look table's "plain" card; what the caller names wins
@@ -2334,9 +2565,16 @@ function T.FlatCard(frame, fill, opts)
 			local layer, sub = "BACKGROUND", 0
 			local m = type(fill) == "table" and type(fill.parts) == "table" and fill.parts.M
 			if m and m.GetDrawLayer then layer, sub = m:GetDrawLayer() end
-			local e = T.Rounded(frame, "line", T.CORNER.radius, layer or "BACKGROUND", math.min(7, (tonumber(sub) or 0) + 1), nil, "line")
-			frame.edge = e
-			if T.GlassWindow() then paintEdge(true) end
+			-- (its strength from the start: under a fade, as when its page opens, the game takes no other. One that is fainter at the foot
+			-- has it in its gradient: that lies on a full one)
+			local glass, rest = T.GlassWindow(), "line"
+			local low = glass and T.Look("plain.borderLow")
+			if glass and not low then
+				local r, g, b, a = T.RGB(T.Look("plain.border"), T.Look("plain.borderAlpha"))
+				rest = { r, g, b, a }
+			end
+			frame.edge = T.Edge(frame, rest, T.CORNER.radius, layer or "BACKGROUND", math.min(7, (tonumber(sub) or 0) + 1))
+			if low then paintEdge(true) end
 		end
 		-- (login memory) a card nobody has seen yet gets its edge the first time it shows: the cards built at login
 		-- under a closed window (the Drive console's, the driver rows') do not hold nine textures each until then
@@ -2820,8 +3058,7 @@ do
 		-- (both faint from their first colour on: see Row:Wash)
 		c.fill = T.PillFill(c, { T.C.black[1], T.C.black[2], T.C.black[3], 0.30 }, ITEM.chip, "BACKGROUND", 3)
 		c.fill:SetColor("black", 0.30)
-		c.line = T.PillFill(c, { T.C.quiet[1], T.C.quiet[2], T.C.quiet[3], 0.45 }, ITEM.chip, "BACKGROUND", 4)
-		for _, t in ipairs(c.line.parts) do t:SetTexture(T.MEDIA .. "pill_outline") end
+		c.line = T.Edge(c, { T.C.quiet[1], T.C.quiet[2], T.C.quiet[3], 0.45 }, nil, "BACKGROUND", 4)
 		c.icon = T.Icon(c, "star", ITEM.chipIcon, "white", "ARTWORK")
 		c.label = T.Text(c, "caption", "white", "LEFT", "bold")
 		c.m = {}
@@ -2880,7 +3117,7 @@ do
 		if (c.label.wuberText or "") ~= "" then h = math.max(h, T.FitPart(c.label, math.max(1, width - c.beside)) + 6) end
 		c:SetSize(width, h)
 		c.fill:SetHeight(h)
-		c.line:SetHeight(h)
+		c.line.refit()
 		return h
 	end
 
@@ -2906,7 +3143,12 @@ do
 		lead.icon:SetShown(name ~= nil)
 		local art = row.left == "badge" and name ~= nil
 		lead.disc:SetShown(not art)
-		lead.disc:SetVertexColor(T.RGB(data.iconTone or "accent", 0.18))
+		lead.disc.wuberTone = data.iconTone
+		softDisc(lead.disc)
+		if not lead.disc.wuberSoft then
+			lead.disc.wuberSoft = true
+			T.AfterFade(lead, lead.disc, softDisc)
+		end
 		if name then
 			if art and name ~= "crown" then
 				T.SetBadgeIcon(lead.icon, data.icon, kind == "vig")
@@ -2925,7 +3167,7 @@ do
 		local kind = row.cardKind
 		if not how then
 			row.surface:SetKind(kind)
-		elseif kind == "plain" or kind == "raised" then
+		elseif kind == "plain" or kind == "raised" then -- (of the look's own colours)
 			row.bg:SetColor(T.Look(how == 2 and "ghost.press" or "ghost.hover"))
 		else
 			local r, g, b = T.RGB(T.Look(kind .. ".fill"))
@@ -2959,8 +3201,9 @@ do
 		if not row.wuberListed then row.wuberShown = drawn end -- (in a T.List: the item, which T.Changed copied)
 		data = drawn
 		local kind = data.kind or "plain"
-		if row.cardKind ~= kind then
-			asKind(row, kind)
+		local card = kind == "plain" and data.picked and "picked" or kind
+		if row.cardKind ~= card then
+			asKind(row, card)
 		end
 		local other = false
 		row.title:SetText(data.title or "")
@@ -2984,7 +3227,7 @@ do
 			end
 		end
 		if other then row.layout = row.layout + 1 end
-		pickedEdge(row, data.picked)
+		pickedEdge(row, data.picked and kind ~= "plain") -- (a plain one is the look's "picked" card)
 		row.inactive = type(data.off) == "string" -- (T.Press: no press and no sound)
 		local alpha = data.off and ITEM.dim or 1
 		if row.alphaNow ~= alpha then
@@ -3446,7 +3689,7 @@ do
 		l.opts, l.max, l.left = opts, opts.max, 0
 		l.byId, l.free, l.order, l.ids, l.spans, l.seen, l.lineAt = {}, {}, {}, {}, {}, {}, {}
 		if opts.scroll ~= false then
-			local s = T.Scroll(l, { colour = opts.colour, snap = true, sleeps = true, size = 10 }) -- (whole rows: its soft edge is no taller than their air)
+			local s = T.Scroll(l, { colour = opts.colour, snap = true, sleeps = true, size = 10, barOn = l }) -- (whole rows: its soft edge is no taller than their air)
 			s:SetPoint("TOPLEFT", l, "TOPLEFT", 0, 0)
 			s:SetPoint("BOTTOMRIGHT", l, "BOTTOMRIGHT", 0, 0)
 			l.scroll, l.content = s, s.content

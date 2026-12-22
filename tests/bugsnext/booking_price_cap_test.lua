@@ -4,6 +4,7 @@
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local ANA, BEA, CAL, TESTCHAR = T.ANA, T.BEA, T.CAL, T.TESTCHAR
+local P = dofile(T.dir .. "/lib/player.lua")(T) -- what the player sees and presses
 local PLACE = "Booty Bay"
 local CHANGED = "Their price has just changed."
 
@@ -38,15 +39,15 @@ end
 
 local function onPlace()
 	local w, r, toasts = setup()
-	local b = r.W.UI.state.screens.confirm.request
-	return w, r, toasts, b, function() return b.label:GetText() or "" end
+	local b = P.request(r)
+	return w, r, toasts, b, function() return P.words(r, b) end
 end
 
 local function onHome()
 	local w, r, toasts = setup(true)
-	local go = r.W.UI.state.screens.home.where.go
-	eq(go.place, PLACE, "setup: Where to? has the place picked")
-	return w, r, toasts, go, function() return go.sub:GetText() or "" end
+	local go = P.request(r)
+	ok(P.words(r, go):find(PLACE, 1, true) or P.sees(r, PLACE), "setup: Where to? has the place picked")
+	return w, r, toasts, go, function() return P.words(r, go) end
 end
 
 local function overlayUp(r, button)
@@ -161,6 +162,7 @@ test("booking price cap: a Settings limit lowered since the button was drawn sti
 	for _, who in ipairs({ ANA, BEA, CAL }) do heardAt(r, who, 30000) end
 	r.W.UI.RefreshNow()
 	r.W.UI.SyncSecure()
+	w:advance(0.6) -- (3.0.0) for half a second after the price went up the button refuses: nobody can have read it yet
 	heardAt(r, ANA, 15000)
 	r.W.db.bookMaxGold = 2
 	r:clickOn(button)

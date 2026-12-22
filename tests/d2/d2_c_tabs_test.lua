@@ -3,10 +3,11 @@
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
-local function openWindow(wide)
+local function openWindow(wide, old)
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR, wide and { screenW = 1920, screenH = 1080 } or { screenW = 1024, screenH = 768 })
 	r.wide = wide and true or nil
+	if old then r.W.Theme.PICTURES = nil end -- (the 2.9 handset: a /reload straight after the update)
 	T.settle(w)
 	r.W.db.coach = true
 	-- (2.5.0) the Clickers tab (on by default) switched off: this is the three-tab bar (tests/clickers/e_tabs_test.lua proves the
@@ -94,14 +95,18 @@ test("d2 c: no tab and no logo in the top strip, which still drags the window", 
 	T.clean(w)
 end)
 
+-- (3.0.0) On the glass the chosen tab has a pale pill and full-strength words (T.Look "tabbar.pick"), the others the quiet ones: the
+-- accent does not read on see-through glass in every theme. The 2.9 handset keeps violet and no pill.
 test("d2 c: the chosen tab has a violet glyph and a violet word, the others are grey; no pill", function()
-	local w, r, ui, UI = openWindow()
+	for _, old in ipairs({ true, false }) do
+	local w, r, ui, UI = openWindow(nil, old)
 	local Th = r.W.Theme
+	eq(Th.GlassWindow(), not old, "control: which window")
 	local function check(want, when)
 		eq(ui.tab, want, when .. ": the open tab")
 		for _, tab in ipairs(ui.tabs) do
 			local b = tab.button
-			local c = tab.name == want and "accent" or "offText"
+			local c = tab.name == want and (old and "accent" or "white") or old and "offText" or "quiet"
 			local lr, lg, lb = b.label:GetTextColor()
 			ok(colourIs(Th, lr, lg, lb, c), when .. ": " .. tab.name .. "'s word is " .. c)
 			local gr, gg, gb, ga = b.glyph:GetVertexColor()
@@ -111,7 +116,11 @@ test("d2 c: the chosen tab has a violet glyph and a violet word, the others are 
 			for _, t in ipairs({ b:GetRegions() }) do
 				if t:GetObjectType() == "Texture" and t ~= b.glyph and t:IsVisible() then fills = fills + 1 end
 			end
-			eq(fills, 0, when .. ": no pill behind " .. tab.name)
+			if old or tab.name ~= want then
+				eq(fills, 0, when .. ": no pill behind " .. tab.name)
+			else
+				ok(fills > 0 and b.pick.parts.M:IsShown(), when .. ": the pill lies behind " .. tab.name)
+			end
 		end
 	end
 	check("Ride", "at open")
@@ -126,6 +135,7 @@ test("d2 c: the chosen tab has a violet glyph and a violet word, the others are 
 	UI.Toggle(true) w:advance(3)
 	check("Trips", "reopened on Trips")
 	T.clean(w)
+	end
 end)
 
 test("d2 c: the cog is not gold while Settings shows, and the tab you came from stays lit", function()
@@ -139,7 +149,7 @@ test("d2 c: the cog is not gold while Settings shows, and the tab you came from 
 	ok(not isGold(ui.gear.bg:GetVertexColor()), "nor its disc")
 	eq(ui.tab, "Trips", "the tab is still Trips")
 	local lr, lg, lb = tabOf(ui, "Trips").label:GetTextColor()
-	ok(colourIs(Th, lr, lg, lb, "accent"), "and Trips is still violet in the bar")
+	ok(colourIs(Th, lr, lg, lb, "white") and tabOf(ui, "Trips").pick.parts.M:IsShown(), "and Trips is still lit in the bar")
 	ok(H.visible(ui.tabbar), "the tab bar shows under Settings")
 	UI.CloseSettings() w:advance(1)
 	ok(not isGold(ui.gear.glyph:GetVertexColor()), "not gold after")
@@ -173,14 +183,18 @@ test("d2 c: the header buttons (Wide, the cog, the x) are 32 high, 8 apart, 16 f
 	check("narrow")
 	eq(ui.phone.fold.word:GetText(), "Wide", "and says Wide")
 	ok(UI.HeadRoom("most") >= UI.HeadRoom(), "the most is never less")
-	-- the wide window: the bar spans it, the three tabs stay in the left pane
+	-- the wide window: the bar spans it, and the three tabs stand in its middle, a phone wide (3.0.0; they stood in the left pane)
 	ui.phone.fold:Click() w:advance(1)
 	local win, bar = rect(ui.win), rect(ui.tabbar)
 	ok(near(bar.w, 720), "wide: the tab bar spans the window")
+	local from, to = win.l + win.w, win.l
 	for _, tab in ipairs(ui.tabs) do
-		local br = rect(tab.button)
-		ok(br.l + br.w <= win.l + 360.5, "wide: " .. tab.name .. " is in the left pane")
+		if H.visible(tab.button) then
+			local br = rect(tab.button)
+			from, to = math.min(from, br.l), math.max(to, br.l + br.w)
+		end
 	end
+	ok(near(from, win.l + 180) and near(to, win.l + 540), "wide: the tabs stand in the middle of the window: " .. from - win.l .. " to " .. to - win.l)
 	local pane = rect(UI.Fold.Pane())
 	ok(near(pane.b + pane.h, win.b + win.h) and near(pane.b, bar.b + bar.h), "wide: the side pane is above the bar, from the top")
 	T.clean(w)

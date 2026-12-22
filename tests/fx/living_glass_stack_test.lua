@@ -43,6 +43,7 @@ local function openWorld(opts)
 	local w = T.newWorld({ frameStep = 1 / 60 })
 	local r = T.rider(w, T.TESTCHAR, { screenW = opts.screenW or 1920, screenH = opts.screenH or 1080 })
 	local W = r.W
+	W.Theme.PICTURES = nil -- the 2.9 handset (a /reload straight after the update); the glass: tests/v3_shell
 	T.settle(w)
 	W.db = W.db or {}
 	W.db.reduceMotion = false

@@ -31,9 +31,9 @@ local function tripsRows(r)
 	local m = r.W.Mod("UI.Rider.Trips")
 	local live, unpaid = 0, 0
 	for _, row in ipairs((m and m.view and m.view().rows) or {}) do
-		if row.live and row.trip then
+		if row:IsShown() then
 			live = live + 1
-			if row.trip.unpaid then unpaid = unpaid + 1 end
+			if (row.title:GetText() or "") ~= "Orgrimmar" then unpaid = unpaid + 1 end
 		end
 	end
 	return live, unpaid

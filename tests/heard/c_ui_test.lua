@@ -11,6 +11,7 @@ local function world(on, withDriver)
 	local d = T.driver(w, T.ANITA)
 	local r = T.rider(w, T.TESTCHAR)
 	T.settle(w)
+	r.W.db.coach = true -- (the first-open guide was read: its card lies over the Whisper buttons, and since 3.0.0 a click on it whispers nobody)
 	if withDriver then T.goOnline(d) end
 	if on == true then r.W.db.heardSellers = true elseif on == false then r.W.db.heardSellers = false end
 	return w, d, r

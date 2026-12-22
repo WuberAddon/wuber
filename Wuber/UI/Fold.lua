@@ -61,6 +61,7 @@ local safeScript = KitMod.safeScript
 local ui = KitMod.ui
 local hideOverlays = SecureMod.hideOverlays
 local savePosition = WindowMod.savePosition
+local hold, letGo = WindowMod.hold, WindowMod.letGo
 local T = W.Theme
 local A = T.Animate
 local Try = T.Try
@@ -77,7 +78,7 @@ local PAGES = { ride = true, confirm = true, trips = true, settings = true, cons
 local TW = {
 	unfold = 0.30, widen = 0.28, sideAt = 0.08, side = 0.22, fromX = -40, -- unfold
 	fold = 0.26, sideOut = 0.12, toX = -24, narrowAt = 0.04, narrow = 0.22, -- fold
-	hold = 0.36, -- ui.animUntil: no secure overlay while the window changes width
+	hold = 0.36, -- no secure overlay while the window changes width
 	edge = 8, margin = 16, -- room kept at the screen's right edge; extra room the check asks for
 	fade = 0.18, -- a page's side content when the page changes while unfolded
 }
@@ -410,8 +411,7 @@ end
 local function playTween(tw)
 	tw.t0 = now()
 	st.tween = tw
-	ui.animUntil = math.max(N(ui.animUntil) or 0, tw.t0 + TW.hold)
-	tw.until_ = ui.animUntil
+	hold(tw, TW.hold, true)
 	local t = ticker()
 	safeScript(t, "OnUpdate", stepTween)
 	t:Show()
@@ -419,8 +419,7 @@ end
 
 -- the overlays come back where their pills are now
 local function settled(tw)
-	if tw and ui.animUntil == tw.until_ then ui.animUntil = now() end
-	UI.SyncSecure()
+	if tw then letGo(tw) else UI.SyncSecure() end
 end
 
 local function instantly(instant)

@@ -14,6 +14,7 @@
 --   7. No double entries when leaving/re-triggering or when summonAccepted arrives after left.
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
+local P = dofile(T.dir .. "/lib/player.lua")(T) -- what the player sees and presses
 local ANITA = T.ANITA or "Anita Lift"
 local SPOT = "Undercity"
 
@@ -59,21 +60,11 @@ local function finishRitual(w, d, name)
 	return c
 end
 
-local function cardTexts(row)
-	local out = {}
-	if row.title and row.title.GetText then out[#out + 1] = tostring(row.title:GetText() or "") end
-	if row.sub and row.sub.GetText then out[#out + 1] = tostring(row.sub:GetText() or "") end
-	return table.concat(out, " | ")
-end
-
-local function findOwingRow(d, key)
-	local v = d.W.Driver.ui and d.W.Driver.ui.console
-	local card = v and v.owing
-	if not (card and H.visible(card)) then return nil, card end
-	for _, r in ipairs(card.rows or {}) do
-		if r:IsShown() and r.key == key then return r, card end
-	end
-	return nil, card
+-- the row on the driver's window that says this rider owes money, found as the driver finds it: her name with Dismiss beside it, and
+-- the words that she left unpaid (another line about her can have a Dismiss too)
+local function owingRow(d, name)
+	local dismiss, row = P.beside(d, name:match("^%S+"), "Dismiss")
+	if row and P.words(d, row):find("left after the summon, unpaid", 1, true) then return row, dismiss end
 end
 
 local function hasMailOffer(d, name)
@@ -98,23 +89,21 @@ test("b8-e: rider leaves at waiting within 30s unaccepted -> owing card with Blo
 	eq(hasMailOffer(d, "Dan Moss"), false, "no Mail offer when unaccepted")
 
 	-- Driver window shows owing card with fare due, Block and Dismiss
-	local row, card = findOwingRow(d, c.key)
-	ok(card and H.visible(card), "owing card is visible in driver window")
+	local row = owingRow(d, "Dan Moss")
 	ok(row, "owing row for Dan Moss is shown")
-	local txt = cardTexts(row)
+	local txt = P.words(d, row)
 	ok(txt:find("left after the summon, unpaid", 1, true), "shows 'left after the summon, unpaid': " .. txt)
 	ok(txt:find(d.W.Money(c.price), 1, true), "shows fare due: " .. txt)
-	ok(row.block and H.visible(row.block), "Block button visible")
-	ok(row.dismiss and H.visible(row.dismiss), "Dismiss button visible")
+	local block = P.beside(d, "Dan", "Block")
+	ok(block, "Block button visible")
 
 	-- Hardware click on Block
-	local hit = d:clickOn(row.block)
-	eq(hit, row.block, "hardware click hits Block button")
+	local hit = d:clickOn(block)
+	eq(hit, block, "hardware click hits Block button")
 	w:advance(0.5)
 	ok(d.W.Drive.BlockEntry(c.key) ~= nil, "Block button blacklists rider")
 	eq(hasMailOffer(d, "Dan Moss"), false, "still no Mail offer after manual Block when unaccepted")
-	local rowAfter = findOwingRow(d, c.key)
-	eq(rowAfter, nil, "owing row removed after Block")
+	eq(owingRow(d, "Dan Moss"), nil, "owing row removed after Block")
 	T.clean(w)
 end)
 
@@ -127,14 +116,14 @@ test("b8-e: rider leaves at waiting within 30s unaccepted -> Dismiss clears card
 	w:uninvite(d, "Eva Pine")
 	w:advance(2)
 
-	local row = findOwingRow(d, c.key)
+	local row, dismiss = owingRow(d, "Eva Pine")
 	ok(row, "owing row shown")
-	local hit = d:clickOn(row.dismiss)
-	eq(hit, row.dismiss, "hardware click hits Dismiss button")
+	local hit = d:clickOn(dismiss)
+	eq(hit, dismiss, "hardware click hits Dismiss button")
 	w:advance(0.5)
 	eq(d.W.Drive.BlockEntry(c.key), nil, "Dismiss does not block rider")
 	eq(hasMailOffer(d, "Eva Pine"), false, "Dismiss sends no Mail offer")
-	eq(findOwingRow(d, c.key), nil, "owing row removed after Dismiss")
+	eq(owingRow(d, "Eva Pine"), nil, "owing row removed after Dismiss")
 	T.clean(w)
 end)
 
@@ -149,8 +138,7 @@ test("b8-e: rider leaves at summoning within 30s unaccepted -> owing card shown,
 
 	eq(d.W.Drive.BlockEntry(c.key), nil, "not auto-blocked at summoning")
 	eq(hasMailOffer(d, "Gus Reed"), false, "no Mail offer at summoning")
-	local row = findOwingRow(d, c.key)
-	ok(row, "owing row shown for rider leaving at summoning")
+	ok(owingRow(d, "Gus Reed"), "owing row shown for rider leaving at summoning")
 	T.clean(w)
 end)
 
@@ -164,7 +152,7 @@ test("b8-e: rider leaves at waiting AFTER 30s unaccepted -> no owing card", func
 	w:advance(2)
 
 	eq(d.W.Drive.BlockEntry(c.key), nil, "not auto-blocked after 30s")
-	eq(findOwingRow(d, c.key), nil, "no owing card after 30s")
+	eq(owingRow(d, "Hal Oak"), nil, "no owing card after 30s")
 	T.clean(w)
 end)
 
@@ -205,7 +193,7 @@ test("b8-e: Wuber rider with summonAccepted=true leaves before arrival -> non-pa
 
 	ok(d.W.Drive.BlockEntry(c.key) ~= nil, "autoBlock ran via existing non-payer path")
 	eq(hasMailOffer(d, "Wuber Rocks"), true, "Mail offer queued when rider accepted")
-	eq(findOwingRow(d, c.key), nil, "no double entry in manual owing card")
+	eq(owingRow(d, "Wuber Rocks"), nil, "no double entry in manual owing card")
 	T.clean(w)
 end)
 
@@ -222,7 +210,7 @@ test("b8-e: rider leaves after arrival -> existing autoBlock unchanged, no doubl
 
 	ok(d.W.Drive.BlockEntry(c.key) ~= nil, "arrived rider auto-blocked as before")
 	eq(hasMailOffer(d, "Ivy Wren"), true, "arrived rider gets Mail offer")
-	eq(findOwingRow(d, c.key), nil, "no double entry in manual owing card")
+	eq(owingRow(d, "Ivy Wren"), nil, "no double entry in manual owing card")
 	T.clean(w)
 end)
 
@@ -238,12 +226,8 @@ test("b8-e: no double entries when left twice", function()
 	d.W.Drive.SyncRoster()
 	w:advance(1)
 
-	local v = d.W.Driver.ui and d.W.Driver.ui.console
-	local card = v and v.owing
-	local count = 0
-	for _, r in ipairs(card and card.rows or {}) do
-		if r:IsShown() and r.key == c.key then count = count + 1 end
-	end
-	eq(count, 1, "exactly one owing row for Jan Cole")
+	local _, all = d:button("Dismiss")
+	ok(owingRow(d, "Jan Cole"), "the row is Jan Cole's")
+	eq(#all, 1, "exactly one owing row for Jan Cole")
 	T.clean(w)
 end)

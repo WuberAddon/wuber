@@ -88,6 +88,44 @@ A.attack("fresh-share", "a Share button, first drawn in a fight", function()
 	T.clean(w)
 end)
 
+A.attack("sheet-share", "a sheet with a Share button of its own lies over a page with one", function()
+	local w = T.newWorld()
+	local r = T.rider(w)
+	w:addBot("Sly Fox", { spot = "Orgrimmar" })
+	T.settle(w)
+	local W = r.W
+	W.db.coach = true
+	w:group({ T.TESTCHAR, "Sly Fox" })
+	W.UI.Show("home")
+	w:advance(3)
+	local tab = W.UI.GetTab("Ride")
+	local function pill(at, y, words)
+		local b = W.Theme.Pill(at, "Share", "dark", 200, 40)
+		b:SetPoint("BOTTOM", at, "BOTTOM", 0, y)
+		b:SetFrameLevel(at:GetFrameLevel() + 5)
+		W.UI.Share.Register(b, function() return words end, { label = "Share" })
+		return b
+	end
+	local under = pill(tab, 20, "The page's line")
+	W.UI.RefreshNow()
+	eq(r:topAt(under), r.env.WuberShareButton, "control: the invisible button lies on the page's Share")
+	local sheet = W.Theme.Sheet(tab, 260, "A sheet")
+	local own = pill(sheet.body, 90, "The sheet's line")
+	sheet:Open()
+	w:advance(1)
+	W.UI.RefreshNow()
+	r:clickOn(under)
+	w:advance(0.5)
+	A.promise(#(w.groupPosts or {}) == 0, "a click on the sheet over the page's Share posts nothing")
+	if not H.visible(sheet) then sheet:Open() w:advance(1) end -- (a click beside its card closes it)
+	W.UI.RefreshNow()
+	r:clickOn(own)
+	w:advance(0.5)
+	A.promise(#(w.groupPosts or {}) == 1, "the first click on the sheet's own Share posts")
+	A.promise(w.groupPosts[1].text:find("The sheet's line", 1, true), "its own line")
+	T.clean(w)
+end)
+
 local function report(S) S.r.W.UI.Bug.Open() ok(S.r.W.UI.Bug.Shown(), "control: the sheet is open") end
 for _, name in ipairs({ "confirm", "place" }) do
 	local screen = SCREENS[name]

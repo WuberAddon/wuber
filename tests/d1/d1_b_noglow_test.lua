@@ -36,7 +36,7 @@ local function found(root, out, seen, path)
 	local nm = root.GetName and root:GetName()
 	path = path .. "/" .. tostring(nm or keyOf(root.GetParent and root:GetParent(), root))
 	for _, r in ipairs({ root:GetRegions() }) do
-		if r.GetObjectType and r:GetObjectType() == "Texture" and r:IsShown() then
+		if r.GetObjectType and r:GetObjectType() == "Texture" and r:IsShown() and not seen[r] then
 			local name = fileOf(r)
 			local a = r.GetAlpha and r:GetAlpha() or 1
 			local _, _, _, va = r:GetVertexColor()
@@ -48,8 +48,18 @@ local function found(root, out, seen, path)
 	for _, c in ipairs({ root:GetChildren() }) do found(c, out, seen, path) end
 end
 
+-- (3.0.0) the light that walks round the window's edge is the window's own: on the line and outside it, never behind the glass or a
+-- page (tests/v3_shell/glass_test.lua proves where)
+local function walking(c)
+	local g, out = c.W.UI.state.phone.glass, {}
+	if not g then return out end
+	for i = 1, #g.bloom do out[g.bloom[i]] = true end
+	for i = 1, 4 do out[g.light.run[i]], out[g.light.bend[i].glint] = true, true end
+	return out
+end
+
 local function scan(c, extra)
-	local out, seen = {}, {}
+	local out, seen = {}, walking(c)
 	found(c.env.WuberFrame, out, seen, "")
 	for _, f in ipairs(extra or {}) do found(f, out, seen, "") end
 	return out

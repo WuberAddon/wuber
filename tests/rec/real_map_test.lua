@@ -8,6 +8,7 @@
 -- now) give that blank; neither is the default.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
+local P = dofile(T.dir .. "/lib/player.lua")(T) -- what the player sees
 
 local function make(w, blank)
 	return w:addClient(T.TESTCHAR, { spot = "Orgrimmar", class = "MAGE", money = 100000, mapBlank = blank, allowMissing = not T.HAVE_UI })
@@ -61,11 +62,10 @@ test("rec: real: while C_Map is blank Home's map falls back to Azeroth and comes
 	w:advance(5)
 	r.W.UI.Toggle(true)
 	w:advance(1)
-	local m = r.W.Mod("UI.Kit").ui.screens.home.map
-	eq(m.zone.label:GetText(), "Azeroth", "the fallback place")
-	eq(m.artFor, nil, "no map art")
+	ok(P.says(r, "Azeroth"), "the fallback place: " .. P.words(r))
+	eq(P.sees(r, "Orgrimmar"), false, "not yet the place she stands in")
 	w:advance(6)
-	eq(m.zone.label:GetText(), "Orgrimmar", "the place once C_Map answers")
-	eq(m.artFor, 1454, "Orgrimmar's art")
+	ok(P.says(r, "Orgrimmar"), "the place once C_Map answers: " .. P.words(r))
+	eq(P.sees(r, "Azeroth"), false, "and no longer the fallback")
 	T.clean(w)
 end)

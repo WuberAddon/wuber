@@ -3,12 +3,19 @@
 return function(T)
 	local function ui(S) return S.r.W.UI.state end
 	local function home(S) return ui(S).screens.home end
+	local function tapTile(S, place)
+		for _, tile in ipairs(home(S).where.tiles) do
+			if tile.place == place and T.H.visible(tile) then S.r:clickOn(tile) return end
+		end
+		error("control: no tile for " .. place, 2)
+	end
 	return {
 		-- a driver's page
 		confirm = { id = "page", name = "the driver's page", kind = "driver", overlay = "WuberRequestButton",
 			open = function(S) S.r.W.UI.Show("confirm", S.akey) end,
 			button = function(S) return ui(S).screens.confirm.request end,
 			words = function(S) return ui(S).screens.confirm.card.price:GetText() or "" end,
+			raincheck = function(S) S.r:clickOn(ui(S).screens.confirm.rc.toggle) end,
 			other = function(S) S.r.W.UI.Show("confirm", S.bkey) end },
 		-- a place's page: "Request summon, up to ..."
 		place = { id = "place", name = "the place's page", kind = "place", overlay = "WuberRequestButton",
@@ -21,12 +28,8 @@ return function(T)
 			open = function(S) ui(S).wherePlace = "Ratchet" S.r.W.UI.Show("home") end,
 			button = function(S) return ui(S).screens.home.where.go end,
 			words = function(S) return ui(S).screens.home.where.go.sub:GetText() or "" end,
-			other = function(S)
-				for _, tile in ipairs(ui(S).screens.home.where.tiles) do
-					if tile.place == "Booty Bay" and T.H.visible(tile) then S.r:clickOn(tile) return end
-				end
-				error("control: no tile for Booty Bay", 2)
-			end },
+			tap = tapTile,
+			other = function(S) tapTile(S, "Booty Bay") end },
 		-- a driver's row in the list: row(S, key) the part that is clicked; ride(S, key) its small Ride button (none today)
 		rows = {
 			open = function(S) S.r.W.UI.Show("home") end,

@@ -6,11 +6,9 @@ local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 local O = dofile(T.dir .. "/lib/overlays.lua")
 local C = assert(loadfile(T.dir .. "/lib/click_scenes.lua"))(T)
-local red = dofile(T.dir .. "/lib/known_red.lua")(T)
 local looks = C.looks
 
-red("clicks sheets: a login tip over a heard seller's Whisper button takes its own clicks",
-	{ fails = "the tip up (at once), a click goes to the wrong thing: WuberHeardButton takes the click on", turns = "when UI/Secure.lua modalSheetUp knows the tip card" }, function()
+test("clicks sheets: a login tip over a heard seller's Whisper button takes its own clicks", function()
 	local w, c = C.heard({})
 	ok(H.visible(c.env.WuberHeardButton), "the invisible button is up")
 	c.W.Mod("UI.Tips").ShowNow()
@@ -19,8 +17,7 @@ red("clicks sheets: a login tip over a heard seller's Whisper button takes its o
 	T.clean(w)
 end)
 
-red("clicks sheets: the first-open guide over a heard seller's Whisper button takes its own clicks",
-	{ fails = "the guide up (at once), a click goes to the wrong thing: WuberHeardButton takes the click on", turns = "when UI/Secure.lua modalSheetUp knows the first-open guide" }, function()
+test("clicks sheets: the first-open guide over a heard seller's Whisper button takes its own clicks", function()
 	local w, c, s = C.heard({ prep = function(c) c.W.db.coach = nil end })
 	local row = s.heardPool[1]
 	ok(c.W.UI.state.coaching and H.visible(c.W.UI.state.coach), "the guide is up")
@@ -32,8 +29,7 @@ red("clicks sheets: the first-open guide over a heard seller's Whisper button ta
 end)
 
 -- the Mage's advert goes into a public channel: the worst of these to send by mistake
-red("clicks sheets: the one-time \"Have a Warlock friend?\" card over the Mage's advert button: a click on the card posts nothing",
-	{ fails = "a click on the card posted an advert", turns = "when UI/Secure.lua modalSheetUp knows the front-door card" }, function()
+test("clicks sheets: the one-time \"Have a Warlock friend?\" card over the Mage's advert button: a click on the card posts nothing", function()
 	local w, m = C.mage({ frontDoor = true })
 	w:advance(1)
 	local card, pill = m.env.WuberFrontDoorCard, m.W.Eats.AdvertTarget()

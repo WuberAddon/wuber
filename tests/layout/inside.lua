@@ -44,13 +44,20 @@ function Inside.judge(c, sc, within)
 		if not r or r.w < 1 or r.h < 1 then return end -- (a window with no size of its own holds nothing: "offscreen" judges what is in it)
 		r = E.box(r)
 		if drawn[root] or (filled[root] or 0) >= E.K.FILL then return { root, r } end
-		-- it draws nothing: the smallest box it stands in
-		local best, area
+		-- a card of its own over all of it is its face (the effects showcase), the biggest of them: what lies behind is no edge then
+		local best, area, edge
 		for _, b in ipairs(sc.boxes) do
 			local a = (b.rect.r - b.rect.l) * (b.rect.t - b.rect.b)
-			if b.root ~= root and E.inside(r, b.rect, 3) and (not area or a < area) then best, area = b, a end
+			if b.root == root and E.inside(r, b.rect, Inside.TOL) and (not area or a > area) then best, area = b, a end
 		end
-		return best and { best.frame, best.rect }
+		if best then return { best.frame, best.rect } end
+		-- it draws nothing: the smallest box it stands in, as much of that as shows (a card scrolled away under it holds nothing)
+		for _, b in ipairs(sc.boxes) do
+			local see = b.root ~= root and E.clipTo(b.rect, b.clip)
+			local a = see and (see.r - see.l) * (see.t - see.b)
+			if see and E.inside(r, see, 3) and (not area or a < area) then best, area, edge = b, a, see end
+		end
+		return best and { best.frame, edge }
 	end
 	local function edgeOf(obj, root, isText)
 		local o = not isText and S[obj].parent or nil

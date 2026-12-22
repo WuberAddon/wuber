@@ -140,6 +140,15 @@ local function chain(f) local out = {} while f do out[#out + 1] = f f = S[f] and
 local function isUnder(f, anc) while f do if f == anc then return true end f = S[f] and S[f].parent end return false end
 Lib.isUnder = isUnder
 
+-- (3.0.0) every corner and line of the new pictures is cut from one sheet: a control drawn with it keeps the name of the shape it is
+-- (a pill, a card, a line), so its row in effects.lua is the same with the new pictures and with the older ones
+local function pictureOf(f, path)
+	path = path:gsub("\\", "/")
+	if path:find("/v3/corner$") then return f.wuberPill and "pill" or "rounded" end
+	if path:find("/v3/edge$") or path:find("/v3/edge_thick$") then return "rounded_edge" end
+	return path:match("([^/]+)$")
+end
+
 -- the text a control shows (its own, a font string of it or of its children), else its texture's file name
 local function labelOf(f, depth)
 	depth = depth or 0
@@ -152,13 +161,19 @@ local function labelOf(f, depth)
 			if t ~= "" then return t end
 		elseif ot == "Texture" and not tex then
 			local ok, p = pcall(r.GetTextureFilePath, r)
-			if ok and type(p) == "string" and p ~= "" then tex = p:gsub("\\", "/"):match("([^/]+)$") end
+			if ok and type(p) == "string" and p ~= "" then tex = pictureOf(f, p) end
 		end
 	end
 	if depth < 3 then
 		for _, ch in ipairs({ f:GetChildren() }) do
 			if ch:IsVisible() then local t = labelOf(ch, depth + 1) if t and not t:match("^%[") then return t end end
 		end
+	end
+	-- (3.0.0) the signal bars: one name, drawn from the sheet of signs on the glass or from a picture of their own on the 2.9 handset
+	if tex == "glyph" then
+		local W = S[f].client and S[f].client.W
+		local ph = W and W.UI and W.UI.state and W.UI.state.phone
+		if ph and ph.signal == f then tex = "signal" end
 	end
 	return tex and ("[" .. tex .. "]") or nil
 end
@@ -226,6 +241,8 @@ function controlsHere(ctx)
 					if not clipped and cx >= 0 and cx <= ctx.screenW and cy >= 0 and cy <= ctx.screenH then
 						local label = labelOf(f)
 						local file = tostring(s.lcSrc or "?"):match("^([^:(]+)") or "?"
+						-- (3.0.0) the way back of every page made with UI.Page, apart from the window's own cog and x
+						if file == "Window.lua" and rawget(f, "wuberBackArrow") then label = "[back]" end
 						local id = label or ("(no label) " .. file)
 						id = id .. " <" .. ot .. "> @" .. file
 						perSite[id .. tostring(s.lcSrc)] = (perSite[id .. tostring(s.lcSrc)] or 0) + 1
@@ -257,14 +274,16 @@ function Lib.describe(f)
 end
 
 -- what is visible now: the screen's texts, which frames are shown, check states, edit texts; for "did something change"
-function Lib.signature(ctx)
+-- (counting: with the waiting times that count by themselves, "0:10": the queue under a page pushed over it, on the older handset. A click
+-- is not what makes them count, but the walk still puts the screen back after one)
+function Lib.signature(ctx, counting)
 	local c = ctx.c
 	local parts, shown = {}, 0
 	-- the header's clock runs with the world, not with a click: a click whose one second crosses a minute is no change
 	local state = ctx.W and ctx.W.UI and ctx.W.UI.state
 	local header = state and state.phone and state.phone.clock
 	local clock = header and header:GetText()
-	for _, t in ipairs(c:visibleTexts()) do parts[#parts + 1] = (t == clock) and "clock" or t end
+	for _, t in ipairs(c:visibleTexts()) do parts[#parts + 1] = (t == clock or not counting and t:find("^%d+:%d%d$")) and "clock" or t end
 	local ids = {}
 	for i, f in ipairs(c.frames) do
 		local s = S[f]
@@ -294,7 +313,7 @@ end
 function Lib.click(ctx, ctl)
 	atPage(ctl)
 	local w, c = ctx.w, ctx.c
-	local before = { sig = Lib.signature(ctx), viol = #w.errors + #(w.violations or {}), sent = sentCounts(w) }
+	local before = { sig = Lib.signature(ctx), all = Lib.signature(ctx, true), viol = #w.errors + #(w.violations or {}), sent = sentCounts(w) }
 	local t = c:clickOn(ctl.f)
 	ctx.clicked[#ctx.clicked + 1] = ctl.id
 	-- what the click itself sent, read before time passes: the world's own timers (heartbeats, toasts) send things too
@@ -302,7 +321,7 @@ function Lib.click(ctx, ctl)
 	for k, v in pairs(sentCounts(w)) do if v > before.sent[k] then sends[#sends + 1] = k end end
 	w:advance(1)
 	table.sort(sends)
-	return { taker = t, changed = Lib.signature(ctx) ~= before.sig, errors = #w.errors + #(w.violations or {}) - before.viol, sends = sends,
+	return { taker = t, changed = Lib.signature(ctx) ~= before.sig, moved = Lib.signature(ctx, true) ~= before.all, errors = #w.errors + #(w.violations or {}) - before.viol, sends = sends,
 		text = table.concat(c:visibleTexts(), " | ") }
 end
 
@@ -339,8 +358,9 @@ Lib.plainKey = plainKey
 -- (once per id, in the first screen it shows) clicked the real way. mode "record" returns what a click did, for writing the table.
 -- Returns { seen = { [id] = { screen, order } }, misses = {...}, clicks = { [id] = result }, errors = {...}, screens = n }
 -- the header, tab bar and minimap controls are the same on every screen: they are clicked on rider1's home only (the other groups'
--- rows say elsewhere = "rider1"), which keeps each group's walk short
-local function isChrome(id) local f = id:match("@(%a+)%.lua$") return f == "Phone" or f == "Window" or f == "Minimap" end
+-- rows say elsewhere = "rider1"), which keeps each group's walk short. (3.0.0: a pushed page's way back is made in UI/Window.lua too,
+-- and is each page's own)
+local function isChrome(id) local f = id:match("@(%a+)%.lua$") return (f == "Phone" or f == "Window" or f == "Minimap") and not id:find("^%[back%]") end
 Lib.isChrome = isChrome
 function Lib.pass(group, skipIds)
 	local ctx = Lib.newWorld()
@@ -377,7 +397,7 @@ function Lib.pass(group, skipIds)
 					for _, ctl in ipairs(Lib.controls(ctx)) do if ctl.id == id then fresh = ctl break end end
 					if fresh and not fresh.protected and (Lib.judgeTaker(ctx, fresh)) then
 						local okc, res = pcall(Lib.click, ctx, fresh)
-						if okc then res.screen = s.id R.clicks[id] = res dirty = res.changed else dirty = true R.errors[#R.errors + 1] = s.id .. ": " .. id .. ": " .. tostring(res) R.clicks[id] = { screen = s.id, error = true } end
+						if okc then res.screen = s.id R.clicks[id] = res dirty = res.moved else dirty = true R.errors[#R.errors + 1] = s.id .. ": " .. id .. ": " .. tostring(res) R.clicks[id] = { screen = s.id, error = true } end
 					end
 				end
 				if dirty and (s.id:find("^home") or s.id:find("^simple_home")) then ctx.w:advance(6) end

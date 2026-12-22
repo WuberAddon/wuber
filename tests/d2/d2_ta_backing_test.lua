@@ -10,6 +10,9 @@ local function open()
 	local w = T.newWorld()
 	local d = T.driver(w, T.ANITA, { spot = "Ratchet" })
 	local r = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar", screenW = 1024, screenH = 768 })
+	-- the 2.9 handset (a /reload straight after the update): the fill is only there, on the glass a page travels over the glass
+	-- itself (d2 n, tests/v3_shell)
+	r.W.Theme.PICTURES, d.W.Theme.PICTURES = nil, nil
 	T.settle(w)
 	T.goOnline(d)
 	w:advance(5)

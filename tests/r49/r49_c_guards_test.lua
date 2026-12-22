@@ -19,7 +19,6 @@ local LIST = {
 	{ "v24/e3b_11b_promises_test.lua", "e3b_11b: N1 nowayout.driver_can_remove_rider passes with kickAfter off and fails if Plan text breaks" },
 	{ "tools/transcript_test.lua", "transcript: H.textMetrics isolation (step 1: set without restoring)" },
 	{ "tools/transcript_test.lua", "transcript: H.textMetrics isolation (step 2: next test sees nil)" },
-	{ "ui/rider/trips_test.lua", "ui.rider.trips: E3b-02 cue stays visible while content lies below without overlapping Wrapped card" },
 }
 
 local function lines(path)

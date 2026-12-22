@@ -1083,8 +1083,9 @@ function Mod.resetEarningsRow(drive, dy)
 	end)
 	safeScript(confirm.cancel, "OnClick", function() closeConfirm() end)
 	layoutConfirm()
-	if st.panel and type(st.panel.HookScript) == "function" then
-		st.panel:HookScript("OnHide", function() closeConfirm(true) end)
+	local panel = st.making or st.panel
+	if panel and type(panel.HookScript) == "function" then
+		panel:HookScript("OnHide", function() closeConfirm(true) end)
 	end
 	if drive and type(drive.HookScript) == "function" then
 		drive:HookScript("OnHide", function() closeConfirm(true) end)

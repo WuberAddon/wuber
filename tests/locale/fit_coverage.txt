@@ -93,6 +93,7 @@ drawn	%s asked for a summon
 drawn	%s badge
 drawn	%s below
 drawn	%s can't take this one
+drawn	%s days
 drawn	%s from %s
 drawn	%s h
 drawn	%s has a summon waiting
@@ -418,6 +419,7 @@ drawn	Food: up to %s
 drawn	Forget
 drawn	Founder (automatic)
 drawn	Founder (automatic): the crown shows on your card.
+drawn	From your last 100 rides
 drawn	Frost
 drawn	Full
 drawn	GLOW UP now shows only while open as a driver, with a crisp star crown on other players, plus cleaner battleground alerts.
@@ -756,6 +758,7 @@ drawn	Resume
 drawn	Ride again · %s · %s
 drawn	Ride ended
 drawn	Ride home gives the drivers' list more room with a smaller map you can hide or show.
+drawn	Ride streak
 drawn	Riders can see you
 drawn	Riders can't see you
 drawn	Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail.
@@ -851,6 +854,7 @@ drawn	Sound %s · effects %s · badges %s
 drawn	Sound and effects
 drawn	Sounds
 drawn	Spent %s
+drawn	Spent on summons
 drawn	Start
 drawn	Start delivering
 drawn	Start driving
@@ -894,6 +898,7 @@ drawn	Taller lists show more rows.
 drawn	Tansy asks: 'Any Mage port to Ironforge?' You can summon her there. Offer her a summon instead?
 drawn	Tap Advertise above to post in chat.
 drawn	Tap a square for its numbers.
+drawn	Tap to see your month
 drawn	Target %s
 drawn	Tell %s
 drawn	Tell me when a driver opens
@@ -1140,6 +1145,7 @@ drawn	Your crew
 drawn	Your crew isn't complete. Invite your clickers to the group.
 drawn	Your driver window now stays where you put it, even when the main window opens.
 drawn	Your driver window stays where you put it.
+drawn	Your go-to driver
 drawn	Your group has %d of %d places taken. Remove finished riders, or raise Group size in Settings.
 drawn	Your messages aren't getting through
 drawn	Your messages come back

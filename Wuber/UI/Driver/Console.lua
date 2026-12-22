@@ -699,19 +699,7 @@ function D.ScrollKickTarget()
 end
 
 function D.OnScrollKicked(name)
-	local key = W.Key and W.Key(name)
-	if not key then return end
-	if DR.scrollAbuse and DR.scrollAbuse[key] then
-		DR.scrollAbuse[key].kickPending = false
-	end
-	local c = DR.customers and DR.customers[key]
-	if type(c) == "table" then
-		c.scrollKickPending = false
-	end
-	if not (DR.BlockEntry and DR.BlockEntry(key)) then
-		dr("Blacklist", name, W.Lf("abused Scroll of Liminal Passage"), false, nil, false)
-	end
-	D.Refresh(true)
+	if dr("ScrollKicked", name) then D.Refresh(true) end
 end
 
 local function onScrollBtnClick(self)
@@ -734,10 +722,7 @@ local function onScrollBtnClick(self)
 		end
 	elseif k == "block" then
 		if not p.itemName then return end
-		dr("Blacklist", p.itemName, W.Lf("abused Scroll of Liminal Passage"), false, nil, false)
-		if DR.scrollAbuse and DR.scrollAbuse[p.itemKey] then DR.scrollAbuse[p.itemKey].dismissed = true end
-		local c = DR.customers and DR.customers[p.itemKey]
-		if type(c) == "table" then c.arrivedWarnDismissed = true end
+		dr("ScrollBlock", p.itemKey, p.itemName)
 		D.Refresh(true)
 	elseif k == "unblock" then
 		if not p.itemName then return end
@@ -745,9 +730,7 @@ local function onScrollBtnClick(self)
 		D.Refresh(true)
 	elseif k == "dismiss" then
 		if not p.itemKey then return end
-		if DR.scrollAbuse and DR.scrollAbuse[p.itemKey] then DR.scrollAbuse[p.itemKey].dismissed = true end
-		local c = DR.customers and DR.customers[p.itemKey]
-		if type(c) == "table" then c.arrivedWarnDismissed = true end
+		dr("ScrollDismiss", p.itemKey)
 		D.Refresh(true)
 	end
 end
@@ -1100,6 +1083,7 @@ function D.Slot()
 	if D.SheetOpen() then return nil end
 	-- the game is asked last: the tests above are plain Lua and answer most calls
 	if not ui.console:IsVisible() or not st.win:IsShown() then return nil end
+	if type(U.Covered) == "function" and U.Covered(ui.console.slot) then return nil end -- (3.0.0) a sheet or a card lies over it
 	return ui.console.slot
 end
 

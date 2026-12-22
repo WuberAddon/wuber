@@ -2,6 +2,7 @@
 -- validating entries, walking the 40-slot KnownDrivers pool, Settings line, and
 -- once-per-date login chat line.
 local T = ...
+local P = dofile(T.dir .. "/lib/player.lua")(T) -- what the player sees and presses
 local ringsOff = dofile(T.dir .. "/lib/rings_off.lua")(T)
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 local newWorld, clean, msgs = T.newWorld, T.clean, T.msgs
@@ -10,7 +11,7 @@ local function helperClient(w, name, opts)
 	opts = opts or {}
 	local c = w:addClient(name or "Rider One", {
 		spot = "Orgrimmar",
-		class = "MAGE",
+		class = opts.class or "MAGE",
 		faction = opts.faction or "Horde",
 		realm = opts.realm,
 		allowMissing = true,
@@ -248,6 +249,7 @@ test("helper list: Settings line uses made time, chat line printed once per list
 		} },
 	}
 	local c = helperClient(w, "Rider UI", {
+		class = "WARLOCK", -- (only she sees the line: the Driving page is a Warlock's)
 		realm = "CAMWOW US4 Realm 1 PvE",
 		faction = "Horde",
 		helperData = data,
@@ -265,13 +267,13 @@ test("helper list: Settings line uses made time, chat line printed once per list
 	eq(c.W.db.helperListMade, madeTs, "list made timestamp saved in W.db")
 
 	-- Open Settings > Driving and verify the line under starter-list row
+	c.W.SetAdvanced(true)
 	c.W.UI.Toggle("settings")
 	w:advance(1) -- Settings is built once the window's opening animation has ended (before: inside the first open)
-	local rowsMod = c.W.Mod("UI.Settings.Rows")
-	local note = rowsMod and rowsMod.st and rowsMod.st.notes and rowsMod.st.notes.helperList
-	ok(note and note.text, "Settings > Driving has helperList note under starter-list row")
+	c.W.UI.OpenSettings("driving")
+	w:advance(1)
 	local expectedTime = c.env.date("%H:%M", madeTs)
-	local noteStr = note.text:GetText()
+	local noteStr = P.words(c)
 	ok(noteStr:find("3 names from the Wuber Helper", 1, true), "Settings line shows total valid count (3): " .. tostring(noteStr))
 	ok(noteStr:find("loaded " .. expectedTime, 1, true), "Settings line shows file's made time (" .. expectedTime .. "): " .. tostring(noteStr))
 

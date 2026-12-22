@@ -38,7 +38,8 @@ local function slurp(path)
 end
 local function say(...) if not quiet then print(...) end end
 
--- the parts run.lua loads: every quoted word in it that is a file tests/<word>.lua
+-- the parts run.lua loads: every quoted word in it that is a file tests/<word>.lua, and every *_test.lua in the folders it finds
+-- by itself (each folder of tests/ that its own list NOT_AUTO does not name, and tests/rec)
 local runText = slurp(root .. "/tests/run.lua")
 if not runText then io.stderr:write("tests-for: no tests/run.lua under " .. root .. "\n") os.exit(2) end
 local parts, order = {}, {}
@@ -50,6 +51,26 @@ local function addPart(p)
 	end
 end
 for w in runText:gmatch('"([%w_/%.]+)"') do addPart(w) end
+local function names(dir)
+	local p = io.popen(package.config:sub(1, 1) == "\\" and ('dir /b "' .. dir:gsub("/", "\\") .. '" 2>nul') or ('ls -1 "' .. dir .. '" 2>/dev/null'))
+	local out = {}
+	for name in (p and p:read("*a") or ""):gmatch("[^\r\n]+") do out[#out + 1] = name end
+	if p then p:close() end
+	return out
+end
+do
+	local list = runText:match("local NOT_AUTO = (%b{})")
+	if not list then io.stderr:write("tests-for: tests/run.lua no longer says which folders it skips (NOT_AUTO)\n") os.exit(2) end
+	local skip = {}
+	for name in list:gmatch("([%w_]+)%s*=%s*true") do skip[name] = name ~= "rec" end
+	for _, folder in ipairs(names(root .. "/tests")) do
+		if not skip[folder] and folder:find("^%w[%w_]*$") then
+			for _, f in ipairs(names(root .. "/tests/" .. folder)) do
+				if f:match("_test%.lua$") then addPart(folder .. "/" .. f) end
+			end
+		end
+	end
+end
 -- a feature's tests live in its own folder: part "features/<Name>/<x>_test" (docs/FEATURES.md)
 local partOfPath, partsOfFeature = {}, {}
 local FE = loadfile(root .. "/tools/features.lua")
@@ -111,8 +132,7 @@ if coverage then
 	else
 		print("--coverage: no coverage map (" .. mp .. "); build it with:  lua5.1 tools/coverage-map.lua \"<filter>\"  (about 1 s a test; a full build is long). Name-based list only:")
 	end
-	local p = io.popen(package.config:sub(1, 1) == "\\" and ('dir /b "' .. (root .. "/tests/fixtures"):gsub("/", "\\") .. '" 2>nul') or ('ls "' .. root .. '/tests/fixtures" 2>/dev/null'))
-	for fx in (p and p:read("*a") or ""):gmatch("[^\r\n]+") do
+	for _, fx in ipairs(names(root .. "/tests/fixtures")) do
 		if fx:match("%.lua$") then
 			local t = slurp(root .. "/tests/fixtures/" .. fx) or ""
 			for pinned in t:gmatch('file%s*=%s*"([%w_/]+%.lua)"') do
@@ -121,7 +141,6 @@ if coverage then
 			end
 		end
 	end
-	if p then p:close() end
 end
 
 for _, raw in ipairs(files) do
@@ -133,6 +152,8 @@ for _, raw in ipairs(files) do
 		if p == "run" or p:match("^lib/") or p:match("^harness") or p:match("^fixtures/") or p:match("^transcripts/") then
 			full = true say("  " .. f .. ": the test machinery changed: full suite")
 		elseif parts[p] then pick(p, f, "the test itself")
+		elseif p:match("^v3_%w+/tour$") or p:match("^layout/[%w_]+_screens$") then pick("v3_safety/tour_test", f, "a part's shots")
+		elseif p:match("^gallery/screens/") then pick("gallery/gallery_test", f, "a declared screen")
 		else say("  " .. f .. ": not a part run.lua loads (a helper? run the suite)") full = true end
 	elseif f:match("^Wuber/.*%.lua$") then
 		local path = f:gsub("^Wuber/", ""):gsub("%.lua$", "")

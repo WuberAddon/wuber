@@ -155,7 +155,10 @@ io.open = function(path, mode, ...)
 		if not (isAddon(rel) and byGame(2)) then
 			if existsFn and real.getinfo(2, "f").func == existsFn then
 				-- H.exists only asks whether a file is there (every picture a screen draws), and the fake game asks once a process
-				note(f and "there" or "miss", rel)
+				-- (Linux opens a folder like a file, and only reading it fails: the folder is no file a test found)
+				local one, why = nil, nil
+				if f then one, why = f:read(1) f:seek("set", 0) end
+				if one or not why then note(f and "there" or "miss", rel) end
 			else
 				-- an addon file read by the fake game's own set-up (tests/fixtures/alpha-known.txt): select.lua holds those lines
 				note(f and "read" or "miss", rel, not isAddon(rel) and (byGame(2) or outside()))

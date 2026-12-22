@@ -1,90 +1,42 @@
 -- Module: UI.Rider.Trips
--- Purpose: The Trips tab (was UI_Trips.lua): time saved, rider level, habit chips, milestones and trip
---   history.
--- API: UI.trips, UI.TripsHM, UI.BuildTrips, UI.TripsHabits, UI.TripsChips, UI.UpdateTrips, UI.RaincheckList
--- Internals: fillRound8, foldBuild, foldLayout (Mod.foldBuild, Mod.foldLayout), Mod.trimCells (folded: no sliced
---   milestone row, the "Scroll for your trips" cue, tr.cue), Mod.fit (the scroll range from the view's laid-out
---   height, again when it changes)
+-- Purpose: the Trips tab: the rider's level in the portal, the time saved, habits, rainchecks, milestones and every trip.
+-- API: UI.trips, UI.TripsHM, UI.BuildTrips, UI.TripsHabits, UI.TripsChips, UI.UpdateTrips, UI.RaincheckList, Mod.Data, Mod.Acts,
+--   Mod.Items, Mod.Item, Mod.MedalItem, Mod.Medal (the trophy shelf uses them too), Mod.Cover (what opens over the page says so),
+--   Mod.Scrolling (a column that goes soft at its edges by itself; the shelf's too), Mod.foldBuild, Mod.foldLayout, Mod.view
+-- Internals: levelOf, savedInto, habitsInto, raincheckInto, medalsInto, linesInto, tripsInto, soften, buildHero, buildLevel, buildCell,
+--   paintMedals, buildTrip, buildList, arrange, rouse, onScroll, paint, recapBlocks
 -- Uses: UI.Kit
--- Later: UI.Rider.Wrapped (the Wrapped card, chip and story, through W.Mod at run time), UI.Weekly (the Show my week
---   button, 2.6.0, through W.Mod at run time), UI.Fold
---   (Register: the unfolded "trips" page)
+-- Later: Core.Wrapped (which month is due, through W.Mod at run time), UI.Fold (Register: the wide "trips" page), UI.Rider.Shelf
+--   (UI.OpenShelf), UI.Rider.Wrapped (its card and chip, SyncSummary), UI.Weekly (its button)
 -- Events: listens Listen MILESTONE, Listen RAINCHECK, Listen SETTINGS; fires (none)
 -- Standalone: no
--- Test: tests/ui/rider/trips_test.lua
--- From: UI_Trips.lua 1-553 (Wuber 2.2.1)
+-- Test: tests/v3_trips/data_test.lua
+-- Also tested in: tests/v3_trips/visit_test.lua (what an opening writes), tests/v3_trips/screen_test.lua (the page itself),
+--   tests/v3_trips/looks_test.lua (how it looks, asked as numbers)
+-- From: UI_Trips.lua 1-553 (Wuber 2.2.1); drawn anew in 3.0.0
 --
--- Wuber: the Trips tab (Ride · Trips · Drive), the author's 07 v2 pick: time saved big (counting up),
--- your rider level and the bar to the next, habit chips, the milestones (earned ones glow, locked ones say how to earn them) and
--- your trip history with your own ratings. Data from Core/Net (W.Stats, W.TierProgress,
--- W.MILESTONES, W.db.rides), every call guarded: a missing piece shows a plain zero.
--- Unfolded: stats and trips on the left, the milestones (3 to a row, scrolling)
--- and the Wrapped card on the right, in the Fold's side pane. Folded: one column, as before.
+-- Mod.Data(arg, out) says all the page shows, Mod.Acts all it does; the drawing asks nobody else. An opening writes (the medals
+-- whose rule holds, the seen mark of the month's recap: Acts.open), a redraw never does.
+-- Narrow: one column that scrolls, with two rows of milestones (the trophy shelf has all of them). Wide (UI.Fold): every milestone,
+-- in a card in the side pane, and the recap's card at its foot. Simple shows no habits, no milestones and no recap.
+-- The recap's own pieces are blocks (UI.Block) of the page "trips": wrapped_chip (beside the portal), wrapped_card, weekly.
+-- UI.trips, for the recap's story and tests: body, clip (all of the page), title, view (what lies under it), cue, side =
+-- { holder, clip, card }, wide, column, sideColumn (T.Column), hero, level (.ballerBadge), habits (.habit, .value, .label), rain, cells
+-- (.m, its item; every milestone has one, shown or not), shelfBtn, hCount, rows (the trips' from the top: .trip, its item, .title, .sub,
+-- .price, .stars), wrapCard, wrapChip, week.
 
 local _, W = ...
 local Mod = W.Module("UI.Rider.Trips", { "UI.Kit" })
 local KitMod = W.Mod("UI.Kit")
+local FlowMod = W.Mod("Theme.Flow")
 
-local T = W.Theme
-local noGlow = T.NoGlow -- (design round 1) the shared no-op glow, Theme.Widgets
+local T, UI = W.Theme, W.UI
 local A = T.Animate
-local Try = T.Try
-local UI = W.UI
+local S, N, call = KitMod.S, KitMod.N, KitMod.call
 
-local WIN_W, PAD = KitMod.WIN_W, KitMod.PAD
-local INNER = WIN_W - PAD * 2
-local COLS, CELL_W, CELL_H = 4, INNER / 4, 96
-local HALO = 64 -- the earned glow's size: under a cell's width (81) and the side pane's pitch (108)
-local WIDE = { cols = 3, pitch = 108, rowH = 86, top = 16, wrapH = 96 }
-local ROW_H = 54
-local SUB_EXTRA = 14 -- a row whose sub line wraps is this much taller (one more caption line)
-
-local function S(v) return W.Str(v) end
-local function N(v) return W.Num(v) end
-
-local function call(fn, ...)
-	if type(fn) ~= "function" then return nil end
-	local ok, a, b, c, d = pcall(fn, ...)
-	if not ok then
-		W.Error("trips", a)
-		return nil
-	end
-	return a, b, c, d
-end
-
-local function safeScript(frame, script, fn)
-	frame:SetScript(script, function(...)
-		local ok, err = pcall(fn, ...)
-		if not ok then W.Error(script, err) end
-	end)
-end
-
-local function money(c) return W.Money(c or 0) end
-
--- A total, rounded so it fits a tile: whole gold from 100g, whole silver from 1g.
-local function roundMoney(c)
-	c = math.floor(N(c) or 0)
-	if c >= 1000000 then return W.Money(math.floor(c / 10000 + 0.5) * 10000) end
-	if c >= 10000 then return W.Money(math.floor(c / 100 + 0.5) * 100) end
-	return W.Money(c)
-end
-
-local function day(at)
-	at = N(at)
-	if not at or at <= 0 or type(date) ~= "function" then return nil end
-	local shownDate = W.Locale and W.Locale.ShortDate and W.Locale.ShortDate(at)
-	if shownDate then return shownDate end
-	local ok, text = pcall(date, "%d %b", at)
-	if ok and type(text) == "string" then return (text:gsub("^0", "")) end
-	return nil
-end
-
-local tr = { cells = {}, rows = {}, seen = nil, scroll = 0, scrollTarget = 0 }
-UI.trips = tr -- for tests
-
----------------------------------------------------------------------------
--- Building
----------------------------------------------------------------------------
+local tr = { rows = {} }
+UI.trips = tr
+function Mod.view() return tr end
 
 -- "4h 42m", "42m", "0m"
 local function hm(sec)
@@ -101,492 +53,131 @@ local function hm(sec)
 end
 UI.TripsHM = hm
 
--- Time saved, Uber-style (the author's pick, 07 v2): a "TIME SAVED" label, one big number that
--- counts up when the tab opens, and one quiet caption. (Round 13, I25: the label has no pill of
--- its own, so it never reads as a button next to Wrapped.) The number changes by SetText in an
--- OnUpdate (never a Scale animation on text).
-local function buildHero(parent)
-	local h = CreateFrame("Frame", nil, parent)
-	h:SetSize(INNER, 128)
-	h.kicker = T.Tag(h, W.L["Time saved"], { fill = { 0.42, 0.22, 0.72, 1 }, text = "muted", weight = "bold", size = "sub", h = 30,
-		icon = "clock", iconColour = "muted", iconSize = 14, pad = 14 })
-	for _, t in ipairs(h.kicker.fill.parts) do t:Hide() end
-	h.kicker:SetPoint("TOP", h, "TOP", 0, 0)
-	h.big = T.Text(h, "hero", "white", "CENTER", "bold")
-	h.big:SetPoint("TOP", h, "TOP", 0, -38)
-	h.big:SetWidth(INNER)
-	h.cap = T.Text(h, "sub", "muted", "CENTER", "regular")
-	h.cap:SetPoint("TOP", h, "TOP", 0, -98)
-	h.cap:SetWidth(INNER)
-	h:EnableMouse(true)
-	T.Tip(h, W.L["Time saved"], function() return h.tip or W.L["Flying you didn't have to do, added up over every ride, and what that time is worth (your rate is in Settings)."] end)
-	-- the count-up
-	safeScript(h, "OnUpdate", function(self)
-		if not self.to then return end
-		local t = (N(call(GetTime)) or 0) - (self.at or 0)
-		local k = math.min(1, math.max(0, t / 1.3))
-		k = 1 - (1 - k) * (1 - k) * (1 - k) -- ease out
-		local v = (self.from or 0) + ((self.to or 0) - (self.from or 0)) * k
-		self.big:SetText(hm(v))
-		self.shown = v
-		if k >= 1 then self.to = nil end
-	end)
-	return h
+-- [data]
+-- what this opening of the page found (Mod.Acts.open): the month whose recap is due
+local visit = {}
+
+local TIER_MEDAL = { "tier_bronze", "tier_silver", "tier_gold" }
+
+-- A list of items is filled again at every redraw, and an item keeps its table for as long as its id is there:
+-- list = Mod.Items(out, field); item = Mod.Item(list, id, tip) for each, in order; Mod.Items() at the end.
+-- tip(item): its tooltip's words, asked when it opens (one function an item, for as long as it is there).
+local before = {} -- (scratch) last time's items by id
+function Mod.Items(out, field)
+	for id in pairs(before) do before[id] = nil end
+	if not out then return end
+	local list = out[field] or {}
+	out[field] = list
+	for i = #list, 1, -1 do before[list[i].id], list[i] = list[i], nil end
+	return list
+end
+function Mod.Item(list, id, tip)
+	local it = before[id]
+	before[id] = nil
+	if not it then
+		it = { id = id }
+		if tip then it.tip = function() return tip(it) end end
+	end
+	list[#list + 1] = it
+	return it
 end
 
--- A habit chip (07 v2): a dark rounded tile, a round icon, one line. Half the width when the
--- words fit, else the whole row.
-local function buildChip(parent, icon, colour)
-	local c = CreateFrame("Frame", nil, parent)
-	c:SetSize(INNER, 44)
-	c.bg = T.Rounded(c, "card", 14, "BACKGROUND", 0)
-	c.disc = T.Circle(c, 30, { 0.53, 0.25, 0.85, 0.28 }, "ARTWORK")
-	c.disc:SetPoint("LEFT", c, "LEFT", 10, 0)
-	c.icon = T.Icon(c, icon, 15, colour or "glow", "OVERLAY")
-	c.icon:SetPoint("CENTER", c.disc, "CENTER")
-	c.text = T.Text(c, "sub", "white", "LEFT", "medium")
-	c.text:SetPoint("LEFT", c, "LEFT", 50, 0)
-	c:EnableMouse(true)
-	return c
+local function money(copper) return W.Money(copper or 0) end
+-- a total in the caption: whole gold from 100g, whole silver from 1g
+local function roundMoney(copper)
+	copper = math.floor(copper)
+	if copper >= 1000000 then return W.Money(math.floor(copper / 10000 + 0.5) * 10000) end
+	if copper >= 10000 then return W.Money(math.floor(copper / 100 + 0.5) * 100) end
+	return W.Money(copper)
 end
 
-local function buildCell(parent, i)
-	local c = CreateFrame("Frame", nil, parent)
-	c:SetSize(CELL_W, CELL_H)
-	c.index = i
-	local col, row = (i - 1) % COLS, math.floor((i - 1) / COLS)
-	c:SetPoint("TOPLEFT", parent, "TOPLEFT", PAD + col * CELL_W, -row * CELL_H)
-	c.halo = noGlow() -- (design 1) an earned milestone has no glow; the ring and disc say it
-	-- (2.6.0, the flat phone look) a round tile in the milestone family's colour, grey until earned
-	-- (UI.MilestoneTile), and its one white glyph, the tile's size (UI.MilestoneIcon); no ring, no lock
-	c.disc = T.Icon(c, "ms_tile_lock", 48, "white", "ARTWORK")
-	c.disc:SetPoint("CENTER", c, "TOP", 0, -30)
-	c.icon = T.Icon(c, "ms_car", 48, "white", "OVERLAY")
-	c.icon:SetPoint("CENTER", c.disc, "CENTER")
-	c.name = T.Text(c, "caption", "white", "CENTER", "medium")
-	-- (2.6.0, text fit F5; plan 3.1) the name hangs 6 under the tile's real bottom edge, not at a typed -60 from the cell's top
-	-- (a /reload with an older file list has no Theme/Stack.lua: the same 6 under the tile, held by hand)
-	if T.Stack then
-		c.stack = T.Stack(c.disc, { edge = "BOTTOM", point = "TOP", top = 6 })
-		c.stack:Add(c.name)
-		c.stack:Layout()
-	else
-		c.name:SetPoint("TOP", c.disc, "BOTTOM", 0, -6)
-	end
-	c.name:SetWidth(CELL_W - 6)
-	Try(c.name, "SetWordWrap", true)
-	Try(c.name, "SetMaxLines", 2)
-	c:EnableMouse(true)
-	T.Tip(c, function(self) return self.m and (S(self.m.name) or self.m.id) end, function(self)
-		local m = self.m
-		if not m then return nil end
-		local how = S(m.desc) or ""
-		if self.earned then
-			local when = day(self.earnedAt)
-			return (when and W.Lf("Earned on %s. ", when) or W.L["Earned. "]) .. how
-		end
-		return W.Lf("How to earn: %s", how)
-	end)
-	return c
+-- "3 Dec", as the player's language writes it; nil without a date
+local function day(at)
+	at = N(at)
+	if not at or at <= 0 or type(date) ~= "function" then return nil end
+	local shown = W.Locale and W.Locale.ShortDate and W.Locale.ShortDate(at)
+	if shown then return shown end
+	local ok, text = pcall(date, "%d %b", at)
+	return ok and type(text) == "string" and (text:gsub("^0", "")) or nil
 end
 
-local function buildRow(parent)
-	local r = CreateFrame("Frame", nil, parent)
-	r:SetSize(INNER, ROW_H - 6)
-	r.bg = T.Rounded(r, "card", 12, "BACKGROUND", 0)
-	r.icon = T.Icon(r, "summon", 18, "glow", "ARTWORK")
-	r.icon:SetPoint("LEFT", r, "LEFT", 14, 0)
-	r.dest = T.Text(r, "body", "white", "LEFT", "bold")
-	r.dest:SetPoint("TOPLEFT", r, "TOPLEFT", 44, -9)
-	r.dest:SetWidth(170)
-	r.sub = T.Text(r, "caption", "muted", "LEFT", "regular")
-	r.sub:SetPoint("TOPLEFT", r.dest, "BOTTOMLEFT", 0, -3)
-	r.sub:SetWidth(190)
-	T.Lines(r.sub, 2) -- (H245-03) a long line wraps whole onto a second one, never "..."
-	r.price = T.Text(r, "body", "gold", "RIGHT", "bold")
-	r.price:SetPoint("TOPRIGHT", r, "TOPRIGHT", -12, -9)
-	r.stars = {}
-	for i = 1, 5 do
-		local st = T.Icon(r, "star", 10, "glow", "ARTWORK")
-		st:SetPoint("TOPRIGHT", r, "TOPRIGHT", -12 - (5 - i) * 11, -29)
-		r.stars[i] = st
-	end
-	r:EnableMouse(true)
-	T.Tip(r, function(self) return self.trip and W.Lf("To %s", W.PlaceLabel(S(self.trip.dest) or "?")) end, function(self)
-		local t = self.trip
-		if not t then return nil end
-		local who = S(t.driver) and W.ShowName(S(t.driver), "driver", "as") or nil
-		local parts = { day(t.at) and W.Lf("With %s on %s.", who or W.L["a driver"], day(t.at)) or W.Lf("With %s.", who or W.L["a driver"]) }
-		local saved = N(t.saved)
-		if saved and saved > 0 then parts[#parts + 1] = W.Lf("Saved about %s of flying.", UI.Duration(saved)) end
-		local stars = N(t.stars)
-		parts[#parts + 1] = stars and W.Plural(stars, "You gave %s star.", "You gave %s stars.") or W.L["Not rated."]
-		return table.concat(parts, " ")
-	end)
-	return r
-end
-
-function UI.BuildTrips(body)
-	tr.body = body
-	local clip = CreateFrame("Frame", nil, body)
-	-- (design 2, C) the scrolled page starts under the window's buttons (its first row, Time saved and the Wrapped
-	-- chip, is full width, and rows would scroll up under them)
-	clip:SetPoint("TOPLEFT", body, "TOPLEFT", 0, -(UI.HEAD_ROW or 44))
-	clip:SetPoint("BOTTOMRIGHT", body, "BOTTOMRIGHT", 0, 0)
-	Try(clip, "SetClipsChildren", true)
-	clip:EnableMouseWheel(true)
-	safeScript(clip, "OnMouseWheel", function(_, delta)
-		tr.scrollTarget = math.max(0, math.min(tr.scrollMax or 0, tr.scrollTarget - (tonumber(delta) or 0) * 64))
-	end)
-	tr.clip = clip
-	-- S6: the shared soft edges (more below / scrolled)
-	-- (lift 12: the rows sit 5 levels up; Wrapped's story opens over the tab 30 up and must cover the fade)
-	T.EdgeFade(clip, { source = function() return tr.scroll, tr.scrollMax end, lift = 12 })
-	local c = CreateFrame("Frame", nil, clip)
-	c:SetSize(WIN_W, 400)
-	c:SetPoint("TOPLEFT", clip, "TOPLEFT", 0, 0)
-	tr.content = c
-
-	-- (E3b-05 / D3-10) big page title on the page itself, then time saved (07 v2) and the level card
-	tr.title = T.Text(c, "display", "white", "LEFT", "bold")
-	tr.title:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -4)
-	tr.title:SetText(W.L["Trips"])
-	tr.hero = buildHero(c)
-	tr.hero:SetPoint("TOP", c, "TOP", 0, -48)
-	local lv = T.Card(c, INNER, 100, { colour = "card", radius = 22 })
-	lv:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -184)
-	lv.medal = CreateFrame("Frame", nil, lv)
-	lv.medal:SetSize(70, 70)
-	lv.medal:SetPoint("LEFT", lv, "LEFT", 18, 0)
-	lv.halo = noGlow() -- (design 1) no glow behind the level medal
-	lv.disc = T.Circle(lv.medal, 66, "gold", "ARTWORK")
-	lv.disc:SetPoint("CENTER", lv.medal, "CENTER")
-	lv.ring = T.Tex(lv.medal, "ring", "ARTWORK", 1)
-	lv.ring:SetSize(70, 70)
-	lv.ring:SetPoint("CENTER", lv.medal, "CENTER")
-	lv.ring:SetVertexColor(1, 1, 1, 0.7)
-	lv.icon = T.Icon(lv.medal, "trophy", 34, "ink", "OVERLAY")
-	lv.icon:SetPoint("CENTER", lv.medal, "CENTER")
-	-- (2.6.0, the flat phone look) a level's own metal medal (T.TIER[n].medal: Media/tier_bronze, _silver,
-	-- _gold) instead of the tinted disc, ring and trophy; a new rider keeps the plain disc
-	lv.tier = T.Icon(lv.medal, "tier_bronze", 70, "white", "OVERLAY")
-	lv.tier:SetPoint("CENTER", lv.medal, "CENTER")
-	lv.tier:Hide()
-	lv.title = T.Text(lv, "title", "white", "LEFT", "bold")
-	lv.title:SetPoint("TOPLEFT", lv, "TOPLEFT", 106, -24)
-	lv.title:SetWidth(INNER - 124)
-	T.FitOrWrap(lv.title) -- (text fit) a step smaller first; a name still too long takes two lines (placed by the level's paint)
-	lv.bar = T.Bar(lv, INNER - 126, 8, "accent")
-	lv.bar:SetPoint("TOPLEFT", lv, "TOPLEFT", 106, -54)
-	lv.sub = T.Text(lv, "sub", "muted", "LEFT", "regular")
-	lv.sub:SetPoint("TOPLEFT", lv, "TOPLEFT", 106, -70)
-	lv.sub:SetWidth(INNER - 124)
-	lv:EnableMouse(true)
-	T.Tip(lv, W.L["Rider levels"], W.L["Bronze from 3 rides, Silver from 10, Gold from 25. Drivers see your level when you request."])
-	tr.level = lv
-	-- a hairline under the level card
-	tr.rule = T.Line(c, "line", 0.8)
-	tr.rule:SetHeight(1)
-	tr.rule:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -298)
-	tr.rule:SetPoint("TOPRIGHT", c, "TOPRIGHT", -PAD, -298)
-
-	-- you and Wuber (review #19 + the author's flight costs): go-to driver, streak, spent, flight
-	-- costs saved; only the chips with something to say
-	tr.chips = {
-		buildChip(c, "heart", "magenta"), buildChip(c, "star", "glow"), buildChip(c, "coin", "gold"),
-	}
-	T.Tip(tr.chips[1], W.L["Your go-to driver"], function() return tr.chipTips and tr.chipTips[1] or W.L["The driver you've ridden with most."] end)
-	T.Tip(tr.chips[2], W.L["Ride streak"], function() return tr.chipTips and tr.chipTips[2] or W.L["Days in a row you've taken a Wuber ride."] end)
-	T.Tip(tr.chips[3], W.L["Spent on summons"], function() return tr.chipTips and tr.chipTips[3] or W.L["Every fare you've paid through Wuber, tips not counted."] end)
-	for _, ch in ipairs(tr.chips) do ch:Hide() end
-
-	-- milestones, on a tray of their own (the medals exactly as they were)
-	tr.tray = T.Card(c, INNER + 12, 150, { colour = "panel", radius = 22, shadow = false })
-	tr.mHead = T.Text(tr.tray, "heading", "white", "LEFT", "bold")
-	tr.mHead:SetText(W.L["Milestones"])
-	tr.mCount = T.Text(tr.tray, "heading", "muted", "LEFT", "regular")
-	-- (2.6.0) the Trophy shelf (UI.Rider.Shelf): every medal, title and level, and how to earn the rest
-	tr.shelfBtn = T.RoundButton(tr.tray, "trophy", 28, "card")
-	tr.shelfBtn:SetPoint("TOPRIGHT", tr.tray, "TOPRIGHT", -12, -11)
-	tr.shelfBtn:SetScript("OnClick", function() if type(UI.OpenShelf) == "function" then call(UI.OpenShelf) end end)
-	T.Tip(tr.shelfBtn, W.L["Trophy shelf"], W.L["Every medal, title and level in one place, and how to earn the ones you don't have yet."])
-	tr.grid = CreateFrame("Frame", nil, c)
-	tr.grid:SetSize(WIN_W, CELL_H)
-	tr.grid:SetFrameLevel((tonumber(tr.tray:GetFrameLevel()) or 0) + 2)
-
-	-- history
-	tr.hHead = T.Text(c, "heading", "white", "LEFT", "bold")
-	tr.hHead:SetText(W.L["Your trips"])
-	tr.hCount = T.Text(c, "sub", "muted", "RIGHT", "regular")
-	tr.list = CreateFrame("Frame", nil, c)
-	tr.list:SetSize(WIN_W, 10)
-	tr.empty = T.Text(c, "sub", "muted", "CENTER", "regular")
-	tr.empty:SetWidth(INNER)
-	tr.empty:SetText(W.L["No trips yet. Your first ride shows up here."])
-
-	-- round 8: Azeroth Wrapped (its card, its chip) and the rainchecks you hold
-	local WR = W.Mod("UI.Rider.Wrapped")
-	if type(WR) == "table" and type(WR.Card) == "function" then
-		tr.wrapCard = WR.Card(c)
-		tr.wrapChip = WR.Chip(c)
-		tr.wrapChip:SetPoint("TOPRIGHT", c, "TOPRIGHT", -PAD, -10) -- (design 3) its right end stands on the cards' edge, not 4 past it
-	end
-	tr.rain = buildChip(c, "ride", "glow")
-	T.Tip(tr.rain, W.L["Rainchecks"], function() return tr.rainTip or W.L["Summons at no charge that drivers gave you after a paid ride failed."] end)
-	tr.rain:Hide()
-	-- (2.6.0) the weekly recap: Show my week opens this week so far (UI.Weekly), under the rainchecks, for everyone
-	local WK = W.Mod("UI.Weekly")
-	if type(WK) == "table" and type(WK.Button) == "function" then
-		tr.week = WK.Button(c, INNER)
-		tr.week:Hide()
-	end
-
-	safeScript(body, "OnShow", function()
-		tr.fresh = true
-		tr.wrapChecked = false
-		UI.UpdateTrips()
-	end)
-	-- the smooth scroll
-	safeScript(clip, "OnUpdate", function(_, elapsed)
-		-- the view's real height, once the game has laid it out: fitted again on a change
-		-- the clip's own height when it has one (> 1; DS24-01), else the body's less the head row
-		local h = type(clip.GetHeight) == "function" and N(clip:GetHeight())
-		if not (h and h > 1) then
-			local bh = N(body:GetHeight())
-			h = bh and bh > 1 and (bh - (UI.HEAD_ROW or 44)) or nil
-		end
-		if h and h > 1 and h ~= tr.clipH then Mod.fit() end
-		if tr.scroll == tr.scrollTarget then return end
-		local k = math.min(1, (elapsed or 0) * 14)
-		local y = tr.scroll + (tr.scrollTarget - tr.scroll) * k
-		if math.abs(y - tr.scrollTarget) < 0.5 then y = tr.scrollTarget end
-		tr.scroll = y
-		c:ClearAllPoints()
-		c:SetPoint("TOPLEFT", clip, "TOPLEFT", 0, y)
-		Mod.trimCells()
-	end)
-	-- "Scroll for your trips" below the scroll area while more lies below
-	local cue = CreateFrame("Frame", nil, body)
-	cue:SetSize(150, 22)
-	cue:SetPoint("BOTTOM", body, "BOTTOM", 0, 8)
-	-- (HUNT-109) above the rows but under the Settings panel (the window's level + 40), which slides over this tab
-	cue:SetFrameLevel((tonumber(clip:GetFrameLevel()) or 1) + 30)
-	cue:EnableMouse(false)
-	cue.fill = T.PillFill(cue, "panel", 22, "BACKGROUND", 0)
-	cue.label = T.Text(cue, "caption", "muted", "CENTER", "medium")
-	cue.label:SetPoint("CENTER", cue, "CENTER", 0, 0)
-	-- (text fit) the cue's box sizes it to its words (at least 150, never wider than the page less its sides) and the words
-	-- span it less 14 a side; words still too long take two lines and the cue grows taller (its fill follows)
-	cue.label:ClearAllPoints()
-	cue.label:SetPoint("LEFT", cue, "LEFT", 14, 0)
-	cue.label:SetPoint("RIGHT", cue, "RIGHT", -14, 0)
-	T.Box(cue.label, cue, { min = 150, pad = 28, lines = 2, tall = true,
-		onGrow = function(f) if f.fill and f.fill.SetHeight then f.fill:SetHeight(tonumber((f:GetHeight())) or 22) end end })
-	cue:Hide()
-	tr.cue = cue
-	-- the unfolded page
-	local F = UI.Fold
-	if type(F) == "table" and type(F.Register) == "function" then
-		F.Register("trips", { build = Mod.foldBuild, layout = Mod.foldLayout })
-	end
-end
-
----------------------------------------------------------------------------
--- Unfolded: the milestones and the Wrapped card in the side pane
----------------------------------------------------------------------------
-
--- the side pane's own scroll (made on the first unfold)
-function Mod.foldBuild(holder)
-	local sd = { holder = holder, scroll = 0, scrollTarget = 0 }
-	sd.clip = CreateFrame("Frame", nil, holder)
-	sd.clip:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -(UI.HEAD_ROW or 44)) -- (design 2, C) under the window's buttons
-	sd.clip:SetWidth(WIN_W)
-	sd.clip:SetHeight(N(holder:GetHeight()) or KitMod.BodyH())
-	Try(sd.clip, "SetClipsChildren", true)
-	sd.clip:EnableMouseWheel(true)
-	safeScript(sd.clip, "OnMouseWheel", function(_, delta)
-		sd.scrollTarget = math.max(0, math.min(sd.scrollMax or 0, sd.scrollTarget - (tonumber(delta) or 0) * 64))
-	end)
-	T.EdgeFade(sd.clip, { source = function() return sd.scroll, sd.scrollMax end }) -- S6
-	sd.content = CreateFrame("Frame", nil, sd.clip)
-	sd.content:SetSize(WIN_W, 400)
-	sd.content:SetPoint("TOPLEFT", sd.clip, "TOPLEFT", 0, 0)
-	safeScript(sd.clip, "OnUpdate", function(_, elapsed)
-		if sd.scroll == sd.scrollTarget then return end
-		local k = math.min(1, (elapsed or 0) * 14)
-		local y = sd.scroll + (sd.scrollTarget - sd.scroll) * k
-		if math.abs(y - sd.scrollTarget) < 0.5 then y = sd.scrollTarget end
-		sd.scroll = y
-		sd.content:ClearAllPoints()
-		sd.content:SetPoint("TOPLEFT", sd.clip, "TOPLEFT", 0, y)
-	end)
-	tr.side = sd
-end
-
--- folded: the milestones and the card back in the one column; unfolded: in the side pane
-function Mod.foldLayout(unfolded, holder)
-	local sd = tr.side
-	if not sd then return end
-	tr.wide = unfolded and true or false
-	local host = tr.wide and sd.content or tr.content
-	for _, f in ipairs({ tr.tray, tr.grid }) do
-		f:SetParent(host)
-	end
-	if tr.week then tr.week:SetParent(host) end -- (2.6.0) Show my week goes with the medals
-	tr.grid:SetFrameLevel((N(tr.tray:GetFrameLevel()) or 0) + 2)
-	if tr.wrapCard then tr.wrapCard:SetParent(tr.wide and holder or tr.content) end
-	UI.UpdateTrips()
-	-- the Wrapped story's month list (unfolded only)
-	local WR = W.Mod("UI.Rider.Wrapped")
-	if type(WR) == "table" and type(WR.SyncSummary) == "function" then WR.SyncSummary() end
-end
-
----------------------------------------------------------------------------
--- Filling
----------------------------------------------------------------------------
-
-local function stats()
-	local s = type(W.Stats) == "function" and call(W.Stats) or nil
-	if type(s) ~= "table" then s = {} end
-	return {
-		rides = N(s.rides) or 0, places = N(s.places) or 0, saved = N(s.saved) or 0,
-		savedValue = N(s.savedValue) or 0, spent = N(s.spent) or 0,
-	}
-end
-
-local function fillLevel(st)
-	local lv = tr.level
-	local tier, rides, from, nextAt
-	if type(W.TierProgress) == "function" then tier, rides, from, nextAt = call(W.TierProgress) end
-	-- (round 13, I12) one number on the whole page: the rides the line under the time saved
-	-- counts. A level from another count is worked out again from that one (W.TIERS).
-	if N(rides) ~= st.rides and type(W.TIERS) == "table" then
-		rides = st.rides
-		tier = type(W.Tier) == "function" and N(call(W.Tier, rides)) or 0
-		from = (tier and tier > 0 and type(W.TIERS[tier]) == "table") and N(W.TIERS[tier].at) or 0
-		nextAt = type(W.TIERS[(tier or 0) + 1]) == "table" and N(W.TIERS[(tier or 0) + 1].at) or nil
-	end
-	rides = N(rides) or st.rides
-	tier = math.max(0, math.min(3, math.floor(N(tier) or (type(W.Tier) == "function" and N(call(W.Tier)) or 0))))
-	from, nextAt = N(from) or 0, N(nextAt)
-	local look = T.TIER[tier] or T.TIER[0]
-	local name = type(W.TierName) == "function" and S(call(W.TierName, tier)) or look.name
-	lv.title:SetText(tier >= 1 and W.Lf("%s Rider", name) or W.L["New rider"])
-	-- (text fit) a title on two lines starts higher, and the bar and the line under it follow its real bottom (one line: the
-	-- places as always)
-	local two = lv.title.wuberWrapped == true
-	local titleY = two and 12 or 24
-	local barY = two and math.max(54, math.ceil(titleY + math.max(N(T.TextHeight and T.TextHeight(lv.title)) or 0, N(lv.title:GetStringHeight()) or 0) + 4)) or 54
-	lv.title:ClearAllPoints()
-	lv.title:SetPoint("TOPLEFT", lv, "TOPLEFT", 106, -titleY)
-	lv.bar:ClearAllPoints()
-	lv.bar:SetPoint("TOPLEFT", lv, "TOPLEFT", 106, -barY)
-	lv.sub:ClearAllPoints()
-	lv.sub:SetPoint("TOPLEFT", lv, "TOPLEFT", 106, -(barY + 16))
-	local rideText = W.Plural(rides, "%s ride", "%s rides")
-	if nextAt then
-		local need = math.max(0, nextAt - rides)
-		local nextName = (T.TIER[tier + 1] and T.TIER[tier + 1].name) or W.L["the next level"]
-		if type(W.TierName) == "function" then nextName = S(call(W.TierName, tier + 1)) or nextName end
-		lv.sub:SetText(rideText .. " · " .. W.Lf("%s more to %s", need, nextName))
-		local span = math.max(1, nextAt - from)
-		lv.bar:SetValue((rides - from) / span, true)
-	else
-		lv.sub:SetText(rideText .. " · " .. W.L["the top level. Legend."])
-		lv.bar:SetValue(1, true)
-	end
-	local colour = tier >= 1 and look.colour or "raised"
-	lv.disc:SetVertexColor(T.RGB(colour))
-	lv.icon:SetVertexColor(T.RGB(tier >= 1 and "ink" or "muted"))
-	lv.halo:SetVertexColor(T.RGB(colour, 0.5))
-	lv.halo:SetShown(tier >= 1) -- hidden below the first level, never an alpha change
-	local medal = tier >= 1 and S(look.medal) or nil
-	if medal then T.SetIcon(lv.tier, medal) end
-	lv.tier:SetShown(medal ~= nil)
-	lv.disc:SetShown(not medal)
-	lv.ring:SetShown(not medal)
-	lv.icon:SetShown(not medal)
-	lv.bar:SetColor("accent")
-	-- my own Pioneer badge on the medal (the shipped list only; a founder: none)
-	local pb = T.ShowPioneer(lv, "pioneer", T.PioneerLook(W.myKey), 22, lv.medal, true, W.myKey)
-	if pb then pb:ClearAllPoints() pb:SetPoint("CENTER", lv.medal, "TOPRIGHT", -6, -6) end
-	-- 2.8.1 BALLER MODE Silver Badge on the rider's level medal
-	local hasBaller = type(W.HasBallerBadge) == "function" and call(W.HasBallerBadge) == true
-	if hasBaller then
-		if not lv.ballerBadge then
-			local bb = CreateFrame("Frame", nil, lv.medal)
-			bb:SetSize(22, 22)
-			bb:SetPoint("CENTER", lv.medal, "BOTTOMRIGHT", -6, 6)
-			bb.tex = bb:CreateTexture(nil, "OVERLAY")
-			bb.tex:SetAllPoints(bb)
-			bb.tex:SetTexture(W.BALLER_BADGE_TEX or (T.MEDIA .. "badge_baller_silver"))
-			bb:EnableMouse(true)
-			-- (2.8.2) and how long the Gold Aviator Shades still last ("Gold Aviator Shades: 2 days 14 hours left"), read
-			-- each time the tip opens
-			T.Tip(bb, W.L["Silver Badge"], function()
-				local lines = { W.L["Earned by going BALLER MODE on a ride."] } -- Tip lines
-				local left = type(W.BallerShadesLine) == "function" and W.BallerShadesLine() or nil
-				if left then lines[2] = { left, "gold" } end
-				return lines
-			end)
-			lv.ballerBadge = bb
-		end
-		lv.ballerBadge:Show()
-	elseif lv.ballerBadge then
-		lv.ballerBadge:Hide()
-	end
-end
-
-local function fillHero(st)
-	local h = tr.hero
-	-- "4g 12s saved vs flying · 12 rides across 5 places" (flight costs: exact only, else what
-	-- the time is worth, else just the rides)
-	local cap = st.rides > 0 and W.Lf("%s across %s", W.Plural(st.rides, "%s ride", "%s rides"), W.Plural(st.places, "%s place", "%s places"))
+local function savedInto(out, raw, rides)
+	local saved, value = N(raw.saved) or 0, N(raw.savedValue) or 0
+	out.saved, out.savedText, out.savedTitle = saved, hm(saved), W.L["Time saved"]
+	local caption = rides > 0 and W.Lf("%s across %s", W.Plural(rides, "%s ride", "%s rides"), W.Plural(N(raw.places) or 0, "%s place", "%s places"))
 		or W.L["Your first ride starts the count"]
-	local flight
-	if UI.FlightSavedLine then flight = select(2, UI.FlightSavedLine()) end
-	local worth = st.savedValue > 0 and W.Lf("worth %s of your time", roundMoney(st.savedValue)) or nil
+	-- (exact flight prices first, else what the time is worth)
+	local _, flight = UI.FlightSavedLine(raw)
+	local worth = value > 0 and W.Lf("worth %s of your time", roundMoney(value)) or nil
 	if flight then
-		cap = W.Lf("%s saved vs flying · %s", roundMoney(flight), cap)
+		caption = W.Lf("%s saved vs flying · %s", roundMoney(flight), caption)
 	elseif worth then
-		cap = cap .. " · " .. worth
+		caption = caption .. " · " .. worth
 	end
-	h.cap:SetText(cap)
-	local into = st.saved % 3600
-	local mToNext, hNext = math.ceil((3600 - into) / 60), math.floor(st.saved / 3600) + 1
-	if worth then h.tip = W.Lf("Flying you didn't have to do, added up over every ride (%s min to %sh), %s.", mToNext, hNext, worth)
-	else h.tip = W.Lf("Flying you didn't have to do, added up over every ride (%s min to %sh).", mToNext, hNext) end
-	if flight then h.tip = h.tip .. " " .. W.Lf("What the flight masters would have charged for the same trips: %s.", money(flight)) end
-	h.tip = h.tip .. " " .. W.L["Your time's worth is in Settings."]
-	-- count up when the tab opens (or the number grows); else just show it
-	if tr.fresh or (h.target and st.saved > h.target) then
-		h.from = tr.fresh and 0 or (h.shown or h.target or 0)
-		h.to, h.at = st.saved, N(call(GetTime)) or 0
-		h.big:SetText(hm(h.from))
-	elseif not h.to then
-		h.big:SetText(hm(st.saved))
-	end
-	h.target = st.saved
+	out.savedLine = caption
+	local toNext, hour = math.ceil((3600 - saved % 3600) / 60), math.floor(saved / 3600) + 1
+	local tip = worth and W.Lf("Flying you didn't have to do, added up over every ride (%s min to %sh), %s.", toNext, hour, worth)
+		or W.Lf("Flying you didn't have to do, added up over every ride (%s min to %sh).", toNext, hour)
+	if flight then tip = tip .. " " .. W.Lf("What the flight masters would have charged for the same trips: %s.", money(flight)) end
+	out.savedTip = tip .. " " .. W.L["Your time's worth is in Settings."]
 end
 
--- The habits (long lines, for the chips' tooltips): only those with data.
+-- how long the Gold Aviator Shades still last is asked each time the tooltip opens
+local function silverTip()
+	local badgeTip = { W.L["Earned by going BALLER MODE on a ride."] }
+	local left = call(W.BallerShadesLine)
+	if left then badgeTip[2] = { left, "gold" } end
+	return badgeTip
+end
+
+-- One number on the whole page: the rides of the line under the time saved, said there and nowhere else. (W.TierProgress counts
+-- them too; when the two differ the level is worked out from this one.)
+local function levelOf(level, rides)
+	local tier, counted, from, nextAt = call(W.TierProgress)
+	if N(counted) ~= rides then
+		tier = N(call(W.Tier, rides)) or 0
+		from = W.TIERS[tier] and W.TIERS[tier].at or 0
+		nextAt = W.TIERS[tier + 1] and W.TIERS[tier + 1].at or nil
+	end
+	tier = math.max(0, math.min(#TIER_MEDAL, math.floor(N(tier) or 0)))
+	from, nextAt = N(from) or 0, N(nextAt)
+	level.tier, level.medal = tier, TIER_MEDAL[tier]
+	level.name = tier >= 1 and W.Lf("%s Rider", W.TierName(tier)) or W.L["New rider"]
+	if nextAt then
+		level.line = W.Lf("%s more to %s", math.max(0, nextAt - rides), W.TierName(tier + 1))
+		level.share = math.max(0, math.min(1, (rides - from) / math.max(1, nextAt - from)))
+	else
+		level.line, level.share = W.L["the top level. Legend."]:gsub("^%l", string.upper), 1 -- (it begins the line)
+	end
+	local headTip = W.L["Rider levels"]
+	local levelTip = W.L["Bronze from 3 rides, Silver from 10, Gold from 25. Drivers see your level when you request."]
+	level.tipTitle, level.tip = headTip, levelTip
+	-- my own marks on the medal: a Pioneer's (a founder has none), and the Silver Badge
+	local kind = call(W.PioneerKind, W.myKey)
+	level.pioneer = (kind == "rider" or kind == "driver") and call(W.IsCreator, W.myKey) ~= true and kind or nil
+	level.me = W.myKey
+	level.silver = call(W.HasBallerBadge) == true
+	level.silverTitle, level.silverTip, level.silverPicture = W.L["Silver Badge"], silverTip, W.BALLER_BADGE_TEX
+	return level
+end
+
+-- The habits' long lines, for their tooltips: [1] the go-to driver, [2] the streak, [3] what was spent, [4] flight costs saved
 function UI.TripsHabits(raw)
-	raw = raw or (type(W.Stats) == "function" and call(W.Stats)) or {}
+	raw = raw or call(W.Stats) or {}
 	local out = {}
-	local streak = N(raw.streakDays) or 0
-	out[2] = streak >= 2 and W.Lf("%s-day ride streak · ride tomorrow to keep it", streak) or nil
 	local favN, fav = N(raw.favouriteCount) or 0, S(raw.favouriteDriver)
 	out[1] = (fav and favN >= 2) and W.Lf("Your go-to driver: %s · %s rides", W.ShowName(fav, "driver"), favN) or nil
+	local streak = N(raw.streakDays) or 0
+	out[2] = streak >= 2 and W.Lf("%s-day ride streak · ride tomorrow to keep it", streak) or nil
 	local spent = N(raw.spent) or 0
 	out[3] = spent > 0 and W.Lf("Spent %s on summons in all", money(spent)) or nil
-	out[4] = UI.FlightSavedLine and UI.FlightSavedLine() or nil
+	out[4] = UI.FlightSavedLine(raw)
 	return out
 end
 
--- The chips' own words (07 v2): "Go-to: Mia (5)", "4-day streak", "Spent 6g 40s" (the flight costs
--- saved are in the hero's caption).
+-- The habits in one short line each: "Go-to: Mia (5)", "4-day streak", "Spent 6g 40s"
 function UI.TripsChips(raw)
-	raw = raw or (type(W.Stats) == "function" and call(W.Stats)) or {}
+	raw = raw or call(W.Stats) or {}
 	local out = {}
 	local favN, fav = N(raw.favouriteCount) or 0, S(raw.favouriteDriver)
 	out[1] = (fav and favN >= 2) and W.Lf("Go-to: %s (%s)", W.ShowName(fav, "driver"), favN) or nil
@@ -597,491 +188,998 @@ function UI.TripsChips(raw)
 	return out
 end
 
-local function fillChips(top)
-	if not W.Advanced() then
-		for i = 1, 3 do tr.chips[i]:Hide() end
-		tr.rule:SetShown(false)
-		return top
-	end
-	local raw = (type(W.Stats) == "function" and call(W.Stats)) or {}
-	local words, tips = UI.TripsChips(raw), UI.TripsHabits(raw)
-	tr.chipTips = tips
-	local half = (INNER - 8) / 2
-	local x, y, any = 0, top, false
-	for i = 1, 3 do
-		local ch = tr.chips[i]
-		if words[i] then
-			ch.text:SetWidth(INNER - 60) -- measure at the full size, never at a width an earlier, shorter text left
-			ch.text:SetText(words[i])
-			local need = 50 + T.TextWidth(ch.text, words[i]) + 14
-			local w = need <= half and half or INNER
-			if w == INNER and x > 0 then x, y = 0, y + 52 end
-			ch:SetSize(w, 44)
-			ch.text:SetWidth(w - 60)
-			ch:ClearAllPoints()
-			ch:SetPoint("TOPLEFT", tr.content, "TOPLEFT", PAD + x, -y)
-			ch:Show()
-			any = true
-			if w == INNER or x > 0 then x, y = 0, y + 52 else x = half + 8 end
-		else
-			ch:Hide()
+-- On the page each is a value over what it is: "Mia", "4 days", "6g 40s" (rounded; to the copper in the tooltip)
+local HABITS = W.LWords(function() return {
+	{ id = "driver", title = W.L["Your go-to driver"], value = function(raw) return W.ShowName(raw.favouriteDriver, "driver") end },
+	{ id = "streak", title = W.L["Ride streak"], value = function(raw) return W.Plural(raw.streakDays, "%s day", "%s days") end },
+	{ id = "spent", title = W.L["Spent on summons"], value = function(raw) return roundMoney(raw.spent) end },
+} end)
+local function habitsInto(out, raw)
+	local list, said, tips = Mod.Items(out, "habits"), UI.TripsChips(raw), UI.TripsHabits(raw)
+	for i, habit in ipairs(HABITS) do
+		if said[i] then
+			local it = Mod.Item(list, habit.id)
+			it.value, it.title, it.tip = habit.value(raw), habit.title, tips[i]
 		end
 	end
-	if x > 0 then y = y + 52 end
-	tr.rule:SetShown(any)
-	if not any then return top end
-	return y + 4
+	Mod.Items()
 end
 
--- The rider's rainchecks still usable (W.Raincheck.Mine(): active, not expired), newest first.
+-- The rider's rainchecks still usable (W.Raincheck.Mine(): active, not past their day), newest first.
 function UI.RaincheckList()
 	local R = W.Raincheck
-	local list = type(R) == "table" and type(R.Mine) == "function" and call(R.Mine) or nil
+	local list = type(R) == "table" and call(R.Mine) or nil
 	local out = {}
 	if type(list) ~= "table" then return out end
-	local t = type(time) == "function" and time() or 0
+	local now = type(time) == "function" and time() or 0
 	for _, rc in ipairs(list) do
-		if type(rc) == "table" and S(rc.state) == "active" and (N(rc.expires) or t + 1) > t then out[#out + 1] = rc end
+		if type(rc) == "table" and S(rc.state) == "active" and (N(rc.expires) or now + 1) > now then out[#out + 1] = rc end
 	end
 	return out
 end
 
--- The Wrapped card (first visit in the first 10 days of a month), the Wrapped chip, and the
--- "Rainchecks (2)" row, under the habit chips. Returns the next free y.
-local function fillRound8(top)
-	local WR = W.Mod("UI.Rider.Wrapped")
-	if tr.wrapCard and type(WR) == "table" then
-		tr.wrapTop = nil
-		if not W.Advanced() then
-			tr.wrapCard:Hide()
-			tr.wrapChip:Hide()
-		else
-			local y, m = nil, nil
-			if tr.fresh or not tr.wrapChecked then
-				tr.wrapChecked = true
-				y, m = WR.Due()
-				if y then WR.MarkSeen(y, m) tr.wrapDue = { y, m } else tr.wrapDue = nil end
-			elseif tr.wrapDue then
-				y, m = tr.wrapDue[1], tr.wrapDue[2]
-			end
-			if y and tr.wide then
-				-- unfolded: at the foot of the side pane
-				tr.wrapCard:SetMonth(y, m)
-				tr.wrapCard:ClearAllPoints()
-				tr.wrapCard:SetPoint("BOTTOMLEFT", tr.side.holder, "BOTTOMLEFT", PAD, PAD)
-				tr.wrapCard:Show()
-			elseif y then
-				tr.wrapCard:SetMonth(y, m)
-				tr.wrapCard:ClearAllPoints()
-				tr.wrapCard:SetPoint("TOPLEFT", tr.content, "TOPLEFT", PAD, -top)
-				tr.wrapCard:Show()
-				tr.wrapTop = top
-				top = top + 104
-			else
-				tr.wrapCard:Hide()
-			end
-			tr.wrapChip:SetShown(not y and #WR.Months() > 0)
-		end
-	end
+local function raincheckInto(out)
 	local list = UI.RaincheckList()
-	if #list > 0 then
-		local ch = tr.rain
-		ch.text:SetText(W.Lf("Rainchecks (%s)", #list))
-		ch:SetSize(INNER, 44)
-		ch.text:SetWidth(INNER - 60)
-		ch:ClearAllPoints()
-		ch:SetPoint("TOPLEFT", tr.content, "TOPLEFT", PAD, -top)
-		ch:Show()
-		local tips = {}
-		for _, rc in ipairs(list) do
-			local who = S(rc.driver) and W.ShowName(S(rc.driver), "driver") or S(rc.service) or W.L["a crew"]
-			local untilDay = UI.RaincheckDate and UI.RaincheckDate(rc.expires) or nil
-			tips[#tips + 1] = untilDay and W.Lf("%s: one summon at no charge, up to %s, until %s", who, money(N(rc.cover) or 0), untilDay) or W.Lf("%s: one summon at no charge, up to %s", who, money(N(rc.cover) or 0))
+	if #list == 0 then
+		out.rainchecks = nil
+		return
+	end
+	local rainTip = {}
+	for i, rc in ipairs(list) do
+		local who = S(rc.driver) and W.ShowName(S(rc.driver), "driver") or S(rc.service) or W.L["a crew"]
+		local cover, last = money(N(rc.cover)), UI.RaincheckDate(rc.expires)
+		rainTip[i] = last and W.Lf("%s: one summon at no charge, up to %s, until %s", who, cover, last)
+			or W.Lf("%s: one summon at no charge, up to %s", who, cover)
+	end
+	rainTip[#rainTip + 1] = W.L["Used when you book that crew again (Confirm says so)."]
+	local it = out.rainchecks or {}
+	out.rainchecks = it
+	it.title, it.sub = W.Lf("Rainchecks (%s)", #list), rainTip[1] .. (#list > 1 and "\n" .. W.Lf("+%d more", #list - 1) or "")
+	it.kind, it.icon, it.iconTone = "raised", "ride", "coupon"
+	it.tipTitle, it.tip = W.L["Rainchecks"], table.concat(rainTip, "\n")
+end
+
+local function medalTip(it)
+	if not it.earned then return W.Lf("How to earn: %s", it.how) end
+	local when = day(it.at) -- (0: earned, nobody knows when)
+	return (when and W.Lf("Earned on %s. ", when) or W.L["Earned. "]) .. it.how
+end
+-- one of W.MILESTONES as an item of a list (the trophy shelf's too)
+function Mod.MedalItem(list, m)
+	local earned = W.db and type(W.db.milestones) == "table" and W.db.milestones or {}
+	local it, at = Mod.Item(list, m.id, medalTip), earned[m.id]
+	it.earned = at ~= nil and at ~= false
+	it.at, it.title, it.how = N(at), S(m.name) or m.id, S(m.desc) or ""
+	it.tile, it.icon = UI.MilestoneTile(m.id, it.earned) or "ms_tile_ride", UI.MilestoneIcon(m.id, m)
+	return it
+end
+local function newer(a, b)
+	if (a.at or 0) ~= (b.at or 0) then return (a.at or 0) > (b.at or 0) end
+	return a.nth > b.nth
+end
+local function medalCount() return #W.MILESTONES end
+local function medalsInto(out)
+	local list, best = Mod.Items(out, "medals"), out.best or {}
+	out.best = best
+	for i = #best, 1, -1 do best[i] = nil end
+	for i, m in ipairs(W.MILESTONES) do
+		local it = Mod.MedalItem(list, m)
+		it.nth = i
+		if it.earned then best[#best + 1] = it end
+	end
+	Mod.Items()
+	table.sort(best, newer)
+	local got = #best
+	for _, it in ipairs(list) do if not it.earned then best[#best + 1] = it end end
+	out.got, out.medalsTitle, out.medalsCount = got, W.L["Milestones"], W.Lf("%s of %s", got, #list)
+	local shelf = out.shelf or {}
+	out.shelf = shelf
+	shelf.label, shelf.act = W.L["Trophy shelf"], "shelf"
+	local shelfTip = W.L["Every medal, title and level in one place, and how to earn the ones you don't have yet."]
+	shelf.tip = shelfTip
+end
+
+local function tripTip(it)
+	local whoTip, when = it.driver and W.ShowName(it.driver, "driver", "as") or W.L["a driver"], day(it.at)
+	local partsTip = { when and W.Lf("With %s on %s.", whoTip, when) or W.Lf("With %s.", whoTip) }
+	if it.saved then partsTip[2] = W.Lf("Saved about %s of flying.", UI.Duration(it.saved)) end
+	partsTip[#partsTip + 1] = it.rated and W.Plural(it.rated, "You gave %s star.", "You gave %s stars.") or W.L["Not rated."]
+	return table.concat(partsTip, " ")
+end
+-- the month a trip was in, as one number to compare, and its name
+local function monthOf(at)
+	if not at or at <= 0 or type(date) ~= "function" then return nil end
+	local ok, d = pcall(date, "*t", at)
+	if not (ok and type(d) == "table" and N(d.year) and N(d.month)) then return nil end
+	return d.year * 12 + d.month, W.Mod("Core.Wrapped").MonthName(d.month)
+end
+-- out.lines: the trips with a heading where the month changes, when they are of more than one month
+local function linesInto(out)
+	local trips, months, last = out.trips, 0, nil
+	for _, it in ipairs(trips) do
+		if it.month and it.month ~= last then months, last = months + 1, it.month end
+	end
+	local list, n, now = Mod.Items(out, "lines"), 0, nil
+	for i, it in ipairs(trips) do
+		it.first = i == 1
+		if months > 1 and it.month and it.month ~= now then
+			n, now, it.first = n + 1, it.month, true
+			Mod.Item(list, "month" .. n).head = it.monthName
 		end
-		tr.rainTip = table.concat(tips, "\n") .. "\n" .. W.L["Used when you book that crew again (Confirm says so)."]
-		top = top + 52
+		list[#list + 1] = it
+	end
+	Mod.Items()
+end
+local KEPT = 100 -- (Core.Stats keeps that many rides)
+local function tripsInto(out, lifetime)
+	local rides = W.db and type(W.db.rides) == "table" and W.db.rides or {}
+	local list, taken = Mod.Items(out, "trips"), out.tripIds or {}
+	out.tripIds = taken
+	for id in pairs(taken) do taken[id] = nil end
+	for i = #rides, 1, -1 do -- the newest first
+		local t = rides[i]
+		if type(t) == "table" and not t.unpaid then -- (an unpaid end is no trip)
+			-- its own name for as long as it is kept: when it was, and which of that moment
+			local id = tostring(t.at) .. "/" .. tostring(t.dest)
+			taken[id] = (taken[id] or 0) + 1
+			local it = Mod.Item(list, taken[id] > 1 and id .. "/" .. taken[id] or id, tripTip)
+			local saved, stars, place = N(t.saved), N(t.stars), W.PlaceLabel(S(t.dest))
+			it.driver, it.at, it.saved, it.rated = S(t.driver), N(t.at), saved and saved > 0 and saved or nil, stars
+			it.title, it.tipTitle = place or W.L["Somewhere"], W.Lf("To %s", place or "?")
+			-- (what it saved is in the tooltip: a longer line would wrap in every row)
+			it.who = it.driver and W.ShowName(it.driver, "driver") or nil
+			local sub, when = W.Lf("with %s", it.who or W.L["a driver"]), day(it.at)
+			it.sub = when and sub .. " · " .. when or sub
+			it.month, it.monthName = monthOf(it.at)
+			it.price = t.guild and W.L["On the house"] or t.gift and W.L["Gift"] or money(N(t.price))
+			it.stars = stars and stars >= 1 and math.floor(stars) or nil
+		end
+	end
+	Mod.Items()
+	linesInto(out)
+	out.tripsTitle = W.L["Your trips"]
+	-- (only the last rides are kept: with more behind them another number would stand against the one at the top)
+	out.tripsCount = #rides >= KEPT and lifetime > #list and W.L["From your last 100 rides"]
+		or #list > 0 and W.Plural(#list, "%d trip", "%d trips") or nil
+	out.empty = #list == 0 and W.L["No trips yet. Your first ride shows up here."] or nil
+end
+
+function Mod.Data(_, out)
+	out = out or {}
+	local raw = call(W.Stats) or {}
+	local rides, simple = N(raw.rides) or 0, not W.Advanced()
+	out.title, out.simple = W.L["Trips"], simple
+	out.cueTrips, out.cueMore = W.L["Scroll for your trips"], W.L["Scroll for more"]
+	savedInto(out, raw, rides)
+	out.level = levelOf(out.level or {}, rides)
+	raincheckInto(out)
+	tripsInto(out, rides)
+	if simple then
+		out.habits, out.medals, out.best, out.got, out.medalsTitle, out.medalsCount, out.shelf, out.recap = nil, nil, nil, nil, nil, nil, nil, nil
 	else
-		tr.rain:Hide()
+		habitsInto(out, raw)
+		medalsInto(out)
+		local recap = visit.year and (out.recap or {}) or nil
+		if recap then recap.year, recap.month, recap.name = visit.year, visit.month, W.Mod("Core.Wrapped").MonthName(visit.month) end
+		out.recap = recap
 	end
-	return top
+	return out
 end
 
--- (2.6.0) the Show my week button (UI.Weekly), a row of its own: folded under the medals and above the trip history (the
--- page above it keeps its place); unfolded in the side pane, under the medals (host: the frame it stands in, its parent
--- by Mod.foldLayout). Returns the next free y.
-local function placeWeek(top, host)
-	if not tr.week then return top end
-	tr.week:ClearAllPoints()
-	tr.week:SetPoint("TOPLEFT", host or tr.content, "TOPLEFT", PAD, -top)
-	tr.week:Show()
-	tr.weekTop = (host == nil or host == tr.content) and top or nil -- in the page's own scroll (the cue may reach it)
-	return top + 52
-end
+-- [acts]
+Mod.Acts = {
+	-- The page came into view. Medals whose rule holds are recorded, with their celebration (W.CheckMilestones: only new ones),
+	-- and the month whose recap is due is asked for once and marked as seen.
+	open = function()
+		visit.asked, visit.year, visit.month = nil, nil, nil
+		return Mod.Acts.look()
+	end,
+	-- the same page, now with everything on (Simple shows no recap, so it uses none up)
+	look = function()
+		local CW = W.Mod("Core.Wrapped")
+		if not visit.asked and W.Advanced() then
+			visit.asked = true
+			visit.year, visit.month = CW.Due()
+			if visit.year then CW.MarkSeen(visit.year, visit.month) end
+		end
+		W.CheckMilestones()
+		return true
+	end,
+	shelf = function()
+		if UI.OpenShelf() then return true end
+		return false, "closed"
+	end,
+}
 
-local function fillMilestones(top)
-	-- folded: in the one column; unfolded: in the side pane's scroll, 3 to a row
-	local host = tr.wide and tr.side.content or tr.content
-	local cols, pitch, rowH = COLS, CELL_W, CELL_H
-	if tr.wide then cols, pitch, rowH = WIDE.cols, WIDE.pitch, WIDE.rowH end
-	local list = type(W.MILESTONES) == "table" and W.MILESTONES or {}
-	-- (language rounds) a medal's name takes its column's width and may wrap to two lines; a word still wider than that
-	-- ("Wochenendkrieger", "Путешественник") gives the grid one column fewer (never under two), so no name is cut
-	local widest = 0
-	for _, m in ipairs(list) do
-		local name = type(m) == "table" and (S(m.name) or S(m.id)) or nil
-		for word in tostring(name or ""):gmatch("%S+") do
-			widest = math.max(widest, (N(T.MeasureText(word, "caption", "medium")) or 0) * 1.06)
+-- [draw]
+local WIN_W = KitMod.WIN_W
+-- the portal, the medal in it, the badges on the medal's rim, how wide the number may be, and the seconds it counts
+local HERO = { ring = 176, medal = 80, badge = 24, rim = 12, number = 300, count = 1.3 }
+-- the room above a part, above a section, and the milestones' card in the side pane
+local ROOM = { part = 16, section = 24, cue = 22, card = 12, round = 4 }
+local page = {} -- what it is made of
+local over = {} -- what lies over it (Mod.Cover)
+
+-- The page scrolls on glass, where nothing has one colour that an edge could fade into. So what comes near an edge of its view
+-- loses its own strength there. Mod.Scrolling(parent, opts) -> a T.Column without the shared soft edges, and c:Soften(), after
+-- every redraw: c.soft holds its parts, each a frame. (Small ones: a whole block that goes at once would leave a hole over the
+-- cue. part.softWith: the part over it, with which it leaves at the upper edge: no name stays without its medal.)
+local EDGE = { reach = 24, rest = 8, tall = 150, past = 0.4, out = 6, least = 0.3 }
+-- how much of a part is lost at an edge: cut, how far it reaches past it (less than 0: it has not come to it yet). It begins to go
+-- on the way there and is gone where the edge would cut it: no word and no medal is ever seen cut. Only the portal takes longer.
+-- (All of it past the edge: the view hides it, and it is as it was. Fainter than EDGE.least words are only a smudge: they go.)
+local function lost(cut, high)
+	if cut >= high + EDGE.out then return 0 end
+	return (cut + EDGE.reach) / (EDGE.reach + (high > EDGE.tall and high * EDGE.past or 0))
+end
+local function soften(c)
+	local top, max, view = c.scroll.offset or 0, c.scroll.max or 0, N(c.scroll:GetHeight()) or 0
+	for _, part in ipairs(c.soft) do
+		if part.softTop then
+			-- (at rest at either end nothing is lost, however near the edge it stands)
+			local from = part.softWith and part.softWith.softTop or part.softTop
+			local up = math.min(top / EDGE.rest, lost(top - from, part.softTop + part.softHigh - from), 1)
+			local low = math.min((max - top) / EDGE.rest, lost(part.softTop + part.softHigh - top - view, part.softHigh), 1)
+			local alpha = 1 - math.max(0, up, low)
+			if alpha < EDGE.least and part.softHigh <= EDGE.tall then alpha = 0 end
+			if alpha ~= part.softAlpha then
+				part.softAlpha = alpha
+				part:SetAlpha(alpha)
+			end
 		end
 	end
-	local span = cols * pitch
-	while cols > 2 and widest > span / cols - 6 do cols = cols - 1 end
-	pitch = span / cols
-	tr.cols = cols
-	tr.tray:ClearAllPoints()
-	tr.tray:SetPoint("TOPLEFT", host, "TOPLEFT", PAD - 6, -top)
-	tr.mHead:ClearAllPoints()
-	tr.mHead:SetPoint("TOPLEFT", host, "TOPLEFT", PAD + 6, -(top + 18))
-	tr.mCount:ClearAllPoints()
-	tr.mCount:SetPoint("LEFT", tr.mHead, "RIGHT", 6, 0)
-	tr.grid:ClearAllPoints()
-	tr.grid:SetPoint("TOPLEFT", host, "TOPLEFT", 0, -(top + 50))
-	local earnedMap = (W.db and type(W.db.milestones) == "table") and W.db.milestones or {}
-	local n, got = 0, 0
-	local fx = T.FxLevel()
-	local first = tr.seen == nil
-	tr.seen = tr.seen or {}
-	for _, m in ipairs(list) do
-		if type(m) == "table" and S(m.id) then
+end
+-- where each stands in the column, asked once after every redraw
+local function measureSoft(c)
+	local body = c.body:GetTop()
+	for _, part in ipairs(c.soft) do
+		local top, high = part:IsVisible() and part:GetTop() or nil, N(part:GetHeight()) or 0
+		part.softTop, part.softHigh = body and top and high > 0 and body - top or nil, high
+	end
+	soften(c)
+end
+-- (The shared edges would be a grey strip on glass. The bar stays. lift: over the medals, 11 up, and under the Wrapped story, which
+-- opens 30 over the tab.)
+function Mod.Scrolling(parent, opts)
+	local c = T.Column(parent, opts)
+	local edge = c.scroll.edgeFade
+	edge.lift = 16
+	edge.top:SetTexture(nil)
+	edge.bottom:SetTexture(nil)
+	c.soft, c.Soften, c.onScroll = {}, measureSoft, function() soften(c) end
+	return c
+end
+
+-- A round medal: a tile under its white glyph, or a picture of its own (a rider's level, a driver's title). Not earned: dim.
+-- medal:SetMedal(tile, glyph or nil, earned); a picture that is no icon: medal.paint(texture) puts it there instead.
+local LIT = { 1, 1, 1 } -- on a medal's own colour: white in every theme (the theme's own words are dark in a light one)
+local dress
+function dress(f)
+	-- (the grey tile of a milestone not earned yet is near black: in a light theme a quiet disc stands for it)
+	local pale = f.locked and T.IsLight()
+	f.tile:SetShown(not pale)
+	f.disc:SetShown(pale and true or false)
+	local strength = f.locked and not pale and 0.6 or 1
+	f.glyph:SetVertexColor(T.RGB(pale and "quiet" or LIT, strength))
+	if f.strength ~= strength then -- (in a page that fades in the game takes no other strength: once more after it)
+		f.strength = strength
+		T.AfterFade(f, f, dress)
+	end
+end
+function Mod.Medal(parent, size)
+	local f = CreateFrame("Frame", nil, parent)
+	f:SetSize(size, size)
+	f.disc = T.Circle(f, size, "line", "ARTWORK")
+	f.tile, f.glyph = T.Icon(f, "ms_tile_lock", size, LIT, "ARTWORK"), T.Icon(f, "ms_car", size, LIT, "OVERLAY")
+	for _, part in ipairs({ f.disc, f.tile, f.glyph }) do part:SetPoint("CENTER", f, "CENTER") end
+	T.OnTheme(f, dress)
+	function f.SetMedal(self, tile, glyph, earned)
+		if not (self.paint and self.paint(self.tile)) then T.SetIcon(self.tile, tile) end
+		if glyph then
+			T.SetIcon(self.glyph, glyph)
+			-- (a milestone's picture has its room round it, WUBER HOUR's clock little of it, and any other icon none)
+			local own = size * (glyph:find("^ms_wuberhour") and 0.64 or glyph:find("^ms_") and 1 or 0.5)
+			self.glyph:SetSize(own, own)
+		end
+		self.glyph:SetShown(glyph ~= nil)
+		self.locked = glyph and not earned
+		dress(self)
+		-- (a milestone has a grey tile of its own)
+		local grey = not (earned or glyph)
+		T.Try(self.tile, "SetDesaturated", grey)
+		if grey then self.tile:SetVertexColor(0.62, 0.60, 0.70, 0.75) else self.tile:SetVertexColor(1, 1, 1, 1) end
+	end
+	return f
+end
+
+local function countTo(big, from, to)
+	T.Glide(big, HERO.count, function(fs, k) fs:SetText(hm(from + (to - from) * k)) end, function(fs) fs:SetText(hm(to)) end)
+end
+
+-- The portal with the rider's level in it, and under it the time saved
+local HERO_FIELDS = { "savedText", "savedTitle", "savedLine" }
+local function buildHero(parent)
+	local h = CreateFrame("Frame", nil, parent)
+	local c = T.Column(h, { pad = 0, gap = "gap.small" })
+	h.column, h.rows = c, {}
+	local spot = CreateFrame("Frame", nil, c.body)
+	spot:SetHeight(HERO.ring)
+	c:Add(spot)
+	h.spot = spot
+	h.portal = W.FX.Portal(spot, HERO.ring, { ring = true })
+	if h.portal then
+		h.portal:SetPoint("CENTER", spot, "CENTER")
+		h.portal:Set({ open = 0 }) -- (it opens as the page does)
+	end
+	-- each line in a frame of its own: they go soft at the page's edge one after the other
+	local function line(size, tone, weight, gap)
+		local fs = T.Text(c.body, size, tone, "CENTER", weight)
+		h.rows[#h.rows + 1] = c:Add(c:Row({ fs }, { fill = fs }), { gap = gap })
+		return fs
+	end
+	-- the number, one size smaller in a language that writes it longer than the page is wide ("6 Std. 40 Min.")
+	h.sizes = { line("hero", "white", "bold", "gap.big"), line("display", "white", "bold", "gap.big") }
+	h.big = h.sizes[1]
+	h.label = line("body", "white", "medium")
+	-- what it adds up from, and in a line of its own what it is worth where the two do not fit beside each other
+	h.line, h.line2 = line("sub", "quiet", "regular"), line("sub", "quiet", "regular")
+	h:EnableMouse(true)
+	T.Tip(h, function() return page.data and page.data.savedTitle end, function() return page.data and page.data.savedTip end)
+	return h
+end
+local function paintHero(h, d, fresh)
+	if T.Changed(h, d, HERO_FIELDS) then
+		h.label:SetText(d.savedTitle)
+		local one, two = d.savedLine, nil
+		if T.FitWidth(h.line, one) > WIN_W - 2 * T.Look("pad.page") then one, two = one:match("^(.-) · (.+)$") end
+		h.line:SetText(one or d.savedLine)
+		h.line2:SetText(two or "")
+	end
+	-- it counts up when the page opens and when it grew; as text only, and it ends on the true number
+	local from = fresh and 0 or h.saved or d.saved
+	if h.counting ~= d.saved or fresh then
+		h.counting = d.saved
+		T.GlideStop(h.big)
+		h.big = h.sizes[T.FitWidth(h.sizes[1], d.savedText) > HERO.number and 2 or 1]
+		for _, big in ipairs(h.sizes) do big:SetShown(big == h.big) end
+		if d.saved > from and T.MayMove(tr.body) ~= "off" then
+			countTo(h.big, from, d.saved)
+		else
+			h.big:SetText(d.savedText)
+		end
+	end
+	h.saved = d.saved
+end
+
+-- The level: its medal stands in the portal, its name, its line and the way to the next one under the time saved
+local LEVEL_FIELDS = { "tier", "medal", "name", "line", "share", "pioneer", "me", "silver" }
+local function buildLevel(parent, spot)
+	local f = CreateFrame("Frame", nil, parent)
+	local c = T.Column(f, { pad = 0, gap = "gap.usual" })
+	f.column = c
+	f.title = T.Text(c.body, "body", "white", "LEFT", "bold")
+	f.sub = T.Text(c.body, "sub", "quiet", "RIGHT", "regular")
+	c:Row({ f.title, f.sub }, { fill = f.sub })
+	f.bar = c:Add(T.Bar(c.body, WIN_W - 2 * T.Look("pad.page"), 4, "accent"))
+	f.medal = Mod.Medal(spot, HERO.medal)
+	f.medal:SetPoint("CENTER", spot, "CENTER")
+	f.medal:SetFrameLevel((N(spot:GetFrameLevel()) or 0) + 6) -- (over the portal's own lights)
+	f.rim = CreateFrame("Frame", nil, spot) -- (the badges stand on it: they show before the first medal too)
+	f.rim:SetAllPoints(f.medal)
+	f.rim:SetFrameLevel(f.medal:GetFrameLevel() + 1)
+	for _, one in ipairs({ f, f.medal }) do
+		one:EnableMouse(true)
+		T.Tip(one, function() return f.wuberShown and f.wuberShown.name and page.data.level.tipTitle end, function() return page.data.level.tip end)
+	end
+	return f
+end
+local function paintLevel(f, d)
+	if not T.Changed(f, d, LEVEL_FIELDS) then return end
+	f.title:SetText(d.name)
+	f.sub:SetText(d.line)
+	f.bar:SetValue(d.share, T.MayMove(f) ~= "off")
+	f.medal:SetShown(d.medal ~= nil)
+	if d.medal then f.medal:SetMedal(d.medal, nil, true) end
+	-- a level fills the portal; before the first one it opens as the rides add up
+	page.open = d.medal and 1 or 0.3 + 0.4 * d.share
+	T.ShowPioneer(f, "pioneer", d.pioneer, HERO.badge, f.rim, true, d.me)
+	if d.silver and not f.ballerBadge then
+		local b = CreateFrame("Frame", nil, f.rim)
+		b:SetSize(HERO.badge, HERO.badge)
+		b.tex = b:CreateTexture(nil, "OVERLAY")
+		b.tex:SetAllPoints(b)
+		b.tex:SetTexture(d.silverPicture)
+		b:EnableMouse(true)
+		T.Tip(b, function() return page.data.level.silverTitle end, function() return page.data.level.silverTip() end)
+		f.ballerBadge = b
+	end
+	if f.ballerBadge then f.ballerBadge:SetShown(d.silver) end
+	-- on the medal's rim; without a medal one stands in the middle of the portal, two beside each other
+	local badges = { d.pioneer and f.pioneer, d.silver and f.ballerBadge }
+	for i, side in ipairs({ -1, 1 }) do
+		local b = badges[i]
+		if b and d.medal then
+			T.PlaceOnce(b, "CENTER", f.rim, i == 1 and "TOPRIGHT" or "BOTTOMRIGHT", -HERO.rim, side * HERO.rim)
+		elseif b then
+			T.PlaceOnce(b, "CENTER", f.rim, "CENTER", badges[3 - i] and side * (HERO.badge / 2 + 2) or 0, 0)
+		end
+	end
+end
+
+-- The habits: as many equal columns as there are of them, each a picture, its value and what that is
+local HABIT_LOOK = { driver = { "heart", "magenta" }, streak = { "star", "glow" }, spent = { "coin", "gold" } }
+local HABIT_FIELDS = { "value", "title", "tip" }
+local function buildHabits(parent)
+	local all = {}
+	for i, habit in ipairs(HABITS) do
+		local f = CreateFrame("Frame", nil, parent)
+		local c, look = T.Column(f, { pad = 0, gap = 3 }), HABIT_LOOK[habit.id]
+		local top = CreateFrame("Frame", nil, c.body)
+		top:SetHeight(16)
+		f.icon = T.Icon(top, look[1], 14, look[2], "ARTWORK")
+		f.icon:SetPoint("CENTER", top, "CENTER")
+		c:Add(top)
+		f.value, f.label = T.Text(c.body, "body", "white", "CENTER", "bold"), T.Text(c.body, "caption", "quiet", "CENTER", "regular")
+		f.lines = { top, c:Add(c:Row({ f.value }, { fill = f.value })), c:Add(c:Row({ f.label }, { fill = f.label })) }
+		f.lines[2].softWith, f.lines[3].softWith = top, top
+		f:EnableMouse(true)
+		T.Tip(f, function(self) return self.wuberShown and self.wuberShown.title end, function(self) return self.wuberShown.tip end)
+		f.habit, all[i] = habit.id, f
+	end
+	return all
+end
+local function paintHabits(all, list)
+	for _, f in ipairs(all) do
+		local mine
+		for _, it in ipairs(list or {}) do if it.id == f.habit then mine = it end end
+		f:SetShown(mine ~= nil)
+		if mine and T.Changed(f, mine, HABIT_FIELDS) then
+			f.value:SetText(mine.value)
+			f.label:SetText(mine.title)
+		end
+	end
+end
+
+-- A milestone: its medal and its name, on two lines where it must. Narrow shows two rows of them, the newest earned and the next
+-- to earn, and the trophy shelf has them all; wide has room for every one.
+-- word: a longer word than this does not take a column from all the others. It hangs over its cell instead, at most as far as
+-- the gap beside it is wide.
+local CELL = { medal = 48, gap = 6, cols = 4, wideCols = 3, rows = 2, word = 96, side = 9 }
+local MEDAL_FIELDS = { "title", "earned", "tile", "icon", "tip" }
+local function longest(cell) -- (kept: every redraw asks all of them, 17 calls to the game each)
+	local text = cell.name.wuberText
+	if cell.wordOf ~= text or cell.wordMark ~= FlowMod.mark then
+		cell.wordOf, cell.wordMark, cell.word = text, FlowMod.mark, select(2, FlowMod.Need(cell.name))
+	end
+	return cell.word
+end
+local function buildCell(parent)
+	local cell = CreateFrame("Frame", nil, parent)
+	cell.medal = Mod.Medal(cell, CELL.medal)
+	cell.medal:SetPoint("TOP", cell, "TOP", 0, 0)
+	cell.words = CreateFrame("Frame", nil, cell)
+	cell.words.softWith = cell.medal
+	cell.words:SetPoint("TOP", cell.medal, "BOTTOM", 0, -CELL.gap)
+	cell.name = T.Text(cell.words, "caption", "white", "CENTER", "medium")
+	cell.name:SetPoint("TOP", cell.words, "TOP")
+	function cell.Fit(self, width)
+		local words = math.max(width, math.min(longest(self), width + 2 * CELL.side))
+		local high = T.FitPart(self.name, words)
+		self.words:SetSize(words, high)
+		self:SetSize(width, CELL.medal + CELL.gap + high)
+		return self:GetHeight()
+	end
+	function cell.flowNeed() return CELL.medal end
+	function cell.flowMin() return page.word or CELL.medal end -- (all of them the same: a new medal in view moves no column)
+	cell:EnableMouse(true)
+	T.Tip(cell, function(self) return self.wuberShown.title end, function(self) return self.wuberShown.tip() end)
+	return cell
+end
+local function across(width, cols) return math.floor((width - (cols - 1) * T.Look("gap.usual")) / cols) end
+-- how many of them stand side by side in the narrow page (as the grid decides it, from the longest word)
+local function narrowCols()
+	local width, n = WIN_W - 2 * T.Look("pad.page"), CELL.cols
+	while n > 1 and across(width, n) < page.word do n = n - 1 end
+	return n
+end
+-- the medal cell i shows: the wide page's in their own order; the narrow one's newest first, then the next to earn
+local function medalAt(d, i, new, next)
+	if tr.wide then return d.medals[i] end
+	if i <= new then return d.best[i] elseif i <= new + next then return d.best[d.got + i - new] end
+	return d.best[i <= d.got + next and i - next or i] -- (the rest, out of sight)
+end
+local function paintMedals(cells, d)
+	if not d.medals then -- (Simple: nobody has looked at them yet)
+		for _, cell in ipairs(cells) do
+			cell.m = nil
+			cell:Hide()
+		end
+		return
+	end
+	local first, seen = page.seen == nil, page.seen or {}
+	page.seen = seen
+	local new, next, shown = 0, 0, #cells
+	if not tr.wide then
+		local all = #d.best
+		shown = math.min(all, CELL.rows * (page.cols or CELL.cols))
+		next = math.min(all - d.got, math.max(shown / CELL.rows, shown - d.got))
+		new = shown - next
+	end
+	local word, fresh = CELL.medal, nil
+	for i, cell in ipairs(cells) do
+		local it = medalAt(d, i, new, next)
+		cell.m = it
+		cell:SetShown(it ~= nil and i <= shown)
+		if it and T.Changed(cell, it, MEDAL_FIELDS) then
+			cell.medal:SetMedal(it.tile, it.icon, it.earned)
+			cell.name:SetText(it.title)
+			cell.name:SetTextColor(T.RGB(it.earned and "white" or "quiet"))
+		end
+		if it then word = math.max(word, math.min(longest(cell), CELL.word)) end
+		-- one burst for a medal earned since the player last looked
+		if it and it.earned and not seen[it.id] then
+			seen[it.id] = true
+			if not first then fresh = fresh or {} fresh[#fresh + 1] = cell end
+		end
+	end
+	page.word = word
+	if not tr.wide and narrowCols() ~= page.cols then -- (another language, or the first look)
+		page.cols = narrowCols()
+		return paintMedals(cells, d)
+	end
+	for _, cell in ipairs(fresh or {}) do
+		if T.MayMove(cell) ~= "off" then
+			A.Pop(cell.medal, 0.4)
+			W.FX.Play("milestone", cell.medal, { size = 72 })
+		end
+	end
+end
+
+-- A trip: a line on the glass, no card. The driver's letter, the place and who and when; at the right the price over the stars,
+-- so that the words keep their room. Every one is as tall as the tallest (page.rowHigh). Or a month's name over its trips.
+local TRIP = { disc = 32, gap = 10, air = 6, under = 3, star = 11, month = 10 }
+local TRIP_FIELDS = { "title", "sub", "who", "price", "stars", "tip", "tipTitle", "first", "head" }
+local function letter(who)
+	local one = who:match("^[%z\1-\127\194-\244][\128-\191]*") or ""
+	return #one == 1 and one:upper() or one
+end
+local function buildTrip(host)
+	local row = CreateFrame("Frame", nil, host)
+	row.line = T.Line(row, "white", 0.1)
+	row.line:SetHeight(1)
+	row.line:SetPoint("BOTTOMLEFT", row, "TOPLEFT", TRIP.disc + TRIP.gap, 2) -- (in the middle of the list's gap)
+	row.line:SetPoint("BOTTOMRIGHT", row, "TOPRIGHT", 0, 2)
+	row.disc = T.Circle(row, TRIP.disc, "accent", "ARTWORK")
+	row.disc:SetPoint("LEFT", row, "LEFT", 0, 0)
+	row.letter = T.Text(row, "body", "white", "CENTER", "bold")
+	row.letter:SetPoint("CENTER", row.disc, "CENTER")
+	row.icon = T.Icon(row, "summon", 16, "accent", "OVERLAY")
+	row.icon:SetPoint("CENTER", row.disc, "CENTER")
+	row.title, row.sub = T.Text(row, "body", "white", "LEFT", "bold"), T.Text(row, "sub", "quiet", "LEFT", "regular")
+	row.price = T.Text(row, "body", "fare", "RIGHT", "bold")
+	row.stars = {}
+	for i = 1, 5 do row.stars[i] = T.Icon(row, "star", TRIP.star, "gold", "ARTWORK") end
+	row.month = T.Text(row, "sub", "quiet", "LEFT", "bold")
+	row.month:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, TRIP.under)
+	-- how tall its words are at this width
+	function row.Natural(self, width)
+		if self.natural and self.naturalAt == width and self.naturalMark == FlowMod.mark then return self.natural end
+		local price = T.FitWidth(self.price, self.price.wuberText or "")
+		local right = math.ceil(math.max(price, self.trip.stars and #self.stars * (TRIP.star + 1) or 0))
+		local room = math.max(1, width - TRIP.disc - 2 * TRIP.gap - right)
+		-- (a long place is written one step smaller before it takes a second line)
+		T.SetFont(self.title, "body", "bold")
+		if FlowMod.Need(self.title) > room then T.SetFont(self.title, "sub", "bold") end
+		self.subAt = T.FitPart(self.title, room) + TRIP.under
+		self.wordsHigh = self.subAt + T.FitPart(self.sub, room)
+		self.priceHigh = T.FitPart(self.price, right) + (self.trip.stars and TRIP.under + TRIP.star or 0)
+		self.natural, self.naturalAt, self.naturalMark = math.ceil(math.max(TRIP.disc, self.wordsHigh, self.priceHigh) + 2 * TRIP.air), width, FlowMod.mark
+		self.laidHigh = nil
+		return self.natural
+	end
+	function row.Fit(self, width)
+		local high
+		if self.trip then
+			high = math.max(self:Natural(width), page.rowHigh or 0)
+			if self.laidHigh == high and self.laidWide == width then return high end -- (it stands as it did: every redraw asks every row)
+			self.laidHigh, self.laidWide = high, width
+			local top = math.floor((high - self.wordsHigh) / 2)
+			T.PlaceOnce(self.title, "TOPLEFT", self, "TOPLEFT", TRIP.disc + TRIP.gap, -top)
+			T.PlaceOnce(self.sub, "TOPLEFT", self, "TOPLEFT", TRIP.disc + TRIP.gap, -(top + self.subAt))
+			top = math.floor((high - self.priceHigh) / 2)
+			T.PlaceOnce(self.price, "TOPRIGHT", self, "TOPRIGHT", 0, -top)
+			for i, star in ipairs(self.stars) do
+				T.PlaceOnce(star, "TOPRIGHT", self, "TOPRIGHT", (i - #self.stars) * (TRIP.star + 1), -(top + self.priceHigh - TRIP.star))
+			end
+		else
+			high = T.FitPart(self.month, width) + TRIP.month + TRIP.under
+		end
+		self:SetSize(width, high)
+		return high
+	end
+	T.Tip(row, function(self) return self.trip and self.wuberShown.tipTitle end, function(self) return self.wuberShown.tip() end)
+	return row
+end
+local function paintTrip(row, it)
+	local trip = not it.head
+	row.trip, row.natural, row.laidHigh = trip and it or nil, nil, nil
+	row:EnableMouse(trip)
+	for _, part in ipairs({ row.disc, row.title, row.sub, row.price }) do part:SetShown(trip) end
+	row.month:SetShown(not trip)
+	row.month:SetText(it.head or "")
+	row.line:SetShown(trip and not it.first)
+	row.letter:SetShown(trip and it.who ~= nil)
+	row.icon:SetShown(trip and it.who == nil)
+	for i, star in ipairs(row.stars) do
+		star:SetShown(trip and it.stars ~= nil)
+		if it.stars then star:SetVertexColor(T.RGB(i <= it.stars and "gold" or "off")) end
+	end
+	if not trip then return end
+	row.disc:SetVertexColor(T.RGB("accent", 0.18))
+	row.letter:SetText(it.who and letter(it.who) or "")
+	row.title:SetText(it.title)
+	row.sub:SetText(it.sub)
+	row.price:SetText(it.price)
+end
+local function buildList(parent)
+	local l = T.List(parent, {
+		scroll = false, gap = "gap.small", fields = TRIP_FIELDS, build = buildTrip, paint = paintTrip,
+		empty = function(host)
+			page.none = T.Text(host, "sub", "quiet", "CENTER", "regular")
+			page.none:SetText(page.data.empty or "")
+			return page.none
+		end,
+	})
+	local fit = l.Fit
+	function l.Fit(self, width)
+		local high = 0
+		for _, row in ipairs(tr.rows) do high = math.max(high, row:Natural(width)) end
+		page.rowHigh = high
+		return fit(self, width)
+	end
+	return l
+end
+
+-- A block of another file (UI.Block) in a frame of its own, which can stand in either column; hidden while it has nothing to say.
+local function buildBlock(parent, id)
+	local f = CreateFrame("Frame", nil, parent)
+	f.id = id
+	function f.Fit(self, width)
+		local h = T.FitPart(self.part, width)
+		self:SetSize(width, h)
+		return h
+	end
+	function f.flowNeed(self) return self.part and T.FlowNeed(self.part) or 0 end
+	return f
+end
+local function paintBlock(f)
+	f.part = UI.BlockPart("trips", f.id, f)
+	f:SetShown(f.part ~= nil)
+	if f.part then T.PlaceOnce(f.part, "TOPLEFT", f, "TOPLEFT", 0, 0) end
+	if f == page.chip and f.part then f:Fit((T.FlowNeed(f.part))) end -- (it stands in no column)
+end
+
+-- Until UI.Rider.Wrapped and UI.Weekly bring these three blocks themselves, they are made here, of the shared parts: their old
+-- builders paint a violet of their own, which no light theme's words can be read on. A file that brings its block drops its
+-- builder (Card, Chip, Button), and its part of this goes.
+local function recapBlocks()
+	local WR, WK = W.Mod("UI.Rider.Wrapped"), W.Mod("UI.Weekly")
+	if WR.Card then
+		UI.Block("trips", "wrapped_card", {
+			Data = function(d) return d.recap end,
+			Build = function(parent)
+				local row = T.ItemRow(parent, { left = "icon", right = { "chevron" } })
+				function row.onClick(self, button) if button ~= "RightButton" then WR.Open(self.year, self.month) end end
+				T.Tip(row, W.L["Azeroth Wrapped"], W.L["Your month in summons: places, time saved, your favourite driver. Tap to play it."])
+				tr.wrapCard = row
+				return row
+			end,
+			Paint = function(row, recap)
+				row.year, row.month = recap.year, recap.month
+				row:Set({ kind = "raised", icon = "star", iconTone = "gold", title = W.Lf("Your %s in Azeroth is ready", recap.name),
+					sub = W.L["Tap to see your month"] })
+			end,
+		})
+	end
+	if WR.Chip then
+		UI.Block("trips", "wrapped_chip", {
+			Data = function(d) return not d.simple and not d.recap and #WR.Months() > 0 and d or nil end,
+			Build = function(parent)
+				tr.wrapChip = WR.Chip(parent)
+				tr.wrapChip.tag:SetTag(W.L["Wrapped"], "accent", "ink")
+				return tr.wrapChip
+			end,
+			Paint = function() end,
+		})
+	end
+	if WK.Button then
+		UI.Block("trips", "weekly", {
+			Data = function(d) return d end,
+			Build = function(parent)
+				local row = T.ItemRow(parent, { left = "icon", right = { "chevron" } })
+				function row.onClick(_, button) if button ~= "RightButton" then WK.Show("this") end end
+				T.Tip(row, W.L["Show my week"], W.L["Your week so far: rides, time saved, top driver and medals, and for drivers summons, riders served and title progress."])
+				tr.week = row
+				return row
+			end,
+			Paint = function(row) row:Set({ kind = "raised", icon = "clock", title = W.L["Show my week"] }) end,
+		})
+	end
+end
+
+-- What stands where. Narrow: all of it in one column. Wide: the milestones and the month's recap in the side pane's card, whose
+-- heading stays while they scroll.
+local function arrange(wide)
+	local p, main, side, frame = page, page.main, page.side, page.frame
+	local function row(c, gap, parts, fill) return c:Add(c:Row(parts, { fill = fill }), { gap = gap }) end
+	local function grid(c, gap, parts, cols) c:Add(c:Grid(parts, { cols = cols }), { gap = gap }) end
+	for _, c in ipairs({ main, side }) do -- (what goes to another place goes there whole)
+		for _, part in ipairs(c.fixed or {}) do
+			part.softAlpha = 1
+			part:SetAlpha(1)
+		end
+		c.fixed, c.soft = {}, {}
+	end
+	main:Clear()
+	main:Add(p.hero)
+	if side then
+		side:Clear()
+		frame:Clear()
+	end
+	-- (offered on one visit a month: it must be seen without a scroll)
+	if wide then frame:Foot(p.card) else main:Add(p.card, { gap = ROOM.part }) end
+	main:Add(p.level, { gap = ROOM.section })
+	grid(main, ROOM.part, p.tags, #p.tags)
+	main:Add(p.rain, { gap = ROOM.part })
+	local mHead = row(wide and frame or main, ROOM.section, { p.mTitle, p.mCount, p.shelf }, p.mCount)
+	if wide then frame:Add(p.hold, { fill = true, gap = "gap.small" }) end
+	local c = wide and side or main
+	grid(c, "gap.big", p.cells, wide and CELL.wideCols or CELL.cols)
+	c:Add(p.weekly, { gap = ROOM.part })
+	local tHead = row(main, ROOM.section, { p.tTitle, p.tCount }, p.tCount)
+	main:Add(p.list, { gap = "gap.usual" })
+	-- what goes soft at the edges, part by part
+	main.fixed = { p.hero.spot, p.level, p.rain, tHead }
+	for _, part in ipairs(p.hero.rows) do table.insert(main.fixed, part) end
+	for _, tag in ipairs(p.tags) do
+		for _, part in ipairs(tag.lines) do table.insert(main.fixed, part) end
+	end
+	if not wide then for _, part in ipairs({ p.card, mHead }) do table.insert(main.fixed, part) end end
+	for _, cell in ipairs(p.cells) do
+		table.insert(c.fixed, cell.medal)
+		table.insert(c.fixed, cell.words)
+	end
+	table.insert(c.fixed, p.weekly)
+end
+-- the parts of this moment: the fixed ones, and in the page's own column the trips
+local function softParts(c)
+	local soft, n = c.soft, 0
+	for _, part in ipairs(c.fixed) do n = n + 1 soft[n] = part end
+	if c == page.main then
+		for _, it in ipairs(page.data.lines) do
 			n = n + 1
-			local cell = tr.cells[n]
-			if not cell then
-				cell = buildCell(tr.grid, n)
-				tr.cells[n] = cell
-			end
-			local at = earnedMap[m.id]
-			local earned = at ~= nil and at ~= false
-			cell.m, cell.earned, cell.earnedAt = m, earned, N(at)
-			cell:ClearAllPoints()
-			cell:SetPoint("TOPLEFT", tr.grid, "TOPLEFT", PAD + ((n - 1) % cols) * pitch, -math.floor((n - 1) / cols) * rowH)
-			cell:SetWidth(pitch)
-			cell.name:SetWidth(pitch - 6)
-			if not cell.twoLines then
-				cell.twoLines = true
-				T.Lines(cell.name, 2)
-			end
-			cell.name:SetText(S(m.name) or m.id)
-			T.SetIcon(cell.disc, UI.MilestoneTile(m.id, earned) or "ms_tile_ride")
-			T.SetIcon(cell.icon, UI.MilestoneIcon(m.id, m))
-			cell:SetAlpha(1)
-			if earned then
-				got = got + 1
-				cell.halo:SetVertexColor(T.RGB("magenta", 0.45))
-				cell.halo:Show()
-				cell.name:SetTextColor(T.RGB("white"))
-				-- one burst for a milestone earned since you last looked
-				if not first and not tr.seen[m.id] and tr.body:IsVisible() then
-					A.Pop(cell, 0.4)
-					if fx ~= "off" and W.FX and type(W.FX.Play) == "function" then
-						pcall(W.FX.Play, "milestone", cell, { size = 72 })
-					end
-				end
-				tr.seen[m.id] = true
-			else
-				cell.halo:Hide()
-				cell.name:SetTextColor(T.RGB("muted"))
-			end
-			cell:Show()
+			soft[n] = page.list:Row(it.id)
 		end
 	end
-	for i = n + 1, #tr.cells do tr.cells[i]:Hide() end
-	tr.mCount:SetText(n > 0 and ("(" .. W.Lf("%s of %s", got, n) .. ")") or "")
-	local rows = math.ceil(n / cols)
-	tr.grid:SetHeight(math.max(1, rows * rowH))
-	tr.tray:SetHeight(50 + rows * rowH + 6)
-	return rows * rowH
+	for i = #soft, n + 1, -1 do soft[i] = nil end
+	c:Soften()
 end
 
-local function fillHistory(top)
-	local trips = (W.db and type(W.db.rides) == "table") and W.db.rides or {}
-	tr.hHead:ClearAllPoints()
-	tr.hHead:SetPoint("TOPLEFT", tr.content, "TOPLEFT", PAD, -top)
-	tr.hCount:ClearAllPoints()
-	tr.hCount:SetPoint("TOPRIGHT", tr.content, "TOPRIGHT", -PAD, -top - 4)
-	tr.list:ClearAllPoints()
-	tr.list:SetPoint("TOPLEFT", tr.content, "TOPLEFT", PAD, -top - 30)
-	tr.listTop = top + 30 -- the first row's top in content px, for the cue's clearance
-	tr.histTop = top
-	local shown = 0
-	for i = #trips, 1, -1 do
-		local t = trips[i]
-		if type(t) == "table" and not t.unpaid then -- (an unpaid end is not saved in Trips; the saved row stays)
-			shown = shown + 1
-			local r = tr.rows[shown]
-			if not r then
-				r = buildRow(tr.list)
-				tr.rows[shown] = r
-			end
-			r.trip = t
-			r.dest:SetText(W.PlaceLabel(S(t.dest)) or W.L["Somewhere"])
-			local when = day(t.at)
-			local saved = N(t.saved)
-			local sub = W.Lf("with %s", S(t.driver) and W.ShowName(S(t.driver), "driver") or W.Short(W.L["a driver"])) .. (when and (" · " .. when) or "")
-			if saved and saved > 0 then sub = sub .. " · " .. W.Lf("saved %s", UI.Duration(saved)) end
-			r.sub:SetText(sub)
-			r.price:SetText(t.guild and W.L["On the house"] or t.gift and W.L["Gift"] or money(N(t.price) or 0)) -- (a trip row's price; 2.8.2: a guild ride)
-			local stars = math.floor(N(t.stars) or 0)
-			for k, st in ipairs(r.stars) do
-				st:SetVertexColor(T.RGB(k <= stars and "glow" or "line"))
-				if stars > 0 then st:Show() else st:Hide() end
-			end
-			r.live = true
-			r:Show()
-		end
-	end
-	-- (H245-03) one row's sub line wrapped onto a second line: every row is a line taller, so the rows stay even
-	local rowH = ROW_H
-	for i = 1, shown do
-		if tr.rows[i].sub.wuberWrapped then rowH = ROW_H + SUB_EXTRA break end
-	end
-	tr.rowH = rowH
-	for i = 1, shown do
-		local r = tr.rows[i]
-		r:SetSize(INNER, rowH - 6)
-		r:ClearAllPoints()
-		r:SetPoint("TOPLEFT", tr.list, "TOPLEFT", 0, -(i - 1) * rowH)
-	end
-	for i = shown + 1, #tr.rows do
-		tr.rows[i].live = false
-		tr.rows[i]:Hide()
-	end
-	tr.hCount:SetText(shown > 0 and W.Plural(shown, "%d trip", "%d trips") or "")
-	if shown == 0 then
-		tr.empty:ClearAllPoints()
-		tr.empty:SetPoint("TOP", tr.content, "TOP", 0, -top - 44)
-		tr.empty:Show()
-		return top + 80
-	end
-	tr.empty:Hide()
-	return top + 30 + shown * rowH + 10
+-- The portal sleeps while nobody can see it: scrolled away, or under what lies over the page.
+local function rouse()
+	local portal = page.hero.portal
+	local seen = not over.story and (tr.wide or not over.shelf) and page.main:InView(page.hero.spot) and true or false
+	if not portal or seen == page.awake then return end
+	page.awake = seen
+	if seen then portal:Play() else portal:Stop() end
 end
 
--- folded: a milestone row the view's edge would slice is left out (never half a medal),
--- and the cue says there is more below. Each time the page is drawn or scrolls.
--- the page's state (for tests: tr.cue, tr.cells, tr.clip)
-function Mod.view() return tr end
-
--- the view's height. In the real client GetHeight() is 0 until the game has laid the
--- clip out (on the unfolded page, right after the window re-anchored): then the last height measured,
--- else the body's 544. A 0 here hid every trip row under the cue (tour 19).
-local function viewH()
-	local h = tr.clip and type(tr.clip.GetHeight) == "function" and N(tr.clip:GetHeight())
-	if not (h and h > 1) and tr.body then
-		local bh = N(tr.body:GetHeight())
-		h = bh and bh > 1 and (bh - (UI.HEAD_ROW or 44)) or nil
-	end
-	if h and h > 1 then tr.clipH = h end
-	return tr.clipH or KitMod.BodyH()
+-- Mod.Cover(by, on): what lies over the page now, "story" (the month's recap, over all of it) or "shelf" (the trophy shelf: under
+-- the header, or in the wide window in the place of the milestones' card). What is under it is out of sight.
+local function fadeTo(f, alpha)
+	if not f or f.coverTo == alpha then return end
+	local from = f:GetAlpha()
+	f.coverTo = alpha
+	T.Glide(f, T.MayMove(tr.body) ~= "off" and T.MOTION.fade or 0, function(o, k) o:SetAlpha(from + (alpha - from) * k) end, function(o) o:SetAlpha(alpha) end)
+end
+function Mod.Cover(by, on)
+	over[by] = on and true or nil
+	if not page.main then return end
+	if on and by == "story" then UI.CloseShelf(true) end
+	tr.clip:SetAlpha(over.story and 0 or 1)
+	if tr.side then tr.side.clip:SetAlpha(over.story and 0 or 1) end
+	local shelf = over.shelf and 0 or 1
+	fadeTo(tr.view, tr.wide and 1 or shelf)
+	fadeTo(tr.cue, tr.wide and 1 or shelf)
+	if tr.side then fadeTo(tr.side.card, tr.wide and shelf or 1) end
+	rouse()
 end
 
--- the scroll range for the page's height and the view's, then the cells, rows and cue
-function Mod.fit()
-	if not tr.clip then return end
-	tr.scrollMax = math.max(0, (tr.height or 0) - viewH())
-	tr.scrollTarget = math.max(0, math.min(tr.scrollMax, tr.scrollTarget or 0))
-	if (tr.scroll or 0) > tr.scrollMax then
-		tr.scroll = tr.scrollMax
-		tr.content:ClearAllPoints()
-		tr.content:SetPoint("TOPLEFT", tr.clip, "TOPLEFT", 0, tr.scroll)
+-- While more lies below, a line under the page says so ("Scroll for your trips" as long as those are what lies below).
+local function onScroll(top, max)
+	local p = page
+	local more = max - top > T.Look("pad.page") -- (the last of it is only the page's own room at its foot)
+	if p.more ~= more then
+		p.more = more
+		p.cue:SetShown(more)
+		tr.view:SetPoint("BOTTOMRIGHT", tr.clip, "BOTTOMRIGHT", 0, more and ROOM.cue or 0)
 	end
-	Mod.trimCells()
+	if more and p.data then p.cue:SetText((p.main:InView(p.tTitle) or p.main:InView(p.list)) and p.data.cueMore or p.data.cueTrips) end
+	soften(p.main)
+	rouse()
 end
 
-function Mod.trimCells()
-	if not tr.clip or not tr.cue then return end
-	-- the full view: while the page is cut above the cue the clip itself is 30 shorter (its true height,
-	-- DS24-01), and the cue's pill lies in those 30; the bands below are worked out on the full view
-	local clipH = viewH() + (tr.cueClipped and 30 or 0)
-	local y = tr.scroll or 0
-	local below = (tr.scrollMax or 0) - y
-	local lo, hi = y + clipH - 30, y + clipH - 8
-	-- (E3b-02) keep the cue visible whenever content lies below; if the Wrapped card reaches the cue's band,
-	-- anchor clip above the cue band so the cue never lies across the card
-	local wrapInBand = not tr.wide and tr.wrapTop and tr.wrapCard and tr.wrapCard:IsShown()
-		and tr.wrapTop < hi and tr.wrapTop + 96 > lo
-	local showCue = below > 1
-	-- (r50 H24-01) a medal the cue's band would touch is hidden whole, the first row too (see below), so the
-	-- clip only needs to end above the cue for the Wrapped card
-	local clipForCue = showCue and wrapInBand
-	local reanchored = false -- the clip's own height is stale until the game lays it out again
-	if tr.body and tr.cueClipped ~= clipForCue then
-		reanchored = true
-		tr.cueClipped = clipForCue
-		tr.clip:ClearAllPoints()
-		tr.clip:SetPoint("TOPLEFT", tr.body, "TOPLEFT", 0, -(UI.HEAD_ROW or 44))
-		tr.clip:SetPoint("BOTTOMRIGHT", tr.body, "BOTTOMRIGHT", 0, clipForCue and 30 or 0)
-	end
-	local anyCell = false
-	local lowest = nil -- the bottom (view px) of the lowest whole thing still shown: the cue sits right under it
-	if not tr.wide and tr.gridTop then
-		-- a cell the cue's pill band (the view's bottom 30) would touch is left out while the cue shows
-		local room = clipH - (showCue and 30 or 0)
-		for _, cell in ipairs(tr.cells) do
-			if cell.m then
-				local row = math.floor((cell.index - 1) / (tr.cols or COLS))
-				local top = tr.gridTop + row * CELL_H - y
-				local whole = top >= -0.5 and top + CELL_H <= room + 0.5
-				-- (r50 H24-01) no exception for the first row: the cue never covers a shown medal. With no cue
-				-- (nothing below) the whole page fits, so the first row stays whenever it fits at all
-				cell:SetShown(whole or (not showCue and row == 0 and y <= 0.5))
-				if cell:IsShown() then lowest = math.max(lowest or 0, top + CELL_H); anyCell = true end
-			end
-		end
-		-- (#2) a card with no medal shown has no job: hidden, on every pass (open and after each scroll)
-		if tr.tray:IsShown() ~= anyCell then tr.tray:SetShown(anyCell) end
-	end
-	-- a trip row the cue's pill would touch is hidden whole, never covered;
-	-- hidden, not faded, and only by the cue: shown again on every pass
-	local edge = y + clipH - 30 -- the cue's height plus its gap
-	for i, r in ipairs(tr.rows) do
-		r.cut = (r.live and showCue and tr.listTop
-			and tr.listTop + (i - 1) * (tr.rowH or ROW_H) + ((tr.rowH or ROW_H) - 6) > edge + 0.5) and true or false
-		r:SetShown(r.live and not r.cut)
-		if r.live and not r.cut and tr.listTop then lowest = math.max(lowest or 0, tr.listTop + (i - 1) * (tr.rowH or ROW_H) + ((tr.rowH or ROW_H) - 6) - y) end
-	end
-	-- like a trip row, a heading the pill's band (the view's bottom 30 down to 8) would touch is hidden
-	-- whole (with its count), never covered; shown again on every pass, and always on the unfolded page
-	local adv = W.Advanced()
-	local mCut, hCut = false, false
-	if not tr.wide and showCue and tr.histTop then
-		if tr.gridTop then mCut = tr.gridTop - 32 < hi and tr.gridTop - 6 > lo end
-		hCut = tr.histTop < hi and tr.histTop + 26 > lo
-	end
-	-- folded: no medal shown means no title and no card (never a heading over an empty card)
-	local emptyCard = not tr.wide and tr.gridTop and not anyCell
-	if emptyCard then mCut = true end
-	tr.mHead:SetShown(adv and not mCut)
-	tr.mCount:SetShown(adv and not mCut)
-	if tr.shelfBtn then tr.shelfBtn:SetShown(adv and not mCut) end
-	tr.hHead:SetShown(not hCut)
-	tr.hCount:SetShown(not hCut)
-	-- (2.6.0) Show my week, in the page's own scroll: like a heading, left out whole when the cue's band touches it
-	local wCut = false
-	if tr.week and tr.weekTop and not tr.wide then
-		wCut = showCue and tr.weekTop < hi and tr.weekTop + 44 > lo
-		tr.week:SetShown(not wCut)
-	end
-	-- (only what lies in the view: a heading still below it is not what the cue sits under)
-	local function seen(bottom)
-		if bottom <= clipH - 30 then lowest = math.max(lowest or 0, bottom) end
-	end
-	if tr.histTop and not hCut then seen(tr.histTop + 26 - y) end
-	if tr.week and tr.weekTop and not tr.wide and not wCut then seen(tr.weekTop + 44 - y) end
-	-- (r50 H24-01 with r3e) the first medal row can be out whole at the top of the page: the cue then sits
-	-- under the Medals heading, not under a blank band where the row was
-	if not tr.wide and tr.gridTop and adv and not mCut then seen(tr.gridTop - 6 - y) end
-	-- the card left out whole: the cue sits under what lies above it (chips, Rainchecks), not over a blank band
-	if emptyCard and adv then seen(tr.gridTop - 50 - y) end
-	if not tr.wide and tr.wrapTop and tr.wrapCard and tr.wrapCard:IsShown() then seen(tr.wrapTop + 104 - y) end
-	-- the cue sits right under the last whole thing shown, never over a blank band the rows left out (the
-	-- cue's band is the view's bottom 30; a row too tall for the room is out whole, so blank can lie above it)
-	local lift = 0
-	if showCue and lowest and lowest > 0 and not (reanchored or tr.cueClipped or wrapInBand) then lift = math.max(0, math.min(clipH - 30 - lowest - 6, clipH - 80)) end
-	if tr.cueLift ~= lift then
-		tr.cueLift = lift
-		tr.cue:ClearAllPoints()
-		tr.cue:SetPoint("BOTTOM", tr.body, "BOTTOM", 0, 8 + lift)
-	end
-	if showCue then
-		local t = (tr.histTop and tr.histTop - y > clipH) and W.L["Scroll for your trips"] or W.L["Scroll for more"]
-		tr.cue.label:SetText(t)
-		tr.cue:Show()
+-- (speed) A row is a dozen parts and its words are measured, and up to 100 trips stand here: the first opening makes the rows of
+-- one screen and the next frames the others, some at a time. Once made they stay, so this is only about lines that have no row yet.
+local FIRST, MORE = 12, 12
+local grow
+local function setLines(d)
+	local p = page
+	local some = d.lines
+	p.upTo = p.upTo or FIRST
+	if p.upTo >= #d.lines then
+		p.upTo = math.huge -- (all are made: a trip that comes later is there at once)
 	else
-		tr.cue:Hide()
+		some = p.some or {}
+		p.some = some
+		for i = 1, math.max(#some, p.upTo) do some[i] = i <= p.upTo and d.lines[i] or nil end
+		if not p.growing then
+			p.growing = true
+			W.After(0, grow)
+		end
 	end
+	p.list:Set(some)
+	for i = 1, math.max(#d.trips, #tr.rows) do tr.rows[i] = d.trips[i] and p.list:Row(d.trips[i].id) or nil end
+end
+function grow()
+	local p = page
+	p.growing = nil
+	if not tr.body:IsVisible() then return end -- (the next opening goes on)
+	p.upTo = p.upTo + MORE
+	setLines(p.data)
+	p.main:Layout()
+	softParts(p.main)
+end
+
+local function paint(d, fresh)
+	local p = page
+	p.data = d
+	UI.BlockArg("trips", d)
+	tr.title:SetText(d.title)
+	paintHero(p.hero, d, fresh)
+	paintLevel(p.level, d.level)
+	paintHabits(p.tags, d.habits)
+	p.rain:SetShown(d.rainchecks ~= nil)
+	if d.rainchecks then p.rain:Set(d.rainchecks) end
+	for _, part in ipairs({ p.mTitle, p.mCount, p.shelf }) do part:SetShown(d.medals ~= nil) end
+	if d.medals then
+		p.mTitle:SetText(d.medalsTitle)
+		p.mCount:SetText(d.medalsCount)
+		p.shelf:Offer(d.shelf, Mod)
+	end
+	paintMedals(p.cells, d)
+	for _, block in ipairs(p.blocks) do paintBlock(block) end
+	p.tTitle:SetText(d.tripsTitle)
+	p.tCount:SetText(d.tripsCount or "")
+	setLines(d)
+	if p.none then p.none:SetText(d.empty or "") end
+	p.main:Layout()
+	softParts(p.main)
+	if p.side and tr.wide then
+		p.frame:Layout()
+		p.side:Layout()
+		softParts(p.side)
+	end
+	if p.hero.portal then p.hero.portal:Set({ open = p.open }) end
+	rouse() -- (a page just shown sends no scroll)
 end
 
 function UI.UpdateTrips()
-	if not tr.body then return end
-	-- (round 13, I12) a milestone whose rule holds now is recorded first, by the recorder with its
-	-- celebration (it fires only for new ones), so W.db.milestones is the one source and an earned
-	-- one never locks again. Before anything is drawn, and its MILESTONE redraws nothing: a redraw
-	-- inside this one would take the first visit's Wrapped card away (MarkSeen already done)
-	if type(W.CheckMilestones) == "function" and not tr.recording then
-		tr.recording = true
-		pcall(W.CheckMilestones)
-		tr.recording = false
-	end
-	local st = stats()
-	fillLevel(st)
-	fillHero(st)
-	local top = fillChips(310)
-	top = fillRound8(top)
-	local adv = W.Advanced()
-	local height
-	if not adv then
-		tr.tray:Hide()
-		tr.grid:Hide()
-		tr.mHead:Hide()
-		tr.mCount:Hide()
-		tr.gridTop = nil
-		if tr.wide and tr.side then
-			-- unfolded: the button alone in the side pane
-			local sy = placeWeek(WIDE.top, tr.side.content)
-			tr.side.content:SetHeight(tr.week and (sy + WIDE.top) or 10)
-			tr.side.scrollMax = 0
-			tr.side.scrollTarget = 0
-			tr.histTop = top + 10
-		else
-			tr.histTop = placeWeek(top)
-		end
-		height = fillHistory(tr.histTop)
-	elseif tr.wide then
-		tr.tray:Show()
-		tr.grid:Show()
-		-- unfolded: the milestones scroll on their own in the side pane
-		local gridH = fillMilestones(WIDE.top)
-		local sd = tr.side
-		local sideH = placeWeek(WIDE.top + 50 + gridH + 6, sd.content) + WIDE.top
-		sd.content:SetHeight(sideH)
-		local room = (N(sd.holder:GetHeight()) or KitMod.BodyH()) - (UI.HEAD_ROW or 44) - ((tr.wrapCard and tr.wrapCard:IsShown()) and (WIDE.wrapH + PAD + 8) or 0)
-		-- the card keeps a margin above the pane's bottom edge (it scrolls when it is longer)
-		room = room - WIDE.top
-		sd.clip:SetHeight(math.max(10, room))
-		sd.scrollMax = math.max(0, sideH - WIDE.top - room)
-		sd.scrollTarget = math.max(0, math.min(sd.scrollMax, sd.scrollTarget or 0))
-		height = fillHistory(top + 10)
-	else
-		tr.tray:Show()
-		tr.grid:Show()
-		local gridH = fillMilestones(top)
-		tr.gridTop = top + 50
-		tr.histTop = placeWeek(top + 50 + gridH + 6 + 20)
-		height = fillHistory(tr.histTop)
-	end
-	tr.content:SetHeight(height)
-	tr.height = height
-	Mod.fit()
-	if tr.fresh then
-		tr.fresh = false
-		A.Stagger({ tr.hero, tr.level }, 0.05, "SlideUp")
+	if not page.main then return end
+	local fresh = page.fresh
+	page.fresh = nil
+	paint(Mod.Data(nil, page.data), fresh)
+	if fresh and T.MayMove(tr.body) ~= "off" then
+		A.Stagger({ page.hero, page.level }, 0.05, "SlideUp")
 	end
 end
 
-W.Listen("MILESTONE", function()
-	if tr.body and tr.body:IsVisible() and not tr.recording then UI.UpdateTrips() end
-end)
-W.Listen("RAINCHECK", function()
-	if tr.body and tr.body:IsVisible() then UI.UpdateTrips() end
-end)
-W.Listen("SETTINGS", function(key)
-	if key == "advanced" and tr.body and tr.body:IsVisible() then UI.UpdateTrips() end
-end)
-W.Listen("RESIZE", function()
-	if not tr.body then return end
-	tr.clipH = nil
-	if tr.body:IsVisible() then
-		UI.UpdateTrips()
-	else
-		Mod.fit()
+function UI.BuildTrips(body)
+	tr.body = body
+	recapBlocks()
+	-- all of it in one frame: what opens over the page (the Wrapped story, a pushed page) puts that away, there is no wall behind it
+	tr.clip = CreateFrame("Frame", nil, body)
+	tr.clip:SetAllPoints(body)
+	-- the title stands in the window's header row, beside its buttons; the page scrolls under it
+	tr.title = T.Text(tr.clip, "title", "white", "LEFT", "bold")
+	tr.title:SetPoint("LEFT", tr.clip, "TOPLEFT", T.Look("pad.page"), -28)
+	tr.view = CreateFrame("Frame", nil, tr.clip)
+	tr.view:SetPoint("TOPLEFT", tr.clip, "TOPLEFT", 0, -UI.HEAD_ROW - 2)
+	tr.view:SetPoint("BOTTOMRIGHT", tr.clip, "BOTTOMRIGHT", 0, 0)
+	local p, main = page, Mod.Scrolling(tr.view, { scroll = true })
+	p.main = main
+	p.hero = buildHero(main.body)
+	p.level = buildLevel(main.body, p.hero.spot)
+	p.tags = buildHabits(main.body)
+	-- (in the corner beside the round portal)
+	p.chip = buildBlock(p.hero.spot, "wrapped_chip")
+	p.chip:SetPoint("TOPRIGHT", p.hero.spot, "TOPRIGHT", 0, 0)
+	p.rain = T.ItemRow(main.body, { left = "icon" })
+	T.Tip(p.rain, function(self) return self.wuberShown and self.wuberShown.tipTitle end, function(self) return self.wuberShown.tip end)
+	p.card, p.weekly = buildBlock(main.body, "wrapped_card"), buildBlock(main.body, "weekly")
+	p.blocks = { p.chip, p.card, p.weekly }
+	p.mTitle, p.mCount = T.Text(main.body, "heading", "white", "LEFT", "bold"), T.Text(main.body, "sub", "quiet", "RIGHT", "regular")
+	p.shelf = T.RoundButton(main.body, "trophy", 28, "card")
+	p.cells = {}
+	for i = 1, medalCount() do p.cells[i] = buildCell(main.body) end
+	p.tTitle, p.tCount = T.Text(main.body, "heading", "white", "LEFT", "bold"), T.Text(main.body, "sub", "quiet", "RIGHT", "regular")
+	p.list = buildList(main.body)
+	p.cue = T.Text(tr.clip, "caption", "quiet", "CENTER", "medium")
+	p.cue:SetPoint("BOTTOM", tr.clip, "BOTTOM", 0, 6)
+	p.cue:Hide()
+	tr.column, tr.level, tr.hero, tr.habits, tr.rain = main, p.level, p.hero, p.tags, p.rain
+	tr.cells, tr.shelfBtn, tr.hCount, tr.cue = p.cells, p.shelf, p.tCount, p.cue
+	arrange(false)
+	main.onScroll = onScroll
+	body:SetScript("OnShow", function()
+		W.Safe("trips", function()
+			page.fresh = true
+			UI.Act(Mod, "open")
+			UI.UpdateTrips()
+		end)
+	end)
+	body:HookScript("OnHide", function() -- (it opens again when the page does)
+		if page.hero.portal then page.hero.portal:Set({ open = 0 }) end
+	end)
+	if UI.Fold then UI.Fold.Register("trips", { build = Mod.foldBuild, layout = Mod.foldLayout }) end
+end
+
+-- the side pane's card, made on the first unfold: the milestones' heading, under it all of them in a column that scrolls, and the
+-- month's recap at its foot
+function Mod.foldBuild(holder)
+	local clip = CreateFrame("Frame", nil, holder)
+	clip:SetAllPoints(holder)
+	tr.side = { holder = holder, clip = clip }
+	local card = CreateFrame("Frame", nil, clip)
+	card:SetPoint("TOPLEFT", clip, "TOPLEFT", ROOM.round, -UI.HEAD_ROW - ROOM.card)
+	card:SetPoint("BOTTOMRIGHT", clip, "BOTTOMRIGHT", -T.Look("pad.page"), ROOM.cue)
+	T.Surface(card, "plain")
+	tr.side.card = card
+	local under = CreateFrame("Frame", nil, card) -- (inside its round corners)
+	under:SetPoint("TOPLEFT", card, "TOPLEFT", ROOM.round, -ROOM.round)
+	under:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -ROOM.round, ROOM.round)
+	page.frame = T.Column(under, { pad = "pad.card" })
+	local hold = CreateFrame("Frame", nil, page.frame.body)
+	function hold.Fit(self, width) -- (the heading and the foot leave it its height)
+		self:SetWidth(width)
+		return 1
 	end
+	page.hold = hold
+	page.side = Mod.Scrolling(hold, { scroll = true, pad = CELL.side })
+	-- (its own room lies outside the frame: the medals stand under the heading's first letter, the bar beside them)
+	page.side:ClearAllPoints()
+	page.side:SetPoint("TOPLEFT", hold, "TOPLEFT", -CELL.side, 0)
+	page.side:SetPoint("BOTTOMRIGHT", hold, "BOTTOMRIGHT", CELL.side, 0)
+	tr.sideColumn = page.side
+end
+
+function Mod.foldLayout(unfolded)
+	if not tr.side then return end
+	tr.wide = unfolded and true or false
+	arrange(tr.wide)
+	UI.UpdateTrips()
+	if UI.ShelfShown() then UI.OpenShelf() end -- (it goes where the milestones went; folding, it has closed with the side pane)
+	W.Mod("UI.Rider.Wrapped").SyncSummary() -- (the story's month list stands in the side pane)
+end
+
+-- [end]
+local function again()
+	if tr.body and tr.body:IsVisible() then UI.UpdateTrips() end
+end
+W.Listen("MILESTONE", again)
+W.Listen("RAINCHECK", again)
+W.Listen("SETTINGS", function(key)
+	if key ~= "advanced" or not (tr.body and tr.body:IsVisible()) then return end
+	UI.Act(Mod, "look")
+	UI.UpdateTrips()
 end)

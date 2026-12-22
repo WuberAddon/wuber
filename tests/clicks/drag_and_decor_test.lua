@@ -3,7 +3,6 @@
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 local O = dofile(T.dir .. "/lib/overlays.lua")
-local red = dofile(T.dir .. "/lib/known_red.lua")(T)
 
 local function drive()
 	local w = T.newWorld()
@@ -111,9 +110,8 @@ test("clicks drag: the window is shut while it is held: the drag is over, all is
 	T.clean(w)
 end)
 
--- Request mends itself on the click that missed (UI.RequestMissed: "a drag left hanging"); nothing does that for the others.
-red("clicks drag: a drag whose end never comes: the driver switches tabs and the big button still summons",
-	{ fails = "after two tab switches: the big button takes the click at 0 of 29", turns = "when a drag left hanging is ended for every button, not only by UI.RequestMissed" }, function()
+-- Request mends itself on the click that missed (UI.RequestMissed: "a drag left hanging"); another tab ends it for all of them.
+test("clicks drag: a drag whose end never comes: the driver switches tabs and the big button still summons", function()
 	local w, d, W, whole = drive()
 	run(bar(d), "OnDragStart")
 	w:advance(3)

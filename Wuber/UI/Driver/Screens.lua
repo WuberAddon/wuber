@@ -1,11 +1,11 @@
 -- Module: UI.Driver.Screens
--- Purpose: Shared kit for the driver's other screens: helpers, UI.drive state, Screen/label/para/Pool
+-- Purpose: Shared kit for the driver's other screens: helpers, UI.drive state, Screen/para/Pool
 --   builders.
 -- API: W.Drive, W.Driver, D.screens, UI.drive
 -- Internals: Char, INNER, PAD, Pool, Screen, WIDTH, call, dr, inCombat, money, nameOf, now, opts, para,
 --   safeScript, setShown, short, st, toast
 -- Uses: UI.Kit
--- Later: (none)
+-- Later: UI.Window (UI.Page)
 -- Events: (none)
 -- Standalone: no
 -- Test: tests/ui/driver/screens_test.lua
@@ -27,7 +27,6 @@
 
 local _, W = ...
 local Mod = W.Module("UI.Driver.Screens", { "UI.Kit" })
-local KitMod = W.Mod("UI.Kit")
 local T = W.Theme
 local function wrapH(n, size) return n * T.DrawnSize(size) + (n - 1) * T.Spacing(size) end -- n wrapped lines, spacing between them
 local A = T.Animate
@@ -43,8 +42,6 @@ D.screens = D.screens or {}
 local K = D.kit or {}
 local WIDTH, PAD = 360, 10
 local INNER = WIDTH - PAD * 2
-local TOP_H = KitMod.TOP_H
-local SLICE_CAP = 126 -- (2.3) UI.Kit's 3-slice caps (window units)
 
 local S, N = W.Str, W.Num
 
@@ -100,72 +97,29 @@ UI.drive = st
 -- opts.bigTitle (E3b-05): the title is the page's own heading, display size (28), drawn on the page under the
 -- header bar's back chevron instead of beside it; the scroll area starts below it (s.scrollY is where). Other
 -- screens keep the small title in the header bar.
+-- (3.0.0) a cover of UI.Page (UI/Window.lua): the page, its ground, the way back and the header zone are that one's; these pages
+-- still place their own parts, so the title and the small words stand where they always stood.
 local function Screen(parent, title, bottom, opts)
 	local s = {}
 	local big = type(opts) == "table" and opts.bigTitle == true
 	s.scrollY = 50
-	local f = CreateFrame("Frame", nil, parent)
-	f:SetAllPoints(parent)
-	f:EnableMouse(true)
-	f.wuberNoTip = true -- the screen blocks clicks to the console under it; its parts have tips
-	f.bg = T.Tex(f, "winbg", "BACKGROUND")
-	f.bg:SetAllPoints(f)
-	f.bg:SetTexCoord(0, 504 / 512, 0, (1 - TOP_H / KitMod.WIN_H) * (840 / 1024))
-	-- (2.3) unfolded, the left pane's screen has no right edge (nothing reads as a divider): the
-	-- window's left cap and its stretched middle, as UI.Kit's 3-slice draws them (s.Wide)
-	f.bgMid = T.Tex(f, "winbg", "BACKGROUND")
-	f.bgMid:Hide()
-	if type(T.RegisterBackdrop) == "function" then
-		T.RegisterBackdrop(f, {
-			showArt = function(on)
-				f.bg:SetShown(on)
-				f.bgMid:SetShown(on and s.bgWide == true)
-			end,
-			layer = "BACKGROUND", sub = 0,
-		})
-	end
+	local page = UI.Page(parent, {
+		big = big, plain = true, tip = { W.L["Back"], W.L["Back to your driver console."] },
+		onBack = function()
+			if not (s.onBack and s.onBack()) then D.ShowScreen("console") end
+			return true -- (D.ShowScreen moves the page)
+		end,
+	})
+	local f = page.frame
+	s.page, s.frame, s.back, s.title, s.right = page, f, page.back, page.title, page.small
 	local FXM = W.FX and W.FX.Motion
-	if FXM and type(FXM.GlassBed) == "function" then
+	if f.bg and FXM and type(FXM.GlassBed) == "function" then
 		FXM.GlassBed("driver_screen_" .. tostring(title or ""), f, { sub = 1 })
 	end
 	function s.Wide(on)
-		on = on == true
-		if s.bgWide == on then return end
-		s.bgWide = on
-		local k, v0, v1 = (504 / 512) / WIDTH, 0, (1 - TOP_H / KitMod.WIN_H) * (840 / 1024)
-		f.bg:ClearAllPoints()
-		if on then
-			f.bg:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
-			f.bg:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, 0)
-			f.bg:SetWidth(SLICE_CAP)
-			f.bg:SetTexCoord(0, SLICE_CAP * k, v0, v1)
-			f.bgMid:ClearAllPoints()
-			f.bgMid:SetPoint("TOPLEFT", f.bg, "TOPRIGHT", 0, 0)
-			f.bgMid:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
-			f.bgMid:SetTexCoord(SLICE_CAP * k, (WIDTH - SLICE_CAP) * k, v0, v1)
-			f.bgMid:SetShown(T.activeTheme == T.DEFAULT_THEME)
-		else
-			f.bg:SetAllPoints(f)
-			f.bg:SetTexCoord(0, 504 / 512, v0, v1)
-			f.bgMid:Hide()
-		end
+		page:Wide(on)
+		s.bgWide = page.wide
 	end
-	s.frame = f
-	s.back = T.RoundButton(f, "back", 32, "card")
-	-- (design 2, C) the screen starts at the top of the phone: the back chevron and the title are in the header
-	-- zone, on the line of the window's x; the cog steps aside while a pushed screen shows (UI.HeadPush)
-	s.back:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -12)
-	if W.UI and W.UI.HeadPush then
-		W.UI.HeadPush(f)
-		f:HookScript("OnShow", function() call(W.UI.HeadPush) end)
-		f:HookScript("OnHide", function() call(W.UI.HeadPush) end)
-	end
-	safeScript(s.back, "OnClick", function()
-		if s.onBack and s.onBack() then return end
-		D.ShowScreen("console")
-	end)
-	T.Tip(s.back, W.L["Back"], W.L["Back to your driver console."])
-	s.title = T.Text(f, big and "display" or "heading", "white", "LEFT", "bold")
 	if big then
 		local th = math.ceil(T.DrawnSize("display")) + 6
 		s.title:SetPoint("TOPLEFT", f, "TOPLEFT", PAD + 4, -46)
@@ -179,7 +133,6 @@ local function Screen(parent, title, bottom, opts)
 	s.title:SetText(title or "")
 	-- the small words that stood at the right of the back row (where the window's x now is) sit under the title,
 	-- and the title goes up a little while there are any
-	s.right = T.Text(f, "caption", "muted", "LEFT", "regular")
 	s.right:SetPoint("TOPLEFT", s.back, "TOPRIGHT", 12, -20)
 	s.right:SetWidth(196)
 	local rightSet = s.right.SetText
@@ -203,17 +156,7 @@ local function Screen(parent, title, bottom, opts)
 		line:SetPoint("TOPLEFT", s.bar, "TOPLEFT", PAD, 0)
 		line:SetPoint("TOPRIGHT", s.bar, "TOPRIGHT", -PAD, 0)
 	end
-	f:Hide()
 	return s
-end
-
--- a section label ("PICK YOUR CREW") at y on parent; returns the next y
-local function label(parent, y, text, colour)
-	local h = T.Text(parent, "caption", colour or "glow", "LEFT", "bold")
-	h:SetPoint("TOPLEFT", parent, "TOPLEFT", PAD + 4, -y)
-	h:SetWidth(INNER - 8)
-	h:SetText(text)
-	return y + 20, h
 end
 
 -- (text fit group 6) a paragraph the game says is cut (a client font's lines run wider and taller than counted) takes a line

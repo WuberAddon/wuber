@@ -18,6 +18,8 @@ end
 
 function Wear.themes(W)
 	local T = W.Theme
+	-- (a living theme is built when something first asks for it: a client that never showed one does not know their names)
+	if type(T.Skins) == "table" and type(T.Skins.Flush) == "function" then T.Skins.Flush() end
 	return order(type(T.THEMES) == "table" and T.THEMES or {}, T.THEME_ORDER)
 end
 

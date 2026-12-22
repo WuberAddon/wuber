@@ -2,8 +2,9 @@
 -- with a Block button (Drive.Queue DR.leftEarly, UI.Driver.Draw drawLeftEarly). Nothing is sent to that rider.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
-local H, test, eq, ok = T.H, T.test, T.eq, T.ok
+local test, eq, ok = T.test, T.eq, T.ok
 local ME = T.ANITA or "Anita Lift"
+local P = dofile(T.dir .. "/lib/player.lua")(T) -- what the player sees and presses
 local SPOT = "Undercity"
 
 local function setupDriver(w)
@@ -28,19 +29,8 @@ local function joinRider(w, d, name, opts)
 	return d.W.Key(name)
 end
 
-local function card(d)
-	local v = d.W.Driver.ui and d.W.Driver.ui.console
-	return v and v.leftEarly
-end
-
-local function rowFor(d, key)
-	local c = card(d)
-	if not (c and H.visible(c)) then return nil end
-	for _, row in ipairs(c.rows or {}) do
-		if row.key == key and H.visible(row) then return row end
-	end
-	return nil
-end
+-- the Block button in the row that names the rider, as the driver sees it
+local function blockFor(d, name) return (P.beside(d, name:match("^%S+"), "Block")) end
 
 test("left before summon: a rider who leaves after joining keeps a row with Block for 30 minutes", function()
 	local w = T.newWorld({ incomingSummon = true })
@@ -53,23 +43,22 @@ test("left before summon: a rider who leaves after joining keeps a row with Bloc
 	local list = DR.LeftEarlyList()
 	eq(#list, 1, "one rider left before the summon")
 	eq(list[1] and list[1].key, k, "it is Dan Moss")
-	local row = rowFor(d, k)
-	ok(row ~= nil, "the console shows Dan Moss's row")
-	eq(card(d).title:GetText(), "Left before the summon", "card title")
-	ok(row and row.block and H.visible(row.block), "the row has a Block button")
+	local block = blockFor(d, "Dan Moss")
+	ok(block ~= nil, "the console shows Dan Moss's row with a Block button")
+	ok(P.says(d, "Left before the summon"), "card title")
 	-- 29 minutes on: still there, still nothing sent to the rider
 	w:advance(29 * 60)
-	ok(rowFor(d, k) ~= nil, "the row is still there after 29 minutes")
+	ok(blockFor(d, "Dan Moss") ~= nil, "the row is still there after 29 minutes")
 	eq(#w:whispersTo("Dan Moss"), before, "nothing whispered to the rider who left")
 	-- the Block button, clicked where the mouse lands
-	d:clickOn(rowFor(d, k).block)
+	d:clickOn(blockFor(d, "Dan Moss"))
 	w:advance(1)
 	ok(DR.BlockEntry(k) ~= nil, "Block blocks Dan Moss")
 	local inBlocked = false
 	for _, e in ipairs(DR.BlockedList()) do if e.key == k then inBlocked = true end end
 	ok(inBlocked, "Dan Moss is in the Blocked list")
 	eq(#DR.LeftEarlyList(), 0, "the row is gone after Block")
-	ok(not (card(d) and H.visible(card(d))), "the card is hidden after Block")
+	ok(not P.sees(d, "Left before the summon"), "the card is hidden after Block")
 	eq(#w:whispersTo("Dan Moss"), before, "Block sends nothing to the rider")
 	T.clean(w)
 end)
@@ -81,10 +70,10 @@ test("left before summon: the row is gone after 30 minutes, nothing sent", funct
 	local before = #w:whispersTo("Bea Lane")
 	w:leave("Bea Lane")
 	w:advance(2)
-	ok(rowFor(d, k) ~= nil, "Bea Lane's row shows")
+	ok(blockFor(d, "Bea Lane") ~= nil, "Bea Lane's row shows")
 	w:advance(30 * 60 + 5)
 	eq(#DR.LeftEarlyList(), 0, "the entry is cleared after 30 minutes")
-	eq(rowFor(d, k), nil, "the row is gone after 30 minutes")
+	eq(blockFor(d, "Bea Lane"), nil, "the row is gone after 30 minutes")
 	eq(DR.BlockEntry(k), nil, "never blocked by itself")
 	eq(#w:whispersTo("Bea Lane"), before, "nothing whispered to the rider who left")
 	T.clean(w)
@@ -98,7 +87,7 @@ test("left before summon: a rider who declines the invite gets the row too", fun
 	w:advance(4)
 	local k = d.W.Key("Cal Rider")
 	eq(DR.customers[k], nil, "Cal Rider is off the riders list")
-	ok(rowFor(d, k) ~= nil, "Cal Rider's row shows after declining")
+	ok(blockFor(d, "Cal Rider") ~= nil, "Cal Rider's row shows after declining")
 	T.clean(w)
 end)
 
@@ -112,6 +101,6 @@ test("left before summon: a rider who paid and leaves is unchanged (no row)", fu
 	w:leave("Eve Paid")
 	w:advance(2)
 	eq(#DR.LeftEarlyList(), 0, "a paid rider is not listed as left before the summon")
-	eq(rowFor(d, k), nil, "no row for a paid rider")
+	eq(blockFor(d, "Eve Paid"), nil, "no row for a paid rider")
 	T.clean(w)
 end)

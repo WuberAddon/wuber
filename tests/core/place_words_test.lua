@@ -1,6 +1,7 @@
 -- Tests of W.PlaceFromWords (the matcher behind "/wuber <place>" and the "Where to?" box), and of that command.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
+local P = dofile(T.dir .. "/lib/player.lua")(T) -- what the player sees and presses
 local ANA = T.ANA
 
 -- A character of the game's faction "Horde", "Alliance" or "Neutral" (no side yet). W.Faction is not stubbed: the addon
@@ -119,7 +120,7 @@ test("place words: /wuber feathermoon opens its page for an Alliance character, 
 		else
 			eq(ui.screen, "home", faction .. ": no place page for an enemy town")
 			eq(ui.filter and ui.filter.place, nil, faction .. ": no place picked")
-			eq(ui.screens.home.search.edit:GetText(), "feathermoon", faction .. ": the words are in the box")
+			eq(P.box(r):GetText(), "feathermoon", faction .. ": the words are in the box")
 		end
 		eq(W.Booking.State().active and true or false, false, faction .. ": nothing booked")
 		ok(W.net.sent - sent <= 0, faction .. ": nothing sent")
@@ -184,7 +185,7 @@ local function atTheBox(w)
 	w:advance(2.5)
 	UI.Show("home")
 	w:advance(1)
-	return r, UI.state, UI.state.screens.home.search.edit
+	return r, UI.state, P.box(r)
 end
 
 test("place words: the Where to? box keeps every word, unlike the command", function()
@@ -271,7 +272,7 @@ test("place words: a zone lists its drivers; unsure words go into Where to?; hel
 		if W.UI.state.splashing then W.UI.EndSplash() end
 		w:advance(0.5)
 		W.UI.RefreshNow()
-		return W.UI.state.filter, W.UI.state.screens.home.search.edit:GetText()
+		return W.UI.state.filter, P.box(r):GetText()
 	end
 	local f, text = typed("/wuber tanaris")
 	eq(f and f.place, "Tanaris", "the zone's list")

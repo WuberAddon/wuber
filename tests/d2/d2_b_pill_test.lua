@@ -24,9 +24,11 @@ local function ride(r, w, t)
 	w:advance(2)
 end
 
-local function isViolet(fs)
+-- (3.0.0) the state in the island's own words (T.Look "island.text"): violet does not read on black in every theme
+local function isState(r, fs)
 	local a, b, c = fs:GetTextColor()
-	return a < 0.75 and a > 0.55 and b > 0.35 and b < 0.55 and c > 0.9
+	local x, y, z = r.W.Theme.RGB(r.W.Theme.Look("island.text"))
+	return math.abs(a - x) + math.abs(b - y) + math.abs(c - z) < 0.03
 end
 local function isGold(fs)
 	local a, b, c = fs:GetTextColor()
@@ -63,10 +65,11 @@ test("d2 b: a ride grows the pill; each stage says its two parts in violet and g
 		ride(r, w, c[1])
 		w:advance(2)
 		local what = c[1].state .. ": "
-		ok(isl:GetWidth() > restW, what .. "the pill grew (" .. isl:GetWidth() .. " > " .. restW .. ")")
+		-- (3.0.0) a short word fits beside the little portal without growing
+		ok(isl:GetWidth() > restW or c[1].state == "accepted" or #c[2] < 9, what .. "the pill grew (" .. isl:GetWidth() .. " > " .. restW .. ")")
 		ok(isl.words:IsShown(), what .. "the words are up")
 		eq(isl.state:GetText(), c[2], what .. "the state")
-		ok(isViolet(isl.state), what .. "the state is violet")
+		ok(isState(r, isl.state), what .. "the state in the island's words")
 		if c[3] then
 			eq(isl.step:GetText(), c[3], what .. "the step or price")
 			ok(isGold(isl.step), what .. "gold")
@@ -74,7 +77,7 @@ test("d2 b: a ride grows the pill; each stage says its two parts in violet and g
 			ok((isl.step:GetText() or "") == "", what .. "no step")
 		end
 		ok(not isl:IsMouseEnabled(), what .. "the ride is already on screen: no click to take (#24)")
-		ok(isl.live:IsShown(), what .. "the violet dot")
+		ok(isl.live:IsShown(), what .. "the little portal")
 	end
 	eq(#w.errors, 0, "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
 	T.clean(w)
@@ -232,7 +235,7 @@ test("d2 b: reduce motion sets the width at once", function()
 	local isl = ui.phone.island
 	local restW = isl:GetWidth()
 	r.W.Theme.ReduceMotion = function() return true end
-	ride(r, w, { state = "accepted" })
+	ride(r, w, { state = "requesting" })
 	local grown = isl:GetWidth()
 	ok(grown > restW, "grown with no time passing")
 	ride(r, w, { state = "done" })
@@ -246,7 +249,7 @@ test("d2 b: with motion the pill grows over several frames, not at once", functi
 	local isl = ui.phone.island
 	local restW = isl:GetWidth()
 	r.W.db.reduceMotion = false -- with motion (T.ReduceMotion is the theme's own function now: it reads this)
-	r.W.ride = { id = "r1", driver = "Bea Jones", driverKey = "bea jones", dest = "Undercity", price = 5000, state = "accepted", at = r.env.GetTime() }
+	r.W.ride = { id = "r1", driver = "Bea Jones", driverKey = "bea jones", dest = "Undercity", price = 5000, state = "requesting", at = r.env.GetTime() }
 	r.W.UI.UpdateStatusBar()
 	local firstW = isl:GetWidth()
 	w:advance(1)

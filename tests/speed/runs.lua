@@ -126,7 +126,8 @@ Runs.BUDGET = {
 	ride1 = { ops = 1250000, api = 3000, new = 20 },
 	trips2 = { ops = 800000, api = 3000, new = 20 },
 	trips_refresh = { ops = 750000, api = 3000, new = 20 },
-	drive1 = { ops = 400000, api = 3500, new = 100 },
+	-- api was 3500: 3541 with the page's new cards, which ask where each of their parts stands (version 3, to be set again when the Drive page and the sheets are joined)
+	drive1 = { ops = 400000, api = 3600, new = 100 },
 	ride2 = { ops = 1250000, api = 3000, new = 20 },
 	drive2 = { ops = 300000, api = 2000, new = 20 },
 	earn1 = { ops = 1100000, api = 25000, new = 1250 },
@@ -137,11 +138,13 @@ Runs.BUDGET = {
 	cust_back = { ops = 200000, api = 1500, new = 20 },
 	crew1 = { ops = 300000, api = 4500, new = 250 },
 	crew_back = { ops = 150000, api = 1500, new = 20 },
-	demand1 = { ops = 200000, api = 1500, new = 20 },
+	-- new was 20: 27, the sheet's new shape is made of more pictures (version 3, to be set again when the Drive page and the sheets are joined)
+	demand1 = { ops = 200000, api = 1500, new = 30 },
 	demand_back = { ops = 150000, api = 1500, new = 20 },
 	msgs1 = { ops = 600000, api = 10000, new = 600 },
 	msgs_back = { ops = 150000, api = 1500, new = 20 },
-	sheet1 = { ops = 200000, api = 3000, new = 200 },
+	-- ops was 200000 and new 200: 204000 and 210, its fields and buttons have the new shapes (version 3, to be set again when the Drive page and the sheets are joined)
+	sheet1 = { ops = 210000, api = 3000, new = 215 },
 	drive_refresh = { ops = 150000, api = 1500, new = 20 },
 	ride3 = { ops = 1000000, api = 2000, new = 20 },
 	settings1 = { ops = 400000, api = 2500, new = 50 },
@@ -159,7 +162,9 @@ Runs.BUDGET = {
 	fold = { ops = 1000000, api = 2000, new = 20 },
 	idle_open = { ops = 1000000, api = 2000, new = 20 },
 	close2 = { ops = 1050000, api = 12000, new = 20 },
-	idle_closed = { ops = 600000, api = 500, new = 20 },
+	-- new was 20: 21, the helper card comes up by itself here and the edges and the light of its two buttons are made one frame after
+	-- it is seen (version 3, to be set again when the Drive page and the sheets are joined)
+	idle_closed = { ops = 600000, api = 500, new = 22 },
 	whisper = { ops = 450000, api = 500, new = 50 },
 	whisper_after = { ops = 1200000, api = 20000, new = 1650 },
 	chat_line = { ops = 400000, api = 500, new = 20 },

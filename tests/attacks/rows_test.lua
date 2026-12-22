@@ -52,6 +52,56 @@ A.attack("status-tried", "the same contract, tried on today's status bar: the mi
 	end, true) -- (the bar's words keep their height: only its signs change)
 end)
 
+-- A Warlock on Drive, the big button in its place on the page; then a sheet or a card comes up over that place.
+local OVER = {
+	sheet = function(d, at)
+		local W = d.W
+		local sheet = W.Theme.Sheet(W.UI.GetTab("Drive"), 200, "A sheet")
+		return sheet, function() sheet:Open() end, function() sheet:Close() end
+	end,
+	card = function(d, at)
+		local card = d.W.UI.Float("WuberTestCard", { near = "top", title = "Tip", width = 240, at = function(self)
+			return at.l + at.w / 2 - self.wide / 2, at.b + at.h / 2 - self.tall / 2
+		end })
+		return card, function() ok(card:Open(true), "control: the card opens") end, function() card:Close() end
+	end,
+}
+for _, what in ipairs({ "sheet", "card" }) do
+	for _, how in ipairs({ "calm", "fight" }) do
+		A.attack("big-" .. what .. "-" .. how, "a " .. what .. " comes up over the big button" .. (how == "fight" and " in a fight" or ""), function()
+			local w = T.newWorld()
+			local d = T.driver(w, T.ANITA)
+			T.settle(w)
+			local W, b = d.W, d.env.WuberDriveButton
+			W.db.coach, W.Char().wizard = true, true
+			W.Driver.SetOnline(true)
+			w:advance(2)
+			W.UI.Toggle(true)
+			w:advance(2.5)
+			W.UI.SelectTab("Drive")
+			w:advance(1.5)
+			eq(d:topAt(b), b, "control: the big button is in front on Drive")
+			local at, slot = H.rect(b), W.UI.DriveSlot()
+			ok(slot, "control: it stands in its place")
+			local frame, open, close = OVER[what](d, at)
+			if how == "fight" then C.fightStuck({ w = w }, d) w:advance(0.5) end
+			open()
+			w:advance(1.5)
+			ok(H.visible(frame), "control: it is up")
+			A.promise(W.UI.DriveSlot() == nil, "the big button's place is taken while something lies over it")
+			local top = d:frameAt(at.l + at.w / 2, at.b + at.h / 2)
+			local over = top
+			while over and over ~= frame do over = over:GetParent() end
+			A.promise(top ~= b and over == frame, "a click there reaches what lies on top, never the big button")
+			close()
+			w:advance(1.5)
+			if how == "fight" then w:leaveCombat(d) w:advance(2) end
+			A.promise(W.UI.DriveSlot() == slot and d:topAt(slot) == b, "and when it is gone the big button is back in its place")
+			T.clean(w)
+		end)
+	end
+end
+
 for _, map in ipairs({ "shut", "open" }) do
 	A.attack("big-gone-" .. map, "a Warlock on Drive is attacked and goes to Ride; the click falls where the big button was, the map " .. map, function()
 		local w = T.newWorld()

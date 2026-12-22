@@ -1,5 +1,5 @@
--- (2.6.0 look) "Your usual" on Home is outlined: a 1 px accent edge (u.edge, a rounded outline one sublevel under the
--- card's fill, reaching 1 px outside it) that hovering and leaving do not take away, and a small accent pin (u.pin)
+-- (2.6.0 look) "Your usual" on Home is outlined: a 1 px accent edge (u.edge; since 3.0.0 a line on the card's own edge, T.Edge, with
+-- nothing filled in: a filled one shows through a glass card) that hovering and leaving do not take away, and a small accent pin (u.pin)
 -- before the "Your usual" caption, inside the card and clear of the caption, the place and the price.
 -- Before this change the card had no edge and no pin (every test here failed).
 -- Loaded by tests/run.lua with its helper table T (tests/look260/ is found by the folder sweep).
@@ -12,10 +12,11 @@ local function drv(env, name, dest, price)
 end
 
 -- a rider with Home open, two drivers listed and Mia's ride to Thunder Bluff as the usual
-local function homeWithUsual()
+local function homeWithUsual(glass)
 	local w = T.newWorld()
 	local c = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar" })
 	T.settle(w)
+	if not glass then c.W.Theme.PICTURES = nil end -- the 2.9 handset (a /reload straight after the update); the glass: tests/v3_shell/cards_test.lua
 	local UI = c.W.UI
 	local list = { drv(c.env, "Mia", "Thunder Bluff", 12000), drv(c.env, "Zed", "Undercity", 7500) }
 	UI.Drivers = function() return list end
@@ -51,22 +52,24 @@ local function overlaps(a, b)
 	return a.l < b.l + b.w and b.l < a.l + a.w and a.b < b.b + b.h and b.b < a.b + a.h
 end
 
-test("usual edge 1: the Your usual card has a 1 px accent edge, one sublevel under the fill and just outside the card", function()
-	local w, c, home = homeWithUsual()
+for _, glass in ipairs({ false, true }) do
+test("usual edge 1: the Your usual card has a 1 px accent line on its own edge, over the fill, and nothing filled in: "
+	.. (glass and "the glass" or "the older pictures"), function()
+	local w, c, home = homeWithUsual(glass)
 	local u = home.usual
 	ok(H.visible(u), "the usual card shows")
 	edgeOn(c, u, "at rest")
-	if u.edge and u.edge.parts then
-		local U, TL, BR = H.rect(u), H.rect(u.edge.parts.TL), H.rect(u.edge.parts.BR)
-		local px = U.w / u:GetWidth() -- one of the card's own units, in screen units
-		ok(near((U.l - TL.l) / px, 1) and near((TL.b + TL.h - U.b - U.h) / px, 1), "the edge reaches 1 px outside the top left")
-		ok(near((BR.l + BR.w - U.l - U.w) / px, 1) and near((U.b - BR.b) / px, 1), "the edge reaches 1 px outside the bottom right")
-		local _, eSub = u.edge.parts.M:GetDrawLayer()
-		local _, fSub = u.bg.parts.M:GetDrawLayer()
-		ok((eSub or 0) < (fSub or 0), "the edge draws under the fill")
-	end
+	eq(u.edge.parts.M, nil, "the edge has no middle: the card's words stand on the card, not on the accent")
+	local U, TL, BR = H.rect(u), H.rect(u.edge.parts.TL), H.rect(u.edge.parts.BR)
+	local px = U.w / u:GetWidth() -- one of the card's own units, in screen units
+	ok(near((U.l - TL.l) / px, 0) and near((TL.b + TL.h - U.b - U.h) / px, 0), "the edge is the card's own, top left")
+	ok(near((BR.l + BR.w - U.l - U.w) / px, 0) and near((U.b - BR.b) / px, 0), "and bottom right")
+	local _, eSub = u.edge.parts.TL:GetDrawLayer()
+	local _, fSub = u.bg.parts.TL:GetDrawLayer()
+	ok((eSub or 0) > (fSub or 0), "the edge draws over the fill")
 	T.clean(w)
 end)
+end
 
 test("usual edge 2: a small accent pin before the caption, inside the card, clear of the caption, place and price", function()
 	local w, c, home = homeWithUsual()

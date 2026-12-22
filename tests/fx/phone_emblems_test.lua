@@ -214,25 +214,25 @@ test("phone emblems: the Trips grid draws a family tile (grey until earned) unde
 	for _, c in ipairs(tr.cells) do if c.m then byId[c.m.id] = c end end
 	local first, five, ten = byId.first, byId.rides5, byId.rides10
 	ok(first and five and ten, "the cells")
-	eq(mediaName(first.disc, W.Theme.ATLAS), "ms_tile_ride", "First Ride, earned: the violet tile")
-	eq(mediaName(first.icon, W.Theme.ATLAS), "ms_car", "its car")
-	eq(mediaName(five.icon, W.Theme.ATLAS), "ms_5", "5 Rides: the number")
-	eq(mediaName(ten.disc, W.Theme.ATLAS), "ms_tile_lock", "10 Rides, not earned: the grey tile")
-	eq(mediaName(ten.icon, W.Theme.ATLAS), "ms_10", "the same glyph")
-	eq(mediaName(byId.explorer.disc, W.Theme.ATLAS), "ms_tile_lock", "Explorer, not earned: grey")
-	ok(first.icon:IsShown() and first.disc:IsShown(), "tile and glyph show")
-	-- the level card: 6 rides is Bronze, its own medal instead of the disc and trophy
+	eq(mediaName(first.medal.tile, W.Theme.ATLAS), "ms_tile_ride", "First Ride, earned: the violet tile")
+	eq(mediaName(first.medal.glyph, W.Theme.ATLAS), "ms_car", "its car")
+	eq(mediaName(five.medal.glyph, W.Theme.ATLAS), "ms_5", "5 Rides: the number")
+	eq(mediaName(ten.medal.tile, W.Theme.ATLAS), "ms_tile_lock", "10 Rides, not earned: the grey tile")
+	eq(mediaName(ten.medal.glyph, W.Theme.ATLAS), "ms_10", "the same glyph")
+	eq(mediaName(byId.explorer.medal.tile, W.Theme.ATLAS), "ms_tile_lock", "Explorer, not earned: grey")
+	ok(first.medal.glyph:IsShown() and first.medal.tile:IsShown(), "tile and glyph show")
+	-- the level: 6 rides is Bronze, its own medal in the portal, with no glyph over it
 	local lv = tr.level
-	ok(lv.tier:IsShown(), "the level medal shows")
-	eq(mediaName(lv.tier, W.Theme.ATLAS), "tier_bronze", "Bronze's medal")
-	ok(not lv.disc:IsShown() and not lv.icon:IsShown(), "no tinted disc or trophy under it")
+	ok(lv.medal:IsShown(), "the level medal shows")
+	eq(mediaName(lv.medal.tile, W.Theme.ATLAS), "tier_bronze", "Bronze's medal")
+	ok(not lv.medal.glyph:IsShown(), "nothing over it")
 	T.clean(w)
 end)
 
-test("phone emblems: a new rider's level card keeps the plain disc", function()
+test("phone emblems: a new rider has no level medal, only the portal", function()
 	local w, W, tr = trips(0)
-	ok(not tr.level.tier:IsShown(), "no medal before the first level")
-	ok(tr.level.disc:IsShown(), "the plain disc")
+	ok(not tr.level.medal:IsShown(), "no medal before the first level")
+	ok(tr.hero.portal:IsShown(), "the portal stands alone")
 	T.clean(w)
 end)
 

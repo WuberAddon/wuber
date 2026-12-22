@@ -1414,7 +1414,14 @@ function Texture:SetTexCoord(...)
 		if type((select(i, ...))) ~= "number" then argerr(self, "SetTexCoord", "coordinates must be numbers") end
 	end
 	local s = st(self)
-	s.texCoord = { ... }
+	-- (3.0.0) the table that is there is filled again: a new one a call was the fake game's own waste, and the memory tests counted it as
+	-- Wuber's (the client keeps the numbers in the texture itself). Who keeps the numbers for later takes a copy.
+	local t = s.texCoord
+	if t and #t == n then
+		for i = 1, n do t[i] = (select(i, ...)) end
+	else
+		s.texCoord = { ... }
+	end
 	s.texCoordSets = (s.texCoordSets or 0) + 1
 end
 function Texture:GetTexCoord() local t = st(self).texCoord or { 0, 1, 0, 1 } return unpack(t) end
@@ -6671,6 +6678,8 @@ function World:addClient(name, opts)
 	env.Minimap:SetSize(140, 140)
 	env.Minimap:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -20, -20)
 	env.MinimapCluster = child("Frame", "MinimapCluster")
+	env.MinimapCluster:SetSize(256, 256) -- (Blizzard_Minimap, Minimap.xml: the size and the place it is made with)
+	env.MinimapCluster:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", 0, 0)
 	env.UISpecialFrames = {}
 	env.STATICPOPUP_NUMDIALOGS = 4
 	env.StaticPopupDialogs = {}

@@ -13,7 +13,7 @@
 --   DR.TakesTurns, DR.TakeTurnsWire, DR.TakeTurnsHeard, DR.ClearTakeTurns, DR.TurnsByShards (2.9.1 "Take turns": the cast
 --   order by Soul Shards, CFG field 16),
 --   DR.WuberHourWindow, DR.WuberHourOptedIn, DR.WuberHourActive, DR.WuberHourJoinToday, DR.WuberHourSkipToday,
---   DR.WuberHourSetAuto, DR.EffectivePrice, DR.WuberHourWire, DR.WuberHourHeard, DR.ClearWuberHour, DR.CheckWuberHourNudge, DR.WuberHourAdvertDue (2.9.1 WUBER HOUR, CFG field 17),
+--   DR.WuberHourSetAuto, DR.EffectivePrice, DR.WuberHourWire, DR.WuberHourHeard, DR.ClearWuberHour, DR.CheckWuberHourNudge, DR.WuberHourAdvertDue, DR.WuberHourDue (2.9.1 WUBER HOUR, CFG field 17),
 --   DR.SetOpen, DR.SetPaused, DR.LastRide, DR.SetLastRide, DR.UnfinishedCount, DR.LastRideOwed, DR.CheckLastRide, DR.SetPrice, DR.SetDest, DR.SetService, DR.SetCaster, DR.NameOf,
 --   DR.Summoners, DR.SetSummoners, DR.AddSummoner, DR.RemoveSummoner, DR.SetOpt, DR.CastOrder,
 --   DR.MainCaster, DR.CanCast, DR.MayCast, DR.NextCaster, DR.Payee, DR.PayeeHasApp, DR.WhoIs,
@@ -622,6 +622,17 @@ function DR.WuberHourActive()
 		return cap ~= nil and crewWuberHour[cap] == true
 	end
 	return DR.WuberHourWindow() == "active" and DR.WuberHourOptedIn() == true
+end
+
+-- Today's WUBER HOUR waits for this driver's answer (join, not today, every day): it is on or begins in five minutes, they run
+-- their own service, and they have said nothing yet. Drive.Net's tick fires WUBER_HOUR_DUE by it, and a screen asks.
+function DR.WuberHourDue()
+	if not DR.WuberHourWindow() then return false end
+	if DR.Role() ~= "driver" or not DR.IsCaptain() or DR.Mode() == "raid" or DR.Lock() then return false end
+	local ch = DR.char()
+	local day = type(W.RealmDay) == "function" and W.RealmDay() or nil
+	if day == nil or ch.wuberHourAuto == true then return false end
+	return ch.wuberHourJoinDay ~= day and ch.wuberHourSkipDay ~= day
 end
 
 function DR.WuberHourWire()
