@@ -1234,6 +1234,7 @@ function T.RoundButton(parent, glyph, size, colour)
 	b.glyph:SetPoint("CENTER", b, "CENTER")
 	b.bg.wuberRound = b
 	roundRest(b.bg)
+	T.AfterFade(b, b.bg, roundRest) -- (made while its page fades in it would stay a solid disc)
 	T.OnTheme(b.bg, roundRest)
 	-- (the real client's GetTexture() gives a file id, never the name: pages find a back arrow by this flag)
 	if glyph == "back" then b.wuberBackArrow = true end
