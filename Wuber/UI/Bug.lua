@@ -1005,20 +1005,28 @@ local function driveDocked()
 		and DR.button ~= nil and call(DR.button.IsShown, DR.button) == true
 end
 
+-- The layer that lies over `frame` (with its own parts, `above` levels high) and over what `strata` and `level` say already. The game
+-- stops at level 10000: too near to it the sheet takes the next layer up, with its own levels whole.
+local TOP = 9800
+local function over(strata, level, frame, above)
+	local theirs = call(frame.GetFrameStrata, frame)
+	local rank, mine = KitMod.StrataRank(theirs), KitMod.StrataRank(strata)
+	if rank < mine then return strata, level end
+	local need = (tonumber((call(frame.GetFrameLevel, frame))) or 0) + above
+	if rank > mine then strata = theirs end
+	if need > level then level = need end
+	if level > TOP and strata ~= "TOOLTIP" then strata, level = "TOOLTIP", 400 end
+	return strata, math.min(level, TOP)
+end
+
 -- (run 2) the sheet is drawn over the window's own page, and over the game's world map too: the window rides at
 -- FULLSCREEN_DIALOG while the map is open (UI.Raise), so a sheet left at DIALOG sat under the window's page and the map.
 -- (R49-7) DIALOG otherwise, so a floating Drive button stays over the dim. (#952) While the Drive button is docked in the Drive
--- tab's slot (FULLSCREEN_DIALOG, win + 100), the sheet also rides at FULLSCREEN_DIALOG (level 400+, above the docked button and
--- below lifted header buttons at 700 and a floating button at 800).
+-- tab's slot (FULLSCREEN_DIALOG, win + 100), the sheet lies over that too: level 400 (below lifted header buttons at 700 and a
+-- floating button at 800), more only when a click or a raised map has put the window itself that high (its parts end at win + 86).
 local function sheetLayer(win)
-	local docked = driveDocked()
-	local s = win:GetFrameStrata()
-	local strata = (s == "FULLSCREEN_DIALOG" or s == "TOOLTIP" or docked) and "FULLSCREEN_DIALOG" or "DIALOG"
-	local level = 400
-	if docked then
-		local bl = tonumber((call(W.Drive.button.GetFrameLevel, W.Drive.button))) or 0
-		if bl >= level then level = math.min(640, bl + 20) end
-	end
+	local strata, level = over("DIALOG", 400, win, 90)
+	if driveDocked() then strata, level = over(strata, level, W.Drive.button, 20) end
 	return strata, level
 end
 local function followWindow(f)

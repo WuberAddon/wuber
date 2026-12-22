@@ -262,3 +262,23 @@ test("v3 sheets: closed while it drops and opened again, it is up; closed, nothi
 	eq(#w.errors, 0, tostring(w.errors[1]))
 	T.clean(w)
 end)
+
+test("v3 sheets: the layer follows the window's: over it however high a map or a click put it, never above what the game allows", function()
+	local w, c, _, UI = start()
+	UI.Bug.Open() w:advance(1)
+	local f, win = UI.Bug.frame, UI.state.win
+	eq(f.holder:GetFrameStrata(), "DIALOG") eq(f.holder:GetFrameLevel(), 400)
+	for _, at in ipairs({ { 5, "FULLSCREEN_DIALOG", 400 }, { 500, "FULLSCREEN_DIALOG", 590 }, { 9700, "FULLSCREEN_DIALOG", 9790 }, { 9950, "TOOLTIP", 400 },
+		{ 5, "FULLSCREEN_DIALOG", 400 } }) do
+		win:SetFrameStrata("FULLSCREEN_DIALOG")
+		win:SetFrameLevel(at[1])
+		w:advance(0.2)
+		local what = "the window at " .. at[1]
+		eq(f.holder:GetFrameStrata(), at[2], what) eq(f.holder:GetFrameLevel(), at[3], what) eq(f:GetFrameLevel(), at[3] + 50, what)
+		ok(f.main:GetFrameLevel() > f.catch:GetFrameLevel() and f.copy.edit:GetFrameLevel() > f.catch:GetFrameLevel(), what .. ": its parts keep their order")
+		c:clickOn(f.main)
+		ok(f.copy.edit:HasFocus(), what .. ": the button is under the mouse")
+	end
+	eq(#w.errors, 0, tostring(w.errors[1]))
+	T.clean(w)
+end)

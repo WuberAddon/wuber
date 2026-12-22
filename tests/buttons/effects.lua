@@ -658,7 +658,7 @@ G.settings2 = {
 	{ id = "(long text) <EditBox> @Bug.lua", action = "click", on = "bug_window", expect = "same", why = "edit field: a click only gives it the cursor, nothing else shows" },
 	{ id = "Select all <Button> @Bug.lua", action = "click", on = "bug_window", expect = "same", why = "focuses the report box and calls HighlightText() without changing visible text or frames (checked in google_b2_probes_test.lua)" },
 	{ id = "[rounded] <Frame> @Bug.lua", action = "click", on = "feedback_sheet", expect = "same", why = "edit field: already focused when the feedback sheet opens, so clicking it keeps focus" },
-	{ id = "Send <Button> @Bug.lua", action = "click", on = "feedback_sheet", expect = "same", why = "empty message does nothing on Send" },
+	{ id = "Send <Button> @Bug.lua", action = "click", on = "feedback_sheet", expect = "changed", why = "nothing typed: Send is off, and a click says why (a toast); nothing is kept (tests/v3_commands/sheets_test.lua)" },
 }
 G.settings3 = {
 	-- (2.9.0 Living Themes) Settings > This window: the Living skins rows (the realm type screens show them above the Realm type row)
