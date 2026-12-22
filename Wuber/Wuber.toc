@@ -190,7 +190,6 @@ UI\Driver\Decide.lua
 UI\Clickers.lua
 FX\Nameplates.lua
 FX\Emblem.lua
-UI\BagMarks.lua
 UI\Bug.lua
 UI\Commands.lua
 Eats\Core.lua
@@ -219,3 +218,7 @@ Stow\Games.lua
 UI\Stow\Card.lua
 UI\Stow\Stage.lua
 UI\Stow\List.lua
+# BEGIN FEATURES (written by lua5.1 tools/features.lua --write, never by hand)
+Features\BagMarks\Feature.lua
+Features\BagMarks\Marks.lua
+# END FEATURES

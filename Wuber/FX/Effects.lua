@@ -1634,7 +1634,7 @@ do
 				show(p.comet, false)
 			end
 			p.runes = piece(p, "BORDER", 2)
-			if not A then setFile(p.runes, MEDIA .. "runes") end
+			if not A then setFile(p.runes, OLD .. "fx\\runes") end
 		end
 		if p.disced then
 			p.dark = piece(p, "ARTWORK", 0)

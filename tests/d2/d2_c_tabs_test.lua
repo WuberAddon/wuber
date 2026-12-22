@@ -3,10 +3,11 @@
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
-local function openWindow(wide)
+local function openWindow(wide, old)
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR, wide and { screenW = 1920, screenH = 1080 } or { screenW = 1024, screenH = 768 })
 	r.wide = wide and true or nil
+	if old then r.W.Theme.PICTURES = nil end -- (the 2.9 handset: a /reload straight after the update)
 	T.settle(w)
 	r.W.db.coach = true
 	-- (2.5.0) the Clickers tab (on by default) switched off: this is the three-tab bar (tests/clickers/e_tabs_test.lua proves the
@@ -94,14 +95,18 @@ test("d2 c: no tab and no logo in the top strip, which still drags the window", 
 	T.clean(w)
 end)
 
+-- (3.0.0) On the glass the chosen tab has a pale pill and full-strength words (T.Look "tabbar.pick"), the others the quiet ones: the
+-- accent does not read on see-through glass in every theme. The 2.9 handset keeps violet and no pill.
 test("d2 c: the chosen tab has a violet glyph and a violet word, the others are grey; no pill", function()
-	local w, r, ui, UI = openWindow()
+	for _, old in ipairs({ true, false }) do
+	local w, r, ui, UI = openWindow(nil, old)
 	local Th = r.W.Theme
+	eq(Th.GlassWindow(), not old, "control: which window")
 	local function check(want, when)
 		eq(ui.tab, want, when .. ": the open tab")
 		for _, tab in ipairs(ui.tabs) do
 			local b = tab.button
-			local c = tab.name == want and "accent" or "offText"
+			local c = tab.name == want and (old and "accent" or "white") or old and "offText" or "quiet"
 			local lr, lg, lb = b.label:GetTextColor()
 			ok(colourIs(Th, lr, lg, lb, c), when .. ": " .. tab.name .. "'s word is " .. c)
 			local gr, gg, gb, ga = b.glyph:GetVertexColor()
@@ -111,7 +116,11 @@ test("d2 c: the chosen tab has a violet glyph and a violet word, the others are 
 			for _, t in ipairs({ b:GetRegions() }) do
 				if t:GetObjectType() == "Texture" and t ~= b.glyph and t:IsVisible() then fills = fills + 1 end
 			end
-			eq(fills, 0, when .. ": no pill behind " .. tab.name)
+			if old or tab.name ~= want then
+				eq(fills, 0, when .. ": no pill behind " .. tab.name)
+			else
+				ok(fills > 0 and b.pick.parts.M:IsShown(), when .. ": the pill lies behind " .. tab.name)
+			end
 		end
 	end
 	check("Ride", "at open")
@@ -126,6 +135,7 @@ test("d2 c: the chosen tab has a violet glyph and a violet word, the others are 
 	UI.Toggle(true) w:advance(3)
 	check("Trips", "reopened on Trips")
 	T.clean(w)
+	end
 end)
 
 test("d2 c: the cog is not gold while Settings shows, and the tab you came from stays lit", function()
@@ -139,7 +149,7 @@ test("d2 c: the cog is not gold while Settings shows, and the tab you came from 
 	ok(not isGold(ui.gear.bg:GetVertexColor()), "nor its disc")
 	eq(ui.tab, "Trips", "the tab is still Trips")
 	local lr, lg, lb = tabOf(ui, "Trips").label:GetTextColor()
-	ok(colourIs(Th, lr, lg, lb, "accent"), "and Trips is still violet in the bar")
+	ok(colourIs(Th, lr, lg, lb, "white") and tabOf(ui, "Trips").pick.parts.M:IsShown(), "and Trips is still lit in the bar")
 	ok(H.visible(ui.tabbar), "the tab bar shows under Settings")
 	UI.CloseSettings() w:advance(1)
 	ok(not isGold(ui.gear.glyph:GetVertexColor()), "not gold after")

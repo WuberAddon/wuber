@@ -20,6 +20,7 @@ local LAYER = { BACKGROUND = 1, BORDER = 2, ARTWORK = 3, OVERLAY = 4, HIGHLIGHT 
 local function open(opts)
 	local w = T.newWorld()
 	local c = T.rider(w, T.TESTCHAR, { screenW = 1920, screenH = 1080 })
+	c.W.Theme.PICTURES = nil -- the 2.9 handset (a /reload straight after the update); the glass: tests/v3_shell
 	T.settle(w)
 	local W = c.W
 	W.db.reduceMotion = false

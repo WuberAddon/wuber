@@ -55,8 +55,9 @@ test("b4 api frames: inventory and fake-game conformance", function()
 	local animScale = ag:CreateAnimation("Scale")
 	local animFlip = ag:CreateAnimation("FlipBook")
 	local vec = env.CreateVector2D(0, 0)
+	local colour = env.CreateColor(1, 1, 1, 1)
 
-	local sampleWidgets = { f, b, eb, sf, sb, ms, actor, tex, line, fs, ag, animAlpha, animTrans, animScale, animFlip, vec }
+	local sampleWidgets = { f, b, eb, sf, sb, ms, actor, tex, line, fs, ag, animAlpha, animTrans, animScale, animFlip, vec, colour }
 	local function findWidget(m)
 		for _, obj in ipairs(sampleWidgets) do
 			if type(obj[m]) == "function" then return obj end
@@ -180,6 +181,18 @@ test("b4 api frames: inventory and fake-game conformance", function()
 		IsTruncated = function() eq(type(fs:IsTruncated()), "boolean", ":IsTruncated") end,
 		IsVisible = function() eq(type(f:IsVisible()), "boolean", ":IsVisible") end,
 		SetFont = function() eq(type(fs:SetFont("Fonts\\ARIALN.TTF", 12, "")), "boolean", ":SetFont") end,
+		SetRGBA = function()
+			colour:SetRGBA(0.1, 0.2, 0.3, 0.4)
+			eq(colour.r, 0.1, ":SetRGBA r")
+			eq(colour.b, 0.3, ":SetRGBA b")
+			eq(colour.a, 0.4, ":SetRGBA a")
+		end,
+		GetMaxLines = function()
+			fs:SetMaxLines(2)
+			eq(fs:GetMaxLines(), 2, ":GetMaxLines after SetMaxLines")
+			fs:SetMaxLines(0)
+			eq(fs:GetMaxLines(), 0, ":GetMaxLines without a limit")
+		end,
 		SetXY = function()
 			vec:SetXY(3, 4)
 			eq(vec.x, 3, ":SetXY x")

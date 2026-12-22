@@ -200,7 +200,7 @@ function Mod.match(query)
 		local y, key, advLocked = rowInfo(rec)
 		if key then
 			local label = S(rec.label) or ""
-			local hay = (label .. " " .. (S(rec.desc) or "") .. " " .. (S(rec.tip) or "") .. " " .. (S(kw[label]) or "") .. " "
+			local hay = (label .. " " .. (S(rec.desc) or "") .. " " .. (S(rec.tip) or "") .. " " .. (S(kw[label]) or "") .. " " .. (S(rec.find) or "") .. " "
 				.. (names[key] or "")):lower()
 			local all, inLabel = true, true
 			for _, w in ipairs(words) do
