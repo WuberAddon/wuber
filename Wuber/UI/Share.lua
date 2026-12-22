@@ -4,7 +4,7 @@
 --   on the player's click.
 -- API: UI.Share, UI.Share.Register, UI.Share.Target, UI.Share.Sync, UI.Share.State, UI.Share.Macro,
 --   UI.Share.Shared
--- Internals: Mod.pills, Mod.Drawn, Mod.Line (UI.Secure: a click on a stuck invisible button, UI.SlotButtons)
+-- Internals: Mod.pills, Mod.Drawn, Mod.Line (UI.Secure: a click on a stuck invisible button, UI.SlotButtons), Mod.wanted (the pill clicked last)
 -- Uses: UI.Kit, UI.Secure
 -- Later: (none)
 -- Events: listens (none); fires (none)
@@ -22,7 +22,7 @@
 --   UI.Share owns the pill's visibility and words from then on (UI.Share.Sync, run by the
 --   window's refresh): hidden when not in a group (nor guild when opts.guild) or textFn() gives nil;
 --   "Share after combat" (dimmed, no overlay) in combat; else opts.label. The page only places the pill.
---   UI.Share.Target() -> the visible pill the overlay docks on now (UI.Secure), else nil.
+--   UI.Share.Target() -> the visible pill the overlay docks on now (UI.Secure), else nil: with two, the one under the mouse.
 --   UI.Share.State(pill) -> "ok" | "combat" | "solo" | "none" | nil (not registered).
 --   UI.Share.Macro(pill) -> "/p <line>" ("/ra <line>" in a raid), line; nil when the line fails
 --     the checks (one line, at most 240 characters, W.SentenceSpam, no links, never the word
@@ -77,10 +77,12 @@ function Share.Register(pill, textFn, opts)
 		if type(pill.HookScript) == "function" and not W.Mod("UI.Secure").ownScript(pill, "OnClick") then
 			pill:HookScript("OnClick", function()
 				if inCombat() then return UI.Toast(W.L["Share after combat"], "warn") end
+				Mod.wanted = pill
 				if UI.SyncSecure then UI.SyncSecure() end
 				UI.Toast(W.L["One moment - click again"], "info")
 			end)
 		end
+		W.Mod("UI.Secure").hookPillEnter(pill) -- (3.0.0) of two pills on the screen the one under the mouse gets the overlay
 	end
 	e.textFn = textFn
 	e.label = S(opts.label) or W.L["Share"]
@@ -139,21 +141,30 @@ function Share.Sync()
 	end
 end
 
--- the pill the share overlay should sit on now: one that nothing lies over (a sheet has its own on top of the page's)
+-- Of the pills that may post now the one a click is for: the one under the mouse (the upper one where two lie there), else the one
+-- clicked last, else the first. Nothing lies over it (a sheet has its own on top of the page's).
+local function onePill(fits)
+	local first, wanted, under
+	local Sec = W.Mod("UI.Secure")
+	for _, e in ipairs(pills) do
+		local p = e.pill
+		if p:IsVisible() and fits(e) and not UI.Covered(p) then
+			first = first or p
+			if p == Mod.wanted then wanted = p end
+			if Sec.mouseOn(p) and (not under or Sec.standsOver(p, under)) then under = p end
+		end
+	end
+	return under or wanted or first
+end
+local function mayPost(e) return not e.pill.dockHold and state(e) == "ok" end
+local function hasLine(e) return e.line ~= nil end
+-- the pill the share overlay should sit on now
 function Share.Target()
 	if inCombat() then return nil end
-	for _, e in ipairs(pills) do
-		if e.pill:IsVisible() and not e.pill.dockHold and state(e) == "ok" and not UI.Covered(e.pill) then return e.pill end
-	end
-	return nil
+	return onePill(mayPost)
 end
 -- the same button in a fight too, when no overlay may be laid
-local function drawnPill()
-	for _, e in ipairs(pills) do
-		if e.pill:IsVisible() and e.line and not UI.Covered(e.pill) then return e.pill end
-	end
-	return nil
-end
+local function drawnPill() return onePill(hasLine) end
 Mod.pills, Mod.Drawn = pills, drawnPill
 -- the line a pill was drawn with (its last sync): the only one a click posts
 function Mod.Line(pill) return byPill[pill] and byPill[pill].line end

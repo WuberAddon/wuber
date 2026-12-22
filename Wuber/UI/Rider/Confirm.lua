@@ -481,6 +481,7 @@ local function buildConfirm(body)
 	rc.sub:SetWidth(INNER - 100)
 	rc.toggle = T.Toggle(rc, true, function(on)
 		setRaincheckWanted(on)
+		UI.Picked("request", "cover") -- (3.0.0) what the button says next has no raincheck because he said so
 		UI.Refresh(true)
 	end)
 	rc.toggle:SetPoint("RIGHT", rc, "RIGHT", -10, 0)
@@ -521,6 +522,7 @@ local function buildConfirm(body)
 	function s.enter(key)
 		ui.manual = "confirm"
 		if not ui.placeName then ui.confirmKey = key or ui.confirmKey end
+		UI.Picked("request") -- (3.0.0) the player's own pick, also when the page was up already for another driver or place
 		-- what flying there costs, if we don't know: ask the driver (shared flight prices, 2.2.1)
 		if ui.confirmKey and type(W.AskFlight) == "function" then call(W.AskFlight, ui.confirmKey) end
 		-- (AUD-134) a driver who is gone: nothing of the earlier driver's card is kept
@@ -1550,7 +1552,7 @@ local function whereMaxCopper()
 	return math.max(1, math.min(20, math.floor(((g and g == g) and g or 10) + 0.5))) * 10000
 end
 local function isOpenBookable(d) return type(d) == "table" and d.state == "open" and (not W.myKey or d.key ~= W.myKey) and not (type(W.IsHidden) == "function" and call(W.IsHidden, d.key)) end
-local function pickWhereTiles(all)
+local function pickWhereTiles(all, tapped)
 	local maxC, counts, uCounts, minPrice, order, openTotal = whereMaxCopper(), {}, {}, {}, {}, 0
 	for _, d in ipairs(all or {}) do
 		if isOpenBookable(d) then
@@ -1587,6 +1589,10 @@ local function pickWhereTiles(all)
 	for _, name in ipairs(order) do addPlace(name) end
 	local caps = (type(W.Faction) == "function" and call(W.Faction) or "") == "A" and ALLIANCE_CAPITALS or HORDE_CAPITALS
 	for _, cap in ipairs(caps) do addPlace(cap) end
+	-- (3.0.0) the place the player tapped keeps a tile, without a driver too: the page never goes on to another town by itself
+	local kept = not tapped
+	for _, pk in ipairs(picks) do if samePlace(pk.place, tapped) then kept = true end end
+	if not kept then picks[3] = nil addPlace(tapped) end
 	return picks, openTotal, maxC
 end
 
@@ -1597,7 +1603,7 @@ end
 local function buildWhere(s, sheet)
 	local w = CreateFrame("Frame", nil, sheet)
 	w:SetPoint("TOPLEFT", sheet, "TOPLEFT", 0, -14); w:SetPoint("BOTTOMRIGHT", sheet, "BOTTOMRIGHT", 0, 0)
-	safeScript(w, "OnHide", function() if ui.armedPlace and ui.armedPlace.button == w.go and type(UI.ArmPlaceRequest) == "function" then UI.ArmPlaceRequest(nil) end end)
+	safeScript(w, "OnHide", function() w.tapped = nil if ui.armedPlace and ui.armedPlace.button == w.go and type(UI.ArmPlaceRequest) == "function" then UI.ArmPlaceRequest(nil) end end)
 	w.heading = T.Text(w, "heading", "white", "LEFT", "bold")
 	w.heading:SetPoint("TOPLEFT", w, "TOPLEFT", PAD, -8); w.heading:SetWidth(INNER); w.heading:SetText(W.L["Where to?"]); T.FitOrWrap(w.heading)
 	w.count = whereText(w, "sub", "muted", "LEFT", "regular", INNER); w.count:SetPoint("TOPLEFT", w.heading, "BOTTOMLEFT", 0, -2)
@@ -1615,7 +1621,7 @@ local function buildWhere(s, sheet)
 		T.Press(t, { fill = t.bg })
 		safeScript(t, "OnClick", function(self)
 			if self.somewhere then ui.homeList = true; if type(UI.RefreshNow) == "function" then UI.RefreshNow() else UI.Refresh(true) end; if s.search and s.search.edit then s.search.edit:SetFocus() end
-			elseif self.place then ui.wherePlace = self.place; UI.Refresh(true) end
+			elseif self.place then ui.wherePlace = self.place; w.tapped = self.place; UI.Picked("request"); UI.Refresh(true) end
 		end)
 		w.tiles[i] = t
 	end
@@ -1642,7 +1648,7 @@ end
 local function updateWhere(s, all)
 	if W.RINGS_ON then local kept = {} for _, d in ipairs(all or {}) do if not W.Mod("Net.RingRider").isTold(W.drivers[d.key]) then kept[#kept + 1] = d end end all = kept end -- rings
 	local w = s.where
-	local picks, openTotal, maxC = pickWhereTiles(all)
+	local picks, openTotal, maxC = pickWhereTiles(all, w.tapped)
 	if W.RINGS_ON then ui.whereTiles, ui.whereOpen = {}, openTotal for i = 1, 3 do if picks[i] then ui.whereTiles[i] = { place = picks[i].place, served = picks[i].minPrice ~= nil } end end end -- rings
 	local chanText = W.ChannelNote and W.ChannelNote() or nil -- (2.8: off Wuber's own channel; gold, and clear of the chip beside the heading)
 	w.count:SetTextColor(T.RGB(chanText and "gold" or "muted"))
@@ -1682,6 +1688,7 @@ local function updateWhere(s, all)
 	go.place, go.grey = selected, selGrey
 	if selGrey or not selected then
 		if type(UI.ArmPlaceRequest) == "function" then UI.ArmPlaceRequest(nil) end
+		UI.Slot("request", go, nil) -- (3.0.0) the button is there and asks nobody: an offer that comes to it has to be read first
 		go.title:ClearAllPoints(); go.title:SetPoint("CENTER", go, "CENTER", 0, 0); go.title:SetText(W.L["Tell me when a driver opens"]); setShown(go.sub, false)
 		go:SetHeight(math.max(46, (N(go.title:GetStringHeight()) or 16) + 20)); setShown(w.pay1, false); setShown(w.pay2, false)
 	else

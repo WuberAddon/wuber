@@ -41,7 +41,12 @@ local QUIET_START = "local function askQuietly(rec)"
 local QUIET_ASK = "	ride, why = sendRequest(rec.offer, limit)"
 local DRAWN_IN_FIGHT = "	if inCombat() then return (FIGHT[rec.name] or notNow)(rec) end"
 local STUCK = "	local button, rec, name, x, y = drawnUnder(b)"
-local COVER_ASKED = "	if not button or coverOver(button, x, y) then"
+local COVER_ASKED = "	local over = coverOver(button, x, y)\n"
+-- what the player can't have read, or did not pick
+local ANOTHER = "	if another(old, new) then return mine ~= true end\n"
+local WAS_ASKED = "		ok, why, d, limit = UI.StillTrue(rec.name, rec.was, true)"
+local PLACE_UNREAD = "(old.place ~= new.place and not samePlace(old.place, new.place)) or (new.price or 0) > (old.price or 0)"
+local LESS_UNREAD = '\n		or (old.house and not new.house) or (mine ~= "cover" and (old.cover or 0) > (new.cover or 0))'
 
 -- what a place's page showed is kept as it is drawn
 local SHOWN = {
@@ -92,6 +97,39 @@ return {
 				"	elseif price then r.price = price end"),
 			swap(RIDES, "price and booking.maxCopper and price > booking.maxCopper then", "price and booking.maxCopper and price > 200000 then"),
 		} },
+
+	-- a click for what nobody can have read, or picked
+	{ name = "another town or driver on the button is the player's own pick, whoever changed it", proves = list(each("moved-double moved-held", "after stuck drawn")),
+		edits = { swap(SECURE, ANOTHER, "	if another(old, new) then return old == BLANK end\n") } },
+	{ name = "a button that asked nobody and asks now counts at once", proves = list(each("came-page came-place came-home", "after stuck drawn")
+			.. each("first-page first-place first-home", "after drawn")),
+		edits = { swap(SECURE, ANOTHER, "	if old == BLANK then return false end\n" .. ANOTHER) } },
+	{ name = "nobody says that Summon me is off while its words are others", proves = list(each("first-home", "after drawn")),
+		edits = { swap(CONFIRM, '		UI.Slot("request", go, nil)', "") } },
+	{ name = "on the house or a raincheck may go without being read", proves = list(each("unread-page-house unread-page-cover", "after stuck drawn")),
+		edits = { swap(SECURE, LESS_UNREAD, "") } },
+	{ name = "the same driver may be elsewhere without being read", proves = list(each("unread-page-place", "after stuck drawn")),
+		edits = { swap(SECURE, PLACE_UNREAD, "(new.price or 0) > (old.price or 0)") } },
+	{ name = "in the unread half second the new offer's drivers are asked", proves = list(each("dearer-place dearer-home", "after stuck drawn")),
+		edits = { swap(SECURE, WAS_ASKED, "		ok, why = UI.StillTrue(rec.name, rec.was, true)") } },
+	{ name = "between the whisper and the request the button forgets what it showed before", proves = list(each("dearer-place dearer-home", "after")),
+		edits = { swap(SECURE, ', offer = o, was = rec.was, wasUntil = rec.wasUntil, limit = limit }', ", offer = o, limit = limit }") } },
+	{ name = "the page says a raincheck that is switched off", proves = list(each("raincheck-off", "after stuck drawn")),
+		edits = { swap(CONFIRM, "cover = useRc and cover or nil }", "cover = cover }") } },
+	{ name = "a raincheck that the player switched off has to be read", proves = list(each("raincheck-switch", "after stuck drawn")),
+		edits = { swap(CONFIRM, '		UI.Picked("request", "cover")', "") } },
+	{ name = "a driver the player picked has to be read", proves = list(each("pick-page", "after stuck drawn")),
+		edits = { swap(CONFIRM, '		UI.Picked("request") --', "		--") } },
+	{ name = "a town the player tapped has to be read", proves = list(each("pick-home", "after stuck drawn")),
+		edits = { swap(CONFIRM, ' UI.Picked("request"); UI.Refresh(true) end', " UI.Refresh(true) end") } },
+	{ name = "the town tapped loses its tile with its driver (2.9.5)", proves = { "moved-tapped-home" },
+		edits = { swap(CONFIRM, "	if not kept then picks[3] = nil addPlace(tapped) end", "") } },
+	{ name = "the second half of a double-click is a click like any other (2.9.5)", proves = list(each("double-page double-place", "after stuck drawn")),
+		edits = { swap(SECURE, "local TWICE, NEAR = 0.6, 12", "local TWICE, NEAR = 0, 12") } },
+	{ name = "a stuck Request says that nothing can be asked in combat, though it has just asked", proves = { "double-home-stuck" },
+		edits = { swap(SECURE, "rideActive() and BLOCK_TEXT.active or W.L[\"Can't request in combat\"]", "W.L[\"Can't request in combat\"]") } },
+	{ name = "a stuck Request waits for a drag that never ended (2.9.5)", proves = list("drag-page drag-place drag-home"),
+		edits = { swap(SECURE, '(ui.settingsOpen or name == "request" and ui.closing)', '(ui.settingsOpen or name == "request" and (ui.closing or ui.moving))') } },
 
 	-- the player picks another offer
 	{ name = "the invisible Request stays with the first offer it was used for", proves = list(each("switch-page switch-place switch-home", "after")),
@@ -220,9 +258,10 @@ return {
 		edits = { swap("UI/Share.lua", 'st == "combat" and W.L["Share after combat"] or e.label', "e.label"),
 			swap("UI/Share.lua", 'if inCombat() then return UI.Toast(W.L["Share after combat"], "warn") end', "if inCombat() then return end") } },
 	{ name = "a stuck button doesn't ask what lies over the page (2.9.5)", proves = list("sheet-page sheet-place sheet-cancel edge-cancel-stuck"),
-		edits = { swap(SECURE, COVER_ASKED, "	if not button then") } },
+		edits = { swap(SECURE, COVER_ASKED, "	local over = nil\n") } },
 	{ name = "the invisible Share goes for the first pill, also under a sheet", proves = { "sheet-share" },
-		edits = { swap("UI/Share.lua", 'state(e) == "ok" and not UI.Covered(e.pill) then', 'state(e) == "ok" then') } },
+		edits = { swap("UI/Share.lua", "if p:IsVisible() and fits(e) and not UI.Covered(p) then", "if p:IsVisible() and fits(e) then"),
+			swap("UI/Share.lua", "return under or wanted or first", "return first") } },
 	{ name = "the big button keeps its place under a sheet or a card", proves = list(each("big-sheet big-card", "calm fight")),
 		edits = { swap("UI/Driver/Console.lua", 'if type(U.Covered) == "function" and U.Covered(ui.console.slot) then return nil end', "") } },
 

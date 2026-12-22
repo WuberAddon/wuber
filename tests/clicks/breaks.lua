@@ -11,7 +11,7 @@ local NO_COVER = swap(SECURE, "	if target and coverOver(target, nil, nil, said) 
 local NO_LIST = swap(SECURE, "local function listMoves(list)\n	if inCombat() then return end", "local function listMoves(list)\n	if true then return end")
 local NO_LOOK = swap(SECURE, "	if leftBehind(b, pill) then", "	if false then")
 local NOT_CUT = swap(SECURE, '	if b.slot ~= "request" and b.slot ~= "cancel" then sl, sb, sr, st = seenEdges(pill) end\n', "")
-local NO_COVER_SHARE = swap("UI/Share.lua", ' and state(e) == "ok" and not UI.Covered(e.pill)', ' and state(e) == "ok"')
+local NO_COVER_SHARE = swap("UI/Share.lua", "if p:IsVisible() and fits(e) and not UI.Covered(p) then", "if p:IsVisible() and fits(e) then")
 local NO_COVER_BIG = swap(CONSOLE, '	if type(U.Covered) == "function" and U.Covered(ui.console.slot) then return nil end', "")
 
 local out = {
@@ -44,7 +44,7 @@ local out = {
 		says = "a click on the card posted an advert", edits = { NO_COVER } },
 	{ name = "a button left up in a fight does not ask what lies over the one under the mouse", file = "sheets_fight",
 		tests = { "sheets: the lock of a fight came first: a click on a sheet over Request", "sheets: the lock of a fight came first: a click on a sheet over Cancel" },
-		says = "a click on it did something", edits = { swap(SECURE, "	if not button or coverOver(button, x, y) then", "	if not button then") } },
+		says = "a click on it did something", edits = { swap(SECURE, "	local over = coverOver(button, x, y)\n", "	local over = nil\n") } },
 	{ name = "the big button stays docked when its slot goes away", file = "big_button", tests = { "big button: out of a fight, no map: in front" }, says = "the big button lies over the window",
 		edits = { swap(BUTTON, "	if not slot then placeFloating(b) end", "	if not slot and not was then placeFloating(b) end") } },
 	{ name = "in a fight the big button keeps its look and the window stays under it", file = "big_button_fight",

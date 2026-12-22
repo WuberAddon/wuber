@@ -10,6 +10,8 @@
 --   overlay        the global name of the invisible button that lies on it out of a fight
 --   words(S)       the text that says what the click costs (on the button, or on the driver's card)
 --   other(S)       takes the player from T.ANITA's offer (or place) to T.BOB's, as a player would
+--   tap(S, place)  the player taps a place on a page that has places to tap (nil: it has none)
+--   raincheck(S)   the player clicks the page's raincheck switch (nil: it has none)
 -- S is the scene C.scene makes: S.w the world, S.r the rider, S.a and S.b two drivers, S.toasts what the rider was told.
 -- To check a new screen: add it to screens.lua and call the contract with it in the test file that has the old one.
 return function(T, A)
@@ -341,10 +343,11 @@ return function(T, A)
 		T.clean(w)
 	end
 
-	-- The price goes up, the page is drawn again, and the click comes 50 ms later: nobody can have read the new price, so it asks for
-	-- nothing and says so. A second later the same click books at the price the page says.
-	function C.unread(screen, way)
-		local ch = C.CHANGES[screen.kind].price
+	-- The offer gets worse, the page is drawn again, and the click comes 50 ms later: nobody can have read the new one, so it asks for
+	-- nothing and says so. A second later the same click books what the page says. what: "price" (default), "place", or one of C.LESS.
+	function C.unread(screen, way, what)
+		what = what or "price"
+		local ch = C.CHANGES[screen.kind][what] or C.LESS[what]
 		local S = C.scene(ch.scene)
 		local w, r = S.w, S.r
 		local button = C.open(S, screen)
@@ -352,14 +355,81 @@ return function(T, A)
 		w:advance(0.5)
 		C.undrawn(S, ch.make, ch.known)
 		r.W.UI.RefreshNow()
-		ok(C.says(r, screen.words(S), C.HIKED), "control: the page shows the new price")
+		local price, place = what == "price" and C.HIKED or C.SHOWN, what == "place" and C.ELSEWHERE or C.PLACE
+		ok(C.says(r, screen.words(S), price) or C.seesPrice(r, price), "control: the page shows the fare now")
+		ok(C.sees(r, place) and not (ch.words and C.sees(r, ch.words)), "control: the page is drawn again")
 		w:advance(0.05)
 		C.mark(S)
 		local told = #S.toasts
 		r:clickOn(button)
 		w:advance(0.05)
 		local sent = C.sent(S)
-		A.promise(#sent.asks == 0 and #sent.whispers == 0, "a click 50 ms after a price went up asks nobody")
+		A.promise(#sent.asks == 0 and #sent.whispers == 0, "a click 50 ms after an offer got worse asks nobody")
+		A.promise(#S.toasts > told, "a click that asks for nothing says so")
+		w:advance(1)
+		C.mark(S)
+		r:clickOn(button)
+		w:advance(0.3)
+		C.oneRequest(S, C.sent(S), way, { to = T.ANITA, place = place, price = price }, "a click a second later")
+		T.clean(w)
+	end
+
+	-- "Up to 51s". A favourite at 8g opens, who would be first in line; the page is drawn again ("up to 8g") and the click comes 50 ms
+	-- later. The one at 51s is asked and whispered, and after her no nobody dearer is.
+	function C.dearerOpened(screen, way)
+		local S = C.scene({ second = { price = C.HIKED, state = "busy" } })
+		local w, r = S.w, S.r
+		r.W.ToggleFav(S.bkey)
+		local button = C.open(S, screen)
+		ok(C.says(r, screen.words(S), C.SHOWN), "control: the button said 51s")
+		if way == "stuck" then C.fightStuck(S) elseif way == "drawn" then C.fight(S) end
+		w:advance(0.5)
+		C.undrawn(S, function() S.b.offer.state = "open" end, function()
+			local b = r.W.drivers[S.bkey]
+			return b and b.state == "open"
+		end)
+		eq(r.W.Booking.Plan(C.PLACE, 100000).drivers[1].key, S.bkey, "control: the favourite is first in line now")
+		r.W.UI.RefreshNow()
+		ok(C.says(r, screen.words(S), C.HIKED), "control: the button says up to 8g")
+		w:advance(0.05)
+		C.mark(S)
+		r:clickOn(button)
+		w:advance(0.3)
+		C.oneRequest(S, C.sent(S), way, { to = T.ANITA, place = C.PLACE, price = C.SHOWN }, "a click 50 ms after the dearer one came")
+		C.declineNow(S, T.ANITA)
+		w:advance(2)
+		for _, x in ipairs(C.sent(S).asks) do
+			A.promise(x.price <= C.SHOWN, "nobody dearer is asked after her no (asked " .. x.to .. " at " .. r.W.Money(x.price) .. ")")
+		end
+		T.clean(w)
+	end
+
+	-- The button is on the page the whole time and asks nobody ("That driver has paused for now", "Tell me when a driver opens"). An
+	-- offer comes to it, at 8g, and the click meant for the old words comes 50 ms later: nobody is asked. A second later it books.
+	function C.cameOn(screen, way)
+		local S = C.scene({})
+		local w, r = S.w, S.r
+		local button = C.open(S, screen)
+		if screen.tap then screen.tap(S, C.PLACE) end
+		if way == "stuck" then C.fightStuck(S) elseif way == "drawn" then C.fight(S) end
+		w:advance(0.5)
+		S.a.offer.state = "paused"
+		C.waitFor(S, "her pause", function() return r.W.drivers[S.akey].state == "paused" end)
+		w:advance(5)
+		ok(H.visible(button) and r.W.UI.SlotButtons().request == nil, "control: the button is there and asks nobody")
+		C.undrawn(S, function() S.a.offer.state, S.a.offer.price = "open", C.HIKED end, function()
+			local d = r.W.drivers[S.akey]
+			return d.state == "open" and d.price == C.HIKED
+		end)
+		r.W.UI.RefreshNow()
+		ok(C.says(r, screen.words(S), C.HIKED), "control: the same button asks at 8g now")
+		w:advance(0.05)
+		C.mark(S)
+		local told = #S.toasts
+		r:clickOn(button)
+		w:advance(0.05)
+		local sent = C.sent(S)
+		A.promise(#sent.asks == 0 and #sent.whispers == 0, "a click 50 ms after the offer came asks nobody")
 		A.promise(#S.toasts > told, "a click that asks for nothing says so")
 		w:advance(1)
 		local words = screen.words(S)
@@ -367,6 +437,190 @@ return function(T, A)
 		r:clickOn(button)
 		w:advance(0.3)
 		C.oneRequest(S, C.sent(S), way, { to = T.ANITA, place = C.PLACE, price = C.HIKED, words = words }, "a click a second later")
+		T.clean(w)
+	end
+
+	-- The same from the start: the page opens on a driver who can't take anybody (or a town without one), so its button never had an offer.
+	function C.firstOffer(screen, way)
+		local town = screen.tap and "Undercity" or C.PLACE -- (one of the towns "Where to?" shows without a driver too)
+		local S = C.scene({ spot = town })
+		local w, r = S.w, S.r
+		S.a.offer.state = "paused"
+		C.waitFor(S, "her pause", function() return r.W.drivers[S.akey].state == "paused" end)
+		local button = C.open(S, screen)
+		if screen.tap then screen.tap(S, town) end
+		if way == "drawn" then C.fight(S) end
+		w:advance(3)
+		ok(H.visible(button) and r.W.UI.SlotButtons().request == nil, "control: the button is there and asks nobody")
+		C.undrawn(S, function() S.a.offer.state = "open" end, function() return r.W.drivers[S.akey].state == "open" end)
+		r.W.UI.RefreshNow()
+		ok(C.says(r, screen.words(S), C.SHOWN), "control: it asks now")
+		w:advance(0.05)
+		C.mark(S)
+		r:clickOn(button)
+		w:advance(0.05)
+		local sent = C.sent(S)
+		A.promise(#sent.asks == 0 and #sent.whispers == 0, "a click 50 ms after the first offer came asks nobody")
+		w:advance(1)
+		C.mark(S)
+		r:clickOn(button)
+		w:advance(0.3)
+		C.oneRequest(S, C.sent(S), way, { to = T.ANITA, place = town, price = C.SHOWN }, "a click a second later")
+		T.clean(w)
+	end
+
+	-- "Where to?" goes on to another town by itself when the place it shows has no driver left. how: "double" the first click comes
+	-- just before the page is drawn again and is refused, the second half of the double-click lands on the other town; "held" the mouse
+	-- button goes down on the first town and comes up on the other one. Neither asks for the other town.
+	function C.movedOn(screen, way, how)
+		local S = C.scene({ second = { price = C.HIKED, spot = C.ELSEWHERE } })
+		local w, r = S.w, S.r
+		local button = C.open(S, screen)
+		ok(C.says(r, screen.words(S), C.SHOWN), "control: the button says 51s")
+		if way == "stuck" then C.fightStuck(S) elseif way == "drawn" then C.fight(S) end
+		w:advance(0.5)
+		C.undrawn(S, function() S.a.offer.state = "busy" end, function() return r.W.drivers[S.akey].state == "busy" end)
+		local at = H.rect(button)
+		local x, y = at.l + at.w / 2, at.b + at.h / 2
+		C.mark(S)
+		local told = #S.toasts
+		if how == "held" then
+			r:hold(x, y, 0.3)
+			w:advance(0.05)
+		else
+			r:hold(x, y, 0.05)
+			w:advance(0.15)
+			r:hold(x, y, 0.05)
+			w:advance(0.05)
+		end
+		ok(C.says(r, screen.words(S), C.HIKED), "control: the page went on to the other town")
+		local sent = C.sent(S)
+		A.promise(#sent.asks == 0 and #sent.whispers == 0, "a click meant for one town never asks for another")
+		A.promise(#S.toasts > told, "a click that asks for nothing says so")
+		w:advance(1)
+		C.mark(S)
+		r:clickOn(button)
+		w:advance(0.3)
+		C.oneRequest(S, C.sent(S), way, { to = T.BOB, place = C.ELSEWHERE, price = C.HIKED }, "a click a second later")
+		T.clean(w)
+	end
+
+	-- The player tapped a town. Its driver goes: the page stays with that town, asks nobody, and books it again when she is back.
+	function C.staysWithTap(screen)
+		local S = C.scene({ second = { price = C.HIKED, spot = C.ELSEWHERE } })
+		local w, r = S.w, S.r
+		local button = C.open(S, screen)
+		screen.other(S)
+		w:advance(0.3)
+		screen.tap(S, C.PLACE)
+		w:advance(0.05)
+		C.mark(S)
+		local before = screen.words(S)
+		ok(C.says(r, before, C.SHOWN), "control: the town tapped is on the button")
+		S.a.offer.state = "busy"
+		C.waitFor(S, "that she is busy", function() return r.W.drivers[S.akey].state == "busy" end)
+		w:advance(5)
+		A.promise(C.sees(r, C.PLACE) and not r.W.UI.SlotButtons().request, "the page stays with the town the player tapped, and asks nobody")
+		r:clickOn(button)
+		w:advance(0.5)
+		A.promise(#C.sent(S).asks == 0, "a click there asks for no other town")
+		S.a.offer.state = "open"
+		C.waitFor(S, "that she is open", function() return r.W.drivers[S.akey].state == "open" end)
+		w:advance(2)
+		C.mark(S)
+		r:clickOn(button)
+		w:advance(0.3)
+		C.oneRequest(S, C.sent(S), "after", { to = T.ANITA, place = C.PLACE, price = C.SHOWN }, "when she is back one click")
+		T.clean(w)
+	end
+
+	-- The player's own pick on a page that is up counts from the first click: another driver, another town. (open: the page of T.ANITA's)
+	function C.pickCounts(screen, way)
+		local S = C.scene({ second = { price = 5200, spot = C.ELSEWHERE } })
+		local w, r = S.w, S.r
+		C.open(S, screen)
+		if way == "stuck" then C.fightStuck(S) elseif way == "drawn" then C.fight(S) end
+		w:advance(0.5)
+		screen.other(S)
+		w:advance(0.1)
+		local button = screen.button(S)
+		ok(C.says(r, screen.words(S), 5200), "control: the page shows the other one")
+		C.mark(S)
+		r:clickOn(button)
+		w:advance(0.3)
+		C.oneRequest(S, C.sent(S), way, { to = T.BOB, place = C.ELSEWHERE, price = 5200 }, "a click a tenth of a second after the player's own pick")
+		T.clean(w)
+	end
+
+	-- A raincheck, and the player does not want to use it: switched off before the page opened ("off"), or on the page a fifth of a
+	-- second before the click ("switch"). One click asks at the fare.
+	function C.raincheckOff(screen, way, how)
+		local S = C.scene({ cover = 5100 })
+		local w, r = S.w, S.r
+		local RC = r.W.Raincheck
+		if how == "off" then RC.Use(false) end
+		local button = C.open(S, screen)
+		if way == "stuck" then C.fightStuck(S) elseif way == "drawn" then C.fight(S) end
+		w:advance(0.5)
+		if how == "switch" then
+			ok(C.sees(r, C.LESS.cover.words), "control: the page says it is used")
+			screen.raincheck(S)
+			w:advance(0.2)
+		end
+		ok(RC.Using(S.akey) == false and not C.sees(r, C.LESS.cover.words), "control: it is off, and the page says so")
+		C.mark(S)
+		r:clickOn(button)
+		w:advance(0.3)
+		local sent = C.sent(S)
+		RC.Use(true)
+		C.oneRequest(S, sent, way, { to = T.ANITA, place = C.PLACE, price = C.SHOWN }, "one click without the raincheck")
+		T.clean(w)
+	end
+
+	-- A double-click on Request, the two halves 0.1 to 0.45 s apart: one request, and Cancel of the page that follows, drawn at the same
+	-- place, is not clicked by its second half. A click after that cancels.
+	function C.doubleClick(screen, way)
+		for _, gap in ipairs({ 0.1, 0.2, 0.3, 0.45 }) do
+			local S = C.scene({ second = C.rival(screen) })
+			local w, r = S.w, S.r
+			local button = C.open(S, screen)
+			if way == "stuck" then C.fightStuck(S) elseif way == "drawn" then C.fight(S) end
+			w:advance(0.5)
+			local at = H.rect(button)
+			local x, y = at.l + at.w / 2, at.b + at.h / 2
+			C.mark(S)
+			r:moveMouse(x, y)
+			r:clickAt(x, y)
+			w:advance(gap)
+			local told = #S.toasts
+			r:clickAt(x, y)
+			w:advance(0.2)
+			local sent = C.sent(S)
+			A.promise(#sent.asks == 1 and #sent.cancels == 0 and r.W.RideActive(), ("a double-click (%.2f s) asks once and cancels nothing"):format(gap))
+			A.promise(#sent.whispers == (way == "after" and 1 or 0), "one whisper out of a fight, none in one (" .. #sent.whispers .. ")")
+			for i = told + 1, #S.toasts do A.promise(not S.toasts[i]:find("Can't request", 1, true), "nothing untrue is said: " .. S.toasts[i]) end
+			w:advance(1)
+			C.mark(S)
+			r:clickOn(r.W.UI.state.screens.finding.cancel)
+			w:advance(0.3)
+			A.promise(not r.W.RideActive() and #C.sent(S).cancels == 1, "a click on Cancel a second later cancels")
+			T.clean(w)
+		end
+	end
+
+	-- A window drag made in the fight whose end the game never told: the stuck Request asks all the same.
+	function C.dragInFight(screen)
+		local S = C.scene({ second = C.rival(screen) })
+		local w, r = S.w, S.r
+		local button = C.open(S, screen)
+		C.fightStuck(S)
+		w:advance(0.5)
+		r.W.UI.state.moving = true
+		eq(r:topAt(button), r.env[screen.overlay], "control: the invisible button is stuck over the drawn one")
+		C.mark(S)
+		r:clickOn(button)
+		w:advance(0.3)
+		C.oneRequest(S, C.sent(S), "stuck", { to = T.ANITA, place = C.PLACE, price = C.SHOWN }, "one click")
 		T.clean(w)
 	end
 

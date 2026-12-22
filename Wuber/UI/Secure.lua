@@ -8,10 +8,10 @@
 --   (3.0.0) Slots: a page says which button it drew for an act that asks, spends, casts or posts, and what that button shows
 --   (UI.Slot). Every way in then goes by what was shown (UI.StillTrue): the whisper made before the click, the request sent after
 --   it, an invisible button stuck in a fight, and the drawn button itself. UI.Cover says what lies over the page.
--- API: UI.SyncSecure, UI.Slot, UI.StillTrue, UI.Cover, UI.Covered, UI.SlotButtons, UI.HoldSlots, UI.ReleaseSlots, UI.ArmPlaceRequest,
---   UI.RequestButtonState, UI.RequestButtonLine, UI.RequestMissed
+-- API: UI.SyncSecure, UI.Slot, UI.Picked, UI.StillTrue, UI.Cover, UI.Covered, UI.SlotButtons, UI.HoldSlots, UI.ReleaseSlots,
+--   UI.ArmPlaceRequest, UI.RequestButtonState, UI.RequestButtonLine, UI.RequestMissed
 -- Internals: BLOCK_TEXT, buildSecure, clickBlock, stuckClick, slotClick, doCancel, hideOverlays, requestBlock, requestMacro, settleLater,
---   ownScript, animHolds, mouseFoci, frameLabel, clickBlocker
+--   ownScript, mouseOn, standsOver, hookPillEnter, animHolds, mouseFoci, frameLabel, clickBlocker
 --   (an overlay whose pill moved looks again every 0.1 s for half a second, so it follows a rising sheet)
 -- Uses: UI.Kit
 -- Later: UI.Share (Target, Macro, Shared: the share pill under WuberShareButton), UI.Rider.HeardRows (UI.HeardBlock.Target, Key: the Whisper pill under WuberHeardButton), Net.Heard (W.Heard.Whisper, Whispered)
@@ -201,11 +201,13 @@ local function cancelMacro(rv)
 end
 
 -- Cancels the ride (C to the driver) or active booking; the secure overlay has already whispered if it could.
+local did -- (below: this click did the act of a slot)
 local function doCancel(whispered)
 	local rv = rideView()
 	local bs = bookingState()
 	if bs and bs.active then
 		call(W.Booking.Cancel)
+		did("cancel")
 		if rv then ui.dismissed[rv.id] = true end
 		call(W.ClearRide)
 		ui.manual = "home"
@@ -226,6 +228,7 @@ local function doCancel(whispered)
 		UI.Toast(W.L["Too late to cancel now"], "warn")
 		return
 	end
+	did("cancel")
 	ui.dismissed[rv.id] = true
 	call(W.ClearRide)
 	ui.manual = "home"
@@ -300,13 +303,19 @@ end
 -- its click here: a page never writes one. A slot lets go of a button that is not on the screen, and takes one that has no
 -- place yet. Slots: request { key, price, place, house, cover } (a driver) or { place, max } (a place); cancel, go, advert,
 -- eats, scroll {}; eatsTarget { key, name }; heard { key, name, place, price }; kick { key, name }. share: UI.Share.Register.
--- One record for each button: { button, name, offer = what it shows now or nil, why, was, wasUntil = what it showed before the
--- offer got worse and until when that still counts }.
+-- For half a second after the button of a slot that compares shows another offer or a worse one, nobody can have read it: a click
+-- asks nobody and says so. That holds for a button that showed no offer until now too: tell it off (shown nil) while its words are
+-- others. A page just opened counts from the first click, and so does what the player picked himself: the page says that (UI.Picked).
+-- One record for each button: { button, name, offer = what it shows now or nil, why, was, wasUntil = what the player still has in
+-- mind (BLANK: no offer) and until when that counts, cameAt, hidAt }.
 local SLOT_KEY = { request = "request", cancel = "cancel", go = "go", advert = "advert", eats = "eats", eatsTarget = "eatsTarget",
 	heard = "heard", scroll = "scrollHop", kick = "scrollKick", share = "share" } -- slot name -> its invisible button in secure
 local NAME = { scrollHop = "scroll", scrollKick = "kick" } -- and back, where they differ
 local UNREAD = 0.5 -- seconds in which nobody can have read a new offer
-local Slots = { recs = {}, last = {}, said = {}, covers = {}, holds = {}, lists = {}, inList = {}, dirty = false } -- last: slot name -> the record said last
+local OPENING = 0.1 -- a page that comes on the screen is put together in this time: what it showed in it nobody has seen
+local BLANK = {} -- what a button without an offer shows
+-- last: slot name -> the record said last; picked: slot name -> { at, what } (UI.Picked); did: the last act of a click (tooSoon)
+local Slots = { recs = {}, last = {}, said = {}, covers = {}, holds = {}, lists = {}, inList = {}, picked = {}, did = {}, dirty = false }
 
 -- a frame's edges on the screen in the game's own pixels: left, bottom, right, top; nil without a place
 local function edgesOf(f)
@@ -338,6 +347,14 @@ local function seenEdges(f)
 		under, up = up, type(up.GetParent) == "function" and up:GetParent() or nil
 	end
 	return l, b, r, t
+end
+
+-- is the mouse on the part of f that can be seen
+local function mouseOn(f)
+	local x, y = call(GetCursorPosition)
+	x, y = N(x), N(y)
+	local l, b, r, t = seenEdges(f)
+	return x ~= nil and y ~= nil and l ~= nil and x >= l and x <= r and y >= b and y <= t
 end
 
 -- (3.0.0) A list that scrolls takes its buttons along; the invisible one hangs on the screen. It is away from the first notch of the
@@ -387,31 +404,31 @@ local function standsOver(f, b)
 	return (N(call(f.GetFrameLevel, f)) or 0) > (N(call(b.GetFrameLevel, b)) or 0)
 end
 
--- What lies over a button now: a visible cover that touches it (or is under the mouse at x, y) and stands above it. A cover
--- never covers a button inside it. leaving false: a sheet on its way out no longer counts.
+-- What lies over a button now, or nil: a visible cover that touches it (or is under the mouse at x, y) and stands above it. A
+-- cover never covers a button inside it. leaving false: a sheet on its way out no longer counts.
 local function coverOver(button, x, y, leaving)
-	if next(Slots.covers) == nil then return false end
+	if next(Slots.covers) == nil then return nil end
 	local l, b, r, t = edgesOf(button)
-	if not l then return false end
+	if not l then return nil end
 	for f in pairs(Slots.covers) do
 		if f:IsVisible() == true and not (leaving == false and f.open == false) and not isDescendant(button, f) and standsOver(f, button) then
 			local fl, fb, fr, ft = edgesOf(f)
 			if fl then
 				if x then
-					if x >= fl and x <= fr and y >= fb and y <= ft then return true end
+					if x >= fl and x <= fr and y >= fb and y <= ft then return f end
 				elseif fl < r - 0.5 and fr > l + 0.5 and fb < t - 0.5 and ft > b + 0.5 then
-					return true
+					return f
 				end
 			end
 		end
 	end
-	return false
+	return nil
 end
 
 -- UI.Covered(button) -> true | false: something that UI.Cover was told of lies over this button now.
 function UI.Covered(button)
 	if type(button) ~= "table" or type(button.IsVisible) ~= "function" or button:IsVisible() ~= true then return false end
-	return coverOver(button)
+	return coverOver(button) ~= nil
 end
 
 local function samePlayer(a, b)
@@ -510,12 +527,20 @@ function UI.StillTrue(name, shown, reached)
 	return COMPARE[name](shown)
 end
 
--- The question for one button's record: what it shows now, and for half a second after that got worse also what it showed
--- before, because nobody can have read the new words yet.
+-- Is `new` for another driver, seller, player or place than `old`? (BLANK: there was no offer.)
+local function another(old, new)
+	if old == BLANK then return true end
+	if old.key or new.key then return not samePlayer(old.key, new.key) end
+	return old.place ~= new.place and not samePlace(old.place, new.place)
+end
+
+-- The question for one button's record: what it shows now, and for half a second after that changed for the worse also what it
+-- showed before, because nobody can have read the new words yet. What was for somebody or somewhere else can't be asked for now.
 local function stillTrue(rec)
 	local ok, why, d, limit = UI.StillTrue(rec.name, rec.offer, true)
 	if not ok then return false, why end
 	if rec.was and now() < rec.wasUntil then
+		if another(rec.was, rec.offer) then return false, "driver" end
 		ok, why, d, limit = UI.StillTrue(rec.name, rec.was, true)
 		if not ok then return false, why end
 	end
@@ -544,18 +569,43 @@ local function sameOffer(a, b)
 	return true
 end
 
--- Did the shown offer get worse for the player, for the same driver, seller or place? Another one is the player's own pick;
--- under Remove from group and Target it is another player under the same button.
-local function worse(name, old, new)
-	if name == "kick" or name == "eatsTarget" then return not samePlayer(old.key, new.key) end
-	if name ~= "request" and name ~= "heard" then return false end
-	if old.key or new.key then
-		if not samePlayer(old.key, new.key) then return false end
-		return (old.place ~= new.place and not samePlace(old.place, new.place)) or (new.price or 0) > (old.price or 0)
-			or (old.house and not new.house) or (old.cover or 0) > (new.cover or 0)
+-- Must the player read `new` first, when `old` is what he has in mind? Always when it is for somebody or somewhere else, and when it
+-- costs more or goes elsewhere for the same one. mine: what he picked himself (UI.Picked): true or "cover".
+local function unread(name, old, new, mine)
+	if another(old, new) then return mine ~= true end
+	if name == "kick" or name == "eatsTarget" then return false end
+	if not new.key then return (new.max or placeMaxCopper()) > (old.max or placeMaxCopper()) end
+	return (old.place ~= new.place and not samePlace(old.place, new.place)) or (new.price or 0) > (old.price or 0)
+		or (old.house and not new.house) or (mine ~= "cover" and (old.cover or 0) > (new.cover or 0))
+end
+
+-- `old` counts until the new words can have been read. The time runs from the first frame that has them on the screen, so a game that
+-- stands still right after the redraw gives no click away. (No frame at all: three seconds, never a button that is off for good.)
+local function toRead(rec, old, t)
+	local wait = {}
+	rec.was, rec.wasUntil, rec.wait = old, t + 3, wait
+	W.After(0, function()
+		if rec.wait == wait then rec.wasUntil, rec.wait = now() + UNREAD, nil end
+	end)
+end
+
+-- UI.Picked(name, what): the player has just picked himself what the button of this slot shows next: a driver's row, a place's tile.
+-- Its next redraw counts from the first click. what "cover": he switched the raincheck, and only that is his. A page that does not
+-- say it loses nothing but the clicks of half a second.
+function UI.Picked(name, what)
+	if not COMPARE[name] then
+		W.Error("UI.Picked", "no such slot: " .. tostring(name))
+		return false
 	end
-	if old.place ~= new.place and not samePlace(old.place, new.place) then return false end
-	return (new.max or placeMaxCopper()) > (old.max or placeMaxCopper())
+	Slots.picked[name] = { at = now(), what = what == nil and true or what }
+	return true
+end
+-- the pick that a redraw of this button answers; it is used up by it, whatever the redraw brought
+local function takePick(name, button)
+	local pick = Slots.picked[name]
+	if not pick or button:IsVisible() ~= true then return nil end
+	Slots.picked[name] = nil
+	return now() - pick.at < UNREAD and pick.what or nil
 end
 
 -- something about the slots changed: the invisible buttons are laid again in the next frame, and looked at for half a second
@@ -579,7 +629,7 @@ local function hookSlot(rec)
 	if type(b.HookScript) ~= "function" then return end
 	b:HookScript("OnShow", function()
 		-- back on the screen: a page just opened, so its first click counts. Hidden and shown in one redraw is no opening.
-		if rec.hidAt ~= now() then rec.cameAt, rec.was, rec.left = now(), nil, nil end
+		if rec.hidAt ~= now() then rec.cameAt, rec.was, rec.wait = now(), nil, nil end
 		W.Safe("slot", layAgain)
 	end)
 	b:HookScript("OnHide", function()
@@ -612,30 +662,31 @@ function UI.Slot(name, button, shown, why)
 	end
 	local rec = Slots.recs[button]
 	if not rec then
-		rec = { button = button, name = name, serial = 0 }
+		rec = { button = button, name = name, serial = 0, cameAt = now() }
 		Slots.recs[button] = rec
 		hookSlot(rec)
 	elseif rec.name ~= name then
 		if not offer then return false, why or "off" end -- (another slot has this button now)
-		rec.name, rec.offer, rec.was, rec.left = name, nil, nil, nil
+		rec.name, rec.offer, rec.was, rec.wait = name, nil, nil, nil
 	end
 	if offer then Slots.said[name] = true end
-	local t = now()
+	local t, mine = now(), takePick(name, button)
 	if not sameOffer(rec.offer, offer) then
 		local held = rec.was and t < rec.wasUntil and rec.was or nil
-		if offer then
-			local old = held or rec.offer or (rec.left and t < rec.leftUntil and rec.left) or nil
-			-- (a button that was not on the screen, or only came in this frame, showed nobody the old offer)
-			local seen = rec.cameAt ~= t and (button:IsVisible() == true or rec.hidAt == t)
-			if old and seen and worse(name, old, offer) then
-				rec.was, rec.wasUntil = old, t + UNREAD
-			else
-				rec.was = nil
-			end
-			rec.left = nil
-		else
+		local old = held or rec.offer or BLANK
+		-- (a button that was not on the screen, or has only just come, showed nobody the old offer)
+		local seen = t - rec.cameAt >= OPENING and (button:IsVisible() == true or rec.hidAt == t)
+		if not seen or not COMPARE[name] then
+			rec.was, rec.wait = nil, nil
+		elseif not offer then
 			-- off for this redraw: what it showed is remembered as long as nobody can have read what comes next
-			rec.left, rec.leftUntil, rec.was = held or rec.offer, t + UNREAD, nil
+			rec.was, rec.wasUntil, rec.wait = old, t + UNREAD, nil
+		elseif not unread(name, old, offer, mine) then
+			rec.was, rec.wait = nil, nil
+		elseif held and rec.offer and not unread(name, rec.offer, offer, mine) then
+			rec.was = old -- (better than what came a moment ago, not than before that: the time goes on running)
+		else
+			toRead(rec, old, t)
 		end
 		rec.offer = offer
 		layAgain()
@@ -913,6 +964,40 @@ end
 -- (3.0.0) The clicks of a slot that no macro runs for: on the drawn button, and on an invisible one stuck in a fight
 ---------------------------------------------------------------------------
 
+-- The second half of a double-click does no other slot's act: the page changed under the mouse, so Request twice would ask and
+-- cancel at once, and Cancel twice would cancel and ask. All ways a click arrives go by it.
+local TWICE, NEAR = 0.6, 12 -- seconds, pixels
+local clickPoint -- (below)
+local function clickedAt()
+	local b = Slots.clicked
+	if not b then return nil end
+	local x, y = clickPoint(b)
+	if x then return x, y end
+	local l, bt, r, t = edgesOf(b)
+	if l then return (l + r) / 2, (bt + t) / 2 end
+	return nil
+end
+-- this click did the act of slot `name`
+function did(name)
+	local d = Slots.did
+	d.name, d.at, d.second = name, now(), nil
+	d.x, d.y = clickedAt()
+end
+-- is this click on `name` the second half of a double-click that did another slot's act?
+local function tooSoon(name)
+	local d = Slots.did
+	if not d.name or d.name == name or now() - d.at > TWICE then return false end
+	local x, y = clickedAt()
+	if x and d.x and (math.abs(x - d.x) > NEAR or math.abs(y - d.y) > NEAR) then return false end
+	d.second = name
+	return true
+end
+local function sayTwice()
+	local d = Slots.did
+	if d.name == "request" and d.second == "cancel" then return UI.Toast(W.L["Request sent. Click again to cancel."], "info") end
+	UI.Toast(d.name == "cancel" and W.L["Ride cancelled"] or W.L["One moment - click again"], "info")
+end
+
 -- lets go of what keeps the invisible buttons off (a drag the game never ended, the splash, an animation, a hold) and lays them
 local function heal()
 	local win = ui.win
@@ -936,6 +1021,9 @@ local function refuse(why, sending)
 	elseif why == "late" then
 		if UI.SyncSecure then UI.SyncSecure() end
 		return UI.Toast(W.L["One moment - click again"], "info")
+	elseif why == "twice" then
+		if UI.SyncSecure then UI.SyncSecure() end
+		return sayTwice()
 	end
 	UI.Toast(BLOCK_TEXT[why or ""] or sending and W.L["Couldn't send the request"] or W.L["Can't request right now"], "warn")
 	if (why == "price" or why == "place" or why == "driver") and UI.RefreshNow then UI.RefreshNow() end
@@ -944,8 +1032,10 @@ end
 
 -- the request itself, for what was shown: the driver by her key, or the place with the booking's limit. -> the ride, or nil and why
 local function sendRequest(o, limit)
-	if o.key then return call(W.RequestRide, o.key) end
-	return call(W.Booking.Start, o.place, limit)
+	local ride, why
+	if o.key then ride, why = call(W.RequestRide, o.key) else ride, why = call(W.Booking.Start, o.place, limit) end
+	if ride then did("request") end
+	return ride, why
 end
 
 -- Asks without the whisper: in a fight, and out of one when something lies over the button's edge.
@@ -966,6 +1056,7 @@ local function planner(which)
 end
 -- the advert buttons' own words and acts (UI.Driver, W.Eats); plan nil: no line went out with this click
 local function advertClicked(which, plan)
+	did(which)
 	local P = planner(which)
 	if type(P) == "table" and type(P.AdvertClicked) == "function" then call(P.AdvertClicked, which, plan) end
 end
@@ -1014,12 +1105,14 @@ function slotClick(rec)
 		if rec.why and rec.why ~= "off" then UI.Toast(BLOCK_TEXT[rec.why] or rec.why, "warn") end
 		return
 	end
+	Slots.clicked = rec.button
+	if tooSoon(rec.name) then return refuse("twice") end
 	if inCombat() then return (FIGHT[rec.name] or notNow)(rec) end
 	return (CALM[rec.name] or clickAgain)(rec)
 end
 
 -- where this click fell, in pixels; nil when the mouse is not on the button that got it (a click made by code)
-local function clickPoint(b)
+function clickPoint(b)
 	local x, y = call(GetCursorPosition)
 	x, y = N(x), N(y)
 	local l, bt, r, t = edgesOf(b)
@@ -1052,7 +1145,8 @@ local function drawnUnder(b)
 	local win = ui.win
 	eachDrawn(function(f, rec, name)
 		if type(f) ~= "table" or f == best.button or f:IsVisible() ~= true then return end
-		if isDescendant(f, win) and (ui.settingsOpen or name == "request" and (ui.closing or ui.moving)) then return end
+		-- (not ui.moving: who clicks here is not dragging the window, so a drag still going on is one whose end was lost)
+		if isDescendant(f, win) and (ui.settingsOpen or name == "request" and ui.closing) then return end
 		local l, bo, r, t = seenEdges(f)
 		if not l then return end
 		local area = (math.min(r, br) - math.max(l, bl)) * (math.min(t, bt) - math.max(bo, bb))
@@ -1073,15 +1167,17 @@ end
 -- A click on an invisible button that a fight left where it was (it can't be hidden or moved then). It belongs to the drawn slot
 -- button under the mouse now, whichever slot that is, and does that one's act in a fight. Never the act of the slot the invisible
 -- button used to belong to. Something that lies over the drawn button there takes the click.
--- The second half of a double-click does no other slot's act: the page changed under the mouse, so Request twice would book and
--- cancel at once, and Cancel twice would cancel and book.
-local TWICE = 0.6
 local function stuckClick(b)
 	local button, rec, name, x, y = drawnUnder(b)
-	if not button or coverOver(button, x, y) then
-		if b.slot == "request" then return UI.Toast(W.L["Can't request in combat"], "warn") end
+	if not button then
+		if b.slot == "request" then return UI.Toast(rideActive() and BLOCK_TEXT.active or W.L["Can't request in combat"], "warn") end
 		if b.slot ~= "cancel" and b.slot ~= "go" and b.slot ~= "advert" then (FIGHT[b.slot] or notNow)() end -- (words only)
 		return
+	end
+	local over = coverOver(button, x, y)
+	if over then
+		if over.open == false or over.leaving then return UI.Toast(W.L["One moment - click again"], "info") end -- (on its way out)
+		return UI.Toast(BLOCK_TEXT.under, "warn")
 	end
 	if rec and (button.inactive or not rec.offer) then -- (a button that is off: why, and no act)
 		local said = button.inactive and button.wuberOffer and button.wuberOffer.why or rec.why
@@ -1089,8 +1185,7 @@ local function stuckClick(b)
 		if not words then return notNow() end
 		return UI.Toast(words, "warn")
 	end
-	if b.didSlot and b.didSlot ~= name and now() - b.didAt <= TWICE then return UI.Toast(W.L["Can't request in combat"], "warn") end
-	b.didSlot, b.didAt = name, now()
+	if tooSoon(name) then return refuse("twice") end
 	return (FIGHT[name] or notNow)(rec)
 end
 
@@ -1114,9 +1209,21 @@ local function leftBehind(b, pill)
 	return not l or x < l - 1 or x > r + 1 or y < bt - 1 or y > t + 1
 end
 
+-- The button that the invisible button b lay on went away under the mouse. Nothing is done; when another slot's button is drawn there
+-- now, the player hears that the next click counts.
+local function pageMoved(b)
+	local button, _, name, x, y = drawnUnder(b)
+	if button and not coverOver(button, x, y) then return refuse(tooSoon(name) and "twice" or "late") end
+	UI.SyncSecure()
+end
+
 -- The same for the slots that a page may still arm the old way (go, advert, eats, eatsTarget, heard, kick, scroll): true or nil,
 -- and why is kept for the click's end.
 local function mayGo(b)
+	if tooSoon(b.slot) then
+		b.why = "twice"
+		return nil
+	end
 	local pill = overlayTarget(SLOT_KEY[b.slot])
 	if pill == nil then return nil end
 	if leftBehind(b, pill) then
@@ -1248,6 +1355,7 @@ local function fwdUp(self) forward(self, "OnMouseUp") end
 
 local function securePreClick(self, button, down)
 	if not down then W.Crumb("click " .. tostring(self._name)) end
+	Slots.clicked = self
 	local ok, err = pcall(self._pre, self, button, down)
 	if not ok then
 		self.armed = nil
@@ -1262,7 +1370,9 @@ local function securePostClick(self, _, down)
 	local fight = inCombat()
 	if not fight then self:SetAttribute("macrotext", "") end
 	local ok, err
+	Slots.clicked = self
 	if fight and not armed then ok, err = pcall(stuckClick, self) else ok, err = pcall(self._post, self, armed) end
+	if armed and self.slot ~= "request" and self.slot ~= "cancel" then did(self.slot) end -- (those two say it when it is done)
 	if not ok then W.Error("secure button", err) end
 end
 
@@ -1298,6 +1408,7 @@ local function buildSecure()
 		if down or inCombat() then return end
 		self:SetAttribute("macrotext", "")
 		local rec, why, d, limit = goAhead(self)
+		if tooSoon("request") then rec, why = nil, "twice" end
 		if not rec then
 			self.why = why
 			return
@@ -1328,7 +1439,7 @@ local function buildSecure()
 			UI.Refresh(true)
 		elseif self.why == "off" then
 			-- its button went away under the mouse: nothing is asked; the one that is drawn now works with the next click
-			if not activeRec("request") then return UI.SyncSecure() end
+			if not activeRec("request") then return pageMoved(self) end
 			UI.RequestMissed()
 			UI.Toast(W.L["One moment - click Request again"], "info")
 		else
@@ -1340,6 +1451,7 @@ local function buildSecure()
 		if down or inCombat() then return end
 		self:SetAttribute("macrotext", "")
 		local rec, why = goAhead(self)
+		if tooSoon("cancel") then rec, why = nil, "twice" end
 		if not rec then
 			self.why = why
 			return
@@ -1356,10 +1468,12 @@ local function buildSecure()
 		self:SetAttribute("macrotext", macro)
 		self.armed = "whisper"
 	end, function(self, armed)
+		if self.why == "twice" then return refuse("twice") end
 		if self.why == "off" then
 			-- the page changed under the mouse before this button moved along: another Cancel drawn there cancels, without the whisper
 			local button, rec, name, x, y = drawnUnder(self)
 			if name == "cancel" and rec and rec.offer and not coverOver(button, x, y) then return doCancel(false) end
+			return pageMoved(self)
 		end
 		if self.why then return UI.SyncSecure() end
 		doCancel(armed == "whisper")
@@ -1426,6 +1540,10 @@ local function buildSecure()
 		self:SetAttribute("macrotext", "")
 		local pill = overlayTarget("share")
 		local Sh = UI.Share
+		if tooSoon("share") then
+			self.why = "twice"
+			return
+		end
 		if not (pill and Sh) then return end
 		if coverOver(pill, clickPoint(self)) or leftBehind(self, pill) then
 			self.why = coverOver(pill, clickPoint(self)) and "covered" or "late"
@@ -1831,7 +1949,10 @@ Mod.buildSecure = buildSecure
 Mod.clickBlock = clickBlock
 Mod.doCancel = doCancel
 Mod.hideOverlays = hideOverlays
+Mod.hookPillEnter = hookPillEnter
+Mod.mouseOn = mouseOn
 Mod.ownScript = ownScript
+Mod.standsOver = standsOver
 Mod.placeBlock = placeBlock
 Mod.placeMaxCopper = placeMaxCopper
 Mod.placePlan = placePlan
