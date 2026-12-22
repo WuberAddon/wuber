@@ -15,6 +15,7 @@ Wuber is a World of Warcraft addon for WoW Forever (Interface 16001, Lua 5.1) th
 - Several contributors and tools may work here at the same time, each on their own branch. GitHub (issues and pull requests) is the only shared place; nobody waits for, starts, drives or reads another contributor's tool.
 - A finding from a reviewer or another tool becomes a bug only after a failing test proves it.
 - A pull request says what changed, the test that fails before and passes after, and anything not proven.
+- **Dependent work.** Build nothing on a draft pull request until that draft's own measurement is written in it. The session that opens a pull request keeps it until the hosted checks are green and its review is OK, fixing its own red checks and review points (at most two rounds). A new fix session is only for a builder that has ended, or for a round the maintainer adds.
 - Which findings start a fix round, and how many rounds: the workflow skill, section 4.
 
 ## Hard rules (never break these)
@@ -73,6 +74,7 @@ The heavy work runs on GitHub, not on your PC. This holds for every contributor 
 ## Releases
 - One branch per release, `release/<x.y.z>`, made from main. Every fix for it is its own commit there (no pull request per fix), checked with the light gate only.
 - When the branch is done: `bash tools/release.sh <x.y.z>` (PowerShell: `tools/release.ps1`). It commits the version first, pushes once, opens the release pull request, waits for the hosted checks on that commit (the proof), and only then builds the zip and texts from it. It stops on any failure, a review that says `Verdict: hold`, or an open pull request into the branch. `--local-wide` only when the maintainer asks or GitHub is down. It never merges, tags or releases.
+- **Preview yes first.** A release plan lists every change to looks or words and the steps that wait on it. Ask for the maintainer's yes before the first of those steps is built; until then build only what does not need it. Ask for the next release's preview while this one is in its release test.
 - Only after the maintainer's yes: `bash tools/release.sh <x.y.z> --ship` merges with a merge commit (never a bypass), checks that main has exactly the tested tree, tags it and builds the zip from it. Players never get a zip built from a commit that is not on main.
 - The other steps: `docs/RELEASING.md` and the workflow skill, section 6.
 
