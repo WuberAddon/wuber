@@ -1,5 +1,5 @@
 -- tests/v3_engine/has_wuber_mark_test.lua: the driver's book remembers that a rider runs Wuber (rec.wuber) when Wuber learns it,
--- not when the driver opens a menu or points at a row.
+-- not when the driver opens a menu or points at a row, and never for words that anybody can type.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
@@ -11,9 +11,9 @@ local function driverWorld()
 	T.settle(w)
 	T.goOnline(d)
 	local DR = d.W.Drive
-	-- no screen may ask: the mark has to come by itself
+	-- no screen may ask (a read with peek writes nothing): the mark has to come by itself
 	local real, asked = DR.GetAppState, 0
-	DR.GetAppState = function(...) asked = asked + 1 return real(...) end
+	DR.GetAppState = function(c, peek) if not peek then asked = asked + 1 end return real(c, peek) end
 	return w, d, DR, function() DR.GetAppState = real return asked end
 end
 
@@ -42,21 +42,72 @@ test("v3 engine: a note written after the message is marked at once", function()
 	T.clean(w)
 end)
 
-test("v3 engine: a rider in the queue with the Wuber request line is marked; one who only chats is not", function()
+test("v3 engine: a rider in the queue who booked with Wuber is marked when the ride moves on; one who only chats is not", function()
 	local w, d, DR, asked = driverWorld()
-	w:botWhisper(CAL, d, "WTB summon to Orgrimmar for 50s")
+	w:botWhisper(CAL, d, "need a summon")
 	w:botWhisper(DAN, d, "summon pls")
 	w:advance(2)
 	local cal, dan = DR.customers[d.W.Key(CAL)], DR.customers[d.W.Key(DAN)]
 	ok(cal and dan, "control: both are in the queue")
-	eq(DR.HasWuber(cal), "line", "control: known by the line alone") eq(DR.HasWuber(dan), nil, "control: nothing known")
-	eq(DR.BookEntry(CAL), nil, "no record was made for the mark")
 	DR.SetNote(CAL, "slow") DR.SetNote(DAN, "slow")
+	eq(DR.BookEntry(CAL).wuber, nil, "control: nothing known yet")
+	cal.rideId = "abcdef" -- (as Drive.Queue sets it when another window of the crew says which Wuber ride this is)
 	d.W.Fire("DRIVE_STATE", cal, cal.state) -- (the engine's own word that a ride moved on)
 	d.W.Fire("DRIVE_STATE", dan, dan.state)
 	ok(DR.BookEntry(CAL).wuber, "marked when the ride moves on")
 	eq(DR.BookEntry(DAN).wuber, nil, "Dan is not")
-	asked()
+	eq(asked(), 0, "no screen asked")
+	T.clean(w)
+end)
+
+-- The Wuber request line and the [Wuber] tag are only words: anybody can type them. They count while the row stands, but the book
+-- keeps no mark for them: it would take "Get Wuber" from that player for good and let whispers meant for Wuber users reach them.
+for _, said in ipairs({ "wtb summon to Ratchet for 5g pls", "summon pls, what is [Wuber]?" }) do
+	test("v3 engine: words alone leave no mark in the book, whoever looks: " .. said, function()
+		local w = T.newWorld()
+		local d = T.driver(w, T.ANITA)
+		T.settle(w)
+		T.goOnline(d)
+		local DR = d.W.Drive
+		DR.SetNote(CAL, "pays well")
+		DR.SetOpt("busyWhisper", "wuber")
+		w:botWhisper(CAL, d, said)
+		w:advance(2)
+		local cal = DR.customers[d.W.Key(CAL)]
+		ok(cal, "control: in the queue")
+		eq(DR.HasWuber(cal), "line", "the row alone says so")
+		eq(DR.GetAppState(cal), "app", "and as long as it stands the answers are what they were (the row's menu opens)")
+		d.W.Fire("DRIVE_STATE", cal, cal.state)
+		DR.SetNote(CAL, "pays very well")
+		eq(DR.BookEntry(CAL).wuber, nil, "no mark: not by the ride, the menu or the note")
+		DR.Remove(cal, "drop")
+		d = w:reload(d) or d
+		w:advance(3)
+		DR = d.W.Drive
+		w:botWhisper(CAL, d, "summon pls")
+		w:advance(2)
+		cal = DR.customers[d.W.Key(CAL)]
+		ok(cal, "control: in the queue again after the /reload")
+		eq(DR.HasWuber(cal), nil, "nothing says that he runs Wuber")
+		eq(DR.GetAppState(cal), "ok", "Get Wuber can be offered")
+		eq(DR.WhisperAllowed("busyWhisper", cal), false, "a whisper for Wuber users only stays away")
+		T.clean(w)
+	end)
+end
+
+test("v3 engine: a rider who typed the request line and runs Wuber all the same is marked", function()
+	local w, d, DR = driverWorld()
+	w:botWhisper(CAL, d, "WTB summon to Orgrimmar for 50s")
+	w:advance(2)
+	local cal = DR.customers[d.W.Key(CAL)]
+	eq(DR.HasWuber(cal), "line", "control: known by the line alone")
+	DR.SetNote(CAL, "slow")
+	eq(DR.BookEntry(CAL).wuber, nil, "not marked for it")
+	d.W.db.peers = d.W.db.peers or {}
+	d.W.db.peers[d.W.Key(CAL)] = { name = CAL, addr = CAL, at = d.env.time() } -- a saved Wuber contact
+	eq(DR.HasWuber(cal), "line", "control: the line is still named first")
+	d.W.Fire("DRIVE_STATE", cal, cal.state)
+	ok(DR.BookEntry(CAL).wuber, "marked for what is behind it")
 	T.clean(w)
 end)
 

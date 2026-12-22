@@ -69,7 +69,8 @@
 -- message from them this session, a saved Wuber contact (W.db.peers, W.db.seenDrivers), a rider who
 -- pinged or booked on the network, or a book record marked so (rec.wuber, set the first time one of
 -- the others said so while the rider has a record: it outlives a reload). (3.0) That is written when Wuber learns it
--- (noteWuber: an addon message from them, a ride of theirs moving on, a record made), not when a menu is opened.
+-- (noteWuber: an addon message from them, a ride of theirs moving on, a record made), not when a menu is opened; and never for the
+-- request line or a [Wuber] line alone: they are words that anybody can type, so they count while the row stands and no longer.
 
 local _, W = ...
 local Mod = W.Module("Drive.Book", {})
@@ -160,11 +161,14 @@ function DR.BookEntry(name)
 end
 
 -- c (a queue customer or a name) has a record and Wuber knows they run Wuber: the record remembers it past a /reload. This
--- window's own mark: no record is made for it and nothing is sent.
+-- window's own mark: no record is made for it and nothing is sent. What they typed ("line") is no proof: then only what is known
+-- of the name counts.
 local function noteWuber(c)
-	local rec = DR.BookEntry(type(c) == "table" and c.name or c)
+	local name = type(c) == "table" and c.name or c
+	local rec = DR.BookEntry(name)
 	if not rec or rec.wuber then return end
 	local why = DR.HasWuber(c)
+	if why == "line" then why = DR.HasWuber(name) end
 	if why and why ~= "crew" then rec.wuber = stamp() end
 end
 
@@ -972,15 +976,13 @@ end
 -- "ok" (may be asked), "queued" (the next click sends it), "sent" (today already), "app" (Wuber
 -- knows they run Wuber: DR.HasWuber), "crew", "off" (whispers are off), "raid", or "none".
 -- peek = true: the same answer, read only (painting a row or a pane writes nothing; without
--- it an "app" answer stamps the rider's book record, as before. (3.0) No screen has to ask for that: noteWuber).
+-- it an "app" answer stamps the rider's book record, by the same rule as everywhere: noteWuber. (3.0) No screen has to ask for that).
 function DR.GetAppState(c, peek)
 	if type(c) ~= "table" or not S(c.name) or S(c.helperOf) or c.iouOnly then return "none" end
 	local why = DR.HasWuber(c)
 	if why == "crew" then return "crew" end
 	if why then
-		-- their record (if they have one) remembers it past a reload; this window's own mark
-		local rec = not peek and DR.BookEntry(c.name) or nil
-		if rec and not rec.wuber then rec.wuber = stamp() end
+		if not peek then noteWuber(c) end
 		return "app"
 	end
 	if call("ModeNow") == "raid" then return "raid" end
