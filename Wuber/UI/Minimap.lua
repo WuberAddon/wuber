@@ -320,6 +320,73 @@ local function onDragUpdate(self)
 	end
 end
 
+-- Wuber's sign: a small portal in a lit rim (2.9.5's coin until the game was restarted: the new pictures are not there yet). It
+-- stands still, so it costs nothing, and turns while the mouse is on it or the button calls the player (turnFace).
+local function drawFace(b)
+	b.shadow = T.Circle(b, 38, { 0, 0, 0, 0.5 }, "BACKGROUND")
+	b.shadow:SetPoint("CENTER", b, "CENTER", 0, -1)
+	if T.HasArt() and type(W.FX) == "table" and type(W.FX.Portal) == "function" then
+		b.portal = W.FX.Portal(b, 28, { disc = true })
+	end
+	if b.portal then
+		b.face = T.Circle(b, 32, "accent", "ARTWORK")
+		b.portal:SetPoint("CENTER", b, "CENTER")
+		b.portal:Stop()
+	else
+		b.face = T.Tex(b, "minimap", "ARTWORK")
+		b.face:SetSize(30, 30)
+	end
+	b.face:SetPoint("CENTER", b, "CENTER")
+end
+local function turnFace(b)
+	if not b.portal then return end
+	local want = b.pulse.running and b.pulseColour or b.hover:IsShown() and "hover" or nil
+	if b.turns == want then return end
+	b.turns = want
+	local calls = want ~= "hover" and want or nil
+	b.face:SetVertexColor(T.RGB(calls or "accent"))
+	b.portal:Set({ colour = calls or false, hot = calls and 0.6 or false })
+	if want then b.portal:Play() else b.portal:Stop() end
+end
+
+-- a small light on a dark rim, so that it reads on any map: answers the light and its rim
+local RIM = { 0.04, 0.03, 0.09, 0.9 }
+local function light(b, size, colour, sub)
+	local rim = T.Circle(b.signs, size + 4, RIM, "BORDER", sub)
+	local dot = T.Circle(b.signs, size, colour, "ARTWORK", sub)
+	rim:SetPoint("CENTER", dot, "CENTER")
+	dot:Hide()
+	rim:Hide()
+	return dot, rim
+end
+-- what lies on the face: the ring under the mouse, the light at the upper right, the number at the lower right
+local function drawSigns(b)
+	b.signs = CreateFrame("Frame", nil, b)
+	b.signs:SetAllPoints(b)
+	b.signs:EnableMouse(false)
+	b.signs:SetFrameLevel(b:GetFrameLevel() + 4)
+	b.hover = T.Tex(b.signs, "ring", "BACKGROUND")
+	b.hover:SetSize(34, 34)
+	b.hover:SetPoint("CENTER", b, "CENTER")
+	b.hover:SetVertexColor(T.RGB("glow"))
+	b.hover:Hide()
+	b.badge, b.badgeRim = light(b, 9, "glow", 1)
+	b.badge:SetPoint("TOPRIGHT", b, "TOPRIGHT", 1, 1)
+	b.wantedDot, b.wantedRim = light(b, 9, "gold", 3)
+	b.wantedDot:SetPoint("TOPRIGHT", b, "TOPRIGHT", 1, 1)
+end
+local function drawCount(b, count)
+	if count > 0 and not b.countBg then
+		b.countBg, b.countRim = light(b, 15, "glow", 4)
+		b.countBg:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 3, -3)
+		b.count = T.Text(b.signs, "caption", "ink", "CENTER", "bold", "OVERLAY")
+		b.count:SetPoint("CENTER", b.countBg, "CENTER", 0, 0)
+	end
+	if not b.countBg then return end
+	for _, part in ipairs({ b.countBg, b.countRim, b.count }) do setShown(part, count > 0) end
+	if count > 0 then b.count:SetText(tostring(count)) end
+end
+
 local function buildMinimap()
 	if ui.minimap or type(Minimap) ~= "table" then return end
 	local b = CreateFrame("Button", "WuberMinimapButton", Minimap)
@@ -331,24 +398,9 @@ local function buildMinimap()
 	b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	b:RegisterForDrag("LeftButton")
 	ui.minimapButton = b
-	b.shadow = T.Circle(b, 36, { 0, 0, 0, 0.5 }, "BACKGROUND")
-	b.shadow:SetPoint("CENTER", b, "CENTER", 0, -1)
-	b.face = T.Tex(b, "minimap", "ARTWORK")
-	b.face:SetSize(30, 30)
-	b.face:SetPoint("CENTER", b, "CENTER")
-	b.hover = T.Tex(b, "ring", "OVERLAY")
-	b.hover:SetSize(32, 32)
-	b.hover:SetPoint("CENTER", b, "CENTER")
-	b.hover:SetVertexColor(T.RGB("glow"))
-	b.hover:Hide()
-	b.badge = T.Circle(b, 9, "glow", "OVERLAY")
-	b.badge:SetPoint("TOPRIGHT", b, "TOPRIGHT", 0, 0)
-	b.badge:Hide()
-	b.wantedDot = T.Circle(b, 9, "gold", "OVERLAY", 3)
-	b.wantedDot:SetPoint("TOPRIGHT", b, "TOPRIGHT", 0, 0)
-	setShown(b.wantedDot, false)
+	drawFace(b)
+	drawSigns(b)
 	b.pulse = A.Pulse(b, { size = 64, colour = "magenta", alpha = 0.8, period = 1.2, rings = 2, start = false })
-
 	safeScript(b, "OnClick", click)
 	safeScript(b, "OnDragStart", function(self)
 		self.dragging = true
@@ -361,10 +413,12 @@ local function buildMinimap()
 	end)
 	safeScript(b, "OnEnter", function(self)
 		self.hover:Show()
+		turnFace(self)
 		T.TipShow(self, "Wuber", tipLines(), "ANCHOR_LEFT") -- (design 4) Wuber's own tip card, beside the button
 	end)
 	safeScript(b, "OnLeave", function(self)
 		self.hover:Hide()
+		turnFace(self)
 		T.TipHide(self)
 	end)
 	hookDriveButton(placeAgain)
@@ -387,6 +441,7 @@ function UI.FlashMinimap(on, colour)
 	elseif b.pulse.running then
 		b.pulse:Stop()
 	end
+	turnFace(b)
 end
 
 local settlePending = false
@@ -411,18 +466,10 @@ local function refreshMinimap()
 	local d = data()
 	Mod.wantedNow = d.wanted -- UI.RefreshNow takes it for the Drive tab's mark, the same question a moment later
 	setShown(b.badge, d.open)
+	setShown(b.badgeRim, d.open)
 	setShown(b.wantedDot, d.wanted)
-	if d.count > 0 and not b.countBg then
-		b.countBg = T.Circle(b, 15, "glow", "ARTWORK", 2)
-		b.countBg:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 2, -2)
-		b.count = T.Text(b, "caption", "ink", "CENTER", "bold", "OVERLAY")
-		b.count:SetPoint("CENTER", b.countBg, "CENTER", 0, 0)
-	end
-	if b.countBg then
-		setShown(b.countBg, d.count > 0)
-		setShown(b.count, d.count > 0)
-		if d.count > 0 then b.count:SetText(tostring(d.count)) end
-	end
+	setShown(b.wantedRim, d.wanted)
+	drawCount(b, d.count)
 	UI.FlashMinimap(d.pulse ~= nil, d.pulse)
 end
 -- [end]
