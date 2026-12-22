@@ -133,7 +133,7 @@ test("cant_fly: UI.FlightPins marks only unreachable places with no flight", fun
 	eq(#pins, 3, "all three open drivers on the map get pins")
 	ok(#r:findText("^50s$") > 0, "reachable Orgrimmar keeps plain price tag 50s")
 	ok(#r:findText("^30s$") > 0, "CURRENT Thunder Bluff keeps plain price tag 30s")
-	ok(#r:findText("^1g · no flight$") > 0, "unreachable Gadgetzan shows no flight mark")
+	ok(#r:findText("1g.* · no flight") > 0, "unreachable Gadgetzan shows no flight mark")
 
 	local byNode = {}
 	for _, p in ipairs(pins) do byNode[p.node] = p end

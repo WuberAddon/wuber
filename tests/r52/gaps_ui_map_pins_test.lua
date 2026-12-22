@@ -53,8 +53,12 @@ end
 -- guard: coverage, fable-2411 draft adopted in r52
 test("ui.map.pins: contract (registered, deps, header, public names)", function()
 	local W, w, r, Mod = T.contract("UI.Map.Pins", "tests/ui/map/pins_test.lua", {
-		["Mod.AURA"] = "table",
-		["Mod.Aura"] = "function",
+		["Mod.Ring"] = "function",
+		["Mod.PriceTag"] = "function",
+		["Mod.Data"] = "function",
+		["Mod.Tip"] = "function",
+		["Mod.Acts"] = "table",
+		["Mod.Draw"] = "function",
 		["Mod.CanvasMetrics"] = "function",
 		["Mod.NewPin"] = "function",
 		["Mod.Paint"] = "function",
@@ -119,6 +123,7 @@ end)
 test("ui.map.pins: SetLevels stacks a pin's parts in order (aura under body under decorations under heart under tag)", function()
 	local w, r, W, Mod, parent = standalone()
 	local pin = Mod.NewPin(parent)
+	Mod.Paint(pin, entry(), true, 0, false) -- (chosen: only then it has a price tag)
 	Mod.SetLevels(pin, 100)
 	eq(pin:GetFrameLevel(), 100, "pin") -- Pins.lua SetLevels
 	eq(pin.aura:GetFrameLevel(), 100, "glow")
@@ -142,10 +147,12 @@ test("ui.map.pins: Paint shows an open driver's ring, not a busy or paused one's
 	Mod.Paint(pin, entry(), false, 0, false)
 	ok(pin.auraRing.frame:IsShown(), "open: the aura ring shows") -- Paint: state == "open"
 	ok(not pin.pulsing, "an ordinary open driver does not pulse")
-	ok(not pin.tag:IsShown() and not pin.halo:IsShown(), "no tag, no halo when not chosen")
+	ok(not (pin.tag and pin.tag:IsShown()) and not pin.halo:IsShown(), "no tag, no halo when not chosen")
 	ok(not pin.aura:IsShown(), "no glow at glow 0")
 	Mod.Paint(pin, entry({ state = "busy" }), false, 0.5, false)
 	ok(not pin.auraRing.frame:IsShown(), "busy: ring gone")
+	ok(not pin.aura:IsShown(), "and no glow: only a driver who is open glows")
+	Mod.Paint(pin, entry(), false, 0.5, false)
 	ok(pin.aura:IsShown(), "glow above 0 shows the glow")
 	Mod.Paint(pin, entry({ state = "paused" }), false, 0, false)
 	ok(not pin.auraRing.frame:IsShown(), "paused: ring gone")
@@ -156,7 +163,7 @@ test("ui.map.pins: Paint shows an open driver's ring, not a busy or paused one's
 	ok(pin.tag:IsShown(), "chosen: the price tag")
 	local price = W.Money(5000)
 	eq(pin.tagText:GetText(), price, "the tag says the fare")
-	near(pin.tag:GetWidth(), math.max(36, #price * 6 + 18), "tag width follows the text") -- Paint
+	ok(pin.tag:GetWidth() >= pin.tagText:GetStringWidth() + 16, "tag width follows the text") -- Paint
 	Mod.Paint(pin, entry({ state = "busy" }), true, 0, false)
 	ok(not pin.pulsing, "chosen but busy: no pulse (StopPulse)")
 	ok(pin.tag:IsShown(), "chosen but busy: still has its tag")
@@ -214,7 +221,7 @@ test("ui.map.pins: the aura ring falls back to the pin size, starts, stops, and 
 	local w, r, W, Mod, parent = standalone()
 	local PIN = W.Mod("UI.Map.Base").PIN
 	local host = r.env.CreateFrame("Frame", nil, parent)
-	local aura = Mod.Aura(host, 40)
+	local aura = Mod.Ring(host, 40)
 	eq(aura.size, 40, "the size asked for")
 	aura:SetSize(0)
 	eq(aura.size, PIN, "zero: the pin size") -- Pins.lua ApplyAuraSizes
@@ -231,10 +238,10 @@ test("ui.map.pins: the aura ring falls back to the pin size, starts, stops, and 
 	aura:Start()
 	host:Hide()
 	eq(aura.wantTurn, false, "the host hid: it stops") -- Aura: host HookScript OnHide
-	aura:SetGold(true)
+	aura:SetTone("gold")
 	eq(aura.gold, true, "gold")
-	aura:SetGold(nil)
-	eq(aura.gold, false, "back to the three colours")
+	aura:SetTone("open")
+	eq(aura.gold, false, "back to the theme's colour")
 	aura:Hide()
 	ok(not aura.frame:IsShown(), "hidden")
 	T.clean(w)

@@ -14,33 +14,49 @@ local Mod = W.Module("UI.Map.Route", { "UI.Map.Base", "UI.Map.Pins" })
 local BaseMod = W.Mod("UI.Map.Base")
 local PinsMod = W.Mod("UI.Map.Pins")
 local MapMod = W.Mod("UI.Map.Map")
-local Accent = BaseMod.Accent
 local Canvas = BaseMod.Canvas
 local DOT = BaseMod.DOT
 local Driver = BaseMod.Driver
 local FLOW = BaseMod.FLOW
 local GAP = BaseMod.GAP
-local MAGENTA = BaseMod.MAGENTA
 local MAX_DOTS = BaseMod.MAX_DOTS
 local MEDIA = BaseMod.MEDIA
 local MapShown = BaseMod.MapShown
 local MapXY = BaseMod.MapXY
 local NewFrame = BaseMod.NewFrame
+local OnMap = BaseMod.OnMap
 local OpenMapPos = BaseMod.OpenMapPos
+local Pic = BaseMod.Pic
 local ROUTE = BaseMod.ROUTE
 local ShownMapID = BaseMod.ShownMapID
 local Stitched = BaseMod.Stitched
-local VIOLET = BaseMod.VIOLET
 local World = BaseMod.World
 local call = BaseMod.call
 local CanvasMetrics = PinsMod.CanvasMetrics
 local M = W.Map
 
 ---------------------------------------------------------------------------
--- The route line: flowing violet dots from the rider to the destination
+-- The route line: dots that flow from the rider to the destination, in the look's colour for a way (map.route), each on a dark one, so
+-- that they read on snow and on night
 ---------------------------------------------------------------------------
 
--- a line on a host frame: a holder (with the target ring) and a flow frame (the dots) that
+local UNDER = 1.55       -- the dark dot under each one, that much wider
+-- the first dots fade in where they appear (after the snap back)
+local function DotAlpha(r, k) return (r.alpha or 1) * (k == 0 and 0.3 or k == 1 and 0.7 or 1) end
+local function PaintDot(r, dot)
+	local a = DotAlpha(r, dot.k)
+	dot:SetVertexColor(r.r, r.g, r.b, a)
+	dot.under:SetVertexColor(0, 0, 0, 0.5 * a)
+end
+-- the colour of the theme and the look in force (again after a change)
+local function PaintRoute(r)
+	r.r, r.g, r.b = OnMap(W.Theme.Look("map.route"))
+	r.glow:SetVertexColor(r.r, r.g, r.b, 0.75)
+	r.ring:SetVertexColor(r.r, r.g, r.b, 1)
+	for i = 1, r.shownDots or 0 do PaintDot(r, r.dots[i]) end
+end
+
+-- a line on a host frame: a holder (with the ring round the destination) and a flow frame (the dots) that
 -- one looping Translation slides by one gap toward the destination, then snaps back
 local function NewRoute(host)
 	local r = { dots = {}, host = host }
@@ -54,14 +70,13 @@ local function NewRoute(host)
 	move:SetOffset(0, 0)
 	move:SetDuration(FLOW)
 	r.holder, r.flow, r.anim, r.move = holder, flow, ag, move
-	-- the destination: a soft glow and a ring
-	local glow = holder:CreateTexture(nil, "BACKGROUND")
-	glow:SetTexture(MEDIA .. "glow")
-	Accent(glow, 0.8)
-	local ring = holder:CreateTexture(nil, "ARTWORK")
-	ring:SetTexture(MEDIA .. "ring")
-	ring:SetVertexColor(MAGENTA[1], MAGENTA[2], MAGENTA[3], 1)
-	r.glow, r.ring = glow, ring
+	-- the destination: a soft glow, a ring and its dark ground
+	r.glow = Pic(holder, "glow", "glow", nil, "BACKGROUND", 0)
+	r.ring = Pic(holder, nil, "ring", nil, "ARTWORK", 0)
+	r.ground = Pic(holder, "discglow", "shadow", nil, "BACKGROUND", 1)
+	r.ground:SetVertexColor(0, 0, 0, 0.55)
+	PaintRoute(r)
+	W.Theme.OnTheme(holder, function() PaintRoute(r) end)
 	holder:Hide()
 	return r
 end
@@ -99,10 +114,6 @@ local function Clip(ax, ay, bx, by, x0, y0, x1, y1)
 	return t0, t1
 end
 
-local function Mix(a, b, t)
-	return a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t
-end
-
 -- draws the line from (ax, ay) to (bx, by) in the host's units (y downwards), clipped to
 -- clip = { x0, y0, x1, y1 }. upp = host units per screen pixel. Returns whether it shows.
 local function RouteDraw(r, ax, ay, bx, by, upp, clip, opts)
@@ -121,42 +132,48 @@ local function RouteDraw(r, ax, ay, bx, by, upp, clip, opts)
 	local k1 = math.floor(t1 * len / gap + 1e-6) - 1
 	if k1 - k0 + 1 > MAX_DOTS then k1 = k0 + MAX_DOTS - 1 end
 	local n = 0
-	local alpha = opts.alpha or 1
+	r.alpha = opts.alpha
 	for k = k0, k1 do
 		n = n + 1
 		local dot = r.dots[n]
 		if not dot then
-			dot = r.flow:CreateTexture(nil, "ARTWORK")
+			dot = r.flow:CreateTexture(nil, "ARTWORK", nil, 1)
 			dot:SetTexture(MEDIA .. "circle")
+			dot.under = r.flow:CreateTexture(nil, "ARTWORK", nil, 0)
+			dot.under:SetTexture(MEDIA .. "circle")
+			dot.under:SetPoint("CENTER", dot, "CENTER", 0, 0)
 			r.dots[n] = dot
 		end
 		local d = k * gap
-		local f = d / len
-		local cr, cg, cb = Mix(VIOLET, MAGENTA, f)
-		-- the first dots fade in where they appear (after the snap back)
-		local a = alpha
-		if k == 0 then a = alpha * 0.3 elseif k == 1 then a = alpha * 0.7 end
-		dot:SetVertexColor(cr, cg, cb, a)
+		dot.k = k
+		PaintDot(r, dot)
+		dot.under:SetSize(size * UNDER, size * UNDER)
 		dot:SetSize(size, size)
 		dot:ClearAllPoints()
 		dot:SetPoint("CENTER", r.flow, "TOPLEFT", ax + ux * d, -(ay + uy * d))
 		dot:Show()
+		dot.under:Show()
 	end
-	for i = n + 1, #r.dots do r.dots[i]:Hide() end
+	for i = n + 1, #r.dots do r.dots[i]:Hide() r.dots[i].under:Hide() end
 	r.shownDots = n
 	-- the destination ring (only when it is in view)
 	if bx >= clip[1] and bx <= clip[3] and by >= clip[2] and by <= clip[4] then
 		r.ring:SetSize(16 * upp, 16 * upp)
 		r.ring:ClearAllPoints()
 		r.ring:SetPoint("CENTER", r.holder, "TOPLEFT", bx, -by)
-		r.glow:SetSize(34 * upp, 34 * upp)
+		r.glow:SetSize(52 * upp, 52 * upp)
 		r.glow:ClearAllPoints()
 		r.glow:SetPoint("CENTER", r.holder, "TOPLEFT", bx, -by)
+		r.ground:SetSize(26 * upp, 26 * upp)
+		r.ground:ClearAllPoints()
+		r.ground:SetPoint("CENTER", r.holder, "TOPLEFT", bx, -by)
 		r.ring:Show()
 		r.glow:Show()
+		r.ground:Show()
 	else
 		r.ring:Hide()
 		r.glow:Hide()
+		r.ground:Hide()
 	end
 	r.holder:Show()
 	-- the flow: restart only when the step really changed (a restart makes the dots jump)

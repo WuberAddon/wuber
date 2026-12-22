@@ -43,7 +43,8 @@ test("mutation b14 booking Map Route caps dots at MAX_DOTS, fades first dots, an
 	local h = M.RouteOnPanel(panel, { 0.05, 0.5 }, { 0.95, 0.5 }, { alpha = 1 })
 	ok(h and h.frame:IsShown(), "long route is shown")
 	local flow = h.frame:GetChildren()
-	local regs = { flow:GetRegions() }
+	local regs = {}
+	for _, reg in ipairs({ flow:GetRegions() }) do if select(2, reg:GetDrawLayer()) == 1 then regs[#regs + 1] = reg end end -- (each dot has a dark one under it)
 	local shown = 0
 	for _, reg in ipairs(regs) do
 		if reg:IsShown() then shown = shown + 1 end

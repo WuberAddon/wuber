@@ -10,6 +10,7 @@
 -- Events: listens Listen DRIVERS, Listen RIDE, Listen SETTINGS, On ADDON_LOADED, login; fires SETTINGS
 -- Standalone: no
 -- Test: tests/ui/map/map_test.lua
+-- Also tested in: tests/v3_maps/data_test.lua, tests/perf/map_hover_test.lua
 -- From: Map.lua 864-907, 1201-1827 (and lines 68-71: the pin and tick state locals) (Wuber 2.2.1)
 --
 local _, W = ...
@@ -17,7 +18,6 @@ local Mod = W.Module("UI.Map.Map", { "UI.Map.Base", "UI.Map.Pins", "UI.Map.Route
 local BaseMod = W.Mod("UI.Map.Base")
 local PinsMod = W.Mod("UI.Map.Pins")
 local RouteMod = W.Mod("UI.Map.Route")
-local Accent = BaseMod.Accent
 local BlizzardPos = BaseMod.BlizzardPos
 local CHOSEN_LEVEL = BaseMod.CHOSEN_LEVEL
 local CREATOR_LEVEL = BaseMod.CREATOR_LEVEL
@@ -25,12 +25,10 @@ local Canvas = BaseMod.Canvas
 local BaseChosen = BaseMod.Chosen
 local Driver = BaseMod.Driver
 local Drivers = BaseMod.Drivers
-local FILL = BaseMod.FILL
 local GLIDE_ZOOM = BaseMod.GLIDE_ZOOM
 local ClickOver = BaseMod.ClickOver
 local LEVEL_ABOVE = BaseMod.LEVEL_ABOVE
 local MEDIA = BaseMod.MEDIA
-local MUTED = BaseMod.MUTED
 local MapShown = BaseMod.MapShown
 local NewFrame = BaseMod.NewFrame
 local OM = BaseMod.OM
@@ -42,9 +40,7 @@ local Prominence = BaseMod.Prominence
 local STATE_LEVEL = BaseMod.STATE_LEVEL
 local ShownMapID = BaseMod.ShownMapID
 local Stitched = BaseMod.Stitched
-local TEXT = BaseMod.TEXT
 local TICK = BaseMod.TICK
-local VIOLET = BaseMod.VIOLET
 local World = BaseMod.World
 local WorldUV = BaseMod.WorldUV
 local XY = BaseMod.XY
@@ -57,11 +53,10 @@ local Place = PinsMod.Place
 local SetLevels = PinsMod.SetLevels
 local StopCreator = PinsMod.StopCreator
 local StopPulse = PinsMod.StopPulse
-local StopPortalSpin = PinsMod.StopPortalSpin
 local HideRoute = RouteMod.HideRoute
 local UpdateRoute = RouteMod.UpdateRoute
 local M = W.Map
-local UI = W.UI
+local T, FX, UI = W.Theme, W.FX, W.UI
 
 local used = 0           -- pins[1..used] show a driver now
 local ticker             -- the 10 Hz frame (a child of WorldMapFrame: runs only while it shows)
@@ -74,7 +69,6 @@ local function Release(pin)
 	pin.key, pin.hover, pin.chosen = nil, false, false
 	StopPulse(pin)
 	StopCreator(pin)
-	StopPortalSpin(pin) -- (2.6.0) a released pin stops turning even if it was already hidden
 	pin.creator = false
 end
 
@@ -84,14 +78,13 @@ local function HideAll()
 	if veil then veil:Hide() end
 	if onlyPill then onlyPill:Hide() end
 	-- a tip of the pill or of a pin goes with it (Wuber's own tip card, T.TipOwner)
-	local Th = W.Theme
-	local owner = Th and Th.TipOwner and Th.TipOwner()
+	local owner = T.TipOwner()
 	if owner then
 		if owner == onlyPill then
-			Th.TipHide(owner)
+			T.TipHide(owner)
 		else
 			for i = 1, #pins do
-				if owner == pins[i] then Th.TipHide(owner) break end
+				if owner == pins[i] then T.TipHide(owner) break end
 			end
 		end
 	end
@@ -123,14 +116,15 @@ local function Layout(force)
 end
 
 ---------------------------------------------------------------------------
--- Book from the map: any known place, not only driver pins. Hovering a place shows a small
--- "Ride here · 2 drivers · from 50s" tag by the cursor and a "Ride here" button in the map's
+-- Book from the map: any known place, not only driver pins. Hovering a place shows a small card by the cursor (its name, how many
+-- drivers go there, from what price) and a gold "Ride here" button in the map's
 -- corner; only that button opens Wuber on the place. Clicks on the map itself are the game's (2.9.5: Ctrl-click
 -- places the player's own pin, so Wuber no longer hooks the map's clicks).
 ---------------------------------------------------------------------------
 
 local RADIUS = 26        -- screen pixels around a place that count as "on" it
 local GRACE = 2          -- seconds the corner button stays after the cursor leaves a place
+local placeData         -- what the card by the cursor says (Mod.PlaceData), filled again each time
 local placeCache = {}    -- "<shown>:<stitched>" -> { { place, nx, ny }, ... }
 local hover = { }        -- place, at (when last over one), tag, button
 
@@ -435,68 +429,76 @@ function M.BookPlace(place) return W.UI.Act(Mod, "book", place) end
 local tagData
 local function TagText(place)
 	tagData = PlaceData(place, tagData)
-	local T = W.Theme
 	local text = T.Code("link") .. W.L["Ride here"] .. "|r  ·  " .. tagData.name .. "  ·  " .. tagData.drivers
 	if tagData.price then text = text .. "  ·  " .. W.Lf("from %s", T.Code("fare") .. W.Money(tagData.price) .. "|r") end
 	return text
 end
 M.TagText = TagText
 
-local function TagFont(fs, size)
-	local T = W.Theme
-	if type(T) == "table" and type(T.SetFont) == "function" and pcall(T.SetFont, fs, size, "medium") then return end
-	local ok, set = pcall(fs.SetFont, fs, "Fonts\\ARIALN.TTF", 12, "") -- (design round 3) without the theme: the 12 these tags always had
-	if (not ok or set == false) and GameFontNormal then pcall(fs.SetFontObject, fs, GameFontNormal) end
-end
+---------------------------------------------------------------------------
+-- What stands on the map beside the pins: the card by the cursor, the two buttons in the corner, the dimming
+---------------------------------------------------------------------------
+local CARD = { h = 44, side = 7, swirl = 30, gap = 9, pad = 16, up = 16 } -- the card by the cursor
+local BTN = { h = 30, gap = 8, edge = 12, sign = 19 } -- the buttons; edge: from the map's edges, sign: the room of a tick
 
-local function Pill(f, h, colour, alpha)
-	local parts = {}
-	for i, tc in ipairs({ { 0, 0.25 }, { 0.75, 1 }, { 0.25, 0.75 } }) do
-		local t = f:CreateTexture(nil, "BACKGROUND")
-		t:SetTexture(MEDIA .. "pill")
-		t:SetTexCoord(tc[1], tc[2], 0, 1)
-		t:SetVertexColor(colour[1], colour[2], colour[3], alpha)
-		parts[i] = t
-	end
-	parts[1]:SetSize(h / 2, h)
-	parts[1]:SetPoint("LEFT", f, "LEFT", 0, 0)
-	parts[2]:SetSize(h / 2, h)
-	parts[2]:SetPoint("RIGHT", f, "RIGHT", 0, 0)
-	parts[3]:SetPoint("TOPLEFT", parts[1], "TOPRIGHT", 0, 0)
-	parts[3]:SetPoint("BOTTOMRIGHT", parts[2], "BOTTOMLEFT", 0, 0)
-	return parts
-end
-
-local function TextWidth(fs, text)
-	local ok, w = call(fs, "GetStringWidth")
-	w = ok and W.Num(w)
-	if w and w > 0 then return w end
-	return #(text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) * 6
-end
-
--- the tag by the cursor (one frame, on the canvas, constant size on screen, never takes the mouse)
+-- The card by the cursor (one frame on the canvas, the same size on screen at any zoom, never takes the mouse).
+local FIELDS = { "name", "drivers", "price" }
 local function HoverTag(child)
 	local tag = hover.tag
 	if tag and tag.host == child then return tag end
 	tag = NewFrame("Frame", child)
 	tag.host = child
-	tag:SetSize(160, 22)
-	if tag.EnableMouse then tag:EnableMouse(false) end
-	Pill(tag, 22, FILL, 0.94)
-	local dot = tag:CreateTexture(nil, "ARTWORK")
-	W.Theme.SetIcon(dot, "summon")
-	dot:SetSize(12, 12)
-	dot:SetPoint("LEFT", tag, "LEFT", 8, 0)
-	Accent(dot, 1)
-	local text = tag:CreateFontString(nil, "OVERLAY")
-	TagFont(text, "sub")
-	text:SetPoint("LEFT", dot, "RIGHT", 5, 0)
-	text:SetTextColor(TEXT[1], TEXT[2], TEXT[3], 1)
-	tag.text = text
+	tag:SetSize(160, CARD.h)
+	tag:EnableMouse(false)
+	T.Surface(tag, "float")
+	local x = CARD.pad
+	tag.swirl = FX.Portal(tag, CARD.swirl, { disc = true, turn = PinsMod.PORTAL_TURN })
+	if tag.swirl then
+		tag.swirl:SetPoint("LEFT", tag, "LEFT", CARD.side, 0)
+		x = CARD.side + CARD.swirl + CARD.gap
+	end
+	tag.text = T.Text(tag, "body", "white", "LEFT", "bold")
+	tag.text:SetPoint("TOPLEFT", tag, "TOPLEFT", x, -7)
+	tag.line = T.Text(tag, "caption", "quiet", "LEFT", "medium")
+	tag.line:SetPoint("BOTTOMLEFT", tag, "BOTTOMLEFT", x, 8)
+	tag.wordsAt = x
 	tag:Hide()
 	tag.up = false
 	hover.tag = tag
 	return tag
+end
+local function PaintTag(tag, v)
+	if not T.Changed(tag, v, FIELDS) then return end
+	local line = v.drivers
+	if v.price then line = line .. "  ·  " .. T.Code("fare") .. W.Lf("from %s", W.Money(v.price)) .. "|r" end
+	tag.text:SetText(v.name)
+	tag.line:SetText(line)
+	tag.w = math.ceil(tag.wordsAt + math.max(T.FitWidth(tag.text, v.name), T.FitWidth(tag.line, line)) + CARD.pad)
+	tag:SetWidth(tag.w)
+end
+
+-- A button on the map: a T.Pill, made with no parent and then put there (NewFrame says why), on a piece of solid glass, for the map under
+-- it may be snow. With the Gamepad UI on it carries no click or mouse script (PST-01 B).
+-- Without it the caller sets the click itself (the known list of clicks under the map, tests/fixtures/map-taint-known.txt, names each).
+local function MapButton(sc, words, style, width, click, tip)
+	local b = T.Pill(nil, words, style, width, BTN.h)
+	b:SetParent(sc)
+	b:RegisterForClicks("LeftButtonUp")
+	T.Surface(b, "float", "BACKGROUND", -5)
+	if W.GamepadUI() then
+		b:SetScript("OnMouseDown", nil)
+		b:SetScript("OnMouseUp", nil)
+		ClickOver(b, click)
+	end
+	b:HookScript("OnEnter", function(self) W.Safe("map button tip", tip, self) end)
+	b:HookScript("OnLeave", function(self) W.Safe("map button tip", T.TipHide, self) end)
+	b.h = BTN.h
+	b:Hide()
+	return b
+end
+local function Widen(b, words, more)
+	b.w = math.ceil(T.FitWidth(b.label, words) + BTN.h + (more or 0))
+	b:SetWidth(b.w)
 end
 
 -- the "Ride here" button in the map's corner (shown while over a place, and a moment after)
@@ -505,47 +507,30 @@ local function CornerButton()
 	if b then return b end
 	local sc = WorldMapFrame and WorldMapFrame.ScrollContainer
 	if type(sc) ~= "table" then return nil end
-	b = NewFrame("Button", sc)
-	b:SetSize(150, 26)
-	b:SetPoint("BOTTOMRIGHT", sc, "BOTTOMRIGHT", -12, 12)
-	b:RegisterForClicks("LeftButtonUp")
-	Pill(b, 26, VIOLET, 1)
-	local text = b:CreateFontString(nil, "OVERLAY")
-	TagFont(text, "sub")
-	text:SetPoint("CENTER", b, "CENTER", 0, 0)
-	text:SetTextColor(1, 1, 1, 1)
-	b.text = text
-	local function onRide(self)
-		W.Safe("ride here", function() if self.place then M.BookPlace(self.place) end end)
-	end
-	if W.GamepadUI() then -- (PST-01 B) no click script with the Gamepad UI on: the global mouse events
-		ClickOver(b, onRide)
-	else
+	local function rideHere(self) W.Safe("ride here", function() if self.place then M.BookPlace(self.place) end end) end
+	b = MapButton(sc, "", "primary", 150, rideHere, function(self)
+		if not self.place then return end
+		-- (design 4) Wuber's own tip card: a frame under UIParent, never under the game's map
+		T.TipShow(self, W.L["Ride here"], W.Lf("Opens Wuber on %s: its drivers, cheapest first.", W.PlaceLabel(tostring(self.place.name))), "ANCHOR_TOP")
+	end)
+	if not W.GamepadUI() then
 		b:SetScript("OnClick", function(self)
-			onRide(self)
+			rideHere(self)
 		end)
 	end
-	b:SetScript("OnEnter", function(self)
-		W.Safe("ride here tip", function()
-			local Th = W.Theme
-			if not (Th and Th.TipShow and self.place) then return end
-			-- (design 4) Wuber's own tip card: a frame under UIParent, never under the game's map
-			Th.TipShow(self, W.L["Ride here"], W.Lf("Opens Wuber on %s: its drivers, cheapest first.", W.PlaceLabel(tostring(self.place.name))), "ANCHOR_TOP")
-		end)
-	end)
-	b:SetScript("OnLeave", function(self)
-		W.Safe("ride here tip", function()
-			if W.Theme and W.Theme.TipHide then W.Theme.TipHide(self) end
-		end)
-	end)
-	b:Hide()
+	T.SetFont(b.label, "sub", "bold")
+	b.text = b.label
+	b:SetPoint("BOTTOMRIGHT", sc, "BOTTOMRIGHT", -BTN.edge, BTN.edge)
 	b.up = false
 	hover.button = b
 	return b
 end
 
-local function UpdateVeil(child, level)
-	local on = W.db and W.db.mapOnly and true or false
+local function PaintVeil()
+	local c = T.Look("win.shadow")
+	veil.tex:SetColorTexture(c[1], c[2], c[3], 0.6)
+end
+local function UpdateVeil(child, level, on)
 	if not on then
 		if veil then veil:Hide() end
 		return
@@ -553,11 +538,11 @@ local function UpdateVeil(child, level)
 	if not veil then
 		veil = NewFrame("Frame", child)
 		veil:SetAllPoints(child)
-		if veil.EnableMouse then veil:EnableMouse(false) end
-		local tex = veil:CreateTexture(nil, "BACKGROUND")
-		tex:SetAllPoints(veil)
-		tex:SetColorTexture(0, 0, 0, 0.55)
-		veil.tex = tex
+		veil:EnableMouse(false)
+		veil.tex = veil:CreateTexture(nil, "BACKGROUND")
+		veil.tex:SetAllPoints(veil)
+		PaintVeil()
+		T.OnTheme(veil, PaintVeil)
 	end
 	local vlevel = math.max(0, level - 1)
 	if veil.level ~= vlevel then
@@ -565,19 +550,6 @@ local function UpdateVeil(child, level)
 		veil:SetFrameLevel(vlevel)
 	end
 	veil:Show()
-end
-
-local function PaintOnlyPill(b, on)
-	local colour = on and VIOLET or FILL
-	local alpha = on and 1 or 0.94
-	for i = 1, #b.parts do
-		b.parts[i]:SetVertexColor(colour[1], colour[2], colour[3], alpha)
-	end
-	if on then
-		b.text:SetTextColor(1, 1, 1, 1)
-	else
-		b.text:SetTextColor(MUTED[1], MUTED[2], MUTED[3], 1)
-	end
 end
 
 local function PlaceCornerButton(b)
@@ -589,12 +561,12 @@ local function PlaceCornerButton(b)
 	b:ClearAllPoints()
 	if beside then
 		if onlyPill.left then
-			b:SetPoint("LEFT", onlyPill, "RIGHT", 8, 0)
+			b:SetPoint("LEFT", onlyPill, "RIGHT", BTN.gap, 0)
 		else
-			b:SetPoint("RIGHT", onlyPill, "LEFT", -8, 0)
+			b:SetPoint("RIGHT", onlyPill, "LEFT", -BTN.gap, 0)
 		end
 	else
-		b:SetPoint("BOTTOMRIGHT", sc, "BOTTOMRIGHT", -12, 12)
+		b:SetPoint("BOTTOMRIGHT", sc, "BOTTOMRIGHT", -BTN.edge, BTN.edge)
 	end
 end
 
@@ -612,12 +584,12 @@ local function WindowCoversPillHome(b, sc)
 	local _, ses = call(sc, "GetEffectiveScale")
 	wes, ses = W.Num(wes) or 1, W.Num(ses) or 1
 	-- each frame reports its edges in its own scale: compare in screen units
-	local pr = sr * ses - 12 * ses
+	local pr = sr * ses - BTN.edge * ses
 	if not (wr * wes > pr - bw * ses) then return false end
 	local _, wb = call(wf, "GetBottom"); wb = W.Num(wb); if not wb then return false end
 	local _, sb = call(sc, "GetBottom"); sb = W.Num(sb); if not sb then return false end
 	local bh = b.h or W.Num(select(2, call(b, "GetHeight"))); if not bh then return false end
-	local pb = sb * ses + 12 * ses
+	local pb = sb * ses + BTN.edge * ses
 	if not (wb * wes < pb + bh * ses) then return false end
 	local _, wt = call(wf, "GetTop"); wt = W.Num(wt); if not (wt and wt * wes > pb) then return false end
 	local _, wl = call(wf, "GetLeft"); wl = W.Num(wl)
@@ -633,9 +605,9 @@ local function PlaceOnlyPill()
 	b.left = left
 	b:ClearAllPoints()
 	if left then
-		b:SetPoint("BOTTOMLEFT", sc, "BOTTOMLEFT", 12, 12)
+		b:SetPoint("BOTTOMLEFT", sc, "BOTTOMLEFT", BTN.edge, BTN.edge)
 	else
-		b:SetPoint("BOTTOMRIGHT", sc, "BOTTOMRIGHT", -12, 12)
+		b:SetPoint("BOTTOMRIGHT", sc, "BOTTOMRIGHT", -BTN.edge, BTN.edge)
 	end
 	if hover.button then hover.button.beside = nil end
 end
@@ -644,48 +616,24 @@ local function EnsureOnlyPill()
 	if onlyPill then return onlyPill end
 	local sc = WorldMapFrame and WorldMapFrame.ScrollContainer
 	if type(sc) ~= "table" then return nil end
-	local b = NewFrame("Button", sc)
-	b:SetSize(92, 26)
-	b:SetPoint("BOTTOMRIGHT", sc, "BOTTOMRIGHT", -12, 12)
-	b:RegisterForClicks("LeftButtonUp")
-	b.parts = Pill(b, 26, FILL, 0.94)
-	local text = b:CreateFontString(nil, "OVERLAY")
-	TagFont(text, "sub")
-	text:SetPoint("CENTER", b, "CENTER", 0, 0)
-	text:SetText(W.L["Wuber only"])
-	b.w, b.h = TextWidth(text, W.L["Wuber only"]) + 28, 26
-	b:SetWidth(b.w)
-	b.text = text
-	local function onOnly()
-		W.Safe("wuber only", function()
-			W.UI.Act(Mod, "only")
-		end)
-	end
-	if W.GamepadUI() then -- (PST-01 B) no click script with the Gamepad UI on: the global mouse events
-		ClickOver(b, onOnly)
-	else
+	local words = W.L["Wuber only"]
+	local function flip() W.Safe("wuber only", UI.Act, Mod, "only") end
+	local b = MapButton(sc, words, "dark", 92, flip, function(self)
+		T.TipShow(self, W.L["Wuber only"], W.L["Dims the rest of the map so Wuber's pins stand out."], "ANCHOR_TOP")
+	end)
+	b:SetPoint("BOTTOMRIGHT", sc, "BOTTOMRIGHT", -BTN.edge, BTN.edge)
+	if not W.GamepadUI() then
 		b:SetScript("OnClick", function()
-			onOnly()
+			flip()
 		end)
 	end
-	b:SetScript("OnEnter", function(self)
-		W.Safe("wuber only tip", function()
-			local Th = W.Theme
-			if not (Th and Th.TipShow) then return end
-			Th.TipShow(self, W.L["Wuber only"], W.L["Dims the rest of the map so Wuber's pins stand out."], "ANCHOR_TOP")
-		end)
-	end)
-	b:SetScript("OnLeave", function(self)
-		W.Safe("wuber only tip", function()
-			if W.Theme and W.Theme.TipHide then W.Theme.TipHide(self) end
-		end)
-	end)
-	b:Hide()
+	Widen(b, words, BTN.sign) -- (it keeps the room for its tick)
+	b.text = b.label
 	onlyPill = b
 	return b
 end
 
-local function UpdateOnlyPill()
+local function UpdateOnlyPill(on)
 	local b = EnsureOnlyPill()
 	if not b then return end
 	local sc = WorldMapFrame and WorldMapFrame.ScrollContainer
@@ -695,7 +643,11 @@ local function UpdateOnlyPill()
 		b.level = level
 		b:SetFrameLevel(math.min(9990, level + 600))
 	end
-	PaintOnlyPill(b, W.db and W.db.mapOnly and true or false)
+	if b.on ~= on then
+		b.on = on
+		b:SetStyle(on and "violet" or "dark")
+		b:SetSign(on and "check" or nil)
+	end
 	PlaceOnlyPill()
 	b:Show()
 	if hover.button and hover.button.up then PlaceCornerButton(hover.button) end
@@ -722,6 +674,23 @@ local function HideHover()
 	hover.place, hover.at = nil, nil
 end
 
+-- The card stays inside the part of the map that is seen: x, y (the cursor, from the canvas's top left, in the card's own units) and the
+-- card's width -> where its middle goes, and whether it hangs under the cursor (no room over it).
+local function InView(child, x, y, width)
+	local sc = WorldMapFrame.ScrollContainer
+	local okl, cl = call(child, "GetLeft")
+	local okt, ct = call(child, "GetTop")
+	local oke, ce = call(child, "GetEffectiveScale")
+	local sl, sr, st, se = W.Num(sc:GetLeft()), W.Num(sc:GetRight()), W.Num(sc:GetTop()), W.Num(sc:GetEffectiveScale())
+	cl, ct, ce = okl and W.Num(cl), okt and W.Num(ct), oke and W.Num(ce)
+	if not (cl and ct and ce and sl and sr and st and se and se > 0) then return x, y, false end
+	local k = ce / se
+	local from, to, top = sl - cl * k, sr - cl * k, ct * k - st -- the seen part, from the canvas's left and top
+	local half = width / 2 + 4
+	if to - from > 2 * half then x = math.max(from + half, math.min(to - half, x)) end
+	return x, y, y - top < CARD.h + CARD.up + 4
+end
+
 -- 10 Hz while the map shows: the tag by the cursor and the corner button (shown, stitched: the tick has read them)
 local function UpdateHover(shown, stitched)
 	local child = Canvas()
@@ -734,14 +703,14 @@ local function UpdateHover(shown, stitched)
 		local cx, cy = CursorOnCanvas(child, shown, stitched)
 		local w, h, s = CanvasMetrics(child)
 		local tag = HoverTag(child)
-		local text = TagText(place)
-		tag.text:SetText(text)
-		tag:SetWidth(TextWidth(tag.text, text) + 36)
+		placeData = PlaceData(place, placeData)
+		PaintTag(tag, placeData)
 		if cx and w then
 			local scale = 1 / s
+			local x, y, under = InView(child, cx * w * s, cy * h * s, tag.w)
 			tag:SetScale(scale)
 			tag:ClearAllPoints()
-			tag:SetPoint("BOTTOM", child, "TOPLEFT", cx * w / scale, -cy * h / scale + 18)
+			tag:SetPoint(under and "TOP" or "BOTTOM", child, "TOPLEFT", x, -y + (under and -(CARD.up + 12) or CARD.up))
 			local level = PinLevel(child, stitched) + 32
 			if tag.level ~= level then
 				tag.level = level
@@ -769,8 +738,9 @@ local function UpdateHover(shown, stitched)
 		local p = place or hover.place
 		if b.place ~= p then
 			b.place = p
-			b.text:SetText(W.Lf("Ride here: %s", W.PlaceLabel(tostring(p.name)))) -- (display only: b.place keeps the English name)
-			b:SetWidth(TextWidth(b.text, W.Lf("Ride here: %s", W.PlaceLabel(tostring(p.name)))) + 28)
+			local words = W.Lf("Ride here: %s", W.PlaceLabel(tostring(p.name))) -- (display only: b.place keeps the English name)
+			b:SetLabel(words)
+			Widen(b, words, 6)
 		end
 		local okl, level = call(WorldMapFrame.ScrollContainer, "GetFrameLevel")
 		level = okl and W.Num(level) or 1
@@ -823,10 +793,10 @@ function M.Refresh()
 	local stitched = Stitched()
 	lastMap, lastStitched = shown, stitched
 	local level = PinLevel(child, stitched)
-	UpdateVeil(child, level)
-	UpdateOnlyPill()
 	dataArg.shown, dataArg.stitched, dataArg.chosen = shown, stitched, Chosen()
 	mapData = Data(dataArg, mapData)
+	UpdateVeil(child, level, mapData.only)
+	UpdateOnlyPill(mapData.only)
 	local n = #mapData.pins
 	for i = 1, n do
 		local v = mapData.pins[i]
@@ -908,7 +878,7 @@ local function DungeonSection(info)
 		if d then
 			local name = W.ShowName(W.Str(d.name) or "?", "driver", "as")
 			return "Wuber", { W.Lf("Nearest driver: %s · %s · %s", name, W.PlaceLabel(W.Str(d.dest) or "?"),
-				W.Theme.Code("fare") .. W.Money(W.Num(d.price)) .. "|r") }
+				T.Code("fare") .. W.Money(W.Num(d.price)) .. "|r") }
 		end
 	end
 	return nil
@@ -1084,3 +1054,4 @@ W.OnLogin(function() Setup() end)
 
 -- internals other modules use (bound at load by later modules, or called late)
 Mod.PinLevel = PinLevel
+Mod.hover = hover -- (for tests and the gallery: the card by the cursor and the button)

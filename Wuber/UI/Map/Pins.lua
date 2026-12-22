@@ -1,237 +1,68 @@
 -- Module: UI.Map.Pins
--- Purpose: Map pin widgets: tooltip, placing, levels, pulse, aura ring, crown/badge, creator sparkle, the portal
---   mark's turn, Paint.
+-- Purpose: A driver's pin on the world map: what it shows (Mod.Data, Mod.Tip), what a click does (Mod.Acts), its drawing (a small portal
+--   that turns, a rim in the colour of its state, a ring with a light running round it, crown, medal, badge, heart), and the small price
+--   tag the flight map uses too.
 -- API: (none)
--- Internals: AURA, Aura, CanvasMetrics, NewPin, PORTAL_TURN, Paint, Place, PortalSpin, SetLevels, StopCreator,
---   StopPortalSpin, StopPulse, Tooltip
+-- Internals: Acts, CanvasMetrics, Data, Draw, NewPin, PORTAL_TURN, Paint, Place, PriceTag, Ring, SetLevels, StopCreator, StopPulse, Tip,
+--   Tooltip
 -- Uses: UI.Map.Base
 -- Later: (none)
--- Events: listens Listen SETTINGS; fires (none)
+-- Events: listens Listen SETTINGS, On PLAYER_REGEN_DISABLED, On PLAYER_REGEN_ENABLED; fires (none)
 -- Standalone: no
 -- Test: tests/ui/map/pins_test.lua
--- From: Map.lua 382-863 (Wuber 2.2.1)
+-- Also tested in: tests/v3_maps/data_test.lua, tests/v24/aura_test.lua, tests/fx/portal_pin_spin_test.lua
+-- From: Map.lua 382-863 (Wuber 2.2.1); drawn anew in 3.0.0
 --
 local _, W = ...
 local Mod = W.Module("UI.Map.Pins", { "UI.Map.Base" })
 local BaseMod = W.Mod("UI.Map.Base")
-local AMBER = BaseMod.AMBER
-local Accent = BaseMod.Accent
-local BRIGHT = BaseMod.BRIGHT
 local BadgeInfo = BaseMod.BadgeInfo
 local CREATOR_SCALE = BaseMod.CREATOR_SCALE
 local Canvas = BaseMod.Canvas
 local Driver = BaseMod.Driver
 local ClickOver = BaseMod.ClickOver
-local FILL = BaseMod.FILL
-local GOLD = BaseMod.GOLD
 local IsFav = BaseMod.IsFav
 local MEDIA = BaseMod.MEDIA
 local NewFrame = BaseMod.NewFrame
-local PAUSED = BaseMod.PAUSED
+local OnMap = BaseMod.OnMap
 local PIN = BaseMod.PIN
+local Pic = BaseMod.Pic
 local ScaleTo = BaseMod.ScaleTo
 local Seed = BaseMod.Seed
 local Text = BaseMod.Text
 local call = BaseMod.call
-local hex = BaseMod.hex
 local plainIcon = BaseMod.plainIcon
+local T, FX = W.Theme, W.FX
 
 ---------------------------------------------------------------------------
--- Three-colour aura ring (shared by world map pins and flight map markers)
+-- Where a pin stands
 ---------------------------------------------------------------------------
 
-local AURA = {
-	violet = { 0.62, 0.42, 1.00 },
-	gold = { 1.00, 0.82, 0.20 },
-	teal = { 0.20, 0.85, 0.80 },
-	outline = { 0.05, 0.04, 0.10, 0.90 },
-}
-local AURA_COLOURS = { AURA.violet, AURA.gold, AURA.teal }
-local AURA_ANGLES = { 0, math.rad(120), math.rad(240) }
-local AURA_PERIODS = { -14, 10, -18 }
-local TWO_PI = math.pi * 2
-local auras = setmetatable({}, { __mode = "k" })
-
-local function FxLevel()
-	local Th = W.Theme
-	if type(Th) == "table" and type(Th.FxLevel) == "function" then
-		local ok, lvl = pcall(Th.FxLevel)
-		if ok and type(lvl) == "string" then return lvl end
-	end
-	local v = W.db and W.db.fx
-	if v == "off" or v == "light" then return v end
-	return "full"
+-- size and place one pin: constant size on screen (1 / canvas scale), centred on its spot
+local function Place(pin, child, w, h, s)
+	local scale = (1 / s) * (pin.chosen and 1.25 or 1) * (pin.hover and 1.15 or 1) * (pin.creator and CREATOR_SCALE or 1)
+	pin:SetScale(scale)
+	pin:ClearAllPoints()
+	-- offsets are in the pin's own (scaled) units
+	pin:SetPoint("CENTER", child, "TOPLEFT", pin.nx * w / scale, -pin.ny * h / scale)
 end
 
-local AuraMT = {}
-AuraMT.__index = AuraMT
-
-function AuraMT:Show()
-	self.frame:Show()
-	self.up = true
+local function CanvasMetrics(child)
+	local okw, w = call(child, "GetWidth")
+	local okh, h = call(child, "GetHeight")
+	local oks, s = call(child, "GetScale")
+	w, h, s = okw and W.Num(w), okh and W.Num(h), oks and W.Num(s)
+	if not (w and h and w > 0 and h > 0) then return nil end
+	if not (s and s > 0) then s = 1 end
+	return w, h, s
 end
 
-function AuraMT:Hide()
-	-- (2.8.2) already put down by Hide and not brought up since (only Show and Start do): a busy or paused driver's ring is
-	-- not stopped and hidden again on every repaint
-	if self.up == false then return end
-	self.up = false
-	self:Stop()
-	self.frame:Hide()
+local function PlaceOne(pin)
+	local child = Canvas()
+	if not child then return end
+	local w, h, s = CanvasMetrics(child)
+	if w then Place(pin, child, w, h, s) end
 end
-
-local function ApplyAuraSizes(frame, outline, arcs, inner)
-	local px = W.Num(inner) or PIN
-	if px <= 0 then px = PIN end
-	local r = px / 2 + 9
-	local outlineSize = 2 * (r + 3)
-	local violetSize = 2 * r / 0.81
-	frame:SetSize(outlineSize, outlineSize)
-	outline:SetSize(outlineSize, outlineSize)
-	for i = 1, 3 do
-		local s = violetSize - (i - 1) * 6
-		arcs[i]:SetSize(s, s)
-	end
-	return px
-end
-
-local function ResetArcs(arcs)
-	for i = 1, 3 do
-		local arc = arcs[i]
-		if arc.SetRotation then pcall(arc.SetRotation, arc, AURA_ANGLES[i]) end
-	end
-end
-
-function AuraMT:SetSize(inner)
-	self.size = ApplyAuraSizes(self.frame, self.outline, self.arcs, inner)
-end
-
-function AuraMT:SetGold(on)
-	on = on and true or false
-	if self.gold == on then return end
-	self.gold = on
-	local g = on and ((W.Theme and W.Theme.C and W.Theme.C.gold) or GOLD) or nil
-	for i = 1, 3 do
-		local c = g or AURA_COLOURS[i]
-		self.arcs[i]:SetVertexColor(c[1], c[2], c[3], 1)
-	end
-end
-
-function AuraMT:Start()
-	local full = FxLevel() == "full"
-	-- already up and turning (or still) as asked: nothing to show, hide or reset (every way down goes through Stop,
-	-- which clears wantTurn: the frame's OnHide, the host's OnHide, Hide)
-	if self.wantTurn and self.turning == full then return end
-	self.wantTurn = true
-	self.frame:Show()
-	self.up = true
-	if full then
-		self.turning = true
-		self.driver:Show()
-	else
-		self.turning = false
-		self.driver:Hide()
-		ResetArcs(self.arcs)
-	end
-end
-
-function AuraMT:Stop()
-	self.wantTurn = false
-	self.turning = false
-	self.driver:Hide()
-end
-
-function AuraMT:Turning()
-	return self.turning == true
-end
-
-local function tickAura(self)
-	local TH = W.Theme
-	if TH and TH.ReduceMotion and TH.ReduceMotion() then return end -- (#305) Reduce motion: the aura stands still
-	local now = type(GetTime) == "function" and (W.Num(GetTime()) or 0) or 0
-	local arcs = self.arcs
-	for i = 1, 3 do
-		local arc = arcs[i]
-		if arc.SetRotation then
-			local p = AURA_PERIODS[i]
-			local ap = math.abs(p)
-			local turn = (now % ap) / ap
-			local dir = p < 0 and -1 or 1
-			arc:SetRotation(dir * turn * TWO_PI + AURA_ANGLES[i])
-		end
-	end
-end
-
-local function auraOnUpdate(self)
-	local ok = pcall(tickAura, self)
-	if not ok then self:Hide() end
-end
-
-local function Aura(host, inner)
-	local frame = NewFrame("Frame", host)
-	frame:SetPoint("CENTER", host, "CENTER", 0, 0)
-	frame:EnableMouse(false)
-
-	local outline = frame:CreateTexture(nil, "BACKGROUND")
-	outline:SetTexture(MEDIA .. "ring")
-	outline:SetPoint("CENTER", frame, "CENTER", 0, 0)
-	outline:SetVertexColor(AURA.outline[1], AURA.outline[2], AURA.outline[3], AURA.outline[4])
-
-	local arcs = {}
-	for i = 1, 3 do
-		local t = frame:CreateTexture(nil, "ARTWORK", nil, i)
-		t:SetTexture(MEDIA .. "arc")
-		t:SetPoint("CENTER", frame, "CENTER", 0, 0)
-		local c = AURA_COLOURS[i]
-		t:SetVertexColor(c[1], c[2], c[3], 1)
-		if t.SetRotation then pcall(t.SetRotation, t, AURA_ANGLES[i]) end
-		arcs[i] = t
-	end
-
-	local px = ApplyAuraSizes(frame, outline, arcs, inner)
-
-	local driver = NewFrame("Frame", frame)
-	driver:EnableMouse(false)
-	driver:Hide()
-	driver.arcs = arcs
-	driver:SetScript("OnUpdate", auraOnUpdate)
-
-	local aura = setmetatable({
-		frame = frame,
-		arcs = arcs,
-		outline = outline,
-		driver = driver,
-		size = px,
-		turning = false,
-		wantTurn = false,
-		gold = false,
-	}, AuraMT)
-
-	frame:SetScript("OnHide", function()
-		aura:Stop()
-	end)
-	if host and type(host.HookScript) == "function" then
-		pcall(host.HookScript, host, "OnHide", function()
-			aura:Stop()
-		end)
-	end
-
-	auras[aura] = true
-	return aura
-end
-
-W.Listen("SETTINGS", function(what)
-	if what ~= nil and what ~= "fx" then return end
-	for a in pairs(auras) do
-		if a.wantTurn and a.frame:IsShown() then
-			a:Start()
-		end
-	end
-end)
-
----------------------------------------------------------------------------
--- Pins
----------------------------------------------------------------------------
 
 -- (a driver's own service name, cleaned for show: it stands above the marks because tools/marks.lua takes "Show" for a verb)
 local function ServiceOf(d, name) return W.ShowService(Text(d.service, name), Text(d.name, "?")) end
@@ -267,7 +98,7 @@ local function Data(a, out)
 	out.lit = state == "open" and not out.quiet
 	out.ring = rank ~= nil and rank >= TOP_RANK
 	local glow = W.Num(a.glow) or 0
-	out.strength = glow > 0 and not out.quiet and math.min(1, 0.12 + 0.88 * glow) or 0
+	out.strength = glow > 0 and out.lit and math.min(1, 0.12 + 0.88 * glow) or 0
 	out.pulse = state == "open" and (out.creator or out.chosen)
 	out.badge, out.fav = d.badge, IsFav(d.key) and true or false
 	out.price = out.chosen and W.Money(W.Num(d.price) or 0) or false
@@ -342,134 +173,228 @@ function Acts.open(key)
 	W.UI.Show("confirm", key)
 	return true
 end
--- [end]
-Mod.Data, Mod.Tip, Mod.Acts = Data, Tip, Acts
+-- [draw]
+local PORTAL_TURN = 4 -- (2.6.0, the maintainer: "All of them 4s") seconds for one turn, anticlockwise
 
-local function Tooltip(pin)
-	-- (design 4) Wuber's own tip card (T.TipShow: a frame under UIParent, never under the game's map)
-	local Th = W.Theme
-	local d = Driver(pin.key)
-	if not (type(Th) == "table" and type(Th.TipShow) == "function" and d) then return end
-	local title, lines = Tip({ d = d, creator = pin.creator, rank = pin.rank })
-	for i = #lines, 1, -1 do
-		if lines[i].pioneer then
-			-- a Pioneer: the shipped list only (Theme.Widgets' T.PioneerLook; a founder: none), in the theme's Pioneer colour
-			local look = type(Th.PioneerLook) == "function" and Th.PioneerLook(pin.key) or nil
-			local spec = look and type(Th.PIONEER) == "table" and Th.PIONEER[look] or nil
-			if spec then lines[i] = { spec.tip, spec.colour } else table.remove(lines, i) end
+-- A colour on the map, by its name here. PALE: how strong that part is.
+local function Tint(t, role, alpha)
+	local r, g, b = OnMap(role)
+	t:SetVertexColor(r, g, b, alpha or 1)
+end
+
+---------------------------------------------------------------------------
+-- The ring: a thin line round a driver's pin, or round a flight point, with a light that runs along it anticlockwise. It is hollow: on
+-- the flight map the game's own flight point stands in it.
+---------------------------------------------------------------------------
+-- Ring(host, inner) -> ring: ring.frame is inner + 24 wide (inner: what stands in it). ring:Start() shows it and lets the light run while
+-- things may move (Effects Full, no Reduce motion, no fight), else it is shown still, without the light; ring:Stop(), ring:Hide(),
+-- ring:Turning(), ring:SetSize(inner), ring:SetTone("open" | "gold" | "plain").
+local RING_ROOM = 24
+local TONE = { open = { "accent", 0.95 }, gold = { "gold", 1 }, plain = { "off", 0.6 } } -- the line's colour and strength
+local rings = setmetatable({}, { __mode = "k" })
+local lights = setmetatable({}, { __mode = "k" }) -- the frame a map's pins stand on -> all their lights, turned by one script
+
+local Ring = {}
+Ring.__index = Ring
+function Ring:SetSize(inner)
+	inner = tonumber(inner) or PIN
+	if inner <= 0 then inner = PIN end
+	self.size = inner
+	local line = inner + RING_ROOM - 5
+	self.frame:SetSize(inner + RING_ROOM, inner + RING_ROOM)
+	self.outline:SetSize(line + 2, line + 2)
+	self.line:SetSize(line, line)
+	self.light:SetSize(line, line)
+end
+function Ring:Paint()
+	local tone = TONE[self.tone]
+	Tint(self.line, tone[1], tone[2])
+end
+function Ring:SetTone(tone)
+	if self.tone == tone then return end
+	self.tone, self.gold = tone, tone == "gold"
+	self:Paint()
+end
+local function lightsOf(ring, make)
+	local on = ring.host:GetParent() or ring.host
+	if not lights[on] and make then lights[on] = T.Animate.SpinSet(PORTAL_TURN, false, { fxOff = true }) end
+	return lights[on], on
+end
+function Ring:Dark()
+	self.turning = false
+	self.light:Hide() -- (a light that stands still looks like a smudge)
+	if self.set then self.set:Remove(self.light) end
+end
+function Ring:Start()
+	local turn = self.tone ~= "plain" and T.MayMove() == "full"
+	-- already up and turning (or still) as asked: nothing to show again (every way down goes through Stop, which clears wantTurn)
+	if self.wantTurn and self.turning == turn then return end
+	self.wantTurn = true
+	self.frame:Show()
+	self.up = true
+	if turn then
+		self.turning = true
+		local set, on = lightsOf(self, true)
+		self.set = set
+		set:Add(self.light, on)
+		self.light:Show()
+	else
+		self:Dark()
+	end
+end
+function Ring:Stop()
+	self.wantTurn = false
+	self:Dark()
+end
+function Ring:Hide()
+	-- (2.8.2) already put down by Hide and not brought up since: a busy or paused driver's ring is not hidden again on every repaint
+	if self.up == false then return end
+	self.up = false
+	self:Stop()
+	self.frame:Hide()
+end
+function Ring:Turning() return self.turning == true end
+
+local function NewRing(host, inner)
+	local frame = NewFrame("Frame", host)
+	frame:SetPoint("CENTER", host, "CENTER", 0, 0)
+	frame:EnableMouse(false)
+	local ring = setmetatable({ frame = frame, host = host, tone = "open", gold = false, turning = false, wantTurn = false }, Ring)
+	ring.outline = Pic(frame, "wave", "ring", nil, "BACKGROUND", 0) -- (a dark line round it: the map may be snow)
+	ring.outline:SetVertexColor(0, 0, 0, 0.7)
+	ring.line = Pic(frame, "wave", "ring", nil, "ARTWORK", 0) -- (a fine line with a soft light on its inner side)
+	ring.light = Pic(frame, "sweep", "arc", nil, "ARTWORK", 1)
+	ring.light:SetVertexColor(1, 1, 1, 1)
+	ring.light:Hide()
+	ring:SetSize(inner)
+	ring:Paint()
+	T.OnTheme(frame, function() ring:Paint() end)
+	frame:SetScript("OnHide", function() ring:Stop() end)
+	host:HookScript("OnHide", function() ring:Stop() end)
+	rings[ring] = true
+	return ring
+end
+local function RingsAgain()
+	for ring in pairs(rings) do
+		if ring.wantTurn and ring.frame:IsShown() then ring:Start() end
+	end
+end
+
+---------------------------------------------------------------------------
+-- The price tag: a small piece of glass with a price, under a chosen pin and beside a flight point
+---------------------------------------------------------------------------
+-- PriceTag(parent, kind, swirl) -> tag: a "Frame" or a "Button" (tag.text), made bare and parented after. swirl: a small portal stands
+-- before the price. tag:Say(words) -> its width; tag:Lit(on): its edge in the accent, under the mouse.
+local TAG = { h = 20, pad = 9, least = 34, swirl = 14, gap = 5 }
+local function PriceTag(parent, kind, swirl)
+	local tag = NewFrame(kind or "Frame", parent)
+	tag:SetSize(TAG.least, TAG.h)
+	tag.surface = T.Surface(tag, "float")
+	tag.text = T.Text(tag, "sub", "fare", "CENTER", "bold")
+	local before = 0
+	if swirl then
+		tag.swirl = FX.Portal(tag, TAG.swirl, { disc = true, turn = PORTAL_TURN })
+		if tag.swirl then
+			tag.swirl:SetPoint("LEFT", tag, "LEFT", 3, 0)
+			before = 3 + TAG.swirl + TAG.gap - TAG.pad
 		end
 	end
-	Th.TipShow(pin, title, lines, "ANCHOR_RIGHT")
+	tag.text:SetPoint("CENTER", tag, "CENTER", before / 2, 0)
+	function tag:Say(words)
+		if self.said ~= words then
+			self.said = words
+			self.text:SetText(words)
+			self.w = math.max(TAG.least, math.ceil(T.FitWidth(self.text, words) + 2 * TAG.pad + before))
+			self:SetWidth(self.w)
+		end
+		return self.w
+	end
+	function tag:Lit(on)
+		if on then self.surface.edge:Even("accent", 1) else self.surface:SetKind("float") end
+	end
+	return tag
 end
 
--- size and place one pin: constant size on screen (1 / canvas scale), centred on its spot
-local function Place(pin, child, w, h, s)
-	local scale = (1 / s) * (pin.chosen and 1.25 or 1) * (pin.hover and 1.15 or 1) * (pin.creator and CREATOR_SCALE or 1)
-	pin:SetScale(scale)
-	pin:ClearAllPoints()
-	-- offsets are in the pin's own (scaled) units
-	pin:SetPoint("CENTER", child, "TOPLEFT", pin.nx * w / scale, -pin.ny * h / scale)
-end
+---------------------------------------------------------------------------
+-- The pin
+---------------------------------------------------------------------------
 
-local function CanvasMetrics(child)
-	local okw, w = call(child, "GetWidth")
-	local okh, h = call(child, "GetHeight")
-	local oks, s = call(child, "GetScale")
-	w, h, s = okw and W.Num(w), okh and W.Num(h), oks and W.Num(s)
-	if not (w and h and w > 0 and h > 0) then return nil end
-	if not (s and s > 0) then s = 1 end
-	return w, h, s
+local LEVEL = { ring = 1, pulse = 1, body = 2, portal = 3, deco = 3, heart = 4, sparkle = 5, tag = 6 } -- over the pin's own (the glow: 0)
+local function Raise(pin, f, by)
+	if f and pin.level and not plainIcon[f] and f.SetFrameLevel then pcall(f.SetFrameLevel, f, pin.level + by) end
 end
-
-local function PlaceOne(pin)
-	local child = Canvas()
-	if not child then return end
-	local w, h, s = CanvasMetrics(child)
-	if w then Place(pin, child, w, h, s) end
-end
-
 local function SetLevels(pin, level)
 	if pin.level == level then return end
 	pin.level = level
 	pin:SetFrameLevel(level)
-	pin.aura:SetFrameLevel(level)
-	if pin.auraRing then pin.auraRing.frame:SetFrameLevel(level + 1) end
-	pin.pulse:SetFrameLevel(level + 1)
-	pin.body:SetFrameLevel(level + 2)
-	pin.deco:SetFrameLevel(level + 3)
-	pin.heart:SetFrameLevel(level + 4)
-	pin.sparkle:SetFrameLevel(level + 4)
-	for _, g in ipairs(pin.glints) do g:SetFrameLevel(level + 5) end
-	if pin.crowns then
-		for _, c in pairs(pin.crowns) do
-			if not plainIcon[c] and c.SetFrameLevel then pcall(c.SetFrameLevel, c, level + 4) end
-		end
+	Raise(pin, pin.aura, 0)
+	Raise(pin, pin.auraRing.frame, LEVEL.ring)
+	for name, by in pairs(LEVEL) do Raise(pin, pin[name], by) end
+	for _, f in ipairs(pin.glints) do Raise(pin, f, LEVEL.sparkle) end
+	for _, list in ipairs({ pin.crowns or {}, pin.topMedals or {}, pin.badges }) do
+		for _, f in pairs(list) do Raise(pin, f, LEVEL.heart) end
 	end
-	if pin.topMedals then
-		for _, m in pairs(pin.topMedals) do
-			if not plainIcon[m] and m.SetFrameLevel then pcall(m.SetFrameLevel, m, level + 4) end
-		end
-	end
-	for _, b in pairs(pin.badges) do
-		if not plainIcon[b] and b.SetFrameLevel then pcall(b.SetFrameLevel, b, level + 4) end
-	end
-	pin.tag:SetFrameLevel(level + 6)
 end
 
 -- (playtest) one soft ring every 3 s, like the Waiting for riders ring
 local PULSE_PERIOD = 3
-
 local ringing = setmetatable({}, { __mode = "k" }) -- the pins whose ring plays (Reduce motion stops them)
-
 local function StartPulse(pin)
-	if pin.pulsing then return end
-	if W.Theme and W.Theme.ReduceMotion and W.Theme.ReduceMotion() then return end -- Reduce motion: no ring
-	pin.pulsing = true
-	ringing[pin] = true
+	if pin.pulsing or T.ReduceMotion() then return end
+	pin.pulsing, ringing[pin] = true, true
 	pin.pulse:Show()
 	pin.pulseAnim:Play()
 end
-
 local function StopPulse(pin)
 	if not pin.pulsing then return end
-	pin.pulsing = false
-	ringing[pin] = nil
+	pin.pulsing, ringing[pin] = false, nil
 	pin.pulseAnim:Stop()
 	pin.pulse:Hide()
 end
 
--- Reduce motion switched on while rings play: they stop now
-W.Listen("SETTINGS", function(what)
-	if (what ~= nil and what ~= "reduceMotion") or not (W.Theme and W.Theme.ReduceMotion and W.Theme.ReduceMotion()) then return end
-	for pin in pairs(ringing) do StopPulse(pin) end
-end)
+local function Fades(frame, loop, ...) -- alpha steps, one after another: { from, to, seconds, smooth }
+	local ag = frame:CreateAnimationGroup()
+	if loop then ag:SetLooping("REPEAT") end
+	for i, step in ipairs({ ... }) do
+		local a = ag:CreateAnimation("Alpha")
+		a:SetFromAlpha(step[1])
+		a:SetToAlpha(step[2])
+		a:SetDuration(step[3])
+		if step[4] then a:SetSmoothing(step[4]) end
+		a:SetOrder(i)
+	end
+	return ag
+end
+local function Layer(pin) -- a frame of the pin's own size, in its middle
+	local f = NewFrame("Frame", pin)
+	f:SetSize(PIN, PIN)
+	f:SetPoint("CENTER", pin, "CENTER", 0, 0)
+	return f
+end
 
--- (2.6.0, the maintainer: "All of them 4s") the portal mark on every driver's pin turns ANTICLOCKWISE, one turn every
--- PORTAL_TURN s, as Ride's portal does (A.Spin's angle and sense; Ride keeps its 8 s). All of them turn through ONE
--- shared driver (A.SpinSet) made under the map's canvas, so the closed map stops it and 40 pins cost one OnUpdate.
--- A pin joins when it is painted and leaves when it is hidden or released; Reduce motion or effects off: upright.
--- The summon glyph (the fallback when Media/portal is missing) never turns.
-local PORTAL_TURN = 4
-local portalSpin
-local function PortalSpin()
-	if not portalSpin then
-		local A = W.Theme and W.Theme.Animate
-		if not (type(A) == "table" and type(A.SpinSet) == "function") then return nil end
-		portalSpin = A.SpinSet(PORTAL_TURN, false, { fxOff = true })
+local function Tooltip(pin)
+	-- (design 4) Wuber's own tip card (T.TipShow: a frame under UIParent, never under the game's map)
+	local d = Driver(pin.key)
+	if not d then return end
+	local title, lines = Tip({ d = d, creator = pin.creator, rank = pin.rank })
+	for i = #lines, 1, -1 do
+		if lines[i].pioneer then
+			-- a Pioneer: the shipped list only (Theme.Widgets' T.PioneerLook; a founder: none), in the theme's Pioneer colour
+			local look = T.PioneerLook(pin.key)
+			local spec = look and T.PIONEER[look]
+			if spec then lines[i] = { spec.tip, spec.colour } else table.remove(lines, i) end
+		end
 	end
-	return portalSpin
+	T.TipShow(pin, title, lines, "ANCHOR_RIGHT")
 end
-local function StartPortalSpin(pin)
-	if not pin.portal or pin.spinning then return end -- already in the set (StopPortalSpin takes it out)
-	local s = PortalSpin()
-	if s then
-		s:Add(pin.glyph, pin:GetParent())
-		pin.spinning = true
-	end
-end
-local function StopPortalSpin(pin)
-	pin.spinning = nil
-	if portalSpin and pin.glyph then portalSpin:Remove(pin.glyph) end
+
+-- what a pin may do on a click, with the game's Gamepad UI on too
+local function OnPinClick(pin)
+	W.Safe("map pin", function()
+		if not pin.data or not pin.data.can then return end
+		T.TipHide(pin)
+		W.UI.Act(Mod, "open", pin.key)
+	end)
 end
 
 local function NewPin(parent)
@@ -477,216 +402,78 @@ local function NewPin(parent)
 	pin:SetSize(PIN, PIN)
 	pin:EnableMouse(true)
 	pin:RegisterForClicks("LeftButtonUp")
-	pin:SetScript("OnHide", function(self)
-		W.Safe("map pin", function()
-			if self.auraRing then self.auraRing:Hide() end
-			StopPortalSpin(self) -- hidden (or the map closed): it stops turning
-		end)
-	end)
+	pin:SetScript("OnHide", function(self) W.Safe("map pin", self.auraRing.Hide, self.auraRing) end)
 
-	-- the three-colour aura ring shown while the driver is open
-	local auraRing = Aura(pin, PIN)
-	auraRing:Hide()
-	pin.auraRing = auraRing
+	-- behind it: the glow, stronger for cheaper open drivers; the creator's breathes
+	pin.aura = Layer(pin)
+	pin.auraGlow = Pic(pin.aura, "glow", "glow", PIN * 3.4, "BACKGROUND", 0)
+	pin.breathe = Fades(pin.aura, true, { 0.6, 1, 1.1, "IN_OUT" }, { 1, 0.6, 1.1, "IN_OUT" })
+	pin.aura:Hide()
 
-	-- the soft ring that grows and fades while the driver is open
-	local pulse = NewFrame("Frame", pin)
-	pulse:SetSize(PIN, PIN)
-	pulse:SetPoint("CENTER", pin, "CENTER", 0, 0)
-	local soft = pulse:CreateTexture(nil, "BACKGROUND")
-	soft:SetSize(PIN * 1.4, PIN * 1.4)
-	soft:SetPoint("CENTER", pulse, "CENTER", 0, 0)
-	soft:SetTexture(MEDIA .. "glow")
-	Accent(soft, 0.55)
-	local ring = pulse:CreateTexture(nil, "ARTWORK")
-	ring:SetAllPoints(pulse)
-	ring:SetTexture(MEDIA .. "ring")
-	Accent(ring, 1)
-	local ag = pulse:CreateAnimationGroup()
+	-- the ring with the light, while the driver is open
+	pin.auraRing = NewRing(pin, PIN)
+	pin.auraRing:Hide()
+
+	-- the soft ring that runs outwards (the creator, and the driver of your ride)
+	pin.pulse = Layer(pin)
+	pin.pulseRing = Pic(pin.pulse, "wave", "ring", PIN, "ARTWORK", 0)
+	local ag = pin.pulse:CreateAnimationGroup()
 	ag:SetLooping("REPEAT")
 	local grow = ag:CreateAnimation("Scale")
-	ScaleTo(grow, 0.8, 2.1)
+	ScaleTo(grow, 0.8, 2.4)
 	grow:SetDuration(PULSE_PERIOD)
 	grow:SetSmoothing("OUT")
 	local fade = ag:CreateAnimation("Alpha")
-	fade:SetFromAlpha(0.5)
+	fade:SetFromAlpha(0.8)
 	fade:SetToAlpha(0)
 	fade:SetDuration(PULSE_PERIOD)
 	fade:SetSmoothing("OUT")
-	pulse:Hide()
-	pin.pulse, pin.pulseAnim, pin.pulsePeriod = pulse, ag, PULSE_PERIOD
+	pin.pulse:Hide()
+	pin.pulseAnim, pin.pulsePeriod = ag, PULSE_PERIOD
 
-	-- the glow: stronger for cheaper open drivers (W.Prominence); gold and breathing for the creator
-	local aura = NewFrame("Frame", pin)
-	aura:SetSize(PIN, PIN)
-	aura:SetPoint("CENTER", pin, "CENTER", 0, 0)
-	local av = aura:CreateTexture(nil, "BACKGROUND")
-	av:SetSize(PIN * 2.4, PIN * 2.4)
-	av:SetPoint("CENTER", aura, "CENTER", 0, 0)
-	av:SetTexture(MEDIA .. "glow")
-	Accent(av, 1)
-	local ag2 = aura:CreateTexture(nil, "BORDER")
-	ag2:SetSize(PIN * 2.9, PIN * 2.9)
-	ag2:SetPoint("CENTER", aura, "CENTER", 0, 0)
-	ag2:SetTexture(MEDIA .. "glow")
-	ag2:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 0.75)
-	ag2:Hide()
-	local breathe = aura:CreateAnimationGroup()
-	breathe:SetLooping("REPEAT")
-	local up = breathe:CreateAnimation("Alpha")
-	up:SetFromAlpha(0.7)
-	up:SetToAlpha(1)
-	up:SetDuration(1.1)
-	up:SetSmoothing("IN_OUT")
-	up:SetOrder(1)
-	local down = breathe:CreateAnimation("Alpha")
-	down:SetFromAlpha(1)
-	down:SetToAlpha(0.7)
-	down:SetDuration(1.1)
-	down:SetSmoothing("IN_OUT")
-	down:SetOrder(2)
-	aura:Hide()
-	pin.aura, pin.auraViolet, pin.auraGold, pin.breathe = aura, av, ag2, breathe
-
-	-- the pin itself
-	local body = NewFrame("Frame", pin)
-	body:SetAllPoints(pin)
-	local shadow = body:CreateTexture(nil, "BACKGROUND")
-	shadow:SetSize(PIN * 1.7, PIN * 1.7)
-	shadow:SetPoint("CENTER", body, "CENTER", 0, -2)
-	shadow:SetTexture(MEDIA .. "shadow")
+	-- the pin itself: a soft shadow, a dark line, the rim in the colour of its state, the portal in its dark disc
+	local body = Layer(pin)
+	pin.body = body
+	local shadow = Pic(body, "discglow", "shadow", PIN * 1.75, "BACKGROUND", 0)
+	shadow:SetPoint("CENTER", body, "CENTER", 0, -1.5)
 	shadow:SetVertexColor(0, 0, 0, 0.6)
-	local halo = body:CreateTexture(nil, "BORDER")
-	halo:SetSize(PIN + 12, PIN + 12)
-	halo:SetPoint("CENTER", body, "CENTER", 0, 0)
-	halo:SetTexture(MEDIA .. "ring")
-	halo:SetVertexColor(BRIGHT[1], BRIGHT[2], BRIGHT[3], 1) -- the chosen driver: a violet ring
-	halo:Hide()
-	local edge = body:CreateTexture(nil, "ARTWORK")
-	edge:SetAllPoints(body)
-	edge:SetTexture(MEDIA .. "circle")
-	edge:SetVertexColor(1, 1, 1, 1)
-	local fill = body:CreateTexture(nil, "OVERLAY", nil, 1)
-	fill:SetSize(PIN - 4, PIN - 4)
-	fill:SetPoint("CENTER", body, "CENTER", 0, 0)
-	fill:SetTexture(MEDIA .. "circle")
-	fill:SetVertexColor(FILL[1], FILL[2], FILL[3], 1)
-	-- the face: the author's portal art, or the white summon glyph if that file isn't there
-	local glyph = body:CreateTexture(nil, "OVERLAY", nil, 2)
-	glyph:SetPoint("CENTER", body, "CENTER", 0, 0)
-	local okp, loaded = pcall(glyph.SetTexture, glyph, MEDIA .. "portal")
-	pin.portal = okp and loaded ~= false
+	pin.halo = Pic(body, "wave", "ring", PIN + 9, "BORDER", 0) -- the chosen driver
+	pin.halo:Hide()
+	Pic(body, nil, "circle", PIN + 2, "BORDER", 1):SetVertexColor(0, 0, 0, 0.85)
+	pin.edge = Pic(body, nil, "circle", PIN, "ARTWORK", 0)
+	pin.fill = Pic(body, nil, "circle", PIN - 3, "ARTWORK", 1)
+	pin.fill:SetVertexColor(0, 0, 0, 1)
+	pin.portal = FX.Portal(body, PIN - 3, { disc = true, turn = PORTAL_TURN })
 	if pin.portal then
-		glyph:SetSize(PIN - 6, PIN - 6)
-	else
-		W.Theme.SetIcon(glyph, "summon")
-		glyph:SetSize(PIN * 0.6, PIN * 0.6)
+		pin.portal:SetPoint("CENTER", body, "CENTER", 0, 0)
+	else -- (it could not be made: the summon sign, which never turns)
+		pin.glyph = T.Icon(body, "summon", PIN * 0.6, { 1, 1, 1, 1 }, "OVERLAY")
+		pin.glyph:SetPoint("CENTER", body, "CENTER", 0, 0)
 	end
-	pin.body, pin.halo, pin.fill, pin.glyph, pin.edge = body, halo, fill, glyph, edge
 
-	-- decorations: the creator's gold ring, the favourite heart, plain crown/badge icons
-	local deco = NewFrame("Frame", pin)
-	deco:SetAllPoints(pin)
-	local gold = deco:CreateTexture(nil, "ARTWORK")
-	gold:SetSize(PIN + 6, PIN + 6)
-	gold:SetPoint("CENTER", deco, "CENTER", 0, 0)
-	gold:SetTexture(MEDIA .. "ring")
-	gold:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 1)
-	gold:Hide()
-	pin.goldRing = gold
-	-- the heart: two circles and a square turned 45 degrees (no heart texture needed)
-	local heart = NewFrame("Frame", deco)
-	heart:SetSize(10, 10)
+	-- on it: the creator's gold ring and two glints, the favourite's heart
+	pin.deco = Layer(pin)
+	pin.goldRing = Pic(pin.deco, "wave", "ring", PIN + 6, "ARTWORK", 0)
+	pin.goldRing:Hide()
+	local heart = NewFrame("Frame", pin.deco)
+	heart:SetSize(12, 12)
 	heart:SetPoint("CENTER", pin, "TOPLEFT", 2, -2)
-	local HEART = hex("FF5C9A")
-	for i, dx in ipairs({ -2.2, 2.2 }) do
-		local c = heart:CreateTexture(nil, "OVERLAY")
-		c:SetTexture(MEDIA .. "circle")
-		c:SetSize(6, 6)
-		c:SetPoint("CENTER", heart, "CENTER", dx, 1.4)
-		c:SetVertexColor(HEART[1], HEART[2], HEART[3], 1)
-	end
-	local sq = heart:CreateTexture(nil, "OVERLAY")
-	sq:SetSize(5.6, 5.6)
-	sq:SetPoint("CENTER", heart, "CENTER", 0, -0.9)
-	sq:SetColorTexture(HEART[1], HEART[2], HEART[3], 1)
-	if sq.SetRotation then pcall(sq.SetRotation, sq, math.rad(45)) end
+	Pic(heart, nil, "circle", 14, "ARTWORK", 0):SetVertexColor(0, 0, 0, 0.85)
+	T.Icon(heart, "heart", 9, { 1, 0.36, 0.6, 1 }, "OVERLAY"):SetPoint("CENTER", heart, "CENTER", 0, 0)
 	heart:Hide()
-	pin.heart = heart
-	pin.deco = deco
-	pin.badges = {}       -- badge id -> its frame (W.FX.Badge) or plain icon
-	-- the creator's sparkle: two glints that twinkle in turn
-	local sparkle = NewFrame("Frame", pin)
-	sparkle:SetAllPoints(pin)
-	local glints = {}
+	pin.heart, pin.deco.heart = heart, heart
+	pin.badges = {} -- badge id -> its frame (W.FX.Badge) or plain icon
+	pin.sparkle, pin.glints = Layer(pin), {}
 	for i, at in ipairs({ { 0.62, 0.55 }, { -0.6, -0.42 } }) do
-		local g = NewFrame("Frame", sparkle)
-		g:SetSize(10, 10)
-		g:SetPoint("CENTER", sparkle, "CENTER", at[1] * PIN, at[2] * PIN)
-		local t = g:CreateTexture(nil, "OVERLAY")
-		t:SetAllPoints(g)
-		W.Theme.SetIcon(t, "star")
-		t:SetVertexColor(1, 0.93, 0.7, 1)
-		local tw = g:CreateAnimationGroup()
-		tw:SetLooping("REPEAT")
-		-- dark for a while (the two glints take turns), flash on, fade out
-		local wait = tw:CreateAnimation("Alpha")
-		wait:SetFromAlpha(0)
-		wait:SetToAlpha(0)
-		wait:SetDuration(i == 1 and 0.3 or 1.4)
-		wait:SetOrder(1)
-		local on = tw:CreateAnimation("Alpha")
-		on:SetFromAlpha(0)
-		on:SetToAlpha(1)
-		on:SetDuration(0.35)
-		on:SetOrder(2)
-		local off = tw:CreateAnimation("Alpha")
-		off:SetFromAlpha(1)
-		off:SetToAlpha(0)
-		off:SetDuration(0.55)
-		off:SetOrder(3)
-		local rest = tw:CreateAnimation("Alpha")
-		rest:SetFromAlpha(0)
-		rest:SetToAlpha(0)
-		rest:SetDuration(i == 1 and 1.4 or 0.3)
-		rest:SetOrder(4)
-		g.anim = tw
-		glints[i] = g
+		local g = NewFrame("Frame", pin.sparkle)
+		g:SetSize(16, 16)
+		g:SetPoint("CENTER", pin.sparkle, "CENTER", at[1] * PIN, at[2] * PIN)
+		Pic(g, "spark", "glow", 16, "OVERLAY", 0):SetVertexColor(1, 0.95, 0.78, 1)
+		g:SetAlpha(0) -- (dark until its turn)
+		g.anim = Fades(g, true, { 0, 0, i == 1 and 0.3 or 1.4 }, { 0, 1, 0.35 }, { 1, 0, 0.55 }, { 0, 0, i == 1 and 1.4 or 0.3 })
+		pin.glints[i] = g
 	end
-	sparkle:Hide()
-	pin.sparkle, pin.glints = sparkle, glints
-
-	-- the price tag under the chosen driver's pin
-	local tag = NewFrame("Frame", pin)
-	tag:SetSize(44, 16)
-	-- (#15) the aura frame reaches 12 px below the pin (ApplyAuraSizes: radius + 9, outline + 3), so the tag starts below it
-	tag:SetPoint("TOP", pin, "BOTTOM", 0, -(12 + 3))
-	local tl = tag:CreateTexture(nil, "BACKGROUND")
-	tl:SetSize(8, 16)
-	tl:SetPoint("LEFT", tag, "LEFT", 0, 0)
-	tl:SetTexture(MEDIA .. "circle")
-	tl:SetTexCoord(0, 0.5, 0, 1)
-	tl:SetVertexColor(FILL[1], FILL[2], FILL[3], 1)
-	local tr = tag:CreateTexture(nil, "BACKGROUND")
-	tr:SetSize(8, 16)
-	tr:SetPoint("RIGHT", tag, "RIGHT", 0, 0)
-	tr:SetTexture(MEDIA .. "circle")
-	tr:SetTexCoord(0.5, 1, 0, 1)
-	tr:SetVertexColor(FILL[1], FILL[2], FILL[3], 1)
-	local tm = tag:CreateTexture(nil, "BACKGROUND")
-	tm:SetPoint("TOPLEFT", tag, "TOPLEFT", 8, 0)
-	tm:SetPoint("BOTTOMRIGHT", tag, "BOTTOMRIGHT", -8, 0)
-	tm:SetColorTexture(FILL[1], FILL[2], FILL[3], 1)
-	local text = tag:CreateFontString(nil, "OVERLAY")
-	local T = W.Theme
-	if not (type(T) == "table" and type(T.SetFont) == "function" and pcall(T.SetFont, text, "caption", "bold")) then
-		local okf, set = pcall(text.SetFont, text, "Fonts\\ARIALN.TTF", 11, "")
-		if (not okf or set == false) and GameFontNormal then pcall(text.SetFontObject, text, GameFontNormal) end
-	end
-	text:SetPoint("CENTER", tag, "CENTER", 0, 0)
-	text:SetTextColor(GOLD[1], GOLD[2], GOLD[3], 1)
-	tag:Hide()
-	pin.tag, pin.tagText = tag, text
+	pin.sparkle:Hide()
 
 	pin:SetScript("OnEnter", function(self)
 		W.Safe("map pin", function()
@@ -699,38 +486,26 @@ local function NewPin(parent)
 		W.Safe("map pin", function()
 			self.hover = false
 			PlaceOne(self)
-			if W.Theme and W.Theme.TipHide then W.Theme.TipHide(self) end
+			T.TipHide(self)
 		end)
 	end)
-	local function onPinClick(self)
-		W.Safe("map pin", function()
-			if not self.data or not self.data.can then return end
-			if W.Theme and W.Theme.TipHide then W.Theme.TipHide(self) end
-			W.UI.Act(Mod, "open", self.key)
-		end)
-	end
-	if W.GamepadUI() then -- (PST-01 B) no click script with the Gamepad UI on: the global mouse events
-		ClickOver(pin, onPinClick)
+	if W.GamepadUI() then ClickOver(pin, OnPinClick) -- (PST-01 B: no click script then)
 	else
 		pin:SetScript("OnClick", function(self)
-			onPinClick(self)
+			OnPinClick(self)
 		end)
 	end
+	T.OnTheme(pin, function(self)
+		self.rimSet, self.glowHue = nil, nil
+		if self.data then Mod.Draw(self, self.data) end
+	end)
 	pin:Hide()
 	return pin
 end
 
-local function Desaturate(t, on)
-	if t.SetDesaturated then pcall(t.SetDesaturated, t, on) end
-end
-
-
-local function Plain(pin, file, size, colour)
-	local t = pin.deco:CreateTexture(nil, "OVERLAY")
+local function Plain(pin, file, size)
+	local t = T.Icon(pin.deco, file, size, "white", "OVERLAY")
 	plainIcon[t] = true
-	W.Theme.SetIcon(t, file)
-	t:SetSize(size, size)
-	if colour then t:SetVertexColor(colour[1], colour[2], colour[3], 1) end
 	return t
 end
 
@@ -744,12 +519,12 @@ local function ShowCrown(pin, v, look)
 	pin.crowns = pin.crowns or {}
 	local c = pin.crowns[ckey]
 	if not c then
-		if W.FX and type(W.FX.Crown) == "function" then
-			local ok, f = pcall(W.FX.Crown, pin.deco, 22, seed, look)
+		if type(FX.Crown) == "function" then
+			local ok, f = pcall(FX.Crown, pin.deco, 22, seed, look)
 			if ok and type(f) == "table" then c = f end
 		end
-		if not c then c = Plain(pin, "star", 14, GOLD) end
-		if pin.level and not plainIcon[c] and c.SetFrameLevel then pcall(c.SetFrameLevel, c, pin.level + 4) end
+		if not c then c = Plain(pin, "star", 14) Tint(c, "gold") end
+		Raise(pin, c, LEVEL.heart)
 		pin.crowns[ckey] = c
 	end
 	if pin.crown == c then return end -- already up, in place (HideCrown clears pin.crown)
@@ -782,10 +557,10 @@ local function ShowTopMedal(pin, id)
 	if pin.topMedalId == id and pin.topMedals and pin.topMedals[id] then return end
 	pin.topMedals = pin.topMedals or {}
 	local m = pin.topMedals[id]
-	if not m and W.FX and type(W.FX.Flipbook) == "function" then
-		local ok, f = pcall(W.FX.Flipbook, pin.deco, "title_" .. id, 18)
+	if not m and type(FX.Flipbook) == "function" then
+		local ok, f = pcall(FX.Flipbook, pin.deco, "title_" .. id, 18)
 		if ok and type(f) == "table" then
-			if pin.level and f.SetFrameLevel then pcall(f.SetFrameLevel, f, pin.level + 4) end
+			Raise(pin, f, LEVEL.heart)
 			pin.topMedals[id] = f
 			m = f
 		end
@@ -814,8 +589,8 @@ local function ShowBadge(pin, v, gold)
 	if not want then return end
 	local b = pin.badges[bkey]
 	if not b then
-		if W.FX and type(W.FX.Badge) == "function" then
-			local ok, f = pcall(W.FX.Badge, pin.deco, want, 14, gold)
+		if type(FX.Badge) == "function" then
+			local ok, f = pcall(FX.Badge, pin.deco, want, 14, gold)
 			if ok and type(f) == "table" then b = f end
 		end
 		if not b then
@@ -826,7 +601,7 @@ local function ShowBadge(pin, v, gold)
 			if not pcall(b.SetTexture, b, tex) then b:SetTexture(MEDIA .. "badge") end
 			b:SetSize(14, 14)
 		end
-		if pin.level and not plainIcon[b] and b.SetFrameLevel then pcall(b.SetFrameLevel, b, pin.level + 4) end
+		Raise(pin, b, LEVEL.heart)
 		pin.badges[bkey] = b
 	end
 	pcall(b.ClearAllPoints, b)
@@ -838,76 +613,58 @@ local function StartCreator(pin)
 	if pin.creatorOn then return end
 	pin.creatorOn = true
 	pin.goldRing:Show()
-	pin.auraGold:Show()
 	pin.sparkle:Show()
 	for _, g in ipairs(pin.glints) do g.anim:Play() end
 	pin.breathe:Play()
 end
-
 local function StopCreator(pin)
 	if not pin.creatorOn then return end
 	pin.creatorOn = false
 	pin.goldRing:Hide()
-	pin.auraGold:Hide()
 	for _, g in ipairs(pin.glints) do g.anim:Stop() end
 	pin.sparkle:Hide()
 	pin.breathe:Stop()
 	HideCrown(pin)
 end
 
--- Draw(pin, v): the pin as its data says (Mod.Data)
+-- how a pin looks in each state: the rim's colour and strength, how far the portal is open, how far it steps back, the pin's own strength
+local STATE = {
+	open = { rim = "accent", strong = 1, open = 1, dim = 0, alpha = 1 },
+	quiet = { rim = "muted", strong = 0.55, open = 0.7, dim = 0.5, alpha = 1 },
+	busy = { rim = "amber", strong = 1, open = 0.25, dim = 0.6, alpha = 1 },
+	paused = { rim = "off", strong = 0.6, open = 0, dim = 1, alpha = 0.7 },
+}
+
+-- Draw(pin, v): the pin as its data says (Mod.Data). What is as it was is not told to the game again.
 local function Draw(pin, v)
 	pin.data = v
-	local state = v.state
 	pin.chosen, pin.creator, pin.rank = v.chosen, v.creator, v.rank
-	-- the rim says the state: open bright violet, busy amber, paused grey-violet (the creator or top-rank driver: gold)
-	local rim = state == "open" and BRIGHT or (state == "busy" and AMBER or PAUSED)
-	if (v.creator or v.top) and state ~= "paused" then rim = GOLD end
-	-- (only Paint colours the rim, the mark and the body: the same state and rim are not written again)
+	local look = v.state == "open" and v.quiet and "quiet" or v.state
+	local gold = v.state ~= "paused" and (v.creator or v.vig or v.top)
+	local rim = gold and look .. "gold" or look
 	if pin.rimSet ~= rim then
 		pin.rimSet = rim
-		pin.edge:SetVertexColor(rim[1], rim[2], rim[3], 1)
+		local S = STATE[look]
+		Tint(pin.edge, gold and "gold" or S.rim, S.strong)
+		pin.body:SetAlpha(S.alpha)
+		if pin.portal then pin.portal:Set({ open = S.open, dim = S.dim, colour = gold and "founder" }) end
+		if pin.glyph then pin.glyph:SetAlpha(look == "open" and 1 or 0.7) end
+		Tint(pin.goldRing, "gold", 0.9)
+		Tint(pin.pulseRing, gold and "gold" or "accent")
+		Tint(pin.halo, gold and "gold" or "accent")
 	end
-	if pin.stateSet ~= state then
-		pin.stateSet = state
-		if state == "open" then
-			pin.glyph:SetVertexColor(1, 1, 1, 1)
-			if pin.portal then Desaturate(pin.glyph, false) end
-			pin.body:SetAlpha(1)
-		else
-			pin.glyph:SetVertexColor(0.85, 0.85, 0.85, state == "paused" and 0.7 or 0.9)
-			if pin.portal then Desaturate(pin.glyph, state == "paused") end
-			pin.body:SetAlpha(state == "paused" and 0.65 or 1)
-		end
-	end
-	-- the VIG look: the same mark on a gold disc (Media/portal_gold: same size, same place, same turn)
-	-- (2.8.2) asked once per repaint (it looks the key up): the portal mark, the crown and the badge all use the answer
-	local vigGold = v.vig
-	local gold = pin.portal and vigGold
-	if gold ~= (pin.goldMark == true) then
-		local ok, loaded = pcall(pin.glyph.SetTexture, pin.glyph, MEDIA .. (gold and "portal_gold" or "portal"))
-		if gold and not (ok and loaded ~= false) then
-			pcall(pin.glyph.SetTexture, pin.glyph, MEDIA .. "portal") -- the file is not there yet (no restart): the usual mark
-			gold = false
-		end
-		pin.goldMark = gold
-	end
-	-- only the creator's pin (and the chosen one) animate for ever; the rest glow still
 	if v.pulse then StartPulse(pin) else StopPulse(pin) end
-	if pin.auraRing then
-		pin.auraRing:SetGold(v.ring)
-		if v.lit then
-			pin.auraRing:Start()
-		else
-			pin.auraRing:Hide()
-		end
-	end
-	local glowAlpha = v.strength > 0 and v.strength or false
-	if pin.glowSet ~= glowAlpha then -- (only Paint shows, hides or fades the glow)
-		pin.glowSet = glowAlpha
-		if glowAlpha then
-			pin.aura:SetAlpha(glowAlpha)
-			pin.auraViolet:SetAlpha(1)
+	pin.auraRing:SetTone((v.ring or gold) and "gold" or "open")
+	if v.lit then pin.auraRing:Start() else pin.auraRing:Hide() end
+	if not v.creator then StopCreator(pin) end
+	local glow = v.strength > 0 and v.strength or false
+	local hue = glow and (gold and "gold" or "accent")
+	if pin.glowSet ~= glow or pin.glowHue ~= hue then
+		pin.glowSet, pin.glowHue = glow, hue
+		if glow then
+			if pin.creatorOn then pin.breathe:Stop() end -- (the game takes no new strength while the glow breathes)
+			Tint(pin.auraGlow, hue, glow)
+			if pin.creatorOn then pin.breathe:Play() end
 			pin.aura:Show()
 		else
 			pin.aura:Hide()
@@ -917,37 +674,38 @@ local function Draw(pin, v)
 		StartCreator(pin)
 		ShowCrown(pin, v)
 		ShowTopMedal(pin, nil)
-	elseif vigGold then
-		StopCreator(pin)
+	elseif v.vig then
 		ShowCrown(pin, v, "gold")
 		ShowTopMedal(pin, nil)
 	else
-		StopCreator(pin)
 		HideCrown(pin)
-		local medalId = v.top and W.FX and type(W.FX.TitleForRung) == "function" and W.FX.TitleForRung(v.rung, false) or nil
-		ShowTopMedal(pin, medalId)
+		ShowTopMedal(pin, v.top and type(FX.TitleForRung) == "function" and FX.TitleForRung(v.rung, false) or nil)
 	end
-	ShowBadge(pin, v, vigGold)
-	StartPortalSpin(pin)
-	local fav = v.fav
-	if pin.heartSet ~= fav then
-		pin.heartSet = fav
-		if fav then pin.heart:Show() else pin.heart:Hide() end
+	ShowBadge(pin, v, v.vig)
+	if pin.heartSet ~= v.fav then
+		pin.heartSet = v.fav
+		pin.heart:SetShown(v.fav)
 	end
-	local price = v.price
-	if pin.priceSet ~= price then -- (the halo and the tag: only Paint shows, hides or words them)
-		pin.priceSet = price
-		if price then
-			pin.halo:Show()
-			pin.tagText:SetText(price)
-			pin.tag:SetWidth(math.max(36, #price * 6 + 18))
+	if pin.priceSet ~= v.price then
+		pin.priceSet = v.price
+		if v.price then
+			if not pin.tag then -- (only the chosen driver has one)
+				local tag = PriceTag(pin)
+				-- (#15) the ring's frame reaches 12 below the pin (half of RING_ROOM): the tag starts under it
+				tag:SetPoint("TOP", pin, "BOTTOM", 0, -(12 + 3))
+				pin.tag, pin.tagText = tag, tag.text
+				Raise(pin, tag, LEVEL.tag)
+			end
+			pin.tag:Say(v.price)
 			pin.tag:Show()
+			pin.halo:Show()
 		else
 			pin.halo:Hide()
-			pin.tag:Hide()
+			if pin.tag then pin.tag:Hide() end
 		end
 	end
 end
+-- [end]
 
 -- Paint(pin, d, chosen, glow, creator): one pin by itself, from the driver as the engine knows them
 local arg = {}
@@ -957,18 +715,30 @@ local function Paint(pin, d, chosen, glow, creator)
 	Draw(pin, pin.own)
 end
 
+-- the settings, or a fight: what may move now
+W.Listen("SETTINGS", function(what)
+	if what ~= nil and what ~= "fx" and what ~= "reduceMotion" then return end
+	RingsAgain()
+	if T.ReduceMotion() then
+		for pin in pairs(ringing) do StopPulse(pin) end
+	end
+end)
+W.On("PLAYER_REGEN_DISABLED", function() W.After(0, RingsAgain) end)
+W.On("PLAYER_REGEN_ENABLED", function() W.After(0, RingsAgain) end)
+
 -- internals other modules use (bound at load by later modules, or called late)
-Mod.AURA = AURA
-Mod.Aura = Aura
+Mod.Acts = Acts
 Mod.CanvasMetrics = CanvasMetrics
+Mod.Data = Data
 Mod.Draw = Draw
 Mod.NewPin = NewPin
 Mod.PORTAL_TURN = PORTAL_TURN
 Mod.Paint = Paint
-Mod.PortalSpin = PortalSpin -- (for tests: the shared set the portal marks turn in, nil until a pin is painted)
 Mod.Place = Place
+Mod.PriceTag = PriceTag
+Mod.Ring = NewRing
 Mod.SetLevels = SetLevels
 Mod.StopCreator = StopCreator
-Mod.StopPortalSpin = StopPortalSpin
 Mod.StopPulse = StopPulse
+Mod.Tip = Tip
 Mod.Tooltip = Tooltip -- (BRIEF15, for tests: the pin's tooltip without placing it)

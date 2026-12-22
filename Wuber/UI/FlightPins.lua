@@ -4,14 +4,15 @@
 --   window (a marker whose ring meets it is hidden; a tag steps to a clear side, else hides).
 -- API: Mod.Refresh, Mod.Hide, Mod.Pins, Mod.Why
 -- Internals: mapFrame, aboveStrata, anyNodePlaced, rectOf, hits, hitsAny, onScreen, shownRect, windowRects, shortName, placeKey, driverName,
---   tooltipLine, openDriver, getHolder, buildMarker, buildTag, placeTag, onOpen, onResize, onHidden, onWinChange,
+--   Data, Acts, tooltipLine, getHolder, buildMarker, buildTag, placeTag, onOpen, onResize, onHidden, onWinChange,
 --   onWinResize, hookWin (hooks the window, phone, status bar, pill and Wuber's small frames), windowRects (the shown Wuber rectangles), hookMaps
 -- Uses: UI.Kit
--- Later: UI.Map.Pins (Mod.Aura)
+-- Later: UI.Map.Pins (Mod.Ring, Mod.PriceTag)
 -- Events: listens On TAXIMAP_OPENED, On TAXIMAP_CLOSED, On ADDON_LOADED, On PLAYER_LOGIN, On PLAYER_ENTERING_WORLD,
---   Listen FOLD, Listen PAGE (the window moved or changed shape: place the tags again), Listen NEWS_MOVED; fires (none)
+--   Listen DRIVERS, Listen SETTINGS (what the tags say), Listen FOLD, Listen PAGE (the window moved or changed shape: place the tags again), Listen NEWS_MOVED; fires (none)
 -- Standalone: no
 -- Test: tests/v24/flightpins_test.lua
+-- Also tested in: tests/v3_maps/data_test.lua
 -- From: new in Wuber 2.4 (part 4)
 
 local _, W = ...
@@ -26,20 +27,19 @@ local safeScript = KitMod.safeScript
 local T = W.Theme
 local UI = W.UI
 
-local MEDIA = "Interface\\AddOns\\Wuber\\Media\\"
 local CFG = {
 	markerInner = 14,
 	markerSize = 38,
 	markerHalf = 19,
 	btnHalf = 9,
-	tagMinW = 32,
-	tagH = 18,
-	tagPadX = 6,
+	tagH = 20, -- (UI.Map.Pins' price tag)
 	tagGap = 4,
 	hitPad = 1,
 	check = 0.25, -- (r49 D) how often the map watch looks at the Wuber frames: the mini card follows the window a moment after a fold
+	step = 12, steps = 7, reach = 150, -- how far from its point a tag may go on a crowded map
+	fresh = 0.5, -- seconds until a change among the drivers shows
 	levelOffset = 20,
-	ringChrome = 24, -- the aura frame is its inner size plus this (Pins.lua ApplyAuraSizes)
+	ringChrome = 24, -- the ring's frame is its inner size plus this (UI.Map.Pins, Ring)
 	ringMinInner = 4, -- a ring smaller than this is not drawn
 }
 
@@ -240,52 +240,33 @@ local function getHolder()
 	return holder
 end
 
+-- the ring round a flight point: hollow, the game's own point stands in it
 local function buildMarker(parent)
 	local m = CreateFrame("Frame", nil, parent)
 	m:SetSize(CFG.markerSize, CFG.markerSize)
 	m:EnableMouse(false)
-	local PinsMod = W.Mod("UI.Map.Pins")
-	if type(PinsMod) == "table" and type(PinsMod.Aura) == "function" then
-		local aura = call(PinsMod.Aura, m, CFG.markerInner)
-		if type(aura) == "table" then
-			aura:Hide()
-			m.aura = aura
-		end
-	end
-	if not m.aura then
-		local ring = m:CreateTexture(nil, "ARTWORK")
-		ring:SetAllPoints(m)
-		ring:SetTexture(MEDIA .. "ring")
-		local r, g, b = 0.65, 0.42, 1
-		if type(T.RGB) == "function" then
-			local tr, tg, tb = call(T.RGB, "accent")
-			if N(tr) and N(tg) and N(tb) then r, g, b = N(tr), N(tg), N(tb) end
-		end
-		ring:SetVertexColor(r, g, b, 0.95)
-		m.ring = ring
-	end
+	m.aura = W.Mod("UI.Map.Pins").Ring(m, CFG.markerInner)
+	m.aura:Hide()
 	m:Hide()
 	return m
 end
 
+-- the price beside it
 local function buildTag(parent)
-	local tag = CreateFrame("Button", nil, parent)
-	tag:SetSize(CFG.tagMinW, CFG.tagH)
+	local tag = W.Mod("UI.Map.Pins").PriceTag(parent, "Button", true)
 	tag:EnableMouse(true)
 	tag:RegisterForClicks("LeftButtonUp")
-	tag.bg = T.Card(tag, CFG.tagMinW, CFG.tagH, { colour = { 0.09, 0.08, 0.17, 0.94 }, radius = 8, border = "accent", solid = true })
-	tag.bg:SetAllPoints(tag)
-	if type(tag.bg.EnableMouse) == "function" then tag.bg:EnableMouse(false) end
-	tag.text = T.Text(tag.bg, "caption", "white", "CENTER", "medium")
-	tag.text:SetPoint("CENTER", tag.bg, "CENTER", 0, 0)
 	safeScript(tag, "OnClick", function() UI.Act(Mod, "open", tag.driverKey) end)
+	tag:HookScript("OnEnter", function(self) self:Lit(true) end)
+	tag:HookScript("OnLeave", function(self) self:Lit(false) end)
+	tag:HookScript("OnHide", function(self) self:Lit(false) end)
 	tag:Hide()
 	return tag
 end
 
 -- Tries right, left, above, then below the flight point; rejects any side overlapping a flight button or Wuber's window.
-local function placeTag(cx, cy, btnRect, tw, th, obstacles, placedTags, sw, sh)
-	local gap, mh = CFG.tagGap, CFG.markerHalf
+local function placeTag(cx, cy, mh, btnRect, tw, th, obstacles, placedTags, sw, sh)
+	local gap = CFG.tagGap -- (mh: half the ring as it is drawn; beside a neighbour it is smaller, and the tag may come closer)
 	local leftEdge = math.min(btnRect.l, cx - mh)
 	local rightEdge = math.max(btnRect.r, cx + mh)
 	local botEdge = math.min(btnRect.b, cy - mh)
@@ -308,9 +289,10 @@ local function placeTag(cx, cy, btnRect, tw, th, obstacles, placedTags, sw, sh)
 	add(leftEdge - gap - tw, cy - th * 1.5 - gap)
 	add(cx - tw / 2, topEdge + gap * 2 + th)
 	add(cx - tw / 2, botEdge - gap * 2 - th * 2)
-	-- (r51 P) still crowded: the same eight spots one, two and three tag-sizes further out, so a tag need not lie over another's price
-	for k = 1, 3 do
-		local dx, dy = (tw + gap) * k, (th + gap) * k
+	-- (r51 P) still crowded: the same eight spots further out, step by step, so a tag need not lie over another's price (3.0.0: never so
+	-- far that it looks like another flight point's)
+	for k = 1, CFG.steps do
+		local dx, dy = CFG.step * k, CFG.step * k
 		add(rightEdge + gap + dx, cy - th / 2)
 		add(leftEdge - gap - tw - dx, cy - th / 2)
 		add(cx - tw / 2, topEdge + gap + dy)
@@ -336,7 +318,7 @@ local function placeTag(cx, cy, btnRect, tw, th, obstacles, placedTags, sw, sh)
 	-- (gauntlet #41) nothing fits on the screen: the nearest spot near the pin, on the screen, clear of the buttons, rings, windows and
 	-- other tags (a tag far from its pin would mislead); none: the tag is left off (never drawn off the screen over a window)
 	if sw and sh and sw >= tw and sh >= th then
-		local reach = ((tw + gap) * 4) ^ 2
+		local reach = CFG.reach ^ 2
 		local step, bestG, bestD = math.max(4, math.floor(th / 2)), nil, nil
 		for y = 0, sh - th, step do
 			for x = 0, sw - tw, step do
@@ -357,7 +339,7 @@ function Mod.Hide()
 	watchToken = nil
 	active = {}
 	for i = 1, #pool do
-		if pool[i].marker.aura then pool[i].marker.aura:Hide() end
+		pool[i].marker.aura:Hide()
 		pool[i].marker:Hide()
 		pool[i].tag:Hide()
 	end
@@ -492,7 +474,7 @@ function Mod.Refresh()
 			slot = { marker = buildMarker(h), tag = buildTag(h) }
 			pool[idx] = slot
 		end
-		local marker, tag = slot.marker, slot.tag
+		local marker, tag, v = slot.marker, slot.tag, m.v
 		marker:ClearAllPoints()
 		marker:SetPoint("CENTER", h, "TOPLEFT", m.cx - mr.l, m.cy - mr.t)
 		marker:EnableMouse(false)
@@ -500,27 +482,20 @@ function Mod.Refresh()
 		local mh = CFG.markerHalf
 		local noRing = m.ringInner < CFG.ringMinInner
 		if noRing or hitsAny({ l = m.cx - mh, r = m.cx + mh, b = m.cy - mh, t = m.cy + mh }, winRects, 0) then
-			if marker.aura then marker.aura:Hide() end
+			marker.aura:Hide()
 			marker:Hide()
 		else
 			marker:Show()
-			if marker.aura then
-				marker.aura:SetSize(math.min(CFG.markerInner, m.ringInner))
-				marker.aura:Start()
-			end
+			marker.aura:SetSize(math.min(CFG.markerInner, m.ringInner))
+			marker.aura:SetTone(v.quiet and "plain" or "open")
+			marker.aura:Start()
 		end
 
-		local v = m.v
-		local tagText = v.cantFly and W.Lf("%s · no flight", money(v.price)) or money(v.price)
-		tag.text:SetText(tagText)
-		local sw = N((call(tag.text.GetStringWidth, tag.text))) or 0
-		local tw = math.max(CFG.tagMinW, #tagText * 6 + CFG.tagPadX * 2, math.ceil(sw) + CFG.tagPadX * 2)
-		local th = CFG.tagH
-		local rect = placeTag(m.cx, m.cy, m.btnRect, tw, th, obstacles, placedTags, screenW, screenH)
+		local tagText = v.cantFly and T.Code("quiet") .. W.Lf("%s · no flight", T.Code("fare") .. money(v.price) .. "|r" .. T.Code("quiet")) .. "|r" or money(v.price)
+		local tw, th = tag:Say(tagText), CFG.tagH
+		local rect = placeTag(m.cx, m.cy, math.min(CFG.markerHalf, m.ringSize / 2), m.btnRect, tw, th, obstacles, placedTags, screenW, screenH)
 		local shownTag
 		if rect then
-			tag:SetSize(tw, th)
-			tag.bg:SetSize(tw, th)
 			tag:ClearAllPoints()
 			tag:SetPoint("TOPLEFT", h, "TOPLEFT", rect.l - mr.l, rect.t - mr.t)
 			tag.driverKey = v.driver
@@ -549,7 +524,7 @@ function Mod.Refresh()
 	end
 
 	for j = #matches + 1, #pool do
-		if pool[j].marker.aura then pool[j].marker.aura:Hide() end
+		pool[j].marker.aura:Hide()
 		pool[j].marker:Hide()
 		pool[j].tag:Hide()
 	end
@@ -705,6 +680,20 @@ hookMaps()
 W.Listen("FOLD", onWinChange)
 W.Listen("PAGE", onWinChange)
 W.Listen("NEWS_MOVED", onWinChange) -- the What's new card stands somewhere new: the tags step aside from it there
+
+-- (3.0.0) A driver opened, closed or changed the price, or a setting changed, while the flight map is open: the tags say so within half a
+-- second (many of these come at once: one look for all of them).
+local again
+local function refreshSoon()
+	if again or not mapFrame() then return end
+	again = true
+	W.After(CFG.fresh, function()
+		again = nil
+		if mapFrame() then W.Safe("flightpins", Mod.Refresh) end
+	end)
+end
+W.Listen("DRIVERS", refreshSoon)
+W.Listen("SETTINGS", refreshSoon)
 
 W.On("ADDON_LOADED", function() hookMaps() end)
 W.On("PLAYER_LOGIN", function() hookMaps() end)
