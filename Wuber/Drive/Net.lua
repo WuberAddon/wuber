@@ -9,7 +9,7 @@
 -- Later: Drive.Danger (DR.DangerLevel: beacon D field 18), Drive.Raincheck (DR.RaincheckRedeem: R field 7,
 --   A's last field), Drive.Rank (DR.RankCount: beacon D field 22)
 -- Events: listens login, Listen DRIVE_STATE, Listen DRIVE, Listen DRIVE_REMOVED, Listen DRIVE_CREW,
---   Listen DRIVE_RANK, Listen SETTINGS, Listen PROVIDER; fires DRIVE_ALERT
+--   Listen DRIVE_RANK, Listen SETTINGS, Listen PROVIDER; fires DRIVE_ALERT, WUBER_HOUR_DUE
 -- Standalone: no
 -- Test: tests/drive/net_test.lua
 -- From: Drive_Net.lua 1-631 (Wuber 2.2.1)
@@ -961,6 +961,15 @@ local function addFilter()
 	table.insert(DR.requestFilters, heldBack)
 end
 
+-- WUBER_HOUR_DUE (true): today's WUBER HOUR waits for the driver's answer. Again at every tick, because the pop-up that asks may
+-- have to wait for room; (false) once when it does no longer.
+local hourDue = false
+local function checkHour()
+	local due = call("WuberHourDue") == true
+	if due or hourDue then W.Fire("WUBER_HOUR_DUE", due) end
+	hourDue = due
+end
+
 W.OnLogin(function()
 	addFilter()
 	DR.NetAttach()
@@ -970,7 +979,7 @@ W.OnLogin(function()
 		checkQueue()
 		if DR.GlowTick then W.Safe("glow", DR.GlowTick) end
 		if DR.CheckWuberHourNudge then W.Safe("wuberHour", DR.CheckWuberHourNudge) end
-		if W.Driver and W.Driver.CheckWuberHourPop then W.Safe("wuberHourPop", W.Driver.CheckWuberHourPop) end
+		checkHour()
 		checkBeacon()
 	end)
 end)

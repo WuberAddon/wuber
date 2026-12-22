@@ -22,7 +22,7 @@
 -- Later: UI.Driver.State (D.SetOnline, D.Role, D.Refresh at run time), Drive.Service (DR.SetOpt, DR.SetPaused,
 --   DR.IsPaused, DR.IsOpen), Drive.Core (DR.OPT_DEFAULTS), UI.Settings.Panel (UI.UpdateSettings at run time), UI.Kit (UI.MayOpen,
 --   UI.OtherCardUp, UI.ToastShowing, UI.InCinematic, rideActive), UI.WhatsNew (PlaceBeside)
--- Events: listens Listen SETTINGS, login; fires SETTINGS (drive.<key>, as Settings does)
+-- Events: listens Listen SETTINGS, Listen WUBER_HOUR_DUE, login; fires SETTINGS (drive.<key>, as Settings does)
 -- Standalone: no
 -- Test: tests/youdecide/you_decide_test.lua, tests/youdecide/over_drive_tab_test.lua
 --
@@ -1167,6 +1167,8 @@ do
 			D.CheckWuberHourPop()
 		end
 	end
+
+	W.Listen("WUBER_HOUR_DUE", function() D.CheckWuberHourPop() end)
 
 	-- the pop-up's answer to each event; UI.Driver.State registers them, where they always stood in each event's order
 	local on = {}
