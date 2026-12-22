@@ -872,6 +872,8 @@ local function run(msg)
 		W.Safe("language", W.Locale.Command, rest)
 	elseif cmd == "eats" and type(W.Eats) == "table" and type(W.Eats.Command) == "function" then
 		W.Safe("eats", W.Eats.Command, rest) -- (2.6.0) /wuber eats on | off: Wuber Eats' saved switch (Eats/Switch.lua)
+	elseif cmd == "feature" and type(W.FeatureCommand) == "function" and W.FeatureCommand(rest) then
+		return -- (a word that names no feature goes on as a place, below)
 	elseif cmd == "vig" then
 		if type(W.UnlockVig) == "function" then W.Safe("vig", W.UnlockVig, rest) end
 	elseif cmd == "xmas" then
@@ -897,7 +899,7 @@ local DRIVE_PARTS = {
 }
 -- Rider-side parts that load late: a table of that name under W.UI (UI.Bug, UI.Fold, UI.Share, UI.Bird, UI.Tips).
 local UI_PARTS = { "Bug", "Fold", "Share" }
-local MOD_PARTS = { { "UI.Bird", "Show" }, { "UI.Tips", "ShowNow" }, { "UI.Rider.ScrollHop", "HomeSlot" }, { "Net.ChannelSlots", "tick" }, { "Net.ChannelScale", "hold" }, { "UI.StreamMark", "Show" }, { "UI.Driver.Reach", "DrawReach" }, { "UI.BagMarks", "Setup" } } -- modules without a UI.* table: a function on the module
+local MOD_PARTS = { { "UI.Bird", "Show" }, { "UI.Tips", "ShowNow" }, { "UI.Rider.ScrollHop", "HomeSlot" }, { "Net.ChannelSlots", "tick" }, { "Net.ChannelScale", "hold" }, { "UI.StreamMark", "Show" }, { "UI.Driver.Reach", "DrawReach" } } -- modules without a UI.* table: a function on the module
 function W.MissingParts()
 	local DR = W.Drive
 	local out = {}
@@ -947,6 +949,10 @@ function W.MissingParts()
 		local ok, mod = false, nil
 		if W.modules[p[1]] then ok, mod = pcall(W.Mod, p[1]) end -- (asking the registry for a module not loaded is a login error)
 		if not ok or type(mod) ~= "table" or type(mod[p[2]]) ~= "function" then out[#out + 1] = p[1]:gsub("%.", "_") end
+	end
+	-- features (docs/FEATURES.md): the list is written by tools/features.lua
+	for _, n in ipairs(W.FEATURE_PARTS or {}) do
+		if not W.modules[n] then out[#out + 1] = (n:gsub("%.", "_")) end
 	end
 	if W.RINGS_WAS_ON then for _, p in ipairs({ { "Rings", "tick" }, { "RingBudget", "arrange" }, { "RingGuard", "drop" }, { "RingRider", "tick" }, { "RingTurn", "step" }, { "RingList", "tick" }, { "RingTrust", "tick" } }) do if not (W.modules["Net." .. p[1]] and type(W.Mod("Net." .. p[1])[p[2]]) == "function") then out[#out + 1] = "Net_" .. p[1] end end end -- rings
 	return out

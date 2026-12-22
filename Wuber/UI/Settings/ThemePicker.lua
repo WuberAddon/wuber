@@ -1763,7 +1763,7 @@ function Mod.buildWindowPage(makePage)
 	end)
 	T.Tip(resetBtn, W.L["Reset"], W.L["Puts the window back at its usual place and size: the middle of the screen, or beside the chat box when the middle would cover it."])
 	st.controls.resetPos = resetBtn
-	y = Mod.winHeightRow(winSec, y) y = Mod.streamRow(winSec, y) y = Mod.streamMarkRow(winSec, y) y = Mod.themeRow(winSec, y) y = Mod.languageRow(winSec, y) y = Mod.fxRow(winSec, y) y = Mod.realmTypeRow(winSec, y) winSec.baseH = y + 6 -- (2.5.0) the language row: none on an English client
+	y = Mod.winHeightRow(winSec, y) y = Mod.streamRow(winSec, y) y = Mod.streamMarkRow(winSec, y) y = Mod.themeRow(winSec, y) y = Mod.languageRow(winSec, y) y = Mod.fxRow(winSec, y) y = Mod.realmTypeRow(winSec, y) y = RowsMod.featureRows(winSec, y, "window") winSec.baseH = y + 6 -- (2.5.0) the language row: none on an English client
 
 	-- This window: Advanced (Wide pages)
 	local winAdv = makePage("window", true)

@@ -1,19 +1,19 @@
--- Module: UI.BagMarks
+-- Module: Features.BagMarks.Marks
 -- Purpose: Wuber's small mark on the bag items it works with, in Baganator's bags: the conjured food and water of Wuber Eats
 --   and Soul Shards. Only through Baganator's public Baganator.API.RegisterCornerWidget; without Baganator nothing is made.
 -- API: (none)
--- Internals: Marked (an item id -> true when it gets the mark), Setup
+-- Internals: Marked (an item id -> true when it gets the mark), Start (at login)
 -- Uses: (none)
 -- Later: Eats.Items (Eats.IsConjured), Drive.Core (DR.SHARD_ITEM)
--- Events: listens login; fires (none)
+-- Events: (none: W.Feature starts it at login)
 -- Standalone: no
--- Test: tests/ui/bagmarks_test.lua
--- From: new in Wuber 2.9.5
+-- Test: Wuber/Features/BagMarks/tests/bagmarks_test.lua
+-- From: UI.BagMarks (new in Wuber 2.9.5)
 --
 -- The player moves the mark to another corner or takes it off in Baganator's own icon settings, where it is listed as
 -- "Wuber"; Baganator remembers that, so Wuber has no switch of its own for it.
 local _, W = ...
-local Mod = W.Module("UI.BagMarks", {})
+local Mod = W.Module("Features.BagMarks.Marks", {})
 
 local SIZE = 14 -- px: the mark on a bag icon
 local done = false
@@ -42,7 +42,7 @@ local function wants(_, details)
 	return type(details) == "table" and Mod.Marked(details.itemID) or false
 end
 
-function Mod.Setup()
+function Mod.Start()
 	if done then return true end
 	local bags = W.Plain(Baganator)
 	local api = type(bags) == "table" and bags.API or nil
@@ -52,5 +52,3 @@ function Mod.Setup()
 	-- quick, so it is never put off to a later frame
 	return (pcall(api.RegisterCornerWidget, "Wuber", "wuber_mark", wants, newMark, { corner = "top_right", priority = 99 }, true))
 end
-
-W.OnLogin(function() Mod.Setup() end)
