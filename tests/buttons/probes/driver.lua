@@ -25,11 +25,11 @@ return {
 		skip = "secure button: runs a game macro or secure action, never clicked" },
 	{ id = "Closed <Button> @Button.lua", on = "console_open",
 		skip = "secure button: WuberDriveButton runs a game macro or secure action, never clicked" },
-	{ id = "Open <Button> @Build.lua", on = "console_open",
+	{ id = "Open <Button> @Console.lua", on = "console_open",
 		skip = "covered by secure button WuberGoButton in this state, never clicked" },
-	{ id = "(no label) Build.lua <Frame> @Build.lua", srcName = "Build.lua slot", srcMatch = S.src("Wuber/UI/Driver/Build.lua", 'local slot = CreateFrame("Frame", nil, v)'), on = "console_open",
+	{ id = "(no label) Console.lua <Frame> @Console.lua", srcName = "Console.lua slot", srcMatch = S.src("Wuber/UI/Driver/Console.lua", 'local slot = CreateFrame("Frame", nil, v)'), on = "console_open",
 		skip = "covered by secure button WuberDriveButton in this state, never clicked" },
-	{ id = "Closed <Frame> @Build.lua", on = "note",
+	{ id = "Closed <Frame> @Console.lua", on = "note",
 		skip = "covered by the Note sheet backdrop in this state" },
 
 	-- Phone header / window chrome (probed on console_open)
@@ -130,7 +130,7 @@ return {
 			local scr = ctx.W.UI.drive and ctx.W.UI.drive.screens and ctx.W.UI.drive.screens.earnings
 			return scr and scr.frame and scr.frame:IsShown() == true, "expected Earnings screen to be shown"
 		end },
-	{ id = "Pause <Button> @Build.lua", on = "console_open",
+	{ id = "Pause <Button> @Console.lua", on = "console_open",
 		setup = function(ctx)
 			ctx.W.Driver.SetOnline(true)
 			ctx.w:advance(0.3)
@@ -139,7 +139,7 @@ return {
 		check = function(ctx)
 			return ctx.W.Drive.IsPaused() == true, "expected Drive.IsPaused() == true"
 		end },
-	{ id = "Advertise <Button> @Build.lua", on = "console_open",
+	{ id = "Advertise <Button> @Console.lua", on = "console_open",
 		does = "Shows the 'Open first, then advertise' toast when the console is closed.",
 		check = function(ctx)
 			return hasText(ctx, "Open first, then advertise"), "expected toast 'Open first, then advertise'"
@@ -316,7 +316,7 @@ return {
 			local wiz = ctx.W.UI.drive and ctx.W.UI.drive.wizard
 			return wiz and wiz.frame and wiz.frame:IsShown() == true, "expected Wizard screen to be shown"
 		end },
-	{ id = "-- <Button> @Build.lua", on = "console_open",
+	{ id = "-- <Button> @Console.lua", on = "console_open",
 		skip = "no probe yet (added by tools/update-gates.sh): write a real probe (does + check) or give the real reason" },
 	{ id = "Whisper back: on <Button> @Mini.lua", on = "console_open",
 		skip = "no probe yet (added by tools/update-gates.sh): write a real probe (does + check) or give the real reason" },

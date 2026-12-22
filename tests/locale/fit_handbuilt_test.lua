@@ -1,6 +1,6 @@
 -- Text fit for the hand-built buttons (the text-fit design, group 2): seven controls built with CreateFrame or sized by
 -- hand, each now bound to its box with T.Box(label, button, { min = <its English width>, pad = ... }):
---   the console's Skip (UI/Driver/Build.lua), the guide card's Skip tips (UI/Coach.lua), the Trips page's "Scroll for
+--   the console's Skip (UI/Driver/Console.lua), the guide card's Skip tips (UI/Coach.lua), the Trips page's "Scroll for
 --   your trips" cue (UI/Rider/Trips.lua), the pay card's tip keys (UI/Rider/Ride.lua), Home's "Why?" (UI/Rider/Home.lua),
 --   the bird card's Book pill (UI/Bird.lua) and the crew offer's "Hide them" (UI/Driver/Mini.lua).
 -- In each of the nine other languages every one of them shows its whole words: the label is not cut (the fake game's
@@ -80,7 +80,7 @@ end
 local PROBES = {}
 
 -- the console's Skip: (2.9.1, the compact card) at the status line's right end, in the place of today's take while it
--- shows (UI/Driver/Build.lua buildSlot, UI/Driver/State.lua placeStatus); it was in the hero card's top band, 12 inside its right edge
+-- shows (UI/Driver/Console.lua buildSlot, UI/Driver/State.lua placeStatus); it was in the hero card's top band, 12 inside its right edge
 PROBES[#PROBES + 1] = { name = "console Skip", english = { 58 }, run = function(loc)
 	local w = T.newWorld()
 	local d = client(w, "Lockale", "WARLOCK", loc, nil, true)
