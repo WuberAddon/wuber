@@ -403,11 +403,13 @@ local function bedColour(view, card, bed, top)
 	local r2, g2, b2 = T.RGB(low)
 	return { r + (r2 - r) * k, g + (g2 - g) * k, bl + (b2 - bl) * k }, k
 end
-local function paintFade(t, top, colour, bed)
+-- named: the caller said what is behind the list, and that is it. The upper shade is the lighter one: nothing above it is shaded, so a
+-- strong one draws a line there.
+local function paintFade(t, top, colour, bed, named)
 	local full = 1
 	if bed then colour = bed
-	elseif T.GlassWindow() then colour, full = T.Look("text.shade"), 0.5 end
-	local r, g, b = T.RGB(colour)
+	elseif T.GlassWindow() and not named then colour, full = T.Look("text.shade"), top and 0.3 or 0.5 end
+	local r, g, b = T.RGB(colour or "black")
 	local lo, hi = top and 0 or full, top and full or 0 -- VERTICAL: min is the bottom, max the top
 	local ok = false
 	if type(CreateColor) == "function" and t.SetGradient then
@@ -478,7 +480,7 @@ function T.EdgeFade(view, opts)
 	Try(view, "SetClipsChildren", true)
 	local holder = CreateFrame("Frame", nil, view)
 	holder:SetAllPoints(view)
-	local fd = { view = view, holder = holder, colour = opts.colour or "black", size = opts.size or 24,
+	local fd = { view = view, holder = holder, colour = opts.colour, size = opts.size or 24,
 		content = opts.content, source = opts.source, lift = tonumber(opts.lift) or 40, wait = 0, still = 0 }
 	fd.top, fd.bottom = fadeTex(holder, true), fadeTex(holder, false)
 	if opts.bar ~= false then
@@ -490,7 +492,7 @@ function T.EdgeFade(view, opts)
 		fd.thumb = barTex(on, "muted", 0.7)
 	end
 	function fd.SetColour(self, c)
-		self.colour = c or "black"
+		self.colour = c
 		local bed, card = bedOf(view)
 		self.bed, self.bedCard = bed, card
 		local high, low
@@ -498,8 +500,8 @@ function T.EdgeFade(view, opts)
 			high, self.bedHigh = bedColour(view, card, bed, true)
 			low, self.bedLow = bedColour(view, card, bed, false)
 		end
-		paintFade(self.top, true, self.colour, high)
-		paintFade(self.bottom, false, self.colour, low)
+		paintFade(self.top, true, self.colour, high, c ~= nil)
+		paintFade(self.bottom, false, self.colour, low, c ~= nil)
 	end
 	function fd.Bar(self)
 		paintBar(self, amounts(self))
@@ -905,16 +907,19 @@ local function watchOne(ws, obj, names, fresh)
 			KIND[ty] = kind
 		end
 		r.kind = kind
-		for _, name in ipairs(names) do
-			local cur = obj[name]
-			if type(cur) == "function" and cur ~= WRAP[name] then
-				if rawget(obj, name) == nil and (kind[name] == nil or kind[name] == cur) then
-					kind[name] = cur
+		local rawget, type = rawget, type -- (this loop is the dearest part of a long list's first draw)
+		for i = 1, #names do
+			local name = names[i]
+			local cur, wrap = obj[name], WRAP[name]
+			if cur ~= wrap and type(cur) == "function" then
+				local usual = kind[name]
+				if (usual == cur or usual == nil) and rawget(obj, name) == nil then
+					if usual == nil then kind[name] = cur end
 				else
 					r.prev = r.prev or {}
 					r.prev[name] = cur
 				end
-				obj[name] = WRAP[name]
+				obj[name] = wrap
 			end
 		end
 	end
@@ -1582,7 +1587,9 @@ local function sheetSkin(card, kind)
 		card.bg = glass and card.surface.fill or flat
 	end)
 end
-local function topRounded(frame, colour, radius, layer, sub)
+-- (a sheet's own fill is made when it is first seen, or first asked for: s.parts. Most sheets of a page are never opened, and on glass
+-- none of them shows it.)
+local function topParts(frame, radius, layer, sub)
 	local px = radius or T.CORNER.radius
 	local c = 0.25
 	local coords = {
@@ -1604,14 +1611,33 @@ local function topRounded(frame, colour, radius, layer, sub)
 	parts.T:SetPoint("BOTTOMRIGHT", parts.TR, "BOTTOMLEFT")
 	parts.M:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -px)
 	parts.M:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
-	local s = { parts = parts, colour = colour or "panel", alpha = 1 }
+	return parts
+end
+local function topRounded(frame, colour, radius, layer, sub)
+	local s = { colour = colour or "panel", alpha = 1, shown = true }
+	local function paint(parts)
+		local r, g, b, al = T.RGB(s.colour, s.alpha)
+		for _, t in pairs(parts) do t:SetVertexColor(r, g, b, al) end
+	end
+	setmetatable(s, { __index = function(_, k)
+		if k ~= "parts" then return nil end
+		s.parts = topParts(frame, radius, layer, sub)
+		paint(s.parts)
+		if not s.shown then s:SetShown(false) end
+		return s.parts
+	end })
 	function s.SetColor(self, col, a)
 		self.colour, self.alpha = col, a or 1
-		local r, g, b, al = T.RGB(col, self.alpha)
-		for _, t in pairs(self.parts) do t:SetVertexColor(r, g, b, al) end
+		local parts = rawget(self, "parts")
+		if parts then paint(parts) end
 	end
-	function s.SetShown(self, shown) for _, t in pairs(self.parts) do t:SetShown(shown) end end
-	s:SetColor(s.colour)
+	function s.SetShown(self, shown)
+		self.shown = shown and true or false
+		local parts = rawget(self, "parts") or self.shown and Try(frame, "IsVisible") == true and self.parts
+		if parts then for _, t in pairs(parts) do t:SetShown(self.shown) end end
+	end
+	function s.Seen() return s.shown and s.parts end
+	Try(frame, "HookScript", "OnShow", s.Seen)
 	if type(T.OnTheme) == "function" then
 		T.OnTheme(s, function() s:SetColor(s.colour, s.alpha) end)
 	end
@@ -1679,7 +1705,8 @@ function T.Sheet(host, height, title, opts)
 	card:SetHeight(height or 300)
 	card:EnableMouse(true)
 	card.wuberNoTip = true
-	card.bg = topRounded(card, "panel", 14, "BACKGROUND", 0)
+	local flat = topRounded(card, "panel", 14, "BACKGROUND", 0)
+	card.bg = flat
 	sheetSkin(card, "sheet")
 	sh.card = card
 	dress(card, function() sh:Close(nil, true) end, true, height == nil)
@@ -1730,7 +1757,7 @@ function T.Sheet(host, height, title, opts)
 	function sh.Link(self, ...) return card:Link(...) end
 	function sh.SetSheetHeight(self, h) self.sheetH = h card:SetHeight(h) end
 	if height == nil then
-		columnIn(sh, card, function() return (tonumber(host:GetHeight()) or 0) - math.max(40, head and head + 8 or 0) end,
+		columnIn(sh, card, function() return (tonumber(host:GetHeight()) or 0) - math.max(44, head and head + 8 or 0) end, -- (44: a page's header)
 			function(h) sh:SetSheetHeight(h) end, tall)
 	end
 	local function instant() return secure and InCombatLockdown and InCombatLockdown() end
@@ -1738,6 +1765,7 @@ function T.Sheet(host, height, title, opts)
 		finish(self)
 		self.open = true
 		self:Show()
+		flat.Seen()
 		paintDim()
 		if widest then put(self.at or 0, true) end -- (its width first: what is in it is measured by that)
 		if self.FitColumn then self.FitColumn() end
@@ -1958,10 +1986,15 @@ end
 -- T.Para(parent, size, colour, width, weight): size is a T.SIZE name; a wrapping paragraph whose height follows its text
 -- (fs:SetPara(text) measures the lines, so nothing is cut off and nothing floats in a gap). The measure is a first guess:
 -- after the text is set, the game is asked whether it is cut and its answer decides the lines (T.ParaFit).
+-- (3.0.0, speed) A text's width is the sum of its letters, so each word is measured once and added up: a settings page asked for the width
+-- of every beginning of every line before. Only a text with the game's own codes in it ("|") is still measured as it grows: a code
+-- may reach over a space.
 local function paraLines(text, px, weight, room, slack)
-	local total = 0
-	for line in (tostring(text or "") .. "\n"):gmatch("([^\n]*)\n") do
-		local n, cur = 1, ""
+	text, slack = tostring(text or ""), slack or 1.07
+	local total, plain = 0, not text:find("|", 1, true)
+	local space = plain and T.MeasureText(" ", px, weight) or 0
+	for line in (text .. "\n"):gmatch("([^\n]*)\n") do
+		local n, cur, far = 1, "", 0
 		for word in line:gmatch("%S+") do
 			-- (wave 4) Chinese and Japanese have no spaces: each character may end a line, so a word holding such characters is
 			-- measured piece by piece (a word without them is the one piece it always was)
@@ -1979,10 +2012,13 @@ local function paraLines(text, px, weight, room, slack)
 			local whole = word
 			for p = 1, pieceList and #pieceList or 1 do
 			word = pieceList and pieceList[p] or whole
-			local try = cur == "" and word or (cur .. ((pieceList and p > 1) and "" or " ") .. word)
+			local joined = pieceList and p > 1
+			local try = plain and word or cur == "" and word or (cur .. (joined and "" or " ") .. word)
+			local wide = (plain or cur ~= "") and T.MeasureText(try, px, weight) or 0
+			local to = plain and cur ~= "" and far + (joined and 0 or space) + wide or wide
 			-- (#265 #269 #270) 7% over the font table (was 4): the game draws small text about 6% wider than the font table (2.4.3 run 3);
 			-- a spare line costs a little height, a cut line loses words
-			if cur ~= "" and T.MeasureText(try, px, weight) * (slack or 1.07) > room then n, cur = n + 1, word else cur = try end
+			if cur ~= "" and to * slack > room then n, cur, far = n + 1, word, wide else cur, far = try, to end
 			end
 		end
 		total = total + n
@@ -2136,7 +2172,7 @@ local function rowLayout(row)
 	-- (3.0.0) one long word that would be cut beside the control: the control goes under the words, and they get the whole width
 	local under = false
 	if row.rightFrame and row.rightW > 0 and row.kind ~= "chevron" then
-		local need = math.max(longest(row.title, row.titleText), hasSub and longest(row.sub, row.subText) or 0)
+		local need = math.max(longest(row.title, row.titleText, room), hasSub and longest(row.sub, row.subText, room) or 0)
 		if need > room then under, room = true, math.max(room, row.group.width - row.textX - ROW.pad) end
 		row.title.paraBreak = need > room or nil -- (wider than even that: broken inside the word, never "...")
 		row.sub.paraBreak = row.title.paraBreak
@@ -2395,7 +2431,7 @@ function Group:Row(opts)
 	Try(row, "EnableMouse", true)
 	if opts.onClick and kind ~= "button" then
 		row:RegisterForClicks("LeftButtonUp")
-		row.fill = T.Rounded(row, ROW.clear, T.CORNER.radius, "BACKGROUND", 1)
+		row.fill = T.Rounded(row, ROW.clear, T.CORNER.radius, "BACKGROUND", 1, nil, "late")
 		row:SetScript("OnEnter", function(r) r.fill:SetColor("hover") end)
 		row:SetScript("OnLeave", function(r) r.fill:SetColor(ROW.clear) end)
 		row:SetScript("OnClick", function(r)
@@ -2444,12 +2480,15 @@ end
 
 -- (#317) the card laid out now, even inside a text refresh: for a page that needs the card's real height to place what is under it
 function Group:LayoutNow()
-	local y, last = 0, nil
+	local y, last, at = 0, nil, T.scaleEpoch or 0
 	for _, row in ipairs(self.rows) do
 		if not row.off then
 			local h = rowLayout(row)
 			T.PlaceOnce(row, "TOPLEFT", self, "TOPLEFT", 0, -y)
-			T.Hairline(row.divider)
+			if row.hairAt ~= at then
+				row.hairAt = at
+				T.Hairline(row.divider)
+			end
 			row.divider:Show()
 			y = y + h
 			last = row
@@ -2522,8 +2561,16 @@ function T.FlatCard(frame, fill, opts)
 			local layer, sub = "BACKGROUND", 0
 			local m = type(fill) == "table" and type(fill.parts) == "table" and fill.parts.M
 			if m and m.GetDrawLayer then layer, sub = m:GetDrawLayer() end
-			frame.edge = T.Edge(frame, "line", T.CORNER.radius, layer or "BACKGROUND", math.min(7, (tonumber(sub) or 0) + 1))
-			paintEdge(T.GlassWindow())
+			-- (its strength from the start: under a fade, as when its page opens, the game takes no other. One that is fainter at the foot
+			-- has it in its gradient: that lies on a full one)
+			local glass, rest = T.GlassWindow(), "line"
+			local low = glass and T.Look("plain.borderLow")
+			if glass and not low then
+				local r, g, b, a = T.RGB(T.Look("plain.border"), T.Look("plain.borderAlpha"))
+				rest = { r, g, b, a }
+			end
+			frame.edge = T.Edge(frame, rest, T.CORNER.radius, layer or "BACKGROUND", math.min(7, (tonumber(sub) or 0) + 1))
+			if low then paintEdge(true) end
 		end
 		-- (login memory) a card nobody has seen yet gets its edge the first time it shows: the cards built at login
 		-- under a closed window (the Drive console's, the driver rows') do not hold nine textures each until then

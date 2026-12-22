@@ -61,13 +61,18 @@ T.WEIGHT = {
 -- 12 is 12, 13 to 15 is 14, 16 to 19 is 17, 20 to 23 is 22, 24 to 34 is 28, anything larger is 40.
 T.SCALE = { 11, 12, 14, 17, 22, 28, 40 }
 local SNAP_UPTO = { 11, 12, 15, 19, 23, 34 }
+local snapped = {} -- (the few sizes asked for are asked for again and again)
 function T.Snap(px)
+	local at = snapped[px]
+	if at then return T.SCALE[at] end
 	px = tonumber(px)
 	if not px then return T.SIZE.body end
+	at = #T.SCALE
 	for i = 1, #SNAP_UPTO do
-		if px <= SNAP_UPTO[i] then return T.SCALE[i] end
+		if px <= SNAP_UPTO[i] then at = i break end
 	end
-	return T.SCALE[#T.SCALE]
+	snapped[px] = at
+	return T.SCALE[at]
 end
 
 ---------------------------------------------------------------------------
@@ -162,8 +167,9 @@ local Try = T.Try
 ---------------------------------------------------------------------------
 
 local function fontSize(size)
-	if type(size) == "string" then size = T.SIZE[size] end
-	return T.Snap(tonumber(size) or T.SIZE.body)
+	size = T.SIZE[size] or size -- (a name, or a number as it is)
+	local at = snapped[size]
+	return at and T.SCALE[at] or T.Snap(tonumber(size) or T.SIZE.body)
 end
 
 -- S12 (round 9): the smallest text drawn a notch larger, in this one place. Every size the code
@@ -175,7 +181,8 @@ end
 T.READABLE = { under = 11, by = 1 }
 local function drawn(px)
 	local r = T.READABLE
-	if type(r) == "table" and tonumber(r.under) and px < r.under then return px + (tonumber(r.by) or 0) end
+	local under = r and r.under
+	if under and px < under then return px + (r.by or 0) end
 	return px
 end
 function T.DrawnSize(size) return drawn(fontSize(size)) end
@@ -351,6 +358,7 @@ function T.RefreshText() layoutsHeld(refreshAll) end
 -- or window changed, so every Wuber label.
 local refitAll -- (the shapes: below)
 function T.Resized(frame)
+	T.scaleEpoch = (T.scaleEpoch or 0) + 1 -- (how often: what was worked out at a scale is good while it stands)
 	refitAll()
 	if frame then T.RefreshTextUnder(frame) else T.RefreshTextSoon() end
 	if W.Fire then W.Fire("TEXT_SCALE", frame) end
@@ -703,8 +711,13 @@ function Box.probe(fs, text, px, weight, at)
 		Try(p, "SetWordWrap", false)
 		Box.fs, Box.host, Box.hostScale = p, f, 1
 	end
-	local want, ue = scaleOf(fs) or scaleOf(at) or scaleOf(T.scaleHost), scaleOf(UIParent)
-	local s = want and ue and want / ue or 1
+	local want, s = scaleOf(fs) or scaleOf(at) or scaleOf(T.scaleHost), 1
+	if want and want == Box.want and Box.epoch == T.scaleEpoch then s = Box.hostScale
+	elseif want then
+		local ue = scaleOf(UIParent)
+		if ue then s = want / ue end
+	end
+	Box.want, Box.epoch = want, T.scaleEpoch
 	if math.abs(s - (Box.hostScale or 1)) > 0.0001 and Box.host then
 		Box.hostScale = s
 		pcall(method, Box.host, "SetScale", s)
@@ -1420,6 +1433,21 @@ local NINE = {
 	BL = { 0, "c", "1-c", 1 }, B = { "c", "1-c", "1-c", 1 }, BR = { "1-c", 1, "1-c", 1 },
 }
 
+local function nineAt(c) -- (worked out once for each c)
+	local all = NINE[c]
+	if not all then
+		all = {}
+		for k, tc in pairs(NINE) do
+			if type(k) == "string" then
+				all[k] = {}
+				for i, x in ipairs(tc) do all[k][i] = x == "c" and c or x == "1-c" and 1 - c or x end
+			end
+		end
+		NINE[c] = all
+	end
+	return all
+end
+
 local Slice = {}
 Slice.__index = Slice
 function Slice:SetColor(c, alpha)
@@ -1440,20 +1468,20 @@ end
 
 -- anchor: lay the slices round another region (they still belong to frame, so they draw at
 -- frame's level: the phone's shadow sits under the window and round the whole handset).
-function T.NineSlice(frame, name, px, c, layer, sub, out, anchor)
+-- whole: a plain fill whose middle reaches from side to side, so it needs no strip at the left and the right (seven textures).
+function T.NineSlice(frame, name, px, c, layer, sub, out, anchor, whole)
 	out = out or 0
-	local s = setmetatable({ parts = {} }, Slice)
-	local function v(x)
-		if x == "c" then return c elseif x == "1-c" then return 1 - c end
-		return x
+	layer, sub, name = layer or "BACKGROUND", sub or 0, T.MEDIA .. name
+	local p = {}
+	local s = setmetatable({ parts = p }, Slice)
+	for k, tc in pairs(nineAt(c)) do
+		if not (whole and (k == "L" or k == "R")) then
+			local t = frame:CreateTexture(nil, layer, nil, sub)
+			t:SetTexture(name)
+			t:SetTexCoord(tc[1], tc[2], tc[3], tc[4])
+			p[k] = t
+		end
 	end
-	for k, tc in pairs(NINE) do
-		local t = frame:CreateTexture(nil, layer or "BACKGROUND", nil, sub or 0)
-		t:SetTexture(T.MEDIA .. name)
-		t:SetTexCoord(v(tc[1]), v(tc[2]), v(tc[3]), v(tc[4]))
-		s.parts[k] = t
-	end
-	local p = s.parts
 	local to = anchor or frame
 	p.TL:SetSize(px, px)
 	p.TL:SetPoint("TOPLEFT", to, "TOPLEFT", -out, out)
@@ -1467,6 +1495,11 @@ function T.NineSlice(frame, name, px, c, layer, sub, out, anchor)
 	p.T:SetPoint("BOTTOMRIGHT", p.TR, "BOTTOMLEFT")
 	p.B:SetPoint("TOPLEFT", p.BL, "TOPRIGHT")
 	p.B:SetPoint("BOTTOMRIGHT", p.BR, "BOTTOMLEFT")
+	if whole then
+		p.M:SetPoint("TOPLEFT", p.TL, "BOTTOMLEFT")
+		p.M:SetPoint("BOTTOMRIGHT", p.BR, "TOPRIGHT")
+		return s
+	end
 	p.L:SetPoint("TOPLEFT", p.TL, "BOTTOMLEFT")
 	p.L:SetPoint("BOTTOMRIGHT", p.BL, "TOPRIGHT")
 	p.R:SetPoint("TOPLEFT", p.TR, "BOTTOMLEFT")
@@ -1484,6 +1517,8 @@ end
 -- A corner is never more than half the frame's height. It follows the frame when it is sized later (OnSizeChanged, OnShow).
 -- out: how far the fill reaches outside the frame (an outline): its corners are that much larger. A shape that must keep a
 -- radius of its own whatever its size (the handset, the driver's big button) uses T.NineSlice itself.
+-- how: "line" the thin line round the shape in place of the fill; "whole" a fill of seven textures (T.NineSlice); "late" a fill that
+-- starts clear (a row under the mouse): it has no textures before it first gets a colour that can be seen.
 -- T.CORNER.radius reads the look table; window: the corner of the window art (Media/winbg.tga), for what must lie inside it
 -- (a sheet's dim); small: a frame lower than this cannot hold the app's corner; round: up to here a pill is fully round.
 T.CORNER = setmetatable({ small = 28, round = 32, window = 7 }, { __index = function(_, k)
@@ -1494,8 +1529,12 @@ local function cornerFor(s, h)
 	h = tonumber(h)
 	if s.pill then return math.min(s.pill.capsule and h and h / 2 or pillCorner(s.pill), h and h > 0 and h / 2 or 999) end -- (a pill's own fill)
 	local pill = s.host.wuberPill -- (the corner it is drawn with now: its round caps, or its rectangle's corner)
-	local r = pill and h and h > 0 and (pill.capsule and pill.parts[1] or pill.rect.parts.TL):GetWidth()
-		or s.asked or s.host.wuberCorner or T.CORNER.radius
+	local r
+	if pill and h and h > 0 then
+		if pill.v3 then r = math.min(pill.capsule and h / 2 or pillCorner(pill), h / 2)
+		else r = (pill.capsule and pill.parts[1] or pill.rect.parts.TL):GetWidth() end
+	end
+	r = r or s.asked or s.host.wuberCorner or T.CORNER.radius
 	if type(r) == "string" then r = tonumber(T.Look(r)) or 14 end
 	r = r + s.reach
 	if h and h > 0 then r = math.min(r, h / 2 + s.reach) end
@@ -1509,7 +1548,7 @@ local function askCorner(s, frame, radius)
 	if s.asked and not frame.wuberCorner then frame.wuberCorner = s.asked end
 end
 local TOPS, MIDS, FEET = { "TL", "T", "TR" }, { "L", "M", "R" }, { "BL", "B", "BR" }
-local CORNERS, SIDES = { "TL", "TR", "BL", "BR" }, { "T", "B", "L", "R" }
+local CORNERS = { "TL", "TR", "BL", "BR" }
 local function setCorners(s, px)
 	for _, k in ipairs(CORNERS) do s.parts[k]:SetSize(px, px) end
 end
@@ -1517,10 +1556,31 @@ end
 local function refitRings(on)
 	for _, ring in ipairs(on.rings or {}) do pcall(ring.refit) end
 end
-function T.Rounded(frame, colour, radius, layer, sub, out)
+local function lateRounded(frame, colour, radius, layer, sub, out)
+	local e = setmetatable({ parts = {}, colour = colour }, Slice)
+	function e.SetColor(self, c, alpha)
+		self.colour, self.alpha = c, alpha
+		if self.shape then return self.shape:SetColor(c, alpha) end
+		local r, g, b, a = T.RGB(c, alpha)
+		if a <= 0 then return end
+		self.shape = T.Rounded(frame, alpha and { r, g, b, a } or c, radius, layer, sub, out)
+		self.parts = self.shape.parts
+		if alpha then self.shape.colour, self.shape.alpha = c, alpha end
+		if self.hidden then Slice.SetShown(self, false) end
+	end
+	function e.SetShown(self, shown)
+		self.hidden = not shown
+		Slice.SetShown(self, shown)
+	end
+	e:SetColor(colour)
+	return e
+end
+function T.Rounded(frame, colour, radius, layer, sub, out, how)
+	if how == "late" then return lateRounded(frame, colour, radius, layer, sub, out) end
 	local ask = { reach = tonumber(out) or 0 }
 	askCorner(ask, frame, radius)
-	local s = T.NineSlice(frame, "rounded", cornerFor(ask, Try(frame, "GetHeight")), 0.25, layer or "BACKGROUND", sub or 0, out)
+	local s = T.NineSlice(frame, how == "line" and "rounded_edge" or "rounded", cornerFor(ask, Try(frame, "GetHeight")), 0.25,
+		layer or "BACKGROUND", sub or 0, out, nil, how == "whole")
 	s.host, s.asked, s.reach = frame, ask.asked, ask.reach
 	s:SetColor(colour or "card")
 	local function fit(_, _, h)
@@ -1548,6 +1608,61 @@ end
 -- shows. SetHeight chooses, so a fill sized later changes shape with it.
 local Pill3 = {}
 Pill3.__index = Pill3
+-- (3.0.0) T.AfterFade(frame, key, fn): W.Safe(fn, key) once no fade runs on frame or round it any more, the next frame at the earliest.
+-- The game does not take another strength (alpha) for a picture while an Alpha animation runs round it, and does not catch up later: what
+-- gets another strength must be painted once more. One waiting fn for each key; after four seconds it runs whatever still plays.
+do
+	local waits, seen, sweeper = {}, {}, nil
+	local function plays(...)
+		for i = 1, select("#", ...) do
+			local ag = select(i, ...)
+			if Try(ag, "IsPlaying") == true then
+				for _, a in ipairs({ Try(ag, "GetAnimations") }) do
+					if Try(a, "GetObjectType") == "Alpha" then return true end
+				end
+			end
+		end
+		return false
+	end
+	local function groupsOf(frame) return plays(frame:GetAnimationGroups()) end
+	local function fades(frame)
+		if type(frame) ~= "table" then return false end
+		if seen[frame] == nil then
+			local ran, on = pcall(groupsOf, frame)
+			seen[frame] = ran and on or fades(Try(frame, "GetParent"))
+		end
+		return seen[frame]
+	end
+	local function sweep(self, elapsed)
+		for k in pairs(seen) do seen[k] = nil end
+		local over
+		for key, w in pairs(waits) do
+			w.left = w.left - (tonumber(elapsed) or 0)
+			if w.left <= 0 or not fades(w.frame) then
+				over = over or {}
+				over[key] = w
+			end
+		end
+		for key, w in pairs(over or {}) do
+			waits[key] = nil
+			W.Safe("after a fade", w.fn, key)
+		end
+		if next(waits) == nil then self:Hide() end
+	end
+	function T.AfterFade(frame, key, fn)
+		local w = waits[key]
+		if w then
+			w.frame, w.fn, w.left = frame, fn, 4
+			return
+		end
+		waits[key] = { frame = frame, fn = fn, left = 4 }
+		if not sweeper then
+			sweeper = CreateFrame("Frame", nil, UIParent)
+			sweeper:SetScript("OnUpdate", sweep)
+		end
+		sweeper:Show()
+	end
+end
 function pillCorner(self)
 	local o = self.outer -- (T.PillInside: it lies in that one, 2 units from its edge: the two bends run beside each other)
 	if o then return math.max(2, (o.art and o.art.px or o.capsule and (tonumber(Try(o.frame, "GetHeight")) or 0) / 2 or pillCorner(o)) - 2) end
@@ -1557,25 +1672,38 @@ function pillCorner(self)
 end
 local function pillShow(self)
 	local on = not self.hidden
+	if on and self.v3 and not self.art then return self:SetColor(self.colour, self.alpha) end -- (it is made now)
 	for _, t in ipairs(self.parts) do
 		if on and (self.capsule or self.art) then t:Show() else t:Hide() end
 	end
 	if self.rect and not self.art then self.rect:SetShown(on and not self.capsule) end
 end
+local pillShapeOf -- a pill's fill with the new pictures (below, with the other shapes)
+local function pillAgain(self) self:SetColor(self.colour, self.alpha) end
 function Pill3:SetColor(c, alpha)
 	local r, g, b, a = T.RGB(c, alpha)
 	-- (2.9.1) a pill fill marked glass (T.Glass) lets a living skin's backdrop through; its words never fade
 	if self.glass then a = (tonumber(a) or 1) * (T.glassK or 1) end
+	if self.v3 and not self.art then -- (nothing of it can be seen: no pictures for it yet)
+		self.colour, self.alpha = c, alpha
+		if self.hidden or (tonumber(a) or 1) <= 0 then return end
+		pillShapeOf(self, self.tall)
+	end
 	for _, t in ipairs(self.parts) do t:SetVertexColor(r, g, b, a) end
 	if self.rect and not self.art then self.rect:SetColor(c, alpha) end
 	self.colour, self.alpha = c, alpha
+	if self.art and self.drawn ~= a then
+		if self.drawn then T.AfterFade(self.frame, self, pillAgain) end
+		self.drawn = a
+	end
 end
-function Pill3:SetHeight(h)
+function Pill3:SetHeight(h, real) -- (real: its frame's own height, where the caller has just asked)
 	h = tonumber(h) or 0
-	if self.art then -- (one shape for both: only its corner differs)
-		self.capsule = h <= T.CORNER.round and not self.outer
+	if self.v3 then -- (one shape for both: only its corner differs)
+		self.tall, self.capsule = h, h <= T.CORNER.round and not self.outer
 		self.rect = not self.capsule and self.art or nil
-		return self.art:Fit(h)
+		if self.art then self.art:Fit(h, real) end
+		return
 	end
 	self.parts[1]:SetWidth(h / 2)
 	self.parts[3]:SetWidth(h / 2)
@@ -1595,11 +1723,12 @@ function Pill3:SetShown(shown)
 	pillShow(self)
 end
 
-local pillShapeOf -- the same fill with the new pictures (below, with the other shapes)
-function T.PillFill(frame, colour, h, layer, sub, radius)
+-- hidden: made hidden (the chosen part of a choice that is not the one): it gets its pictures when it first shows, as a clear one does.
+function T.PillFill(frame, colour, h, layer, sub, radius, hidden)
 	local s = setmetatable({ parts = {}, frame = frame, layer = layer or "BACKGROUND", sub = sub or 0, radius = radius }, Pill3)
 	if T.HasArt() then
-		pillShapeOf(s, tonumber(h) or 32)
+		s.v3, s.hidden = true, hidden
+		s:SetHeight(tonumber(h) or 32)
 		s:SetColor(colour or "card")
 		if not (frame.wuberPill or frame.wuberCorner) then frame.wuberPill = s end
 		return s
@@ -1620,6 +1749,7 @@ function T.PillFill(frame, colour, h, layer, sub, radius)
 	m:SetPoint("BOTTOMRIGHT", r, "BOTTOMLEFT")
 	s:SetColor(colour or "card")
 	s:SetHeight(h or 32)
+	if hidden then s:SetShown(false) end
 	if not (frame.wuberPill or frame.wuberCorner) then frame.wuberPill = s end
 	return s
 end
@@ -1651,14 +1781,20 @@ function T.SheetAt(kind, px)
 		for n, x, y, more in tostring(T.ART[kind]):gmatch("(%d+)=(%d+),(%d+),?([%d,]*)") do
 			local w, h = more:match("(%d+),(%d+)")
 			n = tonumber(n)
-			list[#list + 1] = { n = n, x = tonumber(x), y = tonumber(y), w = tonumber(w) or n, h = tonumber(h) or n }
+			x, y = tonumber(x), tonumber(y)
+			local wide = T.ART.sheet
+			list[#list + 1] = { n = n, x = x, y = y, w = tonumber(w) or n, h = tonumber(h) or n,
+				x0 = x / wide, x1 = (x + n) / wide, y0 = y / wide, y1 = (y + n) / wide } -- (as SetTexCoord takes them)
 		end
-		sheets[kind] = list
+		sheets[kind], list.near = list, {}
 	end
-	local best = list[1]
+	local best = list.near[px]
+	if best then return best end
+	best = list[1]
 	for i = 2, #list do
 		if math.abs(list[i].n - px) < math.abs(best.n - px) then best = list[i] end
 	end
+	list.near[px] = best
 	return best
 end
 
@@ -1689,6 +1825,10 @@ Shape.SetShown, Shape.SetAlpha = Slice.SetShown, Slice.SetAlpha
 local function paintShape(self)
 	local r, g, b, a = T.RGB(self.colour, self.alpha)
 	local p, low = self.parts, self.low
+	if self.drawn ~= a then
+		if self.drawn and self.host then T.AfterFade(self.host, self, self.Repaint) end
+		self.drawn = a
+	end
 	if low == nil and not self.foot and not self.faded then
 		for _, t in pairs(p) do t:SetVertexColor(r, g, b, a) end
 		return
@@ -1696,14 +1836,17 @@ local function paintShape(self)
 	self.faded = true -- a picture that had a gradient once is always given one: the two do not mix
 	local fr, fg, fb, fa = r, g, b, low or a
 	if self.foot then fr, fg, fb, fa = T.RGB(self.foot, self.footAlpha) end
-	local k = math.min(0.5, self.px / math.max(1, self.tall))
+	-- (how tall it is now: one that was made before it was placed would have corners and sides in another shade than its middle)
+	local tall = tonumber(Try(self.host, "GetHeight")) or 0
+	local k = math.min(0.5, self.px / math.max(1, tall > 0 and tall or self.tall))
+	if p.M and self.art then fade(p.M, fr, fg, fb, fa, r, g, b, a) end -- (it reaches from the upper edge to the lower)
 	local r1, g1, b1, a1 = r + (fr - r) * k, g + (fg - g) * k, b + (fb - b) * k, a + (fa - a) * k
 	local r2, g2, b2, a2 = fr + (r - fr) * k, fg + (g - fg) * k, fb + (b - fb) * k, fa + (a - fa) * k
 	for i = 1, 3 do
-		fade(p[TOPS[i]], r1, g1, b1, a1, r, g, b, a)
-		local m = p[MIDS[i]]
-		if m then fade(m, r2, g2, b2, a2, r1, g1, b1, a1) end
-		fade(p[FEET[i]], fr, fg, fb, fa, r2, g2, b2, a2)
+		local top, m, foot = p[TOPS[i]], p[MIDS[i]], p[FEET[i]]
+		if top then fade(top, r1, g1, b1, a1, r, g, b, a) end
+		if m and not (self.art and i == 2) then fade(m, r2, g2, b2, a2, r1, g1, b1, a1) end
+		if foot then fade(foot, fr, fg, fb, fa, r2, g2, b2, a2) end
 	end
 end
 Shape.Repaint = paintShape
@@ -1715,72 +1858,180 @@ function Shape:Fade(top, low, alpha, lowAlpha)
 	self.colour, self.alpha, self.foot, self.footAlpha = top, alpha, low, lowAlpha
 	paintShape(self)
 end
--- the corner for the frame as it is now
-function Shape:Fit(h)
-	h = tonumber(h) or tonumber(Try(self.host, "GetHeight")) or 0
-	local r, k = cornerFor(self, h), self.art and T.PixelScale(self.host) or 1
-	if r == self.wants and k == self.scale and self.wide == self.drawnWide and (h == self.tall or not self.faded) then return end
-	local p = self.parts
-	self.wants, self.scale, self.tall, self.drawnWide = r, k, h, self.wide
-	if self.art then
-		local px = math.floor(r * k + 0.5)
-		if h > 0 then px = math.min(px, math.floor(h * k / 2 + 0.01)) end
-		px = math.max(2, px)
-		r = px / k
-		local kind, file, thick = "corner", "corner", nil
-		if self.line then
-			thick = math.max(1, math.min(4, math.floor(k * (self.wide or 1) + 0.5)))
-			kind, file = "edge" .. thick, thick > 2 and "edge_thick" or "edge"
-		end
-		local q, wide = T.SheetAt(kind, px), T.ART.sheet
-		local x0, x1, y0, y1 = q.x / wide, (q.x + q.n) / wide, q.y / wide, (q.y + q.n) / wide
-		for _, c in ipairs(CORNERS) do p[c]:SetTexture(T.MEDIA .. "v3\\" .. file) end
-		p.TL:SetTexCoord(x0, x1, y0, y1) p.TR:SetTexCoord(x1, x0, y0, y1)
-		p.BL:SetTexCoord(x0, x1, y1, y0) p.BR:SetTexCoord(x1, x0, y1, y0)
-		if self.line then -- the straight sides: the row of pixels next to the bend, where it is upright, all along
-			local u0, u1, v0, v1 = (q.x + q.n + 0.49) / wide, (q.x + q.n + 0.51) / wide, (q.y + q.n + 0.49) / wide, (q.y + q.n + 0.51) / wide
-			for i = 1, 4 do p[SIDES[i]]:SetTexture(T.MEDIA .. "v3\\" .. file) end
-			p.T:SetTexCoord(u0, u1, y0, y1) p.B:SetTexCoord(u0, u1, y1, y0)
-			p.L:SetTexCoord(x0, x1, v0, v1) p.R:SetTexCoord(x1, x0, v0, v1)
-		end
+local allShapes = setmetatable({}, { __mode = "k" })
+local agreed = {} -- scale -> true, and at: the moment (scaleStill)
+local newShape
+do
+-- With the new pictures a shape has no more of them than it needs (a page of settings has three hundred pills): four corners, a
+-- fill's middle from the upper edge to the lower, a line's upper and lower side. The left and the right side come when there is room between
+-- the corners. Where that is less than two pixels a fill needs none: a corner's picture goes on that far under its bend. (A line has
+-- them for any part of a pixel: a corner drawn a hair taller would blur its upper side.)
+local MORE = 2 -- (tools/art/make_v3_art.py: PAD)
+local floor, min, max = math.floor, math.min, math.max
+local function plainPiece(t) -- (a plain strip: from the sheet's white block)
+	local q, one = T.SheetAt("white", 16), 1 / T.ART.sheet
+	t:SetTexCoord(q.x0 + 4 * one, q.x0 + 12 * one, q.y0 + 4 * one, q.y0 + 12 * one)
+end
+local function sideOf(s, k, up, low)
+	local t = s.host:CreateTexture(nil, s.layer, nil, s.sub)
+	t:SetTexture(T.MEDIA .. "v3\\" .. s.file)
+	if not s.line then plainPiece(t) end
+	t:SetPoint("TOPLEFT", up, "BOTTOMLEFT")
+	t:SetPoint("BOTTOMRIGHT", low, "TOPRIGHT")
+	if s.colour then
+		t:SetVertexColor(up:GetVertexColor())
+		t:SetAlpha(up:GetAlpha())
+		if not up:IsShown() then t:Hide() end
 	end
-	self.px = r
+	s.parts[k] = t
+	if s.pill then s.pill.parts[#s.pill.parts + 1] = t end
+end
+local function fileOf(line, wide, k) -- the kind and the sheet
+	if not line then return "corner", "corner" end
+	local thick = math.max(1, math.min(4, math.floor(k * (wide or 1) + 0.5)))
+	return "edge" .. thick, thick > 2 and "edge_thick" or "edge"
+end
+local function fitArt(self, h, real, k)
+	k = k or T.PixelScale(self.host)
+	local px = floor(cornerFor(self, h) * k + 0.5)
+	if h > 0 then px = min(px, floor(h * k / 2 + 0.01)) end
+	if self.pill then -- (a pill is told its height, and its frame may have another)
+		real = tonumber(real) or tonumber(self.host:GetHeight()) or 0
+		self.real = real > 0 and real or nil
+		if real > 0 then px = min(px, floor(real * k / 2 + 0.01)) end
+	else
+		real = h
+	end
+	if px < 2 then px = 2 end
+	local rest, p, line = real > 0 and real * k - 2 * px or 99, self.parts, self.line -- rest: the pixels between an upper corner and a lower one
+	local sides = p.L ~= nil or rest >= (line and 0.01 or MORE)
+	if sides or rest < 0 then rest = 0 end
+	if px == self.pixels and rest == self.rest and k == self.scale and self.wide == self.drawnWide and (p.L or not sides)
+		and (h == self.tall or not self.faded) then return end
+	self.pixels, self.rest, self.scale, self.tall, self.drawnWide = px, rest, k, h, self.wide
+	local kind, file = "corner", "corner"
+	if line then kind, file = fileOf(line, self.wide, k) end
+	if file ~= self.file then
+		self.file = file
+		for _, t in pairs(p) do t:SetTexture(T.MEDIA .. "v3\\" .. file) end
+	end
+	local TL, TR, BL, BR = p.TL, p.TR, p.BL, p.BR
+	if sides and not p.L then
+		sideOf(self, "L", TL, BL)
+		sideOf(self, "R", TR, BR)
+	end
+	local q, size = T.SheetAt(kind, px), px / k
+	local x0, x1, y0, y1 = q.x0, q.x1, q.y0, q.y1
+	local yTop, tall = y1, size
+	if rest > 0 then yTop, tall = y0 + (y1 - y0) * (px + floor(rest + 0.5)) / px, (px + rest) / k end
+	TL:SetSize(size, tall) TR:SetSize(size, tall) BL:SetSize(size, size) BR:SetSize(size, size)
+	TL:SetTexCoord(x0, x1, y0, yTop) TR:SetTexCoord(x1, x0, y0, yTop)
+	BL:SetTexCoord(x0, x1, y1, y0) BR:SetTexCoord(x1, x0, y1, y0)
+	if line then -- the straight sides: the row of pixels next to the bend, where it is upright, all along
+		local one = 1 / T.ART.sheet
+		local u0, u1, v0, v1 = x1 + 0.49 * one, x1 + 0.51 * one, y1 + 0.49 * one, y1 + 0.51 * one
+		p.T:SetTexCoord(u0, u1, y0, yTop) p.B:SetTexCoord(u0, u1, y1, y0)
+		if p.L then p.L:SetTexCoord(x0, x1, v0, v1) p.R:SetTexCoord(x1, x0, v0, v1) end
+	end
+	self.px = size
+	if self.faded then paintShape(self) end
+end
+-- the corner for the frame as it is now
+function Shape:Fit(h, real, k)
+	h = tonumber(h) or tonumber(Try(self.host, "GetHeight")) or 0
+	if self.art then return fitArt(self, h, real, k) end
+	local r = cornerFor(self, h)
+	if r == self.wants and (h == self.tall or not self.faded) then return end
+	self.wants, self.tall, self.px = r, h, r
 	setCorners(self, r)
 	if self.faded then paintShape(self) end
 end
-local allShapes = setmetatable({}, { __mode = "k" })
-local function newShape(frame, radius, line, layer, sub, pill, tall)
-	local s = plainNine(frame, line and "rounded_edge" or "rounded", 14, 0.25, layer, sub)
+-- A shape that shows or gets another size is asked whether it still has the scale it was cut at. A page shows dozens in one moment, all of one window: when one that was cut
+-- at a scale still stands at it, the others of that scale do too. (A window that gets another scale says so itself: T.Resized.)
+local function scaleStill(s)
+	local k, now = s.scale, GetTime()
+	if now ~= agreed.at then agreed = { at = now } end
+	if k and not agreed[k] then
+		local is = T.PixelScale(s.host)
+		if is == k then agreed[k] = true end
+		k = is
+	end
+	return k
+end
+local function artParts(frame, line, layer, sub, file)
+	local path = T.MEDIA .. "v3\\" .. file
+	local TL, TR = frame:CreateTexture(nil, layer, nil, sub), frame:CreateTexture(nil, layer, nil, sub)
+	local BL, BR = frame:CreateTexture(nil, layer, nil, sub), frame:CreateTexture(nil, layer, nil, sub)
+	TL:SetTexture(path) TR:SetTexture(path) BL:SetTexture(path) BR:SetTexture(path)
+	TL:SetPoint("TOPLEFT", frame, "TOPLEFT", 0.01, 0.01) TR:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0.01, 0.01)
+	BL:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0.01, 0.01) BR:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0.01, 0.01)
+	local p = { TL = TL, TR = TR, BL = BL, BR = BR }
+	local m = frame:CreateTexture(nil, layer, nil, sub)
+	m:SetTexture(path)
+	m:SetPoint("TOPLEFT", TL, "TOPRIGHT")
+	if line then
+		local b = frame:CreateTexture(nil, layer, nil, sub)
+		b:SetTexture(path)
+		m:SetPoint("BOTTOMRIGHT", TR, "BOTTOMLEFT")
+		b:SetPoint("TOPLEFT", BL, "TOPRIGHT") b:SetPoint("BOTTOMRIGHT", BR, "BOTTOMLEFT")
+		p.T, p.B = m, b
+	else
+		m:SetPoint("BOTTOMRIGHT", BR, "BOTTOMLEFT")
+		plainPiece(m)
+		p.M = m
+	end
+	return { parts = p, art = true, file = file, layer = layer, sub = sub }
+end
+-- one pair of scripts for all the shapes of a frame (a button has four)
+local function hostSized(frame, _, h)
+	if h == frame.wuberSizedH then return end -- (only wider or narrower: the corners stay)
+	frame.wuberSizedH = h
+	for _, s in ipairs(frame.wuberShapes) do
+		if s.pill then s:Fit(s.tall, h, scaleStill(s)) else s:Fit(h, nil, scaleStill(s)) end -- (a pill is told its height: SetHeight)
+	end
+end
+local function hostShown(frame)
+	for _, s in ipairs(frame.wuberShapes) do s:Fit(s.pill and s.tall or nil, s.real, scaleStill(s)) end
+end
+function newShape(frame, radius, line, layer, sub, pill, tall, wide)
+	local art = T.HasArt()
+	local k, s
+	if art then
+		k = T.PixelScale(frame)
+		local _, file = fileOf(line, wide, k)
+		s = artParts(frame, line, layer, sub, file)
+	else
+		s = plainNine(frame, line and "rounded_edge" or "rounded", 14, 0.25, layer, sub)
+	end
 	setmetatable(s, Shape)
-	s.reach, s.line, s.tall, s.px, s.colour = 0, line, 0, 14, "card"
+	s.reach, s.line, s.wide, s.tall, s.px = 0, line, wide, 0, 14
 	allShapes[s] = true
-	if pill then s.pill, s.host = pill, frame else askCorner(s, frame, radius) end
-	local p = s.parts
-	if line then -- (a line has no middle)
-		p.M:Hide()
-		p.M = nil
+	if pill then
+		local p = s.parts
+		s.pill, s.host = pill, frame
+		pill.parts = { p.TL, p.M, p.TR, p.BL, p.BR }
+	else
+		askCorner(s, frame, radius)
 	end
-	if T.HasArt() then
-		s.art = true
-		for i, at in ipairs({ "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT" }) do p[CORNERS[i]]:SetPoint(at, frame, at, 0.01, 0.01) end
-		local q, wide = T.SheetAt("white", 16), T.ART.sheet
-		for k, t in pairs(line and {} or p) do
-			if #k == 1 then -- the plain strips, from the sheet's white block (a line's are of the same picture as its corners: Shape:Fit)
-				t:SetTexture(T.MEDIA .. "v3\\corner")
-				t:SetTexCoord((q.x + 4) / wide, (q.x + 12) / wide, (q.y + 4) / wide, (q.y + 12) / wide)
-			end
-		end
+	if line and not art then -- (a line has no middle)
+		s.parts.M:Hide()
+		s.parts.M = nil
 	end
-	s:Fit(tall)
-	if not pill then Try(frame, "HookScript", "OnSizeChanged", function(_, _, h) s:Fit(h) end) end -- (a pill is told: SetHeight)
-	Try(frame, "HookScript", "OnShow", function() s:Fit(pill and s.tall or nil) end)
+	s:Fit(tall, nil, k)
+	s.colour = "card"
+	local all = frame.wuberShapes
+	if all then all[#all + 1] = s
+	else
+		frame.wuberShapes = { s }
+		Try(frame, "HookScript", "OnSizeChanged", hostSized)
+		Try(frame, "HookScript", "OnShow", hostShown)
+	end
 	return s
 end
+end
 function pillShapeOf(pill, h)
-	pill.capsule = h <= T.CORNER.round
 	local s = newShape(pill.frame, nil, false, pill.layer, pill.sub, pill, h)
 	pill.art, pill.rect = s, not pill.capsule and s or nil
-	for i, k in ipairs({ "TL", "T", "TR", "L", "M", "R", "BL", "B", "BR" }) do pill.parts[i] = s.parts[k] end
 end
 
 -- T.Edge(frame, colour, radius, layer, sub, wide) -> a thin line round frame, the corner cut to the pixel: that of the card or the pill
@@ -1789,19 +2040,16 @@ end
 -- Every line of the shared parts is one of these: a line from a picture that is stretched comes out thick, thin and grey.
 local function laid(frame, colour, radius, layer, sub, line, wide)
 	if not T.HasArt() then -- (until the restart that brings the new pictures)
-		local old = T.Rounded(frame, colour, radius, layer, sub)
+		local old = T.Rounded(frame, colour, radius, layer, sub, nil, line and "line" or nil)
 		if line then
-			for _, t in pairs(old.parts) do t:SetTexture(T.MEDIA .. "rounded_edge") end
 			old.parts.M:Hide()
 			old.parts.M = nil
 		end
 		old.Fade = function(e, top, _, alpha) e:SetColor(top, alpha) end
 		return old
 	end
-	local s = newShape(frame, radius, line, layer or "BACKGROUND", sub or 0)
-	s.wide = wide
+	local s = newShape(frame, radius, line, layer or "BACKGROUND", sub or 0, nil, nil, wide)
 	s.refit = function() s:Fit() end
-	s:Fit()
 	s:SetColor(colour or "line")
 	local on = frame.wuberPill or frame.wuberSurface
 	if on then
@@ -1846,6 +2094,7 @@ function T.Glyph(parent, name, size, colour, layer)
 end
 -- the player's window or a scale changed: a corner of as many pixels as before is another size now
 function refitAll()
+	agreed.at = nil
 	for t in pairs(glyphs) do pcall(fitGlyph, t) end
 	for s in pairs(allShapes) do pcall(s.Fit, s, s.pill and s.tall or nil) end
 	for t in pairs(hairs) do pcall(T.Hairline, t) end
@@ -2869,8 +3118,8 @@ function T.Circle(parent, size, colour, layer, sub)
 end
 
 local origNineSlice = T.NineSlice
-function T.NineSlice(frame, name, px, c, layer, sub, out, anchor)
-	local s = origNineSlice(frame, name, px, c, layer, sub, out, anchor)
+function T.NineSlice(frame, name, px, c, layer, sub, out, anchor, whole)
+	local s = origNineSlice(frame, name, px, c, layer, sub, out, anchor, whole)
 	allSlices[s] = true
 	return s
 end

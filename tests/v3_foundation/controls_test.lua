@@ -513,9 +513,11 @@ test("v3 parts: once the window is glass, sheets and the older cards are drawn a
 	local group, card, mine = Th.RowGroup(page, 300), Th.Card(page, 300, 60), Th.RowGroup(page, 300, { colour = "raised" })
 	Th.FlatCard(card)
 	-- how solid a list's soft edge gets: the most of the gradient it was given
-	local list, most = Th.Scroll(page, { colour = "panel" }), nil
-	list.edgeFade.bottom.SetGradient = function(_, _, low, high) most = math.max(low.a, high.a) end
-	local function edgeAt() return most end
+	local bare, named = Th.Scroll(page), Th.Scroll(page, { colour = "panel" }) -- (one says what it lies on)
+	local most = {}
+	for name, t in pairs({ foot = bare.edgeFade.bottom, head = bare.edgeFade.top, named = named.edgeFade.bottom }) do
+		t.SetGradient = function(_, _, low, high) most[name] = math.max(low.a, high.a) end
+	end
 	local console = Th.FlatCard(Th.Card(page, 300, 60), nil, { surface = "panel", alpha = 0 })
 	local function older(when)
 		eq(sheet.card.bg.colour, "panel", when .. ": the sheet") eq(corner(sheet.card.bg), 14, when .. ": its corner")
@@ -539,7 +541,9 @@ test("v3 parts: once the window is glass, sheets and the older cards are drawn a
 	ok(not flat.parts.TL:IsShown(), "glass: the older fill is gone")
 	ok(sheet.card.surface.edge.parts.TL:IsShown(), "glass: the line round it")
 	cornerIs(alone.card.bg, "float.radius", "glass: a card that stands alone floats")
-	eq(edgeAt(), 0.5, "glass: a list's soft edge is a shade the glass shows through")
+	eq(most.foot, 0.5, "glass: a list's soft edge is a shade the glass shows through")
+	ok(most.head < most.foot, "a lighter one under the header, where it would draw a line")
+	eq(most.named, 1, "a list whose maker says what it lies on fades into that")
 	ok(alone.card.surface.shadow, "glass: with its shadow")
 	eq(group.bg.colour, Th.Look("plain.fill"), "glass: a group of rows") eq(group.bg.alpha, Th.Look("plain.alpha"))
 	eq(card.bg.colour, Th.Look("plain.fill"), "glass: a flat card") eq(card.edge.colour, Th.Look("plain.border"), "glass: its edge")
@@ -551,7 +555,7 @@ test("v3 parts: once the window is glass, sheets and the older cards are drawn a
 	cornerIs(late.card.bg, "sheet.radius", "one built under glass")
 	Th.GlassWindow(false)
 	older("glass off again")
-	eq(edgeAt(), 1, "and a list fades into its page again")
+	eq(most.foot, 1, "and a list fades into its page again")
 	ok(not sheet.card.surface.edge.parts.TL:IsShown(), "and the line is gone")
 	T.clean(w)
 end)

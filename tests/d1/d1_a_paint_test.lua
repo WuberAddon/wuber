@@ -62,7 +62,7 @@ test("d1 a: T.Card is one flat fill with corner 14 unless the caller asks for mo
 	local asked = Th.Card(host, 300, 120, { radius = 22, shadow = true, border = "gold", colour = "panel" })
 	eq(asked.bg.colour, "panel", "the colour asked for")
 	eq(corner(asked.bg), 22, "the corner")
-	eq(regions(asked), 27, "a fill, a line and a shadow, nine parts each (the line's middle is hidden)")
+	eq(regions(asked), 26, "a fill and a shadow of nine parts, a line of eight (it has no middle)")
 	eq(asked.border.colour, "gold", "the line's colour")
 	T.clean(w)
 end)
@@ -143,8 +143,8 @@ test("d1 a: with the new pictures a pill is one shape: round to its middle up to
 	end
 	local tall, small = Th.Pill(host, "Request", "primary", 300, 46), Th.Pill(host, "Share", "dark", 92, 28)
 	eq(tall.fill.capsule, false, "46 high: not a capsule") eq(small.fill.capsule, true, "28 high: a capsule")
-	cornerIs(tall.fill, Th.Look("primary.radius"), "46 high: the corner of the look table") eq(shown(tall.fill), 9, "all of it shows")
-	cornerIs(small.fill, 14, "28 high: half the height") ok(shown(small.fill) > 0, "and it shows")
+	cornerIs(tall.fill, Th.Look("primary.radius"), "46 high: the corner of the look table") eq(shown(tall.fill), 7, "all of it shows: four corners, two sides, one middle")
+	cornerIs(small.fill, 14, "28 high: half the height") eq(shown(small.fill), 5, "and it shows: no sides between corners that meet")
 	eq(Th.Pill(host, "x", "dark", 92, 32).fill.capsule, true, "32 high: still a capsule")
 	eq(Th.Pill(host, "x", "dark", 92, 34).fill.capsule, false, "34 high: a rounded rectangle")
 	tall:SetHeight(30)
@@ -153,7 +153,7 @@ test("d1 a: with the new pictures a pill is one shape: round to its middle up to
 	small.fill:SetHeight(40)
 	eq(shown(small.fill), 0, "a hidden fill stays hidden through a change of shape")
 	small.fill:SetShown(true)
-	eq(shown(small.fill), 9, "and shows as the rectangle") cornerIs(small.fill, Th.Look("dark.radius"), "40 high")
+	eq(shown(small.fill), 7, "and shows as the rectangle") cornerIs(small.fill, Th.Look("dark.radius"), "40 high")
 	T.clean(w)
 end)
 

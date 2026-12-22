@@ -15,6 +15,7 @@ local function colourOf(fill)
 	local tex = fill
 	if type(fill.parts) == "table" then
 		local _, t = next(fill.parts)
+		if not t then return { unpack(fill.colour) } end -- (a row's clear fill: nothing is drawn before it first has a colour)
 		tex = t
 	end
 	local r, g, b, a = tex:GetVertexColor()

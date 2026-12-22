@@ -50,7 +50,11 @@ test("v3 border: a line's straight sides have the edges of its corners, at every
 				for k, tex in pairs(p) do eq(tex:GetTexture(), p.TL:GetTexture(), name .. k .. " is of the same picture") end
 				-- the fill under it lies on the same edges
 				local fill = edges(card.bg.parts.TL)
-				ok(fill.l == TL.l and fill.t == TL.t and fill.r == TL.r and fill.b == TL.b, name .. "the fill's corner lies under the line's")
+				ok(fill.l == TL.l and fill.t == TL.t and fill.r == TL.r, name .. "the fill's corner lies under the line's")
+				if card.bg.parts.L then eq(fill.b, TL.b, name .. "and ends with it")
+				else -- (a low card: the upper corner goes on for the last pixel, down to the lower one)
+					ok(math.abs(fill.b - edges(card.bg.parts.BL).t) < 1e-6 and (TL.b - fill.b) * px / scale < 2, name .. "and meets the lower one")
+				end
 				seen = seen + 1
 				card:Hide()
 			end

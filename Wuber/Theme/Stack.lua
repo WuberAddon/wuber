@@ -735,7 +735,8 @@ local function lend(self, card)
 end
 
 -- T.Column(parent, opts) -> c, a frame. opts: width, pad (room at all four sides), gap, scroll, foot, maxHeight, colour (the
--- surface behind a scrolling body, for its soft edges). With any of scroll, foot and maxHeight a body that is too tall scrolls;
+-- surface behind a scrolling body, for its soft edges), lift (how many frame levels its soft edges and its bar lie above it: 40; a page
+-- that something opens over takes fewer). With any of scroll, foot and maxHeight a body that is too tall scrolls;
 -- without scroll a part that fills gives way first. It fills its parent; with maxHeight (c.maxHeight, may be changed) it is
 -- as tall as its parts, up to that, and hangs from the parent's top, or stands on its lower edge when it has a foot.
 --   c.body, c.foot   the frames to make children in (a part made elsewhere is moved there)
@@ -761,7 +762,7 @@ function T.Column(parent, opts)
 		lend(c, parent)
 	end
 	if c.long or opts.foot then -- (too tall: the body scrolls, never over the foot)
-		local s = T.Scroll(c, { colour = opts.colour, sleeps = true })
+		local s = T.Scroll(c, { colour = opts.colour, lift = opts.lift, sleeps = true })
 		s:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0)
 		s:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", 0, 0)
 		c.scroll, c.body = s, s.content

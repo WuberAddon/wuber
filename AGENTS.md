@@ -70,6 +70,8 @@ The heavy work runs on GitHub, not on your PC. This holds for every contributor 
 - **One local gate at a time** on one PC.
 - **Never run the full suite (`--suite`, `--wide`, `tools/suite-par.sh`), the whole layout check or the languages pass locally unless the maintainer asks.**
 - **The hosted checks are the proof** and are required to merge (`all-checks`): the full suite, the layout check at three screen sizes and the nine languages, as far as the change needs them. When one fails, fix it and run only the failing test or screen locally. A red main is fixed first, before anything else is merged.
+- **A long branch** collects pull requests before main (`tools/long-branches.txt`, now `claude/300-base`). A branch made from it is compared with it and its pull request goes into it; the tools find that out themselves. The hosted checks then run the test files the change can touch and always the safety tests (`tools/affected/README.md`).
+- **Never take a line out of `tests/safety-tests.txt`** or lower its number to make a check pass: `tools/safety-list-check.py` fails for it, here and hosted, unless the maintainer put the label `fewer-safety-tests` on the pull request.
 - **Paste the summary line** into the pull request description, as a line of its own: `pr-checks: mode=light ... => PASS ...` or `pr-checks: PASS (small change: scrub only)`. Never open a pull request with a `FAIL` line or blame `main` in it: fix it or wait.
 - `tools/pr-gate-check.py` (hosted) reads that line and recomputes the scope; a false `small change` claim fails. A release pull request carries the `release-gate:` line that `tools/release.sh` writes. A pull request of docs or release text only can carry the label `no-gate`; Dependabot is skipped.
 

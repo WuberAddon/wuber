@@ -116,19 +116,61 @@ class Identical(unittest.TestCase):
             self.assertIn("          " + name + ": " + E, block)
 
     def test_quick_changed_parts(self):
-        """A release pull request deals quick-changed onto n runners: every part 1/n .. n/n once; any other has the one 1/1."""
+        """A release pull request deals quick-changed onto n runners: every part 1/n .. n/n once; one into a long branch the
+        same onto fewer; any other has the one 1/1."""
         block = job_block(CI, "quick-changed")
-        m = re.search(r"part: \$\{\{ fromJSON\(startsWith\(github\.head_ref, 'release/'\) && '([^']*)' \|\| '([^']*)'\) \}\}", block)
+        m = re.search(r"part: \$\{\{ fromJSON\(startsWith\(github\.head_ref, 'release/'\) && '([^']*)' "
+                      r"\|\| github\.base_ref == '([^']*)' && '([^']*)' \|\| '([^']*)'\) \}\}", block)
         self.assertIsNotNone(m)
-        release, other = (json.loads(g) for g in m.groups())
+        release, long_, other = (json.loads(m.group(g)) for g in (1, 3, 4))
+        self.assertEqual([m.group(2)], common.long_branches())
+        self.assertEqual(long_, ["%d/%d" % (k, len(long_)) for k in range(1, len(long_) + 1)])
         self.assertEqual(release, ["%d/%d" % (k, len(release)) for k in range(1, len(release) + 1)])
         self.assertEqual(other, ["1/1"])
         # quick is done before the heavy jobs start: the parts and all 33 heavy jobs fit the 40 jobs of one release run
         self.assertLessEqual(len(release) + common.HEAVY_JOBS, 38)
         self.assertIn("fail-fast: false", block)
         self.assertIn("WUBER_QUICK_PART: " + E + " matrix.part }}", block)
-        self.assertEqual(block.count("startsWith(matrix.part, '1/')"), 3)  # the scope check, the /reload proof's packs and list, and the stub report, once a run
+        self.assertEqual(block.count("startsWith(matrix.part, '1/')"), 4)  # the scope check, the safety list, the /reload proof's packs and list, and the stub report, once a run
         self.assertNotIn("continue-on-error", block.split("- name: Test stubs")[0])
+
+    def test_a_run_by_hand_checks_the_commit_it_was_given(self):
+        for job in ("heavy", "fallback"):
+            self.assertIn("      sha: " + E + " inputs.sha || github.sha }}\n", job_block(CI, job))
+        self.assertIn("          ref: " + E + " inputs.sha }} # empty but in a run by hand", job_block(CI, "quick"))
+        self.assertRegex(CI, r"  workflow_dispatch:\n    inputs:\n      sha:\n(        .*\n)*?        default: \"\"\n")
+        for job in ("quick-changed", "route", "overflow-wait", "all-checks"):
+            self.assertNotIn("inputs.", job_block(CI, job), "a pull request's jobs know no inputs")
+
+    def test_all_checks_compares_the_choice_of_the_shards_before_it_decides(self):
+        block = job_block(CI, "all-checks")
+        self.assertLess(block.index("bash tools/affected/agree.sh failed"), block.index("python3 tools/ci-overflow/decide.py"))
+        self.assertNotIn("agree.sh failed ||", block)
+
+    def test_the_map_is_never_recorded_on_a_pull_request_and_nothing_waits_for_it(self):
+        self.assertIn("    if: github.event_name == 'workflow_dispatch' && inputs.record\n", job_block(CI, "record"))
+        self.assertNotIn("record", job_block(CI, "all-checks"))
+
+    def test_the_nightly_run_starts_every_long_branch(self):
+        with open(os.path.join(ROOT, ".github", "workflows", "nightly-long-branch.yml"), encoding="utf-8") as fh:
+            night = fh.read()
+        names = re.search(r"BRANCHES: ([^#\n]*)", night).group(1).split()
+        self.assertEqual(names, common.long_branches())
+        self.assertIn('gh workflow run ci.yml --ref "$b"', night)
+        self.assertNotRegex(night, r"secrets[.:]|pull_request")
+
+    def test_a_run_of_an_older_commit_never_counts_as_the_nightly_one(self):
+        # GitHub files both under the branch's newest commit; only the name of the run tells them apart
+        self.assertIn("run-name: " + E + " inputs.sha && format('checks of {0}', inputs.sha) || '' }}\n", CI)
+        with open(os.path.join(ROOT, ".github", "workflows", "nightly-long-branch.yml"), encoding="utf-8") as fh:
+            night = fh.read()
+        self.assertIn("--json displayTitle", night)
+        self.assertIn('(startswith(\\"checks of \\") | not) or . == \\"checks of $tip\\"', night)
+
+    def test_the_safety_list_is_compared_with_the_base_by_the_bases_own_copy_of_the_check(self):
+        block = job_block(CI, "quick-changed")
+        self.assertIn("git show HEAD^1:tools/safety-list-check.py", block)
+        self.assertIn("--base HEAD^1", block)
 
     def test_the_two_shares_start_together_and_fallback_runs_the_overflow_share(self):
         self.assertIn("if: " + E + " !cancelled() && needs.quick.result == 'success' && needs.quick.outputs.heavy != 'no' }}",
@@ -242,6 +284,25 @@ class Route(unittest.TestCase):
                    {"EVENT": "push", "REF": "refs/heads/claude/look-260"}):
             self.assertIsNotNone(route.static_reason(dict(BASE, **kv)), kv)
         self.assertIsNone(route.static_reason(dict(BASE, EVENT="push", REF="refs/heads/main")))
+
+    def test_a_long_branch_is_split_like_main_and_nothing_else_is(self):
+        for name in common.long_branches():
+            env = dict(BASE, BASE_REF=name)
+            self.assertIsNone(route.static_reason(env))
+            for kv in ({"HEAD_REPO": "someone/wuber"}, {"OVERFLOW_TOKEN": ""}, {"HEAD_REF": "release/3.0.0"}, {"CI_OVERFLOW": "off"},
+                       {"EVENT": "push", "REF": "refs/heads/" + name}, {"EVENT": "workflow_dispatch"}):
+                self.assertIsNotNone(route.static_reason(dict(env, **kv)), kv)
+        for name in ("", "claude/300", "claude/300-base2", "release/3.0.0", "# Long branches"):
+            self.assertIsNotNone(route.static_reason(dict(BASE, BASE_REF=name)), name)
+
+    def test_the_list_of_long_branches(self):
+        self.assertEqual(common.long_branches(), ["claude/300-base"])
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "long.txt")
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write("# words\nmain\nmaster\nrelease/3.0.0\n\n  claude/x-base  # why\n")
+            self.assertEqual(common.long_branches(path), ["claude/x-base"])
+            self.assertEqual(common.long_branches(path + "-gone"), [])
 
     def test_stale_heartbeat(self):
         started = "2026-12-14T19:00:00Z"

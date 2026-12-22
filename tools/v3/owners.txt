@@ -344,6 +344,7 @@ part safety
   owns   tests/oldnew/**
   owns   tests/reload/**
   owns   tests/affected/**
+  owns   tests/gaps300/**
   owns   tests/mutants270/**
   owns   docs/RELOAD-PROOF.md
   owns   tools/**
@@ -377,9 +378,6 @@ part joiner
   # several finished branches put together by the joiner
   branches claude/300-join-*
   branches claude/300-artjoin
-  # begun before this list was there; take the two lines out once they are joined
-  branches claude/300-s1-*
-  branches claude/300-s2-*
   owns   **
   owns   tests/run.lua
   owns   tools/v3/**

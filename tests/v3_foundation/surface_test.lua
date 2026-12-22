@@ -225,7 +225,7 @@ test("v3 surface: no new picture is drawn before the restart that brings it; the
 	eq(Th.HasArt(), true, "after the restart")
 	local card = Th.Card(host, 300, 120, { kind = "warn" })
 	v3, old = pictures(card)
-	ok(v3 >= 17, "the new ones draw it: " .. v3) eq(old, 0, "and nothing else")
+	eq(v3, 15, "the new ones draw it: a fill of seven, a line of eight") eq(old, 0, "and nothing else")
 	local k = Th.PixelScale(card)
 	local px = corner(card.bg) * k
 	ok(math.abs(px - math.floor(px + 0.5)) < 0.001, "the corner is whole pixels: " .. px)
@@ -247,7 +247,8 @@ test("v3 surface: no new picture is drawn before the restart that brings it; the
 	local top, n = card.border.parts.T, corner(card.border) * k
 	local e, c = Th.SheetAt("edge" .. math.max(1, math.floor(k + 0.5)), n), { top:GetTexCoord() }
 	ok(tostring(top:GetTextureFilePath()):find("\\v3\\edge", 1, true), "a line of the sheet with lines")
-	ok(math.abs(top:GetHeight() * k - e.n) < 0.001, "as tall as its corner: " .. top:GetHeight() * k)
-	ok(math.abs(c[3] - e.y / 1024) < 0.0001 and math.abs(c[4] - (e.y + e.n) / 1024) < 0.0001, "the whole pixels thick line of this screen's scale")
+	local tall = top:GetHeight() * k -- (corners that nearly meet: the upper ones go on for what is left, less than two pixels)
+	ok(math.abs(tall - card.border.parts.TL:GetHeight() * k) < 0.001 and tall > e.n - 0.001 and tall < e.n + 2, "as tall as its corner: " .. tall)
+	ok(math.abs(c[3] - e.y / 1024) < 0.0001 and math.abs(c[4] - (e.y + tall) / 1024) < 0.0001, "one for one, the whole pixels thick line of this screen's scale")
 	T.clean(w)
 end)

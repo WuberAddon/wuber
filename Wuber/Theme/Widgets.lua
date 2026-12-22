@@ -305,11 +305,14 @@ end
 local function stuck(f) return W.InCombat() and Try(f, "IsProtected") == true end
 
 local CJK = "[\227-\233\239]" -- Chinese and Japanese: written without spaces, a line may end after any character
--- the room the longest word needs
-local function longest(fs, words)
+-- the room the longest word needs. room: only a word that may not fit in there is asked about (none: 0); a letter is never wider
+-- than 1.25 of the size it is drawn at, so a short word needs no asking.
+local function longest(fs, words, room)
 	if words:find(CJK) then return 3 * T.DrawnSize(fs.wuberBase) end
-	local far = 0
-	for word in words:gmatch("%S+") do far = math.max(far, T.FitWidth(fs, word)) end
+	local far, short = 0, room and room / (1.25 * T.DrawnSize(fs.wuberBase)) or 0
+	for word in words:gmatch("%S+") do
+		if #word > short then far = math.max(far, T.FitWidth(fs, word)) end
+	end
 	return far
 end
 -- how many lines the words take in room at the label's own size, most at most
@@ -659,20 +662,45 @@ local function corners(slice, px)
 	p.BL:SetSize(px, px)
 	p.BR:SetSize(px, px)
 end
+-- a button's edge and its light are made one frame after somebody first sees it: the window builds pages nobody has opened yet, a page of
+-- settings has forty buttons, and the run that opens a page has enough to do
+local pillShape
+local fresh -- the buttons first seen in this frame
+local function drawFresh()
+	local list = fresh
+	fresh = nil
+	for _, b in ipairs(list) do
+		b.shapeNext = nil
+		if Try(b, "IsVisible") == true then -- (hidden again meanwhile: the next time)
+			b.shapeSeen = true
+			pcall(pillShape, b)
+		end
+	end
+end
+local function shapeSoon(b)
+	if b.shapeSeen or b.shapeNext then return end
+	b.shapeNext = true
+	if not fresh then
+		fresh = {}
+		W.After(0, drawFresh)
+	end
+	fresh[#fresh + 1] = b
+end
+local function seen(b)
+	if b.shapeSeen then return true end
+	if not b.shapeLater then
+		b.shapeLater = true
+		b:HookScript("OnShow", shapeSoon)
+	end
+	if not b.shapeNext and Try(b, "IsVisible") == true then shapeSoon(b) end
+	return false
+end
 -- the light on the main button, as on a thing that stands out of the glass: over its upper half and along its upper edge
-
 local function pillShine(b, st)
-	local on = b.fill.art and b.style == "primary" and not b.inactive and T.GlassWindow()
+	local on = b.fill.v3 and b.style == "primary" and not b.inactive and T.GlassWindow()
 	local s = b.shineOver
 	if not s then
-		if not on then return end
-		if Try(b, "IsVisible") ~= true then -- (made when somebody sees it: a closed window holds no pictures for it)
-			if not b.shineLater then
-				b.shineLater = true
-				b:HookScript("OnShow", function(self) if not self.shineOver then pillShine(self, STYLES[self.style] or STYLES.dark) end end)
-			end
-			return
-		end
+		if not on or not seen(b) then return end
 		s = { fill = T.Wash(b, "white", nil, "BACKGROUND", 1), line = T.Edge(b, "white", nil, "BACKGROUND", 2) }
 		b.shineOver = s
 	end
@@ -685,29 +713,34 @@ end
 
 -- the corner and the edge the look gives a pill's style (up to T.CORNER.round high it is fully round, whatever its corner).
 -- An off button keeps its style's edge at half its strength, so it is always the fainter one.
-local function pillShape(b)
+function pillShape(b)
 	local st = STYLES[b.style] or STYLES.dark
 	local h, line = tonumber(b:GetHeight()) or 0, st.border
 	if h <= 0 then return end
-	if b.fill.art then
+	if b.fill.v3 then
 		b.fill.radius = st.radius
-		b.fill:SetHeight(h)
+		b.fill:SetHeight(h, h)
 	elseif b.fill.rect then corners(b.fill.rect, math.min(st.radius or T.CORNER.radius, h / 2)) end
 	pillShine(b, st)
-	local edge = b.pillEdge
+	local edge, r, g, bl, strength = b.pillEdge
 	if not line then
-		if edge then edge:SetShown(false) end
+		if edge and b.edgeOn then edge:SetShown(false) end
+		b.edgeOn = false
 		return
 	end
+	if not edge and not seen(b) then return end
+	r, g, bl, strength = T.RGB(line)
+	if b.inactive then strength = strength / 2 end
+	local wide = b.style == "violet" and T.GlassWindow() and T.Look("picked.borderWide") or nil
 	if not edge then
-		edge = T.Edge(b, line, nil, "BACKGROUND", 1)
-		b.pillEdge = edge
+		b.pillEdge, b.edgeOn = T.Edge(b, { r, g, bl, strength }, nil, "BACKGROUND", 1, wide), true
+		return
 	end
-	edge.wide = b.style == "violet" and T.GlassWindow() and T.Look("picked.borderWide") or nil
+	edge.wide = wide
 	edge.refit()
-	local r, g, bl, strength = T.RGB(line)
-	edge:SetColor({ r, g, bl, b.inactive and strength / 2 or strength })
-	edge:SetShown(true)
+	edge:SetColor({ r, g, bl, strength }) -- (the same again too: the game may have dropped it, under a page that was fading in)
+	if not b.edgeOn then edge:SetShown(true) end
+	b.edgeOn = true
 end
 
 local function pillPaint(b)
@@ -1982,10 +2015,9 @@ function T.Segmented(parent, choices, value, onChange, width, height, opts)
 		end)
 		if ch.tip then T.Tip(b, ch.label, ch.tip) end
 		b.fill:SetShown(false)
-		b.chosen = T.PillFill(b, "accent", height - 4, "BACKGROUND", 0)
+		b.chosen = T.PillFill(b, "accent", height - 4, "BACKGROUND", 0, nil, true)
 		b.chosen.outer = s.bg
 		b.chosen:SetHeight(b:GetHeight())
-		b.chosen:SetShown(false)
 		for _, ev in ipairs({ "OnEnter", "OnLeave", "OnMouseDown", "OnMouseUp" }) do
 			b:HookScript(ev, function() pcall(segPaint, s) end)
 		end
