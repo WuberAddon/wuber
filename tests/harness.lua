@@ -727,6 +727,37 @@ end
 
 local runScript -- forward
 
+-- Strata and level as the client keeps them (every frame holds its own; the fake holds one only when it differs from "as the parent"):
+--   * a frame whose parent's strata changes goes along, whatever strata it was given before, unless SetFixedFrameStrata(true) holds it;
+--   * a frame whose parent's level changes moves by the same amount, unless SetFixedFrameLevel(true) holds it;
+--   * no level is ever above 10000.
+-- Source: Blizzard_SharedTalentFrame.lua SetElementFrameLevel ("clickable frames will be raised when clicked and adjust frame levels
+-- automatically": fixed levels are the way out), PlayerFrame.lua ("Inherit parent strata while locked"), RemixArtifactUI, FrameUtil.
+local MAX_LEVEL = 10000
+local function clampLevel(l) return l < 0 and 0 or l > MAX_LEVEL and MAX_LEVEL or l end
+local function dropChildStrata(s)
+	for _, c in ipairs(s.children) do
+		local cs = S[c]
+		if cs.kind == "frame" and not cs.fixedStrata then
+			if cs.strata then H.rule("frame.strata-follows-parent") end
+			cs.strata = nil
+			dropChildStrata(cs)
+		end
+	end
+end
+local function shiftChildLevels(s, delta)
+	for _, c in ipairs(s.children) do
+		local cs = S[c]
+		if cs.kind == "frame" and not cs.fixedLevel then
+			if cs.level then
+				H.rule("frame.level-follows-parent")
+				cs.level = clampLevel(cs.level + delta)
+			end
+			shiftChildLevels(cs, delta)
+		end
+	end
+end
+
 -- A toplevel frame (SetToplevel) is raised when it is shown or clicked, as the client does:
 -- its level goes above every other shown frame in its strata, its own subtree moves with it
 -- (explicit levels shift by the same amount), 10000 at most.
@@ -745,13 +776,11 @@ local function raiseFrame(obj)
 	end
 	local cur = obj:GetFrameLevel()
 	if top < cur then return end
-	local delta = math.min(10000, top + 1) - cur
+	local delta = math.min(MAX_LEVEL, top + 1) - cur
 	if delta <= 0 then return end
-	for f in pairs(mine) do
-		local fs = S[f]
-		if f == obj then fs.level = cur + delta
-		elseif fs.kind == "frame" and fs.level then fs.level = math.min(10000, fs.level + delta) end
-	end
+	if cur + delta == MAX_LEVEL then H.rule("frame.level-limit") end
+	s.level = cur + delta
+	shiftChildLevels(s, delta)
 end
 H.raiseFrame = raiseFrame
 
@@ -911,13 +940,33 @@ function Region:SetParent(parent)
 	end
 	local s = st(self)
 	if parent ~= nil and H.taint then H.taint.parented(s.client, parent) end -- (the taint guard)
+	-- the same parent again changes nothing (Blizzard_Menu/Compositor.lua: "SetParent returns immediately without making this change")
+	if parent == s.parent then return end
 	local was = visible(self)
+	-- a scroll child taken elsewhere is no scroll child any more
+	if s.scrollOf and s.scrollOf ~= parent then
+		S[s.scrollOf].scrollChild = nil
+		s.scrollOf = nil
+	end
+	local oldLevel = s.kind == "frame" and self:GetFrameLevel() or nil
 	if s.parent then
 		local kids = S[s.parent].children
 		for i, c in ipairs(kids) do if c == self then table.remove(kids, i) break end end
 	end
 	s.parent = parent
 	if parent then table.insert(S[parent].children, self) end
+	-- a new parent resets strata and level to its own and one above it, and what is under the frame goes along (FlyoutRadial.lua "Changing
+	-- parent resets frame strata to that of the parent", LFDFrame.lua "Setting a new parent changes the frame level", FrameUtil
+	-- SetParentMaintainRenderLayering, which puts both back by hand); SetFixedFrameStrata / SetFixedFrameLevel hold theirs
+	if parent and s.kind == "frame" then
+		H.rule("frame.setparent-resets-layer")
+		if not s.fixedStrata then s.strata = nil dropChildStrata(s) end
+		if not s.fixedLevel then
+			s.level = nil
+			local delta = self:GetFrameLevel() - oldLevel
+			if delta ~= 0 then shiftChildLevels(s, delta) end
+		end
+	end
 	-- a new parent can show or hide the whole subtree
 	local now = visible(self)
 	if now ~= was then
@@ -1071,7 +1120,11 @@ local function rect4(obj, depth)
 	local s = S[obj]
 	local e = effScale(obj)
 	if s.isUIParent then return s.ox or 0, s.oy or 0, s.w * e, s.h * e end -- (2.9.1) ox/oy: a UI addon moved UIParent off the screen's corner (T.offsetUIParent)
-	if #s.points == 0 then return nil end
+	-- a ScrollFrame places its scroll child itself: the child's top left corner on its own, moved by the scroll offsets, which are in the
+	-- CHILD's units (MapCanvas_ScrollContainerMixin.lua SetNormalizedVerticalScroll divides by the child's scale). Everything placed on
+	-- the child moves with it, and GetTop / GetRect say so, not cut to the view (SmartNavigation.lua HandleScroll, AchievementUI).
+	local sf = s.scrollOf
+	if #s.points == 0 and not sf then return nil end
 	local left, right, cx, top, bottom, cy
 	for _, p in ipairs(s.points) do
 		local rl, rb, rw, rh = rect4(p.rel, depth)
@@ -1086,6 +1139,12 @@ local function rect4(obj, depth)
 	local ownH = s.h or (s.textHeight and s.textHeight(obj)) or 0
 	local w = (left and right) and (right - left) or ownW * e
 	local h = (top and bottom) and (top - bottom) or ownH * e
+	if sf then
+		local fl, fb, _, fh = rect4(sf, depth)
+		if not fl then return nil end
+		local fs = S[sf]
+		return fl - (fs.hscroll or 0) * e, fb + fh + (fs.vscroll or 0) * e - h, w, h
+	end
 	local l = left or (right and right - w) or (cx and cx - w / 2) or 0
 	local b = bottom or (top and top - h) or (cy and cy - h / 2) or 0
 	return l, b, w, h
@@ -2006,7 +2065,13 @@ function Frame:IsEventRegistered(event) return st(self).events[event] == true en
 
 function Frame:SetFrameStrata(strata)
 	if not STRATA[strata] then argerr(self, "SetFrameStrata", "Invalid strata " .. tostring(strata)) end
-	st(self).strata = strata
+	if blocked(self, "SetFrameStrata") then return end
+	-- (the same census: an addon that asks for BLIZZARD gets TOOLTIP, for WORLD gets BACKGROUND)
+	strata = strata == "BLIZZARD" and "TOOLTIP" or strata == "WORLD" and "BACKGROUND" or strata
+	local s = st(self)
+	local was = self:GetFrameStrata()
+	s.strata = strata
+	if was ~= strata then dropChildStrata(s) end
 end
 function Frame:GetFrameStrata()
 	local s = S[self]
@@ -2017,22 +2082,49 @@ function Frame:GetFrameStrata()
 	end
 	return "MEDIUM"
 end
-function Frame:SetFixedFrameStrata(v) end
-function Frame:SetFixedFrameLevel(v) end
+-- held: the parent's changes (and a new parent) leave this one alone. What it has now is what it keeps.
+function Frame:SetFixedFrameStrata(v)
+	if blocked(self, "SetFixedFrameStrata") then return end
+	local s = st(self)
+	s.fixedStrata = v and true or nil
+	if v then s.strata = self:GetFrameStrata() end
+end
+function Frame:SetFixedFrameLevel(v)
+	if blocked(self, "SetFixedFrameLevel") then return end
+	local s = st(self)
+	s.fixedLevel = v and true or nil
+	if v then s.level = self:GetFrameLevel() end
+end
 function Frame:SetFrameLevel(level)
 	if type(level) ~= "number" then argerr(self, "SetFrameLevel", "Usage: SetFrameLevel(level)") end
-	if level < 0 or level > 10000 then argerr(self, "SetFrameLevel", "level must be 0..10000") end
-	st(self).level = math.floor(level)
+	-- (the Lab's census, 37 runs on the real client: 10001 and 65535 are taken and give 10000, -1 and 65536 are errors)
+	if level < 0 or level > 65535 then argerr(self, "SetFrameLevel", "outside of expected range 0 to 65535 - Usage: self:SetFrameLevel(frameLevel)") end
+	if blocked(self, "SetFrameLevel") then return end
+	local s = st(self)
+	if level > MAX_LEVEL then H.rule("frame.level-limit") end
+	level = clampLevel(math.floor(level))
+	local delta = level - self:GetFrameLevel()
+	s.level = level
+	if delta ~= 0 then shiftChildLevels(s, delta) end
 end
 function Frame:GetFrameLevel()
 	local s = st(self)
 	if s.level then return s.level end
 	local p = s.parent
-	return p and (p:GetFrameLevel() + 1) or 0
+	if not p then return 0 end
+	local l = p:GetFrameLevel() + 1
+	if l > MAX_LEVEL then H.rule("frame.level-limit") return MAX_LEVEL end -- under a frame at the limit everything is at the limit
+	return l
 end
-function Frame:SetToplevel(v) st(self).toplevel = v end
+function Frame:SetToplevel(v)
+	if blocked(self, "SetToplevel") then return end
+	st(self).toplevel = v
+end
 function Frame:IsToplevel() return st(self).toplevel == true end
-function Frame:Raise() raiseFrame(self) end
+function Frame:Raise()
+	if blocked(self, "Raise") then return end
+	raiseFrame(self)
+end
 function Frame:Lower() end
 -- (probe pack) H.keyRules[ "<object type>|<calls, comma separated>" ] = { kb, mouse, prop }: what a real client answered for a
 -- frame that went through exactly that sequence (tests/lib/probe_learn.lua L.keyRules, from the probe's keysAuto answers).
@@ -2480,15 +2572,74 @@ function StatusBar:SetReverseFill(v) end
 function StatusBar:SetFillStyle(v) end
 
 local ScrollFrame = class("ScrollFrame", "Frame")
-function ScrollFrame:SetScrollChild(c) st(self).scrollChild = c if c then c:SetParent(self) end end
+-- The scroll child is the frame's own to place (rect4) and cut off at its edges (H.cutsOff): only the child and what is under it. A scroll
+-- bar is a child of the ScrollFrame too, stands outside it and is neither moved nor cut (SecureScrollTemplates.xml UIPanelScrollFrameTemplate).
+function ScrollFrame:SetScrollChild(c)
+	if blocked(self, "SetScrollChild") then return end
+	if not isWidget(c) or S[c].kind ~= "frame" then argerr(self, "SetScrollChild", "Usage: SetScrollChild(scrollChild)") end
+	local s = st(self)
+	if s.scrollChild and s.scrollChild ~= c then S[s.scrollChild].scrollOf = nil end
+	if S[c].parent ~= self then c:SetParent(self) end
+	s.scrollChild = c
+	S[c].scrollOf = self
+	local list = s.client.scrollers
+	if not list then list = {} s.client.scrollers = list end
+	for _, f in ipairs(list) do if f == self then return end end
+	list[#list + 1] = self
+end
 function ScrollFrame:GetScrollChild() return st(self).scrollChild end
-function ScrollFrame:SetVerticalScroll(v) st(self).vscroll = v end
+-- An offset past the range is taken as it is (every scroll bar and SmartNavigation.lua clamp by themselves). The script runs on a change
+-- only: ScrollFrame_OnVerticalScroll sets the bar, whose OnValueChanged sets the scroll again.
+local function setScroll(self, key, v, method, script)
+	if type(v) ~= "number" then argerr(self, method, "Usage: " .. method .. "(offset)") end
+	if blocked(self, method) then return end
+	local s = st(self)
+	if (s[key] or 0) == v then return end
+	s[key] = v
+	H.rule("scroll.moves-child")
+	runScript(self, script, v)
+end
+function ScrollFrame:SetVerticalScroll(v) setScroll(self, "vscroll", v, "SetVerticalScroll", "OnVerticalScroll") end
 function ScrollFrame:GetVerticalScroll() return st(self).vscroll or 0 end
-function ScrollFrame:SetHorizontalScroll(v) st(self).hscroll = v end
+function ScrollFrame:SetHorizontalScroll(v) setScroll(self, "hscroll", v, "SetHorizontalScroll", "OnHorizontalScroll") end
 function ScrollFrame:GetHorizontalScroll() return st(self).hscroll or 0 end
-function ScrollFrame:GetVerticalScrollRange() return 0 end
-function ScrollFrame:GetHorizontalScrollRange() return 0 end
-function ScrollFrame:UpdateScrollChildRect() end
+-- How far it can scroll: what is shown under the child, past the frame's own size, in the units of the offsets. The contents count, not
+-- the child's height alone (ItemTextFrame.lua sets the child 1 high and then asks for the range). The game works it out once a frame or on
+-- UpdateScrollChildRect; here the answer is always up to date.
+local function scrollRange(self)
+	local s = st(self)
+	local c = s.scrollChild
+	if not c then return 0, 0 end
+	local _, _, fw, fh = rect4(self)
+	local cl, cb, cw, ch = rect4(c)
+	if not (fw and cl) then return 0, 0 end
+	H.rule("scroll.range-from-contents")
+	local right, bottom, topEdge = cl + cw, cb, cb + ch
+	local function walk(f)
+		local inner = S[f].scrollChild
+		for _, k in ipairs(S[f].children) do
+			if S[k].shown and k ~= inner then -- (what a list inside the list scrolls is cut at that list's edge)
+				local l, b, w = rect4(k)
+				if l then right, bottom = math.max(right, l + w), math.min(bottom, b) end
+				if not S[k].clips then walk(k) end
+			end
+		end
+	end
+	if not S[c].clips then walk(c) end
+	local e = effScale(c)
+	return math.max(0, (right - cl - fw) / e), math.max(0, (topEdge - bottom - fh) / e)
+end
+function ScrollFrame:GetVerticalScrollRange() local _, y = scrollRange(self) return y end
+function ScrollFrame:GetHorizontalScrollRange() return (scrollRange(self)) end
+-- the range is looked at again: OnScrollRangeChanged(xrange, yrange) when it is another one
+function H.scrollRangeTick(self)
+	local s = st(self)
+	local x, y = scrollRange(self)
+	if math.abs(x - (s.rangeX or 0)) < 0.005 and math.abs(y - (s.rangeY or 0)) < 0.005 then return end
+	s.rangeX, s.rangeY = x, y
+	runScript(self, "OnScrollRangeChanged", x, y)
+end
+function ScrollFrame:UpdateScrollChildRect() H.scrollRangeTick(self) end
 
 local Tooltip = class("GameTooltip", "Frame")
 -- GameTooltipTextLeft1..n show the lines (the game's own font strings)
@@ -3350,6 +3501,9 @@ function World:frame(dt)
 				local f = list[i]
 				local s = S[f]
 				if s.scripts.OnUpdate and visible(f) then runScript(f, "OnUpdate", dt) end
+			end
+			for _, sf in ipairs(c.scrollers or {}) do
+				if S[sf].scripts.OnScrollRangeChanged and visible(sf) then H.scrollRangeTick(sf) end
 			end
 			if next(c.playing) ~= nil then -- most frames play no animation: no list, no sort
 				local playing = {}
@@ -5888,21 +6042,30 @@ end
 -- The frame a mouse click at a screen point lands on: the topmost visible frame there that
 -- takes the mouse, ranked as the real client ranks it (run 3, issue #36; proven by the Lab's GetMouseFoci samples,
 -- 122 of 122 rows where level order and the game disagreed, none against):
---   * a frame cut off at the point by an ancestor that clips its children (SetClipsChildren) never takes the mouse;
+--   * a frame cut off at the point by an ancestor that clips its children (SetClipsChildren), or lying in the scroll child of a ScrollFrame
+--     and outside that frame at the point, never takes the mouse. Only the PARENTS count: a button parented to UIParent and laid over a
+--     control in a list (UI.Secure's invisible buttons) is cut by nothing, however it is anchored;
 --   * a frame inside a clipping ancestor competes with frames OUTSIDE that ancestor at the clipping ancestor's own
 --     strata and level, not its own (a level-42 back arrow inside a level-2 clipping tab body loses to the level-2
 --     header drag strip next to that body); at an equal level the frame outside the clipping ancestor wins (the
 --     strip beat the tab body in every sample);
 --   * otherwise strata, then frame level, then the newer frame.
+-- does p cut off what is under its child f: SetClipsChildren, or a ScrollFrame and its scroll child (never its scroll bar)
+function H.cutsOff(p, f)
+	local ps = S[p]
+	return ps.clips == true or (ps.scrollChild ~= nil and ps.scrollChild == f)
+end
 local function clipCutsOff(f, x, y)
-	local p = S[f].parent
+	local under, p = f, S[f].parent
 	while p do
-		local ps = S[p]
-		if ps and ps.clips then
+		if H.cutsOff(p, under) then
+			local scrolls = S[p].scrollChild == under
+			if scrolls then H.rule("hit.scrollframe-rect-clip") end
 			local r = rect(p)
 			if not r or x < r.l or x > r.l + r.w or y < r.b or y > r.b + r.h then H.rule("hit.clipped-child-no-mouse") return true end
+			if scrolls and not S[p].clips then H.rule("hit.scroll-child-own-level") end
 		end
-		p = ps and ps.parent
+		under, p = p, S[p].parent
 	end
 	return false
 end
@@ -5953,13 +6116,6 @@ local function hitCandidates(client, x, y, wheel)
 			if h then H.rule("hit.hitrect-insets") end
 			if s.otype == "Button" and s.enabled == false then H.rule("hit.disabled-button-takes-mouse") end
 			if s.alpha == 0 then H.rule("hit.alpha-zero-takes-mouse") end
-			do -- a ScrollFrame's own rect is not a clip here (FAKE-GAPS "scroll clipping"): a child past its edge still takes the mouse
-				local p = s.parent
-				while p do
-					if S[p] and S[p].otype == "ScrollFrame" and not S[p].clips then H.rule("hit.scrollframe-rect-clip") break end
-					p = S[p] and S[p].parent
-				end
-			end
 			if r and h then r = { l = r.l + h[1], b = r.b + h[4], w = r.w - h[1] - h[2], h = r.h - h[3] - h[4] } end
 			if r and x >= r.l and x <= r.l + r.w and y >= r.b and y <= r.b + r.h and not clipCutsOff(f, x, y) then
 				out[#out + 1] = { f, i }
@@ -6076,10 +6232,25 @@ function Client:clickOn(region, button)
 	return f
 end
 
+-- Clicks at a point of the screen (the units of a frame's rect), the mouse standing there already: whatever is on top gets the click, the half of
+-- a button that is in view as well as its middle. Nothing is moved first and nothing hears OnEnter, as when the list scrolls or a page
+-- changes under a still mouse. Returns the frame that got it, or nil when nothing takes the mouse there (the click goes into the world).
+function Client:clickAt(x, y, button)
+	local f = self:frameAt(x, y)
+	if not f then return nil end
+	self:click(f, button, true)
+	return f
+end
+
 -- true when the region's centre is drawn: no ancestor that clips its children cuts it off (scrolled out of view)
 function Client:onScreen(region)
 	local r = rect(region)
-	return (r and visible(region) and not clipCutsOff(region, r.l + r.w / 2, r.b + r.h / 2)) or false
+	if not (r and visible(region)) then return false end
+	if clipCutsOff(region, r.l + r.w / 2, r.b + r.h / 2) then
+		H.rule("frame.visible-ignores-clipping") -- IsVisible() still says true: only a rect against the view's rect tells
+		return false
+	end
+	return true
 end
 
 -- The player scrolls a control into view with the mouse wheel: the nearest ancestor that takes the wheel is turned, a notch at a time
@@ -6514,7 +6685,7 @@ function World:addClient(name, opts)
 	sc:SetPoint("BOTTOM", wm, "BOTTOM")
 	local canvas = H.createFrame(client, "Frame", nil, sc)
 	canvas:SetSize(1002, 668)
-	canvas:SetPoint("TOPLEFT", sc, "TOPLEFT")
+	sc:SetScrollChild(canvas)
 	rawset(sc, "Child", canvas)
 	rawset(wm, "ScrollContainer", sc)
 	client.mapID = opts.mapShown or p.mapID
@@ -8259,6 +8430,9 @@ function Client:showPlate(name, opts)
 		f:SetSize(110, 45)
 		f:SetPoint("CENTER", self.env.UIParent, "CENTER", -600 + index * 120, 200)
 		s.plate = true
+		-- (a plate stands in the world, behind every window: what is parented to it gets this strata, whatever it was given before)
+		H.rule("frame.plate-behind-ui")
+		s.strata = "BACKGROUND"
 		self.plateFrames[index] = f
 		self:fire(opts.forbidden and "FORBIDDEN_NAME_PLATE_CREATED" or "NAME_PLATE_CREATED", f)
 	end

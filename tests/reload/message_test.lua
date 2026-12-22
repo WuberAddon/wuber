@@ -45,7 +45,7 @@ end)
 -- SimpleTextureBaseAPIDocumentation.lua:604), so a check of one new picture per release would do.
 local PICTURE = "media/ms_wuberhour_ride.tga"
 Ride.red("reload message: from 2.9.0, the message comes when only pictures are new",
-	{ fails = "the player was never told to restart the game (only pictures are missing)", turns = "W.MissingParts has to know new pictures too" }, function()
+	{ fails = "the player was never told to restart the game (only pictures are missing)", turns = "when W.MissingParts knows new pictures too" }, function()
 	told({ from = "2.9.0", extra = Old.missing("2.9.0"), what = "only pictures are missing" })
 end)
 test("reload message: control, the game of 2.9.0 has all code and lacks a picture that this tree draws", function()

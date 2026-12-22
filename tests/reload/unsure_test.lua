@@ -10,7 +10,7 @@ for _, o in ipairs({ { who = "rider", at = "trade" }, { who = "driver", at = "tr
 	if o.who == "driver" and o.at == "accepted" then
 		-- (known red, today's addon) Wuber learns that the rider accepted from an event only (TRADE_ACCEPT_UPDATE) and does not
 		-- hear it again after the /reload: the big button waits for ever, the driver has to close the trade
-		Ride.red(name, { fails = "never happened: the big button says '^Accept 65s from Dana'", turns = "the driver's Wuber has to close or read again a trade it finds open after a /reload" },
+		Ride.red(name, { fails = "never happened: the big button says '^Accept 65s from Dana'", turns = "when the driver's Wuber closes or reads again a trade it finds open after a /reload" },
 			function() Ride.play(o) end)
 	else
 		T.test(name, function() Ride.play(o) end)

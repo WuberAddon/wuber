@@ -42,7 +42,7 @@ are what the tags hold, and no file or test of the proof is gone or left out.
 | `broken_*` | copies of this tree broken on purpose (a new file needed while an old one loads, on a click in the ride, on a click elsewhere, a button silently gone, a button that asks first and then does nothing, a list or a ride not restored, no restart message): the proof goes red on each, and green on the same copy written as it should be |
 | `list` | no test, moment, release or screen group has gone missing; no saved variable is new in the .toc |
 
-A test marked KNOWN RED holds a fault of today's addon: it passes while the fault is there and fails when it is gone, so that the
+A test whose name ends with "(known red)" holds a fault of today's addon: it passes while the fault is there and fails when it is gone, so that the
 mark is taken off (`tests/lib/known_red.lua`). It never counts as skipped.
 
 ## What is known

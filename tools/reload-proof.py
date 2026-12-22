@@ -15,6 +15,8 @@ turn red when it is gone, so that the mark is taken off.
 import argparse, os, re, shutil, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 
+MARK = " (known red)"  # what tests/lib/known_red.lua puts behind the name of a test
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TESTS = os.path.join(ROOT, "tests", "reload")
 LUA = os.environ.get("WUBER_LUA") or shutil.which("lua5.1") or shutil.which("lua5.1.exe") or "lua5.1"
@@ -35,7 +37,7 @@ def run(name, listing=False):
 
 def wanted(name):
     code, out = run(name, listing=True)
-    return [line.split("\t", 2)[2] for line in out.split("\n") if re.match(r"PART\t[^\t]*\t(KNOWN RED )?reload", line)]
+    return [line.split("\t", 2)[2] for line in out.split("\n") if re.match(r"PART\t[^\t]*\treload", line)]
 
 
 def judge(name):
@@ -56,7 +58,7 @@ def judge(name):
         bad.append("the test program ended without its summary:\n" + out[-600:])
     elif (code != 0 or int(total.group(2)) or int(total.group(3))) and not bad:
         bad.append("the test program reports a failure outside these tests: " + total.group(0))
-    return name, len(want), bad, [t for t in want if t.startswith("KNOWN RED")]
+    return name, len(want), bad, [t for t in want if t.endswith(MARK)]
 
 
 def main():
@@ -91,7 +93,7 @@ def main():
                 print("      " + b.replace("\n", "\n      "))
             failed += len(bad)
     for r in reds:
-        print("still red in the addon: " + r[len("KNOWN RED "):])
+        print("still red in the addon: " + r[:-len(MARK)])
     if a.only:
         print("reload-proof: a part only, no proof")
         return 1

@@ -822,7 +822,7 @@ local WHO = { rider = "the rider updates", driver = "the driver updates", both =
 -- (known red, today's addon) the rider answers invites by hand, and the /reload took the game's invite box away (the game shows it
 -- on PARTY_INVITE_REQUEST only): the page says "Click Accept invite below" and there is no such button (UI/Rider/Ride.lua
 -- invitePending looks for the game's box), so the rider cannot join any more
-Ride.NO_INVITE = { fails = "no '^Accept invite$' on " .. RIDER .. "'s screen", turns = "Wuber has to offer Accept invite after a /reload also when the game does not send the invite again" }
+Ride.NO_INVITE = { fails = "no '^Accept invite$' on " .. RIDER .. "'s screen", turns = "when Wuber offers Accept invite after a /reload also when the game does not send the invite again" }
 
 function Ride.name(o)
 	return ("reload %s, %s while %s"):format(o.from, WHO[o.who], o.at == "closed" and CLOSED or Ride.MOMENTS[Ride.AT[o.at]][2])

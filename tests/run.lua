@@ -2584,7 +2584,10 @@ if TR then
 	end
 end
 
-print(("\n%d passed, %d failed, %d pending%s"):format(passed, failed, #pendings, skipped > 0 and (", " .. skipped .. " skipped") or ""))
+local knownReds = 0 -- (tests/lib/known_red.lua, tests/lib/attacks.lua: they count as passed while their fault is there)
+for _, r in ipairs(SH and SH.names or results) do if tostring(type(r) == "table" and r.name or r):find("(known red)", 1, true) then knownReds = knownReds + 1 end end
+print(("\n%d passed, %d failed, %d pending%s%s"):format(passed, failed, #pendings, skipped > 0 and (", " .. skipped .. " skipped") or "",
+	knownReds > 0 and (", " .. knownReds .. " known reds among them") or ""))
 if #failures > 0 then print("failed: " .. table.concat(failures, "; ")) end
 
 local function sorted(t)

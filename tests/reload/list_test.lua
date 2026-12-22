@@ -42,7 +42,7 @@ test("reload list: every release has a ride for the rider and for the driver at 
 			end
 			for _, m in ipairs(Ride.MOMENTS) do
 				local name = Ride.name({ from = version, who = who, at = m[1] })
-				ok(names[name] or names["KNOWN RED " .. name], "no test: " .. name)
+				ok(names[name] or names[name .. " (known red)"], "no test: " .. name)
 			end
 		end
 	end
