@@ -27,9 +27,9 @@ test("r26b E bird: real 210 s flight (the estimate at 30 yards a second), back i
 	eq(info.back, 210 - W.SUMMON_SECS, "back")
 	local c = Mod.Card()
 	ok(c and H.visible(c), "card visible")
-	eq(c.text.wuberText, "Summon " .. W.SUMMON_SECS .. " sec. Fly about 4 min.", "the card's short line")
-	eq(c.sub.wuberText, d.short .. " · " .. d.dest .. " · " .. W.Money(d.price), "the card's second line")
-	ok(c.tipBody:find(Mod.Message(d, info), 1, true), "the old sentence is the tooltip's second paragraph")
+	eq(c.text.wuberText .. ". " .. c.against.wuberText .. ".", "Summon " .. W.SUMMON_SECS .. " sec. Fly about 4 min.", "the card's short line")
+	eq(c.sub.wuberText .. " · " .. c.fare.wuberText, d.short .. " · " .. d.dest .. " · " .. W.Money(d.price), "the card's second line")
+	ok(c.wuberShown.tip:find(Mod.Message(d, info), 1, true), "the old sentence is the tooltip's second paragraph")
 	T.clean(w)
 end)
 

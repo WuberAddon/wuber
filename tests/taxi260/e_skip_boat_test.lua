@@ -2,6 +2,7 @@
 -- and dock coordinates in W.CROSSINGS (Wuber/Core/Places.lua).
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
+local said = assert(loadfile(T.dir .. "/v3_bird/said.lua"))() -- (3.0.0) all the words of the card, top to bottom, the fare last
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
 local function addDriver(r, key, opts)
@@ -73,8 +74,9 @@ test("skip_boat: shows zeppelin card once per visit inside radius, hides on leav
 
 	local c = Mod.Card()
 	ok(c and H.visible(c), "zeppelin card shows inside radius with open driver to Undercity")
-	eq(c.text.wuberText, "Skip the zeppelin? Mia summons to Undercity · 1g.", "uses 263-D23 zeppelin wording")
-	eq(c.sub.wuberText, "", "sub line empty for 12-word budget")
+	eq(said(c), "Skip the zeppelin? Mia summons to Undercity · 1g", "uses 263-D23 zeppelin wording")
+	local _, words = said(c):gsub("%S+", "")
+	ok(words <= 12, "the whole card stays within the 12-word budget: " .. words)
 
 	-- leaves radius -> card goes away
 	setPos(r, 1411, 0.10, 0.10, "Zeppelin Tower", "Durotar")
@@ -116,9 +118,9 @@ test("skip_boat: shows boat card at Ratchet dock and opens Confirm on Book click
 
 	local c = Mod.Card()
 	ok(c and H.visible(c), "boat card shows at Ratchet dock")
-	eq(c.text.wuberText, "Skip the boat? Bob summons to Booty Bay · 50s.", "uses 263-D23 boat wording")
+	eq(said(c), "Skip the boat? Bob summons to Booty Bay · 50s", "uses 263-D23 boat wording")
 
-	r:clickOn(c.open)
+	r:clickOn(c.book)
 	w:advance(0.5)
 	eq(W.UI.state.confirmKey, "bob stone", "clicking Book opens Confirm for Bob")
 	T.clean(w)

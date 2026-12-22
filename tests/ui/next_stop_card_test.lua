@@ -1,6 +1,7 @@
 -- Tests of 2.6.3 step 05d: the "Next stop" self-appearing card in UI.Bird.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
+local said = assert(loadfile(T.dir .. "/v3_bird/said.lua"))() -- (3.0.0) all the words of the card, top to bottom, the fare last
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
 local function setPlayerPos(c, mapID, x, y)
@@ -129,10 +130,10 @@ test("ui.bird.next_stop: Polestar STEP_CHANGED shows card once for far target, w
 	local c = Bd.NextStopCard()
 	ok(c and H.visible(c), "Next stop card shows after Polestar STEP_CHANGED")
 	eq(W.UI.IsShown(), false, "Wuber window stays closed")
-	eq(c.text.wuberText, "Next stop Gadgetzan? Mia · 50s · ~30s", "card text includes place, price and wait")
+	eq(said(c), "Next stop Gadgetzan? Mia · 30 sec · 50s", "card text includes place, price and wait")
 	eq(c.summon.label:GetText(), "Summon me", "Summon me button text")
 	eq(c.notNow.label:GetText(), "Not now", "Not now button text")
-	eq((c.text.wuberText or ""):find("Polestar", 1, true), nil, "card never names Polestar")
+	eq(said(c):find("Polestar", 1, true), nil, "card never names Polestar")
 	eq(calls.forbidden, 0, "no forbidden Polestar calls")
 
 	-- Hide and fire STEP_CHANGED for same target again: no second card this session
@@ -935,7 +936,7 @@ test("ui.bird.next_stop: driver wait estimate from UI.SummonWait(d) shows on the
 	stepTo(w, state, calls, GADG)
 	local c = Bd.NextStopCard()
 	ok(c and H.visible(c), "card shown")
-	eq(c.text.wuberText, "Next stop Gadgetzan? Mia · 75s · ~45s", "shows driver avgSummon wait")
+	eq(said(c), "Next stop Gadgetzan? Mia · 45 sec · 75s", "shows driver avgSummon wait")
 	T.clean(w)
 
 	local w2, r2, W2, Bd2, state2, calls2 = setupPolestar({ driver = false })
@@ -943,7 +944,7 @@ test("ui.bird.next_stop: driver wait estimate from UI.SummonWait(d) shows on the
 	stepTo(w2, state2, calls2, GADG)
 	local c2 = Bd2.NextStopCard()
 	ok(c2 and H.visible(c2), "card shown for 2-min wait")
-	eq(c2.text.wuberText, "Next stop Gadgetzan? Mia · 1g · ~2m", "formats >= 60s wait in minutes")
+	eq(said(c2), "Next stop Gadgetzan? Mia · about 2 min · 1g", "formats >= 60s wait in minutes")
 	T.clean(w2)
 end)
 
@@ -1034,10 +1035,10 @@ test("ui.bird.next_stop: theme-aware Daylight UI surface repaints cleanly on THE
 	local function bgRGB(card)
 		local p = card.card and card.card.bg and card.card.bg.parts and card.card.bg.parts.M
 		if not p then return nil end
-		if type(p.GetVertexColor) == "function" then return p:GetVertexColor() end
-		local st = H.state[p]
-		local vc = st and st.vertexColor
-		return vc and vc[1], vc and vc[2], vc and vc[3]
+		local fade = H.state[p].gradient -- (3.0.0) the card's glass is a fade: read at its darkest end
+		if not fade then return p:GetVertexColor() end
+		local a, b = fade[2], fade[3]
+		return math.min(a.r, b.r), math.min(a.g, b.g), math.min(a.b, b.b)
 	end
 	local cr, cg, cb = bgRGB(c)
 	ok(cr and cr < 0.3, "classic card fill is dark (r=" .. tostring(cr) .. ")")
@@ -1047,7 +1048,8 @@ test("ui.bird.next_stop: theme-aware Daylight UI surface repaints cleanly on THE
 	ok(dr and dr > 0.9 and dg > 0.9 and db > 0.9, "daylight card fill repainted bright white")
 	local tr, tg, tb = c.text:GetTextColor()
 	ok(tr and tr < 0.25 and tg < 0.25 and tb < 0.25, "daylight card text repainted dark ink")
-	ok(c.edge and c.edge.parts and c.edge.parts.M, "theme-aware accent edge exists")
+	local edge = c.card.border -- (its lit rim)
+	ok(edge and edge.parts and edge.parts.TL, "theme-aware accent edge exists")
 	T.clean(w)
 end)
 
@@ -1109,8 +1111,8 @@ test("ui.bird.next_stop: Polestar public final stop and unresolved boat/zeppelin
 	eq(tgtPlace, "Undercity", "Heading.Targets resolves public final stop to Undercity")
 	local c = Bd.NextStopCard()
 	ok(c and H.visible(c), "card shows for zeppelin final stop (place=" .. tostring(tgtPlace) .. ")")
-	ok((c.text.wuberText or ""):find("Undercity", 1, true) ~= nil, "offers Undercity, not departure dock")
-	ok((c.text.wuberText or ""):find("Razor Hill", 1, true) == nil, "does not offer departure zone")
+	ok(said(c):find("Undercity", 1, true) ~= nil, "offers Undercity, not departure dock")
+	ok(said(c):find("Razor Hill", 1, true) == nil, "does not offer departure zone")
 	Bd.HideNextStop(true)
 	T.clean(w)
 
@@ -1215,8 +1217,8 @@ test("ui.bird.next_stop: lifted guards & break-attempts (shown card, non-open dr
 	W.UI.SummonWait = function() return -5 end -- stub: inject negative wait to prove waitText clamps to default
 	eq(Bd.TryNextStop(), true, "card shows with negative SummonWait clamped to default")
 	local c = Bd.NextStopCard()
-	ok(c and c.text and c.text:GetText():find("~30s", 1, true) ~= nil, "negative SummonWait fell back to ~30s")
-	ok(c.text:GetText():find("-", 1, true) == nil, "no negative wait shown")
+	ok(c and c.text and said(c):find("30 sec", 1, true) ~= nil, "negative SummonWait fell back to 30 sec")
+	ok(said(c):find("-", 1, true) == nil, "no negative wait shown")
 	-- Already-shown ns.card cannot be overwritten by another TryNextStop call
 	eq(Bd.TryNextStop(true), false, "TryNextStop refuses while ns.card is already shown")
 	W.UI.SummonWait = origWait

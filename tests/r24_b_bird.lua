@@ -31,12 +31,12 @@ test("r24 B1: the Book pill sits alone on its row and inside the card, whatever 
 	ok(c, "card built")
 	eq(c.never, nil, "no link beside it")
 	for _, word in ipairs({ "Book", "Reservieren", "Забронировать", "Prenotare adesso ora" }) do
-		c.open:SetLabel(word)
+		c.book:SetLabel(word)
 		local cw, ch = Mod.Layout(c)
-		local cr, p = H.rect(c), H.rect(c.open)
+		local cr, p = H.rect(c), H.rect(c.book)
 		ok(p.l >= cr.l - 0.5 and p.l + p.w <= cr.l + cr.w + 0.5, "the pill is inside the card at '" .. word .. "' (" .. p.w .. " in " .. cw .. ")")
 		ok(cw >= 34 + 76 + 10, "wide enough for the pill at '" .. word .. "'")
-		ok(ch < 74 + 20, "no second row: the card stays " .. ch .. " high at '" .. word .. "'")
+		ok(p.b - cr.b < 20 and ch - cr.h < 1, "no second row under Book at '" .. word .. "'")
 	end
 	T.clean(w)
 end)
@@ -63,6 +63,7 @@ test("r24 B1: clear of the minimap cluster: other side of the map, then below", 
 	-- (rec) near the top: the real TaxiFrame is 638 high, so centred on this 768-high screen it leaves no
 	-- room for the card below it (the case this test checks); the 384 x 512 fake one did
 	map:SetPoint("TOP", env.UIParent, "TOP", 0, -10)
+	map:SetHeight(580) -- (3.0.0) the card is 143 high now, not 74: again room for it below
 	local m = H.rect(map)
 	local function mini(l, b, wd, ht)
 		env.MinimapCluster:ClearAllPoints()

@@ -2,6 +2,7 @@
 -- and the "no flight" mark on unreachable flight-map price tags in UI.FlightPins.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
+local said = assert(loadfile(T.dir .. "/v3_bird/said.lua"))() -- (3.0.0) all the words of the card, top to bottom, the fare last
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
 local function addDriver(r, key, opts)
@@ -51,8 +52,9 @@ test("cant_fly: UI.Bird shows Can't fly card once for unreachable node; reachabl
 	w:advance(0.5)
 	local c = Mod.Card()
 	ok(c and H.visible(c), "card shows for unreachable node")
-	eq(c.text.wuberText, "Can't fly to Gadgetzan? Mia summons there · 1g.", "uses 263-D23 shorter wording")
-	eq(c.sub.wuberText, "", "sub line empty so total stays within 12-word budget")
+	eq(said(c), "Can't fly to Gadgetzan? Mia summons there · 1g", "uses 263-D23 shorter wording")
+	local _, words = said(c):gsub("%S+", "")
+	ok(words <= 12, "the whole card stays within the 12-word budget: " .. words)
 	eq(Mod.Show(), false, "shown at most once per open")
 
 	-- clicking Book / Mod.Open opens Confirm and keeps flight map open

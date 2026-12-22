@@ -21,9 +21,9 @@ test("fixbird: message starts Skip the bird, names the driver and place; longest
 	w:openTaxiMap(r, { { name = "Orgrimmar, Durotar", type = "CURRENT", cost = 0, x = 0.42, y = 0.31 } })
 	w:advance(0.5)
 	local c = Mod.Card()
-	ok(c and c.text:GetText():find("^Summon .* Fly ") ~= nil, "card text")
+	ok(c and c.text:GetText():find("^Summon ") and c.against:GetText():find("^Fly "), "card text")
 	ok(c.sub:GetText():find("Wolfgangbert", 1, true) and c.sub:GetText():find("Thunder Bluff", 1, true), "the second line names the driver and place")
-	ok(c.tipBody:find("Skip the bird: Wolfgangbert summons to Thunder Bluff for ", 1, true), "the full wording is the tooltip's second paragraph")
+	ok(c.wuberShown.tip:find("Skip the bird: Wolfgangbert summons to Thunder Bluff for ", 1, true), "the full wording is the tooltip's second paragraph")
 	local _, h = c:GetSize()
 	ok(h >= 74, "card at least its base height: " .. tostring(h))
 	-- (word rule) the card's two lines may wrap to four: with the shipped fonts' real metrics the long second line
