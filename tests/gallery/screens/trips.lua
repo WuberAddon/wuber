@@ -77,7 +77,7 @@ return {
 			shows = { "Trips", "Time saved", "%s Rider", "%s across %s" } },
 		{ id = "many", title = "forty trips, a Gold rider", data = { rides = 40 }, shows = { "Trips", "Time saved", "%s Rider" } },
 		{ id = "recap", title = "last month's Azeroth Wrapped is ready", data = { rides = 12, today = 3 }, shows = { "Trips", "Time saved", "%s Rider" } },
-		{ id = "milestones", title = "the milestones", data = { rides = 40 }, views = NARROW, after = reveal(function(tr) return tr.cells[8] end), shows = { "Trips", "Milestones" } },
+		{ id = "milestones", title = "the milestones", data = { rides = 40 }, views = NARROW, after = reveal(function(tr) return tr.cells[6] end), shows = { "Trips", "Milestones" } },
 		{ id = "trips", title = "the trips: a guild ride, a gift, one without its place and driver",
 			data = { rides = 12, last = { ODD, GIFT, GUILD } }, after = reveal(function(tr) return tr.rows[4] end),
 			shows = { "Trips", "Your trips", "On the house", "Gift", "Somewhere" } },

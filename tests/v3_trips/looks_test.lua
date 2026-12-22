@@ -303,6 +303,10 @@ test("v3 trips looks: nothing is seen cut at an edge while it scrolls, and no sh
 					local r = part:IsVisible() and H.rect(part)
 					if r and r.b > v.b + 25 and top(part.softWith and H.rect(part.softWith) or r) < top(v) - 25 then eq(part:GetAlpha(), 1, "clear of both edges it is at full strength, at " .. y) end
 				end
+				for _, part in ipairs(c.soft) do
+					local a = part:GetAlpha()
+					ok(a < 0.01 or a >= 0.3 or part:GetHeight() > 150, "faint words are gone, not a smudge, at " .. y .. ": " .. a)
+				end
 				for _, edge in ipairs({ fade.top, fade.bottom }) do ok(not (edge:IsShown() and edge:GetTexture()), "no shade at " .. y) end
 				local portal = H.rect(tr.hero.spot)
 				for _, one in ipairs(seen(c.body)) do

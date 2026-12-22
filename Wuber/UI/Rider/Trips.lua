@@ -11,7 +11,8 @@
 -- Events: listens Listen MILESTONE, Listen RAINCHECK, Listen SETTINGS; fires (none)
 -- Standalone: no
 -- Test: tests/v3_trips/data_test.lua
--- Also tested in: tests/v3_trips/visit_test.lua (what an opening writes), tests/v3_trips/screen_test.lua (the page itself)
+-- Also tested in: tests/v3_trips/visit_test.lua (what an opening writes), tests/v3_trips/screen_test.lua (the page itself),
+--   tests/v3_trips/looks_test.lua (how it looks, asked as numbers)
 -- From: UI_Trips.lua 1-553 (Wuber 2.2.1); drawn anew in 3.0.0
 --
 -- Mod.Data(arg, out) says all the page shows, Mod.Acts all it does; the drawing asks nobody else. An opening writes (the medals
@@ -402,10 +403,10 @@ local over = {} -- what lies over it (Mod.Cover)
 -- loses its own strength there. Mod.Scrolling(parent, opts) -> a T.Column without the shared soft edges, and c:Soften(), after
 -- every redraw: c.soft holds its parts, each a frame. (Small ones: a whole block that goes at once would leave a hole over the
 -- cue. part.softWith: the part over it, with which it leaves at the upper edge: no name stays without its medal.)
-local EDGE = { reach = 24, rest = 8, tall = 150, past = 0.4, out = 6 }
+local EDGE = { reach = 24, rest = 8, tall = 150, past = 0.4, out = 6, least = 0.3 }
 -- how much of a part is lost at an edge: cut, how far it reaches past it (less than 0: it has not come to it yet). It begins to go
 -- on the way there and is gone where the edge would cut it: no word and no medal is ever seen cut. Only the portal takes longer.
--- (All of it past the edge: the view hides it, and it is as it was.)
+-- (All of it past the edge: the view hides it, and it is as it was. Fainter than EDGE.least words are only a smudge: they go.)
 local function lost(cut, high)
 	if cut >= high + EDGE.out then return 0 end
 	return (cut + EDGE.reach) / (EDGE.reach + (high > EDGE.tall and high * EDGE.past or 0))
@@ -419,6 +420,7 @@ local function soften(c)
 			local up = math.min(top / EDGE.rest, lost(top - from, part.softTop + part.softHigh - from), 1)
 			local low = math.min((max - top) / EDGE.rest, lost(part.softTop + part.softHigh - top - view, part.softHigh), 1)
 			local alpha = 1 - math.max(0, up, low)
+			if alpha < EDGE.least and part.softHigh <= EDGE.tall then alpha = 0 end
 			if alpha ~= part.softAlpha then
 				part.softAlpha = alpha
 				part:SetAlpha(alpha)
