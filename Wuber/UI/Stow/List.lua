@@ -98,7 +98,7 @@ Mod.Acts = {
 
 -- [draw]
 local HERO = { ring = 140, creature = 86, star = 14, between = 14 }
-local CELL = { slot = 50, name = 3, cols = 4, ring = 3 }
+local CELL = { slot = 50, name = 3, cols = 4, ring = 3, over = 12 } -- (over: a long name may reach into the free room beside it)
 
 local function buildHero(parent)
 	local h = CreateFrame("Frame", nil, parent)
@@ -174,7 +174,7 @@ local function buildCell(parent)
 	b:SetScript("OnClick", function(self) UI.Act(Mod, "choose", self.id) end)
 	T.Tip(b, function(self) return self.tip end)
 	function b.Fit(self, width)
-		local high = CELL.slot + 2 * CELL.ring + CELL.name + math.max(T.TextHeight(self.name, 1), T.FitPart(self.name, width))
+		local high = CELL.slot + 2 * CELL.ring + CELL.name + math.max(T.TextHeight(self.name, 1), T.FitPart(self.name, width + CELL.over))
 		self:SetSize(width, high)
 		return high
 	end
