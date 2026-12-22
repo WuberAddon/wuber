@@ -14,7 +14,7 @@ test("r33 k6: HUNT-78: after a reload without opening Home, a served bounty give
 	ok(r2.W.Bounty.Mine(), "the bounty survived the reload")
 	-- what Net.Bounty does when it ends the bounty: clear it, then say "served"
 	r2.W.db.bounty = nil
-	r2.W.Fire("BOUNTY", "mine", nil, "served", "Anita Lift")
+	r2.W.Fire("BOUNTY", "mine", nil, "served", "Anita Lift", "Gadgetzan")
 	w:advance(0.5)
 	local seen = list(r2:visibleTexts(), " | ")
 	ok(seen:find("Your bounty ended", 1, true), "the toast: " .. seen)

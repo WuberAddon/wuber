@@ -415,20 +415,15 @@ return function(Hunt)
 		when = function(sit) return sit.combat ~= "in" and sit.ride ~= "summoning" end,
 		check = function(ctx)
 			if inCombat(ctx) then ctx:na("in combat") end
-			if ctx.W.UI.ToastShowing and ctx.W.UI.ToastShowing() then ctx:advance(9.0) end
+			ctx:advance(10.5) -- (a toast that is up goes, and nothing was told in the last ten seconds)
 			local W = ctx.W
-			local ui = kit(ctx)
-			local oldPlace, oldServed = ui.bountyPlace, ui.bountyServed
-			ui.bountyPlace = "Orgrimmar"
-			ui.bountyServed = nil
-			W.Fire("BOUNTY", "mine", nil, "served", "Ada")
+			W.Fire("BOUNTY", "mine", nil, "served", "Ada", "Orgrimmar")
 			ctx:advance(0.3)
 			local firstMsg = hasText(ctx, "Your bounty ended.", true)
 			-- second trigger within 10s should be suppressed
 			UI_ToastCount = nil
-			W.Fire("BOUNTY", "mine", nil, "served", "Ada")
+			W.Fire("BOUNTY", "mine", nil, "served", "Ada", "Orgrimmar")
 			ctx:advance(0.3)
-			ui.bountyPlace, ui.bountyServed = oldPlace, oldServed
 			ctx:advance(5.0)
 			if not firstMsg then
 				ctx:fail("When a pinned bounty was served, Wuber did not show the 'Your bounty ended.' toast.", seen(ctx))

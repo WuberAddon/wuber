@@ -329,7 +329,6 @@ function UI.PinBounty(place, copper)
 	-- (Net.Bounty also watches the place: the "now summons" toast tells you when someone serves it)
 	local ok, why = call(B.Pin, place, copper)
 	if ok then
-		ui.bountyPlace = place
 		UI.Toast(W.Lf("Bounty pinned: drivers see you want %s", W.PlaceLabel(place)), "watch", nil, true) -- (the answer to the click: never held back)
 	else
 		local WHY = { served = W.L["Someone summons there now: book them"], ride = W.L["Not during a ride"], place = W.L["Pick a town or city"] }
@@ -342,7 +341,6 @@ end
 function UI.CancelBounty()
 	local B = W.Bounty
 	local ok = type(B) == "table" and type(B.Cancel) == "function" and call(B.Cancel)
-	ui.bountyPlace = nil
 	if ok then UI.Toast(W.L["Bounty taken down"], "info") end
 	UI.Refresh(true)
 	return ok and true or false
@@ -1466,7 +1464,6 @@ local function buildHome(body)
 			s.listTop = s.listTop + chipH + 8
 			s.chipEnd = s.listTop -- (the room sums only; the card's place is the anchor below)
 			s.emptyUnder = bc
-			ui.bountyPlace = mine.place
 		elseif bc:IsShown() then
 			bc:Hide()
 		end
