@@ -1,0 +1,111 @@
+-- The same messages as main: fares paid. In two parts, too much, BALLER, and a raincheck asked, given, taken and used. Side by side:
+-- tests/lib/twin.lua. Loaded by tests/run.lua with its table T.
+local T = ...
+local X = dofile(T.dir .. "/lib/twin.lua")(T)
+local P = dofile(T.dir .. "/oldnew/lib.lua")(T)
+local ok, eq = T.ok, T.eq
+
+local function open(w)
+	local d, r = P.driver(w), P.rider(w)
+	T.settle(w)
+	return d, r, d.W.Drive
+end
+
+local function book(w, r)
+	P.knows(w, r, P.DRIVER)
+	P.request(w, r, P.DRIVER)
+end
+
+-- the trade window with this much in it, both accept; whatever the driver's button does is left out
+local function part(w, d, r, copper) P.pay(w, d, r, copper, true) end
+
+X.same("a fare in two parts, then too much, then BALLER", function(w)
+	local d, r = open(w)
+	local r2, r3 = P.rider(w, P.RIDER2), P.rider(w, P.RIDER3)
+	T.settle(w)
+	P.open(w, d)
+	book(w, r)
+	P.finish(w, d, r)
+	part(w, d, r, 3000)
+	ok(P.state(r) ~= "done", "30s of 50s is not paid")
+	eq(#T.msgs(w, "S", P.DRIVER) > 0 and P.rowState(d, P.RIDER), "arrived", "the driver still waits for 20s")
+	w:advance(10)
+	part(w, d, r, 2000)
+	eq(P.state(r), "done", "paid in two parts")
+	P.stars(w, r, 5)
+	w:leave(P.RIDER)
+	book(w, r2)
+	P.finish(w, d, r2, 7500, 5)
+	eq(P.state(r2), "done", "paid, with a tip")
+	w:leave(P.RIDER2)
+	book(w, r3)
+	P.finish(w, d, r3)
+	ok(r3.W.SetBaller(true), "BALLER")
+	w:advance(2)
+	P.pay(w, d, r3, 55000)
+	P.stars(w, r3, 5)
+	P.idle(w, 20)
+	eq(r.player.money, 495000, "50s")
+	eq(r2.player.money, 492500, "75s")
+	eq(r3.player.money, 445000, "5g 50s")
+	eq(d.player.money, 1067500, "all of it")
+end, "R 3, S:paid 3, T 3, U, WUBERT.PAID 4", { advanced = true })
+
+X.same("a raincheck: paid early to a crew member in town, the summon never came, asked, given, taken, used on the next ride", function(w)
+	local TOWN = "Gus Helper"
+	local crew = P.crew(w, { P.DRIVER }, { P.CLICK1, P.CLICK2, TOWN })
+	local d, town = crew[1], crew[4]
+	d.clickers = { P.CLICK1, P.CLICK2 }
+	local DR = d.W.Drive
+	local r = P.rider(w)
+	w:move(TOWN, "Orgrimmar")
+	T.settle(w)
+	book(w, r)
+	P.reach(w, r, "ingroup")
+	w:advance(3)
+	local id = r.W.ride.id
+	part(w, town, r, 5000)
+	eq(r.player.money, 495000, "paid before the summon")
+	ok(P.state(r) == "ingroup" and r.W.ride.paid, "paid and not summoned")
+	ok(r.W.CancelRide(), "the rider gives up")
+	w:leave(P.RIDER)
+	w:advance(5)
+	eq(r.W.Raincheck.Ask(id), true, "asks for a raincheck")
+	w:advance(3)
+	ok(DR.GiveRaincheck(id), "the driver gives one")
+	w:advance(3)
+	local mine = r.W.Raincheck.Mine()[1]
+	ok(mine and mine.state == "offered", "offered")
+	r:clickText("Accept") -- (the offer lies over the page until it is answered)
+	w:advance(1)
+	eq(r.W.Raincheck.Mine()[1].state, "active", "taken")
+	P.idle(w, 65)
+	r.W.ClearRide()
+	book(w, r)
+	P.finish(w, d, r)
+	P.wait(w, 30, "the raincheck ride is over", function() return P.state(r) == "done" end)
+	P.stars(w, r, 5)
+	P.idle(w, 20)
+	eq(r.player.money, 495000, "paid once")
+	eq(town.player.money, 1005000, "got it once")
+end, "R 2, C, V 4, V:ask, V:give, V:ok, V:void, V:used, S:paid, WUBERT.IOU 3, WUBERT.PAID 2")
+
+X.same("a rider who shuts the trade window without paying: the driver's Wuber opens it again by itself, then the fare", function(w)
+	local d, r = P.driver(w), P.rider(w)
+	T.settle(w)
+	P.open(w, d)
+	P.knows(w, r, P.DRIVER)
+	P.request(w, r, P.DRIVER)
+	P.finish(w, d, r)
+	ok(w:openTrade(r, d), "the rider opens a trade")
+	w:advance(2)
+	w:tradeCancel(r)
+	P.wait(w, 40, "the driver's Wuber opens the trade", function() return r.player.trade end)
+	eq(w.tradeSteps[#w.tradeSteps].by, P.DRIVER, "the driver's side opened it")
+	w:advance(1)
+	P.pay(w, d, r, 5000)
+	eq(r.player.money, 495000, "paid once")
+	eq(P.rowState(d, P.RIDER), "paid", "and known")
+	P.idle(w, 40)
+	eq(r.player.trade, nil, "not opened a third time")
+end, "R, A, S:paid, WUBERT.PAID")
