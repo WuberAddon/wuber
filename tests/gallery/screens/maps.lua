@@ -89,7 +89,7 @@ return {
 		{ id = "place", title = "a place under the cursor", data = function(g)
 				driver(g, "Lou Carter", 0.9, 0.9, { dest = "Orgrimmar" }) driver(g, "Mia Runner", 0.9, 0.8, { dest = "Orgrimmar", price = 9000 })
 				return { map = ORG, tag = true }
-			end, shows = { "Orgrimmar", { "2 drivers", part = true }, { "Ride here: %s", anywhere = true }, { "Wuber only", anywhere = true } },
+			end, shows = { "Orgrimmar", { "%d drivers", part = true }, { "Ride here: %s", anywhere = true }, { "Wuber only", anywhere = true } },
 			after = function(g) hover(g, 0.5, 0.5) end },
 		{ id = "place_nobody", title = "a place nobody drives to", data = { map = ORG, tag = true }, shows = { "Orgrimmar", "no drivers yet", { "Ride here: %s", anywhere = true } },
 			after = function(g) hover(g, 0.5, 0.5) end },
