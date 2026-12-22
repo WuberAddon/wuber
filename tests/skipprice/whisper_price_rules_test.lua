@@ -196,6 +196,7 @@ test("whisper price 10: the setting changes the rules (switch on, lowest unset, 
 	DR.SetLowestPrice(nil)
 	local who2 = whisper(w, a, f, "summon uc pls 1g 50s", "Late Rider")
 	eq(DR.customers[key(who2)] and DR.customers[key(who2)].price, GOLD, "skip off, no lowest: the normal price, as today")
+	eq(DR.customers[key(who2)] and DR.customers[key(who2)].state, "lead", "(3.0.0) and no invite before they were told it")
 	DR.SetLowestPrice(16000)
 	local who3 = whisper(w, a, f, "summon uc pls 1g 70s", "Third Rider")
 	eq(DR.customers[key(who3)] and DR.customers[key(who3)].price, 17000, "lowest set: a deal")

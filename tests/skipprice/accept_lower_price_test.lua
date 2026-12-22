@@ -69,15 +69,20 @@ test("accept lower 1: the rule table (skip on, lowest unset, below, at, between,
 	eq(deal("wtb summon to uc"), nil, "no price: the normal price")
 	eq(deal("wtb summon to uc 5s or 2g"), nil, "a price that cannot be read cleanly: the normal price")
 	eq(deal("wtb summon to uc 70"), nil, "a bare number: no price")
-	-- the lowest price at or above mine does nothing; under Wuber's lowest fare it is that fare
+	-- (3.0.0) the lowest price at or above mine: less than my price is skipped, as the setting's words say (it was ignored, and a
+	-- lower offer invited at my price); under Wuber's lowest fare it is that fare
 	DR.SetLowestPrice(GOLD)
-	eq(DR.LowestPrice("Undercity"), nil, "lowest = my price: ignored")
-	eq(deal("wtb summon to uc 1g 70s"), nil, "lowest ignored: no deal, and not skipped (the switch is off)")
+	eq(DR.LowestPrice("Undercity"), GOLD, "lowest = my price: my price")
+	eq(deal("wtb summon to uc 1g 70s"), "skip", "below it: skipped")
+	eq(deal("wtb summon to uc 2g"), nil, "at it: the normal price")
+	DR.SetLowestPrice(30000)
+	eq(DR.LowestPrice("Undercity"), GOLD, "lowest above my price: my price")
+	eq(deal("wtb summon to uc 2g"), nil, "at my price: the normal price")
 	DR.SetLowestPrice(100)
 	eq(DR.char().lowestPrice, 10000, "stored no lower than Wuber's lowest fare")
 	DR.SetLowestPrice(nil)
 	eq(DR.char().lowestPrice, nil, "empty: off")
-	eq(deal("wtb summon to uc 50c"), nil, "lowest unset, skip off: answered at my price, as today")
+	eq(deal("wtb summon to uc 50c"), "tell", "lowest unset, skip off: (3.0.0) told my price first")
 	-- the skip switch on: as before, and the lowest price does nothing
 	DR.SetLowestPrice(16000)
 	DR.SetOpt("skipLowOffers", true)

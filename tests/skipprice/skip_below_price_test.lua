@@ -110,7 +110,7 @@ test("skip price 5: portal path: no price is answered, free is skipped, a tip al
 	eq((outcome("wtb summon to uc will tip", GOLD)), 1, "summon will tip: invited")
 	eq((outcome("lf port uc 70s", GOLD)), 0, "70s: no answer (a price in a portal line is no request, as before)")
 	eq((outcome("lf port uc 1g", GOLD)), 0, "1g: no answer, as before")
-	eq((outcome("lf port uc free", GOLD, false)), 2, "switch off: free is answered")
+	eq((outcome("lf port uc free", GOLD, false)), 1, "switch off: free is answered: (3.0.0) told the price, not invited yet")
 end)
 
 test("skip price 6: nothing is below a price of 0 copper", function()
@@ -120,9 +120,15 @@ test("skip price 6: nothing is below a price of 0 copper", function()
 	T.clean(w)
 end)
 
-test("skip price 7: the setting off answers whatever the price", function()
+test("skip price 7: the setting off answers whatever the price; (3.0.0) a lower offer hears the price before the invite", function()
 	for _, line in ipairs({ "wtb summon to uc 70s", "wtb summon to uc 50c" }) do
-		eq((outcome(line, GOLD, false)), 1, line .. ": invited with the switch off")
+		local w, a, DR, f = openDriver(GOLD, false)
+		local who = say(w, f, line)
+		eq(invitesTo(w, who), 0, line .. ": no invite at a price they did not offer")
+		local c = DR.customers[key(who)]
+		eq(c and c.state, "lead", line .. ": answered: a lead with the switch off")
+		eq(DR.HeldForPrice(c), nil, line .. ": who was told the price")
+		T.clean(w)
 	end
 	-- "free" is no clear request for Careful (a lead at most): with the switch off it still waits as a lead
 	local w, a, DR, f = openDriver(GOLD, false)

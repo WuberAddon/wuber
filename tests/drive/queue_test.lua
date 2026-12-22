@@ -73,7 +73,7 @@ end)
 
 test("drive.queue: BRIEF18 (a) a request remembers its place (and the words' place, which never refuses it)", function()
 	local w, a, DR = setup({ noInvite = true })
-	w:botWhisper(DAN, a, "WTB summon to Undercity for 50s")
+	w:botWhisper(DAN, a, "WTB summon to Undercity for 1g")
 	w:botWhisper(EVE, a, "summon pls")
 	w:advance(1)
 	local dan, eve = DR.customers[key(DAN)], DR.customers[key(EVE)]
@@ -350,7 +350,7 @@ test("drive.queue: 00:53 public chat and app requests for another place are neve
 	w:advance(3)
 	eq(invitesTo(w, DAN), 1, "public chat for Orgrimmar: invited")
 	-- the Wuber app's request line, and its addon request
-	w:botWhisper(EVE, a, "WTB summon to Undercity for 50s")
+	w:botWhisper(EVE, a, "WTB summon to Undercity for 1g")
 	w:advance(3)
 	eq(DR.customers[key(EVE)] and DR.customers[key(EVE)].state, "lead", "an app line for Undercity: a lead")
 	eq(invitesTo(w, EVE), 0, "not invited")

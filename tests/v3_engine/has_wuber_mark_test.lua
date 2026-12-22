@@ -97,7 +97,7 @@ end
 
 test("v3 engine: a rider who typed the request line and runs Wuber all the same is marked", function()
 	local w, d, DR = driverWorld()
-	w:botWhisper(CAL, d, "WTB summon to Orgrimmar for 50s")
+	w:botWhisper(CAL, d, "WTB summon to Orgrimmar for 1g")
 	w:advance(2)
 	local cal = DR.customers[d.W.Key(CAL)]
 	eq(DR.HasWuber(cal), "line", "control: known by the line alone")

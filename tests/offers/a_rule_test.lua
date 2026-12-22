@@ -44,12 +44,14 @@ test("offers rule: OfferVerdict gives skip / deal / nil for the cases of the tab
 	eq(verdict(DR, GOLD), nil, "at my price: the normal price")
 	eq(verdict(DR, 30000), nil, "above my price: the normal price")
 	T.clean(w)
-	-- skip switch off, no lowest price: nothing to compare with, the normal price (the app declines it in a later step)
+	-- skip switch off, no lowest price: (3.0.0) they hear the price before any invite (the app declines it in a later step)
 	w, a, DR = driver(false, nil)
-	eq(verdict(DR, 17000), nil, "skip off, no lowest: nil")
-	-- a free ride (price 0) has no lower deal
+	what, p, limit = verdict(DR, 17000)
+	eq(what, "tell", "skip off, no lowest: told first") eq(p, 17000, "the offer") eq(limit, GOLD, "my price named")
+	eq(verdict(DR, GOLD), nil, "at my price: the normal price")
+	-- (3.0.0) a price of 0 cannot be: it counts as the lowest fare
 	DR.char().price = 0
-	eq(verdict(DR, 100), nil, "my price 0: nil")
+	eq(verdict(DR, 100), "tell", "my price 0 counts as 1g: told first")
 	T.clean(w)
 end)
 

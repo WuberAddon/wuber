@@ -221,7 +221,9 @@ test("price floor: a fare the driver agreed to under 1g stays as agreed on their
 end)
 
 -- agreed at 50s, then one of them or both update in the middle of the ride: it ends at 50s
-for _, o in ipairs({ { who = "driver", at = "queued" }, { who = "driver", at = "group" }, { who = "driver", at = "landed" }, { who = "driver", at = "trade" },
+-- ("asking": the driver's Wuber had the rider's chat line and has them on its list, and the request itself comes after the /reload.
+-- "looking" is not here: the rider's button shows the new 1g then.)
+for _, o in ipairs({ { who = "driver", at = "asking" }, { who = "driver", at = "queued" }, { who = "driver", at = "group" }, { who = "driver", at = "landed" }, { who = "driver", at = "trade" },
 	{ who = "rider", at = "group" }, { who = "rider", at = "landed" }, { who = "both", at = "group" }, { who = "both", at = "landed" } }) do
 	o.from, o.fare = "2.9.5", 5000
 	test("price floor: agreed at 50s, " .. Ride.name(o), function()
