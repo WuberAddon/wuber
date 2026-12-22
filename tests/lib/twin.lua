@@ -18,12 +18,27 @@
 --   random numbers every folder of the addon (Net, Drive, UI...) of every player draws from a row of its own, decided by the
 --                  player, the folder and the seed. With one row for all (math.random), one new sparkle on a screen would
 --                  move every later network delay; with one a file, a file cut in two would.
---   the version    both sides say the old side's W.VERSION in a "same bytes" run; a mixed ride keeps each side's own
+--   the version    both sides say the same one in a "same bytes" run: X.NEXT, version 3.0.0 or this tree's own when that is
+--                  later, so that code which waits for "from 3.0.0 on" runs here before players get it; a mixed ride keeps
+--                  each side's own
+--
+-- As in the shipped addon, not as most older tests have it (their switches are in tests/harness.lua): riders and drivers are in
+-- Simple mode (opts.advanced: Advanced), Open needs a crew of three, channel names are walked and slotted. Still the harness's
+-- own: the window stays folded (opts.wide: the room to unfold), and the questions before a character's first Open are not asked
+-- (tests/youdecide/ is about them).
 return function(T)
 	local X = {}
 	local H, eq, ok = T.H, T.eq, T.ok
 	local Base = dofile(T.dir .. "/lib/baseline.lua")(T)
 	X.Base = Base
+	X.allowed = dofile(T.dir .. "/oldnew/allowed.lua")
+
+	-- what every window of a "same bytes" run says it is
+	X.OWN = (T.readFile(H.ADDONS.Wuber .. "/Core/Base.lua") or ""):match('\nW%.VERSION = "(%d+%.%d+%.%d+)') or error("no W.VERSION in this tree", 0)
+	do
+		local major = tonumber(X.OWN:match("^%d+"))
+		X.NEXT = major >= 3 and X.OWN or "3.0.0"
+	end
 
 	-- how much later or sooner a message may leave and still be the same message (seconds)
 	X.SLACK = 0.25
@@ -91,9 +106,9 @@ return function(T)
 		end
 	end
 
-	-- opts: tradeOrder and clubs (H.NewWorld), seed, and version, what every window says it is: "own" (what it was built
-	-- as), a version, { old =, new = } of these; left out: all say main's. rewrite: World:addClient's, for every window.
-	-- The channel names are walked and slotted as in the shipped addon (most older tests switch that off).
+	-- opts: tradeOrder and clubs (H.NewWorld), seed, advanced, wide, locale (World:setLocale: every window's language), and
+	-- version, what every window says it is: "own" (what it was built as), a version, { old =, new = } of these; left out: X.NEXT.
+	-- rewrite: World:addClient's, for every window.
 	function X.world(sides, opts)
 		opts = opts or {}
 		local oldDir = Base.dir()
@@ -101,9 +116,10 @@ return function(T)
 		local function versionOf(side)
 			local v = opts.version
 			if type(v) == "table" then v = v[side] or "own" end
-			if v == nil then v = Base.version() end
+			if v == nil then v = X.NEXT end
 			return v ~= "own" and v or nil
 		end
+		if opts.locale then w:setLocale(opts.locale) end
 		-- the trade window's steps, which the fake game does not keep: opened by whom, accepted over which money, closed
 		w.tradeSteps = {}
 		local function step(p, words) w.tradeSteps[#w.tradeSteps + 1] = { at = w.time, by = p.name, words = words } end
@@ -128,7 +144,7 @@ return function(T)
 		end
 		local add = w.addClient
 		w.sideOf = {}
-		if opts.shipped ~= false then w.channelCycle, w.channelSlots, w.channelLimit = true, true, 20 end
+		w.channelCycle, w.channelSlots, w.channelLimit = true, true, 20
 		w.addClient = function(self, name, o)
 			local own = {}
 			for k, v in pairs(o or {}) do own[k] = v end
@@ -137,6 +153,9 @@ return function(T)
 			own.addonDirs = side == "old" and { Wuber = oldDir } or nil
 			own.version = versionOf(side)
 			own.allowMissing = false
+			own.simple = not opts.advanced
+			own.crewRule = true
+			own.wide = opts.wide or own.wide
 			own.rewrite = opts.rewrite or own.rewrite
 			local prepare = own.prepare
 			own.prepare = function(env, client)
@@ -177,7 +196,8 @@ return function(T)
 
 	-- Everything that left a window, one list per player and kind of road, each { at, words }: addon messages (road, target,
 	-- channel, the game's answer), whispers, chat lines, the clicks' macros, invites, summons, trades. And how the game ended: who is
-	-- in which group, everybody's money and shards, trades, casts, each rider's ride.
+	-- in which group, everybody's money and shards, trades, casts, each rider's ride, and what each window wrote in its books
+	-- (rides driven, takings, tips, stars got; trips ridden and what they cost).
 	function X.record(w)
 		local rows, order = {}, {}
 		local function put(who, road, at, words)
@@ -205,8 +225,17 @@ return function(T)
 			local members = {}
 			for i, m in ipairs(g and g.members or {}) do members[i] = tostring(type(m) == "table" and m.name or m) end
 			last[#last + 1] = ("%s: %s, %d copper, %s shards, group %s, led by %s"):format(n, show(p.zone), p.money or 0, show(p.shards), table.concat(members, "+"), show(g and g.leader))
-			local r = p.client and p.client.W and p.client.W.ride
-			if r then last[#last + 1] = ("%s's ride: %s with %s, price %s, paid %s, stars %s"):format(n, show(r.state), show(r.driver), show(r.price), show(r.paid), show(r.rated)) end
+			local W = p.client and p.client.W
+			if W then
+				local all, shift = W.Drive.Stats()
+				last[#last + 1] = ("%s's books: driven %d for %d copper, tips %d; this session %d for %d, tips %d; %d ratings"):format(n, all.rides, all.copper,
+					all.tips or 0, shift.rides, shift.copper, shift.tips or 0, #W.Drive.Log().ratings)
+				local trips = {}
+				for i, t in ipairs(W.db.rides or {}) do trips[i] = show(t.dest) .. " with " .. show(t.driver) .. " for " .. show(t.price) .. (t.stars and ", " .. t.stars .. " stars" or "") end
+				last[#last + 1] = n .. "'s trips: " .. (#trips > 0 and table.concat(trips, "; ") or "none")
+			end
+			local r = W and W.ride
+			if r then last[#last + 1] = ("%s's ride: %s with %s, price %s, paid %s, stars %s"):format(n, show(r.state), show(r.driver), show(r.price), show(r.paid), show(r.stars)) end
 		end
 		last[#last + 1] = ("trades %d, casts %d, failed casts %d, failed whispers %d"):format(w.trades, w.casts, w.failedCasts or 0, w.failedWhispers or 0)
 		return { rows = rows, order = order, last = last }
@@ -288,32 +317,117 @@ return function(T)
 		return w
 	end
 
-	-- want: the message kinds the script is about (X.kinds), as "R 3, N, S:paid". Both runs must have sent them (at least that
-	-- many), or a script that quietly stopped halfway would compare two silences.
-	function X.same(name, script, want, opts)
+	-- the message kinds a finished run lacks of want ("R 3, N, S:paid": at least that many of each), in words, or nil
+	local function lacks(w, want)
+		local got = X.kinds(w)
+		for kind, n in want:gmatch("([%w:%.]+) ?(%d*)") do
+			local need = tonumber(n) or 1
+			if (got[kind] or 0) < need then
+				local all = {}
+				for k, m in pairs(got) do all[#all + 1] = k .. " " .. m end
+				table.sort(all)
+				return ("%d of %s, the script wants %d (it sent: %s)"):format(got[kind] or 0, kind, need, table.concat(all, ", "))
+			end
+		end
+	end
+
+	-- the changes to messages made on purpose (tests/oldnew/allowed.lua) for this script, put into the records. A line of the
+	-- list that finds nothing to change is a failure: it is over once main has the change too.
+	function X.allow(name, rec, list)
+		for _, a in ipairs(list or X.allowed) do
+			if a.script == name then
+				local found = 0
+				for id, rows in pairs(rec[a.side].rows) do
+					if id:find(a.road, 1, true) then
+						for i = #rows, 1, -1 do
+							local words, n = rows[i].words:gsub(a.words, a.to or "")
+							if n > 0 then
+								found = found + 1
+								if a.to then rows[i].words = words else table.remove(rows, i) end
+							end
+						end
+					end
+				end
+				if found == 0 then error(("tests/oldnew/allowed.lua: no message of the %s side is \"%s\" any more in this script; take the line out (%s)"):format(a.side, a.words, a.why), 0) end
+			end
+		end
+	end
+
+	-- broken: lines of main's Wuber to break, one run each: { what, file, its text, what it becomes, times (how often the text is
+	-- there; left out: once) }. The script must see each: it stops, a kind of message is missing, or the records part. A text that is
+	-- not there any more is a failure: main changed the line, put the new one here.
+	-- where: words the difference must have, when the break is about one message
+	function X.breaks(b, times)
+		local what, file, was, now = unpack(b)
+		times = b.times or 1
+		return function(addon, name, text)
+			if addon ~= "Wuber" or name:gsub("\\", "/") ~= file then return text end
+			local parts, at = {}, 1
+			while true do
+				local a, z = text:find(was, at, true)
+				if not a then break end
+				parts[#parts + 1] = text:sub(at, a - 1)
+				at = z + 1
+			end
+			if #parts ~= times then error(("%s: the text to break (%s) is there %d times, not %d: %s"):format(file, what, #parts, times, was), 0) end
+			local out = table.concat(parts, now) .. now .. text:sub(at)
+			local good, err = loadstring(out, file)
+			if not good then error("the text to break (" .. what .. ") does not load once broken: " .. tostring(err), 0) end
+			return out
+		end
+	end
+
+	-- want: the message kinds the script is about. Both runs must have sent them, or a script that quietly stopped halfway would
+	-- compare two silences. broken: see X.breaks.
+	function X.same(name, script, want, opts, broken)
+		local whole -- main's run, for the broken ones
 		assert(type(want) == "string" and want ~= "", "X.same: say which messages the script must send")
 		T.test("same messages: " .. name, function()
 			withOld(function()
 				local rec = {}
 				for _, side in ipairs({ "old", "new" }) do
 					local w = X.play(side, script, opts)
-					local got = X.kinds(w)
-					for kind, n in want:gmatch("([%w:%.]+) ?(%d*)") do
-						local need = tonumber(n) or 1
-						if (got[kind] or 0) < need then
-							local all = {}
-							for k, m in pairs(got) do all[#all + 1] = k .. " " .. m end
-							table.sort(all)
-							error(("the %s Wuber sent %d of %s, the script wants %d (it sent: %s)"):format(side, got[kind] or 0, kind, need, table.concat(all, ", ")), 0)
-						end
-					end
+					local no = lacks(w, want)
+					if no then error(("the %s Wuber sent %s"):format(side, no), 0) end
 					rec[side] = X.record(w)
+					if side == "old" then whole = X.record(w) end
 					if os.getenv("WUBER_TWIN_SHOW") then print(("==== %s, %s Wuber\n%s"):format(name, side, X.tell(rec[side]))) end
 				end
+				X.allow(name, rec)
 				local d = X.differ(rec.old, rec.new)
 				if d then error("this tree does not send what main (" .. Base.sha:sub(1, 7) .. ") sends: " .. d, 0) end
 			end)
 		end)
+		for _, b in ipairs(broken or {}) do
+			T.test("same messages, a broken Wuber is seen: " .. b[1], function()
+				withOld(function()
+					local own = {}
+					for k, v in pairs(opts or {}) do own[k] = v end
+					local change, touched = X.breaks(b), 0
+					own.rewrite = function(addon, file, text)
+						local out = change(addon, file, text)
+						if out ~= text then touched = touched + 1 end
+						return out
+					end
+					local w = X.world({ all = "old" }, own)
+					local went, why = pcall(script, w, X)
+					-- (a script that stops because the line to break is gone proves nothing)
+					if not went and tostring(why):find("the text to break", 1, true) then error(why, 0) end
+					ok(touched > 0, b[2] .. " was not broken: " .. tostring(why))
+					if not went then
+						if os.getenv("WUBER_TWIN_SHOW") then print("broken, " .. b[1] .. ": " .. tostring(why)) end
+						return
+					end
+					local d = lacks(w, want)
+					if not d then
+						whole = whole or X.record(X.play("old", script, opts))
+						d = X.differ(whole, X.record(w))
+					end
+					ok(d, "nobody would notice")
+					if os.getenv("WUBER_TWIN_SHOW") then print("broken, " .. b[1] .. ": " .. d) end
+				end)
+			end)
+		end
 	end
 
 	return X

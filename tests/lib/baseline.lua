@@ -167,7 +167,8 @@ return function(T, opts)
 			git('remote add origin "' .. url .. '"', true, where)
 			said = git("fetch -q --no-tags --filter=tree:0 origin +refs/heads/main:refs/heads/main " .. head, false, where)
 			main = "refs/heads/main"
-		elseif #git("rev-parse --verify origin/main", true) ~= 40 then
+		else
+			-- (what this clone knows of main may be days old: a branch that merged a newer main would be told the older commit)
 			said = git("fetch -q --no-tags origin +refs/heads/main:refs/remotes/origin/main")
 		end
 		local x, y = git("log -1 --format=%s " .. head, true):match("^Merge (%x+) into (%x+)$")
@@ -176,6 +177,9 @@ return function(T, opts)
 		if #base ~= 40 then return "git cannot say which main commit was merged in last (" .. git("merge-base " .. head .. " " .. main, false, where) .. " " .. said .. ")" end
 		if base == Base.sha then return nil end
 		if git("cat-file -t " .. base .. ":" .. PIN, true, where) == "blob" and git("merge-base " .. Base.sha .. " " .. base, true, where) == Base.sha then return nil end
+		if said ~= "" and git("merge-base " .. base .. " " .. Base.sha, true, where) == base and git("merge-base " .. Base.sha .. " " .. head, true, where) == Base.sha then
+			return PIN .. " names " .. Base.sha .. ", which is newer than the main this clone knows, and main could not be fetched (" .. said .. "): fetch origin main and run this again"
+		end
 		return "main was merged in. Write this commit into " .. PIN .. ":\n" .. base .. "\n(it says " .. Base.sha .. ")"
 	end
 

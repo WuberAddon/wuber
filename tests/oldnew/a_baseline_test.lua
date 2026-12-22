@@ -80,3 +80,37 @@ test("baseline: when the old Wuber cannot be had, asking for it is an error, not
 	ok(tostring(err):find("could not be fetched", 1, true), "it says why: " .. tostring(err))
 	eq(half, false, "nothing left behind that a later run would take for the old Wuber")
 end)
+
+test("baseline: a clone whose origin/main is old is brought up to date before the line is judged; without a network it says so", function()
+	local dir = scratch()
+	local far, near = dir .. "/far.git", dir .. "/near.git"
+	local nothing = WINDOWS and "nul" or "/dev/null"
+	local function far_(args) return sh('git -C "' .. far .. '" -c user.name=t -c user.email= ' .. args) end
+	local function near_(args) return sh('git -C "' .. near .. '" -c user.name=t -c user.email= ' .. args) end
+	sh('git init -q --bare "' .. far .. '"')
+	local tree = far_("mktree <" .. nothing)
+	local old = far_("commit-tree " .. tree .. " -m old")
+	local new = far_("commit-tree " .. tree .. " -p " .. old .. " -m new")
+	far_("update-ref refs/heads/main " .. new)
+	sh('git init -q --bare "' .. near .. '"')
+	near_("symbolic-ref HEAD refs/heads/work")
+	near_("remote add origin ../far.git")
+	near_("fetch -q --no-tags origin refs/heads/main")
+	local function branch() -- (main's newest merged in, and the clone's own idea of main still the one before)
+		near_("update-ref refs/heads/work " .. near_("commit-tree " .. tree .. " -p " .. new .. " -m work"))
+		near_("update-ref refs/remotes/origin/main " .. old)
+	end
+	local function stale(sha) return dofile(T.dir .. "/lib/baseline.lua")(T, { root = near, home = dir .. "/unpacked", sha = sha }).stale() end
+	local good, err = pcall(function()
+		eq(#old == 40 and #new == 40, true, "two commits: " .. old .. " " .. new)
+		branch()
+		eq(stale(new), nil, "the right line")
+		branch()
+		ok((stale(old) or ""):find("Write this commit into[^\n]*\n" .. new), "the old line is told the new one: " .. tostring(stale(old)))
+		branch()
+		near_("remote set-url origin ../gone.git")
+		ok((stale(new) or ""):find("could not be fetched", 1, true), "no network: " .. tostring(stale(new)))
+	end)
+	drop(dir)
+	if not good then error(err, 0) end
+end)

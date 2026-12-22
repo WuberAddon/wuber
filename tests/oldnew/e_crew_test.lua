@@ -77,4 +77,4 @@ X.same("a crew in WUBER HOUR: the settings carry field 17, the rider pays 67s, a
 	eq(r.player.money, 493300, "67s")
 	P.idle(w, 20)
 	eq(cfgSaid(w, P.DRIVER, 17, "1") > 0 and cap.W.Drive.WuberHourActive(), false, "over at 17:21")
-end, "R, A, S:paid, T, WUBERT.CFG 3, WUBERT.CAST, WUBERT.END, WUBERT.PAID")
+end, "R, A, S:paid, T, WUBERT.CFG 3, WUBERT.CAST, WUBERT.END, WUBERT.PAID", { advanced = true })

@@ -83,11 +83,13 @@ digest change is.
 
 Old and new side by side (`tests/oldnew/`, `tests/lib/twin.lua`, `tests/lib/baseline.lua`): scripted rides are played
 once with the Wuber of the last main commit merged into this branch and once with this tree's, and every addon message,
-whisper, chat line, clicked macro, invite, summon and trade step must be the same bytes in the same order (`*_test.lua` from b to i);
+whisper, chat line, clicked macro, invite, summon and trade step must be the same bytes in the same order (`*_test.lua` from b to k, among them whole rides by clicks on the drawn buttons only);
 then in one world with one of each (`m_mixed_test.lua`). The old Wuber comes from git by itself, on a shallow clone too, and
 its absence is a failure. **After merging main, write the merged main commit into `tests/fixtures/baseline-main.txt`**;
 `a_baseline_test.lua` is red until that is done and prints the line. A red script names the first message that differs;
-`WUBER_TWIN_SHOW=1` prints everything both runs sent. A message changed on purpose needs its change on main first.
+`WUBER_TWIN_SHOW=1` prints everything both runs sent. A message changed on purpose gets one line in `tests/oldnew/allowed.lua`:
+which script, which message, what it becomes and why; a line that matches nothing is a failure, so it goes when main has the change.
+Many scripts carry their own breaks (the last argument of `X.same`): one line of main's Wuber broken, and the script must go red.
 
 `lua5.1 tools/check.lua [--warn]` (REFACTOR-MAP 6.2; the suite runs it as a test) reads every
 TOC file's bytecode: it parses, counts locals (warn 150, fail 170) and upvalues (fail 60),

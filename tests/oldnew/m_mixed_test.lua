@@ -81,6 +81,46 @@ test("mixed players: this tree as a test build (3.0.0-rc1), as the driver and as
 	solo("old", "new", { old = "own", new = "3.0.0-rc1" })
 end)
 
+-- rides that end early, and a place asked for, between windows that each say their own version: main's and this tree as version
+-- 3's test build, and two of those. What one side does only from 3.0.0 on, or only towards a 3.0.0, is heard here.
+local RC = { old = "own", new = "3.0.0-rc1" }
+local function cancelAndPlace(first, second, riderSide)
+	X.withOld(function()
+		local w = X.world({ [P.DRIVER] = first, [P.SECOND] = second, [P.RIDER] = riderSide }, { version = RC })
+		local d1 = P.driver(w, P.DRIVER, { clickerNames = { "Gus Helper", "Hal Helper" } })
+		local d2, r = P.driver(w, P.SECOND, { price = 6000 }), P.rider(w)
+		T.settle(w)
+		P.open(w, d1)
+		P.open(w, d2)
+		-- cancelled in the group
+		P.knows(w, r, P.DRIVER)
+		P.request(w, r, P.DRIVER)
+		P.reach(w, r, "ingroup")
+		w:advance(1)
+		P.cancel(w, r)
+		w:advance(3)
+		eq(#X.sent(w, P.RIDER, "WUBER", "C"), 1, "the cancel is sent once")
+		eq(P.rowState(d1, P.RIDER), nil, "and the driver heard it")
+		P.over(w, d1, r)
+		-- the place: the first driver says no, the second drives
+		d1.W.Drive.Blacklist(P.RIDER, "test")
+		P.wouldAsk(w, r, P.SPOT, { P.DRIVER, P.SECOND })
+		P.requestPlace(w, r, P.SPOT)
+		P.wait(w, 30, "the second driver's yes", function() return r.W.ride and r.W.ride.driverKey == P.key(P.SECOND) and P.state(r) ~= "requesting" end)
+		P.finish(w, d2, r, 6000, 5)
+		eq(r.player.money, 494000, "the rider paid the second driver's 60s, once")
+		eq(d2.player.money, 1006000, "who has it")
+		eq((d2.W.Drive.Stats()).copper, 6000, "and counts it")
+		eq(P.state(r), "done", "the ride is over")
+		w:advance(10)
+		T.clean(w)
+	end)
+end
+test("mixed players: two test builds of this tree, one whole paid ride", function() solo("new", "new", RC) end)
+test("mixed players: a cancel and a place with a second driver, between test builds of this tree only", function() cancelAndPlace("new", "new", "new") end)
+test("mixed players: a cancel and a place with a second driver, a test build rides, one of each drives", function() cancelAndPlace("old", "new", "new") end)
+test("mixed players: a cancel and a place with a second driver, main's Wuber rides, one of each drives", function() cancelAndPlace("new", "old", "old") end)
+
 -- a crew of two Warlocks and two clickers, one old and one new of each; the captain is asked, the Warlock at `by` casts
 local function crewRide(sides, riderSide, by)
 	X.withOld(function()

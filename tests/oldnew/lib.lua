@@ -1,6 +1,6 @@
 -- The hands of the scripted rides in tests/oldnew/: what a rider, a driver, a clicker and the game do, through things that
--- both Wubers have: a click on a secure button where it is drawn, a trade typed by hand, the game's own summon box, or a
--- public W.* name. Not a test file itself. local P = dofile(T.dir .. "/oldnew/lib.lua")(T)
+-- both Wubers have: a click where the words are drawn (whatever lies on top there gets it, as in the game), a trade typed by
+-- hand, the game's own summon box, or a public W.* name. Not a test file itself. local P = dofile(T.dir .. "/oldnew/lib.lua")(T)
 return function(T)
 	local P = {}
 	local H, ok, eq = T.H, T.ok, T.eq
@@ -33,6 +33,72 @@ return function(T)
 	end
 
 	---------------------------------------------------------------------------
+	-- The mouse
+	---------------------------------------------------------------------------
+
+	-- the English words as this player's window has them; a %s or %d in them stands for anything
+	function P.pattern(c, english)
+		local words = c.W.L[english]:gsub("%p", "%%%0"):gsub("%%%%[sd]", ".-")
+		return "^" .. words .. "$"
+	end
+
+	-- one of these words is on the screen: the text, or nil
+	function P.sees(c, ...)
+		for _, english in ipairs({ ... }) do
+			local fs = c:findText(P.pattern(c, english))[1]
+			if fs then return fs end
+		end
+	end
+
+	-- a click where the words are drawn. secure: the name of the invisible button that must take it
+	function P.clickWords(c, words, secure)
+		if type(words) == "string" then words = { words } end
+		for _, english in ipairs(words) do
+			if P.sees(c, english) then
+				local hit = c:clickText(P.pattern(c, english), { pattern = true })
+				if secure and hit ~= c.env[secure] then
+					error(("%s: the click on \"%s\" went to %s, not to %s"):format(c.player.name, english, hit:GetDebugName(), secure), 2)
+				end
+				return hit
+			end
+		end
+		error(("%s: \"%s\" is not on the screen (%s)"):format(c.player.name, table.concat(words, "\" or \""), T.list(c:visibleTexts())), 2)
+	end
+
+	-- a click on the thing without words whose tooltip begins with these: found with the mouse, as a player finds it
+	function P.clickTip(c, tip)
+		for _, f in ipairs(c.frames) do
+			if H.visible(f) and f:IsMouseEnabled() then
+				local width, height = f:GetWidth() or 0, f:GetHeight() or 0
+				if width >= 12 and width <= 160 and height >= 12 and height <= 160 then
+					c:hoverOn(f)
+					local fs = c.W.Theme.TipOwner() == f and c:findText("^" .. tip:gsub("%p", "%%%0") .. "$")[1]
+					if fs then return c:clickOn(f) end
+				end
+			end
+		end
+		error(c.player.name .. ": nothing on the screen says \"" .. tip .. "\"", 2)
+	end
+
+	-- the window is open and has come to rest
+	function P.window(w, c)
+		if not c.W.UI.IsShown() then c.W.UI.Toggle(true) end
+		w:advance(1.5)
+	end
+
+	-- the window's own tips and questions (its size, a friend with a Warlock ...) lie over Ride home until they are answered: put away
+	function P.answer(w, c)
+		for _ = 1, 8 do
+			local words
+			for _, english in ipairs({ "Skip tips", "No thanks", "Not now", "Done" }) do if not words and P.sees(c, english) then words = english end end
+			if not words then return end
+			P.clickWords(c, words)
+			w:advance(1.5)
+		end
+		error(c.player.name .. ": no end of questions (" .. T.list(c:visibleTexts()) .. ")", 2)
+	end
+
+	---------------------------------------------------------------------------
 	-- Drivers and crews
 	---------------------------------------------------------------------------
 
@@ -52,15 +118,22 @@ return function(T)
 		return d
 	end
 
-	-- the friends are in the driver's group and known as clickers, and the driver opens
-	function P.open(w, d)
+	-- the friends are in the driver's group and known as clickers, and the driver opens. hand: by the Open button of the Drive tab,
+	-- which stays on the screen
+	function P.open(w, d, hand)
 		if #d.clickers > 0 then
 			for _, n in ipairs(d.clickers) do d.W.Drive.AddPlainHelper(n) end
 			w:group({ d.player.name, unpack(d.clickers) })
 			w:advance(1)
 		end
-		ok(d.W.Drive.SetOpen(true) ~= false, d.player.name .. " could not open")
+		if hand then
+			T.openDrive(d)
+			d:clickText(d.W.LC("button", "Open"))
+		else
+			ok(d.W.Drive.SetOpen(true) ~= false, d.player.name .. " could not open")
+		end
 		w:advance(3)
+		eq(d.W.Drive.IsOpen(), true, d.player.name .. " is open")
 	end
 
 	-- WuberDB of a crew member, as the wizard leaves it: lock1 is the captain
@@ -93,12 +166,13 @@ return function(T)
 		return cs
 	end
 
-	-- One click on the big button. True when it did something the game saw (a cast, a macro, a trade accepted).
+	-- One click on the big button, with the mouse, or with the driver's key when the script gave c.key. True when it did
+	-- something the game saw (a cast, a macro, a trade accepted).
 	function P.press(c)
 		local b = c.env.WuberDriveButton
 		ok(b and H.visible(b), c.player.name .. ": the big button is hidden")
 		local before = #c.world.macros + c.world.casts + c.world.trades
-		c:clickOn(b)
+		if c.key then c:pressKey(c.key) else c:clickOn(b) end
 		return #c.world.macros + c.world.casts + c.world.trades > before
 	end
 
@@ -123,38 +197,28 @@ return function(T)
 		return P.wait(w, 90, r.player.name .. " lists " .. name, function() local d = r.W.drivers[key(name)] return d and d.state == "open" and d end)
 	end
 
-	-- the click on Request, where the button is drawn, on that driver's page. first: done just before the click (a change
+	P.REQUEST = { "Request summon · %s", "Request summon · %s (busy)" }
+	P.REQUEST_FIGHT = "Request summon · %s (in combat: no whisper)"
+
+	-- the click on the words "Request summon" on that driver's page. first: done just before the click (a change
 	-- of the driver's that has not reached the rider yet)
 	function P.request(w, r, name, first)
 		r.W.UI.Show("confirm", key(name))
 		w:advance(3)
-		local b = r.env.WuberRequestButton
-		ok(b and H.visible(b), r.player.name .. ": no Request button over " .. name .. "'s page")
 		if first then first() end
-		r:clickOn(b)
+		P.clickWords(r, P.REQUEST, "WuberRequestButton")
 		w:advance(0.3)
 		ok(r.W.ride and r.W.ride.driverKey == key(name), r.player.name .. ": the click asked " .. name)
 		return r.W.ride
 	end
 
-	-- the click on Request over a button that asks for a place (whoever drives there, up to three one after another): the
-	-- button here is the script's own, armed by UI.ArmPlaceRequest as the "Where to?" screen arms its button
-	function P.requestPlace(w, r, place)
-		P.look(r)
-		w:advance(2)
-		local env = r.env
-		local b = env.CreateFrame("Button", nil, env.UIParent)
-		b:SetSize(200, 40)
-		b:SetPoint("BOTTOMLEFT", env.UIParent, "BOTTOMLEFT", 20, 20)
-		b:Show()
-		r.W.UI.ArmPlaceRequest(b, place)
-		w:advance(0.5)
-		local s = env.WuberRequestButton
-		ok(s and H.visible(s), r.player.name .. ": no Request button for a place")
-		r:clickOn(s)
+	-- the click on a place's page: whoever drives there, up to three one after another. first: as P.request's
+	function P.requestPlace(w, r, place, first)
+		r.W.UI.Show("place", place)
+		w:advance(3)
+		if first then first() end
+		P.clickWords(r, "Request summon · up to %s", "WuberRequestButton")
 		w:advance(0.3)
-		r.W.UI.ArmPlaceRequest(nil)
-		b:Hide()
 		ok(r.W.Booking.State().active and r.W.ride, r.player.name .. ": the click started a booking for " .. place)
 		return r.W.ride
 	end
@@ -185,13 +249,11 @@ return function(T)
 		if stars then P.stars(w, r, stars) end
 	end
 
-	-- the click on Cancel, where the button is drawn, on the page the window shows for the ride
+	-- the click on the word Cancel, on the page the window shows for the ride
 	function P.cancel(w, r)
 		if not r.W.UI.IsShown() then r.W.UI.Toggle(true) end
 		w:advance(1)
-		local b = r.env.WuberCancelButton
-		ok(b and H.visible(b), r.player.name .. ": no Cancel button (ride " .. tostring(P.state(r)) .. ")")
-		r:clickOn(b)
+		P.clickWords(r, { "Cancel request", "Cancel ride" }, "WuberCancelButton")
 		w:advance(1)
 		ok(not r.W.RideActive(), r.player.name .. ": the click on Cancel ended the ride (" .. tostring(P.state(r)) .. ")")
 	end
@@ -222,7 +284,7 @@ return function(T)
 		w:advance(2)
 		if wuber then
 			if not r.W.UI.IsShown() then r.W.UI.Toggle(true) w:advance(1) end
-			r:clickText("Accept summon")
+			P.clickWords(r, "Accept summon")
 		elseif r.player.pendingSummon then r.env.C_SummonInfo.ConfirmSummon() end
 		P.wait(w, 20, r.player.name .. " lands", function() return r.player.zone ~= "Orgrimmar" end)
 		w:advance(2)
@@ -267,9 +329,12 @@ return function(T)
 		w:advance(3)
 	end
 
+	-- the click on a star of the ride's last page
 	function P.stars(w, r, n)
-		ok(r.W.Rate(n) ~= false, r.player.name .. " could not rate the ride")
+		P.window(w, r)
+		P.clickTip(r, r.W.Plural(n, "%d star", "%d stars"))
 		w:advance(3)
+		eq(r.W.ride and r.W.ride.stars, n, r.player.name .. "'s stars")
 	end
 
 	return P

@@ -49,7 +49,7 @@ X.same("a fare in two parts, then too much, then BALLER", function(w)
 	eq(r2.player.money, 492500, "75s")
 	eq(r3.player.money, 445000, "5g 50s")
 	eq(d.player.money, 1067500, "all of it")
-end, "R 3, S:paid 3, T 3, U, WUBERT.PAID 4")
+end, "R 3, S:paid 3, T 3, U, WUBERT.PAID 4", { advanced = true })
 
 X.same("a raincheck: paid early to a crew member in town, the summon never came, asked, given, taken, used on the next ride", function(w)
 	local TOWN = "Gus Helper"

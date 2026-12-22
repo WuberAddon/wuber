@@ -61,4 +61,4 @@ X.same("two riders in the group at once, the next one taken while one is on the 
 	P.wait(w, 60, "the last ride closes the shift", function() if DR.IsOpen() then P.press(d) end return not DR.IsOpen() end)
 	w:advance(10)
 	eq(d.player.money, 1010000, "paid twice")
-end, "R 3, A 2, N:busy, S:invited 2, S:arrived 2, S:paid 2, T 2, X")
+end, "R 3, A 2, N:busy, S:invited 2, S:arrived 2, S:paid 2, T 2, X", { advanced = true })
