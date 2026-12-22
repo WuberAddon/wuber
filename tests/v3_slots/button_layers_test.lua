@@ -152,3 +152,94 @@ for _, m in ipairs({ MAPS[1], MAPS[2], MAPS[3], MAPS[4] }) do
 		S.done()
 	end)
 end
+
+-- a drag the game never ended (the mouse let go outside of it) goes on with the mouse free: what opens then is clicked
+local OPENS = {
+	{ "Price and place", function(D) D.ShowScreen("sheet") end },
+	{ "Earnings", function(D) D.ShowScreen("earnings") end },
+	{ "Settings", function(_, UI) UI.OpenSettings() end, function(_, UI) UI.CloseSettings() end },
+}
+for _, o in ipairs(OPENS) do
+	test("button layers: " .. o[1] .. " opens in a drag of the window that never ended: the big button makes way, and is back after it", function()
+		local S = B.setup(MAPS[1], nil, true)
+		local w, d, UI, D, big, slot = S.w, S.d, S.W.UI, S.W.Driver, S.big, S.slot
+		local win, bar = UI.state.win, nil
+		for _, f in ipairs(d.widgets) do
+			local s = H.state[f]
+			if s.parent == win and s.drag and s.scripts and s.scripts.OnDragStart and H.rect(f) and H.rect(f).h > 40 then bar = f break end
+		end
+		local function none(when)
+			for _, f in ipairs(O.faults(d)) do ok(not f:find("the big button", 1, true), when .. ": " .. f) end
+		end
+		local function onSlot(when)
+			local a, b = H.rect(big), H.rect(slot)
+			ok(math.abs(a.l - b.l) < 0.5 and math.abs(a.b - b.b) < 0.5, ("%s: the button is at %.1f, %.1f and its slot at %.1f, %.1f"):format(when, a.l, a.b, b.l, b.b))
+		end
+		local function moved(dx)
+			local l, b = win:GetLeft(), win:GetBottom()
+			win:ClearAllPoints()
+			win:SetPoint("BOTTOMLEFT", d.env.UIParent, "BOTTOMLEFT", l + dx, b)
+		end
+		H.state[bar].scripts.OnDragStart(bar, "LeftButton")
+		ok(UI.state.moving, "control: the window is being dragged")
+		moved(-30)
+		onSlot("in the drag")
+		o[2](D, UI)
+		w:advance(0.05)
+		none("in the next frame")
+		for _ = 1, 6 do w:advance(0.25) none("while it is open") end
+		ok(UI.state.moving, "control: the drag still goes on")
+		if o[3] then o[3](D, UI) end
+		for _, s in pairs(D.ui.sheets) do if s.frame.open then s.frame:Close() end end
+		D.ShowScreen("console")
+		w:advance(1.5)
+		ok(S.W.Drive.Button.Docked(), "it is back in its slot")
+		moved(30)
+		onSlot("it follows the window again")
+		H.state[bar].scripts.OnDragStop(bar)
+		w:advance(1.5)
+		S.front("after the drop")
+		S.done()
+	end)
+end
+
+-- the real game locks what a secure button is anchored to: the button must hang on the screen, not on the window, before a fight locks it
+for _, first in ipairs({ "nothing", "a sheet has come and gone", "a sheet is open" }) do
+	test("button layers: a fight begins in a drag, " .. first .. ": the window is not locked with the big button", function()
+		local S = B.setup(MAPS[1], nil, true)
+		local w, d, UI, D, big = S.w, S.d, S.W.UI, S.W.Driver, S.big
+		local win, bar = UI.state.win, nil
+		for _, f in ipairs(d.widgets) do
+			local s = H.state[f]
+			if s.parent == win and s.drag and s.scripts and s.scripts.OnDragStart and H.rect(f) and H.rect(f).h > 40 then bar = f break end
+		end
+		H.state[bar].scripts.OnDragStart(bar, "LeftButton")
+		if first ~= "nothing" then
+			D.ShowScreen("sheet")
+			w:advance(0.5)
+			if first == "a sheet has come and gone" then
+				for _, s in pairs(D.ui.sheets) do if s.frame.open then s.frame:Close() end end
+				D.ShowScreen("console")
+				w:advance(1.5)
+			end
+		end
+		if first ~= "a sheet is open" then eq(select(2, big:GetPoint(1)), S.slot, "control: in the drag it hangs on its slot") end
+		w:enterCombat(d)
+		local function free(when) eq(select(2, big:GetPoint(1)), d.env.UIParent, when .. ": what the button hangs on") end
+		free("the fight begins")
+		S.W.Fire("PAGE") -- (a page that changes in the same moment)
+		free("a page changed")
+		w:advance(1.5)
+		free("in the fight")
+		H.state[bar].scripts.OnDragStop(bar)
+		w:advance(0.5)
+		free("after the drop")
+		w:leaveCombat(d)
+		w:advance(1.5)
+		for _, s in pairs(D.ui.sheets) do if s.frame.open then s.frame:Close() end end
+		D.ShowScreen("console")
+		w:advance(1.5)
+		S.front("after the fight")
+		S.done()
+	end)
+end

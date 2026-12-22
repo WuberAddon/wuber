@@ -21,10 +21,11 @@
 --   (You Drive, You Decide) a place the player gave it (W.Char().btnPos, per character; the account's old
 --   btnDB().pos is taken once) is never moved for the window: it lies above the window there, and the window opens beside it: UI.Window.
 -- Uses: Drive.Cast, Drive.Plan
--- Later: UI.Driver.Mini (D.MiniSize: how large the console under the button is), UI.Driver.Console (D.Slot: whether the slot is still free)
+-- Later: UI.Driver.Mini (D.MiniSize: how large the console under the button is), UI.Driver.Console (D.Slot, D.SheetOpen: whether the slot is still free)
 -- Events: listens On PLAYER_REGEN_DISABLED, On PLAYER_REGEN_ENABLED, login, Listen DRIVE, Listen
 --   DRIVE_CREW, Listen PROVIDER, Listen FOLD, login, On DISPLAY_SIZE_CHANGED, On UI_SCALE_CHANGED, On GLOBAL_MOUSE_DOWN,
---   On GLOBAL_MOUSE_UP, Listen SETTINGS (miniScale, scale); fires -
+--   On GLOBAL_MOUSE_UP, Listen SETTINGS (miniScale, scale), Listen WINDOW_DRAG,
+--   Listen PAGE (in a drag); fires -
 -- Standalone: no
 -- Test: tests/drive/button_test.lua
 -- From: Drive_Button.lua 1019-1615 (Wuber 2.2.1)
@@ -897,16 +898,35 @@ local function subWords(plan)
 	return plan.sub
 end
 
+local function windowMoves()
+	local U = W.UI
+	return type(U) == "table" and type(U.state) == "table" and U.state.moving and true or false
+end
+
 -- The slot handed over, while it is still free: a sheet, a card or another page may have come over it in a fight, when nothing
--- could be handed back, and the button is loaded again the moment the fight ends. (A drag keeps its slot until the drop.)
+-- could be handed back, and the button is loaded again the moment the fight ends. A drag keeps its slot until the drop, unless
+-- something opens over it: a drag the game never ended goes on for minutes, with the mouse free to click.
 local function dockedSlot()
 	local slot = state.docked
 	if not slot or not (slot.IsVisible and slot:IsVisible()) then return nil end
 	local D, U = W.Driver, W.UI
 	local ui = type(D) == "table" and type(D.ui) == "table" and D.ui or nil
-	if state.following or not (ui and ui.console and ui.console.slot == slot) or type(D.Slot) ~= "function" then return slot end
-	if type(U) == "table" and type(U.state) == "table" and U.state.moving then return slot end
+	if not (ui and ui.console and ui.console.slot == slot) or type(D.Slot) ~= "function" then return slot end
+	if windowMoves() then -- (D.Slot says no for the drag alone: what else it asks is asked here)
+		local st = U.state
+		if st.tab ~= "Drive" or st.settingsOpen or st.closing or D.sub or D.pageMoving or D.SheetOpen() then return nil end
+		if type(U.Covered) == "function" and U.Covered(slot) then return nil end
+		return slot
+	end
+	if state.following then return slot end
 	return D.Slot() == slot and slot or nil
+end
+
+-- (issue 11) for a drag the docked card is anchored to its slot, so it follows every frame. Out of combat only.
+local function follow(b, slot)
+	b:ClearAllPoints()
+	b:SetPoint("BOTTOMLEFT", slot, "BOTTOMLEFT", 0, 0)
+	state.following = true
 end
 
 -- Places and shows (or hides) the button as things stand. Out of combat only.
@@ -915,6 +935,7 @@ function B.Place(fromTick)
 	if not b or W.InCombat() then return end
 	local prevSig, prevShown = state.sig, b:IsShown() == true
 	local slot = dockedSlot()
+	if not slot and state.following then state.following, state.sig = false, nil end
 	if slot and not placeDocked(b, slot) then slot = nil end
 	local was = state.dockedNow
 	state.dockedNow = slot ~= nil
@@ -969,9 +990,7 @@ local function windowDrag(on)
 		if not b or W.InCombat() or not state.dockedNow or not state.docked then return end
 		local slot = state.docked
 		if not (slot.IsVisible and slot:IsVisible()) then return end
-		b:ClearAllPoints()
-		b:SetPoint("BOTTOMLEFT", slot, "BOTTOMLEFT", 0, 0)
-		state.following = true
+		follow(b, slot)
 		return
 	end
 	if not state.following then return end
@@ -984,6 +1003,15 @@ local function windowDrag(on)
 	end
 end
 W.Listen("WINDOW_DRAG", windowDrag)
+-- (3.0.0) the dock stands still while the window moves (UI.Driver.SyncDock): a page or a sheet that opens then is heard of here.
+-- Back in its slot the button follows the window again; never from the moment a fight begins (it would lock the window with it).
+local function placeInDrag(fromTick)
+	B.Place(fromTick)
+	if windowMoves() and state.dockedNow and not state.following and not state.fight and not W.InCombat() then follow(DR.button, state.docked) end
+end
+W.Listen("PAGE", function()
+	if DR.button and state.docked and windowMoves() and not W.InCombat() then placeInDrag() end
+end)
 
 -- C's console hands the slot while it shows (nil otherwise). Out of combat only: a fight
 -- freezes the button where it is until it is over.
@@ -1166,6 +1194,7 @@ end
 -- become somebody else. So it is emptied while that is still allowed.
 W.On("PLAYER_REGEN_DISABLED", function()
 	local b = DR.button
+	state.fight = true
 	if not b or W.InCombat() then return end
 	-- (T243-2) a fight begins in the middle of a window drag: the button is anchored to its slot for the drag, which would make the slot
 	-- (and the window) protected: it goes back to its place on the screen now, while that is still allowed
@@ -1245,6 +1274,7 @@ W.On("GLOBAL_MOUSE_DOWN", clicked)
 W.On("GLOBAL_MOUSE_UP", clicked)
 
 W.On("PLAYER_REGEN_ENABLED", function()
+	state.fight = nil
 	if state.combatHidden then
 		state.combatHidden = nil
 		W.Fire("DRIVE_BUTTON_STALE", false)
@@ -1711,12 +1741,12 @@ W.OnLogin(function()
 		local b = DR.button
 		if not b or W.InCombat() then return end
 		watchTicks = watchTicks + 1
-		if state.docked and state.dockedNow and not state.dragging and watchTicks % 4 ~= 0 then return end
+		if state.docked and state.dockedNow and not state.dragging and not state.following and watchTicks % 4 ~= 0 then return end
 		-- docked: follow the slot; floating: follow the window (S1) so the two never overlap.
 		-- the box settles while docked too, so undocking never uses an old one
 		local moved = settleWindow(false)
 		if state.docked or (not state.dockedNow and moved) then
-			B.Place(true)
+			placeInDrag(true)
 		elseif not state.dockedNow then
 			if b.pulse and b.pulse:IsPlaying() and b.plan and not ((b.plan.type ~= nil) or b.plan.color == "alert" or b.plan.lead ~= nil) then
 				B.Refresh()

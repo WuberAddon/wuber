@@ -102,6 +102,8 @@ local function walk(seed)
 			if f:find("the big button", 1, true) and not fine then return when .. ": " .. f end
 		end
 		if #w.violations > 0 then return when .. ": blocked: " .. w.violations[1] end
+		-- (the real game locks what a secure button is anchored to, for the whole fight; the fake one does not)
+		if fight and select(2, big:GetPoint(1)) ~= d.env.UIParent then return when .. ": in a fight the big button hangs on the window, which is locked with it" end
 		local a = H.state[big].attrs or {}
 		if fight and (a.type ~= nil or (a.macrotext or "") ~= "") then return when .. ": in a fight a click on the big button would do something" end
 	end
