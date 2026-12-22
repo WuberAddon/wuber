@@ -8,7 +8,9 @@ texture window, turn) and the texts, back to front. Not the game's renderer: no 
 Texts are drawn as the game lays them out: in the addon's own font file (Wuber/Media/fonts) at the label's size
 times its scale, wrapped to the label's own box (rect) when it wraps, each line placed by the label's justify.
 A scene item may instead carry its lines already placed ("lines": [{text, box}], e.g. a layout-check scene with
-real font metrics); each line is then drawn at the width the layout measured.
+real font metrics); each line is then drawn at the width the layout measured. The gallery's scenes (tests/gallery/scene.lua)
+also give each line's colours ("runs"), a text's shadow, the scroll view an item is cut to ("clip"), and ask for a grey
+block where the game's own art would be ("blocks").
 
 The check (19 Dec: the Drive welcome's line was drawn as one long line past both sides of the phone, and the
 LEFT rows each started at a different x, because this tool drew every text as one centred line and nothing
@@ -20,6 +22,7 @@ the exit code is 1.
   python tools/living-shots.py --selftest          the check on made-up scenes (seconds)
 """
 import json
+import math
 import os
 import re
 import sys
@@ -164,11 +167,138 @@ def _grad_rgba(g0, g1, k, base=None):
     return tuple(out)
 
 
-def render(scene, name="scene"):
+def _grad_layer(size, it, base=None):
+    """a gradient the size of the item: a ramp drawn one line long and stretched (every row or column is the same)"""
+    gr = it["grad"]
+    g0 = list(gr[0]) + [1.0] * (4 - len(gr[0]))
+    g1 = list(gr[1]) + [1.0] * (4 - len(gr[1]))
+    w, h = size
+    across = it.get("gradDir") == "HORIZONTAL"
+    n = w if across else h
+    line = Image.new("RGBA", (n, 1) if across else (1, n))
+    px = line.load()
+    for i in range(n):
+        k = i / max(1, n - 1)
+        px[(i, 0) if across else (0, i)] = _grad_rgba(g0, g1, k if across else 1 - k, base)
+    return line.resize(size, Image.NEAREST)
+
+
+def _window(src, co, tile=None):
+    """the part of the art a texture shows: its window, turned round when the window runs backwards; past the art's edge it is clear,
+    or the art again where the texture repeats (tile = [across, down])"""
+    if len(co) == 8:
+        xs, ys = co[0::2], co[1::2]
+        co = [min(xs), max(xs), min(ys), max(ys)]
+    l, r, t, b = co[:4]
+    flip_x, flip_y = l > r, t > b
+    l, r, t, b = min(l, r), max(l, r), min(t, b), max(t, b)
+    sw, sh = src.size
+    if tile and (r > 1.001 or b > 1.001 or l < -0.001 or t < -0.001):
+        # laid side by side as often as the window needs (at most 8 times each way)
+        if tile[0]:
+            l, r = l - math.floor(l), r - math.floor(l)
+        if tile[1]:
+            t, b = t - math.floor(t), b - math.floor(t)
+        nx, ny = min(8, max(1, math.ceil(r - 0.001))) if tile[0] else 1, min(8, max(1, math.ceil(b - 0.001))) if tile[1] else 1
+        tiled = Image.new("RGBA", (sw * nx, sh * ny))
+        for i in range(nx):
+            for j in range(ny):
+                tiled.paste(src, (i * sw, j * sh))
+        src = tiled
+    x0, y0 = int(l * sw), int(t * sh)
+    src = src.crop((x0, y0, max(int(r * sw), x0 + 1), max(int(b * sh), y0 + 1)))
+    if flip_x:
+        src = src.transpose(Image.FLIP_LEFT_RIGHT)
+    if flip_y:
+        src = src.transpose(Image.FLIP_TOP_BOTTOM)
+    return src
+
+
+def _blend(canvas, layer, x, y, alpha, mode, clip):
+    """lays a layer (RGBA) on the canvas at x, y, cut to clip (x0, y0, x1, y1); only the part it covers is touched"""
+    x0, y0 = max(0, x, clip[0]), max(0, y, clip[1])
+    x1, y1 = min(canvas.size[0], x + layer.size[0], clip[2]), min(canvas.size[1], y + layer.size[1], clip[3])
+    if x1 <= x0 or y1 <= y0:
+        return
+    if (x0 - x, y0 - y, x1 - x, y1 - y) != (0, 0) + layer.size:
+        layer = layer.crop((x0 - x, y0 - y, x1 - x, y1 - y))
+    la = layer.getchannel("A")
+    if alpha < 1:
+        la = la.point(lambda v: int(v * alpha))
+    base = canvas.crop((x0, y0, x1, y1)).convert("RGB")
+    rgb = layer.convert("RGB")
+    if mode == "MOD":
+        rgb = ImageChops.multiply(base, rgb)  # multiply: the canvas times the art, as far as the art's alpha reaches
+    elif mode == "ADD":
+        rgb = ImageChops.add(base, Image.composite(rgb, Image.new("RGB", rgb.size, (0, 0, 0)), la))
+        la = None
+    canvas.paste(rgb if la is None else Image.composite(rgb, base, la), (x0, y0))
+
+
+def _tex_layer(it, bw, bh, blocks):
+    vx = it.get("vertex") or [1, 1, 1, 1]
+    if it["path"] == "color" and it.get("color"):
+        c = it["color"]
+        if it.get("grad"):
+            return _grad_layer((bw, bh), it, c)
+        return Image.new("RGBA", (bw, bh), (int(c[0] * 255), int(c[1] * 255), int(c[2] * 255), 255))
+    src = art(it["path"])
+    if src is None:
+        # art of the game itself (an icon, a portrait): not on this PC, its place is shown
+        if not blocks or "addons" in it["path"].lower():
+            return None
+        layer = Image.new("RGBA", (bw, bh), (128, 132, 146, 110))
+        ImageDraw.Draw(layer).rectangle((0, 0, bw - 1, bh - 1), outline=(170, 174, 190, 200))
+        return layer
+    if it.get("coord") and len(it["coord"]) >= 4:
+        src = _window(src, it["coord"], it.get("tile"))
+    layer = src.resize((bw, bh))
+    if it.get("grey"):
+        layer = Image.merge("RGBA", [layer.convert("L")] * 3 + [layer.getchannel("A")])
+    if any(v < 1 for v in vx[:3]):
+        layer = ImageChops.multiply(layer, Image.new("RGBA", layer.size, tuple(int(v * 255) for v in vx[:3]) + (255,)))
+    if it.get("grad"):
+        layer = ImageChops.multiply(layer, _grad_layer(layer.size, it))
+    if it.get("rot"):
+        layer = layer.rotate(-it["rot"] * 57.29578, expand=False)
+    return layer
+
+
+def _line_layer(it, line, size, fill):
+    """one line of words as a picture of its own: (layer, natural width in pixels); runs: its colours and inline pictures"""
+    runs = line.get("runs") or [{"t": line["text"]}]
+    parts, x = [], 0.0
+    for r in runs:
+        if r.get("pic"):
+            m = re.match(r"\|T([^:|]*):?(-?[\d.]*):?(-?[\d.]*)", r["pic"])
+            h = float(m.group(2) or 0) if m and m.group(2) not in ("", "-") else 0
+            w = float(m.group(3) or 0) if m and m.group(3) not in ("", "-") else 0
+            h = (h or it.get("size") or 12) * (it.get("scale") or 1) * SCALE
+            w = w * (it.get("scale") or 1) * SCALE if w else h
+            parts.append((x, w, h, m.group(1) if m else "", None))
+        else:
+            t = plain(r["t"])
+            fnt = font(it.get("font"), size * SCALE, t)
+            w, c = fnt.getlength(t), r.get("c")
+            parts.append((x, w, fnt, t, (int(c[0] * 255), int(c[1] * 255), int(c[2] * 255), 255) if c else fill))
+        x += w
+    tall = int(size * SCALE * 2) + 8
+    layer = Image.new("RGBA", (int(x) + 4, tall), (fill[0], fill[1], fill[2], 0))
+    d = ImageDraw.Draw(layer)
+    for at, w, f, t, c in parts:
+        if c is None:
+            pic = _tex_layer({"path": t}, max(1, int(w)), max(1, int(f)), True)
+            if pic:
+                layer.alpha_composite(pic, (int(at), max(0, int(tall / 2 - f / 2))))
+        else:
+            d.text((at, tall / 2), t, font=f, fill=c, anchor="lm")
+    return layer, x
+
+
+def render(scene, name="scene", back=(24, 26, 32)):
     cl, cb, cr, ct = scene["crop"]
     edge = scene.get("win") or [cl, cb, cr, ct]
-    w, h = int((cr - cl) * SCALE), int((ct - cb) * SCALE)
-    canvas = Image.new("RGBA", (w, h), (24, 26, 32, 255))
+    canvas = Image.new("RGB", (max(1, int((cr - cl) * SCALE)), max(1, int((ct - cb) * SCALE))), back)
     problems = []
 
     def px(box):
@@ -178,99 +308,38 @@ def render(scene, name="scene"):
     for it in sorted(scene["items"], key=lambda i: i["z"]):
         x0, y0, x1, y1 = px(it.get("rect") or it["box"])
         bw, bh = x1 - x0, y1 - y0
-        if bw <= 0 or bh <= 0:
-            continue
+        clip = px(it["clip"]) if it.get("clip") else (0, 0) + canvas.size
         a = max(0.0, min(1.0, it["a"]))
         if it["k"] == "tex":
-            vx = it.get("vertex") or [1, 1, 1, 1]
-            if it["path"] == "color" and it.get("color"):
-                c = it["color"]
-                layer = Image.new("RGBA", (bw, bh), (int(c[0] * 255), int(c[1] * 255), int(c[2] * 255), 255))
-                gr = it.get("grad")
-                if gr:
-                    g0 = gr[0] if len(gr[0]) >= 4 else list(gr[0]) + [1.0]
-                    g1 = gr[1] if len(gr[1]) >= 4 else list(gr[1]) + [1.0]
-                    rd = ImageDraw.Draw(layer)
-                    if it.get("gradDir") == "HORIZONTAL":
-                        for xx in range(bw):
-                            k = xx / max(1, bw - 1)
-                            rd.line([(xx, 0), (xx, bh)], fill=_grad_rgba(g0, g1, k, c))
-                    else:
-                        for yy in range(bh):
-                            k = 1 - yy / max(1, bh - 1)
-                            rd.line([(0, yy), (bw, yy)], fill=_grad_rgba(g0, g1, k, c))
-                alpha = a
-            else:
-                src = art(it["path"])
-                if src is None:
-                    continue
-                co = it.get("coord")
-                if co and len(co) >= 4:
-                    if len(co) == 8:
-                        xs, ys = co[0::2], co[1::2]
-                        co = [min(xs), max(xs), min(ys), max(ys)]
-                    sw, sh = src.size
-                    src = src.crop((int(co[0] * sw), int(co[2] * sh), max(int(co[1] * sw), int(co[0] * sw) + 1), max(int(co[3] * sh), int(co[2] * sh) + 1)))
-                layer = src.resize((bw, bh))
-                tint = Image.new("RGBA", layer.size, (int(vx[0] * 255), int(vx[1] * 255), int(vx[2] * 255), 255))
-                layer = ImageChops.multiply(layer, tint)
-                gr = it.get("grad")
-                if gr:
-                    g0 = gr[0] if len(gr[0]) >= 4 else list(gr[0]) + [1.0]
-                    g1 = gr[1] if len(gr[1]) >= 4 else list(gr[1]) + [1.0]
-                    ramp = Image.new("RGBA", layer.size)
-                    rd = ImageDraw.Draw(ramp)
-                    if it.get("gradDir") == "HORIZONTAL":
-                        for xx in range(bw):
-                            k = xx / max(1, bw - 1)
-                            rd.line([(xx, 0), (xx, bh)], fill=_grad_rgba(g0, g1, k))
-                    else:
-                        for yy in range(bh):
-                            k = 1 - yy / max(1, bh - 1)
-                            rd.line([(0, yy), (bw, yy)], fill=_grad_rgba(g0, g1, k))
-                    layer = ImageChops.multiply(layer, ramp)
-                alpha = a
-                if it.get("rot"):
-                    layer = layer.rotate(-it["rot"] * 57.29578, expand=False)
-            lay = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
-            lay.paste(layer, (x0, y0))
-            la = lay.getchannel("A").point(lambda v: int(v * alpha))
-            if it.get("blend") == "MOD":
-                # multiply: the canvas times the art, as far as the art's alpha reaches
-                mul = ImageChops.multiply(canvas.convert("RGB"), Image.merge("RGB", lay.split()[:3]))
-                canvas = Image.merge("RGBA", (*Image.composite(mul, canvas.convert("RGB"), la).split(), canvas.getchannel("A")))
-            elif it.get("blend") == "ADD":
-                add = Image.merge("RGB", [ch.point(lambda v: v) for ch in lay.split()[:3]])
-                glow = Image.composite(add, Image.new("RGB", canvas.size, (0, 0, 0)), la)
-                base = canvas.convert("RGB")
-                canvas = Image.merge("RGBA", (*ImageChops.add(base, glow).split(), canvas.getchannel("A")))
-            else:
-                lay.putalpha(la)
-                canvas = Image.alpha_composite(canvas, lay)
-        else:
-            c = it.get("color") or [1, 1, 1, 1]
-            fill = (int(c[0] * 255), int(c[1] * 255), int(c[2] * 255), int(255 * a))
-            lay = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
-            lines, size = text_lines(it)
-            for s, box, measured in lines:
-                if not s.strip():
-                    continue
-                lx0, ly0, lx1, ly1 = px(box)
-                fnt = font(it.get("font"), size * SCALE, s)
-                natural = fnt.getlength(s)
-                if measured and lx1 - lx0 > 2 and abs(natural - (lx1 - lx0)) > 0.03 * (lx1 - lx0):
-                    # the scene measured this line in the game's font (maybe not on this PC): drawn at that width
-                    tmp = Image.new("RGBA", (int(natural) + 4, max(1, ly1 - ly0) + 8), (0, 0, 0, 0))
-                    ImageDraw.Draw(tmp).text((0, tmp.size[1] / 2), s, font=fnt, fill=fill, anchor="lm")
-                    tmp = tmp.resize((max(1, lx1 - lx0), tmp.size[1]))
-                    lay.alpha_composite(tmp, (max(0, lx0), max(0, int((ly0 + ly1) / 2 - tmp.size[1] / 2))))
-                    drawn = box
-                else:
-                    ImageDraw.Draw(lay).text((lx0, (ly0 + ly1) / 2), s, font=fnt, fill=fill, anchor="lm")
-                    drawn = (box[0], box[1], box[0] + natural / SCALE, box[3])
-                check_line(name, it, s, drawn, edge, problems)
-            canvas = Image.alpha_composite(canvas, lay)
-    return canvas.convert("RGB"), problems
+            if bw <= 0 or bh <= 0 or x1 <= 0 or y1 <= 0 or x0 >= canvas.size[0] or y0 >= canvas.size[1]:
+                continue
+            layer = _tex_layer(it, bw, bh, scene.get("blocks"))
+            if layer is not None:
+                _blend(canvas, layer, x0, y0, a, it.get("blend"), clip)
+            continue
+        c = it.get("color") or [1, 1, 1, 1]
+        fill = (int(c[0] * 255), int(c[1] * 255), int(c[2] * 255), 255)
+        lines, size = text_lines(it)
+        for i, (s, box, measured) in enumerate(lines):
+            if not s.strip():
+                continue
+            lx0, ly0, lx1, ly1 = px(box)
+            line = it["lines"][i] if measured else {"text": s}
+            layer, natural = _line_layer(it, line, size, fill)
+            drawn = (box[0], box[1], box[0] + natural / SCALE, box[3])
+            if measured and lx1 - lx0 > 2 and abs(natural - (lx1 - lx0)) > 0.03 * (lx1 - lx0):
+                # the scene measured this line in the game's font (maybe not on this PC): drawn at that width
+                layer = layer.resize((max(1, int(layer.size[0] * (lx1 - lx0) / max(1.0, natural))), layer.size[1]))
+                drawn = box
+            y = int((ly0 + ly1) / 2 - layer.size[1] / 2)
+            if it.get("shadow"):
+                sc = it.get("shadowColor") or [0, 0, 0, 1]
+                dark = Image.new("RGBA", layer.size, (int(sc[0] * 255), int(sc[1] * 255), int(sc[2] * 255), 0))
+                dark.putalpha(layer.getchannel("A"))
+                _blend(canvas, dark, lx0 + round(it["shadow"][0] * SCALE), y - round(it["shadow"][1] * SCALE), a * (sc[3] if len(sc) > 3 else 1), None, clip)
+            _blend(canvas, layer, lx0, y, a, None, clip)
+            check_line(name, it, s, drawn, edge, problems)
+    return canvas, problems
 
 
 def selftest():

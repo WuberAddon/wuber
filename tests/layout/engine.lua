@@ -989,4 +989,7 @@ function E.world(c)
 	return okr and hits or {}
 end
 
+-- for the gallery (tests/gallery/scene.lua) and the inside rule (tests/layout/inside.lua): the engine's own order and scroll views
+E.zOf, E.clipOf, E.rootOf = zOf, clipOf, rootOf
+
 return E

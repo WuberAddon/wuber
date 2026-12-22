@@ -239,6 +239,27 @@ local LIST = {
 	{ kind = "words", screen = "^settings_helper_outdated/unfolded", reason = "Settings > Driving scrolled to List me with the outdated Wuber Helper line (2.6.4 step 07h, maintainer yes 11 Dec 2026): 125 words against 120; waits for the Settings rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^home_helper_[en]", reason = "(2.8.2; 2.9.0 home_helper_nolist) Rider home with the phone's signal tip up, the Wuber Helper's list for another realm type or side (tests/layout/helper_elsewhere_screens.lua): the folded home alone is 57 words, the tip adds about 47 (deDE 106 and 115 in all, budget 70). Hover text is read on demand, one tip at a time, as the tip_ scenes" },
 	{ kind = "words", screen = "^pioneer_credits", reason = "the Settings Pioneer credits page (pioneer_credits and pioneer_credits_one, 2.6.4 step 04c, maintainer's yes of 11 Dec): waits for its rewrite (the word rule, plan 3)" },
+	-------------------------------------------------------------------------
+	-- (the gallery) the "outside" kind, tests/layout/inside.lua: what stands past its card or window on purpose. New screens add
+	-- nothing here: a declared screen has its own allow list (tests/gallery/README.md)
+	-------------------------------------------------------------------------
+	{ kind = "outside", key = "^Phone%.lua:%d+.- outside WuberFrame$", detail = "^[12]%d past the [tb]", reason = "the phone's status bar and home indicator stand on the phone's body, which is drawn round the window" },
+	{ kind = "outside", key = "^Phone%.lua:%d+ Frame outside Phone%.lua:%d+ Frame$", detail = "^2%d past the left", reason = "the signal bars hang left of the battery that places them, both in the status bar" },
+	{ kind = "outside", key = "^WuberMinimapButton outside Minimap$", detail = "^1?%d past", reason = "a minimap button rides on the minimap's rim, as every addon's does" },
+	{ kind = "outside", key = "^Home%.lua:%d+ Button outside Home%.lua:%d+%(Tokens%.lua%) Frame$", detail = "^14 past the top", reason = "the handle that drags Home's sheet reaches over its top edge, so it is easy to take hold of" },
+	{ kind = "outside", key = "^Ride%.lua:%d+%(Widgets%.lua%) Button outside Ride%.lua:%d+%(Tokens%.lua%) Frame$", detail = "past the bottom", reason = "the BALLER MODE button hangs under the pay card, on the ride screen's own ground" },
+	{ kind = "outside", screen = "^pay", key = "^Pay%.lua:%d+ Frame outside Ride%.lua:%d+%(Tokens%.lua%) Frame$", detail = "past the bottom", reason = "the five-star sign on the BALLER MODE row, which hangs under the pay card (above)" },
+	{ kind = "outside", key = "^Done%.lua:%d+ Frame outside Done%.lua:%d+%(Tokens%.lua%) Frame$", detail = "^34 past the top", reason = "the driver's round portrait stands half over the rating card's top edge" },
+	{ kind = "outside", key = "^Ride%.lua:%d+%(Effects%.lua%) Frame outside Ride%.lua:%d+ Frame$", reason = "the portal's glow spreads past the portal, over the ride screen" },
+	{ kind = "outside", key = "^Trips%.lua:%d+ Frame outside Trips%.lua:%d+ medal$", detail = "^5 past the right", reason = "the small Silver Badge sits on the level medal's rim" },
+	{ kind = "outside", key = " outside %? wuberEatsShot%a-Holder$", reason = "the checker's own stand for the Wuber Eats card and console (tests/layout/eats_screens.lua): no frame of the addon" },
+	-- real, found by this kind on its first run (22 Dec 2026), in translations with the languages pass's margin only: the 3.0 screen fixes it and
+	-- removes the entry
+	{ kind = "outside", locale = "deDE,frFR,esES,esMX,ptBR,ruRU,koKR,zhCN,zhTW", key = "^Pages%.lua:%d+%(Widgets%.lua%) Frame outside Rows%.lua:%d+%(Forms%.lua%) wuberRows$", known = "Settings, Size: the strip Small / Medium / Large / Fit my screen is wider than its card" },
+	{ kind = "outside", locale = "deDE,frFR,esES,esMX,ptBR,ruRU,koKR,zhCN,zhTW", key = "^ThemePicker%.lua:%d+%(Widgets%.lua%) Frame outside Rows%.lua:%d+%(Forms%.lua%) wuberRows$", known = "Settings, the theme's effects: the Off / Low / Medium / High strip is wider than its card" },
+	{ kind = "outside", locale = "deDE,frFR,esES,esMX,ptBR,ruRU,koKR,zhCN,zhTW", key = "^Rows%.lua:%d+%(Widgets%.lua%) Button outside Rows%.lua:%d+%(Forms%.lua%) wuberRows$", known = "Settings, the window's width: Reset beside the strip reaches past its card" },
+	{ kind = "outside", locale = "deDE,frFR,esES,esMX,ptBR,ruRU,koKR,zhCN,zhTW", key = "^Moments%.lua:%d+%(Widgets%.lua%) Button outside Moments%.lua:%d+%(Forms%.lua%) card$", known = "the Pioneer claim card's button hangs under the card when its words wrap" },
+	{ kind = "outside", locale = "deDE,frFR,esES,esMX,ptBR,ruRU,koKR,zhCN,zhTW", key = "^Rows%.lua:%d+%(Widgets%.lua%) Frame outside Rows%.lua:%d+%(Forms%.lua%) Frame$", known = "Settings, How whispers leave: the strip is wider than its card" },
 }
 -- (language simulation) the known problems of the languages pass: tests/layout/allow_languages.lua, entries with locale = "xxYY"
 do

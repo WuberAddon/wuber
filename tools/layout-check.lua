@@ -7,7 +7,10 @@
 --   under     a text partly under an opaque pill, cue, bar or card drawn above it (a row half under the tab bar)
 --   boxes     a pill, card or bar half over another (neither inside the other)
 --   clipped   a text partly cut by its scroll view
---   outside   a text outside its window; spill: a text running out of the card or pill it sits in
+--   outside   a control or box past the card, pill or window that holds it, a text past its window, and in a declared screen anything past
+--             the screen's own frame (tests/layout/inside.lua);  parent, missing: a declared screen that is not where players see it, or does
+--             not show the words it must (tests/gallery/stage.lua)
+--   spill: a text running out of the card or pill it sits in
 --   offscreen a text, control or box off the screen;  tooltip: Wuber's tooltip off the screen
 --   type      a text drawn at a size that is not one of T.SCALE's seven, or in a font file that is not one of T.FONTS
 --             (tests/layout/type.lua; design round 3)
@@ -50,6 +53,12 @@
 --                                                 words as wide as that size draws them) and judged by the same known list; "now fits" is not judged,
 --                                                 nor which row lies across the top or bottom edge of a list that scrolls (run.lua, allowed()).
 --                                                 With --few-screens every language walks only the usual screens (ruRU, deDE and zhCN too)
+--   --themes all|fel,frost  --looks all|<ids>     (the gallery) the same shots once in every theme and look named (tests/gallery/wear.lua)
+--   --pictures <folder>                           (the gallery) also write a drawing list of every shot there, and pictures.tsv, the list of
+--                                                 them with their problems; tools/gallery.py makes the pictures and the page. --report <folder>: only that list. --axes: the themes, looks,
+--                                                 languages and sizes there are, one a line
+--   Declared screens (tests/gallery/README.md): tests/gallery/screens/<id>.lua, one file a screen, are shots "<id>.<state>" of every run above;
+--                                                 --files knows them by the files they name; --screen trips. = the declared screen trips only
 --   lua tools/layout-check.lua --selftest         the checker's own rules on small made-up screens (seconds)
 --   lua tools/layout-check.lua --regress          the regression cases (tests/layout/regress.lua): old code from
 --                                                 git must fail with its known problem, today's must pass.
@@ -208,6 +217,15 @@ local FILE_SCREENS = {
 	{ "UI/Bird", { "bird" } }, { "UI/Coach", { "side:rider", "side:driver" } },
 }
 
+local function idList(v, flag)
+	local out = {}
+	for x in (v or ""):gmatch("[^,%s]+") do
+		if not x:find("^[%w_]+$") then die(flag .. " all|<id>,<id>") end
+		out[#out + 1] = x
+	end
+	if #out == 0 then die(flag .. " all|<id>,<id>") end
+	return out
+end
 local opt = { configs = {}, files = nil, screens = nil }
 do
 	local i = 1
@@ -267,6 +285,16 @@ do
 		elseif a == "--text-rule" then opt.textRule = args[i + 1] i = i + 1
 			if opt.textRule ~= "flat" and opt.textRule ~= "measured" then die("--text-rule flat|measured") end
 			if opt.textRule == "measured" then opt.textRule = nil end
+		elseif a == "--themes" then opt.themes = idList(args[i + 1], a) i = i + 1
+		elseif a == "--looks" then opt.looks = idList(args[i + 1], a) i = i + 1
+		elseif a == "--pictures" then opt.pictures = (args[i + 1] or ""):gsub("\\", "/") i = i + 1
+			if opt.pictures == "" then die("--pictures <folder>") end
+		elseif a == "--report" then opt.report = (args[i + 1] or ""):gsub("\\", "/") i = i + 1
+			if opt.report == "" then die("--report <folder>") end
+		elseif a == "--picture-tag" then opt.pictureTag = args[i + 1] i = i + 1 -- (a child's: its own file names in the shared folder)
+		elseif a == "--axes" then opt.axes = true
+		elseif a == "--declared" then opt.declared = (args[i + 1] or ""):gsub("\\", "/") i = i + 1 -- another folder of declared screens (its own tests)
+			if opt.declared == "" then die("--declared <folder>") end
 		elseif a == "--collect-labels" then opt.labelsOut = args[i + 1] i = i + 1
 		elseif a == "--probe" then opt.probe = (args[i + 1] or ""):gsub("\\", "/") i = i + 1
 		elseif a == "--win-h" then opt.winH = tonumber(args[i + 1]) i = i + 1
@@ -316,6 +344,22 @@ local function parseConfig(s)
 	return { w = w, h = h, ui = ui, scale = sc, drive = tonumber(drive), id = s }
 end
 
+-- the declared screens (tests/gallery/screens), for the two questions asked before any run: which file draws what, and what there is
+local declared
+local function declaredScreens()
+	if not declared then
+		local was = arg
+		arg = { [0] = root .. "/tests/run.lua" }
+		local H = require("harness")
+		arg = was
+		if opt.wuber then H.ADDONS.Wuber = opt.wuber:gsub("\\", "/") end
+		declared = assert(loadfile(root .. "/tests/gallery/declared.lua"))(H, root)
+		if opt.declared then declared.use(opt.declared) end
+		if #declared.list() == 0 and #declared.problems > 0 then die("declared screen " .. table.concat(declared.problems, "; ")) end
+	end
+	return declared
+end
+
 -- the screens a list of changed files draws: a list of selectors, or nil = every shot
 local function screensForFiles(files)
 	local sel, any, all = {}, false, false
@@ -325,6 +369,7 @@ local function screensForFiles(files)
 		if rel and p:match("%.lua$") or (rel and (p:match("%.toc$") or p:match("%.xml$"))) then
 			any = true
 			local hit = false
+			for _, id in ipairs(declaredScreens().forFile(rel)) do sel[#sel + 1] = id hit = true end
 			for _, m in ipairs(FILE_SCREENS) do
 				if rel:find(m[1], 1, true) == 1 then
 					for _, s in ipairs(m[2]) do sel[#sel + 1] = s end
@@ -336,6 +381,9 @@ local function screensForFiles(files)
 		elseif rel then
 			any = true -- a Media file: what draws it is not known
 			all = true
+		elseif p:match("tests/gallery/screens/[%w_]+%.lua$") then -- a declaration: its own screen
+			any = true
+			sel[#sel + 1] = p:match("([%w_]+)%.lua$") .. "."
 		end
 	end
 	if not any then return false end
@@ -360,7 +408,9 @@ local function runChild(cfgText)
 	if not opt.noTopmost then dofile(root .. "/tests/layout/topmost.lua").wrap(H, E) end
 	if opt.daylightChild then return assert(loadfile(root .. "/tests/layout/daylight.lua"))(H, E, root).config(cfg, {}) end
 	local Run = assert(loadfile(root .. "/tests/layout/run.lua"))(H, E, root)
-	local res = Run.config(cfg, { screens = opt.screens, scenes = not opt.noScenes, verbose = opt.verbose, stretch = opt.stretch, locale = opt.locale, textRule = opt.textRule, probe = opt.probe, labels = opt.labelsOut ~= nil, sizeLang = opt.sizeLangChild })
+	if opt.declared then Run.Declared.use(opt.declared) end
+	local res = Run.config(cfg, { screens = opt.screens, scenes = not opt.noScenes, verbose = opt.verbose, stretch = opt.stretch, locale = opt.locale, textRule = opt.textRule, probe = opt.probe, labels = opt.labelsOut ~= nil, sizeLang = opt.sizeLangChild,
+		themes = opt.themes, looks = opt.looks, pictures = opt.pictures, pictureTag = opt.pictureTag })
 	if res.probeNote then res.notes[#res.notes + 1] = res.probeNote end
 	return res
 end
@@ -369,8 +419,9 @@ end
 local function emit(res)
 	local out = {}
 	for _, h in ipairs(res.hits) do
-		out[#out + 1] = table.concat({ "HIT", h.shot, h.kind, h.key, h.what, h.detail, h.allowed or "", h.known and "known" or "" }, "\t")
+		out[#out + 1] = table.concat({ "HIT", h.shot, h.kind, h.key, h.what, h.detail, h.allowed or "", h.known and "known" or "", h.theme or "", h.look or "" }, "\t")
 	end
+	for _, p in ipairs(res.pictures or {}) do out[#out + 1] = table.concat({ "PICTURE", p.shot, p.file, p.theme or "", p.look or "" }, "\t") end
 	local function lit(v)
 		if type(v) == "table" then
 			local parts = {}
@@ -401,13 +452,24 @@ if opt.child then
 	os.exit(0)
 end
 
-if opt.list then
+if opt.list or opt.axes then
 	arg = { [0] = root .. "/tests/run.lua" }
 	local H = require("harness")
 	H.ADDONS.WuberLab = opt.lab
 	local E = assert(loadfile(root .. "/tests/layout/engine.lua"))(H)
 	local Run = assert(loadfile(root .. "/tests/layout/run.lua"))(H, E, root)
-	for _, s in ipairs(Run.shotList()) do print(s.id .. "\t" .. s.side .. "\t" .. s.views .. "\t" .. s.title) end
+	if opt.declared then Run.Declared.use(opt.declared) end
+	local shotList, axes = Run.shotList()
+	if opt.axes then
+		for _, id in ipairs(axes.themes) do print("THEME\t" .. id) end
+		for _, id in ipairs(axes.looks) do print("LOOK\t" .. id) end
+		for _, id in ipairs(ALL_LOCALES) do print("LOCALE\t" .. id) end
+		for _, s in ipairs(SIZE_STEPS) do print("SIZE\t" .. s) end
+		os.exit(0)
+	end
+	for _, s in ipairs(Run.declaredList()) do shotList[#shotList + 1] = s end
+	for _, p in ipairs(Run.Declared.problems) do io.stderr:write("declared screen " .. p .. "\n") end
+	for _, s in ipairs(shotList) do print(s.id .. "\t" .. s.side .. "\t" .. s.views .. "\t" .. s.title) end
 	os.exit(0)
 end
 
@@ -488,7 +550,31 @@ end
 local t0 = os.time()
 local clock0 = os.clock()
 local function q(s) s = tostring(s):gsub("\\", "/") if s:find("[%s\"]") then return '"' .. s .. '"' end return s end
+-- (the gallery) "all" is every look or theme Wuber has now: asked of Wuber itself (--axes)
+do
+	local function has(t) for _, x in ipairs(t or {}) do if x == "all" then return true end end return false end
+	if has(opt.themes) or has(opt.looks) then
+		local cmd = table.concat({ q(LUA), q(SCRIPT), "--axes", "--lab", q(opt.lab) }, " ") .. (opt.wuber and " --wuber " .. q(opt.wuber) or "")
+		if package.config:sub(1, 1) == "\\" and cmd:find('"', 1, true) then cmd = '"' .. cmd .. '"' end
+		local p = io.popen(cmd, "r")
+		local text = p and p:read("*a") or ""
+		if p then p:close() end
+		local themes, looks = {}, {}
+		for kind, id in text:gmatch("(%u+)\t([%w_]+)") do
+			if kind == "THEME" then themes[#themes + 1] = id elseif kind == "LOOK" then looks[#looks + 1] = id end
+		end
+		if has(opt.themes) then
+			if #themes == 0 then die("--themes all: Wuber named no theme: " .. text:sub(-300)) end
+			opt.themes = themes
+		end
+		if has(opt.looks) then opt.looks = #looks > 0 and looks or nil end -- (no look table yet: the one look Wuber has)
+	end
+end
+local childN = 0
 local function childCmd(cfg)
+	-- "<run>|themes=a,b": this child's share of the themes
+	local themes = cfg:match("|themes=(.*)$")
+	cfg = cfg:gsub("|themes=.*$", "")
 	local isDay = cfg:sub(1, 9) == "daylight:"
 	if isDay then cfg = cfg:sub(10) end
 	local langLoc = cfg:match("^lang:(%a%a%u%u):")
@@ -500,6 +586,13 @@ local function childCmd(cfg)
 	elseif cfg:find(",drive", 1, true) then parts[#parts + 1] = "--screen" parts[#parts + 1] = q(DRIVE_SCREENS) end -- (2.9.0) the shots that show the driving window
 	if opt.wuber then parts[#parts + 1] = "--wuber" parts[#parts + 1] = q(opt.wuber) end
 	parts[#parts + 1] = "--lab" parts[#parts + 1] = q(opt.lab)
+	if themes then parts[#parts + 1] = "--themes" parts[#parts + 1] = themes end
+	if opt.declared then parts[#parts + 1] = "--declared" parts[#parts + 1] = q(opt.declared) end
+	if opt.looks then parts[#parts + 1] = "--looks" parts[#parts + 1] = table.concat(opt.looks, ",") end
+	if opt.pictures then
+		childN = childN + 1
+		for _, x in ipairs({ "--pictures", q(opt.pictures), "--picture-tag", ("%s%03d"):format(opt.pictureTag or "p", childN) }) do parts[#parts + 1] = x end
+	end
 	if opt.noScenes then parts[#parts + 1] = "--no-scenes" end
 	if opt.noTopmost then parts[#parts + 1] = "--no-topmost" end
 	if opt.stretch then parts[#parts + 1] = "--stretch" parts[#parts + 1] = tostring(opt.stretch)
@@ -544,6 +637,18 @@ if runDaylight then pending[#pending + 1] = "daylight:" .. DAYLIGHT_CFG end
 for _, l in ipairs(langRuns) do
 	for _, c in ipairs(sizeLang or { LANG_CFG }) do pending[#pending + 1] = "lang:" .. l .. ":" .. c end
 end
+-- many themes: each run's list is shared out, so --jobs runs work on it side by side
+if opt.themes then
+	local shares, all = math.min(opt.jobs or 4, #opt.themes), {}
+	for _, c in ipairs(pending) do
+		for k = 1, shares do
+			local mine = {}
+			for i = k, #opt.themes, shares do mine[#mine + 1] = opt.themes[i] end
+			all[#all + 1] = c .. "|themes=" .. table.concat(mine, ",")
+		end
+	end
+	pending = all
+end
 local langRunCount = #langRuns * #(sizeLang or { LANG_CFG })
 local jobs = opt.jobs or math.min(#pending, 4)
 local running = {}
@@ -555,7 +660,7 @@ local function startNext()
 	if package.config:sub(1, 1) == "\\" and cmd:find('"', 1, true) then cmd = '"' .. cmd .. '"' end
 	local p = io.popen(cmd, "r")
 	if not p then die("could not start a run for " .. c) end
-	running[#running + 1] = { cfg = c, p = p }
+	running[#running + 1] = { cfg = c:gsub("|themes=.*$", ""), p = p }
 	return true
 end
 for _ = 1, jobs do if not startNext() then break end end
@@ -573,6 +678,7 @@ local labelRows = {} -- (job 2893) --collect-labels: every string a run drew wit
 local errors, broken, notes, failed, shots = {}, {}, {}, {}, 0
 local allowedN, knownN, knownSeen = 0, 0, {}
 local wordsOf, wordsOrder = {}, {}
+local pictureRows = {} -- (--pictures) pictures.tsv: a line per picture and per problem
 local ranLoc, fitMoved = {}, {} -- (text fit gate) the languages whose run finished; known lines whose source line number moved
 for _, r in ipairs(results) do
 	local langOf = r.cfg:match("^lang:(%a%a%u%u):")
@@ -583,6 +689,7 @@ for _, r in ipairs(results) do
 		for x in (line .. "\t"):gmatch("([^\t]*)\t") do f[#f + 1] = x end
 		if f[1] == "HIT" then
 			local shot, kind, key, what, detail, allowed, known = f[2], f[3], f[4], f[5], f[6], f[7], f[8] == "known"
+			local theme, look = f[9] or "", f[10] or ""
 			if langOf then shot = langOf .. ":" .. shot end -- (language simulation) the language is part of the shot's name
 			-- (text fit gate) a problem on the known list is known: reported (--known), not failing
 			if langOf and fitJ and allowed == "" then
@@ -592,6 +699,7 @@ for _, r in ipairs(results) do
 					if now then fitMoved[langOf .. " | " .. now] = true end
 				end
 			end
+			pictureRows[#pictureRows + 1] = table.concat({ "PROBLEM", cfg.id, langOf or "", f[2], theme, look, "", known and "known" or allowed ~= "" and "allowed" or "fails", kind, what, detail }, "\t")
 			-- (a row or cell of a list is one problem: rows.3 and rows.4 merge)
 			local kk = key:gsub("%.%d+", ".#")
 			if known then
@@ -603,14 +711,17 @@ for _, r in ipairs(results) do
 				local k = shot .. "|" .. kk .. "|" .. kind .. "|" .. (known and "known" or allowed)
 				local m = merged[k]
 				if not m then
-					m = { shot = shot, kind = kind, what = what, detail = detail, scales = {}, wins = {}, allowed = allowed, known = known, n = 0 }
+					m = { shot = shot, kind = kind, what = what, detail = detail, scales = {}, wins = {}, worn = {}, allowed = allowed, known = known, n = 0 }
 					merged[k] = m
 					order[#order + 1] = k
 				end
 				m.n = m.n + 1
 				m.scales[tostring(cfg.scale) .. (cfg.drive and ("/drive" .. cfg.drive) or "")] = true
 				m.wins[cfg.w .. "x" .. cfg.h] = true
+				if theme ~= "" or look ~= "" then m.worn[look .. (theme ~= "" and look ~= "" and "/" or "") .. theme] = true end
 			end
+		elseif f[1] == "PICTURE" then
+			pictureRows[#pictureRows + 1] = table.concat({ "PICTURE", cfg.id, langOf or opt.locale or "", f[2], f[4] or "", f[5] or "", f[3] }, "\t")
 		elseif f[1] == "WORDS" then
 			local m = wordsOf[f[2]]
 			if not m then m = { shot = f[2], n = 0, budget = tonumber(f[4]) or 0, kind = f[5] } wordsOf[f[2]] = m wordsOrder[#wordsOrder + 1] = f[2] end
@@ -668,6 +779,12 @@ if opt.labelsOut then
 	fh:close()
 	print(("collected %d strings into %s"):format(#keyList, opt.labelsOut))
 end
+if opt.pictures or opt.report then
+	local fh = io.open((opt.report or opt.pictures) .. "/pictures.tsv", "wb")
+	if not fh then die("can't write into " .. (opt.report or opt.pictures)) end
+	fh:write(table.concat(pictureRows, "\n"), "\n")
+	fh:close()
+end
 local bad = routeBad
 local printed = {}
 if opt.stretch then
@@ -698,8 +815,9 @@ end
 for _, k in ipairs(order) do
 	local m = merged[k]
 	if m.allowed == "" then bad = bad + 1 end
+	local worn = keys(m.worn) -- (the looks and themes it shows in, when several were asked for)
 	local line = (("%s | x%s | %s | %s | %s: %s%s"):format(m.shot, keys(m.scales), keys(m.wins), m.what, m.kind, m.detail,
-		m.allowed ~= "" and ("   [" .. (m.known and "known: " or "allowed: ") .. m.allowed .. "]") or ""))
+		m.allowed ~= "" and ("   [" .. (m.known and "known: " or "allowed: ") .. m.allowed .. "]") or "") .. (worn ~= "" and "   (in " .. worn .. ")" or ""))
 	if not printed[line] then printed[line] = true print(line) end
 end
 for _, s in ipairs(fitStale) do
