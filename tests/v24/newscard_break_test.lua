@@ -42,10 +42,12 @@ test("newscard break: the title wraps in five long languages, never cut, and the
 		if card then
 			for _, expanded in ipairs({ false, true }) do
 				if expanded then Mod.Expand() w:advance(0.5) end
-				local okT, isT = pcall(card.title.IsTruncated, card.title)
-				ok(not (okT and isT), loc .. (expanded and " list" or " small") .. ": the title is not cut: " .. tostring(card.title:GetText()))
-				local tb = card.title:GetBottom()
-				local first = expanded and card.text or card.saved
+				local title = expanded and card.head or card.step
+				ok((title:GetText() or "") ~= "", loc .. ": there is a title")
+				local okT, isT = pcall(title.IsTruncated, title)
+				ok(not (okT and isT), loc .. (expanded and " list" or " small") .. ": the title is not cut: " .. tostring(title:GetText()))
+				local tb = title:GetBottom()
+				local first = expanded and card.rows[1] or card.saved
 				ok(tb and first:GetTop() and first:GetTop() <= tb + 0.01, loc .. ": the words start below the title")
 			end
 		end
@@ -92,7 +94,7 @@ test("newscard break: Read more with no room left hides the card (not seen) rath
 	mini:SetPoint("TOP", c.env.UIParent, "TOP", 0, -(600 - card:GetBottom() + 40))
 	mini:Show()
 	local btn = c.env.CreateFrame("Frame", "WuberDriveButton", c.env.UIParent)
-	btn:SetSize(300, 100)
+	btn:SetSize(170, 100) -- (3.0.0: the card is wider; this one stands beside it)
 	btn:SetPoint("TOPLEFT", c.env.UIParent, "TOPLEFT", 0, -100)
 	btn:Show()
 	w:advance(0.5)

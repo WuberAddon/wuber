@@ -21,25 +21,27 @@ test("clicks sheets: the first-open guide over a heard seller's Whisper button t
 	local w, c, s = C.heard({ prep = function(c) c.W.db.coach = nil end })
 	local row = s.heardPool[1]
 	ok(c.W.UI.state.coaching and H.visible(c.W.UI.state.coach), "the guide is up")
-	local r = H.rect(row.button)
-	ok(O.isUnder(c:framesAt(r.l + r.w / 2, r.b + r.h / 2)[2] or c:topAt(row.button), c.W.UI.state.coach) or O.isUnder(c:topAt(row.button), c.W.UI.state.coach),
-		"the guide lies over the Whisper pill")
+	eq(c.W.Mod("UI.Coach").StandsOn(c.W.UI.state.coach), nil, "(3.0.0) the guide stands beside the window, over no button that asks")
+	ok(not O.isUnder(c:topAt(row.button), c.W.UI.state.coach), "and not over the Whisper pill")
 	looks(w, c, "the guide up")
 	T.clean(w)
 end)
 
 -- the Mage's advert goes into a public channel: the worst of these to send by mistake
-test("clicks sheets: the one-time \"Have a Warlock friend?\" card over the Mage's advert button: a click on the card posts nothing", function()
+test("clicks sheets: the one-time \"Have a Warlock friend?\" card beside the Mage's advert button: a click on the card posts nothing", function()
 	local w, m = C.mage({ frontDoor = true })
 	w:advance(1)
 	local card, pill = m.env.WuberFrontDoorCard, m.W.Eats.AdvertTarget()
 	ok(card and H.visible(card), "the card came up by itself")
 	ok(pill and H.visible(pill), "the advert pill is drawn under it")
-	local r = H.rect(pill)
-	local x, y = r.l + r.w / 2, r.b + r.h / 2
-	local on = m:framesAt(x, y)
-	ok(O.isUnder(on[1], card) or O.isUnder(on[2], card), "the player sees the card there (" .. O.name(on[1]) .. " / " .. O.name(on[2]) .. ")")
-	m:clickAt(x, y)
+	eq(m.W.Mod("UI.Coach").StandsOn(card), nil, "(3.0.0) the card stands beside the window, over no button that asks")
+	ok(not O.isUnder(m:topAt(pill), card), "and not over the advert button")
+	-- every part of the card, its buttons left out
+	local r = H.rect(card)
+	for _, at in ipairs({ { 0.5, 0.95 }, { 0.1, 0.5 }, { 0.5, 0.5 }, { 0.5, 0.02 } }) do
+		local x, y = r.l + r.w * at[1], r.b + r.h * at[2]
+		if O.isUnder(m:framesAt(x, y)[1], card) and not O.isUnder(m:framesAt(x, y)[1], card.go) and not O.isUnder(m:framesAt(x, y)[1], card.skip) then m:clickAt(x, y) end
+	end
 	w:advance(1)
 	ok(#(w.chatPosts or {}) == 0, "a click on the card posted an advert: " .. tostring(w.chatPosts and w.chatPosts[1] and w.chatPosts[1].text))
 	T.clean(w)

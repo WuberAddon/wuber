@@ -45,7 +45,7 @@ return function(Hunt)
 			if not (c and c:IsShown()) then
 				ctx:na("card held back by another notice or room")
 			end
-			if (c.got.label:GetText() or "") ~= "Read more" or c.notNow:IsShown() then
+			if (c.got.label:GetText() or "") ~= "Read more" or (c.notNow and c.notNow:IsShown()) then
 				ctx:fail("Initial What's new card did not show Read more without Not now.", onScreen(ctx))
 			end
 		end,
@@ -90,7 +90,7 @@ return function(Hunt)
 			if not c:IsShown() or not c.expanded then
 				ctx:fail("Clicking See what's new did not expand the card.", "")
 			end
-			if (c.got.label:GetText() or "") ~= "Got it" or c.notNow:IsShown() then
+			if (c.got.label:GetText() or "") ~= "Got it" or (c.notNow and c.notNow:IsShown()) then
 				ctx:fail("Expanded What's new card did not switch to Got it and hide Not now.", onScreen(ctx))
 			end
 		end,
@@ -106,7 +106,7 @@ return function(Hunt)
 		when = function(sit) return sit.combat ~= "before" and sit.ride == "none" end,
 		check = function(ctx)
 			local M, c = showCard(ctx, Hunt.version(), false)
-			if not ctx:visible(c.notNow) then ctx:na("Not now link not visible") end
+			if not (c.notNow and ctx:visible(c.notNow)) then ctx:na("Not now link not visible") end
 			ctx.me:clickOn(c.notNow)
 			ctx:note("click Not now")
 			ctx:advance(0.4)

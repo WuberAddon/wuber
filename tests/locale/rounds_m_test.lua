@@ -271,8 +271,9 @@ local function coachProbe(loc)
 		W.UI.CoachStep(i)
 		w:advance(0.5)
 		if b:IsShown() then
-			for _, name in ipairs({ "skip", "next" }) do
+			for _, name in ipairs({ "next", "skip" }) do
 				local p = b[name]
+				if not H.visible(p) then break end -- (nothing is left to skip on the last tip)
 				local lab = p.label
 				-- Russian has no Inter: the game's width, which the fake reads by bytes (two a Cyrillic letter), so half of it
 				local need = (loc == "ruRU") and lab:GetStringWidth() / 2 or W.Theme.MeasureText(lab:GetText(), lab.wuberBase, lab.wuberWeight)
@@ -282,18 +283,23 @@ local function coachProbe(loc)
 					inside = pr.l >= br.l and pr.l + pr.w <= br.l + br.w }
 			end
 			local sr, nr = H.rect(b.skip), H.rect(b.next)
-			if sr.l + sr.w > nr.l + 0.5 then out.pills[#out.pills + 1] = { tip = i, name = "skip", overlap = true, text = "", w = 0, h = 0, room = 1, need = 0 } end
+			if H.visible(b.skip) and sr.l < nr.l + nr.w - 0.5 and nr.l < sr.l + sr.w - 0.5 and sr.b < nr.b + nr.h - 0.5 and nr.b < sr.b + sr.h - 0.5 then out.pills[#out.pills + 1] = { tip = i, name = "skip", overlap = true, text = "", w = 0, h = 0, room = 1, need = 0 } end
 		end
 	end
 	T.clean(w)
 	return out
 end
 
-test("locale rounds m: the guide card's Skip tips and Next hold their words in six languages; English keeps 90 and 84 px", function()
+test("locale rounds m: the guide card's Skip tips and Next hold their words in six languages; in English they keep their widths from tip to tip", function()
+	local first = {}
 	for _, p in ipairs(coachProbe(nil).pills) do
-		eq(p.w, p.name == "skip" and 90 or 84, "English tip " .. p.tip .. ": the " .. p.name .. " pill's width, as before")
-		eq(p.h, 28, "English: the pill's height, as before")
+		if p.text ~= "Got it" then -- (3.0.0: the last tip has that one button)
+			first[p.name] = first[p.name] or p
+			eq(p.w, first[p.name].w, "English tip " .. p.tip .. ": the " .. p.name .. " pill's width, as on tip 1")
+			eq(p.h, first[p.name].h, "English: the pill's height, as on tip 1")
+		end
 	end
+	ok(first.skip and first.next, "both pills were read")
 	local bad = {}
 	for _, loc in ipairs(LOCALES) do
 		for _, p in ipairs(coachProbe(loc).pills) do

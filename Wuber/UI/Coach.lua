@@ -1,16 +1,21 @@
 -- Module: UI.Coach
--- Purpose: First-open coach marks (UI.COACH, UI.CoachStep, UI.ReplayCoach, UI.EndCoach).
--- API: UI.COACH, UI.EndCoach, UI.ReplayCoach, UI.CoachStep, UI.MaybeCoach, Mod.Why, UI.MaybeSize, UI.SizeCard, UI.EndSize
+-- Purpose: the cards of the first days: the first-open guide (UI.COACH), the front door and the size card; and what every card that
+--   comes by itself shares with them: when it may come, where it may stand, and its face
+-- API: UI.COACH, UI.EndCoach, UI.ReplayCoach, UI.CoachStep, UI.MaybeCoach, Mod.Why, UI.MaybeSize, UI.SizeCard, UI.EndSize,
+--   Mod.Data, Mod.Acts, Mod.Kept (version 3: what a card shows, what its buttons do, what it remembers), Mod.Divide,
+--   Mod.Busy, Mod.StandsOn, Mod.Bring, Mod.Moved, Mod.Width, Mod.Escape, Mod.Face, Mod.Buttons, Mod.PaintFace, Mod.Ring (UI.Tips and
+--   UI.WhatsNew use them), Mod.CARD_W, Mod.LEAST_W, Mod.TWICE
 --   (2.9.0) the size card (WuberSizeCard): "How big should Wuber be?" once per account, beside the window
 --   Why(): nil, or the line /wuber why prints while the guide is held back ("First-open guide: ..."); read-only.
--- Internals: maybeCoach, stopCoachForNow
+-- Internals: maybeCoach, stopCoachForNow, maybeFrontDoor, stopFrontDoorForNow, maybeSize, hideSize
 -- Uses: UI.Kit, UI.Window
--- Later: UI.Fold (Apply, when the tips start or stop); the guide waits while UI.Tips' card shows (the frame WuberTipCard, read by its name).
+-- Later: UI.Fold (Apply, when the guide starts or stops); UI.Secure (UI.SlotButtons), UI.Driver.Mini (UI.DriveSlot); the guide waits while
+--   UI.Tips' card shows (the frame WuberTipCard, read by its name).
 --   The common rules for opening by itself (combat, a cinematic, the first seconds after login, another self-opening
---   thing up) are UI.MayOpen("coach") (UI.Kit); its own rules are Home in the Ride tab and no ride.
--- Events: listens (none); fires SETTINGS; (2.9.0, the size card) listens Listen PAGE, Listen MAYOPEN_CLOSED, Listen WINDOW_DRAG, login
+--   thing up) are UI.MayOpen("coach") (UI.Kit); its own rules are Home in the Ride tab, no ride and no summon.
+-- Events: listens MAYOPEN_CLOSED, EATS, PAGE, login, On CONFIRM_SUMMON; fires SETTINGS
 -- Standalone: no
--- Test: tests/v24/f3_l_coach_test.lua
+-- Test: tests/v3_cards/draw_test.lua, tests/v3_cards/data_test.lua, tests/v24/f3_l_coach_test.lua
 -- From: UI.lua 4354-4522 (Wuber 2.2.1)
 --
 local _, W = ...
@@ -18,131 +23,546 @@ local Mod = W.Module("UI.Coach", { "UI.Kit", "UI.Window" })
 local KitMod = W.Mod("UI.Kit")
 local WindowMod = W.Mod("UI.Window")
 local N = KitMod.N
-local WIN_W = KitMod.WIN_W
 local call = KitMod.call
 local rideActive = KitMod.rideActive
-local safeScript = KitMod.safeScript
 local ui = KitMod.ui
 local screens = WindowMod.screens
 local T = W.Theme
-local function wrapH(n, size) return n * T.DrawnSize(size) + (n - 1) * T.Spacing(size) end -- n wrapped lines, spacing between them
-local A = T.Animate
-local Try = T.Try
 local UI = W.UI
 
----------------------------------------------------------------------------
--- First-open coach marks: five short tips inside the window (finding, paying, driving),
--- skippable; done only on "Got it" or "Skip tips" (review #22), Settings > Replay tips again
----------------------------------------------------------------------------
-
+-- the first-open guide's five steps: a picture, a title, one or two sentences, and the thing on the page the ring is drawn round (a step
+-- is left out while its thing is not there)
 local COACH = W.LWords(function() return {
-	{ title = W.L["Where to?"], text = W.L["Type a place, like Undercity. Only drivers who match are listed."],
+	{ icon = "search", title = W.L["Where to?"], text = W.L["Type a place, like Undercity. Only drivers who match are listed."],
 		target = function() return screens.home and screens.home.search end },
-	{ title = W.L["Pick a driver"], text = W.L["Click a card to see the fare, then Request summon."],
+	{ icon = "wheel", title = W.L["Pick a driver"], text = W.L["Click a card to see the fare, then Request summon."],
 		target = function() return screens.home and screens.home.header end },
-	{ title = W.L["Pay when you land"], text = W.L["Nothing up front. After the summon your driver opens a trade. Type the fare in the gold box and click Trade."],
-		target = function() return screens.home and screens.home.clip end },
-	{ title = W.L["Sell summons too"], text = W.L["Warlocks and their friends can sell summons from the Drive tab."],
+	{ icon = "coin", title = W.L["Pay when you land"], text = W.L["Nothing up front. After the summon your driver opens a trade. Type the fare in the gold box and click Trade."],
+		target = function() return screens.home and screens.home.clip end, ring = false }, -- (that trade is not on this page)
+	{ icon = "summon", title = W.L["Sell summons too"], text = W.L["Warlocks and their friends can sell summons from the Drive tab."],
 		target = function()
 			for _, tab in ipairs(ui.tabs) do if tab.name == "Drive" then return tab.button end end
 			return nil
 		end },
-	{ title = W.L["Your trips and settings"], text = W.L["Trips keeps your rides. The cog has every option; hover for tips."],
+	{ icon = "gear", title = W.L["Your trips and settings"], text = W.L["Trips keeps your rides. The cog has every option; hover for tips."],
 		target = function() return ui.gear end },
 } end)
 UI.COACH = COACH
 
-local COACH_W, COACH_H = WIN_W - 24, 126
--- (v2.4 fix 3, stage B) the mark's height follows its words: 126 holds a one-line title and two lines of text;
--- each line more (a longer title wrapping, a third line of text) makes the card taller, never cuts or shrinks
-local COACH_TITLE_LINE = 18 -- a 14 px title line (COACH_H holds two lines of the text: wrapH(2, "sub"); a third adds one more line)
+---------------------------------------------------------------------------
+-- When a card may come, and where it may stand. The five cards that come by themselves share this: the guide, the front door and the
+-- size card (here), the login tip (UI.Tips) and What's new (UI.WhatsNew). Each is a UI.Float card.
+---------------------------------------------------------------------------
 
--- a card of the coach takes the mouse: a click between its buttons never falls through to the world behind it
-local function takesMouse(fr) fr:EnableMouse(true) end
+Mod.CARD_W, Mod.LEAST_W = 320, 240
+Mod.TWICE = 0.25 -- (seconds) the second half of a double click never counts for what has only just come under it
+local LOOK = 0.25 -- how often a card that is up is looked at (a few edges are compared, nothing is drawn)
+local GAME = { "StaticPopup1", "StaticPopup2", "StaticPopup3", "StaticPopup4", "TradeFrame", "SendMailFrame" }
 
-local function buildCoach()
-	-- inside the window (never off the screen's edge), over everything in it
-	local b = CreateFrame("Frame", nil, ui.win)
-	b:SetSize(COACH_W, COACH_H)
-	b:SetFrameStrata(ui.strata or "HIGH") -- (run 1, item 2) the window's strata, never over another page
-	b:SetFrameLevel(ui.win:GetFrameLevel() + 90)
-	b:SetClampedToScreen(true)
-	takesMouse(b)
-	b.card = T.Card(b, COACH_W, COACH_H, { colour = { 0.09, 0.08, 0.17, 1 }, radius = 16, border = "accent", solid = true })
-	b.card:SetAllPoints(b)
-	local host = b.card
-	b.step = T.Text(host, "caption", "glow", "LEFT", "bold")
-	b.step:SetPoint("TOPLEFT", b, "TOPLEFT", 16, -14)
-	b.title = T.Text(host, "body", "white", "LEFT", "bold")
-	b.title:SetPoint("TOPLEFT", b, "TOPLEFT", 16, -30)
-	b.title:SetWidth(COACH_W - 32)
-	Try(b.title, "SetWordWrap", true)
-	b.text = T.Text(host, "sub", "muted", "LEFT", "regular")
-	b.text:SetPoint("TOPLEFT", b.title, "BOTTOMLEFT", 0, -5)
-	b.text:SetWidth(COACH_W - 32)
-	Try(b.text, "SetWordWrap", true)
-	Try(b.text, "SetMaxLines", 0)
-	-- (text fit) as wide as the longer of its two words needs (the game's measure, the client's font too), 84 at least
-	local nextW = 84
-	for _, word in ipairs({ W.L["Next"], W.L["Got it"] }) do
-		nextW = math.max(nextW, math.min(120, math.ceil(N((T.FitWidth(nil, word, "sub", "medium"))) or 0) + 28))
-	end
-	b.next = T.Pill(host, W.L["Next"], "primary", nextW, 28)
-	b.next:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -12, 10)
-	b.skip = T.Pill(host, W.L["Skip tips"], "ghost", 90, 28)
-	b.skip:SetPoint("RIGHT", b.next, "LEFT", -4, 0)
-	b.skip.label:SetTextColor(T.RGB("muted"))
-	-- (text fit) Next grows to hold the longest words it shows (Spanish "Siguiente", German "Verstanden"), 84 px at least: its box
-	-- keeps it whole whenever the label changes (Next / Got it), and the Skip tips pill beside it follows its edge
-	T.Box(b.next.label, b.next, { min = 84, max = 120, pad = 28, flow = true })
-	T.Reserve(b.next, { W.L["Next"], W.L["Got it"] })
-	-- (text fit) Skip tips ("Tipps überspringen" was cut to "Tipps üb..."): its box grows it to the left, at most to what
-	-- Next leaves on the card's bottom row (12 in from each edge, 4 between them); 90 px at least
-	T.Box(b.skip.label, b.skip, { min = 90, pad = 28, max = COACH_W - 24 - 4 - (N(b.next:GetWidth()) or 84) })
-	safeScript(b.next, "OnClick", function()
-		local i = (ui.coachStep or 1) + 1
-		if i > #COACH then UI.EndCoach() else UI.CoachStep(i) end
-	end)
-	safeScript(b.skip, "OnClick", function() UI.EndCoach() end)
-	T.Tip(b.next, W.L["Next tip"], W.L["Show the next tip."])
-	T.Tip(b.skip, W.L["Skip tips"], W.L["Hide these tips. Settings > Riding > Tips > Replay shows them again."])
-	-- the thin violet outline round the thing a tip is about (never takes the mouse; design 1: flat, no glow)
-	b.ring = CreateFrame("Frame", nil, ui.win)
-	b.ring:SetFrameStrata(ui.strata or "HIGH")
-	b.ring:SetFrameLevel(ui.win:GetFrameLevel() + 89)
-	b.ring:EnableMouse(false)
-	b.ring.edge = T.Outline(b.ring, "glow", 2)
-	b.ring.ag = b.ring:CreateAnimationGroup()
-	b.ring.ag:SetLooping("BOUNCE")
-	local a = b.ring.ag:CreateAnimation("Alpha")
-	a:SetFromAlpha(1)
-	a:SetToAlpha(0.35)
-	a:SetDuration(0.8)
-	b.ring:Hide()
-	b:Hide()
-	return b
+-- Mod.Busy() -> why none of them may come up or stay: "combat", "ride" (or its thanks page) or "summoning" (one waits for the player's
+-- answer, a rider asks, this driver is in the middle of one, a raid is being summoned); nil: nothing
+function Mod.Busy()
+	if KitMod.inCombat() then return "combat" end
+	if rideActive() or ui.screen == "thanks" then return "ride" end
+	local DR = W.Drive
+	if type(DR) == "table" and type(DR.Busy) == "function" and call(DR.Busy) == true then return "summoning" end
+	if type(W.incoming) == "table" and #W.incoming > 0 then return "summoning" end
+	if KitMod.summonWaiting() or KitMod.raidSummonActive() then return "summoning" end
+	return nil
 end
 
--- hides the tips; done = they were read or skipped (W.db.coach), else they come back
+local function seenRect(f)
+	if type(f) ~= "table" or type(f.IsVisible) ~= "function" or W.Plain(call(f.IsVisible, f)) ~= true then return nil end
+	return KitMod.rectOf(f)
+end
+
+-- Mod.StandsOn(card, over) -> "button" when it lies over a button that asks, pays or summons (the slots of UI.Secure, the big button and
+-- its console, the game's own question, trade and mail); "window" when it lies over Wuber's window (over = true: it may); nil: neither
+local dock -- the big button's place on the Drive page, as last told (under a cover UI.DriveSlot says nil)
+function Mod.StandsOn(card, over)
+	local me = seenRect(card)
+	if not me then return nil end
+	local function on(f)
+		local r = seenRect(f)
+		return r ~= nil and KitMod.hits(me, r)
+	end
+	dock = type(UI.DriveSlot) == "function" and call(UI.DriveSlot) or dock
+	if on(dock) or on(rawget(_G, "WuberDriveButton")) or on(rawget(_G, "WuberDriveMini")) then return "button" end
+	for _, b in pairs(type(UI.SlotButtons) == "function" and call(UI.SlotButtons) or {}) do if on(b) then return "button" end end
+	for _, name in ipairs(GAME) do if on(rawget(_G, name)) then return "button" end end
+	if not over and on(ui.phone or ui.win) then return "window" end
+	return nil
+end
+
+-- Mod.Width(most) -> how wide a card is that is to stand beside the window: most (CARD_W), less where there is less room (a wide window on a small
+-- screen), never under LEAST_W
+function Mod.Width(most)
+	most = most or Mod.CARD_W
+	local r = seenRect(ui.win) and seenRect(ui.phone or ui.win)
+	local sw = N(call(UIParent.GetWidth, UIParent)) or 0
+	if not r or sw <= 0 then return most end
+	local room = math.floor(math.max(r.l, sw - r.r)) - 13 -- (UI.Float's 12 beside the window)
+	return room >= Mod.LEAST_W and math.min(room, most) or most
+end
+
+local up = {} -- [card] = its rules, while it is up
+
+-- Mod.Bring(card, rules) -> true when it stands. rules: over (it may lie over the window: only for a card the player asked for), why()
+-- -> a reason of its own to go, aside(reason) puts it away for now, look() at each look,
+-- knew: what Mod.Busy said when it was shown all the same (only the Lab does that: every other way in asks first). A card that has no place clear of the buttons
+-- is gone again before it was seen. While the mouse is on it, it stays: under it nothing else can be clicked (UI.Cover).
+function Mod.Bring(card, rules)
+	if card.open then return card:Open(true) end
+	card.trying = true
+	local stands = card:Open(true)
+	if stands and Mod.StandsOn(card, rules.over) then
+		card:Hide()
+		stands = false
+	end
+	card.trying = nil
+	if not stands then return false end
+	up[card] = rules
+	local watch = {}
+	card.watch = watch -- (closed and opened again between two looks: still one that looks)
+	local function again()
+		if card.watch ~= watch then return end
+		if not card.open then
+			up[card] = nil
+			return
+		end
+		local why = Mod.Busy()
+		if why == rules.knew then why = nil end
+		why = why or (rules.why and rules.why()) or nil
+		if not why and W.Plain(card:IsMouseOver()) ~= true then why = Mod.StandsOn(card, rules.over) end
+		if why then return rules.aside(why) end
+		if rules.look then rules.look() end
+		W.After(LOOK, again)
+	end
+	W.After(LOOK, again)
+	return true
+end
+
+-- the game asks "accept the summon?": every one of them goes at once
+W.On("CONFIRM_SUMMON", function()
+	for card, rules in pairs(up) do if card.open then W.Safe("cards", rules.aside, "summoning") end end
+end)
+
+-- Mod.Moved(card): what is in it, or the window, has another size by a click on this very card. UI.Float leaves a card alone while the
+-- mouse is on it; here it has to step aside at once, or the window would lie under it.
+function Mod.Moved(card)
+	card.IsMouseOver = function() return false end
+	W.Safe("cards", card.SetTitle, card, nil) -- (it has no title of its own; this lays it out and finds its place again)
+	card.IsMouseOver = nil
+end
+
+-- Mod.Escape(card, on): while it is up the first Escape closes the card, the next one the window (as a sheet in the window does it: the
+-- card takes the window's place in the game's list)
+local taken
+function Mod.Escape(card, on)
+	local list = rawget(_G, "UISpecialFrames")
+	if type(list) ~= "table" then return end
+	local name, from, to = card.name, "WuberFrame", nil
+	if on then
+		if taken then return end
+		to = name
+	else
+		if taken ~= name then return end
+		from, to = name, "WuberFrame"
+	end
+	for i = 1, #list do
+		if list[i] == from then
+			list[i] = to
+			taken = on and name or nil
+			return
+		end
+	end
+end
+
+-- What each card shows by (Mod.Data). Settings and the ride are asked for each time, not kept.
+--   guide  step (which of UI.COACH), place and of ("Tip 2 of 5": only the steps whose thing is on the screen count)
+--   door   lock (true: the words for a Warlock)
+--   size   picked (true once a size was clicked: closing the window then counts as Done)
+Mod.Kept = { guide = { view = "guide", step = 1, place = 1, of = 1 }, door = { view = "door" }, size = { view = "size" } }
+
+-- set by the drawing below. away(view) puts a card off the screen, sizeMoved() is told that a click has changed the window's size.
+local away, sizeMoved
+
+-- [data]
+
+local ENDS = { ".", "?", "!", "\227\128\130", "\239\188\159", "\239\188\129" } -- (the last three: the wide ones of the Chinese files)
+
+-- Mod.Divide(text) -> its first sentence, the rest: the large line of a card and the quiet one under it. A full stop at the end of the
+-- large one goes. A text of one sentence comes back whole.
+function Mod.Divide(text)
+	local first, last
+	for _, mark in ipairs(ENDS) do
+		local from, to = text:find(mark, 1, true)
+		-- (a mark of our own letters ends a sentence only before a space, and "..." never does)
+		while from and #mark == 1 and (text:sub(to + 1, to + 1) ~= " " or text:sub(from - 1, from - 1) == ".") do
+			from, to = text:find(mark, to + 1, true)
+		end
+		if from and (not first or from < first) then first, last = from, to end
+	end
+	local rest = first and text:sub(last + 1):match("^%s*(.+)$")
+	if not rest then return text end
+	local stop = text:sub(first, last)
+	return text:sub(1, (stop == "." or stop == ENDS[4]) and first - 1 or last), rest
+end
+
+-- does this player drive, or summon for a driver?
+local function drivesToo()
+	if type(W.IsWarlock) == "function" and call(W.IsWarlock) == true then return true end
+	local DR = W.Drive
+	local role = type(DR) == "table" and type(DR.Role) == "function" and call(DR.Role) or nil
+	return role == "driver" or role == "helper"
+end
+
+local view = {}
+
+-- Mod.Data(arg, out) -> out: icon, step (the small line above), title (the large one), line (the quiet one) and the buttons main and
+-- quiet. The size card also has sizes and size (the choices and the one it is), and for a driver driveLine, driveSizes and driveSize.
+-- arg: one of Mod.Kept.
+local FIELDS = { "icon", "step", "title", "line", "main", "quiet", "sizes", "size", "driveLine", "driveSizes", "driveSize" }
+function Mod.Data(arg, out)
+	out = out or {}
+	for _, name in ipairs(FIELDS) do out[name] = nil end
+	out.view = arg.view
+	view[arg.view](arg, out)
+	return out
+end
+
+function view.guide(arg, out)
+	local tip = UI.COACH[arg.step]
+	out.icon, out.title, out.line = tip.icon, tip.title, tip.text
+	out.step = W.Lf("Tip %s of %s", arg.place, arg.of)
+	local nextTip, skipTip = W.L["Show the next tip."], W.L["Hide these tips. Settings > Riding > Tips > Replay shows them again."]
+	if arg.place >= arg.of then
+		out.main = { label = W.L["Got it"], act = "next", arg = arg.step, style = "primary" }
+	else
+		out.main = { label = W.L["Next"], act = "next", arg = arg.step, style = "primary", tipTitle = W.L["Next tip"], tip = nextTip }
+		out.quiet = { label = W.L["Skip tips"], act = "skip", style = "dark", tip = skipTip }
+	end
+end
+
+function view.door(arg, out)
+	if arg.lock then
+		out.title, out.line = Mod.Divide(W.L["Riders pay for summons. Wuber finds them for you: in the app, in whispers and in public chat. You press one big button."])
+		out.main = { label = W.L["See what it takes"], act = "door", arg = "lock", style = "primary" }
+		out.quiet = { label = W.L["Later"], act = "doorLater", style = "dark" }
+	else
+		out.title, out.line = Mod.Divide(W.L["Have a Warlock friend? You can run the service together"])
+		out.main = { label = W.L["Show me"], act = "door", arg = "friend", style = "primary" }
+		out.quiet = { label = W.L["No thanks"], act = "doorLater", style = "dark" }
+	end
+end
+
+function view.size(_, out)
+	local fitTip, buttonTip = W.L["A size made for your screen by itself."], W.L["The big button's own size."]
+	local doneTip = W.L["Keeps this size. You can change it any time in Settings, This window."]
+	out.title = W.L["How big should Wuber be?"]
+	out.line = W.L["Click a size: the window changes at once. You can change it any time in Settings, This window."]
+	out.sizes = {
+		{ value = "small", label = W.L["Small"] },
+		{ value = "medium", label = W.L["Medium"] },
+		{ value = "large", label = W.L["Large"] },
+		{ value = "fit", label = W.L["Fit my screen"], tip = fitTip },
+	}
+	out.size = UI.SizeChoice and UI.SizeChoice() or "fit"
+	if drivesToo() then
+		out.driveLine = W.L["Driving window: the console under your big button."]
+		out.driveSizes = {
+			{ value = "small", label = W.L["Small"] },
+			{ value = "medium", label = W.L["Medium"], tip = buttonTip },
+			{ value = "large", label = W.L["Large"] },
+		}
+		out.driveSize = UI.DriveSizeChoice and UI.DriveSizeChoice() or "medium"
+	end
+	out.main = { label = W.L["Done"], act = "sizeDone", style = "primary", tip = doneTip }
+end
+
+-- [acts]
+
+-- Nothing here asks for a ride, pays or posts.
+Mod.Acts = {}
+
+-- Next (or Got it) under the step that was shown. The second half of a double click does not turn the page that has just come.
+function Mod.Acts.next(step)
+	local kept, at = Mod.Kept.guide, GetTime()
+	if step ~= kept.step or (kept.turned and at - kept.turned < Mod.TWICE) then return true end
+	kept.turned = at
+	if step >= #UI.COACH then UI.EndCoach() else UI.CoachStep(step + 1) end
+	return true
+end
+
+function Mod.Acts.skip()
+	UI.EndCoach()
+	return true
+end
+
+-- the front door: See what it takes (a Warlock) or Show me (a Warlock's friend, who gets the Drive tab with it)
+function Mod.Acts.door(who)
+	local c = type(W.Char) == "function" and call(W.Char) or nil
+	if c then c.frontDoor = true end
+	if who ~= "lock" then
+		if c then c.driveTab = true end
+		if type(WindowMod.syncTabs) == "function" then call(WindowMod.syncTabs) end
+	end
+	away("door")
+	UI.Show("drive")
+	return true
+end
+
+function Mod.Acts.doorLater()
+	local c = type(W.Char) == "function" and call(W.Char) or nil
+	if c then c.frontDoor = true end
+	away("door")
+	UI.Refresh(true)
+	return true
+end
+
+function Mod.Acts.size(value)
+	Mod.Kept.size.picked = true
+	if UI.SetSize then UI.SetSize(value) end
+	sizeMoved()
+	return true
+end
+
+function Mod.Acts.driveSize(value)
+	Mod.Kept.size.picked = true
+	if UI.SetDriveSize then UI.SetDriveSize(value) end
+	return true
+end
+
+function Mod.Acts.sizeDone()
+	UI.EndSize()
+	return true
+end
+
+-- [draw]
+
+-- The face these cards share: a picture at the left, a small line, one large line, a quiet one under it, a gold button and a quiet one.
+local PIC, X_ROOM = 58, 22 -- (X_ROOM: what the lines beside the x leave free for it)
+local WORDS = { "icon", "step", "title", "line" }
+
+-- a small picture on a soft disc; p:Show(name)
+local function disc(parent)
+	local p = CreateFrame("Frame", nil, parent)
+	p:SetSize(PIC, PIC)
+	p.disc = T.Circle(p, PIC, "accent", "BACKGROUND")
+	p.disc:SetAllPoints(p)
+	T.OnTheme(p.disc, function(self) self:SetVertexColor(T.RGB("accent", 0.18)) end)
+	p.disc:SetVertexColor(T.RGB("accent", 0.18))
+	p.icon = T.Icon(p, "star", 28, "accent", "ARTWORK")
+	p.icon:SetPoint("CENTER", p, "CENTER", 0, 0)
+	return p
+end
+
+local function lines(text, size, weight, width)
+	if not text or text == "" then return 0 end
+	local n = T.ParaLines(text, size, weight, width)
+	return n * T.DrawnSize(size) + (n - 1) * T.Spacing(size)
+end
+
+-- Mod.Face(card, opts): opts.portal (a portal in place of the picture), opts.plain (no picture), opts.colour (of the large line), opts.tallest() -> the list of
+-- { title, line } this card may show: it is as tall as the tallest from the start, so its buttons stay under the mouse
+function Mod.Face(c, opts)
+	local pad, gap, small = T.Look("pad.card"), T.Look("gap.usual"), T.Look("gap.small")
+	local h = CreateFrame("Frame", nil, c.card)
+	if not opts.plain then c.pic = opts.portal and W.FX.Portal(h, PIC, { ring = true }) or disc(h) end
+	local tallPic, side = c.pic and PIC or 0, c.pic and PIC + gap or 0
+	local words = CreateFrame("Frame", nil, h)
+	local col = T.Column(words, { pad = 0, gap = "gap.small", width = Mod.CARD_W })
+	c.step = T.Text(col.body, "caption", "quiet", "LEFT", "medium")
+	c.text = T.Text(col.body, "heading", opts.colour or "white", "LEFT", "bold")
+	c.line = T.Text(col.body, "body", "quiet", "LEFT", "medium")
+	local function clear(part)
+		local free = CreateFrame("Frame", nil, col.body)
+		free:SetSize(X_ROOM, 1)
+		return col:Row({ part, free }, { fill = part, gap = 0 })
+	end
+	if opts.step then
+		col:Add(c.step)
+	else
+		c.step:Hide()
+	end
+	col:Add(clear(c.text))
+	col:Add(c.line, { gap = "gap.usual" })
+	c.words = col
+	local least, leastAt = 0, nil
+	local function tallest(wide)
+		if not opts.tallest then return 0 end
+		if leastAt ~= wide then
+			least, leastAt = 0, wide
+			for _, it in ipairs(opts.tallest()) do
+				least = math.max(least, lines("1", "caption", "medium", wide) + small + lines(it[1], "heading", "bold", wide - X_ROOM)
+					+ (it[2] and gap + lines(it[2], "body", "medium", wide) or 0))
+			end
+		end
+		return c.main and c.main:IsShown() and least or 0
+	end
+	function h.Fit(_, width)
+		local wide = width - side
+		local tall = col:Fit(wide)
+		local all = math.max(tallPic, tall)
+		h:SetSize(width, math.max(all, tallest(wide)))
+		words:SetSize(wide, tall)
+		T.PlaceOnce(words, "TOPLEFT", h, "TOPLEFT", side, -math.floor((all - tall) / 2))
+		if c.pic then T.PlaceOnce(c.pic, "TOPLEFT", h, "TOPLEFT", 0, -math.min(math.floor((all - PIC) / 2), gap)) end
+		return h:GetHeight()
+	end
+	h:SetPoint("TOPLEFT", c, "TOPLEFT", pad, -pad)
+	c.head = h
+	c.air = CreateFrame("Frame", nil, c.column.body) -- (its room in the card's column: the head itself starts higher, beside the x)
+	c.air:SetSize(1, 1)
+	local above = pad + c.x:GetHeight() - 4
+	function c.air.Fit(_, width) return math.max(1, h:Fit(width) - above) end
+	c.column:Add(c.air)
+end
+
+-- Mod.Buttons(card, quiet): the gold button, with quiet the second one beside it
+function Mod.Buttons(c, quiet)
+	c.main = T.Pill(c.column.foot, "", "primary", 150)
+	if not quiet then return c.column:Foot(c.main, { gap = "gap.big" }) end
+	c.quiet = T.Pill(c.column.foot, "", "dark", 90)
+	c.pair = { c.main, c.quiet }
+	c.column:Foot(c.column:Row(c.pair, { fill = c.main }), { gap = "gap.big" })
+end
+
+-- Mod.PaintFace(card, data, mod): the words and the buttons as the data says, and the card as tall as they are
+function Mod.PaintFace(c, d, mod)
+	if T.Changed(c, d, WORDS) then
+		if c.pic and c.pic.icon and d.icon then T.SetIcon(c.pic.icon, d.icon) end
+		c.step:SetText(d.step or "")
+		c.text:SetText(d.title or "")
+		c.line:SetText(d.line or "")
+	end
+	if c.main then c.main:Offer(d.main, mod) end
+	if c.quiet then c.quiet:Offer(d.quiet, mod) end
+	if c.pair then c.column:Row(c.pair, { fill = d.main and c.main or c.quiet }) end
+end
+
+-- Mod.Ring(ring, target) -> ring: a soft line round the thing a card is about; it breathes, and it never takes the mouse
+function Mod.Ring(r, target)
+	if not r then
+		r = CreateFrame("Frame", nil, ui.win)
+		r:EnableMouse(false)
+		r.edge = T.Edge(r, "glow", 12, "OVERLAY", 0, 2)
+		r.ag = r:CreateAnimationGroup()
+		r.ag:SetLooping("BOUNCE")
+		local a = r.ag:CreateAnimation("Alpha")
+		a:SetFromAlpha(1)
+		a:SetToAlpha(0.35)
+		a:SetDuration(0.8)
+	end
+	r:SetFrameStrata(ui.strata or "HIGH") -- (the window may have been raised over the world map)
+	local host = target.GetFrameLevel and target or target:GetParent() -- (a heading is no frame)
+	r:SetFrameLevel((tonumber(host:GetFrameLevel()) or 0) + 10)
+	r:ClearAllPoints()
+	r:SetPoint("TOPLEFT", target, "TOPLEFT", -4, 4)
+	r:SetPoint("BOTTOMRIGHT", target, "BOTTOMRIGHT", 4, -4)
+	r:SetAlpha(1)
+	r:Show()
+	if T.ReduceMotion() then r.ag:Stop() else r.ag:Play() end -- (Reduce motion: it stands still, lit)
+	return r
+end
+
+local cards, make = {}, {}
+
+function make.guide()
+	local c = UI.Float("WuberGuideCard", { near = "window", width = Mod.CARD_W,
+		closeTip = W.L["Hide these tips. Settings > Riding > Tips > Replay shows them again."],
+		onClose = function(byPlayer) if byPlayer and ui.coaching then UI.Act(Mod, "skip") end end })
+	Mod.Face(c, { step = true, tallest = function()
+		local list = {}
+		for i, tip in ipairs(UI.COACH) do list[i] = { tip.title, tip.text } end
+		return list
+	end })
+	Mod.Buttons(c, true)
+	c.next, c.skip = c.main, c.quiet
+	return c
+end
+
+function make.door()
+	local c = UI.Float("WuberFrontDoorCard", { what = "frontDoor", near = "window", width = Mod.CARD_W,
+		onClose = function() Mod.Escape(cards.door, false) end })
+	Mod.Face(c, { portal = true })
+	Mod.Buttons(c, true)
+	c.go, c.skip = c.main, c.quiet
+	return c
+end
+
+local function choices(c, list, value, act)
+	return T.Segmented(c.column.body, list, value, function(v) UI.Act(Mod, act, v) end, Mod.CARD_W - 2 * T.Look("pad.card"), 34,
+		{ byLabel = true, pad = 6, stackIfTight = true })
+end
+
+function make.size()
+	local c = UI.Float("WuberSizeCard", { what = "size", near = "window", width = Mod.CARD_W,
+		closeTip = W.L["Keeps the size you have now. You can change it any time in Settings, This window."],
+		onClose = function(byPlayer) if byPlayer then UI.Act(Mod, "sizeDone") end end })
+	local d = Mod.Data(Mod.Kept.size)
+	Mod.Face(c, { plain = true })
+	c.seg = c.column:Add(choices(c, d.sizes, d.size, "size"), { gap = "gap.big" })
+	c.driveLine = c.column:Add(T.Text(c.column.body, "body", "white", "LEFT", "medium"), { gap = "gap.big" })
+	Mod.Buttons(c)
+	c.done = c.main
+	return c
+end
+
+local out = {}
+-- draws a card as it is to be now (made at its first time) -> the card
+local function paint(which)
+	local c = cards[which] or make[which]()
+	cards[which] = c
+	out[which] = Mod.Data(Mod.Kept[which], out[which])
+	local d = out[which]
+	if not c.open then c.wide = Mod.Width() end
+	Mod.PaintFace(c, d, Mod)
+	if c.seg then
+		c.seg:SetValue(d.size)
+		c.driveLine:SetText(d.driveLine or "")
+		if d.driveSizes and not c.driveSeg then c.driveSeg = c.column:Add(choices(c, d.driveSizes, d.driveSize, "driveSize")) end
+		if c.driveSeg then
+			c.driveSeg:SetShown(d.driveSizes ~= nil)
+			if d.driveSize then c.driveSeg:SetValue(d.driveSize) end
+		end
+	end
+	c.column:Layout()
+	return c
+end
+
+function away(which) if cards[which] then cards[which]:Hide() end end
+
+-- [end]
+
+---------------------------------------------------------------------------
+-- First-open coach marks: five short tips beside the window (finding, paying, driving), a ring round the thing each is about,
+-- skippable; done only on "Got it", "Skip tips" or the x (review #22), Settings > Replay tips again
+---------------------------------------------------------------------------
+
 local function refold()
 	-- the window folds while the tips run and may open out again after (UI.Fold loads later)
 	if UI.Fold and type(UI.Fold.Apply) == "function" then W.Safe("fold", UI.Fold.Apply) end
 end
 
+local function guideUp() return ui.coach ~= nil and ui.coach.open == true end
+
+-- hides the tips; done = they were read or skipped (W.db.coach), else they come back
 local function hideCoach(done)
 	ui.coaching = false
 	refold()
 	if done and W.db then
 		W.db.coach = true
-		ui.coachStep = nil
+		ui.coachStep, Mod.asked = nil, nil
 		W.Fire("SETTINGS", "coach")
 	end
 	local b = ui.coach
-	if b then
+	if not b then return end
+	if b.ring then
 		b.ring.ag:Stop()
 		b.ring:Hide()
-		if done then A.FadeOut(b, 0.2) else b:Hide() end
 	end
+	if done then b:Close(true) else b:Hide() end
 end
 
 function UI.EndCoach() hideCoach(true) end
@@ -150,20 +570,42 @@ function UI.EndCoach() hideCoach(true) end
 -- Settings > Replay tips: the tips again from the first, on Home
 function UI.ReplayCoach()
 	if W.db then W.db.coach = false end
-	ui.coachTried, ui.coachStep = false, nil
+	ui.coachTried, ui.coachStep, ui.coachNoRoom = false, nil, nil
 	ui.homeList = true
 	hideCoach(false)
+	Mod.asked = true
 	if type(UI.CloseSettings) == "function" and ui.settingsOpen then call(UI.CloseSettings, true) end
 	if ui.tab ~= "Ride" then call(UI.SelectTab, "Ride") end
 	UI.Show("home")
 	UI.Refresh(true)
 end
 
+local maybeCoachAgain -- (maybeCoach, for its own timer)
+local function coachLater(secs)
+	if ui.coachRetry then return end
+	ui.coachRetry = true
+	W.After(secs or 1, function() ui.coachRetry = false maybeCoachAgain() end)
+end
+
+local function stopCoachForNow()
+	if not ui.coaching then return end
+	-- a ride, another tab or screen, or closing the window: hidden for now, never "done"
+	-- (only Got it / Skip tips / the x are); they come back on Home where they were
+	hideCoach(false)
+	ui.coachTried = false
+end
+
+-- the game needs the place, or there is none: gone for now, and it starts again where it was when the rules allow
+local GUIDE = { aside = function(why)
+	stopCoachForNow()
+	ui.coachNoRoom = (why == "window" or why == "button") or nil
+	coachLater(ui.coachNoRoom and 5 or 1)
+end }
+
 function UI.CoachStep(i)
-	local b = ui.coach
 	local tip = COACH[i]
 	local win = ui.win
-	if not (b and tip and win and win:IsShown()) then
+	if not (ui.coach and tip and win and win:IsShown()) then
 		hideCoach(false)
 		return
 	end
@@ -174,7 +616,7 @@ function UI.CoachStep(i)
 	if not ui.coachBarHooked then
 		ui.coachBarHooked = true
 		UI.OnBarSync(function()
-			if ui.coaching and ui.coach and ui.coach:IsShown() then UI.CoachStep(ui.coachStep or 1) end
+			if ui.coaching and guideUp() then UI.CoachStep(ui.coachStep or 1) end
 		end)
 	end
 	local target = tip.target()
@@ -192,38 +634,12 @@ function UI.CoachStep(i)
 			if k <= i then pos = total end
 		end
 	end
-	ui.coachStep = i
-	b.step:SetText(W.Lf("Tip %s of %s", pos, total))
-	b.title:SetText(tip.title)
-	b.text:SetText(tip.text)
-	b.next:SetLabel(pos == total and W.L["Got it"] or W.L["Next"])
-	local tl = T.ParaLines(tip.title, "body", "bold", COACH_W - 32)
-	local xl = T.ParaLines(tip.text, T.SIZE.sub, "regular", COACH_W - 32)
-	local texth = wrapH(xl, "sub") -- (design 3) n lines of the text's own size and spacing
-	local h = COACH_H + (tl - 1) * math.max(COACH_TITLE_LINE, wrapH(2, "body") - T.DrawnSize("body")) + math.max(0, texth - wrapH(2, "sub"))
-	b:SetHeight(h)
-	-- inside the window: at the bottom when the target is in the top half, else at the top. (design 2) The tabs are
-	-- a bar at the bottom and the window's buttons (fold, cog, x) lie over the top: the bubble rests 8 above the tab
-	-- bar (the tabs stay free, and tip 4 points at one) or 8 under the buttons (tip 5 points at the cog)
-	local wt, wb = N(win:GetTop()) or KitMod.WinH(), N(win:GetBottom()) or 0
-	local _, ty = target:GetCenter()
-	ty = N(ty) or wt
-	b:ClearAllPoints()
-	if ty > (wt + wb) / 2 then
-		b:SetPoint("BOTTOM", win, "BOTTOMLEFT", WIN_W / 2, UI.TabBottom() + 8) -- the primary pane's centre
-	else
-		b:SetPoint("TOP", win, "TOPLEFT", WIN_W / 2, -((N(UI.HEAD_ROW) or 44) + 8))
-	end
-	-- the window may have been raised (over the world map) since the marks were built
-	b:SetFrameStrata(ui.strata or "HIGH")
-	b.ring:SetFrameStrata(ui.strata or "HIGH")
-	b.ring:ClearAllPoints()
-	b.ring:SetPoint("TOPLEFT", target, "TOPLEFT", -4, 4)
-	b.ring:SetPoint("BOTTOMRIGHT", target, "BOTTOMRIGHT", 4, -4)
-	b.ring:Show()
-	if not T.ReduceMotion() then b.ring.ag:Play() end -- Reduce motion: the outline stands still, lit
-	if not b:IsShown() then A.Pop(b, 0.3) end
-	b:Show()
+	local kept = Mod.Kept.guide
+	ui.coachStep, kept.step, kept.place, kept.of = i, i, pos, total
+	local b = paint("guide")
+	GUIDE.over = Mod.asked == true
+	if not Mod.Bring(b, GUIDE) then return GUIDE.aside("window") end
+	if tip.ring ~= false then b.ring = Mod.Ring(b.ring, target) elseif b.ring then b.ring:Hide() end
 end
 
 -- the login tip card is up (Help > Show a tip before the guide has run): the guide waits for a later look
@@ -233,8 +649,6 @@ local function tipUp()
 	return type(c) == "table" and type(c.IsShown) == "function" and c:IsShown() and true or false
 end
 
-local maybeCoachAgain -- (maybeCoach, for its own timer)
-
 -- Starts the tips on the first open (and after an interruption: where they were): Home, no
 -- ride, nothing else on top (not the login tip card either).
 local function maybeCoach()
@@ -242,13 +656,10 @@ local function maybeCoach()
 	local win = ui.win
 	if not (win and win:IsShown()) or ui.splashing or ui.settingsOpen or ui.tab ~= "Ride" or ui.screen ~= "home" then return end
 	if rideActive() then return end
-	if not UI.MayOpen("coach") then
-		-- held by a common rule (combat, a cinematic, just logged in, the tip card): one look again shortly
-		if not ui.coachRetry then
-			ui.coachRetry = true
-			W.After(1, function() ui.coachRetry = false maybeCoachAgain() end)
-		end
-		return
+	if ui.coachNoRoom and ui.coachRetry then return end -- (there was no place for it a moment ago)
+	if not UI.MayOpen("coach") or Mod.Busy() then
+		-- held by a common rule (combat, a cinematic, just logged in, the tip card, a summon): one look again shortly
+		return coachLater()
 	end
 	ui.coachTried = true
 	ui.coaching = true
@@ -262,32 +673,17 @@ local function maybeCoach()
 	local token = ui.coachToken
 	W.After(0.6, function()
 		if not ui.coaching or ui.coachToken ~= token then return end
-		if ui.splashing or ui.settingsOpen or ui.tab ~= "Ride" or ui.screen ~= "home" or rideActive() or not UI.MayOpen("coach") then
+		if ui.splashing or ui.settingsOpen or ui.tab ~= "Ride" or ui.screen ~= "home" or not UI.MayOpen("coach") or Mod.Busy() then
 			ui.coaching, ui.coachTried = false, false
 			refold()
-			return
+			return coachLater()
 		end
-		ui.coach = ui.coach or buildCoach()
+		ui.coach = ui.coach or paint("guide")
 		UI.CoachStep(ui.coachStep or 1)
 	end)
 end
 UI.MaybeCoach = maybeCoach
 maybeCoachAgain = function() UI.MaybeCoach() end
-
-local function stopCoachForNow()
-	if not ui.coaching then return end
-	-- a ride, another tab or screen, or closing the window: hidden for now, never "done"
-	-- (only Got it / Skip tips are); they come back on Home where they were
-	hideCoach(false)
-	ui.coachTried = false
-end
-
--- a cinematic closes the guide too (UI.GameClosed): stopped for now, never "done", and it starts again where it was when the rules allow
-W.Listen("MAYOPEN_CLOSED", function(reason)
-	if reason ~= "cinematic" or not ui.coaching then return end
-	stopCoachForNow()
-	UI.WhenMayOpen("coach", function() UI.MaybeCoach() end, { key = "coach", every = 1, max = 600 })
-end)
 
 -- the common rules' lines (UI.MayOpen's reasons)
 local GATE_WHY = W.LWords(function() return {
@@ -311,6 +707,7 @@ function Mod.Why()
 	if tipUp() then return W.L["First-open guide: waiting for the tip card to close."] end
 	local okGate, gate = UI.MayOpen("coach")
 	if not okGate then return GATE_WHY[gate] end
+	if Mod.Busy() then return W.L["First-open guide: not during a ride."] end -- (a summon is part of one)
 	return nil
 end
 
@@ -319,57 +716,25 @@ end
 -- other classes are offered the Drive tab to run a service with a Warlock friend.
 ---------------------------------------------------------------------------
 
-local function placeFrontDoor(c)
-	local win = ui.win
-	if not (c and win) then return end
-	c:ClearAllPoints()
-	c:SetPoint("TOPLEFT", win, "TOPLEFT", 0, 0)
-	c:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", 0, UI.TabBottom())
-	c:SetWidth(WIN_W)
-	c:SetFrameStrata(ui.strata or "HIGH")
-	c:SetFrameLevel(win:GetFrameLevel() + 20)
-end
-
-local function buildFrontDoor()
-	local b = CreateFrame("Frame", "WuberFrontDoorCard", ui.win)
-	b:SetFrameStrata(ui.strata or "HIGH")
-	b:SetSize(WIN_W, KitMod.WinH())
-	local sh = T.Sheet(b, 210, "")
-	b.sheet = sh
-	sh.card.topPad = 24
-	sh.card.layFoot()
-	b.text = T.Para(sh.body, "sub", "white", WIN_W - 64, "regular")
-	b.text:SetPoint("TOPLEFT", sh.body, "TOPLEFT", 4, 0)
-	b.go = sh:MainButton(W.L["See what it takes"], function()
-		local c = type(W.Char) == "function" and call(W.Char) or nil
-		if c then c.frontDoor = true end
-		if not b.isLock then
-			if c then c.driveTab = true end
-			if type(WindowMod.syncTabs) == "function" then call(WindowMod.syncTabs) end
-		end
-		sh:Close(true)
-		b:Hide()
-		UI.Show("drive")
-	end)
-	b.skip = sh:Link(W.L["Later"], function()
-		local c = type(W.Char) == "function" and call(W.Char) or nil
-		if c then c.frontDoor = true end
-		sh:Close(true)
-		b:Hide()
-		UI.Refresh(true)
-	end)
-	sh:HookScript("OnHide", function() b:Hide() end)
-	b:Hide()
-	return b
-end
+local function doorUp() return ui.frontDoor ~= nil and ui.frontDoor.open == true end
 
 local function stopFrontDoorForNow()
-	local b = ui.frontDoor
-	if not b then return end
-	if b.sheet and b.sheet.open then b.sheet:Close(true) end
-	if b:IsShown() then b:Hide() end
+	if not ui.frontDoor then return end
+	away("door")
 	ui.frontDoorTried = false
 end
+
+local maybeFrontDoorAgain
+local function doorLater(secs)
+	if ui.frontDoorRetry then return end
+	ui.frontDoorRetry = true
+	W.After(secs or 1, function() ui.frontDoorRetry = false maybeFrontDoorAgain() end)
+end
+
+local DOOR = { aside = function(why)
+	stopFrontDoorForNow()
+	doorLater((why == "window" or why == "button") and 5 or 1)
+end }
 
 local function maybeFrontDoor()
 	if ui.frontDoorTried or not W.db or W.db.coach ~= true then return end
@@ -386,48 +751,23 @@ local function maybeFrontDoor()
 		if c.driveTab == true then return end
 		if type(W.Drive) == "table" and type(W.Drive.Role) == "function" and call(W.Drive.Role) ~= nil then return end
 	end
-	if not UI.MayOpen("frontDoor") then
-		if not ui.frontDoorRetry then
-			ui.frontDoorRetry = true
-			UI.WhenMayOpen("frontDoor", function()
-				ui.frontDoorRetry = false
-				maybeFrontDoor()
-			end, { key = "frontDoor", every = 1, max = 120 })
-		end
-		return
-	end
+	if ui.frontDoorRetry then return end
+	if not UI.MayOpen("frontDoor") or Mod.Busy() then return doorLater() end
 	ui.frontDoorTried = true
-	ui.frontDoor = ui.frontDoor or buildFrontDoor()
-	local b = ui.frontDoor
-	b.isLock = isLock
-	local texth
-	if isLock then
-		texth = b.text:SetPara(W.L["Riders pay for summons. Wuber finds them for you: in the app, in whispers and in public chat. You press one big button."])
-	else
-		texth = b.text:SetPara(W.L["Have a Warlock friend? You can run the service together"])
-	end
-	b.go:SetLabel(isLock and W.L["See what it takes"] or W.L["Show me"])
-	b.skip:SetLabel(isLock and W.L["Later"] or W.L["No thanks"])
-	texth = texth or wrapH(1, "sub")
-	b.sheet.card:SetHeight(24 + texth + 20 + (b.sheet.card.footH or 96))
-	placeFrontDoor(b)
-	b.sheet:Open()
-	b:Show()
+	Mod.Kept.door.lock = isLock
+	ui.frontDoor = paint("door")
+	local portal = ui.frontDoor.pic
+	portal:Set({ open = 0 })
+	if not Mod.Bring(ui.frontDoor, DOOR) then return DOOR.aside("window") end
+	portal:Set({ open = 1 })
+	Mod.Escape(ui.frontDoor, true)
 end
+maybeFrontDoorAgain = maybeFrontDoor
 
-W.Listen("MAYOPEN_CLOSED", function()
-	local b = ui.frontDoor
-	if not (b and b:IsShown()) then return end
-	stopFrontDoorForNow()
-	if not ui.frontDoorRetry then
-		ui.frontDoorRetry = true
-		W.After(1, function()
-			UI.WhenMayOpen("frontDoor", function()
-				ui.frontDoorRetry = false
-				maybeFrontDoor()
-			end, { key = "frontDoor", every = 1, max = 600 })
-		end)
-	end
+-- a fight or a cinematic closes them (UI.GameClosed): never "done", and they come back when the rules allow
+W.Listen("MAYOPEN_CLOSED", function(reason)
+	if ui.coaching then GUIDE.aside(reason) end
+	if doorUp() then DOOR.aside(reason) end
 end)
 
 -- (2.8.2) a Wuber Eats offer or order went live while a first-session card is up: it goes away for now (never "done")
@@ -435,223 +775,52 @@ end)
 W.Listen("EATS", function(what)
 	if what ~= "offer" and what ~= "order" and what ~= "accepted" then return end
 	if not (type(UI.EatsLive) == "function" and UI.EatsLive()) then return end
-	if ui.coaching then
-		stopCoachForNow()
-		UI.WhenMayOpen("coach", function() UI.MaybeCoach() end, { key = "coach", every = 1, max = 3600 })
-	end
-	local b = ui.frontDoor
-	if b and b:IsShown() then
-		stopFrontDoorForNow()
-		if not ui.frontDoorRetry then
-			ui.frontDoorRetry = true
-			UI.WhenMayOpen("frontDoor", function()
-				ui.frontDoorRetry = false
-				maybeFrontDoor()
-			end, { key = "frontDoor", every = 1, max = 3600 })
-		end
-	end
+	if ui.coaching then GUIDE.aside("eats") end
+	if doorUp() then DOOR.aside("eats") end
 end)
 
 ---------------------------------------------------------------------------
 -- (2.9.0) The size card: "How big should Wuber be?", once per account (W.db.sizeAsked), on the first open and, once,
--- for players set up before 2.9.0. It stands beside the window, never over it: the window itself is the preview.
+-- for players set up before 2.9.0. It stands beside the window, never over it: the window itself is the preview; where there is
+-- no room beside it, it waits.
 -- Small / Medium / Large / Fit my screen apply at once (UI.SetSize); a Warlock (or a crew member) picks the driving
 -- window's size too (UI.SetDriveSize). Done or the x end it for good, and so does closing the window after a pick; a
 -- fight, a cinematic, a ride or closing the window put it away for now (the next open brings it back). It never holds
--- a ride up and is last in line (UI.MayOpen("size"), rank 13): it waits for every other card and for the first-open
--- guide, and steps aside (comes back later) when one of them comes while it shows. It keeps off the big button.
+-- a ride up and is last in line (UI.MayOpen("size"), rank 13): it waits for every other card, and until the first-open guide is
+-- done (it used to flash up for a second before the guide), and steps aside (comes back later) when another card comes while it shows.
 ---------------------------------------------------------------------------
 
-local SIZE = { w = 320, pad = 14, gap = 16, look = 1 }
-
-local function sizeChoices()
-	local fitTip = W.L["A size made for your screen by itself."]
-	return {
-	{ value = "small", label = W.L["Small"] },
-	{ value = "medium", label = W.L["Medium"] },
-	{ value = "large", label = W.L["Large"] },
-	{ value = "fit", label = W.L["Fit my screen"], tip = fitTip },
-} end
-local function driveChoices()
-	local medTip = W.L["The big button's own size."]
-	return {
-	{ value = "small", label = W.L["Small"] },
-	{ value = "medium", label = W.L["Medium"], tip = medTip },
-	{ value = "large", label = W.L["Large"] },
-} end
-
--- the Settings rows' segmented control (labels sized by their words), else the plain one
-local function sizeSeg(parent, choices, value, onChange, width)
-	local R = W.Mod("UI.Settings.Rows")
-	if type(R) == "table" and type(R.segmented) == "function" then
-		return R.segmented(parent, choices, value, onChange, width, 30, { byLabel = true, pad = 6, stackIfTight = true })
-	end
-	return T.Segmented(parent, choices, value, onChange, width, 30, { byLabel = true, pad = 6, stackIfTight = true })
-end
-
-local function drivesToo()
-	if type(W.IsWarlock) == "function" and call(W.IsWarlock) == true then return true end
-	local DRv = W.Drive
-	local role = type(DRv) == "table" and type(DRv.Role) == "function" and call(DRv.Role) or nil
-	return role == "driver" or role == "helper"
-end
-
--- the big button, its console, the minimap, the action bars and party frames where they show: { left, right, bottom, top }
--- in UIParent units
-local function buttonBoxes(ue)
-	local out = {}
-	for _, name in ipairs({ "WuberDriveButton", "WuberDriveMini", "Minimap" }) do
-		local g = rawget(_G, name)
-		if type(g) == "table" and W.Plain(Try(g, "IsVisible")) == true then
-			local l, r, b, t, e = N(Try(g, "GetLeft")), N(Try(g, "GetRight")), N(Try(g, "GetBottom")), N(Try(g, "GetTop")), N(Try(g, "GetEffectiveScale"))
-			if l and r and b and t and e then out[#out + 1] = { l * e / ue, r * e / ue, b * e / ue, t * e / ue } end
-		end
-	end
-	-- and the game's bars and party frames, Daylight UI's too (UI.HudBoxes, the toasts' list)
-	if type(UI.HudBoxes) == "function" then
-		local okh, hud = pcall(UI.HudBoxes)
-		if okh and type(hud) == "table" then for _, bx in ipairs(hud) do out[#out + 1] = bx end end
-	end
-	return out
-end
-
--- beside the window: right of the handset, else left of it (at its top, else at its bottom), else at the top or the
--- bottom of the screen: the spot that covers least, the window first of all, then all of buttonBoxes; in UIParent units
-local function placeSize(f)
-	local win = ui.win
-	local ue, we = N(Try(UIParent, "GetEffectiveScale")), win and N(Try(win, "GetEffectiveScale"))
-	local sw, sh = T.ScreenSize()
-	sw, sh = sw or 0, sh or 0
-	local l, r, t, b = win and N(Try(win, "GetLeft")), win and N(Try(win, "GetRight")), win and N(Try(win, "GetTop")), win and N(Try(win, "GetBottom"))
-	local h = N(f.cardH) or 200
-	local spots, winBox = {}, nil
-	if l and r and t and b and ue and we and ue > 0 then
-		local k = we / ue
-		local edge = ((N((UI.PHONE or {}).bezel) or 0) * k) + SIZE.gap
-		local top = math.min(sh - 8, (t + (N((UI.PHONE or {}).status) or 0)) * k)
-		local low = math.max(h + 8, b * k + h)
-		winBox = { l * k - edge + SIZE.gap, r * k + edge - SIZE.gap, b * k, top }
-		for _, x in ipairs({ r * k + edge, l * k - edge - SIZE.w }) do
-			if x >= 8 and x + SIZE.w <= sw - 8 then
-				spots[#spots + 1] = { x, top }
-				spots[#spots + 1] = { x, low }
-			end
-		end
-	end
-	spots[#spots + 1] = { (sw - SIZE.w) / 2, sh - 80 }
-	spots[#spots + 1] = { (sw - SIZE.w) / 2, h + 120 }
-	spots[#spots + 1] = { 8, sh - 80 }
-	spots[#spots + 1] = { sw - SIZE.w - 8, sh - 80 }
-	local boxes = (ue and ue > 0) and buttonBoxes(ue) or {}
-	local function over(s, bx)
-		local w = math.min(s[1] + SIZE.w, bx[2]) - math.max(s[1], bx[1])
-		local hh = math.min(s[2], bx[4]) - math.max(s[2] - h, bx[3])
-		return (w > 0 and hh > 0) and w * hh or 0
-	end
-	local pick, best = spots[1], math.huge
-	for _, s in ipairs(spots) do
-		local cost = winBox and over(s, winBox) * 100 or 0
-		for _, bx in ipairs(boxes) do cost = cost + over(s, bx) end
-		if cost < best then pick, best = s, cost end
-		if cost == 0 then break end
-	end
-	f:ClearAllPoints()
-	f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", pick[1], pick[2])
-end
-
--- a row of sizes is 30 high, more where it stacks its choices (a narrow card in a long language)
-local function segH(s)
-	local ok, _, h = pcall(s.GetSize, s)
-	return (ok and N(h)) or 30
-end
-
-local function layoutSize(f)
-	local w, pad = SIZE.w, SIZE.pad
-	local y = 14
-	local th = N(f.title:SetPara(W.L["How big should Wuber be?"])) or 18
-	f.title:ClearAllPoints()
-	f.title:SetPoint("TOPLEFT", f, "TOPLEFT", pad, -y)
-	y = y + th + 4
-	local lh = N(f.line:SetPara(W.L["Click a size: the window changes at once. You can change it any time in Settings, This window."])) or 28
-	f.line:ClearAllPoints()
-	f.line:SetPoint("TOPLEFT", f, "TOPLEFT", pad, -y)
-	y = y + lh + 10
-	f.seg:ClearAllPoints()
-	f.seg:SetPoint("TOPLEFT", f, "TOPLEFT", pad, -y)
-	y = y + segH(f.seg) + 12
-	f.driveOn = drivesToo()
-	f.driveLine:SetShown(f.driveOn)
-	f.driveSeg:SetShown(f.driveOn)
-	if f.driveOn then
-		local dh = N(f.driveLine:SetPara(W.L["Driving window: the console under your big button."])) or 18
-		f.driveLine:ClearAllPoints()
-		f.driveLine:SetPoint("TOPLEFT", f, "TOPLEFT", pad, -y)
-		y = y + dh + 6
-		f.driveSeg:ClearAllPoints()
-		f.driveSeg:SetPoint("TOPLEFT", f, "TOPLEFT", pad, -y)
-		y = y + segH(f.driveSeg) + 12
-	end
-	T.GrowPill(f.done)
-	f.done:ClearAllPoints()
-	f.done:SetPoint("TOPRIGHT", f, "TOPRIGHT", -pad, -y)
-	y = y + 28 + 14
-	f:SetSize(w, y)
-	f.card:SetSize(w, y)
-	f.cardH = y
-	return y
-end
-
 local function hideSize(done)
-	local f = ui.sizeCard
 	if done and type(W.db) == "table" then W.db.sizeAsked = true end
-	if not f then return end
-	f.token = nil
-	if f:IsShown() then f:Hide() end
 	ui.sizeUp = false
-end
-
-local function buildSize()
-	local w, pad = SIZE.w, SIZE.pad
-	local f = CreateFrame("Frame", "WuberSizeCard", UIParent)
-	f:SetSize(w, 200)
-	f:SetFrameStrata("DIALOG")
-	f:SetClampedToScreen(true)
-	takesMouse(f)
-	f.card = T.Card(f, w, 200, { colour = "card", radius = 14, border = "accent", solid = true })
-	f.card:SetAllPoints(f)
-	f.title = T.Para(f.card, "body", "white", w - pad * 2 - 34, "bold") -- drawn by a T.Para line (wraps; the card grows)
-	f.line = T.Para(f.card, "sub", "muted", w - pad * 2) -- drawn by a T.Para line (wraps; the card grows)
-	f.driveLine = T.Para(f.card, "sub", "white", w - pad * 2, "medium") -- drawn by a T.Para line (wraps; the card grows)
-	for _, fs in ipairs({ f.title, f.line, f.driveLine }) do Try(fs, "SetJustifyH", "LEFT") end -- (one edge for all the words)
-	f.x = T.RoundButton(f.card, "close", 24, "card")
-	f.x:SetPoint("TOPRIGHT", f, "TOPRIGHT", -8, -8)
-	safeScript(f.x, "OnClick", function() hideSize(true) end)
-	T.Tip(f.x, W.L["Close"], W.L["Keeps the size you have now. You can change it any time in Settings, This window."])
-	f.seg = sizeSeg(f.card, sizeChoices(), UI.SizeChoice and UI.SizeChoice() or "fit", function(v)
-		f.picked = true
-		if UI.SetSize then UI.SetSize(v) end
-		placeSize(f)
-	end, w - pad * 2)
-	f.driveSeg = sizeSeg(f.card, driveChoices(), UI.DriveSizeChoice and UI.DriveSizeChoice() or "medium", function(v)
-		f.picked = true
-		if UI.SetDriveSize then UI.SetDriveSize(v) end
-	end, w - pad * 2)
-	f.done = T.Pill(f.card, W.L["Done"], "primary", 96, 28)
-	safeScript(f.done, "OnClick", function() hideSize(true) end)
-	T.Tip(f.done, W.L["Done"], W.L["Keeps this size. You can change it any time in Settings, This window."])
-	f:Hide()
-	return f
+	if ui.sizeCard then if done then ui.sizeCard:Close() else ui.sizeCard:Hide() end end
 end
 
 local maybeSizeAgain
-local function sizeLater()
+local function sizeLater(secs)
 	if ui.sizeRetry then return end
 	ui.sizeRetry = true
-	W.After(SIZE.look, function()
+	W.After(secs or 1, function()
 		ui.sizeRetry = false
 		maybeSizeAgain()
 	end)
 end
+
+-- another card that came by itself: What's new, a tip, an offer (one card at a time)
+local function otherUp() return type(UI.OtherCardUp) == "function" and UI.OtherCardUp("WuberSizeCard") or nil end
+
+local SIZE = {
+	why = function()
+		if not (ui.win and ui.win:IsShown()) then return "shut" end
+		return (W.db.coach ~= true or ui.coaching or ui.splashing or otherUp()) and "other" or nil
+	end,
+	aside = function(why)
+		-- the window was closed: a pick made is kept for good. No place beside the window after a pick (it is larger now): the same.
+		local done = Mod.Kept.size.picked and (why == "shut" or why == "window")
+		hideSize(done)
+		if not done and why ~= "shut" then sizeLater(why == "window" and 5 or 1) end
+	end,
+}
 
 -- the card when it is due and the window is open; held back (a look again each second while the window is open) by the
 -- first-open guide, the splash, a ride and the common rules
@@ -659,42 +828,25 @@ local function maybeSize()
 	if ui.sizeUp or type(W.db) ~= "table" or W.db.sizeAsked == true then return end
 	local win = ui.win
 	if not (win and win:IsShown()) then return end
-	-- (and never beside another card that came by itself: the What's new card, a tip, an offer; one card at a time)
-	local other = type(UI.OtherCardUp) == "function" and UI.OtherCardUp("WuberSizeCard") or nil
-	if ui.splashing or ui.coaching or other or rideActive() or ui.screen == "thanks" or not UI.MayOpen("size") then return sizeLater() end
-	local f = ui.sizeCard or buildSize()
-	ui.sizeCard = f
-	f.picked = false
-	if f.seg.SetValue and UI.SizeChoice then f.seg:SetValue(UI.SizeChoice()) end
-	if f.driveSeg.SetValue and UI.DriveSizeChoice then f.driveSeg:SetValue(UI.DriveSizeChoice()) end
-	layoutSize(f)
-	placeSize(f)
-	f:Show()
+	if Mod.Busy() or SIZE.why() or not UI.MayOpen("size") then return sizeLater() end
+	Mod.Kept.size.picked = false
+	ui.sizeCard = paint("size")
+	if not Mod.Bring(ui.sizeCard, SIZE) then return sizeLater(5) end
 	ui.sizeUp = true
-	local token = {}
-	f.token = token
-	-- once a second: the window closed (a pick made: done for good), a ride started or a fight: away for now; else kept beside
-	-- the window (it moves, unfolds, changes size)
-	local function watch()
-		if f.token ~= token or not f:IsShown() then return end
-		if not (ui.win and ui.win:IsShown()) then
-			hideSize(f.picked)
-			return
-		end
-		-- (a ride, a fight, the first-open guide or another card that came by itself: it steps aside and comes back later)
-		local other = type(UI.OtherCardUp) == "function" and UI.OtherCardUp("WuberSizeCard") or nil
-		if rideActive() or ui.screen == "thanks" or KitMod.inCombat() or ui.coaching or other then
-			hideSize(false)
-			return sizeLater()
-		end
-		if not W.Plain(Try(f, "IsMouseOver")) then placeSize(f) end
-		W.After(SIZE.look, watch)
-	end
-	W.After(SIZE.look, watch)
 	return true
 end
 UI.MaybeSize = maybeSize
 maybeSizeAgain = function() UI.MaybeSize() end
+
+function sizeMoved()
+	local c = ui.sizeCard
+	if not (c and c.open) then return end
+	c.wide = Mod.Width()
+	paint("size")
+	Mod.Moved(c)
+	local on = Mod.StandsOn(c)
+	if on then SIZE.aside("window") end
+end
 
 -- UI.SizeCard() -> the card (nil until it was first shown); UI.EndSize() ends it for good, as Done does
 function UI.SizeCard() return ui.sizeCard end
@@ -703,30 +855,15 @@ function UI.EndSize() hideSize(true) end
 W.Listen("PAGE", function()
 	if ui.win and ui.win:IsShown() then UI.MaybeSize() end
 end)
-W.Listen("MAYOPEN_CLOSED", function()
-	if not ui.sizeUp then return end
-	hideSize(false)
-	sizeLater()
-end)
--- the card beside the window again, now (not while the mouse is on it: a click must land)
-local function sizeBeside()
-	local f = ui.sizeCard
-	if ui.sizeUp and f and not W.Plain(Try(f, "IsMouseOver")) then W.Safe("size card", function() placeSize(f) end) end
-end
+W.Listen("MAYOPEN_CLOSED", function() if ui.sizeUp then SIZE.aside("combat") end end)
 -- the window opening (the PAGE event fires only when the page changes): a look a moment later
 local function hookWindow()
 	local win = ui.win
 	if ui.sizeHooked or not (win and type(win.HookScript) == "function") then return end
 	ui.sizeHooked = true
 	pcall(win.HookScript, win, "OnShow", function() W.After(0.5, function() W.Safe("size card", UI.MaybeSize) end) end)
-	-- the window widening or folding (a wide page slides in beside the handset): the card steps beside it at once, not at
-	-- the next look a second later (until then it lay over the new pane's header, which took no click or drag under it)
-	pcall(win.HookScript, win, "OnSizeChanged", sizeBeside)
+	pcall(win.HookScript, win, "OnHide", function() if ui.sizeUp and not win:IsShown() then W.Safe("size card", SIZE.aside, "shut") end end)
 end
--- and the window dropped after a drag: beside its new place at once (dragged towards the card, it lay under it)
-W.Listen("WINDOW_DRAG", function(on)
-	if not on then sizeBeside() end
-end)
 W.OnLogin(function()
 	W.After(0, hookWindow)
 	W.After(3, function()

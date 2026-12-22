@@ -436,6 +436,12 @@ test("d4 c: the layout sweep has the two scenes: the ride with the tabs hidden, 
 	ok(named, "a part's tour.lua names the file")
 end)
 
+-- (3.0.0) the cards of the first days stand beside the window: over no part of it, whole on the screen
+local function besideWindow(H, r, card)
+	local a, b, s = H.rect(card), H.rect(r.env.WuberFrame), H.rect(r.env.UIParent)
+	return (a.l >= b.l + b.w - 0.5 or a.l + a.w <= b.l + 0.5) and a.l >= s.l - 0.5 and a.l + a.w <= s.l + s.w + 0.5 and a.b >= s.b - 0.5 and a.b + a.h <= s.b + s.h + 0.5
+end
+
 test("d4 c e3b-09: sheets and cards rest on the phone's foot when the tab bar is hidden, and on the tab bar when visible", function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR, { screenW = 1024, screenH = 768 })
@@ -456,10 +462,10 @@ test("d4 c e3b-09: sheets and cards rest on the phone's foot when the tab bar is
 	local wb = win:GetBottom()
 	local tabH = UI.TABBAR_H or 56
 
-	-- 1. Tabs visible (Home): Coach, Tips, Moments, Bug all rest on the tab bar
+	-- 1. Tabs visible (Home): Moments, Bug rest on the tab bar; (3.0.0) the guide and the tip stand beside the window
 	ok(not UI.TabsHidden(), "Home: tabs are visible")
 	ok(ui.coach and H.visible(ui.coach), "Coach bubble is shown on Home")
-	ok(near(ui.coach:GetBottom(), wb + tabH + 8), "Coach rests 8 above the tab bar when tabs are visible")
+	ok(besideWindow(H, r, ui.coach), "the guide stands beside the window")
 	UI.EndCoach()
 	w:advance(1)
 
@@ -467,7 +473,7 @@ test("d4 c e3b-09: sheets and cards rest on the phone's foot when the tab bar is
 	w:advance(1)
 	local tipCard = r.env.WuberTipCard
 	ok(tipCard and H.visible(tipCard), "Tips card is visible on Home")
-	ok(near(tipCard:GetBottom(), wb + tabH), "Tips rests on the tab bar when tabs are visible")
+	ok(besideWindow(H, r, tipCard), "the tip stands beside the window")
 
 	local rc = UI.RaincheckOffer()
 	w:advance(1)
@@ -482,17 +488,17 @@ test("d4 c e3b-09: sheets and cards rest on the phone's foot when the tab bar is
 	UI.Bug.Close()
 	w:advance(1)
 
-	-- Tips re-anchors when switching between Home (tabs visible) and live ride (tabs hidden)
+	-- the tip does not move when switching between Home (tabs visible) and live ride (tabs hidden)
 	ok(Tips.ShowNow(), "Tips opens again on Home")
 	w:advance(1)
 	ok(H.visible(tipCard), "Tips card visible on Home")
-	ok(near(tipCard:GetBottom(), wb + tabH), "Tips rests on tab bar before ride")
+	ok(besideWindow(H, r, tipCard), "beside the window before the ride")
 	r.W.ride = { id = "d4c", driver = "Bea Jones", driverKey = "bea jones", dest = "Undercity", price = 5000, state = "accepted",
 		at = r.env.GetTime(), service = "Bea's Rides" }
 	UI.RefreshNow()
 	ok(UI.TabsHidden(), "on live ride page: tabs hidden")
 	ok(H.visible(tipCard), "Tips card still visible")
-	ok(near(tipCard:GetBottom(), wb), "Tips re-anchors to phone foot when tabs hide")
+	ok(besideWindow(H, r, tipCard), "and beside the window when the tabs hide")
 	-- the page slides in; the player presses the arrow once it has landed (the tip closes by itself within a moment of the live ride showing, before the arrow lands)
 	local back = ui.screens.found.back
 	for _ = 1, 40 do
@@ -542,14 +548,14 @@ test("d4 c e3b-09: sheets and cards rest on the phone's foot when the tab bar is
 	rc:Close(true)
 	w:advance(1)
 
-	-- Coach while tabs are hidden (point tip 5 at the top-right close button so the bubble sits at the bottom)
+	-- Coach while tabs are hidden (point tip 5 at the top-right close button a target that shows on every page)
 	local origTarget = UI.COACH[5].target
 	UI.COACH[5].target = function() return ui.close end
 	ui.coaching = true
 	UI.CoachStep(5)
 	UI.COACH[5].target = origTarget
 	ok(ui.coach and ui.coach:IsShown(), "Coach bubble shown")
-	ok(near(ui.coach:GetBottom(), wb + 8), "Coach rests 8 above phone foot when tabs are hidden")
+	ok(besideWindow(H, r, ui.coach), "the guide stands beside the window when tabs are hidden")
 
 	eq(#w.errors, 0, "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
 	T.clean(w)

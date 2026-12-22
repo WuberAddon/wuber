@@ -60,6 +60,9 @@ end
 
 local function scan(c, extra)
 	local out, seen = {}, walking(c)
+	-- (3.0.0) What's new has a portal for its picture (W.FX.Portal): its light is that picture's own, 58 wide
+	local news = c.env.WuberNewsCard
+	if news and news.pic then seen[news.pic] = true end
 	found(c.env.WuberFrame, out, seen, "")
 	for _, f in ipairs(extra or {}) do found(f, out, seen, "") end
 	return out

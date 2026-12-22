@@ -31,7 +31,7 @@ test("buttons b17 WhatsNew: Read more expands card and Got it closes and marks s
 	c:clickOn(card.got)
 	w:advance(0.3)
 	eq(card.expanded, true, "clicking Read more expanded the card")
-	ok(isVisible(card.text), "notes text is visible after expanding")
+	ok(isVisible(card.rows[1]) and isVisible(card.head), "notes text is visible after expanding")
 	ok(not isVisible(card.linkSlot), "Not now link is hidden after expanding")
 
 	c:clickOn(card.got)

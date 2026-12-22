@@ -75,7 +75,7 @@ for _, theme in ipairs(THEMES) do
 			end
 			ok(shown > 0, "some Wuber strings are shown")
 			-- (2.8.0, by design) no "Not now" on either card: the cross closes it (tests/v24/f3_j_whatsnew_test.lua)
-			ok(not H.visible(card.notNow), "no Not now link (the cross closes the card)")
+			ok(not (card.notNow and H.visible(card.notNow)), "no Not now link (the cross closes the card)")
 			c:clickOn(card.got)
 			w:advance(1)
 			readable(card.got.label, "the open card's main button", fillColour(card.got))

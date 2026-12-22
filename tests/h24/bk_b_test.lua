@@ -3,8 +3,12 @@ local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
 local function near(a, b) return math.abs(a - b) <= 0.6 end
--- a screen distance of n window units (the window may be scaled)
-local function wu(win, n) return n * H.rect(win).w / win:GetWidth() end
+-- (3.0.0) the cards of the first days stand beside the window: over no part of it, whole on the screen
+local function besideWindow(H, r, card)
+	local a, b, s = H.rect(card), H.rect(r.env.WuberFrame), H.rect(r.env.UIParent)
+	return (a.l >= b.l + b.w - 0.5 or a.l + a.w <= b.l + 0.5) and a.l >= s.l - 0.5 and a.l + a.w <= s.l + s.w + 0.5 and a.b >= s.b - 0.5 and a.b + a.h <= s.b + s.h + 0.5
+end
+
 
 local function open(coachDone)
 	local w = T.newWorld()
@@ -62,42 +66,41 @@ test("h24 bk-b1: a ride hiding and restoring the tab bar tells every listener on
 	T.clean(w)
 end)
 
--- guard: break-it, Window.lua:431 TabBottom always the bar's height / always 0; Tips.lua:235 the anchor not from TabBottom;
--- Tips.lua:297 the OnBarSync listener dropped
--- guard: break-it (the break this test catches is named in the guard comment above)
-test("h24 bk-b2: the tip card follows the tab bar's foot when the bar goes and comes back", function()
+-- (3.0.0) the tip card stands beside the window: the bar's coming and going does not move it
+test("h24 bk-b2: the tip card stands where it stands when the bar goes and comes back", function()
 	local w, r, ui, UI = open(true)
 	local Tips = r.W.Mod("UI.Tips")
 	ok(Tips.ShowNow(), "the tip card shows")
 	w:advance(1)
 	local card = Tips.Card()
-	local win = ui.win
-	local function gap() return H.rect(card).b - H.rect(win).b end
-	ok(near(gap(), wu(win, UI.TABBAR_H)), "the card rests on the bar: gap " .. gap())
-	ui.barHidden = true
-	UI.NotifyBarSync(true)
-	ok(near(gap(), 0), "bar away: the card rests on the phone's foot: gap " .. gap())
-	ui.barHidden = false
-	UI.NotifyBarSync(false)
-	ok(near(gap(), wu(win, UI.TABBAR_H)), "bar back: the card is back on the bar: gap " .. gap())
+	ok(besideWindow(H, r, card), "the card stands beside the window")
+	local l, b = H.rect(card).l, H.rect(card).b
+	for _, hidden in ipairs({ true, false }) do
+		ui.barHidden = hidden
+		UI.NotifyBarSync(hidden)
+		w:advance(1.5)
+		ok(H.visible(card), "still up, bar hidden: " .. tostring(hidden))
+		ok(near(H.rect(card).l, l) and near(H.rect(card).b, b), "and where it was")
+	end
 	T.clean(w)
 end)
 
 -- guard: break-it, Coach.lua:195 the bubble anchored at the bar's height not TabBottom; Coach.lua:153-158 the OnBarSync hook dropped
 -- or its coaching test dropped, or it restarting at tip 1 instead of the tip it was on
 -- guard: break-it (the break this test catches is named in the guard comment above)
-test("h24 bk-b3: the coach mark follows the tab bar's foot, stays on its tip, and stays quiet when no guide runs", function()
+test("h24 bk-b3: the coach mark stands beside the window, stays on its tip, and stays quiet when no guide runs", function()
 	local w, r, ui, UI = open(false)
 	ok(ui.coaching and ui.coach and ui.coach:IsShown(), "the guide is up")
 	local b, win = ui.coach, ui.win
 	local function gap() return H.rect(b).b - H.rect(win).b end
-	ok(near(gap(), wu(win, UI.TABBAR_H + 8)), "tip 1 rests 8 above the bar: gap " .. gap())
+	ok(besideWindow(H, r, b), "tip 1 stands beside the window")
+	local was = gap()
 	ui.barHidden = true
 	UI.NotifyBarSync(true)
-	ok(near(gap(), wu(win, 8)), "bar away: the mark rests 8 above the phone's foot: gap " .. gap())
+	ok(near(gap(), was), "bar away: the mark stays where it is: gap " .. gap())
 	ui.barHidden = false
 	UI.NotifyBarSync(false)
-	ok(near(gap(), wu(win, UI.TABBAR_H + 8)), "bar back: the mark is back above the bar: gap " .. gap())
+	ok(near(gap(), was), "bar back: the same: gap " .. gap())
 	-- it stays on its own tip
 	UI.CoachStep(2)
 	eq(ui.coachStep, 2, "on tip 2")

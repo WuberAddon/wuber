@@ -12,9 +12,15 @@ local function coveringTextures(r)
 			local rc, p = H.rect(o), o:GetParent()
 			if rc and p and cx >= rc.l and cx <= rc.l + rc.w and cy >= rc.b and cy <= rc.b + rc.h then
 				local mine, q = false, p
-				while q do if q == c then mine = true end q = q.GetParent and q:GetParent() end
+				while q do
+					if q == c then mine = true end
+					-- (3.0.0: the card stands beside the window, where the map's tiles end that their frame clips)
+					local qr = q.DoesClipChildren and q:DoesClipChildren() and H.rect(q)
+					if qr and not (cx >= qr.l and cx <= qr.l + qr.w and cy >= qr.b and cy <= qr.b + qr.h) then mine = true end
+					q = q.GetParent and q:GetParent()
+				end
 				if not mine and p:GetFrameStrata() == c:GetFrameStrata() and p:GetFrameLevel() > c:GetFrameLevel() and o:GetEffectiveAlpha() > 0.9 then
-					out[#out + 1] = (o:GetTextureFilePath() or "?"):gsub(".*\\", "") .. "@level" .. p:GetFrameLevel()
+					out[#out + 1] = tostring(o:GetTextureFilePath() or "?"):gsub(".*\\", "") .. "@level" .. p:GetFrameLevel()
 				end
 			end
 		end

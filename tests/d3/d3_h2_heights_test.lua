@@ -39,20 +39,23 @@ test("d3 h2: the dial's second verdict line adds the drawn size plus the line sp
 end))
 
 test("d3 h2: the Tips card grows by one line of text for each extra line (1, 2 and 3+ lines)", function()
-	local w, r = world()
-	local Th = r.W.Theme
-	local TM = r.W.Mod("UI.Tips")
-	local c = TM.Card()
 	local words = "Wuber only says what to type and the trade needs your own steps. "
 	local first
 	for rep = 1, 4 do
-		c.text:SetText(string.rep(words, rep * 2))
-		local _, ht = TM.Layout(c)
-		local n = Th.ParaLines(c.text:GetText(), "sub", "regular", r.W.Mod("UI.Kit").WIN_W - 32)
-		first = first or { n = n, h = ht }
-		eq(ht - first.h, (n - first.n) * (Th.DrawnSize("sub") + Th.Spacing("sub")), "each extra line adds a line of sub plus its spacing (" .. n .. " lines)")
+		local w, r = world()
+		local Th, TM = r.W.Theme, r.W.Mod("UI.Tips")
+		local tip = { id = "h2", icon = "star", text = string.rep(words, rep * 2) }
+		r.W.Mod("UI.TipTexts").list = { tip }
+		TM.Kept.tip, TM.Kept.place, TM.Kept.of = tip, 1, 1
+		local wide, ht = TM.Layout()
+		local c = TM.Card()
+		local n = Th.ParaLines(c.line:GetText(), "body", "medium", c.line:GetWidth())
+		first = first or { n = n, h = ht, wide = wide }
+		eq(wide, first.wide, "the same width")
+		ok(rep == 1 or n > first.n, "control: more lines")
+		ok(math.abs(ht - first.h - (n - first.n) * (Th.DrawnSize("body") + Th.Spacing("body"))) < 1.01, "each extra line adds a line of body plus its spacing (" .. n .. " lines): " .. ht)
+		T.clean(w)
 	end
-	T.clean(w)
 end)
 
 test("d3 h2: done: the headline starts clear of the portal over it, and its row holds its lines", function()

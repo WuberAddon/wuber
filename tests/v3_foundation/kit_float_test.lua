@@ -35,7 +35,7 @@ end
 local function rider(opts)
 	local w = T.newWorld()
 	opts = opts or {}
-	opts.saved = { Wuber = { coach = true } }
+	opts.saved = { Wuber = { coach = true, sizeAsked = true, tipsOn = false } }
 	local c = T.rider(w, T.TESTCHAR, opts)
 	w:advance(15)
 	if c.env.WuberNewsCard then c.env.WuberNewsCard:Hide() end
@@ -235,7 +235,7 @@ local function asking(opts)
 	local d = T.driver(w, "Mia Runner", { spot = "Ratchet", netOnly = true })
 	T.goOnline(d, { price = 5000 })
 	opts = opts or {}
-	opts.saved = { Wuber = { coach = true, scale = 1 } }
+	opts.saved = { Wuber = { coach = true, scale = 1, sizeAsked = true } }
 	local c = T.rider(w, T.TESTCHAR, opts)
 	T.settle(w)
 	w:advance(15)
