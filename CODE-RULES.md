@@ -40,6 +40,10 @@ Wuber is a WoW Forever (Interface 16001, Lua 5.1) addon: a Warlock summon called
 - **Public names never change.** `W.*`, `UI.*`, `DR.*`, `D.*`, `T.*`, `FX.*`, `W.Map.*`, `WuberAPI.*` keep name and behaviour, even if you move the code. Tests replace many of them at run time: a call made through a table must stay a call through that table (and one through a local stays local).
 - A module has no hard line cap (check.lua only warns, over 1,500 and over 2,000 lines). Split by job, when there is a natural seam, not by size.
 
+## Add a new feature
+
+One folder, `Wuber/Features/<Name>/`, that declares itself once: `docs/FEATURES.md`. The steps below are for a part of Wuber itself.
+
 ## Add a new module
 
 1. Create `Wuber/<Folder>/<Name>.lua` starting with the header block (copy one: Module, Purpose, API, Internals, Uses, Later, Events, Standalone, Test, From), then `local _, W = ...` and `local Mod = W.Module("<Folder.Name>", { ...deps })`. The module name is the path with dots.

@@ -1,0 +1,1 @@
+-- (the made-up feature has a test file, as every feature must)

@@ -14,6 +14,9 @@
 *.blp binary
 *.zip binary
 
+# A feature's tests live in its own folder (docs/FEATURES.md): git archive, and so the release zip, leaves them out.
+Wuber/Features/*/tests export-ignore
+
 # Merge drivers for generated files (tools/merge-drivers/README.md). git uses them only after the one-time
 # python tools/merge-drivers/setup.py in the clone; tools/premerge.py <PR> does that and merges the base in with them.
 tests/fixtures/test-times.txt merge=wuber-test-times

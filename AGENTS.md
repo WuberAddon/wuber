@@ -28,7 +28,7 @@ The full list is in `CODE-RULES.md`. The ones every session needs:
 - **Founder status is locked** to EU-PvE and the creator list in `Core/Base.lua`. Do not loosen it.
 - **Marketing wording** (price, "free"): see `CODE-RULES.md` "Hard rules".
 - **Public names never change** (`W.*`, `UI.*`, `DR.*`, `D.*`, `T.*`, `FX.*`, `W.Map.*`, `WuberAPI.*`).
-- **New files need a full game restart**; say so in the pull request. A new file in `Wuber/Wuber.toc` also needs: a nil-safe fallback for `/reload` with the old file list, its entry in `W.MissingParts` (`Wuber/UI/Commands.lua`), and a `docs/MODULE-GUIDE.md` entry.
+- **New files need a full game restart**; say so in the pull request. A new file in `Wuber/Wuber.toc` also needs: a nil-safe fallback for `/reload` with the old file list, its entry in `W.MissingParts` (`Wuber/UI/Commands.lua`), and a `docs/MODULE-GUIDE.md` entry. A feature folder gets all three from `lua5.1 tools/features.lua --write`.
 - **Generated files** (`ARCHITECTURE.md`, seed and flight blocks) are regenerated only by the maintainer or lead after the last merge, never on a feature branch.
 
 ## Where things are
@@ -39,6 +39,7 @@ The full list is in `CODE-RULES.md`. The ones every session needs:
 | Full rules for code, modules, commands and git | `CODE-RULES.md` |
 | Roles | `ROLES.md` |
 | Working method (build, test, fix round, release) | `.agents/skills/wow-addon-workflow/SKILL.md` |
+| Adding a feature (one folder, `Wuber/Features/<Name>/`) | `docs/FEATURES.md` |
 | Tests and fake game | `tests/`, `tests/run.lua`, `tests/harness.lua` |
 | Every limit on what Wuber sends to other players (checked by a test) | `docs/POLITE-SENDING.md` |
 | Check tools | `tools/check.lua`, `tools/layout-check.lua`, `tools/quick-check.sh` |

@@ -77,6 +77,8 @@ if split.files then
 	loadfile = function(path, ...)
 		local part = tostring(path):gsub("\\", "/")
 		local rel = part:sub(1, #dir + 1) == dir .. "/" and part:sub(#dir + 2):gsub("%.lua$", "")
+		-- a feature's test lives in its own folder; its part is "features/<Name>/<x>_test" (docs/FEATURES.md)
+		if part:find("/Wuber/Features/[%w_]+/tests/") then rel = part:gsub("^.*/Wuber/Features/([%w_]+)/tests/(.+)%.lua$", "features/%1/%2") end
 		-- only the parts run.lua itself loads are stubbed; whatever a part, the harness or the old peer
 		-- (tests/round1) loads through loadfile is real
 		local from = debug.getinfo(2, "S")
@@ -480,7 +482,7 @@ test("tests/lib/files.lua accounts for every Wuber TOC file", function()
 	end
 	local stray = {}
 	for _, f in ipairs(H.tocFiles("Wuber")) do
-		if not owner[f] and not added[f] then stray[#stray + 1] = f end
+		if not owner[f] and not added[f] and not f:find("^Features/") then stray[#stray + 1] = f end -- (tools/features.lua knows its own)
 	end
 	eq(#stray, 0, "TOC files tests/lib/files.lua does not know: " .. list(stray))
 	ok(F.has("Net") and F.has("UI") and F.has("Drive_Log"), "F.has")
@@ -2349,7 +2351,7 @@ for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_
 	"drive/danger_test", "drive/danger_words_test", "drive/reach_test", "net/rider_ask_test", "drive/plan_test", "drive/summon_callout_test", "drive/summon_marker_test", "drive/last_ride_order_test", "drive/kitchen_test", "drive/cut_test", "drive/raincheck_test", "drive/earnings_try_test", "drive/book_test", "drive/raid_test", "drive/queue_test", "drive/oops_hold_test", "drive/portal_parser_957_test", "drive/pi_ideas_282_test", "drive/sweep_asks_282_test", "drive/fix337_tp_as_summon_test", "drive/public_mine_test", "drive/short_summon_reply_test", "drive/reload_trade_test", "drive/underpaid_setting_test",
 	"drive/whisper_wuber_only_test", -- 2.8.2: who gets the busy and the pay-by-mail whisper
 	"drive/reset_earnings_test", -- 2.9.2: Reset my earnings
-	"ui/driver/demand_test", "ui/driver/reach_row_test", "ui/driver/customers_test", "ui/driver/draw_test", "ui/driver/build_test", "ui/driver/rows_test", "ui/driver/sheets_test", "ui/accessibility_esc_test", "ui/accessibility_enter_test", "ui/driver/raid_test", "ui/driver/mini_test", "ui/driver/mini_main_button_test", "ui/driver/earnings_test", "fx/gold_test", "fx/emblem_test", "fx/badge_test", "fx/phone_emblems_test", "fx/flat_effects_test", "fx/portal_pin_spin_test", "fx/arcane_test", "fx/arcane_pack_test", "fx/arcane_final_test", "fx/arcane_wired_test", "fx/arcane_driver_test", "fx/emblem_rank_card_only_test", "fx/arcane_ride_layout_test", "fx/hearthstone_tip_test", "fx/after_dark_test", "fx/beam_up_test", "fx/fx_easy_off_test", "fx/glow_up_test", "fx/baller_stack_test", "fx/xmas_hat_test", "fx/custom_plates_test", "ui/openmap_card_test", "ui/bagmarks_test", "fx/living_fx_test", "fx/living_readability_test", "fx/living_still_test", "fx/living_crossfade_test", "fx/living_layers_test", "fx/living_glass_stack_test",
+	"ui/driver/demand_test", "ui/driver/reach_row_test", "ui/driver/customers_test", "ui/driver/draw_test", "ui/driver/build_test", "ui/driver/rows_test", "ui/driver/sheets_test", "ui/accessibility_esc_test", "ui/accessibility_enter_test", "ui/driver/raid_test", "ui/driver/mini_test", "ui/driver/mini_main_button_test", "ui/driver/earnings_test", "fx/gold_test", "fx/emblem_test", "fx/badge_test", "fx/phone_emblems_test", "fx/flat_effects_test", "fx/portal_pin_spin_test", "fx/arcane_test", "fx/arcane_pack_test", "fx/arcane_final_test", "fx/arcane_wired_test", "fx/arcane_driver_test", "fx/emblem_rank_card_only_test", "fx/arcane_ride_layout_test", "fx/hearthstone_tip_test", "fx/after_dark_test", "fx/beam_up_test", "fx/fx_easy_off_test", "fx/glow_up_test", "fx/baller_stack_test", "fx/xmas_hat_test", "fx/custom_plates_test", "ui/openmap_card_test", "fx/living_fx_test", "fx/living_readability_test", "fx/living_still_test", "fx/living_crossfade_test", "fx/living_layers_test", "fx/living_glass_stack_test",
 	"theme/tokens_test", "theme/living_themes_test", "theme/living_default_test", "theme/living_logo_test", "theme/living_phone_shape_test", "theme/living_contrast_test", "theme/widgets_test", "theme/noglow_test", "theme/segmented_test", "harness_draw", "theme/forms_test", "theme/fit_test", "theme/flow_test", "ui/lists_test", "drive/button_test",
 	"drive/button_seen_test", "ui/tiny_window_test", "drive/blocked_toast_test", "drive/scroll_hop_test", "drive/leads_test", "drive/lead_ping_race_test", "ui/chatclear_test", "ui/client_calls_270_test", "fakegame/fake_shapes_270_test", "fakegame/fake_taxi_270_test", "ui/crewoffer_clear_test", "run1_h_removal",
 	"scenes/scenes_test",
@@ -2506,6 +2508,10 @@ do
 		for _, path in ipairs(H.listFiles(dir .. "/" .. folder, "lua")) do
 			if path:match("_test%.lua$") then assert(loadfile(path))(T) end
 		end
+	end
+	-- and every test in a feature's own folder, Wuber/Features/<Name>/tests/*_test.lua
+	for _, t in ipairs(assert(loadfile(dir .. "/../tools/features.lua"))("--lib").tests(dir .. "/..")) do
+		assert(loadfile(dir .. "/../" .. t.path))(T)
 	end
 end
 

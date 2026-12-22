@@ -15,7 +15,7 @@
 -- A Wuber/ module file is covered by: the part named on its header "Test:" line; the part named
 -- <module>_test; every part that names the module in quotes ("UI.Fold": W.Mod, the contract) or its
 -- path (UI/Fold.lua); and "run" when run.lua itself does. Wuber.toc, .xml, Media: round2 + core/registry_test.
--- A changed test part runs itself; run.lua, tests/lib, harness, fakes, fixtures: the full suite (exit 3).
+-- A feature's file (Wuber/Features/<Name>/): every test in that folder. A changed test part runs itself; run.lua, tests/lib, harness, fakes, fixtures: the full suite (exit 3).
 -- Tests are not always run in the part their module names: a wide module (Core.Base) matches
 -- many parts, it is just slower. "Not covered" means nothing names it: run "tests/run.lua <word>" by hand.
 -- Lua 5.1; no dependency but io.popen for --run.
@@ -50,13 +50,23 @@ local function addPart(p)
 	end
 end
 for w in runText:gmatch('"([%w_/%.]+)"') do addPart(w) end
+-- a feature's tests live in its own folder: part "features/<Name>/<x>_test" (docs/FEATURES.md)
+local partOfPath, partsOfFeature = {}, {}
+local FE = loadfile(root .. "/tools/features.lua")
+for _, t in ipairs(FE and FE("--lib").tests(root) or {}) do
+	parts[t.part] = slurp(root .. "/" .. t.path) or ""
+	order[#order + 1] = t.part
+	partOfPath[t.path] = t.part
+	partsOfFeature[t.folder] = partsOfFeature[t.folder] or {}
+	table.insert(partsOfFeature[t.folder], t.part)
+end
 table.sort(order)
 parts.run = runText
 
 local function norm(f)
 	f = f:gsub("\\", "/")
 	local rel = f:match("[Ww]uber/(.*)$")
-	if f:match("^tests/") or f:match("/tests/") then return f:match("tests/.*$") end
+	if not f:match("Wuber/Features/") and (f:match("^tests/") or f:match("/tests/")) then return f:match("tests/.*$") end
 	if f:match("^tools/") or f:match("/tools/") then return f:match("tools/.*$") end
 	return rel and ("Wuber/" .. rel) or f
 end
@@ -117,7 +127,8 @@ end
 for _, raw in ipairs(files) do
 	local f = norm(raw)
 	local n0 = #chosen + #why
-	if f:match("^tests/") then
+	if partOfPath[f] then pick(partOfPath[f], f, "the test itself")
+	elseif f:match("^tests/") then
 		local p = f:gsub("^tests/", ""):gsub("%.lua$", "")
 		if p == "run" or p:match("^lib/") or p:match("^harness") or p:match("^fixtures/") or p:match("^transcripts/") then
 			full = true say("  " .. f .. ": the test machinery changed: full suite")
@@ -132,6 +143,7 @@ for _, raw in ipairs(files) do
 			direct = direct:gsub("%.lua$", "")
 			if parts[direct] then pick(direct, f, "Test: line") else say("  " .. f .. ": its Test: line names " .. direct .. ", which run.lua does not load") end
 		end
+		for _, p in ipairs(partsOfFeature[f:match("^Wuber/Features/([^/]+)/") or ""] or {}) do pick(p, f, "its feature's test") end
 		local last = mod:match("([^%.]+)$"):lower()
 		local pathTail = path:match("([^/]+/[^/]+)$") or path
 		for _, p in ipairs(order) do

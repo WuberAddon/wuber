@@ -1,7 +1,6 @@
 # Globals Wuber's files read and write (tools/check.lua check 3). Made with
 # `lua5.1 tools/check.lua --write-globals`; adding a name is a reviewed change.
 read AcceptGroup
-read Baganator
 read C_AddOns
 read C_CVar
 read C_ChatInfo

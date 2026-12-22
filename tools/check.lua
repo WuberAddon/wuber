@@ -25,6 +25,8 @@
 --  6 modules   a new module file has exactly one W.Module("<its path with dots>", { deps }); no
 --              two share a name; every dep is a module earlier in the TOC; every W.Mod("x") names
 --              a module in the TOC (only once modules exist; legacy files are skipped)
+--              and the feature folders (Wuber/Features/, docs/FEATURES.md): tools/features.lua --check; a game name only one
+--              feature reads is in its declaration, not in tools/globals-baseline.txt
 --  7 forbidden no file names (outside a comment) what this client forbids to addons, as listed
 --              in tools/forbidden.lua; the lab addon's files too (WUBER_LAB_DIR, else
 --              lab/WuberLab in this repo; the default skipped quietly when it isn't there, a
@@ -61,7 +63,7 @@ local C = {}
 C.LIMITS = { localsWarn = 150, localsFail = 170, upvaluesWarn = 50, upvaluesFail = 60, sizeWarn = 1500, sizeSplit = 2000 }
 
 -- generic load-time calls every module may make
-C.LOAD_OK = { ["W.Module"] = true, ["W.Mod"] = true, ["W.On"] = true, ["W.Listen"] = true, ["W.OnLogin"] = true, ["W.LWords"] = true }
+C.LOAD_OK = { ["W.Module"] = true, ["W.Mod"] = true, ["W.On"] = true, ["W.Listen"] = true, ["W.OnLogin"] = true, ["W.LWords"] = true, ["W.Feature"] = true }
 
 -- load-time calls that reach into another file today (REFACTOR-MAP fact 6), kept as they are:
 -- old file (its code wherever it lives now) -> the call made at its top level
@@ -966,6 +968,7 @@ function C.check(opts)
 	local reads, writes = {}, {}
 	for _, P in ipairs(parsed) do
 		local file, main = P.file, P.proto
+		local own = opts.featureGlobals and opts.featureGlobals[file:match("^Features/[^/]+/") or ""] or {}
 		-- 2 locals and upvalues
 		eachProto(main, function(f)
 			local n = maxLive(f)
@@ -979,7 +982,7 @@ function C.check(opts)
 		-- 3 globals
 		eachProto(main, function(f)
 			walk(f, function(kind, name, line)
-				if kind == "global" and name then
+				if kind == "global" and name and not own[name] then
 					reads[name] = reads[name] or (file .. ":" .. line)
 					if opts.globals and not opts.globals.read[name] then
 						local lost = topLocals[name]
@@ -1197,12 +1200,17 @@ function C.readLegacy(path)
 	return set
 end
 
+function C.features(root) return assert(loadfile(root .. "/tools/features.lua"))("--lib") end
+
 -- everything, as the suite and the command line run it
 function C.run(root, extra)
 	extra = extra or {}
 	local globals = C.readGlobals(root .. "/tools/globals-baseline.txt")
+	local FE = C.features(root)
+	local featureFails, features = FE.check(root)
 	local res = C.check({ root = root, legacy = C.readLegacy(root .. "/tools/check-legacy.txt"),
-		globals = not extra.noGlobals and globals or nil })
+		globals = not extra.noGlobals and globals or nil, featureGlobals = FE.globals(features) })
+	for _, l in ipairs(featureFails) do res.fails[#res.fails + 1] = l end
 	if not globals and not extra.noGlobals then
 		table.insert(res.fails, 1, "FAIL tools/globals-baseline.txt:0 missing (lua5.1 tools/check.lua --write-globals)")
 	end
@@ -1218,7 +1226,8 @@ function C.run(root, extra)
 end
 
 function C.writeGlobals(root)
-	local res = C.check({ root = root, legacy = C.readLegacy(root .. "/tools/check-legacy.txt") })
+	local FE = C.features(root)
+	local res = C.check({ root = root, legacy = C.readLegacy(root .. "/tools/check-legacy.txt"), featureGlobals = FE.globals(FE.scan(root)) })
 	local out = { "# Globals Wuber's files read and write (tools/check.lua check 3). Made with",
 		"# `lua5.1 tools/check.lua --write-globals`; adding a name is a reviewed change." }
 	for _, kind in ipairs({ "read", "write" }) do
