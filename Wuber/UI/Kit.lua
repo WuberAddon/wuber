@@ -3,7 +3,7 @@
 --   ride views (UI.Drivers, UI.Driver, UI.Ride, UI.Prominence), flight-cost lines, UI.HabitLine,
 --   group/network checks.
 -- API: W.UI, UI.DEFAULT_SCALE, UI.PHONE, UI.LIST_PAD, UI.state, UI.Duration, UI.SummonWait, UI.Ordinal, UI.FillSaved,
---   UI.Prominence, UI.Drivers, UI.Driver, UI.Ride, UI.HabitLine, UI.MayOpen
+--   UI.Prominence, UI.Drivers, UI.Driver, UI.Ride, UI.HabitLine, UI.MayOpen, UI.RiderPlaces
 --   MayOpen(what): the one "may I open now?" answer for everything that opens by itself. what: "bird", "inflight",
 --   "tip", "coach", "milestone" or "news". Returns true, or false and the first common rule that says no: "combat",
 --   "cinematic" (a cinematic or movie plays), "login" (the first 2 s after login), "other" (with the name of the
@@ -512,6 +512,43 @@ end
 
 local function inRaid()
 	return type(IsInRaid) == "function" and W.Plain(call(IsInRaid)) == true
+end
+
+---------------------------------------------------------------------------
+-- What the rider is looking at (for ring discovery, Net.RingRider): one answer, so the engine never reads a screen
+---------------------------------------------------------------------------
+
+local places = {}
+
+-- The "Where to?" view as it stands on the page (nil when it is not up). A page that drew its places but whose view or
+-- places can't be found any more (it was rebuilt or renamed) is said out loud: riders would otherwise just find fewer drivers.
+local function whereUp()
+	if ui.filter or ui.homeList or (W.Advanced and W.Advanced()) then return false end
+	local home = type(ui.screens) == "table" and rawget(ui.screens, "home") or nil -- (rawget: asking never builds the page)
+	local view = type(home) == "table" and home.where or nil
+	local drawn = type(ui.whereTiles) == "table"
+	if type(view) ~= "table" or type(view.IsVisible) ~= "function" then
+		if drawn then W.Error("UI.RiderPlaces", "\"Where to?\" showed its places, but its view is not where this looks for it") end
+		return false
+	end
+	if W.Plain(view:IsVisible()) ~= true then return false end
+	if not drawn and W.RINGS_ON == true then W.Error("UI.RiderPlaces", "\"Where to?\" is up, but it never said which places it shows") end
+	return drawn
+end
+
+-- UI.RiderPlaces() -> { picked =, tiles = { { place =, served = } }, open = }: the places the rider is looking at now.
+-- picked: the place her driver list is narrowed to; nil when she looks at every place. A tile chosen on "Where to?" is NOT
+-- picked: all its tiles are looked at together. tiles: up to three places of "Where to?" (served: an open driver she heard
+-- herself goes there within her limit), open: how many such drivers it counted; both nil when "Where to?" is not up.
+-- Never nil and never an error; what is wrong is reported through W.Error. Read only: it is one table, filled again by the
+-- next call, and tiles is the page's own list.
+function UI.RiderPlaces()
+	local f = ui.filter
+	places.picked = type(f) == "table" and S(f.place) or nil
+	local up = whereUp()
+	places.tiles = up and ui.whereTiles or nil
+	places.open = up and (N(ui.whereOpen) or 0) or nil
+	return places
 end
 
 ---------------------------------------------------------------------------
