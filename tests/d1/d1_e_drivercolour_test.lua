@@ -58,11 +58,13 @@ test("d1 e: the queue's states and a returning rider's chip are not gold or ambe
 	ok(D.STATE.arrived ~= "amber", "arrived is not amber")
 	local UI = d.W.Theme or d.W.T or d.W.UI.T
 	local parent = d.env.CreateFrame("Frame", nil, d.env.UIParent)
-	local r = { again = UI.Chip(parent, "", "white") }
+	local r = D.Row(parent, 340)
 	D.RideCount = function() return 2 end
-	D.PaintAgain(r, { name = "Mia Tester" })
-	ok(r.again.colour ~= "gold" and r.again.colour ~= "amber", "the '3rd ride with you' chip is not amber or gold, got " .. tostring(r.again.colour))
-	eq(r.again.colour, "muted", "it is a grey fact")
+	D.PaintRow(r, { name = "Mia Tester", key = "mia tester", state = "joined", source = "whisper", at = 0 }, 10)
+	ok((r.again.label:GetText() or ""):find("3rd ride with you", 1, true), "it says so")
+	local cr, cg, cb = r.again.label:GetTextColor()
+	local qr, qg, qb = UI.RGB("quiet")
+	ok(math.abs(cr - qr) < 0.01 and math.abs(cg - qg) < 0.01 and math.abs(cb - qb) < 0.01, "in the quiet words' colour")
 	T.clean(w)
 end)
 

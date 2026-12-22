@@ -87,7 +87,7 @@ test("look260.queue card: three riders sit in one card, touching, with two divid
 	end
 	eq(lines, 2, "two dividers between three rows")
 	for i, r in ipairs(rows) do
-		ok(not sliceShown(r.bg), "row " .. i .. " draws no card of its own at rest")
+		ok(not (r.bg and sliceShown(r.bg)) and not (r.surface and sliceShown(r.surface.fill)), "row " .. i .. " draws no card of its own at rest") -- (3.0.0: made when it is first needed)
 		ok(r:GetFrameLevel() > card:GetFrameLevel(), "row " .. i .. " lies over the card")
 	end
 	T.clean(w)

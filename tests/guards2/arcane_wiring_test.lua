@@ -110,7 +110,7 @@ end)
 
 -- guards Wuber/UI/Driver/Rows.lua:747, Wuber/UI/Driver/Rows.lua:806, Wuber/UI/Driver/Rows.lua:814,
 -- Wuber/UI/Driver/Rows.lua:835, Wuber/UI/Driver/Rows.lua:847, Wuber/UI/Driver/Rows.lua:867
-test("guards2 b20 fx 3: RowArcane clears on raid rows, uses summon_loop on Light, skips walked/combat/stale landings and hides key after 2.6s", function()
+test("guards2 b20 fx 3: RowArcane clears on raid rows, shows the portal on Light, skips walked/combat/stale landings and hides key after 2.6s", function()
 	local w = T.newWorld()
 	local a = T.driver(w, ANITA, { spot = "Undercity" })
 	w:advance(5)
@@ -122,17 +122,17 @@ test("guards2 b20 fx 3: RowArcane clears on raid rows, uses summon_loop on Light
 	local r = D.Row(parent, 340)
 	r:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
 
-	-- Light mode: summoning row shows summon_loop instead of summon_build
+	-- Light mode: a rider with the summon window has the portal
 	W.db.fx, W.db.reduceMotion = "light", false
 	FX.Refresh()
 	local c1 = { name = BOB, key = key(BOB), state = "waiting", caster = W.myKey, at = 1 }
 	D.PaintRow(r, c1, 10)
-	ok(r.arcCircle and r.arcCircle:IsShown(), "waiting row shows arcCircle")
-	eq(r.arcCircle.name, "summon_loop", "Light mode uses summon_loop without build-up")
+	ok(r.portal and r.portal:IsShown(), "waiting row shows the portal")
+	ok(not r.initial:IsShown(), "in the initial's place")
 
-	-- Reusing row for a raid row hides arcCircle
+	-- Reusing row for a raid row hides the portal
 	D.PaintRaidRow(r, { name = BEA, key = key(BEA), state = "queued", at = 1 }, 10)
-	ok(not r.arcCircle:IsShown(), "PaintRaidRow clears arcCircle")
+	ok(not r.portal:IsShown() and r.initial:IsShown(), "a raider who only asked has their initial")
 
 	-- Full mode landing gates: walked=true does not show portal_key
 	W.db.fx = "full"

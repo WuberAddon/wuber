@@ -110,23 +110,17 @@ test("d4 i whole: the click still reaches the control", function()
 	T.clean(w)
 end)
 
-test("d4 i whole: a driver row with a long name shows it whole on hover", function()
+test("d4 i whole: a driver row shows a long name whole", function()
 	local w, a, W = setup()
 	local D = W.Driver
 	local parent = a.env.CreateFrame("Frame", nil, a.env.UIParent)
 	parent:SetSize(400, 300) parent:SetPoint("CENTER") parent:Show()
-	local r = D.Row(parent, 260)
+	local r = D.Row(parent, 284)
 	r:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
-	D.PaintRow(r, { name = "Averyveryveryverylongridername-Realmofmanyletters", state = "joined", source = "whisper", at = 1000 }, 1000)
+	D.PaintRow(r, { name = "Averylongridername Stonehearthen-Realmofmanyletters", state = "joined", source = "whisper", at = 1000 }, 1000)
 	w:advance(1)
-	ok(r.name:IsTruncated() or W.Theme.CutOneLine(r.name), "setup: the name is cut")
-	local owner = r.name.wuberWhole
-	ok(owner, "the name has its hover")
-	owner:GetScript("OnEnter")(owner)
-	local got = lines(a)
-	local seen = false
-	for _, l in ipairs(got) do if l == r.name:GetText() then seen = true end end
-	ok(seen, "the tip carries the name whole")
+	ok(not r.name:IsTruncated(), "the name stands whole on the row: it takes more lines")
+	ok(r.name:GetTop() <= r:GetTop() + 0.5 and r.name:GetBottom() >= r:GetBottom() - 0.5, "and the row grew for it")
 	T.clean(w)
 end)
 

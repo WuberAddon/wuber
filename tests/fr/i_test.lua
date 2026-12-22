@@ -119,7 +119,7 @@ test("fr i ING-10: the Invite to Wuber pill never lies on the row's Options butt
 					r:SetHeight(base)
 					r:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
 					D.PaintRow(r, { name = "Dan Rider", state = "joined", source = "whisper", at = 1000 }, 1000)
-					if not again then r.again:Hide() D.LayRow(r) end
+					D.LayRow(r, again and wdt or wdt - 1)
 					if r.getapp and r.getapp:IsShown() then
 						local hit, x, y = overlap(r.getapp, r.more)
 						ok(not hit, ("pill over Options at width %d, height %d, scale %s, again %s (%.1f x %.1f)"):format(wdt, base, scale, tostring(again), x, y))

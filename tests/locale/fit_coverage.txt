@@ -204,6 +204,7 @@ drawn	Accept the invite of a seller I whispered
 drawn	Accept the portal when it pops up.
 drawn	Add
 drawn	Add anyway
+drawn	Add rider
 drawn	Add to crew
 drawn	Advanced mode
 drawn	Advanced: one whisper, then they whisper you.
