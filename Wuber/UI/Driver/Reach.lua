@@ -1,6 +1,6 @@
 -- Module: UI.Driver.Reach
--- Purpose: "Can riders see you?": ONE row under the Drive slot while Open (a coloured disc, a body line, a muted
---   caption, a "N more" chip, a chevron) and the check sheet it opens (six checks, a "Fix first" card, Check again, Close).
+-- Purpose: "Can riders see you?": ONE row under the Drive slot while Open (a sign, what riders see, what to
+--   do about it, a "N more" chip) and the check sheet it opens (six checks, a "Fix first" card, Check again, Close).
 --   Riders come first: while anyone is on the page (a rider in the queue, or a card about one) the row is gone and a small still
 --   mark before the words of the "YOU ARE OPEN" header takes its place: same colours, same sheet, its words in the tooltip. The
 --   mark takes no height and no text width, whatever it says, so it never moves a rider. (No header, as while paused: no mark.)
@@ -10,9 +10,9 @@
 --   the driver's own echo on the driver's faction channel within 10 min AND (another Wuber heard on that channel within 5 min OR a rider
 --   asked within 15 min). WuberNet's echoes and voices never count, the driver's own echo alone never counts; unsure is "check".
 --   Net.Channels, Net.ChannelSlots and Net.Base are only read (type-checked, under pcall).
--- API: D.ReachState, D.ReachFacts, D.DrawReach, D.ReachSheetUp, D.ReachReset, D.ReachTicking, D.screens.reach,
---   Mod.Data (views "row" "mark" "sheet"), Mod.FIELDS, Mod.Acts
--- Internals: decide (the pure rule), readFacts, span, ensureRow/paintRow, ensureMark/paintMark, makeSheet/paintSheet, the 5 s ticker
+-- API: UI.Block drive/reach (the row), D.ReachState, D.ReachFacts, D.DrawReach, D.ReachSheetUp, D.ReachReset, D.ReachTicking, D.screens.reach,
+--   Mod.Data (views "row" "mark" "sheet"), Mod.FIELDS, Mod.Acts, Mod.NewRow, Mod.PaintRow
+-- Internals: decide (the pure rule), readFacts, span, paintLine, paintMark, sign, makeSheet/paintSheet, the 5 s ticker
 -- Uses: UI.Driver.State, UI.Driver.Draw
 -- Later: UI.Driver.Console (D.ShowSheet, D.SheetOpen, D.Refresh, D.WrapLines), UI.Driver.Screens (D.screens, UI.drive),
 --   Net.Channels, Net.ChannelSlots, Net.Base (read at run time)
@@ -32,10 +32,6 @@ local DR = W.Drive
 local D = W.Driver
 
 local PROOF = { echo = 600, others = 300, rider = 900, joining = 90, pendingFor = 120 } -- s
-local GREEN = { 0x38 / 255, 0xD9 / 255, 0x96 / 255, 1 }
-local COL = { ok = GREEN, check = "accent", warn = "amber", bad = "red" }
-local LINE_COL = { ok = GREEN, check = "white", warn = "amber", bad = "red" }
-local ROWS = { "listed", "seats", "channel", "echo", "others", "rider" }
 
 local open0, restSeen, ticker -- when Open was first seen; when a rest was first seen; the 5 s ticker
 
@@ -298,415 +294,6 @@ end
 function D.ReachFacts(t) return readFacts(t or now()) end
 
 ---------------------------------------------------------------------------
--- The row under the Drive slot
----------------------------------------------------------------------------
-
--- (calm: the mark in the header never turns)
-local function paintDisc(r, level, calm)
-	local col = COL[level] or COL.check
-	if level == "check" then
-		r.disc:SetVertexColor(T.RGB("line"))
-		r.inner:SetVertexColor(T.RGB("panel"))
-		r.inner:Show()
-	else
-		r.disc:SetVertexColor(T.RGB(col))
-		r.inner:Hide()
-	end
-	setShown(r.tick, level == "ok")
-	setShown(r.bang, level == "warn" or level == "bad")
-	setShown(r.arc, level == "check")
-	-- the arc turns unless effects are off (or Reduce motion: A.Spin itself stands still then)
-	local still = W.FX and type(W.FX.Mode) == "function" and W.FX.Mode() == "off"
-	r.spinning = level == "check" and not still and not calm
-	local sp = r.arc.wuberSpin
-	if r.spinning then A.Spin(r.arc, 1)
-	elseif sp then
-		sp:Stop()
-		pcall(r.arc.SetRotation, r.arc, 0)
-	end
-end
-
-local function ensureRow(v)
-	if v.reach then return v.reach end
-	local c = v.scroll.content
-	local r = CreateFrame("Button", nil, c)
-	r:SetSize(SLOT_W, 48)
-	r.bg = T.Rounded(r, "panel", 12, "BACKGROUND", 0)
-	T.FlatCard(r, r.bg, { surface = "panel", alpha = 0 })
-	r.tint = T.Rounded(r, "panel", 12, "BACKGROUND", 1)
-	r.disc = T.Circle(r, 26, "line", "ARTWORK", 1)
-	r.disc:SetPoint("LEFT", r, "LEFT", 10, 0)
-	r.inner = T.Circle(r, 22, "panel", "ARTWORK", 2)
-	r.inner:SetPoint("CENTER", r.disc, "CENTER", 0, 0)
-	r.tick = T.Icon(r, "check", 16, "ink", "OVERLAY")
-	r.tick:SetPoint("CENTER", r.disc, "CENTER", 0, 0)
-	r.bang = T.Text(r, "body", "ink", "CENTER", "bold")
-	r.bang:SetPoint("CENTER", r.disc, "CENTER", 0, 0)
-	r.bang:SetText("!")
-	r.arc = T.Icon(r, "arc", 14, "accent", "OVERLAY")
-	r.arc:SetPoint("CENTER", r.disc, "CENTER", 0, 0)
-	r.title = T.Text(r, "body", "white", "LEFT", "bold")
-	r.title:SetPoint("TOPLEFT", r, "TOPLEFT", 46, -8)
-	r.cap = T.Text(r, "caption", "muted", "LEFT", "regular")
-	-- (2.9.1) both from their top: a label allowed more lines than it draws (the title 2, the line under it 4) put its
-	-- words in the middle of that room, so a one-line title sat low and the two-line line under it ran up over it
-	-- ("Checking if riders can see you…"). paintRow makes the row as tall as the lines their words take.
-	pcall(r.title.SetJustifyV, r.title, "TOP")
-	pcall(r.cap.SetJustifyV, r.cap, "TOP")
-	r.chev = T.Icon(r, "chevron", 12, "off", "OVERLAY") -- (an icon: the Korean and Chinese fonts have no "›")
-	r.chev:SetPoint("RIGHT", r, "RIGHT", -10, 0)
-	r.more = CreateFrame("Frame", nil, r)
-	r.more.bg = T.Rounded(r.more, "red", 10, "BACKGROUND", 2)
-	r.more.text = T.Text(r.more, "caption", "ink", "CENTER", "bold")
-	r.more.text:SetPoint("CENTER", r.more, "CENTER", 0, 0)
-	r.more:Hide()
-	T.Tip(r, W.L["Can riders see you?"], W.L["Wuber only says yes when it has heard proof."])
-	safeScript(r, "OnClick", function() D.ShowSheet("reach") end)
-	T.Press(r, { fill = r.bg })
-	v.reach = r
-	return r
-end
-
--- the text part of a row's width, and its height from what it drew
-local TEXT_W = SLOT_W - 46 - 34
-
--- (2.9.1) the lines a label's words take at a width, by the kit's own measure (with its margin): words with their
--- space, each Chinese, Japanese or Korean character on its own. The row is made at least that tall, so a line the game
--- wraps where the label's own answer counted one never runs out of the row ("...about 30 / s.").
-local function linesAt(fs, text, room, most)
-	if type(T.FitWidth) ~= "function" or not text or text == "" then return 1 end
-	local pieces, cur, i = {}, "", 1
-	while i <= #text do
-		local c = text:byte(i)
-		local n = c >= 240 and 4 or (c >= 224 and 3 or (c >= 192 and 2 or 1))
-		local ch = text:sub(i, i + n - 1)
-		if n >= 3 then
-			if cur ~= "" then pieces[#pieces + 1] = cur end
-			pieces[#pieces + 1], cur = ch, ""
-		else
-			cur = cur .. ch
-			if ch == " " then pieces[#pieces + 1], cur = cur, "" end
-		end
-		i = i + n
-	end
-	if cur ~= "" then pieces[#pieces + 1] = cur end
-	local function wid(s) return N(T.FitWidth(fs, (s:gsub("%s+$", "")))) or 0 end
-	local lines, line = 1, ""
-	for _, p in ipairs(pieces) do
-		if line ~= "" and wid(line .. p) > room then lines, line = lines + 1, p else line = line .. p end
-	end
-	return math.min(lines, most or lines)
-end
-local function linesHigh(fs, n)
-	local px = fs.wuberPx or fs.wuberBase
-	if not (px and T.DrawnSize and T.Spacing) then return 0 end
-	return math.ceil(n * T.DrawnSize(px) + (n - 1) * T.Spacing(px))
-end
-
-local function paintRow(v, s)
-	local r = ensureRow(v)
-	r.level, r.key = s.level, s.key
-	paintDisc(r, s.level)
-	r.tint:SetColor(COL[s.level], s.level == "check" and 0 or 0.08)
-	if r.edge then r.edge:SetColor(s.level == "check" and "line" or COL[s.level], s.level == "check" and 1 or 0.5) end
-	local chip = s.more > 0
-	r.title:SetTextColor(T.RGB(LINE_COL[s.level] or "white"))
-	local chipW = 0
-	if chip then
-		-- (the kit's measure, not the label's own answer: that one is short on a first draw, before the font is in)
-		local words = W.Lf("%d more", s.more)
-		r.more.text:SetText(words)
-		chipW = math.ceil(N(T.FitWidth(nil, words, "caption", "bold")) or 40) + 14
-		r.more.text:SetWidth(chipW - 6)
-	end
-	-- the chip sits after the title's last word; a title too long for that (a language with no spaces) keeps its width and the chip goes under it
-	r.title:SetWidth(TEXT_W)
-	D.WrapLines(r.title, 2)
-	r.title:SetText(s.line or "")
-	local below, one = false, 0
-	if chip then
-		one = math.ceil(math.max(N(T.TextWidth(r.title)) or 0, N(T.FitWidth(r.title, s.line or "")) or 0))
-		if one + chipW + 10 > TEXT_W then
-			below = true
-		else
-			r.title:SetWidth(TEXT_W - chipW - 4)
-			r.title:SetText(s.line or "")
-		end
-	end
-	r.cap:SetWidth(TEXT_W)
-	D.WrapLines(r.cap, 4)
-	r.cap:SetText(s.todo or "")
-	local th = math.max(16, math.ceil(N(r.title:GetStringHeight()) or 16),
-		linesHigh(r.title, linesAt(r.title, s.line, N(r.title:GetWidth()) or TEXT_W, 2)))
-	local top = th + (below and 20 or 0) -- (what the title and a chip under it take)
-	local ch = (s.todo and s.todo ~= "") and math.max(14, math.ceil(N(r.cap:GetStringHeight()) or 14),
-		linesHigh(r.cap, linesAt(r.cap, s.todo, TEXT_W, 4))) or 0
-	r.cap:ClearAllPoints()
-	r.cap:SetPoint("TOPLEFT", r, "TOPLEFT", 46, -(8 + top + 2))
-	setShown(r.cap, ch > 0)
-	local h = math.max(48, 8 + top + (ch > 0 and ch + 2 or 0) + 8)
-	r:SetHeight(h)
-	if chip then
-		local tw = math.min(one, TEXT_W - chipW - 4)
-		r.more:SetSize(chipW, 18)
-		r.more:ClearAllPoints()
-		if below then r.more:SetPoint("TOPLEFT", r, "TOPLEFT", 46, -(8 + th + 2))
-		else r.more:SetPoint("TOPLEFT", r, "TOPLEFT", 46 + tw + 6, -8) end
-		r.more:Show()
-	else
-		r.more:Hide()
-	end
-	return h
-end
-
----------------------------------------------------------------------------
--- The mark in the "YOU ARE OPEN" header, while riders are on the page
----------------------------------------------------------------------------
-
--- The header's words start MARK_SHIFT further right and end as much further right (Build.lua D.PaintOpenHeader reads
--- card.markShift): the same width, so the same lines and the same height with the mark and without it. A warning also gives the
--- header's words its colour (card.markTone).
-local MARK_SHIFT = 10
-
-local function ensureMark(v)
-	local card = v.openHeader
-	if v.reachMark or not card then return v.reachMark end
-	local m = CreateFrame("Button", nil, card)
-	-- the whole line is the target (a 14 px disc is a small one); the header's own pills are below it
-	m:SetPoint("TOPLEFT", card, "TOPLEFT", 0, 0)
-	m:SetPoint("BOTTOMRIGHT", card.title, "BOTTOMRIGHT", 0, -2)
-	m.disc = T.Circle(m, 14, "line", "ARTWORK", 1)
-	m.disc:SetPoint("RIGHT", card.title, "LEFT", -3, 0)
-	m.inner = T.Circle(m, 11, "panel", "ARTWORK", 2)
-	m.inner:SetPoint("CENTER", m.disc, "CENTER", 0, 0)
-	m.tick = T.Icon(m, "check", 10, "ink", "OVERLAY")
-	m.tick:SetPoint("CENTER", m.disc, "CENTER", 0, 0)
-	m.bang = T.Text(m, "caption", "ink", "CENTER", "bold")
-	m.bang:SetPoint("CENTER", m.disc, "CENTER", 0, 0)
-	m.bang:SetText("!")
-	m.arc = T.Icon(m, "arc", 8, "accent", "OVERLAY")
-	m.arc:SetPoint("CENTER", m.disc, "CENTER", 0, 0)
-	T.Tip(m, function(self) return self.line or "" end, function(self) return self.todo or "" end)
-	safeScript(m, "OnClick", function() D.ShowSheet("reach") end)
-	T.Press(m, {})
-	v.reachMark = m
-	return m
-end
-
--- s: the state to show, or nil (no mark: the header as it was)
-local function paintMark(v, s)
-	local card = v.openHeader
-	if not card then return end
-	local m = s and ensureMark(v) or v.reachMark
-	card.markShift = s and MARK_SHIFT or nil
-	card.markTone = s and (s.level == "bad" or s.level == "warn") and COL[s.level] or nil
-	if not m then return end
-	setShown(m, s ~= nil)
-	if not s then return end
-	m.level, m.key, m.line, m.todo = s.level, s.key, s.line, s.todo
-	paintDisc(m, s.level, true)
-end
-
--- the check sheet is open (Build.lua keeps the header's place then, so the riders stay where they are under it)
-function D.ReachSheetUp()
-	local s = W.UI and W.UI.drive and W.UI.drive.screens and W.UI.drive.screens.reach
-	return type(s) == "table" and type(s.frame) == "table" and s.frame.open == true
-end
-
-local lastSig = nil
-local function reachSig()
-	local r = D.Role() == "driver" and D.ReachState(now()) or nil
-	return r and table.concat({ r.level, r.key, r.line, r.todo or "", r.more }, ":") or nil
-end
-
-local function startTicker()
-	if ticker then return end
-	lastSig = reachSig()
-	ticker = W.Every(5, function()
-		if dr("IsOpen") ~= true then
-			D.ReachStop()
-			return
-		end
-		local s = W.UI and W.UI.drive and W.UI.drive.screens and W.UI.drive.screens.reach
-		local open = s and s.frame and s.frame.open == true
-		if open and s.update then s.update() end
-		local sig = reachSig()
-		if open or sig ~= lastSig then
-			lastSig = sig
-			D.Refresh()
-		end
-	end)
-end
-
-function D.ReachStop()
-	if ticker then
-		pcall(ticker.Cancel, ticker)
-		ticker = nil
-	end
-end
-function D.ReachTicking() return ticker ~= nil end
-
-local makeSheet -- (below)
-
--- (drawConsole, one hook line) lays the row at y; returns the y under it. Nothing while closed, raid or a helper's window.
--- With riders on the page: no row, the mark in the header (drawn right after this), and y comes back as it was.
-function D.DrawReach(v, y)
-	if type(v) ~= "table" or not v.scroll then return y end
-	if D.screens and not D.screens.reach then D.screens.reach = makeSheet end
-	local s = D.Role() == "driver" and D.ReachState(now()) or nil
-	if not s then
-		if v.reach then v.reach:Hide() end
-		paintMark(v, nil)
-		D.ReachStop()
-		return y
-	end
-	startTicker()
-	if StateMod.RidersHere() then
-		if v.reach then v.reach:Hide() end
-		paintMark(v, s)
-		return y
-	end
-	paintMark(v, nil)
-	local h = paintRow(v, s)
-	v.reach:ClearAllPoints()
-	v.reach:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
-	v.reach:Show()
-	return y + h + 8
-end
-Mod.DrawReach = D.DrawReach
-
----------------------------------------------------------------------------
--- The check sheet
----------------------------------------------------------------------------
-
-local ROW_H = 34
-
-local function paintSheet(s)
-	local st = D.ReachState(now())
-	if not st then return end
-	local b = s.frame.body
-	for i, r in ipairs(st.rows) do
-		local w = s.rows[i]
-		local colour = COL[r.level] or COL.check
-		w.label:SetText(r.label)
-		w.value:SetText(r.value)
-		-- the two columns share the row: each gets the width its words need (a language with no spaces can't wrap), the label the rest
-		do
-			local total = SLOT_W - 46 - 24
-			local want = math.ceil(w.label:GetStringWidth()) + 2
-			local vneed = math.ceil(w.value:GetStringWidth()) + 2
-			local lw = math.max(150, math.min(want, total - math.min(vneed, 120)))
-			w.label:SetWidth(lw)
-			w.value:SetWidth(total - lw)
-		end
-		w.value:SetTextColor(T.RGB(r.level == "check" and "muted" or LINE_COL[r.level]))
-		if r.level == "check" then
-			w.disc:SetVertexColor(T.RGB("line"))
-			w.inner:Show()
-		else
-			w.disc:SetVertexColor(T.RGB(colour))
-			w.inner:Hide()
-		end
-		setShown(w.tick, r.level == "ok")
-		setShown(w.bang, r.level == "warn" or r.level == "bad")
-		setShown(w.arc, r.level == "check")
-		local still = W.FX and type(W.FX.Mode) == "function" and W.FX.Mode() == "off"
-		if r.level == "check" and not still then A.Spin(w.arc, 1) elseif w.arc.wuberSpin then w.arc.wuberSpin:Stop() end
-	end
-	local y = 4 + #st.rows * ROW_H + 10
-	local card = s.card
-	card.title:SetText(W.L["Fix first"])
-	if (st.level == "bad" or st.level == "warn") and st.todo and st.todo ~= "" then
-		card.todo:SetText(st.todo)
-		local th = math.ceil(N(card.todo:GetStringHeight()) or 14)
-		local ch = 12 + 18 + th + 10
-		if st.then_ and st.then_ ~= "" then
-			card.next:SetText(W.Lf("Then: %s", st.then_))
-			card.next:Show()
-			ch = ch + 6 + math.ceil(N(card.next:GetStringHeight()) or 14)
-		else
-			card.next:Hide()
-		end
-		card.next:ClearAllPoints()
-		card.next:SetPoint("TOPLEFT", card.todo, "BOTTOMLEFT", 0, -6)
-		card:SetHeight(ch)
-		card:ClearAllPoints()
-		card:SetPoint("TOPLEFT", b, "TOPLEFT", 16, -y)
-		card:Show()
-		y = y + ch + 12
-	else
-		card:Hide()
-	end
-	s.again:ClearAllPoints()
-	s.again:SetPoint("TOPLEFT", b, "TOPLEFT", 16, -y)
-	s.closeBtn:ClearAllPoints()
-	s.closeBtn:SetPoint("TOPLEFT", s.again, "TOPRIGHT", 8, 0) -- (from where "Check again" ends: it grows in a longer language)
-	s.closeBtn:SetPoint("TOPRIGHT", b, "TOPRIGHT", -16, -y)
-	local head = N(s.frame.card.topPad) or 66
-	s.frame:SetSheetHeight(head + y + 34 + 18)
-end
-
-makeSheet = function(parent)
-	local sh = T.Sheet(parent, 440, W.L["Can riders see you?"])
-	sh:SetTitle(W.L["Can riders see you?"], W.L["Wuber only says yes when it has heard proof."])
-	local s = { frame = sh, rows = {} }
-	local st = W.UI and W.UI.drive
-	if st then st.screens.reach = s end
-	local b = sh.body
-	local w = SLOT_W - 32
-	for i = 1, #ROWS do
-		local r = {}
-		local y = 4 + (i - 1) * ROW_H
-		r.disc = T.Circle(b, 18, "line", "ARTWORK", 1)
-		r.disc:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -(y + 8))
-		r.inner = T.Circle(b, 14, "panel", "ARTWORK", 2)
-		r.inner:SetPoint("CENTER", r.disc, "CENTER", 0, 0)
-		r.tick = T.Icon(b, "check", 12, "ink", "OVERLAY")
-		r.tick:SetPoint("CENTER", r.disc, "CENTER", 0, 0)
-		r.bang = T.Text(b, "caption", "ink", "CENTER", "bold")
-		r.bang:SetPoint("CENTER", r.disc, "CENTER", 0, 0)
-		r.bang:SetText("!")
-		r.arc = T.Icon(b, "arc", 10, "accent", "OVERLAY")
-		r.arc:SetPoint("CENTER", r.disc, "CENTER", 0, 0)
-		r.label = T.Text(b, "body", "white", "LEFT", "regular")
-		r.label:SetPoint("LEFT", b, "TOPLEFT", 46, -(y + ROW_H / 2))
-		r.label:SetWidth(150)
-		D.WrapLines(r.label, 2)
-		r.value = T.Text(b, "caption", "muted", "RIGHT", "regular")
-		r.value:SetPoint("RIGHT", b, "TOPRIGHT", -20, -(y + ROW_H / 2))
-		r.value:SetWidth(SLOT_W - 46 - 150 - 24)
-		D.WrapLines(r.value, 2)
-		r.line = T.Line(b, "line", 1)
-		r.line:SetHeight(1)
-		r.line:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -(y + ROW_H))
-		r.line:SetPoint("TOPRIGHT", b, "TOPRIGHT", -20, -(y + ROW_H))
-		s.rows[i] = r
-	end
-	local card = T.Card(b, w, 90, { colour = "card", radius = 14, shadow = false })
-	card.title = T.Text(card, "body", "white", "LEFT", "bold")
-	card.title:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -12)
-	card.title:SetWidth(w - 28)
-	card.title:SetText(W.L["Fix first"])
-	card.todo = T.Text(card, "caption", "muted", "LEFT", "regular")
-	card.todo:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -34)
-	card.todo:SetWidth(w - 28)
-	D.WrapLines(card.todo, 5)
-	card.next = T.Text(card, "caption", "muted", "LEFT", "regular")
-	card.next:SetWidth(w - 28)
-	D.WrapLines(card.next, 3)
-	card:Hide()
-	s.card = card
-	local half = math.floor((w - 8) / 2)
-	s.again = T.Pill(b, W.L["Check again"], "primary", half, 34)
-	s.closeBtn = T.Pill(b, W.L["Close"], "dark", half, 34)
-	safeScript(s.again, "OnClick", function() D.RefreshNow() s.update() end) -- (only a redraw: nothing is sent, nothing is joined)
-	safeScript(s.closeBtn, "OnClick", function() sh:Close() end)
-	s.update = function() paintSheet(s) end
-	s.enter = function() paintSheet(s) end
-	return s
-end
-
----------------------------------------------------------------------------
 -- Version 3: the same as plain data and named actions. One Data, picked by arg.view (nil: nothing to say, as while closed, in a
 -- raid and in a helper's window):
 --   "row"    the row under the big button; nil too while riders are on the page
@@ -775,4 +362,296 @@ Mod.Acts = {
 		return true
 	end,
 }
+-- [draw]
+-- A level's picture is the same everywhere: a tick, an arc that turns while Wuber checks, or "!".
+local KIND = { ok = "plain", check = "plain", warn = "gold", bad = "warn" }
+
+local function turning(level) return level == "check" and not (W.FX and type(W.FX.Mode) == "function" and W.FX.Mode() == "off") end
+local function turn(tex, on)
+	if on then
+		A.Spin(tex, 1)
+	elseif tex.wuberSpin then
+		tex.wuberSpin:Stop()
+		pcall(tex.SetRotation, tex, 0)
+	end
+end
+
+-- a small round sign for a line of the sheet and for the header
+local function sign(parent, size)
+	local s = { disc = T.Circle(parent, size, "quiet", "ARTWORK", 1) }
+	s.glyph = T.Icon(parent, "check", math.floor(size * 0.62), "quiet", "OVERLAY")
+	s.glyph:SetPoint("CENTER", s.disc, "CENTER", 0, 0)
+	s.bang = T.Text(parent, "caption", "quiet", "CENTER", "bold")
+	s.bang:SetPoint("CENTER", s.disc, "CENTER", 0, 0)
+	s.bang:SetText("!")
+	return s
+end
+local function paintSign(s, d, still)
+	s.disc:SetVertexColor(T.RGB(d.tone, 0.22))
+	setShown(s.glyph, d.icon ~= nil)
+	setShown(s.bang, d.sign ~= nil)
+	if d.icon then
+		T.SetIcon(s.glyph, d.icon)
+		s.glyph:SetVertexColor(T.RGB(d.tone))
+	end
+	s.bang:SetTextColor(T.RGB(d.tone))
+	turn(s.glyph, not still and turning(d.level))
+end
+
+---------------------------------------------------------------------------
+-- The row
+---------------------------------------------------------------------------
+
+local LINE = { "level", "title", "sub", "icon", "sign", "tone", "more", "tip", "turning" }
+-- the row and the sheet's own first line: what it says now, at a glance
+local function paintLine(r, d, sub)
+	r.level, r.key = d.level, d.key
+	r.seen = r.seen or {}
+	d.turning = turning(d.level)
+	if not T.Changed(r.seen, d, LINE) then return end
+	r:Set({ kind = KIND[d.level], title = d.title, sub = sub, icon = d.icon, num = d.sign, iconTone = d.tone, tip = r.onClick and d.tip or nil,
+		chips = d.more and { { id = "more", text = d.more, tone = "warn" } } or nil })
+	r.lead.letter:SetTextColor(T.RGB(d.tone))
+	r.spinning = d.turning
+	turn(r.lead.icon, d.turning)
+end
+
+function Mod.NewRow(parent)
+	local r = T.ItemRow(parent, { left = "icon", right = { "chevron" }, mod = Mod })
+	r.onClick = function() return Mod.Acts.open() end
+	return r
+end
+function Mod.PaintRow(r, d) paintLine(r, d, d.sub) end
+
+---------------------------------------------------------------------------
+-- The mark in the "YOU ARE OPEN" header, while riders are on the page
+---------------------------------------------------------------------------
+
+-- The header's words start MARK_SHIFT further right and end as much further right (Build.lua D.PaintOpenHeader reads
+-- card.markShift): the same width, so the same lines and the same height with the mark and without it. A warning also gives the
+-- header's words its colour (card.markTone).
+local MARK_SHIFT = 10
+
+local function newMark(card)
+	local m = CreateFrame("Button", nil, card)
+	-- the whole line is the target (a 14 px disc is a small one); the header's own pills are below it
+	m:SetPoint("TOPLEFT", card, "TOPLEFT", 0, 0)
+	m:SetPoint("BOTTOMRIGHT", card.title, "BOTTOMRIGHT", 0, -2)
+	m.sign = sign(m, 14)
+	m.disc = m.sign.disc
+	m.disc:SetPoint("RIGHT", card.title, "LEFT", -3, 0)
+	T.Tip(m, function(self) return self.line or "" end, function(self) return self.todo or "" end)
+	safeScript(m, "OnClick", function() Mod.Acts.open() end)
+	T.Press(m, {})
+	return m
+end
+
+-- d: Mod.Data's "mark", or nil (no mark: the header as it was)
+local function paintMark(v, d)
+	local card = v.openHeader
+	if not card then return end
+	if d and not v.reachMark then v.reachMark = newMark(card) end
+	local m = v.reachMark
+	card.markShift = d and MARK_SHIFT or nil
+	card.markTone = d and (d.level == "bad" or d.level == "warn") and d.tone or nil
+	if not m then return end
+	setShown(m, d ~= nil)
+	if not d then return end
+	m.level, m.key, m.line, m.todo = d.level, d.key, d.tipTitle, d.tip
+	if T.Changed(m, d, Mod.FIELDS) then paintSign(m.sign, d, true) end
+end
+
+---------------------------------------------------------------------------
+-- When it is drawn
+---------------------------------------------------------------------------
+
+-- the check sheet is open (Build.lua keeps the header's place then, so the riders stay where they are under it)
+function D.ReachSheetUp()
+	local s = W.UI and W.UI.drive and W.UI.drive.screens and W.UI.drive.screens.reach
+	return type(s) == "table" and type(s.frame) == "table" and s.frame.open == true
+end
+
+local lastSig = nil
+local function reachSig()
+	local r = D.Role() == "driver" and D.ReachState(now()) or nil
+	return r and table.concat({ r.level, r.key, r.line, r.todo or "", r.more }, ":") or nil
+end
+
+local function startTicker()
+	if ticker then return end
+	lastSig = reachSig()
+	ticker = W.Every(5, function()
+		if dr("IsOpen") ~= true then
+			D.ReachStop()
+			return
+		end
+		local s = W.UI and W.UI.drive and W.UI.drive.screens and W.UI.drive.screens.reach
+		local open = s and s.frame and s.frame.open == true
+		if open and s.update then s.update() end
+		local sig = reachSig()
+		if open or sig ~= lastSig then
+			lastSig = sig
+			D.Refresh()
+		end
+	end)
+end
+
+function D.ReachStop()
+	if ticker then
+		pcall(ticker.Cancel, ticker)
+		ticker = nil
+	end
+end
+function D.ReachTicking() return ticker ~= nil end
+
+local makeSheet -- (below)
+local function ready()
+	if D.screens and not D.screens.reach then D.screens.reach = makeSheet end
+end
+
+-- (drawConsole, one hook line) lays the row at y; returns the y under it. Nothing while closed, raid or a helper's window.
+-- With riders on the page: no row, the mark in the header (drawn right after this), and y comes back as it was.
+local rowData, markData = {}, {}
+function D.DrawReach(v, y)
+	if type(v) ~= "table" or not v.scroll then return y end
+	ready()
+	local d, m = Mod.Data({ view = "row" }, rowData), Mod.Data({ view = "mark" }, markData)
+	if d or m then startTicker() else D.ReachStop() end
+	paintMark(v, m)
+	if not d then
+		if v.reach then v.reach:Hide() end
+		return y
+	end
+	v.reach = v.reach or Mod.NewRow(v.scroll.content)
+	Mod.PaintRow(v.reach, d)
+	local h = v.reach:Fit(SLOT_W)
+	T.PlaceOnce(v.reach, "TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
+	setShown(v.reach, true)
+	return y + h + 8
+end
+Mod.DrawReach = D.DrawReach
+
+-- the same row as a block of the Drive page
+if W.UI and type(W.UI.Block) == "function" then
+	W.UI.Block("drive", "reach", {
+		Data = function(_, out)
+			ready()
+			return Mod.Data({ view = "row" }, out)
+		end,
+		Build = Mod.NewRow,
+		Paint = function(part, d)
+			startTicker()
+			Mod.PaintRow(part, d)
+		end,
+	})
+end
+
+---------------------------------------------------------------------------
+-- The check sheet
+---------------------------------------------------------------------------
+
+local CHECK = { disc = 18, text = 28, high = 32, pad = 14 }
+
+-- one of the six checks: its sign, its name and what was found, beside it or under it
+local function fitCheck(r, width)
+	local room = width - CHECK.text
+	local label, value = T.FitWidth(r.label, r.label.wuberText), T.FitWidth(r.value, r.value.wuberText)
+	local beside = label + 12 + value <= room
+	r.value:SetJustifyH(beside and "RIGHT" or "LEFT")
+	local lh = T.FitPart(r.label, beside and math.ceil(label) or room)
+	local vh = T.FitPart(r.value, beside and math.ceil(value) or room)
+	local h = math.max(CHECK.high, beside and 0 or lh + vh + 2 + 8)
+	T.PlaceOnce(r.disc, "LEFT", r, "LEFT", 0, 0)
+	if beside then
+		T.PlaceOnce(r.label, "LEFT", r, "LEFT", CHECK.text, 0)
+		T.PlaceOnce(r.value, "RIGHT", r, "RIGHT", 0, 0)
+	else
+		local top = (h - lh - vh - 2) / 2
+		T.PlaceOnce(r.label, "TOPLEFT", r, "TOPLEFT", CHECK.text, -top)
+		T.PlaceOnce(r.value, "TOPLEFT", r, "TOPLEFT", CHECK.text, -(top + lh + 2))
+	end
+	r:SetSize(width, h)
+	return h
+end
+local function newCheck(card)
+	local r = CreateFrame("Frame", nil, card)
+	r.sign = sign(r, CHECK.disc)
+	r.disc = r.sign.disc
+	r.label = T.Text(r, "body", "white", "LEFT", "regular")
+	r.value = T.Text(r, "sub", "quiet", "RIGHT", "medium")
+	r.line = T.Line(r, "line", 1)
+	r.line:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", CHECK.text, 0)
+	r.line:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", 0, 0)
+	r.line:SetHeight(1)
+	return r
+end
+local CHECKED = { "id", "title", "value", "level", "turning" }
+local function paintCheck(r, it, last)
+	it.turning = turning(it.level)
+	setShown(r.line, not last)
+	if not T.Changed(r, it, CHECKED) then return end
+	r.label:SetText(it.title)
+	r.value:SetText(it.value)
+	r.value:SetTextColor(T.RGB(it.tone))
+	paintSign(r.sign, it)
+end
+
+local function paintSheet(s)
+	local d = Mod.Data({ view = "sheet" }, s.data)
+	if not d then return end
+	paintLine(s.now, d, not d.fix and d.sub or nil)
+	for i, it in ipairs(d.rows) do
+		if not s.rows[i] then s.rows[i] = newCheck(s.checks) end
+		paintCheck(s.rows[i], it, i == #d.rows)
+	end
+	setShown(s.card, d.fix ~= nil)
+	if d.fix then
+		s.card.surface:SetKind(KIND[d.level])
+		s.card.title:SetText(d.fixTitle)
+		s.card.todo:SetText(d.fix)
+		s.card.next:SetText(d.next or "")
+		setShown(s.card.next, d.next ~= nil)
+	end
+	s.again:Offer(d.again, Mod)
+	s.closeBtn:Offer(d.close, Mod)
+	s.frame.FitColumn()
+end
+
+makeSheet = function(parent)
+	local sh = T.Sheet(parent, nil, W.L["Can riders see you?"])
+	sh:SetTitle(W.L["Can riders see you?"], W.L["Wuber only says yes when it has heard proof."])
+	local c = sh.column
+	local s = { frame = sh, rows = {}, data = {} }
+	local st = W.UI and W.UI.drive
+	if st then st.screens.reach = s end
+	s.now = c:Add(T.ItemRow(c.body, { left = "icon" }))
+	-- what to do about it, right under the answer
+	s.card = T.Card(c.body, 1, 1, { kind = "warn" })
+	s.card.title = T.Text(s.card, "body", "white", "LEFT", "bold")
+	s.card.todo = T.Text(s.card, "sub", "white", "LEFT", "regular")
+	s.card.next = T.Text(s.card, "sub", "quiet", "LEFT", "regular")
+	local inner = T.Column(s.card, { gap = "gap.small" })
+	inner:Add(s.card.title)
+	inner:Add(s.card.todo)
+	inner:Add(s.card.next)
+	c:Add(s.card)
+	s.checks = T.Card(c.body, 1, 1, { kind = "plain" })
+	function s.checks.Fit(self, width)
+		local y = 4
+		for _, r in ipairs(s.rows) do
+			local h = fitCheck(r, width - 2 * CHECK.pad)
+			T.PlaceOnce(r, "TOPLEFT", self, "TOPLEFT", CHECK.pad, -y)
+			y = y + h
+		end
+		self:SetSize(width, y + 4)
+		return y + 4
+	end
+	c:Add(s.checks)
+	s.again = T.Pill(c.body, W.L["Check again"], "primary")
+	s.closeBtn = T.Pill(c.body, W.L["Close"], "dark")
+	c:Foot(c:Grid({ s.again, s.closeBtn }))
+	s.update = function() paintSheet(s) end
+	s.enter = s.update
+	return s
+end
 -- [end]

@@ -42,7 +42,7 @@ local function driver()
 	local W, D = a.W, a.W.Driver
 	local say = { facts = GOOD }
 	D.ReachFacts = function() return say.facts end
-	return w, W, D, W.Mod("UI.Driver.Reach"), say
+	return w, W, D, W.Mod("UI.Driver.Reach"), say, a
 end
 
 test("v3 reach data: every state has its line, its level and what to do", function()
@@ -83,12 +83,14 @@ test("v3 reach data: riders come first, and nothing while closed, in a raid or i
 end)
 
 test("v3 reach data: a state that changes by itself is drawn within the ticker's 5 seconds", function()
-	local w, W, D, _, say = driver()
+	local w, W, D, _, say, a = driver()
+	T.openDrive(a)
+	w:advance(1)
 	W.Drive.Sorted = function() return {} end
 	W.Drive.IsOpen = function() return true end
 	local drawn = 0
 	D.Refresh = function() drawn = drawn + 1 end
-	D.DrawReach({ scroll = { content = W.UIParent or UIParent } }, 0)
+	D.DrawReach(D.ui.console, 0)
 	ok(D.ReachTicking(), "it ticks while Open")
 	w:advance(6)
 	drawn = 0
