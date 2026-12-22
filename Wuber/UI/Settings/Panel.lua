@@ -194,7 +194,7 @@ local function build(win)
 	local y = section(riding, 6, W.L["Riding"])
 	y = buildRiding8(riding, y)
 	y = RowsMod.buildOverHead(riding, y) -- (2.8.2) BALLER shades, (2.9.0) GLOW UP: the over-head rows (UI.Settings.Rows)
-	local hiddenBtn, hiddenRowFrame
+	y = RowsMod.featureRows(riding, y, "riding") local hiddenBtn, hiddenRowFrame
 	y, hiddenBtn, hiddenRowFrame = buttonRow(riding, y, "hidden", W.L["Hidden drivers"], W.L["Drivers you chose to hide."],
 		W.L["In Advanced mode, right-click a driver's card to hide them. This shows every hidden driver again."], W.L["Show all"], function()
 			local n = 0
@@ -339,7 +339,7 @@ local function build(win)
 	-- (2.8.2) Guild rides on the house: off by default; Drive.Net checks the guild roster as each ride is taken
 	dy = optToggle(drive, dy, "guildHouse", W.L["Guild rides on the house"], W.L["Riders from your own guild pay nothing. Everyone else pays your normal price."])
 	dy = RowsMod.resetEarningsRow(drive, dy)
-	st.driveH = dy + 6
+	dy = RowsMod.featureRows(drive, dy, "driving") st.driveH = dy + 6
 	drive.baseH = st.driveH
 	pcall(drive.SetHeight, drive, st.driveH)
 	-- Driving: Advanced
@@ -363,7 +363,7 @@ local function build(win)
 	y = toggleRow(map, y, "minimap", W.L["Minimap button"], W.L["The Wuber button by the minimap."],
 		W.L["Shows the Wuber button by the minimap. /wuber always opens the window too."],
 		function() return not db().minimapHidden end, function(on) set("minimapHidden", not on) end)
-	map.baseH = y + 6
+	y = RowsMod.featureRows(map, y, "map") map.baseH = y + 6
 
 	-- Map: Advanced (Pioneer only)
 	local emblem = W.Emblem
@@ -409,7 +409,7 @@ local function build(win)
 		W.L["On: a Santa hat appears over every Wuber player's head on Christmas Eve and Christmas Day. Off: your usual badges and emblems show instead."],
 		function() return db().xmasHat ~= false end,
 		function(on) set("xmasHat", on and true or false) end)
-	st.sound = sound
+	y = RowsMod.featureRows(sound, y, "sound") st.sound = sound
 	st.soundBaseY = y
 	-- a full-width button: the game's friendly nameplates (needed for the badges over heads)
 	local plates = T.Pill(sound, W.L["Turn on friendly nameplates"], "dark", INNER, 38)
@@ -495,7 +495,7 @@ local function build(win)
 	end)
 	T.Tip(resetBtn, W.L["Reset"], W.L["Puts the window back at its usual place and size: the middle of the screen, or beside the chat box when the middle would cover it."])
 	st.controls.resetPos = resetBtn
-	y = PagesMod.winHeightRow(winSec, y) y = RowsMod.streamRow(winSec, y) y = RowsMod.streamMarkRow(winSec, y) y = RowsMod.themeRow(winSec, y) y = RowsMod.languageRow(winSec, y) y = PagesMod.fxRow(winSec, y) y = PagesMod.realmTypeRow(winSec, y) winSec.baseH = y + 6 -- (2.5.0) the language row: none on an English client
+	y = PagesMod.winHeightRow(winSec, y) y = RowsMod.streamRow(winSec, y) y = RowsMod.streamMarkRow(winSec, y) y = RowsMod.themeRow(winSec, y) y = RowsMod.languageRow(winSec, y) y = PagesMod.fxRow(winSec, y) y = PagesMod.realmTypeRow(winSec, y) y = RowsMod.featureRows(winSec, y, "window") winSec.baseH = y + 6 -- (2.5.0) the language row: none on an English client
 
 	-- This window: Advanced (Wide pages), then Check my game and its results card in a frame of their own,
 	-- so the check is the last row of the page in both modes, directly above the footer

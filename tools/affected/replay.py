@@ -48,6 +48,12 @@ def checkout(tree, commit):
         f.write("replay/* 0\n")  # the safety list may not help here: it always runs
 
 
+def part_file(p):
+    """a test file's path from the root (tools/affected/chunks.lua, C.partFile)"""
+    bits = p.split("/", 2)
+    return "Wuber/Features/%s/tests/%s.lua" % (bits[1], bits[2]) if len(bits) == 3 and bits[0] == "features" else "tests/%s.lua" % p
+
+
 def parts_of(tree, names):
     """test name -> the part (test file) that holds it, in this tree"""
     text = open(os.path.join(tree, "tests", "run.lua"), encoding="utf-8", newline="").read()
@@ -87,7 +93,7 @@ def parts_of(tree, names):
                     found.setdefault(bits[2], set()).add(bits[1])
 
     # first the files that hold a good piece of the name; every file only for a name still without one
-    texts = {p: open(os.path.join(tree, "tests", p + ".lua"), encoding="utf-8", errors="replace").read() for p in ["run"] + parts}
+    texts = {p: open(os.path.join(tree, part_file(p)), encoding="utf-8", errors="replace").read() for p in ["run"] + parts}
     likely = set()
     for n in names:
         pieces = [n] + [x for x in (n[:24], n[-24:]) if len(x) == 24]

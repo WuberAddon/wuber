@@ -60,7 +60,7 @@ local function norm(path)
 end
 -- what a run leaves behind is nobody's input
 local function ignored(rel) return rel == nil or rel == "" or rel:find("^tests/out/") or rel == "tests/out" or rel:find("^%.git/") end
-local function isAddon(rel) return rel and rel:find("%.lua$") and (rel:find("^Wuber/") or rel:find("^lab/")) and true or false end
+local function isAddon(rel) return rel and C.isAddon(rel) or false end
 
 ---------------------------------------------------------------------------
 -- What the part now running used
@@ -98,7 +98,7 @@ local function eachHelper(fn)
 			if rel and (rel:find("^tests/run%.lua$") or rel:find("^tests/harness%.lua$") or rel:find("^tools/affected/")) then rel = false end
 			relOf[i.source] = rel
 		end
-		if rel and not parts[(rel:gsub("^tests/", ""):gsub("%.lua$", ""))] then
+		if rel and not parts[C.partOf(rel) or ""] then
 			helpers[rel] = helpers[rel] or fresh()
 			fn(helpers[rel])
 		end
@@ -257,8 +257,8 @@ end
 loadfile = function(path, ...)
 	local by = callerFile(2)
 	local rel = norm(path)
-	if curName == nil and by:find("tests/run%.lua$") and rel and rel:find("^tests/") and not rel:find("^tests/lib/") then
-		local part = rel:gsub("^tests/", ""):gsub("%.lua$", "")
+	local part = curName == nil and by:find("tests/run%.lua$") and rel and C.partOf(rel)
+	if part then
 		local chunk, err = real.loadfile(path, ...)
 		if not chunk then return chunk, err end
 		return function(...)

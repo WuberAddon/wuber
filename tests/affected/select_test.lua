@@ -62,6 +62,7 @@ local FILES = {
 	["tests/t/clock_test.lua"] = "local t = os.clock()\n",
 	["tests/t/plain_test.lua"] = "eq(1, 1)\n",
 	["tests/t/old_test.lua"] = "eq(2, 2)\n",
+	["Wuber/Features/Mark/tests/mark_test.lua"] = "eq(3, 3)\n", -- (a feature's test lives in the feature's folder)
 }
 local function write(rel, text)
 	if text == nil then os.remove(MINI .. "/" .. rel) return end
@@ -70,7 +71,7 @@ local function write(rel, text)
 	f:close()
 end
 local function folders()
-	local dirs = { "Wuber", "tests/fixtures", "tests/lib", "tests/safe", "tests/t", "tests/new", "rec" }
+	local dirs = { "Wuber", "tests/fixtures", "tests/lib", "tests/safe", "tests/t", "tests/new", "rec", "Wuber/Features/Mark/tests" }
 	for i, d in ipairs(dirs) do
 		local p = MINI .. "/" .. d
 		dirs[i] = WINDOWS and ('if not exist "' .. p:gsub("/", "\\") .. '" mkdir "' .. p:gsub("/", "\\") .. '"') or ('mkdir -p "' .. p .. '"')
@@ -82,7 +83,7 @@ local function hashes(text) local by = {} for _, f in ipairs(C.functions(text)) 
 local map, made -- the joined map, made once; the folder, once a test
 local function fresh()
 	if not made then folders() made = true end
-	for _, new in ipairs({ "tests/new/x_test.lua", "tests/fixtures/gone.txt", "tests/t/extra.txt" }) do write(new, nil) end
+	for _, new in ipairs({ "tests/new/x_test.lua", "Wuber/Features/Mark/tests/two_test.lua", "tests/fixtures/gone.txt", "tests/t/extra.txt" }) do write(new, nil) end
 	for rel, text in pairs(FILES) do write(rel, text) end
 	if map then return end
 	local a, b = hashes(A), hashes(B)
@@ -97,12 +98,12 @@ local function fresh()
 		{ "t/pages_test", "", ran(key(a, "Pages")) }, { "t/patch_test", "", boot .. " " .. key(b, "Quiet") },
 		{ "t/data_test", "", "read\ttests/fixtures/data.txt\nmiss\ttests/fixtures/gone.txt\nthere\ttests/harness.lua" },
 		{ "t/help_test", "", "" }, { "t/named_test", "", "" }, { "t/bare_test", "", "" }, { "t/spawn_test", "s", "" }, { "t/memory_test", "m", boot }, { "t/clock_test", "m", boot },
-		{ "t/plain_test", "", "" }, { "t/old_test", "", "" }, { "safe/ride_test", "", "" },
+		{ "t/plain_test", "", "" }, { "t/old_test", "", "miss\ttests/v3_new/retired.txt" }, { "features/Mark/mark_test", "", "" }, { "safe/ride_test", "", "" },
 	}
-	local out = { "record 1", "machinery\ttests/harness.lua", "machinery\tWuber/Wuber.toc" }
+	local out = { "record 1", "machinery\ttests/harness.lua", "machinery\tWuber/Wuber.toc", "machinery\ttests/t/old_test.lua", "machinery\ttests/safety-tests.txt", "machinery\ttests/v3_old/retired.txt" }
 	for _, p in ipairs(parts) do
 		out[#out + 1] = "part\t" .. p[1] .. "\t1\t" .. p[2]
-		out[#out + 1] = "read\ttests/" .. p[1] .. ".lua"
+		out[#out + 1] = "read\t" .. C.partFile(p[1])
 		if p[3] ~= "" then out[#out + 1] = p[3] end
 	end
 	out[#out + 1] = "part\trun\t1\t\nlist\ttests/t|lua"
@@ -150,6 +151,12 @@ end
 test("affected tests: nothing changed, or only words and spaces: the safety tests and the ones nobody can judge", function()
 	eq(after(), "", "nothing changed")
 	eq(after({ ["Wuber/A.lua"] = "-- a new line of words\n" .. swap(A, "return pad(n) * 2", "return  pad(n)*2 --[[ twice ]]") }), "", "comments and spaces")
+end)
+
+test("affected tests: a test file the runner only looked for, and one more line on the safety list, change no other test", function()
+	eq(after({ ["tests/t/old_test.lua"] = "eq(2, 3)\n" }), "t/old_test")
+	eq(after({ ["tests/safety-tests.txt"] = "safe/* 1\nlater/* 0\nt/plain_test 1\n" }), "t/plain_test", "the new one runs from now on")
+	eq(after({ ["tests/t/old_test.lua"] = false, ["tests/t/tip_test.lua"] = false }), "run", "old test files taken away: only the runner, which lists them (tests/v3_<part>/retired.txt)")
 end)
 
 test("affected tests: a changed function picks the test files it ran in, and the ones that measure", function()
@@ -224,4 +231,15 @@ test("affected tests: the sets of the map come back as they were written", funct
 		local back = Sel.openSet(Sel.packSet(set, n), n)
 		for i = 1, n do eq(back[i] == true, set[i] == true, "seed " .. seed .. ", part " .. i) end
 	end
+end)
+
+test("affected tests: a feature's test in the feature's own folder is picked when it is new or changed, and is no addon code", function()
+	local mark, two = "Wuber/Features/Mark/tests/mark_test.lua", "Wuber/Features/Mark/tests/two_test.lua"
+	eq(after({ [mark] = "eq(3, 4)\n" }), "features/Mark/mark_test", "changed")
+	eq(after({ [two] = "eq(1, 1)\n" }), "features/Mark/two_test", "new")
+	eq(C.partOf(mark), "features/Mark/mark_test")
+	eq(C.partFile("features/features_test"), "tests/features/features_test.lua", "the tests of the feature folders themselves")
+	eq(C.partOf("tests/lib/files.lua"), nil, "a helper")
+	eq(C.isAddon(mark), false)
+	eq(C.isAddon("Wuber/Features/Mark/Main.lua"), true)
 end)

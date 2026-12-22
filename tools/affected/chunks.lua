@@ -4,6 +4,7 @@
 --   C.functions(text)    -> { { key, hash, at, words }, ... }   1 = the main chunk, then every function in the order they open
 --   C.statements(words)  -> { { hash, names, field, owners, words, given }, ... }   the statements of the main chunk (functions(text)[1].words)
 --   C.instrument(text, first) -> the text with a marker at the start of every function (ids first, first + 1, ...), the same list
+--   C.partFile(part) -> the path of a test file from the root; C.partOf(path) -> its part, or nil; C.isAddon(path)
 --   C.hash(text)         -> 5 characters; C.fileHash(text): the same, line ends as "\n" whatever the checkout did
 --
 -- key   where the function sits: the path of names from the main chunk ("main/UI.Draw/local row#1"); a function with no name is
@@ -290,6 +291,21 @@ function C.instrument(text, first)
 	end
 	out[#out + 1] = sub(text, from)
 	return table.concat(out), list
+end
+
+-- A test file ("part", the name tests/run.lua --files= takes) and its path. A feature's test lives in the feature's own folder
+-- (docs/FEATURES.md): "features/BagMarks/bagmarks_test" is Wuber/Features/BagMarks/tests/bagmarks_test.lua, a test and no addon code.
+function C.partFile(part)
+	local folder, name = part:match("^features/([%w_]+)/(.+)$")
+	return folder and ("Wuber/Features/%s/tests/%s.lua"):format(folder, name) or "tests/" .. part .. ".lua"
+end
+function C.partOf(rel)
+	local folder, name = rel:match("^Wuber/Features/([%w_]+)/tests/(.+)%.lua$")
+	if folder then return "features/" .. folder .. "/" .. name end
+	return not rel:find("^tests/lib/") and rel:match("^tests/(.+)%.lua$") or nil
+end
+function C.isAddon(rel)
+	return rel:find("%.lua$") and (rel:find("^Wuber/") or rel:find("^lab/")) and not rel:find("^Wuber/Features/[%w_]+/tests/") and true or false
 end
 
 return C

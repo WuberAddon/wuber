@@ -48,7 +48,7 @@ local function listDir(dir)
 	return out
 end
 local function keys(t) local k = {} for x in pairs(t) do k[#k + 1] = x end table.sort(k) return k end
-local function isAddon(rel) return rel:find("%.lua$") and (rel:find("^Wuber/") or rel:find("^lab/")) and true or false end
+local isAddon, partFile = C.isAddon, C.partFile
 -- a folder's names, as H.listFiles gives them (tests/out is what runs leave behind)
 local function listing(root, key)
 	local dir, ext = key:match("^(.*)|(.*)$")
@@ -261,7 +261,7 @@ local function join(root, n, dir)
 		local p = parts[name]
 		local all = { p }
 		if name ~= "run" then
-			for h in pairs(helpersOf("tests/" .. name .. ".lua")) do
+			for h in pairs(helpersOf(partFile(name))) do
 				all[#all + 1] = helpers[h]
 				into(reads, h, i)
 			end
@@ -269,8 +269,8 @@ local function join(root, n, dir)
 		local flags = {}
 		-- "m" in a record: memory, processor time or the debug hook. Only memory is moved by code that does not run, and only a file
 		-- that says collectgarbage can have asked for it (the runner's and the fake game's own calls are not recorded)
-		local memory = (slurp(root .. "/tests/" .. name .. ".lua") or ""):find("collectgarbage", 1, true)
-		for h in pairs(name ~= "run" and helpersOf("tests/" .. name .. ".lua") or {}) do
+		local memory = (slurp(root .. "/" .. partFile(name)) or ""):find("collectgarbage", 1, true)
+		for h in pairs(name ~= "run" and helpersOf(partFile(name)) or {}) do
 			memory = memory or (slurp(root .. "/" .. h) or ""):find("collectgarbage", 1, true)
 		end
 		for _, q in ipairs(all) do
@@ -291,6 +291,13 @@ local function join(root, n, dir)
 	end
 	-- the recorded test times only decide which shard a test goes to (tests/lib/shard.lua)
 	machinery["tests/fixtures/test-times.txt"] = nil
+	-- the list of safety tests only judges the tests on it, and those run every time
+	machinery[M.SAFETY] = nil
+	-- the runner looks whether each test file it names is still there (tests/lib/retired.lua): that is no reading of what stands in it
+	for name in pairs(parts) do if name ~= "run" then machinery[partFile(name)] = nil end end
+	-- nor does it matter to another test which old test files a part of version 3 took away: decide sees that they are gone
+	local function retired(rel) return rel:find("^tests/v3_[%w_]+/retired%.txt$") ~= nil end
+	for _, t in ipairs({ machinery, missing }) do for rel in pairs(t) do if retired(rel) then t[rel] = nil end end end
 	machinery["tests/run.lua"], machinery["tests/harness.lua"] = true, true
 	for _, m in ipairs(keys(machinery)) do
 		local text = slurp(root .. "/" .. m)
@@ -453,7 +460,7 @@ function M.decide(map, root, finer)
 
 	-- the test files there are now: new ones, changed ones, the safety tests, the ones nobody can judge
 	local textOf = {}
-	local function partText(name) if textOf[name] == nil then textOf[name] = slurp(root .. "/tests/" .. name .. ".lua") or false end return textOf[name] end
+	local function partText(name) if textOf[name] == nil then textOf[name] = slurp(root .. "/" .. partFile(name)) or false end return textOf[name] end
 	local present, runner = {}, slurp(root .. "/tests/run.lua") or ""
 	for name in runner:gmatch('"([%w_%-][%w_%-/]*)"') do if name ~= "harness" and partText(name) then present[name] = true end end
 	for name in runner:gmatch('"/([%w_%-/]+)%.lua"') do if not name:find("^lib/") and partText(name) then present[name] = true end end
@@ -465,6 +472,11 @@ function M.decide(map, root, finer)
 			for _, f in ipairs(listDir(root .. "/tests/" .. folder)) do
 				if f:find("_test%.lua$") then present[folder .. "/" .. f:gsub("%.lua$", "")] = true end
 			end
+		end
+	end
+	for _, folder in ipairs(listDir(root .. "/Wuber/Features")) do
+		for _, f in ipairs(listDir(root .. "/Wuber/Features/" .. folder .. "/tests")) do
+			if f:find("_test%.lua$") then present["features/" .. folder .. "/" .. f:gsub("%.lua$", "")] = true end
 		end
 	end
 	present.run = true
@@ -573,7 +585,7 @@ function M.decide(map, root, finer)
 	-- a helper that writes a changed name: every part that names the helper
 	if #queue > 0 then
 		for _, r in ipairs(map.reads) do
-			if r[1]:find("^tests/.*%.lua$") and not map.index[r[1]:gsub("^tests/", ""):gsub("%.lua$", "")] then
+			if r[1]:find("^tests/.*%.lua$") and not map.index[C.partOf(r[1]) or ""] then
 				local text = slurp(root .. "/" .. r[1])
 				for _, q in ipairs(text and queue or {}) do
 					if text:find(q.name, 1, true) and text:find("%f[%w_]" .. q.name .. "%f[^%w_]") and (not q.file or text:find("upvalue", 1, true)) then

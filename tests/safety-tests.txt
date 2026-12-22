@@ -165,10 +165,10 @@ mutation/* 1101
 attacks/* 156
 clicks/* 114
 oldnew/* 101
-reload/* 182
+reload/* 184
 
 # What attackers broke without a test going red
 gaps300/* 17
 
 # The choice of the tests itself (tools/affected)
-affected/* 14
+affected/* 16

@@ -1511,6 +1511,7 @@ local function buildHome(body)
 		end
 			if not eatsEarly and type(W.Eats) == "table" and type(W.Eats.HomeSlot) == "function" then local eh, ec = W.Eats.HomeSlot(content, INNER, PAD, s.listTop) s.listTop = s.listTop + (tonumber(eh) or 0) if ec then s.emptyUnder = ec end end -- (2.6.0) the Wuber Eats card
 		do local shMod = W.Mod and W.Mod("UI.Rider.ScrollHop"); if type(shMod) == "table" and type(shMod.HomeSlot) == "function" then local sh, sc = shMod.HomeSlot(content, INNER, PAD, s.listTop) s.listTop = s.listTop + (tonumber(sh) or 0) if sc then s.emptyUnder = sc end end end -- (2.6.1) the Scroll Hop card
+		do local h, c = W.FeatureCards("home", content, INNER, PAD, s.listTop) s.listTop = s.listTop + h if c then s.emptyUnder = c end end -- the features' cards (docs/FEATURES.md)
 		if UI.FlightMap and #list == 0 and not f then UI.FlightMap.EmptySlot(s, content, PAD) end
 		-- (2.3.2, E2) the card is gone because no driver serves the usual place: say so, no button
 		local note = s.usualNote

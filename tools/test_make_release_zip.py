@@ -168,6 +168,20 @@ class Stamp(unittest.TestCase):
                 self.assertEqual(z.read(a), p.read(b), a.filename)
         self.assertEqual(z.comment, g("rev-parse", "HEAD").strip().encode())
 
+    def test_a_features_tests_stay_out_of_the_zip_but_not_out_of_the_scrubbed_archive(self):
+        d, g = repo(dict(ADDON, **{"Features/Tea/Tea.lua": "local x = 1\n", "Features/Tea/tests/tea_test.lua": "-- see F" + ":\\proj\n"}))
+        for extra in (["--version", "1.2.3"], []):
+            out = os.path.join(tempfile.mkdtemp(), "w.zip")
+            r = cli(d, *extra, "HEAD", out, "--curseforge", tempfile.mkdtemp(), "--changelog", clean_changelog())
+            self.assertEqual(r.returncode, 0, r.stderr)
+            names = zipfile.ZipFile(out).namelist()
+            self.assertIn("Wuber/Features/Tea/Tea.lua", names)
+            self.assertEqual([n for n in names if "tests" in n], [])
+        # tools/pr-checks.sh and tools/pr-ready.py scrub a git archive: this repository's attributes may hide no feature's file from it
+        attr = subprocess.run(["git", "check-attr", "export-ignore", "--", "Wuber/Features/Tea/tests", "Wuber/Features/Tea/tests/tea_test.lua"],
+                              cwd=os.path.dirname(HERE), capture_output=True, text=True, check=True).stdout
+        self.assertEqual(attr.count("export-ignore: unspecified"), 2, attr)
+
     def test_default_ref_is_head(self):
         d, _ = repo(ADDON)
         out = os.path.join(tempfile.mkdtemp(), "w.zip")

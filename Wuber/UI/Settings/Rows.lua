@@ -4,7 +4,7 @@
 --   section() starts a new group under a quiet heading that does not say the page's name again.
 -- API: UI.settings
 -- Internals: LISTWORDS, buildOverHead, buildNoteRows, buildNotesSwitch, INNER, KEYWORDS, N, PAD, S, TOP_H, WIN_W, btn, index, buildDriving, keyRow, optToggle, tipsOn, setTips, buildDriving2, buildDriving3, buildRiding8, buildRidingAdv, syncStarterNote, resetEarningsRow,
---   buildWindow8, languageRow, streamRow, eatsRow, stowRows, sync8, buttonRow, call, db, dopts, hiddenCount, inCombat, isWarlock, row, runCheck,
+--   buildWindow8, languageRow, streamRow, featureRows, eatsRow, stowRows, sync8, buttonRow, call, db, dopts, hiddenCount, inCombat, isWarlock, row, runCheck,
 --   safeScript, section, headingText, groupAt, grow, set, st, toggleRow, friendlyPlatesOn, turnOnPlates, newerVersion, aboutText,
 --   syncUpdates (round 11); (decisions N) resetDone ("3 settings reset." with Undo for 10 s), SENDING and sendingRow (the
 --   one quiet row that states what Wuber sends, and how much; its numbers are the code's: see SENDING);
@@ -1988,6 +1988,28 @@ local function streamMarkRow(parent, y)
 	-- (the tooltip is named on the row's own line: the text fit coverage reads it as a tooltip, which sizes itself)
 	return toggleRow(parent, y, "streamMark", W.L["Streaming: login cover marker"], W.L["A tiny mark the Wuber Streamer Kit looks for."], W.L["On: while you are in the world, Wuber draws a tiny two-colour block in the top-left corner of the game. The Wuber Streamer Kit looks for it in OBS and shows your game on stream only while the block is there, so the login screen and your account name never reach your viewers. The kit's overlay hides the block. Nothing is sent to other players. Off: no block."],
 		function() return db().streamMark == true end, function(on) set("streamMark", on and true or false) end)
+end
+
+-- The rows features declare for a page (docs/FEATURES.md): the feature's own switch, then its settings, in load order at the end
+-- of the page. Each is an ordinary switch row, so the search finds it; `find` adds words a player might type.
+function Mod.featureRows(parent, y, page)
+	local function add(control, r, get, put)
+		if r.page ~= page then return end
+		y = toggleRow(parent, y, control, W.L[r.label], r.sub and W.L[r.sub] or "", W.L[r.tip], get, put)
+		st.index[#st.index].find = r.find and W.L[r.find] or nil
+	end
+	for _, f in ipairs(W.features or {}) do
+		local id, spec = f.id, f.spec
+		if W.FeatureShown(id) then
+			if spec.switch then
+				add("feature." .. id, spec.switch, function() return W.FeatureOn(id) end, function(on) W.SetFeature(id, on) end)
+			end
+			for _, r in ipairs(spec.settings or {}) do
+				add(r.key, r, function() return W.FeatureSetting(r.key) == true end, function(on) set(r.key, on and true or false) end)
+			end
+		end
+	end
+	return y
 end
 
 local function foldDB()
