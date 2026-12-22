@@ -7,7 +7,7 @@
 -- Internals: buildConfirm, Mod.rankOnCard, Mod.glowOnCard (2.9.0 GLOW UP badge; UI.Rider.Pay's helpers at run time), buildFinding (hands on to UI.Rider.Ride), leaveGroup and tierChip (UI.Rider.Booking's), stackCard, raincheckFor, side, aboutLines,
 --   widenDial, foldedAbout, foldBuild, foldLayout, sideUpdate, ridesWith, againLine, againChip, aboutBuild, wideBlocks, ROW_AGAIN,
 --   minutesLeft, buildBounty, buildBountyChip, pickWhereTiles, whereText, buildWhere, updateWhere, Acts (raidAsk, pinFor)
--- Uses: UI.Kit, UI.Secure, UI.Rider.HomeMap, UI.Rider.Cards, UI.Rider.Home (usualPlace, the capitals), UI.Rider.Booking
+-- Uses: UI.Kit, UI.Secure, UI.Rider.HomeMap, UI.Rider.Cards, UI.Rider.Home, UI.Rider.Booking
 -- Sets: HomeMap's m.avoid and m.visBottom on its strip
 -- Later: UI.Fold (Register: the unfolded "confirm" page, Confirm and Finding), UI.Rider.WorldMap
 --   (Build, Show, Wanted: the side pane's Here/World control, the route and the destination's ring), UI.Rider.Ride (buildFinding)

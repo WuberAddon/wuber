@@ -12,7 +12,7 @@
 --   placeCard, fillCard, openBook, onLand, wireLand, startWatch, beginFlight
 -- Sets: UI.Bird's HelperCard, HideHelperNudge, ShowHelperNudge; MageTipCard, TryMageTip, HideMageTip, MageTipWhy, MageTipSetUp, MageTipHow;
 --   RealmAskCard, TryRealmAsk, HideRealmAsk, RealmAskWhy, RealmAskPick, RealmAskWanted; GetHelperCard, ShowGetHelper, HideGetHelper, GetHelperWhy
--- Uses: UI.Kit, UI.Bird (Card, NextStopCard, HideNextStop)
+-- Uses: UI.Kit, UI.Bird
 -- Later: UI.Map.Map (RedrawSoon)
 -- Events: listens On PLAYER_CONTROL_LOST, On TAXIMAP_CLOSED, On PLAYER_REGEN_DISABLED,
 --   On PLAYER_ENTERING_WORLD, Listen RIDE (from the first flight: On PLAYER_CONTROL_GAINED), Listen MAYOPEN_CLOSED;

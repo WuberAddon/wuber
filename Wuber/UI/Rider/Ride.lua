@@ -6,7 +6,7 @@
 -- API: UI.DoAction, UI.FlexText, UI.RitualText
 -- Internals: buildFound, buildFinding, leaveRow, invitePending, buildKitchen, kitchenTick, passTick, verAtLeast, founderLook,
 --   fitHeader (Mod.fitHeader), Mod.crewWait (2.5.2: the summon waits for a clicker), s.payRows (the pay card's rows)
--- Uses: UI.Kit, UI.Secure, UI.Rider.HomeMap, UI.Rider.Confirm (sideUpdate: the map pane Finding shares), UI.Rider.Booking
+-- Uses: UI.Kit, UI.Secure, UI.Rider.HomeMap, UI.Rider.Confirm, UI.Rider.Booking
 -- Later: UI.Share (the share pill's registration, at run time)
 -- Events: listens Listen RITUAL; fires (none)
 -- Standalone: no

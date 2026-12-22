@@ -7,7 +7,7 @@
 -- API: UI.Rider.ListBar.Order, SetOrder, NextOrder, FreeOnly, SetFreeOnly, NoteOf, Apply, Build, LayoutBar, LayoutFoot, BuildSeenBlock, LayoutSeenBlock,
 --   UI.FillPlaceChips, UI.LayoutCards
 -- Internals: chip, setChip, placeChips; module state freeOnly (session only, never saved)
--- Uses: UI.Kit, UI.Rider.Cards (buildCard, fillCard, applySearch)
+-- Uses: UI.Kit, UI.Rider.Cards
 -- Later: UI.Rider.Cards (the note on the row and in its tip), UI.Rider.Confirm (the note under the name),
 --   UI.Rider.Home (places the bar and the foot, filters and orders the list; layoutGroupFinder), UI.Rider.HeardRows (UI.HeardBlock.Layout)
 -- Events: listens (none); fires (none)
