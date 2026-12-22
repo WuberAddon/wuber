@@ -229,7 +229,7 @@ function UI.BuildRaidCard(content)
 	return u
 end
 
--- today's bounty and "Where to?" are UI.Rider.Confirm's (they ask for a summon), loaded after this file: called by name
+-- today's bounty and the first view (Where to?) are UI.Rider.Confirm's (they ask for a summon), loaded after this file: called by name
 local function minutesLeft(b) return ConfirmMod.minutesLeft(b) end
 local function buildBounty(e) return ConfirmMod.buildBounty(e) end
 local function buildBountyChip(content) return ConfirmMod.buildBountyChip(content) end
