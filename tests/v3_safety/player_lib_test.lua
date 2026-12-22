@@ -70,3 +70,31 @@ test("player lib: a button without words is found by its tip, and a box by what 
 	eq(P.box(r, "Ratchet"), nil, "no box holds another")
 	T.clean(w)
 end)
+
+test("player lib: it finds the drawn button of every invisible one by the button's name, and a name it does not know is an error", function()
+	local w = T.newWorld()
+	local d = T.driver(w, T.ANITA)
+	local r = T.rider(w, T.TESTCHAR)
+	T.settle(w)
+	T.goOnline(d)
+	T.openConfirm(r, "anita lift")
+	w:advance(1.5)
+	local slots, src = r.W.UI.SlotButtons(), assert(io.open(H.root .. "/Wuber/UI/Secure.lua", "rb"))
+	local code = src:read("*a")
+	src:close()
+	ok(slots.request, "control: the page draws Request")
+	eq(P.request(r), slots.request, "P.request is that button")
+	-- (each button that Secure.lua makes: its name in the game and its slot)
+	local seen = 0
+	for name in code:gmatch('makeSecure%("(Wuber%a+Button)"') do
+		seen = seen + 1
+		ok(pcall(P.slot, r, name), "the library knows " .. name)
+	end
+	for name in code:gmatch('advertButton%("(Wuber%a+Button)"') do
+		seen = seen + 1
+		ok(pcall(P.slot, r, name), "the library knows " .. name)
+	end
+	ok(seen >= 10, "control: ten buttons at least are read from the code (" .. seen .. ")")
+	ok(not pcall(P.slot, r, "WuberNoSuchButton"), "a name nobody knows is an error, not an empty place")
+	T.clean(w)
+end)
