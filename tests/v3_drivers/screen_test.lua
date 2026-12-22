@@ -146,29 +146,36 @@ test("v3 drivers rows: a redraw with nothing new makes no frame and writes no wo
 	done(w)
 end)
 
-test("v3 drivers rows: a very cheap driver is last and lower, readable, and opens like any other", function()
+test("v3 drivers rows: a very cheap driver is last of those as ready as they are, and lower, readable, and opens like any other", function()
 	local w, r, W, hear, show = rider()
 	local DL = W.DriverList
-	if not DL.Quiet then -- (the engine's rule, until it is on this branch: quiet drivers come behind everybody else)
+	if not DL.Quiet then -- (the engine's rule, until it is on this branch: a quiet driver comes behind all who are as ready: open, then busy)
 		local sorted = DL.Sorted
 		DL.Quiet = function(d) return d.price < 10000 end
 		DL.Sorted = function(...)
-			local out, quiet = {}, {}
-			for _, d in ipairs(sorted(...)) do table.insert(DL.Quiet(d) and quiet or out, d) end
-			for _, d in ipairs(quiet) do out[#out + 1] = d end
+			local out = {}
+			local all = sorted(...)
+			for _, state in ipairs({ "open", "busy" }) do
+				for _, quiet in ipairs({ false, true }) do
+					for _, d in ipairs(all) do
+						if d.state == state and DL.Quiet(d) == quiet then out[#out + 1] = d end
+					end
+				end
+			end
 			return out
 		end
 	end
 	hear("Mia Runner", "Undercity", 12500, { state = "busy", queue = 2 })
 	hear("Bob Stone", "Ratchet", 5000)
 	hear("Nia Walker", "Ratchet", 14000)
-	hear("Eva Stone", "Undercity", 5500, { state = "busy", queue = 1, danger = 2 })
+	hear("Eva Stone", "Ratchet", 5500, { state = "busy", queue = 1, danger = 2 })
 	local rows = show()
 	local a, b, c, e = rows["mia runner"], rows["bob stone"], rows["nia walker"], rows["eva stone"]
-	ok(c:GetTop() > a:GetTop() and a:GetTop() > b:GetTop() and a:GetTop() > e:GetTop(), "both under everybody else, also under one who is busy")
+	local places = { { "Nia, open", c }, { "Bob, open and very cheap", b }, { "Mia, busy", a }, { "Eva, busy and very cheap", e } }
+	for i = 2, #places do ok(places[i - 1][2]:GetBottom() > places[i][2]:GetTop(), places[i][1] .. " stands under " .. places[i - 1][1]) end
 	ok(b:GetHeight() < a:GetHeight())
 	ok(b.subText:find("Ratchet", 1, true), b.subText)
-	eq(e.subText:sub(1, 28), "Undercity · Danger · Busy", "a danger and a wait are said here too: " .. e.subText)
+	eq(e.subText:sub(1, 25), "Ratchet · Danger · Busy", "a danger and a wait are said here too: " .. e.subText)
 	ok(e.shield:IsShown())
 	eq(words(b.price), "50s")
 	eq(b:GetAlpha(), 1, "quiet by its colours, never see-through")
