@@ -745,9 +745,18 @@ function E.check(c, opts)
 		end
 	end)
 	local sheetsUp = E.sheets(c, opts.chrome or E.chromeOf(c))
+	-- (3.0.0) a sheet's card on the glass window: the dim behind it stops a corner's height above the window's foot, and the card covers
+	-- that last piece (T.Sheet). The card may stand out at the dim's foot, at no other side.
+	local function cardOnDim(a, b)
+		local sh = S[a.frame].parent
+		if not sh or sh ~= S[b.frame].parent then return false end
+		local dim, card = rawget(sh, "dim"), rawget(sh, "card")
+		if card == a.frame then a, b = b, a end
+		return dim == a.frame and card == b.frame and b.vis.l >= a.vis.l - K.SLOP and b.vis.r <= a.vis.r + K.SLOP and b.vis.t <= a.vis.t + K.SLOP
+	end
 	-- box on box: a pill, card or bar half over another (neither inside the other, neither the other's ancestor)
 	pairsOf(boxes, "vis", function(a, b)
-		if isAncestor(a.frame, b.frame) or isAncestor(b.frame, a.frame) then return end
+		if isAncestor(a.frame, b.frame) or isAncestor(b.frame, a.frame) or cardOnDim(a, b) then return end
 		if tipRoot and a.root ~= b.root and (a.root == tipRoot or b.root == tipRoot) then return end
 		local w, h = inter(a.vis, b.vis)
 		-- (job 2525, E) a page box under a modal sheet's dim (wholly or partly covered by the sheet) is covered on purpose:
@@ -781,20 +790,27 @@ function E.check(c, opts)
 		if side and n > K.EDGE and not boxOf[ctl.frame] then add(out, "offscreen", E.nameOf(ctl.frame), ("off the screen (%s by %.0f)"):format(SIDE[side], n), E.nameOf(ctl.frame) .. " off screen") end
 	end
 	-- a scroll cue under an empty view: the rows it says are below never drew (a text, or a drawn card or square
-	-- such as the heatmap's, right above it is a row that drew: BRIEF22 L1)
+	-- such as the heatmap's, right above it is a row that drew: BRIEF22 L1). (3.0.0) A text anywhere across the view counts, a heading
+	-- at its left edge too; the view reaches as far to both sides of the cue as its parent does on the nearer one (a wide page's other
+	-- pane is another view). The space is counted in the window's own units, not the screen's.
 	for _, t in ipairs(shown) do
 		if t.text:match("^Scroll for") or t.text:match("more below") then
 			local top = nil
+			local p, mid = H.rect(S[t.obj].parent), (t.rect.l + t.rect.r) / 2
+			local half = math.max((t.rect.r - t.rect.l) / 2, p and math.min(mid - p.l, p.l + p.w - mid) or 0)
+			local size = (H.effScale(t.obj) or 1) / (H.effScale(c.env.UIParent) or 1)
 			for _, list in ipairs({ shown, boxes }) do
 				for _, u in ipairs(list) do
 					if u ~= t and u.root == t.root and u.vis.b >= t.vis.t - 0.5 then
-						local w = math.min(u.vis.r, t.rect.r) - math.max(u.vis.l, t.rect.l)
+						local reach = list == shown and half or (t.rect.r - t.rect.l) / 2
+						local w = math.min(u.vis.r, mid + reach) - math.max(u.vis.l, mid - reach)
 						if w > 0 and (not top or u.vis.b < top) then top = u.vis.b end
 					end
 				end
 			end
-			if top and top - t.vis.t > K.CUE_GAP then
-				add(out, "emptycue", textName(t), ("%.0f units of blank space above the cue: the rows it points at are missing"):format(top - t.vis.t), E.nameOf(t.obj) .. " empty")
+			local gap = top and (top - t.vis.t) / size
+			if gap and gap > K.CUE_GAP then
+				add(out, "emptycue", textName(t), ("%.0f units of blank space above the cue: the rows it points at are missing"):format(gap), E.nameOf(t.obj) .. " empty")
 			end
 		end
 	end

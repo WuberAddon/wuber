@@ -109,6 +109,40 @@ test("layout engine: a scroll cue under blank space is emptycue; under a drawn c
 	end
 end)
 
+-- (3.0.0) the dim behind a sheet on the glass window stops a corner's height above the foot, where the card covers the window
+test("layout engine: a sheet's card may stand out at the foot of its own dim, at no other side and over no other sheet's", function()
+	local function run(x, y, own)
+		local w, c, frame, text = screen()
+		local win = frame(nil, 100, 100, 300, 400)
+		local sheet = frame(win, 0, 0, 300, 400)
+		local dim, card = frame(sheet, 0, 20, 300, 380, true), frame(sheet, x, y, 300, 200, true)
+		text(card, 20, 100, "A sheet")
+		if own then sheet.dim, sheet.card = dim, card end
+		return kinds(E.check(c)).boxes or 0
+	end
+	eq(run(0, 0, true), 0, "the card covers the last piece")
+	eq(run(30, 0, true), 1, "it stands out at the side")
+	eq(run(0, 0, false), 1, "control: two boxes that are no sheet")
+end)
+
+-- (3.0.0) a heading at the view's left edge is above a cue in its middle, though not over its words; on a wide page the other pane is not.
+-- And 88 units of a window half as big again are 132 on the screen: still 88 for who reads the page.
+test("layout engine: emptycue looks across the whole view of the cue, not into the pane beside it, and in the window's own units", function()
+	local function run(headX, scale, headY)
+		local w, c, frame, text = screen()
+		local win = frame(nil, 10, 10, 600, 400, true)
+		win:SetScale(scale or 1)
+		text(win, headX, headY or 60, "Milestones")
+		text(win, 10, 380, "Trips")
+		text(win, 130, 10, "Scroll for more") -- in the middle of the left pane (0 to 300, or so)
+		return kinds(E.check(c)).emptycue or 0
+	end
+	eq(run(8), 0, "a heading at the left edge, beside the cue")
+	eq(run(420), 1, "one in the pane on the right only: the cue's own pane is empty")
+	eq(run(130, 1.5, 110), 0, "88 of the window's units, 132 of the screen's")
+	eq(run(130, 1, 160), 1, "control: 138 of the window's units")
+end)
+
 -- the portal art's see-through rim (E.ART_RIM): a title 3 units under its box sits beside it; under a
 -- solid card's edge it is under
 test("layout engine: a text just under the portal art's see-through rim is not under it; under a solid card it is", function()
