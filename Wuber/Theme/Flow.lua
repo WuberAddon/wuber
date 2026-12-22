@@ -4,29 +4,48 @@
 --   width by what each part needs. Widths are the words' own (T.FitWidth: the game's measure with the kit's margin), so
 --   a longer language, or the client's own font (Russian, Korean, Chinese), moves the parts instead of cutting the words.
 --   Three plans that only compute (T.FlowPlan, T.FlowShare, T.FlowSpread) and a frame that lays its parts out (T.Flow).
--- API: T.FLOW, T.FlowNeed, T.FlowPlan, T.FlowShare, T.FlowSpread, T.Flow, Flow:Add, Flow:Clear, Flow:Layout
--- Internals: (none)
--- Uses: Theme.Tokens
+--   (3.0.0) The one measuring rule, part:Fit(width) -> height, for words and any other part (T.FitPart), and the rows and
+--   grids of T.Column (Theme.Stack), which follow it.
+-- API: T.FLOW, T.FlowNeed, T.FlowPlan, T.FlowShare, T.FlowSpread, T.FitPart, T.Flow, Flow:Add, Flow:Clear, Flow:Layout,
+--   Flow:Fit
+-- Internals: Mod.Size, Mod.mark, Mod.SetOnce, Mod.IsWords, Mod.FitOf, Mod.Need, Mod.Take, Mod.Row, Mod.Grid (all for Theme.Stack)
+-- Uses: Theme.Tokens, Theme.Forms (T.PlaceOnce)
 -- Later: (none)
--- Events: listens (none); fires (none)
+-- Events: listens login, FONT_READY, TEXT_SCALE; fires (none)
 -- Standalone: no
--- Test: tests/theme/flow_test.lua
+-- Test: tests/theme/flow_test.lua, tests/v3_foundation/layout_*_test.lua
 -- From: (new in 2.6.0; design 4597, migration plan row 4)
 --
 local _, W = ...
-local Mod = W.Module("Theme.Flow", { "Theme.Tokens" })
+local Mod = W.Module("Theme.Flow", { "Theme.Tokens", "Theme.Forms" })
 
 local T = W.Theme
 local Try = T.Try
-
--- gap: between two parts of a line; line: between two lines; edge: the least room left at either end of a spread row
-T.FLOW = { gap = 8, line = 4, edge = 3 }
 
 local function num(v)
 	v = tonumber(v)
 	if v == nil or v ~= v then return nil end
 	return v
 end
+
+-- Mod.Size(v[, usual]) -> a number: a size of the look table by its name ("gap.big"), a number as it is, nil: the usual
+-- name. (USUAL: today's numbers, for as long as Theme.Tokens has no T.Look.)
+local USUAL = { ["gap.small"] = 4, ["gap.usual"] = 8, ["gap.big"] = 12, ["pad.page"] = 18, ["pad.card"] = 12,
+	["row.h"] = 44, ["main.h"] = 46, ["pill.h"] = 44 }
+local function size(v, usual)
+	if v == nil then v = usual end
+	if type(v) ~= "string" then return num(v) or 0 end
+	if type(T.Look) == "function" then return num(T.Look(v)) or 0 end
+	if not USUAL[v] then W.Error("T.Column", "no size is called " .. v) end
+	return USUAL[v] or 0
+end
+Mod.Size = size
+
+-- gap: between two parts of a line; line: between two lines (both from the look table); edge: the least room left at
+-- either end of a spread row
+T.FLOW = setmetatable({ edge = 3 }, { __index = function(_, k)
+	if k == "gap" then return size("gap.usual") elseif k == "line" then return size("gap.small") end
+end })
 
 -- T.FlowNeed(part) -> the width a part asks for: a number as it is; part.flowNeed (a number, or a function of the part);
 -- a label (a font string) its words' own width (T.FitWidth, the game's measure); any other frame its width now.
@@ -129,6 +148,249 @@ function T.FlowSpread(widths, centres, opts)
 end
 
 ---------------------------------------------------------------------------
+-- (3.0.0) The one measuring rule: a part takes a width and answers how tall it is with its real words
+---------------------------------------------------------------------------
+
+-- Mod.mark counts everything after which words measure differently or parts are drawn differently: another theme or look,
+-- another size of the window, a font that arrived late. Whatever was measured or drawn under an older mark is done again.
+Mod.mark = 0
+local function turned() Mod.mark = Mod.mark + 1 end
+W.Listen("FONT_READY", turned)
+W.Listen("TEXT_SCALE", turned)
+W.OnLogin(function() T.OnTheme(Mod, turned) end) -- (T.OnTheme: a theme, the colour-blind switch and a look)
+
+-- a width or height is only written when it is another one -> whether it was
+local function setOnce(r, set, get, v)
+	local now = num(r[get](r))
+	if now and math.abs(now - v) < 0.01 then return false end
+	r[set](r, v)
+	return true
+end
+Mod.SetOnce = setOnce
+
+-- what kind of part: words (a font string), one that measures itself (Fit is a field its maker gave it), or a plain frame
+local function isWords(r) return r:GetObjectType() == "FontString" end
+local function fitOf(r) return rawget(r, "Fit") end
+Mod.IsWords, Mod.FitOf = isWords, fitOf
+
+local CJK = "[\227-\233\239]" -- Chinese and Japanese: written without spaces, a line may end after any character
+
+-- a label that was drawn smaller for one long word (fitWords) gets its own size back
+local function ownSize(fs, m)
+	if m.own then
+		if fs.wuberBase == m.base then T.SetFont(fs, m.own, fs.wuberWeight) end
+		m.own, m.base, m.width = nil, fs.wuberBase, nil
+	end
+end
+
+-- What a label measured is kept on the label (fs.wuberMeasure) and stands until its words, size, weight, scale or font
+-- are others. T.textEpoch: every text refresh sets words again, so they are asked again too.
+local function memo(fs)
+	local text, parent = fs:GetText(), fs:GetParent()
+	text = type(text) == "string" and text:find("%S") and text or ""
+	local scale = parent and parent:GetEffectiveScale() or 1
+	local m = fs.wuberMeasure
+	if not m then
+		m = {}
+		fs.wuberMeasure = m
+	end
+	if m.text ~= text or m.base ~= fs.wuberBase or m.weight ~= fs.wuberWeight or m.scale ~= scale or m.mark ~= Mod.mark
+		or m.epoch ~= T.textEpoch then
+		ownSize(fs, m)
+		m.text, m.base, m.weight, m.scale, m.mark, m.epoch = text, fs.wuberBase, fs.wuberWeight, scale, Mod.mark, T.textEpoch
+		m.need, m.width = nil, nil
+	end
+	return m
+end
+
+-- the longest word and its width (Inter's by the width table; the game's own answer in any other font)
+local function longestWord(fs, text)
+	local word, far = "", 0
+	if text:find("|", 1, true) then -- (a picture is no word, and its path may hold spaces)
+		text = text:gsub("|T.-|t", "WW"):gsub("|A.-|a", "WW"):gsub("|n", "\n")
+	end
+	for w in text:gmatch("%S+") do
+		local n = T.MeasureText(w, fs.wuberBase or "body", fs.wuberWeight)
+		if n > far then word, far = w, n end
+	end
+	if T.poppins == false or not fs.wuberBase then far = T.GameWidth(fs, word) end
+	return word, far
+end
+
+-- a word wider than the room: the game would end it in "...", however many lines there are. The game is only believed for
+-- a word that is at least close: right after a change its answer can still be the old one.
+local function wordTooWide(fs, text, width)
+	if text:find(CJK) then return false end
+	local _, far = longestWord(fs, text)
+	return far > width or (far * 1.1 > width and Try(fs, "IsTruncated") == true)
+end
+
+-- Words wrap at the width and are as tall as the game draws them: a label gets no height of its own (and one that had been
+-- given one gets that of its words), so no line can be cut.
+-- One word wider than the whole room is the only thing drawn smaller, and only as far as it must (a long German word in a
+-- title); at the smallest size it breaks inside the word.
+local function fitWords(fs, width)
+	local m = memo(fs)
+	if m.text == "" then return 0 end
+	if m.width == width and (fs.wuberRoom == nil or fs.wuberRoom == width) then return m.height end
+	ownSize(fs, m)
+	m.width = width
+	if type(fs.SetPara) == "function" then -- (T.Para measures itself)
+		fs.paraW = width
+		fs:SetWidth(width)
+		m.height = math.ceil(num(fs:SetPara(m.text)) or 0)
+		return m.height
+	end
+	if not m.wraps then
+		m.wraps = true
+		m.fixed = math.abs((num(fs:GetHeight()) or 0) - (num(fs:GetStringHeight()) or 0)) > 1
+		fs.wuberLines, fs.wuberShrinkFirst = nil, nil
+		if (num(Try(fs, "GetMaxLines")) or 0) > 0 then fs:SetMaxLines(0) end
+		fs:SetWordWrap(true)
+		Try(fs, "SetJustifyV", "TOP")
+	end
+	if m.fixed then fs:SetHeight(2000) end
+	local free = m.text:find(CJK) ~= nil
+	Try(fs, "SetNonSpaceWrap", free)
+	fs:SetWidth(width)
+	while wordTooWide(fs, m.text, width) do
+		local next
+		for _, px in ipairs(T.SCALE) do
+			if fs.wuberBase and px < fs.wuberBase then next = px end
+		end
+		if not next then
+			if not free then Try(fs, "SetNonSpaceWrap", true) end
+			break
+		end
+		m.own = m.own or fs.wuberBase
+		T.SetFont(fs, next, fs.wuberWeight)
+		m.base = fs.wuberBase
+	end
+	local h, lines = num(fs:GetStringHeight()) or 0, num(Try(fs, "GetNumLines")) or 1
+	-- no answer from the game: its font is still loading. The font table's guess stands in until FONT_READY
+	if h <= 0 then lines = T.ParaLines(m.text, fs.wuberBase or "body", fs.wuberWeight, width) end
+	if fs.wuberBase then h = math.max(h, T.TextHeight(fs, lines)) end
+	m.height = math.ceil(h - 0.01)
+	if m.fixed then fs:SetHeight(m.height) end
+	return m.height
+end
+
+-- T.FitPart(part, width) -> height: the measuring rule for any part. Words wrap; a part with Fit is asked; any other frame
+-- takes the width and keeps the height it was given. What did not change is not measured or set again.
+function T.FitPart(part, width)
+	if isWords(part) then return fitWords(part, width) end
+	local fit = fitOf(part)
+	if fit then
+		local ran, h = W.Safe("T.Column", fit, part, width)
+		h = ran and num(h)
+		if h then return math.max(0, h) end
+	else
+		setOnce(part, "SetWidth", "GetWidth", width)
+	end
+	return num(part:GetHeight()) or 0
+end
+
+-- Mod.Need(e, part) -> the width the part asks for, and the least it can do with. Words: on one line, and their longest
+-- word. Any other part: part.flowNeed (T.FlowNeed) or the width it has, and part.flowMin (a number, or a function of the
+-- part; none: it is never squeezed). e.given: the width it was squeezed or stretched to here, which is not its own.
+local function needOf(e, part)
+	if isWords(part) then
+		local m = memo(part)
+		if m.text == "" then return 0, 0 end
+		if not m.need then
+			ownSize(part, m)
+			local need = 0
+			for line in m.text:gsub("|n", "\n"):gmatch("[^\n]+") do need = math.max(need, T.FitWidth(part, line)) end
+			m.need = math.ceil(need)
+			m.min = m.text:find(CJK) and 3 * T.DrawnSize(part.wuberBase or "body")
+				or math.ceil(T.FitWidth(part, (longestWord(part, m.text))))
+			m.min = math.min(m.min, m.need)
+		end
+		return m.need, m.min
+	end
+	local need
+	if part.flowNeed ~= nil then
+		need = T.FlowNeed(part)
+	else
+		need = num(part:GetWidth()) or 0
+		if e.given and math.abs(need - e.given) < 0.5 then need = e.need or need else e.given = nil end
+	end
+	local least = part.flowMin
+	if type(least) == "function" then
+		local _, n = W.Safe("T.Column", least, part)
+		least = n
+	end
+	least = math.ceil((num(least) or need) - 0.01)
+	return math.max(math.ceil(need - 0.01), least), least
+end
+Mod.Need = needOf
+
+-- Mod.Take(part, holder, frame): a part stands in one place. It leaves the column, row or grid it stood in, becomes a child
+-- of frame and loses its old points; the holder places it. A part whose maker gave it part:Stands() is told so (a button sets
+-- its flowNeed and flowMin there).
+function Mod.Take(part, holder, frame)
+	if type(part) ~= "table" or type(part.SetPoint) ~= "function" then
+		error("T.Column: a part is a frame, a picture or words", 3)
+	end
+	if Try(part, "IsProtected") == true then
+		error("T.Column: a protected button never stands in a column (UI.Slot lays it over the drawn one)", 3)
+	end
+	if part.wuberIn then part.wuberIn:Drop(part) end
+	part.wuberIn = holder
+	if part.wuberOut then -- (hidden because it had been taken out: Column:Clear)
+		part.wuberOut = nil
+		part:Show()
+	end
+	if part:GetParent() ~= frame then part:SetParent(frame) end
+	part:ClearAllPoints()
+	if rawget(part, "Stands") then part:Stands() end
+end
+
+-- the row or grid these very parts stand in already, taken out by Column:Clear: it is used again, no new frame
+local function standing(parts, kind)
+	local old = parts[1] and parts[1].wuberIn
+	if not old or old.kind ~= kind or old.wuberIn or #old.parts ~= #parts then return nil end
+	for i, part in ipairs(parts) do if old.parts[i].part ~= part then return nil end end
+	return old
+end
+
+local function dropFrom(list, part)
+	for i = #list, 1, -1 do
+		if list[i].part == part then table.remove(list, i) end
+	end
+	part.wuberIn = nil
+end
+
+-- What each shown part of a row or a grid asks for, kept in its entry; self.stale when any of it changed (until the next
+-- Fit). A filling part keeps its place without words too: what stands beside it must not jump.
+local function askAll(self)
+	for _, e in ipairs(self.parts) do
+		local on, need, min = e.part:IsShown() and true or false, 0, 0
+		if on then need, min = needOf(e, e.part) end
+		if need <= 0 and not e.o.fill then on = false end
+		if e.on ~= on or e.need ~= need or e.min ~= min then
+			e.on, e.need, e.min, self.stale = on, need, min, true
+		end
+	end
+end
+
+local function widest(parts, field)
+	local n = 0
+	for _, e in ipairs(parts) do if e.on then n = math.max(n, e[field]) end end
+	return n
+end
+
+-- the end of a Fit: the frame takes its size, and its maker is told when the height is another
+local function sized(self, width, height)
+	setOnce(self, "SetWidth", "GetWidth", width)
+	setOnce(self, "SetHeight", "GetHeight", math.max(1, height))
+	local was = self.height
+	self.height = height
+	if was ~= height and type(self.onHeight) == "function" then W.Safe("T.Flow onHeight", self.onHeight, self, height) end
+	return height
+end
+
+---------------------------------------------------------------------------
 -- T.Flow: a frame that lays its parts out in lines
 ---------------------------------------------------------------------------
 
@@ -212,6 +474,121 @@ function Flow.Layout(self, width)
 	return y, lines
 end
 
+-- One line of a row, parts from..to: each has the width it can't go under (e.w). What is left goes first to the parts that
+-- need more, the smallest want first, and the rest to the part that fills; without one the line stands at self.align.
+local function shareLine(self, on, from, to, width, gap)
+	local spare, fill, wants = width - gap * (to - from), nil, {}
+	for i = from, to do
+		local e = on[i]
+		spare = spare - e.w
+		if e.o.fill then fill = e end
+		wants[#wants + 1] = e.o.fill and 0 or math.max(0, math.min(e.need, width) - e.w)
+	end
+	spare = math.max(0, spare)
+	local more, fits = T.FlowShare(wants, spare)
+	for i = from, to do
+		local extra = fits and wants[i - from + 1] or more[i - from + 1]
+		on[i].w = on[i].w + extra
+		spare = spare - extra
+	end
+	if fill then fill.w, spare = fill.w + spare, 0 end
+	local x = (self.align == "RIGHT" and spare) or (self.align == "CENTER" and math.floor(spare / 2)) or 0
+	for i = from, to do
+		on[i].x = x
+		x = x + on[i].w + gap
+	end
+end
+
+-- the least a part gets on a line of this width. Words that fill are not squeezed into less than a third of it, and words
+-- that need no more than half of it stay on one line (a price): both go on to the next line first. self.breaks: every part does.
+local function leastOf(self, e, width)
+	if e.o.fill then return math.max(e.min, math.min(e.need, width / 3)) end
+	if self.breaks or (e.need <= width / 2 and isWords(e.part)) then return e.need end
+	return e.min
+end
+
+-- which part stands on which line, and how wide. A row keeps its parts side by side for as long as every word fits: the
+-- widest wrap first.
+local function arrange(self, width, gap)
+	local on, asks = {}, {}
+	for _, e in ipairs(self.parts) do
+		if e.on then
+			on[#on + 1] = e
+			e.w = math.floor(math.min(leastOf(self, e, width), width))
+			asks[#on] = e.w
+		end
+	end
+	local places, lines = T.FlowPlan(asks, width, { gap = gap })
+	local from = 1
+	while from <= #on do
+		local to = from
+		while on[to + 1] and places[to + 1].line == places[from].line do to = to + 1 end
+		shareLine(self, on, from, to, width, gap)
+		for i = from, to do on[i].line = places[from].line end
+		from = to + 1
+	end
+	self.lines = lines
+end
+
+-- flow:Fit(width) -> height: the measuring rule for a row (T.Column's Row). Every part is measured at the width it gets, so
+-- words wrap beside each other; the parts keep their order whatever the align. Nothing changed: nothing is done.
+function Flow.Fit(self, width)
+	width = math.floor(num(width) or self.width or 0)
+	askAll(self)
+	local moved = self.stale or self.fitW ~= width or self.fitMark ~= Mod.mark
+	local gap = size(self.gapName, "gap.usual")
+	if moved then arrange(self, width, gap) end
+	for _, e in ipairs(self.parts) do
+		if e.on then
+			local part = e.part
+			local h
+			if e.o.fill or isWords(part) or fitOf(part) then
+				h = T.FitPart(part, e.w)
+				e.given = e.w
+			else
+				h = num(part:GetHeight()) or 0
+			end
+			if e.h ~= h then e.h, moved = h, true end
+		end
+	end
+	if not moved then return self.height end
+	self.fitW, self.fitMark, self.stale = width, Mod.mark, nil
+	local tall = self.tall or {}
+	self.tall = tall
+	for l = 1, math.max(1, self.lines) do tall[l] = 0 end
+	for _, e in ipairs(self.parts) do
+		if e.on then tall[e.line] = math.max(tall[e.line], math.ceil(e.h)) end
+	end
+	local y, line = 0, 1
+	for _, e in ipairs(self.parts) do
+		if e.on then
+			if e.line ~= line then
+				if tall[line] > 0 then y = y + tall[line] + gap end
+				line = e.line
+			end
+			T.PlaceOnce(e.part, "TOPLEFT", self, "TOPLEFT", e.x, -(y + math.floor((tall[line] - e.h) / 2)))
+		end
+	end
+	return sized(self, width, y + tall[line])
+end
+
+function Flow.Drop(self, part)
+	dropFrom(self.parts, part)
+	self.stale = true
+end
+
+-- what a row asks for inside another row: all its parts on one line, and its widest word
+function Flow.flowNeed(self)
+	askAll(self)
+	local n, gap = 0, size(self.gapName, "gap.usual")
+	for _, e in ipairs(self.parts) do if e.on then n = n + (n > 0 and gap or 0) + e.need end end
+	return n
+end
+function Flow.flowMin(self)
+	askAll(self)
+	return widest(self.parts, "min")
+end
+
 -- T.Flow(parent, opts) -> a frame whose parts (flow:Add) are laid out in lines by flow:Layout(width). opts: width,
 -- gap (T.FLOW.gap), lineGap (T.FLOW.line), align ("LEFT" or "RIGHT"), onHeight (fn(flow, height)).
 function T.Flow(parent, opts)
@@ -220,7 +597,7 @@ function T.Flow(parent, opts)
 	f:SetSize(num(opts.width) or 1, 1)
 	for k, v in pairs(Flow) do f[k] = v end
 	f.parts, f.width = {}, num(opts.width)
-	f.gap = num(opts.gap) or T.FLOW.gap
+	f.gap, f.gapName = num(opts.gap) or T.FLOW.gap, opts.gap
 	f.lineGap = num(opts.lineGap) or T.FLOW.line
 	f.align = opts.align or "LEFT"
 	f.onHeight = opts.onHeight
@@ -228,3 +605,106 @@ function T.Flow(parent, opts)
 end
 
 Mod.Flow = Flow
+
+-- Mod.Row(parent, parts, opts) -> a T.Flow of these parts, laid out by Fit. opts: gap, fill (the part that takes the rest of
+-- its line), breaks, align ("LEFT", "CENTER", "RIGHT").
+function Mod.Row(parent, parts, opts)
+	local row = standing(parts, "row")
+	if not row then
+		row = T.Flow(parent)
+		row.kind = "row"
+		for _, part in ipairs(parts) do
+			Mod.Take(part, row, row)
+			row:Add(part)
+		end
+	end
+	row.gapName, row.align, row.breaks, row.stale = opts.gap, opts.align, opts.breaks and true or false, true
+	for _, e in ipairs(row.parts) do e.o.fill = e.part == opts.fill end
+	return row
+end
+
+---------------------------------------------------------------------------
+-- (3.0.0) Mod.Grid: equal cells in lines (T.Column's Grid)
+---------------------------------------------------------------------------
+
+local Grid = {}
+
+-- how many cells stand side by side: as many as were asked for, fewer when a word would not fit its cell. When it has to
+-- be fewer, no part is left alone on the last line if one less still avoids it (four go two and two, not three and one).
+local function cellsFor(self, width, gap)
+	local count = 0
+	for _, e in ipairs(self.parts) do if e.on then count = count + 1 end end
+	local want = math.max(1, math.min(self.cols, count))
+	local min, n = widest(self.parts, "min"), want
+	while n > 1 and math.floor((width - gap * (n - 1)) / n) < min do n = n - 1 end
+	if n < want and n > 2 and count % n == 1 and count % (n - 1) ~= 1 then n = n - 1 end
+	return n
+end
+
+function Grid.Fit(self, width)
+	width = math.floor(num(width) or 0)
+	askAll(self)
+	local moved = self.stale or self.fitW ~= width or self.fitMark ~= Mod.mark
+	local gap = size(self.gapName, "gap.usual")
+	if moved then
+		self.across = cellsFor(self, width, gap)
+		self.cell = math.floor((width - gap * (self.across - 1)) / self.across)
+	end
+	for _, e in ipairs(self.parts) do
+		if e.on then
+			local h = math.ceil(T.FitPart(e.part, self.cell))
+			e.given = self.cell
+			-- (a plain frame keeps the height the grid stretched it to: that is not its own)
+			if e.tall and h == e.tall and not isWords(e.part) and not fitOf(e.part) then h = e.h end
+			if e.h ~= h then e.h, moved = h, true end
+		end
+	end
+	if moved then
+		self.fitW, self.fitMark, self.stale = width, Mod.mark, nil
+		local y, tall, at, first = 0, 0, 0, 1
+		local function line(last) -- the cells of one line are as tall as its tallest
+			for i = first, last do if self.parts[i].on then self.parts[i].tall = tall end end
+			y, first = y + tall, last + 1
+		end
+		for i, e in ipairs(self.parts) do
+			if e.on then
+				if at == self.across then
+					line(i - 1)
+					y, tall, at = y + gap, 0, 0
+				end
+				T.PlaceOnce(e.part, "TOPLEFT", self, "TOPLEFT", at * (self.cell + gap), -y)
+				tall, at = math.max(tall, e.h), at + 1
+			end
+		end
+		line(#self.parts)
+		sized(self, width, y)
+	end
+	for _, e in ipairs(self.parts) do
+		if e.on and not isWords(e.part) then setOnce(e.part, "SetHeight", "GetHeight", math.max(1, e.tall)) end
+	end
+	return self.height
+end
+
+Grid.Drop = Flow.Drop
+Grid.flowMin = Flow.flowMin
+function Grid.flowNeed(self)
+	askAll(self)
+	return widest(self.parts, "need") * self.cols + size(self.gapName, "gap.usual") * (self.cols - 1)
+end
+
+-- Mod.Grid(parent, parts, opts) -> grid. opts: cols (how many side by side, 2), gap.
+function Mod.Grid(parent, parts, opts)
+	local grid = standing(parts, "grid")
+	if not grid then
+		grid = CreateFrame("Frame", nil, parent)
+		grid:SetSize(1, 1)
+		for k, v in pairs(Grid) do grid[k] = v end
+		grid.kind, grid.parts = "grid", {}
+		for _, part in ipairs(parts) do
+			Mod.Take(part, grid, grid)
+			grid.parts[#grid.parts + 1] = { part = part, o = {} }
+		end
+	end
+	grid.cols, grid.gapName, grid.stale = math.max(1, num(opts.cols) or 2), opts.gap, true
+	return grid
+end
