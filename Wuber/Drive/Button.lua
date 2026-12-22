@@ -21,7 +21,7 @@
 --   (You Drive, You Decide) a place the player gave it (W.Char().btnPos, per character; the account's old
 --   btnDB().pos is taken once) is never moved for the window: it lies above the window there, and the window opens beside it: UI.Window.
 -- Uses: Drive.Cast, Drive.Plan
--- Later: (none)
+-- Later: UI.Driver.Mini (D.MiniSize: how large the console under the button is)
 -- Events: listens On PLAYER_REGEN_DISABLED, On PLAYER_REGEN_ENABLED, login, Listen DRIVE, Listen
 --   DRIVE_CREW, Listen PROVIDER, Listen FOLD, login, On DISPLAY_SIZE_CHANGED, On UI_SCALE_CHANGED, Listen SETTINGS (miniScale); fires -
 -- Standalone: no
@@ -249,15 +249,23 @@ function DR.AutoScale()
 	return math.max(1, math.min(2.2, math.floor(1800 / h * 10 + 0.5) / 10))
 end
 
--- (2.6.5) Small game windows: until a size is chosen, the button and its console under it (at most MINI_H tall, below)
+-- (E3) The console under the floating button (UI.Driver.Mini) says how large it is: its least width, its height with that many
+-- riders (nil: as a rule) and the most riders it lists, in its own units. No console: no room is kept for one.
+local function miniSize(rows)
+	local D = W.Driver
+	if type(D) ~= "table" or type(D.MiniSize) ~= "function" then return 0, 0, 0 end
+	return D.MiniSize(rows)
+end
+
+-- (2.6.5) Small game windows: until a size is chosen, the button and its console under it (miniSize)
 -- take at most 30% of the screen's width and 45% of its height on a short screen (1280x720 or 1366x768 at UI scale 1),
 -- a share that grows to 40% and 75% on a tall one (T.ScreenShare), so big screens keep the size they had. Never under
 -- SHARE_MIN (the console's smallest texts stay readable). A size the player chose (Big button size) is kept as chosen.
 local SHARE_SHORT, SHARE_TALL, SHARE_MIN = { 0.30, 0.45 }, { 0.40, 0.75 }, 0.8
-local MINI_TALL = 300 -- the console's most (MINI_H, below)
 local function shareCap()
 	local T = W.Theme
-	local s = T and T.ScreenShare and T.ScreenShare(WIDTH, HEIGHT + MINI_TALL, SHARE_SHORT, SHARE_TALL)
+	local _, tall = miniSize()
+	local s = T and T.ScreenShare and T.ScreenShare(WIDTH, HEIGHT + tall, SHARE_SHORT, SHARE_TALL)
 	return s and math.max(SHARE_MIN, s) or nil
 end
 
@@ -449,14 +457,10 @@ local function placeDocked(b, slot)
 	return true
 end
 
--- The floating button and the mini console under it (about MINI_H tall, at the
+-- The floating button and the mini console under it (miniSize, at the
 -- button's scale) must stay on screen and clear of the open phone. The handset hangs outside
 -- WuberFrame (bezel at the sides, status bar on top, home strip below), so its box is the
 -- window padded by UI.PHONE. In UIParent units; nil when the window is not shown.
-local MINI_H = 300
--- (round 31, HUNT-94) the console's own measures (UI.Driver.Mini, its units): 8 above the rows, 48 a row, 16 the
--- "+N more" line and 38 the pills; at most four rows
-local MINI = { rows = 4, row = 48, base = 90 } -- (base: the foot's two lines, Pause / Close and Main window)
 local winBoxBuf = {}
 local settledWinBox = {}
 local function copyWinBox(live)
@@ -572,7 +576,8 @@ local function keepClear(b, s, free, placed)
 	-- (2.9.0, any size) a Large console is wider than the button it hangs from (their left edges are one line): the
 	-- room kept is as wide as the wider of the two, so it keeps off the window and on the screen at every size
 	local dsz = W.UI and type(W.UI.DriveScale) == "function" and N(W.UI.DriveScale()) or 1
-	local gw = math.max(240, WIDTH) * s * math.max(1, dsz)
+	local mw, tall, most = miniSize()
+	local gw = math.max(mw, WIDTH) * s * math.max(1, dsz)
 	local bh = HEIGHT * s
 	-- (You Drive, You Decide) a place the player chose ignores the main window: only the screen's edge clamps it
 	local bx = (not placed) and state.winBox or nil
@@ -632,12 +637,12 @@ local function keepClear(b, s, free, placed)
 	-- can still keep off the chat and the minimap)
 	-- (2.9.0) the console has its own size on top of the button's (W.UI.DriveScale: Small, Medium = 1, Large)
 	local ms = s * dsz
-	local room = MINI_H * ms
+	local room = tall * ms
 	local mh = miniHeight()
 	local function asNow() state.miniKey = tostring(mh and math.floor(mh + 0.5) or "-") end -- the watch re-places when it changes
-	local function rowsRoom(n) return (MINI.base + MINI.row * n) * ms + 8 end
+	local function rowsRoom(n) return select(2, miniSize(n)) * ms + 8 end
 	state.miniKey, state.miniRows = nil, nil
-	-- (2.6.5) a console taller than MINI_H (four rows with the "+N more" line and its foot) gets room for its whole
+	-- (2.6.5) a console taller than it is as a rule (four rows with the "+N more" line and its foot) gets room for its whole
 	-- height, so its foot keeps off the chat on a short screen (1024x768: 17 more reached into the chat); re-placed when it changes
 	if mh and mh * ms + 8 > room then
 		room = mh * ms + 8
@@ -646,8 +651,9 @@ local function keepClear(b, s, free, placed)
 	if bh + room > sh then
 		-- (round 31, HUNT-94) and the console has only the rows that room holds (B.MiniRows; "+N more in Wuber's
 		-- Drive tab" says where the rest are): a raid-sized list at 2.2 on 768 units hung 20 off the bottom
-		local n = math.max(0, math.min(MINI.rows, math.floor(((sh - bh - 8) / ms - MINI.base) / MINI.row)))
-		if n < MINI.rows then state.miniRows = n end
+		local n = most
+		while n > 0 and rowsRoom(n) > sh - bh do n = n - 1 end
+		if n < most then state.miniRows = n end
 		room = math.min(mh and (mh * ms + 8) or rowsRoom(n), rowsRoom(n))
 		asNow()
 	end
@@ -670,7 +676,7 @@ local function keepClear(b, s, free, placed)
 	-- button alone has a clear one
 	if bx and (not x or not clear) then
 		-- (round 31) a shorter console first: fewer rows where that has a clear place
-		for n = (state.miniRows or MINI.rows) - 1, 1, -1 do
+		for n = (state.miniRows or most) - 1, 1, -1 do
 			local g = bh + rowsRoom(n)
 			local x2, y2, c2, m2 = find(g)
 			if x2 and c2 and g < gh - 0.5 then
@@ -790,7 +796,7 @@ local function fitBeside(bx, s)
 	local sw = N(UIParent:GetWidth())
 	if not (bx and sw) then return nil end
 	local room = math.max(bx[1] - 8, sw - bx[2] - 8) - 2
-	local fit = math.floor(room / math.max(240, WIDTH) * 100) / 100
+	local fit = math.floor(room / math.max((miniSize()), WIDTH) * 100) / 100
 	if fit >= FIT_MIN and fit < s - 0.005 then return fit end
 	return nil
 end
@@ -1531,7 +1537,8 @@ local function unseen(b)
 	l, r, bt, tp = l * k, r * k, bt * k, tp * k
 	-- a button with its console that is bigger than the screen cannot fit: not a fault to re-place
 	local s = N(b:GetScale()) or 1
-	local fits = math.max(240, WIDTH) * s <= sw + 1 and (HEIGHT + MINI_H) * s <= sh + 1
+	local mw, tall = miniSize()
+	local fits = math.max(mw, WIDTH) * s <= sw + 1 and (HEIGHT + tall) * s <= sh + 1
 	if r - l < 1 or tp - bt < 1 or (fits and (l < -1 or bt < -1 or r > sw + 1 or tp > sh + 1)) then return "off screen" end
 	local bx, win = windowBox(), WuberFrame
 	if bx and l < bx[2] and r > bx[1] and bt < bx[4] and tp > bx[3] then
