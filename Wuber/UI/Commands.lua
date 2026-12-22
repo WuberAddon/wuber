@@ -923,6 +923,9 @@ function W.MissingParts()
 	if type(W.Theme) ~= "table" or type(W.Theme.FlowPlan) ~= "function" then out[#out + 1] = "Theme_Flow" end
 	-- Theme/Stack.lua (2.6.0): titles by their real heights; the screens fall back to their old offsets without it
 	if type(W.Theme) ~= "table" or type(W.Theme.Stack) ~= "function" then out[#out + 1] = "Theme_Stack" end
+	-- (3.0.0) the new pictures (Media/v3): the game finds them only when it starts, and Theme/Pictures.lua with them. Until then
+	-- T.HasArt() says no and everything is drawn with the older ones
+	if type(W.Theme) ~= "table" or type(W.Theme.HasArt) ~= "function" or not W.Theme.HasArt() then out[#out + 1] = "Theme_Pictures" end
 	-- Living Themes (skins, motion, particles, picker, quick setup): nil-safe on /reload with old file list
 	if type(W.Theme) ~= "table" or type(W.Theme.Skins) ~= "table" then out[#out + 1] = "Theme_Skins_Registry" end
 	for _, n in ipairs({ "ArcanePlasma", "FelFire", "LiquidGold", "Molten", "Frost", "Shadow", "DaylightDeluxe", "MidnightNeon", "ColorblindSafe" }) do
