@@ -7,8 +7,8 @@
 -- API: T.TextHeight, T.LineExtra, T.Stack, Stack:Add, Stack:Layout, Stack:Bottom, T.Changed, T.Forget, T.Column,
 --   Column:Add, Column:Row, Column:Grid, Column:Blocks, Column:Foot, Column:Reveal, Column:InView, Column:Clear,
 --   Column:Layout, Column:Fit
--- Internals: lineStep, isText, itemHeight, kindOf, differs, keep, flatten, measure, lay, run
--- Uses: Theme.Tokens (T.DrawnSize, T.Spacing, T.Try), Theme.Forms (T.PlaceOnce, T.Scroll), Theme.Flow (T.FitPart, rows, grids)
+-- Internals: lineStep, isText, itemHeight, kindOf, differs, keep, flatten, putAway, measure, lay, run
+-- Uses: Theme.Tokens (T.DrawnSize, T.Spacing, T.Try), Theme.Forms (T.PlaceOnce, T.Scroll), Theme.Flow (measuring, rows, grids)
 -- Later: UI.Kit (UI.BlockParts, run time: the blocks of other files on a page)
 -- Events: listens login, FONT_READY, TEXT_SCALE, On PLAYER_REGEN_ENABLED; fires (none)
 -- Standalone: no
@@ -190,19 +190,22 @@ local function copyInto(to, from, names)
 	return to
 end
 
--- The copy of one value. spare: this field's tables from before, so that a second copy makes no new one.
+-- The copy of one value. spare: this field's tables from before, so that a second copy makes no new one. now may be one of them
+-- (a part drawn again from what it shows). Only an offer's arg is never filled again: a click hands it on, and the page it opened
+-- goes on using it, a driver and a price. Another arg gets a table of its own, the same one keeps the one it has.
 local function keep(spare, now)
 	if now.label ~= nil or now.act ~= nil then
-		local o = copyInto(spare.offer or {}, now, OFFER)
+		local o, arg = spare.offer or {}, now.arg
 		spare.offer = o
-		o.arg = now.arg
-		if type(now.arg) == "table" then
-			local a = spare.arg or {}
-			spare.arg = a
-			for k in pairs(a) do a[k] = nil end
-			for k, v in pairs(now.arg) do a[k] = v end
-			o.arg = a
+		if type(arg) == "table" then
+			if otherFlat(o.arg, arg) then
+				arg = {}
+				for k, v in pairs(now.arg) do arg[k] = v end
+			else
+				arg = o.arg
+			end
 		end
+		copyInto(o, now, OFFER).arg = arg
 		return o
 	end
 	local list, all = spare.chips or {}, spare.each or {}
@@ -219,7 +222,9 @@ end
 -- new values there. fields: one constant list for each kind of part, with every shown field and the key, price and place its
 -- clicks carry. Also true once after another theme, look, size or font, and after T.Forget. A value is plain, an offer or a
 -- list of chips; the last two are compared by what is in them and copied, so a click never sees a table that was filled
--- again. A function is only the same when it is the same one: make a tip's function once, not at each Data.
+-- again. data may be part.wuberShown itself (a theme: paint what is shown once more). The offers and chips in part.wuberShown
+-- are filled again at the next change, an offer's arg never: a click may hand it on, and who keeps more than that copies it.
+-- A function is only the same when it is the same one: make a tip's function once, not at each Data.
 -- On an error nothing was kept: what is drawn and what a click carries stay together.
 function T.Changed(part, data, fields)
 	local shown, state = part.wuberShown, part.wuberKept
@@ -260,10 +265,17 @@ end
 local Column = {}
 local columns = {} -- every one that was made (the game never takes a frame back)
 local SetOnce, Size, IsWords = FlowMod.SetOnce, FlowMod.Size, FlowMod.IsWords
+local Give, TakeBack, TALL = FlowMod.Give, FlowMod.TakeBack, FlowMod.TALL
 
 -- In a fight the game lets nobody move a protected frame, or one that holds one. Such a column waits for the fight's end.
 local function stuck(r)
 	return type(InCombatLockdown) == "function" and InCombatLockdown() and Try(r, "IsProtected") == true
+end
+
+-- a width a column can be laid out at, or nil: a page that has no size yet answers 0
+local function real(width)
+	width = tonumber(width)
+	return width and width >= 1 and width or nil
 end
 
 -- the column this one stands in, through rows, grids and the card it fills; nil: it stands by itself
@@ -286,7 +298,7 @@ local function footFrame(self)
 	return self.foot
 end
 
--- the parts in their order, blocks among them, as the two stacks place them; what was taken out and put nowhere is hidden
+-- the parts in their order, blocks among them, as the two stacks place them
 local function flatten(self)
 	local n = 0
 	local items = self.main.items
@@ -301,34 +313,43 @@ local function flatten(self)
 		if self.blockFoot then push(self.blockFoot) end
 		for i = #items, n + 1, -1 do items[i] = nil end
 	end
-	for i = #self.gone, 1, -1 do
-		local part = self.gone[i]
-		self.gone[i] = nil
-		if not part.wuberIn and part:IsShown() then
-			part:Hide()
-			part.wuberOut = true
+end
+
+-- What was taken out and put nowhere goes into a frame that never shows. The part itself is not hidden: whether it is shown stays
+-- its page's word alone, which may change while it is out. One its page gave another parent meanwhile is the page's.
+local function putAway(self)
+	while true do
+		local part = next(self.gone)
+		if not part then return end
+		self.gone[part] = nil
+		if not part.wuberIn and part:GetParent() == part.wuberAt then
+			if not self.away then
+				self.away = CreateFrame("Frame", nil, self)
+				self.away:Hide()
+			end
+			part:SetParent(self.away)
 		end
 	end
 end
 
--- how tall each part is at this width -> whether one is not what it was. rest: this column has a height of its own and does
--- not scroll, so a part that fills gets what the others leave, however tall it would like to be.
+-- how tall each part is at this width -> whether one is not what it was. rest: this column has a height of its own and is not made
+-- to scroll, so a part that fills gets what the others leave, however tall it would like to be.
 local function measure(stack, room, rest)
 	local moved = false
 	for _, e in ipairs(stack.items) do
 		local part, h = e.region, 0
 		if part:IsShown() then
-			local least, asks = e.ask ~= nil and Size(e.ask), IsWords(part) or FlowMod.FitOf(part)
-			h = T.FitPart(part, room)
-			if not asks then
-				-- a plain frame that filled keeps the height it was stretched to: its own is the one from before
-				if e.fill and e.own and math.abs(h - e.h) < 0.5 then h = e.own end
-				h = least or h
-				if e.fill then e.own = h else SetOnce(part, "SetHeight", "GetHeight", h) end
-			end
-			if e.fill then
+			local words, least = IsWords(part), e.ask ~= nil and Size(e.ask) or nil
+			local typed = least and not words and not FlowMod.FitOf(part)
+			h = FlowMod.Measure(part, room)
+			if typed then h = least end
+			if e.fill then -- (lay gives it its height)
 				h = math.max(1, least or 0, rest and 0 or h)
-				if e.h and math.abs((tonumber(part:GetHeight()) or 0) - e.h) > 0.5 then moved = true end
+				if math.abs((tonumber(part:GetHeight()) or 0) - e.h) > 0.5 then moved = true end
+			elseif typed then
+				Give(part, TALL, h)
+			elseif not words then
+				TakeBack(part, TALL, h)
 			end
 			h = math.ceil(h - 0.01)
 		end
@@ -373,12 +394,15 @@ local function lay(self, width)
 	if self.fitted then usual = self.holder == self and 0 or "pad.card" end
 	local pad = Size(self.pad, usual)
 	local moved = self.changed or self.mark ~= FlowMod.mark or self.laidW ~= width or self.laidPad ~= pad
-	if self.changed then flatten(self) end
+	if self.changed then
+		flatten(self)
+		putAway(self)
+	end
 	local room = math.max(1, width - 2 * pad)
 	local most
 	if self.own then most = tonumber(self.maxHeight) else most = tonumber(self:GetHeight()) end
 	most = most and most > 0 and most or math.huge
-	if measure(self.main, room, not self.own and not self.scroll and most < math.huge) then moved = true end
+	if measure(self.main, room, not self.own and not self.long and most < math.huge) then moved = true end
 	if self.low and measure(self.low, room) then moved = true end
 	if not moved and self.most == most and not self.owed then return end
 
@@ -395,7 +419,7 @@ local function lay(self, width)
 	end
 	local shown = math.min(full, most)
 	for _, e in ipairs(self.main.items) do
-		if e.fill and e.got > 0 then SetOnce(e.region, "SetHeight", "GetHeight", e.h) end
+		if e.fill and e.got > 0 then Give(e.region, TALL, e.h) end
 	end
 	if self.own then
 		self.sizing = true
@@ -418,18 +442,32 @@ local function lay(self, width)
 			self.scroll:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", 0, under)
 		end
 		self.scroll:SetContentHeight(math.max(1, bodyH))
-		-- one that stands in another and has nothing to scroll leaves the wheel to that one
-		local wheel = outerOf(self) == nil or self.scroll.max > 0
+		-- one that stands in another, or was not made to scroll, takes the wheel only while there is something to scroll
+		local wheel = self.long and outerOf(self) == nil or self.scroll.max > 0
 		if self.wheel ~= wheel then
 			self.wheel = wheel
 			self.scroll:EnableMouseWheel(wheel)
 		end
 	else
 		SetOnce(self.body, "SetHeight", "GetHeight", math.max(1, bodyH))
+		if low > 0 and full > most and not self.told and self:IsVisible() then
+			self.told = true
+			W.Error("T.Column", "its parts lie over its foot: a column with a foot is made with foot = true, then its body can scroll")
+		end
 	end
 	self.mark, self.laidW, self.laidPad, self.most = FlowMod.mark, width, pad, most
 	self.changed, self.owed = nil, nil
 	self.shown, self.full = shown, full
+end
+
+-- where a part stands: self.body, self.foot, or neither (another column, or taken out); and whether it is hidden there
+local function placeOf(self, part)
+	local at, hidden = part, false
+	while at and at ~= self and at ~= self.body and at ~= self.foot do
+		hidden = hidden or not at:IsShown()
+		at = at:GetParent()
+	end
+	return at, hidden
 end
 
 -- where a part is in the scrolled content: its top and bottom, down from the content's top (nil: not placed yet)
@@ -444,9 +482,11 @@ end
 
 local function reveal(self)
 	local part, view = self.want, tonumber(self.scroll:GetHeight()) or 0
+	if view <= 1 or not self.body:GetTop() then return end -- (the page stands nowhere yet: at the next Layout)
+	self.want = nil -- (once: a part that can't be seen now must not move the player's scroll much later)
+	local stands, hidden = placeOf(self, part)
 	local top, bottom = spanOf(self, part)
-	if not top or view <= 1 then return end -- (nothing is placed yet: at the next Layout)
-	self.want = nil
+	if stands ~= self.body or hidden or not top then return end
 	local air, at = Size(nil, "gap.usual"), self.scroll.target or 0
 	local to = at
 	if bottom + air > at + view then to = bottom + air - view end
@@ -461,7 +501,7 @@ local function run(self, width)
 		self.again = true
 		return self.shown or 0, self.full or 0
 	end
-	if not width or width < 1 or stuck(self) or stuck(self.holder) then
+	if not real(width) or stuck(self) or stuck(self.holder) then
 		self.owed = true
 		return self.shown or 0, self.full or 0
 	end
@@ -490,10 +530,9 @@ local function run(self, width)
 end
 
 -- c:Layout([width]) -> the height on screen, the whole height. width: the column's own, its room at the sides too; it is kept,
--- and without one the frame's own width is used. Nothing changed: nothing is done.
+-- and without one (none, or 0) the frame's own width is used. Nothing changed: nothing is done.
 function Column.Layout(self, width)
-	width = tonumber(width)
-	if width then self.given = width end
+	if width ~= nil and (real(width) or not self.fitted) then self.given = real(width) end
 	width = self.given
 	if not width and not self.fitted then width = tonumber(self:GetWidth()) end
 	return run(self, width)
@@ -502,8 +541,8 @@ end
 -- c:Fit(width) -> height: the measuring rule. Who asks places the column, and it is as tall as its parts (up to maxHeight).
 function Column.Fit(self, width)
 	if not self.fitted then self:Stands() end
-	self.given = width
-	return (run(self, width))
+	self.given = real(width)
+	return (run(self, self.given))
 end
 
 -- (Theme.Flow Mod.Take: the column stands in a row, a grid or another column now)
@@ -539,10 +578,11 @@ end
 -- c:Row(parts, { gap =, fill = part, breaks =, align = }) -> row: side by side, words wrapping, and on to a next line when a
 -- word would not fit. fill: this part takes the rest of its line. breaks: a part goes on to the next line as soon as it is
 -- not whole on this one. align: "LEFT", "CENTER", "RIGHT". gap: between the parts (the room above: c:Add(row, { gap = })).
-function Column.Row(self, parts, opts) return self:Add(FlowMod.Row(self.body, parts, opts or {})) end
+-- The same parts give the same row again. For others c:Clear() comes first: without it each call is one more row in the column.
+function Column.Row(self, parts, opts) return FlowMod.Row(self, parts, opts or {}) end
 
 -- c:Grid(parts, { cols =, gap = }) -> grid: equal cells, cols (2) of them side by side, fewer when a word would not fit.
-function Column.Grid(self, parts, opts) return self:Add(FlowMod.Grid(self.body, parts, opts or {})) end
+function Column.Grid(self, parts, opts) return FlowMod.Grid(self, parts, opts or {}) end
 
 -- c:Blocks(page, ids, { gap = }): the blocks of this page (UI.Block) in this order, where it was first called. Asked again at
 -- each redraw: that is what brings them up to date. The foot of the first block that has one lies lowest of all.
@@ -592,21 +632,22 @@ function Column.Drop(self, part)
 end
 
 -- c:Clear(): takes all parts out and keeps the frames. Put them back in any order with c:Add; what is in no column at the next
--- Layout is hidden until it is.
+-- Layout is off the screen until it is, whatever its page shows or hides meanwhile.
 function Column.Clear(self)
-	if self.changed then flatten(self) end
+	flatten(self)
 	for _, stack in ipairs({ self.main, self.low }) do
 		for _, e in ipairs(stack.items) do
 			e.region.wuberIn = nil
-			self.gone[#self.gone + 1] = e.region
+			self.gone[e.region] = true
 		end
 	end
 	self.order, self.feet, self.pages, self.blockFoot, self.changed = {}, {}, {}, nil, true
 end
 
--- c:Reveal(part): scrolls until the part is in view, once; it lays the column out first.
+-- c:Reveal(part): scrolls until the part is in view, once; it lays the column out first. A part that is hidden or stands
+-- nowhere is let be. The foot is always in view: for a part of it only a column around this one scrolls.
 function Column.Reveal(self, part)
-	if self.scroll then
+	if self.scroll and placeOf(self, part) == self.body then
 		self.want = part
 		self:Layout()
 		return
@@ -633,7 +674,7 @@ local function widest(self, which)
 	local n = 0
 	if self.changed then flatten(self) end
 	for _, e in ipairs(self.main.items) do
-		if e.region:IsShown() then n = math.max(n, (select(which, FlowMod.Need(e, e.region)))) end
+		if e.region:IsShown() then n = math.max(n, (select(which, FlowMod.Need(e.region)))) end
 	end
 	return n > 0 and n + 2 * Size(self.pad, self.fitted and self.holder == self and 0 or "pad.card") or 0
 end
@@ -645,8 +686,8 @@ function Column.flowMin(self) return widest(self, 2) end
 local function lend(self, card)
 	if FlowMod.FitOf(card) or card.wuberFrameOf or card == UIParent then return end
 	function card.Fit(_, width)
-		self.holder, self.own, self.fitted, self.given = card, true, true, width
-		return (run(self, width))
+		self.holder, self.own, self.fitted, self.given = card, true, true, real(width)
+		return (run(self, self.given))
 	end
 	if card.flowNeed == nil then
 		function card.flowNeed() return self:flowNeed() end
@@ -655,7 +696,8 @@ local function lend(self, card)
 end
 
 -- T.Column(parent, opts) -> c, a frame. opts: width, pad (room at all four sides), gap, scroll, foot, maxHeight, colour (the
--- surface behind a scrolling body, for its soft edges). It fills its parent; with maxHeight (c.maxHeight, may be changed) it is
+-- surface behind a scrolling body, for its soft edges). With any of scroll, foot and maxHeight a body that is too tall scrolls;
+-- without scroll a part that fills gives way first. It fills its parent; with maxHeight (c.maxHeight, may be changed) it is
 -- as tall as its parts, up to that, and hangs from the parent's top, or stands on its lower edge when it has a foot.
 --   c.body, c.foot   the frames to make children in (a part made elsewhere is moved there)
 --   c.onHeight(shown, full), c.onScroll(top, max)
@@ -664,8 +706,9 @@ function T.Column(parent, opts)
 	opts = opts or {}
 	local c = CreateFrame("Frame", nil, parent)
 	for k, v in pairs(Column) do c[k] = v end
-	c.pad, c.gap, c.given, c.maxHeight = opts.pad, opts.gap, tonumber(opts.width), tonumber(opts.maxHeight)
-	c.order, c.feet, c.gone, c.pages, c.changed = {}, {}, {}, {}, true
+	c.pad, c.gap, c.given, c.maxHeight = opts.pad, opts.gap, real(opts.width), tonumber(opts.maxHeight)
+	c.order, c.feet, c.gone, c.pages, c.rows, c.changed = {}, {}, {}, {}, {}, true
+	c.long = opts.scroll or c.maxHeight
 	if c.maxHeight then
 		local edge = opts.foot and "BOTTOM" or "TOP"
 		c:SetPoint(edge .. "LEFT", parent, edge .. "LEFT", 0, 0)
@@ -676,7 +719,7 @@ function T.Column(parent, opts)
 		c:SetAllPoints(parent)
 		lend(c, parent)
 	end
-	if opts.scroll or c.maxHeight then -- (too tall: the body scrolls)
+	if c.long or opts.foot then -- (too tall: the body scrolls, never over the foot)
 		local s = T.Scroll(c, { colour = opts.colour })
 		s:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0)
 		s:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", 0, 0)
