@@ -21,7 +21,10 @@ local function stage(pictures, fx, theme, tall)
 		for _, id in ipairs(LIVING) do
 			for k = 1, 3 do layer[id .. "_" .. k] = { "layer_" .. id .. "_" .. k, 0.2 * k, 0.5, 1, spot = { 0.2 * k, 0.5, 1, 0.6 } } end
 		end
-		W.Theme.ART = { layer = layer, disc = { 512, 512, 362, 512, 256, 256, 180, 256, 128, 128, 90, 128, 64, 64, 44, 64, 32, 32, 22, 32 } }
+		local all = {} -- (the look table's own keeps the rest: other parts read that)
+		for k, v in pairs(W.Theme.ART or {}) do all[k] = v end
+		all.layer, all.disc = layer, { 512, 512, 362, 512, 256, 256, 180, 256, 128, 128, 90, 128, 64, 64, 44, 64, 32, 32, 22, 32 }
+		W.Theme.ART = all
 		W.Theme.HasArt = function() return true end
 	end
 	local function pick(id)
@@ -395,7 +398,7 @@ local function beside(fx, calm, judge)
 		local was = C.run(w, c, 1)
 		old:Stop()
 		win:Hide()
-		if calm then mayMove(W) end
+		if calm then mayMove(W) else W.Theme.MayMove = nil end
 		M.LivingGlass(host, { corner = 33 })
 		w:advance(0.5)
 		local is = C.run(w, c, 1)
@@ -413,7 +416,7 @@ test("v3 living glass: open, on Full it costs less than 2.9's living window, on 
 		ok(is.calls <= was.calls, ("%s: %.1f calls to the game a frame, 2.9's living window %.1f"):format(what, is.calls, was.calls))
 		ok(is.steps <= was.steps, ("%s: %d Lua steps a frame, 2.9's living window %d"):format(what, is.steps, was.steps))
 	end)
-	for _, fx in ipairs({ "light", "off" }) do -- (Light, until T.MayMove calls it Calm: the layers stand, as in 2.9)
+	for _, fx in ipairs({ "light", "off" }) do -- (Light, while no T.MayMove calls it Calm: the layers stand, as in 2.9)
 		beside(fx, false, function(what, is, was)
 			eq(was.calls + was.steps, 0, what .. ": 2.9's stand still")
 			eq(is.calls + is.steps, 0, what .. ": and these")

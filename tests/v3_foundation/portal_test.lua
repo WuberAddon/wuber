@@ -8,6 +8,13 @@ local C = dofile(T.dir .. "/v3_foundation/motion_cost.lua")(H)
 
 local STEPS = { 512, 512, 362, 512, 256, 256, 180, 256, 128, 128, 90, 128, 64, 64, 44, 64, 32, 32 }
 
+-- the art table with these entries in it (the look table's own keeps the rest: other parts read that)
+local function putArt(W, mine)
+	local all = {}
+	for k, v in pairs(W.Theme.ART or {}) do all[k] = v end
+	for k, v in pairs(mine) do all[k] = v end
+	W.Theme.ART = all
+end
 -- pictures: as after the restart that brings the new ones. (The test names them; whether the files lie in Media is the art's test.)
 local function stage(pictures, fx, tall)
 	local w = T.newWorld({ frameStep = 1 / 60 })
@@ -17,7 +24,7 @@ local function stage(pictures, fx, tall)
 	W.db.fx = fx or "light"
 	W.Fire("SETTINGS", "fx")
 	if pictures then
-		W.Theme.ART = { swirl = STEPS, streak = STEPS, disc = STEPS, runes = { 1024, 1024, 512, 512, 256, 256, 128, 128 } }
+		putArt(W, { swirl = STEPS, streak = STEPS, disc = STEPS, runes = { 1024, 1024, 512, 512, 256, 256, 128, 128 } })
 		W.Theme.HasArt = function() return true end
 	end
 	local box = c.env.CreateFrame("Frame", nil, c.env.UIParent)
@@ -44,7 +51,7 @@ local function near(a, b, by) return math.abs(a - b) <= (by or 0.01) end
 
 test("v3 portal: until the restart it is the old violet picture in its own colours, and asks for no new picture", function()
 	local w, _, W, _, portal = stage(false)
-	W.Theme.ART = { swirl = STEPS } -- (the table is there after a /reload: that says nothing about the pictures)
+	putArt(W, { swirl = STEPS }) -- (the table is there after a /reload: that says nothing about the pictures)
 	local p = portal(220, { ring = true, dots = 2 })
 	w:advance(1)
 	eq(file(p.swirl), "portal_still", "the picture of 2.9")
