@@ -27,6 +27,8 @@ return {
 			"Riding",
 			"Suggestions",
 			"matches: wuber",
+			"matches: %s",
+			"Only when I open it",
 		} },
 	},
 }

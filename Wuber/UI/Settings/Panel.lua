@@ -618,23 +618,25 @@ function Mod.address() return S(W.UPDATE_URL) or "" end
 function Mod.playerKey() return W.myKey end
 function Mod.isAdvanced() return type(W.Advanced) == "function" and W.Advanced() == true end
 
--- Mod.Data("help")    -> { title, lines = the page's sentences (the first one large), address = { title, tip, note, url }, rows = { { id, title, sub,
---   label, tip, act } ... }, footer, note }
+-- Mod.Data("help")    -> { title, lines = the page's sentences (the first one large), address = { title, boxTip, note, url }, rows = { { id, title, sub,
+--   label, buttonTip, act } ... }, footer, note }
 -- Mod.Data("starter") -> { starter, check = the words under those two rows, or nil; list, outdated, onStarter = what they are made of }
 function Mod.Data(arg)
 	if arg == "starter" then return starterNotes() end
 	local out = { title = UI.HELP_TITLE, lines = {}, footer = UI.HELP_FOOTER,
 		note = W.L["/wuber netreport: a network report to copy and share (counts only, no names)"],
 		-- the note that says a newer Wuber is out opens Help here: say how to turn it off (the typed command)
-		address = { title = W.L["Where to get Wuber"], tip = W.L["Click the box, then press Ctrl+C to copy the address."], url = Mod.address(),
+		address = { title = W.L["Where to get Wuber"], url = Mod.address(),
+			boxTip = W.L["Click the box, then press Ctrl+C to copy the address."],
 			note = W.L["To stop the note that says a newer Wuber is out, type /wuber updates off."] } }
 	for i, one in ipairs(UI.HELP) do out.lines[i] = one.text end
 	out.rows = {
-		{ id = "tip", act = "tip", title = W.L["Tips"], sub = W.L["A short hint on the Ride tab."], label = W.L["Show a tip"], tip = W.L["Shows a short Wuber tip again on the Ride tab."] },
+		{ id = "tip", act = "tip", title = W.L["Tips"], sub = W.L["A short hint on the Ride tab."], label = W.L["Show a tip"],
+			buttonTip = W.L["Shows a short Wuber tip again on the Ride tab."] },
 		{ id = "bug", act = "bug", title = W.L["Something not working?"], sub = W.L["Make a report to copy. Nothing is sent."], label = W.L["Report a bug"],
-			tip = W.L["Opens a short report to copy. Other players' names are left out and nothing is sent: you paste it in the comments on Wuber's CurseForge page."] },
+			buttonTip = W.L["Opens a short report to copy. Other players' names are left out and nothing is sent: you paste it in the comments on Wuber's CurseForge page."] },
 		{ id = "feedback", act = "feedback", title = W.L["Got an idea?"], sub = W.L["Tell us what would make Wuber better."], label = W.L["Send feedback"],
-			tip = W.L["Send an idea or feedback from inside the game. The Wuber Helper delivers it."] },
+			buttonTip = W.L["Send an idea or feedback from inside the game. The Wuber Helper delivers it."] },
 	}
 	return out
 end
@@ -1011,15 +1013,16 @@ local function addressBox(parent, d)
 	Try(edit, "HookScript", "OnTextChanged", function(_, userInput) if userInput then pcall(whole, true) end end)
 	safeScript(edit, "OnEscapePressed", function(self) Try(self, "ClearFocus") end)
 	box:EnableMouse(true)
-	T.Tip(box, d.title, d.tip)
-	T.Tip(edit, d.title, d.tip)
+	T.Tip(box, d.title, d.boxTip)
+	T.Tip(edit, d.title, d.boxTip)
 	return box
 end
 
 local function buildHelp(win)
 	local d = Mod.Data("help")
 	help.texts, help.cards, help.bodies = {}, {}, {}
-	help.panel, help.back = newPage(win, 60, W.L["Back to where you were."], "helpBack")
+	local backTip = W.L["Back to where you were."]
+	help.panel, help.back = newPage(win, 60, backTip, "helpBack")
 	local p = help.panel
 	-- (design 2, C) the title ends before the window's buttons (the fold button and the x): its words go on a second line when they do
 	-- not fit beside them; its right end follows the panel's real width (r52 F013: all of the buttons' room, and 8 more)
@@ -1053,7 +1056,7 @@ local function buildHelp(win)
 	help.urlNote = select(2, Mod.paragraph(help.urlCard, 0, d.address.note, "caption", "muted", "regular", INNER - HELP_X * 2, HELP_X))
 	help.rows = T.RowGroup(c, INNER)
 	for _, it in ipairs(d.rows) do
-		local r = help.rows:Row({ title = it.title, sub = it.sub, right = "button", value = it.label, tip = { title = it.label, body = it.tip },
+		local r = help.rows:Row({ title = it.title, sub = it.sub, right = "button", value = it.label, tip = { title = it.label, body = it.buttonTip },
 			onClick = function() UI.Act(Mod, it.act) end })
 		help[it.id .. "Row"], help[it.id] = r, r.button
 	end
@@ -1131,7 +1134,7 @@ function Mod.helpTitle(w)
 	-- Chinese and Russian lines stand taller); from the top 4 above the back arrow, or centred on the arrow 28 down
 	local titleH = math.max(T.TextHeight(title, math.max(lines, N(Try(title, "GetNumLines")) or 1)), N(Try(title, "GetStringHeight")) or 0)
 	help.titleLines = lines
-	help.clipTop = math.max(WIDE.clipTop, math.ceil(lines > 2 and (8 + titleH + 6) or (28 + titleH / 2)))
+	help.clipTop = math.max(WIDE.clipTop, math.ceil(lines > 2 and (8 + titleH + 6) or (28 + titleH / 2 + (lines > 1 and 4 or 0))))
 	help.clip:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -help.clipTop)
 end
 

@@ -247,11 +247,13 @@ local function home()
 			shortTip = shortTip or tip, on = act == "open" and st.sec == id and st.view ~= "results", hidden = act == "open" and not P.SectionShows(id) }
 	end
 	for _, s in ipairs(P.SECTIONS) do add(s[1], s[2], s[3], "open") end
+	local helpTip = W.L["How Wuber finds drivers: why you might see few or none, and what helps."]
 	add("help", W.L["Help: how Wuber finds drivers"], W.L["Why you might see few or no drivers, and what helps."], "help",
-		W.L["Help: finding drivers"], W.L["How Wuber finds drivers: why you might see few or none, and what helps."])
+		W.L["Help: finding drivers"], helpTip)
 	-- the bug report is a row on the home too, not only a row deep in "This window"
+	local bugTip = W.L["Opens a short report to copy. Nothing is sent."]
 	add("bug", W.L["Report a bug"], W.L["Opens a short report to copy: your Wuber version, game build, window and the last errors. Other players' names become \"player 1\", \"player 2\" and nothing is sent."], "bug",
-		nil, W.L["Opens a short report to copy. Nothing is sent."])
+		nil, bugTip)
 	for _, q in ipairs(QUICK) do
 		local t = st.controls and st.controls[q[1]]
 		out.switches[#out.switches + 1] = { id = q[1], icon = q[2], on = t ~= nil and t.get() and true or false, hidden = q[3] and not advanced() or false }
@@ -351,7 +353,7 @@ local function item(f, i)
 	safeScript(b, "OnClick", function(self)
 		local down, m = self.down, self.m
 		self.down = nil
-		if m and (down == nil or down == m) then UI.Act(Panel(), "result", m) end
+		if m and (down == nil or down.key == m.key and down.label == m.label) then UI.Act(Panel(), "result", m) end
 	end)
 	f.items[i] = b
 	return b
@@ -675,7 +677,7 @@ function Mod.why(words)
 		text = W.Lf("matches: %s", table.concat(list, " "))
 	end
 	-- one very long word: as much of it as fits
-	while not fits(text) and #text > 10 do text = text:sub(1, -2) end
+	while not fits(text) and #text > 10 do text = text:gsub("[^\128-\191][\128-\191]*$", "") end
 	return text
 end
 
