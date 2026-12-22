@@ -54,32 +54,27 @@ end
 -- 1. the chip in the rider's list
 ---------------------------------------------------------------------------
 
-test("v24 ranks ui: a driver with 73 summons has the chip Black Cab · 73 with its tooltip; count 0 or an old Wuber has none", function()
+test("v24 ranks ui: a driver with 73 summons has the Black Cab medal, and 73 in the tooltip; count 0 or an old Wuber has none", function()
 	local w, d, r = world(73)
 	local c = card(r)
-	ok(c and c.rankChip, "the row has a chip")
-	ok(c.rankChip:IsShown() and H.visible(c.rankChip), "it shows")
-	eq(c.rankChip.label:GetText(), "Black Cab · 73", "its words")
-	local tip = c.rankChip.wuberTip
-	ok(tip, "a tooltip")
-	eq(resolve(tip.title, c.rankChip), "Black Cab", "its title")
-	eq(resolve(tip.text, c.rankChip), TIP_BODY, "its words")
-	eq(c.rankChip.colour, "muted", "the plain grey style, never gold")
+	ok(c and c.medal and H.visible(c.medal), "the row has the title's medal")
+	ok(c.tip():find("Black Cab: " .. TIP_BODY, 1, true), "its tooltip has the title, the count and what counts: " .. c.tip())
+	eq(c.title.wuberColor, "white", "the name is plain, not gold")
 	T.clean(w)
 	-- count 0: the beacon has no field, no chip
 	local w0, d0, r0 = world(nil)
 	local c0 = card(r0)
 	ok(c0, "a row")
-	ok(not (c0.rankChip and c0.rankChip:IsShown()), "no chip at 0")
+	ok(not (c0.medal and c0.medal:IsShown()), "no chip at 0")
 	T.clean(w0)
 	-- an older Wuber that sends no field: the driver has no rank, the chip goes if it was there
 	local w1, d1, r1 = world(5)
 	local c1 = card(r1)
-	ok(c1 and c1.rankChip and c1.rankChip:IsShown(), "the chip at 5")
+	ok(c1 and c1.medal and c1.medal:IsShown(), "the chip at 5")
 	r1.W.drivers[KEY].rank = nil
 	r1.W.UI.Refresh(true)
 	w1:advance(1)
-	ok(not (c1.rankChip and c1.rankChip:IsShown()), "the old driver (no field): no chip")
+	ok(not (c1.medal and c1.medal:IsShown()), "the old driver (no field): no chip")
 	T.clean(w1)
 end)
 
@@ -123,22 +118,24 @@ test("v24 ranks ui: the chip never overlaps the price or the heart, with a long 
 	local cards = c.W.UI.state.cards
 	for _, name in ipairs({ "mia", "zebediah wolfeschlegelsteinhausen", "anita", "anitb" }) do
 		local row = cards[name]
-		ok(row and row.rankChip and H.visible(row.rankChip), name .. ": the chip shows")
-		local C, P, Hh = H.rect(row.rankChip), H.rect(row.price), H.rect(row.heart)
+		ok(row and row.medal and H.visible(row.medal), name .. ": the chip shows")
+		local C, P, Hh = H.rect(row.medal), H.rect(row.price), H.rect(row.heart)
 		apart(C, P, name .. ": not over the price")
 		apart(C, Hh, name .. ": not over the heart")
 		local R = H.rect(row)
 		ok(C.l >= R.l - 0.5 and C.l + C.w <= R.l + R.w + 0.5 and C.b >= R.b - 0.5 and C.b + C.h <= R.b + R.h + 0.5, name .. ": inside its row")
-		if row.royal and row.royal.chip and H.visible(row.royal.chip) then
-			apart(C, H.rect(row.royal.chip), name .. ": not over the Founder badge")
+		if row.tag and H.visible(row.tag) then
+			apart(C, H.rect(row.tag), name .. ": not over the Founder badge")
 		end
-		apart(C, H.rect(row.title), name .. ": not over the name")
+		local Ti = H.rect(row.title)
+		Ti.w = math.min(Ti.w, row.title:GetStringWidth())
+		apart(C, Ti, name .. ": not over the name")
 		if row.sub and H.visible(row.sub) then
 			local sb = H.rect(row.sub)
 			ok(sb.l >= C.l + C.w - 0.5 or sb.b + sb.h <= C.b + 0.5 or sb.b >= C.b + C.h - 0.5, name .. ": the second line does not run under the chip")
 		end
 	end
-	ok(not (cards.plain.rankChip and cards.plain.rankChip:IsShown()), "a driver with no rank: no chip")
+	ok(not (cards.plain.medal and cards.plain.medal:IsShown()), "a driver with no rank: no chip")
 	T.clean(w)
 end)
 

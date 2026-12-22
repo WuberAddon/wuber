@@ -614,7 +614,7 @@ test("wuberhour: auto-refresh across 16:15, 16:20, 17:20 updates Drive console, 
 	eq(listOn[1].wuberHour, true, "16:20 rider sees wuberHour=true")
 	local rCards = r.W.Mod("UI.Kit").ui and r.W.Mod("UI.Kit").ui.cards
 	local autoCard = rCards and rCards[d.W.myKey]
-	ok(autoCard ~= nil and autoCard.whChip ~= nil and autoCard.whChip:IsShown(), "16:20 rider Home row shows WUBER HOUR chip automatically")
+	ok(autoCard ~= nil and autoCard.subText:find("WUBER HOUR", 1, true) ~= nil and autoCard.cardKind == "gold" and autoCard.card:IsShown(), "16:20 rider Home row shows WUBER HOUR chip automatically")
 	ok(autoCard.price and (autoCard.price:GetText() or ""):find("67s", 1, true) ~= nil, "16:20 rider Home row shows 67s automatically")
 
 	-- 3) Cross 17:20 ("active" -> nil): 1 tick, no manual refresh
@@ -643,7 +643,7 @@ test("wuberhour: auto-refresh across 16:15, 16:20, 17:20 updates Drive console, 
 	eq(#cfgs, 2, "17:20 no duplicate CFG over next 6s")
 	eq(r.W.UI.Drivers()[1].name, "Cheap Lock", "17:20 rider list auto-reverts Cheap Lock to #1")
 	local autoCardOff = rCards and rCards[d.W.myKey]
-	ok(autoCardOff ~= nil and (not autoCardOff.whChip or not autoCardOff.whChip:IsShown()), "17:20 rider Home row hides WUBER HOUR chip automatically")
+	ok(autoCardOff ~= nil and not autoCardOff.subText:find("WUBER HOUR", 1, true) and not (autoCardOff.card and autoCardOff.card:IsShown()), "17:20 rider Home row hides WUBER HOUR chip automatically")
 	ok(autoCardOff.price and (autoCardOff.price:GetText() or ""):find("1g", 1, true) ~= nil, "17:20 rider Home row restores 1g automatically")
 
 	W.SendChannel = origSendChannel

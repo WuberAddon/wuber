@@ -89,6 +89,6 @@ test("r53 c: end to end, the driver card shows the Founder badge for Anita Lift 
 	ok(dr, "the driver is listed")
 	eq(dr and dr.creator, true, "d.creator")
 	local card = UI.state.cards[T.ANITA:lower()]
-	ok(card and card.royal and card.royal.chip:IsShown(), "the Founder badge shows on the card")
+	ok(card and card.tag and card.tag:IsShown() and card.tag:GetText() == "Founder", "the Founder badge shows on the card")
 	T.clean(w)
 end)

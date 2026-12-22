@@ -14,6 +14,7 @@ local function beacon(w, name, o)
 	f[3] = o.dest or f[3]
 	f[7] = tostring(o.price or 5000)
 	f[9] = o.state or "open"
+	f[10] = tostring(o.team or f[10])
 	f[11] = tostring(o.seats or 4)
 	f[15] = tostring(o.queue or 0)
 	f[18] = o.starter or "1"
@@ -50,7 +51,7 @@ local function texts(r) return T.list(r:visibleTexts()):sub(1, 400) end
 local function order(r)
 	local rows = {}
 	for key, c in pairs(r.W.UI.state.cards) do
-		if c.IsShown and c:IsShown() and not c.off then rows[#rows + 1] = { key = key, y = c.targetY or 0 } end
+		if c.IsShown and c:IsShown() then rows[#rows + 1] = { key = key, y = c:GetTop() or 0 } end
 	end
 	table.sort(rows, function(a, b) if a.y ~= b.y then return a.y > b.y end return a.key < b.key end)
 	local out = {}
@@ -89,7 +90,7 @@ for _, n in ipairs({ 0, 1, 12 }) do
 				ok(not has(r, "Sort:"), "no drivers: no bar, the empty state as before: " .. texts(r))
 				ok(has(r, "Tell me when a driver opens") and has(r, "More"), "the empty state has main button and More")
 			else
-				ok(has(r, "Sort: Price"), "the Sort chip shows: " .. texts(r))
+				ok(has(r, "Sort: Best"), "the Sort chip shows: " .. texts(r))
 				ok(has(r, "Open now"), "the Open now chip shows")
 				ok(has(r, "Drivers set their own price and note. Wuber can't check them."), "the grey line shows")
 				ok(H.visible(s.listBar), "the bar frame is up")
@@ -109,6 +110,7 @@ test("driver list B: the Sort chip switches Price and Ready now, reorders and is
 	beacon(w, "Open Cheap", { price = 6000 })
 	beacon(w, "Busy Long", { price = 5000, state = "busy", queue = 5 })
 	beacon(w, "Busy Short", { price = 9000, state = "busy", queue = 1 })
+	r.W.Mod("UI.Rider.ListBar").SetOrder("price")
 	showHome(w, r)
 	local price = order(r)
 	eq(price, "open cheap,open dear,busy long,busy short,paused cheap", "Price order is as today")
@@ -185,10 +187,10 @@ local NOTE = "Free for guildies"
 test("driver list B: a note shows on the row, in its tip and on Confirm", function()
 	local w = T.newWorld()
 	local r = rider(w)
-	beacon(w, "Noted Driver", { note = NOTE })
+	beacon(w, "Noted Driver", { note = NOTE, starter = "3", team = 3 })
 	beacon(w, "Plain Driver", { price = 6000 })
 	showHome(w, r)
-	ok(has(r, "To Ratchet · " .. NOTE), "the second line of the row carries the note: " .. texts(r))
+	ok(r.W.UI.state.cards["noted driver"].subText:find("Ratchet · " .. NOTE, 1, true), "the second line of the row carries the note: " .. r.W.UI.state.cards["noted driver"].subText)
 	local c = r.W.UI.state.cards["noted driver"]
 	ok(c and H.visible(c), "control: the row")
 	eq(H.truncation(c.sub), nil, "the note is not cut")
@@ -203,7 +205,7 @@ test("driver list B: a note shows on the row, in its tip and on Confirm", functi
 	T.clean(w)
 end)
 
-test("driver list B: a long note wraps, the row grows and nothing is cut", function()
+test("driver list B: a long note is on the row whole or not at all, and always in the tooltip and on Confirm", function()
 	local w = T.newWorld()
 	local r = rider(w)
 	local long = "Free summons for guild and pals!" -- 32 bytes
@@ -212,9 +214,11 @@ test("driver list B: a long note wraps, the row grows and nothing is cut", funct
 	showHome(w, r)
 	local c = r.W.UI.state.cards["noted driver"]
 	local p = r.W.UI.state.cards["plain driver"]
-	ok(has(r, long), "the whole note is on the row: " .. texts(r))
+	-- (3.0.0) rows are short: as many drivers as possible stand in view
+	ok(c.subText:find(long, 1, true) or not c.subText:find("Free", 1, true), "never half of it: " .. c.subText)
+	ok(c.tip():find(long, 1, true), "the tooltip has it")
 	eq(H.truncation(c.sub), nil, "not cut")
-	ok((c:GetHeight() or 0) >= (p:GetHeight() or 0), "the row is at least as tall as a plain one")
+	eq(c:GetHeight(), p:GetHeight(), "the row is as tall as a plain one")
 	T.openConfirm(r, "noted driver")
 	local fs = r:findText(long, false, true)[1]
 	ok(fs, "Confirm shows it whole")
@@ -225,13 +229,14 @@ end)
 test("driver list B: with Show drivers' notes off, or a hidden driver, no note shows", function()
 	local w = T.newWorld()
 	local r = rider(w)
-	beacon(w, "Noted Driver", { note = NOTE })
+	beacon(w, "Noted Driver", { note = NOTE, team = 3 })
 	showHome(w, r)
-	ok(has(r, NOTE), "control: shown")
+	local function says() local one = r.W.UI.state.cards["noted driver"] return one and one.subText:find(NOTE, 1, true) ~= nil end
+	ok(says(), "control: shown: " .. r.W.UI.state.cards["noted driver"].subText)
 	r.W.db.showDriverNotes = false
 	r.W.UI.Refresh(true)
 	w:advance(1)
-	ok(not has(r, NOTE), "off: not on the row: " .. texts(r))
+	ok(not says() and not has(r, NOTE), "off: not on the row: " .. texts(r))
 	local c = r.W.UI.state.cards["noted driver"]
 	r:hoverOn(c)
 	ok(not (r.env.GameTooltipTextLeft2:GetText() or ""):find(NOTE, 1, true), "off: not in the tip")
@@ -318,7 +323,7 @@ test("driver list B: requesting from a row goes through Confirm and the existing
 	local r = rider(w)
 	showHome(w, r)
 	local before = #w:messages(nil, TESTCHAR)
-	r:clickText("Sort: Price")
+	r:clickText("Sort: Best")
 	w:advance(1)
 	r:clickText("Open now")
 	w:advance(1)

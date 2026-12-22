@@ -2,7 +2,7 @@
 -- Pins: matches (place filter vs text filter, case, no filter), chipFor and usualSummon (every refusal and the sec / min rounding).
 -- Pins: UI.DangerOf (clamp 0..2, "level:secs" strings, dangerAt wins) and UI.DangerLine words; updatedText.
 -- Pins: favourites and hiding (saved-variable fallback, odd answers, toasts) and the heart button; a driver row's words
--- Pins: (second line per team / summoner / state, price, Founder and rank chips, shield) and its tap (book, or "paused for now").
+-- Pins: (second line per team / summoner / state, price, Founder word and rank medal, shield) and its tap (book, or "paused for now").
 -- Pins: applySearch (trim, place vs text, lastDest only on a final search) and the search box's Enter toasts and Clear.
 -- Why it matters to a player: the driver list is what a rider books from. If these broke a paused driver could look bookable,
 -- a hot-drop warning could vanish, a search could keep a stale filter, or the favourite heart could lie.
@@ -44,11 +44,11 @@ end
 
 -- guard: coverage, fable-2411 draft adopted in r52
 test("ui.rider.cards: contract (registered, deps, header, public names)", function()
-	local W, w, r, Mod = T.contract("UI.Rider.Cards", "tests/ui/rider/cards_test.lua", {
+	local W, w, r, Mod = T.contract("UI.Rider.Cards", "tests/v3_drivers/data_test.lua", {
 		["UI.IsFav"] = "function", ["UI.ToggleFav"] = "function", ["UI.HideDriver"] = "function", ["UI.HeartButton"] = "function",
 		["UI.DangerOf"] = "function", ["UI.DangerLine"] = "function",
-		["Mod.applySearch"] = "function", ["Mod.buildCard"] = "function", ["Mod.buildSearch"] = "function", ["Mod.chipFor"] = "function",
-		["Mod.fillCard"] = "function", ["Mod.heartButton"] = "function", ["Mod.isFav"] = "function", ["Mod.matches"] = "function",
+		["Mod.applySearch"] = "function", ["Mod.BuildRow"] = "function", ["Mod.PaintRow"] = "function", ["Mod.buildSearch"] = "function", ["Mod.chipFor"] = "function",
+		["Mod.RowInto"] = "function", ["Mod.heartButton"] = "function", ["Mod.isFav"] = "function", ["Mod.matches"] = "function",
 		["Mod.updatedText"] = "function", ["Mod.usualSummon"] = "function",
 	})
 	T.clean(w)
@@ -236,26 +236,28 @@ test("ui.rider.cards: a driver row's second line, price and state words follow t
 	local UI, W = c.W.UI, c.W
 	local Kit = W.Mod("UI.Kit")
 	local function row(key) return UI.state.cards[key] end
-	eq(row("ana").subText, "To Undercity · No helpers needed", "full team") -- Cards.lua:504
-	eq(row("bea").subText, "To Ratchet · Bring 1 helper", "one short: singular") -- Cards.lua:462
-	eq(row("cal").subText, "To Booty Bay · Bring 2 helpers · Busy · 4 waiting", "two short, busy with a queue")
-	eq(row("dan").subText, "To Orgrimmar · Summoned by Warla · Paused", "a Warlock casts for them; paused")
+	-- everything the driver's row has to say, in its order (3.0.0: what matters most first; the row takes what fits)
+	local function all(key) return table.concat(row(key).says, " · ") end
+	eq(all("ana"), "Undercity · No helpers needed", "full team") -- Cards.lua:504
+	eq(all("bea"), "Ratchet · Bring 1 helper", "one short: singular") -- Cards.lua:462
+	eq(all("cal"), "Booty Bay · Busy · 4 waiting · Bring 2 helpers", "two short, busy with a queue")
+	eq(all("dan"), "Orgrimmar · Paused · Summoned by Warla", "a Warlock casts for them; paused")
 	ok(row("dan").disabled, "a paused row is disabled")
-	eq(row("eve").subText, "To Gadgetzan · No helpers needed · Group full", "no seats") -- Cards.lua:498
-	eq(row("fay").subText, "To Ironforge · No helpers needed · Busy · about 2 min · Group full", "busy and full")
-	eq(row("gus").subText, "To Darnassus · No helpers needed · Usually about 45 sec", "the usual summon") -- Cards.lua:501
-	eq(row("hal").subText, "To Stormwind City · No helpers needed", "somebody waiting: no usual")
-	eq(row("ana").stateText, nil, "an open plain driver has no state words")
-	eq(row("cal").stateText, "Busy · 4 waiting", "the state words alone")
+	eq(all("eve"), "Gadgetzan · Group full · No helpers needed", "no seats") -- Cards.lua:498
+	eq(all("fay"), "Ironforge · Busy · about 2 min · Group full · No helpers needed", "busy and full")
+	eq(all("gus"), "Darnassus · Usually about 45 sec · No helpers needed", "the usual summon") -- Cards.lua:501
+	eq(all("hal"), "Stormwind City · No helpers needed", "somebody waiting: no usual")
+	ok(not all("ana"):find("Open", 1, true), "an open plain driver has no state words")
+	ok(row("cal").subText:find("Booty Bay · Busy · 4 waiting", 1, true), "the state is on the row itself: " .. row("cal").subText)
 	eq(row("ana").titleText, "Ana's Rides", "the row's title is the service")
-	eq(row("bea").valueText, Kit.money(7500), "the price") -- Cards.lua:508
+	eq(row("bea").priceText, Kit.money(7500), "the price") -- Cards.lua:508
 	eq(row("bea").key, "bea", "key") eq(row("bea").short, "Bea", "short")
 	eq(row("bea").heart.key, "bea", "the heart knows the driver") -- Cards.lua:515
 	T.clean(w)
 end)
 
 -- guard: coverage, fable-2411 draft adopted in r52
-test("ui.rider.cards: Founder and rank chips, the PvP shield and the avatar initial come and go with the driver", function()
+test("ui.rider.cards: Founder word and rank medal, the PvP shield and the avatar initial come and go with the driver", function()
 	local w, c, home, list = world(function(env)
 		return { drv(env, "Ana", "Undercity", 5000, { creator = true, rank = 3 }), drv(env, "Bea", "Ratchet", 5000) }
 	end)
@@ -264,25 +266,24 @@ test("ui.rider.cards: Founder and rank chips, the PvP shield and the avatar init
 	UI.Refresh(true)
 	w:advance(1)
 	local a = UI.state.cards["ana"]
-	ok(a.royal and a.royal.chip:IsShown(), "the Founder badge shows") -- Cards.lua:206
-	eq(a.rankTitle, "Rookie", "rank title") -- Cards.lua:232
-	eq(a.rankTipBody, "3 verified summons. A summon is verified when a rider who asked through Wuber arrives by it.", "rank tip, plural")
-	ok(a.rankChip:IsShown(), "rank chip shown")
+	ok(a.tag:IsShown() and a.tag:GetText() == "Founder", "the Founder word shows") -- Cards.lua:206
+	ok(a.tip():find("Rookie: 3 verified summons. A summon is verified when a rider who asked through Wuber arrives by it.", 1, true), "rank tip, plural: " .. a.tip())
+	ok(a.medal:IsShown(), "rank medal shown")
 	list[1].creator, list[1].rank = false, 1
 	UI.Refresh(true)
 	w:advance(1)
-	ok(not a.royal.chip:IsShown(), "Founder badge hidden once not a founder")
-	eq(a.rankTipBody, "1 verified summon. A summon is verified when a rider who asked through Wuber arrives by it.", "singular")
+	ok(not a.tag:IsShown(), "Founder word hidden once not a founder")
+	ok(a.tip():find("Rookie: 1 verified summon. A summon is verified when a rider who asked through Wuber arrives by it.", 1, true), "singular")
 	list[1].rank = 0
 	UI.Refresh(true)
 	w:advance(1)
-	ok(not a.rankChip:IsShown(), "rank 0: no chip") -- Cards.lua:212
-	eq(a.rankTitle, nil, "and no title")
+	ok(not a.medal:IsShown(), "rank 0: no medal") -- Cards.lua:212
+	ok(not a.tip():find("Rookie", 1, true), "and no title")
 	list[1].rank = 3
 	W.RankOf = nil
 	UI.Refresh(true)
 	w:advance(1)
-	ok(not a.rankChip:IsShown(), "no W.RankOf in the game: no chip, no error")
+	ok(not a.medal:IsShown(), "no W.RankOf in the game: no medal, no error")
 	-- the picture's initial
 	eq(a.avatar.initial:GetText(), "A", "the initial of the name") -- Cards.lua:329
 	list[2].name = "élan"
@@ -295,7 +296,7 @@ test("ui.rider.cards: Founder and rank chips, the PvP shield and the avatar init
 	UI.Refresh(true)
 	w:advance(1)
 	local b = UI.state.cards["bea"]
-	eq(b.dangerLevel, 2, "level") ok(b.shield and b.shield:IsShown(), "the shield shows on a hot summon spot") -- Cards.lua:519
+	eq(b.level, 2, "level") ok(b.shield and b.shield:IsShown(), "the shield shows on a hot summon spot") -- Cards.lua:519
 	list[2].danger = 0
 	UI.Refresh(true)
 	w:advance(1)

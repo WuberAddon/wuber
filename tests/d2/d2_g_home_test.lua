@@ -69,57 +69,51 @@ local function atFoot(home, b, what, Th)
 	ok(b.label and b.label:IsTruncated() ~= true, what .. ": label not truncated")
 end
 
-test("d2 g: drivers are rows of one card, one divider fewer than rows, and no row's words are cut", function()
+-- (words wrap as the game draws them: the shipped fonts' own widths)
+local TL = dofile(T.dir .. "/../tools/preview/textlayout.lua")
+local function wrapping(fn)
+	return function()
+		H.textMetrics = TL
+		local ran, err = pcall(fn)
+		H.textMetrics = nil
+		if not ran then error(err, 0) end
+	end
+end
+
+test("d2 g: drivers are rows with a thin line between two plain ones, and no row's words are cut", wrapping(function()
 	local w, c, home, list = world(three)
 	local cards = c.W.UI.state.cards
-	local group = home.rows
-	ok(group and type(group.Row) == "function" and H.visible(group), "the drivers' card (a T.RowGroup) shows")
-	local shown, dividers = 0, 0
-	for _, row in ipairs(group and group.rows or {}) do
-		if not row.off and H.visible(row) then
-			shown = shown + 1
-			if row.divider:IsShown() then dividers = dividers + 1 end
-		end
-	end
-	ok(shown >= 3, "three drivers (and the OpenMap line) are rows: " .. shown)
-	eq(dividers, shown - 1, "one divider fewer than rows")
-	local G = group and H.rect(group)
-	for _, d in ipairs(list) do
+	local rows = home.rows and home.rows.rows
+	ok(rows and H.visible(home.rows), "the drivers' rows show")
+	eq(#rows, 3, "three drivers")
+	local G = H.rect(home.rows)
+	for i, d in ipairs(list) do
 		local row = cards[d.key]
-		ok(row and row.group == group, d.name .. ": a row of the one card")
-		if row and row.group == group then
-			local R = H.rect(row)
-			ok(E.inside(toBox(R), toBox(G), E.K.SLOP), d.name .. ": inside the card")
-			eq(row.title:GetText(), d.service, d.name .. ": the whole name")
-			local sub = row.sub:GetText()
-			ok(not sub:find("...", 1, true) and not row.title:GetText():find("...", 1, true), d.name .. ": no dots")
-			ok(sub:find("To " .. d.dest, 1, true), d.name .. ": the second line says the place: " .. sub)
-			ok(row.sub.paraLines and row.sub:GetHeight() >= row.sub.paraH, d.name .. ": the second line has the height of its lines")
-			ok(R.h >= row.title:GetHeight() + row.sub:GetHeight(), d.name .. ": the row is as tall as its words")
-			ok(row.avatar and H.visible(row.avatar) and row.avatar:GetWidth() == 32, d.name .. ": a round picture at the left")
-			ok(H.visible(row.price) and H.visible(row.heart) and row.chevron and H.visible(row.chevron), d.name .. ": the price, the heart, a chevron")
-			local P, Hh, Ch = H.rect(row.price), H.rect(row.heart), H.rect(row.chevron)
-			ok(P.l + P.w <= Hh.l + 0.01 and Hh.l + Hh.w <= Ch.l + 0.01, d.name .. ": in that order")
-			ok(not (row.crown and row.crown:IsShown()) and not (row.pioneer and row.pioneer:IsShown()), d.name .. ": no emblem after the name")
-		end
+		ok(row and H.visible(row), d.name .. ": a row")
+		eq(row.line:IsShown(), rows[1] ~= row, d.name .. ": a line above every row but the first")
+		local R = H.rect(row)
+		ok(E.inside(toBox(R), toBox(G), E.K.SLOP), d.name .. ": inside the list")
+		eq(row.title:GetText(), d.service, d.name .. ": the whole name")
+		ok(not row.subText:find("...", 1, true) and H.truncation(row.title) == nil and H.truncation(row.sub) == nil, d.name .. ": no dots")
+		eq(row.subText:find(d.dest, 1, true), 1, d.name .. ": the second line says the place: " .. row.subText)
+		ok(R.h >= row.title:GetHeight() + row.sub:GetHeight(), d.name .. ": the row is as tall as its words")
+		ok(H.visible(row.avatar) and row.avatar:GetWidth() == 28, d.name .. ": a round picture at the left")
+		ok(H.visible(row.price) and H.visible(row.ride), d.name .. ": the price and Ride")
+		local P, B = H.rect(row.price), H.rect(row.ride)
+		ok(P.l + P.w <= B.l + 0.01 and B.l + B.w <= R.l + R.w + 0.01, d.name .. ": in that order")
 	end
-	-- the busy, full driver: the state words are plain words of the second line, and the row grew
+	-- the busy, full driver: the state is said also when it takes a line of its own, and the row grew
 	local zed = cards.zed
-	ok(zed and zed.sub:GetText():find("Busy · 40 waiting · Group full", 1, true), "the state words are in the second line: " .. tostring(zed and zed.sub:GetText()))
-	ok(zed and cards.mia and zed:GetHeight() > cards.mia:GetHeight(), "a row with three lines of words is taller than a two-line row (" .. tostring(zed and zed:GetHeight()) .. " vs " .. tostring(cards.mia and cards.mia:GetHeight()) .. ")")
-	-- the founder: the Founder badge after the name, a thin gold outline; the crown's words are in the tooltip
+	ok(zed.subText:find("Busy · 40 waiting · Group full", 1, true), "the state words are in the second line: " .. zed.subText)
+	ok(zed:GetHeight() > cards.mia:GetHeight(), "a row with three lines of words is taller than a two-line row")
+	-- the founder: the word after the name, the crown as the picture (r54 B); the crown's words are in the tooltip
 	local an = cards.anita
-	local chip = an and an.royal and an.royal.chip
-	ok(chip and H.visible(chip) and chip.edge, "the Founder badge with its outline")
-	if chip then
-		eq(chip.label:GetText(), "Founder", "its word")
-		local Tt, Cc = H.rect(an.title), H.rect(chip)
-		ok(Cc.l > Tt.l and Cc.l + Cc.w <= H.rect(an.price).l, "after the name, before the price")
-	end
-	-- (r54 B) no badge of their own: a founder's picture is the crown, not the initial
-	ok(an.crownMark and H.visible(an.crownMark) and not H.visible(an.avatar.initial), "no badge of their own: the crown")
+	ok(H.visible(an.tag) and an.tag:GetText() == "Founder", "the Founder word")
+	local Tt, Cc = H.rect(an.title), H.rect(an.tag)
+	ok(Cc.l > Tt.l and Cc.l + Cc.w <= H.rect(an.price).l, "after the name, before the price")
+	ok(H.visible(an.avatar.crown) and not H.visible(an.avatar.initial), "no badge of their own: the crown")
 	T.clean(w)
-end)
+end))
 
 test("d2 g: a driver's own badge is their picture; what a click and the heart do stays", function()
 	local shownFor
@@ -133,7 +127,7 @@ test("d2 g: a driver's own badge is their picture; what a click and the heart do
 		UI.Refresh(true)
 		w:advance(1)
 		ok(row.mark and H.visible(row.mark) and row.mark:GetParent() == row.avatar, "the badge is inside the picture")
-		eq(row.mark:GetWidth(), 32, "at the picture's size")
+		eq(row.mark:GetWidth(), 28, "at the picture's size")
 		ok(not H.visible(row.avatar.initial), "no initial under it")
 	end
 	local real = UI.Show
@@ -257,7 +251,7 @@ test("d2 g: the OpenMap line is the last row of the drivers list, with its x", f
 	end
 	local hint = home.mapHint
 	ok(hint and H.visible(hint), "the line shows")
-	eq(hint.group, home.rows, "it is a row of the drivers' card")
+	eq(hint.group and hint.group:GetParent(), home.rows, "it stands under the drivers' rows")
 	eq(hint.title:GetText(), "Get OpenMap to see drivers on your world map", "its words")
 	local lowest = H.rect(hint).b
 	for _, d in ipairs(list) do
@@ -276,24 +270,24 @@ test("d2 g: the OpenMap line is the last row of the drivers list, with its x", f
 	T.clean(w)
 end)
 
-test("d2 p1: every driver's row shows its price, in gold, right of the name, left of the chevron, inside the row", function()
+test("d2 p1: every driver's row shows its price, in gold, right of the name, left of Ride, inside the row", function()
 	local w, c, home, list = world(three)
 	local cards = c.W.UI.state.cards
 	local Th = c.W.Theme
-	local gold = Th.C.gold
+	local gold = Th.C.fare
 	for _, d in ipairs(list) do
 		local row = cards[d.key]
 		eq(row.price:GetText(), c.W.Money(d.price), d.name .. ": the price words are on the row")
 		ok(H.visible(row.price), d.name .. ": the price shows")
 		local r, g = row.price:GetTextColor()
 		ok(math.abs(r - gold[1]) < 0.01 and math.abs(g - gold[2]) < 0.01, d.name .. ": in gold")
-		local R, P, Ch, Tt = H.rect(row), H.rect(row.price), H.rect(row.chevron), H.rect(row.title)
+		local R, P, Ch, Tt = H.rect(row), H.rect(row.price), H.rect(row.ride), H.rect(row.title)
 		ok(P.w > 4, d.name .. ": the price has room: " .. P.w)
 		ok(E.inside(toBox(P), toBox(R), E.K.SLOP), d.name .. ": inside the row")
 		ok(row.price:IsTruncated() ~= true, d.name .. ": price not truncated")
-		ok(P.l + P.w <= Ch.l + 0.01, d.name .. ": left of the chevron")
+		ok(P.l + P.w <= Ch.l + 0.01, d.name .. ": left of Ride")
 		ok(P.l >= Tt.l + 20, d.name .. ": right of the name's start")
-		local pw = math.ceil(Th.MeasureText(c.W.Money(d.price), 13, "bold"))
+		local pw = math.ceil(Th.MeasureText(c.W.Money(d.price), row.price.wuberBase, "bold"))
 		ok(P.w >= pw, d.name .. ": wide enough for its words (" .. P.w .. " for " .. pw .. ")")
 	end
 	T.clean(w)

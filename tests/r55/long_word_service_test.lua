@@ -26,6 +26,17 @@ local function world(service, price)
 	return w, c, c.W.UI.state.cards[list[1].key]
 end
 
+-- (words wrap as the game draws them: the shipped fonts' own widths)
+local TL = dofile(T.dir .. "/../tools/preview/textlayout.lua")
+local function wrapping(fn)
+	return function()
+		H.textMetrics = TL
+		local ran, err = pcall(fn)
+		H.textMetrics = nil
+		if not ran then error(err, 0) end
+	end
+end
+
 local function whole(row, what)
 	eq(row.title:GetText(), row.titleText, what .. ": the whole name is set")
 	ok(H.truncation(row.title) == nil, what .. ": the title is not cut (flat margin)")
@@ -35,15 +46,14 @@ local function whole(row, what)
 	ok(Ti.b >= R.b - 0.01, what .. ": the title's words end inside the row")
 end
 
-test("r55 236: a one-word service name too long for the narrowest row (price, heart, chevron) is shown whole", function()
+test("r55 236: a one-word service name too long for the narrowest row (price, Ride) is shown whole", function()
 	local w, c, row = world("Wolfgangbertson's Rides", 1234567)
 	ok(row and H.visible(row), "the driver's row shows")
 	if row then
-		ok(not row.priceOnLine, "this is the narrowest row: the price stands in its own column")
 		whole(row, "Wolfgangbertson's Rides")
-		ok(H.visible(row.price) and H.visible(row.heart) and H.visible(row.chevron), "price, heart and chevron still show")
-		local R, P, Hh, Ti = H.rect(row), H.rect(row.price), H.rect(row.heart), H.rect(row.title)
-		ok(P.l >= R.l and Hh.l + Hh.w <= R.l + R.w + 0.01 and P.b >= R.b - 0.01 and P.b + P.h <= R.b + R.h + 0.01, "the price and the heart stay inside the row")
+		ok(H.visible(row.price) and H.visible(row.ride), "price and Ride still show")
+		local R, P, Hh, Ti = H.rect(row), H.rect(row.price), H.rect(row.ride), H.rect(row.title)
+		ok(P.l >= R.l and Hh.l + Hh.w <= R.l + R.w + 0.01 and P.b >= R.b - 0.01 and P.b + P.h <= R.b + R.h + 0.01, "the price and Ride stay inside the row")
 		ok(P.b + P.h <= Ti.b + 0.01 or P.l >= Ti.l + Ti.w, "the price does not sit over the name")
 	end
 	T.clean(w)
@@ -61,26 +71,25 @@ test("r55 236 guard: a short service name stays one line with the price on its l
 	local w, c, row = world("Mia's Rides", 5000)
 	ok(row and H.visible(row), "the driver's row shows")
 	if row then
-		ok(row.priceOnLine, "the price stands on the name's line")
-		eq(row.title.paraLines, 1, "one line")
+		ok(row.title:GetHeight() < 20, "one line")
 		whole(row, "Mia's Rides")
 	end
 	T.clean(w)
 end)
 
 -- guard: a long name of several words wraps by space as before (two lines, never cut)
-test("r55 236 guard: a long several-word name wraps by its spaces", function()
+test("r55 236 guard: a long several-word name wraps by its spaces", wrapping(function()
 	local w, c, row = world("The Fastest Summoning Service In All Of Azeroth", 1234567)
 	ok(row and H.visible(row), "the driver's row shows")
 	if row then
-		ok((row.title.paraLines or 1) >= 2, "wraps to 2 or more lines")
+		ok(row.title:GetHeight() > 24, "wraps to 2 or more lines")
 		whole(row, "several words")
 	end
 	T.clean(w)
-end)
+end))
 
 -- the Founder badge joins the price under the words: nothing overlaps, everything shows
-test("r55 236: a founder with a one-word long name: name whole, badge and price both inside the row", function()
+test("r55 236: a founder with a one-word long name: name whole, word and price both inside the row", function()
 	local w, c, row = world("Wolfgangbertson's Rides", 1234567)
 	local d = c.W.UI.Drivers()[1]
 	d.creator = true
@@ -91,8 +100,8 @@ test("r55 236: a founder with a one-word long name: name whole, badge and price 
 	if row then
 		whole(row, "founder")
 		local R, P = H.rect(row), H.rect(row.price)
-		ok(row.royal and H.visible(row.royal.chip), "the Founder badge shows")
-		local C = H.rect(row.royal.chip)
+		ok(row.tag and H.visible(row.tag), "the Founder badge shows")
+		local C = H.rect(row.tag)
 		ok(C.b >= R.b - 0.01 and C.l + C.w <= R.l + R.w + 0.01, "the badge is inside the row")
 		ok(P.b >= R.b - 0.01 and P.l + P.w <= R.l + R.w + 0.01, "the price is inside the row")
 		local overlap = not (C.l + C.w <= P.l or P.l + P.w <= C.l or C.b + C.h <= P.b or P.b + P.h <= C.b)

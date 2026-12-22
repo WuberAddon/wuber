@@ -30,11 +30,11 @@ return function(T)
 			words = function(S) return ui(S).screens.home.where.go.sub:GetText() or "" end,
 			tap = tapTile,
 			other = function(S) tapTile(S, "Booty Bay") end },
-		-- a driver's row in the list: row(S, key) the part that is clicked; ride(S, key) its small Ride button (none today)
+		-- a driver's row in the list: row(S, key) the part that is clicked; ride(S, key) its small Ride button
 		rows = {
 			open = function(S) S.r.W.UI.Show("home") end,
 			row = function(S, key) return ui(S).cards[key] end,
-			ride = function() return nil end,
+			ride = function(S, key) return ui(S).cards[key].ride end,
 		},
 		-- the look whose status line is drawn inside the window (a live island, no status bar): look(S) chooses it, or false (today);
 		-- line(S, on) puts the line up or takes it away

@@ -134,7 +134,7 @@ local function rowOrder(W)
 	local rows = {}
 	for key, card in pairs(W.UI.state.cards or {}) do
 		if card.IsShown and card:IsShown() and not card.off then
-			rows[#rows + 1] = { key = key, y = card.targetY or 0 }
+			rows[#rows + 1] = { key = key, y = card:GetTop() or 0 }
 		end
 	end
 	table.sort(rows, function(a, b)

@@ -177,7 +177,7 @@ end)
 --   (a) the Home list bar   UI/Rider/ListBar.lua    WORDS
 --   (b) the driver wizard   UI/Driver/Wizard.lua    CHOICES (step 1's three cards)
 --   (c) the Messages screen UI/Driver/Messages.lua  MESSAGES (each message's name and its "when ..." line)
-local LISTBAR = { "Sort: Price", "Drivers set their own price and note. Wuber can't check them." }
+local LISTBAR = { "Sort: Best", "Drivers set their own price and note. Wuber can't check them." }
 local WIZARD = { "Just me", "You need two others in your group to click.", "My friends help" }
 local MESSAGES = { "Greeting", "Welcome, please pay", "Thanks" }
 
@@ -328,10 +328,10 @@ test("locale k loadtime: W.LWords refills the same table when the language chang
 	local W = c.W
 	eq(W.Locale.Code(), "enUS", "the gate is shut for German")
 	-- (the pack was let go when the saved choice was read at ADDON_LOADED: hand one back, as gate_test.lua does)
-	W.Locale.Use("deDE", function(L) L["Open"] = MARK .. "Open" L["Sort: Price"] = MARK .. "Sort: Price" end)
+	W.Locale.Use("deDE", function(L) L["Open"] = MARK .. "Open" L["Sort: Best"] = MARK .. "Sort: Best" end)
 	W.Locale.Use("enUS")
 	local runs = 0
-	local WORDS = W.LWords(function() runs = runs + 1 return { title = W.L["Open"], nested = { W.L["Sort: Price"] } } end)
+	local WORDS = W.LWords(function() runs = runs + 1 return { title = W.L["Open"], nested = { W.L["Sort: Best"] } } end)
 	eq(runs, 1, "the build ran once now")
 	eq(WORDS.title, "Open", "English first")
 	local same = WORDS
@@ -340,7 +340,7 @@ test("locale k loadtime: W.LWords refills the same table when the language chang
 	eq(W.Locale.Code(), "deDE", "German")
 	ok(same == WORDS, "the same table")
 	eq(WORDS.title, MARK .. "Open", "a reader that kept the table sees German")
-	eq(WORDS.nested[1], MARK .. "Sort: Price", "a nested table is the new one")
+	eq(WORDS.nested[1], MARK .. "Sort: Best", "a nested table is the new one")
 	W.Locale.Saved({})
 	eq(runs, 3, "and again going back")
 	eq(WORDS.title, "Open", "English again")
