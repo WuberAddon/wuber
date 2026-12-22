@@ -1,12 +1,12 @@
 -- Module: UI.Moments
 -- Purpose: Ride toasts and minimap flash on RIDE (on arrival with a fare due it asks UI.OpenForPay,
 --   from UI.Rider.Pay, to open the app on the pay screen), the milestone / level-up pop card (UI.Celebrate,
---   UI.ShowNextPop), favourite/watch online toasts.
+--   UI.ShowNextPop), favourite/watch online toasts, the note that another addon accepts summons by itself (AS).
 -- API: UI.MilestoneIcon, UI.MilestoneTile, UI.MilestoneInfo, UI.ShowNextPop, UI.Celebrate, UI.RaincheckOffer, UI.RaincheckDate, UI.RankCard, UI.FirstFareCard, UI.PioneerClaimCard
 -- Internals: onRide, buildOffer, buildOfferCard, wireOffer, rankHeld, wireRank, buildRankCard
 -- Uses: UI.Kit, UI.Rider.Ride
 -- Later: UI.Share, UI.WhatsNew (PlaceBeside), UI.Tips (NoteTabAsked)
--- Events: listens MILESTONE, FAV_ONLINE, WATCH_HIT, RAINCHECK, DRIVE_RANK, DRIVE_PAID, DRIVE, On PLAYER_REGEN_DISABLED, On PLAYER_REGEN_ENABLED; fires (none);
+-- Events: listens login, RIDE, MILESTONE, FAV_ONLINE, WATCH_HIT, RAINCHECK, DRIVE_RANK, DRIVE_PAID, DRIVE, On PLAYER_REGEN_DISABLED, On PLAYER_REGEN_ENABLED; fires (none);
 --   gives Mod.popCount()
 --   (the accessor UI.Window reads pops through), Mod.WhyMilestone() (/wuber why: a held card's reason)
 -- Standalone: no
@@ -90,6 +90,93 @@ local function onRide()
 	UI.FlashMinimap(rv.portalUp and not (ui.win and ui.win:IsShown()))
 end
 
+
+-- (2.9.5) Another addon that accepts summons by itself. Wuber never does that, so a rider who switched "Auto-accept my driver's
+-- invite" off to check the fare is still taken along by it. While that addon's own switch is really on, one calm note says so and
+-- where to switch it off: once a ride is booked (or, if that comes first, when the summon is up), after the ride's own notes, once
+-- per addon (W.db.summonTold: the character it was said to; said again only after that character has seen its switch off).
+-- Read only: nothing of theirs is ever changed.
+local AS = { WAIT = 5, SEEN = 4, TRIES = 90, LOGIN = 10, loginAt = nil, on = false }
+-- (a plain pcall: another addon's error is not written down as ours)
+function AS.ask(fn, ...)
+	if type(fn) ~= "function" then return nil end
+	local fine, v = pcall(fn, ...)
+	if fine then return W.Plain(v) end
+	return nil
+end
+function AS.loaded(name)
+	return AS.ask((type(C_AddOns) == "table" and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded, name) == true
+end
+-- isOn() -> true, false (its switch is off) or nil (not here, or not to be told)
+AS.list = {
+	-- (accepts at once out of a fight, else when it ends; it stands down while the game's gamepad screens are on)
+	{ id = "naowh", name = "Naowh Forever", path = "/naowh > Dungeons & Groups > Group Tools > Accept Summons", isOn = function()
+		if not AS.loaded("NaowhForever_QoL") then return nil end
+		local ns = rawget(_G, "NaowhForever")
+		local q = type(ns) == "table" and ns.QoLSettings
+		local get = type(q) == "table" and q.Get
+		local all, sw = AS.ask(get, "enabled"), AS.ask(get, "acceptSummons")
+		if all == false or sw == false then return false end
+		if all ~= true or sw ~= true or AS.ask(ns.GamepadStandDown) == true then return nil end
+		return true
+	end },
+	-- (accepts 10 seconds after the summon came; its saved table holds the switch as it was at login)
+	{ id = "leatrix", name = "Leatrix Plus", path = "/ltp > Automation > Accept summon", isOn = function()
+		if not AS.loaded("Leatrix_Plus") then return nil end
+		local d = rawget(_G, "LeaPlusDB")
+		local v = type(d) == "table" and W.Plain(d.AutoAcceptSummon) or nil
+		if v == "On" then return true elseif v == "Off" then return false end
+		return nil
+	end },
+}
+-- the first addon the rider has not been told about, or nil
+function AS.next()
+	local db = W.db
+	if type(db) ~= "table" or db.autoAccept ~= false then return nil end
+	local told = type(db.summonTold) == "table" and db.summonTold or {}
+	for _, a in ipairs(AS.list) do
+		local on = AS.ask(a.isOn)
+		-- (not when the addon is only missing on this character, nor for another character: Naowh Forever keeps a profile for each)
+		if on == false and told[a.id] == W.Me() then told[a.id] = nil end
+		if on == true and not told[a.id] then return a end
+	end
+	return nil
+end
+-- a ride is booked and the rider has not travelled yet
+function AS.due()
+	local rv = rideView()
+	return rv ~= nil and rideActive(rv) and rv.rank >= RIDE_RANK.accepted and rv.rank < RIDE_RANK.arrived
+		and not (rv.raw and rv.raw.summonAccepted)
+end
+function AS.told(a)
+	if type(W.db.summonTold) ~= "table" then W.db.summonTold = {} end
+	W.db.summonTold[a.id] = W.Me()
+end
+function AS.step(left)
+	local a = left > 0 and AS.due() and AS.next() or nil
+	if not a then AS.on = false return end
+	-- (never over the ride's own notes, nor where nobody can see it)
+	local t
+	if not UI.ToastShowing() and not UI.NpcWindowUp() and UI.MayOpen("toastnow") then
+		t = UI.Toast(W.Lf("%s accepts summons for you. To check the fare first, switch that off: %s", a.name, a.path), "autosummon",
+			function() AS.told(a) UI.Toggle(true) end)
+	end
+	if type(t) ~= "table" then W.After(1, function() AS.step(left - 1) end) return end
+	t.tip = W.L["Click to open Wuber."]
+	local text = t.message
+	-- told only when it stayed up long enough to read (a ride note may take its place)
+	W.After(AS.SEEN, function()
+		if t.message == text and W.Plain(Try(t, "IsShown")) == true then AS.told(a) end
+		AS.step(left - AS.SEEN)
+	end)
+end
+W.OnLogin(function() AS.loginAt = now() end)
+W.Listen("RIDE", function()
+	if AS.on or not AS.loginAt or now() - AS.loginAt < AS.LOGIN then return end
+	if not (AS.due() and AS.next()) then return end
+	AS.on = true
+	W.After(AS.WAIT, function() AS.step(AS.TRIES) end)
+end)
 
 ---------------------------------------------------------------------------
 -- Moments: the milestone / level-up pop card (one at a time, never in combat or during a

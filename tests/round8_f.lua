@@ -52,6 +52,7 @@ test("r8 F: the live portal tracker: the crew's facts reach a 2.3.0 rider as G, 
 	local c = ana.W.Drive.customers[key(TESTCHAR)]
 	ok(c and c.wuberRide and c.state == "joined", "Wuber joined Ana's group")
 	eq(c.wuberVer, "2.3.0", "R field 6 reached the engine")
+	ana.W.Drive.SetOpt("takeNextRider", false) -- (the facts are said by hand: with it on, a CAST with no real cast is taken back)
 	local id = c.wuberRide
 	local seen = {}
 	r.W.Listen("RITUAL", function(rit) seen[#seen + 1] = rit and rit.phase end)

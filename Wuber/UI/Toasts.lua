@@ -267,6 +267,8 @@ local TOAST_KIND = {
 	nonpayer = { colour = "red", glyph = "lock", stay = 10 },
 	blocked = { colour = "red", glyph = "lock", stay = 10 },
 	paid = { colour = "gold", glyph = "coin" },
+	-- (2.9.5) another addon accepts summons by itself (UI.Moments): quiet (no sound), 12 s to read where to switch it off
+	autosummon = { colour = "amber", glyph = "summon", stay = 12 },
 	away = { colour = "muted", glyph = "clock", stay = 8 },
 	offer = { colour = "glow", glyph = "summon", stay = 6 },
 	-- looks like "info", but it can wait (BACKGROUND below)
@@ -348,6 +350,17 @@ local function toastPlace()
 	if card then
 		avoid = avoid or {}
 		avoid[#avoid + 1] = card
+	end
+	-- (2.9.5) the note about another addon's summons is tall and stays long: never over the game's own boxes (Accept the summon)
+	if ue and ue > 0 and toasts[1] and toasts[1].kind == "autosummon" then
+		for i = 1, 4 do
+			local pop = rawget(_G, "StaticPopup" .. i)
+			local at = seen(pop) and boxOf(pop, ue)
+			if at then
+				avoid = avoid or {}
+				avoid[#avoid + 1] = at
+			end
+		end
 	end
 	local nl, nb, moved = UI.ClearOfHud(l, b, tw, th, avoid, true)
 	if moved then toastX, toastTop = nl + tw / 2 - sw / 2, nb + th - sh end

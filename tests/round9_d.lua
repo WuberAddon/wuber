@@ -112,7 +112,10 @@ test("r9 driver: passphrase - crew windows follow the captain's setting (CFG fie
 	local w, cs = crew({ ANA, BEA, CAL })
 	local ana, bea, cal = cs[1], cs[2], cs[3]
 	eq(bea.W.PassphraseOn(), false, "off by default on a member")
+	ana.W.Drive.SetOpt("takeNextRider", false) -- (field 15, on by default, would bring the fields before it)
+	w:advance(2)
 	local cfg = last(w, "WUBERT", ANA, "^CFG~")
+	ok(cfg, "the captain's settings went out")
 	if cfg then eq(T.fields(cfg)[14], nil, "an off CFG is as before (no field 12)") end
 	-- a member's own setting is not what counts
 	bea.W.Drive.SetOpt("showPass", true)

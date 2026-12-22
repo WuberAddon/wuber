@@ -916,6 +916,7 @@ drawn	The %s costs nothing, %s slower
 drawn	The %s costs nothing, about %s slower
 drawn	The Group Finder is not available
 drawn	The Wuber Helper sends it after you log out or /reload. Only your words and your Wuber version are sent.
+drawn	The big button in the Drive tab is smaller, so your riders get more room.
 drawn	The console under the big button.
 drawn	The driver's summon is finishing...
 drawn	The portal is up
@@ -1022,6 +1023,7 @@ drawn	What's new in Wuber 2.9.1
 drawn	What's new in Wuber 2.9.2
 drawn	What's new in Wuber 2.9.3
 drawn	What's new in Wuber 2.9.4
+drawn	What's new in Wuber 2.9.5
 drawn	When riders wait
 drawn	When the summon window shows, accept it.
 drawn	Where I stand
@@ -1096,6 +1098,7 @@ drawn	You are offline but still listed in the Group Finder
 drawn	You can claim a Pioneer Driver place.
 drawn	You can close this window. The big button stays on screen and keeps hosting.
 drawn	You can make
+drawn	You can now summon the next rider before you trade with the one who just landed.
 drawn	You can open for riders once two clickers are in your group.
 drawn	You found %s in "Heard in chat"
 drawn	You have clicked %d portal.

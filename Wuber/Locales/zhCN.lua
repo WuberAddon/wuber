@@ -5116,6 +5116,18 @@ L["Wuber stays quiet until you open it."] = "在你打开之前，Wuber保持安
 L["On: no offers, news cards or notes come up by themselves. Your rides, places you asked to be told about, your open driver shift and new versions still show."] = "开启：优惠、新闻卡片和提示不会自动弹出。你的行程、你要求提醒的地点、你正在进行的司机班次和新版本仍会显示。"
 L["quiet silent popups pop-ups spam ads nagging annoying mute turn off"] = "安静 静音 弹窗 垃圾信息 广告 烦人 关闭"
 L["Skip the bird: off. Only when I open it is on in Settings, Riding."] = "不用坐鸟：已关闭。设置的乘车中已开启“仅在我打开时”。"
+L["Hide this card. It can come back after 3 days."] = "隐藏这张卡片。3天后它可能会再次出现。"
+L["Hide this card. It can come back the next time you log in."] = "隐藏这张卡片。下次登录时它可能会再次出现。"
+L["Shows the web address so you can copy it."] = "显示网址，方便你复制。"
+L["Shows how to get it running again."] = "显示如何让它重新运行。"
+L["%s accepts summons for you. To check the fare first, switch that off: %s"] = "%s 会替你接受召唤。 想先确认车费， 请在此关闭： %s"
+L["open Wuber"] = "打开Wuber"
+L["Nearest driver: %s · %s · %s"] = "最近的司机：%s · %s · %s"
+
+L["What's new in Wuber 2.9.5"] = "Wuber 2.9.5 新内容"
+L["The big button in the Drive tab is smaller, so your riders get more room."] = "“驾驶”标签页的大按钮变小了，乘客列表有了更多空间。"
+L["You can now summon the next rider before you trade with the one who just landed."] = "现在你可以先召唤下一位乘客，再与刚抵达的乘客交易。"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper 已安装，但还没有此角色的司机列表。"
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "请通过时钟旁的图标打开它，勾选此角色，然后输入 /reload。"

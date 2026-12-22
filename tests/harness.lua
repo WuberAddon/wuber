@@ -7716,7 +7716,7 @@ function World:addClient(name, opts)
 
 	-- OpenMap (optional)
 	if opts.openMap then
-		client.openMap = { stitched = opts.openMap.stitched ~= false, callbacks = {}, toggles = {}, shown = {} }
+		client.openMap = { stitched = opts.openMap.stitched ~= false, callbacks = {}, toggles = {}, sections = {}, shown = {} }
 		local om = client.openMap
 		env.OpenMapAPI = {
 			major = 1, version = 4,
@@ -7756,12 +7756,19 @@ function World:addClient(name, opts)
 			end,
 			RegisterMenuToggle = function(owner, spec)
 				if type(owner) ~= "string" or type(spec) ~= "table" or type(spec.id) ~= "string" or type(spec.label) ~= "string"
-					or type(spec.get) ~= "function" or type(spec.set) ~= "function" then
+					or type(spec.get) ~= "function" or type(spec.set) ~= "function"
+					or (spec.onRightClick ~= nil and type(spec.onRightClick) ~= "function")
+					or (spec.rightClickTip ~= nil and type(spec.rightClickTip) ~= "string") then
 					error("OpenMapAPI.RegisterMenuToggle(owner, { id, label, get, set [, icon, tab, section] })", 2)
 				end
 				om.toggles[owner .. "." .. spec.id] = spec
 			end,
-			RegisterDungeonSection = function() end,
+			RegisterDungeonSection = function(owner, fn)
+				if type(owner) ~= "string" or (fn ~= nil and type(fn) ~= "function") then
+					error("OpenMapAPI.RegisterDungeonSection(owner, fn(info) -> title, lines)", 2)
+				end
+				om.sections[owner] = fn
+			end,
 			MapAt = function(u, v) local cont, wx, wy = H.worldFromStitched(u, v) return H.mapAt(cont, wx, wy) end,
 			CursorPosition = function() return nil end,
 		}

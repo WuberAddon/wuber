@@ -5116,6 +5116,18 @@ L["Wuber stays quiet until you open it."] = "직접 열기 전까지 Wuber가 �
 L["On: no offers, news cards or notes come up by themselves. Your rides, places you asked to be told about, your open driver shift and new versions still show."] = "켜짐: 제안, 소식 카드, 알림이 저절로 뜨지 않습니다. 이용 중인 탑승, 알림을 요청한 장소, 진행 중인 기사 근무, 새 버전은 계속 표시됩니다."
 L["quiet silent popups pop-ups spam ads nagging annoying mute turn off"] = "조용 무음 팝업 스팸 광고 귀찮음 음소거 끄기"
 L["Skip the bird: off. Only when I open it is on in Settings, Riding."] = "비행 건너뛰기: 꺼짐. 설정의 탑승에서 '내가 열 때만'이 켜져 있습니다."
+L["Hide this card. It can come back after 3 days."] = "이 카드를 숨깁니다. 3일 후에 다시 나타날 수 있습니다."
+L["Hide this card. It can come back the next time you log in."] = "이 카드를 숨깁니다. 다음에 접속할 때 다시 나타날 수 있습니다."
+L["Shows the web address so you can copy it."] = "복사할 수 있도록 웹 주소를 보여 줍니다."
+L["Shows how to get it running again."] = "다시 실행하는 방법을 보여 줍니다."
+L["%s accepts summons for you. To check the fare first, switch that off: %s"] = "%s 애드온이 소환을 대신 수락합니다. 요금을 먼저 확인하려면 여기서 끄세요: %s"
+L["open Wuber"] = "Wuber 열기"
+L["Nearest driver: %s · %s · %s"] = "가장 가까운 기사: %s · %s · %s"
+
+L["What's new in Wuber 2.9.5"] = "Wuber 2.9.5의 새로운 점"
+L["The big button in the Drive tab is smaller, so your riders get more room."] = "운행 탭의 큰 버튼이 작아져 승객 목록 공간이 넓어졌습니다."
+L["You can now summon the next rider before you trade with the one who just landed."] = "이제 방금 도착한 승객과 거래하기 전에 다음 승객을 소환할 수 있습니다."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper가 설치되어 있지만 이 캐릭터의 기사 목록이 아직 없습니다."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "시계 옆 아이콘으로 열고 이 캐릭터를 체크한 뒤 /reload를 입력하세요."

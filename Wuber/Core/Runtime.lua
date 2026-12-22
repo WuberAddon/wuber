@@ -4,7 +4,7 @@
 --   InitDB, PLAYER_LOGIN -> W.CheckModules, then the login functions).
 -- API: W.Print, W.Error, W.Safe, W.errorLog, W.eventLog, W.debugLog, W.Debug, W.After, W.Every, W.Now, W.frame, W.On, W.Listen,
 --   W.Fire, W.Sep, W.IsRealmTail, W.SplitName, W.Key, W.Tell, W.Short, W.Full, W.StreamOn, W.ShowName, W.ShowService, W.streamAlias, W.UnitName, W.Me, W.Int, W.Split,
---   W.Money, W.MoneyIcons, W.ParseMoney, W.Clean, W.Ago, W.SOUND, W.Sound, W.QuietWhy, W.InBattleground, W.NewsHeldInside, W.InCombat, W.InGroup, W.AfterCombat,
+--   W.Money, W.MoneyIcons, W.ParseMoney, W.NoCodes, W.Clean, W.Ago, W.SOUND, W.Sound, W.QuietWhy, W.InBattleground, W.NewsHeldInside, W.InCombat, W.InGroup, W.AfterCombat,
 --   W.InInstance, W.Restricted, W.blocked, W.blockedAt, W.crumbs, W.Crumb, W.Build, W.IsBlocked, W.IsProven, W.Try, W.RetryBlocked, W.OnLogin, W.GamepadUI
 -- Internals: (none)
 -- Uses: (none)
@@ -490,6 +490,14 @@ function W.ParseMoney(text)
 	end
 	if not any or total > 999999999 then return nil end
 	return math.floor(total + 0.5)
+end
+
+-- Text without the game's own codes: pictures, atlas pictures and Battle.net names go, a link keeps the words it shows,
+-- colours go. A "|" somebody typed (the game hands it over as "||") shows as "/" first, so it opens no code and no words go
+-- with it. A lone "|" stays (W.Clean takes it out).
+function W.NoCodes(text)
+	return (tostring(text or ""):gsub("||", "/"):gsub("|T.-|t", ""):gsub("|A.-|a", ""):gsub("|K.-|k", "")
+		:gsub("|H[^|]*|h(.-)|h", "%1"):gsub("|cn[^:|]*:", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
 end
 
 -- One line of plain text, no colour or link codes, at most `max` bytes (never splits a

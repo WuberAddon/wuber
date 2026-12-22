@@ -532,7 +532,7 @@ function DR.ClearLastRideFrom()
 	for k in pairs(lastRideFrom) do lastRideFrom[k] = nil end
 end
 
--- "Take the next rider while one is on the way" (DR.Opt("takeNextRider"), off by default) as this window obeys it at
+-- "Take the next rider while one is on the way" (DR.Opt("takeNextRider"), on by default) as this window obeys it at
 -- the portal (Drive.Cast, Drive.Plan, Drive.Bell, whose turn it is): in someone's crew the captain's word (CFG field
 -- 15, kept in memory; not heard, or an older Wuber: off), else my own setting. Off: one summon after the other, as
 -- in 2.7.4. A crew member's own setting is never touched; bookings and the beacon go by each driver's own setting.
@@ -980,7 +980,8 @@ function DR.SetOpt(key, value)
 	local clean = DR.CleanOpt(key, value)
 	if clean == nil then return nil end
 	o()[key] = clean
-	if SHARED_CFG[key] then DR.SendConfig() end
+	-- ("One at a time" also decides "Take the next rider" while that was never touched: DR.Opt)
+	if SHARED_CFG[key] or key == "oneAtATime" and o().takeNextRider == nil then DR.SendConfig() end
 	if key == "keywords" then DR.SendService() end
 	if key == "autoInvite" or key == "maxGroup" or key == "oneAtATime" or key == "takeNextRider" then
 		if DR.PumpInvites then DR.PumpInvites() end

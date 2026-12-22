@@ -96,19 +96,25 @@ DR.OPT_DEFAULTS = {
 -- (2.8.2) guildHouse: "Guild rides on the house" (Drive.Book's DR.GuildHouseRide; off by default, never shared with the crew)
 -- (2.9.1) takeTurns: "Take turns" (Drive.Service's DR.TakesTurns: the Warlock with the most Soul Shards summons next;
 -- off by default, shared with the crew in CFG field 16)
+-- takeNextRider: "Take the next rider while one is on the way" (Drive.Service's DR.TakesNext; on by default since 21 Dec 2026: a
+-- saved false can only be the player's own choice, so it stays; never touched and "One at a time" chosen: off)
 -- summonCallout: "Call out summons in group chat" (Drive.Cast's DR.SummonCalloutLine; off by default, never in instances/BGs)
 -- summonMarker: "Mark the player being summoned" (Drive.Cast's raid marker on summon start; off by default, never in combat/instances/BGs/arenas)
 DR.OPT_LATE = { cutRule = "clicks", cutCaster = 40, watchBounty = true, showPass = false, shareNotes = true, writeEnglish = false,
 	clickersOffline = false, crewOnCall = false, scrollProtection = true, allowScrollHop = false, scrollHopFee = 5000,
-	takeNextRider = false, guildHouse = false, takeTurns = false, summonCallout = false, summonMarker = false,
+	takeNextRider = true, guildHouse = false, takeTurns = false, summonCallout = false, summonMarker = false,
 	-- (2.8.2) who gets the "Already in a group" whisper and the "You can still pay by mail" whisper:
 	-- "all" (every rider, as before), "wuber" (only a rider Wuber knows runs Wuber: DR.HasWuber) or "none".
 	-- Only the whisper is filtered (Drive.Chat's DR.WhisperAllowed); the ride, the payment and the mail list are not.
 	busyWhisper = "all", mailWhisper = "all" }
 
 function DR.Opt(key)
-	local v = DR.opts()[key]
-	if v == nil then return DR.OPT_LATE[key] end
+	local o = DR.opts()
+	local v = o[key]
+	if v == nil then
+		if key == "takeNextRider" and o.oneAtATime == true then return false end
+		return DR.OPT_LATE[key]
+	end
 	return v
 end
 

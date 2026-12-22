@@ -5119,6 +5119,18 @@ L["Wuber stays quiet until you open it."] = "Wuber no molesta hasta que lo abres
 L["On: no offers, news cards or notes come up by themselves. Your rides, places you asked to be told about, your open driver shift and new versions still show."] = "Activado: no aparecen solos ofertas, novedades ni avisos. Tus viajes, los lugares de los que pediste avisos, tu turno de conductor abierto y las versiones nuevas se siguen mostrando."
 L["quiet silent popups pop-ups spam ads nagging annoying mute turn off"] = "silencio callado ventanas emergentes spam anuncios molesto silenciar desactivar"
 L["Skip the bird: off. Only when I open it is on in Settings, Riding."] = "Sáltate el ave: desactivado. «Solo cuando lo abro» está activado en Ajustes, Viajar."
+L["Hide this card. It can come back after 3 days."] = "Oculta esta tarjeta. Puede volver a aparecer después de 3 días."
+L["Hide this card. It can come back the next time you log in."] = "Oculta esta tarjeta. Puede volver a aparecer la próxima vez que inicies sesión."
+L["Shows the web address so you can copy it."] = "Muestra la dirección web para que puedas copiarla."
+L["Shows how to get it running again."] = "Muestra cómo hacer que funcione de nuevo."
+L["%s accepts summons for you. To check the fare first, switch that off: %s"] = "%s acepta las invocaciones por ti. Para ver antes la tarifa, desactívalo aquí: %s"
+L["open Wuber"] = "abrir Wuber"
+L["Nearest driver: %s · %s · %s"] = "Conductor más cercano: %s · %s · %s"
+
+L["What's new in Wuber 2.9.5"] = "Novedades de Wuber 2.9.5"
+L["The big button in the Drive tab is smaller, so your riders get more room."] = "El botón grande de la pestaña Conducir es más pequeño, así tus pasajeros tienen más espacio."
+L["You can now summon the next rider before you trade with the one who just landed."] = "Ahora puedes invocar al siguiente pasajero antes de comerciar con el que acaba de llegar."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper está instalado, pero aún no tiene lista de conductores para este personaje."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "Ábrelo desde su ícono junto al reloj, marca este personaje y escribe /reload."

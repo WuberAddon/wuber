@@ -390,6 +390,7 @@ test("breakit Drive.Net: a driver on a ride shows busy in the beacon riders see"
 	local w = T.newWorld()
 	local d = T.driver(w, T.ANITA, { spot = "Ratchet" })
 	T.settle(w)
+	d.W.Drive.SetOpt("takeNextRider", false) -- (off, one ride makes a driver busy)
 	d.W.Drive.Busy = function() return true end
 	T.goOnline(d, { price = 100000 })
 	w:advance(3)
