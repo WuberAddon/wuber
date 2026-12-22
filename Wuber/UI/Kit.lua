@@ -707,7 +707,7 @@ function UI.HomeView(view)
 end
 
 ---------------------------------------------------------------------------
--- What the rider is looking at (for ring discovery, Net.RingRider): one answer, so the engine never reads a screen
+-- What the rider is looking at (for ring discovery): one answer, so the engine never reads a screen
 ---------------------------------------------------------------------------
 
 local places = {}
@@ -724,7 +724,7 @@ local function whereUp()
 		return false
 	end
 	if W.Plain(view:IsVisible()) ~= true then return false end
-	if not drawn and W.RINGS_ON == true then W.Error("UI.RiderPlaces", "\"Where to?\" is up, but it never said which places it shows") end
+	if W.RINGS_ON and not drawn then W.Error("UI.RiderPlaces", "\"Where to?\" is up, but it never said which places it shows") end -- rings
 	return drawn
 end
 
