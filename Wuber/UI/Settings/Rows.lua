@@ -348,13 +348,13 @@ function PAGES.riding()
 				W.L["Shows a small note with a Ride button when a driver you gave a heart starts driving. At most once per driver every 2 hours, never in combat or in an instance. Off: no note."]),
 			switch("weeklyRecap", W.L["Weekly recap"], W.L["A card with your last week, on your first login each Monday."],
 				W.L["On your first login after Monday 00:00, shows a card with your last week: rides, time saved, top driver and medals, and for drivers summons, riders served and title progress. Never in combat or in an instance. Nothing is sent. Off: no card; Show my week on the Trips tab still works."]),
+			switch("newsCard", W.L["Update card"], W.L["A small card after Wuber updates: your time saved and what's new."],
+				W.L["Once after each Wuber update, shows a small card: the travel time Wuber has saved you and one line of news. Read more opens the whole list. Never in combat, on a ride or over another card. Nothing is sent. Off: no card."]), -- (the row's tooltip)
 			switch("flightMapCard", W.L["Flight map card"], "", ""),
 			switch("suggestions", W.L["Suggestions"], W.L["Suggest places you might want to go on Ride home."],
 				W.L["Shows suggestions on Ride home: your Hearthstone city while on cooldown, zones with your quests, and where your guide or arrow is sending you. Nothing is sent. Off: no suggestions."]),
 			switch("nextStop", W.L["Next stop rides"], W.L["Offer a ride when your next quest step is near an open driver."],
 				W.L["Follows your quest arrow (Polestar, Shortest Path Forever, RestedXP, TomTom). It only shows when a summon saves you travel time."]),
-			switch("newsCard", W.L["Update card"], W.L["A small card after Wuber updates: your time saved and what's new."],
-				W.L["Once after each Wuber update, shows a small card: the travel time Wuber has saved you and one line of news. Read more opens the whole list. Never in combat, on a ride or over another card. Nothing is sent. Off: no card."]), -- (the row's tooltip)
 		} },
 		{ id = "drivers", title = W.L["Drivers"], rows = {
 			switch("showDriverNotes", LISTWORDS.showName, LISTWORDS.showDesc, LISTWORDS.showTip),
@@ -1160,12 +1160,25 @@ function PARTS.field(r, item, page)
 end
 
 local RIGHT = { switch = "switch", button = "button" }
+-- the quiet line under everything, made when the row first has one
+local function noteOf(r, page)
+	local note = T.Para(r, "caption", "muted", page:Room(r), "regular")
+	note.paraSlack = 1
+	function note.Fit(self, w)
+		self:SetWidth(w)
+		return self:SetPara(self.words or "")
+	end
+	function note.Sync(self, it) self.words = it.note end
+	r.note, r.parts[#r.parts + 1] = note, note
+	r.hold = r.hold or CreateFrame("Frame", nil, r)
+end
+
 local function makeRow(page, box, item)
 	local id, r = item.id, nil
 	r = box:Row({ title = item.title, sub = item.sub, icon = item.icon, tip = { title = item.title, body = item.tip },
 		right = RIGHT[item.kind], value = item.label, on = item.on, subSlack = 1,
 		onChange = function(on) return page:Do(id, "on", on) end })
-	r.label, r.desc, r.id, r.parts = r.title, r.sub, id, {}
+	r.label, r.desc, r.id, r.parts, r.was = r.title, r.sub, id, {}, {}
 	r.title.paraSlack = 1 -- (even gaps: the words count as wide as they are, and a line the game cuts still gets its room, T.ParaFit)
 	local maker = PARTS[item.kind] or page.makers and page.makers[item.kind]
 	if maker then
@@ -1176,16 +1189,6 @@ local function makeRow(page, box, item)
 		local b = pillOf(r, item.extra, page)
 		r.extra = b
 		if item.kind == "field" then r.part.beside = b else r.parts[#r.parts + 1] = b end
-	end
-	if item.note then
-		local note = T.Para(r, "caption", "muted", page:Room(r), "regular")
-		note.paraSlack = 1
-		function note.Fit(self, w)
-			self:SetWidth(w)
-			return self:SetPara(self.words or "")
-		end
-		function note.Sync(self, it) self.words = it.note end
-		r.note, r.parts[#r.parts + 1] = note, note
 	end
 	if #r.parts > 0 then r.hold = CreateFrame("Frame", nil, r) end
 	local c = r.switch or r.button or st.controls[id]
@@ -1221,11 +1224,18 @@ local function fitParts(page, r)
 	end
 	r.below = y > PAGE.part and r.hold or nil
 	r.hold:SetSize(w, math.max(1, y - PAGE.partGap))
+	if r.was.tall ~= y then r.was.tall, r.group.dirty = y, true end
 end
 
 local function paintRow(page, r, item)
+	local was, sub = r.was, r.said or item.sub or ""
+	-- (every redraw comes by here: a row with other words, or that comes or goes, has its card laid out again, see Page:Layout)
+	if was.title ~= item.title or was.sub ~= sub or was.mark ~= item.mark or was.label ~= item.label or was.off ~= r.off then
+		was.title, was.sub, was.mark, was.label, was.off = item.title, sub, item.mark, item.label, r.off
+		r.group.dirty = true
+	end
 	r:SetTitle(item.title)
-	r:SetSub(r.said or item.sub)
+	r:SetSub(sub)
 	r:SetMark(item.mark)
 	local rec, x = r.found, item.extra
 	rec.label, rec.desc, rec.tip, rec.find = item.title, item.sub, item.tip, item.find
@@ -1255,6 +1265,7 @@ local function paintRow(page, r, item)
 		else r.extra:Offer(nil) end
 	end
 	if r.part and r.part.Sync then r.part:Sync(item) end
+	if item.note and not r.note then noteOf(r, page) end
 	if r.note then
 		r.note.stands = item.note ~= nil
 		r.note:SetShown(r.note.stands)
@@ -1309,11 +1320,17 @@ function Page:Place()
 	end
 end
 
-function Page:Layout()
+-- same: only a redraw at the same width. A card nobody sees, with nothing new in it, then stays as it is (the pages are redrawn each time
+-- Settings opens, all of them in one go)
+function Page:Layout(same)
+	local all = not same or self.frame:IsVisible()
 	self.busy = true
 	for _, box in ipairs(self.order) do
 		for _, r in ipairs(box.rows) do if not r.off then fitParts(self, r) end end
-		box:LayoutNow()
+		if all or box.dirty then
+			box.dirty = nil
+			box:LayoutNow()
+		end
 	end
 	self.busy = nil
 	self:Place()
@@ -1348,13 +1365,14 @@ local function sync(self)
 		end
 		for _, r in ipairs(box.rows) do -- (rows the data has no more stay behind the others, hidden)
 			if not list[r] then
+				if not r.was.off then r.was.off, box.dirty = true, true end
 				r:Hide()
 				list[#list + 1] = r
 			end
 		end
 		for i, r in ipairs(list) do box.rows[i] = r end
 	end
-	self:Layout()
+	self:Layout(true)
 end
 function Page:Sync()
 	if self.syncing then return end

@@ -162,6 +162,41 @@ test("setrows toolkit: rows come and go, and the page is as tall as what stands"
 	T.clean(w)
 end)
 
+test("setrows toolkit: a redraw nobody sees lays out only the cards with something new, and the page is right when it shows", function()
+	local w, _, p, M = open()
+	p.frame:Hide()
+	local laid = {}
+	for id, box in pairs(p.boxes) do
+		local real = box.LayoutNow
+		box.LayoutNow = function(...) laid[id] = (laid[id] or 0) + 1 return real(...) end
+	end
+	local function redraw(what, change, top, more)
+		laid = {}
+		change(M.saved)
+		p:Sync()
+		eq((laid.top or 0) > 0, top, what .. ": the first card is laid out")
+		eq((laid.more or 0) > 0, more, what .. ": the second card is laid out")
+		-- what stands now is what a page laid out from nothing has
+		local h, at = p.frame.baseH, p:RowTop("toy.t")
+		p:Fit(p.width)
+		eq(p.frame.baseH, h, what .. ": the page's height") eq(p:RowTop("toy.t"), at, what .. ": where a row stands")
+	end
+	redraw("nothing new", function() end, false, false)
+	redraw("another value", function(v) v.a, v.s = false, 7 end, false, false)
+	redraw("a row more", function(v) v.seldom = true end, true, false)
+	redraw("a row less", function(v) v.seldom = nil end, true, false)
+	redraw("no small button", function(v) v.noExtra = true end, true, false)
+	redraw("a note under a row", function(v) v.note = "A quiet line." end, false, true)
+	local data = M.Data
+	M.Data = function() local d = data() table.remove(d.groups[2].rows, 1) return d end
+	redraw("a row the data has no more", function() end, false, true)
+	laid = {}
+	p.frame:Show()
+	p:Sync()
+	ok(laid.top and laid.more, "a page that shows is laid out whole")
+	T.clean(w)
+end)
+
 test("setrows toolkit: another width, wider and narrower, and nothing hangs over", function()
 	local w, c, p, M, st, Rows, owned = open()
 	for _, width in ipairs({ 460, 300, 360 }) do
