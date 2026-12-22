@@ -233,37 +233,70 @@ end)
 -- Pins
 ---------------------------------------------------------------------------
 
-local function Tooltip(pin)
-	-- (design 4) Wuber's own tip card (T.TipShow: a frame under UIParent, never under the game's map). The words
-	-- are as they were; a line's colour is a theme token
-	local Th = W.Theme
-	local d = Driver(pin.key)
-	if not (type(Th) == "table" and type(Th.TipShow) == "function" and d) then return end
+-- (a driver's own service name, cleaned for show: it stands above the marks because tools/marks.lua takes "Show" for a verb)
+local function ServiceOf(d, name) return W.ShowService(Text(d.service, name), Text(d.name, "?")) end
+
+-- [data]
+-- What a pin shows, as plain data: Mod.Data({ d =, chosen =, glow =, creator = }, out) -> out (the same table again at the next
+-- redraw, so a redraw of 40 pins makes no new ones). d: the driver as the engine knows them.
+--   id, state ("open", "busy", "paused"), chosen, creator, vig, top (their rank is the highest), rank (or nil), rung
+--   quiet    a very low price: a plain pin, nothing about it is lit (the true price still stands in its words)
+--   lit      open and not quiet: the ring round it is lit; ring: that ring in gold
+--   strength of the glow behind it (0: none); pulse: the soft ring that runs outwards
+--   badge, fav, price (the words of the tag; only the chosen one has a tag), can (a click opens them)
+local TOP_RANK = 1000 -- this many rides: the ring is gold
+
+local function Quiet(d)
+	local list = W.DriverList
+	return type(list) == "table" and type(list.Quiet) == "function" and list.Quiet(d) == true
+end
+
+local function Data(a, out)
+	out = out or {}
+	local d = a.d
+	local state = d.state
+	if state ~= "open" and state ~= "busy" then state = "paused" end
+	local rank = W.Num(d.rank)
+	rank = rank and rank >= 1 and math.floor(rank) or nil
+	local rung = rank and type(W.RankOf) == "function" and W.RankOf(rank) or nil
+	out.id, out.state, out.chosen, out.creator = d.key, state, a.chosen == true, a.creator == true
+	out.rank, out.rung = rank, rung
+	out.top = rung ~= nil and rung >= (W.TOP_RANK_RUNG or 9)
+	out.vig = not out.creator and type(W.VigGold) == "function" and W.VigGold(d.key) == true
+	out.quiet = not out.creator and not out.chosen and Quiet(d)
+	out.lit = state == "open" and not out.quiet
+	out.ring = rank ~= nil and rank >= TOP_RANK
+	local glow = W.Num(a.glow) or 0
+	out.strength = glow > 0 and not out.quiet and math.min(1, 0.12 + 0.88 * glow) or 0
+	out.pulse = state == "open" and (out.creator or out.chosen)
+	out.badge, out.fav = d.badge, IsFav(d.key) and true or false
+	out.price = out.chosen and W.Money(W.Num(d.price) or 0) or false
+	out.can = state ~= "paused" and not (W.myKey and d.key == W.myKey)
+	return out
+end
+
+-- The words of a pin's tip: Mod.Tip({ d =, creator =, rank = }) -> its title and its lines { words, colour }; a line { pioneer = true }
+-- stands where the Pioneer's own line goes, if they are one.
+local function Tip(a)
+	local d, lines = a.d, {}
+	local key = d.key
 	local name = W.ShowName(Text(d.name, "?"), "driver", "as")
-	local service = W.ShowService(Text(d.service, name), Text(d.name, "?"))
-	local lines = {}
+	local service = ServiceOf(d, name)
 	local function add(words, colour) lines[#lines + 1] = { words, colour } end
 	if service ~= name then add(name, "muted") end
-	if pin.creator then add(W.L["Wuber founder"], "gold") end
-	-- a Pioneer: the shipped list only (Theme.Widgets' T.PioneerLook; a founder: none)
-	local look = type(Th.PioneerLook) == "function" and Th.PioneerLook(pin.key) or nil
-	local spec = look and type(Th.PIONEER) == "table" and Th.PIONEER[look] or nil
-	-- the theme's Pioneer colour, as the badge and the app's map panel (UI.Rider.HomeMap)
-	if spec then add(spec.tip, spec.colour) end
-	if type(W.IsVig) == "function" and W.IsVig(pin.key) == true then add(W.L["Very Important Geezer"], "amber") end
+	if a.creator then add(W.L["Wuber founder"], "gold") end
+	lines[#lines + 1] = { pioneer = true }
+	if type(W.IsVig) == "function" and W.IsVig(key) == true then add(W.L["Very Important Geezer"], "amber") end
 	local badge = BadgeInfo(d.badge)
 	if badge then add(W.Lf("%s badge", badge.name), "glow") end
-	local rank = W.Num(pin.rank ~= nil and pin.rank or d.rank)
+	local rank = W.Num(a.rank ~= nil and a.rank or d.rank)
 	if rank and rank >= 1 and type(W.RankOf) == "function" then
 		rank = math.floor(rank)
 		local rung, title = W.RankOf(rank)
 		-- (the rank title is an English id from W.RANKS: translated only where drawn)
-		if title then
-			local top = rung and rung >= (W.TOP_RANK_RUNG or 9)
-			add(W.L[title] .. " · " .. rank, top and "gold" or "white")
-		end
+		if title then add(W.L[title] .. " · " .. rank, rung and rung >= (W.TOP_RANK_RUNG or 9) and "gold" or "white") end
 	end
-	if IsFav(pin.key) then add(W.L["One of your favourites"], "glow") end
+	if IsFav(key) then add(W.L["One of your favourites"], "glow") end
 	add(W.Lf("To %s", W.PlaceLabel(Text(d.dest, "?"))), "white")
 	add(W.Money(W.Num(d.price) or 0), "gold")
 	if d.state == "busy" then
@@ -277,22 +310,56 @@ local function Tooltip(pin)
 	elseif team >= 3 then
 		add(W.L["No helpers needed"], "muted")
 	else
-		local n = 3 - math.max(1, math.floor(team))
-		add(W.Plural(n, "Bring %d helper", "Bring %d helpers"), "muted")
+		add(W.Plural(3 - math.max(1, math.floor(team)), "Bring %d helper", "Bring %d helpers"), "muted")
 	end
 	if W.Num(d.seats) == 0 then add(W.L["Group full"], "muted") end
 	local queue = W.Num(d.queue)
 	if queue and queue > 0 then
 		add(W.Plural(math.floor(queue), "%d rider waiting", "%d riders waiting"), "muted")
 	end
-	if W.myKey and pin.key == W.myKey then
+	if W.myKey and key == W.myKey then
 		add(W.L["This is you"], "muted")
 	elseif d.state == "paused" then
 		add(W.L["Can't take requests now"], "muted")
+	elseif d.state == "busy" then
+		add(W.L["Click to see this driver."], "glow")
 	else
 		add(W.L["Click to request"], "glow")
 	end
-	Th.TipShow(pin, service, lines, "ANCHOR_RIGHT")
+	return service, lines
+end
+
+-- [acts]
+local Acts = {}
+-- a click on a pin: Wuber opens on that driver (never a paused one, never yourself). The player picked them: the first click on the
+-- button of the page that opens counts at once.
+function Acts.open(key)
+	local d = Driver(key)
+	if not d or d.state == "paused" or (W.myKey and key == W.myKey) then return false, "closed" end
+	if not (W.UI and type(W.UI.Show) == "function") then return false, "no window" end
+	W.Sound("click")
+	W.UI.Picked("request")
+	W.UI.Show("confirm", key)
+	return true
+end
+-- [end]
+Mod.Data, Mod.Tip, Mod.Acts = Data, Tip, Acts
+
+local function Tooltip(pin)
+	-- (design 4) Wuber's own tip card (T.TipShow: a frame under UIParent, never under the game's map)
+	local Th = W.Theme
+	local d = Driver(pin.key)
+	if not (type(Th) == "table" and type(Th.TipShow) == "function" and d) then return end
+	local title, lines = Tip({ d = d, creator = pin.creator, rank = pin.rank })
+	for i = #lines, 1, -1 do
+		if lines[i].pioneer then
+			-- a Pioneer: the shipped list only (Theme.Widgets' T.PioneerLook; a founder: none), in the theme's Pioneer colour
+			local look = type(Th.PioneerLook) == "function" and Th.PioneerLook(pin.key) or nil
+			local spec = look and type(Th.PIONEER) == "table" and Th.PIONEER[look] or nil
+			if spec then lines[i] = { spec.tip, spec.colour } else table.remove(lines, i) end
+		end
+	end
+	Th.TipShow(pin, title, lines, "ANCHOR_RIGHT")
 end
 
 -- size and place one pin: constant size on screen (1 / canvas scale), centred on its spot
@@ -637,12 +704,9 @@ local function NewPin(parent)
 	end)
 	local function onPinClick(self)
 		W.Safe("map pin", function()
-			local key = self.key
-			local d = Driver(key)
-			if not key or not d or d.state == "paused" or (W.myKey and key == W.myKey) then return end
+			if not self.data or not self.data.can then return end
 			if W.Theme and W.Theme.TipHide then W.Theme.TipHide(self) end
-			W.Sound("click")
-			if W.UI and type(W.UI.Show) == "function" then W.UI.Show("confirm", key) end
+			W.UI.Act(Mod, "open", self.key)
 		end)
 	end
 	if W.GamepadUI() then -- (PST-01 B) no click script with the Gamepad UI on: the global mouse events
@@ -671,8 +735,8 @@ local function Plain(pin, file, size, colour)
 end
 
 -- the spinning crown over the creator's or VIG's pin (W.FX.Crown, else a plain gold star)
-local function ShowCrown(pin, d, look)
-	local who = d.key or d.name
+local function ShowCrown(pin, v, look)
+	local who = v.id
 	-- (2.8.2) the same driver's crown is already up and in place (HideCrown clears pin.crown): no seed, no key, no table lookup
 	if pin.crown and pin.crownWho == who and pin.crownLook == look then return end
 	local seed = Seed(who)
@@ -738,8 +802,8 @@ local function ShowTopMedal(pin, id)
 end
 
 -- the driver's badge at the pin's lower right (W.FX.Badge, else W.BADGES' plain icon)
-local function ShowBadge(pin, d, gold)
-	local info = BadgeInfo(d.badge)
+local function ShowBadge(pin, v, gold)
+	local info = BadgeInfo(v.badge)
 	local want = info and info.id
 	local bkey = want and (want .. (gold and "_gold" or "")) or nil
 	if pin.badgeUp == bkey then return end -- the same badge, already up and in place (or none, none up)
@@ -791,18 +855,14 @@ local function StopCreator(pin)
 	HideCrown(pin)
 end
 
-local function Paint(pin, d, chosen, glow, creator)
-	local state = d.state
-	pin.chosen = chosen
-	pin.creator = creator
-	pin.glow = glow
-	local rank = W.Num(d.rank)
-	pin.rank = (rank and rank >= 1) and math.floor(rank) or nil
+-- Draw(pin, v): the pin as its data says (Mod.Data)
+local function Draw(pin, v)
+	pin.data = v
+	local state = v.state
+	pin.chosen, pin.creator, pin.rank = v.chosen, v.creator, v.rank
 	-- the rim says the state: open bright violet, busy amber, paused grey-violet (the creator or top-rank driver: gold)
-	local topRung = (pin.rank and type(W.RankOf) == "function") and (W.RankOf(pin.rank)) or nil
-	local topRank = topRung ~= nil and topRung >= (W.TOP_RANK_RUNG or 9)
 	local rim = state == "open" and BRIGHT or (state == "busy" and AMBER or PAUSED)
-	if (creator or topRank) and state ~= "paused" then rim = GOLD end
+	if (v.creator or v.top) and state ~= "paused" then rim = GOLD end
 	-- (only Paint colours the rim, the mark and the body: the same state and rim are not written again)
 	if pin.rimSet ~= rim then
 		pin.rimSet = rim
@@ -822,7 +882,7 @@ local function Paint(pin, d, chosen, glow, creator)
 	end
 	-- the VIG look: the same mark on a gold disc (Media/portal_gold: same size, same place, same turn)
 	-- (2.8.2) asked once per repaint (it looks the key up): the portal mark, the crown and the badge all use the answer
-	local vigGold = not creator and type(W.VigGold) == "function" and W.VigGold(d.key) == true
+	local vigGold = v.vig
 	local gold = pin.portal and vigGold
 	if gold ~= (pin.goldMark == true) then
 		local ok, loaded = pcall(pin.glyph.SetTexture, pin.glyph, MEDIA .. (gold and "portal_gold" or "portal"))
@@ -833,16 +893,16 @@ local function Paint(pin, d, chosen, glow, creator)
 		pin.goldMark = gold
 	end
 	-- only the creator's pin (and the chosen one) animate for ever; the rest glow still
-	if state == "open" and (creator or chosen) then StartPulse(pin) else StopPulse(pin) end
+	if v.pulse then StartPulse(pin) else StopPulse(pin) end
 	if pin.auraRing then
-		pin.auraRing:SetGold(pin.rank ~= nil and pin.rank >= 1000)
-		if state == "open" then
+		pin.auraRing:SetGold(v.ring)
+		if v.lit then
 			pin.auraRing:Start()
 		else
 			pin.auraRing:Hide()
 		end
 	end
-	local glowAlpha = (glow and glow > 0) and math.min(1, 0.12 + 0.88 * glow) or false
+	local glowAlpha = v.strength > 0 and v.strength or false
 	if pin.glowSet ~= glowAlpha then -- (only Paint shows, hides or fades the glow)
 		pin.glowSet = glowAlpha
 		if glowAlpha then
@@ -853,28 +913,28 @@ local function Paint(pin, d, chosen, glow, creator)
 			pin.aura:Hide()
 		end
 	end
-	if creator then
+	if v.creator then
 		StartCreator(pin)
-		ShowCrown(pin, d)
+		ShowCrown(pin, v)
 		ShowTopMedal(pin, nil)
 	elseif vigGold then
 		StopCreator(pin)
-		ShowCrown(pin, d, "gold")
+		ShowCrown(pin, v, "gold")
 		ShowTopMedal(pin, nil)
 	else
 		StopCreator(pin)
 		HideCrown(pin)
-		local medalId = topRank and W.FX and type(W.FX.TitleForRung) == "function" and W.FX.TitleForRung(topRung, false) or nil
+		local medalId = v.top and W.FX and type(W.FX.TitleForRung) == "function" and W.FX.TitleForRung(v.rung, false) or nil
 		ShowTopMedal(pin, medalId)
 	end
-	ShowBadge(pin, d, vigGold)
+	ShowBadge(pin, v, vigGold)
 	StartPortalSpin(pin)
-	local fav = IsFav(d.key) and true or false
+	local fav = v.fav
 	if pin.heartSet ~= fav then
 		pin.heartSet = fav
 		if fav then pin.heart:Show() else pin.heart:Hide() end
 	end
-	local price = chosen and W.Money(W.Num(d.price) or 0) or false
+	local price = v.price
 	if pin.priceSet ~= price then -- (the halo and the tag: only Paint shows, hides or words them)
 		pin.priceSet = price
 		if price then
@@ -889,10 +949,19 @@ local function Paint(pin, d, chosen, glow, creator)
 	end
 end
 
+-- Paint(pin, d, chosen, glow, creator): one pin by itself, from the driver as the engine knows them
+local arg = {}
+local function Paint(pin, d, chosen, glow, creator)
+	arg.d, arg.chosen, arg.glow, arg.creator = d, chosen, glow, creator
+	pin.own = Data(arg, pin.own)
+	Draw(pin, pin.own)
+end
+
 -- internals other modules use (bound at load by later modules, or called late)
 Mod.AURA = AURA
 Mod.Aura = Aura
 Mod.CanvasMetrics = CanvasMetrics
+Mod.Draw = Draw
 Mod.NewPin = NewPin
 Mod.PORTAL_TURN = PORTAL_TURN
 Mod.Paint = Paint

@@ -52,7 +52,7 @@ local call = BaseMod.call
 local pins = BaseMod.pins
 local CanvasMetrics = PinsMod.CanvasMetrics
 local NewPin = PinsMod.NewPin
-local Paint = PinsMod.Paint
+local Draw = PinsMod.Draw
 local Place = PinsMod.Place
 local SetLevels = PinsMod.SetLevels
 local StopCreator = PinsMod.StopCreator
@@ -61,6 +61,7 @@ local StopPortalSpin = PinsMod.StopPortalSpin
 local HideRoute = RouteMod.HideRoute
 local UpdateRoute = RouteMod.UpdateRoute
 local M = W.Map
+local UI = W.UI
 
 local used = 0           -- pins[1..used] show a driver now
 local ticker             -- the 10 Hz frame (a child of WorldMapFrame: runs only while it shows)
@@ -132,15 +133,6 @@ local RADIUS = 26        -- screen pixels around a place that count as "on" it
 local GRACE = 2          -- seconds the corner button stays after the cursor leaves a place
 local placeCache = {}    -- "<shown>:<stitched>" -> { { place, nx, ny }, ... }
 local hover = { }        -- place, at (when last over one), tag, button
-
-local function Same(a, b)
-	if type(W.SamePlace) == "function" then
-		local ok, yes = pcall(W.SamePlace, a, b)
-		if ok then return yes == true end
-	end
-	a, b = W.Str(a), W.Str(b)
-	return a ~= nil and b ~= nil and a:lower() == b:lower()
-end
 
 -- every place's spot on the shown map (worked out once per map)
 local function PlaceSpots(shown, stitched)
@@ -292,13 +284,29 @@ function M.PlaceUnderCursor(wide)
 	return PlaceAtCursor(wide, child, shown, Stitched())
 end
 
--- drivers to a place (open or busy, not paused, not hidden, not me): count, cheapest fare
+-- [data]
+local function Same(a, b)
+	if type(W.SamePlace) == "function" then
+		local ok, yes = pcall(W.SamePlace, a, b)
+		if ok then return yes == true end
+	end
+	a, b = W.Str(a), W.Str(b)
+	return a ~= nil and b ~= nil and a:lower() == b:lower()
+end
+
+-- a very low price stands on no headline: the driver is in the list, last, at the true price
+local function Quiet(d)
+	local list = W.DriverList
+	return type(list) == "table" and type(list.Quiet) == "function" and list.Quiet(d) == true
+end
+
+-- drivers to a place (open or busy, not paused, not hidden, not me): count, cheapest fare (nil: none that a headline may show)
 local function DriversTo(place)
 	local n, cheapest, cheapestOpen = 0, nil, nil
 	for _, d in ipairs(Drivers()) do
 		if d.state ~= "paused" and not (W.myKey and d.key == W.myKey) and Same(d.dest, place.name) then
 			n = n + 1
-			local price = W.Num(d.price)
+			local price = not Quiet(d) and W.Num(d.price) or nil
 			if price then
 				if not cheapest or price < cheapest then cheapest = price end
 				if d.state == "open" and (not cheapestOpen or price < cheapestOpen) then cheapestOpen = price end
@@ -307,21 +315,77 @@ local function DriversTo(place)
 	end
 	return n, cheapestOpen or cheapest
 end
-M.DriversTo = DriversTo
 
--- the tag's text: "Ride here · 2 drivers · from 50s" (or "Ride here · no drivers yet")
-local function TagText(place)
-	local n, price = DriversTo(place)
-	local text = "|cffcd7df5" .. W.L["Ride here"] .. "|r  ·  " .. tostring(place.name)
-	if n == 0 then return text .. "  ·  " .. W.L["no drivers yet"] end
-	text = text .. "  ·  " .. W.Plural(n, "%d driver", "%d drivers")
-	if price then text = text .. "  ·  " .. W.Lf("from %s", "|cfff9c53e" .. W.Money(price) .. "|r") end
-	return text
+-- What the map shows: Mod.Data({ at = function(mapID, x, y) -> where on the shown map (nil: not on it), chosen = the chosen driver's
+-- key }, out) -> out: pins = the drivers on this map, each as UI.Map.Pins' Data gives them, with x, y (0 to 1); only: the rest of the
+-- map is dimmed. A driver keeps their table from one redraw to the next.
+local pinArg = {}
+local function Data(a, out)
+	out = out or {}
+	local list = Drivers()
+	local rank, nRank = PriceRanks(list)
+	local pinsOut, n = out.pins or {}, 0
+	for i = 1, #list do
+		local d = list[i]
+		local key = type(d) == "table" and d.key
+		local mapID, x, y
+		if key then mapID, x, y = W.Num(d.mapID), W.Num(d.x), W.Num(d.y) end
+		if mapID and mapID > 0 and x and y then
+			local cx, cy = a.at(mapID, x, y)
+			if cx then
+				n = n + 1
+				local it = UI.ItemAt(pinsOut, n, key)
+				pinArg.d, pinArg.chosen = d, key == a.chosen
+				pinArg.glow, pinArg.creator = Prominence(d, rank, nRank)
+				PinsMod.Data(pinArg, it)
+				it.x, it.y = cx, cy
+			end
+		end
+	end
+	out.pins = UI.CutAfter(pinsOut, n)
+	out.only = W.db and W.db.mapOnly and true or false
+	return out
 end
-M.TagText = TagText
+
+-- What the tag by the cursor says about a place: name, n drivers, drivers (the words for them), from (the words for the price; nil: none)
+local function PlaceData(place, out)
+	out = out or {}
+	local n, price = DriversTo(place)
+	out.id, out.name, out.n = place.name, W.PlaceLabel(tostring(place.name)), n
+	out.drivers = n == 0 and W.L["no drivers yet"] or W.Plural(n, "%d driver", "%d drivers")
+	out.price = price
+	return out
+end
+
+-- The open driver standing nearest to a place, on the same continent (among equals the first in the list's own order:
+-- the cheapest), or nil; one with a very low price only when nobody else is there. Never me, never a hidden, busy or paused driver.
+local function NearestDriver(place)
+	local cont, px, py = W.PlaceWorld(place)
+	if not cont then return nil end
+	local best, bestD, bestQuiet
+	for _, d in ipairs(Drivers()) do
+		if d.state == "open" and W.Num(d.price) and not (W.myKey and d.key == W.myKey) then
+			local c, x, y
+			if W.Num(d.mapID) and W.Num(d.x) and W.Num(d.y) then c, x, y = World(d.mapID, d.x, d.y) end
+			if not c then
+				local at = W.Str(d.dest) and W.ExactPlace(d.dest)
+				if at then c, x, y = W.PlaceWorld(at) end
+			end
+			if c == cont then
+				local dist = (x - px) ^ 2 + (y - py) ^ 2
+				local quiet = Quiet(d)
+				if not bestD or (bestQuiet and not quiet) or (bestQuiet == quiet and dist < bestD) then best, bestD, bestQuiet = d, dist, quiet end
+			end
+		end
+	end
+	return best
+end
+
+-- [acts]
+local Acts = {}
 
 -- opens Wuber on a place: the "book" screen (UI), else Home with the search filled
-function M.BookPlace(place)
+function Acts.book(place)
 	if type(place) == "string" then
 		local name = place
 		place = nil
@@ -331,13 +395,14 @@ function M.BookPlace(place)
 		end
 		place = place or { name = name }
 	end
-	if type(place) ~= "table" or not W.Str(place.name) then return false end
+	if type(place) ~= "table" or not W.Str(place.name) then return false, "no place" end
 	if W.InCombat and W.InCombat() then
 		if W.UI and type(W.UI.Toast) == "function" then W.Safe("toast", W.UI.Toast, W.L["Leave combat first"], "warn") end
-		return false
+		return false, "combat"
 	end
-	if not (W.UI and type(W.UI.Show) == "function") then return false end
+	if not (W.UI and type(W.UI.Show) == "function") then return false, "no window" end
 	W.Sound("click")
+	W.UI.Picked("request") -- the player picked this place: the first click on the button of its page counts at once
 	local ok, res = W.Safe("book", W.UI.Show, "book", place.name)
 	if ok and res ~= false then return true end
 	-- no "book" screen yet: Home, with the place in the search box
@@ -345,6 +410,37 @@ function M.BookPlace(place)
 	if type(W.UI.SetSearch) == "function" then W.Safe("book search", W.UI.SetSearch, place.name) end
 	return true
 end
+
+-- "Wuber only" on or off: the rest of the map dimmed
+function Acts.only()
+	if not W.db then return false, "no db" end
+	W.db.mapOnly = not W.db.mapOnly or nil
+	W.Sound("click")
+	M.Refresh()
+	W.Fire("SETTINGS", "mapOnly")
+	return true
+end
+
+function Acts.window()
+	if not (W.UI and type(W.UI.Toggle) == "function") then return false, "no window" end
+	W.Safe("window", W.UI.Toggle, true)
+	return true
+end
+-- [end]
+Mod.Data, Mod.PlaceData, Mod.Acts = Data, PlaceData, Acts
+M.DriversTo = DriversTo
+function M.BookPlace(place) return W.UI.Act(Mod, "book", place) end
+
+-- the tag's words in one line: "Ride here · Orgrimmar · 2 drivers · from 50s" (or "... · no drivers yet")
+local tagData
+local function TagText(place)
+	tagData = PlaceData(place, tagData)
+	local T = W.Theme
+	local text = T.Code("link") .. W.L["Ride here"] .. "|r  ·  " .. tagData.name .. "  ·  " .. tagData.drivers
+	if tagData.price then text = text .. "  ·  " .. W.Lf("from %s", T.Code("fare") .. W.Money(tagData.price) .. "|r") end
+	return text
+end
+M.TagText = TagText
 
 local function TagFont(fs, size)
 	local T = W.Theme
@@ -398,7 +494,7 @@ local function HoverTag(child)
 	text:SetTextColor(TEXT[1], TEXT[2], TEXT[3], 1)
 	tag.text = text
 	tag:Hide()
-	tag.wuberShown = false
+	tag.up = false
 	hover.tag = tag
 	return tag
 end
@@ -443,7 +539,7 @@ local function CornerButton()
 		end)
 	end)
 	b:Hide()
-	b.wuberShown = false
+	b.up = false
 	hover.button = b
 	return b
 end
@@ -562,15 +658,7 @@ local function EnsureOnlyPill()
 	b.text = text
 	local function onOnly()
 		W.Safe("wuber only", function()
-			if not W.db then return end
-			if W.db.mapOnly then
-				W.db.mapOnly = nil
-			else
-				W.db.mapOnly = true
-			end
-			W.Sound("click")
-			M.Refresh()
-			W.Fire("SETTINGS", "mapOnly")
+			W.UI.Act(Mod, "only")
 		end)
 	end
 	if W.GamepadUI() then -- (PST-01 B) no click script with the Gamepad UI on: the global mouse events
@@ -610,7 +698,7 @@ local function UpdateOnlyPill()
 	PaintOnlyPill(b, W.db and W.db.mapOnly and true or false)
 	PlaceOnlyPill()
 	b:Show()
-	if hover.button and hover.button.wuberShown then PlaceCornerButton(hover.button) end
+	if hover.button and hover.button.up then PlaceCornerButton(hover.button) end
 end
 
 function M.Veil()
@@ -623,8 +711,8 @@ end
 
 -- the tag and the corner button are shown and hidden here alone, so their own flag says which they are
 local function SetHoverShown(f, on)
-	if not f or f.wuberShown == on then return end
-	f.wuberShown = on
+	if not f or f.up == on then return end
+	f.up = on
 	if on then f:Show() else f:Hide() end
 end
 
@@ -671,7 +759,7 @@ local function UpdateHover(shown, stitched)
 	local keep = place
 	if not keep and hover.place then
 		local over = false
-		if b.wuberShown then
+		if b.up then
 			local okm, on = call(b, "IsMouseOver")
 			over = okm and W.Plain(on) == true
 		end
@@ -713,6 +801,12 @@ local function Chosen()
 	return nil
 end
 
+local mapData, dataArg = nil, {}
+function dataArg.at(mapID, x, y)
+	if dataArg.stitched then return OpenMapPos(mapID, x, y, dataArg.shown) end
+	return BlizzardPos(mapID, x, y, dataArg.shown)
+end
+
 function M.Refresh()
 	if Setup then Setup() end
 	UpdateRoute()
@@ -731,39 +825,22 @@ function M.Refresh()
 	local level = PinLevel(child, stitched)
 	UpdateVeil(child, level)
 	UpdateOnlyPill()
-	local chosenKey = Chosen()
-	local list = Drivers()
-	local rank, nRank = PriceRanks(list)
-	local n = 0
-	for i = 1, #list do
-		local d = list[i]
-		local key = type(d) == "table" and d.key
-		local mapID, x, y
-		if key then mapID, x, y = W.Num(d.mapID), W.Num(d.x), W.Num(d.y) end
-		if mapID and mapID > 0 and x and y then
-			local cx, cy
-			if stitched then
-				cx, cy = OpenMapPos(mapID, x, y, shown)
-			else
-				cx, cy = BlizzardPos(mapID, x, y, shown)
-			end
-			if cx then
-				n = n + 1
-				local pin = pins[n]
-				if not pin then
-					pin = NewPin(child)
-					pins[n] = pin
-				end
-				if pin.key ~= key then pin.hover = false end
-				pin.key, pin.nx, pin.ny = key, cx, cy
-				local chosen = key == chosenKey
-				local glow, creator = Prominence(d, rank, nRank)
-				SetLevels(pin, level + (chosen and CHOSEN_LEVEL or (creator and d.state ~= "paused" and CREATOR_LEVEL)
-					or (STATE_LEVEL[d.state] or 0)))
-				Paint(pin, d, chosen, glow, creator)
-				pin:Show()
-			end
+	dataArg.shown, dataArg.stitched, dataArg.chosen = shown, stitched, Chosen()
+	mapData = Data(dataArg, mapData)
+	local n = #mapData.pins
+	for i = 1, n do
+		local v = mapData.pins[i]
+		local pin = pins[i]
+		if not pin then
+			pin = NewPin(child)
+			pins[i] = pin
 		end
+		if pin.key ~= v.id then pin.hover = false end
+		pin.key, pin.nx, pin.ny = v.id, v.x, v.y
+		SetLevels(pin, level + (v.chosen and CHOSEN_LEVEL or (v.creator and v.state ~= "paused" and CREATOR_LEVEL)
+			or (STATE_LEVEL[v.state] or 0)))
+		Draw(pin, v)
+		pin:Show()
 	end
 	for i = n + 1, used do Release(pins[i]) end
 	used = n
@@ -784,7 +861,7 @@ local function tickBody()
 	end
 	UpdateHover(id, st)
 	PlaceOnlyPill()
-	if hover.button and hover.button.wuberShown then PlaceCornerButton(hover.button) end
+	if hover.button and hover.button.up then PlaceCornerButton(hover.button) end
 end
 
 local function Tick(self, elapsed)
@@ -819,29 +896,6 @@ local function DungeonPlace(name)
 	return nil
 end
 
--- The open driver standing nearest to a place, on the same continent (among equals the first in the list's own order:
--- the cheapest), or nil. Never me, never a hidden, busy or paused driver.
-local function NearestDriver(place)
-	local cont, px, py = W.PlaceWorld(place)
-	if not cont then return nil end
-	local best, bestD
-	for _, d in ipairs(Drivers()) do
-		if d.state == "open" and W.Num(d.price) and not (W.myKey and d.key == W.myKey) then
-			local c, x, y
-			if W.Num(d.mapID) and W.Num(d.x) and W.Num(d.y) then c, x, y = World(d.mapID, d.x, d.y) end
-			if not c then
-				local at = W.Str(d.dest) and W.ExactPlace(d.dest)
-				if at then c, x, y = W.PlaceWorld(at) end
-			end
-			if c == cont then
-				local dist = (x - px) ^ 2 + (y - py) ^ 2
-				if not bestD or dist < bestD then best, bestD = d, dist end
-			end
-		end
-	end
-	return best
-end
-
 -- the section on OpenMap's dungeon card: a title and one line, or nil (nobody near, a dungeon Wuber has no place for, or
 -- Wuber's drivers are switched off on the map). Asked by OpenMap whenever it fills the card.
 local function DungeonSection(info)
@@ -854,15 +908,13 @@ local function DungeonSection(info)
 		if d then
 			local name = W.ShowName(W.Str(d.name) or "?", "driver", "as")
 			return "Wuber", { W.Lf("Nearest driver: %s · %s · %s", name, W.PlaceLabel(W.Str(d.dest) or "?"),
-				"|cfff9c53e" .. W.Money(W.Num(d.price)) .. "|r") }
+				W.Theme.Code("fare") .. W.Money(W.Num(d.price)) .. "|r") }
 		end
 	end
 	return nil
 end
 
-local function OpenWuber()
-	if W.UI and type(W.UI.Toggle) == "function" then W.Safe("window", W.UI.Toggle, true) end
-end
+local function OpenWuber() W.UI.Act(Mod, "window") end
 
 local function SetupOpenMap()
 	if omDone then return end

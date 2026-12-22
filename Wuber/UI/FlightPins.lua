@@ -169,30 +169,66 @@ local function driverName(d)
 	return "?"
 end
 
-local function tooltipLine(d, price, fallbackPlace, cantFly)
-	local place = S(d.dest) or fallbackPlace or "?"
-	local wait = type(UI.SummonWait) == "function" and N((call(UI.SummonWait, d))) or 30
-	wait = math.max(1, math.floor(wait + 0.5))
-	-- (decisions H, the author's words) the price beside the wait: the time first with no "about", then "costing" and
-	-- the gold price. The flying sentence after it is a time alone and keeps "about".
-	local line = W.Lf("%s · summon to %s · %s sec · costing %s", driverName(d), W.PlaceLabel(place), wait, T.Code("gold") .. money(price) .. "|r")
-	if cantFly then
-		local noFlightTip = W.L["No flight discovered here yet."]
-		return line .. ". " .. noFlightTip
+-- [data]
+-- What the price tags say: Mod.Data({ { name = "Crossroads, The Barrens", kind = "REACHABLE" }, ... }, out) -> out: one entry for each
+-- of these flight points that an open driver summons to, in their order:
+--   id (the flight point's name), at (its place in the list given), driver (the key a click opens), price, cantFly, quiet
+--   who, place, wait (seconds until the summon), fly (minutes the flight takes; nil: not known, or no flight)
+-- The cheapest open driver of a place is on its tag, never me. One with a very low price only where nobody else goes: at the true price.
+local function Data(points, out)
+	out = out or {}
+	local quiet = W.DriverList and W.DriverList.Quiet
+	local me, best = myKey(), {}
+	for _, d in ipairs(UI.Drivers() or {}) do
+		if type(d) == "table" and d.state == "open" and d.key ~= me then
+			local pk, price = placeKey(d.dest), N(d.price)
+			if pk and price then
+				local low, cur = quiet ~= nil and quiet(d) == true, best[pk]
+				if not cur or (cur.low and not low) or (cur.low == low and price < cur.price) then best[pk] = { d = d, price = price, low = low } end
+			end
+		end
 	end
-	local secs = type(W.FlightTime) == "function" and N((call(W.FlightTime, nil, place))) or nil
-	if secs and secs > 0 then
-		local mins = math.max(1, math.floor(secs / 60 + 0.5))
-		line = line .. ". " .. W.Lf("Flying: about %s min.", mins)
+	local n = 0
+	for i, point in ipairs(points) do
+		local pk = point.name and placeKey(point.name)
+		local top = pk and best[pk]
+		if top then
+			best[pk] = nil -- (a place with two flight points: one tag)
+			n = n + 1
+			local d, it = top.d, UI.ItemAt(out, n, point.name)
+			it.at, it.driver, it.price, it.quiet = i, d.key, top.price, top.low
+			it.cantFly = point.kind ~= nil and point.kind ~= "" and point.kind ~= "CURRENT" and point.kind ~= "REACHABLE"
+			it.who, it.place = driverName(d), S(d.dest) or shortName(point.name) or "?"
+			local wait = type(UI.SummonWait) == "function" and N((call(UI.SummonWait, d))) or 30
+			it.wait = math.max(1, math.floor(wait + 0.5))
+			local secs = not it.cantFly and type(W.FlightTime) == "function" and N((call(W.FlightTime, nil, it.place))) or nil
+			it.fly = secs and secs > 0 and math.max(1, math.floor(secs / 60 + 0.5)) or nil
+		end
 	end
-	return line
+	return UI.CutAfter(out, n)
 end
 
--- Opens Wuber on the driver's Confirm view, leaving the flight map open.
-local function openDriver(key)
-	if not key then return end
-	if UI.Toggle and not (UI.state and UI.state.win and UI.state.win:IsShown()) then UI.Toggle(true) end
+-- [acts]
+local Acts = {}
+-- a click on a tag: Wuber opens on that driver, the flight map stays. The player picked them: the first click on the button of the page
+-- that opens counts at once.
+function Acts.open(key)
+	if not key then return false, "nobody" end
+	UI.Picked("request")
+	if not UI.IsShown() then UI.Toggle(true) end
 	UI.Show("confirm", key)
+	return true
+end
+-- [end]
+Mod.Data, Mod.Acts = Data, Acts
+
+local function tooltipLine(v)
+	-- (decisions H, the author's words) the price beside the wait: the time first with no "about", then "costing" and
+	-- the gold price. The flying sentence after it is a time alone and keeps "about".
+	local line = W.Lf("%s · summon to %s · %s sec · costing %s", v.who, W.PlaceLabel(v.place), v.wait, T.Code("fare") .. money(v.price) .. "|r")
+	if v.cantFly then return line .. ". " .. W.L["No flight discovered here yet."] end
+	if v.fly then return line .. ". " .. W.Lf("Flying: about %s min.", v.fly) end
+	return line
 end
 
 local function getHolder()
@@ -242,7 +278,7 @@ local function buildTag(parent)
 	if type(tag.bg.EnableMouse) == "function" then tag.bg:EnableMouse(false) end
 	tag.text = T.Text(tag.bg, "caption", "white", "CENTER", "medium")
 	tag.text:SetPoint("CENTER", tag.bg, "CENTER", 0, 0)
-	safeScript(tag, "OnClick", function() openDriver(tag.driverKey) end)
+	safeScript(tag, "OnClick", function() UI.Act(Mod, "open", tag.driverKey) end)
 	tag:Hide()
 	return tag
 end
@@ -328,6 +364,7 @@ function Mod.Hide()
 	if holder then holder:Hide() end
 end
 
+local offers -- what the tags say (Mod.Data), the same table at every redraw
 -- Builds or updates the flight map pins; returns the number of price tags shown.
 function Mod.Refresh()
 	if W.db and W.db.flightOffers == false then
@@ -351,22 +388,6 @@ function Mod.Refresh()
 		return 0
 	end
 
-	-- Cheapest open driver per place (never my own beacon).
-	local me = myKey()
-	local bestByPlace = {}
-	for _, d in ipairs(UI.Drivers() or {}) do
-		if type(d) == "table" and d.state == "open" and d.key ~= me then
-			local pk = placeKey(d.dest)
-			local price = N(d.price)
-			if pk and price then
-				local cur = bestByPlace[pk]
-				if not cur or price < cur.price then
-					bestByPlace[pk] = { d = d, price = price }
-				end
-			end
-		end
-	end
-
 	-- Map area for TaxiNodePosition fallback (TaxiRouteMap, or FlightMapFrame's ScrollContainer, when shown, else the map).
 	local mapArea = mr
 	local routeMap = _G["TaxiRouteMap"]
@@ -382,10 +403,8 @@ function Mod.Refresh()
 		end
 	end
 
-	-- Read every flight point's button rect (as an obstacle) and collect points with open drivers.
-	local obstacles = {}
-	local matches = {}
-	local seenPlace = {}
+	-- Read every flight point's button rect (as an obstacle), then ask which of them an open driver summons to.
+	local obstacles, points, places = {}, {}, {}
 	for i = 1, count do
 		local nodeName = type(TaxiNodeName) == "function" and S((call(TaxiNodeName, i))) or nil
 		local cx, cy, btnRect
@@ -408,25 +427,18 @@ function Mod.Refresh()
 		if btnRect then
 			obstacles[#obstacles + 1] = btnRect
 			if nodeName then
-				local pk = placeKey(nodeName)
-				local entry = pk and bestByPlace[pk]
-				if entry and not seenPlace[pk] then
-					seenPlace[pk] = true
-					local kind = type(TaxiNodeGetType) == "function" and S((call(TaxiNodeGetType, i))) or nil
-					local cantFly = kind ~= nil and kind ~= "" and kind ~= "CURRENT" and kind ~= "REACHABLE"
-					matches[#matches + 1] = {
-						node = nodeName,
-						short = shortName(nodeName),
-						cx = cx,
-						cy = cy,
-						btnRect = btnRect,
-						d = entry.d,
-						price = entry.price,
-						cantFly = cantFly,
-					}
-				end
+				local kind = type(TaxiNodeGetType) == "function" and S((call(TaxiNodeGetType, i))) or nil
+				points[#points + 1] = { name = nodeName, kind = kind }
+				places[#points] = { cx = cx, cy = cy, btnRect = btnRect }
 			end
 		end
+	end
+	offers = Data(points, offers)
+	local matches = {}
+	for i = 1, #offers do
+		local m = places[offers[i].at]
+		m.v = offers[i]
+		matches[i] = m
 	end
 
 	if #matches == 0 then
@@ -498,7 +510,8 @@ function Mod.Refresh()
 			end
 		end
 
-		local tagText = m.cantFly and W.Lf("%s · no flight", money(m.price)) or money(m.price)
+		local v = m.v
+		local tagText = v.cantFly and W.Lf("%s · no flight", money(v.price)) or money(v.price)
 		tag.text:SetText(tagText)
 		local sw = N((call(tag.text.GetStringWidth, tag.text))) or 0
 		local tw = math.max(CFG.tagMinW, #tagText * 6 + CFG.tagPadX * 2, math.ceil(sw) + CFG.tagPadX * 2)
@@ -510,8 +523,8 @@ function Mod.Refresh()
 			tag.bg:SetSize(tw, th)
 			tag:ClearAllPoints()
 			tag:SetPoint("TOPLEFT", h, "TOPLEFT", rect.l - mr.l, rect.t - mr.t)
-			tag.driverKey = m.d.key
-			local tip = tooltipLine(m.d, m.price, m.short, m.cantFly)
+			tag.driverKey = v.driver
+			local tip = tooltipLine(v)
 			if tag._tipLine ~= tip then
 				tag._tipLine = tip
 				T.Tip(tag, tip)
@@ -526,10 +539,10 @@ function Mod.Refresh()
 		end
 
 		active[#active + 1] = {
-			node = m.node,
-			driver = m.d.key,
-			price = m.price,
-			cantFly = m.cantFly,
+			node = v.id,
+			driver = v.driver,
+			price = v.price,
+			cantFly = v.cantFly,
 			tag = shownTag,
 			marker = marker,
 		}
