@@ -509,7 +509,8 @@ local ASK = {
 	calm = 3,          -- s without a message of ours before it: four may go at once and one a second comes back, so whatever the
 	                   -- player sends right after it (a ride above all) still goes at once
 	places = 3,        -- of the six messages a minute the channel takes from one player, so many at most may be gone
-	tries = 30,        -- s after the page is first drawn: no calm moment until then, no ask
+	tries = 30,        -- s after the page is first drawn: no calm moment until then, and it goes as soon as the channel has room
+	most = 60,         -- s: no room on the channel until then either, no ask
 	answer = 5,        -- s the Mages' answers take
 }
 -- this opening: n (UI.Opens), at, ask (Eats.AskMages when the page was drawn: a stand-in of the Lab or a test is not outlived), looking (a
@@ -554,11 +555,14 @@ local function look(o)
 	if rideOrBooking() or Eats.OpenCourierCount() > 0 or W.Mod("Eats.Mage").askWhy() then return endLook(o) end
 	if sheetUp() then
 		o.at = clock() -- (the time for it begins when the sheet goes)
-	elseif calm(o) then
-		o.ask()
-		return answers(o)
+	else
+		local waited = clock() - o.at
+		if calm(o) or waited >= ASK.tries and W.OnNetwork() and W.Mod("Net.Channels").room() then
+			o.ask()
+			return answers(o)
+		end
+		if waited >= (W.OnNetwork() and ASK.most or ASK.tries) then return endLook(o) end
 	end
-	if clock() - o.at >= ASK.tries then return endLook(o) end
 	W.After(ASK.calm, function() Eats.Safe("eats-ask", look, o) end)
 end
 

@@ -153,6 +153,34 @@ test("v3 eats ask: the channel is never ready: no ask is left behind, and the wa
 	done(w)
 end)
 
+test("v3 eats ask: no calm moment for 30 seconds: it goes out anyway, once; a Mage listed until then, and it does not", function()
+	for _, mage in ipairs({ false, true }) do
+		local w, b = world(8, { driver = true })
+		local t0, said, listed = w.time, 0, false
+		b.W.UI.Show("home")
+		local over = watch(w, 75, function(s)
+			if s >= said + 2 then -- a message to one player every 2 s
+				said = s
+				b.W.SendTo("Dov Mars", "S", "madeup", "canceled")
+			end
+			if mage and s >= 20 and not listed then
+				listed = true
+				b.W.Eats.OpenCourierCount = function() return 1 end
+			end
+			return not b.W.Eats.StillAsking()
+		end)
+		local at = asks(w, BUYER)
+		if mage then
+			eq(#at, 0, "a Mage is listed: no ask")
+		else
+			eq(#at, 1, "one ask")
+			ok(at[1] - t0 >= 30 and at[1] - t0 <= 36, "it asked after " .. at[1] - t0)
+			ok(over and over >= at[1] - t0 + 4 and over <= at[1] - t0 + 8, "and the wait for answers ended after " .. tostring(over))
+		end
+		done(w)
+	end
+end)
+
 test("v3 eats ask: the player presses something of Wuber Eats: it asks at once", function()
 	local w, b = world(7)
 	b.W.UI.Show("home")
