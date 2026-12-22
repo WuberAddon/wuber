@@ -157,7 +157,7 @@ test("buttons b17 Bug: Select all highlights report and Close button closes shee
 end)
 
 ---------------------------------------------------------------------------
--- 4. Wuber/UI/Driver/Build.lua
+-- 4. The driver console (Wuber/UI/Driver/Build.lua; the fare, today's take and the mode bar: State.lua)
 ---------------------------------------------------------------------------
 
 local function openDriveConsole(ctx)

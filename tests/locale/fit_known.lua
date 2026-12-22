@@ -35,7 +35,7 @@ return {
 			["earnings_empty/folded | Earnings.lua:667(Tokens.lua) label | cut"] = "cut: cut short ('...') ('Команда')",
 			["earnings_empty/unfolded | Earnings.lua:667(Tokens.lua) label | cut"] = "cut: cut short ('...') ('Команда')",
 			["earnings_tips/unfolded | Earnings.lua:667(Tokens.lua) label | cut"] = "cut: cut short ('...') ('Команда')",
-			["login_drive/folded | Build.lua:979(Tokens.lua) label | cut"] = "cut: cut short ('...') ('Продавать приз�~')",
+			["login_drive/folded | State.lua:2119(Tokens.lua) label | cut"] = "cut: cut short ('...') ('Продавать приз�~')",
 			["login_drive/folded | Window.lua:457(Tokens.lua) label | pill"] = "pill: runs out of its own button Window.lua:446 Button (left by 3) ('Вождение')",
 			["settings/folded | Find.lua:270(Tokens.lua) title | clipped"] = "clipped: cut by its view Find.lua:442(Forms.lua) Frame (bottom by 10) ('Водители на кар~')",
 			["settings_check_long/folded | Find.lua:270(Tokens.lua) title | clipped"] = "clipped: cut by its view Find.lua:442(Forms.lua) Frame (bottom by 10) ('Водители на кар~')",
@@ -67,7 +67,7 @@ return {
 	},
 	slots = {
 		deDE = {
-			["UI/Driver/Build.lua | Sell summons"] = "'Beschwörungen verkaufen' needs 176, room 144 x 1 line(s)",
+			["UI/Driver/State.lua | Sell summons"] = "'Beschwörungen verkaufen' needs 176, room 144 x 1 line(s)",
 		},
 		frFR = {
 		},

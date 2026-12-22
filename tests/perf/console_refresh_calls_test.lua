@@ -95,7 +95,7 @@ local function settle(D)
 end
 
 -- the lines that differ between two looks (a failure names them, not the whole page)
--- (the status strip's boxes are sized by Build.lua's layStatus from measures a font refresh changes by itself, with the code before this
+-- (the status strip's boxes are sized by State.lua's layStatus from measures a font refresh changes by itself, with the code before this
 -- change too: for its lines the sizes are left out and the words, colours, places and shown state are compared)
 -- (and the hourglass after the count: made when a rider is first waiting, and left shown by raid mode, which never draws the queue; a
 -- console that was never in the queue state has none to compare)

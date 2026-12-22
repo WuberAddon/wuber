@@ -4,8 +4,8 @@
 -- bottom row (34 tall, 8 apart); the Part-time clock and Skip are on the status line above it. Also the
 -- "Checking if riders can see you..." row drew its title and the line under it on top of each other, and the
 -- "Ready to drive?" block under the card is slimmed to compact rows with inline buttons.
--- Wuber/UI/Driver/State.lua (HERO_H, SLOT_H, PILL_H, ROW_IN, the gaps), Build.lua (buildSlot, buildControls, the status
--- line, readyTitle, drawFirstShift), Draw.lua (drawStatus, drawControls, drawReady, drawNames), Reach.lua (paintRow).
+-- Wuber/UI/Driver/State.lua (HERO_H, SLOT_H, PILL_H, ROW_IN, the gaps, the status line), Build.lua (buildSlot, buildControls,
+-- readyTitle, drawFirstShift), Draw.lua (drawStatus, drawControls, drawReady, drawNames), Reach.lua (paintRow).
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local H, S, test, eq, ok = T.H, T.H.state, T.test, T.eq, T.ok

@@ -12,9 +12,9 @@ end
 local SWAPS = {
 	{ "Wuber/Drive/Commands.lua", "Raid summons: raiders who say 123 in raid chat are summoned, free.", "Raid summons: raiders who say 123 in raid chat are summoned at no charge.", 2 }, -- (localisation: two whole-sentence keys, with and without "Not yet: ...")
 	{ "Wuber/Net/Rides.lua", "This ride is free.", "This ride costs nothing, so there is nothing to pay.", 1 },
-	{ "Wuber/UI/Driver/Build.lua", "Free for your raid", "No charge for your raid", 1 },
+	{ "Wuber/UI/Driver/State.lua", "Free for your raid", "No charge for your raid", 1 },
 	{ "Wuber/UI/Driver/Build.lua", "one by one. Free, no adverts, no invites.", "one by one. No charge, no adverts, no invites.", 1 },
-	{ "Wuber/UI/Driver/Build.lua", "Free summons for your own raid: raiders", "Summons at no charge for your own raid: raiders", 1 },
+	{ "Wuber/UI/Driver/State.lua", "Free summons for your own raid: raiders", "Summons at no charge for your own raid: raiders", 1 },
 	{ "Wuber/UI/Driver/Build.lua", "Free raid summons for your own raid too", "Raid summons at no charge for your own raid too", 1 },
 	{ "Wuber/UI/Driver/Customers.lua", "You gave them a free ride on", "You gave them a ride as a gift on", 2 },
 	{ "Wuber/UI/Driver/Customers.lua", "Click when you give this rider a free ride:", "Click when you give this rider a ride as a gift:", 2 },

@@ -80,7 +80,7 @@ end
 local PROBES = {}
 
 -- the console's Skip: (2.9.1, the compact card) at the status line's right end, in the place of today's take while it
--- shows (UI/Driver/Build.lua buildSlot, placeStatus); it was in the hero card's top band, 12 inside its right edge
+-- shows (UI/Driver/Build.lua buildSlot, UI/Driver/State.lua placeStatus); it was in the hero card's top band, 12 inside its right edge
 PROBES[#PROBES + 1] = { name = "console Skip", english = { 58 }, run = function(loc)
 	local w = T.newWorld()
 	local d = client(w, "Lockale", "WARLOCK", loc, nil, true)

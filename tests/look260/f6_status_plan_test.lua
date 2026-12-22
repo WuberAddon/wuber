@@ -1,5 +1,5 @@
 -- (2.6.0, text fit group 6) The driver's status strip (the word, the shard count, the fare, the take) is planned, then placed:
--- Build.lua's statusMeasures (widths from the words alone), planStatus (numbers in, the layout out) and placeStatus (sets what
+-- State.lua's statusMeasures (widths from the words alone), planStatus (numbers in, the layout out) and placeStatus (sets what
 -- the plan says). The plan is a ladder: row one gives way rung by rung to keep the fare whole beside the take, and the fare takes
 -- a row of its own under the strip exactly when no rung holds it. These tests hold the plan to its rules with typed widths
 -- (boundary widths, a hidden fare, a fight), then the real strip to the same rules in English and German.

@@ -143,7 +143,7 @@ test("f6 english 5: tools/check.lua's text fit ratchets hold today's counts and 
 	eq(h2 + t2, 0, "comments count nothing")
 end)
 
--- (review of the pull request) the fare's own row under the strip (Build.lua layStatus) is planned once a paint from the words'
+-- (review of the pull request) the fare's own row under the strip (State.lua layStatus) is planned once a paint from the words'
 -- widths alone (planStatus; tests/look260/f6_status_plan_test.lua has the plan's own tests): at the width where it moves and a
 -- pixel each side, in English and German, a pass returns, moves the row at most once, and a second pass leaves the row where
 -- the first put it. A fresh strip here is one with no plan from a paint before (v.statusPlan).
