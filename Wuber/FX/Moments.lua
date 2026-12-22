@@ -3,10 +3,10 @@
 --   W.SendStage hook.
 -- API: FX.OnRide, FX.OnPaid, FX.OnDrivePaid, FX.FareRun, FX.OnRating, FX.OnDriveRitual (gold portal on a founder's or VIG's own cast), FX.OnVig,
 --   FX.OnBaller, FX.StopBaller, FX.OnGoalCheck, FX.PlayThanks, FX.RiderGold (2.6.5: Tonight's goal, the thanks after a ride),
---   FX.OnGlow, FX.GlowBadge, FX.GlowSign, FX.GlowCoords, FX.GLOW_CELLS (2.9.0 GLOW UP: the moment and the atlas's cells)
+--   FX.OnGlow, FX.GlowBadge, FX.GlowSign, FX.GlowCoords, FX.GLOW_CELLS (2.9.0 GLOW UP: the moment and the atlas's cells), FX.MomentHeld (3.0.0)
 -- Internals: Mod.markRestored (called by Net.Inbox before the ride is restored); Mod.bookingTaken, Mod.thanksWatch,
 --   Mod.thanksTry, Mod.thanksStop, Mod.ThanksRun, Mod.THANKS_HOLD (2.6.5); Mod.StopVig, Mod.StopBaller, Mod.BallerRun, Mod.BallerCard;
---   Mod.GlowRun, Mod.GlowCard, Mod.GlowPending, Mod.StopGlow, Mod.GLOW_MOMENT (2.9.0)
+--   Mod.GlowRun, Mod.GlowCard, Mod.GlowPending, Mod.StopGlow, Mod.GLOW_MOMENT (2.9.0); Mod.PLAY_IN_CALM, Mod.Motion (3.0.0)
 -- Uses: (none)
 -- Later: (none)
 -- Events: listens Listen RIDE, Listen DRIVE_RITUAL, Listen DRIVE_GLOW, Listen RATING, Listen PAID, Listen DRIVE_PAID, Listen SETTINGS, On
@@ -25,11 +25,56 @@ local FX = W.FX
 local function clock() return W.Num(GetTime()) or 0 end
 
 ---------------------------------------------------------------------------
+-- May a moment start now, and does it move
+---------------------------------------------------------------------------
+
+local loading = false   -- between PLAYER_LEAVING_WORLD and PLAYER_ENTERING_WORLD
+
+-- this player casts or channels something (a summon, a hearthstone): the game's bar is what they look at
+local function casting()
+	for _, name in ipairs({ "UnitCastingInfo", "UnitChannelInfo" }) do
+		local ask = rawget(_G, name)
+		if type(ask) == "function" then
+			local ok, spell = pcall(ask, "player")
+			if ok and type(spell) ~= "nil" then return true end -- (its type: a value the game keeps secret is a cast too)
+		end
+	end
+	return false
+end
+
+-- FX.MomentHeld() -> why no big moment may start now ("combat", "loading", "cinematic", "cast"), or nil. The cards of UI.Moments ask it
+-- too. The rider's own portal, beam and arrival and the light of a caster's own summon do not ask for a cast: they are that cast.
+function FX.MomentHeld()
+	if W.InCombat() then return "combat" end
+	if loading then return "loading" end
+	if FX.CinematicPlaying and FX.CinematicPlaying() then return "cinematic" end
+	if casting() then return "cast" end
+	return nil
+end
+
+-- THE OWNER'S OPEN QUESTION, in this one place: do the big moments play while the effects are set to Calm (saved as "light")?
+-- false, as in 2.9: a still picture of the thanks and the beam, a short calm GLOW UP, BALLER MODE and crown, and no burst behind them.
+Mod.PLAY_IN_CALM = false
+
+-- how a big moment is shown now: "full" (it plays), "still" (calm, nothing moves) or "off" (Effects are off: nothing at all)
+function Mod.Motion()
+	if W.db and W.db.fx == "off" then return "off" end
+	local mode = FX.Mode() -- (Reduce motion reads "off")
+	if mode == "full" or mode == "light" and Mod.PLAY_IN_CALM then return "full" end
+	return "still"
+end
+
+-- the light of a moment over the whole screen. FX.Fullscreen keeps still in Calm by itself: when the answer above is yes it plays all the same
+local function burst(name, opts)
+	if Mod.PLAY_IN_CALM and FX.Mode() == "light" then return FX.Play(name, UIParent, opts) end
+	return FX.Fullscreen(name, opts)
+end
+
+---------------------------------------------------------------------------
 -- The ride's screen moments (rider) and the driver's bursts
 ---------------------------------------------------------------------------
 
 local seen = {}         -- [rideId .. ":" .. state] = true: each moment once
-local loading = false   -- between PLAYER_LEAVING_WORLD and PLAYER_ENTERING_WORLD
 local pendingArrival = nil
 local portalHandle = nil
 local AFTER_ARRIVED = { arrived = true, paying = true, done = true }
@@ -66,7 +111,7 @@ local function playArrival()
 		portalHandle = nil
 	end
 	-- the name stays "arrival" (gold is an option) so FX.Fullscreen hooks see the moment by its name
-	FX.Fullscreen("arrival", pendingGold and { gold = true } or nil)
+	burst("arrival", pendingGold and { gold = true } or nil)
 	pendingGold = false
 end
 
@@ -96,7 +141,7 @@ function FX.OnRide(r)
 		local key = id .. ":accepted"
 		if not seen[key] then
 			seen[key] = true
-			FX.Fullscreen(booked and "booking" or "found")
+			burst(booked and "booking" or "found")
 		end
 	end
 	if state == "done" then Mod.thanksWatch(r) end
@@ -104,7 +149,7 @@ function FX.OnRide(r)
 		local key = id .. ":portal"
 		if not seen[key] then
 			seen[key] = true
-			portalHandle = FX.Fullscreen("portal_open", { loop = true, hold = 3, gold = isGold(r) or nil })
+			portalHandle = burst("portal_open", { loop = true, hold = 3, gold = isGold(r) or nil })
 		end
 		beamOnPortal(r, id) -- (2.6.5) beamed up
 	elseif AFTER_ARRIVED[state] then
@@ -145,7 +190,7 @@ function FX.OnDriveRitual(name, phase, data)
 	if castSeen[key] then return nil end
 	castSeen[key] = true
 	-- ownRandom: 2.2.3 played nothing here, so this must not shift the shared random numbers
-	return FX.Fullscreen("portal_open", { loop = false, gold = true, ownRandom = true })
+	return burst("portal_open", { loop = false, gold = true, ownRandom = true })
 end
 
 local paidSeen = {}
@@ -172,7 +217,7 @@ function FX.OnPaid(id, buyer)
 	local who = shortWho(buyer)
 	if FX.paidAt and t - FX.paidAt < 5 and samePayer(who) then return end -- DRIVE_PAID just burst for it
 	FX.paidAt, FX.paidWho = t, who
-	FX.Fullscreen("paid")
+	burst("paid")
 end
 
 local FARE_LADDER = { "fare1", "fare2", "fare3", "fare4", "fare5", "fare6", "fare7", "fare8" }
@@ -206,7 +251,7 @@ function FX.OnDrivePaid(name, copper, tip, cashierKey, mine, how)
 	local which = tip > 0 and "coins" or "paid"
 	FX.lastDrivePaid = which
 	if not (W.db and W.db.driverSounds == "off") then
-		FX.Fullscreen(which)
+		burst(which)
 	end
 	if FX.fareRunAt and t - FX.fareRunAt < FARE_RUN_GAP then
 		FX.fareRun = (FX.fareRun or 0) + 1
@@ -223,7 +268,7 @@ end
 
 -- (2.6.5) five stars: the five-star moment (the big-fare art stays the tip's)
 function FX.OnRating(id, name, stars)
-	if W.Num(stars) == 5 then FX.Fullscreen("fivestar") end
+	if W.Num(stars) == 5 then burst("fivestar") end
 end
 
 -- (2.6.5) W.Booking turned "accepted" since the last RIDE: the booking was taken (true once per booking)
@@ -252,7 +297,7 @@ function FX.OnGoalCheck(copper)
 	local key = day .. ":" .. goal
 	if goalSeen[key] then return nil end
 	goalSeen[key] = true
-	return FX.Fullscreen("goal")
+	return burst("goal")
 end
 local function goalAfterPaid(name, copper, tip, cashierKey, mine, how)
 	if not mine or (W.Num(copper) or 0) <= 0 then return end
@@ -331,7 +376,7 @@ function FX.PlayThanks(r, forced, byDriver)
 	if type(r) ~= "table" then return nil end
 	local fxSetting = W.db and W.db.fx
 	if fxSetting == "off" then return nil end
-	local still = FX.Mode() ~= "full" -- Reduce motion reads "off"; Light: no moving screen moments
+	local still = Mod.Motion() ~= "full"
 	local coupon = (W.Num(r.price) or 0) <= 0
 	local slot = coupon and "thanks_coupon" or "thanks"
 	local n = FX.Variant(slot, forced)
@@ -370,8 +415,10 @@ function FX.PlayThanks(r, forced, byDriver)
 	return run
 end
 function Mod.ThanksRun() return thanksRun end
+function Mod.ThanksCard() return thanksCard end
 
-local function thanksTry()
+local thanksTry
+function thanksTry()
 	local p = thanksPending
 	if not p then return end
 	local r = p.ride
@@ -385,6 +432,13 @@ local function thanksTry()
 	if W.InCombat() then
 		p.combatAt = p.combatAt or t
 		return -- PLAYER_REGEN_ENABLED tries again
+	end
+	if FX.MomentHeld() then -- (a cast, a cinematic: tried again when it is over)
+		if not p.waits then
+			p.waits = true
+			W.After(0.5, function() p.waits = nil thanksTry() end)
+		end
+		return
 	end
 	thanksPending = nil
 	local ok, err = pcall(FX.PlayThanks, r, nil, p.gold)
@@ -444,11 +498,12 @@ end
 function FX.PlayBeam(r, opts)
 	if type(r) ~= "table" then return nil end
 	if W.db and W.db.fx == "off" then return nil end
-	if W.InCombat() or loading or (FX.CinematicPlaying and FX.CinematicPlaying()) then return nil end
+	local held = FX.MomentHeld()
+	if held and held ~= "cast" then return nil end
 	local info = FX.BookInfo("beam")
 	local sheet = info and FX.SheetInfo(info.sheet)
 	if not sheet then return nil end
-	local still = FX.Mode() ~= "full" -- Reduce motion reads "off"; Light: no moving screen moments
+	local still = Mod.Motion() ~= "full"
 	if not beam.card then
 		local card = CreateFrame("Frame", nil, UIParent)
 		pcall(card.SetFrameStrata, card, "LOW")
@@ -713,6 +768,16 @@ local function playVig(replay)
 		end
 		return
 	end
+	if not replay and FX.MomentHeld() then -- (a cast, a cinematic, a loading screen: a second later again)
+		if not vigQueued then
+			vigQueued = true
+			W.After(1, function()
+				vigQueued = false
+				FX.OnVig()
+			end)
+		end
+		return
+	end
 	if not replay and type(W.db) == "table" then W.db.vigSeen = true end
 	stopVigCard()
 	local h = W.Num(UIParent and UIParent.GetHeight and UIParent:GetHeight())
@@ -732,8 +797,8 @@ local function playVig(replay)
 	card.streak:Hide()
 	if card.crown and card.crown.SetCrownSize then card.crown:SetCrownSize(cs) end
 	local handle = nil
-	if FX.Mode() == "full" then
-		handle = FX.Fullscreen("vig", { size = h * 0.66, y = cy, ownRandom = true })
+	if Mod.Motion() == "full" then
+		handle = burst("vig", { size = h * 0.66, y = cy, ownRandom = true })
 	end
 	local calm = handle == nil
 	local kickerY = cy - cs * 0.5 - 34
@@ -804,6 +869,7 @@ function FX.OnVig(replay)
 	if not ok then W.Error("fx vig", err) end
 end
 Mod.StopVig = stopVigCard
+function Mod.VigCard() return vigCard end
 
 ---------------------------------------------------------------------------
 -- (2.8.1) The BALLER MODE celebration: modeled on VIG, lands the 32-frame
@@ -975,10 +1041,7 @@ local function stepBaller(self)
 end
 
 local function playBaller()
-	if W.InCombat() then return end
-	local T = W.Theme
-	local reduced = T and type(T.ReduceMotion) == "function" and T.ReduceMotion() == true
-	if (W.db and W.db.fx == "off") or (not reduced and FX.Mode() == "off") then return end
+	if FX.MomentHeld() or Mod.Motion() == "off" then return end
 	stopBallerCard()
 	local h = W.Num(UIParent and UIParent.GetHeight and UIParent:GetHeight())
 	if not h or h <= 0 then h = 768 end
@@ -999,10 +1062,10 @@ local function playBaller()
 	card.streak:SetSize(h * 0.34, h * 0.05)
 	card.streak:Hide()
 	local handle = nil
-	if not reduced and FX.Mode() == "full" then
-		handle = FX.Fullscreen("vig", { size = h * 0.66, y = cy, ownRandom = true })
+	if Mod.Motion() == "full" then
+		handle = burst("vig", { size = h * 0.66, y = cy, ownRandom = true })
 	end
-	local calm = reduced or handle == nil
+	local calm = handle == nil
 	local kickerY = cy - cs * 0.5 - 30
 	local subY = kickerY - 46
 	baller.run = { start = clock(), h = h, cy = cy, cs = cs, calm = calm, handle = handle }
@@ -1209,8 +1272,8 @@ end
 
 -- what holds the moment back now (nil: it may play)
 function GM.blocked()
-	if W.InCombat() then return "combat" end
-	if loading then return "loading" end
+	local held = FX.MomentHeld()
+	if held then return held end
 	if thanksRun or baller.run then return "card" end
 	if FX.paidAt and clock() - FX.paidAt < GM.PAID_HOLD then return "paid" end
 	local UI = W.UI
@@ -1243,7 +1306,7 @@ function GM.play(p)
 	if not h or h <= 0 then h = 768 end
 	card:ClearAllPoints()
 	card:SetPoint("TOP", UIParent, "CENTER", 0, math.floor(h * 0.30) - GM.SLIDE)
-	local calm = FX.Mode() ~= "full"
+	local calm = Mod.Motion() ~= "full"
 	GM.run = { start = clock(), info = info, calm = calm, line = line }
 	card:SetAlpha(0)
 	card:Show()
