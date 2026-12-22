@@ -87,6 +87,7 @@ quiet/other_addon_summon_test 11
 # Paying: what is owed, the trade window, tips and rainchecks
 money265/* 13
 skipprice/* 37
+bugsnext/booking_price_cap_test 22
 bugsnext/rt_b_late_payer_ledger_test 1
 bugsnext/rt_b_late_payer_unblocked_test 1
 bugsnext/rt_b_offer_tip_price_test 3
@@ -158,7 +159,7 @@ winners/net_provider_test 3
 mutation/* 1101
 
 # The safety net of version 3: attacks on the clicks, a reload at every step, old and new versions together, clicks through scrolled lists
-attacks/* 0
+attacks/* 156
 clicks/* 0
 oldnew/* 0
 reload/* 0

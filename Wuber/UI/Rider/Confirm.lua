@@ -48,6 +48,8 @@ local ui = KitMod.ui
 local BLOCK_TEXT = SecureMod.BLOCK_TEXT
 local doCancel = SecureMod.doCancel
 local placeBlock = SecureMod.placeBlock
+local blockToast = SecureMod.blockToast
+local clickBlock = SecureMod.clickBlock
 local placeMaxCopper = SecureMod.placeMaxCopper
 local requestBlock = SecureMod.requestBlock
 local requestMacro = SecureMod.requestMacro
@@ -522,9 +524,9 @@ local function buildConfirm(body)
 		-- only reached when the secure button isn't over it
 		if self.inactive then return end
 		if ui.placeName and not ui.confirmKey then
-			local why, plan = placeBlock(ui.placeName)
+			local why, _, limit = clickBlock(self, ui.placeName)
 			if inCombat() and not why then
-				local ride, no = call(W.Booking.Start, ui.placeName, plan and plan.maxCopper or placeMaxCopper())
+				local ride, no = call(W.Booking.Start, ui.placeName, limit)
 				if ride then
 					UI.Toast(W.L["Request sent. No whisper in combat."], "info")
 					ui.manual = "home"
@@ -535,7 +537,7 @@ local function buildConfirm(body)
 				return
 			end
 			if why then
-				UI.Toast(BLOCK_TEXT[why] or W.L["Can't request right now"], "warn")
+				blockToast(why, W.L["Can't request right now"])
 				return
 			end
 			UI.RequestMissed() -- (2.9.1) UI.Secure: let go of what kept the overlay off, lay it again, keep why
@@ -732,6 +734,7 @@ local function buildConfirm(body)
 		end
 		stackCard(s, blocks)
 		if s.map:IsVisible() then updateMap(s.map, UI.Drivers()) end
+		s.request.shownMax = not why and hi or nil -- (UI.Secure clickBlock) the price it says is the booking's limit
 		if why then
 			s.request:SetLabel(BLOCK_TEXT[why] or W.L["Can't request"])
 			s.request:SetActive(false)
@@ -754,6 +757,7 @@ local function buildConfirm(body)
 			return
 		end
 		s.limitLink:Hide()
+		s.request.shownMax = nil -- (one driver's card: not a place booking)
 		setShown(card.heart, true)
 		card.headline:SetWidth(INNER - 92)
 		local d = UI.Driver(ui.confirmKey)
