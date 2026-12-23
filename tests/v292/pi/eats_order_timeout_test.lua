@@ -29,6 +29,7 @@ test("v292 pi Eats.Order: waiting order timed out by buyer still ends as noanswe
 	local o = m.W.Eats.Order(id)
 	eq(o.state, "waiting", "order is waiting on Mage side")
 	local mod = m.W.Mod("Eats.Order")
+	w:advance(m.W.Eats.TUNE.missedAfter)
 	mod.heardX({ id = id, why = "t" }, { name = o.buyerName, key = o.buyer })
 	eq((m.W.Eats.Order(id) or {}).state, "noanswer", "waiting order timeout ends as noanswer")
 	T.clean(w)
