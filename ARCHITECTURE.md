@@ -71,22 +71,22 @@ not the folder.
 |---|---|---|
 | `Wuber/Core/` | 14 | 7640 |
 | `Wuber/Locales/` | 9 | 47925 |
-| `Wuber/Net/` | 41 | 28712 |
+| `Wuber/Net/` | 41 | 28758 |
 | `Wuber/Theme/` | 6 | 7279 |
 | `Wuber/Theme/Skins/` | 10 | 1144 |
 | `Wuber/FX/` | 4 | 6718 |
 | `Wuber/FX/Living/` | 2 | 5220 |
-| `Wuber/UI/` | 24 | 18668 |
-| `Wuber/UI/Rider/` | 17 | 15669 |
+| `Wuber/UI/` | 24 | 18672 |
+| `Wuber/UI/Rider/` | 17 | 15680 |
 | `Wuber/UI/Settings/` | 5 | 6644 |
 | `Wuber/UI/Map/` | 4 | 2813 |
-| `Wuber/Drive/` | 31 | 27262 |
+| `Wuber/Drive/` | 31 | 27291 |
 | `Wuber/UI/Driver/` | 17 | 20921 |
 | `Wuber/Eats/` | 11 | 3799 |
 | `Wuber/UI/Eats/` | 6 | 3519 |
 | `Wuber/Stow/` | 6 | 1005 |
 | `Wuber/UI/Stow/` | 3 | 1456 |
-| total | 210 | 206394 |
+| total | 210 | 206484 |
 
 ### Modules in load order
 
@@ -351,7 +351,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/driverlist/a_roster_test.lua`; standalone: no
 
 #### 33. Net.Requests
-`Wuber/Net/Requests.lua`, 471 lines. Driver side of a ride: incoming R, accept/decline, stages, queue places, cancels and ratings (W.AcceptRequest, W.SendStage, W.SendQueue...).
+`Wuber/Net/Requests.lua`, 475 lines. Driver side of a ride: incoming R, accept/decline, stages, queue places, cancels and ratings (W.AcceptRequest, W.SendStage, W.SendQueue...).
 
 - API: W.RestoreFinished, W.RestoreIncoming, W.AcceptRequest, W.DeclineRequest, W.SendStage, W.SendGift, W.SendQueue
 - Uses: Net.Base, Net.Beacons; Later: Net.BusyZones (W.BusyZones.Heard: an R's place, run time)
@@ -359,7 +359,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/net/requests_test.lua` (not written yet); standalone: no app) field 8 = the rider's own offer in copper, kept as ride.offer; nothing sends it yet.
 
 #### 34. Net.Rides
-`Wuber/Net/Rides.lua`, 2157 lines. Rider side of a ride: W.RequestRide/CancelRide/Rate/EndRide, stage tracking, arrival, auto-accept of invites and summons, the fare and trade-window payment, restoring a ride after /reload.
+`Wuber/Net/Rides.lua`, 2199 lines. Rider side of a ride: W.RequestRide/CancelRide/Rate/EndRide, stage tracking, arrival, auto-accept of invites and summons, the fare and trade-window payment, restoring a ride after /reload.
 
 - API: W.RideActive, W.AlreadyAt, W.RequestRide, W.CancelRide, W.EndRide, W.Rate, W.ClearRide, W.RequestWhisper, W.RequestMacro, W.CancelWhisper, W.CancelMacro, W.CheckArrival, CX.autoEnd, CX.driverHeard, W.CheckRide, W.GroupKeys, W.AutoLeave, W.tradeOpen, W.FareSteps, W.PayFare, W.RideTrader, W.TradePartnerOK, W.SummonerMapOK, W.FareLeft, W.THANK_GAP, W.THANK_PER_HOUR, W.BALLER_TIP_WINDOW, W.ValidateThankText, W.ThankDriver, W.Booking, W.Booking.ON, W.Booking.Plan, W.Booking.Start, W.Booking.Cancel, W.Booking.State, W.LetDown (2.9.6), W.GlowForecast, W.GlowDriverRow, W.GlowForecastFor (2.9.0 GLOW UP)
 - Uses: Net.Base, Net.Community, Net.Transport; Later: Net.Raincheck (W.Raincheck.ForDriver/Using/Used), Net.Bounty (W.Bounty.Mine/Cancel), Drive.Queue (DR.Classify), Net.Beacons (W.GlowTier), FX.Moments (FX.OnGlow, at run time)
@@ -895,7 +895,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/ui/rider/pay_test.lua` (not written yet); standalone: no
 
 #### 101. UI.Rider.Ride
-`Wuber/UI/Rider/Ride.lua`, 1821 lines. The Driver-found screen (accepted to paying: steps, invite, portal, arrived, pay) and UI.DoAction. (design 4, C) A back chevron at its top left (s.back) shows Home with the tabs; the ride carries on. (2.6.0 look) When you pay, the status bar sits in the pay card right under the tip row and the card fits it.
+`Wuber/UI/Rider/Ride.lua`, 1832 lines. The Driver-found screen (accepted to paying: steps, invite, portal, arrived, pay) and UI.DoAction. (design 4, C) A back chevron at its top left (s.back) shows Home with the tabs; the ride carries on. (2.6.0 look) When you pay, the status bar sits in the pay card right under the tip row and the card fits it.
 
 - API: UI.DoAction, UI.FlexText, UI.RitualText
 - Uses: UI.Kit, UI.Secure, UI.Rider.HomeMap, UI.Rider.Confirm, UI.Rider.Booking; Later: UI.Share (the share pill's registration, at run time)
@@ -911,7 +911,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/ui/rider/done_test.lua` (not written yet); standalone: no
 
 #### 103. UI.Moments
-`Wuber/UI/Moments.lua`, 1197 lines. Ride toasts and minimap flash on RIDE (on arrival with a fare due it asks UI.OpenForPay, from UI.Rider.Pay, to open the app on the pay screen), the milestone / level-up pop card (UI.Celebrate, UI.ShowNextPop), favourite/watch online toasts, the note that another addon accepts summons by itself (AS).
+`Wuber/UI/Moments.lua`, 1201 lines. Ride toasts and minimap flash on RIDE (on arrival with a fare due it asks UI.OpenForPay, from UI.Rider.Pay, to open the app on the pay screen), the milestone / level-up pop card (UI.Celebrate, UI.ShowNextPop), favourite/watch online toasts, the note that another addon accepts summons by itself (AS).
 
 - API: UI.MilestoneIcon, UI.MilestoneTile, UI.MilestoneInfo, UI.ShowNextPop, UI.Celebrate, UI.RaincheckOffer, UI.RaincheckDate, UI.RankCard, UI.FirstFareCard, UI.PioneerClaimCard
 - Uses: UI.Kit, UI.Rider.Ride; Later: UI.Share, UI.WhatsNew (PlaceBeside), UI.Tips (NoteTabAsked)
@@ -1175,7 +1175,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/drive/team_test.lua` (not written yet); standalone: no
 
 #### 136. Drive.Queue
-`Wuber/Drive/Queue.lua`, 2435 lines. Riders and their states (was Drive_Queue.lua).
+`Wuber/Drive/Queue.lua`, 2463 lines. Riders and their states (was Drive_Queue.lua).
 
 - API: W.Drive, DR.customers, DR.units, DR.ignored, DR.helpers, DR.session, DR.requestFilters, DR.RANK, DR.Rank, DR.LEAD_TTL, DR.QUEUE_TTL, DR.WAIT_TTL, DR.CAST_TTL, DR.AWAY_AFTER, DR.ResolveKey, DR.Find, DR.CleanName, DR.Create, DR.SetState, DR.Remove, DR.Sorted, DR.Count, DR.Due, DR.NeverRider, DR.WuberLine, DR.Classify, DR.Wanted, DR.ResetRide, DR.Lead, DR.Request, DR.Invite, DR.ClickInvites (r30: whisper invites off, a queued rider's row click invites when the timer would), DR.SetPriority, DR.MarkPaid, DR.NotRider, DR.Market, DR.PublicLine, DR.Busy, DR.LeaderOf, DR.CanInvite, DR.LeadTarget, DR.HandLead, DR.LeadFix, DR.NextWaiting, DR.PumpInvites, DR.owing, DR.OWING_GRACE, DR.recentLeft, DR.LEFT_KEEP (riders who left in the last 120 s: a late PAID still counts), DR.leftEarly, DR.LEFT_EARLY_KEEP (riders who left or declined before the summon: a Block row for 30 minutes), DR.DecidesNonPayer, DR.OwingTick, DR.SyncRoster, DR.LockPrice, DR.AppDeal, DR.OFFER_GAP, DR.offerRefused, DR.Apply, DR.QueueTick, DR.PLACE_SETTLE, DR.MOVED_TTL, DR.moved, DR.ServedPlaces, DR.PlaceOK, DR.PlaceStale, DR.PlaceSweep, DR.Travelling (a request's place; riders for a place the driver left), DR.AskedFor, DR.AskOK (a request naming a place we don't serve is a lead, never invited), DR.DEAL_KEEP, DR.AgreedPrice (accept lower price: a public asker's own price, kept on their record), DR.SamePlace (2.9.2 A1: same place, or a town and the zone it stands in), DR.missed, DR.MISS_KEEP, DR.MISS_HOLD, DR.InviteHeld (2.9.6: two of Wuber's own invites unanswered: a lead for ten minutes)
 - Uses: Drive.Careful, Drive.AutoReply; Later: Drive.Raincheck (DR.RaincheckFact: DR.Apply hands it the IOU facts), Drive.Service (DR.SendConfig, DR.Summoners: a Warlock who left a typed place), Drive.Chat (DR.PlacesText), Drive.Book (DR.ServeHold: a held rider's request is a lead, never queued by itself; DR.RegularPrice: a returning rider's lower fare), Drive.Log (DR.CountRide: the lifetime count of a fare paid just after the rider left), Drive.Leads (RaidJoinSound)
@@ -1279,7 +1279,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/drive/button_test.lua`; standalone: no
 
 #### 149. Drive.Net
-`Wuber/Drive/Net.lua`, 1087 lines. Engine to network bridge (was Drive_Net.lua).
+`Wuber/Drive/Net.lua`, 1088 lines. Engine to network bridge (was Drive_Net.lua).
 
 - API: W.Drive, DR.net, DR.NetDriver, DR.NetBeacon, DR.NetCheck, DR.NetAfterChange, DR.NetHeldBack, DR.ENGINE, DR.NetAttach, DR.ChosenMismatch, W.PassphraseOn, DR.PassWire, DR.PassHeard, DR.TakesFare
 - Uses: (none); Later: Drive.Danger (DR.DangerLevel: beacon D field 18), Drive.Raincheck (DR.RaincheckRedeem: R field 7, A's last field), Drive.Rank (DR.RankCount: beacon D field 22), Drive.Core (DR.UnitClassKey), Drive.Book (DR.BookOwn): who a ride's S names for the fare
