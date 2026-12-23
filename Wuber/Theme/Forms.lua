@@ -1069,10 +1069,12 @@ local function layoutChanged(ws)
 		if r.frame and r.shown and ((tonumber(Try(obj, "GetNumChildren")) or 0) ~= r.nk or (tonumber(Try(obj, "GetNumRegions")) or 0) ~= r.nr) then
 			changed = true
 		end
-		-- a method put in place of a wrapper (it may call the wrapper; it is not wrapped again): read every time
+		-- a method put in place of a wrapper (it may call the wrapper; it is not wrapped again), or the wrapper taken off: read every
+		-- time. (rawget: a wrapper is a field of the object itself. Most names on the list are methods this kind of object does not
+		-- have, and the client is never asked for one of those)
 		for _, name in ipairs(r.names) do
-			local cur = obj[name]
-			if cur ~= nil and cur ~= WRAP[name] then changed = true end
+			local cur = rawget(obj, name)
+			if cur ~= WRAP[name] and (cur ~= nil or r.kind[name] or r.prev and r.prev[name]) then changed = true end
 		end
 	end
 	-- an anchor outside the list that is no longer there, or whose frame is now in the list
