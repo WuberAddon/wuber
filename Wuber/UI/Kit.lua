@@ -313,7 +313,8 @@ end
 
 -- Every driver heard, in the order the rider has for the driver list (UI.Rider.ListBar), or the one asked for. "best" (3.0.0) is
 -- W.DriverList's: the price last, and a very low fare behind everybody who is as ready, so it leads no page. Any other: open first,
--- then busy, then paused; cheapest first within each, and there a very low fare stands where it belongs.
+-- then busy, then paused; cheapest first within each, and there a very low fare stands where it belongs. "any": all of them in no
+-- order that means something, for a count or a yes or no (sorting forty drivers is most of what this costs).
 -- UI.Drivers(1): just the first one that has a view, in no order (what "is anyone heard" needs: the signal bars ask it at
 -- every redraw, and a view of all forty is a lot to make for a yes or a no); the list is empty exactly when the full list is.
 function UI.Drivers(atMost, order)
@@ -345,7 +346,7 @@ function UI.Drivers(atMost, order)
 			if atMost and #out >= atMost then return out end
 		end
 	end
-	return src == best and out or sortDrivers(out)
+	return (src == best or order == "any") and out or sortDrivers(out)
 end
 
 function UI.Driver(key)

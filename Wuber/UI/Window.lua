@@ -1395,7 +1395,7 @@ local function wantedScreen()
 	return "home"
 end
 
-local function goTo(name, arg, instant)
+local function goTo(name, arg, instant, unseen)
 	local new = screens[name]
 	if not new then return end
 	leavePages("Ride") -- (3.0.0) a page pushed over the Ride tab (UI.Page) never lies over another screen of it
@@ -1431,7 +1431,8 @@ local function goTo(name, arg, instant)
 		if dir > 0 then A.Push(new.frame, old.frame, opts) else A.PopPage(old.frame, new.frame, opts) end
 	end
 	if new.enter then W.Safe("screen " .. name, new.enter, arg) end
-	if new.update then W.Safe("screen " .. name, new.update) end
+	-- (unseen: the window is only being made, and its opening paints the page as soon as it can be seen)
+	if new.update and not unseen then W.Safe("screen " .. name, new.update) end
 	hold("screen", 0.34)
 	if UI.UpdateStatusBar then W.Safe("status bar", UI.UpdateStatusBar) end
 	notePage()
@@ -1859,7 +1860,7 @@ buildWindow = function() -- (nil: the files its pages stand on are not loaded, a
 	ui.splash:SetFrameLevel(win:GetFrameLevel() + HEAD.splash) -- over the header's buttons too
 	-- Settings is built the first time the window opens (onShowRefresh above), not at login; BuildSettings does nothing once the panel exists
 
-	goTo(wantedScreen(), nil, true)
+	goTo(wantedScreen(), nil, true, true)
 	return win
 end
 

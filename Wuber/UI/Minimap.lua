@@ -117,7 +117,7 @@ local function hidden() return W.db ~= nil and W.db.minimapHidden and true or fa
 -- usual or watched places, 0 while driving), pulse ("magenta": the summon is up, "gold": the driver's click is due).
 local function data()
 	local open, count, driving, uKey = false, 0, isDriving(), nil
-	local drivers = UI.Drivers()
+	local drivers = UI.Drivers(nil, "any")
 	for _, d in ipairs(drivers) do
 		if d.state == "open" then
 			open = true

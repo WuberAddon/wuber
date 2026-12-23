@@ -95,14 +95,15 @@ function Mod.hiddenText(n)
 end
 
 -- The drivers the list shows: list (already matched to the search) kept to open drivers while Open now is on, in the chosen order.
+-- ordered: list is what UI.Drivers() has just given, so "best" is its order already and it is not sorted again.
 -- Returns the new list and how many drivers Open now left out.
-function Mod.Apply(list)
+function Mod.Apply(list, ordered)
 	local out, hidden, DL, free = {}, 0, W.DriverList, Mod.FreeOnly()
 	for _, d in ipairs(list) do
 		if free and DL and not DL.FreeOnly(d) then hidden = hidden + 1 else out[#out + 1] = d end
 	end
 	local order = Mod.Order()
-	if order ~= "price" and DL and #out > 1 then
+	if order ~= "price" and not (ordered and order == "best") and DL and #out > 1 then
 		local rank, pos = {}, {}
 		for i, d in ipairs(DL.Sorted(order)) do rank[d.key] = i end
 		for i, d in ipairs(out) do pos[d] = i end
@@ -161,7 +162,7 @@ function Mod.Data(arg, out)
 		end
 		list = kept
 	end
-	list, out.hidden = Mod.Apply(list)
+	list, out.hidden = Mod.Apply(list, true)
 	out.items = itemsInto(out.items or {}, list, filter and filter.place)
 	out.online, out.open = #list, 0
 	for _, d in ipairs(list) do

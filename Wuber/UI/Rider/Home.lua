@@ -887,7 +887,7 @@ local function buildHome(body)
 		s.header:SetText(f and f.place and W.Lf("Drivers to %s", W.PlaceLabel(f.place)) or (f and W.L["Matching drivers"] or W.L["Drivers online"]))
 		-- the list bar: Open now leaves out the drivers who cannot take the rider now, the chosen order sorts the rest
 		local hiddenN = 0
-		if type(ListBarMod.Apply) == "function" then list, hiddenN = ListBarMod.Apply(list) end
+		if type(ListBarMod.Apply) == "function" then list, hiddenN = ListBarMod.Apply(list, true) end
 		s.barPushed = false
 		local open = 0
 		for _, d in ipairs(list) do
