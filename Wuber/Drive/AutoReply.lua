@@ -703,6 +703,7 @@ local EVEN_VER = "2.9.6"
 --    window reads itself as the others do, version and all, so everybody comes to the same name.
 --  * Whoever heard an ask that was another's to answer remembers it for the hour (DR.db.replyTurns): nobody stands in for
 --    somebody who may have whispered that asker before their ride, and nobody answers again after somebody stood in for them.
+--    So the asker stays with whoever stood in: if a limit kept that one from whispering, they answer when asked again.
 local SECOND_VER = "2.9.7"
 local function oldTurnScore(askerKey, driverKey)
 	local s = askerKey .. "|" .. driverKey
@@ -814,6 +815,16 @@ local function noteTurn(ask, second)
 	t[ask] = second and -now or now
 end
 
+-- Whom I stood in for, and when (this session): all the others leave them to me for the hour.
+local stoodIn = {}
+local function noteStoodIn(ask)
+	local now, n = wallNow(), 0
+	for k, at in pairs(stoodIn) do
+		if validRecent(at, now) then n = n + 1 else stoodIn[k] = nil end
+	end
+	if n < DR.REPLY_MAX then stoodIn[ask] = stoodIn[ask] or now end
+end
+
 -- Whether it is my turn to answer this asker; else false and why. Then whose turn it is, and whether they stand in.
 function DR.ReplyTurn(askerKey, place, isRelay)
 	local myKey = W.Str(W.myKey)
@@ -831,6 +842,7 @@ function DR.ReplyTurn(askerKey, place, isRelay)
 	for k, d in pairs(W.hiddenDrivers or {}) do drivers[k] = d end
 	for k, d in pairs(W.drivers) do drivers[k] = d end
 	local ask = W.Str(askerKey) or ""
+	if stoodIn[ask] and validRecent(stoodIn[ask], wallNow()) then return true, nil, myKey end
 	local older, newer, taken = {}, {}, {}
 	local BeaconsMod = W.Mod("Net.Beacons")
 	local riding, free = {}, {} -- (2.9.7: the second in line)
@@ -942,7 +954,7 @@ local function tryReply(sender, text, verdict, justRequested, relayPlace, dealPr
 	if key then
 		local whose, second
 		turn, turnWhy, whose, second = DR.ReplyTurn(key, place, isPortal and isRelay)
-		if whose and whose ~= W.myKey then noteTurn(key, second) end
+		if whose and whose ~= W.myKey then noteTurn(key, second) elseif turn and second then noteStoodIn(key) end
 	end
 	local can, canWhy = DR.CanReply(sender, isPortal, justRequested)
 	if not can then

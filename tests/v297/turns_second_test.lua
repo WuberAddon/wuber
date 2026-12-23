@@ -217,6 +217,39 @@ test("turns: the next in line keeps every limit: the 8 seconds, a fight", functi
 	T.clean(w)
 end)
 
+test("turns: whoever stood in and had to keep a limit answers that asker when they ask again, also after the ride", function()
+	local w, cs = drivers({ ANITA, BOB, ANA })
+	local a = cs[1]
+	takesRider(w, a, "Rita Rider")
+	w:advance(15)
+	local one, two
+	for _, name in ipairs({ askersOf(cs[2], 40) }) do -- two askers he stands in for
+		local _, _, _, second = cs[2].W.Drive.ReplyTurn(key(name), PLACE)
+		if second then
+			if one then two = two or name else one = name end
+		end
+	end
+	ok(one and two, "two askers he stands in for")
+	say(w, a, one)
+	w:advance(3)
+	eq(select(2, replies(w, one)), BOB, "he stood in")
+	say(w, a, two)
+	w:advance(2)
+	eq((replies(w, two)), 0, "3 s after his last whisper")
+	rideOver(a, "Rita Rider")
+	w:advance(30)
+	say(w, a, two)
+	w:advance(2)
+	local n, by = replies(w, two)
+	eq(n, 1, "asked again after her ride: whispers")
+	eq(by, BOB, "asked again after her ride")
+	w:advance(30)
+	say(w, a, two)
+	w:advance(2)
+	eq((replies(w, two)), 1, "asked a third time")
+	T.clean(w)
+end)
+
 test("turns: a rider who only waits in the queue is no ride on the way", function()
 	local w, cs = drivers({ ANITA })
 	local Riding = cs[1].W.Mod("Net.Beacons").Riding
