@@ -130,6 +130,12 @@ local function otherInvite(rv, soon)
 	if type(raw) ~= "table" or rv.rank >= RIDE_RANK.ingroup or type(W.InviteBox) ~= "function" then return nil end
 	local whose, name = W.InviteBox(raw)
 	if whose ~= "other" or not (soon or raw.otherInvite) then return nil end
+	-- (a driver heard as paused may have lost the lead of their own group: whoever of the crew has it now invites for them, also
+	-- one who only clicks, whom the driver does not name. Then nobody is called a stranger; there is still no button for it)
+	if not soon then
+		local d = W.HeardDriver(raw.driverKey)
+		if d and d.state == "paused" then return nil end
+	end
 	return S(name)
 end
 Mod.otherInvite = otherInvite
