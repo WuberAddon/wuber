@@ -1115,4 +1115,14 @@ return {
 		build = nil,
 		offline = "tests/quiet/bg_blocked_test.lua: W.Restricted asks C_RestrictedActions in battlegrounds, arenas, dungeons, boss fights, and open world",
 	},
+	{
+		name = "IsIndoors",
+		calls = 1,
+		first = "Wuber/Core/Places.lua:993",
+		fake = "Not there unless a test sets it (tests/v297/places_doors_test.lua, places_new_test.lua): true under a roof, false out in the open",
+		evidence = "docs",
+		source = "tests/surface/apisurface.lua (S.globals.IsIndoors, client build 1.60.1.71139)",
+		build = nil,
+		offline = "type(IsIndoors) == 'function' (in the client's own list of functions); without it Wuber goes by the subzone alone",
+	},
 }
