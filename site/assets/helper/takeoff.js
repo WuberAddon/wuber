@@ -13,7 +13,7 @@
   var MSG_DONE = "Taken off. The list changes within about 20 minutes.";
   var MSG_NOT_LISTED = "That name is not on the list for this realm type, so there was nothing to take off.";
   var MSG_BAD_NAME = "That is not a character name: two words, letters only.";
-  var MSG_RATE_LIMIT = "Too many tries from here. Try again in an hour.";
+  var MSG_RATE_LIMIT = "Too many tries from here. Try again in an hour, or tomorrow after 10 tries in one day.";
   var MSG_ERROR = "Could not reach the list. Try again later.";
 
   form.addEventListener("submit", function (ev) {
