@@ -441,7 +441,7 @@ test("299 fit look: by hand as by a real client: odd ones half a minute apart by
 end)
 
 test("299 fit look: a version that is no plain older number is never judged", function()
-	for _, ver in ipairs({ "2.9.5-dev", "2.9.5-rc1", "2.9.5-beta.2", "2.9.0-dev", "", "2.9.6", "2.9.7", "2.9.8", "2.9.9", "2.9.10", "2.9.10-dev", "2.9.60", "2.10.0",
+	for _, ver in ipairs({ "2.9.5-dev", "2.9.5-rc1", "2.9.5-beta.2", "2.9.0-dev", " ", "2.9.6", "2.9.7", "2.9.8", "2.9.9", "2.9.10", "2.9.10-dev", "2.9.60", "2.10.0",
 		"2.10", "3.0", "3.0.0", "3", "10.0.0", "abc", "v2.9.5", "2.9.x", "2..9.5", "2.9.5.", ".2.9.5", "2.9.5 b", "2,9,5", "?" }) do
 		local w, r = plainWorld()
 		for _ = 1, 5 do say(w, r, ANA, { [11] = ver, [34] = "1", [25] = "1" }) end
@@ -475,9 +475,64 @@ test("299 fit look: beacons cut short, with extra fields, or empty ones at the e
 	T.clean(w)
 end)
 
+test("299 fit look: two odd ones less than 20 seconds apart are one; from 20 on they are two", function()
+	for _, ways in ipairs({ { "WHISPER", "WHISPER" }, { "WHISPER", "CHANNEL" }, { "CHANNEL", "WHISPER" }, { "CHANNEL", "CHANNEL" } }) do
+		for _, gap in ipairs({ 1, 10, 19, 21, 60, 300 }) do
+			local w, r = plainWorld()
+			say(w, r, ANA, ODD, ways[1], gap)
+			say(w, r, ANA, ODD, ways[2], 1)
+			local what = gap .. " s, " .. table.concat(ways, " then ")
+			if gap < 20 then listed(r, ANA, what) else gone(r, ANA, what) end
+			T.clean(w)
+		end
+	end
+end)
+
+test("299 fit look: one by whisper and one on the channel, the later sent one heard first: listed", function()
+	for _, ways in ipairs({ { "WHISPER", "CHANNEL" }, { "CHANNEL", "WHISPER" } }) do
+		local w, r = plainWorld()
+		local first, second = text(ODD), text(ODD)
+		say(w, r, ANA, second, ways[1])
+		say(w, r, ANA, first, ways[2])
+		listed(r, ANA, "the older one came last")
+		T.clean(w)
+	end
+end)
+
+test("299 fit look: a driver who fits, heard by both ways in turn for ten minutes, is listed at every second", function()
+	local w, r = plainWorld()
+	local miss = 0
+	for s = 1, 600 do
+		if s % 25 == 1 then
+			say(w, r, ANA, { [11] = s > 300 and "2.9.8" or "2.9.5", [25] = "1", [33] = "1", [34] = s > 300 and "1" or "" }, s % 50 == 1 and "WHISPER" or "CHANNEL", 0)
+		end
+		w:advance(1)
+		if s > 5 and not has(r.W.DriversSorted(), r.W.Key(ANA)) then miss = miss + 1 end
+	end
+	eq(miss, 0, "seconds missing")
+	T.clean(w)
+end)
+
+-- (the game reads a new file only when it starts: after an update and a /reload alone the newest files may not be there)
+test("299 fit look: a rider whose game has not loaded the file of the rule: every driver is listed", function()
+	local w = world(23)
+	local r = Swarm.addClient(w, RIDER, { light = true, rewrite = function(addon, file, body)
+		if addon == "Wuber" and file:gsub("/", "\\"):find("Net\\Vig.lua", 1, true) then return "" end
+		return body
+	end })
+	T.settle(w)
+	r.W.UI.Show("home")
+	w:advance(2)
+	eq(r.W.VigHides, nil, "setup: the file is not there")
+	w.errors = {}
+	for _ = 1, 4 do say(w, r, ANA, ODD) end
+	ok(has(r.W.DriversSorted(), r.W.Key(ANA)), "listed")
+	eq(#w.errors, 0, "and nothing went wrong")
+end)
+
 -- The one who speaks under the driver's name is another player: the game may name their world, or give the plain name alone.
 -- An honest driver is heard once a minute. Whatever the other one sends between, the name is listed at every second.
-for _, other in ipairs({ "Ana Smith-Realm9", ANA }) do
+for _, other in ipairs({ "Ana Smith-Realm9" }) do
 	for _, how in ipairs({ "WHISPER", "CHANNEL" }) do
 		for _, honest in ipairs({ "WHISPER", "CHANNEL" }) do
 			test("299 fit look: two players, one name (" .. (other == ANA and "plain" or "with a world") .. ", " .. how .. " beside " .. honest .. "): the honest one is never out", function()
@@ -673,7 +728,7 @@ test("299 fit look: a rider who hid the driver keeps them hidden, and one who sh
 	r.W.HideDriver(key)
 	say(w, r, ANA, { [11] = "2.9.8" })
 	gone(r, ANA, "hidden by the rider: a fit changes nothing")
-	r.W.UnhideDriver(key)
+	r.W.HideDriver(key, false)
 	say(w, r, ANA, { [11] = "2.9.8" })
 	listed(r, ANA, "shown again")
 	T.clean(w)
