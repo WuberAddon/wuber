@@ -125,8 +125,8 @@ end
 local function isVigKey(key)
 	return type(W.IsVig) == "function" and key ~= nil and W.IsVig(key) == true
 end
--- driver table -> has the mark, let this player down (W.LetDown), the price "best" compares: looked up once for each sort
--- (DL.Sorted), not at every comparison
+-- driver table -> has the mark, let this player down (W.LetDown), the price "ready" and "best" compare: looked up once for each
+-- sort (DL.Sorted), not at every comparison
 local vig, down, cost = {}, {}, {}
 
 -- (2.9.6) A driver known only from others' tables stands below every open one heard first-hand, in both orders (W.RowStanding).
@@ -135,11 +135,11 @@ local function apart(a, b)
 	return W.RowStanding(a) < W.RowStanding(b)
 end
 
--- The price as "best" compares it (2.9.6). The price is the one thing a driver is held to: it is what the player pays. A
+-- The price as "best" compares it (2.9.6; W.OrderPrice: a lowered one settles first). The price is the one thing a driver is held to: it is what the player pays. A
 -- complete crew, a quick usual summon and many summons are shown on the row and decide nothing here; the riders a driver has
 -- ahead or waiting do: each makes them 15 % dearer (at most 2 ahead, 4 waiting).
 local function steps(d)
-	return (d.price or 0) * (100 + 15 * math.min(2, d.ahead or 0) + 15 * math.min(4, d.queue or 0))
+	return W.OrderPrice(d) * (100 + 15 * math.min(2, d.ahead or 0) + 15 * math.min(4, d.queue or 0))
 end
 
 -- Two drivers alike: a VIG, then the founder as everywhere, then this player's own steady number (W.TieRank).
@@ -197,7 +197,7 @@ function DL.Sorted(order, filter)
 		for _, d in ipairs(list) do
 			if isVigKey(d.key) then vig[d] = true end
 			if W.LetDown(d.key) then down[d] = true end
-			cost[d] = steps(d)
+			cost[d] = order == "best" and steps(d) or W.OrderPrice(d)
 		end
 	end
 	if order == "ready" then
@@ -213,8 +213,7 @@ function DL.Sorted(order, filter)
 			if wa ~= wb then return wa end
 			if ra == 0 and (a.ahead or 0) ~= (b.ahead or 0) then return (a.ahead or 0) < (b.ahead or 0) end
 			if ra == 1 and (a.queue or 0) ~= (b.queue or 0) then return (a.queue or 0) < (b.queue or 0) end
-			local pa, pb = a.price or 0, b.price or 0
-			if pa ~= pb then return pa < pb end
+			if cost[a] ~= cost[b] then return cost[a] < cost[b] end
 			return tieBefore(a, b)
 		end)
 	elseif order == "best" then
@@ -223,7 +222,7 @@ function DL.Sorted(order, filter)
 	return list
 end
 
--- Open drivers for `place` at or under `maxCopper` (optional), favourites first (`W.IsFav`), then "best"; last of all, whoever
+-- Open drivers for `place` at or under `maxCopper` (optional; by the present price), favourites first (`W.IsFav`), then "best"; last of all, whoever
 -- it is, who let this player down (W.LetDown: no answer, a refusal), so a booking asks the others first.
 -- Excludes self, hidden drivers (`W.DriversSorted` already drops them), and drivers when the rider is in another group.
 -- busyToo: busy drivers stay in (a booking already under way: a busy driver takes new riders into her line).
@@ -368,15 +367,16 @@ end
 -- lowest, middle (the median; with an even count the mean of the two middle prices, to whole silver), highest
 -- and how many, or nil when no other open driver is heard. From W.drivers as heard (open Warlock summon drivers
 -- only, hidden drivers left out; this character and its crew left out; 2.9.6: drivers known only from others' tables count
--- only while none is heard first-hand). Nothing is sent or asked for.
+-- only while none is heard first-hand). (2.9.6) Each counts with the price the riders' lists have them at (W.OrderPrice), so a
+-- price that comes and goes is not the lowest here either. Nothing is sent or asked for.
 function DL.PriceRange(place)
 	local want = W.Str(place)
 	if want == "" or want == "Unknown" then want = nil end
 	local prices, told = {}, {}
 	for key, d in pairs(W.drivers or {}) do
 		if isSummonDriver(d) and d.state == "open" and not mine(key) and not (W.IsHidden and W.IsHidden(key)) then
-			local p = tonumber(d.price)
-			if p and p > 0 then
+			local p = W.OrderPrice(d)
+			if p > 0 then
 				if not want or (d.dest and type(W.SamePlace) == "function" and W.SamePlace(d.dest, want) == true) then
 					local to = d.told and told or prices
 					to[#to + 1] = p
@@ -441,7 +441,7 @@ local function quickSignature(watchBty)
 		if isSummonDriver(d) and (d.state == "open" or d.state == "busy") then
 			drvN = drvN + 1
 			local sc = d.state == "open" and 1 or 2
-			local pr = tonumber(d.price) or 0
+			local pr = W.OrderPrice(d)
 			local q = tonumber(d.queue) or 0
 			local a = tonumber(d.ahead) or 0
 			if d.told then sc = sc + 2 end
@@ -558,8 +558,8 @@ function DL.PlaceSummary()
 			if e then
 				if d.state == "open" then
 					e.open = e.open + 1
-					local p = tonumber(d.price)
-					if p and p > 0 and not mine(key) then
+					local p = W.OrderPrice(d) -- (as PriceRange)
+					if p > 0 and not mine(key) then
 						local to = e._prices
 						if d.told then
 							e._told = e._told or {}

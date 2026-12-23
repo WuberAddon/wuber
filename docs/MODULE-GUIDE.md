@@ -120,7 +120,7 @@ Driver engine: service state, customer queue, raid summons, trade payment detect
 - `Wuber/Drive/Core.lua` (`Drive.Core`): driver engine core (`W.Drive` / `DR.*`), constants, option defaults (`DR.Opt`), crew/runner/captain state, and public-warning helpers.
 - `Wuber/Drive/Places.lua` (`Drive.Places`): driver place names, `WTB summon` public chat parsing (`DR.PublicWant`, `DR.AskedPlaces`), stations (`DR.Stations`), and arrival checks (`DR.ArrivedAt`).
 - `Wuber/Drive/Careful.lua` (`Drive.Careful`): strict auto-invite gate (`DR.Careful`) and "oops, wrong invite" learning (`DR.CanOops`, `DR.Oops`, `DR.OopsLog`).
-- `Wuber/Drive/AutoReply.lua` (`Drive.AutoReply`): auto-reply whispers for clear public summon requests (`DR.TryReply`, `DR.CanReply`, `DR.ReplyText`).
+- `Wuber/Drive/AutoReply.lua` (`Drive.AutoReply`): auto-reply whispers for clear public summon requests (`DR.TryReply`, `DR.CanReply`, `DR.ReplyText`), whose turn it is and who stands in during a ride (`DR.ReplyTurn`).
 - `Wuber/Drive/Team.lua` (`Drive.Team`): crew coordination over `WUBERT` (`DR.OfferCrew`, `DR.AnswerOffer`, `DR.LeaveCrew`, `DR.SyncNow`, `DR.KeepOwnConfig`/`RestoreOwnConfig`).
 - `Wuber/Drive/Queue.lua` (`Drive.Queue`): rider queue and state machine (`DR.customers`, `DR.Create`, `DR.SetState`, `DR.Sorted`, `DR.Lead`, `DR.Request`, `DR.Invite`, `DR.MarkPaid`).
 - `Wuber/Drive/Leads.lua` (`Drive.Leads`): lead whisper-back notes, reason codes, and relayed public-request reply (`DR.REPLY_CODES`, `DR.ReplyNote`, `DR.ReplyStatus`, `DR.ReplyTip`, `DR.RelayReply`).

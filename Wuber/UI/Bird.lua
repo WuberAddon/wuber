@@ -105,7 +105,7 @@ function Mod.Pick()
 					info = { cost = cost, secs = secs, back = secs - wait, about = S(src) ~= "own" and S(src) ~= "shared", glow = N(glow) or 0 }
 				end
 			end
-			if info and (not best or info.glow > bestInfo.glow or (info.glow == bestInfo.glow and d.price < best.price)) then
+			if info and (not best or info.glow > bestInfo.glow or (info.glow == bestInfo.glow and W.OrderPrice(d) < W.OrderPrice(best))) then
 				best, bestInfo = d, info
 			end
 		end
@@ -579,7 +579,7 @@ local function pickBestDriver(matchFn, excludedPlace)
 			and not (excludedPlace and W.SamePlace(d.dest, excludedPlace))
 			and matchFn(d) then
 			local glow = UI.Prominence and N((select(1, UI.Prominence(d)))) or 0
-			if not best or glow > bestGlow or (glow == bestGlow and d.price < best.price) then
+			if not best or glow > bestGlow or (glow == bestGlow and W.OrderPrice(d) < W.OrderPrice(best)) then
 				best, bestGlow = d, glow
 			end
 		end
@@ -779,7 +779,7 @@ local function dockMatch()
 									if own == nil and pd == nearDist and nearD then
 										local ng = UI.Prominence and N((select(1, UI.Prominence(nearD)))) or 0
 										local dg = UI.Prominence and N((select(1, UI.Prominence(drv)))) or 0
-										better = dg > ng or (dg == ng and drv.price < nearD.price)
+										better = dg > ng or (dg == ng and W.OrderPrice(drv) < W.OrderPrice(nearD))
 									end
 									if better then
 										local fp = W.ExactPlace(drv.dest)

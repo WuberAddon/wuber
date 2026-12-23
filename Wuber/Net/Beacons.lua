@@ -4,18 +4,21 @@
 --   whisper push to riders, Q answers, W.SetDriving).
 -- API: W.hiddenDrivers, W.ExpireDrivers, W.HiddenByMe, W.IsHidden, W.HeardDriver, W.DriversChanged, W.DriversSorted,
 --   W.OwnWordFirst, W.LowerFare, W.OwnWordRows, W.RowStanding (2.9.6: a driver's own word counts before others'),
---   W.EvenNumber, W.TieRank (2.9.6: who comes first at one price),
+--   W.EvenNumber, W.TieRank (2.9.6: who comes first at one price), W.OrderPrice (2.9.6: a lowered price settles before it
+--   counts for the order),
 --   W.Prominence, CX.ping, W.Ping, W.provider, W.engine, W.DriverImpl, W.SetEngine,
 --   W.SetLocalDriver, W.Provider, W.DriverBeacon, W.BeaconFor, W.PriceOk, W.RealmHere,
 --   W.CleanRealm, CX.isolated, CX.beacon, CX.found, W.SendBeacon, W.RiderBooked,
 --   W.SetDriving, W.ChannelTestD (Net.Channels' test of a name: her unchanged D there),
 --   W.RealmClaimTag, W.HeardRealmClaim, W.RealmClaims, W.ResetRealmClaims (2.9.0: realm type learned from other players, D field 32, Q field 9),
---   W.InMyGuild, W.GuildRideWith (2.8.2: "Guild rides on the house", D field 31), NETK.{RIDER_KEEP,PUSH_MAX,REPLY_QUIET,REPLY_CAP,STAGGER_MAX,BOOKED_FOR,DRIVER_TTL_WHISPER,PRICE_GRACE_WHISPER}
+--   W.InMyGuild, W.GuildRideWith (2.8.2: "Guild rides on the house", D field 31), NETK.{PRICE_SETTLE,PRICE_SLIP,PRICE_KEEP,RIDER_KEEP,PUSH_MAX,REPLY_QUIET,REPLY_CAP,STAGGER_MAX,BOOKED_FOR,DRIVER_TTL_WHISPER,PRICE_GRACE_WHISPER}
 -- Internals: otherType, askerBooked, beaconFor, chanFlag, dangerLevel, heardBeacon, heardPing, heardWhisperPing, impl, tickBeacon,
 --   tickPass (the passphrase flag to whisper riders riding with us), whisperBeacon; hook slots noteOnline (set by Net.Favourites), noteDirectory (Net.Discovery),
 --   noteWire (our D field 23, the driver's note) and noteHeard (field 23 of a heard D), both set by Net.DriverList; noteFull (set here: the note was left out, D too long),
+--   Mod.Riding, Mod.OwnEcho, Mod.LastSaid, Mod.OnChannel (2.9.7: for Drive.AutoReply and Net.Inbox);
 --   noteInvite (nothing sets it since round 12, when community invites were forbidden; still
 --   called when set), turnTable (2.6.5: the table of a table question, set by the list build; turnAnswer sends it);
+--   priceHeard (2.9.6: a driver's own price goes into her record: called here, and for her own row in her own table);
 --   sentD, anyMarked (set by Net.Vig, 2.9.6: my D went to the channel; some driver is left out of the lists);
 --   scaleHold, scaleEvery, scaleWire, scaleHeard (set by Net.ChannelScale, 2.6.5: the LIVE channel's bounded traffic,
 --   D field 27)
@@ -120,6 +123,137 @@ function W.DriversChanged()
 	end)
 end
 
+-- (2.9.6) A lowered price settles before it counts for the order. For the ORDER alone a driver stands at the highest price
+-- heard from them in the last NETK.PRICE_SETTLE s: a lower one counts once that has passed, a raise at once. What is shown,
+-- asked for, agreed and paid, and every price limit of the rider, is the present price (d.price) as ever. Every sort and every
+-- pick by price asks W.OrderPrice; d.orderPrice is on a row only while it stands higher than its price.
+-- What counts is a driver's own word to this client (a beacon, their own row in their own table: priceHeard), never what
+-- another says of them. Nothing is saved, sent or asked for: a client that has just logged in knows no older price.
+--   another place   the first change of place in PRICE_SETTLE s starts anew there: a driver who has travelled may have
+--                   another price at once. A second change within that time: everything heard counts again, at any place.
+--   a slip          a price up to PRICE_SLIP s old that is lowered again is forgotten, when the price had been steady before
+--                   it (or nobody knew them here before): what was heard before the slip still counts.
+--   WUBER HOUR      while a row wears the mark it has a record of its own (fb.hourPrices) that starts at the hour's price, or
+--                   below when they already stood lower; the usual record waits as it was, so the hour leaves no trace.
+--   the community   its channel crosses worlds, where somebody else may have the name: what is heard there changes no record of
+--                   a driver heard here, and their first word here starts one anew.
+-- A record: price, place, since (when that price came), calm (steady before it), changed, hop, free (what ended by then does
+-- not count), at (last heard: the record goes PRICE_KEEP s after it, Net.Discovery), and from 1 on the older prices, oldest
+-- first ({ price, from, till }), those of one minute as one: never more than about a dozen.
+NETK.PRICE_SETTLE = 600
+NETK.PRICE_SLIP = 60
+NETK.PRICE_KEEP = 720 -- (longer than any row stays listed without a word from its driver)
+fb.prices, fb.hourPrices = {}, {}
+
+-- The price a record stands at, and when that changes by time alone (nil: it does not).
+local function standsAt(r, t)
+	local top, till = r.price, nil
+	for i = 1, #r do
+		local e = r[i]
+		if e.price > top and t - e.till < NETK.PRICE_SETTLE and not (r.free and e.till <= r.free) then top, till = e.price, e.till end
+	end
+	return top, till and till + NETK.PRICE_SETTLE
+end
+
+local function recordOf(book, key, t)
+	local r = book[key]
+	if r and t - r.at > NETK.PRICE_KEEP then book[key], r = nil, nil end
+	return r
+end
+
+-- A price heard now goes into the record.
+local function sayPrice(r, price, place, t)
+	local moved = place ~= r.place and not W.SamePlace(place, r.place)
+	local fresh = moved and not (r.hop and t - r.hop < NETK.PRICE_SETTLE)
+	if price ~= r.price or fresh then
+		if not (price < r.price and not moved and r.calm and t - r.since <= NETK.PRICE_SLIP) then
+			local last = r[#r]
+			if last and t - last.from < 60 and not (r.free and last.from <= r.free) then
+				last.price, last.till = math.max(last.price, r.price), t
+			else
+				while r[1] and t - r[1].till >= NETK.PRICE_SETTLE do table.remove(r, 1) end
+				r[#r + 1] = { price = r.price, from = t, till = t }
+			end
+		end
+		r.calm = fresh or not (r.changed and t - r.changed < NETK.PRICE_SETTLE)
+		if price ~= r.price then r.changed = t end
+		r.price, r.since = price, t
+	end
+	if moved then r.hop, r.free = t, fresh and t or nil end
+	r.place, r.at = place, t
+end
+
+-- The book this row goes by now: the hour's while it wears the mark, at a price of the hour.
+local function bookOf(d)
+	return d.wuberHour == true and (d.price or 0) <= W.WUBER_HOUR_PRICE and fb.hourPrices or fb.prices
+end
+
+-- Writes d.orderPrice anew: whether it changed, and when it will by time alone (nil: not).
+local function settle(d, t)
+	local r = recordOf(bookOf(d), d.key, t)
+	local was, top, at = d.orderPrice, nil, nil
+	if r then top, at = standsAt(r, t) end
+	d.orderPrice = top and top > (d.price or 0) and top or nil
+	return d.orderPrice ~= was, at
+end
+
+-- One timer, set for the moment the next row moves: the lists are told once then, and never in between.
+local priceDue, priceGen = nil, 0
+local function priceLook(at)
+	if priceDue and priceDue <= at then return end
+	priceDue, priceGen = at, priceGen + 1
+	local gen = priceGen
+	W.After(math.max(1, at - now() + 0.1), function()
+		if gen ~= priceGen then return end
+		priceDue = nil
+		local t, moved, soonest = now(), false, nil
+		for _, rows in ipairs({ W.drivers, W.hiddenDrivers }) do
+			for _, d in pairs(rows) do
+				if d.orderPrice then
+					local changed, later = settle(d, t)
+					if changed and rows == W.drivers then moved = true end
+					if later and not (soonest and soonest <= later) then soonest = later end
+				end
+			end
+		end
+		if soonest then priceLook(soonest) end
+		if moved then W.DriversChanged() end
+	end)
+end
+
+-- The driver of this row has just said d.price themselves (d.dest and d.wuberHour as they are now).
+function Mod.priceHeard(d, viaComm)
+	local t, book = now(), bookOf(d)
+	local usual, r = recordOf(fb.prices, d.key, t), recordOf(book, d.key, t)
+	if not viaComm then -- (their first word here itself: nothing from the community counts)
+		if usual and usual.comm then usual = nil end
+		if r and r.comm then r = nil end
+	end
+	if not r then
+		local before = book == fb.hourPrices and usual or nil -- (the mark is new: where they stood until now, at most the hour's price)
+		local from = before and math.max(d.price, math.min(W.WUBER_HOUR_PRICE, (standsAt(before, t)))) or d.price
+		r = { price = from, place = d.dest, since = t, at = t, calm = not before, comm = viaComm or nil }
+		book[d.key] = r
+	end
+	if r.comm or not viaComm then
+		sayPrice(r, d.price, d.dest, t)
+		if usual then usual.at = t end -- (in the hour the usual record waits)
+	end
+	local _, at = settle(d, t)
+	if at then priceLook(at) end
+end
+
+-- The price a driver stands at in every order and pick: the present one, or the higher one it still settles from. Takes the
+-- driver's table, or a screen's view of it (raw).
+function W.OrderPrice(d)
+	local row = type(d.raw) == "table" and d.raw or d
+	local price, order = W.Num(d.price) or 0, row.orderPrice
+	return order and order > price and order or price
+end
+local function orderPrice(d) -- (the same for a row, in the sorts)
+	local price, order = d.price or 0, d.orderPrice
+	return order and order > price and order or price
+end
 
 -- D: dest, mapID, x, y, price, service, state, team, seats, faction, ver, badge, queue
 -- A driver table: { key, name, addr, dest (the name to show: a known place, the driver's
@@ -256,7 +390,11 @@ local function hourLook()
 	local any = false
 	for _, rows in ipairs({ W.drivers, W.hiddenDrivers }) do
 		for _, d in pairs(rows) do
-			if d.wuberHour then d.wuberHour, any = nil, true end
+			if d.wuberHour then
+				d.wuberHour, any = nil, true
+				local _, at = settle(d, now()) -- (from now on they stand where the usual record has them)
+				if at then priceLook(at) end
+			end
 		end
 	end
 	if any then W.DriversChanged() end
@@ -265,6 +403,31 @@ local function watchHour()
 	if hourWatched then return end
 	hourWatched = true
 	W.After(10, hourLook)
+end
+
+-- What a D says of where its driver is and how they stand. One reader for others' rows and for our own words as they came back
+-- (2.9.7 Mod.OwnEcho), so that a driver never reads themselves otherwise than the others do.
+local function readPlace(d, f)
+	local mapID = W.Int(f[2])
+	d.mapID = (mapID and mapID > 0) and mapID or nil
+	local x, y = W.Int(f[3]), W.Int(f[4])
+	d.x = x and clamp(x, 0, 1000) / 1000 or nil
+	d.y = y and clamp(y, 0, 1000) / 1000 or nil
+	local wire = W.CleanDest(f[1])
+	d.destWire = wire ~= "" and wire or nil
+	d.dest, d.destOk = W.ValidDest(wire, d.mapID, d.x, d.y)
+	if not d.destWire then d.destWire = d.dest end
+	-- (2.7.0) a zone said at a flight master's town of my side: that town (destWire stays as sent: the R names it back)
+	if W.PlaceFromBeacon then d.dest = W.PlaceFromBeacon(d.dest, d.mapID, d.x, d.y) end
+end
+local function readStand(d, f)
+	d.state = STATES[f[7] or ""] and f[7] or "paused"
+	local ver = (f[11] or ""):gsub("%-.*$", ""):gsub("[^%d%.]", "") -- "2.3.3-rc1": 2.3.3, never 2.3.31
+	d.ver = ver ~= "" and ver:sub(1, 12) or nil
+	d.queue = netInt(f[13], 0, 40, nil)
+	-- 2.7.2: field 28 = riders ahead while open (1 or 2; absent or out of range: nil)
+	local ahead = (f[28] or ""):match("^%d+$") and W.Int(f[28]) or nil
+	d.ahead = (d.state == "open" and ahead and ahead >= 1 and ahead <= 2) and ahead or nil
 end
 
 local function heardBeacon(addr, name, key, f, proto, via, viaComm)
@@ -296,17 +459,7 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	end
 	local d = old or {}
 	d.key, d.name, d.addr = key, name, addr
-	local mapID = W.Int(f[2])
-	d.mapID = (mapID and mapID > 0) and mapID or nil
-	local x, y = W.Int(f[3]), W.Int(f[4])
-	d.x = x and clamp(x, 0, 1000) / 1000 or nil
-	d.y = y and clamp(y, 0, 1000) / 1000 or nil
-	local wire = W.CleanDest(f[1])
-	d.destWire = wire ~= "" and wire or nil
-	d.dest, d.destOk = W.ValidDest(wire, d.mapID, d.x, d.y)
-	if not d.destWire then d.destWire = d.dest end
-	-- (2.7.0) a zone said at a flight master's town of my side: that town (destWire stays as sent: the R names it back)
-	if W.PlaceFromBeacon then d.dest = W.PlaceFromBeacon(d.dest, d.mapID, d.x, d.y) end
+	readPlace(d, f)
 	d.price = netInt(f[5], 0, NETK.MAX_PRICE, 0)
 	if d.price < W.MIN_PRICE then
 		-- below the network's lowest fare: not shown to riders at all
@@ -322,15 +475,12 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	-- (2.9.6) a row never carries the name of another driver on the list, a founder or a VIG as its title
 	local titled = W.Key(d.service)
 	if titled and titled ~= key and (W.HeardDriver(titled) or W.IsCreator(titled) or W.IsVig(titled)) then d.service = W.CleanService("", name) end
-	d.state = STATES[f[7] or ""] and f[7] or "paused"
+	readStand(d, f)
 	d.team = netInt(f[8], 1, 3, 1)
 	d.seats = netInt(f[9], 0, 40, nil) -- (empty or garbled: unknown, never 0 = "Group full"; only her own 0 is full)
 	d.faction = (faction == "H" or faction == "A") and faction or nil
-	local ver = (f[11] or ""):gsub("%-.*$", ""):gsub("[^%d%.]", "") -- "2.3.3-rc1": 2.3.3, never 2.3.31
-	d.ver = ver ~= "" and ver:sub(1, 12) or nil
 	if W.HeardVersion then W.Safe("version", W.HeardVersion, key, f[11]) end -- round 11: "a newer Wuber is out" (Net.Update)
 	d.badge = W.ValidBadge(f[12])
-	d.queue = netInt(f[13], 0, 40, nil)
 	d.creator = W.IsCreator(key)
 	d.proto = proto
 	d.heard = now()
@@ -384,9 +534,6 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	d.onCall = f[24] == "1" or nil
 	-- 2.6.3: field 25 "1" claims the VIG mark; 2.9.6: field 34 "1" says the driver holds the proof (Net.Vig)
 	if W.VigHeard then W.Safe("vig", W.VigHeard, key, f[25], d, f[34]) end
-	-- 2.7.2: field 28 = riders ahead while open (1 or 2; absent or out of range: nil)
-	local ahead = (f[28] or ""):match("^%d+$") and W.Int(f[28]) or nil
-	d.ahead = (d.state == "open" and ahead and ahead >= 1 and ahead <= 2) and ahead or nil
 	-- 2.9.0: field 30 = GLOW UP, one character ("1".."9" bars, "X" SUPERNOVA, "0" switched off); absent (an older driver,
 	-- nothing lit) or anything else: nil. The tier is worked out once here, not per repaint.
 	local glow = f[30]
@@ -401,6 +548,7 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	-- (2.9.6: it counts in that hour by the realm's clock and at its price; the marks go when the hour is over)
 	d.wuberHour = f[33] == "1" and d.price <= W.WUBER_HOUR_PRICE and W.WuberHourHeard() or nil
 	if d.wuberHour then watchHour() end
+	Mod.priceHeard(d, viaComm)
 	d.saidType = theirs -- (their own word alone)
 	d.ruleset = theirs or W.RulesetKnown() -- (2.8.2: a guess is never saved beside a driver: the Helper sends these on)
 	if d.ver then
@@ -482,14 +630,15 @@ function W.OwnWordFirst(a, b)
 end
 
 -- Whether a's fare is the one to name, not b's (both open): her own word first, one who let this player down (W.LetDown)
--- after the others, as they are asked, then the lower price. No b: yes.
+-- after the others, as they are asked, then the lower price as the order has it (W.OrderPrice: the one named is asked first
+-- too; its words show the present price). No b: yes.
 function W.LowerFare(a, b)
 	if not b then return true end
 	local own = W.OwnWordFirst(a, b)
 	if own ~= nil then return own end
 	local da, db = W.LetDown(a.key), W.LetDown(b.key)
 	if da ~= db then return db end
-	return (W.Num(a.price) or 0) < (W.Num(b.price) or 0)
+	return W.OrderPrice(a) < W.OrderPrice(b)
 end
 
 -- The rows that count for a price: those heard themselves, or the list as it is when it has none.
@@ -532,7 +681,7 @@ function W.TieRank(key)
 	return v
 end
 
--- All known drivers, VIG first, then sorted by price, the founder first among equal prices, then by W.TieRank
+-- All known drivers, VIG first, then sorted by price (as W.OrderPrice has it), the founder first among equal prices, then by W.TieRank
 -- (the tables themselves: read only); drivers known only from others' tables last. Hidden drivers are never in the list.
 function W.DriversSorted()
 	local list, vig = {}, {} -- (the marks are looked up once, not at every comparison; only the marked are noted)
@@ -552,7 +701,7 @@ function W.DriversSorted()
 		if va ~= vb then return va end
 		local woa, wob = (a.wuberHour == true and a.state == "open"), (b.wuberHour == true and b.state == "open")
 		if woa ~= wob then return woa end
-		local pa, pb = a.price or 0, b.price or 0
+		local pa, pb = orderPrice(a), orderPrice(b)
 		if pa ~= pb then return pa < pb end
 		local wa, wb = a.wuberHour == true, b.wuberHour == true
 		if wa ~= wb then return wa end
@@ -566,7 +715,7 @@ function W.DriversSorted()
 end
 
 -- How strongly a driver's card and pin glow: glow 0..1, isCreator. Open drivers are ranked
--- by price (the cheapest 0.7 down to 0.2 for the dearest; a lone open driver 0.7); busy and
+-- by price as W.OrderPrice has it (the cheapest 0.7 down to 0.2 for the dearest; a lone open driver 0.7); busy and
 -- paused drivers 0.15; the founder always 1.0, brighter than anyone. (2.9.6) A driver known only from others' tables: 0.15
 -- while an open driver I heard myself is listed, and never counted against one.
 function W.Prominence(d)
@@ -575,11 +724,11 @@ function W.Prominence(d)
 	if founder and not d.told then return 1, true end
 	if d.state ~= "open" and not founder then return 0.15, false end
 	local n, cheaper, toldN, toldCheaper = 0, 0, 0, 0
-	local price = d.price or 0
+	local price = orderPrice(d)
 	local anyHidden = maybeHidden()
 	for key, o in pairs(W.drivers) do
 		if o.state == "open" and not (anyHidden and W.IsHidden(key)) then
-			local less = (o.price or 0) < price and 1 or 0
+			local less = orderPrice(o) < price and 1 or 0
 			if o.told then toldN, toldCheaper = toldN + 1, toldCheaper + less
 			else n, cheaper = n + 1, cheaper + less end
 		end
@@ -1080,13 +1229,37 @@ local function holdBeacon(delay, sig)
 	end)
 end
 
+-- (2.9.7) Whether a driver's row tells of a ride on the way: riders ahead (field 28, sent while open and taking the next
+-- rider) beyond those who only wait in the queue (field 13). It is that driver's DR.Busy, as the others can read it.
+function Mod.Riding(d)
+	return d.state == "open" and (tonumber(d.ahead) or 0) > (tonumber(d.queue) or 0)
+end
+
+-- (2.9.7) What the others last heard of us (state, dest, ver, queue, ahead), read from our own D as it came back on the channel
+-- (Net.Inbox), so it changes when their rows do; nil while no beacon of ours is out, or once a row they heard then is too old.
+local said
+function Mod.OwnEcho(f)
+	said = { at = now() }
+	readPlace(said, f)
+	readStand(said, f)
+end
+function Mod.LastSaid()
+	return beacon.online and said and now() - said.at <= NETK.DRIVER_TTL_WHISPER and said or nil
+end
+
+-- (2.9.7) Whether a driver's row is alive on the channel, where all of us hear the same words at the same moment, their driver
+-- too. One that only whispers keep (the channel's owner muted them, say) can be minutes old.
+function Mod.OnChannel(d)
+	return (d.via ~= "WHISPER" and not d.viaComm) or (d.chanAt ~= nil and now() - d.chanAt <= NETK.DRIVER_TTL_WHISPER)
+end
+
 -- Sends our beacon (D) now, or once 5 s have passed since the last; or X once if we have
 -- just stopped driving. Returns whether a D was sent or is on its way.
 function W.SendBeacon()
 	local b = beaconFor(nil)
 	if not b then
 		if beacon.online then
-			beacon.online, beacon.sig = false, nil
+			beacon.online, beacon.sig, said = false, nil, nil
 			W.SendChannel("X")
 		end
 		-- (2.6.5, faction first: her X on WuberNet too, where the bridge spoke for 2.6.4 riders)

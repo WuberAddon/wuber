@@ -360,6 +360,51 @@ test("296 whose invite: a clicker who leads and invites by hand: the game's own 
 	T.clean(w)
 end)
 
+-- The driver is heard as paused, also when only the lead of the group went to somebody else of the crew, who may only click and is
+-- not named to the rider. The page calls nobody a stranger then; Wuber still answers no invite the driver did not name.
+test("296 whose invite: while the driver is heard as paused nobody is called a stranger, and Wuber still answers nothing", function()
+	for _, clicker in ipairs({ true, false }) do
+		local w, ana, r, bob, c = scene({ names = clicker and { ANA, BEA, DEE } or { ANA }, full = true })
+		local tag = clicker and "a clicker who leads now: " or "a friend, the driver on a break: "
+		local from = clicker and c[BEA] or bob
+		r.W.db.autoAccept = true
+		local told, real = {}, r.W.UI.Toast
+		r.W.UI.Toast = function(t, ...) told[#told + 1] = tostring(t) return real(t, ...) end
+		ok(r.W.RequestRide(key(ANA)), tag .. "setup: requested")
+		w:advance(8)
+		if clicker then
+			ana.env.C_PartyInfo.PromoteToLeader(BEA)
+			w:advance(4)
+			w:uninvite(from, "Gua Stone")
+		else
+			ana.W.Drive.SetPaused(true)
+			w:advance(4)
+		end
+		eq((r.W.HeardDriver(key(ANA)) or {}).state, "paused", tag .. "setup: how Ana is heard")
+		w:invite(from, FAY)
+		w:advance(6)
+		ok(not sees(r, "isn't your driver"), tag .. "the page says nothing against them")
+		ok(not table.concat(told, " | "):find("isn't your driver", 1, true), tag .. "nor does a message: " .. table.concat(told, " | "))
+		ok(not sees(r, "Accept invite"), tag .. "no Accept invite")
+		eq(r.W.AcceptInvite(), false, tag .. "not for a click either")
+		ok(r.popups.PARTY_INVITE and r.declinedGroup == nil and not together(r, from), tag .. "the box is Fay's to answer")
+		eq(r.W.ride.inviter, nil, tag .. "not the ride's invite")
+		if clicker then
+			r.popups.PARTY_INVITE = nil r.env.AcceptGroup()
+			w:advance(3)
+			ok(together(r, ana), tag .. "Fay accepts in the game's box and is with the crew")
+			eq(r.W.ride.state, "ingroup", tag .. "the ride goes on")
+			eq(r.W.RideTrader(r.W.ride, key(BEA)), false, tag .. "Bea only clicks")
+		else
+			ana.W.Drive.SetPaused(false)
+			w:advance(8)
+			ok(sees(r, "Bob isn't your driver"), tag .. "after Resume the page says whose it is")
+		end
+		r.W.UI.Toast = real
+		T.clean(w)
+	end
+end)
+
 test("296 whose invite: a runner who is no Warlock invites, and their Warlock summons", function()
 	local w, ana, r, _, c = scene({ names = { CAL, ANA }, captain = CAL })
 	local d = r.W.drivers[key(CAL)] and key(CAL) or key(ANA)

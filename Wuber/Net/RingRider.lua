@@ -1243,7 +1243,7 @@ local function whereAsk(t)
 	table.sort(list, function(a, b)
 		if a.shown ~= b.shown then return a.shown end
 		if a.fav ~= b.fav then return a.fav end
-		local pa, pb = W.Num(a.d.price) or 0, W.Num(b.d.price) or 0
+		local pa, pb = W.OrderPrice(a.d), W.OrderPrice(b.d)
 		if pa ~= pb then return pa < pb end
 		return a.d.key < b.d.key
 	end)

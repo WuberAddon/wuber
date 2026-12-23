@@ -1,13 +1,15 @@
 -- Module: Drive.AutoReply
 -- Purpose: Auto-reply whisper for clear public summon requests (Wuber 2.4).
 -- API: W.Drive, DR.REPLY_EVERY, DR.REPLY_MAX, DR.REPLY_AGAIN, DR.PORTAL_REPLY_HOURLY, DR.ReplyText, DR.DealText,
---   DR.ReplyPlace, DR.PortalAsk, DR.PortalSeller, DR.CanReply, DR.ReplyTurn, DR.TryReply, DR.LastReply, DR.ReplyHeard,
+--   DR.ReplyPlace, DR.PortalAsk, DR.PortalSeller, DR.CanReply, DR.ReplyTurn, DR.NoteAsk (2.9.7), DR.TryReply, DR.LastReply, DR.ReplyHeard,
 --   DR.ReplyAsked, DR.CanManualReply, DR.ManualReply, DR.ReplyTurnAmong (2.9.6, for tests)
+-- Saved: WuberDB.drive.replied (whom this window whispered, by the hour), .replyTurns (2.9.7: whose askers are whose)
 -- Internals: NeedsMageSupplies, supplyWords, NOT_SUPPLY
 -- Uses: Drive.Places, Drive.Careful (nothing bound at load: DR.AskedPlaces, DR.PlaceEntry, DR.Norm, DR.DestIn,
 --   DR.MultiStation and DR.Careful are called at run time; the list keeps this file after them in the TOC)
 -- Later: Drive.Core and Drive.Team (DR.char, DR.units, DR.KeyHasApp, DR.UnitClassKey, DR.Send at run time), Drive.Queue (DR.Busy, DR.NeverRider, DR.ServedPlaces, DR.AskedFor, DR.CanInvite, DR.Travelling, DR.Classify,
---   DR.Count, DR.FreeSeats, DR.customers, DR.units, DR.leftEarly, DR.LEFT_EARLY_KEEP at run time), Drive.Service (DR.Selling at run time), Drive.Book (DR.ServeHold at run time)
+--   DR.Count, DR.FreeSeats, DR.customers, DR.units, DR.leftEarly, DR.LEFT_EARLY_KEEP at run time), Drive.Service (DR.Selling at run time), Drive.Book (DR.ServeHold at run time),
+--   Net.Beacons (Mod.Riding, Mod.LastSaid, Mod.OnChannel at run time)
 -- Events: (none)
 -- Standalone: no
 -- Test: tests/v24/autoreply_test.lua
@@ -683,13 +685,30 @@ end
 -- beacons it already has (no new message): among the open Wuber drivers for this place on 2.4.0 or newer (older
 -- ones have no auto-reply and would never answer), the lowest number made from the asker's and the driver's keys
 -- has the turn, so askers are spread over the drivers. A driver of the other faction is never in W.drivers. If
--- the driver whose turn it is cannot answer (busy, in combat, switched off), nobody whispers and the asker is a
--- lead for everyone, as before 2.4: when in doubt, no whisper.
+-- the driver whose turn it is cannot answer (in combat, switched off, a limit used up), nobody whispers and the asker is a
+-- lead for everyone, as before 2.4: when in doubt, no whisper. (2.9.7) Only a ride on the way is no doubt: see "the second
+-- in line" below.
 -- (2.9.6) W.EvenNumber makes that number: it spreads the turns evenly over names that look alike too, which the sum used up
 -- to 2.9.5 does not. Both versions are about for a while, so exactly one still has to answer: if the old sum's lowest is a
 -- window older than 2.9.6, that window answers, as it believes too (unless its name is next door to mine and only that puts
 -- it before me: then I answer as well). Else no old window answers, and the windows from 2.9.6 on settle it among themselves.
 local EVEN_VER = "2.9.6"
+-- (2.9.7) THE SECOND IN LINE. A driver who takes the next rider while one is on the way says "open" all through a ride, so
+-- turns fall to them, but no whisper ever goes out during one (canReply). Their beacon tells it (Net.Beacons, Mod.Riding), so
+-- the driver with the next lowest number, among those whose beacon tells of no ride, answers in their place. The limits of
+-- that one are all as ever, and an asker who asks again within the hour still hears from ONE driver:
+--  * Only a driver on 2.9.7 or newer is stood in for. An older one answers again as soon as the ride is over, before the
+--    others read it. A newer one waits until their own beacon (as it came back: Mod.LastSaid) tells of no ride.
+--  * Only a driver on 2.9.7 or newer with a beacon of their own stands in: the others would not count on anybody else. Each
+--    window reads itself as the others do, version and all, so everybody comes to the same name.
+--  * Whoever hears an ask remembers it for the hour (DR.db.replyTurns), the driver whose turn it is too. First asked with no
+--    ride on the way: they may have whispered that asker, so nobody stands in, and they answer when asked after the ride.
+--    First asked during a ride: the asker stays with whoever stood in, who answers when asked again if a limit was in the way.
+--  * Only rows alive on the channel count, where all of us hear the same words at the same moment (Mod.OnChannel).
+-- Nobody hears another driver's whisper, so ONE holds while the same drivers are there. An asker can hear from two, in any
+-- version, when they ask again after the drivers changed: the first one closed, is off the list or says busy, or somebody
+-- opened. From 2.9.7 on also when the one who stands in did not hear the first ask (they opened after it, or were away).
+local SECOND_VER = "2.9.7"
 local function oldTurnScore(askerKey, driverKey)
 	local s = askerKey .. "|" .. driverKey
 	local h = 7
@@ -714,7 +733,7 @@ local function lowest(keys, score)
 	return best
 end
 
--- Whether it is my turn: older = the other keys before 2.9.6, newer = from it on (mine is added).
+-- Whether it is my turn, and whose it is: older = the other keys before 2.9.6, newer = from it on (mine is added).
 local function myTurn(ask, myKey, older, newer)
 	newer[#newer + 1] = myKey
 	local all, isOld = {}, {}
@@ -723,14 +742,15 @@ local function myTurn(ask, myKey, older, newer)
 	local function old(k) return oldTurnScore(ask, k) end
 	local first = lowest(all, old)
 	if isOld[first] then
-		if not nextDoor(first, myKey) then return false end
+		if not nextDoor(first, myKey) then return false, first end
 		local rest = {}
 		for _, k in ipairs(all) do
 			if not (isOld[k] and nextDoor(k, myKey)) then rest[#rest + 1] = k end
 		end
-		return lowest(rest, old) == myKey
+		return lowest(rest, old) == myKey, first
 	end
-	return lowest(newer, function(k) return W.EvenNumber(ask .. "|" .. k) end) == myKey
+	first = lowest(newer, function(k) return W.EvenNumber(ask .. "|" .. k) end)
+	return first == myKey, first
 end
 DR.ReplyTurnAmong = myTurn -- (tests)
 
@@ -764,6 +784,51 @@ local function crewDrivers()
 	return out, isOld
 end
 
+-- (2.9.7) Whose an asker is: DR.db.replyTurns[asker] = when I last heard them ask the driver whose turn it was (me too), or,
+-- negative, when I first heard them ask somebody else who stood in for that driver. An hour long and at most DR.REPLY_MAX, as
+-- DR.db.replied, and saved like it, so a /reload whispers nobody a second time.
+local function turnsDB(create)
+	local db = type(DR.db) == "table" and DR.db or nil
+	if db and type(db.replyTurns) ~= "table" then db.replyTurns = create and {} or nil end
+	return db and db.replyTurns or nil
+end
+
+-- "first", "second" (somebody else stood in), or nil: not heard within the hour.
+local function askedBefore(ask)
+	local t = turnsDB(false)
+	local v = t and W.Num(t[ask])
+	if not v or not validRecent(math.abs(v), wallNow()) then return nil end
+	return v < 0 and "second" or "first"
+end
+
+local function noteTurn(ask, second)
+	local t = turnsDB(true)
+	if not t or askedBefore(ask) == "second" then return end
+	local now, n, oldK, oldAt = wallNow(), 0, nil, nil
+	for k, v in pairs(t) do
+		local at = math.abs(W.Num(v) or 0)
+		if not validRecent(at, now) then
+			t[k] = nil
+		else
+			n = n + 1
+			if not oldK or at < oldAt or (at == oldAt and k < oldK) then oldK, oldAt = k, at end
+		end
+	end
+	if n >= DR.REPLY_MAX and t[ask] == nil then t[oldK] = nil end
+	t[ask] = second and -now or now
+end
+
+-- Whom I stood in for, and when (this session): all the others leave them to me for the hour.
+local stoodIn = {}
+local function noteStoodIn(ask)
+	local now, n = wallNow(), 0
+	for k, at in pairs(stoodIn) do
+		if validRecent(at, now) then n = n + 1 else stoodIn[k] = nil end
+	end
+	if n < DR.REPLY_MAX then stoodIn[ask] = stoodIn[ask] or now end
+end
+
+-- Whether it is my turn to answer this asker; else false and why. Then whose turn it is, and whether they stand in.
 function DR.ReplyTurn(askerKey, place, isRelay)
 	local myKey = W.Str(W.myKey)
 	if not myKey or myKey == "" then
@@ -780,7 +845,10 @@ function DR.ReplyTurn(askerKey, place, isRelay)
 	for k, d in pairs(W.hiddenDrivers or {}) do drivers[k] = d end
 	for k, d in pairs(W.drivers) do drivers[k] = d end
 	local ask = W.Str(askerKey) or ""
+	if stoodIn[ask] and validRecent(stoodIn[ask], wallNow()) then return true end
 	local older, newer, taken = {}, {}, {}
+	local BeaconsMod = W.Mod("Net.Beacons")
+	local riding, free = {}, {} -- (2.9.7: the second in line)
 	local function add(dk, old)
 		if taken[dk] then return end
 		taken[dk] = true
@@ -794,19 +862,43 @@ function DR.ReplyTurn(askerKey, place, isRelay)
 			local cmp = W.CompareVersions and W.CompareVersions(d.ver, "2.4.0")
 			if dest and dest ~= "" and sameKnown(dest, targetPlace) and (cmp == 0 or cmp == 1) then
 				add(dk, not W.VerAtLeast(d.ver, EVEN_VER))
+				if W.VerAtLeast(d.ver, SECOND_VER) and BeaconsMod.OnChannel(d) then
+					if BeaconsMod.Riding(d) then riding[dk] = true else free[#free + 1] = dk end
+				end
 			end
 		end
 	end
 	-- (#72, multibox) the player's own crew windows in my group are drivers too, whether or not their beacons reached me
 	-- (a crew's windows follow the captain's one beacon): the same turn for all of them, so exactly one answers
+	local crew, isOld, silent = {}, nil, {} -- (silent: crew windows with no beacon of their own)
 	if not isRelay then
-		local crew, isOld = crewDrivers()
-		for _, dk in ipairs(crew) do add(dk, isOld[dk]) end
+		crew, isOld = crewDrivers()
+		for _, dk in ipairs(crew) do
+			if not taken[dk] then silent[#silent + 1] = dk end
+			add(dk, isOld[dk])
+		end
 	end
-	if not myTurn(ask, myKey, older, newer) then
-		return false, "another driver's turn"
+	local mine, whose = myTurn(ask, myKey, older, newer)
+	local said = BeaconsMod.LastSaid()
+	if said and said.state == "open" and W.VerAtLeast(said.ver, SECOND_VER) and W.Str(said.dest) and sameKnown(said.dest, targetPlace) then
+		if BeaconsMod.Riding(said) then riding[myKey] = true else free[#free + 1] = myKey end
+	elseif not said then
+		silent[#silent + 1] = myKey
 	end
-	return true
+	-- (they ride with the crew's one beacon, the only one the others hear)
+	local crewRides = riding[myKey]
+	for _, dk in ipairs(crew) do crewRides = crewRides or riding[dk] end
+	for _, dk in ipairs(silent) do riding[dk] = crewRides end
+	local had = askedBefore(ask)
+	local second = riding[whose] and #free > 0 and had ~= "first"
+	if second then
+		whose = lowest(free, function(k) return W.EvenNumber(ask .. "|" .. k) end)
+		mine = whose == myKey
+	end
+	if not mine or had == "second" then
+		return false, "another driver's turn", not mine and whose or nil, second
+	end
+	return true, nil, whose, second
 end
 
 local function deliverReply(key, clean, target, place, line, isPortal)
@@ -832,6 +924,23 @@ local function deliverReply(key, clean, target, place, line, isPortal)
 	tellCrew(key)
 	lastReply = { to = clean, place = place, at = now }
 	return true
+end
+
+-- (2.9.7) Whose turn this asker is, remembered for the hour (before anything else is asked: a driver on a ride remembers it too).
+-- Returns their key (nil: no name to whisper), the whisper's target, the clean name, whether it is mine, else why not.
+local function hearAsk(sender, place, isRelay)
+	local target, clean = replyTarget(sender)
+	local key = target and W.Key(clean) or nil
+	if not key then return nil end
+	local turn, turnWhy, whose, second = DR.ReplyTurn(key, place, isRelay)
+	if turn and second then noteStoodIn(key) elseif whose then noteTurn(key, second) end
+	return key, target, clean, turn, turnWhy
+end
+
+-- (2.9.7) A clear ask I leave alone myself (its price is too low for me, Drive.Queue): another driver may whisper them.
+function DR.NoteAsk(sender, text)
+	local place = DR.ReplyPlace(text) or DR.PortalAsk(text)
+	if place then hearAsk(sender, place) end
 end
 
 -- dealPrice (accept lower price): the asker's own price the driver accepts; the whisper names it (DR.DealText).
@@ -868,19 +977,14 @@ local function tryReply(sender, text, verdict, justRequested, relayPlace, dealPr
 	if not place then
 		return false, why
 	end
+	local key, target, clean, turn, turnWhy = hearAsk(sender, place, isPortal and isRelay)
 	local can, canWhy = DR.CanReply(sender, isPortal, justRequested)
 	if not can then
 		return false, canWhy
 	end
-	local target, clean = replyTarget(sender)
-	if not target then
-		return false, "not a full name"
-	end
-	local key = W.Key(clean)
 	if not key then
 		return false, "not a full name"
 	end
-	local turn, turnWhy = DR.ReplyTurn(key, place, isPortal and isRelay)
 	if not turn then
 		return false, turnWhy
 	end

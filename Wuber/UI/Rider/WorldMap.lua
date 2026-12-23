@@ -1022,7 +1022,7 @@ local function drawDrivers(wm)
 	end
 	table.sort(ranked, function(a, b)
 		if a.glow ~= b.glow then return a.glow > b.glow end
-		return (a.best.price or 0) < (b.best.price or 0)
+		return W.OrderPrice(a.best) < W.OrderPrice(b.best)
 	end)
 	for rank, g in ipairs(ranked) do g.rank = rank end
 	local fr = wm.route

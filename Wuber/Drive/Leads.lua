@@ -400,7 +400,7 @@ end
 function DR.LeadLife(c)
 	if type(c) == "table" then
 		if c.busy then return c.busyLife or DR.LEAD_TTL_BUSY end
-		if c.source == "whisper" then return DR.LEAD_TTL_WHISPER end
+		if c.source == "whisper" or c.source == "relay" and c.relayFrom == "whisper" then return DR.LEAD_TTL_WHISPER end
 	end
 	return DR.LEAD_TTL or 60
 end
