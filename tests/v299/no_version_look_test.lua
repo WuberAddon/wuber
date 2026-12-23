@@ -199,12 +199,13 @@ local WAYS = { { "WHISPER", "WHISPER" }, { "CHANNEL", "CHANNEL" }, { "WHISPER", 
 -- (no place on the map, no order number, not for the starter list, a summoner named)
 local BARE = { [2] = "", [3] = "", [4] = "", [14] = "", [16] = "0", [17] = "Cal Brown" }
 
-for _, o in ipairs({ { name = "with an order number", o = {} }, { name = "without one", f = BARE, o = { plain = true } } }) do
+-- (without a number the same words may be one message heard twice: they are two when a minute lies between)
+for _, o in ipairs({ { name = "with an order number", o = {} }, { name = "without one", f = BARE, o = { plain = true }, wait = 65 } }) do
 	test("299 no version look: a driver who names no version, " .. o.name .. ": listed after one message, left out from the second", function()
 		for _, ways in ipairs(WAYS) do
 			local w, r = world()
 			local what = table.concat(ways, " then ")
-			say(w, r, ANA, text(o.f, o.o), ways[1])
+			say(w, r, ANA, text(o.f, o.o), ways[1], o.wait)
 			listed(r, ANA, what .. ", one")
 			say(w, r, ANA, text(o.f, o.o), ways[2], 1)
 			gone(r, ANA, what .. ", two")
@@ -231,6 +232,21 @@ for _, o in ipairs({ { name = "with an order number", o = {} }, { name = "withou
 		end
 	end)
 end
+
+test("299 no version look: without a number the same words within a minute are one message, other words 20 seconds on are two", function()
+	local w, r = world()
+	for _, way in ipairs(WAYS) do
+		say(w, r, ANA, text(BARE, { plain = true }), way[1], 25)
+		say(w, r, ANA, text(BARE, { plain = true }), way[2], 25)
+		listed(r, ANA, "the same words, " .. table.concat(way, " then "))
+		local moved = { [9] = "19" }
+		for k, v in pairs(BARE) do moved[k] = v end
+		say(w, r, ANA, text(moved, { plain = true }), way[1], 1)
+		gone(r, ANA, "other words")
+		say(w, r, ANA, text({ [11] = "2.9.8" }), way[1], 1)
+	end
+	T.clean(w)
+end)
 
 test("299 no version look: a version that says something, whatever it is, is no missing one: listed", function()
 	-- ("lab": the practice drivers of the test addon; "2.9.": one shortened to four letters)
