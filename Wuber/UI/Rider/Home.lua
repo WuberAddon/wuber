@@ -1363,10 +1363,7 @@ local function buildHome(body)
 	function runUpdate()
 		Mod.SyncSheet(s)
 		local all = UI.Drivers()
-		local list = {}
-		for _, d in ipairs(all) do
-			if matches(d, ui.filter) then list[#list + 1] = d end
-		end
+		local list, byName = CardsMod.found(all, ui.filter)
 		if s.map:IsVisible() then updateMap(s.map, all) end
 		-- unfolded: the world view rings the place searched
 		if s.wide then
@@ -1401,7 +1398,7 @@ local function buildHome(body)
 		setShown(s.back, showBack)
 		s.hintOn = (not hasOM) and ui.openMapHintOn == true and not (W.db and W.db.openMapHint) -- (design 2) the last row of the list: UI.LayoutCards shows it
 		local f = ui.filter
-		s.header:SetText(f and f.place and W.Lf("Drivers to %s", W.PlaceLabel(f.place)) or (f and W.L["Matching drivers"] or W.L["Drivers online"]))
+		s.header:SetText(f and f.place and not byName and W.Lf("Drivers to %s", W.PlaceLabel(f.place)) or (f and W.L["Matching drivers"] or W.L["Drivers online"]))
 		-- the list bar: Open now leaves out the drivers who cannot take the rider now, the chosen order sorts the rest
 		local hiddenN = 0
 		if type(ListBarMod.Apply) == "function" then list, hiddenN = ListBarMod.Apply(list) end
