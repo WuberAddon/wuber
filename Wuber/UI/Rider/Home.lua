@@ -956,13 +956,17 @@ local function whereMaxCopper()
 end
 local function isOpenBookable(d) return type(d) == "table" and d.state == "open" and (not W.myKey or d.key ~= W.myKey) and not (type(W.IsHidden) == "function" and call(W.IsHidden, d.key)) end
 -- (2.9.6) What a tile says after "from": the lowest fare among the drivers the button would ask there (W.Booking.Plan), so the
--- words and the click agree; without a plan the fare to name among the open ones (W.LowerFare).
+-- words and the click agree; without a plan the fare to name among the open ones (W.LowerFare). And the highest of them: the
+-- price the button would say there.
 local function fromPrice(place, open, maxC)
 	local plan = type(W.Booking) == "table" and type(W.Booking.Plan) == "function" and call(W.Booking.Plan, place, maxC) or nil
-	local best
-	for _, e in ipairs(plan and plan.drivers or {}) do if W.LowerFare(e.driver, best) then best = e.driver end end
+	local best, high
+	for _, e in ipairs(plan and plan.drivers or {}) do
+		if W.LowerFare(e.driver, best) then best = e.driver end
+		high = math.max(high or 0, N(e.price) or 0)
+	end
 	best = best or open
-	return N(best.price) or 0
+	return N(best.price) or 0, high or N(best.price) or 0
 end
 
 local function pickWhereTiles(all)
@@ -993,7 +997,9 @@ local function pickWhereTiles(all)
 		seen[#seen + 1] = place
 		local open = lowest[place]
 		if not open then for name, d in pairs(lowest) do if call(W.GoesTo, name, place) == true then open = d break end end end
-		picks[#picks + 1] = { place = place, minPrice = open and fromPrice(place, open, maxC) or nil, title = title }
+		local low, high
+		if open then low, high = fromPrice(place, open, maxC) end
+		picks[#picks + 1] = { place = place, minPrice = low, high = high, title = title }
 	end
 	if type(CardsMod.forYouVisible) == "function" then
 		for _, it in ipairs(CardsMod.forYouVisible()) do addPlace(it.place) end
@@ -1019,6 +1025,7 @@ local function buildWhere(s, sheet)
 	local grid = CreateFrame("Frame", nil, w)
 	grid:SetSize(INNER, 120); grid:SetPoint("TOPLEFT", w.count, "BOTTOMLEFT", 0, -6)
 	w.grid, w.tiles = grid, {}
+	w.said = {} -- (2.9.8) [place] = KitMod.ReadPrice: the price there while its tile shows
 	local tileW = math.floor((INNER - 8) / 2)
 	for i = 1, 4 do
 		local t = CreateFrame("Button", nil, grid)
@@ -1030,7 +1037,12 @@ local function buildWhere(s, sheet)
 		T.Press(t, { fill = t.bg })
 		safeScript(t, "OnClick", function(self)
 			if self.somewhere then ui.homeList = true; if type(UI.RefreshNow) == "function" then UI.RefreshNow() else UI.Refresh(true) end; if s.search and s.search.edit then s.search.edit:SetFocus() end
-			elseif self.place then ui.wherePlace = self.place; if ui.placePrice then ui.placePrice.Pick() end UI.Refresh(true) end -- (UI.Secure)
+			elseif self.place then
+				ui.wherePlace = self.place
+				local said = not self.grey and w.said[self.place]
+				if ui.placePrice then ui.placePrice.Pick(said and said.Read(self.place) or nil) end -- (UI.Secure)
+				UI.Refresh(true)
+			end
 		end)
 		w.tiles[i] = t
 	end
@@ -1076,6 +1088,8 @@ local function updateWhere(s, all)
 		local t, pk = w.tiles[i], picks[i]
 		if pk then
 			t.place, t.grey, t.selected = pk.place, pk.minPrice == nil, samePlace(pk.place, selected)
+			w.said[pk.place] = w.said[pk.place] or KitMod.ReadPrice(samePlace)
+			w.said[pk.place].Say(pk.place, pk.high)
 			t.title:SetText(pk.title or W.PlaceLabel(pk.place)); t.title:SetTextColor(T.RGB(t.grey and "muted" or "white"))
 			t.sub:SetText(t.grey and W.L["no driver yet"] or W.Lf("from %s", money(pk.minPrice)))
 			t.sub:SetTextColor(T.RGB("muted")); t.edge:SetColor(t.selected and "accent" or "line"); t.bg:SetColor(t.selected and "hover" or "card"); setShown(t, true)

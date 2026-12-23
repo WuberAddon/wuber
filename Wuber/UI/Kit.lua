@@ -902,21 +902,22 @@ end
 -- at once, and so does the first price of a page or a choice the player has just opened. ReadPrice(same) is one button's
 -- memory (same(a, b): do two names mean one place or Mage; default: equal):
 --   Say(what, copper)   the button is drawn with this price for this place or Mage; copper nil: it says no price now
---   Pick()              the player opened the page or picked another choice: that one's price counts at once. The one the
---                       button already had keeps its memory, and a rise still too new starts to count from now.
+--   Pick(most)          the player opened the page or picked another choice: that one's price counts at once. The one the
+--                       button already had keeps its memory, and a rise still too new starts to count from now. most: what the
+--                       player has read of it where it was picked (a tile); a price above that is one that has only just risen.
 --   Read(what)          the most a click agrees to; nil: this one was never drawn with a price
 --   Forget()            the player has just been told that the price is another one: the next one drawn counts at once
 -- Opening the window is a Pick. What was not drawn for READ_KEEP is forgotten.
 local READ_TIME, READ_KEEP = 2, 300
 function Mod.ReadPrice(same)
-	local P, r, picked, opens = {}, nil, true, ui.opens -- r = { what, copper, high, since, at }: high since `since` waits to count
+	local P, r, picked, opens, upTo = {}, nil, true, ui.opens, nil -- upTo: Pick's most; r = { what, copper, high, since, at }: high since `since` waits to count
 	local function settle(t)
 		if r and r.since and t - r.since >= READ_TIME then r.copper, r.since = r.high, nil end
 	end
 	local function known(what) return r ~= nil and what ~= nil and (r.what == what or (same ~= nil and same(r.what, what) == true)) end
-	function P.Pick()
+	function P.Pick(most)
 		settle(now())
-		picked = true
+		picked, upTo = true, N(most)
 		if r then r.since = nil end
 	end
 	function P.Say(what, copper)
@@ -929,7 +930,11 @@ function Mod.ReadPrice(same)
 		end
 		if r and t - r.at > READ_KEEP then r = nil end
 		if not r or (picked and not known(what)) then
-			r = { what = what, copper = copper }
+			if picked and upTo and copper > upTo then
+				r = { what = what, copper = upTo, high = copper, since = t }
+			else
+				r = { what = what, copper = copper }
+			end
 		elseif not known(what) then -- (the button went on to another one by itself: nothing of it has been read)
 			r = { what = what, copper = -1, high = copper, since = t }
 		else
@@ -942,14 +947,14 @@ function Mod.ReadPrice(same)
 				r.high = copper
 			end
 		end
-		r.at, picked = t, false
+		r.at, picked, upTo = t, false, nil
 	end
 	function P.Read(what)
 		if not known(what) then return nil end
 		settle(now())
 		return r.copper
 	end
-	function P.Forget() r, picked = nil, true end
+	function P.Forget() r, picked, upTo = nil, true, nil end
 	return P
 end
 
