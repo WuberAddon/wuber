@@ -60,7 +60,9 @@ local Worn = {
 -- worked out while something moves.
 local Tint = {
 	gold = { 0.976, 0.773, 0.243 }, warm = { 1, 0.847, 0.4 }, amber = { 0.976, 0.635, 0.243 }, -- (Classic's, until the login)
-	violet = { 0.663, 0.455, 0.961 }, pale = { 0.778, 0.640, 0.974 }, -- (pale: violet for words and for SUPERNOVA)
+	word = { 0.778, 0.640, 0.974 }, -- (the theme's violet, paler: the driver line in the game's tooltip)
+	-- Wuber's own violet, the same in every theme: portal and beam, and SUPERNOVA (nova). In an orange theme they would read as paid gold.
+	violet = { 0.663, 0.455, 0.961 }, nova = { 0.784, 0.635, 1 },
 	black = { 0, 0, 0 },
 }
 P.TINT = Tint
@@ -710,7 +712,7 @@ local function lineFor(key)
 	local topId, _, topTitle = topRankFor(key)
 	local icon = topId and topTitleIcon(topId) or badgeIcon(W.Str(d.badge), key)
 	if topTitle then text = W.L[topTitle] .. " · " .. text end
-	local r, g, b = W.Theme.RGB(topId and Tint.gold or Tint.pale)
+	local r, g, b = W.Theme.RGB(topId and Tint.gold or Tint.word)
 	return icon .. text, r, g, b
 end
 P.TooltipLine = lineFor
@@ -1582,7 +1584,7 @@ local GL = {
 	IN_SECS = 0.25, IN_FIRST = 0.7, IN_AFTER = 0.8, IN_STEP = 0.1, BURST_DONE = 1.3, CALM = 0.6,
 	GLINT_MIN = 6, GLINT_MAX = 10,
 	-- (the theme's: Tint. White and white-hot are the heat of the light, the same in every theme)
-	GOLD = Tint.gold, WARM = Tint.warm, AMBER = Tint.amber, VIOLET = Tint.pale, HOT = { 1, 0.984, 0.902 }, WHITE = { 1, 1, 1 },
+	GOLD = Tint.gold, WARM = Tint.warm, AMBER = Tint.amber, VIOLET = Tint.nova, HOT = { 1, 0.984, 0.902 }, WHITE = { 1, 1, 1 },
 	-- the painted sheets (W.GLOW.ART .. file): columns, rows, frames, frames a second, the frame a still shows (Reduce
 	-- motion and effects Light/Off: Google's still frames). The v4 sheets are white (tinted in code); the stars keep
 	-- their painted colours.
@@ -3161,8 +3163,8 @@ function Tint.paint()
 	local T = W.Theme
 	for name, from in pairs({ gold = "primary.fill", warm = "primary.hover" }) do P.Shine(T.Look(from), Tint[name]) end
 	P.Shine("amber", Tint.amber)
-	P.Shine("accent", Tint.violet)
-	for i = 1, 3 do Tint.pale[i] = Tint.violet[i] + (1 - Tint.violet[i]) * 0.34 end
+	P.Shine("accent", Tint.word)
+	for i = 1, 3 do Tint.word[i] = Tint.word[i] + (1 - Tint.word[i]) * 0.34 end
 	for _, list in ipairs({ byUnit, free.toprank }) do
 		for _, h in pairs(list) do if h.Paint then h:Paint() end end
 	end

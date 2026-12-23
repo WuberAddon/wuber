@@ -58,16 +58,17 @@ test("over heads: the light has the theme's colours, and is light in every theme
 	eq(numbers(Tint.violet), numbers(W.FX.AD_VIOLET), "and the violet")
 	for _, id in ipairs(Wear.themes(W)) do
 		Th.SetTheme(id)
-		for _, name in ipairs({ "gold", "warm", "amber", "violet", "pale" }) do
+		for _, name in ipairs({ "gold", "warm", "amber", "violet", "nova", "word" }) do
 			local r = Th.Contrast(Tint[name], black)
 			ok(r >= 4.5, ("%s, %s: %.2f to 1 on black"):format(id, name, r))
 		end
-		if not Th.IsLight() then eq(numbers(Tint.violet), numbers(Th.Contrast(Th.C.accent, black) >= 4.5 and Th.C.accent or Tint.violet), id .. ": a violet that is light already stays as it is") end
-		before[numbers(Tint.violet)] = true
+		-- (the maintainer, 23 December: the portal, the beam and SUPERNOVA are Wuber's violet in every theme)
+		eq(numbers(Tint.violet) .. " | " .. numbers(Tint.nova), "0.663 0.455 0.961 | 0.784 0.635 1.000", id .. ": Wuber's own violet")
+		before[numbers(Tint.word)] = true
 	end
 	local n = 0
 	for _ in pairs(before) do n = n + 1 end
-	ok(n >= 8, "the themes differ over heads: " .. n .. " violets")
+	ok(n >= 8, "the themes differ over heads: " .. n .. " colours of the driver line")
 	Th.SetTheme("classic")
 	ok(Th.Contrast(Th.THEMES.daylight.c.amber, black) < 4.5, "control: Daylight's amber as it is would be too dark")
 	T.clean(w)
@@ -96,20 +97,23 @@ test("over heads: another theme repaints what is there now: name, stars' halo, s
 		Th.SetTheme(id)
 		eq(of(glow.halo), numbers(Tint.amber), id .. ": BLAZING's halo in the theme's amber")
 		eq(of(shades.sparkle), numbers(Tint.gold), id .. ": the shades' sparkle in its gold")
-		eq(of(portal.book.tex), numbers(Tint.violet), id .. ": the portal in its violet")
+		eq(of(portal.book.tex), numbers(Tint.violet), id .. ": the portal in Wuber's violet")
 		eq(of(emblem.halo), numbers(P.Shine(Th.PIONEER.rider.colour)), id .. ": the emblem's glow in the badge's colour")
 		eq(numbers({ name.name:GetTextColor() }), numbers(Th.Look("island.tag")), id .. ": the name in the look's gold")
 		local _, r, g, b = P.TooltipLine(W.Key("Glow"))
-		eq(numbers({ r, g, b }), numbers(Tint.pale), id .. ": the line in the game's tooltip")
+		eq(numbers({ r, g, b }), numbers(Tint.word), id .. ": the line in the game's tooltip")
 		ok(Th.Contrast({ r, g, b }, { 0.06, 0.06, 0.12 }) >= 4.5, id .. ": which reads on the game's dark tooltip")
 		shown = shown + 1
 	end
 	eq(shown, 4, "control: every theme was looked at")
 	Th.SetTheme("classic")
 	ok(P.BeamOn(W.Key("Glow"), nil, false), "control: a beam starts")
-	local beam = P.Beam()
+	eq(of((P.Beam()).art), numbers(W.FX.AD_VIOLET), "in Wuber's violet")
 	Th.SetTheme("fel")
-	eq(of(beam.art), numbers(Tint.violet), "a beam in the air changes too")
+	eq(of((P.Beam()).art), numbers(W.FX.AD_VIOLET), "and it stays so in another theme")
+	ok(P.BeamOn(W.Key("Glow"), nil, true), "control: a golden one")
+	Th.SetTheme("daylight")
+	eq(of((P.Beam()).art), numbers(Tint.gold), "a paid one takes the theme's gold, in the air too")
 	eq(GL.GOLD, Tint.gold, "the glow has no gold of its own")
 	T.clean(w)
 end)
