@@ -225,8 +225,10 @@ end
 -- Where they play is what is known of it, as field 32 writes it: "B6939", realm type and server, or the type alone, "B".
 -- A name is there once on a server, but servers of one realm type share the channels, and the game names no server with a
 -- sender. So whatever the D says of where it is from has to fit: a server (field 32) the very same one, a realm type (field 29)
--- the same, and a realm's name (field 15) fits none. Then it is another player of that name, and listed. A D that says nothing
--- of it counts as theirs: another player of the same name, side and realm type who says nothing is left out with them.
+-- the same, and a realm's name (field 15) fits none. Then it is another player of that name, and listed. Where a server is known
+-- the D has to name it: many copies name none (all from before 2.9.0, later ones while their realm type isn't known). Where
+-- only the type is known, a D that says nothing counts as theirs: another player of the same name and side who says nothing is
+-- left out with them.
 Mod.NOT_OFFERED = {
 	["84c0a208753efb8999c94faa7c264b39"] = "B6938",
 	["0fdeb791e3e9419bf9df3f8b8d7aa5a4"] = "B6938",
@@ -253,6 +255,7 @@ local function onList(key, f)
 	end
 	local where = list[hashes[form]]
 	if type(where) ~= "string" or not where:find("^%u%d*$") then return false end
+	if #where > 1 and server ~= where then return false end -- (it names no server: perhaps another player of the name)
 	return (server == "" or server == where) and (kind == "" or kind == where:sub(1, 1))
 end
 

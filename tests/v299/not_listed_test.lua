@@ -133,15 +133,17 @@ test("299 fixed list: every form: what the D says of its server, else the rider'
 		-- rider's server, realm type, what is known of the character, the D's server, its realm type, left out
 		{ 6946, nil, "B6112", "B6112", "B", true }, -- the D names the very server: for a rider anywhere
 		{ nil, nil, "B6112", "B6112", "B", true },
-		{ 6112, nil, "B6112", "", "", true }, -- it names nothing: the rider's own world counts
-		{ 6113, nil, "B6112", "", "B", true },
-		{ 6946, "EU-PvP", "B6112", "", "", true },
+		{ 6112, nil, "B6112", "", "", false }, -- the server is known and the D names none: perhaps another player of the name
+		{ 6113, nil, "B6112", "", "B", false },
+		{ 6946, "EU-PvP", "B6112", "", "", false },
+		{ 6112, nil, "B", "", "", true }, -- only the type is known and the D names nothing: the rider's own world counts
+		{ 6946, "EU-PvP", "B", "", "", true },
 		{ nil, "EU-PvP", "B", "", "", true },
 		{ 6113, nil, "B", "", "", true },
 		{ nil, "EU-PvP", "B", "", "B", true },
-		{ 6946, nil, "B6112", "", "", false }, -- a server that is not on the list, its type not known
-		{ nil, nil, "B6112", "", "", false },
-		{ 6112, "EU-PvE", "B6112", "", "", false }, -- (another world)
+		{ 6946, nil, "B", "", "", false }, -- a server that is not on the list, its type not known
+		{ nil, nil, "B", "", "", false },
+		{ 6112, "EU-PvE", "B", "", "", false }, -- (another world)
 		{ nil, "US-PvP", "B", "", "", false },
 	}) do
 		local w, r = rider(c[1], c[2], nil, c[3])
@@ -180,7 +182,7 @@ test("299 fixed list guard: whatever the D says of where it is from has to fit, 
 end)
 
 test("299 fixed list guard: a realm type the player picked and others contradict is not the rider's world", function()
-	local w, r = rider(6946, "EU-PvP")
+	local w, r = rider(6946, "EU-PvP", nil, "B")
 	hear(w, r, ANA, { server = "" })
 	eq(listed(r, ANA), false, "setup: picked")
 	r.W.RulesetDoubt = function() return "EU-PvE" end
