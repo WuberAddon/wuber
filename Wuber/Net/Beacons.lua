@@ -1268,15 +1268,15 @@ end
 
 -- (2.9.9) Whether a driver has a ride on the way, as their D told it on the name I speak on now: there all of us, their driver
 -- too, hear the same words at the same moment. nil: not heard there lately, or they speak on another name by now. What only a
--- whisper told can be minutes old, and the others need not know it.
+-- whisper told can be minutes old, and the others need not know it: it counts only while I am new here and they have not spoken
+-- since (what they told before I came is what the others go by).
 function Mod.RidesHere(d)
-	if not d.chanOn then
-		if d.via == "WHISPER" or d.viaComm then return nil end
-		return Mod.Riding(d)
-	end
-	local e, mine = d.chanOn[W.CHANNEL:lower()], Mod.SpeakOn()
-	if not e or now() - e.at > NETK.DRIVER_TTL_WHISPER or (mine and d.speaksOn ~= nil and d.speaksOn ~= mine) then return nil end
-	return e.rides
+	local mine, e = Mod.SpeakOn(), d.chanOn and d.chanOn[W.CHANNEL:lower()]
+	if not d.chanOn and d.via ~= "WHISPER" and not d.viaComm then return Mod.Riding(d) end
+	if mine and d.speaksOn ~= nil and d.speaksOn ~= mine then return nil end
+	if e and now() - e.at <= NETK.DRIVER_TTL_WHISPER then return e.rides end
+	if mine and d.speaksOn == mine and Mod.HereFor() < NETK.SPEAKS_AGAIN then return Mod.Riding(d) end
+	return nil
 end
 
 -- (2.9.9) Of a driver I do not hear on my name (RidesHere is nil): whether a ride of theirs may have been told on another one,
@@ -1310,8 +1310,8 @@ function Mod.MayBeHere(d)
 end
 
 -- (2.9.9) Whether the others who speak on my name count on me: my own D comes back there, and has for NETK.STAND_AFTER s (by
--- then I know who else is open, who told it before I came).
-NETK.STAND_AFTER = 30
+-- then I know who else is open, who told it before I came: they answered my question).
+NETK.STAND_AFTER = 15
 function Mod.HeardHere()
 	if Mod.HereFor() < NETK.STAND_AFTER then return false end
 	return Mod.SpeakOn() == nil or W.Mod("Net.ChannelSlots").place() ~= nil
