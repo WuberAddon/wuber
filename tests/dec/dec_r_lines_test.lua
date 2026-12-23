@@ -574,7 +574,7 @@ end)
 test("dec r: You're next: a rider with the app gets none (their own screen shows their place)", function()
 	local w, a, DR = lineScene({ "next" })
 	-- the app's own request line, whispered: a rider whose app could not send its request
-	local eve = queues(w, a, DR, "Eve Hall", "WTB summon to Undercity for 50s")
+	local eve = queues(w, a, DR, "Eve Hall", "WTB summon to Undercity for 1g")
 	ok(DR.WuberLine(eve.msg), "(the app's own request line)")
 	w:advance(30)
 	eq(#autos(w), 0, "nothing to a rider with the app")

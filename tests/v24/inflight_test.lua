@@ -119,9 +119,13 @@ test("v24 inflight: card shows once with >90 s left and an open driver, showing 
 	eq(Mod.Driver(), "mia runner", "Mod.Driver returns the offered driver key")
 	eq(Mod.Why(), nil, "Why is nil while the card shows")
 	eq(c:GetFrameStrata(), "HIGH", "card strata is HIGH")
-	ok(#r:findText("About %d+ min left%. A summon takes about %d+ sec%.") > 0, "line 1 shown with real numbers")
-	ok(#r:findText("The summon is at Tarren Mill: check your world map to see it.", false, true) > 0, "line 2 exact text shown")
-	ok(#r:findText("Book · 50s", false, true) > 0, "Book button with price shown")
+	eq(c.text:GetText(), "Summon 30 sec", "the large line: how long the summon takes")
+	ok(c.line:GetText():find("^About %d+ min left$"), "and under it how long the flight still is: " .. c.line:GetText())
+	ok(c.sub:GetText():find("Tarren Mill", 1, true), "where to: " .. c.sub:GetText())
+	eq(c.fare:GetText(), "50s", "the price")
+	eq(c.book.label:GetText(), "Book", "the gold button")
+	local tip = c.wuberTip.text
+	eq(type(tip) == "function" and tip() or tip, "The summon is at Tarren Mill: check your world map to see it.", "the hover of the card")
 	ok(#r:findText("Don't show", false, true) > 0, "Don't show button shown")
 	eq(Mod.Check(), false, "Check returns false while already shown")
 
@@ -284,7 +288,7 @@ test("v24 inflight: Book opens Wuber on that driver, hides card, and requests no
 	w:advance(3)
 	ok(Mod.Card() and H.visible(Mod.Card()), "card visible")
 
-	r:clickText("Book · 50s")
+	r:clickOn(Mod.Card().book)
 	w:advance(0.5)
 
 	ok(not H.visible(Mod.Card()), "card hidden after Book")
@@ -333,7 +337,7 @@ test("v24 inflight: the card never overlaps Wuber's own window", function()
 
 	local c = Mod.Card()
 	ok(c and H.visible(c), "card is visible while WuberFrame is open")
-	ok(#r:findText("Book · 123g 45s 67c", false, true) > 0, "long price button shown")
+	ok(#r:findText("123g 45s 67c", false, true) > 0, "long price button shown")
 	ok(#r:findText(longPlace, false, true) > 0, "long place name shown")
 	local sw = r.env.UIParent:GetWidth() or 2662
 	local sh = r.env.UIParent:GetHeight() or 2089

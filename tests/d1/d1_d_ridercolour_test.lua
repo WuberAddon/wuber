@@ -59,29 +59,11 @@ local function isTex(c, tex, name)
 	return same(r, R) and same(g, G) and same(b, B)
 end
 
-test("d1 d: the Done screen's stars are violet, never gold", function()
+test("d1 d: the Done screen's stars wear the gold every given star has since 3.0 (Trips, the driver rows)", function()
 	local w, c = world()
-	local Done = c.W.Mod("UI.Rider.Done")
-	local found = 0
-	local starC = c.W.Theme.ATLAS.star
-	walk(c.env.UIParent, function(r)
-		if r.GetTextureFilePath and r.GetVertexColor then
-			local ok2, tx = pcall(r.GetTextureFilePath, r)
-			if ok2 and type(tx) == "string" and r:GetWidth() == 34 then
-				local isStar = (tx:find("star") and not tx:find("outline"))
-				if not isStar and tx:find("icons", 1, true) and r.GetTexCoord then
-					local l, rr, t, b = r:GetTexCoord()
-					isStar = math.abs(l - starC[1]) < 1e-4 and math.abs(rr - starC[2]) < 1e-4 and math.abs(t - starC[3]) < 1e-4 and math.abs(b - starC[4]) < 1e-4
-				end
-				if isStar then
-					found = found + 1
-					ok(isTex(c, r, "glow"), "a rating star is violet")
-					ok(not isTex(c, r, "gold"), "a rating star is not gold")
-				end
-			end
-		end
-	end)
-	ok(found >= 5, "five rating stars found: " .. found)
+	local s = c.W.UI.state.screens.done
+	for i = 1, 5 do ok(isTex(c, s.stars[i].fill, "gold"), "a star that was given is gold: " .. i) end
+	for i = 1, 5 do ok(isTex(c, s.stars[i].outline, "quiet"), "one that was not is quiet: " .. i) end
 	T.clean(w)
 end)
 

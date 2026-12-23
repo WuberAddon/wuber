@@ -27,9 +27,15 @@ end
 -- the dots live in the flow frame (the holder's one child); the destination glow and ring are the holder's own textures
 local function flowOf(handle) return (handle.frame:GetChildren()) end
 
+-- (each dot has a dark one under it, a step lower in the same layer: not counted)
+local function dotsOf(handle)
+	local out = {}
+	for _, t in ipairs({ flowOf(handle):GetRegions() }) do if select(2, t:GetDrawLayer()) == 1 then out[#out + 1] = t end end
+	return out
+end
 local function dotsShown(handle)
 	local n = 0
-	for _, t in ipairs({ flowOf(handle):GetRegions() }) do
+	for _, t in ipairs(dotsOf(handle)) do
 		if t:IsShown() then n = n + 1 end
 	end
 	return n
@@ -83,7 +89,7 @@ test("ui.map.route: a 320 px line draws one dot per GAP, the first two fading in
 	local gap = math.max(B.GAP, len / B.MAX_DOTS)
 	local want = math.floor(len / gap + 1e-6) -- Route.lua RouteDraw: dot k at k * gap, k = 0 .. floor(len / gap) - 1
 	eq(dotsShown(h), want, "one dot per gap along the line")
-	local dots = { flowOf(h):GetRegions() }
+	local dots = dotsOf(h)
 	near(select(4, dots[1]:GetVertexColor()), 0.3, "first dot is faint") -- RouteDraw: k == 0 -> alpha * 0.3
 	near(select(4, dots[2]:GetVertexColor()), 0.7, "second dot fainter")
 	near(select(4, dots[3]:GetVertexColor()), 1, "the rest full")
@@ -97,7 +103,7 @@ test("ui.map.route: the dot and gap options and alpha change the dots; a shorter
 	local w, r, M, f, B = setup(400, 200)
 	local h = M.RouteOnPanel(f, { 0.1, 0.5 }, { 0.9, 0.5 }, { dot = 10, gap = 30, alpha = 0.5 })
 	eq(dotsShown(h), math.floor(320 / 30 + 1e-6), "gap 30: floor(320 / 30) dots")
-	local dots = { flowOf(h):GetRegions() }
+	local dots = dotsOf(h)
 	near(dots[1]:GetWidth(), 10, "dot size option")
 	near(select(4, dots[3]:GetVertexColor()), 0.5, "alpha option")
 	local h2 = M.RouteOnPanel(f, { 0.1, 0.5 }, { 0.9, 0.5 })

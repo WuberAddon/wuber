@@ -15,10 +15,10 @@ local function whole(w)
 	P.cast(w, d, P.RIDER)
 	P.portal(w, P.CLICK1, P.CLICK2)
 	P.takeSummon(w, r, true)
-	P.pay(w, d, r, 5000)
+	P.pay(w, d, r, 10000)
 	P.stars(w, r, 5)
 	eq(P.state(r), "done", "the ride is over")
-	eq(r.player.money, 495000, "the rider paid 50s")
+	eq(r.player.money, 490000, "the rider paid 1g")
 	P.idle(w, 30)
 end
 local WHOLE = "D, Q, R, A, G 3, S:invited, S:summoning, S:portal, Y, L, S:arrived, S:paid, T, WUBERT.CAST, WUBERT.END, WUBERT.PAID"
@@ -32,32 +32,32 @@ if X.NEXT ~= X.OWN then X.same("the same ride with today's version", whole, WHOL
 
 -- three drivers at one place: the first says no, the second never answers, the third takes the rider
 X.same("a place asked by the Request click: a no, 20 s of silence, the third driver drives", function(w)
-	local d1 = P.driver(w, P.DRIVER, { price = 5000, clickerNames = { "Gus Helper", "Hal Helper" } })
-	local d2 = P.driver(w, P.SECOND, { price = 6000, clickerNames = { "Ivy Helper", "Jon Helper" } })
-	local d3 = P.driver(w, P.THIRD, { price = 7000 })
+	local d1 = P.driver(w, P.DRIVER, { price = 10000, clickerNames = { "Gus Helper", "Hal Helper" } })
+	local d2 = P.driver(w, P.SECOND, { price = 11000, clickerNames = { "Ivy Helper", "Jon Helper" } })
+	local d3 = P.driver(w, P.THIRD, { price = 12000 })
 	local r = P.rider(w)
 	T.settle(w)
 	for _, d in ipairs({ d1, d2, d3 }) do P.open(w, d) end
-	r.W.db.bookMaxGold = 1
+	r.W.db.bookMaxGold = 2
 	P.wouldAsk(w, r, P.SPOT, { P.DRIVER, P.SECOND, P.THIRD })
 	d1.W.Drive.Blacklist(P.RIDER, "test")
 	w:closeClient(d2, false) -- (the window crashed: the player is online and answers nothing)
 	P.requestPlace(w, r, P.SPOT)
 	P.wait(w, 60, "the third driver's yes", function() return r.W.ride and r.W.ride.driverKey == P.key(P.THIRD) and P.state(r) ~= "requesting" end)
-	P.finish(w, d3, r, 7000, 4)
+	P.finish(w, d3, r, 12000, 4)
 	eq(P.state(r), "done", "the ride is over")
-	eq(r.player.money, 493000, "the rider paid the third driver's 70s")
+	eq(r.player.money, 488000, "the rider paid the third driver's 1g 20s")
 	P.idle(w, 30)
 end, "R 3, N, N:blocked, C, A, S:invited, S:arrived, S:paid, T")
 
 X.same("a place nobody drives to in the end: every driver says no", function(w)
 	local d1 = P.driver(w, P.DRIVER)
-	local d2 = P.driver(w, P.SECOND, { price = 6000, clickerNames = { "Gus Helper", "Hal Helper" } })
+	local d2 = P.driver(w, P.SECOND, { price = 11000, clickerNames = { "Gus Helper", "Hal Helper" } })
 	local r = P.rider(w)
 	T.settle(w)
 	P.open(w, d1)
 	P.open(w, d2)
-	r.W.db.bookMaxGold = 1
+	r.W.db.bookMaxGold = 2
 	P.wouldAsk(w, r, P.SPOT, { P.DRIVER, P.SECOND })
 	d1.W.Drive.Blacklist(P.RIDER, "test")
 	d2.W.Drive.Blacklist(P.RIDER, "test")

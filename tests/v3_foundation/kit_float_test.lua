@@ -405,6 +405,80 @@ test("v3 kit float: the whole interface hidden and back: an open card stays open
 	T.clean(w)
 end)
 
+-- (the game sends no OnHide for a frame that is hidden while the whole interface is: Alt-Z, a cinematic)
+test("v3 kit float: put away while the whole interface is hidden it is closed like any other time, and it comes again", function()
+	for _, how in ipairs({ "Hide", "Close" }) do
+		local w, c, UI, covers = rider()
+		local by = {}
+		local f = card(c, "WuberTestCard", { what = "helperNudge", near = "top", title = "Tip", onClose = function(p) by[#by + 1] = p end })
+		ok(f:Open()) w:advance(1)
+		c.env.UIParent:Hide()
+		w:advance(1)
+		f[how](f)
+		eq(#by, 1, how .. ": its owner is told") eq(by[1], false, "not by the player")
+		eq(f.open, nil, how .. ": it is closed") eq(covers[f], false, how .. ": the slots know")
+		eq(UI.OtherCardUp(), nil, how .. ": nothing waits for it")
+		w:advance(1)
+		c.env.UIParent:Show()
+		w:advance(1)
+		ok(not H.visible(f), how .. ": still away when the interface is back")
+		ok(f:Open()) w:advance(1)
+		ok(H.visible(f), how .. ": and it comes again") eq(covers[f], true) eq(#by, 1, "told once")
+		f[how](f) w:advance(1)
+		ok(not H.visible(f)) eq(#by, 2, how .. ": as ever")
+		eq(c.W.lastError, nil)
+		T.clean(w)
+	end
+end)
+
+test("v3 kit float: opened again by its owner the moment it is put away, it stays open, the interface hidden or not", function()
+	for _, hidden in ipairs({ false, true }) do
+		local w, c, UI, covers = rider()
+		local f, again
+		f = card(c, "WuberTestCard", { near = "top", title = "Tip", onClose = function() if again then again = nil f:Open(true) end end })
+		ok(f:Open()) w:advance(1)
+		if hidden then c.env.UIParent:Hide() end
+		again = true
+		f:Hide()
+		c.env.UIParent:Show()
+		w:advance(1)
+		ok(H.visible(f), "it is there") eq(f.open, true) eq(covers[f], true)
+		T.clean(w)
+	end
+end)
+
+test("v3 kit float: a frame whose scale reads 0 is where UIParent's scale puts it: dropped like that, the card stays there", function()
+	local w, c, UI = rider({ screenW = 1600, screenH = 900 })
+	UI.Toggle(false)
+	local told
+	local f = card(c, "WuberTestCard", { near = "top", title = "Mine", drag = function(l, t) told = { l, t } end })
+	ok(f:Open()) w:advance(0.5)
+	local was = H.rect(f)
+	local scale = f.GetEffectiveScale
+	f.GetEffectiveScale = function() return 0 end
+	f:GetScript("OnDragStart")(f, "LeftButton")
+	f:GetScript("OnDragStop")(f, "LeftButton")
+	f.GetEffectiveScale = scale
+	ok(told and math.abs(told[1] - was.l) < 1 and math.abs(told[2] - was.b - was.h) < 1, "the place it was left at: " .. tostring(told and told[1]) .. ", " .. tostring(told and told[2]))
+	ok(math.abs(H.rect(f).l - was.l) < 1 and math.abs(H.rect(f).b - was.b) < 1, "and it is still there")
+	T.clean(w)
+end)
+
+test("v3 kit float: the Don't show again words have the same room above and below, and touch nothing", function()
+	local w, c, UI = rider()
+	local f = card(c, "WuberTestCard", { near = "top", title = "Tip", mod = { Acts = { hush = function() end } },
+		never = { label = c.W.L["Don't show again"], act = "hush" } })
+	local b = c.W.Theme.Pill(f.column.foot, "Go", "primary", 100)
+	f.column:Foot(b)
+	ok(f:Open()) w:advance(1)
+	local card_, words, button, link = H.rect(f), H.rect(f.link.label), H.rect(b), H.rect(f.link)
+	local above, below = button.b - (words.b + words.h), words.b - card_.b
+	ok(math.abs(above - below) <= 2, "above " .. above .. ", below " .. below)
+	ok(above >= 8 and above <= 18, "neither tight nor loose: " .. above)
+	ok(link.b + link.h <= button.b and link.b >= card_.b, "it can't be hit in place of the button")
+	T.clean(w)
+end)
+
 -- Is there a height at which the card covers the button in a fight although there was room for it out of one? open(w, c, UI)
 -- shows the page, button(UI) is its drawn button.
 local function sameInFight(open, button, before)

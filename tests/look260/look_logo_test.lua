@@ -67,7 +67,7 @@ test("ui.look logo: the crest file is a 128 x 128 32-bit TGA with a round alpha"
 	eq(alpha(64, 64), 255, "the centre is opaque")
 end)
 
-test("ui.look logo: Ride done draws the crest at 62 px, not the portal", function()
+test("ui.look logo: Ride done has the live portal of 3.0, not the old small picture of one", function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR, { screenW = 1365, screenH = 768 })
 	w:advance(15)
@@ -79,10 +79,9 @@ test("ui.look logo: Ride done draws the crest at 62 px, not the portal", functio
 	r.W.UI.Show("done")
 	w:advance(3)
 	local s = r.W.UI.state.screens.done
-	ok(s and s.avatar, "setup: the done screen and its avatar")
-	local list = artUnder(s.frame or s.avatar)
-	eq(count(list, "crest", 62), 1, "the crest at 62 x 62")
-	eq(s.avatar.art and mediaName(s.avatar.art), "crest", "the avatar's art is the crest")
+	ok(s and s.hero, "setup: the done screen and its portal")
+	eq(s.hero.portal and s.hero.portal.kind, "portal", "the portal of the effects")
+	local list = artUnder(s.frame)
 	noBigPortal(list, "done")
 	eq(#w.errors, 0, table.concat(w.errors, "\n"))
 	T.clean(w)

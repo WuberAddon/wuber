@@ -13,7 +13,12 @@ test("mutation b3 driver build: warlock clicking Just open the console on welcom
 	w:advance(1)
 	local welcome = a.W.Driver.ui.welcome
 	ok(welcome and welcome.skip, "control: welcome skip button exists")
-	welcome.skip:GetScript("OnClick")(welcome.skip)
+	local ch = a.W.Char()
+	ch.wizard, ch.welcomed, ch.drive = false, false, false -- (the page is up, and is clicked as a player does)
+	a.W.SetAdvanced(true) -- (Simple shows a Warlock no way round the setup)
+	a.W.Driver.RefreshNow()
+	w:advance(1)
+	a:clickOn(welcome.skip)
 	w:advance(1)
 	eq(a.W.Char().welcomed, true, "warlock clicking Just open the console sets welcomed = true")
 	T.clean(w)

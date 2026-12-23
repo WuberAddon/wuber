@@ -12,7 +12,7 @@ return {
 	{ name = "the half second runs from the redraw, not from the first frame that shows it", file = "slots", tests = { "slots: the half second runs from the first frame" },
 		says = "the click that waited", edits = { swap(SECURE, "rec.wasUntil, rec.wait = old, t + 3, wait", "rec.wasUntil, rec.wait = old, t + UNREAD, wait") } },
 	{ name = "a second change within the half second forgets the first offer", file = "slots", tests = { "slots: dearer, then a little cheaper" },
-		says = "0.15 s after 51s", edits = { swap(SECURE, "		local old = held or rec.offer or BLANK\n", "		local old = rec.offer or BLANK\n") } },
+		says = "0.15 s after 1g 1s", edits = { swap(SECURE, "		local old = held or rec.offer or BLANK\n", "		local old = rec.offer or BLANK\n") } },
 	{ name = "a better offer starts the half second anew", file = "slots", tests = { "slots: dearer, then a little cheaper" }, says = "not from the better one",
 		edits = { swap(SECURE, "		elseif held and rec.offer and not unread(name, rec.offer, offer, mine) then", "		elseif false then") } },
 	{ name = "another driver counts at once, though nobody picked her", file = "slots", tests = { "slots: another driver on the same button" }, says = "by itself",

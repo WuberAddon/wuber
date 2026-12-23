@@ -85,7 +85,7 @@ test("recent leaver: automatic portal and summon requests within 30 minutes are 
 	eq(DR.customers[k] and DR.customers[k].state, "lead", "Trade summon request held as lead")
 	ok(DR.leftEarly[k] ~= nil, "DR.leftEarly still intact")
 
-	w:botWhisper("Dan Moss", d, "WTB summon to Undercity for 50s")
+	w:botWhisper("Dan Moss", d, "WTB summon to Undercity for 1g")
 	w:advance(4)
 	eq(invitesTo(w, "Dan Moss"), 1, "not auto-reinvited from Wuber whisper request within 30m")
 	eq(DR.customers[k] and DR.customers[k].state, "lead", "whisper request still held as lead")

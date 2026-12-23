@@ -741,12 +741,12 @@ local function heardAccept(addr, key, f)
 		return
 	end
 	-- the fare may come down (the driver cut the price), never up past what the rider asked
-	-- at, and never under the network's lowest fare
+	-- at, and never under the lowest fare that is heard
 	if r.gifted or r.crewRide then r.price = 0 -- (2.7.0) a gifted or crew ride stays without a fare
 	elseif r.voucher then
 		-- 2.3.0: we named a raincheck; field 4 "1" = the book took it: the fare less its cover is due
-		r.fare = r.fare or localInt(r.price) or W.MIN_PRICE
-		local fare = price and clamp(price, W.MIN_PRICE, math.max(W.MIN_PRICE, r.fare)) or r.fare
+		r.fare = r.fare or localInt(r.price) or W.MIN_PRICE_HEARD
+		local fare = price and clamp(price, W.MIN_PRICE_HEARD, math.max(W.MIN_PRICE_HEARD, r.fare)) or r.fare
 		r.fare = fare
 		r.voucherTaken = f[4] == "1" or nil
 		r.voucherRefused = not r.voucherTaken or nil
@@ -754,7 +754,7 @@ local function heardAccept(addr, key, f)
 		r.price = r.voucherTaken and math.max(0, fare - (r.voucherCover or 0)) or fare
 		W.Fire("RAINCHECK", r.voucherTaken and "taken" or "refused", r.voucher)
 	elseif price == 0 then r.price = 0 -- a ride the driver covers (a coupon): nothing to pay
-	elseif price then r.price = clamp(price, W.MIN_PRICE, math.max(W.MIN_PRICE, localInt(r.price) or W.MIN_PRICE)) end
+	elseif price then r.price = clamp(price, W.MIN_PRICE_HEARD, math.max(W.MIN_PRICE_HEARD, localInt(r.price) or W.MIN_PRICE_HEARD)) end
 	-- 2.9.1: A field 5 "1" = locked to WUBER HOUR at accept time (never read live clock or W.drivers during trade/pay)
 	r.wuberHour = (not r.crewRide and f[5] == "1") or nil
 	r.eta = netInt(f[3], 0, 3600, 0)
@@ -1900,6 +1900,7 @@ do
 				price = d.price,
 				addr = d.addr or d.name,
 				fav = (W.IsFav and W.IsFav(d.key)) == true,
+				quiet = (W.DriverList and W.DriverList.Quiet and W.DriverList.Quiet(d)) or nil, -- (3.0.0) a very low fare: in no headline
 				driver = d,
 			}
 		end

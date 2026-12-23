@@ -67,17 +67,16 @@ test("ui.rider.explore: the page is Explore, with the Stowaways shelf above the 
 	page(w, W)
 	eq(W.UI.state.screen, "flightmap")
 	ok(sees(W, "Explore"), "the title")
-	ok(sees(W, "STOWAWAYS"))
 	ok(sees(W, "1 Stowaway out today"))
 	ok(sees(W, "Hitch"))
-	ok(sees(W, "FLIGHT MAP"))
-	ok(sees(W, "Kalimdor: counted"))
+	ok(sees(W, "Flight map"))
+	ok(sees(W, "Kalimdor"))
 	S.SetOn(false)
 	w:advance(1)
 	ok(not sees(W, "Hitch"), "Stowaways off: the shelf goes at once")
-	ok(not sees(W, "STOWAWAYS"))
-	ok(not sees(W, "FLIGHT MAP"), "one shelf needs no header")
-	ok(sees(W, "Kalimdor: counted"))
+	ok(not sees(W, "Stowaway"))
+	ok(not sees(W, "Flight map"), "one shelf needs no header")
+	ok(sees(W, "Kalimdor"))
 	S.SetOn(true)
 	w:advance(1)
 	ok(sees(W, "Hitch"), "and comes back")
@@ -145,7 +144,8 @@ for faction, case in pairs(CASES) do
 		})
 		local before = sent(w)
 		page(w, W)
-		ok(sees(W, case.town .. ": flight path and Fizzle, 24h"), "the same place, all day")
+		ok(sees(W, "Flight path and Fizzle, 24h"), "the same place, all day")
+		ok(not sees(W, case.town .. ": "), "the row's name says the place already")
 		ok(sees(W, case.zone .. ": flight path and Hitch, " .. S.Clock(from) .. "-" .. S.Clock(to)), "the same zone")
 		for _, name in ipairs(case.enemy) do ok(not sees(W, name), faction .. " is shown " .. name) end
 		eq(sent(w), before, "nothing is sent")
@@ -153,7 +153,7 @@ for faction, case in pairs(CASES) do
 		S.Got = function() return true end
 		W.UI.Refresh(true)
 		w:advance(1)
-		ok(not sees(W, "flight path and"), "picked up")
+		ok(not sees(W, "light path and"), "picked up")
 		eq(#w.errors, 0, table.concat(w.errors, "\n"))
 		T.clean(w)
 	end)
@@ -182,7 +182,7 @@ for faction, case in pairs(CASES) do
 			w:advance(1)
 			local shown = texts(W.UI.state.screens.flightmap.frame)
 			for _, t in ipairs(shown) do
-				if t:find("flight path and", 1, true) then doubles = doubles + 1 end
+				if t:find("light path and", 1, true) then doubles = doubles + 1 end
 				for name in pairs(enemy) do
 					ok(not t:find(name, 1, true), faction .. " day " .. d .. " is shown " .. name .. ": " .. t)
 				end
@@ -196,7 +196,7 @@ for faction, case in pairs(CASES) do
 	end)
 end
 
-test("ui.rider.explore: the row opens the page, and a spot's button on it opens the place", function()
+test("ui.rider.explore: the row opens the page, and a spot on it opens the place", function()
 	local w, r, W, S = world("Horde")
 	L.spots(S, { { place = "Feralas" } })
 	open(W)
@@ -208,7 +208,7 @@ test("ui.rider.explore: the row opens the page, and a spot's button on it opens 
 	r:clickText("Flight map %d+ of", { pattern = true })
 	w:advance(1)
 	eq(W.UI.state.screen, "flightmap")
-	r:clickText("Find a summon")
+	r:clickText("Fizzle")
 	w:advance(1)
 	eq(W.UI.state.screen, "confirm", "the place page")
 	eq(W.UI.state.placeName, "Feralas")

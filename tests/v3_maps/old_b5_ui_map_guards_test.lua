@@ -184,10 +184,7 @@ test("mutation b5 map: clicking Wuber only pill toggles mapOnly, veil, and pill 
 	r:clickOn(pill)
 	w:advance(0.2)
 	eq(r.W.db.mapOnly, true, "clicking Wuber only turns mapOnly on")
-	local cr, cg, cb = pill.text:GetTextColor()
-	eq(cr, 1, "active pill text red=1")
-	eq(cg, 1, "active pill text green=1")
-	eq(cb, 1, "active pill text blue=1")
+	eq(pill.style, "violet", "active pill is filled in the theme's colour")
 
 	-- Verify veil child was created on Canvas
 	local foundVeil = false
@@ -199,8 +196,7 @@ test("mutation b5 map: clicking Wuber only pill toggles mapOnly, veil, and pill 
 	r:clickOn(pill)
 	w:advance(0.2)
 	eq(r.W.db.mapOnly, nil, "clicking Wuber only again turns mapOnly off")
-	local mr = pill.text:GetTextColor()
-	ok(mr < 1, "inactive pill text is muted (< 1)")
+	eq(pill.style, "dark", "inactive pill is quiet again")
 	T.clean(w)
 end)
 

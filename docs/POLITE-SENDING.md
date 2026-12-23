@@ -169,6 +169,8 @@ Channel slots (Wuber/Net/ChannelSlots.lua; these live in its constants table `K`
 
 Every Eats message is under 80 bytes and goes through the shared send budget below; order messages go by addon whisper only, to one player.
 
+(3.0.0) Ride home's own ask waits 3 to 10 random seconds after the window opened and is left out when a Mage is already listed, when somebody else's ask was heard meanwhile (every Mage answers on the channel, for all to hear), and during a ride or a booking. It goes only when nothing of the player's waits in the outbox or left it in the last 3 seconds and at most 3 of the channel's 6 messages a minute are used, so it never delays a ride or a bounty; without such a moment within 30 seconds it is not sent. Only a player who presses something of Wuber Eats asks at once (Wuber/UI/Eats/Card.lua).
+
 Two more limits of the order flow (Wuber/Eats/Order.lua, in Eats.TUNE): a client answers a message about an order it no longer knows (a /reload forgets orders) with one cancel per order id, at most 20 such answers in a session (answeredMax); and an accepted order ends by itself after 30 minutes (orderMax), with one cancel to the other side.
 
 ## Guild and group (the hidden question to your guild and group; one message per route, in the shared send budget)

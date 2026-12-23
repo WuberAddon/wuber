@@ -21,6 +21,13 @@ local function setup()
 	return w, r, PM, parent
 end
 
+-- a pin's look without its portal's (it glides from state to state, and has tests of its own: tests/v3_foundation/portal_test.lua), and
+-- what the portal was told
+local function look(pin)
+	local t = pin.portal.t
+	return (CC.look(CC.collect(pin)):gsub("[^\n]*root%.portal%.[^\n]*\n?", "")) .. ("portal open %s dim %s %s"):format(t.open, t.dim, pin.portal.role)
+end
+
 local STEPS = {
 	{ state = "open", glow = 0.5 },
 	{ state = "open", glow = 0, fav = true },
@@ -54,7 +61,7 @@ test("perf pins: a pin painted through many states looks like a pin painted once
 			local twin = PM.NewPin(parent)
 			twin:SetPoint("CENTER", parent, "CENTER", -100, 0)
 			paint(r, PM, twin, step, 1)
-			eq(CC.look(CC.collect(used)), CC.look(CC.collect(twin)), ("step %d, round %d"):format(si, round))
+			eq(look(used), look(twin), ("step %d, round %d"):format(si, round))
 			twin:Hide()
 		end
 	end

@@ -31,13 +31,13 @@ end
 
 test("page presses: a price nobody can read is never saved, and one under the lowest fare is saved as the lowest", function()
 	local w, d, W = driver()
-	W.Char().price = 7500
+	W.Char().price = 17500
 	ok(W.Driver.ShowSheet("sheet"), "the price sheet opens")
 	w:advance(1)
-	d:type(P.box(d, W.Money(7500)) or error("no box holds the price: " .. P.words(d)), "notamoney", false)
+	d:type(P.box(d, W.Money(17500)) or error("no box holds the price: " .. P.words(d)), "notamoney", false)
 	w:advance(0.2)
 	press(d, "Save")
-	eq(W.Char().price, 7500, "Save keeps the old price")
+	eq(W.Char().price, 17500, "Save keeps the old price")
 	local box = P.box(d, "notamoney") or error("the sheet stays open for a better price: " .. P.words(d))
 	d:type(box, "10s", false)
 	w:advance(0.2)
@@ -49,7 +49,7 @@ end)
 
 test("page presses: the place she picks by name is the one she sells to from then on", function()
 	local w, d, W = driver()
-	W.Char().price = 7500
+	W.Char().price = 17500
 	W.Driver.ShowSheet("sheet")
 	w:advance(1)
 	press(d, "Choose")
@@ -59,7 +59,7 @@ test("page presses: the place she picks by name is the one she sells to from the
 	ok(W.Char().dest ~= "Undercity", "nothing is saved before Save")
 	press(d, "Save")
 	eq(W.Char().dest, "Undercity", "the place")
-	eq(W.Char().price, 7500, "the price stays")
+	eq(W.Char().price, 17500, "the price stays")
 	T.clean(w)
 end)
 
@@ -131,18 +131,18 @@ end
 
 test("page presses: a bounty goes out once, for the place and the sum she pressed, and its own button takes it down", function()
 	local w, r = home("Undercity")
-	press(r, "75s")
+	press(r, "1g 50s")
 	eq(r.W.Bounty.Mine(), nil, "a sum alone pins nothing")
-	press(r, "Pin 75s")
+	press(r, "Pin 1g 50s")
 	w:advance(5)
 	local mine = r.W.Bounty.Mine() or error("no bounty: " .. P.words(r))
 	eq(mine.place, "Undercity", "the place she searched")
-	eq(mine.copper, 7500, "the sum she chose")
+	eq(mine.copper, 15000, "the sum she chose")
 	local n = 0
 	for _, e in ipairs(T.msgs(w, "W", T.TESTCHAR)) do
 		if e.chatType == "CHANNEL" then
 			n = n + 1
-			ok(e.text:find("Undercity~7500", 1, true), "the drivers read the same: " .. e.text)
+			ok(e.text:find("Undercity~15000", 1, true), "the drivers read the same: " .. e.text)
 		end
 	end
 	eq(n, 1, "one message")

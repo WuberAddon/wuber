@@ -64,7 +64,7 @@ test("advert: GO ONLINE is one click that also posts ONE line in Trade; then at 
 	eq(#p, 1, "one line posted")
 	-- SPEC3 1.1 adverts: the driver's own line (the "advert" message) with the [Wuber] tag first
 	ok(p[1].text:find("^%[Wuber%] "), "tagged: " .. p[1].text)
-	ok(p[1].text:find("Ratchet", 1, true) and p[1].text:find("50s", 1, true), "place and fare: " .. p[1].text)
+	ok(p[1].text:find("Ratchet", 1, true) and p[1].text:find("1g", 1, true), "place and fare: " .. p[1].text)
 	eq(p[1].channel, "Trade", "in Trade (Ratchet is not a capital)")
 	eq(p[1].how, "macro", "by the secure macro button")
 	ok(#p[1].text <= 200, "200 bytes at most")
@@ -209,7 +209,7 @@ test("tagged line: its sender is asked (Q) and listed once he answers with his o
 	local x = r.W.drivers["bob stone"]
 	ok(x, "listed after his own D")
 	eq(x.via, "WHISPER", "by whisper")
-	eq(x.price, 5000, "his price from his D, not from the line")
+	eq(x.price, 10000, "his price from his D, not from the line")
 	eq(fired(r, "ADVERT", "heard"), 1, "heard fired")
 	eq(fired(r, "ADVERT", "confirmed"), 1, "confirmed fired")
 	local lines = table.concat(r.W.NetStatusLines(), " ")

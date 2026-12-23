@@ -328,7 +328,7 @@ test("v3.world data: drivers at an unknown place share a pin by how near they st
 		cal.x = bob.x + 0.0004
 		local d = s.Mod.Data()
 		eq(#d.drivers, 1, "a yard apart, one pin, at step " .. step)
-		eq(d.drivers[1].id, "at:bob stone") eq(d.drivers[1].count, "2")
+		eq(d.drivers[1].id, "at:behind the old mill") eq(d.drivers[1].count, "2")
 	end
 	cal.x = bob.x + 0.0273
 	eq(#s.Mod.Data().drivers, 1, "65 yards apart: still one")
@@ -340,6 +340,27 @@ test("v3.world data: drivers at an unknown place share a pin by how near they st
 	local after = s.Mod.Data().drivers[1]
 	eq(after.key, "cal cole", "the cheaper one speaks") eq(after.id, pin.id, "the same pin")
 	eq(after.wx, pin.wx, "in the same place") eq(after.wy, pin.wy)
+	driver(s, "abe ash", "Behind the old mill", "open", 6000, { mapID = 1413, y = 0.40, x = bob.x })
+	eq(s.Mod.Data().drivers[1].id, pin.id, "nor does a driver who joins them")
+	s.W.drivers["bob stone"] = nil
+	eq(s.Mod.Data().drivers[1].id, pin.id, "or the first of them leaving")
+	T.clean(s.w)
+end)
+
+test("v3.world data: a very low fare neither speaks for its place nor gets a price tag; its true price stays in the tooltip", function()
+	local s = world()
+	setup(s, {})
+	driver(s, "bob stone", "Ratchet", "open", 5000)
+	driver(s, "cal cole", "Ratchet", "open", 20000)
+	driver(s, "dee dark", "Gadgetzan", "open", 5000)
+	driver(s, "eve ember", "Everlook", "busy", 20000)
+	s.W.DriverList.Quiet = function(d) return d.price == 5000 end
+	local d = s.Mod.Data()
+	local at = {}
+	for _, e in ipairs(d.drivers) do at[e.id] = e end
+	eq(at.ratchet.key, "cal cole", "the usual fare speaks") eq(at.ratchet.quiet, nil) eq(at.ratchet.tag, "2g")
+	ok(at.ratchet.offer.tip:find("Bob", 1, true) or at.ratchet.offer.tip:find("50s", 1, true), "both are named with their price")
+	eq(at.gadgetzan.quiet, true) eq(at.gadgetzan.tag, nil, "no tag") eq(at.gadgetzan.offer.arg, "dee dark", "still there to click")
 	T.clean(s.w)
 end)
 
@@ -503,6 +524,13 @@ local function near(ax, ay, bx, by, what)
 		("%s: %s, %s and not %s, %s"):format(what, tostring(ax), tostring(ay), tostring(bx), tostring(by)))
 end
 
+-- a tooltip's words (a part's tip may be asked when it is shown)
+local function tipOf(p, k)
+	local v = p.wuberTip[k]
+	if type(v) == "function" then return v(p) end
+	return v
+end
+
 local function sameLines(Mod, pool, lines, what)
 	-- (the drawing doubles its tolerance until its texture budget holds)
 	local eps, want = Mod.WM.EPS, nil
@@ -519,7 +547,7 @@ local function sameLines(Mod, pool, lines, what)
 	end
 end
 
-test("v3.world data: says the same as today's drawing of the same scene", function()
+test("v3.world data: what is drawn is what the data says", function()
 	for _, side in ipairs({ "Horde", "Alliance" }) do
 		local s = world({ faction = side, spot = side == "Horde" and "Orgrimmar" or "Stormwind" })
 		local Mod, W = s.Mod, s.W
@@ -559,19 +587,23 @@ test("v3.world data: says the same as today's drawing of the same scene", functi
 		for _, e in ipairs(d.drivers) do
 			local p = pins[e.key]
 			ok(p, e.key .. " has a pin")
-			eq(e.offer.label, p.wuberTip.title) eq(e.offer.tip, p.wuberTip.text)
+			eq(e.offer.label, tipOf(p, "title")) eq(e.offer.tip, tipOf(p, "text"))
 			eq(e.count or "", p.count:GetText() or "")
 			eq(e.crown == "creator", (p.crown and p.crown:IsShown()) == true) eq(e.crown == "vig", (p.vigCrown and p.vigCrown:IsShown()) == true)
 			if p.tag and p.tag:IsShown() then ok(e.tag, e.key .. " has a price tag") end
-			placed(e, p, 0, 0, e.key .. "'s pin")
+			placed(e, p, 0, 2, e.key .. "'s pin") -- (its foot, 2 under the spot)
 		end
 		eq(#d.wishes, wm.coinCount, "coins")
 		for i, e in ipairs(d.wishes) do
 			eq(e.title, wm.coins[i].wuberTip.title) eq(e.tip, wm.coins[i].wuberTip.text) eq(e.count, wm.coins[i].count:GetText())
-			placed(e, wm.coins[i], 9, -9, e.id .. "'s coin")
+			-- (beside its place: where exactly depends on the pins there)
+			local at, px, py = wm.coinAt[e.id], Mod.Project(e.cont, e.wx, e.wy)
+			local cx, cy = drawn(wm.coins[i])
+			near(cx, cy, at[1], at[2], e.id .. "'s coin")
+			ok(math.abs(cx - px) <= 19 and math.abs(cy - py) <= 9, e.id .. "'s coin beside its place")
 		end
-		eq(d.own.offer.label, wm.ownPin.wuberTip.title) eq(d.own.offer.tip, wm.ownPin.wuberTip.text)
-		placed(d.own, wm.ownPin, -12, 0, "your own pin")
+		eq(d.own.offer.label, tipOf(wm.ownPin, "title")) eq(d.own.offer.tip, tipOf(wm.ownPin, "text"))
+		placed(d.own, wm.ownPin, -12, 2, "your own pin")
 		eq(#d.lines, wm.routeCount, "lines")
 		sameLines(Mod, wm.lines, d.lines, "the line")
 		sameLines(Mod, wm.gold, d.route.legs, "the route")
@@ -580,7 +612,7 @@ test("v3.world data: says the same as today's drawing of the same scene", functi
 			if p.shown then
 				n = n + 1
 				eq(p.title, wm.nodes[n].wuberTip.title) eq(p.tip, wm.nodes[n].wuberTip.text)
-				placed(p, wm.nodes[n], 0, 0, p.title)
+				placed(p, wm.nodes[n].dot, 0, 0, p.title)
 			end
 		end
 		ok(not (wm.nodes[n + 1] and wm.nodes[n + 1]:IsShown()), "no more flight points")
@@ -588,7 +620,8 @@ test("v3.world data: says the same as today's drawing of the same scene", functi
 		eq(d.route ~= nil, wm.gold.used > 0, "a route") eq(d.route and d.route.onward, wm.seaSpec and wm.seaSpec.label)
 		eq(d.focus ~= nil, wm.focusRing:IsShown() == true, "the ring") eq(d.me ~= nil, wm.me:IsShown() == true, "the dot")
 		placed(d.me, wm.me, 0, 0, "the dot")
-		placed(d.focus, wm.focusRing, 9, -9, "the ring round the coin")
+		local rx, ry = drawn(wm.focusRing)
+		near(rx, ry, wm.coinAt[d.focus.id][1], wm.coinAt[d.focus.id][2], "the ring round the coin")
 		Mod.Show("world", { focus = "Kargath", route = false })
 		s.wanted = {}
 		Mod.Refresh()

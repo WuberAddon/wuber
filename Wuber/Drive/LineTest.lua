@@ -104,6 +104,8 @@ function DR.WouldDo(text, source)
 			return result("skip", W.Lf("offers %s, below %s", money(offered), money(mine)))
 		elseif what == "deal" then
 			note = W.Lf("at their price, %s", money(offered))
+		elseif what == "tell" then -- (3.0.0) no invite before they heard the price
+			return result("lead", W.Lf("offers %s, below %s", money(offered), money(mine)))
 		end
 	end
 	if verdict == "invite" and not isPublic and DR.AskedFor and not (DR.MultiStation and DR.MultiStation()) then

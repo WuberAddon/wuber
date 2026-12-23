@@ -611,7 +611,7 @@ test("drive.core: the old addon's kept settings reach a character that never imp
 	eq(fresh.W.Char().price, 77777, "a fresh seed: the old price")
 	eq(fresh.W.Char().service, "Giga Rides", "and the old service name")
 	eq(fresh.W.Char().rrChar, true, "imported once")
-	eq(done.W.Char().price, 5000, "a character that imported before keeps its own") -- Core.lua:1164
+	eq(done.W.Char().price, 10000, "a character that imported before keeps its own") -- Core.lua:1164
 	T.clean(w)
 end)
 

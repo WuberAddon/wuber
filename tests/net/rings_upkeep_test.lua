@@ -133,7 +133,7 @@ test("rings upkeep: switch off, three drivers opening, a price change, one closi
 		w:advance(15)
 		for _, c in ipairs(cs) do T.goOnline(c) end
 		w:advance(30)
-		cs[1].W.Char().price = 7000
+		cs[1].W.Char().price = 17000
 		w:advance(12)
 		r.W.Ping()
 		w:advance(20)
@@ -196,10 +196,10 @@ test("rings upkeep: three drivers who cannot hear the channel hold each other fi
 	-- nobody is a recent asker any more for today's pushes: only the ring can tell
 	noRiders(cs)
 	local at = w.time
-	cs[1].W.Char().price = 7000
+	cs[1].W.Char().price = 17000
 	w:advance(10)
 	for i = 2, 3 do
-		eq(row(cs[i], ANITA).price, 7000, names[i] .. " shows the new price within 10 s")
+		eq(row(cs[i], ANITA).price, 17000, names[i] .. " shows the new price within 10 s")
 	end
 	local pushed = {}
 	for _, m in ipairs(sent(w, "D", ANITA)) do
@@ -556,7 +556,7 @@ test("rings upkeep: the first minute is asked for before the first push; a drive
 	ok(a.openedSeq < a.offers[1].seq, "opened() came before the first offer")
 	local t0 = w.time
 	for i = 1, 4 do
-		a.W.Char().price = 5000 + i * 500
+		a.W.Char().price = 15000 + i * 500
 		w:advance(60)
 	end
 	local pushes, checks = 0, 0
@@ -617,9 +617,9 @@ test("rings upkeep: a driver with the build and one without it at one place both
 	ok(row(a, ANA), "the driver with the build sees the one without it")
 	ok(row(b, BOB), "the one without it sees the driver with the build")
 	noRiders({ a, b })
-	a.W.Char().price = 7000
+	a.W.Char().price = 17000
 	w:advance(10)
-	eq(row(b, BOB).price, 7000, "her change reached the older client by whisper (it takes a D from the driver herself)")
+	eq(row(b, BOB).price, 17000, "her change reached the older client by whisper (it takes a D from the driver herself)")
 	eq(#a.W.Mod("Net.Rings").members(), 0, "she is no ring member (her version is lower than the build's)")
 	r.W.Ping()
 	w:advance(15)
@@ -667,7 +667,7 @@ test("rings upkeep: nothing printed, no Lua error and no new saved value: the ch
 		T.settle(w)
 		allIn(w, cs)
 		w:advance(90)
-		cs[1].W.Char().price = 7000
+		cs[1].W.Char().price = 17000
 		w:advance(20)
 		T.goOffline(cs[3])
 		w:advance(30)
@@ -703,7 +703,7 @@ test("rings upkeep: members who check me are in today's asker list and today's p
 		ok(cs[1].W.Mod("Net.Base").fb.riders[cs[1].W.Key(n)], n .. " is in Anita's asker list")
 	end
 	local at = w.time
-	cs[1].W.Char().price = 7000
+	cs[1].W.Char().price = 17000
 	w:advance(8)
 	for _, n in ipairs({ BOB, ANA }) do
 		local c = 0
@@ -793,7 +793,7 @@ test("rings upkeep: with the real budget a driver in a ring of 40 who changes he
 	w:advance(60) -- the first minute may go at the outbox's own pace
 	local t0 = w.time
 	for i = 1, 36 do
-		a.W.Char().price = 5000 + (i % 7) * 100 + i
+		a.W.Char().price = 15000 + (i % 7) * 100 + i
 		if i % 8 == 1 then
 			for _, nm in ipairs(members) do w:inject(nm, "Q~1~0", "WHISPER", a) end -- they ask her: today's asker list
 		end
@@ -853,7 +853,7 @@ test("rings upkeep: a ring of 30 whose members all asked me lately: a price chan
 	w:advance(120) -- (30 answers go at the outbox's pace)
 	for _, nm in ipairs(members) do ok(fb.riders[a.W.Key(nm)], nm .. " is in the asker list") end
 	local at = w.time
-	a.W.Char().price = 7000
+	a.W.Char().price = 17000
 	w:advance(100)
 	for _, nm in ipairs(members) do
 		eq(countSince(w, "D", nm, at), 1, nm .. " got exactly one D for the change")
@@ -874,7 +874,7 @@ local function membersAndRiders(what)
 	local at = w.time
 	for _, nm in ipairs(riders) do asker(a, nm, at) end
 	for _, nm in ipairs(members) do asker(a, nm, at + 0.5) end -- newer than the riders: today's push would serve them first anyway
-	if what == "close" then T.goOffline(a) else a.W.Char().price = 7000 end
+	if what == "close" then T.goOffline(a) else a.W.Char().price = 17000 end
 	return w, a, members, riders, at
 end
 
@@ -914,7 +914,7 @@ test("rings upkeep: a ring member in my group who asked me gets my D once and my
 	a.W.InGroupWith = function(k) return k == inGroup end
 	local at = w.time
 	for _, nm in ipairs(members) do asker(a, nm, at) end
-	a.W.Char().price = 7000
+	a.W.Char().price = 17000
 	w:advance(60)
 	for _, nm in ipairs(members) do eq(countSince(w, "D", nm, at), 1, nm .. " got exactly one D for the change") end
 	local at2 = w.time
@@ -933,7 +933,7 @@ test("rings upkeep: a ring member who asked and has a ride with me gets nothing 
 	local at = w.time
 	for _, nm in ipairs(members) do asker(a, nm, at) end
 	fb.booked[a.W.Key(members[1])] = at -- she has a ride with me
-	a.W.Char().price = 7000
+	a.W.Char().price = 17000
 	w:advance(60)
 	eq(countSince(w, "D", members[1], at), 0, "no D to the one with a ride")
 	for i = 2, 3 do eq(countSince(w, "D", members[i], at), 1, members[i] .. " got exactly one D") end
@@ -993,7 +993,7 @@ test("rings upkeep: a driver with 100 askers and a ring of 40 who changes her pr
 	local t0 = w.time
 	for _, nm in ipairs(askers) do asker(a, nm, t0) end
 	for i = 1, 8 do
-		a.W.Char().price = 5000 + i * 100
+		a.W.Char().price = 15000 + i * 100
 		w:advance(20)
 	end
 	w:advance(140)
@@ -1038,7 +1038,7 @@ test("rings upkeep: a ring member who asked and then stops being my target (the 
 	crowd(w, a, 2, 5)
 	w:inject(far, "Q~1~0", "WHISPER", a)
 	w:advance(30)
-	a.W.Char().price = 6000 -- a change: the ring tells her and takes her off today's push list
+	a.W.Char().price = 16000 -- a change: the ring tells her and takes her off today's push list
 	w:advance(20)
 	eq(rings(a).size(), 6, "a ring of 6, everybody")
 	crowd(w, a, 10, 40)
@@ -1046,7 +1046,7 @@ test("rings upkeep: a ring member who asked and then stops being my target (the 
 	eq(rings(a).place(), SPOT, "the ring is my place now")
 	ok(not rings(a).isMember(a.W.Key(far)), "she is no longer a member")
 	local at = w.time
-	a.W.Char().price = 7000
+	a.W.Char().price = 17000
 	w:advance(60)
 	eq(countSince(w, "D", far, at), 0, "my next change is not pushed to her")
 	at = w.time
@@ -1059,7 +1059,7 @@ end)
 
 test("rings upkeep: a ring member who asked, then says X herself (she rides now) and is no longer in what I told, still gets my X from today's push", function()
 	local w, a, members = askedAndTold()
-	a.W.Char().price = 6000 -- a change: the ring tells them and takes them off today's push list
+	a.W.Char().price = 16000 -- a change: the ring tells them and takes them off today's push list
 	w:advance(20)
 	w:inject(members[1], "X~1", "WHISPER", a)
 	w:advance(5)
@@ -1088,7 +1088,7 @@ test("rings upkeep: a ring member whose staged D was lost (evicted from the budg
 	for _, nm in ipairs(members) do w:inject(nm, "Q~1~0", "WHISPER", a) end -- they ask again: today's push list
 	w:advance(30)
 	local at = w.time
-	a.W.Char().price = 7000
+	a.W.Char().price = 17000
 	w:advance(100)
 	ok(dropped, "the offer to her was dropped once")
 	for _, nm in ipairs(members) do eq(countSince(w, "D", nm, at), 1, nm .. " got exactly one D for the change") end
@@ -1122,7 +1122,7 @@ test("rings upkeep: a ring member whose D went out of the budget but was refused
 	for _, nm in ipairs(members) do w:inject(nm, "Q~1~0", "WHISPER", a) end
 	w:advance(30)
 	local at = w.time
-	a.W.Char().price = 7000
+	a.W.Char().price = 17000
 	w:advance(60)
 	ok(failed, "the send to her was refused once")
 	for _, nm in ipairs(members) do eq(countSince(w, "D", nm, at), 1, nm .. " got exactly one D for the change") end
@@ -1134,7 +1134,7 @@ test("rings upkeep: a taken member whose whisper bounces is not put back on toda
 	local gone = members[2]
 	local key = a.W.Key(gone)
 	local at = w.time
-	a.W.Char().price = 7000 -- the ring tells her and takes her off today's push list
+	a.W.Char().price = 17000 -- the ring tells her and takes her off today's push list
 	local fb = a.W.Mod("Net.Base").fb
 	local offered
 	for _ = 1, 100 do -- the game's answer comes in the very second my D was offered, before my next tick
@@ -1149,7 +1149,7 @@ test("rings upkeep: a taken member whose whisper bounces is not put back on toda
 	w:advance(15)
 	ok(not fb.riders[key], "she is not on today's push list after the bounce")
 	at = w.time + 0.5
-	a.W.Char().price = 8000
+	a.W.Char().price = 18000
 	w:advance(60)
 	T.goOffline(a)
 	w:advance(60)
@@ -1173,7 +1173,7 @@ test("rings upkeep: a send of another part of the build that the outbox refuses 
 		return
 	end
 	local at = w.time
-	a.W.Char().price = 7000
+	a.W.Char().price = 17000
 	local n = 0
 	for _ = 1, 100 do -- up to the tick that hands my D's over
 		w:advance(0.05)

@@ -217,7 +217,7 @@ local function heardRequest(addr, name, key, f, byChat)
 		return
 	end
 	local price = netInt(f[3], 0, NETK.MAX_PRICE, 0)
-	if price < W.MIN_PRICE or (not impl() and not W.PriceOk(price, b.price)) then
+	if price < W.MIN_PRICE_HEARD or (not impl() and not W.PriceOk(price, b.price)) then
 		if junkReply(key) then W.SendTo(addr, "N", id, "price") end
 		return
 	end
@@ -300,7 +300,7 @@ function W.AcceptRequest(id, eta, buyer, price, taken, noCharge, wuberHour)
 	if charged and noCharge and charged == 0 then
 		-- (the request keeps its asked price)
 	elseif charged then
-		charged = clamp(charged, W.MIN_PRICE, NETK.MAX_PRICE)
+		charged = clamp(charged, W.MIN_PRICE_HEARD, NETK.MAX_PRICE)
 		if r then r.price = charged end
 	end
 	price = charged or (r and r.price)

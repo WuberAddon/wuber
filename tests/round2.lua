@@ -482,7 +482,7 @@ test("old peers: a round-one rider (installed 1.0 code) rides with a round-two d
 	if ids[1] then d.W.Char().badge = ids[1] end
 	goOnline(d)
 	ok(r.W.drivers["anita lift"], "the old rider sees the new driver (extra fields ignored)")
-	eq(r.W.drivers["anita lift"].price, 5000)
+	eq(r.W.drivers["anita lift"].price, 10000)
 	local ride = r.W.RequestRide("anita lift")
 	ok(ride, "requested")
 	w:advance(1)
@@ -659,11 +659,11 @@ test("creator: only W.CREATOR names, never claimable; W.Prominence and the tie-b
 	ok(r.W.IsCreator("Anita Lift") and r.W.IsCreator("Wuber Rocks") and not r.W.IsCreator("Wuber TestCharacter"), "W.IsCreator")
 	local prom = need(r.W.Prominence, "W.Prominence")
 	for _, n in ipairs({ "Aaron Ash", ANITA, BOB, "Cal Brown", "Evil Guy" }) do w:addBot(n) end
-	w:inject("Aaron Ash", D({ price = 5000, service = "Anita Lift" }), "CHANNEL")
-	w:inject(ANITA, D({ price = 5000, service = "Wuber" }), "CHANNEL")
-	w:inject(BOB, D({ price = 9000 }), "CHANNEL")
-	w:inject("Cal Brown", D({ price = 6000, state = "busy" }), "CHANNEL")
-	w:inject("Evil Guy", D({ price = 5000, badge = "crown", service = "Anita Lift" }), "CHANNEL")
+	w:inject("Aaron Ash", D({ price = 15000, service = "Anita Lift" }), "CHANNEL")
+	w:inject(ANITA, D({ price = 15000, service = "Wuber" }), "CHANNEL")
+	w:inject(BOB, D({ price = 19000 }), "CHANNEL")
+	w:inject("Cal Brown", D({ price = 16000, state = "busy" }), "CHANNEL")
+	w:inject("Evil Guy", D({ price = 15000, badge = "crown", service = "Anita Lift" }), "CHANNEL")
 	w:advance(1)
 	local function P(k) local g, c = prom(r.W.drivers[k]) return g, c end
 	local ga, ca = P("anita lift")
@@ -755,7 +755,7 @@ test("travel saved is worked out at request time and kept with the ride and the 
 	r:clickText("Accept summon")
 	w:advance(3)
 	w:openTrade(d, r)
-	w:tradeMoney(r, 5000)
+	w:tradeMoney(r, 10000)
 	w:tradeAccept(d)
 	w:tradeAccept(r)
 	w:advance(2)
@@ -1539,7 +1539,7 @@ test("nameplates: \"Crowns and badges over heads\" off hides them (W.db.plates);
 end)
 
 for _, style in ipairs({ "processor", "legacy" }) do
-	test("tooltip lines: \"Wuber founder\" and \"Wuber driver · 50s to ...\" (" .. style .. ")", function()
+	test("tooltip lines: \"Wuber founder\" and \"Wuber driver · 1g to ...\" (" .. style .. ")", function()
 		local w = newWorld({ tooltipStyle = style, realm = T.H.FOUNDER_REALM })
 		w:addBot(ANITA, { spot = "Orgrimmar" })
 		local d = driver(w, BOB, { spot = "Ratchet" })
@@ -1551,7 +1551,7 @@ for _, style in ipairs({ "processor", "legacy" }) do
 		local function has(lines, pat) for _, l in ipairs(lines) do if l:find(pat) then return l end end end
 		ok(has(r:hover(ANITA), "Wuber founder"), "founder line: " .. list(r:hover(ANITA)))
 		local l = has(r:hover(BOB), "Wuber driver")
-		ok(l and l:find("50s") and l:find("Ratchet"), "driver line: " .. tostring(l))
+		ok(l and l:find("1g") and l:find("Ratchet"), "driver line: " .. tostring(l))
 		eq(has(r:hover("Zed Ox"), "Wuber"), nil, "nothing for others")
 		-- other tooltips and combat
 		r.mouseoverPlayer = w:player(ANITA)
@@ -2197,7 +2197,7 @@ test("auto-leave: after a paid ride the rider leaves the driver's group (waits f
 	settle(w)
 	rideToArrived(w, d, r)
 	w:openTrade(d, r)
-	w:tradeMoney(r, 5000)
+	w:tradeMoney(r, 10000)
 	w:tradeAccept(d)
 	w:tradeAccept(r)
 	w:advance(1)
@@ -2220,7 +2220,7 @@ test("auto-leave: not when the rider was in that group before the ride", functio
 	w:advance(1)
 	rideToArrived(w, d, r)
 	w:openTrade(d, r)
-	w:tradeMoney(r, 5000)
+	w:tradeMoney(r, 10000)
 	w:tradeAccept(d)
 	w:tradeAccept(r)
 	w:advance(6)
@@ -2242,16 +2242,16 @@ test("pay (W.PayFare): Forever forbids addons gold in trades, so it says what to
 	okp, line = r.W.PayFare()
 	w.hardware = nil
 	ok(okp, "guided: " .. tostring(line))
-	ok(tostring(line):find("50 in silver", 1, true), "says exactly what to type: " .. tostring(line))
+	ok(tostring(line):find("1 in gold", 1, true), "says exactly what to type: " .. tostring(line))
 	local t = w:player(TESTCHAR).trade
 	eq(t.money[TESTCHAR], 0, "nothing put in the trade by the addon")
 	-- the rider types it and clicks Trade
-	t.money[TESTCHAR] = 5000
+	t.money[TESTCHAR] = 10000
 	w:tradeAccept(r)
 	w:tradeAccept(d)
 	w:advance(2)
 	eq(rideState(r), "done")
-	eq(w:player(TESTCHAR).money, 95000)
+	eq(w:player(TESTCHAR).money, 90000)
 	clean(w)
 	-- not enough gold
 	local w2 = newWorld()
@@ -2377,7 +2377,7 @@ test("a queue change alone does not beat the 5 s beacon coalesce", function()
 	for i = 1, 4 do
 		local n = "Queue Guy" .. string.char(96 + i)
 		w:addBot(n)
-		w:inject(n, "R~1~ABCDE" .. string.char(64 + i) .. "~Ratchet~5000", "WHISPER", d)
+		w:inject(n, "R~1~ABCDE" .. string.char(64 + i) .. "~Ratchet~10000", "WHISPER", d)
 		w:advance(0.5)
 	end
 	w:advance(3)

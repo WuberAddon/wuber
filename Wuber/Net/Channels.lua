@@ -440,9 +440,19 @@ function Mod.limit() return limitSeen or CHK.LIMIT_SPARE end
 
 -- Whether this character is at Wuber's own limit of joined channels (counted: no join is tried then, and a failed join
 -- is no sign).
+-- (counted straight from the game's answer: the driver's Reach row asks every 5 seconds)
+local function countNames(ok, ...)
+	local n = 0
+	if ok then
+		for i = 2, select("#", ...), 3 do
+			if type((select(i, ...))) == "string" then n = n + 1 end
+		end
+	end
+	return n
+end
 function Mod.atLimit()
-	local _, n = listed()
-	return n >= Mod.limit()
+	if type(GetChannelList) ~= "function" then return 0 >= Mod.limit() end
+	return countNames(pcall(GetChannelList)) >= Mod.limit()
 end
 
 stats = { throttled = 0, capped = 0, sent = 0, signs = 0, noroom = 0, doubts = 0, controlsPassed = 0,
@@ -1579,9 +1589,18 @@ end
 
 -- For diagnostics and the netreport (B15 v3): the world, its LIVE and place, the dead names (and the age of the oldest
 -- in days), strikes in 24 h, the pause, the budget, and the counters of the test of LIVE. No names of players.
-function Mod.status()
+-- brief: only live, inDoubt, resting, paused and pausedUntil, in one kept table (the driver's Reach row asks every 5 seconds).
+local briefly = {}
+function Mod.status(brief)
 	local s = state()
 	local cur, i = Mod.current()
+	if brief then
+		local n = 0
+		for _ in pairs(doubt) do n = n + 1 end
+		briefly.live, briefly.inDoubt, briefly.resting, briefly.paused = cur, n, now() < rest.untilT, pausedNow(s)
+		briefly.pausedUntil = briefly.paused and s.pausedUntil or nil
+		return briefly
+	end
 	local dead, oldest = {}, nil
 	for n, at in pairs(s.dead) do
 		dead[#dead + 1] = n

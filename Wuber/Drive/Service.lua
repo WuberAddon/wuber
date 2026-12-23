@@ -14,7 +14,7 @@
 --   order by Soul Shards, CFG field 16),
 --   DR.WuberHourWindow, DR.WuberHourOptedIn, DR.WuberHourActive, DR.WuberHourJoinToday, DR.WuberHourSkipToday,
 --   DR.WuberHourSetAuto, DR.EffectivePrice, DR.WuberHourWire, DR.WuberHourHeard, DR.ClearWuberHour, DR.CheckWuberHourNudge, DR.WuberHourAdvertDue, DR.WuberHourDue (2.9.1 WUBER HOUR, CFG field 17),
---   DR.SetOpen, DR.SetPaused, DR.LastRide, DR.SetLastRide, DR.UnfinishedCount, DR.LastRideOwed, DR.CheckLastRide, DR.SetPrice, DR.SetDest, DR.SetService, DR.SetCaster, DR.NameOf,
+--   DR.SetOpen, DR.SetPaused, DR.LastRide, DR.SetLastRide, DR.UnfinishedCount, DR.LastRideOwed, DR.CheckLastRide, DR.SetPrice, DR.TellPriceRaised (3.0.0), DR.SetDest, DR.SetService, DR.SetCaster, DR.NameOf,
 --   DR.Summoners, DR.SetSummoners, DR.AddSummoner, DR.RemoveSummoner, DR.SetOpt, DR.CastOrder,
 --   DR.MainCaster, DR.CanCast, DR.MayCast, DR.NextCaster, DR.Payee, DR.PayeeHasApp, DR.WhoIs,
 --   DR.TeamShards, DR.ShardsChanged, DR.AdTargets, DR.NextAd, DR.MarkAdvert, DR.AdvertDue,
@@ -387,6 +387,23 @@ W.Listen("DRIVE_CREW", function()
 	if DR.on then DR.AutoPauseCheck() end
 end)
 
+-- (3.0.0) This character's saved fare was under today's lowest and was raised (W.Char): the driver is told once, some seconds
+-- after they open or log in open (the toast of the opening itself has been read then), after a fight. A price they set
+-- themselves before that needs no telling (DR.SetPrice). Returns whether it was said now.
+local PRICE_TOLD_AFTER = 6
+function DR.TellPriceRaised()
+	local ch = DR.char()
+	if ch.priceRaised ~= true or ch.drive ~= true or not DR.IsCaptain() then return false end
+	ch.priceRaised = nil
+	DR.Alert(W.Lf("Wuber's lowest fare is %s: your price is %s", W.Money(W.MIN_PRICE), W.Money(ch.price)), "info")
+	return true
+end
+local function tellPriceRaisedSoon()
+	if DR.char().priceRaised ~= true then return end
+	W.After(PRICE_TOLD_AFTER, function() W.AfterCombat(DR.TellPriceRaised) end)
+end
+W.OnLogin(function() if DR.on then tellPriceRaisedSoon() end end)
+
 -- Open (GO ONLINE) or close; in raid mode Start / Stop raid summons. Returns ok, why ("rr",
 -- "provider", "class", "summoner": a non-Warlock runner with nobody to cast, "lead": raid
 -- summons without lead or assist, "crew": fewer than 3 of the crew in the group, DR.CREW_LINE).
@@ -407,8 +424,7 @@ function DR.SetOpen(on, waitCrew)
 		if DR.SyncRoster then DR.SyncRoster() end
 		if DR.CrewStops() and not waitCrew then return false, "crew", DR.CrewRefusalButtons() end
 	end
-	local ch = DR.char()
-	if ch.price < (W.MIN_PRICE or 5000) then ch.price = W.MIN_PRICE or 5000 end
+	local ch = DR.char() -- (its price is made sane there: 1g or more, or the captain's)
 	local was = ch.drive == true
 	ch.drive = on
 	if not on then
@@ -421,6 +437,7 @@ function DR.SetOpen(on, waitCrew)
 	if DR.PlaceSweep then DR.PlaceSweep(true) end
 	DR.SendConfig()
 	if was ~= on then W.Fire("SETTINGS", "drive") end
+	if on then tellPriceRaisedSoon() end
 	if on and DR.PumpInvites then
 		-- (AUD-66) riders who queued over QUEUE_TTL ago expire first: no invite out of the blue on reopen
 		local now = GetTime()
@@ -734,8 +751,8 @@ end
 -- The live fare to quote/beacon/accept: caps at 67s (W.WUBER_HOUR_PRICE) while WUBER HOUR is active,
 -- never mutating DR.char().price and keeping any lower base price untouched.
 function DR.EffectivePrice(base)
-	local p = tonumber(base) or tonumber(DR.char().price) or W.MIN_PRICE or 5000
-	if p < (W.MIN_PRICE or 5000) then p = W.MIN_PRICE or 5000 end
+	local p = tonumber(base) or tonumber(DR.char().price) or W.MIN_PRICE
+	if p < (W.MIN_PRICE_HEARD or 5000) then p = W.MIN_PRICE_HEARD or 5000 end -- (DR.char has raised my own; a crew member's is the captain's)
 	p = math.floor(p)
 	if DR.WuberHourActive() then
 		local cap = W.WUBER_HOUR_PRICE or 6700
@@ -842,7 +859,8 @@ function DR.SetPrice(copper)
 	local clamped = copper < min
 	if clamped then copper = min end
 	copper = math.min(99999999, copper)
-	DR.char().price = copper
+	local ch = DR.char()
+	ch.price, ch.priceRaised = copper, nil
 	DR.SendConfig()
 	W.Fire("SETTINGS", "price")
 	DR.Changed()

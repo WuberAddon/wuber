@@ -202,21 +202,21 @@ return {
 		end,
 	},
 	{
-		id = "50s <Button> @Confirm.lua",
+		id = "1g 50s <Button> @Confirm.lua",
 		on = "home_bounty",
-		does = "Clicking 50s selects 5000 copper as the bounty amount.",
+		does = "Clicking 1g 50s selects 15000 copper as the bounty amount.",
 		check = function(ctx)
 			local bb = ctx.ctl.f:GetParent()
-			eq(bb.copper, 5000, "bounty amount set to 50s (5000c)")
+			eq(bb.copper, 15000, "bounty amount set to 1g 50s (15000c)")
 		end,
 	},
 	{
-		id = "75s <Button> @Confirm.lua",
+		id = "2g <Button> @Confirm.lua",
 		on = "home_bounty",
-		does = "Clicking 75s selects 7500 copper as the bounty amount.",
+		does = "Clicking 2g selects 20000 copper as the bounty amount.",
 		check = function(ctx)
 			local bb = ctx.ctl.f:GetParent()
-			eq(bb.copper, 7500, "bounty amount set to 75s (7500c)")
+			eq(bb.copper, 20000, "bounty amount set to 2g (20000c)")
 		end,
 	},
 	{
@@ -238,7 +238,7 @@ return {
 		end,
 	},
 	{
-		id = "Pin 50s <Button> @Confirm.lua",
+		id = "Pin 1g <Button> @Confirm.lua",
 		on = "home_bounty",
 		skip = "broadcasts a bounty to other players (and covered by toast in home_bounty)",
 	},

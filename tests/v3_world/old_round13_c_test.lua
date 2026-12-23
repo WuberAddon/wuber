@@ -59,9 +59,9 @@ test("r13 c: I21 - world map: a busy driver's pin shows (above a bounty coin the
 	local last = R(wm.legend[#wm.legend])
 	ok(last.l + last.w <= R(wm.view).l + R(wm.view).w, "the legend inside the pane")
 	for cont, box in pairs(wm.boxes) do
-		ok(box.band and #box.band == 2, "the band over the art's lettering, box " .. cont)
 		local game = wm.kind ~= "fallback"
-		eq(H.visible(box.band[1]) == true, game and true or false, "shown with game art only (" .. tostring(wm.kind) .. ")")
+		if game then ok(#box.haze > 0, "the haze over the art's lettering, box " .. cont) end
+		for _, t in ipairs(box.haze) do eq(H.visible(t) == true, game, "shown with game art only (" .. tostring(wm.kind) .. ")") end
 	end
 	clean(w)
 end)

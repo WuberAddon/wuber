@@ -648,7 +648,8 @@ local Stage = assert(loadfile(root .. "/tests/gallery/stage.lua"))(H, E, { root 
 Run.Stage = Stage
 
 -- wears: every look and theme asked for; the screen is opened once and changes its clothes, as in Settings
-local function declaredShots(cfg, res, sel, wears, plain)
+-- over(): called when a shot's game is no longer needed
+local function declaredShots(cfg, res, sel, wears, plain, over)
 	local ran = {} -- shot -> how many of its widths
 	for _, shot in ipairs(Declared.shots()) do
 		if wanted(sel, shot) then
@@ -679,6 +680,7 @@ local function declaredShots(cfg, res, sel, wears, plain)
 					end
 				end
 				Run.wearing = nil
+				over()
 			end
 		end
 	end
@@ -762,9 +764,18 @@ function Run.config(cfg, opts)
 		res.probe = { fx = fx, seen = seen }
 	end
 	local wears = wearsOf(opts)
+	-- (3.0.0) opts.release (tools/layout-check.lua's own runs): a game that has been looked at is given back at once. The fake game keeps
+	-- every one until H.release, and each declared screen opens one of its own: some 15 MB a shot, 3 to 5 GB a run. A test keeps its games:
+	-- what they did wrong is read after it (tests/run.lua).
+	local function over()
+		if not opts.release then return end
+		Run.lastScene = nil
+		H.release()
+	end
 	for _, wear in ipairs(toursToo(opts.screens) and wears or {}) do
 		Run.wearing = wear
 		res.shots = res.shots + tour(cfg, res, opts.screens)
+		over()
 		for _, sc in ipairs(opts.scenes ~= false and SCENES or {}) do
 			if wanted(opts.screens, sc) then
 				Run.lastScene = nil
@@ -777,11 +788,12 @@ function Run.config(cfg, opts)
 					res.shots = res.shots + 1
 					if w then errorsFrom(res, w, 0) end
 				end
+				over()
 			end
 		end
 	end
 	Run.wearing = nil
-	if opts.scenes ~= false then declaredShots(cfg, res, opts.screens, wears, opts.judgeUnused) end
+	if opts.scenes ~= false then declaredShots(cfg, res, opts.screens, wears, opts.judgeUnused, over) end
 	E.check, Run.lastScene = plainCheck, nil
 	res.secs = os.clock() - t0
 	if res.probe then -- the learner's count: how many of the strings the sweep drew were never measured

@@ -32,7 +32,7 @@ X.same("a ride by the buttons only: Open, Pause, Resume, Accept invite, Accept s
 	P.window(w, r)
 	P.clickWords(r, "BALLER MODE")
 	w:advance(2)
-	P.pay(w, d, r, 55000)
+	P.pay(w, d, r, 60000)
 	eq(r.W.ride.ballerPaid, true, "the BALLER tip counts")
 	P.stars(w, r, 4)
 	P.idle(w, 40)

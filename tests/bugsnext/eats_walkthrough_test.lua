@@ -62,11 +62,11 @@ test("eats walkthrough: #1040 After combat note clears when combat ends on Shop 
 	b:clickOn(sh.order)
 	eq(E.text(sh.note), b.W.L["After combat"], "Shop shows After combat during combat")
 	b:clickOn(card.back) -- (2.8.0, the V4 design: the card's own Back; no hidden tap)
-	eq(E.text(card.noteLine), b.W.L["After combat"], "Card shows After combat during combat")
+	eq(E.text(card.back.label), b.W.L["After combat"], "the card's button says After combat during combat")
 	w:leaveCombat(b)
 	w:advance(0.2)
 	ok(not sh.note:IsShown() or E.text(sh.note) == "", "Shop clears After combat when combat ends")
-	ok(not card.noteLine:IsShown() or E.text(card.noteLine) == "", "Card clears After combat when combat ends")
+	eq(E.text(card.back.label), b.W.L["Back"], "and is itself again when combat ends")
 	-- Mage offer holder combat note also clears on PLAYER_REGEN_ENABLED
 	w:enterCombat(m)
 	local cardM = E.card(m, 340)

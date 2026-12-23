@@ -4,14 +4,15 @@
 --   window (a marker whose ring meets it is hidden; a tag steps to a clear side, else hides).
 -- API: Mod.Refresh, Mod.Hide, Mod.Pins, Mod.Why
 -- Internals: mapFrame, aboveStrata, anyNodePlaced, rectOf, hits, hitsAny, onScreen, shownRect, windowRects, shortName, placeKey, driverName,
---   tooltipLine, openDriver, getHolder, buildMarker, buildTag, placeTag, onOpen, onResize, onHidden, onWinChange,
+--   Data, Acts, tooltipLine, getHolder, buildMarker, buildTag, placeTag, onOpen, onResize, onHidden, onWinChange,
 --   onWinResize, hookWin (hooks the window, phone, status bar, pill and Wuber's small frames), windowRects (the shown Wuber rectangles), hookMaps
 -- Uses: UI.Kit
--- Later: UI.Map.Pins (Mod.Aura)
+-- Later: UI.Map.Pins (Mod.Ring, Mod.PriceTag, and what a click goes by: Says, Under, Press, Whose, Laid), Theme.Flow (Mod.mark)
 -- Events: listens On TAXIMAP_OPENED, On TAXIMAP_CLOSED, On ADDON_LOADED, On PLAYER_LOGIN, On PLAYER_ENTERING_WORLD,
---   Listen FOLD, Listen PAGE (the window moved or changed shape: place the tags again), Listen NEWS_MOVED; fires (none)
+--   Listen DRIVERS, Listen SETTINGS (what the tags say), Listen FOLD, Listen PAGE (the window moved or changed shape: place the tags again), Listen NEWS_MOVED; fires (none)
 -- Standalone: no
 -- Test: tests/v24/flightpins_test.lua
+-- Also tested in: tests/v3_maps/data_test.lua, tests/v3_maps/under_the_mouse_test.lua
 -- From: new in Wuber 2.4 (part 4)
 
 local _, W = ...
@@ -26,20 +27,19 @@ local safeScript = KitMod.safeScript
 local T = W.Theme
 local UI = W.UI
 
-local MEDIA = "Interface\\AddOns\\Wuber\\Media\\"
 local CFG = {
 	markerInner = 14,
 	markerSize = 38,
 	markerHalf = 19,
 	btnHalf = 9,
-	tagMinW = 32,
-	tagH = 18,
-	tagPadX = 6,
+	tagH = 20, -- (UI.Map.Pins' price tag)
 	tagGap = 4,
 	hitPad = 1,
 	check = 0.25, -- (r49 D) how often the map watch looks at the Wuber frames: the mini card follows the window a moment after a fold
+	step = 12, steps = 7, reach = 150, -- how far from its point a tag may go on a crowded map
+	fresh = 0.5, -- seconds until a change among the drivers shows
 	levelOffset = 20,
-	ringChrome = 24, -- the aura frame is its inner size plus this (Pins.lua ApplyAuraSizes)
+	ringChrome = 24, -- the ring's frame is its inner size plus this (UI.Map.Pins, Ring)
 	ringMinInner = 4, -- a ring smaller than this is not drawn
 }
 
@@ -47,6 +47,7 @@ local holder
 local pool = {}
 local active = {}
 local watchToken, openToken, resizePending, winResizePending, lastWinKey
+local laidOut = {} -- everything the tags were last placed by, one value after another (Changed); on: they still stand so
 local hooked = {}
 local winHooked = {}
 local hookWin
@@ -169,30 +170,76 @@ local function driverName(d)
 	return "?"
 end
 
-local function tooltipLine(d, price, fallbackPlace, cantFly)
-	local place = S(d.dest) or fallbackPlace or "?"
-	local wait = type(UI.SummonWait) == "function" and N((call(UI.SummonWait, d))) or 30
-	wait = math.max(1, math.floor(wait + 0.5))
-	-- (decisions H, the author's words) the price beside the wait: the time first with no "about", then "costing" and
-	-- the gold price. The flying sentence after it is a time alone and keeps "about".
-	local line = W.Lf("%s · summon to %s · %s sec · costing %s", driverName(d), W.PlaceLabel(place), wait, T.Code("gold") .. money(price) .. "|r")
-	if cantFly then
-		local noFlightTip = W.L["No flight discovered here yet."]
-		return line .. ". " .. noFlightTip
+-- [data]
+-- What the price tags say: Mod.Data({ { name = "Crossroads, The Barrens", kind = "REACHABLE" }, ... }, out) -> out: one entry for each
+-- of these flight points that an open driver summons to, in their order:
+--   id (the flight point's name), at (its place in the list given), driver (the key a click opens), price, cantFly, quiet
+--   who, place, wait (seconds until the summon), fly (minutes the flight takes; nil: not known, or no flight)
+-- The cheapest open driver of a place is on its tag, never me. One with a very low price only where nobody else goes: at the true price.
+local function Data(points, out)
+	out = out or {}
+	local quiet = W.DriverList and W.DriverList.Quiet
+	local me, best = myKey(), {}
+	for _, d in ipairs(UI.Drivers() or {}) do
+		if type(d) == "table" and d.state == "open" and d.key ~= me then
+			local pk, price = placeKey(d.dest), N(d.price)
+			if pk and price then
+				local low, cur = quiet ~= nil and quiet(d) == true, best[pk]
+				if not cur or (cur.low and not low) or (cur.low == low and price < cur.price) then best[pk] = { d = d, price = price, low = low } end
+			end
+		end
 	end
-	local secs = type(W.FlightTime) == "function" and N((call(W.FlightTime, nil, place))) or nil
-	if secs and secs > 0 then
-		local mins = math.max(1, math.floor(secs / 60 + 0.5))
-		line = line .. ". " .. W.Lf("Flying: about %s min.", mins)
+	local n = 0
+	for i, point in ipairs(points) do
+		local pk = point.name and placeKey(point.name)
+		local top = pk and best[pk]
+		if top then
+			best[pk] = nil -- (a place with two flight points: one tag)
+			n = n + 1
+			local d, it = top.d, UI.ItemAt(out, n, point.name)
+			it.at, it.driver, it.price, it.quiet = i, d.key, top.price, top.low
+			it.cantFly = point.kind ~= nil and point.kind ~= "" and point.kind ~= "CURRENT" and point.kind ~= "REACHABLE"
+			it.who, it.place = driverName(d), S(d.dest) or shortName(point.name) or "?"
+			local wait = type(UI.SummonWait) == "function" and N((call(UI.SummonWait, d))) or 30
+			it.wait = math.max(1, math.floor(wait + 0.5))
+			local secs = not it.cantFly and type(W.FlightTime) == "function" and N((call(W.FlightTime, nil, it.place))) or nil
+			it.fly = secs and secs > 0 and math.max(1, math.floor(secs / 60 + 0.5)) or nil
+		end
 	end
-	return line
+	return UI.CutAfter(out, n)
 end
 
--- Opens Wuber on the driver's Confirm view, leaving the flight map open.
-local function openDriver(key)
-	if not key then return end
-	if UI.Toggle and not (UI.state and UI.state.win and UI.state.win:IsShown()) then UI.Toggle(true) end
+-- [acts]
+local Acts = {}
+-- a click on a tag: Wuber opens on that driver, the flight map stays. The player picked them: the first click on the button of the page
+-- that opens counts at once. said: a driver's key, or what the tag says, { key =, price =, place = }: then nothing opens when the driver
+-- is gone, dearer or goes elsewhere by now -> false, "gone", "price" or "place" (the rule of the slots).
+function Acts.open(said)
+	local key = said
+	if type(said) == "table" then
+		key = said.key
+		local d = key and UI.Driver(key)
+		if not d then return false, "gone" end
+		if (N(d.price) or 0) > (said.price or 0) then return false, "price" end
+		if S(d.dest) and S(d.dest) ~= said.place then return false, "place" end
+	end
+	if not key then return false, "nobody" end
+	UI.Picked("request")
+	if not UI.IsShown() then UI.Toggle(true) end
 	UI.Show("confirm", key)
+	return true
+end
+Mod.Data, Mod.Acts = Data, Acts
+
+-- [draw]
+
+local function tooltipLine(v)
+	-- (decisions H, the author's words) the price beside the wait: the time first with no "about", then "costing" and
+	-- the gold price. The flying sentence after it is a time alone and keeps "about".
+	local line = W.Lf("%s · summon to %s · %s sec · costing %s", v.who, W.PlaceLabel(v.place), v.wait, T.Code("fare") .. money(v.price) .. "|r")
+	if v.cantFly then return line .. ". " .. W.L["No flight discovered here yet."] end
+	if v.fly then return line .. ". " .. W.Lf("Flying: about %s min.", v.fly) end
+	return line
 end
 
 local function getHolder()
@@ -204,52 +251,53 @@ local function getHolder()
 	return holder
 end
 
+-- the ring round a flight point: hollow, the game's own point stands in it
 local function buildMarker(parent)
 	local m = CreateFrame("Frame", nil, parent)
 	m:SetSize(CFG.markerSize, CFG.markerSize)
 	m:EnableMouse(false)
-	local PinsMod = W.Mod("UI.Map.Pins")
-	if type(PinsMod) == "table" and type(PinsMod.Aura) == "function" then
-		local aura = call(PinsMod.Aura, m, CFG.markerInner)
-		if type(aura) == "table" then
-			aura:Hide()
-			m.aura = aura
-		end
-	end
-	if not m.aura then
-		local ring = m:CreateTexture(nil, "ARTWORK")
-		ring:SetAllPoints(m)
-		ring:SetTexture(MEDIA .. "ring")
-		local r, g, b = 0.65, 0.42, 1
-		if type(T.RGB) == "function" then
-			local tr, tg, tb = call(T.RGB, "accent")
-			if N(tr) and N(tg) and N(tb) then r, g, b = N(tr), N(tg), N(tb) end
-		end
-		ring:SetVertexColor(r, g, b, 0.95)
-		m.ring = ring
-	end
+	m.aura = W.Mod("UI.Map.Pins").Ring(m, CFG.markerInner)
+	m.aura:Hide()
 	m:Hide()
 	return m
 end
 
+-- the price beside it
 local function buildTag(parent)
-	local tag = CreateFrame("Button", nil, parent)
-	tag:SetSize(CFG.tagMinW, CFG.tagH)
+	local Pins = W.Mod("UI.Map.Pins")
+	local tag = Pins.PriceTag(parent, "Button", true)
+	tag.face = true -- (its price can be read without the mouse on it)
 	tag:EnableMouse(true)
 	tag:RegisterForClicks("LeftButtonUp")
-	tag.bg = T.Card(tag, CFG.tagMinW, CFG.tagH, { colour = { 0.09, 0.08, 0.17, 0.94 }, radius = 8, border = "accent", solid = true })
-	tag.bg:SetAllPoints(tag)
-	if type(tag.bg.EnableMouse) == "function" then tag.bg:EnableMouse(false) end
-	tag.text = T.Text(tag.bg, "caption", "white", "CENTER", "medium")
-	tag.text:SetPoint("CENTER", tag.bg, "CENTER", 0, 0)
-	safeScript(tag, "OnClick", function() openDriver(tag.driverKey) end)
+	safeScript(tag, "OnClick", function() Pins.Press(tag, Mod, Mod.Refresh) end)
+	local function mouse(on)
+		return function(self)
+			self:Lit(on)
+			Pins.Under(self, on)
+		end
+	end
+	tag:HookScript("OnEnter", mouse(true))
+	tag:HookScript("OnLeave", mouse(false))
+	tag:HookScript("OnHide", mouse(false))
 	tag:Hide()
 	return tag
 end
+-- one flight point's ring and tag, for as long as a driver goes there
+local function newSlot()
+	local h = getHolder()
+	return { marker = buildMarker(h), tag = buildTag(h) }
+end
+local function putAway(slot)
+	slot.marker.aura:Hide()
+	slot.marker:Hide()
+	slot.tag:Hide()
+	slot.tag.driverKey = nil
+	W.Mod("UI.Map.Pins").Forget(slot.tag)
+end
 
 -- Tries right, left, above, then below the flight point; rejects any side overlapping a flight button or Wuber's window.
-local function placeTag(cx, cy, btnRect, tw, th, obstacles, placedTags, sw, sh)
-	local gap, mh = CFG.tagGap, CFG.markerHalf
+local function placeTag(cx, cy, mh, btnRect, tw, th, obstacles, placedTags, sw, sh)
+	local gap = CFG.tagGap -- (mh: half the ring as it is drawn; beside a neighbour it is smaller, and the tag may come closer)
 	local leftEdge = math.min(btnRect.l, cx - mh)
 	local rightEdge = math.max(btnRect.r, cx + mh)
 	local botEdge = math.min(btnRect.b, cy - mh)
@@ -272,9 +320,10 @@ local function placeTag(cx, cy, btnRect, tw, th, obstacles, placedTags, sw, sh)
 	add(leftEdge - gap - tw, cy - th * 1.5 - gap)
 	add(cx - tw / 2, topEdge + gap * 2 + th)
 	add(cx - tw / 2, botEdge - gap * 2 - th * 2)
-	-- (r51 P) still crowded: the same eight spots one, two and three tag-sizes further out, so a tag need not lie over another's price
-	for k = 1, 3 do
-		local dx, dy = (tw + gap) * k, (th + gap) * k
+	-- (r51 P) still crowded: the same eight spots further out, step by step, so a tag need not lie over another's price (3.0.0: never so
+	-- far that it looks like another flight point's)
+	for k = 1, CFG.steps do
+		local dx, dy = CFG.step * k, CFG.step * k
 		add(rightEdge + gap + dx, cy - th / 2)
 		add(leftEdge - gap - tw - dx, cy - th / 2)
 		add(cx - tw / 2, topEdge + gap + dy)
@@ -300,7 +349,7 @@ local function placeTag(cx, cy, btnRect, tw, th, obstacles, placedTags, sw, sh)
 	-- (gauntlet #41) nothing fits on the screen: the nearest spot near the pin, on the screen, clear of the buttons, rings, windows and
 	-- other tags (a tag far from its pin would mislead); none: the tag is left off (never drawn off the screen over a window)
 	if sw and sh and sw >= tw and sh >= th then
-		local reach = ((tw + gap) * 4) ^ 2
+		local reach = CFG.reach ^ 2
 		local step, bestG, bestD = math.max(4, math.floor(th / 2)), nil, nil
 		for y = 0, sh - th, step do
 			for x = 0, sw - tw, step do
@@ -319,15 +368,50 @@ end
 
 function Mod.Hide()
 	watchToken = nil
+	laidOut.on = nil
 	active = {}
-	for i = 1, #pool do
-		if pool[i].marker.aura then pool[i].marker.aura:Hide() end
-		pool[i].marker:Hide()
-		pool[i].tag:Hide()
-	end
+	for i = 1, #pool do putAway(pool[i]) end
 	if holder then holder:Hide() end
 end
 
+-- Notes one value of what the tags are placed by -> the next one's number, and whether anything has changed so far
+local function Noted(i, value, changed)
+	if type(value) == "number" then value = math.floor(value * 10 + 0.5) end
+	if laidOut[i] == value then return i + 1, changed end
+	laidOut[i] = value
+	return i + 1, true
+end
+local function NotedBox(i, r, changed)
+	i, changed = Noted(i, r.l, changed)
+	i, changed = Noted(i, r.r, changed)
+	i, changed = Noted(i, r.b, changed)
+	return Noted(i, r.t, changed)
+end
+-- Has anything the tags are placed by, or say, changed since they were last placed? The map and its layer, the screen, the flight points,
+-- Wuber's windows, the offers, the look of the words. (Looking for free spots is by far the dearest part of a redraw.)
+local WORDS = { "id", "at", "driver", "price", "cantFly", "quiet", "who", "place", "wait", "fly" }
+local function Changed(mr, strata, level, screenW, screenH, boxes, list)
+	local i, changed = 1, not laidOut.on
+	i, changed = NotedBox(i, mr, changed)
+	i, changed = Noted(i, strata, changed)
+	i, changed = Noted(i, level, changed)
+	i, changed = Noted(i, screenW, changed)
+	i, changed = Noted(i, screenH, changed)
+	i, changed = Noted(i, W.Mod("Theme.Flow").mark, changed)
+	i, changed = Noted(i, #boxes, changed)
+	for _, r in ipairs(boxes) do i, changed = NotedBox(i, r, changed) end
+	i, changed = Noted(i, #list, changed)
+	for _, v in ipairs(list) do
+		for _, k in ipairs(WORDS) do i, changed = Noted(i, v[k] == nil and "" or v[k], changed) end
+	end
+	return changed
+end
+
+-- [end]
+
+local offers -- what the tags say (Mod.Data), the same table at every redraw
+local shownNow = 0 -- how many tags show
+Mod.placings = 0 -- (tests) how often the tags were given their places
 -- Builds or updates the flight map pins; returns the number of price tags shown.
 function Mod.Refresh()
 	if W.db and W.db.flightOffers == false then
@@ -351,22 +435,6 @@ function Mod.Refresh()
 		return 0
 	end
 
-	-- Cheapest open driver per place (never my own beacon).
-	local me = myKey()
-	local bestByPlace = {}
-	for _, d in ipairs(UI.Drivers() or {}) do
-		if type(d) == "table" and d.state == "open" and d.key ~= me then
-			local pk = placeKey(d.dest)
-			local price = N(d.price)
-			if pk and price then
-				local cur = bestByPlace[pk]
-				if not cur or price < cur.price then
-					bestByPlace[pk] = { d = d, price = price }
-				end
-			end
-		end
-	end
-
 	-- Map area for TaxiNodePosition fallback (TaxiRouteMap, or FlightMapFrame's ScrollContainer, when shown, else the map).
 	local mapArea = mr
 	local routeMap = _G["TaxiRouteMap"]
@@ -382,10 +450,8 @@ function Mod.Refresh()
 		end
 	end
 
-	-- Read every flight point's button rect (as an obstacle) and collect points with open drivers.
-	local obstacles = {}
-	local matches = {}
-	local seenPlace = {}
+	-- Read every flight point's button rect (as an obstacle), then ask which of them an open driver summons to.
+	local obstacles, points, places = {}, {}, {}
 	for i = 1, count do
 		local nodeName = type(TaxiNodeName) == "function" and S((call(TaxiNodeName, i))) or nil
 		local cx, cy, btnRect
@@ -408,25 +474,18 @@ function Mod.Refresh()
 		if btnRect then
 			obstacles[#obstacles + 1] = btnRect
 			if nodeName then
-				local pk = placeKey(nodeName)
-				local entry = pk and bestByPlace[pk]
-				if entry and not seenPlace[pk] then
-					seenPlace[pk] = true
-					local kind = type(TaxiNodeGetType) == "function" and S((call(TaxiNodeGetType, i))) or nil
-					local cantFly = kind ~= nil and kind ~= "" and kind ~= "CURRENT" and kind ~= "REACHABLE"
-					matches[#matches + 1] = {
-						node = nodeName,
-						short = shortName(nodeName),
-						cx = cx,
-						cy = cy,
-						btnRect = btnRect,
-						d = entry.d,
-						price = entry.price,
-						cantFly = cantFly,
-					}
-				end
+				local kind = type(TaxiNodeGetType) == "function" and S((call(TaxiNodeGetType, i))) or nil
+				points[#points + 1] = { name = nodeName, kind = kind }
+				places[#points] = { cx = cx, cy = cy, btnRect = btnRect }
 			end
 		end
+	end
+	offers = Data(points, offers)
+	local matches = {}
+	for i = 1, #offers do
+		local m = places[offers[i].at]
+		m.v = offers[i]
+		matches[i] = m
 	end
 
 	if #matches == 0 then
@@ -440,15 +499,19 @@ function Mod.Refresh()
 	hookWin()
 
 	local h = getHolder()
+	local strata = aboveStrata(S((call(map.GetFrameStrata, map))) or "MEDIUM")
+	local level = (N((call(map.GetFrameLevel, map))) or 1) + CFG.levelOffset
+	local screenW = N((call(UIParent.GetWidth, UIParent))) or 0
+	local screenH = N((call(UIParent.GetHeight, UIParent))) or 0
+	if not Changed(mr, strata, level, screenW, screenH, obstacles, offers) and h:IsShown() and watchToken then return shownNow end
+	Mod.placings, laidOut.on = Mod.placings + 1, nil
 	-- anchored to the map itself (it follows a move or a resize), one strata above it
 	h:ClearAllPoints()
 	h:SetAllPoints(map)
-	h:SetFrameStrata(aboveStrata(S((call(map.GetFrameStrata, map))) or "MEDIUM"))
-	h:SetFrameLevel((N((call(map.GetFrameLevel, map))) or 1) + CFG.levelOffset)
+	h:SetFrameStrata(strata)
+	h:SetFrameLevel(level)
 	h:EnableMouse(false)
 
-	local screenW = N((call(UIParent.GetWidth, UIParent))) or 0
-	local screenH = N((call(UIParent.GetHeight, UIParent))) or 0
 	active = {}
 	local placedTags = {}
 	local tagsShown = 0
@@ -473,14 +536,11 @@ function Mod.Refresh()
 		if m.ringInner >= CFG.ringMinInner and not hitsAny(ring, winRects, 0) then obstacles[#obstacles + 1] = ring end
 	end
 
+	local Pins = W.Mod("UI.Map.Pins")
+	Pins.Whose(pool, offers, newSlot, putAway) -- (each flight point keeps its tag, also when the list changes order under the mouse)
 	for idx = 1, #matches do
 		local m = matches[idx]
-		local slot = pool[idx]
-		if not slot then
-			slot = { marker = buildMarker(h), tag = buildTag(h) }
-			pool[idx] = slot
-		end
-		local marker, tag = slot.marker, slot.tag
+		local marker, tag, v = pool[idx].marker, pool[idx].tag, m.v
 		marker:ClearAllPoints()
 		marker:SetPoint("CENTER", h, "TOPLEFT", m.cx - mr.l, m.cy - mr.t)
 		marker:EnableMouse(false)
@@ -488,33 +548,31 @@ function Mod.Refresh()
 		local mh = CFG.markerHalf
 		local noRing = m.ringInner < CFG.ringMinInner
 		if noRing or hitsAny({ l = m.cx - mh, r = m.cx + mh, b = m.cy - mh, t = m.cy + mh }, winRects, 0) then
-			if marker.aura then marker.aura:Hide() end
+			marker.aura:Hide()
 			marker:Hide()
 		else
+			local size = math.min(CFG.markerSize, m.ringSize) -- (as large as the ring in it)
+			marker:SetSize(size, size)
 			marker:Show()
-			if marker.aura then
-				marker.aura:SetSize(math.min(CFG.markerInner, m.ringInner))
-				marker.aura:Start()
-			end
+			marker.aura:SetSize(math.min(CFG.markerInner, m.ringInner))
+			marker.aura:SetTone(v.quiet and "plain" or "open")
+			marker.aura:Start()
 		end
 
-		local tagText = m.cantFly and W.Lf("%s · no flight", money(m.price)) or money(m.price)
-		tag.text:SetText(tagText)
-		local sw = N((call(tag.text.GetStringWidth, tag.text))) or 0
-		local tw = math.max(CFG.tagMinW, #tagText * 6 + CFG.tagPadX * 2, math.ceil(sw) + CFG.tagPadX * 2)
-		local th = CFG.tagH
-		local rect = placeTag(m.cx, m.cy, m.btnRect, tw, th, obstacles, placedTags, screenW, screenH)
+		local tagText = v.cantFly and T.Code("quiet") .. W.Lf("%s · no flight", T.Code("fare") .. money(v.price) .. "|r" .. T.Code("quiet")) .. "|r" or money(v.price)
+		local tw, th = tag:Say(tagText), CFG.tagH
+		local rect = placeTag(m.cx, m.cy, math.min(CFG.markerHalf, m.ringSize / 2), m.btnRect, tw, th, obstacles, placedTags, screenW, screenH)
 		local shownTag
 		if rect then
-			tag:SetSize(tw, th)
-			tag.bg:SetSize(tw, th)
 			tag:ClearAllPoints()
 			tag:SetPoint("TOPLEFT", h, "TOPLEFT", rect.l - mr.l, rect.t - mr.t)
-			tag.driverKey = m.d.key
-			local tip = tooltipLine(m.d, m.price, m.short, m.cantFly)
+			tag.driverKey = v.driver
+			Pins.Says(tag, v.driver, v.price, v.place)
+			local tip = tooltipLine(v)
 			if tag._tipLine ~= tip then
 				tag._tipLine = tip
 				T.Tip(tag, tip)
+				T.RefreshTip(tag) -- (the card under the mouse says it too)
 			end
 			tag:Show()
 			placedTags[#placedTags + 1] = rect
@@ -523,25 +581,22 @@ function Mod.Refresh()
 		else
 			tag.driverKey = nil
 			tag:Hide()
+			Pins.Forget(tag)
 		end
 
 		active[#active + 1] = {
-			node = m.node,
-			driver = m.d.key,
-			price = m.price,
-			cantFly = m.cantFly,
+			node = v.id,
+			driver = v.driver,
+			price = v.price,
+			cantFly = v.cantFly,
 			tag = shownTag,
 			marker = marker,
 		}
 	end
 
-	for j = #matches + 1, #pool do
-		if pool[j].marker.aura then pool[j].marker.aura:Hide() end
-		pool[j].marker:Hide()
-		pool[j].tag:Hide()
-	end
-
 	h:Show()
+	Pins.Laid()
+	shownNow, laidOut.on = tagsShown, true
 	local tok = {}
 	watchToken = tok
 	local function watch()
@@ -692,6 +747,20 @@ hookMaps()
 W.Listen("FOLD", onWinChange)
 W.Listen("PAGE", onWinChange)
 W.Listen("NEWS_MOVED", onWinChange) -- the What's new card stands somewhere new: the tags step aside from it there
+
+-- (3.0.0) A driver opened, closed or changed the price, or a setting changed, while the flight map is open: the tags say so within half a
+-- second (many of these come at once: one look for all of them).
+local again
+local function refreshSoon()
+	if again or not mapFrame() then return end
+	again = true
+	W.After(CFG.fresh, function()
+		again = nil
+		if mapFrame() then W.Safe("flightpins", Mod.Refresh) end
+	end)
+end
+W.Listen("DRIVERS", refreshSoon)
+W.Listen("SETTINGS", refreshSoon)
 
 W.On("ADDON_LOADED", function() hookMaps() end)
 W.On("PLAYER_LOGIN", function() hookMaps() end)

@@ -38,7 +38,7 @@ X.same("the rider asks in a fight, is invited in it, and in a second fight takes
 	w:advance(1)
 	P.takeSummon(w, r, true)
 	P.reach(w, r, "arrived")
-	P.pay(w, d, r, 5000)
+	P.pay(w, d, r, 10000)
 	P.stars(w, r, 5)
 	P.idle(w, 20)
 end, "R, A, S:invited, S:summoning, S:arrived, S:paid, T", nil, {
@@ -91,7 +91,7 @@ X.same("the driver's big button in a fight: three clicks do nothing, after it th
 	-- and with the fare in the trade window
 	ok(w:openTrade(d, r), "the trade")
 	w:advance(1)
-	w:typeTradeMoney(r.player, 0, 50, 0)
+	w:typeTradeMoney(r.player, 1, 0, 0)
 	w:tradeAccept(r)
 	w:enterCombat(d)
 	w:advance(0.5)
@@ -102,7 +102,7 @@ X.same("the driver's big button in a fight: three clicks do nothing, after it th
 	w:advance(1)
 	P.wait(w, 10, "the button accepts the trade", function() if d.player.trade then P.press(d) end return not d.player.trade end)
 	P.stars(w, r, 5)
-	eq(r.player.money, 495000, "paid once")
+	eq(r.player.money, 490000, "paid once")
 	P.idle(w, 20)
 end, "R, A, S:arrived, S:paid, T, WUBERT.PAID", nil, {
 	{ "the big button keeps its last macro in a fight", "Drive/Button.lua", "	apply(b, paused)\n	paint(b, paused, true)", "	paint(b, paused, true)" },

@@ -79,7 +79,7 @@ local count = T.count
 local newWorld, clean = T.newWorld, T.clean
 local ANA, BEA, CAL = "Ana Smith", "Bea Jones", "Cal Brown"
 local SPOT = "Undercity"
-local FARE = 5000
+local FARE = 10000
 
 ---------------------------------------------------------------------------
 -- Helpers

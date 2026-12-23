@@ -25,7 +25,8 @@
 -- message says: out of the game and in again, with every file), fight = true (the /reload comes in a fight, which ends 3 s later), "later" (it
 -- starts when the new window is up and Request lies ready, and Request is clicked in it) or
 -- "ask" / "cancel" (and Request / Cancel is clicked while it goes on), lang = "deDE" (the game speaks German: this tree's screens are
--- read in German, a released pack's stay English, it holds no language files), advert = "due" | "recent" (at = "closed").
+-- read in German, a released pack's stay English, it holds no language files), advert = "due" | "recent" (at = "closed"),
+-- fare = 5000 (the driver's price in copper: under 1g the ride ends at it, and the updated driver's own price is 1g from then on).
 return function(T)
 local H, ok, eq = T.H, T.ok, T.eq
 local Old = dofile(T.dir .. "/lib/oldwuber.lua")(H)
@@ -33,7 +34,8 @@ local Ride = { Old = Old }
 local DRIVER, RIDER = "Anita Lift", "Dana Reed"
 local HELPERS = { "Kim Ford", "Lou Grey" }
 local HERE, FAR = "Undercity", "Orgrimmar"
-local FARE = 6500 -- (not the price a new driver starts with: a price lost on the way would show)
+local OWN_FARE = 16500 -- (not the price a new driver starts with: a price lost on the way would show; 1g or more, which stays as it is)
+local FARE = OWN_FARE -- (of the ride being played: Ride.play)
 local RESTART = "Restart the game to finish updating Wuber."
 Ride.RESTART, Ride.DRIVER, Ride.RIDER = RESTART, DRIVER, RIDER
 -- what each player had set in his Wuber, none of it as it comes: all of it must be there at the end
@@ -97,6 +99,11 @@ local function words(c, text, ...)
 end
 local function line(c, text, ...) return "^" .. words(c, text, ...) .. "$" end
 
+-- the fare as the windows write it: "1g 65s", "50s"
+local function fareWords()
+	local g, sil = math.floor(FARE / 10000), math.floor(FARE % 10000 / 100)
+	return (g > 0 and g .. "g" or "") .. (g > 0 and sil > 0 and " " or "") .. (sil > 0 and sil .. "s" or "")
+end
 -- "65s", "1g 20s" -> copper
 local function copper(text)
 	local n, any = 0, false
@@ -251,6 +258,8 @@ local BUTTONS = { "WuberRequestButton", "WuberCancelButton", "WuberDriveButton" 
 -- (the driver's list is read once and dropped, savedAt and orderLast are clocks, newsSeen is this version from now on)
 local MOVES = { queue = true, newsSeen = true, savedAt = true, orderLast = true }
 local GOES_ON = { state = true, stage = true, changed = true, stageSeen = true } -- (gap: the ride went on while there was no window)
+-- (3.0.0) a character's own price under 1g, the least that can be set now, is 1g from the first login on
+local function raised(k, v, n, path) return k == "price" and path:find("%.chars%.[^%.]+$") ~= nil and v < 10000 and n == 10000 end
 local ONE_SESSION = { keepFreeSince = true } -- (Net/Base.lua: when this login first looked for a free channel number; a new login looks anew)
 local function lostValues(was, now, path, out, gap)
 	for k, v in pairs(was) do
@@ -258,7 +267,7 @@ local function lostValues(was, now, path, out, gap)
 			local at = path .. "." .. tostring(k)
 			local n = type(now) == "table" and now[k] or nil
 			if type(v) == "table" then lostValues(v, n, at, out, gap)
-			elseif n ~= v and not (type(now) == "table" and now[k] == v) then out[#out + 1] = ("%s was %s and is %s"):format(at, tostring(v), tostring(n)) end
+			elseif n ~= v and not (type(now) == "table" and now[k] == v) and not raised(k, v, n, path) then out[#out + 1] = ("%s was %s and is %s"):format(at, tostring(v), tostring(n)) end
 		end
 	end
 	return out
@@ -419,7 +428,7 @@ function STEPS.asking(s)
 	eq(s:ride() and s:ride().state, "requesting", "the ride is asked for")
 	s.id = s:ride().id
 	eq(s:ride().price, FARE, "the fare is the one the rider saw")
-	s:whispered(before, "the Request whisper", HERE, "65s")
+	s:whispered(before, "the Request whisper", HERE, fareWords())
 end
 
 function STEPS.queued(s)
@@ -542,7 +551,7 @@ end
 
 function STEPS.paid(s)
 	if not s:trade() or s.blind then STEPS.accepted(s) end
-	s:big("Accept %s from %s", "65s", "Dana")
+	s:big("Accept %s from %s", fareWords(), "Dana")
 	s:waitFor("the gold changes hands", function() return not s:trade() and s.w:player(RIDER).money == s.purse - FARE end, 5)
 	s:waitFor("the driver's list says paid", function() return s:row() and s:row().state == "paid" end, 6)
 	s:waitFor("the rider's ride says paid", function() return (s:ride() and s:ride().paid or 0) >= FARE end, 6)
@@ -660,7 +669,10 @@ function R:settings()
 	for name, set in pairs(SET) do
 		local c = self.w:clientOf(name)
 		for k, v in pairs(set.db) do eq(c.W.db[k], v, name .. "'s setting " .. k) end
-		for k, v in pairs(set.char) do eq(c.W.Char()[k], v, name .. "'s setting " .. k) end
+		for k, v in pairs(set.char) do
+			if k == "price" and c.W.MIN_PRICE_HEARD then v = math.max(v, c.W.MIN_PRICE) end -- (this tree's window: 3.0.0 raises a saved price under 1g)
+			eq(c.W.Char()[k], v, name .. "'s setting " .. k)
+		end
 		for k, v in pairs(set.opts) do eq(c.W.Drive.opts()[k], v, name .. "'s setting " .. k) end
 	end
 end
@@ -703,6 +715,8 @@ end
 local ORDER = { "closed", "looking", "asking", "queued", "invited", "group", "portal", "box", "onway", "landed", "trade", "accepted", "paid", "thanks", "finish" }
 
 function Ride.play(o)
+	FARE = o.fare or OWN_FARE
+	SET[DRIVER].char.price = FARE
 	local w = T.newWorld({ seed = SEED })
 	if o.lang then w:setLocale(o.lang) end
 	local s = setmetatable({ o = o, w = w, restart = {} }, R)
@@ -713,7 +727,7 @@ function Ride.play(o)
 	for name, set in pairs(SET) do
 		local c = w:clientOf(name)
 		for k, v in pairs(set.db) do ok(c.W.db[k] ~= v, "control: " .. k .. " is not like that anyway") c.W.db[k] = v end
-		for k, v in pairs(set.char) do ok(c.W.Char()[k] ~= v, "control: " .. k .. " is not like that anyway") c.W.Char()[k] = v end
+		for k, v in pairs(set.char) do ok(o.fare or c.W.Char()[k] ~= v, "control: " .. k .. " is not like that anyway") c.W.Char()[k] = v end
 		for k, v in pairs(set.opts) do ok(c.W.Drive.opts()[k] ~= v, "control: " .. k .. " is not like that anyway") c.W.Drive.opts()[k] = v end
 	end
 	s.purse, s.till = w:player(RIDER).money, w:player(DRIVER).money

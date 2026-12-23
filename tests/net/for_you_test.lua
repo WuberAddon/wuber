@@ -41,8 +41,8 @@ test("net.for_you: home only while Hearthstone (6948) is on cooldown; secret/unr
 	eq(#r.W.ForYou(), 0, "ready hearthstone gives no home suggestion")
 
 	-- On cooldown (dur > 1.5, still active) -> home suggestion with best open driver
-	addDriver(r, "d1", "Slowlock", "Orgrimmar", 9000, "open")
-	addDriver(r, "d2", "Fastlock", "Orgrimmar", 2000, "open")
+	addDriver(r, "d1", "Slowlock", "Orgrimmar", 19000, "open")
+	addDriver(r, "d2", "Fastlock", "Orgrimmar", 12000, "open")
 	addDriver(r, "d3", "Busylock", "Orgrimmar", 500, "busy")
 	local t0 = r.env.GetTime()
 	r:setItemCooldown(6948, t0, 1800, 1)

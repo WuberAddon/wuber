@@ -82,14 +82,14 @@ test("guards2 b20 mixver 2: 2.4.9 crew driver finishes a 2.4.7 rider's ride afte
 	w:advance(2)
 	eq(d.W.Drive.customers[key(BOB)], nil, "new 2.4.8 rider is not accepted while crew is disconnected")
 
-	-- 2.4.7 rider still gets summoned, arrives, trades 50s and finishes cleanly
+	-- 2.4.7 rider still gets summoned, arrives, trades 1g and finishes cleanly
 	w:summon(d, TESTCHAR)
 	w:advance(1)
 	rOld:clickText("Accept summon")
 	w:advance(4)
 	eq(T.rideState(rOld), "arrived", "2.4.7 rider arrived")
 	w:openTrade(d, rOld)
-	w:tradeMoney(rOld, 5000)
+	w:tradeMoney(rOld, 10000)
 	w:tradeAccept(d)
 	w:tradeAccept(rOld)
 	w:advance(2)

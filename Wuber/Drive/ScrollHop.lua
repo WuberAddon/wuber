@@ -366,7 +366,7 @@ function DR.BookScrollHop(name, fee, rideId)
 	if (DR.NeverRider and DR.NeverRider(key)) or (DR.IsCrewKey and DR.IsCrewKey(key)) then
 		return nil, "crew"
 	end
-	local minFee = math.max(W.MIN_PRICE or 5000, tonumber(opt("scrollHopFee", DR.SCROLL_HOP_DEFAULT_FEE)) or DR.SCROLL_HOP_DEFAULT_FEE)
+	local minFee = math.max(W.MIN_PRICE_HEARD or 5000, tonumber(opt("scrollHopFee", DR.SCROLL_HOP_DEFAULT_FEE)) or DR.SCROLL_HOP_DEFAULT_FEE)
 	fee = validFee(fee) or minFee
 	if fee < minFee then fee = minFee end
 
@@ -492,7 +492,7 @@ function Mod.heard(addr, name, key, f, chan)
 			sendDecline(addr, key, id, "class")
 			return false
 		end
-		local minFee = math.max(W.MIN_PRICE or 5000, tonumber(opt("scrollHopFee", DR.SCROLL_HOP_DEFAULT_FEE)) or DR.SCROLL_HOP_DEFAULT_FEE)
+		local minFee = math.max(W.MIN_PRICE_HEARD or 5000, tonumber(opt("scrollHopFee", DR.SCROLL_HOP_DEFAULT_FEE)) or DR.SCROLL_HOP_DEFAULT_FEE)
 		local offered = validFee(f[3])
 		if not offered or offered < minFee then
 			sendDecline(addr, key, id, "price")

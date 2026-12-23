@@ -35,11 +35,12 @@ local function now()
 	return 0
 end
 
+-- (3.0.0) The driver a suggestion shows: never one with a very low fare (W.DriverList.Quiet), as if nobody drove there.
 local function bestOpenDriver(matchFn)
 	if W.DriverList and type(W.DriverList.Sorted) == "function" then
 		local list = W.DriverList.Sorted("best", {
 			match = function(d)
-				return type(d) == "table" and d.state == "open" and matchFn(d)
+				return type(d) == "table" and d.state == "open" and not W.DriverList.Quiet(d) and matchFn(d)
 			end,
 		})
 		return list[1]

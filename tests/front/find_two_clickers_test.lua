@@ -277,17 +277,14 @@ test("find two clickers: multi-button toast anchors text TOPLEFT+TOPRIGHT with T
 	ok(t ~= nil, "multi-button toast created")
 	eq(t.text:GetJustifyV(), "TOP", "multi-button toast text uses TOP vertical justification")
 
-	local hasTopLeft, hasTopRight = false, false
+	local hasTopLeft = false
 	for i = 1, t.text:GetNumPoints() do
 		local pt, rel, relPt, x, y = t.text:GetPoint(i)
-		if pt == "TOPLEFT" and rel == t.card and relPt == "TOPLEFT" and x == 55 and y == -12 then
-			hasTopLeft = true
-		elseif pt == "TOPRIGHT" and rel == t.card and relPt == "TOPRIGHT" and x == -14 and y == -12 then
-			hasTopRight = true
-		end
+		if pt == "TOPLEFT" and rel == t.card and relPt == "TOPLEFT" and x == 55 and y == -12 then hasTopLeft = true end
 	end
 	ok(hasTopLeft, "multi-button toast text anchored TOPLEFT (55, -12)")
-	ok(hasTopRight, "multi-button toast text anchored TOPRIGHT (-14, -12)")
+	-- (3.0.0: a width of its own in place of the second anchor)
+	ok(t.text:GetWidth() > 100 and 55 + t.text:GetWidth() <= t.card:GetWidth() - 14 + 0.5, ("multi-button toast text ends 14 before the card's right edge: %.1f of %.1f"):format(t.text:GetWidth(), t.card:GetWidth()))
 
 	-- Unbounded-width line fallback when GetStringHeight returns 0
 	local origGetStringHeight = t.text.GetStringHeight
@@ -305,6 +302,9 @@ test("find two clickers: multi-button toast anchors text TOPLEFT+TOPRIGHT with T
 	w:advance(5)
 	local t3 = W.UI.Toast("Plain follow-up toast", "info", nil, true)
 	ok(t3 ~= nil, "plain toast created")
-	eq(t3.text:GetJustifyV(), "MIDDLE", "plain toast restores MIDDLE vertical justification on pooled frame")
+	-- (3.0.0: the words' place says where they stand, not their justification)
+	local _, _, _, _, y = t3.text:GetPoint(1)
+	local off = -y + t3.text:GetStringHeight() / 2 - t3.card:GetHeight() / 2
+	ok(math.abs(off) <= 2, "plain toast: its words stand in the middle again on a pooled frame, off by " .. off)
 	T.clean(w)
 end)

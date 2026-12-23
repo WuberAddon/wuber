@@ -138,12 +138,19 @@ test("mutation b19 regulars who is a regular and the price they get", function()
 	eq(DR.RegularPrice("Pat Rider"), 7500, "no place: the driver's price")
 	DR.char().price = 10001
 	eq(DR.RegularPrice("Pat Rider", "Undercity"), 7500, "floored to copper")
+	-- (3.0.0) a driver's own price starts at 1g; a regular's may still go down to 50s, the lowest fare that is heard
 	DR.char().price = 6000
-	eq(DR.RegularPrice("Pat Rider", "Undercity"), 5000, "never under Wuber's lowest fare")
+	eq(DR.RegularPrice("Pat Rider", "Undercity"), 7500, "a price under 1g is 1g")
+	DR.SetRegulars(5, 50)
+	eq(DR.RegularPrice("Pat Rider", "Undercity"), 5000, "half off 1g")
+	DR.char().regulars.off = 50
+	DR.char().captain, DR.char().price = "Bea Jones", 6000 -- (a captain with an older Wuber asks 60s)
+	eq(DR.RegularPrice("Pat Rider", "Undercity"), 5000, "never under the lowest fare that is heard")
 	DR.char().price = 5001
 	eq(DR.RegularPrice("Pat Rider", "Undercity"), 5000, "one copper under the driver's own")
 	DR.char().price = 5000
 	eq(DR.RegularPrice("Pat Rider", "Undercity"), nil, "at the lowest fare: nothing to give")
+	DR.char().captain = ""
 	T.clean(w)
 end)
 

@@ -57,7 +57,7 @@ test("dec g: a paid ride cancelled does not say 'Nothing to pay' beside the rain
 	r:clickText("Accept invite") w:advance(1)
 	w:move(T.ANITA, "Orgrimmar") w:advance(0.05) -- the driver walks over to the rider
 	ok(w:openTrade(r, d), "trade opens")
-	w:typeTradeMoney(r, 0, 50, 0)
+	w:typeTradeMoney(r, 1, 0, 0)
 	w:tradeAccept(r) w:tradeAccept(d)
 	w:advance(0.3)
 	ok(r.W.CancelRide(), "cancelled")

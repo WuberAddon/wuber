@@ -59,28 +59,51 @@ local function faults(list, room, out)
 	return out
 end
 
--- every nth text of the client's own language, in a fixed order
-local function sample(W, n)
+-- how wide the longest word of a text is
+local function longest(Th, page, size, text)
+	local fs, most = words(Th, page, size, ""), 0
+	for word in text:gmatch("%S+") do
+		fs:SetText(word)
+		most = math.max(most, H.metricLayout(fs).width)
+	end
+	fs:Hide()
+	return most
+end
+
+-- every nth text of the client's own language, in a fixed order (fits: the next one that does, when that one does not)
+local function sample(W, n, fits)
 	local keys, list = {}, {}
 	for k, v in pairs(W.L) do
 		if type(k) == "string" and type(v) == "string" and v:find("%S") then keys[#keys + 1] = k end
 	end
 	table.sort(keys)
-	for i = 1, #keys, n do list[#list + 1] = W.L[keys[i]] end
+	for i = 1, #keys, n do
+		local at = i
+		while fits and keys[at + 1] and not fits(W.L[keys[at]]) do at = at + 1 end
+		list[#list + 1] = W.L[keys[at]]
+	end
 	local own = 0
 	for i = 1, #keys, n do if W.L[keys[i]] ~= keys[i] then own = own + 1 end end
 	return list, #keys, own
 end
 
 for _, loc in ipairs({ "deDE", "ruRU", "frFR", "esES", "esMX", "ptBR", "koKR", "zhCN", "zhTW" }) do
+	local spaced = not loc:find("^zh") and loc ~= "koKR" -- (Chinese and Korean lines break inside a word)
 	test("v3 words: no text of this language is cut or lies over another in a column, wide or narrow: " .. loc, function()
 		real(loc, function()
 			local w, c, Th, page = world(loc)
-			local texts, all, own = sample(c.W, 40)
+			-- (no column can break a word: one longer than the narrowest column in these letters is tried in the next smaller ones,
+			-- and one longer than it even in the smallest is not for such a column)
+			local function fits(text, size) return not spaced or longest(Th, page, size or "caption", text) <= 144 end
+			local texts, all, own = sample(c.W, 40, fits)
 			ok(#texts >= 40 and own > #texts * 0.8, "enough texts, in this language: " .. own .. " of " .. #texts .. " of " .. all)
 			local col = Th.Column(page, { scroll = true })
 			local labels, sizes = {}, { "caption", "body", "heading", "title" }
-			for i, text in ipairs(texts) do labels[i] = col:Add(words(Th, col.body, sizes[i % 4 + 1], text)) end
+			for i, text in ipairs(texts) do
+				local at = i % 4 + 1
+				while at > 1 and not fits(text, sizes[at]) do at = at - 1 end
+				labels[i] = col:Add(words(Th, col.body, sizes[at], text))
+			end
 			local bad = {}
 			for _, width in ipairs({ 360, 180, 520 }) do
 				page:SetWidth(width)

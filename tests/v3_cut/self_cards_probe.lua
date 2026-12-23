@@ -22,7 +22,8 @@ local function said(ctx, name)
 		local p = S[o].parent
 		while p and p ~= root do p = S[p].parent end
 		local piece = U.E.nameOf(o)
-		if p and visible(o) and piece:find("^InFlight%.lua:") then
+		-- (the portal of the offer comes from FX/Effects.lua: that counts as an effect in every card)
+		if p and visible(o) and piece:find("^InFlight%.lua:") and not piece:find("(Effects.lua)", 1, true) then
 			pieces = pieces + 1
 			if U.fxOwned(piece, ctx.me) then yes = yes + 1 end
 		end

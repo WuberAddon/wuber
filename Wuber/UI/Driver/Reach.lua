@@ -238,7 +238,7 @@ local function readFacts(t)
 	f.maxGroup, f.groupSize = N(dr("MaxGroup")), N(dr("GroupSize"))
 	-- the channel
 	local C, B, Sl = mod("Net.Channels"), mod("Net.Base"), mod("Net.ChannelSlots")
-	local st = try(W.ChannelStatus)
+	local st = try(W.ChannelStatus, true)
 	st = type(st) == "table" and st or {}
 	local live = (W.CHANNEL_CYCLE_ON and S(st.live)) or nil
 	if live and (lower(live) == "wubernet" or try(C.isName, live) ~= true) then live = nil end

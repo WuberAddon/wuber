@@ -10,7 +10,7 @@
 -- Uses: Core.Base; at call time Net.Base (fb, NETK, now), Net.Discovery (round, riderPlaces), Net.Rings (qArgs, K.MIN_VER),
 --   Net.RingList (the codec), Net.RingBudget (offer), W.After; optional: Net.RingTrust (listsOk, toldRow, audit,
 --   goneSaid)
--- Later: (nothing)
+-- Later: Net.DriverList (W.DriverList.Quiet, run time)
 -- Events: none; section A starts one-shot timers only from the two hooks in Net.Discovery while the switch is on; section B
 --   runs on the one-second beacon clock (a hook in Net.Beacons) and has no timer of its own
 -- Standalone: no
@@ -1209,13 +1209,14 @@ local function whereAsk(t)
 			for _, p in ipairs(empty) do
 				if d.dest and W.SamePlace(d.dest, p) then shown = true break end
 			end
-			if shown or anywhere then list[#list + 1] = { d = d, shown = shown, fav = W.IsFav and W.IsFav(key) == true or false } end
+			if shown or anywhere then list[#list + 1] = { d = d, shown = shown, fav = W.IsFav and W.IsFav(key) == true or false, low = W.DriverList.Quiet(d) } end
 		end
 	end
 	if #list == 0 then return end
 	table.sort(list, function(a, b)
 		if a.shown ~= b.shown then return a.shown end
 		if a.fav ~= b.fav then return a.fav end
+		if a.low ~= b.low then return b.low end -- (3.0.0: a very low fare is not asked first)
 		local pa, pb = W.Num(a.d.price) or 0, W.Num(b.d.price) or 0
 		if pa ~= pb then return pa < pb end
 		return a.d.key < b.d.key

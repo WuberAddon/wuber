@@ -442,17 +442,17 @@ test("v292 top ranks: Map pin, Driver Console, Trophy Shelf, all 11 DRIVE_RANK p
 	r.W.drivers["bob stone"] = row
 	Pins.Paint(pin, row, false, 0.5, false)
 	eq(pin.topMedalId, nil, "4999 map pin has no gold top medal")
-	ok(pin.rimSet ~= MapBase.GOLD, "4999 map pin rim is NOT gold")
+	ok(pin.rimSet ~= "opengold", "4999 map pin rim is NOT gold")
 
 	row.rank = 5000
 	Pins.Paint(pin, row, false, 0.5, false)
-	eq(pin.rimSet, MapBase.GOLD, "5000 map pin rim is gold")
+	eq(pin.rimSet, "opengold", "5000 map pin rim is gold")
 	eq(pin.topMedalId, "rift_captain", "5000 map pin shows rift_captain top medal")
 	ok(pin.topMedals and pin.topMedals.rift_captain and pin.topMedals.rift_captain:IsShown(), "5000 map pin top medal shown")
 
 	row.rank = 99999
 	Pins.Paint(pin, row, false, 0.5, false)
-	eq(pin.rimSet, MapBase.GOLD, "99999 map pin rim is gold")
+	eq(pin.rimSet, "opengold", "99999 map pin rim is gold")
 	ok(pin.auraRing and pin.auraRing.gold == true, "map pin aura ring is gold")
 	eq(pin.topMedalId, "owns_fleet", "99999 map pin shows owns_fleet top medal")
 	ok(pin.topMedals and pin.topMedals.owns_fleet and pin.topMedals.owns_fleet:IsShown(), "99999 map pin top medal shown")

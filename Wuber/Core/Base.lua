@@ -3,7 +3,7 @@
 --   W.SEEDS block tools/build-seeds.js rewrites), secret-value guards (W.Plain/Str/Num), saved-settings
 --   defaults and W.InitDB / W.Char.
 -- API: W.ADDON, Wuber, W.VERSION, W.PREFIX, W.CHANNEL, W.PROTO, W.CREATOR, W.IsCreator, W.IsVig, W.VigGold,
---   W.CheckVigCode, W.UnlockVig, W.VigFlag, W.VigHeard, W.VIG_CODES, W.VIG_REVOKED, W.MIN_PRICE,
+--   W.CheckVigCode, W.UnlockVig, W.VigFlag, W.VigHeard, W.VIG_CODES, W.VIG_REVOKED, W.MIN_PRICE, W.MIN_PRICE_HEARD,
 --   W.SCROLL_HOP_ON, W.MANY_DRIVERS_ON, W.FOUNDER_RULESET, W.RulesetOf, W.Ruleset, W.NamedRuleset, W.ServerId, W.SetRuleset, W.RulesetChosen, W.RulesetSource, W.RulesetKnown, W.OnFounderRuleset, W.SaveCharFacts, W.SEEDS, W.SEED_FOUNDERS, W.SeedList,
 --   W.IsSeed, W.PIONEERS, W.PIONEER_NO, W.PIONEER_PLACES, W.PIONEER_LEFT, W.PioneerKind, W.PioneerNo, W.IsPioneer, W.PioneerNames, W.Plain, W.Str, W.Num, W.DEFAULTS,
 --   W.CHAR_DEFAULTS, W.InitDB, W.Char, W.Advanced, W.SetAdvanced, W.XMAS_HAT_TEX, W.IsXmasDay, W.XmasPreview, W.SetXmasPreview, W.XmasHatOn,
@@ -243,8 +243,11 @@ function W.UnlockVig(code, t1, t2)
 	if W.FX and type(W.FX.OnVig) == "function" then pcall(W.FX.OnVig) end
 	return true
 end
-W.MIN_PRICE = 5000      -- 50s: the lowest fare on the network (drivers' time is worth it).
-                        -- Riders never see a driver beaconing less; drivers can't set less.
+-- (3.0.0) What a player may SET and what is still HEARD from others are two numbers. An older Wuber lets its driver ask 50s
+-- and its rider offer 50s, WUBER HOUR is 67s and a regular's own price may be under 1g: these are listed, booked and paid as said.
+W.MIN_PRICE = 10000     -- 1g: the lowest fare a driver can set and a rider can offer (WUBER HOUR: W.WUBER_HOUR_PRICE)
+W.MIN_PRICE_HEARD = 5000 -- 50s: the lowest fare that counts in a message, a request, an agreed ride or a saved one; a driver
+                        -- beaconing less is not shown to riders at all. No player's own setting is held to this one.
 W.TIMEGOLD_ON = true     -- 2.7.0: "time is gold" (W.OwnWay): fly-or-summon from the flight paths this character has; false = the old lines
 W.SCROLL_HOP_ON = false -- 2.6.1: Scroll of Liminal Passage hop route switch (anti-abuse protection is on by default)
 W.MANY_DRIVERS_ON = true -- 3.0.0: the driver list with short rows for many drivers (the rider's list reads it; false = the full cards)
@@ -1048,7 +1051,7 @@ W.GLOW = {
 -- put it online by itself).
 W.CHAR_DEFAULTS = {
 	drive = false,          -- online as a driver
-	price = 5000,           -- copper
+	price = 10000,          -- copper (W.MIN_PRICE)
 	service = "",           -- the name riders see; "" = the character's name
 	team = 1,               -- Warlocks summoning together (1..3); riders bring 3 - team helpers
 	badge = "",             -- the driver's badge (an id from W.BADGES), beaconed; "" none
@@ -1233,6 +1236,19 @@ function W.SetAdvanced(on)
 	if W.Fire then W.Fire("SETTINGS", "advanced") end
 end
 
+-- (3.0.0) Once for each character: a fare saved under today's lowest (W.MIN_PRICE) becomes the lowest. While the character
+-- clicks for a captain the price in use is the captain's (who may have an older Wuber): the character's own one, kept aside,
+-- is raised. c.priceRaised: still to be told, by the driver engine when this character opens (DR.TellPriceRaised).
+local function raisePrice(c)
+	c.priceFloor = W.MIN_PRICE
+	local own = c
+	if type(c.captain) == "string" and c.captain ~= "" then own = type(c.crewOwn) == "table" and c.crewOwn or nil end
+	local price = own and tonumber(own.price)
+	if price and price < W.MIN_PRICE then own.price, c.priceRaised = W.MIN_PRICE, true end
+	local least = tonumber(c.lowestPrice) -- (the lowest offer this driver takes: nil or 0 is off)
+	if least and least > 0 and least < W.MIN_PRICE then c.lowestPrice = W.MIN_PRICE end
+end
+
 -- This character's driver settings (W.CHAR_DEFAULTS), created on first use.
 function W.Char()
 	local db = W.db or W.InitDB()
@@ -1255,5 +1271,6 @@ function W.Char()
 		db.chars[key] = c
 	end
 	fill(c, W.CHAR_DEFAULTS)
+	if c.priceFloor ~= W.MIN_PRICE then raisePrice(c) end
 	return c
 end

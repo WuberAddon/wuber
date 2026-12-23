@@ -181,7 +181,17 @@ test("hide names: on, the rider's gifted-ride toasts and the Stowaways card draw
 	if W.UI.state.splashing then W.UI.EndSplash() end
 	W.UI.RefreshNow()
 	w:advance(3)
-	local card = all(r)
+	-- the driver of a spot is named in its row's tooltip
+	local tips = {}
+	for _, f in ipairs(r.widgets) do
+		local tip = f.wuberTip
+		if tip and f.IsVisible and f:IsVisible() then
+			local text = tip.text
+			if type(text) == "function" then text = text(f) end
+			tips[#tips + 1] = plain(tostring(text))
+		end
+	end
+	local card = all(r) .. " | " .. table.concat(tips, " | ")
 	eq(leaks(card), "", "the Stowaways card leaks: " .. card)
 	ok(card:find("Driver ", 1, true), "the card's driver line is numbered: " .. card)
 	eq(#w.errors, 0, table.concat(w.errors, "; "))

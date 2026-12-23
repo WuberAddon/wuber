@@ -1,4 +1,4 @@
--- tests/attacks/shown_place_test.lua: "Request summon, up to 51s" never costs more than it says: the place's page and "Where to?",
+-- tests/attacks/shown_place_test.lua: "Request summon, up to 1g 1s" never costs more than it says: the place's page and "Where to?",
 -- in all four ways a click reaches the engine, and for the later drivers of the booking. Run through tests/run.lua.
 local T = ...
 local A = dofile(T.dir .. "/lib/attacks.lua")(T)

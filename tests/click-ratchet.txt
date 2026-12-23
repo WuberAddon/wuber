@@ -153,8 +153,6 @@
 1	tests/r54/e_modebar_test.lua
 1	tests/r55/bounty_card_room_test.lua
 1	tests/report/blocked_origin_test.lua
-1	tests/retired/lab-full-rr-ride.lua
-1	tests/retired/rr-end-to-end.lua
 2	tests/round12_c.lua
 2	tests/round13_c.lua
 10	tests/round2.lua
@@ -198,7 +196,6 @@
 2	tests/v3_commands/old_r49_b_sheet_head_test.lua
 1	tests/v3_customers/old_r28_o_why_test.lua
 1	tests/v3_done/old_net_rides_test.lua
-1	tests/v3_driveparts/old_google_b3_driver_build_guards_test.lua
 3	tests/v3_drivers/old_rem_simple_rider_test.lua
 5	tests/v3_earnings/old_dec_n_undo_limits_test.lua
 1	tests/v3_home/old_rem_simple_rider_test.lua
@@ -211,7 +208,6 @@
 2	tests/v3_slots/old_dec_n_undo_limits_test.lua
 1	tests/v3_slots/old_round8_c_test.lua
 7	tests/v3_toasts/old_dec_n_undo_limits_test.lua
-1	tests/winners/core_wrapped_test.lua
 17	tests/winners/drive_button_test.lua
 1	tests/winners/drive_cast_test.lua
 15	tests/winners/drive_chat_test.lua

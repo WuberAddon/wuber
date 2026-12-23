@@ -16,15 +16,15 @@ end
 
 -- a rider who asked for a summon to PLACE with the page's own buttons; a driver there who is not open yet
 local function askedScene()
-	local S = C.scene({ second = { price = 5200, spot = PLACE, state = "off" } })
+	local S = C.scene({ second = { price = 10200, spot = PLACE, state = "off" } })
 	ASK.type(S, PLACE)
-	ASK.ask(S, 7500)
+	ASK.ask(S, 15000)
 	local sent = wsOf(S.w, S.r.player.name)
-	ok(#sent == 1 and sent[1][3] == PLACE and sent[1][4] == "7500", "control: the ask went out")
+	ok(#sent == 1 and sent[1][3] == PLACE and sent[1][4] == "15000", "control: the ask went out")
 	return S
 end
 
-for _, copper in ipairs({ 5000, 7500, 10000 }) do
+for _, copper in ipairs({ 10000, 15000, 20000 }) do
 	A.attack("ask-price-" .. copper, "a rider's pledge reaches the drivers whole, beside two others", function()
 		local w = T.newWorld()
 		local d = T.driver(w, T.ANITA)
@@ -33,7 +33,7 @@ for _, copper in ipairs({ 5000, 7500, 10000 }) do
 		w:addBot("Emil Rider", { spot = "Orgrimmar" })
 		T.settle(w)
 		S.r.W.db.coach = true
-		for _, bot in ipairs({ "Dora Rider", "Emil Rider" }) do w:inject(bot, "W~1~" .. PLACE .. "~5000~H~30", "CHANNEL") end
+		for _, bot in ipairs({ "Dora Rider", "Emil Rider" }) do w:inject(bot, "W~1~" .. PLACE .. "~10000~H~30", "CHANNEL") end
 		ASK.type(S, PLACE)
 		ASK.ask(S, copper)
 		w:advance(3)
@@ -49,7 +49,7 @@ A.attack("ask-served", "no ask is offered or taken for a place an open driver se
 	local S = C.scene()
 	ASK.type(S, C.PLACE)
 	A.promise(ASK.button(S) == nil, "beside an open driver no ask is offered")
-	A.promise(S.r.W.Bounty.Pin(C.PLACE, 5000) == false, "and the engine takes none")
+	A.promise(S.r.W.Bounty.Pin(C.PLACE, 10000) == false, "and the engine takes none")
 	S.w:advance(2)
 	A.promise(#wsOf(S.w, S.r.player.name) == 0, "no message goes out")
 	T.clean(S.w)
@@ -78,12 +78,12 @@ local function handsOver(leads)
 	ok(S.r.W.drivers[S.bkey] and S.r.W.drivers[S.bkey].state == "open", "control: the rider heard of the driver")
 	local b = leads(S)
 	S.w:advance(1)
-	A.promise(b and H.visible(b) and C.sees(S.r, "Bob") and C.seesPrice(S.r, 5200),
+	A.promise(b and H.visible(b) and C.sees(S.r, "Bob") and C.seesPrice(S.r, 10200),
 		"a minute and a half after a driver opened, the page still names them and the price, with a Request button")
 	C.mark(S)
 	S.r:clickOn(b)
 	S.w:advance(0.5)
-	C.oneRequest(S, C.sent(S), "after", { to = T.BOB, place = PLACE, price = 5200 })
+	C.oneRequest(S, C.sent(S), "after", { to = T.BOB, place = PLACE, price = 10200 })
 	T.clean(S.w)
 end
 A.attack("ask-hands-over", "a driver opens at the place asked for: the page leads to them", function() handsOver(ASK.leads) end)
@@ -99,7 +99,7 @@ A.attack("ask-zone", "a zone typed offers its town", function()
 	local S = C.scene()
 	ASK.type(S, "Winterspring")
 	A.promise(C.sees(S.r, "Everlook"), "a zone offers its towns (Everlook, in Winterspring)")
-	ASK.ask(S, 5000)
+	ASK.ask(S, 10000)
 	local sent = wsOf(S.w, S.r.player.name)
 	A.promise(#sent == 1 and sent[1][3] == "Everlook", "and the ask goes out for the town")
 	T.clean(S.w)
