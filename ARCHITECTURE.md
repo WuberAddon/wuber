@@ -71,7 +71,7 @@ not the folder.
 |---|---|---|
 | `Wuber/Core/` | 14 | 7640 |
 | `Wuber/Locales/` | 9 | 47925 |
-| `Wuber/Net/` | 41 | 28758 |
+| `Wuber/Net/` | 41 | 28776 |
 | `Wuber/Theme/` | 6 | 7279 |
 | `Wuber/Theme/Skins/` | 10 | 1144 |
 | `Wuber/FX/` | 4 | 6718 |
@@ -80,13 +80,13 @@ not the folder.
 | `Wuber/UI/Rider/` | 17 | 15680 |
 | `Wuber/UI/Settings/` | 5 | 6644 |
 | `Wuber/UI/Map/` | 4 | 2813 |
-| `Wuber/Drive/` | 31 | 27291 |
+| `Wuber/Drive/` | 31 | 27361 |
 | `Wuber/UI/Driver/` | 17 | 20921 |
 | `Wuber/Eats/` | 11 | 3799 |
 | `Wuber/UI/Eats/` | 6 | 3519 |
 | `Wuber/Stow/` | 6 | 1005 |
 | `Wuber/UI/Stow/` | 3 | 1456 |
-| total | 210 | 206484 |
+| total | 210 | 206572 |
 
 ### Modules in load order
 
@@ -335,7 +335,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/net/transport_test.lua` (not written yet); standalone: no
 
 #### 31. Net.Beacons
-`Wuber/Net/Beacons.lua`, 1629 lines. D/X/Q both ways: drivers heard by riders (heardBeacon, W.DriversSorted, W.Prominence, W.Ping) and the driver side (provider/engine, W.SendBeacon, the whisper push to riders, Q answers, W.SetDriving).
+`Wuber/Net/Beacons.lua`, 1645 lines. D/X/Q both ways: drivers heard by riders (heardBeacon, W.DriversSorted, W.Prominence, W.Ping) and the driver side (provider/engine, W.SendBeacon, the whisper push to riders, Q answers, W.SetDriving).
 
 - API: W.hiddenDrivers, W.ExpireDrivers, W.HiddenByMe, W.IsHidden, W.HeardDriver, W.DriversChanged, W.DriversSorted, W.OwnWordFirst, W.LowerFare, W.OwnWordRows, W.RowStanding (2.9.6: a driver's own word counts before others'), W.EvenNumber, W.TieRank (2.9.6: who comes first at one price), W.Prominence, CX.ping, W.Ping, W.provider, W.engine, W.DriverImpl, W.SetEngine, W.SetLocalDriver, W.Provider, W.DriverBeacon, W.BeaconFor, W.PriceOk, W.RealmHere, W.CleanRealm, CX.isolated, CX.beacon, CX.found, W.SendBeacon, W.RiderBooked, W.SetDriving, W.ChannelTestD (Net.Channels' test of a name: her unchanged D there), W.RealmClaimTag, W.HeardRealmClaim, W.RealmClaims, W.ResetRealmClaims (2.9.0: realm type learned from other players, D field 32, Q field 9), W.InMyGuild, W.GuildRideWith (2.8.2: "Guild rides on the house", D field 31), NETK.{RIDER_KEEP,PUSH_MAX,REPLY_QUIET,REPLY_CAP,STAGGER_MAX,BOOKED_FOR,DRIVER_TTL_WHISPER,PRICE_GRACE_WHISPER}
 - Uses: Net.Base, Net.Community, Net.Transport; Later: Net.Counts (W.CountBelieved: D field 22), FX.Emblem (W.EmblemHeard: beacon D field 20, W.EmblemFlag: our D field 20 and Q field 2), Net.Channels (dirty, room, dirtySent: a dropped D goes once when one would pass)
@@ -431,7 +431,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/net/flights_test.lua` (not written yet); standalone: no
 
 #### 43. Net.Inbox
-`Wuber/Net/Inbox.lua`, 413 lines. Hearing messages: the CHAT_MSG_ADDON / CHAT_MSG_WHISPER dispatchers (over GUILD, PARTY and RAID only a Q and a K are heard, W.db.groupShare), channel notices, club events, the 1 s net tick and Net start-up at login.
+`Wuber/Net/Inbox.lua`, 415 lines. Hearing messages: the CHAT_MSG_ADDON / CHAT_MSG_WHISPER dispatchers (over GUILD, PARTY and RAID only a Q and a K are heard, W.db.groupShare), channel notices, club events, the 1 s net tick and Net start-up at login.
 
 - API: W.NetTick
 - Uses: Net.Base, Net.Community, Net.Beacons, Net.Requests, Net.Rides, Net.Favourites, Net.Discovery; Later: Net.Bounty (tick), Net.GroupRoute (tick), FX.Moments (markRestored), FX.Emblem (W.EmblemHeard: the Q ping's field 2), Net.BusyZones (W.BusyZones.Heard: a Q from a rider), Net.Channels (heard: a message on one of our names; notice: a kick or a ban of this character, or a password set on a name she is in, is a lock)
@@ -1159,10 +1159,10 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/v24/careful_test.lua`; standalone: no
 
 #### 134. Drive.AutoReply
-`Wuber/Drive/AutoReply.lua`, 1082 lines. Auto-reply whisper for clear public summon requests (Wuber 2.4).
+`Wuber/Drive/AutoReply.lua`, 1152 lines. Auto-reply whisper for clear public summon requests (Wuber 2.4).
 
 - API: W.Drive, DR.REPLY_EVERY, DR.REPLY_MAX, DR.REPLY_AGAIN, DR.PORTAL_REPLY_HOURLY, DR.ReplyText, DR.DealText, DR.ReplyPlace, DR.PortalAsk, DR.PortalSeller, DR.CanReply, DR.ReplyTurn, DR.TryReply, DR.LastReply, DR.ReplyHeard, DR.ReplyAsked, DR.CanManualReply, DR.ManualReply, DR.ReplyTurnAmong (2.9.6, for tests)
-- Uses: Drive.Places, Drive.Careful; Later: Drive.Core and Drive.Team (DR.char, DR.units, DR.KeyHasApp, DR.UnitClassKey, DR.Send at run time), Drive.Queue (DR.Busy, DR.NeverRider, DR.ServedPlaces, DR.AskedFor, DR.CanInvite, DR.Travelling, DR.Classify, DR.Count, DR.FreeSeats, DR.customers, DR.units, DR.leftEarly, DR.LEFT_EARLY_KEEP at run time), Drive.Service (DR.Selling at run time), Drive.Book (DR.ServeHold at run time)
+- Uses: Drive.Places, Drive.Careful; Later: Drive.Core and Drive.Team (DR.char, DR.units, DR.KeyHasApp, DR.UnitClassKey, DR.Send at run time), Drive.Queue (DR.Busy, DR.NeverRider, DR.ServedPlaces, DR.AskedFor, DR.CanInvite, DR.Travelling, DR.Classify, DR.Count, DR.FreeSeats, DR.customers, DR.units, DR.leftEarly, DR.LEFT_EARLY_KEEP at run time), Drive.Service (DR.Selling at run time), Drive.Book (DR.ServeHold at run time), Net.Beacons (Mod.Riding, Mod.LastSaid at run time)
 - Events: (none)
 - Test: `tests/v24/autoreply_test.lua`; standalone: no
 

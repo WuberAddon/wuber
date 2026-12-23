@@ -1080,13 +1080,29 @@ local function holdBeacon(delay, sig)
 	end)
 end
 
+-- (2.9.7) Whether a driver's row tells of a ride on the way: riders ahead (field 28, sent while open and taking the next
+-- rider) beyond those who only wait in the queue (field 13). It is that driver's DR.Busy, as the others can read it.
+function Mod.Riding(d)
+	return d.state == "open" and (tonumber(d.ahead) or 0) > (tonumber(d.queue) or 0)
+end
+
+-- (2.9.7) What the others last heard of us: { state, dest, ver, queue, ahead }, read from our own D as it came back on the channel
+-- (Net.Inbox), so it changes when their rows do; nil while no beacon of ours is out.
+local said
+function Mod.OwnEcho(f)
+	said = { state = f[7], dest = f[1], ver = f[11], queue = netInt(f[13], 0, 40, nil), ahead = netInt(f[28], 1, 2, nil) }
+end
+function Mod.LastSaid()
+	return beacon.online and said or nil
+end
+
 -- Sends our beacon (D) now, or once 5 s have passed since the last; or X once if we have
 -- just stopped driving. Returns whether a D was sent or is on its way.
 function W.SendBeacon()
 	local b = beaconFor(nil)
 	if not b then
 		if beacon.online then
-			beacon.online, beacon.sig = false, nil
+			beacon.online, beacon.sig, said = false, nil, nil
 			W.SendChannel("X")
 		end
 		-- (2.6.5, faction first: her X on WuberNet too, where the bridge spoke for 2.6.4 riders)

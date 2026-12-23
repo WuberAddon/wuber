@@ -108,6 +108,8 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 			local slots = W.Mod("Net.ChannelSlots") -- (2.6.5: the LIVE rate and the echo time)
 			if slots.echo then slots.echo(chanName, localID) end
 		end
+		local kind, _, f = W.Decode(text)
+		if kind == "D" and chan == "CHANNEL" then BeaconsMod.OwnEcho(f) end -- (2.9.7: what the others read of us now)
 		return
 	end
 	local kind, proto, f = W.Decode(text)

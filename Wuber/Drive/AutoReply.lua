@@ -3,11 +3,13 @@
 -- API: W.Drive, DR.REPLY_EVERY, DR.REPLY_MAX, DR.REPLY_AGAIN, DR.PORTAL_REPLY_HOURLY, DR.ReplyText, DR.DealText,
 --   DR.ReplyPlace, DR.PortalAsk, DR.PortalSeller, DR.CanReply, DR.ReplyTurn, DR.TryReply, DR.LastReply, DR.ReplyHeard,
 --   DR.ReplyAsked, DR.CanManualReply, DR.ManualReply, DR.ReplyTurnAmong (2.9.6, for tests)
+-- Saved: WuberDB.drive.replied (whom this window whispered, by the hour), .replyTurns (2.9.7: whom another driver answers)
 -- Internals: NeedsMageSupplies, supplyWords, NOT_SUPPLY
 -- Uses: Drive.Places, Drive.Careful (nothing bound at load: DR.AskedPlaces, DR.PlaceEntry, DR.Norm, DR.DestIn,
 --   DR.MultiStation and DR.Careful are called at run time; the list keeps this file after them in the TOC)
 -- Later: Drive.Core and Drive.Team (DR.char, DR.units, DR.KeyHasApp, DR.UnitClassKey, DR.Send at run time), Drive.Queue (DR.Busy, DR.NeverRider, DR.ServedPlaces, DR.AskedFor, DR.CanInvite, DR.Travelling, DR.Classify,
---   DR.Count, DR.FreeSeats, DR.customers, DR.units, DR.leftEarly, DR.LEFT_EARLY_KEEP at run time), Drive.Service (DR.Selling at run time), Drive.Book (DR.ServeHold at run time)
+--   DR.Count, DR.FreeSeats, DR.customers, DR.units, DR.leftEarly, DR.LEFT_EARLY_KEEP at run time), Drive.Service (DR.Selling at run time), Drive.Book (DR.ServeHold at run time),
+--   Net.Beacons (Mod.Riding, Mod.LastSaid at run time)
 -- Events: (none)
 -- Standalone: no
 -- Test: tests/v24/autoreply_test.lua
@@ -683,13 +685,25 @@ end
 -- beacons it already has (no new message): among the open Wuber drivers for this place on 2.4.0 or newer (older
 -- ones have no auto-reply and would never answer), the lowest number made from the asker's and the driver's keys
 -- has the turn, so askers are spread over the drivers. A driver of the other faction is never in W.drivers. If
--- the driver whose turn it is cannot answer (busy, in combat, switched off), nobody whispers and the asker is a
--- lead for everyone, as before 2.4: when in doubt, no whisper.
+-- the driver whose turn it is cannot answer (in combat, switched off, a limit used up), nobody whispers and the asker is a
+-- lead for everyone, as before 2.4: when in doubt, no whisper. (2.9.7) Only a ride on the way is no doubt: see "the second
+-- in line" below.
 -- (2.9.6) W.EvenNumber makes that number: it spreads the turns evenly over names that look alike too, which the sum used up
 -- to 2.9.5 does not. Both versions are about for a while, so exactly one still has to answer: if the old sum's lowest is a
 -- window older than 2.9.6, that window answers, as it believes too (unless its name is next door to mine and only that puts
 -- it before me: then I answer as well). Else no old window answers, and the windows from 2.9.6 on settle it among themselves.
 local EVEN_VER = "2.9.6"
+-- (2.9.7) THE SECOND IN LINE. A driver who takes the next rider while one is on the way says "open" all through a ride, so
+-- turns fall to them, but no whisper ever goes out during one (canReply). Their beacon tells it (Net.Beacons, Mod.Riding), so
+-- the driver with the next lowest number, among those whose beacon tells of no ride, answers in their place. The limits of
+-- that one are all as ever, and an asker still hears from ONE driver in an hour:
+--  * Only a driver on 2.9.7 or newer is stood in for. An older one answers again as soon as the ride is over, before the
+--    others read it. A newer one waits until their own beacon (as it came back: Mod.LastSaid) tells of no ride.
+--  * Only a driver on 2.9.7 or newer with a beacon of their own stands in: the others would not count on anybody else. Each
+--    window reads itself as the others do, version and all, so everybody comes to the same name.
+--  * Whoever heard an ask that was another's to answer remembers it for the hour (DR.db.replyTurns): nobody stands in for
+--    somebody who may have whispered that asker before their ride, and nobody answers again after somebody stood in for them.
+local SECOND_VER = "2.9.7"
 local function oldTurnScore(askerKey, driverKey)
 	local s = askerKey .. "|" .. driverKey
 	local h = 7
@@ -714,7 +728,7 @@ local function lowest(keys, score)
 	return best
 end
 
--- Whether it is my turn: older = the other keys before 2.9.6, newer = from it on (mine is added).
+-- Whether it is my turn, and whose it is: older = the other keys before 2.9.6, newer = from it on (mine is added).
 local function myTurn(ask, myKey, older, newer)
 	newer[#newer + 1] = myKey
 	local all, isOld = {}, {}
@@ -723,14 +737,15 @@ local function myTurn(ask, myKey, older, newer)
 	local function old(k) return oldTurnScore(ask, k) end
 	local first = lowest(all, old)
 	if isOld[first] then
-		if not nextDoor(first, myKey) then return false end
+		if not nextDoor(first, myKey) then return false, first end
 		local rest = {}
 		for _, k in ipairs(all) do
 			if not (isOld[k] and nextDoor(k, myKey)) then rest[#rest + 1] = k end
 		end
-		return lowest(rest, old) == myKey
+		return lowest(rest, old) == myKey, first
 	end
-	return lowest(newer, function(k) return W.EvenNumber(ask .. "|" .. k) end) == myKey
+	first = lowest(newer, function(k) return W.EvenNumber(ask .. "|" .. k) end)
+	return first == myKey, first
 end
 DR.ReplyTurnAmong = myTurn -- (tests)
 
@@ -764,6 +779,42 @@ local function crewDrivers()
 	return out, isOld
 end
 
+-- (2.9.7) Whose turn an asker was, when it was another driver's: DR.db.replyTurns[asker] = when I heard them ask, negative when
+-- that driver stood in for the one whose turn it was. An hour long and at most DR.REPLY_MAX, as DR.db.replied, and saved like it,
+-- so a /reload whispers nobody a second time.
+local function turnsDB(create)
+	local db = type(DR.db) == "table" and DR.db or nil
+	if db and type(db.replyTurns) ~= "table" then db.replyTurns = create and {} or nil end
+	return db and db.replyTurns or nil
+end
+
+-- "first", "second" (stood in), or nil: nobody else had this asker within the hour.
+local function othersTurn(ask)
+	local t = turnsDB(false)
+	local v = t and W.Num(t[ask])
+	if not v or not validRecent(math.abs(v), wallNow()) then return nil end
+	return v < 0 and "second" or "first"
+end
+
+local function noteTurn(ask, second)
+	local t = turnsDB(true)
+	local had = othersTurn(ask)
+	if not t or had == "second" or (had and not second) then return end
+	local now, n, oldK, oldAt = wallNow(), 0, nil, nil
+	for k, v in pairs(t) do
+		local at = math.abs(W.Num(v) or 0)
+		if not validRecent(at, now) then
+			t[k] = nil
+		else
+			n = n + 1
+			if not oldK or at < oldAt or (at == oldAt and k < oldK) then oldK, oldAt = k, at end
+		end
+	end
+	if n >= DR.REPLY_MAX and t[ask] == nil then t[oldK] = nil end
+	t[ask] = second and -now or now
+end
+
+-- Whether it is my turn to answer this asker; else false and why. Then whose turn it is, and whether they stand in.
 function DR.ReplyTurn(askerKey, place, isRelay)
 	local myKey = W.Str(W.myKey)
 	if not myKey or myKey == "" then
@@ -781,6 +832,8 @@ function DR.ReplyTurn(askerKey, place, isRelay)
 	for k, d in pairs(W.drivers) do drivers[k] = d end
 	local ask = W.Str(askerKey) or ""
 	local older, newer, taken = {}, {}, {}
+	local BeaconsMod = W.Mod("Net.Beacons")
+	local riding, free = {}, {} -- (2.9.7: the second in line)
 	local function add(dk, old)
 		if taken[dk] then return end
 		taken[dk] = true
@@ -794,6 +847,9 @@ function DR.ReplyTurn(askerKey, place, isRelay)
 			local cmp = W.CompareVersions and W.CompareVersions(d.ver, "2.4.0")
 			if dest and dest ~= "" and sameKnown(dest, targetPlace) and (cmp == 0 or cmp == 1) then
 				add(dk, not W.VerAtLeast(d.ver, EVEN_VER))
+				if W.VerAtLeast(d.ver, SECOND_VER) then
+					if BeaconsMod.Riding(d) then riding[dk] = true else free[#free + 1] = dk end
+				end
 			end
 		end
 	end
@@ -803,10 +859,21 @@ function DR.ReplyTurn(askerKey, place, isRelay)
 		local crew, isOld = crewDrivers()
 		for _, dk in ipairs(crew) do add(dk, isOld[dk]) end
 	end
-	if not myTurn(ask, myKey, older, newer) then
-		return false, "another driver's turn"
+	local mine, whose = myTurn(ask, myKey, older, newer)
+	local said = BeaconsMod.LastSaid()
+	if said and said.state == "open" and W.VerAtLeast(said.ver, SECOND_VER) and W.Str(said.dest) and sameKnown(said.dest, targetPlace) then
+		if BeaconsMod.Riding(said) then riding[myKey] = true else free[#free + 1] = myKey end
 	end
-	return true
+	local second = riding[whose] and #free > 0
+	if second then
+		whose = lowest(free, function(k) return W.EvenNumber(ask .. "|" .. k) end)
+		mine = whose == myKey
+	end
+	local had = mine and othersTurn(ask)
+	if not mine or had == "second" or (had and second) then
+		return false, "another driver's turn", not mine and whose or nil, second
+	end
+	return true, nil, whose, second
 end
 
 local function deliverReply(key, clean, target, place, line, isPortal)
@@ -868,19 +935,22 @@ local function tryReply(sender, text, verdict, justRequested, relayPlace, dealPr
 	if not place then
 		return false, why
 	end
+	-- (2.9.7: the turn is worked out first, so a driver on a ride remembers too whose turn this asker was)
+	local target, clean = replyTarget(sender)
+	local key = target and W.Key(clean) or nil
+	local turn, turnWhy
+	if key then
+		local whose, second
+		turn, turnWhy, whose, second = DR.ReplyTurn(key, place, isPortal and isRelay)
+		if whose and whose ~= W.myKey then noteTurn(key, second) end
+	end
 	local can, canWhy = DR.CanReply(sender, isPortal, justRequested)
 	if not can then
 		return false, canWhy
 	end
-	local target, clean = replyTarget(sender)
-	if not target then
-		return false, "not a full name"
-	end
-	local key = W.Key(clean)
 	if not key then
 		return false, "not a full name"
 	end
-	local turn, turnWhy = DR.ReplyTurn(key, place, isPortal and isRelay)
 	if not turn then
 		return false, turnWhy
 	end

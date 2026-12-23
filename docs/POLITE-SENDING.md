@@ -68,6 +68,8 @@ Every limit on what Wuber sends to other players, in plain sentences, each with 
 | Manual Reply button on a chat lead: one whisper per click inside the same 30/hr and 8 s limits, re-allowed after a newer public request with this floor (seconds). | DR.REPLY_AGAIN | 10 s | `Wuber/Drive/AutoReply.lua` |
 | A clicker on your own window forwards at most one heard chat line (HRD, bulk lane, info only) every this many seconds. | DR.HEARD_GAP | 5 s | `Wuber/Drive/Leads.lua` |
 
+One driver answers a public request, however many hear it: each works out from the beacons whose turn it is. (2.9.7) When that driver's beacon tells of a ride on the way, the next open driver in line answers in their place, inside the same limits. Both must be on 2.9.7 or newer. Whoever hears a request that another answers remembers it for the hour (kept over a reload), so a person still hears from one driver in an hour, not from both.
+
 The "wuber" Q above is also shared between a player's own windows (crew, captain, own accounts): together they send one Q per name per hour, an own character is never asked, and the hour is kept over a reload or relog.
 
 GLOW UP adds no message: its bars are one character on the beacon, and only a change of tier sends the beacon early.
