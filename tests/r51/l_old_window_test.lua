@@ -33,7 +33,7 @@ end
 local function said(c) return #c:findText(RESTART, nil, true) > 0 end
 local function gone(w, c) for _ = 1, 40 do if not said(c) then return end w:advance(1) end error("the message never went away", 0) end
 
--- does what a player does, and wants the message on his screen, no window and no error
+-- does what a player does, and wants the message on their screen, no window and no error
 local function asks(w, c, what, fn)
 	gone(w, c)
 	fn()
@@ -43,7 +43,7 @@ local function asks(w, c, what, fn)
 	quiet(c, what)
 end
 
-test("r51 L REL-4: updated from 2.3.2 with /reload, a rider reads that the game needs a restart, whatever he opens", function()
+test("r51 L REL-4: updated from 2.3.2 with /reload, a rider reads that the game needs a restart, whatever they open", function()
 	local w = T.newWorld()
 	local d = T.driver(w, T.ANITA, { netOnly = true })
 	local r = T.rider(w, T.TESTCHAR, old())
@@ -55,7 +55,7 @@ test("r51 L REL-4: updated from 2.3.2 with /reload, a rider reads that the game 
 	local UI = r.W.UI
 	asks(w, r, "the minimap button", function() r:clickOn(UI.state.minimap) end)
 	asks(w, r, "its right click", function() r:clickOn(UI.state.minimap, "RightButton") end)
-	eq(#r:findText("Driving isn't available here", nil, true), 0, "and not that he cannot drive here")
+	eq(#r:findText("Driving isn't available here", nil, true), 0, "and not that they cannot drive here")
 	for _, line in ipairs({ "/wuber", "/wuber drive", "/wuber trips", "/wuber settings", "/wuber help", "/wuber Orgrimmar", "/wuber bug" }) do
 		asks(w, r, line, function() r:slash(line) end)
 	end

@@ -1297,11 +1297,11 @@ do
 	local function liftOverToasts(c)
 		local list = type(UI.ToastFrames) == "function" and UI.ToastFrames() or nil
 		if type(list) ~= "table" then return end
-		local cr = rectOf(c)
-		if not cr then return end
+		local cr -- (asked once a second for as long as a card is open: with no toast up nothing is measured)
 		for _, t in ipairs(list) do
 			local r = type(t) == "table" and type(t.IsShown) == "function" and W.Plain(call(t.IsShown, t)) == true and rectOf(t)
-			if r and hits(cr, r) then
+			if r then cr = cr or rectOf(c) end
+			if r and cr and hits(cr, r) then
 				local up = aboveStrata(S(call(t.GetFrameStrata, t)) or "FULLSCREEN_DIALOG")
 				local level = (N(call(t.GetFrameLevel, t)) or 1) + 20
 				local cs = S(call(c.GetFrameStrata, c)) or "HIGH"
@@ -1849,12 +1849,11 @@ do
 		cover(self, true)
 		local token = {}
 		self.token = token
-		local function again()
-			if self.token ~= token then return end
+		local ticker -- (one for as long as it is open: a card can stand for hours, and a new timer every second is a new function every second)
+		ticker = W.Every(1, function()
+			if self.token ~= token then return ticker:Cancel() end
 			W.Safe("UI.Float", look, self)
-			W.After(1, again)
-		end
-		W.After(1, again)
+		end)
 		return true
 	end
 
