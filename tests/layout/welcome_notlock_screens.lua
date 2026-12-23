@@ -53,6 +53,16 @@ function X.install(L, W)
 			local function num(f, m) local ok, x = pcall(f[m], f) return ok and tonumber(x) or nil end
 			if v.need and v.go and v.need:IsVisible() and v.go:IsVisible() then
 				local nb, gt = num(v.need, "GetBottom"), num(v.go, "GetTop")
+				-- (3.0) a page too long even with its parts drawn close (German) scrolls: it must say so, its view ends as far above the
+				-- button, and the words are measured where they stand at the end of the scroll
+				local list = v.column and v.column.scroll
+				local left = list and (tonumber(list.max) or 0) - (tonumber(list.offset) or 0) or 0
+				if nb and left > 0 then
+					local cue, edge = v.column.cueLabel, num(list, "GetBottom")
+					if not (cue and cue:IsVisible()) then return "the welcome scrolls and does not say so" end
+					if not edge or edge < gt + 8 then return ("the welcome's view ends %d px above the main button (want 8 or more)"):format(math.floor((edge or gt) - gt)) end
+					nb = nb + left
+				end
 				if nb and gt and nb < gt + 8 then
 					return ("welcome words end %d px above the main button (want 8 or more)"):format(math.floor(nb - gt))
 				end

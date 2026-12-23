@@ -959,6 +959,27 @@ end
 local LOGO = 88
 local WELCOME_WORDS = { "kind", "title", "sub", "needTitle", "go", "skip" }
 local NUDGE = { "text", "show", "close" }
+-- the title's size, the room under the picture and over each part; close: when the words of a language are too long for the page as it is
+local AIR = {
+	usual = { size = "title", hero = 12, title = "gap.big", sub = 8, first = 18, point = "gap.small", need = 18 },
+	close = { size = "heading", hero = 2, title = "gap.small", sub = "gap.small", first = 8, point = 2, need = 8 },
+}
+local function stackWelcome(v, air)
+	local c = v.column
+	v.air = air
+	v.hero:SetHeight(LOGO + air.hero)
+	T.SetFont(v.title, air.size, "bold")
+	c:Clear()
+	c:Add(v.over)
+	c:Add(v.hero)
+	c:Add(v.nudge, { gap = "gap.big" })
+	c:Add(v.title, { gap = air.title })
+	c:Add(v.sub, { gap = air.sub })
+	for i, row in ipairs(v.points) do c:Add(row, { gap = i == 1 and air.first or air.point }) end
+	c:Add(v.need, { gap = air.need })
+	c:Foot(v.go)
+	c:Foot(v.skip, { gap = "gap.small" })
+end
 local function buildWelcome(root)
 	local v = CreateFrame("Frame", nil, root)
 	v:SetAllPoints(root)
@@ -970,13 +991,10 @@ local function buildWelcome(root)
 	v.column = c
 	v.over = CreateFrame("Frame", nil, body) -- (the window's own buttons stand in the top right corner: what stands here starts under them)
 	v.over:SetHeight((W.UI.HEAD_ROW or 44) - T.MAIN.side)
-	c:Add(v.over)
 	v.hero = CreateFrame("Frame", nil, body)
-	v.hero:SetHeight(LOGO + 12)
 	v.art = T.Tex(v.hero, "badge", "ARTWORK") -- (2.6.0) the whole logo: its wordmark reads at this size
 	v.art:SetSize(LOGO, LOGO)
 	v.art:SetPoint("BOTTOM", v.hero, "BOTTOM", 0, 0)
-	c:Add(v.hero)
 	v.nudge = T.Card(body, 300, 42, { kind = "gold" })
 	local n = T.Column(v.nudge, { gap = "gap.usual" })
 	v.nudge.text = T.Text(n.body, "sub", "white", "LEFT", "medium")
@@ -984,12 +1002,11 @@ local function buildWelcome(root)
 	v.nudge.showMe = T.Pill(n.body, "", "primary", 96, SMALL_PILL)
 	n:Add(n:Row({ v.nudge.text, v.nudge.close }, { fill = v.nudge.text }))
 	n:Add(n:Row({ v.nudge.showMe }, { align = "LEFT" }))
-	c:Add(v.nudge, { gap = "gap.big" })
-	v.title = c:Add(T.Text(body, "title", "white", "CENTER", "bold"), { gap = "gap.big" })
-	v.sub = c:Add(T.Text(body, "sub", "quiet", "CENTER", "regular"), { gap = 8 })
+	v.title = T.Text(body, "title", "white", "CENTER", "bold")
+	v.sub = T.Text(body, "sub", "quiet", "CENTER", "regular")
 	v.points = {}
 	for i = 1, 3 do
-		v.points[i] = c:Add(buildSignRow(body, "sub", 14, "medium"), { gap = i == 1 and 18 or "gap.small" })
+		v.points[i] = buildSignRow(body, "sub", 14, "medium")
 		T.SetIcon(v.points[i].icon, "check")
 		v.points[i].icon:SetVertexColor(T.RGB("teal"))
 	end
@@ -998,10 +1015,10 @@ local function buildWelcome(root)
 	v.need.title = need:Add(T.Text(need.body, "caption", "link", "LEFT", "bold"))
 	v.need.lines = {}
 	for i = 1, 3 do v.need.lines[i] = need:Add(T.Text(need.body, "caption", "quiet", "LEFT", "regular")) end
-	c:Add(v.need, { gap = 18 })
 	for _, part in ipairs({ v.hero, v.nudge, v.title, v.sub, v.points[1], v.points[2], v.points[3], v.need }) do soft[#soft + 1] = part end
-	v.go = c:Foot(T.MainButton(c.foot, ""))
-	v.skip = c:Foot(T.Pill(c.foot, "", "ghost", 240, 30), { gap = "gap.small" })
+	v.go = T.MainButton(c.foot, "")
+	v.skip = T.Pill(c.foot, "", "ghost", 240, 30)
+	stackWelcome(v, AIR.usual)
 	v:Hide()
 	return v
 end
@@ -1028,8 +1045,16 @@ local function paintWelcome(v)
 		v.nudge.showMe:Offer(d.nudge.show, Mod)
 		v.nudge.close:Offer(d.nudge.close, Mod)
 	end
-	v.column:Layout()
-	v.column:Soften()
+	local c, high = v.column, N(v:GetHeight()) or 0
+	local function tooLong() return high > 0 and (select(2, c:Layout()) or 0) > high end
+	if v.air ~= AIR.usual and (moved or v.fitHigh ~= high or v.fitWide ~= wide or v.fitMark ~= FlowMod.mark) then stackWelcome(v, AIR.usual) end
+	v.fitHigh, v.fitWide, v.fitMark = high, wide, FlowMod.mark
+	-- (the long words of French, German ...: the parts stand closer first; what is too long even then scrolls, over the buttons)
+	if tooLong() and v.air == AIR.usual then
+		stackWelcome(v, AIR.close)
+		c:Layout()
+	end
+	c:Soften()
 end
 -- [end]
 
