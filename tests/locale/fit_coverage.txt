@@ -357,6 +357,7 @@ drawn	Drivers online
 drawn	Drivers set their own price and note. Wuber can't check them.
 drawn	Drivers to %s
 drawn	Drivers wanted: %s. Nobody is open there.
+drawn	Drivers with similar prices now take turns when a rider picks a place.
 drawn	Drivers: %s
 drawn	Drivers: Settings, Driving has "Skip requests that offer less than my price" and "Lowest price I accept". Wuber pauses driving when you are away, in an instance or on a flight. New: Regulars (a lower price for returning riders, off by default) and a Main window button on the small console.
 drawn	Drivers: Wuber adds the [Wuber] tag to your advert for you. Other players' Wuber reads it.
@@ -899,6 +900,7 @@ drawn	Taller lists show more rows.
 drawn	Tansy asks: 'Any Mage port to Ironforge?' You can summon her there. Offer her a summon instead?
 drawn	Tap Advertise above to post in chat.
 drawn	Tap a square for its numbers.
+drawn	Tapped the wrong server type? Riders can still find you.
 drawn	Target %s
 drawn	Tell %s
 drawn	Tell me when a driver opens

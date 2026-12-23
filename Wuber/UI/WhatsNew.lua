@@ -210,11 +210,15 @@ notes["2.9.7"] = {
 	W.L["Merry Christmas! Other Wuber players wear a Santa hat on 24 and 25 December."],
 	W.L["Don't want to see the hats? Switch them off in Settings, under Sound and effects."],
 }
-notes["2.9.8"] = {
+notes["2.9.8"] = { -- three lines of two sentences each; the hats again, for players who skipped 2.9.7
 	title = W.L["What's new in Wuber 2.9.8"],
-	W.L["Riders your clickers hear in chat are invited or whispered automatically again, following your own settings."],
-	W.L["You don't have to mark your clickers as your own windows for that."],
-	W.L["Don't want to see the hats? Switch them off in Settings, under Sound and effects."], -- (again, for players who skipped 2.9.7; stays last)
+	short = W.L["Riders your clickers hear in chat are invited or whispered automatically again, following your own settings."],
+	W.L["Riders your clickers hear in chat are invited or whispered automatically again, following your own settings."]
+		.. " " .. W.L["You don't have to mark your clickers as your own windows for that."],
+	W.L["Drivers with similar prices now take turns when a rider picks a place."]
+		.. " " .. W.L["Tapped the wrong server type? Riders can still find you."],
+	W.L["Merry Christmas! Other Wuber players wear a Santa hat on 24 and 25 December."]
+		.. " " .. W.L["Don't want to see the hats? Switch them off in Settings, under Sound and effects."],
 }
 end)
 

@@ -5245,6 +5245,8 @@ L["Don't want to see the hats? Switch them off in Settings, under Sound and effe
 L["What's new in Wuber 2.9.8"] = "Что нового в Wuber 2.9.8"
 L["Riders your clickers hear in chat are invited or whispered automatically again, following your own settings."] = "Если ваши помощники видят пассажира в чате, Wuber снова сам приглашает его или шепчет ему, по вашим настройкам."
 L["You don't have to mark your clickers as your own windows for that."] = "Для этого не нужно отмечать помощников как свои окна."
+L["Drivers with similar prices now take turns when a rider picks a place."] = "Водители с близкими ценами теперь получают пассажиров по очереди, когда пассажир выбирает место."
+L["Tapped the wrong server type? Riders can still find you."] = "Выбрали не тот тип сервера? Пассажиры всё равно смогут вас найти."
 L["%s pressed Open, so you are open too."] = "%s: нажата кнопка «Открыть», поэтому вы тоже открыты."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.

@@ -5139,6 +5139,8 @@ L["Don't want to see the hats? Switch them off in Settings, under Sound and effe
 L["What's new in Wuber 2.9.8"] = "Wuber 2.9.8 새로운 기능"
 L["Riders your clickers hear in chat are invited or whispered automatically again, following your own settings."] = "클릭 도우미가 채팅에서 본 승객에게 다시 내 설정에 따라 자동으로 초대나 귓속말을 보냅니다."
 L["You don't have to mark your clickers as your own windows for that."] = "이를 위해 클릭 도우미를 '내 창'으로 표시할 필요는 없습니다."
+L["Drivers with similar prices now take turns when a rider picks a place."] = "승객이 장소를 고르면 이제 가격이 비슷한 기사들이 번갈아 배정됩니다."
+L["Tapped the wrong server type? Riders can still find you."] = "서버 유형을 잘못 눌렀나요? 그래도 승객이 나를 찾을 수 있습니다."
 L["%s pressed Open, so you are open too."] = "%s님이 열기를 눌러서 나도 함께 열렸습니다."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
