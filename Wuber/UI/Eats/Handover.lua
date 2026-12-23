@@ -14,7 +14,9 @@
 -- API: Eats.DrawHandover, Eats.DrawStrip, Eats.HANDOVER_WORDS, Eats.TargetPill, Eats.TargetMacro, Eats.TargetClicked
 -- Internals: WORDS, TAG_WORDS, GAP, READY, WAIT, made, mages, plainCall, refresh, mageOrder, targetIsBuyer, inRange, put, pill, buildMage,
 --   openClick, buildStrip, starRow, paintStars, againWhy
--- Uses: Eats.Core, Eats.Switch, Eats.Net, Eats.Order, Eats.Handover
+--   (2.9.7) s.askFee: the fee "Order again" was told is asked now; it is on the button and the most the next press orders at.
+--   Before that the button says none and stands for the fee just paid.
+-- Uses: UI.Kit, Eats.Core, Eats.Switch, Eats.Net, Eats.Order, Eats.Handover
 -- Later: UI.Secure (WuberEatsTargetButton), UI.Eats.Console (calls Eats.DrawHandover for console.handover), UI.Eats.Shop (calls Eats.DrawStrip under the
 --   buyer's status)
 -- Events: listens PLAYER_TARGET_CHANGED, PLAYER_REGEN_ENABLED; fires (none)
@@ -24,11 +26,13 @@
 --
 local _, W = ...
 local Eats = W.Mod("Eats.Core")
-local Mod = W.Module("UI.Eats.Handover", { "Eats.Core", "Eats.Switch", "Eats.Net", "Eats.Order", "Eats.Handover" })
+local Mod = W.Module("UI.Eats.Handover", { "UI.Kit", "Eats.Core", "Eats.Switch", "Eats.Net", "Eats.Order", "Eats.Handover" })
 if not Eats.ENABLED then return end
 local T = W.Theme
+local now = W.Mod("UI.Kit").now
 
 local GAP = 8
+local FEE_HOLD = 0.6 -- s after "the fee has changed" in which Order again does nothing: the second press of a double-click
 local made = {} -- every Mage hand-over and buyer strip made (their combat notes go when combat ends)
 local READY = "|TInterface\\RaidFrame\\ReadyCheck-Ready:0|t " -- a ticked row (the game's own ready-check tick)
 local WAIT = "|TInterface\\RaidFrame\\ReadyCheck-Waiting:0|t " -- a row not in the trade yet
@@ -279,6 +283,7 @@ local function againWhy(why, secs)
 	if why == "zone" then return W.L["The game didn't say which zone you're in"] end -- drawn by a T.Para line (wraps)
 	if why == "mage" then return W.L["That Mage isn't delivering any more"] end -- drawn by a T.Para line (wraps)
 	if why == "send" then return W.L["Orders aren't getting through on this client"] end -- drawn by a T.Para line (wraps)
+	if why == "fee" then return W.L["Their price has just changed."] end -- drawn by a T.Para line (wraps)
 	return nil
 end
 
@@ -312,8 +317,9 @@ local function buildStrip(holder, inner)
 	s.again = pill(s, inner, WORDS.again, "primary", "eats-again", function()
 		if W.InCombat() then s.note = WORDS.combat refresh() return end
 		local o = s.id and Eats.Order(s.id)
-		if not o then return end
-		local id, why, secs = Eats.PlaceOrder(o.mage, o.rows)
+		if not o or (s.feeTill and now() < s.feeTill) then return end
+		local id, why, secs = Eats.PlaceOrder(o.mage, o.rows, s.askFee or tonumber(o.fee) or 0)
+		if why == "fee" then s.askFee, s.feeTill = secs, now() + FEE_HOLD end
 		s.note = (not id) and againWhy(why, secs) or nil
 		refresh()
 	end)
@@ -334,7 +340,7 @@ function Eats.DrawStrip(holder, o, y)
 		s:Hide()
 		return y
 	end
-	if s.id ~= o.id then s.id, s.tag, s.note, s.moreOpen = o.id, nil, nil, nil end
+	if s.id ~= o.id then s.id, s.tag, s.note, s.moreOpen, s.askFee, s.feeTill = o.id, nil, nil, nil, nil, nil end
 	local yy = 0
 	local rated = Eats.Rated(o.id)
 	if o.state == "accepted" then
@@ -353,6 +359,10 @@ function Eats.DrawStrip(holder, o, y)
 	s.tap:Hide() -- (2.8.0) the stars say it themselves
 	if stars then paintStars(s, rated or 0) end
 	yy = put(s, s.row, stars, yy)
+	if stars then
+		local text = s.askFee and (WORDS.again .. " \194\183 " .. W.Money(s.askFee)) or WORDS.again
+		if text ~= s.againText then s.againText = text s.again:SetLabel(text) T.Tip(s.again, text) end
+	end
 	yy = put(s, s.again, stars, yy)
 	-- (2.8.0) More (before a rating): the optional tags, picked before the star
 	local canTag = stars and not rated
