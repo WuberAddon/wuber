@@ -91,6 +91,8 @@ local K = {
 	D_ALONE = 3,                   -- a D with no table this long after it stands for the table (a driver sends her D alone when it is all she has)
 	NAMED_FRESH = 60,              -- an older driver a table read this lately names as open ...
 	NAMED_GAP = 300,               -- ... is asked by the rounds herself at most this often (her own row, to book her), not every K.OLD_GAP
+	RECHECK_MAX = 3,               -- 2.9.6: a table says otherwise of a driver I hold first-hand: she is asked herself at once, by a plain
+	                               -- question, at most this many of them in K.POLL s (the others at a turn)
 	SAME_GAP = 60,                 -- a turn goes to the driver it asked last only this long after that question (a lone driver: once a minute)
 	TURN_KEEP = 60,                -- a table is read this long after the question it answers
 	ROW_LIFE = 150,                -- a table row lives this long after the last table that carried it, unless the driver speaks herself
@@ -104,8 +106,6 @@ local K = {
 	UNKNOWN_EVERY = 4,             -- turns: every this many-th turn asks a name of unknown version (saved list, to confirm) ...
 	UNKNOWN_GAP = 300,             -- ... by a plain question, each at most once in this long (an older driver no table names)
 	SOLE_WAIT = 12,                -- turns: the rider's own checks look only at rows one driver alone has given this long
-	TELL_LAG = 5,                  -- turns: another driver's row of her updates a driver I hold first-hand only when its news is this much
-	                               -- newer than her own (ages are whole seconds, and her D may reach two players some seconds apart)
 	LANDED_CAP = 4,                -- turns: a 2.6.5 driver whose D answered my plain question is asked for her table at once only while
 	                               -- fewer than this many questions of mine left in the last 60 s (else at the next turn)
 }
@@ -475,7 +475,8 @@ end
 
 -- A row of W.drivers for a driver I was told about: every field the beacon handler sets, with the value an ordinary driver
 -- has when that field is unknown, so no screen can tell it from any other row (seats stays nil: unknown, never "full").
--- The internal marks are told, toldBy, toldAt, toldAge. Its place is the M's place.
+-- The internal marks are told, toldBy, toldAt, toldAge. Its place is the M's place. (2.9.6: the lists put it below the open
+-- drivers heard first-hand, and no price or suggestion is taken from it before theirs: Net.Beacons W.OwnWordFirst.)
 -- The place of a told row: as a beacon with no map position and this text for a place gives it (empty: no set destination).
 local function setPlace(d, place)
 	d.toldPlace = type(place) == "string" and place or "" -- (as the home wrote it, an empty place too: the codes and the checks use this, whatever this client makes of the name)

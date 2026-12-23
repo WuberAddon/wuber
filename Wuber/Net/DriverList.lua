@@ -6,7 +6,7 @@
 -- API: W.DriverList, W.DriverList.NOTE_MAX, W.DriverList.CleanNote, W.DriverList.Note, W.DriverList.NoteWire,
 --   W.DriverList.Full, W.DriverList.Heard, W.DriverList.Sorted, W.DriverList.FreeOnly, W.DriverList.OpenFor,
 --   W.DriverList.RecentPlaces, W.DriverList.SeenToday, W.DriverList.PriceRange, W.DriverList.PlaceSummary, W.DriverList.AtFlightMaster (2.7.0)
--- Internals: readyRank, crewFull, bestBefore, noteOf, mine, isSummonDriver, canonPlace; hook slots set on Net.Beacons: noteWire (our note for beaconArgs), noteHeard
+-- Internals: readyRank, crewFull, apart, bestBefore, noteOf, mine, isSummonDriver, canonPlace; hook slots set on Net.Beacons: noteWire (our note for beaconArgs), noteHeard
 --   (field 23 of a heard D)
 -- Uses: Net.Base, Net.Beacons
 -- Later: UI.Rider.ListBar (Build B), Settings (Build C), Net.BusyZones (HourByPlace), Net.Bounty (Demand)
@@ -133,10 +133,18 @@ local function isVigKey(key)
 end
 local vig = {} -- driver table -> has the mark: looked up once for each sort (DL.Sorted), not at every comparison
 
+-- (2.9.6) A driver known only from others' tables stands below every open one heard first-hand, in both orders (W.RowStanding).
+local function apart(a, b)
+	if (a.told == true) == (b.told == true) then return nil end
+	return W.RowStanding(a, vig[a]) < W.RowStanding(b, vig[b])
+end
+
 -- "Best" (2.6.0): VIG first, then ready now (open, then busy, then paused), a complete crew, the shorter queue, the shorter usual
 -- summon (D field 21; none known goes after every known one), the lower price, more confirmed summons (D field 22),
 -- then the founder, name and key as everywhere. Only fields the rider's client already heard and cleaned.
 local function bestBefore(a, b)
+	local own = apart(a, b)
+	if own ~= nil then return own end
 	local ga, gb = vig[a], vig[b]
 	if ga ~= gb then return ga end
 	local ra, rb = readyRank(a), readyRank(b)
@@ -197,6 +205,8 @@ function DL.Sorted(order, filter)
 	end
 	if order == "ready" then
 		table.sort(list, function(a, b)
+			local own = apart(a, b)
+			if own ~= nil then return own end
 			local ga, gb = vig[a], vig[b]
 			if ga ~= gb then return ga end
 			local ra, rb = readyRank(a), readyRank(b)
@@ -359,21 +369,24 @@ end
 -- (2.6.0, 2.9.2) What open drivers ask now, optionally filtered to one place (canonicalized via W.SamePlace):
 -- lowest, middle (the median; with an even count the mean of the two middle prices, to whole silver), highest
 -- and how many, or nil when no other open driver is heard. From W.drivers as heard (open Warlock summon drivers
--- only, hidden drivers left out; this character and its crew left out). Nothing is sent or asked for.
+-- only, hidden drivers left out; this character and its crew left out; 2.9.6: drivers known only from others' tables count
+-- only while none is heard first-hand). Nothing is sent or asked for.
 function DL.PriceRange(place)
 	local want = W.Str(place)
 	if want == "" or want == "Unknown" then want = nil end
-	local prices = {}
+	local prices, told = {}, {}
 	for key, d in pairs(W.drivers or {}) do
 		if isSummonDriver(d) and d.state == "open" and not mine(key) and not (W.IsHidden and W.IsHidden(key)) then
 			local p = tonumber(d.price)
 			if p and p > 0 then
 				if not want or (d.dest and type(W.SamePlace) == "function" and W.SamePlace(d.dest, want) == true) then
-					prices[#prices + 1] = p
+					local to = d.told and told or prices
+					to[#to + 1] = p
 				end
 			end
 		end
 	end
+	if #prices == 0 then prices = told end
 	local n = #prices
 	if n == 0 then return nil end
 	table.sort(prices)
@@ -433,6 +446,7 @@ local function quickSignature(watchBty)
 			local pr = tonumber(d.price) or 0
 			local q = tonumber(d.queue) or 0
 			local a = tonumber(d.ahead) or 0
+			if d.told then sc = sc + 2 end
 			drvSum = drvSum + sc + pr * 0.01 + q * 31 + a * 17 + (type(d.dest) == "string" and #d.dest or 0)
 		end
 	end
@@ -548,7 +562,12 @@ function DL.PlaceSummary()
 					e.open = e.open + 1
 					local p = tonumber(d.price)
 					if p and p > 0 and not mine(key) then
-						e._prices[#e._prices + 1] = p
+						local to = e._prices
+						if d.told then
+							e._told = e._told or {}
+							to = e._told
+						end
+						to[#to + 1] = p
 					end
 				else
 					e.busy = e.busy + 1
@@ -611,7 +630,7 @@ function DL.PlaceSummary()
 
 	-- Compute per-place price ranges, status tags, and calm demand-to-supply pressure
 	for _, e in ipairs(list) do
-		local ps = e._prices
+		local ps = #e._prices == 0 and e._told or e._prices -- (told prices only where nobody is heard first-hand)
 		local pn = #ps
 		if pn > 0 then
 			table.sort(ps)
@@ -650,7 +669,7 @@ function DL.PlaceSummary()
 
 	-- Strip internal scratch fields before exposing
 	for _, e in ipairs(list) do
-		e._prices = nil
+		e._prices, e._told = nil, nil
 		e._vig = nil
 	end
 

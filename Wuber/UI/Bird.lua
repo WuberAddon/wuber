@@ -760,7 +760,8 @@ local function dockMatch()
 						local d = bestDriverFor(sp.dest, excluded)
 						if d then
 							local pd = placeDist(d.dest, gp)
-							if pd and pd <= GUIDE_NEAR_YARDS and (not nearDist or pd < nearDist) then
+							local own = nearD and W.OwnWordFirst(d, nearD)
+							if pd and pd <= GUIDE_NEAR_YARDS and (not nearDist or own or (own == nil and pd < nearDist)) then
 								nearD, nearDest, nearSp, nearDist = d, sp.dest, sp, pd
 							end
 						end
@@ -772,7 +773,9 @@ local function dockMatch()
 								local pd = placeDist(drv.dest, gp)
 								if pd and pd <= GUIDE_NEAR_YARDS then
 									local better = not nearDist or pd < nearDist
-									if pd == nearDist and nearD then
+									local own = nearD and W.OwnWordFirst(drv, nearD) -- (2.9.6: heard first-hand goes first, however near)
+									if own ~= nil then better = own end
+									if own == nil and pd == nearDist and nearD then
 										local ng = UI.Prominence and N((select(1, UI.Prominence(nearD)))) or 0
 										local dg = UI.Prominence and N((select(1, UI.Prominence(drv)))) or 0
 										better = dg > ng or (dg == ng and drv.price < nearD.price)

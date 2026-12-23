@@ -2,13 +2,14 @@
 -- Purpose: "A newer Wuber is out" (round 11). Learns other players' Wuber versions from
 --   messages that already arrive (driver beacons D field 11, ride requests R field 6, crew HI field
 --   3: no new traffic), trusts a newer one when the founder says it (W.IsCreator on the message's
---   real sender key, never a name in a payload) or when 2 different players said it or higher in the
---   last 24 h, keeps the newest trusted one in WuberDB.newer = { ver, at }, and shows one quiet toast
+--   real sender key, never a name in a payload) or when a third of the players who said a newer one in the last 24 h (2 at
+--   least) said it or higher (2.9.6: that may lower a saved one too; never one more than U.AHEAD above ours in its first
+--   number; the founder's word goes before others'), keeps it in WuberDB.newer = { ver, at, sure }, and shows one quiet toast
 --   per session once the player is idle. /wuber updates off (WuberDB.updateNotes, nil = on)
 --   turns the toast off. A saved version not heard again for 14 days is forgotten.
 -- API: W.ParseVersion, W.CompareVersions, W.HeardVersion, W.NewerVersion, W.UPDATE_URL, Mod.Why
 --   Why(): nil, or the line /wuber why prints while a known newer version's notice is held back; read-only.
--- Internals: U, parse, parseCompare, splitChunks, comparePre, mine, saved, trust, agreed, prune, busy, noticeOn, tryNotice, schedule; for
+-- Internals: U, parse, parseCompare, splitChunks, comparePre, mine, news, saved, trust, agreed, prune, forgetAbove, busy, noticeOn, tryNotice, schedule; for
 --   tests: Mod.count, Mod.shown, Mod.tryNotice, Mod.U
 -- Uses: (none)
 -- Later: UI.Toasts (UI.Toast), UI.Settings.Panel (UI.OpenHelp), Net.Rides (W.RideActive),
@@ -21,7 +22,9 @@
 -- Who is believed: Net.Inbox, Net.Requests and Drive.Team pass the key of the message's sender (the
 -- game's own sender field). A version newer than ours from one ordinary player is only remembered
 -- (at most U.MAX players, each for U.KEEP seconds); a second player saying it (or higher) makes it
--- trusted. Nothing is sent, nothing plays a sound, and the saved part is one small table.
+-- trusted. With more than six such players a third of them must say it or higher (2.9.6), and what they say now stands in
+-- for what is saved, higher or lower. What the founder said (sure = when) others never lower, nor raise for U.KEEP
+-- seconds. Nothing is sent, nothing plays a sound, and the saved part is one small table.
 -- Crew windows are usually one person's own characters: two of them count as two players (the brief
 -- allows it; the founder's word or two senders is the rule).
 -- Release rule: the founder's characters announce their own W.VERSION to every EU-PvE player, so bump
@@ -37,11 +40,13 @@ local Mod = W.Module("Net.Update", {})
 local U = {
 	KEEP = 86400,  -- a player's report counts for 24 h
 	MAX = 50,      -- at most 50 players remembered (a new one pushes out the oldest report)
-	NEED = 2,      -- different players needed (the founder alone is enough)
+	NEED = 2,      -- different players needed (the founder alone is enough) ...
+	SHARE = 1 / 3, -- ... and this share of those who said a newer version than ours
 	FIRST = 20,    -- seconds after login before a saved notice may show
 	SOON = 5,      -- seconds after a newer version is first trusted
 	FORGET = 14 * 86400, -- a saved version nobody repeated for 14 days is dropped (a forged one dies out)
 	RETRY = 15,    -- while in combat, on a ride or summoning: look again this often
+	AHEAD = 1,     -- a version is believed up to this many above ours in its first number
 	URL = "curseforge.com/wow/addons/wuber",
 }
 Mod.U = U
@@ -134,13 +139,18 @@ local function mine()
 	return n
 end
 
+-- Whether version n is newer than ours (my) and may exist: 3.x is news to a 2.x copy, 9.x is nobody's release.
+local function news(n, my)
+	return n > my and math.floor(n / 10000) <= math.floor(my / 10000) + U.AHEAD
+end
+
 local function clock() return W.Now() end
 local function wall()
 	local ok, t = pcall(time)
 	return ok and W.Num(t) or 0
 end
 
--- The saved newer version, while it is still newer than this copy (updated: it is cleared).
+-- The saved newer version, while it is still news to this copy (updated, or one that cannot be: it is cleared).
 local function saved()
 	local d = W.db
 	if type(d) ~= "table" or d.newer == nil then return nil end
@@ -149,7 +159,7 @@ local function saved()
 	local my = mine()
 	local at = type(s) == "table" and W.Num(s.at) or nil
 	local t = wall()
-	if not (v and my and n > my) or not at or (t > 0 and t - at > U.FORGET) then
+	if not (v and my and news(n, my)) or not at or (t > 0 and t - at > U.FORGET) then
 		d.newer = nil
 		return nil
 	end
@@ -212,16 +222,21 @@ schedule = function(secs)
 	end)
 end
 
-local function trust(v, n)
+-- What the players agree on now (or, founder: the founder's word) stands in for what is saved, higher or lower; only the
+-- founder's own word is never lowered by others, nor raised for U.KEEP seconds.
+local function trust(v, n, founder)
 	local d = W.db
 	if type(d) ~= "table" then return end
+	local t = wall()
 	local _, have = saved()
-	if have and have > n then return end
 	if have == n then
-		d.newer.at = wall() -- heard again: kept another 14 days
+		d.newer.at = t -- heard again: kept another 14 days
+		if founder then d.newer.sure = t end
 		return
 	end
-	d.newer = { ver = v, at = wall() }
+	local sure = have and not founder and W.Num(d.newer.sure)
+	if sure and (n < have or math.abs(t - sure) < U.KEEP) then return end
+	d.newer = { ver = v, at = t, sure = founder and t or nil }
 	W.Fire("NEWER_VERSION", v)
 	schedule(U.SOON)
 end
@@ -240,14 +255,24 @@ local function prune()
 	end
 end
 
--- the newest version at least U.NEED different players said (it or higher)
+-- the newest version that U.SHARE of the players heard, and U.NEED at least, said (it or higher)
 local function agreed()
 	local list = {}
 	for _, e in pairs(heard) do list[#list + 1] = e end
 	if #list < U.NEED then return nil end
 	table.sort(list, function(a, b) return a.n > b.n end)
-	local e = list[U.NEED]
+	local e = list[math.max(U.NEED, math.ceil(#list * U.SHARE))]
 	return e.v, e.n
+end
+
+-- The founder's version is the newest there is: reports of a higher one are forgotten (they count again when said again).
+local function forgetAbove(n)
+	for k, e in pairs(heard) do
+		if e.n > n then
+			heard[k] = nil
+			count = count - 1
+		end
+	end
 end
 
 -- W.HeardVersion(key, ver): a message from the player with this key (the game's sender) said this
@@ -255,13 +280,19 @@ end
 function W.HeardVersion(key, ver)
 	local v, n = parse(ver)
 	local my = mine()
-	if not (v and my) or n <= my then return false end
+	if not (v and my) or n < my or not (n == my or news(n, my)) then return false end
 	key = W.Str(key)
 	if not key or key == "" or key == W.myKey then return false end
 	if W.IsCreator(key) and not W.IsTestBuild() then
-		trust(v, n)
+		forgetAbove(n)
+		if n == my then -- (the founder has what I have: a newer one saved from others is none)
+			if saved() then W.db.newer = nil end
+			return false
+		end
+		trust(v, n, true)
 		return true
 	end
+	if n == my then return false end
 	prune()
 	if not heard[key] then
 		if count >= U.MAX then
@@ -303,7 +334,7 @@ function Mod.Why()
 	if type(s) ~= "table" then return nil end
 	local v, n = parse(s.ver)
 	local my, at, t = mine(), W.Num(s.at), wall()
-	if not (v and my and n > my) or not at or (t > 0 and t - at > U.FORGET) then return nil end
+	if not (v and my and news(n, my)) or not at or (t > 0 and t - at > U.FORGET) then return nil end
 	if shown then return W.Lf("Update notice: already shown this session (Wuber %s is out).", v) end
 	if not noticeOn() then return W.L["Update notice: off (type /wuber updates on)."] end
 	local why = busy()

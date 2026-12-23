@@ -207,16 +207,21 @@ test("mutation b11 update: trust no-downgrade/refresh, agreed order, prune and U
 	w:advance(6)
 	eq(Upd.shown(), true, "trust schedules toast after U.SOON")
 
-	-- Founder reporting older 2.3.1 does not downgrade 2.4.0
+	-- (2.9.6) The founder's word stands in for the higher one; two ordinary players agreeing on a lower one do not
 	eq(r.W.HeardVersion(r.W.Key(ANITA), "2.3.1"), true, "founder heard")
-	eq(r.W.NewerVersion(), "2.4.0", "2.4.0 not downgraded")
+	eq(r.W.NewerVersion(), "2.3.1", "the founder's 2.3.1 stands in for 2.4.0")
+	eq(r.W.HeardVersion(r.W.Key(ANITA), "2.4.0"), true, "founder heard again")
+	eq(r.W.NewerVersion(), "2.4.0", "and 2.4.0 for that")
+	eq(fired, 3, "NEWER_VERSION fired for each")
+	r.W.HeardVersion("p3a", "2.3.5") r.W.HeardVersion("p3b", "2.3.5")
+	eq(r.W.NewerVersion(), "2.4.0", "2.4.0 not downgraded by two players on 2.3.5")
 
 	-- Same version heard again refreshes at without firing NEWER_VERSION
 	r.W.db.newer.at = r.env.time() - 100
 	local oldAt = r.W.db.newer.at
 	eq(r.W.HeardVersion(r.W.Key(ANITA), "2.4.0"), true, "same version heard")
 	ok(r.W.db.newer.at >= oldAt, "timestamp refreshed")
-	eq(fired, 1, "NEWER_VERSION not refired for same version")
+	eq(fired, 3, "NEWER_VERSION not refired for same version")
 
 	-- Prune: advance past U.KEEP (86400s), then a new single player should not agree with stale reports
 	w:advance(90000)

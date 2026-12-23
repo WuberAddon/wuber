@@ -223,7 +223,7 @@ local function flushToasts()
 				local live = {}
 				for _, d in ipairs(g) do
 					local cur = W.drivers[d.key]
-					if cur and cur.state == "open" and not W.IsHidden(d.key)
+					if cur and cur.state == "open" and not cur.told and not W.IsHidden(d.key)
 						and W.WatchKey(cur.dest) == wk and (num(cur.price) or 0) <= curCap then
 						live[#live + 1] = cur
 					end
