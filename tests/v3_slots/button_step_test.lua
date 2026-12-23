@@ -34,7 +34,7 @@ function S:cast()
 	local r = self.w.rituals and self.w.rituals[self.d.player.name]
 	return r and r.target and r.target.name or nil
 end
-function S:click() self.d:click(self.b) end
+function S:press() return self.d:clickOn(self.b) end
 -- everything a click of the button can do, as one line
 function S:done()
 	local w, g = self.w, self.d.player.group
@@ -64,7 +64,7 @@ for _, how in ipairs({
 		how[2](s, on)
 		if how[1] == "leaves the group" then was = s:done() end
 		local words = s:title()
-		s:click()
+		s:press()
 		if words == "Summon " .. first(on) then
 			eq(s:done(), was, "the click does nothing")
 		else
@@ -72,7 +72,7 @@ for _, how in ipairs({
 			eq(words, "Summon " .. first(other(on)), "control: the words before the click")
 		end
 		eq(s:title(), "Summon " .. first(other(on)), "the new words, at once")
-		if s:cast() == nil then s:click() end
+		if s:cast() == nil then s:press() end
 		eq(s:cast(), other(on), "the next click, without a wait")
 		s.w:advance(2)
 		s:clean()
@@ -91,7 +91,7 @@ test("button step: the same rider and the same step: the first click casts, also
 				return list
 			end
 		end
-		s:click()
+		s:press()
 		eq(s:cast(), on, "the rider on show")
 		eq(s:title(), "Summon " .. first(on), "the words")
 		s.w:advance(2)
@@ -114,11 +114,11 @@ test("button step: a summon on show and a rider's gold ready in that moment: the
 	eq(s:named(), on, "control: an empty trade changes nothing")
 	s.w:tradeMoney(s.w:player(pays), 5000)
 	eq(s:named(), on, "control: the old words are still on show")
-	s:click()
+	s:press()
 	eq(s:cast(), nil, "nobody is cast on")
 	eq(s.d.player.trade.accepted[DRIVER], 0, "and nothing is accepted")
 	ok(s:title():find("^Accept "), "the new words: " .. s:title())
-	s:click()
+	s:press()
 	eq(s.d.player.trade.accepted[DRIVER], 1, "the next click accepts")
 	s.w:advance(2)
 	s:clean()
@@ -136,10 +136,10 @@ test("button step: a trade on show that is called off in that moment: the click 
 	s.w:advance(1)
 	ok(s:title():find("^Accept "), "control: the trade is on show: " .. s:title())
 	s.w:tradeCancel(s.w:player(pays))
-	s:click()
+	s:press()
 	eq(s:cast(), nil, "nobody is cast on")
 	eq(s:title(), "Summon " .. first(on), "the new words, at once")
-	s:click()
+	s:press()
 	eq(s:cast(), on, "the next click")
 	s.w:advance(2)
 	s:clean()
@@ -153,10 +153,10 @@ test("button step: nothing to do on show and a rider is due in that moment: the 
 	s.w:advance(1)
 	ok(not s:title():find("^Summon %S+$"), "control: no summon on show: " .. s:title())
 	c.state = "joined"
-	s:click()
+	s:press()
 	eq(s:cast(), nil, "nobody is cast on")
 	eq(s:title(), "Summon Dan", "the words, at once")
-	s:click()
+	s:press()
 	eq(s:cast(), DAN, "the next click")
 	s.w:advance(2)
 	s:clean()
@@ -174,7 +174,7 @@ test("button step: of two whispers on show one is left: the first click sends it
 	eq(#(s.b.plan.marks or {}), 2, "control: two on show: " .. s:title())
 	table.remove(list, 1)
 	local n = #s.w.whispers
-	s:click()
+	s:press()
 	eq(#s.w.whispers, n + 1, "one whisper, at the first click")
 	s.w:advance(1)
 	s:clean()
@@ -187,14 +187,14 @@ test("button step: a fight: the button is empty in it whatever its words were, a
 	s.w:leave(on)
 	local was = s:done()
 	for _ = 1, 3 do
-		s:click()
+		s:press()
 		s.w:advance(0.3)
 	end
 	eq(s:done(), was, "three clicks in the fight do nothing")
 	eq(H.state[s.b].attrs.type, nil, "the button holds nothing")
 	s.w:leaveCombat(s.d)
 	eq(s:title(), "Summon " .. first(other(on)), "the words as the fight ends")
-	s:click()
+	s:press()
 	eq(s:cast(), other(on), "the first click after it")
 	s.w:advance(2)
 	s:clean()
@@ -204,14 +204,14 @@ test("button step: a fight begins right after a click that did nothing: the butt
 	local s = sells(DAN, EVE)
 	local on = s:named()
 	s.w:leave(on)
-	s:click()
+	s:press()
 	eq(s:cast(), nil, "control: the click did nothing")
 	eq(H.state[s.b].attrs.type, "macro", "it is loaded again at once")
 	s.w:enterCombat(s.d)
-	s:click()
+	s:press()
 	eq(s:cast(), nil, "nothing in the fight")
 	s.w:leaveCombat(s.d)
-	s:click()
+	s:press()
 	eq(s:cast(), other(on), "the first click after it")
 	s.w:advance(2)
 	s:clean()
@@ -244,13 +244,13 @@ test("button step: raid summons: the raider on show is taken off the list in tha
 		local on = s:named()
 		if not same then s.DR.RaidDrop(on, "hand") end
 		local was = s:done()
-		s:click()
+		s:press()
 		if same then
 			eq(s:cast(), on, "the same raider: the first click")
 		else
 			eq(s:done(), was, "the click does nothing")
 			eq(s:title(), "Summon " .. first(other(on)), "the new words, at once")
-			s:click()
+			s:press()
 			eq(s:cast(), other(on), "the next click")
 		end
 		w:advance(2)

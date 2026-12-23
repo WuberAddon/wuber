@@ -136,7 +136,7 @@ test("setshell: a match whose place another took while the button was down opens
 	Panel.search("minimap")
 	ok(b.m.label ~= first, "another match stands there: " .. b.m.label)
 	b:GetScript("OnMouseUp")(b, "LeftButton")
-	b:GetScript("OnClick")(b, "LeftButton")
+	b:GetScript("OnClick")(b, "LeftButton") -- direct-click: the end of the press that began three lines above; a whole click starts a press of its own
 	eq(st.view, "results", "nothing opened")
 	w:advance(0.3)
 	c:clickOn(b)
