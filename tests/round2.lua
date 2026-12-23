@@ -1649,7 +1649,8 @@ local function control(c, label, kind)
 			if isKind and kind then isKind = (kind == "Slider") == (s.otype == "Slider") end
 			if isKind and H.visible(d) and not s.secure then
 				local _, y = d:GetCenter()
-				if y and math.abs(y - ly) < 40 and (not bestD or math.abs(y - ly) < bestD) then best, bestD = d, math.abs(y - ly) end
+				-- (3.0.0) a price's slider lies under the large number, further from its label than a switch
+				if y and math.abs(y - ly) < (kind == "Slider" and 90 or 40) and (not bestD or math.abs(y - ly) < bestD) then best, bestD = d, math.abs(y - ly) end
 			end
 		end
 		if best then break end
