@@ -37,6 +37,7 @@ local function rider(seed, name, opts)
 	opts.rewrite, opts.packed, opts.turn = R.onLists, true, true
 	local r = R.rider(w, name or ME, opts)
 	r.W.Mod("Net.Rings").K.MIN_VER = r.W.VERSION
+	r.W.DriverList.CLOSE_FARE = 0 -- (2.9.8: here every copper counts; who shares close fares: tests/v2961/close_fares_test.lua)
 	T.settle(w)
 	return w, r
 end
@@ -774,6 +775,7 @@ local function evening(settle, pattern, minutes)
 	for i = 1, 20 do
 		local r = Swarm.addClient(w, "Rider " .. string.char(64 + i) .. "x", { light = true })
 		r.W.Mod("Net.Base").NETK.PRICE_SETTLE = settle
+		r.W.DriverList.CLOSE_FARE = 0 -- (as above: every copper counts here)
 		Swarm.setWindow(r, true)
 		riders[i] = r
 		w:advance(1)

@@ -966,7 +966,7 @@ end
 -- `except`, not ourselves, not hidden), fitting one message.
 local function gossipNames(except)
 	if W.RINGS_ON then return W.Mod("Net.Rings").names(except) end -- rings
-	local t, me, rs, list = now(), myKey(), W.RulesetKnown(), {} -- (2.9.6: never a guess)
+	local t, me, rs, list = now(), myKey(), W.RulesetSure(), {} -- (2.9.6: never a guess)
 	if rs == "" then rs = nil end
 	for key, e in pairs(fb.direct) do
 		if t - e.at > NETK.GOSSIP_FRESH then
@@ -1227,7 +1227,7 @@ end
 
 local function heardGossip(key, f, allowSelf, source)
 	local t, me = now(), myKey()
-	local rs, seen = W.RulesetKnown(), seenList() -- (2.9.6: never a guess: a name is left out only on what I know)
+	local rs, seen = W.RulesetSure(), seenList() -- (2.9.6: never a guess: a name is left out only on what I know)
 	if rs == "" then rs = nil end
 	noteNames(held.heard, key, f, t) -- (she holds these: our K need not tell her)
 	local cap = W.IsCreator(me) and NETK.UNCONFIRMED_FOUNDER or NETK.UNCONFIRMED_MAX

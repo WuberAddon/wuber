@@ -14,7 +14,7 @@
 -- From: new in Wuber 2.4.4
 --
 -- Sort is kept in W.db.ui.driverSort ("price" = Home's order as it always was, "ready" = open first, then busy by
--- the shortest queue, then paused; "best" (2.6.0) = W.DriverList's overall order: ready now, then the
+-- the shortest queue, then paused; "best" (2.6.0) = W.DriverList's overall order: ready now, then a free VIG, then the
 -- lowest price, riders waiting counted in). The chip goes Price, Ready now, Best. Open now is the rider's choice for this session only: a rider who left it on
 -- and sees an empty list next week would think Wuber is dead. Nothing here sends anything: the chips only change
 -- what the rider's own list shows; a tap on a recent place is the existing bell (UI.ToggleWatch).

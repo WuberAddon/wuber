@@ -357,6 +357,7 @@ drawn	Drivers online
 drawn	Drivers set their own price and note. Wuber can't check them.
 drawn	Drivers to %s
 drawn	Drivers wanted: %s. Nobody is open there.
+drawn	Drivers with similar prices now take turns when a rider picks a place.
 drawn	Drivers: %s
 drawn	Drivers: Settings, Driving has "Skip requests that offer less than my price" and "Lowest price I accept". Wuber pauses driving when you are away, in an instance or on a flight. New: Regulars (a lower price for returning riders, off by default) and a Main window button on the small console.
 drawn	Drivers: Wuber adds the [Wuber] tag to your advert for you. Other players' Wuber reads it.
@@ -671,6 +672,7 @@ drawn	Order food
 drawn	Order water
 drawn	Other Wuber heard
 drawn	Other continent
+drawn	Other players here say %s. If that's right, change Realm type in Settings.
 drawn	Other players show as Rider 1 or Driver 2 in Wuber.
 drawn	Paid too little
 drawn	Parchment
@@ -774,6 +776,7 @@ drawn	Riders who already know you can still book you by whisper.
 drawn	Riders who leave: %s
 drawn	Riders you've helped: %d
 drawn	Riders you've helped: %d (+%d tonight)
+drawn	Riders your clickers hear in chat are invited or whispered automatically again, following your own settings.
 drawn	Riders' channel
 drawn	Riders: %s
 drawn	Riders: the driver list has a "Sort: Price" / "Sort: Ready now" chip, an "Open now" chip and drivers' notes.
@@ -900,6 +903,7 @@ drawn	Taller lists show more rows.
 drawn	Tansy asks: 'Any Mage port to Ironforge?' You can summon her there. Offer her a summon instead?
 drawn	Tap Advertise above to post in chat.
 drawn	Tap a square for its numbers.
+drawn	Tapped the wrong server type? Riders can still find you.
 drawn	Target %s
 drawn	Tell %s
 drawn	Tell me when a driver opens
@@ -1032,6 +1036,7 @@ drawn	What's new in Wuber 2.9.4
 drawn	What's new in Wuber 2.9.5
 drawn	What's new in Wuber 2.9.6
 drawn	What's new in Wuber 2.9.7
+drawn	What's new in Wuber 2.9.8
 drawn	What's new in Wuber 2.9.9
 drawn	When riders wait
 drawn	When the summon window shows, accept it.
@@ -1110,6 +1115,7 @@ drawn	You can close this window. The big button stays on screen and keeps hostin
 drawn	You can make
 drawn	You can now summon the next rider before you trade with the one who just landed.
 drawn	You can open for riders once two clickers are in your group.
+drawn	You don't have to mark your clickers as your own windows for that.
 drawn	You found %s in "Heard in chat"
 drawn	You have clicked %d portal.
 drawn	You have clicked %d portals.

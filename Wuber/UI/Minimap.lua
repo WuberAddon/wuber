@@ -150,7 +150,7 @@ local function isWatchedPlace(dest)
 	return type(W.IsWatched) == "function" and call(W.IsWatched, dest) == true
 end
 
--- Up to two best open places (usual first, then watched, then list order), cheapest driver per place.
+-- Up to two best open places (usual first, then watched, then list order), per place the driver whose fare is the one to name (W.LowerFare).
 local function bestPlacesLine(list)
 	local uKey = usualPlaceKey()
 	local best, order = {}, {}

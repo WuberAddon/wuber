@@ -19,7 +19,7 @@
 -- watched destination are collected for 4 s and fired as ONE merged event each:
 --   W.Fire("FAV_ONLINE", driver, count, list)   "Anita is online" / "3 favourites online"
 --   W.Fire("WATCH_HIT", driver, count, list)    "A driver to Ratchet is online"
--- driver: the cheapest in list. WATCH_HIT fires once per watched place (list holds that place's drivers only), 6 s apart. Only open drivers (riders never hear the other faction),
+-- driver: the one a booking would ask first in list (W.PickBefore), then the cheapest. WATCH_HIT fires once per watched place (list holds that place's drivers only), 6 s apart. Only open drivers (riders never hear the other faction),
 -- never in combat (held until it ends), a WATCH_HIT 6 s after a FAV_ONLINE (one toast at a
 -- time), and each driver (per destination, for watch) at most once per 10 min, kept in
 -- W.db.toastAt with time() so a /reload doesn't repeat them.
@@ -151,6 +151,8 @@ local function favToastsOn(d0)
 end
 
 local function byPrice(a, b)
+	local first = W.PickBefore(a, b)
+	if first ~= nil then return first end
 	local pa, pb = W.OrderPrice(a), W.OrderPrice(b)
 	if pa ~= pb then return pa < pb end
 	return tostring(a.key) < tostring(b.key)

@@ -505,7 +505,7 @@ local function buildRow(r, place, from, t)
 	d.via = "WHISPER" -- (as a driver heard by whisper is)
 	d.whisperAt = d.heard
 	d.danger = 0
-	d.ruleset = W.RulesetKnown() -- (never a guess, as with a driver's own beacon)
+	d.ruleset = W.RulesetSure() -- (never a guess, as with a driver's own beacon)
 	d.told, d.toldBy, d.toldAt, d.toldAge = true, from, t, r.age
 	return d
 end

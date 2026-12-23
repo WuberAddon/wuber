@@ -4891,6 +4891,7 @@ L["Wuber Helper is installed, but no character is ticked in it."] = "Wuber Helpe
 L["Open the Helper from its icon by your clock, tick this character, then type /reload."] = "请通过时钟旁的图标打开 Helper，勾选此角色，然后输入 /reload。"
 L["Which server type are you on?"] = "你在哪种服务器类型上？"
 L["The game doesn't say on this server. Tap yours and Wuber remembers it here."] = "游戏在此服务器上不显示类型。点选你的类型，Wuber 就会在这里记住。"
+L["Other players here say %s. If that's right, change Realm type in Settings."] = "这里的其他玩家说是%s。如果没错，请在设置中更改服务器类型。"
 L["Alerts in battlegrounds"] = "战场中的提醒"
 L["Off: Wuber keeps its news quiet inside every dungeon, raid, battleground and arena. On: inside a battleground only, news that still reaches you there rings and shows as in the open world, such as a favourite driver coming online. Trade chat isn't there, and while a match runs the game keeps most chat from addons, so possible buyers and riders' requests usually reach you only after you leave. Pop-ups wait until your fight ends. Arenas, dungeons and raids stay quiet, and Wuber never invites or whispers anyone for you in a battleground."] = "关闭：在每个地下城、团队副本、战场和竞技场内，Wuber 都不提示消息。开启：仅在战场内，仍能送达你的消息会像在野外一样响起并显示，例如你收藏的司机上线。战场里没有交易频道，比赛进行时游戏会对插件隐藏大部分聊天，所以潜在买家和乘客的请求通常要等你离开后才会送达。弹窗会等你的战斗结束。竞技场、地下城和团队副本保持安静，Wuber 在战场中绝不会替你邀请或密语任何人。"
 L["battleground bg pvp warsong arathi alterac alerts sounds pop-ups news instance"] = "战场 bg pvp 战歌峡谷 阿拉希 奥特兰克 提醒 声音 弹窗 消息 副本"
@@ -5139,6 +5140,11 @@ L["Answer the open group invite first. Then %s can invite you."] = "请先处理
 L["What's new in Wuber 2.9.7"] = "Wuber 2.9.7 新内容"
 L["Merry Christmas! Other Wuber players wear a Santa hat on 24 and 25 December."] = "圣诞快乐！12月24日和25日，其他Wuber玩家会戴上圣诞帽。"
 L["Don't want to see the hats? Switch them off in Settings, under Sound and effects."] = "不想看到圣诞帽？可以在“设置”的“声音和特效”中关闭。"
+L["What's new in Wuber 2.9.8"] = "Wuber 2.9.8 新内容"
+L["Riders your clickers hear in chat are invited or whispered automatically again, following your own settings."] = "你的点击者在聊天中听到的乘客，现在又会按照你的设置自动收到邀请或密语。"
+L["You don't have to mark your clickers as your own windows for that."] = "你不需要为此把点击者标记为你自己的窗口。"
+L["Drivers with similar prices now take turns when a rider picks a place."] = "乘客选择地点时，价格相近的司机现在会轮流接单。"
+L["Tapped the wrong server type? Riders can still find you."] = "选错了服务器类型？乘客仍然可以找到你。"
 L["%s pressed Open, so you are open too."] = "%s点击了“开放”，所以你也已开放。"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.

@@ -869,7 +869,7 @@ local function rememberSeen(key, name, addr, ruleset, unlisted, place, said)
 	s.name, s.addr, s.at = name, addr, stamp
 	-- for tools/build-seeds.js: the driver's ruleset, and whether he opted out of the starter list
 	s.ruleset = ruleset or s.ruleset
-	s.heardOn = (not said or not W.RulesetKnown()) and W.ServerId() or nil
+	s.heardOn = (not said or not W.RulesetSure()) and W.ServerId() or nil
 	s.unlisted = unlisted and true or nil
 	-- driver list: the known place he was last heard at (a place name only; none when he stood somewhere unknown)
 	s.place = (type(place) == "string" and place ~= "") and place or nil

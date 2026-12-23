@@ -301,8 +301,8 @@ function M.PlaceUnderCursor(wide)
 	return PlaceAtCursor(wide, child, shown, Stitched())
 end
 
--- drivers to a place (open or busy, not paused, not hidden, not me): count, cheapest fare (of those heard first-hand, while
--- there is one: W.LowerFare)
+-- drivers to a place (open or busy, not paused, not hidden, not me): count, and the fare to name (W.LowerFare: heard first-hand
+-- before told, a VIG, then the cheapest)
 local function DriversTo(place)
 	local n, cheapest, cheapestOpen = 0, nil, nil
 	for _, d in ipairs(Drivers()) do

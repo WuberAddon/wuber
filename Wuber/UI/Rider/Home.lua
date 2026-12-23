@@ -955,18 +955,15 @@ local function whereMaxCopper()
 	return math.max(1, math.min(20, math.floor(((g and g == g) and g or 10) + 0.5))) * 10000
 end
 local function isOpenBookable(d) return type(d) == "table" and d.state == "open" and (not W.myKey or d.key ~= W.myKey) and not (type(W.IsHidden) == "function" and call(W.IsHidden, d.key)) end
--- (2.9.6) What a tile says after "from": the lowest fare among the drivers the button would ask there (W.Booking.Plan), so the
--- words and the click agree; without a plan the fare to name among the open ones (W.LowerFare). And the highest of them: the
--- price the button would say there.
+-- (2.9.6, 2.9.8) What a tile says after "from": the fare of the driver the button would ask first there (W.Booking.Plan), so
+-- the words and the click agree; without a plan the fare to name among the open ones (W.LowerFare). And the highest fare of
+-- the drivers it would ask: the price the button would say there.
 local function fromPrice(place, open, maxC)
 	local plan = type(W.Booking) == "table" and type(W.Booking.Plan) == "function" and call(W.Booking.Plan, place, maxC) or nil
-	local best, high
-	for _, e in ipairs(plan and plan.drivers or {}) do
-		if W.LowerFare(e.driver, best) then best = e.driver end
-		high = math.max(high or 0, N(e.price) or 0)
-	end
-	best = best or open
-	return N(best.price) or 0, high or N(best.price) or 0
+	local first, high = plan and plan.drivers and plan.drivers[1] or open, 0
+	for _, e in ipairs(plan and plan.drivers or {}) do high = math.max(high, N(e.price) or 0) end
+	local low = N(first.price) or 0
+	return low, math.max(low, high)
 end
 
 local function pickWhereTiles(all)

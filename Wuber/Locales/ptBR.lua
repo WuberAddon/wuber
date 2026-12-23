@@ -4899,6 +4899,7 @@ L["Wuber Helper is installed, but no character is ticked in it."] = "O Wuber Hel
 L["Open the Helper from its icon by your clock, tick this character, then type /reload."] = "Abra o Helper pelo ícone perto do relógio, marque este personagem e digite /reload."
 L["Which server type are you on?"] = "Em que tipo de servidor você joga?"
 L["The game doesn't say on this server. Tap yours and Wuber remembers it here."] = "O jogo não informa neste servidor. Toque no seu e o Wuber vai lembrar aqui."
+L["Other players here say %s. If that's right, change Realm type in Settings."] = "Outros jogadores aqui dizem %s. Se estiver certo, mude o tipo de reino nas Configurações."
 L["Alerts in battlegrounds"] = "Alertas em campos de batalha"
 L["Off: Wuber keeps its news quiet inside every dungeon, raid, battleground and arena. On: inside a battleground only, news that still reaches you there rings and shows as in the open world, such as a favourite driver coming online. Trade chat isn't there, and while a match runs the game keeps most chat from addons, so possible buyers and riders' requests usually reach you only after you leave. Pop-ups wait until your fight ends. Arenas, dungeons and raids stay quiet, and Wuber never invites or whispers anyone for you in a battleground."] = "Desligado: o Wuber mantém suas notícias em silêncio dentro de cada masmorra, raide, campo de batalha e arena. Ligado: só em um campo de batalha, as notícias que ainda chegam até você lá tocam e aparecem como no mundo aberto, como um motorista favorito ficando online. Lá não há chat de Comércio e, enquanto uma partida rola, o jogo esconde a maior parte do chat dos addons, então possíveis compradores e pedidos de passageiros costumam chegar só depois que você sai. Os pop-ups esperam o fim do seu combate. Arenas, masmorras e raides ficam em silêncio, e o Wuber nunca convida nem sussurra ninguém por você em um campo de batalha."
 L["battleground bg pvp warsong arathi alterac alerts sounds pop-ups news instance"] = "campo de batalha bg jxj pvp ravina brado guerreiro arathi alterac alertas sons janelas novidades instância"
@@ -5147,6 +5148,11 @@ L["Answer the open group invite first. Then %s can invite you."] = "Responda pri
 L["What's new in Wuber 2.9.7"] = "Novidades do Wuber 2.9.7"
 L["Merry Christmas! Other Wuber players wear a Santa hat on 24 and 25 December."] = "Feliz Natal! Os outros jogadores do Wuber usam um gorro de Natal nos dias 24 e 25 de dezembro."
 L["Don't want to see the hats? Switch them off in Settings, under Sound and effects."] = "Não quer ver os gorros? Desative-os em Configurações, em Som e efeitos."
+L["What's new in Wuber 2.9.8"] = "Novidades do Wuber 2.9.8"
+L["Riders your clickers hear in chat are invited or whispered automatically again, following your own settings."] = "Os passageiros que seus clicadores veem no chat voltam a receber um convite ou um sussurro automaticamente, conforme suas configurações."
+L["You don't have to mark your clickers as your own windows for that."] = "Para isso, você não precisa marcar seus clicadores como suas próprias janelas."
+L["Drivers with similar prices now take turns when a rider picks a place."] = "Motoristas com preços parecidos agora se revezam quando um passageiro escolhe um lugar."
+L["Tapped the wrong server type? Riders can still find you."] = "Escolheu o tipo de servidor errado? Os passageiros ainda podem encontrar você."
 L["%s pressed Open, so you are open too."] = "%s clicou em Aberto, então você também está aberto."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
