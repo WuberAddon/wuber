@@ -19,7 +19,7 @@ local A, B, C, D = FAR[1], FAR[2], FAR[3], FAR[4]
 
 local function rider(seed, o)
 	local w = T.newWorld({ seed = seed or 1 })
-	local r = R.rider(w, ME, { rewrite = R.onLists, packed = true, turn = true, faction = o and o.faction })
+	local r = R.rider(w, ME, { rewrite = R.onLists, packed = true, turn = not (o and o.rounds == false) })
 	r.W.Mod("Net.Rings").K.MIN_VER = r.W.VERSION
 	T.settle(w)
 	L.use(r)
@@ -361,6 +361,33 @@ test("299 one place: a table with the driver's own row, or another's that says o
 		eq(d.price, 20000 + i - 1, "the price: their own word")
 		eq(TT.st.conflicts or 0, 0, "tables that seem to say otherwise")
 	end
+	T.clean(w)
+end)
+
+test("299 one place: a rider who asks for the list says of the driver what they said: open", function()
+	local w, r = rider(19, { rounds = false }) -- (a rider who has one driver keep the list: these questions carry codes)
+	local RL, NAME, TIA = r.W.Mod("Net.RingList"), "Place Changer", "Tia Teller"
+	r.W.UI.Toggle(true)
+	roam(w, r, NAME)
+	say(w, r, TIA, C, { price = 90000 })
+	local at = #T.msgs(w, "Q", ME, "WHISPER")
+	local open, shut = RL.code(r.W.Key(NAME), "o", 20000, C), RL.code(r.W.Key(NAME), "p", 20000, C)
+	local lists, said, wrong = 0, 0, 0
+	for s = 1, 240 do
+		w:advance(1)
+		if s % 60 == 0 then say(w, r, NAME, C) say(w, r, TIA, C, { price = 90000 }) end
+	end
+	for i, e in ipairs(T.msgs(w, "Q", ME, "WHISPER")) do
+		local f = select(3, r.W.Decode(e.text))
+		if i > at and f and f[5] == "l" and (f[6] or "") ~= "" then
+			lists = lists + 1
+			for k = 1, #f[6] - 1, 2 do
+				if f[6]:sub(k, k + 1) == open then said = said + 1 elseif f[6]:sub(k, k + 1) == shut then wrong = wrong + 1 end
+			end
+		end
+	end
+	ok(lists > 0 and said > 0, "list questions with it: " .. said .. " of " .. lists)
+	eq(wrong, 0, "told as paused")
 	T.clean(w)
 end)
 

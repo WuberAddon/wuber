@@ -32,7 +32,7 @@
 --   ("ruleset": the realm type was picked); fires ADVERT,
 --   DRIVERS, ENGINE, SETTINGS; sets Net.Base.onJoined
 -- Standalone: no
--- Test: tests/net/beacons_test.lua
+-- Test: tests/net/beacons_test.lua, tests/v299/one_place_test.lua
 -- From: Net.lua 1174-1829 (Wuber 2.2.1)
 --
 ---------------------------------------------------------------------------
