@@ -723,6 +723,13 @@ local function summonedAndDue(c)
 	return (tonumber(c.tries) or 0) > 0 and not c.walked and c.state ~= "paid" and c.state ~= "done" and (tonumber(call("Due", c)) or 0) > 0
 end
 
+-- (2.9.8) A row that stays although its rider asks anew, for another of our places: it goes there, in every crew window.
+local function goesTo(c, place)
+	if call("MultiStation") ~= true or not str(place) or sameDest(str(c.station), place) then return end
+	c.station, c.forPlace, c.askWhere = place, place, nil
+	call("Send", "ASK", c.name, "", place, c.price)
+end
+
 local function onRequest(ride)
 	if type(ride) ~= "table" then return end
 	local id, buyer = str(ride.id), str(ride.buyer)
@@ -817,6 +824,7 @@ local function onRequest(ride)
 		if held and not cancelledAt and newVer and not old.voucher and not old.summonAccepted
 			and (again or old.state == "summoning" and old.caster == W.myKey
 			and not (was and was.label and ride.label and was.label ~= ride.label)) then
+			goesTo(old, here)
 			resummon(old, key, id, buyer, ride, was, kept)
 			return
 		end
@@ -825,7 +833,8 @@ local function onRequest(ride)
 			return
 		end
 		-- (a paid or done row of the old ride never carries over to the new ride id, any rider version)
-		if (newVer or held or finished) and (not due or old.voucher) then call("Remove", old, "rebook") end
+		if (newVer or held or finished) and (not due or old.voucher) then call("Remove", old, "rebook")
+		elseif due and old.state == "joined" then goesTo(old, here) end
 	end
 	local c = call("Request", buyer, "wuber", "WTB summon to " .. wuberDest(here) .. " (Wuber)")
 	if type(c) ~= "table" then
