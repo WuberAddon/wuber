@@ -7,6 +7,9 @@
 - **Search shows who goes there:** Search for a place and you see only the drivers who go there.
 - **Missing places added:** WoW Forever places that were missing are in the list now, Dalaran among them.
 
+## For drivers
+- **Alert character:** If you use one, it asks you once after this update whether that driver is yours. Press Yes, and your alerts go on as before.
+
 ## For everyone
 - **Better on a crowded channel:** Wuber copes better when its channel is crowded, so riders and drivers find each other more easily.
 - **Smaller fixes:** A few small things work better too.
