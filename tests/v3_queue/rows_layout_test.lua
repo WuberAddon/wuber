@@ -122,6 +122,7 @@ test("v3 queue rows: a click in the middle of a row is the row's, whatever it ho
 			r:SetHeight(base)
 			D.PaintRow(r, c, 1000)
 			clicks = 0
+			r.newAt = nil -- (read: moved_test asks for the half second without a click after another rider came into a row)
 			a:clickOn(r)
 			eq(clicks, 1, "rider " .. i .. ", " .. base .. " high")
 		end
@@ -235,6 +236,7 @@ test("v3 queue rows: pressed on Dan, Dan leaves, let go: nothing is done to Eve,
 	local function press(part, between)
 		did = {}
 		D.PaintRow(r, dan, 1000)
+		r.newAt = nil -- (read)
 		H.runScript(part(), "OnMouseDown", "LeftButton")
 		between()
 		H.runScript(part(), "OnMouseUp", "LeftButton")
@@ -242,13 +244,16 @@ test("v3 queue rows: pressed on Dan, Dan leaves, let go: nothing is done to Eve,
 		return table.concat(did, ",")
 	end
 	local function stay() end
-	local function leave() D.PaintRow(r, eve, 1000) end
+	local function leave()
+		D.PaintRow(r, eve, 1000)
+		r.newAt = nil -- (held for longer than the half second of moved_test: still nothing)
+	end
 	for id, part in pairs({ row = function() return r end, options = function() return r.more end, reply = function() return r.replyBtn end, invite = function() return r.getapp end }) do
 		D.PaintRow(r, dan, 1000)
 		ok(part():IsShown(), id .. " is there")
 		ok(press(part, stay) ~= "", id .. ": Dan stays, it is done")
 		eq(press(part, leave), "", id .. ": Dan left, nothing is done")
-		D.PaintRow(r, eve, 1000)
+		leave()
 		H.runScript(part(), "OnMouseDown", "LeftButton")
 		H.runScript(part(), "OnMouseUp", "LeftButton")
 		H.runScript(part(), "OnClick", "LeftButton")

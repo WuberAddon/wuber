@@ -1003,11 +1003,25 @@ local BODY = {} -- every field but the right-hand words: a clock that only moved
 for _, f in ipairs(Mod.FIELDS) do if f ~= "right" then BODY[#BODY + 1] = f end end
 Mod.BODY = BODY
 
+-- another rider stands in this row since less than half a second: who clicks now can't have read that and means the one before
+local UNREAD = 0.45
+local function unread(r) return r.newAt ~= nil and now() - r.newAt < UNREAD end
+-- the small buttons' acts, of a row that has been read
+local function readActs(r)
+	r.read = r.read or { Acts = setmetatable({}, { __index = function(_, name)
+		return function(arg)
+			if unread(r) then return false, "soon" end
+			return Mod.Acts[name](arg)
+		end
+	end }) }
+	return r.read
+end
+
 local function paintButtons(r, it)
 	for _, b in ipairs(BUTTONS) do
 		local offer = it[b[1]]
 		if offer then
-			buttonAt(r, b[2], offer):Offer(offer, Mod)
+			buttonAt(r, b[2], offer):Offer(offer, readActs(r))
 		elseif r[b[2]] and r[b[2]]:IsShown() then
 			r[b[2]]:Offer(nil)
 			r[b[2]]:Hide()
@@ -1365,7 +1379,7 @@ local function rowClicked(r, button)
 		r.held = nil
 		return
 	end
-	if otherNow(r, from) then return end
+	if otherNow(r, from) or unread(r) then return end
 	local c = recordOf(r)
 	if not c then return D.Refresh(true) end
 	button = button or "LeftButton"
@@ -1415,7 +1429,7 @@ function Mod.NewRow(parent)
 	safeScript(r.more, "OnClick", function(self)
 		local from = self.downOn
 		self.downOn = nil
-		if otherNow(r, from) then return end
+		if otherNow(r, from) or unread(r) then return end
 		local c = recordOf(r)
 		if c then D.OpenMenu(c) end
 	end)
@@ -1508,6 +1522,10 @@ end
 
 local BODY, RIGHT = Mod.BODY, { "right" }
 local function paintInto(r, it)
+	if r.who ~= it.key then
+		if r.who ~= nil then r.newAt = now() end
+		r.who = it.key
+	end
 	if not r:IsShown() then r:Show() end -- (first: every shape in a row is fitted again when it is shown, and a new row has few yet)
 	local wide, high = N(r.wide) or 300, N(r.high) or ROW_H
 	-- the height the list gave the row: its own less what it grew, unless the list has set it again since

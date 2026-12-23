@@ -308,6 +308,7 @@ test("drive.lead_fresh: sniped lead dimmed to alpha 0.5, no sound, right-click r
 
 	-- Right-click through real row removes sniped lead
 	D.PaintRow(r, cs, a.env.GetTime())
+	r.newAt = nil -- (3.0.0: a row takes no click for half a second after another rider came into it; this one has been read)
 	a:clickOn(r, "RightButton")
 	eq(DR.customers[key("Sniped One")], nil, "right-click on real row removes sniped lead")
 

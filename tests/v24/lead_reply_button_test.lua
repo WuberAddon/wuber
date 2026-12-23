@@ -32,6 +32,7 @@ end
 
 local function paintLead(a, r, c)
 	a.W.Driver.PaintRow(r, c, a.W.Now())
+	r.newAt = nil -- (3.0.0: a row takes no click for half a second after another rider came into it; this one has been read)
 	return r.replyBtn
 end
 
