@@ -95,7 +95,8 @@ test("net.update: the founder's beacon alone is trusted; saved small; one toast;
 	ok(s and type(s.at) == "number" and s.at > 0, "with when it was seen")
 	local n = 0
 	for _ in pairs(s or {}) do n = n + 1 end
-	eq(n, 2, "one small table: ver and at")
+	eq(n, 3, "one small table: ver, at and sure (2.9.6: when the founder said it)")
+	eq(s and s.sure, s and s.at, "the founder's word, now")
 	eq(Mod.count(), 0, "the founder isn't kept as a reporter")
 	w:advance(6)
 	eq(#toasts, 1, "one toast")

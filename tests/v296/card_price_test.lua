@@ -81,7 +81,7 @@ for _, way in ipairs(WAYS) do
 		eq(#c.whispers(), 0, "nobody is whispered")
 		eq(c.W.ride, nil, "no ride")
 		eq(c.r.env.WuberRequestButton:GetAttribute("macrotext"), macro, "the secure button carries what it carried before")
-		c.w:advance(0.5)
+		c.w:advance(0.7) -- (a click before that: the double-click tests below)
 		ok(c.says():find("2g", 1, true), "the button is drawn again with the new price: " .. c.says())
 		ok(plain(c.W.UI.state.screens.confirm.card.price:GetText()):find("2g", 1, true), "and so is the card")
 		c.r:clickOn(c.button)
@@ -112,12 +112,89 @@ for _, way in ipairs(WAYS) do
 	end)
 end
 
+-- clicks within 0.6 s of the refusal: nothing at all happens; after it one click books the price then shown
+local function doubleClick(c, macroStays)
+	local b = c.r.env.WuberRequestButton
+	c.r:clickOn(c.button)
+	eq(#c.toasts, 1, "told once") eq(c.toasts[1], CHANGED, "that the price changed")
+	local macro, kind = b:GetAttribute("macrotext"), b:GetAttribute("type")
+	for _ = 1, 3 do
+		c.w:advance(0.18)
+		c.r:clickOn(c.button)
+		eq((c.asks()), 0, "nobody is asked by the second click")
+		eq(c.W.ride, nil, "no ride")
+		eq(c.W.Booking.State().active, false, "no booking")
+		eq(#c.whispers(), 0, "no whisper")
+		eq(#c.toasts, 1, "no words either")
+		if macroStays then
+			eq(b:GetAttribute("macrotext"), macro, "the secure button carries what it carried")
+			eq(b:GetAttribute("type"), kind, "and is what it was")
+		end
+	end
+	c.w:advance(0.1)
+end
+
+for _, way in ipairs(WAYS) do
+	test("296 card price: " .. way[1] .. ": the second click of a double-click does nothing after the refusal", function()
+		local c = setup()
+		way[2](c)
+		c.price(ANA, 20000)
+		doubleClick(c, true)
+		c.r:clickOn(c.button)
+		eq(select(2, c.asks()), 20000, "a click after 0.6 s books the price shown")
+		T.clean(c.w)
+	end)
+
+	test("296 card price: a place's page, " .. way[1] .. ": the second click of a double-click does nothing after the refusal", function()
+		local c = setup(function(c) c.W.UI.Show("place", PLACE) c.settle() end)
+		way[2](c)
+		c.price(ANA, 20000) c.price(BEA, 20000)
+		doubleClick(c, true)
+		c.r:clickOn(c.button)
+		eq(c.W.Booking.State().active, true, "a click after 0.6 s books")
+		eq(c.W.Booking.State().maxCopper, 20000, "up to the price shown")
+		T.clean(c.w)
+	end)
+end
+
+test("296 card price: Where to?: the second click of a double-click does nothing after the refusal", function()
+	for _, way in ipairs(WAYS) do
+		local c = setup(function(c) c.W.UI.Show("home") c.settle() end)
+		c.button = c.W.UI.state.screens.home.where.go
+		eq(c.button.place, PLACE, "setup: the place is picked")
+		way[2](c)
+		c.price(ANA, 20000) c.price(BEA, 20000)
+		doubleClick(c, true)
+		c.r:clickOn(c.button)
+		eq(c.W.Booking.State().maxCopper, 20000, way[1] .. ": a click after 0.6 s books up to the price shown")
+		T.clean(c.w)
+	end
+end)
+
+test("296 card price: the hold is for that page only: another driver's card opened at once books at the first click", function()
+	local c = setup()
+	c.price(ANA, 20000)
+	c.r:clickOn(c.button)
+	eq(c.toasts[1], CHANGED, "setup: refused")
+	c.W.UI.Show("confirm", c.W.Key(BEA))
+	c.w:advance(0.3)
+	c.W.UI.state.animUntil = 0
+	c.W.UI.SyncSecure()
+	c.r:clickOn(c.button)
+	eq(select(2, c.asks(BEA)), 6000, "her card books")
+	T.clean(c.w)
+end)
+
 test("296 card price: the drawn button out of combat says the price changed, not click again", function()
 	local c = setup()
 	c.r.env.WuberRequestButton:Hide()
 	c.price(ANA, 20000)
 	c.r:clickOn(c.button)
 	eq(c.toasts[#c.toasts], CHANGED, "the player is told")
+	c.w:advance(0.1)
+	c.r.env.WuberRequestButton:Hide()
+	c.r:clickOn(c.button)
+	eq(#c.toasts, 1, "a second click at once says nothing")
 	eq((c.asks()), 0, "nobody is asked")
 	T.clean(c.w)
 end)
@@ -133,6 +210,7 @@ test("296 card price: a driver's own new price, heard and drawn before the click
 	c.r:clickOn(c.button)
 	eq((c.asks()), 0, "the first click asks nobody")
 	eq(c.toasts[#c.toasts], CHANGED, "and says why")
+	c.w:advance(0.7)
 	c.r:clickOn(c.button)
 	eq(select(2, c.asks()), 20000, "the second books the price it says")
 	T.clean(c.w)
@@ -146,6 +224,7 @@ test("296 card price: a lower price that was shown counts from then on", functio
 	c.price(ANA, 5000)
 	c.r:clickOn(c.button)
 	eq((c.asks()), 0, "back at 50s: the card said 30s")
+	c.w:advance(0.7)
 	c.r:clickOn(c.button)
 	eq(select(2, c.asks()), 5000, "then booked")
 	T.clean(c.w)
@@ -156,7 +235,7 @@ test("296 card price: every price rise is said, and another driver's card has it
 	for _, copper in ipairs({ 6000, 7000 }) do
 		c.price(ANA, copper)
 		c.r:clickOn(c.button)
-		c.w:advance(0.3)
+		c.w:advance(0.7)
 	end
 	eq((c.asks()), 0, "two rises, two clicks: nobody is asked")
 	eq(#c.toasts, 2, "said each time")
@@ -196,7 +275,7 @@ test("296 card price: a ride on the house that costs a fare by the click is said
 	c.r:clickOn(c.button)
 	eq((c.asks()), 0, "nobody is asked")
 	eq(c.toasts[#c.toasts], CHANGED, "the player is told")
-	c.w:advance(0.3)
+	c.w:advance(0.7)
 	ok(c.says():find("50s", 1, true), "the fare is shown: " .. c.says())
 	c.r:clickOn(c.button)
 	eq(select(2, c.asks()), 5000, "then booked")

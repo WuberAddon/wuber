@@ -7,7 +7,7 @@
 --   Eats.TargetMacro, set only in the click, out of combat.
 -- API: UI.SyncSecure, UI.ArmPlaceRequest, UI.RequestButtonState, UI.RequestButtonLine, UI.RequestMissed
 -- Internals: BLOCK_TEXT, blockToast, buildSecure, cardBlock, cardSeen, cardToast, clickBlock, combatRequest, doCancel, hideOverlays,
---   requestBlock, requestMacro, settleLater, animHolds, mouseFoci, frameLabel, clickBlocker
+--   requestBlock, requestMacro, settleLater, priceHeld, animHolds, mouseFoci, frameLabel, clickBlocker
 --   (an overlay whose pill moved looks again every 0.1 s for half a second, so it follows a rising sheet)
 -- Uses: UI.Kit
 -- Later: UI.Share (Target, Macro, Shared: the share pill under WuberShareButton), UI.Rider.HeardRows (UI.HeardBlock.Target, Key: the Whisper pill under WuberHeardButton), Net.Heard (W.Heard.Whisper, Whispered)
@@ -131,10 +131,21 @@ local function clickBlock(button, place)
 	return nil, plan, shown
 end
 
+-- The second click of a double-click comes before anybody can read the new price: after that refusal a click on the same
+-- page's Request button does nothing for PRICE_HOLD seconds (no request, no words). A flag the click handlers read: the
+-- secure button itself is not changed by it, in a fight or out of one.
+local PRICE_HOLD = 0.6
+local priceHold = nil -- { page, till }
+local function askPage() return tostring(ui.screen) .. "|" .. tostring(ui.confirmKey) .. "|" .. tostring(ui.placeName) end
+local function priceHeld() return priceHold ~= nil and now() < priceHold.till and priceHold.page == askPage() end
+
 -- Says why a click asked nobody; after a price change the button is drawn again with the price of now.
 local function blockToast(why, other)
 	UI.Toast(BLOCK_TEXT[why or ""] or other, "warn")
-	if why == "price" then UI.Refresh(true) end
+	if why == "price" then
+		priceHold = { page = askPage(), till = now() + PRICE_HOLD }
+		UI.Refresh(true)
+	end
 end
 
 -- One driver's card (however it was opened): the rider agreed to the price the card opened with, or to a lower one it
@@ -794,6 +805,7 @@ local function buildSecure()
 		self.armed = nil
 		if down or inCombat() then return end
 		self:SetAttribute("macrotext", "")
+		if priceHeld() then return end
 		local button, place = activePlaceTarget()
 		if place then
 			local why, plan, limit = clickBlock(button, place)
@@ -817,6 +829,7 @@ local function buildSecure()
 		self:SetAttribute("macrotext", macro)
 		self.armed = d.key
 	end, function(self, armed)
+		if not armed and priceHeld() then return end
 		if type(armed) == "table" and armed.place then
 			local ride, why = call(W.Booking.Start, armed.place, armed.maxCopper)
 			if not ride and why then UI.Toast(BLOCK_TEXT[why] or W.L["Couldn't send the request"], "warn") end
@@ -1004,7 +1017,7 @@ function UI.ArmPlaceRequest(button, place, shown)
 		button:HookScript("OnShow", function() if not inCombat() and UI.SyncSecure then UI.SyncSecure() end end)
 		button:HookScript("OnHide", function() if not inCombat() and UI.SyncSecure then UI.SyncSecure() end end)
 		button:HookScript("OnClick", function(self)
-			if self.inactive then return end
+			if self.inactive or priceHeld() then return end
 			local ap = ui.armedPlace
 			if not (ap and ap.button == self and ap.place) then return end
 			if inCombat() then
@@ -1259,6 +1272,7 @@ Mod.cardToast = cardToast
 Mod.clickBlock = clickBlock
 Mod.doCancel = doCancel
 Mod.hideOverlays = hideOverlays
+Mod.priceHeld = priceHeld
 Mod.placeBlock = placeBlock
 Mod.placeMaxCopper = placeMaxCopper
 Mod.placePlan = placePlan

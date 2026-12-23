@@ -50,6 +50,7 @@ local doCancel = SecureMod.doCancel
 local placeBlock = SecureMod.placeBlock
 local blockToast = SecureMod.blockToast
 local clickBlock = SecureMod.clickBlock
+local priceHeld = SecureMod.priceHeld
 local cardBlock, cardSeen, cardToast = SecureMod.cardBlock, SecureMod.cardSeen, SecureMod.cardToast
 local placeMaxCopper = SecureMod.placeMaxCopper
 local requestBlock = SecureMod.requestBlock
@@ -523,7 +524,7 @@ local function buildConfirm(body)
 	s.request = T.MainButton(card, W.L["Request summon"]) -- (Design 2) the one main button's place; the secure overlay follows its rect
 	safeScript(s.request, "OnClick", function(self)
 		-- only reached when the secure button isn't over it
-		if self.inactive then return end
+		if self.inactive or priceHeld() then return end
 		if ui.placeName and not ui.confirmKey then
 			local why, _, limit = clickBlock(self, ui.placeName)
 			if inCombat() and not why then

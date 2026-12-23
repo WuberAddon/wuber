@@ -1230,8 +1230,14 @@ local function heardGossip(key, f, allowSelf, source)
 	if rs == "" then rs = nil end
 	noteNames(held.heard, key, f, t) -- (she holds these: our K need not tell her)
 	local cap = W.IsCreator(me) and NETK.UNCONFIRMED_FOUNDER or NETK.UNCONFIRMED_MAX
-	local n = 0
-	for _ in pairs(fb.unconfirmed) do n = n + 1 end
+	local n, theirs = 0, 0
+	for _, u in pairs(fb.unconfirmed) do
+		n = n + 1
+		if u.from == key then theirs = theirs + 1 end
+	end
+	-- One player's names wait in at most as many places as one K has names, so the names of others always find room (a K comes
+	-- once in ten minutes from one player, and its names are asked and gone by then). A founder's directory is larger.
+	local room = W.CREATOR[key] and cap or NETK.GOSSIP_NAMES
 	local known = {}
 	for k in pairs(W.drivers) do known[k] = true end
 	for _, e in ipairs(W.KnownDrivers()) do
@@ -1261,10 +1267,10 @@ local function heardGossip(key, f, allowSelf, source)
 		if k and k ~= me and (allowSelf or k ~= key) and not (W.CREATOR[k] and not (allowSelf and k == key) and not seenLately)
 			and not W.IsHidden(k) and not wrongRuleset then
 			if not known[k] then
-				if not stale and not fb.unconfirmed[k] and not (rej and t - rej < NETK.GOSSIP_FRESH) and n < cap then
+				if not stale and not fb.unconfirmed[k] and not (rej and t - rej < NETK.GOSSIP_FRESH) and n < cap and theirs < room then
 					fb.unconfirmed[k] = { key = k, name = name, at = t, from = key, tries = 0, age = age or 0 }
 					if W.FindLog then W.FindLog.Hint(k, source or (W.CREATOR[key] and "directory" or "gossip")) end
-					n, added = n + 1, added + 1
+					n, theirs, added = n + 1, theirs + 1, added + 1
 				end
 			elseif ((allowSelf and (k == key or not age)) or seenLately) and not W.drivers[k] then
 				fb.routeHeard[k] = t
