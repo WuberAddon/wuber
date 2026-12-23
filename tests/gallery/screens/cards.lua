@@ -1,7 +1,7 @@
 -- The cards that come by themselves (UI/Coach.lua, UI/Tips.lua, UI/WhatsNew.lua): the first-open guide, the front door, the size card,
 -- the login tip and What's new. They stand beside the window, so its own width does not change them.
 
--- (proposed words, not in the addon yet: F:/jobs/3.0/NEW-WORDS.md)
+-- (proposed words, not in the addon yet)
 local THREE = {
 	title = "What's new in Wuber 3.0",
 	short = "Every screen is new, and it is all still where you left it.",

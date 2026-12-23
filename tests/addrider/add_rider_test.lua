@@ -249,6 +249,7 @@ test("add rider: the menu says Add rider for the friend, Invite for a lead; Not 
 	ok(W.Drive.helpers[key(EVE)], "and is never a rider")
 	W.Drive.Lead("Gus Oak", "any summons?", "whisper")
 	D.RefreshNow()
+	w:advance(0.5) -- (Gus stands where Eve stood: a click counts once his name could be read, not in the same moment)
 	a:clickOn(rowOf(a, "Gus Oak").more)
 	w:advance(1.5)
 	eq(items.invite.label:GetText(), "Invite", "a lead who is not in the group is still invited")

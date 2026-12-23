@@ -1,7 +1,7 @@
 -- Module: UI.Driver.Earnings
 -- Purpose: the driver's Earnings page: gold per open hour, the period's rides, gold and hours, the records, the chart by hour of the
 --   day, the best hours of the week (the map of 7 x 24 squares, which the console's side pane shows too), this shift's fair split,
---   rainchecks, thank-yous, the target, tonight's goal and "Reset stats". And the sums other pages ask for (the split, the rainchecks).
+--   rainchecks, thank-yous, the target, tonight's goal and 'Reset stats'. And the sums other pages ask for (the split, the rainchecks).
 -- API: D.CutRows, D.CutFor, D.CutWords, D.CutRuleText, D.OwnCutRows, D.RaincheckCounts, D.TopWindow, D.HeatGrid, D.BestSquare,
 --   D.BuildHeatmap, D.PaintHeatmap, D.screens.earnings, D.FOLD.earnings; Mod.Data, Mod.HeatData, Mod.BarTip, Mod.TargetWords, Mod.Acts, Mod.page
 -- Internals: Mod.Follow (a choice that was set from outside), Mod.view (the page, once it was opened)
@@ -465,7 +465,7 @@ local function goalData(out)
 	out.words = goal > 0 and W.Lf("Tonight: %s", money(goal)) or W.L["Tonight: off"]
 	local set = part(out, "set")
 	set.label, set.act, set.tip = W.L["Set goal"], "goal", out.words
-	if goal > 0 then -- today's right-click on "Set goal"
+	if goal > 0 then -- today's right-click on 'Set goal'
 		local off = part(out, "clear")
 		off.label, off.act, off.tip = W.L["Remove"], "goalOff", out.words
 	else
@@ -615,7 +615,7 @@ Mod.Acts = {
 		call(D.CycleGoalCopper, true)
 		return true
 	end,
-	-- the second click of "Reset stats": the counts taken away are kept only in the toast's Undo
+	-- the second click of 'Reset stats': the counts taken away are kept only in the toast's Undo
 	reset = function()
 		local removed = dr("ResetStats")
 		local UI = W.UI
@@ -1181,7 +1181,7 @@ local function paintTarget(f, d)
 	if not s.pending and s.value ~= d.value then s:Set(d.value) end
 end
 
--- Tonight's goal. "Remove" comes and goes at the left of "Set goal", which never moves.
+-- Tonight's goal. "Remove" comes and goes at the left of 'Set goal', which never moves.
 local function buildGoal(parent)
 	local f = card(parent)
 	local c = f.column

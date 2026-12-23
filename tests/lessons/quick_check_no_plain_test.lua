@@ -116,7 +116,8 @@ end
 
 -- run quick-check in the repo; returns its output and the calls the fake Lua logged
 local function run(d, env, flags)
-	local out = sh('cd "' .. d .. '" && : > tests/out/calls.txt && ' .. env .. ' QC_JOBS=2 QC_CACHE="' .. d .. '/qc-cache" WUBER_LUA="' .. d
+	-- (a guarded run of this very test must not hand its own switch on: the plain runs would all count as guarded ones)
+	local out = sh('cd "' .. d .. '" && : > tests/out/calls.txt && env -u WUBER_SURFACE ' .. env .. ' QC_JOBS=2 QC_CACHE="' .. d .. '/qc-cache" WUBER_LUA="' .. d
 		.. '/fakelua.sh" bash tools/quick-check.sh . --since HEAD~1 --no-ratchet ' .. flags .. '; echo "exit=$?"')
 	local calls = { plain = {}, surf = {}, plainCalls = 0, surfCalls = 0, filters = 0 }
 	local h = io.open(d .. "/tests/out/calls.txt", "rb")

@@ -656,7 +656,7 @@ local function go(step)
 	return redraw(true)
 end
 
--- "Next" and "Skip for now", from the step they were drawn on.
+-- 'Next' and "Skip for now", from the step they were drawn on.
 function Acts.next(step)
 	local page = pageNow()
 	if page.step ~= step or step >= 3 then return redraw(false, "changed") end
@@ -698,7 +698,7 @@ function Acts.sendOffers(keys)
 		toast(W.L["Pick someone first, or add a name"], "warn")
 		return redraw(false, "nobody")
 	end
-	page.sent, page.at = true, GetTime() -- (the same button says "Next" now)
+	page.sent, page.at = true, GetTime() -- (the same button says 'Next' now)
 	return redraw(true)
 end
 
@@ -830,7 +830,7 @@ local function Hero(parent, size)
 end
 
 -- A person's second switch ("my window") has a line of its own under the row, its words at the left and the switch at the right edge: beside
--- "Remove" it left the names no room, and every row broke in another place. line:Paint(offer), nil: no such line
+-- 'Remove' it left the names no room, and every row broke in another place. line:Paint(offer), nil: no such line
 local OWN = { over = 7, under = 10, w = 44, h = 24 }
 local function ownLine(row, mod)
 	local f = CreateFrame("Frame", nil, row)
@@ -978,9 +978,9 @@ function MAKE.any(body)
 	end
 	return row
 end
-function MAKE.bell(body) return T.Pill(body, "", "ghost") end -- ("I have a second account to alert")
+function MAKE.bell(body) return T.Pill(body, "", "ghost") end -- ('I have a second account to alert')
 
--- "Ready to drive": a card with a line for each check
+-- 'Ready to drive': a card with a line for each check
 local CHECK = { mark = 14, text = 24, air = 3 }
 local CHECK_FIELDS = { "title", "tone", "icon", "iconTone", "tip" }
 local function buildCheck(host)
@@ -1088,7 +1088,7 @@ local function show(v, d, kind)
 	if v.askGuild:IsShown() ~= was then UI.SyncSecure() end
 end
 
--- "Next" stands lowest on every step and "Ask my guild" over it: a second click on Next must never land on what posts in the
+-- 'Next' stands lowest on every step and "Ask my guild" over it: a second click on Next must never land on what posts in the
 -- guild's chat, and nothing under that button ever changes its height.
 local function fill(v, kind)
 	local c = v.column

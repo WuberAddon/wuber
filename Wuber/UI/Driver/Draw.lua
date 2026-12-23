@@ -1216,7 +1216,7 @@ parts.empty = {
 	off = function(f) if f.pulse.running then f.pulse.Stop() end end,
 }
 
--- "Crew", whose turn it is and the team's shards, on one line
+-- 'Crew', whose turn it is and the team's shards, on one line
 parts.crew = {
 	build = function(v, parent)
 		local f, c = stack(parent)

@@ -1,5 +1,5 @@
 -- Module: UI.Driver.Demand
--- Purpose: where riders are asking, for the driver: the page "Places right now", the sheet "What riders want" (bounties, with
+-- Purpose: where riders are asking, for the driver: the page "Places right now", the sheet 'What riders want' (bounties, with
 --   "Serve it"), and on the Drive tab: the line "3 riders want Gadgetzan" and under it "Where to drive now" (a Warlock who is not
 --   open: the place most riders want where Wuber hears nobody summoning) or the riders looking (Net.BusyZones), the places under
 --   the riders, or with two panes the card beside them.
@@ -521,7 +521,7 @@ end
 -- (3.0) What is drawn, as plain data. One function per view, each (arg, out) -> out, or nil when there is nothing to show; arg.wide:
 -- the window's two panes. A place's id is its English name, and every button carries it.
 --   Data               the page "Places right now" (arg: Mod.page = { sort, note }, made by Acts.enter)
---   SheetData          the sheet "What riders want"
+--   SheetData          the sheet 'What riders want'
 --   LineData, HintData the console above the riders: the bounty line; riders looking, or where to drive now
 --   PillData, CardData the console: the places under the riders (one pane), the card in the side pane (two panes)
 --   BusinessData       the "Places" row of "Your business"
@@ -1193,7 +1193,7 @@ local function buildFirst(parent, still)
 	f.portal = W.FX.Portal(head, FIRST.portal, { ring = true })
 	f.place, f.asks = T.Text(head, "title", "white", "LEFT", "bold"), T.Text(head, "body", "white", "LEFT", "medium")
 	f.word, f.rest = T.Text(head, "sub", "quiet", "LEFT", "medium"), T.Text(head, "sub", "quiet", "LEFT", "regular")
-	f.mark = T.Text(head, "sub", "quiet", "LEFT", "regular") -- "(you are here)"
+	f.mark = T.Text(head, "sub", "quiet", "LEFT", "regular") -- '(you are here)'
 	placeTip(f)
 	function head.Fit(self, width)
 		local x = FIRST.portal + FIRST.gap
@@ -1318,7 +1318,7 @@ local function buildPage(parent)
 end
 
 ---------------------------------------------------------------------------
--- The sheet "What riders want"
+-- The sheet 'What riders want'
 ---------------------------------------------------------------------------
 
 local function buildSheet(parent)
