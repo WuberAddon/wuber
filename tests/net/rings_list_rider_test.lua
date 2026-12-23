@@ -695,6 +695,13 @@ test("rings list rider: nothing new on screen: the window with told rows shows n
 		dFrom(w2, c, e[1], e[2], e[3], SPOT, nil, e[4])
 	end
 	w2:advance(3)
+	-- (3.0.0: the row about a Stowaway where she stands is there only while the page has room for it, and the crew words make the
+	-- first-hand rows a line taller: it is no driver's text, so it is taken out of both)
+	for world, client in pairs({ [w] = r, [w2] = c }) do
+		client.W.UI.FlightMap.State = function() return nil end
+		client.W.UI.Refresh()
+		world:advance(1)
+	end
 	local told, first = texts(r), texts(c)
 	local n = 0
 	for s in pairs(first) do n = n + 1 end
