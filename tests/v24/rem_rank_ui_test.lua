@@ -215,10 +215,16 @@ local function console(n)
 	return w, a, W
 end
 
+-- (3.0.0) the title on a line of its own, the summons and the way to the next title under it. Returns both, the lower one first
 local function ownLine(a, W, text)
-	local t = textRegion(a, text)
-	ok(t, "the line reads " .. text .. " (seen: " .. table.concat(a:visibleTexts(), " | ") .. ")")
-	return t
+	local title, rest = text:match("^(.-) · (.+)$")
+	local t, over = textRegion(a, rest), nil
+	for _, r in ipairs(t and { t:GetParent():GetRegions() } or {}) do
+		if r.GetText and r:GetText() == title and H.visible(r) then over = r end
+	end
+	ok(t and over, "the card reads " .. text .. " (seen: " .. table.concat(a:visibleTexts(), " | ") .. ")")
+	ok(over:GetBottom() >= t:GetTop() - 0.5 and not H.truncation(over) and not H.truncation(t), "the title over the count, both whole")
+	return t, over
 end
 
 test("v24 ranks ui: the driver's own line on the wide Drive page, with its words at 73, 1, 1000 and 99999", function()
@@ -229,7 +235,7 @@ test("v24 ranks ui: the driver's own line on the wide Drive page, with its words
 		{ 99999, "Literally Uber · 99999 summons" },
 	}) do
 		local w, a, W = console(case[1])
-		local t = ownLine(a, W, case[2])
+		local t, title = ownLine(a, W, case[2])
 		-- the card: the frame with the tip "Your title"
 		local card
 		for _, f in ipairs(a.frames) do
@@ -239,8 +245,11 @@ test("v24 ranks ui: the driver's own line on the wide Drive page, with its words
 		end
 		ok(card, case[1] .. ": the card with its tooltip")
 		if card then
-			local C, Tr = H.rect(card), H.rect(t)
-			ok(Tr.l >= C.l - 0.5 and Tr.l + Tr.w <= C.l + C.w + 0.5 and Tr.b >= C.b - 0.5 and Tr.b + Tr.h <= C.b + C.h + 0.5, case[1] .. ": the line is inside its card")
+			local C = H.rect(card)
+			for _, line in ipairs({ t, title }) do
+				local Tr = H.rect(line)
+				ok(Tr.l >= C.l - 0.5 and Tr.l + Tr.w <= C.l + C.w + 0.5 and Tr.b >= C.b - 0.5 and Tr.b + Tr.h <= C.b + C.h + 0.5, case[1] .. ": the line is inside its card")
+			end
 			local body = resolve(card.wuberTip.text, card)
 			ok(body:find("Verified summons count once a rider who asked through Wuber arrives by your summon", 1, true), case[1] .. ": the tip's words")
 			if case[1] == 99999 then
@@ -252,7 +261,7 @@ test("v24 ranks ui: the driver's own line on the wide Drive page, with its words
 			local today = textRegion(a, "Today's takings", true)
 			for _, obj in ipairs(a.widgets) do
 				local s = S[obj]
-				if s.otype == "FontString" and s.text and s.text ~= "" and H.visible(obj) and obj ~= t then
+				if s.otype == "FontString" and s.text and s.text ~= "" and H.visible(obj) and obj ~= t and obj ~= title then
 					local R = H.rect(obj)
 					if R and R.l >= C.l - 0.5 and R.l + R.w <= C.l + C.w + 0.5 and R.b + R.h > C.b + 0.5 and R.b < C.b + C.h - 0.5 then
 						ok(false, case[1] .. ": a text over the card: " .. s.text)
@@ -292,6 +301,10 @@ local function completeRide(w, d, r, riderName)
 	w:advance(1)
 	w:move(riderName, "Ratchet")
 	w:advance(4)
+	-- (3.0.0) no card comes while the Warlock's own ritual still runs: it ends once the summon is out
+	ok(not d.W.FX.MomentHeld() or not textRegion(d, "New title"), "no card over a running ritual")
+	w:cancelRitual(d.player.name)
+	w:advance(2)
 end
 
 -- a driver with the count n, the window closed, a guild (or none), the Drive nowhere in particular
@@ -460,7 +473,9 @@ test("v24 ranks ui: in combat nothing is posted and the secure button is not sho
 	local during = snap()
 	ok(not b:IsShown(), "the overlay was put away as the fight began")
 	eq(d.W.UI.Share.State(pill), "combat", "the pill's state is combat")
-	ok(textRegion(d, "Share after combat"), "it reads Share after combat: " .. cardTexts(d))
+	-- (3.0.0) the whole card steps aside in a fight, not counted as seen, and comes again after it
+	ok(not textRegion(d, "New title") and not pillOf(d), "the card is away: " .. cardTexts(d))
+	eq(d.W.Char().rank.cardSeen or 0, 0, "and not counted as seen")
 	eq(b:GetAttribute("macrotext"), "", "no macro armed")
 	-- nothing changes in the fight: a refresh, the sync and a new title do not show, hide or move it
 	d.W.UI.Refresh(true)
@@ -472,6 +487,7 @@ test("v24 ranks ui: in combat nothing is posted and the secure button is not sho
 	eq(d.W.Char().rank.bragRung or 0, 0, "and nothing is saved as bragged")
 	w:leaveCombat(d)
 	w:advance(1.5)
+	shownTexts(d, "New title", "Black Cab")
 	ok(pillOf(d), "the pill is back after the fight")
 	ok(b:IsVisible(), "and its overlay is back over it")
 	eq(sharePill(d) and d.W.UI.Share.State(pill), "ok", "the pill's state is ok again")

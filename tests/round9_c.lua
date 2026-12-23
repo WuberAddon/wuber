@@ -226,13 +226,15 @@ test("r9 c: S2 Earnings with nothing earned says 0 gold (coin icon), never free;
 	W.Driver.ShowScreen("earnings")
 	w:advance(2)
 	local s = W.UI.drive.screens.earnings
-	local line = s.stats.wuberText
-	ok(not line:lower():find("free", 1, true), "never free: " .. line)
+	local gold = s.numbers.cells.gold.words -- (3.0.0: a cell of its own among the page's numbers)
+	ok(gold:IsVisible(), "it is on the page")
+	local line = gold.wuberText
+	ok(not table.concat(a:visibleTexts(), " | "):lower():find("free", 1, true), "never free: " .. line)
 	ok(line:find("0g", 1, true) and not line:find("|T", 1, true), "0g, no coin: " .. line)
 	-- some earned: letters (design 1 H)
 	DR.LogTotals = function() return { rides = 2, copper = 52500, tips = 0, open = 30, asks = 3 } end
 	s.update()
-	line = s.stats.wuberText
+	line = gold.wuberText
 	ok(line:find("5g 25s", 1, true) and not line:find("|T", 1, true), line)
 	T.clean(w)
 end)

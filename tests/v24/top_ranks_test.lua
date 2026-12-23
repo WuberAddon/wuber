@@ -470,15 +470,22 @@ test("v292 top ranks: Map pin, Driver Console, Trophy Shelf, all 11 DRIVE_RANK p
 	d.W.UI.ShowDrive("console")
 	w:advance(1)
 	d.W.Driver.RefreshNow()
-	local rankFs4999 = textRegion(d, "Free Mints · 4999 summons · 1 to Knows a Shortcut")
+	-- (3.0.0: the title on a line of its own, the count under it in the same card; the look's gold is its token "fare")
+	local function titleOver(count, title)
+		local under = textRegion(d, count)
+		for _, r in ipairs(under and { under:GetParent():GetRegions() } or {}) do
+			if r.GetText and r:GetText() == title and H.visible(r) then return r end
+		end
+	end
+	local rankFs4999 = titleOver("4999 summons · 1 to Knows a Shortcut", "Free Mints")
 	ok(rankFs4999, "Console displays Free Mints progress at 4,999")
 	if rankFs4999 then eq(rankFs4999.wuberColor, "white", "Console text at 4,999 stays white (not gold)") end
 
 	d.W.Char().rank = { n = 5000, seen = {} }
 	d.W.Driver.RefreshNow()
-	local rankFs5000 = textRegion(d, "Knows a Shortcut · 5000 summons · 5000 to Card Machine's Broken")
+	local rankFs5000 = titleOver("5000 summons · 5000 to Card Machine's Broken", "Knows a Shortcut")
 	ok(rankFs5000, "Console displays Knows a Shortcut progress at 5,000")
-	if rankFs5000 then eq(rankFs5000.wuberColor, "gold", "Console text at 5,000 turns gold") end
+	if rankFs5000 then eq(rankFs5000.wuberColor, "fare", "Console text at 5,000 turns gold") end
 
 	-- 5c. Trophy Shelf: all 16 driver titles listed, rungs 6..16 point to title_emblems_top; 8 earned white, 9 earned gold, 16 muted
 	r.W.Char().rank = { n = 5000, seen = {} }

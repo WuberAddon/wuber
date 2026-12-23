@@ -139,7 +139,7 @@ test("ui.driver.demand line: I9 folded with three riders, the demand line sits a
 	T.clean(w)
 end)
 
-test("ui.driver.demand card: I9 unfolded, Wanted nearby tops the side pane (r18), every place in view", function()
+test("ui.driver.demand card: I9 unfolded, Wanted nearby is in the side pane (r18), its first place in view, every place within reach", function()
 	local w, a, W = console({ wide = true, queue = threeRiders(), demand = WANT })
 	local D = W.Driver
 	ok(D.Wide("console"), "unfolded")
@@ -149,8 +149,13 @@ test("ui.driver.demand card: I9 unfolded, Wanted nearby tops the side pane (r18)
 	local card = v.wanted
 	ok(card and card:IsVisible(), "the card is the side pane's")
 	local side = card and card:GetParent() and card:GetParent():GetParent()
+	-- (3.0.0) the pane has the takings and the crew over it and turns with the wheel: the first place is seen at once, the others by turning
+	ok(card and inView(card.rows[1], side), "the first place needs no wheel")
 	for i, r in ipairs(card and card.rows or {}) do
-		if r:IsShown() then ok(inView(r, side), "place " .. i .. " (" .. tostring(r.place.wuberText) .. ") not cut by the window's edge") end
+		if r:IsShown() then
+			if not inView(r, side) then a:wheelOn(side, -1) w:advance(1) end
+			ok(inView(r, side), "place " .. i .. " (" .. tostring(r.place.wuberText) .. ") not cut by the window's edge")
+		end
 	end
 	ok(card and card.rows[2] and card.rows[2]:IsShown(), "Booty Bay is listed")
 	T.clean(w)

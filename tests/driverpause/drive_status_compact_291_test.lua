@@ -143,7 +143,8 @@ test("drive status compact: Skip takes the take's place at the status line's end
 end)
 
 test("drive status compact: the Checking row's title and the line under it never overlap, every size and language", function()
-	local seen = 0
+	local seen, two = 0, 0
+	H.textMetrics = dofile(T.dir .. "/../tools/preview/textlayout.lua") -- (the shipped fonts' own widths: words wrap as in the game)
 	for _, loc in ipairs({ "enUS", "deDE", "frFR", "ruRU", "zhCN", "koKR" }) do
 		for _, size in ipairs({ "small", "medium", "large" }) do
 			local w, d, v = console(size, true, loc ~= "enUS" and { locale = loc, languageOn = true } or nil)
@@ -151,14 +152,15 @@ test("drive status compact: the Checking row's title and the line under it never
 			local r = v and v.reach
 			if r and r:IsShown() and r.key == "joining" or (r and r:IsShown() and r.level == "check") then
 				seen = seen + 1
-				local tr, cr, rr = H.rect(r.title), H.rect(r.cap), H.rect(r)
-				local ti, ci = E.inkOf(r.title, tr), E.inkOf(r.cap, cr)
+				local tr, cr, rr = H.rect(r.title), H.rect(r.sub), H.rect(r)
+				local ti, ci = E.inkOf(r.title, tr), E.inkOf(r.sub, cr)
 				ok(ti and ci, how .. "both lines are drawn")
 				if ti and ci then
 					ok(ti.b >= ci.t - 0.5, ("%sthe title (bottom %.1f) is above the line under it (top %.1f)"):format(how, ti.b, ci.t))
 					ok(ci.b >= rr.b - 0.5 and cr.b >= rr.b - 0.5, how .. "the line under it is inside the row")
 					local e = H.effScale(r)
-					local need = math.ceil(N(d.W.Theme.FitWidth(r.cap, r.cap.wuberText or "")) or 0) > (r.cap:GetWidth() or 0) and 2 or 1
+					local need = r.sub:GetNumLines() -- (3.0.0: the row asks the game how many lines its words take)
+					two = two + (need > 1 and 1 or 0)
 					ok((cr.b + cr.h - rr.b) / e >= need * 11 + 8 - 0.5, how .. "the row has room for the lines the words under the title take (" .. need .. ")")
 					ok(ti.t <= rr.b + rr.h + 0.5, how .. "the title is inside the row")
 				end
@@ -167,7 +169,7 @@ test("drive status compact: the Checking row's title and the line under it never
 			T.clean(w)
 		end
 	end
-	ok(seen >= 12, "Checking rows looked at: " .. seen)
+	ok(seen >= 12 and two > 0, "Checking rows looked at: " .. seen .. ", " .. two .. " of them with two lines under the title")
 end)
 
 test("drive status compact: Ready to drive block is slim with compact rows, inline buttons, and wrapped-line clearance", function()

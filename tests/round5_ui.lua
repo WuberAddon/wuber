@@ -157,6 +157,7 @@ test("r5 ui: scenario 3: a Mage runs the service: welcome, wizard (Just me off),
 	w:advance(0.5)
 	eq(wz.choice, nil, "Just me can't be picked")
 	m:clickText("A Warlock friend")
+	w:advance(0.6) -- (3.0.0: the page has moved, so its buttons wait half a second)
 	m:clickOn(wz.next)
 	w:advance(1)
 	eq(wz.step, 2, "pick your crew")
@@ -370,8 +371,8 @@ test("r5 ui: two stations: filter chips and station chips on the queue, the Stat
 	a.W.UI.ShowDrive("crew")
 	w:advance(1)
 	ok(has(a, "Stations", true) and has(a, "riders bring a friend", true), texts(a))
-	local card = a.W.UI.drive.screens.crew.stCard
-	a:clickOn(card.rows.list[2].toggle)
+	local card = a.W.UI.drive.screens.crew.stations
+	a:clickOn(card:Row("Orgrimmar").toggle)
 	eq(off.Orgrimmar, true, "Orgrimmar switched off")
 	clean(w)
 end)

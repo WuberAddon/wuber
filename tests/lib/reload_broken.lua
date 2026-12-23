@@ -37,7 +37,7 @@ end
 
 local LOAD = { "Drive/Queue.lua", "local _, W = ...\n", "local _, W = ...\nUSE\n" }
 local STARS = { "Net/Rides.lua", "function W.Rate(stars)\n", "function W.Rate(stars)\n\tUSE\n" }
-local BACK = { "UI/Settings/Panel.lua", "safeScript(back, \"OnClick\", function() Mod.back() end)", "safeScript(back, \"OnClick\", function() USE Mod.back() end)" }
+local BACK = { "UI/Settings/Panel.lua", "safeScript(back, \"OnClick\", function() UI.Act(Mod, act) end)", "safeScript(back, \"OnClick\", function() USE UI.Act(Mod, act) end)" }
 
 return { copy = copy, red = red, green = green, Clicks = Clicks, FROM = FROM, EXTRA = EXTRA, NEW = NEW, USE = USE, ASK = ASK, LOAD = LOAD, STARS = STARS, BACK = BACK }
 end

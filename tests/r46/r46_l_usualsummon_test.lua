@@ -19,7 +19,8 @@ end
 local function inRow(f, tail)
 	for _, rg in ipairs({ f:GetRegions() }) do
 		local t = rg.GetText and rg:GetText()
-		if type(t) == "string" and t:find("^To Ratchet") and t:sub(-#tail) == tail and (not rg.IsVisible or rg:IsVisible()) then return rg end
+		if type(t) == "string" then t = t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") end -- (3.0.0: the row's line has its words in two tones)
+		if type(t) == "string" and t:find("^Ratchet") and t:sub(-#tail) == tail and (not rg.IsVisible or rg:IsVisible()) then return rg end
 	end
 	for _, ch in ipairs({ f:GetChildren() }) do
 		local got = inRow(ch, tail)

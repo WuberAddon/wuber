@@ -106,6 +106,9 @@ test("setrows toolkit: a click is one act, and the page shows what is saved afte
 	eq(#M.heard, n, "the first click asks")
 	eq(st.controls["toy.b"].label:GetText(), "Sure?")
 	c:clickOn(st.controls["toy.b"])
+	eq(#M.heard, n, "a double click does not say yes")
+	w:advance(0.5)
+	c:clickOn(st.controls["toy.b"])
 	eq(M.heard[#M.heard], "toy.b", "the second does it")
 	-- saved somewhere else: the page follows
 	M.saved.a, M.saved.c, M.saved.s, M.saved.t = true, "two", 3, "other"
