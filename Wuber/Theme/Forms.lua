@@ -2565,7 +2565,8 @@ function T.FlatCard(frame, fill, opts)
 		local mine = glass and not opts.surface
 		frame.flatColour = opts.surface or mine and T.Look("plain.fill") or "panel"
 		frame.flatAlpha = opts.alpha or mine and T.Look("plain.alpha") or nil
-		if colour then (skinned() and frame.bg or fill):SetColor(frame.flatColour, frame.flatAlpha) end
+		-- (a row group on glass keeps its look's own fill: a colour its caller named is for the painted handset)
+		if colour and not (opts.surface and skinned()) then (skinned() and frame.bg or fill):SetColor(frame.flatColour, frame.flatAlpha) end
 		paintEdge(glass)
 	end
 	onGlass(frame, paint)
