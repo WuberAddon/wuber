@@ -731,6 +731,7 @@ test("breakit Drive.Queue: a rider the crew saw summoned is asked to pay after l
   c.price = 5000
   c.paid = 0
   c.tries = 0
+  DR.SetCrewMember("Bea Jones", "lock", true) -- (2.9.8: the crew's Warlock; a clicker's window tells of a summon with CAST)
   DR.Apply("ST", "bea jones", "Dan Miller", "arrived", nil, nil, nil, "s")
   w:advance(12)
   ok(DR.trade ~= nil, "a rider the crew saw summoned is asked to pay once they land")

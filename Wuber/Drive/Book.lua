@@ -128,6 +128,9 @@ local function epoch(v)
 	return (n and n > 0) and n or nil
 end
 
+-- (2.9.8) a count from the wire (a record's number, 0 too), digits only, or nil
+local function count(v) return v == "0" and 0 or epoch(v) end
+
 local function dayOf(t) return (type(date) == "function" and t and date("%Y%m%d", t)) or nil end
 
 -- the saved book; made only for a write (make)
@@ -401,7 +404,7 @@ function DR.BookHeard(kind, key, sender, p)
 		or call("TrustKey", key) ~= true then return true end
 	p = type(p) == "table" and p or {}
 	if kind == "BKH" then
-		local top, seenYou = epoch(p[3]) or 0, tonumber(p[4]) or 0
+		local top, seenYou = epoch(p[3]) or 0, count(p[4]) or 0
 		local b = book(false)
 		local seen = b and tonumber(b.seen[key]) or 0
 		-- their book started again (a new SavedVariables, a wipe): what I have seen of it means nothing
@@ -425,7 +428,7 @@ function DR.BookHeard(kind, key, sender, p)
 		-- one answer at a time: what still waits of an older answer to them is dropped first
 		unqueue(key, { BKR = true, BKE = true })
 		local b = book(false)
-		local since = tonumber(p[3]) or 0
+		local since = count(p[3]) or 0
 		local list = {}
 		for _, rec in pairs(b and b.list or {}) do
 			if type(rec) == "table" and (tonumber(rec.seq) or 0) > since then list[#list + 1] = rec end
@@ -438,8 +441,8 @@ function DR.BookHeard(kind, key, sender, p)
 		queue(sender, key, "BKE", since, upto, n, top)
 	elseif kind == "BKE" then
 		local a = ask[key]
-		local since, upto = tonumber(p[3]), tonumber(p[4])
-		local n, top = tonumber(p[5]), tonumber(p[6]) or 0
+		local since, upto = count(p[3]), count(p[4])
+		local n, top = count(p[5]), count(p[6]) or 0
 		if not a or since ~= a.since or not upto or not n then return true end
 		ask[key] = nil
 		local got = 0
