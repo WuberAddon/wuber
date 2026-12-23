@@ -1291,6 +1291,12 @@ local function newTag(wm, colour)
 	return tag
 end
 
+-- its width with these words. Asked at each draw: the words are wider once the game has loaded their font, or in another text size.
+local function tagWidth(tag, words)
+	tag:SetTag(words)
+	return N(tag:GetWidth()) or 40
+end
+
 -- the crown over a pin: the creator's, or a VIG's; made when first needed
 local function crownOf(wm, p, field, on, key, look)
 	if on and not p[field] then
@@ -1325,7 +1331,6 @@ local function pinFor(wm, i, e)
 		crownOf(wm, p, "vigCrown", e.crown == "vig", e.key, "gold")
 		if e.tag then
 			p.tag = p.tag or newTag(wm, "gold")
-			p.tag:SetTag(e.tag)
 		end
 	end
 	return p
@@ -1359,7 +1364,7 @@ end
 
 -- The coins; at[id] = where one lies, and what must keep off it. Each beside its place, where it lies under no pin, yours too (or
 -- where it is covered least).
-local BESIDE = { { 9, -9 }, { -9, -9 }, { 14, -8 }, { -14, -8 }, { 17, 0 }, { -17, 0 }, { 14, 8 }, { -14, 8 } }
+local BESIDE = { { 9, -9 }, { -9, -9 }, { 14, -8 }, { -14, -8 }, { 17, 0 }, { -17, 0 }, { 14, 8 }, { -14, 8 }, { 21, 0 }, { -21, 0 } }
 local function covered(pins, x, y)
 	local sum, h = 0, WM.COIN / 2
 	for _, g in ipairs(pins) do
@@ -1507,10 +1512,10 @@ local function drawOwn(wm, d, keep, g)
 		p.tag = newTag(wm, "white")
 		wm.ownPin = p
 	end
-	if T.Changed(p, d.own, OWN_FIELDS) then p.tag:SetTag(d.own.tag) end
+	T.Changed(p, d.own, OWN_FIELDS) -- (what a click on it does and its tip says)
 	local x, y, own = g.x, g.y, g.rect
 	placePin(wm, p, x, y)
-	local half, w, h = WM.PIN / 2, N(p.tag:GetWidth()) or 36, WM.TAG_H
+	local half, w, h = WM.PIN / 2, tagWidth(p.tag, d.own.tag), WM.TAG_H
 	keep[#keep + 1] = own
 	local places = {
 		{ { x - w / 2, y + half, w, h } }, { { x - w / 2, y - WM.PIN - 3 - h, w, h } },
@@ -1531,7 +1536,7 @@ local function drawPrices(wm, gs, keep)
 	for i, g in ipairs(gs) do
 		local p, at = wm.pins[i], nil
 		if g.e.tag then
-			local w, h, half = N(p.tag:GetWidth()) or 40, WM.TAG_H, WM.PIN / 2
+			local w, h, half = tagWidth(p.tag, g.e.tag), WM.TAG_H, WM.PIN / 2
 			local bx, by, bw, bh = Mod.Box(g.cont)
 			local y = g.y - 6 - h / 2 -- (the middle of the pin's picture)
 			-- (at the ringed place: beside the ring)

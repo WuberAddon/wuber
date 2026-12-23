@@ -148,9 +148,9 @@ return {
 		{ kind = "clipped", state = "sheet", words = { "Your Mage comes to you. Your spot is shared with them until the order ends." }, reason = "the promise under Order crosses the lower edge of Ride home's list, which scrolls; Order itself is whole" },
 		{ kind = "clipped", state = "coming,edge,near,faded", words = { "Your Mage is nearby. Try to look like the one who ordered water.", "Type %s", "Cancel" },
 			reason = "an order on its way is higher than the narrow window: it crosses the lower edge of Ride home's list, which scrolls" },
-		{ kind = "clipped", state = "buyer,buyer_zone,buyer_none", locale = "deDE,ruRU", words = { "More", "Accepted. The buyer is waiting for you.", "About %d yards. About %d min (a guess).", "About %d yards southeast. About %d min (a guess)." },
+		{ kind = "clipped", state = "boat", locale = "zhCN", words = { "Cancel" }, reason = "an order on its way is higher than the narrow window in Chinese: Cancel comes to stand on the lower edge of Ride home's list, which scrolls" },
+		{ kind = "missing", state = "sheet", locale = "zhCN", key = '^"\232\191\148\229\155\158" missing$', known = "today's Ride home: in Chinese the order screen is 28 higher than its list, which opens at Order, so Back is one turn of the wheel up. The branch slots-eats draws this screen anew and must take this entry out" },
+		{ kind = "clipped", state = "buyer,buyer_zone,buyer_none", locale = "deDE,ruRU,zhCN", words = { "More", "Accepted. The buyer is waiting for you.", "About %d yards. About %d min (a guess).", "About %d yards southeast. About %d min (a guess)." },
 			reason = "the Mage's console is higher than the window: these scenes are scrolled down to the map, and a line stands at an edge of Ride home's list" },
-		{ kind = "under", state = "buyer,buyer_zone,buyer_none", locale = "ruRU", words = { "Drivers online" }, known = "today's Ride home: its heading comes 5 under a list that is scrolled; goes with the new page" },
-		{ kind = "overlap", state = "buyer,buyer_zone,buyer_none", locale = "deDE", words = { "Accepted. The buyer is waiting for you.", "Drivers online" }, known = "today's Ride home: its heading comes 3 under a list that is scrolled; goes with the new page" },
 	},
 }
