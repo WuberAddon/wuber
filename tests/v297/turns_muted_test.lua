@@ -1,11 +1,11 @@
--- 2.9.8: a driver whose words no longer arrive on the channel (its owner muted them) is known to the others by whisper only, and
+-- 2.9.9: a driver whose words no longer arrive on the channel (its owner muted them) is known to the others by whisper only, and
 -- a whispered row can be minutes old: nobody stands in for them, and nobody is whispered twice. Loaded by tests/run.lua with T.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
 test("turns muted: nobody stands in for a driver known by whisper only: one whisper for each asker", function()
 	local w, cs = T.newWorld({ seed = 297 }), {}
-	for i, name in ipairs({ T.ANITA, T.BOB, T.ANA }) do cs[i] = T.driver(w, name, { spot = "Orgrimmar", version = "2.9.8" }) end
+	for i, name in ipairs({ T.ANITA, T.BOB, T.ANA }) do cs[i] = T.driver(w, name, { spot = "Orgrimmar", version = "2.9.9" }) end
 	T.settle(w)
 	for _, c in ipairs(cs) do
 		c.W.Drive.opts().autoInvite, c.W.Drive.opts().watchPublic = true, true

@@ -1,4 +1,4 @@
--- 2.9.8, a rider's row as a crew window tells it (ST): how far the ride is, who summoned, who holds the gold, the fare and which
+-- 2.9.9, a rider's row as a crew window tells it (ST): how far the ride is, who summoned, who holds the gold, the fare and which
 -- ride it is count from the driver's own windows, the captain and the crew's Warlocks (DR.GoldKey). A window that only clicks the
 -- portal still tells who is in the group, and a trade it took (PAID) counts as before; what else it says of a ride that is still
 -- owed is left to the driver.

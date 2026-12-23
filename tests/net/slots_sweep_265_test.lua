@@ -213,7 +213,7 @@ test("slots sweep 265: at 200 drivers only a few answer a cold rider, known to e
 			for j = 1, #keys do
 				if i ~= j and (i * 7919 + j * 104729) % 100 < share then
 					S.heard("D", keys[j], f, d.W.CHANNEL)
-					d.W.drivers[keys[j]] = { key = keys[j], name = keys[j], state = "open", dest = "Ratchet", price = 5000 } -- (2.9.8: listed too)
+					d.W.drivers[keys[j]] = { key = keys[j], name = keys[j], state = "open", dest = "Ratchet", price = 5000 } -- (2.9.9: listed too)
 				end
 			end
 			S.coldHeard(rider, d.W.Key(rider), { "", "", "", "", "", "", "2.6.5", id }, d.W.CHANNEL)

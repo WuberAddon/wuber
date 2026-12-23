@@ -150,7 +150,7 @@ function Swarm.fastClock(w)
 		self.time = target
 	end
 
-	-- (2.9.8) a client that goes takes its timers out of the middle of the list: the rest are put in order again, or a timer
+	-- (2.9.9) a client that goes takes its timers out of the middle of the list: the rest are put in order again, or a timer
 	-- may come seconds late
 	local realClose = World.closeClient
 	function w.closeClient(self, client, offline)

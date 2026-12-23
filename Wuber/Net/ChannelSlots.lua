@@ -1293,7 +1293,7 @@ end
 -- A 2.6.5 open driver who hears it answers only when she is among the first K.COLD_TOP (K.COLD_TOP_FEW when she knows
 -- fewer than K.COLD_FEW others there) of the drivers she heard open on that name in K.COLD_KNOWN s plus herself, ranked by
 -- a hash of the rider's key and theirs: the same few for every listener, never a lottery. One who knows nobody there waits
--- K.COLD_WAIT_MIN..MAX s and ranks again with whom she has heard by then. (2.9.8) Only a driver on her own list counts, open
+-- K.COLD_WAIT_MIN..MAX s and ranks again with whom she has heard by then. (2.9.9) Only a driver on her own list counts, open
 -- and heard first-hand (coldKnown): one a rider would see too. The answer is a table question's
 -- (Net.Beacons turnAnswer: her D, then her table with the id in its fourth field), at most K.COLD_BUDGET in
 -- K.COLD_WINDOW s and one per rider in K.COLD_RIDER_GAP s. The rider takes tagged tables from K.COLD_SENDERS drivers within
@@ -1579,7 +1579,7 @@ local function coldAnswer(addr, key, id, ver)
 	return true
 end
 
--- (2.9.8) The other drivers she knows to be open on the name l now: heard open there in K.COLD_KNOWN s, and on her list (or
+-- (2.9.9) The other drivers she knows to be open on the name l now: heard open there in K.COLD_KNOWN s, and on her list (or
 -- hidden from it) as open from their own word. What the list did not take (no fare, another faction or realm type) is nobody
 -- a rider finds, so it answers for nobody.
 local function coldKnown(l, rider)

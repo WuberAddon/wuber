@@ -1,11 +1,11 @@
--- 2.9.8: whose an asker is when they ask more than once: nobody is left without an answer, and nobody is whispered twice in an
+-- 2.9.9: whose an asker is when they ask more than once: nobody is left without an answer, and nobody is whispered twice in an
 -- hour, when a ride begins between two asks; and every driver reads themselves as the others read them: at a flight master's
 -- town, which travels as its zone, in a test build, in a crew with one beacon.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local ANITA, BOB, ANA = T.ANITA, T.BOB, T.ANA
-local NEW = "2.9.8"
+local NEW = "2.9.9"
 
 local function key(name) return (name:lower():gsub("[%s%-]+", " ")) end
 
@@ -128,7 +128,7 @@ test("turns kept: a line whose price one driver skips is remembered by them too:
 end)
 
 test("turns kept: a driver reads of themselves what the others read: place, state, version, riders", function()
-	local w, cs = drivers({ ANITA, BOB }, nil, nil, { "2.9.8-dev", NEW })
+	local w, cs = drivers({ ANITA, BOB }, nil, nil, { "2.9.9-dev", NEW })
 	local a, b = cs[1], cs[2]
 	local function same(tag)
 		for _, p in ipairs({ { a, b }, { b, a } }) do

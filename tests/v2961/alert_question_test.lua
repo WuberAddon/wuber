@@ -1,4 +1,4 @@
--- 2.9.8, the question about a saved alert pair ("Alert character: Ana Smith. This is my alert window"): only Yes and No answer it.
+-- 2.9.9, the question about a saved alert pair ("Alert character: Ana Smith. This is my alert window"): only Yes and No answer it.
 -- Escape is no answer, nothing else of Wuber on screen holds it back, a new sender's question never stands in its way, and
 -- further alerts are heard while it waits.
 -- Loaded by tests/run.lua with its helper table T; lua tests/run.lua "298 alert question"

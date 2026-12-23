@@ -154,7 +154,7 @@ local function PlaceSpots(shown, stitched)
 			if m and x and y and p.kind ~= "zone" then
 				local nx, ny
 				if stitched then nx, ny = OpenMapPos(m, x, y, shown) else nx, ny = BlizzardPos(m, x, y, shown) end
-				-- (2.9.8) the fourth: an entrance inside a city (Ragefire Chasm) on a map that is not the city's own
+				-- (2.9.9) the fourth: an entrance inside a city (Ragefire Chasm) on a map that is not the city's own
 				local city = p.r and shown ~= p.under and (stitched or shown ~= m) and W.ExactPlace(p.wire)
 				if nx then list[#list + 1] = { p, nx, ny, city and city.kind == "city" } end
 			end
@@ -233,7 +233,7 @@ local function PlaceAtCursor(wide, child, shown, stitched) -- what the caller ha
 	local oke, es = call(child, "GetEffectiveScale")
 	es = oke and W.Num(es)
 	if not (es and es > 0) then es = s end
-	-- (2.9.8) a city and an entrance in it stand on one spot of a zone's or a continent's map: there the city is meant
+	-- (2.9.9) a city and an entrance in it stand on one spot of a zone's or a continent's map: there the city is meant
 	local best, bestD, door, doorD
 	for _, e in ipairs(PlaceSpots(shown, stitched)) do
 		local dx, dy = (e[2] - cx) * w * es, (e[3] - cy) * h * es
@@ -814,7 +814,7 @@ local INSTANCE_PLACE = {
 	[189] = "Scarlet Monastery", [209] = "Zul'Farrak", [229] = "Blackrock Mountain", [230] = "Blackrock Mountain",
 	[249] = "Onyxia's Lair", [289] = "Scholomance", [309] = "Zul'Gurub", [329] = "Stratholme", [349] = "Maraudon",
 	[409] = "Blackrock Mountain", [429] = "Dire Maul", [469] = "Blackrock Mountain", [509] = "Ahn'Qiraj", [531] = "Ahn'Qiraj",
-	-- (2.9.8)
+	-- (2.9.9)
 	[34] = "Stormwind Stockade", [36] = "The Deadmines", [389] = "Ragefire Chasm", [2959] = "City of Dalaran",
 	[2970] = "The Drowned City", [2974] = "Blackmaw Hold", [2994] = "Alcaz Prison", [2998] = "Excavation Site: Wetlands",
 	[2999] = "Ruins of Lordaeron", [3001] = "The Shaper's Terrace", [3039] = "Krol'dok Stronghold", [3065] = "The Hall of Thanes",

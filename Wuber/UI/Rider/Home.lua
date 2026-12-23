@@ -1025,7 +1025,7 @@ local function buildWhere(s, sheet)
 	local grid = CreateFrame("Frame", nil, w)
 	grid:SetSize(INNER, 120); grid:SetPoint("TOPLEFT", w.count, "BOTTOMLEFT", 0, -6)
 	w.grid, w.tiles = grid, {}
-	w.said = {} -- (2.9.8) [place] = KitMod.ReadPrice: the price there while its tile shows
+	w.said = {} -- (2.9.9) [place] = KitMod.ReadPrice: the price there while its tile shows
 	local tileW = math.floor((INNER - 8) / 2)
 	for i = 1, 4 do
 		local t = CreateFrame("Button", nil, grid)

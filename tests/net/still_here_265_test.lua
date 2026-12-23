@@ -16,7 +16,7 @@ local function listed(r, list)
 end
 local function wuberNames(c)
 	local out = {}
-	-- (2.9.8: a stop, on which she asks once and goes, is no name she listens on; tests/v297/spread_test.lua counts those)
+	-- (2.9.9: a stop, on which she asks once and goes, is no name she listens on; tests/v297/spread_test.lua counts those)
 	for _, ch in ipairs(c.player.channels) do if ch.name:match("^Wuber") and not ch.name:match("^WuberStop") and not ch.pending then out[#out + 1] = ch.name end end
 	return out
 end

@@ -41,7 +41,7 @@
 -- Eats.TUNE.trackRepeat s at least) with "No player named"; the order ends there ("gone"), her row goes, and the buyer
 -- can order from another Mage at once. A Mage who lets Eats.TUNE.missedOff orders in a row run out (EATS.ANSWER_WAIT, no
 -- answer) has Delivering switched off, with a chat line and a toast saying so.
--- (2.9.8) An order the buyer takes back sooner than Eats.TUNE.missedAfter s was not missed, whatever word it is taken back with.
+-- (2.9.9) An order the buyer takes back sooner than Eats.TUNE.missedAfter s was not missed, whatever word it is taken back with.
 -- Nor is one that runs out while she is in a fight.
 -- The Mage's own Wuber keeps the buyer's limit as well (ORDERS_PER_10MIN, over Eats.TUNE.asksIn s of her clock: a whisper may
 -- wait a little on its way): the order over it is answered "busy", and she hears nothing of it. The last of her
@@ -57,8 +57,8 @@ Eats.TUNE.stackSize = 20   -- conjured food and water stack to 20 (design sectio
 Eats.TUNE.answeredMax = 20 -- unknown order ids answered with a cancel, at most this many remembered
 Eats.TUNE.forget = 600     -- an ended order is forgotten this many seconds after it ended
 Eats.TUNE.missedOff = 2    -- (2.8.2) orders in a row a Mage lets run out before Delivering goes off
-Eats.TUNE.missedAfter = EATS.ANSWER_WAIT - 10 -- (2.9.8) an offer that stood this long and got no answer is one she missed
-Eats.TUNE.asksIn = 570     -- (2.9.8) s: the 10 minutes of ORDERS_PER_10MIN on the Mage's clock, less what a whisper may be late
+Eats.TUNE.missedAfter = EATS.ANSWER_WAIT - 10 -- (2.9.9) an offer that stood this long and got no answer is one she missed
+Eats.TUNE.asksIn = 570     -- (2.9.9) s: the 10 minutes of ORDERS_PER_10MIN on the Mage's clock, less what a whisper may be late
 Eats.SCROLL_ITEM_ID = 213548 -- Scroll of Liminal Passage
 Eats.TUNE.scrollLandingWindow = 120 -- max seconds remaining on scroll cooldown while flying to count as ready after landing
 
@@ -108,7 +108,7 @@ local silent, silentN = {}, 0 -- Mage keys that never answered this session, and
 local lastCancelAt = nil    -- GetTime() of the buyer's own last cancel
 local answered, answeredN = {}, 0 -- unknown ids already answered with a cancel
 local missed = 0            -- (2.8.2) the Mage's offers in a row that ran out with no answer
-local asks = {}             -- (2.9.8) the Mage: buyer key -> { times of the offers put in front of her; back = when the last was taken back }
+local asks = {}             -- (2.9.9) the Mage: buyer key -> { times of the offers put in front of her; back = when the last was taken back }
 
 local function clock() return W.Num(GetTime and GetTime()) or 0 end
 local function isLive(o) return o ~= nil and LIVE[o.state] == true end
@@ -120,7 +120,7 @@ local function noteHeard(sender)
 	end
 end
 
--- (2.9.8) the Mage: what this buyer asked of her lately (the old times go), nil: nothing
+-- (2.9.9) the Mage: what this buyer asked of her lately (the old times go), nil: nothing
 local function askOf(key)
 	local a, t = asks[key], clock()
 	if not a then return nil end
@@ -445,8 +445,8 @@ end
 -- (2.8.2) the Mage let an offer run out (her own timer, or the buyer's "timed out" first): after Eats.TUNE.missedOff
 -- in a row Delivering goes off, and she is told why (a chat line and a toast)
 local function mageMissed()
-	if not Eats.Delivering() then return end -- (2.9.8) she had stopped: nothing is carried over to the next time
-	if W.InCombat() then return end -- (2.9.8) in a fight she can neither accept nor decline: not one she missed
+	if not Eats.Delivering() then return end -- (2.9.9) she had stopped: nothing is carried over to the next time
+	if W.InCombat() then return end -- (2.9.9) in a fight she can neither accept nor decline: not one she missed
 	missed = missed + 1
 	if missed < Eats.TUNE.missedOff then return end
 	local n = missed

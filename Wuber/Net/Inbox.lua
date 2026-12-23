@@ -37,7 +37,7 @@ local heardAccept, heardDecline, heardQueue, heardStage, restoreRide = RidesMod.
 local db = FavouritesMod.db
 local goodName, heardGossip, maybeGossip, rememberPeer, round = DiscoveryMod.goodName, DiscoveryMod.heardGossip, DiscoveryMod.maybeGossip, DiscoveryMod.rememberPeer, DiscoveryMod.round
 local tickWhisper = DiscoveryMod.tickWhisper
--- (2.9.8) loads later; missing until the game is started again after the update (a /reload keeps the old file list)
+-- (2.9.9) loads later; missing until the game is started again after the update (a /reload keeps the old file list)
 local function spreadMod() return W.modules["Net.ChannelSpread"] and W.Mod("Net.ChannelSpread") or nil end
 local lastR = RequestsMod.lastR
 local str = W.Str
@@ -114,7 +114,7 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 			if slots.echo then slots.echo(chanName, localID) end
 		end
 		local kind, _, f = W.Decode(text)
-		if kind == "D" and chan == "CHANNEL" and not viaComm then BeaconsMod.OwnEcho(f) end -- (2.9.8: what the others read of us now)
+		if kind == "D" and chan == "CHANNEL" and not viaComm then BeaconsMod.OwnEcho(f) end -- (2.9.9: what the others read of us now)
 		return
 	end
 	local kind, proto, f = W.Decode(text)

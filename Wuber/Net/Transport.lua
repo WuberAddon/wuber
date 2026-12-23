@@ -33,7 +33,7 @@ local Mod = W.Module("Net.Transport", { "Net.Base", "Net.Community" })
 local BaseMod = W.Mod("Net.Base")
 local CommunityMod = W.Mod("Net.Community")
 local ChanMod = W.modules["Net.Channels"] and W.Mod("Net.Channels") or {} -- (the name walk's own channel budget; loads after Net.Base; none after a /reload with the old file list)
-local function stopOf(name) -- (2.9.8: Net.ChannelSpread when name is one of its stops, else nil)
+local function stopOf(name) -- (2.9.9: Net.ChannelSpread when name is one of its stops, else nil)
 	local sp = name and W.modules["Net.ChannelSpread"] and W.Mod("Net.ChannelSpread") or nil
 	return sp and sp.isName(name) and sp or nil
 end
@@ -174,7 +174,7 @@ end
 -- still seen over the channel) and books by the chat whisper alone; one message is still
 -- tried every 5 min in case it was something else. Said once in chat.
 NETK.CANT_SEND_PROBE = 300
-local function noteHardFail(onStop) -- (2.9.8: on a stop it may be the name's fault, so those count half)
+local function noteHardFail(onStop) -- (2.9.9: on a stop it may be the name's fault, so those count half)
 	W.net.hardFails = (W.net.hardFails or 0) + (onStop and 0.5 or 1)
 	if W.net.cantSend or W.net.hardFails < 3 or W.net.sent > 0 then return end
 	W.net.cantSend = true
@@ -464,7 +464,7 @@ local function transmit(item)
 		item.done = nil
 		-- not in the channel any more, or not in a group: not the account's fault
 		local stop = stopOf(item.onName)
-		if stop then stop.refused(item.onName) end -- (2.9.8: that stop is left)
+		if stop then stop.refused(item.onName) end -- (2.9.9: that stop is left)
 		if not (res == 7 or res == 5) then noteHardFail(stop ~= nil) end
 		-- "not in that channel" although the game's list still shows ours: Net.Base gives the channel up (with a back-off)
 		if item.chan == "CHANNEL" and res == NOT_IN_CHANNEL and BaseMod.channelSent then BaseMod.channelSent(false, item.onName or W.CHANNEL, item.onName ~= nil) end

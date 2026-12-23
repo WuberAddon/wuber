@@ -1,4 +1,4 @@
--- 2.9.8, a new rider's one question on the channel (Net/ChannelSlots.lua, the cold ask): which open drivers answer it. An open
+-- 2.9.9, a new rider's one question on the channel (Net/ChannelSlots.lua, the cold ask): which open drivers answer it. An open
 -- driver stays silent only for other drivers a rider could really ride with: those on her own list, open, by their own word.
 -- A message the list does not take (no fare, paused, the other faction) keeps nobody from answering, before the question
 -- or right after it. With real drivers about, still only a few answer, and a rider is listed as fast as before.

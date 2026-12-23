@@ -1,4 +1,4 @@
--- 2.9.8, numbers in crew messages that reach the saved file are whole numbers written in digits; anything else is no number.
+-- 2.9.9, numbers in crew messages that reach the saved file are whole numbers written in digits; anything else is no number.
 -- Loaded by tests/run.lua with its helper table T; lua tests/run.lua "297 saved numbers"
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok

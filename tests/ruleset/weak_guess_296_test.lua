@@ -65,7 +65,7 @@ test("weak guess 296: never asked when the type comes from anything better", fun
 	better("helper", add(w, "Table Rider", 7811, { ["EU-PvP"] = { H = {} }, servers = { [7811] = "EU-PvP" } }))
 	better("founders", add(w, "Founder Rider", 6945, true))
 	better("memory", add(w, "Memory Rider", 7812, true, { serverRuleset = { [7812] = "EU-PvE" } }))
-	-- (2.9.8) what other players say is a guess to ask about, while nobody is listed: tests/v2961/server_type_test.lua
+	-- (2.9.9) what other players say is a guess to ask about, while nobody is listed: tests/v2961/server_type_test.lua
 	local p = add(w, "Peers Rider", 7813, true, { serverRulesetHeard = { [7813] = "EU-PvE" } })
 	eq(p.W.RulesetSource(), "peers", "the source")
 	eq(why(p), nil, "peers: may be asked")

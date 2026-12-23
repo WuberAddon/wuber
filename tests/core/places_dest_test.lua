@@ -31,7 +31,7 @@ test("Core.Places: W.DestHere skips position calls in a capital city and still a
 	eq(posCalls, 0, "GetPlayerMapPosition skipped on capital city map")
 	eq(xyCalls, 0, "pos:GetXY skipped on capital city map")
 
-	-- (2.9.8) Orgrimmar holds the entrance of Ragefire Chasm: its map alone no longer says where I stand, one reading does
+	-- (2.9.9) Orgrimmar holds the entrance of Ragefire Chasm: its map alone no longer says where I stand, one reading does
 	curMap = 1454
 	eq((W.DestHere()), "Orgrimmar", "the middle of Orgrimmar is Orgrimmar")
 	eq(posCalls, 1, "one position reading in a city with an entrance in it")

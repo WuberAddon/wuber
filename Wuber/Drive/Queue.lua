@@ -815,7 +815,7 @@ local function publicLine(text, sender, inMarket)
 		local what, offered, mine = DR.OfferDeal(text, want or portalPlace)
 		if what == "skip" then
 			DR.lastLowSkip = { name = sender, offered = offered, price = mine }
-			if (verdict == "invite" or portalPlace) and DR.NoteAsk then DR.NoteAsk(sender, text) end -- (2.9.8: whose turn it was)
+			if (verdict == "invite" or portalPlace) and DR.NoteAsk then DR.NoteAsk(sender, text) end -- (2.9.9: whose turn it was)
 			return
 		elseif what == "deal" then
 			deal = offered
@@ -885,7 +885,7 @@ local function heardPublic(guid, text, sender, inMarket)
 end
 
 W.On("CHAT_MSG_CHANNEL", function(text, sender, _, channelName, _, _, _, index, baseName, _, _, guid)
-	-- (2.9.8) words typed on Wuber's own channel are hidden in every chat window (Net.Base): nobody asks for a summon there
+	-- (2.9.9) words typed on Wuber's own channel are hidden in every chat window (Net.Base): nobody asks for a summon there
 	if W.ChannelFilter and W.ChannelFilter(nil, nil, nil, nil, nil, channelName, nil, nil, nil, index, baseName) then return end
 	heardPublic(guid, text, sender, market(str(baseName) or str(channelName)))
 end)
@@ -1838,7 +1838,7 @@ local function applyState(c, key, mine, a, b, c3, d, e, f, price, ride, from)
 	local gold = DR.GoldKey(from)
 	local crew = (f or ""):find("C", 1, true) ~= nil and key ~= myKey() and not DR.helpers[key or ""] and (gold or DR.CrewRideKey(key))
 	if mine or not key or not DR.units[key] or (DR.NeverRider(key) and not crew) then return end
-	-- (2.9.8) a crew window that only clicks the portal tells who is in the group and who was whispered. Which ride it is, who summoned
+	-- (2.9.9) a crew window that only clicks the portal tells who is in the group and who was whispered. Which ride it is, who summoned
 	-- them, who holds the gold and how far the ride is count from DR.GoldKey: this window sees the summons (CAST, END), the landing
 	-- and the trades (PAID) itself, and keeps its rows over a /reload.
 	local clicks = not gold and not crew
@@ -2070,7 +2070,7 @@ function DR.Apply(kind, from, a, b, c3, d, e, f, g, h, i, j, k)
 				DR.SetState(c, "invited")
 			end
 			station(c)
-			if DR.GoldKey(from) then lockPrice(c, fare) end -- (2.9.8: as in their row, applyState)
+			if DR.GoldKey(from) then lockPrice(c, fare) end -- (2.9.9: as in their row, applyState)
 		end
 		return
 	end

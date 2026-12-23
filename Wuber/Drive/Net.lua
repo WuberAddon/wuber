@@ -718,12 +718,12 @@ function resummon(c, key, id, buyer, ride, was, kept)
 	checkBeacon()
 end
 
--- (2.9.8) A summon was cast for this row and its fare is still due: the row keeps both, whatever its rider cancels or asks next.
+-- (2.9.9) A summon was cast for this row and its fare is still due: the row keeps both, whatever its rider cancels or asks next.
 local function summonedAndDue(c)
 	return (tonumber(c.tries) or 0) > 0 and not c.walked and c.state ~= "paid" and c.state ~= "done" and (tonumber(call("Due", c)) or 0) > 0
 end
 
--- (2.9.8) A row that stays although its rider asks anew, for another of our places: it goes there, in every crew window.
+-- (2.9.9) A row that stays although its rider asks anew, for another of our places: it goes there, in every crew window.
 local function goesTo(c, place)
 	if call("MultiStation") ~= true or not str(place) or sameDest(str(c.station), place) then return end
 	c.station, c.forPlace, c.askWhere = place, place, nil
@@ -800,7 +800,7 @@ local function onRequest(ride)
 	-- (summoning, waiting, arrived), keeps its ride unless the rider cancelled it: a second R with a
 	-- new id is answered N busy then (the rider's app says try again). After the rider's cancel the
 	-- new request replaces the row ("rebook"; a redeemed raincheck stays on its ride, and is used if
-	-- the rider still takes that summon). (2.9.8) Not while a summon cast for the row is still due (summonedAndDue): a cancel changes
+	-- the rider still takes that summon). (2.9.9) Not while a summon cast for the row is still due (summonedAndDue): a cancel changes
 	-- nothing once they landed, and asking again before that is a resummon.
 	local old = DR.customers and DR.customers[key]
 	local oldRide = old and call("RideIdOf", old)

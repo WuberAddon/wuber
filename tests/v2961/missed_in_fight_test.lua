@@ -1,4 +1,4 @@
--- 2.9.8, Wuber Eats: a Mage in a fight can neither accept nor decline (Eats.AcceptOrder, Eats.DeclineOrder), so an order that
+-- 2.9.9, Wuber Eats: a Mage in a fight can neither accept nor decline (Eats.AcceptOrder, Eats.DeclineOrder), so an order that
 -- runs out while she fights is not one she missed, whether her own clock or the buyer's word ends it. One that runs out with
 -- no fight on is, as before (tests/v2961/missed_orders_test.lua, tests/eats/fixes_282_test.lua).
 -- Loaded by tests/run.lua with its helper table T; lua tests/run.lua "2961 missed in a fight"

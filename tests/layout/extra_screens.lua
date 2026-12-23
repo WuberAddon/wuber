@@ -735,7 +735,7 @@ function X.install(L, W)
 			end }
 		added[#added + 1] = "home_busy_long"
 	end
-	-- (round 47, REV-r47-1) Home searched for the longest place (2.9.8: a new one): "Drivers to Excavation Site: Wetlands" beside "N open · M online"
+	-- (round 47, REV-r47-1) Home searched for the longest place (2.9.9: a new one): "Drivers to Excavation Site: Wetlands" beside "N open · M online"
 	do
 		local hb
 		for _, s in ipairs(L.PHOTO_SCREENS) do if s.id == "home" then hb = s end end

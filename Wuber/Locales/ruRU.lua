@@ -5236,7 +5236,7 @@ L["You can now summon the next rider before you trade with the one who just land
 L["What's new in Wuber 2.9.6"] = "Что нового в Wuber 2.9.6"
 L["If your messages stop coming back on Wuber's channel, Wuber now finds its way back much sooner."] = "Если ваши сообщения перестают возвращаться в канале Wuber, связь теперь восстанавливается намного быстрее."
 L["Where to? now shows how many Mages deliver, and a place you book never costs more than the button said."] = "«Куда?» теперь показывает, сколько магов доставляют, а место по брони не стоит дороже, чем было на кнопке."
-L["What's new in Wuber 2.9.8"] = "Что нового в Wuber 2.9.8"
+L["What's new in Wuber 2.9.9"] = "Что нового в Wuber 2.9.9"
 L["Riders find a driver faster, and Wuber copes better when its channel is crowded."] = "Пассажиры быстрее находят водителя, а Wuber лучше справляется, когда в его канале многолюдно."
 L["Search for a place to see only the drivers who go there. Missing WoW Forever places are in the list now, Dalaran among them."] = "При поиске места видны только водители, которые туда едут. Недостающие места WoW Forever теперь есть в списке, среди них Даларан."
 L["Your VIG mark needs a new code, made for this character. Ask for it where you got the first one."] = "Для вашего знака VIG нужен новый код, созданный для этого персонажа. Попросите его там же, где получили первый."

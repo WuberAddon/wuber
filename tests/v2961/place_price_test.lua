@@ -1,4 +1,4 @@
--- 2.9.8, a place's Request button (the place's page and "Where to?"): it asks at most a price it has shown long enough to be
+-- 2.9.9, a place's Request button (the place's page and "Where to?"): it asks at most a price it has shown long enough to be
 -- read. A price that has only just risen under the player's hand asks nobody dearer: the click says so once, and the next one
 -- books the price then shown. A rise that has been there to read, a lower price and a place the player has just picked book at
 -- the first click. (One driver's card: tests/v296/card_price_test.lua. The whole booking keeps the limit:

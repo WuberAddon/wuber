@@ -7471,7 +7471,7 @@ function World:addClient(name, opts)
 	end
 	env.StaticPopup_Show = function(which, _, _, data)
 		client.popups[which] = { which = which, data = data }
-		-- (2.9.8) "Alert character: Ana Smith. This is my alert window": the player who set the pair up says Yes at once, unless
+		-- (2.9.9) "Alert character: Ana Smith. This is my alert window": the player who set the pair up says Yes at once, unless
 		-- the test answers itself (client.answersAlert = false, tests/v2961/alert_character_test.lua)
 		local asked = which == "WUBER_ALERT_WINDOW" and client.answersAlert ~= false and env.StaticPopupDialogs[which]
 		if asked then

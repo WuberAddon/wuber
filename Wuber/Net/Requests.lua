@@ -184,7 +184,7 @@ end
 local lastR = {} -- buyer key -> when their last R came
 local lastN = {} -- id, reason: the last N this window sent (W.DeclineRequest)
 
--- (2.9.8) How often one rider is answered: AT_ONCE times, then once every EVERY s (the driver's window sends one message a second,
+-- (2.9.9) How often one rider is answered: AT_ONCE times, then once every EVERY s (the driver's window sends one message a second,
 -- to everybody together). "again": an answer said once more for the same ride; a rider's Wuber asks twice, 8 s apart (once more
 -- after a /reload). "ride": a new ride id; each is a click of the rider's.
 local ASKS = { again = { AT_ONCE = 3, EVERY = 8, by = {} }, ride = { AT_ONCE = 4, EVERY = 15, by = {} } }
@@ -253,7 +253,7 @@ local function heardRequest(addr, name, key, f, byChat)
 		if junkReply(key) then W.SendTo(addr, "N", id, "full") end
 		return
 	end
-	-- (2.9.8) too many new rides in a row: the ride this rider has stays, and they are told to try again a little later (a rider
+	-- (2.9.9) too many new rides in a row: the ride this rider has stays, and they are told to try again a little later (a rider
 	-- before 2.7.0 does not know that word: busy). A request by chat has its own limit (Net.Inbox)
 	if not byChat and not mayAsk("ride", key) then
 		if mayAsk("again", key) then W.SendTo(addr, "N", id, W.VerAtLeast(cleanVer(f[6]), "2.7.0") and "hold" or "busy") end

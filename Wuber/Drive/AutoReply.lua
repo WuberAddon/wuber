@@ -1,9 +1,9 @@
 -- Module: Drive.AutoReply
 -- Purpose: Auto-reply whisper for clear public summon requests (Wuber 2.4).
 -- API: W.Drive, DR.REPLY_EVERY, DR.REPLY_MAX, DR.REPLY_AGAIN, DR.PORTAL_REPLY_HOURLY, DR.ReplyText, DR.DealText,
---   DR.ReplyPlace, DR.PortalAsk, DR.PortalSeller, DR.CanReply, DR.ReplyTurn, DR.NoteAsk (2.9.8), DR.TryReply, DR.LastReply, DR.ReplyHeard,
+--   DR.ReplyPlace, DR.PortalAsk, DR.PortalSeller, DR.CanReply, DR.ReplyTurn, DR.NoteAsk (2.9.9), DR.TryReply, DR.LastReply, DR.ReplyHeard,
 --   DR.ReplyAsked, DR.CanManualReply, DR.ManualReply, DR.ReplyTurnAmong (2.9.6, for tests)
--- Saved: WuberDB.drive.replied (whom this window whispered, by the hour), .replyTurns (2.9.8: whose askers are whose)
+-- Saved: WuberDB.drive.replied (whom this window whispered, by the hour), .replyTurns (2.9.9: whose askers are whose)
 -- Internals: NeedsMageSupplies, supplyWords, NOT_SUPPLY
 -- Uses: Drive.Places, Drive.Careful (nothing bound at load: DR.AskedPlaces, DR.PlaceEntry, DR.Norm, DR.DestIn,
 --   DR.MultiStation and DR.Careful are called at run time; the list keeps this file after them in the TOC)
@@ -686,20 +686,20 @@ end
 -- ones have no auto-reply and would never answer), the lowest number made from the asker's and the driver's keys
 -- has the turn, so askers are spread over the drivers. A driver of the other faction is never in W.drivers. If
 -- the driver whose turn it is cannot answer (in combat, switched off, a limit used up), nobody whispers and the asker is a
--- lead for everyone, as before 2.4: when in doubt, no whisper. (2.9.8) Only a ride on the way is no doubt: see "the second
+-- lead for everyone, as before 2.4: when in doubt, no whisper. (2.9.9) Only a ride on the way is no doubt: see "the second
 -- in line" below.
 -- (2.9.6) W.EvenNumber makes that number: it spreads the turns evenly over names that look alike too, which the sum used up
 -- to 2.9.5 does not. Both versions are about for a while, so exactly one still has to answer: if the old sum's lowest is a
 -- window older than 2.9.6, that window answers, as it believes too (unless its name is next door to mine and only that puts
 -- it before me: then I answer as well). Else no old window answers, and the windows from 2.9.6 on settle it among themselves.
 local EVEN_VER = "2.9.6"
--- (2.9.8) THE SECOND IN LINE. A driver who takes the next rider while one is on the way says "open" all through a ride, so
+-- (2.9.9) THE SECOND IN LINE. A driver who takes the next rider while one is on the way says "open" all through a ride, so
 -- turns fall to them, but no whisper ever goes out during one (canReply). Their beacon tells it (Net.Beacons, Mod.Riding), so
 -- the driver with the next lowest number, among those whose beacon tells of no ride, answers in their place. The limits of
 -- that one are all as ever, and an asker who asks again within the hour still hears from ONE driver:
---  * Only a driver on 2.9.8 or newer is stood in for. An older one answers again as soon as the ride is over, before the
+--  * Only a driver on 2.9.9 or newer is stood in for. An older one answers again as soon as the ride is over, before the
 --    others read it. A newer one waits until their own beacon (as it came back: Mod.LastSaid) tells of no ride.
---  * Only a driver on 2.9.8 or newer with a beacon of their own stands in: the others would not count on anybody else. Each
+--  * Only a driver on 2.9.9 or newer with a beacon of their own stands in: the others would not count on anybody else. Each
 --    window reads itself as the others do, version and all, so everybody comes to the same name.
 --  * Whoever hears an ask remembers it for the hour (DR.db.replyTurns), the driver whose turn it is too. First asked with no
 --    ride on the way: they may have whispered that asker, so nobody stands in, and they answer when asked after the ride.
@@ -712,8 +712,8 @@ local EVEN_VER = "2.9.6"
 --    there may stand in: they would never know.
 -- Nobody hears another driver's whisper, so ONE holds while the same drivers are there. An asker can hear from two, in any
 -- version, when they ask again after the drivers changed: the first one closed, is off the list or says busy, or somebody
--- opened. From 2.9.8 on also when the one who stands in did not hear the first ask (they opened after it, or were away).
-local SECOND_VER = "2.9.8"
+-- opened. From 2.9.9 on also when the one who stands in did not hear the first ask (they opened after it, or were away).
+local SECOND_VER = "2.9.9"
 local function oldTurnScore(askerKey, driverKey)
 	local s = askerKey .. "|" .. driverKey
 	local h = 7
@@ -789,7 +789,7 @@ local function crewDrivers()
 	return out, isOld
 end
 
--- (2.9.8) Whose an asker is: DR.db.replyTurns[asker] = when I last heard them ask the driver whose turn it was (me too), or,
+-- (2.9.9) Whose an asker is: DR.db.replyTurns[asker] = when I last heard them ask the driver whose turn it was (me too), or,
 -- negative, when I first heard them ask somebody else who stood in for that driver. An hour long and at most DR.REPLY_MAX, as
 -- DR.db.replied, and saved like it, so a /reload whispers nobody a second time.
 local function turnsDB(create)
@@ -833,7 +833,7 @@ local function noteStoodIn(ask)
 	if n < DR.REPLY_MAX then stoodIn[ask] = stoodIn[ask] or now end
 end
 
--- (2.9.8) Who may stand in for driver whose (their key), besides me: the drivers on 2.9.8 who tell of no ride and speak on
+-- (2.9.9) Who may stand in for driver whose (their key), besides me: the drivers on 2.9.9 who tell of no ride and speak on
 -- the same name of the channel, or may do so. known[key] = row, rides[key] = their ride as told on my name. None when whose ride
 -- cannot have been told.
 local function inLine(whose, known, rides, BeaconsMod)
@@ -876,7 +876,7 @@ function DR.ReplyTurn(askerKey, place, isRelay)
 	if stoodIn[ask] and validRecent(stoodIn[ask], wallNow()) then return true end
 	local older, newer, taken = {}, {}, {}
 	local BeaconsMod = W.Mod("Net.Beacons")
-	local known, rides = {}, {} -- (2.9.8: the second in line: the rows on 2.9.8, and what they told of a ride on my name)
+	local known, rides = {}, {} -- (2.9.9: the second in line: the rows on 2.9.9, and what they told of a ride on my name)
 	local function add(dk, old)
 		if taken[dk] then return end
 		taken[dk] = true
@@ -957,7 +957,7 @@ local function deliverReply(key, clean, target, place, line, isPortal)
 	return true
 end
 
--- (2.9.8) Whose turn this asker is, remembered for the hour (before anything else is asked: a driver on a ride remembers it too).
+-- (2.9.9) Whose turn this asker is, remembered for the hour (before anything else is asked: a driver on a ride remembers it too).
 -- Returns their key (nil: no name to whisper), the whisper's target, the clean name, whether it is mine, else why not.
 local function hearAsk(sender, place, isRelay)
 	local target, clean = replyTarget(sender)
@@ -968,7 +968,7 @@ local function hearAsk(sender, place, isRelay)
 	return key, target, clean, turn, turnWhy
 end
 
--- (2.9.8) A clear ask I leave alone myself (its price is too low for me, Drive.Queue): another driver may whisper them.
+-- (2.9.9) A clear ask I leave alone myself (its price is too low for me, Drive.Queue): another driver may whisper them.
 function DR.NoteAsk(sender, text)
 	local place = DR.ReplyPlace(text) or DR.PortalAsk(text)
 	if place then hearAsk(sender, place) end

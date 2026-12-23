@@ -1,4 +1,4 @@
--- 2.9.8: a crew's messages (Drive/Team.lua). The "Join this crew?" card is written in Wuber's own words, whatever the offer
+-- 2.9.9: a crew's messages (Drive/Team.lua). The "Join this crew?" card is written in Wuber's own words, whatever the offer
 -- carries; one offer takes one answer, and the same one again changes nothing; and the version a crew member's window names is only
 -- repeated in chat when it is a version. An offer that is said no to and made again, a slow yes and a full crew work as before.
 -- Loaded by tests/run.lua with its helper table T; lua tests/run.lua "2961 crew"

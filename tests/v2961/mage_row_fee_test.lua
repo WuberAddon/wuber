@@ -1,4 +1,4 @@
--- 2.9.8, Wuber Eats: picking a Mage on her row agrees to the fee that row has had long enough to be read, as the Order button
+-- 2.9.9, Wuber Eats: picking a Mage on her row agrees to the fee that row has had long enough to be read, as the Order button
 -- does (tests/v2961/mage_fee_test.lua). A fee that rose as the row was tapped is not ordered at by a press half a second later:
 -- the sheet says so, and the next press orders. A fee that has been there, and a lower one, order at the first press.
 -- Loaded by tests/run.lua with its helper table T; lua tests/run.lua "2961 mage row"

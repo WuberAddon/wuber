@@ -371,7 +371,7 @@ local function putCapped(map, key, at, max)
 	map[key] = at
 end
 
--- clear (2.9.8): the careful rule reads the line as a clear request. When it asks for a place we serve ("summon org", what Wuber
+-- clear (2.9.9): the careful rule reads the line as a clear request. When it asks for a place we serve ("summon org", what Wuber
 -- itself tells people to whisper; "wtb summon to org"), its words are right whoever says them: the Oops was about that player.
 local function oopsReason(text, sender, clear)
 	local o = oopsDB(false)

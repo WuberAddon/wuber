@@ -683,7 +683,7 @@ local GATE = {
 	-- player must act at once) waits for a cinematic only
 	skip = {
 		bird = { map = true }, inflight = { map = true },
-		alertAsk = { map = true, other = true }, -- (2.9.8) the alert character's question (Drive.Bell), a popup of the game's own: that window is often left alone with a card or the map open
+		alertAsk = { map = true, other = true }, -- (2.9.9) the alert character's question (Drive.Bell), a popup of the game's own: that window is often left alone with a card or the map open
 		mini = { login = true, map = true, other = true, npc = true }, -- the console's Main window pill (a real click): refused in a fight or a cinematic only
 		pay = { login = true, other = true, npc = true }, toast = { login = true }, raincheck = { login = true, other = true }, toastnow = { combat = true, login = true, map = true, other = true, npc = true },
 	},
@@ -897,7 +897,7 @@ for _, ev in ipairs({ "CINEMATIC_STOP" }) do
 	W.On(ev, function() GATE.cinematicAt = nil end)
 end
 
--- (2.9.8) The most a click on a button with a price agrees to. A list changes under the player's hand, and a dearer price that
+-- (2.9.9) The most a click on a button with a price agrees to. A list changes under the player's hand, and a dearer price that
 -- was drawn a moment ago has not been read yet: it counts once it has stood on the button for READ_TIME. A lower one counts
 -- at once, and so does the first price of a page or a choice the player has just opened. ReadPrice(same) is one button's
 -- memory (same(a, b): do two names mean one place or Mage; default: equal):

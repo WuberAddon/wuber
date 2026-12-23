@@ -14,7 +14,7 @@
 -- API: Eats.DrawHandover, Eats.DrawStrip, Eats.HANDOVER_WORDS, Eats.TargetPill, Eats.TargetMacro, Eats.TargetClicked
 -- Internals: WORDS, TAG_WORDS, GAP, READY, WAIT, made, mages, plainCall, refresh, mageOrder, targetIsBuyer, inRange, put, pill, buildMage,
 --   openClick, buildStrip, starRow, paintStars, againWhy
---   (2.9.8) s.askFee: the fee "Order again" was told is asked now; it is on the button and the most the next press orders at.
+--   (2.9.9) s.askFee: the fee "Order again" was told is asked now; it is on the button and the most the next press orders at.
 --   Before that the button says none and stands for the fee just paid.
 -- Uses: UI.Kit, Eats.Core, Eats.Switch, Eats.Net, Eats.Order, Eats.Handover
 -- Later: UI.Secure (WuberEatsTargetButton), UI.Eats.Console (calls Eats.DrawHandover for console.handover), UI.Eats.Shop (calls Eats.DrawStrip under the

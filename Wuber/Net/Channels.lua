@@ -319,7 +319,7 @@ local function usable(n, s, look)
 end
 Mod.usable = function(name) return type(name) == "string" and usable(name) end
 
--- The ladder's wait for the level-th skip of a name. The first name of the walk never waits longer than the first step (2.9.8):
+-- The ladder's wait for the level-th skip of a name. The first name of the walk never waits longer than the first step (2.9.9):
 -- everybody comes back to it once it works again, whoever met it locked how often (one look down, CHK.LOOK_DOWN, finds it).
 local function ladder(n, level)
 	if n == (Mod.Name(1) or ""):lower() then level = 1 end
@@ -334,7 +334,7 @@ local function skipName(n, kind)
 	skipLevel[n] = level
 	skip[n] = { untilT = now() + ladder(n, level), kind = kind }
 	stats.skips[kind] = (stats.skips[kind] or 0) + 1
-	if n ~= CHK.OLD:lower() then Mod.lastBad = now() end -- (2.9.8, Net.ChannelSpread: a name of the walk did not work for me)
+	if n ~= CHK.OLD:lower() then Mod.lastBad = now() end -- (2.9.9, Net.ChannelSpread: a name of the walk did not work for me)
 	if W.FindLog then W.FindLog.Channel("skipped", n .. " " .. kind) end
 	return true
 end
@@ -1446,7 +1446,7 @@ local SPREAD = "Net.ChannelSpread"
 function Mod.passwordAsked(name)
 	local n = lower(name)
 	local spread = W.modules[SPREAD] and W.Mod(SPREAD) or nil
-	local stop = spread ~= nil and spread.isName(n) -- (2.9.8: a stop of Net.ChannelSpread; its box is closed the same way)
+	local stop = spread ~= nil and spread.isName(n) -- (2.9.9: a stop of Net.ChannelSpread; its box is closed the same way)
 	if not W.CHANNEL_CYCLE_ON or not n or not (Mod.indexOf(n) or n == OLD_L or stop) then return false end
 	local function close()
 		if not CHK.PASSWORD.dialog or type(StaticPopup_Hide) ~= "function" then return end

@@ -1,12 +1,12 @@
--- (2.9.8) The places Wuber did not know (Dalaran and the other new dungeons, the three old ones, sixteen zones, Valanaar):
+-- (2.9.9) The places Wuber did not know (Dalaran and the other new dungeons, the three old ones, sixteen zones, Valanaar):
 -- a rider finds them by name and short name, a driver at one opens there, and a 2.9.6 copy sees what it has always seen.
 -- Entrances stand where the client's own maps have them; the harness knows only some of those maps, the rest are lent here.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 local ANITA, RIDER = T.ANITA, T.TESTCHAR
 local release = dofile(T.dir .. "/lib/release_dir.lua")(T)
-local NEW, OLD = "2.9.8", "v2.9.6" -- (NEW: what the entries say, p.since)
-local VER = "2.9.8" -- the first release that has them
+local NEW, OLD = "2.9.9", "v2.9.6" -- (NEW: what the entries say, p.since)
+local VER = "2.9.9" -- the first release that has them
 
 local LENT = {
 	[1436] = { "Westfall", 3, 1415, { 3300, 8000, 900, 800 } }, [1437] = { "Wetlands", 3, 1415, { 5000, 4200, 1000, 800 } },
@@ -202,9 +202,9 @@ local function ride(o)
 end
 
 for _, place in ipairs({ "City of Dalaran", "Ragefire Chasm" }) do
-	case(place .. ": a 2.9.6 rider with a 2.9.8 driver, the whole ride", function() ride({ place = place, rider = "old" }) end)
-	case(place .. ": a 2.9.8 rider with a 2.9.6 driver, the whole ride", function() ride({ place = place, driver = "old" }) end)
-	case(place .. ": both on 2.9.8, the whole ride", function() ride({ place = place }) end)
+	case(place .. ": a 2.9.6 rider with a 2.9.9 driver, the whole ride", function() ride({ place = place, rider = "old" }) end)
+	case(place .. ": a 2.9.9 rider with a 2.9.6 driver, the whole ride", function() ride({ place = place, driver = "old" }) end)
+	case(place .. ": both on 2.9.9, the whole ride", function() ride({ place = place }) end)
 end
 
 -- Two Warlocks of one crew and a clicker, each at a spot of its own; bea: "old" is the released 2.9.6
@@ -233,7 +233,7 @@ local function crew(anaSpot, beaSpot, bea)
 	end, BEA
 end
 
-case("a crew at Dalaran on 2.9.6 and 2.9.8 is one station in both windows", function()
+case("a crew at Dalaran on 2.9.6 and 2.9.9 is one station in both windows", function()
 	local w, stations, BEA = crew(spot(at("City of Dalaran")), spot(at("City of Dalaran")), "old")
 	if not w then return end
 	stations(ANITA, 1) stations(BEA, 1)

@@ -130,7 +130,7 @@ test("improve list: keeps unsure public lines only (never clear requests, non-re
 	w:chatFrom("Old Wrong", "need summon to orgrimmar", "CHANNEL", "Trade")
 	w:advance(1)
 	eq(#DR.UnsureLog(), 4, "oops-demoted wrong invite words are not recorded as unsure requests")
-	-- (2.9.8) the same plain request from anybody else stays a clear one, and is not recorded either
+	-- (2.9.9) the same plain request from anybody else stays a clear one, and is not recorded either
 	eq((DR.Careful("need summon to orgrimmar", "public", "Fresh Stranger")), "invite", "a clear request from anybody else")
 	w:chatFrom("Fresh Stranger", "need summon to orgrimmar", "CHANNEL", "Trade")
 	w:advance(1)

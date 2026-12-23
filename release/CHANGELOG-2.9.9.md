@@ -1,4 +1,4 @@
-# Wuber 2.9.8
+# Wuber 2.9.9
 
 **Important: after updating, close the game completely and start it again once.** Typing `/reload` is not enough this time, because this update adds a new file.
 

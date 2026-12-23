@@ -1,4 +1,4 @@
--- 2.9.8, the alert character: a window shows alerts only for the driver the player calls theirs. A hello says who sent it, not
+-- 2.9.9, the alert character: a window shows alerts only for the driver the player calls theirs. A hello says who sent it, not
 -- whose they are, so a new sender is asked about once (the game's own Yes / No, the sender's name and none of their words); a
 -- team saved by 2.9.6 is asked about once too. Whispers of riders ring at a limit, and players who are no riders yet never use
 -- up a rider's ring.

@@ -128,7 +128,7 @@ local function epoch(v)
 	return (n and n > 0) and n or nil
 end
 
--- (2.9.8) a count from the wire (a record's number, 0 too), digits only, or nil
+-- (2.9.9) a count from the wire (a record's number, 0 too), digits only, or nil
 local function count(v) return v == "0" and 0 or epoch(v) end
 
 local function dayOf(t) return (type(date) == "function" and t and date("%Y%m%d", t)) or nil end

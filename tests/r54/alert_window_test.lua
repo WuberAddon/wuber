@@ -78,7 +78,7 @@ test("alert window: own driver accepted when on", function()
 	T.clean(w2)
 end)
 
-test("alert window: when off the player is asked about the first hello (2.9.8), and a Yes takes it", function()
+test("alert window: when off the player is asked about the first hello (2.9.9), and a Yes takes it", function()
 	local w = T.newWorld()
 	local stranger = T.driver(w, T.CAL, { spot = "Undercity", class = "WARLOCK" })
 	local wub = T.rider(w, T.BOB, { spot = "Orgrimmar", class = "MAGE" })

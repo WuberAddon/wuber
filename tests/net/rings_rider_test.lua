@@ -419,7 +419,7 @@ for _, rel in ipairs({ "Drive/AutoLines.lua", "Drive/Leads.lua", "Drive/Queue.lu
 -- are left out of the count, as hearsay proves nobody: no toast, save, count, auto-pick or booking.)
 READERS["Net/ChannelSlots.lua"] = READERS["Net/ChannelSlots.lua"] + 1
 
--- (2.9.8, Net/ChannelSlots.lua coldKnown: an open driver who hears a new rider's question asks whether another driver she heard
+-- (2.9.9, Net/ChannelSlots.lua coldKnown: an open driver who hears a new rider's question asks whether another driver she heard
 -- there is on her list as open. Told rows are left out; it only settles who of them answers: no toast, save, count, auto-pick or
 -- booking.)
 READERS["Net/ChannelSlots.lua"] = READERS["Net/ChannelSlots.lua"] + 1
@@ -429,7 +429,7 @@ READERS["Net/ChannelSlots.lua"] = READERS["Net/ChannelSlots.lua"] + 1
 -- goes on as with an older driver: no toast, save, count, auto-pick or booking.)
 READERS["Net/Rides.lua"] = READERS["Net/Rides.lua"] + 1
 
--- (2.9.8, Net/ChannelSpread.lua, seven lines. Whether she lists anybody at all, to look at stops fast: a told row counts as somebody,
+-- (2.9.9, Net/ChannelSpread.lua, seven lines. Whether she lists anybody at all, to look at stops fast: a told row counts as somebody,
 -- it only means fewer looks, and each told driver is asked themselves by the turns. How many drivers she heard herself, and which
 -- were met on a stop: told rows are left out of both. Who was listed before a round of looks: a told row counts, it only means no
 -- further round. The names passed on to a new rider, a send: told rows are left out. Whether one of those listed may be of use to

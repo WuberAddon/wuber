@@ -1,4 +1,4 @@
--- 2.9.8, the stops (Net.ChannelSpread): a driver's answers on the first name take nothing from those on the stops, nor those on
+-- 2.9.9, the stops (Net.ChannelSpread): a driver's answers on the first name take nothing from those on the stops, nor those on
 -- one stop from the other stops. Loaded by tests/run.lua with its helper table T; lua tests/run.lua "297 used"
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok

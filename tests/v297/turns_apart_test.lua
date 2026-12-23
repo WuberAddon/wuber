@@ -1,4 +1,4 @@
--- 2.9.8, the turns and the channels together: one driver's words come back on a later channel name only, so the others know them by
+-- 2.9.9, the turns and the channels together: one driver's words come back on a later channel name only, so the others know them by
 -- whisper, and they the others. Another one has a ride on the way and closes after it: still one whisper for each asker. Loaded by tests/run.lua with
 -- its helper table T; lua tests/run.lua "turns apart"
 local T = ...
@@ -11,7 +11,7 @@ for _, case in ipairs({ { 5, 640 }, { 5, 1500 }, { 1, 420 } }) do
 	test("turns apart: a driver heard on another channel name than the others, " .. dead .. " dead for " .. wait .. " s: one whisper for each asker, during a ride and after it", function()
 		local w, cs = T.newWorld({ seed = 1 }), {}
 		w.channelCycle, w.channelSlots, w.channelLimit = true, true, 20
-		for i = 1, 3 do cs[i] = T.driver(w, "Dri" .. string.char(96 + i) .. " Ashvale", { spot = "Orgrimmar", version = "2.9.8" }) end
+		for i = 1, 3 do cs[i] = T.driver(w, "Dri" .. string.char(96 + i) .. " Ashvale", { spot = "Orgrimmar", version = "2.9.9" }) end
 		T.settle(w)
 		for _, c in ipairs(cs) do
 			c.W.Drive.opts().autoInvite, c.W.Drive.opts().watchPublic = true, true

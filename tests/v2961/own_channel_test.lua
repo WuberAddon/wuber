@@ -1,4 +1,4 @@
--- 2.9.8, words typed on Wuber's own channel: every chat window hides them (Net.Base), so nobody is read as asking for a summon
+-- 2.9.9, words typed on Wuber's own channel: every chat window hides them (Net.Base), so nobody is read as asking for a summon
 -- there; the same words on a channel people can read list the player as before.
 -- Loaded by tests/run.lua with its helper table T; lua tests/run.lua "297 own channel"
 local T = ...

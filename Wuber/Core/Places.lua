@@ -37,8 +37,8 @@
 --   W.PlaceWire(name)      the text a place travels as (2.7.0: a town an older copy does not know goes as its zone)
 --   W.PlaceFromBeacon(dest, mapID, x, y)  a heard beacon's place: the town back from the zone and the position
 --   W.FlightMasterPlace(id) the place of a flight master (W.TAXI.nodes id), or nil
---   W.DoorAt(mapID, x, y, more)  the 2.9.8 place whose entrance is within its own few yards of there (more: yards added), or nil
---   W.GoesTo(dest, place)  whether a driver whose place is dest serves riders who ask for place (a 2.9.8 entrance in a city: both)
+--   W.DoorAt(mapID, x, y, more)  the 2.9.9 place whose entrance is within its own few yards of there (more: yards added), or nil
+--   W.GoesTo(dest, place)  whether a driver whose place is dest serves riders who ask for place (a 2.9.9 entrance in a city: both)
 --   W.HereIs(dest)         whether the player stands at dest as any copy reads it (arrival, "you are already there")
 --   W.OwnWay(dest)         how this character gets there alone, from the flight paths it really has
 --   W.SUMMON_SECS          seconds a summon takes when the driver is ready (30): the one number the Fly or
@@ -235,7 +235,7 @@ for _, p in ipairs(NEW_TOWNS) do
 	W.PLACES[#W.PLACES + 1] = p
 end
 
--- (2.9.8) The dungeons and zones that were no places before. Like the 2.7.0 towns they never travel by their own name:
+-- (2.9.9) The dungeons and zones that were no places before. Like the 2.7.0 towns they never travel by their own name:
 --   r      a dungeon (or Valanaar) is where you are only within so many yards of its entrance: 25 to 60 where an older place
 --          is around or beside it (a city, Marshal's Refuge), more out in a zone, where an older copy knows only the zone
 --   wire   what an older copy reads there (its W.DestHere): the city, zone or town it has always shown
@@ -244,7 +244,7 @@ end
 -- Entrances: map points two or more sources agree on (Valanaar: one source), on the zone maps' own bounds in the client tables (build 1.60.1).
 local function N(kind, name, mapID, x, y, zone, names, r, wire)
 	local p = P(kind, name, mapID, x, y, zone, names)
-	p.since, p.r, p.wire = "2.9.8", r, wire or zone or name
+	p.since, p.r, p.wire = "2.9.9", r, wire or zone or name
 	W.PLACES[#W.PLACES + 1] = p
 	return p
 end
@@ -398,7 +398,7 @@ function W.SearchPlaces(text, max, side)
 	local n = W.NormPlace(text)
 	if n == "" then return out end
 	local whole = exact(text)
-	local theirs = whole and not W.PlaceUsable(whole, side) -- (2.9.8: "Stormwind" typed by a Horde character is not the Stockade)
+	local theirs = whole and not W.PlaceUsable(whole, side) -- (2.9.9: "Stormwind" typed by a Horde character is not the Stockade)
 	local function add(p)
 		if p and not seen[p] and #out < max and W.PlaceUsable(p, side) and not (theirs and p.r) then
 			seen[p] = true
@@ -544,7 +544,7 @@ function W.InZone(dest, zone)
 	return p ~= nil and p.zone ~= nil and (p.zone == zone or p.r ~= nil and p.wire == zone)
 end
 
--- Whether a driver whose place is `dest` serves riders who ask for `place`: the same place, or (2.9.8) the driver stands at a
+-- Whether a driver whose place is `dest` serves riders who ask for `place`: the same place, or (2.9.9) the driver stands at a
 -- new entrance and `place` is what an older copy calls that spot. Ragefire Chasm's door is in Orgrimmar: whoever asks for
 -- Orgrimmar is still served there. Never the other way round.
 function W.GoesTo(dest, place)
@@ -640,12 +640,12 @@ local function namesOtherSide(run, list)
 	return false
 end
 
--- A name that came with 2.9.8: a new place's, or a raid's full name under its older place.
+-- A name that came with 2.9.9: a new place's, or a raid's full name under its older place.
 local RAIDS = { ["blackwing lair"] = true, ["ruins of ahnqiraj"] = true, ["temple of ahnqiraj"] = true, ["ahnqiraj temple"] = true }
-local function newName(e) return e[2].since == "2.9.8" or RAIDS[e[1]] == true end
+local function newName(e) return e[2].since == "2.9.9" or RAIDS[e[1]] == true end
 
 -- The places a run of words names: by a whole name, else by its first letters (three; two in Chinese or Korean).
--- (2.9.8) First letters an older name begins with stay that place's: "storm" is Stormwind, never a choice between it and the
+-- (2.9.9) First letters an older name begins with stay that place's: "storm" is Stormwind, never a choice between it and the
 -- Stockade. A new name needs four letters ("she", "red" and "wet" are words), and "city" is not Dalaran. The whole name of the
 -- other faction's city is no first letters of anything.
 local function namedBy(run, list, out)
@@ -728,7 +728,7 @@ local NEAR = 0.08
 -- otherwise the nearest town or dungeon on that map within 0.08, or nil. Zones are never
 -- returned (a whole zone is not a summon spot). A 2.7.0 town counts by the same distance on its zone's map (p.at), never
 -- one of the other faction. old = true: the places with a map pin only, as before 2.7.6 (what a driver's own spot and a
--- heard beacon are named by: those find a new town by yards, nearTown, on both sides of the wire). A 2.9.8 entrance
+-- heard beacon are named by: those find a new town by yards, nearTown, on both sides of the wire). A 2.9.9 entrance
 -- (W.DoorAt) only where nothing else is.
 local nearTown
 function W.PlaceAt(mapID, x, y, old)
@@ -861,14 +861,14 @@ end
 -- The text a place travels as. A place a 2.6.5 copy knows (the first W.PLACES_WIRE_MAX) and any text no place knows go as
 -- given. A 2.7.0 town goes as its zone (p.wire: exactly what a 2.6.5 driver standing there sends, so an older copy shows
 -- what it showed before); a town whose zone is not known here goes as the zone the player stands in when here is true (a
--- driver's own beacon: what 2.6.5 sends), else "Unknown". name may be a W.PLACES entry. (2.9.8) From a driver standing at
+-- driver's own beacon: what 2.6.5 sends), else "Unknown". name may be a W.PLACES entry. (2.9.9) From a driver standing at
 -- a new entrance goes exactly what 2.9.6 reads there (readHere), so for older copies nothing changes at all.
 local doorHere, readHere
 function W.PlaceWire(name, here)
 	local p = name
 	if type(p) ~= "table" then p = exact(name) end
 	if type(p) ~= "table" or not p.since then return name end
-	if here and p.since == "2.9.8" then
+	if here and p.since == "2.9.9" then
 		local z -- (a zone by its text in this client's language: 2.9.6 checks it against the map's own name)
 		if p.r and doorHere() == p then
 			local name, at = readHere()
@@ -915,9 +915,9 @@ end
 -- dungeon (a zone, the driver's map name, "Unknown") and the driver stands at a 2.7.0 town of my side: then that town (an
 -- older copy and a 2.7.0 driver both send the zone there). The town's own zone only: a driver in Ashenvale who says
 -- "The Barrens" stays "The Barrens".
--- (2.9.8) The same at a new entrance (W.DoorAt), from what an older copy reads there. "Undercity" said on the Undercity's
--- own map is the city below the Ruins of Lordaeron: a 2.9.8 driver up there sends Tirisfal Glades' map (Net.Beacons).
--- A 2.9.8 zone named in a language other than English (W.ValidDest: its map's name here, or "Unknown") is told by its map.
+-- (2.9.9) The same at a new entrance (W.DoorAt), from what an older copy reads there. "Undercity" said on the Undercity's
+-- own map is the city below the Ruins of Lordaeron: a 2.9.9 driver up there sends Tirisfal Glades' map (Net.Beacons).
+-- A 2.9.9 zone named in a language other than English (W.ValidDest: its map's name here, or "Unknown") is told by its map.
 function W.PlaceFromBeacon(dest, mapID, x, y, side)
 	local p = exact(dest or "")
 	local door = W.DoorAt(mapID, x, y)
@@ -977,7 +977,7 @@ function W.MyPosition()
 end
 local myPosition = W.MyPosition
 
--- (2.9.8) The new place whose entrance the player stands at, or nil. Only on a map that has one is the position read.
+-- (2.9.9) The new place whose entrance the player stands at, or nil. Only on a map that has one is the position read.
 function doorHere()
 	local mapID, x, y
 	if W.MyPosition ~= myPosition then
@@ -995,7 +995,7 @@ function doorHere()
 	return p
 end
 
--- Where the player stands, as a destination: a 2.9.8 entrance (doorHere), else (readHere) the subzone if it is a place ("Ratchet"),
+-- Where the player stands, as a destination: a 2.9.9 entrance (doorHere), else (readHere) the subzone if it is a place ("Ratchet"),
 -- else the place at the player's map position, else the zone (its place name if it is
 -- one), else the map's name. Returns name (always a string), place (or nil).
 function W.DestHere()
@@ -1007,7 +1007,7 @@ end
 function readHere()
 	local sub = str(call(GetSubZoneText))
 	local p = sub and exact(sub)
-	-- (a 2.9.8 place never by its subzone: "Ruins of Lordaeron" is the whole courtyard, and riders go by the position)
+	-- (a 2.9.9 place never by its subzone: "Ruins of Lordaeron" is the whole courtyard, and riders go by the position)
 	if p and p.kind ~= "zone" and not p.r then return p.name, p end
 	local mapID, x, y
 	if W.MyPosition ~= myPosition then
@@ -1044,7 +1044,7 @@ function readHere()
 	local zone = str(call(GetRealZoneText)) or str(call(GetZoneText))
 	if zone then
 		p = exact(zone)
-		if not p and mapID and ZONE_OF[mapID] then -- (2.9.8) the zone in this client's language, on its own map
+		if not p and mapID and ZONE_OF[mapID] then -- (2.9.9) the zone in this client's language, on its own map
 			local info = W.Plain(call(C_Map.GetMapInfo, mapID))
 			if type(info) == "table" and str(info.name) == zone then p = exact(ZONE_OF[mapID]) end
 		end
@@ -1070,7 +1070,7 @@ function W.SamePlace(a, b)
 	return pa ~= nil and pa == pb
 end
 
--- Whether the player stands at `dest`. (2.9.8) A summon to a new entrance may land a few steps outside its yards, and an
+-- Whether the player stands at `dest`. (2.9.9) A summon to a new entrance may land a few steps outside its yards, and an
 -- older driver there named the city or zone around it: both are the place.
 function W.HereIs(dest)
 	local here = W.DestHere()
@@ -1373,7 +1373,7 @@ function W.TravelSaved(dest)
 	local rc, rx, ry = W.WorldPos(mapID, x, y)
 	if not rc then return nil end
 	local dc, dx, dy = W.PlaceWorld(place)
-	if not dc or rc == 2991 or dc == 2991 then return nil end -- (2.9.8: no flight table and no known crossing for Zephras Isle)
+	if not dc or rc == 2991 or dc == 2991 then return nil end -- (2.9.9: no flight table and no known crossing for Zephras Isle)
 	local seconds, how
 	if rc == dc then
 		local ddx, ddy = rx - dx, ry - dy

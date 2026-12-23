@@ -1,4 +1,4 @@
--- 2.9.8: a refusal the game does not name (Core/Runtime.lua). One that comes a moment after a crew message is not put down to the
+-- 2.9.9: a refusal the game does not name (Core/Runtime.lua). One that comes a moment after a crew message is not put down to the
 -- crew's messages: those stay on. A refusal while the message itself is sent still counts, and other actions are as before.
 -- Loaded by tests/run.lua with its helper table T; lua tests/run.lua "2961 refusal"
 local T = ...

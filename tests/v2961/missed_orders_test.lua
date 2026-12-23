@@ -1,4 +1,4 @@
--- 2.9.8, Wuber Eats, the Mage's side: what counts as an order she missed, and how many orders one buyer may put in front of
+-- 2.9.9, Wuber Eats, the Mage's side: what counts as an order she missed, and how many orders one buyer may put in front of
 -- her. An order the buyer takes back within its first half minute was never missed, whatever word it is taken back with; one
 -- that stood its time is (tests/eats/fixes_282_test.lua). The Mage's own Wuber keeps the buyer's limit too: four orders in ten
 -- minutes, the fifth is answered "busy" without a word to her. And the last of the three waiting places is for a buyer who did

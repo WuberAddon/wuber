@@ -1,4 +1,4 @@
--- 2.9.8, a crew that summons to two places: a rider whose summon is out (or did not reach them) and who asks for the crew's other
+-- 2.9.9, a crew that summons to two places: a rider whose summon is out (or did not reach them) and who asks for the crew's other
 -- place goes to that place, on the row they have, in every window of the crew. (tests/v2961/ask_again_test.lua: the same place.)
 -- Loaded by tests/run.lua with its helper table T; lua tests/run.lua "298 other place"
 local T = ...

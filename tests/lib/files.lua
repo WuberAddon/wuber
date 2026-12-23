@@ -110,7 +110,7 @@ F.ADDED = { "Core/Registry.lua",
 	"Net/Heading.lua",
 	-- 2.6.5: the channel slot plan and the LIVE channel's scale guard
 	"Net/ChannelSlots.lua", "Net/ChannelScale.lua",
-	-- 2.9.8: the stops, a second way to meet beside the first channel names
+	-- 2.9.9: the stops, a second way to meet beside the first channel names
 	"Net/ChannelSpread.lua",
 	-- 2.6.5: the Helper file's channel news for this world
 	"Net/HelperChannels.lua",

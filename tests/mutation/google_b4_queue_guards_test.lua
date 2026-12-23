@@ -85,7 +85,7 @@ test("mutation b4 queue: crew state with a new ride id removes the old rider row
 	d.W.Listen("DRIVE_REMOVED", function(who, why)
 		if who and who.key == dk then removedReason = why end
 	end)
-	DR.SetCrewMember(BOB, "lock", true) -- (2.9.8: the crew's Warlock; a window that only clicks changes no ride)
+	DR.SetCrewMember(BOB, "lock", true) -- (2.9.9: the crew's Warlock; a window that only clicks changes no ride)
 	DR.Apply("ST", d.W.Key(BOB), DAN, "joined", "", "", "", "", "", "0", "bbbbbb")
 	eq(removedReason, "rebook", "old rider row is removed with reason rebook")
 	eq(DR.customers[dk].rideId, "bbbbbb", "new rider row carries the new ride id")

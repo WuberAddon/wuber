@@ -2,9 +2,9 @@
 -- Purpose: The alert character (was Drive_Bell.lua).
 -- API: W.Drive, DR.bell, DR.BellCanSend, DR.BellActive, DR.BellHello, DR.Ring, DR.BellAlert,
 --   DR.BellDismiss, DR.BellClear, DR.BellSet, DR.BellTest, DR.BellForget,
---   DR.AlertWindow, DR.SetAlertWindow, DR.ALERT_POPUP (2.9.8), DR.GlowBellLine (2.9.0 GLOW UP: quiet chat lines, never rung)
--- Saved: WuberDB.drive.bell = { name, team, lead, service, count, mine (2.9.8: the windows the player calls theirs),
---   old (2.9.8: the team a version up to 2.9.7 saved, not asked about yet) }
+--   DR.AlertWindow, DR.SetAlertWindow, DR.ALERT_POPUP (2.9.9), DR.GlowBellLine (2.9.0 GLOW UP: quiet chat lines, never rung)
+-- Saved: WuberDB.drive.bell = { name, team, lead, service, count, mine (2.9.9: the windows the player calls theirs),
+--   old (2.9.9: the team a version up to 2.9.8 saved, not asked about yet) }
 -- Internals: (none)
 -- Uses: (none)
 -- Later: UI.Kit (UI.WhenMayOpen at run time), Net.Beacons (W.HiddenByMe at run time)
@@ -34,7 +34,7 @@
 -- when this window is it, or for 30 s after the game says it is not online (that "No
 -- player named ..." line is kept out of chat).
 --
--- Alert side: only from windows the player calls theirs (2.9.8: drive.bell.mine) and the crew windows
+-- Alert side: only from windows the player calls theirs (2.9.9: drive.bell.mine) and the crew windows
 -- those name in a BH (all of them in drive.bell.team, so a /reload keeps them). A new sender, while this
 -- window knows nobody or when they name a key it knows, is asked about once, with the game's own Yes / No.
 -- Then a banner across the top of the screen (alpha flashes only: no Scale animation on text), the alert
@@ -101,7 +101,7 @@ local function cfg()
 	if type(b.service) ~= "string" then b.service = "" end
 	b.count = tonumber(b.count) or 0
 	if type(b.mine) ~= "table" then
-		-- a team saved before 2.9.8: the player is asked about its windows, once each
+		-- a team saved before 2.9.9: the player is asked about its windows, once each
 		b.mine = {}
 		if #b.team > 0 then b.old, b.team, b.lead, b.service = b.team, {}, "", "" end
 	end
@@ -340,7 +340,7 @@ end
 -- Crew side: what rings
 ---------------------------------------------------------------------------
 
--- A rider's whisper, in the window it reached (looked at after the queue listed them). (2.9.8) The banner is up for a minute, so
+-- A rider's whisper, in the window it reached (looked at after the queue listed them). (2.9.9) The banner is up for a minute, so
 -- the same player rings once in WORDS_GAP seconds; players who are no riders yet share LEADS_MAX a minute (they never use up a
 -- rider's ring), and what they say is passed on when it is about a summon or its price: else only that they whispered.
 local wordsAt, leadsAt = {}, {}
@@ -536,7 +536,7 @@ local function ignore(sender, why)
 	end
 end
 
--- (2.9.8) A hello says who its sender is, not that they are the player's own driver on the other account: only the player
+-- (2.9.9) A hello says who its sender is, not that they are the player's own driver on the other account: only the player
 -- knows. These the player has named already: a window marked "My own window", the character this account itself alerts, and
 -- the captain of a window switched to "This is my alert window".
 local function isOwnDriver(k)
@@ -544,7 +544,7 @@ local function isOwnDriver(k)
 		or (DR.AlertWindow() and k ~= myKey() and call(DR.CaptainKey) == k)
 end
 
--- In the team a version up to 2.9.7 saved, and not asked about yet?
+-- In the team a version up to 2.9.8 saved, and not asked about yet?
 local function isOld(key, drop)
 	local old = cfg().old
 	for i, k in ipairs(type(old) == "table" and old or {}) do

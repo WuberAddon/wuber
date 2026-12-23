@@ -1,4 +1,4 @@
--- 2.9.8, a rider who cancels and asks again: a summon cast for them, and the fare still due for it, stay on their row. Before
+-- 2.9.9, a rider who cancels and asks again: a summon cast for them, and the fare still due for it, stay on their row. Before
 -- they land, asking again is a resummon (the row takes the new ride); once they landed the ride goes on as it was. A cancel
 -- before any summon, and a new ride after paying, start afresh as before.
 -- Loaded by tests/run.lua with its helper table T; lua tests/run.lua "297 ask again"

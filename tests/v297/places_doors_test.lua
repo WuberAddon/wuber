@@ -1,11 +1,11 @@
--- (2.9.8) A driver at a new entrance inside a city (Ragefire Chasm in Orgrimmar, the Stockade in Stormwind, the Hall of Thanes in
+-- (2.9.9) A driver at a new entrance inside a city (Ragefire Chasm in Orgrimmar, the Stockade in Stormwind, the Hall of Thanes in
 -- Ironforge, the Ruins of Lordaeron above the Undercity) keeps the riders who ask for the city, as in 2.9.6; a crew beside a
--- 2.9.7 window, which has no new places, is one station; and words of ordinary chat are no new place.
+-- 2.9.8 window, which has no new places, is one station; and words of ordinary chat are no new place.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 local ANITA, RIDER = T.ANITA, T.TESTCHAR
 local release = dofile(T.dir .. "/lib/release_dir.lua")(T)
-local VER = "2.9.8"
+local VER = "2.9.9"
 
 local DOORS = {
 	{ "Ragefire Chasm", "Orgrimmar", "Horde", { mapID = 1454, x = 0.526, y = 0.490, zone = "Orgrimmar", sub = "" }, "org" },
@@ -79,12 +79,12 @@ local function stations(c)
 	return table.concat(names, ", ")
 end
 
-test("298 doors: a crew at an entrance beside a 2.9.7 window is one station in both", function()
-	local dir, why = release("v2.9.6") -- (2.9.7 has the place table of 2.9.6: the same files, under its own number)
-	if not dir then print("SKIP 298 doors, beside 2.9.7: " .. tostring(why)) return end
-	local w, a, b = crew(DOORS[1][4], DOORS[1][4], { version = "2.9.7", addonDirs = { Wuber = dir } })
+test("298 doors: a crew at an entrance beside a 2.9.8 window is one station in both", function()
+	local dir, why = release("v2.9.6") -- (2.9.8 has the place table of 2.9.6: its files, under the number 2.9.8)
+	if not dir then print("SKIP 298 doors, beside 2.9.8: " .. tostring(why)) return end
+	local w, a, b = crew(DOORS[1][4], DOORS[1][4], { version = "2.9.8", addonDirs = { Wuber = dir } })
 	eq(stations(a), "Ragefire Chasm", "the new window")
-	eq(stations(b), "Orgrimmar", "the 2.9.7 window")
+	eq(stations(b), "Orgrimmar", "the 2.9.8 window")
 	T.clean(w)
 end)
 

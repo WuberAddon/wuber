@@ -5130,7 +5130,7 @@ L["You can now summon the next rider before you trade with the one who just land
 L["What's new in Wuber 2.9.6"] = "Novedades de Wuber 2.9.6"
 L["If your messages stop coming back on Wuber's channel, Wuber now finds its way back much sooner."] = "Si tus mensajes dejan de volver por el canal de Wuber, Wuber ahora se recupera mucho antes."
 L["Where to? now shows how many Mages deliver, and a place you book never costs more than the button said."] = "«¿Adónde?» muestra ahora cuántos magos reparten, y un lugar reservado nunca cuesta más de lo que decía el botón."
-L["What's new in Wuber 2.9.8"] = "Novedades de Wuber 2.9.8"
+L["What's new in Wuber 2.9.9"] = "Novedades de Wuber 2.9.9"
 L["Riders find a driver faster, and Wuber copes better when its channel is crowded."] = "Los pasajeros encuentran conductor más rápido, y Wuber se las arregla mejor cuando su canal está lleno."
 L["Search for a place to see only the drivers who go there. Missing WoW Forever places are in the list now, Dalaran among them."] = "Busca un lugar y verás solo a los conductores que van allí. Los lugares de WoW Forever que faltaban ya están en la lista, Dalaran entre ellos."
 L["Your VIG mark needs a new code, made for this character. Ask for it where you got the first one."] = "Tu distintivo VIG necesita un código nuevo, hecho para este personaje. Pídelo donde conseguiste el primero."

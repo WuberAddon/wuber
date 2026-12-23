@@ -1,4 +1,4 @@
--- 2.9.8, the stops (Net.ChannelSpread), second look: a stop that goes quiet is left, a question the game holds back slows the
+-- 2.9.9, the stops (Net.ChannelSpread), second look: a stop that goes quiet is left, a question the game holds back slows the
 -- stops only, a round is ten questions, every draw is a fresh one, and the game's own channels keep their numbers.
 -- Loaded by tests/run.lua with its helper table T; lua tests/run.lua "297 mend"
 local T = ...

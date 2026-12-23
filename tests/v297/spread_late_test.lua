@@ -1,4 +1,4 @@
--- 2.9.8, the stops (Net.ChannelSpread): a join that comes in after its leave is left later, and an account that cannot send
+-- 2.9.9, the stops (Net.ChannelSpread): a join that comes in after its leave is left later, and an account that cannot send
 -- addon messages looks at none. Loaded by tests/run.lua with its helper table T; lua tests/run.lua "297 late"
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok

@@ -428,7 +428,7 @@ local function highestFare(b)
 	return math.max(most, W.MIN_PRICE or 0)
 end
 
--- (2.9.8) A time as a crew window sends it (digits only; W.Int stops at 999999999), or a number of this window's: a whole number,
+-- (2.9.9) A time as a crew window sends it (digits only; W.Int stops at 999999999), or a number of this window's: a whole number,
 -- else 0.
 local function unixTime(v)
 	if type(v) == "number" then return (v == v and v > 0 and v < 1e10) and math.floor(v) or 0 end

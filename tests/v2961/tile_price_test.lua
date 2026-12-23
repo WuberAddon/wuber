@@ -1,4 +1,4 @@
--- 2.9.8, "Where to?": picking a place on its tile agrees to the price that place has had long enough to be read, as its Request
+-- 2.9.9, "Where to?": picking a place on its tile agrees to the price that place has had long enough to be read, as its Request
 -- button does (tests/v2961/place_price_test.lua). A place whose price rose as its tile was tapped is not booked at that price by
 -- a click half a second later: the button says so once, or asks the driver whose price was there before. A price that has been
 -- there, and a lower one, book at the first click. Clicks go through the topmost frame.

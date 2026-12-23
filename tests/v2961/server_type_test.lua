@@ -1,4 +1,4 @@
--- 2.9.8, on a server the game does not name: what other players say about its realm type is a suggestion, never the answer.
+-- 2.9.9, on a server the game does not name: what other players say about its realm type is a suggestion, never the answer.
 -- The question "Which server type are you on?" lights a region and marks a type only when three or more players here say so and
 -- more than twice as many as say anything else; one player's word lights nothing. The player answers it in any order. And such
 -- a guess takes nothing away from a new rider: she keeps the starter names to ask, and the question while nobody is listed.

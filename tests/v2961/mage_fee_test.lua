@@ -1,4 +1,4 @@
--- 2.9.8, Wuber Eats: an order asks at most the fee the buyer could read. A fee that has only just risen under the player's hand
+-- 2.9.9, Wuber Eats: an order asks at most the fee the buyer could read. A fee that has only just risen under the player's hand
 -- orders nothing: the sheet says so and shows the new one, and the next press orders at it. "Order again" says no fee, so it
 -- stands for the one just paid; a dearer one is told first, and is then on the button.
 -- Loaded by tests/run.lua with its helper table T; lua tests/run.lua "2961 mage fee"

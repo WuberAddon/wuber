@@ -1,4 +1,4 @@
--- 2.9.8: a repeated request (Net/Requests.lua ASKS). The same request again gets a few answers and then one every 8 s; new rides
+-- 2.9.9: a repeated request (Net/Requests.lua ASKS). The same request again gets a few answers and then one every 8 s; new rides
 -- asked for one after the other get a few and then one every 15 s, and the ride the rider has stays. A rider whose answer was lost
 -- still gets the next one, also over a /reload, and the driver's sign and the answers to other riders go out as always.
 -- Loaded by tests/run.lua with its helper table T; lua tests/run.lua "2961 requests"

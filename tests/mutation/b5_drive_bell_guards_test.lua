@@ -125,7 +125,7 @@ test("mutation b5 drive bell: heardHello updates service and lead, prints team, 
 	a.W.db.drive.bell.lead = "Existing Lead"
 	-- Pre-fill team with 6 keys (one overlapping: bea jones) so adding 6 new keys exceeds MAX_TEAM (8)
 	a.W.db.drive.bell.team = { "bea jones", "k2", "k3", "k4", "k5", "k6" }
-	a.W.db.drive.bell.mine = { ["bea jones"] = true } -- (2.9.8: the window the player calls theirs)
+	a.W.db.drive.bell.mine = { ["bea jones"] = true } -- (2.9.9: the window the player calls theirs)
 	a:fire("CHAT_MSG_ADDON", "WUBERT", "BH~1~NewSvc~bea jones,a1,a2,a3,a4,a5~~2.4.0", "WHISPER", "Bea Jones")
 	eq(a.W.db.drive.bell.service, "NewSvc", "service updated")
 	eq(a.W.db.drive.bell.lead, "Existing Lead", "empty lead in BH does not clear existing lead")

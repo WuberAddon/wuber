@@ -1,4 +1,4 @@
--- 2.9.8: "Oops, wrong invite" on a line that plainly asks for a place we serve ("summon org": the words Wuber tells people to
+-- 2.9.9: "Oops, wrong invite" on a line that plainly asks for a place we serve ("summon org": the words Wuber tells people to
 -- send; "wtb summon to orgrimmar") is about that rider. Those words stay a request from everybody else, and public buyers still get
 -- the automatic answer. The rider is held as before; words that name no place we serve are remembered as before.
 -- Loaded by tests/run.lua with its helper table T; lua tests/run.lua "2961 plain words"

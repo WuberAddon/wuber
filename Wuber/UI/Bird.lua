@@ -2099,7 +2099,7 @@ end
 -- also after Not now), until it is known: a tap on the region and one on the type, in either order, set it for this server
 -- (W.SetRuleset, as Settings' Realm type does). Not now or the x close it for the session. Beside the window, never
 -- over it; a fight, a cinematic or an instance takes it away, unseen, and it asks again when the window next opens.
--- (2.9.8) What 3 or more other players here say, and more than twice as many as say anything else ("peers", Net.Beacons
+-- (2.9.9) What 3 or more other players here say, and more than twice as many as say anything else ("peers", Net.Beacons
 -- W.HeardRealmClaim), is a suggestion: the card opens with that region lit and that type marked, and the player answers it.
 -- What fewer say lights nothing; nor does Wuber pick a region of its own. With a region lit one tap on the type is the answer.
 -- (2.9.6) The type of the Helper's one list ("helperlist") is the weakest guess: the list may be for another character. Then

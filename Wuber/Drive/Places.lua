@@ -220,7 +220,7 @@ DR.Distance = distance
 
 local allowed = W.TyposAllowed
 
--- (2.9.8) words of their own one letter from a new place's name ("stocks", "Blackmaw"): no misspelt place
+-- (2.9.9) words of their own one letter from a new place's name ("stocks", "Blackmaw"): no misspelt place
 local OWN_WORD = { stock = true, stack = true, stacks = true, socks = true, sticks = true, shocks = true, smocks = true, stocky = true,
 	stockt = true, blackmail = true, blackman = true, blackmage = true, blackcap = true }
 local function near(norm, phrase, words)
@@ -316,7 +316,7 @@ function DR.DestNames()
 	if entry then
 		for i = 2, #entry do add(entry[i]) end
 	end
-	-- (2.9.8) at a new entrance: also the names of the city or zone around it, which this spot was called before (W.GoesTo)
+	-- (2.9.9) at a new entrance: also the names of the city or zone around it, which this spot was called before (W.GoesTo)
 	local at = W.ExactPlace and W.ExactPlace(dest)
 	local around = at and at.r and DR.PlaceEntry(at.wire)
 	if around then
@@ -1053,7 +1053,7 @@ local function townOf(unit, map)
 	local okXY, x, y = pcall(function() return pos:GetXY() end)
 	if not okXY then return nil end
 	x, y = W.Num(x), W.Num(y)
-	-- (2.9.8) at a new entrance, as my own window reads it; on the Undercity's map only when I am up in the ruins myself
+	-- (2.9.9) at a new entrance, as my own window reads it; on the Undercity's map only when I am up in the ruins myself
 	local door = W.DoorAt and W.DoorAt(map, x, y)
 	if door and (door.under ~= map or (W.DestHere()) == door.name) then return door.name end
 	local p = W.PlaceAt and x and y and W.PlaceAt(map, x, y, true) -- (true: the places with a map pin, as before 2.7.6)
@@ -1062,7 +1062,7 @@ local function townOf(unit, map)
 	return nil
 end
 
--- (2.9.8) A new entrance has an edge: two of a crew a few steps apart may read Ragefire Chasm and Orgrimmar there. A mate I
+-- (2.9.9) A new entrance has an edge: two of a crew a few steps apart may read Ragefire Chasm and Orgrimmar there. A mate I
 -- can see stands where I stand, so they stay one station.
 local function besideMe(place, unit)
 	if not (place and unit and W.DestHere) then return nil end
@@ -1424,7 +1424,7 @@ function DR.Route(c, text)
 				return "ok"
 			end
 		end
-		for _, st in ipairs(list) do -- (2.9.8: "org" for the station at Ragefire Chasm's door, when none is in the city itself)
+		for _, st in ipairs(list) do -- (2.9.9: "org" for the station at Ragefire Chasm's door, when none is in the city itself)
 			if W.GoesTo(st.place, c.dest) then
 				c.station, c.askWhere, c.elsewhere = st.place, nil, nil
 				return "ok"

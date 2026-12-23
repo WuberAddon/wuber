@@ -1,4 +1,4 @@
--- (2.9.8) What an ordinary player has on the screen is the same on every day of the year. In 2.9.0 to 2.9.6 a Christmas hat stood
+-- (2.9.9) What an ordinary player has on the screen is the same on every day of the year. In 2.9.0 to 2.9.6 a Christmas hat stood
 -- in the middle of everybody's screen on 24 and 25 December, and it could not be moved.
 -- An ordinary player: no mark, no ride, not driving, settings as they come. They log in around Christmas and on the other days
 -- people play jokes on, once by the server's date (the PC's is an ordinary day) and once by the PC's alone (no server time).
