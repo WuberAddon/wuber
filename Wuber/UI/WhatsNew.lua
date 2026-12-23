@@ -205,6 +205,11 @@ notes["2.9.6"] = {
 	W.L["If your messages stop coming back on Wuber's channel, Wuber now finds its way back much sooner."],
 	W.L["Where to? now shows how many Mages deliver, and a place you book never costs more than the button said."],
 }
+notes["2.9.8"] = {
+	title = W.L["What's new in Wuber 2.9.8"],
+	W.L["Riders find a driver faster, and Wuber copes better when its channel is crowded."],
+	W.L["Search for a place to see only the drivers who go there. Missing WoW Forever places are in the list now, Dalaran among them."],
+}
 end)
 
 local K = { MAXSAVED = 10 * 365 * 86400, W = 300, PAD = 16, TOP = 56, FOOT = 70, LINK = 30, TOP_Y = -120, GAP = 32, WATCH = 0.25, FIRST = 3, RETRY = 10, TRIES = 60, SLOW = 30, MINH = 120 }
