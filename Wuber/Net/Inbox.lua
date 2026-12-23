@@ -172,6 +172,8 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 	end
 	W.net.heard = W.net.heard + 1
 	if kind == "D" then
+		local vig = W.Mod("Net.Vig")
+		if vig.fit then W.Safe("vig", vig.fit, key, addr, f, viaComm) end -- (2.9.9: before the row, which then goes where W.IsHidden says)
 		heardBeacon(addr, name, key, f, proto, chan, viaComm)
 	elseif kind == "X" then
 		if W.drivers[key] then
