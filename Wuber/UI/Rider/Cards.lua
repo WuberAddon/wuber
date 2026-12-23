@@ -1179,6 +1179,7 @@ function Mod.BuildRow(host)
 end
 
 -- the driver's picture: their own badge, a crown, or their letter on a disc
+local function softDisc(disc) disc:SetVertexColor(T.RGB(disc.tone, 0.20)) end
 local function paintAvatar(row, it)
 	local av, size = row.avatar, it.quiet and ROW.lowDisc or ROW.disc
 	local want = it.badge and it.badge .. (it.goldBadge and "_gold" or "") or nil
@@ -1208,7 +1209,9 @@ local function paintAvatar(row, it)
 	end
 	av.disc:SetShown(want == nil)
 	av.disc:SetSize(size, size)
-	av.disc:SetVertexColor(T.RGB((it.quiet or it.off) and "quiet" or it.picture and "gold" or "accent", 0.20))
+	av.disc.tone = (it.quiet or it.off) and "quiet" or it.picture and "gold" or "accent"
+	softDisc(av.disc)
+	if T.Fades(av) then T.AfterFade(av, av.disc, softDisc) end -- (painted while the window fades in it would stay solid)
 	av.initial:SetShown(want == nil and it.picture == nil)
 	T.SetFont(av.initial, it.quiet and "caption" or "body", "bold")
 	av.initial:SetText(it.letter)

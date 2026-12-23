@@ -411,11 +411,17 @@ function Mod.Scroller(view)
 end
 
 local function washed(f, radius)
-	f.wash = T.Rounded(f, "white", radius, "BACKGROUND", 0)
-	f.wash:SetAlpha(0)
-	f:HookScript("OnEnter", function(self) self.wash:SetAlpha(0.06) end)
-	f:HookScript("OnLeave", function(self) self.wash:SetAlpha(0) end)
-	f:HookScript("OnHide", function(self) self.wash:SetAlpha(0) end)
+	-- ("late": no pictures before the first hover. The game takes no strength for a picture while its window fades in, so one made or
+	-- shown then stays solid, and hides the words: it waits until the fade is over)
+	f.wash = T.Rounded(f, T.ROW.clear, radius, "BACKGROUND", 0, nil, "late")
+	local function paint() f.wash:SetColor("white", f.washOn and 0.06 or 0) end
+	local function wash(on)
+		f.washOn = on
+		if on and T.Fades(f) then T.AfterFade(f, f.wash, paint) else paint() end
+	end
+	f:HookScript("OnEnter", function() wash(true) end)
+	f:HookScript("OnLeave", function() wash(false) end)
+	f:HookScript("OnHide", function() wash(false) end)
 end
 
 ---------------------------------------------------------------------------

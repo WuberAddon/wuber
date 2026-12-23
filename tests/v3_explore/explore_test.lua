@@ -233,3 +233,45 @@ test("v3 explore blocks: the row stands in one place of Ride, where the page wan
 	ok(chip:IsShown() and chip.kind == "here")
 	done(w)
 end)
+
+-- the strongest part of the light that a row has under the mouse (none is made before the first hover)
+local function light(row)
+	local most = 0
+	for _, p in pairs(row.wash.parts) do
+		if p:IsShown() then most = math.max(most, math.min(p:GetAlpha(), (select(4, p:GetVertexColor())) or 1)) end
+	end
+	return most
+end
+for _, view in ipairs({ "list", "where" }) do
+	test("v3 explore row: Wuber opens on Home: no solid light over the row's words, a soft one under the mouse (" .. view .. ")", function()
+		local w, r, W = rider({ spots = M.day() })
+		W.UI.Toggle(false)
+		w:advance(1)
+		W.SetAdvanced(view == "list")
+		W.UI.HomeView(view)
+		W.UI.Toggle(true)
+		local row
+		local function walk(f)
+			for _, c in ipairs({ f:GetChildren() }) do
+				if c.wash and c.tag and c:IsVisible() then row = c end
+				walk(c)
+			end
+		end
+		w:advance(0.05)
+		walk(W.UI.state.win)
+		if row then r:hoverOn(row) end -- (the mouse waits there while the window still fades in)
+		w:advance(3)
+		walk(W.UI.state.win)
+		ok(row, "control: the row is there")
+		ok(light(row) < 0.1, "the mouse was there while the window faded in: " .. light(row))
+		r:moveMouse(1, 1)
+		local on = r:hoverOn(row)
+		ok(on == row, "control: nothing lies over it: " .. tostring(on))
+		w:advance(0.2)
+		ok(light(row) > 0 and light(row) < 0.1, "under the mouse: " .. light(row))
+		r:moveMouse(1, 1)
+		w:advance(0.2)
+		eq(light(row), 0, "at rest")
+		done(w)
+	end)
+end

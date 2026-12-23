@@ -237,3 +237,47 @@ test("v3 passenger list: the ring of the second row keeps clear of the names abo
 	ok(strength(missing) < strength(own) and missing.creature:GetAlpha() < own.creature:GetAlpha(), "in a light theme the dark shadow too")
 	done(w)
 end)
+
+-- the strongest part of the light that a row has under the mouse (none is made before the first hover)
+local function light(row)
+	local most = 0
+	for _, p in pairs(row.wash.parts) do
+		if p:IsShown() then most = math.max(most, math.min(p:GetAlpha(), (select(4, p:GetVertexColor())) or 1)) end
+	end
+	return most
+end
+test("v3 stowaways: Wuber opens on this page: no solid light over a row or the album strip, a soft one under the mouse, none on one picked up", function()
+	local w, r, W = rider(M.day(), { drivers = M.PRICES, album = M.ALBUM })
+	shelf(w, W)
+	W.UI.Toggle(false)
+	w:advance(1)
+	W.UI.Toggle(true)
+	ok(W.Stow.OpenShelf())
+	w:advance(0.05)
+	local found = {}
+	local function walk(f)
+		for _, c in ipairs({ f:GetChildren() }) do
+			if c.wash and c:IsVisible() then found[#found + 1] = c end
+			walk(c)
+		end
+	end
+	walk(W.UI.state.win)
+	ok(#found >= 5, "control: rows and the strip: " .. #found)
+	w:advance(3)
+	local soft = 0
+	for i, row in ipairs(found) do
+		eq(light(row), 0, i .. " at rest")
+		row:GetScript("OnEnter")(row)
+		w:advance(0.2)
+		local off = row.wuberShown and row.wuberShown.done
+		if off then eq(light(row), 0, i .. " is picked up: nothing to click") else
+			soft = soft + 1
+			ok(light(row) > 0 and light(row) < 0.1, i .. " under the mouse: " .. light(row))
+		end
+		row:GetScript("OnLeave")(row)
+		w:advance(0.2)
+		eq(light(row), 0, i .. " at rest again")
+	end
+	ok(soft >= 4, "control: " .. soft)
+	done(w)
+end)

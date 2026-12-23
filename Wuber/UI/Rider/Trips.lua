@@ -800,6 +800,7 @@ local function buildTrip(host)
 	T.Tip(row, function(self) return self.trip and self.wuberShown.tipTitle end, function(self) return self.wuberShown.tip() end)
 	return row
 end
+local function softDisc(disc) disc:SetVertexColor(T.RGB("accent", 0.18)) end
 local function paintTrip(row, it)
 	local trip = not it.head
 	row.trip, row.natural, row.laidHigh = trip and it or nil, nil, nil
@@ -815,7 +816,8 @@ local function paintTrip(row, it)
 		if it.stars then star:SetVertexColor(T.RGB(i <= it.stars and "gold" or "off")) end
 	end
 	if not trip then return end
-	row.disc:SetVertexColor(T.RGB("accent", 0.18))
+	softDisc(row.disc)
+	if T.Fades(row) then T.AfterFade(row, row.disc, softDisc) end -- (painted while the window fades in it would stay solid, and hide the icon)
 	row.letter:SetText(it.who and letter(it.who) or "")
 	row.title:SetText(it.title)
 	row.sub:SetText(it.sub)

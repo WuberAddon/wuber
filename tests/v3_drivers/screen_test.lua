@@ -301,3 +301,24 @@ test("v3 drivers blocks: search, sort, rows and foot stand by themselves in any 
 	host:Hide()
 	done(w)
 end)
+
+-- how strong a picture is drawn now
+local function strength(t) return math.min(t:GetAlpha(), (select(4, t:GetVertexColor())) or 1) end
+test("v3 drivers rows: Wuber opens on the list: every letter's circle is as faint as the others, also in the rows made while the window fades in", function()
+	local w, r, W, hear = rider()
+	W.UI.Toggle(false)
+	w:advance(1)
+	for i = 1, 8 do hear("Drv" .. ("abcdefgh"):sub(i, i) .. " Hill", ({ "Undercity", "Ratchet", "Booty Bay", "Thunder Bluff" })[i % 4 + 1], 10000 + i * 100, { state = i > 6 and "busy" or "open" }) end
+	W.UI.HomeView("list")
+	W.UI.Toggle(true)
+	w:advance(3)
+	local n = 0
+	for key, row in pairs(W.UI.state.cards) do
+		if row:IsVisible() and row.avatar and row.avatar.disc and row.avatar.disc:IsVisible() then
+			n = n + 1
+			ok(strength(row.avatar.disc) < 0.3, key .. ": " .. strength(row.avatar.disc))
+		end
+	end
+	ok(n > 4, "control: rows with a circle: " .. n)
+	done(w)
+end)
