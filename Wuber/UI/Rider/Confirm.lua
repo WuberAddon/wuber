@@ -53,6 +53,7 @@ local clickBlock = SecureMod.clickBlock
 local priceHeld = SecureMod.priceHeld
 local cardBlock, cardSeen, cardToast = SecureMod.cardBlock, SecureMod.cardSeen, SecureMod.cardToast
 local placeMaxCopper = SecureMod.placeMaxCopper
+local placeSaid = SecureMod.placeSaid
 local requestBlock = SecureMod.requestBlock
 local requestMacro = SecureMod.requestMacro
 local buildMapPanel = HomeMapMod.buildMapPanel
@@ -580,6 +581,7 @@ local function buildConfirm(body)
 		if not ui.placeName then ui.confirmKey = key or ui.confirmKey end
 		local d = ui.confirmKey and UI.Driver(ui.confirmKey)
 		if d then cardSeen(d, true) end -- (UI.Secure cardBlock) the price this card opens with
+		ui.placePrice.Pick()
 		-- what flying there costs, if we don't know: ask the driver (shared flight prices, 2.2.1)
 		if ui.confirmKey and type(W.AskFlight) == "function" then call(W.AskFlight, ui.confirmKey) end
 		-- (AUD-134) a driver who is gone: nothing of the earlier driver's card is kept
@@ -738,7 +740,7 @@ local function buildConfirm(body)
 		end
 		stackCard(s, blocks)
 		if s.map:IsVisible() then updateMap(s.map, UI.Drivers()) end
-		s.request.shownMax = not why and hi or nil -- (UI.Secure clickBlock) the price it says is the booking's limit
+		placeSaid(s.request, place, not why and hi or nil) -- (UI.Secure clickBlock) the price it says is the booking's limit
 		if why then
 			s.request:SetLabel(BLOCK_TEXT[why] or W.L["Can't request"])
 			s.request:SetActive(false)

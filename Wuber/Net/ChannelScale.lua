@@ -297,15 +297,22 @@ BeaconsMod.scaleHeard = function(d, f, via)
 		local l = SlotsMod.lastChan and SlotsMod.lastChan()
 		local i = l and SlotsMod.placeOf and SlotsMod.placeOf(l)
 		d.chanAt, d.chanPlace, d.chanName = d.heard, i, l
+		-- (2.9.9, Net.Beacons RidesHere: each name with when, and whether that D told of a ride on the way)
+		if l then
+			d.chanOn = d.chanOn or {}
+			d.chanOn[l] = { at = d.heard, rides = BeaconsMod.Riding(d) }
+		end
+		if i then d.speaksOn = i end
 		if l and type(W.CHANNEL) == "string" and l == W.CHANNEL:lower() then Mod.noteChange(d.key, f) end
 		return
 	end
+	local i = (f[27] or ""):match("^%d+$") and tonumber(f[27]) or nil
+	if SlotsMod.on and SlotsMod.on() then d.speaksOn = i or false end -- (2.9.9: false: on none, their own words do not come back)
 	-- (a whispered D names a place only from a driver this client asked this session: a stranger's unasked D, three of
 	-- them saying the same empty name, must not outvote her own drivers)
 	-- (the community's D comes here too and is not held to that)
 	local fb = BaseMod.fb
 	if via == "WHISPER" and (type(fb) ~= "table" or type(fb.qAt) ~= "table" or not fb.qAt[d.key]) then return end
-	local i = (f[27] or ""):match("^%d+$") and tonumber(f[27]) or nil
 	if i and SlotsMod.noteNamed then SlotsMod.noteNamed(d.key, i) end
 end
 

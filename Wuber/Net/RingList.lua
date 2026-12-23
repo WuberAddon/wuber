@@ -956,7 +956,7 @@ local function heldRows(p, except, withProv)
 	local t, me, out = now(), myKey(), {}
 	for key, d in pairs(W.drivers) do
 		if key ~= me and key ~= except and d.heard and not d.told and not hidden(key) and (p == "" or same(d.dest, p)) then -- (a told row is hearsay: never passed on)
-			out[#out + 1] = { name = d.name, key = key, state = d.state, price = d.price, place = d.dest, age = ageOf(t, d.heard), mark = 1 }
+			out[#out + 1] = { name = d.name, key = key, state = d.saidState or d.state, price = d.price, place = d.dest, age = ageOf(t, d.heard), mark = 1 }
 		end
 	end
 	if withProv then
@@ -975,7 +975,7 @@ local function currentRow(key, firstHandOnly)
 	local t = now()
 	local d = W.drivers[key]
 	if d and d.heard and not d.told and not hidden(key) then -- (a told row is hearsay: it is never given on as this client's own word)
-		return { name = d.name, key = key, state = d.state, price = d.price, place = d.dest, age = ageOf(t, d.heard), mark = 1 }
+		return { name = d.name, key = key, state = d.saidState or d.state, price = d.price, place = d.dest, age = ageOf(t, d.heard), mark = 1 }
 	end
 	local r = S.prov[key]
 	if not firstHandOnly and r and liveProv(key, r) then

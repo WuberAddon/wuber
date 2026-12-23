@@ -39,14 +39,27 @@ local function until_(w, limit, fn)
 	return nil
 end
 local function row(r, d) return r.W.drivers[r.W.Key(d.player.name)] end
--- her channel messages from session time t on: { at, place }
+local function worst(list, span)
+	local most = 0
+	for i = 1, #list do
+		local n = 0
+		for j = i, #list do if list[j].at - list[i].at < span then n = n + 1 end end
+		most = math.max(most, n)
+	end
+	return most
+end
+-- her channel messages on the walk's names from session time t on: { at, place }; those on the stops (2.9.9,
+-- Net.ChannelSpread) have a limit of their own and are checked here against that one
 local function sends(w, c, t)
-	local out = {}
+	local out, stops, spread = {}, {}, c.W.Mod("Net.ChannelSpread")
 	for _, e in ipairs(w.addonLog) do
 		if e.from == c.player.name and e.chatType == "CHANNEL" and e.at >= t then
-			out[#out + 1] = { at = e.at, place = chan(c).indexOf(e.channel) }
+			if spread.isName(e.channel) then stops[#stops + 1] = { at = e.at }
+			else out[#out + 1] = { at = e.at, place = chan(c).indexOf(e.channel) } end
 		end
 	end
+	local n = worst(stops, spread.K.SEND_WINDOW)
+	ok(n <= spread.K.SEND_MAX, "at most " .. spread.K.SEND_MAX .. " messages a minute on the stops (" .. n .. ")")
 	return out
 end
 -- the places she sent on between two session times, each once, in order (place 1, the doubted name, left out)
@@ -59,15 +72,6 @@ local function asked(list, from, to)
 		end
 	end
 	return out
-end
-local function worst(list, span)
-	local most = 0
-	for i = 1, #list do
-		local n = 0
-		for j = i, #list do if list[j].at - list[i].at < span then n = n + 1 end end
-		most = math.max(most, n)
-	end
-	return most
 end
 local function rests(w, c, limit, count)
 	local out, was = {}, false

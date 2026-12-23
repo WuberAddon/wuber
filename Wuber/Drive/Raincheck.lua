@@ -428,6 +428,14 @@ local function highestFare(b)
 	return math.max(most, W.MIN_PRICE or 0)
 end
 
+-- (2.9.9) A time as a crew window sends it (digits only; W.Int stops at 999999999), or a number of this window's: a whole number,
+-- else 0.
+local function unixTime(v)
+	if type(v) == "number" then return (v == v and v > 0 and v < 1e10) and math.floor(v) or 0 end
+	v = W.Str(v)
+	return v and #v <= 10 and v:match("^%d+$") and tonumber(v) or 0
+end
+
 -- An IOU fact (a crew window's, or mine through DR.Do): the book, merged.
 function DR.RaincheckFact(from, mine, op, id, riderKey, cover, expires, rideId)
 	local state = RAINCHECK.OPS[op or ""]
@@ -435,7 +443,7 @@ function DR.RaincheckFact(from, mine, op, id, riderKey, cover, expires, rideId)
 	riderKey = W.Str(riderKey) and W.Clean(W.Str(riderKey), 40) or nil
 	if not state or not id or not riderKey or riderKey == "" then return end
 	local t = stamp()
-	expires = math.floor(tonumber(expires) or 0)
+	expires = unixTime(expires)
 	if expires <= 0 or expires > t + (RAINCHECK.DAYS + 1) * 86400 then return end
 	local b = book(true)
 	local v = b[id]
@@ -445,7 +453,7 @@ function DR.RaincheckFact(from, mine, op, id, riderKey, cover, expires, rideId)
 		if op ~= "i" then return end
 		local counts = dayKey(expires - RAINCHECK.DAYS * 86400) == dayKey(t)
 		if counts and not mine and (today(false) or { n = 0 }).n >= RAINCHECK.DAY_CAP then return end
-		cover = math.max(0, math.min(99999999, math.floor(tonumber(cover) or 0)))
+		cover = math.min(99999999, W.Int(cover) or 0)
 		if not mine then cover = math.min(cover, highestFare(b)) end
 		v = { rider = riderKey, rideId = cleanRide(rideId), cover = cover,
 			issued = t, expires = expires, state = state, by = from, crew = call("CaptainKey") }

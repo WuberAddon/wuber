@@ -220,6 +220,11 @@ notes["2.9.8"] = { -- three lines of two sentences each; the hats again, for pla
 	W.L["Merry Christmas! Other Wuber players wear a Santa hat on 24 and 25 December."]
 		.. " " .. W.L["Don't want to see the hats? Switch them off in Settings, under Sound and effects."],
 }
+notes["2.9.9"] = {
+	title = W.L["What's new in Wuber 2.9.9"],
+	W.L["Riders find a driver faster, and Wuber copes better when its channel is crowded."],
+	W.L["Search for a place to see only the drivers who go there. Missing WoW Forever places are in the list now, Dalaran among them."],
+}
 end)
 
 local K = { MAXSAVED = 10 * 365 * 86400, W = 300, PAD = 16, TOP = 56, FOOT = 70, LINK = 30, TOP_Y = -120, GAP = 32, WATCH = 0.25, FIRST = 3, RETRY = 10, TRIES = 60, SLOW = 30, MINH = 120 }

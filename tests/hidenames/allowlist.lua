@@ -12,6 +12,7 @@ return {
 	{ file = "Core/Wrapped.lua", has = "out.topDriver = td and", why = "the stored recap text; its drawers (UI/Rider/Wrapped.lua, UI/Weekly.lua) alias it with W.ShowName" },
 	{ file = "Drive/Bell.lua", has = "local function me()", why = "my own name" },
 	{ file = "Drive/Bell.lua", has = "if ok and W.Plain(is) == true then return W.Full(m.name) end", why = "the lead's name goes into the BH/BE net messages" },
+	{ file = "Drive/Bell.lua", has = "learn(key, hello or { svc = clean(W.Full(sender), 30)", why = "saved as the crew's service name; the line in the chat draws it through W.ShowService (tests/v2961/alert_question_test.lua)" },
 	{ file = "Drive/Careful.lua", has = "local short = (type(W.Short)", why = "the key a sender is remembered by" },
 	{ file = "Drive/Cast.lua", has = "local who = W.Short(name)", why = "an outgoing group chat macro line (sayCallout); when Streaming: hide names is on it returns before calling W.Short" },
 	{ file = "Drive/Chat.lua", has = "function DR.ShortOf(key)", why = "the function itself: whisper words use it; screens use DR.ShortShown" },

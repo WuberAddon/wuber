@@ -94,7 +94,7 @@ function Stow.Here(spot)
 	if place and place.kind == "zone" then
 		out.here = zoneMatches(place, mapID)
 	else
-		out.here = W.SamePlace(W.DestHere(), name) or (out.yards ~= nil and out.yards <= Stow.HERE_YARDS)
+		out.here = W.HereIs(name) or (out.yards ~= nil and out.yards <= Stow.HERE_YARDS)
 	end
 	if out.here then out.bars = 5 end
 	return out

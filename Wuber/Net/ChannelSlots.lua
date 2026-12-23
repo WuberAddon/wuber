@@ -73,7 +73,7 @@
 -- Internals: K (the constants), Mod.on, Mod.inUse, Mod.role, Mod.tester, Mod.liveFrom, Mod.walkedTo, Mod.placeOf, Mod.noteNamed,
 --   Mod.named, Mod.plan, Mod.tick, Mod.heard, Mod.echo, Mod.sent, Mod.maySend, Mod.blockJoin,
 --   Mod.signGate, Mod.listed, Mod.provenLive, Mod.place, Mod.lastChan, Mod.leftAt, Mod.leftovers, Mod.drop,
---   Mod.noteLeft, Mod.status, Mod.reset (tests)
+--   Mod.noteLeft, Mod.coldGiven, Mod.status, Mod.reset (tests)
 -- Uses: Core.Base, Net.Base, Net.Channels; at call time Net.Beacons (beaconFor), Net.ChannelScale (noteHeard),
 --   Net.HelperChannels (W.HelperChannelHint, when in the build)
 -- Later: Net.Base (blockJoin, sent), Net.Inbox (heard, echo), Net.Transport (maySend), Net.Channels (liveFrom, walkedTo, signGate, noteLeft), Net.ChannelScale (noteNamed, place, lastChan, leftAt), Net.FindLog (W.ChannelLog), UI.Bug
@@ -118,12 +118,12 @@ local K = {
 	COLD_COOL = 120,    -- s after the last try before a rider who still lists nobody asks again
 	COLD_KEEP = 15,     -- s after a try in which a table tagged with its id is taken
 	COLD_SENDERS = 3,   -- drivers whose tagged tables one request takes
-	COLD_KNOWN = 300,   -- s a driver heard open on a name counts for the ranking
+	COLD_KNOWN = 300,   -- s a driver heard open on a name counts for the ranking, while she is on the list as open (coldKnown)
 	COLD_TOP = 2,       -- drivers who answer a cold Q (the first by the hash) ...
 	COLD_TOP_FEW = 3,   -- ... this many when the answering driver knows fewer than COLD_FEW others on that name
 	COLD_FEW = 4,
 	COLD_WAIT_MIN = 1,  -- s: a driver who knows nobody else there answers after a wait of this ...
-	COLD_WAIT_MAX = 4,  -- ... up to this, and only when no other driver's D was heard there meanwhile
+	COLD_WAIT_MAX = 4,  -- ... up to this, unless enough open drivers were heard there meanwhile to answer before her
 	COLD_BUDGET = 6,    -- cold answers a driver gives in COLD_WINDOW s at most (then the Q is skipped)
 	COLD_WINDOW = 60,
 	COLD_RIDER_GAP = 30, -- s: one rider gets one cold answer from this driver at most (another id is the same rider)
@@ -273,7 +273,7 @@ local S = {
 	coldRider = {},    -- [rider key] = now(): a driver's last cold answer to that rider
 	coldLater = {},    -- [rider key] = a cold Q heard inside her K.COLD_RIDER_GAP, looked at again when it ends
 	coldAnswers = {},  -- times of a driver's cold answers (her budget)
-	openOn = {},       -- [lower name] = { [driver key] = now() }: drivers heard OPEN on that name (their D)
+	openOn = {},       -- [lower name] = { [driver key] = now() }: D heard there that said open (coldKnown asks the list as well)
 	otherDAt = {},     -- [lower name] = now(): the last D heard there
 	skip = {},         -- [lower name] = until: a rider with no voice set that name aside (dead, refused, no echo)
 	uiWas = false,     -- her window was open at the last quick look
@@ -803,7 +803,7 @@ local function riderFailed(l)
 	S.retry[l] = r
 	S.stats.retries = S.stats.retries + 1
 	say("rider_retry", l .. " " .. (r.nextAt - now()))
-	if not isOld(l) then stepAside(l, lockWait and "lock" or "nojoin") end -- (WuberNet is no place to step from)
+	if not isOld(l) then Mod.silentAt = now(); stepAside(l, lockWait and "lock" or "nojoin") end -- (WuberNet is no place to step from)
 end
 
 -- Net.Channels.sign, first: false = no sign (riders never test: B13; her failed join waits, riderFailed). Counts the
@@ -1264,6 +1264,7 @@ end
 -- Net.Inbox: our own message came back over a channel: her note (B9), B3's X, the echo time.
 function Mod.echo(chanName, localID)
 	local l = nameOf(chanName, localID)
+	Mod.echoOn = l -- (Net.Beacons OwnEcho: the name our own D has just come back on)
 	if isOld(l) then S.oldEchoAt = now() return end -- (the bridge's own: no LIVE echo, no note)
 	S.echoAt = now()
 	provenLive(l)
@@ -1292,7 +1293,8 @@ end
 -- A 2.6.5 open driver who hears it answers only when she is among the first K.COLD_TOP (K.COLD_TOP_FEW when she knows
 -- fewer than K.COLD_FEW others there) of the drivers she heard open on that name in K.COLD_KNOWN s plus herself, ranked by
 -- a hash of the rider's key and theirs: the same few for every listener, never a lottery. One who knows nobody there waits
--- K.COLD_WAIT_MIN..MAX s and answers only when no other D was heard there meanwhile. The answer is a table question's
+-- K.COLD_WAIT_MIN..MAX s and ranks again with whom she has heard by then. (2.9.9) Only a driver on her own list counts, open
+-- and heard first-hand (coldKnown): one a rider would see too. The answer is a table question's
 -- (Net.Beacons turnAnswer: her D, then her table with the id in its fourth field), at most K.COLD_BUDGET in
 -- K.COLD_WINDOW s and one per rider in K.COLD_RIDER_GAP s. The rider takes tagged tables from K.COLD_SENDERS drivers within
 -- K.COLD_KEEP s of a try (the turn code, under the rules of a turn's answer); the D makes the first listing.
@@ -1350,6 +1352,7 @@ local function coldEcho(c)
 	if (S.echoAt or -1e9) >= c.sentAt or (S.takenAt or -1e9) < c.sentAt then return end
 	local heard = S.msgAt[c.name]
 	if heard and heard >= (S.inSince[c.name] or c.sentAt) then return end
+	Mod.silentAt = now() -- (Net.ChannelSpread: her own message did not come back)
 	coldStep(c.name, "silent")
 end
 
@@ -1538,16 +1541,18 @@ function Mod.coldMatch(key, id)
 	return true
 end
 
+function Mod.coldGiven(t) -- (how many cold answers in the last K.COLD_WINDOW s, and their times)
+	local keep = {}
+	for _, at in ipairs(S.coldAnswers) do if t - at < K.COLD_WINDOW then keep[#keep + 1] = at end end
+	S.coldAnswers = keep
+	return #keep, keep
+end
 -- One cold answer (within her budget): the rider is owed a table question's answer, tagged with her id.
 local function coldAnswer(addr, key, id, ver)
 	local t = now()
 	if not driving() then return false end
-	local keep = {}
-	for _, at in ipairs(S.coldAnswers) do
-		if t - at < K.COLD_WINDOW then keep[#keep + 1] = at end
-	end
-	S.coldAnswers = keep
-	if #keep >= K.COLD_BUDGET then
+	local n, keep = Mod.coldGiven(t)
+	if n >= K.COLD_BUDGET then
 		S.stats.coldSkipped = S.stats.coldSkipped + 1
 		-- (faction first: a wave of cold riders on her faction's name, where "still here" goes every 5 minutes, would wait
 		-- for the next one: one public D instead, once in K.COLD_WINDOW s, only while the name is quiet enough for the
@@ -1572,6 +1577,38 @@ local function coldAnswer(addr, key, id, ver)
 	say("cold_answer", id)
 	B.heardWhisperPing(addr, key, nil, { "", "", "", "", "l", "", ver, cold = id })
 	return true
+end
+
+-- (2.9.9) The other drivers she knows to be open on the name l now: heard open there in K.COLD_KNOWN s, and on her list (or
+-- hidden from it) as open from their own word. What the list did not take (no fare, another faction or realm type) is nobody
+-- a rider finds, so it answers for nobody.
+local function coldKnown(l, rider)
+	local t, me, on, known = now(), myKey(), S.openOn[l] or {}, {}
+	for k, at in pairs(on) do
+		if t - at > K.COLD_KNOWN then on[k] = nil
+		elseif k ~= me and k ~= rider then
+			local d = type(W.drivers) == "table" and W.drivers[k] or type(W.hiddenDrivers) == "table" and W.hiddenDrivers[k] or nil
+			if type(d) == "table" and d.state == "open" and not d.told then known[#known + 1] = k end
+		end
+	end
+	return known
+end
+
+-- Whether she is among the few who answer this rider, by the hash over the drivers in known and herself.
+local function coldTurn(known, rider)
+	local me = myKey()
+	local top = #known < K.COLD_FEW and K.COLD_TOP_FEW or K.COLD_TOP
+	known[#known + 1] = me
+	local h = {}
+	for _, k in ipairs(known) do h[k] = coldHash(rider .. "|" .. k) end
+	table.sort(known, function(a, b)
+		if h[a] ~= h[b] then return h[a] < h[b] end
+		return a < b
+	end)
+	for i = 1, math.min(top, #known) do
+		if known[i] == me then return true end
+	end
+	return false
 end
 
 -- Net.Inbox, a Q heard on a channel of ours: true when it is a cold ask (a version and a request id) that this handles,
@@ -1608,18 +1645,14 @@ function Mod.coldHeard(addr, key, f, chanName, localID, late)
 		return true
 	end
 	local l = nameOf(chanName, localID) or lower(W.CHANNEL) or ""
-	local on, known = S.openOn[l] or {}, {}
-	for k, at in pairs(on) do
-		if t - at > K.COLD_KNOWN then on[k] = nil
-		elseif k ~= me and k ~= key then known[#known + 1] = k end
-	end
+	local known = coldKnown(l, key)
 	if #known == 0 and late then -- (she has waited the gap already: no second wait)
 		W.Safe("cold answer", coldAnswer, addr, key, id, ver)
 		return true
 	end
 	if #known == 0 then
 		W.After(K.COLD_WAIT_MIN + math.random() * (K.COLD_WAIT_MAX - K.COLD_WAIT_MIN), function()
-			if (S.otherDAt[l] or -1e9) >= t then
+			if not coldTurn(coldKnown(l, key), key) then
 				S.stats.coldSkipped = S.stats.coldSkipped + 1
 				return
 			end
@@ -1627,20 +1660,7 @@ function Mod.coldHeard(addr, key, f, chanName, localID, late)
 		end)
 		return true
 	end
-	local top = #known < K.COLD_FEW and K.COLD_TOP_FEW or K.COLD_TOP
-	known[#known + 1] = me
-	local h = {}
-	for _, k in ipairs(known) do h[k] = coldHash(key .. "|" .. k) end
-	table.sort(known, function(a, b)
-		if h[a] ~= h[b] then return h[a] < h[b] end
-		return a < b
-	end)
-	for i = 1, math.min(top, #known) do
-		if known[i] == me then
-			coldAnswer(addr, key, id, ver)
-			return true
-		end
-	end
+	if coldTurn(known, key) then coldAnswer(addr, key, id, ver) end
 	return true
 end
 
@@ -1933,7 +1953,7 @@ function Mod.reset()
 	S.bridges, S.leftAt, S.x = {}, {}, nil
 	S.msgAt, S.inSince, S.aside, S.lockSeen, S.asideName = {}, {}, {}, {}, nil
 	S.lastJoin, S.lastLive, S.liveSince, S.loadAt = -1e9, nil, -1e9, -1e9
-	S.sentAt, S.echoAt, S.lastChan, S.places = nil, -1e9, nil, {}
+	S.sentAt, S.echoAt, S.lastChan, S.places, Mod.silentAt = nil, -1e9, nil, {}, nil
 	S.cold, S.coldSending, S.coldSeen, S.coldRider, S.coldAnswers, S.coldLater = nil, false, {}, {}, {}, {}
 	S.sideAt = {}
 	S.openOn, S.otherDAt, S.skip, S.uiWas, S.takenAt, S.placeFrom = {}, {}, {}, false, nil, nil

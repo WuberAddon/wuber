@@ -15,7 +15,8 @@
 --   HELD_BACK (kinds not whispered to a name inside its "No player named" back-off)
 -- Uses: Net.Base, Net.Community
 -- Later: Drive.Queue (W.Drive.customers[key].guid, read at run time: the GUID of a whisper target), Net.Channels (mayTransmit,
---   throttled: the channel's own budget; loads before, named here because it is reached through W.Mod). A channel message
+--   throttled: the channel's own budget; loads before, named here because it is reached through W.Mod), Net.ChannelSpread (isName,
+--   maySend, throttled: the stops' budget). A channel message
 --   dropped before the game is asked (not in the channel, the budget) takes no turn of the outbox (A12 v2).
 -- Events: listens ENCOUNTER_START, ENCOUNTER_END, PLAYER_ENTERING_WORLD; from the first whisper check only (never at
 --   load): CAN_LOCAL_WHISPER_TARGET_RESPONSE, CHAT_MSG_SYSTEM; fires NETWORK
@@ -32,6 +33,10 @@ local Mod = W.Module("Net.Transport", { "Net.Base", "Net.Community" })
 local BaseMod = W.Mod("Net.Base")
 local CommunityMod = W.Mod("Net.Community")
 local ChanMod = W.modules["Net.Channels"] and W.Mod("Net.Channels") or {} -- (the name walk's own channel budget; loads after Net.Base; none after a /reload with the old file list)
+local function stopOf(name) -- (2.9.9: Net.ChannelSpread when name is one of its stops, else nil)
+	local sp = name and W.modules["Net.ChannelSpread"] and W.Mod("Net.ChannelSpread") or nil
+	return sp and sp.isName(name) and sp or nil
+end
 local CHANNEL_KINDS, KINDS, NETK, WHISPER_TOO, address = BaseMod.CHANNEL_KINDS, BaseMod.KINDS, BaseMod.NETK, BaseMod.WHISPER_TOO, BaseMod.address
 local call, fb, myKey, now = BaseMod.call, BaseMod.fb, BaseMod.myKey, BaseMod.now
 local CX, comm = CommunityMod.CX, CommunityMod.comm
@@ -169,8 +174,8 @@ end
 -- still seen over the channel) and books by the chat whisper alone; one message is still
 -- tried every 5 min in case it was something else. Said once in chat.
 NETK.CANT_SEND_PROBE = 300
-local function noteHardFail()
-	W.net.hardFails = (W.net.hardFails or 0) + 1
+local function noteHardFail(onStop) -- (2.9.9: on a stop it may be the name's fault, so those count half)
+	W.net.hardFails = (W.net.hardFails or 0) + (onStop and 0.5 or 1)
 	if W.net.cantSend or W.net.hardFails < 3 or W.net.sent > 0 then return end
 	W.net.cantSend = true
 	W.net.probeAt = now() + NETK.CANT_SEND_PROBE
@@ -373,7 +378,10 @@ local function transmit(item)
 			return true, W.CHANNEL_CYCLE_ON == true
 		end
 		-- (Net.Channels) over Wuber's own channel budget: dropped, never held in front of a whisper
-		if ChanMod.mayTransmit and not ChanMod.mayTransmit(item.kind, item.onName ~= nil, item.onName) then
+		-- (a stop has a budget of its own: Net.ChannelSpread maySend)
+		local stop = stopOf(item.onName)
+		if stop and not stop.maySend(item.onName)
+			or not stop and ChanMod.mayTransmit and not ChanMod.mayTransmit(item.kind, item.onName ~= nil, item.onName) then
 			dropped(item.kind)
 			return true, true
 		end
@@ -420,7 +428,9 @@ local function transmit(item)
 		if item.chan == "CHANNEL" then
 			W.net.chanThrottled = (W.net.chanThrottled or 0) + 1
 			item.done = nil -- (not sent: nothing to count as sent)
-			if W.CHANNEL_CYCLE_ON and ChanMod.throttled then ChanMod.throttled() end
+			local stop = stopOf(item.onName)
+			if stop then stop.throttled(item.onName) -- (the stops rest; the first names are not held back for it)
+			elseif W.CHANNEL_CYCLE_ON and ChanMod.throttled then ChanMod.throttled() end
 			dropped(item.kind)
 			return true
 		end
@@ -453,7 +463,9 @@ local function transmit(item)
 		W.net.failed = W.net.failed + 1
 		item.done = nil
 		-- not in the channel any more, or not in a group: not the account's fault
-		if not (res == 7 or res == 5) then noteHardFail() end
+		local stop = stopOf(item.onName)
+		if stop then stop.refused(item.onName) end -- (2.9.9: that stop is left)
+		if not (res == 7 or res == 5) then noteHardFail(stop ~= nil) end
 		-- "not in that channel" although the game's list still shows ours: Net.Base gives the channel up (with a back-off)
 		if item.chan == "CHANNEL" and res == NOT_IN_CHANNEL and BaseMod.channelSent then BaseMod.channelSent(false, item.onName or W.CHANNEL, item.onName ~= nil) end
 	end

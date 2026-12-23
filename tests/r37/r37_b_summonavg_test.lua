@@ -235,13 +235,13 @@ test("r37 b: a rider reads field 21; older beacons and bad values give nil; a la
 	eq(r.W.UI.Driver(key).avgSummon, 45, "and in the driver view")
 	beacon(w, "Dee Nobody", nil)
 	eq(r.W.drivers[key].avgSummon, nil, "a later beacon without field 21 clears it")
-	for _, bad in ipairs({ "0", "5", "9", "901", "abc", "35x", "", " 35", "3.5e1", "-40" }) do
+	for _, bad in ipairs({ "0", "5", "9", "10", "13", "19", "901", "abc", "35x", "", " 35", "3.5e1", "-40" }) do
 		beacon(w, "Dee Nobody", "45")
 		beacon(w, "Dee Nobody", bad)
 		eq(r.W.drivers[key].avgSummon, nil, "'" .. bad .. "' is not sent")
 	end
-	beacon(w, "Dee Nobody", "10")
-	eq(r.W.drivers[key].avgSummon, 10, "10 s is in range")
+	beacon(w, "Dee Nobody", "20")
+	eq(r.W.drivers[key].avgSummon, 20, "20 s is in range")
 	beacon(w, "Dee Nobody", "900")
 	eq(r.W.drivers[key].avgSummon, 900, "900 s is in range")
 	-- a 2.3.2 driver's 20 fields
@@ -328,7 +328,7 @@ local function doneRide(w, d, r, name)
 	r.W.UI.Toggle(true)
 	w:advance(2.5)
 	r:clickText("Accept invite")
-	w:advance(1)
+	w:advance(13) -- (the clickers come: a whole ride takes 20 s or more, 2.9.9)
 	d.W.Drive.Do("CAST", name) -- the cast start the engine's cast watch reports (the fake w:summon has none)
 	w:advance(1)
 	w:summon(d, name)
@@ -365,7 +365,7 @@ test("r37 b: two whole rides make the average; the rider hears it and the card u
 	eq(b.W.ride and b.W.ride.state, "done", "control: Bob's ride is done")
 	eq(#samples(d), 3, "Bob's ride too")
 	local avg = d.W.Drive.SummonAvg()
-	ok(avg, "three rides: an average")
+	ok(avg and avg >= 20, "three rides: an average")
 	w:advance(70) -- the next beacons
 	local heard = g.W.drivers["anita lift"]
 	eq(heard and heard.avgSummon, avg, "Wuber hears the average")
