@@ -1356,13 +1356,13 @@ local function aboutLines(d)
 	local lines = {}
 	local n = ridesWith(d)
 	lines[1] = n == 0 and W.Lf("Your first ride with %s", d.short) or W.Lf("%s ride with %s", ordinal(n + 1), d.short)
-	local prices = {}
+	local prices, there = {}, {}
 	for _, o in ipairs(UI.Drivers()) do
-		local p = N(o.price)
-		if p and o.dest and (o.dest == d.dest or (type(W.SamePlace) == "function" and call(W.SamePlace, o.dest, d.dest) == true)) then
-			prices[#prices + 1] = p
+		if N(o.price) and o.dest and (o.dest == d.dest or (type(W.SamePlace) == "function" and call(W.SamePlace, o.dest, d.dest) == true)) then
+			there[#there + 1] = o
 		end
 	end
+	for _, o in ipairs(W.OwnWordRows(there)) do prices[#prices + 1] = N(o.price) end
 	local price = N(d.price)
 	if price and #prices >= 3 then
 		table.sort(prices)

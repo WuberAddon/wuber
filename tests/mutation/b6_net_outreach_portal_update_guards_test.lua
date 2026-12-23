@@ -71,11 +71,14 @@ end)
 -- guards Wuber/Net/Update.lua:249 (cmp ==->~=: Why skips toast)
 -- guards Wuber/Net/Update.lua:250 (cmp ==->~=: Why skips ride)
 -- guards Wuber/Net/Update.lua:251 (cmp ==->~=: Why skips summoning)
+-- (2.9.6: a version is believed up to one above this copy's in its first number)
+local function NEXT(W) return (tonumber(W.VERSION:match("^%d+")) + 1) .. ".0.0" end
+
 test("mutation b6 net: Update.Why names each busy reason holding back the notice", function()
 	local w, c, W = setupClient({ spot = "Orgrimmar", class = "WARLOCK", faction = "Horde", version = "2.3.0" })
 	W.InitDB()
 	local Upd = W.Mod("Net.Update")
-	W.db.newer = { ver = "99.0.0", at = c.env.time() }
+	W.db.newer = { ver = NEXT(W), at = c.env.time() }
 
 	local origCombat, origToast, origRide, origBusy, origInc =
 		W.InCombat, W.UI.ToastShowing, W.RideActive, W.Drive.Busy, W.incoming
@@ -117,7 +120,7 @@ test("mutation b6 net: Update.tryNotice retries when Toast is suppressed and set
 	local w, c, W = setupClient({ spot = "Orgrimmar", class = "WARLOCK", faction = "Horde", version = "2.3.0" })
 	W.InitDB()
 	local Upd = W.Mod("Net.Update")
-	W.db.newer = { ver = "99.0.0", at = c.env.time() }
+	W.db.newer = { ver = NEXT(W), at = c.env.time() }
 
 	local origToast, origOpen, origCombat = W.UI.Toast, W.UI.OpenHelp, W.InCombat
 	W.InCombat = function() return false end

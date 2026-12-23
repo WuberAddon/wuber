@@ -4,7 +4,7 @@
 --   under section C's rules. Moved out of Net.RingRider whole (no behaviour change); its constants stay in RingRider's K.
 -- API: for Net.RingRider only: Mod.on, Mod.TT, Mod.min, Mod.old, Mod.candidates, Mod.active, Mod.step, Mod.heard, Mod.expire;
 --   for tests: Mod.pickHint
--- Internals: TT (the state of the turns), updated, turnActive, openCandidates, pollPool, pickNext, pickHint, askTurn,
+-- Internals: TT (the state of the turns), updated, turnActive, openCandidates, pollPool, pickNext, pickHint, askTurn, recheckSoon,
 --   askUnknown, askOldAgain, openBurst, failover, turnStep, applyTurnRow, turnHeard, turnAudit, expireTurn, shuffleRank
 -- Uses: Core.Base; at call time Net.RingRider (K, L, Mod.inner: its helpers), Net.Base (fb, NETK, now), Net.RingList (the
 --   codec, K.TURN_ON), Net.RingTrust (through RingRider's trust)
@@ -35,7 +35,7 @@ local function usable(...) return I().usable(...) end
 local function ask(...) return I().ask(...) end
 local function selfCheck(...) return I().selfCheck(...) end
 
-local turnOn, openCandidates, turnAudit, oldDriver, askUnknown, askOldAgain, turnMin, expireTurn, probeQ -- (defined below; some are used above their place)
+local turnOn, openCandidates, turnAudit, oldDriver, askUnknown, askOldAgain, turnMin, expireTurn, probeQ, recheckSoon -- (defined below; some are used above their place)
 ---------------------------------------------------------------------------
 -- Section C (2.6.5): ask in turn. All for one, and one for all: a rider with the window open asks ONE open driver for her
 -- table every K.POLL seconds, a different one each time, and hears every open driver from it.
@@ -46,6 +46,7 @@ local TT = {
 	on = false,       -- the window was open at the last step
 	asked = {},       -- key -> { at, rec, told, tellers, why, done, got, alive, rows }: my table questions
 	last = nil, lastTold = false, -- who the last question went to, and whether she was a told row
+	lastRecheck = false, -- whether that question went to her because a table said otherwise of her
 	nextAt = 0,       -- the next turn
 	openAt = nil, thirdAt = nil, rest = nil, -- the opening: when, when the third may go, who is left to be the third
 	gotAt = nil,      -- when the last table came
@@ -61,7 +62,8 @@ local TT = {
 	miss = {},        -- key -> { prev, last }: when her last two turn questions left (both unanswered: a saved name rests)
 	named = {},       -- key -> when a table last named her open (an older driver it names is asked herself less often)
 	shuf = {},        -- key -> her per-client place in "the rest" of the opening (spec A2 v2; a hash, kept for the session)
-	recheck = {},     -- key -> when a table said otherwise of a driver I hold first-hand (she is asked herself at the next turn)
+	recheck = {},     -- key -> when a table said otherwise of a driver I hold first-hand (she is asked herself: recheckSoon, or a turn)
+	rechecks = {},    -- when the plain questions about it left (the last K.POLL s)
 	waiting = {},     -- key -> { from, at }: a row one teller's K.TOLD_PER_TELLER refused, taken when another teller gives it too
 	waitN = 0,        -- rows set waiting so far; confirms = times the next turn was brought forward for them
 	confirms = {},
@@ -198,12 +200,13 @@ end
 -- Second value: when the turn may ask again, when the only one left is the driver asked last under K.SAME_GAP s ago.
 local function pickNext(t, except)
 	for key, at in pairs(TT.recheck) do
-		-- (a table said otherwise of her: her own word is asked for, once, at the next turn; never the driver just asked)
-		if key ~= except then
+		-- (a table said otherwise of her: her own word is asked for, once, at the next turn; never the driver just asked, and
+		-- not two turns in a row while told rows wait for their question)
+		if key ~= except and not (TT.lastRecheck and next(L.told) ~= nil) then
 			TT.recheck[key] = nil
 			local d = W.drivers[key]
-			if t - at < K.ROW_LIFE and d and not d.told and d.state ~= "paused" and updated(key, d) and usable(key, t) then
-				return { key = key, name = d.name, addr = d.addr or d.name }
+			if t - at < K.ROW_LIFE and d and not d.told and (d.heard or 0) <= at and d.state ~= "paused" and updated(key, d) and usable(key, t) then
+				return { key = key, name = d.name, addr = d.addr or d.name, recheck = true }
 			end
 		end
 	end
@@ -316,7 +319,7 @@ local function askTurn(e, t, why)
 	end
 	TT.asked[e.key] = { at = t, rec = rec, told = isTold, tellers = tellers, why = why, probe = d == nil or nil }
 	TT.miss[e.key] = { prev = TT.miss[e.key] and TT.miss[e.key].last or nil, last = t }
-	TT.last, TT.lastTold = e.key, isTold
+	TT.last, TT.lastTold, TT.lastRecheck = e.key, isTold, e.recheck == true
 	TT.st.asked = TT.st.asked + 1
 	TT.st[why] = (TT.st[why] or 0) + 1
 	if isTold then TT.st.toldAsked = TT.st.toldAsked + 1 end
@@ -529,6 +532,7 @@ local function turnStep(t)
 		if t - w.at > K.TURN_KEEP then TT.waiting[k] = nil end
 	end
 	TT.noneListed = next(W.drivers) == nil
+	if next(TT.recheck) ~= nil then recheckSoon(t) end
 	turnAudit(t)
 end
 
@@ -584,19 +588,13 @@ local function applyTurnRow(row, from, place, t, me, askedAt)
 		return
 	end
 	if d and not d.told then
-		-- she has spoken herself: another driver's word of her state or price is taken only when it is surely newer than hers.
-		-- A row's age counts back from when the table was built, and it may then wait in a queue: the one safe time is my
-		-- question's (the table was built after it), so a late table never undoes her newer D. Anything less sure only gets her asked herself sooner (TT.recheck: the next turn). Her clock is not moved (only she
-		-- keeps herself listed), and never "paused" (a table cannot hide her)
+		-- she has spoken herself: her own word counts before another driver's (2.9.6), however new theirs is. A table that says
+		-- otherwise only gets her asked herself (TT.recheck: at once by recheckSoon, else at a turn); her answer brings the
+		-- change. Her clock is not moved (only she keeps herself listed), and "paused" asks nothing (a table cannot hide her)
 		local st = I().STATE[row.state]
 		if row.mark == 1 and st and st ~= "paused" and (d.state ~= st or d.price ~= row.price) then
-			if askedAt and askedAt - row.age - K.TELL_LAG > (d.heard or 0) then
-				d.state, d.price = st, row.price
-				L.changed = true
-			else
-				TT.recheck[key] = t
-				TT.st.conflicts = (TT.st.conflicts or 0) + 1
-			end
+			TT.recheck[key] = t
+			TT.st.conflicts = (TT.st.conflicts or 0) + 1
 		end
 		return
 	end
@@ -674,6 +672,25 @@ local function confirmSoon(t)
 	TT.st.confirmTurns = (TT.st.confirmTurns or 0) + 1
 end
 
+-- (2.9.6) Drivers a table said otherwise of are asked themselves now, by a plain question (their D is the answer): never one asked
+-- in the last K.OPEN_SKIP s, at most K.RECHECK_MAX in K.POLL s. The others, and one who does not answer, wait for a turn (pickNext).
+function recheckSoon(t)
+	local keep, fb = {}, base().fb
+	for _, at in ipairs(TT.rechecks) do
+		if t - at < K.POLL then keep[#keep + 1] = at end
+	end
+	TT.rechecks = keep
+	for key, at in pairs(TT.recheck) do
+		if #keep >= K.RECHECK_MAX then return end
+		local d, q = W.drivers[key], fb.qAt[key]
+		if not d or d.told or (d.heard or 0) > at or t - at >= K.ROW_LIFE then
+			TT.recheck[key] = nil -- (gone, or she has spoken since)
+		elseif usable(key, t) and not (q and t - q < K.OPEN_SKIP) and probeQ({ key = key, addr = d.addr or d.name }, t, {}) then
+			keep[#keep + 1] = t
+		end
+	end
+end
+
 -- A table (an M, Z or I of kind f or c) from a driver I asked in turn.
 local function turnHeard(key, m)
 	local t, a = now(), TT.asked[key]
@@ -725,6 +742,7 @@ local function turnHeard(key, m)
 		end
 	end
 	if TT.waitN > waitN then confirmSoon(t) end
+	if next(TT.recheck) ~= nil then recheckSoon(t) end
 	if K.SELF_AUDIT and a.rows > 0 and not L.selfAudited[key] then TT.audits[key] = true end
 	if L.changed then
 		L.changed = false

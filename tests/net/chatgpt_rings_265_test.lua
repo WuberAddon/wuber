@@ -1,7 +1,7 @@
 -- ChatGPT's review of the 2.6.5 network (13 Dec 2026), the items proven here with a test that failed on the code it read:
 --   4   a table never undoes a newer direct word: her own row in a table that waited behind her D, or another driver's row of
---       her, leaves the price and state her D gave; a table that says otherwise gets her asked herself at the next turn
---       (unless its news is more than K.TELL_LAG newer than her D: then it is taken).
+--       her, leaves the price and state her D gave; a table that says otherwise gets her asked herself, 45 s after her last question
+--       (2.9.6: however new its news is: only her own word changes what I show of her).
 --   6   a table's header names a place (a voice for the channel walk) only once the table is taken as an answer to my question:
 --       a late or unasked one names nothing.
 --   9   a saved name of unknown version gets a plain question first (a 2.6.4 driver would read a table question as a list
@@ -145,36 +145,50 @@ test("chatgpt 4: another driver's row of her never changes the price her own D g
 	end
 end)
 
-test("chatgpt 4: another driver's newer row of her, long after her own D, updates what I show", function()
-	local w = T.newWorld({ seed = 56 })
-	local r = tRider(w, { "Bob Teller" })
-	w:addBot("Bob Teller", { spot = SPOT })
-	w:addBot("Ann Pricer", { spot = SPOT })
-	T.settle(w)
-	local ver = r.W.VERSION
-	dFrom(w, r, "Ann Pricer", ver, 8000)
-	w:advance((r.W.Mod("Net.RingRider").K.TELL_LAG or 5) + 5)
-	r.W.UI.Toggle(true)
-	local seen, told = 0, false
-	for _ = 1, 30 do
-		w:advance(1)
-		local qs = qsFrom(w, TESTCHAR)
-		for i = seen + 1, #qs do
-			if qs[i].to == "Bob Teller" then
-				dFrom(w, r, "Bob Teller", ver, 6000)
-				if qs[i].ask == "l" and not told then
-					zFrom(w, r, "Bob Teller", { row("Bob Teller", "o", 6000, 0, 1), row("Ann Pricer", "o", 5000, 0, 1) })
-					told = true
+-- (2.9.6) turned round: before, news surely newer than her D was taken from another driver's table. Now it only gets her asked
+-- herself: the true change (her price is 5000 now, her own beacon about it was lost) comes with her own answer, at the latest
+-- when 45 s have passed since the last question to her (here the window's opening asked her).
+test("chatgpt 4: another driver's newer row of her, long after her own D, changes nothing; her own answer brings the change within a turn", function()
+	for _, seed in ipairs({ 56, 57, 58 }) do
+		local w = T.newWorld({ seed = seed })
+		local r = tRider(w, { "Bob Teller" })
+		w:addBot("Bob Teller", { spot = SPOT })
+		w:addBot("Ann Pricer", { spot = SPOT })
+		T.settle(w)
+		local ver = r.W.VERSION
+		dFrom(w, r, "Ann Pricer", ver, 8000)
+		w:advance(10)
+		r.W.UI.Toggle(true)
+		local seen, toldAt, before, newAt = 0, nil, nil, nil
+		for _ = 1, 100 do
+			w:advance(1)
+			local qs = qsFrom(w, TESTCHAR)
+			local d = listed(r, "Ann Pricer")
+			if toldAt and not newAt then
+				if d and d.price == 5000 then newAt = now(r) else before = d and d.price end
+			end
+			for i = seen + 1, #qs do
+				if qs[i].to == "Bob Teller" then
+					dFrom(w, r, "Bob Teller", ver, 6000)
+					if qs[i].ask == "l" and not toldAt then
+						zFrom(w, r, "Bob Teller", { row("Bob Teller", "o", 6000, 0, 1), row("Ann Pricer", "o", 5000, 0, 1) })
+						w:advance(0.5)
+						toldAt = now(r)
+						eq(listed(r, "Ann Pricer").price, 8000, "his table came: her own word stands")
+					end
+				elseif qs[i].to == "Ann Pricer" and toldAt then
+					eq(before or 8000, 8000, "until she speaks")
+					dFrom(w, r, "Ann Pricer", ver, 5000)
 				end
 			end
+			seen = #qs
 		end
-		seen = #qs
+		ok(toldAt, "Bob's table came")
+		local d = listed(r, "Ann Pricer")
+		ok(d ~= nil and not d.told, "Ann listed first-hand")
+		ok(newAt ~= nil and newAt - toldAt <= 60, "seed " .. seed .. ": her own answer brought 5000 within a turn: " .. tostring(newAt and newAt - toldAt) .. " s")
+		T.clean(w)
 	end
-	local d = listed(r, "Ann Pricer")
-	ok(told, "Bob's table came")
-	ok(d ~= nil and not d.told, "Ann listed first-hand")
-	eq(d and d.price, 5000, "the newer word of her is taken")
-	T.clean(w)
 end)
 
 ---------------------------------------------------------------------------

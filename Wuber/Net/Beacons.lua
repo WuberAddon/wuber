@@ -3,6 +3,7 @@
 --   W.Prominence, W.Ping) and the driver side (provider/engine, W.SendBeacon, the
 --   whisper push to riders, Q answers, W.SetDriving).
 -- API: W.hiddenDrivers, W.ExpireDrivers, W.HiddenByMe, W.IsHidden, W.HeardDriver, W.DriversChanged, W.DriversSorted,
+--   W.OwnWordFirst, W.LowerFare, W.OwnWordRows, W.RowStanding (2.9.6: a driver's own word counts before others'),
 --   W.Prominence, CX.ping, W.Ping, W.provider, W.engine, W.DriverImpl, W.SetEngine,
 --   W.SetLocalDriver, W.Provider, W.DriverBeacon, W.BeaconFor, W.PriceOk, W.RealmHere,
 --   W.CleanRealm, CX.isolated, CX.beacon, CX.found, W.SendBeacon, W.RiderBooked,
@@ -200,6 +201,26 @@ local function unlist(key)
 	end
 end
 
+-- (2.9.6) WUBER HOUR marks last as long as the hour: while a row wears one, a look every 10 s; past the hour they all go
+-- (a driver who says so themselves is sooner).
+local hourWatched = false
+local function hourLook()
+	if W.WuberHourHeard() then W.After(10, hourLook) return end
+	hourWatched = false
+	local any = false
+	for _, rows in ipairs({ W.drivers, W.hiddenDrivers }) do
+		for _, d in pairs(rows) do
+			if d.wuberHour then d.wuberHour, any = nil, true end
+		end
+	end
+	if any then W.DriversChanged() end
+end
+local function watchHour()
+	if hourWatched then return end
+	hourWatched = true
+	W.After(10, hourLook)
+end
+
 local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	fb.unconfirmed[key] = nil -- the driver himself: confirmed (or filtered out below)
 	if (via == "CHANNEL" or via == nil) and fb.rejected[key] and now() - fb.rejected[key] < (NETK.REACH_PING_GAP or 1800) then
@@ -216,7 +237,7 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	local raw29 = W.Str(f[29])
 	local wireRuleset = raw29 and (CODE_TO_RULESET[raw29] or W.RulesetOf(raw29)) or nil
 	local theirs = wireRuleset or W.RulesetOf(W.CleanRealm(f[15]))
-	local ours = theirs and W.Ruleset()
+	local ours = theirs and W.RulesetKnown() -- (2.9.6: never a guess: a driver is left out only on what I know)
 	if ours and ours ~= "" and theirs ~= ours then
 		fb.rejected[key] = now()
 		W.hiddenDrivers[key] = nil
@@ -286,8 +307,12 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	-- double or anything that doesn't is never passed on)
 	d.unlisted = f[16] == "0" or nil -- opted out of the starter list (Settings)
 	-- 2.1: the Warlock who summons for a runner of another class ("Summoned by Bea")
-	local summoner = f[17] and W.CleanName(f[17])
+	-- (2.9.6: only what W.SaidName takes for a player's name is shown)
+	local saidName = W.SaidName
+	local summoner = f[17] and type(saidName) == "function" and saidName(f[17]) or nil
 	d.summoner = (summoner and summoner ~= "" and W.Key(summoner)) and summoner or nil
+	-- (2.9.6: a founder or a VIG is named by themselves alone, never in somebody else's beacon)
+	if d.summoner and W.Key(d.summoner) ~= key and (W.IsCreator(W.Key(d.summoner)) or W.IsVig(W.Key(d.summoner))) then d.summoner = nil end
 	-- 2.3.0: field 18 "level:seconds" (PvP near the summon spot: 1 enemy players seen, 2 a
 	-- fight); absent or garbled: 0
 	local lvl, secs = (f[18] or ""):match("^(%d):(%d+)$")
@@ -331,7 +356,9 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	-- 2.8.2: field 31 "1" = this driver's guild rides on the house (absent, an older driver or off: nil)
 	d.guildHouse = f[31] == "1" or nil
 	-- 2.9.1: field 33 "1" = WUBER HOUR active (absent, an older driver or off: nil; never gated on W.VERSION)
-	d.wuberHour = f[33] == "1" or nil
+	-- (2.9.6: it counts in that hour by the realm's clock and at its price; the marks go when the hour is over)
+	d.wuberHour = f[33] == "1" and d.price <= W.WUBER_HOUR_PRICE and W.WuberHourHeard() or nil
+	if d.wuberHour then watchHour() end
 	d.ruleset = theirs or W.RulesetKnown() -- (2.8.2: a guess is never saved beside a driver: the Helper sends these on)
 	if d.ver then
 		fb.direct[key] = { name = name, at = d.heard, ruleset = d.ruleset }
@@ -397,12 +424,51 @@ local function isVigKey(key)
 	return type(W.IsVig) == "function" and key ~= nil and W.IsVig(key) == true
 end
 
+-- (2.9.6) A driver's own word counts before others': a driver I know only from other drivers' tables (told) never stands
+-- above, and never names a price before, an open driver I heard myself. With told rows alone everything is as without this.
+-- Each takes the driver's table, or a screen's view of it (raw).
+local function isTold(d)
+	return (type(d.raw) == "table" and d.raw or d).told == true
+end
+
+-- Whether a goes before b for this alone: true, false, or nil (no difference: compare on).
+function W.OwnWordFirst(a, b)
+	local ta, tb = isTold(a), isTold(b)
+	if ta == tb then return nil end
+	return tb
+end
+
+-- Whether a's fare is the one to name, not b's (both open): her own word first, then the lower price. No b: yes.
+function W.LowerFare(a, b)
+	if not b then return true end
+	local own = W.OwnWordFirst(a, b)
+	if own ~= nil then return own end
+	return (W.Num(a.price) or 0) < (W.Num(b.price) or 0)
+end
+
+-- The rows that count for a price: those heard themselves, or the list as it is when it has none.
+function W.OwnWordRows(list)
+	local own = {}
+	for _, d in ipairs(list) do if not isTold(d) then own[#own + 1] = d end end
+	return #own > 0 and own or list
+end
+
+-- Where a row stands against one of the other kind in the lists that put open before busy before paused (two rows of one
+-- kind keep the list's own order): VIG, open, told VIG, told open, busy, told busy, paused, told paused.
+function W.RowStanding(d, vig)
+	local told = isTold(d)
+	if vig then return told and 3 or 1 end
+	if d.state == "open" then return told and 4 or 2 end
+	if d.state == "busy" then return told and 6 or 5 end
+	return told and 8 or 7
+end
+
 -- All known drivers, VIG first, then sorted by price, the founder first among equal prices, then by name
--- (the tables themselves: read only). Hidden drivers are never in the list.
+-- (the tables themselves: read only); drivers known only from others' tables last. Hidden drivers are never in the list.
 function W.DriversSorted()
 	local list, vig = {}, {} -- (the marks are looked up once, not at every comparison; only the marked are noted)
 	local anyHidden = maybeHidden() -- nobody hidden (the usual): no key needs looking up
-	local ours = type(W.Ruleset) == "function" and W.Ruleset() or nil
+	local ours = type(W.RulesetKnown) == "function" and W.RulesetKnown() or nil -- (never a guess)
 	if ours == "" then ours = nil end
 	for key, d in pairs(W.drivers) do
 		local drs = type(d) == "table" and d.ruleset or nil
@@ -412,6 +478,7 @@ function W.DriversSorted()
 		end
 	end
 	table.sort(list, function(a, b)
+		if (a.told == true) ~= (b.told == true) then return b.told == true end
 		local va, vb = vig[a], vig[b]
 		if va ~= vb then return va end
 		local woa, wob = (a.wuberHour == true and a.state == "open"), (b.wuberHour == true and b.state == "open")
@@ -431,19 +498,27 @@ end
 
 -- How strongly a driver's card and pin glow: glow 0..1, isCreator. Open drivers are ranked
 -- by price (the cheapest 0.7 down to 0.2 for the dearest; a lone open driver 0.7); busy and
--- paused drivers 0.15; the founder always 1.0, brighter than anyone.
+-- paused drivers 0.15; the founder always 1.0, brighter than anyone. (2.9.6) A driver known only from others' tables: 0.15
+-- while an open driver I heard myself is listed, and never counted against one.
 function W.Prominence(d)
 	if type(d) ~= "table" then return 0, false end
-	if d.creator or W.IsCreator(d.key) then return 1, true end
-	if d.state ~= "open" then return 0.15, false end
-	local n, cheaper = 0, 0
+	local founder = (d.creator or W.IsCreator(d.key)) and true or false
+	if founder and not d.told then return 1, true end
+	if d.state ~= "open" and not founder then return 0.15, false end
+	local n, cheaper, toldN, toldCheaper = 0, 0, 0, 0
 	local price = d.price or 0
 	local anyHidden = maybeHidden()
 	for key, o in pairs(W.drivers) do
 		if o.state == "open" and not (anyHidden and W.IsHidden(key)) then
-			n = n + 1
-			if (o.price or 0) < price then cheaper = cheaper + 1 end
+			local less = (o.price or 0) < price and 1 or 0
+			if o.told then toldN, toldCheaper = toldN + 1, toldCheaper + less
+			else n, cheaper = n + 1, cheaper + less end
 		end
+	end
+	if d.told then
+		if n > 0 then return 0.15, founder end
+		if founder then return 1, true end
+		n, cheaper = toldN, toldCheaper
 	end
 	if n <= 1 then return 0.7, false end
 	return clamp(0.2 + 0.5 * (1 - cheaper / (n - 1)), 0.2, 0.7), false

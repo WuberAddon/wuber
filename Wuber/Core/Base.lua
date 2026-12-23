@@ -7,7 +7,7 @@
 --   W.SCROLL_HOP_ON, W.FOUNDER_RULESET, W.RulesetOf, W.Ruleset, W.NamedRuleset, W.ServerId, W.SetRuleset, W.RulesetChosen, W.RulesetSource, W.RulesetKnown, W.OnFounderRuleset, W.SaveCharFacts, W.SEEDS, W.SEED_FOUNDERS, W.SeedList,
 --   W.IsSeed, W.PIONEERS, W.PIONEER_NO, W.PIONEER_PLACES, W.PIONEER_LEFT, W.PioneerKind, W.PioneerNo, W.IsPioneer, W.PioneerNames, W.Plain, W.Str, W.Num, W.DEFAULTS,
 --   W.CHAR_DEFAULTS, W.InitDB, W.Char, W.Advanced, W.SetAdvanced, W.XMAS_HAT_TEX, W.IsXmasDay, W.XmasPreview, W.SetXmasPreview, W.XmasHatOn,
---   W.BALLER_HOUR_TIP, W.WUBER_HOUR_PRICE, W.BallerTipFor, W.RealmClock, W.RealmDay, W.WuberHourWindow, W.CheckWuberHour
+--   W.BALLER_HOUR_TIP, W.WUBER_HOUR_PRICE, W.BallerTipFor, W.RealmClock, W.RealmDay, W.WuberHourWindow, W.WuberHourHeard, W.CheckWuberHour
 -- Internals: (none)
 -- Uses: (none)
 -- Later: (none)
@@ -869,6 +869,13 @@ function W.WuberHourWindow()
 	if mins >= 975 and mins < 980 then return "pre" end
 	if mins >= 980 and mins < 1040 then return "active" end
 	return nil
+end
+
+-- (2.9.6) Whether a driver's word that it is WUBER HOUR for them counts now: inside the hour by the realm's clock, and a minute
+-- at both ends (two clients may read the clock's minute a moment apart). No sane clock yet: no.
+function W.WuberHourHeard()
+	local mins = W.RealmClock()
+	return mins ~= nil and mins >= 979 and mins < 1041
 end
 
 -- 2.9.1: the window as last seen. W.CheckWuberHour() (Net.Inbox's once-a-second tick) fires

@@ -292,7 +292,8 @@ function M.PlaceUnderCursor(wide)
 	return PlaceAtCursor(wide, child, shown, Stitched())
 end
 
--- drivers to a place (open or busy, not paused, not hidden, not me): count, cheapest fare
+-- drivers to a place (open or busy, not paused, not hidden, not me): count, cheapest fare (of those heard first-hand, while
+-- there is one: W.LowerFare)
 local function DriversTo(place)
 	local n, cheapest, cheapestOpen = 0, nil, nil
 	for _, d in ipairs(Drivers()) do
@@ -300,12 +301,13 @@ local function DriversTo(place)
 			n = n + 1
 			local price = W.Num(d.price)
 			if price then
-				if not cheapest or price < cheapest then cheapest = price end
-				if d.state == "open" and (not cheapestOpen or price < cheapestOpen) then cheapestOpen = price end
+				if W.LowerFare(d, cheapest) then cheapest = d end
+				if d.state == "open" and W.LowerFare(d, cheapestOpen) then cheapestOpen = d end
 			end
 		end
 	end
-	return n, cheapestOpen or cheapest
+	local named = cheapestOpen or cheapest
+	return n, named and W.Num(named.price)
 end
 M.DriversTo = DriversTo
 
@@ -820,7 +822,8 @@ local function DungeonPlace(name)
 end
 
 -- The open driver standing nearest to a place, on the same continent (among equals the first in the list's own order:
--- the cheapest), or nil. Never me, never a hidden, busy or paused driver.
+-- the cheapest; one heard first-hand before one known only from others' tables), or nil. Never me, never a hidden, busy or
+-- paused driver.
 local function NearestDriver(place)
 	local cont, px, py = W.PlaceWorld(place)
 	if not cont then return nil end
@@ -835,7 +838,8 @@ local function NearestDriver(place)
 			end
 			if c == cont then
 				local dist = (x - px) ^ 2 + (y - py) ^ 2
-				if not bestD or dist < bestD then best, bestD = d, dist end
+				local own = best and W.OwnWordFirst(d, best)
+				if not best or own or (own == nil and dist < bestD) then best, bestD = d, dist end
 			end
 		end
 	end
