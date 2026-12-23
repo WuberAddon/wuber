@@ -1,16 +1,16 @@
 -- Module: Net.Vig
 -- Purpose: other players' VIG marks (2.9.6): a claim ("1" in a D's field 25 or a Q's field 3) counts only with the proof
 --   for that name; carries the proofs (kind VG), asks for a missing one, and says which driver is left out of my lists;
---   also (2.9.9) a driver whose own D does not fit the version it names, or names none.
+--   also (2.9.9) a driver whose own D does not fit the version it names, or names none, and one on a fixed list.
 -- API: W.VigHeard, W.VigProven, W.VigOther, W.VigHides, W.VigShow,
 --   NETK.{VIG_SINCE,VIG_ASKS,VIG_ASK_GAP,VIG_ANSWER,VIG_GRACE,VIG_CHECK_GAP,VIG_TEXTS,VIG_CHECKS,VIG_CHANNEL,VIG_REPLY,
 --   VIG_PER_MIN,VIG_MARKS,FIT_GAP,FIT_SAME,FIT_KEEP}
--- Internals: fit (every D that takes a row: Net.Beacons heardBeacon), unfit (tests), heard (a VG), asked (a whispered Q), tick (from Net.Inbox, every second), stamp, marks, reset (tests)
+-- Internals: fit (every D that takes a row: Net.Beacons heardBeacon), unfit, NOT_OFFERED (tests), heard (a VG), asked (a whispered Q), tick (from Net.Inbox, every second), stamp, marks, reset (tests)
 -- Uses: Net.Base, Net.Transport, Net.Beacons, Net.Discovery
 -- Later: Core.Proof (W.ProofCheck, PUBLIC, Sha256), Drive.Cast (DR.RitualBusy), Net.Raincheck (ForDriver)
 -- Events: listens (none); fires (none); sets Net.Beacons.sentD, Net.Beacons.anyMarked
 -- Standalone: no
--- Test: tests/net/vig_test.lua, tests/v299/version_fit_test.lua
+-- Test: tests/net/vig_test.lua, tests/v299/version_fit_test.lua, tests/v299/not_listed_test.lua
 -- From: new (2.9.6)
 --
 -- VG: format "2", a stamp, the proof in pieces of 60 letters. A proof is public once it is sent: it counts only for the player
@@ -218,14 +218,56 @@ local function misfits(f)
 	return f[34] == "1" and NO_PROOF[ver] == true and number(f[26])
 end
 
+-- The fixed list: characters left out in the same way, from their first own D on. An entry is
+--   ["<the first 32 hex digits of the SHA-256 of 'offer~<side>~<world>~<key>'>"] = "<where they play>"
+-- side is the D's own (field 10, "A" or "H"); key is W.Key(name); world is written as in Net.Counts, the ruleset ("EU-PvE") or
+-- a server's number, one entry for each: the number of the server the D names, else my own ruleset, else my own server's number.
+-- Where they play is what is known of it, as field 32 writes it: "B6939", realm type and server, or the type alone, "B".
+-- A name is there once on a server, but servers of one realm type share the channels, and the game names no server with a
+-- sender. So whatever the D says of where it is from has to fit: a server (field 32) the very same one, a realm type (field 29)
+-- the same, and a realm's name (field 15) fits none. Then it is another player of that name, and listed. A D that says nothing
+-- of it counts as theirs: another player of the same name, side and realm type who says nothing is left out with them.
+Mod.NOT_OFFERED = {
+	["84c0a208753efb8999c94faa7c264b39"] = "B6938",
+	["0fdeb791e3e9419bf9df3f8b8d7aa5a4"] = "B6938",
+	["c8f27eacb54b0a9f17cbb6b9b599e03d"] = "B6938",
+	["55dc21784cbe8493bae7f544dcb29e0e"] = "B",
+	["b0154f2dd3eddcd03945a46d09ef1097"] = "B",
+	["b7c62b7d28056cc4bc797dde3c2d8731"] = "B",
+}
+local hashes, nHashes = {}, 0 -- [form] = its hash (worked out once a session)
+
+local function onList(key, f)
+	local list = Mod.NOT_OFFERED
+	if next(list) == nil then return false end
+	local server, kind = f[32] or "", f[29] or ""
+	if (f[15] or "") ~= "" then return false end
+	local world = server:match("^%u(%d+)$")
+	if server == "" then world = W.RulesetSure() or W.ServerId() end
+	if not world then return false end
+	local form = "offer~" .. (f[10] or "") .. "~" .. world .. "~" .. key
+	if not hashes[form] then
+		if nHashes >= NETK.VIG_MARKS then hashes, nHashes = {}, 0 end
+		hashes[form] = part().Sha256(form):sub(1, 16):gsub(".", function(c) return ("%02x"):format(c:byte()) end)
+		nHashes = nHashes + 1
+	end
+	local where = list[hashes[form]]
+	if type(where) ~= "string" or not where:find("^%u%d*$") then return false end
+	return (server == "" or server == where) and (kind == "" or kind == where:sub(1, 1))
+end
+
 function Mod.fit(key, addr, f, viaComm)
 	local o = unfit[key]
 	unfit[key] = nil -- (whatever happens below: listed)
-	if not misfits(f) then return end
+	local fine, fixed = pcall(onList, key, f)
+	fixed = fine and fixed
+	if not fixed and not misfits(f) then return end
 	if viaComm or not addr:find("^[A-Za-z]+ [A-Za-z]+$") then unfit[key] = o return end -- (perhaps somebody else of that name: no word either way)
 	local n, t = number(f[26]) and W.Int(f[26]) or 0, now()
 	local text = n == 0 and table.concat(f, "~") or nil
-	if not o then
+	if fixed then
+		o, BeaconsMod.anyMarked = { n = n, text = text, first = t, out = true }, true
+	elseif not o then
 		o = { n = n, text = text, first = t }
 	else
 		local another = n > o.n
@@ -460,5 +502,5 @@ function Mod.unfit() return unfit end
 function Mod.reset()
 	marks, order, first, count, todo, spent, sane, wanted, world = {}, {}, 1, 0, {}, {}, nil, nil, nil
 	owe, gave, sentAt, chanAt, chanDue = {}, {}, {}, nil, nil
-	unfit = {}
+	unfit, hashes, nHashes = {}, {}, 0
 end
