@@ -308,7 +308,16 @@ screen({ id = "worldmap_sea", side = "rider", only = "unfolded",
 		return WM and type(WM.Show) == "function" and mod(W, "UI.Rider.SeaRoute")
 	end),
 	run = function(w)
-		return homeWith(w)
+		-- (the big button and the small console of the driver pictures before it step aside: they are no part of this one)
+		local Cast, DR, D = mod(w, "Drive.Cast"), w.Drive, w.Driver
+		local kept = Cast and type(Cast.btnDB) == "function" and Cast.btnDB()
+		if type(kept) == "table" then shotStub(kept, "shown", false) end
+		local ok = homeWith(w) -- (first: in the Drive tab's own place the button always shows)
+		if type(kept) == "table" and type(DR) == "table" and type(DR.Button) == "table" then
+			DR.Button.Refresh()
+			if type(D) == "table" and type(D.SyncMini) == "function" then D.SyncMini() end
+		end
+		return ok
 	end,
 	post = function(w)
 		local WM = mod(w, "UI.Rider.WorldMap")
