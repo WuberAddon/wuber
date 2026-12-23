@@ -991,10 +991,6 @@ local function heardStage(key, f)
 		end
 		r.crew = crew
 	end
-	-- (2.9.6) the invite that is up came from somebody only named now: it is the ride's after all (PARTY_INVITE_REQUEST)
-	if r.otherInvite and rideTeam(r, r.otherInvite) then
-		r.inviter, r.otherInvite = r.otherInvite, nil
-	end
 	if stage == "arrived" then
 		if not arrive(r) then fireRide(r) end
 		return
@@ -1167,14 +1163,6 @@ W.On("PARTY_INVITE_REQUEST", function(inviter)
 	end
 	if not r or (RANK[r.state] or 0) >= RANK.ingroup then return end
 	local fromDriver = key ~= nil and key == r.driverKey
-	-- (2.9.6) another driver on the list invites for a ride of their own, not for this one, unless the booked driver named
-	-- them. A crew mate may be named only a moment later: heardStage takes this invite then. The game's own box stays up
-	-- for the player, but Wuber neither says "invited" nor offers its Accept button for it.
-	if fromDriver or rideTeam(r, key) then r.otherInvite = nil
-	elseif key and W.HeardDriver(key) then
-		r.otherInvite, r.autoAccepted = key, false
-		return fireRide(r)
-	end
 	-- already invited (the driver's S "invited" came before the game's box, or a re-invite):
 	-- the driver's own invite still counts; anyone else's only if no inviter is known yet
 	if (RANK[r.state] or 0) >= RANK.invited and not fromDriver and r.inviter then return end

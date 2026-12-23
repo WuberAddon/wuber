@@ -126,7 +126,6 @@ Mod.fitHeader = fitHeader
 -- A group invite is waiting in the game's invite box (and Wuber didn't accept it for you).
 local function invitePending(rv)
 	if rv and rv.raw and W.Plain(rv.raw.autoAccepted) == true and inGroup() then return false end
-	if rv and rv.raw and rv.raw.otherInvite then return false end -- (Net.Rides) the box that is up is another driver's
 	if type(StaticPopup_FindVisible) ~= "function" then return true end
 	return call(StaticPopup_FindVisible, "PARTY_INVITE") ~= nil
 end
@@ -148,7 +147,7 @@ local function foundTexts(rv)
 		local sub = blank and W.Lf("%s is summoning you to %s", rv.summoner or who, dest) or W.Lf("Ready to teleport to %s", dest)
 		return W.L["The portal is up"], sub,
 			W.L["Accept the summon"], W.L["Click Accept summon below, or Accept on the game's summon window."]
-	elseif st == "accepted" or (st == "invited" and rv.raw and rv.raw.otherInvite) then
+	elseif st == "accepted" then
 		local eta = rv.etaAt and math.max(0, math.ceil(rv.etaAt - now())) or rv.eta
 		local invite = (eta and eta > 0) and W.Lf("A group invite is on its way in about %s s.", eta) or W.L["A group invite is on its way shortly."]
 		return W.Lf("%s accepted", who), invite,
@@ -1402,7 +1401,7 @@ local function buildFound(body)
 			spin = true
 		else
 			local waiting = {
-				accepted = W.L["Waiting for the invite"], invited = W.L["Waiting for the invite"], ingroup = W.L["Waiting for the portal"],
+				accepted = W.L["Waiting for the invite"], ingroup = W.L["Waiting for the portal"],
 				summoning = W.L["Summon on its way"], arrived = W.Lf("Waiting for %s to trade", payTo),
 				paying = W.Lf("Waiting for %s to trade", payTo), -- (round 13, I18: was cut at "open tra...")
 			}

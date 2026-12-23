@@ -1,5 +1,5 @@
 -- 2.9.6: whom Wuber asks first. A driver who does not answer or refuses goes behind the others for a while; "best" goes by
--- the price; at one price every rider has their own steady order; an invite counts for the driver who was booked.
+-- the price; at one price every rider has their own steady order.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local R = dofile(T.dir .. "/lib/rings.lua")(T)
@@ -351,75 +351,6 @@ test("fair order: the row's title is never the name of another driver on the lis
 	eq(r.W.drivers[r.W.Key("Other Bb")].service, "Other Bb", "their own name instead")
 	say(w, r, "Other Bb", { price = 5000, f = { [6] = "Bone Taxi" } })
 	eq(r.W.drivers[r.W.Key("Other Bb")].service, "Bone Taxi", "any other title stands")
-	T.clean(w)
-end)
-
----------------------------------------------------------------------------
--- Whose invite it is
----------------------------------------------------------------------------
-
-local function accepted(seed, o)
-	local w, r = rider(seed)
-	say(w, r, "Booked Aa", o or { price = 6000 })
-	say(w, r, "Warlock Bb", { price = 5000 })
-	local d = r.W.drivers[r.W.Key("Booked Aa")]
-	if o and o.summoner then d.summoner = o.summoner end -- (field 17 as W.SaidName passes it)
-	r.W.RequestRide(r.W.Key("Booked Aa"))
-	w:advance(1)
-	answer(w, r, "A", "6000", "Booked Aa", "Booked Aa")
-	eq(r.W.ride.state, "accepted", "setup: accepted")
-	return w, r
-end
-
-test("fair order: another listed driver's invite is not the booked driver's", function()
-	local w, r = accepted(19)
-	r:fire("PARTY_INVITE_REQUEST", "Warlock Bb")
-	eq(r.W.ride.state, "accepted", "the ride still waits for the booked driver")
-	eq(r.W.ride.inviter, nil, "nobody invited for it")
-	answer(w, r, "S", "invited")
-	eq(r.W.ride.state, "invited", "setup: the booked driver says the invite is out")
-	eq(r.W.Mod("UI.Rider.Ride").invitePending({ raw = r.W.ride }), false, "no Accept button for the box that is up")
-	r:fire("PARTY_INVITE_REQUEST", "Booked Aa")
-	eq(r.W.ride.inviter, r.W.Key("Booked Aa"), "the driver's own invite counts")
-	eq(r.W.ride.otherInvite, nil, "and the other one is forgotten")
-	T.clean(w)
-end)
-
-test("fair order: a runner's Warlock and a crew mate with a beacon of their own still invite for the ride", function()
-	-- named in the runner's beacon
-	local w, r = accepted(20, { price = 6000, summoner = "Warlock Bb" })
-	r:fire("PARTY_INVITE_REQUEST", "Warlock Bb")
-	eq(r.W.ride.state, "invited", "the runner's Warlock, named before")
-	eq(r.W.ride.inviter, r.W.Key("Warlock Bb"), "is the inviter")
-	T.clean(w)
-	-- named only by the step that follows the invite: as the payee, or in the crew
-	for i, names in ipairs({ { "Warlock Bb" }, { "", "Someone Cc", "Warlock Bb" } }) do
-		w, r = accepted(20 + i)
-		r:fire("PARTY_INVITE_REQUEST", "Warlock Bb")
-		eq(r.W.ride.state, "accepted", "case " .. i .. ": not named yet")
-		answer(w, r, "S", "invited", names[1], names[2], names[3])
-		eq(r.W.ride.state, "invited", "case " .. i .. ": named: invited")
-		eq(r.W.ride.inviter, r.W.Key("Warlock Bb"), "case " .. i .. ": by the crew mate")
-		eq(r.W.Mod("UI.Rider.Ride").invitePending({ raw = r.W.ride }), r.W.Mod("UI.Rider.Ride").invitePending({ raw = {} }), "case " .. i .. ": the Accept button is there again")
-		T.clean(w)
-	end
-	-- no beacon of their own: as before
-	w, r = accepted(23)
-	r:fire("PARTY_INVITE_REQUEST", "Clicker Dd")
-	eq(r.W.ride.state, "invited", "a mate who is no driver")
-	T.clean(w)
-end)
-
-test("fair order: a crew mate never named: the game's box is the way in, and the ride goes on in the group", function()
-	local w, r = accepted(24)
-	r:fire("PARTY_INVITE_REQUEST", "Warlock Bb")
-	eq(r.W.ride.state, "accepted", "setup: not taken as the ride's")
-	r.env.IsInGroup = function() return true end
-	local real = r.W.InGroupWith
-	r.W.InGroupWith = function(k) return k == r.W.Key("Booked Aa") or k == r.W.Key("Warlock Bb") or real(k) end
-	r:fire("GROUP_ROSTER_UPDATE")
-	w:advance(1)
-	eq(r.W.ride.state, "ingroup", "joined by hand: the booked driver is in the group")
 	T.clean(w)
 end)
 
