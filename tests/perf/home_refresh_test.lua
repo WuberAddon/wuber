@@ -87,14 +87,22 @@ test("perf home: a steady refresh of 20 drivers, and one where only time has pas
 	local function total(m) local t = 0 for _, k in ipairs(P.KEYS) do t = t + (m.calls[k] or 0) end return t end
 	local steady = sess:measure(function() c.W.UI.RefreshNow() end, { settle = 0 })
 	local steady2 = sess:measure(function() c.W.UI.RefreshNow() end, { settle = 0 })
+	-- What a refresh leaves behind is the middle one of nine in a row. A table that outgrows its room in one or two of them is no garbage
+	-- of the page (in a hosted part, after other test files, the first two of these read 193.4 KB and the next seven 187.8 each)
+	local kbs = { steady2.kb }
+	for i = 2, 9 do kbs[i] = sess:measure(function() c.W.UI.RefreshNow() end, { settle = 0 }).kb end
+	local row = {}
+	for i, v in ipairs(kbs) do row[i] = ("%.1f"):format(v) end
+	table.sort(kbs)
+	local kb = kbs[5]
 	w:advance(61)
 	local aged = sess:measure(function() c.W.UI.RefreshNow() end, { settle = 0 })
 	sess:close()
-	print(("perf home: 20 drivers (5 paused), steady refresh: %d calls, %.1f KB; after 61 s only: %d calls, %.1f KB"):format(total(steady2), steady2.kb, total(aged), aged.kb))
+	print(("perf home: 20 drivers (5 paused), steady refresh: %d calls, %.1f KB; after 61 s only: %d calls, %.1f KB"):format(total(steady2), kb, total(aged), aged.kb))
 	-- 2.8.1: 238 calls, 190 KB (20 open drivers; a paused row also set a timer and an alpha every refresh)
 	ok(total(steady2) <= 140, "steady calls: " .. total(steady2))
 	ok(total(aged) <= 140, "aged calls: " .. total(aged))
-	ok(steady2.kb < 192, ("steady garbage: %.1f KB"):format(steady2.kb))
+	ok(kb < 192, ("steady garbage: %.1f KB (nine refreshes: %s)"):format(kb, table.concat(row, " ")))
 	eq(steady2.calls.alpha or 0, 0, "no alpha is written again")
 	eq(#w.errors, 0, "no Lua error")
 end)
