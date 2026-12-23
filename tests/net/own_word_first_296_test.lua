@@ -136,6 +136,57 @@ end)
 
 ---------------------------------------------------------------------------
 -- The order, the prices, the suggestions
+test("own word 296 state: a driver a table says otherwise of is asked at once, at most a few in 45 s, nobody twice in 45 s", function()
+	local w = T.newWorld({ seed = 14 })
+	local r = R.rider(w, ME, { rewrite = R.onLists, packed = true, turn = true })
+	r.W.Mod("Net.Rings").K.MIN_VER = r.W.VERSION
+	T.settle(w)
+	local K = r.W.Mod("Net.RingRider").K
+	local known = { "Ann Known", "Ben Known", "Cat Known", "Dan Known", "Eve Known", "Fay Known" }
+	for _, n in ipairs(known) do say(w, r, n, { chat = "CHANNEL", price = 6000 }) end
+	say(w, r, "Tia Teller", { price = 9000 })
+	w:advance(8)
+	r.W.UI.Toggle(true)
+	local seen, plain, last, toldAt, newAt = 0, {}, {}, nil, nil
+	for s = 1, 240 do
+		w:advance(1)
+		local changed = s >= 70 -- (from here on their price is 5000; the beacons that said so were lost)
+		if toldAt and not newAt then
+			for _, n in ipairs(known) do if row(r, n) and row(r, n).price == 5000 then newAt = s end end
+		end
+		local qs = T.msgs(w, "Q", ME, "WHISPER")
+		for i = seen + 1, #qs do
+			local to = qs[i].target
+			local _, _, f = r.W.Decode(qs[i].text)
+			local list = f and f[5] == "l"
+			if changed and not list and to:find("Known") then
+				plain[#plain + 1] = s
+				ok(not last[to] or s - last[to] >= K.OPEN_SKIP - 1, to .. " asked twice within 45 s: " .. s .. " after " .. tostring(last[to]))
+			end
+			last[to] = s
+			say(w, r, to, { price = to == "Tia Teller" and 9000 or changed and 5000 or 6000 })
+			if list then
+				local rows = {}
+				for _, n in ipairs(known) do
+					if n ~= to then rows[#rows + 1] = { name = n, state = "o", price = changed and 5000 or 6000, age = 0, mark = 1 } end
+				end
+				tableFrom(w, r, to, rows)
+				if changed then toldAt = toldAt or s end
+			end
+		end
+		seen = #qs
+	end
+	ok(toldAt, "a table told of the change")
+	ok(newAt and newAt - toldAt <= 10, "the first own answer: " .. tostring(newAt and newAt - toldAt) .. " s after it")
+	for i = 1, #plain do
+		local n = 0
+		for j = i, #plain do if plain[j] - plain[i] < K.POLL - 1 then n = n + 1 end end
+		ok(n <= K.RECHECK_MAX, n .. " questions within 45 s from " .. plain[i])
+	end
+	for _, n in ipairs(known) do eq(row(r, n) and row(r, n).price, 5000, n .. " at the end") end
+	T.clean(w)
+end)
+
 ---------------------------------------------------------------------------
 
 local function put(r, name, dest, price, o)
