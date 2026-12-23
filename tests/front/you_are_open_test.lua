@@ -25,7 +25,7 @@ local function setup(opts)
 			captain = "",
 			wizard = true,
 			crew = crew,
-			price = 5000,
+			price = 10000,
 			dest = SPOT,
 		},
 	}
@@ -57,7 +57,7 @@ test("you are open 1: open and listed shows green header with place and price, a
 	local hdr = v.openHeader
 	ok(hdr and hdr:IsShown(), "open header is shown on console")
 	ok(hasVisible(a, "YOU ARE OPEN"), "console shows YOU ARE OPEN")
-	ok(hasVisible(a, "YOU ARE OPEN in Undercity for 50s"), "console shows place and price")
+	ok(hasVisible(a, "YOU ARE OPEN in Undercity for 1g"), "console shows place and price")
 	ok(not hasVisible(a, "riders see you"), "no claim that riders see the driver: Wuber cannot know it")
 
 	local tr, tg, tb = hdr.title:GetTextColor()
@@ -84,7 +84,7 @@ test("you are open 1: open and listed shows green header with place and price, a
 	D.UpdateMini()
 	local m = W.UI.drive.mini
 	ok(m and m:IsShown() and m.openHeader and m.openHeader:IsShown(), "mini console shows open header")
-	eq(plain(m.openHeader.title:GetText()), "YOU ARE OPEN in Undercity for 50s", "mini header text")
+	eq(plain(m.openHeader.title:GetText()), "YOU ARE OPEN in Undercity for 1g", "mini header text")
 	eq(plain(m.openHeader.sub:GetText()), "1 rider asked for a ride in the last 10 minutes", "mini asking line text")
 
 	eq(#w.errors, 0, "no Lua errors")

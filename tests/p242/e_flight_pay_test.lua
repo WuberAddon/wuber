@@ -70,7 +70,7 @@ local function offer(avgs, flight)
 	w:advance(8)
 	local Mod = r.W.Mod("UI.InFlight")
 	local c = Mod.Card()
-	local shown = c and H.visible(c) and c.key or nil
+	local shown = c and H.visible(c) and Mod.Driver() or nil
 	T.clean(w)
 	return shown
 end

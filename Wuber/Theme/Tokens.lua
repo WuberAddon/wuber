@@ -586,25 +586,33 @@ local byte = string.byte
 
 -- MeasureText(text, size, weight): how wide the text is in Inter (UI units), a little generous.
 -- (the sum of a text's letter widths never changes: kept per weight, so a label redrawn every second with the same
--- words is not added up again letter by letter; forgotten whole at 600 texts, so a clock's texts cannot pile up)
-local sums, sumCount = {}, 0
+-- words is not added up again letter by letter. 600 texts at most, so a clock's texts cannot pile up: 300 new ones, and the 300
+-- before them, which go when the new ones are full. A text that is asked for again comes over to the new ones, so what is on the
+-- screen stays known: thrown away whole at 600, a page with more words than that was added up from nothing at every look.)
+local sums, before, sumCount = {}, {}, 0
+local function plainText(text) -- without the game's own codes: a colour takes no room, a picture as much as two W
+	if not text:find("|", 1, true) then return text end
+	return (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "WW"))
+end
 local function measureAt(text, px, weight)
 	text = tostring(text or "")
 	local tbl = INTER_W[weight or "medium"] or INTER_W.medium
 	local kept = sums[tbl]
 	local sum = kept and kept[text]
 	if sum then return sum * px / 1000 * 1.03 end
-	local raw = text
-	text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "WW")
-	sum = 0
-	local bw = BYTE_W[tbl] -- (localisation: a Chinese, Japanese or Korean character a full square, another non-ASCII one ACCENT_W)
-	for i = 1, #text do sum = sum + bw[byte(text, i)] end
-	if sumCount >= 600 then sums, sumCount, kept = {}, 0, nil end
+	sum = before[tbl] and before[tbl][text]
+	if not sum then
+		local plain = plainText(text)
+		local bw = BYTE_W[tbl] -- (localisation: a Chinese, Japanese or Korean character a full square, another non-ASCII one ACCENT_W)
+		sum = 0
+		for i = 1, #plain do sum = sum + bw[byte(plain, i)] end
+	end
+	if sumCount >= 300 then before, sums, sumCount, kept = sums, {}, 0, nil end
 	if not kept then
 		kept = {}
 		sums[tbl] = kept
 	end
-	kept[raw] = sum
+	kept[text] = sum
 	sumCount = sumCount + 1
 	return sum * px / 1000 * 1.03
 end
@@ -646,24 +654,51 @@ local function roomOf(fs)
 	return nil
 end
 
+-- (3.0.0, speed) wordSum[1..n]: the letter widths of each word of a text added up (as measureAt adds them); returns n and a space's
+-- width. A line's width is the sum of its words and the spaces between them, so no beginning of a line is made, measured or kept:
+-- those filled the table above to its 600 again and again. The list is used again at every call.
+local wordSum = {}
+local function splitWords(text, weight)
+	local bw = BYTE_W[INTER_W[weight or "medium"] or INTER_W.medium]
+	text = plainText(tostring(text or ""))
+	local n, inside = 0, false
+	for i = 1, #text do
+		local b = byte(text, i)
+		if b == 32 or b >= 9 and b <= 13 then
+			inside = false
+		else
+			if not inside then
+				n, inside = n + 1, true
+				wordSum[n] = 0
+			end
+			wordSum[n] = wordSum[n] + bw[b]
+		end
+	end
+	return n, bw[32]
+end
+
 -- how many lines the words take in room, drawn at exactly px (S12: the notch never adds a line)
 local function lineCount(text, px, weight, room)
-	local n, cur = 1, ""
-	for word in text:gmatch("%S+") do
-		local try = cur == "" and word or (cur .. " " .. word)
+	local count, space = splitWords(text, weight)
+	local n, cur = 1, nil
+	for i = 1, count do
+		local try = cur and cur + space + wordSum[i] or wordSum[i]
 		-- (measured as drawn, without MeasureText's 3% of room to spare: a near-full line stays one line)
-		if cur ~= "" and measureAt(try, px, weight) / 1.03 > room then n, cur = n + 1, word else cur = try end
+		if cur and try * px / 1000 * 1.03 / 1.03 > room then n, cur = n + 1, wordSum[i] else cur = try end
 	end
 	return n
 end
 
 -- whether the words fit on `lines` lines of `room`
 local function wraps(text, px, weight, room, lines)
-	local n, cur = 1, ""
-	for word in text:gmatch("%S+") do
-		if T.MeasureText(word, px, weight) > room then return false end
-		local try = cur == "" and word or (cur .. " " .. word)
-		if T.MeasureText(try, px, weight) <= room then
+	local count, space = splitWords(text, weight)
+	local at = drawn(fontSize(px))
+	local n, cur = 1, nil
+	for i = 1, count do
+		local word = wordSum[i]
+		if word * at / 1000 * 1.03 > room then return false end
+		local try = cur and cur + space + word or word
+		if try * at / 1000 * 1.03 <= room then
 			cur = try
 		else
 			n, cur = n + 1, word
@@ -728,7 +763,15 @@ function Box.probe(fs, text, px, weight, at)
 		path, size = T.FONT, math.floor(drawn(px) * 1.12 + 0.5)
 		if T.poppins ~= false then path, size = T.FONTS[weight or "medium"] or T.FONTS.medium, drawn(px) end
 	end
-	pcall(method, p, "SetFont", path, size, flags or "")
+	-- (speed) a row that breaks its words into lines asks for one longer piece after another: the font is set once for them, and
+	-- again in the next frame (it may have arrived since)
+	local t = GetTime()
+	flags = flags or ""
+	if t ~= Box.fontAt or path ~= Box.path or size ~= Box.px or flags ~= Box.flags then
+		local ok, res = pcall(method, p, "SetFont", path, size, flags)
+		Box.fontAt = ok and res ~= MISSING and res ~= false and t or nil
+		Box.path, Box.px, Box.flags = path, size, flags
+	end
 	pcall(method, p, "SetText", text)
 	local got = tonumber(Try(p, "GetStringWidth")) or 0
 	pcall(method, p, "SetText", "")

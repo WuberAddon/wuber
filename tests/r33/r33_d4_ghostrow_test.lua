@@ -3,7 +3,7 @@ local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 
 local ANA, BEA, CAL, TESTCHAR = "Ana Smith", "Bea Jones", "Cal Brown", "Wuber TestCharacter"
 local SPOT = "Undercity"
-local FARE = 5000
+local FARE = 10000
 
 local function key(name) return (name:lower():gsub("[%s%-]+", " ")) end
 
@@ -91,7 +91,7 @@ test("r33 d4 AUD-106: a refused app request drops the ghost invited row the chat
 	local s = scene()
 	local w, DR = s.w, s.DR
 	s.r.W.db.autoAccept = false
-	local c = DR.Request(TESTCHAR, "whisper", "WTB summon to " .. SPOT .. " for 50s")
+	local c = DR.Request(TESTCHAR, "whisper", "WTB summon to " .. SPOT .. " for 1g")
 	ok(c, "control: Ana took the chat line")
 	eq(c.state, "invited", "control: with room in the group Ana invites at once")
 	-- the app's request follows, for another place: Ana's engine refuses it

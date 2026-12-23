@@ -933,7 +933,7 @@ end
 function UI.OpenSettings(where)
 	local ui = UI.state
 	local winMod = W.Mod and W.Mod("UI.Window"); if ui and not ui.winBuilt and winMod and type(winMod.buildWindow) == "function" then winMod.buildWindow() end
-	if not (ui and ui.win) then return false end
+	if not (ui and ui.winBuilt) then return false end
 	if making then build(ui.win) end
 	-- built while the game gave no player name ("?"), and the name is known now: build again so the
 	-- founder crown tile and the Pioneer switch are there (the old page stays hidden, unused)
@@ -1305,7 +1305,7 @@ function UI.OpenHelp(from, where)
 	if not W.modules["UI.Settings.Pages"] then return false end
 	local ui = UI.state
 	local winMod = W.Mod and W.Mod("UI.Window"); if ui and not ui.winBuilt and winMod and type(winMod.buildWindow) == "function" then winMod.buildWindow() end
-	if not (ui and ui.win) then return false end
+	if not (ui and ui.winBuilt) then return false end
 	if not help.panel then buildHelp(ui.win) end
 	if help.urlBox then help.urlBox:Sync() end
 	help.from = from

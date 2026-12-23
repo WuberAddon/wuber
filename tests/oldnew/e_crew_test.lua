@@ -42,12 +42,12 @@ X.same("a crew ride with clickers: a summon that never came (FAIL), cast again, 
 	P.takeSummon(w, r1)
 	P.portal(w, crew[3], crew[4])
 	P.takeSummon(w, r2)
-	P.pay(w, cap, r1, 5000)
-	P.pay(w, second, r2, 5000)
+	P.pay(w, cap, r1, 10000)
+	P.pay(w, second, r2, 10000)
 	P.stars(w, r1, 5)
 	P.stars(w, r2, 5)
 	for _, c in ipairs(crew) do ok(P.rowState(c, P.RIDER2) == nil or P.rowState(c, P.RIDER2) == "paid" or P.rowState(c, P.RIDER2) == "done", c.player.name .. ": paid") end
-	eq(cap.player.money + second.player.money, 2010000, "both fares were paid, one to each Warlock")
+	eq(cap.player.money + second.player.money, 2020000, "both fares were paid, one to each Warlock")
 	P.idle(w, 20)
 end, "R 2, V, V:nosummon, S:failed, S:paid 2, WUBERT.FAIL, WUBERT.CAST 3, WUBERT.END 3, WUBERT.HELP, WUBERT.CFG, WUBERT.SVC, WUBERT.PAID 2")
 

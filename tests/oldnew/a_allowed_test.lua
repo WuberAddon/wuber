@@ -11,7 +11,7 @@ local function script(w)
 	P.open(w, d)
 	P.knows(w, r, P.DRIVER)
 	P.request(w, r, P.DRIVER)
-	P.finish(w, d, r, 5000, 5)
+	P.finish(w, d, r, 10000, 5)
 	w:advance(5)
 end
 

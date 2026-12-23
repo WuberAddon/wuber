@@ -28,7 +28,7 @@ local PINS = {
 	{
 		rank = 1,
 		api = ":SetPoint",
-		ledgerCalls = 2583,
+		ledgerCalls = 2376,
 		wuberFirst = "Wuber/Theme/Tokens.lua", wuberText = "p.TL:SetPoint(\"TOPLEFT\", to, \"TOPLEFT\", -out, out)",
 		harness = "tests/harness.lua",
 		harnessToken = "function Region:SetPoint(",
@@ -40,7 +40,7 @@ local PINS = {
 	{
 		rank = 2,
 		api = ":Hide",
-		ledgerCalls = 1318,
+		ledgerCalls = 1192,
 		wuberFirst = "Wuber/Theme/Tokens.lua", wuberText = "f:Hide()", wuberAfter = "local function probeWidth(weight)",
 		harness = "tests/harness.lua",
 		harnessToken = "function Region:Hide()",
@@ -51,20 +51,8 @@ local PINS = {
 	},
 	{
 		rank = 3,
-		api = ":ClearAllPoints",
-		ledgerCalls = 844,
-		wuberFirst = "Wuber/Theme/Anim.lua", wuberText = "frame:ClearAllPoints()",
-		harness = "tests/harness.lua",
-		harnessToken = "function Region:ClearAllPoints()",
-		blizzDoc = "Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:22",
-		blizzUI = "Blizzard_SharedXML/RegionUtil.lua:101",
-		fakeGap = "FAKE-GAPS ING-01 / A1: ClearAllPoints immediately invalidates the rect so GetLeft/GetCenter/GetRect/GetPoint return zero values (MayReturnNothing) while explicit SetSize width/height stay stored; protected frame in combat is blocked",
-		test = "fakepins2 b20 :ClearAllPoints [tests/harness.lua | Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:22]: immediate rect invalidation, zero-return edge getters, dependency release, and combat lockdown",
-	},
-	{
-		rank = 4,
 		api = ":SetText",
-		ledgerCalls = 819,
+		ledgerCalls = 815,
 		wuberFirst = "Wuber/Theme/Widgets.lua", wuberText = "b.label:SetText(text or \"\")",
 		harness = "tests/harness.lua",
 		harnessToken = "function FontString:SetText(",
@@ -74,9 +62,21 @@ local PINS = {
 		test = "fakepins2 b20 :SetText [tests/harness.lua | Blizzard_APIDocumentationGenerated/SimpleFontStringAPIDocumentation.lua:664]: FontString font requirement and empty-string return, Button lazy FontString, and EditBox OnTextChanged and SetMaxLetters gap",
 	},
 	{
+		rank = 4,
+		api = ":ClearAllPoints",
+		ledgerCalls = 746,
+		wuberFirst = "Wuber/Theme/Anim.lua", wuberText = "frame:ClearAllPoints()",
+		harness = "tests/harness.lua",
+		harnessToken = "function Region:ClearAllPoints()",
+		blizzDoc = "Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:22",
+		blizzUI = "Blizzard_SharedXML/RegionUtil.lua:101",
+		fakeGap = "FAKE-GAPS ING-01 / A1: ClearAllPoints immediately invalidates the rect so GetLeft/GetCenter/GetRect/GetPoint return zero values (MayReturnNothing) while explicit SetSize width/height stay stored; protected frame in combat is blocked",
+		test = "fakepins2 b20 :ClearAllPoints [tests/harness.lua | Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:22]: immediate rect invalidation, zero-return edge getters, dependency release, and combat lockdown",
+	},
+	{
 		rank = 5,
 		api = ":SetSize",
-		ledgerCalls = 620,
+		ledgerCalls = 583,
 		wuberFirst = "Wuber/Theme/Tokens.lua", wuberText = "t:SetSize(size or 16, size or 16)", wuberAfter = "-- A white glyph from Media (summon, ride, check, star, close, back, search, ...), tinted.",
 		harness = "tests/harness.lua",
 		harnessToken = "function Region:SetSize(",
@@ -88,7 +88,7 @@ local PINS = {
 	{
 		rank = 6,
 		api = ":SetWidth",
-		ledgerCalls = 600,
+		ledgerCalls = 538,
 		wuberFirst = "Wuber/Theme/Tokens.lua", wuberText = "self.parts[1]:SetWidth(h / 2)",
 		harness = "tests/harness.lua",
 		harnessToken = "function Region:SetWidth(",
@@ -100,7 +100,7 @@ local PINS = {
 	{
 		rank = 7,
 		api = ":Show",
-		ledgerCalls = 568,
+		ledgerCalls = 526,
 		wuberFirst = "Wuber/Theme/Tokens.lua", wuberText = "if shown then t:Show() else t:Hide() end",
 		harness = "tests/harness.lua",
 		harnessToken = "function Region:Show()",
@@ -112,7 +112,7 @@ local PINS = {
 	{
 		rank = 8,
 		api = ":IsShown",
-		ledgerCalls = 505,
+		ledgerCalls = 496,
 		wuberFirst = "Wuber/Core/Flights.lua", wuberText = "if type(f.IsShown) == \"function\" and W.Plain(call(f.IsShown, f)) == true then W.Safe(\"flight map shown\", mapShown) end",
 		harness = "tests/harness.lua",
 		harnessToken = "function Region:IsShown()",
@@ -124,7 +124,7 @@ local PINS = {
 	{
 		rank = 9,
 		api = ":SetHeight",
-		ledgerCalls = 324,
+		ledgerCalls = 307,
 		wuberFirst = "Wuber/Theme/Tokens.lua", wuberText = "s:SetHeight(h or 32)",
 		harness = "tests/harness.lua",
 		harnessToken = "function Region:SetHeight(",
@@ -135,21 +135,25 @@ local PINS = {
 	},
 	{
 		rank = 10,
-		api = ":SetAlpha",
-		ledgerCalls = 249,
-		wuberFirst = "Wuber/Theme/Widgets.lua", wuberText = "local function tipFade(card, k) card:SetAlpha(k) end",
+		api = ":SetShown",
+		ledgerCalls = 293,
+		wuberFirst = "Wuber/Theme/Tokens.lua", wuberText = "function Slice:SetShown(shown)",
 		harness = "tests/harness.lua",
-		harnessToken = "function Region:SetAlpha(a)",
-		blizzDoc = "Blizzard_APIDocumentationGenerated/SimpleRegionAPIDocumentation.lua:123",
-		blizzUI = "Blizzard_SharedXML/BindingUtil.lua:226",
-		fakeGap = "FAKE-GAPS alpha hold (lab probe): a texture's SetAlpha under a playing Alpha animation on it or a frame above it keeps the alpha it had (the asked one is kept for H.alphaAsked); a frame's or a font string's SetAlpha is always taken; the value is clamped to 0..1 and a non-number is an error",
-		test = "fakepins2 b20 :SetAlpha [tests/harness.lua | Blizzard_APIDocumentationGenerated/SimpleRegionAPIDocumentation.lua:123]: zero returns, 0..1 clamp, number-only argument, frame alpha always taken, texture alpha held under a playing Alpha animation",
+		harnessToken = "function Region:SetShown(v)",
+		blizzDoc = "Blizzard_APIDocumentationGenerated/SimpleScriptRegionAPIDocumentation.lua:725",
+		blizzUI = "Blizzard_SharedXML/BindingUtil.lua:195",
+		fakeGap = "FAKE-GAPS frames :SetShown (same): nil is false (the doc's default); OnShow and OnHide run once for a real change of what is seen, also on the children; protected frame in combat is blocked",
+		test = "fakepins2 b20 :SetShown [tests/harness.lua | Blizzard_APIDocumentationGenerated/SimpleScriptRegionAPIDocumentation.lua:725]: zero returns, nil hides, OnShow and OnHide once a change, own flag under a hidden parent, a texture, and combat lockdown",
 	},
 }
+-- the name of a call's test, by the call: the ranks change
+local function pin(api)
+	for _, row in ipairs(PINS) do if row.api == api then return row.test end end
+end
 
--- 1. :SetPoint (tests/harness.lua; Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:135;
+-- :SetPoint (tests/harness.lua; Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:135;
 --    Blizzard_SharedXMLBase/AnchorUtil.lua:47; Wuber/Theme/Tokens.lua)
-test(PINS[1].test, function()
+test(pin(":SetPoint"), function()
 	local w, c, env = bare()
 	local parent = env.CreateFrame("Frame", "WuberPin2Parent", env.UIParent)
 	parent:SetSize(300, 200)
@@ -229,9 +233,9 @@ test(PINS[1].test, function()
 	T.clean(w)
 end)
 
--- 2. :Hide (tests/harness.lua; Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:687;
+-- :Hide (tests/harness.lua; Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:687;
 --    Blizzard_APIDocumentationGenerated/SimpleScriptRegionAPIDocumentation.lua:357; Wuber/Theme/Tokens.lua)
-test(PINS[2].test, function()
+test(pin(":Hide"), function()
 	local w, c, env = bare()
 	local parent = env.CreateFrame("Frame", nil, env.UIParent)
 	local child = env.CreateFrame("Frame", nil, parent)
@@ -296,9 +300,9 @@ test(PINS[2].test, function()
 	T.clean(w)
 end)
 
--- 3. :SetText (tests/harness.lua; Blizzard_APIDocumentationGenerated/SimpleFontStringAPIDocumentation.lua:664;
+-- :SetText (tests/harness.lua; Blizzard_APIDocumentationGenerated/SimpleFontStringAPIDocumentation.lua:664;
 --    Blizzard_SharedXML/Shared/InputBox/InputBoxTemplates.lua:110; Wuber/Theme/Widgets.lua)
-test(PINS[3].test, function()
+test(pin(":SetText"), function()
 	local w, _, env = bare()
 	local f = env.CreateFrame("Frame", nil, env.UIParent)
 	local fs = f:CreateFontString(nil, "OVERLAY")
@@ -353,9 +357,9 @@ test(PINS[3].test, function()
 	T.clean(w)
 end)
 
--- 4. :ClearAllPoints (tests/harness.lua; Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:22;
+-- :ClearAllPoints (tests/harness.lua; Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:22;
 --    Blizzard_SharedXML/RegionUtil.lua:101; Wuber/Theme/Anim.lua)
-test(PINS[4].test, function()
+test(pin(":ClearAllPoints"), function()
 	local w, c, env = bare()
 	local a = env.CreateFrame("Frame", nil, env.UIParent)
 	a:SetSize(120, 60)
@@ -403,9 +407,9 @@ test(PINS[4].test, function()
 	T.clean(w)
 end)
 
--- 7. :SetSize (tests/harness.lua; Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:163;
+-- :SetSize (tests/harness.lua; Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:163;
 --    Blizzard_SharedXML/PixelUtil.lua:49; Wuber/Theme/Tokens.lua)
-test(PINS[7].test, function()
+test(pin(":SetSize"), function()
 	local w, c, env = bare()
 	local f = env.CreateFrame("Frame", nil, env.UIParent)
 	f:SetPoint("TOPLEFT", env.UIParent, "TOPLEFT", 10, -10)
@@ -460,9 +464,9 @@ test(PINS[7].test, function()
 	T.clean(w)
 end)
 
--- 6. :SetWidth (tests/harness.lua; Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:175;
+-- :SetWidth (tests/harness.lua; Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:175;
 --    Blizzard_SharedXML/PixelUtil.lua:39; Wuber/Theme/Tokens.lua)
-test(PINS[5].test, function()
+test(pin(":SetWidth"), function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.ANITA)
 	local env = r.env
@@ -509,9 +513,9 @@ test(PINS[5].test, function()
 	T.clean(w)
 end)
 
--- 6. :Show (tests/harness.lua; Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:1539;
+-- :Show (tests/harness.lua; Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:1539;
 --    Blizzard_APIDocumentationGenerated/SimpleScriptRegionAPIDocumentation.lua:751; Wuber/Theme/Tokens.lua)
-test(PINS[6].test, function()
+test(pin(":Show"), function()
 	local w, c, env = bare()
 	local parent = env.CreateFrame("Frame", nil, env.UIParent)
 	local child = env.CreateFrame("Frame", nil, parent)
@@ -567,9 +571,9 @@ test(PINS[6].test, function()
 	T.clean(w)
 end)
 
--- 8. :IsShown (tests/harness.lua; Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:915;
+-- :IsShown (tests/harness.lua; Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:915;
 --    Blizzard_APIDocumentationGenerated/SimpleScriptRegionAPIDocumentation.lua:568; Wuber/Core/Flights.lua)
-test(PINS[8].test, function()
+test(pin(":IsShown"), function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.ANITA)
 	local env = r.env
@@ -620,8 +624,8 @@ test(PINS[8].test, function()
 	T.clean(w)
 end)
 
--- 10. :SetScript (tests/harness.lua; Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:1278; Wuber/Core/Runtime.lua)
-test(PINS[10].test, function()
+-- :SetScript (tests/harness.lua; Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:1278; Wuber/Core/Runtime.lua)
+test("fakepins2 b20 :SetScript [tests/harness.lua | Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:1278]: store/clear, nilable clearing, arg validation, OnKeyDown keyboard auto-enable, and OnUpdate tracking", function()
 	local w, _, env = bare()
 	local f = env.CreateFrame("Frame", nil, env.UIParent)
 	local called = 0
@@ -645,9 +649,66 @@ test(PINS[10].test, function()
 	T.clean(w)
 end)
 
--- (3.0.0) rank #10 or right behind it, since the shared parts ask how tall their hosts are: :GetHeight (tests/harness.lua;
+-- (3.0.0) rank #10 since the new screens show and hide their parts by one call: :SetShown (tests/harness.lua;
+--    Blizzard_APIDocumentationGenerated/SimpleScriptRegionAPIDocumentation.lua:725; Blizzard_SharedXML/BindingUtil.lua:195;
+--    Wuber/Theme/Tokens.lua). :SetAlpha, rank #10 before, has its test below.
+test(pin(":SetShown"), function()
+	local w, c, env = bare()
+	local parent = env.CreateFrame("Frame", nil, env.UIParent)
+	local child = env.CreateFrame("Frame", nil, parent)
+	local tex = child:CreateTexture(nil, "ARTWORK")
+	local seen = {}
+	for name, f in pairs({ parent = parent, child = child }) do
+		f:SetScript("OnShow", function() seen[#seen + 1] = name .. " shown" end)
+		f:SetScript("OnHide", function() seen[#seen + 1] = name .. " hidden" end)
+	end
+	local function said()
+		table.sort(seen)
+		local s = table.concat(seen, ", ")
+		seen = {}
+		return s
+	end
+
+	eq(select("#", parent:SetShown(false)), 0, "SetShown returns zero values")
+	eq(parent:IsShown(), false, "false hides")
+	eq(said(), "child hidden, parent hidden", "one OnHide each, the child's too")
+	parent:SetShown(false)
+	eq(said(), "", "hidden already: no script runs")
+	parent:SetShown(true)
+	eq(said(), "child shown, parent shown", "one OnShow each")
+	parent:SetShown(true)
+	eq(said(), "", "shown already: no script runs")
+	parent:SetShown(nil)
+	eq(parent:IsShown(), false, "nil hides (the doc's default is false)")
+	eq(said(), "child hidden, parent hidden")
+
+	-- under a hidden parent only the own flag changes; the script runs when it is really seen
+	child:SetShown(false)
+	child:SetShown(true)
+	eq(child:IsShown(), true, "the own flag")
+	eq(child:IsVisible(), false, "and not seen")
+	eq(said(), "", "nothing seen changed")
+	parent:SetShown(true)
+	eq(said(), "child shown, parent shown")
+
+	tex:SetShown(false)
+	eq(tex:IsShown(), false, "a texture too")
+	tex:SetShown(true)
+	eq(tex:IsVisible(), true)
+
+	local holder = env.CreateFrame("Frame", "WuberPin10Holder", env.UIParent)
+	env.CreateFrame("Button", "WuberPin10HolderSec", holder, "SecureActionButtonTemplate")
+	w:enterCombat(c)
+	holder:SetShown(false)
+	eq(holder:IsShown(), true, "a holder of a secure button stays shown in a fight")
+	eq(#w.violations, 1, "and the game says the call was blocked")
+	w.violations = {}
+	T.clean(w)
+end)
+
+-- (3.0.0) right behind rank #10, since the shared parts ask how tall their hosts are: :GetHeight (tests/harness.lua;
 --    Blizzard_APIDocumentationGenerated/SimpleScriptRegionAPIDocumentation.lua:161; Blizzard_SharedXMLBase/AnchorUtil.lua:128;
---    Wuber/Theme/Tokens.lua). :SetAlpha, a call or two from it, has its test below.
+--    Wuber/Theme/Tokens.lua). :SetAlpha has its test below.
 test("fakepins2 b20 :GetHeight [tests/harness.lua | Blizzard_APIDocumentationGenerated/SimpleScriptRegionAPIDocumentation.lua:161]: one number, the set height, the anchors' height over it, own units under a scale, a font string as tall as its text, 0 without a size", function()
 	local w, _, env = bare()
 	local host = env.CreateFrame("Frame", nil, env.UIParent)
@@ -776,9 +837,9 @@ test("fakepins2 b20 :SetVertexColor [tests/harness.lua | Blizzard_APIDocumentati
 	T.clean(w)
 end)
 
--- 10. :SetHeight (tests/harness.lua; Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:124;
+-- :SetHeight (tests/harness.lua; Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:124;
 --     Blizzard_SharedXML/PixelUtil.lua:44; Wuber/Theme/Tokens.lua)
-test(PINS[9].test, function()
+test(pin(":SetHeight"), function()
 	local w, c, env = bare()
 	local f = env.CreateFrame("Frame", nil, env.UIParent)
 	f:SetPoint("TOPLEFT", env.UIParent, "TOPLEFT", 20, -20)

@@ -48,14 +48,14 @@ end)
 
 test("v3 commands: price, ping, status, mem, test and why", function()
 	local w, _, W, _, run = start(T.rider)
-	W.Char().price = 5000
+	W.Char().price = 10000
 	w:advance(60) -- (the login's own question to the drivers is over)
 	answers(run, {
-		{ "/wuber price", "Your price is " .. W.Money(5000) .. ". Change it with /wuber price 50s." },
-		{ "/wuber price abc", "That isn't a price. Try /wuber price 50s or /wuber price 1g." },
+		{ "/wuber price", "Your price is " .. W.Money(10000) .. ". Change it with /wuber price 2g." },
+		{ "/wuber price abc", "That isn't a price. Try /wuber price 1g or /wuber price 1g 50s." },
 		{ "/wuber price 1c", "The lowest fare on Wuber is " .. W.Money(W.MIN_PRICE) .. ". A driver's time is worth it." },
 		{ "/wuber price 99999g", "The highest fare on Wuber is " .. W.Money(99999999) .. "." },
-		{ "/wuber price 60s", "Your price is now " .. W.Money(6000) .. "." },
+		{ "/wuber price 1g 60s", "Your price is now " .. W.Money(16000) .. "." },
 		{ "/wuber ping", "Drivers have been asked to check in." },
 		{ "/wuber ping", " s before asking again.", part = true },
 		{ "/wuber status", "version " .. W.VERSION .. ".", part = true }, { "/wuber status", "Driving: offline.", part = true },
@@ -63,7 +63,7 @@ test("v3 commands: price, ping, status, mem, test and why", function()
 		{ "/wuber mem", "emory", part = true },
 		{ "/wuber test", "checks", part = true },
 	})
-	eq(W.Char().price, 6000)
+	eq(W.Char().price, 16000)
 	local why = run("/wuber why")
 	ok(why == "Nothing is hidden right now." or why:find("^Hidden right now, and why: / "), "why: " .. why)
 	T.clean(w)

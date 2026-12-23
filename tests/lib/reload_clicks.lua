@@ -41,7 +41,7 @@ local function pass(part, defaults, only)
 	group, k, of = group or part, tonumber(k or 1), tonumber(of or 1)
 	local Lib = assert(loadfile(T.dir .. "/buttons/lib.lua"))(T)
 	local ctx
-	local p = { group = group, errors = {}, on = {}, Lib = Lib, hovered = 0 }
+	local p = { group = group, errors = {}, on = {}, up = {}, said = {}, Lib = Lib, hovered = 0 } -- (up: the words of the toasts seen; said: control -> its toast's)
 	local newWorld, screens, show, click = Lib.newWorld, Lib.screens, Lib.show, Lib.click
 	function p.newWorld()
 		local c = newWorld()
@@ -89,10 +89,16 @@ local function pass(part, defaults, only)
 			c.c:moveMouse(1, 1)
 		end
 		look()
+		for _, t in ipairs(ctx.c.W.UI.ToastFrames()) do p.up[tostring(t.message)] = true end
 		return good, why
 	end
 	function Lib.click(c, ctl)
 		on = ctl.id
+		for _, t in ipairs(c.c.W.UI.ToastFrames()) do
+			local f = ctl.f
+			while f and f ~= t do f = f:GetParent() end
+			if f then p.said[ctl.id] = tostring(t.message) end
+		end
 		local r = click(c, ctl)
 		look()
 		on = nil
@@ -198,6 +204,9 @@ function Clicks.walk(version, part, dir)
 		p.errors = left
 		for id, x in pairs(odd) do
 			if x.gone then if not whole.r.seen[id] then odd[id] = nil end
+			-- (a toast goes by the clock, so in one of the two windows it may have gone before its turn to be clicked. The same words up in
+			-- a whole Wuber, and a click that did no more than take them away: the same toast.)
+			elseif x.new and x.what == "changed something" and p.said[id] and whole.up[p.said[id]] then odd[id] = nil
 			elseif same[id] and here[id] and same[id].what == here[id].what then odd[id] = nil end
 		end
 		if step == 1 then -- (a control without a row that a whole Wuber has on these screens and this one has not)

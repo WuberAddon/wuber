@@ -17,6 +17,17 @@ local function addDriver(r, key, opts)
 	}
 end
 
+-- texts on the screen outside the bird's card: that card beside the flight map names a driver and a fare of its own
+local function shown(r, pattern)
+	local out = {}
+	for _, fs in ipairs(r:findText(pattern)) do
+		local p = fs
+		while p and p ~= rawget(r.env, "WuberBirdCard") do p = p:GetParent() end
+		if not p then out[#out + 1] = fs end
+	end
+	return out
+end
+
 local function overlaps(a, b)
 	return not (a.l + a.w <= b.l + 0.5 or b.l + b.w <= a.l + 0.5 or a.b + a.h <= b.b + 0.5 or b.b + b.h <= a.b + 0.5)
 end
@@ -74,9 +85,9 @@ test("v24 pins: open drivers on the map get a price tag; closed or off-map drive
 	eq(pins[1].price, 5000, "matched price")
 	ok(pins[1].tag and H.visible(pins[1].tag), "price tag is visible")
 	ok(pins[1].marker and H.visible(pins[1].marker), "marker is visible")
-	ok(#r:findText("^50s$") > 0, "player sees 50s tag")
-	eq(#r:findText("^40s$"), 0, "closed driver shows no tag")
-	eq(#r:findText("^30s$"), 0, "off-map driver shows no tag")
+	ok(#shown(r, "^50s$") > 0, "player sees 50s tag")
+	eq(#shown(r, "^40s$"), 0, "closed driver shows no tag")
+	eq(#shown(r, "^30s$"), 0, "off-map driver shows no tag")
 	eq(Mod.Why(), nil, "Why is nil while pins show")
 
 	-- remove the open driver on this map: no pins show and Why explains why
@@ -101,7 +112,7 @@ test("v24 pins: none for my own beacon; none when flightOffers is false and Why 
 	w:openTaxiMap(d, H.realTaxi("Kalimdor", "Orgrimmar", { known = { "Crossroads", "Ratchet", "Camp Taurajo" } }))
 	w:advance(0.5)
 	eq(#Mod.Pins(), 0, "my own beacon gets no pin")
-	eq(#d:findText("^50s$"), 0, "no price tag for my own beacon")
+	eq(#shown(d, "^50s$"), 0, "no price tag for my own beacon")
 
 	-- another open driver exists, but flightOffers is off in Settings
 	w:closeTaxiMap(d)
@@ -110,7 +121,7 @@ test("v24 pins: none for my own beacon; none when flightOffers is false and Why 
 	w:openTaxiMap(d, H.realTaxi("Kalimdor", "Orgrimmar", { known = { "Crossroads", "Ratchet", "Camp Taurajo" } }))
 	w:advance(0.5)
 	eq(#Mod.Pins(), 0, "setting off hides all pins")
-	eq(#d:findText("^45s$"), 0, "no price tag when setting is off")
+	eq(#shown(d, "^45s$"), 0, "no price tag when setting is off")
 	local whyOff = Mod.Why()
 	ok(type(whyOff) == "string" and whyOff:find("^Flight map prices: ") ~= nil, "Why starts with Flight map prices:")
 	ok(whyOff:find("Settings", 1, true) ~= nil, "Why mentions Settings")
@@ -120,7 +131,7 @@ test("v24 pins: none for my own beacon; none when flightOffers is false and Why 
 	eq(Mod.Refresh(), 1, "Refresh shows one tag")
 	eq(#Mod.Pins(), 1, "only Bob gets a pin")
 	eq(Mod.Pins()[1].driver, "bob stone", "Bob is the pinned driver")
-	ok(#d:findText("^45s$") > 0, "45s tag is shown")
+	ok(#shown(d, "^45s$") > 0, "45s tag is shown")
 
 	-- when TaxiFrame is not shown, no pins show and Why is nil
 	w:closeTaxiMap(d)
@@ -145,8 +156,8 @@ test("v24 pins: two open drivers to one place show one tag with the cheaper pric
 	eq(#pins, 1, "one pin for two drivers at the same place")
 	eq(pins[1].driver, "mia runner", "cheaper driver wins")
 	eq(pins[1].price, 4500, "cheaper price wins")
-	ok(#r:findText("^45s$") > 0, "cheaper price tag is shown")
-	eq(#r:findText("^80s$"), 0, "dearer price is not shown")
+	ok(#shown(r, "^45s$") > 0, "cheaper price tag is shown")
+	eq(#shown(r, "^80s$"), 0, "dearer price is not shown")
 	T.clean(w)
 end)
 

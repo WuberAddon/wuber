@@ -135,7 +135,7 @@ local PROBES = {
 	{ key = "drive.skipLowOffers", sec = "driving", adv = true, kind = "toggle",
 		get = function(W) return W.Drive.opts().skipLowOffers ~= false end },
 	-- (accept lower price) usable only with the skip switch off, so the probe turns it off first
-	{ key = "drive.lowestPrice", sec = "driving", adv = true, kind = "field", alt = "70s",
+	{ key = "drive.lowestPrice", sec = "driving", adv = true, kind = "field", alt = "1g 70s",
 		prep = function(W) W.Drive.SetOpt("skipLowOffers", false) end,
 		get = function(W)
 			local v = tonumber(W.Char().lowestPrice)

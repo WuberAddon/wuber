@@ -79,8 +79,8 @@ test("r25 M2: the gold route across the sea ends your side with the arrow at the
 	ok(wm and wm.seaArrow and wm.seaArrow.label, "the arrow was drawn")
 	local txt = wm.seaArrow.label:GetText()
 	ok(txt == "continues by zeppelin" or txt == "continues by boat", "label: " .. tostring(txt))
-	ok(wm.seaArrow.label:IsShown(), "shown")
+	ok(wm.seaArrow.label:IsVisible(), "shown")
 	-- a route that stays on one continent has no arrow
 	Mod.Show("world", { route = { from = "Orgrimmar", to = "Thunder Bluff" } })
-	ok(not wm.seaArrow or not wm.seaArrow.label:IsShown(), "no arrow on one continent")
+	ok(not wm.seaArrow or not wm.seaArrow.label:IsVisible(), "no arrow on one continent")
 end)

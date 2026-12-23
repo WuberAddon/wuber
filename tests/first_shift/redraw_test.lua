@@ -39,9 +39,12 @@ local function state(a, row)
 		tostring(row.text:GetText()), ir, ig, ib, tr, tg, tb }, " ")
 end
 
-local function wanted(a, done)
-	local r, g, b = a.W.Theme.RGB(done and "teal" or "muted")
-	local tr, tg, tb = a.W.Theme.RGB(done and "white" or "muted")
+-- (3.0) what is done steps back, what comes next (the first one not done) stands out, the rest waits
+local function wanted(a, ticks, i)
+	local done, next = ticks[i].done, nil
+	for k, t in ipairs(ticks) do if not t.done then next = next or k end end
+	local r, g, b = a.W.Theme.RGB(done and "teal" or i == next and "accent" or "quiet")
+	local tr, tg, tb = a.W.Theme.RGB(i == next and "white" or "quiet")
 	return table.concat({ r, g, b, tr, tg, tb }, " ")
 end
 
@@ -80,25 +83,27 @@ test("garage270 first shift: an unchanged console draw writes nothing on the lis
 	DR.FirstShiftTicks = function() return ticks end
 	ticks[3].done = not ticks[3].done
 	D.RefreshNow()
-	eq(colours(card.shiftRows[3]), wanted(a, ticks[3].done), "a ticked row takes its new colours")
+	for i, row in ipairs(card.shiftRows) do eq(colours(row), wanted(a, ticks, i), "a ticked row takes its new colours, and what comes next: row " .. i) end
 
 	-- a theme switch: the rows end in the new theme's colours, and a switch back too
 	for _, id in ipairs({ "daylight", "classic" }) do
 		W.Theme.SetTheme(id)
 		D.RefreshNow()
-		for i, row in ipairs(card.shiftRows) do eq(colours(row), wanted(a, ticks[i].done), id .. " row " .. i) end
+		for i, row in ipairs(card.shiftRows) do eq(colours(row), wanted(a, ticks, i), id .. " row " .. i) end
 	end
 
-	-- a taller line (a late font) moves the rows under it and grows the card
+	-- a taller line (longer words) moves the rows under it and grows the card
 	local h, y3 = card:GetHeight(), select(5, card.shiftRows[3]:GetPoint(1))
 	local row2 = card.shiftRows[2]
-	local realH = row2.text.GetStringHeight
-	row2.text.GetStringHeight = function() return 40 end
+	local short, realH = ticks[2].label, row2.text.GetStringHeight
+	row2.text.GetStringHeight = function() return 40 end -- stub: this fake game draws every label one line tall
+	ticks[2].label = short .. ", in words that need a second line" -- (words are measured again when they are others)
 	D.RefreshNow()
 	Fit.expect(T, a, row2, { kinds = {}, growth = { frame = row2, content = 40, pad = 2 } })
 	ok(select(5, card.shiftRows[3]:GetPoint(1)) < y3, "the row under it moved down")
 	ok(card:GetHeight() > h, "the card grew")
 	row2.text.GetStringHeight = realH
+	ticks[2].label = short
 	D.RefreshNow()
 	eq(card:GetHeight(), h, "and back")
 

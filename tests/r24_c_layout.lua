@@ -35,12 +35,13 @@ test("layout rows: a change to a rider's page takes the pictures of what that fi
 end)
 
 test("layout bird: the 9-size sweep takes the bird card (and a text half over a pill is a kind)", function()
-	local cmd = ('"%s" tools/layout-check.lua --files Wuber/UI/Bird.lua 2>&1'):format(lua():gsub("\\", "/"))
+	-- (3.0.0) the tour's shots alone, so one bird shot a run whatever scenes tests/gallery has of this card
+	local cmd = ('"%s" tools/layout-check.lua --files Wuber/UI/Bird.lua --no-scenes 2>&1'):format(lua():gsub("\\", "/"))
 	local p = io.popen("cd " .. root .. " && " .. cmd)
 	local out = p and p:read("*a") or ""
 	if p then p:close() end
 	ok(out:find("9 runs", 1, true), "nine runs (3 windows x 3 sizes): " .. out)
-	ok(out:find("9 shots", 1, true), "one bird shot per run: " .. out)
+	ok(out:find("[^%d]9 shots"), "one bird shot per run: " .. out)
 	ok(out:find(" 0 broken", 1, true), "nothing broken: " .. out)
 	ok(out:find("screens bird", 1, true) or out:find("bird", 1, true), "the bird screen was selected")
 	-- before B1's fix the card is flagged; after it, clean: either way no other kind of failure

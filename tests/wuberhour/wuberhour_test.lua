@@ -83,10 +83,10 @@ test("wuberhour: clock boundaries 4:19 / 4:20 / 5:19 / 5:20 and skewed PC clock"
 	eq(DR.WuberHourActive(), false, "17:20 not active")
 	eq(DR.EffectivePrice(), 10000, "17:20 restores normal base price")
 
-	-- Lower base price (< 67s) is kept untouched during WUBER HOUR
+	-- (3.0.0) a base price under 67s cannot be set any more: a stray 50s counts as 1g, so WUBER HOUR makes it 67s
 	W.Char().price = 5000
 	setRealmClock(d, 16, 30, baseSrv + 660, skewedPc)
-	eq(DR.EffectivePrice(), 5000, "base price under 67s stays 50s")
+	eq(DR.EffectivePrice(), 6700, "a stray base price of 50s: 67s")
 
 	-- Raid mode never discounts or activates WUBER HOUR
 	W.Char().price = 10000
@@ -490,8 +490,8 @@ test("wuberhour: auto-refresh across 16:15, 16:20, 17:20 updates Drive console, 
 	local srv1621 = 1797783660 -- 16:21 UTC
 	local srv1720 = 1797787200 -- 17:20 UTC
 
-	local d = makeDriver(w, "Auto Lock", { price = 10000, dest = "Undercity" })
-	local cheap = makeDriver(w, "Cheap Lock", { price = 5000, dest = "Undercity" })
+	local d = makeDriver(w, "Auto Lock", { price = 20000, dest = "Undercity" })
+	local cheap = makeDriver(w, "Cheap Lock", { price = 10000, dest = "Undercity" })
 	local r = makeRider(w, "Watch Rider")
 	local W, DR, D = d.W, d.W.Drive, d.W.Driver
 
@@ -540,10 +540,10 @@ test("wuberhour: auto-refresh across 16:15, 16:20, 17:20 updates Drive console, 
 	local mini = W.UI.drive and W.UI.drive.mini
 	ok(v ~= nil and v.fare ~= nil and v.advert ~= nil, "driver console built")
 	ok(mini ~= nil and mini:IsShown() and mini.openHeader ~= nil, "floating mini console shown with openHeader")
-	ok((v.fare.text:GetText() or ""):find("1g", 1, true) ~= nil, "16:14 Drive fare starts at 1g")
+	ok((v.fare.text:GetText() or ""):find("2g", 1, true) ~= nil, "16:14 Drive fare starts at 2g")
 	eq((v.fare.text:GetText() or ""):find("WUBER HOUR", 1, true) ~= nil, false, "16:14 no WUBER HOUR tag")
 	eq(v.advert.whFlash and v.advert.whFlash:IsShown() or false, false, "16:14 no gold Advertise flash")
-	ok((mini.openHeader.title:GetText() or ""):find("1g", 1, true) ~= nil, "16:14 mini openHeader starts at 1g")
+	ok((mini.openHeader.title:GetText() or ""):find("2g", 1, true) ~= nil, "16:14 mini openHeader starts at 2g")
 	eq(r.W.UI.Drivers()[1].name, "Cheap Lock", "16:14 cheaper normal driver ranks first")
 
 	-- Spy on WUBER_HOUR_CHANGED, 4:20 DRIVE_ALERT nudges, D beacons, and grouped CFG sends
@@ -625,13 +625,13 @@ test("wuberhour: auto-refresh across 16:15, 16:20, 17:20 updates Drive console, 
 	eq(events[3].old, "active", "17:20 old is 'active'")
 	eq(events[3].new, nil, "17:20 new is nil")
 	local txtOff = v.fare.text:GetText() or ""
-	ok(txtOff:find("1g", 1, true) ~= nil, "17:20 Drive fare auto-reverts to 1g within 1 tick: " .. txtOff)
+	ok(txtOff:find("2g", 1, true) ~= nil, "17:20 Drive fare auto-reverts to 2g within 1 tick: " .. txtOff)
 	eq(txtOff:find("WUBER HOUR", 1, true) ~= nil, false, "17:20 Drive fare removes WUBER HOUR tag within 1 tick")
-	ok((v.openHeader.title:GetText() or ""):find("1g", 1, true) ~= nil, "17:20 Drive openHeader auto-reverts to 1g")
-	ok((mini.openHeader.title:GetText() or ""):find("1g", 1, true) ~= nil, "17:20 Mini console openHeader auto-reverts to 1g within 1 tick")
+	ok((v.openHeader.title:GetText() or ""):find("2g", 1, true) ~= nil, "17:20 Drive openHeader auto-reverts to 2g")
+	ok((mini.openHeader.title:GetText() or ""):find("2g", 1, true) ~= nil, "17:20 Mini console openHeader auto-reverts to 2g within 1 tick")
 	eq(v.advert.whFlash:IsShown(), false, "17:20 Advertise gold flash auto-stops within 1 tick")
 	eq(#beacons, 2, "17:20 resends beacon exactly once")
-	eq(tostring(beacons[2][5]), "10000", "17:20 beacon price restored to 10000")
+	eq(tostring(beacons[2][5]), "20000", "17:20 beacon price restored to 20000")
 	eq(beacons[2][33], nil, "17:20 beacon field 33 omitted")
 	eq(#cfgs, 2, "17:20 grouped captain resends CFG exactly once")
 	eq(cfgs[2][17], nil, "17:20 CFG field 17 omitted")
@@ -644,7 +644,7 @@ test("wuberhour: auto-refresh across 16:15, 16:20, 17:20 updates Drive console, 
 	eq(r.W.UI.Drivers()[1].name, "Cheap Lock", "17:20 rider list auto-reverts Cheap Lock to #1")
 	local autoCardOff = rCards and rCards[d.W.myKey]
 	ok(autoCardOff ~= nil and (not autoCardOff.whChip or not autoCardOff.whChip:IsShown()), "17:20 rider Home row hides WUBER HOUR chip automatically")
-	ok(autoCardOff.price and (autoCardOff.price:GetText() or ""):find("1g", 1, true) ~= nil, "17:20 rider Home row restores 1g automatically")
+	ok(autoCardOff.price and (autoCardOff.price:GetText() or ""):find("2g", 1, true) ~= nil, "17:20 rider Home row restores 2g automatically")
 
 	W.SendChannel = origSendChannel
 	cap.W.Drive.Send = origCapSend

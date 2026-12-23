@@ -5,7 +5,7 @@
 -- API: W.UI, UI.DEFAULT_SCALE, UI.PHONE, UI.LIST_PAD, UI.state, UI.Duration, UI.SummonWait, UI.Ordinal, UI.FillSaved,
 --   UI.Prominence, UI.Drivers, UI.Driver, UI.Ride, UI.HabitLine, UI.MayOpen, UI.PlaceCardTop, UI.LiftCardOverToasts, UI.CardCoveredByBig,
 --   UI.Gate, UI.Act, UI.Block, UI.BlockArg, UI.BlockPart, UI.BlockParts, UI.HomeView, UI.RiderPlaces, UI.Float,
---   UI.ItemAt, UI.CutAfter (a list of data filled again by id)
+--   UI.ItemAt, UI.CutAfter (a list of data filled again by id), UI.NeedsRestart (the files every page stands on are not loaded)
 --   MayOpen(what): the one "may I open now?" answer for everything that opens by itself. what: "bird", "inflight",
 --   "tip", "coach", "milestone" or "news". Returns true, or false and the first common rule that says no: "combat",
 --   "cinematic" (a cinematic or movie plays), "login" (the first 2 s after login), "other" (with the name of the
@@ -20,7 +20,7 @@
 -- Uses: (none: Core via W)
 -- Later: UI.Bird (Card: is the Skip the bird card up, for UI.MayOpen), UI.Toasts (UI.ToastFrames, UI.ChatBox, UI.HudBoxes,
 --   UI.ClearOfHud), UI.Rider.Home (UI.RaidHere), Theme.Stack (T.Column, for UI.Float), UI.Secure (UI.Cover, UI.SlotButtons),
---   UI.Driver.Mini (UI.DriveSlot)
+--   UI.Driver.Mini (UI.DriveSlot), UI.Rider.ListBar (Order: the rider's sort) and Net.DriverList (W.DriverList.Sorted), for UI.Drivers
 -- Events: listens login (the moment UI.MayOpen counts from), PAGE, WINDOW_DRAG (UI.Float); fires MAYOPEN_CLOSED, RESIZE
 -- Standalone: yes
 -- Test: tests/ui/kit_test.lua
@@ -126,6 +126,32 @@ local function clamp(v, lo, hi)
 end
 
 local function money(c) return W.Money(c or 0) end
+
+---------------------------------------------------------------------------
+-- (3.0.0) A /reload after an update from a Wuber older than 2.6.0: the game loads a new file only when it starts, so Theme/Flow.lua
+-- and Theme/Stack.lua, which every page stands on, are not there yet. Then the window does not open and says so instead, and no
+-- card comes by itself. What stands outside the window (that message, the big button's console, the marks on the map) goes on, and
+-- is measured in the plain way below until the game has been restarted.
+---------------------------------------------------------------------------
+local whole = type(T.Column) == "function" and type(T.FlowPlan) == "function"
+if not whole then
+	function T.TextHeight(fs, lines)
+		local px = type(fs) == "table" and (fs.wuberPx or fs.wuberBase) or "body"
+		lines = math.max(1, N(lines) or N(Try(fs, "GetNumLines")) or 1)
+		return lines * T.DrawnSize(px) + (lines - 1) * T.Spacing(px)
+	end
+	function T.LineExtra() return 0 end
+	function T.FitPart(part) return N(Try(part, "GetHeight")) or 0 end
+	function T.Changed() return true end
+	function T.Forget() end
+end
+
+-- UI.NeedsRestart([tell]) -> true while those two are missing. tell: the player asked for a page, so the message comes (again).
+function UI.NeedsRestart(tell)
+	if whole then return false end
+	if tell and type(UI.Toast) == "function" then call(UI.Toast, W.L["Restart the game to finish updating Wuber."], "info") end
+	return true
+end
 
 -- One line for a macro: no line breaks or pipes, at most `max` bytes.
 local function macroSafe(text, max)
@@ -283,12 +309,22 @@ local function sortDrivers(list)
 	return list
 end
 
--- Every driver heard, open first, then busy, then paused; cheapest first within each.
+-- Every driver heard, in the order the rider has for the driver list (UI.Rider.ListBar), or the one asked for. "best" (3.0.0) is
+-- W.DriverList's: the price last, and a very low fare behind everybody who is as ready, so it leads no page. Any other: open first,
+-- then busy, then paused; cheapest first within each, and there a very low fare stands where it belongs.
 -- UI.Drivers(1): just the first one that has a view, in no order (what "is anyone heard" needs: the signal bars ask it at
 -- every redraw, and a view of all forty is a lot to make for a yes or a no); the list is empty exactly when the full list is.
-function UI.Drivers(atMost)
+function UI.Drivers(atMost, order)
 	local src
-	if type(W.DriversSorted) == "function" then
+	if not (order or atMost) then
+		local bar = W.Mod("UI.Rider.ListBar")
+		order = type(bar) == "table" and type(bar.Order) == "function" and call(bar.Order) or nil
+	end
+	local engine = type(W.DriversSorted) == "function"
+	local best = order == "best" and engine and not atMost and type(W.DriverList) == "table" and call(W.DriverList.Sorted, "best")
+	if type(best) == "table" then
+		src = best
+	elseif engine then
 		local list = call(W.DriversSorted)
 		if type(list) == "table" then src = list end
 	end
@@ -307,7 +343,7 @@ function UI.Drivers(atMost)
 			if atMost and #out >= atMost then return out end
 		end
 	end
-	return sortDrivers(out)
+	return src == best and out or sortDrivers(out)
 end
 
 function UI.Driver(key)
@@ -1018,9 +1054,10 @@ end
 -- (2.9.5) UI.OnlyWhenOpened() -> true while the player's "Only when I open it" switch is on
 function UI.OnlyWhenOpened() return type(W.db) == "table" and W.db.onlyWhenOpened == true end
 
--- UI.MayOpen(what) -> true | false, reason, who. reason: "quiet" (Only when I open it) | "combat" | "cinematic" | "loading" | "instance" | "away" | "login" | "map" | "other" (who: the thing it waits for).
+-- UI.MayOpen(what) -> true | false, reason, who. reason: "quiet" (Only when I open it) | "combat" | "cinematic" | "loading" | "instance" | "away" | "login" | "map" | "restart" (UI.NeedsRestart) | "other" (who: the thing it waits for).
 -- Read only: it asks, it never shows or hides anything, so it is safe in a fight and around secure frames.
 function UI.MayOpen(what)
+	if not whole and what ~= "toast" and what ~= "toastnow" and what ~= "mini" then return false, "restart" end -- (mini: a click, and UI.Show answers it)
 	local skip = GATE.skip[what] or {}
 	if GATE.offers[what] and UI.OnlyWhenOpened() then return false, "quiet" end
 	-- (2.8.2) the first-session cards (the first-open guide, the front-door card) lie over the window's lower half: they
@@ -1260,11 +1297,11 @@ do
 	local function liftOverToasts(c)
 		local list = type(UI.ToastFrames) == "function" and UI.ToastFrames() or nil
 		if type(list) ~= "table" then return end
-		local cr = rectOf(c)
-		if not cr then return end
+		local cr -- (asked once a second for as long as a card is open: with no toast up nothing is measured)
 		for _, t in ipairs(list) do
 			local r = type(t) == "table" and type(t.IsShown) == "function" and W.Plain(call(t.IsShown, t)) == true and rectOf(t)
-			if r and hits(cr, r) then
+			if r then cr = cr or rectOf(c) end
+			if r and cr and hits(cr, r) then
 				local up = aboveStrata(S(call(t.GetFrameStrata, t)) or "FULLSCREEN_DIALOG")
 				local level = (N(call(t.GetFrameLevel, t)) or 1) + 20
 				local cs = S(call(c.GetFrameStrata, c)) or "HIGH"
@@ -1432,6 +1469,7 @@ end
 -- a card that must go then listens to MAYOPEN_CLOSED.
 do
 	local GAP_WINDOW, GAP_FRAME, GAP = 12, 8, 8
+	local LINK_H = 28 -- the "Don't show again" line: lower than a button, for it is only words
 	-- The card keeps clear of the button a page draws: that one stays where it is when the card covers it and the invisible one
 	-- goes away. UI.SlotButtons() (UI.Secure) names them all, in a fight too. Until it is there: .pill of the invisible buttons,
 	-- the drawn one each was last laid over, and by name the Request and Cancel buttons of the pages, because in a fight nothing
@@ -1457,8 +1495,8 @@ do
 		if not visibleUp(f) then return nil end
 		local l, r, t, b = N(call(f.GetLeft, f)), N(call(f.GetRight, f)), N(call(f.GetTop, f)), N(call(f.GetBottom, f))
 		if not (l and r and t and b) then return nil end
-		local fs, us = N(call(f.GetEffectiveScale, f)) or 1, N(call(UIParent.GetEffectiveScale, UIParent)) or 1
-		local k = us > 0 and fs / us or 1
+		local fs, us = N(call(f.GetEffectiveScale, f)) or 0, N(call(UIParent.GetEffectiveScale, UIParent)) or 0
+		local k = fs > 0 and us > 0 and fs / us or 1 -- (a scale that can't be read, or reads 0, is taken for UIParent's)
 		local ox, oy = origin()
 		return l * k - ox, r * k - ox, t * k - oy, b * k - oy
 	end
@@ -1756,10 +1794,13 @@ do
 		card.hold:SetHeight(math.max(1, shown))
 		y = y + shown
 		if card.link then
+			-- (half the usual room above and below: the link brings the other half, the air round its words)
+			local half = math.floor(pad / 2)
+			if shown > 0 then y = y - (pad - half) end
 			if type(card.link.Fit) == "function" then card.link:Fit(card.wide - 2 * pad) end
 			card.link:ClearAllPoints()
 			card.link:SetPoint("TOP", card, "TOP", 0, -y)
-			y = y + card.link:GetHeight() + pad
+			y = y + card.link:GetHeight() + half
 		elseif shown == 0 then
 			y = y + pad
 		end
@@ -1808,12 +1849,11 @@ do
 		cover(self, true)
 		local token = {}
 		self.token = token
-		local function again()
-			if self.token ~= token then return end
+		local ticker -- (one for as long as it is open: a card can stand for hours, and a new timer every second is a new function every second)
+		ticker = W.Every(1, function()
+			if self.token ~= token then return ticker:Cancel() end
 			W.Safe("UI.Float", look, self)
-			W.After(1, again)
-		end
-		W.After(1, again)
+		end)
 		return true
 	end
 
@@ -1824,14 +1864,21 @@ do
 		if not self.open then cover(self, false) end
 	end
 
-	-- the whole interface was hidden while the card faded: the fade ends out of sight, and no OnHide of its own follows
-	local function faded(self) if self.leaving then away(self) end end
+	-- While the whole interface is hidden (Alt-Z, a cinematic) the game sends no OnHide for a card that is hidden then, so Hide says
+	-- it itself: whoever hides the card, and whenever, it is closed and may open again.
+	local function hides(card)
+		local hide = card.Hide
+		function card.Hide(self)
+			hide(self)
+			if (self.open or self.leaving) and W.Plain(self:IsShown()) ~= true then away(self) end
+		end
+	end
 
 	function Card.Close(self, byPlayer)
 		if not gone(self, byPlayer) then return false end
 		if self.open then return true end -- (its owner opened it again on the spot)
 		self.leaving = true
-		A.FadeOut(self, 0.2, faded)
+		if W.Plain(self:IsVisible()) == true then A.FadeOut(self, 0.2) else self:Hide() end -- (nobody would see it fade)
 		return true
 	end
 
@@ -1858,7 +1905,7 @@ do
 		local own = {}
 		for k, v in pairs(offer) do own[k] = v end
 		own.act = "never"
-		local b = T.Pill(card.card, own.label, "ghost", card.wide - 2 * size("pad.card", 14), size("pill.h", 24))
+		local b = T.Pill(card.card, own.label, "ghost", card.wide - 2 * size("pad.card", 14), LINK_H)
 		if type(b.Offer) == "function" then
 			b:Offer(own, acts)
 		else -- (until the shared buttons take offers: no small line, and no second question)
@@ -1940,6 +1987,7 @@ do
 		end
 		if opts.never then c.link = link(c, opts.never, opts.mod) end
 		for name, fn in pairs(Card) do c[name] = fn end
+		hides(c)
 		c:Hide()
 		-- off the screen: faded out, or hidden by anybody else (the old names, a test), which closes it all the same
 		safeScript(c, "OnHide", function(self)

@@ -69,6 +69,7 @@ local LIST = {
 	{ kind = "covered", key = "^WuberMinimapButton covered by", reason = "the phone window lies over the minimap button at a big window size (ordinary window layering, as the windows entry below: the button stays on the minimap's rim)" },
 	{ kind = "covered", screen = "^tipcard", reason = "the login tip is a sheet over Home's page (design round 2): the Home buttons under it are covered on purpose, the sheet takes the clicks" },
 	{ kind = "covered", key = "^WorldMap%.lua:717 Button covered by WorldMap%.lua:1140 Button", reason = "World view: a pin's price tag lies on the pin's own button and takes its click (same target)" },
+	{ kind = "boxes", key = "^Minimap%.lua:%d+ signs", detail = "half over Minimap%.lua:%d+%(Effects%.lua%) portal", reason = "(3.0.0) the number on the minimap button is a badge at its lower right corner, on a dark rim of its own; the small portal under it is the button's picture, no words and nothing to press" },
 	{ kind = "windows", key = " over Minimap$", reason = "a Wuber window over the minimap button is ordinary window layering (the button stays on the minimap's rim)" },
 	{ kind = "windows", key = "^Minimap over WuberFrame$", reason = "the minimap button sits above the Wuber window on purpose, so a window dragged over the minimap never takes the left-click that closes it (small game windows)" },
 	{ kind = "boxes", screen = "^finding_grouped", key = "^Booking%.lua:%d+ Frame", detail = "half over Ride%.lua:%d+ Frame", reason = "Waiting for the driver: the route header sits at the radar's top left corner on purpose" },
@@ -160,7 +161,7 @@ local LIST = {
 	{ kind = "words", screen = "^finding_grouped/", known = "141 words today, budget 120: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^float_", known = "59 words today, budget 40: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^home_usual/", known = "141 words today, budget 120: waits for its rewrite (the word rule, plan 3)" },
-	{ kind = "words", screen = "^inflight/", known = "95 words today, budget 12: waits for its rewrite (the word rule, plan 3)" },
+	{ kind = "words", screen = "^inflight/", known = "79 words today, budget 12: this shot counts all of Home beside the card; the card alone is held to 20 by its gallery scene (inflight.air, inflight.air_long)" },
 	{ kind = "words", screen = "^menu_chat/", known = "116 words today, budget 70: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^messages/", known = "132 words today, budget 120: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^messages_edit/", known = "132 words today, budget 120: waits for its rewrite (the word rule, plan 3)" },
@@ -232,6 +233,7 @@ local LIST = {
 	{ kind = "art", key = "^Bug%.lua:%d+.- over portal", known = "bug report: the art rule (plan 3.1, text fit group 4) found this text over a picture on the code of 5 Dec 2026; the screen that draws it moves the words clear of the picture and removes this entry" },
 	-- (2.6.2 step 14) empty Ride home below the Wuber Eats card scrolls in the folded view when the stack exceeds the clip
 	{ kind = "clipped", screen = "^home_eats_.*/folded$", key = "^Home%.lua:%d+%(Tokens%.lua%) ", detail = "view Home%.lua:%d+ Frame %(bottom", reason = "empty Ride home below the Wuber Eats card scrolls in the folded view when the stack is taller than the clip; whole once scrolled into view" },
+	{ locale = "zhCN", kind = "clipped", screen = "^home_eats_on/unfolded$", key = "^Home%.lua:%d+%(Tokens%.lua%) ", detail = "view Home%.lua:%d+ Frame %(bottom", reason = "(3.0.0) zhCN: the same scrolling list in the wide window: the line while Wuber looks for drivers lies across its lower edge; whole once scrolled into view. The new Ride home (claude/300-home) takes this entry out" },
 	-- (2.8.0 release fix) the order screen opened inside Ride home's list (tests/layout/eats_screens.lua home_eats_order): the list
 	-- scrolls itself so the gold Order button stands whole and clear of the edge fades (tests/eats/order_fold_test.lua); at the
 	-- normal size the screen is taller than the list, so a line of it can lie across an edge. Only the screen's text lines (Tokens),

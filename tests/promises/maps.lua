@@ -232,8 +232,8 @@ return function(Hunt)
 	Hunt.promise{
 		id = "maps.world_mine_marked",
 		area = "Maps",
-		text = "In the World view the continent you are on has its name in violet and the other one does not.",
-		source = "CHANGELOG 2.3.3 (World map: the continent you are on is brighter); design round 4 (its name in the accent violet, the other muted; gold is for price tags only)",
+		text = "In the World view the continent you are on has its name bright and the other one quiet.",
+		source = "CHANGELOG 2.3.3 (World map: the continent you are on is brighter); version 3 (its name in the brightest ink, the other quiet; violet is what you can press, gold is for price tags only)",
 		kind = "scenario",
 		needs = { fold = "unfolded" },
 		when = function(sit) return WIDE_OK(sit) end,
@@ -242,19 +242,19 @@ return function(Hunt)
 			if not wm then ctx:cannot("the World view did not show (maps.world_tap says so)") end
 			local here = ctx.facts.continent
 			if here == nil then ctx:na("the player is not on either continent") end
-			local ar, ag, ab = ctx.W.Theme.RGB("accent")
-			local function gold(label) -- (the name kept from 2.3: now "is in the accent violet")
+			local ar, ag, ab = ctx.W.Theme.RGB("white")
+			local function bright(label)
 				local r, g, b = label:GetTextColor()
 				return type(r) == "number" and math.abs(r - ar) < 0.02 and math.abs(g - ag) < 0.02 and math.abs(b - ab) < 0.02
 			end
 			local mine, other = wm.boxes[here], wm.boxes[here == 1 and 0 or 1]
 			if not (mine and other) then ctx:cannot("the world view has no continent labels") end
 			local myName = here == 1 and "Kalimdor" or "the Eastern Kingdoms"
-			if not gold(mine.label) then
-				ctx:fail(("You stand on %s, tap World, and its name is not in violet."):format(myName), onScreen(ctx))
+			if not bright(mine.label) then
+				ctx:fail(("You stand on %s, tap World, and its name does not stand out."):format(myName), onScreen(ctx))
 			end
-			if gold(other.label) then
-				ctx:fail(("You stand on %s, tap World, and the other continent's name is violet too, so you cannot tell where you are."):format(myName), onScreen(ctx))
+			if bright(other.label) then
+				ctx:fail(("You stand on %s, tap World, and the other continent's name is as bright, so you cannot tell where you are."):format(myName), onScreen(ctx))
 			end
 		end,
 	}

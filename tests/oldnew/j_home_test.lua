@@ -5,11 +5,18 @@ local X = dofile(T.dir .. "/lib/twin.lua")(T)
 local P = dofile(T.dir .. "/oldnew/lib.lua")(T)
 local ok, eq = T.ok, T.eq
 
+-- how often a player asked whether a Mage delivers. When it goes changed in 3.0.0 (allowed.lua), so the scripts count it themselves
+local function asks(w, name)
+	local n = 0
+	for _, e in ipairs(X.sent(w, name, "WUBER", "E")) do if e.text:find("^E~1~e1~a~") then n = n + 1 end end
+	return n
+end
+
 X.same("a raider asks for a summon and takes it back by the buttons of Ride home", function(w)
 	local LEAD, RAY = "Lea Dorn", "Ray Ash"
 	w:addBot(LEAD, { spot = "Blackrock Mountain", class = "WARRIOR" })
 	local cal = w:addClient(T.CAL, { spot = "Blackrock Mountain", class = "WARLOCK", shards = 20 })
-	local ray = w:addClient(RAY, { spot = "Orgrimmar", class = "ROGUE" })
+	local ray = w:addClient(RAY, { spot = "Orgrimmar", class = "ROGUE", saved = { Wuber = { eatsCard = false } } }) -- (no Eats, so no ask for Mages: that one goes later in 3.0.0 and would move what follows)
 	local names = { LEAD, T.CAL, RAY }
 	for i = 1, 5 do
 		local n = "Raider R" .. string.char(96 + i)
@@ -57,8 +64,10 @@ X.same("Wuber Eats: an order made with the buttons of the buyer's card, accepted
 	b.W.UI.Toggle(false)
 	P.wait(w, 60, "the card that says a Mage delivers", function() return P.sees(b, "Order") end)
 	w:advance(1)
+	local asked = asks(w, T.BEA)
 	P.clickWords(b, "Order")
 	w:advance(3)
+	eq(asks(w, T.BEA), asked + 1, "whoever presses it asks for Mages at once")
 	P.answer(w, b)
 	b:clickText("^Ana Smith ", { pattern = true })
 	w:advance(2)
@@ -74,6 +83,10 @@ X.same("Wuber Eats: an order made with the buttons of the buyer's card, accepted
 	P.clickWords(m, "Accept")
 	w:advance(3)
 	eq((b.W.Eats.Order(id) or {}).state, "accepted", "the buyer hears the yes")
+	-- the player scrolls to the button first, and how far is not the same on the old and the new card: both press it at the same moment
+	local at = w.time
+	b:scrollIntoView(P.sees(b, "Cancel"))
+	w:advance(at + 5 - w.time)
 	b:clickText("Cancel")
 	w:advance(3)
 	eq((m.W.Eats.Order(id) or {}).state, "bcancel", "the Mage hears that it was taken back")

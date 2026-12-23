@@ -26,22 +26,22 @@ A.attack("driver-fights-cancelled", "the driver is in a fight as the rider cance
 end)
 
 for _, fight in ipairs({ false, true }) do
-	A.attack("yes-dearer-page" .. (fight and "-fight" or ""), "asked at 51s the driver says yes at 8g" .. (fight and ", in a fight" or ""), function()
+	A.attack("yes-dearer-page" .. (fight and "-fight" or ""), "asked at 1g 1s the driver says yes at 8g" .. (fight and ", in a fight" or ""), function()
 		local S = C.booked(SCREENS.confirm)
 		if fight then C.fight(S) end
 		A.promise(C.yesKeepsPrice(S, T.ANITA, C.HIKED, C.SHOWN), "and the ride goes on")
-		A.promise(C.seesPrice(S.r, C.SHOWN), "at the 51s the page says")
+		A.promise(C.seesPrice(S.r, C.SHOWN), "at the 1g 1s the page says")
 		T.clean(S.w)
 	end)
 end
-A.attack("yes-dearer-place", "\"up to 52s\", asked at 51s: the driver says yes at 52s", function()
+A.attack("yes-dearer-place", "\"up to 1g 2s\", asked at 1g 1s: the driver says yes at 1g 2s", function()
 	local S = C.booked(SCREENS.place)
-	A.promise(C.yesKeepsPrice(S, T.ANITA, 5200, C.SHOWN), "and the ride goes on")
+	A.promise(C.yesKeepsPrice(S, T.ANITA, 10200, C.SHOWN), "and the ride goes on")
 	T.clean(S.w)
 end)
 A.attack("yes-dearer-next", "the second driver of a booking says yes at 8g", function()
 	local S = C.booked(SCREENS.place)
 	C.declineNow(S, T.ANITA)
-	C.yesKeepsPrice(S, T.BOB, C.HIKED, 5200)
+	C.yesKeepsPrice(S, T.BOB, C.HIKED, 10200)
 	T.clean(S.w)
 end)

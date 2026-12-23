@@ -4609,6 +4609,7 @@ L["What an hour of your time is worth, in gold. Wuber uses it to tell you if a f
 L["Explore"] = "Разведка"
 L["Flight map %d of %d"] = "Карта перелётов: %d из %d"
 L["%s: flight path and %s, %s"] = "%s: перелёт и %s, %s"
+L["Flight path and %s, %s"] = "Перелёт и %s, %s"
 
 -- UI/Driver/Rows.lua (2.7.0)
 L["Recent rides (%d of %d)"] = "Недавние поездки (%d из %d)"

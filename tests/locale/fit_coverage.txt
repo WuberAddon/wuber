@@ -2,7 +2,7 @@
 # drawn in the layout sweep, not in a slot and not only used by a self-sizing kind (tooltip, chat line, paragraph, row).
 # The test fails when the count rises. Lower it when it falls. "drawn" lines: the keys the English sweep drew (written by
 # WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 4290 keys in all.
-count	1806
+count	1805
 drawn	"Did someone order a spark?"
 drawn	"Going my way?"
 drawn	"Zap! Going up!"
@@ -39,6 +39,7 @@ drawn	%d more verified summons to %s
 drawn	%d of %d
 drawn	%d of %d in %s
 drawn	%d of %d picked up
+drawn	%d of %d places were left when this version came out.
 drawn	%d of them to %s
 drawn	%d open driver
 drawn	%d open drivers
@@ -168,6 +169,7 @@ drawn	67s summons for an hour, and riders see you first.
 drawn	7 days
 drawn	A Stowaway is here!
 drawn	A Warlock friend
+drawn	A Warlock friend or your own Warlock summons
 drawn	A Warlock of level 20+ who knows the summoning spell
 drawn	A Warlock who joins your crew later now summons too, and the button says why it wants you to click.
 drawn	A behind-the-scenes update so new versions of Wuber can reach you faster.
@@ -223,6 +225,7 @@ drawn	Always
 drawn	Animations
 drawn	Another ten
 drawn	Answered riders are asked your own price. To take less, set %s.
+drawn	Any class can run it: a Warlock friend or your own Warlock casts, you invite riders, set the price and press one big button.
 drawn	Anything you want to remember (200 letters)
 drawn	Anywhere in %s
 drawn	Arcane Plasma
@@ -295,6 +298,7 @@ drawn	Clean pickup
 drawn	Clear
 drawn	Click a size: the window changes at once. You can change it any time in Settings, This window.
 drawn	Click to help
+drawn	Click to see this driver.
 drawn	Clickers
 drawn	Clickers available
 drawn	Clickers offline: %s
@@ -330,6 +334,7 @@ drawn	Day Saver
 drawn	Daylight
 drawn	Daylight Deluxe
 drawn	Decline
+drawn	Deliver it with Wuber Eats: riders order from you, and you set your own fee.
 drawn	Delivering: on
 drawn	Dismiss
 drawn	Distances (time saved, map pins)
@@ -396,6 +401,8 @@ drawn	Fell out of a summon in a thunderstorm and kept the spark.
 drawn	Find a summon
 drawn	Find and be found through the game's Group Finder
 drawn	Find clickers
+drawn	Find drivers even when channels are busy
+drawn	Find drivers faster
 drawn	Find this in the %s tab.
 drawn	Finish a paid summon during a shift.
 drawn	First Fare
@@ -425,6 +432,7 @@ drawn	Full
 drawn	GLOW UP now shows only while open as a driver, with a crisp star crown on other players, plus cleaner battleground alerts.
 drawn	GLOW UP: when riders tip, their driver lights up with gold stars over their head.
 drawn	GLOWING
+drawn	Get Wuber Helper
 drawn	Gift ride
 drawn	Gifted
 drawn	Gifted %s
@@ -447,6 +455,7 @@ drawn	Group size
 drawn	Guild rides on the house
 drawn	Guildie: on the house
 drawn	Happy to click for Warlocks?
+drawn	Hardcore
 drawn	Has had its thumb out since the very first summon. Not fussy where to.
 drawn	Heard by riders: %d asked in the last 10 minutes
 drawn	Heard with the game's Sound Effects off.
@@ -463,6 +472,7 @@ drawn	Hour Saver
 drawn	How Wuber finds drivers
 drawn	How Wuber's messages went this session, as counts only: no player names. Wuber never sends this anywhere. Copy it and paste it where you like, for example the Wuber Discord, to help make Wuber faster.
 drawn	How big should Wuber be?
+drawn	How it works
 drawn	How the shift's gold is split
 drawn	How whispers leave
 drawn	Hungry? Thirsty? Our gnome courier is on it: press Order food or Order water, and a Mage delivers.
@@ -489,7 +499,9 @@ drawn	It can take a while. That is normal.
 drawn	It reaches every Wuber on your realm.
 drawn	Join today
 drawn	Just 10 more minutes
+drawn	Just help a friend's summons
 drawn	Just me
+drawn	Just open the console
 drawn	Just you
 drawn	Kalimdor
 drawn	Keep this window open to summon. The big button is set to show only in Wuber.
@@ -523,6 +535,7 @@ drawn	Lowest price I accept
 drawn	Loyal
 drawn	Main window
 drawn	Make a report to copy. Nothing is sent.
+drawn	Make sure it is running (look for its icon by your clock), then type /reload.
 drawn	Map
 drawn	Map pins %s · minimap %s
 drawn	Mark as paid
@@ -557,8 +570,8 @@ drawn	New effects for every ride: a new portal opening, riders beamed up, a Than
 drawn	New title
 drawn	New to driving? You Drive, You Decide asks a few short questions and sets Wuber up your way.
 drawn	Next
-drawn	Next stop %s? %s · %s · %s
 drawn	Next stop %s? %s summons there · %s.
+drawn	Next stop %s? %s · %s · %s
 drawn	Next stop rides
 drawn	Next stop · %s
 drawn	Next tip
@@ -580,6 +593,7 @@ drawn	No driver is open to %s right now.
 drawn	No driver right now
 drawn	No driver yet
 drawn	No drivers online
+drawn	No flight discovered here yet.
 drawn	No friends around? Press %s on the %s tab. In %s, the raiders click.
 drawn	No moving it by accident.
 drawn	No need to tell them about it
@@ -604,6 +618,7 @@ drawn	Nobody could take it right now
 drawn	Nobody in your group can invite. Make yourself group leader.
 drawn	Nobody summons to %s right now
 drawn	Nobody there? Wait a minute. Tap Ping drivers. Tap Tell me.
+drawn	Nobody this time. Thanks for staying.
 drawn	Nobody to wait for
 drawn	None set
 drawn	Normal
@@ -700,6 +715,7 @@ drawn	Ping drivers
 drawn	Pings, chimes and the summon alert.
 drawn	Pioneer Driver
 drawn	Pioneer Driver No. %d
+drawn	Places
 drawn	Places right now
 drawn	Play Wuber sounds on the Master channel
 drawn	Players Wuber won't invite or summon. Your crew shares this list.
@@ -721,14 +737,17 @@ drawn	PvP
 drawn	RIDERS CANNOT SEE YOU: crew not complete.
 drawn	RIDERS SEE YOU AS BUSY: crew on call
 drawn	RP
+drawn	RP-PvP
 drawn	Raid summons
 drawn	Raid summons - nobody waiting
 drawn	Raid summons are done. Open to everyone for 15 minutes?
+drawn	Raid summons at no charge for your own raid too
 drawn	Raid summons stopped
 drawn	Raincheck
 drawn	Rare: %s, %s to %s
 drawn	Read more
 drawn	Read these
+drawn	Ready to drive?
 drawn	Ready to teleport to %s
 drawn	Realm type
 drawn	Realm type: %s
@@ -764,6 +783,7 @@ drawn	Riders can't see you
 drawn	Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail.
 drawn	Riders find you on the map and in chat. Wuber invites them, whispers and reads the trade: you press one big button.
 drawn	Riders from your own guild pay nothing. Everyone else pays your normal price.
+drawn	Riders pay the Warlock who summons them
 drawn	Riders see "Group full"
 drawn	Riders see you as busy
 drawn	Riders see you as paused
@@ -778,6 +798,7 @@ drawn	Riders: the driver list has a "Sort: Price" / "Sort: Ready now" chip, an "
 drawn	Rides
 drawn	Riding
 drawn	Rose
+drawn	Run a summoning service
 drawn	Running
 drawn	STOWAWAYS
 drawn	Save
@@ -813,6 +834,7 @@ drawn	Sent next time the Wuber Helper runs.
 drawn	Serve it
 drawn	Set
 drawn	Set goal
+drawn	Set it up
 drawn	Set up driving
 drawn	Shadow
 drawn	Share
@@ -920,6 +942,7 @@ drawn	That's your 10th rider tonight.
 drawn	The %s costs nothing, %s slower
 drawn	The %s costs nothing, about %s slower
 drawn	The Group Finder is not available
+drawn	The Wuber Helper finds open drivers on every layer in seconds.
 drawn	The Wuber Helper sends it after you log out or /reload. Only your words and your Wuber version are sent.
 drawn	The big button in the Drive tab is smaller, so your riders get more room.
 drawn	The console under the big button.
@@ -1002,6 +1025,7 @@ drawn	Warlocks pause
 drawn	Warlocks who need clickers see you and your zone. If one adds you, accept the crew offer in your Wuber.
 drawn	Warlocks who need people to click their portal. Offer to click for one.
 drawn	Watch again
+drawn	Watch the 3-minute guide: wuber.io/mage
 drawn	Watch the runes, then click them in the same order.
 drawn	Water
 drawn	Water: up to %s
@@ -1035,6 +1059,7 @@ drawn	Where I stand
 drawn	Where riders are waiting or asking
 drawn	Where to get Wuber
 drawn	Where to?
+drawn	Which server type are you on?
 drawn	While you are open as a driver, every Wuber user on your realm and faction can see: your character's name and service name, that you are online, the place you stand in and where on its map, your price, whether you are free, busy or paused, how many are waiting and whether your group is full, who summons for you when that is another character, your PvP danger warning while there is one, your badge, your average summon time and summon count, your note, which Wuber version you use, and, with List me on, your name in the next release's starter list. While you are closed, your Wuber sends nothing about you. Riders who heard you in the last 14 days remember your name and the place you were at, so they can ask you again. Their Wuber also passes your name to other Wuber users so those can ask whether you are open (they see you only if you answer): for 30 minutes after it last heard you and, unless you turn off "List me in Wuber's starter list", for 24 hours (a Wuber founder's for 30 days). That switch also keeps the place (never your name) out of "Seen in the last 48 hours" on their screen.
 drawn	While you are open with "Guild rides on the house" on, every Wuber user on your realm and faction can also see that rides with you are on the house for your guild.
 drawn	While you quest, Wuber offers a ride when a driver is open near your next step.
@@ -1063,6 +1088,7 @@ drawn	Wuber Eats has a gnome courier: press Order water or Order food, and a Mag
 drawn	Wuber Eats invites your buyer on Accept, and 11 new top driver ranks climb from 2,000 to 99,999 summons.
 drawn	Wuber Eats now works in Simple mode too, and Mages who are Away are paused.
 drawn	Wuber Eats: Mages can deliver conjured water and food to other Wuber players for a small fee.
+drawn	Wuber Helper is a free Windows app that keeps the driver list fresh on every layer.
 drawn	Wuber Helper is installed, but no character is ticked in it.
 drawn	Wuber Helper is running, but its list is for %s, and Wuber doesn't know this character's realm type yet.
 drawn	Wuber Helper is running, but its list is for %s; this character is %s.
@@ -1136,6 +1162,7 @@ drawn	Your %s in Azeroth
 drawn	Your %s in short
 drawn	Your Mage comes to you. Your spot is shared with them until the order ends.
 drawn	Your Wuber Helper is out of date: wuber.io/helper
+drawn	Your Wuber Helper isn't updating. Is it running?
 drawn	Your badge
 drawn	Your bounty is up: drivers see you want it.
 drawn	Your bounty: %s for %s
@@ -1145,6 +1172,7 @@ drawn	Your crew
 drawn	Your crew isn't complete. Invite your clickers to the group.
 drawn	Your driver window now stays where you put it, even when the main window opens.
 drawn	Your driver window stays where you put it.
+drawn	Your first shift
 drawn	Your go-to driver
 drawn	Your group has %d of %d places taken. Remove finished riders, or raise Group size in Settings.
 drawn	Your messages aren't getting through

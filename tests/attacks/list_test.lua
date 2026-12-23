@@ -43,7 +43,7 @@ local EXPECTED = {
 	{ "row", "opens ride" },
 	{ "status", "look tried" },
 	{ "big-gone", "shut open" },
-	{ "ask", "price-5000 price-7500 price-10000 served books-nothing hands-over hands-over-tried zone" },
+	{ "ask", "price-10000 price-15000 price-20000 served books-nothing hands-over hands-over-tried zone" },
 	{ "rings", "ask tile moved" },
 	{ "reload", "ride" },
 }

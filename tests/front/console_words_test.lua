@@ -227,7 +227,7 @@ test("console words 7: End ride lands on unpaid Done page without the red 'Drive
 	local autoTxt = doneScreen.unpaidText.wuberText or ""
 	ok(autoTxt:find("Drivers can block riders who don't pay.", 1, true), "auto unpaid path shows block warning")
 	local redCode = r.W.Theme.Code("red")
-	local mutedCode = r.W.Theme.Code("muted")
+	local mutedCode = r.W.Theme.Code("quiet")
 	ok(not autoTxt:find(redCode, 1, true), "warning does NOT use red colour: " .. autoTxt)
 	ok(autoTxt:find(mutedCode, 1, true), "warning uses quiet muted colour: " .. autoTxt)
 

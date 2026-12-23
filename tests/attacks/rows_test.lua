@@ -10,7 +10,7 @@ local ROWS = SCREENS.rows
 -- One click on `part(S, key)` of the second driver's row: nothing is sent, that driver's page opens, and there one click on Request
 -- asks that driver. No invisible button lies over the row.
 local function rowOpensPage(part)
-	local S = C.scene({ second = { price = 5200, spot = "Booty Bay" } })
+	local S = C.scene({ second = { price = 10200, spot = "Booty Bay" } })
 	local r = S.r
 	ROWS.open(S)
 	S.w:advance(2.5)
@@ -23,10 +23,10 @@ local function rowOpensPage(part)
 	S.w:advance(1)
 	local sent = C.sent(S)
 	A.promise(#sent.asks == 0 and #sent.whispers == 0, "a click on a row asks for nothing")
-	A.promise(r.W.UI.state.screen == "confirm" and C.sees(r, "Bob") and C.seesPrice(r, 5200), "it opens that driver's page")
+	A.promise(r.W.UI.state.screen == "confirm" and C.sees(r, "Bob") and C.seesPrice(r, 10200), "it opens that driver's page")
 	r:clickOn(SCREENS.confirm.button(S))
 	S.w:advance(0.5)
-	C.oneRequest(S, C.sent(S), "after", { to = T.BOB, place = "Booty Bay", price = 5200 }, "Request there")
+	C.oneRequest(S, C.sent(S), "after", { to = T.BOB, place = "Booty Bay", price = 10200 }, "Request there")
 	T.clean(S.w)
 end
 A.attack("row-opens", "a click on a driver's row", function() rowOpensPage(ROWS.row) end)

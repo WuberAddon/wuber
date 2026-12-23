@@ -344,7 +344,7 @@ test("lab gated: /lab tour bird with FlightMapFrame open: Mia summons to the lon
 	local before = dbText(c)
 	local shots = cameraOn(c, function()
 		local card = Bd.Card()
-		return { card = card and H.visible(card) and card.text.wuberText or nil, map = env.FlightMapFrame:IsShown() }
+		return { card = card and H.visible(card) and card.text.wuberText .. ". " .. card.against.wuberText or nil, map = env.FlightMapFrame:IsShown() }
 	end)
 	local res = runTour(c, w, "/lab tour bird")
 	local lines = logSince(c, n0)

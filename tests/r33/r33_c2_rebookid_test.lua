@@ -5,7 +5,7 @@ local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 
 local ANA, BEA, CAL, TESTCHAR = "Ana Smith", "Bea Jones", "Cal Brown", "Wuber TestCharacter"
 local SPOT = "Undercity"
-local FARE = 5000
+local FARE = 10000
 
 local function key(name) return (name:lower():gsub("[%s%-]+", " ")) end
 

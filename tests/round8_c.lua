@@ -214,14 +214,14 @@ test("r8 c: home - nobody serves a known place: pin a bounty; the chip; x takes 
 	ok(has(r, "Nobody summons to Gadgetzan right now", true), "the empty state: " .. texts(r))
 	ok(has(r, "Pin a bounty so drivers see you want it:", true), "the ask")
 	ok(has(r, "A bounty is a wish, not a payment. You still pay the driver's fare.", true), "the note")
-	for _, label in ipairs({ "50s", "75s", "1g", "Custom" }) do ok(has(r, "^" .. label .. "$"), "pick " .. label) end
+	for _, label in ipairs({ "1g", "1g 50s", "2g", "Custom" }) do ok(has(r, "^" .. label .. "$"), "pick " .. label) end
 	local bb = s.empty.bounty
 	bb.picks[2]:Click()
 	w:advance(0.5)
 	bb.pin:Click()
 	w:advance(1)
 	eq(pinned and pinned[1], "Gadgetzan", "pinned the place")
-	eq(pinned and pinned[2], 7500, "75s")
+	eq(pinned and pinned[2], 15000, "1g 50s")
 	ok(has(r, "Your bounty is up", true), "pinned: " .. texts(r))
 	-- a served place: no bounty offer
 	r.W.UI.SetSearch("Undercity")
@@ -230,7 +230,7 @@ test("r8 c: home - nobody serves a known place: pin a bounty; the chip; x takes 
 	-- the chip on the list
 	r.W.UI.SetSearch("")
 	w:advance(1)
-	ok(H.visible(s.bountyChip) and s.bountyChip.text.wuberText == "Your bounty: 75s for Gadgetzan"
+	ok(H.visible(s.bountyChip) and s.bountyChip.text.wuberText == "Your bounty: 1g 50s for Gadgetzan"
 		and tostring(s.bountyChip.row.sub.wuberText):match("^%d+ min$"), "the bounty row (design 2: a plain row, Take down as a link): " .. texts(r))
 	s.bountyChip.close:Click()
 	w:advance(1)
@@ -253,21 +253,21 @@ test("r8 c: 2.3.2 - bounty Custom: the box and the amount agree after another pi
 	w:advance(0.3)
 	local eb = bb.custom.edit
 	eb:GetScript("OnEditFocusGained")(eb)
-	eb:SetText("60s")
+	eb:SetText("1g 60s")
 	eb:GetScript("OnEnterPressed")(eb)
 	w:advance(0.3)
-	eq(bb.copper, 6000, "60s committed")
+	eq(bb.copper, 16000, "1g 60s committed")
 	bb.picks[3]:Click()
-	eq(bb.copper, 10000, "1g")
-	eb:SetText("60s") -- (T.Field keeps an unmanaged box's text; this branch's Forms may still clear it)
+	eq(bb.copper, 20000, "2g")
+	eb:SetText("1g 60s") -- (T.Field keeps an unmanaged box's text; this branch's Forms may still clear it)
 	bb.picks[4]:Click()
 	w:advance(0.3)
-	eq(bb.custom:Text(), "60s", "the box still shows 60s")
-	eq(bb.copper, 6000, "and the amount follows it")
+	eq(bb.custom:Text(), "1g 60s", "the box still shows 1g 60s")
+	eq(bb.copper, 16000, "and the amount follows it")
 	ok(not bb.pin.inactive, "Pin is live")
 	bb.pin:Click()
 	w:advance(0.5)
-	eq(pinned, 6000, "pinned 60s")
+	eq(pinned, 16000, "pinned 1g 60s")
 	clean(w)
 end)
 
@@ -305,7 +305,7 @@ test("r8 c: round 9 Y2 - the empty Home: usual hours from real times, the bell a
 	local e = s.empty
 	ok(H.visible(e), "the empty state")
 	eq(e.title.wuberText, "No drivers online", "plainly: nobody online")
-	eq(e.sub.wuberText, "Drivers show up here the moment they go online. Fares from 50s.", "no times made up")
+	eq(e.sub.wuberText, "Drivers show up here the moment they go online. Fares from 1g.", "no times made up")
 	ok(H.visible(e.watch) and not H.visible(e.bountyGo), "default watch button shows, bounty hidden until More")
 	-- rides in the evenings (19:00-21:59 on four days): "7-10pm"
 	local stamp = r.env.time()
@@ -799,7 +799,7 @@ test("r8 c e2e: raincheck: asked on Sorry, accepted on the offer card, used on r
 	d.W.Listen("RAINCHECK", function(op, a, key, addr)
 		if op == "ask" then
 			book.given = { id = "Rc0000C1", rider = key }
-			d.W.Raincheck.Give(a, addr, "Rc0000C1", d.env.time() + 7 * 86400, 5000, "Anita Lift")
+			d.W.Raincheck.Give(a, addr, "Rc0000C1", d.env.time() + 7 * 86400, 10000, "Anita Lift")
 		elseif op == "accept" and book.given and book.given.id == a and book.given.rider == key then
 			book.active = true
 		end
@@ -812,7 +812,7 @@ test("r8 c e2e: raincheck: asked on Sorry, accepted on the offer card, used on r
 	w:move(ANITA, "Orgrimmar")
 	w:advance(2)
 	ok(w:openTrade(w:player(ANITA), w:player(TESTCHAR)), "a trade")
-	w:tradeMoney(w:player(TESTCHAR), 5000)
+	w:tradeMoney(w:player(TESTCHAR), 10000)
 	w:tradeAccept(w:player(ANITA))
 	w:tradeAccept(w:player(TESTCHAR))
 	w:advance(1)
@@ -837,9 +837,9 @@ test("r8 c e2e: raincheck: asked on Sorry, accepted on the offer card, used on r
 	r.W.UI.Show("confirm", "anita lift")
 	w:advance(1.5)
 	local s = r.W.UI.state.screens.confirm
-	ok(H.visible(s.rc) and has(r, "Use raincheck (covers 50s)", true), "Confirm offers the raincheck: " .. texts(r))
+	ok(H.visible(s.rc) and has(r, "Use raincheck (covers 1g)", true), "Confirm offers the raincheck: " .. texts(r))
 	ok(s.rc.toggle.on, "on by default")
-	ok(has(r, "Raincheck covers 50s · nothing to pay", true), "what to pay: " .. texts(r))
+	ok(has(r, "Raincheck covers 1g · nothing to pay", true), "what to pay: " .. texts(r))
 	local ride2, why = r.W.RequestRide("anita lift")
 	ok(ride2, "booked again: " .. tostring(why))
 	w:advance(1)
@@ -848,7 +848,7 @@ test("r8 c e2e: raincheck: asked on Sorry, accepted on the offer card, used on r
 	d.W.AcceptRequest(ride2.id, 5, nil, nil, book.active and inc.voucher == book.given.id and inc.buyerKey == book.given.rider)
 	w:advance(1)
 	local rv = { price = r.W.ride.price, raw = r.W.ride }
-	eq(r.W.UI.RaincheckLine(rv), "Raincheck covers 50s · nothing to pay", "the driver took it")
+	eq(r.W.UI.RaincheckLine(rv), "Raincheck covers 1g · nothing to pay", "the driver took it")
 	eq(r.W.UI.PayTotal(rv), 0, "nothing to type")
 	clean(w)
 end)

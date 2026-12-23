@@ -11,7 +11,7 @@ for _, loc in ipairs({ "deDE", "ruRU" }) do
 	for _, way in ipairs({ "stuck", "drawn" }) do
 		local tail = loc:sub(1, 2) .. "-" .. way
 		local function opens(spot, faction, swap)
-			local S = C.scene({ rider = C.language(loc), faction = faction, second = { price = 5200, state = "busy", spot = spot } })
+			local S = C.scene({ rider = C.language(loc), faction = faction, second = { price = 10200, state = "busy", spot = spot } })
 			local b = C.open(S, SCREENS.home)
 			C.holdsStill(S, b, S.r.env.WuberRequestButton, way, function()
 				S.b.offer.state = "open"

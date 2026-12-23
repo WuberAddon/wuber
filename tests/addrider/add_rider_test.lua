@@ -140,7 +140,7 @@ test("add rider: one click does exactly what the menu's choice does: state, pric
 	ok(a.wires:find("ADD~%d+~" .. EVE), "the crew hears ADD: " .. a.wires)
 	eq(a.dan, "joined", "Dan keeps his place")
 	ok(a.cast, "her summon came round")
-	ok(a.lines:find("50", 1, true), "she was told the price: " .. a.lines)
+	ok(a.lines:find("1g", 1, true), "she was told the price: " .. a.lines)
 	for k, v in pairs(b) do eq(a[k], v, "the same as the menu's choice: " .. k) end
 end)
 

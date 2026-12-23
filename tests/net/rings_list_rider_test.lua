@@ -644,7 +644,7 @@ local function bookScene(told)
 	w:advance(3)
 	states[#states + 1] = r.W.ride and r.W.ride.state
 	if w:openTrade(r, x) then
-		w:tradeMoney(r, 5000)
+		w:tradeMoney(r, 10000)
 		w:tradeAccept(r)
 		w:tradeAccept(x)
 	end

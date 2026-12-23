@@ -30,16 +30,16 @@ local function setupArrivedRide(priceCopper, acceptUnder)
 	local r = T.rider(w, T.TESTCHAR, { spot = "Ratchet", money = 500000 })
 	T.settle(w)
 	local DR = d.W.Drive
-	DR.char().price = priceCopper or 5000
+	DR.char().price = priceCopper or 10000
 	if acceptUnder ~= nil then DR.SetOpt("acceptUnder", acceptUnder) end
 	T.goOnline(d)
 	w:advance(1)
 	local ride = r.W.RequestRide("anita lift")
 	ok(ride, "ride requested")
 	w:advance(1)
-	local gold = math.max(1, math.floor((priceCopper or 5000) / 10000 + 0.5))
-	if (priceCopper or 5000) < 10000 then
-		-- RequestRide uses beacon price; whisper rider flow works at any silver price such as 50s
+	local gold = math.max(1, math.floor((priceCopper or 10000) / 10000 + 0.5))
+	if (priceCopper or 10000) < 20000 then
+		-- RequestRide uses beacon price; whisper rider flow works at any price such as 1g
 		d.W.Drive.Do("ARRIVED", T.TESTCHAR)
 	end
 	if not DR.customers["testchar two"] and not DR.customers[d.W.Key(T.TESTCHAR)] then
@@ -106,36 +106,36 @@ test("trade sound: W.SOUND.trade is 39516, distinct from other W.SOUND entries, 
 end)
 
 test("trade sound: waits for quoted price even with acceptUnder on, plays once per trade, and plays again on a new trade", function()
-	local w, d, r, cust = setupArrivedRide(5000, true)
+	local w, d, r, cust = setupArrivedRide(10000, true)
 	local DR = d.W.Drive
 	local btn = d.env.WuberDriveButton
 	ok(btn and H.visible(btn), "WuberDriveButton is visible")
-	eq(DR.Due(cust), 5000, "customer owes 50s quoted price")
+	eq(DR.Due(cust), 10000, "customer owes 1g quoted price")
 	eq(tradeSoundCount(d), 0, "no trade sound before trade opens")
 
 	ok(w:openTrade(r, d), "trade opened")
 	w:advance(0.2)
 	eq(tradeSoundCount(d), 0, "no trade sound at 0c")
 
-	-- Rider types "5" in silver on the way to "50": acceptUnder makes button say Accept 5s, but below 50s quoted price
+	-- Rider types "5" in silver first: acceptUnder makes button say Accept 5s, but below 1g quoted price
 	w:typeTradeMoney(r.player, 0, 5, 0)
 	w:advance(0.2)
 	eq(btn.title:GetText(), "Accept 5s from " .. d.W.Short(T.TESTCHAR), "button shows Accept 5s while acceptUnder is on")
-	eq(tradeSoundCount(d), 0, "silent below quoted 50s price (at 5s)")
+	eq(tradeSoundCount(d), 0, "silent below quoted 1g price (at 5s)")
 
-	-- Rider types "49" in silver: still 1s below quoted 50s
-	w:typeTradeMoney(r.player, 0, 49, 0)
+	-- Rider types "99" in silver: still 1s below quoted 1g
+	w:typeTradeMoney(r.player, 0, 99, 0)
 	w:advance(0.2)
-	eq(tradeSoundCount(d), 0, "silent at 49s (1s below quoted 50s)")
+	eq(tradeSoundCount(d), 0, "silent at 99s (1s below quoted 1g)")
 
-	-- Rider finishes typing "50" in silver: reaches quoted 50s -> plays once
-	w:typeTradeMoney(r.player, 0, 50, 0)
+	-- Rider types 1 in gold: reaches quoted 1g -> plays once
+	w:typeTradeMoney(r.player, 1, 0, 0)
 	w:advance(0.2)
-	eq(btn.title:GetText(), "Accept 50s from " .. d.W.Short(T.TESTCHAR), "button shows Accept 50s")
-	eq(tradeSoundCount(d), 1, "plays once when offered gold reaches quoted 50s")
+	eq(btn.title:GetText(), "Accept 1g from " .. d.W.Short(T.TESTCHAR), "button shows Accept 1g")
+	eq(tradeSoundCount(d), 1, "plays once when offered gold reaches quoted 1g")
 
-	-- Same trade: rider adds a tip (60s), accepts trade, button refreshes and driver clicks real WuberDriveButton -> still 1
-	w:typeTradeMoney(r.player, 0, 60, 0)
+	-- Same trade: rider adds a tip (1g 10s), accepts trade, button refreshes and driver clicks real WuberDriveButton -> still 1
+	w:typeTradeMoney(r.player, 1, 10, 0)
 	w:tradeAccept(r.player)
 	w:advance(0.2)
 	DR.Button.Refresh()
@@ -169,14 +169,14 @@ test("trade sound: uses agreed deal price or remaining partial balance when due 
 	DR.opts().autoInvite, DR.opts().watchPublic, DR.opts().autoPublic = true, true, true
 	DR.SetOpt("skipLowOffers", false)
 	DR.SetOpt("acceptUnder", true)
-	DR.char().price = 10000
-	DR.SetLowestPrice(6000)
-	ok(DR.SetOpen(true), "driver open at 1g with 60s lowest price")
+	DR.char().price = 20000
+	DR.SetLowestPrice(16000)
+	ok(DR.SetOpen(true), "driver open at 2g with 1g 60s lowest price")
 	w:advance(3)
 
-	-- Agreed lower deal of 70s via public Trade chat
+	-- Agreed lower deal of 1g 70s via public Trade chat
 	local faction = (d.player and d.player.faction) or "Horde"
-	w:chatFrom(T.TESTCHAR, "wtb summon to org 70s", "CHANNEL", "Trade", faction)
+	w:chatFrom(T.TESTCHAR, "wtb summon to org 1g 70s", "CHANNEL", "Trade", faction)
 	w:advance(0.5)
 	if not r.W.InGroup() then
 		r.env.AcceptGroup()
@@ -187,24 +187,24 @@ test("trade sound: uses agreed deal price or remaining partial balance when due 
 	w:advance(1)
 	local cust = DR.customers[d.W.Key(T.TESTCHAR)]
 	ok(cust ~= nil, "agreed deal customer record exists")
-	eq(cust.price, 7000, "agreed deal price is 70s")
-	eq(DR.Due(cust), 7000, "due is 70s")
+	eq(cust.price, 17000, "agreed deal price is 1g 70s")
+	eq(DR.Due(cust), 17000, "due is 1g 70s")
 
-	ok(w:openTrade(r, d), "trade opened for 70s deal")
-	w:typeTradeMoney(r.player, 0, 69, 0)
+	ok(w:openTrade(r, d), "trade opened for 1g 70s deal")
+	w:typeTradeMoney(r.player, 1, 69, 0)
 	w:advance(0.2)
-	eq(tradeSoundCount(d), 0, "silent at 69s below 70s agreed deal")
-	w:typeTradeMoney(r.player, 0, 70, 0)
+	eq(tradeSoundCount(d), 0, "silent at 1g 69s below 1g 70s agreed deal")
+	w:typeTradeMoney(r.player, 1, 70, 0)
 	w:advance(0.2)
-	eq(tradeSoundCount(d), 1, "plays at 70s agreed deal")
+	eq(tradeSoundCount(d), 1, "plays at 1g 70s agreed deal")
 	w:tradeCancel(r.player)
 	w:advance(0.5)
 
-	-- Partial payment already made: 40s paid of 70s -> 30s remaining due
+	-- Partial payment already made: 1g 40s paid of 1g 70s -> 30s remaining due
 	DR.SetOpt("acceptUnder", false)
-	DR.Do("PAID", cust.name, 4000)
+	DR.Do("PAID", cust.name, 14000)
 	DR.SetOpt("acceptUnder", true)
-	eq(DR.Due(cust), 3000, "30s remaining due after 40s partial payment")
+	eq(DR.Due(cust), 3000, "30s remaining due after 1g 40s partial payment")
 	ok(w:openTrade(r, d), "trade opened for remaining 30s balance")
 	w:typeTradeMoney(r.player, 0, 29, 0)
 	w:advance(0.2)
@@ -230,7 +230,7 @@ test("trade sound: uses agreed deal price or remaining partial balance when due 
 end)
 
 test("trade sound: respects Sounds off, Driver sounds All/Fares/Off, and Master channel setting", function()
-	local w, d, r = setupArrivedRide(5000, false)
+	local w, d, r = setupArrivedRide(10000, false)
 	local W = d.W
 
 	-- 1. W.db.sound = false (even with soundMaster = true): silent
@@ -238,7 +238,7 @@ test("trade sound: respects Sounds off, Driver sounds All/Fares/Off, and Master 
 	W.db.soundMaster = true
 	W.db.driverSounds = "all"
 	ok(w:openTrade(r, d), "trade 1 opened with sound=false")
-	w:typeTradeMoney(r.player, 0, 50, 0)
+	w:typeTradeMoney(r.player, 1, 0, 0)
 	w:advance(0.2)
 	eq(tradeSoundCount(d), 0, "silent when W.db.sound is false")
 	w:tradeCancel(r.player)
@@ -249,7 +249,7 @@ test("trade sound: respects Sounds off, Driver sounds All/Fares/Off, and Master 
 	W.db.soundMaster = false
 	W.db.driverSounds = "off"
 	ok(w:openTrade(r, d), "trade 2 opened with driverSounds=off")
-	w:typeTradeMoney(r.player, 0, 50, 0)
+	w:typeTradeMoney(r.player, 1, 0, 0)
 	w:advance(0.2)
 	eq(tradeSoundCount(d), 0, "silent when W.db.driverSounds is off")
 	w:tradeCancel(r.player)
@@ -259,7 +259,7 @@ test("trade sound: respects Sounds off, Driver sounds All/Fares/Off, and Master 
 	W.db.driverSounds = "fares"
 	W.db.soundMaster = false
 	ok(w:openTrade(r, d), "trade 3 opened with driverSounds=fares, soundMaster=false")
-	w:typeTradeMoney(r.player, 0, 50, 0)
+	w:typeTradeMoney(r.player, 1, 0, 0)
 	w:advance(0.2)
 	eq(tradeSoundCount(d), 1, "plays when driverSounds is fares")
 	eq(lastTradeSoundChannel(d), nil, "soundMaster=false uses default channel")
@@ -270,7 +270,7 @@ test("trade sound: respects Sounds off, Driver sounds All/Fares/Off, and Master 
 	W.db.driverSounds = "all"
 	W.db.soundMaster = true
 	ok(w:openTrade(r, d), "trade 4 opened with driverSounds=all, soundMaster=true")
-	w:typeTradeMoney(r.player, 0, 50, 0)
+	w:typeTradeMoney(r.player, 1, 0, 0)
 	w:advance(0.2)
 	eq(tradeSoundCount(d), 2, "plays when driverSounds is all")
 	eq(lastTradeSoundChannel(d), "Master", "soundMaster=true plays on Master channel")
@@ -279,7 +279,7 @@ test("trade sound: respects Sounds off, Driver sounds All/Fares/Off, and Master 
 end)
 
 test("trade sound: waits while big button is hidden or in combat, and plays once shown out of combat", function()
-	local w, d, r = setupArrivedRide(5000, false)
+	local w, d, r = setupArrivedRide(10000, false)
 	local DR = d.W.Drive
 	local btn = d.env.WuberDriveButton
 
@@ -288,7 +288,7 @@ test("trade sound: waits while big button is hidden or in combat, and plays once
 	w:advance(0.2)
 	eq(btn:IsShown(), false, "button hidden while SetShown(false) and undocked")
 	ok(w:openTrade(r, d), "trade opened while button hidden")
-	w:typeTradeMoney(r.player, 0, 50, 0)
+	w:typeTradeMoney(r.player, 1, 0, 0)
 	w:advance(0.2)
 	eq(tradeSoundCount(d), 0, "silent while big button is hidden")
 	DR.Button.SetShown(true)
@@ -302,18 +302,18 @@ test("trade sound: waits while big button is hidden or in combat, and plays once
 	ok(w:openTrade(r, d), "second trade opened before combat")
 	w:enterCombat(d)
 	w:advance(0.1)
-	w:typeTradeMoney(r.player, 0, 50, 0)
+	w:typeTradeMoney(r.player, 1, 0, 0)
 	w:advance(0.2)
 	eq(tradeSoundCount(d), 1, "silent while in combat (button shows Paused during combat)")
 	w:leaveCombat(d)
 	w:advance(0.2)
-	eq(btn.title:GetText(), "Accept 50s from " .. d.W.Short(T.TESTCHAR), "button shows Accept 50s after combat")
-	eq(tradeSoundCount(d), 2, "plays once when combat ends and button shows Accept 50s")
+	eq(btn.title:GetText(), "Accept 1g from " .. d.W.Short(T.TESTCHAR), "button shows Accept 1g after combat")
+	eq(tradeSoundCount(d), 2, "plays once when combat ends and button shows Accept 1g")
 
 	-- 3. Stale plan guard: if DR.trade cleared before Place runs, does not play
 	w:tradeCancel(r.player)
 	w:advance(0.5)
-	btn.plan = { acceptTrade = { money = 5000 }, acceptMin = 5000 }
+	btn.plan = { acceptTrade = { money = 10000 }, acceptMin = 10000 }
 	DR.Button.Place()
 	eq(tradeSoundCount(d), 2, "stale plan.acceptTrade ~= DR.trade does not play")
 

@@ -351,6 +351,45 @@ test("gallery wear: themes and looks are Wuber's own tables, and an unknown one 
 end)
 
 ---------------------------------------------------------------------------
+-- A long run holds one fake game at a time (kept until the end they came to 3 to 5 GB, and the hosted machine stopped the check)
+---------------------------------------------------------------------------
+
+test("gallery: a screen's game is given back once it has been looked at, and a test that asks for no such thing keeps its own", function()
+	local keep = { H.textMetrics, H.TEXT_PIXELS, H.ALPHA_HOLD, H.NewWorld }
+	local function most(release) -- -> how many earlier games were still held when a shot opened its own, shots, res
+		local untag, held, games = nil, 0, 0
+		H.release()
+		H.NewWorld = function(...)
+			held, games = math.max(held, #H.made), games + 1
+			return keep[4](...)
+		end
+		local good, res = pcall(function()
+			local E2 = assert(loadfile(root .. "/tests/layout/engine.lua"))(H)
+			local tag = E2.tag
+			E2.tag = function(...) untag = tag(...) return untag end
+			local Run = assert(loadfile(root .. "/tests/layout/run.lua"))(H, E2, root)
+			return Run.config({ w = 1920, h = 1080, ui = 1, scale = 1 }, { screens = { "trips.empty", "trips.first" }, release = release })
+		end)
+		if type(untag) == "function" then untag() end
+		H.textMetrics, H.TEXT_PIXELS, H.ALPHA_HOLD, H.NewWorld = keep[1], keep[2], keep[3], keep[4]
+		if not good then error(res, 0) end
+		eq(table.concat(res.broken, " | ") .. table.concat(res.errors, " | "), "", "the shots ran")
+		ok(res.shots >= 2 and games == res.shots, "a game for each shot: " .. games .. " for " .. res.shots)
+		return held, res
+	end
+	local held, res = most(true)
+	eq(held, 0, "no earlier game is held when the next shot begins")
+	eq(#H.made, 0, "nor at the end")
+	local kept, same = most(nil)
+	eq(kept, same.shots - 1, "control: without it they are all kept")
+	eq(#res.hits, #same.hits, "the same is found either way")
+	local tool = assert(io.open(root .. "/tools/layout-check.lua", "rb"))
+	local text = tool:read("*a")
+	tool:close()
+	ok(text:find("release = true", 1, true), "the layout check asks for it")
+end)
+
+---------------------------------------------------------------------------
 -- The whole way, through the layout check itself (a process of its own: it brings its own fonts)
 ---------------------------------------------------------------------------
 

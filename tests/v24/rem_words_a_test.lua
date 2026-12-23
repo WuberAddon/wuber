@@ -1,5 +1,6 @@
 -- Wuber 2.4, words: Skip the bird, non-Warlock wizard step 1, Messages list. Loaded by tests/run.lua with its helper table T.
 local T = ...
+local said = assert(loadfile(T.dir .. "/v3_bird/said.lua"))() -- (3.0.0) all the words of the card, top to bottom, the fare last
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
 local NODES = {
@@ -64,8 +65,8 @@ test("v24 words: Skip the bird card shows two short lines, Book pill, and old se
 	w:advance(0.5)
 	local c = Mod.Card()
 	ok(c and H.visible(c), "the bird card shows")
-	ok(#r:findText("^Summon 30 sec%. Fly about") > 0, "line 1 shows Summon 30 sec. Fly about")
-	ok(#r:findText("Mia · Tarren Mill · 50s", nil, true) > 0, "line 2 shows Mia · Tarren Mill · 50s")
+	ok(#r:findText("^Summon 30 sec$") > 0 and #r:findText("^Fly about") > 0, "the first lines show Summon 30 sec, Fly about")
+	ok(#r:findText("^Mia · Tarren Mill$") > 0 and said(c):find("Mia · Tarren Mill · 50s", 1, true), "the next shows Mia · Tarren Mill and 50s")
 	ok(r:button("Book") ~= nil, "pill reads Book")
 	eq(#r:findText("really", nil, true), 0, "no visible text contains really")
 	eq(#r:findText("Skip the bird:", nil, true), 0, "no visible text contains Skip the bird:")
@@ -74,11 +75,11 @@ test("v24 words: Skip the bird card shows two short lines, Book pill, and old se
 	ok(oldMsg:find("Skip the bird:", 1, true) ~= nil, "Mod.Message keeps the old sentence")
 	local S = H.state
 	local gt = r.env.GameTooltip
-	S[c].scripts.OnEnter(c)
+	S[c.hit].scripts.OnEnter(c.hit)
 	ok(H.visible(gt), "card tooltip shows")
-	ok((c.tipBody or ""):find("A Wuber driver summons there faster than the flight. Click to book.", 1, true) ~= nil, "tooltip keeps lead paragraph")
-	ok((c.tipBody or ""):find(oldMsg, 1, true) ~= nil, "tooltip second paragraph is Mod.Message")
-	S[c].scripts.OnLeave(c)
+	ok((c.wuberShown.tip or ""):find("A Wuber driver summons there faster than the flight. Click to book.", 1, true) ~= nil, "tooltip keeps lead paragraph")
+	ok((c.wuberShown.tip or ""):find(oldMsg, 1, true) ~= nil, "tooltip second paragraph is Mod.Message")
+	S[c.hit].scripts.OnLeave(c.hit)
 	eq(#w.errors, 0, "no Lua errors")
 	T.clean(w)
 end)
@@ -88,7 +89,7 @@ test("v24 words: Skip the bird card writes a 75 s summon wait as Summon about 1 
 	W.UI.SummonWait = function() return 75 end
 	w:openTaxiMap(r, NODES)
 	w:advance(0.5)
-	ok(#r:findText("^Summon about 1 min%.") > 0, "line 1 starts Summon about 1 min.")
+	ok(#r:findText("^Summon about 1 min$") > 0, "line 1 starts Summon about 1 min.")
 	eq(#w.errors, 0, "no Lua errors")
 	T.clean(w)
 end)

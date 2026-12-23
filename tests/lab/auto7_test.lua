@@ -148,7 +148,7 @@ local BREAKS = {
 	{ "a_rider_checks", "PR-115", "UI/Moments.lua", "\t\tUI.SelectTab(\"Trips\")\n\t\t-- the tap asked for Trips", "\t\t-- the tap asked for Trips", "tab" },
 	{ "a_rider_checks", "PR-116", "UI/Rider/Trips.lua", 'if type(t) == "table" and not t.unpaid then', 'if type(t) == "table" then', "trips" },
 	{ "a_rider_checks", "PR-116", "Core/Stats.lua", "if trip.unpaid then return end", "", "rides" },
-	{ "a_rider_checks", "PR-48", "UI/Map/Pins.lua", 'tag:SetPoint("TOP", pin, "BOTTOM", 0, -(12 + 3))', 'tag:SetPoint("TOP", pin, "BOTTOM", 0, -3)', "aura frame" },
+	{ "a_rider_checks", "PR-48", "UI/Map/Pins.lua", 'tag:SetPoint("TOP", pin.body, "BOTTOM", 0, -(12 + 3))', 'tag:SetPoint("TOP", pin.body, "BOTTOM", 0, -3)', "aura frame" },
 	{ "a_pill_hit", "PR-45", "UI/Phone.lua", "if state then isl:EnableMouse(pillClickShows(rv)) end", "if state then isl:EnableMouse(true) end", "takes the mouse" },
 }
 for i, b in ipairs(BREAKS) do

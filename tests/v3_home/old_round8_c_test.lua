@@ -52,7 +52,7 @@ test("r8 c e2e: a bounty pinned on Home is served: the rider's toast names the d
 	home.empty.bounty.pin:Click()
 	w:advance(2)
 	local mine = r.W.Bounty.Mine()
-	ok(mine and mine.place == "Gadgetzan" and mine.copper == 7500, "pinned 75s for Gadgetzan")
+	ok(mine and mine.place == "Gadgetzan" and mine.copper == 15000, "pinned 1g 50s for Gadgetzan")
 	eq(#d.W.Bounty.Demand(), 1, "Anita sees what Wuber wants")
 	r.W.UI.SetSearch("")
 	w:advance(1)

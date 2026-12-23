@@ -31,7 +31,7 @@ local function eatsWorld()
 	b.W.Char().eatsOffer = { bought = true }
 	d:setBag(6265, 10)
 	d.W.Drive.SetDest("Winterspring")
-	d.W.Drive.SetPrice(5000)
+	d.W.Drive.SetPrice(10000)
 	d.W.Drive.SetOpen(true)
 	m:setBag(5350, 40)
 	m:setBag(5349, 20)
@@ -58,7 +58,7 @@ test("eats break: a booking that starts takes the Eats card and its order sheet 
 		w:advance(0.5)
 	end
 	eq(card.isOpen, true, "the order sheet is open")
-	local started, why = b.W.Booking.Start("Winterspring", 5000)
+	local started, why = b.W.Booking.Start("Winterspring", 10000)
 	ok(started ~= nil, "the booking starts: " .. tostring(why))
 	w:advance(0.5)
 	b.W.UI.Show("home")
@@ -77,7 +77,7 @@ test("eats break: the card comes back, closed, when the booking is over", functi
 	w:advance(0.5)
 	local card = b.W.UI.state.screens.home.content.wuberEatsCard
 	if not card then ok(false, "the card is made") T.clean(w) return end
-	ok(b.W.Booking.Start("Winterspring", 5000) ~= nil, "the booking starts")
+	ok(b.W.Booking.Start("Winterspring", 10000) ~= nil, "the booking starts")
 	w:advance(0.5)
 	b.W.UI.Show("home")
 	w:advance(0.5)

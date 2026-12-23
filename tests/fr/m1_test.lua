@@ -26,11 +26,11 @@ end
 test("fr m1 HUNT-121: the mid-flight card shows the driver's new price while it is up", function()
 	local w, r = setup()
 	local Mod = r.W.Mod("UI.InFlight")
-	ok(#r:findText("Book · 50s", false, true) > 0, "starts at 50s")
+	eq(Mod.Card().fare:GetText(), "50s", "starts at 50s")
 	r.W.drivers["mia runner"].price = 7200
 	w:advance(3)
-	ok(#r:findText("Book · 72s", false, true) > 0, "now 72s")
-	eq(#r:findText("Book · 50s", false, true), 0, "the old price is gone")
+	eq(Mod.Card().fare:GetText(), "72s", "now 72s")
+	eq(#r:findText("50s", false, true), 0, "the old price is gone")
 	eq(Mod.Driver(), "mia runner", "still his card")
 	eq(#w.errors, 0, table.concat(w.errors, "\n"))
 	T.clean(w)
@@ -69,20 +69,22 @@ test("fr m1 HUNT-127: the Skip the bird card is in a strata above the window, so
 		function f.SetPoint() end
 		return f
 	end
+	r.W.drivers["mia runner"] = { name = "Mia Runner", key = "mia runner", dest = "Tarren Mill", price = 5000, state = "open", team = 3, service = "Mia", heard = r.env.GetTime() }
+	r.W.FlightCost = function() return 2300, 1 end
+	r.W.FlightTime = function() return 540, "est" end
+	w:openTaxiMap(r, { { name = "Undercity, Tirisfal", type = "CURRENT", cost = 0, x = 0.42, y = 0.31 } })
+	w:advance(0.5)
+	local card = Bird.Card() -- (3.0.0: the card itself, UI.Float finds its place)
+	ok(card and H.visible(card), "the card shows beside the map")
 	local UI = r.W.UI
 	UI.state = UI.state or {}
 	local old = UI.state.win
 	local win = box(0, 0, 1365, 768, "HIGH", 10)
 	UI.state.win = win
-	local card = box(0, 0, 10, 10, "MEDIUM", 1)
-	card.text = { GetStringHeight = function() return 20 end, SetText = function() end }
-	local prev = Bird.Layout
-	Bird.Layout = function() return 200, 100 end
-	ok(Bird.Place(card, box(100, 100, 300, 300, "HIGH", 1)), "placed")
-	Bird.Layout = prev
+	ok(Bird.Place(card), "placed")
 	UI.state.win = old
 	-- the window is Toplevel: a click raises its level a long way; the card's strata still wins
 	win.level = 9000
-	ok(H.STRATA_RANK(card.strata) > H.STRATA_RANK(win.strata), "card strata " .. tostring(card.strata) .. " is above the window's HIGH")
+	ok(H.STRATA_RANK(card:GetFrameStrata()) > H.STRATA_RANK(win.strata), "card strata " .. tostring(card:GetFrameStrata()) .. " is above the window's HIGH")
 	T.clean(w)
 end)

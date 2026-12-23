@@ -70,7 +70,7 @@ test("drive.plan: I13 the queue row follows the big button (Summon / Summoning /
 	-- the caster's window has the trade open ("Dan is trading"); a crew window waits for the fare
 	local pa, pb = ana.W.Drive.Plan(), bea.W.Drive.Plan()
 	eq(pa.title, "Dan is trading", "the caster: the trade is open")
-	eq(pb.title, "Waiting for Dan's 50s", "a crew window: waiting for the fare")
+	eq(pb.title, "Waiting for Dan's 1g", "a crew window: waiting for the fare")
 	for _, p in ipairs({ pa, pb }) do
 		local words = " " .. p.title .. " " .. tostring(p.sub) .. " "
 		for _, g in ipairs({ " she ", " he ", " her ", " his ", " him " }) do ok(not words:lower():find(g, 1, true), "neutral words: " .. words) end

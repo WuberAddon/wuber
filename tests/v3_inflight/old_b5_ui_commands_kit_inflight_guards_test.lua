@@ -39,115 +39,70 @@ test("mutation b5 ui inflight: Mod.Check returns false when not on taxi", functi
 	T.clean(w)
 end)
 
--- guards Wuber/UI/InFlight.lua:170 (cmp <=->>: frameRect uses zero scale instead of uScale)
--- guards Wuber/UI/InFlight.lua:273 (if cond negated: placeCard errors/skips frameRect when cl is non-nil)
--- guards Wuber/UI/InFlight.lua:282 (if cond negated: placeCard skips placing above overlapping WuberFrame)
-test("mutation b5 ui inflight: placeCard scales zero-scale frame and moves above overlapping WuberFrame", function()
+-- Wuber's window, moved and sized for the case. The offer stands beside it, never over it, or waits.
+local function windowAt(w, r, l, b, wd, ht)
+	local win = r.W.UI.state.win
+	if not (win and win:IsShown()) then r.W.UI.Toggle(true) w:advance(0.5) win = r.W.UI.state.win end
+	r.W.UI.state.phone = nil
+	win:SetScale(1)
+	win:SetSize(wd, ht)
+	win:ClearAllPoints()
+	win:SetPoint("BOTTOMLEFT", r.env.UIParent, "BOTTOMLEFT", l, b)
+	return win
+end
+local function apart(a, b)
+	return a:GetRight() <= b:GetLeft() + 0.01 or b:GetRight() <= a:GetLeft() + 0.01 or a:GetTop() <= b:GetBottom() + 0.01 or b:GetTop() <= a:GetBottom() + 0.01
+end
+
+-- (a frame whose scale reads 0 once gave a saved place of 0: the card jumped into the corner on the next flight)
+test("mutation b5 ui inflight: the card stands clear of a window in its place, and a drag saves a real place", function()
 	local w, r, restore = setupInFlight()
 	local IF = r.W.Mod("UI.InFlight")
 	r.env.UIParent:SetSize(1024, 768)
-	local wf = r.env.CreateFrame("Frame", "WuberFrame", r.env.UIParent)
-	wf:SetSize(360, 400)
-	-- Place WuberFrame at center-top where default flight card lands (wt=500), leaving room above (500+10+ch <= 768)
-	wf:ClearAllPoints()
-	wf:SetPoint("BOTTOMLEFT", r.env.UIParent, "BOTTOMLEFT", 332, 100)
-	wf:Show()
-
-	eq(IF.Check(), true, "Mod.Check places card above WuberFrame")
+	local win = windowAt(w, r, 332, 300, 360, 400)
+	eq(IF.Check(), true, "there is room beside it")
 	local card = IF.Card()
 	ok(card ~= nil and card:IsShown(), "InFlight card shown")
-	-- Line 282 places card with BOTTOM anchor above wf (wt + WIN_GAP)
-	local pt = card:GetPoint(1)
-	eq(pt, "BOTTOM", "card anchored BOTTOM above overlapping WuberFrame")
+	ok(apart(card, win), "clear of the window")
 
-	-- Line 170: if card:GetEffectiveScale() returns 0, saveCardPos / frameRect falls back to uScale
-	local origScale = card.GetEffectiveScale
+	local origScale, was = card.GetEffectiveScale, card:GetLeft()
 	card.GetEffectiveScale = function() return 0 end
-	local onDragStop = card:GetScript("OnDragStop")
-	if onDragStop then onDragStop(card) end
+	card:GetScript("OnDragStart")(card)
+	card:GetScript("OnDragStop")(card)
 	card.GetEffectiveScale = origScale
-	ok(type(r.W.db.flightCardPos) == "table" and r.W.db.flightCardPos[1] ~= 0, "zero fScale falls back to uScale in frameRect")
-
-	wf:Hide()
+	ok(type(r.W.db.flightCardPos) == "table" and r.W.db.flightCardPos[1] ~= 0, "a scale that reads 0 is taken for the screen's own")
+	ok(math.abs(r.W.db.flightCardPos[1] - was) <= 1, "the place it was left at: " .. r.W.db.flightCardPos[1] .. ", not " .. was)
+	eq(#w.errors, 0, table.concat(w.errors, "\n"))
 	restore()
 	T.clean(w)
 end)
 
--- guards Wuber/UI/InFlight.lua:199 (swap or->and: winChanged misses left-only WuberFrame resize/move)
--- guards Wuber/UI/InFlight.lua:299 (return false->true: placeCard returns true when no room exists)
--- guards Wuber/UI/InFlight.lua:360 (if cond negated: watch step hides card even when placeCard succeeds)
--- guards Wuber/UI/InFlight.lua:430 (return false->true: Mod.Check returns true when initial placeCard fails)
--- guards Wuber/UI/InFlight.lua:439 (return -> nil: Mod.Check returns nil when post-Show placeCard fails)
-test("mutation b5 ui inflight: Mod.Check and watch handle full-screen window block and winChanged", function()
+-- (the same rules as in 2.9: no room, no card; it stays while it fits; it goes when the window takes all the room, and may come back)
+test("mutation b5 ui inflight: a window that leaves no room holds the offer back or sends it away, and it comes back after", function()
 	local w, r, restore = setupInFlight()
 	local IF = r.W.Mod("UI.InFlight")
 	r.env.UIParent:SetSize(1024, 768)
-	local wf = r.env.CreateFrame("Frame", "WuberFrame", r.env.UIParent)
-	wf:Show()
+	windowAt(w, r, 0, 0, 1024, 768)
+	eq(IF.Check(), false, "Mod.Check returns false when the window covers the screen")
+	ok(tostring(IF.Why()):find("no room", 1, true), "and says why: " .. tostring(IF.Why()))
 
-	-- 1) Full-screen WuberFrame leaves no room -> placeCard returns false at line 299, Check returns false at line 430
-	wf:ClearAllPoints()
-	wf:SetPoint("BOTTOMLEFT", r.env.UIParent, "BOTTOMLEFT", 0, 0)
-	wf:SetSize(1024, 768)
-	eq(IF.Check(), false, "Mod.Check returns false when WuberFrame covers screen")
-
-	-- 2) Place WuberFrame on right edge (wl=700, wr=1024, wt=768, wb=0) so card fits on left
-	wf:ClearAllPoints()
-	wf:SetPoint("BOTTOMLEFT", r.env.UIParent, "BOTTOMLEFT", 700, 0)
-	wf:SetSize(324, 768)
-	eq(IF.Check(), true, "Mod.Check succeeds when WuberFrame is on right edge")
+	windowAt(w, r, 700, 0, 324, 768)
+	eq(IF.Check(), true, "it comes when the window is on the right edge")
 	local card = IF.Card()
 	ok(card and card:IsShown(), "card is shown")
-	-- Keep card shown while moving WuberFrame slightly (still fits) to guard line 360
-	wf:SetPoint("BOTTOMLEFT", r.env.UIParent, "BOTTOMLEFT", 710, 0)
-	wf:SetSize(314, 768)
-	w:advance(1.0)
-	ok(card:IsShown(), "card stays shown when placeCard succeeds after winChanged")
+	windowAt(w, r, 710, 0, 314, 768)
+	w:advance(1.2)
+	ok(card:IsShown() and apart(card, r.W.UI.state.win), "it stays while it fits")
 
-	-- Now expand ONLY left edge (wl 710->0; wr=1024, wt=768, wb=0 unchanged) -> winChanged must detect via OR (line 199)
-	wf:SetPoint("BOTTOMLEFT", r.env.UIParent, "BOTTOMLEFT", 0, 0)
-	wf:SetSize(1024, 768)
-	w:advance(1.0)
-	eq(card:IsShown(), false, "card hidden when WuberFrame left edge expands to cover screen")
+	windowAt(w, r, 0, 0, 1024, 768)
+	w:advance(1.2)
+	eq(card:IsShown(), false, "it goes when the window's left edge takes all the room")
+	eq(IF.Driver(), nil, "and names no driver any more")
 
-	-- 3) Line 439: initial placeCard returns true (card had no rect yet), post-Show placeCard returns false -> returns false (not nil)
-	local origTaxi = r.env.UnitOnTaxi
-	r.env.UnitOnTaxi = function() return false end
-	IF.Check()
-	r.env.UnitOnTaxi = function() return true end
-	-- Reset WuberFrame to overlap card's bottom-left fallback when card:GetLeft becomes 0 after card:Show()
-	wf:SetPoint("BOTTOMLEFT", r.env.UIParent, "BOTTOMLEFT", 0, 0)
-	wf:SetSize(1024, 768)
-	-- First let initial placeCard succeed by hiding wf until card:Show() runs
-	wf:Hide()
-	local origShow = card.Show
-	local origGetLeft = card.GetLeft
-	local origGetRight = card.GetRight
-	local origGetTop = card.GetTop
-	local origGetBottom = card.GetBottom
-	local shownFired = false
-	card.Show = function(self)
-		shownFired = true
-		wf:Show()
-		return origShow(self)
-	end
-	card.GetLeft = function(self)
-		if not shownFired then return nil end
-		return 0
-	end
-	card.GetRight = function() return 1024 end
-	card.GetTop = function() return 768 end
-	card.GetBottom = function() return 0 end
-	local res = IF.Check()
-	card.Show = origShow
-	card.GetLeft = origGetLeft
-	card.GetRight = origGetRight
-	card.GetTop = origGetTop
-	card.GetBottom = origGetBottom
-	r.env.UnitOnTaxi = origTaxi
-	eq(res, false, "Mod.Check returns false (not nil) when post-Show placeCard fails")
-
-	wf:Hide()
+	windowAt(w, r, 700, 0, 324, 768)
+	w:advance(1.2)
+	eq(card:IsShown(), true, "with room again it comes back on the same flight")
+	eq(#w.errors, 0, table.concat(w.errors, "\n"))
 	restore()
 	T.clean(w)
 end)

@@ -15,8 +15,9 @@
 --   2.9.0: +330 KB for Living Themes (Particles, Motion, skin definitions ~64 KB), the Request button fix (#1182) and the Santa hat (#1179); lazy-loading is a 2.9.1 follow-up.
 --   2.9.1: 9550 -> 2890 KB: deferred window interior, unshown Ride screens/tabs, lazy skin definitions and lazy Living FX tables until first open or skin activation; measured 2785 KB locally (~2875 KB hosted, 2890 + 3 % = 2977 KB).
 --   3.0.0: 2890 -> 2990 KB (limit 3080): the shared parts of version 3 (Theme/Tokens, Forms, Widgets, Stack, UI/Kit), the four looks and the list of where each new picture lies in its sheet are code and tables every login loads; the number of widgets a login makes did not grow. Before this was raised, T.SheetAt stopped making a table for every size of a picture (90 KB). Measured 3062 KB locally (3151 before that; 2.9.5 holds 2868).
+--   3.0.0: 3034 -> 3107 KB (limit 3200): the code of the new screens, which every login loads: the driver page's parts 15, the world's marks, the bird and the toasts 15, the flight map 7, the end of a ride 7, the map's pins 6, Eats 6, the map 3, the offer in the air 3, and smaller ones. Pages are still built when they are first opened. Measured 3190 KB locally, 3172 on a rented Linux machine.
 return {
-	memory = { login_kb = 3034, frozen_at = "3.0.0 (the shared parts, the looks and the new pictures' list, the window, Trips and the click rules)" }, -- KB one login holds after a full collect; measured 3106 locally (3062 before: the click rules 12, the window 16, Trips 9 and a few more)
+	memory = { login_kb = 3107, frozen_at = "3.0.0 (the shared parts, the looks, the window, and the new screens up to the offer in the air)" }, -- KB one login holds after a full collect; measured 3190 locally (3106 before)
 	scenes = {
 	login                 = { chat = 0, sound = 0, alert = 0, raid = 0, auto = 1, ms = 1000 },
 	login_everything_off  = { chat = 0, sound = 0, alert = 0, raid = 0, auto = 1, ms = 1000 },

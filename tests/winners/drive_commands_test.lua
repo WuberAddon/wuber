@@ -160,14 +160,14 @@ test("breakit Drive.Commands: going online says the crew is open, not that it fa
 end)
 
 -- gap cmp:164:12:2, written by an automated writer
-test("breakit Drive.Commands: a price of exactly 50s is accepted with no lowest-fare warning", function()
+test("breakit Drive.Commands: a price of exactly 1g is accepted with no lowest-fare warning", function()
 	local w = T.newWorld()
 	local d = T.driver(w, T.ANITA)
 	T.settle(w)
-	d:slash("/wuber drive price 50s")
-	ok(d:said("Price: 50s"), "chat confirms the new price of 50s")
+	d:slash("/wuber drive price 1g")
+	ok(d:said("Price: 1g"), "chat confirms the new price of 1g")
 	ok(not d:said("lowest fare"), "no lowest-fare warning for a price that is already the minimum")
-	eq(d.W.Char().price, 5000, "the saved price is 50s")
+	eq(d.W.Char().price, 10000, "the saved price is 1g")
 	T.clean(w)
 end)
 
@@ -838,13 +838,13 @@ test("breakit Drive.Commands: a bad price typed in chat gets the usage hint back
 end)
 
 -- gap drop:165:3:1, written by an automated writer
-test("breakit Drive.Commands: a fare under 50s tells the driver it was raised to 50s", function()
+test("breakit Drive.Commands: a fare under 1g tells the driver it was raised to 1g", function()
 	local w = T.newWorld()
 	local d = T.driver(w, T.ANITA)
 	T.settle(w)
 	d:slash("/wuber drive price 40s")
-	ok(d:said("lowest fare is 50s"), "chat says the lowest fare is 50s")
-	ok(d:said("so that's your price"), "chat says 50s is now the price")
+	ok(d:said("lowest fare is 1g"), "chat says the lowest fare is 1g")
+	ok(d:said("so that's your price"), "chat says 1g is now the price")
 	T.clean(w)
 end)
 

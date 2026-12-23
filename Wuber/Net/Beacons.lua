@@ -18,7 +18,7 @@
 --   scaleHold, scaleEvery, scaleWire, scaleHeard (set by Net.ChannelScale, 2.6.5: the LIVE channel's bounded traffic,
 --   D field 27)
 -- Uses: Net.Base, Net.Community, Net.Transport
--- Later: FX.Emblem (W.EmblemHeard: beacon D field 20, W.EmblemFlag: our D field 20 and Q field 2), Net.Channels (dirty, room,
+-- Later: Net.DriverList (W.DriverList.Quiet), FX.Emblem (W.EmblemHeard: beacon D field 20, W.EmblemFlag: our D field 20 and Q field 2), Net.Channels (dirty, room,
 --   dirtySent: a dropped D goes once when one would pass)
 -- Events: listens On PLAYER_GUILD_UPDATE, On GUILD_ROSTER_UPDATE (W.GuildRideWith's kept answers); fires ADVERT,
 --   DRIVERS, ENGINE, SETTINGS; sets Net.Base.onJoined
@@ -236,8 +236,8 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	-- (2.7.0) a zone said at a flight master's town of my side: that town (destWire stays as sent: the R names it back)
 	if W.PlaceFromBeacon then d.dest = W.PlaceFromBeacon(d.dest, d.mapID, d.x, d.y) end
 	d.price = netInt(f[5], 0, NETK.MAX_PRICE, 0)
-	if d.price < W.MIN_PRICE then
-		-- below the network's lowest fare: not shown to riders at all
+	if d.price < W.MIN_PRICE_HEARD then
+		-- below the lowest fare that is heard: not shown to riders at all
 		fb.rejected[key] = now()
 		W.hiddenDrivers[key] = nil
 		if W.drivers[key] then
@@ -417,16 +417,18 @@ end
 
 -- How strongly a driver's card and pin glow: glow 0..1, isCreator. Open drivers are ranked
 -- by price (the cheapest 0.7 down to 0.2 for the dearest; a lone open driver 0.7); busy and
--- paused drivers 0.15; the founder always 1.0, brighter than anyone.
+-- paused drivers 0.15; the founder always 1.0, brighter than anyone. (3.0.0) An open driver with a very low fare
+-- (W.DriverList.Quiet) glows as little as a busy one and takes no glow from the others.
 function W.Prominence(d)
 	if type(d) ~= "table" then return 0, false end
 	if d.creator or W.IsCreator(d.key) then return 1, true end
-	if d.state ~= "open" then return 0.15, false end
+	local DL = W.DriverList
+	if d.state ~= "open" or (DL and DL.Quiet(d)) then return 0.15, false end
 	local n, cheaper = 0, 0
 	local price = d.price or 0
 	local anyHidden = maybeHidden()
 	for key, o in pairs(W.drivers) do
-		if o.state == "open" and not (anyHidden and W.IsHidden(key)) then
+		if o.state == "open" and not (anyHidden and W.IsHidden(key)) and not (DL and DL.Quiet(o)) then
 			n = n + 1
 			if (o.price or 0) < price then cheaper = cheaper + 1 end
 		end
@@ -591,7 +593,6 @@ local function normaliseBeacon(b, out)
 	out.mapID = (mapID and mapID > 0) and mapID or nil
 	out.x = x and clamp(x, 0, 1) or nil
 	out.y = y and clamp(y, 0, 1) or nil
-	out.price = clamp(localInt(pick(b, "price", 5)) or 0, W.MIN_PRICE, NETK.MAX_PRICE)
 	out.service = service
 	out.state = STATES[state or ""] and state or "open"
 	out.team = clamp(localInt(pick(b, "team", 8)) or 1, 1, 3)
@@ -604,6 +605,10 @@ local function normaliseBeacon(b, out)
 	out.glow = (not W.provider) and type(glow) == "string" and glow:match("^[0-9X]$") or nil
 	out.guildHouse = plain(b.guildHouse) == true or nil -- (2.8.2) D field 31: "Guild rides on the house"
 	out.wuberHour = plain(b.wuberHour) == true or nil -- (2.9.1) D field 33: WUBER HOUR active
+	-- (3.0.0) the fare: Wuber's own engine has it sane (DR.char: 1g or more; WUBER HOUR's 67s; as a crew member the captain's) and
+	-- it is said as it is; another addon's goes under 1g only in WUBER HOUR
+	local least = (out.wuberHour or (W.engine ~= nil and impl() == W.engine)) and W.MIN_PRICE_HEARD or W.MIN_PRICE
+	out.price = clamp(localInt(pick(b, "price", 5)) or 0, least, NETK.MAX_PRICE)
 	return out
 end
 
