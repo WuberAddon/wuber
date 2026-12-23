@@ -102,7 +102,8 @@ function H.listFiles(dir, ext)
 end
 
 -- An addon's TOC field ("OptionalDeps", "Dependencies"...) as a list of names
-local OPT = { tocField = {}, tocFiles = {}, bindings = {}, specialMetas = {}, dependsGen = 0, measureCache = setmetatable({}, { __mode = "k" }) }
+local EMPTY = {}
+local OPT = { tocField = {}, tocFiles = {}, bindings = {}, specialMetas = {}, dependsGen = 0, measureCache = setmetatable({}, { __mode = "kv" }), wrapCache = setmetatable({}, { __mode = "kv" }) }
 function OPT.isRepo(path)
 	if H.memFiles[path] ~= nil then return false end
 	if select(2, basePath(path)) then return false end
@@ -463,12 +464,29 @@ end
 local classes = {}
 H.classes = classes -- (surface guard hook 1/3)
 local metas = {}
+local flatOwners = {}
+local usedMethod = H.used.method
+local strByte = string.byte
 local function class(name, parent)
 	local p = parent and classes[parent] or nil
 	local c = { __name = name, __parent = p }
-	if p then setmetatable(c, { __index = p }) end
 	classes[name] = c
 	return c
+end
+
+local function buildFlatOwners(name)
+	local owner = {}
+	local p = classes[name]
+	while p do
+		for k, v in pairs(p) do
+			if k ~= "__name" and k ~= "__parent" and v ~= nil and owner[k] == nil then
+				owner[k] = p
+			end
+		end
+		p = p.__parent
+	end
+	flatOwners[name] = owner
+	return owner
 end
 
 local function lookup(c, k)
@@ -529,8 +547,36 @@ end
 local function meta(name)
 	if metas[name] then return metas[name] end
 	local c = classes[name]
+	local owner = flatOwners[name] or buildFlatOwners(name)
 	local mt = {
-		__index = c,
+		__index = function(t, k)
+			local o = owner[k]
+			if o then
+				local v = o[k]
+				if v ~= nil then
+					if usedMethod[k] == nil and type(k) == "string" then H.noteUse("method", k, name, 2) end
+					return v
+				end
+			end
+			local p = c
+			while p do
+				local pv = p[k]
+				if pv ~= nil then
+					if type(k) == "string" then owner[k] = p end
+					if usedMethod[k] == nil and type(k) == "string" then H.noteUse("method", k, name, 2) end
+					return pv
+				end
+				p = p.__parent
+			end
+			if type(k) == "string" then
+				local b = strByte(k, 1)
+				if b and b >= 65 and b <= 90 and k ~= "Text" and k ~= "Left" and k ~= "Right" and k ~= "Middle" then
+					local who = H.caller(2)
+					if who then H.unknown[name .. ":" .. k] = who end
+				end
+			end
+			return nil
+		end,
 		-- the taint guard: a field written onto a game frame by Wuber's code (a hook by assignment); the write itself goes on as before
 		__newindex = function(t, k, v)
 			local s = S[t]
@@ -588,18 +634,6 @@ local function worldOf(self) return st(self).client.world end
 ---------------------------------------------------------------------------
 
 local Object = class("Object")
-setmetatable(Object, {
-	__index = function(_, k)
-		if type(k) == "string" then
-			local b = k:byte(1)
-			if b and b >= 65 and b <= 90 and k ~= "Text" and k ~= "Left" and k ~= "Right" and k ~= "Middle" then
-				local who = H.caller(2)
-				if who then H.unknown["Object:" .. k] = who end
-			end
-		end
-		return nil
-	end,
-})
 
 function Object:GetName() return st(self).name end
 function Object:GetObjectType() return st(self).otype end
@@ -624,7 +658,8 @@ local function visible(obj)
 	local s = S[obj]
 	while s do
 		if not s.shown then return false end
-		s = s.parentS
+		local p = s.parent
+		s = p and S[p]
 	end
 	return true
 end
@@ -759,7 +794,8 @@ local function underAlphaAnim(obj)
 				end
 			end
 		end
-		s = s.parentS
+		local p = s.parent
+		s = p and S[p]
 	end
 	return false
 end
@@ -1071,7 +1107,8 @@ function Region:GetEffectiveAlpha()
 	local a, s = 1, S[self]
 	while s do
 		a = a * s.alpha
-		s = s.parentS
+		local p = s.parent
+		s = p and S[p]
 	end
 	return a
 end
@@ -1115,9 +1152,11 @@ function Region:SetParent(parent)
 		for i, c in ipairs(kids) do if c == self then table.remove(kids, i) break end end
 	end
 	s.parent = parent
-	s.parentS = parent and S[parent] or nil
 	OPT.bumpScale(s)
-	if parent then table.insert(S[parent].children, self) end
+	if parent then
+		local ps = S[parent]
+		if ps.children == EMPTY then ps.children = { self } else table.insert(ps.children, self) end
+	end
 	-- a new parent resets strata and level to its own and one above it, and what is under the frame goes along (FlyoutRadial.lua "Changing
 	-- parent resets frame strata to that of the parent", LFDFrame.lua "Setting a new parent changes the frame level", FrameUtil
 	-- SetParentMaintainRenderLayering, which puts both back by hand); SetFixedFrameStrata / SetFixedFrameLevel hold theirs
@@ -1319,7 +1358,8 @@ function OPT.effScaleGen(s, gen)
 	if not s then return 1 end
 	if s._eGen == gen then return s._eVal end
 	local sc = s.scale or 1
-	local ps = s.parentS
+	local p = s.parent
+	local ps = p and S[p]
 	if ps then
 		if sc == 1 then
 			sc = OPT.effScaleGen(ps, gen)
@@ -1327,7 +1367,8 @@ function OPT.effScaleGen(s, gen)
 			-- preserve exact bottom-up IEEE-754 multiplication order: ((s.scale * p.scale) * gp.scale)...
 			while ps do
 				sc = sc * (ps.scale or 1)
-				ps = ps.parentS
+				local pp = ps.parent
+				ps = pp and S[pp]
 			end
 		end
 	end
@@ -1340,7 +1381,11 @@ local function effScale(obj)
 	local c = s.client
 	if not c then
 		local sc = 1
-		while s do sc = sc * (s.scale or 1) s = s.parentS end
+		while s do
+			sc = sc * (s.scale or 1)
+			local p = s.parent
+			s = p and S[p]
+		end
 		return sc
 	end
 	local _, sgen = OPT.layoutGen(c)
@@ -2147,7 +2192,7 @@ local function wrapLines(self, text, room, asGame)
 	local rb = (r and r.by) or false
 	local canCache = s ~= nil and tp == nil and (not poppins or (c._origMeasureText ~= nil and poppins == c._origMeasureText))
 	if canCache then
-		local wc = s._wrapCache
+		local wc = OPT.wrapCache[s]
 		if wc and wc.text == text and wc.room == room and wc.asGame == (asGame or false)
 			and wc.anyBreak == (anyBreak or false) and wc.px == px and wc.weight == weight
 			and wc.fsize == fsize and wc.stale == stale and wc.poppins == poppins
@@ -2207,7 +2252,7 @@ local function wrapLines(self, text, room, asGame)
 	end
 	if canCache then
 		local ruleAfter = H.ruleHits["font.small-width"] and H.ruleHits["font.small-width"].n or 0
-		s._wrapCache = {
+		OPT.wrapCache[s] = {
 			text = text, room = room, asGame = asGame or false, anyBreak = anyBreak or false,
 			px = px, weight = weight, fsize = fsize, stale = stale, poppins = poppins,
 			ru = ru, rb = rb, margin = H.GAME_TEXT_MARGIN, staleWidth = H.STALE_WIDTH, lines = lines, wide = wide,
@@ -2454,29 +2499,43 @@ function OPT.evAdd(c, event, f)
 	if not c then return end
 	local ef = c.eventFrames
 	if not ef then ef = {} c.eventFrames = ef end
-	local list = ef[event]
-	if not list then ef[event] = { f } return end
+	local cur = ef[event]
+	if not cur then ef[event] = f return end
 	local seq = S[f].frameSeq or 0
-	local n = #list
-	if n == 0 or (S[list[n]].frameSeq or 0) < seq then
-		list[n + 1] = f
+	if S[cur] then
+		if cur == f then return end
+		if (S[cur].frameSeq or 0) <= seq then ef[event] = { cur, f } else ef[event] = { f, cur } end
+		return
+	end
+	local n = #cur
+	if n == 0 or (S[cur[n]].frameSeq or 0) < seq then
+		cur[n + 1] = f
 	else
 		for i = 1, n do
-			if list[i] == f then return end
-			if (S[list[i]].frameSeq or 0) > seq then
-				table.insert(list, i, f)
+			if cur[i] == f then return end
+			if (S[cur[i]].frameSeq or 0) > seq then
+				table.insert(cur, i, f)
 				return
 			end
 		end
-		list[n + 1] = f
+		cur[n + 1] = f
 	end
 end
 function OPT.evDel(c, event, f)
 	local ef = c and c.eventFrames
-	local list = ef and ef[event]
-	if not list then return end
-	for i = 1, #list do
-		if list[i] == f then table.remove(list, i) return end
+	local cur = ef and ef[event]
+	if not cur then return end
+	if S[cur] then
+		if cur == f then ef[event] = nil end
+		return
+	end
+	for i = 1, #cur do
+		if cur[i] == f then
+			table.remove(cur, i)
+			if #cur == 1 then ef[event] = cur[1]
+			elseif #cur == 0 then ef[event] = nil end
+			return
+		end
 	end
 end
 
@@ -3539,13 +3598,18 @@ local FRAME_TYPES = { Frame = true, Button = true, CheckButton = true, EditBox =
 
 function H.newWidget(client, otype, name, parent, kind)
 	local obj = setmetatable({}, meta(otype))
+	local isFrame = kind == "frame"
 	local s = {
-		client = client, otype = otype, kind = kind, name = nil, parent = parent, parentS = parent and S[parent] or nil,
-		children = {}, points = {},
-		shown = true, alpha = 1, scale = 1, scripts = {}, events = {}, attrs = {},
+		client = client, otype = otype, kind = kind, name = nil, parent = parent,
+		children = isFrame and {} or EMPTY, points = {},
+		shown = true, alpha = 1, scale = 1, scripts = (kind == "region") and EMPTY or {},
 	}
+	if isFrame then s.events, s.attrs = {}, {} end
 	S[obj] = s
-	if parent then table.insert(S[parent].children, obj) end
+	if parent then
+		local ps = S[parent]
+		if ps.children == EMPTY then ps.children = { obj } else ps.children[#ps.children + 1] = obj end
+	end
 	-- made visible: visible from this frame on (made under a hidden parent: from when it shows)
 	if visible(obj) then s.bornAt = client and client.world and client.world.drawn or 0 end
 	if type(name) == "string" and name ~= "" then
@@ -6107,6 +6171,11 @@ function Client.fireRaw(self, event, ...)
 	local ef = self.eventFrames
 	local reg = ef and ef[event]
 	if not reg then return end
+	if S[reg] then
+		local fn = S[reg].scripts.OnEvent
+		if fn then H.protect(self.world, self, "OnEvent " .. event, fn, reg, event, ...) end
+		return
+	end
 	local n = #reg
 	if n == 0 then return end
 	if n == 1 then
@@ -6314,7 +6383,7 @@ H.GONE = {
 	GetCoinTextureString = "C_CurrencyInfo",
 }
 function Client:probeFail(name, how)
-	local env, api = self.env, self.api or self.env
+	local env, api = self.env, self.rawApi or self.api or self.env
 	-- where the call lives: a namespace (C_Map ...: a proxy table, written through, so plain reads and writes); a global
 	-- in the client's API table and, when a layer (the localised client) wrote its own, in the addons' globals too
 	local places = {}
@@ -6345,6 +6414,7 @@ function Client:probeFail(name, how)
 		elseif how == "secret" then fn = function() return SECRET, SECRET, SECRET end
 		else error("probeFail: unknown how " .. tostring(how), 2) end
 		if raw then rawset(tbl, key, fn) else tbl[key] = fn end
+		if tbl == api and self._fast then self._fast[key] = nil end
 	end
 end
 
@@ -7475,7 +7545,7 @@ function World:addClient(name, opts)
 			return unpack(r)
 		end
 		if H.outof then t[name] = H.outof(t[name], name) end
-		if t == api and client._fast then client._fast[name] = nil end
+		if (t == api or t == client.api) and client._fast then client._fast[name] = nil end
 		if H.taint then H.taint.quiet = H.taint.quiet - 1 H.taint.accept(client, t, name) end
 	end
 	env.Mixin = function(obj, ...)
@@ -9584,26 +9654,6 @@ if os.getenv("WUBER_SURFACE") == "1" then -- (surface guard hook 3/3) opt-in
 	local dir = self:match("^(.*)/[^/]*$") or here
 	H.surface = dofile(dir .. "/surface-guard.lua").new(H, dir)
 	H.surface.installClasses()
-end
-
--- One-shot self-unwrapping noteUse wrappers on class methods: first call records H.used.method[k] and unwraps itself
--- so all subsequent calls dispatch directly through the C-level table __index chain with zero Lua overhead.
-for cname, c in pairs(classes) do
-	for k, fn in pairs(c) do
-		if type(fn) == "function" and type(k) == "string" and k:sub(1, 2) ~= "__" then
-			local orig = fn
-			local stub
-			stub = function(self, ...)
-				if H.used.method[k] == nil then
-					local s = S[self]
-					H.noteUse("method", k, s and s.otype or cname, 2)
-				end
-				if rawget(c, k) == stub then rawset(c, k, orig) end
-				return orig(self, ...)
-			end
-			rawset(c, k, stub)
-		end
-	end
 end
 
 return H
