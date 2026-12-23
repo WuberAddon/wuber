@@ -1,4 +1,4 @@
--- tests/v3_overhead/colours_test.lua: what Wuber puts over heads (FX/Nameplates.lua, FX/Emblem.lua) has the colours of the theme and the
+-- tests/v3_plates/colours_test.lua: what Wuber puts over heads (FX/Nameplates.lua, FX/Emblem.lua) has the colours of the theme and the
 -- look in force, and shows over snow and over night in every one of them: a light theme's own violet and gold are dark inks for paper.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok

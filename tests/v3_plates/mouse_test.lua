@@ -1,4 +1,4 @@
--- tests/v3_overhead/mouse_test.lua: nothing Wuber draws over heads takes the mouse. The crown over your own head hangs in the middle of
+-- tests/v3_plates/mouse_test.lua: nothing Wuber draws over heads takes the mouse. The crown over your own head hangs in the middle of
 -- the game world, right where a player points and clicks: hover, both buttons and the wheel reach what lies under it.
 -- (The fake game does not turn the mouse on when a frame gets an OnEnter, as the real one very likely does: so no such script at all.)
 local T = ...

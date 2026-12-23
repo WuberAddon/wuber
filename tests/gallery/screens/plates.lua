@@ -1,6 +1,6 @@
 -- What Wuber puts over heads (FX/Nameplates.lua, FX/Emblem.lua): the game's friendly nameplates stand in the world, and so does your
 -- own character in the middle of the screen. Never the window: it is shut in all of these. (No "shows": the layout check leaves out words
--- that stand in the game world. The name over a head is measured in tests/v3_overhead/colours_test.lua.)
+-- that stand in the game world. The name over a head is measured in tests/v3_plates/colours_test.lua.)
 local function who(g, i) return "nameplate" .. i end
 local function heard(g, name, more)
 	local key = g.W.Key(name)

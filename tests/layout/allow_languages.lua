@@ -7,11 +7,8 @@
 -- hold). A line is never added there to turn a gate green. The entries the
 -- first sweep of the language simulation wrote here (4 Dec 2026) moved there, measured with the languages pass's margin.
 return {
-	{ locale = "zhCN", kind = "under", what = "^ListBar%.lua:%d+%(Tokens%.lua%) label \".*\"$", detail = "^partly under ListBar%.lua:%d+%(Forms%.lua%) tag \".*\"",
-		known = "zhCN, only in a tour started at home (--screen home): a usual-route label runs under its tag; the full languages pass does not reach that state" },
-	{ locale = "zhCN,zhTW", kind = "spill", what = "^FlightPins%.lua:%d+%(Tokens%.lua%) FontString \".*\"$", detail = "^runs out of FlightPins%.lua:%d+%(Tokens%.lua%) bg",
-		known = "zhCN, zhTW: the flight price runs out of its pin on home in a tour started at home (--screen home); the full pass has it on other shots (tests/locale/fit_known.lua)" },
-	{ locale = "ruRU", kind = "clipped", screen = "^console_left_early/folded", what = "^Draw%.lua:%d+%(Tokens%.lua%) label ", detail = "^cut by its view Build%.lua:%d+%(Forms%.lua%) scroll %(bottom",
-		reason = "ruRU folded: the Drive console's page scrolls; with the Left before the summon card (two riders, tests/layout/left_early_screens.lua) above the empty card the view's bottom edge crosses the second row's Block and Dismiss pills; whole once scrolled" },
+	{ locale = "zhCN", kind = "under", what = "^ListBar%.lua:%d+%(Tokens%.lua%) label \".*\"$", detail = "^partly under ListBar%.lua:%d+%(Forms%.lua%) tag \".*\"", known = "zhCN, only in a tour started at home (--screen home): a usual-route label runs under its tag; the full languages pass does not reach that state" },
+	{ locale = "zhCN,zhTW", kind = "spill", what = "^FlightPins%.lua:%d+%(Tokens%.lua%) FontString \".*\"$", detail = "^runs out of FlightPins%.lua:%d+%(Tokens%.lua%) bg", known = "zhCN, zhTW: the flight price runs out of its pin on home in a tour started at home (--screen home); the full pass has it on other shots (tests/locale/fit_known.lua)" },
+	{ locale = "ruRU", kind = "clipped", screen = "^console_left_early/folded", what = "^Draw%.lua:%d+%(Tokens%.lua%) label ", detail = "^cut by its view Build%.lua:%d+%(Forms%.lua%) scroll %(bottom", reason = "ruRU folded: the Drive console's page scrolls; with the Left before the summon card (two riders, tests/layout/left_early_screens.lua) above the empty card the view's bottom edge crosses the second row's Block and Dismiss pills; whole once scrolled" },
 	{ locale = "frFR", kind = "clipped", screen = "^simple_settings_driving/folded", what = "^Pages%.lua:%d+%(Tokens%.lua%) FontString ", detail = "view Panel%.lua:%d+", reason = "frFR folded: the same Settings scrolled list in Simple view (as allow.lua ^settings and ^simple_settings_driving/); longer French labels above push the badge name across the scroll view's bottom edge by 6 px, whole once scrolled" },
 }

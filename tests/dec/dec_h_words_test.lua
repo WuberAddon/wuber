@@ -166,7 +166,7 @@ test("dec h: Settings writes the chosen badge's name under the badge row", funct
 	T.clean(w)
 end)
 
--- (3.0: no tooltip any more, a player asked: it took the mouse in the middle of the game world. More: tests/v3_overhead/mouse_test.lua)
+-- (3.0: no tooltip any more, a player asked: it took the mouse in the middle of the game world. More: tests/v3_plates/mouse_test.lua)
 test("dec h: the founder's floating crown has no tooltip and takes no click", function()
 	local w = T.newWorld()
 	local r = T.rider(w, "Anita Lift", { spot = "Orgrimmar" })
