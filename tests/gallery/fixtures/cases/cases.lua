@@ -36,7 +36,7 @@ return {
 		{ id = "nothing" },
 		{ id = "missing", shows = { "Gold Rider" } },
 		{ id = "under", after = function(g) g.UI.Show("settings") end, shows = { "New rider" } },
-		{ id = "covered", after = function(g) g.UI.Celebrate("tier3", {}) end },
+		{ id = "covered", after = function(g) g.UI.QuickSetup.Open() end },
 		{ id = "makes" },
 		{ id = "shows" },
 		{ id = "moves" },

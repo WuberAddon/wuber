@@ -844,7 +844,8 @@ screen({ id = "a_rider_checks", side = "rider",
 			local pop = st.pop
 			local p = { okC = okC, err = not okC and tostring(errC) or nil, shown = shown(pop) }
 			if p.shown then
-				local click = script(pop, "OnClick")
+				local click = script(pop, "OnMouseUp") or script(pop, "OnClick")
+				pop.since = nil -- (3.0.0: the card takes no click in its first 0.4 s)
 				if click then
 					local okK, errK = pcall(click, pop, "LeftButton", false)
 					p.clicked, p.errK = okK, not okK and tostring(errK) or nil
