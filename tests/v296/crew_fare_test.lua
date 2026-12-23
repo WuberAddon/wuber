@@ -1,6 +1,6 @@
 -- 2.9.6, who of a crew may take a ride's fare: the driver tells the rider's Wuber the crew's Warlocks and the windows marked "My own
--- window", so a trade opened by somebody who only clicks the portal is warned about. A rider who leaves owing while other people of the
--- crew are about gets a row to decide on, never an automatic block.
+-- window", so a trade opened by somebody who only clicks the portal is warned about. A rider who leaves owing while somebody who
+-- only clicks is about gets a row to decide on, never an automatic block; the captain sees it whoever of the crew summoned.
 -- Loaded by tests/run.lua with its helper table T; lua tests/run.lua "296 crew fare"
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
@@ -167,15 +167,62 @@ test("296 crew fare: the same when the others left just before the rider, and a 
 	T.clean(w)
 end)
 
-test("296 crew fare: a driver alone, or with only their own windows, blocks by itself as before", function()
-	for _, own in ipairs({ false, true }) do
-		local w, ana, _, r = scene({ names = own and { ANA, BEA, CAL } or { ANA }, own = own and { BEA, CAL } or nil })
+test("296 crew fare: a driver alone, or with only their own windows and crew Warlocks, blocks by itself as before", function()
+	for _, o in ipairs({ { names = { ANA } }, { names = { ANA, BEA, CAL }, own = { BEA, CAL } }, { names = { ANA, DEE } },
+		{ names = { ANA, BEA, DEE }, own = { BEA } } }) do
+		local w, ana, _, r = scene(o)
 		land(w, ana, r)
 		local block, row = leave(w, ana)
-		ok(block and block.reason:find(ana.W.Drive.NONPAY_REASON, 1, true), (own and "own windows" or "alone") .. ": blocked")
-		eq(row, nil, "no row")
+		local tag = table.concat(o.names, ", ")
+		ok(block and block.reason:find(ana.W.Drive.NONPAY_REASON, 1, true), tag .. ": blocked")
+		eq(row, nil, tag .. ": no row")
 		T.clean(w)
 	end
+end)
+
+test("296 crew fare: a crew Warlock summons and the rider leaves owing: the captain gets the row too, unless they paid", function()
+	for _, o in ipairs({ { names = { ANA, DEE } }, { names = { ANA, DEE, BEA } }, { names = { ANA, DEE }, own = { DEE } },
+		{ names = { ANA, DEE, BEA }, paid = true } }) do
+		local w, ana, c, r = scene(o)
+		local DR, dee = ana.W.Drive, c[DEE].W.Drive
+		local tag = table.concat(o.names, ", ") .. (o.own and ", Dee marked" or "") .. (o.paid and ", paid" or "") .. ": "
+		dee.Do("CAST", RIDER) w:advance(1)
+		dee.Do("END", RIDER, 1) w:advance(1)
+		r.player.zone, r.player.spot = ana.player.zone, ana.player.spot
+		for _, D in ipairs({ DR, dee }) do D.SetState(D.customers[key(RIDER)], "arrived") end
+		w:advance(1)
+		w:leave(RIDER)
+		w:advance(3)
+		if o.paid then dee.Do("PAID", RIDER, 1000000) end
+		w:advance(17)
+		eq(#DR.LeftUnpaidList(), (o.own or o.paid) and 0 or 1, tag .. "the captain's row")
+		eq(DR.BlockEntry(key(RIDER)) ~= nil, o.own ~= nil, tag .. "blocked at the captain's by itself only by an own window")
+		eq(dee.BlockEntry(key(RIDER)) ~= nil, #o.names == 2, tag .. "the summoner's window: a block, or a row with a clicker about")
+		if not o.own and not o.paid then
+			eq(DR.BlockLeftUnpaid(key(RIDER)), true, tag .. "the captain's click")
+			ok(DR.BlockEntry(key(RIDER)), tag .. "blocks")
+		end
+		T.clean(w)
+	end
+end)
+
+test("296 crew fare: the row for a rider the crew Warlock's window blocked, once dismissed, does not come again", function()
+	local w, ana, c, r = scene({ names = { ANA, DEE } })
+	local DR, dee = ana.W.Drive, c[DEE].W.Drive
+	dee.Do("CAST", RIDER) w:advance(1)
+	dee.Do("END", RIDER, 1) w:advance(1)
+	r.player.zone, r.player.spot = ana.player.zone, ana.player.spot
+	for _, D in ipairs({ DR, dee }) do D.SetState(D.customers[key(RIDER)], "arrived") end
+	w:leave(RIDER)
+	w:advance(2)
+	dee.Blacklist(RIDER, "left without paying")
+	w:advance(1)
+	eq(#DR.LeftUnpaidList(), 1, "listed as soon as the other window blocks")
+	eq(DR.DismissLeftUnpaid(key(RIDER)), true, "dismissed")
+	w:advance(20)
+	eq(#DR.LeftUnpaidList(), 0, "stays away")
+	eq(DR.BlockEntry(key(RIDER)), nil, "not blocked at the captain's")
+	T.clean(w)
 end)
 
 test("296 crew fare: with the block switched off the driver is only told, with a crew as without", function()

@@ -630,7 +630,7 @@ L["Open now"] = "Jetzt offen"
 L["Drivers set their own price and note. Wuber can't check them."] = "Fahrer legen Preis und Notiz selbst fest. Wuber kann sie nicht prüfen."
 L["Seen in the last 48 hours:"] = "In den letzten 48 Stunden gesehen:"
 L["Sort the list"] = "Liste sortieren"
-L["Best: drivers who can summon you now come first, then the quickest and cheapest."] = "Beste: Fahrer, die dich jetzt beschwören können, kommen zuerst, dann die schnellsten und günstigsten."
+L["Best: drivers who can summon you now come first, then the cheapest."] = "Beste: Fahrer, die dich jetzt beschwören können, kommen zuerst, dann die günstigsten."
 L["Price: open drivers first, then busy, then paused; the cheapest first within each. Ready now: the same, but among busy drivers the shortest queue comes first."] = "Preis: offene Fahrer zuerst, dann beschäftigte, dann pausierte; jeweils der günstigste zuerst. Sofort bereit: genauso, aber unter den beschäftigten Fahrern kommt die kürzeste Warteschlange zuerst."
 L["Show only drivers who are open, with nobody waiting and room in their group. Wuber does not keep this switch for next time."] = "Zeigt nur Fahrer, die offen sind, bei denen niemand wartet und die Platz in ihrer Gruppe haben. Wuber merkt sich diesen Schalter nicht für das nächste Mal."
 L["Listings are not checked"] = "Einträge werden nicht geprüft"
@@ -5134,6 +5134,7 @@ L["Where to? now shows how many Mages deliver, and a place you book never costs 
 L["Your VIG mark needs a new code, made for this character. Ask for it where you got the first one."] = "Deine VIG-Auszeichnung braucht einen neuen Code, der für diesen Charakter gemacht ist. Frag dort danach, wo du den ersten bekommen hast."
 L["%s is not marked as your own window, so it can't change your settings. If it is yours, switch on My own window on the Crew page."] = "%s ist nicht als dein eigenes Fenster markiert und kann deine Einstellungen deshalb nicht ändern. Wenn es dir gehört, schalte „Mein eigenes Fenster“ auf der Seite Crew ein."
 L["Answer the open group invite first. Then %s can invite you."] = "Erst die offene Einladung beantworten, dann kann %s dich einladen."
+L["%s pressed Open, so you are open too."] = "%s hat auf Offen geklickt, deshalb bist du jetzt auch offen."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper ist installiert, hat aber noch keine Fahrerliste für diesen Charakter."

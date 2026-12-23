@@ -832,6 +832,8 @@ local function buildControls(v)
 		if IsOpen() then
 			local busyMins = D.Role() == "driver" and N(dr("BusySoon")) or nil
 			local t = W.L["Stop taking riders. If riders are still with you, Wuber asks first. You vanish from the map."]
+			local by = S(dr("OpenedBy"))
+			if by then t = W.Lf("%s pressed Open, so you are open too.", by) .. " " .. t end
 			if busyMins then return W.Lf("Busy hour in %d min", busyMins) .. ". " .. t end
 			return t
 		end

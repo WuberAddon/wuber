@@ -7,8 +7,8 @@
 --   CX.autoEnd, CX.driverHeard, W.CheckRide, W.GroupKeys, W.AutoLeave, W.tradeOpen, W.FareSteps, W.PayFare,
 --   W.RideTrader, W.TradePartnerOK, W.SummonerMapOK, W.FareLeft, W.THANK_GAP, W.THANK_PER_HOUR, W.BALLER_TIP_WINDOW,
 --   W.ValidateThankText, W.ThankDriver, W.Booking, W.Booking.ON, W.Booking.Plan, W.Booking.Start,
---   W.Booking.Cancel, W.Booking.State, W.GlowForecast, W.GlowDriverRow, W.GlowForecastFor (2.9.0 GLOW UP)
--- Internals: heardAccept, heardDecline, heardQueue, heardStage, restoreRide, requestArgs,
+--   W.Booking.Cancel, W.Booking.State, W.LetDown (2.9.6), W.GlowForecast, W.GlowDriverRow, W.GlowForecastFor (2.9.0 GLOW UP)
+-- Internals: heardAccept, heardDecline, heardQueue, heardStage, restoreRide, requestArgs, noteLetDown, weighRide, moreToAsk,
 --   noteTime, rideTimes (2.3.0: rideId -> { paidAt, endedAt }), Mod.rideGlow (2.9.0: r.glow when the tip counts)
 -- Uses: Net.Base, Net.Community, Net.Transport
 -- Later: Net.Raincheck (W.Raincheck.ForDriver/Using/Used), Net.Bounty (W.Bounty.Mine/Cancel),
@@ -121,6 +121,85 @@ local function saveTrip(r)
 	W.Safe("milestones", W.CheckMilestones)
 end
 
+-- (2.6.5 review item 10) Whether key is someone the ride's driver named for it: the payee, the summoner or the crew
+-- (S fields 3 on), so an invite from them is the ride's.
+local function rideTeam(r, key)
+	if not key then return false end
+	if r.payee and W.Key(r.payee) == key then return true end
+	if r.summoner and W.Key(r.summoner) == key then return true end
+	for _, k in ipairs(type(r.crew) == "table" and r.crew or {}) do
+		if k == key then return true end
+	end
+	return false
+end
+
+---------------------------------------------------------------------------
+-- (2.9.6) Drivers who brought this player nothing
+---------------------------------------------------------------------------
+-- For this session, on this PC only, never sent. It changes one thing: the order in which drivers are asked and listed
+-- (Net.DriverList, UI.Kit): behind the others. Nobody disappears, and everybody can still be picked by hand.
+--   no answer, or accepted and then no invite: behind the others for KEEP seconds;
+--   a refusal, whatever the reason (full, in a fight, just closed): only until their own Wuber says "open" again, AGAIN
+--     seconds later at the earliest. The same for a late answer, a place in line, and a driver who says they are busy;
+--   the second time within KEEP seconds: KEEP seconds, whatever they say.
+-- A ride they really invite for clears it. What may be this player's own doing never counts: being in a group, a request
+-- that never left (an account that cannot send, the game's throttle), and no word from anybody since (a lost connection).
+local LET = { KEEP = 900, AGAIN = 60, WAIT = 180 }
+local letDown = {} -- key -> { at, n (times), soft (the refusal's rule), heard (W.net.heard when the unanswered request went) }
+
+local function noteLetDown(r, soft)
+	local key, t = r.driverKey, now()
+	if not key or W.InGroup() or (fb.whispered[key] or -1) < (r.at or 0) then return end
+	for k, row in pairs(letDown) do
+		if t - row.at >= LET.KEEP then letDown[k] = nil end
+	end
+	local before = letDown[key]
+	letDown[key] = { at = t, n = before and before.n + 1 or 1, soft = soft and not before, heard = not soft and r.heardCount or nil }
+end
+
+-- Whether this driver stands behind the others now.
+function W.LetDown(key)
+	local row = key and letDown[key]
+	if not row then return false end
+	if now() - row.at >= LET.KEEP then
+		letDown[key] = nil
+		return false
+	end
+	if row.heard and W.net.heard <= row.heard then return false end
+	if row.soft then
+		local d = W.HeardDriver(key)
+		if d and d.state == "open" and not d.told and (num(d.heard) or 0) >= row.at + LET.AGAIN then return false end
+	end
+	return true
+end
+
+-- An answer that came after we had moved on: slow, not silent.
+local function lateAnswer(key)
+	local row = key and letDown[key]
+	if row and row.n == 1 then row.soft, row.heard = true, nil end
+end
+
+-- Whether the game brought an invite from the ride's driver or somebody they named for it.
+local function reallyInvited(r)
+	return r.inviter ~= nil and (r.inviter == r.driverKey or rideTeam(r, r.inviter))
+end
+
+-- A ride that is about to end as `state`, or that a booking moves on from: does it count?
+local function weighRide(r, state, reason)
+	if state == "timeout" then return noteLetDown(r) end
+	if state == "declined" then return reason ~= "group" and noteLetDown(r, true) or nil end
+	if not (state == "failed" or state == "cancelled") or not r.acceptedAt or (RANK[r.state] or 0) >= RANK.ingroup or reallyInvited(r) then return end
+	local d = W.HeardDriver(r.driverKey)
+	local busy = type(d) == "table" and d.state ~= "open"
+	local inLine = (r.position or 1) > 1
+	if state == "cancelled" then
+		-- the wait since they accepted, or since they first said "you are next"; an instance or a fight of the player's own is not theirs
+		local held = (r.heldFor or 0) + (r.heldAt and now() - r.heldAt or 0)
+		if now() - math.max(r.acceptedAt, r.nextAt or 0) - held < LET.WAIT then return end
+	end
+	noteLetDown(r, busy or inLine)
+end
+
 -- Moves the ride forward (never back). Fires "RIDE". Returns whether it moved.
 local function advance(r, state)
 	if r ~= W.ride or ENDED[r.state] then return false end
@@ -129,6 +208,7 @@ local function advance(r, state)
 	r.state, r.changed = state, now()
 	if (RANK[state] or 0) >= RANK.accepted then r.acceptedAt = r.acceptedAt or now() end
 	r.heldAt = nil -- (time held in the old state must not be added to the new state's clock)
+	if r.driverKey and (reallyInvited(r) or W.InGroupWith(r.driverKey)) then letDown[r.driverKey] = nil end
 	if (RANK[state] or 0) >= RANK.arrived then r.summonUp, r.summonNoName = false, nil end
 	if state == "arrived" then
 		r.arrivedAt = r.arrivedAt or clock() -- time(): the 10 min after arriving survive a /reload
@@ -241,6 +321,7 @@ Mod.guildWait = guildWait
 local function finish(r, state, reason)
 	if r ~= W.ride or ENDED[r.state] then return false end
 	if r.baller and not r.paid then clearBaller(r) end
+	weighRide(r, state, reason)
 	r.state, r.reason, r.changed = state, reason, now()
 	r.endedInGroup = rideGroup(r) or nil
 	r.summonUp, r.summonNoName = false, nil
@@ -326,6 +407,7 @@ local function revive(r)
 	if now() - (r.changed or 0) > 120 or not rideGroup(r) then return false end
 	r.state, r.reason, r.changed, r.heldAt = "ingroup", nil, now(), nil
 	r.acceptedAt = r.acceptedAt or now()
+	letDown[r.driverKey] = nil
 	return true
 end
 
@@ -338,6 +420,7 @@ local function reviveRide(key, id, state)
 	r.state = r.acceptedAt and "accepted" or state or "requesting"
 	if r.state == "accepted" then r.acceptedAt = r.acceptedAt or now() end
 	r.reason, r.heldAt, r.changed = nil, nil, now()
+	lateAnswer(key)
 	return r
 end
 
@@ -400,7 +483,7 @@ function W.RequestRide(driverKey)
 		id = W.NewRideId(), driver = d.name, addr = d.addr or d.name, driverKey = d.key,
 		service = d.service, dest = d.dest, destWire = d.destWire or d.dest, destOk = d.destOk,
 		price = d.price, state = "requesting", summoner = d.summoner,
-		at = now(), changed = now(), from = (W.DestHere()), startedAt = clock(),
+		at = now(), changed = now(), from = (W.DestHere()), startedAt = clock(), heardCount = W.net.heard,
 		saved = saved, savedHow = how, fromZone = W.ZoneHere(),
 		flightCost = fly and fly.cost or nil, flightExact = fly and fly.exact or nil,
 		tier = W.Tier(stats.rides), rides = clamp(stats.rides, 0, 9999),
@@ -733,6 +816,7 @@ local function heardAccept(addr, key, f)
 		r = w
 	end
 	if not r then
+		lateAnswer(key)
 		if junkReply(key) then W.SendTo(addr, "C", id) end -- not a ride we are waiting for: let the driver drop it
 		return
 	end
@@ -779,6 +863,7 @@ end
 -- sends N up to the summon; once it is cast a late N is not believed)
 local function heardDecline(key, f)
 	local r = rideFrom(key, rideId(f[1]))
+	if not r then lateAnswer(key) end
 	if not r or (RANK[r.state] or 0) >= RANK.summoning then return end
 	local reason = f[2]
 	-- a driver who closes or pauses keeps the riders it has already invited or has in its group (closing tells only the
@@ -939,6 +1024,7 @@ local function heardQueue(key, f)
 	local place = clamp(position, 1, 40)
 	local same = r.position == place and r.etaAt
 	r.position = place
+	if place == 1 then r.nextAt = r.nextAt or now() end
 	if not same then
 		r.eta = netInt(f[3], 0, 3600, 0)
 		r.etaAt = now() + r.eta
@@ -996,6 +1082,7 @@ function W.CheckRide()
 		r.heldAt = r.heldAt or t
 	elseif r.heldAt then
 		r.changed = (r.changed or t) + (t - r.heldAt)
+		r.heldFor = (r.heldFor or 0) + (t - r.heldAt)
 		r.heldAt = nil
 	end
 	if (r.state == "arrived" or r.state == "paying") and CX.autoEnd(r, t) then return end
@@ -1050,18 +1137,6 @@ end
 -- The same for an invite that belongs to no ride (Net.Heard, behind its own setting acceptSeller): the same refusals, never while
 -- in a group. W.db.autoAccept is the booked driver's alone and is not asked. Returns whether it accepted.
 function Mod.acceptInvite() return acceptInvite({}) end
-
--- (2.6.5 review item 10) Whether key is someone the ride's driver named for it: the payee, the summoner or the crew
--- (S fields 3 on), so an invite from them is the ride's.
-local function rideTeam(r, key)
-	if not key then return false end
-	if r.payee and W.Key(r.payee) == key then return true end
-	if r.summoner and W.Key(r.summoner) == key then return true end
-	for _, k in ipairs(type(r.crew) == "table" and r.crew or {}) do
-		if k == key then return true end
-	end
-	return false
-end
 
 -- Invited: any invite while we wait for one (a teammate of the driver may send it). Only
 -- the driver's own invite is accepted for us automatically (a stranger could time an invite
@@ -1942,6 +2017,10 @@ do
 		return W.DriverList and W.DriverList.OpenFor and W.DriverList.OpenFor(place, cap, busyToo) or {}
 	end
 
+	local function pickOf(d)
+		return { key = d.key, name = d.name, price = d.price, addr = d.addr or d.name, fav = (W.IsFav and W.IsFav(d.key)) == true, driver = d }
+	end
+
 	local function stillOffered(key)
 		for _, d in ipairs(openFor(booking.place, booking.maxCopper, true)) do
 			if d.key == key then return true end
@@ -1949,9 +2028,27 @@ do
 		return false
 	end
 
+	-- (2.9.6) The drivers of the plan brought nothing: up to three more who are open for the same place now, at or under
+	-- the same price limit, each asked once. Nobody more when no other is open, or when nothing at all was heard since the
+	-- booking began (then it is this player's own connection).
+	local function moreToAsk()
+		if booking.index < #booking.list then return true end
+		if W.net.heard <= (booking.heardCount or 0) then return false end
+		local asked = {}
+		for _, e in ipairs(booking.list) do asked[e.key] = true end
+		for _, d in ipairs(openFor(booking.place, booking.maxCopper)) do
+			if booking.more >= NETK.BOOK_MAX then break end
+			if not asked[d.key] then
+				booking.list[#booking.list + 1] = pickOf(d)
+				booking.more = booking.more + 1
+			end
+		end
+		return booking.index < #booking.list
+	end
+
 	local function askNext(token)
 		if not booking.active or booking.token ~= token then return nil end
-		while booking.index < #booking.list do
+		while moreToAsk() do
 			booking.index = booking.index + 1
 			local entry = booking.list[booking.index]
 			booking.asking = entry
@@ -1983,7 +2080,8 @@ do
 				booking.declinedKeys[r.driverKey] = reason
 			end
 		end
-		if booking.index < #booking.list then
+		if moreToAsk() then
+			if r then weighRide(r, endState, reason) end -- (the last one is weighed by finish)
 			W.ride = nil
 			if askNext(booking.token) then return end
 			return
@@ -1998,15 +2096,7 @@ do
 		local picks = {}
 		local limit = math.min(#all, NETK.BOOK_MAX)
 		for i = 1, limit do
-			local d = all[i]
-			picks[i] = {
-				key = d.key,
-				name = d.name,
-				price = d.price,
-				addr = d.addr or d.name,
-				fav = (W.IsFav and W.IsFav(d.key)) == true,
-				driver = d,
-			}
+			picks[i] = pickOf(all[i])
 		end
 		return { place = place, maxCopper = cap, drivers = picks, count = #all }
 	end
@@ -2020,7 +2110,7 @@ do
 		booking.place = place
 		booking.maxCopper = plan.maxCopper
 		booking.list = plan.drivers
-		booking.index = 0
+		booking.index, booking.more, booking.heardCount = 0, 0, W.net.heard
 		booking.asking = nil
 		booking.declined = {}
 		booking.declinedKeys = {}

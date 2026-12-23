@@ -629,7 +629,7 @@ L["Open now"] = "当前开放"
 L["Drivers set their own price and note. Wuber can't check them."] = "司机自行设定价格和备注，Wuber无法核实。"
 L["Seen in the last 48 hours:"] = "过去48小时内见到："
 L["Sort the list"] = "排序列表"
-L["Best: drivers who can summon you now come first, then the quickest and cheapest."] = "最佳：先列现在就能召唤你的司机，然后是最快、最便宜的。"
+L["Best: drivers who can summon you now come first, then the cheapest."] = "最佳：先列现在就能召唤你的司机，然后是最便宜的。"
 L["Price: open drivers first, then busy, then paused; the cheapest first within each. Ready now: the same, but among busy drivers the shortest queue comes first."] = "价格：先是开放的司机，再是忙碌的，最后是暂停的；每组内价格最低的在前。立即可用：同上，但在忙碌的司机中，排队最短的在前。"
 L["Show only drivers who are open, with nobody waiting and room in their group. Wuber does not keep this switch for next time."] = "仅显示开放、无人等待且小队有空位的司机。Wuber不会为下次保留此开关。"
 L["Listings are not checked"] = "列表未经核实"
@@ -5133,6 +5133,7 @@ L["Where to? now shows how many Mages deliver, and a place you book never costs 
 L["Your VIG mark needs a new code, made for this character. Ask for it where you got the first one."] = "你的 VIG 标记需要一个专为该角色制作的新代码。请向给你第一个代码的人索取。"
 L["%s is not marked as your own window, so it can't change your settings. If it is yours, switch on My own window on the Crew page."] = "%s没有被标记为你自己的窗口，所以不能更改你的设置。如果是你的，请在“车队”页面打开“我自己的窗口”。"
 L["Answer the open group invite first. Then %s can invite you."] = "请先处理已打开的小队邀请，然后%s才能邀请你。"
+L["%s pressed Open, so you are open too."] = "%s点击了“开放”，所以你也已开放。"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper 已安装，但还没有此角色的司机列表。"

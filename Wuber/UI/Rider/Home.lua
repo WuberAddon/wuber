@@ -955,8 +955,18 @@ local function whereMaxCopper()
 	return math.max(1, math.min(20, math.floor(((g and g == g) and g or 10) + 0.5))) * 10000
 end
 local function isOpenBookable(d) return type(d) == "table" and d.state == "open" and (not W.myKey or d.key ~= W.myKey) and not (type(W.IsHidden) == "function" and call(W.IsHidden, d.key)) end
+-- (2.9.6) What a tile says after "from": the lowest fare among the drivers the button would ask there (W.Booking.Plan), so the
+-- words and the click agree; without a plan the fare to name among the open ones (W.LowerFare).
+local function fromPrice(place, open, maxC)
+	local plan = type(W.Booking) == "table" and type(W.Booking.Plan) == "function" and call(W.Booking.Plan, place, maxC) or nil
+	local best
+	for _, e in ipairs(plan and plan.drivers or {}) do if W.LowerFare(e.driver, best) then best = e.driver end end
+	best = best or open
+	return N(best.price) or 0
+end
+
 local function pickWhereTiles(all)
-	local maxC, counts, uCounts, minPrice, order, openTotal = whereMaxCopper(), {}, {}, {}, {}, 0
+	local maxC, counts, uCounts, lowest, order, openTotal = whereMaxCopper(), {}, {}, {}, {}, 0
 	for _, d in ipairs(all or {}) do
 		if isOpenBookable(d) then
 			local dest = S(d.dest)
@@ -967,7 +977,7 @@ local function pickWhereTiles(all)
 				local name = type(p) == "table" and S(p.name) or dest
 				if not counts[name] then counts[name], uCounts[name], order[#order + 1] = 0, 0, name end
 				counts[name] = counts[name] + 1
-				if price <= maxC then uCounts[name] = uCounts[name] + 1; if not minPrice[name] or price < minPrice[name] then minPrice[name] = price end end
+				if price <= maxC then uCounts[name] = uCounts[name] + 1; if W.LowerFare(d, lowest[name]) then lowest[name] = d end end
 			end
 		end
 	end
@@ -981,9 +991,9 @@ local function pickWhereTiles(all)
 		if not place or #picks >= 3 or call(W.PlaceUsable, place) == false then return end -- (2.7.0: never another faction's own town)
 		for _, k in ipairs(seen) do if samePlace(k, place) then return end end
 		seen[#seen + 1] = place
-		local lp = minPrice[place]
-		if not lp then for name, p in pairs(minPrice) do if samePlace(name, place) then lp = p break end end end
-		picks[#picks + 1] = { place = place, minPrice = lp, title = title }
+		local open = lowest[place]
+		if not open then for name, d in pairs(lowest) do if samePlace(name, place) then open = d break end end end
+		picks[#picks + 1] = { place = place, minPrice = open and fromPrice(place, open, maxC) or nil, title = title }
 	end
 	if type(CardsMod.forYouVisible) == "function" then
 		for _, it in ipairs(CardsMod.forYouVisible()) do addPlace(it.place) end

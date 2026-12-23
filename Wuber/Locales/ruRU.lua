@@ -629,7 +629,7 @@ L["Open now"] = "Свободны сейчас"
 L["Drivers set their own price and note. Wuber can't check them."] = "Водители сами задают цену и заметку. Wuber не может их проверить."
 L["Seen in the last 48 hours:"] = "Замечены за последние 48 часов:"
 L["Sort the list"] = "Сортировка списка"
-L["Best: drivers who can summon you now come first, then the quickest and cheapest."] = "Лучшие: сначала водители, которые могут вас призвать сейчас, затем самые быстрые и дешёвые."
+L["Best: drivers who can summon you now come first, then the cheapest."] = "Лучшие: сначала водители, которые могут вас призвать сейчас, затем самые дешёвые."
 L["Price: open drivers first, then busy, then paused; the cheapest first within each. Ready now: the same, but among busy drivers the shortest queue comes first."] = "Цена: сначала свободные водители, затем занятые, затем на паузе; внутри каждой группы сначала дешевые. Готовы сейчас: то же, но среди занятых водителей первыми идут те, у кого очередь короче."
 L["Show only drivers who are open, with nobody waiting and room in their group. Wuber does not keep this switch for next time."] = "Показывать только свободных водителей, у которых никто не ждет и есть место в группе. Wuber не запоминает этот переключатель."
 L["Listings are not checked"] = "Объявления не проверяются"
@@ -5239,6 +5239,7 @@ L["Where to? now shows how many Mages deliver, and a place you book never costs 
 L["Your VIG mark needs a new code, made for this character. Ask for it where you got the first one."] = "Для вашего знака VIG нужен новый код, созданный для этого персонажа. Попросите его там же, где получили первый."
 L["%s is not marked as your own window, so it can't change your settings. If it is yours, switch on My own window on the Crew page."] = "%s не отмечен как ваше окно, поэтому не может менять ваши настройки. Если это ваше окно, включите «Моё окно» на странице «Команда»."
 L["Answer the open group invite first. Then %s can invite you."] = "Сначала ответьте на открытое приглашение в группу. Потом %s сможет вас пригласить."
+L["%s pressed Open, so you are open too."] = "%s: нажата кнопка «Открыть», поэтому вы тоже открыты."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper установлен, но у него пока нет списка водителей для этого персонажа."

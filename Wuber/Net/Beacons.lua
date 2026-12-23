@@ -4,13 +4,14 @@
 --   whisper push to riders, Q answers, W.SetDriving).
 -- API: W.hiddenDrivers, W.ExpireDrivers, W.HiddenByMe, W.IsHidden, W.HeardDriver, W.DriversChanged, W.DriversSorted,
 --   W.OwnWordFirst, W.LowerFare, W.OwnWordRows, W.RowStanding (2.9.6: a driver's own word counts before others'),
+--   W.EvenNumber, W.TieRank (2.9.6: who comes first at one price),
 --   W.Prominence, CX.ping, W.Ping, W.provider, W.engine, W.DriverImpl, W.SetEngine,
 --   W.SetLocalDriver, W.Provider, W.DriverBeacon, W.BeaconFor, W.PriceOk, W.RealmHere,
 --   W.CleanRealm, CX.isolated, CX.beacon, CX.found, W.SendBeacon, W.RiderBooked,
 --   W.SetDriving, W.ChannelTestD (Net.Channels' test of a name: her unchanged D there),
 --   W.RealmClaimTag, W.HeardRealmClaim, W.RealmClaims, W.ResetRealmClaims (2.9.0: realm type learned from other players, D field 32, Q field 9),
 --   W.InMyGuild, W.GuildRideWith (2.8.2: "Guild rides on the house", D field 31), NETK.{RIDER_KEEP,PUSH_MAX,REPLY_QUIET,REPLY_CAP,STAGGER_MAX,BOOKED_FOR,DRIVER_TTL_WHISPER,PRICE_GRACE_WHISPER}
--- Internals: askerBooked, beaconFor, chanFlag, dangerLevel, heardBeacon, heardPing, heardWhisperPing, impl, tickBeacon,
+-- Internals: otherType, askerBooked, beaconFor, chanFlag, dangerLevel, heardBeacon, heardPing, heardWhisperPing, impl, tickBeacon,
 --   tickPass (the passphrase flag to whisper riders riding with us), whisperBeacon; hook slots noteOnline (set by Net.Favourites), noteDirectory (Net.Discovery),
 --   noteWire (our D field 23, the driver's note) and noteHeard (field 23 of a heard D), both set by Net.DriverList; noteFull (set here: the note was left out, D too long),
 --   noteInvite (nothing sets it since round 12, when community invites were forbidden; still
@@ -21,7 +22,8 @@
 -- Uses: Net.Base, Net.Community, Net.Transport
 -- Later: Net.Counts (W.CountBelieved: D field 22), FX.Emblem (W.EmblemHeard: beacon D field 20, W.EmblemFlag: our D field 20 and Q field 2), Net.Channels (dirty, room,
 --   dirtySent: a dropped D goes once when one would pass)
--- Events: listens On PLAYER_GUILD_UPDATE, On GUILD_ROSTER_UPDATE (W.GuildRideWith's kept answers); fires ADVERT,
+-- Events: listens On PLAYER_GUILD_UPDATE, On GUILD_ROSTER_UPDATE (W.GuildRideWith's kept answers), Listen SETTINGS
+--   ("ruleset": the realm type was picked); fires ADVERT,
 --   DRIVERS, ENGINE, SETTINGS; sets Net.Base.onJoined
 -- Standalone: no
 -- Test: tests/net/beacons_test.lua
@@ -201,6 +203,27 @@ local function unlist(key)
 	end
 end
 
+-- A driver whose own word names another realm type than mine (known, never a guess): no driver for us.
+local function otherType(key, theirs)
+	fb.rejected[key] = now()
+	W.hiddenDrivers[key] = nil
+	local saved = W.db and W.db.seenDrivers and W.db.seenDrivers[key]
+	if saved then saved.ruleset, saved.heardOn = theirs, nil end -- (heard before: W.SeenHere now leaves it out)
+	unlist(key)
+end
+-- (2.9.6) The player picked the realm type: the drivers listed until now who said another one go at once, not at their next word.
+W.Listen("SETTINGS", function(what)
+	local ours = what == "ruleset" and W.RulesetKnown()
+	if not ours then return end
+	local go = {}
+	for _, rows in ipairs({ W.drivers, W.hiddenDrivers }) do
+		for key, d in pairs(rows) do
+			if d.saidType and d.saidType ~= ours then go[key] = d.saidType end
+		end
+	end
+	for key, theirs in pairs(go) do otherType(key, theirs) end
+end)
+
 -- (2.9.6) WUBER HOUR marks last as long as the hour: while a row wears one, a look every 10 s; past the hour they all go
 -- (a driver who says so themselves is sooner).
 local hourWatched = false
@@ -238,14 +261,7 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	local wireRuleset = raw29 and (CODE_TO_RULESET[raw29] or W.RulesetOf(raw29)) or nil
 	local theirs = wireRuleset or W.RulesetOf(W.CleanRealm(f[15]))
 	local ours = theirs and W.RulesetKnown() -- (2.9.6: never a guess: a driver is left out only on what I know)
-	if ours and ours ~= "" and theirs ~= ours then
-		fb.rejected[key] = now()
-		W.hiddenDrivers[key] = nil
-		local saved = W.db and W.db.seenDrivers and W.db.seenDrivers[key]
-		if saved then saved.ruleset = theirs end -- (heard before: W.SeenHere now leaves it out)
-		unlist(key)
-		return
-	end
+	if ours and ours ~= "" and theirs ~= ours then otherType(key, theirs) return end
 	local old = W.drivers[key] or W.hiddenDrivers[key]
 	if W.RINGS_ON and old and old.told then old = W.Mod("Net.RingRider").firstHand(old) end -- rings
 	local was = old and { state = old.state, dest = old.dest, listed = W.drivers[key] ~= nil }
@@ -280,6 +296,9 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 		return
 	end
 	d.service, d.serviceRefused = W.CleanService(f[6], name)
+	-- (2.9.6) a row never carries the name of another driver on the list, a founder or a VIG as its title
+	local titled = W.Key(d.service)
+	if titled and titled ~= key and (W.HeardDriver(titled) or W.IsCreator(titled) or W.IsVig(titled)) then d.service = W.CleanService("", name) end
 	d.state = STATES[f[7] or ""] and f[7] or "paused"
 	d.team = netInt(f[8], 1, 3, 1)
 	d.seats = netInt(f[9], 0, 40, nil) -- (empty or garbled: unknown, never 0 = "Group full"; only her own 0 is full)
@@ -359,6 +378,7 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	-- (2.9.6: it counts in that hour by the realm's clock and at its price; the marks go when the hour is over)
 	d.wuberHour = f[33] == "1" and d.price <= W.WUBER_HOUR_PRICE and W.WuberHourHeard() or nil
 	if d.wuberHour then watchHour() end
+	d.saidType = theirs -- (their own word alone)
 	d.ruleset = theirs or W.RulesetKnown() -- (2.8.2: a guess is never saved beside a driver: the Helper sends these on)
 	if d.ver then
 		fb.direct[key] = { name = name, at = d.heard, ruleset = d.ruleset }
@@ -438,11 +458,14 @@ function W.OwnWordFirst(a, b)
 	return tb
 end
 
--- Whether a's fare is the one to name, not b's (both open): her own word first, then the lower price. No b: yes.
+-- Whether a's fare is the one to name, not b's (both open): her own word first, one who let this player down (W.LetDown)
+-- after the others, as they are asked, then the lower price. No b: yes.
 function W.LowerFare(a, b)
 	if not b then return true end
 	local own = W.OwnWordFirst(a, b)
 	if own ~= nil then return own end
+	local da, db = W.LetDown(a.key), W.LetDown(b.key)
+	if da ~= db then return db end
 	return (W.Num(a.price) or 0) < (W.Num(b.price) or 0)
 end
 
@@ -463,7 +486,31 @@ function W.RowStanding(d, vig)
 	return told and 8 or 7
 end
 
--- All known drivers, VIG first, then sorted by price, the founder first among equal prices, then by name
+-- (2.9.6) A number made from a text, spread evenly: one letter more, less or other gives quite another number (the three
+-- rounds at the end do that for the last letters).
+function W.EvenNumber(text)
+	local h = 7
+	for i = 1, #text do h = (h * (h % 9973 + 33) + text:byte(i)) % 2147483647 end
+	for i = 1, 3 do h = (h * (h % 9973 + 33) + i) % 2147483647 end
+	return h
+end
+
+-- (2.9.6) Who comes first at one price: a number from this player's name and the driver's. The order is steady for one
+-- player and another one for the next, so no name is first for everybody (the alphabet was).
+local ties = { me = false, n = 0 } -- driver key -> number, for this character
+function W.TieRank(key)
+	local me = W.myKey or ""
+	if ties.me ~= me or ties.n >= 400 then ties = { me = me, n = 0, of = {} } end
+	key = tostring(key)
+	local v = ties.of[key]
+	if not v then
+		v = W.EvenNumber(me .. "|" .. key)
+		ties.of[key], ties.n = v, ties.n + 1
+	end
+	return v
+end
+
+-- All known drivers, VIG first, then sorted by price, the founder first among equal prices, then by W.TieRank
 -- (the tables themselves: read only); drivers known only from others' tables last. Hidden drivers are never in the list.
 function W.DriversSorted()
 	local list, vig = {}, {} -- (the marks are looked up once, not at every comparison; only the marked are noted)
@@ -489,8 +536,8 @@ function W.DriversSorted()
 		if wa ~= wb then return wa end
 		local ca, cb = a.creator == true, b.creator == true
 		if ca ~= cb then return ca end
-		local na, nb = tostring(a.name):lower(), tostring(b.name):lower()
-		if na ~= nb then return na < nb end
+		local ta, tb = W.TieRank(a.key), W.TieRank(b.key)
+		if ta ~= tb then return ta < tb end
 		return tostring(a.key) < tostring(b.key)
 	end)
 	return list

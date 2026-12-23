@@ -4,7 +4,7 @@
 --   DR.CommBacklog, DR.Send, DR.Whisper, DR.Do, DR.Hello, DR.SyncStates, DR.StationsWire,
 --   DR.SendConfig, DR.SendService, DR.SendBlocklist, DR.SendCrew, DR.CrewList, DR.SyncAnswerer,
 --   DR.SyncOut, DR.SyncNow, DR.OfferCrew, DR.AnswerOffer, DR.RemoveCrew, DR.LeaveCrew, DR.OnTeamAddon,
---   DR.GroupChannel, DR.OfferTick, DR.OFFERS, DR.KnownOffline, DR.CrewWhisper, DR.StartTeam, DR.SendState, DR.SendBulk, DR.KeepOwnConfig, DR.RestoreOwnConfig (a crew member's
+--   DR.GroupChannel, DR.OfferTick, DR.OFFERS, DR.KnownOffline, DR.CrewWhisper, DR.StartTeam, DR.SendState, DR.SendBulk, DR.CaptainToo, DR.KeepOwnConfig, DR.RestoreOwnConfig (a crew member's
 --   own price, typed place, largest group, kick and whisper mode: kept aside in W.Char().crewOwn while the captain's
 --   CFG rules, put back once on every way out of the crew)
 -- Internals: (none)
@@ -44,8 +44,8 @@
 -- Who is believed: who is speaking is always the event's sender, resolved against the group
 -- roster (never a name in the payload). Group facts count only from a sender in my group AND
 -- in my crew; CFG/PAU/SVC/TPL only from the group leader or the captain, and at the captain's own window only from a crew
--- window marked as their own (DR.SteerKey; so are BLK, UBL and an ask that is invited at once; what a ride costs, IOU and a PAID
--- by hand: DR.GoldKey); HI from any group
+-- window marked as their own (DR.SteerKey; so are BLK, UBL and an ask that is invited at once; what a ride costs, IOU, a PAID by
+-- hand and DROP: DR.GoldKey; of a CFG the open sign also from the crew's Warlock who leads: DR.LeadOpen); HI from any group
 -- member (to learn they run Wuber). Own token bucket: burst 8, +1/s, retry on 3; an answer of 11
 -- (the game's chat lock, a boss fight) holds both lanes for 2 s and tries again, as Net.Transport does.
 -- Two lanes: everything goes out before the bulk of a sync (the blocklist and the messages,
@@ -832,6 +832,9 @@ end
 local otherCrews = {} -- [captain's key] = { [member's key] = true }: the other crews in my group, from their CRW
 local askDue = {}     -- [key] = true: an offer waits for that minute to end
 
+-- Somebody in my group who said they are the captain of a crew of their own.
+function DR.CaptainToo(k) return otherCrews[k] ~= nil end
+
 local function inOtherCrew(k)
 	for cap, set in pairs(otherCrews) do
 		if set[k] and DR.units[cap] then return true end
@@ -891,7 +894,7 @@ end
 
 -- Forget what the old captain's crew said (open, mode, run, stations, summoners).
 local function forgetCrewState()
-	DR.crewOpen, DR.crewMode, DR.crewRaidRun, DR.crewStations, DR.crewSummoners = nil, nil, nil, nil, nil
+	DR.crewOpen, DR.crewMode, DR.crewRaidRun, DR.crewStations, DR.crewSummoners, DR.openedBy = nil, nil, nil, nil, nil, nil
 	if DR.ClearStay then DR.ClearStay() end
 	if DR.ClearLastRideFrom then DR.ClearLastRideFrom() end
 	if DR.ClearTakeNext then DR.ClearTakeNext() end
@@ -1095,7 +1098,7 @@ local function heardWhisper(kind, key, sender, p)
 				DR.Changed()
 				return
 			end
-			o.state = "yes"
+			o.state, otherCrews[key] = "yes", nil -- (no captain of their own any more)
 			-- a raid pick summons; so does a Warlock who joins a runner that is no Warlock, and one who joins after the setup
 			-- wrote down who summons (with nobody there yet: the driver alone): last in the order. One already in the crew
 			-- stays as the driver ticked them. One who cannot summon is never put on it.
@@ -1167,6 +1170,22 @@ local GROUP_KINDS = { CFG = true, PAU = true, SVC = true, TPL = true, ASK = true
 	CU = true }
 local LEAD_KINDS = { CFG = true, PAU = true, SVC = true, TPL = true }
 
+-- (2.9.6) Settings that do not count here (a leading crew window that is not marked as my own): only the open sign of a CFG
+-- does (DR.LeadOpen). The player hears why when something would have changed: a leader's window says the crew's settings again
+-- whenever somebody joins. LEFT_WAIT s later, because a captain's own crew list comes after their settings.
+local LEFT_WAIT = 5
+local function settingsLeft(kind, key, p)
+	local ch, opts = DR.char(), DR.opts()
+	local same = false
+	if kind == "CFG" then
+		same = DR.LeadOpen(key, p[3] == "1") and W.Int(p[4]) == ch.price and W.Int(p[5]) == DR.MaxGroup()
+			and p[6] == (opts.kickAfter and (opts.kickNow and "2" or "1") or "0") and p[7] == opts.whisperMode and (p[8] or "") == (ch.dest or "")
+	elseif kind == "SVC" then
+		same = (p[3] or "") == (ch.service or "") and (p[4] or "") == table.concat(opts.keywords or {}, " ")
+	end
+	if not same and DR.Role() == "driver" then W.After(LEFT_WAIT, function() DR.SteerRefused(key) end) end
+end
+
 local function onAddon(prefix, text, ch, sender)
 	prefix, text, ch, sender = plain(prefix), plain(text), plain(ch), plain(sender)
 	if prefix ~= DR.TPREFIX or type(text) ~= "string" or type(sender) ~= "string" then return end
@@ -1236,7 +1255,7 @@ local function onAddon(prefix, text, ch, sender)
 			local paused = DR.char().paused == true
 			if kind == "PAU" and (p[3] == "1") == paused then return end -- (nothing would change)
 			if not (pauses and (p[3] == "1" or DR.pausedBy == key)) then
-				DR.SteerRefused(key)
+				settingsLeft(kind, key, p)
 				return
 			end
 		end
