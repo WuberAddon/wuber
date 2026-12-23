@@ -184,3 +184,63 @@ test("weak guess 296: the answer counts at once: VIG gold, the channel's memory,
 	ok(joined, "and that channel is joined")
 	T.clean(w)
 end)
+
+-- One rider, six drivers who say EU-PvE and one of an older version who says no type, heard on the channel, the older one by whisper; the
+-- picks in turn, 20 s apart, the last one right.
+for _, picks in ipairs({ { "EU-PvP", "EU-PvE" }, { "EU-PvP", "EU-RP", "EU-PvE" } }) do
+	test("weak guess 296: " .. (#picks - 1 == 1 and "a wrong pick" or "two wrong picks") .. " put right: every driver is heard again at once, and what was saved counts", function()
+		local w = T.newWorld({ realm = "", seed = 8 + #picks })
+		local c = add(w, "Mistap Rider", 7851, false)
+		local W = c.W
+		local names = { "Ann Pve", "Ben Pve", "Cat Pve", "Dan Pve", "Eve Pve", "Fay Pve" }
+		local function beat()
+			for _, n in ipairs(names) do V.hear(w, c, n, { rs = "A" }) end
+			V.hear(w, c, "Old Driver", { rs = false, ver = "2.6.4", chat = "WHISPER" })
+		end
+		local function n() local k = 0 for _ in pairs(W.drivers) do k = k + 1 end return k end
+		beat()
+		eq(n(), 7, "all listed")
+		for i = 1, #picks - 1 do
+			ok(W.SetRuleset(picks[i]))
+			eq(n(), 1, "a wrong pick: only the one who says no type stays")
+			beat()
+			w:advance(16)
+			eq(n(), 1, "and nobody of the six is taken")
+		end
+		local saved, old = W.db.seenDrivers, W.Key("Old Driver")
+		eq(saved[old].ruleset, picks[#picks - 1], "saved with the wrong type meanwhile")
+		ok(W.SetRuleset("EU-PvE"), "put right")
+		beat()
+		eq(n(), 7, "their next beacon on the channel lists them all")
+		for _, name in ipairs({ "Ann Pve", "Old Driver" }) do
+			local e = saved[W.Key(name)]
+			eq(e.ruleset, "EU-PvE", name .. " is saved with the right type")
+			ok(W.SeenHere(e), name .. " counts here")
+		end
+		local contact = W.db.peers[old]
+		ok(contact and W.SeenHere(contact), "a contact too")
+		T.clean(w)
+	end)
+end
+
+test("weak guess 296: a wrong pick put right in a later session: what was saved under it counts again", function()
+	local w = T.newWorld({ realm = "", seed = 12 })
+	local c = add(w, "Later Rider", 7861, false)
+	ok(c.W.SetRuleset("EU-PvP"), "the wrong type")
+	V.hear(w, c, "Old Driver", { rs = false, ver = "2.6.4", chat = "WHISPER" })
+	V.hear(w, c, "Pvp Driver", { rs = "B" })
+	eq(c.W.db.peers[c.W.Key("Old Driver")].ruleset, "EU-PvP", "a contact is saved with my type")
+	local db = c.W.db
+	w:logout(c)
+	c = add(w, "Later Rider", 7861, false, db)
+	local W = c.W
+	eq(W.RulesetKnown(), "EU-PvP", "remembered")
+	ok(W.SetRuleset("EU-PvE"), "put right")
+	local old, pvp = W.db.seenDrivers[W.Key("Old Driver")], W.db.seenDrivers[W.Key("Pvp Driver")]
+	eq(old.ruleset, "EU-PvE", "no word of their own: the new type")
+	ok(W.SeenHere(old))
+	eq(W.db.peers[W.Key("Old Driver")].ruleset, "EU-PvE", "the contact too")
+	eq(pvp.ruleset, "EU-PvP", "their own word stands")
+	eq(W.SeenHere(pvp), false)
+	T.clean(w)
+end)

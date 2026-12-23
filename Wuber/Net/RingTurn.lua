@@ -64,6 +64,8 @@ local TT = {
 	shuf = {},        -- key -> her per-client place in "the rest" of the opening (spec A2 v2; a hash, kept for the session)
 	recheck = {},     -- key -> when a table said otherwise of a driver I hold first-hand (she is asked herself: recheckSoon, or a turn)
 	rechecks = {},    -- when the plain questions about it left (the last K.POLL s)
+	freed = {},       -- key -> when a table said a busy driver is open again (shown so; she is asked at the next turn, not at once)
+	denied = {},      -- key -> when she answered that she is busy all the same: no table's "open again" of her for K.ROW_LIFE s
 	waiting = {},     -- key -> { from, at }: a row one teller's K.TOLD_PER_TELLER refused, taken when another teller gives it too
 	waitN = 0,        -- rows set waiting so far; confirms = times the next turn was brought forward for them
 	confirms = {},
@@ -531,6 +533,16 @@ local function turnStep(t)
 	for k, w in pairs(TT.waiting) do
 		if t - w.at > K.TURN_KEEP then TT.waiting[k] = nil end
 	end
+	for k, at in pairs(TT.freed) do
+		local d = W.drivers[k]
+		if not d or d.told or (d.heard or 0) > at then -- (she has spoken since: her own word stands)
+			TT.freed[k] = nil
+			if d and d.state == "busy" then TT.denied[k] = t end
+		end
+	end
+	for k, at in pairs(TT.denied) do
+		if t - at >= K.ROW_LIFE then TT.denied[k] = nil end
+	end
 	TT.noneListed = next(W.drivers) == nil
 	if next(TT.recheck) ~= nil then recheckSoon(t) end
 	turnAudit(t)
@@ -590,11 +602,22 @@ local function applyTurnRow(row, from, place, t, me, askedAt)
 	if d and not d.told then
 		-- she has spoken herself: her own word counts before another driver's (2.9.6), however new theirs is. A table that says
 		-- otherwise only gets her asked herself (TT.recheck: at once by recheckSoon, else at a turn); her answer brings the
-		-- change. Her clock is not moved (only she keeps herself listed), and "paused" asks nothing (a table cannot hide her)
+		-- change. Her clock is not moved (only she keeps herself listed), and "paused" asks nothing (a table cannot hide her).
+		-- One change is shown before her answer: a busy driver who is open again, at the price she gave herself. It puts nobody
+		-- behind, so no question of its own leaves for it: she is asked at the next turn, in another driver's place
 		local st = I().STATE[row.state]
 		if row.mark == 1 and st and st ~= "paused" and (d.state ~= st or d.price ~= row.price) then
 			TT.recheck[key] = t
 			TT.st.conflicts = (TT.st.conflicts or 0) + 1
+			local no = TT.denied[key]
+			if st == "open" and d.state == "busy" and d.price == row.price and not (no and t - no < K.ROW_LIFE)
+				and askedAt and askedAt - row.age - K.TELL_LAG > (d.heard or 0) then
+				d.state, TT.freed[key] = st, t
+				TT.st.freed = (TT.st.freed or 0) + 1
+				L.changed = true
+			else
+				TT.freed[key] = nil
+			end
 		end
 		return
 	end
@@ -673,7 +696,8 @@ local function confirmSoon(t)
 end
 
 -- (2.9.6) Drivers a table said otherwise of are asked themselves now, by a plain question (their D is the answer): never one asked
--- in the last K.OPEN_SKIP s, at most K.RECHECK_MAX in K.POLL s. The others, and one who does not answer, wait for a turn (pickNext).
+-- in the last K.OPEN_SKIP s, at most K.RECHECK_MAX in K.POLL s. The others, one who does not answer and one shown as open again
+-- (TT.freed) wait for a turn (pickNext).
 function recheckSoon(t)
 	local keep, fb = {}, base().fb
 	for _, at in ipairs(TT.rechecks) do
@@ -685,7 +709,7 @@ function recheckSoon(t)
 		local d, q = W.drivers[key], fb.qAt[key]
 		if not d or d.told or (d.heard or 0) > at or t - at >= K.ROW_LIFE then
 			TT.recheck[key] = nil -- (gone, or she has spoken since)
-		elseif usable(key, t) and not (q and t - q < K.OPEN_SKIP) and probeQ({ key = key, addr = d.addr or d.name }, t, {}) then
+		elseif not TT.freed[key] and usable(key, t) and not (q and t - q < K.OPEN_SKIP) and probeQ({ key = key, addr = d.addr or d.name }, t, {}) then
 			keep[#keep + 1] = t
 		end
 	end

@@ -93,6 +93,8 @@ local K = {
 	NAMED_GAP = 300,               -- ... is asked by the rounds herself at most this often (her own row, to book her), not every K.OLD_GAP
 	RECHECK_MAX = 3,               -- 2.9.6: a table says otherwise of a driver I hold first-hand: she is asked herself at once, by a plain
 	                               -- question, at most this many of them in K.POLL s (the others at a turn)
+	TELL_LAG = 5,                  -- 2.9.6: a table's "open again" of a busy driver is shown before she is asked only when it is this much
+	                               -- newer than her own word (ages are whole seconds, and her D may reach two players some seconds apart)
 	SAME_GAP = 60,                 -- a turn goes to the driver it asked last only this long after that question (a lone driver: once a minute)
 	TURN_KEEP = 60,                -- a table is read this long after the question it answers
 	ROW_LIFE = 150,                -- a table row lives this long after the last table that carried it, unless the driver speaks herself
