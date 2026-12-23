@@ -537,22 +537,12 @@ function P.EnsureSelf()
 		selfCrown = W.FX and W.FX.Crown(UIParent, CROWN_SIZE, W.myKey or "me", isFounder and nil or "gold")
 		if not selfCrown then return end
 		call(selfCrown, "SetFrameStrata", "BACKGROUND")
-		call(selfCrown, "EnableMouse", false)
 		selfCrown.isSelf = true
 		selfCrown.selfKind = wantKind
-		-- (decisions H) a tooltip that says what the floating crown is. It answers the mouse moving over it only,
-		-- and only where the client can turn clicks off for a frame: a click always goes through to the game world.
-		if type(selfCrown.SetMouseMotionEnabled) == "function" and type(selfCrown.SetMouseClickEnabled) == "function" then
-			call(selfCrown, "SetMouseMotionEnabled", true)
-			call(selfCrown, "SetMouseClickEnabled", false)
-		end
-		if W.Theme and W.Theme.Tip then
-			if isFounder then
-				W.Theme.Tip(selfCrown, W.L["Wuber founder"], W.L["Your founder's crown. It shows on your card, pin and over your head by itself; it can't be picked or given to anyone else."])
-			else
-				W.Theme.Tip(selfCrown, W.L["VIG"], W.L["Very Important Geezer"])
-			end
-		end
+		-- (3.0.0) no tooltip and no mouse at all: it hangs in the middle of the game world, where a player points and clicks. Switched
+		-- off last: in the game a frame that is given an OnEnter may take the mouse again.
+		call(selfCrown, "EnableMouse", false)
+		call(selfCrown, "EnableMouseWheel", false)
 	end
 	placeSelf()
 	selfCrown:Show()
