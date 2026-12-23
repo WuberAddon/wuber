@@ -1288,6 +1288,7 @@ local function placePin(wm, p, x, y) T.PlaceOnce(p, "BOTTOM", wm.view, "TOPLEFT"
 local function newTag(wm, colour)
 	local tag = T.Tag(wm.pinLayer, "", { h = WM.TAG_H, size = WM.TAG_SIZE, pad = 7, fill = "card", text = colour })
 	tag:SetFrameLevel((N(wm.pinLayer:GetFrameLevel()) or 0) + 7)
+	T.LookAgain(wm, Mod.Refresh)
 	return tag
 end
 

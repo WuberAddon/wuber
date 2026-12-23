@@ -113,7 +113,7 @@ end
 -- needs over the route header (the pin, the ring at its foot, and air).
 local SPACE = { gap = 8, best = 14, most = 28, high = 100, low = 168, pad = 12, pin = 72 }
 local HEAD = { y = 24, price = 20, air = 10, least = 60 }
-local WIDE_TOP = 62 -- unfolded: the sheet's top, under the back + route header row
+local WIDE_TOP, WIDE_MID = 62, 32 -- unfolded: the sheet's top, under the back + route header row; the middle of that row
 
 -- where the first block starts, under the headline's and the fare's real bottoms (the headline may have wrapped, and the client's own
 -- font, Chinese or Russian, is drawn taller)
@@ -128,9 +128,9 @@ local function stackStart(s)
 	return math.max(HEAD.least, math.ceil(under) + HEAD.air)
 end
 
--- the sheet's highest place: folded a route header of two lines keeps under the back button too
+-- the sheet's highest place: under the route header, which may be more than one line high (folded it keeps under the back button too)
 local function sheetHigh(s)
-	if s.wide then return WIDE_TOP end
+	if s.wide then return s.route:IsShown() and math.max(WIDE_TOP, math.ceil(WIDE_MID + (N(s.route:GetHeight()) or 32) / 2)) or WIDE_TOP end
 	return SPACE.high + math.max(0, math.ceil((N(s.route:GetHeight()) or 32) - 32 - 4))
 end
 
@@ -139,6 +139,19 @@ local function sheetRoom(s, blocks)
 	local left = KitMod.BodyH() - sheetHigh(s) - T.MAIN.foot - (N(s.request:GetHeight()) or T.MAIN.h) - stackStart(s)
 	for _, b in ipairs(blocks) do left = left - b.h - SPACE.gap end
 	return left
+end
+
+-- the short flight card and the compact PvP warning: the same words in less room
+local function squeeze(s, blocks)
+	for _, b in ipairs(blocks) do
+		if b.frame == s.dial and b.h > Mod.DIAL_SHORT then
+			s.dial:SetSize(INNER, Mod.DIAL_SHORT)
+			b.h = Mod.DIAL_SHORT + (s.dial.extra or 0)
+		elseif b.frame == s.pvp and b.h > Mod.PVP_COMPACT then
+			b.h = Mod.PVP_COMPACT
+			s.pvp:SetCompact(true)
+		end
+	end
 end
 
 local function stackCard(s, blocks)
@@ -154,6 +167,10 @@ local function stackCard(s, blocks)
 				break
 			end
 		end
+	end
+	if left < 0 and not s.wide then -- (a long place and a long name in a language of long words)
+		squeeze(s, blocks)
+		left = sheetRoom(s, blocks)
 	end
 	-- (round 9, S9) unfolded the map is in the side pane: the back button and the route share one
 	-- header row and the sheet starts right under it
@@ -1192,17 +1209,7 @@ function Mod.foldedAbout(s, blocks, d, again)
 		if a then a:Hide() end
 		return
 	end
-	if squeezed then
-		for _, b in ipairs(blocks) do
-			if b.frame == s.dial and b.h > Mod.DIAL_SHORT then
-				s.dial:SetSize(INNER, Mod.DIAL_SHORT)
-				b.h = Mod.DIAL_SHORT + (s.dial.extra or 0)
-			elseif b.frame == s.pvp and b.h > Mod.PVP_COMPACT then
-				b.h = Mod.PVP_COMPACT
-				s.pvp:SetCompact(true)
-			end
-		end
-	end
+	if squeezed then squeeze(s, blocks) end
 	-- the fare line, then the crew line, leave first (the trimmed set keeps the last)
 	while #lines > n do table.remove(lines, #lines > 2 and 2 or #lines) end
 	if not a then

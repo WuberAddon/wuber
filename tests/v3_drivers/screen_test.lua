@@ -11,7 +11,7 @@ end
 local function rider(o)
 	o = o or {}
 	local w = T.newWorld()
-	local r = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar", screenW = 1365, screenH = 768 })
+	local r = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar", screenW = 1365, screenH = 768, locale = o.locale, languageOn = o.locale and true or nil })
 	w:advance(15)
 	local W = r.W
 	W.SetAdvanced(not o.simple)
@@ -252,6 +252,32 @@ test("v3 drivers chips: a click on a place keeps its drivers, All brings everybo
 	w:advance(1)
 	ok(W.UI.state.cards["mia runner"] and W.UI.state.cards["bob stone"])
 	done(w)
+end)
+
+test("v3 drivers chips: in Chinese the game's first answer is a narrower font's: a moment later they are as wide as their words", function()
+	local before, late = H.measuredWidths, true
+	H.measuredWidths = function(_, size, text) return #text * size * (late and 0.4 or 0.6) end
+	local fine, err = pcall(function()
+		local w, r, W, hear, show = rider({ locale = "zhTW" })
+		eq(W.Theme.poppins, false, "the game's own font")
+		hear("Mia Runner", "Undercity", 12500)
+		hear("Bob Stone", "Booty Bay", 13000)
+		W.UI.Show("home")
+		W.UI.HomeView("list")
+		W.UI.RefreshNow()
+		late = false
+		w:advance(2)
+		local chips = W.UI.state.screens.home.chips
+		eq(#chips.items, 3)
+		for i = 1, 3 do
+			local c = chips.list[i]
+			local need = c.tag.pad + c.tag.label:GetStringWidth()
+			ok(c:IsShown() and c:GetWidth() >= need + 8, ("%s: %.0f wide, its words end at %.0f"):format(tostring(c.label), c:GetWidth(), need))
+		end
+		done(w)
+	end)
+	H.measuredWidths = before
+	if not fine then error(err, 0) end
 end)
 
 test("v3 drivers blocks: search, sort, rows and foot stand by themselves in any page's column", function()

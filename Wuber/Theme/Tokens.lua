@@ -5,7 +5,7 @@
 --   T.Try, T.allText, T.RefreshTextUnder, T.RefreshOne, T.RefreshText, T.RefreshTextSoon, T.RefreshPending, T.RefreshWaiting, T.Resized, T.scaleHost,
 --   T.REFRESH_CHUNK (script time: a refresh sets the hidden strings again a few each frame), T.RefreshShown, T.layoutHold, T.HoldLayout,
 --   T.LayoutsHeld (speed: the refreshes lay each list card out once), T.textEpoch, T.FONT_WAIT, T.WatchFont,
---   T.SetFont, T.LEADING, T.Spacing, T.WorldText, T.OwnFont, T.MeasureText, T.TextWidth,
+--   T.SetFont, T.LEADING, T.Spacing, T.WorldText, T.OwnFont, T.MeasureText, T.TextWidth, T.LookAgain,
 --   T.FIT, T.fitFails, T.GameWidth, T.FitWidth, T.Box, T.Reserve, T.ReservePending, T.FitReport, T.Fit, T.Lines, T.Text, T.ATLAS, T.SetIcon, T.Tex, T.Icon, T.Circle, Slice:SetColor, Slice:SetShown, Slice:SetAlpha,
 --   T.NineSlice, T.Rounded, Pill3:SetColor, Pill3:SetHeight, Pill3:SetShown, T.PillFill, T.Card, T.CORNER,
 --   T.SHARE_SHORT, T.SHARE_TALL, T.ScreenSize, T.Roomy, T.ScreenShare ((2.6.5) the share of a small game window a big piece may take),
@@ -629,6 +629,20 @@ function T.TextWidth(fs, text)
 	if T.poppins == false or not (type(fs) == "table" and fs.wuberPx) then return got end
 	text = text or fs.wuberText or Try(fs, "GetText") or ""
 	return math.max(got, T.MeasureText(text, fs.wuberPx, fs.wuberWeight))
+end
+
+-- T.LookAgain(owner, fn): whoever made a new text calls this with a table of its own. Where the game's own font is used (Russian, Korean,
+-- Chinese) its first answer for a new text is a narrower font's: fn() runs a moment later, once for all the texts made till then.
+function T.LookAgain(owner, fn)
+	if T.poppins ~= false then return end
+	owner.newTexts = (owner.newTexts or 0) + 1
+	if owner.newTexts > 1 then return end
+	W.After(0.2, function()
+		local more = owner.newTexts > 1
+		owner.newTexts = nil
+		fn()
+		if more then T.LookAgain(owner, fn) end
+	end)
 end
 
 -- the width a label has: its anchors' (two or more points), else the width it was given (2.6.0: no per-label spare; a

@@ -311,10 +311,22 @@ local function chip(parent, h, onClick, tipTitle, tipBody)
 	if tipTitle then T.Tip(c, tipTitle, tipBody) end
 	return c
 end
+-- turns when a chip's words measure differently: a theme, another size, a font that arrived late, a second look
+local looks, new = 0, {}
+local function wordsMark() return FlowMod.mark + T.textEpoch + looks + (T.poppins and 0.5 or 0) end -- (three counts that only grow)
+local function lookAgain()
+	looks = looks + 1
+	UI.Refresh(true)
+end
 -- its words, or the same again -> its width (kept for each padding: a row of chips is tried with two)
 local function setChip(c, label, on, pad)
 	pad, on = pad or CHIP.pad, on and true or false
-	if c.label ~= label or c.on ~= on or c.mark ~= T.poppins then c.label, c.on, c.mark, c.widths = label, on, T.poppins, {} end
+	local at = wordsMark()
+	if not c.seen then
+		c.seen = true
+		T.LookAgain(new, lookAgain)
+	end
+	if c.label ~= label or c.on ~= on or c.mark ~= at then c.label, c.on, c.mark, c.widths = label, on, at, {} end
 	if c.widths[pad] == nil or c.padNow ~= pad then
 		local tag = c.tag
 		tag.pad, tag.lead, c.padNow = pad, pad, pad
@@ -356,7 +368,7 @@ local function buildChips(f)
 	function f.Fit(self, wide)
 		local items, list, open = self.items or {}, self.list, self.open and not self.oneLine
 		-- (the same chips at the same width: they stand already)
-		local mark = { wide, open and 1 or 0, FlowMod.mark, T.poppins and 1 or 0 }
+		local mark = { wide, open and 1 or 0, wordsMark() }
 		for _, it in ipairs(items) do mark[#mark + 1] = (it.on and "+" or "-") .. it.label end
 		mark = table.concat(mark, "\n")
 		if self.laid == mark then return self.laidHigh end

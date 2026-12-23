@@ -224,7 +224,12 @@ test("d2 td: no soft edge or scroll bar of the page underneath draws across Sett
 			local fd = f.edgeFade
 			if fd and H.visible(fd.holder) and under(f, st.panel) and fd.bottom:IsShown() then
 				local fr = H.rect(fd.bottom)
-				ok(fr.b - pr.b <= 8, "a soft bottom edge only at the list's real end (" .. view .. "): " .. (fr.b - pr.b) .. " above the panel's foot")
+				-- (3.0.0) a list that stops on whole rows ends at its last whole one, less than a row above the foot
+				local up = f:GetParent()
+				local clip = f.clip or (up and up.clip == f and f) or nil
+				local foot = clip and H.rect(clip).b or pr.b
+				ok(foot - pr.b < 64, "the list ends less than a row above the panel's foot (" .. view .. "): " .. (foot - pr.b))
+				ok(fr.b - foot <= 8, "a soft bottom edge only at the list's real end (" .. view .. "): " .. (fr.b - foot) .. " above it")
 			end
 		end
 		UI.CloseSettings(true) w:advance(2)

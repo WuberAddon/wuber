@@ -638,12 +638,14 @@ local function collectRows(c, view)
 	end
 	local add
 	-- a card of two or more rows stacked in it (the riders who left, the ones who owe): its own rows are the rows
-	local function stacked(fr)
+	-- (a card laid out by T.Column holds the column, and that the frame with the rows in it: a frame's only child is asked for it)
+	local function stacked(fr, deep)
 		local okK, kids = pcall(packKids, fr)
-		local spans = {}
+		local spans, shown, only = {}, 0, nil
 		if okK and kids then
 			for _, k in ipairs(kids) do
 				if Try(k, "IsShown") == true then
+					shown, only = shown + 1, k
 					local kt, kb = tonumber(Try(k, "GetTop")), tonumber(Try(k, "GetBottom"))
 					if kt and kb and kt - kb >= 20 then spans[#spans + 1] = { kt, kb } end
 				end
@@ -654,6 +656,7 @@ local function collectRows(c, view)
 		for _, sp in ipairs(spans) do
 			if not floor or sp[1] <= floor + 0.5 then n = n + 1 floor = sp[2] end
 		end
+		if shown == 1 and (deep or 0) < 2 then return stacked(only, (deep or 0) + 1) end
 		return n >= 2
 	end
 	-- a frame taller than the whole view (a card of several rows in a short window) cannot be whole in it: its own rows and words

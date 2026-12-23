@@ -2993,7 +2993,7 @@ L["%d summon"] = "%d次召唤"
 L["%d summons"] = "%d次召唤"
 L["%d to %s"] = "距%2$s：%1$d"
 L["Open a few hours to find your best ones"] = "开放几个小时来找出你最好的时段"
-L["Top window: %02d:00–%02d:00"] = "最佳时段：%02d:00–%02d:00"
+L["Top window: %02d:00–%02d:00"] = "最佳时段：%02d:00-%02d:00"
 L["Hide the driver window."] = "隐藏司机窗口。"
 L["Wuber Drive"] = "Wuber驾驶"
 

@@ -1055,7 +1055,9 @@ do
 	local function tall(fs)
 		if (fs:GetText() or "") == "" then return 0 end
 		local lines = (N(fs:GetStringHeight()) or 0) > 0 and N(fs:GetNumLines()) or nil
-		return T.TextHeight(fs, lines)
+		local high = T.TextHeight(fs, lines)
+		-- (the client's own font, Russian, Korean and Chinese, is drawn taller)
+		return T.poppins == false and math.max(high, math.ceil(N(fs:GetStringHeight()) or 0)) or high
 	end
 
 	-- the header: the heading and what stands under it, in the room the window's buttons leave, and the content below them. A
