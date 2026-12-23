@@ -187,6 +187,45 @@ test("own word 296 state: a driver a table says otherwise of is asked at once, a
 	T.clean(w)
 end)
 
+test("own word 296 state: with more changed drivers than questions the one whose own word is oldest is asked first, and nobody is left waiting for minutes", function()
+	local w = T.newWorld({ seed = 15 })
+	local r = R.rider(w, ME, { rewrite = R.onLists, packed = true, turn = true })
+	r.W.Mod("Net.Rings").K.MIN_VER = r.W.VERSION
+	T.settle(w)
+	local known, price, own, longest, who = {}, 6000, {}, 0, nil
+	for i = 1, 14 do known[i] = ("Dr%s Known"):format(string.char(96 + i)) end
+	for _, n in ipairs(known) do say(w, r, n, { chat = "CHANNEL", price = price }) own[n] = 0 end
+	w:advance(8)
+	r.W.UI.Toggle(true)
+	local seen = 0
+	for s = 1, 900 do
+		w:advance(1)
+		if s % 60 == 0 then price = price + 100 end -- (every fare changes each minute, and no beacon reaches the rider)
+		local qs = T.msgs(w, "Q", ME, "WHISPER")
+		for i = seen + 1, #qs do
+			local to = qs[i].target
+			local _, _, f = r.W.Decode(qs[i].text)
+			own[to] = s
+			say(w, r, to, { price = price })
+			if f and f[5] == "l" then
+				local rows = {}
+				for k = 1, #known do -- (one message does not hold them all: another one first each time)
+					local n = known[(s + k) % #known + 1]
+					if n ~= to then rows[#rows + 1] = { name = n, state = "o", price = price, age = 0, mark = 1 } end
+				end
+				tableFrom(w, r, to, rows)
+			end
+		end
+		seen = #qs
+		for _, n in ipairs(known) do
+			local d = row(r, n)
+			if d and not d.told and s - own[n] > longest then longest, who = s - own[n], n end
+		end
+	end
+	ok(longest <= 240, "the longest a driver waited to be asked: " .. longest .. " s (" .. tostring(who) .. ")")
+	T.clean(w)
+end)
+
 -- A busy driver, a teller whose table speaks of her whenever it is asked for, and what the driver answers when she is asked.
 -- o: said (the state in the table), price (there), age (of that news, s), answer (her own state when asked)
 local function busyScene(seed, o)

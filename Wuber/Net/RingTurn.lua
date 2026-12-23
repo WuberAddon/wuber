@@ -4,7 +4,7 @@
 --   under section C's rules. Moved out of Net.RingRider whole (no behaviour change); its constants stay in RingRider's K.
 -- API: for Net.RingRider only: Mod.on, Mod.TT, Mod.min, Mod.old, Mod.candidates, Mod.active, Mod.step, Mod.heard, Mod.expire;
 --   for tests: Mod.pickHint
--- Internals: TT (the state of the turns), updated, turnActive, openCandidates, pollPool, pickNext, pickHint, askTurn, recheckSoon,
+-- Internals: TT (the state of the turns), updated, turnActive, openCandidates, pollPool, recheckOrder, pickNext, pickHint, askTurn, recheckSoon,
 --   askUnknown, askOldAgain, openBurst, failover, turnStep, applyTurnRow, turnHeard, turnAudit, expireTurn, shuffleRank
 -- Uses: Core.Base; at call time Net.RingRider (K, L, Mod.inner: its helpers), Net.Base (fb, NETK, now), Net.RingList (the
 --   codec, K.TURN_ON), Net.RingTrust (through RingRider's trust)
@@ -198,17 +198,32 @@ local function pollPool(t, except, recentToo)
 	return first, told
 end
 
+-- The drivers a table said otherwise of, the one whose own word is oldest first: with more of them than questions each has
+-- her turn, and nobody's row stays as it was for minutes.
+local function recheckOrder()
+	local list = {}
+	for key in pairs(TT.recheck) do list[#list + 1] = key end
+	table.sort(list, function(a, b)
+		local ha, hb = W.drivers[a] and W.drivers[a].heard or 0, W.drivers[b] and W.drivers[b].heard or 0
+		if ha ~= hb then return ha < hb end
+		return a < b
+	end)
+	return list
+end
+
 -- The next driver of a turn (nil: nobody to ask).
 -- Second value: when the turn may ask again, when the only one left is the driver asked last under K.SAME_GAP s ago.
 local function pickNext(t, except)
-	for key, at in pairs(TT.recheck) do
-		-- (a table said otherwise of her: her own word is asked for, once, at the next turn; never the driver just asked, and
-		-- not two turns in a row while told rows wait for their question)
-		if key ~= except and not (TT.lastRecheck and next(L.told) ~= nil) then
-			TT.recheck[key] = nil
-			local d = W.drivers[key]
-			if t - at < K.ROW_LIFE and d and not d.told and (d.heard or 0) <= at and d.state ~= "paused" and updated(key, d) and usable(key, t) then
-				return { key = key, name = d.name, addr = d.addr or d.name, recheck = true }
+	-- (a table said otherwise of her: her own word is asked for, once, at the next turn; never the driver just asked, and
+	-- not two turns in a row while told rows wait for their question)
+	if not (TT.lastRecheck and next(L.told) ~= nil) then
+		for _, key in ipairs(recheckOrder()) do
+			if key ~= except then
+				local at, d = TT.recheck[key], W.drivers[key]
+				TT.recheck[key] = nil
+				if t - at < K.ROW_LIFE and d and not d.told and (d.heard or 0) <= at and d.state ~= "paused" and updated(key, d) and usable(key, t) then
+					return { key = key, name = d.name, addr = d.addr or d.name, recheck = true }
+				end
 			end
 		end
 	end
@@ -704,9 +719,9 @@ function recheckSoon(t)
 		if t - at < K.POLL then keep[#keep + 1] = at end
 	end
 	TT.rechecks = keep
-	for key, at in pairs(TT.recheck) do
+	for _, key in ipairs(recheckOrder()) do
 		if #keep >= K.RECHECK_MAX then return end
-		local d, q = W.drivers[key], fb.qAt[key]
+		local at, d, q = TT.recheck[key], W.drivers[key], fb.qAt[key]
 		if not d or d.told or (d.heard or 0) > at or t - at >= K.ROW_LIFE then
 			TT.recheck[key] = nil -- (gone, or she has spoken since)
 		elseif not TT.freed[key] and usable(key, t) and not (q and t - q < K.OPEN_SKIP) and probeQ({ key = key, addr = d.addr or d.name }, t, {}) then
