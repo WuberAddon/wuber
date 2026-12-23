@@ -58,7 +58,8 @@ test("rounds l 1: the Confirm sheet's first block starts under a headline wrappe
 	local en = confirmProbe(nil)
 	eq(en.text, "Summon to Undercity", "English: the headline")
 	eq(en.wrapped, false, "English: one line")
-	eq(en.blockTop, 54, "English: the first block (the dial) at 54, as before")
+	-- (3.0.0: 8 under the headline's one line as before, that is 54, and up to 14 when the sheet has the room: SPACE in UI/Rider/Confirm.lua)
+	ok(en.blockTop >= 54 and en.blockTop <= 60, "English: the first block (the dial) at 54 to 60, got " .. en.blockTop)
 	for _, loc in ipairs({ "deDE", "frFR" }) do
 		local p = confirmProbe(loc)
 		eq(p.wrapped, true, loc .. ": the headline wraps (" .. p.text .. ")")
@@ -285,7 +286,7 @@ test("rounds l 7: the folded Help title takes the lines it needs and the cards s
 	local en = helpProbe(nil)
 	eq(en.text, "How Wuber finds drivers", "English: the title")
 	eq(en.max, 2, "English: two lines at most, as before")
-	eq(en.clipTop, 48, "English: the cards start at 48, as before")
+	eq(en.clipTop, 52, "English: the cards start at 52, 4 under a title of two lines") -- (48 before 3.0.0: they touched)
 	for _, loc in ipairs({ "esES", "frFR" }) do
 		local p = helpProbe(loc)
 		ok(p.need > 2, loc .. ": the title needs more than two lines in its room (" .. p.text .. ", " .. p.need .. ")")
