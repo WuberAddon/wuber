@@ -351,8 +351,9 @@ D.screens.crew = function(parent)
 			spaceOwn(r)
 			y = y + CARD_STEP + (r:GetHeight() - CARD_H)
 		end
-		s.ownNote:SetShown(anyOwn)
-		if anyOwn then
+		local notes = anyOwn and dr("BookShareOn") ~= false -- (the words are about the notes: only while they are shared)
+		s.ownNote:SetShown(notes)
+		if notes then
 			s.ownNote:ClearAllPoints()
 			s.ownNote:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + 4, -y)
 			y = y + math.max(14, tonumber(s.ownNote.paraH) or 14) + 8

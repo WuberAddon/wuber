@@ -54,6 +54,7 @@ local function openCrew(leaderSpot, clickerSpot, clickerClass)
 	T.settle(w)
 	w:advance(5)
 	ok(clicker.W.Drive.Selling(), "clicker selling")
+	leader.W.Drive.SetBookOwn(clicker.W.myKey, true) -- (2.9.6: both windows are the player's, marked on the Crew page)
 	return w, leader, clicker, leader.W.Drive
 end
 

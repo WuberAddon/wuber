@@ -43,7 +43,9 @@
 --
 -- Who is believed: who is speaking is always the event's sender, resolved against the group
 -- roster (never a name in the payload). Group facts count only from a sender in my group AND
--- in my crew; CFG/PAU/SVC/TPL only from the group leader or the captain; HI from any group
+-- in my crew; CFG/PAU/SVC/TPL only from the group leader or the captain, and at the captain's own window only from a crew
+-- window marked as their own (DR.SteerKey; so are BLK, UBL and an ask that is invited at once; what a ride costs, IOU and a PAID
+-- by hand: DR.GoldKey); HI from any group
 -- member (to learn they run Wuber). Own token bucket: burst 8, +1/s, retry on 3; an answer of 11
 -- (the game's chat lock, a boss fight) holds both lanes for 2 s and tries again, as Net.Transport does.
 -- Two lanes: everything goes out before the bulk of a sync (the blocklist and the messages,
@@ -545,14 +547,16 @@ local function heardHello(key, name, p)
 	if p[4] == "-1" then shards = -1 end
 	local cd = W.Int(p[7]) or 0
 	local oldPeer = DR.peers[key]
+	local role = (p[8] == "L" or p[8] == "H") and p[8] or nil
+	if role == "L" and DR.NoWarlock(key) then role = "H" end -- (2.9.6) the class the game gives counts
 	DR.peers[key] = {
 		name = name, version = p[3] or "?", shards = shards or -1, leader = p[5] == "1", at = GetTime(),
-		cdUntil = GetTime() + math.min(cd, 7200), role = (p[8] == "L" or p[8] == "H") and p[8] or nil,
+		cdUntil = GetTime() + math.min(cd, 7200), role = role,
 		class = p[9], place = DR.apps[key].place, map = DR.apps[key].map,
 	}
 	if p[14] == "0" then DR.peers[key].ritual = false elseif p[14] == "1" then DR.peers[key].ritual = true end
 	-- one on my "Who summons?" list who turns out to only click, or who learned the spell: the crew hears the list again
-	local cant = p[8] == "L" and DR.CantSummon(key)
+	local cant = role == "L" and DR.CantSummon(key)
 	DR.peers[key].cant = cant
 	if cant ~= (oldPeer ~= nil and oldPeer.cant == true) and DR.IsCaptain() and #DR.char().summoners > 0 then DR.SendService() end
 	if DR.DangerHeard then DR.DangerHeard(key, p[13]) end
@@ -561,8 +565,8 @@ local function heardHello(key, name, p)
 	end
 	local m = DR.CrewEntry(key)
 	local roleWas = m and m.role
-	if m and p[8] == "L" and m.role ~= "lock" then m.role = "lock" end
-	if m and p[8] == "H" and m.role ~= "helper" then m.role = "helper" end
+	if m and role == "L" and m.role ~= "lock" then m.role = "lock" end
+	if m and role == "H" and m.role ~= "helper" then m.role = "helper" end
 	-- (a member's role learned late - an offer taken out of the group -
 	-- reaches the other windows at once)
 	if m and m.role ~= roleWas and DR.IsCaptain() then DR.SendCrew() end
@@ -1081,6 +1085,7 @@ local function heardWhisper(kind, key, sender, p)
 			local app = DR.apps[key]
 			local class = (app and app.class) or (DR.UnitClassKey and DR.UnitClassKey(key))
 			local role = (class == "WARLOCK" or (app and app.role == "L") or p[3] == "L") and "lock" or "helper"
+			if DR.NoWarlock(key) then role = "helper" end -- (2.9.6) the class the game gives counts
 			local fresh = DR.CrewEntry(key) == nil
 			if not DR.SetCrewMember(o.name or sender, role, true) then
 				-- the crew is full (8 beside the captain): she is not in the list, so tell her
@@ -1219,11 +1224,22 @@ local function onAddon(prefix, text, ch, sender)
 		end
 		return
 	end
-	if LEAD_KINDS[kind] and not (DR.IsLeaderKey(key) or DR.CaptainKey() == key) then
+	if LEAD_KINDS[kind] then
 		-- a pause from a crew Warlock counts too (any window's Pause stops the invites, as in
 		-- Ritual Rides); a helper can't pause, and nobody else changes price or messages
 		local m = DR.CrewEntry(key)
-		if not (kind == "PAU" and m and m.role == "lock" and m.app ~= false) then return end
+		local pauses = kind == "PAU" and m ~= nil and m.role == "lock" and m.app ~= false
+		if not (DR.IsLeaderKey(key) or DR.CaptainKey() == key) and not pauses then return end
+		-- (2.9.6) my own crew: settings come only from my own windows. A crew Warlock's Pause still stops the invites (one
+		-- click resumes), and their Resume ends only the pause they made.
+		if DR.IsCaptain() and not DR.SteerKey(key) then
+			local paused = DR.char().paused == true
+			if kind == "PAU" and (p[3] == "1") == paused then return end -- (nothing would change)
+			if not (pauses and (p[3] == "1" or DR.pausedBy == key)) then
+				DR.SteerRefused(key)
+				return
+			end
+		end
 	end
 	if kind == "RPL" then
 		if DR.ReplyHeard then DR.ReplyHeard(p[3]) end

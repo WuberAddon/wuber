@@ -42,7 +42,7 @@ test("r46 p: HUNT-15 Reset stats says the totals here come from the hour-by-hour
 	T.clean(w)
 end)
 
-test("r46 p: HUNT-66 the Crew card offers 'my account' only while notes are shared with own accounts", function()
+test("r46 p: HUNT-66 the Crew card offers 'my window' whether notes are shared or not (it also says whose settings count)", function()
 	local w, a, W = driver()
 	local D, DR = W.Driver, W.Drive
 	DR.Crew = function()
@@ -59,8 +59,8 @@ test("r46 p: HUNT-66 the Crew card offers 'my account' only while notes are shar
 	on = false
 	D.RefreshNow()
 	w:advance(1)
-	ok(not H.visible(bea.own), "sharing off: the switch is hidden")
-	ok(not H.visible(bea.ownLabel), "sharing off: 'my account' is hidden")
+	ok(H.visible(bea.own) and H.visible(bea.ownLabel), "sharing off: the switch and its label stay")
+	ok(not D.ui.subs.crew.ownNote:IsShown(), "sharing off: the words about the notes are hidden")
 	on = true
 	D.RefreshNow()
 	w:advance(1)

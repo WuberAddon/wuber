@@ -569,7 +569,7 @@ local function canReply(sender, isPortal, justRequested, manual)
 	if type(DR.ServeHold) == "function" and DR.ServeHold(key) then
 		return false, "not served again yet" -- the driver's own "don't serve again until" (Drive.Book)
 	end
-	if not manual and isLeftEarly(key) then
+	if not manual and (isLeftEarly(key) or DR.InviteHeld and DR.InviteHeld(key)) then
 		return false, "not served again yet"
 	end
 	local c = type(DR.customers) == "table" and DR.customers[key] or nil

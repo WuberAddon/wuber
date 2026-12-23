@@ -276,6 +276,7 @@ test("portal 13: helper window (autoPublic off) relays public portal ask via ASK
 	helper.W.Drive.opts().autoPublic = false
 	ok(lead.W.Drive.SetOpen(true), "leader open")
 	ok(helper.W.Drive.SetOpen(true), "helper open")
+	lead.W.Drive.SetBookOwn(helper.W.myKey, true) -- (2.9.6: the helper is the player's own window, marked on the Crew page)
 	w:advance(3)
 
 	-- Helper hears public portal ask (leader does not)
@@ -307,6 +308,7 @@ test("portal 14: helper window relays public portal ask when leader has autoPubl
 	helper.W.Drive.opts().autoPublic = true
 	ok(lead.W.Drive.SetOpen(true), "leader open")
 	ok(helper.W.Drive.SetOpen(true), "helper open")
+	lead.W.Drive.SetBookOwn(helper.W.myKey, true) -- (2.9.6: the helper is the player's own window, marked on the Crew page)
 	w:advance(3)
 
 	w:addBot("Zed LeadOnly", { spot = "Ratchet", acceptsInvites = false, faction = "Horde" })

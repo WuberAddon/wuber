@@ -622,7 +622,7 @@ function DR.Pending()
 				end
 			elseif c.short and not c.shortTold and not c.gifted then
 				if chase and DR.Speaks(c.cashier) then kind = "short" end
-			elseif chase and (c.tries or 0) > 0 and not c.reminded and due(c) > 0
+			elseif chase and (c.tries or 0) > 0 and not c.reminded and not c.crewSays and due(c) > 0
 				and not c.walked and t - (c.arrivedAt or t) >= 25 and DR.Speaks(c.caster) then
 				kind = "pay"
 			end

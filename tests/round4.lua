@@ -481,6 +481,7 @@ end)
 
 test("drive: a whisper to a follower reaches the leader, who invites", function()
 	local w, ana, bea = team()
+	DRof(ana).SetBookOwn(key(BEA), true) -- (2.9.6: the player marked it as their own window)
 	whisperFrom(w, bea, "Dan Miller", "summon please")
 	eq(#w.invites, 0, "a follower cannot invite")
 	w:advance(0.5)
@@ -1228,6 +1229,7 @@ end)
 
 test("drive: Trade and LookingForGroup: a buyer for your place is invited and offered the price; another place is not", function()
 	local w, ana, bea, cal = team()
+	for _, n in ipairs({ BEA, CAL }) do DRof(ana).SetBookOwn(key(n), true) end -- (2.9.6: the player marked both as their own windows)
 	-- (2.3.2: off by default, on after a warning; switched on here as a player would)
 	for _, c in ipairs({ ana, bea, cal }) do DRof(c).opts().autoPublic = true end
 	for _, n in ipairs({ ANA, BEA, CAL }) do w:move(n, "Ratchet") end
@@ -2185,6 +2187,7 @@ end)
 
 test("drive: alert character: a rider's whisper rings once, from the window it reached; the banner flashes", function()
 	local w, ana, bea, cal, wub = bellWorld()
+	DRof(ana).SetBookOwn(key(BEA), true) -- (2.9.6: the player marked it as their own window)
 	w:addBot("Dan Miller")
 	whisperFrom(w, bea, "Dan Miller", "summon pls, I'm at the bank in Ironforge by the mailbox")
 	w:advance(0.5)
@@ -2515,6 +2518,7 @@ do
 		local m, turn = F.MayCast()
 		eq(m, false, "Farra doesn't cast")
 		eq(turn, "anita lift", "Anita's turn")
+		A.SetBookOwn("hayley cab", true) -- (2.9.6: the player marked it as their own window)
 		-- a rider whispers Hayley: Hayley asks the leader
 		local dan = w:addBot("Ed Rider", { spot = "Orgrimmar" })
 		cs[3]:chatEvent("CHAT_MSG_WHISPER", "summon pls", "Ed Rider")

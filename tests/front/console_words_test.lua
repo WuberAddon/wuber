@@ -59,10 +59,11 @@ test("console words 2: Crew page drops first 'Your crew' sentence and shows 'my 
 	ok(s.ownNote and s.ownNote:IsShown(), "'my window' caption is shown when switch is shown")
 	eq(s.ownNote.wuberText, "Share customer notes with this window and see the chat requests it hears. Only mark your own characters.", "caption matches tooltip")
 
-	-- When BookShareOn is off, switch is hidden and caption is hidden
+	-- When BookShareOn is off, the caption (about the notes) is hidden; the switch stays: it also says whose settings count
 	a.W.Drive.BookShareOn = function() return false end
 	a.W.Driver.RefreshNow()
-	ok(not s.ownNote:IsShown(), "'my window' caption is hidden when switch is hidden")
+	ok(not s.ownNote:IsShown(), "'my window' caption is hidden while notes are not shared")
+	ok(s.members.list[1].own and s.members.list[1].own:IsShown(), "the switch itself stays")
 
 	eq(#w.errors, 0, "no Lua errors")
 	T.clean(w)
