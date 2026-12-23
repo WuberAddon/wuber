@@ -1160,7 +1160,7 @@ function Mod.BuildRow(host)
 	end
 	row:SetScript("OnEnter", function(self) self:Over(true) end)
 	row:SetScript("OnLeave", function(self) self:Over(false) end)
-	row:SetScript("OnHide", function(self) self:Over(false) end)
+	row:SetScript("OnHide", function(self) if self.over then self:Over(false) end end) -- (forty rows hide with the page: only the lit one has something to put out)
 	for _, part in ipairs({ row.ride, row.heart }) do
 		part:HookScript("OnEnter", function() row:Over(true) end)
 		part:HookScript("OnLeave", function() row:Over(false) end)

@@ -574,7 +574,18 @@ local function floating(frame)
 	if frame.surface.shadow then frame.surface.shadow:SetShown(false) end
 	return frame.surface
 end
-local function widthOf(fs) return (FlowMod.Need(fs)) end
+-- widths: what the words of the two sides ask for, while they are tried on one, two or four lines (dialLay forgets them when words or
+-- letters change)
+local widths = {}
+local function forget() for fs in pairs(widths) do widths[fs] = nil end end
+local function widthOf(fs)
+	local w = widths[fs]
+	if not w then
+		w = FlowMod.Need(fs)
+		widths[fs] = w
+	end
+	return w
+end
 local function set(fs, words) -- words, or nil: out of the way
 	fs:SetText(words or "")
 	fs:SetShown(words ~= nil)
@@ -652,12 +663,17 @@ local function dialLay(dial, width, least)
 	local want = tight and (least and least <= SCALE_LOOK.flat and 1 or 2) or 4
 	-- the net amount steps aside where the price would need another line for it
 	costAt:SetText(d.sumCost)
-	if d.sumCost ~= d.sumCostShort and not holds(want) then costAt:SetText(d.sumCostShort) end
+	forget()
+	if d.sumCost ~= d.sumCostShort and not holds(want) then
+		costAt:SetText(d.sumCostShort)
+		widths[costAt] = nil
+	end
 	local first = want
 	while first < 4 and not holds(first) do first = first == 1 and 2 or 4 end
 	local wide = T.FlowShare({ sideNeed(fly, first), sideNeed(sum, first) }, inner, { gap = SCALE_LOOK.beside })
 	local rows = dial.rows
 	for i = 1, 3 do rows[i] = math.max(T.FitPart(fly[i], wide[1]), T.FitPart(sum[i], wide[2])) end
+	forget() -- (a long word may have been drawn smaller)
 	for i = first + 1, 3 do rows[first], rows[i] = math.max(rows[first], rows[i]), 0 end
 	-- (the verdict stands in the middle: it may come a little nearer to the card's sides than the words at the sides)
 	local verdictH, under = T.FitPart(dial.verdict, width - 2 * T.Look("gap.usual")), SCALE_LOOK.line
@@ -924,7 +940,7 @@ function Mod.RouteHeader(parent, w)
 		local sign = ROUTE.sign + 2 * ROUTE.gap
 		local fromW, fromMin = FlowMod.Need(self.from)
 		local toW, toMin = FlowMod.Need(self.to)
-		local viaW = d.via and widthOf(self.via.label) or 0
+		local viaW = d.via and (FlowMod.Need(self.via.label)) or 0
 		local room = maxW - 2 * pad - sign
 		-- no row holds the longest word of each name: the place the ride goes to stands under where it starts
 		local stacked = fromMin + toMin > room
@@ -1031,7 +1047,7 @@ local function tierChip(parent)
 	function c.SetChip(self, words)
 		self.other = words ~= (self.data and self.data.text)
 		self.label:SetText(words)
-		self:SetWidth(math.ceil(LEVEL.pad + LEVEL.medal + LEVEL.gap + widthOf(self.label) + LEVEL.tail))
+		self:SetWidth(math.ceil(LEVEL.pad + LEVEL.medal + LEVEL.gap + (FlowMod.Need(self.label)) + LEVEL.tail))
 	end
 	function c.Update(self)
 		self.data = Mod.Data({ view = "level" }, self.data)

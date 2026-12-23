@@ -188,7 +188,14 @@ end
 Mod.Give, Mod.TakeBack = give, takeBack
 
 -- what kind of part: words (a font string), one that measures itself (Fit is a field its maker gave it), or a plain frame
-local function isWords(r) return r:GetObjectType() == "FontString" end
+local function isWords(r)
+	local words = rawget(r, "wuberWords") -- (what a part is never changes: it is asked once, not at every measure)
+	if words == nil then
+		words = r:GetObjectType() == "FontString"
+		r.wuberWords = words
+	end
+	return words
+end
 local function fitOf(r) return rawget(r, "Fit") end
 Mod.IsWords, Mod.FitOf = isWords, fitOf
 
