@@ -707,7 +707,8 @@ local EVEN_VER = "2.9.6"
 --  * The ride must have been told on the name of the channel I speak on, where all who speak there hear the same words at the
 --    same moment (Mod.RidesHere). Drivers can speak on different names, so only those on the riding driver's name stand in.
 --  * I stand in only with the lowest number of all who may: also of those I know by whisper alone. Whoever opened lately
---    is heard by the others at once, but hears them on the channel only at their next beacon, five minutes on.
+--    is heard by the others at once, but hears them on the channel only at their next beacon, five minutes on. Until then
+--    their whisper tells of a ride (Mod.RidesHere): the others count on the newcomer from the start.
 --  * Whoever speaks on another name than the riding driver leaves the asker to that driver's name for the hour, if somebody
 --    there may stand in: they would never know.
 -- Nobody hears another driver's whisper, so ONE holds while the same drivers are there. An asker can hear from two, in any
