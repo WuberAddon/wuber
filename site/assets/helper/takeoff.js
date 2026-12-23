@@ -11,6 +11,7 @@
   var ENDPOINT = "https://helper.wuber.io/v1/takeoff";
 
   var MSG_DONE = "Taken off. The list changes within about 20 minutes.";
+  var MSG_NOT_LISTED = "That name is not on the list for this realm type, so there was nothing to take off.";
   var MSG_BAD_NAME = "That is not a character name: two words, letters only.";
   var MSG_RATE_LIMIT = "Too many tries from here. Try again in an hour.";
   var MSG_ERROR = "Could not reach the list. Try again later.";
@@ -41,7 +42,8 @@
           return;
         }
         return res.json().then(function (data) {
-          result.textContent = data && data.ok === true ? MSG_DONE : MSG_ERROR;
+          if (!data || data.ok !== true) result.textContent = MSG_ERROR;
+          else result.textContent = data.removed === false ? MSG_NOT_LISTED : MSG_DONE;
         });
       })
       .catch(function () {

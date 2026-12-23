@@ -28,7 +28,7 @@
 
 <h2 id="keeps">What the service keeps privately</h2>
 <p>Privately, the service keeps the day each name was last confirmed, your install number scrambled with a salted SHA-256 hash (never the number itself, plus daily send and sighting counts cleared after the day ends), and removals (name, realm type, when, and why). It also keeps the channel names each install last reported, for each realm type and faction. They are deleted after 7 days, or at once when you press "Take all my names off". It also keeps which realm type each install last gave for each game server number, for 60 days. No character name is kept with it.</p>
-<p>No e-mail, no account, no password and no network address are kept in the service database or logs (the rate limits for the website form and for feedback use only an in-memory salted hash). The host keeps its usual short technical logs.</p>
+<p>No e-mail, no account and no password are kept, and never your network address itself. To limit floods, the service keeps your network address scrambled with a salted SHA-256 hash, next to that day's counts of uploads and of tries with the website form. It is deleted after the day ends (UTC). The host keeps its usual short technical logs.</p>
 
 <h2 id="timing">How long a change takes</h2>
 <p>The next list is built within 15 minutes, and copies may be cached for up to 5 minutes more (about 20 minutes in all). Other PCs drop removed names at their next login or <code>/reload</code>.</p>
@@ -65,7 +65,7 @@
 </div>
 <p style="margin-top:16px"><button class="btn btn-gold" type="submit" disabled>Take me off</button></p>
 <p id="takeoff-result" role="status" aria-live="polite"></p>
-<p class="muted">Works on both factions of that realm type. Limited to about 20 tries an hour.</p>
+<p class="muted">Works on both factions of that realm type. At most 5 tries an hour and 10 a day.</p>
 <noscript><p class="muted">This form needs scripts turned on in your browser. Without scripts, you can still use any of the other ways above.</p></noscript>
 </form>
 </div>
@@ -75,7 +75,9 @@
 <p>When you use the <strong>Take me off</strong> form on this website:</p>
 <ul>
 <li>If an active Helper lists that character, the name is hidden from the public list right away, and that Helper asks you on its next sync to choose <strong>Keep it listed</strong> or <strong>Remove it</strong>.</li>
-<li>If no active Helper lists that character, the name is removed and cannot be listed again for 30 days (unless the original Helper comes back).</li>
+<li>If you choose <strong>Remove it</strong>, no other Helper can list the name for 12 hours. After that, a Helper on another PC that still has it ticked can list it, and asks the same question first.</li>
+<li>If the listing is older than 7 days, the name is removed and no other Helper can list it for 7 days. The original Helper can, if it comes back.</li>
+<li>If the name is not on the list, the form says so.</li>
 <li>A name the Wuber team took off stays off for good.</li>
 </ul>
 <p>At every moment, the in-game "List me" switch wins: Wuber never shows a driver whose own Wuber says "not listed".</p>
