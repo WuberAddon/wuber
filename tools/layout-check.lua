@@ -414,7 +414,7 @@ local function runChild(cfgText)
 	local Run = assert(loadfile(root .. "/tests/layout/run.lua"))(H, E, root)
 	if opt.declared then Run.Declared.use(opt.declared) end
 	local res = Run.config(cfg, { screens = opt.screens, scenes = not opt.noScenes, verbose = opt.verbose, stretch = opt.stretch, locale = opt.locale, textRule = opt.textRule, probe = opt.probe, labels = opt.labelsOut ~= nil, sizeLang = opt.sizeLangChild,
-		themes = opt.themes, looks = opt.looks, pictures = opt.pictures, pictureTag = opt.pictureTag,
+		release = true, themes = opt.themes, looks = opt.looks, pictures = opt.pictures, pictureTag = opt.pictureTag,
 		judgeUnused = cfgText == LANG_CFG and not opt.sizeLangChild and not opt.themes and not opt.looks and opt.stretch == FitKnown.STRETCH[opt.locale or ""] })
 	if res.probeNote then res.notes[#res.notes + 1] = res.probeNote end
 	return res
