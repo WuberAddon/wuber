@@ -99,3 +99,21 @@ test("298 alert question: alerts of the saved pair are heard while it waits, a n
 	eq(n, 0, "no sound for somebody nobody here knows")
 	T.clean(w)
 end)
+
+test("298 alert question: with hidden names the line after Yes says no character's name", function()
+	-- (an alert before any hello, and a hello of a crew without a service name: both say the character's name for the service)
+	for _, way in ipairs({ "alert", "hello" }) do
+		for _, hidden in ipairs({ false, true }) do
+			local w, c = paired()
+			c.W.db.streamHide = hidden
+			if way == "alert" then alert(c, T.ANA, "Ana Smith: one")
+			else c:fire("CHAT_MSG_ADDON", "WUBERT", "BH~1~" .. T.ANA .. "~" .. key(T.ANA) .. "~Swap Here~2.9.6", "WHISPER", T.ANA) end
+			w:advance(2)
+			yes(c)
+			ok(c:said("this window flashes for "), way .. ": the line is in the chat")
+			eq(c:said("this window flashes for " .. T.ANA .. " %(" .. T.ANA .. "%)") and true or false, not hidden, way .. ": the name in it, names hidden " .. tostring(hidden))
+			eq(c:said("this window flashes for Driver 1 %(Driver 1%)") and true or false, hidden, way .. ": the alias in it, names hidden " .. tostring(hidden))
+			T.clean(w)
+		end
+	end
+end)

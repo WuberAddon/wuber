@@ -594,12 +594,13 @@ local function learn(key, hello)
 	b.service = hello.svc
 	if hello.lead ~= "" then b.lead = hello.lead end
 	if #added > 0 then
-		local names = {}
+		local names, svc = {}, hello.svc
 		for _, k in ipairs(b.team) do
 			local pretty = (k:gsub("(%a)(%a*)", function(x, y) return x:upper() .. y end))
 			names[#names + 1] = W.ShowName(pretty, "driver", "full")
+			svc = W.ShowService(svc, pretty, "driver") -- (a crew without a service name says a character's name here)
 		end
-		W.Print(W.Lf("alert character: this window flashes for %s (%s).", hello.svc, table.concat(names, ", ")))
+		W.Print(W.Lf("alert character: this window flashes for %s (%s).", svc, table.concat(names, ", ")))
 	end
 end
 
