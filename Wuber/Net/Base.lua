@@ -3,7 +3,7 @@
 --   wire codec (W.Encode/Decode), the hidden channel (W.ChannelIndex, filters,
 --   W.CheckChannel) and the whisper-fallback state table fb (W.fallback).
 -- API: W.drivers, W.incoming, W.ride, W.net, W.STAGES, W.DECLINE_REASONS, W.BADGES,
---   W.BADGE_BY_ID, W.ValidBadge, W.RIDE_RANK, W.RIDE_ENDED, W.RIDE_LIMITS, W.CleanName,
+--   W.BADGE_BY_ID, W.ValidBadge, W.RIDE_RANK, W.RIDE_ENDED, W.RIDE_LIMITS, W.CleanName, W.SaidName,
 --   W.MacroName, W.Encode, W.Decode, W.NewRideId, W.Faction, W.ChannelIndex, W.OnNetwork,
 --   W.HideChannel, W.ChannelFilter, W.NotFoundName, W.ExpectNotFound, W.OwnNotFound, W.fallback, W.SystemFilter,
 --   W.CheckChannel, W.NetKind, W.VerAtLeast, W.SeenHere, W.DriverUsuallyOn, W.HourLog (Hours, Yesterday, HeardDriver, HeardAsk, HomeEmpty),
@@ -11,7 +11,7 @@
 -- Internals: CHANNEL_KINDS, ENDED, KINDS, NETK, NET_HANDLERS, RANK, REASONS, STAGES, STAGE_ALIAS, STATES,
 --   STATE_LIMIT, WHISPER_TOO, addFilters, address, call, clamp, clock, copy, fb,
 --   joinReady, gameNumbersFree, holdGameNumbers (2.7.3: /1 and /2 are General's and Trade's for KEEP_FREE_WAIT s; giveBackGameNumbers),
---   hideChannel, isOurChannel, localInt, myKey, netInt, now, pruneSeen,
+--   nameLetters, hideChannel, isOurChannel, localInt, myKey, netInt, now, pruneSeen,
 --   rememberSeen, rideId, seenList, away, backOnline, longGone, whisperedRecently, junkReply, lateHandler, netHandler; hook slot
 --   W.NetCount, W.NetSample, NETK.COUNT_MINUTES, W.NetHeard, W.NetHeardCounts, NETK.HEARD_KEEP, NETK.HEARD_MAX (this session's figures for /wuber netreport: W.net.{minutes,seen,since,joins,firstDriverAt,drivers,most});
 --   onJoined (set by Net.Beacons); accessor resetJoinTry; channelSent (Net.Transport tells every channel send's outcome),
@@ -265,12 +265,52 @@ end
 function W.CleanName(name)
 	name = str(name)
 	if not name then return nil end
-	name = W.Clean(name, 48)
+	name = W.Clean(name, 120) -- (12 and 12 letters are 49 bytes in Cyrillic, and a realm may follow)
 	if name == "" then return nil end
 	-- (any realm tail goes, hyphenated first names stay; W.SplitName)
 	name = W.SplitName(name) or name
 	local first, last = name:match("^(%S+) (.+)$")
 	if first then name = first .. W.Sep() .. last end
+	return name
+end
+
+-- The letters of one word of a name, or nil when it is no such word: letters only (plain, accented, Cyrillic, Korean, Chinese),
+-- with ' and - between them. Marks, spaces and signs outside plain ASCII are no letters.
+local function nameLetters(word)
+	if not word or word:find("^['%-]") then return nil end
+	local n, i = 0, 1
+	while i <= #word do
+		local a, b, c = word:byte(i, i + 2)
+		if a < 128 then
+			local ch = word:sub(i, i)
+			if ch:find("%a") then n = n + 1 elseif ch ~= "'" and ch ~= "-" then return nil end
+			i = i + 1
+		elseif a >= 195 and a <= 211 and a ~= 204 and b and b >= 128 and b <= 191 and not (a == 205 and b < 176) -- (no lone accents)
+			and not (a == 195 and (b == 151 or b == 183)) and not (a == 210 and b >= 130 and b <= 137) then -- (no signs)
+			n, i = n + 1, i + 2
+		elseif ((a >= 228 and a <= 237) or (a == 227 and b and b >= 144) or (a == 225 and b and b >= 184 and b <= 187)) and b and b >= 128 and b <= (a == 237 and 159 or 191)
+			and c and c >= 128 and c <= 191 then
+			n, i = n + 1, i + 3
+		else
+			return nil
+		end
+	end
+	return n > 0 and n or nil
+end
+
+-- A character's name that a message SAYS (whom to pay, who casts, who summons), as W.CleanName gives it, or nil when it can be no
+-- character's name: one word or "First Surname". The game's own limit is 12 letters a word; 16 pass, so a wrong guess about the
+-- game drops nobody. The sender's own name comes from the game and needs no such look.
+NETK.NAME_LETTERS = 16
+function W.SaidName(text)
+	local name = W.CleanName(text)
+	if not name then return nil end
+	local sep = W.Sep()
+	local at = name:find(sep, 1, true)
+	local n = nameLetters(at and name:sub(1, at - 1) or name)
+	local m = 0
+	if at then m = nameLetters(name:sub(at + #sep)) end
+	if not (n and m) or n > NETK.NAME_LETTERS or m > NETK.NAME_LETTERS then return nil end
 	return name
 end
 
