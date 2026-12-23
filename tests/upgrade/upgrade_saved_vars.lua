@@ -89,7 +89,7 @@ test("upgrade: Wuber 2.2 rider data keeps every setting the player had, and fill
 	eq(s.tipsSeen.welcome, true, "tip already seen")
 	eq(#s.rides, 3, "all three saved trips")
 	eq(s.rides[2].dest, "Thunder Bluff", "trip history intact")
-	eq(s.chars["wuber testcharacter"].price, 7500, "driver price of the character")
+	eq(s.chars["wuber testcharacter"].price, 10000, "driver price of the character: 75s, raised to the lowest fare of 3.0, 1g")
 	eq(s.chars["wuber testcharacter"].service, "Riderone Rides", "service name of the character")
 	eq(s.chars["wuber testcharacter"].dest, "Undercity", "driver place of the character")
 	eq(s.chars["wuber testcharacter"].paused, true, "paused of the character")

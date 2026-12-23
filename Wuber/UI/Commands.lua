@@ -976,13 +976,29 @@ W.OnLogin(function()
 	W.Debug("update", "not loaded: " .. table.concat(missing, ", "))
 	local text = W.L["Restart the game to finish updating Wuber."]
 	local ui = W.UI
-	W.After(3, function()
-		if type(ui) == "table" and type(ui.Toast) == "function" then
-			ui.Toast(text, "info")
-		else
-			say(text)
-		end
-	end)
+	-- (it does not wait for its first time: the ride's toasts can follow each other for long. But in a ride another toast can take its
+	-- place at once, "Trade Anita 1g": then it comes again when that one has gone, until it has been up long enough to read, or the
+	-- player has clicked it)
+	local again = 0
+	local function tell()
+		if not (type(ui) == "table" and type(ui.Toast) == "function") then return say(text) end
+		again = again + 1
+		if again > 1 and again < 60 and type(ui.ToastMatters) == "function" and ui.ToastMatters() then return W.After(1, tell) end
+		local clicked
+		local t = ui.Toast(text, "info", function()
+			clicked = true
+			if type(ui.Toggle) == "function" then ui.Toggle(true) end
+		end)
+		if t then t.tip = W.L["Click to open Wuber."] end
+		if again >= 60 or type(ui.ToastFrames) ~= "function" then return end
+		W.After(3, function()
+			for _, up in ipairs(ui.ToastFrames()) do
+				if up == t and up.message == text then return end
+			end
+			if not clicked then tell() end
+		end)
+	end
+	W.After(3, tell)
 end)
 
 -- (PST-01 B) with the game's Gamepad UI on no slash command is registered (the chat box closes itself inside the addon's code)

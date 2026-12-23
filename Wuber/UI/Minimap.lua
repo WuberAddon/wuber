@@ -199,7 +199,7 @@ local function click(self, which)
 		local paused = call(DR.IsPaused) == true
 		call(DR.SetPaused, not paused)
 		UI.Toast(paused and W.L["Resumed: inviting riders again"] or W.L["Paused: no new invites"], "info")
-	elseif not UI.Show("drive") then UI.Toast(W.L["Driving isn't available here"], "info") end
+	elseif not UI.Show("drive") and not UI.NeedsRestart() then UI.Toast(W.L["Driving isn't available here"], "info") end
 end
 
 -- The icon lies above the floating big button (DIALOG over its MEDIUM): it looks for a clear place again each

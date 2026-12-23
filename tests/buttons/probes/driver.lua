@@ -118,7 +118,7 @@ return {
 		check = function(ctx)
 			return ctx.W.Drive.Mode() == "raid", "expected mode raid, got " .. tostring(ctx.W.Drive.Mode())
 		end },
-	{ id = "50s to Undercity <Button> @State.lua", on = "console_open",
+	{ id = "1g to Undercity <Button> @State.lua", on = "console_open",
 		does = "Opens the price and place sheet from the fare pill.",
 		check = function(ctx)
 			local sh = ctx.W.Driver.ui and ctx.W.Driver.ui.sheets and ctx.W.Driver.ui.sheets.sheet

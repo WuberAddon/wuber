@@ -21,7 +21,7 @@ local function setup(home)
 	local w = T.newWorld()
 	local r = T.rider(w, TESTCHAR, { faction = "Horde" })
 	for i, who in ipairs({ ANA, BEA, CAL }) do
-		T.goOnline(T.driver(w, who, { spot = PLACE, netOnly = true }), { price = 4500 + 500 * i }) -- 50s, 55s, 60s
+		T.goOnline(T.driver(w, who, { spot = PLACE, netOnly = true }), { price = 9500 + 500 * i }) -- 1g, 1g 5s, 1g 10s
 	end
 	T.settle(w)
 	local W = r.W
@@ -78,7 +78,7 @@ for _, way in ipairs(WAYS) do
 
 	test("booking price cap: " .. name .. ": a later driver dearer than the button said is skipped", function()
 		local w, r, _, button, says = open()
-		ok(says():find("up to 60s", 1, true), "setup: the button says up to 60s: " .. says())
+		ok(says():find("up to 1g 10s", 1, true), "setup: the button says up to 1g 10s: " .. says())
 		ready(w, r, button)
 		r:clickOn(button)
 		eq(r.W.Booking.State().active, true, "the click starts the booking")
@@ -87,7 +87,7 @@ for _, way in ipairs(WAYS) do
 		heardAt(r, BEA, 20000)
 		w:advance(20)
 		eq(asked(w, BEA), 0, "the driver who now asks 2g is not asked")
-		eq(asked(w, CAL), 1, "the third driver, still 60s, is asked")
+		eq(asked(w, CAL), 1, "the third driver, still 1g 10s, is asked")
 		T.clean(w)
 	end)
 
@@ -95,12 +95,12 @@ for _, way in ipairs(WAYS) do
 		local w, r, _, button, says = open()
 		ready(w, r, button)
 		heardAt(r, ANA, 20000)
-		ok(says():find("up to 60s", 1, true), "the button still says up to 60s")
+		ok(says():find("up to 1g 10s", 1, true), "the button still says up to 1g 10s")
 		r:clickOn(button)
 		w:advance(1)
 		eq(asked(w, ANA), 0, "the driver who now asks 2g is not asked")
-		eq(asked(w, BEA), 1, "the next one, at 55s, is asked")
-		eq(r.W.ride and r.W.ride.price, 5500, "the ride is at her price")
+		eq(asked(w, BEA), 1, "the next one, at 1g 5s, is asked")
+		eq(r.W.ride and r.W.ride.price, 10500, "the ride is at her price")
 		T.clean(w)
 	end)
 

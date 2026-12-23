@@ -5743,15 +5743,15 @@ do
 		local B = mod(w, "UI.Bird")
 		local c = B and type(B.GetHelperCard) == "function" and B.GetHelperCard() or nil
 		if not (c and c:IsShown()) then return "Get Wuber Helper card did not show" end
-		if c.title:GetText() ~= w.L["Find drivers even when channels are busy"] then return "title mismatch" end
-		if c.body:GetText() ~= w.L["Wuber Helper is a free Windows app that keeps the driver list fresh on every layer."] then return "body mismatch" end
-		if c.link.label:GetText() ~= w.L["Get it at wuber.io/helper"] then return "link mismatch" end
+		if c.text:GetText() ~= w.L["Find drivers even when channels are busy"] then return "title mismatch" end
+		if c.line:GetText() ~= w.L["Wuber Helper is a free Windows app that keeps the driver list fresh on every layer."] then return "body mismatch" end
+		if c.primary.label:GetText() ~= w.L["Get it"] then return "Get it button mismatch" end
 		if c.notNow.label:GetText() ~= w.L["Not now"] then return "Not now button mismatch" end
 		if c.never.label:GetText() ~= w.L["Don't show again"] then return "Don't show again button mismatch" end
 		return true
 	end
 	screen({ id = "get_helper_card", side = "rider", unfold = false,
-		title = "Get Wuber Helper card: title, body, URL line, Not now and Don't show again",
+		title = "Get Wuber Helper card: the large line, the sentence, Get it, Not now and Don't show again",
 		need = gate("Get Wuber Helper card (UI.Bird.ShowGetHelper)", function(W)
 			local B = mod(W, "UI.Bird")
 			return B and type(B.ShowGetHelper) == "function" and type(B.HideGetHelper) == "function"

@@ -23,6 +23,15 @@ local function sentCount(w)
 	return #(w.addonLog or {}) + #(w.whispers or {}) + #(w.chatPosts or {}) + #(w.invites or {}) + #(w.macros or {})
 end
 
+-- (3.0) the window's own question "any Mages?" goes out once, some seconds after it opened (UI/Eats/Card.lua): it goes before anything is
+-- counted, so what a click sends is the click's own
+local function askGone(w)
+	for _ = 1, 48 do
+		for _, m in ipairs(w.addonLog or {}) do if tostring(m.text):find("^E~") then return end end
+		w:advance(0.25)
+	end
+end
+
 for _, row in ipairs(PROBES) do
 	if not row.skip then
 		local label = row.srcMatch and (row.id .. " [" .. (row.srcName or row.srcMatch) .. "]") or row.id
@@ -32,6 +41,7 @@ for _, row in ipairs(PROBES) do
 			ok(s ~= nil, "screen exists: " .. row.on)
 			local shown, why = Lib.show(ctx, s)
 			ok(shown, "screen shown: " .. row.on .. " (" .. tostring(why) .. ")")
+			askGone(ctx.w)
 			if row.setup then row.setup(ctx, findControl) end
 
 			local ctl = findControl(ctx, row)

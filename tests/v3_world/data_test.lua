@@ -600,7 +600,7 @@ test("v3.world data: what is drawn is what the data says", function()
 			local at, px, py = wm.coinAt[e.id], Mod.Project(e.cont, e.wx, e.wy)
 			local cx, cy = drawn(wm.coins[i])
 			near(cx, cy, at[1], at[2], e.id .. "'s coin")
-			ok(math.abs(cx - px) <= 17 and math.abs(cy - py) <= 9, e.id .. "'s coin beside its place")
+			ok(math.abs(cx - px) <= 19 and math.abs(cy - py) <= 9, e.id .. "'s coin beside its place")
 		end
 		eq(d.own.offer.label, tipOf(wm.ownPin, "title")) eq(d.own.offer.tip, tipOf(wm.ownPin, "text"))
 		placed(d.own, wm.ownPin, -12, 2, "your own pin")

@@ -861,6 +861,19 @@ function W.MyPosition()
 end
 local myPosition = W.MyPosition
 
+-- The same spot in the world's yards (W.WorldPos: the answer hangs on these three numbers alone). The last one is kept: a driver
+-- who waits stands still, and is asked where a hundred times a minute.
+local lastSpot = {}
+local function worldOf(mapID, x, y)
+	local l = lastSpot
+	if not (mapID and x and y) then return nil end
+	local game = type(C_Map) == "table" and C_Map.GetWorldPosFromMapPos or nil -- (who answers: another one is asked anew)
+	if l.cont and l.mapID == mapID and l.x == x and l.y == y and l.by == W.WorldPos and l.game == game then return l.cont, l.wx, l.wy end
+	local cont, wx, wy = W.WorldPos(mapID, x, y)
+	l.cont, l.wx, l.wy, l.mapID, l.x, l.y, l.by, l.game = cont, wx, wy, mapID, x, y, W.WorldPos, game
+	return cont, wx, wy
+end
+
 -- Where the player stands, as a destination: the subzone if it is a place ("Ratchet"),
 -- else the place at the player's map position, else the zone (its place name if it is
 -- one), else the map's name. Returns name (always a string), place (or nil).
@@ -869,6 +882,7 @@ function W.DestHere()
 	local p = sub and exact(sub)
 	if p and p.kind ~= "zone" then return p.name, p end
 	local mapID, x, y
+	local known = false -- x and y are read already
 	if W.MyPosition ~= myPosition then
 		mapID, x, y = W.MyPosition()
 		p = W.PlaceAt(mapID, x, y, true)
@@ -885,7 +899,8 @@ function W.DestHere()
 				local ok = px ~= nil
 				if not ok then ok, px, py = pcall(getXY, pos) end
 				if ok then
-					p = W.PlaceAt(mapID, num(px), num(py), true)
+					x, y, known = num(px), num(py), true
+					p = W.PlaceAt(mapID, x, y, true)
 					if p then return p.name, p end
 				end
 			end
@@ -893,8 +908,9 @@ function W.DestHere()
 	end
 	-- (2.7.0) a flight master's town (no map pin): the player's world position near its flight master, any language
 	do
-		local m, mx, my = W.MyPosition()
-		local wc, wx, wy = W.WorldPos(m, mx, my)
+		local m, mx, my = mapID, x, y
+		if not known then m, mx, my = W.MyPosition() end
+		local wc, wx, wy = worldOf(m, mx, my)
 		local oks, s = pcall(W.Faction) -- (never another faction's own town; no faction known: any)
 		local side = oks and (s == "H" or s == "A") and s or nil
 		local town = wc and (nearTown(wc, wx, wy, side) or nearOlderTown(wc, wx, wy, side)) or nil

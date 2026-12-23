@@ -441,7 +441,7 @@ local function buildMini()
 			toast(why == "cinematic" and W.L["Not during a cinematic."] or W.L["Not in combat."], "warn")
 			return
 		end
-		if not (UI.Show and call(UI.Show, "drive")) then toast(W.L["Driving isn't available here"], "info") end
+		if not (UI.Show and call(UI.Show, "drive")) and not UI.NeedsRestart() then toast(W.L["Driving isn't available here"], "info") end
 	end)
 	T.Tip(f.main, W.L["Main window"], W.L["Open the full Wuber window on the Drive tab."])
 	f.more = T.Text(f, "caption", "muted", "CENTER", "medium")
@@ -452,7 +452,7 @@ local function buildMini()
 	-- (2.3) the small fuel gauge between Pause and Close
 	if type(D.FuelGauge) == "function" then f.fuel = D.FuelGauge(f, 24, 16, "caption") end
 	if type(D.BuildOpenHeader) == "function" then f.openHeader = D.BuildOpenHeader(f, 284) end
-	if type(D.BuildGoalBar) == "function" then f.goalBar = D.BuildGoalBar(f, 284) end
+	if type(D.BuildGoalBar) == "function" and not UI.NeedsRestart() then f.goalBar = D.BuildGoalBar(f, 284) end
 	f.reply = D.ReplyChip(f)
 	f.reply:Hide()
 	-- (2.9.2) Skip and Gift icon buttons for the rider at the front of the queue (DR.SkipTarget),

@@ -215,7 +215,7 @@ test("you decide: the price page says what the setting does (skipLowOffers on: s
 	click(w, a, answerFor(a, false))
 	eq(DR.opts().skipLowOffers, false, "off")
 	ok(not DR.OfferBelowPrice("LF summon to Undercity 50s", "Undercity"), "off: answered, at the driver's own price")
-	eq(DR.OfferVerdict(5000, "Undercity"), nil, "off, no lowest price: no lower deal (the normal price)")
+	eq(DR.OfferVerdict(5000, "Undercity"), "tell", "off, no lowest price: no lower deal, they hear the normal price before any invite (3.0.0)")
 	click(w, a, card(a).back)
 	click(w, a, answerFor(a, true))
 	eq(DR.opts().skipLowOffers, true, "back on")
