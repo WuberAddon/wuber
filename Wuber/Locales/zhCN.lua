@@ -5133,6 +5133,9 @@ L["Where to? now shows how many Mages deliver, and a place you book never costs 
 L["Your VIG mark needs a new code, made for this character. Ask for it where you got the first one."] = "你的 VIG 标记需要一个专为该角色制作的新代码。请向给你第一个代码的人索取。"
 L["%s is not marked as your own window, so it can't change your settings. If it is yours, switch on My own window on the Crew page."] = "%s没有被标记为你自己的窗口，所以不能更改你的设置。如果是你的，请在“车队”页面打开“我自己的窗口”。"
 L["Answer the open group invite first. Then %s can invite you."] = "请先处理已打开的小队邀请，然后%s才能邀请你。"
+L["What's new in Wuber 2.9.7"] = "Wuber 2.9.7 新内容"
+L["Merry Christmas! Other Wuber players wear a Santa hat on 24 and 25 December."] = "圣诞快乐！12月24日和25日，其他Wuber玩家会戴上圣诞帽。"
+L["Don't want to see the hats? Switch them off in Settings, under Sound and effects."] = "不想看到圣诞帽？可以在“设置”的“声音和特效”中关闭。"
 L["%s pressed Open, so you are open too."] = "%s点击了“开放”，所以你也已开放。"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.

@@ -339,6 +339,7 @@ drawn	Don't pay this trade: pay %s.
 drawn	Don't serve again until %s
 drawn	Don't show
 drawn	Don't show again
+drawn	Don't want to see the hats? Switch them off in Settings, under Sound and effects.
 drawn	Done
 drawn	Drag the grip to put your driver window where you like it.
 drawn	Drag to move
@@ -530,6 +531,7 @@ drawn	Marks this summon paid at no charge
 drawn	Me
 drawn	Medium
 drawn	Memory usage isn't available right now.
+drawn	Merry Christmas! Other Wuber players wear a Santa hat on 24 and 25 December.
 drawn	Messages
 drawn	Midnight Neon
 drawn	Molten
@@ -1027,6 +1029,7 @@ drawn	What's new in Wuber 2.9.3
 drawn	What's new in Wuber 2.9.4
 drawn	What's new in Wuber 2.9.5
 drawn	What's new in Wuber 2.9.6
+drawn	What's new in Wuber 2.9.7
 drawn	When riders wait
 drawn	When the summon window shows, accept it.
 drawn	Where I stand

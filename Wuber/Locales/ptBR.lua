@@ -5141,6 +5141,9 @@ L["Where to? now shows how many Mages deliver, and a place you book never costs 
 L["Your VIG mark needs a new code, made for this character. Ask for it where you got the first one."] = "Sua marca VIG precisa de um código novo, feito para este personagem. Peça onde você conseguiu o primeiro."
 L["%s is not marked as your own window, so it can't change your settings. If it is yours, switch on My own window on the Crew page."] = "%s não está marcado como sua própria janela, então não pode mudar suas configurações. Se for sua, ative \"Minha própria janela\" na página Equipe."
 L["Answer the open group invite first. Then %s can invite you."] = "Responda primeiro ao convite de grupo aberto. Depois %s poderá convidar você."
+L["What's new in Wuber 2.9.7"] = "Novidades do Wuber 2.9.7"
+L["Merry Christmas! Other Wuber players wear a Santa hat on 24 and 25 December."] = "Feliz Natal! Os outros jogadores do Wuber usam um gorro de Natal nos dias 24 e 25 de dezembro."
+L["Don't want to see the hats? Switch them off in Settings, under Sound and effects."] = "Não quer ver os gorros? Desative-os em Configurações, em Som e efeitos."
 L["%s pressed Open, so you are open too."] = "%s clicou em Aberto, então você também está aberto."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
