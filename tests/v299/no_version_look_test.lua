@@ -1,5 +1,5 @@
 -- 2.9.9, looked at from outside: a driver whose own messages name no version at all.
---   1  the ground of the rule: whatever an honest copy sends, its D names its version. Every release from 2.4.3 on runs as it was
+--   1  the ground of the rule: whatever a released copy sends, its D names its version. Every release from 2.4.3 on runs as it was
 --      released; every D that leaves it is read: from the first second after the login, in every state, with the longest words
 --      there can be (a D is shortened to fit), with a crew, in raid mode, closed and opened again, after a /reload.
 --   2  what a rider sees of a driver who names none, and who must stay listed all the same.
@@ -17,7 +17,7 @@ local EVERY = { "2.4.3", "2.4.4", "2.4.5", "2.4.6", "2.4.7", "2.4.8", "2.4.9", "
 	"2.9.5", "2.9.6", "2.9.7", "2.9.8", "now" }
 
 ---------------------------------------------------------------------------
--- 1. What honest copies send
+-- 1. What released copies send
 ---------------------------------------------------------------------------
 
 -- every D of this player that left so far: the versions named, and the first that is not the client's own
@@ -196,10 +196,10 @@ local function say(w, r, name, t, how, wait)
 end
 local WAYS = { { "WHISPER", "WHISPER" }, { "CHANNEL", "CHANNEL" }, { "WHISPER", "CHANNEL" }, { "CHANNEL", "WHISPER" } }
 
--- (one: no place on the map, no order number, not for the starter list, a summoner named)
-local MET = { [2] = "", [3] = "", [4] = "", [14] = "", [16] = "0", [17] = "Cal Brown" }
+-- (no place on the map, no order number, not for the starter list, a summoner named)
+local BARE = { [2] = "", [3] = "", [4] = "", [14] = "", [16] = "0", [17] = "Cal Brown" }
 
-for _, o in ipairs({ { name = "with an order number", o = {} }, { name = "without one", f = MET, o = { plain = true } } }) do
+for _, o in ipairs({ { name = "with an order number", o = {} }, { name = "without one", f = BARE, o = { plain = true } } }) do
 	test("299 no version look: a driver who names no version, " .. o.name .. ": listed after one message, left out from the second", function()
 		for _, ways in ipairs(WAYS) do
 			local w, r = world()
@@ -260,7 +260,7 @@ test("299 no version look: another player of the name, named with their world, s
 	local miss = 0
 	for s = 1, 400 do
 		if s % 60 == 5 then say(w, r, ANA, text({ [11] = "2.9.8" }), "CHANNEL", 0) end
-		if s > 65 and s % 11 == 0 then say(w, r, "Ana Smith-Realm9", text(MET, { plain = true }), s % 2 == 0 and "WHISPER" or "CHANNEL", 0) end
+		if s > 65 and s % 11 == 0 then say(w, r, "Ana Smith-Realm9", text(BARE, { plain = true }), s % 2 == 0 and "WHISPER" or "CHANNEL", 0) end
 		w:advance(1)
 		if s > 6 and not has(r.W.DriversSorted(), "ana smith") then miss = miss + 1 end
 	end

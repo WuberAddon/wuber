@@ -1,7 +1,7 @@
 -- 2.9.9, two rules looked at from outside, with whole clients of the real releases in the fake game. Only what a rider sees and
 -- may click is asked: the list, the place's tile, the map, the booking, the request.
 --   1  a driver whose own beacon names a version and holds a field that came with a later one is not offered while it is so.
---      Written to find an honest driver who goes missing: every release from 2.6.4 with everything it can send, in every state;
+--      Written to find a driver who goes missing though every message of theirs fits: every release from 2.6.4 with everything it can send, in every state;
 --      an update or a step back in the middle of a session; a rider's /reload; late, repeated, shortened and whispered beacons;
 --      a driver known from another driver's table; two players under one name; a rider in the middle of a ride.
 --   2  a usual summon time under 20 seconds is read as one that was not sent.
@@ -166,7 +166,7 @@ end
 local HERE, NOBODY = "tile " .. PRICE .. ", map 1, board 1", "tile nil, map 0, board 0"
 
 ---------------------------------------------------------------------------
--- 1. Honest: every release, everything it can send, every state
+-- 1. Who fits: every release, everything it can send, every state
 ---------------------------------------------------------------------------
 
 for _, rel in ipairs(RELEASES) do
@@ -258,7 +258,7 @@ end)
 end
 
 ---------------------------------------------------------------------------
--- 2. Honest: the version changes in the middle of a session
+-- 2. The version changes in the middle of a session
 ---------------------------------------------------------------------------
 
 -- the driver's game reloads with another release's files in the folder; what was saved stays
@@ -521,8 +521,6 @@ test("299 fit look: a rider whose game has not loaded the file of the rule: ever
 		return body
 	end })
 	T.settle(w)
-	r.W.UI.Show("home")
-	w:advance(2)
 	eq(r.W.VigHides, nil, "setup: the file is not there")
 	w.errors = {}
 	for _ = 1, 4 do say(w, r, ANA, ODD) end
@@ -531,11 +529,11 @@ test("299 fit look: a rider whose game has not loaded the file of the rule: ever
 end)
 
 -- The one who speaks under the driver's name is another player: the game may name their world, or give the plain name alone.
--- An honest driver is heard once a minute. Whatever the other one sends between, the name is listed at every second.
+-- A driver who fits is heard once a minute. Whatever the other one sends between, the name is listed at every second.
 for _, other in ipairs({ "Ana Smith-Realm9" }) do
 	for _, how in ipairs({ "WHISPER", "CHANNEL" }) do
 		for _, honest in ipairs({ "WHISPER", "CHANNEL" }) do
-			test("299 fit look: two players, one name (" .. (other == ANA and "plain" or "with a world") .. ", " .. how .. " beside " .. honest .. "): the honest one is never out", function()
+			test("299 fit look: two players, one name (" .. (other == ANA and "plain" or "with a world") .. ", " .. how .. " beside " .. honest .. "): the one who fits is never out", function()
 				local w, r = plainWorld()
 				eq(r.W.Key(other), r.W.Key(ANA), "setup: one key")
 				local miss, looks = 0, 0
@@ -555,7 +553,7 @@ for _, other in ipairs({ "Ana Smith-Realm9" }) do
 	end
 end
 
-test("299 fit look: the other player of the name spoke first, a while ago: the honest one is listed with their first beacon", function()
+test("299 fit look: the other player of the name spoke first, a while ago: the one who fits is listed with their first beacon", function()
 	for _, other in ipairs({ "Ana Smith-Realm9", ANA }) do
 		for _, how in ipairs({ "WHISPER", "CHANNEL" }) do
 			local w, r = plainWorld()
@@ -591,7 +589,7 @@ end)
 -- 5. Another driver's table, a ride, a raid, a reload
 ---------------------------------------------------------------------------
 
-test("299 fit look: an honest driver known from another driver's table is listed as before", function()
+test("299 fit look: a driver who fits, known from another driver's table is listed as before", function()
 	for _, ver in ipairs({ "2.9.5", "2.9.7", "now" }) do
 		if select(2, dirOf(ver)) then
 			local w = world(25)
@@ -679,7 +677,7 @@ test("299 fit look: a whole ride goes the same with beacons that fit and with od
 	eq(ride(true), ride(false))
 end)
 
-test("299 fit look: after the rider's /reload an honest driver is listed", function()
+test("299 fit look: after the rider's /reload a driver who fits is listed", function()
 	if not select(2, dirOf("2.9.5")) then return end
 	local w = world(33)
 	local r = rider(w)
