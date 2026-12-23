@@ -63,6 +63,10 @@ local function onRide()
 		local head, line = RideMod.otherInviteWords(rv, other)
 		UI.Toast(head .. ". " .. line, "warn")
 	end
+	-- (2.9.6) and another group of their own does too
+	local grouped = rideActive(rv) and RideMod.otherGroupLine(rv)
+	if grouped and not rv.raw.groupLineTold then UI.Toast(grouped, "warn") end
+	rv.raw.groupLineTold = grouped and true or nil
 	local seen = ui.toasted[rv.id]
 	local mark = rv.state .. (rv.portalUp and "+portal" or "")
 	if seen == mark then return end
@@ -76,7 +80,7 @@ local function onRide()
 	elseif rv.state == "invited" then
 		if rv.raw and W.Plain(rv.raw.autoAccepted) == true then
 			UI.Toast(W.Lf("Joining %s's group", who), "info")
-		elseif not RideMod.otherInvite(rv, true) then
+		elseif not RideMod.otherInvite(rv, true) and not W.InGroup() then
 			UI.Toast(W.Lf("%s invited you. Accept the invite.", who), "info")
 		end
 	elseif rv.state == "arrived" then

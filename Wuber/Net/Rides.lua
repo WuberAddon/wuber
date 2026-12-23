@@ -1109,6 +1109,7 @@ function W.CheckRide()
 	elseif r.state == "requesting" and r.restored and not r.wasGrouped and rideGroup(r) then
 		advance(r, "ingroup")
 	end
+	Mod.watchGroup(r, t)
 	W.CheckArrival()
 end
 
@@ -1199,19 +1200,60 @@ function Mod.noteOther(r)
 	return true
 end
 
--- Somebody else's box is gone (answered, taken back or run out): the driver's invite can come now.
-local function boxGone(no)
-	local b, r = box, W.ride
-	box = nil
-	if not b or not waits(r) or not b.key or ofRide(r, b.key) then return end
-	if no then r.saidNo, r.saidNoAt = b.key, now() end
-	if (RANK[r.state] or 0) < RANK.accepted or r.noAddon then return end
+-- The same request once more, for a ride still waiting: a 2.9.6 driver then invites again.
+local function askAgain(r)
 	W.After(0.2 + math.random() * 0.6, function()
 		if not waits(r) or openBox() or (r.askedTimes or 0) >= BOX.TIMES or now() - (r.askedAt or -100) < BOX.AGAIN then return end
 		r.askedTimes, r.askedAt = (r.askedTimes or 0) + 1, now()
 		W.SendTo(r.addr, "R", requestArgs(r))
 		fireRide(r)
 	end)
+end
+
+-- Somebody else's box is gone (answered, taken back or run out): the driver's invite can come now.
+local function boxGone(no)
+	local b, r = box, W.ride
+	box = nil
+	if not b or not waits(r) or not b.key or ofRide(r, b.key) then return end
+	if no then r.saidNo, r.saidNoAt = b.key, now() end
+	if (RANK[r.state] or 0) >= RANK.accepted and not r.noAddon then askAgain(r) end
+end
+
+-- In another group than the ride's nobody can invite us, and the driver's game says the same words as for an open box. The
+-- screens tell the rider at once (r.otherGroup), and a 2.9.6 driver hears it (the request once more, with "g" in field 9: no
+-- more invites). Once we have left that group the request goes out again, for the invite. Every second (W.CheckRide); SURE: in
+-- a group just joined the names can come a moment later.
+local GROUPED = { SURE = 1, AGAIN = 5, TIMES = 6 }
+local function inOther(r)
+	if not W.InGroup() or W.InInstance() then return false end
+	local named = 0
+	for k in pairs(W.GroupKeys()) do
+		if ofRide(r, k) or k == r.inviter then return false end
+		named = named + 1
+	end
+	-- (somebody the game has no name for yet may be the driver)
+	return named > 0 and named + 1 >= (type(GetNumGroupMembers) == "function" and W.Num(GetNumGroupMembers()) or 0)
+end
+function Mod.watchGroup(r, t)
+	local rank = RANK[r.state] or 0
+	if r.noAddon or rank < RANK.accepted or rank >= RANK.ingroup or not inOther(r) then
+		local left = r.otherGroup and not W.InGroup()
+		r.otherGroupAt = nil
+		if left and r.state == "invited" then r.state, r.changed = "accepted", now() end -- (waiting for the invite again)
+		if r.otherGroup then r.otherGroup = nil fireRide(r) end
+		if left then askAgain(r) end
+		return
+	end
+	r.otherGroupAt = r.otherGroupAt or t
+	if t - r.otherGroupAt < GROUPED.SURE then return end
+	if not r.otherGroup then r.otherGroup = true fireRide(r) end
+	-- (in line there is no invite yet to stop)
+	if r.stage ~= "invited" and r.position or (r.groupTimes or 0) >= GROUPED.TIMES or t - (r.groupTold or -100) < GROUPED.AGAIN then return end
+	local d = W.drivers[r.driverKey]
+	if d and d.ver and not W.VerAtLeast(d.ver, "2.9.6") then return end -- (an older driver goes by the game's words alone)
+	r.groupTimes, r.groupTold = (r.groupTimes or 0) + 1, t
+	local id, dest, price, tier, rides, ver, voucher = requestArgs(r)
+	W.SendTo(r.addr, "R", id, dest, price, tier, rides, ver or "", voucher or "", "", "g")
 end
 W.On("PARTY_INVITE_CANCEL", function()
 	local r = W.ride

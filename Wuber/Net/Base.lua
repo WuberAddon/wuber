@@ -41,7 +41,7 @@
 -- Both:        W.SendChannel, W.SendTo, W.OnNetwork, W.Encode, W.Decode
 --
 -- Round two, backward compatible (proto stays 1, fields only added at the end):
---   D ... faction, ver, badge (12), queue (13)   R ... tier (4), rides (5)
+--   D ... faction, ver, badge (12), queue (13)   R ... tier (4), rides (5), more: Net.Requests
 --   P rideId, position, eta  (whisper, driver -> rider: place in the driver's queue)
 -- A round-one peer ignores the extra fields and the P kind; missing fields read as
 -- badge "", queue nil, tier 0, rides nil.

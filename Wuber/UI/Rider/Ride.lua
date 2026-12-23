@@ -139,6 +139,12 @@ function Mod.otherInviteWords(rv, name)
 	return W.Lf("%s isn't your driver", W.ShowName(name, "rider")), W.Lf("Answer the open group invite first. Then %s can invite you.", rv.short)
 end
 
+-- (2.9.6) The rider sits in another group, so no invite can reach them (Net.Rides): the line for the card and the toast, or nil.
+function Mod.otherGroupLine(rv)
+	if not (rv and rv.raw and rv.raw.otherGroup) or rv.rank >= RIDE_RANK.ingroup then return nil end
+	return W.Lf("You're in a group. Leave it so %s can invite you.", rv.short)
+end
+
 -- The ride's own group invite is waiting in the game's invite box (and Wuber didn't accept it for you).
 local function invitePending(rv)
 	if rv and rv.raw and W.Plain(rv.raw.autoAccepted) == true and inGroup() then return false end
@@ -160,7 +166,7 @@ local function foundTexts(rv)
 	local payto = rv.payto or who
 	local st = rv.state
 	-- (2.9.6) the driver's invite was turned away by somebody else's: it comes again
-	if st == "invited" and rv.raw and rv.raw.otherInvite and not rv.raw.inviter then st = "accepted" end
+	if st == "invited" and rv.raw and (rv.raw.otherInvite and not rv.raw.inviter or rv.raw.otherGroup) then st = "accepted" end
 	if rv.portalUp then
 		local blank = rv.raw and W.Plain(rv.raw.summonNoName) == true
 		local sub = blank and W.Lf("%s is summoning you to %s", rv.summoner or who, dest) or W.Lf("Ready to teleport to %s", dest)
@@ -1496,6 +1502,11 @@ local function buildFound(body)
 		if other then
 			head, bodyText = Mod.otherInviteWords(rv, other)
 			s.alertTitle, s.alertTip = W.L["Not your driver"], bodyText
+		end
+		local grouped = Mod.otherGroupLine(rv)
+		if grouped then
+			head, bodyText = W.L["Leave your group first"], grouped
+			s.alertTitle, s.alertTip = head, bodyText
 		end
 		-- the pay card is dimmed while a stranger's trade is warned about (never offered as a way to pay)
 		setShown(s.pay.dim, stranger and head ~= nil and s.mode == "pay")
