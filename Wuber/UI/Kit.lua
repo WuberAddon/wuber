@@ -12,7 +12,8 @@
 --   PAD, PHONE_H, PHONE_W, REFRESH_GAP, REQUEST_TIMEOUT, RIDE_RANK, S, SEARCH_H, CHIP_ROW_H, CHIP_H, SHEET_HIDDEN, SHEET_TOP, STATUS_H, TOP_H, WIN_H,
 --   WIN_W, call, cancellable, clamp, driverView, duration, inCombat, inGroup, inGroupWith, macroSafe,
 --   money, myKey, now, onNetwork, ordinal, prominence, rideActive, rideView, safeScript, setShown, ui,
---   WIDE_W, inRaid, threeSlice (the Fold's 3-slice backgrounds: UI.Phone, UI.Settings.Panel), WinH, BodyH, PhoneH, SetWinH
+--   WIDE_W, inRaid, threeSlice (the Fold's 3-slice backgrounds: UI.Phone, UI.Settings.Panel), WinH, BodyH, PhoneH, SetWinH,
+--   ReadPrice (the price a button may ask for: UI.Secure, UI.Eats.Shop)
 -- Uses: (none: Core via W)
 -- Later: UI.Bird (Card: is the Skip the bird card up, for UI.MayOpen)
 -- Events: listens login (the moment UI.MayOpen counts from); fires MAYOPEN_CLOSED, RESIZE
@@ -894,6 +895,62 @@ for _, ev in ipairs({ "CINEMATIC_START" }) do
 end
 for _, ev in ipairs({ "CINEMATIC_STOP" }) do
 	W.On(ev, function() GATE.cinematicAt = nil end)
+end
+
+-- (2.9.7) The most a click on a button with a price agrees to. A list changes under the player's hand, and a dearer price that
+-- was drawn a moment ago has not been read yet: it counts once it has stood on the button for READ_TIME. A lower one counts
+-- at once, and so does the first price of a page or a choice the player has just opened. ReadPrice(same) is one button's
+-- memory (same(a, b): do two names mean one place or Mage; default: equal):
+--   Say(what, copper)   the button is drawn with this price for this place or Mage; copper nil: it says no price now
+--   Pick()              the player opened the page or picked another choice: that one's price counts at once. The one the
+--                       button already had keeps its memory, and a rise still too new starts to count from now.
+--   Read(what)          the most a click agrees to; nil: this one was never drawn with a price
+--   Forget()            the player has just been told that the price is another one: the next one drawn counts at once
+-- Opening the window is a Pick. What was not drawn for READ_KEEP is forgotten.
+local READ_TIME, READ_KEEP = 2, 300
+function Mod.ReadPrice(same)
+	local P, r, picked, opens = {}, nil, true, ui.opens -- r = { what, copper, high, since, at }: high since `since` waits to count
+	local function settle(t)
+		if r and r.since and t - r.since >= READ_TIME then r.copper, r.since = r.high, nil end
+	end
+	local function known(what) return r ~= nil and what ~= nil and (r.what == what or (same ~= nil and same(r.what, what) == true)) end
+	function P.Pick()
+		settle(now())
+		picked = true
+		if r then r.since = nil end
+	end
+	function P.Say(what, copper)
+		local t = now()
+		if opens ~= ui.opens then opens = ui.opens P.Pick() end
+		copper = N(copper)
+		if not (what and copper) then
+			if r then settle(t) r.since = nil end
+			return
+		end
+		if r and t - r.at > READ_KEEP then r = nil end
+		if not r or (picked and not known(what)) then
+			r = { what = what, copper = copper }
+		elseif not known(what) then -- (the button went on to another one by itself: nothing of it has been read)
+			r = { what = what, copper = -1, high = copper, since = t }
+		else
+			settle(t)
+			if copper <= r.copper then
+				r.copper, r.since = copper, nil
+			elseif not r.since or copper > r.high then
+				r.high, r.since = copper, t
+			else
+				r.high = copper
+			end
+		end
+		r.at, picked = t, false
+	end
+	function P.Read(what)
+		if not known(what) then return nil end
+		settle(now())
+		return r.copper
+	end
+	function P.Forget() r, picked = nil, true end
+	return P
 end
 
 Mod.RIDE_RANK = RIDE_RANK

@@ -176,7 +176,7 @@ test("zero setup 282: the wire carries a known type only; older clients read the
 	clean(w)
 end)
 
-test("zero setup 282: one tap answers the card the first time the window opens, and it is never shown once known", function()
+test("zero setup 282: two taps answer the card the first time the window opens, and it is never shown once known", function()
 	local w = newWorld({ realm = "" })
 	local c = add(w, "Asked Rider", 7401)
 	settle(w)
@@ -189,7 +189,8 @@ test("zero setup 282: one tap answers the card the first time the window opens, 
 	w:advance(60)
 	card = Bird.RealmAskCard()
 	ok(card and card:IsShown(), "the question shows once the window is open after the first minute")
-	ok(c:clickText("PvP"), "one tap on PvP")
+	ok(c:clickText("EU"), "region EU (2.9.7: none is lit before; tests/v2961/server_type_test.lua)")
+	ok(c:clickText("PvP"), "then PvP")
 	w:advance(1)
 	eq(c.W.Ruleset(), "EU-PvP", "set for this server")
 	eq(c.W.RulesetChosen(), true, "as the player's own pick")

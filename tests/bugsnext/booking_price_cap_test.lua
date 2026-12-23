@@ -161,6 +161,7 @@ test("booking price cap: a Settings limit lowered since the button was drawn sti
 	for _, who in ipairs({ ANA, BEA, CAL }) do heardAt(r, who, 30000) end
 	r.W.UI.RefreshNow()
 	r.W.UI.SyncSecure()
+	w:advance(2.2) -- (2.9.7: long enough to read the 3g, tests/v2961/place_price_test.lua)
 	heardAt(r, ANA, 15000)
 	r.W.db.bookMaxGold = 2
 	r:clickOn(button)

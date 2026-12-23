@@ -33,6 +33,7 @@ test("eats sheet stale: stacks of a kind the Mage no longer offers are zeroed an
 	eq(sawWater, false, "the water section is gone from the sheet")
 	eq(T.H.visible(card.shop.order), false, "Order button hides when no stacks remain")
 	-- Also add 1 food stack and place the order: only food is sent, no stale water
+	w:advance(2.2) -- (2.9.7: her fee went up with that beacon; long enough to read it, tests/v2961/mage_fee_test.lua)
 	b:clickOn(card.shop.addFood)
 	b:clickOn(card.shop.order)
 	w:advance(1)
