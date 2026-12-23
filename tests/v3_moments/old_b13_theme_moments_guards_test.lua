@@ -195,9 +195,12 @@ test("mutation b13 moments Celebrate formats extra milestones and cinematic re-q
 	UI.Celebrate("first", { "first", "loyal", "nightowl" })
 	ok(has(pop.sub:GetText(), "Plus 2 more milestones."), "plural extra milestones formatted")
 
-	-- Non-cinematic MAYOPEN_CLOSED does not hide/requeue
+	-- (3.0.0) A fight's start puts it away too, and it comes again (UI.GameClosed's promise): until 2.9 it stayed up through the fight
 	W.Fire("MAYOPEN_CLOSED", "combat")
-	ok(pop:IsShown(), "non-cinematic MAYOPEN_CLOSED leaves pop shown")
+	w:advance(0.25)
+	ok(not pop:IsShown(), "a fight hides pop card")
+	w:advance(1.2)
+	ok(pop:IsShown(), "pop card re-shown after it")
 
 	-- Cinematic hides pop and re-queues it to show after 1s
 	W.Fire("MAYOPEN_CLOSED", "cinematic")
