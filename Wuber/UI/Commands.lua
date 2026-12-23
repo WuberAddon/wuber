@@ -976,13 +976,14 @@ W.OnLogin(function()
 	W.Debug("update", "not loaded: " .. table.concat(missing, ", "))
 	local text = W.L["Restart the game to finish updating Wuber."]
 	local ui = W.UI
-	-- (in a ride another toast can take its place at once, "Trade Anita 1g": it comes again when that one has gone, until it has been up
-	-- long enough to read, or the player has clicked it)
+	-- (it does not wait for its first time: the ride's toasts can follow each other for long. But in a ride another toast can take its
+	-- place at once, "Trade Anita 1g": then it comes again when that one has gone, until it has been up long enough to read, or the
+	-- player has clicked it)
 	local again = 0
 	local function tell()
 		if not (type(ui) == "table" and type(ui.Toast) == "function") then return say(text) end
 		again = again + 1
-		if again < 60 and type(ui.ToastMatters) == "function" and ui.ToastMatters() then return W.After(1, tell) end
+		if again > 1 and again < 60 and type(ui.ToastMatters) == "function" and ui.ToastMatters() then return W.After(1, tell) end
 		local clicked
 		local t = ui.Toast(text, "info", function()
 			clicked = true
