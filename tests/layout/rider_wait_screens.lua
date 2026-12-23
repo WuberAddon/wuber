@@ -4,6 +4,7 @@
 -- drawn in the sweep (tests/locale/fit_coverage.txt).
 --   found_crew_wait  the rider's ride screen in the driver's group, first in line, the summon held: under the title
 --                    "<driver> is relogging a clicker, so there is a short wait. Your summon starts when they're ready."
+--   found_other_invite  (2.9.6) the ride accepted, somebody else's group invite open: the red card "Bob isn't your driver"
 -- It builds on the lab's tracker screen (a demo ride from Mia); the ride is the tour's own stub (W.ride), which the tour
 -- puts back before the next screen.
 -- Returns install(L, W): adds the screen, returns the ids it added.
@@ -40,6 +41,31 @@ function X.install(L, W)
 			return true
 		end })
 	added[#added + 1] = "found_crew_wait"
+
+	-- (2.9.6) somebody else's group invite is open while the rider waits for the driver's: the warning card
+	-- (W.InviteBox is a shot stub: the demo ride's box is Bob's)
+	table.insert(L.PHOTO_SCREENS, at + 2, { id = "found_other_invite", side = "rider",
+		title = "Driver found: somebody else's group invite is open, the driver's comes after it (2.9.6)",
+		run = function(w)
+			local r = base.run(w)
+			if r ~= true then return r end
+			local K, ride = L.PhotoKit, w.ride
+			if type(ride) ~= "table" then return "no demo ride" end
+			if not (K and type(K.stub) == "function") then return "no shot stub (L.PhotoKit)" end
+			K.stub(w, "InviteBox", function() return "other", "Bob Friend" end)
+			ride.state, ride.ritual, ride.otherInvite, ride.otherTold = "accepted", nil, "Bob Friend", "Bob Friend"
+			ride.eta, ride.etaAt = 5, (type(GetTime) == "function" and GetTime() or 0) + 5
+			w.Fire("RIDE")
+			if type(w.UI.Refresh) == "function" then w.UI.Refresh(true) end
+			local s = type(w.UI.state) == "table" and type(w.UI.state.screens) == "table" and w.UI.state.screens.found
+			if type(s) == "table" and type(s.update) == "function" then s.update() end
+			local al = type(s) == "table" and s.alert
+			if not (al and al:IsShown()) then return "the ride screen shows no warning card" end
+			local want = w.Lf("Answer the open group invite first. Then %s can invite you.", "Mia")
+			if al.body:GetText() ~= want then return "the card reads: " .. tostring(al.body:GetText()) end
+			return true
+		end })
+	added[#added + 1] = "found_other_invite"
 
 	-- 2.6.3 03a: Place page (under limit, nobody under limit) and multi-driver Finding screen
 	local haveScene = {}

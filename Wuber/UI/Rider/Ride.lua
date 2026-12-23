@@ -123,9 +123,26 @@ local function fitHeader(s, rv)
 end
 Mod.fitHeader = fitHeader
 
--- A group invite is waiting in the game's invite box (and Wuber didn't accept it for you).
+-- (2.9.6) Somebody else's group invite is open in the game's box while the ride waits for its own (Net.Rides): their name, or nil.
+-- soon: also in the first seconds, while a teammate's invite may still turn out to be the ride's.
+local function otherInvite(rv, soon)
+	local raw = rv and rv.raw
+	if type(raw) ~= "table" or rv.rank >= RIDE_RANK.ingroup or type(W.InviteBox) ~= "function" then return nil end
+	local whose, name = W.InviteBox(raw)
+	if whose ~= "other" or not (soon or raw.otherInvite) then return nil end
+	return S(name)
+end
+Mod.otherInvite = otherInvite
+
+-- The card and the toast about it: head, line.
+function Mod.otherInviteWords(rv, name)
+	return W.Lf("%s isn't your driver", W.ShowName(name, "rider")), W.Lf("Answer the open group invite first. Then %s can invite you.", rv.short)
+end
+
+-- The ride's own group invite is waiting in the game's invite box (and Wuber didn't accept it for you).
 local function invitePending(rv)
 	if rv and rv.raw and W.Plain(rv.raw.autoAccepted) == true and inGroup() then return false end
+	if otherInvite(rv, true) then return false end
 	if type(StaticPopup_FindVisible) ~= "function" then return true end
 	return call(StaticPopup_FindVisible, "PARTY_INVITE") ~= nil
 end
@@ -142,6 +159,8 @@ local function foundTexts(rv)
 	local who, dest, price = rv.short, W.PlaceLabel(rv.dest), money(UI.PayTotal(rv)) -- (dest is shown only: the label)
 	local payto = rv.payto or who
 	local st = rv.state
+	-- (2.9.6) the driver's invite was turned away by somebody else's: it comes again
+	if st == "invited" and rv.raw and rv.raw.otherInvite and not rv.raw.inviter then st = "accepted" end
 	if rv.portalUp then
 		local blank = rv.raw and W.Plain(rv.raw.summonNoName) == true
 		local sub = blank and W.Lf("%s is summoning you to %s", rv.summoner or who, dest) or W.Lf("Ready to teleport to %s", dest)
@@ -1401,7 +1420,7 @@ local function buildFound(body)
 			spin = true
 		else
 			local waiting = {
-				accepted = W.L["Waiting for the invite"], ingroup = W.L["Waiting for the portal"],
+				accepted = W.L["Waiting for the invite"], invited = W.L["Waiting for the invite"], ingroup = W.L["Waiting for the portal"],
 				summoning = W.L["Summon on its way"], arrived = W.Lf("Waiting for %s to trade", payTo),
 				paying = W.Lf("Waiting for %s to trade", payTo), -- (round 13, I18: was cut at "open tra...")
 			}
@@ -1472,6 +1491,11 @@ local function buildFound(body)
 			bodyText = W.Lf("Don't pay this trade: pay %s.", rv.payto or rv.short)
 			s.alertTitle = W.L["Not your driver"]
 			s.alertTip = W.Lf("%s isn't your driver or their crew. Cancel this trade and wait for %s.", who, rv.payto or rv.short)
+		end
+		local other = otherInvite(rv)
+		if other then
+			head, bodyText = Mod.otherInviteWords(rv, other)
+			s.alertTitle, s.alertTip = W.L["Not your driver"], bodyText
 		end
 		-- the pay card is dimmed while a stranger's trade is warned about (never offered as a way to pay)
 		setShown(s.pay.dim, stranger and head ~= nil and s.mode == "pay")

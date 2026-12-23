@@ -5132,6 +5132,7 @@ L["If your messages stop coming back on Wuber's channel, Wuber now finds its way
 L["Where to? now shows how many Mages deliver, and a place you book never costs more than the button said."] = "이제 \"어디로 가세요?\"에 배달 중인 마법사 수가 표시되고, 예약한 장소는 버튼에 적힌 가격보다 비싸지지 않습니다."
 L["Your VIG mark needs a new code, made for this character. Ask for it where you got the first one."] = "VIG 표시에는 이 캐릭터 전용으로 만든 새 코드가 필요합니다. 첫 코드를 받은 곳에 요청하세요."
 L["%s is not marked as your own window, so it can't change your settings. If it is yours, switch on My own window on the Crew page."] = "%s님은 '내 창'으로 표시되어 있지 않아 내 설정을 바꿀 수 없습니다. 내 창이라면 크루 페이지에서 '내 창'을 켜세요."
+L["Answer the open group invite first. Then %s can invite you."] = "먼저 열린 파티 초대에 답하세요. 그다음 %s님이 초대합니다."
 L["%s pressed Open, so you are open too."] = "%s님이 열기를 눌러서 나도 함께 열렸습니다."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.

@@ -415,6 +415,10 @@ READERS["Net/Beacons.lua"] = READERS["Net/Beacons.lua"] + 4
 READERS["Net/Heard.lua"] = READERS["Net/Heard.lua"] - 1
 for _, rel in ipairs({ "Drive/AutoLines.lua", "Drive/Leads.lua", "Drive/Queue.lua", "Net/BusyZones.lua" }) do READERS[rel] = nil end
 
+-- (2.9.6, Net/ChannelSlots.lua listsFew: how many drivers she heard herself, to look for more on the next channel names. Told rows
+-- are left out of the count, as hearsay proves nobody: no toast, save, count, auto-pick or booking.)
+READERS["Net/ChannelSlots.lua"] = READERS["Net/ChannelSlots.lua"] + 1
+
 test("rings rider: the readers of the driver table are the ones decided on: a new reader must be judged against a told row", function()
 	local files, root = R.wuberFiles()
 	local found = {}

@@ -5135,6 +5135,7 @@ L["If your messages stop coming back on Wuber's channel, Wuber now finds its way
 L["Where to? now shows how many Mages deliver, and a place you book never costs more than the button said."] = "\"¿A dónde?\" muestra ahora cuántos magos reparten, y un lugar reservado nunca cuesta más de lo que decía el botón."
 L["Your VIG mark needs a new code, made for this character. Ask for it where you got the first one."] = "Tu distintivo VIG necesita un código nuevo, hecho para este personaje. Pídelo donde conseguiste el primero."
 L["%s is not marked as your own window, so it can't change your settings. If it is yours, switch on My own window on the Crew page."] = "%s no está marcado como tu propia ventana, así que no puede cambiar tus ajustes. Si es tuya, activa \"Mi propia ventana\" en la página Equipo."
+L["Answer the open group invite first. Then %s can invite you."] = "Responde primero a la invitación de grupo abierta. Después %s podrá invitarte."
 L["%s pressed Open, so you are open too."] = "%s presionó Abrir, así que tú también estás abierto."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.

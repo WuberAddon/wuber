@@ -879,7 +879,7 @@ end
 
 -- The game's "No player named" line after a test whisper: offline answers are proven.
 local function onSystem(text)
-	local key = W.Key(W.NotFoundName(text))
+	local key = W.NotFoundKey(text)
 	local t = key and ask.tests[key]
 	if t and now() - t.at <= NETK.NOT_FOUND_WINDOW then
 		ask.tests[key] = nil
@@ -1063,9 +1063,10 @@ local function hideInvitePopup()
 	if type(StaticPopup_Hide) == "function" then pcall(StaticPopup_Hide, "PARTY_INVITE") end
 end
 
--- Accepts the party invite (only from a button click). Returns whether AcceptGroup ran.
+-- Accepts the ride's party invite (only from a button click). Returns whether AcceptGroup ran.
 function W.AcceptInvite()
 	if type(AcceptGroup) ~= "function" then return false end
+	if W.InviteBox and W.InviteBox() == "other" then return false end -- (2.9.6: another player's box came up under the click)
 	local ok = pcall(AcceptGroup)
 	if ok then -- a refused accept leaves the game's box up: it is the rider's only way left
 		hideInvitePopup()

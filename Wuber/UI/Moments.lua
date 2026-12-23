@@ -56,6 +56,13 @@ local function onRide()
 	-- the flight cost is quoted while the rider is still where they booked from
 	if rideActive(rv) and rv.rank <= RIDE_RANK.ingroup then UI.FlightQuote(rv) end
 	if rv.state == "done" then UI.CountFlightSaved(rv) end
+	-- (2.9.6) somebody else's group invite keeps the driver's out: said once for each of them
+	local other = rideActive(rv) and RideMod.otherInvite(rv)
+	if other and rv.raw.otherTold ~= other then
+		rv.raw.otherTold = other
+		local head, line = RideMod.otherInviteWords(rv, other)
+		UI.Toast(head .. ". " .. line, "warn")
+	end
 	local seen = ui.toasted[rv.id]
 	local mark = rv.state .. (rv.portalUp and "+portal" or "")
 	if seen == mark then return end
@@ -69,7 +76,7 @@ local function onRide()
 	elseif rv.state == "invited" then
 		if rv.raw and W.Plain(rv.raw.autoAccepted) == true then
 			UI.Toast(W.Lf("Joining %s's group", who), "info")
-		else
+		elseif not RideMod.otherInvite(rv, true) then
 			UI.Toast(W.Lf("%s invited you. Accept the invite.", who), "info")
 		end
 	elseif rv.state == "arrived" then

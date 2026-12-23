@@ -138,6 +138,14 @@ local K = {
 	LOOK_WAIT = 6,      -- s after her Q on a looked-at name before the next one
 	LOOK_MAX = 20,      -- s for one name at most (a join that does not take, a leave waiting out a fight)
 	LOOK_REST = 600,    -- s before she looks ahead again while she still lists nobody
+	-- (2.9.6) The look round: a rider who lists somebody, but fewer than K.FEW drivers first-hand, looks at K.STEP_MAX other
+	-- names in the same way. On a quiet realm nobody is there; where whoever owns the first name keeps the other drivers off
+	-- it, they are.
+	FEW = 5,
+	FEW_WAIT = 15,      -- s in her name first (among several drivers she has heard K.FEW of them by then)
+	ROUND_REST = 180,   -- s from one round to the next, which goes on with the next names ...
+	ROUND_ASKED = 3600, -- ... as a name she asked on is passed over this long: nine questions an hour at most
+	ROUND_PLACES = 18,  -- places of the walk it goes through, every second one
 	-- (Fable's sweep, M11) a rider's saved name (the last name she heard a driver on) ages: older than this it names no
 	-- place; and when it gives her no driver's D for SAVED_QUIET s since she was in it (no voice), it is set aside
 	SAVED_LIFE = 86400,
@@ -248,6 +256,7 @@ local S = {
 	aside = {},        -- [driver key] = true: her voice is set aside by the silent-name rule until she speaks again
 	lockSeen = {},     -- [lower name] = now(): a lock told on that name already counted for a rider's wait
 	asideName = nil,   -- the silent name whose voices were set aside
+	askedOn = {},      -- [lower name] = now(): her last cold Q on that name (the look round passes it over, K.ROUND_ASKED)
 	leftAt = {},       -- [lower name] = now(): when we left it (a channel row's life after that, Net.ChannelScale)
 	lastJoin = -1e9,
 	lastLive = nil,    -- the name she spoke on at the last look (a change is a move)
@@ -1313,6 +1322,18 @@ local function listsAnyone(key)
 	return d ~= nil and next(d) ~= nil
 end
 
+-- (2.9.6) Whether she lists somebody, but fewer than K.FEW drivers she heard herself (a told row proves nobody).
+local function listsFew()
+	local n = 0
+	for _, d in pairs(type(W.drivers) == "table" and W.drivers or {}) do
+		if type(d) == "table" and not d.told then
+			n = n + 1
+			if n >= K.FEW then return false end
+		end
+	end
+	return listsAnyone()
+end
+
 -- A name her cold ask found empty is set aside (stepAside); her next name is joined at once, not after the 10 s join wait.
 local function coldStep(l, why)
 	if not stepAside(l, why) then return false end
@@ -1351,13 +1372,43 @@ local function lookStart(c)
 	Mod.tick()
 end
 
+-- (2.9.6) The look round (K.FEW), from the first name on. An open driver holds two names in a row (her own and the next), so
+-- every second name is enough. Never on a ride, nor with room for one Wuber name only.
+local ROUND = { 1 }
+for i = 2, K.ROUND_PLACES, 2 do ROUND[#ROUND + 1] = i end
+local function lookRound()
+	local t, here = now(), lower(W.CHANNEL)
+	if S.look or (S.roundAt and t - S.roundAt < K.ROUND_REST) or Mod.tester() or Mod.role() ~= "rider" then return end
+	if not here or not (W.OnNetwork and W.OnNetwork()) or silenced() or S.leaving[here] or not planned(here) then return end
+	if not S.inSince[here] or t - S.inSince[here] < K.FEW_WAIT or not listsFew() then return end
+	if W.RideActive and W.RideActive() or Mod.riderFree() < 2 then return end
+	local C, names = chan(), {}
+	for _, i in ipairs(ROUND) do
+		local n = C.Name and C.Name(i)
+		local l = n and n:lower()
+		if l and l ~= here and (not C.usable or C.usable(n)) and not setAside(i) and t - (S.askedOn[l] or -1e9) >= K.ROUND_ASKED then
+			names[#names + 1] = n
+			if #names >= K.STEP_MAX then break end
+		end
+	end
+	S.roundAt = t
+	if #names == 0 then return end
+	local c = S.cold
+	if not c or c.name ~= here then c = { id = coldId(), tries = 0, sentAt = t, name = here, senders = {} } end
+	S.cold = c
+	S.look = { cold = c, names = names, i = 1, at = t, few = true }
+	S.stats.looks = S.stats.looks + 1
+	say("look_round", here)
+	Mod.tick()
+end
+
 -- One second of a look ahead (Mod.quick): her one cold Q on the name she holds for it, then the next name. It ends when she
 -- lists a driver (the driver's D names her place: the plan takes her there) or has looked at every name.
 function Mod.lookTick()
 	local L = S.look
 	if not L then return end
 	local t = now()
-	if S.cold ~= L.cold or listsAnyone() or Mod.role() ~= "rider" or not recent(S.uiAt, t) or silenced()
+	if S.cold ~= L.cold or listsAnyone() and not (L.few and listsFew()) or Mod.role() ~= "rider" or not recent(S.uiAt, t) or silenced()
 		or Mod.riderFree() < 2 then
 		S.look = nil
 		return Mod.tick()
@@ -1372,7 +1423,7 @@ function Mod.lookTick()
 			args[8] = L.cold.id
 			if W.SendChannelOn(name, "Q", unpack(args, 1, math.max(8, #args))) then
 				-- (her open request's newest try: a tagged table is taken for K.COLD_KEEP s from now)
-				L.asked, L.cold.sentAt = t, t
+				L.asked, L.cold.sentAt, S.askedOn[l] = t, t, t
 				S.stats.lookAsks = S.stats.lookAsks + 1
 				say("look_ask", l)
 				-- (and the drivers she knows, by whisper, as a cold ask's first try on a name does: a 2.6.4 driver answers
@@ -1454,7 +1505,7 @@ function Mod.coldAsk()
 	c = c or { id = id, tries = 0, senders = {} }
 	c.tries, c.sentAt, c.name = c.tries + 1, t, lower(W.CHANNEL)
 	c.firstAt = c.firstAt or t
-	S.cold = c
+	S.cold, S.askedOn[c.name] = c, t
 	S.stats.coldAsks = S.stats.coldAsks + 1
 	say("cold_ask", c.tries .. " " .. tostring(c.name))
 	if c.tries == 1 then W.Safe("cold whispers", function() Mod.coldWhispers() end) end
@@ -1877,7 +1928,7 @@ end
 -- Tests: forget the session.
 function Mod.reset()
 	S.driveAt, S.uiAt, S.drove, S.pending, S.leaving, S.retry, S.named = nil, nil, false, {}, {}, {}, {}
-	S.look, S.lookedAt = nil, nil
+	S.look, S.lookedAt, S.roundAt, S.askedOn = nil, nil, nil, {}
 	S.eatsAt = nil
 	S.bridges, S.leftAt, S.x = {}, {}, nil
 	S.msgAt, S.inSince, S.aside, S.lockSeen, S.asideName = {}, {}, {}, {}, nil
@@ -1925,6 +1976,7 @@ function Mod.quick()
 	end
 	local c = S.cold
 	if not listsAnyone() and not (c and c.tries >= K.COLD_TRIES and now() - c.sentAt < K.COLD_COOL) then Mod.coldAsk() end
+	W.Safe("look round", lookRound)
 	-- (the rider's bridge: WuberNet joined at once when it is wanted, and her one Q there as soon as she is in)
 	if not driving() then
 		local want = Mod.riderBridgeOn() or Mod.oneSlotSwap()

@@ -713,7 +713,7 @@ end)
 -- her row goes, and nothing holds the next order back. (The line itself is hidden by Net.Base's W.SystemFilter: we
 -- whispered her a moment ago.)
 local function bounced(text)
-	local key = type(W.NotFoundName) == "function" and W.Key(W.NotFoundName(text)) or nil
+	local key = type(W.NotFoundKey) == "function" and W.NotFoundKey(text) or nil
 	if not key then return end
 	local ended = false
 	for _, o in pairs(orders) do

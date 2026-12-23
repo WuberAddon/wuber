@@ -106,7 +106,7 @@ local function goodName(name)
 	local first, last = name:match("^(%S+) (%S+)$")
 	if not first then return nil end
 	local part = "^[%a\128-\255][%a\128-\255'%-]*$"
-	if not (first:match(part) and last:match(part)) then return nil end
+	if not (first:match(part) and last:match(part)) or W.OddSpelling(name) then return nil end
 	return name
 end
 
