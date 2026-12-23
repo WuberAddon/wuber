@@ -10,7 +10,7 @@
 --   W.SetDriving, W.ChannelTestD (Net.Channels' test of a name: her unchanged D there),
 --   W.RealmClaimTag, W.HeardRealmClaim, W.RealmClaims, W.ResetRealmClaims (2.9.0: realm type learned from other players, D field 32, Q field 9),
 --   W.InMyGuild, W.GuildRideWith (2.8.2: "Guild rides on the house", D field 31), NETK.{RIDER_KEEP,PUSH_MAX,REPLY_QUIET,REPLY_CAP,STAGGER_MAX,BOOKED_FOR,DRIVER_TTL_WHISPER,PRICE_GRACE_WHISPER}
--- Internals: askerBooked, beaconFor, chanFlag, dangerLevel, heardBeacon, heardPing, heardWhisperPing, impl, tickBeacon,
+-- Internals: otherType, askerBooked, beaconFor, chanFlag, dangerLevel, heardBeacon, heardPing, heardWhisperPing, impl, tickBeacon,
 --   tickPass (the passphrase flag to whisper riders riding with us), whisperBeacon; hook slots noteOnline (set by Net.Favourites), noteDirectory (Net.Discovery),
 --   noteWire (our D field 23, the driver's note) and noteHeard (field 23 of a heard D), both set by Net.DriverList; noteFull (set here: the note was left out, D too long),
 --   noteInvite (nothing sets it since round 12, when community invites were forbidden; still
@@ -21,7 +21,8 @@
 -- Uses: Net.Base, Net.Community, Net.Transport
 -- Later: Net.Counts (W.CountBelieved: D field 22), FX.Emblem (W.EmblemHeard: beacon D field 20, W.EmblemFlag: our D field 20 and Q field 2), Net.Channels (dirty, room,
 --   dirtySent: a dropped D goes once when one would pass)
--- Events: listens On PLAYER_GUILD_UPDATE, On GUILD_ROSTER_UPDATE (W.GuildRideWith's kept answers); fires ADVERT,
+-- Events: listens On PLAYER_GUILD_UPDATE, On GUILD_ROSTER_UPDATE (W.GuildRideWith's kept answers), Listen SETTINGS
+--   ("ruleset": the realm type was picked); fires ADVERT,
 --   DRIVERS, ENGINE, SETTINGS; sets Net.Base.onJoined
 -- Standalone: no
 -- Test: tests/net/beacons_test.lua
@@ -201,6 +202,27 @@ local function unlist(key)
 	end
 end
 
+-- A driver whose own word names another realm type than mine (known, never a guess): no driver for us.
+local function otherType(key, theirs)
+	fb.rejected[key] = now()
+	W.hiddenDrivers[key] = nil
+	local saved = W.db and W.db.seenDrivers and W.db.seenDrivers[key]
+	if saved then saved.ruleset, saved.heardOn = theirs, nil end -- (heard before: W.SeenHere now leaves it out)
+	unlist(key)
+end
+-- (2.9.6) The player picked the realm type: the drivers listed until now who said another one go at once, not at their next word.
+W.Listen("SETTINGS", function(what)
+	local ours = what == "ruleset" and W.RulesetKnown()
+	if not ours then return end
+	local go = {}
+	for _, rows in ipairs({ W.drivers, W.hiddenDrivers }) do
+		for key, d in pairs(rows) do
+			if d.saidType and d.saidType ~= ours then go[key] = d.saidType end
+		end
+	end
+	for key, theirs in pairs(go) do otherType(key, theirs) end
+end)
+
 -- (2.9.6) WUBER HOUR marks last as long as the hour: while a row wears one, a look every 10 s; past the hour they all go
 -- (a driver who says so themselves is sooner).
 local hourWatched = false
@@ -238,14 +260,7 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	local wireRuleset = raw29 and (CODE_TO_RULESET[raw29] or W.RulesetOf(raw29)) or nil
 	local theirs = wireRuleset or W.RulesetOf(W.CleanRealm(f[15]))
 	local ours = theirs and W.RulesetKnown() -- (2.9.6: never a guess: a driver is left out only on what I know)
-	if ours and ours ~= "" and theirs ~= ours then
-		fb.rejected[key] = now()
-		W.hiddenDrivers[key] = nil
-		local saved = W.db and W.db.seenDrivers and W.db.seenDrivers[key]
-		if saved then saved.ruleset, saved.heardOn = theirs, nil end -- (heard before: W.SeenHere now leaves it out)
-		unlist(key)
-		return
-	end
+	if ours and ours ~= "" and theirs ~= ours then otherType(key, theirs) return end
 	local old = W.drivers[key] or W.hiddenDrivers[key]
 	if W.RINGS_ON and old and old.told then old = W.Mod("Net.RingRider").firstHand(old) end -- rings
 	local was = old and { state = old.state, dest = old.dest, listed = W.drivers[key] ~= nil }
@@ -359,6 +374,7 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	-- (2.9.6: it counts in that hour by the realm's clock and at its price; the marks go when the hour is over)
 	d.wuberHour = f[33] == "1" and d.price <= W.WUBER_HOUR_PRICE and W.WuberHourHeard() or nil
 	if d.wuberHour then watchHour() end
+	d.saidType = theirs -- (their own word alone)
 	d.ruleset = theirs or W.RulesetKnown() -- (2.8.2: a guess is never saved beside a driver: the Helper sends these on)
 	if d.ver then
 		fb.direct[key] = { name = name, at = d.heard, ruleset = d.ruleset }
