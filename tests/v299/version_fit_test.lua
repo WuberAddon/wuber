@@ -25,7 +25,7 @@ end
 local number = 4600000 -- the order number of the next D: each has its own, above the last
 -- One D of that name. o: ver (2.9.5), held (field 34, "1"), order (false: none), hour, avg, chat, price, more (fields after the 34th).
 -- Without held it ends before field 34, as an older release writes it. none: no version, a place on the channels (o.place, "1") and
--- no order number unless one is given.
+-- no order number unless one is given; each a text of its own (they moved a step) unless o.same.
 local function hear(w, r, name, o)
 	o = o or {}
 	if not w:player(name) then V.online(w, name) end
@@ -41,6 +41,7 @@ local function hear(w, r, name, o)
 	if o.held == false then f[34] = nil end
 	if none then
 		f[11], f[26], f[27] = o.ver or "", o.order and tostring(o.order) or "", o.place or "1"
+		f[3] = tostring(o.same and 500 or 100 + number % 800)
 		for i = 34, 28, -1 do f[i] = nil end
 	end
 	for _, v in ipairs(o.more or {}) do f[#f + 1] = v end
@@ -215,7 +216,8 @@ end)
 test("299 fit guard: a version that can't be read, is unknown, new, or a test build's: never left out", function()
 	local w, r = rider()
 	for _, ver in ipairs({ "2.9.6", "2.9.7", "2.9.8", "2.9.9", "2.9.10", "2.9.15", "2.10.0", "3.0.0", "2.9.5-dev", "2.9.1-dev", "2.9.5-rc1", "2.9.5b", "v2.9.5",
-		"2.9.", "2.9", "2", "2.9.5.1", "2.9.55", "2.8.9", "2.7.7", "1.0.0", "2.6.4", "2.5.3", "29.5", "2,9,5", "5 2.9", "2.9.4 2.9.5", ".", "%d", "?" }) do
+		"2.9.", "2.9", "2", "2.9.5.1", "2.9.55", "2.8.9", "2.7.7", "1.0.0", "2.6.4", "2.5.3", "29.5", "2,9,5", "5 2.9", "2.9.4 2.9.5", " 2.9.5", "2.9.5 ", "9.5", "2.9.1 2",
+		"5 2.7.0", ".", "%d", "?" }) do
 		eq(many(w, r, ANA, 3, 40, { ver = ver }), true, "version \"" .. ver .. "\"")
 	end
 	T.clean(w)
@@ -286,6 +288,22 @@ test("299 fit guard: names none: one that fits in between, or that leaves a doub
 		hear(w, r, ANA, { none = true })
 		eq(listed(r, ANA), true)
 		hear(w, r, ANA, { ver = "2.9.7" })
+	end
+	T.clean(w)
+end)
+
+test("299 fit guard: names none and has no number: the same text is a repeat for a minute, on the channel and by whisper", function()
+	local w, r = rider()
+	for _, chat in ipairs({ "CHANNEL", "WHISPER" }) do
+		hear(w, r, ANA, { ver = "2.9.7" })
+		for _ = 1, 6 do
+			hear(w, r, ANA, { none = true, same = true, chat = chat })
+			w:advance(9)
+			eq(listed(r, ANA), true)
+		end
+		w:advance(6)
+		hear(w, r, ANA, { none = true, same = true, chat = chat })
+		eq(listed(r, ANA), false, "after a minute the driver sent it anew: they stand still")
 	end
 	T.clean(w)
 end)
@@ -430,6 +448,38 @@ both("299 fit guard: without a word for 12 minutes nothing is held against a dri
 	eq(r.W.HeardDriver(key), nil, "the row is gone")
 	eq(r.W.IsHidden(key), false, "after 12")
 	eq(next(r.W.db.hidden or {}), nil)
+	T.clean(w)
+end)
+
+-- the list is exact: every release from 2.6.5 to 2.9.5, and nothing else that can be found inside its text
+test("299 fit guard: judged are the seventeen releases that number their D and have no field 34, each by its whole name", function()
+	local w, r = rider()
+	local Vig = r.W.Mod("Net.Vig")
+	local n, f = 0, {}
+	for i = 1, 34 do f[i] = "" end
+	f[7], f[26], f[34] = "open", "71", "1"
+	for a = 0, 3 do for b = 0, 12 do for c = 0, 12 do
+		local ver = a .. "." .. b .. "." .. c
+		Vig.reset()
+		f[11] = ver
+		Vig.fit(r.W.Key(ANA), ANA, f, false) -- (as Net.Inbox calls it; so many at once from one sender would not all be read)
+		local judged = next(Vig.unfit()) ~= nil
+		local known = ({ ["2.6"] = c == 5, ["2.7"] = c <= 6, ["2.8"] = c <= 2, ["2.9"] = c <= 5 })[a .. "." .. b] or false
+		eq(judged, known, ver)
+		n = n + (judged and 1 or 0)
+	end end end
+	eq(n, 17)
+	T.clean(w)
+end)
+
+test("299 fit guard: a reset of the module forgets who was left out", function()
+	local w, r = rider()
+	out(w, r, ANA)
+	r.W.Mod("Net.Vig").reset()
+	eq(next(r.W.Mod("Net.Vig").unfit()), nil)
+	eq(r.W.IsHidden(r.W.Key(ANA)), false)
+	hear(w, r, ANA)
+	eq(listed(r, ANA), true, "the next one is the first again")
 	T.clean(w)
 end)
 

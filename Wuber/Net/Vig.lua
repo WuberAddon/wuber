@@ -4,7 +4,7 @@
 --   also (2.9.9) a driver whose own D does not fit the version it names, or names none.
 -- API: W.VigHeard, W.VigProven, W.VigOther, W.VigHides, W.VigShow,
 --   NETK.{VIG_SINCE,VIG_ASKS,VIG_ASK_GAP,VIG_ANSWER,VIG_GRACE,VIG_CHECK_GAP,VIG_TEXTS,VIG_CHECKS,VIG_CHANNEL,VIG_REPLY,
---   VIG_PER_MIN,VIG_MARKS,FIT_GAP,FIT_KEEP}
+--   VIG_PER_MIN,VIG_MARKS,FIT_GAP,FIT_SAME,FIT_KEEP}
 -- Internals: fit (every D, before it is read: Net.Inbox), unfit (tests), heard (a VG), asked (a whispered Q), tick (from Net.Inbox, every second), stamp, marks, reset (tests)
 -- Uses: Net.Base, Net.Transport, Net.Beacons, Net.Discovery
 -- Later: Core.Proof (W.ProofCheck, PUBLIC, Sha256), Drive.Cast (DR.RitualBusy), Net.Raincheck (ForDriver)
@@ -45,6 +45,7 @@ NETK.VIG_REPLY = 60       -- ... goes to the same player at most once in this ma
 NETK.VIG_PER_MIN = 12     -- ... and to all players together at most this often in a minute
 NETK.VIG_MARKS = 500      -- players whose claim is kept (the oldest goes first)
 NETK.FIT_GAP = 20         -- (2.9.9) seconds between the first D that does not fit its version and one that counts as the second
+NETK.FIT_SAME = 60        -- ... and, for one without an order number, as long as the same text may be the first one repeated
 NETK.FIT_KEEP = 700       -- ... and how long the last of them counts (a row lives 660 s at most: it is gone before)
 
 local FORMAT, PIECE = "2", 60
@@ -197,14 +198,15 @@ end
 --   state (field 7) is empty too. A version that is strange, cut or unknown is not "none": listed.
 -- Both halves are read from one and the same message, never from the row, which may hold older words.
 -- Left out is a driver whose newest D does not fit when an earlier one did not either: another message by its order number
--- (one without a number: by the time alone), NETK.FIT_GAP s or more before, and none that fits in between. Any D that fits, or
--- that leaves a doubt, ends it at once, and so does an error here. Only the driver's own D counts, under a name that can be
--- nobody else's; not the community's channel, which crosses worlds. My own ride and a raincheck they gave me stay as they are.
--- Nothing is saved, sent or said.
+-- (one without a number: by its text, and the same text again after NETK.FIT_SAME s), NETK.FIT_GAP s or more before, and none
+-- that fits in between. Any D that fits, or that leaves a doubt, ends it at once, and so does an error here. Only the driver's
+-- own D counts, under a name that can be nobody else's; not the community's channel, which crosses worlds. My own ride and a
+-- raincheck they gave me stay as they are. Nothing is saved, sent or said.
 
--- the releases it is certain for: each numbers its D (field 26), none has a field 34
-local NO_PROOF = " 2.6.5 2.7.0 2.7.1 2.7.2 2.7.3 2.7.4 2.7.5 2.7.6 2.8.0 2.8.1 2.8.2 2.9.0 2.9.1 2.9.2 2.9.3 2.9.4 2.9.5 "
-local unfit = {} -- key -> { n (order number, 0: none), first, at (when the first and the last one came), out }: only who sent such a D
+-- the releases it is certain for, by their exact text: each numbers its D (field 26), none has a field 34
+local NO_PROOF = {}
+for ver in ("2.6.5 2.7.0 2.7.1 2.7.2 2.7.3 2.7.4 2.7.5 2.7.6 2.8.0 2.8.1 2.8.2 2.9.0 2.9.1 2.9.2 2.9.3 2.9.4 2.9.5"):gmatch("%S+") do NO_PROOF[ver] = true end
+local unfit = {} -- key -> { n (order number), text (instead of one), first, at (when the first and the last one came), out }: only who sent such a D
 
 local function number(v) return v ~= nil and v:find("^%d+$") ~= nil and (W.Int(v) or 0) > 0 end
 
@@ -212,7 +214,7 @@ local function misfits(f)
 	if #f > 34 then return false end -- (more than any release sends: newer than this copy)
 	local ver = f[11]
 	if ver == "" then return (f[7] or "") ~= "" and (number(f[26]) or number(f[27])) end
-	return f[34] == "1" and ver:find("^%d+%.%d+%.%d+$") ~= nil and NO_PROOF:find(" " .. ver .. " ", 1, true) ~= nil and number(f[26])
+	return f[34] == "1" and NO_PROOF[ver] == true and number(f[26])
 end
 
 function Mod.fit(key, addr, f, viaComm)
@@ -221,10 +223,13 @@ function Mod.fit(key, addr, f, viaComm)
 	if not misfits(f) then return end
 	if viaComm or not addr:find("^[A-Za-z]+ [A-Za-z]+$") then unfit[key] = o return end -- (perhaps somebody else of that name: no word either way)
 	local n, t = number(f[26]) and W.Int(f[26]) or 0, now()
+	local text = n == 0 and table.concat(f, "~") or nil
 	if not o then
-		o = { n = n, first = t }
-	elseif (n > o.n or n == 0) and t - o.first >= NETK.FIT_GAP then
-		o.out, BeaconsMod.anyMarked = true, true
+		o = { n = n, text = text, first = t }
+	else
+		local another = n > o.n
+		if text then another = text ~= o.text or t - o.first >= NETK.FIT_SAME end
+		if another and t - o.first >= NETK.FIT_GAP then o.out, BeaconsMod.anyMarked = true, true end
 	end
 	o.at = t
 	unfit[key] = o
