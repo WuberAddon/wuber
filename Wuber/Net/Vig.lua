@@ -1,15 +1,16 @@
 -- Module: Net.Vig
 -- Purpose: other players' VIG marks (2.9.6): a claim ("1" in a D's field 25 or a Q's field 3) counts only with the proof
---   for that name; carries the proofs (kind VG), asks for a missing one, and says which driver is left out of my lists.
+--   for that name; carries the proofs (kind VG), asks for a missing one, and says which driver is left out of my lists;
+--   also (2.9.9) a driver whose own D does not fit the version it names, or names none, and one on a fixed list.
 -- API: W.VigHeard, W.VigProven, W.VigOther, W.VigHides, W.VigShow,
 --   NETK.{VIG_SINCE,VIG_ASKS,VIG_ASK_GAP,VIG_ANSWER,VIG_GRACE,VIG_CHECK_GAP,VIG_TEXTS,VIG_CHECKS,VIG_CHANNEL,VIG_REPLY,
---   VIG_PER_MIN,VIG_MARKS}
--- Internals: heard (a VG), asked (a whispered Q), tick (from Net.Inbox, every second), stamp, marks, reset (tests)
+--   VIG_PER_MIN,VIG_MARKS,FIT_GAP,FIT_SAME,FIT_KEEP}
+-- Internals: fit (every D that takes a row: Net.Beacons heardBeacon), unfit, NOT_OFFERED (tests), heard (a VG), asked (a whispered Q), tick (from Net.Inbox, every second), stamp, marks, reset (tests)
 -- Uses: Net.Base, Net.Transport, Net.Beacons, Net.Discovery
--- Later: Core.Proof (W.ProofCheck, PUBLIC, Sha256), Drive.Cast (DR.RitualBusy)
+-- Later: Core.Proof (W.ProofCheck, PUBLIC, Sha256), Drive.Cast (DR.RitualBusy), Net.Raincheck (ForDriver)
 -- Events: listens (none); fires (none); sets Net.Beacons.sentD, Net.Beacons.anyMarked
 -- Standalone: no
--- Test: tests/net/vig_test.lua
+-- Test: tests/net/vig_test.lua, tests/v299/version_fit_test.lua, tests/v299/not_listed_test.lua
 -- From: new (2.9.6)
 --
 -- VG: format "2", a stamp, the proof in pieces of 60 letters. A proof is public once it is sent: it counts only for the player
@@ -43,6 +44,9 @@ NETK.VIG_CHANNEL = 300    -- my proof follows a D on the channel at most once in
 NETK.VIG_REPLY = 60       -- ... goes to the same player at most once in this many
 NETK.VIG_PER_MIN = 12     -- ... and to all players together at most this often in a minute
 NETK.VIG_MARKS = 500      -- players whose claim is kept (the oldest goes first)
+NETK.FIT_GAP = 20         -- (2.9.9) seconds between the first D that does not fit its version and one that counts as the second
+NETK.FIT_SAME = 60        -- ... and, for one without an order number, as long as the same text may be the first one repeated
+NETK.FIT_KEEP = 700       -- ... and how long the last of them counts (a row lives 660 s at most: it is gone before)
 
 local FORMAT, PIECE = "2", 60
 
@@ -182,12 +186,117 @@ function W.VigOther(key, addr)
 	return d ~= nil and same(d.addr, m.by) and now() - (d.heard or 0) <= NETK.DRIVER_TTL and not (type(r) == "table" and r.driverKey == key)
 end
 
+---------------------------------------------------------------------------
+-- (2.9.9) A D that does not fit the version it names
+---------------------------------------------------------------------------
+-- Two pairs are judged, because neither can come from any release:
+--   field 34 "1" (I hold the proof) beside a version from before 2.9.6. The D of those releases ends at field 33 or earlier,
+--   and what fills field 34 (W.VigProof) is in the same file as W.VERSION, so an update caught half way cannot mix the two.
+--   (Field 33 is not judged: for some days copies existed that sent it and still said 2.9.0.)
+--   field 11 (the version) empty beside a field 26 or 27 (its number, its place on the channels; both new in 2.6.5). Every
+--   release names itself in every D, a fixed text. Only W.Encode could take it out, by cutting every text to nothing: then the
+--   state (field 7) is empty too. A version that is strange, cut or unknown is not "none": listed.
+-- Both halves are read from one and the same message, never from the row, which may hold older words.
+-- Left out is a driver whose newest D does not fit when an earlier one did not either: another message by its order number
+-- (one without a number: by its text, and the same text again after NETK.FIT_SAME s), NETK.FIT_GAP s or more before, and none
+-- that fits in between. Any D that fits, or that leaves a doubt, ends it at once, and so does an error here. Only the driver's
+-- own D counts, under a name that can be nobody else's; not the community's channel, which crosses worlds, and not a D that
+-- takes no row (the other faction, another server type, a fare below the lowest: somebody else of that name). My own ride and
+-- a raincheck they gave me stay as they are. Nothing is saved, sent or said.
+
+-- the releases it is certain for, by their exact text: each numbers its D (field 26), none has a field 34
+local NO_PROOF = {}
+for ver in ("2.6.5 2.7.0 2.7.1 2.7.2 2.7.3 2.7.4 2.7.5 2.7.6 2.8.0 2.8.1 2.8.2 2.9.0 2.9.1 2.9.2 2.9.3 2.9.4 2.9.5"):gmatch("%S+") do NO_PROOF[ver] = true end
+local unfit = {} -- key -> { n (order number), text (instead of one), first, at (when the first and the last one came), out }: only who sent such a D
+
+local function number(v) return v ~= nil and v:find("^%d+$") ~= nil and (W.Int(v) or 0) > 0 end
+
+local function misfits(f)
+	if #f > 34 then return false end -- (more than any release sends: newer than this copy)
+	local ver = f[11]
+	if ver == "" then return (f[7] or "") ~= "" and (number(f[26]) or number(f[27])) end
+	return f[34] == "1" and NO_PROOF[ver] == true and number(f[26])
+end
+
+-- The fixed list: characters left out in the same way, from their first own D on. An entry is
+--   ["<the first 32 hex digits of the SHA-256 of 'offer~<side>~<world>~<key>'>"] = "<where they play>"
+-- side is the D's own (field 10, "A" or "H"); key is W.Key(name); world is written as in Net.Counts, the ruleset ("EU-PvE") or
+-- a server's number, one entry for each: the number of the server the D names, else my own ruleset, else my own server's number.
+-- Where they play is what is known of it, as field 32 writes it: "B6939", realm type and server, or the type alone, "B".
+-- A name is there once on a server, but servers of one realm type share the channels, and the game names no server with a
+-- sender. So whatever the D says of where it is from has to fit: a server (field 32) the very same one, a realm type (field 29)
+-- the same, and a realm's name (field 15) fits none. Then it is another player of that name, and listed. Where a server is known
+-- the D has to name it: many copies name none (all from before 2.9.0, later ones while their realm type isn't known). Where
+-- only the type is known, a D that says nothing counts as theirs: another player of the same name and side who says nothing is
+-- left out with them.
+Mod.NOT_OFFERED = {
+	["84c0a208753efb8999c94faa7c264b39"] = "B6938",
+	["0fdeb791e3e9419bf9df3f8b8d7aa5a4"] = "B6938",
+	["c8f27eacb54b0a9f17cbb6b9b599e03d"] = "B6938",
+	["55dc21784cbe8493bae7f544dcb29e0e"] = "B",
+	["b0154f2dd3eddcd03945a46d09ef1097"] = "B",
+	["b7c62b7d28056cc4bc797dde3c2d8731"] = "B",
+}
+local hashes, nHashes = {}, 0 -- [form] = its hash (worked out once a session)
+
+local function onList(key, f)
+	local list = Mod.NOT_OFFERED
+	if next(list) == nil then return false end
+	local server, kind = f[32] or "", f[29] or ""
+	if (f[15] or "") ~= "" then return false end
+	local world = server:match("^%u(%d+)$")
+	if server == "" then world = W.RulesetSure() or W.ServerId() end
+	if not world then return false end
+	local form = "offer~" .. (f[10] or "") .. "~" .. world .. "~" .. key
+	if not hashes[form] then
+		if nHashes >= NETK.VIG_MARKS then hashes, nHashes = {}, 0 end
+		hashes[form] = part().Sha256(form):sub(1, 16):gsub(".", function(c) return ("%02x"):format(c:byte()) end)
+		nHashes = nHashes + 1
+	end
+	local where = list[hashes[form]]
+	if type(where) ~= "string" or not where:find("^%u%d*$") then return false end
+	if #where > 1 and server ~= where then return false end -- (it names no server: perhaps another player of the name)
+	return (server == "" or server == where) and (kind == "" or kind == where:sub(1, 1))
+end
+
+function Mod.fit(key, addr, f, viaComm)
+	local o = unfit[key]
+	unfit[key] = nil -- (whatever happens below: listed)
+	local fine, fixed = pcall(onList, key, f)
+	fixed = fine and fixed
+	if not fixed and not misfits(f) then return end
+	if viaComm or not addr:find("^[A-Za-z]+ [A-Za-z]+$") then unfit[key] = o return end -- (perhaps somebody else of that name: no word either way)
+	local n, t = number(f[26]) and W.Int(f[26]) or 0, now()
+	local text = n == 0 and table.concat(f, "~") or nil
+	if fixed then
+		o, BeaconsMod.anyMarked = { n = n, text = text, first = t, out = true }, true
+	elseif not o then
+		o = { n = n, text = text, first = t }
+	else
+		local another = n > o.n
+		if text then another = text ~= o.text or t - o.first >= NETK.FIT_SAME end
+		if another and t - o.first >= NETK.FIT_GAP then o.out, BeaconsMod.anyMarked = true, true end
+	end
+	o.at = t
+	unfit[key] = o
+end
+
+local function leftOut(key)
+	local o = unfit[key]
+	if not (o and o.out) or now() - o.at > NETK.FIT_KEEP then return false end
+	local R = W.Raincheck
+	if type(R) ~= "table" or type(R.ForDriver) ~= "function" then return true end
+	local fine, theirs = pcall(R.ForDriver, key)
+	return fine and theirs == nil
+end
+
 -- Whether this driver is left out of what offers drivers to a rider. Asked by W.IsHidden, which every list asks.
 function W.VigHides(key)
-	local m = marks[W.Key(key)]
-	if not (m and m.hide) then return false end
+	key = W.Key(key)
+	local m = marks[key]
+	if not (m and m.hide) and not leftOut(key) then return false end
 	local r = W.ride
-	return not (type(r) == "table" and W.Key(r.driverKey) == W.Key(key)) -- (my ride goes on as it is until it is cleared)
+	return not (type(r) == "table" and W.Key(r.driverKey) == key) -- (my ride goes on as it is until it is cleared)
 end
 
 ---------------------------------------------------------------------------
@@ -370,6 +479,9 @@ function Mod.tick()
 	loginAt = loginAt or t
 	news(t)
 	give(t)
+	for key, o in pairs(unfit) do
+		if o.out then settle({ row = key }) end -- (my ride with them ended, or a raincheck was used)
+	end
 	if next(marks) == nil then return end
 	local here = W.RulesetKnown()
 	if world and here ~= world then -- (another one was picked: what was judged in the old one says nothing here)
@@ -389,7 +501,9 @@ end
 
 Mod.stamp = stamp
 function Mod.marks() return marks end
+function Mod.unfit() return unfit end
 function Mod.reset()
 	marks, order, first, count, todo, spent, sane, wanted, world = {}, {}, 1, 0, {}, {}, nil, nil, nil
 	owe, gave, sentAt, chanAt, chanDue = {}, {}, {}, nil, nil
+	unfit, hashes, nHashes = {}, {}, 0
 end

@@ -4,7 +4,7 @@
 --   DR.OfferedPrice, DR.PriceFor, DR.OfferBelowPrice, DR.LowestPrice, DR.SetLowestPrice, DR.OfferDeal, DR.OfferVerdict, DR.SellerLine
 -- Internals: IsWhisperIf
 -- Uses: Drive.Places
--- Later: Drive.Queue, Drive.Log (DR.Remove, DR.Changed, DR.CountWrong at run time), UI.Bug (UI.Bug.MakeNameScrubber, UI.Bug.ScrubNames at run time)
+-- Later: Drive.Queue, Drive.Log (DR.AskedFor, DR.Remove, DR.Changed, DR.CountWrong at run time), UI.Bug (UI.Bug.MakeNameScrubber, UI.Bug.ScrubNames at run time)
 -- Events: (none)
 -- Standalone: no
 -- Test: tests/v24/careful_test.lua
@@ -371,7 +371,9 @@ local function putCapped(map, key, at, max)
 	map[key] = at
 end
 
-local function oopsReason(text, sender)
+-- clear (2.9.9): the careful rule reads the line as a clear request. When it asks for a place we serve ("summon org", what Wuber
+-- itself tells people to whisper; "wtb summon to org"), its words are right whoever says them: the Oops was about that player.
+local function oopsReason(text, sender, clear)
 	local o = oopsDB(false)
 	if not o then return nil end
 	local key = type(sender) == "string" and sender ~= "" and W.Key(sender) or nil
@@ -381,7 +383,8 @@ local function oopsReason(text, sender)
 		return "you marked this player's invite as wrong"
 	end
 	local norm = DR.Norm and DR.Norm(text) or nil
-	if type(norm) == "string" and norm:match("%S") and type(o.lines) == "table" and o.lines[norm] then
+	if type(norm) == "string" and norm:match("%S") and type(o.lines) == "table" and o.lines[norm]
+		and not (clear and DR.AskedFor and DR.AskedFor(text) == "match") then
 		return "you marked these words as a wrong invite"
 	end
 	return nil
@@ -681,7 +684,7 @@ function DR.Careful(text, channel, sender)
 		local okW, reason = checkWhisper(text, norm, allWords, true)
 		if okW then
 			if not (DR.WuberLine and DR.WuberLine(text)) then
-				local oopsWhy = oopsReason(text, sender)
+				local oopsWhy = oopsReason(text, sender, true)
 				if oopsWhy then return "lead", oopsWhy end
 			end
 			return "invite", reason
@@ -705,7 +708,7 @@ function DR.Careful(text, channel, sender)
 		if fp then return "lead", fp, want end
 		local okW, reason = checkWhisper(text, norm, allWords)
 		if okW then
-			local oopsWhy = oopsReason(text, sender)
+			local oopsWhy = oopsReason(text, sender, true)
 			if oopsWhy then return "lead", oopsWhy, want end
 			return "invite", reason, want
 		end

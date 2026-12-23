@@ -274,6 +274,16 @@ end
 -- Who is here
 ---------------------------------------------------------------------------
 
+-- (2.9.9) A crew window older than 2.9.9 (2.9.9 itself is without the new places) would take the name of a new place for
+-- another station than its own: while one is here, a HI names the place as that copy reads it (W.PlaceWire), and a mate's word for where I stand is my place.
+local PLACES_VER = "2.9.9"
+local function olderCopyHere()
+	for _, peer in pairs(DR.peers) do
+		if not W.VerAtLeast(peer.version, PLACES_VER) then return true end
+	end
+	return false
+end
+
 function DR.Hello(needSync)
 	DR.lastHi = GetTime()
 	local lock = DR.IsWarlock and DR.IsWarlock()
@@ -284,6 +294,7 @@ function DR.Hello(needSync)
 	-- 2.1: where I stand (stations) and "R" (the runner) / "r" (a summoner) while raid summons run
 	local place, map
 	if DR.PlaceOf then place, map = DR.PlaceOf("player") end
+	if place and olderCopyHere() then place = W.PlaceWire(place, true) end
 	local mode = ""
 	-- (review 2.2 #9: paused raid summons don't advertise themselves)
 	if DR.RaidOn and DR.RaidOn() and not (DR.IsPaused and DR.IsPaused()) then mode = DR.char().captain == "" and "R" or "r" end
@@ -533,9 +544,17 @@ end
 local raidRunner = nil
 local askPlain -- (2.9.5, below the offers) one offer to an "Add anyway" member whose Wuber speaks up after all
 
+-- (2.9.9) The version a hello names: digits and dots, and a test build's word ("2.9.6", "2.9.6-dev"). Anything else is no version.
+local function helloVersion(v)
+	local rest = type(v) == "string" and #v <= 16 and v:match("^%d+%.[%d%.]*(.*)$")
+	return rest and (rest == "" or rest:find("^%-%a[%w%.]*$")) and v or nil
+end
+
 local function heardHello(key, name, p)
+	p[3] = helloVersion(p[3])
 	local was = DR.apps[key]
 	local map = W.Int(p[11])
+	if p[10] and p[10] ~= "" and (olderCopyHere() or not W.VerAtLeast(p[3], PLACES_VER)) then p[10] = W.PlaceFromWire(p[10], (W.DestHere())) end
 	DR.apps[key] = { name = name, version = p[3] or "?", role = p[8], class = p[9], at = GetTime(),
 		place = (p[10] and p[10] ~= "") and W.Clean(p[10], 32) or nil, map = (map and map > 0) and map or nil,
 		mode = (p[12] == "R" or p[12] == "r") and p[12] or nil, shards = W.Int(p[4]) }
@@ -577,7 +596,11 @@ local function heardHello(key, name, p)
 		DR.customers[key] = nil
 		W.Fire("DRIVE_REMOVED", c, "crew")
 	end
-	if (not known or wantsSync) and GetTime() - (DR.lastHi or -100) >= 2 then DR.Hello() end
+	if (not known or wantsSync) and GetTime() - (DR.lastHi or -100) >= 2 then
+		DR.Hello()
+	elseif not known and olderCopyHere() and W.PlaceWire((W.DestHere()), true) ~= (W.DestHere()) then
+		W.After(2, DR.Hello) -- (2.9.9: my HI crossed an older window's and named the new place)
+	end
 	-- (a test install's "-dev" after the number is the same version)
 	local theirs = p[3] and (tostring(p[3]):gsub("%-%a[%w%.]*$", ""))
 	local mine = tostring(W.VERSION or ""):gsub("%-%a[%w%.]*$", "")
@@ -1075,7 +1098,8 @@ local function heardWhisper(kind, key, sender, p)
 		if shownAt and now - shownAt < OFFER_SHOWN then return end
 		if DR.CaptainKey() == key and not DR.IsCaptain() then return end -- already in that crew
 		DR.offerShownAt[key] = now
-		local service = W.Clean(p[3] or "", 32)
+		-- (2.9.9) the card shows Wuber's own words only: "raid" picks the raid card, any other text is not shown
+		local service = p[3] == "raid" and "raid" or ""
 		DR.pendingOffers[key] = { name = sender, service = service, at = now }
 		W.Fire("DRIVE_OFFER", sender, service)
 		return
@@ -1083,6 +1107,7 @@ local function heardWhisper(kind, key, sender, p)
 	if kind == "TY" or kind == "TN" then
 		local o = DR.offers[key]
 		if not o or now - o.at > OFFER_TTL or not DR.IsCaptain() then return end
+		if o.state == "yes" or o.state == "no" then return end -- (2.9.9) one offer, one answer: the same one again changes nothing
 		if kind == "TN" then
 			o.state = "no"
 		else

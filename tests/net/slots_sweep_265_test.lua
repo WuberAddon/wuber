@@ -206,16 +206,20 @@ test("slots sweep 265: at 200 drivers only a few answer a cold rider, known to e
 	local f = {}
 	f[7] = "open"
 	local function ask(rider, id, share)
-		local n = 0
+		local n, drivers = 0, d.W.drivers
 		for i = 1, #keys do
 			S.reset()
-			d.W.myKey = keys[i]
+			d.W.myKey, d.W.drivers = keys[i], {}
 			for j = 1, #keys do
-				if i ~= j and (i * 7919 + j * 104729) % 100 < share then S.heard("D", keys[j], f, d.W.CHANNEL) end
+				if i ~= j and (i * 7919 + j * 104729) % 100 < share then
+					S.heard("D", keys[j], f, d.W.CHANNEL)
+					d.W.drivers[keys[j]] = { key = keys[j], name = keys[j], state = "open", dest = "Ratchet", price = 5000 } -- (2.9.9: listed too)
+				end
 			end
 			S.coldHeard(rider, d.W.Key(rider), { "", "", "", "", "", "", "2.6.5", id }, d.W.CHANNEL)
 			n = n + (S.status().stats.coldAnswers or 0)
 		end
+		d.W.drivers = drivers
 		return n
 	end
 	for k, rider in ipairs({ "Nora Frost", "Mira Dunmore", "Tess Corrin" }) do

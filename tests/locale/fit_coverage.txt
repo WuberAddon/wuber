@@ -764,6 +764,7 @@ drawn	Ride ended
 drawn	Ride home gives the drivers' list more room with a smaller map you can hide or show.
 drawn	Riders can see you
 drawn	Riders can't see you
+drawn	Riders find a driver faster, and Wuber copes better when its channel is crowded.
 drawn	Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail.
 drawn	Riders find you on the map and in chat. Wuber invites them, whispers and reads the trade: you press one big button.
 drawn	Riders from your own guild pay nothing. Everyone else pays your normal price.
@@ -791,6 +792,7 @@ drawn	Say thanks to drivers without Wuber
 drawn	Scroll for more
 drawn	Scroll for your trips
 drawn	Search by name
+drawn	Search for a place to see only the drivers who go there. Missing WoW Forever places are in the list now, Dalaran among them.
 drawn	Search places (Undercity, Ratchet...)
 drawn	Search settings
 drawn	Search the Group Finder
@@ -1035,6 +1037,7 @@ drawn	What's new in Wuber 2.9.5
 drawn	What's new in Wuber 2.9.6
 drawn	What's new in Wuber 2.9.7
 drawn	What's new in Wuber 2.9.8
+drawn	What's new in Wuber 2.9.9
 drawn	When riders wait
 drawn	When the summon window shows, accept it.
 drawn	Where I stand

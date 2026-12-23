@@ -566,6 +566,10 @@ local MAIN_CHANNEL = W.CHANNEL
 -- loaded (W.MissingParts asks for a restart); then an empty table, so nothing asks the registry for a module that is not there.
 local NO_CHAN = {}
 local function chanMod() return W.modules["Net.Channels"] and W.Mod("Net.Channels") or NO_CHAN end
+local function stopOf(name) -- (2.9.9: Net.ChannelSpread when name is one of its stops, else nil)
+	local sp = W.modules["Net.ChannelSpread"] and W.Mod("Net.ChannelSpread") or nil
+	return sp and sp.isName(name) and sp or nil
+end
 
 local function isOurChannel(s)
 	s = str(s)
@@ -574,7 +578,7 @@ local function isOurChannel(s)
 	if s == W.CHANNEL:lower() then return true end
 	if s == MAIN_CHANNEL:lower() then return true end -- (the old name, while the walk uses another)
 	local chan = chanMod()
-	return chan.isName ~= nil and chan.isName(s) == true
+	return chan.isName ~= nil and chan.isName(s) == true or stopOf(s) ~= nil
 end
 
 -- Chat filter (self, event, text, author, language, channelString, target, flags, zoneID,
@@ -1210,7 +1214,7 @@ function Mod.leaveOurs(name)
 	local low = s:lower()
 	local chan = chanMod()
 	local ours = low:find("^wuber") ~= nil
-		and (low == MAIN_CHANNEL:lower() or (chan.isName ~= nil and chan.isName(low) == true))
+		and (low == MAIN_CHANNEL:lower() or (chan.isName ~= nil and chan.isName(low) == true) or stopOf(low) ~= nil)
 	if not ours then
 		W.net.leaveRefused = (W.net.leaveRefused or 0) + 1
 		return false
@@ -1339,7 +1343,7 @@ end
 -- Never moves ours past a channel of the player's that sits after the last of the game's.
 -- Without the swap nothing is done: leaving and joining again would take the same lowest free
 -- number.
-local slotSwaps, moving = 0, false
+local slotSwaps, stopSwaps, moving = 0, 0, false -- (stopSwaps: 2.9.9, those of the stops, so they never use up the first name's)
 
 -- The number of a joined channel by name, else nil.
 local function indexOfName(name)
@@ -1369,13 +1373,18 @@ local function keepAfterGame()
 	if moving then return end
 	local CI = C_ChatInfo
 	local swap = type(CI) == "table" and CI.SwapChatChannelsByChannelIndex
-	if type(swap) ~= "function" or slotSwaps >= SLOT_SWAPS then return end
+	if type(swap) ~= "function" then return end
 	if type(W.InCombat) == "function" and W.InCombat() then return end -- (the next update or the 10 s check)
-	if not W.ChannelIndex() then return end
+	local mine = ourJoined()
+	if not W.ChannelIndex() then -- (2.9.9: in stops alone, while the first name does not work: those make way too)
+		local stop = false
+		for _, name in ipairs(mine) do stop = stop or stopOf(name) ~= nil end
+		if not stop then return end
+	end
 	moving = true
 	-- (every name of ours, not only W.CHANNEL: a NEXT left below the city's channels pushes them down a number)
-	for _, name in ipairs(ourJoined()) do
-		local ours = indexOfName(name)
+	for _, name in ipairs(mine) do
+		local ours, stop = indexOfName(name), stopOf(name) ~= nil
 		for _ = 1, 10 do
 			if not ours then break end
 			local lastGame, nextUp
@@ -1385,8 +1394,8 @@ local function keepAfterGame()
 					if not nextUp or c.index < nextUp then nextUp = c.index end
 				end
 			end
-			if not lastGame or slotSwaps >= SLOT_SWAPS then break end
-			slotSwaps = slotSwaps + 1
+			if not lastGame or (stop and stopSwaps or slotSwaps) >= SLOT_SWAPS then break end
+			if stop then stopSwaps = stopSwaps + 1 else slotSwaps = slotSwaps + 1 end
 			pcall(swap, ours, nextUp)
 			local moved = indexOfName(name)
 			if moved ~= nextUp then break end -- not done yet: look again at the game's next update
@@ -1548,6 +1557,8 @@ end
 -- also answers while its own list still shows the channel: a driver on 11 Dec 2026, 109 in a row).
 -- name: the channel it went on (Net.Channels' tests send on a name beside W.CHANNEL); test: one of those tests.
 function Mod.channelSent(accepted, name, test)
+	local stop = test and stopOf(name)
+	if stop then return stop.sent(name, accepted) end
 	if accepted and W.Mod("Net.ChannelSlots").sent then W.Mod("Net.ChannelSlots").sent(name) end -- (2.6.5: the echo time)
 	if accepted then
 		lost, bar.n = 0, 0
@@ -1568,6 +1579,8 @@ end
 function Mod.joinRefused(name, kind) -- (Net.Inbox; kind: the notice, NOT_ALLOWED_IN_CHANNEL or BANNED)
 	local why = (str(kind) == "BANNED") and "banned" or "refused" -- (the walk: a ban is dead at once)
 	local n = str(name)
+	local stop = n and stopOf(n)
+	if stop then return stop.refused(n) end
 	if n and n ~= "" and n:lower():gsub("^%d+%.%s*", "") ~= W.CHANNEL:lower() then
 		-- (with the walk, a refusal of any of our names is a dead sign of that name)
 		local chan = chanMod()

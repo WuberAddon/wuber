@@ -179,6 +179,7 @@ test("mutation b3 bell: new crew hello exceeding max team resets team without du
 	local wub = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar" })
 	T.settle(w)
 	wub.W.db.drive.bell.team = { "ana smith", "bea jones", "cal brown", "dan miller", "eve long", "fay moss" }
+	wub.W.db.drive.bell.mine = { ["ana smith"] = true } -- (2.9.9: the window the player calls theirs)
 	ana.env.C_ChatInfo.SendAddonMessage("WUBERT", "BH~1~Fast Rides~ana smith,gus reed,hal cole,ivy park~Ana~2.4.0", "WHISPER", wub.player.name)
 	w:advance(1)
 	local team = wub.W.db.drive.bell.team

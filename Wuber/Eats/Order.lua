@@ -12,7 +12,7 @@
 --   Eats.CantReachChoices, Eats.IsResting, Eats.SetBuyerResting, Eats.BuyerInGroup, Eats.SCROLL_ITEM_ID, Eats.HasScrollReady,
 --   Eats.HasScrollAfterLanding, Eats.ScrollState, Eats.SetMageScroll, Eats.BUYER_WORDS, Eats.ORDER_WORDS
 -- Internals: WORDS, BUYER_KEYS, LIVE, orders, sent, silent, silentN, lastCancelAt, answered, newId, clock, copy, live,
---   isLive, prune, finish, toast, myZone, myResting, restBool, onTaxi, scrollCooldownLeft, scrollValOf, zoneName, polite, answerUnknown, noteHeard, needStacks, bagCount, otherReserved, haveStock,
+--   isLive, prune, finish, toast, asks, askOf, tookBack, myZone, myResting, restBool, onTaxi, scrollCooldownLeft, scrollValOf, zoneName, polite, answerUnknown, noteHeard, needStacks, bagCount, otherReserved, haveStock,
 --   heardO, heardA, heardD, heardX, heardOther, timeoutAnswer, timeoutOrder, eatsOff, offerRowsText
 -- Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Net, Eats.Mage
 -- Later: UI.Eats.Shop (the buyer's list, sheet and status; the Mage's offers), Eats.Handover (MarkDelivered),
@@ -41,6 +41,11 @@
 -- Eats.TUNE.trackRepeat s at least) with "No player named"; the order ends there ("gone"), her row goes, and the buyer
 -- can order from another Mage at once. A Mage who lets Eats.TUNE.missedOff orders in a row run out (EATS.ANSWER_WAIT, no
 -- answer) has Delivering switched off, with a chat line and a toast saying so.
+-- (2.9.9) An order the buyer takes back sooner than Eats.TUNE.missedAfter s was not missed, whatever word it is taken back with.
+-- Nor is one that runs out while she is in a fight.
+-- The Mage's own Wuber keeps the buyer's limit as well (ORDERS_PER_10MIN, over Eats.TUNE.asksIn s of her clock: a whisper may
+-- wait a little on its way): the order over it is answered "busy", and she hears nothing of it. The last of her
+-- WAITING_PER_MAGE places is for a buyer who did not take an order back here, or let one run out, in that time.
 local _, W = ...
 local Eats = W.Mod("Eats.Core")
 local Mod = W.Module("Eats.Order", { "Eats.Core", "Eats.Switch", "Eats.Items", "Eats.Net", "Eats.Mage" })
@@ -52,6 +57,8 @@ Eats.TUNE.stackSize = 20   -- conjured food and water stack to 20 (design sectio
 Eats.TUNE.answeredMax = 20 -- unknown order ids answered with a cancel, at most this many remembered
 Eats.TUNE.forget = 600     -- an ended order is forgotten this many seconds after it ended
 Eats.TUNE.missedOff = 2    -- (2.8.2) orders in a row a Mage lets run out before Delivering goes off
+Eats.TUNE.missedAfter = EATS.ANSWER_WAIT - 10 -- (2.9.9) an offer that stood this long and got no answer is one she missed
+Eats.TUNE.asksIn = 570     -- (2.9.9) s: the 10 minutes of ORDERS_PER_10MIN on the Mage's clock, less what a whisper may be late
 Eats.SCROLL_ITEM_ID = 213548 -- Scroll of Liminal Passage
 Eats.TUNE.scrollLandingWindow = 120 -- max seconds remaining on scroll cooldown while flying to count as ready after landing
 
@@ -101,6 +108,7 @@ local silent, silentN = {}, 0 -- Mage keys that never answered this session, and
 local lastCancelAt = nil    -- GetTime() of the buyer's own last cancel
 local answered, answeredN = {}, 0 -- unknown ids already answered with a cancel
 local missed = 0            -- (2.8.2) the Mage's offers in a row that ran out with no answer
+local asks = {}             -- (2.9.9) the Mage: buyer key -> { times of the offers put in front of her; back = when the last was taken back }
 
 local function clock() return W.Num(GetTime and GetTime()) or 0 end
 local function isLive(o) return o ~= nil and LIVE[o.state] == true end
@@ -112,6 +120,20 @@ local function noteHeard(sender)
 	end
 end
 
+-- (2.9.9) the Mage: what this buyer asked of her lately (the old times go), nil: nothing
+local function askOf(key)
+	local a, t = asks[key], clock()
+	if not a then return nil end
+	while a[1] and t - a[1] >= Eats.TUNE.asksIn do table.remove(a, 1) end
+	if a.back and t - a.back >= Eats.TUNE.asksIn then a.back = nil end
+	if not a[1] and not a.back then asks[key] = nil return nil end
+	return a
+end
+local function tookBack(key)
+	asks[key] = askOf(key) or {}
+	asks[key].back = clock()
+end
+
 -- ended orders are forgotten after Eats.TUNE.forget seconds (memory only; the buyer's latest one stays for the status)
 local function prune()
 	local t, latest = W.Num(GetTime and GetTime()) or 0, nil
@@ -119,6 +141,7 @@ local function prune()
 	for id, o in pairs(orders) do
 		if not LIVE[o.state] and o ~= latest and t - (o.endedAt or o.at) > Eats.TUNE.forget then orders[id] = nil end
 	end
+	for key in pairs(asks) do askOf(key) end
 end
 
 -- six random letters and digits (the wire's order id)
@@ -422,8 +445,10 @@ end
 -- (2.8.2) the Mage let an offer run out (her own timer, or the buyer's "timed out" first): after Eats.TUNE.missedOff
 -- in a row Delivering goes off, and she is told why (a chat line and a toast)
 local function mageMissed()
+	if not Eats.Delivering() then return end -- (2.9.9) she had stopped: nothing is carried over to the next time
+	if W.InCombat() then return end -- (2.9.9) in a fight she can neither accept nor decline: not one she missed
 	missed = missed + 1
-	if missed < Eats.TUNE.missedOff or not Eats.Delivering() then return end
+	if missed < Eats.TUNE.missedOff then return end
 	local n = missed
 	missed = 0
 	Eats.SetDelivering(false)
@@ -445,6 +470,7 @@ local function timeoutAnswer(id)
 		toast(Eats.StatusText(o), "warn")
 	else
 		finish(o, "noanswer") -- (the buyer's own timer says so on the buyer's side)
+		tookBack(o.buyer)
 		mageMissed()
 	end
 end
@@ -457,10 +483,11 @@ local function timeoutOrder(id)
 	finish(o, "timeout")
 end
 
--- Eats.PlaceOrder(mageKey, rows) -> id, or nil and why: "off", "combat", "mage" (not a courier heard now), "rows"
+-- Eats.PlaceOrder(mageKey, rows[, limit]) -> id, or nil and why: "off", "combat", "mage" (not a courier heard now), "rows"
 -- (none, a bad row, over EATS.MAX_STACKS), "live" (one live order already), "wait" (and the seconds left after a
--- cancel), "limit" (EATS.ORDERS_PER_10MIN), "zone" (the game does not say the zone), "send"
-function Eats.PlaceOrder(mageKey, rows)
+-- cancel), "limit" (EATS.ORDERS_PER_10MIN), "zone" (the game does not say the zone), "fee" (and her
+-- fee of now: it is over limit, the copper the buyer has read; no limit: whatever it is), "send"
+function Eats.PlaceOrder(mageKey, rows, limit)
 	if not Eats.IsOn() then return nil, "off" end
 	if W.InCombat() then return nil, "combat" end
 	local c = courier(mageKey)
@@ -483,6 +510,7 @@ function Eats.PlaceOrder(mageKey, rows)
 	if #sent >= EATS.ORDERS_PER_10MIN then return nil, "limit" end
 	local map = myZone()
 	if not map then return nil, "zone" end
+	if limit and (tonumber(c.fee) or 0) > limit then return nil, "fee", tonumber(c.fee) end
 	prune()
 	local id = newId()
 	local level = Eats.MyLevel()
@@ -615,8 +643,12 @@ local function heardO(msg, sender)
 			if o.state == "waiting" then waiting = waiting + 1 end
 		end
 	end
-	if waiting >= EATS.WAITING_PER_MAGE then Eats.Send(sender.name, "d", { id = msg.id, why = "f" }) return end
+	local asked = askOf(sender.key)
+	if asked and #asked >= EATS.ORDERS_PER_10MIN then Eats.Send(sender.name, "d", { id = msg.id, why = "b" }) return end
+	if waiting >= EATS.WAITING_PER_MAGE - (asked and asked.back and 1 or 0) then Eats.Send(sender.name, "d", { id = msg.id, why = "f" }) return end
 	if not haveStock(msg.rows) then Eats.Send(sender.name, "d", { id = msg.id, why = "s" }) return end
+	asks[sender.key] = asked or {}
+	table.insert(asks[sender.key], clock())
 	orders[msg.id] = { id = msg.id, role = "mage", buyer = sender.key, mage = W.Key(W.Me()), buyerName = sender.name,
 		mageName = W.Me(), rows = msg.rows, fee = Eats.BeaconFee and Eats.BeaconFee() or Eats.Fee(), map = msg.map, level = msg.level,
 		buyerResting = restBool(msg.rest), state = "waiting", at = clock() }
@@ -669,8 +701,10 @@ local function heardX(msg, sender)
 	if o.role == "buyer" and o.mage == sender.key then
 		finish(o, BY_MAGE[msg.why] or "mcancel")
 	elseif o.role == "mage" and o.buyer == sender.key then
-		local ranOut = msg.why == "t" and o.state == "waiting"
-		finish(o, ranOut and "noanswer" or (msg.why == "t" and "timeout" or "bcancel"))
+		local waited = o.state == "waiting"
+		local ranOut = msg.why == "t" and waited and clock() - o.at >= Eats.TUNE.missedAfter
+		if waited then tookBack(o.buyer) end
+		finish(o, ranOut and "noanswer" or (msg.why == "t" and not waited and "timeout" or "bcancel"))
 		if ranOut then mageMissed() end
 	end
 end

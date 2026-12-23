@@ -107,7 +107,7 @@ end
 local function served(place)
 	if W.RINGS_ON then return W.Mod("Net.RingRider").served(place) end -- rings
 	for _, d in pairs(W.drivers) do
-		if d.state == "open" and d.dest and W.SamePlace(d.dest, place) then return d end
+		if d.state == "open" and d.dest and W.GoesTo(d.dest, place) then return d end
 	end
 	return nil
 end

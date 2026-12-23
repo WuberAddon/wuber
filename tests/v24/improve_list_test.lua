@@ -121,15 +121,20 @@ test("improve list: keeps unsure public lines only (never clear requests, non-re
 	w:advance(1)
 	eq(#DR.UnsureLog(), 4, "open shift + watchPublic on: unsure line recorded")
 
-	-- 7. Oops-demoted line (previously marked wrong invite by the driver) is NOT added to improve list
+	-- 7. Oops-demoted line (from a player the driver marked as a wrong invite) is NOT added to improve list
 	local oopsRow = { key = "old wrong", name = "Old Wrong", state = "queued", auto = "public", autoMsg = "need summon to orgrimmar" }
-	eq(DR.Oops(oopsRow), true, "marked need summon to orgrimmar as wrong invite")
-	local vOops, whyOops = DR.Careful("need summon to orgrimmar", "public", "Fresh Stranger")
-	eq(vOops, "lead", "control: oops-learned line becomes lead")
-	eq(whyOops, "you marked these words as a wrong invite", "control: oops reason")
-	w:chatFrom("Fresh Stranger", "need summon to orgrimmar", "CHANNEL", "Trade")
+	eq(DR.Oops(oopsRow), true, "marked Old Wrong as wrong invite")
+	local vOops, whyOops = DR.Careful("need summon to orgrimmar", "public", "Old Wrong")
+	eq(vOops, "lead", "control: the marked player's line becomes lead")
+	eq(whyOops, "you marked this player's invite as wrong", "control: oops reason")
+	w:chatFrom("Old Wrong", "need summon to orgrimmar", "CHANNEL", "Trade")
 	w:advance(1)
 	eq(#DR.UnsureLog(), 4, "oops-demoted wrong invite words are not recorded as unsure requests")
+	-- (2.9.9) the same plain request from anybody else stays a clear one, and is not recorded either
+	eq((DR.Careful("need summon to orgrimmar", "public", "Fresh Stranger")), "invite", "a clear request from anybody else")
+	w:chatFrom("Fresh Stranger", "need summon to orgrimmar", "CHANNEL", "Trade")
+	w:advance(1)
+	eq(#DR.UnsureLog(), 4, "and not an unsure one")
 
 	-- 8. Settings LineTest dry-run (DR.WouldDo) changes no state and does not record
 	if type(DR.WouldDo) == "function" then

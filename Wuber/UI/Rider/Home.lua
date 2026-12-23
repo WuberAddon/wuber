@@ -315,7 +315,7 @@ function UI.BountyPlace(place, all)
 	if type(p) ~= "table" or p.kind == "zone" or not S(p.name) then return nil end
 	for _, d in ipairs(all or UI.Drivers()) do
 		if d.state == "open" then
-			local same = type(W.SamePlace) == "function" and call(W.SamePlace, d.dest, p.name)
+			local same = type(W.GoesTo) == "function" and call(W.GoesTo, d.dest, p.name)
 			if same == true or d.dest:lower() == p.name:lower() then return nil end
 		end
 	end
@@ -956,10 +956,14 @@ local function whereMaxCopper()
 end
 local function isOpenBookable(d) return type(d) == "table" and d.state == "open" and (not W.myKey or d.key ~= W.myKey) and not (type(W.IsHidden) == "function" and call(W.IsHidden, d.key)) end
 -- (2.9.6, 2.9.8) What a tile says after "from": the fare of the driver the button would ask first there (W.Booking.Plan), so
--- the words and the click agree; without a plan the fare to name among the open ones (W.LowerFare).
+-- the words and the click agree; without a plan the fare to name among the open ones (W.LowerFare). And the highest fare of
+-- the drivers it would ask: the price the button would say there.
 local function fromPrice(place, open, maxC)
 	local plan = type(W.Booking) == "table" and type(W.Booking.Plan) == "function" and call(W.Booking.Plan, place, maxC) or nil
-	return N((plan and plan.drivers and plan.drivers[1] or open).price) or 0
+	local first, high = plan and plan.drivers and plan.drivers[1] or open, 0
+	for _, e in ipairs(plan and plan.drivers or {}) do high = math.max(high, N(e.price) or 0) end
+	local low = N(first.price) or 0
+	return low, math.max(low, high)
 end
 
 local function pickWhereTiles(all)
@@ -989,8 +993,10 @@ local function pickWhereTiles(all)
 		for _, k in ipairs(seen) do if samePlace(k, place) then return end end
 		seen[#seen + 1] = place
 		local open = lowest[place]
-		if not open then for name, d in pairs(lowest) do if samePlace(name, place) then open = d break end end end
-		picks[#picks + 1] = { place = place, minPrice = open and fromPrice(place, open, maxC) or nil, title = title }
+		if not open then for name, d in pairs(lowest) do if call(W.GoesTo, name, place) == true then open = d break end end end
+		local low, high
+		if open then low, high = fromPrice(place, open, maxC) end
+		picks[#picks + 1] = { place = place, minPrice = low, high = high, title = title }
 	end
 	if type(CardsMod.forYouVisible) == "function" then
 		for _, it in ipairs(CardsMod.forYouVisible()) do addPlace(it.place) end
@@ -1016,6 +1022,7 @@ local function buildWhere(s, sheet)
 	local grid = CreateFrame("Frame", nil, w)
 	grid:SetSize(INNER, 120); grid:SetPoint("TOPLEFT", w.count, "BOTTOMLEFT", 0, -6)
 	w.grid, w.tiles = grid, {}
+	w.said = {} -- (2.9.9) [place] = KitMod.ReadPrice: the price there while its tile shows
 	local tileW = math.floor((INNER - 8) / 2)
 	for i = 1, 4 do
 		local t = CreateFrame("Button", nil, grid)
@@ -1027,7 +1034,12 @@ local function buildWhere(s, sheet)
 		T.Press(t, { fill = t.bg })
 		safeScript(t, "OnClick", function(self)
 			if self.somewhere then ui.homeList = true; if type(UI.RefreshNow) == "function" then UI.RefreshNow() else UI.Refresh(true) end; if s.search and s.search.edit then s.search.edit:SetFocus() end
-			elseif self.place then ui.wherePlace = self.place; UI.Refresh(true) end
+			elseif self.place then
+				ui.wherePlace = self.place
+				local said = not self.grey and w.said[self.place]
+				if ui.placePrice then ui.placePrice.Pick(said and said.Read(self.place) or nil) end -- (UI.Secure)
+				UI.Refresh(true)
+			end
 		end)
 		w.tiles[i] = t
 	end
@@ -1073,6 +1085,8 @@ local function updateWhere(s, all)
 		local t, pk = w.tiles[i], picks[i]
 		if pk then
 			t.place, t.grey, t.selected = pk.place, pk.minPrice == nil, samePlace(pk.place, selected)
+			w.said[pk.place] = w.said[pk.place] or KitMod.ReadPrice(samePlace)
+			w.said[pk.place].Say(pk.place, pk.high)
 			t.title:SetText(pk.title or W.PlaceLabel(pk.place)); t.title:SetTextColor(T.RGB(t.grey and "muted" or "white"))
 			t.sub:SetText(t.grey and W.L["no driver yet"] or W.Lf("from %s", money(pk.minPrice)))
 			t.sub:SetTextColor(T.RGB("muted")); t.edge:SetColor(t.selected and "accent" or "line"); t.bg:SetColor(t.selected and "hover" or "card"); setShown(t, true)
@@ -1351,6 +1365,7 @@ local function buildHome(body)
 	function s.enter()
 		ui.manual = "home"
 		ui.confirmKey = nil
+		if ui.placePrice then ui.placePrice.Pick() end -- (UI.Secure)
 		A.SlideUp(sheet, 40, 0.32)
 		A.FadeIn(s.map, 0.3)
 		s.staggerNext = true
@@ -1360,10 +1375,7 @@ local function buildHome(body)
 	function runUpdate()
 		Mod.SyncSheet(s)
 		local all = UI.Drivers()
-		local list = {}
-		for _, d in ipairs(all) do
-			if matches(d, ui.filter) then list[#list + 1] = d end
-		end
+		local list, byName = CardsMod.found(all, ui.filter)
 		if s.map:IsVisible() then updateMap(s.map, all) end
 		-- unfolded: the world view rings the place searched
 		if s.wide then
@@ -1398,7 +1410,7 @@ local function buildHome(body)
 		setShown(s.back, showBack)
 		s.hintOn = (not hasOM) and ui.openMapHintOn == true and not (W.db and W.db.openMapHint) -- (design 2) the last row of the list: UI.LayoutCards shows it
 		local f = ui.filter
-		s.header:SetText(f and f.place and W.Lf("Drivers to %s", W.PlaceLabel(f.place)) or (f and W.L["Matching drivers"] or W.L["Drivers online"]))
+		s.header:SetText(f and f.place and not byName and W.Lf("Drivers to %s", W.PlaceLabel(f.place)) or (f and W.L["Matching drivers"] or W.L["Drivers online"]))
 		-- the list bar: Open now leaves out the drivers who cannot take the rider now, the chosen order sorts the rest
 		local hiddenN = 0
 		if type(ListBarMod.Apply) == "function" then list, hiddenN = ListBarMod.Apply(list) end

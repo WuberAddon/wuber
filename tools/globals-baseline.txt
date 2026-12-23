@@ -88,6 +88,7 @@ read IsInGroup
 read IsInGuild
 read IsInInstance
 read IsInRaid
+read IsIndoors
 read IsMounted
 read IsShiftKeyDown
 read JoinChannelByName

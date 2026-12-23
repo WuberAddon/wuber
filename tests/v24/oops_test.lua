@@ -204,7 +204,7 @@ test("v24 oops: learning turns the same player and the same words into leads, le
 	w:advance(1)
 
 	-- Dan auto-invited, then oops'd and removed via big button
-	w:botWhisper(DAN, a, "summ to org pls")
+	w:botWhisper(DAN, a, "summ pls")
 	w:advance(3)
 	eq(invitesTo(w, DAN), 1, "Dan invited initially")
 	ok(DR.Oops(DR.customers[key(DAN)]), "Oops Dan")
@@ -218,11 +218,11 @@ test("v24 oops: learning turns the same player and the same words into leads, le
 	eq(v1, "lead", "learned player with different words -> lead")
 	eq(r1, "you marked this player's invite as wrong", "learned player reason")
 
-	local v2, r2 = DR.Careful("summ to org pls", "whisper", EVE)
+	local v2, r2 = DR.Careful("summ pls", "whisper", EVE)
 	eq(v2, "lead", "another player with learned words -> lead")
 	eq(r2, "you marked these words as a wrong invite", "learned words reason")
 
-	local v3, r3 = DR.Careful("summ to org pls", "whisper", nil)
+	local v3, r3 = DR.Careful("summ pls", "whisper", nil)
 	eq(v3, "lead", "nil sender with learned words -> lead")
 	eq(r3, "you marked these words as a wrong invite", "nil sender words reason")
 
@@ -233,14 +233,14 @@ test("v24 oops: learning turns the same player and the same words into leads, le
 	eq(vApp, "invite", "Wuber app request line is never affected")
 
 	-- end to end: Dan whispers again -> lead, not invited
-	w:botWhisper(DAN, a, "summ to org pls")
+	w:botWhisper(DAN, a, "summ pls")
 	w:advance(3)
 	local danLead = DR.customers[key(DAN)]
 	eq(danLead and danLead.state, "lead", "same player whispering again becomes a lead")
 	eq(invitesTo(w, DAN), 1, "same player is not auto-invited again")
 
 	-- another player whispers the very same words -> lead, not invited
-	w:botWhisper(EVE, a, "summ to org pls")
+	w:botWhisper(EVE, a, "summ pls")
 	w:advance(3)
 	local eveLead = DR.customers[key(EVE)]
 	eq(eveLead and eveLead.state, "lead", "another player with same words becomes a lead")

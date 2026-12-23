@@ -815,6 +815,7 @@ local function publicLine(text, sender, inMarket)
 		local what, offered, mine = DR.OfferDeal(text, want or portalPlace)
 		if what == "skip" then
 			DR.lastLowSkip = { name = sender, offered = offered, price = mine }
+			if (verdict == "invite" or portalPlace) and DR.NoteAsk then DR.NoteAsk(sender, text) end -- (2.9.9: whose turn it was)
 			return
 		elseif what == "deal" then
 			deal = offered
@@ -883,7 +884,9 @@ local function heardPublic(guid, text, sender, inMarket)
 	if not ok then error(err, 0) end
 end
 
-W.On("CHAT_MSG_CHANNEL", function(text, sender, _, channelName, _, _, _, _, baseName, _, _, guid)
+W.On("CHAT_MSG_CHANNEL", function(text, sender, _, channelName, _, _, _, index, baseName, _, _, guid)
+	-- (2.9.9) words typed on Wuber's own channel are hidden in every chat window (Net.Base): nobody asks for a summon there
+	if W.ChannelFilter and W.ChannelFilter(nil, nil, nil, nil, nil, channelName, nil, nil, nil, index, baseName) then return end
 	heardPublic(guid, text, sender, market(str(baseName) or str(channelName)))
 end)
 W.On("CHAT_MSG_SAY", function(text, sender, _, _, _, _, _, _, _, _, _, guid) heardPublic(guid, text, sender, false) end)
@@ -1838,6 +1841,11 @@ local function applyState(c, key, mine, a, b, c3, d, e, f, price, ride, from)
 	local gold = DR.GoldKey(from)
 	local crew = (f or ""):find("C", 1, true) ~= nil and key ~= myKey() and not DR.helpers[key or ""] and (gold or DR.CrewRideKey(key))
 	if mine or not key or not DR.units[key] or (DR.NeverRider(key) and not crew) then return end
+	-- (2.9.9) a crew window that only clicks the portal tells who is in the group and who was whispered. Which ride it is, who summoned
+	-- them, who holds the gold and how far the ride is count from DR.GoldKey: this window sees the summons (CAST, END), the landing
+	-- and the trades (PAID) itself, and keeps its rows over a /reload.
+	local clicks = not gold and not crew
+	if clicks then ride, c3, e = nil, nil, nil end
 	-- 2.3.0: another ride id for a listed rider (they booked again): the old row's ride is over
 	if c and ride and ride:match("^%a%a%a%a%a%a$") and (c.wuberRide or c.rideId) and (c.wuberRide or c.rideId) ~= ride then
 		DR.Remove(c, "rebook")
@@ -1845,20 +1853,19 @@ local function applyState(c, key, mine, a, b, c3, d, e, f, price, ride, from)
 	end
 	if not c then c = create(W.UnitName(DR.units[key]) or a, "joined", "group") end
 	if not c then return end
-	-- (another crew window's lower fare still counts for a rider this window knows only from the group)
-	local fare = W.Int(price)
-	if gold or fare and c.source == "group" and fare < (c.price or 0) then lockPrice(c, fare) end
+	if gold then lockPrice(c, price) end
 	-- 2.3.0: the ride id (field 9) and a fare a raincheck lowered (flag v: any amount)
 	if ride and not c.wuberRide and ride:match("^%a%a%a%a%a%a$") then c.rideId = ride end
 	if gold and price and (f or ""):find("v", 1, true) then c.price = math.max(0, math.min(99999999, price)) end
-	if not gold and not crew and DR.Due(c) > 0 then
-		local paid = math.max(c.paid or 0, W.Int(d) or 0)
-		local settled = (b == "paid" or b == "done") and paid < (c.price or 0) and not (paid > 0 and o().acceptUnder)
-		if settled then b = "arrived" end
-		if settled or (f or ""):find("[Gv]") and paid < (c.price or 0) then
-			c.crewSays = true
+	if clicks then
+		local settled = (b == "paid" or b == "done") and RANK[c.state] < RANK.paid and not ((c.paid or 0) > 0 and o().acceptUnder)
+		if DR.Due(c) > 0 and (settled or (f or ""):find("[Gv]")) then
+			c.crewSays = true -- (the driver decides)
 			DR.SteerRefused(from)
 		end
+		if (RANK[b or ""] or 0) > RANK.joined then b = nil end
+		d = nil
+		if f and (c.tries or 0) == 0 then f = f:gsub("s", "") end -- (summoned: by a CAST heard here)
 	end
 	if RANK[b or ""] and RANK[b] > RANK[c.state] then
 		DR.SetState(c, b)
@@ -2065,7 +2072,7 @@ function DR.Apply(kind, from, a, b, c3, d, e, f, g, h, i, j, k)
 				DR.SetState(c, "invited")
 			end
 			station(c)
-			lockPrice(c, fare)
+			if DR.GoldKey(from) then lockPrice(c, fare) end -- (2.9.9: as in their row, applyState)
 		end
 		return
 	end

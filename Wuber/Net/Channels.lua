@@ -15,7 +15,7 @@
 --   password, a ban, a kick, by the client's notice types in CHK.LOCK_NOTICES; the game's password dialog for a
 --   name of ours; being put out of a name twice in CHK.OUT_TWICE s), a refused join, a silent name (it lets her in and
 --   nothing comes back). The ladder: a name skipped again in the same session is skipped longer (CHK.SKIP: 30 min, 2 h,
---   8 h). More than CHK.SKIP_MAX names stepped over in one go (since her last own echo): no channel for CHK.SKIP[1] s.
+--   8 h; the walk's first name always 30 min). More than CHK.SKIP_MAX names stepped over in one go (since her last own echo): no channel for CHK.SKIP[1] s.
 --   Dead signs: a join that did not take with room in the list (counted) and no limit line in the last CHK.LIMIT_LINE s;
 --   a send the game refuses; no echo of her own message within CHK.ECHO_WAIT s of a send the game took; finding herself
 --   outside a name she did not leave. No sign counts within CHK.LOAD_QUIET s of a loading screen. Never read: the game's
@@ -319,14 +319,22 @@ local function usable(n, s, look)
 end
 Mod.usable = function(name) return type(name) == "string" and usable(name) end
 
+-- The ladder's wait for the level-th skip of a name. The first name of the walk never waits longer than the first step (2.9.9):
+-- everybody comes back to it once it works again, whoever met it locked how often (one look down, CHK.LOOK_DOWN, finds it).
+local function ladder(n, level)
+	if n == (Mod.Name(1) or ""):lower() then level = 1 end
+	return CHK.SKIP[math.min(level, #CHK.SKIP)]
+end
+
 -- Skips a name by the ladder (kind: "lock", "refused", "silent"): CHK.SKIP[1] s the first time this session, then
 -- the next step each time. Returns whether it was newly skipped.
 local function skipName(n, kind)
 	if skipped(n) then return false end
 	local level = (skipLevel[n] or 0) + 1
 	skipLevel[n] = level
-	skip[n] = { untilT = now() + CHK.SKIP[math.min(level, #CHK.SKIP)], kind = kind }
+	skip[n] = { untilT = now() + ladder(n, level), kind = kind }
 	stats.skips[kind] = (stats.skips[kind] or 0) + 1
+	if n ~= CHK.OLD:lower() then Mod.lastBad = now() end -- (2.9.9, Net.ChannelSpread: a name of the walk did not work for me)
 	if W.FindLog then W.FindLog.Channel("skipped", n .. " " .. kind) end
 	return true
 end
@@ -597,6 +605,9 @@ function Mod.nextAfter(name)
 	return (lowest(s))
 end
 
+-- Whether she is unsure of a name just now: a doubt of hers is open, or a control runs (Net.ChannelSpread).
+function Mod.doubting() return next(doubt) ~= nil or next(controlOn) ~= nil end
+
 -- Whether her own message came back on name since session time t.
 local function echoedSince(name, t)
 	local at = echoS[lower(name) or ""]
@@ -715,7 +726,7 @@ function Mod.echoed(name)
 	local s = state()
 	s.heard[n], s.echoed[n] = clock(), clock()
 	if n ~= OLD_L then s.live, s.liveAt = n, clock() end -- (the bridge's WuberNet is no place of her walk)
-	echoS[n] = now()
+	echoS[n], Mod.lastEcho = now(), now()
 	unheld[n] = nil
 	stepped = 0 -- (the cap counts the names stepped over since her last own echo)
 end
@@ -1298,6 +1309,7 @@ function Mod.lock(name, why)
 	local n = lower(name)
 	if not n or not Mod.isName(n) then return false end
 	lockAt[n] = now()
+	if n ~= OLD_L then Mod.lastBad = now() end
 	if not W.CHANNEL_CYCLE_ON or not Mod.tester() then return false end
 	if deadNow(state(), n) or skipped(n) then return false end
 	stepOver(n, "lock")
@@ -1423,16 +1435,19 @@ end
 function Mod.lockWait(name)
 	local n = lower(name) or "?"
 	riderLocks[n] = (riderLocks[n] or 0) + 1
-	return CHK.SKIP[math.min(riderLocks[n], #CHK.SKIP)]
+	return ladder(n, riderLocks[n])
 end
 
 -- (B8 v4 a) The game asks for the password of a name of ours (CHK.PASSWORD.event), or answered a join of one with a wrong
 -- password: a lock (for an open driver; a rider's is remembered for Mod.lockWait), and the game's password dialog for
 -- THAT name is closed at once and again at the next frame (never another channel's dialog, never the player's own /join
 -- of something else, never a Wuber-like name outside this faction's walk). Returns whether the name was ours.
+local SPREAD = "Net.ChannelSpread"
 function Mod.passwordAsked(name)
 	local n = lower(name)
-	if not W.CHANNEL_CYCLE_ON or not n or not (Mod.indexOf(n) or n == OLD_L) then return false end
+	local spread = W.modules[SPREAD] and W.Mod(SPREAD) or nil
+	local stop = spread ~= nil and spread.isName(n) -- (2.9.9: a stop of Net.ChannelSpread; its box is closed the same way)
+	if not W.CHANNEL_CYCLE_ON or not n or not (Mod.indexOf(n) or n == OLD_L or stop) then return false end
 	local function close()
 		if not CHK.PASSWORD.dialog or type(StaticPopup_Hide) ~= "function" then return end
 		-- (never in a fight: the dialog is closed once it is over)
@@ -1444,6 +1459,7 @@ function Mod.passwordAsked(name)
 	end
 	close()
 	W.After(0, close)
+	if stop then spread.locked(n) return true end
 	lockAt[n] = now()
 	Mod.lock(name, "password")
 	return true
@@ -1703,6 +1719,7 @@ function Mod.reset()
 	skip, skipLevel, noneUntil, stepped, unheld = {}, {}, -1e9, 0, {}
 	limitSeen, limitLineAt = nil, -1e9
 	quietLook = {}
+	Mod.lastBad, Mod.lastEcho = nil, nil
 	live, lookDueAt, look, wasOpen, wasOff, riderLocks, owned = nil, 1e18, nil, false, false, {}, {}
 end
 

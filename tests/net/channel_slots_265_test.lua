@@ -115,15 +115,21 @@ local function watchJoins(w)
 	return log
 end
 
+-- (2.9.9) stops: how many of them went on a stop (Net.ChannelSpread); these are counted apart
 local function channelSends(w, who, from)
-	local n, kinds = 0, {}
+	local n, kinds, stops = 0, {}, 0
 	for _, e in ipairs(w.addonLog) do
 		if e.chatType == "CHANNEL" and e.prefix == "WUBER" and e.from == who and e.at >= (from or 0) then
-			n = n + 1
-			kinds[(e.text or ""):match("^([^~]*)")] = true
+			if (e.channel or ""):lower():find("^wuberstop") then
+				stops = stops + 1
+				eq((e.text or ""):match("^([^~]*)"), "Q", "nothing but a question on a stop")
+			else
+				n = n + 1
+				kinds[(e.text or ""):match("^([^~]*)")] = true
+			end
 		end
 	end
-	return n, kinds
+	return n, kinds, stops
 end
 
 -- Drivers settled on name 1 (the faction's first name: WuberNet is no place of the walk any more).
@@ -262,13 +268,16 @@ test("channel slots 265: B3 a rider sends no channel message but her cold ask; a
 	T.goOffline(d)
 	w:advance(30)
 	for _, r in ipairs(riders) do
-		local n, kinds = channelSends(w, r.player.name)
+		local n, kinds, stops = channelSends(w, r.player.name)
+		-- (2.9.9: no ride in an hour with the window open: ten questions on stops in ten minutes)
+		ok(stops <= 60, r.player.name .. "'s hour on stops: " .. stops)
 		-- (2.9.6: and with fewer than five drivers heard her look rounds', nine an hour on names nobody else is on)
 		ok(n <= 2 + 9, r.player.name .. " sent at most her cold ask and her look rounds' on a channel (" .. n .. ")")
 		for k in pairs(kinds) do eq(k, "Q", r.player.name .. "'s channel kind") end
 	end
-	local n, kinds = channelSends(w, ANITA, t0)
+	local n, kinds, stops = channelSends(w, ANITA, t0)
 	ok(n <= 20, "the driver's hour: " .. n .. " channel messages")
+	ok(stops <= 27, "and on her three stops, as nobody rode with her: " .. stops)
 	for k in pairs(kinds) do ok(k == "D" or k == "X", "a driver's channel kind: " .. k) end
 	ok(kinds.X, "her X went on the channel")
 	for _, r in ipairs(riders) do ok(hears(r, d2), r.player.name .. " lists the open driver") end

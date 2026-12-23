@@ -74,7 +74,8 @@ test("openmap card: wings and another language's names, through the game's own i
 	c.env.GetRealZoneText = function(id) return id and (names[id] or "") or "Durotar" end
 	ok(section(card("Das Scharlachrote Kloster (Scarlet Monastery - Library)")), "a wing, German client")
 	ok(section(card("Lower Blackrock Spire")), "a wing named another way")
-	eq(section(card("Ruins of Lordaeron")), nil, "an empty name from the game matches nothing")
+	eq(section(card("Hyjal Summit")), nil, "an empty name from the game matches nothing")
+	ok(section(card("Ruins of Lordaeron")), "(2.9.9) a new dungeon is a place of its own")
 	T.clean(w)
 end)
 
