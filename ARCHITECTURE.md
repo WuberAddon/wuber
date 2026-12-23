@@ -77,16 +77,16 @@ not the folder.
 | `Wuber/FX/` | 4 | 6718 |
 | `Wuber/FX/Living/` | 2 | 5220 |
 | `Wuber/UI/` | 24 | 18672 |
-| `Wuber/UI/Rider/` | 17 | 15680 |
+| `Wuber/UI/Rider/` | 17 | 15686 |
 | `Wuber/UI/Settings/` | 5 | 6644 |
 | `Wuber/UI/Map/` | 4 | 2813 |
-| `Wuber/Drive/` | 31 | 27291 |
+| `Wuber/Drive/` | 31 | 27329 |
 | `Wuber/UI/Driver/` | 17 | 20921 |
 | `Wuber/Eats/` | 11 | 3799 |
 | `Wuber/UI/Eats/` | 6 | 3519 |
 | `Wuber/Stow/` | 6 | 1005 |
 | `Wuber/UI/Stow/` | 3 | 1456 |
-| total | 210 | 206484 |
+| total | 210 | 206528 |
 
 ### Modules in load order
 
@@ -895,7 +895,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/ui/rider/pay_test.lua` (not written yet); standalone: no
 
 #### 101. UI.Rider.Ride
-`Wuber/UI/Rider/Ride.lua`, 1832 lines. The Driver-found screen (accepted to paying: steps, invite, portal, arrived, pay) and UI.DoAction. (design 4, C) A back chevron at its top left (s.back) shows Home with the tabs; the ride carries on. (2.6.0 look) When you pay, the status bar sits in the pay card right under the tip row and the card fits it.
+`Wuber/UI/Rider/Ride.lua`, 1838 lines. The Driver-found screen (accepted to paying: steps, invite, portal, arrived, pay) and UI.DoAction. (design 4, C) A back chevron at its top left (s.back) shows Home with the tabs; the ride carries on. (2.6.0 look) When you pay, the status bar sits in the pay card right under the tip row and the card fits it.
 
 - API: UI.DoAction, UI.FlexText, UI.RitualText
 - Uses: UI.Kit, UI.Secure, UI.Rider.HomeMap, UI.Rider.Confirm, UI.Rider.Booking; Later: UI.Share (the share pill's registration, at run time)
@@ -1135,7 +1135,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/ui/map/map_test.lua` (not written yet); standalone: no
 
 #### 131. Drive.Core
-`Wuber/Drive/Core.lua`, 1599 lines. Driver engine core (was Drive_Core.lua).
+`Wuber/Drive/Core.lua`, 1600 lines. Driver engine core (was Drive_Core.lua).
 
 - API: W.Drive, DR.SHARD_ITEM, DR.RITUAL_ID, DR.RITUAL_NAME, DR.MACRO_MAX, DR.TEXT_MAX, DR.customers, DR.units, DR.peers, DR.apps, DR.session, DR.ignored, DR.helpers, DR.comm, DR.KEYWORDS, DR.OPT_DEFAULTS, DR.OPT_LATE, DR.Opt, DR.CHAR_KEYS, DR.CleanOpt, DR.InitDB, DR.opts, DR.char, DR.CharOnce, DR.Changed, DR.Alert, DR.PUBLIC_POPUP, DR.PUBLIC_WARNING, DR.SetAutoPublic, DR.PlacePublicWarning, DR.RestorePublicWarning, DR.Lock, DR.Class, DR.IsWarlock, DR.InCrew, DR.Role, DR.Active, DR.SetRunner, DR.IsRunner, DR.CaptainKey, DR.Captain, DR.IsCaptain, DR.CrewEntry, DR.IsCrewKey, DR.IsCrew, DR.TrustKey, DR.SteerKey (whose word changes settings, the block list and who is invited: my own windows and my captain), DR.SteerRefused, DR.GoldKey (whose word counts about what a ride costs), DR.NoWarlock (the game shows another class), DR.IsBellKey, DR.Crew, DR.SetCrewMember, DR.DropCrewMember, DR.AddPlainHelper, DR.AddPlainSummoner, DR.CREW_MAX, DR.SummonerHasApp, DR.InRaid, DR.InGroup, DR.GroupSize, DR.IsLeader, DR.IsLeaderKey, DR.Roster, DR.Visible, DR.SameMap, DR.Here, DR.Online, DR.Dead, DR.UnitClassKey, DR.Shards, DR.Ritual, DR.CantSummon, DR.RITUAL_LEVEL, DR.RitualCooldown, DR.Dest, DR.MaxGroup, DR.FinishedInGroup, DR.FreeSeats, DR.MergeRetired, DR.ImportRR, DR.Snapshot, DR.stayUntil, DR.IsStaying, DR.ClearStay, DR.ExpiredStayCrew, DR.ApplyStay, DR.RestoreQueue, DR.on
 - Uses: (none); Later: Drive.Raincheck (DR.RecentPaidSave/Load with the queue snapshot), Drive.Service (DR.SetOpt, DR.WhoShown), Drive.Book (DR.BookOwn)
@@ -1175,9 +1175,9 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/drive/team_test.lua` (not written yet); standalone: no
 
 #### 136. Drive.Queue
-`Wuber/Drive/Queue.lua`, 2463 lines. Riders and their states (was Drive_Queue.lua).
+`Wuber/Drive/Queue.lua`, 2499 lines. Riders and their states (was Drive_Queue.lua).
 
-- API: W.Drive, DR.customers, DR.units, DR.ignored, DR.helpers, DR.session, DR.requestFilters, DR.RANK, DR.Rank, DR.LEAD_TTL, DR.QUEUE_TTL, DR.WAIT_TTL, DR.CAST_TTL, DR.AWAY_AFTER, DR.ResolveKey, DR.Find, DR.CleanName, DR.Create, DR.SetState, DR.Remove, DR.Sorted, DR.Count, DR.Due, DR.NeverRider, DR.WuberLine, DR.Classify, DR.Wanted, DR.ResetRide, DR.Lead, DR.Request, DR.Invite, DR.ClickInvites (r30: whisper invites off, a queued rider's row click invites when the timer would), DR.SetPriority, DR.MarkPaid, DR.NotRider, DR.Market, DR.PublicLine, DR.Busy, DR.LeaderOf, DR.CanInvite, DR.LeadTarget, DR.HandLead, DR.LeadFix, DR.NextWaiting, DR.PumpInvites, DR.owing, DR.OWING_GRACE, DR.recentLeft, DR.LEFT_KEEP (riders who left in the last 120 s: a late PAID still counts), DR.leftEarly, DR.LEFT_EARLY_KEEP (riders who left or declined before the summon: a Block row for 30 minutes), DR.DecidesNonPayer, DR.OwingTick, DR.SyncRoster, DR.LockPrice, DR.AppDeal, DR.OFFER_GAP, DR.offerRefused, DR.Apply, DR.QueueTick, DR.PLACE_SETTLE, DR.MOVED_TTL, DR.moved, DR.ServedPlaces, DR.PlaceOK, DR.PlaceStale, DR.PlaceSweep, DR.Travelling (a request's place; riders for a place the driver left), DR.AskedFor, DR.AskOK (a request naming a place we don't serve is a lead, never invited), DR.DEAL_KEEP, DR.AgreedPrice (accept lower price: a public asker's own price, kept on their record), DR.SamePlace (2.9.2 A1: same place, or a town and the zone it stands in), DR.missed, DR.MISS_KEEP, DR.MISS_HOLD, DR.InviteHeld (2.9.6: two of Wuber's own invites unanswered: a lead for ten minutes)
+- API: W.Drive, DR.customers, DR.units, DR.ignored, DR.helpers, DR.session, DR.requestFilters, DR.RANK, DR.Rank, DR.LEAD_TTL, DR.QUEUE_TTL, DR.WAIT_TTL, DR.CAST_TTL, DR.AWAY_AFTER, DR.ResolveKey, DR.Find, DR.CleanName, DR.Create, DR.SetState, DR.Remove, DR.Sorted, DR.Count, DR.Due, DR.NeverRider, DR.WuberLine, DR.Classify, DR.Wanted, DR.ResetRide, DR.Lead, DR.Request, DR.Invite, DR.ClickInvites (r30: whisper invites off, a queued rider's row click invites when the timer would), DR.SetPriority, DR.MarkPaid, DR.NotRider, DR.Market, DR.PublicLine, DR.Busy, DR.LeaderOf, DR.CanInvite, DR.LeadTarget, DR.HandLead, DR.LeadFix, DR.NextWaiting, DR.PumpInvites, DR.owing, DR.OWING_GRACE, DR.recentLeft, DR.LEFT_KEEP (riders who left in the last 120 s: a late PAID still counts), DR.leftEarly, DR.LEFT_EARLY_KEEP (riders who left or declined before the summon: a Block row for 30 minutes), DR.DecidesNonPayer, DR.OwingTick, DR.SyncRoster, DR.LockPrice, DR.AppDeal, DR.OFFER_GAP, DR.offerRefused, DR.Apply, DR.QueueTick, DR.PLACE_SETTLE, DR.MOVED_TTL, DR.moved, DR.ServedPlaces, DR.PlaceOK, DR.PlaceStale, DR.PlaceSweep, DR.Travelling (a request's place; riders for a place the driver left), DR.AskedFor, DR.AskOK (a request naming a place we don't serve is a lead, never invited), DR.DEAL_KEEP, DR.AgreedPrice (accept lower price: a public asker's own price, kept on their record), DR.SamePlace (2.9.2 A1: same place, or a town and the zone it stands in), DR.missed, DR.MISS_KEEP, DR.MISS_HOLD, DR.InviteHeld (2.9.6: two of Wuber's own invites unanswered: a lead for ten minutes), DR.CREW_ASKS (2.9.6: riders a minute who whispered one crew Warlock and are invited by themselves)
 - Uses: Drive.Careful, Drive.AutoReply; Later: Drive.Raincheck (DR.RaincheckFact: DR.Apply hands it the IOU facts), Drive.Service (DR.SendConfig, DR.Summoners: a Warlock who left a typed place), Drive.Chat (DR.PlacesText), Drive.Book (DR.ServeHold: a held rider's request is a lead, never queued by itself; DR.RegularPrice: a returning rider's lower fare), Drive.Log (DR.CountRide: the lifetime count of a fare paid just after the rider left), Drive.Leads (RaidJoinSound)
 - Events: listens On CHAT_MSG_WHISPER, On CHAT_MSG_CHANNEL, On CHAT_MSG_SAY, On CHAT_MSG_YELL, On CHAT_MSG_SYSTEM, On GROUP_ROSTER_UPDATE, On GROUP_JOINED, On GROUP_LEFT, On PARTY_LEADER_CHANGED, On PARTY_INVITE_REQUEST; fires DRIVE_MODE, DRIVE_PAID, DRIVE_RAID, DRIVE_REMOVED, DRIVE_REQUEST, DRIVE_STATE, DRIVE_STATIONS, SETTINGS, DRIVE_RITUAL (2.3.0: name, phase c|h|s|f|t, data, from the CAST, HELP (field 2: a helper without Wuber), END and GR facts)
 - Test: `tests/drive/queue_test.lua`; standalone: no
@@ -1255,7 +1255,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/drive/cast_test.lua` (not written yet); standalone: no
 
 #### 146. Drive.Plan
-`Wuber/Drive/Plan.lua`, 884 lines. What the big button's next click does: DR.Plan and its steps.
+`Wuber/Drive/Plan.lua`, 885 lines. What the big button's next click does: DR.Plan and its steps.
 
 - API: DR.Plan, DR.PortalWhyLine, DR.WHY_IDS (the words for DR.PortalWhy, Drive.Cast)
 - Uses: Drive.Cast; Later: Drive.AutoLines (DR.LineTakes at run time: a greeting that goes by itself is not offered by the click)
