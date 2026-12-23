@@ -591,6 +591,7 @@ local function applyTurnRow(row, from, place, t, me, askedAt)
 			d.state, d.price, d.heard, d.whisperAt = st, row.price, math.max(d.heard or 0, t - row.age), t
 			if row.price > W.WUBER_HOUR_PRICE then d.wuberHour = nil end -- (2.9.6: a row carries no mark, and above the hour's price none counts)
 			W.Mod("Net.Beacons").priceHeard(d) -- (her own word, as a D: the order goes by it the same way)
+			W.Mod("Net.Beacons").standHeard(d) -- (2.9.9)
 			L.changed = true
 		end
 		return
@@ -609,6 +610,7 @@ local function applyTurnRow(row, from, place, t, me, askedAt)
 				-- turn and gone K.ROW_LIFE s later unless she speaks herself (Net.Beacons hands her word to RingRider.firstHand).
 				-- A channel only adds: a row her whisper still keeps stays as it is, whatever a channel said after.
 				d.told, d.toldBy, d.toldAt, d.toldAge = true, from, t, 0
+				d.state, d.saidState = d.saidState or d.state, nil -- (2.9.9: a told row is never offered; its state is as told)
 				L.told[key] = { vouchers = { [from] = t }, firsts = {}, tellers = {}, since = t, goneAt = t }
 				TT.st.demoted = (TT.st.demoted or 0) + 1
 				L.changed = true
@@ -623,7 +625,7 @@ local function applyTurnRow(row, from, place, t, me, askedAt)
 		-- One change is shown before her answer: a busy driver who is open again, at the price she gave herself. It puts nobody
 		-- behind, so no question of its own leaves for it: she is asked at the next turn, in another driver's place
 		local st = I().STATE[row.state]
-		if row.mark == 1 and st and st ~= "paused" and (d.state ~= st or d.price ~= row.price) then
+		if row.mark == 1 and st and st ~= "paused" and ((d.saidState or d.state) ~= st or d.price ~= row.price) then
 			TT.recheck[key] = t
 			TT.st.conflicts = (TT.st.conflicts or 0) + 1
 			local no = TT.denied[key]

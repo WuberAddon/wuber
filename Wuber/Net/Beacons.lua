@@ -5,6 +5,7 @@
 -- API: W.hiddenDrivers, W.ExpireDrivers, W.HiddenByMe, W.IsHidden, W.HeardDriver, W.DriversChanged, W.DriversSorted,
 --   W.OwnWordFirst, W.LowerFare, W.OwnWordRows, W.RowStanding (2.9.6: a driver's own word counts before others'),
 --   W.VigStanding, W.PickBefore (2.9.8: who goes before the price is compared),
+--   NETK.{PLACE_FAR,PLACE_ZONE,PLACE_WINDOW,PLACE_RETURNS,PLACE_SETTLE,PLACE_MOVES,PLACE_NAMES} (2.9.9: a driver stays at one place),
 --   W.EvenNumber, W.TieRank (2.9.6: who comes first at one price), W.OrderPrice (2.9.6: a lowered price settles before it
 --   counts for the order),
 --   W.Prominence, CX.ping, W.Ping, W.provider, W.engine, W.DriverImpl, W.SetEngine,
@@ -19,6 +20,8 @@
 --   noteInvite (nothing sets it since round 12, when community invites were forbidden; still
 --   called when set), turnTable (2.6.5: the table of a table question, set by the list build; turnAnswer sends it);
 --   priceHeard (2.9.6: a driver's own price goes into her record: called here, and for her own row in her own table);
+--   standHeard (2.9.9: the same two callers: whether the driver keeps to one place; d.saidState is the state as said, on a row
+--   shown as paused for it: every message to others reads that one), noteStand (tests: a place alone);
 --   sentD, anyMarked (set by Net.Vig, 2.9.6: my D went to the channel; some driver is left out of the lists);
 --   scaleHold, scaleEvery, scaleWire, scaleHeard (set by Net.ChannelScale, 2.6.5: the LIVE channel's bounded traffic,
 --   D field 27)
@@ -29,7 +32,7 @@
 --   ("ruleset": the realm type was picked); fires ADVERT,
 --   DRIVERS, ENGINE, SETTINGS; sets Net.Base.onJoined
 -- Standalone: no
--- Test: tests/net/beacons_test.lua
+-- Test: tests/net/beacons_test.lua, tests/v299/one_place_test.lua
 -- From: Net.lua 1174-1829 (Wuber 2.2.1)
 --
 ---------------------------------------------------------------------------
@@ -253,6 +256,122 @@ end
 local function orderPrice(d) -- (the same for a row, in the sorts)
 	local price, order = d.price or 0, d.orderPrice
 	return order and order > price and order or price
+end
+
+-- (2.9.9) A driver stays at one place. One who goes back and forth among places far apart, again and again within half an hour,
+-- is shown as paused (so not offered, and at the end of the list) until they have stayed at one of them for PLACE_SETTLE s.
+-- What counts is only the driver's own "open" to this client, kept under the sender the game names: never what another says of
+-- them, never the community's channel, which crosses worlds. Nothing is saved, sent or asked for.
+--   a move     from one place to another with at least PLACE_FAR yards of land between them, or on another continent. A zone counts
+--              with all its land, so a border, an entrance beside its zone and two names of one spot are no move. Neither is a
+--              place that cannot be put on the map.
+--   a return   a move to a place they were open at before, PLACE_WINDOW s back at most. Moving on is none, however far or often.
+--   a round    trips from one place and back to it are a driver with a base, and a crew at three places is on the list at the first
+--              one that is open just now (Drive/Net.lua). So whichever one place is left out, PLACE_RETURNS returns must be left,
+--              between more than one pair of places. That takes four places and nine moves in half an hour; fewer never do.
+-- The driver of my own ride and a favourite stand as they say. The record of a sender: dest, spot (where they stand), node (its place
+-- in the moves), at (last heard), movedAt, roams (shown as paused), and from 1 on the moves ({ t, from, to }), oldest first.
+NETK.PLACE_FAR = 3500
+NETK.PLACE_ZONE = 3000 -- how far a zone reaches whose map is not known here
+NETK.PLACE_WINDOW = 1800
+NETK.PLACE_RETURNS = 3
+NETK.PLACE_SETTLE = 900
+NETK.PLACE_MOVES = 24 -- moves kept of one driver
+NETK.PLACE_NAMES = 300 -- drivers kept
+fb.stands = {}
+
+-- Where a known place is: { continent, x, y, how far it reaches }, or nil. Kept once known.
+local spots = {}
+local function spotOf(name)
+	local p = W.ExactPlace(name or "")
+	if not p or spots[p] then return p and spots[p] end
+	local reach, cont, x, y = 0, W.PlaceWorld(p)
+	if p.kind == "zone" then
+		local _, cx, cy = W.WorldPos(p.mapID, 0, 0)
+		reach = cont and cx and math.sqrt((cx - x) ^ 2 + (cy - y) ^ 2) or NETK.PLACE_ZONE
+		if not cont then -- (Mount Hyjal: one of its towns says where it is)
+			for _, town in ipairs(W.PLACES) do
+				if town.zone == p.name and not cont then cont, x, y = W.PlaceWorld(town) end
+			end
+		end
+	end
+	if cont then spots[p] = { cont, x, y, reach } end
+	return spots[p]
+end
+local function farApart(a, b)
+	return a[1] ~= b[1] or math.sqrt((a[2] - b[2]) ^ 2 + (a[3] - b[3]) ^ 2) - a[4] - b[4] >= NETK.PLACE_FAR
+end
+
+-- Whether these moves are a round: whichever one place is taken for the base, PLACE_RETURNS returns do not touch it, and not all of
+-- them between the same two places. (Judged by the moves kept alone: an earlier stay no longer among them makes nothing a return.)
+local function isRound(r)
+	local been, backs = { [r[1].from] = true }, {}
+	for _, m in ipairs(r) do
+		if been[m.to] then backs[#backs + 1] = m end
+		been[m.to] = true
+	end
+	for base in pairs(been) do
+		local n, one, other = 0, nil, false
+		for _, m in ipairs(backs) do
+			if m.from ~= base and m.to ~= base then
+				n, one = n + 1, one or m
+				other = other or not (m.from == one.from and m.to == one.to or m.from == one.to and m.to == one.from)
+			end
+		end
+		if n < NETK.PLACE_RETURNS or not other then return false end
+	end
+	return true
+end
+
+-- This sender is open at dest now. Returns their record (nil: none yet).
+function Mod.noteStand(addr, dest, t)
+	local r = fb.stands[addr]
+	if r then r.at = t end
+	local spot = not (r and r.dest == dest) and spotOf(dest)
+	if not spot then return r end
+	if not r then
+		local n, oldest = 0, nil
+		for k, o in pairs(fb.stands) do
+			if t - o.at >= NETK.PLACE_WINDOW then
+				fb.stands[k] = nil
+			else
+				n = n + 1
+				if not oldest or o.at < fb.stands[oldest].at then oldest = k end
+			end
+		end
+		if n >= NETK.PLACE_NAMES then fb.stands[oldest] = nil end
+		r = { dest = dest, spot = spot, node = spot, at = t }
+		fb.stands[addr] = r
+		return r
+	end
+	r.dest = dest
+	if not farApart(r.spot, spot) then return r end
+	while r[1] and (t - r[1].t >= NETK.PLACE_WINDOW or #r >= NETK.PLACE_MOVES) do table.remove(r, 1) end
+	if not r[1] then r.roams = nil end -- (no move for as long as moves count: nothing is left of it)
+	local node
+	for i = #r, 1, -1 do
+		node = node or not farApart(r[i].from, spot) and r[i].from or not farApart(r[i].to, spot) and r[i].to or nil
+	end
+	r[#r + 1] = { t = t, from = r.node, to = node or spot }
+	r.spot, r.node, r.movedAt = spot, node or spot, t
+	if isRound(r) then r.roams = true end
+	return r
+end
+
+-- The driver of this row has just spoken themselves (d.state as they said it).
+function Mod.standHeard(d, viaComm)
+	d.saidState = nil
+	local t = now()
+	local addr = (d.addr or d.key):lower():gsub("[%s%-]+", "-") -- (one sender, also when the game writes a space as a "-")
+	local r = fb.stands[addr]
+	if d.state == "open" and not viaComm then r = Mod.noteStand(addr, d.dest, t) end
+	if r and r.roams and t - r.movedAt >= NETK.PLACE_SETTLE then -- (they stayed: it starts from nothing)
+		for i = #r, 1, -1 do r[i] = nil end
+		r.roams = nil
+	end
+	if not (r and r.roams) or d.state == "paused" or W.IsFav(d.key) then return end
+	if type(W.ride) == "table" and W.ride.driverKey == d.key then return end -- (my ride goes on as it is until it is cleared)
+	d.saidState, d.state = d.state, "paused"
 end
 
 -- D: dest, mapID, x, y, price, service, state, team, seats, faction, ver, badge, queue
@@ -577,6 +696,7 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	d.wuberHour = f[33] == "1" and d.price <= W.WUBER_HOUR_PRICE and W.WuberHourHeard() or nil
 	if d.wuberHour then watchHour() end
 	Mod.priceHeard(d, viaComm)
+	Mod.standHeard(d, viaComm)
 	d.saidType = theirs -- (their own word alone)
 	d.ruleset = theirs or W.RulesetSure() -- (2.8.2: a guess is never saved beside a driver: the Helper sends these on)
 	if d.ver then

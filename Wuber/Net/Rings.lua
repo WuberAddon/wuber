@@ -586,7 +586,7 @@ end
 function Mod.members()
 	local out = {}
 	for i, d in ipairs(current().members) do
-		out[i] = { key = d.key, name = d.name, addr = d.addr, place = d.dest, state = d.state, price = d.price, at = d.heard, ver = d.ver }
+		out[i] = { key = d.key, name = d.name, addr = d.addr, place = d.dest, state = d.saidState or d.state, price = d.price, at = d.heard, ver = d.ver }
 	end
 	return out
 end
