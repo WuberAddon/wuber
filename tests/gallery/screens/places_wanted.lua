@@ -15,7 +15,7 @@ return {
 	files = { "UI/Driver/Demand.lua" },
 	parent = "window",
 	views = { "folded" },
-	words = { folded = 85 }, -- (full rows of today; the new drawing should need fewer)
+	words = { folded = 80 },
 	data = function(g)
 		g.W.Bounty.Demand = function() return g.data or {} end
 		g.W.DestHere = function() return "Undercity" end
@@ -31,11 +31,9 @@ return {
 		{ id = "here", title = "one place, here", data = { bounty("Undercity", 2, 5000, 10000, 600) }, shows = with("Undercity", "Serve it") },
 		{ id = "five", title = "five places", data = { bounty("Undercity", 5, 5000, 20000, 60), bounty("Light's Hope Chapel", 4, 10000, 10000, 120),
 			bounty("Ratchet", 3), bounty("Booty Bay", 2, 10000, 15000, 3600), bounty("Gadgetzan", 1, 500, 900, 90) },
-			shows = with("Undercity", "Gadgetzan", "Serve it") },
+			shows = with("Undercity", "Light's Hope Chapel", "Serve it") }, -- (in a language with taller rows the last place is one turn of the wheel away)
 	},
 	allow = {
-		{ kind = "cut", state = "here,five", locale = "esES,ptBR", words = { { "newest %s", part = true } }, known = "today's drawing, goes with the new one: riders, prices and age do not fit on one line" },
-		{ kind = "cut", state = "elsewhere", locale = "ptBR", words = { { "newest %s", part = true } }, known = "today's drawing, goes with the new one: riders, prices and age do not fit on one line" },
-		{ kind = "words", state = "five", locale = "frFR", key = "^words$", known = "today's drawing, goes with the new one: 95 words in French where 85 are allowed" },
+		{ kind = "clipped", state = "five", words = { "Gadgetzan" }, reason = "the fifth row at the lower edge of the sheet, which scrolls and says so" },
 	},
 }

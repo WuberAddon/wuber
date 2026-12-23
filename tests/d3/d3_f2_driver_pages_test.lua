@@ -43,9 +43,9 @@ test("d3 f2: a Demand row keeps its detail line the row's full width, under the 
 	card:Update()
 	local row = card.rows[1]
 	ok(row, "a row")
-	local text = row.sub.wuberText
-	ok(row.sub:GetWidth() >= Th.MeasureText(text, "caption", "regular"), text .. " fits " .. row.sub:GetWidth())
-	local _, _, _, _, sy = row.sub:GetPoint(1)
+	local text = row.rest.wuberText
+	ok(text ~= "" and row.rest:GetWidth() >= Th.MeasureText(text, "caption", "regular"), text .. " fits " .. row.rest:GetWidth())
+	local _, _, _, _, sy = row.rest:GetPoint(1)
 	local _, _, _, _, by = row.serve:GetPoint(1)
 	ok(by - row.serve:GetHeight() >= sy, "the button ends (" .. by - row.serve:GetHeight() .. ") above where the detail line starts (" .. sy .. ")")
 end)
