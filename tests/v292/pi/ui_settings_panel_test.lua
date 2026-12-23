@@ -33,7 +33,14 @@ test("pitrickle settings rebuild after unknown key refreshes badges and hidden r
 
 	-- (3.0.0: a page of the rebuilt panel is made when it opens; the hidden drivers' row is on the Riding page)
 	W.UI.OpenSettings("riding")
-	eq(st.hiddenRowFrame:IsShown(), false, "hidden drivers row stays hidden when 0 drivers are hidden")
+	w:advance(1)
+	local function there() return T.list(c:visibleTexts()):find("Hidden drivers", 1, true) ~= nil end
+	ok(st.riding:IsVisible(), "control: the Riding page of the rebuilt panel is in view")
+	ok(not there() and not (st.hiddenRowFrame and st.hiddenRowFrame:IsShown()), "hidden drivers row stays hidden when 0 drivers are hidden")
+	W.HideDriver("Mia")
+	W.UI.OpenSettings("riding")
+	w:advance(1)
+	ok(there() and st.hiddenRowFrame:IsShown(), "control: with one driver hidden the rebuilt panel has the row")
 
 	T.clean(w)
 end)
