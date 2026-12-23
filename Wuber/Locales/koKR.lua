@@ -5133,6 +5133,9 @@ L["Where to? now shows how many Mages deliver, and a place you book never costs 
 L["Your VIG mark needs a new code, made for this character. Ask for it where you got the first one."] = "VIG 표시에는 이 캐릭터 전용으로 만든 새 코드가 필요합니다. 첫 코드를 받은 곳에 요청하세요."
 L["%s is not marked as your own window, so it can't change your settings. If it is yours, switch on My own window on the Crew page."] = "%s님은 '내 창'으로 표시되어 있지 않아 내 설정을 바꿀 수 없습니다. 내 창이라면 크루 페이지에서 '내 창'을 켜세요."
 L["Answer the open group invite first. Then %s can invite you."] = "먼저 열린 파티 초대에 답하세요. 그다음 %s님이 초대합니다."
+L["What's new in Wuber 2.9.7"] = "Wuber 2.9.7 새로운 기능"
+L["Merry Christmas! Other Wuber players wear a Santa hat on 24 and 25 December."] = "메리 크리스마스! 12월 24일과 25일에는 다른 Wuber 플레이어들이 산타 모자를 씁니다."
+L["Don't want to see the hats? Switch them off in Settings, under Sound and effects."] = "모자를 보고 싶지 않으신가요? 설정의 소리와 효과에서 끌 수 있습니다."
 L["%s pressed Open, so you are open too."] = "%s님이 열기를 눌러서 나도 함께 열렸습니다."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.

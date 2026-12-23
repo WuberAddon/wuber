@@ -1,8 +1,10 @@
 # Wuber 2.9.7
 
-**Sorry for ruining Christmas! Please update.**
+Merry Christmas!
 
-- **The Christmas hat:** On 24 and 25 December your own Christmas hat could float in the middle of your screen, and you couldn't move it. It's gone. Other Wuber players can still wear theirs over their nameplates.
+- **Santa hats:** Other Wuber players wear a Santa hat over their nameplates on 24 and 25 December.
+- **Your own hat:** It could get stuck in the middle of your screen, so it's gone.
+- **Don't want to see the hats?** Open Wuber, go to Settings, then Sound and effects, and switch off Christmas hat.
 
 After updating, `/reload` is enough.
 
