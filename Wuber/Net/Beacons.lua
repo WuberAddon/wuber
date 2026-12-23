@@ -28,7 +28,7 @@
 --   scaleHold, scaleEvery, scaleWire, scaleHeard (set by Net.ChannelScale, 2.6.5: the LIVE channel's bounded traffic,
 --   D field 27)
 -- Uses: Net.Base, Net.Community, Net.Transport
--- Later: Net.Counts (W.CountBelieved: D field 22), FX.Emblem (W.EmblemHeard: beacon D field 20, W.EmblemFlag: our D field 20 and Q field 2), Net.Channels (dirty, room,
+-- Later: Net.Counts (W.CountBelieved: D field 22), Net.Vig (fit: a D that takes a row), FX.Emblem (W.EmblemHeard: beacon D field 20, W.EmblemFlag: our D field 20 and Q field 2), Net.Channels (dirty, room,
 --   dirtySent: a dropped D goes once when one would pass)
 -- Events: listens On PLAYER_GUILD_UPDATE, On GUILD_ROSTER_UPDATE (W.GuildRideWith's kept answers), Listen SETTINGS
 --   ("ruleset": the realm type was picked); fires ADVERT,
@@ -726,6 +726,9 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	-- this entry expires (whisper fallback) or the driver closes while finishing the group
 	local ride = W.ride
 	if type(ride) == "table" and ride.driverKey == key then ride.showPass = d.showPass == true or nil end
+	-- (2.9.9: does it fit the version it names? Only a D that got this far is judged: it takes the row, W.IsHidden says which)
+	local vig = W.Mod("Net.Vig")
+	if vig.fit then W.Safe("vig", vig.fit, key, addr, f, viaComm) end
 	if W.IsHidden(key) then
 		-- kept aside: no card, pin, toast or nameplate badge
 		W.hiddenDrivers[key] = d

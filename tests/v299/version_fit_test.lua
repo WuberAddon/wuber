@@ -1,34 +1,50 @@
 -- 2.9.9, two rules about what a driver's beacon (D) says. An honest driver comes first in both: in doubt they are listed.
---   1. a D that does not fit the version it names (field 34, which came with 2.9.6, beside an older version): from the second
---      such D on the driver is left out of this rider's lists, until a D fits again (Net.Vig fit);
+--   1. a D that does not fit the version it names (field 34, which came with 2.9.6, beside an older version), or that names none
+--      though it has a field every release that names itself came with (26 or 27, from 2.6.5): from the second such D on the
+--      driver is left out of this rider's lists, until a D fits again (Net.Vig fit);
 --   2. a usual summon (field 21) under 20 s is too short to be a whole ride: read as not sent (Net.Beacons heardBeacon).
--- "guard": what keeps an honest driver listed, one test each, red when that guard is taken out of the code.
--- "releases": real windows of the released versions as drivers. They need the release tags in the clone (else SKIP).
+-- "guard": what keeps an honest driver listed, one test each, red when that guard is taken out of the code. What both kinds of 1
+-- share is played with both. Real windows of the released versions as drivers: version_fit_releases_test.lua.
 -- Loaded by tests/run.lua with its helper table T; lua tests/run.lua "299 fit"
 local T = ...
-local test, eq, ok = T.test, T.eq, T.ok
+local eq, ok = T.eq, T.ok
 local Swarm = dofile(T.dir .. "/lib/swarm.lua")(T.H)
 local V = dofile(T.dir .. "/lib/vig.lua")
-local release = dofile(T.dir .. "/lib/release_dir.lua")(T)
 
 local ANA, BEA, SPY = "Ana Smith", "Bea Jones", "Gold Rider"
 local CODES = { ["EU-PvE"] = "A", ["EU-PvP"] = "B", ["EU-RP"] = "C", ["EU-RPPvP"] = "D" }
 
+-- the two kinds of a D that does not fit; kind: the one hear() sends in this test when no version is asked for
+local LATER, NONE = { name = "" }, { name = " (names no version)", none = true }
+local kind = LATER
+local function test(name, fn) T.test(name, function() kind = LATER fn() end) end
+local function both(name, fn)
+	for _, k in ipairs({ LATER, NONE }) do T.test(name .. k.name, function() kind = k fn() end) end
+end
+
 local number = 4600000 -- the order number of the next D: each has its own, above the last
 -- One D of that name. o: ver (2.9.5), held (field 34, "1"), order (false: none), hour, avg, chat, price, more (fields after the 34th).
--- Without held it ends before field 34, as an older release writes it.
+-- Without held it ends before field 34, as an older release writes it. none: no version, a place on the channels (o.place, "1") and
+-- no order number unless one is given; each a text of its own (they moved a step) unless o.same.
 local function hear(w, r, name, o)
 	o = o or {}
 	if not w:player(name) then V.online(w, name) end
 	number = number + 1
+	local none = o.none or kind.none and not o.ver
 	local f = {}
 	for i = 1, 33 do f[i] = "" end
 	f[1], f[2], f[3], f[4], f[5], f[6], f[7] = "Ratchet", "1413", "500", "500", tostring(o.price or 5000), "Svc", o.state or "open"
 	f[8], f[9], f[10], f[11], f[13], f[14], f[16] = "1", "4", "", o.ver or "2.9.5", "0", "1", "1"
 	f[21], f[33], f[34] = tostring(o.avg or ""), o.hour and "1" or "", o.held or "1"
 	f[26] = o.order == nil and tostring(number) or o.order and tostring(o.order) or ""
-	f[29] = CODES[r.W.Ruleset() or ""] or ""
+	f[29] = o.letter or CODES[r.W.Ruleset() or ""] or ""
+	f[10] = o.faction or f[10]
 	if o.held == false then f[34] = nil end
+	if none then
+		f[11], f[26], f[27] = o.ver or "", o.order and tostring(o.order) or "", o.place or "1"
+		f[3] = tostring(o.same and 500 or 100 + number % 800)
+		for i = 34, o.letter and 30 or 28, -1 do f[i] = nil end
+	end
 	for _, v in ipairs(o.more or {}) do f[#f + 1] = v end
 	w:inject(name, "D~1~" .. table.concat(f, "~"), o.chat or "CHANNEL", o.chat == "WHISPER" and r or nil)
 	w:advance(0.5)
@@ -68,7 +84,7 @@ end
 -- 1. The rule
 ---------------------------------------------------------------------------
 
-test("299 fit: a D that does not fit its version: listed after the first, left out from the second, back with the first that fits", function()
+both("299 fit: a D that does not fit its version: listed after the first, left out from the second, back with the first that fits", function()
 	for _, chat in ipairs({ "CHANNEL", "WHISPER" }) do
 		local w, r = rider()
 		hear(w, r, BEA, { ver = "2.9.7", chat = chat })
@@ -97,7 +113,7 @@ test("299 fit: a D that does not fit its version: listed after the first, left o
 	end
 end)
 
-test("299 fit: left out of every place that offers a driver, and back in all of them", function()
+both("299 fit: left out of every place that offers a driver, and back in all of them", function()
 	local w = T.newWorld()
 	local r = T.rider(w, SPY)
 	T.settle(w)
@@ -155,7 +171,7 @@ test("299 fit: left out of every place that offers a driver, and back in all of 
 	T.clean(w)
 end)
 
-test("299 fit: heard by whisper every five minutes: left out from the second, also when the row had lapsed in between", function()
+both("299 fit: heard by whisper every five minutes: left out from the second, also when the row had lapsed in between", function()
 	local w, r = rider()
 	hear(w, r, ANA, { chat = "WHISPER" })
 	w:advance(900)
@@ -169,7 +185,7 @@ end)
 -- 2. The guards: an honest driver stays listed
 ---------------------------------------------------------------------------
 
-test("299 fit guard: one is not enough, however long ago and however often the same one is heard", function()
+both("299 fit guard: one is not enough, however long ago and however often the same one is heard", function()
 	local w, r = rider()
 	number = number + 1
 	local order = number
@@ -178,7 +194,7 @@ test("299 fit guard: one is not enough, however long ago and however often the s
 	T.clean(w)
 end)
 
-test("299 fit guard: several at one moment are one (a loading screen lets go of many at once)", function()
+both("299 fit guard: several at one moment are one (a loading screen lets go of many at once)", function()
 	local w, r = rider()
 	eq(many(w, r, ANA, 8, 1.5), true, "eight in 16 seconds")
 	T.clean(w)
@@ -186,7 +202,7 @@ end)
 
 test("299 fit guard: one that fits in between, or that leaves a doubt, starts the count anew", function()
 	local w, r = rider()
-	for _, between in ipairs({ { ver = "2.9.7" }, { held = false }, { ver = "2.9.5-dev" }, { ver = "" }, { order = false }, { more = { "x" } } }) do
+	for _, between in ipairs({ { ver = "2.9.7" }, { held = false }, { ver = "2.9.5-dev" }, { order = false }, { more = { "x" } } }) do
 		hear(w, r, ANA)
 		w:advance(30)
 		hear(w, r, ANA, between)
@@ -201,7 +217,8 @@ end)
 test("299 fit guard: a version that can't be read, is unknown, new, or a test build's: never left out", function()
 	local w, r = rider()
 	for _, ver in ipairs({ "2.9.6", "2.9.7", "2.9.8", "2.9.9", "2.9.10", "2.9.15", "2.10.0", "3.0.0", "2.9.5-dev", "2.9.1-dev", "2.9.5-rc1", "2.9.5b", "v2.9.5",
-		"", "2.9.", "2.9", "2", "2.9.5.1", "2.9.55", "2.8.9", "2.7.7", "1.0.0", "2.6.4", "2.5.3", "29.5", "2,9,5", "5 2.9", "2.9.4 2.9.5", ".", "%d", "?" }) do
+		"2.9.", "2.9", "2", "2.9.5.1", "2.9.55", "2.8.9", "2.7.7", "1.0.0", "2.6.4", "2.5.3", "29.5", "2,9,5", "5 2.9", "2.9.4 2.9.5", " 2.9.5", "2.9.5 ", "9.5", "2.9.1 2",
+		"5 2.7.0", ".", "%d", "?" }) do
 		eq(many(w, r, ANA, 3, 40, { ver = ver }), true, "version \"" .. ver .. "\"")
 	end
 	T.clean(w)
@@ -216,6 +233,94 @@ test("299 fit guard: field 34 with anything but \"1\", a D with more fields than
 	T.clean(w)
 end)
 
+-- Names none: only the empty text is that, only beside a field from 2.6.5 or later, and only when texts were sent whole.
+test("299 fit guard: a version that is only strange is not none", function()
+	local w, r = rider()
+	for _, ver in ipairs({ " ", "  ", "0", "-", "none", "nil", "?", ".", "dev", "-dev", "2.", "2.9.", "1" }) do
+		eq(many(w, r, ANA, 3, 40, { none = true, ver = ver }), true, "version \"" .. ver .. "\"")
+	end
+	T.clean(w)
+end)
+
+test("299 fit guard: names none, and nothing in it is from 2.6.5 or later: perhaps a copy older than any known", function()
+	local w, r = rider()
+	for _, place in ipairs({ "", "0", "x", "1a", "-1", " 1", "1.5" }) do
+		eq(many(w, r, ANA, 3, 40, { none = true, place = place }), true, "field 27 \"" .. place .. "\"")
+	end
+	for _, order in ipairs({ "0", "x7", "-3" }) do
+		eq(many(w, r, ANA, 3, 40, { none = true, place = "", order = order }), true, "field 26 \"" .. order .. "\"")
+	end
+	eq(many(w, r, ANA, 3, 40, { none = true, more = { "", "", "", "", "", "", "", "" } }), true, "35 fields: newer than this version")
+	hear(w, r, ANA, { none = true, place = "", order = 71 })
+	w:advance(30)
+	hear(w, r, ANA, { none = true, place = "", order = 72 })
+	eq(listed(r, ANA), false, "with its number alone it is judged")
+	T.clean(w)
+end)
+
+-- W.Encode shortens every text of a message that is too long, all to the same length: only at 0 letters a version is gone, and
+-- then the driver's state is gone too.
+test("299 fit guard: a D whose texts were all cut to nothing", function()
+	local w, r = rider()
+	local W, key = r.W, r.W.Key(ANA)
+	V.online(w, ANA)
+	local f = {} -- (22 numbers of nine digits; no release gets near this)
+	for i = 1, 34 do f[i] = i > 30 and i < 34 and "" or 999999999 end
+	f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[11], f[27] = "Ratchet", 1413, 500, 500, 5000, "Svc", "open", "2.9.8", 1
+	local _, _, got = W.Decode(W.Encode("D", unpack(f, 1, 34)))
+	eq(got[1] .. "/" .. got[7] .. "/" .. got[11] .. "/" .. got[26] .. "/" .. got[27], "///999999999/1", "the texts are gone, the numbers are not")
+	for _ = 1, 4 do
+		w:inject(ANA, "D~1~" .. table.concat(got, "~"), "CHANNEL")
+		w:advance(40)
+		eq(W.IsHidden(key), false)
+	end
+	eq(next(W.Mod("Net.Vig").unfit()), nil, "nothing is held against them")
+	T.clean(w)
+end)
+
+test("299 fit guard: names none: one that fits in between, or that leaves a doubt, starts the count anew", function()
+	local w, r = rider()
+	for _, between in ipairs({ { ver = "2.9.7" }, { ver = "2.6.4", held = false }, { ver = "2.9.5-dev" }, { none = true, ver = "?" }, { none = true, place = "" },
+		{ none = true, state = "" }, { none = true, more = { "", "", "", "", "", "", "", "1" } } }) do
+		hear(w, r, ANA, { none = true })
+		w:advance(30)
+		hear(w, r, ANA, between)
+		w:advance(30)
+		hear(w, r, ANA, { none = true })
+		eq(listed(r, ANA), true)
+		hear(w, r, ANA, { ver = "2.9.7" })
+	end
+	T.clean(w)
+end)
+
+test("299 fit guard: names none and has no number: the same text is a repeat for a minute, on the channel and by whisper", function()
+	local w, r = rider()
+	for _, chat in ipairs({ "CHANNEL", "WHISPER" }) do
+		hear(w, r, ANA, { ver = "2.9.7" })
+		for _ = 1, 6 do
+			hear(w, r, ANA, { none = true, same = true, chat = chat })
+			w:advance(9)
+			eq(listed(r, ANA), true)
+		end
+		w:advance(6)
+		hear(w, r, ANA, { none = true, same = true, chat = chat })
+		eq(listed(r, ANA), false, "after a minute the driver sent it anew: they stand still")
+	end
+	T.clean(w)
+end)
+
+test("299 fit: one of each kind are two that do not fit", function()
+	for _, first in ipairs({ true, false }) do
+		local w, r = rider()
+		hear(w, r, ANA, { none = first })
+		w:advance(30)
+		eq(listed(r, ANA), true)
+		hear(w, r, ANA, { none = not first })
+		eq(listed(r, ANA), false)
+		T.clean(w)
+	end
+end)
+
 test("299 fit guard: no other field is judged: WUBER HOUR beside 2.9.0 was sent by real copies", function()
 	local w, r = rider()
 	for _, ver in ipairs({ "2.9.0", "2.8.2", "2.7.0", "2.6.4" }) do
@@ -224,7 +329,7 @@ test("299 fit guard: no other field is judged: WUBER HOUR beside 2.9.0 was sent 
 	T.clean(w)
 end)
 
-test("299 fit guard: over the community's channel somebody else may have the name: no word against a driver, and one for them", function()
+both("299 fit guard: over the community's channel somebody else may have the name: no word against a driver, and one for them", function()
 	local w, r = rider()
 	local real = r.W.IsCommunityChannel
 	local function far(o)
@@ -247,7 +352,7 @@ test("299 fit guard: over the community's channel somebody else may have the nam
 	T.clean(w)
 end)
 
-test("299 fit guard: a sender whose name could be somebody else's too is never judged, so nobody can do this to another", function()
+both("299 fit guard: a sender whose name could be somebody else's too is never judged, so nobody can do this to another", function()
 	local w, r = rider()
 	local W, key = r.W, r.W.Key(ANA)
 	for _, name in ipairs({ "Ana Smith-Realm5", "Ana Smith-CAMWOW EU4 Realm 7", "Ana-Smith", "Ana Smith-Jones", "Élodie Müller", "Åsa Öberg", "Ana" }) do
@@ -266,7 +371,26 @@ test("299 fit guard: a sender whose name could be somebody else's too is never j
 	T.clean(w)
 end)
 
-test("299 fit guard: a ride asked for or under way goes on; the driver is left out once it is cleared", function()
+-- Two drivers of two servers can have one name. What another one sends is not theirs when it does not even take their row.
+both("299 fit guard: a D that is no driver for me at all says nothing about the driver of that name here", function()
+	for what, theirs in pairs({ ["the other faction"] = { faction = "A" }, ["another server type"] = { letter = "B" }, ["a fare below the lowest"] = { price = 50 } }) do
+		local w, r = rider()
+		r.W.SetRuleset("EU-PvE")
+		theirs.none = kind.none
+		for s = 0, 590, 10 do
+			if s % 100 == 0 then hear(w, r, ANA, { ver = "2.9.7", chat = "WHISPER" }) end
+			if s % 30 == 20 then hear(w, r, ANA, theirs) end
+			w:advance(9.5)
+			eq(r.W.IsHidden(r.W.Key(ANA)), false, what)
+			-- (the very first with such a fare takes the row away until the driver's next own word, rule or no rule)
+			if s >= 100 then eq(listed(r, ANA), true, what .. ", listed after " .. s .. " s") end
+		end
+		eq(next(r.W.Mod("Net.Vig").unfit()), nil, what)
+		T.clean(w)
+	end
+end)
+
+both("299 fit guard: a ride asked for or under way goes on; the driver is left out once it is cleared", function()
 	local w, r = rider()
 	local W, key = r.W, r.W.Key(ANA)
 	hear(w, r, ANA)
@@ -289,7 +413,7 @@ test("299 fit guard: a ride asked for or under way goes on; the driver is left o
 	T.clean(w)
 end)
 
-test("299 fit guard: a raincheck they gave me can still be used", function()
+both("299 fit guard: a raincheck they gave me can still be used", function()
 	local w, r = rider()
 	local W, key = r.W, r.W.Key(ANA)
 	W.db.rainchecks = { Abcd1234 = { driverKey = key, driver = ANA, service = "Svc", cover = 5000, expires = r.env.time() + 86400, state = "active", at = r.env.time() } }
@@ -301,7 +425,7 @@ test("299 fit guard: a raincheck they gave me can still be used", function()
 	T.clean(w)
 end)
 
-test("299 fit guard: when something in it throws, the driver is listed", function()
+both("299 fit guard: when something in it throws, the driver is listed", function()
 	local w, r = rider()
 	local W, key = r.W, r.W.Key(ANA)
 	-- looking for a raincheck fails
@@ -334,7 +458,7 @@ test("299 fit guard: when something in it throws, the driver is listed", functio
 	T.clean(w)
 end)
 
-test("299 fit guard: without a word for 12 minutes nothing is held against a driver whom others name", function()
+both("299 fit guard: without a word for 12 minutes nothing is held against a driver whom others name", function()
 	local w, r = rider()
 	local key = r.W.Key(ANA)
 	out(w, r, ANA)
@@ -347,7 +471,39 @@ test("299 fit guard: without a word for 12 minutes nothing is held against a dri
 	T.clean(w)
 end)
 
-test("299 fit guard: a reload of the rider's window starts with nothing", function()
+-- the list is exact: every release from 2.6.5 to 2.9.5, and nothing else that can be found inside its text
+test("299 fit guard: judged are the seventeen releases that number their D and have no field 34, each by its whole name", function()
+	local w, r = rider()
+	local Vig = r.W.Mod("Net.Vig")
+	local n, f = 0, {}
+	for i = 1, 34 do f[i] = "" end
+	f[7], f[26], f[34] = "open", "71", "1"
+	for a = 0, 3 do for b = 0, 12 do for c = 0, 12 do
+		local ver = a .. "." .. b .. "." .. c
+		Vig.reset()
+		f[11] = ver
+		Vig.fit(r.W.Key(ANA), ANA, f, false) -- (as Net.Inbox calls it; so many at once from one sender would not all be read)
+		local judged = next(Vig.unfit()) ~= nil
+		local known = ({ ["2.6"] = c == 5, ["2.7"] = c <= 6, ["2.8"] = c <= 2, ["2.9"] = c <= 5 })[a .. "." .. b] or false
+		eq(judged, known, ver)
+		n = n + (judged and 1 or 0)
+	end end end
+	eq(n, 17)
+	T.clean(w)
+end)
+
+test("299 fit guard: a reset of the module forgets who was left out", function()
+	local w, r = rider()
+	out(w, r, ANA)
+	r.W.Mod("Net.Vig").reset()
+	eq(next(r.W.Mod("Net.Vig").unfit()), nil)
+	eq(r.W.IsHidden(r.W.Key(ANA)), false)
+	hear(w, r, ANA)
+	eq(listed(r, ANA), true, "the next one is the first again")
+	T.clean(w)
+end)
+
+both("299 fit guard: a reload of the rider's window starts with nothing", function()
 	local w = T.newWorld()
 	local r = T.rider(w, SPY)
 	T.settle(w)
