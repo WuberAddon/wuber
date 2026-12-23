@@ -1364,7 +1364,7 @@ end
 
 -- The coins; at[id] = where one lies, and what must keep off it. Each beside its place, where it lies under no pin, yours too (or
 -- where it is covered least).
-local BESIDE = { { 9, -9 }, { -9, -9 }, { 14, -8 }, { -14, -8 }, { 17, 0 }, { -17, 0 }, { 14, 8 }, { -14, 8 }, { 21, 0 }, { -21, 0 } }
+local BESIDE = { { 9, -9 }, { -9, -9 }, { 14, -8 }, { -14, -8 }, { 19, 0 }, { -19, 0 }, { 14, 8 }, { -14, 8 } }
 local function covered(pins, x, y)
 	local sum, h = 0, WM.COIN / 2
 	for _, g in ipairs(pins) do
