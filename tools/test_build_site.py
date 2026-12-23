@@ -546,6 +546,17 @@ class SiteTemplateAndAssets(unittest.TestCase):
             "takeoff.js must enable the submit button when the script loads",
         )
 
+    def test_takeoff_form_and_privacy_page_say_what_the_service_does(self):
+        js = bs.read(os.path.join(bs.SITE, "assets", "helper", "takeoff.js"))
+        self.assertRegex(js, r"data\.removed === false \? MSG_NOT_LISTED : MSG_DONE")
+        page = bs.read(os.path.join(bs.SITE, "pages", "helper-privacy.html"))
+        self.assertNotIn("in-memory", page)
+        self.assertIn("never your network address itself", page)
+        self.assertIn("At most 5 tries an hour and 10 a day.", page)
+        self.assertIn("or tomorrow after 10 tries in one day.", js)
+        self.assertIn("it puts the name back at its next upload", page)
+        self.assertIn("no other Helper can list the name for 7 days", page)
+
     def test_jsonld_escapes_closing_tag_sequence(self):
         cfg = json.loads(bs.read(os.path.join(bs.SITE, "site.json")))
         cfg["version"] = "2.9.9"
