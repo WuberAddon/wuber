@@ -1375,10 +1375,15 @@ local function keepAfterGame()
 	local swap = type(CI) == "table" and CI.SwapChatChannelsByChannelIndex
 	if type(swap) ~= "function" or slotSwaps >= SLOT_SWAPS then return end
 	if type(W.InCombat) == "function" and W.InCombat() then return end -- (the next update or the 10 s check)
-	if not W.ChannelIndex() then return end
+	local mine = ourJoined()
+	if not W.ChannelIndex() then -- (2.9.7: in stops alone, while the first name does not work: those make way too)
+		local stop = false
+		for _, name in ipairs(mine) do stop = stop or stopOf(name) ~= nil end
+		if not stop then return end
+	end
 	moving = true
 	-- (every name of ours, not only W.CHANNEL: a NEXT left below the city's channels pushes them down a number)
-	for _, name in ipairs(ourJoined()) do
+	for _, name in ipairs(mine) do
 		local ours = indexOfName(name)
 		for _ = 1, 10 do
 			if not ours then break end

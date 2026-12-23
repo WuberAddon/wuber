@@ -428,9 +428,9 @@ local function transmit(item)
 		if item.chan == "CHANNEL" then
 			W.net.chanThrottled = (W.net.chanThrottled or 0) + 1
 			item.done = nil -- (not sent: nothing to count as sent)
-			if W.CHANNEL_CYCLE_ON and ChanMod.throttled then ChanMod.throttled() end
 			local stop = stopOf(item.onName)
-			if stop then stop.throttled() end
+			if stop then stop.throttled(item.onName) -- (the stops rest; the first names are not held back for it)
+			elseif W.CHANNEL_CYCLE_ON and ChanMod.throttled then ChanMod.throttled() end
 			dropped(item.kind)
 			return true
 		end

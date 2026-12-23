@@ -1,19 +1,19 @@
 -- Module: Net.ChannelSpread
--- Purpose: A second way for riders and drivers to meet when the first channel names do not work (2.9.7). A game channel belongs
---   to whoever is in it first, so a name can be locked, or silent for some. The names of the walk (Net.Channels,
---   Net.ChannelSlots) stay as they are and come first; beside them there are hundreds of "stops" (WuberStopH17):
+-- Purpose: A second way for riders and drivers to meet when the first channel names do not work (2.9.7): the game asks for a
+--   password, takes no join, or brings nothing back. The names of the walk (Net.Channels, Net.ChannelSlots) stay as they are
+--   and come first; beside them there are hundreds of "stops" (WuberStopH17):
 --   * A driver whose own walk met a name that is locked, refused or silent holds up to K.POSTS stops, drawn by chance. Also one
---     who has been open K.IDLE_AFTER s without a paid ride, K.POSTS_IDLE of them: a name can be shut to new players while the
---     drivers inside notice nothing.
+--     who has been open K.IDLE_AFTER s without a paid ride, K.POSTS_IDLE of them: a name that works for the driver may
+--     not work for a new rider.
 --   * A rider who lists nobody looks at stops, one after another, up to K.AT_ONCE at a time: join, one question, K.ANSWER s,
 --     leave. One who lists drivers and still has no ride after K.ROUND_AFTER s looks at K.ROUND of them, once in
 --     K.ROUND_REST s, while her window is open.
 --   * The question on a stop is the cold ask's (a Q with an id, Net.ChannelSlots): a driver there answers by whisper with their
 --     own sign and their table, so one meeting brings everybody they know. A driver asks the same question on a new stop: their
 --     own message coming back proves the name, and another driver there answers it.
---   * Three rings, each part of the next (K.RINGS: 100, 400 and 1,600 names): few names meet fast, many are hard to hold. A
---     client goes to the next ring when most names it tried itself did not work; a rider who finds nobody takes some looks from
---     the wider rings too (K.MIX), as she cannot see why. The numbers change once a day, so nobody keeps a name for good.
+--   * Three rings, each part of the next (K.RINGS: 100, 400 and 1,600 names): on few names two clients meet sooner,
+--     of many some always work. A client goes to the next ring when most names it tried itself did not work; a rider who finds
+--     nobody takes some looks from the wider rings too (K.MIX), as she cannot see why. The numbers change once a day.
 --   Every client judges a name by its own joins and its own echo only (the network spec's rule 7); nothing here moves the name
 --   a driver speaks on. The player's own channels come first: K.FREE of the game's 20 places stay free, never /1 or /2, and
 --   nothing is joined, asked or left in a fight, in an instance or K.LOAD_QUIET s after a loading screen.
@@ -25,7 +25,7 @@
 -- Later: Net.Beacons (qArgs), Net.Transport (W.SendChannelOn, W.SendTo), Net.Discovery (capLeft)
 -- Events: On PLAYER_ENTERING_WORLD, Listen DRIVE_PAID, Listen DRIVE_RAID_DONE, login; fires (none)
 -- Standalone: no
--- Test: tests/v297/spread_test.lua
+-- Test: tests/v297/spread_test.lua (and spread_mend_test, spread_late_test)
 -- From: new in 2.9.7
 
 local _, W = ...
@@ -125,6 +125,7 @@ local function fresh()
 		echoAt = -1e9,      -- an own message last came back on a stop
 		restUntil = -1e9, rest = K.REST, slow = 1, noJoins = 0, takes = 0,
 		lastJoin = -1e9, loadAt = -1e9, paused = false,
+		quietUntil = -1e9,  -- the game held a question back: none on any stop before this
 		openAt = nil,       -- a driver: since when open; paidAt: the last paid ride
 		paidAt = -1e9, troubleAt = -1e9, meets = 0, meetAt = -1e9,
 		uiAt = nil,         -- a rider: since when the window is open
@@ -299,7 +300,7 @@ local function count(post)
 end
 
 -- A number from 0 to 1. Draws of its own (Park and Miller, begun from her name and clock): what is looked at here never shifts
--- what the rest of Wuber draws by chance.
+-- what the rest of Wuber draws by chance. The fine clock goes into every draw.
 local function chance()
 	if not S.seed then
 		local n = math.floor(now() * 1000) % 2147483646
@@ -307,7 +308,9 @@ local function chance()
 		S.seed = n + 1
 		for _ = 1, 3 do S.seed = S.seed * 16807 % 2147483647 end
 	end
-	S.seed = S.seed * 16807 % 2147483647
+	local clock = _G["debugprofilestop"]
+	local fine = type(clock) == "function" and tonumber(clock()) or now() * 1000
+	S.seed = (S.seed + math.floor(fine * 10000) % 2147483647) % 2147483647 * 16807 % 2147483647
 	return S.seed / 2147483647
 end
 
@@ -353,7 +356,8 @@ end
 local function leave(e, l)
 	local t = now()
 	if e.leaveAt and t - e.leaveAt < K.STUCK then return end
-	e.leaveAt = t
+	e.leaveAt, S.leftAt = t, t
+	S.sweepAt = S.sweepAt or t + 30 -- (a join may still come in, late)
 	if BaseMod.leaveOurs(e.name) then S.stats.leaves = S.stats.leaves + 1 end
 	if not (listed())[l] then S.held[l] = nil end
 end
@@ -362,7 +366,6 @@ end
 local function failed(e, l, why)
 	S.bad[l] = now() + K.BAD_KEEP
 	S.stats[why] = S.stats[why] + 1
-	if why == "nojoin" then S.sweepAt = now() + 30 end -- (it may still come in, late)
 	judge(false)
 	leave(e, l)
 end
@@ -385,9 +388,11 @@ local function ask(e)
 	for i = #args + 1, 7 do args[i] = "" end
 	e.id = newId()
 	args[8] = e.id
-	if not W.SendChannelOn(e.name, "Q", unpack(args, 1, math.max(8, #args))) then return false end
-	e.askAt, e.sentAt, e.echoAt = now(), nil, nil
-	return true
+	local askAt, sentAt, echoAt = e.askAt, e.sentAt, e.echoAt
+	e.askAt, e.sentAt, e.echoAt = now(), nil, nil -- (before the send: with a free outbox it goes at once, and Mod.sent notes it)
+	if W.SendChannelOn(e.name, "Q", unpack(args, 1, math.max(8, #args))) then return true end
+	e.askAt, e.sentAt, e.echoAt = askAt, sentAt, echoAt
+	return false
 end
 
 -- One held stop, looked at once a second.
@@ -420,7 +425,11 @@ local function step(e, l, t, list)
 	end
 	if not list[l] then S.held[l] = nil return end -- (gone from the list: a loading screen, or put out)
 	if e.refuse then return failed(e, l, "refused") end
-	if not e.askAt then ask(e) return end
+	if not e.askAt then
+		if t >= S.quietUntil and ask(e) then return end
+		if not e.post and (t < S.quietUntil or t - e.inAt >= K.SEND_WAIT) then leave(e, l) end -- (a look with no question to send)
+		return
+	end
 	if not e.sentAt then
 		if t - e.askAt >= K.SEND_WAIT then
 			if e.post then e.askAt = nil else leave(e, l) end
@@ -443,7 +452,7 @@ local function step(e, l, t, list)
 	end
 	if not e.post then
 		if t - e.sentAt >= K.ANSWER then leave(e, l) end
-	elseif t >= e.proveAt then
+	elseif t >= e.proveAt and t >= S.quietUntil then
 		e.proveIn = math.min(e.proveIn * 2, t - S.lostAt < K.TROUBLE_KEEP and K.PROVE_SOON or K.PROVE_MAX)
 		e.proveAt = t + e.proveIn * (0.9 + chance() * 0.2)
 		ask(e)
@@ -507,7 +516,7 @@ end
 
 -- (a /reload, or a client that ended in the middle: a stop still in the game's list that nobody holds is left)
 local function leftovers(list)
-	S.sweepAt = nil
+	S.sweepAt = now() - (S.leftAt or -1e9) < 30 and now() + 30 or nil
 	for l in pairs(list) do
 		if not S.held[l] and Mod.isName(l) then
 			S.held[l] = { name = l, place = 0, day = -1, joinAt = now(), inAt = now() }
@@ -525,13 +534,15 @@ function Mod.tick()
 		S.openAt = nil
 		if ui then S.uiAt = S.uiAt or t else S.uiAt, S.noneAt, S.listAt, S.roundLeft = nil, nil, nil, 0 end
 	end
-	if not drive and not ui and next(S.held) == nil and not S.sweepAt then return end
+	local sweep = S.sweepAt ~= nil and t >= S.sweepAt
+	if not drive and not ui and next(S.held) == nil and not sweep then return end
 	if W.InCombat() or W.InInstance() or t - S.loadAt < K.LOAD_QUIET then S.paused = true return end
-	local want = drive and needPosts(t) or 0
-	local pace = not drive and ui and lookPace(t) or nil
-	if want == 0 and not pace and next(S.held) == nil and not S.sweepAt then S.paused = false return end -- (a day with no trouble)
+	local mute = W.net.cantSend -- (an account that sends no addon message has nothing to ask or to answer on a stop)
+	local want = drive and not mute and needPosts(t) or 0
+	local pace = not drive and not mute and ui and lookPace(t) or nil
+	if want == 0 and not pace and next(S.held) == nil and not sweep then S.paused = false return end -- (a day with no trouble)
 	local list = listed()
-	if S.sweepAt and t >= S.sweepAt and next(list) ~= nil then leftovers(list) end
+	if sweep and next(list) ~= nil then leftovers(list) end
 	if S.paused then -- (what a fight or a loading screen did to a question says nothing about the name)
 		S.paused = false
 		for _, e in pairs(S.held) do
@@ -559,7 +570,7 @@ function Mod.tick()
 		end
 	end
 	if posts >= want then S.dayAt = nil end
-	if not drive and not pace then dropAll() end
+	if not drive and not pace and not (S.listAt and S.roundAt >= S.listAt) then dropAll() end -- (a round's last look ends by itself)
 	-- (the player joined channels of their own meanwhile: a stop gives its place back)
 	local _, n = listed()
 	if n > (ChanMod.limit and ChanMod.limit() or 18) + 2 - K.FREE then
@@ -639,10 +650,13 @@ function Mod.maySend(name)
 	return true
 end
 
--- Net.Transport: the game held a channel message of ours back: the stops wait, the first names go first.
-function Mod.throttled()
+-- Net.Transport: the game held a question on this stop back: the stops wait (no join and no question), the first names go on.
+function Mod.throttled(name)
+	local e = S.held[lower(name) or ""]
+	if e then e.askAt = nil end -- (it was not sent: asked again after the rest)
 	S.slow = math.min(S.slow * 2, K.SLOW_MAX)
-	S.restUntil = math.max(S.restUntil, now() + K.REST)
+	S.quietUntil = now() + K.REST
+	S.restUntil = math.max(S.restUntil, S.quietUntil)
 end
 
 -- Net.Channels: a password was asked for this stop. Net.Base: the game refused its join.

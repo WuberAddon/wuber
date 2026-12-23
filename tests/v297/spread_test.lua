@@ -150,7 +150,7 @@ test("297 spread: eighteen first names cannot be used: a new rider lists every d
 	end
 end)
 
-test("297 spread: her name is good for her and shut to new players: after twenty minutes without a ride she waits on three stops; a ride ends that", function()
+test("297 spread: her name works for her and not for new players: after twenty minutes without a ride she waits on three stops; a ride ends that", function()
 	local w = world(5)
 	local ds = drivers(w, 1)
 	local d = ds[1]
