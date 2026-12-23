@@ -570,7 +570,7 @@ local SEEDS, FIRST = tonumber(os.getenv("WUBER_EYES_SEEDS") or "") or 1, tonumbe
 local HOURS = tonumber(os.getenv("WUBER_EYES_HOURS") or "") or 1.5
 for seed = FIRST, FIRST + SEEDS - 1 do
 	test("200 honest drivers for an evening, seed " .. seed .. ": every one of them is offered at every moment", function()
-		local out = Eyes.evening({ seed = seed, hours = HOURS, gap = 240 })
+		local out = Eyes.evening({ seed = seed, hours = HOURS, gap = 900 })
 		local list = {}
 		for _, c in ipairs(out.caught) do list[#list + 1] = c.kind .. " after " .. clock(c.at) end
 		eq(#out.caught, 0, "left out (" .. table.concat(list, ", ") .. "), of 200 drivers and " .. out.said .. " messages")

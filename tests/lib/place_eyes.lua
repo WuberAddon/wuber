@@ -379,7 +379,14 @@ function Eyes.evening(o)
 			look = look + gap
 		end
 		if x[1] > e.w.time - start then e.w:advance(x[1] - (e.w.time - start)) end
-		if x[3] then Eyes.say(e, x[2], x[3], x[4]) else e.w:inject(x[2], "X~1", "WHISPER", e.r) end
+		if x[3] then
+			Eyes.say(e, x[2], x[3], x[4])
+			local d = Eyes.row(e, x[2]) -- (after every message the row says what the driver said; the lists are looked at every `gap` s)
+			if d and e.said[x[2]] == "open" and d.state ~= "open" and not seen[d.key] then
+				seen[d.key] = true
+				caught[#caught + 1] = { name = d.name, kind = kindOf[d.name], at = x[1], story = story[d.name] }
+			end
+		else e.w:inject(x[2], "X~1", "WHISPER", e.r) end
 	end
 	return { caught = caught, said = #all, e = e, story = story, kindOf = kindOf, names = names }
 end
