@@ -118,12 +118,12 @@ local K = {
 	COLD_COOL = 120,    -- s after the last try before a rider who still lists nobody asks again
 	COLD_KEEP = 15,     -- s after a try in which a table tagged with its id is taken
 	COLD_SENDERS = 3,   -- drivers whose tagged tables one request takes
-	COLD_KNOWN = 300,   -- s a driver heard open on a name counts for the ranking
+	COLD_KNOWN = 300,   -- s a driver heard open on a name counts for the ranking, while she is on the list as open (coldKnown)
 	COLD_TOP = 2,       -- drivers who answer a cold Q (the first by the hash) ...
 	COLD_TOP_FEW = 3,   -- ... this many when the answering driver knows fewer than COLD_FEW others on that name
 	COLD_FEW = 4,
 	COLD_WAIT_MIN = 1,  -- s: a driver who knows nobody else there answers after a wait of this ...
-	COLD_WAIT_MAX = 4,  -- ... up to this, and only when no other driver's D was heard there meanwhile
+	COLD_WAIT_MAX = 4,  -- ... up to this, unless enough open drivers were heard there meanwhile to answer before her
 	COLD_BUDGET = 6,    -- cold answers a driver gives in COLD_WINDOW s at most (then the Q is skipped)
 	COLD_WINDOW = 60,
 	COLD_RIDER_GAP = 30, -- s: one rider gets one cold answer from this driver at most (another id is the same rider)
@@ -273,7 +273,7 @@ local S = {
 	coldRider = {},    -- [rider key] = now(): a driver's last cold answer to that rider
 	coldLater = {},    -- [rider key] = a cold Q heard inside her K.COLD_RIDER_GAP, looked at again when it ends
 	coldAnswers = {},  -- times of a driver's cold answers (her budget)
-	openOn = {},       -- [lower name] = { [driver key] = now() }: drivers heard OPEN on that name (their D)
+	openOn = {},       -- [lower name] = { [driver key] = now() }: D heard there that said open (coldKnown asks the list as well)
 	otherDAt = {},     -- [lower name] = now(): the last D heard there
 	skip = {},         -- [lower name] = until: a rider with no voice set that name aside (dead, refused, no echo)
 	uiWas = false,     -- her window was open at the last quick look
@@ -1293,7 +1293,8 @@ end
 -- A 2.6.5 open driver who hears it answers only when she is among the first K.COLD_TOP (K.COLD_TOP_FEW when she knows
 -- fewer than K.COLD_FEW others there) of the drivers she heard open on that name in K.COLD_KNOWN s plus herself, ranked by
 -- a hash of the rider's key and theirs: the same few for every listener, never a lottery. One who knows nobody there waits
--- K.COLD_WAIT_MIN..MAX s and answers only when no other D was heard there meanwhile. The answer is a table question's
+-- K.COLD_WAIT_MIN..MAX s and ranks again with whom she has heard by then. (2.9.8) Only a driver on her own list counts, open
+-- and heard first-hand (coldKnown): one a rider would see too. The answer is a table question's
 -- (Net.Beacons turnAnswer: her D, then her table with the id in its fourth field), at most K.COLD_BUDGET in
 -- K.COLD_WINDOW s and one per rider in K.COLD_RIDER_GAP s. The rider takes tagged tables from K.COLD_SENDERS drivers within
 -- K.COLD_KEEP s of a try (the turn code, under the rules of a turn's answer); the D makes the first listing.
@@ -1578,6 +1579,38 @@ local function coldAnswer(addr, key, id, ver)
 	return true
 end
 
+-- (2.9.8) The other drivers she knows to be open on the name l now: heard open there in K.COLD_KNOWN s, and on her list (or
+-- hidden from it) as open from their own word. What the list did not take (no fare, another faction or realm type) is nobody
+-- a rider finds, so it answers for nobody.
+local function coldKnown(l, rider)
+	local t, me, on, known = now(), myKey(), S.openOn[l] or {}, {}
+	for k, at in pairs(on) do
+		if t - at > K.COLD_KNOWN then on[k] = nil
+		elseif k ~= me and k ~= rider then
+			local d = type(W.drivers) == "table" and W.drivers[k] or type(W.hiddenDrivers) == "table" and W.hiddenDrivers[k] or nil
+			if type(d) == "table" and d.state == "open" and not d.told then known[#known + 1] = k end
+		end
+	end
+	return known
+end
+
+-- Whether she is among the few who answer this rider, by the hash over the drivers in known and herself.
+local function coldTurn(known, rider)
+	local me = myKey()
+	local top = #known < K.COLD_FEW and K.COLD_TOP_FEW or K.COLD_TOP
+	known[#known + 1] = me
+	local h = {}
+	for _, k in ipairs(known) do h[k] = coldHash(rider .. "|" .. k) end
+	table.sort(known, function(a, b)
+		if h[a] ~= h[b] then return h[a] < h[b] end
+		return a < b
+	end)
+	for i = 1, math.min(top, #known) do
+		if known[i] == me then return true end
+	end
+	return false
+end
+
 -- Net.Inbox, a Q heard on a channel of ours: true when it is a cold ask (a version and a request id) that this handles,
 -- so the old public answer is not given; false for any other Q (an older rider's: answered the old way).
 function Mod.coldHeard(addr, key, f, chanName, localID, late)
@@ -1612,18 +1645,14 @@ function Mod.coldHeard(addr, key, f, chanName, localID, late)
 		return true
 	end
 	local l = nameOf(chanName, localID) or lower(W.CHANNEL) or ""
-	local on, known = S.openOn[l] or {}, {}
-	for k, at in pairs(on) do
-		if t - at > K.COLD_KNOWN then on[k] = nil
-		elseif k ~= me and k ~= key then known[#known + 1] = k end
-	end
+	local known = coldKnown(l, key)
 	if #known == 0 and late then -- (she has waited the gap already: no second wait)
 		W.Safe("cold answer", coldAnswer, addr, key, id, ver)
 		return true
 	end
 	if #known == 0 then
 		W.After(K.COLD_WAIT_MIN + math.random() * (K.COLD_WAIT_MAX - K.COLD_WAIT_MIN), function()
-			if (S.otherDAt[l] or -1e9) >= t then
+			if not coldTurn(coldKnown(l, key), key) then
 				S.stats.coldSkipped = S.stats.coldSkipped + 1
 				return
 			end
@@ -1631,20 +1660,7 @@ function Mod.coldHeard(addr, key, f, chanName, localID, late)
 		end)
 		return true
 	end
-	local top = #known < K.COLD_FEW and K.COLD_TOP_FEW or K.COLD_TOP
-	known[#known + 1] = me
-	local h = {}
-	for _, k in ipairs(known) do h[k] = coldHash(key .. "|" .. k) end
-	table.sort(known, function(a, b)
-		if h[a] ~= h[b] then return h[a] < h[b] end
-		return a < b
-	end)
-	for i = 1, math.min(top, #known) do
-		if known[i] == me then
-			coldAnswer(addr, key, id, ver)
-			return true
-		end
-	end
+	if coldTurn(known, key) then coldAnswer(addr, key, id, ver) end
 	return true
 end
 

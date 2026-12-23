@@ -536,8 +536,9 @@ function W.KnownDrivers()
 	-- the seeds of our ruleset (W.SEEDS; the founders first on theirs). 2.6.5: a server the code cannot name (no realm name,
 	-- a server number not in W.FOUNDER_SERVERS) gets every ruleset's starter names, the founders left out (entry() drops them
 	-- off their ruleset), so a newcomer there has someone to ask: before, she had nobody until a public advert
+	-- (2.9.8) the same when all there is to go by is what other players said ("peers"): their word takes no name from her
 	local seedNames = W.SeedList()
-	if #seedNames == 0 and W.Ruleset() == nil then seedNames = unknownServerSeeds() end
+	if #seedNames == 0 and (W.Ruleset() == nil or W.RulesetSource() == "peers") then seedNames = unknownServerSeeds() end
 	local seedN = 0 -- (the starter names' own places in the list: the founders head it on their ruleset and are not among them)
 	for i, sname in ipairs(seedNames) do
 		local e = entry(sname, true)

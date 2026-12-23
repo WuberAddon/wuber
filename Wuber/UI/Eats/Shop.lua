@@ -10,7 +10,8 @@
 -- API: Eats.ShopDraw, Eats.DrawOffers, Eats.SHOP_WORDS
 -- Internals: WORDS, NOTE, MAX_ROWS, made, offerHolders, cancelNotice, openAskInnChat, lastScrollReady, refreshOffersScroll, buildShop, para, pill, stepper, rankRow, put, listed, has, canMake,
 --   offers, kindChoices, pickedIndex, drawKind, drawMore, marks, mark, rowLabel, drawList, drawSheet, drawStatus, buildOffer, drawOffer
--- Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Net, Eats.Mage, Eats.Order, UI.Eats.Card, UI.Eats.Console
+--   (2.9.8) sh.fee: the fee Order has shown long enough to be read (KitMod.ReadPrice), the most a press orders at
+-- Uses: UI.Kit, Eats.Core, Eats.Switch, Eats.Items, Eats.Net, Eats.Mage, Eats.Order, UI.Eats.Card, UI.Eats.Console
 -- Later: (none)
 -- Events: listens Listen EATS, On PLAYER_REGEN_ENABLED, On GROUP_ROSTER_UPDATE, On BAG_UPDATE_DELAYED, On BAG_UPDATE_COOLDOWN, On PLAYER_CONTROL_GAINED, On PLAYER_CONTROL_LOST; fires (none)
 -- Standalone: no
@@ -19,14 +20,16 @@
 --
 local _, W = ...
 local Eats = W.Mod("Eats.Core")
-local Mod = W.Module("UI.Eats.Shop", { "Eats.Core", "Eats.Switch", "Eats.Items", "Eats.Net", "Eats.Mage", "Eats.Order",
+local Mod = W.Module("UI.Eats.Shop", { "UI.Kit", "Eats.Core", "Eats.Switch", "Eats.Items", "Eats.Net", "Eats.Mage", "Eats.Order",
 	"UI.Eats.Card", "UI.Eats.Console" })
 if not Eats.ENABLED then return end
 local T = W.Theme
 local OrderMod = W.Mod("Eats.Order")
+local KitMod = W.Mod("UI.Kit")
 
 local GAP = 8
 local MAX_ROWS = 6   -- Mages listed at most
+local FEE_HOLD = 0.6 -- s after "the fee has changed" in which Order does nothing: the second press of a double-click
 local STEP_W, STEP_H = 120, 30 -- (2.8.0) the compact stepper at the right of a stack row
 -- (2.8.0) one point, the old ones cleared first
 local function anchor(f, ...)
@@ -79,6 +82,7 @@ local function note(why, secs)
 	if why == "zone" then return W.L["The game didn't say which zone you're in"] end -- drawn by a T.Para line (wraps)
 	if why == "mage" then return W.L["That Mage isn't delivering any more"] end -- drawn by a T.Para line (wraps)
 	if why == "send" then return W.L["Orders aren't getting through on this client"] end -- drawn by a T.Para line (wraps)
+	if why == "fee" then return W.L["Their price has just changed."] end -- drawn by a T.Para line (wraps)
 	return nil
 end
 
@@ -299,7 +303,7 @@ local function loadLastStacks(c)
 end
 
 local function buildShop(card, holder, inner)
-	local sh = { holder = holder, inner = inner, st = { mode = "list", water = 0, food = 0 }, rows = {} }
+	local sh = { holder = holder, inner = inner, st = { mode = "list", water = 0, food = 0 }, rows = {}, fee = KitMod.ReadPrice() }
 	local st = sh.st
 	local function redraw() if type(Eats.RefreshCard) == "function" then Eats.RefreshCard() end end
 	local function act(fn)
@@ -338,6 +342,7 @@ local function buildShop(card, holder, inner)
 			if st.changing and (st.water + st.food) > 0 then w, f = st.water, st.food end
 			st.mode, st.mage, st.water, st.food, st.waterId, st.foodId = "sheet", c.key, w, f, nil, nil
 			st.more, st.changing, st.reveal = false, nil, true -- (Ride home's list brings Order into view once)
+			sh.fee.Pick()
 		end))
 	end
 	sh.head = para(holder, inner, "body", "white", "medium")
@@ -366,6 +371,7 @@ local function buildShop(card, holder, inner)
 	sh.cap = para(holder, inner, "caption", "muted")
 	sh.promise = para(holder, inner, "caption", "muted")
 	sh.order = pill(holder, inner, WORDS.order, "primary", act(function()
+		if sh.feeTill and KitMod.now() < sh.feeTill then st.note = note("fee") return end
 		local c = courierByKey(st.mage)
 		if c then
 			if not offers(c, "water") then st.water, st.waterId = 0, nil end
@@ -390,7 +396,11 @@ local function buildShop(card, holder, inner)
 			rows[#rows + 1] = { item = item, stacks = st.food }
 		end
 		if #rows == 0 then return end
-		local id, why, secs = Eats.PlaceOrder(st.mage, rows)
+		local id, why, secs = Eats.PlaceOrder(st.mage, rows, sh.fee.Read(st.mage))
+		if why == "fee" then
+			sh.fee.Forget() -- (told now: the next press is for the fee the button says next)
+			sh.feeTill = KitMod.now() + FEE_HOLD
+		end
 		if id then
 			saveLastStacks(st.water, st.food)
 			st.mode, st.water, st.food, st.waterId, st.foodId = "list", 0, 0, nil, nil -- (the status shows while the order is the latest)
@@ -561,6 +571,7 @@ local function drawSheet(sh, y)
 	-- list's top at the window's normal size once Order is brought into view, and the price must show beside Order
 	local orderText = (tonumber(c.fee) or 0) > 0 and (WORDS.order .. " \194\183 " .. W.Money(c.fee)) or WORDS.order
 	sh.order:SetLabel(orderText)
+	sh.fee.Say(c.key, tonumber(c.fee) or 0)
 	T.Tip(sh.order, orderText)
 	sh.orderTop = y
 	y = put(h, sh.order, sh.total() > 0, y)
