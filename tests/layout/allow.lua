@@ -233,6 +233,7 @@ local LIST = {
 	{ kind = "art", key = "^Bug%.lua:%d+.- over portal", known = "bug report: the art rule (plan 3.1, text fit group 4) found this text over a picture on the code of 5 Dec 2026; the screen that draws it moves the words clear of the picture and removes this entry" },
 	-- (2.6.2 step 14) empty Ride home below the Wuber Eats card scrolls in the folded view when the stack exceeds the clip
 	{ kind = "clipped", screen = "^home_eats_.*/folded$", key = "^Home%.lua:%d+%(Tokens%.lua%) ", detail = "view Home%.lua:%d+ Frame %(bottom", reason = "empty Ride home below the Wuber Eats card scrolls in the folded view when the stack is taller than the clip; whole once scrolled into view" },
+	{ locale = "zhCN", kind = "clipped", screen = "^home_eats_on/unfolded$", key = "^Home%.lua:%d+%(Tokens%.lua%) ", detail = "view Home%.lua:%d+ Frame %(bottom", reason = "(3.0.0) zhCN: the same scrolling list in the wide window: the line while Wuber looks for drivers lies across its lower edge; whole once scrolled into view. The new Ride home (claude/300-home) takes this entry out" },
 	-- (2.8.0 release fix) the order screen opened inside Ride home's list (tests/layout/eats_screens.lua home_eats_order): the list
 	-- scrolls itself so the gold Order button stands whole and clear of the edge fades (tests/eats/order_fold_test.lua); at the
 	-- normal size the screen is taller than the list, so a line of it can lie across an edge. Only the screen's text lines (Tokens),
