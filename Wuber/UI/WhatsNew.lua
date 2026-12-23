@@ -214,6 +214,7 @@ notes["2.9.8"] = {
 	title = W.L["What's new in Wuber 2.9.8"],
 	W.L["Riders your clickers hear in chat are invited or whispered automatically again, following your own settings."],
 	W.L["You don't have to mark your clickers as your own windows for that."],
+	W.L["Don't want to see the hats? Switch them off in Settings, under Sound and effects."], -- (again, for players who skipped 2.9.7; stays last)
 }
 end)
 
