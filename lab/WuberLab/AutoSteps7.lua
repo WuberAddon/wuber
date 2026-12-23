@@ -1574,15 +1574,15 @@ do
 				if fn(UI, "RefreshNow") then UI.RefreshNow() end
 				local hs = uiState(W) and uiState(W).screens and uiState(W).screens.home
 				local fy = hs and hs.forYou
-				local row1 = fy and fy.rows and fy.rows[1]
-				local beforeShown = row1 and shown(row1) or false
+				local row1 = fy and (fy.chips and fy.chips[1] or fy.rows and fy.rows[1]) -- (3.0.0: the row is chips[1]; before it, rows[1])
+				local beforeShown = row1 and shown(fy) and shown(row1) or false
 				local clicked = false
 				if row1 and row1.close then
 					local oc = script(row1.close, "OnClick")
 					if oc then pcall(oc, row1.close, "LeftButton") clicked = true end
 				end
 				if fn(UI, "RefreshNow") then UI.RefreshNow() end
-				local afterShown = row1 and shown(row1) or false
+				local afterShown = row1 and shown(fy) and shown(row1) or false
 				local savedDis = ch and type(ch.forYouDismissed) == "table" and next(ch.forYouDismissed) ~= nil
 				W.ForYou = oldFY
 				W.db.nextStop = oldNS
@@ -2152,9 +2152,14 @@ do
 				local btn = st and st.controls and st.controls.coach
 				local started, step1 = false, false
 				if btn then
+					-- (3.0.0) the tips wait while a rider is being summoned: the pretend riders of the Lab's console step aside for this press
+					local DR = W.Drive
+					local riders = type(DR) == "table" and DR.customers
+					if type(riders) == "table" then DR.customers = {} end
 					local pressed = X.press(btn)
 					if pressed and fn(UI, "RefreshNow") then UI.RefreshNow() end
 					if pressed and fn(UI, "MaybeCoach") then UI.MaybeCoach() end
+					if type(riders) == "table" then DR.customers = riders end
 					local ui = uiState(W)
 					started = ui and ui.coaching == true and W.db.coach == false or false
 					step1 = started and (ui.coachStep == nil or ui.coachStep == 1) or false

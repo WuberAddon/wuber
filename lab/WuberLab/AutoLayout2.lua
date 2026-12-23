@@ -3158,7 +3158,6 @@ do
 			shotStub(w, "Sound", function() end)
 			if w.UI and w.UI.state and w.UI.state.win and w.UI.state.win.Hide then w.UI.state.win:Hide() end
 			if w.UI and w.UI.Toggle and w.UI.state and w.UI.state.win and w.UI.state.win:IsShown() then w.UI.Toggle(false) end
-			if w.UI and w.UI.state and w.UI.state.phone and w.UI.state.phone.Hide then w.UI.state.phone:Hide() end
 			local mm = w.UI and w.UI.state and w.UI.state.minimap
 			if mm and mm:IsShown() then
 				mm:Hide()
@@ -4471,7 +4470,6 @@ do
 		if w.UI and w.UI.Toggle and w.UI.IsShown and w.UI.IsShown() then w.UI.Toggle(false) end
 		if w.UI and w.UI.state then
 			if w.UI.state.win and w.UI.state.win.Hide then w.UI.state.win:Hide() end
-			if w.UI.state.phone and w.UI.state.phone.Hide then w.UI.state.phone:Hide() end
 		end
 		for _, name in ipairs({ "WuberDriveButton", "WuberDriveMini", "WuberDriveFrame", "WuberInFlight", "WuberNewsCard", "WuberCrewOffer", "WuberBell" }) do
 			local f = rawget(_G, name)

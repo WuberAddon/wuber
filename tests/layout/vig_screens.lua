@@ -44,7 +44,6 @@ function X.install(L, W)
 			shotStub(w, "Sound", function() end)
 			if w.UI and w.UI.state and w.UI.state.win and w.UI.state.win.Hide then w.UI.state.win:Hide() end
 			if w.UI and w.UI.Toggle and w.UI.state and w.UI.state.win and w.UI.state.win:IsShown() then w.UI.Toggle(false) end
-			if w.UI and w.UI.state and w.UI.state.phone and w.UI.state.phone.Hide then w.UI.state.phone:Hide() end
 			local mm = w.UI and w.UI.state and w.UI.state.minimap
 			if mm and mm:IsShown() then
 				mm:Hide()
