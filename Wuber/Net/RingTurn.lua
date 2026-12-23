@@ -591,6 +591,7 @@ local function applyTurnRow(row, from, place, t, me, askedAt)
 			d.state, d.price, d.heard, d.whisperAt = st, row.price, math.max(d.heard or 0, t - row.age), t
 			if row.price > W.WUBER_HOUR_PRICE then d.wuberHour = nil end -- (2.9.6: a row carries no mark, and above the hour's price none counts)
 			W.Mod("Net.Beacons").priceHeard(d) -- (her own word, as a D: the order goes by it the same way)
+			W.Mod("Net.Beacons").standHeard(d) -- (2.9.9)
 			L.changed = true
 		end
 		return
@@ -623,7 +624,7 @@ local function applyTurnRow(row, from, place, t, me, askedAt)
 		-- One change is shown before her answer: a busy driver who is open again, at the price she gave herself. It puts nobody
 		-- behind, so no question of its own leaves for it: she is asked at the next turn, in another driver's place
 		local st = I().STATE[row.state]
-		if row.mark == 1 and st and st ~= "paused" and (d.state ~= st or d.price ~= row.price) then
+		if row.mark == 1 and st and st ~= "paused" and ((d.saidState or d.state) ~= st or d.price ~= row.price) then
 			TT.recheck[key] = t
 			TT.st.conflicts = (TT.st.conflicts or 0) + 1
 			local no = TT.denied[key]
