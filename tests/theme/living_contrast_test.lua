@@ -380,7 +380,7 @@ local function drawn(client)
 			if a > 0.005 and r and r.w > 0 and r.h > 0 then
 				local b = clipBox(obj, E.box(r))
 				if b.r > b.l and b.t > b.b then
-					list[#list + 1] = { obj = obj, s = s, box = b, a = a, z = zOf(obj, order), glass = glassPart[obj] == true }
+					list[#list + 1] = { obj = obj, s = s, box = b, whole = E.box(r), a = a, z = zOf(obj, order), glass = glassPart[obj] == true }
 				end
 			end
 		end
@@ -395,13 +395,23 @@ local function texName(tx)
 		.. "@L" .. tostring(tx.z[2]) .. "/" .. tostring(tx.s.layer) .. tostring(tx.s.sublevel or 0)
 end
 
+-- how solid a fill is at one point: a soft edge (a gradient) fades from one end to the other, as the game draws it
+local function solidAt(tx, x, y)
+	local g = tx.s.gradient
+	if type(g) ~= "table" then return tx.a end
+	local b, across = tx.whole, g[1] == "HORIZONTAL"
+	local part = across and (x - b.l) / (b.r - b.l) or not across and (y - b.b) / (b.t - b.b)
+	local a0, a1 = g[2].a or 1, g[3].a or 1
+	return tx.a * (a0 + (a1 - a0) * part)
+end
+
 local function under(list, z, x, y, top)
 	for i = #list, 1, -1 do
 		local tx = list[i]
 		if E.above(z, tx.z) and tx.z[2] < top and x >= tx.box.l and x <= tx.box.r and y >= tx.box.b and y <= tx.box.t then
 			if tx.obj.wuberGlass then return "layer" end
 			local blend = tx.s.blend
-			if blend ~= "ADD" and blend ~= "MOD" and tx.a >= 0.5 then return texName(tx) end
+			if blend ~= "ADD" and blend ~= "MOD" and solidAt(tx, x, y) >= 0.5 then return texName(tx) end
 		end
 	end
 	return "nothing"

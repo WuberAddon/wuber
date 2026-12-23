@@ -416,13 +416,14 @@ local function slotsOnce()
 	return scanned
 end
 
-test("text fit slots: the scan finds the kit's slots with their typed boxes (Book 76x22, Reset to default 150x34, a main button)", function()
+test("text fit slots: the scan finds the kit's slots with their typed boxes (Stop 90x28, Reset to default 150x34, a main button)", function()
 	local sc = slotsOnce()
 	local by = {}
 	for _, s in ipairs(sc.slots) do by[slotKey(s)] = s end
-	local book = by["UI/Bird.lua | Book"] -- (3.0.0: the guide's pills take their words from Mod.Data, so they are no typed slots)
-	ok(book, "the flight map card's Book pill is a slot")
-	eq(book and book.w, 76, "Book width") eq(book and book.h, 22, "Book height") eq(book and book.lines, 1, "one line under 34 high")
+	-- (3.0.0: the pills of the guide and of the flight map card take their words from Mod.Data, so they are no typed slots)
+	local stop = by["UI/Settings/ThemePicker.lua | Stop"]
+	ok(stop, "the theme picker's Stop pill is a slot")
+	eq(stop and stop.w, 90, "Stop width") eq(stop and stop.h, 28, "Stop height") eq(stop and stop.lines, 1, "one line under 34 high")
 	local reset = by["UI/Driver/Messages.lua | Reset to default"]
 	ok(reset, "Messages' Reset to default pill is a slot")
 	eq(reset and reset.w, 150, "Reset width") eq(reset and reset.lines, 2, "two lines at 34 high")
