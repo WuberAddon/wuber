@@ -14,16 +14,17 @@
 --   order by Soul Shards, CFG field 16),
 --   DR.WuberHourWindow, DR.WuberHourOptedIn, DR.WuberHourActive, DR.WuberHourJoinToday, DR.WuberHourSkipToday,
 --   DR.WuberHourSetAuto, DR.EffectivePrice, DR.WuberHourWire, DR.WuberHourHeard, DR.ClearWuberHour, DR.CheckWuberHourNudge, DR.WuberHourAdvertDue (2.9.1 WUBER HOUR, CFG field 17),
---   DR.SetOpen, DR.SetPaused, DR.LastRide, DR.SetLastRide, DR.UnfinishedCount, DR.LastRideOwed, DR.CheckLastRide, DR.SetPrice, DR.SetDest, DR.SetService, DR.SetCaster, DR.NameOf,
+--   DR.SetOpen, DR.LeadOpen, DR.OpenedBy (2.9.6: the leading crew Warlock's Open), DR.SetPaused, DR.LastRide, DR.SetLastRide, DR.UnfinishedCount, DR.LastRideOwed, DR.CheckLastRide, DR.SetPrice, DR.SetDest, DR.SetService, DR.SetCaster, DR.NameOf,
 --   DR.Summoners, DR.SetSummoners, DR.AddSummoner, DR.RemoveSummoner, DR.SetOpt, DR.CastOrder,
 --   DR.MainCaster, DR.CanCast, DR.MayCast, DR.NextCaster, DR.Payee, DR.PayeeHasApp, DR.WhoIs,
 --   DR.TeamShards, DR.ShardsChanged, DR.AdTargets, DR.NextAd, DR.MarkAdvert, DR.AdvertDue,
 --   DR.AdvertText, DR.CheckAdvert
 -- Internals: myKey, o, AUTO_LINES, autoSeen, parkFrom, clickersOffline, onCallFrom, hasTwoCrew, crewOnCall, missingCrew,
---   crewTurns, knownShards, turnsShared, byShards
+--   crewTurns, knownShards, turnsShared, byShards, shutDue, leadMoved
 -- Uses: (none)
 -- Later: (none)
--- Events: listens On BAG_UPDATE_DELAYED, On PLAYER_FLAGS_CHANGED, On PLAYER_ENTERING_WORLD, Listen ADVERT, Listen WUBER_HOUR_CHANGED, login; fires DRIVE_CREW, SETTINGS
+-- Events: listens On BAG_UPDATE_DELAYED, On PLAYER_FLAGS_CHANGED, On PLAYER_ENTERING_WORLD, On PARTY_LEADER_CHANGED, On GROUP_ROSTER_UPDATE,
+--   On GROUP_LEFT, Listen ADVERT, Listen WUBER_HOUR_CHANGED, login; fires DRIVE_CREW, SETTINGS
 -- Standalone: no
 -- Test: tests/drive/service_test.lua
 -- From: Drive_Service.lua 1-602 (Wuber 2.2.1)
@@ -387,6 +388,61 @@ W.Listen("DRIVE_CREW", function()
 	if DR.on then DR.AutoPauseCheck() end
 end)
 
+-- (2.9.6) In a captain's window: the Warlock who leads the group (k: in my crew, not marked as my own window) pressed Open
+-- (on) or Close. Their Open opens this window too: they invite, and I may be the one to summon. Their Close ends only what
+-- they opened (DR.openedBy; nil = I opened). After my own Close in this group only I open again (ch.shut), and a window that
+-- follows mine hears that I am closed, so nobody is invited for me. Returns false when their word did not count.
+local shutDue = false
+function DR.LeadOpen(k, on)
+	local m = DR.CrewEntry(k)
+	if not m or m.role ~= "lock" or m.app == false or DR.NoWarlock(k) or DR.Mode() ~= "sell" then return true end
+	if DR.Role() ~= "driver" then -- (a clicker without a captain: open is what the leading Warlock says)
+		if DR.crewOpen ~= on then
+			DR.crewOpen = on
+			W.Fire("SETTINGS", "drive")
+			DR.Changed()
+		end
+		return true
+	end
+	local ch = DR.char()
+	if not DR.IsWarlock() or (ch.drive == true) == on then return true end -- (a runner who is no Warlock opens and closes alone)
+	if on and ch.shut then
+		if not shutDue and not DR.CaptainToo(k) then
+			shutDue = true
+			W.After(0.3, function()
+				shutDue = false
+				if DR.on and DR.IsCaptain() and ch.drive ~= true then DR.SendConfig() end
+			end)
+		end
+		return false
+	end
+	if not on and DR.openedBy ~= k then return false end
+	ch.drive, DR.openedBy = on, on and k or nil
+	W.Fire("SETTINGS", "drive")
+	if on then W.Print(W.Lf("%s pressed Open, so you are open too.", DR.OpenedBy())) end
+	DR.Changed()
+	return true
+end
+
+-- Whose Open opened this window: their name, or nil when I did (or it is closed).
+function DR.OpenedBy()
+	local k = DR.openedBy
+	if not k or DR.char().drive ~= true then return nil end
+	return W.ShowName(DR.WhoIs(k), "driver", "full")
+end
+
+-- (another leader: what the last one opened is mine to close)
+local function leadMoved()
+	if DR.openedBy and not DR.IsLeaderKey(DR.openedBy) and (DR.IsLeader() or DR.LeaderOf()) then DR.openedBy = nil end
+end
+W.On("PARTY_LEADER_CHANGED", leadMoved)
+W.On("GROUP_ROSTER_UPDATE", leadMoved)
+-- (my own Close holds for this group: a new group or a new session starts afresh)
+W.On("GROUP_LEFT", function() DR.char().shut = nil end)
+W.On("PLAYER_ENTERING_WORLD", function(isInitialLogin)
+	if W.Plain(isInitialLogin) == true then DR.char().shut = nil end
+end)
+
 -- Open (GO ONLINE) or close; in raid mode Start / Stop raid summons. Returns ok, why ("rr",
 -- "provider", "class", "summoner": a non-Warlock runner with nobody to cast, "lead": raid
 -- summons without lead or assist, "crew": fewer than 3 of the crew in the group, DR.CREW_LINE).
@@ -410,7 +466,8 @@ function DR.SetOpen(on, waitCrew)
 	local ch = DR.char()
 	if ch.price < (W.MIN_PRICE or 5000) then ch.price = W.MIN_PRICE or 5000 end
 	local was = ch.drive == true
-	ch.drive = on
+	ch.drive, DR.openedBy = on, nil
+	if on then ch.shut = nil elseif was and ch.captain == "" and W.InGroup() then ch.shut = true end
 	if not on then
 		DR.adReminded, DR.adDue = nil, nil -- a later shift gets its own reminder
 		ch.lastRide = nil

@@ -5132,6 +5132,7 @@ L["If your messages stop coming back on Wuber's channel, Wuber now finds its way
 L["Where to? now shows how many Mages deliver, and a place you book never costs more than the button said."] = "“去哪里？”现在会显示有多少法师在送货，预订地点的价格也不会高于按钮上的价格。"
 L["Your VIG mark needs a new code, made for this character. Ask for it where you got the first one."] = "你的 VIG 标记需要一个专为该角色制作的新代码。请向给你第一个代码的人索取。"
 L["%s is not marked as your own window, so it can't change your settings. If it is yours, switch on My own window on the Crew page."] = "%s没有被标记为你自己的窗口，所以不能更改你的设置。如果是你的，请在“车队”页面打开“我自己的窗口”。"
+L["%s pressed Open, so you are open too."] = "%s点击了“开放”，所以你也已开放。"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper 已安装，但还没有此角色的司机列表。"

@@ -596,10 +596,11 @@ function DR.SteerKey(k)
 	return type(DR.BookOwn) == "function" and DR.BookOwn(k) == true
 end
 
--- Something from a crew member whose window is not marked was left alone: said once for each member until the next login or reload.
+-- Something from a crew member whose window is not marked was left alone: said once for each member until the next login or
+-- reload. Not about somebody who is the captain of a crew of their own: that is no window of mine to mark.
 local steerTold = {}
 function DR.SteerRefused(k)
-	if not k or steerTold[k] or not DR.TrustKey(k) then return false end
+	if not k or steerTold[k] or not DR.TrustKey(k) or DR.CaptainToo(k) then return false end
 	steerTold[k] = true
 	W.Print(W.Lf("%s is not marked as your own window, so it can't change your settings. If it is yours, switch on My own window on the Crew page.",
 		W.ShowName(DR.WhoIs(k), "driver", "full")))
@@ -719,6 +720,7 @@ function DR.DropCrewMember(k)
 		if W.Key(m.name) == k then
 			table.remove(c.crew, i)
 			DR.peers[k] = nil
+			if DR.openedBy == k then DR.openedBy = nil end
 			if DR.ClearStay then DR.ClearStay(k) end
 			W.Fire("DRIVE_CREW")
 			DR.Changed()

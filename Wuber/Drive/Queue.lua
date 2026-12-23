@@ -1573,7 +1573,7 @@ local function applyConfig(mine, a, b, c3, d, e, f, g, h, i, j, k)
 	if DR.Role() == "driver" and ch.captain == "" and not DR.IsWarlock() then
 		-- a runner of my own (any class) never mirrors another window's open
 	elseif DR.Role() == "driver" then
-		if ch.drive ~= on then ch.drive = on W.Fire("SETTINGS", "drive") end
+		if ch.drive ~= on then ch.drive, ch.shut, DR.openedBy = on, nil, nil W.Fire("SETTINGS", "drive") end
 	else
 		local was = DR.crewOpen == true
 		DR.crewOpen = on
@@ -1994,6 +1994,7 @@ function DR.Apply(kind, from, a, b, c3, d, e, f, g, h, i, j, k)
 		if not mine and DR.Unblacklist then DR.Unblacklist(a, true) end
 		return
 	elseif kind == "DROP" then
+		if not mine and not DR.GoldKey(from) then return end -- (2.9.6) a crew window that only clicks takes no rider off my list
 		if key and DR.units[key] then DR.ignored[key] = true end
 		if c then DR.Remove(c, "drop") end
 		return
