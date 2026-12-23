@@ -134,7 +134,8 @@ local RR_PLACES = {
 
 -- Names of W.PLACES that are common words in chat lines: never matched as a place.
 local STOP = { ["if"] = true, ["the"] = true, ["bay"] = true, ["hold"] = true, ["or"] = true, ["in"] = true,
-	["at"] = true, ["to"] = true, ["on"] = true, ["a"] = true, ["i"] = true, ["me"] = true, ["post"] = true }
+	["at"] = true, ["to"] = true, ["on"] = true, ["a"] = true, ["i"] = true, ["me"] = true, ["post"] = true,
+	["vc"] = true } -- (voice chat, and "you" in Portuguese; Where to? still takes it for The Deadmines)
 
 -- Lower case, apostrophes dropped, the rest not a letter or digit a space, padded with
 -- spaces so " word " finds whole words only.
@@ -220,7 +221,8 @@ DR.Distance = distance
 local allowed = W.TyposAllowed
 
 -- (2.9.7) words of their own one letter from a new place's name ("stocks", "Blackmaw"): no misspelt place
-local OWN_WORD = { stock = true, stack = true, stacks = true, socks = true, blackmail = true }
+local OWN_WORD = { stock = true, stack = true, stacks = true, socks = true, sticks = true, shocks = true, smocks = true, stocky = true,
+	stockt = true, blackmail = true, blackman = true, blackmage = true, blackcap = true }
 local function near(norm, phrase, words)
 	if has(norm, phrase) then return true end
 	local limit = allowed(#phrase)
@@ -313,6 +315,12 @@ function DR.DestNames()
 	local entry = DR.PlaceEntry(dest)
 	if entry then
 		for i = 2, #entry do add(entry[i]) end
+	end
+	-- (2.9.7) at a new entrance: also the names of the city or zone around it, which this spot was called before (W.GoesTo)
+	local at = W.ExactPlace and W.ExactPlace(dest)
+	local around = at and at.r and DR.PlaceEntry(at.wire)
+	if around then
+		for i = 2, #around do add(around[i]) end
 	end
 	for w in words:gmatch("[^,]+") do add(w) end
 	destList, destFor, destWordsFor = out, dest, words
@@ -916,7 +924,7 @@ function DR.PublicWant(text)
 			local e, served = m.entry, false
 			for _, st in ipairs(DR.Stations()) do
 				if st.open and #st.summoners > 0 and e and (DR.PlaceEntry(st.place) == e
-					or W.SamePlace(st.place, (e.place and e.place.name) or e[1])) then served = true end
+					or W.GoesTo(st.place, (e.place and e.place.name) or e[1])) then served = true end
 			end
 			if served then mine[#mine + 1] = m else kept[#kept + 1] = m end
 		end
@@ -1412,6 +1420,12 @@ function DR.Route(c, text)
 	if c.dest then
 		for _, st in ipairs(list) do
 			if W.SamePlace(st.place, c.dest) then
+				c.station, c.askWhere, c.elsewhere = st.place, nil, nil
+				return "ok"
+			end
+		end
+		for _, st in ipairs(list) do -- (2.9.7: "org" for the station at Ragefire Chasm's door, when none is in the city itself)
+			if W.GoesTo(st.place, c.dest) then
 				c.station, c.askWhere, c.elsewhere = st.place, nil, nil
 				return "ok"
 			end

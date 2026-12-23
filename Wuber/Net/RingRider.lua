@@ -651,7 +651,7 @@ end
 -- Bounty: an open driver who serves this place now (the loop of Net.Bounty without hearsay).
 function Mod.served(place)
 	for _, d in pairs(W.drivers) do
-		if not d.told and d.state == "open" and d.dest and W.SamePlace(d.dest, place) then return d end
+		if not d.told and d.state == "open" and d.dest and W.GoesTo(d.dest, place) then return d end
 	end
 	return nil
 end

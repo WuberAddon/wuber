@@ -5,7 +5,8 @@ local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 local ANITA, RIDER = T.ANITA, T.TESTCHAR
 local release = dofile(T.dir .. "/lib/release_dir.lua")(T)
-local NEW, OLD = "2.9.7", "v2.9.6"
+local NEW, OLD = "2.9.7", "v2.9.6" -- (NEW: what the entries say, p.since)
+local VER = "2.9.8" -- the first release that has them
 
 local LENT = {
 	[1436] = { "Westfall", 3, 1415, { 3300, 8000, 900, 800 } }, [1437] = { "Wetlands", 3, 1415, { 5000, 4200, 1000, 800 } },
@@ -160,8 +161,8 @@ local function ride(o)
 	if (o.driver == "old" or o.rider == "old") and not dir then print("SKIP 297 places, beside 2.9.6: " .. tostring(why)) return end
 	local w, d1 = T.newWorld(), at(o.place)
 	local function side(who) if o[who] == "old" then return { Wuber = dir } end end
-	local d = T.driver(w, ANITA, { spot = spot(d1), addonDirs = side("driver"), version = o.driver ~= "old" and NEW or nil })
-	local r = T.rider(w, RIDER, { spot = "Ratchet", addonDirs = side("rider"), version = o.rider ~= "old" and NEW or nil })
+	local d = T.driver(w, ANITA, { spot = spot(d1), addonDirs = side("driver"), version = o.driver ~= "old" and VER or nil })
+	local r = T.rider(w, RIDER, { spot = "Ratchet", addonDirs = side("rider"), version = o.rider ~= "old" and VER or nil })
 	T.settle(w)
 	r.W.db.autoAccept = false
 	T.goOnline(d)
@@ -216,7 +217,7 @@ local function crew(anaSpot, beaSpot, bea)
 	w:addBot(CAL, { spot = anaSpot, class = "MAGE" })
 	for _, me in ipairs({ ANITA, BEA }) do
 		local old = me == BEA and bea == "old"
-		c[me] = w:addClient(me, { spot = me == BEA and beaSpot or anaSpot, class = "WARLOCK", shards = 10, version = not old and NEW or nil,
+		c[me] = w:addClient(me, { spot = me == BEA and beaSpot or anaSpot, class = "WARLOCK", shards = 10, version = not old and VER or nil,
 			addonDirs = old and { Wuber = dir } or nil, saved = { Wuber = { chars = { [me:lower()] = { wizard = true, price = 50000,
 				crew = { { name = me == ANITA and BEA or ANITA, role = "lock", app = true }, { name = CAL, role = "helper", app = false } }, captain = me == BEA and ANITA or "" } } } } })
 	end
@@ -280,7 +281,7 @@ end)
 case("chat lines that ask for one are understood; common words are not", function()
 	local w = T.newWorld()
 	local function said(faction, name, place, text)
-		local d = T.driver(w, name, { spot = spot(at(place)), faction = faction, version = NEW })
+		local d = T.driver(w, name, { spot = spot(at(place)), faction = faction, version = VER })
 		w:advance(2)
 		eq(d.W.Drive.PublicWant(text), "match", text)
 	end

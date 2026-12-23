@@ -154,7 +154,9 @@ local function PlaceSpots(shown, stitched)
 			if m and x and y and p.kind ~= "zone" then
 				local nx, ny
 				if stitched then nx, ny = OpenMapPos(m, x, y, shown) else nx, ny = BlizzardPos(m, x, y, shown) end
-				if nx then list[#list + 1] = { p, nx, ny } end
+				-- (2.9.8) the fourth: an entrance inside a city (Ragefire Chasm) on a map that is not the city's own
+				local city = p.r and shown ~= p.under and (stitched or shown ~= m) and W.ExactPlace(p.wire)
+				if nx then list[#list + 1] = { p, nx, ny, city and city.kind == "city" } end
 			end
 		end
 	end
@@ -231,13 +233,20 @@ local function PlaceAtCursor(wide, child, shown, stitched) -- what the caller ha
 	local oke, es = call(child, "GetEffectiveScale")
 	es = oke and W.Num(es)
 	if not (es and es > 0) then es = s end
-	local best, bestD
+	-- (2.9.8) a city and an entrance in it stand on one spot of a zone's or a continent's map: there the city is meant
+	local best, bestD, door, doorD
 	for _, e in ipairs(PlaceSpots(shown, stitched)) do
 		local dx, dy = (e[2] - cx) * w * es, (e[3] - cy) * h * es
 		local d = math.sqrt(dx * dx + dy * dy)
-		if d <= RADIUS and (not bestD or d < bestD) then best, bestD = e[1], d end
+		if d <= RADIUS then
+			if e[4] then
+				if not doorD or d < doorD then door, doorD = e[1], d end
+			elseif not bestD or d < bestD then
+				best, bestD = e[1], d
+			end
+		end
 	end
-	if best then return best end
+	if best or door then return best or door end
 	local inside = cx >= 0 and cx <= 1 and cy >= 0 and cy <= 1
 	-- a city's own map is the city
 	if inside and not stitched and type(W.PLACES) == "table" then
@@ -297,7 +306,7 @@ end
 local function DriversTo(place)
 	local n, cheapest, cheapestOpen = 0, nil, nil
 	for _, d in ipairs(Drivers()) do
-		if d.state ~= "paused" and not (W.myKey and d.key == W.myKey) and Same(d.dest, place.name) then
+		if d.state ~= "paused" and not (W.myKey and d.key == W.myKey) and (Same(d.dest, place.name) or W.GoesTo(d.dest, place.name)) then
 			n = n + 1
 			local price = W.Num(d.price)
 			if price then
