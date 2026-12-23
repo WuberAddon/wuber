@@ -410,17 +410,13 @@ function H.compiled(path)
 	return chunk, err
 end
 
--- keep (a number): the first so many windows stay; without it every one goes.
-function H.release(keep)
-	keep = keep or 0
-	if keep == 0 then H.forbidOrphans = {} end
-	for i = #H.made, keep + 1, -1 do
-		local client = H.made[i]
+function H.release()
+	H.forbidOrphans = {}
+	for _, client in ipairs(H.made) do
 		for _, obj in ipairs(client.widgets or {}) do S[obj] = nil end
 		client.widgets, client.frames, client.eventFrames = {}, {}, nil
-		H.made[i] = nil
 	end
-	if keep == 0 then H.made = {} end
+	H.made = {}
 end
 
 local classes = {}

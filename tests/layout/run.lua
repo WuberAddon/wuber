@@ -647,14 +647,9 @@ end }
 local Stage = assert(loadfile(root .. "/tests/gallery/stage.lua"))(H, E, { root = root, newClient = newClient, sizes = sizes, wear = function(c, wear) return Wear.put(c.W, wear) end })
 Run.Stage = Stage
 
--- A screen that has been looked at is let go: each state and width is a fake game of its own, about 25 MB, and a layout run of its own
--- process kept all of them to its end (160 of them: 4 GB). Inside a test of tests/run.lua they stay: that frees them itself, after its transcript.
-local function letGo(keep) if not H.testName then H.release(keep) end end
-
 -- wears: every look and theme asked for; the screen is opened once and changes its clothes, as in Settings
 local function declaredShots(cfg, res, sel, wears, plain)
 	local ran = {} -- shot -> how many of its widths
-	local made = #H.made
 	for _, shot in ipairs(Declared.shots()) do
 		if wanted(sel, shot) then
 			for _, view in ipairs(shot.views) do
@@ -684,7 +679,6 @@ local function declaredShots(cfg, res, sel, wears, plain)
 					end
 				end
 				Run.wearing = nil
-				letGo(made)
 			end
 		end
 	end
@@ -768,11 +762,9 @@ function Run.config(cfg, opts)
 		res.probe = { fx = fx, seen = seen }
 	end
 	local wears = wearsOf(opts)
-	local made = #H.made
 	for _, wear in ipairs(toursToo(opts.screens) and wears or {}) do
 		Run.wearing = wear
 		res.shots = res.shots + tour(cfg, res, opts.screens)
-		letGo(made)
 		for _, sc in ipairs(opts.scenes ~= false and SCENES or {}) do
 			if wanted(opts.screens, sc) then
 				Run.lastScene = nil
@@ -785,7 +777,6 @@ function Run.config(cfg, opts)
 					res.shots = res.shots + 1
 					if w then errorsFrom(res, w, 0) end
 				end
-				letGo(made)
 			end
 		end
 	end
