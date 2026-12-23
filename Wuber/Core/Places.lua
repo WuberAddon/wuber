@@ -977,17 +977,23 @@ function W.MyPosition()
 end
 local myPosition = W.MyPosition
 
--- (2.9.9) The new place whose entrance the player stands at, or nil. Only on a map that has one is the position read.
+-- (2.9.9) The new place whose entrance the player stands at, or nil. Only on a map that has one is the position read, and once a
+-- frame there: every chat line asks, several times.
+local doorSpot, doorMap, doorTime
 function doorHere()
-	local mapID, x, y
+	local mapID, p
 	if W.MyPosition ~= myPosition then
+		local x, y
 		mapID, x, y = W.MyPosition()
+		p = W.DoorAt(mapID, x, y)
 	else
 		mapID = type(C_Map) == "table" and num(call(C_Map.GetBestMapForUnit, "player")) or nil
 		if not (mapID and DOORS[mapID]) then return nil end
-		mapID, x, y = myPosition()
+		if doorTime ~= GetTime() or doorMap ~= mapID then
+			doorSpot, doorMap, doorTime = W.DoorAt(myPosition()), mapID, GetTime()
+		end
+		p = doorSpot
 	end
-	local p = W.DoorAt(mapID, x, y)
 	if p and p.under == mapID then
 		-- the Undercity's map: up in the ruins, or in the halls below them
 		if exact(str(call(GetSubZoneText)) or "") ~= p and (type(IsIndoors) ~= "function" or W.Plain(call(IsIndoors))) then return nil end
