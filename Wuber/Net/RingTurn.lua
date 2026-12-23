@@ -589,6 +589,7 @@ local function applyTurnRow(row, from, place, t, me, askedAt)
 		local dSince = lb ~= nil and askedAt ~= nil and (lb.at or -1) >= askedAt
 		if d and not d.told and st and st ~= "paused" and not dSince then
 			d.state, d.price, d.heard, d.whisperAt = st, row.price, math.max(d.heard or 0, t - row.age), t
+			if row.price > W.WUBER_HOUR_PRICE then d.wuberHour = nil end -- (2.9.6: a row carries no mark, and above the hour's price none counts)
 			W.Mod("Net.Beacons").priceHeard(d) -- (her own word, as a D: the order goes by it the same way)
 			L.changed = true
 		end

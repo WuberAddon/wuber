@@ -648,6 +648,37 @@ test("296 settled hour: when the mark goes before the driver speaks, the row sta
 	T.clean(w)
 end)
 
+test("296 settled hour: a dearer price in the driver's own table takes the mark off their row", function()
+	local s = scene(55)
+	local w, r = s.w, s.r
+	setClock(r, 16, 30)
+	r.W.UI.Toggle(true)
+	s.say({ price = 6700, f = MARK })
+	eq(s.place(), 1, "setup: first with the mark")
+	local seen, told = 0, false
+	for t = 1, 300 do
+		w:advance(1)
+		if t % 60 == 0 then s.fair() end
+		local qs = T.msgs(w, "Q", ME, "WHISPER")
+		for i = seen + 1, #qs do
+			local _, _, f = r.W.Decode(qs[i].text)
+			if qs[i].target == MOVER and f and f[5] == "l" then
+				local fields = r.W.Mod("Net.RingList").buildZ("f", { { name = MOVER, state = "o", price = 20000, age = 0, mark = 1 } }, nil, SPOT)
+				w:inject(MOVER, r.W.Encode("Z", unpack(fields)), "WHISPER", r)
+			end
+		end
+		seen = #qs
+		local d = row(r, MOVER)
+		if d and d.price == 20000 then
+			told = true
+			eq(d.wuberHour, nil, "no mark at 2g")
+			eq(s.place(), 3, "last, " .. t .. " s")
+		end
+	end
+	ok(told, "setup: their own row was taken")
+	T.clean(w)
+end)
+
 ---------------------------------------------------------------------------
 -- The driver's side
 ---------------------------------------------------------------------------
