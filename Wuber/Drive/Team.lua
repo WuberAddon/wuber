@@ -274,11 +274,12 @@ end
 -- Who is here
 ---------------------------------------------------------------------------
 
--- (2.9.8) A crew window older than 2.9.8 would take the name of a new place for another station than its own: while one is
--- here, a HI names the place as that copy reads it (W.PlaceWire), and a mate's word for where I stand is my place.
+-- (2.9.8) A crew window older than 2.9.8 (2.9.8 itself is without the new places) would take the name of a new place for
+-- another station than its own: while one is here, a HI names the place as that copy reads it (W.PlaceWire), and a mate's word for where I stand is my place.
+local PLACES_VER = "2.9.8"
 local function olderCopyHere()
 	for _, peer in pairs(DR.peers) do
-		if not W.VerAtLeast(peer.version, "2.9.8") then return true end
+		if not W.VerAtLeast(peer.version, PLACES_VER) then return true end
 	end
 	return false
 end
@@ -553,7 +554,7 @@ local function heardHello(key, name, p)
 	p[3] = helloVersion(p[3])
 	local was = DR.apps[key]
 	local map = W.Int(p[11])
-	if p[10] and p[10] ~= "" and (olderCopyHere() or not W.VerAtLeast(p[3], "2.9.8")) then p[10] = W.PlaceFromWire(p[10], (W.DestHere())) end
+	if p[10] and p[10] ~= "" and (olderCopyHere() or not W.VerAtLeast(p[3], PLACES_VER)) then p[10] = W.PlaceFromWire(p[10], (W.DestHere())) end
 	DR.apps[key] = { name = name, version = p[3] or "?", role = p[8], class = p[9], at = GetTime(),
 		place = (p[10] and p[10] ~= "") and W.Clean(p[10], 32) or nil, map = (map and map > 0) and map or nil,
 		mode = (p[12] == "R" or p[12] == "r") and p[12] or nil, shards = W.Int(p[4]) }

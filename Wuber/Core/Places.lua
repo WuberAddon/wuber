@@ -4,7 +4,7 @@
 -- API: W.PLACES, W.CleanDest, W.NormPlace, W.ExactPlace, W.FindPlace, W.SearchPlaces, W.PlaceAt,
 --   W.MyPosition, W.DestHere, W.SamePlace, W.ZoneHere, W.SPAM_WORDS, W.SpamReason, W.SentenceSpam,
 --   W.CleanService, W.PlaceLabel,
---   W.PlaceFromWords, W.PlaceForMe, W.InZone, W.EditDistance, W.TyposAllowed,
+--   W.PlaceFromWords, W.PlaceForMe, W.InZone, W.GoesTo, W.EditDistance, W.TyposAllowed,
 --   W.ValidDest, W.WorldPos, W.PlaceWorld, W.CROSSINGS, W.SUMMON_SECS, W.TravelSaved, W.TimeValue,
 --   W.PLACES_WIRE_MAX, W.PlaceSide, W.PlaceUsable, W.PlaceWire, W.PlaceWireText, W.PlaceMatch, W.PlaceFromWire, W.PlaceFromBeacon, W.TownNear,
 --   W.FlightMasterPlace, W.OwnWay, W.DoorAt, W.HereIs
@@ -38,6 +38,7 @@
 --   W.PlaceFromBeacon(dest, mapID, x, y)  a heard beacon's place: the town back from the zone and the position
 --   W.FlightMasterPlace(id) the place of a flight master (W.TAXI.nodes id), or nil
 --   W.DoorAt(mapID, x, y, more)  the 2.9.8 place whose entrance is within its own few yards of there (more: yards added), or nil
+--   W.GoesTo(dest, place)  whether a driver whose place is dest serves riders who ask for place (a 2.9.8 entrance in a city: both)
 --   W.HereIs(dest)         whether the player stands at dest as any copy reads it (arrival, "you are already there")
 --   W.OwnWay(dest)         how this character gets there alone, from the flight paths it really has
 --   W.SUMMON_SECS          seconds a summon takes when the driver is ready (30): the one number the Fly or
@@ -540,7 +541,16 @@ end
 -- Whether destination `dest` is a town or dungeon inside zone `zone` (both names as written in W.PLACES).
 function W.InZone(dest, zone)
 	local p = exact(dest)
-	return p ~= nil and p.zone ~= nil and p.zone == zone
+	return p ~= nil and p.zone ~= nil and (p.zone == zone or p.r ~= nil and p.wire == zone)
+end
+
+-- Whether a driver whose place is `dest` serves riders who ask for `place`: the same place, or (2.9.8) the driver stands at a
+-- new entrance and `place` is what an older copy calls that spot. Ragefire Chasm's door is in Orgrimmar: whoever asks for
+-- Orgrimmar is still served there. Never the other way round.
+function W.GoesTo(dest, place)
+	if W.SamePlace(dest, place) then return true end
+	local p = exact(dest)
+	return p ~= nil and p.r ~= nil and W.SamePlace(p.wire, place)
 end
 
 -- Lower case that knows the accented Latin capitals and the Cyrillic ones (string.lower only surely knows ASCII).
