@@ -2090,16 +2090,18 @@ do
 end
 
 ---------------------------------------------------------------------------
--- (2.8.2) "Which server type are you on?": the one-tap question
+-- (2.8.2) "Which server type are you on?": the question
 -- The game names no realm on WoW Forever, and Wuber knows a server's realm type from the player's pick, its memory, the
--- founders' servers, the Wuber Helper's servers table or 3 or more other Wuber players there (Core.Base W.Ruleset).
+-- founders' servers or the Wuber Helper's servers table (Core.Base W.Ruleset).
 -- Only when none of those knows it, the first time it matters (the player opens Wuber's window, REALM_ASK_DELAY s or
 -- more after login, so other players had time to say it, and lists no driver, or the Helper's list cannot be picked
 -- without the type), this card asks once per server (account-wide, W.db.realmAsked[server id]: never again there,
--- also after Not now), until it is known: the region
--- (EU picked first, or the region most players here claimed), then one tap on the type sets it for this server
+-- also after Not now), until it is known: a tap on the region and one on the type, in either order, set it for this server
 -- (W.SetRuleset, as Settings' Realm type does). Not now or the x close it for the session. Beside the window, never
 -- over it; a fight, a cinematic or an instance takes it away, unseen, and it asks again when the window next opens.
+-- (2.9.7) What 3 or more other players here say, and more than twice as many as say anything else ("peers", Net.Beacons
+-- W.HeardRealmClaim), is a suggestion: the card opens with that region lit and that type marked, and the player answers it.
+-- What fewer say lights nothing; nor does Wuber pick a region of its own. With a region lit one tap on the type is the answer.
 -- (2.9.6) The type of the Helper's one list ("helperlist") is the weakest guess: the list may be for another character. Then
 -- it is asked too, also with drivers listed (VIG proofs, the channel's memory and the right Helper list hang on the answer),
 -- once per character (W.Char().realmAsked). Never while a ride runs, the player's own or one they give.
@@ -2108,16 +2110,18 @@ do
 	local REALM_ASK_DELAY = 60
 	local REALM_TYPES = { { id = "PvE", label = "PvE" }, { id = "PvP", label = "PvP" }, { id = "RP", label = "RP" },
 		{ id = "RPPvP", label = "RP-PvP" }, { id = "HC", label = "Hardcore" } }
-	local ra = { card = nil, shownSession = false, loginAt = nil, wanted = false, hooked = false, region = "EU" }
+	local ra = { card = nil, shownSession = false, loginAt = nil, wanted = false, hooked = false, region = nil, typ = nil } -- region: lit or tapped; typ: tapped while no region was
 
-	-- the realm type, and whether it is only the type of the Helper's one list (a guess worth asking about)
+	-- the realm type, whether it is only the type of the Helper's one list (a guess worth asking about), and whether only
+	-- other players' word
 	local function rulesetNow()
 		local rs = type(W.Ruleset) == "function" and call(W.Ruleset) or nil
-		return rs, rs ~= nil and type(W.RulesetSource) == "function" and call(W.RulesetSource) == "helperlist"
+		local from = rs ~= nil and type(W.RulesetSource) == "function" and call(W.RulesetSource) or nil
+		return rs, from == "helperlist", from == "peers"
 	end
 	local function settled()
-		local rs, weak = rulesetNow()
-		return rs ~= nil and not weak
+		local rs, weak, said = rulesetNow()
+		return rs ~= nil and not weak and not said
 	end
 
 	-- a ride runs: my own, or a rider I serve (or one who asks)
@@ -2149,18 +2153,11 @@ do
 		db.realmAsked[id] = on and true or nil
 	end
 
-	-- the region most players here claimed this session (W.RealmClaims), else the guess's, else EU; and the claimed type, to mark first
+	-- the region to light first: the guess's (rulesetNow), or none; and the type to mark, when enough players here said it
 	local function guessRegion()
-		local by = type(W.RealmClaims) == "function" and call(W.RealmClaims) or nil
-		local count, best, bestN = {}, nil, 0
-		for _, rs in pairs(type(by) == "table" and by or {}) do
-			if type(rs) == "string" then
-				count[rs] = (count[rs] or 0) + 1
-				if count[rs] > bestN or (count[rs] == bestN and best and rs < best) then best, bestN = rs, count[rs] end
-			end
-		end
-		local reg, typ = (best or ""):match("^(%u%u)%-(%a+)$")
-		return reg or (rulesetNow() or ""):match("^(%u%u)%-") or "EU", typ
+		local rs, _, said = rulesetNow()
+		local reg, typ = (rs or ""):match("^(%u%u)%-(%a+)$")
+		return reg, said and typ or nil
 	end
 
 	-- it matters now: nobody is listed (the right starter names and saved drivers need the type), or the Helper's list cannot
@@ -2263,9 +2260,15 @@ do
 		if immediate then c:Hide() else A.FadeOut(c, 0.2) end
 	end
 
-	-- One tap: this server's realm type (W.SetRuleset: remembered for the server, never asked again there)
+	-- A tap on a type: this server's realm type (W.SetRuleset: remembered for the server, never asked again there). With no
+	-- region lit yet the type is marked and waits for the tap on one.
 	function Mod.RealmAskPick(id)
-		local rs = (ra.region == "US" and "US" or "EU") .. "-" .. tostring(id)
+		if not ra.region then
+			ra.typ = id
+			if ra.card then markGuess(ra.card, id) end
+			return false
+		end
+		local rs = ra.region .. "-" .. tostring(id)
 		local ok = type(W.SetRuleset) == "function" and call(W.SetRuleset, rs) == true
 		Mod.HideRealmAsk(true)
 		return ok
@@ -2286,7 +2289,10 @@ do
 		f.x:SetPoint("TOPRIGHT", f, "TOPRIGHT", -5, -5)
 		T.Tip(f.x, W.L["Close"])
 		f.region = T.Segmented(f.card, { { value = "EU", label = W.L["EU"] }, { value = "US", label = W.L["US"] } }, ra.region,
-			function(v) ra.region = v == "US" and "US" or "EU" end, 312 - 28, 28)
+			function(v)
+				ra.region = v == "US" and "US" or "EU"
+				if ra.typ then Mod.RealmAskPick(ra.typ) end
+			end, 312 - 28, 28)
 		f.types = {}
 		for _, t in ipairs(REALM_TYPES) do
 			local b = T.Pill(f.card, W.L[t.label], "dark", 88, 26)
@@ -2308,6 +2314,7 @@ do
 		ra.card = c
 		local typ
 		ra.region, typ = guessRegion()
+		ra.typ = nil
 		if c.region.SetValue then c.region:SetValue(ra.region, true) end
 		markGuess(c, typ)
 		c.words = { title = W.L["Which server type are you on?"], -- drawn by a T.Para line (wraps; the card grows)
@@ -2315,7 +2322,7 @@ do
 		placeRealmAsk(c, layoutRealmAsk(c))		ra.shownSession = true
 		markAsked(true)
 		A.FadeIn(c, 0.2)
-		-- (no timer watches it: a type picked in Settings or learned from other players fires SETTINGS "ruleset", a fight or a
+		-- (no timer watches it: a type picked in Settings or known from the Helper fires SETTINGS "ruleset", a fight or a
 		-- cinematic MAYOPEN_CLOSED, a loading screen PLAYER_ENTERING_WORLD: each takes it away)
 		return true
 	end
