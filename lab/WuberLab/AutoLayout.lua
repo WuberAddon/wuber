@@ -485,7 +485,15 @@ screen({ id = "blocked_full", side = "driver", unfold = true, declares = NO_UNFO
 		local r = runOf("messages")(w)
 		if r ~= true then return r end
 		w.Drive.SetOpt("autoBlock", true)
-		w.Drive.NonPayer({ name = "Dan Rider", key = "dan rider", state = "arrived", price = 5000, paid = 0, at = 0, tries = 1, caster = w.myKey })
+		-- (2.9.6) the addon blocks by itself only a driver with nobody about who just clicks the portal; with the demo crew's
+		-- clickers it asks the driver instead (the "Left after the summon" row, which waits for an answer and would stay on
+		-- every Drive page after this one). So the driver is alone while the rider leaves.
+		local keep = w.Drive.Crew
+		w.Drive.Crew = function() return {} end
+		local okN, why = pcall(w.Drive.NonPayer, { name = "Dan Rider", key = "dan rider", state = "arrived", price = 5000, paid = 0, at = 0, tries = 1, caster = w.myKey })
+		w.Drive.Crew = keep
+		if not okN then return "the rider who left owing: " .. tostring(why) end
+		if not w.Drive.BlockEntry("dan rider") then return "the rider who left owing is not blocked" end
 		w.Driver.ShowScreen("blocked")
 		if w.Driver.RefreshNow then w.Driver.RefreshNow() end
 		return true
