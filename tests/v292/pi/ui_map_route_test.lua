@@ -27,7 +27,7 @@ test("v292 pi route animation starts when ReduceMotion is turned off", function(
 
 	local origTheme = r.W.Theme
 	local reduce = true
-	r.W.Theme = { ReduceMotion = function() return reduce end }
+	r.W.Theme = setmetatable({ ReduceMotion = function() return reduce end }, { __index = origTheme })
 
 	local M = r.W.Map
 	local h = M.RouteOnPanel(f, { 0.1, 0.5 }, { 0.9, 0.5 })
