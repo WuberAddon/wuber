@@ -71,12 +71,12 @@ not the folder.
 |---|---|---|
 | `Wuber/Core/` | 14 | 7640 |
 | `Wuber/Locales/` | 9 | 47925 |
-| `Wuber/Net/` | 41 | 28758 |
+| `Wuber/Net/` | 41 | 28901 |
 | `Wuber/Theme/` | 6 | 7279 |
 | `Wuber/Theme/Skins/` | 10 | 1144 |
 | `Wuber/FX/` | 4 | 6718 |
 | `Wuber/FX/Living/` | 2 | 5220 |
-| `Wuber/UI/` | 24 | 18672 |
+| `Wuber/UI/` | 24 | 18671 |
 | `Wuber/UI/Rider/` | 17 | 15680 |
 | `Wuber/UI/Settings/` | 5 | 6644 |
 | `Wuber/UI/Map/` | 4 | 2813 |
@@ -86,7 +86,7 @@ not the folder.
 | `Wuber/UI/Eats/` | 6 | 3519 |
 | `Wuber/Stow/` | 6 | 1005 |
 | `Wuber/UI/Stow/` | 3 | 1456 |
-| total | 210 | 206484 |
+| total | 210 | 206626 |
 
 ### Modules in load order
 
@@ -335,9 +335,9 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/net/transport_test.lua` (not written yet); standalone: no
 
 #### 31. Net.Beacons
-`Wuber/Net/Beacons.lua`, 1629 lines. D/X/Q both ways: drivers heard by riders (heardBeacon, W.DriversSorted, W.Prominence, W.Ping) and the driver side (provider/engine, W.SendBeacon, the whisper push to riders, Q answers, W.SetDriving).
+`Wuber/Net/Beacons.lua`, 1768 lines. D/X/Q both ways: drivers heard by riders (heardBeacon, W.DriversSorted, W.Prominence, W.Ping) and the driver side (provider/engine, W.SendBeacon, the whisper push to riders, Q answers, W.SetDriving).
 
-- API: W.hiddenDrivers, W.ExpireDrivers, W.HiddenByMe, W.IsHidden, W.HeardDriver, W.DriversChanged, W.DriversSorted, W.OwnWordFirst, W.LowerFare, W.OwnWordRows, W.RowStanding (2.9.6: a driver's own word counts before others'), W.EvenNumber, W.TieRank (2.9.6: who comes first at one price), W.Prominence, CX.ping, W.Ping, W.provider, W.engine, W.DriverImpl, W.SetEngine, W.SetLocalDriver, W.Provider, W.DriverBeacon, W.BeaconFor, W.PriceOk, W.RealmHere, W.CleanRealm, CX.isolated, CX.beacon, CX.found, W.SendBeacon, W.RiderBooked, W.SetDriving, W.ChannelTestD (Net.Channels' test of a name: her unchanged D there), W.RealmClaimTag, W.HeardRealmClaim, W.RealmClaims, W.ResetRealmClaims (2.9.0: realm type learned from other players, D field 32, Q field 9), W.InMyGuild, W.GuildRideWith (2.8.2: "Guild rides on the house", D field 31), NETK.{RIDER_KEEP,PUSH_MAX,REPLY_QUIET,REPLY_CAP,STAGGER_MAX,BOOKED_FOR,DRIVER_TTL_WHISPER,PRICE_GRACE_WHISPER}
+- API: W.hiddenDrivers, W.ExpireDrivers, W.HiddenByMe, W.IsHidden, W.HeardDriver, W.DriversChanged, W.DriversSorted, W.OwnWordFirst, W.LowerFare, W.OwnWordRows, W.RowStanding (2.9.6: a driver's own word counts before others'), W.EvenNumber, W.TieRank (2.9.6: who comes first at one price), W.OrderPrice (2.9.6: a lowered price settles before it counts for the order), W.Prominence, CX.ping, W.Ping, W.provider, W.engine, W.DriverImpl, W.SetEngine, W.SetLocalDriver, W.Provider, W.DriverBeacon, W.BeaconFor, W.PriceOk, W.RealmHere, W.CleanRealm, CX.isolated, CX.beacon, CX.found, W.SendBeacon, W.RiderBooked, W.SetDriving, W.ChannelTestD (Net.Channels' test of a name: her unchanged D there), W.RealmClaimTag, W.HeardRealmClaim, W.RealmClaims, W.ResetRealmClaims (2.9.0: realm type learned from other players, D field 32, Q field 9), W.InMyGuild, W.GuildRideWith (2.8.2: "Guild rides on the house", D field 31), NETK.{PRICE_SETTLE,PRICE_SLIP,PRICE_KEEP,RIDER_KEEP,PUSH_MAX,REPLY_QUIET,REPLY_CAP,STAGGER_MAX,BOOKED_FOR,DRIVER_TTL_WHISPER,PRICE_GRACE_WHISPER}
 - Uses: Net.Base, Net.Community, Net.Transport; Later: Net.Counts (W.CountBelieved: D field 22), FX.Emblem (W.EmblemHeard: beacon D field 20, W.EmblemFlag: our D field 20 and Q field 2), Net.Channels (dirty, room, dirtySent: a dropped D goes once when one would pass)
 - Events: listens On PLAYER_GUILD_UPDATE, On GUILD_ROSTER_UPDATE (W.GuildRideWith's kept answers), Listen SETTINGS ("ruleset": the realm type was picked); fires ADVERT, DRIVERS, ENGINE, SETTINGS; sets Net.Base.onJoined
 - Test: `tests/net/beacons_test.lua` (not written yet); standalone: no
@@ -367,7 +367,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/net/rides_test.lua` (not written yet); standalone: no
 
 #### 35. Net.Favourites
-`Wuber/Net/Favourites.lua`, 431 lines. Favourites, watched destinations, hidden drivers, "your usual", and the FAV_ONLINE / WATCH_HIT toasts (sets Net.Beacons.noteOnline).
+`Wuber/Net/Favourites.lua`, 432 lines. Favourites, watched destinations, hidden drivers, "your usual", and the FAV_ONLINE / WATCH_HIT toasts (sets Net.Beacons.noteOnline).
 
 - API: W.WatchKey, W.IsFav, W.ToggleFav, W.IsWatched, W.AnyWatch, W.ToggleWatch, W.WatchEnded, W.HideDriver, W.ShowAllDrivers, W.Usual, NETK.{TOAST_GAP, FAV_GAP, WATCH_QUIET, WATCH_TTL}
 - Uses: Net.Base; Later: (none)
@@ -383,7 +383,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/notes/a_store_test.lua,` (not written yet); standalone: no
 
 #### 37. Net.Discovery
-`Wuber/Net/Discovery.lua`, 1533 lines. Whisper rounds, the gossip mesh (K), known drivers and contacts, community seeds, the founders' directory and driver announces (sets Net.Beacons.noteDirectory).
+`Wuber/Net/Discovery.lua`, 1535 lines. Whisper rounds, the gossip mesh (K), known drivers and contacts, community seeds, the founders' directory and driver announces (sets Net.Beacons.noteDirectory).
 
 - API: W.NameFromKey, W.CommunitySeeds, W.KnownDrivers, W.IsKeptKnown, W.Contacts, W.WhisperRound, W.AmFounder, W.PruneDirectory, W.DirectoryNames, W.TickAnnounce, W.HelperListInfo, W.HelperStatus, W.HelperElsewhere, W.HelperOutdated, W.HELPER_LATEST, NETK.{KEEP_ASK,KEEP_LOOK,OFFLINE_AGAIN,BOUNCE_KEEP,CHANNEL_FRESH,ROUND_MAX,ROUND_STEP,OPEN_EVERY,OPEN_BURST_GAP,OPEN_MAX,CLOSED_EVERY,CLOSED_OTHERS,SILENT_AFTER,REJOIN_GAP,Q_GAP,Q_CAP,OFFLINE_FOR,OFFLINE_FOUNDER,KNOWN_MAX,SEEDS_KNOWN,SEEDS_PER_ROUND,OWN_WAIT,SEED_SILENT,SEEDS_OWN,PEERS_MAX,GOSSIP_NAMES,GOSSIP_FRESH,GOSSIP_PEER_GAP,GOSSIP_CAP,GOSSIP_LIVE_MIN,GOSSIP_SEEN,GOSSIP_TOLD_KEEP,GOSSIP_AGED_ASK,UNCONFIRMED_MAX,UNCONFIRMED_FOUNDER,UNCONFIRMED_TRIES,K_SEEN_FRESH,ADVERT_FRESH,MENTION_GAP,MENTION_CAP,MENTION_STEP,MENTION_QUEUE,MENTION_QUIET,DIRECTORY_KEEP,DIRECTORY_MAX,DIRECTORY_FRESH,ANNOUNCE_EVERY,ANNOUNCE_MAX,HELPER_SAME_AGE}
 - Uses: Net.Base, Net.Community, Net.Transport, Net.Beacons, Net.Favourites; Later: FX.Emblem (W.EmblemFlag: the whispered Q's field 2)
@@ -471,7 +471,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/net/rings_rider_test.lua`; standalone: no
 
 #### 48. Net.RingTurn
-`Wuber/Net/RingTurn.lua`, 858 lines. Section C of the rider side of the rings build (2.6.5): ask in turn. A rider with the window open asks ONE open driver for her table every K.POLL seconds, a different one each time, and hears every open driver from it; the told rows under section C's rules. Moved out of Net.RingRider whole (no behaviour change); its constants stay in RingRider's K.
+`Wuber/Net/RingTurn.lua`, 859 lines. Section C of the rider side of the rings build (2.6.5): ask in turn. A rider with the window open asks ONE open driver for her table every K.POLL seconds, a different one each time, and hears every open driver from it; the told rows under section C's rules. Moved out of Net.RingRider whole (no behaviour change); its constants stay in RingRider's K.
 
 - API: for Net.RingRider only: Mod.on, Mod.TT, Mod.min, Mod.old, Mod.candidates, Mod.active, Mod.step, Mod.heard, Mod.expire; for tests: Mod.pickHint
 - Uses: Core.Base, Net.RingRider; Later: (nothing)
@@ -1071,7 +1071,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/v24/flightpins_test.lua`; standalone: no
 
 #### 123. UI.InFlight
-`Wuber/UI/InFlight.lua`, 483 lines. mid-flight summon offer: while on a flight path with at least 90 s left and an open driver at the destination, shows a small card once per flight with Book and Don't show. (Design 2) The card is a T.SheetCard (the one sheet look) inside a frame named WuberInFlight that carries the place: "Book · <price>" is its gold main button, "Don't show" its link, the x hides it for this flight. It sits clear of Wuber's window.
+`Wuber/UI/InFlight.lua`, 482 lines. mid-flight summon offer: while on a flight path with at least 90 s left and an open driver at the destination, shows a small card once per flight with Book and Don't show. (Design 2) The card is a T.SheetCard (the one sheet look) inside a frame named WuberInFlight that carries the place: "Book · <price>" is its gold main button, "Don't show" its link, the x hides it for this flight. It sits clear of Wuber's window.
 
 - API: Mod.Check, Mod.Refresh, Mod.Hide, Mod.Card, Mod.Driver, Mod.Why Refresh(): while the card is up, re-reads the driver, his price and the time left (the step calls it each second); false when no open driver is left
 - Uses: UI.Kit; Later: UI.Map.Map (RedrawSoon)

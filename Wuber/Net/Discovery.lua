@@ -1346,6 +1346,8 @@ local function pruneFallback(t)
 	older(fb.qAt, 1800)
 	older(fb.answeredAt, 1800)
 	older(fb.lastBeacon, 330)
+	older(fb.prices, NETK.PRICE_KEEP)
+	older(fb.hourPrices, NETK.PRICE_KEEP)
 	older(fb.replyAt, 60)
 	older(fb.booked, NETK.BOOKED_FOR or 600) -- booked() only clears the one it is asked about
 	older(fb.ended or {}, NETK.BOOKED_FOR or 600) -- (when that ride ended: of no use once its booking is gone)
