@@ -42,8 +42,9 @@ test("r47 c: C53r-5: the muted 'Just open the console' link turns white after on
   w:advance(15)
   local W = a.W
   W.SetAdvanced(true) -- (3.0: in Simple a Warlock has no such link, not even a hidden one)
-  W.db.driver.wizard, W.db.driver.welcomed = nil, nil -- (3.0: the welcome takes its words when it is shown)
   T.openDrive(a)
+  W.Char().wizard, W.Char().welcomed = nil, nil -- (3.0: the welcome takes its words when it is shown)
+  W.Driver.RefreshNow()
   w:advance(2)
   local v
   for k, f in pairs(W.Driver.ui) do if type(f) == "table" and f.skip and f.go and f.skip.label and f.skip.label:GetText() == "Just open the console" then v = f end end
