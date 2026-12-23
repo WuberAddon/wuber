@@ -5,7 +5,7 @@
 --   W.SendQueue
 -- Internals: heardCancel, heardRating, heardRequest, tickIncoming, lastR, verByRide (2.3.0:
 --   rideId -> { key, ver } from R field 6, or W.RestoreIncoming's ver after a /reload), acceptArgs,
---   noteVersion, cleanVer
+--   noteVersion, cleanVer, mayAsk
 -- Uses: Net.Base, Net.Beacons
 -- Later: Net.BusyZones (W.BusyZones.Heard: an R's place, run time)
 -- Events: listens (none); fires RATING, REQUESTS
@@ -184,6 +184,19 @@ end
 local lastR = {} -- buyer key -> when their last R came
 local lastN = {} -- id, reason: the last N this window sent (W.DeclineRequest)
 
+-- (2.9.7) How often one rider is answered: AT_ONCE times, then once every EVERY s (the driver's window sends one message a second,
+-- to everybody together). "again": an answer said once more for the same ride; a rider's Wuber asks twice, 8 s apart (once more
+-- after a /reload). "ride": a new ride id; each is a click of the rider's.
+local ASKS = { again = { AT_ONCE = 3, EVERY = 8, by = {} }, ride = { AT_ONCE = 4, EVERY = 15, by = {} } }
+local function mayAsk(what, key)
+	local p, t = ASKS[what], now()
+	local a = p.by[key]
+	local left = a and math.min(p.AT_ONCE, a.left + (t - a.at) / p.EVERY) or p.AT_ONCE
+	if left < 1 then return false end
+	p.by[key] = { left = left - 1, at = t }
+	return true
+end
+
 -- Takes every request from this buyer key off W.incoming (but keep, if given); returns whether
 -- any went.
 local function dropOlder(key, keep)
@@ -208,7 +221,7 @@ local function heardRequest(addr, name, key, f, byChat)
 			if r.state == "accepted" then
 				local again = copy(r)
 				again.grouped = f[9] == "g" or nil
-				if not again.grouped then W.SendTo(r.buyer, "A", acceptArgs(r.id, r.price, r.eta or 5, r)) end
+				if not again.grouped and mayAsk("again", key) then W.SendTo(r.buyer, "A", acceptArgs(r.id, r.price, r.eta or 5, r)) end
 				providerCall("onAgain", again) -- (2.9.6: an invite that was turned away goes out again, or none does)
 			end
 			return
@@ -238,6 +251,12 @@ local function heardRequest(addr, name, key, f, byChat)
 	end
 	if others >= NETK.MAX_INCOMING then
 		if junkReply(key) then W.SendTo(addr, "N", id, "full") end
+		return
+	end
+	-- (2.9.7) too many new rides in a row: the ride this rider has stays, and they are told to try again a little later (a rider
+	-- before 2.7.0 does not know that word: busy). A request by chat has its own limit (Net.Inbox)
+	if not byChat and not mayAsk("ride", key) then
+		if mayAsk("again", key) then W.SendTo(addr, "N", id, W.VerAtLeast(cleanVer(f[6]), "2.7.0") and "hold" or "busy") end
 		return
 	end
 	if not impl() then dropOlder(key) end
@@ -467,6 +486,9 @@ local function tickIncoming()
 	-- (read for 10 s and 30 s at most: older marks are only memory)
 	for k, at in pairs(closedReply) do if t - at >= 60 then closedReply[k] = nil end end
 	for k, at in pairs(lastR) do if t - at >= 60 then lastR[k] = nil end end
+	for _, p in pairs(ASKS) do
+		for k, a in pairs(p.by) do if t - a.at >= p.AT_ONCE * p.EVERY then p.by[k] = nil end end
+	end
 	if changed then W.Fire("REQUESTS", W.incoming) end
 end
 
