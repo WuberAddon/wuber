@@ -11,7 +11,7 @@ test("Core.Places: W.DestHere skips position calls in a capital city and still a
 	local origSub, origRealZone, origZone = env.GetSubZoneText, env.GetRealZoneText, env.GetZoneText
 	local origMap = env.C_Map
 	local posCalls, xyCalls = 0, 0
-	local curMap, curX, curY = 1454, 0.5, 0.5
+	local curMap, curX, curY = 1456, 0.5, 0.5
 
 	env.GetSubZoneText = function() return "" end
 	env.GetRealZoneText = function() return "" end
@@ -26,10 +26,16 @@ test("Core.Places: W.DestHere skips position calls in a capital city and still a
 	}
 
 	local name, place = W.DestHere()
-	eq(name, "Orgrimmar", "capital city map returns Orgrimmar")
+	eq(name, "Thunder Bluff", "capital city map returns Thunder Bluff")
 	ok(place and place.kind == "city", "returns city place")
 	eq(posCalls, 0, "GetPlayerMapPosition skipped on capital city map")
 	eq(xyCalls, 0, "pos:GetXY skipped on capital city map")
+
+	-- (2.9.8) Orgrimmar holds the entrance of Ragefire Chasm: its map alone no longer says where I stand, one reading does
+	curMap = 1454
+	eq((W.DestHere()), "Orgrimmar", "the middle of Orgrimmar is Orgrimmar")
+	eq(posCalls, 1, "one position reading in a city with an entrance in it")
+	posCalls, xyCalls = 0, 0
 
 	-- Outside capital, in The Barrens (1413) at Ratchet (0.627, 0.370)
 	curMap, curX, curY = 1413, 0.627, 0.370

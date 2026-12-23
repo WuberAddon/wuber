@@ -58,9 +58,10 @@ test("flight places: the 27 new towns come after the 79 places of 2.6.5, each wi
 	local w, r = rider("Alliance")
 	local W = r.W
 	eq(W.PLACES_WIRE_MAX, 79, "a 2.6.5 copy knows 79 places")
-	eq(#W.PLACES, 79 + 27, "27 towns more")
+	eq(#W.PLACES, 79 + 27 + 29, "27 towns more, then the 29 places of 2.9.8 (tests/v297/places_new_test.lua)")
+	for i = 79 + 27 + 1, #W.PLACES do eq(W.PLACES[i].since, "2.9.8", W.PLACES[i].name .. " comes after the towns") end
 	for i = 1, 79 do ok(W.PLACES[i].since == nil, W.PLACES[i].name .. " is an old place") end
-	for i = 80, #W.PLACES do
+	for i = 80, 79 + 27 do
 		local p = W.PLACES[i]
 		eq(p.since, "2.7.0", p.name .. " is new")
 		eq(p.kind, "town", p.name .. " is a town")
