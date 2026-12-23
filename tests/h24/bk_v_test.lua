@@ -81,20 +81,21 @@ test("h24 v bk: Earnings (folded and unfolded, Me and Crew): at top, middle and 
 		for _, scope in ipairs({ "me", "crew" }) do
 			s.scope = scope s.update() w:advance(1)
 			local sc = s.scroll
+			local function cueOn() return s.column.cueLabel ~= nil and s.column.cueLabel:IsVisible() end
 			local smax = math.floor(sc.max or 0)
 			for _, y in ipairs({ 0, math.floor(smax / 2), smax }) do
 				sc:ScrollTo(y, true) w:advance(0.6)
 				local where = (narrow and "folded " or "unfolded ") .. scope .. " at " .. y .. " of " .. smax
 				local view, title = H.rect(sc), H.rect(s.title)
 				ok(view.b + view.h <= title.b + 0.5, where .. ": the scroll area starts under the title")
-				eq(s.cue:IsShown(), (smax - y) > 1 and (s.strip or 0) > 0, where .. ": the cue shows only while content lies below")
-				local cue = H.rect(s.cue)
-				for _, it in ipairs(inView(s.content, view)) do
-					if s.cue:IsShown() then ok(not overlap(it.r, cue), where .. ": the cue lies over '" .. plain(it.what):sub(1, 24) .. "'") end
+				eq(cueOn(), (smax - y) > 1, where .. ": the cue shows only while content lies below")
+				local cue = cueOn() and H.rect(s.column.cueLabel)
+				for _, it in ipairs(inView(s.column.body, view)) do
+					if cue then ok(not overlap(inter(it.r, view) or view, cue), where .. ": the cue lies over '" .. plain(it.what):sub(1, 24) .. "'") end
 				end
 				if y == smax then
 					local low
-					for _, it in ipairs(inView(s.content, view)) do if not low or it.r.b < low.r.b then low = it end end
+					for _, it in ipairs(inView(s.column.body, view)) do if not low or it.r.b < low.r.b then low = it end end
 					ok(low and low.r.b >= view.b - 0.5, where .. ": the last row is whole inside the view")
 				end
 			end

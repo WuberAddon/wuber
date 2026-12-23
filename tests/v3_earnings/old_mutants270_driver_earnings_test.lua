@@ -10,44 +10,34 @@ local function driverWorld()
 	return w, d
 end
 
-test("m270 driver.earnings: figureSize hero/display/title, earned 0g vs money, gph >= 10000", function()
+test("m270 driver.earnings: the big figure is whole at any length, earned 0g vs money, gph >= 10000", function()
 	local w, d = driverWorld()
-	local EarnMod = d.W.Mod("UI.Driver.Earnings")
-	ok(EarnMod and type(EarnMod.figureSize) == "function", "UI.Driver.Earnings exposes figureSize")
-
-	-- L35 & L37: short figure fits hero; very long figure falls back to title
-	eq(EarnMod.figureSize("12g"), "hero", "short figure fits hero")
-	eq(EarnMod.figureSize("12345678901234567890g/hr"), "title", "very wide figure falls back to title")
-
 	-- L71 & L76: open Earnings screen with 0 earned and then with 2g earned (20000c)
 	T.openDrive(d)
 	d.W.UI.ShowDrive("earnings")
 	local s = d.W.UI.drive.screens.earnings
 	ok(s ~= nil, "Earnings screen opened")
 	-- With 0 rides, total earned shows "0g" (not "free")
-	local txt0 = s.total and s.total.GetText and tostring(s.total:GetText() or "") or ""
-	if txt0 ~= "" then
-		ok(txt0:find("0g", 1, true) ~= nil, "zero earnings shows 0g, got " .. txt0)
-	end
+	local gold = s.numbers.cells.gold.words
+	eq(gold:GetText(), "0g", "zero earnings shows 0g")
+	eq(s.per:GetText(), "0g", "and so does the rate")
 
 	-- Record a 2g ride and 1 hour open so earned() and gph() both run on >= 10000c
 	local DR = d.W.Drive
-	if type(DR.LogRide) == "function" then
-		DR.LogRide(20000, T.BOB, "t", 20000)
-	end
-	if type(DR.LogOpen) == "function" then
-		DR.LogOpen(3600)
-	end
-	d.W.Fire("DRIVE_STATE")
-	w:advance(0.2)
-	if s.total and s.total.GetText then
-		local txt2 = tostring(s.total:GetText() or "")
-		ok(txt2:find("2g", 1, true) ~= nil, "20000c earnings shows 2g, got " .. txt2)
-	end
-	if s.rate and s.rate.GetText then
-		local rtxt = tostring(s.rate:GetText() or "")
-		ok(rtxt:find("2g", 1, true) ~= nil, "gph >= 10000c shows gold rate, got " .. rtxt)
-	end
+	DR.LogRide(20000, T.BOB, "t", 20000)
+	DR.Log().open[d.env.date("%Y%m%d%H", d.env.time())] = 60
+	d.W.Fire("DRIVE_LOG")
+	w:advance(0.5)
+	eq(gold:GetText(), "2g", "20000c earned shows 2g")
+	eq(s.per:GetText(), "2g", "20000c in an open hour shows 2g")
+
+	-- a short figure is the big one of the page; one too long for it is smaller, never cut
+	local big = select(2, s.per:GetFont())
+	eq(big, d.W.Theme.SIZE.hero, "a short figure is drawn at the size of the hero")
+	DR.LogTotals = function() return { copper = 123456789012, rides = 1, open = 60, asks = 0, tips = 0 } end
+	s.update()
+	ok(#s.per:GetText() > 8 and not T.H.truncation(s.per), "a very long one is whole: " .. s.per:GetText())
+	ok(s.per:GetLeft() >= s.hero:GetLeft() - 0.5 and s.per:GetLeft() + s.per:GetWidth() <= s.hero:GetRight() + 0.5, "and inside the page")
 
 	eq(#w.errors, 0, "no Lua errors")
 	T.clean(w)

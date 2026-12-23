@@ -63,16 +63,18 @@ test("r13 I18: the reviewer's cut words have room (pay, top window, fare, crew's
 	ok(v and v.fare and H.visible(v.fare.text), "the fare shows")
 	eq(H.truncation(v.fare.text), nil, "the fare is not cut: " .. tostring(v.fare.text:GetText()))
 	eq(H.truncation(v.status.word), nil, "the word is not cut: " .. tostring(v.status.word:GetText()))
-	-- Earnings' top window: its words are never held to a width
+	-- Earnings' top window: its words are whole
 	D.ShowScreen("earnings")
 	w:advance(1)
 	local s = (D.ui.subs and D.ui.subs.earnings) or UI.drive.screens.earnings
-	s.top:Set("Top window: 17:00–20:00", "white")
-	eq(H.textRoom(s.top.text), nil, "the top window's words are not held to a width")
+	s.top:Say("Top window: 17:00–20:00")
+	s.top:Show()
+	s.heat.column:Layout()
+	s.column:Layout()
 	-- (design round 4, F) the tip is caption text now, not a pill: its label shows the whole sentence, is not cut, and sits inside the page
-	eq(s.top.text:GetText(), "Top window: 17:00–20:00", "the label holds the whole sentence")
-	eq(H.truncation(s.top.text), nil, "the top window's label is not cut")
-	ok(s.top:GetWidth() >= W.Theme.MeasureText("Top window: 17:00–20:00", "caption", "regular") + 2, "its frame has room for the words")
+	eq(s.top.words:GetText(), "Top window: 17:00–20:00", "the label holds the whole sentence")
+	eq(H.truncation(s.top.words), nil, "the top window's label is not cut")
+	ok(s.top:GetWidth() >= W.Theme.MeasureText("Top window: 17:00–20:00", "sub", "regular") + 2, "its frame has room for the words")
 	local rcv = s.top:GetParent()
 	local pr = rcv and rcv.GetRight and rcv:GetRight()
 	local tr = s.top:GetLeft() and (s.top:GetLeft() + s.top:GetWidth())

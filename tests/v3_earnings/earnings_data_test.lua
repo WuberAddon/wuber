@@ -1,5 +1,5 @@
 -- Tests of UI.Driver.Earnings' data half (version 3): Mod.Data and Mod.Acts, one test per state of the page, with the
--- window never built; the last tests hold the answers against the page that is drawn today.
+-- window never built. That the page says it: page_test.lua.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
@@ -67,7 +67,8 @@ test("v3 earnings: a new driver in Advanced: every block that has something to s
 	eq(d.top.figure, "0g", "nothing earned is 0g")
 	eq(d.top.tone, "off", "in the quiet tone")
 	eq(d.top.line, "Open for a while to see what you make an hour.", "the line")
-	eq(d.top.stats, "0 rides · 0g · 0 min open", "the period's numbers")
+	eq(d.top.unit or d.top.aim, nil, "no rate yet: no unit and no bar")
+	eq(d.top.rides .. " · " .. d.top.gold .. " · " .. d.top.open, "0 rides · 0g · 0 min open", "the period's numbers")
 	eq(d.top.rating or d.top.allTime or d.top.bestShift or d.top.bestHour, nil, "no records yet")
 	eq(d.heat.has, false, "nothing logged")
 	eq(d.heat.empty, "Open for a few hours and your best times light up here.", "the note over the squares")
@@ -87,8 +88,9 @@ test("v3 earnings: the big number, its line and the numbers of the period", func
 	local d = M.Data({ range = "week" })
 	eq(d.top.figure, "12g", "gold per open hour")
 	eq(d.top.tone, "gold", "in gold")
-	eq(d.top.line, "an hour open · average, last 7 days · above your 10g target", "over the target")
-	eq(d.top.stats, "3 rides · 24g · 2 h open", "rides, gold, open")
+	eq(d.top.unit .. " · " .. d.top.line, "an hour open · average, last 7 days · above your 10g target", "over the target")
+	eq(d.top.aim, 1, "the bar is full")
+	eq(d.top.rides .. " · " .. d.top.gold .. " · " .. d.top.open, "3 rides · 24g · 2 h open", "rides, gold, open")
 	eq(d.top.statsTip, W.Money(5000) .. " tips · 1 rider asked", "its tip")
 	eq(d.top.tipTitle, "Gold per open hour", "card tip title")
 	has(d.top.tip, "Riders seen asking: 1 for your place, 1 in all. Wuber requests: 4 (2 declined). Most rival drivers online: 6.", "card tip")
@@ -96,8 +98,9 @@ test("v3 earnings: the big number, its line and the numbers of the period", func
 	totals(DR, { copper = 29000, open = 60, rides = 1 })
 	d = M.Data({ range = "today" }, d)
 	eq(d.top.figure, "2.9g", "under 10g with a tenth")
-	eq(d.top.line, "an hour open · average, today · target 10g", "under the target")
-	eq(d.top.stats, "1 ride · " .. W.Money(29000) .. " · 1 h open", "one ride")
+	eq(d.top.unit .. " · " .. d.top.line, "an hour open · average, today · target 10g", "under the target")
+	ok(math.abs(d.top.aim - 0.29) < 0.001, "29 percent of the target")
+	eq(d.top.rides .. " · " .. d.top.gold .. " · " .. d.top.open, "1 ride · " .. W.Money(29000) .. " · 1 h open", "one ride")
 	eq(d.top.statsTip, "0 riders asked", "no tips: no tips words")
 	totals(DR, { copper = 12340000, open = 60, rides = 90 })
 	eq(M.Data({ range = "month" }).top.figure, "1234g", "a long number stays whole")
@@ -161,7 +164,7 @@ test("v3 earnings: the chart's bars, target line, key and tips", function()
 	ok(c.bars[7].share > 0 and c.bars[7].share < 0.25, "a hollow bar stays low")
 	eq(c.targetShare, 0.5, "10g of 20g")
 	eq(c.targetSide, "left", "high bars at the right end: the words go left")
-	eq(c.caption, "Gold an hour, by time of day · average, last 7 days", "caption")
+	eq(c.title .. " · " .. c.span, "Gold an hour, by time of day · average, last 7 days", "caption")
 	eq(c.tip, "Hollow: under 30 min open", "its tip")
 	eq(c.less .. "|" .. c.more, "less|more", "the key")
 	local title, words = M.BarTip(c.bars[20])
@@ -446,89 +449,6 @@ test("v3 earnings: in German every word is German", function()
 	eq(d.reset.label, W.L["Reset stats"], "from the word list")
 	ok(d.reset.label ~= "Reset stats" and d.chart.less ~= "less" and d.goal.words ~= "Tonight: off", "translated")
 	has(d.heat.info, W.L["Tue"], "the weekday")
-	has(d.top.stats, "1,5", "a decimal comma")
-	T.clean(w)
-end)
-
----------------------------------------------------------------------------
--- Against today's page
----------------------------------------------------------------------------
-
-local function bare(t) return (tostring(t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("\n", " · ")) end
-local function shown(f, text) return f and f:IsShown() and bare(text) or nil end
-
-test("v3 earnings: a real log: every word, square and bar equals today's page (three periods, me and crew, Advanced and Simple)", function()
-	local w, W, M, DR, a = driver()
-	crewOf(DR, W)
-	local t, l = a.env.time(), DR.Log()
-	for i = 1, 40 do
-		local at = t - i * i * 1500 -- today to 28 days ago
-		l.rides[i] = ("%d,%d,Rider,Undercity,t,%d"):format(at, 9000 + i * 700, 8000)
-		if i % 3 ~= 0 then l.open[a.env.date("%Y%m%d%H", at)] = 10 + (i * 13) % 50 end
-		if i % 4 == 0 then l.team[#l.team + 1] = ("%d,%d,Other,Undercity,vex shade,vex shade"):format(at + 60, 20000) end
-	end
-	for i = 1, 25 do l.asks[i] = ("%d,%s,x"):format(t - (26 - i) * 50000, i % 2 == 0 and "match" or "other") end
-	for i = 1, 4 do DR.LogRating("r" .. i, "R" .. i, 5) end
-	DR.LogThankYou("Dan", "thanks")
-	DR.Cut = function() return { { name = "Vex Shade", key = "vex shade", casts = 1, clicks = 9, share = 15400 }, { name = T.ANITA, key = W.myKey, casts = 7, clicks = 0, share = 18200 } } end
-	W.Driver.SetGoalCopper(50000)
-	T.openDrive(a)
-	W.UI.ShowDrive("earnings")
-	w:advance(1)
-	local e = W.UI.drive.screens.earnings
-	local drawn = {}
-	for _, b in ipairs(e.heat.cells) do
-		local set = b.fill.SetColorTexture
-		b.fill.SetColorTexture = function(self, r, g, bl, al) drawn[b.wday * 24 + b.hour] = { r, g, bl } return set(self, r, g, bl, al) end
-	end
-	local th, out, seen = W.Theme, nil, 0
-	for _, advanced in ipairs({ true, false }) do
-		for _, scope in ipairs({ "me", "crew" }) do
-			for _, range in ipairs({ "today", "week", "month" }) do
-				local when = (advanced and "Advanced " or "Simple ") .. scope .. " " .. range .. ": "
-				W.db.advanced = advanced
-				e.range, e.scope = range, scope
-				e.update()
-				local d = M.Data({ range = range, scope = scope }, out)
-				out = d
-				eq(d.top.figure, bare(e.per:GetText()), when .. "figure")
-				eq(d.top.line, bare(e.perSub:GetText()), when .. "line")
-				eq(d.top.stats, bare(e.stats:GetText()), when .. "stats")
-				eq(d.top.statsTip, e.statsHit.wuberTip.text(), when .. "stats tip")
-				eq(d.top.tip, e.dash.wuberTip.text(), when .. "card tip")
-				eq(d.top.rating, shown(e.rating, e.rating:GetText()), when .. "rating")
-				eq(d.top.allTime, shown(e.allTime, e.allTime:GetText()), when .. "all time")
-				eq(d.top.bestShift, shown(e.bestShift, e.bestShift:GetText()), when .. "best shift")
-				eq(d.top.bestHour, shown(e.bestHour, e.bestHour:GetText()), when .. "best hour")
-				eq(d.thanks.rows[1].words, bare(e.thanks.rows[1]:GetText()), when .. "thank-you")
-				eq(d.goal.words, bare(e.goalRow.desc:GetText()), when .. "goal")
-				eq(d.split ~= nil, (e.cut and e.cut:IsShown()) == true, when .. "split")
-				if advanced then
-					seen = seen + 1
-					eq(d.split.rows[1].words .. " · " .. d.split.rows[1].gold, bare(W.Driver.CutRowWords({ casts = 1, clicks = 9 }, 15400)), when .. "a helper's row")
-					eq(d.best and d.best.words, shown(e.top, e.topText), when .. "top window")
-					eq(d.try and d.try.words, shown(e.try, e.tryText), when .. "try")
-					eq(d.chart.caption, bare(e.dash.legend:GetText()), when .. "caption")
-					eq(d.chart.target, bare(e.dash.targetText:GetText()), when .. "target")
-					eq(d.chart.targetSide:upper(), e.dash.targetText:GetJustifyH(), when .. "target's side")
-					for _, b in ipairs(d.chart.bars) do
-						if b.kind == "full" then eq(math.max(3, math.floor(96 * b.share + 0.5)), e.dash.hgts[b.id], when .. "bar " .. b.id) end
-						local title, words = M.BarTip(b)
-						local hit = e.dash.bars[b.id].hit
-						eq(title .. " " .. words, hit.wuberTip.title(hit) .. " " .. hit.wuberTip.text(hit), when .. "a bar's tip")
-					end
-					eq(d.heat.title, bare(e.heat.title:GetText()), when .. "heat title")
-					eq(d.heat.info, bare(e.heat.info:GetText()), when .. "heat numbers")
-					for _, c in ipairs(d.heat.cells) do
-						local step = tonumber(c.tone:match("^ramp(%d)$"))
-						local r, g, b = (step and th.RampRGB or th.RGB)(step or c.tone)
-						local was = drawn[c.id]
-						ok(math.abs(was[1] - r) + math.abs(was[2] - g) + math.abs(was[3] - b) < 0.001, when .. "square " .. c.id .. " is " .. c.tone)
-					end
-				end
-			end
-		end
-	end
-	eq(seen, 6, "all six Advanced states were compared")
+	has(d.top.open, "1,5", "a decimal comma")
 	T.clean(w)
 end)

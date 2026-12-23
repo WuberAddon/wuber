@@ -117,11 +117,12 @@ proof("H24-05", "unfolded Earnings: the Scroll for more cue shows only while a w
 		s.scroll:ScrollTo(0, true) w:advance(0.6)
 		local view = H.rect(s.scroll)
 		local below = 0
-		for _, it in ipairs(items(s.content)) do
+		for _, it in ipairs(items(s.column.body)) do
 			if it.r.b < view.b - 0.5 then below = below + 1 end
 		end
 		-- r50: the control "the cue shows at the top" asserted the bug (nothing lies below on this page); the promise both ways:
-		ok(s.cue:IsShown() == (below > 0), scope .. ": the cue shows exactly while a word or button lies below the view (cue " .. tostring(s.cue:IsShown()) .. ", below " .. below .. ")")
+		local cue = s.column.cueLabel ~= nil and s.column.cueLabel:IsVisible()
+		ok(cue == (below > 0), scope .. ": the cue shows exactly while a word or button lies below the view (cue " .. tostring(cue) .. ", below " .. below .. ")")
 		T.clean(w)
 	end
 end)

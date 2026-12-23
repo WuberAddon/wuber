@@ -96,11 +96,14 @@ local LOG = {}
 local function checkOne(label, size, sc, screen)
 	local w, d, W = sized(size, sc)
 	local env = d.env
+	if screen == "earnings" then -- the Me | Crew switch stands there only with crew mates
+		W.Drive.Crew = function() return { { name = d.player.name, key = W.myKey, me = true }, { name = "Bea Jones", key = "bea jones" } } end
+	end
 	openOn(w, W, screen)
 	if not (W.UI.Fold.IsUnfolded() and W.Drive.Button.Floating()) then T.clean(w) return 0 end -- not the case under test
 	if screen == "earnings" then
 		local s = W.Mod("UI.Driver.Screens").st.screens.earnings
-		if s and s.who then s.who:Show() end -- the switch shows only with crew mates
+		ok(s and s.who and s.who:IsVisible(), "control: the switch shows")
 	end
 	local b = rectK(env, env.WuberDriveButton)
 	local ctl = controls(env)

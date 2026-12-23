@@ -287,67 +287,19 @@ function D.CalmSegmented(seg)
 	seg:SetValue(seg.value)
 	return seg
 end]] },
-	{ commit = "441fcf8", file = "UI/Driver/Earnings.lua", hunk = "@@ -448,12 +488,14 @@",
+	{ commit = "441fcf8", file = "UI/Driver/Earnings.lua", hunk = "@@ -448,12 +488,14 @@ (3.0.0: the calm look put on today's choice, as the old page had it)",
 		why = "BRIEF19 F5: the Earnings period pills before their fix (no steady lit pills; s.update does not set the choice from the range)",
 		fixed = [[
-	}, "today", function(v) s.range = v s.update() end, segW, 26, { byLabel = true })
-	s.seg:SetPoint("TOPLEFT", dash, "TOPLEFT", 12, -12)
-	if D.CalmSegmented then D.CalmSegmented(s.seg) end
-	steady(s.seg)
-	s.who = T.Segmented(dash, {
-		{ value = "me", label = W.L["Me"], tip = W.L["Rides this character's window was paid for."] },
-		{ value = "crew", label = W.L["Crew"], tip = W.L["Every ride your crew took, whoever was paid."] },
-	}, "me", function(v) s.scope = v s.update() end, whoW, 30) -- (2.3.2, S4) 116 clipped "Crew" to "Cre..."
-	s.who:SetPoint("TOPRIGHT", dash, "TOPRIGHT", -14, -54)
-	if D.CalmSegmented then D.CalmSegmented(s.who) end
-	steady(s.who)
-	s.per = T.Text(dash, "hero", "gold", "LEFT", "bold")
-	s.per:SetPoint("TOPLEFT", dash, "TOPLEFT", 14, -48)
-	s.per:SetWidth(160)]],
+			self.seg = T.Segmented(self, choices, value, function(v) UI.Act(Mod, act, v) end, INNER, ROOM.segment)]],
 		old = [[
-	}, "today", function(v) s.range = v s.update() end, 196, 26)
-	s.seg:SetPoint("TOPLEFT", dash, "TOPLEFT", 12, -12)
-	if D.CalmSegmented then D.CalmSegmented(s.seg) end
-	s.who = T.Segmented(dash, {
-		{ value = "me", label = W.L["Me"], tip = W.L["Rides this character's window was paid for."] },
-		{ value = "crew", label = W.L["Crew"], tip = W.L["Every ride your crew took, whoever was paid."] },
-	}, "me", function(v) s.scope = v s.update() end, 144, 30) -- (2.3.2, S4) 116 clipped "Crew" to "Cre..."
-	s.who:SetPoint("TOPRIGHT", dash, "TOPRIGHT", -14, -54)
-	if D.CalmSegmented then D.CalmSegmented(s.who) end
-	s.per = T.Text(dash, 40, "gold", "LEFT", "bold")
-	s.per:SetPoint("TOPLEFT", dash, "TOPLEFT", 14, -48)
-	s.per:SetWidth(160)]] },
-	{ commit = "441fcf8", file = "UI/Driver/Earnings.lua", hunk = "@@ -524,11 +585,16 @@",
+			self.seg = T.Segmented(self, choices, value, function(v) UI.Act(Mod, act, v) end, INNER, ROOM.segment)
+			D.CalmSegmented(self.seg)]] },
+	{ commit = "441fcf8", file = "UI/Driver/Earnings.lua", hunk = "@@ -524,11 +585,16 @@ (3.0.0: the same line in today's page)",
 		why = "BRIEF19 F5: the Earnings period pills before their fix (no steady lit pills; s.update does not set the choice from the range)",
 		fixed = [[
-	s.update = function()
-		s.side = s.side or eside
-		local isAdv = adv()
-		-- the totals' period is s.range; the lit pill follows it in every path (a tap, the
-		-- photo tour setting it, a fold, a tab coming back)
-		if not RANGES[s.range] then s.range = "today" end
-		if s.seg.value ~= s.range then s.seg:SetValue(s.range) else s.seg:Paint() end
-		local days = RANGES[s.range][1]
-		local crewN = 0
-		local crew = dr("Crew")
-		if type(crew) == "table" then for _, m in ipairs(crew) do if not m.me then crewN = crewN + 1 end end end
-		setShown(s.who, isAdv and crewN > 0)
-		if s.who.value ~= s.scope then s.who:SetValue(s.scope) else s.who:Paint() end
-		local scope = crewN > 0 and s.scope or "me"
-		local tot = dr("LogTotals", since(s.range), scope)
-		tot = type(tot) == "table" and tot or {}]],
+		if self.seg.value ~= value then self.seg:SetValue(value) end]],
 		old = [[
-	s.update = function()
-		s.side = s.side or eside
-		local isAdv = adv()
-		local days = RANGES[s.range][1]
-		local crewN = 0
-		local crew = dr("Crew")
-		if type(crew) == "table" then for _, m in ipairs(crew) do if not m.me then crewN = crewN + 1 end end end
-		setShown(s.who, crewN > 0)
-		local scope = crewN > 0 and s.scope or "me"
-		local tot = dr("LogTotals", since(s.range), scope)
-		tot = type(tot) == "table" and tot or {}]] },
+]] },
 	{ commit = "441fcf8", file = "UI/Driver/Console.lua", hunk = "design 2 N (b7767b0): the line A.SlideIn was before",
 		why = "BRIEF19 F5: the game's bug needed an Alpha animation on the screen while its pill was set; design 2 N replaced the screen's A.SlideIn by a page push that moves by SetPoint, so the replay puts that one call back",
 		fixed = [[
