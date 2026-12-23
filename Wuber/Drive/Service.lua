@@ -451,7 +451,7 @@ end
 function DR.OpenedBy()
 	local k = DR.openedBy
 	if not k or DR.char().drive ~= true then return nil end
-	return W.ShowName(DR.WhoIs(k), "driver", "full")
+	return DR.WhoShown(k)
 end
 
 -- The crew's Warlock who leads the group is closed while I am open: their window invites nobody, and riders see nobody (the
@@ -473,7 +473,7 @@ local function tellClosed()
 	W.After(0.5, function()
 		local k = DR.on and DR.LeadClosed()
 		if not k or not lineDue("closed", k) then return end
-		local who = W.ShowName(DR.WhoIs(k), "driver", "full")
+		local who = DR.WhoShown(k)
 		local text = (DR.NetDriver() and W.L["Riders see you as paused"] or W.L["Riders can't see you"]) .. ". "
 			.. W.Lf("%s leads the group: only the leader can invite. Ask %s to make you leader.", who, who)
 		W.Print(text)

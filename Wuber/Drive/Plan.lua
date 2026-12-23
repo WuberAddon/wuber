@@ -65,7 +65,7 @@ local function idlePlan(plan)
 		plan.title = W.Lf("Invited %s", short(invited.name))
 		plan.sub = W.L["waiting for them to join the group"]
 	elseif closed then
-		local who = short(DR.WhoIs(closed))
+		local who = W.ShowName(DR.WhoShown(closed), "driver")
 		plan.color = "wait"
 		plan.title = call("NetDriver") == true and W.L["Riders see you as paused"] or W.L["Riders can't see you"]
 		plan.sub = W.Lf("%s leads the group: only the leader can invite. Ask %s to make you leader.", who, who)
