@@ -1011,6 +1011,34 @@ do
 			local b = tourScreen("tracker")
 			if b and type(b.hide) == "function" then pcall(b.hide) end
 		end })
+	-- (2.9.6) somebody else's group invite is open while the rider waits for the driver's: the warning card
+	screen({ id = "found_other_invite", side = "rider",
+		title = "Driver found: somebody else's group invite is open, the driver's comes after it (2.9.6)",
+		need = gate("whose group invite is open (W.InviteBox, the tour's tracker)", function(W)
+			return type(W.InviteBox) == "function" and haveTour("tracker")
+		end),
+		run = function(w)
+			local r = runOf("tracker")(w)
+			if r ~= true then return r end
+			local ride = w.ride
+			if type(ride) ~= "table" then return "no demo ride" end
+			if shotStub(w, "InviteBox", function() return "other", "Bob Friend" end) == false then return "no shot stub (L.PhotoKit)" end
+			ride.state, ride.ritual, ride.otherInvite, ride.otherTold = "accepted", nil, "Bob Friend", "Bob Friend"
+			ride.eta, ride.etaAt = 5, (type(GetTime) == "function" and GetTime() or 0) + 5
+			w.Fire("RIDE")
+			refreshUI(w)
+			local s = type(w.UI.state) == "table" and type(w.UI.state.screens) == "table" and w.UI.state.screens.found
+			if type(s) == "table" and type(s.update) == "function" then s.update() end
+			local al = type(s) == "table" and s.alert
+			if not (al and al:IsShown()) then return "the ride screen shows no warning card" end
+			local want = w.Lf("Answer the open group invite first. Then %s can invite you.", "Mia")
+			if al.body:GetText() ~= want then return "the card reads: " .. tostring(al.body:GetText()) end
+			return true
+		end,
+		hide = function()
+			local b = tourScreen("tracker")
+			if b and type(b.hide) == "function" then pcall(b.hide) end
+		end })
 	-- 2.6.3 03a: Place page & multi-driver Finding screen
 	local function withPlaceBooking(w, fn)
 		if type(w.Booking) ~= "table" then return "no W.Booking" end

@@ -6,7 +6,7 @@
 --   2. a_proof_words_drive_gear    Settings opened from the Drive tab gear shows the Driving page.
 --   3. a_proof_words_share_notes   /wuber drive sharenotes off turns shareNotes off and says so.
 --   4. a_proof_words_minimap_pause Minimap tooltip offers Shift-right-click to pause only while open to drive.
---   5. a_proof_words_crew_own      Crew card offers 'my account' only while sharing is on.
+--   5. a_proof_words_crew_own      Crew card offers 'my window' whether sharing notes is on or off (it also says whose settings count).
 --
 -- Read-only: changes nothing, sends nothing, runs only out of combat, and puts every widget and setting back.
 -- At load this file makes NO frame, event, or timer.
@@ -298,7 +298,7 @@ screen({
 screen({
 	id = "a_proof_words_crew_own",
 	side = "driver",
-	title = "Proof words: Crew card shows 'my account' only while sharing is on",
+	title = "Proof words: Crew card shows 'my window', sharing notes on or off",
 	need = function(W)
 		return type(W.Driver) == "table" and type(W.Driver.ShowScreen) == "function" and type(W.Drive) == "table"
 	end,
@@ -363,8 +363,8 @@ screen({
 		pcall(D.RefreshNow)
 		pcall(D.ShowScreen, "console")
 
-		if onOwn and onLbl and not offOwn and not offLbl and backOwn and backLbl then
-			return { result("Crew my account", "pass", "my account switch and label shown when sharing=true, hidden when false, restored") }
+		if onOwn and onLbl and offOwn and offLbl and backOwn and backLbl then
+			return { result("Crew my account", "pass", "my window switch and label shown when sharing=true and when false") }
 		end
 		return { result("Crew my account", "look",
 			("on=(%s,%s) off=(%s,%s) back=(%s,%s)"):format(tostring(onOwn), tostring(onLbl), tostring(offOwn), tostring(offLbl), tostring(backOwn), tostring(backLbl))) }

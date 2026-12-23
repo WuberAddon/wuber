@@ -86,7 +86,7 @@ test("breakit Net.Update: a lone high version is not trusted just because the ol
     local w = T.newWorld()
     local r = T.rider(w, T.TESTCHAR, { version = "2.3.0" })
     T.settle(w)
-    eq(r.W.HeardVersion("a", "9.9.9"), true, "the older high report is remembered")
+    eq(r.W.HeardVersion("a", "3.9.9"), true, "the older high report is remembered")
     eq(r.W.HeardVersion("b", "2.3.1"), true, "the older low report is remembered")
     w:advance(1)
     local i
@@ -96,7 +96,7 @@ test("breakit Net.Update: a lone high version is not trusted just because the ol
     w:advance(1)
     eq(r.W.HeardVersion("c", "2.3.1"), true, "one more low report")
     w:advance(1)
-    eq(r.W.HeardVersion("d", "9.9.9"), true, "a second high report arrives")
+    eq(r.W.HeardVersion("d", "3.9.9"), true, "a second high report arrives")
     w:advance(1)
     eq(r.env.WuberDB.newer and r.env.WuberDB.newer.ver, "2.3.1", "the second high report cannot replace the agreed low version after the older high report is dropped")
     T.clean(w)

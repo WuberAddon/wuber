@@ -1,13 +1,14 @@
 -- Module: Drive.Net
 -- Purpose: Engine to network bridge (was Drive_Net.lua).
 -- API: W.Drive, DR.net, DR.NetDriver, DR.NetBeacon, DR.NetCheck, DR.NetAfterChange, DR.NetHeldBack,
---   DR.ENGINE, DR.NetAttach, DR.ChosenMismatch, W.PassphraseOn, DR.PassWire, DR.PassHeard
+--   DR.ENGINE, DR.NetAttach, DR.ChosenMismatch, W.PassphraseOn, DR.PassWire, DR.PassHeard, DR.TakesFare
 -- Internals: (none) (2.3.0: a 2.3.0 rider's request with a new ride id takes their old row off first,
 --   unless a raincheck pays for that row or its summon is under way and the rider didn't cancel it:
 --   then the request is answered N busy)
 -- Uses: (none)
 -- Later: Drive.Danger (DR.DangerLevel: beacon D field 18), Drive.Raincheck (DR.RaincheckRedeem: R field 7,
---   A's last field), Drive.Rank (DR.RankCount: beacon D field 22)
+--   A's last field), Drive.Rank (DR.RankCount: beacon D field 22), Drive.Core (DR.UnitClassKey), Drive.Book (DR.BookOwn): who
+--   a ride's S names for the fare
 -- Events: listens login, Listen DRIVE_STATE, Listen DRIVE, Listen DRIVE_REMOVED, Listen DRIVE_CREW,
 --   Listen DRIVE_RANK, Listen SETTINGS, Listen PROVIDER; fires DRIVE_ALERT
 -- Standalone: no
@@ -493,20 +494,33 @@ local function customerOf(key)
 	return type(list) == "table" and list[key] or nil
 end
 
+-- Whether the crew member k may take a fare: a Warlock (they summon and are paid), a window marked "My own window" on the
+-- Crew page (or this one, when its captain is marked), or the captain this window drives for. Who only clicks the portal is
+-- none of these. The class is the game's own word for a group member; warlock: what the crew list says, for a class the game
+-- does not give. (The S to the rider's Wuber below, and the words whispered to a rider: Drive.Chat.)
+function DR.TakesFare(k, warlock)
+	local captain = call("CaptainKey")
+	if k == captain or call("BookOwn", k) == true or (k == W.myKey and call("BookOwn", captain) == true) then return true end
+	local class = call("UnitClassKey", k)
+	if class then return class == "WARLOCK" end
+	return warlock == true
+end
+
 -- Who the rider pays: the summoner's full name, when it is not this window.
 local function payeeOf(c)
 	local k = call("Payee", c.name)
-	if not k or k == W.myKey then return nil end
+	if not k or k == W.myKey or not DR.TakesFare(k, true) then return nil end
 	return call("NameOf", k) or nil
 end
 
--- The rest of the crew (full names, not this window): the only others the rider's app lets
--- take the fare (review 2.2 #1).
+-- The others who may take the fare (full names, not this window): the rider's app warns about a trade with anyone it
+-- was not told of (review 2.2 #1), so whoever only clicks the portal is left out. A crew Warlock counts while in the group.
 local function crewNames()
 	local list = call("Crew")
 	local out = {}
 	for _, m in ipairs(type(list) == "table" and list or {}) do
-		if type(m) == "table" and not m.me and type(m.name) == "string" and m.key ~= W.myKey then out[#out + 1] = m.name end
+		if type(m) == "table" and not m.me and type(m.name) == "string" and m.key ~= W.myKey
+			and DR.TakesFare(m.key, m.warlock and m.here) then out[#out + 1] = m.name end
 	end
 	return out
 end
@@ -875,6 +889,13 @@ local function onRequest(ride)
 	checkBeacon()
 end
 
+-- (2.9.6) The same request once more, from a rider we have accepted: another player's invite was open at theirs and is gone,
+-- or they have left another group. ride.grouped: they sit in another group now.
+local function onAgain(ride)
+	local key = type(ride) == "table" and W.Key(str(ride.buyer))
+	if key then call(ride.grouped and "InOtherGroup" or "InviteAgain", key) end
+end
+
 local function onCancel(rideId, buyer)
 	rideId, buyer = str(rideId), str(buyer)
 	if not rideId or not buyer then return end
@@ -926,6 +947,7 @@ local ENGINE = {
 	builtin = true,
 	beacon = guarded("drive beacon", providerBeacon),
 	onRequest = guarded("drive request", onRequest),
+	onAgain = guarded("drive request again", onAgain),
 	onCancel = guarded("drive cancel", onCancel),
 	onRating = guarded("drive rating", onRating),
 }

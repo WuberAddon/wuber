@@ -137,6 +137,7 @@ test("mutation queue: the fare a crew window locked for a listed rider becomes t
 	local c = a.W.Drive.customers[a.W.Key(T.BOB)]
 	eq(c and c.state, "queued", "control: Bob waits in the queue")
 	ok(c.price ~= 77777, "control: not the locked fare yet")
+	a.W.Drive.SetBookOwn(b.W.myKey, true) -- (2.9.6: the player's own window)
 	-- the crew window that heard Bob sends its ASK line over the wire (name, no state, no station, the fare)
 	b.W.Drive.Send("ASK", T.BOB, nil, nil, 77777)
 	w:advance(3)

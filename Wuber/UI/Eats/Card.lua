@@ -12,9 +12,9 @@
 --   line (design U2, with Details), or the player is a Mage. Every line wraps (T.Para) and the card grows to hold it:
 --   no typed width on a translated label. Ride home places it through Eats.HomeSlot (one guarded line).
 -- API: Eats.HomeCard, Eats.HomeSlot, Eats.RefreshCard, Eats.OpenMage, Eats.CARD_WORDS, Eats.CourierOffers, Eats.OpenCouriers,
---   Eats.OpenOrder, Eats.Mark, Eats.Brand, Eats.Picture, Eats.HomeReveal
+--   Eats.OpenOrder, Eats.Mark, Eats.Brand, Eats.Picture, Eats.HomeReveal, Eats.WhereSlot
 -- Internals: WORDS, REASON, PAD, GAP, PIC, cards, wantMage, applyOrder, buildOn, build, line, detailsText, hero, orderButtons, draw,
---   drawOn, redraw, relayout, slot, reveal, FADE, cardPage
+--   drawOn, redraw, relayout, slot, reveal, FADE, cardPage, where, whereCount, whereRow
 -- Uses: Eats.Core, Eats.Switch, Eats.Probe
 -- Later: UI.Rider.Home (Eats.HomeSlot through W.Eats, guarded), UI.Eats.Shop (Eats.ShopDraw), UI.Eats.Console
 --   (Eats.Console), Eats.Order (Eats.MyOrder, Eats.Silent), Eats.Mage (Eats.Couriers, Eats.IsMage; 2.8.3 Eats.AskMages, the
@@ -755,7 +755,70 @@ function Eats.HomeReveal(viewH, scroll)
 	return ok and want or nil
 end
 
+-- "Where to?", the page every new player's window opens on (Simple mode), has no Eats card: Wuber heard the Mages and the
+-- player saw nothing of them there. Eats.WhereSlot(page, above, lowest) puts one row on it, right above `above` ("See all
+-- drivers"), as wide and as round as the Stowaways row over it: the Wuber Eats mark and name, how many Mages deliver, and
+-- the arrow; its click opens the list of them, by name. Only for a buyer, and only while a Mage
+-- delivers. `lowest` is the last thing the page says above it: with no room under that the row stays away (nothing is
+-- cut or covered). Returns the frame the page's next row stands on. Never throws.
+local where = nil -- { page, btn, n }: the row and the number it was last drawn for (0: hidden)
+local ROW_H = 36 -- its height with its words on one line
+
+local function whereCount()
+	if Eats.CardState() ~= "on" or type(Eats.OpenCourierCount) ~= "function" then return 0 end
+	if type(Eats.IsMage) == "function" and Eats.IsMage() then return 0 end
+	return Eats.OpenCourierCount()
+end
+
+local function whereRow(page, above, lowest)
+	local n = whereCount()
+	if not where then
+		if n == 0 then return nil end
+		local width = W.Mod("UI.Kit").WIN_W - PAD * 2
+		local btn = CreateFrame("Button", nil, page)
+		btn:SetSize(width, ROW_H)
+		btn:RegisterForClicks("LeftButtonUp")
+		btn.bg = T.Rounded(btn, "card", 14, "BACKGROUND", 0)
+		btn.brand = Eats.Brand(btn, 22)
+		btn.brand:SetPoint("LEFT", btn, "LEFT", PAD, 0)
+		btn.chevron = T.Text(btn, "body", "muted", "RIGHT", "bold")
+		btn.chevron:SetPoint("RIGHT", btn, "RIGHT", -PAD, 0)
+		btn.chevron:SetText(">")
+		btn.label = T.Para(btn, "sub", "white", width - PAD * 2 - 20 - math.ceil(btn.brand:GetWidth() * 1.15) - 10, "medium")
+		btn.label:SetPoint("LEFT", btn.brand.text, "RIGHT", 10, 0) -- (off the words themselves, however wide a font draws them)
+		T.Try(btn.label, "SetJustifyV", "MIDDLE") -- (level with the name beside it)
+		T.Press(btn, { fill = btn.bg })
+		btn:SetScript("OnClick", function() Eats.Safe("where-click", function()
+			if Eats.OpenOrder(nil) then return end
+			if W.InCombat() and W.UI and type(W.UI.Toast) == "function" then W.UI.Toast(WORDS.combat, "info") end
+		end) end)
+		where = { page = page, btn = btn }
+	end
+	local btn = where.btn
+	where.n = n
+	if n == 0 then btn:Hide() return nil end
+	local h = btn.label:SetPara(W.Plural(n, "%d Mage delivering", "%d Mages delivering")) -- drawn by a T.Para line (wraps; the row grows)
+	btn:SetHeight(math.max(ROW_H, math.ceil(h) + 14))
+	T.Tip(btn, W.Plural(n, "Wuber Eats: %d Mage delivering. Click to order.", "Wuber Eats: %d Mages delivering. Click to order.")) -- drawn in Wuber's tip card (T.TipShow: wraps)
+	anchor(btn, "BOTTOM", above, "TOP", 0, 6)
+	btn:Show()
+	local top, bottom = tonumber((btn:GetTop())), lowest and tonumber((lowest:GetBottom()))
+	if top and bottom and top > bottom - 2 then btn:Hide() return nil end
+	return btn
+end
+
+function Eats.WhereSlot(page, above, lowest)
+	local ok, btn = Eats.Safe("where-slot", whereRow, page, above, lowest)
+	return ok and btn or above
+end
+
 W.Listen("EATS", function(what)
+	-- (the first Mage heard, or the last one gone, while "Where to?" is on screen: the page is drawn again)
+	local K = W.modules["UI.Kit"] and W.Mod("UI.Kit") or nil
+	local home = type(K) == "table" and K.ui and K.ui.screens and K.ui.screens.home or nil
+	if type(home) == "table" and home.where and home.where:IsVisible() and whereCount() ~= (where and where.n or 0) then
+		if W.UI and type(W.UI.Refresh) == "function" then W.Safe("eats-where", W.UI.Refresh, true) end
+	end
 	-- (2.8.2) an order for this Mage to answer, or the buyer's order just accepted: Ride home is on the card's page
 	if (what == "offer" or what == "accepted") and Eats.IsOn() and cardPage() then
 		local ui = W.UI

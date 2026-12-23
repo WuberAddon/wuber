@@ -3,7 +3,7 @@
 ## Notes: Call a summon like a ride: see which Warlocks are online, where they are and their price, and request one with a click. Warlocks can drive too.
 ## Author: Anita Lift
 ## X-License: GPL-3.0-only
-## Version: 2.9.5
+## Version: 2.9.6
 ## IconTexture: Interface\AddOns\Wuber\Media\icon
 ## SavedVariables: WuberDB
 ## OptionalDeps: OpenMap
@@ -25,6 +25,7 @@ Core\Locale.lua
 Core\Base.lua
 Core\Stats.lua
 Core\Runtime.lua
+Core\Proof.lua
 Core\Perf.lua
 Core\Words.lua
 Core\Places.lua
@@ -37,6 +38,7 @@ Net\Base.lua
 Net\Channels.lua
 Net\FindLog.lua
 Net\Update.lua
+Net\Counts.lua
 Net\Community.lua
 Net\Transport.lua
 Net\Beacons.lua
@@ -46,6 +48,7 @@ Net\Rides.lua
 Net\Favourites.lua
 Net\Notes.lua
 Net\Discovery.lua
+Net\Vig.lua
 Net\HelperChannels.lua
 Net\Outreach.lua
 Net\Heard.lua

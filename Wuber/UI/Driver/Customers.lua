@@ -510,13 +510,14 @@ function D.PaintMarks(r, c)
 end
 
 ---------------------------------------------------------------------------
--- The Crew page: "My own account" on each member's card (who gets the notes)
+-- The Crew page: "My own window" on each member's card (who gets the notes, and whose settings count here)
 ---------------------------------------------------------------------------
 
 -- (UI.Driver.Crew) m = the crew member on card r, or nil (the card shows something else)
 function D.CrewOwnMark(r, m)
-	-- (HUNT-66) nothing is sent while Settings "Share notes with my own accounts" is off: no offer then
-	local show = type(m) == "table" and not m.me and m.app ~= false and S(m.key) ~= nil and dr("BookShareOn") ~= false
+	-- (2.9.6) shown for every crew member who runs Wuber, also while Settings "Share notes with my own accounts" is off: the
+	-- mark says whose settings and block list this window follows too (DR.SteerKey)
+	local show = type(m) == "table" and not m.me and m.app ~= false and S(m.key) ~= nil
 	if not show and not r.own then return end
 	if not r.own then
 		r.own = T.Toggle(r, false, function(on, t)
@@ -526,6 +527,7 @@ function D.CrewOwnMark(r, m)
 				t:SetOn(dr("BookOwn", r.ownKey) == true, true)
 				return
 			end
+			if dr("BookShareOn") == false then return end -- (no notes go anywhere then: nothing to say about them)
 			-- the other window sends and takes notes only once it has marked this one too
 			toast(on and W.Lf("Notes go to %s once it marks this window too", ScreensMod.crewName(r.ownName))
 				or W.Lf("Notes no longer go to %s", ScreensMod.crewName(r.ownName)), "info")

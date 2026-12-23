@@ -56,6 +56,17 @@ local function onRide()
 	-- the flight cost is quoted while the rider is still where they booked from
 	if rideActive(rv) and rv.rank <= RIDE_RANK.ingroup then UI.FlightQuote(rv) end
 	if rv.state == "done" then UI.CountFlightSaved(rv) end
+	-- (2.9.6) somebody else's group invite keeps the driver's out: said once for each of them
+	local other = rideActive(rv) and RideMod.otherInvite(rv)
+	if other and rv.raw.otherTold ~= other then
+		rv.raw.otherTold = other
+		local head, line = RideMod.otherInviteWords(rv, other)
+		UI.Toast(head .. ". " .. line, "warn")
+	end
+	-- (2.9.6) and another group of their own does too
+	local grouped = rideActive(rv) and RideMod.otherGroupLine(rv)
+	if grouped and not rv.raw.groupLineTold then UI.Toast(grouped, "warn") end
+	rv.raw.groupLineTold = grouped and true or nil
 	local seen = ui.toasted[rv.id]
 	local mark = rv.state .. (rv.portalUp and "+portal" or "")
 	if seen == mark then return end
@@ -69,7 +80,7 @@ local function onRide()
 	elseif rv.state == "invited" then
 		if rv.raw and W.Plain(rv.raw.autoAccepted) == true then
 			UI.Toast(W.Lf("Joining %s's group", who), "info")
-		else
+		elseif not RideMod.otherInvite(rv, true) and not W.InGroup() then
 			UI.Toast(W.Lf("%s invited you. Accept the invite.", who), "info")
 		end
 	elseif rv.state == "arrived" then
@@ -776,7 +787,7 @@ local function wireRank(f)
 					if rung then
 						local ch = W.Char()
 						if type(ch) == "table" then
-							if type(ch.rank) ~= "table" then ch.rank = { n = N(f.rankN) or 0, seen = {} } end
+							if type(ch.rank) ~= "table" then ch.rank = { n = 0, seen = {} } end
 							ch.rank.bragRung = rung
 						end
 					end
@@ -1138,7 +1149,7 @@ W.Listen("DRIVE_RANK", function(n, rung, title, rungChanged)
 		lastRank = { n = n or 0, rung = rung, title = S(title) }
 		local ch = W.Char()
 		if type(ch) == "table" then
-			if type(ch.rank) ~= "table" then ch.rank = { n = n or 0, seen = {} } end
+			if type(ch.rank) ~= "table" then ch.rank = { n = 0, seen = {} } end
 			ch.rank.cardRung = rung
 		end
 		UI.RankCard()

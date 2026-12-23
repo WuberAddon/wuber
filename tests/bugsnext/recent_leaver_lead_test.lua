@@ -149,7 +149,7 @@ test("recent leaver: driver manual invite invites normally and clears leftEarly"
 	eq(DR.leftEarly[k], nil, "manual invite cleared DR.leftEarly")
 
 	-- Completing a paid ride does not re-add leftEarly, so a later request auto-invites normally
-	DR.Apply("PAID", ME, "Bea Lane", DR.Due(joined), "m")
+	DR.Apply("PAID", d.W.myKey, "Bea Lane", DR.Due(joined), "m")
 	DR.Apply("THX", ME, "Bea Lane")
 	w:advance(1)
 	w:leave("Bea Lane")

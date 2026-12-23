@@ -162,7 +162,7 @@ end)
 
 local LH = "Lig Housea"
 
-test("rings list rider: a told row has the fields of a first-hand row, and every sort of the driver list puts it where a first-hand row goes", function()
+test("rings list rider: a told row has the fields of a first-hand row, and every sort of the driver list puts it below the open ones heard first-hand", function()
 	local w, r = handHome(11, LH)
 	dFrom(w, r, LH)
 	w:advance(1)
@@ -188,7 +188,8 @@ test("rings list rider: a told row has the fields of a first-hand row, and every
 	end
 	eq(told.dest, SPOT, "its place is the M's place") eq(told.state, "open", "state") eq(told.price, 6000, "price")
 	eq(listed(r, "Cy Told").state, "busy", "busy") eq(listed(r, "Di Told").state, "paused", "paused")
-	-- the same drivers all first-hand, in a control rider: every order of the list is the same
+	-- the same drivers all first-hand, in a control rider: the told ones among them keep that order, and (2.9.6) stand below the
+	-- open drivers heard first-hand
 	local w2 = T.newWorld({ seed = 11 })
 	local c = listRider(w2, {})
 	T.settle(w2)
@@ -196,13 +197,17 @@ test("rings list rider: a told row has the fields of a first-hand row, and every
 		dFrom(w2, c, e[1], e[2], e[3], SPOT)
 	end
 	w2:advance(2)
-	local function names(rider, order)
+	local function names(rider, order, which)
 		local out = {}
-		for _, d in ipairs(rider.W.DriverList.Sorted(order)) do out[#out + 1] = d.name end
+		for _, d in ipairs(rider.W.DriverList.Sorted(order)) do
+			if which == nil or (d.name:find("Told$") ~= nil) == (which == "told") then out[#out + 1] = d.name end
+		end
 		return table.concat(out, ",")
 	end
 	for _, order in ipairs({ "price", "ready", "best" }) do
-		eq(names(r, order), names(c, order), "the order '" .. order .. "' is the same as with every driver first-hand")
+		eq(names(r, order, "told"), names(c, order, "told"), "the told rows' order '" .. order .. "' among themselves is as with every driver first-hand")
+		eq(names(r, order, "own"), names(c, order, "own"), "and so is that of the ones heard first-hand")
+		eq(names(r, order), names(c, order, "own") .. "," .. names(c, order, "told"), "'" .. order .. "': the open drivers heard first-hand, then the told ones")
 	end
 	T.clean(w) T.clean(w2)
 end)

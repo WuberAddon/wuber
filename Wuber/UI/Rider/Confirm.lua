@@ -50,6 +50,8 @@ local doCancel = SecureMod.doCancel
 local placeBlock = SecureMod.placeBlock
 local blockToast = SecureMod.blockToast
 local clickBlock = SecureMod.clickBlock
+local priceHeld = SecureMod.priceHeld
+local cardBlock, cardSeen, cardToast = SecureMod.cardBlock, SecureMod.cardSeen, SecureMod.cardToast
 local placeMaxCopper = SecureMod.placeMaxCopper
 local requestBlock = SecureMod.requestBlock
 local requestMacro = SecureMod.requestMacro
@@ -522,7 +524,7 @@ local function buildConfirm(body)
 	s.request = T.MainButton(card, W.L["Request summon"]) -- (Design 2) the one main button's place; the secure overlay follows its rect
 	safeScript(s.request, "OnClick", function(self)
 		-- only reached when the secure button isn't over it
-		if self.inactive then return end
+		if self.inactive or priceHeld() then return end
 		if ui.placeName and not ui.confirmKey then
 			local why, _, limit = clickBlock(self, ui.placeName)
 			if inCombat() and not why then
@@ -544,7 +546,7 @@ local function buildConfirm(body)
 			UI.Toast(W.L["One moment - click Request again"], "info")
 			return
 		end
-		local why = requestBlock(ui.confirmKey)
+		local why = cardBlock(ui.confirmKey)
 		if inCombat() and not why then
 			-- book while busy: the request goes out, the chat whisper (protected) doesn't
 			local ride, no = call(W.RequestRide, ui.confirmKey)
@@ -558,7 +560,7 @@ local function buildConfirm(body)
 			return
 		end
 		if why then
-			UI.Toast(BLOCK_TEXT[why] or W.L["Can't request right now"], "warn")
+			cardToast(why, W.L["Can't request right now"])
 			return
 		end
 		UI.RequestMissed() -- (2.9.1) UI.Secure: let go of what kept the overlay off, lay it again, keep why
@@ -576,6 +578,8 @@ local function buildConfirm(body)
 	function s.enter(key)
 		ui.manual = "confirm"
 		if not ui.placeName then ui.confirmKey = key or ui.confirmKey end
+		local d = ui.confirmKey and UI.Driver(ui.confirmKey)
+		if d then cardSeen(d, true) end -- (UI.Secure cardBlock) the price this card opens with
 		-- what flying there costs, if we don't know: ask the driver (shared flight prices, 2.2.1)
 		if ui.confirmKey and type(W.AskFlight) == "function" then call(W.AskFlight, ui.confirmKey) end
 		-- (AUD-134) a driver who is gone: nothing of the earlier driver's card is kept
@@ -761,7 +765,10 @@ local function buildConfirm(body)
 		setShown(card.heart, true)
 		card.headline:SetWidth(INNER - 92)
 		local d = UI.Driver(ui.confirmKey)
-		if d then s.last = d end
+		if d then
+			s.last = d
+			cardSeen(d)
+		end
 		d = d or s.last
 		if not d then
 			card.service:SetText(W.L["Driver gone"])
@@ -1233,6 +1240,7 @@ local function buildFinding(body)
 		elseif bs.asking then
 			parts[#parts + 1] = W.Lf("Asking %s...", W.ShowName(bs.asking.name, "driver", "as"))
 		end
+		while #parts > 3 do table.remove(parts, 1) end -- (a booking may ask six: the last three fit the lines here)
 		return table.concat(parts, " · ")
 	end
 
@@ -1356,13 +1364,13 @@ local function aboutLines(d)
 	local lines = {}
 	local n = ridesWith(d)
 	lines[1] = n == 0 and W.Lf("Your first ride with %s", d.short) or W.Lf("%s ride with %s", ordinal(n + 1), d.short)
-	local prices = {}
+	local prices, there = {}, {}
 	for _, o in ipairs(UI.Drivers()) do
-		local p = N(o.price)
-		if p and o.dest and (o.dest == d.dest or (type(W.SamePlace) == "function" and call(W.SamePlace, o.dest, d.dest) == true)) then
-			prices[#prices + 1] = p
+		if N(o.price) and o.dest and (o.dest == d.dest or (type(W.SamePlace) == "function" and call(W.SamePlace, o.dest, d.dest) == true)) then
+			there[#there + 1] = o
 		end
 	end
+	for _, o in ipairs(W.OwnWordRows(there)) do prices[#prices + 1] = N(o.price) end
 	local price = N(d.price)
 	if price and #prices >= 3 then
 		table.sort(prices)

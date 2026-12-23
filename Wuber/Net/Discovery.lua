@@ -77,7 +77,7 @@ NETK.K_SEEN_FRESH = 10     -- a known driver not answering us, whom a whispered 
 
 fb.unconfirmed = {} -- key -> { key, name, at, from, tries }
 fb.rejected = fb.rejected or {}    -- key -> when an unconfirmed or unreachable name was dropped (not taken again for 30 min)
-fb.direct = {}      -- key -> { name, at }: drivers whose own D we heard (for K)
+fb.direct = {}      -- key -> { name, at, ruleset, said (it is their own word) }: drivers whose own D we heard (for K)
 fb.kSentTo = {}     -- key -> when we last sent them a K
 fb.kSent = {}       -- times of our Ks, for the cap
 fb.advertHeard = {} -- key -> { name, at, channel, confirmed }: senders of "[Wuber]" lines in public chat
@@ -106,7 +106,7 @@ local function goodName(name)
 	local first, last = name:match("^(%S+) (%S+)$")
 	if not first then return nil end
 	local part = "^[%a\128-\255][%a\128-\255'%-]*$"
-	if not (first:match(part) and last:match(part)) then return nil end
+	if not (first:match(part) and last:match(part)) or W.OddSpelling(name) then return nil end
 	return name
 end
 
@@ -157,7 +157,7 @@ function W.CommunitySeeds()
 	return out
 end
 
--- The saved contacts: W.db.peers[key] = { name, addr, at = time(), ruleset (new entries; W.SeenHere) }.
+-- The saved contacts: W.db.peers[key] = { name, addr, at = time(), ruleset (new entries), heardOn (the server; W.SeenHere) }.
 local function peerList()
 	local d0 = db()
 	if type(d0.peers) ~= "table" then d0.peers = {} end
@@ -194,7 +194,7 @@ local function rememberPeer(key, name, addr)
 	elseif p.ruleset then
 		p.ruleset = W.Ruleset() or p.ruleset -- heard here now; an old untagged entry stays untagged
 	end
-	p.heardOn = not p.ruleset and (isNew or p.heardOn) and W.ServerId() or nil -- (W.SeenHere)
+	p.heardOn = (isNew or p.heardOn or p.ruleset) and W.ServerId() or nil -- (W.SeenHere: the tag is my type, not their word)
 	p.name, p.addr, p.at = name, addr, stamp
 	list[key] = p
 	prunePeers(stamp)
@@ -965,7 +965,7 @@ end
 -- `except`, not ourselves, not hidden), fitting one message.
 local function gossipNames(except)
 	if W.RINGS_ON then return W.Mod("Net.Rings").names(except) end -- rings
-	local t, me, rs, list = now(), myKey(), W.Ruleset(), {}
+	local t, me, rs, list = now(), myKey(), W.RulesetKnown(), {} -- (2.9.6: never a guess)
 	if rs == "" then rs = nil end
 	for key, e in pairs(fb.direct) do
 		if t - e.at > NETK.GOSSIP_FRESH then
@@ -1226,12 +1226,18 @@ end
 
 local function heardGossip(key, f, allowSelf, source)
 	local t, me = now(), myKey()
-	local rs, seen = W.Ruleset(), seenList()
+	local rs, seen = W.RulesetKnown(), seenList() -- (2.9.6: never a guess: a name is left out only on what I know)
 	if rs == "" then rs = nil end
 	noteNames(held.heard, key, f, t) -- (she holds these: our K need not tell her)
 	local cap = W.IsCreator(me) and NETK.UNCONFIRMED_FOUNDER or NETK.UNCONFIRMED_MAX
-	local n = 0
-	for _ in pairs(fb.unconfirmed) do n = n + 1 end
+	local n, theirs = 0, 0
+	for _, u in pairs(fb.unconfirmed) do
+		n = n + 1
+		if u.from == key then theirs = theirs + 1 end
+	end
+	-- One player's names wait in at most as many places as one K has names, so the names of others always find room (a K comes
+	-- once in ten minutes from one player, and its names are asked and gone by then). A founder's directory is larger.
+	local room = W.CREATOR[key] and cap or NETK.GOSSIP_NAMES
 	local known = {}
 	for k in pairs(W.drivers) do known[k] = true end
 	for _, e in ipairs(W.KnownDrivers()) do
@@ -1261,10 +1267,10 @@ local function heardGossip(key, f, allowSelf, source)
 		if k and k ~= me and (allowSelf or k ~= key) and not (W.CREATOR[k] and not (allowSelf and k == key) and not seenLately)
 			and not W.IsHidden(k) and not wrongRuleset then
 			if not known[k] then
-				if not stale and not fb.unconfirmed[k] and not (rej and t - rej < NETK.GOSSIP_FRESH) and n < cap then
+				if not stale and not fb.unconfirmed[k] and not (rej and t - rej < NETK.GOSSIP_FRESH) and n < cap and theirs < room then
 					fb.unconfirmed[k] = { key = k, name = name, at = t, from = key, tries = 0, age = age or 0 }
 					if W.FindLog then W.FindLog.Hint(k, source or (W.CREATOR[key] and "directory" or "gossip")) end
-					n, added = n + 1, added + 1
+					n, theirs, added = n + 1, theirs + 1, added + 1
 				end
 			elseif ((allowSelf and (k == key or not age)) or seenLately) and not W.drivers[k] then
 				fb.routeHeard[k] = t
@@ -1340,6 +1346,8 @@ local function pruneFallback(t)
 	older(fb.qAt, 1800)
 	older(fb.answeredAt, 1800)
 	older(fb.lastBeacon, 330)
+	older(fb.prices, NETK.PRICE_KEEP)
+	older(fb.hourPrices, NETK.PRICE_KEEP)
 	older(fb.replyAt, 60)
 	older(fb.booked, NETK.BOOKED_FOR or 600) -- booked() only clears the one it is asked about
 	older(fb.ended or {}, NETK.BOOKED_FOR or 600) -- (when that ride ended: of no use once its booking is gone)
@@ -1351,6 +1359,7 @@ local function pruneFallback(t)
 	older(fb.kSentTo, NETK.GOSSIP_PEER_GAP)
 	pruneHeld(t)
 	older(fb.rejected, NETK.GOSSIP_FRESH)
+	for k in pairs(fb.saidOther or {}) do if not fb.rejected[k] then fb.saidOther[k] = nil end end -- (Net.Beacons otherType)
 	if fb.reachPingAt then older(fb.reachPingAt, NETK.REACH_PING_GAP or 1800) end
 	older(fb.direct, NETK.GOSSIP_FRESH)
 	older(fb.routeHeard, NETK.ADVERT_FRESH)

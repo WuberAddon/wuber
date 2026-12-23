@@ -138,6 +138,7 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 		return
 	end
 	if W.RINGS_ON and W.Mod("Net.RingGuard").drop(key, kind, chan) then return end -- rings
+	if (kind == "D" or kind == "X") and W.VigOther and W.VigOther(key, addr) then return end -- (2.9.6 Net.Vig: a second sender under a proven name)
 	if (chan == "WHISPER" or (chan == "CHANNEL" and not viaComm)) and (kind == "D" or kind == "X")
 		and overtaken(key, str(text), f, kind) then return end
 	-- (2.9.0) another player's realm claim (D field 32, Q field 9): never over the community channel, which crosses worlds.
@@ -185,8 +186,8 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 		end
 		-- 2.3.2: field 2 "0" hides a listed Pioneer's emblem (FX.Emblem; it can never give one)
 		if W.EmblemHeard then W.Safe("emblem", W.EmblemHeard, key, f[2]) end
-		-- 2.6.3: field 3 "1" carries the cosmetic VIG flag
-		if W.VigHeard then W.Safe("vig", W.VigHeard, key, f[3]) end
+		-- 2.6.3: field 3 "1" claims the VIG mark; 2.9.6: field 11 "1" asks for my proof of it (Net.Vig)
+		if W.VigHeard and not viaComm then W.Safe("vig", W.VigHeard, addr, f[3]) end
 		-- 2.6.0: a rider asking for a driver (Net.BusyZones: the Drive page's busy-zone line; a Q names no place)
 		if W.BusyZones then W.Safe("busy zones", W.BusyZones.Heard, key) end
 		if W.HourLog then W.Safe("hour log", W.HourLog.HeardAsk) end
@@ -200,6 +201,8 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 			local turnF -- (2.6.5: a table question is owed my table, with my D only when she lacks it: Net.Beacons turnAnswer)
 			if W.RINGS_ON and W.Mod("Net.RingList").turnQ(f) then turnF = f end -- rings
 			heardWhisperPing(addr, key, nil, turnF)
+			local vig = W.Mod("Net.Vig")
+			if vig.asked then W.Safe("vig", vig.asked, addr, key, f) end
 			if W.RINGS_ON then W.Mod("Net.RingList").asked(addr, name, key, f) end -- rings
 		end
 	elseif kind == "K" then
@@ -358,6 +361,8 @@ local function tick()
 	W.Safe("community invites", CX.tickInvites)
 	local bounty = W.Mod("Net.Bounty") -- (2.3.0: the rider's re-sends and expiry, the demand's TTL)
 	if bounty and bounty.tick then W.Safe("bounty", bounty.tick) end
+	local vig = W.Mod("Net.Vig")
+	if vig.tick then W.Safe("vig", vig.tick) end
 	local route = W.Mod("Net.GroupRoute") -- (the guild and group question, once a slot is due)
 	if route and route.tick then W.Safe("group route", route.tick) end
 	if ticks % 5 == 0 then

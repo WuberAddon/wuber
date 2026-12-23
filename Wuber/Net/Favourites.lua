@@ -151,7 +151,8 @@ local function favToastsOn(d0)
 end
 
 local function byPrice(a, b)
-	if (a.price or 0) ~= (b.price or 0) then return (a.price or 0) < (b.price or 0) end
+	local pa, pb = W.OrderPrice(a), W.OrderPrice(b)
+	if pa ~= pb then return pa < pb end
 	return tostring(a.key) < tostring(b.key)
 end
 
@@ -223,7 +224,7 @@ local function flushToasts()
 				local live = {}
 				for _, d in ipairs(g) do
 					local cur = W.drivers[d.key]
-					if cur and cur.state == "open" and not W.IsHidden(d.key)
+					if cur and cur.state == "open" and not cur.told and not W.IsHidden(d.key)
 						and W.WatchKey(cur.dest) == wk and (num(cur.price) or 0) <= curCap then
 						live[#live + 1] = cur
 					end

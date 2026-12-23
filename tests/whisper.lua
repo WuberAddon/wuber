@@ -312,6 +312,14 @@ test("gossip: spoofed K names never show a driver unless that character answers;
 		w:inject("Evil Guy", "K~1~" .. table.concat(names, "~"), "WHISPER", r)
 	end
 	w:advance(0.1)
+	eq(count(fb.unconfirmed), 8, "one player's names wait in as many places as one K has (2.9.6)")
+	for i = 1, 12 do -- (and from twelve players at once)
+		local names, from = {}, "Evil Twin" .. string.char(96 + i)
+		w:addBot(from)
+		for j = 1, 8 do names[j] = "More" .. string.char(64 + i) .. " Name" .. string.char(96 + j) end
+		w:inject(from, "K~1~" .. table.concat(names, "~"), "WHISPER", r)
+	end
+	w:advance(0.1)
 	eq(count(fb.unconfirmed), 60, "unconfirmed names capped at 60")
 	for _ = 1, 5 do
 		w:advance(20)

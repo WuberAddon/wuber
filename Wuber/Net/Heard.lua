@@ -230,7 +230,7 @@ W.Listen("SETTINGS", function(key)
 		waiting = nil
 	elseif key == "hidden" and waiting then
 		for k in pairs(waiting) do
-			if W.IsHidden(k) then waiting[k] = nil end
+			if W.HiddenByMe(k) then waiting[k] = nil end
 		end
 	end
 end)
@@ -254,7 +254,7 @@ local function invited(inviter)
 	local key = W.Key(W.CleanName(inviter))
 	local at = key and waiting[key]
 	if not at then return end
-	if W.db.acceptSeller ~= true or now() - at > NETK.HEARD_INVITE_FOR or W.IsHidden(key) then
+	if W.db.acceptSeller ~= true or now() - at > NETK.HEARD_INVITE_FOR or W.HiddenByMe(key) then
 		waiting[key] = nil
 		return
 	end
@@ -282,7 +282,7 @@ local function changed() W.Fire("HEARD_THANKS") end
 
 -- Whether Wuber knows this player as a user (when in doubt: yes, and no card).
 local function onWuber(key, name)
-	if W.drivers[key] then return true end
+	if W.HeardDriver(key) then return true end
 	local DR = W.Drive
 	if type(DR) ~= "table" or type(DR.HasWuber) ~= "function" then return false end
 	local okH, why = pcall(DR.HasWuber, name)
@@ -388,7 +388,7 @@ function Heard.Card()
 		return nil
 	end
 	if not Heard.On() or W.db.thankSellers == false or W.InCombat() or W.InInstance() then return nil end
-	if thanked()[c.key] or W.IsHidden(c.key) or onWuber(c.key, c.name) then return nil end
+	if thanked()[c.key] or W.HiddenByMe(c.key) or onWuber(c.key, c.name) then return nil end
 	local DR = W.Drive
 	if type(DR) ~= "table" or type(DR.ChatBox) ~= "function" or (type(DR.ChatMode) == "function" and DR.ChatMode() == "off") then return nil end
 	if W.ZoneHere() ~= c.zone then return nil end -- ("You're here" must be true)

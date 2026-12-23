@@ -16,6 +16,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 BASH = shutil.which("bash")
 VER = "2.5.3"
+REAL_KEY, TEST_KEY = "c" * 255 + "1", "d" * 255 + "1"  # (stand-ins for the public numbers in Core/Proof.lua)
 
 FAKE_GH = r'''
 import json, os, subprocess, sys, tempfile
@@ -123,11 +124,13 @@ class Release(unittest.TestCase):
         self.wt = w = os.path.join(t, "work")
         os.makedirs(w)
         git(w, "init", "-q", "-b", "main")
-        for rel in ("tools/release.sh", "tools/release-body.py", "tools/release-text-check.py", "tools/release-text-rules.txt", "tools/release-holds.py", "scrub-check.py"):
+        for rel in ("tools/release.sh", "tools/release-body.py", "tools/release-text-check.py", "tools/release-text-rules.txt", "tools/release-holds.py", "tools/vig-issue.py", "scrub-check.py"):
             os.makedirs(os.path.dirname(os.path.join(w, rel)) or w, exist_ok=True)
             shutil.copy(os.path.join(ROOT, rel), os.path.join(w, rel))
         put(os.path.join(w, "Wuber/Wuber.toc"), "## Interface: 16001\n## Version: 2.5.2\n")
         put(os.path.join(w, "Wuber/Core/Base.lua"), 'local W = {}\nW.VERSION = "2.5.2"\nreturn W\n')
+        put(os.path.join(w, "Wuber/Core/Proof.lua"), 'local Mod = {}\nMod.PUBLIC = "%s"\n' % REAL_KEY)
+        put(os.path.join(w, "tests/fixtures/vig-proofs.txt"), "public\t%s\n" % TEST_KEY)
         put(os.path.join(w, ".gitignore"), "tests/out/\n")
         git(w, "add", "-A")
         git(w, "commit", "-qm", "base")
@@ -195,6 +198,19 @@ class Release(unittest.TestCase):
         self.assertEqual(code, 1, out)
         self.assertIn("hosted checks failed", self.stop_lines(out)[0])
         self.assertFalse(os.path.exists(os.path.join(self.out, "TESTED.txt")))
+
+    def test_the_test_key_never_goes_out(self):
+        proof = os.path.join(self.wt, "Wuber/Core/Proof.lua")
+        put(proof, read(proof).replace(REAL_KEY, TEST_KEY))
+        git(self.wt, "commit", "-qam", "The test key")
+        before = git(self.wt, "rev-parse", "HEAD")
+        code, out = self.run_release()
+        self.assertEqual(code, 1, out)
+        self.assertEqual(len(self.stop_lines(out)), 1)
+        self.assertIn("still holds the TEST key", self.stop_lines(out)[0])
+        self.assertEqual(git(self.wt, "rev-parse", "HEAD"), before, "no version commit")
+        self.assertFalse(os.path.exists(self.state) and self.gh().get("bodies"), "no pull request")
+        self.assertEqual(git(self.wt, "--git-dir", self.origin, "for-each-ref", "refs/heads/release"), "", "nothing pushed")
 
     def test_green_checks_without_all_checks_are_not_a_proof(self):
         code, out = self.run_release(FAKEGH_ALL_CHECKS="")

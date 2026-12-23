@@ -1,25 +1,11 @@
--- Tests for 2.6.3 step 17h: VIG (secret code, gold look, gold marks, celebration, gold portal).
--- Uses only a made-up test code with injected target hashes; never contains any real code.
+-- Tests for 2.6.3 step 17h: VIG (the proof typed in, gold look, gold marks, celebration, gold portal).
+-- Uses only proofs made with the test key (tests/lib/vig.lua); never contains any real one.
 local T = ...
 local test, eq, ok, H, S = T.test, T.eq, T.ok, T.H, T.S
 
 local MEDIA = T.dir .. "/../Wuber/Media"
 
--- Compute the two-hash fingerprint for a made-up test code (same formula as Core/Base.lua)
-local function testHash(code)
-	local norm = tostring(code or ""):upper():gsub("[^A-Z0-9]", "")
-	local s = "wuber-vig:" .. norm
-	local h1, h2 = 0, 0
-	for i = 1, #s do
-		local b = s:byte(i)
-		h1 = (h1 * 131 + b) % 2147483647
-		h2 = (h2 * 137 + b) % 2147483629
-	end
-	return h1, h2
-end
-
-local TEST_CODE = "TEST-VIG-99"
-local TEST_H1, TEST_H2 = testHash(TEST_CODE)
+local V = dofile(T.dir .. "/lib/vig.lua")
 
 local function tgaInfo(path)
 	local t = T.readFile(path)
@@ -47,7 +33,7 @@ local function findTextures(c, needle)
 	return out
 end
 
-test("vig part 1: secret code check, normalisation, account-wide save, silent wrong code", function()
+test("vig part 1: proof check, spaces, saved for this character, silent wrong code", function()
 	local w = T.newWorld()
 	local r = T.rider(w)
 	T.settle(w)
@@ -57,31 +43,37 @@ test("vig part 1: secret code check, normalisation, account-wide save, silent wr
 	eq(type(W.IsVig), "function", "W.IsVig exists")
 	eq(type(W.VigGold), "function", "W.VigGold exists")
 
-	ok(W.CheckVigCode("TEST-VIG-99", TEST_H1, TEST_H2), "exact test code accepted")
-	ok(W.CheckVigCode("  test vig 99 ", TEST_H1, TEST_H2), "case and spaces normalised")
-	ok(W.CheckVigCode("Test--Vig_99!", TEST_H1, TEST_H2), "punctuation stripped")
-	eq(W.CheckVigCode("TEST-VIG-98", TEST_H1, TEST_H2), false, "near miss rejected")
-	eq(W.CheckVigCode("", TEST_H1, TEST_H2), false, "empty rejected")
-	eq(W.CheckVigCode(nil, TEST_H1, TEST_H2), false, "nil rejected")
+	V.use(W)
+	local text, serial = V.proof(T.TESTCHAR)
+	eq(W.CheckVigCode(text), serial, "this character's proof accepted")
+	eq(W.CheckVigCode("  " .. text:sub(1, 80) .. " \n" .. text:sub(81) .. " "), serial, "spaces and a line break do not matter")
+	eq(W.CheckVigCode(text:sub(1, 50) .. (text:sub(51, 51) == "x" and "y" or "x") .. text:sub(52)), false, "near miss rejected")
+	eq(W.CheckVigCode(text:lower()), false, "every letter counts, capitals too")
+	eq(W.CheckVigCode((V.proof("Anita Lift"))), false, "another character's proof rejected")
+	eq(W.CheckVigCode(""), false, "empty rejected")
+	eq(W.CheckVigCode(nil), false, "nil rejected")
 
 	-- Wrong code via /wuber vig: silent, no saved flag, no error, no settings opened
 	local chatBefore = #r.chat
 	W.SlashCommand("vig WRONG-CODE-123")
 	W.SlashCommand("VIG WRONG-CODE-456")
+	W.SlashCommand("vig " .. V.proof("Anita Lift"))
+	eq(next(W.db.vigProofs), nil, "wrong code saves nothing")
 	eq(W.db.vig, nil, "wrong code does not set W.db.vig")
 	eq(W.IsVig(W.myKey), false, "not VIG after wrong code")
 	eq(#r.chat, chatBefore, "wrong code prints nothing")
 
-	-- Right code via UnlockVig with injected targets: saves account-wide and sets IsVig/VigGold
-	ok(W.UnlockVig("test vig 99", TEST_H1, TEST_H2), "UnlockVig returns true on match")
-	eq(W.db.vig, true, "saved account-wide on W.db.vig")
+	-- Right code via /wuber vig: saved under this character's name and sets IsVig/VigGold
+	W.SlashCommand("vig " .. text)
+	eq(W.db.vigProofs[W.myKey], text, "saved for this character")
+	ok(W.UnlockVig(text), "UnlockVig returns true on match")
 	eq(W.IsVig(W.myKey), true, "W.IsVig true for self")
 	eq(W.VigGold(W.myKey), true, "W.VigGold true for non-founder self")
 
 	-- Founder who is also VIG: IsVig true, VigGold false
 	local f = T.driver(w, "Anita Lift")
 	T.settle(w)
-	f.W.UnlockVig(TEST_CODE, TEST_H1, TEST_H2)
+	ok(V.unlock(f.W))
 	eq(f.W.IsVig(f.W.myKey), true, "founder with VIG has IsVig true")
 	eq(f.W.VigGold(f.W.myKey), false, "founder with VIG has VigGold false")
 	T.clean(w)
@@ -89,17 +81,20 @@ end)
 
 test("vig part 1: broadcast carries VIG flag under 250 bytes and receiver sees badge", function()
 	local w = T.newWorld()
-	local d = T.driver(w, "Gold Lock")
-	local r = T.rider(w, "Spy Rider")
+	local d = T.driver(w, "Vig Lock")
+	local r = T.rider(w, "Gold Rider")
 	T.settle(w)
+	d.W.VERSION, r.W.VERSION = "2.9.6", "2.9.6"
+	V.use(r.W)
 	T.goOnline(d)
-	d.W.UnlockVig(TEST_CODE, TEST_H1, TEST_H2)
+	ok(V.unlock(d.W))
 	eq(d.W.VigFlag(), "1", "VigFlag returns '1' when VIG")
 	eq(r.W.VigFlag(), nil, "VigFlag returns nil when not VIG")
 
 	w:advance(6)
 	d.W.SendBeacon()
 	w:advance(1)
+	w:advance(10) -- (the proof follows on the channel)
 	-- Check outgoing D stayed <= 250 bytes
 	local sawD = false
 	for _, m in ipairs(T.msgs(w, "D", d.name)) do
@@ -111,11 +106,14 @@ test("vig part 1: broadcast carries VIG flag under 250 bytes and receiver sees b
 	eq(r.W.VigGold(d.W.myKey), true, "rider sees VigGold true for VIG driver")
 
 	-- Rider who is VIG sends Q: driver hears VIG flag from Q too
-	r.W.UnlockVig(TEST_CODE, TEST_H1, TEST_H2)
+	ok(V.unlock(r.W))
 	w:advance(25)
 	r.W.Ping()
 	w:advance(1)
-	eq(d.W.IsVig(r.W.myKey), true, "driver heard rider's VIG flag via Q")
+	eq(d.W.IsVig(r.W.myKey), false, "the flag in a Q alone is worth nothing")
+	r.W.VigShow(r.W.drivers[d.W.myKey]) -- (what booking the driver does)
+	w:advance(10)
+	eq(d.W.IsVig(r.W.myKey), true, "driver heard rider's VIG flag via Q, and the proof")
 	T.clean(w)
 end)
 
@@ -257,7 +255,7 @@ end)
 
 test("vig nameplates: priority, over head, own crown, and tooltip lines", function()
 	local w = T.newWorld()
-	local r = T.rider(w, "Normal Rider")
+	local r = T.rider(w, "Rita Rider")
 	r.realm = "CAMWOW EU5 Realm 5 PvE"
 	T.settle(w)
 	local W, P = r.W, r.W.Plates
@@ -265,9 +263,9 @@ test("vig nameplates: priority, over head, own crown, and tooltip lines", functi
 	-- Priority: founder > pioneer > vig > badge
 	local realPio = W.PIONEERS
 	W.PIONEERS = { riders = { ["EU-PvE"] = { "Pio Vig" } }, drivers = {} }
-	W.VigHeard("anita lift", "1")
-	W.VigHeard("pio vig", "1")
-	W.VigHeard("plain vig", "1")
+	V.mark(W, "anita lift")
+	V.mark(W, "pio vig")
+	V.mark(W, "plain vig")
 	W.drivers["plain vig"] = { key = "plain vig", name = "Plain Vig", dest = "Undercity", price = 5000, state = "open", badge = "star" }
 
 	eq(P.LookFor("anita lift"), "crown", "founder+VIG -> crown")
@@ -285,7 +283,7 @@ test("vig nameplates: priority, over head, own crown, and tooltip lines", functi
 
 	-- Own crown after unlock
 	eq(P.SelfCrown(), nil, "no self crown before unlock")
-	W.UnlockVig(TEST_CODE, TEST_H1, TEST_H2)
+	ok(V.unlock(W))
 	local sc = P.SelfCrown()
 	ok(sc and sc:IsShown(), "own gold crown shows after unlock")
 	ok(S[sc.tex].texture:lower():find("fx\\crown_gold", 1, true), "own crown uses crown_gold")
@@ -308,7 +306,7 @@ test("vig driver list row: badge, gold marks, reuse, and VIG lists first without
 	eq(before[1].key, "alpha lock"); eq(before[2].key, "beta lock")
 	local gBefore = UI.Prominence(before[2], before)
 
-	W.VigHeard("beta lock", "1")
+	V.mark(W, "beta lock")
 	local after = UI.Drivers()
 	eq(after[1].key, "beta lock", "VIG lists first at same price")
 	eq(after[2].key, "alpha lock")
@@ -334,7 +332,7 @@ test("vig world map pin: portal_gold, corner badge, crown, reuse, founder unchan
 	local r = T.rider(w, "Map Rider")
 	T.settle(w)
 	local W = r.W
-	W.VigHeard("gold pin", "1")
+	V.mark(W, "gold pin")
 	W.drivers["gold pin"] = { key = "gold pin", name = "Gold Pin", dest = "Undercity", mapID = 1420, x = 0.5, y = 0.5, price = 5000, state = "open", team = 3, badge = "bolt", heard = r.env.GetTime() }
 	W.drivers["plain pin"] = { key = "plain pin", name = "Plain Pin", dest = "Orgrimmar", mapID = 1411, x = 0.5, y = 0.5, price = 5000, state = "open", team = 3, badge = "bolt", heard = r.env.GetTime() }
 	if W.Map and W.Map.Refresh then W.Map.Refresh() end
@@ -352,10 +350,10 @@ end)
 
 test("vig milestone pop: gold burst and gold tile for VIG, usual for non-VIG and founder", function()
 	local w = T.newWorld()
-	local r = T.rider(w, "Pop Rider")
+	local r = T.rider(w, "Rita Rider")
 	T.settle(w)
 	local W, UI = r.W, r.W.UI
-	W.UnlockVig(TEST_CODE, TEST_H1, TEST_H2)
+	ok(V.unlock(W))
 	w:advance(15) -- let login delay and celebration finish
 
 	local played = {}
@@ -376,7 +374,7 @@ test("vig milestone pop: gold burst and gold tile for VIG, usual for non-VIG and
 	UI.state.pop:Hide()
 
 	-- Non-VIG pop after VIG: usual tile and burst
-	W.db.vig = nil
+	V.take(W)
 	UI.Celebrate("first_ride")
 	eq(played[#played], "milestone", "non-VIG pop plays milestone")
 	ok(not S[UI.state.pop.tile].texture:lower():find("marks_gold", 1, true), "non-VIG pop tile restored")
@@ -386,7 +384,7 @@ end)
 
 test("vig celebration: full, calm, combat queueing, no scaled text, live cap, words", function()
 	local w = T.newWorld()
-	local r = T.rider(w, "Party Rider")
+	local r = T.rider(w, "Rita Rider")
 	T.settle(w)
 	local W, FX = r.W, r.W.FX
 
@@ -400,7 +398,7 @@ test("vig celebration: full, calm, combat queueing, no scaled text, live cap, wo
 	local sounds = {}
 	local origSound = W.Sound
 	W.Sound = function(id) sounds[#sounds + 1] = id; return origSound(id) end
-	W.UnlockVig(TEST_CODE, TEST_H1, TEST_H2)
+	ok(V.unlock(W))
 	w:advance(1.0)
 	local sawChat = false
 	for _, line in ipairs(printed) do
@@ -429,7 +427,7 @@ test("vig celebration: full, calm, combat queueing, no scaled text, live cap, wo
 
 	-- Typing right code again does nothing
 	local chatMid = #printed
-	W.UnlockVig(TEST_CODE, TEST_H1, TEST_H2)
+	ok(V.unlock(W))
 	w:advance(1.0)
 	eq(#printed, chatMid, "second unlock does not replay celebration")
 
@@ -443,12 +441,12 @@ test("vig celebration: full, calm, combat queueing, no scaled text, live cap, wo
 	-- Combat queueing
 	W.db.reduceMotion = false
 	W.Fire("SETTINGS", "reduceMotion")
-	W.db.vig = nil
+	V.take(W)
 	W.db.vigSeen = nil
 	r.player.combat = true
 	local chatC = #printed
-	W.UnlockVig(TEST_CODE, TEST_H1, TEST_H2)
-	eq(W.db.vig, true, "flag saved in combat")
+	ok(V.unlock(W))
+	eq(W.VigFlag(), "1", "saved in combat")
 	eq(W.db.vigSeen, nil, "not marked seen in combat")
 	w:advance(1.0)
 	eq(#printed, chatC, "nothing printed in combat")
@@ -467,11 +465,12 @@ test("vig gold portal: end-to-end VIG summon is gold on any ruleset, FounderSumm
 	local r = T.rider(w, "Gold Rider")
 	T.settle(w)
 
+	V.use(r.W)
 	T.goOnline(d)
-	d.W.UnlockVig(TEST_CODE, TEST_H1, TEST_H2)
+	ok(V.unlock(d.W))
 	w:advance(6)
 	d.W.SendBeacon()
-	w:advance(1)
+	w:advance(10) -- (the proof follows)
 	eq(r.W.IsVig(d.W.myKey), true, "rider heard VIG driver")
 
 	-- Build a ride in group with VIG driver
@@ -493,7 +492,7 @@ test("vig gold portal: end-to-end VIG summon is gold on any ruleset, FounderSumm
 	eq(d.W.FounderSummon({ own = true }), false, "VIG own cast is not FounderSummon")
 
 	-- Combat interrupting celebration mid-play stops it at once and does not replay
-	r.W.db.vig = true
+	V.give(r.W)
 	r.W.db.vigSeen = nil
 	r.W.FX.OnVig()
 	w:advance(0.2)
@@ -507,7 +506,6 @@ test("vig gold portal: end-to-end VIG summon is gold on any ruleset, FounderSumm
 	eq(r.W.FX.Stats().playing, 0, "interrupted celebration does not replay")
 
 	-- Flag saved but vigSeen nil at PLAYER_ENTERING_WORLD plays once after loading screen
-	r.W.db.vig = true
 	r.W.db.vigSeen = nil
 	r:fire("PLAYER_LEAVING_WORLD")
 	r:fire("PLAYER_ENTERING_WORLD")
@@ -525,10 +523,10 @@ end)
 
 test("vig celebration: placeSelf 0.2s ticker does not flash selfCrown during celebration", function()
 	local w = T.newWorld()
-	local r = T.rider(w, "NoFlash Rider")
+	local r = T.rider(w, "Rita Rider")
 	T.settle(w)
 	local W = r.W
-	W.UnlockVig(TEST_CODE, TEST_H1, TEST_H2)
+	ok(V.unlock(W))
 	local sc = W.Plates.SelfCrown()
 	ok(sc ~= nil, "selfCrown exists after out-of-combat unlock")
 	eq(sc:GetAlpha(), 0, "selfCrown starts at alpha 0 during celebration")
@@ -569,14 +567,14 @@ end)
 
 test("vig combat unlock: combat interrupting post-combat celebration before 3.10 still ensures selfCrown", function()
 	local w = T.newWorld()
-	local r = T.rider(w, "CombatVig Rider")
+	local r = T.rider(w, "Rita Rider")
 	T.settle(w)
 	local W = r.W
 
 	-- Unlock in combat: EnsureSelf is skipped while in combat
 	r.player.combat = true
-	W.UnlockVig(TEST_CODE, TEST_H1, TEST_H2)
-	eq(W.db.vig, true, "vig saved in combat")
+	ok(V.unlock(W))
+	eq(W.VigFlag(), "1", "vig saved in combat")
 	eq(W.Plates.SelfCrown(), nil, "no selfCrown created while in combat")
 
 	-- Combat ends -> queued celebration starts (full mode), sets vigSeen = true
@@ -601,11 +599,11 @@ test("vig combat unlock: combat interrupting post-combat celebration before 3.10
 
 	-- Also: unlock in combat when vigSeen is already true still creates selfCrown after combat
 	local w2 = T.newWorld()
-	local r2 = T.rider(w2, "CombatVigSeen Rider")
+	local r2 = T.rider(w2, "Bob Rider")
 	T.settle(w2)
 	r2.W.db.vigSeen = true
 	r2.player.combat = true
-	r2.W.UnlockVig(TEST_CODE, TEST_H1, TEST_H2)
+	ok(V.unlock(r2.W))
 	eq(r2.W.Plates.SelfCrown(), nil, "no selfCrown created in combat even when vigSeen is true")
 	r2.player.combat = false
 	r2:fire("PLAYER_REGEN_ENABLED")

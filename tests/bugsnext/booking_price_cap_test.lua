@@ -111,7 +111,7 @@ for _, way in ipairs(WAYS) do
 		eq(toasts[#toasts], CHANGED, "the player is told")
 		eq(r.W.Booking.State().active, false, "nothing is booked")
 		eq(#T.msgs(w, "R", TESTCHAR), 0, "nobody is asked")
-		w:advance(0.5)
+		w:advance(0.7) -- (2.9.6: a click within 0.6 s of the refusal does nothing, tests/v296/card_price_test.lua)
 		ok(says():find("2g", 1, true), "the button is drawn again with the new price: " .. says())
 		r:clickOn(button)
 		eq(r.W.Booking.State().active, true, "a click on the new price books")

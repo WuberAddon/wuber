@@ -36,7 +36,7 @@ local COL = { ok = GREEN, check = "accent", warn = "amber", bad = "red" }
 local LINE_COL = { ok = GREEN, check = "white", warn = "amber", bad = "red" }
 local ROWS = { "listed", "seats", "channel", "echo", "others", "rider" }
 
-local open0, restSeen, ticker -- when Open was first seen; when a rest was first seen; the 5 s ticker
+local open0, ticker -- when Open was first seen; the 5 s ticker
 
 ---------------------------------------------------------------------------
 -- The pure rule
@@ -108,7 +108,8 @@ local function decide(f)
 	local joining = L["Wuber is joining its channel. This takes about 30 s."]
 	-- 1 not listed at all; 2 paused; 3 Group full; 4 busy
 	if not f.listed then
-		add("nolist", "bad", L["Riders can't see you"], f.crew and L["Your crew isn't complete. Invite your clickers to the group."] or nil)
+		add("nolist", "bad", L["Riders can't see you"], f.crew and L["Your crew isn't complete. Invite your clickers to the group."]
+			or f.canInvite == false and L["Nobody in your group can invite. Make yourself group leader."] or nil)
 	else
 		if f.bstate == "paused" then add("paused", "warn", L["Riders see you as paused"], pausedWhy(f)) end
 		if f.seats ~= nil and f.seats <= 0 then
@@ -218,13 +219,13 @@ local function shown(C, name)
 end
 
 function D.ReachReset(openedAt)
-	open0, restSeen = openedAt, nil
+	open0 = openedAt
 end
 
 local function readFacts(t)
 	local f = { open = false }
 	if dr("IsOpen") ~= true or dr("Mode") == "raid" then
-		open0, restSeen = nil, nil
+		open0 = nil
 		return f
 	end
 	f.open = true
@@ -255,27 +256,25 @@ local function readFacts(t)
 		local c = try(B.clock) or 0
 		f.pauseHours = math.max(1, math.ceil(((N(st.pausedUntil) or c) - c) / 3600))
 	end
-	if f.resting then
-		restSeen = restSeen or t
-		local rest = type(C.CHK) == "table" and N(C.CHK.REST) or 300
-		f.restLeft = math.max(5, rest - (t - restSeen)) -- (the doubling of a longer rest is not readable: this is the first wait)
-	else
-		restSeen = nil
-	end
+	if f.resting then f.restLeft = N(st.restLeft) end -- (the true time left of a 5, 10, 20 or 30 minute rest)
 	local joinFails = type(W.net) == "table" and N(W.net.joinFails) or 0
 	f.pending = live ~= nil and not f.joinedLive and not f.limit and try(B.barred) ~= true and joinFails < 2 and f.age < PROOF.pendingFor
 	-- who else was heard, and where (the rows of the drivers' list know the name they were heard on)
 	local liveL, bestLive, bestAny = lower(live), nil, nil
-	for key, d in pairs(type(W.drivers) == "table" and W.drivers or {}) do
-		if type(d) == "table" and key ~= W.myKey and not d.told and N(d.chanAt) and d.chanName then -- (a told row is hearsay, not a voice)
-			local age = t - d.chanAt
-			if age >= 0 then
-				local nm = lower(d.chanName)
-				if not bestAny or age < bestAny.age then bestAny = { age = age, name = shown(C, nm) } end
-				if liveL and nm == liveL and (not bestLive or age < bestLive) then bestLive = age end
+	local function hear(rows)
+		for key, d in pairs(type(rows) == "table" and rows or {}) do
+			if type(d) == "table" and key ~= W.myKey and not d.told and N(d.chanAt) and d.chanName then -- (a told row is hearsay, not a voice)
+				local age = t - d.chanAt
+				if age >= 0 then
+					local nm = lower(d.chanName)
+					if not bestAny or age < bestAny.age then bestAny = { age = age, name = shown(C, nm) } end
+					if liveL and nm == liveL and (not bestLive or age < bestLive) then bestLive = age end
+				end
 			end
 		end
 	end
+	hear(W.drivers)
+	hear(W.hiddenDrivers) -- (2.9.6: one not offered to me is still another Wuber on the channel)
 	f.othersLive, f.others = bestLive, bestAny
 	local ask = type(W.net) == "table" and N(W.net.riderAskAt) or nil
 	f.rider = ask and math.max(0, t - ask) or nil

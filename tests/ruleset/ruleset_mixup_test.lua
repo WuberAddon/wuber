@@ -219,7 +219,9 @@ test("ruleset mix-up: choosing PvE puts a wrong remembered PvP right: list, row,
 	local row = c.W.UI.settings.realmTypeRow
 	ok((row.sub:GetText() or ""):find("EU PvP", 1, true), "the row says what Wuber believes")
 	eq(c.W.SetRuleset("EU-PvE"), true)
-	eq(c.W.SeenHere(c.W.db.seenDrivers[key]), false, "saved under PvP: left out until heard again")
+	-- (2.9.6: the tag was this player's own type, not the driver's word, so the new type goes on it at once)
+	eq(c.W.db.seenDrivers[key].ruleset, "EU-PvE", "saved under PvP with no word of the driver's: the new type at once")
+	eq(c.W.SeenHere(c.W.db.seenDrivers[key]), true, "and it counts")
 	w:advance(1)
 	eq(c.W.Ruleset(), "EU-PvE")
 	ok((row.sub:GetText() or ""):find("EU PvE", 1, true), "and what was chosen")

@@ -152,6 +152,7 @@ test("channel slots 265: B1 v2 nothing at login; a driver holds LIVE and NEXT, a
 		-- (her one look at WuberNet was taken in an earlier session and heard no 2.6.4 client: the rider's bridge does not
 		-- hold it; rider_bridge_265_test)
 		chan(r).state().oldLookAt = 1
+		r.W.Mod("Net.ChannelSlots").K.FEW = 0 -- (2.9.6: with one driver heard she looks round; v296/first_name_test)
 		T.goOnline(d)
 		ok(until_(w, 60, function() return d.W.OnNetwork() and inList(d, chan(d).Name(1)) end) ~= nil,
 			"seed " .. seed .. ": the shift started: the driver holds LIVE (the first name) and NEXT")
@@ -262,7 +263,8 @@ test("channel slots 265: B3 a rider sends no channel message but her cold ask; a
 	w:advance(30)
 	for _, r in ipairs(riders) do
 		local n, kinds = channelSends(w, r.player.name)
-		ok(n <= 2, r.player.name .. " sent at most her cold ask on a channel (" .. n .. ")")
+		-- (2.9.6: and with fewer than five drivers heard her look rounds', nine an hour on names nobody else is on)
+		ok(n <= 2 + 9, r.player.name .. " sent at most her cold ask and her look rounds' on a channel (" .. n .. ")")
 		for k in pairs(kinds) do eq(k, "Q", r.player.name .. "'s channel kind") end
 	end
 	local n, kinds = channelSends(w, ANITA, t0)

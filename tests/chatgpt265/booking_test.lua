@@ -180,14 +180,20 @@ test("chatgpt 265 item 10: an invite from the crew member the driver named still
 	T.clean(w)
 end)
 
+-- (2.9.6) only an invite from the driver or from somebody the driver named is the ride's, also after the S invited
 test("chatgpt 265 item 10: after the driver says the invite is out, a team member's invite still counts", function()
 	local w, d, bob = queued()
 	w:addBot("Cal Friend", { spot = "Orgrimmar" })
+	w:addBot("Dee Other", { spot = "Orgrimmar" })
 	bob.W.db.autoAccept = false
 	bob.W.ride.stage = "invited"
+	bob:fire("PARTY_INVITE_REQUEST", "Dee Other", false, false, false, true, false, "Player-1-x", false, false)
+	w:advance(1)
+	eq(T.rideState(bob), "accepted", "an invite from somebody the driver did not name is not the ride's")
+	bob.W.ride.crew = { bob.W.Key("Cal Friend") }
 	bob:fire("PARTY_INVITE_REQUEST", "Cal Friend", false, false, false, true, false, "Player-1-x", false, false)
 	w:advance(1)
-	eq(T.rideState(bob), "invited", "an invite after the driver's S invited is the ride's")
+	eq(T.rideState(bob), "invited", "the named team member's is")
 	T.clean(w)
 end)
 

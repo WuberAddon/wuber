@@ -48,6 +48,7 @@ local function idlePlan(plan)
 	local crewLine = autoLine and call("AutoPauseReason") == "crew" and (call("CrewWaitLine") or DR.CREW_LINE) or nil
 	-- (2.4) a rider DR.NextSummon passed over because the game says they have a summon waiting already (DR.SummonHeld)
 	local held = call("SummonHeld", plan.station)
+	local closed = not joined and call("LeadClosed") or nil -- (2.9.6) the Warlock who leads is closed: no rider comes
 	if waiting then
 		plan.color = "wait"
 		plan.title = W.Lf("Summon sent to %s", short(waiting.name))
@@ -63,6 +64,11 @@ local function idlePlan(plan)
 	elseif invited then
 		plan.title = W.Lf("Invited %s", short(invited.name))
 		plan.sub = W.L["waiting for them to join the group"]
+	elseif closed then
+		local who = W.ShowName(DR.WhoShown(closed), "driver")
+		plan.color = "wait"
+		plan.title = call("NetDriver") == true and W.L["Riders see you as paused"] or W.L["Riders can't see you"]
+		plan.sub = W.Lf("%s leads the group: only the leader can invite. Ask %s to make you leader.", who, who)
 	elseif autoLine and queued then
 		plan.color = "wait"
 		plan.title = autoLine
@@ -73,7 +79,8 @@ local function idlePlan(plan)
 		plan.title = W.Lf("Paused · %s waiting", count("queued"))
 		plan.sub = W.L["nobody new is invited: tap Resume"]
 	elseif queued then
-		plan.title = W.Lf("%s is in the queue", short(queued.name))
+		-- (2.9.6) not the leader's window, and the leader's has not said that they are in its queue
+		plan.title = (isLeader() or queued.listed) and W.Lf("%s is in the queue", short(queued.name)) or W.Lf("%s asked for a summon", short(queued.name))
 		-- (r30 HUNT-12) "Invite riders who whisper me" off: nothing invites them by itself, a click on the name does
 		local byHand = call("ClickInvites", queued) == true
 		plan.sub = (byHand and W.L["click a name in the list to invite"])

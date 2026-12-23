@@ -599,10 +599,10 @@ local function priority(chan, kind, urgent, route)
 	return 1
 end
 
--- Where a message stands among those waiting: its priority, a whispered K half a step later (with Leylines on, a K that
+-- Where a message stands among those waiting: its priority, a whispered K or VIG proof (VG) half a step later (with Leylines on, a K that
 -- answers a rider who asked about another place gets its full priority back: the hook line in enqueue).
 local function order(prio, chan, kind)
-	return prio + ((chan == "WHISPER" and kind == "K") and 0.5 or 0)
+	return prio + ((chan == "WHISPER" and (kind == "K" or kind == "VG")) and 0.5 or 0)
 end
 
 -- How many whisper-fallback messages (priority 2, chat type WHISPER, held ones included) wait now.
@@ -628,7 +628,7 @@ local function answersWaiting()
 	end
 	for _, h in pairs(ask.held) do
 		for _, it in ipairs(h.items) do
-			if it.kind == "K" then n = n - 1 end
+			if it.kind == "K" or it.kind == "VG" then n = n - 1 end
 		end
 	end
 	return n
@@ -731,7 +731,7 @@ end
 
 -- What a queued channel message of a kind is replaced by: a newer one of the same group
 -- (a beacon by a beacon, a Q is not doubled, a bounty by the rider's newer bounty).
-local COALESCE = { Q = "ping", W = "bounty", H = "clickers", E = "eats", U = "baller" } -- (2.5.0) H: Clickers wanted, never the beacon's key; (2.6.0) E: Wuber Eats courier beacon, never a driver's D; (2.8.2) U: BALLER shades, the newest state wins
+local COALESCE = { Q = "ping", W = "bounty", H = "clickers", E = "eats", U = "baller", VG = "proof" } -- (2.5.0) H: Clickers wanted, never the beacon's key; (2.6.0) E: Wuber Eats courier beacon, never a driver's D; (2.8.2) U: BALLER shades, the newest state wins
 local lastBeaconState -- the state of the last channel beacon handed to the queue (#19)
 
 -- Sends a message to everyone on the channel: W.SendChannel("D", dest, mapID, ...).
@@ -879,7 +879,7 @@ end
 
 -- The game's "No player named" line after a test whisper: offline answers are proven.
 local function onSystem(text)
-	local key = W.Key(W.NotFoundName(text))
+	local key = W.NotFoundKey(text)
 	local t = key and ask.tests[key]
 	if t and now() - t.at <= NETK.NOT_FOUND_WINDOW then
 		ask.tests[key] = nil
@@ -929,7 +929,7 @@ end
 -- the two that go to every driver asked lately (B "booked", W a bounty). A ride's own messages always go, and so does a
 -- whisper Leylines hands over (its own rules decide who is asked again: asking a name once more is how it tells a real
 -- driver from an invented one).
-local HELD_BACK = { Q = true, K = true, D = true, X = true, M = true, Z = true, B = true, W = true }
+local HELD_BACK = { Q = true, K = true, D = true, X = true, M = true, Z = true, B = true, W = true, VG = true }
 
 -- Sends a message by addon whisper to one player: W.SendTo("Anita Lift", "R", id, ...).
 -- A queued S (or P, or G, or A) for the same ride and player is replaced by the newer one. Returns
@@ -944,7 +944,7 @@ function W.SendTo(name, kind, ...)
 	local coalesce = nil
 	if kind == "S" or kind == "P" or kind == "G" or kind == "A" then coalesce = kind .. ":" .. tostring((...)) .. ":" .. key end
 	if kind == "D" or kind == "X" then coalesce = "wD:" .. key end
-	if kind == "Q" or kind == "K" or kind == "W" then coalesce = "w" .. kind .. ":" .. key end
+	if kind == "Q" or kind == "K" or kind == "W" or kind == "VG" then coalesce = "w" .. kind .. ":" .. key end
 	local text = W.Encode(kind, ...)
 	-- her name bounced ("No player named") and the back-off still runs: nothing but a ride's own messages is whispered to her
 	local off = HELD_BACK[kind] and BaseMod.away(key, now())
@@ -1063,9 +1063,10 @@ local function hideInvitePopup()
 	if type(StaticPopup_Hide) == "function" then pcall(StaticPopup_Hide, "PARTY_INVITE") end
 end
 
--- Accepts the party invite (only from a button click). Returns whether AcceptGroup ran.
+-- Accepts the ride's party invite (only from a button click). Returns whether AcceptGroup ran.
 function W.AcceptInvite()
 	if type(AcceptGroup) ~= "function" then return false end
+	if W.InviteBox and W.InviteBox() == "other" then return false end -- (2.9.6: another player's box came up under the click)
 	local ok = pcall(AcceptGroup)
 	if ok then -- a refused accept leaves the game's box up: it is the rider's only way left
 		hideInvitePopup()

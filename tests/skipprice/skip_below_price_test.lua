@@ -167,6 +167,7 @@ test("skip price 10: the helper does not relay a below-price ask", function()
 	lead.W.Drive.opts().autoPublic, helper.W.Drive.opts().autoPublic = true, false
 	ok(lead.W.Drive.SetOpen(true), "leader open")
 	ok(helper.W.Drive.SetOpen(true), "helper open")
+	lead.W.Drive.SetBookOwn(helper.W.myKey, true) -- (2.9.6: the helper is the player's own window, marked on the Crew page)
 	w:advance(3)
 	local function heard(text, who, guid)
 		w:addBot(who, { spot = "Ratchet", acceptsInvites = false, faction = "Horde" })

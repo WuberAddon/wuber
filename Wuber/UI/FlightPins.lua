@@ -360,7 +360,7 @@ function Mod.Refresh()
 			local price = N(d.price)
 			if pk and price then
 				local cur = bestByPlace[pk]
-				if not cur or price < cur.price then
+				if W.LowerFare(d, cur and cur.d) then
 					bestByPlace[pk] = { d = d, price = price }
 				end
 			end

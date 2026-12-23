@@ -126,14 +126,21 @@ end)
 test("drive.cut: a 3-window crew, 5 summons: casts, clicks and gold the same in every window; the split and the log", function()
 	local w, ana, bea, cal = team({ "Dan Miller", "Eve Moss" })
 	-- Ana casts 3, Bea 2; the other two click each time; one summon fails (no cast counted)
-	summon(w, "Dan Miller", ana, { bea, cal })
-	summon(w, "Eve Moss", ana, { bea, cal })
-	summon(w, "Dan Miller", bea, { ana, cal })
-	summon(w, "Eve Moss", bea, { ana, cal })
-	summon(w, "Dan Miller", ana, { bea, cal })
-	summon(w, "Eve Moss", ana, { bea, cal }, false)
+	-- (2.9.6) every one is another ride (its own id): one cast counts per ride. Ana takes the gold: what a member holds comes
+	-- off their own share. Both rules: tests/v296/crew_share_test.lua
+	local function ride(rider, id, ...)
+		if not cal.W.Drive.customers[key(rider)] then ana.W.Drive.Do("ADD", rider) w:advance(1) end
+		for _, c in ipairs({ ana, bea, cal }) do c.W.Drive.customers[key(rider)].wuberRide = id end
+		summon(w, rider, ...)
+	end
+	ride("Dan Miller", "rideAa", ana, { bea, cal })
+	ride("Eve Moss", "rideBa", ana, { bea, cal })
+	ride("Dan Miller", "rideAb", bea, { ana, cal })
+	ride("Eve Moss", "rideBb", bea, { ana, cal })
+	ride("Dan Miller", "rideAc", ana, { bea, cal })
+	ride("Eve Moss", "rideBc", ana, { bea, cal }, false)
 	ana.W.Drive.Do("PAID", "Dan Miller", 30000)
-	bea.W.Drive.Do("PAID", "Eve Moss", 20000)
+	ana.W.Drive.Do("PAID", "Eve Moss", 20000)
 	w:advance(1)
 	for _, c in ipairs({ ana, bea, cal }) do
 		local rows, rule, info = rowsOf(c)

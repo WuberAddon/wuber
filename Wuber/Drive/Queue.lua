@@ -13,7 +13,9 @@
 --   DR.Travelling (a request's place; riders for a place the driver left), DR.AskedFor,
 --   DR.AskOK (a request naming a place we don't serve is a lead, never invited),
 --   DR.DEAL_KEEP, DR.AgreedPrice (accept lower price: a public asker's own price, kept on their record),
---   DR.SamePlace (2.9.2 A1: same place, or a town and the zone it stands in)
+--   DR.SamePlace (2.9.2 A1: same place, or a town and the zone it stands in),
+--   DR.missed, DR.MISS_KEEP, DR.MISS_HOLD, DR.InviteHeld (2.9.6: two of Wuber's own invites unanswered: a lead for ten minutes),
+--   DR.CREW_ASKS (2.9.6: riders a minute who whispered one crew Warlock and are invited by themselves)
 -- Internals: (none)
 -- Uses: Drive.Careful, Drive.AutoReply
 -- Later: Drive.Raincheck (DR.RaincheckFact: DR.Apply hands it the IOU facts), Drive.Service
@@ -205,6 +207,23 @@ local function leftEarly(k)
 	return false
 end
 
+-- (2.9.6) invites Wuber sent by itself that ran out unanswered: [key] = { at = the last one, till }, memory only. The second
+-- within DR.MISS_KEEP seconds holds that player off such invites for DR.MISS_HOLD: they stay listed as a lead, and the
+-- driver's own invite (or their joining the group) ends it.
+DR.missed = DR.missed or {}
+DR.MISS_KEEP, DR.MISS_HOLD = 1800, 600
+function DR.InviteHeld(k)
+	local e = k and DR.missed[k]
+	return e ~= nil and e.till ~= nil and GetTime() < e.till
+end
+
+local function noteMissed(c)
+	if not c.autoInvited or c.crewRide or not c.key then return end
+	local now, e = GetTime(), DR.missed[c.key]
+	local again = e ~= nil and now - e.at <= DR.MISS_KEEP
+	DR.missed[c.key] = { at = now, till = again and now + DR.MISS_HOLD or nil }
+end
+
 local function create(name, state, source)
 	name = DR.CleanName(name)
 	local k = W.Key(name)
@@ -218,6 +237,7 @@ local function create(name, state, source)
 	c.price = rideFare(c)
 	DR.customers[k] = c
 	if state ~= "lead" and DR.leftEarly then DR.leftEarly[k] = nil end -- back as a rider: the old row goes
+	if state == "joined" then DR.missed[k] = nil end
 	W.Fire("DRIVE_STATE", c, nil)
 	DR.Changed()
 	return c
@@ -231,6 +251,7 @@ function DR.SetState(c, state)
 	c.at = GetTime()
 	c.offlineAt = nil
 	if state ~= "lead" and c.key and DR.leftEarly then DR.leftEarly[c.key] = nil end
+	if state == "joined" and c.key then DR.missed[c.key] = nil end
 	-- the driver at work: summoning, waiting, landing or finishing a ride is the driver's doing (AU24-01)
 	if state == "summoning" or state == "waiting" or state == "arrived" or state == "paid" or state == "done" then
 		DR.driverActAt = c.at
@@ -267,8 +288,10 @@ function DR.Remove(c, why)
 			end
 			DR.recentLeft[c.key] = { c = c, at = now }
 		end
-		-- a rider the leader listed in the crew windows (ASK) and never got: off theirs too
-		if TOLD[why or ""] and (c.state == "queued" or c.state == "invited") and DR.IsLeader() and W.InGroup() then
+		-- a rider the leader listed in the crew windows (ASK) and never got: off theirs too, and so is one who whispered a crew
+		-- window and was only listed here
+		local heard = c.state == "lead" and c.source == "relay" and c.relayFrom == "whisper"
+		if TOLD[why or ""] and (c.state == "queued" or c.state == "invited" or heard) and DR.IsLeader() and W.InGroup() then
 			DR.Send("DROP", c.name)
 		end
 		W.Fire("DRIVE_REMOVED", c, why or "drop")
@@ -319,7 +342,7 @@ function DR.WhyNot(k)
 	if not k then return nil end
 	if DR.helpers[k] then return "helper" end
 	if DR.IsCrewKey(k) or DR.IsBellKey(k) then return (DR.ServeHold and DR.ServeHold(k)) and "hold" or "crew" end
-	if (DR.ServeHold and DR.ServeHold(k)) or leftEarly(k) then return "hold" end
+	if (DR.ServeHold and DR.ServeHold(k)) or leftEarly(k) or DR.InviteHeld(k) then return "hold" end
 	return nil
 end
 
@@ -380,13 +403,14 @@ end
 
 -- a ride's own fields (also 2.1-2.3's); after "|" its Wuber ride, kept on a lead put back (Drive.Net ends it)
 local RIDE_KEYS = "caster cashier castAt endAt arrivedAt paidAt joinedAt invitedAt greeted thanked reminded short shortTold walked priority gone busy "
-	.. "busyTold busyWuber busyWuberAt farSeen hereSince wantsPrice kicks kickedAt boxed tradeTries tradeAt offer offerTold cameWith helperOf awayAt summonAccepted summonFailed rideId prepaid payeeBlind askWhere whereTold "
+	.. "busyTold busyLife listed busyWuber busyWuberAt turned turnedAt turnedKey farSeen hereSince wantsPrice kicks kickedAt boxed tradeTries tradeAt offer offerTold cameWith helperOf awayAt summonAccepted summonFailed rideId prepaid payeeBlind askWhere whereTold "
 	.. "elsewhere elsewhereTold dest forPlace askFor askedFor placeOffAt station priceTold doneAt helps called calledAt auto autoMsg portalAsk relayFrom "
-	.. "scrollHop hopFee scrollCastSeen scrollCastAt scrollKickPending scrollHopped hopFeeDue arrivedWithoutSummon arrivedWarn arrivedWarnSent gifted crewRide guildHouse guildLine guildCounted wuberHour agreedPrice baller ballerTip | wuberRide wuberBuyer wuberPrice wuberLabel wuberVer voucher cover fullFare"
+	.. "scrollHop hopFee scrollCastSeen scrollCastAt scrollKickPending scrollHopped hopFeeDue arrivedWithoutSummon arrivedWarn arrivedWarnSent gifted crewRide guildHouse guildLine guildCounted wuberHour agreedPrice baller ballerTip crewSays | groupBack wuberRide wuberBuyer wuberPrice wuberLabel wuberVer voucher cover fullFare"
 local function resetRide(c)
 	-- (accept lower price) a deal is for one ride: a finished ride, or one never taken up in time, takes no deal along
 	if c.agreed and (c.state == "paid" or c.state == "done" or GetTime() - (tonumber(c.agreedAt) or 0) > DR.DEAL_KEEP) then dropDeal(c) end
 	if c.state == "paid" or c.state == "done" then c.heardVia, c.heardKind = nil, nil end
+	c.agreedPrice, c.wuberHour = nil, nil -- (2.9.6) the last ride's WUBER HOUR fare is no fare of this one
 	c.paid, c.price, c.tries = 0, rideFare(c), 0
 	for k in RIDE_KEYS:gmatch("%S+") do if k == "|" and c.state == "lead" and c.wuberRide then break end c[k] = nil end
 end
@@ -513,8 +537,9 @@ function DR.Request(name, source, msg)
 	if c then
 		if c.state ~= "lead" and c.state ~= "done" then return c end -- already being served
 	end
-	-- "Don't serve again until" (Drive.Book) or left early within 30m: listed as a lead so the driver decides by hand
-	if source ~= "manual" and ((DR.ServeHold and DR.ServeHold(k)) or (not crew and leftEarly(k))) then
+	if source == "manual" then DR.missed[k] = nil end -- (2.9.6) the driver's own invite
+	-- "Don't serve again until" (Drive.Book), left early within 30m or two invites unanswered: listed as a lead so the driver decides by hand
+	if source ~= "manual" and ((DR.ServeHold and DR.ServeHold(k)) or (not crew and (leftEarly(k) or DR.InviteHeld(k)))) then
 		if c then
 			c.msg = msg or c.msg
 			resetRide(c)
@@ -593,6 +618,7 @@ function DR.Request(name, source, msg)
 		end
 	end
 	if source ~= "manual" and source ~= "relay" then W.Fire("DRIVE_REQUEST", c) end
+	if source == "relay" and DR.relayFare then DR.LockPrice(c, DR.relayFare) end -- (before the crew is told: every window the same fare)
 	if DR.units[k] then
 		c.joinedAt = GetTime()
 		DR.SetState(c, "joined")
@@ -758,7 +784,7 @@ local function publicLine(text, sender, inMarket)
 	local key
 	key, sender = heardKey(sender)
 	if not key or DR.NeverRider(key) then return end
-	if W.drivers and W.drivers[key] then return end -- another Wuber driver
+	if W.HeardDriver and W.HeardDriver(key) then return end -- another Wuber driver
 	-- (buyers are read only while selling with "watch public chat" on;
 	-- a closed driver's chat costs nothing here. Net still reads "[Wuber]" adverts for discovery.)
 	local opts = o()
@@ -905,15 +931,15 @@ function DR.LeaderOf()
 end
 
 -- Whether a window of this crew can invite riders: alone or leading as a Warlock, or the
--- leader is a crew Warlock running Wuber (it invites the riders we ASK about). A helper or a
--- stranger leading the group invites nobody: the beacon then says paused.
+-- leader is a crew Warlock running Wuber (it invites the riders we ASK about). A helper, a
+-- stranger or a Warlock who is closed (DR.LeadClosed) leading the group invites nobody: the beacon then says paused.
 function DR.CanInvite()
 	if not W.InGroup() or DR.IsLeader() then return DR.Role() == "driver" end
 	local k = DR.LeaderOf()
 	if not k or not DR.TrustKey(k) then return false end
 	local peer = DR.peers[k]
 	-- a non-Warlock runner is the captain (setting it up makes it so) and invites its own riders
-	return peer ~= nil and (peer.role == "L" or (peer.role == "H" and k == DR.CaptainKey()))
+	return peer ~= nil and (peer.role == "L" and not DR.LeadClosed() or (peer.role == "H" and k == DR.CaptainKey()))
 end
 
 -- A helper's window that leads the group hands the lead to a crew Warlock (the captain
@@ -966,7 +992,7 @@ local function raidQuestion()
 end
 
 -- The invite itself (DR.PumpInvites, and DR.Invite's row click): marks them invited, tells the crew.
-local function inviteOne(pick, now, converts)
+local function inviteOne(pick, now, converts, byHand)
 	if W.LabStranger(pick.name) then return end -- (test builds only: a private test driver)
 	local invite = (C_PartyInfo and C_PartyInfo.InviteUnit) or rawget(_G, "InviteUnit")
 	if not W.Try("invite", invite, pick.name) then return end
@@ -974,6 +1000,8 @@ local function inviteOne(pick, now, converts)
 	inviteLog[#inviteLog + 1] = now
 	if DR.customers[pick.key] ~= pick or pick.state ~= "queued" then return end
 	pick.invitedAt = now
+	pick.turned, pick.turnedAt, pick.turnedKey = nil, nil, nil
+	pick.autoInvited = not byHand or nil
 	DR.SetState(pick, "invited")
 	DR.Send("ASK", pick.name, "invited", pick.station, pick.price)
 	if converts and not DR.raidHint then
@@ -1016,8 +1044,90 @@ function DR.Invite(c)
 		if not (made and DR.ClickInvites(made)) then return made end
 		c = made
 	end
-	inviteOne(c, GetTime(), select(2, inviteRoom(o(), GetTime())))
+	DR.missed[c.key] = nil
+	inviteOne(c, GetTime(), select(2, inviteRoom(o(), GetTime())), true)
 	return c
+end
+
+-- (2.9.6) "X is already in a group." The game says it of a rider who joined somebody, and also while anybody else's invite is
+-- still open at the rider (60 s at most). The invite goes out again after these waits, within its own time (inviteTimeout,
+-- from the first one), or at once when the rider's Wuber asks again (Drive.Net onAgain). A rider's Wuber from 2.9.6 says when
+-- they sit in another group (DR.InOtherGroup), so for them all the waits run while nothing says so; an older one cannot tell
+-- the two apart: the first two. Without Wuber, or with one that names no version: none. After the last one the row goes back
+-- to the leads. c.turned: how many were turned away, since c.turnedAt; c.turnedKey: the wait that runs now.
+DR.INVITE_AGAIN = { 4, 8, 12, 18, 22 }
+local function againTimes(c)
+	if W.VerAtLeast(c.wuberVer, "2.9.6") then return #DR.INVITE_AGAIN end
+	return (c.wuberVer or not c.wuberRide and DR.HasWuber and DR.HasWuber(c)) and math.min(2, #DR.INVITE_AGAIN) or 0
+end
+function DR.TurnedAway(c)
+	local n = (c.turned or 0) + 1
+	if c.state ~= "invited" or DR.units[c.key] or n > againTimes(c) then return false end
+	local wait, run = DR.INVITE_AGAIN[n], {}
+	c.turned, c.turnedAt, c.turnedKey = n, c.turnedAt or GetTime(), run
+	W.After(wait, function()
+		if DR.customers[c.key] == c and c.turnedKey == run then DR.InviteAgain(c.key) end
+	end)
+	return true
+end
+
+-- The rider is in another group: the row goes back to the leads, "already in a group", and expires DR.LEAD_TTL_BUSY after the
+-- first invite that was turned away (their Wuber then hears why).
+local function toLeads(c)
+	c.busy, c.busyTold, c.heardBy = true, nil, myKey()
+	c.busyLife = math.max(5, (DR.LEAD_TTL_BUSY or 30) - (GetTime() - (c.turnedAt or GetTime())))
+	c.turnedKey = nil
+	local wasInvited = c.state == "invited"
+	DR.SetState(c, "lead")
+	-- the crew's other windows hear it, or they keep him invited and Busy for the invite timeout
+	if wasInvited and W.InGroup() then DR.Send("DROP", c.name) end
+end
+
+-- (2.9.6) The rider's own Wuber says that they sit in another group: no more invites until they have left it.
+function DR.InOtherGroup(key)
+	local c = DR.customers[key]
+	if not c or c.state ~= "invited" or DR.units[key] then return false end
+	toLeads(c)
+	return true
+end
+
+-- Whether a turned-away invite may go out again now: true; "wait" (a pause, a hearth on its way, no room: at the next try); or
+-- "over": this window invites nobody any more (closed, raid summons, somebody else leads, my own switch is off), or not them.
+local function mayAgain(c, opts, now)
+	if not (DR.on and open()) or DR.Role() ~= "driver" or not DR.IsLeader() or W.IsBlocked("invite") or c.autoInvited and not opts.autoInvite then return "over" end
+	if DR.db.blocklist[c.key] or not DR.PlaceOK(c) or c.source ~= "manual" and DR.ServeHold and DR.ServeHold(c.key) then return "over" end
+	if DR.IsPaused() or DR.AutoPauseReason() or DR.Travelling() or c.offlineAt or (DR.inviteHold and now < DR.inviteHold) then return "wait" end
+	-- (this rider's own place is among the invited; two of the minute's invites are left for the other riders)
+	if DR.GroupSize() + DR.Count("invited") > DR.MaxGroup() or #inviteLog >= math.max(1, (opts.inviteCap or 8) - 2) then return "wait" end
+	return true
+end
+
+-- The invite once more, for a rider whose last one was turned away. Returns whether it went out.
+DR.GROUP_BACK = 3 -- times in one ride
+function DR.InviteAgain(key)
+	local c = DR.customers[key]
+	if c and c.state == "lead" and c.busy and c.wuberRide and (c.groupBack or 0) < DR.GROUP_BACK and DR.on and open() then
+		-- they have left the other group and still want this ride: in the queue again, at their old place and fare
+		c.groupBack, c.busy, c.busyTold, c.invitedAt = (c.groupBack or 0) + 1, nil, nil, nil
+		DR.SetState(c, "queued")
+		if W.InGroup() then DR.Send("ASK", c.name, DR.IsLeader() and "queued" or "", c.station, c.price) end
+		return false
+	end
+	if not (c and c.turnedKey) then return false end
+	c.turnedKey = nil
+	if c.state ~= "invited" or DR.units[key] then return false end
+	local opts, now = o(), GetTime()
+	while inviteLog[1] and now - inviteLog[1] > 60 do table.remove(inviteLog, 1) end
+	local may = mayAgain(c, opts, now)
+	if may ~= true then
+		if may == "over" or not DR.TurnedAway(c) then toLeads(c) end
+		return false
+	end
+	local invite = (C_PartyInfo and C_PartyInfo.InviteUnit) or rawget(_G, "InviteUnit")
+	if not W.Try("invite", invite, c.name) then toLeads(c) return false end
+	DR.lastInviteAt = now
+	inviteLog[#inviteLog + 1] = now
+	return true
 end
 
 -- Next queued rider who would be invited when there is room (shared with Drive.Plan step 3).
@@ -1069,15 +1179,18 @@ local SYSTEM = {
 }
 local systemPatterns
 
+local function bouncedRow(key) return (W.fallback and W.fallback.bounced and W.fallback.bounced[key]) ~= nil end
+
 W.On("CHAT_MSG_SYSTEM", function(text)
 	if not DR.on then return end
 	text = str(text)
 	if not text then return end
 	local nf = type(W.NotFoundName) == "function" and W.NotFoundName(text)
 	if nf then
-		local c = DR.Find(nf)
+		local c = not W.OddSpelling(nf) and DR.Find(nf)
 		if c and (c.state == "queued" or c.state == "invited") then
 			c.offlineAt = c.offlineAt or GetTime()
+			c.bounced = bouncedRow(c.key) -- (a whisper of ours: Net.Rides, before this one, wrote it down)
 		end
 		return
 	end
@@ -1118,11 +1231,7 @@ W.On("CHAT_MSG_SYSTEM", function(text)
 			DR.inviteMisses = 0
 			if c and (c.state == "invited" or c.state == "queued") then
 				if s.what == "grouped" then
-					c.busy, c.busyTold, c.heardBy = true, nil, myKey()
-					local wasInvited = c.state == "invited"
-					DR.SetState(c, "lead")
-					-- the crew's other windows hear it, or they keep him invited and Busy for the invite timeout
-					if wasInvited and W.InGroup() then DR.Send("DROP", c.name) end
+					if not DR.TurnedAway(c) then toLeads(c) end -- (else asked again in a moment)
 				else
 					if s.what == "declined" and c.state == "invited" then noteLeftEarly(c, "declined") end
 					DR.Remove(c, s.what)
@@ -1139,7 +1248,7 @@ end)
 
 -- Who decides that a rider who left owed the fare: one window only (the others learn it from
 -- its BLK). The caster's; with the caster gone, the leader's when it is crew, else the captain.
-DR.owing = DR.owing or {} -- [key] = { c, at }: left owing, decided after DR.OWING_GRACE
+DR.owing = DR.owing or {} -- [key] = { c, at, grace, look }: left owing, decided after DR.OWING_GRACE (look: by another window, a row here)
 DR.OWING_GRACE = 10
 DR.leftUnpaid = DR.leftUnpaid or {} -- [key] = { key, name, due, at, c }: left within 30s after summon, unpaid (unaccepted)
 DR.LEFT_UNPAID_WINDOW = 30
@@ -1189,11 +1298,24 @@ local function left(c)
 				end
 			end
 		end
+		-- (2.9.6) another window of the crew decides (a hired Warlock who summoned them): the captain gets the row too, once
+		-- that window has decided and unless its block counts here
+		if c.state == "arrived" and (c.tries or 0) > 0 and not c.walked and not c.gifted and not selfLeft and not DR.owing[c.key]
+			and DR.IsCaptain() and o().autoBlock then
+			DR.owing[c.key] = { c = c, at = now, grace = DR.OWING_GRACE + 3, look = true }
+		end
 		-- (left before the summon) kept a while so the driver can still block them
 		if not selfLeft and not DR.owing[c.key] and not DR.leftUnpaid[c.key] then noteLeftEarly(c, "left") end
 		DR.Remove(c, "left")
 		DR.OwingTick(now)
 	end
+end
+
+-- A rider who left owing, for the driver to decide (Block, or let it go): the row of DR.LeftUnpaidList.
+local function listUnpaid(c, now)
+	if c.lookedAt or DR.Due(c) <= 0 or DR.leftUnpaid[c.key] or DR.BlockEntry and DR.BlockEntry(c.key) then return end
+	DR.leftUnpaid[c.key] = { key = c.key, name = c.name, due = DR.Due(c), at = now, c = c }
+	DR.Changed()
 end
 
 function DR.LeftUnpaidList()
@@ -1219,7 +1341,9 @@ function DR.BlockLeftUnpaid(key)
 end
 
 function DR.DismissLeftUnpaid(key)
-	if not key or not DR.leftUnpaid[key] then return false end
+	local e = key and DR.leftUnpaid[key]
+	if not e then return false end
+	if e.c then e.c.lookedAt = true end -- (another window's word about this ride does not bring the row back)
 	DR.leftUnpaid[key] = nil
 	DR.Changed()
 	return true
@@ -1322,7 +1446,8 @@ function DR.OwingTick(now)
 	for k, e in pairs(DR.owing) do
 		if now - e.at >= (e.grace or 0) then
 			DR.owing[k] = nil
-			if DR.Due(e.c) > 0 and DR.NonPayer then DR.NonPayer(e.c) end
+			if e.c.crewSays or e.look then listUnpaid(e.c, now) -- (a crew window says it is settled, or decides it: a row for the driver, no block by itself)
+			elseif DR.Due(e.c) > 0 and DR.NonPayer then DR.NonPayer(e.c) end
 		end
 	end
 end
@@ -1494,12 +1619,13 @@ end)
 
 W.On("PARTY_LEADER_CHANGED", function() if DR.on then DR.Changed() end end)
 
--- A crew member's group invite is accepted for you.
+-- My captain's group invite, or one from my own window (DR.SteerKey), is accepted for you; any other crew member's waits for a click.
 W.On("PARTY_INVITE_REQUEST", function(sender)
 	if not DR.on or not DR.Active() or not o().autoAccept then return end
 	sender = str(sender)
 	local k = sender and W.Key(sender)
 	if not k or k == myKey() or not DR.TrustKey(k) or W.LabStranger(sender) then return end
+	if not DR.SteerKey(k) then DR.SteerRefused(k) return end
 	local accept = rawget(_G, "AcceptGroup")
 	if type(accept) ~= "function" then return end
 	if not W.Try("accept", accept) then return end
@@ -1532,7 +1658,7 @@ local function applyConfig(mine, a, b, c3, d, e, f, g, h, i, j, k)
 	if DR.Role() == "driver" and ch.captain == "" and not DR.IsWarlock() then
 		-- a runner of my own (any class) never mirrors another window's open
 	elseif DR.Role() == "driver" then
-		if ch.drive ~= on then ch.drive = on W.Fire("SETTINGS", "drive") end
+		if ch.drive ~= on then ch.drive, ch.shut, DR.openedBy = on, nil, nil W.Fire("SETTINGS", "drive") end
 	else
 		local was = DR.crewOpen == true
 		DR.crewOpen = on
@@ -1617,6 +1743,15 @@ local function applyPaid(c, key, from, mine, a, b, c3, now)
 	local gone = key and DR.recentLeft[key]
 	if not c and gone and GetTime() - gone.at <= DR.LEFT_KEEP then c = gone.c end
 	if c and c.crewRide then return end -- (2.7.0) a crew ride is never paid: nothing to count
+	-- (2.9.6) no gold seen: it settles the ride only from DR.GoldKey; from another crew window the driver decides
+	if not mine and (byHand or copper == 0) and not DR.GoldKey(from) then
+		if c and DR.Due(c) > 0 then
+			c.crewSays = true
+			DR.SteerRefused(from)
+			DR.Changed()
+		end
+		return
+	end
 	if not byHand then DR.session.copper = DR.session.copper + copper end
 	local before = c and (c.paid or 0) or 0
 	local price = c and (c.price or 0) or 0
@@ -1677,9 +1812,28 @@ end
 
 DR.AppDeal = crewDeal -- (offers in the app) an offer the driver's rules took: the same record a chat deal keeps
 
-local function applyState(c, key, mine, a, b, c3, d, e, f, price, ride)
+-- (2.9.6) A rider whispered another Warlock of my crew ("My own window" or not): invited as if they had whispered me, by my own
+-- switch and limits. Only while the game itself shows that crew member as a Warlock in my group (a class it does not give is
+-- not enough), and for DR.CREW_ASKS riders a minute from each of them; the others are listed for one click.
+DR.CREW_ASKS = 3
+local crewAsks = {} -- crew key -> { rider key -> when }
+local function crewWarlockAsk(from, key, now)
+	if not key or DR.Role() ~= "driver" or not o().autoInvite or DR.NeverRider(key) or not DR.TrustKey(from) or not DR.units[from] or DR.UnitClassKey(from) ~= "WARLOCK" then return false end
+	local list, n = crewAsks[from] or {}, 0
+	crewAsks[from] = list
+	for k, at in pairs(list) do
+		if now - at >= 60 then list[k] = nil elseif k ~= key then n = n + 1 end
+	end
+	if n >= DR.CREW_ASKS then return false end
+	list[key] = now
+	return true
+end
+
+local function applyState(c, key, mine, a, b, c3, d, e, f, price, ride, from)
 	-- (2.7.0) flag C: the sending window summons one of its crew
-	local crew = (f or ""):find("C", 1, true) ~= nil and key ~= myKey() and not DR.helpers[key or ""]
+	-- (2.9.6) what the ride costs, a gift and "settled with no gold seen" count only from DR.GoldKey
+	local gold = DR.GoldKey(from)
+	local crew = (f or ""):find("C", 1, true) ~= nil and key ~= myKey() and not DR.helpers[key or ""] and (gold or DR.CrewRideKey(key))
 	if mine or not key or not DR.units[key] or (DR.NeverRider(key) and not crew) then return end
 	-- 2.3.0: another ride id for a listed rider (they booked again): the old row's ride is over
 	if c and ride and ride:match("^%a%a%a%a%a%a$") and (c.wuberRide or c.rideId) and (c.wuberRide or c.rideId) ~= ride then
@@ -1688,10 +1842,21 @@ local function applyState(c, key, mine, a, b, c3, d, e, f, price, ride)
 	end
 	if not c then c = create(W.UnitName(DR.units[key]) or a, "joined", "group") end
 	if not c then return end
-	lockPrice(c, price)
+	-- (another crew window's lower fare still counts for a rider this window knows only from the group)
+	local fare = W.Int(price)
+	if gold or fare and c.source == "group" and fare < (c.price or 0) then lockPrice(c, fare) end
 	-- 2.3.0: the ride id (field 9) and a fare a raincheck lowered (flag v: any amount)
 	if ride and not c.wuberRide and ride:match("^%a%a%a%a%a%a$") then c.rideId = ride end
-	if price and (f or ""):find("v", 1, true) then c.price = math.max(0, math.min(99999999, price)) end
+	if gold and price and (f or ""):find("v", 1, true) then c.price = math.max(0, math.min(99999999, price)) end
+	if not gold and not crew and DR.Due(c) > 0 then
+		local paid = math.max(c.paid or 0, W.Int(d) or 0)
+		local settled = (b == "paid" or b == "done") and paid < (c.price or 0) and not (paid > 0 and o().acceptUnder)
+		if settled then b = "arrived" end
+		if settled or (f or ""):find("[Gv]") and paid < (c.price or 0) then
+			c.crewSays = true
+			DR.SteerRefused(from)
+		end
+	end
 	if RANK[b or ""] and RANK[b] > RANK[c.state] then
 		DR.SetState(c, b)
 		-- a window that came back after the rider landed: they landed by now (the trade 3 s and
@@ -1705,7 +1870,7 @@ local function applyState(c, key, mine, a, b, c3, d, e, f, price, ride)
 	if flags:find("g", 1, true) then c.greeted = true end
 	if flags:find("t", 1, true) then c.thanked = true end
 	if flags:find("r", 1, true) then c.reminded = true end
-	if flags:find("G", 1, true) then c.gifted = true end -- (#792) a crew window stamped this ride as a gift
+	if gold and flags:find("G", 1, true) then c.gifted = true end -- (#792) a crew window stamped this ride as a gift
 	if crew then crewRide(c) end
 	-- 2.3.0: flag n = a 2.3.0 app rider (the window that took the request knows from R field 6)
 	if flags:find("n", 1, true) and not c.wuberVer then c.wuberVer = "2.3.0" end
@@ -1722,7 +1887,7 @@ local function namedCaster(v)
 	if not k then return nil end
 	if k == myKey() then return DR.IsWarlock() and k or nil end
 	local m = DR.CrewEntry(k)
-	return (m and m.role == "lock") and k or nil
+	return (m and m.role == "lock" and not DR.NoWarlock(k)) and k or nil
 end
 
 -- DRIVE_RITUAL (2.3.0): a step of a rider's summon, in every crew window, from the
@@ -1753,6 +1918,9 @@ function DR.Apply(kind, from, a, b, c3, d, e, f, g, h, i, j, k)
 	local now = GetTime()
 	a, b, c3, d, e, f, g = blank(a), blank(b), blank(c3), blank(d), blank(e), blank(f), blank(g)
 	local mine = from == myKey()
+	-- (2.9.6) only a Warlock casts a summon: said by a group member the game shows as another class, it counts only when it
+	-- names the crew Warlock who does
+	if (kind == "CAST" or kind == "CU") and not mine and DR.NoWarlock(from) and not namedCaster(b) then return end
 	if DR.RaidApply and DR.RaidApply(kind, from, mine, a, b, c3, now) then return end
 
 	if kind == "CFG" then
@@ -1762,6 +1930,7 @@ function DR.Apply(kind, from, a, b, c3, d, e, f, g, h, i, j, k)
 		if not mine then
 			local was = DR.char().paused == true
 			DR.char().paused = a == "1"
+			if was ~= DR.char().paused then DR.pausedBy = not was and from or nil end
 			-- a crew mate's Resume does what a local one does: the
 			-- away guard's marks go, the queue is invited, the screens hear it
 			if was and not DR.char().paused then
@@ -1806,12 +1975,13 @@ function DR.Apply(kind, from, a, b, c3, d, e, f, g, h, i, j, k)
 				DR.Changed()
 			end
 		end
-		local function relayRequest(isPort, isPub)
+		local function relayRequest(isPort, isPub, fareOnly)
 			local prev = DR.Find(a)
 			local leadMsg = (prev and prev.state == "lead" and type(prev.msg) == "string" and prev.msg ~= "") and prev.msg or nil
-			DR.relayStation = c3; local made = DR.Request(a, "relay"); DR.relayStation = nil
+			DR.relayStation, DR.relayFare = c3, fare; local made = DR.Request(a, "relay"); DR.relayStation, DR.relayFare = nil, nil
 			if type(made) == "table" then
-				lockPrice(made, fare); crewDeal(made, fare)
+				lockPrice(made, fare)
+				if not fareOnly then crewDeal(made, fare) end
 				if isPort then made.portalAsk = c3 else made.portalAsk = nil end
 				if isPub then
 					made.offer, made.relayFrom = true, "public"
@@ -1826,11 +1996,27 @@ function DR.Apply(kind, from, a, b, c3, d, e, f, g, h, i, j, k)
 		end
 		if DR.IsLeader() then
 			local known = DR.Find(a)
+			local steer = DR.SteerKey(from)
 			if known and known.state ~= "lead" and known.state ~= "done" then
 				station(known)
-				lockPrice(known, fare)
+				if steer then lockPrice(known, fare) end
 			elseif (b == "public" or b == "pub" or b == "port") and DR.AutoPauseReason and DR.AutoPauseReason() then
 				return -- (driver auto pause) public buyer heard by a crew window: ignored while auto-paused
+			elseif not steer and not b and crewWarlockAsk(from, W.Key(a), now) then
+				relayRequest(false, false, true) -- (the fare of their row counts as in every row of theirs: DR.GoldKey)
+			elseif not steer then
+				-- (2.9.6) only another player's crew window heard them: listed, so one click invites them; nobody is invited or
+				-- whispered by itself, and the fare is mine
+				if DR.Role() ~= "driver" or b == "port" and o().answerPortals == false then return end
+				local again = known ~= nil and known.state == "lead"
+				local l = DR.Lead(a, again and known.msg or nil, b == "public" and "public" or "relay")
+				if l then
+					if c3 then l.station = c3 end
+					l.portalAsk = b == "port" and c3 or nil
+					if not again then l.relayFrom = b and "public" or "whisper" end
+					if not again and not b then W.Fire("DRIVE_REQUEST", l) end -- (they whispered that window: "Dan asked for a summon")
+					DR.SteerRefused(from)
+				end
 			elseif b == "public" and not o().autoPublic then
 				if not known then
 					local made = DR.Lead(a, nil, "public")
@@ -1871,6 +2057,7 @@ function DR.Apply(kind, from, a, b, c3, d, e, f, g, h, i, j, k)
 				DR.SetState(c, "queued")
 			end
 			if DR.CrewRideKey(k) then crewRide(c) end
+			c.listed = true -- (the leader's window has them in its queue: Drive.Plan)
 			if b == "invited" and c.state == "queued" then
 				c.invitedAt = now
 				DR.SetState(c, "invited")
@@ -1900,18 +2087,26 @@ function DR.Apply(kind, from, a, b, c3, d, e, f, g, h, i, j, k)
 		return
 	end
 
-	if kind == "BLK" then
+	if (kind == "BLK" or kind == "UBL") and not mine and not DR.SteerKey(from) then
+		-- (2.9.6) my block list changes only from my own windows. A rider who just left owing stays in sight here
+		local blocked = key ~= nil and DR.BlockEntry ~= nil and DR.BlockEntry(key) ~= nil
+		if blocked ~= (kind == "BLK") then DR.SteerRefused(from) end
+		local gone = kind == "BLK" and key and DR.recentLeft[key]
+		if gone and now - gone.at <= DR.LEFT_KEEP and (gone.c.tries or 0) > 0 and not gone.c.walked then listUnpaid(gone.c, now) end
+		return
+	elseif kind == "BLK" then
 		if not mine and DR.Blacklist then DR.Blacklist(a, b or "", true, c3) end
 		return
 	elseif kind == "UBL" then
 		if not mine and DR.Unblacklist then DR.Unblacklist(a, true) end
 		return
 	elseif kind == "DROP" then
+		if not mine and not DR.GoldKey(from) then return end -- (2.9.6) a crew window that only clicks takes no rider off my list
 		if key and DR.units[key] then DR.ignored[key] = true end
 		if c then DR.Remove(c, "drop") end
 		return
 	elseif kind == "ST" then
-		applyState(c, key, mine, a, b, c3, d, e, f, W.Int(h), blank(i))
+		applyState(c, key, mine, a, b, c3, d, e, f, W.Int(h), blank(i), from)
 		if g and not mine then
 			c = DR.Find(a)
 			if c then c.station = g end
@@ -1922,6 +2117,7 @@ function DR.Apply(kind, from, a, b, c3, d, e, f, g, h, i, j, k)
 		return
 	elseif kind == "IOU" then
 		-- 2.3.0: the raincheck book's facts (Drive.Raincheck)
+		if not mine and not DR.GoldKey(from) then DR.SteerRefused(from) return end
 		if DR.RaincheckFact then DR.RaincheckFact(from, mine, a, b, c3, d, e, f) end
 		return
 	end
@@ -2212,6 +2408,9 @@ function DR.QueueTick(now)
 			DR.Changed()
 		end
 	end
+	for key, e in pairs(DR.missed) do
+		if now - e.at > DR.MISS_KEEP then DR.missed[key] = nil end
+	end
 	if DR.AutoPauseCheck then DR.AutoPauseCheck() end -- (driver auto pause) a flight has no event of its own at landing
 	if DR.CheckLastRide then DR.CheckLastRide() end
 	DR.PlaceSweep()
@@ -2219,6 +2418,11 @@ function DR.QueueTick(now)
 	for key, c in pairs(DR.customers) do
 		local unit = DR.units[key]
 		local state, age = c.state, now - (c.at or now)
+		-- a rider in the queue whose name bounced and who has said something since is on after all
+		if c.bounced and not bouncedRow(key) then
+			c.bounced = nil
+			if state == "queued" or state == "invited" then c.offlineAt = nil end
+		end
 		if state == "lead" then
 			if c.cameWith then
 				if not unit then DR.Remove(c, "left") end
@@ -2235,6 +2439,7 @@ function DR.QueueTick(now)
 			if c.offlineAt and now - c.offlineAt >= DR.OFFLINE_GRACE then
 				DR.Remove(c, "missing")
 			elseif now - (c.invitedAt or c.at) > (opts.inviteTimeout or 90) then
+				noteMissed(c)
 				DR.Remove(c, "timeout")
 				DR.inviteMisses = (DR.inviteMisses or 0) + 1
 				if DR.inviteMisses == 3 then

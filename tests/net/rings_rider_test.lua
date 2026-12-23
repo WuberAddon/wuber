@@ -398,6 +398,37 @@ READERS["UI/Bird.lua"] = 1
 READERS["Net/DriverList.lua"] = 11
 READERS["UI/Driver/Demand.lua"] = 2
 
+-- (2.9.6, Net/Vig.lua: the question for a VIG proof is a send: it skips told rows. Its other line only moves a row between the
+-- listed and the hidden ones, where W.IsHidden says. Net/Beacons.lua W.HeardDriver, one line for what five files asked by
+-- themselves, "is this another Wuber driver": as before a told row counts, which only means no automatic answer, no lead, no
+-- place in my queue, no "busy" mark and no thank-you card: never a toast, save, send, count, auto-pick or booking.)
+-- (W.VigOther, the third line: whether a row belongs to the same sender as the proof. It compares and answers yes or no, a told
+-- row included: nothing is sent, saved, counted, picked or booked by it.)
+-- (Net/Beacons.lua hourLook: takes the WUBER HOUR mark off every row when the hour is over; a told row never has one: nothing is
+-- sent, saved, counted, picked or booked.)
+READERS["Net/Vig.lua"] = 3
+-- (Net/Beacons.lua, SETTINGS "ruleset": the player picked the realm type, and the rows whose driver said another one with their own
+-- word go; a told row has no such word and stays until its driver is heard: nothing is saved, sent or counted from it)
+-- (the same place, a wrong pick put right: a row with no word of its own gets the new type, a told row too, whose type is always
+-- mine: nothing is sent, counted, picked or booked by it)
+READERS["Net/Beacons.lua"] = READERS["Net/Beacons.lua"] + 4
+READERS["Net/Heard.lua"] = READERS["Net/Heard.lua"] - 1
+for _, rel in ipairs({ "Drive/AutoLines.lua", "Drive/Leads.lua", "Drive/Queue.lua", "Net/BusyZones.lua" }) do READERS[rel] = nil end
+
+-- (2.9.6, Net/ChannelSlots.lua listsFew: how many drivers she heard herself, to look for more on the next channel names. Told rows
+-- are left out of the count, as hearsay proves nobody: no toast, save, count, auto-pick or booking.)
+READERS["Net/ChannelSlots.lua"] = READERS["Net/ChannelSlots.lua"] + 1
+
+-- (2.9.6, Net/Rides.lua Mod.watchGroup: whether the driver who has accepted my own ride has a Wuber that understands "I sit in another
+-- group". The message goes to that driver's address, taken from the ride; a told row's version can only leave it out, and the ride then
+-- goes on as with an older driver: no toast, save, count, auto-pick or booking.)
+READERS["Net/Rides.lua"] = READERS["Net/Rides.lua"] + 1
+
+-- (2.9.6, Net/Beacons.lua priceLook, two lines: a lowered price settles before it counts for the order; when that is over, the rows it
+-- held are looked at again and the lists are told once. It goes by the driver's own word alone, a told row has no such record: nothing
+-- is sent, saved, counted, picked or booked by it.)
+READERS["Net/Beacons.lua"] = READERS["Net/Beacons.lua"] + 2
+
 test("rings rider: the readers of the driver table are the ones decided on: a new reader must be judged against a told row", function()
 	local files, root = R.wuberFiles()
 	local found = {}

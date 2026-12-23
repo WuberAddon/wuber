@@ -1,5 +1,6 @@
--- Taxi ideas A (2.6.0): the rider list's third sort, "Best" (ready now, a complete crew, a shorter queue, a quicker
--- usual summon, a lower price, more confirmed summons), its saved choice and the Sort chip's round Price, Ready now, Best.
+-- Taxi ideas A (2.6.0): the rider list's third sort, "Best" (2.9.6: ready now, then the lowest price with the riders waiting
+-- counted in; a crew, a usual time and a count of summons, which nobody can check, decide nothing), its saved choice and
+-- the Sort chip's round Price, Ready now, Best.
 -- Loaded by tests/run.lua with its helper table T (tests/taxi260/ is found by name).
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
@@ -40,19 +41,19 @@ local function rider(saved)
 	return w, r
 end
 
-test("taxi A best: ready now comes first, then a complete crew, then the shorter queue", function()
+test("taxi A best: ready now comes first, then the lower price, then the shorter queue", function()
 	local w, r = rider()
 	beacon(w, "Paused Ideal", { state = "paused", price = 5000, avg = 20, rank = 900 })
 	beacon(w, "Busy Short", { state = "busy", queue = 1 })
 	beacon(w, "Busy Long", { state = "busy", queue = 4, price = 5000 })
 	beacon(w, "Open Short Crew", { team = 2, price = 5000, avg = 20 })
 	beacon(w, "Open Full", { team = 3, price = 9000, avg = 200 })
-	eq(names(r.W.DriverList.Sorted("best")), "Open Full,Open Short Crew,Busy Short,Busy Long,Paused Ideal",
-		"open before busy before paused; a complete crew first; the shorter queue first")
+	eq(names(r.W.DriverList.Sorted("best")), "Open Short Crew,Open Full,Busy Short,Busy Long,Paused Ideal",
+		"open before busy before paused; the lower price first, whatever the crew; the shorter queue first")
 	T.clean(w)
 end)
 
-test("taxi A best: among equals the quicker usual summon, then the lower price, then more confirmed summons", function()
+test("taxi A best: a usual time and a count of summons decide nothing: the lower price, then the player's own steady order", function()
 	local w, r = rider()
 	beacon(w, "No Time", { price = 5000, rank = 50 })
 	beacon(w, "Slow Cheap", { avg = 120, price = 5000 })
@@ -61,8 +62,9 @@ test("taxi A best: among equals the quicker usual summon, then the lower price, 
 	beacon(w, "Quick Cheap Many", { avg = 40, price = 6000, rank = 300 })
 	local d = r.W.drivers["quick cheap many"]
 	ok(d and d.avgSummon == 40 and d.rank == 300 and d.team == 3, "control: the fields were heard")
-	eq(names(r.W.DriverList.Sorted("best")), "Quick Cheap Many,Quick Cheap Few,Quick Dear,Slow Cheap,No Time",
-		"quicker first; a driver with no usual time after every timed one; then price; then more confirmed summons")
+	local function pair(a, b) return r.W.TieRank(r.W.Key(a)) < r.W.TieRank(r.W.Key(b)) and a .. "," .. b or b .. "," .. a end
+	eq(names(r.W.DriverList.Sorted("best")), pair("Slow Cheap", "No Time") .. "," .. pair("Quick Cheap Few", "Quick Cheap Many") .. ",Quick Dear",
+		"the cheapest first; at one price the steady order (W.TieRank)")
 	T.clean(w)
 end)
 
@@ -74,8 +76,8 @@ test("taxi A best: the other orders and the filter are untouched", function()
 	local DL = r.W.DriverList
 	eq(names(DL.Sorted("price")), names(r.W.DriversSorted()), "price as before")
 	eq(names(DL.Sorted("ready")), "Open Cheap,Open Dear,Busy One", "ready as before")
-	eq(names(DL.Sorted("best")), "Open Dear,Open Cheap,Busy One", "best: the quicker usual summon before the price")
-	eq(names(DL.Sorted("best", { free = true })), "Open Dear,Open Cheap", "a filter works with best")
+	eq(names(DL.Sorted("best")), "Open Cheap,Open Dear,Busy One", "best: the price before the usual summon")
+	eq(names(DL.Sorted("best", { free = true })), "Open Cheap,Open Dear", "a filter works with best")
 	T.clean(w)
 end)
 
@@ -125,11 +127,11 @@ local function has(r, text) return #r:findText(text, false, true) > 0 end
 
 test("taxi A best: the Sort chip goes Price, Ready now, Best and back; Best orders Home's rows and is kept over a reload", function()
 	local w, r = rider()
-	beacon(w, "Open Cheap Slow", { price = 5000, avg = 300 })
-	beacon(w, "Open Dear Quick", { price = 9000, avg = 30 })
-	beacon(w, "Busy Short", { state = "busy", queue = 1, price = 5000 })
+	beacon(w, "Open Cheap", { price = 5000 })
+	beacon(w, "Busy Long", { state = "busy", queue = 4, price = 5000 })
+	beacon(w, "Busy Short", { state = "busy", queue = 1, price = 6000 })
 	showHome(w, r)
-	eq(order(r), "open cheap slow,open dear quick,busy short", "Price order as before (open first, the cheapest first)")
+	eq(order(r), "open cheap,busy long,busy short", "Price order as before (open first, the cheapest first)")
 	r:clickText("Sort: Price")
 	w:advance(1)
 	ok(has(r, "Sort: Ready now"), "Ready now second")
@@ -137,18 +139,18 @@ test("taxi A best: the Sort chip goes Price, Ready now, Best and back; Best orde
 	w:advance(1)
 	ok(has(r, "Sort: Best"), "Best third: " .. T.list(r:visibleTexts()):sub(1, 300))
 	eq(r.W.db.ui.driverSort, "best", "saved")
-	eq(order(r), "open dear quick,open cheap slow,busy short", "Best: open first, the quicker usual summon first")
+	eq(order(r), "open cheap,busy short,busy long", "Best: open first, then the price with the riders waiting counted in")
 	r:clickText("Sort: Best")
 	w:advance(1)
 	ok(has(r, "Sort: Price"), "and back to Price")
 	eq(r.W.db.ui.driverSort, nil, "price saves nothing")
 	eq(#w.errors, 0, "no Lua errors: " .. table.concat(w.errors, "; "))
 	local w2, r2 = rider({ coach = false, ui = { driverSort = "best" } })
-	beacon(w2, "Open Cheap Slow", { price = 5000, avg = 300 })
-	beacon(w2, "Open Dear Quick", { price = 9000, avg = 30 })
+	beacon(w2, "Busy Long", { state = "busy", queue = 4, price = 5000 })
+	beacon(w2, "Busy Short", { state = "busy", queue = 1, price = 6000 })
 	showHome(w2, r2)
 	ok(has(r2, "Sort: Best"), "the saved Best shows after a reload")
-	eq(order(r2), "open dear quick,open cheap slow", "and orders the rows")
+	eq(order(r2), "busy short,busy long", "and orders the rows")
 	T.clean(w)
 	T.clean(w2)
 end)

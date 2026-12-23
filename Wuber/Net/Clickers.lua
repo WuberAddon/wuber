@@ -8,7 +8,7 @@
 --   Available, IsAvailable, AvailList, LIMITS)
 -- Internals: CL, BUILD_ON, ask, avail, asks, avails, offers, offerHeard, offeredAt, lastSendAt, endPending,
 --   availEnd, driver, askState, availState, place, splitWire, readSplit, due, sendAsk, flushEnd, sendEnd, finish,
---   finishAvail, trySend, trySendAvail, ignored, newBoard, put, dropRow, pruneRows, heardAsk, heardAvail, heard, tick
+--   finishAvail, trySend, trySendAvail, ignored, newBoard, put, dropRow, pruneRows, heardPlace, placeLabel, heardAsk, heardAvail, heard, tick
 -- Uses: Net.Base, Net.Transport
 -- Later: Drive.Service, Drive.Queue, Drive.Net (DR.CrewShort, DR.CrewHere, DR.Busy, DR.NetBeacon at run time)
 -- Events: listens SETTINGS, DRIVE_RITUAL (2.6.0, the Clicker medals); fires CLICKERS
@@ -36,7 +36,8 @@
 -- minutes; an end message follows when one ask went out. The ask is in memory only (a /reload ends it).
 -- Board: W.Clickers.List() (session, 20 rows at most, a row goes 6 minutes after its last message, with the heard split), counted per
 -- sender (the event's sender, never a name in the payload), at most one counted a minute; other faction, hidden and
--- blocked senders are dropped; nothing is kept while the board is off (setting clickersBoard, on unless false).
+-- blocked senders are dropped; nothing is kept while the board is off (setting clickersBoard, on unless false). The place shown is
+-- one Wuber or the game knows (heardPlace), in the reader's language, else "Unknown".
 -- Offer: W.Clickers.Offer(key) from a click: one whisper, at most one a minute per Warlock. The Warlock keeps at most
 -- 10 offers while asking; adding one to the crew is the Warlock's own click on the Crew page (the usual crew offer).
 -- (2.6.0) The Clicker medals: an offer that went out is remembered for W.CLICK_VIA_DAYS (W.db.clicker.via, at most
@@ -324,7 +325,7 @@ end
 ---------------------------------------------------------------------------
 
 local function ignored(key)
-	if W.IsHidden and W.IsHidden(key) then return true end
+	if W.HiddenByMe and W.HiddenByMe(key) then return true end
 	local d = W.db and W.db.drive
 	if type(d) == "table" and type(d.blocklist) == "table" and d.blocklist[key] ~= nil then return true end
 	return false
@@ -366,9 +367,25 @@ local function put(b, key, row)
 	return true
 end
 
-local function cleanPlace(v)
-	local where = str(v) or ""
-	return (where:gsub("[%c|~]", ""):sub(1, CL.PLACE))
+-- Where a message says its sender stands: a place Wuber knows, else the game's own name (in this client's language) for the map
+-- it names, else "" (not known). nil: it names no place. The words themselves are never kept: a zone comes in the sender's language.
+local function heardPlace(v, mapID)
+	local text = (str(v) or ""):gsub("[%c|~]", "")
+	if text == "" then return nil end
+	local p = W.ExactPlace(text)
+	if p then return p.name end
+	if mapID > 0 and type(C_Map) == "table" and type(C_Map.GetMapInfo) == "function" then
+		local okI, info = pcall(C_Map.GetMapInfo, mapID)
+		info = okI and W.Plain(info) or nil
+		local name = type(info) == "table" and str(info.name) or nil
+		if name then return W.Clean(name, 48) end
+	end
+	return ""
+end
+
+-- The board's words for it, in the player's language.
+local function placeLabel(where)
+	return where == "" and W.L["Unknown"] or W.PlaceLabel(where)
 end
 
 local function heardAsk(addr, name, key, f)
@@ -377,12 +394,13 @@ local function heardAsk(addr, name, key, f)
 		if dropRow(asks, key) then W.Fire("CLICKERS", "board") end
 		return
 	end
-	local where = cleanPlace(f[2])
+	local mapID = netInt(f[3], 0, 999999, 0) or 0
+	local where = heardPlace(f[2], mapID)
 	local need = netInt(f[4], 1, 2, nil)
 	local mins = netInt(f[6], 1, 30, 30)
-	if where == "" or not need then return end
+	if not where or not need then return end
 	local was = asks.rows[key] ~= nil
-	if put(asks, key, { name = name, addr = addr, place = where, mapID = netInt(f[3], 0, 999999, 0) or 0, need = need,
+	if put(asks, key, { name = name, addr = addr, place = where, mapID = mapID, need = need,
 		untilAt = now() + math.min(CL.ROW_KEEP, mins * 60), split = readSplit(f[7]) }) then
 		W.Fire("CLICKERS", "board")
 		if not was then W.Fire("CLICKERS", "ask_heard", key, name) end
@@ -395,9 +413,10 @@ local function heardAvail(addr, name, key, f)
 		if dropRow(avails, key) then W.Fire("CLICKERS", "avail") end
 		return
 	end
-	local where = cleanPlace(f[2])
-	if where == "" then return end
-	if put(avails, key, { name = name, addr = addr, place = where, mapID = netInt(f[3], 0, 999999, 0) or 0,
+	local mapID = netInt(f[3], 0, 999999, 0) or 0
+	local where = heardPlace(f[2], mapID)
+	if not where then return end
+	if put(avails, key, { name = name, addr = addr, place = where, mapID = mapID,
 		untilAt = now() + CL.ROW_KEEP }) then
 		W.Fire("CLICKERS", "avail")
 	end
@@ -445,7 +464,7 @@ function Clickers.List()
 		local d = W.drivers and W.drivers[key]
 		if not (type(d) == "table" and d.state == "open") then
 			local sp = r.split and { rule = r.split.rule, caster = r.split.caster } or nil
-			out[#out + 1] = { key = key, name = r.name, place = r.place, mapID = r.mapID, need = r.need,
+			out[#out + 1] = { key = key, name = r.name, place = placeLabel(r.place), mapID = r.mapID, need = r.need,
 				age = math.max(0, t - r.at), offered = Clickers.Offered(key), split = sp }
 		end
 	end
@@ -492,9 +511,10 @@ function Clickers.AvailList()
 	local out, t = {}, now()
 	if not Clickers.BoardOn() or not (ask or askState() == nil) then return out end
 	local myPlace, myMap = place()
+	myPlace = heardPlace(myPlace, myMap) or ""
 	for key, r in pairs(avails.rows) do
 		local here = (r.place ~= "" and r.place == myPlace) or (myMap ~= 0 and r.mapID == myMap)
-		out[#out + 1] = { key = key, name = r.name, place = r.place, mapID = r.mapID, age = math.max(0, t - r.at),
+		out[#out + 1] = { key = key, name = r.name, place = placeLabel(r.place), mapID = r.mapID, age = math.max(0, t - r.at),
 			here = here and true or false }
 	end
 	table.sort(out, function(a, b)

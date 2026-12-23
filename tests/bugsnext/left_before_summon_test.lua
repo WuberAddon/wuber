@@ -107,7 +107,7 @@ test("left before summon: a rider who paid and leaves is unchanged (no row)", fu
 	local d, _, DR = setupDriver(w)
 	local k = joinRider(w, d, "Eve Paid", { spot = "Orgrimmar" })
 	local c = DR.Find("Eve Paid")
-	DR.Apply("PAID", ME, "Eve Paid", DR.Due(c), "m")
+	DR.Apply("PAID", d.W.myKey, "Eve Paid", DR.Due(c), "m")
 	w:advance(1)
 	w:leave("Eve Paid")
 	w:advance(2)

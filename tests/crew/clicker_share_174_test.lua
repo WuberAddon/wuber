@@ -56,14 +56,16 @@ local function summon(w, rider, caster, helpers)
 end
 
 -- the shift of the cut test: Cal clicks 4 times, never casts; 5g paid; By clicks 40 %: Cal's share is 1g 50s
+-- (2.9.6: a rider's second summon for the same ride is no second cast, so Ana has Dan and Bea has Eve; Ana takes the gold,
+-- because gold a member holds comes off their own share: tests/v296/crew_share_test.lua)
 local function shift()
 	local w, ana, bea, cal = team()
 	summon(w, "Dan Miller", ana, { bea, cal })
-	summon(w, "Eve Moss", ana, { bea, cal })
-	summon(w, "Dan Miller", bea, { ana, cal })
+	summon(w, "Dan Miller", ana, { bea, cal })
+	summon(w, "Eve Moss", bea, { ana, cal })
 	summon(w, "Eve Moss", bea, { ana, cal })
 	ana.W.Drive.Do("PAID", "Dan Miller", 30000)
-	bea.W.Drive.Do("PAID", "Eve Moss", 20000)
+	ana.W.Drive.Do("PAID", "Eve Moss", 20000)
 	w:advance(1)
 	return w, ana, bea, cal
 end

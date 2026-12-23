@@ -8,19 +8,20 @@
 --   count in the bags (GetItemCount before / after: up for the buyer, down for the Mage; the extra check, works with
 --   unknown item ids only through the first proof); else the buyer taps "I got it" (Eats.GotIt, the g message). Only then Eats.MarkDelivered(id, "trade" | "buyer"), once per
 --   order id; nothing readable means nothing counted, and the order still ends cleanly (its own timer). The game refusing
---   the trade (design U8) is noted for the Mage (Eats.Refused: "The game refused the trade", Try again / Cancel). The
+--   the trade (design U8) is noted for the Mage (Eats.Refused: "The game refused the trade", Try again / Cancel). (2.9.6) A
+--   trade window open with somebody who is not the order's Mage: Eats.TradeWarning says whom to pay, and a toast once. The
 --   stars after a delivery: the rating t goes only after this client saw the delivery (Eats.Rate). Open trade on proven
 --   builds only (design U6, Eats.TradeOpenable: Eats.PROVEN_BUILDS or W.IsProven("trade-open"), never when blocked).
 --   A small tally in WuberDB.eats (counts plus pairs, which saves for 7 days which buyers have rated; no positions, no ids).
 --   Eats never calls W.AddTrip: an order is not a ride.
 -- API: Eats.PROVEN_BUILDS, Eats.TradeOpenable, Eats.ByHandText, Eats.TradeTicks, Eats.TradeWarning, Eats.ActiveOrder,
 --   Eats.GotIt, Eats.Refused, Eats.ClearRefused, Eats.Seen, Eats.Rate, Eats.Rated, Eats.Tally, Eats.TAGS
--- Internals: REFUSALS, watch, seen, rated, refused, verified, pending, clock, stamp, dayOf, tally, bump, mine, conjured,
---   partner, targetKey, orderWith, onShow, goods, onGoods, onAccept, prove, onInfo, check, onClosed, onBags, onError,
+-- Internals: REFUSALS, watch, other, seen, rated, refused, verified, pending, clock, stamp, dayOf, tally, bump, mine, conjured,
+--   partner, targetKey, orderWith, known, notMyMage, onShow, goods, onGoods, onAccept, prove, onInfo, check, onClosed, onBags, onError,
 --   refusedOrder, proveBuyer, proveMage, heardG, countRating, heardT, slotItem
 -- Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Net, Eats.Order
 -- Later: UI.Eats.Handover (the Mage's hand-over on the console, the buyer's strip and the stars), Eats.Titles (reads
---   Eats.Tally().verified)
+--   Eats.Tally().verified), Net.Rides (W.RideTrader, W.RideActive), Drive.Core (DR.IsCrewKey, DR.customers), UI.Toasts (UI.Toast)
 -- Events: listens TRADE_SHOW, TRADE_CLOSED, TRADE_REQUEST_CANCEL, TRADE_PLAYER_ITEM_CHANGED, TRADE_TARGET_ITEM_CHANGED,
 --   TRADE_ACCEPT_UPDATE, BAG_UPDATE_DELAYED, UI_INFO_MESSAGE, UI_ERROR_MESSAGE, Listen
 --   EATS; fires EATS ("trade": the trade window, its ticks or a refusal changed; "tally")
@@ -50,6 +51,7 @@ local REFUSALS = { "ERR_TRADE_BAG_FULL", "ERR_TRADE_TARGET_BAG_FULL", "ERR_TRADE
 local watch = nil    -- the trade window with an order's other party: { id, role, before, goods, mine, theirs, accepted, cancelled, complete, closedAt }
                      -- (goods: the Mage's side of the window last read as holding something (true), empty (false) or
                      -- not readable (nil); session only)
+local other = nil    -- the buyer's order id while a trade window is open with somebody who is not its Mage (session only)
 local seen = {}      -- id -> "trade" | "buyer": this client saw the delivery (session only)
 local rated = {}     -- id -> stars given (the buyer) or heard (the Mage), once per order (session only)
 local refused = {}   -- id -> true: the game refused the trade (the Mage's side, session only)
@@ -149,10 +151,32 @@ local function orderWith(key)
 	return nil
 end
 
+-- a trade partner this player has other business with: their ride's driver or crew, their own crew, a rider they drive
+local function known(key)
+	if type(W.RideTrader) == "function" and type(W.ride) == "table" and W.RideTrader(W.ride, key) then return true end
+	local DR = W.Drive
+	if type(DR) ~= "table" then return false end
+	if type(DR.customers) == "table" and DR.customers[key] then return true end
+	return type(DR.IsCrewKey) == "function" and DR.IsCrewKey(key) == true
+end
+
+local function notMyMage(o) return W.Lf("Don't pay this trade: pay %s.", W.ShowName(tostring(o.mageName or "?"), "mage", "as")) end -- drawn by a toast and a T.Para line (both wrap)
+
 local function onShow()
-	local o = orderWith(partner())
+	local key = partner()
+	local o = orderWith(key)
+	other = nil
 	if not o then
 		watch = nil
+		-- the buyer's Mage is on the way and this is somebody else (a partner the game does not name: nothing is said)
+		local mine = key and Eats.MyOrder()
+		if mine and mine.state == "accepted" and not known(key) then
+			other = mine.id
+			W.Fire("EATS", "trade")
+			-- (a ride under way has its own warning about the trade: never two that name two payees)
+			local ui = W.UI
+			if not W.RideActive() and type(ui) == "table" and type(ui.Toast) == "function" then ui.Toast(notMyMage(mine), "warn") end
+		end
 		return
 	end
 	watch = { id = o.id, role = o.role, before = conjured() }
@@ -263,6 +287,10 @@ local function check()
 end
 
 local function onClosed()
+	if other then
+		other = nil
+		W.Fire("EATS", "trade")
+	end
 	local wt = watch
 	if not wt then return end
 	if not wt.closedAt then
@@ -357,8 +385,14 @@ function Eats.TradeTicks(id)
 end
 
 -- Eats.TradeWarning(id) -> one warning line for the buyer while the trade with their Mage is open and holds conjured
--- water or food they did not order or cannot use at their level; nil when fine, closed, or unreadable
+-- water or food they did not order or cannot use at their level, and true after it while a trade with somebody else is
+-- open (the line names the Mage to pay); nil when fine, closed, or unreadable
 function Eats.TradeWarning(id)
+	if other and other == id then
+		local o = Eats.Order(id)
+		if o and o.role == "buyer" and o.state == "accepted" then return notMyMage(o), true end
+		return nil
+	end
 	local wt = watch
 	if not (wt and wt.id == id and wt.role == "buyer" and not wt.closedAt) then return nil end
 	local o = Eats.Order(id)

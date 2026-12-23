@@ -7,8 +7,9 @@
 -- Internals: (none)
 -- Uses: Drive.Service
 -- Later: Drive.Danger, Drive.Cut, Drive.Raincheck (DR.DangerTick, DR.CutTick, DR.RaincheckTick from DR.Tick),
---   Drive.Mail (DR.MailOwes from DR.NonPayer: the rider is listed as owing and may be told "you can still pay by mail")
--- Events: listens Listen PROVIDER; fires DRIVE_BLOCKED, SETTINGS
+--   Drive.Mail (DR.MailOwes from DR.NonPayer: the rider is listed as owing and may be told "you can still pay by mail"),
+--   Drive.Net (DR.TakesFare), Drive.Queue (DR.leftUnpaid: the "Left after the summon" row DR.NonPayer adds)
+-- Events: listens Listen PROVIDER, Listen DRIVE_STATE; fires DRIVE_BLOCKED, SETTINGS
 -- Standalone: no
 -- Test: tests/drive/ready_test.lua
 -- From: Drive_Service.lua 603-939 (Wuber 2.2.1)
@@ -210,18 +211,45 @@ function DR.DismissLeftEarly(key)
 	return true
 end
 
+-- The people of the crew about (in the group, or heard in the last 45 s) who only click the portal or whose class nobody
+-- knows: keys, or nil. Not a window marked "My own window", the captain or a crew Warlock (DR.TakesFare): they take fares.
+local function othersAbout()
+	local out
+	for _, m in ipairs(DR.Crew()) do
+		if not m.me and m.key and (m.here or not m.silent) and not (DR.TakesFare and DR.TakesFare(m.key, m.warlock)) then
+			out = out or {}
+			out[#out + 1] = m.key
+		end
+	end
+	return out
+end
+
+-- [customer] = othersAbout() as that rider landed (they may be gone when the rider leaves); forgotten with the row
+local aboutAt = setmetatable({}, { __mode = "k" })
+W.Listen("DRIVE_STATE", function(c)
+	if type(c) == "table" and c.state == "arrived" and DR.db then aboutAt[c] = othersAbout() end
+end)
+
 -- A rider who was summoned and left with money owed. Never blocked when the payee has no
--- Wuber (nobody could watch them pay): the runner is told instead. Blocked or not, the rider can still
--- pay by mail (Drive.Mail): they go on its list, and the driver's next click may tell them how.
+-- Wuber (nobody could watch them pay): the runner is told instead. Nor when somebody who only clicks was about
+-- (othersAbout): the rider may have paid them, so the driver gets the "Left after the summon" row (Block / Dismiss) and
+-- decides. Blocked or not, the rider can still pay by mail (Drive.Mail): they go on its list, and the driver's next click
+-- may tell them how.
 function DR.NonPayer(c)
 	local due = DR.Due(c)
 	if due <= 0 then return end
 	if DR.MailOwes then DR.MailOwes(c, due) end
 	local blind = c.payeeBlind or (c.caster and not DR.SummonerHasApp(c.caster))
-	if o().autoBlock and not blind then
+	local others = not blind and (othersAbout() or aboutAt[c]) or nil
+	if o().autoBlock and not blind and not others then
 		DR.Blacklist(c.name, DR.NONPAY_REASON .. " (" .. W.Money(due) .. ")", false, nil, true)
 	else
-		local ask = blind and c.caster and (" " .. W.Lf("Ask %s if they paid.", DR.WhoShown(c.caster))) or ""
+		if o().autoBlock and others and c.key and DR.leftUnpaid and not DR.BlockEntry(c.key) then
+			DR.leftUnpaid[c.key] = { key = c.key, name = c.name, due = due, at = GetTime(), c = c }
+			DR.Changed()
+		end
+		local ask = blind and c.caster and (" " .. W.Lf("Ask %s if they paid.", DR.WhoShown(c.caster)))
+			or (others and #others == 1 and (" " .. W.Lf("Ask %s if they paid.", DR.WhoShown(others[1])))) or ""
 		DR.Alert(W.Lf("%s left without paying %s.", W.ShowName(c.name, "rider"), W.Money(due)) .. ask, "nonpayer")
 	end
 end

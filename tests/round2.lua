@@ -2276,7 +2276,9 @@ test("auto-accept: a teammate's invite after the driver's A is not accepted for 
 	goOnline(d)
 	r.W.RequestRide("anita lift")
 	w:advance(1)
-	d.W.AcceptRequest(d.W.incoming[1].id, 5) -- the A only; Bob sends the invite
+	local id = d.W.incoming[1].id
+	d.W.AcceptRequest(id, 5) -- the A only; Bob sends the invite
+	d.W.SendStage(id, "invited", TESTCHAR, nil, { BOB }) -- (as the driver's engine does: it names the crew that invites and casts)
 	w:advance(1)
 	mate.env.C_PartyInfo.InviteUnit(TESTCHAR)
 	w:advance(2)

@@ -13,7 +13,8 @@
 #      be the tree main gets), no tag v<x.y.z> yet, and the release texts are committed: release/CHANGELOG-<x.y.z>.md and
 #      docs/release-notes-<x.y.z>.md. And nothing open says hold (tools/release-holds.py: a review with "Verdict: hold" for this version
 #      without a "Hold lifted:" line, in WUBER_HOLD_DIR / git config wuber.holdDir or release/, or an open pull request into this
-#      branch). It is asked again just before READY and at the start of --ship.
+#      branch). It is asked again just before READY and at the start of --ship. And Wuber/Core/Proof.lua holds the maintainer's public
+#      number, not the test key (tools/vig-issue.py release-check).
 #   2. the version bump FIRST: ## Version in every Wuber/*.toc and W.VERSION in Wuber/Core/Base.lua, one commit "Release <x.y.z>: set the
 #      version" (none when they already say it). That commit is the release commit; nothing is committed after it.
 #   3. ONE push of the branch and ONE release pull request into main (opened, or its text updated). Its text carries the line
@@ -82,7 +83,7 @@ gate_line="WUBER_SUITE_LOCK=$lock bash tools/pr-checks.sh . --wide${private:+ --
 if [ "$plan" = 1 ]; then
   if [ "$ship" = 0 ]; then
     say "plan prepare $ver on $branch (out: $out)"
-    say "plan 1 checks: on $branch, clean, $remote/main inside the branch, no tag v$ver, release/CHANGELOG-$ver.md and docs/release-notes-$ver.md committed"
+    say "plan 1 checks: on $branch, clean, $remote/main inside the branch, no tag v$ver, release/CHANGELOG-$ver.md and docs/release-notes-$ver.md committed, no test key in Wuber/Core/Proof.lua"
     say "plan 2 bump: ## Version $ver in Wuber/*.toc and W.VERSION in Wuber/Core/Base.lua, commit 'Release $ver: set the version' (the release commit)"
     say "plan 3 push $branch once to $remote; open or update the one release pull request into main"
     if [ "$localwide" = 1 ]; then
@@ -133,6 +134,7 @@ if [ "$ship" = 0 ]; then
   for f in "release/CHANGELOG-$ver.md" "docs/release-notes-$ver.md"; do
     git ls-files --error-unmatch "$f" >/dev/null 2>&1 || die "$f is not committed on $branch: write and commit it first"
   done
+  h=$("$PY" tools/vig-issue.py release-check . 2>&1) || die "$ver may not go out: $(printf '%s\n' "$h" | tail -n 1 | tr -d '\r')"
   no_holds
   # 2. the version bump, first
   shopt -s nullglob

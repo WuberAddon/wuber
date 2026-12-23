@@ -66,6 +66,7 @@ local DOCUMENTED = {
 	MAIL_SHOW = "MailInfoDocumentation.lua:148",
 	NAME_PLATE_UNIT_ADDED = "NamePlateManagerDocumentation.lua:120",
 	NAME_PLATE_UNIT_REMOVED = "NamePlateManagerDocumentation.lua:141",
+	PARTY_INVITE_CANCEL = "PartyInfoDocumentation.lua:761",
 	PARTY_INVITE_REQUEST = "PartyInfoDocumentation.lua:767",
 	PARTY_LEADER_CHANGED = "PartyInfoDocumentation.lua:785",
 	PLAYER_ALIVE = "DeathInfoDocumentation.lua:125",

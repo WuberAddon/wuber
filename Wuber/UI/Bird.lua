@@ -13,7 +13,8 @@
 --   On ZONE_CHANGED_NEW_AREA, On PLAYER_ENTERING_WORLD, Listen FLIGHTMAP_SHOWN (the map frame's OnShow,
 --   from Core.Flights); for the Next stop card also Listen DRIVERS, SETTINGS, MAYOPEN_CLOSED, PAGE, RIDE, On PLAYER_REGEN_ENABLED,
 --   On CINEMATIC_STOP, On PLAYER_DEAD, On PLAYER_ALIVE, On PLAYER_UNGHOST, the window's OnShow and OnHide and W.Heading.OnChange;
---   for the Get Wuber Helper card also Listen DRIVE_PAID, DRIVE_RAID_DONE, DRIVE_MODE, SETTINGS ("drive"), RIDE
+--   for the Get Wuber Helper card also Listen DRIVE_PAID, DRIVE_RAID_DONE, DRIVE_MODE, SETTINGS ("drive"), RIDE;
+--   for the realm type question also Listen SETTINGS ("ruleset"), MAYOPEN_CLOSED, RIDE, REQUESTS, DRIVE_STATE
 -- Standalone: no
 -- Test: tests/ui/bird_test.lua
 -- From: new in Wuber 2.3.0
@@ -104,7 +105,7 @@ function Mod.Pick()
 					info = { cost = cost, secs = secs, back = secs - wait, about = S(src) ~= "own" and S(src) ~= "shared", glow = N(glow) or 0 }
 				end
 			end
-			if info and (not best or info.glow > bestInfo.glow or (info.glow == bestInfo.glow and d.price < best.price)) then
+			if info and (not best or info.glow > bestInfo.glow or (info.glow == bestInfo.glow and W.OrderPrice(d) < W.OrderPrice(best))) then
 				best, bestInfo = d, info
 			end
 		end
@@ -578,7 +579,7 @@ local function pickBestDriver(matchFn, excludedPlace)
 			and not (excludedPlace and W.SamePlace(d.dest, excludedPlace))
 			and matchFn(d) then
 			local glow = UI.Prominence and N((select(1, UI.Prominence(d)))) or 0
-			if not best or glow > bestGlow or (glow == bestGlow and d.price < best.price) then
+			if not best or glow > bestGlow or (glow == bestGlow and W.OrderPrice(d) < W.OrderPrice(best)) then
 				best, bestGlow = d, glow
 			end
 		end
@@ -760,7 +761,8 @@ local function dockMatch()
 						local d = bestDriverFor(sp.dest, excluded)
 						if d then
 							local pd = placeDist(d.dest, gp)
-							if pd and pd <= GUIDE_NEAR_YARDS and (not nearDist or pd < nearDist) then
+							local own = nearD and W.OwnWordFirst(d, nearD)
+							if pd and pd <= GUIDE_NEAR_YARDS and (not nearDist or own or (own == nil and pd < nearDist)) then
 								nearD, nearDest, nearSp, nearDist = d, sp.dest, sp, pd
 							end
 						end
@@ -772,10 +774,12 @@ local function dockMatch()
 								local pd = placeDist(drv.dest, gp)
 								if pd and pd <= GUIDE_NEAR_YARDS then
 									local better = not nearDist or pd < nearDist
-									if pd == nearDist and nearD then
+									local own = nearD and W.OwnWordFirst(drv, nearD) -- (2.9.6: heard first-hand goes first, however near)
+									if own ~= nil then better = own end
+									if own == nil and pd == nearDist and nearD then
 										local ng = UI.Prominence and N((select(1, UI.Prominence(nearD)))) or 0
 										local dg = UI.Prominence and N((select(1, UI.Prominence(drv)))) or 0
-										better = dg > ng or (dg == ng and drv.price < nearD.price)
+										better = dg > ng or (dg == ng and W.OrderPrice(drv) < W.OrderPrice(nearD))
 									end
 									if better then
 										local fp = W.ExactPlace(drv.dest)
@@ -2096,6 +2100,9 @@ end
 -- (EU picked first, or the region most players here claimed), then one tap on the type sets it for this server
 -- (W.SetRuleset, as Settings' Realm type does). Not now or the x close it for the session. Beside the window, never
 -- over it; a fight, a cinematic or an instance takes it away, unseen, and it asks again when the window next opens.
+-- (2.9.6) The type of the Helper's one list ("helperlist") is the weakest guess: the list may be for another character. Then
+-- it is asked too, also with drivers listed (VIG proofs, the channel's memory and the right Helper list hang on the answer),
+-- once per character (W.Char().realmAsked). Never while a ride runs, the player's own or one they give.
 ---------------------------------------------------------------------------
 do
 	local REALM_ASK_DELAY = 60
@@ -2103,8 +2110,22 @@ do
 		{ id = "RPPvP", label = "RP-PvP" }, { id = "HC", label = "Hardcore" } }
 	local ra = { card = nil, shownSession = false, loginAt = nil, wanted = false, hooked = false, region = "EU" }
 
+	-- the realm type, and whether it is only the type of the Helper's one list (a guess worth asking about)
 	local function rulesetNow()
-		return type(W.Ruleset) == "function" and call(W.Ruleset) or nil
+		local rs = type(W.Ruleset) == "function" and call(W.Ruleset) or nil
+		return rs, rs ~= nil and type(W.RulesetSource) == "function" and call(W.RulesetSource) == "helperlist"
+	end
+	local function settled()
+		local rs, weak = rulesetNow()
+		return rs ~= nil and not weak
+	end
+
+	-- a ride runs: my own, or a rider I serve (or one who asks)
+	local function rideNow()
+		if type(W.RideActive) == "function" and call(W.RideActive) == true then return true end
+		local DR = W.Drive
+		if type(DR) == "table" and type(DR.Busy) == "function" and call(DR.Busy) == true then return true end
+		return type(W.incoming) == "table" and #W.incoming > 0
 	end
 
 	-- once per server: W.db.realmAsked[server id] = true once the card was shown there (a fight or a loading screen that
@@ -2115,16 +2136,20 @@ do
 	end
 	local function askedHere()
 		local id, db = serverNow(), W.db
+		local _, weak = rulesetNow()
+		if weak then return type(db) == "table" and W.Char().realmAsked == (id or 0) end
 		return id ~= nil and type(db) == "table" and type(db.realmAsked) == "table" and db.realmAsked[id] == true
 	end
 	local function markAsked(on)
 		local id, db = serverNow(), W.db
-		if not (id and type(db) == "table") then return end
+		if type(db) ~= "table" then return end
+		W.Char().realmAsked = on and (id or 0) or nil
+		if not id then return end
 		if type(db.realmAsked) ~= "table" then db.realmAsked = {} end
 		db.realmAsked[id] = on and true or nil
 	end
 
-	-- the region most players here claimed this session (W.RealmClaims), else EU; and that type, to mark first
+	-- the region most players here claimed this session (W.RealmClaims), else the guess's, else EU; and the claimed type, to mark first
 	local function guessRegion()
 		local by = type(W.RealmClaims) == "function" and call(W.RealmClaims) or nil
 		local count, best, bestN = {}, nil, 0
@@ -2135,12 +2160,13 @@ do
 			end
 		end
 		local reg, typ = (best or ""):match("^(%u%u)%-(%a+)$")
-		return reg or "EU", typ
+		return reg or (rulesetNow() or ""):match("^(%u%u)%-") or "EU", typ
 	end
 
 	-- it matters now: nobody is listed (the right starter names and saved drivers need the type), or the Helper's list cannot
-	-- be picked without it (W.HelperStatus "elsewhere")
+	-- be picked without it (W.HelperStatus "elsewhere"), or it was picked by the weakest guess
 	local function mattersNow()
+		if select(2, rulesetNow()) then return true end
 		if type(W.HelperStatus) == "function" and call(W.HelperStatus) == "elsewhere" then return true end
 		local list = type(W.DriversSorted) == "function" and call(W.DriversSorted) or nil
 		return type(list) ~= "table" or #list == 0
@@ -2149,7 +2175,7 @@ do
 	-- Mod.RealmAskWhy(force) -> nil when the question may show now, else the first rule that says no (force: no login wait,
 	-- no window needed)
 	function Mod.RealmAskWhy(force)
-		if rulesetNow() ~= nil then return "known" end
+		if settled() then return "known" end
 		if not W.db then return "no db" end
 		if ra.shownSession then return "this session" end
 		if askedHere() then return "asked here" end
@@ -2158,6 +2184,7 @@ do
 		if not force and not mattersNow() then return "drivers listed" end
 		if W.InCombat() or InCombatLockdown() then return "combat" end
 		if inRaidOrInstance() then return "instance" end
+		if rideNow() then return "ride" end
 		local may, why = UI.MayOpen("realmAsk")
 		if not may then return why or "wait" end
 		return nil
@@ -2297,7 +2324,7 @@ do
 	-- first-open guide or another card in front of it has gone)
 	local function wanted()
 		ra.wanted = true
-		if ra.shownSession or askedHere() or rulesetNow() ~= nil then return end
+		if ra.shownSession or askedHere() or settled() then return end
 		local wait = ra.loginAt and (REALM_ASK_DELAY - (GetTime() - ra.loginAt)) or REALM_ASK_DELAY
 		if wait > 0 then
 			W.After(wait + 0.5, function()
@@ -2330,8 +2357,18 @@ do
 		end
 	end)
 	W.Listen("SETTINGS", function(key)
-		if key == "ruleset" and rulesetNow() ~= nil then Mod.HideRealmAsk(true) end
+		if key == "ruleset" and settled() then Mod.HideRealmAsk(true) end
 	end)
+	-- (2.9.6) a ride starts while it is open: put away unanswered, as for a fight
+	local function rideStarts()
+		local c = ra.card
+		if c and c:IsShown() and rideNow() then
+			Mod.HideRealmAsk(true)
+			ra.shownSession = false
+			markAsked(false)
+		end
+	end
+	for _, ev in ipairs({ "RIDE", "REQUESTS", "DRIVE_STATE" }) do W.Listen(ev, rideStarts) end
 	W.On("PLAYER_ENTERING_WORLD", function()
 		local c = ra.card
 		if c and c:IsShown() then

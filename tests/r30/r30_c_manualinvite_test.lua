@@ -86,6 +86,7 @@ test("r30 C HUNT-12: whisper invites off, in a crew: only the leading window's r
 	bea.W.Drive.opts().autoInvite = false
 	ok(mia.W.Drive.SetOpen(true), "Mia opens") w:advance(3)
 	ok(bea.W.Drive.SetOpen(true), "Bea opens") w:advance(3)
+	mia.W.Drive.SetBookOwn(key(BEA), true) -- (2.9.6: Bea's window is Mia's own, marked on the Crew page)
 	ok(mia.W.Drive.IsLeader(), "Mia's window leads the group")
 	ok(not bea.W.Drive.IsLeader(), "Bea's window does not lead")
 	w:addBot(DAN, { spot = "Ratchet" })

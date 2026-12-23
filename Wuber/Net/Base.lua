@@ -3,15 +3,15 @@
 --   wire codec (W.Encode/Decode), the hidden channel (W.ChannelIndex, filters,
 --   W.CheckChannel) and the whisper-fallback state table fb (W.fallback).
 -- API: W.drivers, W.incoming, W.ride, W.net, W.STAGES, W.DECLINE_REASONS, W.BADGES,
---   W.BADGE_BY_ID, W.ValidBadge, W.RIDE_RANK, W.RIDE_ENDED, W.RIDE_LIMITS, W.CleanName,
+--   W.BADGE_BY_ID, W.ValidBadge, W.RIDE_RANK, W.RIDE_ENDED, W.RIDE_LIMITS, W.CleanName, W.SaidName,
 --   W.MacroName, W.Encode, W.Decode, W.NewRideId, W.Faction, W.ChannelIndex, W.OnNetwork,
---   W.HideChannel, W.ChannelFilter, W.NotFoundName, W.ExpectNotFound, W.OwnNotFound, W.fallback, W.SystemFilter,
+--   W.HideChannel, W.ChannelFilter, W.NotFoundName, W.NotFoundKey, W.OddSpelling, W.ExpectNotFound, W.OwnNotFound, W.fallback, W.SystemFilter,
 --   W.CheckChannel, W.NetKind, W.VerAtLeast, W.SeenHere, W.DriverUsuallyOn, W.HourLog (Hours, Yesterday, HeardDriver, HeardAsk, HomeEmpty),
 --   NETK.{DRIVER_TTL,OFFER_WAIT,RIDE_TIMEOUT,QUEUE_SILENCE,RESEND_AFTER,BEACON_EVERY,BEACON_JITTER,BEACON_GAP,Q_QUIET,PING_GAP,ACCEPT_WINDOW,BURST,RATE,MAX_QUEUE,MAX_BYTES,MAX_INCOMING,INCOMING_MAX_AGE,RESTORE_MAX_AGE,MAX_PRICE,NOT_FOUND_WINDOW,SEEN_MAX,SEEN_KEEP,SEEN_STALE,HOUR_LOG_DAYS,HOUR_LOG_MAX,HOUR_LOG_QUIET,BOOK_MAX,BOOK_STEP}
 -- Internals: CHANNEL_KINDS, ENDED, KINDS, NETK, NET_HANDLERS, RANK, REASONS, STAGES, STAGE_ALIAS, STATES,
 --   STATE_LIMIT, WHISPER_TOO, addFilters, address, call, clamp, clock, copy, fb,
 --   joinReady, gameNumbersFree, holdGameNumbers (2.7.3: /1 and /2 are General's and Trade's for KEEP_FREE_WAIT s; giveBackGameNumbers),
---   hideChannel, isOurChannel, localInt, myKey, netInt, now, pruneSeen,
+--   nameLetters, hideChannel, isOurChannel, localInt, myKey, netInt, now, pruneSeen,
 --   rememberSeen, rideId, seenList, away, backOnline, longGone, whisperedRecently, junkReply, lateHandler, netHandler; hook slot
 --   W.NetCount, W.NetSample, NETK.COUNT_MINUTES, W.NetHeard, W.NetHeardCounts, NETK.HEARD_KEEP, NETK.HEARD_MAX (this session's figures for /wuber netreport: W.net.{minutes,seen,since,joins,firstDriverAt,drivers,most});
 --   onJoined (set by Net.Beacons); accessor resetJoinTry; channelSent (Net.Transport tells every channel send's outcome),
@@ -41,7 +41,7 @@
 -- Both:        W.SendChannel, W.SendTo, W.OnNetwork, W.Encode, W.Decode
 --
 -- Round two, backward compatible (proto stays 1, fields only added at the end):
---   D ... faction, ver, badge (12), queue (13)   R ... tier (4), rides (5)
+--   D ... faction, ver, badge (12), queue (13)   R ... tier (4), rides (5), more: Net.Requests
 --   P rideId, position, eta  (whisper, driver -> rider: place in the driver's queue)
 -- A round-one peer ignores the extra fields and the P kind; missing fields read as
 -- badge "", queue nil, tier 0, rides nil.
@@ -129,7 +129,7 @@ local NET_HANDLERS = {}
 -- Table writes only. Returns true, or false for a bad kind or one Wuber already had.
 function W.NetKind(kind, opts, handler)
 	kind = str(kind)
-	if not kind or not kind:match("^%u$") then return false end
+	if not kind or not kind:match("^%u%u?$") then return false end -- (2.9.6: two letters too, every single one is taken)
 	if KINDS[kind] and not NET_HANDLERS[kind] then return false end -- one of the built-in kinds
 	opts = type(opts) == "table" and opts or {}
 	KINDS[kind] = true
@@ -158,6 +158,7 @@ W.NetKind("U", { channel = true, whisperToo = true }, function(...)
 	local m = W.Mod("Net.Rides")
 	if m and type(m.heardBaller) == "function" then return m.heardBaller(...) end
 end) -- 2.8.1: BALLER MODE notice & over-head shades (old drivers drop unknown kind U)
+W.NetKind("VG", { channel = true, whisperToo = true }, lateHandler("Net.Vig")) -- 2.9.6: the proof of a VIG mark (older ones drop it)
 -- S stages on the wire; "waiting" (an older word for portal) is sent as "portal"
 -- ("failed", 2.7.0, is no step of the ride: the summon did not go through; an older rider drops it)
 local STAGES = { invited = true, summoning = true, portal = true, arrived = true, paid = true, done = true, failed = true }
@@ -264,12 +265,52 @@ end
 function W.CleanName(name)
 	name = str(name)
 	if not name then return nil end
-	name = W.Clean(name, 48)
+	name = W.Clean(name, 120) -- (12 and 12 letters are 49 bytes in Cyrillic, and a realm may follow)
 	if name == "" then return nil end
 	-- (any realm tail goes, hyphenated first names stay; W.SplitName)
 	name = W.SplitName(name) or name
 	local first, last = name:match("^(%S+) (.+)$")
 	if first then name = first .. W.Sep() .. last end
+	return name
+end
+
+-- The letters of one word of a name, or nil when it is no such word: letters only (plain, accented, Cyrillic, Korean, Chinese),
+-- with ' and - between them. Marks, spaces and signs outside plain ASCII are no letters.
+local function nameLetters(word)
+	if not word or word:find("^['%-]") then return nil end
+	local n, i = 0, 1
+	while i <= #word do
+		local a, b, c = word:byte(i, i + 2)
+		if a < 128 then
+			local ch = word:sub(i, i)
+			if ch:find("%a") then n = n + 1 elseif ch ~= "'" and ch ~= "-" then return nil end
+			i = i + 1
+		elseif a >= 195 and a <= 211 and a ~= 204 and b and b >= 128 and b <= 191 and not (a == 205 and b < 176) -- (no lone accents)
+			and not (a == 195 and (b == 151 or b == 183)) and not (a == 210 and b >= 130 and b <= 137) then -- (no signs)
+			n, i = n + 1, i + 2
+		elseif ((a >= 228 and a <= 237) or (a == 227 and b and b >= 144) or (a == 225 and b and b >= 184 and b <= 187)) and b and b >= 128 and b <= (a == 237 and 159 or 191)
+			and c and c >= 128 and c <= 191 then
+			n, i = n + 1, i + 3
+		else
+			return nil
+		end
+	end
+	return n > 0 and n or nil
+end
+
+-- A character's name that a message SAYS (whom to pay, who casts, who summons), as W.CleanName gives it, or nil when it can be no
+-- character's name: one word or "First Surname". The game's own limit is 12 letters a word; 16 pass, so a wrong guess about the
+-- game drops nobody. The sender's own name comes from the game and needs no such look.
+NETK.NAME_LETTERS = 16
+function W.SaidName(text)
+	local name = W.CleanName(text)
+	if not name then return nil end
+	local sep = W.Sep()
+	local at = name:find(sep, 1, true)
+	local n = nameLetters(at and name:sub(1, at - 1) or name)
+	local m = 0
+	if at then m = nameLetters(name:sub(at + #sep)) end
+	if not (n and m) or n > NETK.NAME_LETTERS or m > NETK.NAME_LETTERS then return nil end
 	return name
 end
 
@@ -563,6 +604,24 @@ function W.NotFoundName(text)
 	return ok and who or nil
 end
 
+-- A spelling no character has ("Ana Smith-", "Ana- Smith", "Ana--Smith"): W.Key folds the hyphen too many away, so it would
+-- stand for Ana Smith. No name to pass on or to whisper (Net.Discovery goodName), and no word about her (W.NotFoundKey).
+function W.OddSpelling(name)
+	name = W.Str(name)
+	if not name or not name:find("-", 1, true) then return false end
+	if name:find("--", 1, true) then return true end
+	local straight = (W.SplitName(name) or name):lower():gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
+	return straight ~= W.Key(name)
+end
+
+-- Whose name bounced: the key of the player the "No player named" line is about, nil for any other line and for an odd
+-- spelling of a name. Everything that takes a player as gone asks this; what only hides the line asks W.NotFoundName.
+function W.NotFoundKey(text)
+	local who = W.NotFoundName(text)
+	if not who or W.OddSpelling(who) then return nil end
+	return W.Key(who)
+end
+
 -- Whose is the game's "No player named X" line? Each whisper of ours the game may bounce (Drive.Book's window sync, Drive.Team's
 -- crew offers) is one claim on one line about X for `window` seconds (W.ExpectNotFound). The chat filter of each of them asks
 -- W.OwnNotFound, which hides ONE line for each claim and spends it: two whispers = two lines hidden whoever sent them, and a
@@ -726,10 +785,11 @@ end
 -- WuberDB is account-wide and whispers don't cross rulesets, so an entry tagged with another ruleset never counts
 -- (nor any tagged one while ours is unknown). An entry saved while the ruleset was unknown says which server heard it
 -- (.heardOn, 2.7.1): it counts on that server, and elsewhere only once that server is known to be of our ruleset.
--- Untagged old entries without it count everywhere.
+-- Untagged old entries without it count everywhere. (2.9.6) One whose tag is not the driver's own word, or that was saved while my
+-- type was only a guess, has both, its tag and the server: it counts on that server too, as the tag may be the one that is wrong.
 function W.SeenHere(s)
-	if s.ruleset then return s.ruleset == W.Ruleset() end
 	local on = s.heardOn
+	if s.ruleset then return s.ruleset == W.Ruleset() or (on ~= nil and on == W.ServerId()) end
 	if not on then return true end
 	local id = W.ServerId()
 	if not id or id == on then return true end
@@ -795,8 +855,8 @@ local function pruneSeen()
 	end
 end
 
--- A driver was heard (a beacon that passed the faction and fare filters).
-local function rememberSeen(key, name, addr, ruleset, unlisted, place)
+-- A driver was heard (a beacon that passed the faction and fare filters). said: the ruleset is their own word, not mine.
+local function rememberSeen(key, name, addr, ruleset, unlisted, place, said)
 	local list = seenList()
 	local s = list[key]
 	local isNew = type(s) ~= "table"
@@ -805,7 +865,7 @@ local function rememberSeen(key, name, addr, ruleset, unlisted, place)
 	s.name, s.addr, s.at = name, addr, stamp
 	-- for tools/build-seeds.js: the driver's ruleset, and whether he opted out of the starter list
 	s.ruleset = ruleset or s.ruleset
-	s.heardOn = not s.ruleset and W.ServerId() or nil
+	s.heardOn = (not said or not W.RulesetKnown()) and W.ServerId() or nil
 	s.unlisted = unlisted and true or nil
 	-- driver list: the known place he was last heard at (a place name only; none when he stood somewhere unknown)
 	s.place = (type(place) == "string" and place ~= "") and place or nil

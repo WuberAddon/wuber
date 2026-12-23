@@ -179,7 +179,8 @@ end
 
 -- R: rideId, dest, price, tier, rides (the last two self-reported, clamped: 0..3, 0..9999;
 -- missing from round-one riders: tier 0, rides nil), (2.3.0) rider version, raincheck id
--- (8 letters or digits; the driver's book decides whether it counts, never this message)
+-- (8 letters or digits; the driver's book decides whether it counts, never this message), the rider's own price (offers),
+-- (2.9.6) "g" when an accepted request is sent once more because the rider sits in another group
 local lastR = {} -- buyer key -> when their last R came
 local lastN = {} -- id, reason: the last N this window sent (W.DeclineRequest)
 
@@ -204,10 +205,16 @@ local function heardRequest(addr, name, key, f, byChat)
 	-- the same request again (the rider resends after 8 s): answer A again if accepted
 	for _, r in ipairs(W.incoming) do
 		if r.buyerKey == key and r.id == id then
-			if r.state == "accepted" then W.SendTo(r.buyer, "A", acceptArgs(r.id, r.price, r.eta or 5, r)) end
+			if r.state == "accepted" then
+				local again = copy(r)
+				again.grouped = f[9] == "g" or nil
+				if not again.grouped then W.SendTo(r.buyer, "A", acceptArgs(r.id, r.price, r.eta or 5, r)) end
+				providerCall("onAgain", again) -- (2.9.6: an invite that was turned away goes out again, or none does)
+			end
 			return
 		end
 	end
+	if f[9] == "g" then return end -- (about a ride that is over: no new request)
 	local b = beaconFor(key)
 	if not b or (not impl() and b.state == "paused") then
 		-- a rider I already invited or have in my group (taken from their chat line before this request came) stays:

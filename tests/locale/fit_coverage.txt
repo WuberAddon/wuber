@@ -221,6 +221,7 @@ drawn	Also called
 drawn	Always
 drawn	Animations
 drawn	Another ten
+drawn	Answer the open group invite first. Then %s can invite you.
 drawn	Answered riders are asked your own price. To take less, set %s.
 drawn	Anything you want to remember (200 letters)
 drawn	Anywhere in %s
@@ -467,6 +468,7 @@ drawn	Hungry? Thirsty? Our gnome courier is on it: press Order food or Order wat
 drawn	I can click
 drawn	I have a second account to alert
 drawn	I need clickers
+drawn	If your messages stop coming back on Wuber's channel, Wuber now finds its way back much sooner.
 drawn	In %s. %s
 drawn	In all: at least %s
 drawn	In those ten minutes: %d riders, %s. Another ten?
@@ -1024,12 +1026,14 @@ drawn	What's new in Wuber 2.9.2
 drawn	What's new in Wuber 2.9.3
 drawn	What's new in Wuber 2.9.4
 drawn	What's new in Wuber 2.9.5
+drawn	What's new in Wuber 2.9.6
 drawn	When riders wait
 drawn	When the summon window shows, accept it.
 drawn	Where I stand
 drawn	Where riders are waiting or asking
 drawn	Where to get Wuber
 drawn	Where to?
+drawn	Where to? now shows how many Mages deliver, and a place you book never costs more than the button said.
 drawn	While you are open as a driver, every Wuber user on your realm and faction can see: your character's name and service name, that you are online, the place you stand in and where on its map, your price, whether you are free, busy or paused, how many are waiting and whether your group is full, who summons for you when that is another character, your PvP danger warning while there is one, your badge, your average summon time and summon count, your note, which Wuber version you use, and, with List me on, your name in the next release's starter list. While you are closed, your Wuber sends nothing about you. Riders who heard you in the last 14 days remember your name and the place you were at, so they can ask you again. Their Wuber also passes your name to other Wuber users so those can ask whether you are open (they see you only if you answer): for 30 minutes after it last heard you and, unless you turn off "List me in Wuber's starter list", for 24 hours (a Wuber founder's for 30 days). That switch also keeps the place (never your name) out of "Seen in the last 48 hours" on their screen.
 drawn	While you are open with "Guild rides on the house" on, every Wuber user on your realm and faction can also see that rides with you are on the house for your guild.
 drawn	While you quest, Wuber offers a ride when a driver is open near your next step.

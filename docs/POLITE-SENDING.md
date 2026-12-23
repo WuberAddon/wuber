@@ -110,6 +110,7 @@ These limits live in the constants tables of the two ring files (their `K`), so 
 - A saved name whose last two turn questions went unanswered is not asked by the turns for 300 s from the last (RingRider `K.UNKNOWN_GAP`), as the rounds let an unanswered name rest.
 - A saved name the rider holds no row of (her version unknown) gets a plain question, never a table question: a 2.6.4 driver reads a table question as a list request and keeps a subscription 260 s. Her D says her version: a 2.6.5 driver is asked for her table as soon as that D lands; an older one stays with the rounds.
 - Every 4th turn (`K.UNKNOWN_EVERY`), and any turn with no driver left to ask, goes instead to one name that no table covers: a name to confirm first, else the name of her saved list seen last, each at most once in 300 s (`K.UNKNOWN_GAP`). A confirm turn (brought forward for rows waiting on a second teller) is never one of these and is not counted.
+- (2.9.6) A driver's own word counts before others': a table does not change the state or price of a driver heard first-hand. When it says otherwise she gets a plain question herself at once, or as soon as 45 s have passed since the last one to her (`K.OPEN_SKIP`), at most 3 such questions in 45 s (`K.RECHECK_MAX`); her own answer brings the change. One thing is shown before that answer, and costs no question of its own: a busy driver a newer table calls open again, at the price she gave herself. She is asked at the next turn, in another driver's place (`TT.freed`); if she answers that she is busy, no table's "open again" of her counts for 150 s (`TT.denied`).
 - With turns on, the rounds never ask a driver the turns cover (heard first-hand at this version, or a table's row). A driver of an older version is asked at most once per 60 s (`K.OLD_GAP`); a name passed on in a K is asked at once, as before; any other name is asked by the rounds, at most once per 60 s, only in the window's opening round or while an older driver is about.
 - (2.6.6) While nobody can be asked in turn (no driver of this version listed first-hand, no table in the last 150 s) and an open 2.6.4 driver who speaks lists is listed first-hand, the rider asks one such driver for her list as 2.6.4 did (her "home"): one list question, a renewal every 200 s moved by up to a tenth (RingRider `K.RENEW`; 100 s, `K.RENEW_SHORT`, for a home that dropped her), and one second opinion, every question inside `NETK.Q_CAP`. A driver of this version heard ends it, and the turns ask again. (14 Dec 2026: a rider with no free channel slot among 2.6.4 drivers listed 40-45% of them at 5 minutes, 2.6.4 100%.)
 - A table question with no answer after 12 s, or one that bounced, is followed by one question to another driver (`K.FAILOVER`), at most one such in 12 s and one per turn.
@@ -214,6 +215,18 @@ Nothing goes out in combat or in an instance, with "Share drivers with my guild 
 | Driver: at most this many senders' wishes are kept. | `BK.MAX_SENDERS` | 200 | `Wuber/Net/Bounty.lua:54` |
 | Driver: a pledge over this many times the median is left out of the price range. | `BK.OUTLIER` | 3 | `Wuber/Net/Bounty.lua:56` |
 
+## VIG marks (kind VG, 2.9.6)
+
+A driver who shows the mark proves it with a VG; a rider asks for a missing one with an ordinary whispered Q (field 11), inside `NETK.Q_CAP`, only with the Wuber window open and never in combat, an instance or a ride.
+
+| Limit | Constant | Value | Where |
+|---|---|---|---|
+| A rider asks the same driver for the proof at most this many times a session. | `NETK.VIG_ASKS` | 3 | `Wuber/Net/Vig.lua` |
+| ... with at least this many seconds between two questions. | `NETK.VIG_ASK_GAP` | 180 | `Wuber/Net/Vig.lua` |
+| A driver's proof follows her D on the channel at most once in this many seconds. | `NETK.VIG_CHANNEL` | 300 | `Wuber/Net/Vig.lua` |
+| The proof is whispered to the same player at most once in this many seconds, and only to one who asks (or, by a rider, to the driver being booked). | `NETK.VIG_REPLY` | 60 | `Wuber/Net/Vig.lua` |
+| ... and to all players together at most this many times in 60 seconds. | `NETK.VIG_PER_MIN` | 12 | `Wuber/Net/Vig.lua` |
+
 ## Everything that leaves the addon (the shared send budget)
 
 | Limit | Constant | Value | Where |
@@ -227,4 +240,4 @@ Nothing goes out in combat or in an instance, with "Share drivers with my guild 
 | After this many channel sends in a row are refused with "not in that channel" (or at once when a join is refused), the channel is given up: left once, and joined again after 10 min, then 30 min, then hourly, until a channel send is accepted. | `NETK.LOST_AFTER` | 2 | `Wuber/Net/Base.lua` |
 | After "can't send", probe again no sooner than this many seconds. | `NETK.CANT_SEND_PROBE` | 300 | `Wuber/Net/Transport.lua` |
 
-Other limits are not listed because the code already states them next to the number: for example the 250-byte addon message rule in AGENTS.md. The tables hold 120 limits.
+Other limits are not listed because the code already states them next to the number: for example the 250-byte addon message rule in AGENTS.md. The tables hold 125 limits.
