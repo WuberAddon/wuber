@@ -1,7 +1,7 @@
 -- 2.9.9: a driver stays at one place (Net/Beacons.lua noteStand, standHeard). One who goes back and forth among places far apart,
 -- again and again within half an hour, is shown as paused, so not offered, until they have stayed at one place for a quarter of an hour.
 --   the rule     what counts and what does not; nobody with eight moves or fewer in half an hour, in whatever order
---   what it does not offered, not to be asked, last in every list; my ride and my favourites as they say; others are told the driver's own word
+--   what it does not offered, not to be asked, last in every list; my ride, a raincheck I hold and my favourites as they say; others are told the driver's own word
 --   real drivers with their own windows: riding through zones, a border, summoned from place to place, a place by mistake, crews
 --   an evening   200 drivers who move as drivers do, none of them paused by it (WUBER_PLACE_SEEDS=n for more evenings,
 --                WUBER_PLACE_SAY=1 prints how near the busiest came)
@@ -141,6 +141,38 @@ test("299 one place: moving on, trips from a base, two places in turn", function
 	eq(go(w, r, "Two Places", rounds(30, A, B), 60), nil, "two places in turn, all the time")
 	eq(go(w, r, "Try Return", { A, B, C, D, A }, 60), nil, "tried some and went back to the first")
 	eq(go(w, r, "Wrong Pick", { A, B, A, A, C, A }, 20), nil, "picked a wrong one twice, and back")
+	T.clean(w)
+end)
+
+test("299 one place: ten places one after the other, none twice, though some lie near earlier ones", function()
+	local w, r = rider(20)
+	local tour = { "Crossroads", "Tarren Mill", "Light's Hope Chapel", "Wailing Caverns", "Scarlet Monastery", "Splintertree Post", "Onyxia's Lair",
+		"Revantusk Village", "Brackenwall Village", "Zul'Farrak" }
+	eq(go(w, r, "Moves On", tour, 170), nil, "three minutes at each")
+	ok(#stand(r, "Moves On") >= 9, "control: enough moves for it: " .. #stand(r, "Moves On"))
+	-- any ten or more of the known places, none of them twice, as fast as you like
+	local Mod, fb = r.W.Mod("Net.Beacons"), r.W.Mod("Net.Base").fb
+	local state = 77
+	local function rnd(n) state = (state * 16807) % 2147483647 return 1 + state % n end
+	local most = 0
+	for tour_n = 1, 3000 do
+		for k in pairs(fb.stands) do fb.stands[k] = nil end
+		local pool, rec = {}, nil
+		for i, p in ipairs(r.W.PLACES) do pool[i] = p.name end
+		for i = 1, 24 do
+			rec = Mod.noteStand("one", table.remove(pool, rnd(#pool)), 1000 + i * 60) or rec
+			if rec and rec.roams then error("tour " .. tour_n .. ": moving on was going back, at place " .. i) end
+		end
+		most = math.max(most, #rec)
+	end
+	ok(most >= 20, "control: moves of a tour: " .. most)
+	T.clean(w)
+end)
+
+test("299 one place: the same place by its older or shorter name is the same", function()
+	local w, r = rider(21)
+	eq(go(w, r, "Place Changer", { "Feathermoon", "Booty Bay", "Light's Hope", "Everlook", "Feathermoon Stronghold", "booty bay", "Light's Hope Chapel",
+		"Everlook", "Feathermoon", "Booty Bay", "Light's Hope" }, 120), 11, "as with one name each")
 	T.clean(w)
 end)
 
@@ -316,6 +348,37 @@ test("299 one place: my ride's driver and a favourite stand as they say", functi
 	W.ToggleFav(W.Key("My Favourite"))
 	ok(W.IsFav(W.Key("My Favourite")), "setup: a favourite")
 	eq(go(w, r, "My Favourite", rounds(16, A, B, C, D), 60), nil, "a favourite")
+	T.clean(w)
+end)
+
+test("299 one place: a driver whose raincheck I hold stands as they say, and it can be used", function()
+	local w, r = rider(22)
+	local W, NAME = r.W, "Place Changer"
+	roam(w, r, NAME)
+	W.db.rainchecks = { abcd1234 = { driverKey = W.Key(NAME), driver = NAME, addr = NAME, service = NAME, cover = 20000, state = "active", rideId = "old1",
+		at = r.env.time() - 600, expires = r.env.time() + 86400 } }
+	eq(paused(r, NAME), true, "setup: shown as paused")
+	w:advance(5)
+	say(w, r, NAME, C)
+	eq(row(r, NAME).state, "open", "with their raincheck in my hand")
+	W.db.rainchecks.abcd1234.state = "used"
+	say(w, r, NAME, C)
+	eq(row(r, NAME).state, "paused", "once it is used")
+	-- an error in there, or no rainchecks at all
+	local R, real = W.Raincheck, W.Raincheck.ForDriver
+	R.ForDriver = function() error("no") end
+	say(w, r, NAME, C)
+	eq(row(r, NAME).state, "open", "an error: as they say")
+	R.ForDriver = real
+	W.Raincheck = nil
+	say(w, r, NAME, C)
+	W.Raincheck = R
+	eq(row(r, NAME).state, "paused", "without that part of Wuber: as before")
+	W.db.rainchecks.abcd1234.state = "active"
+	say(w, r, NAME, C)
+	local ride, why = W.RequestRide(W.Key(NAME))
+	ok(ride, "asked: " .. tostring(why))
+	eq(ride.voucher, "abcd1234", "with the raincheck")
 	T.clean(w)
 end)
 
@@ -595,10 +658,11 @@ local HOURS = 4
 
 -- how near these moves come: { returns left without the place that leaves the fewest, pairs of places among them }
 local function nearness(moves)
-	local been, backs, low, pairsLeft = { [moves[1].from] = true }, {}, 99, 0
+	local been, named, backs, low, pairsLeft = { [moves[1].from] = true }, {}, {}, 99, 0
 	for _, m in ipairs(moves) do
-		if been[m.to] then backs[#backs + 1] = m end
-		been[m.to] = true
+		named[m.left] = true
+		if named[m.named] then backs[#backs + 1] = m end
+		named[m.named], been[m.to] = true, true
 	end
 	for base in pairs(been) do
 		local n, seen, p = 0, {}, 0

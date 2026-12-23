@@ -27,7 +27,7 @@
 --   D field 27)
 -- Uses: Net.Base, Net.Community, Net.Transport
 -- Later: Net.Counts (W.CountBelieved: D field 22), FX.Emblem (W.EmblemHeard: beacon D field 20, W.EmblemFlag: our D field 20 and Q field 2), Net.Channels (dirty, room,
---   dirtySent: a dropped D goes once when one would pass)
+--   dirtySent: a dropped D goes once when one would pass), Net.Raincheck (W.Raincheck.ForDriver)
 -- Events: listens On PLAYER_GUILD_UPDATE, On GUILD_ROSTER_UPDATE (W.GuildRideWith's kept answers), Listen SETTINGS
 --   ("ruleset": the realm type was picked); fires ADVERT,
 --   DRIVERS, ENGINE, SETTINGS; sets Net.Base.onJoined
@@ -265,12 +265,14 @@ end
 --   a move     from one place to another with at least PLACE_FAR yards of land between them, or on another continent. A zone counts
 --              with all its land, so a border, an entrance beside its zone and two names of one spot are no move. Neither is a
 --              place that cannot be put on the map.
---   a return   a move to a place they were open at before, PLACE_WINDOW s back at most. Moving on is none, however far or often.
+--   a return   a move to a place these moves have named before (the same known place, by any of its names), PLACE_WINDOW s back at
+--              most. Moving on is none, however far or often, nor is a place that only lies near an earlier one.
 --   a round    trips from one place and back to it are a driver with a base, and a crew at three places is on the list at the first
 --              one that is open just now (Drive/Net.lua). So whichever one place is left out, PLACE_RETURNS returns must be left,
 --              between more than one pair of places. That takes four places and nine moves in half an hour; fewer never do.
--- The driver of my own ride and a favourite stand as they say. The record of a sender: dest, spot (where they stand), node (its place
--- in the moves), at (last heard), movedAt, roams (shown as paused), and from 1 on the moves ({ t, from, to }), oldest first.
+-- The driver of my own ride, one whose raincheck I hold and a favourite stand as they say. The record of a sender: dest, named (its
+-- place), spot (where this stay began), node (the same among the moves: places near each other are one, so that a base stays one),
+-- at (last heard), movedAt, roams (shown as paused), and from 1 on the moves, oldest first: { t, from, to (nodes), left, named (places) }.
 NETK.PLACE_FAR = 3500
 NETK.PLACE_ZONE = 3000 -- how far a zone reaches whose map is not known here
 NETK.PLACE_WINDOW = 1800
@@ -305,12 +307,13 @@ end
 -- Whether these moves are a round: whichever one place is taken for the base, PLACE_RETURNS returns do not touch it, and not all of
 -- them between the same two places. (Judged by the moves kept alone: an earlier stay no longer among them makes nothing a return.)
 local function isRound(r)
-	local been, backs = { [r[1].from] = true }, {}
+	local nodes, named, backs = { [r[1].from] = true }, {}, {}
 	for _, m in ipairs(r) do
-		if been[m.to] then backs[#backs + 1] = m end
-		been[m.to] = true
+		named[m.left] = true
+		if named[m.named] then backs[#backs + 1] = m end
+		named[m.named], nodes[m.to] = true, true
 	end
-	for base in pairs(been) do
+	for base in pairs(nodes) do
 		local n, one, other = 0, nil, false
 		for _, m in ipairs(backs) do
 			if m.from ~= base and m.to ~= base then
@@ -340,11 +343,12 @@ function Mod.noteStand(addr, dest, t)
 			end
 		end
 		if n >= NETK.PLACE_NAMES then fb.stands[oldest] = nil end
-		r = { dest = dest, spot = spot, node = spot, at = t }
+		r = { dest = dest, named = spot, spot = spot, node = spot, at = t }
 		fb.stands[addr] = r
 		return r
 	end
-	r.dest = dest
+	local left = r.named
+	r.dest, r.named = dest, spot
 	if not farApart(r.spot, spot) then return r end
 	while r[1] and (t - r[1].t >= NETK.PLACE_WINDOW or #r >= NETK.PLACE_MOVES) do table.remove(r, 1) end
 	if not r[1] then r.roams = nil end -- (no move for as long as moves count: nothing is left of it)
@@ -352,10 +356,18 @@ function Mod.noteStand(addr, dest, t)
 	for i = #r, 1, -1 do
 		node = node or not farApart(r[i].from, spot) and r[i].from or not farApart(r[i].to, spot) and r[i].to or nil
 	end
-	r[#r + 1] = { t = t, from = r.node, to = node or spot }
+	r[#r + 1] = { t = t, from = r.node, to = node or spot, left = left, named = spot }
 	r.spot, r.node, r.movedAt = spot, node or spot, t
 	if isRound(r) then r.roams = true end
 	return r
+end
+
+-- Whether I hold a raincheck this driver takes (the question W.RequestRide asks). An error: as if I did.
+local function owesMe(d)
+	local R = W.Raincheck
+	if type(R) ~= "table" or type(R.ForDriver) ~= "function" then return false end
+	local fine, id = pcall(R.ForDriver, d)
+	return not fine or id ~= nil
 end
 
 -- The driver of this row has just spoken themselves (d.state as they said it).
@@ -369,7 +381,7 @@ function Mod.standHeard(d, viaComm)
 		for i = #r, 1, -1 do r[i] = nil end
 		r.roams = nil
 	end
-	if not (r and r.roams) or d.state == "paused" or W.IsFav(d.key) then return end
+	if not (r and r.roams) or d.state == "paused" or W.IsFav(d.key) or owesMe(d) then return end
 	if type(W.ride) == "table" and W.ride.driverKey == d.key then return end -- (my ride goes on as it is until it is cleared)
 	d.saidState, d.state = d.state, "paused"
 end
