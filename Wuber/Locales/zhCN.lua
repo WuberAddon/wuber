@@ -4177,7 +4177,7 @@ L["Play Wuber sounds on the Master channel"] = "通过主声道播放 Wuber 音�
 L["Heard with the game's Sound Effects off."] = "关闭游戏音效时也能听到。"
 L["Wuber's sounds then follow the game's Master volume."] = "Wuber 的音效随后将跟随游戏主音量。"
 L["Zensunim ping"] = "Zensunim 提示音"
-L["A sound when a new chat request arrives."] = "收到新的聊天请求时播放提示音。"
+L["A sound for each new chat request."] = "收到新的聊天请求时播放提示音。"
 L["Plays again when that player asks again. Needs Driver sounds on All."] = "该玩家再次询问时会再次播放。需要司机音效设为全部。"
 
 -- [17h] TODO: translate

@@ -71,21 +71,21 @@ function Mod.Busy()
 	return nil
 end
 
-local function seenRect(f)
+local function seenRect(f, out)
 	if type(f) ~= "table" or type(f.IsVisible) ~= "function" or W.Plain(call(f.IsVisible, f)) ~= true then return nil end
-	return KitMod.rectOf(f)
+	return KitMod.rectOf(f, out)
+end
+local mine, other = {}, {} -- (this look comes four times a second: it leaves nothing behind)
+local function on(f)
+	local r = seenRect(f, other)
+	return r ~= nil and KitMod.hits(mine, r)
 end
 
 -- Mod.StandsOn(card, over) -> "button" when it lies over a button that asks, pays or summons (the slots of UI.Secure, the big button and
 -- its console, the game's own question, trade and mail); "window" when it lies over Wuber's window (over = true: it may); nil: neither
 local dock -- the big button's place on the Drive page, as last told (under a cover UI.DriveSlot says nil)
 function Mod.StandsOn(card, over)
-	local me = seenRect(card)
-	if not me then return nil end
-	local function on(f)
-		local r = seenRect(f)
-		return r ~= nil and KitMod.hits(me, r)
-	end
+	if not seenRect(card, mine) then return nil end
 	dock = type(UI.DriveSlot) == "function" and call(UI.DriveSlot) or dock
 	if on(dock) or on(rawget(_G, "WuberDriveButton")) or on(rawget(_G, "WuberDriveMini")) then return "button" end
 	for _, b in pairs(type(UI.SlotButtons) == "function" and call(UI.SlotButtons) or {}) do if on(b) then return "button" end end
@@ -109,7 +109,7 @@ local up = {} -- [card] = its rules, while it is up
 
 -- Mod.Bring(card, rules) -> true when it stands. rules: over (it may lie over the window: only for a card the player asked for), why()
 -- -> a reason of its own to go, aside(reason) puts it away for now, look() at each look,
--- knew: what Mod.Busy said when it was shown all the same (only the Lab does that: every other way in asks first). A card that has no place clear of the buttons
+-- knew: what Mod.Busy said when it was shown all the same (only the in-game check does that: every other way in asks first). A card that has no place clear of the buttons
 -- is gone again before it was seen. While the mouse is on it, it stays: under it nothing else can be clicked (UI.Cover).
 function Mod.Bring(card, rules)
 	if card.open then return card:Open(true) end
@@ -189,7 +189,8 @@ local away, sizeMoved
 
 -- [data]
 
-local ENDS = { ".", "?", "!", "\227\128\130", "\239\188\159", "\239\188\129" } -- (the last three: the wide ones of the Chinese files)
+-- (the last three: the wide ones of the Chinese files)
+local ENDS = { ".", "?", "!", "\227\128\130", "\239\188\159", "\239\188\129" } -- (matched, never drawn)
 
 -- Mod.Divide(text) -> its first sentence, the rest: the large line of a card and the quiet one under it. A full stop at the end of the
 -- large one goes. A text of one sentence comes back whole.

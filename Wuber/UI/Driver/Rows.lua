@@ -1425,7 +1425,7 @@ function Mod.NewRow(parent)
 	r.more = T.Pill(r, W.L["Options"], "dark", optW(), LINE.options)
 	T.SetFont(r.more.label, "caption", "medium")
 	r.more:RegisterForClicks("LeftButtonUp")
-	safeScript(r.more, "OnMouseDown", function(self) self.downOn = r.wuberShown and r.wuberShown.key end)
+	r.more:HookScript("OnMouseDown", function(self) self.downOn = r.wuberShown and r.wuberShown.key end) -- (added to the pill's own press)
 	safeScript(r.more, "OnClick", function(self)
 		local from = self.downOn
 		self.downOn = nil
@@ -1469,7 +1469,7 @@ function Mod.NewRow(parent)
 end
 
 ---------------------------------------------------------------------------
--- The same rows for the pages that draw their riders one by one (Draw, Raid, Mini, the Lab)
+-- The same rows for the pages that draw their riders one by one (Draw, Raid, Mini)
 ---------------------------------------------------------------------------
 
 -- the row knows its size from who sets it (these pages do, by number), so a refresh never has to ask for it

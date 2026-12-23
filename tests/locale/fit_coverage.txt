@@ -198,7 +198,7 @@ drawn	A short hint on the Ride tab.
 drawn	A short line riders read on your row. Empty: none.
 drawn	A short tip inside Wuber the next time you open it.
 drawn	A small card after Wuber updates: your time saved and what's new.
-drawn	A sound when a new chat request arrives.
+drawn	A sound for each new chat request.
 drawn	A summon that beats flying: beside the flight map, on it, and while you fly.
 drawn	A tab of Warlocks who need people to click their portal.
 drawn	A tiny mark the Wuber Streamer Kit looks for.

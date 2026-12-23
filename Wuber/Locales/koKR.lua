@@ -4177,7 +4177,7 @@ L["Play Wuber sounds on the Master channel"] = "주 음량 채널에서 Wuber �
 L["Heard with the game's Sound Effects off."] = "게임 효과음이 꺼져 있어도 들립니다."
 L["Wuber's sounds then follow the game's Master volume."] = "Wuber 소리가 게임의 주 음량을 따릅니다."
 L["Zensunim ping"] = "Zensunim 알림"
-L["A sound when a new chat request arrives."] = "새 채팅 요청이 도착할 때 재생되는 소리."
+L["A sound for each new chat request."] = "새 채팅 요청이 도착할 때 재생되는 소리."
 L["Plays again when that player asks again. Needs Driver sounds on All."] = "그 플레이어가 다시 물으면 다시 재생됩니다. 기사 알림음이 전체여야 합니다."
 
 -- [17h] TODO: translate

@@ -4178,7 +4178,7 @@ L["Play Wuber sounds on the Master channel"] = "Wuber-Sounds über den Master-Ka
 L["Heard with the game's Sound Effects off."] = "Auch hörbar, wenn Spiel-Soundeffekte aus sind."
 L["Wuber's sounds then follow the game's Master volume."] = "Wubers Sounds folgen dann der Master-Lautstärke des Spiels."
 L["Zensunim ping"] = "Zensunim-Ping"
-L["A sound when a new chat request arrives."] = "Ein Ton, wenn eine neue Chat-Anfrage eintrifft."
+L["A sound for each new chat request."] = "Ein Ton, wenn eine neue Chat-Anfrage eintrifft."
 L["Plays again when that player asks again. Needs Driver sounds on All."] = "Spielt erneut, wenn dieser Spieler wieder fragt. Benötigt Fahrer-Sounds auf Alle."
 
 -- [17h] TODO: translate

@@ -4,11 +4,11 @@
 --   click opens, paused for the crew, and asks; then the switch, the offers and the clickers available); for anyone else "I can
 --   click". Its own tab and rows only: nothing on Ride, Trips, the driver list or the map. What it says is plain data, every click
 --   a named act. And what runs with the window closed: the crew share under a trade, "Stay a minute", "needs a clicker".
--- API: UI.ClickersBoard (Build, Update, Board, WORDS, SplitText, ShareLine, ShareBand, ShowStayPrompt), D.ClickersCrew
+-- API: UI.ClickersBoard (Build, Update, Board, WORDS, SplitText, ShareLine, ShareBand, ShowStayPrompt, CrewCard)
 -- Internals: Data, CrewData, Acts, page (see "What the tab"), needState, askData, players (a list of rows), crewCard, arrange, paint,
 --   board (the tab as drawn), shareLine, showShare, wireShare
 -- Uses: UI.Kit, UI.Driver.Screens, UI.Driver.Wizard, Theme.Flow
--- Later: Net.Clickers (W.Clickers at run time), UI.Driver.Crew (calls D.ClickersCrew), UI.Driver.State (D.SetOnline,
+-- Later: Net.Clickers (W.Clickers at run time), UI.Driver.Crew (calls CrewCard), UI.Driver.State (D.SetOnline,
 --   D.OPEN_WHY at run time), Drive.Service (DR.IsOpen, DR.Mode, DR.SetMode at run time)
 -- Events: listens Listen CLICKERS, Listen DRIVE, Listen SETTINGS, On TRADE_SHOW, Listen DRIVE_CUT, On TRADE_CLOSED (the crew share
 --   line; all only when built); fires (none)
@@ -663,7 +663,7 @@ UB.ShareBand = function() return shareBand end
 
 -- [end]
 
-D.ClickersCrew = onCrewPage
+UB.CrewCard = onCrewPage
 
 ---------------------------------------------------------------------------
 -- (2.6.0) A trade with a crew member during a shift: in the captain's window, a band under the game's trade window with

@@ -474,7 +474,7 @@ function Mod.build(p)
 	searchBox(p, f)
 	local d = Mod.Data("home")
 	-- the home: groups of rows; it scrolls when they are taller than the window
-	local home = T.Scroll(p, { lift = 12 })
+	local home = T.Scroll(p, { lift = 12, snap = true })
 	home:SetSize(WIN_W, KitMod.BodyH() - L.listY)
 	home:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -L.listY)
 	f.home = home
@@ -495,9 +495,9 @@ function Mod.build(p)
 	f.ver:SetWidth(INNER)
 	f.ver:SetText(d.version)
 	-- the matches: rows of one card, in a scroll with the shared soft edges; and the empty state
-	f.results = T.Scroll(p, {})
+	f.results = T.Scroll(p, { snap = true })
 	f.sheet = T.Card(f.results.content, L.cards, 10, { kind = "plain" })
-	f.sheet.snapRows = true
+	f.sheet.snapRows, f.sheet.rows = true, f.items
 	f.none = CreateFrame("Frame", nil, p)
 	f.none.head = T.Text(f.none, "heading", "white", "CENTER", "bold")
 	f.none.head:SetPoint("TOP", f.none, "TOP", 0, -56)
@@ -555,6 +555,7 @@ function Mod.buildList(parent, w)
 		if b.label.paraLines == 1 then Try(b.label, "SetJustifyV", "MIDDLE") end
 		b:SetHeight(math.max(L.rowH, b.label.paraH + 16))
 		T.Tip(b, it.short, it.shortTip)
+		b.tint = function() if not b.wuberOver then b.fill:SetColor(b.rest) end end
 		safeScript(b, "OnClick", function(self) UI.Act(Panel(), link and self.act or "pick", self.key) end)
 		if link then nav[it.id] = b else nav.rows[#nav.rows + 1] = b end
 	end
@@ -580,7 +581,7 @@ function Mod.paintList()
 		if not it.hidden then stand(b) end
 		showIf(b.bar, it.on)
 		b.rest = it.on and { T.RGB("accent", T.ROW.wash) } or T.ROW.clear
-		if not b.wuberOver then b.fill:SetColor(b.rest) end
+		if T.Fades(b) then T.AfterFade(b, b.fill, b.tint) else b.tint() end -- (the game takes no new strength during a fade)
 		b.label:SetTextColor(T.RGB(it.on and "white" or "muted"))
 		b.icon:SetVertexColor(T.RGB(it.on and "accent" or "muted"))
 	end
@@ -643,6 +644,7 @@ function Mod.place(view, wide, geo)
 		T.PlaceOnce(f.ver, "TOP", f.home.content, "TOPLEFT", WIN_W / 2, -y)
 		f.home:SetHeight(KitMod.BodyH() - L.listY - geo.clipBottom)
 		f.home:SetContentHeight(y + 16 + 8)
+		f.home:Snap()
 	end
 	-- the matches: under the box folded, in the right pane unfolded
 	local res, none = f.results, f.none
@@ -660,7 +662,10 @@ function Mod.place(view, wide, geo)
 	local searching = view == "results"
 	showIf(res, searching and (f.count or 0) > 0)
 	showIf(none, searching and (f.count or 0) == 0)
-	if searching then res:SetContentHeight(f.contentH or 1) end
+	if searching then
+		res:SetContentHeight(f.contentH or 1)
+		res:Snap()
+	end
 end
 
 -- (I30) the grey "matches: price" line for a match's words (nil: its name holds them all). Fitted

@@ -1216,7 +1216,7 @@ end
 -- (2.7.7) the one list of Wuber's cards that come by themselves, by their frame names (asking a module for its card could
 -- build it). UI.OtherCardUp(except) -> the name of one that is on screen (never the except one), or nil: the "no other
 -- Wuber card on screen" rule of the self-appearing cards in one place.
-UI.SELF_CARDS = { "WuberNextStopCard", "WuberHelperNudgeCard", "WuberGetHelperCard", "WuberHelperCopyBox", "WuberNewsCard", "WuberWeeklyCard", "WuberHourCard",
+UI.SELF_CARDS = { "WuberNextStopCard", "WuberHelperNudgeCard", "WuberGetHelperCard", "WuberHelperCopyBox", "WuberNewsCard", "WuberTitleCard", "WuberWeeklyCard", "WuberHourCard",
 	"WuberInFlight", "WuberCrewOffer", "WuberTipCard", "WuberMageTipCard", "WuberEatsOfferCard", "WuberRealmAskCard", "WuberSizeCard" }
 function UI.OtherCardUp(except)
 	for _, name in ipairs(UI.SELF_CARDS) do
@@ -1298,14 +1298,17 @@ do
 		return "MEDIUM"
 	end
 
-	-- a frame's rectangle in UIParent units (l, r, t, b) or nil when it has none
-	local function rectOf(f)
+	-- a frame's rectangle in UIParent units (l, r, t, b) or nil when it has none. out: a table of the caller's to write it in (one who
+	-- asks several times a second)
+	local function rectOf(f, out)
 		if type(f) ~= "table" or type(f.GetLeft) ~= "function" then return nil end
 		local l, r, t, b = N(call(f.GetLeft, f)), N(call(f.GetRight, f)), N(call(f.GetTop, f)), N(call(f.GetBottom, f))
 		if not (l and r and t and b) then return nil end
 		local fs, us = N(call(f.GetEffectiveScale, f)) or 1, N(call(UIParent.GetEffectiveScale, UIParent)) or 1
 		local k = us > 0 and fs / us or 1
-		return { l = l * k, r = r * k, t = t * k, b = b * k }
+		out = out or {}
+		out.l, out.r, out.t, out.b = l * k, r * k, t * k, b * k
+		return out
 	end
 
 	local function hits(x, y)

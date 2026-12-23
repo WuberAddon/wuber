@@ -505,7 +505,7 @@ function PAGES.sound()
 						tip = W.L["Coin chime and rising notes on fares only."] }, -- the row's tip
 					{ value = "off", label = W.L["Off"], tip = W.L["No driver sounds or flashes. Toasts still show."] },
 				} },
-			switch("leadSound", W.L["Zensunim ping"], W.L["A sound when a new chat request arrives."], W.L["Plays again when that player asks again. Needs Driver sounds on All."]), -- the row's tip
+			switch("leadSound", W.L["Zensunim ping"], W.L["A sound for each new chat request."], W.L["Plays again when that player asks again. Needs Driver sounds on All."]), -- the row's tip
 		} },
 		{ id = "effects", rows = effects },
 	}

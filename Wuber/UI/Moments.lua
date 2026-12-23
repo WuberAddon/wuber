@@ -542,7 +542,7 @@ local HERO = {
 	end,
 }
 local function buildNews()
-	local c = moment("WuberNewsCard", { what = "rank", near = "window", onClose = function() W.After(0.3, UI.RankCard) end })
+	local c = moment("WuberTitleCard", { what = "rank", near = "window", onClose = function() W.After(0.3, UI.RankCard) end })
 	c.tail = CreateFrame("Frame", nil, c.column.body) -- (some air between the words and the button)
 	c.tail:SetSize(1, 2)
 	c.bar = c.column:Add(T.Bar(c.column.body, CARD.wide - 2 * T.Look("pad.card"), 4, "fare"), { gap = "gap.big" })

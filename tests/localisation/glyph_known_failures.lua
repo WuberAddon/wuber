@@ -8,7 +8,6 @@ local ENDASH = "an en dash (U+2013) is not in the character set the model gives 
 return {
 	koKR = {
 		["Comércio (Serviços)"] = PORTUGUESE,
-		["Top window: %02d:00–%02d:00"] = ENDASH,
 	},
 	zhCN = {
 		["Comércio (Serviços)"] = PORTUGUESE,

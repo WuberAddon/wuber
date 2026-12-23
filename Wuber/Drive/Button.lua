@@ -516,7 +516,7 @@ local function phoneControls()
 	local ue = N(UIParent:GetEffectiveScale())
 	if type(win) ~= "table" or not ue or ue <= 0 or type(win.GetChildren) ~= "function" then return out end
 	local function walk(f, depth)
-		if depth > 12 or type(f) ~= "table" then return end
+		if depth > 40 or type(f) ~= "table" then return end -- (the rows of a list lie some twenty frames deep)
 		local ot = type(f.GetObjectType) == "function" and f:GetObjectType() or nil
 		if (ot == "Button" or ot == "CheckButton") and f:IsVisible() and f:IsMouseEnabled() then
 			local l, r, bt, tp, e = N(f:GetLeft()), N(f:GetRight()), N(f:GetBottom()), N(f:GetTop()), N(f:GetEffectiveScale())

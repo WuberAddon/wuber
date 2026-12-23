@@ -864,7 +864,7 @@ end
 -- left: "icon" unless false; own: true: they may have a line for "my window".
 local AIR = 11 -- over and under a row's words, as much with three lines as with two
 local PERSON = { "title", "tone", "sub", "subTone", "icon", "num", "dot", "tip", "offer", "switch", "own", "up", "down", "name", "me" }
--- (what the Lab and the photo tour call a row's parts)
+-- (what the photo tour calls a row's parts)
 local PART = { offer = "btn", switch = "toggle", up = "up", down = "down" }
 local function People(parent, mod, right, left, own)
 	local l = T.List(parent, {
@@ -1023,7 +1023,7 @@ local FILL, PAINT = {}, {}
 FILL[1] = function(v, c) c:Add(part(v, "choices"), { gap = ROOM.part }) end
 PAINT[1] = function(v, d)
 	v.choices:Set(d.choices)
-	for i, row in ipairs(v.choices.order) do v.choices[i] = row end -- (the Lab finds a card by its place and its id)
+	for i, row in ipairs(v.choices.order) do v.choices[i] = row end -- (a card is found by its place and by its id)
 end
 
 -- The height nobody needs goes half over the portal and half under the words, so the buttons stand together at the foot.
@@ -1079,7 +1079,7 @@ local function show(v, d, kind)
 	PAINT[kind](v, d)
 	v.second:Offer(d.second, Mod)
 	v.main:Offer(d.main, Mod)
-	-- (for the Lab and the photo tour: which of the two goes on, which sends the offers)
+	-- (for the photo tour: which of the two goes on, which sends the offers)
 	local asks = d.main.act == "sendOffers"
 	v.next, v.send, v.skip = asks and v.second or v.main, asks and v.main or v.second, v.second
 	local was = v.askGuild:IsShown()
@@ -1118,7 +1118,7 @@ local function paint(v)
 	if from and from ~= d.step then v:Turn(d.step > from, change) else change() end
 end
 
--- What the wizard remembers can be read, and set, on its page too: the Lab and the photo tour go to a step that way
+-- What the wizard remembers can be read, and set, on its page too: the photo tour goes to a step that way
 -- (page.step, page.choice, then page.paint()).
 local REMEMBERS = { step = true, choice = true, sent = true, picked = true, order = true, extra = true }
 local function remember(v)

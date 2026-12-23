@@ -758,7 +758,7 @@ local function buildHome(body)
 		end)
 	end
 	-- S6: the shared soft edges, in the sheet's colour (a small lift: the bar stays under Settings and Help, REV-r25-1)
-	T.EdgeFade(clip, { colour = "panel", lift = 12, source = function() return ui.scroll, ui.scrollMax end })
+	T.EdgeFade(clip, { colour = "panel", lift = 14, source = function() return ui.scroll, ui.scrollMax end })
 	local content = CreateFrame("Frame", nil, clip)
 	content:SetSize(WIN_W, 10)
 	content:SetPoint("TOPLEFT", clip, "TOPLEFT", 0, 0)

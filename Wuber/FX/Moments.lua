@@ -445,6 +445,8 @@ function FX.PlayThanks(r, forced, byDriver)
 	name = type(name) == "string" and W.ShowName(name, "driver") or ""
 	card.who:SetText(name)
 	card.plate:Lay(200)
+	-- (the picture is in the card's middle: as much room over it as the words under it take)
+	card:SetSize(math.max(400, card.plate:GetWidth()), math.max(400, size + 2 * (card.plate:GetHeight() - 14)))
 	local run = { start = clock(), book = book, info = info, still = still, coupon = coupon, variant = n, gold = gold }
 	thanksRun = run
 	thanksArt(card, book, still and (info.still or 0) or 0, gold)

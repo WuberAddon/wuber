@@ -4,7 +4,7 @@
 -- API: D.screens.crew
 -- Internals: Data, Acts, page (see "What the page says"), view (the page as drawn)
 -- Uses: UI.Driver.Screens, UI.Driver.Wizard
--- Later: UI.Clickers (D.ClickersCrew, run time), UI.Window (UI.Page)
+-- Later: UI.Clickers (UI.ClickersBoard.CrewCard, run time), UI.Window (UI.Page)
 -- Events: listens (none: the console draws its open page again, UI.Driver.Console); fires (none)
 -- Standalone: no
 -- Test: tests/ui/driver/crew_test.lua
@@ -337,7 +337,7 @@ local function buildClickers(parent)
 	local f = CreateFrame("Frame", nil, parent)
 	local c = T.Column(f, { pad = 0 })
 	function f.Paint(self, v, captain)
-		local shows = D.ClickersCrew(v, c.body, 0, captain) > 0
+		local shows = UI.ClickersBoard.CrewCard(v, c.body, 0, captain) > 0
 		local card = v.clickersCard
 		if card and not card.wuberIn then c:Add(card) end
 		self:SetShown(shows)

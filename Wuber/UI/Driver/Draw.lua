@@ -144,7 +144,7 @@ local function highest(was, is)
 	for f, b in pairs(is) do if not was[f] then top = math.max(top or b[1], b[1]) end end
 	return top
 end
-local function rest(f, till)
+local function restTill(f, till)
 	f:Show()
 	if f.till == till then return end
 	f.till = till
@@ -174,7 +174,7 @@ local function settle(v, t)
 	f:ClearAllPoints()
 	f:SetPoint("TOPLEFT", v.scroll, "TOPLEFT", 0, -down)
 	f:SetPoint("BOTTOMRIGHT", v.scroll, "BOTTOMRIGHT", 0, 0)
-	rest(f, held.at + PAUSE)
+	restTill(f, held.at + PAUSE)
 end
 local function settled(act)
 	return function(arg)
@@ -222,7 +222,7 @@ function Mod.Shows(place, button, what)
 			f:EnableMouse(true)
 			button.wuberRest = f
 		end
-		rest(f, p.till)
+		restTill(f, p.till)
 	elseif f then
 		f:Hide()
 	end
@@ -1194,7 +1194,7 @@ parts.empty = {
 		end)
 		f.text = c:Add(T.Text(c.body, "heading", "white", "CENTER", "bold"), { gap = "gap.usual" })
 		f.sub = c:Add(T.Text(c.body, "sub", "quiet", "CENTER", "regular"))
-		-- (f.pulse: what UI.Driver.Build and the Lab ask whether it moves)
+		-- (f.pulse: what UI.Driver.Build asks whether it moves)
 		local pulse = { running = false }
 		function pulse.Start() pulse.running = true if f.portal then f.portal:Play() end end
 		function pulse.Stop() pulse.running = false if f.portal then f.portal:Stop() end end

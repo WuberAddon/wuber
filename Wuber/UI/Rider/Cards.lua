@@ -689,6 +689,10 @@ function Mod.ForYou(out)
 	return out
 end
 
+-- why the page has to be read before its button counts (Mod.ReadFirst)
+local WHY = W.LWords(function() return { price = W.L["Their price has just changed."], place = W.L["They have just moved to another place."],
+	moved = W.L["One moment - click again"] } end)
+
 -- [acts]
 -- The place typed into the box, on this character's side: what W.PlaceFromWords makes of the whole text (a typo too),
 -- else the first of the places it could be.
@@ -835,8 +839,6 @@ end
 
 -- Request on the page that has just opened says something the row did not (why): for half a second nobody can have read it, so a pane lies
 -- over the button (UI.Cover: also over an invisible one stuck in a fight), takes the click and says so. why nil: no pane.
-local WHY = W.LWords(function() return { price = W.L["Their price has just changed."], place = W.L["They have just moved to another place."],
-	moved = W.L["One moment - click again"] } end)
 local pane
 function Mod.ReadFirst(why)
 	if pane then pane:Hide() end
@@ -1372,6 +1374,7 @@ function Mod.buildSearch(parent)
 		onEnter = function(text) act("search", text) end })
 	box:SetPoint("TOPLEFT", parent, "TOPLEFT", PAD, -20)
 	box.fill = box.bg
+	if type(T.Glass) == "function" then T.Glass(box.fill) end
 	box.icon = T.Icon(box.inner, "search", 16, "quiet", "ARTWORK")
 	box.icon:SetPoint("LEFT", box, "LEFT", 12, 0)
 	box.clear = T.RoundButton(box, "close", FIND.cross, "card")

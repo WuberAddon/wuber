@@ -565,7 +565,7 @@ function Mod.TargetWords(copper) return W.Lf("%dg / hour", math.floor((N(copper)
 -- [acts]
 Mod.page = { range = "today", scope = "me" }
 
--- The photo tour, the Lab and older tests choose by the page's own fields: v.range, v.scope, and the map's tapped square (v.heat.picked,
+-- The photo tour and older tests choose by the page's own fields: v.range, v.scope, and the map's tapped square (v.heat.picked,
 -- nil: none). What was set there since the last redraw is taken over. was: { range, scope, picked } as they were drawn.
 function Mod.Follow(range, scope, picked, was)
 	local page = Mod.page
