@@ -2318,7 +2318,7 @@ do
 		if c.region.SetValue then c.region:SetValue(ra.region, true) end
 		markGuess(c, typ)
 		c.words = { title = W.L["Which server type are you on?"], -- drawn by a T.Para line (wraps; the card grows)
-			line = W.L["The game doesn't say on this server. Tap it once and Wuber remembers it here."] } -- drawn by a T.Para line (wraps; the card grows)
+			line = W.L["The game doesn't say on this server. Tap yours and Wuber remembers it here."] } -- drawn by a T.Para line (wraps; the card grows)
 		placeRealmAsk(c, layoutRealmAsk(c))		ra.shownSession = true
 		markAsked(true)
 		A.FadeIn(c, 0.2)
