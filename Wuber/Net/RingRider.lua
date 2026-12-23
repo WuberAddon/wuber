@@ -586,7 +586,7 @@ local function heldRows(place, firstHandOnly)
 	for key, d in pairs(W.drivers) do
 		local at = placeOf(d)
 		if key ~= me and d.state and d.price and (place == "" or (at and W.SamePlace(at, place))) and not (firstHandOnly and d.told) then
-			out[#out + 1] = { key = key, state = d.state, price = d.price, place = at, told = d.told == true, heard = d.heard or 0 }
+			out[#out + 1] = { key = key, state = d.saidState or d.state, price = d.price, place = at, told = d.told == true, heard = d.heard or 0 }
 		end
 	end
 	table.sort(out, function(a, b)
