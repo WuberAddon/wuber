@@ -79,7 +79,8 @@ local function idlePlan(plan)
 		plan.title = W.Lf("Paused · %s waiting", count("queued"))
 		plan.sub = W.L["nobody new is invited: tap Resume"]
 	elseif queued then
-		plan.title = W.Lf("%s is in the queue", short(queued.name))
+		-- (2.9.6) not the leader's window, and the leader's has not said that they are in its queue
+		plan.title = (isLeader() or queued.listed) and W.Lf("%s is in the queue", short(queued.name)) or W.Lf("%s asked for a summon", short(queued.name))
 		-- (r30 HUNT-12) "Invite riders who whisper me" off: nothing invites them by itself, a click on the name does
 		local byHand = call("ClickInvites", queued) == true
 		plan.sub = (byHand and W.L["click a name in the list to invite"])

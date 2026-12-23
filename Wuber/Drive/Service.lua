@@ -14,14 +14,14 @@
 --   order by Soul Shards, CFG field 16),
 --   DR.WuberHourWindow, DR.WuberHourOptedIn, DR.WuberHourActive, DR.WuberHourJoinToday, DR.WuberHourSkipToday,
 --   DR.WuberHourSetAuto, DR.EffectivePrice, DR.WuberHourWire, DR.WuberHourHeard, DR.ClearWuberHour, DR.CheckWuberHourNudge, DR.WuberHourAdvertDue (2.9.1 WUBER HOUR, CFG field 17),
---   DR.SetOpen, DR.LeadOpen, DR.OpenedBy, DR.LeadSign, DR.LeadClosed, DR.OpenSaid (2.9.6: the leading crew Warlock's Open and Close), DR.SetPaused, DR.LastRide, DR.SetLastRide, DR.UnfinishedCount, DR.LastRideOwed, DR.CheckLastRide, DR.SetPrice, DR.SetDest, DR.SetService, DR.SetCaster, DR.NameOf,
+--   DR.SetOpen, DR.LeadOpen, DR.OpenedBy, DR.LeadSign, DR.LeadClosed, DR.OpenSaid (2.9.6: the leading crew Warlock's Open and Close), DR.LeadCasts (2.9.6: two captains, the leader summons first), DR.SetPaused, DR.LastRide, DR.SetLastRide, DR.UnfinishedCount, DR.LastRideOwed, DR.CheckLastRide, DR.SetPrice, DR.SetDest, DR.SetService, DR.SetCaster, DR.NameOf,
 --   DR.Summoners, DR.SetSummoners, DR.AddSummoner, DR.RemoveSummoner, DR.SetOpt, DR.CastOrder,
 --   DR.MainCaster, DR.CanCast, DR.MayCast, DR.NextCaster, DR.Payee, DR.PayeeHasApp, DR.WhoIs,
 --   DR.TeamShards, DR.ShardsChanged, DR.AdTargets, DR.NextAd, DR.MarkAdvert, DR.AdvertDue,
 --   DR.AdvertText, DR.CheckAdvert
 -- Internals: myKey, o, AUTO_LINES, autoSeen, parkFrom, clickersOffline, onCallFrom, hasTwoCrew, crewOnCall, missingCrew,
 --   crewTurns, knownShards, turnsShared, byShards, LINE_EVERY, lineTold, lineDue, AGAIN_EVERY,
---   leadSign, openSaid, freshSaid, againAt, againDue, sayAgain, tellClosed, leadMoved
+--   leadSign, openSaid, freshSaid, againAt, againDue, sayAgain, tellClosed, leadCasts, led, leadCaster, leadMoved
 -- Uses: (none)
 -- Later: (none)
 -- Events: listens On BAG_UPDATE_DELAYED, On PLAYER_FLAGS_CHANGED, On PLAYER_ENTERING_WORLD, On PARTY_LEADER_CHANGED, On GROUP_ROSTER_UPDATE,
@@ -457,7 +457,7 @@ end
 -- The crew's Warlock who leads the group is closed while I am open: their window invites nobody, and riders see nobody (the
 -- leader's window is the one on the network, Drive.Net). Their key, or nil. Over as soon as they open, somebody else leads, or
 -- their window follows my own word again (a member's does; another captain's does not).
-local leadSign = {} -- [key] = { on, at }: the open sign last heard from a crew window
+local leadSign = {} -- [key] = { on, at, sells }: the open sign last heard from a crew window (sells: no raid summons, no turns by shards)
 function DR.LeadClosed()
 	if next(leadSign) == nil or not DR.IsCaptain() or DR.Role() ~= "driver" or not DR.Selling() then return nil end
 	local k = DR.LeaderOf()
@@ -482,18 +482,41 @@ local function tellClosed()
 end
 
 -- The open sign of a crew window's CFG (Drive.Team).
-function DR.LeadSign(k, on)
+function DR.LeadSign(k, on, sells)
 	local s = leadSign[k]
 	local new = not s or s.on ~= on
-	leadSign[k] = { on = on, at = GetTime() }
+	leadSign[k] = { on = on, at = GetTime(), sells = sells }
 	-- (their "closed" and my "open" crossed: a member's window is told again, so that both know the same)
 	if not on and GetTime() - freshSaid < 2 and DR.IsCaptain() and not DR.CaptainToo(k) then sayAgain() end
 	if not on then tellClosed() end
 	if new then DR.Changed() end
 end
 
--- (another leader: what the last one opened is mine to close)
+-- Two captains in one group: the Warlock who leads said, since they lead, that they summon themselves (their SVC). Nothing of mine
+-- changes, but the first turn is theirs (DR.MainCaster), so that one window has the button. Only the leader is ever followed, so
+-- never do both step aside; in doubt (closed, offline, another place, turns by shards) I keep my own.
+local leadCasts, led -- the leader's key; whether I led
+function DR.LeadCasts(k, name) -- (Drive.Team)
+	if DR.IsLeaderKey(k) then leadCasts = W.Key(name) == k and k or nil DR.Changed() end
+end
+local function leadCaster()
+	local k = leadCasts
+	local s = k and leadSign[k]
+	if not (s and s.on and s.sells and DR.IsLeaderKey(k) and DR.CaptainToo(k) and DR.TrustKey(k) and DR.UnitClassKey(k) == "WARLOCK")
+		or not DR.IsCaptain() or DR.Mode() ~= "sell" or DR.Online(DR.units[k]) == false then return nil end
+	local there, here = DR.PlaceOf(k), DR.PlaceOf("player")
+	return not (there and here and not W.SamePlace(there, here)) and k or nil
+end
+
+-- (another leader: what the last one opened is mine to close; and who summons is said anew)
 local function leadMoved()
+	if leadCasts and not DR.IsLeaderKey(leadCasts) then leadCasts = nil end
+	local was = led
+	led = DR.IsLeader()
+	for k, peer in pairs(led and was == false and DR.IsCaptain() and DR.peers or {}) do
+		-- (an older Wuber would take my service name with it: there both show the button)
+		if DR.CaptainToo(k) and DR.units[k] and W.VerAtLeast(peer.version, "2.9.6") then W.After(1, DR.SendService) break end
+	end
 	if DR.openedBy and not DR.IsLeaderKey(DR.openedBy) and (DR.IsLeader() or DR.LeaderOf()) then DR.openedBy = nil end
 	if DR.on and DR.LeadClosed() then tellClosed() end
 end
@@ -1239,7 +1262,7 @@ function DR.MainCaster()
 	if cv == "-" then return nil end -- whoever clicks
 	local chosen = DR.Summoners()
 	if #chosen > 0 then return chosen[1] end
-	if cv == "" then return DR.IsWarlock() and myKey() or nil end -- "" = me
+	if cv == "" then return DR.IsWarlock() and (leadCaster() or myKey()) or nil end -- "" = me
 	local want = W.Key(cv)
 	if not want then return nil end
 	if want == myKey() or (myKey() or ""):match("^(%S+)") == want then return myKey() end

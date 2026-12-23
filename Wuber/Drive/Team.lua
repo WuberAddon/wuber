@@ -1249,7 +1249,8 @@ local function onAddon(prefix, text, ch, sender)
 		-- Ritual Rides); a helper can't pause, and nobody else changes price or messages
 		local m = DR.CrewEntry(key)
 		local pauses = kind == "PAU" and m ~= nil and m.role == "lock" and m.app ~= false
-		if kind == "CFG" then DR.LeadSign(key, p[3] == "1") end
+		if kind == "CFG" then DR.LeadSign(key, p[3] == "1", p[10] ~= "raid" and p[18] ~= "1") end
+		if kind == "SVC" then DR.LeadCasts(key, p[5]) end
 		if not (DR.IsLeaderKey(key) or DR.CaptainKey() == key) and not pauses then return end
 		-- (2.9.6) my own crew: settings come only from my own windows. A crew Warlock's Pause still stops the invites (one
 		-- click resumes), and their Resume ends only the pause they made.

@@ -1,7 +1,8 @@
 -- 2.9.6: what a crew window may change at the captain's window. Settings, message texts and the block list come only from the
--- player's own windows ("My own window" on the Crew page, DR.SteerKey), and so does an ask that is invited at once. What a ride
--- costs (its fare, a gift, a raincheck, paid by hand) counts from those and from the crew's Warlocks (DR.GoldKey). Every crew
--- member is still seen, summons, clicks and follows the captain as before. Loaded by tests/run.lua.
+-- player's own windows ("My own window" on the Crew page, DR.SteerKey), and so does an ask that is invited at once (or from a crew
+-- Warlock whom the rider whispered: tests/v296/crew_asker_test.lua). What a ride costs (its fare, a gift, a raincheck, paid by hand)
+-- counts from those and from the crew's Warlocks (DR.GoldKey). Every crew member is still seen, summons, clicks and follows the
+-- captain as before. Loaded by tests/run.lua.
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 
@@ -182,7 +183,7 @@ end)
 
 test("own windows 296: a player only another's crew window heard is listed for one click, not invited or whispered", function()
 	for _, how in ipairs({ "", "public", "pub", "port" }) do
-		local w, a, b, A, B, lines = crew({ lead = { ANA, BEA } })
+		local w, a, b, A, B, lines = crew({ lead = { ANA, BEA }, class = how == "" and "ROGUE" or "WARLOCK" }) -- (a whisper to a Warlock invites)
 		A.opts().autoPublic = how ~= "public"
 		A.opts().answerPortals = true
 		B.Send("ASK", DAN, how, SPOT, 6000, SPOT)
