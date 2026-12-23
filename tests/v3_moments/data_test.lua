@@ -207,6 +207,56 @@ test("v3 moments: GLOW UP, the thanks, BALLER MODE and the crown never start dur
 	done(w)
 end)
 
+test("v3 moments: in Calm and with Reduce motion GLOW UP and BALLER MODE stand still for 3 s, and go at once for a fight or a cast", function()
+	local w, c, W = settled()
+	local M, FX = W.Mod("FX.Moments"), W.FX
+	local show = {
+		["GLOW UP"] = { function() FX.OnGlow({ side = "rider", tier = 2, up = true }, "Bob") end, function() return M.GlowRun(), M.GlowCard() end },
+		["BALLER MODE"] = { FX.OnBaller, function() return M.BallerRun(), M.BallerCard() end },
+	}
+	local function places(f, out) -- where all of it stands
+		out[#out + 1] = ("%.1f,%.1f"):format(f:GetLeft() or 0, f:GetBottom() or 0)
+		for _, r in ipairs({ f:GetRegions() }) do if r:IsShown() then out[#out + 1] = ("%.1f,%.1f"):format(r:GetLeft() or 0, r:GetBottom() or 0) end end
+		for _, k in ipairs({ f:GetChildren() }) do if k:IsShown() then places(k, out) end end
+		return out
+	end
+	for _, how in ipairs({ "Calm", "Reduce motion" }) do
+		W.db.fx, W.db.reduceMotion = how == "Calm" and "light" or "full", how ~= "Calm" or nil
+		for name, m in pairs(show) do
+			local what = how .. ", " .. name
+			local function begin()
+				w:advance(5)
+				m[1]()
+				w:advance(0.5)
+				local run, card = m[2]()
+				ok(run and run.calm and card:IsShown(), what .. ": it is up, and still")
+				return card
+			end
+			local card = begin()
+			local at = table.concat(places(card, {}), " ")
+			w:advance(2)
+			ok(card:IsShown(), what .. ": 2.5 s later it can still be read")
+			eq(table.concat(places(card, {}), " "), at, what .. ": nothing of it has moved")
+			w:advance(0.6)
+			ok(not card:IsShown() and not m[2](), what .. ": gone after 3 s")
+			begin()
+			c:fire("UNIT_SPELLCAST_START", "party1", "Cast-1", 8690)
+			ok(card:IsShown(), what .. ": somebody else's cast is nothing to it")
+			c:fire("UNIT_SPELLCAST_START", "player", "Cast-2", 8690)
+			ok(not card:IsShown() and not m[2](), what .. ": a cast")
+			begin()
+			c:fire("UNIT_SPELLCAST_CHANNEL_START", "player", "Cast-3", 698)
+			ok(not card:IsShown() and not m[2](), what .. ": a channel")
+			begin()
+			w:enterCombat(c)
+			ok(not card:IsShown() and not m[2](), what .. ": a fight")
+			w:leaveCombat(c)
+		end
+	end
+	W.db.fx, W.db.reduceMotion = "full", nil
+	done(w)
+end)
+
 test("v3 moments: do big moments play in Calm? One value, and today it says no", function()
 	local w, _, W = settled()
 	local M, FX = W.Mod("FX.Moments"), W.FX

@@ -131,7 +131,7 @@ test("baller mode: VIG-style FX.OnBaller celebration, undo stop, combat/world st
 	eq(card:IsShown(), false, "FX.Mode() == off skips celebration")
 	W.db.fx = "full"
 
-	-- 7) ReduceMotion plays 0.6s calm fade holding frame 0 with no fullscreen burst
+	-- 7) ReduceMotion shows a still card for 3 s (0.6 s before 3.0.0: too short to read) holding frame 0 with no fullscreen burst
 	W.db.reduceMotion = true
 	W.Fire("SETTINGS", "reduceMotion")
 	FX.OnBaller()
@@ -145,8 +145,10 @@ test("baller mode: VIG-style FX.OnBaller celebration, undo stop, combat/world st
 	local ru0b, ru1b, rv0b, rv1b = card.shades:GetTexCoord()
 	ok(math.abs(ru0b) < 0.001 and math.abs(ru1b - 0.125) < 0.001 and math.abs(rv0b) < 0.001 and math.abs(rv1b - 0.25) < 0.001,
 		"ReduceMotion still holds frame 0 at 0.40s")
-	w:advance(0.30) -- 0.70s > 0.60s calm duration
-	eq(card:IsShown(), false, "ReduceMotion calm fade finishes by 0.6s")
+	w:advance(2.30) -- 2.70s
+	ok(card:IsShown() and card:GetAlpha() > 0.99, "ReduceMotion: still there to be read at 2.70s")
+	w:advance(0.40) -- 3.10s > 3.0s calm duration
+	eq(card:IsShown(), false, "ReduceMotion calm card is gone by 3.0s")
 	eq(card:GetScript("OnUpdate"), nil, "ReduceMotion clears OnUpdate when finished")
 	W.db.reduceMotion = false
 	W.Fire("SETTINGS", "reduceMotion")

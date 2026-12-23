@@ -566,14 +566,16 @@ test("glow up: the moment waits behind the paid flash, never plays in combat, ca
 	w:advance(1)
 	ok(M.GlowRun(), "after the fight")
 	w:advance(2.1)
-	-- Reduce motion: one 0.6 s fade
+	-- Reduce motion: a still card for 3 s (0.6 s before 3.0.0: too short to read)
 	W.db.reduceMotion = true
 	FX.OnGlow({ side = "rider", tier = 1, up = true }, "Bob")
 	local run = M.GlowRun()
 	ok(run and run.calm, "calm")
-	eq(M.GlowCard().calm:GetDuration(), 0.6, "0.6 s")
-	w:advance(0.65)
-	ok(not M.GlowCard():IsShown(), "gone after 0.6 s")
+	eq(M.GlowCard().calm:GetDuration(), 3, "3 s")
+	w:advance(2.6)
+	ok(M.GlowCard():IsShown(), "still there to be read")
+	w:advance(0.45)
+	ok(not M.GlowCard():IsShown(), "gone after 3 s")
 	-- sound off: no sound
 	W.db.sound = false
 	n = #obs.sounds

@@ -11,7 +11,7 @@
 -- Later: (none)
 -- Events: listens Listen RIDE, Listen DRIVE_RITUAL, Listen DRIVE_GLOW, Listen RATING, Listen PAID, Listen DRIVE_PAID, Listen SETTINGS, On
 --   PLAYER_LEAVING_WORLD, On PLAYER_ENTERING_WORLD, On PLAYER_REGEN_DISABLED, On GROUP_ROSTER_UPDATE, On
---   PLAYER_REGEN_ENABLED, login; fires (none); wraps
+--   PLAYER_REGEN_ENABLED, On UNIT_SPELLCAST_START, On UNIT_SPELLCAST_CHANNEL_START, login; fires (none); wraps
 --   W.SendStage at load (hookSendStage, allow-listed)
 -- Standalone: no
 -- Test: tests/fx/moments_test.lua
@@ -876,7 +876,7 @@ function Mod.VigCard() return vigCard end
 -- and "+5g". Never in combat, never scales text or any ancestor of text.
 ---------------------------------------------------------------------------
 
-local baller = { COLS = 8, ROWS = 4, FRAMES = 32, DU = 1 / 8, DV = 1 / 4, SPIN = 1.2, DUR = 2.2, CALM_DUR = 0.6 }
+local baller = { COLS = 8, ROWS = 4, FRAMES = 32, DU = 1 / 8, DV = 1 / 4, SPIN = 1.2, DUR = 2.2, CALM_DUR = 3.0 } -- (CALM_DUR: a still card has to be read, 0.6 before 3.0.0)
 
 local function ballerSetFrame(card, idx)
 	if not (card and card.shades) then return end
@@ -928,7 +928,7 @@ local function stepBaller(self)
 		ballerSetFrame(self, 0)
 		local a = 1
 		if t < 0.15 then a = clamp01(t / 0.15)
-		elseif t > 0.40 then a = clamp01((baller.CALM_DUR - t) / 0.20) end
+		elseif t > baller.CALM_DUR - 0.20 then a = clamp01((baller.CALM_DUR - t) / 0.20) end
 		setAlpha(self, a)
 		return
 	end
@@ -1094,13 +1094,13 @@ end
 -- words), over them the new tier's badge in a golden portal, on a dark disc so that its gold can be read; gone by 2.0 s; the tier's sound (LIT and GLOWING bronze, BLAZING silver, SUPERNOVA
 -- gold; W.db.sound, never in combat or an instance: W.QuietWhy). The driver also gets a gold toast (title and the
 -- progress line), sent at once when the tier rises, outside the moment (GM.driverToast: never lost when the moment gives up). A rider's ride that keeps the tier: its line as a small toast only. No Scale on any frame with text;
--- Reduce motion or effects Light/Off: one 0.6 s fade. Never in combat; it waits its turn behind the paid flash, the
+-- Reduce motion or effects Light/Off: it stands still for GM.CALM s, faded in and out, and goes at once when a fight or a cast begins. Never in combat; it waits its turn behind the paid flash, the
 -- thanks and the BALLER card, and never opens over another Wuber card (UI.MayOpen); it gives up after GM.WAIT s.
 -- The driver's side listens to DRIVE_GLOW here (why "tip"/"baller" with tier > wasTier); the rider's comes from Net.Rides.
 ---------------------------------------------------------------------------
 
 local GM = { card = nil, run = nil, pending = nil, waiting = false, WAIT = 30, RETRY = 0.5, PAID_HOLD = 1.6, SLIDE = 12,
-	DUR = 2.0, CALM = 0.6, PORTAL = 136, DISC = 76, BADGE = 56, SOUND = { "glow_up_bronze", "glow_up_bronze", "glow_up_silver", "glow_up_gold" } }
+	DUR = 2.0, CALM = 3.0, PORTAL = 136, DISC = 76, BADGE = 56, SOUND = { "glow_up_bronze", "glow_up_bronze", "glow_up_silver", "glow_up_gold" } }
 
 local function glowName(tier)
 	local n = W.GLOW and W.GLOW.NAMES[tier]
@@ -1158,7 +1158,7 @@ function GM.build()
 	g:SetToFinalAlpha(true)
 	g:SetScript("OnFinished", GM.stop)
 	card.show = g
-	-- the calm one: one GM.CALM s fade
+	-- the calm one: it fades in, stands GM.CALM s in all, and fades out
 	g = card:CreateAnimationGroup()
 	a = g:CreateAnimation("Alpha")
 	a:SetFromAlpha(0) a:SetToAlpha(1) a:SetDuration(0.15) a:SetOrder(1)
@@ -1317,6 +1317,16 @@ W.On("PLAYER_REGEN_DISABLED", function()
 	beamStop()
 	GM.stop() -- (2.9.0) the GLOW UP moment: never in combat (a waiting one tries again after it)
 end)
+
+-- (3.0.0) in Calm and with Reduce motion GLOW UP and BALLER MODE stand for 3 s, long enough to read: a cast of this player's takes them away
+-- at once, as a fight does above
+local function castBegins(unit)
+	if W.Plain(unit) ~= "player" then return end
+	if baller.run and baller.run.calm then stopBallerCard() end
+	if GM.run and GM.run.calm then GM.stop() end
+end
+W.On("UNIT_SPELLCAST_START", castBegins)
+W.On("UNIT_SPELLCAST_CHANNEL_START", castBegins)
 
 -- The driver's "paid" stage goes out through W.SendStage (Driver.lua and WuberAPI.Status
 -- both call it): a small burst on the driver's screen once per ride.
