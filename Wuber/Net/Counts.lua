@@ -40,6 +40,9 @@ Mod.BACK = 300 -- s the server's time may step back (another server of the same 
 Mod.NOT_SHOWN = {
 	["1a95edb5a13892b62fc20a94278cd4fb"] = true,
 	["4d5fb952650c88a49520e613cebd5b7c"] = true,
+	["a1a87a154bfc8977347a1116312753ab"] = true,
+	["ce175d9b5cf69576309e39028a060911"] = true,
+	["3f4f41e3c279c02071a167c6ca230152"] = true,
 }
 
 local function good(v) return type(v) == "number" and v >= 0 and v < 1e10 end -- (false for nan and inf)
