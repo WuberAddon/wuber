@@ -416,6 +416,7 @@ function W.RequestRide(driverKey)
 		if okV and vid then r.voucher, r.voucherCover, r.raincheck = vid, localInt(cover) or 0, { id = vid, cover = localInt(cover) or 0 } end
 	end
 	W.ride = r
+	if Mod.noteOther then Mod.noteOther(r) end -- (somebody's group invite was open already)
 	W.SendTo(r.addr, "R", requestArgs(r))
 	if W.VigShow then W.Safe("vig", W.VigShow, d) end
 	fireRide(r)
@@ -770,6 +771,7 @@ local function heardAccept(addr, key, f)
 	if booking.active and r.id == booking.rideId then bookingAccept() end
 	if not advance(r, "accepted") then fireRide(r) end
 	if rideGroup(r) then advance(r, "ingroup") end
+	Mod.takeBox(r)
 end
 
 -- N: rideId, reason
@@ -921,6 +923,7 @@ local function heardStage(key, f)
 	end
 	if not advance(r, state) then fireRide(r) end
 	if stage == "summoning" or stage == "portal" then watchOffer(r, stage) end
+	Mod.takeBox(r) -- (the crew it names may have invited us a moment ago)
 end
 
 -- P: rideId, position, eta (only from our ride's driver). Sets r.position (1 = next), r.heardAt,
@@ -1062,11 +1065,93 @@ end
 
 -- Invited: any invite while we wait for one (a teammate of the driver may send it). Only
 -- the driver's own invite is accepted for us automatically (a stranger could time an invite
--- to the same moment); anyone else's leaves the "Accept invite" button to the rider.
+-- to the same moment); a teammate's leaves the "Accept invite" button to the rider.
+-- (2.9.6) It is the ride's only from the driver or from somebody the driver named (rideTeam). Any other invite is the
+-- rider's own business: it moves nothing, Wuber's button never answers it, and Wuber never declines it by itself. But the game
+-- turns the driver's invite away while another one is open, so the rider is told whose it is, and once it is gone the driver
+-- hears the request again (a 2.9.6 driver then invites again at once).
+local BOX = { KEPT = 120, NAMED = 3, NO = 2, AGAIN = 4, TIMES = 8 }
+local box -- the game's invite box: { key, name, at, taken }
+
+Mod.rideTeam = rideTeam
+local function ofRide(r, key) return key ~= nil and (key == r.driverKey or rideTeam(r, key)) end
+
+local function openBox()
+	if not box then return nil end
+	local age = now() - box.at
+	if age > BOX.KEPT or W.InGroup() then
+		box = nil
+	elseif age > 1 and type(StaticPopup_FindVisible) == "function" then
+		local okF, shown = pcall(StaticPopup_FindVisible, "PARTY_INVITE")
+		if okF and not shown then box = nil end
+	end
+	return box
+end
+
+-- Whose invite box is open: "ride" (the driver's or a named teammate's) or "other", and the name; nil when none is open or
+-- the game did not say whose it is.
+function W.InviteBox(r)
+	local b = openBox()
+	r = r or W.ride
+	if not (b and b.key and type(r) == "table") then return nil end
+	return ofRide(r, b.key) and "ride" or "other", b.name
+end
+
+local function waits(r) return r ~= nil and r == W.ride and W.RideActive() and (RANK[r.state] or 0) < RANK.ingroup and not W.InGroup() end
+
+-- The open box is the ride's: the ride is "invited". Returns whether it is.
+function Mod.takeBox(r)
+	local b = openBox()
+	if not (b and waits(r) and ofRide(r, b.key)) then return false end
+	local fromDriver = b.key == r.driverKey
+	if b.taken == r or not fromDriver and not r.noAddon and (RANK[r.state] or 0) < RANK.accepted then return true end
+	b.taken, r.inviter, r.otherInvite = r, b.key, nil
+	-- accepted first, so the "invited" toast already knows Wuber joined the rider (no "Accept the invite.")
+	local accepted = fromDriver and autoAcceptInvite(r)
+	if accepted then box = nil else r.autoAccepted = false end
+	if not advance(r, "invited") or accepted then fireRide(r) end
+	return true
+end
+
+-- Somebody else's box while the ride waits: r.otherInvite, for the screens. Returns whether that is new. (Not for a request
+-- by chat only: that driver's Wuber never tells us who else invites for them.)
+function Mod.noteOther(r)
+	local whose, name = W.InviteBox(r)
+	if whose ~= "other" or r.noAddon or r.otherInvite == name then return false end
+	r.otherInvite = name
+	if not r.inviter then r.autoAccepted = false end
+	return true
+end
+
+-- Somebody else's box is gone (answered, taken back or run out): the driver's invite can come now.
+local function boxGone(no)
+	local b, r = box, W.ride
+	box = nil
+	if not b or not waits(r) or not b.key or ofRide(r, b.key) then return end
+	if no then r.saidNo, r.saidNoAt = b.key, now() end
+	if (RANK[r.state] or 0) < RANK.accepted or r.noAddon then return end
+	W.After(0.2 + math.random() * 0.6, function()
+		if not waits(r) or openBox() or (r.askedTimes or 0) >= BOX.TIMES or now() - (r.askedAt or -100) < BOX.AGAIN then return end
+		r.askedTimes, r.askedAt = (r.askedTimes or 0) + 1, now()
+		W.SendTo(r.addr, "R", requestArgs(r))
+		fireRide(r)
+	end)
+end
+W.On("PARTY_INVITE_CANCEL", function()
+	local r = W.ride
+	if r and r.saidNoAt == now() then r.saidNo = nil end -- (the game hid the box first: nobody said no)
+	boxGone(false)
+end)
+if type(hooksecurefunc) == "function" and type(rawget(_G, "DeclineGroup")) == "function" then
+	-- (the box's own Decline, and its time running out: 60 s)
+	pcall(hooksecurefunc, "DeclineGroup", function() W.Safe("invite declined", boxGone, box ~= nil and now() - box.at < 55) end)
+end
+
 W.On("PARTY_INVITE_REQUEST", function(inviter)
 	inviteSeq = inviteSeq + 1
 	local seq = inviteSeq
 	local key = W.Key(W.CleanName(inviter))
+	box = { key = key, name = W.CleanName(inviter), at = now() }
 	local movedAt = key and booking.movedOn and booking.movedOn[key]
 	if movedAt and now() - movedAt <= 120 and (not W.ride or W.ride.driverKey ~= key) then
 		local declineFn = rawget(_G, "DeclineGroup")
@@ -1086,25 +1171,20 @@ W.On("PARTY_INVITE_REQUEST", function(inviter)
 	if not W.RideActive() then
 		r = key and r and r.state ~= "declined" and reviveRide(key, r.id) or nil
 	end
-	if not r or (RANK[r.state] or 0) >= RANK.ingroup then return end
-	local fromDriver = key ~= nil and key == r.driverKey
-	-- already invited (the driver's S "invited" came before the game's box, or a re-invite):
-	-- the driver's own invite still counts; anyone else's only if no inviter is known yet
-	if (RANK[r.state] or 0) >= RANK.invited and not fromDriver and r.inviter then return end
-	-- (a request by chat only has no A: any invite then may be the driver's team)
-	if not fromDriver and (RANK[r.state] or 0) < RANK.accepted and not r.noAddon then return end
-	-- (2.6.5 review item 10) a rider waiting in line (told a place: r.position) takes someone else's invite as the ride's
-	-- only when the driver named them, or said the invite is out (S invited, which a driver sends a rider it takes from
-	-- its queue): a friend's invite is the game's business, and leaves the ride alone. A rider accepted straight away (no
-	-- place) still takes a teammate's invite as before (the "Accept invite" button)
-	if not fromDriver and not r.noAddon and r.position and r.stage ~= "invited" and not rideTeam(r, key) then return end
-	r.inviter = key
-	local trusted = fromDriver
-	-- accepted first, so the "invited" toast already knows Wuber joined the rider (no "Accept the invite.")
-	local accepted = trusted and autoAcceptInvite(r)
-	if not accepted then r.autoAccepted = false end
-	advance(r, "invited")
-	if accepted then fireRide(r) end
+	if not r or (RANK[r.state] or 0) >= RANK.ingroup or Mod.takeBox(r) or not key then return end
+	-- the player has just declined this player: the next one, faster than a person can click, is that no once more
+	if r.saidNo == key and now() - (r.saidNoAt or -100) <= BOX.NO and not W.IsBlocked("decline") then
+		local declineFn = rawget(_G, "DeclineGroup")
+		if type(declineFn) == "function" and W.Try("decline", declineFn) then
+			hideInvitePopup()
+			W.After(0.2, function() if inviteSeq == seq then hideInvitePopup() end end)
+			return
+		end
+	end
+	-- a crew's own invite can come a moment before the driver's S names who sent it
+	W.After(BOX.NAMED, function()
+		if inviteSeq == seq and waits(r) and Mod.noteOther(r) then fireRide(r) end
+	end)
 end)
 
 W.On("GROUP_ROSTER_UPDATE", function()
@@ -1120,8 +1200,8 @@ W.On("GROUP_ROSTER_UPDATE", function()
 	local rank = RANK[r.state] or 0
 	if rank >= RANK.accepted and rank < RANK.ingroup and rideGroup(r) then
 		advance(r, "ingroup")
-	elseif r.state == "requesting" and r.restored and not r.wasGrouped and rideGroup(r) then
-		advance(r, "ingroup")
+	elseif r.state == "requesting" and (r.restored or r.noAddon) and not r.wasGrouped and rideGroup(r) then
+		advance(r, "ingroup") -- (a request by chat only: no A, and the invite may have been a teammate's)
 	end
 	-- the way back: "in the group" with no group (the summon ran out in the group and the rider left later) is waiting for the invite again
 	if r.state == "ingroup" and not W.InGroup() then
@@ -1143,19 +1223,27 @@ local function askSummoner()
 end
 Mod.askSummoner = askSummoner
 
+-- (2.9.6) Whether a summon by k can be the ride's: from the driver, somebody they named, or whoever casts in their group.
+-- In another group than the ride's it is not: it does not move the ride, and who cast it may not take the fare.
+local function forRide(r, k) return ofRide(r, k) or rideGroup(r) or not W.InGroup() end
+
 -- The summon is up: from any of the driver's Warlocks.
-W.On("CONFIRM_SUMMON", function()
-	local r = W.ride
-	if not W.RideActive() then
-		r = r and rideGroup(r) and reviveRide(r.driverKey, r.id, "accepted") or nil
-	end
-	if not r or (RANK[r.state] or 0) < RANK.accepted then return end
-	r.summonUp = true
-	r.finishing, r.summonFailed = nil, nil
+local summonSeq = 0
+local function summonShown(r, seq, looks)
 	-- who really cast it (a Warlock of the driver's): may take the fare (review 2.2 #1)
 	-- (the game may not have filled the name yet: askSummoner looks again each second for about 5 s)
 	local k = askSummoner()
-	if k then
+	if (RANK[r.state] or 0) < RANK.ingroup and not forRide(r, k) then
+		if not k and looks < 5 then
+			W.After(1, function()
+				if W.ride == r and summonSeq == seq and W.RideActive() then summonShown(r, seq, looks + 1) end
+			end)
+		end
+		return
+	end
+	r.summonUp = true
+	r.finishing, r.summonFailed = nil, nil
+	if k and forRide(r, k) then
 		r.summonedBy = k
 		r.summonNoName = nil
 	else
@@ -1168,6 +1256,7 @@ W.On("CONFIRM_SUMMON", function()
 				if W.ride ~= r or not r.summonUp or r.summonedBy or ENDED[r.state] then return end
 				local late = askSummoner()
 				if late then
+					if not forRide(r, late) then return end
 					r.summonedBy = late
 					r.summonNoName = nil
 					fireRide(r) -- (the same state an immediate name gives; screens look again)
@@ -1178,11 +1267,21 @@ W.On("CONFIRM_SUMMON", function()
 		end
 		again(1)
 	end
+end
+W.On("CONFIRM_SUMMON", function()
+	summonSeq = summonSeq + 1
+	local r = W.ride
+	if not W.RideActive() then
+		r = r and rideGroup(r) and reviveRide(r.driverKey, r.id, "accepted") or nil
+	end
+	if not r or (RANK[r.state] or 0) < RANK.accepted then return end
+	summonShown(r, summonSeq, 0)
 end)
 
 -- The summon ran out or was cancelled: back to waiting in the group. Every group exit fires it
 -- too: out of the group there is nothing to wait in, so back to waiting for the invite.
 W.On("CANCEL_SUMMON", function()
+	summonSeq = summonSeq + 1
 	local r = W.ride
 	if not W.RideActive() or r.state ~= "portal" then return end
 	r.summonUp, r.summonNoName = false, nil
@@ -1811,6 +1910,7 @@ local function restoreRide()
 	if (RANK[r.state] or 0) >= RANK.accepted then r.acceptedAt = now() end -- (acceptedAt is not saved: the driver's live G is believed again after a reload)
 	for _, f in ipairs({ "paidAt", "endedAt" }) do if num(r[f]) then noteTime(r, f, num(r[f])) end end -- (2.3.0)
 	W.ride = r
+	if r.inviter and r.inviter ~= r.driverKey and not Mod.rideTeam(r, r.inviter) then r.inviter = nil end -- (2.9.6: saved by an older Wuber)
 	if r.guildRide and landed(r) then guildWait(r) end -- (2.8.2) the guild ride's wait on the pay card starts again
 	if r.baller and not r.ballerPaid and num(r.ballerTipUntil) then armTipWindow(r, num(r.ballerTipUntil)) end -- (2.8.2) and the BALLER tip's
 	if r.moneyBefore and r.tradeComplete and not r.paid then

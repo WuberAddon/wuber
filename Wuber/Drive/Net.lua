@@ -889,6 +889,12 @@ local function onRequest(ride)
 	checkBeacon()
 end
 
+-- (2.9.6) The same request once more, from a rider we have accepted: another player's invite was open at theirs, and is gone.
+local function onAgain(ride)
+	local key = type(ride) == "table" and W.Key(str(ride.buyer))
+	if key then call("InviteAgain", key) end
+end
+
 local function onCancel(rideId, buyer)
 	rideId, buyer = str(rideId), str(buyer)
 	if not rideId or not buyer then return end
@@ -940,6 +946,7 @@ local ENGINE = {
 	builtin = true,
 	beacon = guarded("drive beacon", providerBeacon),
 	onRequest = guarded("drive request", onRequest),
+	onAgain = guarded("drive request again", onAgain),
 	onCancel = guarded("drive cancel", onCancel),
 	onRating = guarded("drive rating", onRating),
 }

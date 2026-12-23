@@ -221,6 +221,7 @@ drawn	Also called
 drawn	Always
 drawn	Animations
 drawn	Another ten
+drawn	Answer the open group invite first. Then %s can invite you.
 drawn	Answered riders are asked your own price. To take less, set %s.
 drawn	Anything you want to remember (200 letters)
 drawn	Anywhere in %s

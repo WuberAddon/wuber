@@ -204,7 +204,10 @@ local function heardRequest(addr, name, key, f, byChat)
 	-- the same request again (the rider resends after 8 s): answer A again if accepted
 	for _, r in ipairs(W.incoming) do
 		if r.buyerKey == key and r.id == id then
-			if r.state == "accepted" then W.SendTo(r.buyer, "A", acceptArgs(r.id, r.price, r.eta or 5, r)) end
+			if r.state == "accepted" then
+				W.SendTo(r.buyer, "A", acceptArgs(r.id, r.price, r.eta or 5, r))
+				providerCall("onAgain", copy(r)) -- (2.9.6: an invite that was turned away goes out again)
+			end
 			return
 		end
 	end
