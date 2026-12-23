@@ -30,6 +30,7 @@ local function askGone(w)
 		for _, m in ipairs(w.addonLog or {}) do if tostring(m.text):find("^E~") then return end end
 		w:advance(0.25)
 	end
+	error("the window has not sent its \"any Mages?\" within 12 seconds of its opening", 0)
 end
 
 for _, row in ipairs(PROBES) do
