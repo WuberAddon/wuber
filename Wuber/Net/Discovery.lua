@@ -77,7 +77,7 @@ NETK.K_SEEN_FRESH = 10     -- a known driver not answering us, whom a whispered 
 
 fb.unconfirmed = {} -- key -> { key, name, at, from, tries }
 fb.rejected = fb.rejected or {}    -- key -> when an unconfirmed or unreachable name was dropped (not taken again for 30 min)
-fb.direct = {}      -- key -> { name, at }: drivers whose own D we heard (for K)
+fb.direct = {}      -- key -> { name, at, ruleset, said (it is their own word) }: drivers whose own D we heard (for K)
 fb.kSentTo = {}     -- key -> when we last sent them a K
 fb.kSent = {}       -- times of our Ks, for the cap
 fb.advertHeard = {} -- key -> { name, at, channel, confirmed }: senders of "[Wuber]" lines in public chat
@@ -157,7 +157,7 @@ function W.CommunitySeeds()
 	return out
 end
 
--- The saved contacts: W.db.peers[key] = { name, addr, at = time(), ruleset (new entries), heardOn (my type not known; W.SeenHere) }.
+-- The saved contacts: W.db.peers[key] = { name, addr, at = time(), ruleset (new entries), heardOn (the server; W.SeenHere) }.
 local function peerList()
 	local d0 = db()
 	if type(d0.peers) ~= "table" then d0.peers = {} end
@@ -194,7 +194,7 @@ local function rememberPeer(key, name, addr)
 	elseif p.ruleset then
 		p.ruleset = W.Ruleset() or p.ruleset -- heard here now; an old untagged entry stays untagged
 	end
-	p.heardOn = not W.RulesetKnown() and (isNew or p.heardOn or p.ruleset) and W.ServerId() or nil -- (W.SeenHere)
+	p.heardOn = (isNew or p.heardOn or p.ruleset) and W.ServerId() or nil -- (W.SeenHere: the tag is my type, not their word)
 	p.name, p.addr, p.at = name, addr, stamp
 	list[key] = p
 	prunePeers(stamp)
@@ -1357,6 +1357,7 @@ local function pruneFallback(t)
 	older(fb.kSentTo, NETK.GOSSIP_PEER_GAP)
 	pruneHeld(t)
 	older(fb.rejected, NETK.GOSSIP_FRESH)
+	for k in pairs(fb.saidOther or {}) do if not fb.rejected[k] then fb.saidOther[k] = nil end end -- (Net.Beacons otherType)
 	if fb.reachPingAt then older(fb.reachPingAt, NETK.REACH_PING_GAP or 1800) end
 	older(fb.direct, NETK.GOSSIP_FRESH)
 	older(fb.routeHeard, NETK.ADVERT_FRESH)

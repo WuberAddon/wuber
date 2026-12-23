@@ -422,6 +422,7 @@ function W.SetRuleset(rs)
 	if type(rs) ~= "string" or RULESETS[rs] ~= true then return false end
 	local db = W.db or (W.InitDB and W.InitDB())
 	if type(db) ~= "table" then return false end
+	local was = W.RulesetKnown() -- (2.9.6: what a wrong pick did is put right by those who listen)
 	local me = W.myKey
 	if type(db.chars) == "table" and type(me) == "string" and me ~= "?" and me ~= "" then
 		local c = db.chars[me]
@@ -440,7 +441,7 @@ function W.SetRuleset(rs)
 	end
 	pCache = nil
 	if W.Fire then
-		W.Fire("SETTINGS", "ruleset")
+		W.Fire("SETTINGS", "ruleset", was)
 		W.Fire("DRIVERS")
 	end
 	if type(W.Ping) == "function" then

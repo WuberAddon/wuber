@@ -767,8 +767,8 @@ end
 -- WuberDB is account-wide and whispers don't cross rulesets, so an entry tagged with another ruleset never counts
 -- (nor any tagged one while ours is unknown). An entry saved while the ruleset was unknown says which server heard it
 -- (.heardOn, 2.7.1): it counts on that server, and elsewhere only once that server is known to be of our ruleset.
--- Untagged old entries without it count everywhere. (2.9.6) One saved while my type was only a guess has both, its tag and
--- the server: it counts on that server too, as the guess may be the one that is wrong.
+-- Untagged old entries without it count everywhere. (2.9.6) One whose tag is not the driver's own word, or that was saved while my
+-- type was only a guess, has both, its tag and the server: it counts on that server too, as the tag may be the one that is wrong.
 function W.SeenHere(s)
 	local on = s.heardOn
 	if s.ruleset then return s.ruleset == W.Ruleset() or (on ~= nil and on == W.ServerId()) end
@@ -837,8 +837,8 @@ local function pruneSeen()
 	end
 end
 
--- A driver was heard (a beacon that passed the faction and fare filters).
-local function rememberSeen(key, name, addr, ruleset, unlisted, place)
+-- A driver was heard (a beacon that passed the faction and fare filters). said: the ruleset is their own word, not mine.
+local function rememberSeen(key, name, addr, ruleset, unlisted, place, said)
 	local list = seenList()
 	local s = list[key]
 	local isNew = type(s) ~= "table"
@@ -847,7 +847,7 @@ local function rememberSeen(key, name, addr, ruleset, unlisted, place)
 	s.name, s.addr, s.at = name, addr, stamp
 	-- for tools/build-seeds.js: the driver's ruleset, and whether he opted out of the starter list
 	s.ruleset = ruleset or s.ruleset
-	s.heardOn = (not s.ruleset or not W.RulesetKnown()) and W.ServerId() or nil
+	s.heardOn = (not said or not W.RulesetKnown()) and W.ServerId() or nil
 	s.unlisted = unlisted and true or nil
 	-- driver list: the known place he was last heard at (a place name only; none when he stood somewhere unknown)
 	s.place = (type(place) == "string" and place ~= "") and place or nil

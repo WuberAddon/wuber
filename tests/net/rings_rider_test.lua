@@ -409,7 +409,9 @@ READERS["UI/Driver/Demand.lua"] = 2
 READERS["Net/Vig.lua"] = 3
 -- (Net/Beacons.lua, SETTINGS "ruleset": the player picked the realm type, and the rows whose driver said another one with their own
 -- word go; a told row has no such word and stays until its driver is heard: nothing is saved, sent or counted from it)
-READERS["Net/Beacons.lua"] = READERS["Net/Beacons.lua"] + 3
+-- (the same place, a wrong pick put right: a row with no word of its own gets the new type, a told row too, whose type is always
+-- mine: nothing is sent, counted, picked or booked by it)
+READERS["Net/Beacons.lua"] = READERS["Net/Beacons.lua"] + 4
 READERS["Net/Heard.lua"] = READERS["Net/Heard.lua"] - 1
 for _, rel in ipairs({ "Drive/AutoLines.lua", "Drive/Leads.lua", "Drive/Queue.lua", "Net/BusyZones.lua" }) do READERS[rel] = nil end
 

@@ -204,17 +204,40 @@ local function unlist(key)
 end
 
 -- A driver whose own word names another realm type than mine (known, never a guess): no driver for us.
+fb.saidOther = {} -- key -> { at, type }: left out for the type they said (fb.rejected[key] is that at)
 local function otherType(key, theirs)
 	fb.rejected[key] = now()
+	fb.saidOther[key] = { at = fb.rejected[key], type = theirs }
 	W.hiddenDrivers[key] = nil
 	local saved = W.db and W.db.seenDrivers and W.db.seenDrivers[key]
 	if saved then saved.ruleset, saved.heardOn = theirs, nil end -- (heard before: W.SeenHere now leaves it out)
 	unlist(key)
 end
 -- (2.9.6) The player picked the realm type: the drivers listed until now who said another one go at once, not at their next word.
-W.Listen("SETTINGS", function(what)
+-- was: the type known before. When that was a wrong pick, what it did is undone: those it left out are heard again now, not
+-- after 30 minutes, and whoever was saved under it with no word of their own gets the new type.
+W.Listen("SETTINGS", function(what, was)
 	local ours = what == "ruleset" and W.RulesetKnown()
 	if not ours then return end
+	for key, o in pairs(fb.saidOther) do
+		if o.type == ours then
+			if fb.rejected[key] == o.at then fb.rejected[key] = nil end
+			fb.saidOther[key] = nil
+		end
+	end
+	if was and was ~= ours then
+		local id = W.ServerId()
+		for _, name in ipairs({ "seenDrivers", "peers" }) do
+			for _, s in pairs(id and type(W.db[name]) == "table" and W.db[name] or {}) do
+				if type(s) == "table" and s.ruleset == was and s.heardOn == id then s.ruleset = ours end
+			end
+		end
+		for _, rows in ipairs({ W.drivers, W.hiddenDrivers, fb.direct }) do
+			for _, d in pairs(rows) do
+				if d.ruleset == was and not (d.saidType or d.said) then d.ruleset = ours end
+			end
+		end
+	end
 	local go = {}
 	for _, rows in ipairs({ W.drivers, W.hiddenDrivers }) do
 		for key, d in pairs(rows) do
@@ -381,8 +404,8 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	d.saidType = theirs -- (their own word alone)
 	d.ruleset = theirs or W.RulesetKnown() -- (2.8.2: a guess is never saved beside a driver: the Helper sends these on)
 	if d.ver then
-		fb.direct[key] = { name = name, at = d.heard, ruleset = d.ruleset }
-		rememberSeen(key, name, addr, d.ruleset, d.unlisted, d.destOk and d.dest or nil)
+		fb.direct[key] = { name = name, at = d.heard, ruleset = d.ruleset, said = theirs ~= nil or nil }
+		rememberSeen(key, name, addr, d.ruleset, d.unlisted, d.destOk and d.dest or nil, theirs ~= nil)
 		if d.state == "open" and W.HourLog then W.HourLog.HeardDriver(key) end
 		if Mod.noteDirectory then Mod.noteDirectory(key, name, d) end
 	end
