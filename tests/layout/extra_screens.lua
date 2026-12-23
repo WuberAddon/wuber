@@ -735,7 +735,7 @@ function X.install(L, W)
 			end }
 		added[#added + 1] = "home_busy_long"
 	end
-	-- (round 47, REV-r47-1) Home searched for the longest place: "Drivers to Feathermoon Stronghold" beside "N open · M online"
+	-- (round 47, REV-r47-1) Home searched for the longest place (2.9.7: a new one): "Drivers to Excavation Site: Wetlands" beside "N open · M online"
 	do
 		local hb
 		for _, s in ipairs(L.PHOTO_SCREENS) do if s.id == "home" then hb = s end end
@@ -747,11 +747,11 @@ function X.install(L, W)
 					if r ~= true then return r end
 					local n = 0
 					local d = type(w.drivers) == "table" and w.drivers["bob stone"]
-					if d then n = 1 shotStub(d, "dest", "Feathermoon Stronghold") end
+					if d then n = 1 shotStub(d, "dest", "Excavation Site: Wetlands") end
 					if n == 0 then return "the tour has no drivers" end
 					shotStub(w, "PlaceForMe", function() return true end) -- (an Alliance town on a Horde tour: name it anyway)
 					w.UI.Show("home")
-					if w.UI.SetSearch then w.UI.SetSearch("Feathermoon Stronghold") end
+					if w.UI.SetSearch then w.UI.SetSearch("Excavation Site: Wetlands") end
 					if w.UI.RefreshNow then w.UI.RefreshNow() end
 					return true
 				end }

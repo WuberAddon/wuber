@@ -333,7 +333,7 @@ local function landed()
 		return
 	end
 	local s = b.seller
-	if not s or not W.SamePlace((W.DestHere()), s.place) then return end
+	if not s or not W.HereIs(s.place) then return end
 	box, asked[s.key] = nil, nil
 	if thanked()[s.key] then return end
 	card = { key = s.key, name = s.name, place = s.place, zone = W.ZoneHere(), at = now() }
