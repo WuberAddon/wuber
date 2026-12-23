@@ -1718,9 +1718,10 @@ local function createWindowShell()
 	return win
 end
 
-buildWindow = function()
+buildWindow = function() -- (nil: the files its pages stand on are not loaded, and the player has been told so)
 	local win = createWindowShell()
 	if ui.winBuilt then return win end
+	if UI.NeedsRestart(true) then return nil end
 	ui.winBuilt = true
 	if not T.HasArt() then
 		-- the night-sky background (gradient, rounded, edged) is one texture, plus a shadow
@@ -1988,6 +1989,7 @@ function UI.Toggle(show, from)
 		return
 	end
 	local win = buildWindow()
+	if not win then return end
 	-- (a window on its way out counts as closed: the click brings it back)
 	if show == nil then show = not win:IsShown() or ui.closing == true end
 	if show then
@@ -2046,6 +2048,7 @@ end
 -- or the ride's own screens ("finding", "found", "done", "sorry"), which follow W.ride.
 -- passive: opened by Wuber itself (login tip, Stowaways off), never puts a finished result away.
 function UI.Show(screen, arg, passive)
+	if UI.NeedsRestart(true) then return false end
 	screen = S(screen) or "home"
 	local shut = not UI.IsShown() -- (design 2, N) a window that was shut opens on the settled page: nothing slides
 	-- Settings ("/wuber help", "/wuber settings")
