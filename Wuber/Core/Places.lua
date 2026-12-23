@@ -7,8 +7,8 @@
 --   W.PlaceFromWords, W.PlaceForMe, W.InZone, W.EditDistance, W.TyposAllowed,
 --   W.ValidDest, W.WorldPos, W.PlaceWorld, W.CROSSINGS, W.SUMMON_SECS, W.TravelSaved, W.TimeValue,
 --   W.PLACES_WIRE_MAX, W.PlaceSide, W.PlaceUsable, W.PlaceWire, W.PlaceWireText, W.PlaceMatch, W.PlaceFromWire, W.PlaceFromBeacon, W.TownNear,
---   W.FlightMasterPlace, W.OwnWay
--- Internals: call, exact, ZONE_WORDS, SIDE_OF, F, TOWN_YARDS, nodeWorld, nearTown, nearOlderTown
+--   W.FlightMasterPlace, W.OwnWay, W.DoorAt, W.HereIs
+-- Internals: call, exact, ZONE_WORDS, SIDE_OF, F, N, ZONE_OF, DOORS, TOWN_YARDS, nodeWorld, nearTown, nearOlderTown, doorHere, readHere
 -- Uses: Core.Words (W.Words, the blocked-word lists)
 -- Later: (none)
 -- Events: listens (none); fires (none)
@@ -37,6 +37,8 @@
 --   W.PlaceWire(name)      the text a place travels as (2.7.0: a town an older copy does not know goes as its zone)
 --   W.PlaceFromBeacon(dest, mapID, x, y)  a heard beacon's place: the town back from the zone and the position
 --   W.FlightMasterPlace(id) the place of a flight master (W.TAXI.nodes id), or nil
+--   W.DoorAt(mapID, x, y, more)  the 2.9.7 place whose entrance is within its own few yards of there (more: yards added), or nil
+--   W.HereIs(dest)         whether the player stands at dest as any copy reads it (arrival, "you are already there")
 --   W.OwnWay(dest)         how this character gets there alone, from the flight paths it really has
 --   W.SUMMON_SECS          seconds a summon takes when the driver is ready (30): the one number the Fly or
 --                          summon card and the bird card take off the flight
@@ -104,7 +106,7 @@ W.PLACES = {
 	P("town", "Menethil Harbor", 1437, 0.100, 0.600, "Wetlands", { "menethil", "menethil harbour" }),
 
 	-- dungeons and raids (their entrances)
-	P("dungeon", "Blackrock Mountain", 1428, 0.300, 0.300, "Burning Steppes", { "blackrock", "black rock", "brm", "brd", "lbrs", "ubrs", "mc", "molten core", "bwl", "blackrock depths", "blackrock spire" }),
+	P("dungeon", "Blackrock Mountain", 1428, 0.300, 0.300, "Burning Steppes", { "blackrock", "black rock", "brm", "brd", "lbrs", "ubrs", "mc", "molten core", "bwl", "blackrock depths", "blackrock spire", "blackwing lair" }),
 	P("dungeon", "Zul'Farrak", 1446, 0.390, 0.200, "Tanaris", { "zf", "zul farrak", "zulfarrak entrance" }),
 	P("dungeon", "Dire Maul", 1444, 0.590, 0.450, "Feralas", { "dm", "diremaul", "dmn", "dme", "dmw", "dm north", "dm east", "dm west" }),
 	P("dungeon", "Maraudon", 1443, 0.290, 0.620, "Desolace", { "mara" }),
@@ -121,7 +123,7 @@ W.PLACES = {
 	P("dungeon", "Blackfathom Deeps", 1440, 0.140, 0.140, "Ashenvale", { "bfd", "blackfathom" }),
 	P("dungeon", "Zul'Gurub", 1434, 0.530, 0.170, "Stranglethorn Vale", { "zg", "zul gurub" }),
 	P("dungeon", "Onyxia's Lair", 1445, 0.520, 0.760, "Dustwallow Marsh", { "ony", "onyxia" }),
-	P("dungeon", "Ahn'Qiraj", 1451, 0.290, 0.920, "Silithus", { "aq", "aq20", "aq40", "ahn qiraj" }),
+	P("dungeon", "Ahn'Qiraj", 1451, 0.290, 0.920, "Silithus", { "aq", "aq20", "aq40", "ahn qiraj", "ruins of ahnqiraj", "temple of ahnqiraj", "ahnqiraj temple" }),
 
 	-- whole zones: found by name, never returned by W.PlaceAt
 	P("zone", "The Barrens", 1413, 0.5, 0.5, nil, { "barrens" }),
@@ -232,6 +234,73 @@ for _, p in ipairs(NEW_TOWNS) do
 	W.PLACES[#W.PLACES + 1] = p
 end
 
+-- (2.9.7) The dungeons and zones that were no places before. Like the 2.7.0 towns they never travel by their own name:
+--   r      a dungeon (or Valanaar) is where you are only within so many yards of its entrance: 25 to 60 where an older place
+--          is around or beside it (a city, Marshal's Refuge), more out in a zone, where an older copy knows only the zone
+--   wire   what an older copy reads there (its W.DestHere): the city, zone or town it has always shown
+--   also   another zone a driver at the entrance may name (the entrance lies on a border)
+--   under  the map of the city below the entrance: a driver indoors on that map is in the city, not at the entrance
+-- Entrances: map points two or more sources agree on (Valanaar: one source), on the zone maps' own bounds in the client tables (build 1.60.1).
+local function N(kind, name, mapID, x, y, zone, names, r, wire)
+	local p = P(kind, name, mapID, x, y, zone, names)
+	p.since, p.r, p.wire = "2.9.7", r, wire or zone or name
+	W.PLACES[#W.PLACES + 1] = p
+	return p
+end
+N("dungeon", "City of Dalaran", 1416, 0.088, 0.596, "Alterac Mountains", { "dalaran", "dala", "dalaran city" }, 250).also = "Silverpine Forest"
+N("dungeon", "Alcaz Prison", 1445, 0.754, 0.139, "Dustwallow Marsh", { "alcaz", "alcaz island" }, 150)
+N("dungeon", "Blackmaw Hold", 1447, 0.386, 0.332, "Azshara", { "blackmaw" }, 150)
+N("dungeon", "Excavation Site: Wetlands", 1437, 0.507, 0.611, "Wetlands", { "excavation site" }, 200)
+N("dungeon", "Krol'dok Stronghold", 2548, 0.375, 0.382, "The Riverglades", { "kroldok", "krol dok" }, 150)
+N("dungeon", "Ruins of Lordaeron", 1420, 0.632, 0.675, "Tirisfal Glades", { "lordaeron" }, 40, "Undercity").under = 1458
+N("dungeon", "The Drowned City", 1434, 0.216, 0.277, "Stranglethorn Vale", {}, 150)
+N("dungeon", "The Hall of Thanes", 1455, 0.283, 0.476, "Ironforge", {}, 25)
+N("dungeon", "The Shaper's Terrace", 1449, 0.482, 0.055, "Un'Goro Crater", {}, 60, "Marshal's Refuge")
+N("dungeon", "Ragefire Chasm", 1454, 0.526, 0.490, "Orgrimmar", { "rfc", "ragefire" }, 25)
+N("dungeon", "Stormwind Stockade", 1453, 0.508, 0.670, "Stormwind", { "stocks", "stockade", "stockades", "stormwind stockades" }, 25)
+N("dungeon", "The Deadmines", 1436, 0.419, 0.728, "Westfall", { "vc", "deadmine", "dead mines" }, 200)
+N("town", "Valanaar", 2521, 0.622, 0.726, "Zephras Isle", {}, 250)
+local ZONE_OF = {} -- [uiMapID] = the zone's name (W.PlaceFromBeacon)
+for _, z in ipairs({ { "Alterac Mountains", 1416, "alterac" }, { "Loch Modan", 1432 }, { "Duskwood", 1431 }, { "Westfall", 1436 },
+	{ "Redridge Mountains", 1433, "redridge" }, { "Wetlands", 1437 }, { "Deadwind Pass", 1430, "deadwind" },
+	{ "The Riverglades", 2548 }, { "Shen'dralas", 2652, "shen dralas" }, { "Durotar", 1411 }, { "Mulgore", 1412 },
+	{ "Dun Morogh", 1426 }, { "Elwynn Forest", 1429, "elwynn" }, { "Teldrassil", 1438 }, { "Darkshore", 1439 },
+	{ "Zephras Isle", 2521, "zephras" } }) do
+	N("zone", z[1], z[2], 0.5, 0.5, nil, { z[3] })
+	ZONE_OF[z[2]] = z[1]
+end
+
+-- The entrances by the map a player there is on: DOORS[uiMapID] = { { place, x, y, yards across the map }, ... } (a zone map
+-- is two thirds as high as it is wide). Two entrances are read on a second map too: Dalaran's on Silverpine Forest's, the
+-- Ruins of Lordaeron on the Undercity's.
+local DOORS = {}
+do
+	local WIDE = { [1416] = 2800, [1421] = 4200, [1445] = 5250, [1447] = 5071, [1437] = 4135, [2548] = 4850, [1420] = 4519, [1458] = 959,
+		[1434] = 6381, [1455] = 791, [1449] = 3700, [1454] = 1403, [1453] = 1738, [1436] = 3500, [2521] = 5562 }
+	local function door(p, map, x, y)
+		DOORS[map] = DOORS[map] or {}
+		table.insert(DOORS[map], { p, x, y, WIDE[map] })
+	end
+	for _, p in ipairs(W.PLACES) do
+		if p.r then door(p, p.mapID, p.x, p.y) end
+		if p.name == "City of Dalaran" then door(p, 1421, 0.694, 0.457) end
+		if p.under then door(p, p.under, 0.725, 0.115) end
+	end
+end
+
+function W.DoorAt(mapID, x, y, more)
+	local doors = mapID and DOORS[mapID]
+	if not (doors and num(x) and num(y)) then return nil end
+	local best, bestD
+	for i = 1, #doors do
+		local d = doors[i]
+		local dx, dy = (x - d[2]) * d[4], (y - d[3]) * d[4] * 2 / 3
+		local yards = math.sqrt(dx * dx + dy * dy)
+		if yards <= d[1].r + (more or 0) and (not bestD or yards < bestD) then best, bestD = d[1], yards end
+	end
+	return best
+end
+
 ---------------------------------------------------------------------------
 -- Names
 ---------------------------------------------------------------------------
@@ -327,13 +396,15 @@ function W.SearchPlaces(text, max, side)
 	local out, seen = {}, {}
 	local n = W.NormPlace(text)
 	if n == "" then return out end
+	local whole = exact(text)
+	local theirs = whole and not W.PlaceUsable(whole, side) -- (2.9.7: "Stormwind" typed by a Horde character is not the Stockade)
 	local function add(p)
-		if p and not seen[p] and #out < max and W.PlaceUsable(p, side) then
+		if p and not seen[p] and #out < max and W.PlaceUsable(p, side) and not (theirs and p.r) then
 			seen[p] = true
 			out[#out + 1] = p
 		end
 	end
-	add(exact(text))
+	add(whole)
 	for pass = 1, 2 do
 		for _, p in ipairs(W.PLACES) do
 			local names = { W.NormPlace(p.name) }
@@ -551,7 +622,22 @@ local function addOnce(out, p)
 	out[#out + 1] = p
 end
 
+-- Whether a run of words is, whole, a name of a place that is not for this character (the other faction's own town).
+local function namesOtherSide(run, list)
+	for _, e in ipairs(list) do
+		if e[1] == run and not W.PlaceForMe(e[2]) then return true end
+	end
+	return false
+end
+
+-- A name that came with 2.9.7: a new place's, or a raid's full name under its older place.
+local RAIDS = { ["blackwing lair"] = true, ["ruins of ahnqiraj"] = true, ["temple of ahnqiraj"] = true, ["ahnqiraj temple"] = true }
+local function newName(e) return e[2].since == "2.9.7" or RAIDS[e[1]] == true end
+
 -- The places a run of words names: by a whole name, else by its first letters (three; two in Chinese or Korean).
+-- (2.9.7) First letters an older name begins with stay that place's: "storm" is Stormwind, never a choice between it and the
+-- Stockade. A new name needs four letters ("she", "red" and "wet" are words), and "city" is not Dalaran. The whole name of the
+-- other faction's city is no first letters of anything.
 local function namedBy(run, list, out)
 	local found = false
 	for _, e in ipairs(list) do
@@ -562,18 +648,14 @@ local function namedBy(run, list, out)
 	end
 	if found or run == "the" then return end
 	local wide = run:byte(1) >= 227
-	if chars(run) < (wide and 2 or 3) then return end
+	if chars(run) < (wide and 2 or 3) or namesOtherSide(run, list) then return end
+	local older = run == "city" or not wide and chars(run) < 4
 	for _, e in ipairs(list) do
-		if e[1]:sub(1, #run) == run and W.PlaceForMe(e[2]) then addOnce(out, e[2]) end
+		if not newName(e) and e[1]:sub(1, #run) == run and W.PlaceForMe(e[2]) then older = true break end
 	end
-end
-
--- Whether a run of words is, whole, a name of a place that is not for this character (the other faction's own town).
-local function namesOtherSide(run, list)
 	for _, e in ipairs(list) do
-		if e[1] == run and not W.PlaceForMe(e[2]) then return true end
+		if e[1]:sub(1, #run) == run and W.PlaceForMe(e[2]) and not (older and newName(e)) then addOnce(out, e[2]) end
 	end
-	return false
 end
 
 -- The places a run of words is a small typo away from (the closest ones only). ASCII words only.
@@ -636,14 +718,16 @@ local NEAR = 0.08
 -- otherwise the nearest town or dungeon on that map within 0.08, or nil. Zones are never
 -- returned (a whole zone is not a summon spot). A 2.7.0 town counts by the same distance on its zone's map (p.at), never
 -- one of the other faction. old = true: the places with a map pin only, as before 2.7.6 (what a driver's own spot and a
--- heard beacon are named by: those find a new town by yards, nearTown, on both sides of the wire).
+-- heard beacon are named by: those find a new town by yards, nearTown, on both sides of the wire). A 2.9.7 entrance
+-- (W.DoorAt) only where nothing else is.
 local nearTown
 function W.PlaceAt(mapID, x, y, old)
 	mapID, x, y = num(mapID), num(x), num(y)
 	if not (mapID and x and y) then return nil end
 	local best, bestD
 	for _, p in ipairs(W.PLACES) do
-		if p.mapID == mapID and p.kind ~= "zone" then
+		if p.r then -- (by its own yards, below)
+		elseif p.mapID == mapID and p.kind ~= "zone" then
 			if p.kind == "city" then return p end
 			local dx, dy = p.x - x, p.y - y
 			local d = math.sqrt(dx * dx + dy * dy)
@@ -655,6 +739,8 @@ function W.PlaceAt(mapID, x, y, old)
 		end
 	end
 	if best or old then return best end
+	best = W.DoorAt(mapID, x, y)
+	if best then return best end
 	-- a new town whose zone map is not known (no p.at): its flight master's world position says
 	local cont, wx, wy = W.WorldPos(mapID, x, y)
 	local town = cont and nearTown(cont, wx, wy) or nil
@@ -765,11 +851,25 @@ end
 -- The text a place travels as. A place a 2.6.5 copy knows (the first W.PLACES_WIRE_MAX) and any text no place knows go as
 -- given. A 2.7.0 town goes as its zone (p.wire: exactly what a 2.6.5 driver standing there sends, so an older copy shows
 -- what it showed before); a town whose zone is not known here goes as the zone the player stands in when here is true (a
--- driver's own beacon: what 2.6.5 sends), else "Unknown". name may be a W.PLACES entry.
+-- driver's own beacon: what 2.6.5 sends), else "Unknown". name may be a W.PLACES entry. (2.9.7) From a driver standing at
+-- a new entrance goes exactly what 2.9.6 reads there (readHere), so for older copies nothing changes at all.
+local doorHere, readHere
 function W.PlaceWire(name, here)
 	local p = name
 	if type(p) ~= "table" then p = exact(name) end
 	if type(p) ~= "table" or not p.since then return name end
+	if here and p.since == "2.9.7" then
+		local z -- (a zone by its text in this client's language: 2.9.6 checks it against the map's own name)
+		if p.r and doorHere() == p then
+			local name, at = readHere()
+			if not (at and at.kind == "zone" and at.since) then return name end
+			z = W.ZoneHere()
+		elseif p.kind == "zone" then
+			z = W.ZoneHere()
+			if (W.DestHere()) ~= p.name then z = nil end
+		end
+		if z then return z end
+	end
 	if p.wire then return p.wire end
 	if here then
 		local okz, z = pcall(W.ZoneHere)
@@ -797,7 +897,7 @@ end
 -- sent as its zone: a rider's R names the dest my beacon sent), else the text.
 function W.PlaceFromWire(text, mine)
 	local p = mine and exact(mine)
-	if type(text) == "string" and p and p.since and W.SamePlace(W.PlaceWire(p, true), text) then return p.name end
+	if type(text) == "string" and p and p.since and (W.SamePlace(W.PlaceWire(p, true), text) or W.SamePlace(p.wire, text)) then return p.name end
 	return text
 end
 
@@ -805,9 +905,15 @@ end
 -- dungeon (a zone, the driver's map name, "Unknown") and the driver stands at a 2.7.0 town of my side: then that town (an
 -- older copy and a 2.7.0 driver both send the zone there). The town's own zone only: a driver in Ashenvale who says
 -- "The Barrens" stays "The Barrens".
+-- (2.9.7) The same at a new entrance (W.DoorAt), from what an older copy reads there. "Undercity" said on the Undercity's
+-- own map is the city below the Ruins of Lordaeron: a 2.9.7 driver up there sends Tirisfal Glades' map (Net.Beacons).
+-- A 2.9.7 zone named in a language other than English (W.ValidDest: its map's name here, or "Unknown") is told by its map.
 function W.PlaceFromBeacon(dest, mapID, x, y, side)
 	local p = exact(dest or "")
+	local door = W.DoorAt(mapID, x, y)
+	if door and door.under ~= mapID and (not p or p.name == door.wire or p.name == door.zone or p.name == door.also) then return door.name end
 	if p and p.kind ~= "zone" then return dest end
+	if not p and mapID and ZONE_OF[mapID] then dest, p = ZONE_OF[mapID], exact(ZONE_OF[mapID]) end
 	local cont, wx, wy = W.WorldPos(mapID, x, y)
 	if not cont then return dest end
 	if side == nil and type(W.Faction) == "function" then
@@ -836,7 +942,7 @@ end
 -- Map ID -> city place (whole map is the city) or true (has a town/dungeon); built once from W.PLACES (at most #W.PLACES entries, never grown).
 local spotByMap = {}
 for _, p in ipairs(W.PLACES) do
-	if p.mapID and p.kind ~= "zone" then
+	if p.mapID and p.kind ~= "zone" and not p.r then
 		if p.kind == "city" then
 			if type(spotByMap[p.mapID]) ~= "table" then spotByMap[p.mapID] = p end
 		elseif not spotByMap[p.mapID] then
@@ -861,13 +967,38 @@ function W.MyPosition()
 end
 local myPosition = W.MyPosition
 
--- Where the player stands, as a destination: the subzone if it is a place ("Ratchet"),
+-- (2.9.7) The new place whose entrance the player stands at, or nil. Only on a map that has one is the position read.
+function doorHere()
+	local mapID, x, y
+	if W.MyPosition ~= myPosition then
+		mapID, x, y = W.MyPosition()
+	else
+		mapID = type(C_Map) == "table" and num(call(C_Map.GetBestMapForUnit, "player")) or nil
+		if not (mapID and DOORS[mapID]) then return nil end
+		mapID, x, y = myPosition()
+	end
+	local p = W.DoorAt(mapID, x, y)
+	if p and p.under == mapID then
+		-- the Undercity's map: up in the ruins, or in the halls below them
+		if exact(str(call(GetSubZoneText)) or "") ~= p and (type(IsIndoors) ~= "function" or W.Plain(call(IsIndoors))) then return nil end
+	end
+	return p
+end
+
+-- Where the player stands, as a destination: a 2.9.7 entrance (doorHere), else (readHere) the subzone if it is a place ("Ratchet"),
 -- else the place at the player's map position, else the zone (its place name if it is
 -- one), else the map's name. Returns name (always a string), place (or nil).
 function W.DestHere()
+	local p = doorHere()
+	if p then return p.name, p end
+	return readHere()
+end
+
+function readHere()
 	local sub = str(call(GetSubZoneText))
 	local p = sub and exact(sub)
-	if p and p.kind ~= "zone" then return p.name, p end
+	-- (a 2.9.7 place never by its subzone: "Ruins of Lordaeron" is the whole courtyard, and riders go by the position)
+	if p and p.kind ~= "zone" and not p.r then return p.name, p end
 	local mapID, x, y
 	if W.MyPosition ~= myPosition then
 		mapID, x, y = W.MyPosition()
@@ -903,6 +1034,10 @@ function W.DestHere()
 	local zone = str(call(GetRealZoneText)) or str(call(GetZoneText))
 	if zone then
 		p = exact(zone)
+		if not p and mapID and ZONE_OF[mapID] then -- (2.9.7) the zone in this client's language, on its own map
+			local info = W.Plain(call(C_Map.GetMapInfo, mapID))
+			if type(info) == "table" and str(info.name) == zone then p = exact(ZONE_OF[mapID]) end
+		end
 		if p then return p.name, p end
 		local clean = W.CleanDest(zone)
 		if clean ~= "" then return clean, nil end
@@ -923,6 +1058,19 @@ function W.SamePlace(a, b)
 	if na == nb then return true end
 	local pa, pb = exact(a), exact(b)
 	return pa ~= nil and pa == pb
+end
+
+-- Whether the player stands at `dest`. (2.9.7) A summon to a new entrance may land a few steps outside its yards, and an
+-- older driver there named the city or zone around it: both are the place.
+function W.HereIs(dest)
+	local here = W.DestHere()
+	if W.SamePlace(here, dest) then return true end
+	local p, at = exact(dest), exact(here)
+	if p and p.r and W.MyPosition then
+		local mapID, x, y = W.MyPosition()
+		if W.DoorAt(mapID, x, y, 40) == p then return true end
+	end
+	return at ~= nil and at.r ~= nil and W.SamePlace((readHere()), dest)
 end
 
 -- The zone the player is in ("The Barrens"), for the trip history. Never nil.
@@ -1215,7 +1363,7 @@ function W.TravelSaved(dest)
 	local rc, rx, ry = W.WorldPos(mapID, x, y)
 	if not rc then return nil end
 	local dc, dx, dy = W.PlaceWorld(place)
-	if not dc then return nil end
+	if not dc or rc == 2991 or dc == 2991 then return nil end -- (2.9.7: no flight table and no known crossing for Zephras Isle)
 	local seconds, how
 	if rc == dc then
 		local ddx, ddy = rx - dx, ry - dy

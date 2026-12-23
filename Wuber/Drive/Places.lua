@@ -219,6 +219,8 @@ DR.Distance = distance
 
 local allowed = W.TyposAllowed
 
+-- (2.9.7) words of their own one letter from a new place's name ("stocks", "Blackmaw"): no misspelt place
+local OWN_WORD = { stock = true, stack = true, stacks = true, socks = true, blackmail = true }
 local function near(norm, phrase, words)
 	if has(norm, phrase) then return true end
 	local limit = allowed(#phrase)
@@ -231,7 +233,7 @@ local function near(norm, phrase, words)
 	for i = 1, #words do
 		if i + n - 1 <= #words then
 			local chunk = table.concat(words, " ", i, i + n - 1)
-			if distance(chunk, phrase, limit) <= limit then return true end
+			if not OWN_WORD[chunk] and distance(chunk, phrase, limit) <= limit then return true end
 		end
 		if n > 1 and distance(words[i], joined, limit) <= limit then return true end
 	end
@@ -479,7 +481,7 @@ local function nearWord(word)
 	local near = WORD_NEAR[word]
 	if near then return near end
 	local lw = #word
-	if lw < 4 then return NO_NEAR end
+	if lw < 4 or OWN_WORD[word] then return NO_NEAR end
 	near = nil
 	for n, s in pairs(SINGLES) do
 		local limit, spelt = s[1], s[2]
@@ -1043,10 +1045,23 @@ local function townOf(unit, map)
 	local okXY, x, y = pcall(function() return pos:GetXY() end)
 	if not okXY then return nil end
 	x, y = W.Num(x), W.Num(y)
+	-- (2.9.7) at a new entrance, as my own window reads it; on the Undercity's map only when I am up in the ruins myself
+	local door = W.DoorAt and W.DoorAt(map, x, y)
+	if door and (door.under ~= map or (W.DestHere()) == door.name) then return door.name end
 	local p = W.PlaceAt and x and y and W.PlaceAt(map, x, y, true) -- (true: the places with a map pin, as before 2.7.6)
 	if p then return W.Str(p.name) or nil end
 	if x and y and W.PlaceAt then return false end
 	return nil
+end
+
+-- (2.9.7) A new entrance has an edge: two of a crew a few steps apart may read Ragefire Chasm and Orgrimmar there. A mate I
+-- can see stands where I stand, so they stay one station.
+local function besideMe(place, unit)
+	if not (place and unit and W.DestHere) then return nil end
+	local mine = W.DestHere()
+	if mine == place then return nil end
+	local a, b = W.ExactPlace(mine), W.ExactPlace(place)
+	return ((a and a.r) or (b and b.r)) and DR.Here(unit) and mine or nil
 end
 
 -- Where a crew member (key) or a unit stands: place name, map id. Me: the place for my
@@ -1072,10 +1087,14 @@ function DR.PlaceOf(who)
 		key = W.Key(W.UnitName(who))
 	end
 	local app = key and (DR.peers[key] or DR.apps[key])
-	if app and app.place then return app.place, app.map end
-	local map = mapOf(unit)
-	if not map then return nil end
-	return townOf(unit, map) or placeOfMap(map), map
+	local map = app and app.map
+	local place = app and app.place
+	if not place then
+		map = mapOf(unit)
+		if not map then return nil end
+		place = townOf(unit, map) or placeOfMap(map)
+	end
+	return besideMe(place, unit) or place, map
 end
 
 local function stationOff(place)

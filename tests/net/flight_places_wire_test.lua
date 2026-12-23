@@ -53,8 +53,9 @@ test("flight places wire: every new town's beacon reads on 2.6.5 as before (its 
 	local w, r = pair()
 	local W, old = r.W, places265(r)
 	local Beacons = W.Mod("Net.Beacons")
-	for i = W.PLACES_WIRE_MAX + 1, #W.PLACES do
+	for i = W.PLACES_WIRE_MAX + 1, W.PLACES_WIRE_MAX + 27 do -- (the 2.9.7 places: tests/v297/places_new_test.lua)
 		local p = W.PLACES[i]
+		eq(p.since, "2.7.0", p.name .. " is one of the 27 towns")
 		local s = nodeSpot(W, p.taxi[1], 30)
 		local args = { Beacons.beaconArgs({ dest = p.name, mapID = s.mapID, x = s.x, y = s.y, price = 10000, service = "",
 			state = "open", team = 1, seats = 0, badge = "", queue = 0 }) }

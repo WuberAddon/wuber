@@ -99,7 +99,7 @@ end
 -- dungeon, or a town only the other side flies to).
 local function town(s, name)
 	local p = exact(name or "")
-	if not p or (p.kind ~= "town" and p.kind ~= "city") then return nil end
+	if not p or p.r or (p.kind ~= "town" and p.kind ~= "city") then return nil end -- (p.r: Valanaar is on no flight table)
 	local only = W.PlaceSide(p) -- (the one side rule: the town's own faction, from its flight masters; nil: both)
 	if only and only ~= s then return nil end
 	return W.NormPlace(p.name)
