@@ -75,7 +75,7 @@ test("breakit Drive.Net: rider is told crew mate Bob's name in the driver's ride
 		d.W.PriceOk = function() return true end
 		d.W.Drive.Crew = function()
 			return { { name = d.player.name, key = d.W.myKey, role = "lock", app = true, me = true, here = true, shards = 2 },
-				{ name = T.BOB, key = "bob crew", role = "helper", app = false, here = true } }
+				{ name = T.BOB, key = "bob crew", role = "lock", warlock = true, app = false, here = true } } -- (2.9.6: a Warlock; who only clicks is not named)
 		end
 		T.goOnline(d, { price = 100000 })
 		w:advance(2)

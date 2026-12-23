@@ -338,8 +338,9 @@ function Eats.DrawStrip(holder, o, y)
 	local yy = 0
 	local rated = Eats.Rated(o.id)
 	if o.state == "accepted" then
-		yy = put(s, s.typeLine, Eats.ByHandText(o), yy)
-		local warn = type(Eats.TradeWarning) == "function" and Eats.TradeWarning(o.id) or nil
+		local warn, notMage
+		if type(Eats.TradeWarning) == "function" then warn, notMage = Eats.TradeWarning(o.id) end
+		yy = put(s, s.typeLine, not notMage and Eats.ByHandText(o) or nil, yy) -- (never "Type 50s" under somebody else's trade)
 		yy = put(s, s.warnLine, warn, yy)
 		yy = put(s, s.got, true, yy)
 	else
