@@ -570,7 +570,7 @@ word comes from the client instead.
 | Drivers set their own price and note. Wuber can't check them. | UI/Rider/ListBar.lua:45 | sentence |  |  | glossary: driver |
 | Seen in the last 48 hours: | UI/Rider/ListBar.lua:46 | sentence |  |  |  |
 | Sort the list | UI/Rider/ListBar.lua:47 | label |  |  |  |
-| Best: drivers who can summon you now come first, then the quickest and cheapest. | UI/Rider/ListBar.lua:48 | sentence |  |  | glossary: driver, summon |
+| Best: drivers who can summon you now come first, then the cheapest. | UI/Rider/ListBar.lua:48 | sentence |  |  | glossary: driver, summon |
 | Price: open drivers first, then busy, then paused; the cheapest first within each. Ready now: the same, but among busy drivers the shortest queue comes first. | UI/Rider/ListBar.lua:48 | sentence |  |  | glossary: driver |
 | Show only drivers who are open, with nobody waiting and room in their group. Wuber does not keep this switch for next time. | UI/Rider/ListBar.lua:50 | sentence |  |  | glossary: driver, group |
 | Listings are not checked | UI/Rider/ListBar.lua:51 | label |  |  |  |

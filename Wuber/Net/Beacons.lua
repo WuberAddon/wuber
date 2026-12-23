@@ -4,6 +4,7 @@
 --   whisper push to riders, Q answers, W.SetDriving).
 -- API: W.hiddenDrivers, W.ExpireDrivers, W.HiddenByMe, W.IsHidden, W.HeardDriver, W.DriversChanged, W.DriversSorted,
 --   W.OwnWordFirst, W.LowerFare, W.OwnWordRows, W.RowStanding (2.9.6: a driver's own word counts before others'),
+--   W.EvenNumber, W.TieRank (2.9.6: who comes first at one price),
 --   W.Prominence, CX.ping, W.Ping, W.provider, W.engine, W.DriverImpl, W.SetEngine,
 --   W.SetLocalDriver, W.Provider, W.DriverBeacon, W.BeaconFor, W.PriceOk, W.RealmHere,
 --   W.CleanRealm, CX.isolated, CX.beacon, CX.found, W.SendBeacon, W.RiderBooked,
@@ -280,6 +281,9 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 		return
 	end
 	d.service, d.serviceRefused = W.CleanService(f[6], name)
+	-- (2.9.6) a row never carries the name of another driver on the list, a founder or a VIG as its title
+	local titled = W.Key(d.service)
+	if titled and titled ~= key and (W.HeardDriver(titled) or W.IsCreator(titled) or W.IsVig(titled)) then d.service = W.CleanService("", name) end
 	d.state = STATES[f[7] or ""] and f[7] or "paused"
 	d.team = netInt(f[8], 1, 3, 1)
 	d.seats = netInt(f[9], 0, 40, nil) -- (empty or garbled: unknown, never 0 = "Group full"; only her own 0 is full)
@@ -438,11 +442,14 @@ function W.OwnWordFirst(a, b)
 	return tb
 end
 
--- Whether a's fare is the one to name, not b's (both open): her own word first, then the lower price. No b: yes.
+-- Whether a's fare is the one to name, not b's (both open): her own word first, one who let this player down (W.LetDown)
+-- after the others, as they are asked, then the lower price. No b: yes.
 function W.LowerFare(a, b)
 	if not b then return true end
 	local own = W.OwnWordFirst(a, b)
 	if own ~= nil then return own end
+	local da, db = W.LetDown(a.key), W.LetDown(b.key)
+	if da ~= db then return db end
 	return (W.Num(a.price) or 0) < (W.Num(b.price) or 0)
 end
 
@@ -463,7 +470,31 @@ function W.RowStanding(d, vig)
 	return told and 8 or 7
 end
 
--- All known drivers, VIG first, then sorted by price, the founder first among equal prices, then by name
+-- (2.9.6) A number made from a text, spread evenly: one letter more, less or other gives quite another number (the three
+-- rounds at the end do that for the last letters).
+function W.EvenNumber(text)
+	local h = 7
+	for i = 1, #text do h = (h * (h % 9973 + 33) + text:byte(i)) % 2147483647 end
+	for i = 1, 3 do h = (h * (h % 9973 + 33) + i) % 2147483647 end
+	return h
+end
+
+-- (2.9.6) Who comes first at one price: a number from this player's name and the driver's. The order is steady for one
+-- player and another one for the next, so no name is first for everybody (the alphabet was).
+local ties = { me = false, n = 0 } -- driver key -> number, for this character
+function W.TieRank(key)
+	local me = W.myKey or ""
+	if ties.me ~= me or ties.n >= 400 then ties = { me = me, n = 0, of = {} } end
+	key = tostring(key)
+	local v = ties.of[key]
+	if not v then
+		v = W.EvenNumber(me .. "|" .. key)
+		ties.of[key], ties.n = v, ties.n + 1
+	end
+	return v
+end
+
+-- All known drivers, VIG first, then sorted by price, the founder first among equal prices, then by W.TieRank
 -- (the tables themselves: read only); drivers known only from others' tables last. Hidden drivers are never in the list.
 function W.DriversSorted()
 	local list, vig = {}, {} -- (the marks are looked up once, not at every comparison; only the marked are noted)
@@ -489,8 +520,8 @@ function W.DriversSorted()
 		if wa ~= wb then return wa end
 		local ca, cb = a.creator == true, b.creator == true
 		if ca ~= cb then return ca end
-		local na, nb = tostring(a.name):lower(), tostring(b.name):lower()
-		if na ~= nb then return na < nb end
+		local ta, tb = W.TieRank(a.key), W.TieRank(b.key)
+		if ta ~= tb then return ta < tb end
 		return tostring(a.key) < tostring(b.key)
 	end)
 	return list

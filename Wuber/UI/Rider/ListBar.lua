@@ -14,8 +14,8 @@
 -- From: new in Wuber 2.4.4
 --
 -- Sort is kept in W.db.ui.driverSort ("price" = Home's order as it always was, "ready" = open first, then busy by
--- the shortest queue, then paused; "best" (2.6.0) = W.DriverList's overall order: ready now, a complete crew, the
--- shorter queue and usual summon, the lower price, more confirmed summons). The chip goes Price, Ready now, Best. Open now is the rider's choice for this session only: a rider who left it on
+-- the shortest queue, then paused; "best" (2.6.0) = W.DriverList's overall order: ready now, then the
+-- lowest price, riders waiting counted in). The chip goes Price, Ready now, Best. Open now is the rider's choice for this session only: a rider who left it on
 -- and sees an empty list next week would think Wuber is dead. Nothing here sends anything: the chips only change
 -- what the rider's own list shows; a tap on a recent place is the existing bell (UI.ToggleWatch).
 
@@ -45,7 +45,7 @@ local WORDS = W.LWords(function() return {
 	line = W.L["Drivers set their own price and note. Wuber can't check them."],
 	recent = W.L["Seen in the last 48 hours:"],
 	sortTipTitle = W.L["Sort the list"],
-	sortTipBody = W.L["Price: open drivers first, then busy, then paused; the cheapest first within each. Ready now: the same, but among busy drivers the shortest queue comes first."] .. " " .. W.L["Best: drivers who can summon you now come first, then the quickest and cheapest."],
+	sortTipBody = W.L["Price: open drivers first, then busy, then paused; the cheapest first within each. Ready now: the same, but among busy drivers the shortest queue comes first."] .. " " .. W.L["Best: drivers who can summon you now come first, then the cheapest."],
 	freeTipTitle = W.L["Open now"],
 	freeTipBody = W.L["Show only drivers who are open, with nobody waiting and room in their group. Wuber does not keep this switch for next time."],
 	lineTipTitle = W.L["Listings are not checked"],
