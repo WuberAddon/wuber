@@ -64,7 +64,7 @@ function Eyes.rider(opts)
 	local w = T.newWorld(opts.world)
 	local r = T.rider(w, opts.name or T.TESTCHAR, opts.rider)
 	T.settle(w)
-	local e = { w = w, r = r, order = {}, spots = {} }
+	local e = { w = w, r = r, order = {}, spots = {}, said = {}, last = {} }
 	Eyes.decoy(e)
 	return e
 end
@@ -128,6 +128,10 @@ function Eyes.say(e, name, spot, o)
 	for i, v in pairs(o.f or {}) do f[i] = tostring(v) end
 	local text = "D~1~" .. table.concat(f, "~"):gsub("~+$", "")
 	if o.build then return text end
+	local num = tonumber(f[26]) or 0
+	if o.chan == nil and (num == 0 or num >= (e.last[name] or 0)) then -- (a late one, by its number, says nothing about now)
+		e.said[name], e.last[name] = o.state or "open", num > 0 and num or nil
+	end
 	if o.via == "CHANNEL" then e.w:inject(o.from or name, text, "CHANNEL", nil, nil, o.chan or r.W.CHANNEL)
 	else e.w:inject(o.from or name, text, "WHISPER", r) end
 	return text
@@ -138,7 +142,7 @@ function Eyes.standing(e, name, place)
 	local W = e.r.W
 	local d = Eyes.row(e, name)
 	if not d then return "no row" end
-	if d.state ~= "open" and not place then return "not open" end
+	if (e.said[name] or "open") ~= "open" then return "not open" end -- (as they said themselves: a pause of their own is no matter)
 	local offered, planned = false, false
 	for _, o in ipairs(W.DriverList.OpenFor(place or d.dest, nil, true)) do if o.key == d.key then offered = true end end
 	for _, o in ipairs(W.Booking.Plan(place or d.dest).drivers) do if o.key == d.key then planned = true end end
@@ -147,7 +151,6 @@ function Eyes.standing(e, name, place)
 		if o.key == d.key then at = i elseif o.name == Eyes.DEAR then dear = i end
 	end
 	if not (at and dear) then return "half: not in the list (" .. tostring(at) .. ", " .. tostring(dear) .. ")" end
-	if d.state ~= "open" then return offered and "offered" or "left out" end
 	if offered and at < dear and (planned or #W.Booking.Plan(place or d.dest).drivers >= 3) then return "offered" end
 	if not offered and not planned and at > dear then return "left out" end
 	return "half: offered " .. tostring(offered) .. ", planned " .. tostring(planned) .. ", row " .. at .. ", the dear one " .. dear
@@ -354,11 +357,11 @@ function Eyes.evening(o)
 	local start, look, caught, seen = e.w.time, gap, {}, {}
 	local function check(now)
 		local open, places, inList = {}, {}, {}
-		for key, d in pairs(W.drivers) do if d.state == "open" and kindOf[d.name] then open[key] = d places[d.dest] = true end end
+		for key, d in pairs(W.drivers) do if e.said[d.name] == "open" and kindOf[d.name] then open[key] = d places[d.dest] = true end end
 		for place in pairs(places) do for _, d in ipairs(W.DriverList.OpenFor(place)) do inList[d.key] = true end end
 		local sunk, afterDear = {}, false
 		for _, d in ipairs(W.UI.Drivers()) do
-			if d.name == Eyes.DEAR then afterDear = true elseif afterDear and d.state == "open" then sunk[d.key] = true end
+			if d.name == Eyes.DEAR then afterDear = true elseif afterDear then sunk[d.key] = true end
 		end
 		for key, d in pairs(open) do
 			if (not inList[key] or sunk[key]) and not seen[key] then

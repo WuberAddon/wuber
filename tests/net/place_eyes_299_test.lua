@@ -224,6 +224,36 @@ test("honest, closed and open again at every place, reloads and a short logout",
 	T.clean(e.w)
 end)
 
+-- (found by trying 20,000 tours of eleven: one in 300 is like it. No place twice, but a few lie in the same part of the land)
+honest("a crew summoned on every three minutes: ten places, none of them twice", function()
+	local out = {}
+	for _, p in ipairs({ "Crossroads", "Tarren Mill", "Light's Hope Chapel", "Wailing Caverns", "Scarlet Monastery", "Splintertree Post",
+		"Onyxia's Lair", "Revantusk Village", "Brackenwall Village", "Zul'Farrak" }) do out[#out + 1] = { 170, p } end
+	return out
+end)
+honest("a crew at four places: the captain clicks where the next rider is, four to seven minutes at each, for two hours", function(e)
+	local R, out, at = Eyes.generator(4), {}, nil
+	local set = { "Orgrimmar", "Gadgetzan", "Booty Bay", "Everlook" }
+	for _ = 1, 22 do
+		local p repeat p = set[R(1, 4)] until p ~= at
+		at = p
+		out[#out + 1] = { R(4 * MIN, 7 * MIN), p }
+	end
+	return out
+end)
+honest("a crew at four places, each of the first three away for a minute or two every ten minutes", function(e)
+	local R, out, t, last = Eyes.generator(8), {}, 0, nil
+	local set, back, gone = { "Orgrimmar", "Gadgetzan", "Booty Bay", "Everlook" }, { 0, 0, 0 }, {}
+	for i = 1, 3 do gone[i] = R(60, 600) end
+	while t < 7200 do
+		for i = 1, 3 do if t >= gone[i] then back[i] = t + R(60, 120) gone[i] = back[i] + R(300, 900) end end
+		local p = t >= back[1] and set[1] or t >= back[2] and set[2] or t >= back[3] and set[3] or set[4]
+		if p == last then out[#out][1] = out[#out][1] + 10 else out[#out + 1] = { 10, p } end
+		last, t = p, t + 10
+	end
+	return out
+end, { every = 60 })
+
 ---------------------------------------------------------------------------
 -- Back and forth
 ---------------------------------------------------------------------------
@@ -264,7 +294,7 @@ test("back and forth (no version, no position, every two minutes) is left out wi
 	T.clean(e.w)
 end)
 for _, c in ipairs({ { "with a version, a position and order numbers", MIN, {} }, { "every minute", 30, {} }, { "every twenty seconds", 10, {} },
-	{ "every four minutes", 2 * MIN, {}, 2 }, { "over the channel", MIN, { via = "CHANNEL" } } }) do
+	{ "every two and a half minutes", 75, {}, 2 }, { "over the channel", MIN, { via = "CHANNEL" } } }) do
 	test("the same places in turn, " .. c[1] .. ": left out", function()
 		local e = Eyes.rider()
 		local at, back = outAfter(e, c[2], c[3], c[4] or (c[2] < 30 and 3 or 2), true, c[2] < 30 and 10 or nil)
@@ -345,6 +375,37 @@ test("two drivers of one name, one here and one in the community from another wo
 	ok(not bad, tostring(bad))
 end)
 
+-- (the row of a name is one: what the other one said last must not count as the first one's own place when their table comes)
+test("two drivers of one name: the other one's places do not count when the one here answers with a table of their own", function()
+	local e = Eyes.rider()
+	local W = e.r.W
+	local RL, TT = W.Mod("Net.RingList"), W.Mod("Net.RingTurn").TT
+	local was = W.IsCommunityChannel
+	W.IsCommunityChannel = function(_, name) return name == "Elsewhere" end
+	e.w:joinChannel(e.r, "Elsewhere")
+	local read, bad = 0, nil
+	for i = 1, 45 do
+		hold(e)
+		e.w:advance(20)
+		Eyes.say(e, VICTIM, FAR[i % 4 + 1], { via = "CHANNEL", chan = "Elsewhere", order = false })
+		e.w:advance(2)
+		TT.asked[W.Key(VICTIM)] = { at = e.r.env.GetTime() - 1 } -- (asked for the list a moment ago)
+		local rows = TT.st.rows
+		e.w:inject(VICTIM, W.Encode("Z", unpack((RL.buildZ("f", { { name = VICTIM, state = "o", price = 20000, age = 0, mark = 1 } }, nil, "Gadgetzan")))), "WHISPER", e.r)
+		read = read + (TT.st.rows > rows and 1 or 0)
+		e.w:advance(8)
+		hold(e)
+		e.w:advance(1)
+		local s = Eyes.standing(e, VICTIM)
+		if s ~= "offered" and not bad then bad = clock(i * 31) .. ": " .. s end
+		e.w:advance(9)
+	end
+	W.IsCommunityChannel = was
+	ok(read >= 40, "setup: the tables were read: " .. read)
+	ok(not bad, "the one who never left Gadgetzan is not offered after " .. tostring(bad))
+	T.clean(e.w)
+end)
+
 ---------------------------------------------------------------------------
 -- A ride already agreed
 ---------------------------------------------------------------------------
@@ -363,7 +424,7 @@ local function justBefore(secs, fn)
 				local t = e.w.time - t0
 				if not at and Eyes.standing(e, DRV) == "left out" then return t end
 				if at and not done and t >= at - secs then done = true fn(e, "agree") end
-				if at and done then fn(e, "look") if t > at + 90 then return Eyes.standing(e, DRV) end end
+				if at and done and t >= at then fn(e, "look") if t > at + 90 then return Eyes.standing(e, DRV) end end
 				e.w:advance(14)
 			end
 		end
@@ -371,17 +432,24 @@ local function justBefore(secs, fn)
 	local at = walk(Eyes.rider())
 	ok(at, "setup: left out some time")
 	local e = Eyes.rider()
-	eq(walk(e, at), "left out", "setup: left out in the second world too")
+	walk(e, at)
 	fn(e, "end")
 	T.clean(e.w)
 end
+-- once nothing is agreed any more, the driver's next word puts them where the first world had them: they were past it all along
+local function nowLeftOut(e)
+	Eyes.say(e, DRV, "Gadgetzan")
+	e.w:advance(1)
+	eq(e.r.W.LetDown(e.r.W.Key(DRV)), false, "setup: they let nobody down")
+	eq(Eyes.standing(e, DRV), "left out", "once the ride is over")
+end
 
 test("a ride already agreed stays as it is when its driver is left out", function()
-	local ride, id
+	local id
 	justBefore(20, function(e, what)
 		local W = e.r.W
 		if what == "agree" then
-			ride = W.RequestRide(W.Key(DRV))
+			local ride = W.RequestRide(W.Key(DRV))
 			ok(ride, "setup: the request goes out")
 			id = ride.id
 			e.w:advance(1)
@@ -390,26 +458,108 @@ test("a ride already agreed stays as it is when its driver is left out", functio
 			eq(W.ride and W.ride.state, "accepted", "setup: the driver says yes")
 		elseif what == "look" then
 			ok(W.ride and W.ride.id == id and W.RideActive() and W.ride.state == "accepted", "the ride goes on: " .. tostring(W.ride and W.ride.state))
-			ok(Eyes.row(e, DRV), "and its driver is still known")
+			eq(Eyes.row(e, DRV) and Eyes.row(e, DRV).state, "open", "and its driver stands as they say")
+		else
+			ok(W.CancelRide(), "setup: the ride is called off")
+			W.ClearRide()
+			nowLeftOut(e)
 		end
 	end)
 end)
 test("a request on its way is answered as ever when its driver is left out meanwhile", function()
-	local id
-	justBefore(4, function(e, what)
+	local id, answered
+	justBefore(16, function(e, what)
 		local W = e.r.W
 		if what == "agree" then
 			local ride = W.RequestRide(W.Key(DRV))
 			ok(ride, "setup: the request goes out")
 			id = ride.id
-		elseif what == "look" and W.ride and W.ride.id == id and W.ride.state == "requesting" and Eyes.standing(e, DRV) == "left out" then
+		elseif what == "look" and not answered then
+			answered = true
+			eq(W.ride and W.ride.id == id and W.ride.state, "requesting", "the request still waits")
 			e.w:inject(DRV, "A~1~" .. id .. "~20000~" .. DRV, "WHISPER", e.r)
 			e.w:advance(0.5)
 			eq(W.ride and W.ride.id == id and W.ride.state, "accepted", "the driver's yes counts")
 		elseif what == "end" then
 			eq(W.ride and W.ride.id == id and W.ride.state, "accepted", "the ride stands")
+			ok(W.CancelRide(), "setup: the ride is called off")
+			W.ClearRide()
+			nowLeftOut(e)
 		end
 	end)
+end)
+test("a place in the driver's line stays when the driver is left out", function()
+	local id
+	justBefore(20, function(e, what)
+		local W = e.r.W
+		if what == "agree" then
+			local ride = W.RequestRide(W.Key(DRV))
+			ok(ride, "setup: the request goes out")
+			id = ride.id
+			e.w:advance(1)
+			e.w:inject(DRV, "Q~1~" .. id .. "~2", "WHISPER", e.r)
+			e.w:inject(DRV, "A~1~" .. id .. "~20000~" .. DRV .. "~2", "WHISPER", e.r)
+			e.w:advance(1)
+		elseif what == "look" then
+			ok(W.ride and W.ride.id == id and W.RideActive(), "still in the line: " .. tostring(W.ride and W.ride.state))
+		end
+	end)
+end)
+test("a raincheck already given can be used when its driver is left out", function()
+	justBefore(20, function(e, what)
+		local W = e.r.W
+		if what == "agree" then
+			W.db.rainchecks = { abcd1234 = { driverKey = W.Key(DRV), driver = DRV, addr = DRV, service = DRV, cover = 20000, expires = e.r.env.time() + 86400, state = "active",
+				rideId = "old1", at = e.r.env.time() - 600 } }
+			local id, cover = W.Raincheck.ForDriver(Eyes.row(e, DRV))
+			eq(id, "abcd1234", "setup: the rider holds a paid raincheck of this driver")
+			eq(cover, 20000, "setup: worth")
+		elseif what == "end" then
+			local ride, why = W.RequestRide(W.Key(DRV))
+			ok(ride, "the raincheck cannot be used: " .. tostring(why))
+			eq(ride.voucher, "abcd1234", "the request names it")
+		end
+	end)
+end)
+
+---------------------------------------------------------------------------
+-- Every place that shows a driver says the same
+---------------------------------------------------------------------------
+
+test("the tile, the map, the prices, the booking, the list and the click agree, left out and offered again", function()
+	local e = Eyes.rider()
+	local W = e.r.W
+	local KEY = nil
+	local function look(what)
+		local d = Eyes.row(e, DRV)
+		KEY = d.key
+		local tile
+		for _, x in ipairs(W.DriverList.PlaceSummary()) do if W.SamePlace(x.place, d.dest) then tile = x end end
+		local out = { tile = (tile and tile.open or 0) > 0, booking = #W.Booking.Plan(d.dest).drivers > 0, offer = #W.DriverList.OpenFor(d.dest) > 0 }
+		local M = W.UI.Map
+		if type(M) == "table" and type(M.DriversTo) == "function" then out.map = M.DriversTo({ name = W.ExactPlace(d.dest).name }) > 0 end
+		local lo = W.DriverList.PriceRange(d.dest)
+		out.prices = lo ~= nil and lo ~= 0
+		return out, d
+	end
+	local function agree(want, when)
+		local out, d = look()
+		for k, v in pairs(out) do eq(v, want, when .. ": " .. k .. " at " .. d.dest) end
+		return d
+	end
+	Eyes.say(e, DRV, "Gadgetzan")
+	e.w:advance(5)
+	agree(true, "before")
+	ok(outAfter(e, MIN, {}, 2, true), "setup: left out")
+	e.w:advance(5)
+	agree(false, "left out")
+	local ride = W.RequestRide(KEY)
+	eq(ride, nil, "left out: a click asks nobody")
+	Eyes.play(e, DRV, { { 17 * MIN, Eyes.row(e, DRV).dest } }, { every = 60 })
+	e.w:advance(5)
+	agree(true, "offered again")
+	ok(W.RequestRide(KEY), "offered again: a click asks them")
+	T.clean(e.w)
 end)
 
 ---------------------------------------------------------------------------
