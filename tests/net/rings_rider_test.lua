@@ -419,6 +419,11 @@ for _, rel in ipairs({ "Drive/AutoLines.lua", "Drive/Leads.lua", "Drive/Queue.lu
 -- are left out of the count, as hearsay proves nobody: no toast, save, count, auto-pick or booking.)
 READERS["Net/ChannelSlots.lua"] = READERS["Net/ChannelSlots.lua"] + 1
 
+-- (2.9.6, Net/Rides.lua Mod.watchGroup: whether the driver who has accepted my own ride has a Wuber that understands "I sit in another
+-- group". The message goes to that driver's address, taken from the ride; a told row's version can only leave it out, and the ride then
+-- goes on as with an older driver: no toast, save, count, auto-pick or booking.)
+READERS["Net/Rides.lua"] = READERS["Net/Rides.lua"] + 1
+
 test("rings rider: the readers of the driver table are the ones decided on: a new reader must be judged against a told row", function()
 	local files, root = R.wuberFiles()
 	local found = {}
