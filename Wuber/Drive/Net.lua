@@ -718,6 +718,11 @@ function resummon(c, key, id, buyer, ride, was, kept)
 	checkBeacon()
 end
 
+-- (2.9.7) A summon was cast for this row and its fare is still due: the row keeps both, whatever its rider cancels or asks next.
+local function summonedAndDue(c)
+	return (tonumber(c.tries) or 0) > 0 and not c.walked and c.state ~= "paid" and c.state ~= "done" and (tonumber(call("Due", c)) or 0) > 0
+end
+
 local function onRequest(ride)
 	if type(ride) ~= "table" then return end
 	local id, buyer = str(ride.id), str(ride.buyer)
@@ -788,7 +793,8 @@ local function onRequest(ride)
 	-- (summoning, waiting, arrived), keeps its ride unless the rider cancelled it: a second R with a
 	-- new id is answered N busy then (the rider's app says try again). After the rider's cancel the
 	-- new request replaces the row ("rebook"; a redeemed raincheck stays on its ride, and is used if
-	-- the rider still takes that summon).
+	-- the rider still takes that summon). (2.9.7) Not while a summon cast for the row is still due (summonedAndDue): a cancel changes
+	-- nothing once they landed, and asking again before that is a resummon.
 	local old = DR.customers and DR.customers[key]
 	local oldRide = old and call("RideIdOf", old)
 	local newVer = W.VerAtLeast and W.VerAtLeast(str(ride.riderVer), "2.3.0")
@@ -798,15 +804,19 @@ local function onRequest(ride)
 		call("Remove", old, "rebook") -- a finished whisper or manual ride: the new Wuber ride starts fresh
 	elseif oldRide and oldRide ~= id then
 		local rank = call("Rank", old.state) or 0
-		local held = old.voucher or (newVer and not finished and rank >= (call("Rank", "summoning") or 5) and rank <= (call("Rank", "arrived") or 7))
+		local under = not finished and rank >= (call("Rank", "summoning") or 5) and rank <= (call("Rank", "arrived") or 7)
+		local due = summonedAndDue(old)
+		local again = under and due and cancelledAt ~= nil and old.state ~= "arrived"
+		if under and due then cancelledAt = nil end
+		local held = old.voucher or (newVer and under)
 		-- (2.7.0) asking again for the same place while their summon is being cast, or after one that brought them
 		-- nothing, is a resummon: the row stays and takes the new ride id
 		local was = NET.rides[key]
 		-- Only while no summon is truly under way for them: our own ritual on the row, or one of ours that is
 		-- no longer running. A summon that went out, or another window's, keeps the old answer (AUD-30).
 		if held and not cancelledAt and newVer and not old.voucher and not old.summonAccepted
-			and old.state == "summoning" and old.caster == W.myKey
-			and not (was and was.label and ride.label and was.label ~= ride.label) then
+			and (again or old.state == "summoning" and old.caster == W.myKey
+			and not (was and was.label and ride.label and was.label ~= ride.label)) then
 			resummon(old, key, id, buyer, ride, was, kept)
 			return
 		end
@@ -815,7 +825,7 @@ local function onRequest(ride)
 			return
 		end
 		-- (a paid or done row of the old ride never carries over to the new ride id, any rider version)
-		if newVer or held or finished then call("Remove", old, "rebook") end
+		if (newVer or held or finished) and (not due or old.voucher) then call("Remove", old, "rebook") end
 	end
 	local c = call("Request", buyer, "wuber", "WTB summon to " .. wuberDest(here) .. " (Wuber)")
 	if type(c) ~= "table" then

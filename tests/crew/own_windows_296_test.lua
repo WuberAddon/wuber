@@ -239,7 +239,7 @@ test("own windows 296: a higher fare, a gift and a raincheck's fare in a row cou
 		c.price = PRICE
 		B.Send("ST", DAN, "joined", "", 0, "", "", "", 40000)
 		w:advance(2)
-		eq(c.price, 40000, tag .. "a lower one for a rider known only from the group, as after a reload")
+		eq(c.price, o.counts and 40000 or PRICE, tag .. "a lower one, also for a rider known only from the group (2.9.7)")
 		c.price = PRICE
 		eq(lines(), 0, tag .. "fares are said in every row: no line")
 		B.Send("ST", DAN, "joined", "", 0, "", "v", "", 1000, "ridean")
