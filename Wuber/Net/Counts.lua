@@ -38,6 +38,8 @@ Mod.BACK = 300 -- s the server's time may step back (another server of the same 
 -- Counts not shown: ["<the first 32 hex digits of the SHA-256 of 'count~<world>~<key>'>"] = true. world is written as in the
 -- saved keys: the ruleset ("EU-PvE") or the server's number, so one character has an entry for each form. key is W.Key(name).
 Mod.NOT_SHOWN = {
+	["1a95edb5a13892b62fc20a94278cd4fb"] = true,
+	["4d5fb952650c88a49520e613cebd5b7c"] = true,
 }
 
 local function good(v) return type(v) == "number" and v >= 0 and v < 1e10 end -- (false for nan and inf)
