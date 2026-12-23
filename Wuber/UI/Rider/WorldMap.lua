@@ -985,6 +985,8 @@ local function seaOffPins(wm, groups, order)
 	if SeaMod then wm.seaArrow = SeaMod.Draw(wm.view, sp, WM.ROUTE, wm.seaArrow) end
 end
 
+local STATE_RANK = { open = 1, busy = 2 } -- (paused, or not known: 3)
+
 local function drawDrivers(wm)
 	local list = type(UI.Drivers) == "function" and call(UI.Drivers) or {}
 	local groups, order = {}, {}
@@ -1011,13 +1013,21 @@ local function drawDrivers(wm)
 	local ranked = {}
 	for _, gk in ipairs(order) do
 		local g = groups[gk]
-		local best, glow = g.list[1], -1
+		local best, bestV, top = nil, -1, -1 -- who speaks for the place, how strongly they glow, the strongest glow in the place
 		for _, d in ipairs(g.list) do
 			local v = type(UI.Prominence) == "function" and N(call(UI.Prominence, d, list)) or 0
-			if d.state == "open" then v = (v or 0) + 1000 end -- an open driver speaks for the place
-			if v and v > glow then best, glow = d, v end
+			if d.state == "open" then v = (v or 0) + 1000 end
+			if v > top then top = v end
+			-- (2.9.8) an open driver before a busy one before a paused one, then W.PickBefore (a VIG first), then the glow
+			local first = not best
+			if best then
+				local rd, rb = STATE_RANK[d.state] or 3, STATE_RANK[best.state] or 3
+				if rd ~= rb then first = rd < rb else first = W.PickBefore(d, best) end
+				if first == nil then first = v > bestV end
+			end
+			if first then best, bestV = d, v end
 		end
-		g.best, g.glow = best, glow
+		g.best, g.glow = best, top -- (which places get a price tag: by the strongest, whoever speaks for them)
 		ranked[#ranked + 1] = g
 	end
 	table.sort(ranked, function(a, b)

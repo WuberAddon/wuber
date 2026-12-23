@@ -15,7 +15,7 @@
 --   DR.DEAL_KEEP, DR.AgreedPrice (accept lower price: a public asker's own price, kept on their record),
 --   DR.SamePlace (2.9.2 A1: same place, or a town and the zone it stands in),
 --   DR.missed, DR.MISS_KEEP, DR.MISS_HOLD, DR.InviteHeld (2.9.6: two of Wuber's own invites unanswered: a lead for ten minutes),
---   DR.CREW_ASKS (2.9.6: riders a minute who whispered one crew Warlock and are invited by themselves)
+--   DR.CREW_ASKS (2.9.8: riders a minute that one crew window hears and this one invites by itself)
 -- Internals: (none)
 -- Uses: Drive.Careful, Drive.AutoReply
 -- Later: Drive.Raincheck (DR.RaincheckFact: DR.Apply hands it the IOU facts), Drive.Service
@@ -1812,13 +1812,16 @@ end
 
 DR.AppDeal = crewDeal -- (offers in the app) an offer the driver's rules took: the same record a chat deal keeps
 
--- (2.9.6) A rider whispered another Warlock of my crew ("My own window" or not): invited as if they had whispered me, by my own
--- switch and limits. Only while the game itself shows that crew member as a Warlock in my group (a class it does not give is
--- not enough), and for DR.CREW_ASKS riders a minute from each of them; the others are listed for one click.
-DR.CREW_ASKS = 3
+-- (2.9.8) A rider a window of my crew heard ("My own window" or not: a clicker reads a chat I am not in): taken as if this window
+-- had heard them, by my own switches and limits. Only from a crew member the game shows in my group, and for DR.CREW_ASKS
+-- riders a minute from each of them; the others are listed for one click. The number is the most invites a minute a driver
+-- can choose (opts.inviteCap, 1 to 20), so it never holds back a rider this window could have invited in that minute.
+DR.CREW_ASKS = 20
 local crewAsks = {} -- crew key -> { rider key -> when }
-local function crewWarlockAsk(from, key, now)
-	if not key or DR.Role() ~= "driver" or not o().autoInvite or DR.NeverRider(key) or not DR.TrustKey(from) or not DR.units[from] or DR.UnitClassKey(from) ~= "WARLOCK" then return false end
+local function crewAsk(from, key, b, now)
+	if not key or DR.Role() ~= "driver" or DR.NeverRider(key) or not DR.TrustKey(from) or not DR.units[from] then return false end
+	if (b == "public" or b == "pub" or b == "port") and not o().autoPublic then return true end -- (only listed and whispered back)
+	if not o().autoInvite then return false end
 	local list, n = crewAsks[from] or {}, 0
 	crewAsks[from] = list
 	for k, at in pairs(list) do
@@ -1997,16 +2000,14 @@ function DR.Apply(kind, from, a, b, c3, d, e, f, g, h, i, j, k)
 		if DR.IsLeader() then
 			local known = DR.Find(a)
 			local steer = DR.SteerKey(from)
+			if not DR.GoldKey(from) then fare = nil end -- (a window that only clicks: the fare is mine)
 			if known and known.state ~= "lead" and known.state ~= "done" then
 				station(known)
 				if steer then lockPrice(known, fare) end
 			elseif (b == "public" or b == "pub" or b == "port") and DR.AutoPauseReason and DR.AutoPauseReason() then
 				return -- (driver auto pause) public buyer heard by a crew window: ignored while auto-paused
-			elseif not steer and not b and crewWarlockAsk(from, W.Key(a), now) then
-				relayRequest(false, false, true) -- (the fare of their row counts as in every row of theirs: DR.GoldKey)
-			elseif not steer then
-				-- (2.9.6) only another player's crew window heard them: listed, so one click invites them; nobody is invited or
-				-- whispered by itself, and the fare is mine
+			elseif not steer and not crewAsk(from, W.Key(a), b, now) then
+				-- my invite switch is off, or this window passed on too many: listed, so one click invites them, at my fare
 				if DR.Role() ~= "driver" or b == "port" and o().answerPortals == false then return end
 				local again = known ~= nil and known.state == "lead"
 				local l = DR.Lead(a, again and known.msg or nil, b == "public" and "public" or "relay")
@@ -2015,15 +2016,15 @@ function DR.Apply(kind, from, a, b, c3, d, e, f, g, h, i, j, k)
 					l.portalAsk = b == "port" and c3 or nil
 					if not again then l.relayFrom = b and "public" or "whisper" end
 					if not again and not b then W.Fire("DRIVE_REQUEST", l) end -- (they whispered that window: "Dan asked for a summon")
-					DR.SteerRefused(from)
 				end
 			elseif b == "public" and not o().autoPublic then
 				if not known then
 					local made = DR.Lead(a, nil, "public")
 					if made and c3 then made.station = c3 end
-					crewDeal(made, fare)
+					if steer then crewDeal(made, fare) end
 				elseif known.state == "lead" then
-					known.portalAsk = nil; crewDeal(known, fare)
+					known.portalAsk = nil
+					if steer then crewDeal(known, fare) end
 				end
 				if DR.RelayReply then DR.RelayReply(a, e, from) end
 			elseif DR.Role() == "driver" then
@@ -2032,15 +2033,16 @@ function DR.Apply(kind, from, a, b, c3, d, e, f, g, h, i, j, k)
 					if isPort and o().answerPortals == false then return end
 					if o().autoPublic then
 						local wasBusy = DR.Busy and DR.Busy() or false
-						local made = relayRequest(isPort, true)
+						local made = relayRequest(isPort, true, not steer)
 						if isPort and DR.TryReply then DR.TryReply(a, nil, "portal", made ~= nil and made.state == "invited", not wasBusy, c3) end
 					else
-						local l = DR.Lead(a, nil, "relay")
+						local l = DR.Lead(a, known and known.state == "lead" and known.msg or nil, "relay") -- (the words I read myself stay)
 						if l then l.relayFrom = "public"; if isPort then l.portalAsk = c3 else l.portalAsk = nil end end
 						if isPort and DR.TryReply then DR.TryReply(a, nil, "portal", false, false, c3) end
 					end
 				else
-					relayRequest(false, b == "public") -- routed by the window that heard them
+					-- routed by the window that heard them (a crew Warlock's fare counts as in every row of theirs, but makes no deal)
+					relayRequest(false, b == "public", not steer)
 				end
 			end
 		elseif DR.IsLeaderKey(from) or (b == nil and DR.Find(a)) then

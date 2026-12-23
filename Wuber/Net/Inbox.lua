@@ -145,7 +145,7 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 	-- Never D field 30, which is GLOW UP's; a list question's field 9 is a driver's name, which is no claim (letters only)
 	if (kind == "D" or kind == "Q") and not viaComm and W.HeardRealmClaim then
 		local tag = f[kind == "D" and 32 or 9]
-		if tag and tag ~= "" then W.Safe("realm claim", W.HeardRealmClaim, key, tag) end
+		if tag and tag ~= "" then W.Safe("realm claim", W.HeardRealmClaim, key, tag, addr) end
 	end
 	if chan == "CHANNEL" and not viaComm then -- (2.6.5 Net.ChannelSlots: names heard, NEXT's news, the scale guard's count)
 		local slots = W.Mod("Net.ChannelSlots")
@@ -383,7 +383,7 @@ W.OnLogin(function()
 	end
 	addFilters()
 	round.loginAt = now()
-	db().ruleset = W.RulesetKnown() -- for tools/build-seeds.js and the Wuber Helper (2.8.2: never a guess)
+	db().ruleset = W.RulesetSure() -- for tools/build-seeds.js and the Wuber Helper (2.8.2: never a guess)
 	W.Safe("restore finished", W.RestoreFinished)
 	local fxm = W.Mod("FX.Moments") -- (it loads later: its moments for the saved ride are marked seen first)
 	if fxm and fxm.markRestored then W.Safe("restore moments", fxm.markRestored) end

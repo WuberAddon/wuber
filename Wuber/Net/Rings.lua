@@ -303,7 +303,7 @@ local function dArgs(key, beaconArgs)
 	return function()
 		local nb = W.BeaconFor(key)
 		if not nb then return nil end
-		return { beaconArgs(nb) }
+		return { beaconArgs(nb, key) }
 	end
 end
 
@@ -619,7 +619,7 @@ end
 -- Hook 4 (Net.Discovery gossipNames): the names of a K, first-hand only, freshest first, as many as the K allows.
 function Mod.names(except)
 	local B, D = base(), W.Mod("Net.Discovery")
-	local t, me, rs = B.now(), B.myKey(), type(W.RulesetKnown) == "function" and W.RulesetKnown() or nil -- (never a guess)
+	local t, me, rs = B.now(), B.myKey(), type(W.RulesetSure) == "function" and W.RulesetSure() or nil -- (never a guess)
 	if rs == "" then rs = nil end
 	local NETK = B.NETK
 	local list = {}

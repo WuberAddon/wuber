@@ -429,6 +429,11 @@ READERS["Net/Rides.lua"] = READERS["Net/Rides.lua"] + 1
 -- is sent, saved, counted, picked or booked by it.)
 READERS["Net/Beacons.lua"] = READERS["Net/Beacons.lua"] + 2
 
+-- (2.9.8, Net/Beacons.lua W.VigStanding: asks W.DriverList.FreeOnly about the one row it is given, and reads no table. A told row can be
+-- given; it stands behind every row heard first-hand before this is asked (W.OwnWordFirst, the lists' own rule), and a booking leaves it
+-- out: nothing is sent, saved, counted, picked or booked by it.)
+READERS["Net/Beacons.lua"] = READERS["Net/Beacons.lua"] + 1
+
 test("rings rider: the readers of the driver table are the ones decided on: a new reader must be judged against a told row", function()
 	local files, root = R.wuberFiles()
 	local found = {}

@@ -4996,6 +4996,7 @@ L["Wuber Helper is installed, but no character is ticked in it."] = "Wuber Helpe
 L["Open the Helper from its icon by your clock, tick this character, then type /reload."] = "Откройте Helper через значок у часов, отметьте этого персонажа, затем введите /reload."
 L["Which server type are you on?"] = "На каком типе сервера вы играете?"
 L["The game doesn't say on this server. Tap it once and Wuber remembers it here."] = "Игра не сообщает этого на этом сервере. Нажмите один раз, и Wuber запомнит это здесь."
+L["Other players here say %s. If that's right, change Realm type in Settings."] = "Другие игроки здесь называют %s. Если это верно, измените тип игрового мира в настройках."
 L["Alerts in battlegrounds"] = "Оповещения на полях боя"
 L["Off: Wuber keeps its news quiet inside every dungeon, raid, battleground and arena. On: inside a battleground only, news that still reaches you there rings and shows as in the open world, such as a favourite driver coming online. Trade chat isn't there, and while a match runs the game keeps most chat from addons, so possible buyers and riders' requests usually reach you only after you leave. Pop-ups wait until your fight ends. Arenas, dungeons and raids stay quiet, and Wuber never invites or whispers anyone for you in a battleground."] = "Выкл.: Wuber не показывает новости в подземельях, рейдах, на полях боя и аренах. Вкл.: только на поле боя новости, которые всё ещё доходят до вас, звучат и показываются как в открытом мире, например любимый водитель вошёл в игру. Канала «Торговля» там нет, а пока идёт матч, игра скрывает от аддонов большую часть чата, поэтому возможные покупатели и запросы пассажиров обычно доходят только после выхода. Всплывающие окна ждут конца боя. На аренах, в подземельях и рейдах тихо, и Wuber никогда не приглашает и не шепчет никому за вас на поле боя."
 L["battleground bg pvp warsong arathi alterac alerts sounds pop-ups news instance"] = "поле боя бг pvp ущелье песни войны арати альтерак оповещения звуки окна новости подземелье"
@@ -5242,6 +5243,11 @@ L["Answer the open group invite first. Then %s can invite you."] = "Сначал
 L["What's new in Wuber 2.9.7"] = "Что нового в Wuber 2.9.7"
 L["Merry Christmas! Other Wuber players wear a Santa hat on 24 and 25 December."] = "С Рождеством! 24 и 25 декабря другие игроки с Wuber носят новогодний колпак."
 L["Don't want to see the hats? Switch them off in Settings, under Sound and effects."] = "Не хотите видеть колпаки? Отключите их в настройках, в разделе «Звук и эффекты»."
+L["What's new in Wuber 2.9.8"] = "Что нового в Wuber 2.9.8"
+L["Riders your clickers hear in chat are invited or whispered automatically again, following your own settings."] = "Если ваши помощники видят пассажира в чате, Wuber снова сам приглашает его или шепчет ему, по вашим настройкам."
+L["You don't have to mark your clickers as your own windows for that."] = "Для этого не нужно отмечать помощников как свои окна."
+L["Drivers with similar prices now take turns when a rider picks a place."] = "Водители с близкими ценами теперь получают пассажиров по очереди, когда пассажир выбирает место."
+L["Tapped the wrong server type? Riders can still find you."] = "Выбрали не тот тип сервера? Пассажиры всё равно смогут вас найти."
 L["%s pressed Open, so you are open too."] = "%s: нажата кнопка «Открыть», поэтому вы тоже открыты."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.

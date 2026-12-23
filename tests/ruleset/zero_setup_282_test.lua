@@ -100,11 +100,12 @@ test("zero setup 282: the player's own pick is never overridden by claims or the
 	settle(w)
 	local W = c.W
 	eq(W.SetRuleset("EU-PvE"), true)
+	eq(W.RealmClaimTag(), "A7104", "a pick is claimed to others, with this server id")
 	c.env.WuberHelperData = { v = 1, made = 1, servers = { [7104] = "EU-HC" } }
 	for _, k in ipairs({ "A One", "A Two", "A Three", "A Four" }) do W.HeardRealmClaim(k, "B7104") end
 	eq(W.Ruleset(), "EU-PvE", "the pick stands")
 	eq(W.RulesetSource(), "chosen")
-	eq(W.RealmClaimTag(), "A7104", "a pick is claimed to others, with this server id")
+	eq(W.RealmClaimTag(), nil, "(2.9.8) but not told on while the others say another type (W.RulesetDoubt)")
 	clean(w)
 end)
 

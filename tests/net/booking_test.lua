@@ -46,9 +46,9 @@ end)
 test("booking: Plan picks up to 3 open drivers, favs first then best, sends nothing, excludes over-price/hidden/heard/group/busy/paused", function()
 	local w = T.newWorld()
 	local r = T.rider(w)
-	makeDriver(w, ANA, "Ratchet", 9000)
-	makeDriver(w, BEA, "Ratchet", 8000)
-	makeDriver(w, CAL, "Ratchet", 7000)
+	makeDriver(w, ANA, "Ratchet", 9900)
+	makeDriver(w, BEA, "Ratchet", 9500) -- (2.9.8: more than half as much again as BOB, or they would share the riders)
+	makeDriver(w, CAL, "Ratchet", 9100)
 	makeDriver(w, BOB, "Ratchet", 6000)
 	makeDriver(w, "Dee-Realm", "Ratchet", 15000) -- above maxCopper
 	makeDriver(w, "Eve-Realm", "Ratchet", 5000) -- hidden
@@ -56,7 +56,7 @@ test("booking: Plan picks up to 3 open drivers, favs first then best, sends noth
 	makeDriver(w, "Gus-Realm", "Ratchet", 5500) -- paused
 	T.settle(w)
 
-	-- Set fav on ANA (90s, most expensive among <=1g, so favs-first puts ANA #1)
+	-- Set fav on ANA (99s, most expensive among <=1g, so favs-first puts ANA #1)
 	r.W.ToggleFav(r.W.Key(ANA))
 	-- Hide Eve
 	r.W.HideDriver(r.W.Key("Eve-Realm"))
@@ -74,13 +74,13 @@ test("booking: Plan picks up to 3 open drivers, favs first then best, sends noth
 	eq(#w.addonLog, sentBefore, "Plan sends no addon messages")
 	eq(plan.count, 4, "4 open drivers under 1g")
 	eq(#plan.drivers, 3, "capped at 3 drivers")
-	-- Order: ANA (fav), then best among BOB (60s), CAL (70s), BEA (80s) -> BOB, CAL
+	-- Order: ANA (fav), then best among BOB (60s), CAL (91s), BEA (95s) -> BOB, CAL
 	eq(plan.drivers[1].key, r.W.Key(ANA), "favourite first")
 	eq(plan.drivers[2].key, r.W.Key(BOB), "cheapest/best second")
 	eq(plan.drivers[3].key, r.W.Key(CAL), "third best")
-	eq(plan.drivers[1].price, 9000, "driver 1 own price")
+	eq(plan.drivers[1].price, 9900, "driver 1 own price")
 	eq(plan.drivers[2].price, 6000, "driver 2 own price")
-	eq(plan.drivers[3].price, 7000, "driver 3 own price")
+	eq(plan.drivers[3].price, 9100, "driver 3 own price")
 
 	-- Also exclude drivers when rider is in another group
 	r.env.IsInGroup = function() return true end

@@ -4,6 +4,7 @@
 --   whisper push to riders, Q answers, W.SetDriving).
 -- API: W.hiddenDrivers, W.ExpireDrivers, W.HiddenByMe, W.IsHidden, W.HeardDriver, W.DriversChanged, W.DriversSorted,
 --   W.OwnWordFirst, W.LowerFare, W.OwnWordRows, W.RowStanding (2.9.6: a driver's own word counts before others'),
+--   W.VigStanding, W.PickBefore (2.9.8: who goes before the price is compared),
 --   W.EvenNumber, W.TieRank (2.9.6: who comes first at one price), W.OrderPrice (2.9.6: a lowered price settles before it
 --   counts for the order),
 --   W.Prominence, CX.ping, W.Ping, W.provider, W.engine, W.DriverImpl, W.SetEngine,
@@ -273,36 +274,39 @@ local RULESET_TO_CODE = {
 local CODE_TO_RULESET = {}
 for rs, code in pairs(RULESET_TO_CODE) do CODE_TO_RULESET[code] = rs end
 
--- 2.8.2: learning the realm type from other Wuber players. A client whose own realm type is known (W.RulesetKnown: the
+-- 2.8.2: learning the realm type from other Wuber players. A client whose own realm type is known (W.RulesetSure: the
 -- game named it, the player picked it, or the founders' list holds the server; never a guess) adds "<code><server id>"
 -- to its D (field 32; 30 is GLOW UP's, 31 the guild flag) and Q (field 9), as "B6939"; older clients read no such field. A client with no known type keeps,
 -- for its own server id only, each other player's latest claim this session (never from the community channel, which
 -- crosses worlds); once one type has CLAIM_NEED players and more than twice the players of any other, it is saved as
 -- that server's heard type (W.db.serverRulesetHeard, a guess in W.Ruleset: never sent on, never above the player's own
--- pick). Returns the tag, or nil.
+-- pick). Returns the tag, or nil. (2.9.8) A client whose type is the player's own pick listens too: W.RulesetDoubt.
 local CLAIM_NEED, CLAIM_MAX = 3, 200
-local claims = { n = 0, by = {}, server = nil }
+local claims = { n = 0, by = {}, server = nil, at = {}, addr = {} }
 function W.RealmClaimTag()
-	local rs = type(W.RulesetKnown) == "function" and W.RulesetKnown() or nil
+	local rs = type(W.RulesetSure) == "function" and W.RulesetSure() or nil
 	local id = rs and type(W.ServerId) == "function" and W.ServerId() or nil
 	local code = rs and RULESET_TO_CODE[rs]
 	if not (code and id and id > 0 and id < 10000000) then return nil end
 	return code .. string.format("%d", id)
 end
 
-function W.HeardRealmClaim(key, tag)
+function W.HeardRealmClaim(key, tag, addr)
 	if type(key) ~= "string" or type(tag) ~= "string" or #tag > 9 then return false end
 	local code, sid = tag:match("^(%u)(%d+)$")
 	local rs, id = code and CODE_TO_RULESET[code], tonumber(sid)
 	local mine = W.ServerId()
 	if not (rs and id and mine and id == mine) then return false end
-	if W.RulesetKnown() then return false end -- (known here already: nothing to learn)
-	if claims.server ~= mine then claims.n, claims.by, claims.server = 0, {}, mine end
+	local from = W.RulesetSource()
+	local picked = from == "chosen"
+	if from == "named" or from == "founders" or from == "memory" then return false end -- (known here already: nothing to learn)
+	if claims.server ~= mine then W.ResetRealmClaims() claims.server = mine end
 	if claims.by[key] == nil then
 		if claims.n >= CLAIM_MAX then return false end
 		claims.n = claims.n + 1
 	end
-	claims.by[key] = rs
+	claims.by[key], claims.at[key], claims.addr[key] = rs, now(), addr
+	if picked then Mod.typeHeal(key) end
 	local count = {}
 	for _, v in pairs(claims.by) do count[v] = (count[v] or 0) + 1 end
 	local top, topN, second = nil, 0, 0
@@ -319,7 +323,9 @@ function W.HeardRealmClaim(key, tag)
 	if type(d0) ~= "table" then return false end
 	if type(d0.serverRulesetHeard) ~= "table" then d0.serverRulesetHeard = {} end
 	if d0.serverRulesetHeard[mine] == top then return false end
+	local doubt = W.RulesetDoubt()
 	d0.serverRulesetHeard[mine] = top
+	if picked and W.RulesetDoubt() == doubt then return true end -- (they say what I picked: nothing changes)
 	W.Fire("SETTINGS", "ruleset")
 	W.Fire("DRIVERS")
 	return true
@@ -327,7 +333,29 @@ end
 
 -- Tests: what this session heard ({ [key] = ruleset }), and a fresh start.
 function W.RealmClaims() return claims.by end
-function W.ResetRealmClaims() claims.n, claims.by, claims.server = 0, {}, nil end
+function W.ResetRealmClaims() claims.n, claims.by, claims.server, claims.at, claims.addr = 0, {}, nil, {}, {} end
+
+-- (2.9.8) Whether my picked type stays out of a D because players of this very server say another one: their Wuber (every
+-- version since 2.7.2) would leave me out for it, though one server has one type and one of us tapped wrong. to: the key of the
+-- player it is whispered to, "" on this server's own channel: held back while more say another type than mine, and from
+-- somebody who said another one in any case (most table questions tell no type, so a rider's own word is often not known).
+-- nil: the community's channel, which crosses worlds: the type goes out unless W.RulesetDoubt holds it back everywhere.
+local function typeHeldBack(to)
+	if to == nil or claims.n == 0 or claims.server ~= W.ServerId() or W.RulesetSource() ~= "chosen" then return false end
+	local mine = W.Ruleset()
+	if claims.by[to] ~= nil and claims.by[to] ~= mine then return true end
+	local same, other = 0, 0
+	for _, rs in pairs(claims.by) do
+		if rs == mine then same = same + 1 else other = other + 1 end
+	end
+	return other > same
+end
+
+-- Whether a claim (D field 32) names the server I play on.
+local function fromMyServer(tag)
+	local id = type(tag) == "string" and #tag <= 9 and tonumber(tag:match("^%u(%d+)$")) or nil
+	return id ~= nil and id == W.ServerId()
+end
 
 local function unlist(key)
 	if W.drivers[key] then
@@ -350,8 +378,16 @@ end
 -- was: the type known before. When that was a wrong pick, what it did is undone: those it left out are heard again now, not
 -- after 30 minutes, and whoever was saved under it with no word of their own gets the new type.
 W.Listen("SETTINGS", function(what, was)
-	local ours = what == "ruleset" and W.RulesetKnown()
-	if not ours then return end
+	if what ~= "ruleset" then return end
+	local ours = W.RulesetSure()
+	for key in pairs(claims.by) do Mod.typeHeal(key) end
+	if not ours then -- (2.9.8: my pick is in doubt: whoever it left out is heard again now)
+		for key, o in pairs(fb.saidOther) do
+			if fb.rejected[key] == o.at then fb.rejected[key] = nil end
+			fb.saidOther[key] = nil
+		end
+		return
+	end
 	for key, o in pairs(fb.saidOther) do
 		if o.type == ours then
 			if fb.rejected[key] == o.at then fb.rejected[key] = nil end
@@ -420,7 +456,9 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	local raw29 = W.Str(f[29])
 	local wireRuleset = raw29 and (CODE_TO_RULESET[raw29] or W.RulesetOf(raw29)) or nil
 	local theirs = wireRuleset or W.RulesetOf(W.CleanRealm(f[15]))
-	local ours = theirs and W.RulesetKnown() -- (2.9.6: never a guess: a driver is left out only on what I know)
+	local ours = theirs and W.RulesetSure() -- (2.9.6: never a guess: a driver is left out only on what I know)
+	-- (2.9.8) a driver who names my own server plays where I do, so one of us tapped the wrong type: listed, as one who said none
+	if ours and theirs ~= ours and wireRuleset and fromMyServer(f[32]) then theirs, ours = nil, nil end
 	if ours and ours ~= "" and theirs ~= ours then otherType(key, theirs) return end
 	local old = W.drivers[key] or W.hiddenDrivers[key]
 	if W.RINGS_ON and old and old.told then old = W.Mod("Net.RingRider").firstHand(old) end -- rings
@@ -540,7 +578,7 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	if d.wuberHour then watchHour() end
 	Mod.priceHeard(d, viaComm)
 	d.saidType = theirs -- (their own word alone)
-	d.ruleset = theirs or W.RulesetKnown() -- (2.8.2: a guess is never saved beside a driver: the Helper sends these on)
+	d.ruleset = theirs or W.RulesetSure() -- (2.8.2: a guess is never saved beside a driver: the Helper sends these on)
 	if d.ver then
 		fb.direct[key] = { name = name, at = d.heard, ruleset = d.ruleset, said = theirs ~= nil or nil }
 		rememberSeen(key, name, addr, d.ruleset, d.unlisted, d.destOk and d.dest or nil, theirs ~= nil)
@@ -619,15 +657,48 @@ function W.OwnWordFirst(a, b)
 	return tb
 end
 
--- Whether a's fare is the one to name, not b's (both open): her own word first, one who let this player down (W.LetDown)
--- after the others, as they are asked, then the lower price as the order has it (W.OrderPrice: the one named is asked first
--- too; its words show the present price). No b: yes.
-function W.LowerFare(a, b)
-	if not b then return true end
+-- (2.9.8) Where the VIG mark puts a driver when a booking asks, a fare is named or Wuber picks one driver by itself, before
+-- any price is compared: 1 before 2 before 3 before 4. Only a proven mark counts (W.IsVig), never a claim.
+--   3  a VIG who is free (W.DriverList.FreeOnly: open, nobody waiting or ahead, a seat left), whatever they ask; everybody
+--      else is 4. So is a VIG who is not free: nobody waits in their line while a free driver stands ready. So is a VIG above
+--      the rider's own price limit (W.db.bookMaxGold, by the present price): a booking does not ask them, so no word may name
+--      them as the one it asks
+--   2  WUBER HOUR: a driver who wears its mark; a VIG above the hour's price stays 3, behind them
+--   1  a VIG in the hour: with its mark, or asking no more than its price while it runs
+-- Takes the driver's table, or a screen's view of it.
+function W.VigStanding(d)
+	local hour = d.wuberHour == true
+	local DL = W.DriverList
+	if isVigKey(d.key) and DL and DL.FreeOnly(type(d.raw) == "table" and d.raw or d) then
+		local g = tonumber(W.db and W.db.bookMaxGold) -- (the limit as the Request buttons read it: 1 to 20 gold, 10 unset)
+		if not g or g ~= g then g = 10 end
+		if (W.Num(d.price) or 0) <= math.max(1, math.min(20, math.floor(g + 0.5))) * 10000 then
+			return (hour or (W.OrderPrice(d) <= W.WUBER_HOUR_PRICE and W.WuberHourHeard())) and 1 or 3
+		end
+	end
+	return hour and 2 or 4
+end
+
+-- Whether a goes before b (both open) before their price is compared: true, false, or nil (no difference: compare on). Their
+-- own word first, one who let this player down (W.LetDown) after the others, then W.VigStanding: as W.DriverList's "best",
+-- so whoever is named or picked by this is whom a booking asks first.
+function W.PickBefore(a, b)
 	local own = W.OwnWordFirst(a, b)
 	if own ~= nil then return own end
 	local da, db = W.LetDown(a.key), W.LetDown(b.key)
 	if da ~= db then return db end
+	local va, vb = W.VigStanding(a), W.VigStanding(b)
+	if va ~= vb then return va < vb end
+	return nil
+end
+
+-- Whether a's fare is the one to name, not b's (both open): W.PickBefore, then the lower price as the order has it
+-- (W.OrderPrice; its words show the present price). It names the lowest fare of a place: a booking may ask a driver close to it
+-- first (W.DriverList.Sorted "offer"), and its button says that driver's own fare. No b: yes.
+function W.LowerFare(a, b)
+	if not b then return true end
+	local first = W.PickBefore(a, b)
+	if first ~= nil then return first end
 	return W.OrderPrice(a) < W.OrderPrice(b)
 end
 
@@ -676,7 +747,7 @@ end
 function W.DriversSorted()
 	local list, vig = {}, {} -- (the marks are looked up once, not at every comparison; only the marked are noted)
 	local anyHidden = maybeHidden() -- nobody hidden (the usual): no key needs looking up
-	local ours = type(W.RulesetKnown) == "function" and W.RulesetKnown() or nil -- (never a guess)
+	local ours = type(W.RulesetSure) == "function" and W.RulesetSure() or nil -- (never a guess)
 	if ours == "" then ours = nil end
 	for key, d in pairs(W.drivers) do
 		local drs = type(d) == "table" and d.ruleset or nil
@@ -1114,7 +1185,8 @@ end
 -- rides on the house, 32 the realm claim (code and server id, as "B6939"). A reader takes each by its place and reads an
 -- absent or garbled one as nothing; 2.8.2 and older read nothing past 31 (tests/beacon290/fields_test.lua: a driver's D of
 -- each release against a rider of each).
-local function beaconArgs(b)
+-- to: who it goes to, for the realm type (typeHeldBack).
+local function beaconArgs(b, to)
 	local x = b.x and math.floor(b.x * 1000 + 0.5) or nil
 	local y = b.y and math.floor(b.y * 1000 + 0.5) or nil
 	-- (2.7.0) a flight master's town older copies do not know goes as its zone, as a 2.6.5 driver there sends it (W.PlaceWire);
@@ -1133,10 +1205,10 @@ local function beaconArgs(b)
 	-- Net.Transport, left empty here)
 	if Mod.scaleWire then tail[11] = Mod.scaleWire() end
 	-- (2.7.2: field 28 = riders ahead while open, 1 or 2; nil when off or 0); field 29 (tail[13]) is the 1-letter code for
-	-- W.RulesetKnown() (2.9.0: never a guess), field 32 (tail[16]) the realm claim, code and server id (W.RealmClaimTag)
+	-- W.RulesetSure() (2.9.0: never a guess), field 32 (tail[16]) the realm claim, code and server id (W.RealmClaimTag)
 	if b.ahead then tail[12] = b.ahead end
-	local rs = type(W.RulesetKnown) == "function" and W.RulesetKnown() or nil
-	tail[16] = W.RealmClaimTag() -- (nil: no known type, nothing sent; never field 30, which 2.8.2 kept for GLOW UP)
+	local rs = not typeHeldBack(to) and W.RulesetSure() or nil
+	tail[16] = rs and W.RealmClaimTag() or nil -- (nil: no known type, nothing sent; never field 30, which 2.8.2 kept for GLOW UP)
 	local rsCode = rs and RULESET_TO_CODE[rs] or nil
 	if rsCode then tail[13] = rsCode end
 	-- (2.9.0) field 30 (tail[14]) = GLOW UP, one character: "1".."9" bars, "X" SUPERNOVA, "0" switched off; not lit: absent,
@@ -1250,7 +1322,8 @@ function W.SendBeacon()
 		return true
 	end
 	beacon.gen, beacon.pending, beacon.dueAt, beacon.pendSig = (beacon.gen or 0) + 1, false, nil, nil -- (a timer still out is spent)
-	W.SendChannel("D", beaconArgs(b))
+	W.SendChannel("D", beaconArgs(b, ""))
+	if not typeHeldBack("") then claims.told, claims.toldAt = W.RulesetSure(), now() end
 	if Mod.sentD then W.Safe("vig", Mod.sentD) end
 	CX.beacon(b, changed)
 	-- (changed: this D, or one before it the channel budget dropped (Net.Channels' dirty mark), was a change)
@@ -1284,7 +1357,7 @@ NETK.TURN_D_SAME = 5    -- (2.6.6) ... and one whispered this same D this lately
 local function whisperBeacon(addr, b, asked)
 	if not b then return false end
 	if asked then TransportMod.askedAgain(addr, NETK.REPLY_QUIET) end
-	if not whisperKind(addr, "D", beaconArgs(b)) then return false end
+	if not whisperKind(addr, "D", beaconArgs(b, W.Key(addr))) then return false end
 	local t = now()
 	beaconedPrices[b.price] = t
 	whisperPrices[b.price] = t
@@ -1362,6 +1435,22 @@ local function turnAnswer(r, rb, t, busy)
 	end
 	if tabled then went() elseif n == 0 then return false end
 	return n, dDue
+end
+
+-- (2.9.8) A player of this server who says another type than my D on the channel named in the last NETK.REACH_PING_GAP s left me
+-- out then, and passes over my D there for that long. My D as it is now, without that type, goes to them by whisper, which is
+-- read at once: once each, as an open notice (after every answer), only while they were heard in the last NETK.RIDER_KEEP s.
+local healed = {}
+function Mod.typeHeal(key)
+	local t, told0 = now(), claims.told
+	local at, addr = claims.at[key], claims.addr[key]
+	if not (told0 and addr) or claims.by[key] == told0 or healed[key] == told0 or owed[key] then return end
+	if t - claims.toldAt > NETK.REACH_PING_GAP or t - at > NETK.RIDER_KEEP or askerBooked(key) then return end
+	local b = beaconFor(nil)
+	if not b then return end
+	healed[key] = told0
+	if told[key] and told[key].sig == signature(b) and t - told[key].at < NETK.RIDER_KEEP then return end -- (she has it)
+	owed[key] = { key = key, addr = addr, at = t, repeats = 0, notice = true }
 end
 
 local function pruneRiders(t)
@@ -1667,7 +1756,7 @@ end
 function W.ChannelTestD(name)
 	local b = beaconFor(nil)
 	if not b or type(W.SendChannelOn) ~= "function" then return false end
-	return W.SendChannelOn(name, "D", beaconArgs(b)) == true
+	return W.SendChannelOn(name, "D", beaconArgs(b, "")) == true
 end
 
 -- A rider asked "who's driving?". Every Q gets an answer (a rider who just arrived missed

@@ -85,7 +85,9 @@ local function pickDriver(dest, left)
 		if type(d) == "table" and d.state == "open" and d.key ~= me and placeKey(d.dest) == target
 			and not (left and (N(UI.SummonWait and UI.SummonWait(d)) or 30) >= left) then
 			local glow = UI.Prominence and N((select(1, UI.Prominence(d)))) or 0
-			if not best or glow > bestGlow or (glow == bestGlow and W.OrderPrice(d) < W.OrderPrice(best)) then
+			local first = best and W.PickBefore(d, best)
+			if first == nil then first = not best or glow > bestGlow or (glow == bestGlow and W.OrderPrice(d) < W.OrderPrice(best)) end
+			if first then
 				best, bestGlow = d, glow
 			end
 		end

@@ -351,7 +351,7 @@ function Mod.Refresh()
 		return 0
 	end
 
-	-- Cheapest open driver per place (never my own beacon).
+	-- The open driver to name per place (W.LowerFare: a VIG, then the cheapest; never my own beacon).
 	local me = myKey()
 	local bestByPlace = {}
 	for _, d in ipairs(UI.Drivers() or {}) do

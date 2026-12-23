@@ -54,11 +54,12 @@ test("vig_first: VIG drivers list first for a place, usual order kept inside eac
 	beacon(w, "Vig Paused", { dest = "Ratchet", price = 9000, state = "paused", vig = "1" })
 	V.mark(W, "Vig Paused")
 
-	-- OpenFor(place) uses "best", what a booking asks by itself: the price first, a VIG first at one price
-	eq(names(W.DriverList.OpenFor("Ratchet")), "Norm Cheap,Norm Dear,Vig Mid,Vig Dear", "OpenFor goes by the price")
-	W.drivers[W.Key("Vig Mid")].price = 5000
-	eq(names(W.DriverList.OpenFor("Ratchet")), "Vig Mid,Norm Cheap,Norm Dear,Vig Dear", "at one price the VIG is first")
-	W.drivers[W.Key("Vig Mid")].price = 8000
+	-- OpenFor(place) uses "best", what a booking asks by itself: VIG first (2.9.8: also a dearer one)
+	-- (inside each group close fares share, so W.TieRank says which of the two is first: tests/v2961/close_fares_test.lua)
+	local offer = names(W.DriverList.OpenFor("Ratchet"))
+	local vigs, norms = offer:match("^(Vig %a+,Vig %a+),(Norm %a+,Norm %a+)$")
+	ok(vigs and norms, "OpenFor puts both VIGs first: " .. offer)
+	eq(names(W.DriverList.Sorted("best")):match("^[^,]+,[^,]+,[^,]+,[^,]+"), "Vig Mid,Vig Dear,Norm Cheap,Norm Dear", "the list \"best\": price order inside each group")
 
 	-- Sorted(price) and W.DriversSorted(): VIG first, cheaper first (then name) inside each group
 	eq(names(W.DriverList.Sorted("price")), "Vig Mid,Vig Paused,Vig Dear,Norm Cheap,Norm Paused,Norm Dear", "Sorted(price) puts VIG first, price order inside each group")
