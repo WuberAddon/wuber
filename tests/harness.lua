@@ -1218,10 +1218,13 @@ function Region:SetPoint(point, a, b, c, d)
 		if p.point == point then
 			if i == npts and p.rel == rel and p.relPoint == relPoint and p.x == nx and p.y == ny then return end
 			table.remove(pts, i)
-			break
+			p.rel, p.relPoint, p.x, p.y = rel, relPoint, nx, ny -- (its table again: the game leaves no garbage for a moved frame)
+			pts[npts] = p
+			OPT.bumpLayout(s)
+			return
 		end
 	end
-	pts[#pts + 1] = { point = point, rel = rel, relPoint = relPoint, x = nx, y = ny }
+	pts[npts + 1] = { point = point, rel = rel, relPoint = relPoint, x = nx, y = ny }
 	OPT.bumpLayout(s)
 end
 
@@ -3274,8 +3277,9 @@ function AnimGroup:GetLooping() return st(self).looping end
 function AnimGroup:GetLoopState() return st(self).playing and "FORWARD" or "NONE" end
 function AnimGroup:SetToFinalAlpha(v) st(self).toFinal = v and true or false end
 function AnimGroup:IsSetToFinalAlpha() return st(self).toFinal == true end
+local orders = {} -- (asked at every frame of every animation: one table, so that the fake game's own garbage is not counted as Wuber's)
 local function groupDuration(g)
-	local orders = {}
+	for k in pairs(orders) do orders[k] = nil end
 	for _, a in ipairs(S[g].anims) do
 		local as = S[a]
 		local d = as.delay + as.duration + as.endDelay
@@ -3409,7 +3413,9 @@ function AlphaAnim:GetFromAlpha() return st(self).fromAlpha or 0 end
 function AlphaAnim:GetToAlpha() return st(self).toAlpha or 0 end
 function TransAnim:SetOffset(x, y)
 	if type(x) ~= "number" or type(y) ~= "number" then argerr(self, "SetOffset", "Usage: SetOffset(x, y)") end
-	st(self).offset = { x, y }
+	local s = st(self)
+	local o = s.offset or {}
+	o[1], o[2], s.offset = x, y, o
 end
 function TransAnim:GetOffset() local o = st(self).offset or { 0, 0 } return o[1], o[2] end
 function ScaleAnim:SetScaleFrom(x, y)
@@ -3890,6 +3896,8 @@ function H.trackUpdate(f)
 	c.updaters[#c.updaters + 1] = f
 end
 
+function OPT.bySeq(a, b) return S[a].seq < S[b].seq end
+
 -- one frame of every client: OnUpdate scripts and animations. Returns true if any script/scroller/animation ran.
 function World:frame(dt)
 	local ran = false
@@ -3915,14 +3923,17 @@ function World:frame(dt)
 			end
 			if next(c.playing) ~= nil then -- most frames play no animation: no list, no sort
 				ran = true
-				local playing = {}
+				local playing = c.playList or {}
+				c.playList = nil -- (a script that moves the clock on meanwhile takes a list of its own)
 				for g in pairs(c.playing) do playing[#playing + 1] = g end
-				table.sort(playing, function(a, b) return S[a].seq < S[b].seq end)
+				table.sort(playing, OPT.bySeq)
 				for i = 1, #playing do
 					local g = playing[i]
 					H.stepAnimGroup(g, dt)
 					if not S[g].playing then c.playing[g] = nil end
 				end
+				for i = #playing, 1, -1 do playing[i] = nil end
+				c.playList = playing
 			end
 		end
 	end
