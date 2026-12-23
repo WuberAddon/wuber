@@ -588,6 +588,7 @@ end
 
 -- (2.9.6) Whose word changes something here: settings, message texts, the block list, fares, rainchecks, who is invited or
 -- whispered. Only the captain of the crew I am in, and a crew window marked "My own window" on the Crew page (DR.BookOwn).
+-- (One thing more: a rider who whispers a crew Warlock is invited, Drive.Queue DR.CREW_ASKS.)
 -- Everybody else in the crew (DR.TrustKey) is seen, summons and clicks as before.
 function DR.SteerKey(k)
 	if not DR.TrustKey(k) then return false end

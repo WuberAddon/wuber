@@ -151,7 +151,8 @@ local function favToastsOn(d0)
 end
 
 local function byPrice(a, b)
-	if (a.price or 0) ~= (b.price or 0) then return (a.price or 0) < (b.price or 0) end
+	local pa, pb = W.OrderPrice(a), W.OrderPrice(b)
+	if pa ~= pb then return pa < pb end
 	return tostring(a.key) < tostring(b.key)
 end
 
