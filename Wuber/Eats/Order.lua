@@ -42,6 +42,7 @@
 -- can order from another Mage at once. A Mage who lets Eats.TUNE.missedOff orders in a row run out (EATS.ANSWER_WAIT, no
 -- answer) has Delivering switched off, with a chat line and a toast saying so.
 -- (2.9.7) An order the buyer takes back sooner than Eats.TUNE.missedAfter s was not missed, whatever word it is taken back with.
+-- Nor is one that runs out while she is in a fight.
 -- The Mage's own Wuber keeps the buyer's limit as well (ORDERS_PER_10MIN, over Eats.TUNE.asksIn s of her clock: a whisper may
 -- wait a little on its way): the order over it is answered "busy", and she hears nothing of it. The last of her
 -- WAITING_PER_MAGE places is for a buyer who did not take an order back here, or let one run out, in that time.
@@ -445,6 +446,7 @@ end
 -- in a row Delivering goes off, and she is told why (a chat line and a toast)
 local function mageMissed()
 	if not Eats.Delivering() then return end -- (2.9.7) she had stopped: nothing is carried over to the next time
+	if W.InCombat() then return end -- (2.9.7) in a fight she can neither accept nor decline: not one she missed
 	missed = missed + 1
 	if missed < Eats.TUNE.missedOff then return end
 	local n = missed
