@@ -315,7 +315,7 @@ function UI.BountyPlace(place, all)
 	if type(p) ~= "table" or p.kind == "zone" or not S(p.name) then return nil end
 	for _, d in ipairs(all or UI.Drivers()) do
 		if d.state == "open" then
-			local same = type(W.SamePlace) == "function" and call(W.SamePlace, d.dest, p.name)
+			local same = type(W.GoesTo) == "function" and call(W.GoesTo, d.dest, p.name)
 			if same == true or d.dest:lower() == p.name:lower() then return nil end
 		end
 	end
@@ -992,7 +992,7 @@ local function pickWhereTiles(all)
 		for _, k in ipairs(seen) do if samePlace(k, place) then return end end
 		seen[#seen + 1] = place
 		local open = lowest[place]
-		if not open then for name, d in pairs(lowest) do if samePlace(name, place) then open = d break end end end
+		if not open then for name, d in pairs(lowest) do if call(W.GoesTo, name, place) == true then open = d break end end end
 		picks[#picks + 1] = { place = place, minPrice = open and fromPrice(place, open, maxC) or nil, title = title }
 	end
 	if type(CardsMod.forYouVisible) == "function" then
