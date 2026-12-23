@@ -2103,6 +2103,8 @@ end
 -- (2.9.6) The type of the Helper's one list ("helperlist") is the weakest guess: the list may be for another character. Then
 -- it is asked too, also with drivers listed (VIG proofs, the channel's memory and the right Helper list hang on the answer),
 -- once per character (W.Char().realmAsked). Never while a ride runs, the player's own or one they give.
+-- (2.9.8) And once more, also in the same session, when others on this server say another type than the player tapped
+-- (W.RulesetDoubt; W.Char().realmDoubt keeps the type they said when it was asked): theirs is marked. The same tap again stands.
 ---------------------------------------------------------------------------
 do
 	local REALM_ASK_DELAY = 60
@@ -2110,10 +2112,11 @@ do
 		{ id = "RPPvP", label = "RP-PvP" }, { id = "HC", label = "Hardcore" } }
 	local ra = { card = nil, shownSession = false, loginAt = nil, wanted = false, hooked = false, region = "EU" }
 
-	-- the realm type, and whether it is only the type of the Helper's one list (a guess worth asking about)
+	-- the realm type, and whether it is worth asking about: only the type of the Helper's one list (a guess), or in doubt
+	local function doubtNow() return type(W.RulesetDoubt) == "function" and call(W.RulesetDoubt) or nil end
 	local function rulesetNow()
 		local rs = type(W.Ruleset) == "function" and call(W.Ruleset) or nil
-		return rs, rs ~= nil and type(W.RulesetSource) == "function" and call(W.RulesetSource) == "helperlist"
+		return rs, rs ~= nil and (doubtNow() ~= nil or type(W.RulesetSource) == "function" and call(W.RulesetSource) == "helperlist")
 	end
 	local function settled()
 		local rs, weak = rulesetNow()
@@ -2137,12 +2140,16 @@ do
 	local function askedHere()
 		local id, db = serverNow(), W.db
 		local _, weak = rulesetNow()
+		local doubt = doubtNow()
+		if doubt then return type(db) == "table" and W.Char().realmDoubt == doubt end
 		if weak then return type(db) == "table" and W.Char().realmAsked == (id or 0) end
 		return id ~= nil and type(db) == "table" and type(db.realmAsked) == "table" and db.realmAsked[id] == true
 	end
 	local function markAsked(on)
 		local id, db = serverNow(), W.db
 		if type(db) ~= "table" then return end
+		local doubt = doubtNow()
+		if doubt then W.Char().realmDoubt = on and doubt or nil return end
 		W.Char().realmAsked = on and (id or 0) or nil
 		if not id then return end
 		if type(db.realmAsked) ~= "table" then db.realmAsked = {} end
@@ -2151,6 +2158,8 @@ do
 
 	-- the region most players here claimed this session (W.RealmClaims), else the guess's, else EU; and the claimed type, to mark first
 	local function guessRegion()
+		local doubt = doubtNow()
+		if doubt then return doubt:match("^(%u%u)%-(%a+)$") end
 		local by = type(W.RealmClaims) == "function" and call(W.RealmClaims) or nil
 		local count, best, bestN = {}, nil, 0
 		for _, rs in pairs(type(by) == "table" and by or {}) do
@@ -2357,7 +2366,11 @@ do
 		end
 	end)
 	W.Listen("SETTINGS", function(key)
-		if key == "ruleset" and settled() then Mod.HideRealmAsk(true) end
+		if key ~= "ruleset" then return end
+		if settled() then Mod.HideRealmAsk(true) return end
+		if not doubtNow() or askedHere() then return end
+		ra.shownSession = false -- (the question before was answered; this is another one)
+		if UI.IsShown and UI.IsShown() then W.After(1, function() W.Safe("realm ask", wanted) end) end
 	end)
 	-- (2.9.6) a ride starts while it is open: put away unanswered, as for a fight
 	local function rideStarts()

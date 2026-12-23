@@ -4891,6 +4891,7 @@ L["Wuber Helper is installed, but no character is ticked in it."] = "Wuber Helpe
 L["Open the Helper from its icon by your clock, tick this character, then type /reload."] = "请通过时钟旁的图标打开 Helper，勾选此角色，然后输入 /reload。"
 L["Which server type are you on?"] = "你在哪种服务器类型上？"
 L["The game doesn't say on this server. Tap it once and Wuber remembers it here."] = "游戏在此服务器上不显示类型。点一次，Wuber 就会在这里记住。"
+L["Other players here say %s. If that's right, change Realm type in Settings."] = "这里的其他玩家说是%s。如果没错，请在设置中更改服务器类型。"
 L["Alerts in battlegrounds"] = "战场中的提醒"
 L["Off: Wuber keeps its news quiet inside every dungeon, raid, battleground and arena. On: inside a battleground only, news that still reaches you there rings and shows as in the open world, such as a favourite driver coming online. Trade chat isn't there, and while a match runs the game keeps most chat from addons, so possible buyers and riders' requests usually reach you only after you leave. Pop-ups wait until your fight ends. Arenas, dungeons and raids stay quiet, and Wuber never invites or whispers anyone for you in a battleground."] = "关闭：在每个地下城、团队副本、战场和竞技场内，Wuber 都不提示消息。开启：仅在战场内，仍能送达你的消息会像在野外一样响起并显示，例如你收藏的司机上线。战场里没有交易频道，比赛进行时游戏会对插件隐藏大部分聊天，所以潜在买家和乘客的请求通常要等你离开后才会送达。弹窗会等你的战斗结束。竞技场、地下城和团队副本保持安静，Wuber 在战场中绝不会替你邀请或密语任何人。"
 L["battleground bg pvp warsong arathi alterac alerts sounds pop-ups news instance"] = "战场 bg pvp 战歌峡谷 阿拉希 奥特兰克 提醒 声音 弹窗 消息 副本"

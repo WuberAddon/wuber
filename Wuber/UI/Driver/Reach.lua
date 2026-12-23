@@ -6,7 +6,8 @@
 --   mark takes no height and no text width, whatever it says, so it never moves a rider. (No header, as while paused: no mark.)
 --   The state is pure: D.ReachState(now, facts) decides from a facts table that D.ReachFacts reads from the game (nothing is
 --   sent, nothing is joined, nothing is written down). First match wins: not listed, paused, Group full, busy, rest or 24 h
---   pause, the riders' channel, the driver's messages not coming back, riders elsewhere, then checking, then ok. GREEN ONLY WITH PROOF:
+--   pause, the riders' channel, the driver's messages not coming back, riders elsewhere, a realm type others doubt, then
+--   checking, then ok. GREEN ONLY WITH PROOF:
 --   the driver's own echo on the driver's faction channel within 10 min AND (another Wuber heard on that channel within 5 min OR a rider
 --   asked within 15 min). WuberNet's echoes and voices never count, the driver's own echo alone never counts; unsure is "check".
 --   Net.Channels, Net.ChannelSlots and Net.Base are only read (type-checked, under pcall).
@@ -151,9 +152,14 @@ local function decide(f)
 			add("elsewhere", "warn", W.Lf("Most riders listen on %s", f.most.name), W.Lf("Wuber is checking %s. Riders there can't see you yet.", f.most.name))
 		end
 	end
+	-- 13 (2.9.8) others on this server say another realm type than the driver picked: the last one, riders do see the driver (the
+	-- beacon leaves the pick out, Net.Beacons)
+	if f.saidType then
+		add("type", "warn", W.Lf("Realm type: %s", f.myType or "?"), W.Lf("Other players here say %s. If that's right, change Realm type in Settings.", f.saidType))
+	end
 	local out = { more = math.max(0, #cands - 1) }
 	if #cands == 0 then
-		-- 13/14 checking, then ok: green only with proof
+		-- 14/15 checking, then ok: green only with proof
 		local age = f.age or 0
 		local proof = f.echoLive and live and f.joinedLive
 			and ((f.othersLive and f.othersLive <= PROOF.others) or (f.rider and f.rider <= PROOF.rider))
@@ -202,6 +208,13 @@ local function try(fn, ...)
 end
 local function lower(s) return type(s) == "string" and s:lower() or nil end
 
+-- a realm type as Settings words it ("US PvP")
+local TYPE_WORD = { RPPvP = "RP-PvP", HC = "Hardcore" }
+local function typeWords(rs)
+	local region, rule = (S(rs) or ""):match("^(%u%u)%-(%a+)$")
+	return region and W.Lf("%s %s", W.L[region], W.L[TYPE_WORD[rule] or rule]) or nil
+end
+
 local function joined(name)
 	if type(name) ~= "string" or type(GetChannelName) ~= "function" then return false end
 	local ok, id = pcall(GetChannelName, name)
@@ -237,6 +250,8 @@ local function readFacts(t)
 	f.manual, f.auto, f.crew = dr("IsPaused") == true, dr("AutoPauseReason"), dr("CrewStops") == true
 	f.canInvite, f.parked, f.lastRide = dr("CanInvite") ~= false, dr("CrewParked") == true, dr("LastRide") == true
 	f.maxGroup, f.groupSize = N(dr("MaxGroup")), N(dr("GroupSize"))
+	f.saidType = typeWords(try(W.RulesetDoubt))
+	f.myType = f.saidType and typeWords(try(W.Ruleset))
 	-- the channel
 	local C, B, Sl = mod("Net.Channels"), mod("Net.Base"), mod("Net.ChannelSlots")
 	local st = try(W.ChannelStatus)

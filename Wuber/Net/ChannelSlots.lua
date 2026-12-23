@@ -1556,7 +1556,7 @@ local function coldAnswer(addr, key, id, ver)
 		local quiet = not (scale.rate and scale.K) or scale.rate() < scale.K.T
 		if quiet and t - (S.coldPublicAt or -1e9) >= K.COLD_WINDOW and B0.beaconFor and B0.beaconArgs then
 			local b = B0.beaconFor(nil)
-			if b and W.SendChannel("D", B0.beaconArgs(b)) then
+			if b and W.SendChannel("D", B0.beaconArgs(b, "")) then
 				S.coldPublicAt = t
 				S.stats.coldPublic = (S.stats.coldPublic or 0) + 1
 				say("cold_public", id)

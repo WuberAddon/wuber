@@ -4,7 +4,7 @@
 --   defaults and W.InitDB / W.Char.
 -- API: W.ADDON, Wuber, W.VERSION, W.PREFIX, W.CHANNEL, W.PROTO, W.CREATOR, W.IsCreator, W.IsVig, W.VigGold,
 --   W.CheckVigCode, W.VigSpelling, W.VigProof, W.UnlockVig, W.VigFlag, W.VIG_REVOKED, W.MIN_PRICE,
---   W.SCROLL_HOP_ON, W.FOUNDER_RULESET, W.RulesetOf, W.Ruleset, W.NamedRuleset, W.ServerId, W.SetRuleset, W.RulesetChosen, W.RulesetSource, W.RulesetKnown, W.OnFounderRuleset, W.SaveCharFacts, W.SEEDS, W.SEED_FOUNDERS, W.SeedList,
+--   W.SCROLL_HOP_ON, W.FOUNDER_RULESET, W.RulesetOf, W.Ruleset, W.NamedRuleset, W.ServerId, W.SetRuleset, W.RulesetChosen, W.RulesetSource, W.RulesetKnown, W.RulesetDoubt, W.RulesetSure, W.OnFounderRuleset, W.SaveCharFacts, W.SEEDS, W.SEED_FOUNDERS, W.SeedList,
 --   W.IsSeed, W.PIONEERS, W.PIONEER_NO, W.PIONEER_PLACES, W.PIONEER_LEFT, W.PioneerKind, W.PioneerNo, W.IsPioneer, W.PioneerNames, W.Plain, W.Str, W.Num, W.DEFAULTS,
 --   W.CHAR_DEFAULTS, W.InitDB, W.Char, W.Advanced, W.SetAdvanced, W.XMAS_HAT_TEX, W.IsXmasDay, W.XmasPreview, W.SetXmasPreview, W.XmasHatOn,
 --   W.BALLER_HOUR_TIP, W.WUBER_HOUR_PRICE, W.BallerTipFor, W.RealmClock, W.RealmDay, W.WuberHourWindow, W.WuberHourHeard, W.CheckWuberHour
@@ -323,7 +323,7 @@ local function keepServer(db, id, rs)
 end
 
 -- 2.8.2: a GUESS for a server nothing else knows, never saved as this character's or this server's own type, never sent
--- to other players and never enough to whisper the founders (W.RulesetKnown): the Wuber Helper's servers table (its list
+-- to other players and never enough to whisper the founders (W.RulesetSure): the Wuber Helper's servers table (its list
 -- service publishes a server once 3 or more Helper installs agree on it: WuberHelperData.servers[id]), then what 3 or
 -- more other Wuber players on this server said (W.db.serverRulesetHeard[id], Net.Beacons W.HeardRealmClaim), then the
 -- one realm type the Helper's lists are for (the player's own pick in the Helper). Returns the ruleset and its source.
@@ -407,16 +407,35 @@ function W.RulesetSource()
 	return from
 end
 
--- 2.8.2: this client's ruleset only when the game named it, the player picked it, the founders' list holds this server or
--- it was remembered from one of those (never a guess): what may go on the wire, be saved beside a driver or let the
--- founders be whispered.
+-- The ruleset the game named, the player picked, the founders' list has for this server or that was remembered from one of
+-- those; never a guess. A pick others contradict (W.RulesetDoubt) is still in it: for the proofs, which say what they were made for.
 function W.RulesetKnown()
 	local rs, from = resolveRuleset()
 	if rs and KNOWN_FROM[from] then return rs end
 	return nil
 end
 
+-- (2.9.8) A pick is one tap, and a wrong one hid its player from everybody who knows the type. The type others name for this
+-- very server when it is not the picked one, else nil: the Wuber Helper's servers table, or 3 or more other players and more
+-- than twice those who say anything else (guessRuleset). A server has one type; claims made on another server count for nothing.
+-- The pick itself stays (W.Ruleset, Settings): in doubt it is only not told and leaves nobody out (W.RulesetSure).
+function W.RulesetDoubt()
+	local rs, from = resolveRuleset()
+	local id = from == "chosen" and playerServerId() or nil
+	if not id then return nil end
+	local said, by = guessRuleset(id)
+	if not said or by == "helperlist" or said == rs then return nil end
+	local heard = type(W.db.serverRulesetHeard) == "table" and W.db.serverRulesetHeard[id]
+	return heard ~= rs and said or nil
+end
 
+-- 2.8.2: this client's ruleset when it is no guess and not in doubt: what may go on the wire, be saved beside a driver, leave
+-- a driver out or let the founders be whispered.
+function W.RulesetSure()
+	local rs = W.RulesetKnown()
+	if rs and not W.RulesetDoubt() then return rs end
+	return nil
+end
 
 function W.SetRuleset(rs)
 	if type(rs) ~= "string" or RULESETS[rs] ~= true then return false end
@@ -472,7 +491,7 @@ end
 
 -- Whether this client may whisper the founders (it plays on their ruleset).
 function W.OnFounderRuleset()
-	return W.RulesetKnown() == W.FOUNDER_RULESET
+	return W.RulesetSure() == W.FOUNDER_RULESET
 end
 
 -- Facts about this character for a tool that reads the saved file (the Wuber Helper), written at login and after
@@ -537,7 +556,7 @@ end
 
 -- The seed names for a ruleset (default: ours, known only), founders first; {} when unknown or guessed.
 function W.SeedList(ruleset)
-	if ruleset == nil then ruleset = W.RulesetKnown() end
+	if ruleset == nil then ruleset = W.RulesetSure() end
 	local list = ruleset and W.SEEDS[ruleset]
 	return type(list) == "table" and list or {}
 end
