@@ -895,7 +895,7 @@ local function heardStage(key, f)
 	r.stageSeen = order
 	r.stage = stage
 	-- 2.1: whom to pay (the summoner who casts), shown as "Pay Bea"
-	local payee = f[3] and W.CleanName(f[3])
+	local payee = f[3] and W.SaidName(f[3])
 	if payee and payee ~= "" and W.Key(payee) then r.payee, r.payto = payee, W.Short(payee) end
 	-- 2.2: the rest of the driver's crew (fields 4 on), the only others a fare may go to
 	if f[4] then

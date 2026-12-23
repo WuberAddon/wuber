@@ -149,7 +149,7 @@ function Mod.heard(addr, name, key, f, chan)
 	local n = (heardCount[id] or 0) + 1
 	if n > PK.MAX_HEARD then return end
 	heardCount[id] = n
-	local caster = W.CleanName(f[5] or "")
+	local caster = W.SaidName(f[5] or "")
 	caster = caster and W.Key(caster) and caster or nil
 	r.ritual = {
 		phase = phase,
