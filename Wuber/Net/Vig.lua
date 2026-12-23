@@ -1,7 +1,7 @@
 -- Module: Net.Vig
 -- Purpose: other players' VIG marks (2.9.6): a claim ("1" in a D's field 25 or a Q's field 3) counts only with the proof
 --   for that name; carries the proofs (kind VG), asks for a missing one, and says which driver is left out of my lists;
---   also (2.9.9) a driver whose own D does not fit the version it names.
+--   also (2.9.9) a driver whose own D does not fit the version it names, or names none.
 -- API: W.VigHeard, W.VigProven, W.VigOther, W.VigHides, W.VigShow,
 --   NETK.{VIG_SINCE,VIG_ASKS,VIG_ASK_GAP,VIG_ANSWER,VIG_GRACE,VIG_CHECK_GAP,VIG_TEXTS,VIG_CHECKS,VIG_CHANNEL,VIG_REPLY,
 --   VIG_PER_MIN,VIG_MARKS,FIT_GAP,FIT_KEEP}
@@ -188,23 +188,31 @@ end
 ---------------------------------------------------------------------------
 -- (2.9.9) A D that does not fit the version it names
 ---------------------------------------------------------------------------
--- One pair is judged, because it cannot come from any release: field 34 "1" (I hold the proof) beside a version from before
--- 2.9.6. The D of those releases ends at field 33 or earlier, and what fills field 34 (W.VigProof) is in the same file as
--- W.VERSION, so an update caught half way cannot mix the two. (Field 33 is not judged: for some days copies existed that sent
--- it and still said 2.9.0.) Both are read from one and the same message, never from the row, which may hold older words.
--- Left out is a driver whose newest D does not fit when an earlier one did not either: another message by its order number,
--- NETK.FIT_GAP s or more before, and none that fits in between. Any D that fits, or that leaves a doubt, ends it at once, and
--- so does an error here. Only the driver's own D counts, under a name that can be nobody else's; not the community's channel,
--- which crosses worlds. My own ride and a raincheck they gave me stay as they are. Nothing is saved, sent or said.
+-- Two pairs are judged, because neither can come from any release:
+--   field 34 "1" (I hold the proof) beside a version from before 2.9.6. The D of those releases ends at field 33 or earlier,
+--   and what fills field 34 (W.VigProof) is in the same file as W.VERSION, so an update caught half way cannot mix the two.
+--   (Field 33 is not judged: for some days copies existed that sent it and still said 2.9.0.)
+--   field 11 (the version) empty beside a field 26 or 27 (its number, its place on the channels; both new in 2.6.5). Every
+--   release names itself in every D, a fixed text. Only W.Encode could take it out, by cutting every text to nothing: then the
+--   state (field 7) is empty too. A version that is strange, cut or unknown is not "none": listed.
+-- Both halves are read from one and the same message, never from the row, which may hold older words.
+-- Left out is a driver whose newest D does not fit when an earlier one did not either: another message by its order number
+-- (one without a number: by the time alone), NETK.FIT_GAP s or more before, and none that fits in between. Any D that fits, or
+-- that leaves a doubt, ends it at once, and so does an error here. Only the driver's own D counts, under a name that can be
+-- nobody else's; not the community's channel, which crosses worlds. My own ride and a raincheck they gave me stay as they are.
+-- Nothing is saved, sent or said.
 
 -- the releases it is certain for: each numbers its D (field 26), none has a field 34
 local NO_PROOF = " 2.6.5 2.7.0 2.7.1 2.7.2 2.7.3 2.7.4 2.7.5 2.7.6 2.8.0 2.8.1 2.8.2 2.9.0 2.9.1 2.9.2 2.9.3 2.9.4 2.9.5 "
-local unfit = {} -- key -> { n (order number), first, at (when the first and the last one came), out }: only who sent such a D
+local unfit = {} -- key -> { n (order number, 0: none), first, at (when the first and the last one came), out }: only who sent such a D
+
+local function number(v) return v ~= nil and v:find("^%d+$") ~= nil and (W.Int(v) or 0) > 0 end
 
 local function misfits(f)
-	local ver = f[11] or ""
-	return f[34] == "1" and #f == 34 and ver:find("^%d+%.%d+%.%d+$") ~= nil and NO_PROOF:find(" " .. ver .. " ", 1, true) ~= nil
-		and (W.Int(f[26]) or 0) > 0
+	if #f > 34 then return false end -- (more than any release sends: newer than this copy)
+	local ver = f[11]
+	if ver == "" then return (f[7] or "") ~= "" and (number(f[26]) or number(f[27])) end
+	return f[34] == "1" and ver:find("^%d+%.%d+%.%d+$") ~= nil and NO_PROOF:find(" " .. ver .. " ", 1, true) ~= nil and number(f[26])
 end
 
 function Mod.fit(key, addr, f, viaComm)
@@ -212,10 +220,10 @@ function Mod.fit(key, addr, f, viaComm)
 	unfit[key] = nil -- (whatever happens below: listed)
 	if not misfits(f) then return end
 	if viaComm or not addr:find("^[A-Za-z]+ [A-Za-z]+$") then unfit[key] = o return end -- (perhaps somebody else of that name: no word either way)
-	local n, t = W.Int(f[26]), now()
+	local n, t = number(f[26]) and W.Int(f[26]) or 0, now()
 	if not o then
 		o = { n = n, first = t }
-	elseif n > o.n and t - o.first >= NETK.FIT_GAP then
+	elseif (n > o.n or n == 0) and t - o.first >= NETK.FIT_GAP then
 		o.out, BeaconsMod.anyMarked = true, true
 	end
 	o.at = t
