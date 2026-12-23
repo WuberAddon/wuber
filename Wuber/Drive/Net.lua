@@ -7,7 +7,8 @@
 --   then the request is answered N busy)
 -- Uses: (none)
 -- Later: Drive.Danger (DR.DangerLevel: beacon D field 18), Drive.Raincheck (DR.RaincheckRedeem: R field 7,
---   A's last field), Drive.Rank (DR.RankCount: beacon D field 22)
+--   A's last field), Drive.Rank (DR.RankCount: beacon D field 22), Drive.Core (DR.UnitClassKey), Drive.Book (DR.BookOwn): who
+--   a ride's S names for the fare
 -- Events: listens login, Listen DRIVE_STATE, Listen DRIVE, Listen DRIVE_REMOVED, Listen DRIVE_CREW,
 --   Listen DRIVE_RANK, Listen SETTINGS, Listen PROVIDER; fires DRIVE_ALERT
 -- Standalone: no
@@ -493,20 +494,31 @@ local function customerOf(key)
 	return type(list) == "table" and list[key] or nil
 end
 
+-- Whether the crew member k may take a fare: a Warlock (they summon and are paid), a window marked "My own window" on the
+-- Crew page, or the captain this window drives for. Who only clicks the portal is none of these. The class is the game's
+-- own word for a group member; warlock: what the crew list says, for a class the game does not give.
+local function takesFare(k, warlock)
+	if call("BookOwn", k) == true or k == call("CaptainKey") then return true end
+	local class = call("UnitClassKey", k)
+	if class then return class == "WARLOCK" end
+	return warlock == true
+end
+
 -- Who the rider pays: the summoner's full name, when it is not this window.
 local function payeeOf(c)
 	local k = call("Payee", c.name)
-	if not k or k == W.myKey then return nil end
+	if not k or k == W.myKey or not takesFare(k, true) then return nil end
 	return call("NameOf", k) or nil
 end
 
--- The rest of the crew (full names, not this window): the only others the rider's app lets
--- take the fare (review 2.2 #1).
+-- The others who may take the fare (full names, not this window): the rider's app warns about a trade with anyone it
+-- was not told of (review 2.2 #1), so whoever only clicks the portal is left out. A crew Warlock counts while in the group.
 local function crewNames()
 	local list = call("Crew")
 	local out = {}
 	for _, m in ipairs(type(list) == "table" and list or {}) do
-		if type(m) == "table" and not m.me and type(m.name) == "string" and m.key ~= W.myKey then out[#out + 1] = m.name end
+		if type(m) == "table" and not m.me and type(m.name) == "string" and m.key ~= W.myKey
+			and takesFare(m.key, m.warlock and m.here) then out[#out + 1] = m.name end
 	end
 	return out
 end

@@ -42,6 +42,9 @@ end
 
 -- Dan asks, is summoned, lands and walks out without paying; Ana's window decides it after the grace.
 local function walkOut(w, ana, bea, cal)
+	-- (2.9.6) Bea and Cal are Ana's own windows: with other people of the crew about, a rider who leaves owing is a row to
+	-- decide on, not a block (tests/v296/crew_fare_test.lua)
+	for _, o in ipairs({ bea, cal }) do ana.W.Drive.SetBookOwn(o.W.myKey, true) end
 	if not w:player(DAN) then w:addBot(DAN) end
 	w:botWhisper(DAN, ana, "summon pls")
 	w:advance(3)

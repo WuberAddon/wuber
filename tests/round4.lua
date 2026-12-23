@@ -54,6 +54,9 @@ local function team(opts)
 end
 
 local function DRof(c) return c.W.Drive end
+-- (2.9.6) Ana's own windows: with other people of the crew about, a rider who leaves owing is a row to decide on, not a block
+-- (tests/v296/crew_fare_test.lua)
+local function ownWindows(c, ...) for _, o in ipairs({ ... }) do DRof(c).SetBookOwn(o.W.myKey, true) end end
 local function customer(c, name) return c.W.Drive.customers[key(name)] end
 local function state(c, name)
 	local x = customer(c, name)
@@ -747,6 +750,7 @@ end)
 
 test("drive: a rider who leaves without paying is reported and dropped", function()
 	local w, ana, bea, cal = team()
+	ownWindows(ana, bea, cal)
 	ask(w, ana, "Dan Miller")
 	summon(w, ana, bea, cal)
 	land(w)
@@ -1440,6 +1444,7 @@ end)
 
 test("drive: a rider who leaves without paying is blocked in all three windows and told why when they ask again", function()
 	local w, ana, bea, cal = team()
+	ownWindows(ana, bea, cal)
 	-- (2.3.2: on, so "Trade: not invited" below is the block's doing, not the default's)
 	for _, c in ipairs({ ana, bea, cal }) do DRof(c).opts().autoPublic = true; DRof(c).opts().tellBlocked = true end -- (told why: Block and tell them)
 	ask(w, ana, "Dan Miller")
@@ -3002,6 +3007,7 @@ end)
 
 test("scenario 8: non-payer auto-block: every crew window, refuse once in 10 min, a Wuber R gets N blocked, Undo unblocks", function()
 	local w, ana, bea, cal = team()
+	ownWindows(ana, bea, cal)
 	local r = rider(w)
 	w:advance(15)
 	r.W.RequestRide("ana smith")
@@ -3490,6 +3496,7 @@ do
 
 	test("review #1: one window decides a non-payer, after a grace; a PAID during the grace wins", function()
 		local w, ana, bea, cal = team()
+		ownWindows(ana, bea, cal)
 		ask(w, ana, "Dan Miller")
 		summon(w, ana, bea, cal)
 		land(w)

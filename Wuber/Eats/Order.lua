@@ -89,7 +89,7 @@ local BUYER_KEYS = { "No answer from this Mage", "Orders aren't getting through 
 	"Deliver as a Mage", "Wuber Eats is on.", "Mages deliver conjured water and food to you.",
 	"Water", "Food", "%s \194\183 level %d+", "Best for your level", "Ready now", "Made to order",
 	"This Mage hasn't said what they can make.", "This Mage's best", "Stronger", "Weaker",
-	"Check the trade: %s needs level %d.", "You ordered %s.", "Your Mage went offline. The order ended.",
+	"Check the trade: %s needs level %d.", "You ordered %s.", "Don't pay this trade: pay %s.", "Your Mage went offline. The order ended.",
 	"Faster delivery: wait at an Inn or in a city.", "You're at an Inn: your Mage can reach you fast.",
 	"Your Mage is on a flight and can come to you by scroll when they land. Wait at an Inn to be ready." }
 Eats.BUYER_WORDS = BUYER_KEYS

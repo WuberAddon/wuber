@@ -6,8 +6,8 @@
 --   (2.9.2) WuberEatsTargetButton (which = "eatsTarget") over the Mage's "Target <buyer>" pill: "/target <buyer>" from
 --   Eats.TargetMacro, set only in the click, out of combat.
 -- API: UI.SyncSecure, UI.ArmPlaceRequest, UI.RequestButtonState, UI.RequestButtonLine, UI.RequestMissed
--- Internals: BLOCK_TEXT, blockToast, buildSecure, clickBlock, combatRequest, doCancel, hideOverlays, requestBlock, requestMacro, settleLater,
---   animHolds, mouseFoci, frameLabel, clickBlocker
+-- Internals: BLOCK_TEXT, blockToast, buildSecure, cardBlock, cardSeen, cardToast, clickBlock, combatRequest, doCancel, hideOverlays,
+--   requestBlock, requestMacro, settleLater, animHolds, mouseFoci, frameLabel, clickBlocker
 --   (an overlay whose pill moved looks again every 0.1 s for half a second, so it follows a rising sheet)
 -- Uses: UI.Kit
 -- Later: UI.Share (Target, Macro, Shared: the share pill under WuberShareButton), UI.Rider.HeardRows (UI.HeardBlock.Target, Key: the Whisper pill under WuberHeardButton), Net.Heard (W.Heard.Whisper, Whispered)
@@ -65,7 +65,7 @@ local BLOCK_TEXT = W.LWords(function() return {
 	here = W.L["You're already there"],
 	nobody = W.L["No open driver under your price limit"],
 	nonet = W.L["The network is unavailable"],
-	price = W.L["Their price has just changed."], -- (clickBlock) every driver now asks more than the button said
+	price = W.L["Their price has just changed."], -- (clickBlock) every driver now asks more than the button said; (cardBlock) this one does
 } end)
 
 local function placeMaxCopper()
@@ -135,6 +135,34 @@ end
 local function blockToast(why, other)
 	UI.Toast(BLOCK_TEXT[why or ""] or other, "warn")
 	if why == "price" then UI.Refresh(true) end
+end
+
+-- One driver's card (however it was opened): the rider agreed to the price the card opened with, or to a lower one it
+-- showed since. ui.cardPrice = { key, copper } holds it; the card draws a new price within a tenth of a second, too soon to
+-- be read, so a click at a higher one asks nobody, says so once, and the next click is for the price then shown.
+-- cardSeen(d, agreed): UI.Rider.Confirm says which driver it draws; agreed: the card opens now (or a click was just refused).
+local function cardFare(d)
+	if type(W.GuildRideWith) == "function" and call(W.GuildRideWith, d) == true then return 0 end -- on the house: no fare shown
+	return N(d.price) or 0
+end
+
+local function cardSeen(d, agreed)
+	local seen, fare = ui.cardPrice, cardFare(d)
+	if agreed or not seen or seen.key ~= d.key or fare < seen.copper then ui.cardPrice = { key = d.key, copper = fare } end
+end
+
+-- A click on that card's Request button: requestBlock, and "price" when the driver now asks more than that.
+local function cardBlock(key)
+	local why, d = requestBlock(key)
+	local seen = ui.cardPrice
+	if not why and seen and seen.key == d.key and cardFare(d) > seen.copper then why = "price" end
+	return why, d
+end
+
+local function cardToast(why, other)
+	local d = why == "price" and UI.Driver(ui.confirmKey)
+	if d then cardSeen(d, true) end
+	blockToast(why, other)
 end
 
 -- "/w Name-Surname text" checked: one line, a plain name, at most 255 bytes.
@@ -590,10 +618,10 @@ local function combatRequest(b)
 		return
 	end
 	local ride
-	local why = requestBlock(key)
+	local why = cardBlock(key)
 	if not why then ride, why = call(W.RequestRide, key) end
 	if not ride then
-		UI.Toast(BLOCK_TEXT[why or ""] or W.L["Couldn't send the request"], "warn")
+		cardToast(why, W.L["Couldn't send the request"])
 		return
 	end
 	UI.Toast(W.L["Request sent. No whisper in combat."], "info")
@@ -781,7 +809,7 @@ local function buildSecure()
 			return
 		end
 		local key = ui.confirmKey
-		local why, d = requestBlock(key)
+		local why, d = cardBlock(key)
 		if why then return end
 		local macro = requestMacro(d.key, d)
 		if not macro then return end
@@ -816,9 +844,9 @@ local function buildSecure()
 			elseif ui.placeName and not ui.confirmKey then
 				why = clickBlock(self.pill, ui.placeName)
 			else
-				why = requestBlock(ui.confirmKey)
+				why = cardBlock(ui.confirmKey)
 			end
-			blockToast(why, W.L["Couldn't send the request"])
+			cardToast(why, W.L["Couldn't send the request"])
 		end
 	end)
 	secure.cancel = makeSecure("WuberCancelButton", function(self, _, down)
@@ -1225,6 +1253,9 @@ hookUIParentScale()
 Mod.BLOCK_TEXT = BLOCK_TEXT
 Mod.blockToast = blockToast
 Mod.buildSecure = buildSecure
+Mod.cardBlock = cardBlock
+Mod.cardSeen = cardSeen
+Mod.cardToast = cardToast
 Mod.clickBlock = clickBlock
 Mod.doCancel = doCancel
 Mod.hideOverlays = hideOverlays

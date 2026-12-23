@@ -38,9 +38,13 @@ local function summon(w, caster, h1, h2)
 	ok(w:clickPortal(h1)) ok(w:clickPortal(h2)) w:advance(1.5)
 end
 local function blocked(c, k) return c.W.Drive.BlockEntry(k) end
+-- (2.9.6) Ana's own windows: with other people of the crew about, a rider who leaves owing is a row to decide on, not a block
+-- (tests/v296/crew_fare_test.lua)
+local function ownWindows(c, ...) for _, o in ipairs({ ... }) do c.W.Drive.SetBookOwn(o.W.myKey, true) end end
 
 test("r32 b3: AUD-20: control, a rider who walks out owing is blocked (the crew's normal rule)", function()
 	local w, ana, bea, cal = team()
+	ownWindows(ana, bea, cal)
 	ask(w, ana, "Dan Miller") summon(w, ana, bea, cal) w:advance(8)
 	w:tradeCancel(w:player("Dan Miller"))
 	w:leave("Dan Miller")
@@ -65,6 +69,7 @@ end)
 
 test("r32 b3: AUD-20: the last rider who walks out of a two-person party owing is still blocked", function()
 	local w, ana, bea, cal = team()
+	ownWindows(ana, bea, cal)
 	ask(w, ana, "Dan Miller") summon(w, ana, bea, cal) w:advance(8)
 	w:tradeCancel(w:player("Dan Miller"))
 	-- the helpers go first; then Dan walks out, which ends Ana's party (she is out of a group, but did not leave)
