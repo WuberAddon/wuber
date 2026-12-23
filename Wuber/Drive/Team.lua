@@ -533,7 +533,14 @@ end
 local raidRunner = nil
 local askPlain -- (2.9.5, below the offers) one offer to an "Add anyway" member whose Wuber speaks up after all
 
+-- (2.9.8) The version a hello names: digits and dots, and a test build's word ("2.9.6", "2.9.6-dev"). Anything else is no version.
+local function helloVersion(v)
+	local rest = type(v) == "string" and #v <= 16 and v:match("^%d+%.[%d%.]*(.*)$")
+	return rest and (rest == "" or rest:find("^%-%a[%w%.]*$")) and v or nil
+end
+
 local function heardHello(key, name, p)
+	p[3] = helloVersion(p[3])
 	local was = DR.apps[key]
 	local map = W.Int(p[11])
 	DR.apps[key] = { name = name, version = p[3] or "?", role = p[8], class = p[9], at = GetTime(),
@@ -1075,7 +1082,8 @@ local function heardWhisper(kind, key, sender, p)
 		if shownAt and now - shownAt < OFFER_SHOWN then return end
 		if DR.CaptainKey() == key and not DR.IsCaptain() then return end -- already in that crew
 		DR.offerShownAt[key] = now
-		local service = W.Clean(p[3] or "", 32)
+		-- (2.9.8) the card shows Wuber's own words only: "raid" picks the raid card, any other text is not shown
+		local service = p[3] == "raid" and "raid" or ""
 		DR.pendingOffers[key] = { name = sender, service = service, at = now }
 		W.Fire("DRIVE_OFFER", sender, service)
 		return
@@ -1083,6 +1091,7 @@ local function heardWhisper(kind, key, sender, p)
 	if kind == "TY" or kind == "TN" then
 		local o = DR.offers[key]
 		if not o or now - o.at > OFFER_TTL or not DR.IsCaptain() then return end
+		if o.state == "yes" or o.state == "no" then return end -- (2.9.8) one offer, one answer: the same one again changes nothing
 		if kind == "TN" then
 			o.state = "no"
 		else

@@ -846,7 +846,9 @@ local function onBlocked(addon, func)
 		for _, pair in ipairs(CAP_OF) do
 			if func:find(pair[1], 1, true) then cap = pair[2] break end
 		end
-		if not cap and lastTry and W.Now() - lastTry.at < 0.5 and func:find("UNKNOWN", 1, true) then cap = lastTry.cap end
+		-- (2.9.8) never the crew's messages: they go out right behind an invite or a whisper, and a refusal of their own comes while
+		-- the call runs (the guard above). A guess would switch them off for good
+		if not cap and lastTry and lastTry.cap ~= "comm" and W.Now() - lastTry.at < 0.5 and func:find("UNKNOWN", 1, true) then cap = lastTry.cap end
 		if cap then block(cap, func) end
 	end
 	if W.blocked[func] then return end
