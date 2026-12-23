@@ -285,7 +285,7 @@ local function rowOf(c)
 	if type(win) ~= "table" or call(win.IsVisible, win) ~= true then return nil end
 	local found, n = nil, 0
 	local function walk(f, depth)
-		if found or depth > 12 or n > 3000 then return end
+		if found or depth > 40 or n > 8000 then return end
 		n = n + 1
 		if call(f.IsVisible, f) ~= true then return end
 		if f.c == c then found = f return end

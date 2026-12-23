@@ -348,6 +348,9 @@ function L.PhotoReset(W)
 	if type(UI) ~= "table" then return end
 	local st = type(UI.state) == "table" and UI.state or {}
 	if type(st.rcOffer) == "table" and fn(st.rcOffer, "Hide") then st.rcOffer:Hide() end
+	-- (3.0.0) the login tip is a card of its own that stays till it is answered: it goes with its shot
+	local Tips = mod(W, "UI.Tips")
+	if Tips and fn(Tips, "Up") and Tips.Up() and fn(Tips, "Hide") then pcall(Tips.Hide) end
 	local Wr = mod(W, "UI.Rider.Wrapped")
 	if Wr and fn(Wr, "Shown") and Wr.Shown() and fn(Wr, "Close") then pcall(Wr.Close) end
 	local Dec = mod(W, "UI.Driver.Decide")

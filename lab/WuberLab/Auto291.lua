@@ -152,7 +152,7 @@ end
 local function collect(f, out, depth)
 	out = out or {}
 	depth = depth or 0
-	if type(f) ~= "table" or depth > 14 then return out end
+	if type(f) ~= "table" or depth > 40 then return out end
 	local okT, kind = pcall(function() return f:GetObjectType() end)
 	if okT and kind == "FontString" then
 		if shown(f) then out[#out + 1] = { fs = f, text = str(call(f.GetText, f)) or "" } end
@@ -193,7 +193,7 @@ end
 local function blankButtons(root)
 	local bad = {}
 	local function walk(f, depth)
-		if depth > 14 or not shown(f) then return end
+		if depth > 40 or not shown(f) then return end
 		local okC, click = pcall(function() return f:GetScript("OnClick") end)
 		if okC and type(click) == "function" then
 			local lab = f.label or f.text or f.Text

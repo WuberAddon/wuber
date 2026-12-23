@@ -432,7 +432,7 @@ screen({
 		local hidePill = findVisibleHidePill(W)
 		if not hidePill then return { result("Hide this driver ownColour", "look", "Hide this driver pill did not open") } end
 
-		local redRgb = W.T and type(W.T.RGB) == "function" and { W.T.RGB("red") } or { 1, 0.36, 0.48, 1 }
+		local redRgb = type(W.Theme) == "table" and type(W.Theme.Look) == "function" and { W.Theme.RGB(W.Theme.Look("danger.text")) } or { 1, 0.36, 0.48, 1 }
 		local pillTop, pillWhy = topmostAt(W, hidePill)
 		local out
 		if not pillTop then

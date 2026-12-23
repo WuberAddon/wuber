@@ -1281,6 +1281,7 @@ screen({ id = "a_coach_2", side = "rider", maxWait = 6,
 		local UI = W.UI
 		if not (type(UI) == "table" and fn(UI, "CoachStep") and fn(UI, "ReplayCoach")) then return "no coach in this Wuber" end
 		P.homeBase(W, P.demoDrivers())
+		if type(W.Drive) == "table" then K.stub(W.Drive, "Busy", function() return false end) end -- (as a_replay_tips)
 		if type(W.db) == "table" then W.db.coach = false end
 		if fn(UI, "Show") then pcall(UI.Show, "home") end
 		pcall(UI.ReplayCoach)
