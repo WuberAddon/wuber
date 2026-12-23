@@ -71,7 +71,7 @@ not the folder.
 |---|---|---|
 | `Wuber/Core/` | 14 | 7640 |
 | `Wuber/Locales/` | 9 | 47925 |
-| `Wuber/Net/` | 41 | 28776 |
+| `Wuber/Net/` | 41 | 28777 |
 | `Wuber/Theme/` | 6 | 7279 |
 | `Wuber/Theme/Skins/` | 10 | 1144 |
 | `Wuber/FX/` | 4 | 6718 |
@@ -86,7 +86,7 @@ not the folder.
 | `Wuber/UI/Eats/` | 6 | 3519 |
 | `Wuber/Stow/` | 6 | 1005 |
 | `Wuber/UI/Stow/` | 3 | 1456 |
-| total | 210 | 206584 |
+| total | 210 | 206585 |
 
 ### Modules in load order
 
@@ -335,7 +335,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/net/transport_test.lua` (not written yet); standalone: no
 
 #### 31. Net.Beacons
-`Wuber/Net/Beacons.lua`, 1645 lines. D/X/Q both ways: drivers heard by riders (heardBeacon, W.DriversSorted, W.Prominence, W.Ping) and the driver side (provider/engine, W.SendBeacon, the whisper push to riders, Q answers, W.SetDriving).
+`Wuber/Net/Beacons.lua`, 1646 lines. D/X/Q both ways: drivers heard by riders (heardBeacon, W.DriversSorted, W.Prominence, W.Ping) and the driver side (provider/engine, W.SendBeacon, the whisper push to riders, Q answers, W.SetDriving).
 
 - API: W.hiddenDrivers, W.ExpireDrivers, W.HiddenByMe, W.IsHidden, W.HeardDriver, W.DriversChanged, W.DriversSorted, W.OwnWordFirst, W.LowerFare, W.OwnWordRows, W.RowStanding (2.9.6: a driver's own word counts before others'), W.EvenNumber, W.TieRank (2.9.6: who comes first at one price), W.Prominence, CX.ping, W.Ping, W.provider, W.engine, W.DriverImpl, W.SetEngine, W.SetLocalDriver, W.Provider, W.DriverBeacon, W.BeaconFor, W.PriceOk, W.RealmHere, W.CleanRealm, CX.isolated, CX.beacon, CX.found, W.SendBeacon, W.RiderBooked, W.SetDriving, W.ChannelTestD (Net.Channels' test of a name: her unchanged D there), W.RealmClaimTag, W.HeardRealmClaim, W.RealmClaims, W.ResetRealmClaims (2.9.0: realm type learned from other players, D field 32, Q field 9), W.InMyGuild, W.GuildRideWith (2.8.2: "Guild rides on the house", D field 31), NETK.{RIDER_KEEP,PUSH_MAX,REPLY_QUIET,REPLY_CAP,STAGGER_MAX,BOOKED_FOR,DRIVER_TTL_WHISPER,PRICE_GRACE_WHISPER}
 - Uses: Net.Base, Net.Community, Net.Transport; Later: Net.Counts (W.CountBelieved: D field 22), FX.Emblem (W.EmblemHeard: beacon D field 20, W.EmblemFlag: our D field 20 and Q field 2), Net.Channels (dirty, room, dirtySent: a dropped D goes once when one would pass)
