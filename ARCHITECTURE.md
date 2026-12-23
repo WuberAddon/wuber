@@ -70,13 +70,13 @@ not the folder.
 | Folder | Modules | Lines |
 |---|---|---|
 | `Wuber/Core/` | 14 | 7640 |
-| `Wuber/Locales/` | 9 | 47925 |
+| `Wuber/Locales/` | 9 | 47979 |
 | `Wuber/Net/` | 42 | 29909 |
 | `Wuber/Theme/` | 6 | 7279 |
 | `Wuber/Theme/Skins/` | 10 | 1144 |
-| `Wuber/FX/` | 4 | 6718 |
+| `Wuber/FX/` | 4 | 6655 |
 | `Wuber/FX/Living/` | 2 | 5220 |
-| `Wuber/UI/` | 24 | 18671 |
+| `Wuber/UI/` | 24 | 18681 |
 | `Wuber/UI/Rider/` | 17 | 15701 |
 | `Wuber/UI/Settings/` | 5 | 6644 |
 | `Wuber/UI/Map/` | 4 | 2813 |
@@ -86,7 +86,7 @@ not the folder.
 | `Wuber/UI/Eats/` | 6 | 3519 |
 | `Wuber/Stow/` | 6 | 1005 |
 | `Wuber/UI/Stow/` | 3 | 1456 |
-| total | 211 | 207854 |
+| total | 211 | 207855 |
 
 ### Modules in load order
 
@@ -103,7 +103,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/core/registry_test.lua`; standalone: no
 
 #### 2. Locales.deDE
-`Wuber/Locales/deDE.lua`, 5314 lines. the German (deDE) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/deDE.lua`, 5320 lines. the German (deDE) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.deDE
 - Uses: (none); Later: (none)
@@ -111,7 +111,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: (none); standalone: yes
 
 #### 3. Locales.esES
-`Wuber/Locales/esES.lua`, 5313 lines. the Spanish (Spain) (esES) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/esES.lua`, 5319 lines. the Spanish (Spain) (esES) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.esES
 - Uses: (none); Later: (none)
@@ -119,7 +119,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: (none); standalone: yes
 
 #### 4. Locales.esMX
-`Wuber/Locales/esMX.lua`, 5316 lines. the Spanish (Latin America) (esMX) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/esMX.lua`, 5322 lines. the Spanish (Latin America) (esMX) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.esMX
 - Uses: (none); Later: (none)
@@ -127,7 +127,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: (none); standalone: yes
 
 #### 5. Locales.frFR
-`Wuber/Locales/frFR.lua`, 5311 lines. the French (frFR) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/frFR.lua`, 5317 lines. the French (frFR) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.frFR
 - Uses: (none); Later: (none)
@@ -135,7 +135,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: (none); standalone: yes
 
 #### 6. Locales.koKR
-`Wuber/Locales/koKR.lua`, 5311 lines. the Korean (koKR) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/koKR.lua`, 5317 lines. the Korean (koKR) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.koKR
 - Uses: (none); Later: (none)
@@ -143,7 +143,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: (none); standalone: yes
 
 #### 7. Locales.ptBR
-`Wuber/Locales/ptBR.lua`, 5319 lines. the Portuguese (Brazil) (ptBR) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/ptBR.lua`, 5325 lines. the Portuguese (Brazil) (ptBR) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.ptBR
 - Uses: (none); Later: (none)
@@ -151,7 +151,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: (none); standalone: yes
 
 #### 8. Locales.ruRU
-`Wuber/Locales/ruRU.lua`, 5419 lines. the Russian (ruRU) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/ruRU.lua`, 5425 lines. the Russian (ruRU) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.ruRU
 - Uses: (none); Later: (none)
@@ -159,7 +159,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: (none); standalone: yes
 
 #### 9. Locales.zhCN
-`Wuber/Locales/zhCN.lua`, 5311 lines. the Simplified Chinese (zhCN) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/zhCN.lua`, 5317 lines. the Simplified Chinese (zhCN) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.zhCN
 - Uses: (none); Later: (none)
@@ -167,7 +167,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: (none); standalone: yes
 
 #### 10. Locales.zhTW
-`Wuber/Locales/zhTW.lua`, 5311 lines. the Traditional Chinese (zhTW) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/zhTW.lua`, 5317 lines. the Traditional Chinese (zhTW) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.zhTW
 - Uses: (none); Later: (none)
@@ -1095,7 +1095,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/r25_a_tips.lua`; standalone: no
 
 #### 126. UI.WhatsNew
-`Wuber/UI/WhatsNew.lua`, 672 lines. a "What's new" card after an update (2.8.0: first the small update card: the time Wuber has saved this player, one news line and [Read more]): one card per version, once per account, a couple of seconds after login; never on a fresh install, in combat, on a ride, on a flight, while summoning or over another card that opened by itself. The words are one table keyed by version (Mod.NOTES).
+`Wuber/UI/WhatsNew.lua`, 682 lines. a "What's new" card after an update (2.8.0: first the small update card: the time Wuber has saved this player, one news line and [Read more]): one card per version, once per account, a couple of seconds after login; never on a fresh install, in combat, on a ride, on a flight, while summoning or over another card that opened by itself. The words are one table keyed by version (Mod.NOTES).
 
 - API: Mod.NOTES, Mod.Version, Mod.Pending, Mod.Card, Mod.Show, Mod.Expand, Mod.Hide, Mod.Block, Mod.Why, Mod.Longest, Mod.Layout, Mod.PlaceBeside, Mod.SavedLine, Mod.NoRoom Show(v[, expanded]): (2.8.0) the small update card (the title, the time saved, one news line, [Read more], the x); Expand(): [Read more] opens the same card with the lines and one button, [Got it]. [Got it] and the cross count as seen. SavedLine([sec]): the small card's first line ("Wuber has saved you about 3 hours of travel": minutes, hours up to two days, then days), nil under a minute (the card then says "Your rides will count the time you save."). A NOTES entry may carry short = W.L[...]: the small card's news line (else its first line). Version(): this copy's version as "major.minor.patch" ("2.4.3-dev" counts as "2.4.3"), or nil. Pending(): the version whose card is due this session, or nil. Block(): the first rule that holds it back, or nil. Why(): nil, or the line /wuber why prints while the card is held back ("What's new card: ..."); read-only.
 - Uses: UI.Kit; Later: Drive (Busy); UI.MayOpen (UI.Kit) answers for the other self-opening things
@@ -1535,9 +1535,9 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/clickers/e_tabs_test.lua`; standalone: no
 
 #### 181. FX.Nameplates
-`Wuber/FX/Nameplates.lua`, 3229 lines. crowns and badges over heads, and the mouse-over tooltip line (was Nameplates.lua).
+`Wuber/FX/Nameplates.lua`, 3166 lines. crowns and badges over heads, and the mouse-over tooltip line (was Nameplates.lua).
 
-- API: W.Plates (2.6.5: P.CastPortalOn, P.CastPortalOff, P.CastPortalUpdate, P.CastPortal: the warlock's portal; P.BeamOn, P.BeamOff, P.Beam: the rider beamed up; 2.8.1/2.8.2 BALLER MODE: W.BallerMark, W.BallerMarked, W.BallerMarkLeft, P.BallerSweep, P.BallerEnsureSelf, P.BallerSelf, P.BallerSelfTicking, P.BallerRestore, P.MarkTop, P.StackBottom, P.SelfShadesUp: the Gold Aviator Shades and the one over-head stack; 2.9.0 GLOW UP: P.GlowSweep, P.GlowSelf, P.GlowHolder, P.GlowCount, P.GlowReleaseAll, P.GLOW, and the stack's "glow" layer; 2.9.0 Christmas hat: P.XmasSweep, P.XmasEnsureSelf, P.XmasReleaseAll, P.XmasHolder, P.XmasSelf, P.XmasCount; 2.9.2 top driver ranks: P.TopRankHolder; 2.9.5: P.PlateLift, how far everything over a head goes up on a plate another nameplate addon draws)
+- API: W.Plates (2.6.5: P.CastPortalOn, P.CastPortalOff, P.CastPortalUpdate, P.CastPortal: the warlock's portal; P.BeamOn, P.BeamOff, P.Beam: the rider beamed up; 2.8.1/2.8.2 BALLER MODE: W.BallerMark, W.BallerMarked, W.BallerMarkLeft, P.BallerSweep, P.BallerEnsureSelf, P.BallerSelf, P.BallerSelfTicking, P.BallerRestore, P.MarkTop, P.StackBottom, P.SelfShadesUp: the Gold Aviator Shades and the one over-head stack; 2.9.0 GLOW UP: P.GlowSweep, P.GlowSelf, P.GlowHolder, P.GlowCount, P.GlowReleaseAll, P.GLOW, and the stack's "glow" layer; 2.9.0 Christmas hat: P.XmasSweep, P.XmasReleaseAll, P.XmasHolder, P.XmasCount; 2.9.2 top driver ranks: P.TopRankHolder; 2.9.5: P.PlateLift, how far everything over a head goes up on a plate another nameplate addon draws)
 - Uses: Theme.Widgets; Later: (none)
 - Events: listens On NAME_PLATE_UNIT_ADDED, On NAME_PLATE_UNIT_REMOVED, On PLAYER_ENTERING_WORLD, Listen SETTINGS, Listen DRIVERS, Listen RITUAL, Listen RIDE, Listen DRIVE_RITUAL, Listen DRIVE_GLOW, Listen RIDE_GLOW, On PLAYER_REGEN_DISABLED, On PLAYER_REGEN_ENABLED, login; fires (none)
 - Test: `tests/fx/nameplates_test.lua` (not written yet); standalone: no

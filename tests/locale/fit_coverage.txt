@@ -339,6 +339,7 @@ drawn	Don't pay this trade: pay %s.
 drawn	Don't serve again until %s
 drawn	Don't show
 drawn	Don't show again
+drawn	Don't want to see the hats? Switch them off in Settings, under Sound and effects.
 drawn	Done
 drawn	Drag the grip to put your driver window where you like it.
 drawn	Drag to move
@@ -530,6 +531,7 @@ drawn	Marks this summon paid at no charge
 drawn	Me
 drawn	Medium
 drawn	Memory usage isn't available right now.
+drawn	Merry Christmas! Other Wuber players wear a Santa hat on 24 and 25 December.
 drawn	Messages
 drawn	Midnight Neon
 drawn	Molten
@@ -557,8 +559,8 @@ drawn	New effects for every ride: a new portal opening, riders beamed up, a Than
 drawn	New title
 drawn	New to driving? You Drive, You Decide asks a few short questions and sets Wuber up your way.
 drawn	Next
-drawn	Next stop %s? %s · %s · %s
 drawn	Next stop %s? %s summons there · %s.
+drawn	Next stop %s? %s · %s · %s
 drawn	Next stop rides
 drawn	Next stop · %s
 drawn	Next tip
@@ -1029,6 +1031,7 @@ drawn	What's new in Wuber 2.9.3
 drawn	What's new in Wuber 2.9.4
 drawn	What's new in Wuber 2.9.5
 drawn	What's new in Wuber 2.9.6
+drawn	What's new in Wuber 2.9.7
 drawn	What's new in Wuber 2.9.8
 drawn	When riders wait
 drawn	When the summon window shows, accept it.

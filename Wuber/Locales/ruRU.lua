@@ -5242,6 +5242,9 @@ L["Search for a place to see only the drivers who go there. Missing WoW Forever 
 L["Your VIG mark needs a new code, made for this character. Ask for it where you got the first one."] = "Для вашего знака VIG нужен новый код, созданный для этого персонажа. Попросите его там же, где получили первый."
 L["%s is not marked as your own window, so it can't change your settings. If it is yours, switch on My own window on the Crew page."] = "%s не отмечен как ваше окно, поэтому не может менять ваши настройки. Если это ваше окно, включите «Моё окно» на странице «Команда»."
 L["Answer the open group invite first. Then %s can invite you."] = "Сначала ответьте на открытое приглашение в группу. Потом %s сможет вас пригласить."
+L["What's new in Wuber 2.9.7"] = "Что нового в Wuber 2.9.7"
+L["Merry Christmas! Other Wuber players wear a Santa hat on 24 and 25 December."] = "С Рождеством! 24 и 25 декабря другие игроки с Wuber носят новогодний колпак."
+L["Don't want to see the hats? Switch them off in Settings, under Sound and effects."] = "Не хотите видеть колпаки? Отключите их в настройках, в разделе «Звук и эффекты»."
 L["%s pressed Open, so you are open too."] = "%s: нажата кнопка «Открыть», поэтому вы тоже открыты."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.

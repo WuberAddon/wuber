@@ -205,6 +205,11 @@ notes["2.9.6"] = {
 	W.L["If your messages stop coming back on Wuber's channel, Wuber now finds its way back much sooner."],
 	W.L["Where to? now shows how many Mages deliver, and a place you book never costs more than the button said."],
 }
+notes["2.9.7"] = {
+	title = W.L["What's new in Wuber 2.9.7"],
+	W.L["Merry Christmas! Other Wuber players wear a Santa hat on 24 and 25 December."],
+	W.L["Don't want to see the hats? Switch them off in Settings, under Sound and effects."],
+}
 notes["2.9.8"] = {
 	title = W.L["What's new in Wuber 2.9.8"],
 	W.L["Riders find a driver faster, and Wuber copes better when its channel is crowded."],

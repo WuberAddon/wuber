@@ -5136,6 +5136,9 @@ L["Search for a place to see only the drivers who go there. Missing WoW Forever 
 L["Your VIG mark needs a new code, made for this character. Ask for it where you got the first one."] = "你的 VIG 標記需要一個專為該角色製作的新代碼。請向給你第一個代碼的人索取。"
 L["%s is not marked as your own window, so it can't change your settings. If it is yours, switch on My own window on the Crew page."] = "%s 沒有被標記為你自己的視窗，所以不能更改你的設定。如果是你的，請在車隊頁面開啟「我自己的視窗」。"
 L["Answer the open group invite first. Then %s can invite you."] = "請先處理已開啟的小隊邀請，然後 %s 才能邀請你。"
+L["What's new in Wuber 2.9.7"] = "Wuber 2.9.7 新內容"
+L["Merry Christmas! Other Wuber players wear a Santa hat on 24 and 25 December."] = "聖誕快樂！12月24日和25日，其他Wuber玩家會戴上聖誕帽。"
+L["Don't want to see the hats? Switch them off in Settings, under Sound and effects."] = "不想看到聖誕帽？可以在「設定」的「音效與特效」中關閉。"
 L["%s pressed Open, so you are open too."] = "%s 點了「開放」，所以你也已開放。"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
