@@ -15,7 +15,7 @@ return {
 	open = function(g) g.UI.OpenSettings("riding") end,
 	frame = function(g) return g.UI.settings.ridingAdv end,
 	data = function(g) g.W.SetAdvanced(true) end,
-	words = { folded = 120, unfolded = 140 }, -- (what Wuber sends is said in full, on purpose)
+	words = { folded = 120, unfolded = 160 }, -- (what Wuber sends is said in full, on purpose; wide, the shell's list of pages stands beside it and is counted: 25 words)
 	states = {
 		{ id = "network", after = to("groupShare"), shows = { "Share drivers with my guild and group" } },
 		{ id = "driver", after = to("autoAccept"), shows = { "Your driver", "Auto-accept my driver's invite", "Leave the driver's group after I pay" } },

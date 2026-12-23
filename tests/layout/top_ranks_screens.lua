@@ -99,8 +99,9 @@ function X.install(L, W)
 		local ds = w.drivers
 		if type(ds) ~= "table" or type(ds["mia runner"]) ~= "table" then return end
 		ds["mia runner"].rank = 99999
+		ds["mia runner"].price = 10000 -- (3.0.0: a fare under 1g is drawn quietly, a high rank or not)
 		if type(ds["bob stone"]) == "table" then ds["bob stone"].rank = 10000 end
-		if type(ds["ivy moss"]) == "table" then ds["ivy moss"].rank = 4000 end
+		if type(ds["ivy moss"]) == "table" then ds["ivy moss"].rank, ds["ivy moss"].price = 4000, 12000 end
 	end
 	local function postHome(w)
 		local cards = w.UI.state and w.UI.state.cards or {}

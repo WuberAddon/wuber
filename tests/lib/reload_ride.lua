@@ -463,7 +463,7 @@ function STEPS.group(s)
 	if s.byHandInvite then
 		local d = s:driver()
 		T.openDrive(d)
-		s:click(d, "^ · " .. words(d, "in the queue") .. "$")
+		s:click(d, "^[ ·]*" .. words(d, "in the queue") .. "$") -- (the row; a dot stands before the words up to 2.9.6)
 	end
 	s:waitFor("the rider is in the driver's group", function()
 		local p = s.w:player(RIDER)

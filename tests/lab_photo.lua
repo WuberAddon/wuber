@@ -109,7 +109,7 @@ local function joined(texts) return table.concat(texts, " | ") end
 local EXPECT = {
 	home = "Mia", home_empty = "No drivers online", home_bounty = "Gadgetzan", confirm = "Mia", portal = "Accept summon",
 	portal_founder = "Nia", tracker = "clickers tapped", pay = "20%", stranger = "isn't your driver", done_paid = "Share",
-	done_unpaid = "Not paid", raincheck = "offers a raincheck", trips = "Your trips", wrapped = "Azeroth", wrapped_summary = "That's a wrap",
+	done_unpaid = "Not paid", raincheck = "offers a raincheck", trips = "Your trips", wrapped = "Azeroth", wrapped_summary = " in short",
 	console_open = "Summon Dan", button_summoning = "Summoning Dan", button_portal = "CLICK THE PORTAL",
 	button_waiting = "Waiting for Eve", console_closed = "Closed", menu_chat = "Get Wuber", note = "Never the rider",
 	row_marks = "Dan Rider", customers = "Fay Storm", crew = "my window", demand = "want Gadgetzan", pvp = "Danger nearby",
@@ -592,10 +592,19 @@ local function probeOn(c)
 		end
 		local e = W.UI.drive and W.UI.drive.screens and W.UI.drive.screens.earnings
 		if e then
-			p.range, p.tot, p.hours = e.range, e.tot, e.hours
-			local hm = (e.heatW and e.heatW:IsShown()) and e.heatW or e.heat
-			p.grid, p.picked = hm and hm.grid, hm and hm.picked
-			p.info = hm and hm.info and hm.info:GetText()
+			-- (3.0.0) what the page was drawn from: its bars, its squares and the words of its top card (copied: it fills these tables again)
+			local d = e.data or {}
+			local function nums(x) return { copper = x.copper, rides = x.rides, open = x.open, asks = x.asks } end
+			p.range, p.top = e.range, {}
+			for k, v in pairs(d.top or {}) do p.top[k] = v end
+			for _, b in ipairs(d.chart and d.chart.bars or {}) do p.hours = p.hours or {} p.hours[b.id] = nums(b) end
+			for _, x in ipairs(d.heat and d.heat.has and d.heat.cells or {}) do
+				p.grid = p.grid or {}
+				p.grid[x.wday] = p.grid[x.wday] or {}
+				p.grid[x.wday][x.hour] = nums(x)
+			end
+			p.picked = d.heat and d.heat.picked
+			p.info = e.heat and e.heat.info and e.heat.info:GetText()
 		end
 		p.customers = {}
 		for _, x in ipairs(DR.Customers() or {}) do p.customers[x.key] = x.rides end
@@ -658,7 +667,7 @@ test("lab photo: the tour's demo data adds up (shift split = takings, casts = ri
 				check((p.customers[k] or 0) == n, tag .. k .. ": " .. tostring(p.customers[k]) .. " rides in Customers, " .. n .. " before this ride in the queue")
 			end
 		elseif e.s.id == "earnings" or e.s.id == "earnings_heatmap" then
-			local hrs, grid, tot = p.hours or {}, p.grid, p.tot or {}
+			local hrs, grid, top = p.hours or {}, p.grid, p.top or {}
 			check(grid ~= nil, tag .. "a heatmap")
 			for h = 0, 23 do
 				local col = { copper = 0, rides = 0, open = 0, asks = 0 }
@@ -672,10 +681,14 @@ test("lab photo: the tour's demo data adds up (shift split = takings, casts = ri
 					check((b[k] or 0) == v, tag .. ("hour %02d: the bar's %s %s, the heatmap's %s"):format(h, k, tostring(b[k]), tostring(v)))
 				end
 			end
-			for _, k in ipairs({ "copper", "rides", "open", "asks" }) do
-				check(sum(hrs, k) == (tot[k] or -1), tag .. "summary " .. k .. " " .. tostring(tot[k]) .. ", the bars add up to " .. sum(hrs, k))
+			-- the top card's words are those of the bars' sums
+			local rides, asks, h = sum(hrs, "rides"), sum(hrs, "asks"), sum(hrs, "open") / 60
+			local open = h < 1 and ("%d min open"):format(math.floor(h * 60 + 0.5)) or ("%s h open"):format(h >= 10 and tostring(math.floor(h + 0.5)) or (("%.1f"):format(h):gsub("%.0$", "")))
+			for k, want in pairs({ rides = rides .. (rides == 1 and " ride" or " rides"), gold = W.Money(sum(hrs, "copper")), open = open }) do
+				check(top[k] == want, tag .. "summary " .. k .. " '" .. tostring(top[k]) .. "', the bars add up to '" .. want .. "'")
 			end
-			check((tot.rides or 0) > 0, tag .. "rides logged")
+			check(has(tostring(top.statsTip), asks .. (asks == 1 and " rider asked" or " riders asked")), tag .. "summary '" .. tostring(top.statsTip) .. "', the bars' askers are " .. asks)
+			check(rides > 0, tag .. "rides logged")
 			if e.s.id == "earnings_heatmap" then
 				check(p.picked ~= nil, tag .. "no square tapped")
 				check(p.info and not has(p.info, "Tap a square") and has(p.info, "riders asked"), tag .. "the tapped square's numbers: " .. tostring(p.info))

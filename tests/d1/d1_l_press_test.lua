@@ -315,6 +315,7 @@ local function textOf(f)
 	return s
 end
 local function off(f)
+	if f.wuberDrawn and f.controls and f.onClick == nil and f.onHold == nil then return true end -- (3.0.0) a T.ItemRow with nothing to click: it only has a tip
 	if f.inactive or f.disabled then return true end
 	return f.IsEnabled and f:IsEnabled() == false
 end

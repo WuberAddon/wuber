@@ -120,6 +120,17 @@ test("locale k riderA: the Ride screen's sentences (accepted, invited, summoning
 	both("arrived", "Waiting for Mia to trade")
 end)
 
+-- (3.0.0) the comparison's tooltip: its first line is the one the page leaves out when the verdict says the same
+local function compareTip(c)
+	for _, f in ipairs(c.frames) do
+		local t = f.wuberTip
+		local title = type(t) == "table" and (type(t.title) == "function" and t.title(f) or t.title)
+		if title and T.H.visible(f) and tostring(title):find("Fly or summon?", 1, true) then
+			return tostring(type(t.text) == "function" and t.text(f) or t.text)
+		end
+	end
+end
+
 local function confirmTexts(lang)
 	local w = T.newWorld()
 	local d = T.driver(w)
@@ -131,7 +142,7 @@ local function confirmTexts(lang)
 	r.W.UI.Show("home")
 	w:advance(2)
 	T.openConfirm(r, "anita lift")
-	local text = seen(r)
+	local text = seen(r) .. " | " .. (compareTip(r) or "no comparison")
 	T.clean(w)
 	return text
 end

@@ -75,7 +75,7 @@ test("player outcomes: ring-told driver appears under Open now without Group ful
 	local ListBar = r.W.Mod("UI.Rider.ListBar")
 	r.W.db.listButtons = true r.W.UI.Refresh(true) w:advance(0.2) -- (2.8.1) the Sort and Open now chips are off by default
 	ok(r:clickText("Open now"), "player clicks Open now chip")
-	w:advance(0.5)
+	w:advance(1) -- (3.0.0: a click in the half second after a row moved opens the page with Request held for a moment, UI.Rider.Cards)
 	ok(ListBar.FreeOnly(), "Open now filter is active")
 
 	local ui = r.W.UI

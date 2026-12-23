@@ -31,6 +31,8 @@ function X.install(L, W)
 					if r ~= true then return r end
 					local t = K and type(K.tour) == "function" and K.tour()
 					if not (t and type(K.stub) == "function") then return "no shot stub (L.PhotoKit)" end
+					t.shotStubs = t.shotStubs or {}
+					t.shotStubs[#t.shotStubs + 1] = { w, "ChannelNote", w.ChannelNote } -- (L.PhotoReset puts it back: the next screens have no such line)
 					K.stub(w, "ChannelNote", function() return w.L[sc[5]], "full" end)
 					if type(w.UI.RefreshNow) == "function" then w.UI.RefreshNow() end
 					if type(w.Driver) == "table" and type(w.Driver.RefreshNow) == "function" then w.Driver.RefreshNow() end

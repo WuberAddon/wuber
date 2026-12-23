@@ -221,7 +221,9 @@ test("d3 a: every character that isn't plain ASCII in Wuber's code is in all thr
 	ok(files > 80, "read the addon's files, got " .. files)
 	ok(found[0xB7], "control: the middle dot is found")
 	for _, rel in ipairs(marked) do
-		ok(rel:gsub("\\", "/") == "Net/Outreach.lua", "the mark (matched, never drawn) is only for the channel names of Net/Outreach.lua, found in " .. rel)
+		rel = rel:gsub("\\", "/")
+		ok(rel == "Net/Outreach.lua" or rel == "UI/Coach.lua", -- (Coach: the full stops a sentence is cut at; the words themselves are the language file's)
+			"the mark (matched, never drawn) is only for the channel names of Net/Outreach.lua and the full stops of UI/Coach.lua, found in " .. rel)
 	end
 	for cp, rel in pairs(found) do
 		for weight, name in pairs(WEIGHTS) do

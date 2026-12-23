@@ -27,10 +27,13 @@ test("pitrickle settings rebuild after unknown key refreshes badges and hidden r
 	ok(st.panel ~= oldPanel, "panel was rebuilt once player key became known")
 
 	-- Rebuilt controls must be synced, not skipped due to stale caches
-	eq(st.hiddenRowFrame:IsShown(), false, "hidden drivers row stays hidden when 0 drivers are hidden")
 	eq(st.badges[1].chosen, true, "default badge tile is marked chosen on the rebuilt panel")
 	eq(st.badges[1].ring:IsShown(), true, "chosen badge ring is shown on the rebuilt panel")
 	eq(st.badgeName:GetText(), st.badges[1].badgeName, "badge name text is populated on the rebuilt panel")
+
+	-- (3.0.0: a page of the rebuilt panel is made when it opens; the hidden drivers' row is on the Riding page)
+	W.UI.OpenSettings("riding")
+	eq(st.hiddenRowFrame:IsShown(), false, "hidden drivers row stays hidden when 0 drivers are hidden")
 
 	T.clean(w)
 end)

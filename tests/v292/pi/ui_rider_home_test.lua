@@ -24,6 +24,6 @@ test("v292 pi FillPlaceChips does not duplicate a place chip with different casi
 	eq(#shown, 2, "expected only All and Orgrimmar chips, got: " .. table.concat(shown, ", "))
 	eq(shown[1], "ALL")
 	eq(shown[2], "Orgrimmar")
-	ok(row.list[2].tagOn == true, "Orgrimmar chip should be selected")
+	ok(row.list[2].on == true and row.list[1].on == false, "Orgrimmar chip should be selected, and it alone")
 	T.clean(w)
 end)

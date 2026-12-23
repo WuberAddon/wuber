@@ -42,6 +42,19 @@ local function hasText(a, want)
 	return false
 end
 
+-- (3.0.0) a driver's row says "Busy" where the long words find no room, and its tooltip has them whole
+local function rowSays(a, want)
+	if hasText(a, want) then return true end
+	for _, f in ipairs(a.frames) do
+		local t = f.wuberTip
+		if type(t) == "table" and H.visible(f) and hasText(a, "Busy") then
+			local text = type(t.text) == "function" and t.text(f) or t.text
+			if type(text) == "string" and text:find(want, 1, true) then return true end
+		end
+	end
+	return false
+end
+
 local function openSettingsRow(w, a)
 	a.W.SetAdvanced(true)
 	if not (a.W.UI.state and a.W.UI.state.win and a.W.UI.state.win:IsShown()) then
@@ -131,7 +144,7 @@ test("crew on call 3: two saved crew not in group: Open works, busy beacon, ride
 	eq(d and d.onCall, true, "rider sees onCall")
 	r.W.UI.Toggle(true)
 	w:advance(1)
-	ok(hasText(r, CHIP_TEXT), "rider card chip says crew on call: a short extra wait")
+	ok(rowSays(r, CHIP_TEXT), "rider card chip says crew on call: a short extra wait")
 
 	local ride = r.W.RequestRide(key(ANA))
 	ok(ride ~= nil, "rider's request is accepted")
@@ -244,7 +257,7 @@ test("crew on call 8: rider Cards and Confirm hide bring-helpers/friends when on
 	-- 1. onCall = true, team = 1: Cards and Confirm must NOT show Bring 2 helpers / Bring 2 friends
 	r.W.UI.Toggle(true)
 	w:advance(1)
-	ok(hasText(r, CHIP_TEXT), "onCall card shows crew on call chip")
+	ok(rowSays(r, CHIP_TEXT), "onCall card shows crew on call chip")
 	ok(not hasText(r, "Bring 2 helpers"), "onCall card does not show Bring 2 helpers")
 
 	r.W.UI.Show("confirm", key(ANA))

@@ -86,12 +86,14 @@ return function(T)
 		w:advance(1.5)
 	end
 
-	-- the window's own tips and questions (its size, a friend with a Warlock ...) lie over Ride home until they are answered: put away
+	-- the window's own tips and questions (its size, a friend with a Warlock ...) lie over Ride home until they are answered: put away.
+	-- How many there are is each Wuber's own (3.0.0 asks less), so this takes the same time with either and the script goes on at the same moment
 	function P.answer(w, c)
+		local till = w.time + 6
 		for _ = 1, 8 do
 			local words
 			for _, english in ipairs({ "Skip tips", "No thanks", "Not now", "Done" }) do if not words and P.sees(c, english) then words = english end end
-			if not words then return end
+			if not words then return w:advance(math.max(0, till - w.time)) end
 			P.clickWords(c, words)
 			w:advance(1.5)
 		end
