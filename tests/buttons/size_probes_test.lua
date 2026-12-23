@@ -84,7 +84,7 @@ test("size probe gate: every control of the size card has a row and no row is st
 		local shown, why = Lib.show(ctx, s)
 		ok(shown, "Lib.show(" .. sid .. ") failed: " .. tostring(why))
 		for _, ctl in ipairs(Lib.controls(ctx)) do
-			local isCard = tostring(ctl.id):find("@Coach%.lua$") ~= nil
+			local isCard = tostring(ctl.id):find("@Coach%.lua$") ~= nil or ctl.id == "[circle] <Button> @Kit.lua" -- (its cross)
 			if isCard then
 				local rule = Eff.matchScreenRule(sid, ctl.id)
 				ok(rule and rule.probe == "size", "effects.lua screenRules covers " .. ctl.id .. " on " .. sid .. " with probe = 'size'")

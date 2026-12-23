@@ -93,6 +93,7 @@ function X.install(L, W)
 	scene("flightmap_card", "home", "The card beside the flight map", function(w)
 		counted(w, false)
 		w.db.coach, w.db.hints = true, nil
+		w.db.tipsOn, w.db.birdTip, w.db.flightOffers = nil, nil, nil -- (the card is a tip: another scene's "Don't show again" is not this one's)
 		w.UI.Toggle(false)
 		if not stand then
 			stand = w.UI.FlightMap.StandIn()
