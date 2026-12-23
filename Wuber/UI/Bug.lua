@@ -1053,7 +1053,7 @@ local function open(mode)
 	if isUp(other) then other:Close(true) end
 	local ui = KitMod.ui
 	if not (ui.win and ui.win:IsShown()) then call(UI.Toggle, true) end
-	if not ui.win then return false end
+	if not ui.winBuilt then return false end
 	local f = feedback and feedbackSheet() or reportSheet()
 	local up = isUp(f) and f.mode == mode
 	f.mode, f.arg = mode, { mode = mode, note = "" }

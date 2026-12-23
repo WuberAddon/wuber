@@ -5,7 +5,7 @@
 -- API: W.UI, UI.DEFAULT_SCALE, UI.PHONE, UI.LIST_PAD, UI.state, UI.Duration, UI.SummonWait, UI.Ordinal, UI.FillSaved,
 --   UI.Prominence, UI.Drivers, UI.Driver, UI.Ride, UI.HabitLine, UI.MayOpen, UI.PlaceCardTop, UI.LiftCardOverToasts, UI.CardCoveredByBig,
 --   UI.Gate, UI.Act, UI.Block, UI.BlockArg, UI.BlockPart, UI.BlockParts, UI.HomeView, UI.RiderPlaces, UI.Float,
---   UI.ItemAt, UI.CutAfter (a list of data filled again by id)
+--   UI.ItemAt, UI.CutAfter (a list of data filled again by id), UI.NeedsRestart (the files every page stands on are not loaded)
 --   MayOpen(what): the one "may I open now?" answer for everything that opens by itself. what: "bird", "inflight",
 --   "tip", "coach", "milestone" or "news". Returns true, or false and the first common rule that says no: "combat",
 --   "cinematic" (a cinematic or movie plays), "login" (the first 2 s after login), "other" (with the name of the
@@ -126,6 +126,32 @@ local function clamp(v, lo, hi)
 end
 
 local function money(c) return W.Money(c or 0) end
+
+---------------------------------------------------------------------------
+-- (3.0.0) A /reload after an update from a Wuber older than 2.6.0: the game loads a new file only when it starts, so Theme/Flow.lua
+-- and Theme/Stack.lua, which every page stands on, are not there yet. Then the window does not open and says so instead, and no
+-- card comes by itself. What stands outside the window (that message, the big button's console, the marks on the map) goes on, and
+-- is measured in the plain way below until the game has been restarted.
+---------------------------------------------------------------------------
+local whole = type(T.Column) == "function" and type(T.FlowPlan) == "function"
+if not whole then
+	function T.TextHeight(fs, lines)
+		local px = type(fs) == "table" and (fs.wuberPx or fs.wuberBase) or "body"
+		lines = math.max(1, N(lines) or N(Try(fs, "GetNumLines")) or 1)
+		return lines * T.DrawnSize(px) + (lines - 1) * T.Spacing(px)
+	end
+	function T.LineExtra() return 0 end
+	function T.FitPart(part) return N(Try(part, "GetHeight")) or 0 end
+	function T.Changed() return true end
+	function T.Forget() end
+end
+
+-- UI.NeedsRestart([tell]) -> true while those two are missing. tell: the player asked for a page, so the message comes (again).
+function UI.NeedsRestart(tell)
+	if whole then return false end
+	if tell and type(UI.Toast) == "function" then call(UI.Toast, W.L["Restart the game to finish updating Wuber."], "info") end
+	return true
+end
 
 -- One line for a macro: no line breaks or pipes, at most `max` bytes.
 local function macroSafe(text, max)
@@ -1028,9 +1054,10 @@ end
 -- (2.9.5) UI.OnlyWhenOpened() -> true while the player's "Only when I open it" switch is on
 function UI.OnlyWhenOpened() return type(W.db) == "table" and W.db.onlyWhenOpened == true end
 
--- UI.MayOpen(what) -> true | false, reason, who. reason: "quiet" (Only when I open it) | "combat" | "cinematic" | "loading" | "instance" | "away" | "login" | "map" | "other" (who: the thing it waits for).
+-- UI.MayOpen(what) -> true | false, reason, who. reason: "quiet" (Only when I open it) | "combat" | "cinematic" | "loading" | "instance" | "away" | "login" | "map" | "restart" (UI.NeedsRestart) | "other" (who: the thing it waits for).
 -- Read only: it asks, it never shows or hides anything, so it is safe in a fight and around secure frames.
 function UI.MayOpen(what)
+	if not whole and what ~= "toast" and what ~= "toastnow" and what ~= "mini" then return false, "restart" end -- (mini: a click, and UI.Show answers it)
 	local skip = GATE.skip[what] or {}
 	if GATE.offers[what] and UI.OnlyWhenOpened() then return false, "quiet" end
 	-- (2.8.2) the first-session cards (the first-open guide, the front-door card) lie over the window's lower half: they
