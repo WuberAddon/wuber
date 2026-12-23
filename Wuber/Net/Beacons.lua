@@ -27,7 +27,8 @@
 --   D field 27)
 -- Uses: Net.Base, Net.Community, Net.Transport
 -- Later: Net.Counts (W.CountBelieved: D field 22), FX.Emblem (W.EmblemHeard: beacon D field 20, W.EmblemFlag: our D field 20 and Q field 2), Net.Channels (dirty, room,
---   dirtySent: a dropped D goes once when one would pass), Net.Raincheck (W.Raincheck.ForDriver)
+--   dirtySent: a dropped D goes once when one would pass)
+--   and Net.Raincheck (W.Raincheck.ForDriver)
 -- Events: listens On PLAYER_GUILD_UPDATE, On GUILD_ROSTER_UPDATE (W.GuildRideWith's kept answers), Listen SETTINGS
 --   ("ruleset": the realm type was picked); fires ADVERT,
 --   DRIVERS, ENGINE, SETTINGS; sets Net.Base.onJoined
