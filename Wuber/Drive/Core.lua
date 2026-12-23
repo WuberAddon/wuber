@@ -6,7 +6,7 @@
 --   DR.PUBLIC_POPUP, DR.PUBLIC_WARNING, DR.SetAutoPublic, DR.PlacePublicWarning, DR.RestorePublicWarning,
 --   DR.Lock, DR.Class, DR.IsWarlock, DR.InCrew, DR.Role, DR.Active, DR.SetRunner, DR.IsRunner,
 --   DR.CaptainKey, DR.Captain, DR.IsCaptain, DR.CrewEntry, DR.IsCrewKey, DR.IsCrew, DR.TrustKey,
---   DR.SteerKey (whose word changes settings, the block list and who is invited: my own windows and my captain), DR.SteerRefused,
+--   DR.SteerKey (whose word changes settings and the block list: my own windows and my captain), DR.SteerRefused,
 --   DR.GoldKey (whose word counts about what a ride costs), DR.NoWarlock (the game shows another class),
 --   DR.IsBellKey, DR.Crew, DR.SetCrewMember, DR.DropCrewMember, DR.AddPlainHelper, DR.AddPlainSummoner, DR.CREW_MAX,
 --   DR.SummonerHasApp, DR.InRaid, DR.InGroup, DR.GroupSize, DR.IsLeader, DR.IsLeaderKey, DR.Roster,
@@ -586,9 +586,8 @@ function DR.TrustKey(k)
 	return not m or m.app ~= false
 end
 
--- (2.9.6) Whose word changes something here: settings, message texts, the block list, fares, rainchecks, who is invited or
--- whispered. Only the captain of the crew I am in, and a crew window marked "My own window" on the Crew page (DR.BookOwn).
--- (One thing more: a rider who whispers a crew Warlock is invited, Drive.Queue DR.CREW_ASKS.)
+-- (2.9.6) Whose word changes something here: settings, message texts, the block list, fares, rainchecks. Only the captain of the crew I am in, and a crew window marked "My own window" on the Crew page (DR.BookOwn).
+-- (2.9.8) A rider any crew window hears is no such word: invited by my own switches and limits, Drive.Queue DR.CREW_ASKS.
 -- Everybody else in the crew (DR.TrustKey) is seen, summons and clicks as before.
 function DR.SteerKey(k)
 	if not DR.TrustKey(k) then return false end

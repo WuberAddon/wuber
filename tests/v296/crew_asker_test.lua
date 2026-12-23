@@ -1,6 +1,6 @@
 -- 2.9.6: a rider who whispers the crew's second Warlock. The leader's window invites them by itself, by its own switch and limits,
--- also when that window is not marked "My own window": only a Warlock by the class the game shows, in the group, and three riders a
--- minute. Everybody else a crew window heard is listed for one click, and the leader is told.
+-- also when that window is not marked "My own window", while it stands in the group. (2.9.8) So it does for a crew window of any class
+-- and for public chat (tests/v2961/clicker_asks_test.lua). Over DR.CREW_ASKS riders a minute they are listed for one click.
 -- Then: when a turned-away invite may not go out again (tests/v296/whose_invite_test.lua and other_group_test.lua have when it does).
 -- Loaded by tests/run.lua with its helper table T; lua tests/run.lua "296 crew asker"
 local T = ...
@@ -71,13 +71,23 @@ test("296 crew asker: whispering a clicker of another class changes nothing", fu
 	T.clean(w)
 end)
 
--- what keeps it a row to click; each returns what puts it back
+test("296 crew asker: the class of the crew member who passes the ask on makes no difference", function()
+	for _, o in ipairs({ { "another class", class = "ROGUE" }, { "a class the game does not give" } }) do
+		local w, A, B, _, told = crew({ class = o.class })
+		if not o.class then
+			local old = A.UnitClassKey
+			A.UnitClassKey = function(k) if k == key(BEA) then return nil end return old(k) end
+		end
+		B.Send("ASK", DAN, "", SPOT, PRICE)
+		w:advance(20)
+		eq(invited(w, DAN), 1, o[1] .. ": invited by itself")
+		eq(#told, 1, o[1] .. ": the leader is told once")
+		T.clean(w)
+	end
+end)
+
+-- what keeps it a row to click
 local ROWS = {
-	["another class"] = { class = "ROGUE" },
-	["a class the game does not give"] = { set = function(A)
-		local old = A.UnitClassKey
-		A.UnitClassKey = function(k) if k == key(BEA) then return nil end return old(k) end
-	end },
 	["my own switch is off"] = { set = function(A) A.opts().autoInvite = false end },
 	["not in my group"] = { set = function(A, w) w:leave(BEA) w:advance(2) end },
 }
@@ -125,8 +135,9 @@ test("296 crew asker: a listed rider stays three minutes, and then leaves both w
 	T.clean(w)
 end)
 
-test("296 crew asker: three riders a minute from one crew member; the fourth is listed, one who asks twice counts once", function()
+test("296 crew asker: over the riders a minute from one crew member (three here) they are listed; one who asks twice counts once", function()
 	local w, A, B, _, told = crew()
+	A.CREW_ASKS = 3
 	A.opts().inviteCap = 20
 	local names = { "Dana Miller", "Danb Miller", "Danc Miller", "Dand Miller", "Dane Miller" }
 	for i = 1, 4 do
@@ -146,7 +157,7 @@ test("296 crew asker: three riders a minute from one crew member; the fourth is 
 	T.clean(w)
 end)
 
-test("296 crew asker: Ana's own rules hold: her block list, her pause, a rider she holds, her other windows' kinds", function()
+test("296 crew asker: Ana's own rules hold: her block list, her pause, a rider she holds, public invites off", function()
 	local w, A, B = crew()
 	A.db.blocklist[key(DAN)] = { at = 1, why = "rude" }
 	B.Send("ASK", DAN, "", SPOT, PRICE)
@@ -168,10 +179,10 @@ test("296 crew asker: Ana's own rules hold: her block list, her pause, a rider s
 	eq(invited(w, "Dand Miller"), 0, "not invited")
 	for i, how in ipairs({ "public", "pub", "port" }) do
 		local who = ("Dan%s Miller"):format(string.char(96 + i))
-		A.opts().autoPublic, A.opts().answerPortals = how ~= "public", true
+		A.opts().autoPublic, A.opts().answerPortals = false, true
 		B.Send("ASK", who, how, SPOT, PRICE)
 		w:advance(3)
-		eq(invited(w, who), 0, how .. ": heard in public chat, not invited")
+		eq(invited(w, who), 0, how .. ": heard in public chat, not invited while that is off")
 	end
 	T.clean(w)
 end)

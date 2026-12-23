@@ -1,6 +1,6 @@
 -- 2.9.6: what a crew window may change at the captain's window. Settings, message texts and the block list come only from the
--- player's own windows ("My own window" on the Crew page, DR.SteerKey), and so does an ask that is invited at once (or from a crew
--- Warlock whom the rider whispered: tests/v296/crew_asker_test.lua). What a ride costs (its fare, a gift, a raincheck, paid by hand)
+-- player's own windows ("My own window" on the Crew page, DR.SteerKey). A rider any crew window heard is invited by the captain's
+-- own switches (2.9.8: tests/v2961/clicker_asks_test.lua). What a ride costs (its fare, a gift, a raincheck, paid by hand)
 -- counts from those and from the crew's Warlocks (DR.GoldKey). Every crew member is still seen, summons, clicks and follows the
 -- captain as before. Loaded by tests/run.lua.
 local T = ...
@@ -181,22 +181,21 @@ test("own windows 296: a rider the crew's Warlock blocks for leaving unpaid stay
 	T.clean(w)
 end)
 
-test("own windows 296: a player only another's crew window heard is listed for one click, not invited or whispered", function()
+test("own windows 296: a player only another's crew window heard is invited by my own switches, at my own fare", function()
 	for _, how in ipairs({ "", "public", "pub", "port" }) do
-		local w, a, b, A, B, lines = crew({ lead = { ANA, BEA }, class = how == "" and "ROGUE" or "WARLOCK" }) -- (a whisper to a Warlock invites)
-		A.opts().autoPublic = how ~= "public"
+		local w, a, b, A, B, lines = crew({ lead = { ANA, BEA }, class = "ROGUE" })
+		A.opts().autoPublic = how ~= "public" -- (off: a public buyer is listed)
 		A.opts().answerPortals = true
 		B.Send("ASK", DAN, how, SPOT, 6000, SPOT)
 		w:advance(20)
 		local c = A.customers[key(DAN)]
 		local tag = "ask '" .. how .. "': "
-		ok(c and c.state == "lead", tag .. "listed as a lead, got " .. tostring(c and c.state))
-		eq(invited(w, DAN), 0, tag .. "no invite by itself")
-		eq(whispered(w, DAN), 0, tag .. "no whisper by itself")
-		eq(lines(), 1, tag .. "the driver is told why")
-		A.Invite(c)
-		w:advance(3)
-		eq(invited(w, DAN), 1, tag .. "one click invites")
+		eq(c and c.state, how == "public" and "lead" or "invited", tag .. "the row")
+		eq(invited(w, DAN), how == "public" and 0 or 1, tag .. "invites by itself")
+		eq(whispered(w, DAN), (how == "public" or how == "port") and 1 or 0, tag .. "whispered back as when I hear them")
+		eq(lines(), 0, tag .. "a rider is no setting: nothing is said")
+		if how == "public" then A.Invite(c) w:advance(3) end
+		eq(invited(w, DAN), 1, tag .. "one click invites the listed one")
 		eq(A.customers[key(DAN)].price, PRICE, tag .. "at my own fare")
 		T.clean(w)
 	end
