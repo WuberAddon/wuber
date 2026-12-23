@@ -3948,56 +3948,11 @@ function World:addBot(name, opts)
 	return p
 end
 
-do
-	local function timerLess(a, b) return a.at < b.at or (a.at == b.at and a.seq < b.seq) end
-	function OPT.heapPush(h, t)
-		local n = #h + 1
-		while n > 1 do
-			local p = math.floor(n / 2)
-			local parent = h[p]
-			if timerLess(t, parent) then h[n] = parent n = p else break end
-		end
-		h[n] = t
-	end
-	function OPT.heapPop(h)
-		local top = h[1]
-		local n = #h
-		local last = h[n]
-		h[n] = nil
-		n = n - 1
-		if n > 0 then
-			local i = 1
-			while true do
-				local c = i * 2
-				if c > n then break end
-				if c < n and timerLess(h[c + 1], h[c]) then c = c + 1 end
-				if timerLess(h[c], last) then h[i] = h[c] i = c else break end
-			end
-			h[i] = last
-		end
-		return top
-	end
-	function OPT.heapRebuild(h)
-		local n = #h
-		for start = math.floor(n / 2), 1, -1 do
-			local i = start
-			local v = h[i]
-			while true do
-				local c = i * 2
-				if c > n then break end
-				if c < n and timerLess(h[c + 1], h[c]) then c = c + 1 end
-				if timerLess(h[c], v) then h[i] = h[c] i = c else break end
-			end
-			h[i] = v
-		end
-	end
-end
-
 function World:after(delay, fn, client, where)
 	self.seq = self.seq + 1
 	-- as in the game, a timer fires on a later frame at the earliest (never at the same instant)
 	local t = { at = self.time + math.max(H.MIN_TIMER, delay or 0), fn = fn, seq = self.seq, client = client, where = where or "timer" }
-	OPT.heapPush(self.timers, t)
+	self.timers[#self.timers + 1] = t
 	return t
 end
 
@@ -4058,12 +4013,23 @@ end
 -- Runs the clock forward, firing every timer that falls due and every frame on the way.
 function World:advance(seconds)
 	local target = self.time + seconds
+	-- the timer due first is looked for again only when the list changed: a timer is only
+	-- ever added (World:after, a repeat: both bump self.seq) or removed here (the list gets shorter)
+	local best, index
+	local seenN, seenSeq, timers = -1, -1, nil
 	local step = self.frameStep
-	local heapPush, heapPop = OPT.heapPush, OPT.heapPop
 	while true do
-		local timers = self.timers
-		local best = timers[1]
-		if best and best.at > target then best = nil end
+		local ts = self.timers
+		local n = #ts
+		if n ~= seenN or self.seq ~= seenSeq or ts ~= timers then
+			best, index = nil, nil
+			for i = 1, n do
+				local t = ts[i]
+				local tat = t.at
+				if tat <= target and (not best or tat < best.at or (tat == best.at and t.seq < best.seq)) then best, index = t, i end
+			end
+			timers, seenN, seenSeq = ts, n, self.seq
+		end
 		local nextFrame = self.lastFrame + step
 		if nextFrame <= target and (not best or nextFrame <= best.at) then
 			self.time = nextFrame
@@ -4084,7 +4050,7 @@ function World:advance(seconds)
 				self.drawn = drawn
 			end
 		elseif best then
-			heapPop(timers)
+			table.remove(ts, index)
 			if best.at > self.time then self.time = best.at end
 			if not best.cancelled and (not best.client or best.client.alive) then
 				if best.every then
@@ -4092,9 +4058,9 @@ function World:advance(seconds)
 					best.at, best.seq = self.time + best.every, self.seq
 					if best.iterations then
 						best.iterations = best.iterations - 1
-						if best.iterations > 0 then heapPush(timers, best) end
+						if best.iterations > 0 then ts[#ts + 1] = best end
 					else
-						heapPush(timers, best)
+						ts[#ts + 1] = best
 					end
 				end
 				H.protect(self, best.client, best.where, best.fn)
@@ -7508,6 +7474,7 @@ function World:addClient(name, opts)
 			return unpack(r)
 		end
 		if H.outof then t[name] = H.outof(t[name], name) end
+		if t == api and client._fast then client._fast[name] = nil end
 		if H.taint then H.taint.quiet = H.taint.quiet - 1 H.taint.accept(client, t, name) end
 	end
 	env.Mixin = function(obj, ...)
@@ -8677,6 +8644,7 @@ function World:addClient(name, opts)
 		return v
 	end
 	fast = setmetatable({}, { __index = slow }) -- filled below, once the API is complete
+	client._fast = fast
 	env = setmetatable({}, {
 		__index = fast,
 		__newindex = function(t, k, v)
@@ -9156,16 +9124,13 @@ function World:closeClient(client, offline)
 		if c == client then table.remove(self.clients, i) break end
 	end
 	for _, ch in pairs(self.channels) do ch.members[client] = nil end
-	local removedTimer = false
 	for i = #self.timers, 1, -1 do
 		local t = self.timers[i]
 		if t.client == client and t.where ~= "ReloadUI" then
 			t.cancelled = true
 			table.remove(self.timers, i)
-			removedTimer = true
 		end
 	end
-	if removedTimer then OPT.heapRebuild(self.timers) end
 	for _, obj in ipairs(client.widgets or {}) do S[obj] = nil end
 	client.widgets, client.frames, client.eventFrames = {}, {}, nil
 	for i = #H.made, 1, -1 do
