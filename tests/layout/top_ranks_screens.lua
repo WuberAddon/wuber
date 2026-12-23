@@ -175,7 +175,8 @@ function X.install(L, W)
 			post = function(w)
 				local h = w.Plates.TopRankHolder("nameplate1")
 				if not (h and h:IsVisible()) then return "top-rank nameplate holder does not show" end
-				if not (h.name and h.name.wuberColor == "gold") then return "nameplate driver name is not gold" end
+				local r, g, b = h.name:GetTextColor()
+				if not (r > 0.9 and g > 0.7 and b < 0.3) then return "nameplate driver name is not gold" end
 				if not (h.emblem and h.emblem:IsVisible()) then return "nameplate top-tier badge does not show" end
 				return true
 			end,

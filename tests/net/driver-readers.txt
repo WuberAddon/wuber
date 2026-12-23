@@ -9,7 +9,7 @@ Drive/Book.lua	1	read it before 3.0
 Drive/Leads.lua	1	read it before 3.0
 Drive/Log.lua	1	read it before 3.0
 Drive/Queue.lua	1	read it before 3.0
-FX/Nameplates.lua	6	read it before 3.0
+FX/Nameplates.lua	4	read it before 3.0
 Net/Base.lua	3	read it before 3.0
 Net/Beacons.lua	18	read it before 3.0; the glow of a very low fare: only drawing
 Net/Bounty.lua	1	read it before 3.0

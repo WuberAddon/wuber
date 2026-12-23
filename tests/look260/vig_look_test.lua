@@ -289,7 +289,7 @@ test("vig nameplates: priority, over head, own crown, and tooltip lines", functi
 	local sc = P.SelfCrown()
 	ok(sc and sc:IsShown(), "own gold crown shows after unlock")
 	ok(S[sc.tex].texture:lower():find("fx\\crown_gold", 1, true), "own crown uses crown_gold")
-	ok(sc.wuberTip and sc.wuberTip.title == "VIG" and sc.wuberTip.text == "Very Important Geezer", "own crown tooltip")
+	eq(sc.wuberTip, nil, "own crown has no tooltip (3.0: it lets the mouse through)")
 
 	W.PIONEERS = realPio
 	T.clean(w)

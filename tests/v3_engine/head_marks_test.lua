@@ -162,6 +162,32 @@ test("v3 engine: before the first driver is heard nobody has looked who is lit, 
 	T.clean(w)
 end)
 
+test("v3 engine: what the drawing asks about a GLOW UP is there without it: is one waiting for its beacon, and when did a driver rise", function()
+	local w = T.newWorld()
+	local c = noPlates(w, TESTCHAR)
+	T.settle(w)
+	w:addBot("Glowbot")
+	local W, key = c.W, c.W.Key("Glowbot")
+	eq(W.GlowRose(nil), nil, "nobody")
+	eq(W.GlowRose(key), nil, "a driver nobody heard of")
+	hear(c, "Glowbot", "0")
+	eq(W.GlowRose(key), nil, "the first beacon is no rise")
+	hear(c, "Glowbot", "1")
+	local rose = W.GlowRose(key)
+	eq(rose, W.Now(), "LIT: a rise, now")
+	w:advance(2)
+	hear(c, "Glowbot", "1")
+	eq(W.GlowRose(key), rose, "the same tier again: no other rise")
+	eq(W.GlowAhead(), false, "nothing was paid for")
+	W.Fire("RIDE_GLOW", { id = "g1", driver = "Glowbot", driverKey = key, glow = { tier = 2, up = true } })
+	eq(W.GlowAhead(), true, "paid for, and the beacon does not say it yet")
+	hear(c, "Glowbot", "3")
+	w:advance(3)
+	eq(W.GlowAhead(), false, "it does now")
+	eq(W.BALLER_OLD_SECS, 600, "how long an old sender's shades count is the engine's too")
+	T.clean(w)
+end)
+
 -- (new in 3.0) Until 2.9 the forecast was lost when the tip fell into a fight, and the head stayed at the old tier until the beacon came
 test("v3 engine: a GLOW UP paid for in a fight is over the driver's head once the fight ends, with one burst", function()
 	local w = T.newWorld()
@@ -200,7 +226,7 @@ test("v3 engine: FX/Nameplates.lua saves nothing and holds no marks of its own",
 	local f = assert(io.open(root .. "/FX/Nameplates.lua", "rb"))
 	local text = f:read("*a"):gsub("%-%-[^\n]*", "")
 	f:close()
-	for _, name in ipairs({ "ballerHeard", "ballerActive", "glowRoseAt = nil", "function W.BallerMark", "GL.forecast[" }) do
+	for _, name in ipairs({ "ballerHeard", "ballerActive", "glowRoseAt", "function W.BallerMark", "forecast", "Drive.Glow" }) do
 		ok(not text:find(name, 1, true), "FX/Nameplates.lua names " .. name)
 	end
 end)

@@ -37,7 +37,7 @@
 --
 --   W.Emblem.Kind(key), .Added(unit), .Removed(unit), .Sweep(), .ReleaseAll(), .Count(), .Look(),
 --   .SetLook(n), .Preview(on, kind), .Previewing(), .Status(), .Command(text), .Active(), .Mine(),
---   .SelfHolder(), .LOOKS, .ATLAS, .FrameCoords(i), .Colour(kind), .PlateBottom(key), .PlateTop(key) (2.8.2: the
+--   .SelfHolder(), .LOOKS, .ATLAS, .FrameCoords(i), .Colour(kind), .Paint(), .PlateBottom(key), .PlateTop(key) (2.8.2: the
 --   over-head stack, FX.Nameplates P.StackBottom)
 --   W.EmblemHeard(nameOrKey, flag)   a heard message's hide flag ("0": hidden; anything else: shown)
 --   W.EmblemFlag()                   "0" when I am a Pioneer who hid my emblem, else nil
@@ -58,11 +58,13 @@ local HEARD_TTL = 6 * 3600  -- s: a heard "emblem off" is forgotten after this
 local TICK = 1 / 30         -- s: the spin's frame step
 
 -- The colours: the Pioneer badge's own theme tokens (T.PIONEER[kind].colour: riders "glow" violet,
--- drivers "teal"), so badge and emblem are always one colour. Gold stays the founders'.
+-- drivers "teal"), so badge and emblem are one colour. Gold stays the founders'. (3.0.0) It is a light in the game world: a light
+-- theme's dark ink is as bright there as it takes to be seen (FX.Nameplates P.Shine).
 -- { r, g, b } for kind ("rider"/"driver"; anything else: the riders').
 function E.Colour(kind)
 	local T = W.Theme
 	local look = T.PIONEER[kind] or T.PIONEER.rider
+	if W.Plates and W.Plates.Shine then return W.Plates.Shine(look.colour) end
 	local r, g, b = T.RGB(look.colour)
 	return { r, g, b }
 end
@@ -299,6 +301,13 @@ local function newHolder()
 	return h
 end
 
+-- the glow behind the orb and the fallback ring in the kind's colour; the orb's picture has its own
+local function colour(h)
+	local c = E.Colour(h.kind)
+	h.halo:SetVertexColor(c[1], c[2], c[3], HALO_ALPHA)
+	h.ring:SetVertexColor(c[1], c[2], c[3], 1)
+end
+
 -- Size, colour, speed and art for a kind ("rider"/"driver") in the current look. The orb carries its
 -- own colours; the glow behind it and the fallback ring take the kind's theme colour. Each emblem
 -- starts on its own frame (from the key), so emblems side by side don't turn in step.
@@ -310,9 +319,7 @@ local function dress(h, kind, key)
 	h:SetSize(L.size, L.size)
 	h.halo:SetSize(L.size * L.glow, L.size * L.glow)
 	h:SetAlpha(L.alpha)
-	local c = E.Colour(kind)
-	h.halo:SetVertexColor(c[1], c[2], c[3], HALO_ALPHA)
-	h.ring:SetVertexColor(c[1], c[2], c[3], 1)
+	colour(h)
 	setArt(h, kind)
 	local FX = EffectsMod and W.FX
 	h.pos = (key and FX and type(FX.Hash) == "function") and (FX.Hash(key) % A.frames) or 0
@@ -609,5 +616,11 @@ function E.Command(text)
 	end
 end
 
--- FX.Nameplates' hook slot: it calls these from its plate events and its 2 s sweep.
+-- another theme: the emblems over heads now take its colours (one from the pool is dressed again anyway)
+function E.Paint()
+	for _, h in pairs(byUnit) do colour(h) end
+	if selfH and selfH.kind then colour(selfH) end
+end
+
+-- FX.Nameplates' hook slot: it calls these from its plate events, its 2 s sweep and when the theme changes.
 NameplatesMod.emblem = E
