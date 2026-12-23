@@ -424,6 +424,11 @@ READERS["Net/ChannelSlots.lua"] = READERS["Net/ChannelSlots.lua"] + 1
 -- goes on as with an older driver: no toast, save, count, auto-pick or booking.)
 READERS["Net/Rides.lua"] = READERS["Net/Rides.lua"] + 1
 
+-- (2.9.6, Net/Beacons.lua priceLook, two lines: a lowered price settles before it counts for the order; when that is over, the rows it
+-- held are looked at again and the lists are told once. It goes by the driver's own word alone, a told row has no such record: nothing
+-- is sent, saved, counted, picked or booked by it.)
+READERS["Net/Beacons.lua"] = READERS["Net/Beacons.lua"] + 2
+
 test("rings rider: the readers of the driver table are the ones decided on: a new reader must be judged against a told row", function()
 	local files, root = R.wuberFiles()
 	local found = {}
