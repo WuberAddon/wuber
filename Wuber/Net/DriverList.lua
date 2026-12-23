@@ -132,7 +132,7 @@ local vig, down, cost = {}, {}, {}
 -- (2.9.6) A driver known only from others' tables stands below every open one heard first-hand, in both orders (W.RowStanding).
 local function apart(a, b)
 	if (a.told == true) == (b.told == true) then return nil end
-	return W.RowStanding(a, vig[a]) < W.RowStanding(b, vig[b])
+	return W.RowStanding(a) < W.RowStanding(b)
 end
 
 -- The price as "best" compares it (2.9.6). The price is the one thing a driver is held to: it is what the player pays. A
@@ -142,8 +142,10 @@ local function steps(d)
 	return (d.price or 0) * (100 + 15 * math.min(2, d.ahead or 0) + 15 * math.min(4, d.queue or 0))
 end
 
--- Two drivers alike: the founder first as everywhere, then this player's own steady number (W.TieRank).
+-- Two drivers alike: a VIG, then the founder as everywhere, then this player's own steady number (W.TieRank).
 local function tieBefore(a, b)
+	local ga, gb = vig[a], vig[b]
+	if ga ~= gb then return ga end
 	local ca, cb = a.creator == true, b.creator == true
 	if ca ~= cb then return ca end
 	local ta, tb = W.TieRank(a.key), W.TieRank(b.key)
@@ -151,13 +153,11 @@ local function tieBefore(a, b)
 	return tostring(a.key) < tostring(b.key)
 end
 
--- "Best" (2.6.0, 2.9.6): VIG first, then ready now (open, then busy, then paused), who let this player down after the
--- others, then the lowest price as steps gives it, then tieBefore.
+-- "Best" (2.6.0, 2.9.6): ready now (open, then busy, then paused), who let this player down after the others, then the
+-- lowest price as steps gives it, then tieBefore. It is what a booking asks by itself, so a VIG is first at one price only.
 local function bestBefore(a, b)
 	local own = apart(a, b)
 	if own ~= nil then return own end
-	local ga, gb = vig[a], vig[b]
-	if ga ~= gb then return ga end
 	local ra, rb = readyRank(a), readyRank(b)
 	if ra ~= rb then return ra < rb end
 	if down[a] ~= down[b] then return down[b] == true end
@@ -204,10 +204,10 @@ function DL.Sorted(order, filter)
 		table.sort(list, function(a, b)
 			local own = apart(a, b)
 			if own ~= nil then return own end
-			local ga, gb = vig[a], vig[b]
-			if ga ~= gb then return ga end
 			local ra, rb = readyRank(a), readyRank(b)
 			if ra ~= rb then return ra < rb end
+			local ga, gb = vig[a], vig[b]
+			if ga ~= gb then return ga end
 			if down[a] ~= down[b] then return down[b] == true end
 			local wa, wb = a.wuberHour == true, b.wuberHour == true
 			if wa ~= wb then return wa end

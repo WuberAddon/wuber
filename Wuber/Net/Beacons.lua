@@ -477,10 +477,9 @@ function W.OwnWordRows(list)
 end
 
 -- Where a row stands against one of the other kind in the lists that put open before busy before paused (two rows of one
--- kind keep the list's own order): VIG, open, told VIG, told open, busy, told busy, paused, told paused.
-function W.RowStanding(d, vig)
+-- kind keep the list's own order): open, told open, busy, told busy, paused, told paused. (A VIG stands with their state.)
+function W.RowStanding(d)
 	local told = isTold(d)
-	if vig then return told and 3 or 1 end
 	if d.state == "open" then return told and 4 or 2 end
 	if d.state == "busy" then return told and 6 or 5 end
 	return told and 8 or 7

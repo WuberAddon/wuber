@@ -54,20 +54,22 @@ test("vig_first: VIG drivers list first for a place, usual order kept inside eac
 	beacon(w, "Vig Paused", { dest = "Ratchet", price = 9000, state = "paused", vig = "1" })
 	V.mark(W, "Vig Paused")
 
-	-- OpenFor(place) uses "best": VIG first, then usual best order inside each group
-	local open = W.DriverList.OpenFor("Ratchet")
-	eq(names(open), "Vig Mid,Vig Dear,Norm Cheap,Norm Dear", "OpenFor puts VIG first, usual order inside each group")
+	-- OpenFor(place) uses "best", what a booking asks by itself: the price first, a VIG first at one price
+	eq(names(W.DriverList.OpenFor("Ratchet")), "Norm Cheap,Norm Dear,Vig Mid,Vig Dear", "OpenFor goes by the price")
+	W.drivers[W.Key("Vig Mid")].price = 5000
+	eq(names(W.DriverList.OpenFor("Ratchet")), "Vig Mid,Norm Cheap,Norm Dear,Vig Dear", "at one price the VIG is first")
+	W.drivers[W.Key("Vig Mid")].price = 8000
 
 	-- Sorted(price) and W.DriversSorted(): VIG first, cheaper first (then name) inside each group
 	eq(names(W.DriverList.Sorted("price")), "Vig Mid,Vig Paused,Vig Dear,Norm Cheap,Norm Paused,Norm Dear", "Sorted(price) puts VIG first, price order inside each group")
 	eq(names(W.DriversSorted()), "Vig Mid,Vig Paused,Vig Dear,Norm Cheap,Norm Paused,Norm Dear", "DriversSorted puts VIG first, price order inside each group")
 
-	-- Sorted(ready): VIG first, open->busy->paused and price inside each group
-	eq(names(W.DriverList.Sorted("ready")), "Vig Mid,Vig Dear,Vig Paused,Norm Cheap,Norm Dear,Norm Paused", "Sorted(ready) puts VIG first, ready order inside each group")
+	-- Sorted(ready): open->busy->paused, VIG first and price inside each
+	eq(names(W.DriverList.Sorted("ready")), "Vig Mid,Vig Dear,Norm Cheap,Norm Dear,Vig Paused,Norm Paused", "Sorted(ready) puts VIG first among drivers in the same state")
 
-	-- UI.Drivers(): VIG first, open->paused and price inside each group
+	-- UI.Drivers(): open->paused, VIG first and price inside each
 	local uiAll = W.UI.Drivers()
-	eq(names(uiAll), "Vig Mid,Vig Dear,Vig Paused,Norm Cheap,Norm Dear,Norm Paused", "UI.Drivers puts VIG first, state+price order inside each group")
+	eq(names(uiAll), "Vig Mid,Vig Dear,Norm Cheap,Norm Dear,Vig Paused,Norm Paused", "UI.Drivers puts VIG first among drivers in the same state")
 
 	-- Price, trust (rank), and counts are untouched
 	eq(#uiAll, 6, "count untouched")

@@ -265,10 +265,10 @@ local function sortDrivers(list)
 	for _, d in ipairs(list) do d.letDown = W.LetDown(d.key) end
 	table.sort(list, function(a, b)
 		-- (2.9.6) known only from others' tables: below every open driver heard first-hand
-		if (a.raw.told == true) ~= (b.raw.told == true) then return W.RowStanding(a, a.vig) < W.RowStanding(b, b.vig) end
-		if (a.vig == true) ~= (b.vig == true) then return a.vig == true end
+		if (a.raw.told == true) ~= (b.raw.told == true) then return W.RowStanding(a) < W.RowStanding(b) end
 		local oa, ob = STATE_ORDER[a.state] or 3, STATE_ORDER[b.state] or 3
 		if oa ~= ob then return oa < ob end
+		if (a.vig == true) ~= (b.vig == true) then return a.vig == true end -- (VIG first among drivers in the same state)
 		-- (2.9.6) who let this player down (no answer, a refusal) after the others in the same state
 		if a.letDown ~= b.letDown then return b.letDown == true end
 		if (a.wuberHour == true) ~= (b.wuberHour == true) then return a.wuberHour == true end
