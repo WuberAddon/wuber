@@ -659,14 +659,17 @@ end
 
 -- (2.9.8) Where the VIG mark puts a driver when a booking asks, a fare is named or Wuber picks one driver by itself, before
 -- any price is compared: 1 before 2 before 3 before 4. Only a proven mark counts (W.IsVig), never a claim.
---   3  a VIG, whatever they ask; everybody else is 4. So is a VIG above the rider's own price limit (W.db.bookMaxGold, by the
---      present price): a booking does not ask them, so no word may name them as the one it asks
+--   3  a VIG who is free (W.DriverList.FreeOnly: open, nobody waiting or ahead, a seat left), whatever they ask; everybody
+--      else is 4. So is a VIG who is not free: nobody waits in their line while a free driver stands ready. So is a VIG above
+--      the rider's own price limit (W.db.bookMaxGold, by the present price): a booking does not ask them, so no word may name
+--      them as the one it asks
 --   2  WUBER HOUR: a driver who wears its mark; a VIG above the hour's price stays 3, behind them
 --   1  a VIG in the hour: with its mark, or asking no more than its price while it runs
 -- Takes the driver's table, or a screen's view of it.
 function W.VigStanding(d)
 	local hour = d.wuberHour == true
-	if isVigKey(d.key) then
+	local DL = W.DriverList
+	if isVigKey(d.key) and DL and DL.FreeOnly(type(d.raw) == "table" and d.raw or d) then
 		local g = tonumber(W.db and W.db.bookMaxGold) -- (the limit as the Request buttons read it: 1 to 20 gold, 10 unset)
 		if not g or g ~= g then g = 10 end
 		if (W.Num(d.price) or 0) <= math.max(1, math.min(20, math.floor(g + 0.5))) * 10000 then

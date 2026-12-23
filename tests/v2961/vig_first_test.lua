@@ -1,6 +1,7 @@
 -- 2.9.8: a proven VIG is at the top, also when they ask more: asked first by a booking, named first wherever a fare is said
 -- before the click, and picked first wherever Wuber picks one driver by itself.
 --   before that   open before busy before paused, heard first-hand before told, who let this player down goes back
+--   only free     with riders waiting or ahead, or no seat, a VIG goes by the price like everybody
 --   never         a mark nobody has proven; above the rider's own price limit; above WUBER HOUR's price in WUBER HOUR
 --   the price     the fare said before the click is the fare of the driver who is asked, and nobody dearer is asked after them
 -- The lists as they were: tests/ride/vig_first_test.lua. Loaded by tests/run.lua with its helper table T;
@@ -186,7 +187,7 @@ test("298 vig first: two VIGs go by the price between them", function()
 	eq(names(r.W.DriverList.OpenFor(SPOT)), VIG2 .. "," .. VIG .. ",Plain Aa,Plain Bb,Plain Cc", "the cheaper VIG first")
 	eq(tile(r), 8000, "the tile")
 	vig(w, r, VIG2, 8000, { queue = 1 })
-	eq(plan(r), VIG .. "," .. VIG2 .. ",Plain Aa", "a rider who waits counts like 15 % on the price, as for everybody")
+	eq(names(r.W.DriverList.OpenFor(SPOT)), VIG .. ",Plain Aa,Plain Bb,Plain Cc," .. VIG2, "with a rider waiting the cheaper one goes by the price")
 	eq(tile(r), 9000, "the tile says the fare of the one who is asked")
 	T.clean(w)
 end)
@@ -204,6 +205,37 @@ end)
 ---------------------------------------------------------------------------
 -- What comes before the mark
 ---------------------------------------------------------------------------
+
+test("298 vig first: only while free: with riders waiting or ahead, or no seat, a VIG goes by the price like everybody", function()
+	for what, o in pairs({ waiting = { queue = 1 }, ahead = { f = { [28] = "1" } }, full = { f = { [9] = "0" } } }) do
+		local w, r = rider(13)
+		local W = r.W
+		plain(w, r)
+		vig(w, r, VIG, 9000, o)
+		eq(row(r, VIG).state, "open", "setup: " .. what)
+		eq(names(W.DriverList.OpenFor(SPOT)), "Plain Aa,Plain Bb,Plain Cc," .. VIG, what .. ": who is free and cheaper is asked first")
+		eq(tile(r), 5000, what .. ": the tile")
+		eq(named(r), "Plain Aa", what .. ": the fare to name")
+		local best -- (the same on the screens' views of the drivers)
+		for _, d in ipairs(W.UI.Drivers()) do if W.LowerFare(d, best) then best = d end end
+		eq(best.name, "Plain Aa", what .. ": on a screen's view")
+		eq(W.UI.Drivers()[1].name, VIG, what .. ": the mark keeps its place in the driver list")
+		eq(W.DriverList.Sorted("ready")[1].name, VIG, what .. ": and in Ready now")
+		vig(w, r, VIG, 9000, { f = { [9] = "" } })
+		eq(plan(r), VIG .. ",Plain Aa,Plain Bb", what .. ": free again (seats unknown is room): first")
+		T.clean(w)
+	end
+	-- no seat at the same price: the one who has room, whatever this player's own order at one price says
+	for seed = 1, 6 do
+		local w, r = rider(seed)
+		say(w, r, "Plain Aa", 5000)
+		vig(w, r, VIG, 5000, { f = { [9] = "0" } })
+		local with = names(r.W.DriverList.Sorted("best"))
+		r.W.IsVig = function() return false end
+		eq(with, names(r.W.DriverList.Sorted("best")), "seed " .. seed .. ": at one price the mark of a full VIG moves nobody")
+		T.clean(w)
+	end
+end)
 
 test("298 vig first: a mark nobody has proven moves nobody, dearer or at the same price", function()
 	for _, price in ipairs({ 9000, 5000 }) do
@@ -343,8 +375,8 @@ test("298 vig first: the small cards at a flight master, in the air and on the m
 	T.clean(w)
 end)
 
-test("298 vig first: the world map's pin for a place speaks for the VIG, and for who is open first", function()
-	local w, r = rider(12)
+-- the world map alone, drawn: a function that draws it again and gives { [driver key] = price tag or "-" }, and the keys
+local function worldMap(r)
 	local W = r.W
 	local Mod = W.Mod("UI.Rider.WorldMap")
 	Mod.Reset()
@@ -353,17 +385,50 @@ test("298 vig first: the world map's pin for a place speaks for the VIG, and for
 	holder:SetSize(360, 544)
 	holder:SetPoint("TOPLEFT", r.env.UIParent, "TOPLEFT", 400, -100)
 	Mod.Build(holder)
-	local function pin()
+	return function()
 		Mod.Show("world")
 		Mod.Refresh()
-		local keys = {}
-		for _, p in ipairs(Mod.cache.maps[holder].pins) do if p:IsShown() then keys[#keys + 1] = p.key end end
-		return table.concat(keys, ",")
+		local tags, keys = {}, {}
+		for _, p in ipairs(Mod.cache.maps[holder].pins) do
+			if p:IsShown() then
+				keys[#keys + 1] = p.key
+				tags[p.key] = p.tag and p.tag:IsShown() and p.tag.label and p.tag.label:GetText() or "-"
+			end
+		end
+		return tags, table.concat(keys, ",")
 	end
+end
+
+test("298 vig first: the world map's pin for a place speaks for the VIG, and for who is open first", function()
+	local w, r = rider(12)
+	local W = r.W
+	local map = worldMap(r)
+	local function pin() return (select(2, map())) end
 	say(w, r, "Plain Aa", 5000)
 	vig(w, r, VIG, 9000)
 	eq(pin(), W.Key(VIG), "the pin opens the VIG")
 	vig(w, r, VIG, 9000, { state = "busy" })
 	eq(pin(), W.Key("Plain Aa"), "a busy VIG does not speak for the place")
+	say(w, r, "Plain Aa", 5000, { state = "busy" })
+	vig(w, r, VIG, 9000, { state = "paused" })
+	eq(pin(), W.Key("Plain Aa"), "nor a paused one ahead of a busy driver")
+	T.clean(w)
+end)
+
+test("298 vig first: a dear VIG does not cost their place its price tag on the world map", function()
+	local w, r = rider(12)
+	local W = r.W
+	local map = worldMap(r)
+	say(w, r, "Plain Aa", 5000)
+	say(w, r, "Plain Bb", 6000, { dest = "Undercity" })
+	say(w, r, "Plain Cc", 7000, { dest = "Booty Bay" })
+	say(w, r, "Plain Dd", 8000, { dest = "Gadgetzan" })
+	local before = map()
+	ok(before[W.Key("Plain Aa")] ~= "-", "setup: the place has a tag")
+	eq(before[W.Key("Plain Dd")], "-", "setup: the dearest place has none")
+	vig(w, r, VIG, 9000)
+	local after = map()
+	ok(after[W.Key(VIG)] and after[W.Key(VIG)] ~= "-", "the VIG's place keeps its tag: " .. tostring(after[W.Key(VIG)]))
+	eq(after[W.Key("Plain Dd")], "-", "and the dearest place has none")
 	T.clean(w)
 end)

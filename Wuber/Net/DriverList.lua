@@ -154,8 +154,8 @@ local function tieBefore(a, b)
 end
 
 -- "Best" (2.6.0, 2.9.6): ready now (open, then busy, then paused), who let this player down after the others, then
--- (2.9.8) a VIG, also a dearer one (W.VigStanding: not above the rider's own price limit, and WUBER HOUR's drivers before one
--- above the hour's price), then the lowest price as steps gives it, then tieBefore. It is what a booking asks by itself.
+-- (2.9.8) a VIG who is free, also a dearer one (W.VigStanding: not above the rider's own price limit, and WUBER HOUR's drivers
+-- before one above the hour's price), then the lowest price as steps gives it, then tieBefore. It is what a booking asks by itself.
 local function bestBefore(a, b)
 	local own = apart(a, b)
 	if own ~= nil then return own end
@@ -197,7 +197,7 @@ function DL.Sorted(order, filter)
 	if order == "ready" or order == "best" then
 		vig, stand, down, cost = {}, {}, {}, {}
 		for _, d in ipairs(list) do
-			if isVigKey(d.key) then vig[d] = true end
+			if isVigKey(d.key) and (order == "ready" or DL.FreeOnly(d)) then vig[d] = true end -- ("best": the mark of one who is not free counts for nothing)
 			if order == "best" then stand[d] = W.VigStanding(d) end
 			if W.LetDown(d.key) then down[d] = true end
 			cost[d] = order == "best" and steps(d) or W.OrderPrice(d)
