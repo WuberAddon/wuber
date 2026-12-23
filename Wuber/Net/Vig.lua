@@ -5,7 +5,7 @@
 -- API: W.VigHeard, W.VigProven, W.VigOther, W.VigHides, W.VigShow,
 --   NETK.{VIG_SINCE,VIG_ASKS,VIG_ASK_GAP,VIG_ANSWER,VIG_GRACE,VIG_CHECK_GAP,VIG_TEXTS,VIG_CHECKS,VIG_CHANNEL,VIG_REPLY,
 --   VIG_PER_MIN,VIG_MARKS,FIT_GAP,FIT_SAME,FIT_KEEP}
--- Internals: fit (every D, before it is read: Net.Inbox), unfit (tests), heard (a VG), asked (a whispered Q), tick (from Net.Inbox, every second), stamp, marks, reset (tests)
+-- Internals: fit (every D that takes a row: Net.Beacons heardBeacon), unfit (tests), heard (a VG), asked (a whispered Q), tick (from Net.Inbox, every second), stamp, marks, reset (tests)
 -- Uses: Net.Base, Net.Transport, Net.Beacons, Net.Discovery
 -- Later: Core.Proof (W.ProofCheck, PUBLIC, Sha256), Drive.Cast (DR.RitualBusy), Net.Raincheck (ForDriver)
 -- Events: listens (none); fires (none); sets Net.Beacons.sentD, Net.Beacons.anyMarked
@@ -200,8 +200,9 @@ end
 -- Left out is a driver whose newest D does not fit when an earlier one did not either: another message by its order number
 -- (one without a number: by its text, and the same text again after NETK.FIT_SAME s), NETK.FIT_GAP s or more before, and none
 -- that fits in between. Any D that fits, or that leaves a doubt, ends it at once, and so does an error here. Only the driver's
--- own D counts, under a name that can be nobody else's; not the community's channel, which crosses worlds. My own ride and a
--- raincheck they gave me stay as they are. Nothing is saved, sent or said.
+-- own D counts, under a name that can be nobody else's; not the community's channel, which crosses worlds, and not a D that
+-- takes no row (the other faction, another server type, a fare below the lowest: somebody else of that name). My own ride and
+-- a raincheck they gave me stay as they are. Nothing is saved, sent or said.
 
 -- the releases it is certain for, by their exact text: each numbers its D (field 26), none has a field 34
 local NO_PROOF = {}

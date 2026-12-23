@@ -37,12 +37,13 @@ local function hear(w, r, name, o)
 	f[8], f[9], f[10], f[11], f[13], f[14], f[16] = "1", "4", "", o.ver or "2.9.5", "0", "1", "1"
 	f[21], f[33], f[34] = tostring(o.avg or ""), o.hour and "1" or "", o.held or "1"
 	f[26] = o.order == nil and tostring(number) or o.order and tostring(o.order) or ""
-	f[29] = CODES[r.W.Ruleset() or ""] or ""
+	f[29] = o.letter or CODES[r.W.Ruleset() or ""] or ""
+	f[10] = o.faction or f[10]
 	if o.held == false then f[34] = nil end
 	if none then
 		f[11], f[26], f[27] = o.ver or "", o.order and tostring(o.order) or "", o.place or "1"
 		f[3] = tostring(o.same and 500 or 100 + number % 800)
-		for i = 34, 28, -1 do f[i] = nil end
+		for i = 34, o.letter and 30 or 28, -1 do f[i] = nil end
 	end
 	for _, v in ipairs(o.more or {}) do f[#f + 1] = v end
 	w:inject(name, "D~1~" .. table.concat(f, "~"), o.chat or "CHANNEL", o.chat == "WHISPER" and r or nil)
@@ -368,6 +369,25 @@ both("299 fit guard: a sender whose name could be somebody else's too is never j
 		end
 	end
 	T.clean(w)
+end)
+
+-- Two drivers of two servers can have one name. What another one sends is not theirs when it does not even take their row.
+both("299 fit guard: a D that is no driver for me at all says nothing about the driver of that name here", function()
+	for what, theirs in pairs({ ["the other faction"] = { faction = "A" }, ["another server type"] = { letter = "B" }, ["a fare below the lowest"] = { price = 50 } }) do
+		local w, r = rider()
+		r.W.SetRuleset("EU-PvE")
+		theirs.none = kind.none
+		for s = 0, 590, 10 do
+			if s % 100 == 0 then hear(w, r, ANA, { ver = "2.9.7", chat = "WHISPER" }) end
+			if s % 30 == 20 then hear(w, r, ANA, theirs) end
+			w:advance(9.5)
+			eq(r.W.IsHidden(r.W.Key(ANA)), false, what)
+			-- (the very first with such a fare takes the row away until the driver's next own word, rule or no rule)
+			if s >= 100 then eq(listed(r, ANA), true, what .. ", listed after " .. s .. " s") end
+		end
+		eq(next(r.W.Mod("Net.Vig").unfit()), nil, what)
+		T.clean(w)
+	end
 end)
 
 both("299 fit guard: a ride asked for or under way goes on; the driver is left out once it is cleared", function()
