@@ -148,13 +148,16 @@ test("296 first name: a driver who names a far place does not keep a new rider o
 end)
 
 test("296 first name: with drivers enough on her own name she looks nowhere else", function()
-	for _, n in ipairs({ 5, 12 }) do
+	-- (with just K.FEW of them the last one can be heard after the first look: one round then, and no more once she has heard all;
+	-- which of the two depends on the machine's random numbers)
+	for n, rounds in pairs({ [5] = 1, [8] = 0, [12] = 0 }) do
 		local w, drivers = realm(5, n, 0)
 		local r, seen = newRider(w)
 		w:advance(300)
 		eq(lists(r, drivers), n, "setup: all listed")
-		eq(slots(r).status().stats.looks, 0, n .. " drivers: no look round")
-		ok(seen.asks() <= 3, n .. " drivers: at most her first questions, not " .. seen.asks())
+		local looks = slots(r).status().stats.looks
+		ok(looks <= rounds, n .. " drivers: at most " .. rounds .. " look rounds, not " .. looks)
+		ok(seen.asks() <= 3 + 4 * looks, n .. " drivers: at most her first questions and the round's, not " .. seen.asks())
 		T.clean(w)
 	end
 end)
