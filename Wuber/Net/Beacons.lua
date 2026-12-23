@@ -15,6 +15,8 @@
 -- Internals: otherType, askerBooked, beaconFor, chanFlag, dangerLevel, heardBeacon, heardPing, heardWhisperPing, impl, tickBeacon,
 --   tickPass (the passphrase flag to whisper riders riding with us), whisperBeacon; hook slots noteOnline (set by Net.Favourites), noteDirectory (Net.Discovery),
 --   noteWire (our D field 23, the driver's note) and noteHeard (field 23 of a heard D), both set by Net.DriverList; noteFull (set here: the note was left out, D too long),
+--   Mod.Riding, Mod.OwnEcho, Mod.LastSaid, Mod.SpeakOn, Mod.RidesHere, Mod.RidesElsewhere, Mod.HereFor,
+--   Mod.MayBeHere, Mod.HeardHere (2.9.7: for Drive.AutoReply and Net.Inbox);
 --   noteInvite (nothing sets it since round 12, when community invites were forbidden; still
 --   called when set), turnTable (2.6.5: the table of a table question, set by the list build; turnAnswer sends it);
 --   priceHeard (2.9.6: a driver's own price goes into her record: called here, and for her own row in her own table);
@@ -404,6 +406,31 @@ local function watchHour()
 	W.After(10, hourLook)
 end
 
+-- What a D says of where its driver is and how they stand. One reader for others' rows and for our own words as they came back
+-- (2.9.7 Mod.OwnEcho), so that a driver never reads themselves otherwise than the others do.
+local function readPlace(d, f)
+	local mapID = W.Int(f[2])
+	d.mapID = (mapID and mapID > 0) and mapID or nil
+	local x, y = W.Int(f[3]), W.Int(f[4])
+	d.x = x and clamp(x, 0, 1000) / 1000 or nil
+	d.y = y and clamp(y, 0, 1000) / 1000 or nil
+	local wire = W.CleanDest(f[1])
+	d.destWire = wire ~= "" and wire or nil
+	d.dest, d.destOk = W.ValidDest(wire, d.mapID, d.x, d.y)
+	if not d.destWire then d.destWire = d.dest end
+	-- (2.7.0) a zone said at a flight master's town of my side: that town (destWire stays as sent: the R names it back)
+	if W.PlaceFromBeacon then d.dest = W.PlaceFromBeacon(d.dest, d.mapID, d.x, d.y) end
+end
+local function readStand(d, f)
+	d.state = STATES[f[7] or ""] and f[7] or "paused"
+	local ver = (f[11] or ""):gsub("%-.*$", ""):gsub("[^%d%.]", "") -- "2.3.3-rc1": 2.3.3, never 2.3.31
+	d.ver = ver ~= "" and ver:sub(1, 12) or nil
+	d.queue = netInt(f[13], 0, 40, nil)
+	-- 2.7.2: field 28 = riders ahead while open (1 or 2; absent or out of range: nil)
+	local ahead = (f[28] or ""):match("^%d+$") and W.Int(f[28]) or nil
+	d.ahead = (d.state == "open" and ahead and ahead >= 1 and ahead <= 2) and ahead or nil
+end
+
 local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	fb.unconfirmed[key] = nil -- the driver himself: confirmed (or filtered out below)
 	if (via == "CHANNEL" or via == nil) and fb.rejected[key] and now() - fb.rejected[key] < (NETK.REACH_PING_GAP or 1800) then
@@ -433,17 +460,7 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	end
 	local d = old or {}
 	d.key, d.name, d.addr = key, name, addr
-	local mapID = W.Int(f[2])
-	d.mapID = (mapID and mapID > 0) and mapID or nil
-	local x, y = W.Int(f[3]), W.Int(f[4])
-	d.x = x and clamp(x, 0, 1000) / 1000 or nil
-	d.y = y and clamp(y, 0, 1000) / 1000 or nil
-	local wire = W.CleanDest(f[1])
-	d.destWire = wire ~= "" and wire or nil
-	d.dest, d.destOk = W.ValidDest(wire, d.mapID, d.x, d.y)
-	if not d.destWire then d.destWire = d.dest end
-	-- (2.7.0) a zone said at a flight master's town of my side: that town (destWire stays as sent: the R names it back)
-	if W.PlaceFromBeacon then d.dest = W.PlaceFromBeacon(d.dest, d.mapID, d.x, d.y) end
+	readPlace(d, f)
 	d.price = netInt(f[5], 0, NETK.MAX_PRICE, 0)
 	if d.price < W.MIN_PRICE then
 		-- below the network's lowest fare: not shown to riders at all
@@ -459,15 +476,12 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	-- (2.9.6) a row never carries the name of another driver on the list, a founder or a VIG as its title
 	local titled = W.Key(d.service)
 	if titled and titled ~= key and (W.HeardDriver(titled) or W.IsCreator(titled) or W.IsVig(titled)) then d.service = W.CleanService("", name) end
-	d.state = STATES[f[7] or ""] and f[7] or "paused"
+	readStand(d, f)
 	d.team = netInt(f[8], 1, 3, 1)
 	d.seats = netInt(f[9], 0, 40, nil) -- (empty or garbled: unknown, never 0 = "Group full"; only her own 0 is full)
 	d.faction = (faction == "H" or faction == "A") and faction or nil
-	local ver = (f[11] or ""):gsub("%-.*$", ""):gsub("[^%d%.]", "") -- "2.3.3-rc1": 2.3.3, never 2.3.31
-	d.ver = ver ~= "" and ver:sub(1, 12) or nil
 	if W.HeardVersion then W.Safe("version", W.HeardVersion, key, f[11]) end -- round 11: "a newer Wuber is out" (Net.Update)
 	d.badge = W.ValidBadge(f[12])
-	d.queue = netInt(f[13], 0, 40, nil)
 	d.creator = W.IsCreator(key)
 	d.proto = proto
 	d.heard = now()
@@ -521,9 +535,6 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	d.onCall = f[24] == "1" or nil
 	-- 2.6.3: field 25 "1" claims the VIG mark; 2.9.6: field 34 "1" says the driver holds the proof (Net.Vig)
 	if W.VigHeard then W.Safe("vig", W.VigHeard, key, f[25], d, f[34]) end
-	-- 2.7.2: field 28 = riders ahead while open (1 or 2; absent or out of range: nil)
-	local ahead = (f[28] or ""):match("^%d+$") and W.Int(f[28]) or nil
-	d.ahead = (d.state == "open" and ahead and ahead >= 1 and ahead <= 2) and ahead or nil
 	-- 2.9.0: field 30 = GLOW UP, one character ("1".."9" bars, "X" SUPERNOVA, "0" switched off); absent (an older driver,
 	-- nothing lit) or anything else: nil. The tier is worked out once here, not per repaint.
 	local glow = f[30]
@@ -1119,9 +1130,13 @@ local function beaconArgs(b)
 	local y = b.y and math.floor(b.y * 1000 + 0.5) or nil
 	-- (2.7.0) a flight master's town older copies do not know goes as its zone, as a 2.6.5 driver there sends it (W.PlaceWire);
 	-- a 2.7.0 rider gets the town back from the position (W.PlaceFromBeacon)
-	local dest = b.dest
+	local dest, mapID = b.dest, b.mapID
 	if W.PlaceWire then dest = W.PlaceWire(dest, true) end
-	local t = { dest, b.mapID, x, y, b.price, b.service, b.state, b.team, b.seats, W.Faction(),
+	-- (2.9.7) up in the Ruins of Lordaeron the game shows the Undercity's map: the entrance goes on the map above ground, so
+	-- that nobody takes a driver in the halls below for one up there (W.PlaceFromBeacon). An older copy still reads Undercity.
+	local up = mapID and W.ExactPlace(b.dest or "")
+	if up and up.under == mapID and (W.DestHere()) == up.name then mapID, x, y = up.mapID, math.floor(up.x * 1000 + 0.5), math.floor(up.y * 1000 + 0.5) end
+	local t = { dest, mapID, x, y, b.price, b.service, b.state, b.team, b.seats, W.Faction(),
 		W.WireVersion(), b.badge, b.queue, chanFlag(), W.RealmHere(), b.unlisted and "0" or "1" }
 	local tail = { b.summoner, (b.danger or 0) > 0 and (b.danger .. ":" .. (b.dangerSecs or 0)) or nil,
 		b.showPass and "1" or nil, (W.EmblemFlag and W.EmblemFlag()) or nil, b.avgSummon, b.rank }
@@ -1219,13 +1234,96 @@ local function holdBeacon(delay, sig)
 	end)
 end
 
+-- (2.9.7) Whether a driver's row tells of a ride on the way: riders ahead (field 28, sent while open and taking the next
+-- rider) beyond those who only wait in the queue (field 13). It is that driver's DR.Busy, as the others can read it.
+function Mod.Riding(d)
+	return d.state == "open" and (tonumber(d.ahead) or 0) > (tonumber(d.queue) or 0)
+end
+
+-- (2.9.7) What the others last heard of us (state, dest, ver, queue, ahead), read from our own D as it came back on the channel
+-- (Net.Inbox), so it changes when their rows do; nil while no beacon of ours is out, or once a row they heard then is too old.
+local said
+local saidOn = {} -- [channel name, lower] = { from, at }: when our own D first and last came back there
+function Mod.OwnEcho(f)
+	local t, l = now(), W.Mod("Net.ChannelSlots").echoOn
+	said = { at = t }
+	if l then
+		local e = saidOn[l]
+		if not e or t - e.at > NETK.DRIVER_TTL_WHISPER then e = { from = t } saidOn[l] = e end
+		e.at = t
+	end
+	readPlace(said, f)
+	readStand(said, f)
+end
+function Mod.LastSaid()
+	return beacon.online and said and now() - said.at <= NETK.DRIVER_TTL_WHISPER and said or nil
+end
+
+-- (2.9.7) The name of the walk a driver speaks on, by its place: a row's d.speaksOn (Net.ChannelScale: from their own D; false:
+-- on none, their own words do not come back; nil: not known) and mine here (nil on WuberNet, which has no place).
+function Mod.SpeakOn()
+	local Sl = W.Mod("Net.ChannelSlots")
+	return Sl.on() and Sl.placeOf(W.CHANNEL) or nil
+end
+
+-- (2.9.7) Whether a driver has a ride on the way, as their D told it on the name I speak on now: there all of us, their driver
+-- too, hear the same words at the same moment. nil: not heard there lately, or they speak on another name by now. What only a
+-- whisper told can be minutes old, and the others need not know it.
+function Mod.RidesHere(d)
+	if not d.chanOn then
+		if d.via == "WHISPER" or d.viaComm then return nil end
+		return Mod.Riding(d)
+	end
+	local e, mine = d.chanOn[W.CHANNEL:lower()], Mod.SpeakOn()
+	if not e or now() - e.at > NETK.DRIVER_TTL_WHISPER or (mine and d.speaksOn ~= nil and d.speaksOn ~= mine) then return nil end
+	return e.rides
+end
+
+-- (2.9.7) Of a driver I do not hear on my name (RidesHere is nil): whether a ride of theirs may have been told on another one,
+-- so that somebody there stands in and I do not hear of it. Then whether that name is another one than mine for sure (nobody I
+-- hear on mine stands in then).
+function Mod.RidesElsewhere(d)
+	local on, mine = d.speaksOn, Mod.SpeakOn()
+	if on == false then -- (nobody hears them now: only what they told before)
+		for _, e in pairs(d.chanOn or {}) do if e.rides and now() - e.at <= NETK.DRIVER_TTL_WHISPER then return true, false end end
+		return false, false
+	end
+	local here = Mod.HereFor()
+	-- (not on my name; or they said so once, and I have not heard them there for longer than anybody is silent: gone on)
+	if on and mine and (on ~= mine or here >= NETK.SPEAKS_AGAIN) then return true, true end
+	-- (on my name, or nobody knows: a ride told here before I came, or told on no channel yet)
+	return Mod.Riding(d) and here < NETK.RIDE_TOLD, false
+end
+
+-- (2.9.7) For how long (s) the others who speak on my name have heard me there: my own D comes back. 0: not now.
+NETK.RIDE_TOLD = 120 -- s in which a driver with rides on the way says something of them on the channel
+NETK.SPEAKS_AGAIN = 330 -- s in which an open driver says "still here" there (Net.ChannelScale K.EVERY, moved a little)
+function Mod.HereFor()
+	local e, t = saidOn[W.CHANNEL:lower()], now()
+	return e and t - e.at <= NETK.DRIVER_TTL_WHISPER and t - e.from or 0
+end
+
+-- (2.9.7) Whether a driver may speak on my name as far as I know: heard there lately, or I have not been there for as long as a
+-- word of theirs counts.
+function Mod.MayBeHere(d)
+	return Mod.RidesHere(d) ~= nil or Mod.HereFor() < NETK.DRIVER_TTL_WHISPER
+end
+
+-- (2.9.7) Whether the others who speak on my name count on me: my own D comes back there, and has for NETK.STAND_AFTER s (by
+-- then I know who else is open, who told it before I came).
+NETK.STAND_AFTER = 30
+function Mod.HeardHere()
+	if Mod.HereFor() < NETK.STAND_AFTER then return false end
+	return Mod.SpeakOn() == nil or W.Mod("Net.ChannelSlots").place() ~= nil
+end
+
 -- Sends our beacon (D) now, or once 5 s have passed since the last; or X once if we have
 -- just stopped driving. Returns whether a D was sent or is on its way.
 function W.SendBeacon()
 	local b = beaconFor(nil)
 	if not b then
 		if beacon.online then
-			beacon.online, beacon.sig = false, nil
+			beacon.online, beacon.sig, said, saidOn = false, nil, nil, {}
 			W.SendChannel("X")
 		end
 		-- (2.6.5, faction first: her X on WuberNet too, where the bridge spoke for 2.6.4 riders)

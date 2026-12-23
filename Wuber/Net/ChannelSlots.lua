@@ -73,7 +73,7 @@
 -- Internals: K (the constants), Mod.on, Mod.inUse, Mod.role, Mod.tester, Mod.liveFrom, Mod.walkedTo, Mod.placeOf, Mod.noteNamed,
 --   Mod.named, Mod.plan, Mod.tick, Mod.heard, Mod.echo, Mod.sent, Mod.maySend, Mod.blockJoin,
 --   Mod.signGate, Mod.listed, Mod.provenLive, Mod.place, Mod.lastChan, Mod.leftAt, Mod.leftovers, Mod.drop,
---   Mod.noteLeft, Mod.status, Mod.reset (tests)
+--   Mod.noteLeft, Mod.coldGiven, Mod.status, Mod.reset (tests)
 -- Uses: Core.Base, Net.Base, Net.Channels; at call time Net.Beacons (beaconFor), Net.ChannelScale (noteHeard),
 --   Net.HelperChannels (W.HelperChannelHint, when in the build)
 -- Later: Net.Base (blockJoin, sent), Net.Inbox (heard, echo), Net.Transport (maySend), Net.Channels (liveFrom, walkedTo, signGate, noteLeft), Net.ChannelScale (noteNamed, place, lastChan, leftAt), Net.FindLog (W.ChannelLog), UI.Bug
@@ -803,7 +803,7 @@ local function riderFailed(l)
 	S.retry[l] = r
 	S.stats.retries = S.stats.retries + 1
 	say("rider_retry", l .. " " .. (r.nextAt - now()))
-	if not isOld(l) then stepAside(l, lockWait and "lock" or "nojoin") end -- (WuberNet is no place to step from)
+	if not isOld(l) then Mod.silentAt = now(); stepAside(l, lockWait and "lock" or "nojoin") end -- (WuberNet is no place to step from)
 end
 
 -- Net.Channels.sign, first: false = no sign (riders never test: B13; her failed join waits, riderFailed). Counts the
@@ -1264,6 +1264,7 @@ end
 -- Net.Inbox: our own message came back over a channel: her note (B9), B3's X, the echo time.
 function Mod.echo(chanName, localID)
 	local l = nameOf(chanName, localID)
+	Mod.echoOn = l -- (Net.Beacons OwnEcho: the name our own D has just come back on)
 	if isOld(l) then S.oldEchoAt = now() return end -- (the bridge's own: no LIVE echo, no note)
 	S.echoAt = now()
 	provenLive(l)
@@ -1351,6 +1352,7 @@ local function coldEcho(c)
 	if (S.echoAt or -1e9) >= c.sentAt or (S.takenAt or -1e9) < c.sentAt then return end
 	local heard = S.msgAt[c.name]
 	if heard and heard >= (S.inSince[c.name] or c.sentAt) then return end
+	Mod.silentAt = now() -- (Net.ChannelSpread: her own message did not come back)
 	coldStep(c.name, "silent")
 end
 
@@ -1539,16 +1541,18 @@ function Mod.coldMatch(key, id)
 	return true
 end
 
+function Mod.coldGiven(t) -- (how many cold answers in the last K.COLD_WINDOW s, and their times)
+	local keep = {}
+	for _, at in ipairs(S.coldAnswers) do if t - at < K.COLD_WINDOW then keep[#keep + 1] = at end end
+	S.coldAnswers = keep
+	return #keep, keep
+end
 -- One cold answer (within her budget): the rider is owed a table question's answer, tagged with her id.
 local function coldAnswer(addr, key, id, ver)
 	local t = now()
 	if not driving() then return false end
-	local keep = {}
-	for _, at in ipairs(S.coldAnswers) do
-		if t - at < K.COLD_WINDOW then keep[#keep + 1] = at end
-	end
-	S.coldAnswers = keep
-	if #keep >= K.COLD_BUDGET then
+	local n, keep = Mod.coldGiven(t)
+	if n >= K.COLD_BUDGET then
 		S.stats.coldSkipped = S.stats.coldSkipped + 1
 		-- (faction first: a wave of cold riders on her faction's name, where "still here" goes every 5 minutes, would wait
 		-- for the next one: one public D instead, once in K.COLD_WINDOW s, only while the name is quiet enough for the
@@ -1949,7 +1953,7 @@ function Mod.reset()
 	S.bridges, S.leftAt, S.x = {}, {}, nil
 	S.msgAt, S.inSince, S.aside, S.lockSeen, S.asideName = {}, {}, {}, {}, nil
 	S.lastJoin, S.lastLive, S.liveSince, S.loadAt = -1e9, nil, -1e9, -1e9
-	S.sentAt, S.echoAt, S.lastChan, S.places = nil, -1e9, nil, {}
+	S.sentAt, S.echoAt, S.lastChan, S.places, Mod.silentAt = nil, -1e9, nil, {}, nil
 	S.cold, S.coldSending, S.coldSeen, S.coldRider, S.coldAnswers, S.coldLater = nil, false, {}, {}, {}, {}
 	S.sideAt = {}
 	S.openOn, S.otherDAt, S.skip, S.uiWas, S.takenAt, S.placeFrom = {}, {}, {}, false, nil, nil

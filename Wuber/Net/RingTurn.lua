@@ -35,7 +35,7 @@ local function usable(...) return I().usable(...) end
 local function ask(...) return I().ask(...) end
 local function selfCheck(...) return I().selfCheck(...) end
 
-local turnOn, openCandidates, turnAudit, oldDriver, askUnknown, askOldAgain, turnMin, expireTurn, probeQ, recheckSoon -- (defined below; some are used above their place)
+local turnOn, openCandidates, turnAudit, oldDriver, askUnknown, askOldAgain, turnMin, expireTurn, probeQ, recheckSoon, fillSoon -- (defined below; some are used above their place)
 ---------------------------------------------------------------------------
 -- Section C (2.6.5): ask in turn. All for one, and one for all: a rider with the window open asks ONE open driver for her
 -- table every K.POLL seconds, a different one each time, and hears every open driver from it.
@@ -68,7 +68,7 @@ local TT = {
 	denied = {},      -- key -> when she answered that she is busy all the same: no table's "open again" of her for K.ROW_LIFE s
 	waiting = {},     -- key -> { from, at }: a row one teller's K.TOLD_PER_TELLER refused, taken when another teller gives it too
 	waitN = 0,        -- rows set waiting so far; confirms = times the next turn was brought forward for them
-	confirms = {},
+	confirms = {}, fills = {},
 }
 Mod.TT = TT -- (Net.RingRider reads it: the opening, the closed window's rest, the stats)
 
@@ -516,6 +516,7 @@ local function turnStep(t)
 		end
 		TT.rest = nil
 	end
+	if TT.freshAt then fillSoon(t) end
 	if t >= TT.nextAt then
 		-- every K.UNKNOWN_EVERY-th turn asks a name of unknown version instead (and any turn with nobody else to ask); a
 		-- confirm turn is no such turn and is not counted: rows are waiting for a table
@@ -686,10 +687,13 @@ end
 -- (the cold ask) A table tagged with the id of my open cold request (Net.ChannelSlots coldMatch: within its K.COLD_KEEP s,
 -- K.COLD_SENDERS drivers at most) is taken as the answer of a question I asked that driver: under the same rules (its
 -- K.TABLES and rows, the trust of a turn's rows). Anything else unasked stays ignored. Returns the asked entry, or nil.
-local SLOTS = "Net.ChannelSlots"
+local SLOTS, SPREAD = "Net.ChannelSlots", "Net.ChannelSpread"
 local function coldAsked(key, id, t)
 	local cs = W.modules and W.modules[SLOTS] and W.Mod(SLOTS)
-	if not (cs and type(cs.coldMatch) == "function" and cs.coldMatch(key, id)) then return nil end
+	if not (cs and type(cs.coldMatch) == "function" and cs.coldMatch(key, id)) then
+		local sp = W.modules and W.modules[SPREAD] and W.Mod(SPREAD) -- (2.9.7: a question of mine on a stop)
+		if not (sp and sp.match(key, id)) then return nil end
+	end
 	local a = { at = t, rec = {}, why = "cold", done = true }
 	TT.asked[key] = a
 	TT.st.cold = (TT.st.cold or 0) + 1
@@ -710,6 +714,24 @@ local function confirmSoon(t)
 	TT.confirmDue = true
 	if not soon then TT.nextAt = t + K.CONFIRM_WAIT end
 	TT.st.confirmTurns = (TT.st.confirmTurns or 0) + 1
+end
+
+-- (2.9.7) While the channel names fail her (Net.ChannelSpread's trouble, her own signs) whispers alone fill her list: a table that
+-- brought drivers she did not list brings the next turn K.FILL_WAIT s from now, at most K.FILL_MAX times in K.POLL s; the turn
+-- itself stays inside NETK.Q_CAP. The trouble may show a few seconds after the table (TT.freshAt). On a day with no trouble
+-- nothing changes.
+function fillSoon(t)
+	local sp = W.modules[SPREAD] and W.Mod(SPREAD)
+	if not sp or t - TT.freshAt >= K.POLL then TT.freshAt = nil return end
+	if not sp.trouble() then return end
+	TT.freshAt = nil
+	if TT.nextAt <= t + K.FILL_WAIT then return end
+	local keep = {}
+	for _, at in ipairs(TT.fills) do if t - at < K.POLL then keep[#keep + 1] = at end end
+	TT.fills = keep
+	if #keep >= K.FILL_MAX then return end
+	keep[#keep + 1] = t
+	TT.nextAt = t + K.FILL_WAIT
 end
 
 -- (2.9.6) Drivers a table said otherwise of are asked themselves now, by a plain question (their D is the answer): never one asked
@@ -764,7 +786,7 @@ local function turnHeard(key, m)
 	TT.gotAt = t
 	TT.st.tables = TT.st.tables + 1
 	L.st.lists[m.what] = L.st.lists[m.what] + 1
-	local me, said, waitN = base().myKey(), TT.said[key], TT.waitN
+	local me, said, waitN, fresh = base().myKey(), TT.said[key], TT.waitN, false
 	for _, row in ipairs(m.rows) do
 		local rk = type(row.key) == "string" and row.key or nil
 		-- (a row an earlier table of this answer carried counts once; it is still merged: the newer word stands)
@@ -777,12 +799,15 @@ local function turnHeard(key, m)
 				if rk then a.seen[rk] = a.part end
 			end
 			if row.state ~= "g" and rk then said[rk], TT.named[rk] = true, t end
+			local had = rk == nil or W.drivers[rk] ~= nil
 			applyTurnRow(row, key, row.place ~= nil and row.place or m.place, t, me, a.at)
+			fresh = fresh or not had and W.drivers[rk] ~= nil
 			local d = rk and row.state ~= "g" and row.state ~= "p" and W.drivers[rk]
 			if d and d.state ~= "paused" then W.NetHeard("table", rk) end
 		end
 	end
 	if TT.waitN > waitN then confirmSoon(t) end
+	if fresh then TT.freshAt = t fillSoon(t) end
 	if next(TT.recheck) ~= nil then recheckSoon(t) end
 	if K.SELF_AUDIT and a.rows > 0 and not L.selfAudited[key] then TT.audits[key] = true end
 	if L.changed then

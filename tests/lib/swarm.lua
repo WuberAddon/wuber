@@ -150,6 +150,16 @@ function Swarm.fastClock(w)
 		self.time = target
 	end
 
+	-- (2.9.7) a client that goes takes its timers out of the middle of the list: the rest are put in order again, or a timer
+	-- may come seconds late
+	local realClose = World.closeClient
+	function w.closeClient(self, client, offline)
+		realClose(self, client, offline)
+		local rest = {}
+		for i = #heap, 1, -1 do rest[i], heap[i] = heap[i], nil end
+		for _, t in ipairs(rest) do heapPush(heap, t) end
+	end
+
 	-- timers and clients that exist already join the heap and the frame list
 	for _, t in ipairs(stock) do heapPush(heap, t) end
 	for _, c in ipairs(w.clients) do watchFrames(w, c) end

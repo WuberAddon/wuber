@@ -61,6 +61,8 @@ local K = {
 	TOLD_PER_TELLER = 12,          -- ... of them on one teller's word alone (a table question's answer; a row a second teller also gave does not count)
 	CONFIRM_WAIT = 2,              -- 2.6.5 (14 Dec): a table that left rows waiting for a second teller brings the next turn this close ...
 	CONFIRM_MAX = 2,               -- ... at most this many times in K.POLL s
+	FILL_WAIT = 3,                 -- 2.9.7: channels fail her and a table brought new drivers: the next turn this close ...
+	FILL_MAX = 6,                  -- ... at most this many times in K.POLL s
 	OLD_GAP = 60,                  -- an older-version driver is asked by the rounds at most this often (30 until 2.6.5's turns)
 	ASKED_KEEP = 260,              -- an M is taken this long after the question it answers (a c: while the subscription runs; above RENEW)
 	SEND_WAIT = 30,                -- a question that the outbox has not sent after this long counts as failed
@@ -649,7 +651,7 @@ end
 -- Bounty: an open driver who serves this place now (the loop of Net.Bounty without hearsay).
 function Mod.served(place)
 	for _, d in pairs(W.drivers) do
-		if not d.told and d.state == "open" and d.dest and W.SamePlace(d.dest, place) then return d end
+		if not d.told and d.state == "open" and d.dest and W.GoesTo(d.dest, place) then return d end
 	end
 	return nil
 end

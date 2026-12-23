@@ -2,12 +2,12 @@
 -- Purpose: how much of another player's summon count (D field 22) or Eats title rank (E field 8) this client shows: never
 --   more than an honest player can have reached since this client last heard them. Hides nobody; sends nothing.
 -- API: W.CountBelieved
--- Internals: Mod.LIMIT, Mod.MAX, Mod.SINCE (tests); Mod.clock, Mod.mostEver (Drive.Rank judges its own saved count with them)
+-- Internals: Mod.LIMIT, Mod.MAX, Mod.SINCE, Mod.NOT_SHOWN (tests); Mod.clock, Mod.mostEver (Drive.Rank judges its own saved count with them)
 -- Uses: (none)
--- Later: Core.Base (W.RulesetKnown, W.ServerId), Eats.Titles (Eats.TITLE_STEPS, Eats.TitleRank)
+-- Later: Core.Base (W.RulesetKnown, W.ServerId), Core.Proof (Sha256), Eats.Titles (Eats.TITLE_STEPS, Eats.TitleRank)
 -- Events: listens (none); fires (none)
 -- Standalone: no
--- Test: tests/net/counts_296_test.lua
+-- Test: tests/net/counts_296_test.lua, tests/v297/counts_not_shown_test.lua
 -- From: new in 2.9.6
 --
 -- An honest count (Drive.Rank) grows by one per rider per day, and only when that rider's own Wuber reports the arrival.
@@ -19,6 +19,7 @@
 -- A count held back grows with the limit until it meets the one heard: a wrong guess here costs a delay, never the driver.
 -- A first count cannot be proven, so it is shown as heard (an honest driver of long standing is new to many riders), unless
 -- nobody can have it: more than 300 different confirmed riders on every single day since the count began.
+-- (2.9.7) Counts not shown (Mod.NOT_SHOWN): for a character on that list there is no summon count; all else about them is as ever.
 -- Saved: W.db.countsHeard["D~<ruleset or server number>~<key>"] = { n = highest believed, at = server time, h, d = the two bounds then }.
 
 local _, W = ...
@@ -33,6 +34,13 @@ Mod.LIMIT = LIMIT
 Mod.MAX = 300 -- players remembered; the one not heard for longest goes first
 Mod.SINCE = 1795132800 -- 20 Nov 2026: the count was new in 2.4, first given to players after this day
 Mod.BACK = 300 -- s the server's time may step back (another server of the same world) and still be the same clock
+
+-- Counts not shown: ["<the first 32 hex digits of the SHA-256 of 'count~<world>~<key>'>"] = true. world is written as in the
+-- saved keys: the ruleset ("EU-PvE") or the server's number, so one character has an entry for each form. key is W.Key(name).
+Mod.NOT_SHOWN = {
+	["1a95edb5a13892b62fc20a94278cd4fb"] = true,
+	["4d5fb952650c88a49520e613cebd5b7c"] = true,
+}
 
 local function good(v) return type(v) == "number" and v >= 0 and v < 1e10 end -- (false for nan and inf)
 local function goodRow(r) return type(r) == "table" and good(r.n) and good(r.at) and good(r.h) and good(r.d) end
@@ -74,6 +82,28 @@ local function world()
 	return (id and id ~= "") and tostring(id) or nil
 end
 
+-- Whether this character's summon count is not shown. What is saved of it goes too.
+local marks, nMarks = {}, 0 -- [world~key] = the hash (worked out once a session)
+local function notShown(key)
+	if next(Mod.NOT_SHOWN) == nil then return false end
+	local forms, listed = {}, false
+	for _, id in pairs({ W.RulesetKnown() or false, W.ServerId() or false }) do
+		if id and id ~= "" then forms[#forms + 1] = tostring(id) .. "~" .. key end
+	end
+	for _, form in ipairs(forms) do
+		if not marks[form] then
+			if nMarks >= Mod.MAX then marks, nMarks = {}, 0 end
+			local hex = W.Mod("Core.Proof").Sha256("count~" .. form):sub(1, 16):gsub(".", function(c) return ("%02x"):format(c:byte()) end)
+			marks[form], nMarks = hex, nMarks + 1
+		end
+		listed = listed or Mod.NOT_SHOWN[marks[form]] == true
+	end
+	if listed and type(W.db) == "table" and type(W.db.countsHeard) == "table" then
+		for _, form in ipairs(forms) do W.db.countsHeard["D~" .. form] = nil end
+	end
+	return listed
+end
+
 -- low..high: what the message says the count is. Returns the count believed (low, or the bound below it), or nil.
 local function judge(key, low, high, kind)
 	local db, t, where = W.db, clock(), world()
@@ -105,7 +135,10 @@ end
 
 local function believed(key, heard, kind)
 	if type(key) ~= "string" or key == "" then return heard end
-	if kind ~= "E" then return judge(key, heard, heard, "D") end
+	if kind ~= "E" then
+		if notShown(key) then return nil end
+		return judge(key, heard, heard, "D")
+	end
 	local Eats = W.Eats
 	local steps = Eats.TITLE_STEPS
 	local low, nextAt = steps[heard + 1], steps[heard + 2]
@@ -114,7 +147,7 @@ local function believed(key, heard, kind)
 	return (got == nil or got >= low) and heard or Eats.TitleRank(got)
 end
 
--- W.CountBelieved(key, heard[, kind]) -> the number to show for this player, or nil (none heard, or nobody can have it).
+-- W.CountBelieved(key, heard[, kind]) -> the number to show for this player, or nil (none heard, nobody can have it, or not shown).
 -- key: the sender the game named; kind "E": heard is an Eats title rank, else a summon count. Any failure: as heard.
 function W.CountBelieved(key, heard, kind)
 	if type(heard) ~= "number" or heard < 0 or heard ~= math.floor(heard) then return nil end

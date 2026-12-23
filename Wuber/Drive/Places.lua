@@ -134,7 +134,8 @@ local RR_PLACES = {
 
 -- Names of W.PLACES that are common words in chat lines: never matched as a place.
 local STOP = { ["if"] = true, ["the"] = true, ["bay"] = true, ["hold"] = true, ["or"] = true, ["in"] = true,
-	["at"] = true, ["to"] = true, ["on"] = true, ["a"] = true, ["i"] = true, ["me"] = true, ["post"] = true }
+	["at"] = true, ["to"] = true, ["on"] = true, ["a"] = true, ["i"] = true, ["me"] = true, ["post"] = true,
+	["vc"] = true } -- (voice chat, and "you" in Portuguese; Where to? still takes it for The Deadmines)
 
 -- Lower case, apostrophes dropped, the rest not a letter or digit a space, padded with
 -- spaces so " word " finds whole words only.
@@ -219,6 +220,9 @@ DR.Distance = distance
 
 local allowed = W.TyposAllowed
 
+-- (2.9.7) words of their own one letter from a new place's name ("stocks", "Blackmaw"): no misspelt place
+local OWN_WORD = { stock = true, stack = true, stacks = true, socks = true, sticks = true, shocks = true, smocks = true, stocky = true,
+	stockt = true, blackmail = true, blackman = true, blackmage = true, blackcap = true }
 local function near(norm, phrase, words)
 	if has(norm, phrase) then return true end
 	local limit = allowed(#phrase)
@@ -231,7 +235,7 @@ local function near(norm, phrase, words)
 	for i = 1, #words do
 		if i + n - 1 <= #words then
 			local chunk = table.concat(words, " ", i, i + n - 1)
-			if distance(chunk, phrase, limit) <= limit then return true end
+			if not OWN_WORD[chunk] and distance(chunk, phrase, limit) <= limit then return true end
 		end
 		if n > 1 and distance(words[i], joined, limit) <= limit then return true end
 	end
@@ -311,6 +315,12 @@ function DR.DestNames()
 	local entry = DR.PlaceEntry(dest)
 	if entry then
 		for i = 2, #entry do add(entry[i]) end
+	end
+	-- (2.9.7) at a new entrance: also the names of the city or zone around it, which this spot was called before (W.GoesTo)
+	local at = W.ExactPlace and W.ExactPlace(dest)
+	local around = at and at.r and DR.PlaceEntry(at.wire)
+	if around then
+		for i = 2, #around do add(around[i]) end
 	end
 	for w in words:gmatch("[^,]+") do add(w) end
 	destList, destFor, destWordsFor = out, dest, words
@@ -479,7 +489,7 @@ local function nearWord(word)
 	local near = WORD_NEAR[word]
 	if near then return near end
 	local lw = #word
-	if lw < 4 then return NO_NEAR end
+	if lw < 4 or OWN_WORD[word] then return NO_NEAR end
 	near = nil
 	for n, s in pairs(SINGLES) do
 		local limit, spelt = s[1], s[2]
@@ -914,7 +924,7 @@ function DR.PublicWant(text)
 			local e, served = m.entry, false
 			for _, st in ipairs(DR.Stations()) do
 				if st.open and #st.summoners > 0 and e and (DR.PlaceEntry(st.place) == e
-					or W.SamePlace(st.place, (e.place and e.place.name) or e[1])) then served = true end
+					or W.GoesTo(st.place, (e.place and e.place.name) or e[1])) then served = true end
 			end
 			if served then mine[#mine + 1] = m else kept[#kept + 1] = m end
 		end
@@ -1043,10 +1053,23 @@ local function townOf(unit, map)
 	local okXY, x, y = pcall(function() return pos:GetXY() end)
 	if not okXY then return nil end
 	x, y = W.Num(x), W.Num(y)
+	-- (2.9.7) at a new entrance, as my own window reads it; on the Undercity's map only when I am up in the ruins myself
+	local door = W.DoorAt and W.DoorAt(map, x, y)
+	if door and (door.under ~= map or (W.DestHere()) == door.name) then return door.name end
 	local p = W.PlaceAt and x and y and W.PlaceAt(map, x, y, true) -- (true: the places with a map pin, as before 2.7.6)
 	if p then return W.Str(p.name) or nil end
 	if x and y and W.PlaceAt then return false end
 	return nil
+end
+
+-- (2.9.7) A new entrance has an edge: two of a crew a few steps apart may read Ragefire Chasm and Orgrimmar there. A mate I
+-- can see stands where I stand, so they stay one station.
+local function besideMe(place, unit)
+	if not (place and unit and W.DestHere) then return nil end
+	local mine = W.DestHere()
+	if mine == place then return nil end
+	local a, b = W.ExactPlace(mine), W.ExactPlace(place)
+	return ((a and a.r) or (b and b.r)) and DR.Here(unit) and mine or nil
 end
 
 -- Where a crew member (key) or a unit stands: place name, map id. Me: the place for my
@@ -1072,10 +1095,14 @@ function DR.PlaceOf(who)
 		key = W.Key(W.UnitName(who))
 	end
 	local app = key and (DR.peers[key] or DR.apps[key])
-	if app and app.place then return app.place, app.map end
-	local map = mapOf(unit)
-	if not map then return nil end
-	return townOf(unit, map) or placeOfMap(map), map
+	local map = app and app.map
+	local place = app and app.place
+	if not place then
+		map = mapOf(unit)
+		if not map then return nil end
+		place = townOf(unit, map) or placeOfMap(map)
+	end
+	return besideMe(place, unit) or place, map
 end
 
 local function stationOff(place)
@@ -1393,6 +1420,12 @@ function DR.Route(c, text)
 	if c.dest then
 		for _, st in ipairs(list) do
 			if W.SamePlace(st.place, c.dest) then
+				c.station, c.askWhere, c.elsewhere = st.place, nil, nil
+				return "ok"
+			end
+		end
+		for _, st in ipairs(list) do -- (2.9.7: "org" for the station at Ragefire Chasm's door, when none is in the city itself)
+			if W.GoesTo(st.place, c.dest) then
 				c.station, c.askWhere, c.elsewhere = st.place, nil, nil
 				return "ok"
 			end

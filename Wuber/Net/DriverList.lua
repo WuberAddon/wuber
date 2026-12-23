@@ -234,7 +234,7 @@ function DL.OpenFor(place, maxCopper, busyToo)
 	local list = DL.Sorted("best", function(d)
 		if type(d) ~= "table" or not (d.state == "open" or (busyToo and d.state == "busy")) then return false end
 		if W.RINGS_ON and W.Mod("Net.RingRider").isTold(d) then return false end -- rings
-		if not d.dest or not W.SamePlace(d.dest, place) then return false end
+		if not d.dest or not W.GoesTo(d.dest, place) then return false end
 		if d.key == W.myKey then return false end
 		if W.IsHidden and W.IsHidden(d.key) then return false end
 		if inOtherGroup and not (W.InGroupWith and W.InGroupWith(d.key)) then return false end

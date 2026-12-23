@@ -2,10 +2,12 @@
 -- Purpose: The alert character (was Drive_Bell.lua).
 -- API: W.Drive, DR.bell, DR.BellCanSend, DR.BellActive, DR.BellHello, DR.Ring, DR.BellAlert,
 --   DR.BellDismiss, DR.BellClear, DR.BellSet, DR.BellTest, DR.BellForget,
---   DR.AlertWindow, DR.SetAlertWindow, DR.GlowBellLine (2.9.0 GLOW UP: quiet chat lines, never rung)
+--   DR.AlertWindow, DR.SetAlertWindow, DR.ALERT_POPUP (2.9.7), DR.GlowBellLine (2.9.0 GLOW UP: quiet chat lines, never rung)
+-- Saved: WuberDB.drive.bell = { name, team, lead, service, count, mine (2.9.7: the windows the player calls theirs),
+--   old (2.9.7: the team a version up to 2.9.6 saved, not asked about yet) }
 -- Internals: (none)
 -- Uses: (none)
--- Later: (none)
+-- Later: UI.Kit (UI.WhenMayOpen at run time), Net.Beacons (W.HiddenByMe at run time)
 -- Events: listens On CHAT_MSG_WHISPER, Listen DRIVE_STATE, Listen DRIVE_PAID, Listen DRIVE_ALERT,
 --   Listen DRIVE, Listen BLOCKED, Listen DRIVE_CREW, On CHAT_MSG_SYSTEM, On CHAT_MSG_ADDON, login, Listen DRIVE_GLOW;
 --   fires SETTINGS
@@ -32,11 +34,12 @@
 -- when this window is it, or for 30 s after the game says it is not online (that "No
 -- player named ..." line is kept out of chat).
 --
--- Alert side: only from keys learned from a BH (kept in drive.bell.team, so a /reload keeps
--- them). A BH from a stranger is taken only while it knows nobody, or when it names a key it
--- knows. Then a banner across the top of the screen (alpha flashes only: no Scale animation
--- on text), the alert sound, the taskbar icon flashing, and a counter that stays until
--- clicked. Nothing here is protected: no secure frames, no hardware events.
+-- Alert side: only from windows the player calls theirs (2.9.7: drive.bell.mine) and the crew windows
+-- those name in a BH (all of them in drive.bell.team, so a /reload keeps them). A new sender, while this
+-- window knows nobody or when they name a key it knows, is asked about once, with the game's own Yes / No.
+-- Then a banner across the top of the screen (alpha flashes only: no Scale animation on text), the alert
+-- sound, the taskbar icon flashing, and a counter that stays until clicked. Nothing here is protected: no
+-- secure frames, no hardware events.
 
 local ADDON, W = ...
 local Mod = W.Module("Drive.Bell", {})
@@ -52,6 +55,9 @@ local QUEUE_MAX = 8
 local FLASH = 6 -- seconds the banner flashes
 local SHOWN = 60 -- seconds it then stays, unless clicked
 local MAX_TEAM = 8 -- keys an alert window remembers
+local ASK_MAX = 3 -- new senders the player is asked about, at most, until the next login (or Forget)
+local WORDS_GAP = 10 -- seconds between two rings for whispers of the same player
+local LEADS_MAX = 4 -- rings a minute, at most, for whispers of players who are no riders (yet)
 
 local VIOLET = { 0x88 / 255, 0x3F / 255, 0xDA / 255 }
 local GOLD = { 0xF9 / 255, 0xC5 / 255, 0x3E / 255 }
@@ -94,6 +100,11 @@ local function cfg()
 	if type(b.lead) ~= "string" then b.lead = "" end
 	if type(b.service) ~= "string" then b.service = "" end
 	b.count = tonumber(b.count) or 0
+	if type(b.mine) ~= "table" then
+		-- a team saved before 2.9.7: the player is asked about its windows, once each
+		b.mine = {}
+		if #b.team > 0 then b.old, b.team, b.lead, b.service = b.team, {}, "", "" end
+	end
 	return b
 end
 
@@ -104,7 +115,6 @@ local function bellName()
 end
 
 local function isCrewKey(k) return k ~= nil and call(DR.IsCrewKey, k) == true end
-local function isOwnDriver(k) return k ~= nil and (isCrewKey(k) or call(DR.BookOwn, k) == true) end
 
 ---------------------------------------------------------------------------
 -- Crew side: sending
@@ -330,7 +340,16 @@ end
 -- Crew side: what rings
 ---------------------------------------------------------------------------
 
--- A rider's whisper, in the window it reached (looked at after the queue listed them).
+-- A rider's whisper, in the window it reached (looked at after the queue listed them). (2.9.7) The banner is up for a minute, so
+-- the same player rings once in WORDS_GAP seconds; players who are no riders yet share LEADS_MAX a minute (they never use up a
+-- rider's ring), and what they say is passed on when it is about a summon or its price: else only that they whispered.
+local wordsAt, leadsAt = {}, {}
+local function wordsMayRing(key, isLead)
+	local t = GetTime()
+	for k, at in pairs(wordsAt) do if t - at >= WORDS_GAP then wordsAt[k] = nil end end
+	while leadsAt[1] and t - leadsAt[1] >= 60 do table.remove(leadsAt, 1) end
+	return not wordsAt[key] and not (isLead and #leadsAt >= LEADS_MAX)
+end
 W.On("CHAT_MSG_WHISPER", function(text, sender)
 	if locked() or not bellName() then return end -- (no alert character: nothing could ring, so no timer)
 	text, sender = W.Str(text), W.Str(sender)
@@ -341,7 +360,13 @@ W.On("CHAT_MSG_WHISPER", function(text, sender)
 		local c = call(DR.Find, sender)
 		if type(c) ~= "table" then return end -- not on the list: closed, or not about a summon
 		if call(DR.BlockEntry, key) then return end
-		DR.Ring(me() .. ": whisper from " .. (c.name or sender) .. ": " .. clean(text, 40))
+		local isLead = c.state == "lead"
+		if not wordsMayRing(key, isLead) then return end
+		local line = me() .. ": whisper from " .. (c.name or sender)
+		if not isLead or call(DR.Classify, text) ~= "other" then line = line .. ": " .. clean(text, 40) end
+		if not DR.Ring(line) then return end
+		wordsAt[key] = GetTime()
+		if isLead then leadsAt[#leadsAt + 1] = wordsAt[key] end
 	end)
 end)
 
@@ -511,9 +536,28 @@ local function ignore(sender, why)
 	end
 end
 
-local function heardHello(key, sender, p)
-	local b = cfg()
-	if not b then return end
+-- (2.9.7) A hello says who its sender is, not that they are the player's own driver on the other account: only the player
+-- knows. These the player has named already: a window marked "My own window", the character this account itself alerts, and
+-- the captain of a window switched to "This is my alert window".
+local function isOwnDriver(k)
+	return call(DR.BookOwn, k) == true or call(DR.IsBellKey, k) == true
+		or (DR.AlertWindow() and k ~= myKey() and call(DR.CaptainKey) == k)
+end
+
+-- In the team a version up to 2.9.6 saved, and not asked about yet?
+local function isOld(key, drop)
+	local old = cfg().old
+	for i, k in ipairs(type(old) == "table" and old or {}) do
+		if k == key then
+			if drop then table.remove(old, i) end
+			return true
+		end
+	end
+	return false
+end
+
+-- What a hello says: { svc, keys, lead }, or nil when it does not name its own sender.
+local function readHello(key, p)
 	local svc = clean(p[3] or "", 30)
 	local keys, matches = {}, false
 	for part in tostring(p[4] or ""):gmatch("[^,]+") do
@@ -523,39 +567,174 @@ local function heardHello(key, sender, p)
 			if key == k then matches = true end
 		end
 	end
-	if svc == "" or #keys == 0 or not matches then
-		ignore(sender)
-		return
-	end
-	if #b.team == 0 and DR.AlertWindow() and not isOwnDriver(key) then
-		ignore(sender)
-		return
-	end
-	if not known(key) and #b.team > 0 then
-		local overlap = false
-		for _, k in ipairs(keys) do if known(k) then overlap = true end end
-		if not overlap then
-			ignore(sender, W.L["not one of your crew - Settings > Driving > Alert character > Forget, then Test from a crew window, trusts a new crew"])
-			return
-		end
-	end
+	if svc == "" or not matches then return nil end
+	return { svc = svc, keys = keys, lead = clean(p[5] or "", 24) }
+end
+
+-- The hello of a known window: the crew's names, and the windows it names when the player calls that one theirs.
+local function learn(key, hello)
+	local b = cfg()
 	local added = {}
-	for _, k in ipairs(keys) do if not known(k) then added[#added + 1] = k end end
+	if b.mine[key] then
+		for _, k in ipairs(hello.keys) do if not known(k) then added[#added + 1] = k end end
+	end
 	if #b.team + #added > MAX_TEAM then
-		b.team = {}
-		added = keys
+		-- too many: the windows of this hello, and of the others the ones the player named
+		local kept, here = {}, {}
+		for _, k in ipairs(hello.keys) do here[k] = true end
+		for i = #b.team, 1, -1 do
+			local k = b.team[i]
+			if b.mine[k] and not here[k] then
+				if #kept + #hello.keys < MAX_TEAM then table.insert(kept, 1, k) else b.mine[k] = nil end
+			end
+		end
+		b.team, added = kept, hello.keys
 	end
 	for _, k in ipairs(added) do b.team[#b.team + 1] = k end
-	b.service = svc
-	local lead = clean(p[5] or "", 24)
-	if lead ~= "" then b.lead = lead end
+	b.service = hello.svc
+	if hello.lead ~= "" then b.lead = hello.lead end
 	if #added > 0 then
 		local names = {}
 		for _, k in ipairs(b.team) do
 			local pretty = (k:gsub("(%a)(%a*)", function(x, y) return x:upper() .. y end))
 			names[#names + 1] = W.ShowName(pretty, "driver", "full")
 		end
-		W.Print(W.Lf("alert character: this window flashes for %s (%s).", svc, table.concat(names, ", ")))
+		W.Print(W.Lf("alert character: this window flashes for %s (%s).", hello.svc, table.concat(names, ", ")))
+	end
+end
+
+-- The player's own window (their word, or a mark they set before): known from now on.
+local function trust(key, sender, hello)
+	cfg().mine[key] = true
+	isOld(key, true)
+	learn(key, hello or { svc = clean(W.Full(sender), 30), keys = { key }, lead = "" })
+end
+
+DR.ALERT_POPUP = "WUBER_ALERT_WINDOW"
+local question -- the one being asked: { key, sender, old, up, hello, text, lead, at }
+local refused, asked = {}, 0
+local function notCrew()
+	return W.L["not one of your crew - Settings > Driving > Alert character > Forget, then Test from a crew window, trusts a new crew"]
+end
+
+local function answer(q, yes)
+	if question ~= q then return end
+	question = nil
+	if yes == nil then return end -- put away by something else: asked again at their next message
+	if not yes then
+		refused[q.key] = true
+		isOld(q.key, true)
+		ignore(q.sender, notCrew())
+		return
+	end
+	trust(q.key, q.sender, q.hello)
+	if q.lead and q.lead ~= "" then cfg().lead = q.lead end
+	if q.text and GetTime() - q.at < SHOWN then
+		stat.heard = stat.heard + 1
+		DR.BellAlert(q.text)
+	end
+end
+
+-- The player counts on a saved pair's alerts: its question is noticed like an alert, and so is what they send while it waits.
+local function noise(q)
+	if not q.old or (q.noiseAt and GetTime() - q.noiseAt < WORDS_GAP) then return end
+	q.noiseAt = GetTime()
+	if W.Sound and not (W.db and (W.db.driverSounds == "fares" or W.db.driverSounds == "off")) then W.Sound("alert") end
+	if type(FlashClientIcon) == "function" then pcall(FlashClientIcon) end
+end
+
+local function showQuestion(q)
+	if question ~= q or q.up then return end
+	local dialogs, show = rawget(_G, "StaticPopupDialogs"), rawget(_G, "StaticPopup_Show")
+	local ok, dlg
+	if type(dialogs) == "table" and type(show) == "function" then
+		-- (their name as the game gives it, and none of their own words)
+		dialogs[DR.ALERT_POPUP] = {
+			text = W.L["Alert character"] .. ": " .. W.ShowName(q.sender, "driver", "full") .. "\n\n" .. W.L["This is my alert window"],
+			button1 = W.L["Yes"], button2 = W.L["No"],
+			OnAccept = function() W.Safe("alert character", answer, q, true) end,
+			OnCancel = function(_, _, why)
+				if why == "override" then W.Safe("alert character", answer, q) else W.Safe("alert character", answer, q, false) end
+			end,
+			timeout = 0, whileDead = 1, noCancelOnReuse = 1, preferredIndex = 3, -- (no hideOnEscape: the game would count Escape as No)
+		}
+		ok, dlg = pcall(show, DR.ALERT_POPUP)
+	end
+	if not ok or dlg == nil then -- (nil: all the game's popups are in use) asked again at their next message
+		question = nil
+		if not q.old then asked = asked - 1 end
+		return
+	end
+	q.up = true
+	noise(q)
+end
+
+-- The question goes without an answer.
+local function putAway()
+	local hide = question and question.up and rawget(_G, "StaticPopup_Hide")
+	question = nil
+	if type(hide) == "function" then pcall(hide, DR.ALERT_POPUP) end
+end
+
+-- Asks the player whether this sender is their own driver: one question at a time, once for each sender, and what they last
+-- said is kept for a Yes. Never about somebody the player hid or blocked.
+local function askAbout(key, sender, hello, text, lead)
+	local find = rawget(_G, "StaticPopup_FindVisible")
+	if question and question.up and type(find) == "function" and not find(DR.ALERT_POPUP) then question = nil end
+	if question and question.key ~= key and not question.old and isOld(key) then putAway() end -- (a saved pair goes before a new sender)
+	local q = question
+	if refused[key] or (q and q.key ~= key) or (W.HiddenByMe and W.HiddenByMe(key)) or call(DR.BlockEntry, key) then
+		ignore(sender)
+		return
+	end
+	local new = not q
+	if new then
+		q = { key = key, sender = sender, old = isOld(key) }
+		if not q.old then
+			if asked >= ASK_MAX then
+				ignore(sender, notCrew())
+				return
+			end
+			asked = asked + 1
+		end
+		question = q
+	end
+	q.hello = hello or q.hello
+	if text then q.text, q.lead, q.at = text, lead, GetTime() end
+	if not new then
+		if q.up and text then noise(q) end
+		return
+	end
+	local UI = W.UI
+	if type(UI) == "table" and type(UI.WhenMayOpen) == "function" then
+		UI.WhenMayOpen("alertAsk", function() showQuestion(q) end, { key = "bell", every = 1 })
+	else
+		showQuestion(q)
+	end
+end
+
+local function heardHello(key, sender, p)
+	local b = cfg()
+	if not b then return end
+	local hello = readHello(key, p)
+	if not hello then
+		ignore(sender)
+		return
+	end
+	if isOwnDriver(key) then
+		trust(key, sender, hello)
+	elseif known(key) then
+		learn(key, hello)
+	else
+		local ask = isOld(key) or isCrewKey(key)
+		for _, k in ipairs(hello.keys) do if known(k) then ask = true end end
+		if ask or (#b.team == 0 and not DR.AlertWindow()) then
+			askAbout(key, sender, hello)
+		elseif #b.team == 0 then
+			ignore(sender)
+		else
+			ignore(sender, notCrew())
+		end
 	end
 end
 
@@ -572,12 +751,16 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, ch, sender)
 	if kind == "BH" then
 		heardHello(key, sender, p)
 	else
+		local lead = clean(p[3] or "", 24)
 		if not known(key) then
-			ignore(sender)
-			return
+			if isOld(key) and isOwnDriver(key) then
+				trust(key, sender)
+			else
+				if isOld(key) or (question and question.key == key) then askAbout(key, sender, nil, p[4] or "", lead) else ignore(sender) end
+				return
+			end
 		end
 		stat.heard = stat.heard + 1
-		local lead = clean(p[3] or "", 24)
 		if lead ~= "" then cfg().lead = lead end
 		DR.BellAlert(p[4] or "")
 	end
@@ -831,9 +1014,11 @@ end
 function DR.BellForget()
 	local b = cfg()
 	if not b then return false end
-	b.team, b.service = {}, ""
+	b.team, b.mine, b.old, b.service, b.lead = {}, {}, nil, "", ""
 	stat.ignored = 0
 	strangerHint, strangerOrder = {}, {}
+	refused, asked = {}, 0
+	putAway()
 	return true
 end
 

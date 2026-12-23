@@ -433,7 +433,7 @@ function W.AlreadyAt(dest)
 	local p = W.FindPlace and W.FindPlace(dest) or nil
 	local name = (p and str(p.name)) or dest
 	local here = W.DestHere()
-	if here and W.SamePlace(here, dest) then return name end
+	if here and W.HereIs(dest) then return name end
 	if p and p.kind == "city" and W.MyPosition then
 		local okp, mapID = pcall(W.MyPosition)
 		if okp and num(mapID) and num(mapID) == p.mapID then return name end
@@ -780,7 +780,7 @@ function W.CheckArrival()
 	if not W.RideActive() then return end
 	local rank = RANK[r.state] or 0
 	if rank < RANK.ingroup or rank >= RANK.arrived then return end
-	if not W.SamePlace((W.DestHere()), r.dest) then return end
+	if not W.HereIs(r.dest) then return end
 	-- standing there all along is not arriving: only after accepting a summon, or if we
 	-- came from elsewhere
 	if not r.summonAccepted and W.SamePlace(r.from, r.dest) then return end
@@ -1054,7 +1054,7 @@ function CX.autoEnd(r, t)
 	if r.groupGoneAt and t - r.groupGoneAt >= goneLimit then return W.EndRide("auto") end
 	-- the zone we stood in at the destination; leaving it (a hearthstone, a flight) ends the ride
 	local zone = W.ZoneHere()
-	if W.SamePlace((W.DestHere()), r.dest) then
+	if W.HereIs(r.dest) then
 		r.arrivedZone = zone
 	elseif r.arrivedZone and zone and zone ~= r.arrivedZone and not W.InInstance() then
 		return W.EndRide("auto")

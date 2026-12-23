@@ -6,7 +6,8 @@
 -- Uses: Net.Base, Net.Community, Net.Beacons, Net.Requests, Net.Rides, Net.Favourites, Net.Discovery
 -- Later: Net.Bounty (tick), Net.GroupRoute (tick), FX.Moments (markRestored), FX.Emblem (W.EmblemHeard: the Q ping's
 --   field 2), Net.BusyZones (W.BusyZones.Heard: a Q from a rider), Net.Channels (heard: a message on one of our names;
---   notice: a kick or a ban of this character, or a password set on a name she is in, is a lock)
+--   notice: a kick or a ban of this character, or a password set on a name she is in, is a lock), Net.ChannelSpread (heard, echo: a
+--   message on one of its stops; asked: a new rider's question)
 -- Events: listens On CHAT_MSG_ADDON, On CHAT_MSG_WHISPER, On CHAT_MSG_CHANNEL_NOTICE, On
 --   CHAT_MSG_CHANNEL_NOTICE_USER (a password on the channel), On CHANNEL_UI_UPDATE, On ZONE_CHANGED_NEW_AREA, On (loop over several events), login; fires COMMUNITY, DRIVERS
 -- Standalone: no
@@ -36,6 +37,8 @@ local heardAccept, heardDecline, heardQueue, heardStage, restoreRide = RidesMod.
 local db = FavouritesMod.db
 local goodName, heardGossip, maybeGossip, rememberPeer, round = DiscoveryMod.goodName, DiscoveryMod.heardGossip, DiscoveryMod.maybeGossip, DiscoveryMod.rememberPeer, DiscoveryMod.round
 local tickWhisper = DiscoveryMod.tickWhisper
+-- (2.9.7) loads later; missing until the game is started again after the update (a /reload keeps the old file list)
+local function spreadMod() return W.modules["Net.ChannelSpread"] and W.Mod("Net.ChannelSpread") or nil end
 local lastR = RequestsMod.lastR
 local str = W.Str
 
@@ -102,12 +105,16 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 	if key == myKey() then -- our own echo
 		if viaComm then
 			comm.echoAt = now()
+		elseif chan == "CHANNEL" and spreadMod() and spreadMod().echo(chanName, localID) then
+			return -- (on a stop: it says nothing about the names of the walk)
 		elseif chan == "CHANNEL" then
 			fb.echoAt = now()
 			if W.CHANNEL_CYCLE_ON then W.Mod("Net.Channels").echoed(chanName) end -- (her own came back: alive for me)
 			local slots = W.Mod("Net.ChannelSlots") -- (2.6.5: the LIVE rate and the echo time)
 			if slots.echo then slots.echo(chanName, localID) end
 		end
+		local kind, _, f = W.Decode(text)
+		if kind == "D" and chan == "CHANNEL" and not viaComm then BeaconsMod.OwnEcho(f) end -- (2.9.7: what the others read of us now)
 		return
 	end
 	local kind, proto, f = W.Decode(text)
@@ -138,6 +145,8 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 		return
 	end
 	if W.RINGS_ON and W.Mod("Net.RingGuard").drop(key, kind, chan) then return end -- rings
+	local spread = chan == "CHANNEL" and not viaComm and spreadMod() or nil
+	if spread and spread.heard(kind, addr, key, f, chanName, localID) then return end
 	if (kind == "D" or kind == "X") and W.VigOther and W.VigOther(key, addr) then return end -- (2.9.6 Net.Vig: a second sender under a proven name)
 	if (chan == "WHISPER" or (chan == "CHANNEL" and not viaComm)) and (kind == "D" or kind == "X")
 		and overtaken(key, str(text), f, kind) then return end
@@ -195,6 +204,7 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 			-- (2.6.5) a rider's cold ask (a version and a request id): a few drivers answer it by whisper (Net.ChannelSlots
 			-- coldHeard); any other Q gets the old public answer
 			local slots = not viaComm and W.Mod("Net.ChannelSlots")
+			if spread then W.Safe("pass on", spread.asked, addr, key, f) end
 			if not (slots and slots.coldHeard and slots.coldHeard(addr, key, f, chanName, localID)) then heardPing(viaComm, chanName, localID) end
 		else
 			if f[1] == "1" then fb.peerOnChanAt = now() end -- they hear others on the channel
