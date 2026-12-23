@@ -7,7 +7,7 @@
 --   Eats.TargetMacro, set only in the click, out of combat.
 -- API: UI.SyncSecure, UI.ArmPlaceRequest, UI.RequestButtonState, UI.RequestButtonLine, UI.RequestMissed
 -- Internals: BLOCK_TEXT, blockToast, buildSecure, cardBlock, cardSeen, cardToast, clickBlock, combatRequest, doCancel, hideOverlays,
---   requestBlock, requestMacro, settleLater, priceHeld, animHolds, mouseFoci, frameLabel, clickBlocker
+--   requestBlock, requestMacro, settleLater, priceHeld, animHolds, mouseFoci, frameLabel, clickBlocker, placeSaid, ui.placePrice
 --   (an overlay whose pill moved looks again every 0.1 s for half a second, so it follows a rising sheet)
 -- Uses: UI.Kit
 -- Later: UI.Share (Target, Macro, Shared: the share pill under WuberShareButton), UI.Rider.HeardRows (UI.HeardBlock.Target, Key: the Whisper pill under WuberHeardButton), Net.Heard (W.Heard.Whisper, Whispered)
@@ -117,14 +117,23 @@ local function placeBlock(place)
 	return nil, plan
 end
 
+-- The price the place buttons (Home's and the place's page) have shown long enough to be read: KitMod.ReadPrice.
+-- placeSaid(button, place, copper): UI.Rider.Confirm and UI.ArmPlaceRequest say what they draw on it.
+ui.placePrice = KitMod.ReadPrice(samePlace)
+local function placeSaid(button, place, copper)
+	button.shownMax = N(copper)
+	ui.placePrice.Say(place, copper)
+end
+
 -- A click on a place's Request button: placeBlock, the plan and the booking's price limit. The rider agreed to the
--- highest price the button said when it was drawn (button.shownMax, set with its words by UI.Rider.Confirm and
--- UI.ArmPlaceRequest), so that is the limit for every driver asked, never more than the one in Settings; a button that
--- said no price keeps the Settings limit. "price": there are drivers, but all of them ask more than the button said.
+-- highest price the button said when it was drawn (button.shownMax, set with its words by placeSaid), and not to one that
+-- has only just risen there (ui.placePrice), so that is the limit for every driver asked, never more than the one in
+-- Settings; a button that said no price keeps the Settings limit. "price": there are drivers, but all of them ask more.
 local function clickBlock(button, place)
 	local why, plan = placeBlock(place)
 	local limit = placeMaxCopper()
 	local shown = button and N(button.shownMax)
+	if shown then shown = math.min(shown, ui.placePrice.Read(place) or shown) end
 	if why or not shown or shown >= limit then return why, plan, limit end
 	plan = placePlan(place, shown)
 	if not (plan and plan.drivers and #plan.drivers > 0) then return "price", plan, shown end
@@ -144,6 +153,7 @@ local function blockToast(why, other)
 	UI.Toast(BLOCK_TEXT[why or ""] or other, "warn")
 	if why == "price" then
 		priceHold = { page = askPage(), till = now() + PRICE_HOLD }
+		ui.placePrice.Forget() -- (told now: the price it is drawn with next is the one the next click is for)
 		UI.Refresh(true)
 	end
 end
@@ -1001,6 +1011,7 @@ end
 function UI.ArmPlaceRequest(button, place, shown)
 	if not button then
 		ui.armedPlace = nil
+		ui.placePrice.Say(nil)
 		if not inCombat() and UI.SyncSecure then UI.SyncSecure() end
 		return
 	end
@@ -1010,7 +1021,7 @@ function UI.ArmPlaceRequest(button, place, shown)
 		if not inCombat() and UI.SyncSecure then UI.SyncSecure() end
 		return
 	end
-	button.shownMax = N(shown)
+	placeSaid(button, place, shown)
 	ui.armedPlace = { button = button, place = place }
 	if not button._wuberPlaceHooked and type(button.HookScript) == "function" then
 		button._wuberPlaceHooked = true
@@ -1276,5 +1287,6 @@ Mod.priceHeld = priceHeld
 Mod.placeBlock = placeBlock
 Mod.placeMaxCopper = placeMaxCopper
 Mod.placePlan = placePlan
+Mod.placeSaid = placeSaid
 Mod.requestBlock = requestBlock
 Mod.requestMacro = requestMacro

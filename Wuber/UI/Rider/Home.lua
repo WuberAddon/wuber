@@ -1030,7 +1030,7 @@ local function buildWhere(s, sheet)
 		T.Press(t, { fill = t.bg })
 		safeScript(t, "OnClick", function(self)
 			if self.somewhere then ui.homeList = true; if type(UI.RefreshNow) == "function" then UI.RefreshNow() else UI.Refresh(true) end; if s.search and s.search.edit then s.search.edit:SetFocus() end
-			elseif self.place then ui.wherePlace = self.place; UI.Refresh(true) end
+			elseif self.place then ui.wherePlace = self.place; if ui.placePrice then ui.placePrice.Pick() end UI.Refresh(true) end -- (UI.Secure)
 		end)
 		w.tiles[i] = t
 	end
@@ -1354,6 +1354,7 @@ local function buildHome(body)
 	function s.enter()
 		ui.manual = "home"
 		ui.confirmKey = nil
+		if ui.placePrice then ui.placePrice.Pick() end -- (UI.Secure)
 		A.SlideUp(sheet, 40, 0.32)
 		A.FadeIn(s.map, 0.3)
 		s.staggerNext = true
