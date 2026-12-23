@@ -190,7 +190,7 @@ PROBES[#PROBES + 1] = { name = "Home Why?", english = { 324 }, run = function(lo
 	w:advance(2)
 	local out = {}
 	local function find(f, depth)
-		if depth > 6 or not f then return end
+		if depth > 7 or not f then return end -- (3.0: the list hangs in one frame more, which cuts it under its heading)
 		if f.why and f.why.label then out[#out + 1] = read("Why?", f.why, f.why.label, nil) return end
 		for _, c in ipairs({ f:GetChildren() }) do find(c, depth + 1) end
 	end
