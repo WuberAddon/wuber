@@ -1435,7 +1435,6 @@ function OPT.rect4Gen(obj, depth, gen, sgen, useCache)
 end
 local function rect4(obj, depth)
 	local s = S[obj]
-	if not s then return nil end
 	local gen, sgen = OPT.layoutGen(s.client)
 	local useCache = H.textMetrics == nil and H.measuredWidths == nil and H.measuredCut == nil
 	local l, b, w, h = OPT.rect4Gen(obj, depth or 0, gen, sgen, useCache)
