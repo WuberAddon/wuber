@@ -8,7 +8,7 @@
 -- Uses: Drive.Service
 -- Later: Drive.Danger, Drive.Cut, Drive.Raincheck (DR.DangerTick, DR.CutTick, DR.RaincheckTick from DR.Tick),
 --   Drive.Mail (DR.MailOwes from DR.NonPayer: the rider is listed as owing and may be told "you can still pay by mail"),
---   Drive.Book (DR.BookOwn), Drive.Queue (DR.leftUnpaid: the "Left after the summon" row DR.NonPayer adds)
+--   Drive.Net (DR.TakesFare), Drive.Queue (DR.leftUnpaid: the "Left after the summon" row DR.NonPayer adds)
 -- Events: listens Listen PROVIDER, Listen DRIVE_STATE; fires DRIVE_BLOCKED, SETTINGS
 -- Standalone: no
 -- Test: tests/drive/ready_test.lua
@@ -211,12 +211,12 @@ function DR.DismissLeftEarly(key)
 	return true
 end
 
--- The other people of the crew who are about (in the group, or heard in the last 45 s): keys, or nil. A window marked
--- "My own window" is this player, not another person. This window sees a trade of theirs only when their Wuber tells it.
+-- The people of the crew about (in the group, or heard in the last 45 s) who only click the portal or whose class nobody
+-- knows: keys, or nil. Not a window marked "My own window", the captain or a crew Warlock (DR.TakesFare): they take fares.
 local function othersAbout()
 	local out
 	for _, m in ipairs(DR.Crew()) do
-		if not m.me and m.key and (m.here or not m.silent) and not (DR.BookOwn and DR.BookOwn(m.key)) then
+		if not m.me and m.key and (m.here or not m.silent) and not (DR.TakesFare and DR.TakesFare(m.key, m.warlock)) then
 			out = out or {}
 			out[#out + 1] = m.key
 		end
@@ -231,9 +231,10 @@ W.Listen("DRIVE_STATE", function(c)
 end)
 
 -- A rider who was summoned and left with money owed. Never blocked when the payee has no
--- Wuber (nobody could watch them pay): the runner is told instead. Nor when other people of the crew were about: the rider may
--- have paid one of them, so the driver gets the "Left after the summon" row (Block / Dismiss) and decides. Blocked or not, the
--- rider can still pay by mail (Drive.Mail): they go on its list, and the driver's next click may tell them how.
+-- Wuber (nobody could watch them pay): the runner is told instead. Nor when somebody who only clicks was about
+-- (othersAbout): the rider may have paid them, so the driver gets the "Left after the summon" row (Block / Dismiss) and
+-- decides. Blocked or not, the rider can still pay by mail (Drive.Mail): they go on its list, and the driver's next click
+-- may tell them how.
 function DR.NonPayer(c)
 	local due = DR.Due(c)
 	if due <= 0 then return end

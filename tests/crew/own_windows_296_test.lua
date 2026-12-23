@@ -284,12 +284,26 @@ test("own windows 296: a rider a crew window calls paid is never blocked or chas
 	eq(A.BlockEntry(key(DAN)), nil, "not blocked by itself")
 	ok(A.leftUnpaid[key(DAN)], "listed for one click")
 	T.clean(w)
-	-- (nobody spoke for the rider: as before)
-	w, a, b, A = rider(GOLD[1], "arrived")
-	w:leave(DAN)
-	w:advance(20)
-	ok(A.BlockEntry(key(DAN)), "a rider nobody spoke for is blocked as before")
-	T.clean(w)
+	-- (nobody spoke for the rider) Bea only clicks and was about: they may have paid her, so it is the driver's click too, and
+	-- the driver is told; with Bea as my own window or as a crew Warlock the rider is blocked by itself, as before
+	for _, o in ipairs(GOLD) do
+		local tag
+		w, a, b, A, B, _, c, tag = rider(o, "arrived")
+		local alerts = {}
+		a.W.Listen("DRIVE_ALERT", function(text) alerts[#alerts + 1] = tostring(text) end)
+		w:leave(DAN)
+		w:advance(20)
+		local said = table.concat(alerts, " | ")
+		eq(A.BlockEntry(key(DAN)) ~= nil, o.counts, tag .. "blocked by itself")
+		eq(A.leftUnpaid[key(DAN)] ~= nil, not o.counts, tag .. "the row with Block and Dismiss")
+		eq(said:find("left without paying", 1, true) ~= nil and said:find("Ask " .. BEA .. " if they paid.", 1, true) ~= nil, not o.counts,
+			tag .. "whom to ask: " .. said)
+		if not o.counts then
+			eq(A.BlockLeftUnpaid(key(DAN)), true, tag .. "the driver's click")
+			ok(A.BlockEntry(key(DAN)), tag .. "blocks")
+		end
+		T.clean(w)
+	end
 end)
 
 test("own windows 296: what a ride costs counts as before while the game does not give the class", function()

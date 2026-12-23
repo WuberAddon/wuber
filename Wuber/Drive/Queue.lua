@@ -1163,7 +1163,7 @@ end)
 
 -- Who decides that a rider who left owed the fare: one window only (the others learn it from
 -- its BLK). The caster's; with the caster gone, the leader's when it is crew, else the captain.
-DR.owing = DR.owing or {} -- [key] = { c, at }: left owing, decided after DR.OWING_GRACE
+DR.owing = DR.owing or {} -- [key] = { c, at, grace, look }: left owing, decided after DR.OWING_GRACE (look: by another window, a row here)
 DR.OWING_GRACE = 10
 DR.leftUnpaid = DR.leftUnpaid or {} -- [key] = { key, name, due, at, c }: left within 30s after summon, unpaid (unaccepted)
 DR.LEFT_UNPAID_WINDOW = 30
@@ -1213,6 +1213,12 @@ local function left(c)
 				end
 			end
 		end
+		-- (2.9.6) another window of the crew decides (a hired Warlock who summoned them): the captain gets the row too, once
+		-- that window has decided and unless its block counts here
+		if c.state == "arrived" and (c.tries or 0) > 0 and not c.walked and not c.gifted and not selfLeft and not DR.owing[c.key]
+			and DR.IsCaptain() and o().autoBlock then
+			DR.owing[c.key] = { c = c, at = now, grace = DR.OWING_GRACE + 3, look = true }
+		end
 		-- (left before the summon) kept a while so the driver can still block them
 		if not selfLeft and not DR.owing[c.key] and not DR.leftUnpaid[c.key] then noteLeftEarly(c, "left") end
 		DR.Remove(c, "left")
@@ -1222,7 +1228,7 @@ end
 
 -- A rider who left owing, for the driver to decide (Block, or let it go): the row of DR.LeftUnpaidList.
 local function listUnpaid(c, now)
-	if DR.Due(c) <= 0 or DR.leftUnpaid[c.key] or DR.BlockEntry and DR.BlockEntry(c.key) then return end
+	if c.lookedAt or DR.Due(c) <= 0 or DR.leftUnpaid[c.key] or DR.BlockEntry and DR.BlockEntry(c.key) then return end
 	DR.leftUnpaid[c.key] = { key = c.key, name = c.name, due = DR.Due(c), at = now, c = c }
 	DR.Changed()
 end
@@ -1250,7 +1256,9 @@ function DR.BlockLeftUnpaid(key)
 end
 
 function DR.DismissLeftUnpaid(key)
-	if not key or not DR.leftUnpaid[key] then return false end
+	local e = key and DR.leftUnpaid[key]
+	if not e then return false end
+	if e.c then e.c.lookedAt = true end -- (another window's word about this ride does not bring the row back)
 	DR.leftUnpaid[key] = nil
 	DR.Changed()
 	return true
@@ -1353,7 +1361,7 @@ function DR.OwingTick(now)
 	for k, e in pairs(DR.owing) do
 		if now - e.at >= (e.grace or 0) then
 			DR.owing[k] = nil
-			if e.c.crewSays then listUnpaid(e.c, now) -- (a crew window says it is settled: the driver decides, nobody is blocked by itself)
+			if e.c.crewSays or e.look then listUnpaid(e.c, now) -- (a crew window says it is settled, or decides it: a row for the driver, no block by itself)
 			elseif DR.Due(e.c) > 0 and DR.NonPayer then DR.NonPayer(e.c) end
 		end
 	end
