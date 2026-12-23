@@ -18,6 +18,11 @@ local function paintTab(b)
 	local c = active and "accent" or ((b.hover or b.wuberPressed) and "white" or "offText")
 	if b.pick then
 		if active then b.pick:SetColor(T.Look("tabbar.pick")) end
+		local bend = math.min(T.Look("picked.radius"), HEAD.bar / 2 - 5) -- (the corner of what is chosen, in this look)
+		if b.pickBend ~= bend then
+			b.pickBend = bend
+			for _, k in ipairs({ "TL", "TR", "BL", "BR" }) do b.pick.parts[k]:SetSize(bend, bend) end
+		end
 		if b.picked ~= active then
 			b.picked = active
 			b.pick:SetShown(active)
@@ -48,7 +53,7 @@ local function tabButton(name)
 	b:RegisterForClicks("LeftButtonUp")
 	b.tabName = name
 	if ui.phone and ui.phone.glass then
-		b.pick = T.NineSlice(b, "rounded", 14, 0.25, "BACKGROUND", 0, -5, nil, true)
+		b.pick = T.NineSlice(b, "rounded", 14, 0.25, "BACKGROUND", 0, -5, nil, true) -- (its corner: paintTab)
 	end
 	b.glyph = T.Icon(b, TAB_GLYPH[name] or "circle", HEAD.glyph, "offText", "ARTWORK")
 	b.glyph:SetPoint("TOP", b, "TOP", 0, -8)
@@ -233,6 +238,7 @@ function T.Segmented(parent, choices, value, onChange, width, height)
 		if ch.tip then T.Tip(b, ch.label, ch.tip) end
 		s.buttons[i] = b
 	end
+	function s.Fit(self) return self:GetHeight() end -- (not in the old code: today's pages ask each control for its height)
 	function s.SetValue(self, v)
 		self.value = v
 		for _, b in ipairs(self.buttons) do

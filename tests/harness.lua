@@ -1114,7 +1114,21 @@ end
 H.effScale = effScale
 
 -- Return (l, b, w, h) without allocating a Lua table (real C frames do not allocate on layout queries).
+-- While one point of the screen is looked at nothing moves, so each place is worked out once (hitCandidates sets the table): a frame held at two
+-- corners asks its parent twice, and ten such frames in a row asked the window a thousand times for every frame on the page.
+local known
+local place4
 local function rect4(obj, depth)
+	if not known then return place4(obj, depth) end
+	local k = known[obj]
+	if not k then
+		k = { place4(obj, depth) }
+		if not k[1] then return nil end -- (not kept: too deep from here may be near enough from elsewhere)
+		known[obj] = k
+	end
+	return k[1], k[2], k[3], k[4]
+end
+function place4(obj, depth)
 	depth = (depth or 0) + 1
 	if depth > 60 then return nil end
 	local s = S[obj]
@@ -6113,7 +6127,7 @@ local function hitsAbove(a, ia, b, ib)
 	return ia > ib
 end
 -- the frames at a point that take the mouse (or, with wheel, also those that only take the wheel), as { frame, creation order }
-local function hitCandidates(client, x, y, wheel)
+local function candidatesAt(client, x, y, wheel)
 	local out = {}
 	for i, f in ipairs(client.frames) do
 		local s = S[f]
@@ -6129,6 +6143,13 @@ local function hitCandidates(client, x, y, wheel)
 			end
 		end
 	end
+	return out
+end
+local function hitCandidates(client, x, y, wheel)
+	known = {}
+	local fine, out = pcall(candidatesAt, client, x, y, wheel)
+	known = nil -- (also after an error: a place kept longer would be an old one)
+	if not fine then error(out, 0) end
 	return out
 end
 local function bestOf(cands)
