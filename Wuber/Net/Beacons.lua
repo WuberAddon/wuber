@@ -16,7 +16,7 @@
 --   tickPass (the passphrase flag to whisper riders riding with us), whisperBeacon; hook slots noteOnline (set by Net.Favourites), noteDirectory (Net.Discovery),
 --   noteWire (our D field 23, the driver's note) and noteHeard (field 23 of a heard D), both set by Net.DriverList; noteFull (set here: the note was left out, D too long),
 --   Mod.Riding, Mod.OwnEcho, Mod.LastSaid, Mod.SpeakOn, Mod.RidesHere, Mod.RidesElsewhere, Mod.HereFor,
---   Mod.MayBeHere, Mod.HeardHere (2.9.7: for Drive.AutoReply and Net.Inbox);
+--   Mod.MayBeHere, Mod.HeardHere (2.9.8: for Drive.AutoReply and Net.Inbox);
 --   noteInvite (nothing sets it since round 12, when community invites were forbidden; still
 --   called when set), turnTable (2.6.5: the table of a table question, set by the list build; turnAnswer sends it);
 --   priceHeard (2.9.6: a driver's own price goes into her record: called here, and for her own row in her own table);
@@ -407,7 +407,7 @@ local function watchHour()
 end
 
 -- What a D says of where its driver is and how they stand. One reader for others' rows and for our own words as they came back
--- (2.9.7 Mod.OwnEcho), so that a driver never reads themselves otherwise than the others do.
+-- (2.9.8 Mod.OwnEcho), so that a driver never reads themselves otherwise than the others do.
 local function readPlace(d, f)
 	local mapID = W.Int(f[2])
 	d.mapID = (mapID and mapID > 0) and mapID or nil
@@ -1230,13 +1230,13 @@ local function holdBeacon(delay, sig)
 	end)
 end
 
--- (2.9.7) Whether a driver's row tells of a ride on the way: riders ahead (field 28, sent while open and taking the next
+-- (2.9.8) Whether a driver's row tells of a ride on the way: riders ahead (field 28, sent while open and taking the next
 -- rider) beyond those who only wait in the queue (field 13). It is that driver's DR.Busy, as the others can read it.
 function Mod.Riding(d)
 	return d.state == "open" and (tonumber(d.ahead) or 0) > (tonumber(d.queue) or 0)
 end
 
--- (2.9.7) What the others last heard of us (state, dest, ver, queue, ahead), read from our own D as it came back on the channel
+-- (2.9.8) What the others last heard of us (state, dest, ver, queue, ahead), read from our own D as it came back on the channel
 -- (Net.Inbox), so it changes when their rows do; nil while no beacon of ours is out, or once a row they heard then is too old.
 local said
 local saidOn = {} -- [channel name, lower] = { from, at }: when our own D first and last came back there
@@ -1255,14 +1255,14 @@ function Mod.LastSaid()
 	return beacon.online and said and now() - said.at <= NETK.DRIVER_TTL_WHISPER and said or nil
 end
 
--- (2.9.7) The name of the walk a driver speaks on, by its place: a row's d.speaksOn (Net.ChannelScale: from their own D; false:
+-- (2.9.8) The name of the walk a driver speaks on, by its place: a row's d.speaksOn (Net.ChannelScale: from their own D; false:
 -- on none, their own words do not come back; nil: not known) and mine here (nil on WuberNet, which has no place).
 function Mod.SpeakOn()
 	local Sl = W.Mod("Net.ChannelSlots")
 	return Sl.on() and Sl.placeOf(W.CHANNEL) or nil
 end
 
--- (2.9.7) Whether a driver has a ride on the way, as their D told it on the name I speak on now: there all of us, their driver
+-- (2.9.8) Whether a driver has a ride on the way, as their D told it on the name I speak on now: there all of us, their driver
 -- too, hear the same words at the same moment. nil: not heard there lately, or they speak on another name by now. What only a
 -- whisper told can be minutes old, and the others need not know it.
 function Mod.RidesHere(d)
@@ -1275,7 +1275,7 @@ function Mod.RidesHere(d)
 	return e.rides
 end
 
--- (2.9.7) Of a driver I do not hear on my name (RidesHere is nil): whether a ride of theirs may have been told on another one,
+-- (2.9.8) Of a driver I do not hear on my name (RidesHere is nil): whether a ride of theirs may have been told on another one,
 -- so that somebody there stands in and I do not hear of it. Then whether that name is another one than mine for sure (nobody I
 -- hear on mine stands in then).
 function Mod.RidesElsewhere(d)
@@ -1291,7 +1291,7 @@ function Mod.RidesElsewhere(d)
 	return Mod.Riding(d) and here < NETK.RIDE_TOLD, false
 end
 
--- (2.9.7) For how long (s) the others who speak on my name have heard me there: my own D comes back. 0: not now.
+-- (2.9.8) For how long (s) the others who speak on my name have heard me there: my own D comes back. 0: not now.
 NETK.RIDE_TOLD = 120 -- s in which a driver with rides on the way says something of them on the channel
 NETK.SPEAKS_AGAIN = 330 -- s in which an open driver says "still here" there (Net.ChannelScale K.EVERY, moved a little)
 function Mod.HereFor()
@@ -1299,13 +1299,13 @@ function Mod.HereFor()
 	return e and t - e.at <= NETK.DRIVER_TTL_WHISPER and t - e.from or 0
 end
 
--- (2.9.7) Whether a driver may speak on my name as far as I know: heard there lately, or I have not been there for as long as a
+-- (2.9.8) Whether a driver may speak on my name as far as I know: heard there lately, or I have not been there for as long as a
 -- word of theirs counts.
 function Mod.MayBeHere(d)
 	return Mod.RidesHere(d) ~= nil or Mod.HereFor() < NETK.DRIVER_TTL_WHISPER
 end
 
--- (2.9.7) Whether the others who speak on my name count on me: my own D comes back there, and has for NETK.STAND_AFTER s (by
+-- (2.9.8) Whether the others who speak on my name count on me: my own D comes back there, and has for NETK.STAND_AFTER s (by
 -- then I know who else is open, who told it before I came).
 NETK.STAND_AFTER = 30
 function Mod.HeardHere()

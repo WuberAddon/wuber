@@ -1,4 +1,4 @@
--- 2.9.7, the stops (Net.ChannelSpread): hundreds of names more on which riders and drivers meet while the first channel names cannot
+-- 2.9.8, the stops (Net.ChannelSpread): hundreds of names more on which riders and drivers meet while the first channel names cannot
 -- be used. A day with no trouble is the same as before, message for message. The player's own channels, the ordinary channel name,
 -- fights, instances and loading screens come first.
 -- Loaded by tests/run.lua with its helper table T; lua tests/run.lua "297 spread"

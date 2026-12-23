@@ -8,7 +8,7 @@ local RIDER, HOLDER = T.TESTCHAR, "Max Holder"
 
 local function chan(c) return c.W.Mod("Net.Channels") end
 local function slots(c) return c.W.Mod("Net.ChannelSlots") end
-local function stops(c) return c.W.Mod("Net.ChannelSpread") end -- (2.9.7: tests/v297/spread_test.lua)
+local function stops(c) return c.W.Mod("Net.ChannelSpread") end -- (2.9.8: tests/v297/spread_test.lua)
 local function lists(r, list)
 	local n = 0
 	for _, d in ipairs(list) do if r.W.drivers[r.W.Key(d.player.name)] then n = n + 1 end end
@@ -130,7 +130,7 @@ end)
 test("296 first name: nine names are his: her next look round goes on where the last one ended", function()
 	local w, drivers = realm(5, 6, 9)
 	local r = newRider(w)
-	stops(r).on = function() return false end -- (the look rounds alone: with 2.9.7's stops she has all six before her second round)
+	stops(r).on = function() return false end -- (the look rounds alone: with 2.9.8's stops she has all six before her second round)
 	local s = until_(w, 270, function() return lists(r, drivers) == 6 end)
 	ok(s, "all six within 270 s, not " .. lists(r, drivers) .. " (they are on " .. drivers[1].W.CHANNEL .. ")")
 	eq(slots(r).status().stats.looks, 2, "in her second round")
@@ -159,7 +159,7 @@ test("296 first name: with drivers enough on her own name she looks nowhere else
 		eq(lists(r, drivers), n, "setup: all listed")
 		local looks = slots(r).status().stats.looks
 		ok(looks <= rounds, n .. " drivers: at most " .. rounds .. " look rounds, not " .. looks)
-		-- (2.9.7: and with no ride after 90 s ten questions on stops, once in ten minutes; counted apart)
+		-- (2.9.8: and with no ride after 90 s ten questions on stops, once in ten minutes; counted apart)
 		local there = stops(r).status().stats.asks
 		ok(there <= 10, n .. " drivers: at most ten questions on stops, not " .. there)
 		ok(seen.asks() - there <= 3 + 4 * looks, n .. " drivers: at most her first questions and the round's, not " .. (seen.asks() - there))

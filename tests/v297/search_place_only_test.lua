@@ -1,4 +1,4 @@
--- (2.9.7) A place searched lists the drivers who go there and nobody else: "tb" once listed a driver to Gadgetzan whose own
+-- (2.9.8) A place searched lists the drivers who go there and nobody else: "tb" once listed a driver to Gadgetzan whose own
 -- name holds those letters, under the title "Drivers to Thunder Bluff".
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok

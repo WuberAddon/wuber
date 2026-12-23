@@ -1,5 +1,5 @@
 -- Module: Net.ChannelSpread
--- Purpose: A second way for riders and drivers to meet when the first channel names do not work (2.9.7): the game asks for a
+-- Purpose: A second way for riders and drivers to meet when the first channel names do not work (2.9.8): the game asks for a
 --   password, takes no join, or brings nothing back. The names of the walk (Net.Channels, Net.ChannelSlots) stay as they are
 --   and come first; beside them there are hundreds of "stops" (WuberStopH17):
 --   * A driver whose own walk met a name that is locked, refused or silent holds up to K.POSTS stops, drawn by chance. Also one
@@ -27,7 +27,7 @@
 -- Events: On PLAYER_ENTERING_WORLD, Listen RIDE, Listen DRIVE_PAID, Listen DRIVE_RAID_DONE, login; fires (none)
 -- Standalone: no
 -- Test: tests/v297/spread_test.lua (and spread_mend_test, spread_late_test, spread_share_test, spread_used_test)
--- From: new in 2.9.7
+-- From: new in 2.9.8
 
 local _, W = ...
 local Mod = W.Module("Net.ChannelSpread", { "Net.Base", "Net.Channels", "Net.ChannelSlots" })

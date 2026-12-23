@@ -48,7 +48,7 @@ local function worst(list, span)
 	end
 	return most
 end
--- her channel messages on the walk's names from session time t on: { at, place }; those on the stops (2.9.7,
+-- her channel messages on the walk's names from session time t on: { at, place }; those on the stops (2.9.8,
 -- Net.ChannelSpread) have a limit of their own and are checked here against that one
 local function sends(w, c, t)
 	local out, stops, spread = {}, {}, c.W.Mod("Net.ChannelSpread")

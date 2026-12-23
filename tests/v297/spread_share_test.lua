@@ -1,4 +1,4 @@
--- 2.9.7, the stops (Net.ChannelSpread) and the first names each have limits of their own: what goes on on a stop takes nothing
+-- 2.9.8, the stops (Net.ChannelSpread) and the first names each have limits of their own: what goes on on a stop takes nothing
 -- from the first name, and the other way round. And a rider whose list holds only drivers of no use to her looks on.
 -- Loaded by tests/run.lua with its helper table T; lua tests/run.lua "297 share"
 local T = ...

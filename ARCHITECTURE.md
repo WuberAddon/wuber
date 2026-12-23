@@ -71,7 +71,7 @@ not the folder.
 |---|---|---|
 | `Wuber/Core/` | 14 | 7640 |
 | `Wuber/Locales/` | 9 | 47925 |
-| `Wuber/Net/` | 42 | 29907 |
+| `Wuber/Net/` | 42 | 29909 |
 | `Wuber/Theme/` | 6 | 7279 |
 | `Wuber/Theme/Skins/` | 10 | 1144 |
 | `Wuber/FX/` | 4 | 6718 |
@@ -86,7 +86,7 @@ not the folder.
 | `Wuber/UI/Eats/` | 6 | 3519 |
 | `Wuber/Stow/` | 6 | 1005 |
 | `Wuber/UI/Stow/` | 3 | 1456 |
-| total | 211 | 207852 |
+| total | 211 | 207854 |
 
 ### Modules in load order
 
@@ -311,7 +311,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/net/update_test.lua`; standalone: no
 
 #### 28. Net.Counts
-`Wuber/Net/Counts.lua`, 155 lines. how much of another player's summon count (D field 22) or Eats title rank (E field 8) this client shows: never more than an honest player can have reached since this client last heard them. Hides nobody; sends nothing.
+`Wuber/Net/Counts.lua`, 157 lines. how much of another player's summon count (D field 22) or Eats title rank (E field 8) this client shows: never more than an honest player can have reached since this client last heard them. Hides nobody; sends nothing.
 
 - API: W.CountBelieved
 - Uses: (none); Later: Core.Base (W.RulesetKnown, W.ServerId), Core.Proof (Sha256), Eats.Titles (Eats.TITLE_STEPS, Eats.TitleRank)
@@ -591,7 +591,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/net/channel_scale_265_test.lua`; standalone: no
 
 #### 63. Net.ChannelSpread
-`Wuber/Net/ChannelSpread.lua`, 775 lines. A second way for riders and drivers to meet when the first channel names do not work (2.9.7): the game asks for a password, takes no join, or brings nothing back. The names of the walk (Net.Channels, Net.ChannelSlots) stay as they are and come first; beside them there are hundreds of "stops" (WuberStopH17): * A driver whose own walk met a name that is locked, refused or silent holds up to K.POSTS stops, drawn by chance. Also one who has been open K.IDLE_AFTER s without a paid ride, K.POSTS_IDLE of them: a name that works for the driver may not work for a new rider. * A rider who lists nobody looks at stops, one after another, up to K.AT_ONCE at a time: join, one question, K.ANSWER s, leave. One who lists drivers and still has no ride after K.ROUND_AFTER s looks at K.ROUND of them, once in K.ROUND_REST s, while her window is open (K.ROUND_ASKED the first time, if she asked for a ride and nobody accepted). Drivers she knows from a table only, or who left her request without a ride, are nobody to her here (listsUseful). * The question on a stop is the cold ask's (a Q with an id, Net.ChannelSlots): a driver there answers by whisper with their own sign and their table, so one meeting brings everybody they know. A driver asks the same question on a new stop: their own message coming back proves the name, and another driver there answers it. * Three rings, each part of the next (K.RINGS: 100, 400 and 1,600 names): on few names two clients meet sooner, of many some always work. A client goes to the next ring when most names it tried itself did not work; a rider who finds nobody takes some looks from the wider rings too (K.MIX), as she cannot see why. The numbers change once a day. Every client judges a name by its own joins and its own echo only (the network spec's rule 7); nothing here moves the name a driver speaks on. The player's own channels come first: K.FREE of the game's 20 places stay free, never /1 or /2, and nothing is joined, asked or left in a fight, in an instance or K.LOAD_QUIET s after a loading screen.
+`Wuber/Net/ChannelSpread.lua`, 775 lines. A second way for riders and drivers to meet when the first channel names do not work (2.9.8): the game asks for a password, takes no join, or brings nothing back. The names of the walk (Net.Channels, Net.ChannelSlots) stay as they are and come first; beside them there are hundreds of "stops" (WuberStopH17): * A driver whose own walk met a name that is locked, refused or silent holds up to K.POSTS stops, drawn by chance. Also one who has been open K.IDLE_AFTER s without a paid ride, K.POSTS_IDLE of them: a name that works for the driver may not work for a new rider. * A rider who lists nobody looks at stops, one after another, up to K.AT_ONCE at a time: join, one question, K.ANSWER s, leave. One who lists drivers and still has no ride after K.ROUND_AFTER s looks at K.ROUND of them, once in K.ROUND_REST s, while her window is open (K.ROUND_ASKED the first time, if she asked for a ride and nobody accepted). Drivers she knows from a table only, or who left her request without a ride, are nobody to her here (listsUseful). * The question on a stop is the cold ask's (a Q with an id, Net.ChannelSlots): a driver there answers by whisper with their own sign and their table, so one meeting brings everybody they know. A driver asks the same question on a new stop: their own message coming back proves the name, and another driver there answers it. * Three rings, each part of the next (K.RINGS: 100, 400 and 1,600 names): on few names two clients meet sooner, of many some always work. A client goes to the next ring when most names it tried itself did not work; a rider who finds nobody takes some looks from the wider rings too (K.MIX), as she cannot see why. The numbers change once a day. Every client judges a name by its own joins and its own echo only (the network spec's rule 7); nothing here moves the name a driver speaks on. The player's own channels come first: K.FREE of the game's 20 places stay free, never /1 or /2, and nothing is joined, asked or left in a fight, in an instance or K.LOAD_QUIET s after a loading screen.
 
 - API: Mod.on, Mod.Name, Mod.isName, Mod.placeOf, Mod.day, Mod.tick, Mod.heard, Mod.echo, Mod.sent, Mod.locked, Mod.refused, Mod.maySend, Mod.throttled, Mod.match, Mod.asked, Mod.trouble, Mod.status, Mod.reset, Mod.K
 - Uses: Net.Base, Net.Channels, Net.ChannelSlots; Later: Net.Beacons (qArgs, heardWhisperPing), Net.Rides (W.LetDown), Net.Transport (W.SendChannelOn, W.SendTo), Net.Discovery (capLeft)
@@ -1169,7 +1169,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 #### 135. Drive.AutoReply
 `Wuber/Drive/AutoReply.lua`, 1217 lines. Auto-reply whisper for clear public summon requests (Wuber 2.4).
 
-- API: W.Drive, DR.REPLY_EVERY, DR.REPLY_MAX, DR.REPLY_AGAIN, DR.PORTAL_REPLY_HOURLY, DR.ReplyText, DR.DealText, DR.ReplyPlace, DR.PortalAsk, DR.PortalSeller, DR.CanReply, DR.ReplyTurn, DR.NoteAsk (2.9.7), DR.TryReply, DR.LastReply, DR.ReplyHeard, DR.ReplyAsked, DR.CanManualReply, DR.ManualReply, DR.ReplyTurnAmong (2.9.6, for tests)
+- API: W.Drive, DR.REPLY_EVERY, DR.REPLY_MAX, DR.REPLY_AGAIN, DR.PORTAL_REPLY_HOURLY, DR.ReplyText, DR.DealText, DR.ReplyPlace, DR.PortalAsk, DR.PortalSeller, DR.CanReply, DR.ReplyTurn, DR.NoteAsk (2.9.8), DR.TryReply, DR.LastReply, DR.ReplyHeard, DR.ReplyAsked, DR.CanManualReply, DR.ManualReply, DR.ReplyTurnAmong (2.9.6, for tests)
 - Uses: Drive.Places, Drive.Careful; Later: Drive.Core and Drive.Team (DR.char, DR.units, DR.KeyHasApp, DR.UnitClassKey, DR.Send at run time), Drive.Queue (DR.Busy, DR.NeverRider, DR.ServedPlaces, DR.AskedFor, DR.CanInvite, DR.Travelling, DR.Classify, DR.Count, DR.FreeSeats, DR.customers, DR.units, DR.leftEarly, DR.LEFT_EARLY_KEEP at run time), Drive.Service (DR.Selling at run time), Drive.Book (DR.ServeHold at run time), Net.Beacons (Mod.Riding, Mod.LastSaid, Mod.RidesHere, Mod.HeardHere, Mod.SpeakOn at run time)
 - Events: (none)
 - Test: `tests/v24/autoreply_test.lua`; standalone: no

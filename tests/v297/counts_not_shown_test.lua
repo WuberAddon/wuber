@@ -1,4 +1,4 @@
--- 2.9.7: counts not shown (Net/Counts.lua, Mod.NOT_SHOWN): a character on that list has no summon count on anybody's screen, on
+-- 2.9.8: counts not shown (Net/Counts.lua, Mod.NOT_SHOWN): a character on that list has no summon count on anybody's screen, on
 -- their own world only; everything else about them is as ever. The names here are invented. Loaded by tests/run.lua with its
 -- helper table T; lua tests/run.lua "counts not shown"
 local T = ...

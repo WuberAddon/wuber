@@ -19,7 +19,7 @@
 -- A count held back grows with the limit until it meets the one heard: a wrong guess here costs a delay, never the driver.
 -- A first count cannot be proven, so it is shown as heard (an honest driver of long standing is new to many riders), unless
 -- nobody can have it: more than 300 different confirmed riders on every single day since the count began.
--- (2.9.7) Counts not shown (Mod.NOT_SHOWN): for a character on that list there is no summon count; all else about them is as ever.
+-- (2.9.8) Counts not shown (Mod.NOT_SHOWN): for a character on that list there is no summon count; all else about them is as ever.
 -- Saved: W.db.countsHeard["D~<ruleset or server number>~<key>"] = { n = highest believed, at = server time, h, d = the two bounds then }.
 
 local _, W = ...

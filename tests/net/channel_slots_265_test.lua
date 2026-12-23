@@ -115,7 +115,7 @@ local function watchJoins(w)
 	return log
 end
 
--- (2.9.7) stops: how many of them went on a stop (Net.ChannelSpread); these are counted apart
+-- (2.9.8) stops: how many of them went on a stop (Net.ChannelSpread); these are counted apart
 local function channelSends(w, who, from)
 	local n, kinds, stops = 0, {}, 0
 	for _, e in ipairs(w.addonLog) do
@@ -269,7 +269,7 @@ test("channel slots 265: B3 a rider sends no channel message but her cold ask; a
 	w:advance(30)
 	for _, r in ipairs(riders) do
 		local n, kinds, stops = channelSends(w, r.player.name)
-		-- (2.9.7: no ride in an hour with the window open: ten questions on stops in ten minutes)
+		-- (2.9.8: no ride in an hour with the window open: ten questions on stops in ten minutes)
 		ok(stops <= 60, r.player.name .. "'s hour on stops: " .. stops)
 		-- (2.9.6: and with fewer than five drivers heard her look rounds', nine an hour on names nobody else is on)
 		ok(n <= 2 + 9, r.player.name .. " sent at most her cold ask and her look rounds' on a channel (" .. n .. ")")

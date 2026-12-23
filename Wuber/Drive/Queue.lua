@@ -815,7 +815,7 @@ local function publicLine(text, sender, inMarket)
 		local what, offered, mine = DR.OfferDeal(text, want or portalPlace)
 		if what == "skip" then
 			DR.lastLowSkip = { name = sender, offered = offered, price = mine }
-			if (verdict == "invite" or portalPlace) and DR.NoteAsk then DR.NoteAsk(sender, text) end -- (2.9.7: whose turn it was)
+			if (verdict == "invite" or portalPlace) and DR.NoteAsk then DR.NoteAsk(sender, text) end -- (2.9.8: whose turn it was)
 			return
 		elseif what == "deal" then
 			deal = offered

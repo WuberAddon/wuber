@@ -1,10 +1,10 @@
--- 2.9.7: who answers a public ask when the driver whose turn it is has a ride on the way: the next open driver in line, and still
+-- 2.9.8: who answers a public ask when the driver whose turn it is has a ride on the way: the next open driver in line, and still
 -- one whisper per asker in all. Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local ANITA, BOB, ANA = T.ANITA, T.BOB, T.ANA
 local PLACE, LINE = "Orgrimmar", "WTB summon to Orgrimmar"
-local NEW = "2.9.7"
+local NEW = "2.9.8"
 
 local function key(name) return (name:lower():gsub("[%s%-]+", " ")) end
 
@@ -99,7 +99,7 @@ end)
 
 test("turns: nobody stands in for a driver on an older Wuber, and an older one stands in for nobody", function()
 	-- (every window here runs this build: "older" is the version its beacon names, which is all the others know)
-	for _, old in ipairs({ "2.9.6", "2.9.5" }) do
+	for _, old in ipairs({ "2.9.7", "2.9.6", "2.9.5" }) do
 		local w, cs = drivers({ ANITA, BOB }, { old, NEW })
 		local name = askersOf(cs[2], 1, true)
 		takesRider(w, cs[1], "Rita Rider")
@@ -115,6 +115,39 @@ test("turns: nobody stands in for a driver on an older Wuber, and an older one s
 		takesRider(w, cs[1], "Rita Rider")
 		w:advance(15)
 		eq((cs[1].W.Drive.ReplyTurn(key(name), PLACE)), true, "nobody counts on " .. old .. ": the turn stays")
+		T.clean(w)
+	end
+end)
+
+test("turns: a 2.9.7 window beside two 2.9.8 ones is as one on 2.9.6: stood in for by nobody, and standing in for nobody", function()
+	for _, old in ipairs({ "2.9.7", "2.9.6" }) do
+		local w, cs = drivers({ ANITA, BOB, ANA }, { NEW, old, NEW })
+		local a, b = cs[1], cs[2]
+		local his, hers = { askersOf(b, 3) }, { askersOf(a, 6) }
+		say(w, a, his[1])
+		w:advance(2)
+		local first, who = replies(w, his[1])
+		eq(first, 1, old .. ", no ride: whispers") eq(who, BOB, old .. ", no ride: his turn")
+		takesRider(w, a, "Rita Rider")
+		w:advance(15)
+		for _, name in ipairs(hers) do
+			w:advance(9)
+			say(w, a, name)
+			w:advance(1)
+			local n, by = replies(w, name)
+			eq(n, 1, old .. ", a 2.9.8 driver's ride, " .. name .. ": whispers")
+			eq(by, ANA, old .. ", a 2.9.8 driver's ride, " .. name .. ": the other 2.9.8 window")
+		end
+		rideOver(a, "Rita Rider")
+		w:advance(30)
+		takesRider(w, b, "Rolf Rider")
+		w:advance(15)
+		for _, name in ipairs({ his[2], his[3] }) do
+			w:advance(9)
+			say(w, a, name)
+			w:advance(1)
+			eq((replies(w, name)), 0, old .. "'s own ride, " .. name .. ": whispers")
+		end
 		T.clean(w)
 	end
 end)
@@ -292,7 +325,7 @@ test("turns: what is remembered of other drivers' turns lasts an hour and stays 
 	T.clean(w, { violations = true })
 end)
 
-test("turns: 2.9.5, 2.9.6 and 2.9.7 windows together: never two answer, and a ride on the way on 2.9.7 leaves nobody waiting", function()
+test("turns: 2.9.5, 2.9.6, 2.9.7 and 2.9.8 windows together: never two answer, and a ride on the way on 2.9.8 leaves nobody waiting", function()
 	local w, cs = drivers({ ANITA })
 	local c = cs[1]
 	local W, DR, B = c.W, c.W.Drive, c.W.Mod("Net.Beacons")
@@ -301,13 +334,13 @@ test("turns: 2.9.5, 2.9.6 and 2.9.7 windows together: never two answer, and a ri
 		for i = 1, #s do h = (h * 31 + s:byte(i)) % 2147483647 end
 		return h
 	end
-	local VERS = { "2.9.5", "2.9.6", NEW }
+	local VERS = { "2.9.5", "2.9.6", "2.9.7", NEW }
 	local rows, keys = {}, {}
-	for i = 1, 18 do
+	for i = 1, 24 do
 		local k = ("%s%s driver"):format(string.char(96 + i), string.char(122 - i):rep(3))
 		keys[i] = k
-		-- (every third has a ride on the way: two of each version)
-		rows[k] = { key = k, name = k, state = "open", dest = PLACE, ver = VERS[(i - 1) % 3 + 1], queue = 0, ahead = math.floor((i - 1) / 3) % 3 == 0 and 1 or nil }
+		-- (a third of them has a ride on the way: two of each version)
+		rows[k] = { key = k, name = k, state = "open", dest = PLACE, ver = VERS[(i - 1) % 4 + 1], queue = 0, ahead = math.floor((i - 1) / 4) % 3 == 0 and 1 or nil }
 	end
 	local realKey, realDrivers, realSaid = W.myKey, W.drivers, B.LastSaid
 	local function others(k)
@@ -322,7 +355,7 @@ test("turns: 2.9.5, 2.9.6 and 2.9.7 windows together: never two answer, and a ri
 		if me.ver == "2.9.5" then
 			for _, o in ipairs(keys) do if o ~= k and sum(ask, o) < sum(ask, k) then return false end end
 			return true
-		elseif me.ver == "2.9.6" then
+		elseif me.ver ~= NEW then -- (2.9.7 has the rule of 2.9.6)
 			local older, newer = {}, {}
 			for _, o in ipairs(keys) do if o ~= k then table.insert(rows[o].ver == "2.9.5" and older or newer, o) end end
 			return (DR.ReplyTurnAmong(ask, k, older, newer))
@@ -345,7 +378,7 @@ test("turns: 2.9.5, 2.9.6 and 2.9.7 windows together: never two answer, and a ri
 		if n > 1 then two = two + 1 elseif n == 1 then one = one + 1 end
 		if holderRides and holder.ver == NEW then
 			stoodIn = stoodIn + 1
-			if n ~= 1 then error(ask .. ": " .. n .. " answer while the 2.9.7 driver whose turn it is has a ride on the way") end
+			if n ~= 1 then error(ask .. ": " .. n .. " answer while the 2.9.8 driver whose turn it is has a ride on the way") end
 		elseif holderRides then
 			eq(n, 0, ask .. ": an older driver's ride: as ever nobody")
 		else

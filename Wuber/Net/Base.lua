@@ -566,7 +566,7 @@ local MAIN_CHANNEL = W.CHANNEL
 -- loaded (W.MissingParts asks for a restart); then an empty table, so nothing asks the registry for a module that is not there.
 local NO_CHAN = {}
 local function chanMod() return W.modules["Net.Channels"] and W.Mod("Net.Channels") or NO_CHAN end
-local function stopOf(name) -- (2.9.7: Net.ChannelSpread when name is one of its stops, else nil)
+local function stopOf(name) -- (2.9.8: Net.ChannelSpread when name is one of its stops, else nil)
 	local sp = W.modules["Net.ChannelSpread"] and W.Mod("Net.ChannelSpread") or nil
 	return sp and sp.isName(name) and sp or nil
 end
@@ -1343,7 +1343,7 @@ end
 -- Never moves ours past a channel of the player's that sits after the last of the game's.
 -- Without the swap nothing is done: leaving and joining again would take the same lowest free
 -- number.
-local slotSwaps, stopSwaps, moving = 0, 0, false -- (stopSwaps: 2.9.7, those of the stops, so they never use up the first name's)
+local slotSwaps, stopSwaps, moving = 0, 0, false -- (stopSwaps: 2.9.8, those of the stops, so they never use up the first name's)
 
 -- The number of a joined channel by name, else nil.
 local function indexOfName(name)
@@ -1376,7 +1376,7 @@ local function keepAfterGame()
 	if type(swap) ~= "function" then return end
 	if type(W.InCombat) == "function" and W.InCombat() then return end -- (the next update or the 10 s check)
 	local mine = ourJoined()
-	if not W.ChannelIndex() then -- (2.9.7: in stops alone, while the first name does not work: those make way too)
+	if not W.ChannelIndex() then -- (2.9.8: in stops alone, while the first name does not work: those make way too)
 		local stop = false
 		for _, name in ipairs(mine) do stop = stop or stopOf(name) ~= nil end
 		if not stop then return end

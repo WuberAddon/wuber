@@ -1,4 +1,4 @@
--- 2.9.7: who stands in for a driver with a ride on the way, when the drivers do not all hear one another on the channel: they opened
+-- 2.9.8: who stands in for a driver with a ride on the way, when the drivers do not all hear one another on the channel: they opened
 -- one after another, or speak on different channel names. One whisper for each asker. Loaded by tests/run.lua with its helper
 -- table T; lua tests/run.lua "turns groups"
 local T = ...
@@ -9,7 +9,7 @@ local test, eq, ok = T.test, T.eq, T.ok
 local function scene(n, gap, m, wait, muted, closes)
 	local w, cs = T.newWorld({ seed = 1 }), {}
 	w.channelCycle, w.channelSlots, w.channelLimit = true, true, 20
-	for i = 1, n do cs[i] = T.driver(w, "Dri" .. string.char(96 + i) .. " Ashvale", { spot = "Orgrimmar", version = "2.9.7" }) end
+	for i = 1, n do cs[i] = T.driver(w, "Dri" .. string.char(96 + i) .. " Ashvale", { spot = "Orgrimmar", version = "2.9.8" }) end
 	T.settle(w)
 	for _, c in ipairs(cs) do
 		c.W.Drive.opts().autoInvite, c.W.Drive.opts().watchPublic = true, true

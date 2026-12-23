@@ -691,7 +691,7 @@ local SLOTS, SPREAD = "Net.ChannelSlots", "Net.ChannelSpread"
 local function coldAsked(key, id, t)
 	local cs = W.modules and W.modules[SLOTS] and W.Mod(SLOTS)
 	if not (cs and type(cs.coldMatch) == "function" and cs.coldMatch(key, id)) then
-		local sp = W.modules and W.modules[SPREAD] and W.Mod(SPREAD) -- (2.9.7: a question of mine on a stop)
+		local sp = W.modules and W.modules[SPREAD] and W.Mod(SPREAD) -- (2.9.8: a question of mine on a stop)
 		if not (sp and sp.match(key, id)) then return nil end
 	end
 	local a = { at = t, rec = {}, why = "cold", done = true }
@@ -716,7 +716,7 @@ local function confirmSoon(t)
 	TT.st.confirmTurns = (TT.st.confirmTurns or 0) + 1
 end
 
--- (2.9.7) While the channel names fail her (Net.ChannelSpread's trouble, her own signs) whispers alone fill her list: a table that
+-- (2.9.8) While the channel names fail her (Net.ChannelSpread's trouble, her own signs) whispers alone fill her list: a table that
 -- brought drivers she did not list brings the next turn K.FILL_WAIT s from now, at most K.FILL_MAX times in K.POLL s; the turn
 -- itself stays inside NETK.Q_CAP. The trouble may show a few seconds after the table (TT.freshAt). On a day with no trouble
 -- nothing changes.
