@@ -11,6 +11,13 @@ local release = dofile(T.dir .. "/lib/release_dir.lua")(T)
 
 local function key(name) return (name:lower():gsub("[%s%-]+", " ")) end
 
+-- a copy of the project without the released version (a shallow clone) can not run the cases beside it: said, as the others of its kind do
+local function no295(what)
+	local dir, why = release("v2.9.5")
+	if not dir then print("SKIP 296 two captains, " .. what .. ": " .. tostring(why)) end
+	return not dir
+end
+
 -- Ana leads the group, Bea is in it, Cal and Bob click (no Wuber). o.a, o.b: "old" is Wuber 2.9.5; o.riders: who is in the group too.
 local function two(o)
 	o = o or {}
@@ -70,6 +77,7 @@ test("296 two captains: the leader's window has the button, the other one names 
 end)
 
 test("296 two captains: one window on 2.9.5 beside one on 2.9.6: one button, whoever has which", function()
+	if no295("one window on 2.9.5 beside one on 2.9.6") then return end
 	for _, p in ipairs({ { a = "old" }, { b = "old" } }) do
 		local w, c = two(p)
 		eq(has(c, DAN), "Ana", (p.a and "Ana" or "Bea") .. " on 2.9.5" .. seen(c))
@@ -100,6 +108,7 @@ test("296 two captains: the lead passes to the other one, and back: the button g
 end)
 
 test("296 two captains: the lead passes between 2.9.5 and 2.9.6: somebody always has the button", function()
+	if no295("the lead passes between 2.9.5 and 2.9.6") then return end
 	for _, p in ipairs({ { a = "old" }, { b = "old" } }) do
 		local w, c = two(p)
 		local tag = (p.a and "Ana" or "Bea") .. " on 2.9.5, "
