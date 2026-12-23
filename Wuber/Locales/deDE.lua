@@ -5137,6 +5137,9 @@ L["Answer the open group invite first. Then %s can invite you."] = "Erst die off
 L["What's new in Wuber 2.9.7"] = "Neu in Wuber 2.9.7"
 L["Merry Christmas! Other Wuber players wear a Santa hat on 24 and 25 December."] = "Frohe Weihnachten! Andere Wuber-Spieler tragen am 24. und 25. Dezember eine Weihnachtsmütze."
 L["Don't want to see the hats? Switch them off in Settings, under Sound and effects."] = "Du willst die Mützen nicht sehen? Schalte sie in den Einstellungen unter „Ton und Effekte“ aus."
+L["What's new in Wuber 2.9.8"] = "Neu in Wuber 2.9.8"
+L["Riders your clickers hear in chat are invited or whispered automatically again, following your own settings."] = "Hören deine Klicker im Chat einen Fahrgast, wird er wieder automatisch eingeladen oder angeflüstert, ganz nach deinen Einstellungen."
+L["You don't have to mark your clickers as your own windows for that."] = "Dafür musst du deine Klicker nicht als deine eigenen Fenster markieren."
 L["%s pressed Open, so you are open too."] = "%s hat auf Offen geklickt, deshalb bist du jetzt auch offen."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.

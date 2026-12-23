@@ -5136,6 +5136,9 @@ L["Answer the open group invite first. Then %s can invite you."] = "먼저 열�
 L["What's new in Wuber 2.9.7"] = "Wuber 2.9.7 새로운 기능"
 L["Merry Christmas! Other Wuber players wear a Santa hat on 24 and 25 December."] = "메리 크리스마스! 12월 24일과 25일에는 다른 Wuber 플레이어들이 산타 모자를 씁니다."
 L["Don't want to see the hats? Switch them off in Settings, under Sound and effects."] = "모자를 보고 싶지 않으신가요? 설정의 소리와 효과에서 끌 수 있습니다."
+L["What's new in Wuber 2.9.8"] = "Wuber 2.9.8 새로운 기능"
+L["Riders your clickers hear in chat are invited or whispered automatically again, following your own settings."] = "클릭 도우미가 채팅에서 본 승객에게 다시 내 설정에 따라 자동으로 초대나 귓속말을 보냅니다."
+L["You don't have to mark your clickers as your own windows for that."] = "이를 위해 클릭 도우미를 '내 창'으로 표시할 필요는 없습니다."
 L["%s pressed Open, so you are open too."] = "%s님이 열기를 눌러서 나도 함께 열렸습니다."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.

@@ -5136,6 +5136,9 @@ L["Answer the open group invite first. Then %s can invite you."] = "請先處理
 L["What's new in Wuber 2.9.7"] = "Wuber 2.9.7 新內容"
 L["Merry Christmas! Other Wuber players wear a Santa hat on 24 and 25 December."] = "聖誕快樂！12月24日和25日，其他Wuber玩家會戴上聖誕帽。"
 L["Don't want to see the hats? Switch them off in Settings, under Sound and effects."] = "不想看到聖誕帽？可以在「設定」的「音效與特效」中關閉。"
+L["What's new in Wuber 2.9.8"] = "Wuber 2.9.8 新內容"
+L["Riders your clickers hear in chat are invited or whispered automatically again, following your own settings."] = "你的點擊者在聊天中聽到的乘客，現在又會按照你的設定自動收到邀請或密語。"
+L["You don't have to mark your clickers as your own windows for that."] = "你不需要為此把點擊者標記為你自己的視窗。"
 L["%s pressed Open, so you are open too."] = "%s 點了「開放」，所以你也已開放。"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.

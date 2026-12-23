@@ -773,6 +773,7 @@ drawn	Riders who already know you can still book you by whisper.
 drawn	Riders who leave: %s
 drawn	Riders you've helped: %d
 drawn	Riders you've helped: %d (+%d tonight)
+drawn	Riders your clickers hear in chat are invited or whispered automatically again, following your own settings.
 drawn	Riders' channel
 drawn	Riders: %s
 drawn	Riders: the driver list has a "Sort: Price" / "Sort: Ready now" chip, an "Open now" chip and drivers' notes.
@@ -1030,6 +1031,7 @@ drawn	What's new in Wuber 2.9.4
 drawn	What's new in Wuber 2.9.5
 drawn	What's new in Wuber 2.9.6
 drawn	What's new in Wuber 2.9.7
+drawn	What's new in Wuber 2.9.8
 drawn	When riders wait
 drawn	When the summon window shows, accept it.
 drawn	Where I stand
@@ -1107,6 +1109,7 @@ drawn	You can close this window. The big button stays on screen and keeps hostin
 drawn	You can make
 drawn	You can now summon the next rider before you trade with the one who just landed.
 drawn	You can open for riders once two clickers are in your group.
+drawn	You don't have to mark your clickers as your own windows for that.
 drawn	You found %s in "Heard in chat"
 drawn	You have clicked %d portal.
 drawn	You have clicked %d portals.
