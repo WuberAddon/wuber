@@ -187,6 +187,105 @@ test("own word 296 state: a driver a table says otherwise of is asked at once, a
 	T.clean(w)
 end)
 
+-- A busy driver, a teller whose table speaks of her whenever it is asked for, and what the driver answers when she is asked.
+-- o: said (the state in the table), price (there), age (of that news, s), answer (her own state when asked)
+local function busyScene(seed, o)
+	local w = T.newWorld({ seed = seed })
+	local r = R.rider(w, ME, { rewrite = R.onLists, packed = true, turn = true })
+	r.W.Mod("Net.Rings").K.MIN_VER = r.W.VERSION
+	T.settle(w)
+	say(w, r, "Bea Busy", { chat = "CHANNEL", price = 6000, state = "busy" })
+	say(w, r, "Tia Teller", { price = 9000 })
+	w:advance(20)
+	r.W.UI.Toggle(true)
+	local s = { w = w, r = r, told = {}, asked = {}, states = {}, prices = {} }
+	local seen = 0
+	function s.play(secs)
+		for _ = 1, secs do
+			w:advance(1)
+			local d = row(r, "Bea Busy")
+			s.states[#s.states + 1], s.prices[d and d.price or 0] = d and d.state or "none", true
+			local qs = T.msgs(w, "Q", ME, "WHISPER")
+			for i = seen + 1, #qs do
+				local _, _, f = r.W.Decode(qs[i].text)
+				if qs[i].target == "Bea Busy" then
+					s.asked[#s.asked + 1] = { at = #s.states, list = f and f[5] == "l" }
+					say(w, r, "Bea Busy", { price = 6000, state = o.answer })
+				elseif qs[i].target == "Tia Teller" then
+					say(w, r, "Tia Teller", { price = 9000 })
+					if f and f[5] == "l" and not s.mute then
+						s.told[#s.told + 1] = #s.states
+						tableFrom(w, r, "Tia Teller", { { name = "Bea Busy", state = o.said or "o", price = o.price or 6000, age = o.age or 0, mark = 1 } })
+					end
+				end
+			end
+			seen = #qs
+		end
+	end
+	return s
+end
+
+test("own word 296 state: a busy driver a table calls open again shows so at once, at her own price; no question of its own, she is asked at a turn", function()
+	local s = busyScene(15, { answer = "open" })
+	local K = s.r.W.Mod("Net.RingRider").K
+	local TT = s.r.W.Mod("Net.RingTurn").TT
+	s.mute = true -- (the opening asks both; the table that counts is a later one)
+	s.play(10)
+	say(s.w, s.r, "Bea Busy", { price = 6000, state = "busy" })
+	s.mute = false
+	local from
+	for _ = 1, 160 do
+		s.play(1)
+		if TT.st.freed and not from then
+			from = #s.states
+			eq(row(s.r, "Bea Busy").state, "open", "open at once")
+			eq(row(s.r, "Bea Busy").told, nil, "still the row of her own word")
+		end
+	end
+	ok(from, "a table freed her")
+	ok(s.told[1] and from - s.told[1] <= 1, "as soon as it came")
+	local first
+	for _, q in ipairs(s.asked) do if q.at > from and not first then first = q end end
+	ok(first, "she is asked herself")
+	eq(first.list, true, "at a turn: a question for her table, not one more")
+	ok(first.at - from >= 20 and first.at - from <= K.POLL * 2 + 10, "at the next turn: " .. (first.at - from) .. " s later")
+	s.prices[0] = nil
+	local n = 0
+	for _ in pairs(s.prices) do n = n + 1 end
+	eq(n, 1, "one price all along: her own")
+	T.clean(s.w)
+end)
+
+test("own word 296 state: she answers that she is busy: busy it is, and no table opens her again for 150 s", function()
+	local s = busyScene(16, { answer = "busy" })
+	local TT, K = s.r.W.Mod("Net.RingTurn").TT, s.r.W.Mod("Net.RingRider").K
+	s.play(400)
+	ok((TT.st.freed or 0) >= 1, "a table called her open")
+	local spans, open = {}, 0
+	for i, st in ipairs(s.states) do
+		if st == "open" then
+			open = open + 1
+			if s.states[i - 1] ~= "open" then spans[#spans + 1] = i end -- (each time it starts)
+		end
+	end
+	for i = 2, #spans do ok(spans[i] - spans[i - 1] >= K.ROW_LIFE, "open again after " .. (spans[i] - spans[i - 1]) .. " s") end
+	ok(open <= 200, "seconds shown open against her word: " .. open)
+	T.clean(s.w)
+end)
+
+test("own word 296 state: a table never makes her busy, dearer or cheaper, and old news frees nobody", function()
+	for i, o in ipairs({ { said = "o", price = 5000 }, { said = "o", price = 9000 }, { said = "b", price = 5000 }, { said = "o", age = 200 } }) do
+		o.answer = "busy"
+		local s = busyScene(16 + i, o)
+		s.play(150)
+		ok(#s.told > 0, "a table spoke of her")
+		eq(s.r.W.Mod("Net.RingTurn").TT.st.freed, nil, "case " .. i .. ": not taken")
+		for _, st in ipairs(s.states) do eq(st, "busy", "case " .. i) end
+		for p in pairs(s.prices) do eq(p, 6000, "case " .. i .. ": her own price") end
+		T.clean(s.w)
+	end
+end)
+
 ---------------------------------------------------------------------------
 
 local function put(r, name, dest, price, o)
