@@ -263,7 +263,7 @@ end
 -- ("" none), queue (nil if not sent), creator (W.CREATOR, checked locally), proto, heard,
 -- danger (2.3.0 field 18: 0, 1 enemy players seen, 2 a fight), dangerAt (GetTime() of it),
 -- dangerSecs (how long before the beacon, as sent), avgSummon (2.3.4 field 21: the driver's average
--- summon in whole seconds, 10..900, or nil), rank (2.4 field 22: verified summons, 1..99999, or nil) }
+-- summon in whole seconds, 20..900, or nil), rank (2.4 field 22: verified summons, 1..99999, or nil) }
 -- via: "CHANNEL", or "WHISPER" (the whisper fallback: the driver answering our Q, or telling
 -- us of a change). Field 14 (whisper fallback): "1" when the driver hears others on the channel.
 -- 2.7.2 (Item 18): 1-letter wire code for W.Ruleset() in D field 29 (<= 2 bytes on the wire).
@@ -542,9 +542,10 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	-- 2.3.2: field 20 "0" hides a listed Pioneer's emblem (it can never give one)
 	if W.EmblemHeard then W.Safe("emblem", W.EmblemHeard, key, f[20]) end
 	-- 2.3.4 (FEAT-01): field 21 = the driver's average summon, whole seconds request to arrival (3+ rides);
-	-- absent (older drivers, fewer rides), not plain digits or outside 10..900: not sent, never clamped
+	-- absent (older drivers, fewer rides), not plain digits or outside 20..900: not sent, never clamped
+	-- (2.9.9: under 20 s is too short to be a whole ride, request to arrival. This is the one place the time comes in)
 	local avg = (f[21] or ""):match("^%d+$") and W.Int(f[21]) or nil
-	d.avgSummon = (avg and avg >= 10 and avg <= 900) and avg or nil
+	d.avgSummon = (avg and avg >= 20 and avg <= 900) and avg or nil
 	-- 2.4: field 22 = the driver's verified summons (1..99999); absent, not plain digits or out of range: nil
 	-- (2.9.6: over the community's channel, which crosses worlds, somebody else may have this name: the row's count stays as it
 	-- was; else no more than an honest driver can have by now)
