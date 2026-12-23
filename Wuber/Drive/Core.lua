@@ -6,6 +6,8 @@
 --   DR.PUBLIC_POPUP, DR.PUBLIC_WARNING, DR.SetAutoPublic, DR.PlacePublicWarning, DR.RestorePublicWarning,
 --   DR.Lock, DR.Class, DR.IsWarlock, DR.InCrew, DR.Role, DR.Active, DR.SetRunner, DR.IsRunner,
 --   DR.CaptainKey, DR.Captain, DR.IsCaptain, DR.CrewEntry, DR.IsCrewKey, DR.IsCrew, DR.TrustKey,
+--   DR.SteerKey (whose word changes settings, the block list and who is invited: my own windows and my captain), DR.SteerRefused,
+--   DR.GoldKey (whose word counts about what a ride costs), DR.NoWarlock (the game shows another class),
 --   DR.IsBellKey, DR.Crew, DR.SetCrewMember, DR.DropCrewMember, DR.AddPlainHelper, DR.AddPlainSummoner, DR.CREW_MAX,
 --   DR.SummonerHasApp, DR.InRaid, DR.InGroup, DR.GroupSize, DR.IsLeader, DR.IsLeaderKey, DR.Roster,
 --   DR.Visible, DR.SameMap, DR.Here, DR.Online, DR.Dead, DR.UnitClassKey, DR.Shards, DR.Ritual,
@@ -14,7 +16,7 @@
 --   DR.RestoreQueue, DR.on
 -- Internals: (none)
 -- Uses: (none)
--- Later: Drive.Raincheck (DR.RecentPaidSave/Load with the queue snapshot), Drive.Service (DR.SetOpt)
+-- Later: Drive.Raincheck (DR.RecentPaidSave/Load with the queue snapshot), Drive.Service (DR.SetOpt, DR.WhoIs), Drive.Book (DR.BookOwn)
 -- Saves: W.Char().queue = { at, list, paid, with }; list holds joined+ riders and (AU24-36) riders still "queued",
 --   restored as queued with a fresh time (state "queued" in a list row is the new field value; old data has none).
 -- Events: listens On PLAYER_LOGOUT, SPELLS_CHANGED, login; fires DRIVE, DRIVE_ALERT, DRIVE_CREW, DRIVE_REMOVED
@@ -584,6 +586,26 @@ function DR.TrustKey(k)
 	return not m or m.app ~= false
 end
 
+-- (2.9.6) Whose word changes something here: settings, message texts, the block list, fares, rainchecks, who is invited or
+-- whispered. Only the captain of the crew I am in, and a crew window marked "My own window" on the Crew page (DR.BookOwn).
+-- Everybody else in the crew (DR.TrustKey) is seen, summons and clicks as before.
+function DR.SteerKey(k)
+	if not DR.TrustKey(k) then return false end
+	local c = DR.char()
+	if c.captain ~= "" and W.Key(c.captain) == k then return true end
+	return type(DR.BookOwn) == "function" and DR.BookOwn(k) == true
+end
+
+-- Something from a crew member whose window is not marked was left alone: said once for each member until the next login or reload.
+local steerTold = {}
+function DR.SteerRefused(k)
+	if not k or steerTold[k] or not DR.TrustKey(k) then return false end
+	steerTold[k] = true
+	W.Print(W.Lf("%s is not marked as your own window, so it can't change your settings. If it is yours, switch on My own window on the Crew page.",
+		W.ShowName(DR.WhoIs(k), "driver", "full")))
+	return true
+end
+
 function DR.IsBellKey(k)
 	if not k then return false end
 	local d = DR.db or DR.InitDB()
@@ -846,6 +868,18 @@ function DR.UnitClassKey(k)
 	if not unit or type(UnitClass) ~= "function" then return nil end
 	local ok, _, file = pcall(UnitClass, unit)
 	return ok and str(file) or nil
+end
+
+-- (2.9.6) Whether the game itself says this group member is no Warlock; false while it says nothing (then the messages count).
+function DR.NoWarlock(k)
+	local class = DR.UnitClassKey(k)
+	return class ~= nil and class ~= "" and class ~= "WARLOCK"
+end
+
+-- (2.9.6) Whose word counts about what a ride costs (its fare, a gift, a raincheck, "paid by hand"): my own windows and my
+-- captain (DR.SteerKey), and the crew's Warlocks. A payment by trade counts from every crew window, as before.
+function DR.GoldKey(k)
+	return DR.TrustKey(k) and (DR.SteerKey(k) or not DR.NoWarlock(k))
 end
 
 ---------------------------------------------------------------------------
@@ -1429,7 +1463,9 @@ local SNAP = { "key", "name", "state", "source", "order", "paid", "price", "trie
 	-- (accept lower price) the price agreed in public chat and its place; old saved data has neither (the normal price)
 	"agreed", "agreedFor",
 	-- (2.9.1) WUBER HOUR ride lock across /reload
-	"wuberHour", "agreedPrice", "baller", "ballerTip" }
+	"wuberHour", "agreedPrice", "baller", "ballerTip",
+	-- (2.9.6) a crew window says this ride is settled and the driver decides; old saved data has none
+	"crewSays" }
 
 local function snapshot()
 	if not DR.on then return end

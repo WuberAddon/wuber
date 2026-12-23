@@ -165,6 +165,7 @@ test("request alert: relayed ASK with lower fare shows relayed fare in toast, no
 	local firedPrice
 	a.W.Listen("DRIVE_REQUEST", function(c) firedPrice = c and c.price end)
 
+	DA.SetBookOwn("bea lock", true) -- (2.9.6: the player's own window)
 	-- Relay via normal ASK (Queue.lua:1618-1620)
 	DB.Send("ASK", "Dan", "", "Orgrimmar", 5000)
 	w:advance(1)

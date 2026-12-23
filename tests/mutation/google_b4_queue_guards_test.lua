@@ -118,8 +118,10 @@ test("mutation b4 queue: own echoed unblacklist fact does not trigger Unblacklis
 	DR.Unblacklist = function() calls = calls + 1 end
 	DR.Apply("UBL", d.W.Key(ANITA), DAN)
 	eq(calls, 0, "own UBL fact does not invoke Unblacklist")
+	DR.SetCrewMember(BOB, "lock", true)
+	DR.SetBookOwn(d.W.Key(BOB), true) -- (2.9.6: the block list changes from the player's own windows)
 	DR.Apply("UBL", d.W.Key(BOB), DAN)
-	eq(calls, 1, "crew UBL fact invokes Unblacklist")
+	eq(calls, 1, "my own window's UBL fact invokes Unblacklist")
 	T.clean(w)
 end)
 

@@ -112,8 +112,8 @@ local MUTANTS = {
 	{
 		id = "a_proof_words_crew_own",
 		file = "UI/Driver/Customers.lua",
-		find = 'and dr("BookShareOn") ~= false',
-		repl = "",
+		find = 'm.app ~= false and S(m.key) ~= nil',
+		repl = 'm.app ~= false and S(m.key) ~= nil and dr("BookShareOn") ~= false',
 	},
 }
 

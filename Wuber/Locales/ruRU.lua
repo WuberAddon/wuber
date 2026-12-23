@@ -5237,6 +5237,7 @@ L["What's new in Wuber 2.9.6"] = "Что нового в Wuber 2.9.6"
 L["If your messages stop coming back on Wuber's channel, Wuber now finds its way back much sooner."] = "Если ваши сообщения перестают возвращаться в канале Wuber, связь теперь восстанавливается намного быстрее."
 L["Where to? now shows how many Mages deliver, and a place you book never costs more than the button said."] = "«Куда?» теперь показывает, сколько магов доставляют, а место по брони не стоит дороже, чем было на кнопке."
 L["Your VIG mark needs a new code, made for this character. Ask for it where you got the first one."] = "Для вашего знака VIG нужен новый код, созданный для этого персонажа. Попросите его там же, где получили первый."
+L["%s is not marked as your own window, so it can't change your settings. If it is yours, switch on My own window on the Crew page."] = "%s не отмечен как ваше окно, поэтому не может менять ваши настройки. Если это ваше окно, включите «Моё окно» на странице «Команда»."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper установлен, но у него пока нет списка водителей для этого персонажа."

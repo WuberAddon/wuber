@@ -441,6 +441,7 @@ function DR.SetPaused(on)
 	local ch = DR.char()
 	local was = ch.paused
 	ch.paused = on and true or false
+	DR.pausedBy = ch.paused and myKey() or nil
 	DR.Send("PAU", ch.paused and 1 or 0)
 	-- (review 2.2 #9: a paused raid says so in HI - no "Request a summon" for the group)
 	if was ~= ch.paused and DR.Mode() == "raid" and W.InGroup() then DR.Hello() end

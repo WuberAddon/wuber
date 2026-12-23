@@ -106,7 +106,7 @@ test("760: clicker-relayed portal auto-request (port) sets auto and autoMsg for 
 end)
 
 test("760: relayed public ASK without HRD text still enables CanOops, does not use reply place as autoMsg, and Oops does not error", function()
-	local w, leader, clicker, LDR = openOwnCrew({ autoPublic = true, markOwn = false })
+	local w, leader, clicker, LDR = openOwnCrew({ autoPublic = true }) -- (own window, but only its ASK comes: no HRD text)
 	w:addBot("No Msg Rider", { spot = "Undercity", acceptsInvites = false, faction = "Horde" })
 	-- Field 5 (e) on ASK is ReplyPlace ("Orgrimmar"), not the chat text
 	LDR.Apply("ASK", clicker.W.myKey, "No Msg Rider", "public", "Orgrimmar", 5000, "Orgrimmar")

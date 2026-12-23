@@ -46,6 +46,7 @@ local function setupCrew(opts)
 	DA.opts().autoInvite = opts.leaderAutoInvite ~= false
 	DB.opts().watchPublic = true
 	DB.opts().autoPublic = false
+	DA.SetBookOwn(key(BEA), true) -- (2.9.6: the helper is the player's own window, marked on the Crew page)
 	w:addBot(DAN, { spot = "Durotar", acceptsInvites = false })
 	return w, a, b, DA, DB
 end

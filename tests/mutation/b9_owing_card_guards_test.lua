@@ -119,7 +119,7 @@ test("mutation b9 owing: PAID clears leftUnpaid entry and hides owing card", fun
 	local k = makeLeftUnpaid(w, d, "Dan Moss")
 	ok(DR.leftUnpaid[k] ~= nil, "Dan Moss in leftUnpaid")
 	local due = DR.leftUnpaid[k].due or 5000
-	DR.Apply("PAID", ANITA, "Dan Moss", due, "m")
+	DR.Apply("PAID", d.W.myKey, "Dan Moss", due, "m")
 	w:advance(0.5)
 	eq(DR.leftUnpaid[k], nil, "PAID clears leftUnpaid entry")
 	local card = d.W.Driver.ui and d.W.Driver.ui.console and d.W.Driver.ui.console.owing

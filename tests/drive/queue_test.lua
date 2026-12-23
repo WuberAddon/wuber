@@ -444,6 +444,7 @@ test("drive.queue: 00:53 a crew window that hears a whisper for another place ha
 	w:group({ ANA, BEA })
 	w:advance(15)
 	local DA, DB = a.W.Drive, b.W.Drive
+	DA.SetBookOwn(key(BEA), true) -- (2.9.6: Bea's window is the player's own, marked on the Crew page)
 	ok(DA.SetOpen(true), "open")
 	w:advance(3)
 	w:addBot(BAU, { spot = "Durotar", acceptsInvites = false })

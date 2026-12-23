@@ -2363,6 +2363,7 @@ for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_
 	"round9_d",
 	"round8_f",
 	"round8_review_adv",
+	"drive/missed_invites_296_test", "drive/new_ride_fare_296_test", -- 2.9.6: invites nobody answers; a new ride's fare after WUBER HOUR
 	"helper_nudge_test",
 	"helper_card_test" }) do
 	local chunk = assert(loadfile(dir .. "/" .. part .. ".lua"))
