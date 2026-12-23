@@ -6,7 +6,7 @@
 -- API: W.DriverList, W.DriverList.NOTE_MAX, W.DriverList.CleanNote, W.DriverList.Note, W.DriverList.NoteWire,
 --   W.DriverList.Full, W.DriverList.Heard, W.DriverList.Sorted, W.DriverList.FreeOnly, W.DriverList.OpenFor,
 --   W.DriverList.RecentPlaces, W.DriverList.SeenToday, W.DriverList.PriceRange, W.DriverList.PlaceSummary, W.DriverList.AtFlightMaster (2.7.0)
--- Internals: readyRank, crewFull, apart, bestBefore, noteOf, mine, isSummonDriver, canonPlace; hook slots set on Net.Beacons: noteWire (our note for beaconArgs), noteHeard
+-- Internals: readyRank, apart, steps, tieBefore, bestBefore, noteOf, mine, isSummonDriver, canonPlace; hook slots set on Net.Beacons: noteWire (our note for beaconArgs), noteHeard
 --   (field 23 of a heard D)
 -- Uses: Net.Base, Net.Beacons
 -- Later: UI.Rider.ListBar (Build B), Settings (Build C), Net.BusyZones (HourByPlace), Net.Bounty (Demand)
@@ -122,16 +122,12 @@ local function readyRank(d)
 	return 2
 end
 
--- The crew in the driver's group is complete (D field 8 "team" is 3: the Warlock and two clickers), so the rider
--- brings nobody to click.
-local function crewFull(d)
-	return (tonumber(d.team) or 1) >= 3
-end
-
 local function isVigKey(key)
 	return type(W.IsVig) == "function" and key ~= nil and W.IsVig(key) == true
 end
-local vig = {} -- driver table -> has the mark: looked up once for each sort (DL.Sorted), not at every comparison
+-- driver table -> has the mark, let this player down (W.LetDown), the price "best" compares: looked up once for each sort
+-- (DL.Sorted), not at every comparison
+local vig, down, cost = {}, {}, {}
 
 -- (2.9.6) A driver known only from others' tables stands below every open one heard first-hand, in both orders (W.RowStanding).
 local function apart(a, b)
@@ -139,9 +135,24 @@ local function apart(a, b)
 	return W.RowStanding(a, vig[a]) < W.RowStanding(b, vig[b])
 end
 
--- "Best" (2.6.0): VIG first, then ready now (open, then busy, then paused), a complete crew, the shorter queue, the shorter usual
--- summon (D field 21; none known goes after every known one), the lower price, more confirmed summons (D field 22),
--- then the founder, name and key as everywhere. Only fields the rider's client already heard and cleaned.
+-- The price as "best" compares it (2.9.6). The price is the one thing a driver is held to: it is what the player pays. A
+-- complete crew, a quick usual summon and many summons are shown on the row and decide nothing here; the riders a driver has
+-- ahead or waiting do: each makes them 15 % dearer (at most 2 ahead, 4 waiting).
+local function steps(d)
+	return (d.price or 0) * (100 + 15 * math.min(2, d.ahead or 0) + 15 * math.min(4, d.queue or 0))
+end
+
+-- Two drivers alike: the founder first as everywhere, then this player's own steady number (W.TieRank).
+local function tieBefore(a, b)
+	local ca, cb = a.creator == true, b.creator == true
+	if ca ~= cb then return ca end
+	local ta, tb = W.TieRank(a.key), W.TieRank(b.key)
+	if ta ~= tb then return ta < tb end
+	return tostring(a.key) < tostring(b.key)
+end
+
+-- "Best" (2.6.0, 2.9.6): VIG first, then ready now (open, then busy, then paused), who let this player down after the
+-- others, then the lowest price as steps gives it, then tieBefore.
 local function bestBefore(a, b)
 	local own = apart(a, b)
 	if own ~= nil then return own end
@@ -149,34 +160,16 @@ local function bestBefore(a, b)
 	if ga ~= gb then return ga end
 	local ra, rb = readyRank(a), readyRank(b)
 	if ra ~= rb then return ra < rb end
+	if down[a] ~= down[b] then return down[b] == true end
 	local wa, wb = a.wuberHour == true, b.wuberHour == true
 	if wa ~= wb then return wa end
-	local aa, ab = a.ahead or 0, b.ahead or 0
-	if ra == 0 and aa ~= ab then return aa < ab end
-	local fa, fb = crewFull(a), crewFull(b)
-	if fa ~= fb then return fa end
-	local qa, qb = a.queue or 0, b.queue or 0
-	if qa ~= qb then return qa < qb end
-	local ua, ub = tonumber(a.avgSummon), tonumber(b.avgSummon)
-	if ua ~= ub then
-		if not ua then return false end
-		if not ub then return true end
-		return ua < ub
-	end
-	local pa, pb = a.price or 0, b.price or 0
-	if pa ~= pb then return pa < pb end
-	local va, vb = tonumber(a.rank) or 0, tonumber(b.rank) or 0
-	if va ~= vb then return va > vb end
-	local ca, cb = a.creator == true, b.creator == true
-	if ca ~= cb then return ca end
-	local na, nb = tostring(a.name):lower(), tostring(b.name):lower()
-	if na ~= nb then return na < nb end
-	return tostring(a.key) < tostring(b.key)
+	if cost[a] ~= cost[b] then return cost[a] < cost[b] end
+	return tieBefore(a, b)
 end
 
 -- The drivers in the order asked: "price" (W.DriversSorted as it is), "ready" (open, then busy by
--- queue, then paused; price, founder, name, key break ties) or "best" (bestBefore above). filter: nil, a function(d) -> boolean, or
--- { free = true, match = function(d) }. Returns a new list of the driver tables (read only).
+-- queue, then paused, who let this player down after the others of the same state; price, then tieBefore) or "best" (above).
+-- filter: nil, a function(d) -> boolean, or { free = true, match = function(d) }. Returns a new list of the driver tables (read only).
 function DL.Sorted(order, filter)
 	local list = W.DriversSorted()
 	local fn
@@ -200,8 +193,12 @@ function DL.Sorted(order, filter)
 		list = kept
 	end
 	if order == "ready" or order == "best" then
-		vig = {}
-		for _, d in ipairs(list) do if isVigKey(d.key) then vig[d] = true end end
+		vig, down, cost = {}, {}, {}
+		for _, d in ipairs(list) do
+			if isVigKey(d.key) then vig[d] = true end
+			if W.LetDown(d.key) then down[d] = true end
+			cost[d] = steps(d)
+		end
 	end
 	if order == "ready" then
 		table.sort(list, function(a, b)
@@ -211,17 +208,14 @@ function DL.Sorted(order, filter)
 			if ga ~= gb then return ga end
 			local ra, rb = readyRank(a), readyRank(b)
 			if ra ~= rb then return ra < rb end
+			if down[a] ~= down[b] then return down[b] == true end
 			local wa, wb = a.wuberHour == true, b.wuberHour == true
 			if wa ~= wb then return wa end
 			if ra == 0 and (a.ahead or 0) ~= (b.ahead or 0) then return (a.ahead or 0) < (b.ahead or 0) end
 			if ra == 1 and (a.queue or 0) ~= (b.queue or 0) then return (a.queue or 0) < (b.queue or 0) end
 			local pa, pb = a.price or 0, b.price or 0
 			if pa ~= pb then return pa < pb end
-			local ca, cb = a.creator == true, b.creator == true
-			if ca ~= cb then return ca end
-			local na, nb = tostring(a.name):lower(), tostring(b.name):lower()
-			if na ~= nb then return na < nb end
-			return tostring(a.key) < tostring(b.key)
+			return tieBefore(a, b)
 		end)
 	elseif order == "best" then
 		table.sort(list, bestBefore)
@@ -229,7 +223,8 @@ function DL.Sorted(order, filter)
 	return list
 end
 
--- Open drivers for `place` at or under `maxCopper` (optional), favourites first (`W.IsFav`), then "best".
+-- Open drivers for `place` at or under `maxCopper` (optional), favourites first (`W.IsFav`), then "best"; last of all, whoever
+-- it is, who let this player down (W.LetDown: no answer, a refusal), so a booking asks the others first.
 -- Excludes self, hidden drivers (`W.DriversSorted` already drops them), and drivers when the rider is in another group.
 -- busyToo: busy drivers stay in (a booking already under way: a busy driver takes new riders into her line).
 function DL.OpenFor(place, maxCopper, busyToo)
@@ -247,15 +242,18 @@ function DL.OpenFor(place, maxCopper, busyToo)
 		if cap and (num(d.price) or 0) > cap then return false end
 		return true
 	end)
-	local favs, rest = {}, {}
+	local favs, rest, last = {}, {}, {}
 	for _, d in ipairs(list) do
-		if W.IsFav and W.IsFav(d.key) then
+		if down[d] then
+			last[#last + 1] = d
+		elseif W.IsFav and W.IsFav(d.key) then
 			favs[#favs + 1] = d
 		else
 			rest[#rest + 1] = d
 		end
 	end
 	for _, d in ipairs(rest) do favs[#favs + 1] = d end
+	for _, d in ipairs(last) do favs[#favs + 1] = d end
 	return favs
 end
 

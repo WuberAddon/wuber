@@ -1,5 +1,6 @@
 -- #22 (HUNT-R53-1): net.founder_first must run on the founders' ruleset (EU-PvE), where the founder
--- is listed first at equal price; outside EU-PvE the founder lock applies and alphabetical order holds.
+-- is listed first at equal price; outside EU-PvE the founder lock applies and the rider's usual order at one price holds
+-- (2.9.6: W.TieRank, no longer the alphabet).
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local Hunt
@@ -64,7 +65,7 @@ test("issue 22: on EU-PvE (named realm or founder server GUID) the founder comes
 	T.clean(w2)
 end)
 
--- guard: outside EU-PvE, founder status is locked off and alphabetical order holds at equal price
+-- guard: outside EU-PvE, founder status is locked off and the rider's usual order (W.TieRank) holds at equal price
 test("issue 22 guard: outside EU-PvE, a player named Anita Lift gets no priority over Abe Cross", function()
 	local w = T.newWorld({ realm = "CAMWOW US2 Realm 1 PvP" })
 	local r = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar" })
@@ -84,6 +85,6 @@ test("issue 22 guard: outside EU-PvE, a player named Anita Lift gets no priority
 		if d.key == "abe cross" then ib = i end
 	end
 	ok(ia and ib, "both drivers heard")
-	ok(ib < ia, "outside EU-PvE, Abe Cross sorts before Anita Lift alphabetically")
+	eq(ib < ia, r.W.TieRank("abe cross") < r.W.TieRank("anita lift"), "outside EU-PvE the two stand as W.TieRank puts them, no founder first")
 	T.clean(w)
 end)

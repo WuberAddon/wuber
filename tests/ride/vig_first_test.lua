@@ -50,7 +50,7 @@ test("vig_first: VIG drivers list first for a place, usual order kept inside eac
 	beacon(w, "Vig Mid", { dest = "Ratchet", price = 8000, state = "open", rank = 8, vig = "1" })
 	V.mark(W, "Vig Dear")
 	V.mark(W, "Vig Mid")
-	beacon(w, "Norm Paused", { dest = "Ratchet", price = 5000, state = "paused", vig = "" })
+	beacon(w, "Norm Paused", { dest = "Ratchet", price = 5500, state = "paused", vig = "" }) -- (a price of its own: at one price W.TieRank decides)
 	beacon(w, "Vig Paused", { dest = "Ratchet", price = 9000, state = "paused", vig = "1" })
 	V.mark(W, "Vig Paused")
 

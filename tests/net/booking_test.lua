@@ -362,6 +362,8 @@ test("booking: movedOn cleared on booking end, CancelRide, ClearRide, and TTL", 
 	eq(declinedCalls, 0, "normal invite from previously moved-on driver not auto-declined after ride ends")
 
 	-- TTL: movedOn expires after 120s even while next driver's ride is still active
+	-- (2.9.6: who did not answer goes behind the others for 15 minutes; after that ANA is asked first again)
+	w:advance(901)
 	r.W.Booking.Start("Ratchet", 10000)
 	w:advance(1)
 	w:advance(20)

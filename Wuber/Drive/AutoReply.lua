@@ -2,7 +2,7 @@
 -- Purpose: Auto-reply whisper for clear public summon requests (Wuber 2.4).
 -- API: W.Drive, DR.REPLY_EVERY, DR.REPLY_MAX, DR.REPLY_AGAIN, DR.PORTAL_REPLY_HOURLY, DR.ReplyText, DR.DealText,
 --   DR.ReplyPlace, DR.PortalAsk, DR.PortalSeller, DR.CanReply, DR.ReplyTurn, DR.TryReply, DR.LastReply, DR.ReplyHeard,
---   DR.ReplyAsked, DR.CanManualReply, DR.ManualReply
+--   DR.ReplyAsked, DR.CanManualReply, DR.ManualReply, DR.ReplyTurnAmong (2.9.6, for tests)
 -- Internals: NeedsMageSupplies, supplyWords, NOT_SUPPLY
 -- Uses: Drive.Places, Drive.Careful (nothing bound at load: DR.AskedPlaces, DR.PlaceEntry, DR.Norm, DR.DestIn,
 --   DR.MultiStation and DR.Careful are called at run time; the list keeps this file after them in the TOC)
@@ -685,7 +685,12 @@ end
 -- has the turn, so askers are spread over the drivers. A driver of the other faction is never in W.drivers. If
 -- the driver whose turn it is cannot answer (busy, in combat, switched off), nobody whispers and the asker is a
 -- lead for everyone, as before 2.4: when in doubt, no whisper.
-local function replyTurnScore(askerKey, driverKey)
+-- (2.9.6) W.EvenNumber makes that number: it spreads the turns evenly over names that look alike too, which the sum used up
+-- to 2.9.5 does not. Both versions are about for a while, so exactly one still has to answer: if the old sum's lowest is a
+-- window older than 2.9.6, that window answers, as it believes too (unless its name is next door to mine and only that puts
+-- it before me: then I answer as well). Else no old window answers, and the windows from 2.9.6 on settle it among themselves.
+local EVEN_VER = "2.9.6"
+local function oldTurnScore(askerKey, driverKey)
 	local s = askerKey .. "|" .. driverKey
 	local h = 7
 	for i = 1, #s do
@@ -694,14 +699,49 @@ local function replyTurnScore(askerKey, driverKey)
 	return h
 end
 
+-- names of one length that differ in the last six letters only: their old sums lie side by side
+local function nextDoor(a, b)
+	return #a == #b and a:sub(1, -7) == b:sub(1, -7)
+end
+
+-- The key with the lowest number; nil for an empty list.
+local function lowest(keys, score)
+	local best, bestScore
+	for _, k in ipairs(keys) do
+		local s = score(k)
+		if not best or s < bestScore or (s == bestScore and k < best) then best, bestScore = k, s end
+	end
+	return best
+end
+
+-- Whether it is my turn: older = the other keys before 2.9.6, newer = from it on (mine is added).
+local function myTurn(ask, myKey, older, newer)
+	newer[#newer + 1] = myKey
+	local all, isOld = {}, {}
+	for _, k in ipairs(newer) do all[#all + 1] = k end
+	for _, k in ipairs(older) do all[#all + 1], isOld[k] = k, true end
+	local function old(k) return oldTurnScore(ask, k) end
+	local first = lowest(all, old)
+	if isOld[first] then
+		if not nextDoor(first, myKey) then return false end
+		local rest = {}
+		for _, k in ipairs(all) do
+			if not (isOld[k] and nextDoor(k, myKey)) then rest[#rest + 1] = k end
+		end
+		return lowest(rest, old) == myKey
+	end
+	return lowest(newer, function(k) return W.EvenNumber(ask .. "|" .. k) end) == myKey
+end
+DR.ReplyTurnAmong = myTurn -- (tests)
+
 -- Keys of the player's own crew Warlocks who run Wuber and stand in my group (Drive.Team and Drive.Core, at run time).
 -- Like the beacon drivers above they must be on 2.4.0 or newer (older ones never answer). A crew follows its captain's
 -- one place, so no place is compared. A window whose hello has not arrived (DR.apps) is not counted, so it can never
--- hold the turn without being known.
+-- hold the turn without being known. Returns the keys, and which of them run a Wuber before 2.9.6.
 local function crewDrivers()
-	local out = {}
+	local out, isOld = {}, {}
 	local ch = type(DR.char) == "function" and DR.char() or nil
-	if type(ch) ~= "table" or type(DR.units) ~= "table" or type(DR.KeyHasApp) ~= "function" then return out end
+	if type(ch) ~= "table" or type(DR.units) ~= "table" or type(DR.KeyHasApp) ~= "function" then return out, isOld end
 	local names = {}
 	if type(ch.captain) == "string" and ch.captain ~= "" then names[#names + 1] = ch.captain end
 	for _, m in ipairs(type(ch.crew) == "table" and ch.crew or {}) do
@@ -717,10 +757,11 @@ local function crewDrivers()
 			local cmp = v and W.CompareVersions and W.CompareVersions(v, "2.4.0")
 			if cmp == 0 or cmp == 1 then
 				out[#out + 1] = k
+				isOld[k] = not W.VerAtLeast(v, EVEN_VER) or nil
 			end
 		end
 	end
-	return out
+	return out, isOld
 end
 
 function DR.ReplyTurn(askerKey, place, isRelay)
@@ -739,34 +780,30 @@ function DR.ReplyTurn(askerKey, place, isRelay)
 	for k, d in pairs(W.hiddenDrivers or {}) do drivers[k] = d end
 	for k, d in pairs(W.drivers) do drivers[k] = d end
 	local ask = W.Str(askerKey) or ""
-	local bestKey = myKey
-	local bestScore = replyTurnScore(ask, myKey)
+	local older, newer, taken = {}, {}, {}
+	local function add(dk, old)
+		if taken[dk] then return end
+		taken[dk] = true
+		local to = old and older or newer
+		to[#to + 1] = dk
+	end
 	for k, d in pairs(drivers) do
 		local dk = W.Str(k)
 		if dk and dk ~= "" and dk ~= myKey and type(d) == "table" and d.state == "open" then
 			local dest = W.Str(d.dest)
 			local cmp = W.CompareVersions and W.CompareVersions(d.ver, "2.4.0")
 			if dest and dest ~= "" and sameKnown(dest, targetPlace) and (cmp == 0 or cmp == 1) then
-				local score = replyTurnScore(ask, dk)
-				if score < bestScore or (score == bestScore and dk < bestKey) then
-					bestScore = score
-					bestKey = dk
-				end
+				add(dk, not W.VerAtLeast(d.ver, EVEN_VER))
 			end
 		end
 	end
 	-- (#72, multibox) the player's own crew windows in my group are drivers too, whether or not their beacons reached me
 	-- (a crew's windows follow the captain's one beacon): the same turn for all of them, so exactly one answers
 	if not isRelay then
-		for _, dk in ipairs(crewDrivers()) do
-			local score = replyTurnScore(ask, dk)
-			if score < bestScore or (score == bestScore and dk < bestKey) then
-				bestScore = score
-				bestKey = dk
-			end
-		end
+		local crew, isOld = crewDrivers()
+		for _, dk in ipairs(crew) do add(dk, isOld[dk]) end
 	end
-	if bestKey ~= myKey then
+	if not myTurn(ask, myKey, older, newer) then
 		return false, "another driver's turn"
 	end
 	return true

@@ -1239,6 +1239,7 @@ local function buildFinding(body)
 		elseif bs.asking then
 			parts[#parts + 1] = W.Lf("Asking %s...", W.ShowName(bs.asking.name, "driver", "as"))
 		end
+		while #parts > 3 do table.remove(parts, 1) end -- (a booking may ask six: the last three fit the lines here)
 		return table.concat(parts, " · ")
 	end
 
