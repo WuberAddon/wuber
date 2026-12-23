@@ -182,7 +182,7 @@ return {
 				local before = s.target or s.offset or 0
 				s:ScrollTo(s.max, true)
 				g.wait(1)
-				if (v.cut:GetTop() or 0) > (s:GetTop() or 0) then s:ScrollTo(before, true) end
+				if (v.cut.title:GetTop() or 0) > (s:GetTop() or 0) then s:ScrollTo(before, true) end
 			end
 			g.wait(1)
 		end, shows = { "Earnings", { "Fair split, this shift", anywhere = true } } },

@@ -351,6 +351,10 @@ function L.PhotoReset(W)
 	-- (3.0.0) the login tip is a card of its own that stays till it is answered: it goes with its shot
 	local Tips = mod(W, "UI.Tips")
 	if Tips and fn(Tips, "Up") and Tips.Up() and fn(Tips, "Hide") then pcall(Tips.Hide) end
+	-- (3.0.0) and the card for a character's first days, which comes by itself and comes back when it had to step aside for a summon
+	local Coach, c = mod(W, "UI.Coach"), fn(W, "Char") and call(W.Char)
+	if tour and type(c) == "table" then stub(c, "frontDoor", true) end
+	if Coach and type(st.frontDoor) == "table" and fn(Coach, "stopFrontDoorForNow") then pcall(Coach.stopFrontDoorForNow) end
 	local Wr = mod(W, "UI.Rider.Wrapped")
 	if Wr and fn(Wr, "Shown") and Wr.Shown() and fn(Wr, "Close") then pcall(Wr.Close) end
 	local Dec = mod(W, "UI.Driver.Decide")

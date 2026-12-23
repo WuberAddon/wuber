@@ -308,12 +308,6 @@ screen({ id = "worldmap_sea", side = "rider", only = "unfolded",
 		return WM and type(WM.Show) == "function" and mod(W, "UI.Rider.SeaRoute")
 	end),
 	run = function(w)
-		-- (the small console of an earlier picture steps aside: it is no part of this one)
-		local D, B = w.Driver, type(w.Drive) == "table" and w.Drive.Button
-		if type(B) == "table" and type(D) == "table" and type(D.SyncMini) == "function" then
-			shotStub(B, "Solo", function() return true end)
-			D.SyncMini()
-		end
 		return homeWith(w)
 	end,
 	post = function(w)
