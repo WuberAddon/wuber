@@ -6,7 +6,7 @@
 --   version   a newer version is believed up to one above ours in its first number, once a third of the players who say a
 --             newer one say it; they may lower a saved one; the founder's word goes before theirs; a saved one that cannot be
 --             is cleared at login
---   realm     a guessed realm type leaves nobody out
+--   realm     a guessed realm type leaves nobody out: no beacon, saved driver, contact or passed-on name
 --   summoner  a founder or a VIG is named as the one who summons by themselves alone; only a player's name is shown
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
@@ -438,6 +438,78 @@ test("own word 296 realm: a guessed realm type leaves no driver out; a known one
 	eq(#W.DriversSorted(), 0, "known: not in the list")
 	say(w, r, "Pvp Driver", { f = { [29] = "B" } })
 	eq(row(r, "Pvp Driver"), nil, "and no longer kept")
+	T.clean(w)
+end)
+
+-- A character on a server nobody knows the type of: the game names no realm, the Helper holds one list (EU-PvE) and a
+-- servers table without this server, so W.Ruleset() is a guess from the list.
+local function unknownServer(seed, saved)
+	local w = T.newWorld({ seed = seed, realm = "" })
+	local r = w:addClient(ME, { spot = "Orgrimmar", class = "MAGE", money = 100000, realm = "", saved = saved, allowMissing = true })
+	local guid = r.env.UnitGUID
+	r.env.UnitGUID = function(unit) if unit == "player" then return "Player-" .. 7150 .. "-0A1B2C3D" end return guid(unit) end
+	local at = r.env.time() - 60
+	r.env.WuberHelperData = { v = 1, made = at, checked = at, helper = "1.1.4", servers = { [6945] = "EU-PvE", [7138] = "EU-PvP" },
+		["EU-PvE"] = { H = { "Moxie Gearspark|d|0|0" }, A = { "Moxie Gearspark|d|0|0" } } }
+	r.W.Mod("Net.Discovery").loadHelperList()
+	T.settle(w)
+	eq(r.W.Ruleset(), "EU-PvE", "the guess")
+	eq(r.W.RulesetSource(), "helperlist", "from the one list")
+	eq(r.W.RulesetKnown(), nil, "not known")
+	return w, r
+end
+local PVP = { [15] = "", [21] = "35", [22] = "40", [23] = "Quick and friendly", [29] = "B", [32] = "B7138" }
+
+test("own word 296 realm: with a type guessed from the Helper's one list, a driver of another type is listed by their own beacon", function()
+	local w, r = unknownServer(41)
+	local W = r.W
+	-- (heard of first in another driver's table)
+	r.W.drivers[W.Key("Pvp Driver")] = { key = W.Key("Pvp Driver"), name = "Pvp Driver", state = "open", price = 5000, dest = SPOT, told = true, heard = W.Now() }
+	for _, chat in ipairs({ "WHISPER", "CHANNEL" }) do
+		local n = chat == "WHISPER" and "Pvp Driver" or "Pvp Second"
+		say(w, r, n, { chat = chat, price = 6000, f = PVP })
+		local d = row(r, n)
+		ok(d, n .. " is listed")
+		eq(d.told, nil, "heard first-hand")
+		eq(d.price, 6000, "the price")
+		eq(d.rank, 40, "confirmed summons")
+		eq(d.note, "Quick and friendly", "the note")
+		eq(d.avgSummon, 35, "the usual time")
+		eq(d.ruleset, "EU-PvP", "the driver's own word on the type")
+	end
+	eq(#W.DriversSorted(), 2, "both in the list")
+	for _, o in ipairs({ "price", "ready", "best" }) do eq(#W.DriverList.Sorted(o), 2, "in the order " .. o) end
+	T.clean(w)
+end)
+
+test("own word 296 realm: a guessed type leaves no saved driver, contact or passed-on name out; a known one does", function()
+	local w, r = unknownServer(42)
+	local W = r.W
+	local function known(name)
+		for _, e in ipairs(W.KnownDrivers()) do if e.key == W.Key(name) and not e.unconfirmed then return true end end
+		return false
+	end
+	say(w, r, "Pvp Driver", { f = PVP })
+	local s = W.db.seenDrivers[W.Key("Pvp Driver")]
+	eq(s and s.ruleset, "EU-PvP", "saved with the driver's own type")
+	ok(W.SeenHere(s) and known("Pvp Driver"), "asked again after a relog")
+	local contact = W.db.peers[W.Key("Pvp Driver")]
+	ok(contact and W.SeenHere(contact), "a contact")
+	-- the guess goes (another list is loaded): what was saved here still counts here
+	r.env.WuberHelperData = nil
+	ok(W.SeenHere(s) and W.SeenHere(contact), "with no type at all")
+	eq(W.SeenHere({ ruleset = "EU-PvP", heardOn = 7138 }), false, "one saved on another server does not")
+	r.env.WuberHelperData = { v = 1, ["EU-PvE"] = { H = {}, A = {} } }
+	-- the names in a K
+	ok(table.concat(W.Mod("Net.Rings").names("somebody else"), ","):find("Pvp Driver", 1, true), "passed on to others")
+	W.db.seenDrivers[W.Key("Saved Driver")] = { name = "Saved Driver", at = r.env.time() - 60, ruleset = "EU-PvP" }
+	W.Mod("Net.Discovery").heardGossip("some peer", { "Saved Driver" })
+	ok(W.Mod("Net.Base").fb.unconfirmed[W.Key("Saved Driver")], "a name passed on to me is asked")
+	-- known (the player picks it): only then the other type is left out
+	ok(W.SetRuleset("EU-PvE"), "picked")
+	say(w, r, "Pvp Driver", { f = PVP })
+	eq(row(r, "Pvp Driver"), nil, "not listed")
+	eq(W.SeenHere(s), false, "nor asked")
 	T.clean(w)
 end)
 

@@ -242,7 +242,7 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 		fb.rejected[key] = now()
 		W.hiddenDrivers[key] = nil
 		local saved = W.db and W.db.seenDrivers and W.db.seenDrivers[key]
-		if saved then saved.ruleset = theirs end -- (heard before: W.SeenHere now leaves it out)
+		if saved then saved.ruleset, saved.heardOn = theirs, nil end -- (heard before: W.SeenHere now leaves it out)
 		unlist(key)
 		return
 	end
