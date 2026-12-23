@@ -126,9 +126,9 @@ local function driver(w, v, saved, reload, class) -- (class: a Warlock by itself
 	end
 	local W = c.W
 	if W.modules["Core.Proof"] then V.use(W) end
-	-- (they know their realm type and their server: fields 29 and 32)
-	local guid = c.env.UnitGUID
-	c.env.UnitGUID = function(unit) if unit == "player" then return "Player-" .. 7411 .. "-0A1B2C3D" end return guid(unit) end
+	-- (they know their realm type and their server, a made-up one: fields 29 and 32)
+	local guid, server = c.env.UnitGUID, 7411
+	c.env.UnitGUID = function(unit) if unit == "player" then return "Player-" .. server .. "-0A1B2C3D" end return guid(unit) end
 	if W.SetRuleset then W.SetRuleset("EU-PvE") end
 	-- a test build says so in its .toc; a .toc that can't be read throws
 	local C = c.env.C_AddOns
