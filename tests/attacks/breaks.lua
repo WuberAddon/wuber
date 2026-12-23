@@ -288,7 +288,7 @@ return {
 	{ name = "the engine takes an ask for a served place", proves = { "ask-served" },
 		edits = { swap("Net/Bounty.lua", '	if served(place) then return false, "served" end\n', "") } },
 	{ name = "a driver who opens is asked without a click", proves = { "ask-books-nothing" },
-		edits = { before("UI/Moments.lua", "	local text = Mod.OnlineNote(kind, d, count", "	W.RequestRide(d.key)") } },
+		edits = { before("UI/Moments.lua", "	local bounty\n	if kind ~= \"fav\" then", "	W.RequestRide(d.key)") } },
 	{ name = "a zone means its town", fix = true, proves = { "ask-zone" },
 		edits = { swap("Net/Bounty.lua", '	local d = W.CleanDest(text)\n	if d == "" then return nil end', '	local d = W.CleanDest(text)\n	if d == "Winterspring" then d = "Everlook" end\n	if d == "" then return nil end') } },
 	{ name = "a click on a row asks at once", proves = { "row-opens", "row-ride" },
