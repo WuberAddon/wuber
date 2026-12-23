@@ -500,8 +500,7 @@ end)
 -- Returns X's key when the line is about such a window. (What the chat shows is Net.Base's W.OwnNotFound: one line for each
 -- whisper, the claim made where the sync whispers.)
 local function notFound(text)
-	local name = type(W.NotFoundName) == "function" and W.NotFoundName(text) or nil
-	local k = name and W.Key(name)
+	local k = type(W.NotFoundKey) == "function" and W.NotFoundKey(text) or nil
 	if k and sentAt[k] and now() - sentAt[k] <= 5 then return k end
 	return nil
 end

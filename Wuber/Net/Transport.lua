@@ -879,7 +879,7 @@ end
 
 -- The game's "No player named" line after a test whisper: offline answers are proven.
 local function onSystem(text)
-	local key = W.Key(W.NotFoundName(text))
+	local key = W.NotFoundKey(text)
 	local t = key and ask.tests[key]
 	if t and now() - t.at <= NETK.NOT_FOUND_WINDOW then
 		ask.tests[key] = nil

@@ -1269,7 +1269,7 @@ W.On("CHAT_MSG_ADDON", onAddon)
 -- The game says nobody of that name is playing: a crew offer still waiting for that name is dropped.
 W.On("CHAT_MSG_SYSTEM", function(text)
 	local who = type(W.NotFoundName) == "function" and W.NotFoundName(text)
-	local k = who and W.Key(who)
+	local k = who and W.NotFoundKey(text)
 	local o = k and DR.offers[k]
 	if not o or o.state ~= "waiting" then return end
 	DR.offers[k] = nil

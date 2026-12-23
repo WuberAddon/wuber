@@ -1093,15 +1093,18 @@ local SYSTEM = {
 }
 local systemPatterns
 
+local function bouncedRow(key) return (W.fallback and W.fallback.bounced and W.fallback.bounced[key]) ~= nil end
+
 W.On("CHAT_MSG_SYSTEM", function(text)
 	if not DR.on then return end
 	text = str(text)
 	if not text then return end
 	local nf = type(W.NotFoundName) == "function" and W.NotFoundName(text)
 	if nf then
-		local c = DR.Find(nf)
+		local c = not W.OddSpelling(nf) and DR.Find(nf)
 		if c and (c.state == "queued" or c.state == "invited") then
 			c.offlineAt = c.offlineAt or GetTime()
+			c.bounced = bouncedRow(c.key) -- (a whisper of ours: Net.Rides, before this one, wrote it down)
 		end
 		return
 	end
@@ -2302,6 +2305,11 @@ function DR.QueueTick(now)
 	for key, c in pairs(DR.customers) do
 		local unit = DR.units[key]
 		local state, age = c.state, now - (c.at or now)
+		-- a rider in the queue whose name bounced and who has said something since is on after all
+		if c.bounced and not bouncedRow(key) then
+			c.bounced = nil
+			if state == "queued" or state == "invited" then c.offlineAt = nil end
+		end
 		if state == "lead" then
 			if c.cameWith then
 				if not unit then DR.Remove(c, "left") end

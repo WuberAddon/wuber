@@ -5,7 +5,7 @@
 -- API: W.drivers, W.incoming, W.ride, W.net, W.STAGES, W.DECLINE_REASONS, W.BADGES,
 --   W.BADGE_BY_ID, W.ValidBadge, W.RIDE_RANK, W.RIDE_ENDED, W.RIDE_LIMITS, W.CleanName, W.SaidName,
 --   W.MacroName, W.Encode, W.Decode, W.NewRideId, W.Faction, W.ChannelIndex, W.OnNetwork,
---   W.HideChannel, W.ChannelFilter, W.NotFoundName, W.ExpectNotFound, W.OwnNotFound, W.fallback, W.SystemFilter,
+--   W.HideChannel, W.ChannelFilter, W.NotFoundName, W.NotFoundKey, W.OddSpelling, W.ExpectNotFound, W.OwnNotFound, W.fallback, W.SystemFilter,
 --   W.CheckChannel, W.NetKind, W.VerAtLeast, W.SeenHere, W.DriverUsuallyOn, W.HourLog (Hours, Yesterday, HeardDriver, HeardAsk, HomeEmpty),
 --   NETK.{DRIVER_TTL,OFFER_WAIT,RIDE_TIMEOUT,QUEUE_SILENCE,RESEND_AFTER,BEACON_EVERY,BEACON_JITTER,BEACON_GAP,Q_QUIET,PING_GAP,ACCEPT_WINDOW,BURST,RATE,MAX_QUEUE,MAX_BYTES,MAX_INCOMING,INCOMING_MAX_AGE,RESTORE_MAX_AGE,MAX_PRICE,NOT_FOUND_WINDOW,SEEN_MAX,SEEN_KEEP,SEEN_STALE,HOUR_LOG_DAYS,HOUR_LOG_MAX,HOUR_LOG_QUIET,BOOK_MAX,BOOK_STEP}
 -- Internals: CHANNEL_KINDS, ENDED, KINDS, NETK, NET_HANDLERS, RANK, REASONS, STAGES, STAGE_ALIAS, STATES,
@@ -602,6 +602,24 @@ function W.NotFoundName(text)
 	end
 	local ok, who = pcall(string.match, text, notFoundPattern)
 	return ok and who or nil
+end
+
+-- A spelling no character has ("Ana Smith-", "Ana- Smith", "Ana--Smith"): W.Key folds the hyphen too many away, so it would
+-- stand for Ana Smith. No name to pass on or to whisper (Net.Discovery goodName), and no word about her (W.NotFoundKey).
+function W.OddSpelling(name)
+	name = W.Str(name)
+	if not name or not name:find("-", 1, true) then return false end
+	if name:find("--", 1, true) then return true end
+	local straight = (W.SplitName(name) or name):lower():gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
+	return straight ~= W.Key(name)
+end
+
+-- Whose name bounced: the key of the player the "No player named" line is about, nil for any other line and for an odd
+-- spelling of a name. Everything that takes a player as gone asks this; what only hides the line asks W.NotFoundName.
+function W.NotFoundKey(text)
+	local who = W.NotFoundName(text)
+	if not who or W.OddSpelling(who) then return nil end
+	return W.Key(who)
 end
 
 -- Whose is the game's "No player named X" line? Each whisper of ours the game may bounce (Drive.Book's window sync, Drive.Team's

@@ -266,7 +266,7 @@ end)
 -- A driver who logged off without saying so: the game answers our whisper with "No player
 -- named ...". Drop the driver at once, and end a ride still waiting on them (no resend, no C).
 W.On("CHAT_MSG_SYSTEM", function(text)
-	local key = W.Key(W.NotFoundName(text))
+	local key = W.NotFoundKey(text)
 	if not key then return end
 	if W.RINGS_ON then W.Mod("Net.Rings").bounced(key, whisperedRecently(key)) end -- rings
 	if whisperedRecently(key) then
