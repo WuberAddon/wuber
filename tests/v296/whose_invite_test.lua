@@ -172,6 +172,22 @@ test("296 whose invite: a box nobody answers runs out, and Ana's invite comes th
 	T.clean(w)
 end)
 
+test("296 whose invite: a driver whose invite could not come because of somebody else's box does not go behind the others", function()
+	for _, box in ipairs({ false, true }) do
+		local w, ana, r, bob = scene({ full = true })
+		ok(r.W.RequestRide(key(ANA)), "setup: requested")
+		for s = 1, 240 do
+			w:advance(1)
+			if box and s % 65 == 5 then w:invite(bob, FAY) end
+		end
+		eq(r.W.ride.state, "accepted", "setup: still waiting")
+		ok(r.W.CancelRide(), "Fay gives up after 4 minutes")
+		w:advance(5)
+		eq(r.W.LetDown(key(ANA)), not box, box and "with Bob's box open: not Ana's doing" or "control: with no box in the way it counts")
+		T.clean(w)
+	end
+end)
+
 test("296 whose invite: a rider with an older Wuber says nothing when the box is gone; Ana's own next tries get in", function()
 	local w, ana, r, bob = scene()
 	ok(r.W.RequestRide(key(ANA)), "setup: requested")

@@ -189,6 +189,7 @@ local function weighRide(r, state, reason)
 	if state == "timeout" then return noteLetDown(r) end
 	if state == "declined" then return reason ~= "group" and noteLetDown(r, true) or nil end
 	if not (state == "failed" or state == "cancelled") or not r.acceptedAt or (RANK[r.state] or 0) >= RANK.ingroup or reallyInvited(r) then return end
+	if r.otherInvite then return end -- (somebody else's open invite kept theirs out: Mod.noteOther)
 	local d = W.HeardDriver(r.driverKey)
 	local busy = type(d) == "table" and d.state ~= "open"
 	local inLine = (r.position or 1) > 1
