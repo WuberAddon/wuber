@@ -42,6 +42,7 @@ local function rider(seed, opts)
 	opts.rewrite, opts.packed, opts.turn = R.onLists, true, true
 	local r = R.rider(w, ME, opts)
 	r.W.Mod("Net.Rings").K.MIN_VER = r.W.VERSION
+	r.W.DriverList.CLOSE_FARE = 0 -- (2.9.8: here every copper counts; who shares close fares: tests/v2961/close_fares_test.lua)
 	T.settle(w)
 	return w, r
 end

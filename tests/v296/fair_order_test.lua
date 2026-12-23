@@ -63,18 +63,18 @@ test("fair order: three who never answer: the others open at that price are aske
 	local w, r = rider(1)
 	local function all()
 		for _, n in ipairs(QUIET) do say(w, r, n, { price = 5000 }) end
-		say(w, r, "Open Dd", { price = 6000 })
+		say(w, r, "Open Dd", { price = 7600 }) -- (2.9.8: a copper more than half as much again: not one of those who share)
 		say(w, r, "Dear Ee", { price = 9000 })
 	end
 	all()
-	ok(r.W.Booking.Start(SPOT, 7000), "setup: started")
+	ok(r.W.Booking.Start(SPOT, 8000), "setup: started")
 	for _ = 1, 7 do w:advance(9) all() end
 	eq(#asked(w):gsub("[^,]", "") + 1, 4, "asked: " .. asked(w))
 	eq(select(2, rideTo(w)), "Open Dd", "the fourth is the one still open under the limit")
-	answer(w, r, "A", "6000", "Open Dd", "Open Dd")
+	answer(w, r, "A", "7600", "Open Dd", "Open Dd")
 	w:advance(1)
 	eq(r.W.ride and r.W.ride.state, "accepted", "and the ride goes on with them")
-	eq(r.W.ride.price, 6000, "at their price")
+	eq(r.W.ride.price, 7600, "at their price")
 	T.clean(w)
 end)
 
@@ -295,14 +295,22 @@ end)
 test("fair order: best goes by the price; what a driver says in their own favour does not count, who waits does", function()
 	local w, r = rider(16)
 	say(w, r, "Dear Aa", { price = 90000, team = 3, avg = 10, count = 9000 })
-	for i = 1, 4 do say(w, r, "Fair " .. string.char(64 + i) .. "x", { price = 4000 + i * 1000, team = 2, avg = 40 + 40 * i }) end
+	for i, price in ipairs({ 5000, 8000, 13000, 24000 }) do say(w, r, "Fair " .. string.char(64 + i) .. "x", { price = price, team = 2, avg = 40 + 40 * i }) end
 	local names = {}
 	for i, d in ipairs(r.W.DriverList.OpenFor(SPOT)) do names[i] = d.name end
 	eq(table.concat(names, ","), "Fair Ax,Fair Bx,Fair Cx,Fair Dx,Dear Aa", "the cheapest first")
-	say(w, r, "Dear Aa", { price = 5100, team = 3, avg = 10, count = 9000 })
-	eq(plan(r), "Fair Ax,Dear Aa,Fair Bx", "a silver dearer with every claim there is: still after the cheaper one")
-	say(w, r, "Fair Ax", { price = 5000, f = { [28] = "2" } })
-	eq(plan(r), "Dear Aa,Fair Bx,Fair Ax", "two riders ahead count like 30 % on the price")
+	-- (2.9.8) a silver dearer counts as the same fare: the rider's own steady number decides, never a claim
+	say(w, r, "Next Aa", { price = 5100 })
+	local before = plan(r)
+	ok(before == "Fair Ax,Next Aa,Fair Bx" or before == "Next Aa,Fair Ax,Fair Bx", "the two share, the dearer one after them: " .. before)
+	say(w, r, "Next Aa", { price = 5100, team = 3, avg = 10, count = 9000 })
+	eq(plan(r), before, "every claim there is: the same order")
+	T.clean(w)
+	w, r = rider(16)
+	say(w, r, "Fair Ax", { price = 60000, f = { [28] = "2" } })
+	say(w, r, "Fair Bx", { price = 75000 })
+	say(w, r, "Fair Cx", { price = 79000 })
+	eq(plan(r), "Fair Bx,Fair Ax,Fair Cx", "two riders ahead count like 30 % on the price")
 	T.clean(w)
 end)
 
@@ -373,12 +381,14 @@ test("fair order: 'from' and 'up to' name what the button would really ask", fun
 	for _, o in pairs(d) do if open(o, best) then best = o end end
 	eq(best.name, "Open Ax", "the fare to name is not that of the driver who did not answer")
 	local shown = W.Booking.Plan(SPOT, 100000).drivers
-	eq(shown[1].price, 7000, "the button asks this one first")
-	eq(shown[3].price, 9000, "and up to this price")
+	-- (2.9.8) the three fares are close: who is first is the rider's own steady number, and the tile says that driver's fare
+	local first, most = shown[1].price, math.max(shown[1].price, shown[2].price, shown[3].price)
+	ok(first >= 7000 and first <= 9000, "the button asks one of the three first: " .. first)
+	eq(most, 9000, "and up to this price")
 	local where = W.Mod("UI.Rider.Home").pickWhereTiles
 	ok(type(where) == "function", "setup: the tiles")
 	for _, pk in ipairs((where(W.UI.Drivers()))) do
-		if W.SamePlace(pk.place, SPOT) then eq(pk.minPrice, 7000, "the tile says from 70 silver") end
+		if W.SamePlace(pk.place, SPOT) then eq(pk.minPrice, first, "the tile says the fare of the one asked first") end
 	end
 	T.clean(w)
 end)

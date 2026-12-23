@@ -693,7 +693,8 @@ function W.PickBefore(a, b)
 end
 
 -- Whether a's fare is the one to name, not b's (both open): W.PickBefore, then the lower price as the order has it
--- (W.OrderPrice: the one named is asked first too; its words show the present price). No b: yes.
+-- (W.OrderPrice; its words show the present price). It names the lowest fare of a place: a booking may ask a driver close to it
+-- first (W.DriverList.Sorted "offer"), and its button says that driver's own fare. No b: yes.
 function W.LowerFare(a, b)
 	if not b then return true end
 	local first = W.PickBefore(a, b)
