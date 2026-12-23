@@ -3,22 +3,13 @@
 local TOUR = {}
 
 TOUR[#TOUR + 1] = { at = 20, install = function(L, W, X, added)
-	local mod, homeWith, shotStub = X.mod, X.homeWith, X.shotStub(L)
+	local mod = X.mod
 	-- the World view with both continents and a sea route
 	local Sea, WM = mod(W, "UI.Rider.SeaRoute"), mod(W, "UI.Rider.WorldMap")
 	if WM and type(WM.Show) == "function" and Sea then
 		L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "worldmap_sea", side = "rider", only = "unfolded",
 			title = "World view: both continents, price-tag pins, a sea route with the zeppelin arrow",
-			run = function(w)
-				-- (the big button and the small console of the driver shots before it step aside: they are no part of this one)
-				local Cast, DR, D = mod(w, "Drive.Cast"), w.Drive, w.Driver
-				local kept = Cast and type(Cast.btnDB) == "function" and Cast.btnDB()
-				if type(kept) == "table" then shotStub(kept, "shown", false) end
-				local ok = homeWith(w) -- (first: in the Drive tab's own place the button always shows)
-				if type(DR) == "table" and type(DR.Button) == "table" then DR.Button.Refresh() end
-				if type(D) == "table" and type(D.SyncMini) == "function" then D.SyncMini() end
-				return ok
-			end,
+			run = function(w) return X.homeAlone(L, w) end,
 			post = function(w)
 				-- a Horde crossing (Orgrimmar to Undercity: flight, then the zeppelin) so the cut-edge arrow is drawn
 				if not WM.Show("world", { route = { from = "Orgrimmar", to = "Undercity" } }) then return "the World view isn't built" end
