@@ -1029,33 +1029,6 @@ local PLACE_FIELDS = { "place", "title", "mark", "asks", "riders", "word", "tone
 local shape = W.Mod("Theme.Flow")
 local function tone(name) return T.RGB(TONE[name] or name or "quiet") end
 
--- What the rows are clicked through: after a row went, came or moved, none of them takes a click for half a second, so the second
--- half of a double click never does the same to another place. (The part "crew" brings the same as a shared part, UI.Still: then this one goes.)
-local function stillFor(mod)
-	local s, seen, n, at = { Acts = {} }, {}, 0, nil
-	setmetatable(s.Acts, { __index = function(_, name)
-		local act = mod.Acts[name]
-		return act and function(arg)
-			if at and GetTime() - at < 0.5 then return false, "soon" end
-			return act(arg)
-		end
-	end })
-	function s.Moved() at = GetTime() end
-	function s.Drawn(_, items)
-		local k = 0
-		for _, it in ipairs(items or {}) do
-			for _, v in ipairs({ it.id, it.offer and it.offer.label or "" }) do
-				k = k + 1
-				if seen[k] ~= v then seen[k], at = v, GetTime() end
-			end
-		end
-		if k ~= n then at = GetTime() end
-		for i = k + 1, n do seen[i] = nil end
-		n = k
-	end
-	return s
-end
-
 local function placeTip(f)
 	f:EnableMouse(true)
 	T.Tip(f, function(self) return self.wuberShown and self.wuberShown.title end, function(self)
@@ -1304,7 +1277,7 @@ local function buildPage(parent)
 	st.screens.places = v
 	local c = v.column
 	c.cue = true
-	v.still, v.rows, v.others, v.chips = stillFor(Mod), {}, {}, {}
+	v.still, v.rows, v.others, v.chips = UI.Still(Mod), {}, {}, {}
 	for i = 1, 3 do
 		v.chips[i] = T.Pill(c.body, "", "dark", 64, 32)
 		v.chips[i]:Stands()
@@ -1352,7 +1325,7 @@ local function buildSheet(parent)
 	local sh = T.Sheet(parent, nil, W.L["What riders want"])
 	local c = sh.column
 	c.cue = true
-	local s = { frame = sh, rows = {}, still = stillFor(Mod) }
+	local s = { frame = sh, rows = {}, still = UI.Still(Mod) }
 	st.screens.demand = s
 	-- what a bounty is and is not: in the foot, in sight however many rows there are
 	s.note = c:Foot(T.Text(c.body, "caption", "quiet", "LEFT", "regular"), { gap = 14 })
@@ -1524,7 +1497,7 @@ local CARD_FIELDS = { "title", "all" }
 local function buildCard(parent, w)
 	local card = CreateFrame("Frame", nil, parent)
 	card:SetSize(w or INNER, 40)
-	local c, still = T.Column(card, { pad = 0, gap = "gap.usual" }), stillFor(Mod)
+	local c, still = T.Column(card, { pad = 0, gap = "gap.usual" }), UI.Still(Mod)
 	card.head = T.Text(c.body, "body", "white", "LEFT", "bold")
 	card.seeAll = T.Pill(c.body, "", "ghost", 64, 24)
 	card.seeAll:Stands()
