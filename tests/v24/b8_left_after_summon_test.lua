@@ -61,10 +61,10 @@ local function finishRitual(w, d, name)
 end
 
 -- the row on the driver's window that says this rider owes money, found as the driver finds it: her name with Dismiss beside it, and
--- the words that she left unpaid (another line about her can have a Dismiss too)
+-- the words that she owes (another line about her can have a Dismiss too)
 local function owingRow(d, name)
 	local dismiss, row = P.beside(d, name:match("^%S+"), "Dismiss")
-	if row and P.words(d, row):find("left after the summon, unpaid", 1, true) then return row, dismiss end
+	if row and P.words(d, row):find(" owes ", 1, true) then return row, dismiss end
 end
 
 local function hasMailOffer(d, name)
@@ -92,8 +92,8 @@ test("b8-e: rider leaves at waiting within 30s unaccepted -> owing card with Blo
 	local row = owingRow(d, "Dan Moss")
 	ok(row, "owing row for Dan Moss is shown")
 	local txt = P.words(d, row)
-	ok(txt:find("left after the summon, unpaid", 1, true), "shows 'left after the summon, unpaid': " .. txt)
-	ok(txt:find(d.W.Money(c.price), 1, true), "shows fare due: " .. txt)
+	ok(T.list(d:visibleTexts()):find("Left after the summon", 1, true), "under the words 'Left after the summon'") -- (3.0.0: said once, over the rows)
+	ok(txt:find(" owes " .. d.W.Money(c.price), 1, true), "shows fare due: " .. txt)
 	local block = P.beside(d, "Dan", "Block")
 	ok(block, "Block button visible")
 

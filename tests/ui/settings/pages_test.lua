@@ -17,7 +17,7 @@ end
 test("settings panel: Panel.lua keeps to its size limit", function()
 	local n = lineCount("Wuber/UI/Settings/Panel.lua")
 	ok(n ~= nil, "Panel.lua is found from the repository root")
-	ok(n and n < 1700, "Panel.lua has " .. tostring(n) .. " lines, its limit is 1,700")
+	ok(n and n <= 1500, "Panel.lua has " .. tostring(n) .. " lines, its limit is 1,500")
 end)
 
 test("settings panel: the pages frame and the section moves are on UI.Settings.Panel, UI.Settings.Pages keeps their names", function()

@@ -51,12 +51,23 @@ local function dialOf(fly, cost)
 	return w, r, s.dial
 end
 
+-- (3.0.0) a side's time and its price are two labels now: read together, "9 min · costing 23s"
+local function said(time, cost) return cost:IsShown() and time.wuberText .. " · " .. cost.wuberText or time.wuberText end
+
+-- (3.0.0) the whole price is written in the fare's colour (it was only its number, by a colour code)
+local function inFare(W, fs)
+	local r, g, b = W.Theme.RGB("fare")
+	local x, y, z = fs:GetTextColor()
+	return math.abs(r - x) + math.abs(g - y) + math.abs(b - z) < 0.01
+end
+
 test("r12 c: confirm dial - the author's 19 Nov state (fly about 5 min, summon ~2 min, 55s): verdict, line and knob agree", function()
 	-- 280 s flying less the 2 min wait = 160 s saved ("3 min"); at 10g an hour that is worth about 44s,
 	-- r50 AU24-18: a worked-out flight time says about
 	-- less than the 55s fare: flying is the better deal, by a little
 	local w, r, dial = dialOf(280, nil)
-	eq(dial.summonText.wuberText, "30 sec · costing " .. G("55" .. SI), "the summon side (19 Nov screenshot said ~2 min; a ready driver is now W.SUMMON_SECS)")
+	eq(said(dial.summonText, dial.sumCost), "30 sec · costing 55s", "the summon side (19 Nov screenshot said ~2 min; a ready driver is now W.SUMMON_SECS)")
+	ok(inFare(r.W, dial.sumCost), "its price is gold")
 	eq(dial.flyText.wuberText, "about 5 min", "the fly side as on the screenshot")
 	eq(dial.verdict.wuberText, "Summon wins by about 4 min", "the verdict (a ready driver now takes 30 s, not 2 min)")
 	ok(dial.p > 0.5, "the knob leans to Summon: " .. tostring(dial.p))

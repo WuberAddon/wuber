@@ -3,14 +3,14 @@
 local TOUR = {}
 
 TOUR[#TOUR + 1] = { at = 10, install = function(L, W, X, added)
-	local mod, homeWith = X.mod, X.homeWith
+	local mod = X.mod
 	-- the login tip card with the longest tip text
 	local Tips = mod(W, "UI.Tips")
 	if Tips and type(Tips.ShowNow) == "function" then
 		L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "tipcard", side = "rider", unfold = true,
 			title = "Login tip card: the longest tip, in the phone",
 			run = function(w)
-				homeWith(w)
+				X.homeAlone(L, w)
 				local TT = mod(w, "UI.TipTexts")
 				local id
 				if type(Tips.Longest) == "function" then local t = Tips.Longest() id = t and t.id end

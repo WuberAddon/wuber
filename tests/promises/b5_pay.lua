@@ -463,15 +463,15 @@ return function(Hunt)
 			target.danger = 2
 			target.dangerSecs = 30
 			target.dangerAt = nil
-			ctx:mod("UI.Rider.Cards").fillCard(c, d, 0, false)
+			ctx:mod("UI.Rider.Cards").PaintRow(c, ctx:mod("UI.Rider.Cards").RowInto({ id = "x" }, d))
 			local shownHot = c.shield and ctx:visible(c.shield)
 			target.danger = 0
 			target.dangerSecs = nil
 			target.dangerAt = nil
-			ctx:mod("UI.Rider.Cards").fillCard(c, d, 0, false)
+			ctx:mod("UI.Rider.Cards").PaintRow(c, ctx:mod("UI.Rider.Cards").RowInto({ id = "x" }, d))
 			local shownSafe = c.shield and ctx:visible(c.shield)
 			target.danger, target.dangerSecs, target.dangerAt = oldD, oldS, oldA
-			ctx:mod("UI.Rider.Cards").fillCard(c, d, 0, false)
+			ctx:mod("UI.Rider.Cards").PaintRow(c, ctx:mod("UI.Rider.Cards").RowInto({ id = "x" }, d))
 			if not shownHot then
 				ctx:fail("A driver card with PvP danger level 2 did not show its shield icon.", c.key)
 			end

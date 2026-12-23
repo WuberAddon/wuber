@@ -115,8 +115,9 @@ test("look260.flat cards: the Ride Home driver list, the heard block and Your us
 	local w, c, s = home()
 	local Th = c.W.Theme
 	eq(s.sheet.bg.colour, "panel", "the sheet behind the list is the panel colour")
-	ok(H.visible(s.rows), "the drivers' card shows")
-	flat(Th, s.rows, "panel", nil, "the drivers' card")
+	-- (3.0.0) the drivers' rows lie on the sheet itself: no card at all until the mouse is over one
+	local row = c.W.UI.state.cards.mia
+	ok(H.visible(row) and not (row.card and row.card:IsShown()), "a driver's row has no card at rest")
 	local u = s.usual
 	ok(H.visible(u), "the usual card shows")
 	eq(u.bg.colour, "panel", "Your usual: the fill is the sheet's colour")
@@ -138,12 +139,9 @@ test("look260.flat cards: a driver row's hover fill still changes; Your usual go
 	ok(row ~= nil and H.visible(row), "Mia's row shows")
 	if not c:onScreen(row) then c:scrollIntoView(row) end
 	eq(c:hoverOn(row), row, "the mouse is over Mia's row (the topmost frame there)")
-	eq(row.fill.colour, "hover", "hovered: the row's fill takes the hover colour")
-	local hr, hg, hb = Th.RGB("hover")
-	local pr, pg, pb = Th.RGB("panel")
-	ok(not (near(hr, pr) and near(hg, pg) and near(hb, pb)), "the hover colour differs from the flat card")
+	ok(row.card and H.visible(row.card) and row.cardKind == "plain", "hovered: the row lights up")
 	c:moveMouse(1, 1)
-	ok(row.fill.colour ~= "hover", "left: the hover fill is gone")
+	ok(not row.card:IsShown(), "left: the light is gone")
 	local u = s.usual
 	if not c:onScreen(u) then c:scrollIntoView(u) end
 	eq(c:hoverOn(u), u, "the mouse is over Your usual")
@@ -159,9 +157,9 @@ test("look260.flat cards: the Drive console's queue card and Your business are f
 	local v = W.Driver.ui.console
 	local card = v.qcards[1]
 	ok(card and card:IsVisible(), "the queue card shows")
-	flat(Th, card, "panel", 0, "the queue card")
+	eq(card.surface.kind, "plain", "the queue card is one of the look's plain cards") -- (3.0: drawn anew)
 	ok(H.visible(v.business), "Your business shows")
-	flat(Th, v.business, "panel", 0, "Your business")
+	eq(v.business.surface.kind, "plain", "Your business is one of the look's plain cards") -- (3.0: drawn anew)
 	T.clean(w)
 end)
 
@@ -180,25 +178,28 @@ test("look260.flat cards: the console's waiting-room and empty-queue cards are f
 	ok(not (v.empty and v.empty:IsVisible()), "the old empty-queue card is hidden while open")
 	W.Drive.IsOpen = function() return false end
 	W.Driver.RefreshNow()
-	ok(v.empty and v.empty:IsVisible(), "the empty-queue card shows when closed")
-	flat(Th, v.empty, "panel", 0, "the empty-queue card")
+	ok(v.empty and v.empty:IsVisible(), "the empty queue shows when closed")
+	eq(v.empty.surface, nil, "the empty queue is a portal on the window, with no card of its own") -- (3.0: drawn anew)
 	T.clean(w)
 end)
 
 test("look260.flat cards: under Daylight the fill and the edge follow that theme's tokens", function()
 	local w, c, s = home()
 	local Th = c.W.Theme
+	c.W.UI.Drivers = function() return {} end -- (3.0.0: the drivers' rows have no card; the heard block still has one)
+	c.W.UI.Refresh(true)
+	w:advance(1)
 	local cr, cg, cb = Th.RGB("line")
 	Th.SetTheme("daylight")
 	w:advance(1)
 	local dr, dg, db = Th.RGB("line")
 	ok(not (near(cr, dr) and near(cg, dg) and near(cb, db)), "Daylight's line differs from Classic's")
-	flat(Th, s.rows, "panel", nil, "daylight: the drivers' card")
+	flat(Th, s.heardRows, "panel", nil, "daylight: the heard block")
 	ok(tinted(Th, s.usual.bg, "panel"), "daylight: Your usual is the sheet's colour")
 	T.clean(w)
 	local w2, a, W = console(threeRiders())
 	W.Theme.SetTheme("daylight")
 	w2:advance(1)
-	flat(W.Theme, W.Driver.ui.console.qcards[1], "panel", 0, "daylight: the queue card")
+	eq(W.Driver.ui.console.business.surface.kind, "plain", "daylight: Your business")
 	T.clean(w2)
 end)

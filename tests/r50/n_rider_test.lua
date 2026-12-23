@@ -5,6 +5,17 @@ local ok = T.ok
 local function key(name) return (name:lower():gsub("[%s%-]+", " ")) end
 local MIA = "Mia Runner"
 
+-- (3.0.0) the comparison's tooltip: its first line is the one the page leaves out when the verdict says the same
+local function compareTip(c)
+	for _, f in ipairs(c.frames) do
+		local t = f.wuberTip
+		local title = type(t) == "table" and (type(t.title) == "function" and t.title(f) or t.title)
+		if title and T.H.visible(f) and tostring(title):find("Fly or summon?", 1, true) then
+			return tostring(type(t.text) == "function" and t.text(f) or t.text)
+		end
+	end
+end
+
 local function confirmLine(measured)
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR, {})
@@ -20,6 +31,7 @@ local function confirmLine(measured)
 		if t:find("slower", 1, true) then verdict = t end
 		if t:find(" faster", 1, true) then line = t end
 	end
+	line = line or (compareTip(r) or ""):match("^[^\n]* faster[^\n]*")
 	T.clean(w)
 	return verdict, line
 end

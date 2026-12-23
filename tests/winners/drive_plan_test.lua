@@ -53,6 +53,7 @@ test('breakit Drive.Plan: a test-mode raid cast does not promise the group a cli
 	w:advance(0.5)
 	local b = d.env.WuberDriveButton
 	ok(b and T.H.visible(b), 'the driver big button is up')
+	DR.Button.Refresh() -- (its words first: a click does only what they say)
 	d:click(b)
 	w:advance(0.2)
 	ok(#d:findText('calls the clickers') == 0, 'the button does not promise to call the clickers for a pretend cast')
@@ -422,6 +423,7 @@ test('breakit Drive.Plan: one click leaves the other finished riders in the grou
 	DR.Create('Eve Waiting', 'queued', 'whisper')
 	local btn = d.env.WuberDriveButton
 	ok(btn and T.H.visible(btn), 'the big button is shown')
+	d.W.Drive.Button.Refresh() -- (its words first: a click does only what they say)
 	d:clickOn(btn)
 	local left = 0
 	for _, n in ipairs({ T.TESTCHAR, T.BOB, T.ANA }) do

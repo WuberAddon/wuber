@@ -5,7 +5,8 @@
 -- API: W.UI, UI.DEFAULT_SCALE, UI.PHONE, UI.LIST_PAD, UI.state, UI.Duration, UI.SummonWait, UI.Ordinal, UI.FillSaved,
 --   UI.Prominence, UI.Drivers, UI.Driver, UI.Ride, UI.HabitLine, UI.MayOpen, UI.PlaceCardTop, UI.LiftCardOverToasts, UI.CardCoveredByBig,
 --   UI.Gate, UI.Act, UI.Block, UI.BlockArg, UI.BlockPart, UI.BlockParts, UI.HomeView, UI.RiderPlaces, UI.Float,
---   UI.ItemAt, UI.CutAfter (a list of data filled again by id), UI.NeedsRestart (the files every page stands on are not loaded)
+--   UI.ItemAt, UI.CutAfter (a list of data filled again by id), UI.Still (no click on a row that has just moved),
+--   UI.NeedsRestart (the files every page stands on are not loaded)
 --   MayOpen(what): the one "may I open now?" answer for everything that opens by itself. what: "bird", "inflight",
 --   "tip", "coach", "milestone" or "news". Returns true, or false and the first common rule that says no: "combat",
 --   "cinematic" (a cinematic or movie plays), "login" (the first 2 s after login), "other" (with the name of the
@@ -258,6 +259,7 @@ local function driverView(d)
 		key = key, name = name, short = W.ShowName(name, "driver"), who = W.ShowName(name, "driver", "as"), dest = S(d.dest) or "Unknown",
 		price = math.max(0, N(d.price) or 0), service = W.ShowService(service, name), state = state,
 		team = team, seats = N(d.seats), heard = N(d.heard), mapID = N(d.mapID), x = x, y = y,
+		ahead = N(d.ahead), -- (3.0.0) riders before you with an open driver, 1 or 2 (D field 28)
 		badge = S(d.badge), queue = queue, creator = creator, vig = vig, raw = d, avgSummon = avg and math.floor(avg) or nil,
 		rank = rank and math.floor(rank) or nil,
 		onCall = W.Plain(d.onCall) == true or nil,
@@ -311,7 +313,8 @@ end
 
 -- Every driver heard, in the order the rider has for the driver list (UI.Rider.ListBar), or the one asked for. "best" (3.0.0) is
 -- W.DriverList's: the price last, and a very low fare behind everybody who is as ready, so it leads no page. Any other: open first,
--- then busy, then paused; cheapest first within each, and there a very low fare stands where it belongs.
+-- then busy, then paused; cheapest first within each, and there a very low fare stands where it belongs. "any": all of them in no
+-- order that means something, for a count or a yes or no (sorting forty drivers is most of what this costs).
 -- UI.Drivers(1): just the first one that has a view, in no order (what "is anyone heard" needs: the signal bars ask it at
 -- every redraw, and a view of all forty is a lot to make for a yes or a no); the list is empty exactly when the full list is.
 function UI.Drivers(atMost, order)
@@ -343,7 +346,7 @@ function UI.Drivers(atMost, order)
 			if atMost and #out >= atMost then return out end
 		end
 	end
-	return src == best and out or sortDrivers(out)
+	return (src == best or order == "any") and out or sortDrivers(out)
 end
 
 function UI.Driver(key)
@@ -600,6 +603,50 @@ end
 function UI.CutAfter(list, n)
 	for i = #list, n + 1, -1 do list[i] = nil end
 	return list
+end
+
+-- UI.Still(mod) -> still: for a list whose rows go or move while the mouse stays where it is. After that no row of it takes a click for
+-- half a second, so the second half of a double click never does the same to the next player. (The slots and the toasts have their own.)
+--   still                      stands in for mod: T.ItemRow(host, { mod = still }), b:Offer(offer, still), UI.Act(still, name, arg).
+--                              An act that comes too soon does nothing and answers false, "soon"
+--   still:Drawn(list, ...)     at each redraw, the lists of items ({ id =, offer = }) the page shows, from the top down: a row that went,
+--                              moved, came in between, or whose button says something else is one nobody can have read yet
+--   still:Moved()              anything else that puts other buttons under the mouse: the page opened
+--   UI.Still(mod2, still)      another file's acts on the same page: the two wait together
+do
+	local UNREAD = 0.45 -- (the rows are drawn a frame after the click: who clicks again half a second later always means it)
+	local Still = {}
+	local function note(s, v)
+		s.n = s.n + 1
+		if s.seen[s.n] == v then return end
+		s.seen[s.n], s.at = v, GetTime()
+	end
+	function Still.Moved(self) self.state.at = GetTime() end
+	function Still.Drawn(self, ...)
+		local s = self.state
+		local before = s.n
+		s.n = 0
+		for i = 1, select("#", ...) do
+			for _, it in ipairs((select(i, ...)) or {}) do
+				note(s, it.id)
+				note(s, it.offer and it.offer.label or false)
+			end
+			note(s, "") -- (where a list ends)
+		end
+		for i = s.n + 1, before do s.seen[i], s.at = nil, GetTime() end
+	end
+	function UI.Still(mod, other)
+		local state = other and other.state or { seen = {}, n = 0 }
+		local still = { state = state, Drawn = Still.Drawn, Moved = Still.Moved }
+		still.Acts = setmetatable({}, { __index = function(_, name)
+			local act = mod.Acts[name]
+			return act and function(arg)
+				if state.at and GetTime() - state.at < UNREAD then return false, "soon" end
+				return act(arg)
+			end
+		end })
+		return still
+	end
 end
 
 ---------------------------------------------------------------------------
@@ -1169,7 +1216,7 @@ end
 -- (2.7.7) the one list of Wuber's cards that come by themselves, by their frame names (asking a module for its card could
 -- build it). UI.OtherCardUp(except) -> the name of one that is on screen (never the except one), or nil: the "no other
 -- Wuber card on screen" rule of the self-appearing cards in one place.
-UI.SELF_CARDS = { "WuberNextStopCard", "WuberHelperNudgeCard", "WuberGetHelperCard", "WuberHelperCopyBox", "WuberNewsCard", "WuberWeeklyCard", "WuberHourCard",
+UI.SELF_CARDS = { "WuberNextStopCard", "WuberHelperNudgeCard", "WuberGetHelperCard", "WuberHelperCopyBox", "WuberNewsCard", "WuberTitleCard", "WuberWeeklyCard", "WuberHourCard",
 	"WuberInFlight", "WuberCrewOffer", "WuberTipCard", "WuberMageTipCard", "WuberEatsOfferCard", "WuberRealmAskCard", "WuberSizeCard" }
 function UI.OtherCardUp(except)
 	for _, name in ipairs(UI.SELF_CARDS) do
@@ -1251,14 +1298,17 @@ do
 		return "MEDIUM"
 	end
 
-	-- a frame's rectangle in UIParent units (l, r, t, b) or nil when it has none
-	local function rectOf(f)
+	-- a frame's rectangle in UIParent units (l, r, t, b) or nil when it has none. out: a table of the caller's to write it in (one who
+	-- asks several times a second)
+	local function rectOf(f, out)
 		if type(f) ~= "table" or type(f.GetLeft) ~= "function" then return nil end
 		local l, r, t, b = N(call(f.GetLeft, f)), N(call(f.GetRight, f)), N(call(f.GetTop, f)), N(call(f.GetBottom, f))
 		if not (l and r and t and b) then return nil end
 		local fs, us = N(call(f.GetEffectiveScale, f)) or 1, N(call(UIParent.GetEffectiveScale, UIParent)) or 1
 		local k = us > 0 and fs / us or 1
-		return { l = l * k, r = r * k, t = t * k, b = b * k }
+		out = out or {}
+		out.l, out.r, out.t, out.b = l * k, r * k, t * k, b * k
+		return out
 	end
 
 	local function hits(x, y)

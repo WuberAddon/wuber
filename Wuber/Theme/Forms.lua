@@ -638,12 +638,14 @@ local function collectRows(c, view)
 	end
 	local add
 	-- a card of two or more rows stacked in it (the riders who left, the ones who owe): its own rows are the rows
-	local function stacked(fr)
+	-- (a card laid out by T.Column holds the column, and that the frame with the rows in it: a frame's only child is asked for it)
+	local function stacked(fr, deep)
 		local okK, kids = pcall(packKids, fr)
-		local spans = {}
+		local spans, shown, only = {}, 0, nil
 		if okK and kids then
 			for _, k in ipairs(kids) do
 				if Try(k, "IsShown") == true then
+					shown, only = shown + 1, k
 					local kt, kb = tonumber(Try(k, "GetTop")), tonumber(Try(k, "GetBottom"))
 					if kt and kb and kt - kb >= 20 then spans[#spans + 1] = { kt, kb } end
 				end
@@ -654,6 +656,7 @@ local function collectRows(c, view)
 		for _, sp in ipairs(spans) do
 			if not floor or sp[1] <= floor + 0.5 then n = n + 1 floor = sp[2] end
 		end
+		if shown == 1 and (deep or 0) < 2 then return stacked(only, (deep or 0) + 1) end
 		return n >= 2
 	end
 	-- a frame taller than the whole view (a card of several rows in a short window) cannot be whole in it: its own rows and words
@@ -880,14 +883,16 @@ function T.WordsMoved(fs)
 	end
 end
 
--- a text's mark for the rows: whether it has words, and how tall they are drawn
-local function wordsMark(fs)
-	if tostring(Try(fs, "GetText") or "") == "" then return -1 end
+-- a text's mark for the rows: whether it has words (now: they were just asked), and how tall they are drawn
+local function wordsMark(fs, now)
+	if now == nil then now = Try(fs, "GetText") end
+	if tostring(now or "") == "" then return -1 end
 	return math.floor((tonumber(Try(fs, "GetStringHeight")) or 0) * 100 + 0.5)
 end
 
--- watch one object for the list ws (fresh: the new ones are added to it); nil when it is another list's
-local function watchOne(ws, obj, names, fresh)
+-- watch one object for the list ws (fresh: the new ones are added to it; ty: what it is, when that is known); nil when it is
+-- another list's
+local function watchOne(ws, obj, names, fresh, ty)
 	local r = watchOf[obj]
 	if r and r.ws ~= ws then return nil end -- (another list's, moved here: that one is not watched for this list)
 	if not r then
@@ -902,7 +907,7 @@ local function watchOne(ws, obj, names, fresh)
 		-- (once: a method put in place of a wrapper later may call it, so it is never wrapped again; the list reads every
 		-- time while it is there, layoutChanged). A method of the object's own is kept on its record, the client's once per kind.
 		r.wrapped = true
-		local ty = tostring(Try(obj, "GetObjectType"))
+		ty = ty or tostring(Try(obj, "GetObjectType"))
 		local kind = KIND[ty]
 		if not kind then
 			kind = {}
@@ -954,22 +959,22 @@ end
 local function watchTree(ws, c)
 	local fine = true
 	local fresh = {}
-	local function wrapOn(obj, names) return watchOne(ws, obj, names, fresh) end
+	local function wrapOn(obj, names, ty) return watchOne(ws, obj, names, fresh, ty) end
 	local function walk(f, depth, isContent)
 		local known = watchOf[f]
 		if not known and not isContent and Try(f, "IsProtected") then fine = false return end
 		local r = wrapOn(f, isContent and { "CreateFontString" } or WATCH_FRAME)
 		if not r then fine = false return end
 		r.frame = true
-		local nk, nr = tonumber(Try(f, "GetNumChildren")) or 0, tonumber(Try(f, "GetNumRegions")) or 0
-		local sameRegs = known and r.nr == nr
-		r.nk, r.nr = nk, nr
+		-- (how many it has is how many it gives: asked for by itself only where they are not fetched)
+		local nr = known and (tonumber(Try(f, "GetNumRegions")) or 0) or nil
 		local okR, regs = false, nil
-		if not sameRegs then okR, regs = pcall(packRegs, f) end
+		if not (known and r.nr == nr) then okR, regs = pcall(packRegs, f) end
+		r.nr = nr or (okR and #regs) or 0
 		if okR and regs then
 			for _, g in ipairs(regs) do
 				if type(g.GetText) == "function" then
-					local gr = wrapOn(g, WATCH_TEXT)
+					local gr = wrapOn(g, WATCH_TEXT, "FontString") -- (no other region has words)
 					if not gr then
 						fine = false
 					elseif gr.mark == nil then
@@ -978,11 +983,11 @@ local function watchTree(ws, c)
 				end
 			end
 		end
-		if depth < 12 then
-			local okK, kids = pcall(packKids, f)
-			if okK and kids then
-				for _, k in ipairs(kids) do walk(k, depth + 1) end
-			end
+		local okK, kids = false, nil
+		if depth < 12 then okK, kids = pcall(packKids, f) end
+		r.nk = okK and #kids or tonumber(Try(f, "GetNumChildren")) or 0
+		if okK then
+			for _, k in ipairs(kids) do walk(k, depth + 1) end
 		end
 	end
 	walk(c, 0, true)
@@ -1004,9 +1009,9 @@ end
 local function markTexts(ws)
 	for obj, r in pairs(ws.objs) do
 		if r.mark ~= nil then
-			local t = obj.wuberText
-			if t == nil then t = Try(obj, "GetText") end
-			r.text, r.words, r.mark = t, false, wordsMark(obj)
+			local t, now = obj.wuberText, nil
+			if t == nil then now = Try(obj, "GetText") t = now end
+			r.text, r.words, r.mark = t, false, wordsMark(obj, now)
 		end
 	end
 end
@@ -1057,11 +1062,11 @@ local function layoutChanged(ws)
 	for obj, r in pairs(ws.objs) do
 		-- a shown text's words as they are now, by whatever path they were set (a Theme label keeps them: T.Text)
 		if r.mark ~= nil and r.shown then
-			local t = obj.wuberText
-			if t == nil then t = Try(obj, "GetText") end
+			local t, now = obj.wuberText, nil
+			if t == nil then now = Try(obj, "GetText") t = now end
 			if t ~= r.text or r.words then
 				r.text, r.words = t, false
-				local m = wordsMark(obj)
+				local m = wordsMark(obj, now)
 				if m ~= r.mark then changed, r.mark = true, m end
 			end
 		end
@@ -2543,8 +2548,15 @@ function T.FlatCard(frame, fill, opts)
 	local colour = type(fill) == "table" and type(fill.SetColor) == "function"
 	-- (2.9.1) Glass: the fill only, never the frame's alpha (opts.solid: never)
 	if colour and type(T.Glass) == "function" then T.Glass(fill, opts.solid ~= true) end
+	-- (a row group on glass is a surface of the look's already: that one paints itself, and its line is the card's)
+	local function skinned() return T.GlassWindow() and frame.surface and frame.bg == frame.surface.fill end
 	local function paintEdge(glass)
 		if frame.edge and opts.edge ~= false then
+			if skinned() then
+				if frame.edge ~= frame.surface.edge then frame.edge:SetShown(false) end
+				frame.edge = frame.surface.edge
+				return
+			end
 			local c, alpha = T.Look("plain.border"), T.Look("plain.borderAlpha")
 			if not glass then frame.edge:SetColor("line")
 			elseif frame.edge.Fade then frame.edge:Fade(c, c, alpha, T.Look("plain.borderLow"))
@@ -2552,16 +2564,21 @@ function T.FlatCard(frame, fill, opts)
 		end
 	end
 	-- (3.0.0) on glass the look table's "plain" card; what the caller names wins
-	onGlass(frame, function(glass)
+	local function paint(glass)
 		local mine = glass and not opts.surface
 		frame.flatColour = opts.surface or mine and T.Look("plain.fill") or "panel"
 		frame.flatAlpha = opts.alpha or mine and T.Look("plain.alpha") or nil
-		if colour then fill:SetColor(frame.flatColour, frame.flatAlpha) end
+		-- (a row group on glass keeps its look's own fill: a colour its caller named is for the painted handset)
+		if colour and not (opts.surface and skinned()) then (skinned() and frame.bg or fill):SetColor(frame.flatColour, frame.flatAlpha) end
 		paintEdge(glass)
-	end)
+	end
+	onGlass(frame, paint)
+	frame.flatKey = frame.flatKey or {}
+	T.OnTheme(frame.flatKey, function() if T.GlassWindow() then paint(true) end end) -- (another look: another strength, another line)
 	if opts.edge ~= false and not frame.edge then
 		local function makeEdge()
 			if frame.edge then return end
+			if skinned() then frame.edge = frame.surface.edge return end
 			local layer, sub = "BACKGROUND", 0
 			local m = type(fill) == "table" and type(fill.parts) == "table" and fill.parts.M
 			if m and m.GetDrawLayer then layer, sub = m:GetDrawLayer() end
@@ -2796,13 +2813,16 @@ end
 -- (3.0.0) T.ItemRow: one row for a driver, a rider, a trip, a Mage or a crew member
 ---------------------------------------------------------------------------
 
--- T.ItemRow(parent, { left =, right =, mod = }) -> row, a button drawn as a card.
+-- T.ItemRow(parent, { left =, right =, mod =, air = }) -> row, a button drawn as a card.
 --   left   "avatar" (a disc with the first letter of who), "badge" (the driver's badge: icon = a W.BADGES id or "crown", else
 --          the letter), "icon" (a glyph, or num, in a disc), or none
 --   right  an ordered list of "price" (copper or words), "value" (grey words), "heart", "stars" (0 to 5), "button" (offer),
 --          "switch" (an offer with on, or a plain on), "up" and "down" (offers: two small arrows), "chevron"; or
 --          { kind, field =, caption = }: that control from another field, with a word under it. What has no value is hidden.
 --   mod    whose Acts its offers run (row.mod may be set later)
+--   air    the least room over and under the words (7); 11: a row of three lines breathes as one of two does
+-- row.below: a part of the caller's own (with Fit), under everything else while it is shown, from the words' left edge to the row's right
+--   room; whoever shows or hides it counts row.layout up.
 -- row:Set{ kind = a card kind ("plain"), title, tone, sub, subTone, icon, iconTone, num, who, dot (a colour), chips, price, value,
 --   fav, stars, on, offer, switch, up, down, tip (words, or a function asked under the mouse), picked,
 --   off (it looks dim. Why it can't be picked now: a click says so and row.onClick isn't called, as b:SetOff; true: no more than
@@ -3295,7 +3315,7 @@ do
 		end
 		-- the disc and the controls stand at the middle of the words; the chips start under all of them
 		local own = subH > 0 and ROW.two or ROW.one
-		local mid = math.max(own, headH + 2 * ITEM.top, tallest + 2 * ITEM.top) / 2
+		local mid = math.max(own, headH + 2 * (row.air or ITEM.top), tallest + 2 * ITEM.top) / 2
 		local top = mid - headH / 2
 		T.PlaceOnce(row.title, "TOPLEFT", row, "TOPLEFT", x, -math.floor(top))
 		if subH > 0 then T.PlaceOnce(row.sub, "TOPLEFT", row, "TOPLEFT", x, -math.floor(top + titleH + ROW.between)) end
@@ -3355,6 +3375,11 @@ do
 			end
 		end
 		m.height = math.ceil(math.max(2 * mid, bottom + pad - 2))
+		if row.below and row.below:IsShown() then
+			local h = T.FitPart(row.below, width - x - pad)
+			T.PlaceOnce(row.below, "TOPLEFT", row, "TOPLEFT", x, -m.height)
+			m.height = math.ceil(m.height + h)
+		end
 		row:SetSize(width, m.height)
 		return m.height
 	end
@@ -3385,6 +3410,7 @@ do
 		local row = CreateFrame("Button", nil, parent)
 		for k, fn in pairs(Item) do row[k] = fn end
 		row:SetSize(tonumber(parent:GetWidth()) or 1, ROW.one)
+		row.air = opts.air
 		row.left, row.mod, row.controls, row.chips, row.wuberDrawn, row.fitted, row.layout = opts.left, opts.mod, {}, {}, {}, {}, 0
 		if opts.left then
 			local lead = CreateFrame("Frame", nil, row)

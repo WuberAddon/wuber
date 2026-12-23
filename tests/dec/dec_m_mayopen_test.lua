@@ -126,7 +126,7 @@ test("dec m: a login tip the game closed (combat) is not seen: the same tip come
 	w:advance(5)
 	local card = up(Mod.Card())
 	ok(card, "setup: the tip shows on the first open")
-	eq(card.kicker:GetText(), "Tip 1 of 2", "setup: the first tip")
+	eq(card.step:GetText(), "Tip 1 of 2", "setup: the first tip")
 	eq(W.db.tipsSeen.fly_or_summon, true, "setup: marked when it shows")
 	w:enterCombat(c)
 	w:advance(0.5)
@@ -138,7 +138,7 @@ test("dec m: a login tip the game closed (combat) is not seen: the same tip come
 	if not (W.UI.state.win and W.UI.state.win:IsShown()) then W.UI.Toggle(true) w:advance(5) end
 	card = up(Mod.Card())
 	ok(card, "it comes back when the fight is over")
-	eq(card.kicker:GetText(), "Tip 1 of 2", "the same tip, not the next one")
+	eq(card.step:GetText(), "Tip 1 of 2", "the same tip, not the next one")
 	card.close:Click()
 	w:advance(1)
 	ok(not up(Mod.Card()), "the x closes it")

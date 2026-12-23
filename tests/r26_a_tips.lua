@@ -60,7 +60,7 @@ test("r26 A: a Warlock reloads before the first open, the phone opens on Drive: 
 	local card = cardUp(Mod2)
 	ok(card, "the card shows on the first open")
 	ok(onHome(W2), "the first open moved to the Ride tab's Home")
-	eq(card.text:GetText(), W2.Mod("UI.TipTexts").list[1].text, "the first tip")
+	eq(card.text:GetText() .. " " .. card.line:GetText(), W2.Mod("UI.TipTexts").list[1].text, "the first tip") -- (3.0.0: its first sentence is the card's title)
 	eq(count(W2.db.tipsSeen), 1, "exactly one tip seen")
 	eq(W2.db.tipsPending, nil, "showing it clears the pending flag")
 	-- a reload after it showed: no second tip

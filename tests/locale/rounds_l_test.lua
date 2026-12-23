@@ -58,7 +58,8 @@ test("rounds l 1: the Confirm sheet's first block starts under a headline wrappe
 	local en = confirmProbe(nil)
 	eq(en.text, "Summon to Undercity", "English: the headline")
 	eq(en.wrapped, false, "English: one line")
-	eq(en.blockTop, 54, "English: the first block (the dial) at 54, as before")
+	-- (3.0.0: 8 under the headline's one line as before, that is 54, and up to 14 when the sheet has the room: SPACE in UI/Rider/Confirm.lua)
+	ok(en.blockTop >= 54 and en.blockTop <= 60, "English: the first block (the dial) at 54 to 60, got " .. en.blockTop)
 	for _, loc in ipairs({ "deDE", "frFR" }) do
 		local p = confirmProbe(loc)
 		eq(p.wrapped, true, loc .. ": the headline wraps (" .. p.text .. ")")
@@ -189,9 +190,9 @@ local function summaryProbe(loc)
 	local text = plain(head:GetText())
 	local px = head.wuberPx or 17
 	local right = head.wuberWrapped and head:GetRight() or (head:GetLeft() + W.Theme.MeasureText(text, px, "bold") * 1.06)
-	local lines = head.wuberWrapped and 2 or 1
-	local out = { text = text, width = head:GetWidth(), right = right, foldLeft = fold:GetLeft(), wrapped = head.wuberWrapped or false,
-		headBottom = 22 + lines * W.Theme.DrawnSize(px) + (lines - 1) * W.Theme.Spacing(px), rowTop = -select(5, sum.rows[1]:GetPoint(1)) }
+	-- (3.0.0) the heading stands in the list's own card, under the header row: measured on the screen
+	local out = { text = text, room = head:GetWidth(), right = right, cardRight = sum.card:GetRight(), wrapped = head.wuberWrapped or false,
+		foldBottom = fold:GetBottom(), headTop = head:GetTop(), headBottom = head:GetTop() - W.Theme.TextHeight(head), rowTop = sum.rows[1]:GetTop() }
 	T.clean(w)
 	return out
 end
@@ -199,13 +200,12 @@ end
 test("rounds l 4: the unfolded Wrapped list's heading stays clear of the fold button and its rows start under it", function()
 	local en = summaryProbe(nil)
 	eq(en.text, "Your November in short", "English: the heading")
-	eq(en.width, 324 - 44, "English: its width, as before")
 	eq(en.wrapped, false, "English: one line")
-	eq(en.rowTop, 60, "English: the rows start at 60, as before")
-	ok(en.right <= en.foldLeft - 4, "English: clear of the fold button")
-	local de = summaryProbe("deDE")
-	ok(de.right <= de.foldLeft - 4, "German: the heading (" .. de.text .. ", right " .. math.floor(de.right) .. ") ends before the fold button (" .. math.floor(de.foldLeft) .. ")")
-	ok(de.rowTop >= de.headBottom + 4, "German: the rows (" .. de.rowTop .. ") start under the heading (" .. de.headBottom .. ")")
+	for _, x in ipairs({ en, summaryProbe("deDE"), summaryProbe("ruRU") }) do
+		ok(x.headTop <= x.foldBottom - 4, x.text .. ": under the fold button (" .. x.headTop .. ", " .. x.foldBottom .. ")")
+		ok(x.right <= x.cardRight - 4, x.text .. ": ends inside its card (" .. x.right .. ", " .. x.cardRight .. ")")
+		ok(x.rowTop <= x.headBottom - 4, x.text .. ": the rows (" .. x.rowTop .. ") start under the heading (" .. x.headBottom .. ")")
+	end
 end)
 
 ---------------------------------------------------------------------------
@@ -286,7 +286,7 @@ test("rounds l 7: the folded Help title takes the lines it needs and the cards s
 	local en = helpProbe(nil)
 	eq(en.text, "How Wuber finds drivers", "English: the title")
 	eq(en.max, 2, "English: two lines at most, as before")
-	eq(en.clipTop, 48, "English: the cards start at 48, as before")
+	eq(en.clipTop, 52, "English: the cards start at 52, 4 under a title of two lines") -- (48 before 3.0.0: they touched)
 	for _, loc in ipairs({ "esES", "frFR" }) do
 		local p = helpProbe(loc)
 		ok(p.need > 2, loc .. ": the title needs more than two lines in its room (" .. p.text .. ", " .. p.need .. ")")
@@ -315,9 +315,9 @@ local function checkProbe(loc)
 	local res = W.UI.settings.results
 	local head = res.head
 	local text = plain(head:GetText())
-	local n = W.Theme.ParaLines(text, "caption", "bold", head:GetWidth())
+	local n = W.Theme.ParaLines(text, "body", "bold", head:GetWidth())
 	local first = res.lines[1]
-	local out = { text = text, lines = n, headBottom = 14 + n * W.Theme.DrawnSize("caption") + (n - 1) * W.Theme.Spacing("caption"),
+	local out = { text = text, lines = n, headBottom = 14 + n * W.Theme.DrawnSize("body") + (n - 1) * W.Theme.Spacing("body"),
 		firstTop = -select(5, first:GetPoint(1)) }
 	T.clean(w)
 	return out
@@ -326,7 +326,8 @@ end
 test("rounds l 8: Check my game's lines start under a head that takes three lines", function()
 	local en = checkProbe(nil)
 	ok(en.text:find("driver line needs a look", 1, true), "English: the head names the driver line (" .. en.text .. ")")
-	eq(en.firstTop, 44, "English: the first line at 44, as before")
+	eq(en.lines, 2, "English: the head takes two lines (3.0.0: it is as large as a row's title)")
+	ok(en.firstTop >= en.headBottom + 4 and en.firstTop <= en.headBottom + 16, "English: the first line (" .. en.firstTop .. ") right under them (" .. en.headBottom .. ")")
 	for _, loc in ipairs({ "frFR", "esES" }) do
 		local p = checkProbe(loc)
 		ok(p.lines >= 3, loc .. ": the head takes three lines (" .. p.text .. ")")

@@ -48,7 +48,7 @@ local function isRamp(Th, c)
 end
 local function edgeShown(b) return b.edge and b.edge.parts[1]:IsShown() end
 
-local function fillOf(H, b) return H.state[b.fill].color end
+local function fillOf(_, b) return { b.fill:GetVertexColor() } end
 
 test("d4 f2: an asked-while-closed square has no ramp fill and a one-pixel violet outline, the size of its neighbours", function()
 	local w, a, s = world()
@@ -56,8 +56,8 @@ test("d4 f2: an asked-while-closed square has no ramp fill and a one-pixel viole
 	local b, n = cellOf(s.heat, 6, 14), cellOf(s.heat, 6, 13)
 	local c = fillOf(H, b)
 	ok(c and not isRamp(Th, c), "no ramp fill")
-	local pr, pg, pb = Th.RGB("panel")
-	ok(c and same(c[1], pr) and same(c[2], pg) and same(c[3], pb), "the empty square's own fill")
+	local pr, pg, pb = Th.RGB("white")
+	ok(same(c[1], pr) and same(c[2], pg) and same(c[3], pb) and c[4] < 0.1, "the empty square's own fill (3.0.0: a breath of the text's colour on the glass)")
 	ok(edgeShown(b), "outlined")
 	local ac = Th.C.accent
 	for i, p in ipairs(b.edge.parts) do
@@ -113,6 +113,6 @@ test("d4 f2: the heatmap tip keeps the original sentence, changing only the colo
 	local tip = s.heat.wuberTip and s.heat.wuberTip.text
 	local want = "Each square is one hour of one weekday: the stronger the violet, the more you earned per hour open. "
 		.. "Outlined squares: riders asked while you were closed. Tap a square for its numbers."
-	eq(tip, want, "the tip's words")
+	eq(type(tip) == "function" and tip(s.heat) or tip, want, "the tip's words")
 	T.clean(w)
 end)

@@ -93,7 +93,7 @@ test("r8 c: unfolded settings - sections left, the chosen one right; Help wide; 
 	eq(UI.Fold.Page(), "settings", "the settings page")
 	ok(UI.Fold.IsUnfolded(), "unfolded")
 	local st = UI.settings
-	ok(st.panel.slices and st.panel.slices.mid, "the panel's 3-slice background")
+	ok(not st.panel.slices, "the window's glass behind the panel, no wall of its own (3.0.0; the painted handset keeps its three slices: d2 ta)")
 	ok(H.visible(st.nav), "the section list")
 	-- (round 9, S11: the list is a narrow column; the rows sit right of it, over the side pane)
 	ok(st.clip:GetParent() == st.panel and R(st.clip).l >= R(st.nav.rows[1]).l + R(st.nav.rows[1]).w, "the rows right of the list")
@@ -133,6 +133,10 @@ test("r8 c: unfolded settings - sections left, the chosen one right; Help wide; 
 	ok(not H.visible(st.nav), "no list folded")
 	-- (round 9, G1: folded, the chosen section stays, with its back arrow to the Settings home)
 	eq(st.title:GetText(), "Map", "Map's page folded")
+	-- (3.0.0) folded, the pages above are narrower and so of another height: Map's place is asked again
+	for _, x in ipairs(r.W.Mod("UI.Settings.Panel").sectionRanges()) do
+		if x.key == "map" then rng = x end
+	end
 	eq(st.scrollMin, rng.top, "only Map's rows")
 	toggleTwice(w, UI)
 	local n = #r.widgets

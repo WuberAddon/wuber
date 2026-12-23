@@ -1274,6 +1274,7 @@ do
 		shotStub(cl, "CanAvail", const(not s.warlock))
 		shotStub(dr, "IsWarlock", const(s.warlock == true))
 		shotStub(dr, "IsCaptain", const(s.captain ~= false))
+		shotStub(dr, "CrewHere", const(0)) -- (a crew that is complete is offered no button)
 		shotStub(dr, "Lock", const(nil))
 		if w.UI.SelectTab("Clickers") == false then return "no Clickers tab" end
 		w.UI.ClickersBoard.Update()
@@ -2066,7 +2067,7 @@ do
 			local cards = type(w.UI.state) == "table" and w.UI.state.cards
 			for _, key in ipairs({ "mia runner", "zebediah wolfeschlegelsteinhausen" }) do
 				local c = type(cards) == "table" and cards[key]
-				if not (c and c.rankChip and c.rankChip.IsShown and c.rankChip:IsShown()) then return "no rank chip on the row of " .. key end
+				if not (c and c.medal and c.medal.IsShown and c.medal:IsShown()) then return "no title medal on the row of " .. key end
 			end
 			return true
 		end })
@@ -2238,6 +2239,21 @@ do
 				end
 				return "the long name did not reach a row: " .. table.concat(seen, ",")
 			end
+			-- (3.0.0) a row gives a long name a second line, so no name is cut there: held to one line for this picture, as a label is
+			-- that has room for no more
+			local name = row.name
+			local was = { wuberWrapOn = name.wuberWrapOn, wuberWrapped = name.wuberWrapped, wuberLines = name.wuberLines, wuberMaxLines = name.wuberMaxLines }
+			local wide = name:GetWidth()
+			for k in pairs(was) do name[k] = nil end
+			name:SetWordWrap(false)
+			name:SetMaxLines(1)
+			name:SetWidth(140)
+			undo(function()
+				name:SetWordWrap(true)
+				name:SetMaxLines(0)
+				name:SetWidth(wide)
+				for k, v in pairs(was) do name[k] = v end
+			end)
 			w.Theme.WholeOnHover(row.name) -- (T.Fit sets it a moment after layout; a scene does not wait)
 			local owner = row.name.wuberWhole
 			if not owner then return "the long name got no hover" end
@@ -3158,7 +3174,6 @@ do
 			shotStub(w, "Sound", function() end)
 			if w.UI and w.UI.state and w.UI.state.win and w.UI.state.win.Hide then w.UI.state.win:Hide() end
 			if w.UI and w.UI.Toggle and w.UI.state and w.UI.state.win and w.UI.state.win:IsShown() then w.UI.Toggle(false) end
-			if w.UI and w.UI.state and w.UI.state.phone and w.UI.state.phone.Hide then w.UI.state.phone:Hide() end
 			local mm = w.UI and w.UI.state and w.UI.state.minimap
 			if mm and mm:IsShown() then
 				mm:Hide()
@@ -4471,7 +4486,6 @@ do
 		if w.UI and w.UI.Toggle and w.UI.IsShown and w.UI.IsShown() then w.UI.Toggle(false) end
 		if w.UI and w.UI.state then
 			if w.UI.state.win and w.UI.state.win.Hide then w.UI.state.win:Hide() end
-			if w.UI.state.phone and w.UI.state.phone.Hide then w.UI.state.phone:Hide() end
 		end
 		for _, name in ipairs({ "WuberDriveButton", "WuberDriveMini", "WuberDriveFrame", "WuberInFlight", "WuberNewsCard", "WuberCrewOffer", "WuberBell" }) do
 			local f = rawget(_G, name)

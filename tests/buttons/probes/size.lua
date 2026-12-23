@@ -48,7 +48,7 @@ for _, on in ipairs({ "size_card", "size_card_drive" }) do
 		end,
 	}
 	rows[#rows + 1] = {
-		id = "[circle] <Button> @Coach.lua", on = on,
+		id = "[circle] <Button> @Kit.lua", on = on,
 		does = "Clicking the x closes the card for good and keeps the size as it is.",
 		setup = function(ctx) ctx.size0 = ctx.W.db.scale end,
 		check = function(ctx)

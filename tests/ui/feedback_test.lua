@@ -28,8 +28,8 @@ test("ui.feedback: Help has Got an idea? row in Simple and Advanced modes; click
 	local fb = UI.settings.help and UI.settings.help.feedback
 	ok(fb and H.visible(fb), "Send feedback button is visible in Simple mode")
 	ok(fb.wuberTip and fb.wuberTip.title, "Send feedback button has a tooltip")
-	ok(UI.settings.help.feedbackHead and UI.settings.help.feedbackHead.fs:GetText() == W.L["Got an idea?"], "Got an idea? heading")
-	ok(UI.settings.help.feedbackBody and UI.settings.help.feedbackBody.fs:GetText() == W.L["Tell us what would make Wuber better."], "row body")
+	ok(UI.settings.help.feedbackRow and UI.settings.help.feedbackRow.title:GetText() == W.L["Got an idea?"], "Got an idea? heading")
+	ok(UI.settings.help.feedbackRow.sub:GetText() == W.L["Tell us what would make Wuber better."], "row body")
 	ok(r:scrollIntoView(fb), "player scrolls to the Send feedback row")
 	r:clickOn(fb)
 	ok(UI.Bug.FeedbackShown(), "clicking Send feedback opens the feedback sheet")

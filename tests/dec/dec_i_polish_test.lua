@@ -37,15 +37,17 @@ test("dec i: both Wuber text fields get a font object of their own (PST-03)", fu
 	ok(T_.OwnFont(eb), "T.OwnFont gives a box its own font object")
 	ok(eb.wuberOwnFont, "kept on the box")
 	ok(not T_.OwnFont(eb), "the second call changes nothing")
-	-- the two makers call it: Theme/Forms.lua (the form field) and UI/Rider/Cards.lua (the search box)
-	for _, f in ipairs({ "Wuber/Theme/Forms.lua", "Wuber/UI/Rider/Cards.lua" }) do
+	-- its maker calls it: Theme/Forms.lua (the form field; from 3.0.0 the search box is one too)
+	for _, f in ipairs({ "Wuber/Theme/Forms.lua" }) do
 		local h = io.open(f, "r")
 		local src = h and h:read("*a") or ""
 		if h then h:close() end
 		ok(src:find('CreateFrame("EditBox"', 1, true) and src:find("T.OwnFont(", 1, true), f .. " makes an EditBox and calls T.OwnFont")
 		seen = seen + 1
 	end
-	eq(seen, 2)
+	eq(seen, 1)
+	local search = W.Mod("UI.Rider.Cards").buildSearch(a.env.CreateFrame("Frame", nil, a.env.UIParent))
+	ok(search.edit.wuberOwnFont, "the search box has its own font object")
 end)
 
 local function rider(name)

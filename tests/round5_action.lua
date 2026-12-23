@@ -270,6 +270,7 @@ test("r5 action: raid mode - a long raider's whisper waits for the next click; t
 	DR.cast = { name = long, at = w.time }
 	local q = plan(ana)
 	ok(q.macrotext and q.macrotext:find("^/w Maximilianus%-Wolfeschlegelsteinhausen Summon coming from Ana"), "whisper next: " .. tostring(q.macrotext))
+	w:advance(1) -- (3.0.0: a click does what the button says, so its new words stand on it first)
 	press(ana)
 	w:advance(0.5)
 	eq(plan(ana).type, nil, "told once")

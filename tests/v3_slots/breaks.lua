@@ -2,7 +2,7 @@
 -- nothing on disk changes) and names the tests that must notice it, with words of the failure. Run by tests/v3_slots/proof_test.lua:
 --   WUBER_PROVE=1 lua5.1 tests/run.lua --files=v3_slots/proof_test
 -- { name, file = the test file, tests = { the start of a test's name, ... }, says = plain text of the failure, edits = { { file, find, put, times } } }
-local SECURE, SHARE = "UI/Secure.lua", "UI/Share.lua"
+local SECURE, SHARE, BUTTON = "UI/Secure.lua", "UI/Share.lua", "Drive/Button.lua"
 local function swap(file, find, put, times) return { file = file, find = find, put = put, times = times } end
 
 return {
@@ -84,4 +84,62 @@ return {
 		edits = { swap(SHARE, "return under or wanted or first", "return under or first") } },
 	{ name = "the mouse on another Share button does not bring the invisible one along", file = "share", tests = { "share: with two on the screen" }, says = "the second one",
 		edits = { swap(SHARE, '		W.Mod("UI.Secure").hookPillEnter(pill)', "") } },
+
+	-- button_size_test, button_layers_test, skip_gift_test: the big button (Drive/Button.lua)
+	{ name = "the big button keeps its own copy of the console's height", file = "button_size", tests = { "button size: the button asks the console" }, says = "one rider fewer",
+		edits = { swap(BUTTON, "	return D.MiniSize(rows)\n", "	return 240, rows and 90 + 48 * rows or 300, 4\n") } },
+	{ name = "a click in the window does not put the big button in front again", file = "button_layers",
+		tests = { "button layers: the map at FULLSCREEN_DIALOG 500 opens and the window is clicked" }, says = "a moment later",
+		edits = { swap(BUTTON, "	if not W.InCombat() then B.Place(true) return end\n", "	if not W.InCombat() then return end\n") } },
+	{ name = "in a fight a window that came over the big button stays there", file = "button_layers",
+		tests = { "button layers: in a fight, the map at HIGH 3 opens over", "button layers: in a fight, the map at FULLSCREEN 100 opens over" }, says = "the button lies over its slot at",
+		edits = { swap(BUTTON, "	win:SetFrameLevel(level)\nend\n", "end\n") } },
+	{ name = "in a fight the window is put under the open map to free the big button", file = "button_layers",
+		tests = { "button layers: in a fight, the map at FULLSCREEN_DIALOG 500 opens" }, says = "the window is not lowered under the map",
+		edits = { swap(BUTTON, "	if kit.StrataRank(strata) ~= ws or level ~= bl - 100 then return end\n", "	level = bl - 100\n") } },
+	{ name = "a sheet opened in a fight does not send the big button away when it ends", file = "button_layers", 
+		tests = { "button layers: the map at FULLSCREEN_DIALOG 10000: a sheet opened in a fight" }, says = "the big button lies over the window",
+		edits = { swap("UI/Driver/Console.lua", '	if type(U.Covered) == "function" and U.Covered(ui.console.slot) then return nil end', ""),
+			swap(BUTTON, "local TOP_LEVEL = 0 ", "local TOP_LEVEL = 10000 ") } }, -- (at level 0 it lies under the sheets there anyway: both guards)
+	{ name = "a sheet opened in a drag that never ended has the big button over it", file = "button_layers",
+		tests = { "button layers: Price and place opens in a drag", "button layers: Settings opens in a drag" },
+		says = "the big button lies over the window", edits = { swap(BUTTON, "	if windowMoves() then -- (D.Slot says no for the drag alone: what else it asks is asked here)\n", "	if windowMoves() then\n		do return slot end\n") } },
+	{ name = "a fight that begins in a drag locks the window with the big button", file = "button_layers",
+		tests = { "button layers: a fight begins in a drag, nothing", "button layers: a fight begins in a drag, a sheet has come and gone" }, says = "what the button hangs on",
+		edits = { swap(BUTTON, "	if state.following then\n		state.following = false\n		state.sig = nil\n		B.Place()\n	end\n", "") } },
+	{ name = "a Chinese line is as tall as its letters' size", file = "button_words",
+		tests = { "button words: the longest price and the biggest title in zhTW", "button words: the longest price and the biggest title in koKR" },
+		says = "above its card", edits = { swap(BUTTON, "	if not own or not T.Try then return 1 end\n", "	if true then return 1 end\n") } },
+	{ name = "a big title over two lines goes to the card's edge", file = "button_words",
+		tests = { "button words: a title over two lines has air above it and below in deDE", "button words: a title over two lines has air above it and below in ruRU" },
+		says = "above the title", edits = { swap(BUTTON, "or usable - 6\n", "or usable\n") } },
+	{ name = "floating, taller lines are placed as Latin ones", file = "button_words",
+		tests = { "button words: a title over two lines has air above it and below in ruRU", "button words: a title over two lines has air above it and below in zhTW" },
+		says = "floating", edits = { swap(BUTTON, "	if slim or tall then\n", "	if slim then\n") } },
+	{ name = "a click does what is due now, whatever its words said", file = "button_step",
+		tests = { "button step: the rider on show leaves the group", "button step: a summon on show and a rider's gold ready", "button step: a trade on show that is called off",
+			"button step: nothing to do on show", "button step: raid summons" },
+		says = "", edits = { swap(BUTTON, "		if not asShown(shown, self.plan) then\n", "		if false then\n") } },
+	{ name = "a click with any other words in the plan does nothing", file = "button_step", tests = { "button step: of two whispers on show one is left" },
+		says = "at the first click", edits = { swap(BUTTON, ' and shown.all[step] == true\n', " and false\n") } },
+	{ name = "after a click that did nothing the button stays empty", file = "button_step", tests = { "button step: a fight begins right after a click that did nothing" },
+		says = "loaded again at once", edits = { swap(BUTTON, "pcall(empty and B.Refresh or B.Clicked)", "pcall(B.Clicked)") } },
+	{ name = "dark words keep the shadow of the light ones", file = "button_words", tests = { "button words: dark words of a light theme" },
+		says = "daylight: the shadow of the title", edits = { swap(BUTTON, "	local light = r + g + bl > 1.5\n", "	local light = true\n") } },
+	{ name = "in a fight only a click puts the window back under the big button", file = "button_layers",
+		tests = { "button layers: in a fight the window comes over the button without a click" }, says = "a second later",
+		edits = { swap(BUTTON, "	if on ~= false then keepInFront() end\n", "") } },
+	{ name = "in a fight a slot that is a fraction off counts as gone", file = "button_layers", tests = { "button layers: in a fight, no map, then the window is shut" },
+		says = "opened again", edits = { swap(BUTTON, "local NEAR = 2\n", "local NEAR = 0.01\n") } },
+	{ name = "in a fight nobody looks at once when the window gets another size", file = "button_layers", tests = { "button layers: in a fight the window is made smaller" },
+		says = "in the next frame", edits = { swap(BUTTON, '	if key == "scale" then slotMoved() end\n', "") } },
+	{ name = "on the top layer the big button is as high as the tips", file = "button_layers", tests = { "button layers: with the map open the button's own tip" }, says = "the tip is above",
+		edits = { swap(BUTTON, "local TOP_LEVEL = 0 ", "local TOP_LEVEL = 1 ") } },
+	{ name = "with nobody left to summon Gift ride is about nobody", file = "skip_gift",
+		tests = { "skip and gift: a rider with Wuber, waiting", "skip and gift: a rider who only whispered, summoning", "skip and gift: a rider who only whispered, arrived" },
+		says = "Skip and Gift are about them", edits = { swap(BUTTON, "	if c then return c, c.state, true end\n", "") } },
+	{ name = "Skip drops the ride under way too", file = "skip_gift", tests = { "skip and gift: who waits comes first" }, says = "the second click of the double one",
+		edits = { swap(BUTTON, "	if not c or not DR.CanSkip() then return nil end\n", "	if not c then return nil end\n") } },
+	{ name = "a fare that is owed can be skipped a while later", file = "skip_gift", tests = { "skip and gift: who waits comes first" }, says = "Dan owes the fare",
+		edits = { swap(BUTTON, "	return c.state ~= \"summoning\" and (c.crewRide == true or (N(call(\"Due\", c)) or 1) <= 0)\n", "	return c.state ~= \"summoning\"\n") } },
 }

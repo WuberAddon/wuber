@@ -60,6 +60,7 @@ test("issue 82 bird: no spot is clear of the What's new card, the Skip the bird 
 	local c = Bird.Card()
 	ok(c and H.visible(c), "the Skip the bird card shows")
 	-- the news card's frame covers the whole screen: the spots right of, left of and below the map all hit it
+	news:SetFrameStrata("FULLSCREEN_DIALOG") -- (3.0.0: the card stands lower, unless it lies over an open map)
 	news:SetSize(1920, 1080)
 	news:ClearAllPoints()
 	news:SetPoint("BOTTOMLEFT", r.env.UIParent, "BOTTOMLEFT", 0, 0)

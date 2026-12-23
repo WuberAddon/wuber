@@ -107,7 +107,7 @@ test("gift ride: the big button's Skip reads Gift ride once the ride is under wa
 	ok(DR.customers[key(RIDER)] == s.c, "and drops nobody")
 	eq(Dr.PillKind(), nil, "nothing left to gift or skip")
 	ok(not mini().gift:IsShown(), "so the driving bar's Gift icon goes")
-	ok(not mini().skip:IsShown(), "and Skip goes when nothing is targeted")
+	ok(mini().skip:IsShown() and DR.CanSkip(), "and Skip (3.0.0) can take them off the list: nothing is owed")
 	T.clean(w)
 end)
 

@@ -149,9 +149,9 @@ local function fillRow(row, r)
 end
 
 local function hasOpenDriver()
-	if type(UI.Drivers) ~= "function" then return false end
-	for _, d in ipairs(UI.Drivers()) do
-		if d.state == "open" then return true end
+	if type(UI.Driver) ~= "function" or type(W.DriversSorted) ~= "function" then return false end
+	for _, d in ipairs(W.DriversSorted()) do -- (a yes or a no, asked at every paint: no view of all forty is made for it)
+		if W.Plain(d.state) == "open" and UI.Driver(d.key) then return true end
 	end
 	return false
 end

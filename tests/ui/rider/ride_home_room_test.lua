@@ -23,6 +23,7 @@ local function drivers(r, n)
 	local out = {}
 	for i = 1, n or 3 do
 		local d = list[i]
+		if not d then d = { "sam" .. i, "Sam" .. i, "Ratchet", 8000 + i * 100 } end -- (3.0.0: ten and more rows fit)
 		out[d[1]] = { name = d[2], key = d[1], dest = d[3], price = d[4], state = "open", team = 3, service = d[2], heard = r.env.GetTime() }
 	end
 	return out
@@ -95,7 +96,7 @@ test("2.8.1 ride home: the map is smaller by default and the first two driver ro
 end)
 
 test("2.8.1 ride home: a click on the handle hides the map and a second click brings it back, saved", function()
-	local w, r, s = setup({ n = 5 })
+	local w, r, s = setup({ n = 20 })
 	local W = r.W
 	local shown = fullRows(s)
 	local x, y = grabPoint(s)
@@ -221,7 +222,7 @@ test("2.8.1 upgrade: a 2.8.0 save opens with the map shown, no Sort and Open now
 	eq(W.db.listButtons, nil, "no chips setting was made")
 	eq(sheetTop(s), 120, "the map is shown, at the smaller size")
 	ok(not (s.listBar and s.listBar:IsShown()), "no Sort and Open now chips")
-	eq(LB.Order(), "price", "the saved sort waits while the chips are off")
+	eq(LB.Order(), "best", "best while the chips are off")
 	eq(W.db.ui.driverSort, "best", "the saved sort is kept for when they come back")
 	-- the saved hidden map opens hidden after a reload
 	local w2, r2, s2 = setup({ saved = { coach = true, advanced = true, suggestions = false, groupFinder = false, newsCard = false, weeklyRecap = false, tipsOn = false, homeMapHidden = true } })
@@ -234,7 +235,7 @@ test("2.8.1 ride home: Sort and Open now are off by default; W.db.listButtons br
 	local W, UI = r.W, r.W.UI
 	local LB = W.Mod("UI.Rider.ListBar")
 	ok(not (s.listBar and s.listBar:IsShown()), "off by default")
-	eq(#r:findText("Sort: Price", false, true), 0, "no Sort chip on screen")
+	eq(#r:findText("Sort:", false, true), 0, "no Sort chip on screen")
 	LB.SetFreeOnly(true)
 	W.drivers["bob-test"].state = "busy"
 	W.drivers["bob-test"].queue = 2
@@ -246,15 +247,15 @@ test("2.8.1 ride home: Sort and Open now are off by default; W.db.listButtons br
 	UI.RefreshNow()
 	w:advance(0.5)
 	ok(s.listBar and s.listBar:IsShown(), "on: the chips show")
-	ok(#r:findText("Sort: Price", false, true) > 0, "on: the Sort chip reads Sort: Price")
+	ok(#r:findText("Sort: Best", false, true) > 0, "on: the Sort chip reads Sort: Best")
 	ok(LB.FreeOnly(), "on: Open now (still on this session) filters again")
 	eq(#w.errors, 0, "no Lua errors")
 end)
 
-test("2.8.1 ride home: Where to? is 38 high, the place chips are drawn 26 in a 32 high row, and the words fit in nine languages", function()
+test("2.8.1 ride home: Where to? is 36 high, the place chips are drawn 26 in a 32 high row, and the words fit in nine languages", function()
 	for _, loc in ipairs(LOCALES) do
 		local w, r, s = setup({ locale = loc })
-		eq(math.floor(s.search:GetHeight() + 0.5), 38, loc .. ": Where to? height")
+		eq(math.floor(s.search:GetHeight() + 0.5), 36, loc .. ": Where to? height")
 		ok(not s.search.hint:IsTruncated(), loc .. ": the Where to? words fit")
 		local shown = 0
 		for _, c in ipairs(s.chips.list) do

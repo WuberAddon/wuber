@@ -92,6 +92,51 @@ test("v3 portal: the grey pictures take the theme's colour, at the size the scre
 	clean(w)
 end)
 
+-- which way round the colour wheel a colour lies (0 to 1) and how rich it is
+local function hue(r, g, b)
+	local hi, lo = math.max(r, g, b), math.min(r, g, b)
+	local d = hi - lo
+	if d < 0.001 then return 0, 0 end
+	local h = hi == r and ((g - b) / d) % 6 or hi == g and (b - r) / d + 2 or (r - g) / d + 4
+	return h / 6, d / hi
+end
+test("v3 portal: in all eighteen themes the grey swirl has the theme's own colour, clear of the dark disc behind it, and the old picture its own violet", function()
+	for _, pictures in ipairs({ true, false }) do
+		local w, _, W, _, portal = stage(pictures)
+		local Th, list = W.Theme, {}
+		for _, id in ipairs(Th.THEME_ORDER) do list[#list + 1] = id end
+		for _, id in ipairs(Th.Skins.Order()) do list[#list + 1] = id end
+		eq(#list, 18, "eighteen themes")
+		local p = portal(220, { ring = true })
+		p:Set({ open = 1 })
+		w:advance(1)
+		local seen, n = {}, 0
+		for _, id in ipairs(list) do
+			Th.ApplyTheme(id, true)
+			local r, g, b = p.swirl:GetVertexColor()
+			if pictures then
+				local h, rich = hue(r, g, b)
+				local want, full = hue(Th.RGB("accent"))
+				local off = math.abs(h - want)
+				off = math.min(off, 1 - off)
+				ok(off < 0.03 or full < 0.05, ("%s: the swirl's colour is the theme's (%.2f, the accent's %.2f)"):format(id, h, want))
+				ok(rich > 0.2 or full < 0.35, id .. ": and not washed out, " .. rich)
+				local d = { p.dark:GetVertexColor() }
+				local c = Th.Contrast({ r, g, b }, d)
+				ok(c >= 3, ("%s: it stands out from the disc, %.1f to 1"):format(id, c))
+				local key = ("%.2f %.2f %.2f"):format(r, g, b)
+				if not seen[key] then seen[key], n = true, n + 1 end
+			else
+				eq(file(p.swirl), "portal_still", id .. ": the picture of 2.9")
+				eq(rgb(p.swirl), "1.00 1.00 1.00", id .. ": untinted")
+				ok(not p.swirl:IsDesaturated(), id .. ": in its own violet")
+			end
+		end
+		ok(not pictures or n >= 12, "control: the themes differ (" .. n .. " colours)")
+		T.clean(w)
+	end
+end)
+
 test("v3 portal: it never takes the mouse, scales nothing and has no words in it", function()
 	local w, c, _, _, portal = stage(true, "full")
 	local n = #c.widgets

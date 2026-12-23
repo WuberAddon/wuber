@@ -698,6 +698,11 @@ local function paintTab(b)
 	local c = active and "accent" or ((b.hover or b.wuberPressed) and "white" or "offText")
 	if b.pick then
 		if active then b.pick:SetColor(T.Look("tabbar.pick")) end
+		local bend = math.min(T.Look("picked.radius"), HEAD.bar / 2 - 5) -- (the corner of what is chosen, in this look)
+		if b.pickBend ~= bend then
+			b.pickBend = bend
+			for _, k in ipairs({ "TL", "TR", "BL", "BR" }) do b.pick.parts[k]:SetSize(bend, bend) end
+		end
 		if b.picked ~= active then
 			b.picked = active
 			b.pick:SetShown(active)
@@ -741,7 +746,7 @@ local function tabButton(name)
 	b:RegisterForClicks("LeftButtonUp")
 	b.tabName = name
 	if ui.phone and ui.phone.glass then
-		b.pick = T.NineSlice(b, "rounded", 14, 0.25, "BACKGROUND", 0, -5, nil, true)
+		b.pick = T.NineSlice(b, "rounded", 14, 0.25, "BACKGROUND", 0, -5, nil, true) -- (its corner: paintTab)
 	end
 	b.glyph = T.Icon(b, TAB_GLYPH[name] or "circle", HEAD.glyph, "offText", "ARTWORK")
 	b.glyph:SetPoint("TOP", b, "TOP", 0, -8)
@@ -988,7 +993,7 @@ end
 -- While anything here moves no slot lies still (hold). A chosen tab or another Ride screen puts an open page away at once.
 local leavePages, eachPage
 do
-	local PAGE = { x = 14, y = 12, text = 58, row = 44, big = 46, air = 6, level = 20, dot = 8, pitch = 14 }
+	local PAGE = { x = 14, y = 12, text = 58, row = 44, big = 46, air = 6, level = 20, dot = 8, dots = 8, pitch = 14 }
 	local Page = {}
 	local open = {} -- the pages that page:Open() put up, the uppermost last
 
@@ -1050,7 +1055,9 @@ do
 	local function tall(fs)
 		if (fs:GetText() or "") == "" then return 0 end
 		local lines = (N(fs:GetStringHeight()) or 0) > 0 and N(fs:GetNumLines()) or nil
-		return T.TextHeight(fs, lines)
+		local high = T.TextHeight(fs, lines)
+		-- (the client's own font, Russian, Korean and Chinese, is drawn taller)
+		return T.poppins == false and math.max(high, math.ceil(N(fs:GetStringHeight()) or 0)) or high
 	end
 
 	-- the header: the heading and what stands under it, in the room the window's buttons leave, and the content below them. A
@@ -1072,7 +1079,7 @@ do
 		end
 		local titleH = tall(p.title)
 		local below = quiet and tall(p.small) + 2 or 0
-		if up and not p.big then below = below + PAGE.dot + 4 end
+		if up and not p.big then below = below + PAGE.dot + PAGE.dots end -- (clear of the title's own tails)
 		local mid, x, y = PAGE.y + HEAD.btn / 2, PAGE.text, PAGE.big
 		if p.big then x = p.pad else y = math.max(PAGE.air, mid - (titleH + below) / 2) end
 		p.title:ClearAllPoints()
@@ -1390,7 +1397,7 @@ local function wantedScreen()
 	return "home"
 end
 
-local function goTo(name, arg, instant)
+local function goTo(name, arg, instant, unseen)
 	local new = screens[name]
 	if not new then return end
 	leavePages("Ride") -- (3.0.0) a page pushed over the Ride tab (UI.Page) never lies over another screen of it
@@ -1426,7 +1433,8 @@ local function goTo(name, arg, instant)
 		if dir > 0 then A.Push(new.frame, old.frame, opts) else A.PopPage(old.frame, new.frame, opts) end
 	end
 	if new.enter then W.Safe("screen " .. name, new.enter, arg) end
-	if new.update then W.Safe("screen " .. name, new.update) end
+	-- (unseen: the window is only being made, and its opening paints the page as soon as it can be seen)
+	if new.update and not unseen then W.Safe("screen " .. name, new.update) end
 	hold("screen", 0.34)
 	if UI.UpdateStatusBar then W.Safe("status bar", UI.UpdateStatusBar) end
 	notePage()
@@ -1854,7 +1862,7 @@ buildWindow = function() -- (nil: the files its pages stand on are not loaded, a
 	ui.splash:SetFrameLevel(win:GetFrameLevel() + HEAD.splash) -- over the header's buttons too
 	-- Settings is built the first time the window opens (onShowRefresh above), not at login; BuildSettings does nothing once the panel exists
 
-	goTo(wantedScreen(), nil, true)
+	goTo(wantedScreen(), nil, true, true)
 	return win
 end
 

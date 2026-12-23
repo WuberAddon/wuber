@@ -241,7 +241,7 @@ local PICKED, picked = { bg = 0, hover = 0.12, press = 0.22 }, { bg = {}, hover 
 local function glassStyle(name, field)
 	if name == "primary" then return DAY[field] and T.IsLight() and T.Look(DAY[field]) or nil end
 	if name ~= "violet" then return nil end
-	if field == "text" then return "white" elseif field == "border" then return "accent" end
+	if field == "text" then return "white" elseif field == "border" then return T.Look("picked.border") end
 	local c = picked[field]
 	if not c then return nil end
 	c[1], c[2], c[3] = T.RGB(T.Look("picked.fill"))
@@ -416,13 +416,14 @@ end
 --   b:SetOff(why)         looks off; a click still arrives and says why. nil: on again. b.inactive is true or false with it.
 --   b:Say(words, upto, icon)  other words for upto seconds (2), or "fight": until the fight ends (icon: "check" for a "Saved"). Then its own words again,
 --       also when b:SetLabel or b:Offer gave it new ones meanwhile. In a column, a list or a T.ItemRow it gets the room for them.
---   offer.sure = words    the first click shows them for 4 seconds and only a second one acts. Never on a slot's button.
+--   offer.sure = words    the first click shows them for 4 seconds and only a second one acts, 0.4 s later at the soonest: a double
+--                         click is no answer. Never on a slot's button.
 -- One button has one offer. What a right click did on the older pages ("Set goal" also cleared the goal) is a button of its own: nobody
 -- finds a right click, and nobody is told of it.
 -- A button without words (a switch, a cross) shows what it says and asks in its tooltip, or in a toast when the mouse isn't on it.
 -- how: { words = function(b, words, foot, icon), off = function(b, off), run = function(b, act) -> ok }: how this kind of button
 --   shows its words, shows that it is off, and runs its act. All may be left out.
-local SURE_FOR, SAY_FOR = 4, 2
+local SURE_FOR, SURE_AFTER, SAY_FOR = 4, 0.4, 2
 local Offers = {}
 
 local function sameFlat(a, b)
@@ -521,11 +522,12 @@ local function offerClick(b)
 	if not a.act or (from and from ~= a.turn) then return end
 	if a.sure and not a.armed then
 		local token = {}
-		a.armed, a.say = token, nil
+		a.armed, a.armedAt, a.say = token, GetTime(), nil
 		showWords(b, a)
 		W.After(SURE_FOR, function() if a.armed == token then disarm(b, a) end end)
 		return
 	end
+	if a.sure and GetTime() - a.armedAt < SURE_AFTER then return end
 	disarm(b, a)
 	if a.how.run then a.how.run(b, function() return runAct(a) end) else runAct(a) end
 end
@@ -1620,11 +1622,11 @@ end
 function T.TipArea(parent, title, text, over)
 	local f = CreateFrame("Frame", nil, parent)
 	f:SetAllPoints(over or parent)
-	if type(f.SetMouseClickEnabled) == "function" then -- (else no tooltip rather than a dead spot)
-		f:EnableMouse(true)
-		f:SetMouseClickEnabled(false)
-	end
-	return T.Tip(f, title, text)
+	T.Tip(f, title, text)
+	local through = type(f.SetMouseClickEnabled) == "function" -- (else no tooltip rather than a dead spot)
+	f:EnableMouse(through)
+	if through then f:SetMouseClickEnabled(false) end -- (last: a game that turns the mouse on with the tooltip's script would have the click back)
+	return f
 end
 
 -- The tip again, now (its words changed while the mouse is over it).

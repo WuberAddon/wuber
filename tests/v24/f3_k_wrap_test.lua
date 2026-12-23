@@ -4,7 +4,10 @@
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
-test("v24 f3k: a long place name on the route pill wraps onto a second line, whole, at full size", function()
+-- (the words wrap as in the game)
+local function inRealWords(fn) return function() dofile(T.dir .. "/v3_riderparts/realwords.lua")(T, fn) end end
+
+test("v24 f3k: a long place name on the route pill wraps onto a second line, whole, at full size", inRealWords(function()
 	local w = T.newWorld()
 	local r = T.rider(w)
 	local W = r.W
@@ -13,16 +16,16 @@ test("v24 f3k: a long place name on the route pill wraps onto a second line, who
 	local name = "The Stranglethorn Vale Rebel Camp Of The Long Name"
 	h:Set(name, "Undercity", "zeppelin")
 	w:advance(0.1)
-	eq(h.fromShown, name, "the origin is whole, not cut with ...")
+	ok(not H.truncation(h.from), "the origin is whole, not cut with ...")
 	eq(h.from.wuberText, name, "the label holds the whole name")
 	ok(not tostring(h.from:GetText() or ""):find("...", 1, true), "no ... in what is drawn")
-	ok(h.from.wuberWrapOn or h.from.wuberWrapped, "the label wraps")
+	ok(h.from.wuberMeasure.height > h.from.wuberPx * 2, "the label wraps")
 	eq(h.from.wuberPx, 12, "at full size")
 	ok(H.rect(h).w <= 324.5, "the pill stays inside its width: " .. H.rect(h).w)
 	local r1, r2 = H.rect(h.from), H.rect(h)
 	ok(r1.h <= r2.h + 0.5, "the two lines sit inside the pill: label " .. r1.h .. " pill " .. r2.h)
 	T.clean(w)
-end)
+end))
 
 test("v24 f3k: a long customer note on the Customers list wraps, whole, and the row grows to hold it", function()
 	local w = T.newWorld()

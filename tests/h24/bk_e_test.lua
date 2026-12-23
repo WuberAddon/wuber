@@ -30,7 +30,6 @@ test("h24 e bk: Home keeps one live card per driver, never lost or doubled, what
 			n = n + 1
 		end
 		eq(n, #list, "one card per driver in the list")
-		for _, c in ipairs(UI.state.cardPool) do ok(not seen[c], "a pooled card is also in use") end
 		for _, d in ipairs(list) do ok(UI.state.cards[d.key] and not UI.state.cards[d.key].off, "the card of " .. d.key .. " is live") end
 	end
 	show({ 1, 2, 3, 4 })

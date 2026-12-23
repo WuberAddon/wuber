@@ -58,8 +58,12 @@ local function walking(c)
 	return out
 end
 
-local function scan(c, extra)
+local function scan(c, extra, picture)
 	local out, seen = {}, walking(c)
+	if picture then seen[picture] = true end
+	-- (3.0.0) What's new has a portal for its picture (W.FX.Portal): its light is that picture's own, 58 wide
+	local news = c.env.WuberNewsCard
+	if news and news.pic then seen[news.pic] = true end
 	found(c.env.WuberFrame, out, seen, "")
 	for _, f in ipairs(extra or {}) do found(f, out, seen, "") end
 	return out
@@ -90,7 +94,10 @@ test("d1 b: the driver's phone draws no glow, shine or glowing outline", functio
 	w:advance(2)
 	T.openDrive(d)
 	w:advance(3)
-	local out = scan(d)
+	-- (3.0.0) nobody in the queue: a portal stands there (W.FX.Portal), and its light is that picture's own, inside the ring
+	local portal = d.W.Driver.ui.console.empty.portal
+	ok(portal and H.visible(portal), "control: the empty queue's portal")
+	local out = scan(d, nil, portal)
 	ok(#out == 0, #out .. " glow textures shown:\n  " .. table.concat(out, "\n  "))
 	T.clean(w)
 end)

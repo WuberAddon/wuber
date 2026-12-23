@@ -47,7 +47,7 @@ end)
 
 -- the known findings: { locales, screens, a text of the report line }
 local KNOWN = {
-	{ "zhCN", "earnings_heatmap", "tofu: U+2013", "tofu: U+2013", "an en dash is not in the model of ARKai_T (GB2312): a guess about the real font" },
+	{ "ruRU", "settings_driving", "words: ", "budget 70", "the two quiet lines of what Wuber won't do stand on the driving page" },
 }
 
 local function runCheck(locales, screens)

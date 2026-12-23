@@ -9,7 +9,7 @@ Drive/Book.lua	1	read it before 3.0
 Drive/Leads.lua	1	read it before 3.0
 Drive/Log.lua	1	read it before 3.0
 Drive/Queue.lua	1	read it before 3.0
-FX/Nameplates.lua	6	read it before 3.0
+FX/Nameplates.lua	4	read it before 3.0
 Net/Base.lua	3	read it before 3.0
 Net/Beacons.lua	18	read it before 3.0; the glow of a very low fare: only drawing
 Net/Bounty.lua	1	read it before 3.0
@@ -41,10 +41,12 @@ UI/Map/Map.lua	1	the "from" price of a place on the world map: asks only whether
 UI/Map/Pins.lua	1	a driver's pin on the world map: asks only whether a fare is very low, to draw the pin plain; a told row is only shown
 UI/Minimap.lua	1	read it before 3.0
 UI/Moments.lua	1	read it before 3.0
+UI/Rider/Cards.lua	1	one driver's row: asks only whether their fare is very cheap, to draw the row quieter; a told row is drawn like any other
 UI/Rider/Confirm.lua	1	Ride home's Where to?, moved here from UI/Rider/Home.lua: leaves told rows out
 UI/Rider/Done.lua	2	the next best driver after a no: asks only whether a fare is very low, to name such a driver last; a row is shown, its click opens the driver's page
+UI/Rider/HeardRows.lua	2	asks only whether any driver is open, as the list itself says it (UI.Driver), before the sellers heard in chat are shown; a told row counts as it does in the list
 UI/Rider/Home.lua	1	read it before 3.0
-UI/Rider/ListBar.lua	3	read it before 3.0
+UI/Rider/ListBar.lua	4	the driver list: puts the rows in order, keeps the open ones, counts the places for the chips; a told row is only shown
 UI/Rider/ScrollHop.lua	5	read it before 3.0
 UI/Rider/WorldMap.lua	1	a driver's pin in the World view: asks only whether a fare is very low, so that it leads no place; a told row is only shown
 UI/Secure.lua	3	read it before 3.0

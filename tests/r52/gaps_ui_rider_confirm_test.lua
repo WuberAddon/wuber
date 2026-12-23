@@ -65,11 +65,11 @@ test("ui.rider.confirm: contract (registered, deps, header, public names)", func
 		["Mod.againLine"] = "function", ["Mod.againChip"] = "function", ["Mod.aboutLines"] = "function", ["Mod.aboutBuild"] = "function",
 		["Mod.foldedAbout"] = "function", ["Mod.wideBlocks"] = "function", ["Mod.widenDial"] = "function", ["Mod.sideUpdate"] = "function",
 		["Mod.foldBuild"] = "function", ["Mod.foldLayout"] = "function", ["Mod.side"] = "table",
-		["Mod.ROW_AGAIN"] = "number", ["Mod.DIAL_SHORT"] = "number", ["Mod.PVP_COMPACT"] = "number",
+		["Mod.DIAL_FOLDED"] = "number", ["Mod.DIAL_SHORT"] = "number", ["Mod.PVP_COMPACT"] = "number",
 		["UI.TierChip"] = "function", ["UI.RaincheckCover"] = "function", -- the header's API line (RaincheckCover is defined in Pay.lua)
 	})
 	ok(Mod, "W.Mod(\"UI.Rider.Confirm\")")
-	eq(Mod.ROW_AGAIN, 90, "the driver card with the again chip is 90 high") -- Confirm.lua:812
+	eq(Mod.DIAL_FOLDED, 76, "the flight card, one line of verdict")
 	eq(Mod.DIAL_SHORT, 62, "the short flight card") -- Confirm.lua:810
 	eq(Mod.PVP_COMPACT, 50, "the compact PvP warning") -- Confirm.lua:811
 	T.clean(w)

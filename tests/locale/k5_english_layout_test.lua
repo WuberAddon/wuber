@@ -48,14 +48,13 @@ local function rankProbe(german)
 	W.Driver.RefreshNow()
 	w:advance(1)
 	W.Driver.RefreshNow()
-	local word = d.W.L["Chauffeur"]
-	local fs
-	for _, f in ipairs(d:findText(word .. " \194\183 ", nil, true)) do
+	local word, fs = d.W.L["Chauffeur"], nil
+	ok(#d:findText(word, true, true) > 0, "the title stands on the console (" .. tostring(word) .. ")")
+	for _, f in ipairs(d:findText(d.W.L["Has The Knowledge"], nil, true)) do
 		if plain(f:GetText()):find("999", 1, true) then fs = f end
 	end
 	ok(fs, "the rank line is on the console (" .. tostring(word) .. ")")
-	local out = { text = plain(fs:GetText()), lines = fs.wuberLines, wrapped = fs.wuberWrapped or false, px = fs.wuberPx,
-		cardH = fs:GetParent():GetHeight() }
+	local out = { text = plain(fs:GetText()), cut = fs:IsTruncated(), px = fs.wuberPx, below = fs:GetBottom() - d.W.Mod("UI.Driver.Draw").side().rank:GetBottom() }
 	T.clean(w)
 	return out
 end
@@ -64,17 +63,15 @@ end
 -- when its words need them (the old English-only one-line size is gone)
 test("locale k5 english layout: a Chauffeur's rank line takes the lines it needs in English as in German", function()
 	local en = rankProbe(false)
-	eq(en.text, "Chauffeur \194\183 999 summons \194\183 1 to Has The Knowledge", "English: the line")
-	-- (F6: the English-only one-line size is gone: the label takes its second line, wrapped, as in German)
-	eq(en.lines, 2, "English: the label takes a second line (the base let it have one only)")
-	eq(en.wrapped, true, "English: it wraps (the base: it did not)")
-	-- (F6: it wraps at 12 instead of shrinking to 11)
-	eq(en.px, 12, "English: drawn at 12 (the base shrank it to 11)")
-	eq(en.cardH, 68, "English: the card's height, as before")
+	eq(en.text, "999 summons \194\183 1 to Has The Knowledge", "English: the line under the title")
+	eq(en.cut, false, "English: every word can be read")
+	eq(en.px, 12, "English: drawn at its own size, never shrunk to fit")
+	ok(en.below >= 12, "English: the card is tall enough for it")
 	local de = rankProbe(true)
 	ok(de.text:find("999", 1, true) and de.text ~= en.text, "German: the line is translated (" .. de.text .. ")")
-	ok((de.lines or 1) >= 2, "German: the label may take the lines it needs (" .. tostring(de.lines) .. ")")
-	eq(de.wrapped, true, "German: it wraps")
+	eq(de.cut, false, "German: every word can be read")
+	eq(de.px, 12, "German: drawn at the same size")
+	ok(de.below >= 12, "German: the card is tall enough for it")
 end)
 
 ---------------------------------------------------------------------------
@@ -145,8 +142,8 @@ local function casterProbe(german)
 		if r:IsShown() and r.p and r.p.key == W.myKey then me = r end
 	end
 	ok(me and zed, "both Warlocks are rows")
-	local out = { text = plain(zed.sub:GetText()), lines = zed.sub.wuberLines, wrapped = zed.sub.wuberWrapped or false, px = zed.sub.wuberPx,
-		rowH = zed:GetHeight(), step = offsetY(me) - offsetY(zed), room = zed.sub.wuberRoom }
+	local out = { text = plain(zed.sub:GetText()), lines = zed.sub:GetNumLines(), cut = T.H.truncation(zed.sub), px = zed.sub.wuberPx,
+		rowH = zed:GetHeight(), meH = me:GetHeight(), step = me:GetTop() - zed:GetTop() }
 	DR.Crew = crew
 	T.clean(w)
 	return out
@@ -155,19 +152,14 @@ end
 test("locale k5 english layout: a long English caster line takes the lines it needs, as in German", function()
 	local en = casterProbe(false)
 	eq(en.text, "casts second \194\183 12 shards \194\183 not heard lately", "English: the line")
-	-- (F6: the label takes a second line, wrapped, as in German; the base kept one line)
-	eq(en.lines, 2, "English: the label takes a second line (the base let it have one only)")
-	eq(en.wrapped, true, "English: it wraps (the base: it did not)")
-	eq(en.room, 178, "English: its room (the base: its anchors')")
-	eq(en.px, 11, "English: drawn at the size it always had")
-	-- (F6: the row grows by the second line, 50 to 54; the step of 56 still clears it)
-	eq(en.rowH, 54, "English: the row grows with its second line (the base: 50)")
-	eq(en.step, 56, "English: the rows step 56, as before")
+	eq(en.cut, nil, "English: no word of it is cut")
+	ok(en.px >= 11, "English: it does not shrink to fit")
+	ok(en.lines == 1 or en.rowH > en.meH, "English: the row grows with a second line (" .. en.meH .. ", " .. en.rowH .. ")")
+	ok(en.step >= en.meH, "English: the rows stand clear of each other")
 	local de = casterProbe(true)
 	ok(de.text:find("12", 1, true) and de.text ~= en.text, "German: the line is translated (" .. de.text .. ")")
-	eq(de.lines, 2, "German: two lines")
-	eq(de.wrapped, true, "German: it wraps")
-	ok(de.rowH > 50, "German: the row grows with it (" .. tostring(de.rowH) .. ")")
+	eq(de.cut, nil, "German: no word of it is cut")
+	ok(de.lines == 1 or de.rowH > de.meH, "German: the row grows with it (" .. tostring(de.rowH) .. ")")
 end)
 
 ---------------------------------------------------------------------------

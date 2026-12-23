@@ -18,15 +18,23 @@ local function crewPage(locale)
 	return w, a, W, s
 end
 
+local function tip(b, field)
+	local v = b.wuberTip and b.wuberTip[field]
+	if type(v) == "function" then return v(b) end
+	return v
+end
+
 test("locale stage 2: a German driver's Crew page reads German (headings, split cards, buttons, tips)", function()
 	local w, a, W, s = crewPage("deDE")
 	eq(W.Locale.Code(), "deDE")
 	ok(W.L["Fair split"] ~= "Fair split" and W.L["Run the setup again"] ~= "Run the setup again", "deDE translates the page")
-	eq(s.head1:GetText(), W.L["In your crew"], "the crew heading")
-	eq(s.splitHead:GetText(), W.L["Fair split"], "the split heading")
+	eq(s.head1.title:GetText(), W.L["In your crew"], "the crew heading")
+	eq(s.splitHead.title:GetText(), W.L["Fair split"], "the split heading")
 	ok(#a:findText(W.L["How the shift's gold is split"], true, true) > 0 or #a:findText(W.L["How the shift's gold is split"], false, false) > 0, "the split card's title")
-	eq(s.wizard.wuberTip and s.wizard.wuberTip.title, W.L["Run the setup again"], "the setup pill's tip")
-	eq(s.leave.wuberTip and s.leave.wuberTip.text, W.L["You stop helping this captain: no more portal calls, their invites aren't accepted for you. Click twice."], "the leave tip")
+	eq(tip(s.wizard, "title"), W.L["Run the setup again"], "the setup pill's tip")
+	W.Drive.IsCaptain = function() return false end
+	s.update()
+	eq(tip(s.leave, "text"), W.L["You stop helping this captain: no more portal calls, their invites aren't accepted for you. Click twice."], "the leave tip")
 	local says = W.Lf("Crew is full (%d players)", 8)
 	ok(says ~= "Crew is full (8 players)", "the full-crew toast in German: " .. says)
 	T.clean(w)
@@ -34,9 +42,9 @@ end)
 
 test("locale stage 2: an English driver's Crew page reads the same English as before", function()
 	local w, a, W, s = crewPage(nil)
-	eq(s.head1:GetText(), "In your crew")
-	eq(s.splitHead:GetText(), "Fair split")
-	eq(s.wizard.wuberTip and s.wizard.wuberTip.title, "Run the setup again")
+	eq(s.head1.title:GetText(), "In your crew")
+	eq(s.splitHead.title:GetText(), "Fair split")
+	eq(tip(s.wizard, "title"), "Run the setup again")
 	eq(W.Lf("Crew is full (%d players)", 8), "Crew is full (8 players)")
 	eq(W.Lf("You're in %s's crew: you get the call to click the portal, and their invites are accepted for you.", "Ana"), "You're in Ana's crew: you get the call to click the portal, and their invites are accepted for you.")
 	T.clean(w)

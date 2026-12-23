@@ -84,7 +84,7 @@ end
 local function findTipTarget(root, matchText, depth, seen)
 	depth = depth or 0
 	seen = seen or {}
-	if type(root) ~= "table" or depth > 14 or seen[root] then return nil end
+	if type(root) ~= "table" or depth > 40 or seen[root] then return nil end
 	seen[root] = true
 	local tip = rawget(root, "wuberTip")
 	if type(tip) == "table" then

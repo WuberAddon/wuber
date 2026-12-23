@@ -70,6 +70,9 @@ end)
 
 test("c2807 #151 2 the driver console's tip names the Options button, not '...'", function()
 	local w, a = driverWorld()
+	a.W.Drive.Sorted = function() return { { key = "dan-testrealm", name = "Dan-TestRealm", state = "queued", at = a.env.GetTime() } } end -- (3.0.0: said while there is a name to hold)
+	a.W.Driver.RefreshNow()
+	w:advance(1)
 	ok(has(a, "Tip: hold a name (or tap its"), "control: the tip is on the console")
 	ok(has(a, "Tip: hold a name (or tap its Options button) for more."), "the tip names the Options button")
 	ok(not has(a, "tap its ..."), "no '...' button named")
@@ -166,9 +169,20 @@ test("c2807 #151 8 the hidden-drivers row says right-click works in Advanced mod
 	w:advance(1)
 	r.W.UI.UpdateSettings()
 	w:advance(0.5)
-	local row = r.W.UI.settings.hiddenRow:GetParent()
-	ok(row.subText and row.subText:find("ight-click a card to hide a driver.", 1, true), "control: the row's line is set: " .. tostring(row.subText))
-	eq(row.subText, "In Advanced mode, right-click a card to hide a driver.", "the row's words")
+	-- (3.0.0: the page is drawn from its data, and the row stands only while somebody is hidden)
+	local function line()
+		for _, g in ipairs(r.W.Mod("UI.Settings.Rows").Data("riding").groups) do
+			for _, row in ipairs(g.rows) do if row.id == "hidden" then return row.sub, row.tip end end
+		end
+	end
+	local sub = line()
+	eq(sub, "In Advanced mode, right-click a card to hide a driver.", "the row's words")
+	r.W.HideDriver("Bob")
+	r.W.UI.UpdateSettings()
+	w:advance(0.5)
+	local row = r.W.UI.settings.controls.hidden:GetParent()
+	local _, tip = line()
+	ok(row:IsVisible() and row.wuberTip.text == tip and tip:find("In Advanced mode, right-click", 1, true), "and the row's tooltip, once it stands: " .. tostring(row.wuberTip.text))
 	T.clean(w)
 end)
 

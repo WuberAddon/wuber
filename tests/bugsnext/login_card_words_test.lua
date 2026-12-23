@@ -167,7 +167,7 @@ test("login card words (2.9.1): What's new card main button keeps its words at l
 				checkButton(W, card.got, pillFillRGB(card.got, panelRGB), look .. " news small", bad, "Read more", true)
 				-- (2.8.0) Small card keeps x and hides "Not now" by design
 				ok(H.visible(card.close), look .. ": x button shown")
-				ok(not H.visible(card.notNow), look .. ": Not now stays hidden on small card (2.8.0)")
+				ok(not (card.notNow and H.visible(card.notNow)), look .. ": Not now stays hidden on small card (2.8.0)")
 				emptyOnScreen(S[r.env.UIParent].client, bad, look)
 			else
 				bad[#bad + 1] = look .. ": What's new card did not show (" .. tostring(Mod.Why()) .. ")"
@@ -321,20 +321,22 @@ test("login card words (2.9.1): unlaid-out SheetCard, post-fade RefreshTextUnder
 
 	local hitOpen = false
 	for _, fr in ipairs(refreshed) do
-		if fr == card.sheet or fr == card.sheet.card or fr == card then hitOpen = true end
+		if fr == card or fr == card.card then hitOpen = true end
 	end
-	ok(hitOpen, "SheetCard:Open() refreshes text under card once fade completes")
+	ok(hitOpen, "the card refreshes the text in it once its fade completes")
 
 	-- Aborting Open() via Close() mid-fade must NOT fire RefreshTextUnder
-	local countBefore = #refreshed
-	card.sheet:Close(true)
-	card:Show()
-	card.sheet:Open()
-	card.sheet:Close(true)
-	eq(#refreshed, countBefore, "aborted SheetCard:Open() does not call RefreshTextUnder")
-	card:Show()
-	card.sheet:Open()
+	-- (3.0.0: What's new is no T.SheetCard any more; the cards that still are keep this)
+	local other = Th.SheetCard(r.env.UIParent, 300, 200, "Another card")
+	other:SetPoint("BOTTOMLEFT", r.env.UIParent, "BOTTOMLEFT", 0, 0)
+	other:Open()
 	w:advance(0.5)
+	local countBefore = #refreshed
+	other:Close(true)
+	other:Show()
+	other:Open()
+	other:Close(true)
+	eq(#refreshed, countBefore, "aborted SheetCard:Open() does not call RefreshTextUnder")
 
 	-- Idle 0.25s watch ticks must not thrash ClearAllPoints on card.got
 	local clears = 0
@@ -348,8 +350,8 @@ test("login card words (2.9.1): unlaid-out SheetCard, post-fade RefreshTextUnder
 	btn.ClearAllPoints = origClear
 
 	-- Draw order and glass safety
-	ok((tonumber(btn:GetFrameLevel()) or 0) >= (tonumber(card.sheet.card:GetFrameLevel()) or 0),
-		"btn frame level >= sheet.card level")
+	ok((tonumber(btn:GetFrameLevel()) or 0) >= (tonumber(card.card:GetFrameLevel()) or 0),
+		"btn frame level >= the card's own")
 	local lblLayer = fs:GetDrawLayer()
 	local fillLayer = "BACKGROUND"
 	if btn.fill and btn.fill.rect and btn.fill.rect.parts then
@@ -357,7 +359,7 @@ test("login card words (2.9.1): unlaid-out SheetCard, post-fade RefreshTextUnder
 	end
 	ok((LAYER[lblLayer] or 0) > (LAYER[fillLayer] or 0), "label layer above pill fill")
 	ok(not (btn.fill and btn.fill.glass), "btn.fill not glass")
-	ok(not (card.sheet.card.bg and card.sheet.card.bg.glass), "sheet.card.bg not glass")
+	ok(not (card.card.bg and card.card.bg.glass), "the card's fill is not glass")
 
 	-- Live toggles: RefreshText, Glass, Theme, Colorblind, main window Show
 	local bad = {}

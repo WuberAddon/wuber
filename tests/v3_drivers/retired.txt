@@ -1,0 +1,5 @@
+# Old tests of the driver cards that went with their drawing code. tools/v3/README.md says how a line looks.
+tests/r34/r34_m2_founderchip_test.lua  the Founder chip that took the mouse is a plain word now, its tooltip is the row's (v3_drivers/data_test); a sign that does take the mouse passes clicks and hover on: r47/r47_g6_cardchips_test
+tests/v291/vig_zhcn_test.lua  there are no chips below a card's words any more; perf/cards_repaint_test: a row painted again is a fresh row, and nothing on a row lies over something else
+fewer tests/perf/cards_repaint_test.lua  the two cases that counted calls are one: a refresh that changes nothing sets no word, colour or picture
+fewer tests/r48/r48_e3b12_determinism_test.lua  the pool of cards filled by pairs() is gone (T.List keeps the rows); the other case stays

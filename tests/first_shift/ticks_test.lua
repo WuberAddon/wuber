@@ -172,28 +172,33 @@ test("first_shift: active alerts or riders move ticks below business without pus
 	T.openDrive(a)
 	local v = D.ui.console
 
-	-- Idle with #bad > 0: ticks live inside v.ready and v.firstShift stays hidden
-	ok(v.ready and v.ready:IsShown(), "v.ready shown when idle")
-	ok(not (v.firstShift and v.firstShift:IsShown()), "v.firstShift hidden when idle")
-	local idleReadyH = v.ready:GetHeight()
+	-- (3.0) the ticks have a card of their own, never inside the Ready card. Idle: near the top, over the riders
+	ok(v.firstShift and v.firstShift:IsShown(), "the ticks show when idle")
+	ok(v.firstShift:GetBottom() >= v.qhead:GetTop() - 0.5, "over the riders")
 
-	-- Simulate a 2-line card.title and 2-line card.shiftHead via GetStringHeight
-	local origTitleH = v.ready.title.GetStringHeight
-	local origHeadH = v.ready.shiftHead and v.ready.shiftHead.GetStringHeight
-	v.ready.title.GetStringHeight = function() return 40 end
-	if v.ready.shiftHead then v.ready.shiftHead.GetStringHeight = function() return 36 end end
+	-- Something is missing: the Ready card stands over them and is as tall as its words need
+	local old = T.H.textMetrics
+	T.H.textMetrics = dofile("tools/preview/textlayout.lua") -- (words wrap as in the game)
+	local text = "Two of your crew are missing"
+	DR.Readiness = function() return { { ok = false, text = text } } end
 	D.RefreshNow()
-	ok(v.ready:GetHeight() > idleReadyH + 20, "v.ready expands for 2-line title and shiftHead (was " .. tostring(idleReadyH) .. ", now " .. tostring(v.ready:GetHeight()) .. ")")
-	v.ready.title.GetStringHeight = origTitleH
-	if v.ready.shiftHead then v.ready.shiftHead.GetStringHeight = origHeadH end
+	ok(v.ready:IsShown() and v.ready:GetBottom() >= v.firstShift:GetTop() - 0.5, "the Ready card is over the ticks, never on them")
+	local one = v.ready:GetHeight()
+	text = "Two of your crew are missing, and the words here are so long that they need a second and maybe a third line of the card"
+	D.RefreshNow()
+	ok(v.ready:GetHeight() > one + 10, "the card grows with its words (was " .. one .. ", now " .. v.ready:GetHeight() .. ")")
+	ok(v.ready.lines[1].text:GetTop() <= v.ready.title:GetBottom() + 0.5, "the words stay under the heading")
+	ok(v.ready:GetBottom() >= v.firstShift:GetTop() - 0.5, "and push the ticks down")
 
-	-- With an active rider, v.ready drops its ticks (shrinking) and v.firstShift draws below
-	D.RefreshNow()
-	local baseReadyWithTicksH = v.ready:GetHeight()
+	T.H.textMetrics = old
+
+	-- With an active rider the ticks go to the end of the page; the Ready card stays where it was
+	local at = v.ready:GetTop()
 	DR.customers["bob rider"] = { name = "Bob Rider", key = "bob rider", state = "queued", source = "whisper" }
 	D.RefreshNow()
-	ok(not v.ready:IsShown() or v.ready:GetHeight() < baseReadyWithTicksH - 50, "v.ready hides or shrinks when active rider moves ticks to v.firstShift")
+	ok(math.abs(v.ready:GetTop() - at) < 0.5, "the Ready card did not move")
 	ok(v.firstShift and v.firstShift:IsShown(), "v.firstShift shown below when rider is queued")
+	ok(v.firstShift:GetTop() <= v.rows[1]:GetBottom() + 0.5, "under the riders")
 	ok(has(a, "Your first shift"), "Your first shift still visible with active rider")
 
 	T.clean(w)

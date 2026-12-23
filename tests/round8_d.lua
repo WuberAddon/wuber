@@ -176,7 +176,7 @@ test("r8 driver: cut - the crew chips' tips and Earnings' Crew view show this sh
 	eq(clicks, 9)
 	-- the console's crew chip: the tip says it
 	local chip
-	for _, b in ipairs(D.ui.console.chips) do if b:IsShown() and b.m and b.m.key == key(FARRA) then chip = b end end
+	for _, b in ipairs(D.ui.console.chips) do if b:IsShown() and b.wuberShown and b.wuberShown.id == key(FARRA) then chip = b end end
 	ok(chip, "Farra's chip")
 	local tip = tipOf(a, chip)
 	ok(tip:find("This shift: 9 clicks.", 1, true), tip)
@@ -197,16 +197,18 @@ test("r8 driver: cut - the crew chips' tips and Earnings' Crew view show this sh
 		return h
 	end
 	s.update()
-	local tr, br = T.H.rect(s.dash.targetText), T.H.rect(s.dash.bars[20])
+	local tr, br = T.H.rect(s.chart.target), T.H.rect(s.chart.bars[20].fill)
+	ok(br.h > 60, "control: the bar is tall")
 	ok(tr.l + tr.w <= br.l + 0.5 or tr.l >= br.l + br.w - 0.5, "the target label is clear of the tall bar")
-	s.who:SetValue("crew")
-	s.scope = "crew"
-	s.update()
+	a:clickOn(s.who.buttons[2])
+	w:advance(1)
 	ok(s.cut and T.H.visible(s.cut), "the This shift card")
-	eq(s.cut.lines[1].name.wuberText, "You", "me first")
-	eq(s.cut.lines[1].what.wuberText:match("^5 casts"), "5 casts", "my casts (then the share)")
-	eq(s.cut.lines[2].name.wuberText, "Farra Lock", "Farra")
-	eq(s.cut.lines[2].what.wuberText:match("^9 clicks"), "9 clicks", "her clicks (then the share)")
+	local me, her = s.cut.list:Row(key(T.ANITA)), s.cut.list:Row(key(FARRA))
+	eq(me.name:GetText(), "You", "me")
+	ok(me:GetTop() > her:GetTop(), "first")
+	eq(me.words:GetText():match("^5 casts"), "5 casts", "my casts")
+	eq(her.name:GetText(), "Farra Lock", "Farra")
+	eq(her.words:GetText():match("^9 clicks"), "9 clicks", "her clicks")
 	clean(w)
 end)
 
@@ -319,7 +321,7 @@ test("r8 driver: pass - an app rider's row shows '· Violet Otter' on its second
 	local D = W.Driver
 	local r1, r2 = D.ui.console.rows[1], D.ui.console.rows[2]
 	ok(r1.pass and T.H.visible(r1.pass), "the passphrase shows")
-	eq(r1.pass.wuberText, "· Violet Otter", "its words")
+	ok(r1.pass.label.wuberText:find("Violet Otter", 1, true), "its words: " .. r1.pass.label.wuberText)
 	eq(asked[1], "ride42|dan rider", "asked with the ride id and the rider's key")
 	ok(r1.pass:GetTop() < r1.name:GetBottom() + 1, "on the second line")
 	ok(not (r2.pass and r2.pass:IsShown()), "not for a whisper rider")
@@ -366,7 +368,9 @@ test("r8 driver: fold - the unfolded console: no rows left (round 13, I4); the f
 	local v = D.ui.console
 	-- (r18, the author 00:33) the riders are on the left under the buttons, once; the right has crew, takings, best hours
 	eq(shownRows(v.rows), 5, "the left lists the five riders")
-	ok(not v.crewHead:IsShown(), "no crew chips left")
+	eq(shownRows(v.chips), 0, "no crew chips left")
+	local head, side = v.crewHead, v.scroll:GetRight()
+	ok(not (head:IsVisible() and head:GetLeft() and head:GetLeft() < side), "and no heading over them")
 	ok(not (v.demand and v.demand:IsShown()), "no demand line left")
 	local all = texts(a)
 	ok(not all:find("Queue (5)", 1, true), "no second queue on the right: " .. all)
@@ -383,7 +387,7 @@ test("r8 driver: fold - the unfolded console: no rows left (round 13, I4); the f
 	eq(v.slot:GetLeft(), l0, "the slot's left")
 	eq(v.slot:GetTop(), t0, "the slot's top")
 	ok(shownRows(v.rows) >= 5, "folded: every row on the console")
-	ok(v.crewHead:IsShown(), "folded: the crew chips are back")
+	ok(v.crewHead:IsVisible() and shownRows(v.chips) == 3, "folded: the crew chips are back")
 	ok(not texts(a):find("Today's takings", 1, true), "the side pane is gone")
 	clean(w)
 end)

@@ -33,7 +33,7 @@ test("guards2 b20 wrap 1: Crew page wraps member news with shareNotes off, colou
 	a.W.UI.ShowDrive("crew")
 	w:advance(1)
 	local scr = a.W.UI.drive.screens.crew
-	local r1 = scr.members.get(1)
+	local r1 = scr.members.list[1]
 	ok(r1.sub:IsTruncated() ~= true, "member news line with shareNotes=off is not truncated")
 	eq(r1.sub:CanWordWrap(), true, "member news line wraps onto a second line")
 	ok(r1:GetHeight() >= (r1.name:GetStringHeight() or 0) + (r1.sub:GetStringHeight() or 0), "member card grew to fit wrapped news line (" .. tostring(r1:GetHeight()) .. ")")
@@ -89,11 +89,11 @@ test("guards2 b20 wrap 1: Crew page wraps member news with shareNotes off, colou
 	a2.W.UI.ShowDrive("crew")
 	w2:advance(1)
 	local scr2 = a2.W.UI.drive.screens.crew
-	local mBea, mCal = scr2.members.get(1), scr2.members.get(2)
+	local mBea, mCal = scr2.members.list[1], scr2.members.list[2]
 	if mBea.name:GetText():find("Cal", 1, true) then mBea, mCal = mCal, mBea end
 	eq(mBea.sub:GetText(), "offline", "disconnected in-group Wuber helper sub says offline")
 	eq(mCal.sub:GetText(), "Clicks the portal", "online Wuber helper sub says role without offline")
-	local rr, rg, rb = a2.W.Theme.RGB("red")
+	local rr, rg, rb = a2.W.Theme.RGB("bad") -- (version 3: the red that can be read on every look)
 	local mr, mg, mb = a2.W.Theme.RGB("muted")
 	local br, bg, bb = mBea.sub:GetTextColor()
 	local cr, cg, cb = mCal.sub:GetTextColor()
@@ -117,18 +117,20 @@ test("guards2 b20 wrap 1: Crew page wraps member news with shareNotes off, colou
 	a3.W.UI.ShowDrive("crew")
 	w3:advance(1)
 	local scr3 = a3.W.UI.drive.screens.crew
-	local justYou = scr3.members.get(1)
+	local justYou = scr3.members.list[1]
 	eq(justYou.sub:GetText(), "You need two others in your group to click the portal before you can open.", "Warlock Just you text")
 	ok(justYou.sub:IsTruncated() ~= true, "Just you sub is not truncated")
 	local tallH = justYou:GetHeight()
 	ok(tallH >= (justYou.name:GetStringHeight() or 0) + (justYou.sub:GetStringHeight() or 0), "Just you card grew to hold wrapped text")
-	ok(scr3.head2:IsShown(), "In your group heading shown below Just you")
-	ok(scr3.head2:GetTop() <= justYou:GetBottom() - 6, "head2 placed below the grown Just you card with full gap")
+	ok(justYou.sub:GetTop() - justYou.sub:GetStringHeight() >= justYou:GetBottom(), "the last line ends inside the card")
+	ok(scr3.head2.title:IsShown(), "In your group heading shown below Just you")
+	ok(scr3.head2.title:GetTop() <= justYou:GetBottom() - 6, "head2 placed below the grown Just you card with full gap")
 
 	-- Non-Warlock Just you line shows helper role text
 	a3.W.Drive.IsWarlock = function() return false end
 	scr3.update()
 	eq(justYou.sub:GetText(), "Clicks the portal", "non-Warlock Just you sub shows helper role")
-	ok(tallH > justYou:GetHeight(), "wrapped Just you card (" .. tallH .. ") was taller than one-line helper card (" .. justYou:GetHeight() .. ")")
+	-- (version 3: every row has room for a second line, so it need not be taller)
+	ok(tallH >= justYou:GetHeight(), "wrapped Just you card (" .. tallH .. ") was not lower than one-line helper card (" .. justYou:GetHeight() .. ")")
 	T.clean(w3)
 end)

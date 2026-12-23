@@ -1,7 +1,5 @@
--- (2.6.0 look) On the console's Riders list, "owes 50s" is a small gold-tinted tag right after the rider's state words
--- (gold words, the state words' size), not the bold right-hand text: the row's right end stays for the Options button,
--- and the tag never lies over that button. A rider who paid has no tag.
--- Before this change: "owes 50s" was the row's right-hand text (r.right) and there was no tag.
+-- On the console's Riders list "owes 50s" stands in gold at the end of the name's line, clear of the Options button; a rider who
+-- paid shows what they paid instead.
 -- Loaded by tests/run.lua with its helper table T (tests/look260/ is found by the folder sweep).
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
@@ -51,26 +49,18 @@ local function overlap(a, b)
 	return a:GetLeft() < b:GetRight() and b:GetLeft() < a:GetRight() and a:GetBottom() < b:GetTop() and b:GetBottom() < a:GetTop()
 end
 
-test("look260.owes tag: a landed rider who has not paid shows a gold owes tag beside the state, clear of Options", function()
+test("look260.owes tag: a landed rider who has not paid shows in gold what they owe, clear of Options", function()
 	local w, a, W = console({ rider("Eve Night", { state = "arrived" }), rider("Dan Rider", { state = "paid", paid = 5000 }) })
 	local v = W.Driver.ui.console
 	local r = rowOf(v, "Eve Night")
 	ok(r, "Eve's row shows")
-	local tag = r and r.owes
-	ok(tag and tag:IsVisible(), "the tag shows")
-	eq(tag and plain(tag.label:GetText()), "owes 50s", "its words")
-	local cr, cg, cb = W.Theme.RGB("gold")
-	local tr, tg, tb = tag.label:GetTextColor()
-	ok(math.abs(tr - cr) < 0.01 and math.abs(tg - cg) < 0.01 and math.abs(tb - cb) < 0.01, "gold words")
-	eq(W.Theme.SIZE.sub, tag.label.wuberPx or W.Theme.SIZE.sub, "the state words' size")
-	ok(tag.fill.colour == "gold" and (tag.fill.alpha or 1) < 0.5, "a low-alpha gold fill")
-	eq(plain(r.right:GetText() or ""), "", "no right-hand text")
-	ok(not overlap(tag, r.more), "the tag does not lie over the Options button")
-	ok(tag:GetLeft() >= r.what:GetLeft(), "after the state words")
-	ok(not tostring(tag.label:GetText()):find("...", 1, true), "not cut")
-	local tw = tag.label:GetStringWidth() or 0
-	ok(tw <= tag:GetWidth(), "the words fit their pill")
+	eq(r and plain(r.right:GetText()), "owes 50s", "its words, at the end of the name's line")
+	local cr, cg, cb = W.Theme.RGB("fare")
+	local tr, tg, tb = r.right:GetTextColor()
+	ok(math.abs(tr - cr) < 0.01 and math.abs(tg - cg) < 0.01 and math.abs(tb - cb) < 0.01, "in the colour of money")
+	ok(not overlap(r.right, r.more) and not overlap(r.right, r.what) and not overlap(r.right, r.name), "clear of Options and the other words")
+	ok(not r.right:IsTruncated(), "not cut")
 	local d = rowOf(v, "Dan Rider")
-	ok(d and not (d.owes and d.owes:IsVisible()), "a paid rider has no tag")
+	eq(d and plain(d.right:GetText()), "50s", "a paid rider owes nothing: what they paid")
 	T.clean(w)
 end)

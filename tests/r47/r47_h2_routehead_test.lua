@@ -20,6 +20,6 @@ test("r47 h2: AUD-166 a long destination with a zeppelin tag pushes the tag out 
 	w:advance(0.1)
 	local over = right(h.via) - right(h)
 	ok(over <= 0.5, "the route pill reads 'Orgrimmar to Feathermoon Stronghold [zeppelin]' but the zeppelin tag sticks out "
-		.. string.format("%.0f", over) .. " px past the pill's right edge (origin shrunk to '" .. tostring(h.fromShown) .. "')")
+		.. string.format("%.0f", over) .. " px past the pill's right edge (origin shrunk to '" .. tostring(h.from.wuberText) .. "')")
 	T.clean(w)
 end)

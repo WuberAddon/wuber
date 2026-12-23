@@ -276,18 +276,16 @@ test("request_covered 2.9.3 trigger 5: closing Bug sheet and standalone popups k
 	for _, fn in ipairs({
 		function()
 			local news = r.W.Mod("UI.WhatsNew")
-			if news and news.Card then
-				local c = news.Card()
-				c:Show()
-				c:Hide()
+			if news and news.Show then -- (3.0.0: it opens by Show and stands beside the window)
+				ok(news.Show(news.Version()), "What's new shows")
+				news.Hide()
 			end
 		end,
 		function()
 			local wk = r.W.Mod("UI.Weekly")
-			if wk and wk.Card then
-				local c = wk.Card()
-				c:Show()
-				c:Hide()
+			if wk and wk.Show then
+				ok(wk.Show("this"), "the week's card opened")
+				wk.Hide()
 			end
 		end,
 	}) do

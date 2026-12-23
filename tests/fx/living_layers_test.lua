@@ -455,9 +455,21 @@ test("LivingLayers.GlassStack: moving layers sit above screen fill and below car
 	local searchTex = home.search.fill and (home.search.fill.rect and home.search.fill.rect.parts.M or home.search.fill.parts[2])
 	local searchA = searchTex and S[searchTex] and S[searchTex].vertex and S[searchTex].vertex[4] or 1
 	ok(math.abs(searchA - 0.80) < 0.02, "Where to? fill carries Glass 20% (got " .. tostring(searchA) .. ")")
-	local rowsM = home.rows.bg and home.rows.bg.parts and home.rows.bg.parts.M
-	local rowsA = rowsM and S[rowsM] and S[rowsM].vertex and S[rowsM].vertex[4] or 1
-	ok(math.abs(rowsA - 0.80) < 0.02, "driver rows fill carries Glass 20% (got " .. tostring(rowsA) .. ")")
+	-- (3.0.0) the drivers' rows stand on the sheet itself: no fill of their own that could cover the moving layers
+	W.drivers["mia runner"] = { name = "Mia Runner", key = "mia runner", dest = "Undercity", price = 10000, state = "open", team = 3,
+		service = "Mia's Rides", heard = r.env.GetTime(), queue = 0, ver = "2.9.1" }
+	W.Fire("DRIVERS")
+	w:advance(0.5)
+	local filled = {}
+	for _, obj in ipairs(client.widgets) do
+		local st = S[obj]
+		if st.otype == "Texture" and shown(obj) and (st.parent == home.rows or home.rows.rows and st.parent == home.rows.rows[1])
+			and (st.layer == "BACKGROUND" or st.layer == "BORDER") and (obj:GetHeight() or 0) > 4 and (st.vertex and st.vertex[4] or 1) > 0.82 then
+			filled[#filled + 1] = tostring(st.texture)
+		end
+	end
+	ok(home.rows.rows and home.rows.rows[1] and shown(home.rows.rows[1]), "a driver's row is on screen")
+	eq(table.concat(filled, " "), "", "nothing solid behind the drivers' rows")
 	eq(home.rows:GetAlpha(), 1, "driver rows frame alpha stays 1 (text never fades)")
 
 	-- Drift over 2s

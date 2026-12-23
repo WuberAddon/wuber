@@ -202,6 +202,7 @@ test("17f copy name: other clicks unchanged (plain invite, right drop, shift-rig
 	D.RefreshNow()
 	local r3 = findRow(consoleRows(D), P3)
 	ok(r3 ~= nil, "row for shift-right-click block")
+	w:advance(1) -- (3.0.0: a row that has just come to its place takes no click for half a second)
 	a.mods.shift = true
 	a:clickOn(r3, "RightButton")
 	a.mods.shift = false
@@ -209,12 +210,19 @@ test("17f copy name: other clicks unchanged (plain invite, right drop, shift-rig
 	ok(not (a.env.WuberCopyName and a.env.WuberCopyName:IsShown()), "Shift-right-click does not open copy box")
 
 	-- 4) Ctrl-click marks paid
-	local P4 = "Dee Paid"
+	-- (3.0.0) both ride along in the driver's group: a rider in no group is let go within the second, before a new row takes a click
+	local P4, P5 = "Dee Paid", "Eli Both"
+	w:addBot(P4, { spot = "Undercity" })
+	w:addBot(P5, { spot = "Undercity" })
+	w:group({ T.ANITA, P4, P5 })
+	w:advance(1)
 	local c4 = DR.Request(P4, "manual")
 	DR.SetState(c4, "arrived")
 	D.RefreshNow()
 	local r4 = findRow(consoleRows(D), P4)
 	ok(r4 ~= nil, "row for ctrl-click paid")
+	w:advance(1)
+	r4 = findRow(consoleRows(D), P4)
 	a.mods.ctrl = true
 	a:clickOn(r4, "LeftButton")
 	a.mods.ctrl = false
@@ -222,12 +230,13 @@ test("17f copy name: other clicks unchanged (plain invite, right drop, shift-rig
 	ok(not (a.env.WuberCopyName and a.env.WuberCopyName:IsShown()), "Ctrl-click does not open copy box")
 
 	-- 5) Ctrl+Shift-click marks paid (no box)
-	local P5 = "Eli Both"
 	local c5 = DR.Request(P5, "manual")
 	DR.SetState(c5, "arrived")
 	D.RefreshNow()
 	local r5 = findRow(consoleRows(D), P5)
 	ok(r5 ~= nil, "row for ctrl+shift-click paid")
+	w:advance(1)
+	r5 = findRow(consoleRows(D), P5)
 	a.mods.ctrl = true
 	a.mods.shift = true
 	a:clickOn(r5, "LeftButton")

@@ -667,10 +667,10 @@ return function(Hunt)
 			ctx.W.UI.Refresh(true)
 			ctx:advance(0.6)
 			ctx:note("set driver rank 10, busy queue 2, group full")
-			if not (c.rankChip and ctx:visible(c.rankChip)) then
+			if not (c.medal and ctx:visible(c.medal)) then
 				ctx:fail("A driver with 10 verified summons shows no rank badge on their row.", joined(ctx))
 			end
-			local tip = hoverTip(ctx, c.rankChip)
+			local tip = hoverTip(ctx, c)
 			if not tip:find("Cabbie", 1, true) then
 				ctx:fail(("A driver with 10 verified summons shows '%s' instead of Cabbie."):format(tip), joined(ctx))
 			end

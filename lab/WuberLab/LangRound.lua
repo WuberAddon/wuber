@@ -199,7 +199,13 @@ ask("home_search", { "LNG-1", "LNG-2", "LNG-3" }, function(W)
 	if e then return e end
 	local S = X.scan(W)
 	local out = {}
-	out[#out + 1] = (wholeText(W, S, "Sort: Price", "LNG-1", "the list bar"))
+	local sort -- (the order the player has: "Best" until they pick another)
+	for _, key in ipairs({ "Sort: Best", "Sort: Price", "Sort: Ready now" }) do
+		local r, t = wholeText(W, S, key, "LNG-1", "the list bar")
+		sort = t and r or sort or r
+		if t then break end
+	end
+	out[#out + 1] = sort
 	local tell
 	for _, key in ipairs({ "Tell me when a driver comes online", "Tell me when one opens", "Tell me" }) do
 		local r, t = wholeText(W, S, key, "LNG-2", "the tell-me line")

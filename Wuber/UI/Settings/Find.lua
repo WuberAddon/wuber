@@ -1,9 +1,9 @@
 -- Module: UI.Settings.Find
--- Purpose: Settings search and the folded Settings home (round 9, G1): the search box, the matches
---   (each with its section) and the "No settings match" state, the home's section list with a
---   one-line summary of each, and the brief highlight of the row a match opens.
+-- Purpose: The way into Settings: its first page (folded: a row for each section with what it is set to, and the most used
+--   switches), the list of sections beside the rows (wide), the search with its matches, and the brief highlight of the row a match opens.
 -- API: (none: Settings' own parts, on Mod)
--- Internals: Mod.match, Mod.summary, Mod.build, Mod.place, Mod.paint, Mod.summaries, Mod.flash, Mod.why, Mod.lit, L, ICONS, QUICK, card, quick
+-- Internals: Mod.Data, Mod.Acts, Mod.match, Mod.searchable, Mod.summary, Mod.build, Mod.buildList, Mod.place, Mod.paint, Mod.summaries,
+--   Mod.flash, Mod.why, Mod.lit, L, QUICK
 -- What a match is: every Settings row (UI.Settings.Rows' row() lists it in st.index: label, its
 --   description and tooltip) plus its hidden search words (RowsMod.KEYWORDS[label]) and its
 --   section's name; every typed word must be in one of them (label matches first, then top to
@@ -11,14 +11,16 @@
 --   takes the keyboard by itself (no autofocus, no SetFocus): only the player's click does.
 -- A question works too (Polestar 18): with two or more words typed, question and filler words ("how do I",
 --   "turn off", "the", "?") are left out and the rest must match; one word is searched exactly as typed.
--- The home (design 2): three T.RowGroup cards in a scroll (f.groups: the section rows; f.quick, the three most
+-- The home (design 2): T.RowGroup cards in a scroll (f.groups: Advanced mode; the section rows; f.quick, the most
 --   used switches, each the same setting as the switch on its page; this window, Help, Report a bug), then the
 --   version line. A match's row is washed by the row itself (row:Wash: soft violet that fades away).
+-- The matches (3.0.0): rows of one card with a thin line between them. A click opens the match that stood in the row when the
+--   button went down; when the list changed meanwhile it does nothing.
 -- Why it matched (2.3.2, I30): a match whose name doesn't hold every typed word gets a grey line
 --   under its section, "matches: price" (the words that aren't in its name, fitted, never cut with
 --   "..."), and its tooltip lights those words in gold.
 -- Uses: UI.Settings.Rows, UI.Kit
--- Later: UI.Settings.Panel (SECTIONS, sectionRanges, search, openSection, openResult)
+-- Later: UI.Settings.Panel (SECTIONS, SectionShows, Acts: every click but a switch is an act of Panel)
 -- Events: listens (none); fires (none)
 -- Standalone: no
 -- Test: tests/ui/settings/find_test.lua
@@ -41,13 +43,26 @@ local T = W.Theme
 local Try = T.Try
 local UI = W.UI
 
--- the folded home: big title + hint, search box under them, section cards under that; the matches
-local L = { fieldY = 102, fieldH = 32, listY = 144, cardH = 54, gap = 6, resH = 50, resGap = 6, most = 40, flash = 1.6,
-	flashA = 0.18, groupGap = 12, paneH = KitMod.BODY_H, whyH = 14, whyPx = "caption" }
+-- fieldY, listY: the search box and what stands under it (the home, the wide list); resH: a match with one line of name and no "why"
+local L = { fieldY = 104, fieldH = 32, listY = 152, resH = 56, most = 40, flash = 1.6, flashA = 0.18, between = 16, whyH = 16, whyPx = "caption",
+	rowH = 44, rowGap = 4, linkGap = 16, cards = INNER, icon = 16 }
 Mod.L = L
 local ICONS = { riding = "ride", driving = "wheel", map = "pin", sound = "speaker", window = "phone_glyph", help = "question", bug = "bug" }
+-- the switches on the home: { the setting, its icon, only in Advanced mode }
+local QUICK = { { "advanced", "gear" }, { "autoAccept", "ride", true }, { "mapPins", "pin" }, { "sound", "speaker" } }
+Mod.QUICK = QUICK
+
+-- the placeholder: the longest of these that fits the box on one line (never cut, never wrapped)
+local HINTS = W.LWords(function() return { W.L["Ask or search: how do I mute sounds?"], W.L["Ask or search settings"], W.L["Search settings"] } end)
+Mod.HINTS = HINTS
 
 local function Panel() return W.Mod("UI.Settings.Panel") end
+local function advanced() return type(W.Advanced) == "function" and W.Advanced() == true end
+-- the window's size while none is chosen
+local function windowScale()
+	local win = UI.state and UI.state.win
+	return win and N(win:GetScale()) or 1
+end
 
 -- on or off for one switch. on and off (optional) are that switch's own words (W.LC("auto-accept", "on")), so a
 -- language can make them agree with the switch's name (French "activée", "activés"); where its file has none
@@ -57,68 +72,6 @@ local function onOff(v, on, off)
 	if own and own ~= (v and "on" or "off") then return own end
 	return v and W.L["on"] or W.L["off"]
 end
-
----------------------------------------------------------------------------
--- One line per section: what it is set to now
----------------------------------------------------------------------------
-
-local function badgeName()
-	local ch = type(W.Char) == "function" and call(W.Char)
-	local id = type(ch) == "table" and S(ch.badge) or nil
-	if not id or id == "" then -- (r54 B) a founder with no pick shows the crown (no badge saved at all counts too)
-		local mine = W.myKey
-		if type(W.IsCreator) == "function" and mine and W.IsCreator(mine) == true then return W.L["Founder (automatic)"] end
-		return W.L["none"]
-	end
-	for _, b in ipairs(type(W.BADGES) == "table" and W.BADGES or {}) do
-		if type(b) == "table" and b.id == id then return S(b.name) or id end
-	end
-	return id
-end
-
-local SUMMARY = {
-	riding = function(d)
-		local adv = type(W.Advanced) == "function" and W.Advanced() == true
-		if not adv then
-			return W.Lf("Tips %s · flight offers %s", onOff(RowsMod.tipsOn(), W.LC("tips", "on"), W.LC("tips", "off")),
-				onOff(d.birdTip ~= false and d.flightOffers ~= false, W.LC("flight offers", "on"), W.LC("flight offers", "off")))
-		end
-		return W.Lf("Auto-accept %s · your time %dg an hour", onOff(d.autoAccept ~= false, W.LC("auto-accept", "on"), W.LC("auto-accept", "off")), math.floor((N(d.timeValue) or 100000) / 10000 + 0.5))
-	end,
-	driving = function(d) return W.Lf("Badge: %s · advert %s", badgeName(), onOff(d.advertOnline ~= false, W.LC("advert", "on"), W.LC("advert", "off"))) end,
-	map = function(d)
-		return W.Lf("Map pins %s · minimap %s", onOff(d.mapPins ~= false, W.LC("map pins", "on"), W.LC("map pins", "off")),
-			onOff(not d.minimapHidden, W.LC("minimap", "on"), W.LC("minimap", "off")))
-	end,
-	sound = function(d)
-		local lvl = type(T.FxLevel) == "function" and S(T.FxLevel()) or "full"
-		local fx = lvl == "full" and W.L["full"] or lvl == "light" and W.L["light"] or lvl == "off" and W.LC("effects level", "off") or lvl
-		return W.Lf("Sound %s · effects %s · badges %s", onOff(d.sound ~= false), fx, onOff(d.plates ~= false, W.LC("badges", "on"), W.LC("badges", "off")))
-	end,
-	window = function(d)
-		local win = UI.state and UI.state.win
-		local s = N(d.scale) or (win and N(win:GetScale())) or 1
-		local adv = type(W.Advanced) == "function" and W.Advanced() == true
-		local pct = math.floor(s * 100 + 0.5)
-		if not adv then return d.winHeight == "tall" and W.Lf("Size %d%% · tall", pct) or W.Lf("Size %d%%", pct) end
-		local narrow = type(d.fold) == "table" and d.fold.narrow == true
-		return W.Lf("Size %d%% · wide pages %s", pct, narrow and W.LC("wide pages", "off") or W.L["auto"])
-	end,
-	help = function() return W.L["Why you might see few drivers"] end,
-	bug = function() return W.L["A report to copy. Nothing is sent."] end,
-}
-
--- the line under a section's name on the home (tests)
-function Mod.summary(key)
-	local fn = SUMMARY[key]
-	if not fn then return "" end
-	local ok, line = pcall(fn, db())
-	return ok and S(line) or ""
-end
-
----------------------------------------------------------------------------
--- Matching
----------------------------------------------------------------------------
 
 -- where a row sits in the scroll content: y, page key, advLocked (nil: hidden for another reason, or not in the scroll)
 local function rowInfo(rec)
@@ -160,6 +113,70 @@ local function rowInfo(rec)
 	return (N(base) or 0) - (N(oy) or 0), page, advLocked
 end
 
+-- every row the search may find now, as plain facts: { label, desc, tip, find, key (its section), y (how far down), adv (locked until
+-- Advanced mode is on), rec (its entry in st.index, for who opens it) }
+function Mod.searchable()
+	local out = {}
+	for _, rec in ipairs(st.index or {}) do
+		local y, key, adv = rowInfo(rec)
+		if key then
+			out[#out + 1] = { label = S(rec.label) or "", desc = S(rec.desc) or "", tip = S(rec.tip) or "", find = S(rec.find) or "", key = key, y = y, adv = adv, rec = rec }
+		end
+	end
+	return out
+end
+
+-- [data]
+local function badgeName()
+	local ch = type(W.Char) == "function" and call(W.Char)
+	local id = type(ch) == "table" and S(ch.badge) or nil
+	if not id or id == "" then -- (r54 B) a founder with no pick shows the crown (no badge saved at all counts too)
+		local mine = W.myKey
+		if type(W.IsCreator) == "function" and mine and W.IsCreator(mine) == true then return W.L["Founder (automatic)"] end
+		return W.L["none"]
+	end
+	for _, b in ipairs(type(W.BADGES) == "table" and W.BADGES or {}) do
+		if type(b) == "table" and b.id == id then return S(b.name) or id end
+	end
+	return id
+end
+
+local SUMMARY = {
+	riding = function(d)
+		if not advanced() then
+			return W.Lf("Tips %s · flight offers %s", onOff(RowsMod.tipsOn(), W.LC("tips", "on"), W.LC("tips", "off")),
+				onOff(d.birdTip ~= false and d.flightOffers ~= false, W.LC("flight offers", "on"), W.LC("flight offers", "off")))
+		end
+		return W.Lf("Auto-accept %s · your time %dg an hour", onOff(d.autoAccept ~= false, W.LC("auto-accept", "on"), W.LC("auto-accept", "off")), math.floor((N(d.timeValue) or 100000) / 10000 + 0.5))
+	end,
+	driving = function(d) return W.Lf("Badge: %s · advert %s", badgeName(), onOff(d.advertOnline ~= false, W.LC("advert", "on"), W.LC("advert", "off"))) end,
+	map = function(d)
+		return W.Lf("Map pins %s · minimap %s", onOff(d.mapPins ~= false, W.LC("map pins", "on"), W.LC("map pins", "off")),
+			onOff(not d.minimapHidden, W.LC("minimap", "on"), W.LC("minimap", "off")))
+	end,
+	sound = function(d)
+		local lvl = S(RowsMod.fxLevel()) or "full"
+		local fx = lvl == "full" and W.L["full"] or lvl == "light" and W.L["light"] or lvl == "off" and W.LC("effects level", "off") or lvl
+		return W.Lf("Sound %s · effects %s · badges %s", onOff(d.sound ~= false), fx, onOff(d.plates ~= false, W.LC("badges", "on"), W.LC("badges", "off")))
+	end,
+	window = function(d)
+		local pct = math.floor((N(d.scale) or windowScale()) * 100 + 0.5)
+		if not advanced() then return d.winHeight == "tall" and W.Lf("Size %d%% · tall", pct) or W.Lf("Size %d%%", pct) end
+		local narrow = type(d.fold) == "table" and d.fold.narrow == true
+		return W.Lf("Size %d%% · wide pages %s", pct, narrow and W.LC("wide pages", "off") or W.L["auto"])
+	end,
+	help = function() return W.L["Why you might see few drivers"] end,
+	bug = function() return W.L["A report to copy. Nothing is sent."] end,
+}
+
+-- the line under a section's name on the home (tests)
+function Mod.summary(key)
+	local fn = SUMMARY[key]
+	if not fn then return "" end
+	local ok, line = pcall(fn, db())
+	return ok and S(line) or ""
+end
+
 -- words a question is wrapped in ("how do I turn off the sound?"): left out when other words are typed too
 -- (the words of the language shown: this one key's translation is that language's list; built when first asked)
 local FILLER, fillerCode = {}, nil
@@ -173,7 +190,7 @@ end
 
 -- the typed words; with more than one word, the question's filler and "?" are dropped (never all of them,
 -- and a one-word search is exactly as typed)
-local function searchWords(query)
+function Mod.searchWords(query)
 	local words = {}
 	for w in tostring(query or ""):lower():gmatch("%S+") do words[#words + 1] = w end
 	if #words < 2 then return words end
@@ -185,39 +202,28 @@ local function searchWords(query)
 	if #keep == 0 then return words end
 	return keep
 end
-Mod.searchWords = searchWords
 
--- the matches for what was typed: { rec, key, label, section, y, adv } (label matches first)
-function Mod.match(query)
-	local words = searchWords(query)
+-- the matches for what was typed: { rec, key, label, section, y, adv, tip, why (the typed words its name doesn't hold) }, label matches
+-- first. rows: Mod.searchable()'s list (none: as it is now)
+function Mod.match(query, rows)
+	local words = Mod.searchWords(query)
 	if #words == 0 then return {} end
-	local P = Panel()
-	local names = {}
-	for _, s in ipairs(P.SECTIONS) do names[s[1]] = s[2] end
-	local kw = RowsMod.KEYWORDS or {}
+	local names, kw = {}, RowsMod.KEYWORDS or {}
+	for _, s in ipairs(Panel().SECTIONS) do names[s[1]] = s[2] end
 	local first, rest = {}, {}
-	for i, rec in ipairs(st.index or {}) do
-		local y, key, advLocked = rowInfo(rec)
-		if key then
-			local label = S(rec.label) or ""
-			local hay = (label .. " " .. (S(rec.desc) or "") .. " " .. (S(rec.tip) or "") .. " " .. (S(kw[label]) or "") .. " " .. (S(rec.find) or "") .. " "
-				.. (names[key] or "")):lower()
-			local all, inLabel = true, true
-			for _, w in ipairs(words) do
-				if not hay:find(w, 1, true) then all = false break end
-				if not label:lower():find(w, 1, true) then inLabel = false end
-			end
-			if all then
-				local m = { rec = rec, key = key, label = label, section = names[key] or key, y = y, i = i, adv = advLocked }
-				-- (I30) the typed words its name doesn't hold: why it matched
-				local why, seen = {}, {}
-				for _, w in ipairs(words) do
-					if not seen[w] and not label:lower():find(w, 1, true) then why[#why + 1] = w end
-					seen[w] = true
-				end
-				m.why = why
-				if inLabel then first[#first + 1] = m else rest[#rest + 1] = m end
-			end
+	for i, r in ipairs(rows or Mod.searchable()) do
+		local section = names[r.key] or r.key
+		local label = r.label:lower()
+		local hay = table.concat({ r.label, r.desc or "", r.tip or "", S(kw[r.label]) or "", r.find or "", section }, " "):lower()
+		local all, why, seen = true, {}, {}
+		for _, w in ipairs(words) do
+			if not hay:find(w, 1, true) then all = false break end
+			if not seen[w] and not label:find(w, 1, true) then why[#why + 1] = w end -- (I30)
+			seen[w] = true
+		end
+		if all then
+			local list = #why == 0 and first or rest
+			list[#list + 1] = { rec = r.rec, key = r.key, label = r.label, section = section, y = r.y, i = i, adv = r.adv, tip = r.tip or "", why = why }
 		end
 	end
 	local function byY(a, b)
@@ -230,53 +236,92 @@ function Mod.match(query)
 	return first
 end
 
+-- Mod.Data("home") -> { sections = { { id, title, tip, sub (what it is set to), icon, act, on (the one that is open), hidden } ... },
+--   switches = { { id, icon, on, hidden } ... }, version }: the home, and the wide list (it shows the same sections; Help has a shorter name there)
+-- Mod.Data({ find = words, rows = Mod.searchable() }) -> { rows = the matches as they are drawn, each { m, title, where, why } }
+local function home()
+	local out = { sections = {}, switches = {}, version = W.Lf("Wuber %s · /wuber opens this app", tostring(W.VERSION or "")) }
+	local P = Panel()
+	local function add(id, title, tip, act, short, shortTip)
+		out.sections[#out.sections + 1] = { id = id, title = title, tip = tip, sub = Mod.summary(id), icon = ICONS[id] or "gear", act = act, short = short or title,
+			shortTip = shortTip or tip, on = act == "open" and st.sec == id and st.view ~= "results", hidden = act == "open" and not P.SectionShows(id) }
+	end
+	for _, s in ipairs(P.SECTIONS) do add(s[1], s[2], s[3], "open") end
+	local helpTip = W.L["How Wuber finds drivers: why you might see few or none, and what helps."]
+	add("help", W.L["Help: how Wuber finds drivers"], W.L["Why you might see few or no drivers, and what helps."], "help",
+		W.L["Help: finding drivers"], helpTip)
+	-- the bug report is a row on the home too, not only a row deep in "This window"
+	local bugTip = W.L["Opens a short report to copy. Nothing is sent."]
+	add("bug", W.L["Report a bug"], W.L["Opens a short report to copy: your Wuber version, game build, window and the last errors. Other players' names become \"player 1\", \"player 2\" and nothing is sent."], "bug",
+		nil, bugTip)
+	for _, q in ipairs(QUICK) do
+		local t = st.controls and st.controls[q[1]]
+		out.switches[#out.switches + 1] = { id = q[1], icon = q[2], on = t ~= nil and t.get() and true or false, hidden = q[3] and not advanced() or false }
+	end
+	return out
+end
+function Mod.Data(arg)
+	if type(arg) ~= "table" then return home() end
+	local rows = {}
+	for i, m in ipairs(Mod.match(arg.find, arg.rows)) do
+		if i > L.most then break end
+		rows[i] = { m = m, title = m.label, where = m.adv and W.Lf("%s · Advanced", m.section) or m.section, why = m.why }
+	end
+	return { rows = rows }
+end
+
+-- [acts]
+Mod.Acts = {
+	-- { id =, on = }: a switch of the home saves its page's own setting; every place that shows it follows
+	switch = function(a)
+		local t = st.controls and st.controls[a.id]
+		if not (t and type(t.put) == "function") then return false, "gone" end
+		t.put(a.on, t)
+		UI.UpdateSettings()
+		return true
+	end,
+}
+
+-- [draw]
 ---------------------------------------------------------------------------
 -- Building (once, from the panel's build)
 ---------------------------------------------------------------------------
 
-local function hoverable(b, colour)
-	b:SetScript("OnEnter", function(self) self.bg:SetColor("hover") end)
-	b:SetScript("OnLeave", function(self) self.bg:SetColor(colour) end)
-	T.Press(b, { fill = b.bg })
+local function showIf(fr, on)
+	if on then fr:Show() else fr:Hide() end
 end
 
-local function chevron(b)
-	local c = T.Icon(b, "chevron", 12, "muted", "ARTWORK")
-	c:SetPoint("RIGHT", b, "RIGHT", -14, 0)
-	return c
-end
-
--- (design 2) the home is groups of rows (T.RowGroup): Advanced mode, the sections, the most used switches,
--- and This window, Help and Report a bug. A section row: icon, name, what it is set to; a tap opens it.
-local QUICK = { { "autoAccept", "ride", true }, { "mapPins", "pin" }, { "sound", "speaker" } }
-Mod.QUICK = QUICK
-
-local function card(group, key, label, tip)
-	local b = group:Row({ title = label, icon = ICONS[key] or "gear", right = "chevron", tip = { title = label, body = tip },
-		onClick = function(self)
-			if self.key == "help" then UI.OpenHelp("settings")
-			elseif self.key == "bug" then Panel().openBug()
-			else Panel().openSection(self.key) end
-		end })
-	b.key, b.label, b.desc, b.chev = key, b.title, b.sub, b.chevron
+-- a plain row of its own that lights under the mouse and when it is pressed
+local function rowButton(parent, w, h)
+	local b = CreateFrame("Button", nil, parent)
+	b:SetSize(w, h)
+	b:RegisterForClicks("LeftButtonUp")
+	b.fill = T.Rounded(b, T.ROW.clear, T.CORNER.radius, "BACKGROUND", 1, nil, "late")
+	b.rest = T.ROW.clear
+	b:SetScript("OnEnter", function(self) self.fill:SetColor("hover") end)
+	b:SetScript("OnLeave", function(self) self.fill:SetColor(self.rest) end)
+	T.Press(b, { fill = b.fill, pressed = "line", hover = "hover", rest = function(self) return self.rest end })
 	return b
 end
 
--- one of the most used switches on the home: the SAME setting as the switch on its page (its title, its tooltip,
--- its get and its put), so both places stay in step
-local function quick(group, key, icon)
-	local t = st.controls and st.controls[key]
+-- a section on the home: icon, name, what it is set to; a tap opens it
+local function card(group, item)
+	local b = group:Row({ title = item.title, icon = item.icon, right = "chevron", tip = { title = item.title, body = item.tip },
+		onClick = function(self) UI.Act(Panel(), self.act, self.key) end })
+	b.key, b.act, b.label, b.desc, b.chev = item.id, item.act, b.title, b.sub, b.chevron
+	return b
+end
+
+-- one of the most used switches on the home: the SAME setting as the switch on its page (its title, its tooltip), so both places
+-- stay in step
+local function quick(group, item)
+	local t = st.controls and st.controls[item.id]
 	local src = t and t.row
 	if not (src and type(t.get) == "function" and type(t.put) == "function") then return nil end
-	local r
-	r = group:Row({ title = src.titleText, icon = icon, right = "switch", on = t.get() and true or false,
+	local r = group:Row({ title = src.titleText, icon = item.icon, right = "switch", on = item.on,
 		tip = { title = src.titleText, body = src.wuberTip and src.wuberTip.text },
-		onChange = function(on)
-			t.put(on, t)
-			if t.on ~= on then t:SetOn(on) end
-			if type(UI.UpdateSettings) == "function" then UI.UpdateSettings() end
-		end })
-	r.key, r.source = key, t
+		onChange = function(on) UI.Act(Mod, "switch", { id = item.id, on = on }) end })
+	r.key, r.source = item.id, t
 	return r
 end
 
@@ -284,44 +329,35 @@ end
 local function item(f, i)
 	local b = f.items[i]
 	if b then return b end
-	b = CreateFrame("Button", nil, f.results.content)
-	b:SetSize(INNER, L.resH)
-	b:RegisterForClicks("LeftButtonUp")
-	b.bg = T.Rounded(b, "card", 12, "BACKGROUND", 0)
-	b.label = T.Text(b, "body", "white", "LEFT", "bold")
-	b.label:SetPoint("TOPLEFT", b, "TOPLEFT", 14, -9)
-	b.label:SetWidth(INNER - 48)
-	Try(b.label, "SetWordWrap", false)
-	b.where = T.Text(b, "caption", "muted", "LEFT", "medium")
-	b.where:SetPoint("TOPLEFT", b.label, "BOTTOMLEFT", 0, -4)
-	b.where:SetWidth(INNER - 48)
+	b = rowButton(f.sheet, L.cards, L.resH)
+	b.label = T.Para(b, "body", "white", 100, "bold")
+	b.where = T.Para(b, "caption", "muted", 100, "medium")
+	b.where:SetPoint("TOPLEFT", b.label, "BOTTOMLEFT", 0, -2)
 	-- (I30) why it matched: the typed words that aren't in its name
 	b.why = T.Text(b, L.whyPx, "muted", "LEFT", "regular")
-	b.why:SetPoint("TOPLEFT", b.where, "BOTTOMLEFT", 0, -3)
-	b.why:SetWidth(INNER - 48)
-	b.why:Hide()
-	b.chev = chevron(b)
-	hoverable(b, "card")
+	b.why:SetPoint("TOPLEFT", b.where, "BOTTOMLEFT", 0, -1)
+	b.chev = T.Icon(b, "chevron", 12, "offText", "ARTWORK")
+	b.chev:SetPoint("RIGHT", b, "RIGHT", -14, 0)
+	b.line = T.Line(b, "hair", nil, "ARTWORK")
+	b.line:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 14, 0)
+	b.line:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, 0)
 	T.Tip(b, function(self) return self.m and self.m.label end, function(self)
 		local m = self.m
 		if not m then return nil end
-		local why = m.why or {}
 		local where = m.adv and W.Lf("%s, Advanced", m.section) or m.section
-		local text = W.Lf("In %s. %s", where, Mod.lit(S(m.rec.tip) or "", why))
-		if #why > 0 then text = text .. "\n\n" .. W.Lf("Matches: %s", Mod.lit(table.concat(why, " "), why)) end
+		local text = W.Lf("In %s. %s", where, Mod.lit(m.tip, m.why))
+		if #m.why > 0 then text = text .. "\n\n" .. W.Lf("Matches: %s", Mod.lit(table.concat(m.why, " "), m.why)) end
 		return text
 	end)
+	b:HookScript("OnMouseDown", function(self) self.down = self.m end)
 	safeScript(b, "OnClick", function(self)
-		if not self.m then return end
-		Panel().openResult(self.m)
+		local down, m = self.down, self.m
+		self.down = nil
+		if m and (down == nil or down.key == m.key and down.label == m.label) then UI.Act(Panel(), "result", m) end
 	end)
 	f.items[i] = b
 	return b
 end
-
--- the placeholder: the longest of these that fits the box on one line (never cut, never wrapped)
-local HINTS = W.LWords(function() return { W.L["Ask or search: how do I mute sounds?"], W.L["Ask or search settings"], W.L["Search settings"] } end)
-Mod.HINTS = HINTS
 
 local function fitHint(box)
 	local hint = box and box.hint
@@ -352,7 +388,7 @@ Mod.fitHint = fitHint
 local function searchBox(p, f)
 	local box = T.Field(p, INNER, L.fieldH, { placeholder = W.L["Search settings"], size = "sub", max = 40,
 		get = function() return st.query or "" end,
-		onChange = function(text) Panel().search(text) end })
+		onChange = function(text) UI.Act(Panel(), "search", text) end })
 	-- the magnifier left, the x right; the typing room between them
 	local eb = box.edit
 	eb:SetAutoFocus(false)
@@ -365,7 +401,7 @@ local function searchBox(p, f)
 	box.clear = T.RoundButton(box, "close", 22, "raised")
 	box.clear:SetPoint("RIGHT", box, "RIGHT", -5, 0)
 	box.clear:SetFrameLevel((N(box:GetFrameLevel()) or 0) + 5)
-	safeScript(box.clear, "OnClick", function() Panel().search("") end)
+	safeScript(box.clear, "OnClick", function() UI.Act(Panel(), "search", "") end)
 	T.Tip(box.clear, W.L["Clear"], W.L["Clears the search."])
 	box.clear:Hide()
 	-- Esc clears it (and lets go of the keyboard)
@@ -433,59 +469,48 @@ function Mod.hookTabs()
 end
 
 function Mod.build(p)
-	local f = { items = {}, cards = {} }
+	local f = { items = {}, cards = {}, quick = {}, width = L.cards }
 	st.find = f
 	searchBox(p, f)
-	-- the home: a card per section, Help last, the version under them
-	-- (design 2) three groups of rows; the home scrolls when they are taller than the phone
-	local home = T.Scroll(p, { lift = 12 }) -- its soft edges and bar stay under Help when Help opens over Settings
+	local d = Mod.Data("home")
+	-- the home: groups of rows; it scrolls when they are taller than the window
+	local home = T.Scroll(p, { lift = 12, snap = true })
 	home:SetSize(WIN_W, KitMod.BodyH() - L.listY)
 	home:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -L.listY)
 	f.home = home
 	local inner = home.content
 	f.groups = { T.RowGroup(inner, INNER), T.RowGroup(inner, INNER), T.RowGroup(inner, INNER), T.RowGroup(inner, INNER) }
-	f.quick = {}
-	f.advQuick = quick(f.groups[1], "advanced", "gear")
-	if f.advQuick then f.quick[#f.quick + 1] = f.advQuick end
-	for _, sec in ipairs(Panel().SECTIONS) do
-		f.cards[#f.cards + 1] = card(f.groups[sec[1] == "window" and 4 or 2], sec[1], sec[2], sec[3])
+	for _, it in ipairs(d.switches) do
+		local r = quick(f.groups[it.id == "advanced" and 1 or 3], it)
+		if it.id == "advanced" then f.advQuick = r end
+		f.quick[#f.quick + 1] = r
 	end
-	for _, q in ipairs(QUICK) do
-		local r = quick(f.groups[3], q[1], q[2])
-		if r then
-			r.adv = q[3] and true or false
-			f.quick[#f.quick + 1] = r
-		end
+	for _, it in ipairs(d.sections) do
+		local own = it.act ~= "open" or it.id == "window"
+		local b = card(f.groups[own and 4 or 2], it)
+		f.cards[#f.cards + 1] = b
+		if it.act ~= "open" then f[it.id] = b end
 	end
-	f.help = card(f.groups[4], "help", W.L["Help: how Wuber finds drivers"], W.L["Why you might see few or no drivers, and what helps."])
-	f.cards[#f.cards + 1] = f.help
-	-- the bug report is a row on the home too, not only a row deep in "This window"
-	f.bug = card(f.groups[4], "bug", W.L["Report a bug"], W.L["Opens a short report to copy: your Wuber version, game build, window and the last errors. Other players' names become \"player 1\", \"player 2\" and nothing is sent."])
-	f.cards[#f.cards + 1] = f.bug
 	f.ver = T.Text(inner, "caption", "muted", "CENTER", "regular")
 	f.ver:SetWidth(INNER)
-	f.ver:SetText(W.Lf("Wuber %s · /wuber opens this app", tostring(W.VERSION or "")))
-	-- the matches (a scroll with the shared soft edges) and the empty state
-	f.results = T.Scroll(p, {})
+	f.ver:SetText(d.version)
+	-- the matches: rows of one card, in a scroll with the shared soft edges; and the empty state
+	f.results = T.Scroll(p, { snap = true })
+	f.sheet = T.Card(f.results.content, L.cards, 10, { kind = "plain" })
+	f.sheet.snapRows, f.sheet.rows = true, f.items
 	f.none = CreateFrame("Frame", nil, p)
-	f.none.head = T.Text(f.none, "body", "white", "CENTER", "bold")
-	f.none.head:SetPoint("TOP", f.none, "TOP", 0, -36)
+	f.none.head = T.Text(f.none, "heading", "white", "CENTER", "bold")
+	f.none.head:SetPoint("TOP", f.none, "TOP", 0, -56)
 	f.none.head:SetWidth(INNER)
+	T.Lines(f.none.head, 2)
 	f.none.head:SetText(W.L["No settings match"])
-	f.none.sub = T.Text(f.none, "caption", "muted", "CENTER", "regular")
+	f.none.sub = T.Para(f.none, "sub", "muted", INNER, "regular")
+	f.none.sub:SetJustifyH("CENTER")
 	f.none.sub:SetPoint("TOP", f.none.head, "BOTTOM", 0, -6)
-	f.none.sub:SetWidth(INNER)
-	f.none.sub:SetText(W.L["Try another word, like sound, invite or map."])
-	-- (k4) a longer language wraps onto more lines instead of being cut (English fits one line, far inside)
-	if (N(T.MeasureText(f.none.sub.wuberText or "", "caption", "regular")) or 0) * 1.07 > INNER then
-		T.Lines(f.none.sub, 3)
-		Try(f.none.sub, "SetWordWrap", true)
-	end
-	f.none.clear = T.Pill(f.none, W.L["Clear"], "dark", RowsMod.pillW(W.L["Clear"], 96, 30), 30)
-	f.none.clear:SetPoint("TOP", f.none.sub, "BOTTOM", 0, -14)
-	f.none.clear.fill:SetColor("raised")
-	f.none.clear:HookScript("OnLeave", function(self) self.fill:SetColor("raised") end)
-	safeScript(f.none.clear, "OnClick", function() Panel().search("") end)
+	f.none.sub:SetPara(W.L["Try another word, like sound, invite or map."])
+	f.none.clear = T.Pill(f.none, W.L["Clear"], "dark", RowsMod.pillW(W.L["Clear"], 96, 36), 36)
+	f.none.clear:SetPoint("TOP", f.none.sub, "BOTTOM", 0, -16)
+	safeScript(f.none.clear, "OnClick", function() UI.Act(Panel(), "searchAway") end)
 	T.Tip(f.none.clear, W.L["Clear"], W.L["Clears the search and shows every section again."])
 	-- the highlight's fade (alpha only, never a scale)
 	f.ticker = CreateFrame("Frame", nil, p)
@@ -506,90 +531,148 @@ function Mod.build(p)
 	return f
 end
 
+-- The wide list of sections, left of the rows (made with the first unfold): an icon and a name; the open one lies on a soft violet
+-- fill with a bar at its edge. Help and Report a bug stand under them as links, never as the open one.
+function Mod.buildList(parent, w)
+	local nav = CreateFrame("Frame", nil, parent)
+	nav:SetAllPoints(parent)
+	nav:Hide()
+	nav.rows = {}
+	for _, it in ipairs(Mod.Data("home").sections) do
+		local link = it.act ~= "open"
+		local b = rowButton(nav, w, L.rowH)
+		b.key, b.act = it.id, it.act
+		b.bar = b:CreateTexture(nil, "ARTWORK")
+		b.bar:SetColorTexture(T.RGB("accent"))
+		b.bar:SetSize(3, L.rowH - 20)
+		b.bar:SetPoint("LEFT", b, "LEFT", 4, 0)
+		b.bar:Hide()
+		b.icon = T.Icon(b, it.icon, L.icon, link and "glow" or "muted", "ARTWORK")
+		b.icon:SetPoint("LEFT", b, "LEFT", 16, 0)
+		b.label = T.Para(b, "body", link and "glow" or "muted", w - 44 - 10, "medium")
+		b.label:SetPoint("LEFT", b, "LEFT", 44, 0)
+		b.label:SetPara(it.short)
+		if b.label.paraLines == 1 then Try(b.label, "SetJustifyV", "MIDDLE") end
+		b:SetHeight(math.max(L.rowH, b.label.paraH + 16))
+		T.Tip(b, it.short, it.shortTip)
+		b.tint = function() if not b.wuberOver then b.fill:SetColor(b.rest) end end
+		safeScript(b, "OnClick", function(self) UI.Act(Panel(), link and self.act or "pick", self.key) end)
+		if link then nav[it.id] = b else nav.rows[#nav.rows + 1] = b end
+	end
+	T.OnTheme(nav, function()
+		for _, b in ipairs(nav.rows) do b.bar:SetColorTexture(T.RGB("accent")) end
+		Mod.paintList()
+	end)
+	st.nav = nav
+	return nav
+end
+function Mod.paintList()
+	local nav = st.nav
+	if not nav then return end
+	local items, y = {}, L.listY
+	for _, it in ipairs(Mod.Data("home").sections) do items[it.id] = it end
+	local function stand(b)
+		T.PlaceOnce(b, "TOPLEFT", nav, "TOPLEFT", PAD, -y)
+		y = y + b:GetHeight() + L.rowGap
+	end
+	for _, b in ipairs(nav.rows) do
+		local it = items[b.key]
+		showIf(b, not it.hidden)
+		if not it.hidden then stand(b) end
+		showIf(b.bar, it.on)
+		b.rest = it.on and { T.RGB("accent", T.ROW.wash) } or T.ROW.clear
+		if T.Fades(b) then T.AfterFade(b, b.fill, b.tint) else b.tint() end -- (the game takes no new strength during a fade)
+		b.label:SetTextColor(T.RGB(it.on and "white" or "muted"))
+		b.icon:SetVertexColor(T.RGB(it.on and "accent" or "muted"))
+	end
+	y = y + L.linkGap - L.rowGap
+	stand(nav.help)
+	stand(nav.bug)
+end
+
 ---------------------------------------------------------------------------
 -- Showing
 ---------------------------------------------------------------------------
 
-local function showIf(fr, on)
-	if on then fr:Show() else fr:Hide() end
-end
-
--- the home's lines, from the saved values
+-- the home's lines and switches, from the saved values; true when a row came or went
 function Mod.summaries()
 	local f = st.find
 	if not f then return end
-	for _, b in ipairs(f.cards) do b.desc:SetText(Mod.summary(b.key)) end
-	-- the home's switches show what their pages' switches show
-	for _, r in ipairs(f.quick or {}) do
-		local on = r.source.get() and true or false
-		if r.switch.on ~= on then r.switch:SetOn(on) end
+	local d = Mod.Data("home")
+	for i, it in ipairs(d.sections) do
+		f.cards[i]:SetSub(it.sub)
+		f.cards[i]:SetShown(not it.hidden)
+	end
+	local on = {}
+	for _, it in ipairs(d.switches) do on[it.id] = it end
+	for _, r in ipairs(f.quick) do
+		local it = on[r.key]
+		if r.switch.on ~= it.on then r.switch:SetOn(it.on) end
+		r:SetShown(not it.hidden)
 	end
 end
 
 -- what shows for the view ("home" | "results" | "section"), folded or unfolded. geo: the
--- panel's unfolded geometry (navW, clipX, clipTop, clipBottom, paneH).
+-- panel's unfolded geometry (navW, paneX, paneW, clipTop, clipBottom).
 function Mod.place(view, wide, geo)
 	local f = st.find
 	if not f then return end
 	local p = st.panel
 	local box = f.box
-	box:ClearAllPoints()
-	box:SetPoint("TOPLEFT", p, "TOPLEFT", PAD, -L.fieldY)
-	box:SetWidth(wide and (geo.navW - PAD) or INNER)
-	fitHint(box)
+	T.PlaceOnce(box, "TOPLEFT", p, "TOPLEFT", PAD, -L.fieldY)
+	local boxW = wide and (geo.navW - PAD) or INNER
+	if box.fitW ~= boxW then
+		box.fitW = boxW
+		box:SetWidth(boxW)
+		fitHint(box)
+	end
 	showIf(box, wide or view ~= "section")
 	showIf(box.clear, (st.query or "") ~= "")
-	-- the home's cards: the sections that show (Driving only for drivers), then Help
 	local onHome = not wide and view == "home"
 	showIf(f.home, onHome)
 	if onHome then
-		local adv = type(W.Advanced) == "function" and W.Advanced() == true
-		local shown = {}
-		for _, r in ipairs(Panel().sectionRanges()) do shown[r.key] = true end
-		for _, b in ipairs(f.cards) do
-			b:SetShown(b.key == "help" or b.key == "bug" or shown[b.key] == true)
-		end
-		for _, r in ipairs(f.quick or {}) do
-			if r.adv then r:SetShown(adv) end
-		end
 		Mod.summaries()
 		local y = 0
 		for _, g in ipairs(f.groups) do
 			local h = g:Layout()
 			showIf(g, h > 0)
 			if h > 0 then
-				g:ClearAllPoints()
-				g:SetPoint("TOPLEFT", f.home.content, "TOPLEFT", PAD, -y)
-				y = y + h + L.groupGap
+				T.PlaceOnce(g, "TOPLEFT", f.home.content, "TOPLEFT", PAD, -y)
+				y = y + h + L.between
 			end
 		end
-		f.ver:ClearAllPoints()
-		f.ver:SetPoint("TOP", f.home.content, "TOPLEFT", WIN_W / 2, -(y + 2))
-		f.home:SetHeight((geo.paneH or KitMod.BodyH()) - L.listY - (N(geo.clipBottom) or 0))
-		f.home:SetContentHeight(y + 2 + 16 + 8)
+		T.PlaceOnce(f.ver, "TOP", f.home.content, "TOPLEFT", WIN_W / 2, -y)
+		f.home:SetHeight(KitMod.BodyH() - L.listY - geo.clipBottom)
+		f.home:SetContentHeight(y + 16 + 8)
+		f.home:Snap()
 	end
 	-- the matches: under the box folded, in the right pane unfolded
 	local res, none = f.results, f.none
-	local x, top = 0, L.listY
-	if wide then x, top = geo.clipX, geo.clipTop end
-	local h = (geo.paneH or KitMod.BodyH()) - top - geo.clipBottom
+	local x, top, w = 0, L.listY - 4, WIN_W
+	if wide then x, top, w = geo.paneX, geo.clipTop, geo.paneW end
+	if f.width ~= w - PAD * 2 then
+		f.width = w - PAD * 2
+		Mod.paint(st.query)
+	end
 	for _, fr in ipairs({ res, none }) do
-		fr:ClearAllPoints()
-		fr:SetPoint("TOPLEFT", p, "TOPLEFT", x, -top)
-		fr:SetSize(WIN_W, h)
+		T.PlaceOnce(fr, "TOPLEFT", p, "TOPLEFT", x, -top)
+		fr:SetSize(w, KitMod.BodyH() - top - geo.clipBottom)
 		fr:SetFrameLevel((N(p:GetFrameLevel()) or 0) + 12)
 	end
 	local searching = view == "results"
 	showIf(res, searching and (f.count or 0) > 0)
 	showIf(none, searching and (f.count or 0) == 0)
-	if searching then res:SetContentHeight(f.contentH or 1) end
+	if searching then
+		res:SetContentHeight(f.contentH or 1)
+		res:Snap()
+	end
 end
 
 -- (I30) the grey "matches: price" line for a match's words (nil: its name holds them all). Fitted
 -- to the row: words that don't fit are left off (never "..." from the game).
 function Mod.why(words)
 	if type(words) ~= "table" or #words == 0 then return nil end
-	local room = INNER - 48
+	local room = (st.find and st.find.width or INNER) - 48
 	local function fits(t) return (N(T.MeasureText(t, L.whyPx, "regular")) or 0) <= room end
 	local list = {}
 	for i = 1, #words do list[i] = words[i] end
@@ -599,7 +682,7 @@ function Mod.why(words)
 		text = W.Lf("matches: %s", table.concat(list, " "))
 	end
 	-- one very long word: as much of it as fits
-	while not fits(text) and #text > 10 do text = text:sub(1, -2) end
+	while not fits(text) and #text > 10 do text = text:gsub("[^\128-\191][\128-\191]*$", "") end
 	return text
 end
 
@@ -629,32 +712,37 @@ end
 function Mod.paint(query)
 	local f = st.find
 	if not f then return end
-	local list = Mod.match(query)
-	local n = math.min(#list, L.most)
-	local y = 4
-	for i = 1, n do
-		local m = list[i]
+	local rows = (query or "") ~= "" and Mod.Data({ find = query }).rows or {}
+	local n, y, room = #rows, 0, f.width - 48
+	f.list = {}
+	for i, r in ipairs(rows) do
 		local b = item(f, i)
-		b.m = m
-		b.label:SetText(m.label)
-		b.where:SetText(m.adv and W.Lf("%s · Advanced", m.section) or m.section)
-		local why = Mod.why(m.why)
+		f.list[i], b.m = r.m, r.m
+		b.label.paraW, b.where.paraW = room, room
+		b.label:SetWidth(room)
+		b.where:SetWidth(room)
+		local words = b.label:SetPara(r.title) + 2 + b.where:SetPara(r.where)
+		local why = Mod.why(r.why)
+		b.why:SetWidth(room)
 		b.why:SetText(why or "")
 		showIf(b.why, why ~= nil)
-		local h = L.resH + (why and L.whyH or 0)
-		b:SetHeight(h)
-		b:ClearAllPoints()
-		b:SetPoint("TOPLEFT", f.results.content, "TOPLEFT", PAD, -y)
+		local h = math.max(L.resH, math.ceil(words + 14))
+		T.PlaceOnce(b.label, "TOPLEFT", b, "TOPLEFT", 14, -math.floor((h - words) / 2))
+		h = h + (why and L.whyH or 0)
+		b:SetSize(f.width, h)
+		T.PlaceOnce(b, "TOPLEFT", f.sheet, "TOPLEFT", 0, -y)
+		showIf(b.line, i < n)
 		b:Show()
-		y = y + h + L.resGap
+		y = y + h
 	end
 	for i = n + 1, #f.items do
 		f.items[i].m = nil
 		f.items[i]:Hide()
 	end
 	f.count = n
-	f.list = list
-	f.contentH = y + 4
+	f.sheet:SetSize(f.width, math.max(1, y))
+	T.PlaceOnce(f.sheet, "TOPLEFT", f.results.content, "TOPLEFT", PAD, -8)
+	f.contentH = y + 16
 	f.results:ScrollTo(0, true)
 	f.results:SetContentHeight(f.contentH)
 end
@@ -682,3 +770,4 @@ function Mod.flash(frame)
 	f.flashing = { tex = frame.wuberFlash, t = L.flash, frame = frame }
 	f.ticker:Show()
 end
+-- [end]

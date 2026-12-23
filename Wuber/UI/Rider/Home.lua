@@ -758,7 +758,7 @@ local function buildHome(body)
 		end)
 	end
 	-- S6: the shared soft edges, in the sheet's colour (a small lift: the bar stays under Settings and Help, REV-r25-1)
-	T.EdgeFade(clip, { colour = "panel", lift = 12, source = function() return ui.scroll, ui.scrollMax end })
+	T.EdgeFade(clip, { colour = "panel", lift = 14, source = function() return ui.scroll, ui.scrollMax end })
 	local content = CreateFrame("Frame", nil, clip)
 	content:SetSize(WIN_W, 10)
 	content:SetPoint("TOPLEFT", clip, "TOPLEFT", 0, 0)
@@ -887,7 +887,7 @@ local function buildHome(body)
 		s.header:SetText(f and f.place and W.Lf("Drivers to %s", W.PlaceLabel(f.place)) or (f and W.L["Matching drivers"] or W.L["Drivers online"]))
 		-- the list bar: Open now leaves out the drivers who cannot take the rider now, the chosen order sorts the rest
 		local hiddenN = 0
-		if type(ListBarMod.Apply) == "function" then list, hiddenN = ListBarMod.Apply(list) end
+		if type(ListBarMod.Apply) == "function" then list, hiddenN = ListBarMod.Apply(list, true) end
 		s.barPushed = false
 		local open = 0
 		for _, d in ipairs(list) do

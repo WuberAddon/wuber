@@ -77,12 +77,12 @@ test("probes2 b20 Driver Draw: Left after the summon owing card Block and Dismis
 	local v = openDriveConsole(ctx)
 	ok(v.owing and isVisible(v.owing), "Left after the summon owing card is visible")
 	ok(hasText(c, "Left after the summon"), "owing card heading shown")
-	ok(hasText(c, "left after the summon, unpaid"), "owing row subtitle shown")
+	ok(hasText(c, "owes 50s") and hasText(c, "owes 75s"), "what each of them owes shows")
 
 	local row1 = v.owing.rows[1]
 	assertTopmost(c, row1.block, "Owing card Block button")
 	c:clickOn(row1.block)
-	w:advance(0.4)
+	w:advance(0.7) -- (the row that moves up takes no click for a moment: clicks_test)
 	eq(blockedKey, "bob rider", "clicking Block called BlockLeftUnpaid for bob rider")
 	ok(not hasText(c, "Bob"), "Bob Rider removed from owing card")
 

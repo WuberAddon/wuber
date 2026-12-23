@@ -32,6 +32,7 @@ end
 
 local function paintLead(a, r, c)
 	a.W.Driver.PaintRow(r, c, a.W.Now())
+	r.newAt = nil -- (3.0.0: a row takes no click for half a second after another rider came into it; this one has been read)
 	return r.replyBtn
 end
 
@@ -39,7 +40,7 @@ local function tipOf(a, btn)
 	if not btn then return "", "" end
 	local onEnter = btn:GetScript("OnEnter")
 	if onEnter then onEnter(btn) end
-	local lines = T.S[a.env.GameTooltip] and T.S[a.env.GameTooltip].tipLines or {}
+	local lines = a.env.GameTooltip:IsShown() and T.S[a.env.GameTooltip].tipLines or {}
 	local title = lines[1] or ""
 	local body = lines[2] or ""
 	local onLeave = btn:GetScript("OnLeave")
@@ -74,7 +75,7 @@ test("14b reply button: mid-ride click sends one whisper, marks hand, shows whis
 	local r = makeRow(a)
 	local btn = paintLead(a, r, c)
 	ok(btn and btn:IsShown(), "Reply pill shown mid-ride")
-	eq(btn.live, true, "Reply pill is live mid-ride")
+	eq(not btn.inactive, true, "Reply pill is live mid-ride")
 	local title, body = tipOf(a, btn)
 	eq(title, "Reply", "tooltip title is Reply")
 	ok(body:find("Whispers them Wuber's reply, once.", 1, true), "live tooltip has approved sentence: " .. body)
@@ -92,7 +93,7 @@ test("14b reply button: mid-ride click sends one whisper, marks hand, shows whis
 	paintLead(a, r, c)
 	ok(r.reply and r.reply:IsShown(), "whispered chip is shown")
 	ok(btn:IsShown(), "Reply pill still shown")
-	eq(btn.live, false, "Reply pill turned grey after sending")
+	eq(not btn.inactive, false, "Reply pill turned grey after sending")
 	local _, gbody = tipOf(a, btn)
 	eq(gbody, "Already whispered them this hour", "grey tooltip reuses 14a S2 sentence")
 	ok(rider ~= nil, "rider present")
@@ -106,14 +107,14 @@ test("14b reply button: three clock cases (hour grey, re-ask at 9s grey no tip, 
 	local c = DR.Find("Dan Miller")
 	local r = makeRow(a)
 	local btn = paintLead(a, r, c)
-	eq(btn.live, true, "live before first whisper")
+	eq(not btn.inactive, true, "live before first whisper")
 	a:clickOn(btn)
 	eq(#w:whispersTo("Dan Miller"), 1, "first manual whisper sent")
 
 	-- (a) no new request: grey for the whole hour; clicking sends nothing
 	w:advance(60)
 	paintLead(a, r, c)
-	eq(btn.live, false, "grey at 1 minute with no re-ask")
+	eq(not btn.inactive, false, "grey at 1 minute with no re-ask")
 	local _, body1 = tipOf(a, btn)
 	eq(body1, "Already whispered them this hour", "grey tip at 1 minute")
 	a:clickOn(btn)
@@ -124,7 +125,7 @@ test("14b reply button: three clock cases (hour grey, re-ask at 9s grey no tip, 
 	sayInTrade(w, fac, "Eva Stone", "wtb summon to Orgrimmar")
 	local c2 = DR.Find("Eva Stone")
 	local btn2 = paintLead(a, r, c2)
-	eq(btn2.live, true, "live for Eva")
+	eq(not btn2.inactive, true, "live for Eva")
 	a:clickOn(btn2)
 	eq(#w:whispersTo("Eva Stone"), 1, "first whisper to Eva")
 
@@ -133,7 +134,7 @@ test("14b reply button: three clock cases (hour grey, re-ask at 9s grey no tip, 
 	sayInTrade(w, fac, "Eva Stone", "still need summon to Orgrimmar")
 	w:advance(5.5) -- total 9s (3 + 0.5 + 5.5)
 	paintLead(a, r, c2)
-	eq(btn2.live, false, "grey at 9 seconds after last whisper")
+	eq(not btn2.inactive, false, "grey at 9 seconds after last whisper")
 	local _, body9 = tipOf(a, btn2)
 	eq(body9, "", "10s cooldown has no tooltip sentence")
 	a:clickOn(btn2)
@@ -142,11 +143,11 @@ test("14b reply button: three clock cases (hour grey, re-ask at 9s grey no tip, 
 	-- (c) at 10 seconds -> live, click sends one whisper, then hour starts again
 	w:advance(1) -- total 10s
 	paintLead(a, r, c2)
-	eq(btn2.live, true, "live at 10 seconds after re-ask")
+	eq(not btn2.inactive, true, "live at 10 seconds after re-ask")
 	a:clickOn(btn2)
 	eq(#w:whispersTo("Eva Stone"), 2, "second whisper sent at 10s")
 	paintLead(a, r, c2)
-	eq(btn2.live, false, "grey again right after second whisper")
+	eq(not btn2.inactive, false, "grey again right after second whisper")
 	a:clickOn(btn2)
 	eq(#w:whispersTo("Eva Stone"), 2, "hour restarted: no third whisper without new ask")
 	T.clean(w)
@@ -178,7 +179,7 @@ test("14b reply button: skips the four auto-reply settings, strict reader, and R
 	sayInTrade(w, fac, "Skip One", "wtb summon to Orgrimmar", 9)
 	eq(#w:whispersTo("Skip One"), 0, "auto off: no auto whisper")
 	local btn = paintLead(a, r, DR.Find("Skip One"))
-	eq(btn.live, true, "auto off: Reply live")
+	eq(not btn.inactive, true, "auto off: Reply live")
 	a:clickOn(btn)
 	eq(#w:whispersTo("Skip One"), 1, "auto off: Reply sends")
 	DR.opts().autoReply = true
@@ -188,7 +189,7 @@ test("14b reply button: skips the four auto-reply settings, strict reader, and R
 	sayInTrade(w, fac, "Skip Two", "wtb summon to Orgrimmar", 9)
 	eq(#w:whispersTo("Skip Two"), 0, "autoInvite off: no auto whisper")
 	btn = paintLead(a, r, DR.Find("Skip Two"))
-	eq(btn.live, true, "autoInvite off: Reply live")
+	eq(not btn.inactive, true, "autoInvite off: Reply live")
 	a:clickOn(btn)
 	eq(#w:whispersTo("Skip Two"), 1, "autoInvite off: Reply sends")
 	DR.opts().autoInvite = true
@@ -199,7 +200,7 @@ test("14b reply button: skips the four auto-reply settings, strict reader, and R
 	local c3 = DR.Find("Skip Three") or DR.Lead("Skip Three", "any lock around?", "public")
 	eq(#w:whispersTo("Skip Three"), 0, "watchPublic off: no auto whisper")
 	btn = paintLead(a, r, c3)
-	eq(btn.live, true, "watchPublic off: Reply live")
+	eq(not btn.inactive, true, "watchPublic off: Reply live")
 	a:clickOn(btn)
 	eq(#w:whispersTo("Skip Three"), 1, "watchPublic off: Reply sends")
 	DR.opts().watchPublic = true
@@ -209,7 +210,7 @@ test("14b reply button: skips the four auto-reply settings, strict reader, and R
 	sayInTrade(w, fac, "Skip Four", "wtb summon to Orgrimmar", 9)
 	eq(#w:whispersTo("Skip Four"), 0, "whisperMode=box: no auto whisper")
 	btn = paintLead(a, r, DR.Find("Skip Four"))
-	eq(btn.live, true, "whisperMode=box: Reply live")
+	eq(not btn.inactive, true, "whisperMode=box: Reply live")
 	a:clickOn(btn)
 	eq(#w:whispersTo("Skip Four"), 1, "whisperMode=box: Reply sends")
 
@@ -217,7 +218,7 @@ test("14b reply button: skips the four auto-reply settings, strict reader, and R
 	sayInTrade(w, fac, "Skip Five", "wtb summon to Orgrimmar", 9)
 	eq(#w:whispersTo("Skip Five"), 0, "whisperMode=off: no auto whisper")
 	btn = paintLead(a, r, DR.Find("Skip Five"))
-	eq(btn.live, true, "whisperMode=off: Reply live")
+	eq(not btn.inactive, true, "whisperMode=off: Reply live")
 	a:clickOn(btn)
 	eq(#w:whispersTo("Skip Five"), 1, "whisperMode=off: Reply sends")
 	DR.opts().whisperMode = "macro"
@@ -227,7 +228,7 @@ test("14b reply button: skips the four auto-reply settings, strict reader, and R
 	local c6 = DR.Find("Skip Six") or DR.Lead("Skip Six", "need a summon please", "public")
 	eq(#w:whispersTo("Skip Six"), 0, "strict reader refuses: no auto whisper")
 	btn = paintLead(a, r, c6)
-	eq(btn.live, true, "single-station driver: Reply live without named place")
+	eq(not btn.inactive, true, "single-station driver: Reply live without named place")
 	a:clickOn(btn)
 	eq(#w:whispersTo("Skip Six"), 1, "strict reader skipped: Reply sends")
 
@@ -249,7 +250,7 @@ test("14b reply button: skips the four auto-reply settings, strict reader, and R
 	sayInTrade(w, fac, targetName, "wtb summon to Orgrimmar")
 	eq(#w:whispersTo(targetName), 0, "other driver's turn: no auto whisper")
 	btn = paintLead(a, r, DR.Find(targetName))
-	eq(btn.live, true, "other driver's turn: Reply live")
+	eq(not btn.inactive, true, "other driver's turn: Reply live")
 	a:clickOn(btn)
 	eq(#w:whispersTo(targetName), 1, "other driver's turn skipped: Reply sends")
 
@@ -269,7 +270,7 @@ test("14b reply button: kept limits grey with right tooltip or hide per override
 	local function expectGrey(label, expectedTip)
 		local btn = paintLead(a, r, c)
 		ok(btn and btn:IsShown(), label .. ": button shown")
-		eq(btn.live, false, label .. ": button grey")
+		eq(not btn.inactive, false, label .. ": button grey")
 		local _, body = tipOf(a, btn)
 		eq(body, expectedTip, label .. ": tooltip")
 		local before = #w:whispersTo("Dan Miller")
@@ -398,7 +399,7 @@ test("14b reply button: kept limits grey with right tooltip or hide per override
 	expectGrey("8-second gap", LIMIT_TIP)
 	w:advance(9)
 	local btnOk = paintLead(a, r, c)
-	eq(btnOk.live, true, "live again after 8-second gap")
+	eq(not btnOk.inactive, true, "live again after 8-second gap")
 
 	T.clean(w)
 end)
@@ -414,14 +415,14 @@ test("14b reply button: 30/hr shared cap and 10/hr portal cap", function()
 	DR.opts().autoReply = false
 	sayInTrade(w, fac, "Manual Thirty", "wtb summon to Orgrimmar", 9)
 	local btn30 = paintLead(a, r, DR.Find("Manual Thirty"))
-	eq(btn30.live, true, "30th whisper allowed via Reply")
+	eq(not btn30.inactive, true, "30th whisper allowed via Reply")
 	a:clickOn(btn30)
 	eq(#w:whispersTo("Manual Thirty"), 1, "30th whisper sent")
 
 	-- 31st refused both manually and automatically
 	sayInTrade(w, fac, "Over Cap", "wtb summon to Orgrimmar", 9)
 	local btn31 = paintLead(a, r, DR.Find("Over Cap"))
-	eq(btn31.live, false, "31st manual Reply is grey")
+	eq(not btn31.inactive, false, "31st manual Reply is grey")
 	local _, body = tipOf(a, btn31)
 	eq(body, "Hourly limit reached", "31st grey tooltip is Hourly limit reached")
 	a:clickOn(btn31)
@@ -441,7 +442,7 @@ test("14b reply button: 30/hr shared cap and 10/hr portal cap", function()
 		local pc = DR2.Find(nm) or DR2.Lead(nm, "wtb portal to Orgrimmar", "public")
 		pc.portalAsk = "Orgrimmar"
 		local pb = paintLead(a2, r2, pc)
-		eq(pb.live, true, "portal " .. i .. " live")
+		eq(not pb.inactive, true, "portal " .. i .. " live")
 		a2:clickOn(pb)
 		eq(#w2:whispersTo(nm), 1, "portal " .. i .. " sent")
 	end
@@ -449,7 +450,7 @@ test("14b reply button: 30/hr shared cap and 10/hr portal cap", function()
 	local pc11 = DR2.Find("Port11 User") or DR2.Lead("Port11 User", "wtb portal to Orgrimmar", "public")
 	pc11.portalAsk = "Orgrimmar"
 	local pb11 = paintLead(a2, r2, pc11)
-	eq(pb11.live, false, "11th portal lead is grey")
+	eq(not pb11.inactive, false, "11th portal lead is grey")
 	local _, pbody = tipOf(a2, pb11)
 	eq(pbody, "Hourly limit reached", "11th portal grey tooltip")
 	a2:clickOn(pb11)
@@ -481,13 +482,13 @@ test("14b reply button: two windows share hour via RPL, re-ask allows Reply and 
 	local c1 = lock1.W.Drive.Lead("Dan Miller", "wtb summon to Orgrimmar", "public")
 	local r1 = makeRow(lock1)
 	local b1 = paintLead(lock1, r1, c1)
-	eq(b1.live, false, "lock1 Reply is grey after sister whispered Dan")
+	eq(not b1.inactive, false, "lock1 Reply is grey after sister whispered Dan")
 
 	-- Dan asks again; after 10s lock1 can Reply and notifies lock2 via RPL
 	w:advance(11)
 	sayInTrade(w, "Horde", "Dan Miller", "wtb summon to Orgrimmar")
 	paintLead(lock1, r1, c1)
-	eq(b1.live, true, "lock1 Reply live after re-ask and 10s")
+	eq(not b1.inactive, true, "lock1 Reply live after re-ask and 10s")
 	lock1:clickOn(b1)
 	eq(#w:whispersTo("Dan Miller"), 1, "lock1 sent whisper")
 	T.settle(w, 2)
@@ -508,8 +509,8 @@ test("14b reply button: one lead per click, multi-station no place hides pill, c
 	local r1, r2 = makeRow(a, 80), makeRow(a, -80)
 	local b1 = paintLead(a, r1, DR.Find("First Lead"))
 	local b2 = paintLead(a, r2, DR.Find("Second Lead"))
-	eq(b1.live, true, "first live")
-	eq(b2.live, true, "second live")
+	eq(not b1.inactive, true, "first live")
+	eq(not b2.inactive, true, "second live")
 	a:clickOn(b1)
 	eq(#w:whispersTo("First Lead"), 1, "clicked lead got whisper")
 	eq(#w:whispersTo("Second Lead"), 0, "other lead got nothing")
@@ -537,12 +538,12 @@ test("14b reply button: one lead per click, multi-station no place hides pill, c
 	a.env.C_ChatInfo = { SendChatMessage = function() error("blocked") end }
 	local c2 = DR.Find("Second Lead")
 	paintLead(a, r2, c2)
-	eq(b2.live, true, "live before refusal")
+	eq(not b2.inactive, true, "live before refusal")
 	a:clickOn(b2)
 	eq(#w:whispersTo("Second Lead"), 0, "nothing sent on refusal")
 	a.env.C_ChatInfo = origCI
 	paintLead(a, r2, c2)
-	eq(b2.live, true, "pill stays live after refusal (rolled back)")
+	eq(not b2.inactive, true, "pill stays live after refusal (rolled back)")
 	a:clickOn(b2)
 	eq(#w:whispersTo("Second Lead"), 1, "next click succeeds after rollback")
 	T.clean(w)
@@ -648,7 +649,7 @@ test("14b reply button: stale portalAsk after station change does not burn porta
 		local pc = DR.Find(nm) or DR.Lead(nm, "wtb portal to Orgrimmar", "public")
 		pc.portalAsk = "Orgrimmar"
 		local pb = paintLead(a, r, pc)
-		eq(pb.live, true, "portal " .. i .. " live")
+		eq(not pb.inactive, true, "portal " .. i .. " live")
 		a:clickOn(pb)
 		eq(#w:whispersTo(nm), 1, "portal " .. i .. " sent")
 	end
@@ -659,7 +660,7 @@ test("14b reply button: stale portalAsk after station change does not burn porta
 	local stale = DR.Find("Stale Portal")
 	stale.portalAsk = "Undercity"
 	local bStale = paintLead(a, r, stale)
-	eq(bStale.live, true, "stale portalAsk lead is live")
+	eq(not bStale.inactive, true, "stale portalAsk lead is live")
 	a:clickOn(bStale)
 	eq(#w:whispersTo("Stale Portal"), 1, "stale portalAsk lead whispered")
 
@@ -668,7 +669,7 @@ test("14b reply button: stale portalAsk after station change does not burn porta
 	local pc10 = DR.Find("Port10 User") or DR.Lead("Port10 User", "wtb portal to Orgrimmar", "public")
 	pc10.portalAsk = "Orgrimmar"
 	local pb10 = paintLead(a, r, pc10)
-	eq(pb10.live, true, "10th portal reply still live after non-portal stale-portalAsk reply")
+	eq(not pb10.inactive, true, "10th portal reply still live after non-portal stale-portalAsk reply")
 	a:clickOn(pb10)
 	eq(#w:whispersTo("Port10 User"), 1, "10th portal reply sent")
 	T.clean(w)

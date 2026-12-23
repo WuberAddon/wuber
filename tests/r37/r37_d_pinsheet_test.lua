@@ -28,6 +28,8 @@ local function booking(spot, dest, flight, opts)
 		if a then ends.from, ends.to = a, b end
 		return route(m, a, b, o)
 	end
+	-- (3.0.0) without "About this driver": with it the sheet stands so high that no pin is drawn at all (r37_e has that case)
+	if not opts.about then W.Mod("UI.Rider.Confirm").foldedAbout = function() end end
 	W.UI.Toggle(true)
 	w:advance(3)
 	W.UI.Show("confirm", "mia runner")
@@ -70,7 +72,7 @@ local PAIRS = { { "Orgrimmar", "Ratchet" }, { "Crossroads", "Ratchet" }, { "Tarr
 
 test("r37 d: REV-r37-2 - folded, the dial showing: real routes keep above the lifted sheet and out of the route header", function()
 	for _, pr in ipairs(PAIRS) do
-		local w, r, s, ends = booking(pr[1], pr[2], 1500)
+		local w, r, s, ends = booking(pr[1], pr[2], 1500, { about = true })
 		local what = pr[1] .. " to " .. pr[2] .. ", dial"
 		ok(H.visible(s.dial), what .. ": the dial shows")
 		ok(s.cardTop < 168, what .. ": the sheet moved up (top " .. tostring(s.cardTop) .. ")")
@@ -108,8 +110,9 @@ test("r37 d: REV-r37-2 - the strip follows the sheet when the dial comes and goe
 	placeAt(w, r, s, 0.5, 0.99)
 	local before = check(s, ends, "no dial")
 	ok(s.cardTop == 168, "no dial: the sheet at 168 (" .. tostring(s.cardTop) .. ")")
-	-- (round 37 e) the pin goes up over the header (the shorter move: tip 6 above its top, 122) rather than right past it
-	ok(before.pin and before.header and math.abs(before.pin.b - (before.header.t - 6)) < 1, "no dial: the pin's tip 6 above the header's top (" .. tostring(before.pin and before.pin.b) .. ")")
+	-- (round 37 e) the pin goes up over the header (the shorter move) rather than right past it. (3.0.0) its tip stands 14 above it, was 6:
+	-- the ring round its foot has room too
+	ok(before.pin and before.header and math.abs(before.pin.b - (before.header.t - 14)) < 1, "no dial: the pin's tip 14 above the header's top (" .. tostring(before.pin and before.pin.b) .. ")")
 	W.TravelSaved = function() return 1500, "same continent", true end
 	W.UI.FlightCostTo = nil
 	refresh(w, r)

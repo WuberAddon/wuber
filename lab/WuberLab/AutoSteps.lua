@@ -272,6 +272,8 @@ screen({ id = "a_replay_tips", side = "settings", only = "unfolded", maxWait = 1
 	covers = { unfolded = { verify = { "HUNT-42" } } },
 	run = function(W)
 		P.homeBase(W, P.demoDrivers())
+		-- (3.0.0) the guide waits while a rider is being summoned; an earlier page's made-up riders are none
+		if type(W.Drive) == "table" then K.stub(W.Drive, "Busy", function() return false end) end
 		return P.settings(W, function(UI)
 			if not UI.OpenSettings("window") then return "This window didn't open" end
 			return true
@@ -734,8 +736,11 @@ screen({ id = "a_wizard_friends", side = "driver", title = "Drive setup, step 1:
 		if not d.cardOk then return "look", "the card: " .. tostring(d.cardWhy) end
 		local bad = {}
 		if w and w.choice ~= "friends" then bad[#bad + 1] = "it is not the picked card" end
-		-- the picked card uses the "glow" look (a violet fill and a tick; the edge draws nothing): read the colour, never the edge's methods
-		if type(b.bg) == "table" and type(b.bg.colour) ~= "function" and b.bg.colour ~= "glow" then bad[#bad + 1] = "its background is " .. tostring(b.bg.colour) .. ", not the glow look" end
+		-- the picked card: a row drawn as the "picked" card (3.0.0), before that the "glow" look (a violet fill and a tick; the edge draws
+		-- nothing): read the colour, never the edge's methods
+		if type(b.cardKind) == "string" then
+			if b.cardKind ~= "picked" then bad[#bad + 1] = "it is drawn as the " .. b.cardKind .. " card, not the picked one" end
+		elseif type(b.bg) == "table" and type(b.bg.colour) ~= "function" and b.bg.colour ~= "glow" then bad[#bad + 1] = "its background is " .. tostring(b.bg.colour) .. ", not the glow look" end
 		if type(b.tick) == "table" and fn(b.tick, "IsShown") and not b.tick:IsShown() then bad[#bad + 1] = "its tick is not shown" end
 		if #bad > 0 then return "look", table.concat(bad, "; ") end
 		return "pass", "picked, glow fill and tick after the mouse left"

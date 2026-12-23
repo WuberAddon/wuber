@@ -20,7 +20,7 @@ test("e3b-04: /wuber tips off, tip card off line, Don't show again tooltip, and 
 		"Don't show again tooltip names Tips")
 	if st.scripts.OnLeave then st.scripts.OnLeave(card.never) end
 	card.never:Click()
-	eq(card.text:GetText(), "Tips are off. Turn Login tips back on in Settings > Riding, or type /wuber tips.", "OFF_LINE on card")
+	eq(card.text:GetText() .. ". " .. card.line:GetText(), "Tips are off. Turn Login tips back on in Settings > Riding, or type /wuber tips.", "OFF_LINE on card")
 	w:advance(9)
 	eq(Tips.Why(), "Login tip: off in Settings (Riding, Tips).", "Tips.Why off line")
 	local lines = {}

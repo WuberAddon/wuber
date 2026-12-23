@@ -52,11 +52,11 @@ test("clicks sheets: every invisible button the addon makes has a scene here", f
 end)
 
 -- where the addon builds its sheets, and the test that lays each over the buttons of its page
+-- (3.0.0: the login tip and the "Have a Warlock friend?" card are no sheets now, but cards beside the window: sheets_over_test and
+-- v3_cards/draw_test)
 local SHEETS = {
 	["UI/Bug.lua"] = { 1, "C.anywhere: one line builds both, Report a bug (also Improve Wuber and Network report) and Send feedback" },
 	["UI/Moments.lua"] = { 1, "C.anywhere: Raincheck" },
-	["UI/Coach.lua"] = { 1, "sheets_over_test: the one-time \"Have a Warlock friend?\" card" },
-	["UI/Tips.lua"] = { 1, "sheets_over_test: a login tip" },
 	["UI/Driver/Customers.lua"] = { 1, "sheets_over_test: note, on the Drive tab" },
 	["UI/Driver/Demand.lua"] = { 1, "sheets_over_test: demand, on the Drive tab" },
 	["UI/Driver/Reach.lua"] = { 1, "sheets_over_test: reach, on the Drive tab" },

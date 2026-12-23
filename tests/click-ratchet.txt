@@ -120,7 +120,6 @@
 5	tests/r47/r47_b4_heatpick_test.lua
 6	tests/r47/r47_c3_keyplates_test.lua
 1	tests/r47/r47_c_pillcolour_test.lua
-1	tests/r47/r47_d5_wizard_order_test.lua
 3	tests/r47/r47_d6_warlock_test.lua
 1	tests/r47/r47_d_savecolour_test.lua
 3	tests/r47/r47_f3_raincheck_test.lua
@@ -139,7 +138,6 @@
 1	tests/r51/l_release_test.lua
 1	tests/r52/a_raincheck_test.lua
 4	tests/r52/gaps_driver_screens_test.lua
-1	tests/r52/gaps_driver_wizard_test.lua
 8	tests/r52/gaps_minimap_test.lua
 3	tests/r52/gaps_secure_test.lua
 5	tests/r52/gaps_toasts_test.lua

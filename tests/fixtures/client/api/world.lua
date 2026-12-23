@@ -98,16 +98,6 @@ return {
 		build = nil,
 		game = "worldmap_open: open WorldMapFrame to a driver's map",
 	},
-	{
-		name = ":SetMouseMotionEnabled",
-		calls = 2,
-		first = "Wuber/FX/Nameplates.lua:338",
-		fake = "Frame:SetMouseMotionEnabled(on) stores mouse-motion state and returns nil",
-		evidence = "docs",
-		source = "tests/surface/apisurface.lua S.methods.SetMouseMotionEnabled (p=true, sa=true)",
-		build = nil,
-		game = "nameplate_clickthrough: verify nameplate overlay passes motion through",
-	},
 
 	-- C_* Namespace calls (36)
 	{

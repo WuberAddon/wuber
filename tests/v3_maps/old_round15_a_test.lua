@@ -103,7 +103,7 @@ test("r15 a: the founder's look wins - a founder on the lists gets the crown and
 	ok(not (card.pioneer and card.pioneer:IsShown()), "no Pioneer badge on a founder's card")
 	-- (design 2) the crown after the name is gone: the Founder badge and the tooltip say it
 	ok(not (card.crown and card.crown:IsShown()), "no crown after the name")
-	ok(card.royal and card.royal.chip and card.royal.chip:IsShown(), "the Founder badge")
+	ok(card.tag and card.tag:IsShown() and card.tag:GetText() == "Founder", "the Founder badge")
 	ok(tipOf(r, card):find("A Wuber founder. Wuber was made by this driver's team.", 1, true), "the crown's words are in the tooltip")
 	ok(not tipOf(r, card):find("Pioneer", 1, true), "no Pioneer line")
 	local t = pinTip(r, "anita lift", true)

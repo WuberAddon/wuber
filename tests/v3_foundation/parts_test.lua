@@ -196,8 +196,8 @@ test("v3 parts drawn: in a light theme on glass the main button is bright gold w
 	local kr, kg, kb = t.knob:GetVertexColor()
 	ok(kr > 0.95 and kg > 0.95 and kb > 0.95, "the knob is white")
 	Th.GlassWindow(false)
-	local r2 = (b.fill.parts.M or b.fill.parts[1]):GetVertexColor()
-	ok(near(r2, (Th.RGB("gold"))), "on the older pages it is the theme's gold as ever")
+	local r2, g2, b2 = (b.fill.parts.M or b.fill.parts[1]):GetVertexColor()
+	ok(near(r2, r) and near(g2, g) and near(b2, bl), "the very same gold before the window is glass (a card at the login), not the brown of a price")
 	done()
 end)
 
@@ -250,6 +250,16 @@ test("v3 parts drawn: a tooltip on plain words in a card lets a click through, a
 	area:GetScript("OnEnter")(area)
 	eq(Th.TipOwner(), area, "its tooltip")
 	area:GetScript("OnLeave")(area)
+	-- a game that turns the mouse on together with the tooltip's script (not measured in the real one): the click still goes through
+	local Frame = H.classes.Frame
+	local hook = Frame.HookScript
+	Frame.HookScript = function(self, name, fn)
+		hook(self, name, fn)
+		if name == "OnEnter" then self:EnableMouse(true) end
+	end
+	local good, again = pcall(Th.TipArea, card, "Rides", "All since Monday.", words)
+	Frame.HookScript = hook
+	ok(good and again.wuberTip and not again:IsMouseEnabled(), "also when the script turns the mouse on: " .. tostring(again))
 
 	local sheet = Th.Sheet(page, nil, "Anna")
 	sheet.column:Add(box(page, env, 100, 50))

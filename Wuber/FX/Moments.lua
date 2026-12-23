@@ -3,15 +3,15 @@
 --   W.SendStage hook.
 -- API: FX.OnRide, FX.OnPaid, FX.OnDrivePaid, FX.FareRun, FX.OnRating, FX.OnDriveRitual (gold portal on a founder's or VIG's own cast), FX.OnVig,
 --   FX.OnBaller, FX.StopBaller, FX.OnGoalCheck, FX.PlayThanks, FX.RiderGold (2.6.5: Tonight's goal, the thanks after a ride),
---   FX.OnGlow, FX.GlowBadge, FX.GlowSign, FX.GlowCoords, FX.GLOW_CELLS (2.9.0 GLOW UP: the moment and the atlas's cells)
+--   FX.OnGlow, FX.GlowBadge, FX.GlowSign, FX.GlowCoords, FX.GLOW_CELLS (2.9.0 GLOW UP: the moment and the atlas's cells), FX.MomentHeld (3.0.0)
 -- Internals: Mod.markRestored (called by Net.Inbox before the ride is restored); Mod.bookingTaken, Mod.thanksWatch,
 --   Mod.thanksTry, Mod.thanksStop, Mod.ThanksRun, Mod.THANKS_HOLD (2.6.5); Mod.StopVig, Mod.StopBaller, Mod.BallerRun, Mod.BallerCard;
---   Mod.GlowRun, Mod.GlowCard, Mod.GlowPending, Mod.StopGlow, Mod.GLOW_MOMENT (2.9.0)
+--   Mod.GlowRun, Mod.GlowCard, Mod.GlowPending, Mod.StopGlow, Mod.GLOW_MOMENT (2.9.0); Mod.PLAY_IN_CALM, Mod.Motion (3.0.0)
 -- Uses: (none)
 -- Later: (none)
 -- Events: listens Listen RIDE, Listen DRIVE_RITUAL, Listen DRIVE_GLOW, Listen RATING, Listen PAID, Listen DRIVE_PAID, Listen SETTINGS, On
 --   PLAYER_LEAVING_WORLD, On PLAYER_ENTERING_WORLD, On PLAYER_REGEN_DISABLED, On GROUP_ROSTER_UPDATE, On
---   PLAYER_REGEN_ENABLED, login; fires (none); wraps
+--   PLAYER_REGEN_ENABLED, On UNIT_SPELLCAST_START, On UNIT_SPELLCAST_CHANNEL_START, login; fires (none); wraps
 --   W.SendStage at load (hookSendStage, allow-listed)
 -- Standalone: no
 -- Test: tests/fx/moments_test.lua
@@ -25,11 +25,123 @@ local FX = W.FX
 local function clock() return W.Num(GetTime()) or 0 end
 
 ---------------------------------------------------------------------------
+-- May a moment start now, and does it move
+---------------------------------------------------------------------------
+
+local loading = false   -- between PLAYER_LEAVING_WORLD and PLAYER_ENTERING_WORLD
+
+-- this player casts or channels something (a summon, a hearthstone): the game's bar is what they look at
+local function casting()
+	for _, name in ipairs({ "UnitCastingInfo", "UnitChannelInfo" }) do
+		local ask = rawget(_G, name)
+		if type(ask) == "function" then
+			local ok, spell = pcall(ask, "player")
+			if ok and type(spell) ~= "nil" then return true end -- (its type: a value the game keeps secret is a cast too)
+		end
+	end
+	return false
+end
+
+-- FX.MomentHeld() -> why no big moment may start now ("combat", "loading", "cinematic", "cast"), or nil. The cards of UI.Moments ask it
+-- too. The rider's own portal, beam and arrival and the light of a caster's own summon do not ask for a cast: they are that cast.
+function FX.MomentHeld()
+	if W.InCombat() then return "combat" end
+	if loading then return "loading" end
+	if FX.CinematicPlaying and FX.CinematicPlaying() then return "cinematic" end
+	if casting() then return "cast" end
+	return nil
+end
+
+-- THE OWNER'S OPEN QUESTION, in this one place: do the big moments play while the effects are set to Calm (saved as "light")?
+-- false, as in 2.9: a still picture of the thanks and the beam, a short calm GLOW UP, BALLER MODE and crown, and no burst behind them.
+Mod.PLAY_IN_CALM = false
+
+-- how a big moment is shown now: "full" (it plays), "still" (calm, nothing moves) or "off" (Effects are off: nothing at all)
+function Mod.Motion()
+	if W.db and W.db.fx == "off" then return "off" end
+	local mode = FX.Mode() -- (Reduce motion reads "off")
+	if mode == "full" or mode == "light" and Mod.PLAY_IN_CALM then return "full" end
+	return "still"
+end
+
+-- the light of a moment over the whole screen. FX.Fullscreen keeps still in Calm by itself: when the answer above is yes it plays all the same
+local function burst(name, opts)
+	if Mod.PLAY_IN_CALM and FX.Mode() == "light" then return FX.Play(name, UIParent, opts) end
+	return FX.Fullscreen(name, opts)
+end
+
+---------------------------------------------------------------------------
+-- What the moments over the game's screen share. They stand on LOW, under every window, and take no click.
+---------------------------------------------------------------------------
+
+local MEDIA = "Interface\\AddOns\\Wuber\\Media\\"
+local GOLD, SHINE = { 0.976, 0.773, 0.243 }, { 1, 0.93, 0.70 } -- (light, in every theme the same)
+
+local function screenHeight()
+	local h = W.Num(UIParent and UIParent.GetHeight and UIParent:GetHeight())
+	return h and h > 0 and h or 768
+end
+
+local function screenCard(level)
+	local card = CreateFrame("Frame", nil, UIParent)
+	pcall(card.SetFrameStrata, card, "LOW")
+	pcall(card.SetFrameLevel, card, level)
+	pcall(card.EnableMouse, card, false)
+	card:Hide()
+	return card
+end
+
+-- a picture of light, or of dark: file under Media, its part of the sheet (left, right, top, bottom), ADD or BLEND
+local function light(host, layer, sub, file, coords, blend, c)
+	local t = host:CreateTexture(nil, layer, nil, sub)
+	pcall(t.SetTexture, t, MEDIA .. file)
+	if coords then t:SetTexCoord(coords[1], coords[2], coords[3], coords[4]) end
+	pcall(t.SetBlendMode, t, blend)
+	t:SetVertexColor(c[1], c[2], c[3], 1)
+	return t
+end
+local BLOOM, STREAK = { 0, 0.25, 0, 0.5 }, { 0.5, 0.75, 0, 0.5 } -- fx/parts: the round light, the streak
+
+-- The words stand on one plate, as wide as they are, so no light ever runs behind a word. lines: { size =, tone =, weight = } from the top
+-- down; plate.lines are the texts, plate:Lay(least) sizes it (least: how wide its words may stand at least). edge: a line in that colour.
+-- head: the room it keeps free over its words, for a picture.
+-- The plate fades and slides as a whole; nothing with words in it is ever scaled.
+local PLATE = { side = 26, top = 16, gap = 4, slide = 12 }
+local function newPlate(card, lines, edge, head)
+	local T = W.Theme
+	local p = CreateFrame("Frame", nil, card)
+	pcall(p.EnableMouse, p, false)
+	p.glass = T.Card(p, 100, 60, { kind = "float" })
+	p.glass:SetAllPoints(p)
+	if edge then p.glass.border:Even(edge, 0.9) end
+	p.lines = {}
+	for i, line in ipairs(lines) do p.lines[i] = T.Text(p.glass, line.size, line.tone, "CENTER", line.weight) end
+	function p.Lay(self, least)
+		local most = math.max(least, screenHeight() * 0.9)
+		local wide, y = least, PLATE.top + (head or 0)
+		for _, fs in ipairs(self.lines) do wide = math.max(wide, math.ceil(T.FitWidth(fs, fs:GetText() or ""))) end
+		wide = math.min(wide, most)
+		for _, fs in ipairs(self.lines) do
+			local on = (fs:GetText() or "") ~= ""
+			fs:SetShown(on)
+			if on then
+				local h = T.FitPart(fs, wide)
+				fs:SetWidth(wide)
+				fs:ClearAllPoints()
+				fs:SetPoint("TOP", self, "TOP", 0, -y)
+				y = y + h + PLATE.gap
+			end
+		end
+		self:SetSize(wide + 2 * PLATE.side, y - PLATE.gap + PLATE.top)
+	end
+	return p
+end
+
+---------------------------------------------------------------------------
 -- The ride's screen moments (rider) and the driver's bursts
 ---------------------------------------------------------------------------
 
 local seen = {}         -- [rideId .. ":" .. state] = true: each moment once
-local loading = false   -- between PLAYER_LEAVING_WORLD and PLAYER_ENTERING_WORLD
 local pendingArrival = nil
 local portalHandle = nil
 local AFTER_ARRIVED = { arrived = true, paying = true, done = true }
@@ -66,7 +178,7 @@ local function playArrival()
 		portalHandle = nil
 	end
 	-- the name stays "arrival" (gold is an option) so FX.Fullscreen hooks see the moment by its name
-	FX.Fullscreen("arrival", pendingGold and { gold = true } or nil)
+	burst("arrival", pendingGold and { gold = true } or nil)
 	pendingGold = false
 end
 
@@ -96,7 +208,7 @@ function FX.OnRide(r)
 		local key = id .. ":accepted"
 		if not seen[key] then
 			seen[key] = true
-			FX.Fullscreen(booked and "booking" or "found")
+			burst(booked and "booking" or "found")
 		end
 	end
 	if state == "done" then Mod.thanksWatch(r) end
@@ -104,7 +216,7 @@ function FX.OnRide(r)
 		local key = id .. ":portal"
 		if not seen[key] then
 			seen[key] = true
-			portalHandle = FX.Fullscreen("portal_open", { loop = true, hold = 3, gold = isGold(r) or nil })
+			portalHandle = burst("portal_open", { loop = true, hold = 3, gold = isGold(r) or nil })
 		end
 		beamOnPortal(r, id) -- (2.6.5) beamed up
 	elseif AFTER_ARRIVED[state] then
@@ -145,7 +257,7 @@ function FX.OnDriveRitual(name, phase, data)
 	if castSeen[key] then return nil end
 	castSeen[key] = true
 	-- ownRandom: 2.2.3 played nothing here, so this must not shift the shared random numbers
-	return FX.Fullscreen("portal_open", { loop = false, gold = true, ownRandom = true })
+	return burst("portal_open", { loop = false, gold = true, ownRandom = true })
 end
 
 local paidSeen = {}
@@ -172,7 +284,7 @@ function FX.OnPaid(id, buyer)
 	local who = shortWho(buyer)
 	if FX.paidAt and t - FX.paidAt < 5 and samePayer(who) then return end -- DRIVE_PAID just burst for it
 	FX.paidAt, FX.paidWho = t, who
-	FX.Fullscreen("paid")
+	burst("paid")
 end
 
 local FARE_LADDER = { "fare1", "fare2", "fare3", "fare4", "fare5", "fare6", "fare7", "fare8" }
@@ -206,7 +318,7 @@ function FX.OnDrivePaid(name, copper, tip, cashierKey, mine, how)
 	local which = tip > 0 and "coins" or "paid"
 	FX.lastDrivePaid = which
 	if not (W.db and W.db.driverSounds == "off") then
-		FX.Fullscreen(which)
+		burst(which)
 	end
 	if FX.fareRunAt and t - FX.fareRunAt < FARE_RUN_GAP then
 		FX.fareRun = (FX.fareRun or 0) + 1
@@ -223,7 +335,7 @@ end
 
 -- (2.6.5) five stars: the five-star moment (the big-fare art stays the tip's)
 function FX.OnRating(id, name, stars)
-	if W.Num(stars) == 5 then FX.Fullscreen("fivestar") end
+	if W.Num(stars) == 5 then burst("fivestar") end
 end
 
 -- (2.6.5) W.Booking turned "accepted" since the last RIDE: the booking was taken (true once per booking)
@@ -252,7 +364,7 @@ function FX.OnGoalCheck(copper)
 	local key = day .. ":" .. goal
 	if goalSeen[key] then return nil end
 	goalSeen[key] = true
-	return FX.Fullscreen("goal")
+	return burst("goal")
 end
 local function goalAfterPaid(name, copper, tip, cashierKey, mine, how)
 	if not mine or (W.Num(copper) or 0) <= 0 then return end
@@ -287,30 +399,14 @@ end
 Mod.thanksStop = thanksStop
 
 local function buildThanks()
-	local card = CreateFrame("Frame", nil, UIParent)
-	pcall(card.SetFrameStrata, card, "LOW")
-	pcall(card.SetFrameLevel, card, 4)
-	pcall(card.EnableMouse, card, false)
+	local card = screenCard(4)
 	card:SetSize(400, 400)
 	card:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
-	card:Hide()
-	local art = card:CreateTexture(nil, "ARTWORK")
-	art:SetPoint("CENTER", card, "CENTER", 0, 0)
-	card.art = art
-	local T = W.Theme
-	local title, who
-	if T and type(T.Para) == "function" and type(T.Text) == "function" then
-		title = T.Para(card, "title", "white", 360, "bold") -- wraps: a long language's thanks takes two lines
-		pcall(title.SetJustifyH, title, "CENTER")
-		who = T.Text(card, "heading", "muted", "CENTER", "medium")
-	else
-		title = card:CreateFontString(nil, "OVERLAY")
-		title.SetPara = title.SetText
-		who = card:CreateFontString(nil, "OVERLAY")
-	end
-	title:SetPoint("TOP", art, "BOTTOM", 0, 6)
-	who:SetPoint("TOP", title, "BOTTOM", 0, -4)
-	card.title, card.who = title, who
+	card.art = card:CreateTexture(nil, "ARTWORK")
+	card.art:SetPoint("CENTER", card, "CENTER", 0, 0)
+	card.plate = newPlate(card, { { size = "title", tone = "white", weight = "bold" }, { size = "body", tone = "quiet", weight = "medium" } })
+	card.plate:SetPoint("TOP", card.art, "BOTTOM", 0, 14)
+	card.title, card.who = card.plate.lines[1], card.plate.lines[2]
 	return card
 end
 
@@ -331,7 +427,7 @@ function FX.PlayThanks(r, forced, byDriver)
 	if type(r) ~= "table" then return nil end
 	local fxSetting = W.db and W.db.fx
 	if fxSetting == "off" then return nil end
-	local still = FX.Mode() ~= "full" -- Reduce motion reads "off"; Light: no moving screen moments
+	local still = Mod.Motion() ~= "full"
 	local coupon = (W.Num(r.price) or 0) <= 0
 	local slot = coupon and "thanks_coupon" or "thanks"
 	local n = FX.Variant(slot, forced)
@@ -340,15 +436,17 @@ function FX.PlayThanks(r, forced, byDriver)
 	if not info then return nil end
 	thanksCard = thanksCard or buildThanks()
 	local card = thanksCard
-	local h = W.Num(UIParent and UIParent.GetHeight and UIParent:GetHeight()) or 768
-	if h <= 0 then h = 768 end
+	local h = screenHeight()
 	local gold = byDriver == true or FX.RiderGold()
 	local size = math.floor(math.min(h * 0.42, 340) * (coupon and 0.72 or 1) + 0.5)
 	card.art:SetSize(size, size)
-	card.title:SetPara(W.L["Thanks for riding with Wuber"])
+	card.title:SetText(W.L["Thanks for riding with Wuber"])
 	local name = W.Plain(r.driver)
 	name = type(name) == "string" and W.ShowName(name, "driver") or ""
 	card.who:SetText(name)
+	card.plate:Lay(200)
+	-- (the picture is in the card's middle: as much room over it as the words under it take)
+	card:SetSize(math.max(400, card.plate:GetWidth()), math.max(400, size + 2 * (card.plate:GetHeight() - 14)))
 	local run = { start = clock(), book = book, info = info, still = still, coupon = coupon, variant = n, gold = gold }
 	thanksRun = run
 	thanksArt(card, book, still and (info.still or 0) or 0, gold)
@@ -370,8 +468,10 @@ function FX.PlayThanks(r, forced, byDriver)
 	return run
 end
 function Mod.ThanksRun() return thanksRun end
+function Mod.ThanksCard() return thanksCard end
 
-local function thanksTry()
+local thanksTry
+function thanksTry()
 	local p = thanksPending
 	if not p then return end
 	local r = p.ride
@@ -385,6 +485,13 @@ local function thanksTry()
 	if W.InCombat() then
 		p.combatAt = p.combatAt or t
 		return -- PLAYER_REGEN_ENABLED tries again
+	end
+	if FX.MomentHeld() then -- (a cast, a cinematic: tried again when it is over)
+		if not p.waits then
+			p.waits = true
+			W.After(0.5, function() p.waits = nil thanksTry() end)
+		end
+		return
 	end
 	thanksPending = nil
 	local ok, err = pcall(FX.PlayThanks, r, nil, p.gold)
@@ -444,25 +551,20 @@ end
 function FX.PlayBeam(r, opts)
 	if type(r) ~= "table" then return nil end
 	if W.db and W.db.fx == "off" then return nil end
-	if W.InCombat() or loading or (FX.CinematicPlaying and FX.CinematicPlaying()) then return nil end
+	local held = FX.MomentHeld()
+	if held and held ~= "cast" then return nil end
 	local info = FX.BookInfo("beam")
 	local sheet = info and FX.SheetInfo(info.sheet)
 	if not sheet then return nil end
-	local still = FX.Mode() ~= "full" -- Reduce motion reads "off"; Light: no moving screen moments
+	local still = Mod.Motion() ~= "full"
 	if not beam.card then
-		local card = CreateFrame("Frame", nil, UIParent)
-		pcall(card.SetFrameStrata, card, "LOW")
-		pcall(card.SetFrameLevel, card, 3) -- over the portal (level 1), under the thanks card
-		pcall(card.EnableMouse, card, false)
-		card:Hide()
+		local card = screenCard(3) -- over the portal (level 1), under the thanks card
 		card.art = card:CreateTexture(nil, "ARTWORK")
 		card.art:SetAllPoints(card)
 		beam.card = card
 	end
 	local card = beam.card
-	local h = W.Num(UIParent and UIParent.GetHeight and UIParent:GetHeight()) or 768
-	if h <= 0 then h = 768 end
-	local bh = math.floor(h * BEAM_H + 0.5)
+	local bh = math.floor(screenHeight() * BEAM_H + 0.5)
 	card:ClearAllPoints()
 	card:SetPoint("TOP", UIParent, "TOP", 0, 0)
 	card:SetSize(math.floor(bh / 2 + 0.5), bh)
@@ -514,6 +616,36 @@ local vigCard, vigRun, vigQueued = nil, nil, false
 local function clamp01(x) if x < 0 then return 0 elseif x > 1 then return 1 end return x end
 local function setAlpha(f, a) if f and f.SetAlpha then f:SetAlpha(a) end end
 
+-- The stage of the two that land from above (the crown, the shades): a soft dark round it, the light of the calm version, the plate with
+-- its words under it and the streak of light that runs along the plate's upper edge.
+local LAND = { down = 8, dark = 0.5 }
+local function landing(card, lines)
+	card:SetAllPoints(UIParent)
+	card.halo = light(card, "BACKGROUND", -2, "glow", nil, "BLEND", { 0, 0, 0 })
+	card.calmGlow = light(card, "BACKGROUND", -1, "fx\\parts", BLOOM, "ADD", GOLD)
+	card.calmGlow:Hide()
+	card.plate = newPlate(card, lines, "gold")
+	card.shine = CreateFrame("Frame", nil, card) -- (over the plate's edge)
+	card.shine:SetFrameLevel(card.plate.glass:GetFrameLevel() + 2)
+	card.streak = light(card.shine, "OVERLAY", 2, "fx\\parts", STREAK, "ADD", SHINE)
+	card.streak:Hide()
+	return card
+end
+-- where the plate stands: 0 a step lower and unseen .. 1 in its place
+local function landPlate(card, run, k)
+	setAlpha(card.plate, k)
+	card.plate:ClearAllPoints()
+	card.plate:SetPoint("TOP", card, "CENTER", 0, run.cy - run.cs * 0.5 - LAND.down - PLATE.slide * (1 - k))
+end
+local function streakAt(card, t, from, seconds)
+	local k = (t - from) / seconds
+	if k < 0 or k > 1 then card.streak:Hide() return end
+	setAlpha(card.streak, 0.9 * math.sin(math.pi * k))
+	card.streak:ClearAllPoints()
+	card.streak:SetPoint("CENTER", card.plate, "TOP", card.plate:GetWidth() * (k - 0.5) * 0.8, 0)
+	card.streak:Show()
+end
+
 local function ensureSelfAfterVig()
 	if not (W.Plates and type(W.Plates.EnsureSelf) == "function") then return end
 	if type(W.InCombat) == "function" and W.InCombat() then
@@ -547,47 +679,9 @@ local function stopVigCard()
 end
 
 local function buildVigCard(h)
-	local T = W.Theme
-	local card = CreateFrame("Frame", nil, UIParent)
-	pcall(card.SetFrameStrata, card, "LOW")
-	pcall(card.SetFrameLevel, card, 5)
-	pcall(card.EnableMouse, card, false)
-	card:SetAllPoints(UIParent)
-	card:Hide()
-	local halo = card:CreateTexture(nil, "BACKGROUND", nil, -2)
-	pcall(halo.SetTexture, halo, "Interface\\AddOns\\Wuber\\Media\\glow")
-	pcall(halo.SetBlendMode, halo, "BLEND")
-	halo:SetVertexColor(0, 0, 0, 1)
-	card.halo = halo
-	local calmGlow = card:CreateTexture(nil, "BACKGROUND", nil, -1)
-	pcall(calmGlow.SetTexture, calmGlow, "Interface\\AddOns\\Wuber\\Media\\fx\\parts")
-	calmGlow:SetTexCoord(0, 128 / 512, 0, 128 / 256)
-	pcall(calmGlow.SetBlendMode, calmGlow, "ADD")
-	calmGlow:SetVertexColor(0.976, 0.773, 0.243, 1)
-	calmGlow:Hide()
-	card.calmGlow = calmGlow
-	local crown = FX.Crown(card, math.floor(h * 0.22 + 0.5), "vig", "goldBig")
-	card.crown = crown
-	local streak = card:CreateTexture(nil, "OVERLAY", nil, 2)
-	pcall(streak.SetTexture, streak, "Interface\\AddOns\\Wuber\\Media\\fx\\parts")
-	streak:SetTexCoord(256 / 512, 384 / 512, 0, 128 / 256)
-	pcall(streak.SetBlendMode, streak, "ADD")
-	streak:SetVertexColor(1, 0.93, 0.70, 1)
-	streak:Hide()
-	card.streak = streak
-	local kickerSize = (T and T.SIZE and T.SIZE.title) or 22
-	local heroSize = (T and T.SIZE and T.SIZE.hero) or 40
-	local kicker, title
-	if T and type(T.Text) == "function" then
-		kicker = T.Text(card, kickerSize, "amber", "CENTER", "bold")
-		title = T.Text(card, heroSize, "goldLight", "CENTER", "bold")
-	else
-		kicker = card:CreateFontString(nil, "OVERLAY")
-		title = card:CreateFontString(nil, "OVERLAY")
-	end
-	kicker:SetText(W.L["VIG"])
-	title:SetText(W.L["Very Important Geezer"])
-	card.kicker, card.title = kicker, title
+	local card = landing(screenCard(5), { { size = "title", tone = "amber", weight = "bold" }, { size = "hero", tone = "goldLight", weight = "bold" } })
+	card.crown = FX.Crown(card, math.floor(h * 0.22 + 0.5), "vig", "goldBig")
+	card.kicker, card.title = card.plate.lines[1], card.plate.lines[2]
 	return card
 end
 
@@ -600,8 +694,6 @@ local function stepVig(self)
 	end
 	local t = clock() - run.start
 	local h, cy, cs = run.h, run.cy, run.cs
-	local kickerY = cy - cs * 0.5 - 34
-	local titleY = kickerY - 50
 	if run.calm then
 		if t >= 3.7 then
 			stopVigCard()
@@ -619,7 +711,7 @@ local function stepVig(self)
 	end
 	-- dark halo: 0.05..0.45 fade to 0.5
 	if t >= 0.05 then
-		setAlpha(self.halo, 0.5 * clamp01((t - 0.05) / 0.4))
+		setAlpha(self.halo, LAND.dark * clamp01((t - 0.05) / 0.4))
 		self.halo:Show()
 	else
 		setAlpha(self.halo, 0)
@@ -648,34 +740,9 @@ local function stepVig(self)
 		if type(W.Sound) == "function" then pcall(W.Sound, 888) end
 		if type(W.Print) == "function" then pcall(W.Print, W.L["You are now a Very Important Geezer."]) end
 	end
-	-- kicker "VIG": 0.72..0.97 fade in + slide up 10
-	if t >= 0.72 then
-		local s = clamp01((t - 0.72) / 0.25)
-		setAlpha(self.kicker, s)
-		self.kicker:ClearAllPoints()
-		self.kicker:SetPoint("CENTER", self, "CENTER", 0, kickerY - 10 * (1 - s))
-	else
-		setAlpha(self.kicker, 0)
-	end
-	-- title "Very Important Geezer": 0.85..1.15 fade in + slide up 14
-	if t >= 0.85 then
-		local s = clamp01((t - 0.85) / 0.30)
-		setAlpha(self.title, s)
-		self.title:ClearAllPoints()
-		self.title:SetPoint("CENTER", self, "CENTER", 0, titleY - 14 * (1 - s))
-	else
-		setAlpha(self.title, 0)
-	end
-	-- light streak: 1.40..2.10
-	if t >= 1.40 and t <= 2.10 then
-		local s = clamp01((t - 1.40) / 0.70)
-		setAlpha(self.streak, 0.9 * math.sin(math.pi * s))
-		self.streak:ClearAllPoints()
-		self.streak:SetPoint("CENTER", self, "CENTER", -250 + 500 * s, titleY - 9)
-		self.streak:Show()
-	else
-		self.streak:Hide()
-	end
+	-- the plate with "VIG" and "Very Important Geezer": 0.72..1.02, and the light along its edge
+	landPlate(self, run, clamp01((t - 0.72) / 0.30))
+	streakAt(self, t, 1.30, 0.80)
 	-- own gold crown fades in at 3.10 s
 	if t >= 3.10 and not run.selfShown then
 		run.selfShown = true
@@ -713,34 +780,39 @@ local function playVig(replay)
 		end
 		return
 	end
+	if not replay and FX.MomentHeld() then -- (a cast, a cinematic, a loading screen: a second later again)
+		if not vigQueued then
+			vigQueued = true
+			W.After(1, function()
+				vigQueued = false
+				FX.OnVig()
+			end)
+		end
+		return
+	end
 	if not replay and type(W.db) == "table" then W.db.vigSeen = true end
 	stopVigCard()
-	local h = W.Num(UIParent and UIParent.GetHeight and UIParent:GetHeight())
-	if not h or h <= 0 then h = 768 end
+	local h = screenHeight()
 	local cy, cs = h * 0.16, math.floor(h * 0.22 + 0.5)
 	if not vigCard then vigCard = buildVigCard(h) end
 	local card = vigCard
-	local textW = math.max(320, math.floor(h * 0.9))
-	card.kicker:SetWidth(textW)
-	card.title:SetWidth(textW)
 	card.kicker:SetText(W.L["VIG"])
 	card.title:SetText(W.L["Very Important Geezer"])
+	card.plate:Lay(320)
 	card.halo:SetSize(h * 1.25, h * 0.95)
 	card.halo:ClearAllPoints()
 	card.halo:SetPoint("CENTER", card, "CENTER", 0, cy - h * 0.07)
-	card.streak:SetSize(h * 0.34, h * 0.05)
+	card.streak:SetSize(h * 0.34, h * 0.025)
 	card.streak:Hide()
 	if card.crown and card.crown.SetCrownSize then card.crown:SetCrownSize(cs) end
 	local handle = nil
-	if FX.Mode() == "full" then
-		handle = FX.Fullscreen("vig", { size = h * 0.66, y = cy, ownRandom = true })
+	if Mod.Motion() == "full" then
+		handle = burst("vig", { size = h * 0.66, y = cy, ownRandom = true })
 	end
 	local calm = handle == nil
-	local kickerY = cy - cs * 0.5 - 34
-	local titleY = kickerY - 50
 	vigRun = { start = clock(), h = h, cy = cy, cs = cs, calm = calm, handle = handle, replay = replay }
 	if calm then
-		setAlpha(card.halo, 0.5)
+		setAlpha(card.halo, LAND.dark)
 		card.halo:Show()
 		card.calmGlow:SetSize(h * 0.8, h * 0.8)
 		card.calmGlow:ClearAllPoints()
@@ -755,12 +827,7 @@ local function playVig(replay)
 			card.crown:SetPoint("CENTER", card, "CENTER", 0, cy)
 			card.crown:Show()
 		end
-		setAlpha(card.kicker, 1)
-		card.kicker:ClearAllPoints()
-		card.kicker:SetPoint("CENTER", card, "CENTER", 0, kickerY)
-		setAlpha(card.title, 1)
-		card.title:ClearAllPoints()
-		card.title:SetPoint("CENTER", card, "CENTER", 0, titleY)
+		landPlate(card, vigRun, 1)
 		setAlpha(card, 0)
 		card:Show()
 		if type(W.Sound) == "function" then pcall(W.Sound, 888) end
@@ -777,8 +844,7 @@ local function playVig(replay)
 			card.crown:SetPoint("CENTER", card, "CENTER", 0, cy + 0.62 * h)
 			card.crown:Show()
 		end
-		setAlpha(card.kicker, 0)
-		setAlpha(card.title, 0)
+		landPlate(card, vigRun, 0)
 		if not replay and W.Plates and type(W.Plates.SelfCrown) == "function" then
 			local sc = W.Plates.SelfCrown()
 			if sc and sc.selfKind == "vig" then
@@ -804,6 +870,7 @@ function FX.OnVig(replay)
 	if not ok then W.Error("fx vig", err) end
 end
 Mod.StopVig = stopVigCard
+function Mod.VigCard() return vigCard end
 
 ---------------------------------------------------------------------------
 -- (2.8.1) The BALLER MODE celebration: modeled on VIG, lands the 32-frame
@@ -811,7 +878,7 @@ Mod.StopVig = stopVigCard
 -- and "+5g". Never in combat, never scales text or any ancestor of text.
 ---------------------------------------------------------------------------
 
-local baller = { COLS = 8, ROWS = 4, FRAMES = 32, DU = 1 / 8, DV = 1 / 4, SPIN = 1.2, DUR = 2.2, CALM_DUR = 0.6 }
+local baller = { COLS = 8, ROWS = 4, FRAMES = 32, DU = 1 / 8, DV = 1 / 4, SPIN = 1.2, DUR = 2.2, CALM_DUR = 3.0 } -- (CALM_DUR: a still card has to be read, 0.6 before 3.0.0)
 
 local function ballerSetFrame(card, idx)
 	if not (card and card.shades) then return end
@@ -838,49 +905,11 @@ local function stopBallerCard()
 end
 
 local function buildBallerCard()
-	local T = W.Theme
-	local card = CreateFrame("Frame", nil, UIParent)
-	pcall(card.SetFrameStrata, card, "LOW")
-	pcall(card.SetFrameLevel, card, 5)
-	pcall(card.EnableMouse, card, false)
-	card:SetAllPoints(UIParent)
-	card:Hide()
-	local halo = card:CreateTexture(nil, "BACKGROUND", nil, -2)
-	pcall(halo.SetTexture, halo, "Interface\\AddOns\\Wuber\\Media\\glow")
-	pcall(halo.SetBlendMode, halo, "BLEND")
-	halo:SetVertexColor(0, 0, 0, 1)
-	card.halo = halo
-	local calmGlow = card:CreateTexture(nil, "BACKGROUND", nil, -1)
-	pcall(calmGlow.SetTexture, calmGlow, "Interface\\AddOns\\Wuber\\Media\\fx\\parts")
-	calmGlow:SetTexCoord(0, 128 / 512, 0, 128 / 256)
-	pcall(calmGlow.SetBlendMode, calmGlow, "ADD")
-	calmGlow:SetVertexColor(0.976, 0.773, 0.243, 1)
-	calmGlow:Hide()
-	card.calmGlow = calmGlow
-	local shades = card:CreateTexture(nil, "ARTWORK", nil, 1)
-	pcall(shades.SetTexture, shades, W.BALLER_SHADES_TEX or "Interface\\AddOns\\Wuber\\Media\\fx\\baller_shades")
-	card.shades = shades
+	local card = landing(screenCard(5), { { size = "title", tone = "amber", weight = "bold" }, { size = "hero", tone = "goldLight", weight = "bold" } })
+	card.shades = card:CreateTexture(nil, "ARTWORK", nil, 1)
+	pcall(card.shades.SetTexture, card.shades, W.BALLER_SHADES_TEX or MEDIA .. "fx\\baller_shades")
 	ballerSetFrame(card, 0)
-	local streak = card:CreateTexture(nil, "OVERLAY", nil, 2)
-	pcall(streak.SetTexture, streak, "Interface\\AddOns\\Wuber\\Media\\fx\\parts")
-	streak:SetTexCoord(256 / 512, 384 / 512, 0, 128 / 256)
-	pcall(streak.SetBlendMode, streak, "ADD")
-	streak:SetVertexColor(1, 0.93, 0.70, 1)
-	streak:Hide()
-	card.streak = streak
-	local kickerSize = (T and T.SIZE and T.SIZE.title) or 22
-	local subSize = (T and T.SIZE and T.SIZE.hero) or 40
-	local kicker, subline
-	if T and type(T.Text) == "function" then
-		kicker = T.Text(card, kickerSize, "amber", "CENTER", "bold")
-		subline = T.Text(card, subSize, "goldLight", "CENTER", "bold")
-	else
-		kicker = card:CreateFontString(nil, "OVERLAY")
-		subline = card:CreateFontString(nil, "OVERLAY")
-	end
-	kicker:SetText(W.L["BALLER MODE"])
-	subline:SetText("+5g")
-	card.kicker, card.subline = kicker, subline
+	card.kicker, card.subline = card.plate.lines[1], card.plate.lines[2]
 	return card
 end
 
@@ -893,8 +922,6 @@ local function stepBaller(self)
 	end
 	local t = clock() - run.start
 	local h, cy, cs = run.h, run.cy, run.cs
-	local kickerY = cy - cs * 0.5 - 30
-	local subY = kickerY - 46
 	if run.calm then
 		if t >= baller.CALM_DUR then
 			stopBallerCard()
@@ -903,7 +930,7 @@ local function stepBaller(self)
 		ballerSetFrame(self, 0)
 		local a = 1
 		if t < 0.15 then a = clamp01(t / 0.15)
-		elseif t > 0.40 then a = clamp01((baller.CALM_DUR - t) / 0.20) end
+		elseif t > baller.CALM_DUR - 0.20 then a = clamp01((baller.CALM_DUR - t) / 0.20) end
 		setAlpha(self, a)
 		return
 	end
@@ -913,7 +940,7 @@ local function stepBaller(self)
 	end
 	-- dark halo: 0.03..0.33 fade to 0.48
 	if t >= 0.03 then
-		setAlpha(self.halo, 0.48 * clamp01((t - 0.03) / 0.30))
+		setAlpha(self.halo, LAND.dark * clamp01((t - 0.03) / 0.30))
 		self.halo:Show()
 	else
 		setAlpha(self.halo, 0)
@@ -938,34 +965,9 @@ local function stepBaller(self)
 			self.shades:SetPoint("CENTER", self, "CENTER", 0, cy + off)
 		end
 	end
-	-- kicker "BALLER MODE": 0.45..0.70 fade in + slide up 10 (no Scale on text)
-	if t >= 0.45 then
-		local s = clamp01((t - 0.45) / 0.25)
-		setAlpha(self.kicker, s)
-		self.kicker:ClearAllPoints()
-		self.kicker:SetPoint("CENTER", self, "CENTER", 0, kickerY - 10 * (1 - s))
-	else
-		setAlpha(self.kicker, 0)
-	end
-	-- gold subline "+5g": 0.58..0.85 fade in + slide up 14 (no Scale on text)
-	if t >= 0.58 then
-		local s = clamp01((t - 0.58) / 0.27)
-		setAlpha(self.subline, s)
-		self.subline:ClearAllPoints()
-		self.subline:SetPoint("CENTER", self, "CENTER", 0, subY - 14 * (1 - s))
-	else
-		setAlpha(self.subline, 0)
-	end
-	-- golden light streak: 0.95..1.55
-	if t >= 0.95 and t <= 1.55 then
-		local s = clamp01((t - 0.95) / 0.60)
-		setAlpha(self.streak, 0.9 * math.sin(math.pi * s))
-		self.streak:ClearAllPoints()
-		self.streak:SetPoint("CENTER", self, "CENTER", -220 + 440 * s, subY - 6)
-		self.streak:Show()
-	else
-		self.streak:Hide()
-	end
+	-- the plate with "BALLER MODE" and "+5g": 0.45..0.75, and the light along its edge
+	landPlate(self, run, clamp01((t - 0.45) / 0.30))
+	streakAt(self, t, 0.90, 0.65)
 	-- card fade out: 1.75..2.20
 	if t >= 1.75 then
 		setAlpha(self, clamp01((baller.DUR - t) / 0.45))
@@ -975,39 +977,31 @@ local function stepBaller(self)
 end
 
 local function playBaller()
-	if W.InCombat() then return end
-	local T = W.Theme
-	local reduced = T and type(T.ReduceMotion) == "function" and T.ReduceMotion() == true
-	if (W.db and W.db.fx == "off") or (not reduced and FX.Mode() == "off") then return end
+	if FX.MomentHeld() or Mod.Motion() == "off" then return end
 	stopBallerCard()
-	local h = W.Num(UIParent and UIParent.GetHeight and UIParent:GetHeight())
-	if not h or h <= 0 then h = 768 end
+	local h = screenHeight()
 	local cy, cs = h * 0.16, math.floor(h * 0.22 + 0.5)
 	if not baller.card then baller.card = buildBallerCard() end
 	local card = baller.card
-	local textW = math.max(320, math.floor(h * 0.9))
-	card.kicker:SetWidth(textW)
-	card.subline:SetWidth(textW)
 	card.kicker:SetText(W.L["BALLER MODE"])
 	card.subline:SetText("+5g")
+	card.plate:Lay(200)
 	card.halo:SetSize(h * 1.15, h * 0.85)
 	card.halo:ClearAllPoints()
 	card.halo:SetPoint("CENTER", card, "CENTER", 0, cy - h * 0.06)
 	card.shades:SetSize(cs, cs)
 	card.shadesFrame = nil
 	ballerSetFrame(card, 0)
-	card.streak:SetSize(h * 0.34, h * 0.05)
+	card.streak:SetSize(h * 0.34, h * 0.025)
 	card.streak:Hide()
 	local handle = nil
-	if not reduced and FX.Mode() == "full" then
-		handle = FX.Fullscreen("vig", { size = h * 0.66, y = cy, ownRandom = true })
+	if Mod.Motion() == "full" then
+		handle = burst("vig", { size = h * 0.66, y = cy, ownRandom = true })
 	end
-	local calm = reduced or handle == nil
-	local kickerY = cy - cs * 0.5 - 30
-	local subY = kickerY - 46
+	local calm = handle == nil
 	baller.run = { start = clock(), h = h, cy = cy, cs = cs, calm = calm, handle = handle }
 	if calm then
-		setAlpha(card.halo, 0.45)
+		setAlpha(card.halo, LAND.dark)
 		card.halo:Show()
 		card.calmGlow:SetSize(h * 0.75, h * 0.75)
 		card.calmGlow:ClearAllPoints()
@@ -1019,12 +1013,7 @@ local function playBaller()
 		card.shades:ClearAllPoints()
 		card.shades:SetPoint("CENTER", card, "CENTER", 0, cy)
 		card.shades:Show()
-		setAlpha(card.kicker, 1)
-		card.kicker:ClearAllPoints()
-		card.kicker:SetPoint("CENTER", card, "CENTER", 0, kickerY)
-		setAlpha(card.subline, 1)
-		card.subline:ClearAllPoints()
-		card.subline:SetPoint("CENTER", card, "CENTER", 0, subY)
+		landPlate(card, baller.run, 1)
 		setAlpha(card, 0)
 		card:Show()
 	else
@@ -1035,8 +1024,7 @@ local function playBaller()
 		card.shades:ClearAllPoints()
 		card.shades:SetPoint("CENTER", card, "CENTER", 0, cy + 0.55 * h)
 		card.shades:Show()
-		setAlpha(card.kicker, 0)
-		setAlpha(card.subline, 0)
+		landPlate(card, baller.run, 0)
 		setAlpha(card, 0)
 		card:Show()
 	end
@@ -1104,17 +1092,17 @@ end
 ---------------------------------------------------------------------------
 -- (2.9.0) The GLOW UP moment, modelled on FX.OnBaller: FX.OnGlow(info, driverShortName). info = { side = "rider" |
 -- "driver", tier = 1..4, wasTier = 0..4, up = true|nil, baller = true|nil }. A tier-up: the kicker (GLOW UP, or BALLER
--- GLOW UP) fades in and slides up 12 px with its line under it, both on one solid panel (no effect runs behind words),
--- the new tier's badge over it; gone by 2.0 s; the tier's sound (LIT and GLOWING bronze, BLAZING silver, SUPERNOVA
+-- GLOW UP) fades in and slides up 12 px with its line under it, both on one plate of glass (3.0.0; no effect runs behind
+-- words), over them the new tier's badge in a golden portal, on a dark disc so that its gold can be read; gone by 2.0 s; the tier's sound (LIT and GLOWING bronze, BLAZING silver, SUPERNOVA
 -- gold; W.db.sound, never in combat or an instance: W.QuietWhy). The driver also gets a gold toast (title and the
 -- progress line), sent at once when the tier rises, outside the moment (GM.driverToast: never lost when the moment gives up). A rider's ride that keeps the tier: its line as a small toast only. No Scale on any frame with text;
--- Reduce motion or effects Light/Off: one 0.6 s fade. Never in combat; it waits its turn behind the paid flash, the
+-- Reduce motion or effects Light/Off: it stands still for GM.CALM s, faded in and out, and goes at once when a fight or a cast begins. Never in combat; it waits its turn behind the paid flash, the
 -- thanks and the BALLER card, and never opens over another Wuber card (UI.MayOpen); it gives up after GM.WAIT s.
 -- The driver's side listens to DRIVE_GLOW here (why "tip"/"baller" with tier > wasTier); the rider's comes from Net.Rides.
 ---------------------------------------------------------------------------
 
 local GM = { card = nil, run = nil, pending = nil, waiting = false, WAIT = 30, RETRY = 0.5, PAID_HOLD = 1.6, SLIDE = 12,
-	DUR = 2.0, CALM = 0.6, BADGE = 56, SOUND = { "glow_up_bronze", "glow_up_bronze", "glow_up_silver", "glow_up_gold" } }
+	DUR = 2.0, CALM = 3.0, PORTAL = 136, DISC = 76, BADGE = 56, SOUND = { "glow_up_bronze", "glow_up_bronze", "glow_up_silver", "glow_up_gold" } }
 
 local function glowName(tier)
 	local n = W.GLOW and W.GLOW.NAMES[tier]
@@ -1143,47 +1131,24 @@ function GM.stop()
 end
 
 function GM.build()
-	local T = W.Theme
-	local card = CreateFrame("Frame", nil, UIParent)
-	pcall(card.SetFrameStrata, card, "LOW")
-	pcall(card.SetFrameLevel, card, 5)
-	pcall(card.EnableMouse, card, false)
-	card:SetSize(420, 150)
-	card:Hide()
-	local glow = card:CreateTexture(nil, "BACKGROUND")
-	pcall(glow.SetTexture, glow, "Interface\\AddOns\\Wuber\\Media\\glow")
-	pcall(glow.SetBlendMode, glow, "ADD")
-	glow:SetVertexColor(0.976, 0.773, 0.243, 0.6)
-	glow:SetSize(GM.BADGE * 2, GM.BADGE * 2)
-	glow:SetPoint("CENTER", card, "TOP", 0, -GM.BADGE / 2)
-	card.glow = glow
-	local badge = card:CreateTexture(nil, "ARTWORK")
-	badge:SetSize(GM.BADGE, GM.BADGE)
-	badge:SetPoint("TOP", card, "TOP", 0, 0)
-	card.badge = badge
-	-- the words sit on a solid panel under the badge (the glow ends above it)
-	local panel = CreateFrame("Frame", nil, card)
-	pcall(panel.EnableMouse, panel, false)
-	panel:SetPoint("TOP", badge, "BOTTOM", 0, -6)
-	panel:SetSize(320, 70)
-	local bg = panel:CreateTexture(nil, "BACKGROUND")
-	bg:SetAllPoints(panel)
-	if not pcall(bg.SetColorTexture, bg, 0.07, 0.07, 0.09, 0.96) then
-		pcall(bg.SetTexture, bg, "Interface\\AddOns\\Wuber\\Media\\rounded")
-		bg:SetVertexColor(0.07, 0.07, 0.09, 0.96)
-	end
-	panel.bg = bg
-	local kicker, line
-	if T and type(T.Text) == "function" then
-		kicker = T.Text(panel, "title", "amber", "CENTER", "bold")
-		line = T.Text(panel, "heading", "white", "CENTER", "medium")
-	else
-		kicker = panel:CreateFontString(nil, "OVERLAY")
-		line = panel:CreateFontString(nil, "OVERLAY")
-	end
-	kicker:SetPoint("TOP", panel, "TOP", 0, -10)
-	line:SetPoint("TOP", kicker, "BOTTOM", 0, -6)
-	card.panel, card.kicker, card.line = panel, kicker, line
+	-- one plate: the tier's badge in a golden portal, its words under it
+	local card = screenCard(5)
+	card.panel = newPlate(card, { { size = "title", tone = "amber", weight = "bold" }, { size = "body", tone = "white", weight = "medium" } }, "gold", GM.PORTAL + 8)
+	card.panel:SetPoint("TOP", card, "TOP", 0, 0)
+	card.panel.bg = card.panel.glass
+	card.kicker, card.line = card.panel.lines[1], card.panel.lines[2]
+	card.portal = FX.Portal(card.panel.glass, GM.PORTAL, { ring = true })
+	card.portal:SetPoint("TOP", card.panel, "TOP", 0, -PLATE.top)
+	card.portal:Set({ colour = "founder" })
+	-- (the stars are gold too: they stand on a dark disc of their own)
+	local over = CreateFrame("Frame", nil, card.panel.glass)
+	over:SetFrameLevel(card.portal:GetFrameLevel() + 6)
+	over:SetAllPoints(card.portal)
+	card.disc = W.Theme.Circle(over, GM.DISC, { 0.075, 0.06, 0.13 }, "ARTWORK")
+	card.disc:SetPoint("CENTER", over, "CENTER", 0, 0)
+	card.badge = over:CreateTexture(nil, "OVERLAY")
+	card.badge:SetSize(GM.BADGE, GM.BADGE)
+	card.badge:SetPoint("CENTER", over, "CENTER", 0, 0)
 	-- fade in and slide up GM.SLIDE px (Alpha and Translation only: this frame holds text), gone by GM.DUR
 	local g = card:CreateAnimationGroup()
 	local a = g:CreateAnimation("Alpha")
@@ -1195,7 +1160,7 @@ function GM.build()
 	g:SetToFinalAlpha(true)
 	g:SetScript("OnFinished", GM.stop)
 	card.show = g
-	-- the calm one: one GM.CALM s fade
+	-- the calm one: it fades in, stands GM.CALM s in all, and fades out
 	g = card:CreateAnimationGroup()
 	a = g:CreateAnimation("Alpha")
 	a:SetFromAlpha(0) a:SetToAlpha(1) a:SetDuration(0.15) a:SetOrder(1)
@@ -1209,8 +1174,8 @@ end
 
 -- what holds the moment back now (nil: it may play)
 function GM.blocked()
-	if W.InCombat() then return "combat" end
-	if loading then return "loading" end
+	local held = FX.MomentHeld()
+	if held then return held end
 	if thanksRun or baller.run then return "card" end
 	if FX.paidAt and clock() - FX.paidAt < GM.PAID_HOLD then return "paid" end
 	local UI = W.UI
@@ -1226,7 +1191,7 @@ function GM.play(p)
 	local card = GM.card
 	local tierName = glowName(tier)
 	FX.GlowBadge(card.badge, tier)
-	card.kicker:SetText(info.baller and W.L["BALLER GLOW UP"] or W.L["GLOW UP"]) -- the card grows to the kicker (kw below), like a toast
+	card.kicker:SetText(info.baller and W.L["BALLER GLOW UP"] or W.L["GLOW UP"])
 	local line
 	if info.side == "driver" then
 		line = W.Lf("You're %s", tierName)
@@ -1234,19 +1199,17 @@ function GM.play(p)
 		line = W.Lf("Your tip took %s to %s", name or "", tierName)
 	end
 	card.line:SetText(line)
-	local kw = tonumber((pcall(card.kicker.GetStringWidth, card.kicker) and card.kicker:GetStringWidth())) or 0
-	local lw = tonumber((pcall(card.line.GetStringWidth, card.line) and card.line:GetStringWidth())) or 0
-	local kh = tonumber((pcall(card.kicker.GetStringHeight, card.kicker) and card.kicker:GetStringHeight())) or 22
-	local lh = tonumber((pcall(card.line.GetStringHeight, card.line) and card.line:GetStringHeight())) or 16
-	card.panel:SetSize(math.max(240, math.ceil(math.max(kw, lw)) + 40), math.ceil(kh + lh) + 26)
-	local h = W.Num(UIParent and UIParent.GetHeight and UIParent:GetHeight())
-	if not h or h <= 0 then h = 768 end
+	card.panel:Lay(200)
+	card:SetSize(card.panel:GetWidth(), card.panel:GetHeight())
+	local h = screenHeight()
 	card:ClearAllPoints()
-	card:SetPoint("TOP", UIParent, "CENTER", 0, math.floor(h * 0.30) - GM.SLIDE)
-	local calm = FX.Mode() ~= "full"
+	card:SetPoint("TOP", UIParent, "CENTER", 0, math.floor(h * 0.37) - GM.SLIDE)
+	local calm = Mod.Motion() ~= "full"
 	GM.run = { start = clock(), info = info, calm = calm, line = line }
-	card:SetAlpha(0)
+	card:SetAlpha(1) -- (the fade begins at nothing by itself)
+	card.portal:Set({ open = calm and 1 or 0 })
 	card:Show()
+	if not calm then card.portal:Set({ open = 1 }) end
 	if calm then card.calm:Play() else card.show:Play() end
 	GM.sound(tier)
 	return GM.run
@@ -1356,6 +1319,16 @@ W.On("PLAYER_REGEN_DISABLED", function()
 	beamStop()
 	GM.stop() -- (2.9.0) the GLOW UP moment: never in combat (a waiting one tries again after it)
 end)
+
+-- (3.0.0) in Calm and with Reduce motion GLOW UP and BALLER MODE stand for 3 s, long enough to read: a cast of this player's takes them away
+-- at once, as a fight does above
+local function castBegins(unit)
+	if W.Plain(unit) ~= "player" then return end
+	if baller.run and baller.run.calm then stopBallerCard() end
+	if GM.run and GM.run.calm then GM.stop() end
+end
+W.On("UNIT_SPELLCAST_START", castBegins)
+W.On("UNIT_SPELLCAST_CHANNEL_START", castBegins)
 
 -- The driver's "paid" stage goes out through W.SendStage (Driver.lua and WuberAPI.Status
 -- both call it): a small burst on the driver's screen once per ride.

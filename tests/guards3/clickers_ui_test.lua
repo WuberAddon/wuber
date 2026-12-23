@@ -35,9 +35,10 @@ test("guards3 238 ui 1: the board tab follows the asks by itself: rows, empty li
 	local row = b.rows[1]
 	ok(row and row:IsVisible(), "the row shows without the tab being opened again")
 	ok(not b.empty:IsVisible(), "the empty line is hidden while a row shows")
-	ok(tostring(row.subText):find("just now", 1, true), "a few seconds old reads just now: " .. tostring(row.subText))
+	local function age() return tostring(row.below:IsVisible() and row.below.lines[1]:IsVisible() and row.below.lines[1]:GetText()) end
+	ok(age():find("just now", 1, true), "a few seconds old reads just now: " .. age())
 	w:advance(70)
-	ok(tostring(row.subText):find("1 min ago", 1, true), "the age is drawn again while the tab shows: " .. tostring(row.subText))
+	ok(age():find("1 min ago", 1, true), "the age is drawn again while the tab shows: " .. age())
 	local toasts = 0
 	local realToast, realSend = d.W.UI.Toast, d.W.SendTo
 	d.W.UI.Toast = function() toasts = toasts + 1 end
@@ -54,9 +55,10 @@ test("guards3 238 ui 1: the board tab follows the asks by itself: rows, empty li
 	heard("Eve Two-Realm", "Eve Two", key("Eve Two"), { "A", "Stratholme", "0", "2", "H", "30" }, "CHANNEL")
 	w:advance(1)
 	ok(b.rows[2] and b.rows[2]:IsVisible(), "a second Warlock: a second row")
+	local eve = b.rows[1] == row and b.rows[2] or b.rows[1]
 	heard("Eve Two-Realm", "Eve Two", key("Eve Two"), { "E", "H" }, "CHANNEL")
 	w:advance(1)
-	ok(b.rows[1]:IsVisible() and not b.rows[2]:IsVisible(), "one stopped asking: the row no longer used is hidden")
+	ok(b.rows[1] == row and row:IsVisible() and not eve:IsVisible() and #b.rows == 1, "one stopped asking: the row no longer used is hidden")
 	a.W.Clickers.Ask(false)
 	w:advance(3)
 	ok(not row:IsVisible(), "the Warlock stopped asking: the row is hidden")
@@ -85,11 +87,13 @@ test("guards3 238 ui 2: the Crew page card: its switch shows the ask, Add to cre
 	ok(card and card:IsVisible(), "the card shows")
 	eq(card and card.toggle.on, true, "its switch shows the ask")
 	ok(card.rows[1] and card.rows[1]:IsVisible() and card.rows[2] and card.rows[2]:IsVisible(), "two offers")
+	local first, second = card.rows[1], card.rows[2]
+	ok(a:scrollIntoView(card.rows[1].btn), "the button scrolls into view")
 	a:clickOn(card.rows[1].btn)
 	w:advance(1)
 	draw()
 	eq(#a.W.Clickers.Offers(), 1, "Add to crew dropped that offer")
-	ok(not card.rows[2]:IsVisible(), "the row no longer used is hidden")
+	eq(#card.rows, 1, "one row is left") eq(card.rows[1], second, "the other offer's") ok(not first:IsVisible(), "the row no longer used is hidden")
 	local DR = a.W.Drive
 	local busy = DR.Busy
 	DR.Busy = function() return true end

@@ -11,7 +11,7 @@
 -- Internals: buildConsole, buildProvider, buildWelcome, paintWelcome, crewChip, stand, bring, drawOpenHeader, FLAT, HERO
 -- Uses: UI.Driver.State, UI.Driver.Rows
 -- Later: UI.Driver.Console (buildSlot, buildControls, D.Refresh, D.ShowScreen, D.WrapLines, D.SheetOpen), UI.Driver.Raid (D.RaidSummoners),
---   UI.Driver.Reach (D.ReachSheetUp), UI.Rider.Trips (Scrolling: a page whose parts go soft at its edges)
+--   UI.Driver.Reach (D.ReachSheetUp; v.reachMark: what the header says beside its "!"), UI.Rider.Trips (Scrolling: a page whose parts go soft at its edges)
 -- Events: (none)
 -- Standalone: no
 -- Test: tests/ui/driver/build_test.lua
@@ -121,7 +121,8 @@ D.HERO_LOOK = HERO -- (the floating button's face reads the same table)
 -- [data]
 -- What my parts of the Drive tab say: Mod.Data({ view = ... }, out) -> out filled again, or nil: there is nothing to show now.
 --   "fuel"      count, words ("12 shards"), low (true: at or under the driver's own warning), colour, tip, share (0 .. 1)
---   "open"      kind ("open" | "crew" | "oncall"), tone ("good" | "bad" | "waiting"), title, sub, invite and find (offers)
+--   "open"      kind ("open" | "crew" | "oncall"), tone ("good" | "bad" | "waiting"; beside a "!" its level), title, wrong (the "!"'s own
+--               words, in place of the title), sub, invite and find (offers)
 --   "goal"      title ("Tonight: 5g"), value ("3g 20s of 5g"), share (0 .. 1), reached, goal and earned (copper), tipTitle
 --   "tenmore"   mode ("offer" | "counting" | "done"), text, share (0 .. 1, while it counts: what is left), again and close (offers)
 --   "stay"      text (the waiting room's first sentence), more (the lines under it, or nil), tip (the window may be closed)
@@ -221,8 +222,9 @@ end
 
 -- (3.0) D.OpenHeaderState([out]) -> what the header says, or nil: it shows only while the driver is open for riders, or is held up by
 -- the crew. tone is what it means; the colours stand in the drawing.
-local function openData(out)
+local function openData(out, arg)
 	if not IsOpen() or RaidMode() or D.Role() ~= "driver" then return nil end
+	out.wrong = nil
 	local reason = dr("AutoPauseReason")
 	if reason == "crew" then
 		out.kind, out.tone, out.title, out.sub = "crew", "bad", W.L["RIDERS CANNOT SEE YOU: crew not complete."], nil
@@ -244,6 +246,11 @@ local function openData(out)
 	out.kind, out.tone, out.invite, out.find = "open", "good", nil, nil
 	out.title = W.Lf("YOU ARE OPEN in %s for %s", W.PlaceLabel(Dest()), money(LivePrice())) -- (status truth) not "riders see you": unknown here
 	out.sub = asking >= 1 and W.Plural(asking, "%d rider asked for a ride in the last 10 minutes", "%d riders asked for a ride in the last 10 minutes") or nil
+	-- wrong: a red or amber "!" stands there while riders are on the page, and its words are drawn in place of the title. (arg.line: the
+	-- mark that this redraw has just painted, its level and line. The small console has no mark; asking the rule itself costs 2.8 KB a time)
+	local m = arg and arg.line
+	out.wrong = m and (m.level == "bad" or m.level == "warn") and m.line or nil
+	if out.wrong then out.tone = m.level end
 	return out
 end
 D.OpenHeaderState = function(out) return openData(out or {}) end
@@ -590,6 +597,11 @@ end
 -- What a tone looks like: the colour of its words, and the card it lies on (none: straight on the glass)
 local TONE = { good = "coupon", waiting = "danger1", bad = "bad" }
 local KIND = { waiting = "gold", bad = "alert" }
+-- the open header beside a red or amber "!": the word colours "warn" and "vig" are nearly white on the dark glass
+local function marked(level)
+	if level == "bad" then return T.RGB(T.Look("danger.text")) end
+	return T.RGB("amber")
+end
 local SMALL_PILL = 30 -- a button inside a card of the console: smaller than a page's own
 local CRYSTAL_GAP = 5 -- between the shard count and its crystal
 local kept = {} -- what each part was told last: filled again at every redraw
@@ -699,13 +711,18 @@ end
 -- busy, it is a card in the colour of a warning, with what to press.
 -- UI.Driver.Reach hangs its mark before the words: card.markShift is the room it takes (the words keep their width, so the
 -- lines and the height stay the same), card.markTone the colour of the words beside a red or amber mark.
-local HEADER = { "tone", "title", "sub", "invite", "find" }
+-- What is wrong is drawn on one line where the title stands, and the title, not drawn then, keeps its room: no rider under it moves.
+local HEADER = { "tone", "title", "wrong", "sub", "invite", "find" }
 local function fitHeader(card, width)
 	local calm = card.kind == "open"
 	local pad, y = calm and 4 or T.Look("pad.card"), calm and 3 or 10
 	local room = width - 2 * pad
 	local x = card.markShift and pad + card.markShift + 3 or pad -- (the mark's disc stands in the 17 left of the words)
 	T.PlaceOnce(card.title, "TOPLEFT", card, "TOPLEFT", x, -y)
+	if card.wrong then
+		T.PlaceOnce(card.wrong, "TOPLEFT", card, "TOPLEFT", x, -y)
+		card.wrong:SetWidth(room)
+	end
 	y = y + T.FitPart(card.title, room)
 	if card.sub:IsShown() then
 		T.PlaceOnce(card.sub, "TOPLEFT", card, "TOPLEFT", x, -(y + 2))
@@ -749,20 +766,28 @@ local function buildHeader(parent, width)
 end
 local function paintHeader(card, d)
 	local changed = T.Changed(card, d, HEADER)
+	local open = d.kind == "open" -- (one line on the glass, whatever its colour)
 	if changed then
 		card.kind = d.kind
-		card.surface:SetKind(KIND[d.tone] or "plain")
-		card.surface:SetShown(KIND[d.tone] ~= nil)
+		card.surface:SetKind(not open and KIND[d.tone] or "plain")
+		card.surface:SetShown(not open and KIND[d.tone] ~= nil)
 		card.title:SetText(d.title)
+		card.title:SetShown(d.wrong == nil)
+		if d.wrong and not card.wrong then card.wrong = T.Text(card, "sub", "white", "LEFT", "bold") end
+		if card.wrong then
+			card.wrong:SetText(d.wrong or "")
+			card.wrong:SetShown(d.wrong ~= nil)
+		end
 		card.sub:SetText(d.sub or "")
 		card.sub:SetShown(d.sub ~= nil)
 		card.invite:Offer(d.invite, Mod)
 		card.find:Offer(d.find, Mod)
 	end
-	local tone = d.kind == "open" and card.markTone or TONE[d.tone] -- (no green words beside a red or amber mark)
+	local tone = open and card.markTone or TONE[d.tone] or "white" -- (no green words beside a red or amber mark)
 	if changed or card.toneShown ~= tone then
 		card.toneShown = tone
 		card.title:SetTextColor(T.RGB(tone))
+		if d.wrong then card.wrong:SetTextColor(marked(d.tone)) end
 	end
 	return changed
 end
@@ -1103,7 +1128,8 @@ local function drawOpenHeader(v, y)
 	if D.SheetOpen and D.SheetOpen() then
 		if v.openHeader then showIf(v.openHeader, false) end
 	else
-		local under = stand(v, "openHeader", "open", buildHeader, paintHeader, y, 8)
+		local m = v.reachMark
+		local under = stand(v, "openHeader", "open", buildHeader, paintHeader, y, 8, m and m:IsShown() and m or nil)
 		if under > y then
 			v.openHeaderTook = under - y
 			return under

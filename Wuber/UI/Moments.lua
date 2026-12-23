@@ -1,16 +1,17 @@
 -- Module: UI.Moments
--- Purpose: Ride toasts and minimap flash on RIDE (on arrival with a fare due it asks UI.OpenForPay,
---   from UI.Rider.Pay, to open the app on the pay screen), the milestone / level-up pop card (UI.Celebrate,
---   UI.ShowNextPop), favourite/watch online toasts, the note that another addon accepts summons by itself (AS).
+-- Purpose: the cards that come by themselves: a milestone or level (UI.Celebrate, UI.ShowNextPop), the driver's new title, first fare and
+--   Pioneer Driver claim (UI.RankCard), a raincheck offered (UI.RaincheckOffer). Ride toasts and the minimap flash on RIDE (on arrival
+--   with a fare due it asks UI.OpenForPay, from UI.Rider.Pay, to open the app on the pay screen), favourite/watch online toasts, the
+--   note that another addon accepts summons by itself (AS).
 -- API: UI.MilestoneIcon, UI.MilestoneTile, UI.MilestoneInfo, UI.ShowNextPop, UI.Celebrate, UI.RaincheckOffer, UI.RaincheckDate, UI.RankCard, UI.FirstFareCard, UI.PioneerClaimCard
--- Internals: onRide (rideMoved, rideToast), buildOffer, buildOfferCard, wireOffer, rankHeld, wireRank, buildRankCard
--- Uses: UI.Kit, UI.Rider.Ride
--- Later: UI.Share, UI.WhatsNew (PlaceBeside), UI.Tips (NoteTabAsked)
--- Events: listens login, RIDE, MILESTONE, FAV_ONLINE, WATCH_HIT, RAINCHECK, DRIVE_NEWS, DRIVE, On PLAYER_REGEN_DISABLED, On PLAYER_REGEN_ENABLED; fires (none);
+-- Internals: Mod.Data, Mod.Acts, Mod.Held (why no card may come now), Mod.GameAsks, moment, bring, tell, stepAside, onRide
+-- Uses: UI.Kit (UI.Float), UI.Rider.Ride
+-- Later: UI.Share, UI.Rider.Trips (Medal), UI.Tips (NoteTabAsked), FX.Effects (FX.Portal, FX.TitleEmblem), FX.Moments (FX.MomentHeld)
+-- Events: listens login, RIDE, MILESTONE, FAV_ONLINE, WATCH_HIT, BOUNTY, RAINCHECK, DRIVE_NEWS, DRIVE, MAYOPEN_CLOSED, On PLAYER_REGEN_ENABLED; fires (none);
 --   gives Mod.popCount()
 --   (the accessor UI.Window reads pops through), Mod.WhyMilestone() (/wuber why: a held card's reason)
 -- Standalone: no
--- Test: tests/ui/moments_test.lua
+-- Test: tests/v3_moments/data_test.lua, tests/v3_moments/cards_test.lua, tests/ui/moments_test.lua
 -- From: UI.lua 4122-4353 (Wuber 2.2.1)
 --
 local _, W = ...
@@ -23,19 +24,700 @@ local RIDE_RANK = KitMod.RIDE_RANK
 local S = KitMod.S
 local call = KitMod.call
 local driverView = KitMod.driverView
-local inCombat = KitMod.inCombat
 local money = KitMod.money
 local now = KitMod.now
 local rideActive = KitMod.rideActive
 local rideView = KitMod.rideView
-local function setShown(f, on) if on then f:Show() else f:Hide() end end
 local safeScript = KitMod.safeScript
 local ui = KitMod.ui
-local invitePending = RideMod.invitePending
 local T = W.Theme
 local A = T.Animate
 local Try = T.Try
 local UI = W.UI
+
+-- puts a card away, set by the drawing below: away.medal(), away.news(), away.offer(id): only while it shows that one; away.claim(): on to
+-- the claim's second page
+local away = {}
+
+---------------------------------------------------------------------------
+-- Milestones: their pictures (the Trips page and the trophy shelf ask for them too)
+---------------------------------------------------------------------------
+
+-- (2.6.0, the flat phone look) a milestone is a round tile in its family's colour (Media/ms_tile_<family>;
+-- ms_tile_lock, grey, until it is earned) under ONE white glyph the tile's size (Media/ms_<glyph>: the icon
+-- W.MILESTONES gives it); a rider level is its own metal medal (Media/tier_bronze, _silver, _gold), drawn whole.
+local MS_FAMILY = {
+	first = "ride", rides5 = "ride", rides10 = "ride", rides25 = "ride", rides50 = "ride", rides100 = "ride",
+	explorer = "place", globetrotter = "place", worldwalker = "place", hoursaver = "time", daysaver = "time",
+	loyal = "extra", weekend = "extra", nightowl = "night",
+	-- (2.6.0) streaks and the Clicker medals are extras; the first city, town and dungeon are places
+	streak3 = "extra", streak7 = "extra", click1 = "extra", click10 = "extra", click50 = "extra",
+	city = "place", town = "place", dungeon = "place",
+	-- (2.9.1) WUBER HOUR badges
+	wuberhour_driver = "time", wuberhour_rider = "extra",
+}
+local TIER_MEDAL = { "tier_bronze", "tier_silver", "tier_gold" }
+local MEDIA_OK = {
+	ride = true, star = true, pin = true, clock = true, heart = true, summon = true, check = true,
+	trophy = true, coin = true, bell = true, circle = true, radar = true,
+	ms_car = true, ms_pin = true, ms_heart = true, ms_moon = true, ms_hourglass = true, ms_clock = true,
+	ms_calendar = true, ms_5 = true, ms_10 = true, ms_25 = true, ms_50 = true, ms_100 = true,
+	ms_flame = true, ms_portal = true, -- (2.6.0) the streaks, the Clicker medals
+	ms_wuberhour_drive = true, ms_wuberhour_ride = true, -- (2.9.1) WUBER HOUR badges
+}
+
+-- The Media glyph for a milestone id (a level: its whole medal).
+function UI.MilestoneIcon(id, m)
+	id = S(id) or ""
+	local level = tonumber(id:match("^tier(%d)$"))
+	if level then return TIER_MEDAL[level] or "trophy" end
+	if type(m) ~= "table" then m = UI.MilestoneInfo(id) end
+	local icon = type(m) == "table" and S(m.icon)
+	if icon and MEDIA_OK[icon] then return icon end
+	return "star"
+end
+
+-- The round tile under a milestone's glyph: its family's colour once earned, grey before; nil for a level
+-- (its medal is the whole picture).
+function UI.MilestoneTile(id, earned)
+	id = S(id) or ""
+	if id:match("^tier%d") then return nil end
+	if not earned then return "ms_tile_lock" end
+	return "ms_tile_" .. (MS_FAMILY[id] or "ride")
+end
+
+function UI.MilestoneInfo(id)
+	if type(W.MilestoneInfo) == "function" then
+		local m = call(W.MilestoneInfo, id)
+		if type(m) == "table" then return m end
+	end
+	if type(W.MILESTONES) == "table" then
+		for _, m in ipairs(W.MILESTONES) do
+			if type(m) == "table" and m.id == id then return m end
+		end
+	end
+	return nil
+end
+
+-- "25 Nov"
+function UI.RaincheckDate(at)
+	at = N(at)
+	if not at or type(date) ~= "function" then return nil end
+	local shownDate = W.Locale and W.Locale.ShortDate and W.Locale.ShortDate(at)
+	if shownDate then return shownDate end
+	local ok, text = pcall(date, "%d %b", at)
+	if ok and type(text) == "string" then return (text:gsub("^0", "")) end
+	return nil
+end
+
+-- [data]
+
+-- the driver's news is the engine's (Drive.Rank, looked up at call time: it loads later); each card keeps the piece it shows
+local function news(name, ...)
+	local DR = W.Drive
+	local fn = type(DR) == "table" and DR[name] or nil
+	if type(fn) ~= "function" then return nil end
+	return fn(...)
+end
+
+-- What is said about a ride that moved on: text, kind of toast; nil: nothing. due: what is left to pay with the chosen tip, the amount the
+-- pay card and the strip ask for.
+function Mod.RideNote(rv, due)
+	local who, dest, price = rv.short, W.PlaceLabel(rv.dest), money(rv.price)
+	if rv.portalUp then return W.Lf("Accept the summon to %s!", dest), "summon" end
+	if rv.state == "accepted" then return W.Lf("%s accepted - %s to %s", who, price, dest), "found" end
+	if rv.state == "invited" then
+		if rv.raw and W.Plain(rv.raw.autoAccepted) == true then return W.Lf("Joining %s's group", who), "info" end
+		return W.Lf("%s invited you. Accept the invite.", who), "info"
+	end
+	if rv.state == "arrived" then return W.Lf("You've arrived in %s", dest), "found" end
+	if rv.state == "paying" then return W.Lf("Trade %s %s", rv.payto or who, due and due > 0 and money(due) or price), "info" end
+	if rv.state == "declined" then return W.Lf("%s can't take this ride", who), "warn" end
+	if rv.state == "timeout" then return W.Lf("No answer from %s", who), "warn" end
+	if rv.state == "failed" then return W.L["The ride didn't work out"], "error" end
+	return nil
+end
+
+-- What is said when a favourite ("fav") or a driver to a watched place ("watch") starts to drive. d: that driver, as a page shows them;
+-- count: how many there are; bounty: the place is that of the rider's own bounty, which ends.
+function Mod.OnlineNote(kind, d, count, bounty)
+	local place, price = W.PlaceLabel(d.dest), money(d.price)
+	if kind == "fav" then
+		if count > 1 then return W.Lf("%s favourites online · %s %s to %s", count, d.short, price, place) end
+		return W.Lf("%s is online · %s to %s", d.short, price, place)
+	end
+	if bounty then return W.Lf("%s now summons to %s · %s. Your bounty ended.", d.short, place, price) end
+	if count > 1 then return W.Lf("%s drivers to %s are online · from %s", count, place, price) end
+	return W.Lf("A driver to %s is online · %s %s", place, d.short, price)
+end
+
+local function myShortName()
+	local me = S(W.myName)
+	if not me and type(W.UnitName) == "function" then me = S(call(W.UnitName, "player")) end
+	if me and type(W.Short) == "function" then
+		local short = S(call(W.Short, me))
+		if short then return short end
+	end
+	return me or "Driver"
+end
+
+-- The line for the guild about this piece of news, or nil once it was posted. ENGLISH ON PURPOSE: others read it.
+function Mod.GuildLine(x)
+	if not x or not news("NewsToShare", x) then return nil end
+	if x.kind == "firstFare" then
+		return "[Wuber] " .. myShortName() .. " just took their first Wuber fare (" .. money(x.copper) .. ")."
+	end
+	local n, title = x.n, x.title or "New title"
+	local who = myShortName()
+	-- a run of four digits is refused by the line checks (a phone-number look), so 1000 is written 1,000
+	n = tostring(n):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
+	if title == "Has The Knowledge" then
+		return "[Wuber] " .. who .. " has summoned " .. n .. " riders and Has The Knowledge."
+	end
+	if title == "Been Busy, Mate?" then
+		return "[Wuber] " .. who .. " has summoned " .. n .. " riders and Been Busy, Mate?"
+	end
+	if title == "2 Mins Away" then
+		return "[Wuber] " .. who .. " has summoned " .. n .. " riders and is 2 Mins Away."
+	end
+	if title == "Free Mints" then
+		return "[Wuber] " .. who .. " has summoned " .. n .. " riders and has Free Mints."
+	end
+	if title == "Knows a Shortcut" then
+		return "[Wuber] " .. who .. " has summoned " .. n .. " riders and Knows a Shortcut."
+	end
+	if title == "Card Machine's Broken" then
+		return "[Wuber] " .. who .. " has summoned " .. n .. " riders and the Card Machine's Broken."
+	end
+	if title == "High Mileage" then
+		return "[Wuber] " .. who .. " has summoned " .. n .. " riders and reached High Mileage."
+	end
+	if title == "The Dispatcher" or title == "Lord of the Rift" then
+		return "[Wuber] " .. who .. " has summoned " .. n .. " riders and is now " .. title .. "."
+	end
+	if title == "Literally Uber" then
+		return "[Wuber] " .. who .. " has summoned " .. n .. " riders and is Literally Uber."
+	end
+	local art = title:match("^[AEIOUaeiou]") and "an " or "a "
+	return "[Wuber] " .. who .. " has summoned " .. n .. " riders and is now " .. art .. title .. "."
+end
+
+-- the player: a VIG (their milestones are gold), and the founder (a crest of their own)
+local function mine(is)
+	local fn, me = W[is], W.myKey or (type(W.Me) == "function" and W.Me()) or nil
+	return type(fn) == "function" and me ~= nil and call(fn, me) == true
+end
+
+-- A milestone or a rider level. One card for all that came at once: the others are counted on it.
+local function medalInto(out, id, ids)
+	local m, level = UI.MilestoneInfo(id) or { name = id }, tonumber(id:match("^tier(%d)$"))
+	local others = 0
+	for _, other in ipairs(type(ids) == "table" and ids or {}) do
+		if other ~= id and not tostring(other):match("^tier") then others = others + 1 end
+	end
+	out.tile, out.icon, out.gold = UI.MilestoneTile(id, true), UI.MilestoneIcon(id, m), mine("VigGold")
+	if level then
+		out.tile, out.icon = out.icon, nil -- (a level: its medal is the whole picture)
+		local name = type(W.TierName) == "function" and S(call(W.TierName, level)) or W.L["New"]
+		out.kicker, out.title, out.sub = W.L["Level up"], W.Lf("You're a %s rider!", name), W.Lf("Drivers now see you as a %s rider.", name)
+	else
+		out.kicker, out.title, out.sub = W.L["Milestone"], W.Lf("%s unlocked!", S(m.name) or id), S(m.desc) or ""
+	end
+	if others > 0 then out.sub = out.sub .. " " .. W.Plural(others, "Plus %d more milestone.", "Plus %d more milestones.") end
+	out.tipTitle, out.tip = W.L["Nice one!"], W.L["Click to see your trips and milestones."]
+end
+
+-- A new title of the driver, their first fare. (A title is an English id from W.RANKS, compared and posted in English: translated only here.)
+local function titleInto(out, x)
+	out.kicker, out.title, out.sub = W.L["New title"], W.L[x.title or "New title"], W.Lf("%s verified summons", x.n)
+	out.rung, out.founder, out.top = x.rung, mine("IsCreator"), x.rung >= (W.TOP_RANK_RUNG or 9)
+	out.shareTip = W.L["Posts one line in guild chat, on this click: your new title and your verified summons. Party or raid chat when you have no guild. Once for each title."]
+end
+local function fareInto(out, x)
+	out.kicker = W.L["First fare!"]
+	out.title = W.Lf("%s from %s", money(x.copper), x.who and W.ShowName(x.who, "rider") or "Rider")
+	out.sub = W.Lf("%s \194\183 %s of %s to %s", W.L[x.title], x.n, x.nextAt, W.L[x.nextTitle])
+	out.share = x.nextAt > 0 and math.min(1, x.n / x.nextAt) or nil
+	out.shareTip = W.L["Posts one line in guild chat, on this click: your first Wuber fare. Party or raid chat when you have no guild. Once per character."]
+end
+
+-- The Pioneer Driver claim: the question, and after "Show my claim" what the driver takes a picture of (with the whole name).
+local function claimInto(out, x, open)
+	out.kicker = W.L["Pioneer Driver"]
+	if not open then
+		out.title, out.sub = W.Plural(x.n, "%d confirmed summon.", "%d confirmed summons."), W.L["You can claim a Pioneer Driver place."]
+		out.claim = { label = W.L["Show my claim"], act = "claim" }
+		return
+	end
+	local rs = type(W.Ruleset) == "function" and S(call(W.Ruleset)) or nil
+	out.title = S(W.myName) or myShortName()
+	out.ruleset = rs and rs ~= "" and W.Lf("Realm type: %s", rs) or W.L["Realm type: not known. Please write it in your post."]
+	out.count = W.Plural(x.n, "Confirmed summon: %d", "Confirmed summons: %d")
+	out.when = type(date) == "function" and date("%Y-%m-%d") or ""
+	out.note = W.L["Post a picture of this card in the Wuber Discord's pioneers channel."]
+end
+
+-- A raincheck a driver offers: one summon at no charge. It counts only once the driver's Wuber has heard the Accept.
+local function offerInto(out, rc)
+	local id = S(rc.id)
+	local cover, untilDay = N(rc.cover), UI.RaincheckDate(rc.expires)
+	out.id, out.who = id, S(rc.driver) and W.ShowName(S(rc.driver), "driver") or S(rc.service) or W.L["Your driver"]
+	out.kicker, out.title = W.L["Raincheck"], W.Lf("%s offers a raincheck", out.who)
+	if cover and untilDay then out.sub = W.Lf("One summon at no charge, up to %s, until %s.", money(cover), untilDay)
+	elseif cover then out.sub = W.Lf("One summon at no charge, up to %s.", money(cover))
+	elseif untilDay then out.sub = W.Lf("One summon at no charge, until %s.", untilDay)
+	else out.sub = W.L["One summon at no charge."] end
+	out.yes = { label = W.L["Accept"], act = "accept", arg = { id = id, who = out.who },
+		tip = W.L["Your next summon from this crew costs nothing, up to the amount shown. Nothing is paid back in gold."] }
+	out.no = { label = W.L["No thanks"], act = "decline", arg = id, tip = W.L["Turn it down. Nothing changes."] }
+end
+
+local VIEW = {
+	medal = function(out, arg) medalInto(out, arg.id, arg.ids) end,
+	title = function(out, arg) titleInto(out, arg.news) end,
+	firstFare = function(out, arg) fareInto(out, arg.news) end,
+	claim = function(out, arg) claimInto(out, arg.news, arg.open) end,
+	raincheck = function(out, arg) offerInto(out, arg.offer) end,
+}
+-- Mod.Data(arg, out) -> out: kicker, title, sub (the words of every card, large to small) and what its kind has besides.
+--   arg.view  "medal" { id, ids }; "title", "firstFare" { news }; "claim" { news, open }; "raincheck" { offer }. news: Drive.Rank's own
+function Mod.Data(arg, out)
+	out = out or {}
+	for k in pairs(out) do out[k] = nil end
+	out.view = arg.view
+	VIEW[arg.view](out, arg)
+	return out
+end
+
+-- The newest raincheck offer that waits for an answer, or nil.
+function Mod.NextOffer()
+	local R = W.Raincheck
+	local list = type(R) == "table" and call(R.Mine) or nil
+	local answered = ui.rcSeen or {}
+	for _, rc in ipairs(type(list) == "table" and list or {}) do
+		local id = type(rc) == "table" and S(rc.id)
+		if id and S(rc.state) == "offered" and not answered[id] then return rc end
+	end
+	return nil
+end
+
+-- [acts]
+
+Mod.Acts = {}
+
+-- the card of a milestone was clicked: Wuber on its Trips tab
+function Mod.Acts.trips()
+	away.medal()
+	UI.Toggle(true)
+	if ui.settingsOpen and UI.CloseSettings then UI.CloseSettings(true) end -- (it would stay up over the Trips tab)
+	UI.SelectTab("Trips")
+	-- the tap asked for Trips: the first-open login tip must not move the phone to Home
+	local tips = W.Mod("UI.Tips")
+	if type(tips) == "table" and type(tips.NoteTabAsked) == "function" then tips.NoteTabAsked() end
+	return true
+end
+
+-- A click on the note about a driver, or its Ride button: that driver's page. It asks nobody; the page's own button does.
+function Mod.Acts.driver(key)
+	if not key then return false, "gone" end
+	UI.Picked("request") -- (the player's own pick, so the page's first click counts)
+	UI.Show("confirm", key)
+	return true
+end
+
+-- "Show my claim": the card says who, where and how many. Nothing is sent: the driver takes a picture.
+function Mod.Acts.claim()
+	away.claim()
+	return true
+end
+
+-- The line for the guild was posted: not a second time, and the card goes
+function Mod.Acts.shared(x)
+	news("NewsShared", x)
+	away.news()
+	return true
+end
+
+-- The answer to a raincheck offer goes to its driver, for the offer that was drawn. What came of an Accept is said when Net.Raincheck
+-- knows it (the RAINCHECK listener below); one that could not be sent (three held already) leaves the offer open.
+local function answered(id)
+	ui.rcSeen = ui.rcSeen or {}
+	ui.rcSeen[id] = true
+end
+function Mod.Acts.accept(offer)
+	local R, id = W.Raincheck, type(offer) == "table" and offer.id
+	if not id or type(R) ~= "table" then away.offer() return false, "gone" end
+	local sent = call(R.Accept, id)
+	if sent then
+		answered(id)
+		ui.rcKept = ui.rcKept or {}
+		ui.rcKept[id] = offer.who or W.L["this crew"]
+	else
+		UI.Toast(W.L["Couldn't answer right now"], "warn")
+	end
+	away.offer(id)
+	if sent then return true end
+	return false, "unsent"
+end
+function Mod.Acts.decline(id)
+	local R = W.Raincheck
+	if not id or type(R) ~= "table" then away.offer() return false, "gone" end
+	call(R.Decline, id)
+	answered(id)
+	away.offer(id)
+	return true
+end
+
+-- [draw]
+
+-- a moment's card, the portal at its top and what stands in it; an offer's card, its smaller portal and the medal in that; and how
+-- long the picture waits for the portal, how wide the light behind it is
+local CARD = { wide = 312, portal = 136, medal = 76, badge = 70, offer = 310, small = 58, gift = 34, pop = 0.15, light = 160 }
+
+local medalCard -- a milestone or a level
+local rankCard  -- the driver's news: a new title, the first fare, the Pioneer Driver claim
+local offerFrame, offerCard -- a raincheck offered: the sheet in the open window, the card while it is shut
+
+-- One card in the middle of which stands a portal with what was earned in it, and under it what it is: a small line, a large one, a
+-- quiet one. (The portal starts at the card's own top edge, beside the x; c.air holds its room in the column of UI.Float.)
+local function moment(name, opts)
+	opts.width = CARD.wide
+	local c = UI.Float(name, opts)
+	local pad, body = T.Look("pad.card"), c.column.body
+	c.spot = CreateFrame("Frame", nil, c.card)
+	c.spot:SetSize(CARD.portal, CARD.portal)
+	c.spot:SetPoint("TOP", c, "TOP", 0, -pad)
+	c.close = c.x
+	c.portal = W.FX.Portal(c.spot, CARD.portal, { ring = true })
+	if c.portal then c.portal:SetPoint("CENTER", c.spot, "CENTER") end
+	c.air = CreateFrame("Frame", nil, body)
+	c.air:SetSize(1, math.max(1, CARD.portal - c.x:GetHeight() + 4))
+	c.column:Add(c.air)
+	function c.line(size, tone, weight, gap)
+		local fs = T.Text(body, size, tone, "CENTER", weight)
+		c.column:Add(fs, { gap = gap })
+		return fs
+	end
+	c.kicker = c.line("sub", "quiet", "medium", "gap.small")
+	-- (the words stand over the light that plays round the picture, never under it)
+	body:SetFrameLevel((N(c.spot:GetFrameLevel()) or 0) + 12)
+	-- (the large line, one size smaller where it would need a second line)
+	c.bigs = { c.line("display", "white", "bold", "gap.small"), c.line("title", "white", "bold", "gap.small") }
+	c.sub = c.line("sub", "quiet", "regular", "gap.usual")
+	return c
+end
+
+-- what stands in the portal: a medal with a glyph, a title's emblem, the Pioneer Driver badge. One of them at a time
+local MAKE = {
+	medal = function(c) return W.Mod("UI.Rider.Trips").Medal(c.spot, CARD.medal) end,
+	emblem = function(c) return W.FX.TitleEmblem(c.spot, CARD.medal, CARD.medal) end,
+	badge = function(c) return T.PioneerBadge(c.spot, "driver", CARD.badge) end,
+}
+local function stand(c, what)
+	c.stands = c.stands or {}
+	local f = c.stands[what] or MAKE[what](c)
+	c.stands[what] = f
+	for name, other in pairs(c.stands) do if name ~= what then other:Hide() end end
+	if f and not f.placed then
+		f.placed = true
+		f:SetPoint("CENTER", c.spot, "CENTER")
+		f:SetFrameLevel((N(c.spot:GetFrameLevel()) or 0) + 6) -- (over the portal's own lights)
+	end
+	c.hero = f
+	if f then f:Show() end
+	return f
+end
+-- the main button of a card that can come before Wuber's window was opened once: nobody has said yet that the new pictures are on, and a
+-- light theme's gold would be brown (as in UI/Toasts.lua)
+local function goldPill(parent, width)
+	if T.HasArt() then T.GlassWindow(true) end
+	return T.Pill(parent, "", "primary", width)
+end
+-- the gold tile: a VIG's milestones, the first fare
+local function goldTile(t)
+	T.SetIcon(t, "ms_tile_ride")
+	t:SetTexture(T.MEDIA .. "fx\\marks_gold")
+	t:SetTexCoord(W.FX.FrameCoords("marks_gold", 6))
+	return true
+end
+local function medal(c, tile, glyph, gold)
+	local m = stand(c, "medal")
+	m.paint = gold and tile:sub(1, 8) == "ms_tile_" and goldTile or nil
+	m:SetMedal(tile, glyph, true)
+	c.tile, c.icon = m.tile, m.glyph
+end
+
+local function words(c, d)
+	local room = c.wide - 2 * T.Look("pad.card")
+	local at = T.FitWidth(c.bigs[1], d.title) <= room and 1 or 2
+	for i, fs in ipairs(c.bigs) do
+		fs:SetText(i == at and d.title or "")
+		fs:SetTextColor(T.RGB(d.top and "gold" or "white"))
+	end
+	c.head = c.bigs[at]
+	c.kicker:SetText(d.kicker)
+	c.sub:SetText(d.sub or "")
+	c.data = d
+end
+
+-- A card comes on the screen, or is drawn again where it is: the portal opens, what was earned pops into it, light behind it. (No words
+-- are ever scaled. Reduce motion: all of it stands there from the start.)
+local function bring(c, light)
+	local new = not c.open
+	if new and c.portal then c.portal:Set({ open = 0 }) end
+	c.column:Layout()
+	if not c:Open() then return false end
+	if not new then return true end
+	c.since = now()
+	if c.portal then c.portal:Set({ open = 1 }) end
+	if c.hero then A.Pop(c.hero, 0.5, CARD.pop) end
+	if light and T.FxLevel() ~= "off" then W.Safe("FX milestone", W.FX.Play, light, c.spot, { size = CARD.light }) end
+	return true
+end
+
+-- A card can come under a mouse that is clicking the world. For the first half second, and again when another offer takes the place of
+-- the one that was read, none of its answers can be pressed: a frame lies over the card's foot, over the whole sheet in the window (a
+-- click beside that one closes it). UI.Cover is told, so the invisible button that posts to the guild isn't there either.
+local HUSH = 0.5
+local function hush(c, head)
+	local over, h = head and c or c.column.foot, c.hush
+	if not over then return end
+	if not h then
+		h = CreateFrame("Frame", nil, over) -- (not in the body's view: that clips, and the game ranks what is in it by its level)
+		h:SetPoint("TOPLEFT", over, "TOPLEFT", 0, -(head or 0))
+		h:SetPoint("BOTTOMRIGHT", over, "BOTTOMRIGHT", 0, 0)
+		h:EnableMouse(true)
+		h.wuberNoTip = true
+		h:Hide()
+		c.hush = h
+		if type(UI.Cover) == "function" then UI.Cover(h, true) end
+	end
+	h:SetFrameLevel(math.min(10000, (N(over:GetFrameLevel()) or 0) + 60))
+	local token = {}
+	h.token = token
+	h:Show()
+	W.After(HUSH, function() if h.token == token then h:Hide() end end)
+end
+
+-- A milestone or a level. The whole card is one button. (Drawn over everything: a card that rises later must not take its tap.)
+local function buildMedal()
+	local c = moment("WuberMilestoneCard", { what = "milestone", near = "top", layer = "TOOLTIP", onClose = function() W.After(0.3, UI.ShowNextPop) end })
+	safeScript(c, "OnMouseUp", function(self, button)
+		if button ~= "LeftButton" or now() - (self.since or 0) < 0.4 then return end -- (it came under a mouse that was clicking the world)
+		UI.Act(Mod, "trips")
+	end)
+	T.Tip(c, function() return c.data and c.data.tipTitle end, function() return c.data and c.data.tip end)
+	return c
+end
+local function drawMedal(d)
+	medalCard = medalCard or buildMedal()
+	local c = medalCard
+	ui.pop = c
+	medal(c, d.tile or "ms_tile_ride", d.icon, d.gold)
+	words(c, d)
+	-- (2.6.5) the light round a ride milestone is gold for the founder as well as for a VIG
+	local gold = d.gold or (type(W.FX.RiderGold) == "function" and W.FX.RiderGold())
+	if c.portal then c.portal:Set({ colour = gold and "fare" or false }) end
+	if not bring(c, gold and "milestone_gold" or "milestone") then return nil end
+	if (N(c:GetFrameLevel()) or 0) < 900 then c:SetFrameLevel(900) end
+	return c
+end
+function away.medal() if medalCard then medalCard:Close() end end
+
+-- The driver's news. c.view: "title", "firstFare" or "claim"; c.news: the engine's own piece of news
+local HERO = {
+	title = function(c, d)
+		local id = W.FX.TitleForRung(d.rung, d.founder)
+		local e = id and stand(c, "emblem")
+		if e then e:SetTitle(id, false) end
+		return d.top and "fare" or false, d.top and "milestone_gold" or "milestone"
+	end,
+	firstFare = function(c)
+		medal(c, "ms_tile_ride", "coin", true)
+		return "fare", "milestone_gold"
+	end,
+	claim = function(c)
+		stand(c, "badge")
+		return "coupon", "milestone"
+	end,
+}
+local function buildNews()
+	local c = moment("WuberTitleCard", { what = "rank", near = "window", onClose = function() W.After(0.3, UI.RankCard) end })
+	c.tail = CreateFrame("Frame", nil, c.column.body) -- (some air between the words and the button)
+	c.tail:SetSize(1, 2)
+	c.bar = c.column:Add(T.Bar(c.column.body, CARD.wide - 2 * T.Look("pad.card"), 4, "fare"), { gap = "gap.big" })
+	-- the claim's second page: what the driver takes a picture of
+	c.count = c.line("body", "white", "medium", "gap.big")
+	c.ruleset = c.line("sub", "white", "regular", "gap.small")
+	c.when = c.line("sub", "quiet", "regular", "gap.small")
+	c.note = c.line("caption", "quiet", "regular", "gap.big")
+	c.column:Add(c.tail, { gap = "gap.small" })
+	-- the brag pill: the same dark pill every share pill is, never a colour of its own
+	c.pill = T.Pill(c.column.foot, W.L["Tell the guild"], "dark", 140)
+	c.claimBtn = goldPill(c.column.foot, 140)
+	c.column:Foot(c.pill)
+	c.column:Foot(c.claimBtn)
+	c.pill:Hide()
+	UI.Share.Register(c.pill, function() return c.news and c.view ~= "claim" and Mod.GuildLine(c.news) or nil end, {
+		label = W.L["Tell the guild"], guild = true, onShared = function() UI.Act(Mod, "shared", c.news) end })
+	-- the claim, from its question to its page (UI.PioneerClaimCard returns this card)
+	function c.showDetails(self) if self.view == "claim" and not self.opened then UI.Act(Mod, "claim") end end
+	return c
+end
+local function paintNews(c, d)
+	words(c, d)
+	c.bar:SetShown(d.share ~= nil)
+	if d.share then
+		c.bar:SetValue(0)
+		c.bar:SetValue(d.share, T.MayMove(c) ~= "off")
+	end
+	c.count:SetText(d.count or "")
+	c.ruleset:SetText(d.ruleset or "")
+	c.when:SetText(d.when or "")
+	c.note:SetText(d.note or "")
+	c.claimBtn:SetShown(d.claim ~= nil)
+	if d.claim then c.claimBtn:Offer(d.claim, Mod) end
+	if d.shareTip then T.Tip(c.pill, W.L["Tell the guild"], d.shareTip) end
+	UI.Share.Sync() -- (shows the pill, or not: no guild and no group, or the line was posted)
+end
+local function drawNews(view, x)
+	rankCard = rankCard or buildNews()
+	local c = rankCard
+	c.view, c.news, c.opened = view, x, nil
+	local d = Mod.Data({ view = view, news = x })
+	local colour, light = HERO[view](c, d)
+	if c.portal then c.portal:Set({ colour = colour }) end
+	paintNews(c, d)
+	if not bring(c, light) then return nil end
+	hush(c)
+	return c
+end
+function away.news() if rankCard then rankCard:Close() end end
+function away.claim()
+	local c = rankCard
+	if not (c and c.open and c.view == "claim") then return end
+	c.opened = true
+	paintNews(c, Mod.Data({ view = "claim", news = c.news, open = true }))
+	c.column:Layout()
+end
+
+-- A raincheck offered: a small portal with the present in it, who offers what beside it, and the two answers
+local function offerParts(f)
+	local h = CreateFrame("Frame", nil, f.column.body)
+	h.portal = W.FX.Portal(h, CARD.small, { ring = true })
+	h.medal = W.Mod("UI.Rider.Trips").Medal(h, CARD.gift)
+	h.medal:SetMedal("ms_tile_ride", "gift", true)
+	h.medal:SetFrameLevel((N(h:GetFrameLevel()) or 0) + 6)
+	h.words = CreateFrame("Frame", nil, h)
+	local col, gap = T.Column(h.words, { pad = 0, gap = "gap.small", width = CARD.offer }), T.Look("gap.big")
+	f.head = T.Text(col.body, "heading", "white", "LEFT", "bold")
+	f.sub = T.Text(col.body, "sub", "quiet", "LEFT", "regular")
+	col:Add(f.head)
+	col:Add(f.sub)
+	function h.Fit(_, width)
+		local wide = width - CARD.small - gap
+		local tall = col:Fit(wide)
+		local all = math.max(CARD.small, tall)
+		h:SetHeight(all)
+		h.words:SetSize(wide, tall)
+		T.PlaceOnce(h.words, "TOPLEFT", h, "TOPLEFT", CARD.small + gap, -math.floor((all - tall) / 2))
+		if h.portal then T.PlaceOnce(h.portal, "LEFT", h, "LEFT", 0, 0) end
+		T.PlaceOnce(h.medal, "CENTER", h, "LEFT", CARD.small / 2, 0)
+		return all + 4 -- (the tail of a "g" in the last line, over the buttons)
+	end
+	f.column:Add(h)
+	f.hero = h
+	-- the home map's location pill steps aside while it shows (HomeMap reads ui.rcOffer)
+	local function redraw()
+		UI.Refresh(true)
+		if not W.InCombat() then W.Safe("secure", UI.SyncSecure) end
+	end
+	f:HookScript("OnShow", redraw)
+	f:HookScript("OnHide", redraw)
+	return f
+end
+
+-- (E3b-09) the room under the raincheck sheet: the tab bar's height, or 0 while the bar is away (the live ride page)
+local function sheetFoot() return UI.TabsHidden() and 0 or UI.TABBAR_H or 56 end
+
+-- (E3b-01) the holder is the whole screen from the window's top down to the tab bar (or the foot): the dim lies over
+-- the page whole, the header zone too, so no page row is cut by the sheet's edge; the dim's header strip takes no
+-- mouse (T.Sheet opts.head), so the header's buttons stay usable
+local function placeOffer(f)
+	f.foot = sheetFoot()
+	f.holder:ClearAllPoints()
+	f.holder:SetPoint("TOPLEFT", f.host, "TOPLEFT", 0, 0)
+	f.holder:SetPoint("BOTTOMRIGHT", f.host, "BOTTOMRIGHT", 0, f.foot)
+end
+
+local function buildOffer()
+	-- a holder above everything the window draws (home cards sit in a higher strata than the window itself)
+	local holder = CreateFrame("Frame", nil, ui.win)
+	holder:SetFrameStrata("FULLSCREEN_DIALOG")
+	holder:SetFrameLevel(400)
+	local f = T.Sheet(holder, nil, W.L["Raincheck"], { head = UI.HEAD_H or 56 })
+	f.host, f.holder = ui.win, holder
+	placeOffer(f)
+	-- (design 2) the sheet rests on the tab bar (or the foot while the bar is away) and the tabs stay free; a tab
+	-- click closes the offer as its x would
+	local tab
+	holder:SetScript("OnUpdate", function()
+		if not f.open then tab = nil return end
+		if f.foot ~= sheetFoot() then placeOffer(f) end
+		if tab == nil then tab = ui.tab or false end
+		if (ui.tab or false) ~= tab then tab = nil f:Close() end
+	end)
+	offerParts(f)
+	f.yes, f.no = f:MainButton(""), f:Link("")
+	return f
+end
+
+local function buildOfferCard()
+	local f = UI.Float("WuberRaincheckCard", { what = "raincheck", near = "top", width = CARD.offer, title = W.L["Raincheck"] })
+	offerParts(f)
+	f.close = f.x
+	f.yes, f.no = goldPill(f.column.foot, 120), T.Pill(f.column.foot, "", "dark", 90)
+	f.column:Foot(f.column:Row({ f.yes, f.no }, { fill = f.yes }))
+	return f
+end
+
+local function drawOffer(d)
+	local inApp = ui.win ~= nil and ui.win:IsShown() == true
+	if inApp and not (offerFrame and offerFrame.host == ui.win) then offerFrame = buildOffer() end
+	if not inApp then offerCard = offerCard or buildOfferCard() end
+	local f, second = inApp and offerFrame or offerCard, inApp and offerCard or offerFrame
+	if second and second.open then second:Close(true) end
+	local other = f.id ~= d.id
+	f.data, f.id, f.who = d, d.id, d.who
+	f.head:SetText(d.title)
+	f.sub:SetText(d.sub)
+	f.yes:Offer(d.yes, Mod)
+	f.no:Offer(d.no, Mod)
+	ui.rcOffer = f
+	if f.open and f:IsShown() then
+		f.column:Layout()
+		if other then hush(f, inApp and (UI.HEAD_H or 56)) end
+		return f
+	end
+	if f.hero.portal then f.hero.portal:Set({ open = 0 }) end
+	if inApp then
+		placeOffer(f)
+		f:Open()
+	else
+		f.column:Layout()
+		if not f:Open() then return nil end
+	end
+	if f.hero.portal then f.hero.portal:Set({ open = 1 }) end
+	hush(f, inApp and (UI.HEAD_H or 56))
+	return f
+end
+-- (only while the card still shows that offer: answering can bring the next one on it)
+function away.offer(id)
+	local f = ui.rcOffer
+	if f and (id == nil or f.id == id) then f:Close() end
+end
+
+-- [end]
 
 ---------------------------------------------------------------------------
 -- Ride toasts and the minimap flash
@@ -63,39 +745,14 @@ local function rideMoved(rv)
 	return true
 end
 
--- What is said about it: one toast.
-local function rideToast(rv)
-	local who, dest, price = rv.short, rv.dest, money(rv.price)
-	if rv.portalUp then
-		UI.Toast(W.Lf("Accept the summon to %s!", W.PlaceLabel(dest)), "summon")
-	elseif rv.state == "accepted" then
-		UI.Toast(W.Lf("%s accepted - %s to %s", who, price, W.PlaceLabel(dest)), "found")
-	elseif rv.state == "invited" then
-		if rv.raw and W.Plain(rv.raw.autoAccepted) == true then
-			UI.Toast(W.Lf("Joining %s's group", who), "info")
-		else
-			UI.Toast(W.Lf("%s invited you. Accept the invite.", who), "info")
-		end
-	elseif rv.state == "arrived" then
-		UI.Toast(W.Lf("You've arrived in %s", W.PlaceLabel(dest)), "found")
-	elseif rv.state == "paying" then
-		-- the same amount the pay card and strip ask for: what is left, plus the chosen tip
-		local due = UI.PayTotal and UI.PayTotal(rv)
-		UI.Toast(W.Lf("Trade %s %s", rv.payto or who, due and due > 0 and money(due) or price), "info")
-	elseif rv.state == "declined" then
-		UI.Toast(W.Lf("%s can't take this ride", who), "warn")
-	elseif rv.state == "timeout" then
-		UI.Toast(W.Lf("No answer from %s", who), "warn")
-	elseif rv.state == "failed" then
-		UI.Toast(W.L["The ride didn't work out"], "error")
-	end
-end
-
 -- RIDE (UI.Window calls it): a toast that cannot be drawn stops nothing after it, so paying never waits for one
 local function onRide()
 	local rv = rideView()
 	if not rv or not rideMoved(rv) then return end
-	W.Safe("ride toast", rideToast, rv)
+	W.Safe("ride toast", function()
+		local text, kind = Mod.RideNote(rv, rv.state == "paying" and UI.PayTotal and UI.PayTotal(rv) or nil)
+		if text then UI.Toast(text, kind) end
+	end)
 	-- something still due: the app opens on the pay screen (UI.Rider.Pay; once per ride, not in combat)
 	if rv.state == "arrived" and not rv.portalUp and UI.OpenForPay then UI.OpenForPay("arrived") end
 	UI.FlashMinimap(rv.portalUp and not (ui.win and ui.win:IsShown()))
@@ -190,230 +847,105 @@ W.Listen("RIDE", function()
 end)
 
 ---------------------------------------------------------------------------
--- Moments: the milestone / level-up pop card (one at a time, never in combat or during a
--- ride), favourite and watch toasts. FX.lua plays the ride's own screen effects.
+-- When a card may come. One question for all of them
 ---------------------------------------------------------------------------
 
--- (2.6.0, the flat phone look) a milestone is a round tile in its family's colour (Media/ms_tile_<family>;
--- ms_tile_lock, grey, until it is earned) under ONE white glyph the tile's size (Media/ms_<glyph>: the icon
--- W.MILESTONES gives it); a rider level is its own metal medal (Media/tier_bronze, _silver, _gold), drawn whole.
-local MS_FAMILY = {
-	first = "ride", rides5 = "ride", rides10 = "ride", rides25 = "ride", rides50 = "ride", rides100 = "ride",
-	explorer = "place", globetrotter = "place", worldwalker = "place", hoursaver = "time", daysaver = "time",
-	loyal = "extra", weekend = "extra", nightowl = "night",
-	-- (2.6.0) streaks and the Clicker medals are extras; the first city, town and dungeon are places
-	streak3 = "extra", streak7 = "extra", click1 = "extra", click10 = "extra", click50 = "extra",
-	city = "place", town = "place", dungeon = "place",
-	-- (2.9.1) WUBER HOUR badges
-	wuberhour_driver = "time", wuberhour_rider = "extra",
-}
-local TIER_MEDAL = { "tier_bronze", "tier_silver", "tier_gold" }
-local MEDIA_OK = {
-	ride = true, star = true, pin = true, clock = true, heart = true, summon = true, check = true,
-	trophy = true, coin = true, bell = true, circle = true, radar = true,
-	ms_car = true, ms_pin = true, ms_heart = true, ms_moon = true, ms_hourglass = true, ms_clock = true,
-	ms_calendar = true, ms_5 = true, ms_10 = true, ms_25 = true, ms_50 = true, ms_100 = true,
-	ms_flame = true, ms_portal = true, -- (2.6.0) the streaks, the Clicker medals
-	ms_wuberhour_drive = true, ms_wuberhour_ride = true, -- (2.9.1) WUBER HOUR badges
-}
-
--- The Media glyph for a milestone id (a level: its whole medal).
-function UI.MilestoneIcon(id, m)
-	id = S(id) or ""
-	local level = tonumber(id:match("^tier(%d)$"))
-	if level then return TIER_MEDAL[level] or "trophy" end
-	if type(m) ~= "table" then m = UI.MilestoneInfo(id) end
-	local icon = type(m) == "table" and S(m.icon)
-	if icon and MEDIA_OK[icon] then return icon end
-	return "star"
+-- the game's own windows whose buttons take a summon, trade or pay: no card comes while one is open
+local GAME_ASKS = { "StaticPopup1", "StaticPopup2", "StaticPopup3", "StaticPopup4", "TradeFrame", "SendMailFrame" }
+function Mod.GameAsks()
+	for _, name in ipairs(GAME_ASKS) do
+		local f = rawget(_G, name)
+		if type(f) == "table" and W.Plain(Try(f, "IsVisible")) == true then return true end
+	end
+	return false
 end
 
--- The round tile under a milestone's glyph: its family's colour once earned, grey before; nil for a level
--- (its medal is the whole picture).
-function UI.MilestoneTile(id, earned)
-	id = S(id) or ""
-	if id:match("^tier%d") then return nil end
-	if not earned then return "ms_tile_lock" end
-	return "ms_tile_" .. (MS_FAMILY[id] or "ride")
-end
-
-function UI.MilestoneInfo(id)
-	if type(W.MilestoneInfo) == "function" then
-		local m = call(W.MilestoneInfo, id)
-		if type(m) == "table" then return m end
+-- Mod.Held(what) -> why that card may not come now, or nil: "combat", "cast", "loading", "cinematic" (FX.MomentHeld), "game" (one of its
+-- windows asks something), "ride" (a ride not ended: a milestone and the driver's news wait for it), or what UI.MayOpen(what) says.
+function Mod.Held(what)
+	local why = W.FX.MomentHeld()
+	if why then return why end
+	if Mod.GameAsks() then return "game" end
+	if what ~= "raincheck" then
+		local rv = rideView()
+		if rv and not ENDED[rv.state] then return "ride" end
 	end
-	if type(W.MILESTONES) == "table" then
-		for _, m in ipairs(W.MILESTONES) do
-			if type(m) == "table" and m.id == id then return m end
-		end
-	end
+	local okNow, reason = UI.MayOpen(what)
+	if not okNow then return reason or "other" end
 	return nil
 end
 
-local pops, popFrame = {}, nil
-
-local function buildPop()
-	local f = CreateFrame("Button", nil, UIParent)
-	f:SetSize(310, 112)
-	-- TOOLTIP: the Skip the bird card can ride that high over another card, and must not take this card's tap
-	f:SetFrameStrata("TOOLTIP")
-	f:SetFrameLevel(900) -- and high in it, so a card that rises later (the bird card) stays under
-	f:SetPoint("TOP", UIParent, "TOP", 0, -84)
-	f.under = CreateFrame("Frame", nil, f)
-	f.under:SetAllPoints(f)
-	f.under:SetFrameLevel(math.max(0, f:GetFrameLevel() - 1))
-	f.glow = T.OuterGlow(f.under, "gold", 0.55, 18)
-	f.card = T.Card(f, 310, 112, { colour = { 0.09, 0.08, 0.17, 0.98 }, radius = 20, border = "goldDeep", solid = true })
-	f.card:SetAllPoints(f)
-	local host = f.card -- everything sits on the card (a child frame draws over its parent)
-	f.disc = CreateFrame("Frame", nil, host)
-	f.disc:SetSize(68, 68)
-	f.disc:SetPoint("LEFT", f, "LEFT", 18, 0)
-	f.halo = T.Tex(f.disc, "glow", "BACKGROUND")
-	f.halo:SetSize(130, 130)
-	f.halo:SetPoint("CENTER", f.disc, "CENTER")
-	f.halo:SetVertexColor(T.RGB("gold", 0.45))
-	-- (2.6.0, the flat phone look) the milestone's round tile, or a level's whole medal, and one white glyph
-	-- the tile's size (UI.MilestoneTile, UI.MilestoneIcon); no ring
-	f.tile = T.Icon(f.disc, "ms_tile_ride", 64, "white", "ARTWORK")
-	f.tile:SetPoint("CENTER", f.disc, "CENTER")
-	f.icon = T.Icon(f.disc, "ms_car", 64, "white", "OVERLAY")
-	f.icon:SetPoint("CENTER", f.disc, "CENTER")
-	f.kicker = T.Text(host, "caption", "muted", "LEFT", "bold")
-	f.kicker:SetPoint("TOPLEFT", f, "TOPLEFT", 100, -20)
-	f.title = T.Text(host, "heading", "white", "LEFT", "bold")
-	f.title:SetPoint("TOPLEFT", f, "TOPLEFT", 100, -36)
-	f.title:SetWidth(196)
-	f.sub = T.Text(host, "sub", "muted", "LEFT", "regular")
-	f.sub:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -5)
-	f.sub:SetWidth(196)
-	Try(f.sub, "SetWordWrap", true)
-	Try(f.sub, "SetMaxLines", 2)
-	f:RegisterForClicks("LeftButtonUp")
-	safeScript(f, "OnClick", function(self)
-		self.token = (self.token or 0) + 1
-		A.FadeOut(self, 0.15, function() W.After(0.3, UI.ShowNextPop) end)
-		UI.Toggle(true)
-		-- Settings would stay up over the Trips tab: put it away first (as UI.Show does)
-		if ui.settingsOpen and UI.CloseSettings then UI.CloseSettings(true) end
-		UI.SelectTab("Trips")
-		-- the tap asked for Trips: the first-open login tip must not move the phone to Home
-		local tips = W.Mod("UI.Tips")
-		if type(tips) == "table" and type(tips.NoteTabAsked) == "function" then tips.NoteTabAsked() end
+-- asked again in a second, once however many ask
+local waiting = {}
+local function again(name, ask)
+	if waiting[name] then return end
+	waiting[name] = true
+	W.After(1, function()
+		waiting[name] = nil
+		ask()
 	end)
-	T.Tip(f, W.L["Nice one!"], W.L["Click to see your trips and milestones."])
-	f:Hide()
-	return f
 end
 
--- why the next card waits ("combat", "ride": a ride not ended), or nil when it may show
-local function heldFor(what)
-	if inCombat() then return "combat" end
-	local rv = rideView()
-	if rv and not ENDED[rv.state] then return "ride" end
-	-- the one shared answer (UI.MayOpen): a cinematic, the login delay, the world map, another card up
-	local okNow, why = UI.MayOpen(what)
-	if not okNow then return why or "other" end
-	return nil
+---------------------------------------------------------------------------
+-- The cards that come by themselves: a milestone, the driver's news, a raincheck offered. (FX.Moments plays the ride's own effects.)
+---------------------------------------------------------------------------
+
+local function isUp(f) return f ~= nil and f.open == true end
+
+-- A card on the screen goes away, not seen: it comes again when Mod.Held says so. For a cinematic (at once), a fight, and when the game
+-- itself asks something (Accept summon, a trade): nothing of ours lies there then. The sheet in the open window stays with its window.
+local pops = {}
+local function stepAside(atOnce)
+	if isUp(medalCard) then
+		table.insert(pops, 1, medalCard.arg) -- (its 7 seconds are void)
+		medalCard.token = nil
+		if atOnce then medalCard:Hide() else medalCard:Close() end
+		again("medal", UI.ShowNextPop)
+	end
+	if isUp(rankCard) then
+		news("NewsUnseen", rankCard.news)
+		if atOnce then rankCard:Hide() else rankCard:Close() end
+	end
+	if isUp(offerCard) then
+		if atOnce then offerCard:Hide() else offerCard:Close() end
+		again("offer", UI.RaincheckOffer)
+	end
 end
-local function popHeld() return heldFor("milestone") end
-local function popAllowed() return popHeld() == nil end
+W.Listen("MAYOPEN_CLOSED", function(reason) stepAside(reason == "cinematic") end)
+local watching
+local function watch()
+	if watching then return end
+	watching = true
+	W.After(0.5, function()
+		watching = nil
+		if not (isUp(medalCard) or isUp(rankCard) or isUp(offerCard)) then return end
+		if Mod.GameAsks() then return stepAside() end
+		watch()
+	end)
+end
 
 function UI.ShowNextPop()
-	if popFrame and popFrame:IsShown() then return end
-	if #pops == 0 then return end
-	if not popAllowed() then
-		if not ui.popWait then
-			ui.popWait = true
-			W.After(1, function()
-				ui.popWait = false
-				UI.ShowNextPop()
-			end)
-		end
-		return
+	if isUp(medalCard) or #pops == 0 then return end
+	if Mod.Held("milestone") then return again("medal", UI.ShowNextPop) end
+	local arg = table.remove(pops, 1)
+	local c = drawMedal(Mod.Data(arg))
+	if not c then
+		table.insert(pops, 1, arg)
+		return again("medal", UI.ShowNextPop)
 	end
-	local p = table.remove(pops, 1)
-	popFrame = popFrame or buildPop()
-	local f = popFrame
-	ui.pop = f
-	-- another card at the top of the screen (What's new) must not sit over this one and take its tap
-	f:Raise()
-	f.kicker:SetText(p.kicker)
-	f.title:SetText(p.title)
-	f.sub:SetText(p.sub or "")
-	local gold = type(W.VigGold) == "function" and W.VigGold(W.myKey or (type(W.Me) == "function" and W.Me())) == true
-	local tileName = p.tile or "ms_tile_ride"
-	T.SetIcon(f.tile, tileName)
-	if gold and type(tileName) == "string" and tileName:sub(1, 8) == "ms_tile_"
-		and W.FX and type(W.FX.FrameCoords) == "function" then
-		f.tile:SetTexture(T.MEDIA .. "fx\\marks_gold")
-		f.tile:SetTexCoord(W.FX.FrameCoords("marks_gold", 6))
-	end
-	if p.icon then
-		T.SetIcon(f.icon, p.icon)
-		setShown(f.icon, true)
-	else
-		f.icon:Hide()
-	end
-	f.data = p
-	A.Pop(f, 0.45)
-	A.Pop(f.disc, 0.5, 0.12)
 	W.Sound(888) -- the level-up fanfare
-	if T.FxLevel() ~= "off" and W.FX and type(W.FX.Play) == "function" then
-		-- (2.6.5) the light round a ride milestone is gold for the founder as well as for a VIG
-		local popGold = gold or (type(W.FX.RiderGold) == "function" and W.FX.RiderGold())
-		local ok, err = pcall(W.FX.Play, popGold and "milestone_gold" or "milestone", f.disc, { size = 180 })
-		if not ok then W.Error("FX milestone", err) end
-	end
-	local token = (f.token or 0) + 1
-	f.token = token
-	W.After(7, function()
-		if f.token ~= token then return end
-		A.FadeOut(f, 0.4, function() W.After(0.3, UI.ShowNextPop) end)
-	end)
+	local token = {}
+	c.arg, c.token = arg, token
+	W.After(7, function() if c.token == token then away.medal() end end)
+	watch()
 end
-
--- a cinematic closes the card on screen: not seen. It goes back to the front of the queue (its 7 seconds are void) and comes again
--- when UI.MayOpen says so.
-W.Listen("MAYOPEN_CLOSED", function(reason)
-	if reason ~= "cinematic" then return end
-	local f = popFrame
-	if f and f:IsShown() and type(f.data) == "table" then
-		f.token = (f.token or 0) + 1
-		table.insert(pops, 1, f.data)
-		f:Hide()
-		W.After(1, UI.ShowNextPop)
-	end
-end)
 
 -- Celebrate(mainId, ids): the MILESTONE event. One card: a level-up wins, other new
 -- milestones are mentioned on it.
 function UI.Celebrate(mainId, ids)
 	mainId = S(mainId)
 	if not mainId then return end
-	local m = UI.MilestoneInfo(mainId) or { name = mainId }
-	local p = { icon = UI.MilestoneIcon(mainId, m), tile = UI.MilestoneTile(mainId, true) }
-	if not p.tile then p.tile, p.icon = p.icon, nil end -- a level: its medal is the whole picture
-	local level = tonumber(mainId:match("^tier(%d)$"))
-	local others = 0
-	if type(ids) == "table" then
-		for _, id in ipairs(ids) do
-			if id ~= mainId and not tostring(id):match("^tier") then others = others + 1 end
-		end
-	end
-	if level then
-		local name = type(W.TierName) == "function" and S(call(W.TierName, level)) or (T.TIER[level] and T.TIER[level].name) or W.L["New"]
-		p.kicker = W.L["Level up"]
-		p.title = W.Lf("You're a %s rider!", name)
-		p.sub = W.Lf("Drivers now see you as a %s rider.", name)
-		p.colour = T.TIER[level] and T.TIER[level].colour or "gold"
-	else
-		p.kicker = W.L["Milestone"]
-		p.title = W.Lf("%s unlocked!", S(m.name) or mainId)
-		p.sub = S(m.desc) or ""
-	end
-	if others > 0 then p.sub = p.sub .. " " .. W.Plural(others, "Plus %d more milestone.", "Plus %d more milestones.") end
-	pops = { p } -- one pop slot: the newest wins
+	pops = { { view = "medal", id = mainId, ids = ids } } -- one pop slot: the newest wins
 	UI.ShowNextPop()
 	UI.Refresh()
 end
@@ -425,27 +957,15 @@ local function onlineToast(kind, driver, count)
 	local d = driverView(driver)
 	if not d then return end -- (a fight no longer drops it: UI.Toast holds a background toast until UI.MayOpen says yes)
 	count = N(count) or 1
-	local text
-	if kind == "fav" then
-		if count > 1 then
-			text = W.Lf("%s favourites online · %s %s to %s", count, d.short, money(d.price), W.PlaceLabel(d.dest))
-		else
-			text = W.Lf("%s is online · %s to %s", d.short, money(d.price), W.PlaceLabel(d.dest))
-		end
-	else
+	local bounty
+	if kind ~= "fav" then
 		-- a pinned bounty's place is served now: say so, once (Net.Bounty knows the place, and whether it was said); the bounty ends
 		local B = W.Bounty
-		local bplace = B and call(B.IsFor, d.dest)
-		if bplace then
-			if call(B.TellServed, bplace) == false then return end
-			text = W.Lf("%s now summons to %s · %s. Your bounty ended.", d.short, W.PlaceLabel(d.dest), money(d.price))
-		elseif count > 1 then
-			text = W.Lf("%s drivers to %s are online · from %s", count, W.PlaceLabel(d.dest), money(d.price))
-		else
-			text = W.Lf("A driver to %s is online · %s %s", W.PlaceLabel(d.dest), d.short, money(d.price))
-		end
+		bounty = B and call(B.IsFor, d.dest)
+		if bounty and call(B.TellServed, bounty) == false then return end
 	end
-	local function open() UI.Show("confirm", d.key) end
+	local text = Mod.OnlineNote(kind, d, count, bounty ~= nil and bounty ~= false)
+	local function open() UI.Act(Mod, "driver", d.key) end
 	-- held back (a fight, a dungeon): said later only if the driver still drives
 	local function still()
 		local row = type(W.drivers) == "table" and W.drivers[d.key]
@@ -472,166 +992,16 @@ W.Listen("FAV_ONLINE", function(driver, count) onlineToast("fav", driver, count)
 W.Listen("WATCH_HIT", function(driver, count) onlineToast("watch", driver, count) end)
 
 ---------------------------------------------------------------------------
--- A raincheck offered: "Anita offers a raincheck: one free summon, up to 50s, until
--- 25 Nov. Accept / No thanks". Active only once the driver's Wuber gets the Accept.
+-- A raincheck offered: a sheet in the open window, a card at the top of the screen while it is shut.
 ---------------------------------------------------------------------------
-
--- "25 Nov"
-function UI.RaincheckDate(at)
-	at = N(at)
-	if not at or type(date) ~= "function" then return nil end
-	local shownDate = W.Locale and W.Locale.ShortDate and W.Locale.ShortDate(at)
-	if shownDate then return shownDate end
-	local ok, text = pcall(date, "%d %b", at)
-	if ok and type(text) == "string" then return (text:gsub("^0", "")) end
-	return nil
-end
-
-local offerFrame, offerCard
--- (Design 2) the offer is a sheet: inside the phone (over the whole window, so it takes the window's scale)
--- while the app is open, and the same look as a card that stands alone at the top of the screen while the app is
--- closed. Title "Raincheck", the words, "Accept" as the main button, "No thanks" as a link.
-local SHEET_H = 214
-local function wireOffer(f)
-	local body = f.body
-	f.head = T.Text(body, "heading", "white", "LEFT", "bold")
-	f.head:SetPoint("TOPLEFT", body, "TOPLEFT", 16, -4)
-	f.head:SetPoint("TOPRIGHT", body, "TOPRIGHT", -16, -4)
-	Try(f.head, "SetWordWrap", true)
-	f.sub = T.Text(body, "sub", "muted", "LEFT", "regular")
-	f.sub:SetPoint("TOPLEFT", f.head, "BOTTOMLEFT", 0, -6)
-	f.sub:SetPoint("TOPRIGHT", f.head, "BOTTOMRIGHT", 0, -6)
-	Try(f.sub, "SetWordWrap", true)
-	Try(f.sub, "SetMaxLines", 3)
-	local function answer(yes)
-		local R = W.Raincheck
-		local id = f.id
-		if not id or type(R) ~= "table" then f:Close() return end
-		-- (r47) read the driver's name first: Accept/Decline can raise RAINCHECK, which shows the next offer on this card
-		local who = f.who
-		local ok = call(yes and R.Accept or R.Decline, id)
-		-- a refused Accept (three held, send failed) leaves the offer open to come back; a decline retires it
-		if ok or not yes then
-			ui.rcSeen = ui.rcSeen or {}
-			ui.rcSeen[id] = true
-		end
-		-- (round 34) "Raincheck kept" waits for Net.Raincheck's RAINCHECK "kept" (the listener below)
-		if yes and ok then
-			ui.rcKept = ui.rcKept or {}
-			ui.rcKept[id] = who or W.L["this crew"]
-		elseif yes then
-			UI.Toast(W.L["Couldn't answer right now"], "warn")
-		end
-		-- (r47) only close when the card still shows this offer, not a newly shown next one
-		if f.id == id then f:Close() end
-	end
-	f.yes = f:MainButton(W.L["Accept"], function() answer(true) end,
-		W.L["Your next summon from this crew costs nothing, up to the amount shown. Nothing is paid back in gold."])
-	f.no = f:Link(W.L["No thanks"], function() answer(false) end, W.L["Turn it down. Nothing changes."])
-	-- the home map's location pill steps aside while the sheet shows (HomeMap reads ui.rcOffer)
-	safeScript(f, "OnShow", function()
-		UI.Refresh(true)
-		if not KitMod.inCombat() and UI.SyncSecure then W.Safe("secure", UI.SyncSecure) end
-	end)
-	safeScript(f, "OnHide", function()
-		if f.HeadDown then f:HeadDown() end -- (r49, E1-07) the header's buttons come down with the sheet
-		UI.Refresh(true)
-		if not KitMod.inCombat() and UI.SyncSecure then W.Safe("secure", UI.SyncSecure) end
-	end)
-	f:Hide()
-end
-
--- (E3b-09) the room under the raincheck sheet: the tab bar's height, or 0 while the bar is away (the live ride page)
-local function sheetFoot()
-	if type(UI.TabsHidden) == "function" and UI.TabsHidden() then return 0 end
-	return UI.TABBAR_H or 56
-end
-
--- (E3b-01) the holder is the whole screen from the window's top down to the tab bar (or the foot): the dim lies over
--- the page whole, the header zone too, so no page row is cut by the sheet's edge; the dim's header strip takes no
--- mouse (T.Sheet opts.head), so the header's buttons stay usable
-local function placeOffer(f)
-	local holder = f.holder
-	if not (holder and ui.win) then return end
-	f.foot = sheetFoot()
-	holder:ClearAllPoints()
-	holder:SetPoint("TOPLEFT", ui.win, "TOPLEFT", 0, 0)
-	holder:SetPoint("BOTTOMRIGHT", ui.win, "BOTTOMRIGHT", 0, f.foot)
-end
-
-local function buildOffer()
-	-- a holder above everything the window draws (home cards sit in a higher strata than the window itself)
-	local holder = CreateFrame("Frame", nil, ui.win)
-	-- (design 2) the sheet rests on the tab bar (or the foot while the bar is away) and the tabs stay free; a tab
-	-- click closes the offer as its x would
-	holder:SetFrameStrata("FULLSCREEN_DIALOG")
-	holder:SetFrameLevel(400)
-	local f = T.Sheet(holder, SHEET_H, W.L["Raincheck"], { head = UI.HEAD_H or 56 })
-	f.host, f.holder = ui.win, holder
-	placeOffer(f)
-	local tab
-	holder:SetScript("OnUpdate", function()
-		if not f.open then tab = nil return end
-		if f.foot ~= sheetFoot() then placeOffer(f) end
-		if tab == nil then tab = ui.tab or false end
-		if (ui.tab or false) ~= tab then tab = nil f:Close() end
-	end)
-	wireOffer(f)
-	return f
-end
-
-local function buildOfferCard()
-	local f = T.SheetCard(UIParent, 310, SHEET_H, W.L["Raincheck"])
-	f:SetFrameStrata("FULLSCREEN_DIALOG")
-	f:SetPoint("TOP", UIParent, "TOP", 0, -84)
-	wireOffer(f)
-	return f
-end
 
 -- Shows the newest raincheck offer the rider hasn't answered (W.Raincheck.Mine(), state "offered").
 function UI.RaincheckOffer()
-	local R = W.Raincheck
-	if type(R) ~= "table" or type(R.Mine) ~= "function" then return nil end
-	local list = call(R.Mine)
-	if type(list) ~= "table" then return nil end
-	ui.rcSeen = ui.rcSeen or {}
-	for _, rc in ipairs(list) do
-		local id = type(rc) == "table" and S(rc.id)
-		if id and S(rc.state) == "offered" and not ui.rcSeen[id] then
-			-- (may it open now?) a fight, a cinematic, the login delay, the world map or another card up: asked again every second
-			if not UI.MayOpen("raincheck") then
-				UI.WhenMayOpen("raincheck", UI.RaincheckOffer, { every = 1 })
-				return nil
-			end
-			local win = ui.win
-			local inApp = (win and win:IsShown()) and true or false
-			if inApp and offerFrame and offerFrame.host ~= win then offerFrame = nil end
-			local f
-			if inApp then
-				offerFrame = offerFrame or buildOffer()
-				f = offerFrame
-				if offerCard and offerCard:IsShown() then offerCard:Close(true) end
-			else
-				offerCard = offerCard or buildOfferCard()
-				f = offerCard
-				if offerFrame and offerFrame:IsShown() then offerFrame:Close(true) end
-			end
-			f.id = id
-			local who = S(rc.driver) and W.ShowName(S(rc.driver), "driver") or S(rc.service) or W.L["Your driver"]
-			f.who = who
-			f.head:SetText(W.Lf("%s offers a raincheck", who))
-			local cover, untilDay = N(rc.cover), UI.RaincheckDate(rc.expires)
-			if cover and untilDay then f.sub:SetText(W.Lf("One summon at no charge, up to %s, until %s.", money(cover), untilDay))
-			elseif cover then f.sub:SetText(W.Lf("One summon at no charge, up to %s.", money(cover)))
-			elseif untilDay then f.sub:SetText(W.Lf("One summon at no charge, until %s.", untilDay))
-			else f.sub:SetText(W.L["One summon at no charge."]) end
-			ui.rcOffer = f
-			if f.holder then placeOffer(f) end
-			if not (f.open and f:IsShown()) then f:Open() end
-			return f
-		end
-	end
-	return nil
+	local rc = Mod.NextOffer()
+	if not rc then return nil end
+	local f = not Mod.Held("raincheck") and drawOffer(Mod.Data({ view = "raincheck", offer = rc })) or nil
+	if f then watch() else again("offer", UI.RaincheckOffer) end
+	return f
 end
 
 -- (round 34) an Accept the driver got: "kept"; one lost ("No player named"): "offer" again, the card comes back
@@ -658,210 +1028,34 @@ W.On("PLAYER_ENTERING_WORLD", function()
 end)
 
 ---------------------------------------------------------------------------
--- Driver ranks, part 3: the new-title card and guild brag pill
+-- The driver's news: a new title, the first fare, the Pioneer Driver claim. One card for all three, one after the other
 ---------------------------------------------------------------------------
 
-local RANK_SHEET_H = 176
-local CLAIM_SHEET_H = 160
-local CLAIM_OPEN_H = 228
-local rankCard, claimCard
-
--- the driver's news is the engine's (Drive.Rank, looked up at call time: it loads later); each card keeps the piece it shows (f.news)
-local function news(name, ...)
-	local DR = W.Drive
-	local fn = type(DR) == "table" and DR[name] or nil
-	if type(fn) ~= "function" then return nil end
-	return fn(...)
-end
-
-local function rankHeld()
-	local why = heldFor("rank")
-	if why then return why end
-	if popFrame and popFrame:IsShown() then return "pop" end
-	if (offerFrame and offerFrame:IsShown()) or (offerCard and offerCard:IsShown()) then return "offer" end
-	if (rankCard and rankCard:IsShown()) or (claimCard and claimCard:IsShown()) then return "rank" end
-	return nil
-end
-
-local function myShortName()
-	local me = S(W.myName)
-	if not me and type(W.UnitName) == "function" then me = S(call(W.UnitName, "player")) end
-	if me and type(W.Short) == "function" then
-		local short = S(call(W.Short, me))
-		if short then return short end
+-- x: a piece of news from Drive.Rank. A new title may take the place of a claim that is on the screen: that one comes again.
+local function tell(view, x)
+	local why = Mod.Held("rank")
+	local free = not isUp(rankCard) or view == "title" and rankCard.view == "claim"
+	if why or not free or isUp(medalCard) or isUp(offerFrame) or isUp(offerCard) then
+		again("news", UI.RankCard)
+		return nil
 	end
-	return me or "Driver"
-end
-
-local function rankBragLine(f)
-	local x = f.news
-	if not x or not news("NewsToShare", x) then return nil end
-	if x.kind == "firstFare" then
-		return "[Wuber] " .. myShortName() .. " just took their first Wuber fare (" .. money(x.copper) .. ")."
+	if isUp(rankCard) then news("NewsUnseen", rankCard.news) end
+	local f = drawNews(view, x)
+	if not f then
+		again("news", UI.RankCard)
+		return nil
 	end
-	local n, title = x.n, x.title or "New title"
-	local who = myShortName()
-	-- a run of four digits is refused by the line checks (a phone-number look), so 1000 is written 1,000
-	n = tostring(n):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
-	if title == "Has The Knowledge" then
-		return "[Wuber] " .. who .. " has summoned " .. n .. " riders and Has The Knowledge."
-	end
-	if title == "Been Busy, Mate?" then
-		return "[Wuber] " .. who .. " has summoned " .. n .. " riders and Been Busy, Mate?"
-	end
-	if title == "2 Mins Away" then
-		return "[Wuber] " .. who .. " has summoned " .. n .. " riders and is 2 Mins Away."
-	end
-	if title == "Free Mints" then
-		return "[Wuber] " .. who .. " has summoned " .. n .. " riders and has Free Mints."
-	end
-	if title == "Knows a Shortcut" then
-		return "[Wuber] " .. who .. " has summoned " .. n .. " riders and Knows a Shortcut."
-	end
-	if title == "Card Machine's Broken" then
-		return "[Wuber] " .. who .. " has summoned " .. n .. " riders and the Card Machine's Broken."
-	end
-	if title == "High Mileage" then
-		return "[Wuber] " .. who .. " has summoned " .. n .. " riders and reached High Mileage."
-	end
-	if title == "The Dispatcher" or title == "Lord of the Rift" then
-		return "[Wuber] " .. who .. " has summoned " .. n .. " riders and is now " .. title .. "."
-	end
-	if title == "Literally Uber" then
-		return "[Wuber] " .. who .. " has summoned " .. n .. " riders and is Literally Uber."
-	end
-	local art = title:match("^[AEIOUaeiou]") and "an " or "a "
-	return "[Wuber] " .. who .. " has summoned " .. n .. " riders and is now " .. art .. title .. "."
-end
-
-local function wireRank(f)
-	local body = f.body
-	f.head = T.Text(body, "heading", "white", "LEFT", "bold")
-	f.head:SetPoint("TOPLEFT", body, "TOPLEFT", 16, -4)
-	f.head:SetPoint("TOPRIGHT", body, "TOPRIGHT", -16, -4)
-	Try(f.head, "SetWordWrap", true)
-	f.sub = T.Text(body, "sub", "muted", "LEFT", "regular")
-	f.sub:SetPoint("TOPLEFT", f.head, "BOTTOMLEFT", 0, -6)
-	f.sub:SetPoint("TOPRIGHT", f.head, "BOTTOMRIGHT", 0, -6)
-	Try(f.sub, "SetWordWrap", true)
-	Try(f.sub, "SetMaxLines", 2)
-	-- the brag pill: the same dark pill every share pill is (T.Pill), never a colour of its own
-	-- (124 at least; the kit's box grows it for longer words, as the share pills are)
-	local p = T.Pill(body, W.L["Tell the guild"], "dark", 124, 30)
-	p:SetPoint("TOPLEFT", f.sub, "BOTTOMLEFT", 0, -14)
-	T.Tip(p, W.L["Tell the guild"], W.L["Posts one line in guild chat, on this click: your new title and your verified summons. Party or raid chat when you have no guild. Once for each title."])
-	p:Hide()
-	f.pill = p
-	local Sh = UI.Share
-	if type(Sh) == "table" and type(Sh.Register) == "function" then
-		call(Sh.Register, p, function() return rankBragLine(f) end, {
-			label = W.L["Tell the guild"],
-			guild = true,
-			onShared = function()
-				news("NewsShared", f.news)
-				p:Hide()
-				f:Close()
-			end,
-		})
-	end
-	safeScript(f, "OnShow", function() UI.Refresh(true) end)
-	safeScript(f, "OnHide", function()
-		UI.Refresh(true)
-		-- the window may be shut: its refresh would not put the share overlay away from the closed card
-		if type(UI.SyncSecure) == "function" then call(UI.SyncSecure) end
-		W.After(0.3, UI.RankCard)
-	end)
-	f:Hide()
-end
-
-local function buildRankCard()
-	local f = T.SheetCard(UIParent, 310, RANK_SHEET_H, W.L["New title"])
-	f:SetFrameStrata("FULLSCREEN_DIALOG")
-	f:SetPoint("TOP", UIParent, "TOP", 0, -84)
-	wireRank(f)
+	ui.rankCard = f -- (UI.MayOpen reads it: nothing else opens over it)
+	news("NewsSeen", x)
+	watch()
 	return f
-end
-
--- the New title card stands beside the phone like the What's new card: clear of Wuber's window, the floating big
--- button and the mini console (UI.WhatsNew's PlaceBeside); where there is no such room it keeps the top of the screen
-local function placeRank(f, h)
-	local NewsMod = W.Mod("UI.WhatsNew")
-	local ok, placed = false, false
-	if type(NewsMod) == "table" and type(NewsMod.PlaceBeside) == "function" then
-		ok, placed = pcall(NewsMod.PlaceBeside, f, 310, h or RANK_SHEET_H, -84)
-	end
-	if not (ok and placed) then
-		f:ClearAllPoints()
-		f:SetPoint("TOP", UIParent, "TOP", 0, -84)
-	end
-end
-
--- while it shows: the phone or the big button moved under it, so it stands beside them again
-local function watchRank(token)
-	local f = (rankCard and rankCard:IsShown() and rankCard) or (claimCard and claimCard:IsShown() and claimCard) or nil
-	if token ~= ui.rankWatch or not f then return end
-	placeRank(f, f:GetHeight())
-	if f == rankCard and type(UI.SyncSecure) == "function" then call(UI.SyncSecure) end
-	W.After(1, function() watchRank(token) end)
-end
-
--- held back now: asked again in a second, from the top of the chain
-local function rankAgain()
-	if ui.rankWait then return end
-	ui.rankWait = true
-	W.After(1, function()
-		ui.rankWait = false
-		UI.RankCard()
-	end)
 end
 
 -- Shows the waiting new-title card if a rung >= 2 hasn't been seen yet, or the first-fare card.
 function UI.RankCard()
 	local x = news("TitleNews")
 	if not x then return UI.FirstFareCard() end
-	if claimCard and claimCard:IsShown() then
-		news("NewsUnseen", claimCard.news)
-		claimCard:Close(true)
-	end
-	if rankHeld() then rankAgain() return nil end
-	local rung, title = x.rung, x.title or "New title" -- not through W.L here: an English id, drawn through W.L below
-	rankCard = rankCard or buildRankCard()
-	ui.rankCard = rankCard -- (UI.MayOpen reads it: nothing else opens over the title card)
-	local f = rankCard
-	f.news = x
-	f:SetTitle(W.L["New title"])
-	-- (the rank title is an English id from W.RANKS, compared and posted in English: translated only where drawn)
-	local topRank = rung >= (W.TOP_RANK_RUNG or 9)
-	f.head:SetTextColor(T.RGB(topRank and "gold" or "white"))
-	local FXm = W.FX
-	local founder = type(W.IsCreator) == "function" and type(W.Me) == "function" and call(W.IsCreator, W.Me()) == true
-	local emblemId = rung >= 6 and type(FXm) == "table" and type(FXm.TitleForRung) == "function" and FXm.TitleForRung(rung, founder) or nil
-	if emblemId and not f.emblem and type(FXm.TitleEmblem) == "function" then
-		f.emblem = FXm.TitleEmblem(f.body, 34, 34)
-		if f.emblem then f.emblem:SetPoint("TOPRIGHT", f.body, "TOPRIGHT", -16, -4) end
-	end
-	if f.emblem then
-		if emblemId then
-			f.emblem:SetTitle(emblemId, false)
-			f.head:SetPoint("TOPRIGHT", f.body, "TOPRIGHT", -58, -4)
-		else
-			f.emblem:Hide()
-			f.head:SetPoint("TOPRIGHT", f.body, "TOPRIGHT", -16, -4)
-		end
-	end
-	f.head:SetText(W.L[title])
-	f.sub:SetText(W.Lf("%s verified summons", x.n))
-	T.Tip(f.pill, W.L["Tell the guild"], W.L["Posts one line in guild chat, on this click: your new title and your verified summons. Party or raid chat when you have no guild. Once for each title."])
-	news("NewsSeen", x)
-	local Sh = UI.Share
-	if type(Sh) == "table" and type(Sh.Sync) == "function" then call(Sh.Sync) end
-	placeRank(f)
-	if not (f.open and f:IsShown()) then f:Open() end
-	ui.rankWatch = (ui.rankWatch or 0) + 1
-	local token = ui.rankWatch
-	W.After(1, function() watchRank(token) end)
-	if type(UI.SyncSecure) == "function" then call(UI.SyncSecure) end
-	return f
+	return tell("title", x) and rankCard or nil
 end
 
 -- Shows the waiting first-fare card once per character (never for a driver who already has a title),
@@ -869,153 +1063,14 @@ end
 function UI.FirstFareCard()
 	local x = news("FirstFareNews")
 	if not x then return UI.PioneerClaimCard() end
-	if rankHeld() then rankAgain() return nil end
-	local who = x.who and W.ShowName(x.who, "rider") or "Rider"
-	rankCard = rankCard or buildRankCard()
-	ui.rankCard = rankCard
-	local f = rankCard
-	f.news = x
-	f:SetTitle(W.L["First fare!"])
-	f.head:SetTextColor(T.RGB("white"))
-	if f.emblem then
-		f.emblem:Hide()
-		f.head:SetPoint("TOPRIGHT", f.body, "TOPRIGHT", -16, -4)
-	end
-	f.head:SetText(W.Lf("%s from %s", money(x.copper), who))
-	f.sub:SetText(W.Lf("%s \194\183 %s of %s to %s", W.L[x.title], x.n, x.nextAt, W.L[x.nextTitle]))
-	T.Tip(f.pill, W.L["Tell the guild"], W.L["Posts one line in guild chat, on this click: your first Wuber fare. Party or raid chat when you have no guild. Once per character."])
-	news("NewsSeen", x)
-	local Sh = UI.Share
-	if type(Sh) == "table" and type(Sh.Sync) == "function" then call(Sh.Sync) end
-	placeRank(f)
-	if not (f.open and f:IsShown()) then f:Open() end
-	ui.rankWatch = (ui.rankWatch or 0) + 1
-	local token = ui.rankWatch
-	W.After(1, function() watchRank(token) end)
-	if type(UI.SyncSecure) == "function" then call(UI.SyncSecure) end
-	return f
-end
-
-local function buildClaimCard()
-	local f = T.SheetCard(UIParent, 310, CLAIM_SHEET_H, W.L["Pioneer Driver"])
-	f:SetFrameStrata("FULLSCREEN_DIALOG")
-	f:SetPoint("TOP", UIParent, "TOP", 0, -84)
-	local body = f.body
-	f.head = T.Text(body, "heading", "white", "LEFT", "bold")
-	f.head:SetPoint("TOPLEFT", body, "TOPLEFT", 16, -4)
-	f.head:SetPoint("TOPRIGHT", body, "TOPRIGHT", -16, -4)
-	Try(f.head, "SetWordWrap", true)
-	f.sub = T.Text(body, "sub", "muted", "LEFT", "regular")
-	f.sub:SetPoint("TOPLEFT", f.head, "BOTTOMLEFT", 0, -6)
-	f.sub:SetPoint("TOPRIGHT", f.head, "BOTTOMRIGHT", 0, -6)
-	Try(f.sub, "SetWordWrap", true)
-	local p = T.Pill(body, W.L["Show my claim"], "dark", 140, 30)
-	p:SetPoint("TOPLEFT", f.sub, "BOTTOMLEFT", 0, -14)
-	safeScript(p, "OnClick", function()
-		if f.showDetails then f:showDetails() end
-	end)
-	f.claimBtn = p
-	f.who = T.Text(body, "sub", "white", "LEFT", "bold")
-	f.who:SetPoint("TOPLEFT", body, "TOPLEFT", 16, -4)
-	f.who:SetPoint("TOPRIGHT", body, "TOPRIGHT", -16, -4)
-	f.who:Hide()
-	f.ruleset = T.Text(body, "sub", "white", "LEFT", "regular")
-	f.ruleset:SetPoint("TOPLEFT", f.who, "BOTTOMLEFT", 0, -4)
-	f.ruleset:SetPoint("TOPRIGHT", f.who, "BOTTOMRIGHT", 0, -4)
-	Try(f.ruleset, "SetWordWrap", true)
-	f.ruleset:Hide()
-	f.count = T.Text(body, "sub", "muted", "LEFT", "regular")
-	f.count:SetPoint("TOPLEFT", f.ruleset, "BOTTOMLEFT", 0, -4)
-	f.count:SetPoint("TOPRIGHT", f.ruleset, "BOTTOMRIGHT", 0, -4)
-	f.count:Hide()
-	f.when = T.Text(body, "sub", "muted", "LEFT", "regular")
-	f.when:SetPoint("TOPLEFT", f.count, "BOTTOMLEFT", 0, -4)
-	f.when:SetPoint("TOPRIGHT", f.count, "BOTTOMRIGHT", 0, -4)
-	f.when:Hide()
-	f.note = T.Text(body, "caption", "muted", "LEFT", "regular")
-	f.note:SetPoint("TOPLEFT", f.when, "BOTTOMLEFT", 0, -8)
-	f.note:SetPoint("TOPRIGHT", f.when, "BOTTOMRIGHT", 0, -8)
-	Try(f.note, "SetWordWrap", true)
-	f.note:Hide()
-	-- as tall as its words (two lines where they are longer), never less than it was
-	local function promptHeight(self)
-		local width = self:GetWidth() - 32
-		return math.max(CLAIM_SHEET_H, self.card.topPad + 4 + T.FitPart(self.head, width) + 6 + T.FitPart(self.sub, width) + 14 + p:GetHeight() + 14)
-	end
-	function f.showPrompt(self, count)
-		self.claimCount = count
-		self.who:Hide()
-		self.ruleset:Hide()
-		self.count:Hide()
-		self.when:Hide()
-		self.note:Hide()
-		self.head:SetText(W.Plural(count, "%d confirmed summon.", "%d confirmed summons."))
-		self.sub:SetText(W.L["You can claim a Pioneer Driver place."])
-		setShown(self.head, true)
-		setShown(self.sub, true)
-		setShown(self.claimBtn, true)
-		self:SetHeight(promptHeight(self))
-	end
-	function f.showDetails(self)
-		self:SetHeight(CLAIM_OPEN_H)
-		self.head:Hide()
-		self.sub:Hide()
-		self.claimBtn:Hide()
-		local who = S(W.myName) or myShortName()
-		local rs = type(W.Ruleset) == "function" and call(W.Ruleset) or nil
-		local today = type(date) == "function" and date("%Y-%m-%d") or ""
-		self.who:SetText(who)
-		if type(rs) == "string" and rs ~= "" then
-			self.ruleset:SetText(W.Lf("Realm type: %s", rs))
-		else
-			self.ruleset:SetText(W.L["Realm type: not known. Please write it in your post."])
-		end
-		local n = self.claimCount or 0
-		self.count:SetText(W.Plural(n, "Confirmed summon: %d", "Confirmed summons: %d"))
-		self.when:SetText(today)
-		self.note:SetText(W.L["Post a picture of this card in the Wuber Discord's pioneers channel."])
-		setShown(self.who, true)
-		setShown(self.ruleset, true)
-		setShown(self.count, true)
-		setShown(self.when, true)
-		setShown(self.note, true)
-		placeRank(self, CLAIM_OPEN_H)
-	end
-	safeScript(f, "OnShow", function() UI.Refresh(true) end)
-	safeScript(f, "OnHide", function()
-		UI.Refresh(true)
-		W.After(0.3, UI.RankCard)
-	end)
-	f:Hide()
-	return f
+	return tell("firstFare", x)
 end
 
 -- Shows the Pioneer Driver claim card, once per character, while there is a claim (DR.ClaimNews).
 function UI.PioneerClaimCard()
 	local x = news("ClaimNews")
-	if not x then return nil end
-	if rankHeld() then rankAgain() return nil end
-	claimCard = claimCard or buildClaimCard()
-	ui.rankCard = claimCard
-	claimCard.news = x
-	claimCard:showPrompt(x.n)
-	news("NewsSeen", x)
-	placeRank(claimCard, claimCard:GetHeight())
-	if not (claimCard.open and claimCard:IsShown()) then claimCard:Open() end
-	ui.rankWatch = (ui.rankWatch or 0) + 1
-	local token = ui.rankWatch
-	W.After(1, function() watchRank(token) end)
-	return claimCard
+	return x and tell("claim", x) or nil
 end
-
--- a cinematic closes the title card: not seen (what was saved before is put back), and it comes again when UI.MayOpen says so
-W.Listen("MAYOPEN_CLOSED", function(reason)
-	if reason ~= "cinematic" then return end
-	local f = claimCard and claimCard:IsShown() and claimCard or rankCard and rankCard:IsShown() and rankCard or nil
-	if not f then return end
-	news("NewsUnseen", f.news)
-	f:Close(true)
-end)
 
 W.Listen("DRIVE_NEWS", function()
 	UI.RankCard()
@@ -1025,18 +1080,7 @@ W.Listen("DRIVE", function()
 	UI.RankCard()
 end)
 
--- the pill's words and its overlay follow a fight even when the window is shut (the window's refresh does nothing then)
-local function rankSync()
-	if not (rankCard and rankCard:IsShown()) then return end
-	local Sh = UI.Share
-	if type(Sh) == "table" and type(Sh.Sync) == "function" then call(Sh.Sync) end
-	if type(UI.SyncSecure) == "function" then call(UI.SyncSecure) end
-end
-W.On("PLAYER_REGEN_DISABLED", function() W.After(0.5, rankSync) end)
-W.On("PLAYER_REGEN_ENABLED", function()
-	rankSync()
-	W.After(1, UI.RankCard)
-end)
+W.On("PLAYER_REGEN_ENABLED", function() W.After(1, UI.RankCard) end)
 
 W.OnLogin(function()
 	UI.RankCard()
@@ -1056,7 +1100,7 @@ local POP_WHY = W.LWords(function() return {
 } end)
 function Mod.WhyMilestone()
 	if #pops == 0 then return nil end
-	if popFrame and popFrame:IsShown() then return POP_WHY.up end
-	local why = popHeld()
-	return why and POP_WHY[why] or nil
+	if isUp(medalCard) then return POP_WHY.up end
+	local why = Mod.Held("milestone")
+	return why and POP_WHY[why == "game" and "up" or why] or nil -- (a cast, a loading screen: a few seconds, nothing is said)
 end

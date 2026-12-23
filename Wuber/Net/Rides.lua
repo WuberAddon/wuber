@@ -568,7 +568,7 @@ function Mod.heardBaller(addr, name, key, fields)
 	local mark, untilAt = flag, nil
 	if flag == "2" or flag == "4" then
 		if not secs and flag == "4" then return false end
-		secs = secs or (W.Plates and W.Plates.BALLER_OLD_SECS) or 600
+		secs = secs or W.BALLER_OLD_SECS or 600
 		if secs <= 0 then mark = "3" end
 	elseif flag == "1" then
 		if secs and secs <= 0 then mark, secs = "3", nil else secs = nil end

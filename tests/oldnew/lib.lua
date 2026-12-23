@@ -86,12 +86,14 @@ return function(T)
 		w:advance(1.5)
 	end
 
-	-- the window's own tips and questions (its size, a friend with a Warlock ...) lie over Ride home until they are answered: put away
+	-- the window's own tips and questions (its size, a friend with a Warlock ...) lie over Ride home until they are answered: put away.
+	-- How many there are is each Wuber's own (3.0.0 asks less), so this takes the same time with either and the script goes on at the same moment
 	function P.answer(w, c)
+		local till = w.time + 6
 		for _ = 1, 8 do
 			local words
 			for _, english in ipairs({ "Skip tips", "No thanks", "Not now", "Done" }) do if not words and P.sees(c, english) then words = english end end
-			if not words then return end
+			if not words then return w:advance(math.max(0, till - w.time)) end
 			P.clickWords(c, words)
 			w:advance(1.5)
 		end
@@ -171,6 +173,8 @@ return function(T)
 	function P.press(c)
 		local b = c.env.WuberDriveButton
 		ok(b and H.visible(b), c.player.name .. ": the big button is hidden")
+		-- a driver presses what the button says: a step that is due this very moment is drawn first (a click does only what the words say)
+		if b.plan and b.plan.title ~= c.W.Drive.Plan().title then c.world:advance(0.1) end
 		local before = #c.world.macros + c.world.casts + c.world.trades
 		if c.key then c:pressKey(c.key) else c:clickOn(b) end
 		return #c.world.macros + c.world.casts + c.world.trades > before

@@ -32,7 +32,7 @@ test("dec n: Earnings Reset stats: 'Counts reset.' with Undo; Undo adds back exa
 	local log = watch(W)
 	-- the player scrolls down to Reset stats
 	ok(a:scrollIntoView(e.reset), "Reset stats scrolls into view")
-	a:click(e.reset)
+	a:click(e.reset) w:advance(0.5)
 	a:click(e.reset)
 	w:advance(0.5)
 	local ever, sess = DR.Stats()
@@ -55,7 +55,7 @@ test("dec n: Earnings Reset stats: 'Counts reset.' with Undo; Undo adds back exa
 	DR.ResetStats()
 	w:advance(11)
 	ok(a:scrollIntoView(e.reset), "Reset stats scrolls into view again")
-	a:click(e.reset)
+	a:click(e.reset) w:advance(0.5)
 	a:click(e.reset)
 	w:advance(0.5)
 	eq(log.said[#log.said], "Counts reset", "all zero already: the old line")

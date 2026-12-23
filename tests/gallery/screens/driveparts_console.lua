@@ -34,7 +34,8 @@ local function console(d, D, DR, W)
 	D.StreakLine = function() return nil end
 	D.PraiseLine = function() return nil end
 	-- ("Can riders see you?" is another part's card: here only the mark it puts in the header while riders are on the page)
-	D.ReachState = function() return d.reach end
+	local reach = d.reach and { level = d.reach.level, key = d.reach.level, line = W.L[d.reach.line], todo = "", more = 0 } or nil
+	D.ReachState = function() return reach end
 	if d.reach then W.Mod("UI.Driver.State").RidersHere = function() return true end end
 	if d.ten then
 		D.TenMoreInfo = function() return d.ten end
@@ -68,8 +69,8 @@ return {
 		{ id = "reached", title = "the goal is reached, the ten minutes run", data = { goal = 50000, earned = 60000, ten = { mode = "counting", left = 432 } }, shows = { "Goal reached", "Staying %d:%02d" } },
 		{ id = "tendone", title = "the ten minutes brought riders; no goal yet earned", data = { goal = 100000, ten = { mode = "done", rides = 5, copper = 15000 } }, shows = { "%s of %s", "In those ten minutes: %d riders, %s. Another ten?", "Another ten", "Close" } },
 		{ id = "nobody", title = "the ten minutes brought nobody; the bag was not read yet", data = { uncounted = true, ten = { mode = "done", rides = 0, copper = 0 } }, shows = { "Nobody this time. Thanks for staying.", "Another ten", "Close" } },
-		{ id = "seen", title = "open, and riders can see the driver: the green mark", data = { reach = { level = "ok", key = "ok", line = "Riders can see you" } }, shows = { SEE } },
-		{ id = "unseen", title = "open, and the check found something: the mark warns", data = { reach = { level = "warn", key = "warn", line = "Riders may not see you" } }, shows = { SEE } },
+		{ id = "seen", title = "open, and riders can see the driver: the green mark", data = { reach = { level = "ok", line = "Riders can see you" } }, shows = { SEE } },
+		{ id = "unseen", title = "open, and the check found something: the mark warns, with what it found in place of the line", data = { reach = { level = "warn", line = "Riders see you as paused" } }, shows = { "Riders see you as paused" } },
 		{ id = "crew", title = "the crew is not complete: riders cannot see the driver", data = { pause = "crew", shards = 2 }, shows = { "RIDERS CANNOT SEE YOU: crew not complete.", "Invite my crew", "Find clickers" } },
 		{ id = "oncall", title = "the crew is on call: riders see the driver as busy", data = { oncall = true }, shows = { "RIDERS SEE YOU AS BUSY: crew on call", "Invite my crew" } },
 		{ id = "first", title = "closed, the first shift: two of five", data = { closed = true, ticks = 2, simple = true }, views = { "folded" }, shows = { "Your first shift", "Price and place", "First fare" } },

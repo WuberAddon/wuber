@@ -383,3 +383,26 @@ test("v3 trips page: an icon that fills its square stays inside its medal", func
 	ok(plain > 0, "there are some")
 	done(w)
 end)
+
+-- how strong a picture is drawn now
+local function strength(t) return math.min(t:GetAlpha(), (select(4, t:GetVertexColor())) or 1) end
+test("v3 trips page: Wuber opens on Trips: the circle in a trip's row is faint, so its letter or sign can be seen", function()
+	local w, r, W = rider(6)
+	W.UI.Toggle(false)
+	w:advance(1)
+	W.UI.Show("trips")
+	w:advance(3)
+	local n = 0
+	local function walk(f)
+		for _, c in ipairs({ f:GetChildren() }) do
+			if c.disc and c:IsVisible() and c.disc.GetVertexColor and c.disc:IsVisible() then
+				n = n + 1
+				ok(strength(c.disc) < 0.3, "circle " .. n .. ": " .. strength(c.disc))
+			end
+			walk(c)
+		end
+	end
+	walk(W.UI.state.win)
+	ok(n > 1, "control: circles " .. n)
+	done(w)
+end)

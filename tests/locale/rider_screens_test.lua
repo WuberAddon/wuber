@@ -13,7 +13,7 @@ local KEYS = {
 	-- Home (the empty list), Cards (a driver's card), Confirm (the booking card), Booking (the fly-or-summon dial)
 	"No drivers online", "Tell me when a driver opens", "More", "Ping drivers", "Why can't I see anyone?", "Fly", "Summon", "Favourite",
 	-- ListBar (its words sit in a table the file fills as it loads)
-	"Sort: Price", "Drivers set their own price and note. Wuber can't check them.",
+	"Sort: Best", "Drivers set their own price and note. Wuber can't check them.",
 	-- Confirm's waiting screen, Done (a cancelled ride)
 	"Finding your driver", "Cancel request", "Ride cancelled",
 	-- Trips
@@ -85,7 +85,7 @@ test("locale rider: the list bar, the booking card and its dial read the client'
 	w:advance(3)
 	r.W.UI.Show("home")
 	w:advance(2)
-	ok(shows(r, "[de] Sort: Price"), "the list bar's sort pill is translated (" .. seen(r) .. ")")
+	ok(shows(r, "[de] Sort: Best"), "the list bar's sort pill is translated (" .. seen(r) .. ")")
 	ok(shows(r, "[de] Drivers set their own price and note. Wuber can't check them."), "the list bar's line is translated")
 	T.openConfirm(r, "anita lift")
 	ok(shows(r, "[de] Favourite"), "the heart's word is translated (" .. seen(r) .. ")")

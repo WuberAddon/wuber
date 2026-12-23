@@ -597,15 +597,16 @@ test("b18_upgrade_matrix: (e) nothing grows without bound across 50 reloads", fu
 	clean(w)
 end)
 
-test("b18_upgrade_matrix: (f) login memory budget is not changed by old data", function()
-	-- Same method as the scenes login test (tests/lib/scenecount.lua): a full collect (twice) before and after
-	-- each reading, and one throw-away login of the same shape first, so first-login caches and the garbage
-	-- of earlier logins do not depend on test order. Each shape is read five times and the MIDDLE figure kept.
-	-- The lowest is not safe: after some test orders one reading of a shape comes out about 1 MB under the others
-	-- (seen on the fresh shape: 8039 KB against 9004 KB for the rest), because memory that earlier tests left
-	-- reachable is let go during that login, so a fresh figure that low made old data look 1 MB dearer. One reading
-	-- can also come out higher (a table or the string table growing to its next size inside that login). The
-	-- middle of five ignores up to two such readings either way; the budget itself is unchanged.
+-- (f) One test for each old shape (v1_early, v2_prepaid, v23_pre24), so the shards can share them out: each measures 12 logins, not 36.
+-- Same method as the scenes login test (tests/lib/scenecount.lua): a full collect (twice) before and after each reading, and one
+-- throw-away login of the same shape first, so first-login caches and the garbage of earlier logins do not depend on test order.
+-- The fresh baseline is measured in the same round as the old shape, right before it, so whatever the process holds at that moment
+-- (earlier tests, shard, runner) is in both figures and drops out of the difference. Five rounds, and the MIDDLE difference is kept.
+-- The lowest is not safe: after some test orders one reading of a shape comes out about 1 MB under the others (seen on the fresh
+-- shape: 8039 KB against 9004 KB for the rest), because memory that earlier tests left reachable is let go during that login. One
+-- reading can also come out higher (a table or the string table growing to its next size inside that login). The middle of five
+-- ignores up to two such readings either way. Old realistic SavedVariables must not add more than 512 KB over a fresh login.
+local function checkLoginMemoryBudget(label, makeShape)
 	local function fullCollect()
 		collectgarbage("collect")
 		collectgarbage("collect")
@@ -624,37 +625,35 @@ test("b18_upgrade_matrix: (f) login memory budget is not changed by old data", f
 		clean(w)
 		return after - before
 	end
-	-- The fresh baseline is measured in the same round as each old shape, right before it, so whatever the process
-	-- holds at that moment (earlier tests, shard, runner) is in both figures and drops out of the difference.
-	-- Five rounds; the middle difference is kept.
-	local function measureDeltaKB(saved)
-		do local w0 = loginOnce(nil) clean(w0) end
-		do local w0 = loginOnce(saved) clean(w0) end
-		local deltas, fresh, old = {}, {}, {}
-		for i = 1, 5 do
-			fresh[i] = readLoginKB(nil)
-			old[i] = readLoginKB(saved)
-			deltas[i] = old[i] - fresh[i]
-		end
-		if os.getenv("WUBER_B18_PRINT") then
-			local s = {}
-			for i = 1, 5 do s[i] = ("%.1f/%.1f"):format(fresh[i], old[i]) end
-			print("b18 fresh/old readings " .. table.concat(s, " "))
-		end
-		table.sort(deltas)
-		table.sort(fresh)
-		table.sort(old)
-		return deltas[3], fresh[3], old[3]
+	local saved = { Wuber = makeShape() }
+	do local w0 = loginOnce(nil) clean(w0) end
+	do local w0 = loginOnce(saved) clean(w0) end
+	local deltas, fresh, old = {}, {}, {}
+	for i = 1, 5 do
+		fresh[i] = readLoginKB(nil)
+		old[i] = readLoginKB(saved)
+		deltas[i] = old[i] - fresh[i]
 	end
-
-	local v1D, v1F, v1KB = measureDeltaKB({ Wuber = shapeV1Early() })
-	local v2D, v2F, v2KB = measureDeltaKB({ Wuber = shapeV2PrePaid() })
-	local v23D, v23F, v23KB = measureDeltaKB({ Wuber = shapeV23Pre24() })
-	if os.getenv("WUBER_B18_PRINT") then print(("b18 login delta KB v1=%.1f v2=%.1f v23=%.1f"):format(v1D, v2D, v23D)) end
-
-	-- Old realistic SavedVariables must not add more than 512 KB over a fresh login
+	if os.getenv("WUBER_B18_PRINT") then
+		local s = {}
+		for i = 1, 5 do s[i] = ("%.1f/%.1f"):format(fresh[i], old[i]) end
+		print("b18 " .. label .. " fresh/old readings " .. table.concat(s, " "))
+	end
+	table.sort(deltas)
+	table.sort(fresh)
+	table.sort(old)
+	local dKB, fKB, oKB = deltas[3], fresh[3], old[3]
+	if os.getenv("WUBER_B18_PRINT") then print(("b18 login delta KB %s=%.1f"):format(label, dKB)) end
 	local budgetKB = 512
-	ok(v1D <= budgetKB, ("v1_early login delta %.1f KB > %d KB (fresh=%.1f, v1=%.1f)"):format(v1D, budgetKB, v1F, v1KB))
-	ok(v2D <= budgetKB, ("v2_prepaid login delta %.1f KB > %d KB (fresh=%.1f, v2=%.1f)"):format(v2D, budgetKB, v2F, v2KB))
-	ok(v23D <= budgetKB, ("v23_pre24 login delta %.1f KB > %d KB (fresh=%.1f, v23=%.1f)"):format(v23D, budgetKB, v23F, v23KB))
-end)
+	ok(dKB <= budgetKB, ("%s login delta %.1f KB > %d KB (fresh=%.1f, %s=%.1f)"):format(label, dKB, budgetKB, fKB, label, oKB))
+end
+
+for _, case in ipairs({
+	{ name = "v1_early",   make = shapeV1Early },
+	{ name = "v2_prepaid", make = shapeV2PrePaid },
+	{ name = "v23_pre24",  make = shapeV23Pre24 },
+}) do
+	test("b18_upgrade_matrix: (f) login memory budget is not changed by old data (" .. case.name .. ")", function()
+		checkLoginMemoryBudget(case.name, case.make)
+	end)
+end

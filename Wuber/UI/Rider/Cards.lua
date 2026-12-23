@@ -1,70 +1,37 @@
 -- Module: UI.Rider.Cards
--- Purpose: Driver cards: favourite/hide, heart button, the card menu, the creator look, buildCard/fillCard,
---   search box and filtering. (Design 2, item 10) A driver "card" is a ROW of one card (T.RowGroup of Theme.Forms):
---   the driver's picture at the left (c.avatar: their own badge c.mark, else their initial on a violet-soft disc), the
---   name (c.title) with the Founder badge after it (c.royal.chip, thin gold outline), the second line (c.sub:
---   "To Undercity · No helpers needed", then the state words "Busy · 3 waiting", "Group full", "Usually about 45 sec";
---   it wraps, the row grows), and at the right the PvP shield when hot, the price in gold (c.price), the heart
---   (c.heart) and a chevron (c.chevron); the price and the heart stand on the name's line when the name leaves room. A name whose longest word is too wide for the price's column: the price and the heart go under the words (c.priceBox). No crown, badge or Pioneer emblem after the name: their words are in the
---   row's tooltip. (2.6.0 look) A driver with a verified rank has their title medal (c.medal, FX.TitleEmblem, 18 px,
---   the founder's crest for a founder) right after the name, before the Founder and rank badges (the grey rank chip
---   c.rankChip stays); cardMarks counts its width on the name's line. buildCard(group) makes the row in that group (a plain frame: in a one-row card of its own, flat: T.FlatCard);
---   fillCard(c, d, glow, hold) lays the group out again unless hold is true (the caller then calls group:Layout()).
--- API: UI.IsFav, UI.ToggleFav, UI.HideDriver, UI.HeartButton, UI.DangerOf, UI.DangerLine
--- Internals: applySearch, buildCard, buildForYou, buildSearch, chipFor, fillCard, flip, forYouTileTitle, forYouVisible, heartButton, isFav, layoutForYou, matches, medalLook, glowLook, paintVigSurface, put,
---   updatedText, heardText (driver list: "heard 2 min ago" after 130 s), shieldChip, usualSummon (FEAT-01 b: "about 45 sec" for an open driver with nobody waiting who sends
---   their average summon; the list card's right-hand line says "Usually about 45 sec", Confirm's grey line ends with it)
+-- Purpose: one driver in the rider's list: what a row says (Mod.RowInto), what a click does (Mod.Acts), and the row itself; the
+--   favourite and its heart, the right-click menu, the danger words, the search and its box, "For you".
+-- API: UI.IsFav, UI.ToggleFav, UI.HideDriver, UI.HeartButton, UI.DangerOf, UI.DangerLine, Mod.RowInto, Mod.Acts, Mod.BuildRow,
+--   Mod.PaintRow, Mod.ROW_FIELDS, Mod.ForYou (its data), Mod.buildForYou, Mod.buildSearch, Mod.applySearch, Mod.matches, Mod.chipFor,
+--   Mod.usualSummon, Mod.updatedText, Mod.heardText, Mod.heartButton, Mod.isFav, Mod.forYouVisible, Mod.forYouTileTitle, Mod.layoutForYou,
+--   Mod.paintVigSurface (UI.Rider.Confirm and UI.Rider.Ride, until they draw their cards by kind)
+-- Internals: styleOf, saysInto, tipOf, showMenu, layRow
 -- Uses: UI.Kit
--- Later: UI.Rider.Pay (UI.GlowBadgeTier, UI.GlowBadgeFrame: the 2.9.0 GLOW UP badge, at run time)
--- Events: listens Listen SETTINGS, On PLAYER_REGEN_DISABLED, On PLAYER_REGEN_ENABLED, On QUEST_LOG_UPDATE, On BAG_UPDATE_COOLDOWN, login; fires SETTINGS
+-- Later: UI.Rider.Pay (UI.GlowBadgeTier, UI.GlowBadgeFrame), UI.Rider.ListBar (NoteOf; it makes the list of these rows), UI.Secure (UI.Picked): at run time
+-- Events: listens Listen SETTINGS, On PLAYER_REGEN_DISABLED, On PLAYER_REGEN_ENABLED, On GLOBAL_MOUSE_DOWN; fires SETTINGS
 -- Standalone: no
--- Test: tests/ui/rider/cards_test.lua
--- From: UI.lua 1407-1858 (Wuber 2.2.1)
+-- Test: tests/v3_drivers/data_test.lua
+-- Also tested in: tests/v3_drivers/screen_test.lua (the rows as drawn and clicked), tests/ui/rider/cards_test.lua
+-- From: UI.lua 1407-1858 (Wuber 2.2.1); drawn anew in 3.0.0
 --
+-- A row (the drivers' list, UI.state.cards[key]) is as short as two small lines allow: as many drivers as possible stand in view. Its
+-- picture, the name with its signs, the place and what matters most about this driver, the fare, and a small Ride button. The row and
+-- the button do the same: they open the driver's page. Nothing is asked from the list.
+-- A special row lies on a card of the look's own (it.kind, STYLES below). A quiet one (it.quiet: a very low fare) is one small line.
+-- row: .key .view (the driver) .title .sub .more .price .heart .ride .avatar .medal .glow .shield .tag, .says (what stands under the
+-- name, in pieces), .fare .dest .house (what its click carries), .newAt (when that, or its place in the list, last changed).
+
 local _, W = ...
 local Mod = W.Module("UI.Rider.Cards", { "UI.Kit" })
 
 local KitMod = W.Mod("UI.Kit")
-local INNER = KitMod.INNER
-local N = KitMod.N
-local PAD = KitMod.PAD
-local S = KitMod.S
-local call = KitMod.call
-local money = KitMod.money
-local now = KitMod.now
-local safeScript = KitMod.safeScript
-local setShown = KitMod.setShown
-local ui = KitMod.ui
+local FlowMod = W.Mod("Theme.Flow")
+local INNER, PAD = KitMod.INNER, KitMod.PAD
+local N, S, call = KitMod.N, KitMod.S, KitMod.call
+local now, safeScript, setShown, ui = KitMod.now, KitMod.safeScript, KitMod.setShown, KitMod.ui
 local T = W.Theme
-local A = T.Animate
--- (design 2) the right end of a driver row: the heart's box, the chevron, the gap between them, the shield's room
--- medal: the title medal after the name (2.6.0 look)
-local ROWK = { heart = 21, chev = 12, gap = 4, price = 2, lead = 4, shield = 6, paused = 0.55, initial = "body", medal = 18 }
-local Try = T.Try
 local UI = W.UI
-
--- (2.8.2) shown or hidden once: Show or Hide only when the last ask was the other way. Only fillCard shows or hides the parts
--- it uses this on (a card hidden or shown takes them with it, and that does not change their own state).
-local function flip(o, want)
-	want = want and true or false
-	if o.cardUp == want then return end
-	o.cardUp = want
-	if want then o:Show() else o:Hide() end
-end
-
--- (2.8.2) one anchor, written once: the part is cleared and anchored again only when the point, the frame it hangs on or the
--- offset differ from what this function wrote last (kept in c.anch[part]: a table of its own, so the part's fields stay plain).
--- A part some other code anchors (c.below, placed by the card's layout) has its record dropped first, so the next ask writes it.
-local function put(c, o, point, rel, relPoint, x, y)
-	local a = c.anch
-	if not a then a = {} c.anch = a end
-	local r = a[o]
-	if r and r[1] == point and r[2] == rel and r[3] == relPoint and r[4] == x and r[5] == y then return end
-	if not r then r = {} a[o] = r end
-	r[1], r[2], r[3], r[4], r[5] = point, rel, relPoint, x, y
-	o:ClearAllPoints()
-	o:SetPoint(point, rel, relPoint, x, y)
-end
+local A = T.Animate
 
 -- Favourites (W.ToggleFav / W.IsFav from Net, else W.db.favs directly).
 local function isFav(key)
@@ -128,7 +95,7 @@ local function heartButton(parent, size)
 	safeScript(h, "OnLeave", function(self) self.outline:SetVertexColor(T.RGB("muted")) end)
 	T.Press(h)
 	safeScript(h, "OnClick", function(self)
-		if not self.key then return end
+		if self.still and not self.still() or not self.key then return end -- (still: on a row, Mod.PressOf)
 		self:SetFav(toggleFav(self.key, self.name))
 		A.Pop(self, 0.3)
 	end)
@@ -139,105 +106,9 @@ local function heartButton(parent, size)
 	return h
 end
 UI.HeartButton = heartButton
+Mod.heartButton, Mod.isFav = heartButton, isFav
 
--- The right-click menu on a driver card: Favourite, Hide this driver.
-local cardMenu
-local function showCardMenu(card)
-	if not W.Advanced() then return end
-	if not cardMenu then
-		cardMenu = CreateFrame("Frame", nil, UIParent)
-		cardMenu:SetSize(190, 92)
-		cardMenu:SetFrameStrata("FULLSCREEN_DIALOG")
-		cardMenu:EnableMouse(true)
-		local host = T.Card(cardMenu, 190, 92, { colour = "panel", radius = 12, border = "line", solid = true })
-		host:SetAllPoints(cardMenu)
-		cardMenu.fav = T.Pill(host, W.L["Favourite"], "ghost", 178, 38)
-		cardMenu.fav:SetPoint("TOP", cardMenu, "TOP", 0, -6)
-		cardMenu.hide = T.Pill(host, W.L["Hide this driver"], "ghost", 178, 38)
-		cardMenu.hide:SetPoint("TOP", cardMenu.fav, "BOTTOM", 0, -4)
-		cardMenu.hide.label:SetTextColor(T.RGB("red"))
-		safeScript(cardMenu.fav, "OnClick", function()
-			cardMenu:Hide()
-			toggleFav(cardMenu.key, cardMenu.name)
-		end)
-		safeScript(cardMenu.hide, "OnClick", function()
-			cardMenu:Hide()
-			hideDriver(cardMenu.key, cardMenu.name)
-		end)
-		T.Tip(cardMenu.fav, W.L["Favourite"], W.L["Favourites get a heart, and a note when they come online."])
-		T.Tip(cardMenu.hide, W.L["Hide this driver"], W.L["You won't see this driver anywhere in Wuber. Settings can show them again."])
-		cardMenu:Hide()
-		W.On("GLOBAL_MOUSE_DOWN", function()
-			if cardMenu:IsShown() and not cardMenu:IsMouseOver() then cardMenu:Hide() end
-		end)
-	end
-	-- (r47, AUD-164) closing Wuber (Escape, /wuber) takes the menu with it, and so does leaving Home while the
-	-- window stays open: every frame from the card up to the window is hooked once
-	local p = card
-	if ui.win and not (cardMenu.hooked and cardMenu.hooked[ui.win]) then
-		cardMenu.hooked = cardMenu.hooked or {}
-		cardMenu.hooked[ui.win] = true
-		pcall(ui.win.HookScript, ui.win, "OnHide", function() cardMenu:Hide() end)
-	end
-	while p and p ~= UIParent do
-		cardMenu.hooked = cardMenu.hooked or {}
-		if not cardMenu.hooked[p] then
-			cardMenu.hooked[p] = true
-			pcall(p.HookScript, p, "OnHide", function() cardMenu:Hide() end)
-		end
-		p = p.GetParent and p:GetParent() or nil
-	end
-	cardMenu.key, cardMenu.name = card.key, card.view and card.view.name
-	cardMenu.fav:SetLabel(isFav(card.key) and W.L["Remove favourite"] or W.L["Favourite"])
-	cardMenu:ClearAllPoints()
-	local we, ue = N(ui.win and ui.win:GetEffectiveScale()) or 1, N(UIParent:GetEffectiveScale()) or 1
-	local ms = ue > 0 and we / ue or 1
-	if math.abs((N(cardMenu:GetScale()) or 1) - ms) > 0.0001 then
-		cardMenu:SetScale(ms)
-		if T.Resized then T.Resized(cardMenu) end -- (2.9.0, any size) its words are fitted again at the window's size
-	end
-	cardMenu:SetPoint("TOPRIGHT", card, "BOTTOMRIGHT", 0, -2)
-	A.Pop(cardMenu, 0.2)
-end
-
--- A chip or crown on a card takes the mouse for its own tooltip. The card under it still shows its
--- hover and its press, and still takes the left or right click (no other button: the card's OnClick
--- reads anything but a right click as a booking).
-local function overCard(f, c)
-	f:EnableMouse(true) -- a frame takes no hover (so no tooltip) until it takes the mouse
-	local function run(name, ...)
-		local fn = c:GetScript(name)
-		if fn then fn(c, ...) end
-	end
-	pcall(f.HookScript, f, "OnEnter", function() run("OnEnter") end)
-	pcall(f.HookScript, f, "OnLeave", function()
-		run("OnLeave")
-		T.PressUp(c)
-	end)
-	-- (the card's press look and click: T.PressDown does nothing more when the card's script did them already)
-	safeScript(f, "OnMouseDown", function()
-		run("OnMouseDown")
-		T.PressDown(c)
-	end)
-	safeScript(f, "OnMouseUp", function(_, button)
-		T.PressUp(c)
-		-- only a release that is still over the card is a click (dragging off cancels it)
-		if (button == "LeftButton" or button == "RightButton") and c:IsMouseOver() then c:Click(button) end
-	end)
-end
-
--- (design 2) the Founder badge after a founder's name: gold words in a thin gold outline (T.Badge), nothing that
--- glows, sweeps or breathes. Made once per row, shown only while the row shows a founder; cardMarks places it.
-local function creatorLook(c, on)
-	if on and not c.royal then
-		local chip = T.Badge(c, W.L["Founder"], "gold")
-		overCard(chip, c)
-		T.Tip(chip, W.L["Wuber founder"], W.L["The people who made Wuber. Rides with them are the real deal."])
-		c.royal = { chip = chip }
-	end
-	if c.royal then flip(c.royal.chip, on) end
-end
-
+-- For the pages that still paint the gold card by hand (UI.Rider.Confirm, UI.Rider.Ride). The rows of the list do not use it.
 -- (2.9.1 Part G) VIG gold row/header styling: derived from the active theme's gold family with a WCAG luminance
 -- safety floor so every skin (Classic, all 9 living skins with Glass 0/20/40, Daylight Deluxe, Colorblind safe, and
 -- static themes) keeps >= 4.5:1 contrast. Fully static (no flashing, no sparkles, still in Reduce motion).
@@ -448,461 +319,23 @@ local function applyVigSurface(frame, on, opts)
 		end
 	end
 end
+Mod.paintVigSurface = applyVigSurface
 
-local function vigLook(c, on, vigGold)
-	on = on and true or false
-	local chipTok = (vigGold and type(T.IsLight) == "function" and T.IsLight() == true) and "goldPress" or "amber"
-	if on and not c.vig then
-		local chip = T.Badge(c, W.L["VIG"], chipTok)
-		overCard(chip, c)
-		T.Tip(chip, W.L["VIG"], W.L["Very Important Geezer"])
-		c.vig = { chip = chip, chipTok = chipTok }
-	elseif on and c.vig and c.vig.chipTok ~= chipTok then
-		c.vig.chip:SetBadge(W.L["VIG"], chipTok)
-		c.vig.chipTok = chipTok
-	end
-	if c.vig then flip(c.vig.chip, on) end
+-- the suggestions follow what the player is heading for (a waypoint, a quest): asked once, when they are first shown
+local headingHooked = false
+local function refreshIfHome(force)
+	if ui.win and ui.win:IsShown() and ui.screen == "home" then UI.Refresh(force) end
 end
 
--- (2.4 / 2.9.2) the driver's verified summon rank chip: plain grey T.Badge for rungs 1..8, gold chip + gold name for top ranks (rung >= 9, 5,000+)
-local function rankLook(c, rank)
-	local n = N(rank)
-	n = (n and n >= 1) and math.floor(n) or nil
-	local title
-	local rung
-	if n and type(W.RankOf) == "function" then
-		local r, t = W.RankOf(n)
-		rung, title = r, t
-	end
-	local topRank = rung ~= nil and rung >= (W.TOP_RANK_RUNG or 9)
-	local titleTone = topRank and "gold" or "white"
-	if c.title and c.titleTone ~= titleTone then
-		c.titleTone = titleTone
-		c.title:SetTextColor(T.RGB(titleTone))
-	end
-	if not (n and title) then
-		if c.rankChip and c.rankUp ~= false then c.rankUp = false c.rankChip:Hide() end
-		c.rankTitle, c.rankTipBody, c.rankRung = nil, nil, nil
-		return
-	end
-	c.rankRung = rung
-	-- (the rank title is an English id from W.RANKS: translated only where drawn)
-	title = W.L[title]
-	local text = title .. " · " .. n
-	local tone = topRank and "gold" or "muted"
-	if not c.rankChip then
-		local chip = T.Badge(c, text, tone)
-		overCard(chip, c)
-		T.Tip(chip, function() return c.rankTitle end, function() return c.rankTipBody end)
-		c.rankChip = chip
-	elseif c.rankText ~= text or c.rankTone ~= tone then
-		c.rankChip:SetBadge(text, tone)
-	end
-	c.rankText = text
-	c.rankTone = tone
-	c.rankTitle = title
-	c.rankTipBody = W.Plural(n, "%d verified summon. A summon is verified when a rider who asked through Wuber arrives by it.", "%d verified summons. A summon is verified when a rider who asked through Wuber arrives by it.")
-	if c.rankUp ~= true then c.rankUp = true c.rankChip:Show() end -- (2.8.2) cardMarks reads c.rankUp, not IsShown
-end
-
--- (2.6.0 look) the driver's title medal (FX.TitleEmblem, the title art of the Driver rank card) right after the name,
--- before the Founder and rank badges: only while the driver has a verified rank (rankLook's rung); a founder gets the
--- founder's crest. Made on first use per row (c.medal); it takes no mouse, so the row still takes the click.
-local function medalLook(c, d)
-	local FXm = W.FX
-	local id = nil
-	if c.rankRung and type(FXm) == "table" and type(FXm.TitleForRung) == "function" then
-		id = FXm.TitleForRung(c.rankRung, d.creator and true or false)
-	end
-	if id and not c.medal and type(FXm.TitleEmblem) == "function" then
-		c.medal = FXm.TitleEmblem(c, ROWK.medal, ROWK.medal)
-	end
-	if c.medal then
-		-- (2.8.2) the same medal (title and gold) is not set again; c.medalUp is what the medal says after the last set
-		if id then
-			local gold = d.vig and not d.creator and true or false
-			if c.medalId ~= id or c.medalGold ~= gold then
-				c.medalId, c.medalGold = id, gold
-				c.medal:SetTitle(id, gold)
-				c.medalUp = c.medal:IsShown() and true or false
-			end
-		elseif c.medalUp ~= false then
-			c.medalId, c.medalGold, c.medalUp = nil, nil, false
-			c.medal:Hide()
-		end
+local function ensureHeadingWatch()
+	if headingHooked then return end
+	if W.db and (W.db.suggestions == false or W.db.nextStop == false) then return end
+	if not (ui.win and ui.win:IsShown()) then return end
+	if type(W.Heading) == "table" and type(W.Heading.OnChange) == "function" then
+		headingHooked = true
+		W.Heading.OnChange(function() refreshIfHome(false) end)
 	end
 end
-
--- (2.9.0) GLOW UP: the driver's tier badge (c.glow, 18 px, UI.GlowBadgeFrame) right after the name's medal; one tooltip
--- line, no word on the row. Made on first use per row; overCard: hover shows its tip, a click is the row's. Absent for an
--- older driver, a driver who switched it off, a hidden one or a row not heard first-hand. The list's order, "For You"
--- and every sort never read it.
-local function glowLook(c, d)
-	local tier = type(UI.GlowBadgeTier) == "function" and UI.GlowBadgeTier(d.key) or nil
-	if tier and not c.glow and type(UI.GlowBadgeFrame) == "function" then
-		c.glow = UI.GlowBadgeFrame(c, ROWK.medal)
-		overCard(c.glow, c)
-		-- (overCard's hover runs the row's own, which shows the row's tooltip: the badge's one line shows again after it)
-		pcall(c.glow.HookScript, c.glow, "OnEnter", function(self)
-			self.wuberTipShown = true
-			T.RefreshTip(self)
-		end)
-	end
-	if c.glow then c.glow:SetTier(tier) end
-end
-
--- A driver in the list (design 2, item 10): one ROW of the drivers' card. parent: the T.RowGroup the row joins
--- (Home's s.rows); a plain frame gets a one-row card of its own at its top left.
-local function buildCard(parent)
-	local group = parent
-	if type(parent) ~= "table" or type(parent.Row) ~= "function" then
-		group = T.FlatCard(T.RowGroup(parent, INNER)) -- (2.6.0 look) flat on the sheet, a 1 px line edge
-		group:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
-		group:SetFrameLevel(parent:GetFrameLevel() + 3)
-	end
-	local av = CreateFrame("Frame", nil, group)
-	av:SetSize(T.ROW.disc, T.ROW.disc)
-	av.disc = T.Circle(av, T.ROW.disc, { T.C.accent[1], T.C.accent[2], T.C.accent[3], 0.18 }, "ARTWORK")
-	av.disc:SetPoint("CENTER", av, "CENTER")
-	av.initial = T.Text(av, ROWK.initial, "accent", "CENTER", "bold")
-	av.initial:SetPoint("CENTER", av, "CENTER", 0, 0)
-	-- (2.9.1 RC) a living skin's accent on its own 18% disc stays under 4.5:1 (and the row's Glass shows the sheet's
-	-- drifting layers through it): there the letter takes the words' own colour; the other looks keep the accent letter
-	local function initialColour()
-		if av.initial.wuberVigOrigColor ~= nil then return end
-		local tok = initialToken()
-		av.initial.wuberColor = tok
-		av.initial:SetTextColor(T.RGB(tok))
-	end
-	initialColour()
-	if type(T.OnTheme) == "function" then T.OnTheme(av.initial, initialColour) end
-	local c = group:Row({ avatar = av, right = "price", value = "", onClick = function() end, tip = false })
-	-- the right end: [shield] price, heart, chevron (the row's own holder, widened by fillCard)
-	local holder = c.rightFrame
-	c.price = c.value
-	if c.valueRaw then c.price.SetText = c.valueRaw end -- (cardMarks owns rightW/rightFrame; T.RefreshOne must not clobber them via Row:SetValue)
-	c.chevron = T.Icon(holder, "chevron", ROWK.chev, "offText", "OVERLAY")
-	c.chevron:SetPoint("RIGHT", holder, "RIGHT", 0, 0)
-	c.heart = heartButton(holder, 13)
-	c.heart:SetPoint("RIGHT", holder, "RIGHT", -(ROWK.chev + ROWK.gap), 0)
-	c.price:ClearAllPoints()
-	c.price:SetPoint("RIGHT", c.heart, "LEFT", -ROWK.price, 0)
-	c.bg = c.fill
-	c:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-	safeScript(c, "OnClick", function(self, button)
-		if not self.key then return end
-		if button == "RightButton" then
-			if W.Advanced() then showCardMenu(self) end
-			return
-		end
-		if self.disabled then
-			UI.Toast(W.Lf("%s has paused for now", self.short or W.L["This driver"]), "info")
-			return
-		end
-		UI.Show("confirm", self.key)
-	end)
-	T.Tip(c, function(self)
-		local d = self.view
-		if not d then return nil end
-		return d.service
-	end, function(self)
-		local d = self.view
-		if not d then return nil end
-		local lines = W.Lf("%s summons you to %s for %s.", d.who or d.name, W.PlaceLabel(d.dest), money(d.price))
-		if d.summoner then lines = W.Lf("%s runs it; %s (a Warlock) summons you to %s for %s. You pay %s.", d.who or d.name, d.summoner, W.PlaceLabel(d.dest), money(d.price), d.summoner) end
-		-- (design 2) the crown after the name is gone: its words are here
-		if d.creator then lines = lines .. W.L[" A Wuber founder. Wuber was made by this driver's team."] end
-		local look = T.PioneerLook(d.key) -- the shipped list only; a founder: none
-		if look then lines = lines .. " " .. (T.PioneerTip(d.key, look) or T.PIONEER[look].tip) .. "." end
-		if d.vig then lines = lines .. " " .. W.L["Very Important Geezer"] .. "." end
-		local LB = W.Mod("UI.Rider.ListBar")
-		local noteOf = LB and LB.NoteOf
-		local note = noteOf and noteOf(d)
-		if note then lines = lines .. W.Lf(" Note: %s", note) end
-		if self.updated then lines = lines .. " " .. self.updated .. "." end
-		if self.disabled then return lines .. W.L[" Paused for now."] end
-		return lines .. (W.Advanced() and W.L[" Click to book. Right-click to favourite or hide."] or W.L[" Click to book."])
-	end)
-	return c
-end
-
--- the first letter of a name (whole, also when it is more than one byte), in capitals when plain
-local function initialOf(name)
-	local ch = tostring(name or ""):match("^[%z\1-\127\194-\244][\128-\191]*") or ""
-	if ch == "" then return "?" end
-	return #ch == 1 and ch:upper() or ch
-end
-
--- (design 2) The driver's picture and the Founder badge. The picture is the driver's own badge when they have one
--- (W.BADGES id, the still icon, made once per row and id), else their initial on the violet-soft disc. No crown and
--- no Pioneer emblem after the name any more (the row's tooltip says both). The title medal (medalLook), then the
--- Founder badge and the rank chip sit after the name when they fit on the name's line, else under the words (the row
--- grows; nothing is cut).
-local function cardMarks(c, d)
-	local av = c.avatar
-	local id = d.badge
-	local gold = d.vig and not d.creator
-	local mkey = id and (id .. (gold and "_gold" or "")) or nil
-	if mkey and mkey ~= c.badgeId then
-		if c.mark then c.mark:Hide() end
-		c.markAt = nil
-		c.marks = c.marks or {}
-		c.mark = c.marks[mkey] or T.DriverBadge(av, id, T.ROW.disc, true, gold)
-		c.marks[mkey] = c.mark
-		c.badgeId = mkey
-	elseif not mkey and c.mark then
-		c.mark:Hide()
-		c.markAt = nil
-		c.badgeId = nil
-	end
-	-- (r54 B) a founder with no badge picked: the crown stands in the picture, not the initial
-	local crown = d.creator and id == nil
-	if crown and not c.crownMark then
-		c.crownMark = T.Icon(av, "crown", T.ROW.disc - 8, "gold", "OVERLAY")
-		c.crownMark:SetPoint("CENTER", av, "CENTER")
-	end
-	if c.crownMark then flip(c.crownMark, crown) end
-	-- a VIG (not founder) with no badge picked: the gold crown's rest frame stands in the disc
-	local vigCrown = gold and id == nil
-	if vigCrown and not c.vigCrownMark then
-		local t = av:CreateTexture(nil, "OVERLAY")
-		t:SetSize(T.ROW.disc - 4, T.ROW.disc - 4)
-		t:SetPoint("CENTER", av, "CENTER")
-		t:SetTexture(T.MEDIA .. "fx\\crown_gold")
-		t:SetTexCoord(2 / 512, 62 / 512, 2 / 256, 62 / 256)
-		c.vigCrownMark = t
-	end
-	if c.vigCrownMark then flip(c.vigCrownMark, vigCrown) end
-	local has = id ~= nil and c.mark ~= nil
-	if has and c.markAt ~= c.mark then -- placed and shown once per badge: the picture's centre never moves
-		c.mark:ClearAllPoints()
-		c.mark:SetPoint("CENTER", av, "CENTER")
-		c.mark:Show()
-		c.markAt = c.mark
-	end
-	flip(av.disc, not has)
-	flip(av.initial, not has and not crown and not vigCrown)
-	local initial = initialOf((S(d.name) and W.ShowName(S(d.name), "driver", "as")) or (S(d.service) and W.ShowService(S(d.service), S(d.name))) or d.who)
-	if av.initialShown ~= initial then
-		av.initialShown = initial
-		av.initial:SetText(initial)
-	end
-	if c.crown then c.crown:Hide() end
-	if c.pioneer then c.pioneer:Hide() end
-	-- The right end. The price and the heart sit on the name's line when the name (and the Founder badge) leave them
-	-- room there: the second line then runs under them, up to the chevron. A name too long for that keeps its own
-	-- column: the price, the heart and the chevron stand together at the row's middle, as wide as they are.
-	local chip = (d.creator and c.royal and c.royal.chip) or nil
-	local vchip = (d.vig and c.vig and c.vig.chip) or nil
-	local rchip = (c.rankChip and c.rankUp == true) and c.rankChip or nil
-	-- (2.9.1) WUBER HOUR badge on Rider list rows
-	local whchip
-	if d.wuberHour == true then
-		local whText = W.L["WUBER HOUR"]
-		local vigGold = d.vig == true and not d.creator
-		local whTok = (vigGold and type(T.IsLight) == "function" and T.IsLight() == true) and "goldPress" or "gold"
-		if not c.whChip then
-			c.whChip = T.Badge(c, whText, whTok)
-			c.whChipTok, c.whChipText = whTok, whText
-		elseif c.whChipTok ~= whTok or c.whChipText ~= whText then
-			c.whChip:SetBadge(whText, whTok)
-			c.whChipTok, c.whChipText = whTok, whText
-		end
-		flip(c.whChip, true)
-		whchip = c.whChip
-	elseif c.whChip then
-		flip(c.whChip, false)
-	end
-	local medal = (c.medal and c.medalUp == true) and c.medal or nil
-	local glow = (c.glow and c.glow:IsShown()) and c.glow or nil -- (2.9.0) the GLOW UP badge, after the medal
-	local mw = (medal and ROWK.medal + ROWK.gap or 0) + (glow and ROWK.medal + ROWK.gap or 0)
-	local block = c.blockW or 0 -- [shield] price, heart
-	-- (the game's own width of the name, in the client's font: Inter's table is too narrow for non-English and stretched widths)
-	local tw = math.ceil((N(T.MeasureText(c.titleText, T.ROW.title, "bold")) or 0) * 1.04)
-	local fitPx = c.title and c.title.wuberPx or T.ROW.title
-	if c.titleFitText ~= c.titleText or c.titleFitPx ~= fitPx or c.titleFitScale ~= T.SCALE or c.titleFitPoppins ~= T.poppins then
-		c.titleFitText, c.titleFitPx, c.titleFitScale, c.titleFitPoppins = c.titleText, fitPx, T.SCALE, T.poppins
-		-- (2.9.1) T.FitWidth already reflects the game's actual rendered width; only non-Inter fonts add an extra 4% pad
-		local fitScale = T.poppins == false and 1.04 or 1
-		c.titleFitW = math.ceil((N(T.FitWidth(c.title, c.titleText, T.ROW.title, "bold")) or 0) / T.FIT.margin * fitScale)
-	end
-	tw = math.max(tw, c.titleFitW or 0)
-	local cw = chip and (N(chip:GetWidth()) or 60) + ROWK.gap or 0
-	local vw = vchip and (N(vchip:GetWidth()) or 40) + ROWK.gap or 0
-	local rw = rchip and (N(rchip:GetWidth()) or 60) + ROWK.gap or 0
-	local whw = whchip and (N(whchip:GetWidth()) or 76) + ROWK.gap or 0
-	local free = c.group.width - c.textX - T.ROW.gap - T.ROW.pad
-	local function roomFor(rightW) return math.max(40, free - rightW) end
-	local roomA = roomFor(ROWK.chev)
-	local onLine = tw + mw + ROWK.lead + block <= roomA -- (the medal stays with the name)
-	-- (#236) the name's longest word is one piece (the row wraps at spaces only): when the price's column would leave it
-	-- less room than it needs, the price and the heart go under the words (the row grows) and the name gets the row
-	local colRoom = roomFor(block + ROWK.gap + ROWK.chev)
-	local longW = 0
-	for word in c.titleText:gmatch("%S+") do
-		local ww = N(T.MeasureText(word, T.ROW.title, "bold")) or 0
-		if T.poppins == false then ww = math.max(ww, (N(T.FitWidth(c.title, word, T.ROW.title, "bold")) or 0) / T.FIT.margin) end
-		longW = math.max(longW, ww)
-	end
-	if T.poppins == false and not onLine and c.subText and c.subText ~= "" then
-		for word in c.subText:gmatch("%S+") do
-			local ww = N(T.MeasureText(word, T.ROW.sub, "regular")) or 0
-			ww = math.max(ww, (N(T.FitWidth(c.sub, word, T.ROW.sub, "regular")) or 0) / T.FIT.margin)
-			longW = math.max(longW, ww)
-		end
-	end
-	local stack = not onLine and math.ceil(longW * 1.07) > colRoom
-	c.priceOnLine = onLine
-	c.priceStacked = stack
-	c.rightW = (onLine or stack) and ROWK.chev or (block + ROWK.gap + ROWK.chev)
-	if c.rightWSet ~= c.rightW then -- (2.8.2) the holder's width is written when it changes (Forms writes this same width)
-		c.rightWSet = c.rightW
-		c.rightFrame:SetWidth(c.rightW)
-	end
-	local pbox = nil
-	if stack then
-		pbox = c.priceBox
-		if not pbox then
-			pbox = CreateFrame("Frame", nil, c)
-			c.priceBox = pbox
-		end
-		if pbox.boxW ~= block then pbox.boxW = block pbox:SetSize(block, ROWK.heart) end
-		flip(pbox, true)
-		T.PlaceOnce(c.heart, "RIGHT", pbox, "RIGHT", 0, 0)
-	elseif onLine then
-		T.PlaceOnce(c.heart, "RIGHT", c.title, "LEFT", roomA, 0)
-	else
-		T.PlaceOnce(c.heart, "RIGHT", c.rightFrame, "RIGHT", -(ROWK.chev + ROWK.gap), 0)
-	end
-	if not stack and c.priceBox then flip(c.priceBox, false) end
-	local prevBelow = c.below
-	c.below = nil
-	local avail = roomFor(c.rightW) - (onLine and (ROWK.lead + block) or 0)
-	local used = tw
-	local chipBelow, vchipBelow, rchipBelow, whBelow, medalBelow = false, false, false, false, false
-	-- (2.8.2) a mark that stands on the name's line is anchored by put (written once); one that goes under the words is
-	-- anchored in the box below (put again) or, when it is alone down there, by the card's layout
-	-- (2.9.0) the medal and the GLOW UP badge go together: on the name's line, or both under the words
-	if medal or glow then
-		if used + mw <= avail then
-			if medal then
-				put(c, medal, "LEFT", c.title, "LEFT", used + ROWK.gap, 0)
-				used = used + ROWK.medal + ROWK.gap
-			end
-			if glow then
-				put(c, glow, "LEFT", c.title, "LEFT", used + ROWK.gap, 0)
-				used = used + ROWK.medal + ROWK.gap
-			end
-		else
-			medalBelow = true
-		end
-	end
-	if chip then
-		if not medalBelow and used + cw <= avail then
-			put(c, chip, "LEFT", c.title, "LEFT", used + ROWK.gap, 0)
-			used = used + cw
-		else
-			chipBelow = true
-		end
-	end
-	if vchip then
-		if not medalBelow and not chipBelow and used + vw <= avail then
-			if chip then
-				put(c, vchip, "LEFT", chip, "RIGHT", ROWK.gap, 0)
-			else
-				put(c, vchip, "LEFT", c.title, "LEFT", used + ROWK.gap, 0)
-			end
-			used = used + vw
-		else
-			vchipBelow = true
-		end
-	end
-	if rchip then
-		if not chipBelow and not vchipBelow and not medalBelow and used + rw <= avail then
-			if vchip then
-				put(c, rchip, "LEFT", vchip, "RIGHT", ROWK.gap, 0)
-			elseif chip then
-				put(c, rchip, "LEFT", chip, "RIGHT", ROWK.gap, 0)
-			else
-				put(c, rchip, "LEFT", c.title, "LEFT", used + ROWK.gap, 0)
-			end
-			used = used + rw
-		else
-			rchipBelow = true
-		end
-	end
-	if whchip then
-		if not chipBelow and not vchipBelow and not rchipBelow and not medalBelow and used + whw <= avail then
-			if rchip then
-				put(c, whchip, "LEFT", rchip, "RIGHT", ROWK.gap, 0)
-			elseif vchip then
-				put(c, whchip, "LEFT", vchip, "RIGHT", ROWK.gap, 0)
-			elseif chip then
-				put(c, whchip, "LEFT", chip, "RIGHT", ROWK.gap, 0)
-			else
-				put(c, whchip, "LEFT", c.title, "LEFT", used + ROWK.gap, 0)
-			end
-		else
-			whBelow = true
-		end
-	end
-	local items, boxOn = {}, false
-	if medalBelow and medal then items[#items + 1] = medal end
-	if medalBelow and glow then items[#items + 1] = glow end
-	if chipBelow then items[#items + 1] = chip end
-	if vchipBelow then items[#items + 1] = vchip end
-	if rchipBelow then items[#items + 1] = rchip end
-	if whBelow then items[#items + 1] = whchip end
-	if pbox then items[#items + 1] = pbox end
-	if #items >= 2 then
-		local box = c.belowBox
-		if not box then
-			box = CreateFrame("Frame", nil, c)
-			c.belowBox = box
-		end
-		local maxW = roomFor(c.rightW)
-		-- (2.8.2) each part's width is read once (it was read twice), its height once
-		local ws, total = {}, 0
-		for i, it in ipairs(items) do
-			ws[i] = N(it:GetWidth()) or 60
-			total = total + ws[i] + (i > 1 and ROWK.gap or 0)
-		end
-		local side = total <= maxW
-		local prev = items[1]
-		put(c, prev, "TOPLEFT", box, "TOPLEFT", 0, 0)
-		local bw, bh = ws[1], N(prev:GetHeight()) or 18
-		for i = 2, #items do
-			local it = items[i]
-			local ih = N(it:GetHeight()) or 18
-			if side then
-				put(c, it, "LEFT", prev, "RIGHT", ROWK.gap, 0)
-				bw, bh = bw + ROWK.gap + ws[i], math.max(bh, ih)
-			else
-				put(c, it, "TOPLEFT", prev, "BOTTOMLEFT", 0, -4)
-				bw, bh = math.max(bw, ws[i]), bh + 4 + ih
-			end
-			prev = it
-		end
-		if box.boxW ~= bw or box.boxH ~= bh then box.boxW, box.boxH = bw, bh box:SetSize(bw, bh) end
-		boxOn = true
-		c.below = box
-	elseif #items == 1 then
-		-- alone under the words: the card's layout anchors it, so what put wrote is forgotten (and cleared once)
-		local it = items[1]
-		if c.anch and c.anch[it] then
-			c.anch[it] = nil
-			it:ClearAllPoints()
-		elseif prevBelow ~= it then
-			it:ClearAllPoints()
-		end
-		c.below = it
-	end
-	-- (2.9.1) a recycled card switching c.below between two equal-height frames (e.g. rankChip -> belowBox)
-	-- must drop any stale anchor on the incoming frame so rowLayout always places it at the current row height
-	if boxOn and prevBelow ~= c.below then c.below:ClearAllPoints() end
-	if c.belowBox then flip(c.belowBox, boxOn) end
-end
-
 -- PvP near the summon spot: the driver's beacon (D field 18, kept by Net on the
 -- driver as danger = level 0..2 and dangerAt = GetTime() of the fight; also read: dangerSecs, or
 -- the raw "level:seconds") or, during a ride, the live tracker's G. Returns level (0 when unknown), seconds since (or nil).
@@ -940,43 +373,6 @@ function UI.DangerLine(level, secs, who)
 	return W.L["Danger at the landing spot"], W.L["Enemy players were seen near the summon spot."]
 end
 
--- the shield and the word "Danger" on a card whose summon spot is hot: amber for enemies seen, red for a fight
--- (made the first time it is needed)
-local function shieldChip(c, level)
-	local key = level < 1 and 0 or level
-	if c.shieldLevel == key and (key == 0 or c.shield) then return end -- same look as the last paint: leave it
-	c.shieldLevel = key
-	if level < 1 then
-		if c.shield then c.shield:Hide() end
-		return
-	end
-	if not c.shield then
-		local sh = CreateFrame("Frame", nil, c)
-		sh.icon = T.Icon(sh, "shield", 16, "red", "ARTWORK")
-		sh.icon:SetPoint("LEFT", sh, "LEFT", 1, 0)
-		sh.word = T.Text(sh, "sub", "red", "LEFT", "bold")
-		sh.word:SetPoint("LEFT", sh.icon, "RIGHT", 4, 0)
-		sh.word:SetText(W.L["Danger"])
-		-- the frame is as wide as the word in the client's own font
-		local ww = math.ceil(math.max(N(T.MeasureText(W.L["Danger"], "sub", "bold")) or 0, N(sh.word:GetStringWidth()) or 0) * 1.04) + 2
-		sh.word:SetWidth(ww)
-		sh:SetSize(21 + ww, 18)
-		c.shieldW = 21 + ww -- (2.8.2) the size never changes: fillCard reads this, not GetWidth
-		overCard(sh, c) -- takes the mouse for its tooltip, passes hover and clicks to the card
-		T.Tip(sh, W.L["Danger at the landing spot"], function()
-			local _, body = UI.DangerLine(c.dangerLevel, c.dangerSecs, c.short)
-			return body
-		end)
-		c.shield = sh
-	end
-	local tone = level >= 2 and "red" or "amber"
-	c.shield.icon:SetVertexColor(T.RGB(tone))
-	c.shield.word:SetTextColor(T.RGB(tone))
-	c.shield:ClearAllPoints()
-	c.shield:SetPoint("RIGHT", c.price, "LEFT", -6, 0)
-	c.shield:Show()
-end
-
 local function helpersText(d)
 	if not d.team then return nil end -- (crew unknown: say nothing)
 	if d.team >= 3 then return W.L["No helpers needed"] end
@@ -985,9 +381,14 @@ local function helpersText(d)
 	return W.Plural(n, "Bring %d helper", "Bring %d helpers")
 end
 
+-- riders ahead at an open driver, or nil (a screen's driver keeps the number in its .raw)
+local function aheadOf(d)
+	local n = N(d.ahead) or (type(d.raw) == "table" and N(d.raw.ahead)) or 0
+	return n >= 1 and n or nil
+end
 local function chipFor(d)
 	if d.state == "open" then
-		if d.ahead and d.ahead >= 1 then return W.Lf("%d ahead of you", d.ahead), "muted" end
+		if aheadOf(d) then return W.Lf("%d ahead of you", aheadOf(d)), "muted" end
 		return W.LC("driver state", "Open"), "glow"
 	end
 	if d.state == "busy" then
@@ -1004,7 +405,7 @@ end
 -- rounding: seconds under a minute, else UI.Duration), only for a driver who is open with nobody waiting (queue 0)
 -- whose advert carries their average (d.avgSummon, D field 21: 3+ counted rides). nil in every other case.
 local function usualSummon(d)
-	if type(d) ~= "table" or d.state ~= "open" or N(d.queue) ~= 0 or (N(d.ahead) or 0) > 0 then return nil end
+	if type(d) ~= "table" or d.state ~= "open" or N(d.queue) ~= 0 or aheadOf(d) then return nil end
 	local avg = N(d.avgSummon)
 	if not avg or avg < 10 or avg > 900 then return nil end
 	local wait = UI.SummonWait(d)
@@ -1026,83 +427,22 @@ local function heardText(d)
 	if age <= QUIET_AFTER then return nil end
 	return W.Lf("heard %s", W.Ago(age))
 end
+Mod.helpersText, Mod.chipFor, Mod.usualSummon = helpersText, chipFor, usualSummon
+Mod.updatedText, Mod.heardText = updatedText, heardText
 
--- (design 2) Fills a driver row. The state words that sat beside the heart ("Busy · 3 waiting", "Group full",
--- "Usually about 45 sec", "Paused") join the second line as plain words (c.stateText keeps them alone); the row
--- wraps and grows, nothing is cut or shrunk. hold: the caller lays the group out itself (Home: once for all rows).
-local function fillCard(c, d, glow, hold)
-	c.key, c.short = d.key, d.short
-	c.titleText = tostring(d.service or "")
-	local state = nil
-	if d.state ~= "open" or (d.ahead and d.ahead >= 1) then state = (chipFor(d)) end
-	if d.seats == 0 then state = (state and (state .. " · ") or "") .. W.L["Group full"] end
-	-- (FEAT-01 b) an open driver with nobody waiting who sends their average: "Usually about 45 sec"
-	local usual = not state and usualSummon(d)
-	if usual then state = W.Lf("Usually %s", usual) end
-	c.stateText = state
-	-- "To Undercity · No helpers"; who casts, when it isn't the driver
-	-- (driver list) the driver's note follows the place (the row wraps and grows, nothing is cut); a driver not heard for
-	-- 130 s says so at the end
+-- "Pioneer: one of Wuber's first riders", or nil: from the shipped list only
+local function pioneerLine(key)
+	local look = T.PioneerLook(key)
+	return look and T.PioneerTip(key, look) or nil
+end
+-- the driver's note, as far as the rider may see it (UI.Rider.ListBar, loaded after this file)
+local function noteOf(d)
 	local LB = W.Mod("UI.Rider.ListBar")
-	local noteOf = LB and LB.NoteOf
-	local note = noteOf and noteOf(d)
-	local quiet = heardText(d)
-	c.quiet = quiet ~= nil
-	local h = d.summoner and W.Lf("Summoned by %s", d.summoner) or helpersText(d)
-	c.subText = W.Lf("To %s", W.PlaceLabel(d.dest)) .. (note and (" · " .. note) or "") .. (h and (" · " .. h) or "")
-		.. (state and (" · " .. state) or "") .. (quiet and (" · " .. quiet) or "")
-	-- (Group Finder) a driver the last search found listed there: the second line says where (it wraps, nothing is cut)
-	local GF = W.GroupFinder
-	local gz = GF and GF.ListedZone(d.key)
-	if gz then
-		c.subText = c.subText .. " · " .. string.format(GF.DRAFT_WORDS.card, gz)
-	end
-	-- (2.8.2) a driver whose guild rides are on the house, and we are in that guild: those words, never the gold
-	local p = (type(W.GuildRideWith) == "function" and W.GuildRideWith(d)) and W.L["On the house (guild)"] or money(d.price)
-	-- the row's own SetValue would stop at once (valueText already says p) and leave the price blank: write the words raw
-	c.valueText = p
-	local pw = math.ceil(N(T.MeasureText(p, T.ROW.title, "bold")) or 40) + 2
-	if T.poppins == false then pw = math.max(pw, math.ceil((N(T.FitWidth(c.price, p, T.ROW.title, "bold")) or 0) / T.FIT.margin) + 2) end
-	if c.priceShown ~= p or c.priceW ~= pw then -- the same price is not written again
-		c.priceShown, c.priceW = p, pw
-		c.valueRaw(c.price, p)
-		c.price:SetWidth(pw)
-	end
-	c.disabled = d.state == "paused"
-	c.heard = d.heard
-	c.updated = d.heard and updatedText(d) or nil
-	c.heart.key, c.heart.name = d.key, d.name
-	c.heart:SetFav(isFav(d.key))
-	c.glowLevel = glow or 0 -- (kept for callers: nothing glows)
-	c.dangerLevel, c.dangerSecs = UI.DangerOf(d)
-	shieldChip(c, c.dangerLevel)
-	c.blockW = pw + ROWK.price + ROWK.heart + (c.dangerLevel >= 1 and c.shieldW + ROWK.shield or 0)
-	local vigGold = d.vig == true and not d.creator
-	creatorLook(c, d.creator)
-	vigLook(c, d.vig, vigGold)
-	rankLook(c, d.rank)
-	medalLook(c, d)
-	glowLook(c, d)
-	cardMarks(c, d)
-	if not c.vigOpts then
-		c.vigOpts = {
-			base = "panel", fillSub = 0,
-			title = c.title, subs = { c.sub }, price = c.price,
-			disc = c.avatar and c.avatar.disc,
-			avatarInitial = c.avatar and c.avatar.initial,
-		}
-	end
-	applyVigSurface(c, vigGold, c.vigOpts)
-	local alpha = c.disabled and ROWK.paused or 1
-	if c.alphaSet ~= alpha then -- (2.8.2) written when it changes; Home's fade-ins say so when they move it (c.alphaSet)
-		c.alphaSet = alpha
-		c:SetAlpha(alpha)
-	end
-	c.view = d
-	if not hold then c.group:Layout() end
+	return LB and LB.NoteOf and LB.NoteOf(d) or nil
 end
 
-local function matches(d, filter)
+-- [data]
+function Mod.matches(d, filter)
 	if not filter then return true end
 	if filter.place then
 		if W.SamePlace then
@@ -1123,109 +463,134 @@ local function matches(d, filter)
 		or d.name:lower():find(t, 1, true) ~= nil
 end
 
--- The place typed into the box, on this character's side: what W.PlaceFromWords makes of the whole text (a typo too),
--- else the first of the places it could be.
-local function typedPlace(text)
-	if #text < 2 then return nil end
-	if type(W.PlaceFromWords) ~= "function" then return call(W.FindPlace, text) end
-	local place, choices = W.PlaceFromWords(text, true)
-	return place or choices[1]
+-- The special rows: kind (the look's card under the row), tag (the word after the name) and its colour, what the tooltip adds, and the
+-- picture of a driver who has not picked one. A driver's own style is d.mark (its name here); another one is another line, no more.
+local function founder(kind)
+	return { kind = kind, tag = W.L["Founder"], tone = "gold", tip = W.L[" A Wuber founder. Wuber was made by this driver's team."], picture = "crown" }
+end
+local STYLES = W.LWords(function() return {
+	vig = { kind = "vig", tag = W.L["VIG"], tone = "gold", tip = W.L["Very Important Geezer"], picture = "gold" },
+	founder = founder(nil),
+	founderHour = founder("gold"),
+	hour = { kind = "gold" },
+} end)
+local function styleOf(d, low)
+	if low then return nil end -- (a very cheap driver has a plain row: no card and no word)
+	if d.creator then return d.wuberHour == true and STYLES.founderHour or STYLES.founder end
+	local mark = S(d.mark) or (d.vig and "vig") or nil
+	if mark then return STYLES[mark] or STYLES.vig end
+	return d.wuberHour == true and STYLES.hour or nil
 end
 
--- plain: text "/wuber <words>" could not tell a place from, searched as written until the player changes it.
-local function applySearch(text, final, plain)
-	text = S(text)
-	if text then text = text:gsub("^%s+", ""):gsub("%s+$", "") end
-	if plain then ui.searchPlain = text elseif text ~= ui.searchPlain then ui.searchPlain = nil end
-	if not text or text == "" then
-		ui.filter = nil
-	else
-		local place = ui.searchPlain == nil and typedPlace(text) or nil
-		local name = type(place) == "table" and S(place.name) or nil
-		ui.filter = name and { place = name, text = text } or { text = text }
-		if final and name and W.db then W.db.lastDest = name end
+-- the first letter of a name (whole, also when it is more than one byte), in capitals when plain
+local function initialOf(name)
+	local one = tostring(name or ""):match("^[%z\1-\127\194-\244][\128-\191]*") or ""
+	if one == "" then return "?" end
+	return #one == 1 and one:upper() or one
+end
+
+-- What stands under the name, the most important first. tones: each one's colour. Up to it.must every one is said, on another line when
+-- there is no room beside the others; of those after it the row takes what fits whole, the tooltip has them all. it.brief: a shorter
+-- way to say number it.briefAt, for a row that would need another line for it.
+local function saysInto(it, d, place)
+	local says, tones, n = it.says or {}, it.tones or {}, 0
+	it.must, it.brief, it.briefAt, it.noteAt = 0, nil, nil, nil
+	local function say(words, tone, must)
+		if not words or words == "" then return end
+		n = n + 1
+		says[n], tones[n] = words, tone or "quiet"
+		if must then it.must = n end
 	end
-	ui.scrollTarget = 0
-	UI.Refresh(true)
-end
-
-local function buildSearch(sheet)
-	local box = CreateFrame("Frame", nil, sheet)
-	local SEARCH_H = KitMod.SEARCH_H or 46 -- (2.8.1) 38: a bit less tall, the words and the clear button still fit
-	box:SetSize(INNER, SEARCH_H)
-	box:SetPoint("TOPLEFT", sheet, "TOPLEFT", PAD, -20)
-	box.fill = T.PillFill(box, "card", SEARCH_H, "BACKGROUND", 1)
-	if type(T.Glass) == "function" then T.Glass(box.fill) end
-	box.icon = T.Icon(box, "search", 18, "white", "ARTWORK")
-	box.icon:SetPoint("LEFT", box, "LEFT", 18, 0)
-	local e = CreateFrame("EditBox", nil, box)
-	e:SetPoint("TOPLEFT", box, "TOPLEFT", 46, 0)
-	e:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -40, 0)
-	e:SetAutoFocus(false)
-	Try(e, "SetMaxLetters", 40)
-	T.OwnFont(e)
-	T.SetFont(e, "heading", "bold")
-	Try(e, "SetTextColor", 1, 1, 1, 1)
-	Try(e, "SetTextInsets", 0, 0, 0, 0)
-	box.edit = e
-	box.hint = T.Text(box, "heading", "white", "LEFT", "bold")
-	box.hint:SetPoint("LEFT", box, "LEFT", 46, 0)
-	box.hint:SetText(W.L["Where to?"])
-	box.clear = T.RoundButton(box, "close", 26, "line")
-	box.clear:SetPoint("RIGHT", box, "RIGHT", -10, 0)
-	box.clear:Hide()
-	local function hint()
-		local t = S(e:GetText()) or ""
-		setShown(box.hint, t == "" and not ui.searchFocus)
-		setShown(box.clear, t ~= "")
+	local dest = W.PlaceLabel(d.dest)
+	it.place, it.dest = dest, d.dest
+	if not (place and (d.dest == place or call(W.SamePlace, d.dest, place) == true)) then say(dest, nil, true) end -- (everybody in the list goes there)
+	if it.level >= 1 then say(W.L["Danger"], it.level >= 2 and "danger2" or "danger1", true) end
+	local ahead = aheadOf(d)
+	if d.state ~= "open" or ahead then
+		say((Mod.chipFor(d)), "waiting", true)
+		if d.state == "busy" and says[n] ~= W.L["Busy"] then it.brief, it.briefAt = W.L["Busy"], n end
 	end
-	box.Hint = hint
-	safeScript(e, "OnEditFocusGained", function()
-		ui.searchFocus = true
-		box.fill:SetColor("hover")
-		hint()
-	end)
-	safeScript(e, "OnEditFocusLost", function()
-		ui.searchFocus = false
-		box.fill:SetColor("card")
-		hint()
-	end)
-	safeScript(e, "OnTextChanged", function(self)
-		hint()
-		applySearch(self:GetText(), false)
-	end)
-	safeScript(e, "OnEnterPressed", function(self)
-		self:ClearFocus()
-		ui.searchPlain = nil -- the player's own Enter: read it as a place again
-		applySearch(self:GetText(), true)
-		local f = ui.filter
-		if f and f.place then
-			local any = false
-			for _, d in ipairs(UI.Drivers()) do
-				if matches(d, f) then any = true break end
-			end
-			if not any then UI.Toast(W.Lf("No drivers to %s right now", W.PlaceLabel(f.place)), "info") end
-		elseif f then
-			local any = false
-			for _, d in ipairs(UI.Drivers()) do
-				if matches(d, f) then any = true break end
-			end
-			if not any then UI.Toast(W.Lf("No place called %s", f.text), "warn") end
-		end
-	end)
-	safeScript(e, "OnEscapePressed", function(self) self:ClearFocus() end)
-	safeScript(box.clear, "OnClick", function()
-		e:SetText("")
-		e:ClearFocus()
-		applySearch("", false)
-	end)
-	T.Tip(e, W.L["Where to?"], W.L["Type a place, like Undercity or Booty Bay. Only drivers who match are listed."])
-	T.Tip(box.clear, W.L["Clear"], W.L["Clear the search and show every driver."])
-	return box
+	if d.seats == 0 then say(W.L["Group full"], "waiting", true) end
+	local heard = Mod.heardText(d)
+	it.stale = heard ~= nil
+	say(heard, "off", true)
+	local GF = W.GroupFinder
+	local zone = type(GF) == "table" and call(GF.ListedZone, d.key) or nil
+	if zone then say(string.format(GF.DRAFT_WORDS.card, zone), nil, true) end -- (the answer to the rider's own search there)
+	if d.wuberHour == true then say(W.L["WUBER HOUR"], "gold", not it.quiet) end
+	if d.summoner then say(W.Lf("Summoned by %s", d.summoner), nil, not it.quiet) end
+	local bring = not d.summoner and Mod.helpersText(d) or nil
+	local alone = d.team and d.team >= 3
+	if not alone then say(bring, nil, true) end -- (the rider has something to do)
+	if it.note then
+		say(it.note) -- (only where it costs no line: else in the tooltip and on the driver's page, so that as many drivers as possible are in view)
+		it.noteAt = n
+	end
+	local usual = d.state == "open" and not ahead and d.seats ~= 0 and Mod.usualSummon(d)
+	if usual then say(W.Lf("Usually %s", usual)) end
+	if alone then say(bring) end
+	for i = #says, n + 1, -1 do says[i], tones[i] = nil, nil end
+	it.says, it.tones = says, tones
+	it.saysKey = table.concat(says, "\n") .. "\n" .. table.concat(tones, " ") .. it.must
 end
 
--- (2.6.3 05a) "For you" suggestions on Ride home: server-day per-character dismissal (263-D10),
--- chip text formatting, Simple tile labels (263-D21), and the full-list/Advanced chip card.
+-- the tooltip, asked when it opens
+local function tipOf(it)
+	local d = it.view
+	local lines = W.Lf("%s summons you to %s for %s.", d.who or d.name, it.place, W.Money(d.price))
+	if d.summoner then lines = W.Lf("%s runs it; %s (a Warlock) summons you to %s for %s. You pay %s.", d.who or d.name, d.summoner, it.place, W.Money(d.price), d.summoner) end
+	if it.house then lines = lines .. " " .. W.L["On the house (guild)"] .. "." end
+	-- (what found no room on the row is here; the note has its own words below)
+	local more
+	for i, words in ipairs(it.says) do
+		if i ~= it.noteAt and words ~= it.place then more = more and more .. " \194\183 " .. words or words end
+	end
+	if more then lines = lines .. " " .. more .. "." end
+	if it.styleTip then lines = lines .. " " .. it.styleTip:gsub("^%s+", ""):gsub("%.$", "") .. "." end
+	local pioneer = pioneerLine(d.key)
+	if pioneer then lines = lines .. " " .. pioneer .. "." end
+	if it.rankName then
+		lines = lines .. " " .. it.rankName .. ": " .. W.Plural(math.floor(d.rank), "%d verified summon. A summon is verified when a rider who asked through Wuber arrives by it.",
+			"%d verified summons. A summon is verified when a rider who asked through Wuber arrives by it.")
+	end
+	if it.note then lines = lines .. W.Lf(" Note: %s", it.note) end
+	if d.heard then lines = lines .. " " .. Mod.updatedText(d) .. "." end
+	if it.off then return lines .. W.L[" Paused for now."] end
+	return lines .. (W.Advanced() and W.L[" Click to book. Right-click to favourite or hide."] or W.L[" Click to book."])
+end
+
+-- Mod.RowInto(it, d, place): fills the item of a list (UI.ItemAt) with what the row of this driver (UI.Drivers) shows. place: the one
+-- searched for, which the rows then do not repeat.
+function Mod.RowInto(it, d, place)
+	local DL = W.DriverList
+	it.view, it.key, it.name, it.short = d, d.key, tostring(d.service or ""), d.short
+	it.letter = initialOf(d.who or d.name)
+	it.quiet = type(DL) == "table" and type(DL.Quiet) == "function" and call(DL.Quiet, d) == true or false
+	it.off, it.menu = d.state == "paused", W.Advanced() and true or false
+	it.dot = it.off and "muted" or (d.state == "open" and not aheadOf(d) and d.seats ~= 0) and "glow" or "amber" -- (filled: the older names)
+	local style = styleOf(d, it.quiet)
+	it.kind = style and style.kind or nil
+	it.tag, it.tagTone, it.styleTip = style and style.tag or nil, style and style.tone or nil, style and style.tip or nil
+	it.badge, it.goldBadge = d.badge, style ~= nil and style.kind ~= nil and style.tag ~= nil and not d.creator
+	it.picture = not d.badge and style and style.picture or nil
+	it.founder, it.fav = d.creator and true or false, Mod.isFav(d.key)
+	local rank = N(d.rank)
+	rank = rank and rank >= 1 and math.floor(rank) or nil
+	local rung, title
+	if rank then rung, title = call(W.RankOf, rank) end
+	it.rung, it.rankName = rung, title and W.L[title] or nil
+	it.top = rung ~= nil and rung >= (W.TOP_RANK_RUNG or 9)
+	it.glow = type(UI.GlowBadgeTier) == "function" and UI.GlowBadgeTier(d.key) or nil
+	it.level, it.dangerSecs = UI.DangerOf(d)
+	it.note = noteOf(d)
+	-- (a driver whose guild rides are on the house, and we are in that guild: those words, never the gold)
+	it.house = call(W.GuildRideWith, d) == true
+	it.fare, it.price = d.price, it.house and W.L["On the house"] or W.Money(d.price)
+	saysInto(it, d, place)
+	it.tip = it.tip or function() return tipOf(it) end
+	return it
+end
+
 local function forYouServerDay()
 	local fn = rawget(_G, "GetServerTime")
 	local ok, t = false, nil
@@ -1243,34 +608,6 @@ local function isForYouDismissed(it, day)
 	local dis = type(c) == "table" and c.forYouDismissed or nil
 	if type(dis) ~= "table" then return false end
 	return dis[forYouKey(it)] == day
-end
-
-local function dismissForYou(it)
-	if type(it) ~= "table" then return end
-	local c = type(W.Char) == "function" and call(W.Char) or nil
-	if type(c) ~= "table" then return end
-	local day = forYouServerDay()
-	if type(c.forYouDismissed) ~= "table" then c.forYouDismissed = {} end
-	for k, v in pairs(c.forYouDismissed) do
-		if v ~= day then c.forYouDismissed[k] = nil end
-	end
-	c.forYouDismissed[forYouKey(it)] = day
-	UI.Refresh(true)
-end
-
-local headingHooked = false
-local function refreshIfHome(force)
-	if ui.win and ui.win:IsShown() and ui.screen == "home" then UI.Refresh(force) end
-end
-
-local function ensureHeadingWatch()
-	if headingHooked then return end
-	if W.db and (W.db.suggestions == false or W.db.nextStop == false) then return end
-	if not (ui.win and ui.win:IsShown()) then return end
-	if type(W.Heading) == "table" and type(W.Heading.OnChange) == "function" then
-		headingHooked = true
-		W.Heading.OnChange(function() refreshIfHome(false) end)
-	end
 end
 
 local function forYouMaxCopper()
@@ -1317,7 +654,7 @@ local function forYouBlocked()
 	return false
 end
 
-local function forYouVisible()
+function Mod.forYouVisible()
 	if forYouBlocked() then return {} end
 	ensureHeadingWatch()
 	if type(W.ForYou) ~= "function" then return {} end
@@ -1339,106 +676,737 @@ local function forYouVisible()
 	end
 	return {}
 end
+function Mod.forYouTileTitle(it) return W.PlaceLabel(it.place) end
 
-local function forYouTileTitle(it)
-	return W.PlaceLabel(it.place)
+-- The one suggestion the rider sees, or nil: { label, place, tipTitle, tip, item }
+function Mod.ForYou(out)
+	local it = Mod.forYouVisible()[1]
+	if not it then return nil end
+	out = out or {}
+	out.item, out.place = it, it.place
+	out.label = W.Lf("Summon me to %s", W.PlaceLabel(it.place))
+	out.title, out.tip = W.PlaceLabel(it.place), W.L["Click to open this place and request a summon."]
+	return out
 end
 
-local function forYouChipText(it)
-	return W.Lf("Summon me to %s", W.PlaceLabel(it.place)) -- (wrapping Row)
+-- why the page has to be read before its button counts (Mod.ReadFirst)
+local WHY = W.LWords(function() return { price = W.L["Their price has just changed."], place = W.L["They have just moved to another place."],
+	moved = W.L["One moment - click again"] } end)
+
+-- [acts]
+-- The place typed into the box, on this character's side: what W.PlaceFromWords makes of the whole text (a typo too),
+-- else the first of the places it could be.
+local function typedPlace(text)
+	if #text < 2 then return nil end
+	if type(W.PlaceFromWords) ~= "function" then return call(W.FindPlace, text) end
+	local place, choices = W.PlaceFromWords(text, true)
+	return place or choices[1]
 end
 
-local FOR_YOU_HIDE_TIP = W.LWords(function() return {
-	title = W.L["Hide for today"], -- (Tip)
-	body = W.L["Hides this suggestion until tomorrow's server reset."], -- (Tip)
-} end)
+-- plain: text "/wuber <words>" could not tell a place from, searched as written until the player changes it.
+local function applySearch(text, final, plain)
+	text = S(text)
+	if text then text = text:gsub("^%s+", ""):gsub("%s+$", "") end
+	if plain then ui.searchPlain = text elseif text ~= ui.searchPlain then ui.searchPlain = nil end
+	if not text or text == "" then
+		ui.filter = nil
+	else
+		local place = ui.searchPlain == nil and typedPlace(text) or nil
+		local name = type(place) == "table" and S(place.name) or nil
+		ui.filter = name and { place = name, text = text } or { text = text }
+		if final and name and W.db then W.db.lastDest = name end
+	end
+	ui.scrollTarget = 0
+	UI.Refresh(true)
+end
+Mod.applySearch = applySearch
 
-local function buildForYou(content)
-	local fy = T.FlatCard(T.RowGroup(content, INNER))
-	fy:SetFrameLevel(content:GetFrameLevel() + 3)
-	fy.chips = {}
-	local r = fy:Row({
-		title = "",
-		onClick = function(self)
-			local it = self.item
-			if not it or not S(it.place) or type(it.driver) ~= "table" then return end
-			UI.Show("place", it.place)
-		end,
-		tip = false,
-	})
-	T.Tip(r, function(self)
-		local it = self.item
-		return it and W.PlaceLabel(it.place) or W.L["Suggestions"] -- (Tip)
-	end, function()
-		return W.L["Click to open this place and request a summon."] -- (Tip)
-	end)
-	local cl = CreateFrame("Button", nil, r)
-	cl:SetSize(22, 22)
-	cl:SetFrameLevel((N(r:GetFrameLevel()) or 0) + 2)
-	cl:RegisterForClicks("LeftButtonUp")
-	cl.x = T.Icon(cl, "close", 9, "muted", "ARTWORK")
-	cl.x:SetPoint("CENTER", cl, "CENTER")
-	r.close = cl
-	r.rightFrame, r.rightW = cl, 22
-	safeScript(cl, "OnClick", function()
-		if r.item then dismissForYou(r.item) end
-	end)
-	T.Press(cl)
-	T.Tip(cl, function() return FOR_YOU_HIDE_TIP.title end, function() return FOR_YOU_HIDE_TIP.body end)
-	r.off = true
-	r:Hide()
-	fy.chips[1] = r
-	fy:Hide()
-	return fy
+local function dismissForYou(it)
+	if type(it) ~= "table" then return end
+	local c = type(W.Char) == "function" and call(W.Char) or nil
+	if type(c) ~= "table" then return end
+	local day = forYouServerDay()
+	if type(c.forYouDismissed) ~= "table" then c.forYouDismissed = {} end
+	for k, v in pairs(c.forYouDismissed) do
+		if v ~= day then c.forYouDismissed[k] = nil end
+	end
+	c.forYouDismissed[forYouKey(it)] = day
+	UI.Refresh(true)
 end
 
-local function layoutForYou(s, top)
-	local fy = s.forYou
-	if not fy then return 0 end
-	local items = forYouVisible()
-	local r, it = fy.chips[1], items[1]
-	if not it then
-		if r then
-			r.item, r.off = nil, true
-			r:Hide()
+-- What the row said against what is true now: nil when it still holds, else why the player has to read the page first: "price", "place",
+-- or "moved" (the row had only just come there, or had only just said it)
+local function outdated(shown, d)
+	if not d then return nil end -- (gone: his page says so, and asks nobody)
+	if d.dest ~= shown.place and call(W.SamePlace, d.dest, shown.place) ~= true then return "place" end
+	local house = call(W.GuildRideWith, d) == true
+	if house ~= (shown.house == true) or not house and d.price ~= shown.price then return "price" end
+	return shown.fresh and "moved" or nil
+end
+
+Mod.Acts = {
+	-- a driver's row, or its Ride button: his page. shown: { key, price, place, house, fresh } as the row had them. The rider's own click,
+	-- so the button there counts from the first one, unless it now says something that he has not read.
+	open = function(shown)
+		local key = type(shown) == "table" and shown.key
+		if not key then return false, "gone" end
+		local d = UI.Driver(key)
+		if d and d.state == "paused" then
+			UI.Toast(W.Lf("%s has paused for now", d.short or W.L["This driver"]), "info")
+			return false, "paused"
 		end
-		fy:Hide()
+		local why = outdated(shown, d)
+		if not why then UI.Picked("request") end
+		UI.Show("confirm", key)
+		Mod.ReadFirst(why)
+		return true
+	end,
+	fav = function(d) return toggleFav(d.key, d.name) ~= nil end,
+	hide = function(d)
+		hideDriver(d.key, d.name)
+		return true
+	end,
+	-- the suggestion, and its cross
+	suggested = function(place)
+		if not S(place) then return false, "gone" end
+		UI.Picked("request")
+		UI.Show("place", place)
+		return true
+	end,
+	dismiss = function(item)
+		dismissForYou(item)
+		return true
+	end,
+	-- the search box: as it is typed, and with Enter
+	typed = function(text)
+		applySearch(text, false)
+		return true
+	end,
+	search = function(text)
+		ui.searchPlain = nil -- the player's own Enter: read it as a place again
+		applySearch(text, true)
+		local f = ui.filter
+		if not f then return true end
+		for _, d in ipairs(UI.Drivers()) do
+			if Mod.matches(d, f) then return true end
+		end
+		if f.place then
+			UI.Toast(W.Lf("No drivers to %s right now", W.PlaceLabel(f.place)), "info")
+		else
+			UI.Toast(W.Lf("No place called %s", f.text), "warn")
+		end
+		return false, "none"
+	end,
+	clear = function()
+		applySearch("", false)
+		return true
+	end,
+}
+
+-- [draw]
+-- disc: the picture; h, low: how tall a row is with two lines and a quiet one with one; sign: the pictures after the name; side: how
+-- far a special row's card and the light under the mouse reach past the words, so that every row's words stand in one line; air: over,
+-- between and under the lines, the same everywhere; rim: over and under the lines of a special row, whose card has an edge (38 high)
+local ROW = { disc = 28, lowDisc = 18, gap = 9, h = 34, low = 22, air = 3, rim = 5, sign = 15, between = 4, side = 8, right = 6, ride = 52, rideH = 22, heart = 13, dot = 8 }
+local SEP = " · "
+
+-- A click counts only for what the button stood for when the mouse went down on it: down for OnMouseDown, still for OnClick. what() says
+-- what it stands for now. (A click without a press, from a key, counts.)
+function Mod.PressOf(what)
+	local held, at = false, nil
+	return function() held, at = true, what() end, function()
+		local same = not held or at == what()
+		held, at = false, nil
+		return same
+	end
+end
+
+-- What the row says, or where it stands, is newer than anybody can have read: Mod.Watch(frame) notes when a frame was moved (the row's own,
+-- its list's), PaintRow when the words of its click changed.
+local UNREAD = 0.5
+function Mod.Watch(frame)
+	hooksecurefunc(frame, "SetPoint", function(self) self.newAt = now() end)
+end
+local function isFresh(row)
+	local at = row
+	for _ = 1, 4 do -- (the row, the list's inside, the list, what holds the list)
+		if not at then break end
+		if at.newAt and now() - at.newAt < UNREAD then return true end
+		at = at:GetParent()
+	end
+	return false
+end
+
+-- Request on the page that has just opened says something the row did not (why): for half a second nobody can have read it, so a pane lies
+-- over the button (UI.Cover: also over an invisible one stuck in a fight), takes the click and says so. why nil: no pane.
+local pane
+function Mod.ReadFirst(why)
+	if pane then pane:Hide() end
+	if not why then return end
+	UI.RefreshNow() -- (the page as it is now, so that its button is there)
+	local button = UI.SlotButtons().request
+	if not button then return end -- (it asks nobody)
+	if not pane then
+		pane = CreateFrame("Button", nil, button:GetParent())
+		pane:RegisterForClicks("AnyUp")
+		pane:SetScript("OnClick", function(self) UI.Toast(WHY[self.why], "info") end)
+		pane.leaving = true -- (UI.Secure: it goes by itself)
+	end
+	pane:SetParent(button:GetParent())
+	pane:SetFrameStrata(button:GetFrameStrata())
+	pane:SetFrameLevel(math.min(10000, button:GetFrameLevel() + 20))
+	pane:SetAllPoints(button)
+	pane.why = why
+	UI.Cover(pane, true)
+	pane:Show()
+	if why ~= "moved" then UI.Toast(WHY[why], "info") end
+	-- (from the first frame that shows the page, however long the game stood still)
+	local turn = {}
+	pane.turn = turn
+	W.After(0, function()
+		W.After(UNREAD, function() if pane.turn == turn then pane:Hide() end end)
+	end)
+end
+
+-- The right-click menu of a row (Advanced): Favourite, Hide this driver.
+local menu
+function Mod.Menu() return menu end -- (nil until the first right click)
+function Mod.closeMenu(ifOutside)
+	if menu and menu:IsShown() and not (ifOutside and menu:IsMouseOver()) then menu:Hide() end
+end
+local function buildMenu()
+	menu = CreateFrame("Frame", nil, UIParent)
+	menu:SetSize(190, 92)
+	menu:SetFrameStrata("FULLSCREEN_DIALOG")
+	menu:EnableMouse(true)
+	T.Surface(menu, "float")
+	menu.fav = T.Pill(menu, W.L["Favourite"], "ghost", 178, 38)
+	menu.fav:SetPoint("TOP", menu, "TOP", 0, -6)
+	menu.hide = T.Pill(menu, W.L["Hide this driver"], "danger", 178, 38)
+	menu.hide:SetPoint("TOP", menu.fav, "BOTTOM", 0, -4)
+	for _, one in ipairs({ { menu.fav, "fav" }, { menu.hide, "hide" } }) do
+		one[1]:SetScript("OnClick", function()
+			menu:Hide()
+			UI.Act(Mod, one[2], menu.driver)
+		end)
+	end
+	T.Tip(menu.fav, W.L["Favourite"], W.L["Favourites get a heart, and a note when they come online."])
+	T.Tip(menu.hide, W.L["Hide this driver"], W.L["You won't see this driver anywhere in Wuber. Settings can show them again."])
+	menu:Hide()
+	menu.hooked = {}
+end
+local function showMenu(row)
+	if not menu then buildMenu() end
+	-- whatever takes the row off the screen (Escape, another page, the driver goes) takes the menu with it
+	local at = row
+	while at and at ~= UIParent do
+		if not menu.hooked[at] then
+			menu.hooked[at] = true
+			at:HookScript("OnHide", function() menu:Hide() end)
+		end
+		at = at:GetParent()
+	end
+	menu.driver = row.view
+	menu.fav:SetLabel(row.heart.on and W.L["Remove favourite"] or W.L["Favourite"])
+	local scale = row:GetEffectiveScale() / UIParent:GetEffectiveScale()
+	if math.abs(menu:GetScale() - scale) > 0.0001 then
+		menu:SetScale(scale)
+		T.Resized(menu)
+	end
+	menu:ClearAllPoints()
+	menu:SetPoint("TOPRIGHT", row, "BOTTOMRIGHT", 0, -2)
+	A.Pop(menu, 0.2)
+end
+
+-- A sign on the row takes the mouse for its own tooltip; the row still shows it is under the mouse, and a click is the row's.
+local function overRow(f, row)
+	f:EnableMouse(true)
+	f:HookScript("OnEnter", function() row:Over(true) end)
+	f:HookScript("OnLeave", function()
+		row:Over(false)
+		T.PressUp(row)
+	end)
+	f:SetScript("OnMouseDown", function()
+		row.Down()
+		T.PressDown(row)
+	end)
+	f:SetScript("OnMouseUp", function(_, button)
+		T.PressUp(row)
+		if (button == "LeftButton" or button == "RightButton") and row:IsMouseOver() then row:Click(button) end
+	end)
+end
+
+-- the card under a row: a special row's own, else the light under the mouse. Made when it is first needed.
+local function paintCard(row)
+	local lit = (row.over or row.wuberPressed) and not row.off
+	local kind = row.kind or lit and (row.wuberPressed and "picked" or "plain") or nil
+	if not kind then
+		if row.card then row.card:Hide() end
+		return
+	end
+	if not row.card then
+		local card = CreateFrame("Frame", nil, row)
+		card:SetFrameLevel(row:GetFrameLevel() + 1)
+		card:SetPoint("TOPLEFT", row, "TOPLEFT", -ROW.side, 0)
+		card:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", ROW.side, 0)
+		row.card = card
+	end
+	if row.cardKind ~= kind then
+		row.cardKind = kind
+		T.Surface(row.card, kind)
+	end
+	row.card:Show()
+end
+
+local function width(fs, text) return text and text ~= "" and math.ceil(T.FitWidth(fs, text)) or 0 end
+-- words wrapped into this width -> how tall they are. One line is as tall as its letters: what a font adds over and under them (much, in
+-- some languages) would make those rows taller.
+local function tall(fs, wide)
+	local h = T.FitPart(fs, wide)
+	return (N(fs:GetNumLines()) or 1) <= 1 and T.TextHeight(fs, 1) or h
+end
+-- The words under the name. They end where the fare begins (room). What must be said and finds no place there goes on a line of its own
+-- under the fare, as wide as the row has room (whole). signs: the signs stand in the second line. -> the words of the two lines as drawn,
+-- and as plain text
+local function wordAt(row, i, brief) return brief and i == row.briefAt and row.brief or row.says[i] end
+-- all that must be said fits on one line of this width: whole, else with the short form -> fits, short
+local function onOne(row, room)
+	for try = 1, row.brief and 2 or 1 do
+		local plain = ""
+		for i = 1, row.must do plain = plain .. (i > 1 and SEP or "") .. wordAt(row, i, try == 2) end
+		if width(row.sub, plain) <= room then return true, try == 2 end
+	end
+	return false, false
+end
+local function wordsOf(row, room, whole, signs)
+	local one, brief = onOne(row, room)
+	local at, drawn, plain, sep = 1, { "", "" }, { "", "" }, T.Code("quiet") .. SEP .. "|r"
+	for i = 1, #row.says do
+		local words, must = wordAt(row, i, brief), i <= row.must
+		local try = plain[at] == "" and words or plain[at] .. SEP .. words
+		local fits = width(row.sub, try) <= (at == 1 and room or whole)
+		if must and not fits and not one and at == 1 and (plain[1] ~= "" or signs) then at, try, fits = 2, words, true end
+		if fits or must then
+			drawn[at] = drawn[at] .. (plain[at] == "" and "" or sep) .. T.Code(row.tones[i]) .. words .. "|r"
+			plain[at] = try
+		end
+	end
+	return drawn, plain
+end
+
+-- where everything on the row stands at this width -> how tall it is
+local function layRow(row, wide)
+	local low, air = row.low, ROW.air
+	local left = ROW.disc + ROW.gap -- (a quiet row's words stand under the others')
+	local ride = row.ride:IsShown() and math.max(ROW.ride, math.ceil(N(row.ride:GetWidth()) or 0)) + ROW.right or 0
+	-- the fare: a place of its own before Ride, where no words go. A very long one is one size smaller.
+	T.SetFont(row.price, (low or row.house) and "sub" or "body", low and "medium" or "bold")
+	local price = width(row.price, row.priceText)
+	if price > 72 then
+		T.SetFont(row.price, "sub", "bold")
+		price = width(row.price, row.priceText)
+	end
+	row.price:SetWidth(price)
+	local whole = math.max(80, wide - left - ride) -- what the words have, up to Ride
+	local room = math.max(40, whole - price - ROW.right)
+	-- the signs after the name, and the heart's room behind them
+	local signs = 0
+	for _, sign in ipairs(row.signs) do
+		if sign:IsShown() then signs = signs + ROW.between + sign.wide end
+	end
+	local after = signs + ROW.between + ROW.heart
+	T.SetFont(row.title, low and "sub" or "body", low and "medium" or "bold")
+	local name = width(row.title, row.titleText)
+	if name + after > room and not low then
+		T.SetFont(row.title, "sub", "bold")
+		name = width(row.title, row.titleText)
+	end
+	-- (a word too long to stand beside the signs: they go down to the second line, in front of its words; the fare goes there too when
+	-- the word needs its room as well)
+	local word = 0
+	if name + after > room then
+		for one in row.titleText:gmatch("%S+") do word = math.max(word, width(row.title, one)) end
+	end
+	local down, under = word + after > room, word > room
+	local nameRoom = under and whole or down and room or math.max(40, room - after)
+	local titleH = tall(row.title, math.min(nameRoom, name + 1))
+	-- (they also go down where the name then needs fewer lines: the row stays short)
+	if signs > 0 and not down and not low and name > nameRoom then
+		local shorter = tall(row.title, math.min(room, name + 1))
+		if shorter < titleH then
+			down, nameRoom, titleH = true, room, shorter
+		else
+			titleH = tall(row.title, math.min(nameRoom, name + 1))
+		end
+	end
+	name = math.min(name, nameRoom)
+	if titleH > T.TextHeight(row.title, 1) then name = math.min(name, math.ceil(N(row.title:GetStringWidth()) or name)) end -- (wrapped: the signs stand close to it)
+	-- the words under the name; a quiet row has them beside it while all that must be said fits there
+	local x = down and after + ROW.between or 0
+	local rest = room - name - after - ROW.gap
+	local beside = low and not down and titleH <= T.TextHeight(row.title, 1) and onOne(row, rest)
+	if beside then x = name + after + ROW.gap end
+	local drawn, plain = wordsOf(row, room - x, beside and room - x or whole, down)
+	if plain[2] ~= "" and not row.more then row.more = T.Text(row.face, "caption", "quiet", "LEFT", "regular") end
+	row.sub:SetText(drawn[1])
+	row.sub:SetShown(plain[1] ~= "")
+	if row.more then
+		row.more:SetText(drawn[2])
+		row.more:SetShown(plain[2] ~= "")
+	end
+	row.subText = plain[1] .. (plain[1] ~= "" and plain[2] ~= "" and SEP or "") .. plain[2]
+	local subH = plain[1] ~= "" and tall(row.sub, beside and width(row.sub, plain[1]) + 1 or room - x) or 0
+	local moreH = plain[2] ~= "" and tall(row.more, whole) or 0
+	-- (signs or a fare in the second line are taller than its words)
+	local secondH = beside and 0 or subH
+	if down then secondH = math.max(secondH, signs > 0 and ROW.sign or ROW.heart, under and T.TextHeight(row.price, 1) or 0) end
+	local block = titleH + (secondH > 0 and air + secondH or 0) -- the name and the words under it: the picture, the fare and Ride stand at their middle
+	local edge = row.kind and ROW.rim or air
+	local h = math.max(low and ROW.low or ROW.h + 2 * (edge - air), math.ceil(block) + 2 * edge)
+	local top = math.floor((h - block) / 2)
+	if moreH > 0 then h = math.ceil(top + block + air + moreH + edge) end
+	local mid = -(top + block / 2)
+	T.PlaceOnce(row.title, "LEFT", row.face, "TOPLEFT", left, -(top + titleH / 2))
+	local line1 = -(top + math.min(titleH, T.TextHeight(row.title, 1)) / 2) -- the middle of the name's first line, and of the second line
+	local line2 = -(top + titleH + air + secondH / 2)
+	local at, signsAt = left + (down and -ROW.between or name), down and line2 or line1
+	for _, sign in ipairs(row.signs) do
+		if sign:IsShown() then
+			T.PlaceOnce(sign, "LEFT", row.face, "TOPLEFT", at + ROW.between, signsAt)
+			at = at + ROW.between + sign.wide
+		end
+	end
+	-- (the heart's own button is larger than its picture, for the mouse)
+	T.PlaceOnce(row.heart, "CENTER", row.face, "TOPLEFT", at + ROW.between + ROW.heart / 2, signsAt)
+	T.PlaceOnce(row.sub, "LEFT", row.face, "TOPLEFT", left + x, beside and line1 or line2)
+	if moreH > 0 then T.PlaceOnce(row.more, "LEFT", row.face, "TOPLEFT", left, -(top + block + air + moreH / 2)) end
+	T.PlaceOnce(row.avatar, "CENTER", row.face, "TOPLEFT", ROW.disc / 2, mid)
+	T.PlaceOnce(row.ride, "RIGHT", row.face, "TOPRIGHT", 0, mid)
+	row.priceAt = under and line2 or mid
+	T.PlaceOnce(row.price, "RIGHT", row.face, "TOPRIGHT", -ride, row.priceAt)
+	return h
+end
+local function fitRow(row, wide)
+	if row.laidWide ~= wide or row.laidMark ~= FlowMod.mark or row.stale then
+		row.laidHigh = layRow(row, wide)
+		row.laidWide, row.laidMark, row.stale = wide, FlowMod.mark, nil
+	end
+	row:SetSize(wide, row.laidHigh)
+	return row.laidHigh
+end
+
+-- all that a row shows or its click carries (T.Changed)
+Mod.ROW_FIELDS = { "key", "dest", "name", "letter", "badge", "goldBadge", "picture", "dot", "kind", "quiet", "off", "price", "fare", "house", "top",
+	"rung", "founder", "glow", "level", "tag", "tagTone", "fav", "saysKey", "line", "menu" }
+function Mod.BuildRow(host)
+	local row = CreateFrame("Button", nil, host)
+	row:SetSize(INNER, ROW.h)
+	row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	row.line = T.Line(row, "hair")
+	row.line:SetPoint("BOTTOMLEFT", row, "TOPLEFT", ROW.disc + ROW.gap, 1) -- (in the middle of the list's gap)
+	row.line:SetPoint("BOTTOMRIGHT", row, "TOPRIGHT", 0, 1)
+	local face = CreateFrame("Frame", nil, row) -- (over the card)
+	face:SetFrameLevel(row:GetFrameLevel() + 2)
+	face:SetAllPoints(row)
+	row.face = face
+	local av = CreateFrame("Frame", nil, face)
+	av:SetSize(ROW.disc, ROW.disc)
+	av.disc = T.Circle(av, ROW.disc, "accent", "ARTWORK")
+	av.disc:SetPoint("CENTER", av, "CENTER")
+	av.initial = T.Text(av, "body", "white", "CENTER", "bold")
+	av.initial:SetPoint("CENTER", av, "CENTER")
+	av.badges = {}
+	-- how the driver is doing now, in one dot: takes riders, has people waiting, paused
+	av.on = CreateFrame("Frame", nil, av)
+	av.on:SetSize(ROW.dot, ROW.dot)
+	av.on:SetFrameLevel(av:GetFrameLevel() + 3)
+	av.on:SetPoint("BOTTOMRIGHT", av, "BOTTOMRIGHT", 1, 0)
+	av.dot = T.Circle(av.on, ROW.dot, "glow", "OVERLAY")
+	av.dot:SetPoint("CENTER", av.on, "CENTER")
+	row.avatar = av
+	row.title, row.sub = T.Text(face, "body", "white", "LEFT", "bold"), T.Text(face, "caption", "quiet", "LEFT", "regular")
+	row.price = T.Text(face, "body", "fare", "RIGHT", "bold")
+	row.ride = T.Pill(face, W.L["Ride"], "dark", ROW.ride, ROW.rideH)
+	row.ride:SetFrameLevel(face:GetFrameLevel() + 2)
+	row.heart = heartButton(face, ROW.heart)
+	row.heart:SetFrameLevel(face:GetFrameLevel() + 2)
+	row.signs = {}
+
+	-- A click is for the driver the mouse went down on, and carries what the row said about them.
+	local still
+	row.Down, still = Mod.PressOf(function() return row.key end)
+	local function go(_, button)
+		if not still() or not row.key then return end
+		if button == "RightButton" then
+			if row.menu then showMenu(row) end
+			return
+		end
+		UI.Act(Mod, "open", { key = row.key, price = row.fare, place = row.dest, house = row.house, fresh = isFresh(row) })
+	end
+	Mod.Watch(row)
+	row:SetScript("OnClick", go)
+	row.heart.still = still
+	for _, part in ipairs({ row, row.ride, row.heart }) do part:HookScript("OnMouseDown", row.Down) end
+	row.ride:SetScript("OnClick", function() go(row, "LeftButton") end)
+	-- (its button grows with its word, in another language or font: the fare moves along at once, the words when the row is next laid)
+	row.ride:HookScript("OnSizeChanged", function(_, w)
+		if not row.priceAt or not row.ride:IsShown() then return end
+		row.stale = true
+		T.PlaceOnce(row.price, "RIGHT", row.face, "TOPRIGHT", -(math.max(ROW.ride, math.ceil(N(w) or 0)) + ROW.right), row.priceAt)
+	end)
+	-- under the mouse: the light, and an empty heart to press
+	function row.Over(self, on)
+		self.over = (on or self:IsMouseOver()) and true or nil
+		self.heart:SetShown(self.over or self.heart.on or false)
+		paintCard(self)
+	end
+	row:SetScript("OnEnter", function(self) self:Over(true) end)
+	row:SetScript("OnLeave", function(self) self:Over(false) end)
+	row:SetScript("OnHide", function(self) if self.over then self:Over(false) end end) -- (forty rows hide with the page: only the lit one has something to put out)
+	for _, part in ipairs({ row.ride, row.heart }) do
+		part:HookScript("OnEnter", function() row:Over(true) end)
+		part:HookScript("OnLeave", function() row:Over(false) end)
+	end
+	T.Press(row, { paint = paintCard })
+	local function title() return row.view and row.view.service end
+	local function text() return row.tip and row.tip() end
+	T.Tip(row, title, text)
+	T.Tip(row.ride, title, text)
+	row.Fit = fitRow
+	function row.Clean(self)
+		if ui.cards[self.key] == self then ui.cards[self.key] = nil end
+		self.key, self.view, self.tip = nil, nil, nil
+	end
+	return row
+end
+
+-- the driver's picture: their own badge, a crown, or their letter on a disc
+local function softDisc(disc) disc:SetVertexColor(T.RGB(disc.tone, 0.20)) end
+local function paintAvatar(row, it)
+	local av, size = row.avatar, it.quiet and ROW.lowDisc or ROW.disc
+	local want = it.badge and it.badge .. (it.goldBadge and "_gold" or "") or nil
+	for id, mark in pairs(av.badges) do mark:SetShown(id == want) end
+	if want and not av.badges[want] then
+		local mark = T.DriverBadge(av, it.badge, ROW.disc, true, it.goldBadge)
+		mark:SetPoint("CENTER", av, "CENTER")
+		av.badges[want] = mark
+	end
+	row.mark = want and av.badges[want] or nil
+	if row.mark then row.mark:SetScale(size / ROW.disc) end
+	if it.picture and not av.crown then
+		av.crown = av:CreateTexture(nil, "OVERLAY")
+		av.crown:SetPoint("CENTER", av, "CENTER")
+	end
+	if av.crown then av.crown:SetShown(it.picture ~= nil) end
+	if it.picture == "gold" then
+		av.crown:SetTexture(T.MEDIA .. "fx\\crown_gold")
+		av.crown:SetTexCoord(2 / 512, 62 / 512, 2 / 256, 62 / 256)
+		av.crown:SetVertexColor(1, 1, 1)
+		av.crown:SetSize(ROW.disc - 6, ROW.disc - 6)
+	elseif it.picture then
+		av.crown:SetTexCoord(0, 1, 0, 1)
+		T.SetIcon(av.crown, "crown")
+		av.crown:SetVertexColor(T.RGB("gold"))
+		av.crown:SetSize(ROW.disc - 10, ROW.disc - 10)
+	end
+	av.disc:SetShown(want == nil)
+	av.disc:SetSize(size, size)
+	av.disc.tone = (it.quiet or it.off) and "quiet" or it.picture and "gold" or "accent"
+	softDisc(av.disc)
+	if T.Fades(av) then T.AfterFade(av, av.disc, softDisc) end -- (painted while the window fades in it would stay solid)
+	av.initial:SetShown(want == nil and it.picture == nil)
+	T.SetFont(av.initial, it.quiet and "caption" or "body", "bold")
+	av.initial:SetText(it.letter)
+	av.initial:SetTextColor(T.RGB((it.quiet or it.off) and "quiet" or "white"))
+	av.on:SetShown(not it.quiet or it.dot ~= "glow")
+	av.dot:SetVertexColor(T.RGB(it.dot))
+end
+
+-- the signs after the name, in this order: the driver's title medal, the GLOW UP badge, the danger shield, the word of a special row
+local function paintSigns(row, it)
+	local signs, face, FX = row.signs, row.face, W.FX
+	local title = it.rung and FX.TitleForRung(it.rung, it.founder) or nil
+	if title and not row.medal then row.medal = FX.TitleEmblem(face, ROW.sign, ROW.sign) end
+	if row.medal then
+		if title then row.medal:SetTitle(title, it.goldBadge) else row.medal:Hide() end
+	end
+	if it.glow and not row.glow then
+		row.glow = UI.GlowBadgeFrame(face, ROW.sign)
+		overRow(row.glow, row)
+	end
+	if row.glow then row.glow:SetTier(it.glow) end
+	if it.level >= 1 and not row.shield then
+		local shield = CreateFrame("Frame", nil, face)
+		shield:SetSize(ROW.sign, ROW.sign)
+		shield.icon = T.Icon(shield, "shield", ROW.sign, "danger2", "ARTWORK")
+		shield.icon:SetPoint("CENTER", shield, "CENTER")
+		overRow(shield, row)
+		T.Tip(shield, W.L["Danger at the landing spot"], function()
+			return (select(2, UI.DangerLine(row.level, row.dangerSecs, row.short)))
+		end)
+		row.shield = shield
+	end
+	if row.shield then
+		row.shield:SetShown(it.level >= 1)
+		row.shield.icon:SetVertexColor(T.RGB(it.level >= 2 and "danger2" or "danger1"))
+	end
+	if it.tag and not row.tag then
+		row.tag = T.Text(face, "caption", "gold", "LEFT", "bold")
+	end
+	if row.tag then
+		row.tag:SetShown(it.tag ~= nil)
+		if it.tag then
+			row.tag:SetText(it.tag)
+			row.tag:SetTextColor(T.RGB(it.tagTone))
+			row.tag.wide = width(row.tag, it.tag)
+		end
+	end
+	for i = #signs, 1, -1 do signs[i] = nil end
+	for _, name in ipairs({ "medal", "glow", "shield", "tag" }) do
+		local sign = row[name]
+		if sign then
+			if name ~= "tag" then sign.wide = ROW.sign end
+			signs[#signs + 1] = sign
+		end
+	end
+end
+
+function Mod.PaintRow(row, it)
+	if row.key ~= it.key or row.fare ~= it.fare or row.dest ~= it.dest or row.house ~= it.house then row.newAt = now() end
+	row.fare, row.dest = it.fare, it.dest
+	row.key, row.short, row.level, row.dangerSecs = it.key, it.short, it.level, it.dangerSecs
+	row.view, row.tip = it.view, it.tip
+	row.low, row.off, row.disabled, row.house = it.quiet, it.off, it.off, it.house
+	row.menu = it.menu
+	row.kind = it.kind and (T.IsKind(it.kind) and it.kind or "vig") or nil
+	row.titleText, row.priceText = it.name, it.price
+	row.says, row.tones, row.must = row.says or {}, row.tones or {}, it.must
+	row.brief, row.briefAt = it.brief, it.briefAt
+	for i = 1, math.max(#row.says, #it.says) do row.says[i], row.tones[i] = it.says[i], it.tones[i] end
+	row.title:SetText(it.name)
+	row.title:SetTextColor(T.RGB((it.quiet or it.off) and "quiet" or (it.top or row.kind and it.tag) and "gold" or "white"))
+	row.price:SetText(it.price)
+	row.price:SetTextColor(T.RGB((it.quiet or it.off) and "quiet" or it.house and "good" or "fare"))
+	row.line:SetShown(it.line)
+	row.ride:SetShown(not it.off)
+	row.ride:SetStyle(it.quiet and "ghost" or "dark")
+	paintAvatar(row, it)
+	paintSigns(row, it)
+	row.heart.key, row.heart.name = it.key, it.view.name
+	row.heart:SetFav(it.fav)
+	row:Over(false)
+	row.stale = true
+end
+
+-- "For you": one slim line with a cross. The page opens with the suggested place; the cross hides it until tomorrow.
+local FOR = { h = 34, cross = 22 }
+local FOR_FIELDS = { "label", "place", "title" }
+function Mod.buildForYou(parent)
+	local f = CreateFrame("Frame", nil, parent)
+	f:SetSize(INNER, FOR.h)
+	T.Surface(f, "raised")
+	f:SetFrameLevel(parent:GetFrameLevel() + 3)
+	local r = CreateFrame("Button", nil, f)
+	r:SetAllPoints(f)
+	r:RegisterForClicks("LeftButtonUp")
+	r.icon = T.Icon(r, "star", 14, "accent", "ARTWORK")
+	r.icon:SetPoint("LEFT", r, "LEFT", 12, 0)
+	r.title = T.Text(r, "body", "white", "LEFT", "medium")
+	r.title:SetPoint("LEFT", r, "LEFT", 34, 0)
+	r:SetScript("OnEnter", function() f.wuberSurface:SetKind("picked") end)
+	r:SetScript("OnLeave", function() f.wuberSurface:SetKind("raised") end)
+	local down, still = Mod.PressOf(function() return r.item and forYouKey(r.item) end)
+	r:SetScript("OnClick", function(self) if still() then UI.Act(Mod, "suggested", self.item and self.item.place) end end)
+	r:HookScript("OnMouseDown", down)
+	T.Press(r)
+	T.Tip(r, function(self) return self.item and f.wuberShown.title end, function() return f.data.tip end)
+	local x = T.RoundButton(r, "close", FOR.cross, "card")
+	x:SetFrameLevel(r:GetFrameLevel() + 2)
+	x:SetPoint("RIGHT", r, "RIGHT", -8, 0)
+	x:SetScript("OnClick", function() if still() and r.item then UI.Act(Mod, "dismiss", r.item) end end)
+	x:HookScript("OnMouseDown", down)
+	T.Tip(x, W.L["Hide for today"], W.L["Hides this suggestion until tomorrow's server reset."])
+	r.close, f.chips = x, { r }
+	function f.Fit(self, wide)
+		local h = math.max(FOR.h, T.FitPart(r.title, wide - 34 - FOR.cross - 14) + 12)
+		self:SetSize(wide, h)
+		return h
+	end
+	return f
+end
+function Mod.paintForYou(f, d)
+	f.data, f.chips[1].item = d, d.item
+	if T.Changed(f, d, FOR_FIELDS) then f.chips[1].title:SetText(d.label) end
+end
+UI.Block("home", "foryou", { Data = function(arg, out)
+	if arg and (arg.place or arg.text) then return nil end
+	return Mod.ForYou(out)
+end, Build = Mod.buildForYou, Paint = Mod.paintForYou })
+-- (for UI.Rider.Home until its page is made of blocks: placed at top in its content -> the room it takes)
+function Mod.layoutForYou(s, top)
+	local f = s.forYou
+	local d = f and Mod.ForYou(f.data)
+	if not d then
+		if f then
+			f.chips[1].item = nil
+			f:Hide()
+		end
 		return 0
 	end
-	r.item, r.off = it, false
-	r:SetTitle(forYouChipText(it))
-	r:Show()
-	fy:ClearAllPoints()
-	fy:SetPoint("TOPLEFT", s.content, "TOPLEFT", PAD, -top)
-	fy:LayoutNow()
-	local h = N(fy.height)
-	if not h or h <= 0 then h = fy:Layout() end
-	if not h or h <= 0 then h = 44 end
-	fy:Show()
+	Mod.paintForYou(f, d)
+	local h = f:Fit(INNER)
+	T.PlaceOnce(f, "TOPLEFT", s.content, "TOPLEFT", PAD, -top)
+	f:Show()
 	return h + 8
 end
 
+-- The search: a box with its sign, and a cross while there is something in it.
+-- box: .edit .hint .icon .clear, box.Hint() after somebody else wrote in it
+local FIND = { h = 36, icon = 34, cross = 24 }
+function Mod.buildSearch(parent)
+	local box
+	local function act(name, text) UI.Act(Mod, name, text) end
+	box = T.Field(parent, INNER, FIND.h, { placeholder = W.L["Where to?"], max = 40,
+		onChange = function(text)
+			box.Hint()
+			act("typed", text)
+		end,
+		onEnter = function(text) act("search", text) end })
+	box:SetPoint("TOPLEFT", parent, "TOPLEFT", PAD, -20)
+	box.fill = box.bg
+	if type(T.Glass) == "function" then T.Glass(box.fill) end
+	box.icon = T.Icon(box.inner, "search", 16, "quiet", "ARTWORK")
+	box.icon:SetPoint("LEFT", box, "LEFT", 12, 0)
+	box.clear = T.RoundButton(box, "close", FIND.cross, "card")
+	box.clear:SetFrameLevel(box.edit:GetFrameLevel() + 3)
+	box.clear:SetPoint("RIGHT", box, "RIGHT", -6, 0)
+	box.clear:Hide()
+	function box.Hint()
+		-- (the box lays its words anew for each look)
+		box.edit:SetPoint("TOPLEFT", box, "TOPLEFT", FIND.icon, 0)
+		box.edit:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -FIND.icon, 0)
+		box:Sync()
+		setShown(box.clear, box:Text() ~= "")
+	end
+	box.Hint()
+	box.edit:HookScript("OnEditFocusGained", function() ui.searchFocus = true end)
+	box.edit:HookScript("OnEditFocusLost", function() ui.searchFocus = false end)
+	box.clear:SetScript("OnClick", function()
+		box.edit:SetText("")
+		box.edit:ClearFocus()
+		box.Hint()
+		act("clear")
+	end)
+	T.Tip(box.edit, W.L["Where to?"], W.L["Type a place, like Undercity or Booty Bay. Only drivers who match are listed."])
+	T.Tip(box.clear, W.L["Clear"], W.L["Clear the search and show every driver."])
+	return box
+end
+
+-- [end]
 W.Listen("SETTINGS", function(key)
-	if key == "advanced" and cardMenu and cardMenu:IsShown() and not W.Advanced() then cardMenu:Hide() end
+	if key == "advanced" and not W.Advanced() then Mod.closeMenu() end
 	if key == "suggestions" or key == "nextStop" then UI.Refresh(true) end
 end)
+W.On("GLOBAL_MOUSE_DOWN", function() Mod.closeMenu(true) end)
 W.On("PLAYER_REGEN_DISABLED", function() refreshIfHome(true) end)
 W.On("PLAYER_REGEN_ENABLED", function() refreshIfHome(true) end)
-
--- internals other modules use (bound at load by later modules, or called late)
-Mod.applySearch = applySearch
-Mod.buildCard = buildCard
-Mod.buildForYou = buildForYou
-Mod.buildSearch = buildSearch
-Mod.chipFor = chipFor
-Mod.fillCard = fillCard
-Mod.forYouTileTitle = forYouTileTitle
-Mod.forYouVisible = forYouVisible
-Mod.heartButton = heartButton
-Mod.isFav = isFav
-Mod.layoutForYou = layoutForYou
-Mod.matches = matches
-Mod.paintVigSurface = applyVigSurface
-Mod.updatedText = updatedText
-Mod.heardText = heardText
-Mod.usualSummon = usualSummon

@@ -66,6 +66,7 @@ local function makeRow(a)
 	local parent = a.env.CreateFrame("Frame", nil, a.env.UIParent)
 	parent:SetSize(340, 120)
 	parent:SetPoint("CENTER")
+	parent:SetFrameStrata("DIALOG") -- (over the window, whose own rows stand here too)
 	parent:Show()
 	local r = D.Row(parent, 340)
 	r:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
@@ -307,6 +308,7 @@ test("drive.lead_fresh: sniped lead dimmed to alpha 0.5, no sound, right-click r
 
 	-- Right-click through real row removes sniped lead
 	D.PaintRow(r, cs, a.env.GetTime())
+	r.newAt = nil -- (3.0.0: a row takes no click for half a second after another rider came into it; this one has been read)
 	a:clickOn(r, "RightButton")
 	eq(DR.customers[key("Sniped One")], nil, "right-click on real row removes sniped lead")
 

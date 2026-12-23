@@ -185,14 +185,19 @@ local function owns(f) local sc = S[f].scripts or {} return sc.OnClick or sc.OnM
 local controlsHere
 function Lib.controls(ctx)
 	local list = controlsHere(ctx)
-	-- (whole rows) a list that rests on whole rows shows only the rows that fit: the controls further down are reached by scrolling it a
-	-- row at a time, as a player does. Each control of such a list remembers its list and the offset it shows at (ctl.list, ctl.page);
+	-- a page shows only what fits: the controls further down are reached by scrolling it (a list that rests on whole rows a row at a
+	-- time), as a player does. Each control of such a list remembers its list and the offset it shows at (ctl.list, ctl.page);
 	-- judgeTaker and click put the list there first. The list is left where it was.
 	local have = {}
 	for _, ctl in ipairs(list) do have[ctl.f] = true end
 	for _, f in ipairs(ctx.c.frames) do
 		if S[f].kind == "frame" and rawget(f, "Stops") and f:IsVisible() then
 			local stops = f:Stops()
+			if not stops and (tonumber(f.max) or 0) > 1 then -- (3.0.0) a page that rests anywhere: by what it shows at once, less a row
+				stops = {}
+				for y = 0, f.max, math.max(60, f:GetHeight() - 60) do stops[#stops + 1] = y end
+				if stops[#stops] < f.max then stops[#stops + 1] = f.max end
+			end
 			if stops and #stops > 1 then
 				local home = f.offset
 				for _, ctl in ipairs(list) do if isUnder(ctl.f, f.content) then ctl.list, ctl.page = f, home end end

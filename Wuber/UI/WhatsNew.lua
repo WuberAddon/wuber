@@ -4,7 +4,7 @@
 --   after login; never on a fresh install, in combat, on a ride, on a flight, while summoning or over another card
 --   that opened by itself. The words are one table keyed by version (Mod.NOTES).
 -- API: Mod.NOTES, Mod.Version, Mod.Pending, Mod.Card, Mod.Show, Mod.Expand, Mod.Hide, Mod.Block, Mod.Why, Mod.Longest, Mod.Layout, Mod.PlaceBeside,
---   Mod.SavedLine, Mod.NoRoom
+--   Mod.SavedLine, Mod.NoRoom, Mod.Seen, Mod.Tallest, Mod.Data, Mod.Acts, Mod.Kept (version 3: what the card shows, what its buttons do)
 --   Show(v[, expanded]): (2.8.0) the small update card (the title, the time saved, one news line, [Read more], the x); Expand():
 --   [Read more] opens the same card with the lines and one button, [Got it]. [Got it] and the cross count as seen.
 --   SavedLine([sec]): the small card's first line ("Wuber has saved you about 3 hours of travel": minutes, hours up to two
@@ -13,12 +13,12 @@
 --   Version(): this copy's version as "major.minor.patch" ("2.4.3-dev" counts as "2.4.3"), or nil.
 --   Pending(): the version whose card is due this session, or nil. Block(): the first rule that holds it back, or nil.
 --   Why(): nil, or the line /wuber why prints while the card is held back ("What's new card: ..."); read-only.
--- Internals: decide, blocked, buildCard, setMode, layout, frameRect, placeBeside, place, watch, try, schedule, close
--- Uses: UI.Kit
+-- Internals: decide, blocked, paint, frameRect, placeBeside, moved, try, schedule, gameHid
+-- Uses: UI.Kit, UI.Coach (the face of the card, when it may come and where it may stand)
 -- Later: Drive (Busy); UI.MayOpen (UI.Kit) answers for the other self-opening things
--- Events: listens On PLAYER_REGEN_DISABLED, Listen RIDE, login; fires NEWS_MOVED (the card stands somewhere new)
+-- Events: listens On PLAYER_REGEN_DISABLED, On PLAYER_CONTROL_LOST, RIDE, MAYOPEN_CLOSED, WINDOW_DRAG, PAGE, login; fires NEWS_MOVED (the card stands somewhere new)
 -- Standalone: no
--- Test: tests/v24/f3_j_whatsnew_test.lua
+-- Test: tests/v24/f3_j_whatsnew_test.lua, tests/v3_cards/draw_test.lua
 -- From: new in Wuber 2.4 (round FIX3, group J)
 --
 -- Saved per account: W.db.newsCard (2.8.0; Settings, Riding, "Update card"; false: no card, the version counts as seen).
@@ -29,17 +29,17 @@
 -- Close or Got it control) counts as seen: a card the game hid (combat, a ride, a cinematic) comes back later.
 -- The waiting rules are the ones the other self-opening cards use: combat and ride (UI.Tips), a toast up and
 -- summoning (Net.Update), the login tip card and the first-open guide (UI.Coach), the splash, the Skip the bird card,
--- the mid-flight offer and the milestone card. (Design 2) The card is a T.SheetCard (the one sheet look: flat, corner 14,
--- no outline, a title, an x, the words with line spacing and the one main button "Got it") inside a plain frame that
--- carries the name WuberNewsCard and the place. It rises and fades; nothing holding text is Scale-animated.
+-- the mid-flight offer and the milestone card. The card is a UI.Float card: at the top middle of the screen, or beside the window
+-- while that is open, never over it and never over a button that asks, pays or summons.
 
 local _, W = ...
-local Mod = W.Module("UI.WhatsNew", { "UI.Kit" })
+local Mod = W.Module("UI.WhatsNew", { "UI.Kit", "UI.Coach" })
+local CoachMod = W.Mod("UI.Coach")
 local KitMod = W.Mod("UI.Kit")
 local call = KitMod.call
 local rideActive = KitMod.rideActive
-local safeScript = KitMod.safeScript
 local T = W.Theme
+local UI = W.UI
 
 -- one to three short lines per version; a version with no entry shows no card. The title is the card's heading.
 Mod.NOTES = W.LWords(function(notes)
@@ -202,13 +202,17 @@ notes["2.9.5"] = {
 }
 end)
 
-local K = { MAXSAVED = 10 * 365 * 86400, W = 300, PAD = 16, TOP = 56, FOOT = 70, LINK = 30, TOP_Y = -120, GAP = 32, WATCH = 0.25, FIRST = 3, RETRY = 10, TRIES = 60, SLOW = 30, MINH = 120 }
+local K = { TOP_Y = -120, GAP = 32, FIRST = 3, RETRY = 10, TRIES = 60, SLOW = 30 }
 
-local st = { pending = nil, tries = 0, waiting = false, shown = false }
-local card
-local schedule, watch -- (set under "When"; Mod.Expand schedules a retry too)
+local st = { pending = nil, tries = 0, waiting = false }
+local schedule -- (set under "When"; Mod.Expand schedules a retry too)
 
-local function db() return W.db end
+-- What the card shows by (Mod.Data): version (whose words), expanded (true once Read more was clicked)
+Mod.Kept = { version = nil, expanded = false }
+
+local function entry(v) return v and Mod.NOTES[v] or nil end
+
+-- [data]
 
 -- this copy's version as "a.b.c" ("2.4.2-dev" is 2.4.2: a dev build of a version shows that version's card)
 function Mod.Version()
@@ -219,12 +223,11 @@ function Mod.Version()
 	return (W.ParseVersion(v))
 end
 
-local function entry(v) return v and Mod.NOTES[v] or nil end
-
 -- (2.8.0) the small card's first line, the time Wuber has saved this player in a friendly unit ("Wuber has saved you about
 -- 3 hours of travel"): minutes up to an hour, hours up to two days, then days; nil under a minute (none yet). sec: seconds,
 -- else W.Stats().saved (Core.Stats: travel time saved, every paid ride). Each unit stands in its sentence on one line: a
 -- language puts its own "about" there (ruRU's units are written for the word before them).
+local MOST = 10 * 365 * 86400
 function Mod.SavedLine(sec)
 	if sec == nil then
 		local s = type(W.Stats) == "function" and call(W.Stats) or nil
@@ -232,7 +235,7 @@ function Mod.SavedLine(sec)
 	end
 	sec = tonumber(sec) or 0
 	-- (break test) not a real number (NaN, inf) or more than ten years: a broken save, read as none (never "inf days")
-	if sec ~= sec or sec < 60 or sec > K.MAXSAVED then return nil end
+	if sec ~= sec or sec < 60 or sec > MOST then return nil end
 	local m = math.floor(sec / 60 + 0.5)
 	if m < 60 then return W.Lf("Wuber has saved you about %s of travel", W.Plural(m, "%s minute", "%s minutes")) end
 	local h = math.floor(sec / 3600 + 0.5)
@@ -240,8 +243,116 @@ function Mod.SavedLine(sec)
 	return W.Lf("Wuber has saved you about %s of travel", W.Plural(math.floor(sec / 86400 + 0.5), "%s day", "%s days"))
 end
 
--- the small card's news line: the entry's short line, else its first line
-local function newsLine(e) return e and (e.short or e[1]) or nil end
+-- Mod.Data(kept, out) -> out. Small: step (whose news), title (the time saved), line (one line of news) and main, Read more. The whole
+-- list: title (whose news), lines (one to three) and main, Got it.
+local FIELDS = { "step", "title", "line", "lines", "main" }
+function Mod.Data(kept, out)
+	out = out or {}
+	for _, name in ipairs(FIELDS) do out[name] = nil end
+	local e = entry(kept.version)
+	if not e then return out end
+	local head = e.title or W.L["What's new"]
+	out.expanded = kept.expanded == true
+	if out.expanded then
+		local gotTip = W.L["Hide this card. You won't see it again."]
+		out.title, out.lines = head, {}
+		for i, line in ipairs(e) do out.lines[i] = line end
+		out.main = { label = W.L["Got it"], act = "got", arg = kept.version, style = "primary", tip = gotTip }
+	else
+		local moreTip = W.L["Show what changed in this version."]
+		out.step, out.title = head, Mod.SavedLine() or W.L["Your rides will count the time you save."]
+		out.line = e.short or e[1] or ""
+		out.main = { label = W.L["Read more"], act = "more", arg = kept.version, style = "primary", tip = moreTip }
+	end
+	return out
+end
+
+-- [acts]
+
+Mod.Acts = {}
+
+function Mod.Acts.more()
+	Mod.Kept.opened = GetTime()
+	Mod.Expand()
+	return true
+end
+
+-- Got it counts as seen, as the x does. The second half of a double click on Read more does not close the list that has just come.
+function Mod.Acts.got()
+	if Mod.Kept.opened and GetTime() - Mod.Kept.opened < CoachMod.TWICE then return true end
+	Mod.Seen()
+	return true
+end
+
+-- [draw]
+
+-- The face of these cards is UI.Coach's (Mod.Face), with a portal for a picture. Small: whose news it is, the time saved in gold, one
+-- line of news, and Read more. The whole list: the title large, and its lines under it, a star before each.
+local MARK, CARD_W = 14, 340 -- (wide enough for its title on one line in most languages)
+local TAIL = 4 -- (under a line of the list: the column cuts at its edge, and the tail of a p or a comma hangs below the line's height)
+local card, out
+
+local function row(c, i)
+	local r = CreateFrame("Frame", nil, c.column.body)
+	r.mark = T.Icon(r, "star", MARK, "fare", "ARTWORK")
+	r.text = T.Text(r, "body", "white", "LEFT", "medium")
+	r.text:SetPoint("TOPLEFT", r, "TOPLEFT", MARK + 10, 0)
+	function r.Fit(_, width)
+		local tall = math.max(MARK, T.FitPart(r.text, width - MARK - 10)) + TAIL
+		T.PlaceOnce(r.mark, "TOPLEFT", r, "TOPLEFT", 0, -math.max(0, math.floor((T.DrawnSize("body") - MARK) / 2 + 0.5)))
+		r:SetSize(width, tall)
+		return tall
+	end
+	c.column:Add(r, { gap = i == 1 and "gap.big" or "gap.usual" })
+	return r
+end
+
+local function make()
+	local c = UI.Float("WuberNewsCard", { what = "news", near = "window", width = CARD_W, room = Mod.Tallest,
+		closeTip = W.L["Hide this card. You won't see it again."],
+		onClose = function(byPlayer) if byPlayer then Mod.Seen() end end })
+	CoachMod.Face(c, { step = true, portal = true, colour = "fare" })
+	c.head = c.words:Add(T.Text(c.words.body, "heading", "white", "LEFT", "bold"))
+	CoachMod.Buttons(c)
+	c.saved, c.news, c.got, c.close, c.rows = c.text, c.line, c.main, c.x, {}
+	return c
+end
+
+-- draws the card as it is to be now (made at its first time) -> the card
+local LIST = { "expanded", "title" }
+local function paint()
+	card = card or make()
+	out = Mod.Data(Mod.Kept, out)
+	if not card.open then card.wide = CoachMod.Width(CARD_W) end
+	CoachMod.PaintFace(card, out, Mod)
+	card.expanded = out.expanded == true
+	card.saved:SetText(card.expanded and "" or out.title or "")
+	card.head:SetText(card.expanded and out.title or "")
+	for i = 1, math.max(#card.rows, out.lines and #out.lines or 0) do
+		card.rows[i] = card.rows[i] or row(card, i)
+		local line = out.lines and out.lines[i]
+		card.rows[i]:SetShown(line ~= nil)
+		card.rows[i].text:SetText(line or "")
+	end
+	card.column:Layout()
+	return card
+end
+
+-- how tall the whole list is, so the card stands where Read more has room (UI.Float's room)
+function Mod.Tallest(c)
+	local d = Mod.Data({ version = Mod.Kept.version, expanded = true })
+	local wide = c.wide - 2 * T.Look("pad.card") - MARK - 10
+	local tall = 2 * T.Look("pad.card") + 58 + T.Look("pill.h") + 3 * T.Look("gap.big")
+	for _, line in ipairs(d.lines or {}) do
+		local n = T.ParaLines(line, "body", "medium", wide)
+		tall = tall + n * T.DrawnSize("body") + (n - 1) * T.Spacing("body") + TAIL + T.Look("gap.usual")
+	end
+	return tall
+end
+
+-- [end]
+
+local function db() return W.db end
 
 -- the version whose card is due, or nil (also records a fresh install / a version with no entry as seen)
 local function decide()
@@ -276,7 +387,6 @@ function Mod.NoRoom() return st.noRoom == true end
 -- the first rule that holds the card back, or nil: the common rules (UI.MayOpen: combat, a cinematic, the first
 -- seconds after login, another self-opening thing up) and this card's own (a ride, a flight, a toast, summoning)
 local function blocked()
-	local UI = W.UI
 	local _, gate = UI.MayOpen("news")
 	if gate == "combat" or gate == "cinematic" then return gate end
 	if rideActive() then return "ride" end
@@ -285,6 +395,7 @@ local function blocked()
 	local DR = W.Drive
 	if type(DR) == "table" and type(DR.Busy) == "function" and DR.Busy() == true then return "summoning" end
 	if type(W.incoming) == "table" and #W.incoming > 0 then return "summoning" end
+	if CoachMod.Busy() then return "summoning" end -- (the game's own question, or a raid's summons)
 	return gate -- "other" (the tip card, the guide, the splash, Skip the bird, the mid-flight offer, the milestone card), "login" or nil
 end
 function Mod.Block() return blocked() end
@@ -301,7 +412,7 @@ local WHY = W.LWords(function() return {
 } end)
 
 function Mod.Why()
-	if card and card:IsShown() then return nil end
+	if card and card.open then return nil end
 	if not st.pending then return nil end
 	local why = blocked()
 	if why then return WHY[why] end
@@ -322,39 +433,8 @@ function Mod.Longest()
 end
 
 ---------------------------------------------------------------------------
--- The card (the login tip card's look: same colours, rim and buttons)
+-- Where it stands
 ---------------------------------------------------------------------------
-
--- sizes the card from its text: the sheet's title block (56), the words (their lines and the line spacing), the foot
--- (the main button, 46 high, 12 clear of the bottom and the words); never cut, never shrunk
-local function layout(c)
-	c = c or card
-	if not c then return nil end
-	local texth
-	if c.expanded then
-		texth = (tonumber(c.text.paraH) or c.text:GetHeight() or 0) + 8
-	else -- (2.8.0) the small card: the time saved, 8 apart, the news line, 12 above the button
-		texth = (tonumber(c.saved.paraH) or c.saved:GetHeight() or 0) + 8 + (tonumber(c.news.paraH) or c.news:GetHeight() or 0) + 12
-	end
-	-- (break test) a title too long for one line (French, Spanish, Portuguese, Korean) wraps: the card grows by its extra lines
-	local top = K.TOP
-	local n = tonumber((call(c.title.GetNumLines, c.title))) or 1	if n > 1 then top = top + (tonumber((call(c.title.GetStringHeight, c.title))) or 0) * (n - 1) / n end
-	c.sheet.card.topPad = top
-	if c.sheet.card.layFoot then c.sheet.card.layFoot() end
-	local h = math.max(K.MINH, top + texth + K.FOOT)
-	c:SetSize(K.W, h)
-	c.sheet:SetSize(K.W, h)
-	c.sheet:ClearAllPoints()
-	c.sheet:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0)
-	c.text:ClearAllPoints()
-	c.text:SetPoint("TOPLEFT", c.sheet.body, "TOPLEFT", K.PAD, 0)
-	c.saved:ClearAllPoints()
-	c.saved:SetPoint("TOPLEFT", c.sheet.body, "TOPLEFT", K.PAD, 0)
-	c.news:ClearAllPoints()
-	c.news:SetPoint("TOPLEFT", c.saved, "BOTTOMLEFT", 0, -8)
-	return K.W, h
-end
-Mod.Layout = layout
 
 -- a frame's box in UIParent units: left, right, top, bottom (or nil)
 local function frameRect(f)
@@ -424,195 +504,93 @@ end
 -- that show; true when it stands, false when there is no such place (the card is left where it was)
 Mod.PlaceBeside = placeBeside
 
--- the card is placed, and tells the flight map's price tags when it ended up somewhere new, so they step aside from where it
--- stands now (not from where it was)
-local function place(c)
-	local w, h = layout(c)
-	local l0, _, t0 = frameRect(c)
-	local ok = placeBeside(c, w, h)
-	local l1, _, t1 = frameRect(c)
-	if ok and l1 and (not l0 or math.abs(l1 - l0) > 0.5 or math.abs(t1 - t0) > 0.5) then W.Fire("NEWS_MOVED") end
-	return ok
+-- the card is drawn and laid out; returns its width and height
+function Mod.Layout()
+	local c = paint()
+	return c.wide, c.tall
 end
 
--- gone at once (the game hid it, or Hide): the sheet inside is closed without its drop
+local stood -- where the card was when the flight map's price tags were last told
+
+-- the flight map's price tags step aside from the card: told when it stands somewhere new
+local function moved()
+	local l, r, t, b
+	if card and card.open then l, r, t, b = frameRect(card) end
+	local now = l and ("%d %d %d %d"):format(l, r, t, b) or nil
+	if now ~= stood then
+		stood = now
+		if now then W.Fire("NEWS_MOVED") end
+	end
+end
+
 local function hideNow()
-	if not card then return end
-	card.sheet:Close(true)
-	card:Hide()
+	stood = nil
+	if card then card:Hide() end
 end
 
--- the window's drag handles (the header, the phone, its status bar and its pill): when one is let go the shown card follows
--- at once, not at the next second of its watch
-local followHooked = {}
-local function hookFollow()
-	local ui = KitMod.ui
-	if type(ui) ~= "table" then return end
-	local ph = type(ui.phone) == "table" and ui.phone or {}
-	local list = { ui.top, ui.phone, ph.status, ph.island }
-	for i = 1, 4 do -- fixed count: a missing frame must not skip the later ones
-		local f = list[i]
-		if type(f) == "table" and not followHooked[f] and type(f.HookScript) == "function" then
-			followHooked[f] = true
-			call(f.HookScript, f, "OnDragStop", function()
-				if card and card:IsShown() then W.Safe("whatsnew", place, card) end
-			end)
-		end
-	end
-	-- (gauntlet #42) the window opening wide, folding or showing moves its box: the card steps aside at once, not at the next second
-	local win = ui.win
-	if type(win) == "table" and not followHooked[win] and type(win.HookScript) == "function" then
-		followHooked[win] = true
-		local function again() if card and card:IsShown() then W.Safe("whatsnew", place, card) end end
-		call(win.HookScript, win, "OnSizeChanged", again)
-		call(win.HookScript, win, "OnShow", function()
-			hookFollow()
-			again()
-		end)
-	end
-end
-
-local function close()
+-- Seen(): the player closed it (Got it, the x): not again for this version
+function Mod.Seen()
 	local d = db()
 	if type(d) == "table" and st.pending then d.newsSeen = st.pending end
-	st.pending = nil
-	if card then
-		if card:IsShown() then card.sheet:Close() else hideNow() end
-	end
+	st.pending, stood = nil, nil
+	if card then card:Close() end
 end
 
-local function buildCard()
-	if card then return card end
-	local c = CreateFrame("Frame", "WuberNewsCard", UIParent)
-	c:SetFrameStrata("FULLSCREEN_DIALOG")
-	c:SetSize(K.W, K.MINH)
-	c:SetClampedToScreen(true)
-	local sc = T.SheetCard(c, K.W, K.MINH, "")
-	sc:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0)
-	c.sheet = sc
-	c.title, c.close = sc.title, sc.close
-	c.title:SetWordWrap(true) -- (break test) a long title wraps (never "..."); layout grows the card to hold it
-	c.text = T.Para(sc.body, "sub", "white", K.W - 2 * K.PAD)
-	-- (2.8.0) the small card: the time saved (big, gold) and one news line
-	c.saved = T.Para(sc.body, "heading", "gold", K.W - 2 * K.PAD, "bold")
-	c.news = T.Para(sc.body, "sub", "white", K.W - 2 * K.PAD)
-	-- (the 20 rewrites, W-20) the pop-up is a title and two buttons: [See what's new] opens the list of lines, [Not now] closes it
-	-- as seen; in the list the one button is [Got it]. c.got is the main button in both.
-	c.got = sc:MainButton(W.L["See what's new"], function() Mod.Expand() end, W.L["Show what changed in this version."])
-	c.notNow = sc:Link(W.L["Not now"], close, W.L["Hide this card. You won't see it again."])
-	c.linkSlot = sc.card.linkBtn
-	T.Press(c.close)
-	safeScript(c.close, "OnClick", close)
-	T.Tip(c.close, W.L["Close"], W.L["Hide this card. You won't see it again."])
-	-- the sheet's own fade-out ends hidden: the frame that carries the name goes with it
-	sc:HookScript("OnHide", function() c:Hide() end)
-	c:HookScript("OnHide", function()
-		if not (W.InCombat and W.InCombat()) and W.UI and W.UI.SyncSecure then W.Safe("secure", W.UI.SyncSecure) end
-	end)
-	c:Hide()
-	card = c
-	return c
-end
-function Mod.Card() return card or buildCard() end
+function Mod.Card() return card or paint() end
 
--- the card as a pop-up (title, [See what's new], [Not now]) or as the list (the lines, [Got it])
-local function setMode(c, expanded, e)
-	c.expanded = expanded and true or false
-	if c.expanded then
-		c.text:SetPara(table.concat(e, "\n\n"))
-		c.text:Show()
-		c.saved:Hide()
-		c.news:Hide()
-		c.got:SetLabel(W.L["Got it"])
-		safeScript(c.got, "OnClick", close)
-		T.Tip(c.got, W.L["Got it"], W.L["Hide this card. You won't see it again."])
-		if c.linkSlot then c.linkSlot:Hide() end
-		c.sheet.card.linkBtn = nil
-	else
-		c.text:SetPara("")
-		c.text:Hide()
-		-- (2.8.0) the small card: the time saved, one news line, [Read more] (the whole list) and the x; no "Not now"
-		c.saved:SetPara(Mod.SavedLine() or W.L["Your rides will count the time you save."])
-		c.saved:Show()
-		c.news:SetPara(newsLine(e) or "")
-		c.news:Show()
-		c.got:SetLabel(W.L["Read more"])
-		safeScript(c.got, "OnClick", function() Mod.Expand() end)
-		T.Tip(c.got, W.L["Read more"], W.L["Show what changed in this version."])
-		if c.linkSlot then c.linkSlot:Hide() end
-		c.sheet.card.linkBtn = nil
-	end
-	if c.sheet.card.layFoot then c.sheet.card.layFoot() end
-end
-
--- [See what's new]: the same card, now with the lines and one button, [Got it]
-function Mod.Expand()
-	if not (card and card:IsShown() and st.pending) then return false end
-	local e = entry(st.pending)
-	if not e then return false end
-	setMode(card, true, e)
-	-- (break test) the longer card no longer fits clear of Wuber's windows: hidden (not seen) until there is room, as the watch does
-	if not place(card) then
+local RULES = {
+	why = function() return type(W.OnTaxi) == "function" and W.OnTaxi() == true and "flight" or nil end,
+	-- the game needs the place, or there is none left beside the window: hidden, not seen; it comes back when the rules allow
+	aside = function(why)
 		hideNow()
-		st.noRoom, st.tries = true, 0
-		schedule(K.RETRY)
+		st.noRoom, st.tries = why == "window" or why == "button", 0
+		if st.pending then schedule(K.RETRY) end
+	end,
+	look = moved,
+}
+
+-- [Read more]: the same card, now with the lines and one button, [Got it]
+function Mod.Expand()
+	if not (card and card.open and st.pending) then return false end
+	if not entry(st.pending) then return false end
+	Mod.Kept.version, Mod.Kept.expanded = st.pending, true
+	paint()
+	-- (break test) the longer card no longer fits clear of Wuber's windows: hidden (not seen) until there is room, as at each look
+	local on = CoachMod.StandsOn(card)
+	if on then
+		CoachMod.Moved(card)
+		on = CoachMod.StandsOn(card)
+	end
+	if on then
+		RULES.aside(on)
 		return false
 	end
+	moved()
 	return true
 end
 
-function Mod.Hide()
-	hideNow()
-end
+function Mod.Hide() hideNow() end
 
 -- shows the card for this version (no rules checked: the sweep and tests use it); true when it shows
 function Mod.Show(v, expanded)
 	v = v or st.pending
-	local e = entry(v)
-	if not e then return false end
+	if not entry(v) then return false end
 	st.pending = v
-	local c = buildCard()
-	c.sheet:SetTitle(e.title or W.L["What's new"])
-	setMode(c, expanded == true, e)
-	if not place(c) then
-		hideNow()
-		st.noRoom = true
-		return false
-	end
-	st.noRoom = false
-	hookFollow()
-	if not c:IsShown() then
-		c.sheet:Open() -- (first: an Open ends a drop still running, which hides the frame that carries the name)
-		c:Show()
-	end
-	-- (break test) a wrapped title is measured once it is drawn at its width: laid out again a moment later (the watch does
-	-- it every K.WATCH s too), so the words always start below its last line
-	W.After(0, function() if card and card:IsShown() then W.Safe("whatsnew", place, card) end end)
+	Mod.Kept.version, Mod.Kept.expanded = v, expanded == true
+	local c = paint()
+	local new = not c.open
+	if new then c.pic:Set({ open = 0 }) end
+	RULES.knew = CoachMod.Busy()
+	st.noRoom = not CoachMod.Bring(c, RULES)
+	if st.noRoom then return false end
+	if new then c.pic:Set({ open = 1 }) end
+	moved()
 	return true
 end
 
 ---------------------------------------------------------------------------
 -- When
 ---------------------------------------------------------------------------
-
--- while it shows (looks every K.WATCH s, so a moved window and the flight map's price tags are not kept waiting): the phone opened or moved under it: beside the phone again, or hidden (not seen) until there is room
-watch = function(token)
-	if token ~= st.watch or not (card and card:IsShown()) then return end
-	-- (break test) the player boarded a flight while it showed: hidden, not seen; it comes back after landing
-	if type(W.OnTaxi) == "function" and W.OnTaxi() == true then
-		hideNow()
-		st.tries = 0
-		if st.pending then schedule(K.RETRY) end
-		return
-	end
-	if not place(card) then
-		hideNow()
-		st.noRoom, st.tries = true, 0
-		if st.pending then schedule(K.RETRY) end
-		return
-	end
-	W.After(K.WATCH, function() watch(token) end)
-end
 
 local function try()
 	st.waiting = false
@@ -622,19 +600,14 @@ local function try()
 		d.newsSeen, st.pending = st.pending, nil
 		return
 	end
-	if card and card:IsShown() then return end
+	if card and card.open then return end
 	if blocked() then
 		-- held back (a long ride or crew job): keep looking, more slowly after K.TRIES, so the card still shows when the hold ends
 		st.tries = st.tries + 1
 		schedule(st.tries < K.TRIES and K.RETRY or K.SLOW)
 		return
 	end
-	st.shown = Mod.Show(st.pending)
-	if st.shown then
-		st.watch = (st.watch or 0) + 1
-		local token = st.watch
-		W.After(K.WATCH, function() watch(token) end)
-	elseif st.noRoom then
+	if not Mod.Show(st.pending) then
 		st.tries = st.tries + 1
 		if st.tries < K.TRIES then schedule(K.RETRY) end
 	end
@@ -652,16 +625,12 @@ W.OnLogin(function()
 	if st.pending then schedule(K.FIRST) end
 end)
 
--- the game closes it (combat, a ride): hidden, not seen; it comes back when the rules allow
-local function gameHid()
-	if card and card:IsShown() then
-		hideNow()
-		st.tries = 0
-		if st.pending then schedule(K.RETRY) end
-	end
-end
-W.On("PLAYER_REGEN_DISABLED", gameHid)
--- a cinematic closes it too (UI.GameClosed): not seen, and it comes back when the rules allow
-W.Listen("MAYOPEN_CLOSED", function(reason) if reason == "cinematic" then gameHid() end end)
-W.On("PLAYER_CONTROL_LOST", function() if type(W.OnTaxi) == "function" and W.OnTaxi() == true then gameHid() end end)
-W.Listen("RIDE", function() if card and card:IsShown() and rideActive() then gameHid() end end)
+-- the game closes it (a fight, a cinematic, a ride, a flight): hidden, not seen; it comes back when the rules allow
+local function gameHid(why) if card and card.open then RULES.aside(why) end end
+W.On("PLAYER_REGEN_DISABLED", function() gameHid("combat") end)
+W.Listen("MAYOPEN_CLOSED", function(reason) if reason == "cinematic" then gameHid(reason) end end)
+W.On("PLAYER_CONTROL_LOST", function() if type(W.OnTaxi) == "function" and W.OnTaxi() == true then gameHid("flight") end end)
+W.Listen("RIDE", function() if rideActive() then gameHid("ride") end end)
+-- the window was let go after a drag, or another page came: UI.Float has moved the card by now
+W.Listen("WINDOW_DRAG", function(on) if not on then moved() end end)
+W.Listen("PAGE", moved)

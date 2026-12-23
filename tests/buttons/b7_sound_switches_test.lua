@@ -40,7 +40,7 @@ test("sound switches: fresh Sound page shows Master channel off and Zensunim pin
 	eq(mCtl.row.title:GetText(), "Play Wuber sounds on the Master channel", "Master switch title matches approved words")
 	eq(mCtl.row.sub:GetText(), "Heard with the game's Sound Effects off.", "Master switch subline matches approved words")
 	eq(lCtl.row.title:GetText(), "Zensunim ping", "Zensunim ping title matches approved words")
-	eq(lCtl.row.sub:GetText(), "A sound when a new chat request arrives.", "Zensunim ping subline matches approved words")
+	eq(lCtl.row.sub:GetText(), "A sound for each new chat request.", "Zensunim ping subline matches approved words")
 
 	-- Row order on Sound page: sound -> soundMaster -> driverSounds -> leadSound -> fx
 	local sTop = sCtl.row:GetTop()

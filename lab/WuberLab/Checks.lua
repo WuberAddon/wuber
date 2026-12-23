@@ -127,7 +127,7 @@ function J.textShown(part)
 	local found, visited
 	visited = 0
 	local function walk(f, depth)
-		if found or depth > 14 or visited > 4000 then return end
+		if found or depth > 40 or visited > 8000 then return end
 		visited = visited + 1
 		if call(f.IsVisible, f) ~= true then return end
 		local ok, regions = pcall(function() return { f:GetRegions() } end)

@@ -156,6 +156,18 @@ function X.shotStub(L)
 	end
 end
 
+-- Ride home for a shot that is judged alone: the big button and the small console of the driver shots before it step aside
+-- (the button's own saved choice, for this shot only). A tip or a map beside the window has no room next to them.
+function X.homeAlone(L, W)
+	local Cast, DR, D = X.mod(W, "Drive.Cast"), W.Drive, W.Driver
+	local kept = Cast and type(Cast.btnDB) == "function" and Cast.btnDB()
+	if type(kept) == "table" then X.shotStub(L)(kept, "shown", false) end
+	local ok = X.homeWith(W) -- (first: in the Drive tab's own place the button always shows)
+	if type(DR) == "table" and type(DR.Button) == "table" and type(DR.Button.Refresh) == "function" then DR.Button.Refresh() end
+	if type(D) == "table" and type(D.SyncMini) == "function" then D.SyncMini() end
+	return ok
+end
+
 local HERE = (debug.getinfo(1, "S").source:match("^@(.*)[/\\]") or "tests/layout"):gsub("\\", "/")
 
 -- the names of the folders tests/v3_*, sorted

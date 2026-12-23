@@ -77,7 +77,7 @@ test("r6 ui: repeat - a returning rider's row says '3rd ride with you'; a first 
 	local v = a.W.Driver.ui.console
 	ok(v.rows[1].again:IsShown(), "Dan's chip")
 	ok(has(a, "3rd ride with you", true), texts(a))
-	ok(not v.rows[2].again:IsShown(), "Gus: first ride, no chip")
+	ok(not (v.rows[2].again and v.rows[2].again:IsShown()), "Gus: first ride, no chip")
 	-- the count is cached until a payment
 	counts[GUS] = 1
 	a.W.Fire("DRIVE_PAID", GUS, 5000, 0, nil, true, "t", 5000)

@@ -15,37 +15,38 @@ local function sizeOf(fs)
 	return size
 end
 
-test("d3 l: the Earnings big number steps hero, display, title as its text grows, and always fits its room", function()
-	local _, r, Th = rider()
-	local figureSize = r.W.Mod("UI.Driver.Earnings").figureSize
-	eq(type(figureSize), "function", "Earnings exports figureSize")
-	eq(figureSize("5g"), "hero", "a short figure is hero")
-	local order = { hero = 3, display = 2, title = 1 }
-	local last, seen = 3, {}
-	local text, band = "", nil
+test("d3 l: the Earnings big number is the hero size while it is short, never bigger as its text grows, and always fits its room", function()
+	-- (3.0.0) the page's own label takes its size from its room (Mod.figureSize is gone), so the drawn page is asked
+	local w = T.newWorld()
+	local d = T.driver(w, T.ANITA, { spot = "Undercity" })
+	w:advance(15)
+	local W, DR = d.W, d.W.Drive
+	local Th = W.Theme
+	T.openDrive(d)
+	W.UI.ShowDrive("earnings")
+	w:advance(1)
+	local s = W.UI.drive.screens.earnings
+	local copper = 0
+	DR.LogTotals = function() return { copper = copper, tips = 0, rides = 3, asks = 0, match = 0, open = 60, wreq = 0, wdec = 0, rivals = 0 } end
+	local last, first, before = nil, nil, ""
 	for n = 1, 14 do
-		text = text .. "8"
-		local name = figureSize(text)
-		ok(order[name], "a scale name: " .. tostring(name))
-		ok(order[name] <= last, "a longer figure never gets a bigger size (" .. n .. " digits)")
-		last = order[name]
-		seen[name] = true
-		if name ~= "title" then
-			ok(Th.MeasureText(text, name, "bold") * 1.08 <= 160, n .. " digits at " .. name .. " fit the 160 px room")
+		copper = tonumber(("8"):rep(n)) * 10000
+		s.update()
+		local text, size = s.per:GetText(), sizeOf(s.per)
+		ok(#text > #before, "the figure grows: " .. text)
+		before = text
+		if n == 1 then
+			first = size
+			eq(size, Th.SIZE.hero, "a short figure is hero")
 		end
-		-- the old rule: floor(40 * 160 / need) between 35 and 39 was snapped UP to 40 and overflowed
-		local need = Th.MeasureText(text, "hero", "bold") * 1.08
-		if need > 160 then
-			local old = math.max(22, math.floor(40 * 160 / need))
-			if old >= 35 and old <= 39 then band = text end
-		end
+		ok(not last or size <= last, "a longer figure never gets a bigger size (" .. n .. " digits: " .. tostring(last) .. ", " .. size .. ")")
+		last = size
+		ok(not T.H.truncation(s.per), text .. " is whole at " .. size)
+		ok(Th.MeasureText(text, size, "bold") <= s.per:GetWidth() + 0.5, text .. " at " .. size .. " fits its " .. s.per:GetWidth())
+		ok(s.per:GetLeft() >= s.hero:GetLeft() - 0.5 and s.per:GetRight() <= s.hero:GetRight() + 0.5, text .. " stays inside the page")
 	end
-	ok(seen.hero and seen.display and seen.title, "all three names are used as the text grows")
-	ok(band, "a figure in the old in-between band exists")
-	eq(Th.Snap(35), 40, "the old size for it snapped up to hero")
-	ok(Th.MeasureText(band, "hero", "bold") * 1.08 > 160, "hero overflows there")
-	eq(figureSize(band), "display", "now it takes display, which fits")
-	ok(Th.MeasureText(band, "display", "bold") * 1.08 <= 160, "and it fits")
+	ok(last < first, "the longest is smaller than the shortest: " .. last .. " and " .. first)
+	eq(#w.errors, 0, "no Lua errors")
 end)
 
 test("d3 l: a pill's label is named by its height: 50 high heading, 40 high body, 30 high sub", function()

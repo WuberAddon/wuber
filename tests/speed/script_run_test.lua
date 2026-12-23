@@ -337,15 +337,15 @@ test("script runs: the place clear of the action bars is the same place as befor
 	T.clean(w)
 end)
 
--- (20 before: the sheet's new shape is made of more pictures; version 3, to be set again when the Drive page and the sheets are joined)
-test("script runs: demand1 first open builds at most 30 widgets when empty, and lazy-creates s.empty", function()
+-- (20 before, then 30: 37, the page has the new head with its way back, and its sheet is made of more pictures; version 3)
+test("script runs: demand1 first open builds at most 40 widgets when empty, and lazy-creates s.empty", function()
 	local w, c = Scenes.world(H, {})
 	c.W.UI.Toggle(true) w:advance(1)
 	c.W.UI.SelectTab("Drive") w:advance(1)
 	local sess = M.open(c)
 	local r = sess:run("demand1 empty", function() c.W.Driver.ShowScreen("demand") end)
 	sess:close()
-	ok(r.new <= 30, "empty demand1 new widgets <= 30 (got " .. r.new .. "): " .. M.line(r))
+	ok(r.new <= 40, "empty demand1 new widgets <= 40 (got " .. r.new .. "): " .. M.line(r))
 	local s = c.W.UI.drive.screens.demand
 	ok(s and s.empty and s.empty:IsShown(), "s.empty created and shown when empty")
 	T.clean(w)
@@ -361,7 +361,31 @@ test("script runs: demand1 first open builds at most 30 widgets when empty, and 
 	sess2:close()
 	local s2 = c2.W.UI.drive.screens.demand
 	ok(s2 and s2.empty == nil, "s.empty is not created when demand has rows")
-	-- (36 before: 45, the row's card and its button too)
-	ok(r2.new <= 47, "non-empty demand1 new widgets <= 47 (got " .. r2.new .. "): " .. M.line(r2))
+	-- (36, then 45 with 47 allowed: 68, the place is a card of the new shape, cut in nine pictures, with a pill in it; version 3, opened by
+	-- hand, once a login)
+	ok(r2.new <= 72, "non-empty demand1 new widgets <= 72 (got " .. r2.new .. "): " .. M.line(r2))
 	T.clean(w2)
+end)
+
+-- (189 when written: the page has room for five places, and thirty make no row more)
+test("script runs: What riders want builds five rows for thirty places, and other places take the rows that are there", function()
+	local w, c = Scenes.world(H, {})
+	local places = {}
+	local function fill(name) for i = 1, 30 do places[i] = { place = name .. i, riders = 31 - i, low = 5000, high = 10000, newest = 120 } end end
+	fill("Place ")
+	c.W.Bounty.Demand = function() return places end
+	c.W.UI.Toggle(true) w:advance(1)
+	c.W.UI.SelectTab("Drive") w:advance(1)
+	local sess = M.open(c)
+	local r = sess:run("demand1 30 rows", function() c.W.Driver.ShowScreen("demand") end)
+	sess:close()
+	ok(r.new <= 200, "thirty places: new widgets <= 200 (got " .. r.new .. "): " .. M.line(r))
+	w:advance(3)
+	local before = #c.widgets
+	fill("Other ")
+	c.W.Driver.Refresh(true)
+	w:advance(2)
+	eq(table.concat(c:visibleTexts(), " "):find("Other 1", 1, true) ~= nil, true, "the other places are shown")
+	eq(#c.widgets - before, 0, "and nothing new was made for them")
+	T.clean(w)
 end)

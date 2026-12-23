@@ -113,36 +113,37 @@ end
 
 test("v24 words c: 4 Earnings: 'an hour' line, short stats line with its tooltip, legend, heatmap", function()
 	local w, a, W, e = earnings({ rides = 65, copper = 354000, tips = 29000, open = 1260, asks = 88 })
-	local sub = plain(e.perSub:GetText())
+	local sub = plain(e.hero.unit:GetText() .. " · " .. e.perSub:GetText())
 	ok(sub:find("^an hour open · average, "), "the line under the number starts 'an hour open · average, ': " .. sub)
 	ok(not sub:find("per open hour", 1, true), "no 'per open hour'")
-	local stats = plain(e.stats:GetText())
+	local tot = e.numbers.cells
+	local stats = plain(tot.rides.words:GetText() .. " · " .. tot.gold.words:GetText() .. " · " .. tot.open.words:GetText())
 	ok(not stats:find("tips)", 1, true), "the stats line has no tips: " .. stats)
 	ok(not stats:find("buyers asked", 1, true), "nor buyers asked")
 	ok(stats:find("^65 rides · "), "rides first: " .. stats)
 	ok(stats:find(" open$"), "ends open: " .. stats)
-	local tip = e.statsHit.wuberTip
+	local tip = e.numbers.wuberTip
 	ok(tip, "the stats line has a tooltip")
-	eq(plain(part(tip.title, e.statsHit)), stats, "its title is the short line")
-	local body = plain(part(tip.text, e.statsHit))
+	eq(plain(part(tip.title, e.numbers)), stats, "its title is the short line")
+	local body = plain(part(tip.text, e.numbers))
 	ok(body:find("88 riders asked", 1, true), "the body has the buyers asked: " .. body)
 	ok(body:find(" tips", 1, true), "and the tips: " .. body)
 	-- no tips: only the buyers
 	W.Drive.LogTotals = function() return { rides = 1, copper = 5000, tips = 0, open = 60, asks = 1 } end
 	e.update()
-	body = plain(part(e.statsHit.wuberTip.text, e.statsHit))
+	body = plain(part(e.numbers.wuberTip.text, e.numbers))
 	eq(body, "1 rider asked", "no tips: no tips part")
 	-- below the target
 	W.Drive.LogTotals = function() return { rides = 1, copper = 100, tips = 0, open = 600, asks = 0 } end
 	e.update()
-	ok(plain(e.perSub:GetText()):find("^an hour open · average, today · target "), "under target: 'an hour open · <span> · target <x>': " .. e.perSub:GetText())
+	ok(plain(e.hero.unit:GetText() .. " · " .. e.perSub:GetText()):find("^an hour open · average, today · target "), "under target: 'an hour open · <span> · target <x>': " .. e.perSub:GetText())
 	eq(plain(e.perSub:GetText()):find("your target", 1, true), nil, "no 'your target'")
 	-- the legend
-	eq(plain(e.chart.legend:GetText()), "Gold an hour, by time of day · average, today", "the legend")
-	local lt = e.chart.legendHit.wuberTip
+	eq(plain(e.chart.title:GetText() .. " · " .. e.chart.span:GetText()), "Gold an hour, by time of day · average, today", "the legend")
+	local lt = e.chart.wuberTip
 	ok(lt, "the legend has a tooltip")
-	eq(lt.title, "Gold an hour, by time of day", "its title (the rule's, without a period)")
-	eq(lt.text, "Hollow: under 30 min open", "its body")
+	eq(part(lt.title, e.chart), "Gold an hour, by time of day", "its title (the rule's, without a period)")
+	eq(part(lt.text, e.chart), "Hollow: under 30 min open", "its body")
 	eq(count(a, "hollow: under 30"), 0, "the rule is not on the screen")
 	-- the heatmap
 	eq(plain(e.heat.title:GetText()), "Best hours, last 7 days", "the heatmap title")

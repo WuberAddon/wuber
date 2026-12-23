@@ -109,5 +109,6 @@ T.test("buttons probe: simple_earnings 7 days and 30 days update earnings range"
 	local b30 = findControl(ctx, "30 days <Button> @Earnings.lua")
 	T.ok(b30 ~= nil, "30 days button found")
 	ctx.c:clickOn(b30.f)
+	ctx.w:advance(0.5) -- (3.0.0: the page is drawn again with the next frame)
 	T.ok(es.range == "month", "30 days sets range to month")
 end)

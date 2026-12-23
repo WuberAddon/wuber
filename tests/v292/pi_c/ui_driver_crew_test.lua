@@ -59,8 +59,8 @@ test("v292 pi UI.Driver.Crew: Casters' part slider syncs quietly when drive.cutC
 	W.Driver.ShowScreen("crew")
 	w:advance(2)
 	local s = screen(a)
-	ok(s and s.cutCaster, "the Casters' part slider exists")
-	eq(s.cutCaster:GetValue(), 40, "starts at 40%")
+	ok(s and s.split.slider, "the Casters' part slider exists")
+	eq(s.split.slider:GetValue(), 40, "starts at 40%")
 	local reentries = 0
 	local origFire = W.Fire
 	W.Fire = function(ev, key, ...)
@@ -71,7 +71,7 @@ test("v292 pi UI.Driver.Crew: Casters' part slider syncs quietly when drive.cutC
 	W.Fire("SETTINGS", "drive.cutCaster")
 	w:advance(0.5)
 	W.Fire = origFire
-	eq(s.cutCaster:GetValue(), 65, "slider updates when drive.cutCaster changes")
+	eq(s.split.slider:GetValue(), 65, "slider updates when drive.cutCaster changes")
 	eq(reentries, 1, "quiet Set does not re-fire drive.cutCaster SETTINGS")
 	T.clean(w)
 end)

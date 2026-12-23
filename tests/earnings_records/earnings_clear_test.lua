@@ -51,17 +51,14 @@ local function tap(a, w, e, i)
 	w:advance(1)
 end
 
-test("earnings clear 1: the best hour of the last 7 days is a gold line under All time and Best shift", function()
+test("earnings clear 1: the best hour of the last 7 days is a line under All time and Best shift", function()
 	for _, advanced in ipairs({ true, false }) do
 		local w, a, e, when = world(week, advanced)
 		ok(e.bestHour and e.bestHour:IsShown(), "the line shows")
 		eq(plain(e.bestHour:GetText()), "Best hour, last 7 days: " .. when.best .. " · 23g an hour", "weekday, hour and rate")
-		local r, g, b = e.bestHour:GetTextColor()
-		local gr, gg, gb = a.W.Theme.RGB("gold")
-		ok(math.abs(r - gr) + math.abs(g - gg) + math.abs(b - gb) < 0.01, "gold")
 		ok(e.bestHour:GetTop() <= e.bestShift:GetBottom() + 0.5, "under Best shift")
-		ok(not e.bestHour:IsTruncated(), "not cut")
-		if advanced then ok(e.chart.chartBox:GetTop() <= e.bestHour:GetBottom() + 0.5, "the chart starts under it") end
+		ok(not e.bestHour.words:IsTruncated(), "not cut")
+		if advanced then ok(e.chart:GetTop() <= e.bestHour:GetBottom() + 0.5, "the chart starts under it") end
 		-- the line keeps its 7 days whatever the period
 		tap(a, w, e, 3)
 		eq(plain(e.bestHour:GetText()), "Best hour, last 7 days: " .. when.best .. " · 23g an hour", "30 days chosen: still 7 days")
@@ -77,12 +74,12 @@ test("earnings clear 2: every per-hour figure names the span it averages", funct
 	local spans = { "average, today", "average, last 7 days", "average, last 30 days" }
 	for i, span in ipairs(spans) do
 		tap(a, w, e, i)
-		local sub = plain(e.perSub:GetText())
+		local sub = plain(e.hero.unit:GetText() .. " · " .. e.perSub:GetText())
 		ok(sub:find("^an hour open · " .. span .. " · "), "under the big figure: " .. sub)
 		ok(sub:find("10g", 1, true) and sub:find("target", 1, true), "the target stays: " .. sub)
-		eq(plain(e.chart.legend:GetText()), "Gold an hour, by time of day · " .. span, "the chart's legend")
-		ok(not e.chart.legend:IsTruncated(), "the legend is not cut")
-		local bar = e.chart.bars[tonumber(a.env.date and a.env.date("%H") or os.date("%H", a.env.time()))].hit
+		eq(plain(e.chart.title:GetText() .. " · " .. e.chart.span:GetText()), "Gold an hour, by time of day · " .. span, "the chart's legend")
+		ok(not e.chart.title:IsTruncated() and not e.chart.span:IsTruncated(), "the legend is not cut")
+		local bar = e.chart.bars[tonumber(a.env.date and a.env.date("%H") or os.date("%H", a.env.time()))]
 		local tip = bar.wuberTip.text
 		if type(tip) == "function" then tip = tip(bar) end
 		ok(plain(tip):find("per open hour · " .. span, 1, true), "a bar's tooltip: " .. plain(tip))
@@ -99,8 +96,9 @@ test("earnings clear 3: the best square's numbers show before any tap", function
 	-- a tap still wins, and stays
 	local other
 	for _, c in ipairs(e.heat.cells) do
-		if c ~= e.heat.bestCell then other = c break end
+		if c.id ~= e.data.heat.best then other = c break end
 	end
+	a:scrollIntoView(other)
 	a:clickOn(other)
 	w:advance(1)
 	e.update()
@@ -134,9 +132,9 @@ test("earnings clear 5: the labels that name the span are whole in all nine lang
 		for i = 1, 3 do
 			tap(a, w, e, i)
 			local spans = { a.W.L["average, today"], a.W.L["average, last 7 days"], a.W.L["average, last 30 days"] }
-			for name, fs in pairs({ sub = e.perSub, legend = e.chart.legend, best = e.bestHour }) do
+			for name, fs in pairs({ sub = e.perSub, legend = e.chart.span, best = e.bestHour.words }) do
 				if name ~= "best" then ok(plain(fs:GetText()):find(spans[i], 1, true), loc .. " " .. name .. ": " .. plain(fs:GetText())) end
-				ok(not fs:IsTruncated(), tostring(fs:GetWidth()) .. " lines=" .. tostring(fs.wuberLines) .. " wrapped=" .. tostring(fs.wuberWrapped) .. " font=" .. tostring(select(2, fs:GetFont())) .. " sw=" .. tostring(fs:GetStringWidth()) .. " h=" .. tostring(fs:GetStringHeight()) .. " chartshown=" .. tostring(e.chart.chartBox:IsShown()) .. " " .. loc .. " " .. name .. " is cut: " .. plain(fs:GetText()))
+				ok(not fs:IsTruncated(), tostring(fs:GetWidth()) .. " lines=" .. tostring(fs.wuberLines) .. " wrapped=" .. tostring(fs.wuberWrapped) .. " font=" .. tostring(select(2, fs:GetFont())) .. " sw=" .. tostring(fs:GetStringWidth()) .. " h=" .. tostring(fs:GetStringHeight()) .. " " .. loc .. " " .. name .. " is cut: " .. plain(fs:GetText()))
 			end
 		end
 		T.clean(w)
@@ -149,7 +147,7 @@ test("earnings clear 6: every square of the heat map can be scrolled to and tapp
 	for _, loc in ipairs({ false, "deDE", "esES", "esMX", "frFR", "koKR", "ptBR", "ruRU", "zhCN", "zhTW" }) do
 		for _, wide in ipairs({ false, true }) do
 			local w, a, e = world(week, true, loc or nil, wide)
-			local hm = (e.heatW and e.heatW:IsVisible()) and e.heatW or e.heat
+			local hm = e.heat
 			local where = (loc or "enGB") .. (wide and " unfolded" or " folded")
 			local lost = {}
 			for _, cell in ipairs(hm.cells) do

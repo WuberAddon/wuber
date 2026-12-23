@@ -36,9 +36,9 @@ test("d2 a: the Settings home is four groups of rows: Advanced mode, sections, t
 		ok(b.icon and b.disc and b.chevron, b.key .. ": icon disc and chevron")
 		ok(b.sub:GetText() ~= "", b.key .. ": what it is set to")
 	end
-	-- 12 between the groups, in order
+	-- 16 between the groups (3.0.0: was 12), in order
 	for i = 2, 4 do
-		ok(math.abs(f.groups[i - 1]:GetBottom() - f.groups[i]:GetTop() - 12) < 0.01, "12 between group " .. (i - 1) .. " and " .. i)
+		ok(math.abs(f.groups[i - 1]:GetBottom() - f.groups[i]:GetTop() - 16) < 0.01, "16 between group " .. (i - 1) .. " and " .. i)
 	end
 	ok(f.ver:IsShown() and f.ver:GetText():find("Wuber", 1, true), "the version line stays")
 	T.clean(w)
@@ -101,7 +101,7 @@ test("d2 a: every Settings page is groups of rows; headings are quiet, sentence 
 	ok(math.abs(t.row.group:GetRight() - t:GetRight() - 12) < 0.01, "the switch sits 12 from the card's right edge")
 	-- headings
 	local seen = {}
-	local muted = c.W.Theme.C.muted
+	local white = c.W.Theme.C.white
 	for _, h in ipairs(st.headings) do
 		local words = h:GetText()
 		seen[words] = true
@@ -109,7 +109,7 @@ test("d2 a: every Settings page is groups of rows; headings are quiet, sentence 
 		ok(words ~= "Riding" and words ~= "Map" and words ~= "This window", "no heading that is only the page's name: " .. words)
 		ok(words:sub(1, 1) == words:sub(1, 1):upper() and words ~= words:upper(), "sentence case: " .. words)
 		local r, g, b = h:GetTextColor()
-		ok(math.abs(r - muted[1]) < 0.01 and math.abs(g - muted[2]) < 0.01 and math.abs(b - muted[3]) < 0.01, "grey: " .. words)
+		ok(math.abs(r - white[1]) < 0.01 and math.abs(g - white[2]) < 0.01 and math.abs(b - white[3]) < 0.01, "in the colour of a heading (3.0.0): " .. words)
 	end
 	-- (the Settings diet) "Most used" and "Your card" are no longer drawn; the others only lose the page's name
 	ok(not seen["Most used"] and not seen["Your card"], "no Most used, no Your card")

@@ -25,17 +25,24 @@ local function client(loc, opts0)
 	return w, c
 end
 
+local function keyOf(c)
+	c.W.Drive.Heatmap = function() return { { wday = 3, hour = 20, copper = 29000, rides = 5, open = 60, asks = 6 } } end
+	local hm = c.W.Driver.BuildHeatmap(c.env.UIParent)
+	c.W.Driver.PaintHeatmap(hm, 7, "me")
+	return hm.key
+end
+
 test("locale rounds t: the earnings heat map's key says less and more in the shown language", function()
 	local want = { deDE = { "weniger", "mehr" }, frFR = { "moins", "plus" }, esES = { "menos", "más" }, ptBR = { "menos", "mais" }, ruRU = { "меньше", "больше" } }
 	for _, loc in ipairs({ "deDE", "frFR", "esES", "ptBR", "ruRU" }) do
 		local w, c = client(loc)
-		local f = c.W.Driver.BuildRampKey(c.env.UIParent)
+		local f = keyOf(c)
 		eq(f.less:GetText(), want[loc][1], loc .. ": less")
 		eq(f.more:GetText(), want[loc][2], loc .. ": more")
 		T.clean(w)
 	end
 	local w, c = client(nil)
-	local f = c.W.Driver.BuildRampKey(c.env.UIParent)
+	local f = keyOf(c)
 	eq(f.less:GetText(), "less", "English: less")
 	eq(f.more:GetText(), "more", "English: more")
 	T.clean(w)

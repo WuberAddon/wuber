@@ -152,7 +152,7 @@ end
 
 -- The place's own light on the glass: a wide soft glow in the zone's colour, inside the play area. card: how much of it is left once
 -- the finished card shows (its words must read on the light of every place)
-local GROUND = { size = 620, night = 0.55, day = 0.35, card = 0.4 }
+local GROUND = { size = 620, night = 0.55, day = 0.35, card = 0.3 }
 local function ground(area)
 	local f = CreateFrame("Frame", nil, area)
 	f:SetAllPoints(area)

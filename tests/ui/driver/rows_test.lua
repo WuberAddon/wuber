@@ -64,11 +64,11 @@ test("ui.driver.rows: P2 a lead's chat line fits its row at every width, never c
 			end
 		end
 	end
-	-- (lead age: the right-hand age takes width on the row, so the console row shows the whole quote without " · in chat", and the mini console falls back to "asked for Loch Modan")
-	eq(shown["340public" .. msgs[1]], ' · "Any summons to loch modan?"', "the console row: the whole quote (right-hand age takes the rest of the width)")
-	eq(shown["284public" .. msgs[1]], " · asked for Loch Modan", "the mini console: falls back to the place when the age takes right-hand width")
-	eq(shown["260public" .. msgs[2]], " · asked in chat", "a long line: falls back to asked in chat when age takes right-hand width")
-	eq(shown["240public" .. msgs[2]], " · asked in chat", "the narrowest: falls back to asked in chat when age takes right-hand width")
+	-- (3.0.0: the words have a line of their own, under the name and the age)
+	eq(shown["340public" .. msgs[1]], "asked for Loch Modan", "a wide small row: where to")
+	eq(shown["284public" .. msgs[1]], "asked in chat", "the small console: only how they asked")
+	eq(shown["260public" .. msgs[2]], "asked in chat", "a long line: only how they asked")
+	eq(shown["240public" .. msgs[2]], "asked in chat", "the narrowest: only how they asked")
 	T.clean(w)
 end)
 
@@ -320,9 +320,9 @@ test("ui.driver.rows row cache: skips widget writes on 10 unchanged redraws and 
 
 	-- Scale change -> immediate repaint
 	resetCounts()
-	a:fire("UI_SCALE_CHANGED")
+	W.Fire("TEXT_SCALE")
 	D.RefreshNow()
-	ok(total > 0, "UI_SCALE_CHANGED triggers repaint")
+	ok(total > 0, "a window drawn at another size triggers repaint")
 
 	T.clean(w)
 end)

@@ -650,11 +650,6 @@ local CHECKS = {
 		run = function() return methodPresence(gfn("WorldMapFrame"), "SetMapID", "WorldMapFrame") end,
 	},
 	{
-		id = "nameplate_clickthrough: verify nameplate overlay passes motion through",
-		title = "Frame:SetMouseMotionEnabled",
-		run = function(ctx) return methodPresence(ctx.frame, "SetMouseMotionEnabled", "Frame") end,
-	},
-	{
 		id = "disable_old_addon: click disable RitualRides and /reload",
 		title = "C_AddOns.DisableAddOn",
 		run = function() return fnPresence("C_AddOns.DisableAddOn", tfn("C_AddOns", "DisableAddOn")) end,

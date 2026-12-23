@@ -335,27 +335,27 @@ test("ui.driver.console: a crew chip says You for me, the short name for others,
 	local ann = { key = "ann smith", name = "Ann Smith", role = "helper", silent = true }
 	local zero = { key = "zed low", name = "Zed Low", role = "lock", shards = 0, app = true }
 	local b = D.SideChip(parent)
-	ok(b and b.name and b.count and b.cut and b.star, "the chip has name, count, cut and star")
+	ok(b and b.name and b.count and b.star, "the chip has name, count and star")
 	D.PaintSideChip(b, me, W.myKey)
 	eq(plain(b.name:GetText()), "You", "my own chip says You") -- Console.lua:PaintSideChip
-	eq(plain(b.count:GetText()), "7 shards", "my shards") -- Draw.lua:296 ChipCount
+	ok(plain(b.count:GetText()):find("^7 shards"), "my shards") -- Draw.lua:296 ChipCount
 	eq(b.turn, true, "it is my turn to cast")
 	ok(b.star:IsShown(), "the star shows on whose turn it is")
 	D.PaintSideChip(b, vex, W.myKey)
 	eq(plain(b.name:GetText()), "Vex Shade", "others by their whole name")
-	eq(plain(b.count:GetText()), "no Wuber", "a Warlock without Wuber: nobody sees their shards")
+	ok(plain(b.count:GetText()):find("^no Wuber"), "a Warlock without Wuber: nobody sees their shards")
 	eq(b.turn, false, "not their turn")
 	ok(not b.star:IsShown(), "no star")
 	D.PaintSideChip(b, ann, nil)
 	eq(b.turn, false, "no turn known: nobody has the star")
-	eq(plain(b.count:GetText()), "", "a helper has no shard count")
+	ok(plain(b.count:GetText()):find("^helper") and not plain(b.count:GetText()):find("shard"), "a helper has no shard count")
 	D.PaintSideChip(b, zero, nil)
-	eq(plain(b.count:GetText()), "0 shards", "zero shards is said, not hidden")
+	ok(plain(b.count:GetText()):find("^0 shards"), "zero shards is said, not hidden")
 	T.clean(w)
 end)
 
 -- guard: coverage, fable-2411 draft adopted in r52
-test("ui.driver.console: LaySideChips lays one chip per row 46 apart, returns the y under them, reuses chips and hides the extras", function()
+test("ui.driver.console: LaySideChips lays one chip per row, all as tall, returns the y under them, reuses chips and hides the extras", function()
 	local w, a, W, D = open()
 	local parent = D.ui.root
 	local list = { { key = W.myKey, name = T.ANITA, role = "lock", shards = 3, app = true },
@@ -363,14 +363,16 @@ test("ui.driver.console: LaySideChips lays one chip per row 46 apart, returns th
 		{ key = "ann smith", name = "Ann Smith", role = "helper" } }
 	local pool = {}
 	local y = D.LaySideChips(pool, parent, list, 10, nil)
-	eq(y, 10 + 3 * 46, "the y under three chips") -- Console.lua:LaySideChips
+	local step = pool[1]:GetHeight() + 6
+	eq(y, 10 + 3 * step, "the y under three chips") -- Console.lua:LaySideChips
 	eq(#pool, 3, "three chips made")
 	for i = 1, 3 do ok(pool[i]:IsShown(), "chip " .. i .. " shows") end
 	local _, _, _, _, y2 = pool[2]:GetPoint(1)
-	eq(y2, -(10 + 46), "the second chip sits 46 under the first")
+	eq(y2, -(10 + step), "the second chip sits right under the first")
+	eq(pool[3]:GetHeight(), pool[1]:GetHeight(), "every row as tall")
 	local first = pool[1]
 	y = D.LaySideChips(pool, parent, { list[1] }, 0, nil)
-	eq(y, 46, "one chip: 46 under y 0")
+	eq(y, step, "one chip: one row under y 0")
 	ok(pool[1] == first, "the chip is reused, not made again")
 	eq(#pool, 3, "the pool keeps the spare chips")
 	ok(pool[1]:IsShown() and not pool[2]:IsShown() and not pool[3]:IsShown(), "the extra chips are hidden, not shown stale")

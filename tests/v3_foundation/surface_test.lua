@@ -93,7 +93,7 @@ test("v3 surface: what a caller hides or colours stays so through themes and loo
 	mine.border:SetColor("teal")
 	local bare = Th.Card(host, 300, 60, { kind = "gold" })
 	bare.bg:SetShown(false)
-	for _, change in ipairs({ function() Th.SetTheme("fel") end, function() Th.SetLook("slab") end, function() card:SetHeight(90) mine:SetHeight(20) mine:SetHeight(60) end }) do
+	for _, change in ipairs({ function() Th.SetTheme("fel") end, function() Th.SetLook("phone") end, function() card:SetHeight(90) mine:SetHeight(20) mine:SetHeight(60) end }) do
 		change()
 		eq(shown(card.border), false, "the line stays hidden") eq(shown(card.shadow), false, "the shadow too") eq(shown(card.bg), true, "control: the fill is there")
 		eq(mine.border.colour, "teal", "the line keeps the caller's colour") eq(drawn(mine.bg), word(Th.RGB(Th.Look("gold.fill"), Th.Look("gold.alpha"))), "control: its fill follows the look")

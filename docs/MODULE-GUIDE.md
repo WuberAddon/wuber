@@ -192,7 +192,7 @@ Driver console screens, queue rows, sheets, crew wizard, raid view, and earnings
 - `Wuber/UI/Driver/Customers.lua` (`UI.Driver.Customers`): customer book UI, Note sheet, "Get Wuber" / "Gifted" marks, and Customers screen (`D.CustomerMenu`, `D.PaintMarks`, `D.CrewOwnMark`).
 - `Wuber/UI/Driver/Mini.lua` (`UI.Driver.Mini`): crew-offer card (`UI.CrewOffer`), floating mini console (`D.UpdateMini`), and driver toast/alert helpers (`UI.ShowDrive`).
 - `Wuber/UI/Driver/Decide.lua` (`UI.Driver.Decide`): "You Drive, You Decide", the drivers' first-time setup, one question a page; each answer sets the same setting Settings does (`D.SetupDue`, `D.ShowSetup`, `D.SetupDone`). Also the WUBER HOUR 4:15 pop-up card (`D.CheckWuberHourPop`, `D.ShowWuberHourPop`); `UI.Driver.State` registers its events.
-- `Wuber/UI/Clickers.lua` (`UI.Clickers`): the Clickers tab (`UI.ClickersBoard`) and the Crew page's "Ask for clickers" card with the offers heard (`D.ClickersCrew`).
+- `Wuber/UI/Clickers.lua` (`UI.Clickers`): the Clickers tab (`UI.ClickersBoard`) and the Crew page's "Ask for clickers" card with the offers heard (`UI.ClickersBoard.CrewCard`).
 
 ## `Wuber/UI/Map/`
 

@@ -17,7 +17,7 @@
 --   3.0.0: 2890 -> 2990 KB (limit 3080): the shared parts of version 3 (Theme/Tokens, Forms, Widgets, Stack, UI/Kit), the four looks and the list of where each new picture lies in its sheet are code and tables every login loads; the number of widgets a login makes did not grow. Before this was raised, T.SheetAt stopped making a table for every size of a picture (90 KB). Measured 3062 KB locally (3151 before that; 2.9.5 holds 2868).
 --   3.0.0: 3034 -> 3107 KB (limit 3200): the code of the new screens, which every login loads: the driver page's parts 15, the world's marks, the bird and the toasts 15, the flight map 7, the end of a ride 7, the map's pins 6, Eats 6, the map 3, the offer in the air 3, and smaller ones. Pages are still built when they are first opened. Measured 3190 KB locally, 3172 on a rented Linux machine.
 return {
-	memory = { login_kb = 3107, frozen_at = "3.0.0 (the shared parts, the looks, the window, and the new screens up to the offer in the air)" }, -- KB one login holds after a full collect; measured 3190 locally (3106 before)
+	memory = { login_kb = 3252, frozen_at = "3.0.0 (the limit is 3,350 KB: the code of the new screens)" }, -- KB one login holds after a full collect; measured 3295 with the driver pages and the clickers board joined (3190 before)
 	scenes = {
 	login                 = { chat = 0, sound = 0, alert = 0, raid = 0, auto = 1, ms = 1000 },
 	login_everything_off  = { chat = 0, sound = 0, alert = 0, raid = 0, auto = 1, ms = 1000 },

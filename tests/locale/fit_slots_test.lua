@@ -416,13 +416,14 @@ local function slotsOnce()
 	return scanned
 end
 
-test("text fit slots: the scan finds the kit's slots with their typed boxes (Skip tips 90x28, Reset to default 150x34, a main button)", function()
+test("text fit slots: the scan finds the kit's slots with their typed boxes (Stop 90x28, Reset to default 150x34, a main button)", function()
 	local sc = slotsOnce()
 	local by = {}
 	for _, s in ipairs(sc.slots) do by[slotKey(s)] = s end
-	local skip = by["UI/Coach.lua | Skip tips"]
-	ok(skip, "the Coach's Skip tips pill is a slot")
-	eq(skip and skip.w, 90, "Skip tips width") eq(skip and skip.h, 28, "Skip tips height") eq(skip and skip.lines, 1, "one line under 34 high")
+	-- (3.0.0: the pills of the guide and of the flight map card take their words from Mod.Data, so they are no typed slots)
+	local stop = by["UI/Settings/ThemePicker.lua | Stop"]
+	ok(stop, "the theme picker's Stop pill is a slot")
+	eq(stop and stop.w, 90, "Stop width") eq(stop and stop.h, 28, "Stop height") eq(stop and stop.lines, 1, "one line under 34 high")
 	local reset = by["UI/Driver/Messages.lua | Reset to default"]
 	ok(reset, "Messages' Reset to default pill is a slot")
 	eq(reset and reset.w, 150, "Reset width") eq(reset and reset.lines, 2, "two lines at 34 high")
@@ -430,16 +431,17 @@ test("text fit slots: the scan finds the kit's slots with their typed boxes (Ski
 	ok(#sc.slots >= 60, "at least 60 slots, got " .. #sc.slots)
 end)
 
-test("text fit slots: a pill is measured at its largest size, not its typed width (the German words in the Coach's 90-wide Skip tips)", function()
+test("text fit slots: a pill is measured at its largest size, not its typed width (German words that need more than was typed)", function()
 	local sc = slotsOnce()
-	local skip
-	for _, s in ipairs(sc.slots) do if slotKey(s) == "UI/Coach.lua | Skip tips" then skip = s end end
-	ok(skip, "the Coach's Skip tips pill is a slot")
-	if not skip then return end
-	local okF, why = fits("deDE", client("deDE").W, skip)
+	local W, seen = client("deDE").W, 0
+	for _, s in ipairs(sc.slots) do
+		if s.how == "grows" and not s.share and s.maxW > s.w and not fits("deDE", W, setmetatable({ maxW = s.w }, { __index = s })) then
+			if fits("deDE", W, s) then seen = seen + 1 end
+		end
+	end
 	-- (a client lives for one test: the next test makes its own)
 	forget()
-	ok(okF, "deDE Skip tips fits the pill at its largest size: " .. tostring(why))
+	ok(seen > 0, "some pill of the addon holds its German words only at its largest size")
 end)
 
 test("text fit slots: the largest size, read from a source the way the kit sizes boxes: a free pill grows to its parent's edge, a leaned, reserved or pinned one keeps its typed width", function()

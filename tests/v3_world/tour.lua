@@ -3,13 +3,13 @@
 local TOUR = {}
 
 TOUR[#TOUR + 1] = { at = 20, install = function(L, W, X, added)
-	local mod, homeWith = X.mod, X.homeWith
+	local mod = X.mod
 	-- the World view with both continents and a sea route
 	local Sea, WM = mod(W, "UI.Rider.SeaRoute"), mod(W, "UI.Rider.WorldMap")
 	if WM and type(WM.Show) == "function" and Sea then
 		L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "worldmap_sea", side = "rider", only = "unfolded",
 			title = "World view: both continents, price-tag pins, a sea route with the zeppelin arrow",
-			run = function(w) return homeWith(w) end,
+			run = function(w) return X.homeAlone(L, w) end,
 			post = function(w)
 				-- a Horde crossing (Orgrimmar to Undercity: flight, then the zeppelin) so the cut-edge arrow is drawn
 				if not WM.Show("world", { route = { from = "Orgrimmar", to = "Undercity" } }) then return "the World view isn't built" end

@@ -40,7 +40,11 @@ test("r33 h: HUNT-118: a busy driver's long grey line wraps to a second line, wh
 	ok(fs:IsTruncated() ~= true, "not truncated")
 	local row = fs:GetParent()
 	local busyH = row:GetHeight()
-	ok(busyH > shortH and busyH <= shortH + 24, "the driver card grew by a line (" .. busyH .. " vs " .. shortH .. ")")
+	-- (3.0.0) the card holds two lines at the height it keeps; it grows when they need more. The same air over and under its words
+	ok(busyH >= shortH and busyH <= shortH + 24, "the driver card holds a line more (" .. busyH .. " vs " .. shortH .. ")")
+	local _, _, _, _, y = fs:GetPoint(1)
+	local Th = r.W.Theme
+	ok(-y + Th.TextHeight(fs, 2) <= busyH - 10, "both lines stand inside it, with air under them: " .. -y .. " + " .. Th.TextHeight(fs, 2) .. " in " .. busyH)
 	T.clean(w)
 end)
 

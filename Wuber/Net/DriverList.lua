@@ -142,17 +142,18 @@ local quietKeys = {}
 -- summon (D field 21; none known goes after every known one), more confirmed summons (D field 22), the founder, and only then
 -- (3.0.0) the lower price; name and key as everywhere. A very low fare (DL.Quiet) goes last among those as ready as it is and
 -- leads nothing, VIG or not. Only fields the rider's client already heard and cleaned. Call refreshQuiet before a sort by it.
+-- The first four of them are one number (VIG, ready, quiet, WUBER HOUR, in that order; the smaller leads): a sort works it out once
+-- for each driver (sortBest) and not again at every comparison.
+local function leadOf(d)
+	local low = quietKeys[d.key] == true
+	return ((not low and isVigKey(d.key)) and 0 or 12) + readyRank(d) * 4 + (low and 2 or 0) + (d.wuberHour == true and 0 or 1)
+end
+local leads = {} -- driver -> its number, while a sort runs
 local function bestBefore(a, b)
-	local la, lb = quietKeys[a.key] == true, quietKeys[b.key] == true
-	local ga, gb = not la and isVigKey(a.key), not lb and isVigKey(b.key)
-	if ga ~= gb then return ga end
-	local ra, rb = readyRank(a), readyRank(b)
-	if ra ~= rb then return ra < rb end
-	if la ~= lb then return lb end
-	local wa, wb = a.wuberHour == true, b.wuberHour == true
-	if wa ~= wb then return wa end
+	local la, lb = leads[a] or leadOf(a), leads[b] or leadOf(b)
+	if la ~= lb then return la < lb end
 	local aa, ab = a.ahead or 0, b.ahead or 0
-	if ra == 0 and aa ~= ab then return aa < ab end
+	if aa ~= ab and readyRank(a) == 0 then return aa < ab end
 	local fa, fb = crewFull(a), crewFull(b)
 	if fa ~= fb then return fa end
 	local qa, qb = a.queue or 0, b.queue or 0
@@ -172,6 +173,13 @@ local function bestBefore(a, b)
 	local na, nb = tostring(a.name):lower(), tostring(b.name):lower()
 	if na ~= nb then return na < nb end
 	return tostring(a.key) < tostring(b.key)
+end
+
+local function sortBest(list)
+	for _, d in ipairs(list) do leads[d] = leadOf(d) end
+	local good, why = pcall(table.sort, list, bestBefore)
+	for _, d in ipairs(list) do leads[d] = nil end
+	if not good then error(why, 0) end
 end
 
 -- Warlock summon drivers only (excludes any Mage / Wuber Eats / raid beacon if ever present).
@@ -341,7 +349,7 @@ function DL.Sorted(order, filter)
 		end)
 	elseif order == "best" then
 		refreshQuiet(true)
-		table.sort(list, bestBefore)
+		sortBest(list)
 	end
 	return list
 end

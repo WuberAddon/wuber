@@ -1,15 +1,9 @@
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
+local Row = dofile(T.dir .. "/v3_drivers/row.lua")
 local function mkcard(r, extra)
-	local CM = r.W.Mod("UI.Rider.Cards")
-	local parent = r.env.CreateFrame("Frame", nil, r.env.UIParent)
-	local c = CM.buildCard(parent)
-	local d = { name = "Farra Way", key = "farra way", dest = "Ratchet", price = 5000, state = "open", team = 3,
-		service = "Farra's Rides", heard = r.env.GetTime() }
-	for k, v in pairs(extra or {}) do d[k] = v end
-	c.view = d
-	CM.fillCard(c, d)
-	return c, d, parent
+	local row, it, host = Row(r, extra)
+	return row, it.view, host
 end
 
 test("r47 c: C26r-1: Hide this driver loses its red warning colour after the first hover", function()

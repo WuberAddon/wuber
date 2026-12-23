@@ -46,8 +46,15 @@ local function sh(cmd)
 	return out
 end
 
-local ROOT = sh("pwd"):gsub("%s+$", "")
-local OUT = sh("pwd -W 2>/dev/null || pwd"):gsub("%s+$", "") .. "/tests/out"
+local _root, _out
+local function root()
+	if not _root then _root = sh("pwd"):gsub("%s+$", "") end
+	return _root
+end
+local function outDir()
+	if not _out then _out = sh("pwd -W 2>/dev/null || pwd"):gsub("%s+$", "") .. "/tests/out" end
+	return _out
+end
 local created = {}
 local function test(name, fn)
 	rawTest(name, function()
@@ -71,10 +78,10 @@ local PARTS = { "p01", "p02", "p03", "p04", "p05", "p06", "p07", "p08", "p09", "
 -- per-run folder under tests/out/, cleaned at the end of each test
 local function makeRepo()
 	seq = seq + 1
-	local d = OUT .. "/qc-noplain-" .. os.time() .. "-" .. math.floor(os.clock() * 1000000) .. "-" .. tostring({}):gsub("%W", "") .. "-" .. seq
+	local d = outDir() .. "/qc-noplain-" .. os.time() .. "-" .. math.floor(os.clock() * 1000000) .. "-" .. tostring({}):gsub("%W", "") .. "-" .. seq
 	created[#created + 1] = d
 	sh('mkdir -p "' .. d .. '/tools" "' .. d .. '/tests/out" "' .. d .. '/Wuber" "' .. d .. '/qc-cache"')
-	sh('cp "' .. ROOT .. '/tools/quick-check.sh" "' .. d .. '/tools/quick-check.sh"')
+	sh('cp "' .. root() .. '/tools/quick-check.sh" "' .. d .. '/tools/quick-check.sh"')
 	put(d .. "/tests/run.lua", "local NOT_AUTO = { tools = true }\n")
 	put(d .. "/tests/surface-guard.lua", "-- the guard is here, so the surface group may run\n")
 	put(d .. "/tools/tests-for.lua", "-- the fake Lua answers for it\n")
@@ -109,7 +116,8 @@ end
 
 -- run quick-check in the repo; returns its output and the calls the fake Lua logged
 local function run(d, env, flags)
-	local out = sh('cd "' .. d .. '" && : > tests/out/calls.txt && ' .. env .. ' QC_JOBS=2 QC_CACHE="' .. d .. '/qc-cache" WUBER_LUA="' .. d
+	-- (a guarded run of this very test must not hand its own switch on: the plain runs would all count as guarded ones)
+	local out = sh('cd "' .. d .. '" && : > tests/out/calls.txt && env -u WUBER_SURFACE ' .. env .. ' QC_JOBS=2 QC_CACHE="' .. d .. '/qc-cache" WUBER_LUA="' .. d
 		.. '/fakelua.sh" bash tools/quick-check.sh . --since HEAD~1 --no-ratchet ' .. flags .. '; echo "exit=$?"')
 	local calls = { plain = {}, surf = {}, plainCalls = 0, surfCalls = 0, filters = 0 }
 	local h = io.open(d .. "/tests/out/calls.txt", "rb")

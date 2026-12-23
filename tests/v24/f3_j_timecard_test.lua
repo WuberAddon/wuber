@@ -40,9 +40,9 @@ test("v280 time card: the small card shows the time saved, one news line, Read m
 	local e = Mod.NOTES[VER]
 	eq(card.news:GetText(), e.short or e[1], "one news line: the entry's short line, else its first line")
 	ok(H.visible(card.news), "the news line shows")
-	ok(not H.visible(card.text), "not the whole list")
+	ok(not (card.rows[1] and H.visible(card.rows[1])), "not the whole list")
 	eq(card.got.label:GetText(), "Read more", "the one button is Read more")
-	ok(not H.visible(card.notNow), "no Not now: the x is the one way to close")
+	ok(not (card.notNow and H.visible(card.notNow)), "no Not now: the x is the one way to close")
 	ok(H.visible(card.close), "the x")
 	ok(card.news:GetBottom() >= card.got:GetTop() - 0.01, "the words end above the button")
 	ok(card.saved:GetBottom() >= card.news:GetTop() - 0.01, "the time line stands above the news line")
@@ -62,8 +62,11 @@ test("v280 time card: Read more opens the whole list in the same card, and Got i
 	w:advance(0.5)
 	ok(up(Mod), "still the same card")
 	eq(card.expanded, true, "the whole list")
-	ok(H.visible(card.text), "the lines show")
-	ok(not H.visible(card.saved) and not H.visible(card.news), "the small card's lines go")
+	for i, line in ipairs(Mod.NOTES[VER]) do
+		ok(H.visible(card.rows[i]), "line " .. i .. " shows")
+		eq(card.rows[i].text:GetText(), line, "line " .. i)
+	end
+	eq(card.saved:GetText() .. card.news:GetText(), "", "the small card's lines go")
 	eq(card.got.label:GetText(), "Got it", "one button, Got it")
 	eq(W.db.newsSeen, "2.3.4", "reading is not closing")
 	c:clickOn(card.got)

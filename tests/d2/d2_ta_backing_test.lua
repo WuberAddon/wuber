@@ -119,6 +119,7 @@ test("d2 ta: Settings over the tab keeps the push with the cover: the panel trav
 	UI.OpenSettings()
 	w:advance(0.1)
 	local st = UI.settings
+	ok(st.panel.slices and st.panel.slices.mid, "the panel's own wall, cut in three: this handset has no glass")
 	local c = st.pages
 	ok(c.wuberPageCover and c.wuberPageCover:IsShown(), "the cover dims the tab")
 	ok(not (c.wuberPageBacking and c.wuberPageBacking:IsShown()), "no fill: the panel has its own")

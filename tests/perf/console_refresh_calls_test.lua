@@ -102,6 +102,8 @@ end
 local function strip(text)
 	return (text:gsub("[^\n]+", function(line)
 		if line:find("qglass", 1, true) then return "" end
+		-- (3.0: the portal over an empty list breathes while the driver is open, and stands still where the breath was when they close)
+		if line:find("^consoleroot%.empty%.portal") then return (line:gsub(" a%d+%.%d+", "")) end
 		if line:find("^consoleroot%.status") or line:find("^consoleroot%.fare") or line:find("^consoleroot%.today") then
 			return (line:gsub(" %d+%.%d+x%d+%.%d+", ""))
 		end
@@ -186,10 +188,14 @@ test("perf console refresh: after many changes the console looks as a console pa
 			if wide == false and s.wide == nil then s.wide = false end
 			if wide == false and step[1] == "the window wide again" then s.wide = false end
 			used.put(s)
+			settle(used.D)
+			used.w:advance(0.05) -- (the empty page's portal comes a frame after its words)
 			local got = settle(used.D)
 			-- the same state in a new world, painted once (a few refreshes only for the strip to settle)
 			local fresh = world(s.wide ~= false)
 			fresh.put(s)
+			settle(fresh.D)
+			fresh.w:advance(0.05)
 			same(settle(fresh.D), got, ("step %d (%s), %s"):format(i, step[1], wide and "wide" or "narrow"), i >= 14)
 			fresh.w:advance(0) -- (the other world is dropped here)
 			T.clean(fresh.w)
@@ -217,10 +223,10 @@ test("perf console refresh: a row the paint leaves alone gives its height to the
 			eq(r.paintH, r:GetHeight(), "an unchanged row says its height, row " .. i)
 		end
 	end
-	-- a new look for one row: it is repainted, so it says nothing and the list reads the height itself
+	-- a new look for one row: it is repainted and says its new height (3.0.0: it said nothing and the list read it)
 	list[2].state = "arrived"
 	D.PaintRow(v.rows[2], list[2], D.ui.at)
-	eq(v.rows[2].paintH, nil, "a repainted row leaves no height")
+	eq(v.rows[2].paintH, v.rows[2]:GetHeight(), "a repainted row says its new height")
 	T.clean(w)
 end)
 

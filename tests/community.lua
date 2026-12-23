@@ -239,7 +239,7 @@ test("community: the Join card shows for drivers with an invitation and accepts 
 	ok(hasText(d, "Join the Wuber community"), "the card: " .. list(d:visibleTexts(), "; "))
 	ok(hasText(d, "Its member list helps riders find you across realms."), "its line (SPEC5 community: no channel)")
 	ok(not hasText(d, "Tip: join the Wuber community for more visibility"), "the hint gives way")
-	local joinFs = d:findText("Join")[1]
+	local joinFs = d:findText("^Join$", true)[1] -- (the button, not the card's title)
 	ok(joinFs and joinFs:GetParent().wuberTip, "Join has a tooltip")
 	w:advance(60)
 	eq(d.acceptInvitationCalls, nil, "never accepted without a click")

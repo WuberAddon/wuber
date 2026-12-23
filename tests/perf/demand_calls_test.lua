@@ -53,9 +53,13 @@ local function partsOf(card, rows)
 	return all
 end
 
-local function forget(card, rows)
-	for _, r in ipairs(rows) do r.drawn, r.atY, r.on = nil, nil, nil end
-	card.heightIs = nil
+-- everything is written and placed anew at the next update
+local function forget(theme, card, rows)
+	theme.Forget(card)
+	for _, r in ipairs(rows) do
+		theme.Forget(r)
+		r.natural = nil
+	end
 end
 
 local function snap(card, rows)
@@ -98,8 +102,8 @@ test("perf demand: the card and the sheet after a change of data and back look l
 		card:Update()
 		sheet.update()
 		local usedCard, usedSheet = snap(card, card.rows), snap(sheet.frame, sheet.rows)
-		forget(card, card.rows)
-		for _, r in ipairs(sheet.rows) do r.drawn, r.atY, r.on = nil, nil, nil end
+		forget(W.Theme, card, card.rows)
+		forget(W.Theme, sheet.frame, sheet.rows)
 		card:Update()
 		sheet.update()
 		eq(usedCard, snap(card, card.rows), "card: " .. what)
@@ -135,15 +139,15 @@ test("perf demand: the card and the sheet after a change of data and back look l
 	both("the theme back")
 	local poppins = W.Theme.poppins
 	W.Theme.poppins = false
+	W.Fire("FONT_READY") -- (as when a font comes late: every part is measured again)
 	both("the client's own font")
 	W.Theme.poppins = poppins
+	W.Fire("FONT_READY")
 	both("Inter again")
-	-- a coin written from outside (a theme change repaints it to its own colour) is written right at the next update
-	card.rows[1].coin:SetVertexColor(1, 0, 0)
+	-- words and a colour written from outside are right again after a theme change, which repaints everything
+	card.rows[1].word:SetTextColor(1, 0, 0)
+	card.rows[2].rest:SetText("somebody else wrote this")
 	W.Theme.SetTheme("rose")
-	both("after a theme that repaints the coins")
-	-- the row shown here, a label written from outside
-	card.rows[2].sub:SetText("somebody else wrote this")
-	both("a label written from outside")
+	both("after a theme that repaints the rows")
 	T.clean(w)
 end)

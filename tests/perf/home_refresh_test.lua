@@ -24,7 +24,7 @@ end
 local function alphas(c)
 	local out = {}
 	for key, card in pairs(c.W.UI.state.cards or {}) do
-		if card.key and card:IsShown() then out[#out + 1] = key .. "=" .. ("%.2f"):format(card:GetAlpha()) end
+		if card.key and card:IsShown() then out[#out + 1] = key .. "=" .. ("%.2f %.2f %s"):format(card:GetAlpha(), (card.title:GetTextColor()), tostring(card.ride:IsShown())) end
 	end
 	table.sort(out)
 	return table.concat(out, " ")
@@ -71,8 +71,11 @@ test("perf home: drivers come and go, pause and open, a place is searched and cl
 	local w2, c2 = openHome(20, PAUSED)
 	local twin, twinAlpha = snapshot(c2), alphas(c2)
 	same(used, twin, "the same texts in the same places")
-	eq(usedAlpha, twinAlpha, "paused rows faded, the others not")
-	ok(usedAlpha:find("=0.55", 1, true) ~= nil, "a paused row is faded")
+	eq(usedAlpha, twinAlpha, "paused rows quiet, the others not")
+	-- (3.0.0: a paused row says its name in the quiet colour and has no Ride; it was the whole row at 0.55)
+	local quiet = ("%.2f"):format((W.Theme.RGB("quiet")))
+	ok(usedAlpha:find("=1.00 " .. quiet .. " false", 1, true) ~= nil, "a paused row is quiet: " .. usedAlpha:sub(1, 200))
+	ok(usedAlpha:find(" true", 1, true) ~= nil, "an open row has Ride")
 	eq(#w.errors, 0, "no Lua error")
 end)
 

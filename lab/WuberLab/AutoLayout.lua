@@ -180,6 +180,18 @@ local function homeWith(W)
 	return true
 end
 
+-- Ride home for a shot that is judged alone: the big button and the small console of the driver shots before it step aside
+-- (the button's own saved choice, for this shot only). A tip or a map beside the window has no room next to them.
+local function homeAlone(w)
+	local Cast, DR, D = mod(w, "Drive.Cast"), w.Drive, w.Driver
+	local kept = Cast and type(Cast.btnDB) == "function" and Cast.btnDB()
+	if type(kept) == "table" then shotStub(kept, "shown", false) end
+	local ok = homeWith(w) -- (first: in the Drive tab's own place the button always shows)
+	if type(DR) == "table" and type(DR.Button) == "table" and type(DR.Button.Refresh) == "function" then DR.Button.Refresh() end
+	if type(D) == "table" and type(D.SyncMini) == "function" then D.SyncMini() end
+	return ok
+end
+
 local function refreshUI(w)
 	if type(w.UI.RefreshNow) == "function" then w.UI.RefreshNow() end
 end
@@ -277,7 +289,7 @@ screen({ id = "tipcard", side = "rider", unfold = true,
 	title = "Login tip card: the longest tip, in the phone",
 	need = gate("login tips (UI.Tips)", function(W) local T = mod(W, "UI.Tips") return T and type(T.ShowNow) == "function" end),
 	run = function(w)
-		homeWith(w)
+		homeAlone(w)
 		local Tips = mod(w, "UI.Tips")
 		local TT = mod(w, "UI.TipTexts")
 		local id
@@ -307,7 +319,7 @@ screen({ id = "worldmap_sea", side = "rider", only = "unfolded",
 		local WM = mod(W, "UI.Rider.WorldMap")
 		return WM and type(WM.Show) == "function" and mod(W, "UI.Rider.SeaRoute")
 	end),
-	run = function(w) return homeWith(w) end,
+	run = homeAlone,
 	post = function(w)
 		local WM = mod(w, "UI.Rider.WorldMap")
 		-- a Horde crossing (Orgrimmar to Undercity: flight, then the zeppelin) so the cut-edge arrow is drawn

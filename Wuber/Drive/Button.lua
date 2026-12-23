@@ -4,7 +4,7 @@
 -- API: DR.AutoScale, DR.Scale, DR.SetScale, DR.ResetPosition, DR.ApplyBinding, DR.SetKey, B.Place,
 --   B.Dock, B.Floating, B.Docked, B.Solo, B.MiniRows, B.SetShown, B.SetLocked, B.Locked, B.CanMove, B.StartDrag, B.StopDrag,
 --   B.KeepClosed, B.PlacedBox, B.Refresh, B.Clicked,
---   DR.BuildButton, DR.SkipTarget, DR.Skip
+--   DR.BuildButton, DR.SkipTarget, DR.CanSkip, DR.Skip
 -- Internals: (none). the ticker's watch: a wanted floating button that is hidden, faded,
 --   off the screen or under the window is re-placed; one that cannot clear the window goes above it,
 --   alone (round 31: B.Solo, its console would cover the phone), at the screen's least covering corner.
@@ -21,9 +21,11 @@
 --   (You Drive, You Decide) a place the player gave it (W.Char().btnPos, per character; the account's old
 --   btnDB().pos is taken once) is never moved for the window: it lies above the window there, and the window opens beside it: UI.Window.
 -- Uses: Drive.Cast, Drive.Plan
--- Later: (none)
+-- Later: UI.Driver.Mini (D.MiniSize: how large the console under the button is), UI.Driver.Console (D.Slot, D.SheetOpen: whether the slot is still free)
 -- Events: listens On PLAYER_REGEN_DISABLED, On PLAYER_REGEN_ENABLED, login, Listen DRIVE, Listen
---   DRIVE_CREW, Listen PROVIDER, Listen FOLD, login, On DISPLAY_SIZE_CHANGED, On UI_SCALE_CHANGED, Listen SETTINGS (miniScale); fires -
+--   DRIVE_CREW, Listen PROVIDER, Listen FOLD, login, On DISPLAY_SIZE_CHANGED, On UI_SCALE_CHANGED, On GLOBAL_MOUSE_DOWN,
+--   On GLOBAL_MOUSE_UP, Listen SETTINGS (miniScale, scale), Listen WINDOW_DRAG,
+--   Listen PAGE (in a drag); fires -
 -- Standalone: no
 -- Test: tests/drive/button_test.lua
 -- From: Drive_Button.lua 1019-1615 (Wuber 2.2.1)
@@ -102,6 +104,15 @@ local function stepTitleTo(t, T, px)
 	t.wuberBase = wasBase
 end
 
+-- (3.0.0) How much taller than its letters' size the game draws a line of this label: nothing in Wuber's own font, about a tenth in the
+-- Chinese and Korean clients' fonts, where the title stood above the card.
+local function lineTaller(fs, px)
+	local T, own = W.Theme, type(W.Locale) == "table" and W.Locale.font or nil
+	if not own or not T.Try then return 1 end
+	local h, n = num(T.Try(fs, "GetStringHeight")), math.max(1, tonumber(T.Try(fs, "GetNumLines")) or 1)
+	local size = n * T.DrawnSize(px) + (n - 1) * T.Spacing(px)
+	return h and size > 0 and math.min(1.15, math.max(1, h / size)) or 1 -- (the client fonts measured: 1.11 to 1.14)
+end
 layoutWords = function(b)
 	local T, t, s = W.Theme, b.title, b.sub
 	if not (T and T.DrawnSize and T.Spacing and T.MeasureText and T.Lines and t and s) then return end
@@ -117,7 +128,9 @@ layoutWords = function(b)
 	if fight then return end
 	local tpx, spx = t.wuberPx or t.wuberBase, s.wuberPx or s.wuberBase
 	local ty, sy = 2, -6
-	if slim then
+	-- (3.0.0) floating, three lines in a font of taller lines stood on the bar, two close to it: placed as on the slim button
+	local tall = not slim and lineTaller(s, spx) > 1 and math.max(subLines(b, spx), tonumber(T.Try(s, "GetNumLines")) or 1) >= 2
+	if slim or tall then
 		local h = num(b:GetHeight()) or HEIGHT
 		local usable = h - 3 -- above the 3px bottom accent bar
 		local numLines = tonumber(T.Try and T.Try(s, "GetNumLines")) or 1
@@ -131,35 +144,42 @@ layoutWords = function(b)
 			pcall(t.SetWordWrap, t, false)
 			tl = 1
 		end
-		-- Under a 2-line title on a slim button, reserve room for 2 sub lines so a borderline real wrap stays above the bar.
-		if tl >= 2 and hasSub and sl < 2 then sl = 2 end
-		local th = tl * T.DrawnSize(tpx) + (tl - 1) * T.Spacing(tpx)
-		local sh = hasSub and (sl * T.DrawnSize(spx) + (sl - 1) * T.Spacing(spx)) or 0
+		local tTall, sTall = lineTaller(t, tpx), lineTaller(s, spx)
+		local th = math.ceil(tTall * (tl * T.DrawnSize(tpx) + (tl - 1) * T.Spacing(tpx)))
+		-- Under a 2-line title on a slim button, reserve room for 2 sub lines so a borderline real wrap stays above the bar,
+		-- where there is room for them.
+		if tl >= 2 and hasSub and sl < 2 and th + 2 + sTall * (2 * T.DrawnSize(spx) + T.Spacing(spx)) <= usable then sl = 2 end
+		local sh = hasSub and math.ceil(sTall * (sl * T.DrawnSize(spx) + (sl - 1) * T.Spacing(spx))) or 0
 		local gap = hasSub and 4 or 0
 		local total = th + gap + sh
 		if hasSub and total > usable - 2 then gap, total = 2, th + 2 + sh end
 		-- Never shrink below body (14): if a display/title/heading line + sub exceeds the slim height, step the title down.
-		if hasSub and total > usable and tl == 1 and T.SCALE and T.SIZE then
+		-- (3.0.0) Over two lines a big title touched the card's edge: there it gives way for a little air (3 above, 3 over the bar).
+		local goal = (total > usable or sl ~= 2) and usable or usable - 6
+		if hasSub and total > goal and tl == 1 and T.SCALE and T.SIZE then
 			local bodyPx = T.SIZE.body or 14
 			for i = #T.SCALE, 1, -1 do
 				local cand = T.SCALE[i]
 				if cand < tpx and cand >= bodyPx then
-					local cth = T.DrawnSize(cand)
+					local cth = math.ceil(tTall * T.DrawnSize(cand))
 					local ctot = cth + gap + sh
-					if ctot <= usable or cand == bodyPx then
+					if ctot <= goal or cand == bodyPx then
 						stepTitleTo(t, T, cand)
 						tpx, th, total = cand, cth, ctot
-						if ctot <= usable then break end
+						if ctot <= goal then break end
 					end
 				end
 			end
 		end
+		if hasSub and total > usable then gap, total = 0, th + sh end
 		-- Centre inside the slim button above the 3px bottom accent bar (center is +1.5 from LEFT).
 		local top = math.min(h / 2, math.max(-h / 2 + 3 + total, total / 2 + 1.5))
+		-- (room kept for a second line the game does not draw: the words as low as that line would allow)
+		if tl == 1 and sl == 2 and numLines == 1 then top = math.min(top, -h / 2 + 5 + total) end
 		ty = math.floor(top - th + 0.5)
 		sy = ty - gap
 	else
-		local sl = subLines(b, spx)
+		local sl = math.max(subLines(b, spx), tonumber(T.Try and T.Try(s, "GetNumLines")) or 1)
 		if sl >= 3 then
 			local h = num(b:GetHeight()) or HEIGHT
 			-- (a title allowed two lines keeps word wrap on: the game may wrap it where the estimate saw one line)
@@ -249,15 +269,23 @@ function DR.AutoScale()
 	return math.max(1, math.min(2.2, math.floor(1800 / h * 10 + 0.5) / 10))
 end
 
--- (2.6.5) Small game windows: until a size is chosen, the button and its console under it (at most MINI_H tall, below)
+-- (E3) The console under the floating button (UI.Driver.Mini) says how large it is: its least width, its height with that many
+-- riders (nil: as a rule) and the most riders it lists, in its own units. No console: no room is kept for one.
+local function miniSize(rows)
+	local D = W.Driver
+	if type(D) ~= "table" or type(D.MiniSize) ~= "function" then return 0, 0, 0 end
+	return D.MiniSize(rows)
+end
+
+-- (2.6.5) Small game windows: until a size is chosen, the button and its console under it (miniSize)
 -- take at most 30% of the screen's width and 45% of its height on a short screen (1280x720 or 1366x768 at UI scale 1),
 -- a share that grows to 40% and 75% on a tall one (T.ScreenShare), so big screens keep the size they had. Never under
 -- SHARE_MIN (the console's smallest texts stay readable). A size the player chose (Big button size) is kept as chosen.
 local SHARE_SHORT, SHARE_TALL, SHARE_MIN = { 0.30, 0.45 }, { 0.40, 0.75 }, 0.8
-local MINI_TALL = 300 -- the console's most (MINI_H, below)
 local function shareCap()
 	local T = W.Theme
-	local s = T and T.ScreenShare and T.ScreenShare(WIDTH, HEIGHT + MINI_TALL, SHARE_SHORT, SHARE_TALL)
+	local _, tall = miniSize()
+	local s = T and T.ScreenShare and T.ScreenShare(WIDTH, HEIGHT + tall, SHARE_SHORT, SHARE_TALL)
 	return s and math.max(SHARE_MIN, s) or nil
 end
 
@@ -399,6 +427,28 @@ local function wanted()
 	return true
 end
 
+-- The layer of the docked button: always one that no click in the window can lift the window into (WuberFrame is a toplevel
+-- frame: the game raises it above every frame of its own strata whenever it is shown or clicked).
+--   the window in its usual layer: FULLSCREEN_DIALOG, a hundred levels above it, as its other secure overlays (the author 18 Nov);
+--   (3.0.0) the window in that layer itself (the world map is open, or it was opened from the game's Options), or the map at the
+--   top of it: TOOLTIP, at a LOW level. In a fight the button can't be moved, and once its slot is gone the window goes above it
+--   there: at the last level (10000) nothing could, and its old place was a dead spot.
+local TOP_LEVEL = 0 -- (tips stand on TOOLTIP too, at level 1: they stay over the button)
+local function dockLayer()
+	local win, kit = WuberFrame, W.Mod("UI.Kit")
+	local wl = win and N(win:GetFrameLevel()) or 0
+	local strata, level = "FULLSCREEN_DIALOG", math.min(10000, wl + 100)
+	if not (kit and kit.OverMap and kit.StrataRank) then return strata, level end
+	local usual, mapKey = kit.StrataRank(strata), nil
+	strata, level, mapKey = kit.OverMap(strata, level)
+	local wr = win and win.GetFrameStrata and kit.StrataRank(win:GetFrameStrata()) or 0
+	-- (the map shows: the window follows it into that layer within a second, so the button does not wait for it)
+	if wr < usual and (mapKey or "") == "" then return strata, level end
+	level = wr > usual and math.min(10000, wl + 100) or TOP_LEVEL
+	strata, level = kit.OverMap("TOOLTIP", level, false)
+	return strata, level
+end
+
 local function placeDocked(b, slot)
 	-- (issue 11) while the window is dragged out of combat the card is anchored to its slot, so it moves with
 	-- the window every frame; nothing here moves it until the drag ends
@@ -409,26 +459,8 @@ local function placeDocked(b, slot)
 	local ue = N(UIParent:GetEffectiveScale())
 	if not (l and bt and w and h and se and ue) or w <= 0 or h <= 0 or ue <= 0 then return false end
 	local s = se / ue
-	local win = WuberFrame
-	-- (the author 18 Nov) a strata above the window, like its other secure overlays: WuberFrame is a
-	-- toplevel frame, which the game raises above every frame of its own strata whenever it is
-	-- shown or clicked, so in that strata the button ended under its slot and clicks fell on the
-	-- slot. Frame levels stop at 10000.
-	local strata = "FULLSCREEN_DIALOG"
-	local level = math.min(10000, ((win and N(win:GetFrameLevel())) or 0) + 100)
-	-- the open world map too: it is raised to the top of its layer when the game opens it, which may be after the
-	-- button was placed (the Drive tab up, then the map): the button goes above it, and back when the map shuts
 	local kit = W.Mod("UI.Kit")
-	if kit and kit.OverMap then strata, level = kit.OverMap(strata, level) end
-	-- (2.9.5) over the open map the window shares this strata and may be raised to the very top (levels stop at 10000): with
-	-- no room left above it there, the button goes one strata up, or it lay behind the window (no words, no click)
-	if win and kit and kit.StrataRank and win.GetFrameStrata and strata ~= "TOOLTIP" then
-		local wr, sr = kit.StrataRank(win:GetFrameStrata()), kit.StrataRank(strata)
-		local wl = N(win:GetFrameLevel()) or 0
-		if wr > sr or (wr == sr and level < wl + 100) then
-			strata, level = "TOOLTIP", wr > kit.StrataRank("FULLSCREEN_DIALOG") and math.min(10000, wl + 100) or 1
-		end
-	end
+	local strata, level = dockLayer()
 	local sx, sy = 0, 0
 	if kit and kit.ScreenOrigin then sx, sy = kit.ScreenOrigin() end
 	local sig = ("D%.1f:%.1f:%.1f:%.1f:%.4f:%s:%d:%.1f:%.1f"):format(l, bt, w, h, s, tostring(strata), level, sx, sy)
@@ -449,14 +481,10 @@ local function placeDocked(b, slot)
 	return true
 end
 
--- The floating button and the mini console under it (about MINI_H tall, at the
+-- The floating button and the mini console under it (miniSize, at the
 -- button's scale) must stay on screen and clear of the open phone. The handset hangs outside
 -- WuberFrame (bezel at the sides, status bar on top, home strip below), so its box is the
 -- window padded by UI.PHONE. In UIParent units; nil when the window is not shown.
-local MINI_H = 300
--- (round 31, HUNT-94) the console's own measures (UI.Driver.Mini, its units): 8 above the rows, 48 a row, 16 the
--- "+N more" line and 38 the pills; at most four rows
-local MINI = { rows = 4, row = 48, base = 90 } -- (base: the foot's two lines, Pause / Close and Main window)
 local winBoxBuf = {}
 local settledWinBox = {}
 local function copyWinBox(live)
@@ -488,7 +516,7 @@ local function phoneControls()
 	local ue = N(UIParent:GetEffectiveScale())
 	if type(win) ~= "table" or not ue or ue <= 0 or type(win.GetChildren) ~= "function" then return out end
 	local function walk(f, depth)
-		if depth > 12 or type(f) ~= "table" then return end
+		if depth > 40 or type(f) ~= "table" then return end -- (the rows of a list lie some twenty frames deep)
 		local ot = type(f.GetObjectType) == "function" and f:GetObjectType() or nil
 		if (ot == "Button" or ot == "CheckButton") and f:IsVisible() and f:IsMouseEnabled() then
 			local l, r, bt, tp, e = N(f:GetLeft()), N(f:GetRight()), N(f:GetBottom()), N(f:GetTop()), N(f:GetEffectiveScale())
@@ -572,7 +600,8 @@ local function keepClear(b, s, free, placed)
 	-- (2.9.0, any size) a Large console is wider than the button it hangs from (their left edges are one line): the
 	-- room kept is as wide as the wider of the two, so it keeps off the window and on the screen at every size
 	local dsz = W.UI and type(W.UI.DriveScale) == "function" and N(W.UI.DriveScale()) or 1
-	local gw = math.max(240, WIDTH) * s * math.max(1, dsz)
+	local mw, tall, most = miniSize()
+	local gw = math.max(mw, WIDTH) * s * math.max(1, dsz)
 	local bh = HEIGHT * s
 	-- (You Drive, You Decide) a place the player chose ignores the main window: only the screen's edge clamps it
 	local bx = (not placed) and state.winBox or nil
@@ -632,12 +661,12 @@ local function keepClear(b, s, free, placed)
 	-- can still keep off the chat and the minimap)
 	-- (2.9.0) the console has its own size on top of the button's (W.UI.DriveScale: Small, Medium = 1, Large)
 	local ms = s * dsz
-	local room = MINI_H * ms
+	local room = tall * ms
 	local mh = miniHeight()
 	local function asNow() state.miniKey = tostring(mh and math.floor(mh + 0.5) or "-") end -- the watch re-places when it changes
-	local function rowsRoom(n) return (MINI.base + MINI.row * n) * ms + 8 end
+	local function rowsRoom(n) return select(2, miniSize(n)) * ms + 8 end
 	state.miniKey, state.miniRows = nil, nil
-	-- (2.6.5) a console taller than MINI_H (four rows with the "+N more" line and its foot) gets room for its whole
+	-- (2.6.5) a console taller than it is as a rule (four rows with the "+N more" line and its foot) gets room for its whole
 	-- height, so its foot keeps off the chat on a short screen (1024x768: 17 more reached into the chat); re-placed when it changes
 	if mh and mh * ms + 8 > room then
 		room = mh * ms + 8
@@ -646,8 +675,9 @@ local function keepClear(b, s, free, placed)
 	if bh + room > sh then
 		-- (round 31, HUNT-94) and the console has only the rows that room holds (B.MiniRows; "+N more in Wuber's
 		-- Drive tab" says where the rest are): a raid-sized list at 2.2 on 768 units hung 20 off the bottom
-		local n = math.max(0, math.min(MINI.rows, math.floor(((sh - bh - 8) / ms - MINI.base) / MINI.row)))
-		if n < MINI.rows then state.miniRows = n end
+		local n = most
+		while n > 0 and rowsRoom(n) > sh - bh do n = n - 1 end
+		if n < most then state.miniRows = n end
 		room = math.min(mh and (mh * ms + 8) or rowsRoom(n), rowsRoom(n))
 		asNow()
 	end
@@ -670,7 +700,7 @@ local function keepClear(b, s, free, placed)
 	-- button alone has a clear one
 	if bx and (not x or not clear) then
 		-- (round 31) a shorter console first: fewer rows where that has a clear place
-		for n = (state.miniRows or MINI.rows) - 1, 1, -1 do
+		for n = (state.miniRows or most) - 1, 1, -1 do
 			local g = bh + rowsRoom(n)
 			local x2, y2, c2, m2 = find(g)
 			if x2 and c2 and g < gh - 0.5 then
@@ -790,7 +820,7 @@ local function fitBeside(bx, s)
 	local sw = N(UIParent:GetWidth())
 	if not (bx and sw) then return nil end
 	local room = math.max(bx[1] - 8, sw - bx[2] - 8) - 2
-	local fit = math.floor(room / math.max(240, WIDTH) * 100) / 100
+	local fit = math.floor(room / math.max((miniSize()), WIDTH) * 100) / 100
 	if fit >= FIT_MIN and fit < s - 0.005 then return fit end
 	return nil
 end
@@ -886,13 +916,44 @@ local function subWords(plan)
 	return plan.sub
 end
 
+local function windowMoves()
+	local U = W.UI
+	return type(U) == "table" and type(U.state) == "table" and U.state.moving and true or false
+end
+
+-- The slot handed over, while it is still free: a sheet, a card or another page may have come over it in a fight, when nothing
+-- could be handed back, and the button is loaded again the moment the fight ends. A drag keeps its slot until the drop, unless
+-- something opens over it: a drag the game never ended goes on for minutes, with the mouse free to click.
+local function dockedSlot()
+	local slot = state.docked
+	if not slot or not (slot.IsVisible and slot:IsVisible()) then return nil end
+	local D, U = W.Driver, W.UI
+	local ui = type(D) == "table" and type(D.ui) == "table" and D.ui or nil
+	if not (ui and ui.console and ui.console.slot == slot) or type(D.Slot) ~= "function" then return slot end
+	if windowMoves() then -- (D.Slot says no for the drag alone: what else it asks is asked here)
+		local st = U.state
+		if st.tab ~= "Drive" or st.settingsOpen or st.closing or D.sub or D.pageMoving or D.SheetOpen() then return nil end
+		if type(U.Covered) == "function" and U.Covered(slot) then return nil end
+		return slot
+	end
+	if state.following then return slot end
+	return D.Slot() == slot and slot or nil
+end
+
+-- (issue 11) for a drag the docked card is anchored to its slot, so it follows every frame. Out of combat only.
+local function follow(b, slot)
+	b:ClearAllPoints()
+	b:SetPoint("BOTTOMLEFT", slot, "BOTTOMLEFT", 0, 0)
+	state.following = true
+end
+
 -- Places and shows (or hides) the button as things stand. Out of combat only.
 function B.Place(fromTick)
 	local b = DR.button
 	if not b or W.InCombat() then return end
 	local prevSig, prevShown = state.sig, b:IsShown() == true
-	local slot = state.docked
-	if slot and not (slot.IsVisible and slot:IsVisible()) then slot = nil end
+	local slot = dockedSlot()
+	if not slot and state.following then state.following, state.sig = false, nil end
 	if slot and not placeDocked(b, slot) then slot = nil end
 	local was = state.dockedNow
 	state.dockedNow = slot ~= nil
@@ -942,14 +1003,12 @@ local function windowDrag(on)
 	local b = DR.button
 	-- (T243-2) in a fight the window moves away from the button, which cannot follow: its look is taken off at once (alpha and its
 	-- own words only), and the 1 s dock check brings it back should the window be put back where it was
-	if on and b and W.InCombat() then B.CombatView(false) return end
+	if on and b and W.InCombat() then B.CombatView(false, true) return end
 	if on then
 		if not b or W.InCombat() or not state.dockedNow or not state.docked then return end
 		local slot = state.docked
 		if not (slot.IsVisible and slot:IsVisible()) then return end
-		b:ClearAllPoints()
-		b:SetPoint("BOTTOMLEFT", slot, "BOTTOMLEFT", 0, 0)
-		state.following = true
+		follow(b, slot)
 		return
 	end
 	if not state.following then return end
@@ -962,6 +1021,15 @@ local function windowDrag(on)
 	end
 end
 W.Listen("WINDOW_DRAG", windowDrag)
+-- (3.0.0) the dock stands still while the window moves (UI.Driver.SyncDock): a page or a sheet that opens then is heard of here.
+-- Back in its slot the button follows the window again; never from the moment a fight begins (it would lock the window with it).
+local function placeInDrag(fromTick)
+	B.Place(fromTick)
+	if windowMoves() and state.dockedNow and not state.following and not state.fight and not W.InCombat() then follow(DR.button, state.docked) end
+end
+W.Listen("PAGE", function()
+	if DR.button and state.docked and windowMoves() and not W.InCombat() then placeInDrag() end
+end)
 
 -- C's console hands the slot while it shows (nil otherwise). Out of combat only: a fight
 -- freezes the button where it is until it is over.
@@ -993,8 +1061,18 @@ function B.MiniRows()
 	return state.miniRows
 end
 
+-- (3.0.0) the window got another size in a fight (its scale, folded or unfolded): the slot is somewhere else now, and the button
+-- can't follow: looked at in the next frame, not at the next tick of the dock (1 s), when it had taken clicks meant for the page
+local function slotMoved()
+	if not state.dockedNow or not W.InCombat() then return end
+	W.After(0, function()
+		local D = W.Driver
+		if type(D) == "table" and type(D.SyncDock) == "function" then W.Safe("drive dock", D.SyncDock) end
+	end)
+end
 -- (2.9.0) the console's own size changed (UI.SetDriveSize): the room under the button is worked out again
 W.Listen("SETTINGS", function(key)
+	if key == "scale" then slotMoved() end
 	if key ~= "miniScale" then return end
 	state.sig = nil
 	W.AfterCombat(function() B.Place() end)
@@ -1050,7 +1128,27 @@ end
 -- Painting and applying the plan
 ---------------------------------------------------------------------------
 
+-- (3.0.0) the words' soft shadow is for light words over the game world: under the dark words of a light theme it looks smeared
+local function shade(b)
+	local T = W.Theme
+	if not (T and T.WorldText and T.RGB) then return end
+	local r, g, bl = T.RGB("white")
+	local light = r + g + bl > 1.5
+	if b.wordsLight == light then return end
+	b.wordsLight = light
+	for _, fs in ipairs({ b.title, b.sub }) do
+		if light then
+			T.WorldText(fs)
+		else
+			fs.wuberWorld = nil
+			pcall(fs.SetShadowOffset, fs, 0, 0)
+			pcall(fs.SetShadowColor, fs, 0, 0, 0, 0)
+		end
+	end
+end
+
 local function paint(b, plan, combat)
+	shade(b)
 	local col = COLORS[plan.color] or COLORS.idle
 	-- the accent along the bottom (round 7: the hero card's gold line); S3 (round 9): none while
 	-- idle or off (closed, raid stopped), a clean full-width line while something is on
@@ -1114,6 +1212,41 @@ local function apply(b, plan)
 	b.plan = plan
 end
 
+-- (3.0.0) What a plan's click does and to whom, as its title says it: the summon before all else, then what is named first.
+-- first: that step; all: every step the words name; nil: a click does nothing.
+local function stepsOf(plan)
+	local first, all = nil, {}
+	local function names(kind, who, more)
+		if type(who) ~= "string" then return end
+		local id = kind .. " " .. (W.Key(who) or who) .. (more and (" " .. tostring(more)) or "")
+		all[id] = true
+		if kind == "cast" or not first then first = id end
+	end
+	if plan.lead then
+		names("lead", plan.lead.name or "")
+	elseif plan.type == "click" then
+		names("trade", DR.trade and DR.trade.key or "")
+	else
+		for _, m in ipairs(plan.marks or {}) do
+			if m.c then names(m.kind, m.c.name, m.summoner) end
+		end
+		if plan.box and plan.box.c then names(plan.box.kind, plan.box.c.name) end
+		-- ("Summon Dan · a moment": the words name the summon before it can go)
+		local held = plan.turnHold or plan.raidHold
+		if held and not first then names("cast", held.name) end
+	end
+	return { first = first, all = all }
+end
+
+-- Is what the click would do now what the words on show said? A summon on show is that summon or nothing; of several whispers or
+-- removals on show, those that are left. A click that does nothing is always right.
+local function asShown(shown, plan)
+	if not (plan.type or plan.lead or plan.box) then return true end
+	local was, step = shown and shown.first, stepsOf(plan).first
+	if step == was then return true end
+	return step ~= nil and was ~= nil and was:sub(1, 5) ~= "cast " and shown.all[step] == true
+end
+
 function B.Refresh()
 	local b = DR.button
 	if not b then return end
@@ -1125,6 +1258,7 @@ function B.Refresh()
 		return
 	end
 	apply(b, plan)
+	b.shown = stepsOf(plan)
 	paint(b, plan, false)
 	B.Place()
 end
@@ -1134,6 +1268,7 @@ end
 -- become somebody else. So it is emptied while that is still allowed.
 W.On("PLAYER_REGEN_DISABLED", function()
 	local b = DR.button
+	state.fight = true
 	if not b or W.InCombat() then return end
 	-- (T243-2) a fight begins in the middle of a window drag: the button is anchored to its slot for the drag, which would make the slot
 	-- (and the window) protected: it goes back to its place on the screen now, while that is still allowed
@@ -1144,8 +1279,26 @@ W.On("PLAYER_REGEN_DISABLED", function()
 	end
 	local paused = { marks = {}, paused = true, color = "off", title = W.L["Paused during combat"], sub = W.L["the button works again after the fight"] }
 	apply(b, paused)
+	b.shown = nil
 	paint(b, paused, true)
 end)
+
+-- (3.0.0) A click in the window, or its opening, may have raised it over the docked button (the map was opened since the button was
+-- placed). Out of a fight the button is placed again at once. In a fight it can't be lifted, so the window (a plain frame there, else
+-- it is left alone) goes back under it, unless the open map would then lie over the window.
+local function keepInFront()
+	local b, win, kit = DR.button, WuberFrame, W.Mod("UI.Kit")
+	if not (b and win and kit and kit.StrataRank) or not state.dockedNow or state.combatHidden or state.following then return end
+	if not W.InCombat() then B.Place(true) return end
+	local bs, ws = kit.StrataRank(b:GetFrameStrata()), kit.StrataRank(win:GetFrameStrata())
+	local bl, wl = N(b:GetFrameLevel()) or 0, N(win:GetFrameLevel()) or 0
+	if ws ~= bs or wl + 100 <= bl or bl < 100 then return end
+	local okp, prot = pcall(win.IsProtected, win)
+	if not okp or prot then return end
+	local strata, level = kit.OverMap(str(win:GetFrameStrata()) or "", bl - 100, false)
+	if kit.StrataRank(strata) ~= ws or level ~= bl - 100 then return end
+	win:SetFrameLevel(level)
+end
 
 -- (#204) In a fight the button cannot be moved, hidden or docked, and it is docked over the Drive tab's slot. When
 -- that slot goes away (another tab, Settings, a pushed page, the window closed or moved) the paused look would stay
@@ -1153,9 +1306,24 @@ end)
 -- look; true brings it back. Only a button that is docked at the moment (state.dockedNow) is touched: a floating one
 -- keeps its look, it has its place on the screen. The mouse is not changeable here: a click on it does nothing (the
 -- plan is the empty paused one) and the next PLAYER_REGEN_ENABLED restores everything.
-function B.CombatView(on)
+-- (3.0.0) A window that was shut and opened again in the fight stands a fraction of a unit off its old place, and the dock took
+-- the slot for gone until the fight was over: near enough (NEAR, on the screen) is back. away: it really goes (a drag begins).
+local NEAR = 2
+local function atSlot(b)
+	local D = W.Driver
+	local slot = type(D) == "table" and type(D.Slot) == "function" and D.Slot() or nil
+	if not slot then return false end
+	local bs, ss = N(b:GetEffectiveScale()), N(slot:GetEffectiveScale())
+	for _, get in ipairs({ "GetLeft", "GetBottom", "GetRight", "GetTop" }) do
+		local x, y = N(b[get](b)), N(slot[get](slot))
+		if not (bs and ss and x and y) or math.abs(x * bs - y * ss) > NEAR then return false end
+	end
+	return true
+end
+function B.CombatView(on, away)
 	local b = DR.button
 	if not b or not W.InCombat() then return end
+	if on == false and not away and state.dockedNow and atSlot(b) then on = true end
 	if on == false then
 		if not state.dockedNow or state.combatHidden then return end
 		state.combatHidden = true
@@ -1173,9 +1341,15 @@ function B.CombatView(on)
 		if type(plan) ~= "table" then plan = { marks = {}, paused = true, color = "off", title = W.L["Paused during combat"], sub = W.L["the button works again after the fight"] } end
 		paint(b, plan, true)
 	end
+	if on ~= false then keepInFront() end
 end
 
+local function clicked() if state.dockedNow then W.After(0, keepInFront) end end
+W.On("GLOBAL_MOUSE_DOWN", clicked)
+W.On("GLOBAL_MOUSE_UP", clicked)
+
 W.On("PLAYER_REGEN_ENABLED", function()
+	state.fight = nil
 	if state.combatHidden then
 		state.combatHidden = nil
 		W.Fire("DRIVE_BUTTON_STALE", false)
@@ -1233,8 +1407,17 @@ local function preClick(self)
 	-- each waiting rider's summon (DR.SummonLook): a rider who got a summon this second is not cast on. In combat
 	-- the button was emptied when the fight began and nothing is changed here.
 	if not W.InCombat() then
+		local shown = self.shown
 		call("SummonLook")
 		B.Refresh()
+		-- (3.0.0) "Summon Dan" was on show, Dan left in this moment and the plan is Eve now: nobody clicked for that. The new words
+		-- are on the button already; this click finds it empty, and it is loaded again right after it (PostClick) for the next one.
+		if not asShown(shown, self.plan) then
+			local p = self.plan
+			apply(self, { marks = {}, color = p.color, title = p.title, sub = p.sub, here = p.here, below = p.below })
+			state.emptyClick = true
+			return
+		end
 	end
 	-- What this click is about to do is noted before the game answers: the summon it casts,
 	-- and the whispers whose echo ("To Dan: ...") is watched for.
@@ -1380,6 +1563,7 @@ skinButton = function(b)
 	b.sub = text(b, "body", "regular")
 	b.sub:SetPoint("TOPLEFT", b, "LEFT", 20, -6)
 	b.sub:SetPoint("TOPRIGHT", b, "RIGHT", -16, -6)
+	if W.Theme and W.Theme.OnTheme then W.Theme.OnTheme(b, shade) end
 	-- three lines at most (2.6.0; layoutWords lifts the words for a third): a longer text is cut by the game, so
 	-- T.Fit's check of the game's answer (IsTruncated) shrinks it, instead of a fourth line running into the accent
 	pcall(b.sub.SetMaxLines, b.sub, 3)
@@ -1438,7 +1622,9 @@ function DR.BuildButton()
 	end)
 	b:SetScript("PostClick", function(_, _, down)
 		if down then return end
-		local ok, err = pcall(B.Clicked)
+		local empty = state.emptyClick
+		state.emptyClick = nil
+		local ok, err = pcall(empty and B.Refresh or B.Clicked)
 		if not ok then W.Error("drive click", err) end
 	end)
 	-- its own tooltip (what the click does, then the macro); marked like a T.Tip for the
@@ -1461,7 +1647,19 @@ end
 -- For a name picked up by mistake. Click: off the list (nothing is said to them).
 -- Shift-click: blocked as well. Not a secure button: it works in combat too.
 
--- The customer the next click is about, and what it would do to them.
+-- (3.0.0) With nobody left to summon: the ride that is under way, the one summoned last. "Gift ride" is promised at any point
+-- of a ride, and went away with the summon.
+local UNDER_WAY = { summoning = true, waiting = true, arrived = true }
+local function underWay()
+	local best
+	for _, c in ipairs(sorted()) do
+		if UNDER_WAY[c.state] and not (best and (N(c.castAt) or 0) <= (N(best.castAt) or 0)) then best = c end
+	end
+	return best
+end
+
+-- The customer the next click is about, and what it would do to them. The third answer is true for a ride under way that the
+-- next click is not about: Gift ride takes it, Skip only where nothing is lost (DR.CanSkip).
 function DR.SkipTarget()
 	local b = DR.button
 	local plan = (b and b.plan) or DR.Plan()
@@ -1476,12 +1674,26 @@ function DR.SkipTarget()
 		local s = c.state
 		if s == "queued" or s == "invited" or s == "joined" or (s == "lead" and (c.wantsPrice or c.busy)) then return c, s end
 	end
+	local c = underWay()
+	if c then return c, c.state, true end
 	return nil
+end
+
+-- Whether Skip would take the target off the list now. A ride under way is never dropped while its portal is up or its fare is
+-- owed, nor by the second click of a double one that skipped the rider before.
+local skippedAt
+function DR.CanSkip()
+	local c, _, under = DR.SkipTarget()
+	if not c then return false end
+	if not under then return true end
+	if skippedAt and now() - skippedAt < 2 then return false end
+	return c.state ~= "summoning" and (c.crewRide == true or (N(call("Due", c)) or 1) <= 0)
 end
 
 function DR.Skip(block)
 	local c, kind = DR.SkipTarget()
-	if not c then return nil end
+	if not c or not DR.CanSkip() then return nil end
+	skippedAt = now()
 	if kind == "refuse" or kind == "moved" or kind == "mailpay" or (type(DR.refusals) == "table" and DR.refusals[c.key] == c)
 		or (type(DR.moved) == "table" and DR.moved[c.key] == c) then
 		c.told = true -- a blocked player (or one dropped for a place we left; or a rider who left owing, Drive.Mail): just not answered
@@ -1531,7 +1743,8 @@ local function unseen(b)
 	l, r, bt, tp = l * k, r * k, bt * k, tp * k
 	-- a button with its console that is bigger than the screen cannot fit: not a fault to re-place
 	local s = N(b:GetScale()) or 1
-	local fits = math.max(240, WIDTH) * s <= sw + 1 and (HEIGHT + MINI_H) * s <= sh + 1
+	local mw, tall = miniSize()
+	local fits = math.max(mw, WIDTH) * s <= sw + 1 and (HEIGHT + tall) * s <= sh + 1
 	if r - l < 1 or tp - bt < 1 or (fits and (l < -1 or bt < -1 or r > sw + 1 or tp > sh + 1)) then return "off screen" end
 	local bx, win = windowBox(), WuberFrame
 	if bx and l < bx[2] and r > bx[1] and bt < bx[4] and tp > bx[3] then
@@ -1593,6 +1806,7 @@ end)
 -- (round 19 review) the window folded or unfolded: room is made for its new box at once (the
 -- ticker's settled box would leave the button under the wide phone for half a second)
 W.Listen("FOLD", function()
+	slotMoved()
 	local b = DR.button
 	if not b or W.InCombat() or state.dockedNow then return end
 	local live = windowBox()
@@ -1614,12 +1828,12 @@ W.OnLogin(function()
 		local b = DR.button
 		if not b or W.InCombat() then return end
 		watchTicks = watchTicks + 1
-		if state.docked and state.dockedNow and not state.dragging and watchTicks % 4 ~= 0 then return end
+		if state.docked and state.dockedNow and not state.dragging and not state.following and watchTicks % 4 ~= 0 then return end
 		-- docked: follow the slot; floating: follow the window (S1) so the two never overlap.
 		-- the box settles while docked too, so undocking never uses an old one
 		local moved = settleWindow(false)
 		if state.docked or (not state.dockedNow and moved) then
-			B.Place(true)
+			placeInDrag(true)
 		elseif not state.dockedNow then
 			if b.pulse and b.pulse:IsPlaying() and b.plan and not ((b.plan.type ~= nil) or b.plan.color == "alert" or b.plan.lead ~= nil) then
 				B.Refresh()

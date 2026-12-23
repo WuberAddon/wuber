@@ -109,15 +109,36 @@ test("b5 proof hover: a_proof_hover_raised says look when OnLeave sets card fill
 	clean(w)
 end)
 
-test("b5 proof hover: a_proof_hover_owncolour says look when pillPaint ownColour guard is undone", function()
-	local find = "if b.ownColour and not b.inactive then"
+-- (3.0.0: that pill has its style's own red now, so the colour a screen gives a pill itself is looked at here)
+test("b5 proof hover: a colour that a screen gave a pill's words outlives the mouse over it", function()
+	local w = T.newWorld()
+	local c = T.rider(w, T.TESTCHAR, {})
+	w:advance(5)
+	local Th, env = c.W.Theme, c.env
+	local b = Th.Pill(env.UIParent, "Hide", "dark", 120, 34)
+	b:SetPoint("CENTER")
+	b:Show()
+	b.label:SetTextColor(Th.RGB("red"))
+	local function words() local r, g, bl = b.label:GetTextColor() return ("%.2f %.2f %.2f"):format(r, g, bl) end
+	local red = ("%.2f %.2f %.2f"):format(Th.RGB("red"))
+	eq(words(), red, "at rest")
+	b:GetScript("OnEnter")(b)
+	eq(words(), red, "under the mouse")
+	b:GetScript("OnLeave")(b)
+	eq(words(), red, "after it")
+	clean(w)
+end)
+
+-- (3.0.0: the pill's red is the look's own for what takes something away, no colour the menu sets)
+test("b5 proof hover: a_proof_hover_owncolour says look when a hover paints the red words white", function()
+	local find = "b.label:SetTextColor(T.RGB(st.text))"
 	local hit = false
 	local function rewrite(addon, f, text)
 		if addon ~= "Wuber" or not f:gsub("\\", "/"):find("Theme/Widgets.lua", 1, true) then return text end
 		local s, e = text:find(find, 1, true)
 		if not s then error("target line not found in Widgets.lua") end
 		hit = true
-		return text:sub(1, s - 1) .. "if false and b.ownColour and not b.inactive then" .. text:sub(e + 1)
+		return text:sub(1, s - 1) .. "b.label:SetTextColor(T.RGB(b.hover and \"white\" or st.text))" .. text:sub(e + 1)
 	end
 	local last, _, w = runAuto(rewrite)
 	ok(hit, "mutant applied to Widgets.lua")

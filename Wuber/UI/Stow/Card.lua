@@ -492,6 +492,21 @@ local function paintHero(h, d)
 	if h.portal then h.portal:Set({ power = POWER[d.state], hot = d.state == "here" and 1 or 0 }) end
 end
 
+-- The soft light under the mouse. The game takes no strength for a picture while its window fades in, so one made or shown then stays
+-- solid and hides the words: "late" makes none before the first hover, and that one waits until the fade is over (as in UI/Rider/FlightMap.lua).
+-- dull(f): nothing to click there now
+local function washed(f, radius, dull)
+	f.wash = T.Rounded(f, T.ROW.clear, radius, "BACKGROUND", 0, nil, "late")
+	local function paint() f.wash:SetColor("white", f.washOn and 0.06 or 0) end
+	local function wash(on)
+		f.washOn = on
+		if on and T.Fades(f) then T.AfterFade(f, f.wash, paint) else paint() end
+	end
+	f:HookScript("OnEnter", function() wash(not (dull and dull(f))) end)
+	f:HookScript("OnLeave", function() wash(false) end)
+	f:HookScript("OnHide", function() wash(false) end)
+end
+
 -- One spot: its creature, its name and where; at the right the fare of the best driver over the signal. A line on the glass, no card.
 local SPOT_FIELDS = { "face", "title", "rare", "sub", "price", "bars", "done", "pick", "far", "place", "first", "tipTitle", "tip" }
 local function buildSpot(host)
@@ -501,8 +516,6 @@ local function buildSpot(host)
 	r.line:SetHeight(1)
 	r.line:SetPoint("BOTTOMLEFT", r, "TOPLEFT", SPOT.face + SPOT.gap, 2) -- (in the middle of the list's gap)
 	r.line:SetPoint("BOTTOMRIGHT", r, "TOPRIGHT", 0, 2)
-	r.wash = T.Rounded(r, "white", 12, "BACKGROUND", 0)
-	r.wash:SetAlpha(0)
 	r.creature = newCreature(r, SPOT.face)
 	r.creature:SetPoint("LEFT", r, "LEFT", 0, 0)
 	r.check = T.Icon(r, "check", 16, "good", "OVERLAY")
@@ -532,9 +545,7 @@ local function buildSpot(host)
 		if it.pick then UI.Act(Mod, "pick", self.id) else UI.Act(Mod, "place", it.place) end
 	end)
 	T.Tip(r, function(self) return self.wuberShown and self.wuberShown.tipTitle end, function(self) return self.wuberShown.tip end)
-	r:HookScript("OnEnter", function(self) if not (self.wuberShown and self.wuberShown.done) then self.wash:SetAlpha(0.06) end end)
-	r:HookScript("OnLeave", function(self) self.wash:SetAlpha(0) end)
-	r:HookScript("OnHide", function(self) self.wash:SetAlpha(0) end)
+	washed(r, 12, function(self) return self.wuberShown and self.wuberShown.done end)
 	-- how tall its words are at this width
 	function r.Natural(self, width)
 		local it = self.wuberShown
@@ -590,16 +601,13 @@ local function buildCrew(parent)
 	local b = CreateFrame("Button", nil, parent)
 	b:RegisterForClicks("LeftButtonUp")
 	T.Surface(b, "plain")
-	b.wash = T.Rounded(b, "white", 14, "BACKGROUND", 0)
-	b.wash:SetAlpha(0)
 	b.title, b.count = T.Text(b, "body", "white", "LEFT", "bold"), T.Text(b, "sub", "quiet", "RIGHT", "regular")
 	b.chevron = T.Icon(b, "chevron", SPOT.chevron, "offText", "ARTWORK")
 	b.slots = {}
 	T.Press(b)
 	b:SetScript("OnClick", function() UI.Act(Mod, "list") end)
 	T.Tip(b, function(self) return self.title.wuberText end, function(self) return self.count.wuberText end)
-	b:HookScript("OnEnter", function(self) self.wash:SetAlpha(0.06) end)
-	b:HookScript("OnLeave", function(self) self.wash:SetAlpha(0) end)
+	washed(b, 14)
 	function b.Fit(self, width)
 		local pad, room = CREW.pad, width - 2 * CREW.pad - SPOT.chevron - 8
 		local count = math.min(math.ceil(T.FitWidth(self.count, self.count.wuberText or "")) + 2, math.floor(room * 0.6))

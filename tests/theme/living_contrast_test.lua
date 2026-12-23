@@ -110,9 +110,7 @@ test("living contrast: every text on Ride (tip card, zone pill), Drive and Setti
 end)
 
 -- (3.0.0) The screens of 2.9 inside the glass window, until each is built again: every word on every tab and in Settings, in all 18
--- themes and in each see-through look, over pure night and over pure snow. (The look "phone" has nothing see-through.)
--- Two words of Home's old driver row keep a floor of their own: its letter (4.2 to 1 in 2.9 already) and its gold price, on the
--- pale card inside a sheet. The row goes with the new Home.
+-- themes and in each look, over pure night and over pure snow.
 test("living contrast: the old screens read on the glass of 3.0, every theme and look, over night and over snow", function()
 	local Wear = dofile(T.dir .. "/gallery/wear.lua")
 	local W, w, c = open(true)
@@ -121,8 +119,8 @@ test("living contrast: the old screens read on the glass of 3.0, every theme and
 	eq(W.Theme.GlassWindow(), true, "control: the glass window")
 	local screens = { SCREENS[1], { "Trips", function() W.UI.SelectTab("Trips") end }, SCREENS[2],
 		{ "Clickers", function() W.UI.SelectTab("Clickers") end }, SCREENS[3] }
-	local bad, rows, counted = {}, {}, { n = 0, seen = {} }
-	for _, look in ipairs({ "glass", "mix", "slab" }) do
+	local bad, counted = {}, { n = 0, seen = {} }
+	for _, look in ipairs({ "glass", "mix", "slab", "phone" }) do
 		W.Theme.SetLook(look)
 		for _, id in ipairs(Wear.themes(W)) do
 			W.Theme.SetTheme(id)
@@ -132,25 +130,15 @@ test("living contrast: the old screens read on the glass of 3.0, every theme and
 				w:advance(0.6)
 				local label = look .. "/" .. id .. "/" .. sc[1]
 				for behind = 0, 1 do
-					local found = {}
 					Drawn.behind(behind)
-					measure(client, win, label .. "/" .. (behind == 1 and "snow" or "night"), found, counted)
+					measure(client, win, label .. "/" .. (behind == 1 and "snow" or "night"), bad, counted)
 					Drawn.behind(0)
-					for _, line in ipairs(found) do
-						if sc[1] == "Ride" and (line:find("'[AB]'") or line:find("'1g'", 1, true)) and tonumber(line:match("([%d.]+):1")) >= 3.4 then
-							if not rows[id] then rows[#rows + 1], rows[id] = id, true end
-						else
-							bad[#bad + 1] = line
-						end
-					end
 				end
 				if sc[3] then sc[3](W) w:advance(0.5) end
 			end
 		end
 	end
 	ok(counted.n > 5000, "texts measured (" .. counted.n .. ")")
-	table.sort(rows)
-	eq(table.concat(rows, " "), "classic daylight parchment rose", "the themes in which the old driver row is under " .. MIN .. ":1")
 	eq(#bad, 0, #bad .. " texts under " .. MIN .. ":1 -- " .. table.concat(bad, "; ", 1, math.min(#bad, 40)))
 	eq(#w.errors, 0, "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
 	T.clean(w)
@@ -392,7 +380,7 @@ local function drawn(client)
 			if a > 0.005 and r and r.w > 0 and r.h > 0 then
 				local b = clipBox(obj, E.box(r))
 				if b.r > b.l and b.t > b.b then
-					list[#list + 1] = { obj = obj, s = s, box = b, a = a, z = zOf(obj, order), glass = glassPart[obj] == true }
+					list[#list + 1] = { obj = obj, s = s, box = b, whole = E.box(r), a = a, z = zOf(obj, order), glass = glassPart[obj] == true }
 				end
 			end
 		end
@@ -407,13 +395,23 @@ local function texName(tx)
 		.. "@L" .. tostring(tx.z[2]) .. "/" .. tostring(tx.s.layer) .. tostring(tx.s.sublevel or 0)
 end
 
+-- how solid a fill is at one point: a soft edge (a gradient) fades from one end to the other, as the game draws it
+local function solidAt(tx, x, y)
+	local g = tx.s.gradient
+	if type(g) ~= "table" then return tx.a end
+	local b, across = tx.whole, g[1] == "HORIZONTAL"
+	local part = across and (x - b.l) / (b.r - b.l) or not across and (y - b.b) / (b.t - b.b)
+	local a0, a1 = g[2].a or 1, g[3].a or 1
+	return tx.a * (a0 + (a1 - a0) * part)
+end
+
 local function under(list, z, x, y, top)
 	for i = #list, 1, -1 do
 		local tx = list[i]
 		if E.above(z, tx.z) and tx.z[2] < top and x >= tx.box.l and x <= tx.box.r and y >= tx.box.b and y <= tx.box.t then
 			if tx.obj.wuberGlass then return "layer" end
 			local blend = tx.s.blend
-			if blend ~= "ADD" and blend ~= "MOD" and tx.a >= 0.5 then return texName(tx) end
+			if blend ~= "ADD" and blend ~= "MOD" and solidAt(tx, x, y) >= 0.5 then return texName(tx) end
 		end
 	end
 	return "nothing"

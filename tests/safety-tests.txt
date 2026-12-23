@@ -186,6 +186,8 @@ v3_safety/marks_test 7
 # Moved out of the lines above to the part of version 3 whose screen they look at, word for word (claude/300-testsort)
 v3_bird/old_b16_window_look_guards_test 4
 v3_bird/old_b6_ui_bird_bug_coach_fold_phone_guards_test 3
+v3_cards/data_test 8
+v3_cards/draw_test 9
 v3_cards/old_b11_ui_cards_and_mini_guards_test 1
 v3_cards/old_b13_driver_sheets_messages_guards_test 4
 v3_cards/old_b15_rider_ui_guards_test 3
@@ -255,6 +257,10 @@ v3_sheets/old_b13_driver_sheets_messages_guards_test 5
 v3_sheets/old_b5_ui_driver_rows_draw_wizard_demand_guards_test 1
 v3_sheets/old_cut_273_title_countdown_test 2
 v3_sheets/old_trade_and_crew_wrap_test 1
+v3_slots/button_layers_test 33
+v3_slots/button_step_test 11
+v3_slots/button_walk_test 6
+v3_slots/button_words_test 9
 v3_slots/old_b5_ui_rider_confirm_cards_guards_test 3
 v3_slots/old_b5_ui_rider_home_guards_test 1
 v3_slots/old_gaps_ui_rider_confirm_test 9
@@ -265,6 +271,7 @@ v3_slots/old_mutants270_eats_handover_test 1
 v3_slots/old_mutants270_eats_shop_test 1
 v3_slots/old_pay_status_under_tips_test 5
 v3_slots/old_r30_f_queuesafety_test 1
+v3_slots/skip_gift_test 16
 v3_toasts/old_b10_minimap_mini_relay_guards_test 3
 v3_toasts/old_b15_rider_ui_guards_test 4
 v3_toasts/old_b17_ui_drive_guards_test 6

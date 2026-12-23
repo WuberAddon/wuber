@@ -609,7 +609,7 @@ return function(Hunt)
 	Hunt.promise{
 		id = "b4trips.wrapped_last_slide_stays_open",
 		area = "Wrapped",
-		text = "When the Wrapped story reaches its last ('That's a wrap') slide, it stops advancing automatically and stays on screen until you go back or close it.",
+		text = "When the Wrapped story reaches its last slide (the month in short), it stops advancing automatically and stays on screen until you go back or close it.",
 		source = "inferred",
 		kind = "scenario",
 		needs = { day = "next_month" },
@@ -639,8 +639,8 @@ return function(Hunt)
 			local st = WR.Story()
 			for _ = 1, #st.slides - 1 do WR.Next() end
 			ctx:advance(0.4)
-			if not has(ctx, "That's a wrap") then
-				ctx:fail("The last slide of Wrapped does not say 'That's a wrap'.", onScreen(ctx))
+			if not has(ctx, " in short") then -- (3.0.0: "November in short"; before that "That's a wrap")
+				ctx:fail("The last slide of Wrapped is not the month in short.", onScreen(ctx))
 			end
 			ctx:advance(8)
 			if not WR.Shown() or st.index ~= #st.slides then

@@ -72,9 +72,7 @@ test("r47 d5: AUD-176 the captain's own unsaved tick stays when a friend Warlock
 	eq(table.concat(wz.order, ","), c.W.myKey, "control: she ticked herself, not saved")
 	f.W.Drive.AnswerOffer("Cora Lock", true) w:advance(4)
 	eq(table.concat(wz.order, ","), c.W.myKey .. "," .. key("Fred Lock"), "both ticked, the captain first")
-	-- (the test harness does not clip the scrolled Step 3 page, so a click at Done would land on a bell pill
-	-- drawn below the scroll area: run the button's own click)
-	wz.next:GetScript("OnClick")()
+	c:clickOn(wz.next)
 	w:advance(1)
 	eq(table.concat(c.W.Drive.Summoners() or {}, ","), c.W.myKey .. "," .. key("Fred Lock"), "Done saved both")
 	T.clean(w)

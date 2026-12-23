@@ -31,10 +31,10 @@ test("r30 j: heatmap - a short hour (2 min open) shows no rate and is not the br
 		if b.wday == 2 and b.hour == 19 then short = b end
 		if b.wday == 2 and b.hour == 20 then long = b end
 	end
-	eq(hm.bestCell, long, "the 30-minute hour is the brightest")
+	eq(hm.byId[hm.data.best or -1], long, "the 30-minute hour is the brightest")
 	H.runScript(short, "OnClick", "LeftButton")
+	w:advance(0.5)
 	local txt = (hm.info:GetText() or ""):gsub("\n", " · ")
-	print("short hour pill: " .. txt)
 	ok(not txt:find("g/h", 1, true), "no rate for a 2-minute hour: " .. txt)
 	ok(txt:find("open 2 min", 1, true), "still says how long it was open: " .. txt)
 	T.clean(w)

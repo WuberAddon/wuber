@@ -43,8 +43,15 @@ local function sh(cmd)
 	return out
 end
 
-local ROOT = sh("pwd"):gsub("%s+$", "")
-local OUT = sh("pwd -W 2>/dev/null || pwd"):gsub("%s+$", "") .. "/tests/out"
+local _root, _out
+local function root()
+	if not _root then _root = sh("pwd"):gsub("%s+$", "") end
+	return _root
+end
+local function outDir()
+	if not _out then _out = sh("pwd -W 2>/dev/null || pwd"):gsub("%s+$", "") .. "/tests/out" end
+	return _out
+end
 local REAL_LUA = (os.getenv("WUBER_LUA") or (arg and arg[-1]) or "lua5.1"):gsub("\\", "/")
 
 local function put(path, text)
@@ -55,7 +62,7 @@ end
 local seq2 = 0
 local function newdir(tag)
 	seq2 = seq2 + 1
-	local d = OUT .. "/" .. tag .. "-" .. os.time() .. "-" .. tostring({}):gsub("%W", "") .. "-" .. seq2
+	local d = outDir() .. "/" .. tag .. "-" .. os.time() .. "-" .. tostring({}):gsub("%W", "") .. "-" .. seq2
 	sh('mkdir -p "' .. d .. '"')
 	return d
 end
@@ -66,7 +73,7 @@ local function plan(times, list, partNames, share)
 	put(d .. "/times.txt", times)
 	put(d .. "/list.txt", list)
 	-- (always set: the hosted job that runs this test has a share of its own in the environment)
-	local out = sh('WUBER_QUICK_PART=' .. (share or "") .. ' "' .. REAL_LUA .. '" "' .. ROOT .. '/tools/quick-plan.lua" --list="' .. d .. '/list.txt" --times="' .. d
+	local out = sh('WUBER_QUICK_PART=' .. (share or "") .. ' "' .. REAL_LUA .. '" "' .. root() .. '/tools/quick-plan.lua" --list="' .. d .. '/list.txt" --times="' .. d
 		.. '/times.txt" --parts=' .. partNames .. ' --out="' .. d .. '" --target=300 --jobs=2')
 	local inList = {}
 	for part, name in list:gmatch("PART\t([^\t]+)\t([^\n]+)") do
@@ -151,7 +158,7 @@ end)
 T.test("quick-check.sh: a chunk killed by its time limit says TIMED OUT, names the test, and is not a test failure", function()
 	local d = newdir("qc-timeout")
 	sh('mkdir -p "' .. d .. '/tools" "' .. d .. '/tests/out" "' .. d .. '/Wuber"')
-	sh('cp "' .. ROOT .. '/tools/quick-check.sh" "' .. d .. '/tools/quick-check.sh"')
+	sh('cp "' .. root() .. '/tools/quick-check.sh" "' .. d .. '/tools/quick-check.sh"')
 	put(d .. "/tests/run.lua", "local NOT_AUTO = { tools = true }\n")
 	put(d .. "/tools/tests-for.lua", "-- the fake Lua answers for it\n")
 	put(d .. "/.gitignore", "tests/out/\n")

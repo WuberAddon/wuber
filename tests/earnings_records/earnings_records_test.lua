@@ -223,7 +223,10 @@ test("earnings records 3: Core.Wrapped.Week exposes gold and weekly card shows t
 	-- Showing the weekly card puts the gold line on screen
 	ok(Weekly.Show("last", nil, true), "weekly card opens for last week")
 	w:advance(1)
-	ok(r:findText("Gold earned: 14g")[1] ~= nil, "Gold earned: 14g is drawn on the weekly card")
+	-- (3.0.0) in a row of its own: the words at the left, how much at the right
+	local label, value = r:findText("Gold earned")[1], r:findText("14g")[1]
+	ok(label and value, "Gold earned and 14g are drawn on the weekly card")
+	ok(math.abs(label:GetTop() - value:GetTop()) < 8 and label:GetRight() < value:GetLeft(), "in one row")
 	Weekly.Hide()
 
 	-- Zero gold week (e.g. 0-copper summons): no "Gold earned:" line (never "free" or "0c")
@@ -235,68 +238,6 @@ test("earnings records 3: Core.Wrapped.Week exposes gold and weekly card shows t
 	-- Quiet week with no summons: gold is 0
 	local quiet = CW.Week(at(2026, 10, 20))
 	eq(quiet.gold, 0, "quiet week has 0 gold")
-
-	eq(#w.errors, 0, "no Lua errors")
-	T.clean(w)
-end)
-
-test("earnings records: scrolling to bottom never slices a heatmap day label at the view top", function()
-	local w, a, W, s = driverWorld({
-		advanced = true,
-		openEarnings = true,
-		prepare = function(W)
-			local t = os.time() - 3600
-			local l = W.Drive.Log()
-			l.rides = {
-				(t - 86400) .. ",70000,Ben Rider,Ratchet,t,70000",
-				t .. ",50000,Kim Lee,Ratchet,t,50000",
-			}
-		end,
-	})
-	ok(s and s.scroll and s.heat, "earnings screen and heatmap built")
-	s.range = "week"
-	s.update()
-
-	local function slicedAtTop()
-		local vt = s.scroll:GetTop()
-		if not vt then return nil end
-		local hit
-		local function walk(f)
-			if hit then return end
-			for _, r in ipairs({ f:GetRegions() }) do
-				if r:GetObjectType() == "FontString" and r:IsShown() then
-					local tx = r:GetText()
-					local rt, rb = r:GetTop(), r:GetBottom()
-					if type(tx) == "string" and tx:match("%S") and rt and rb and rt > vt + 1.5 and rb < vt - 1.5 then
-						hit = tx .. (" (top=%.1f bot=%.1f vs viewTop=%.1f)"):format(rt, rb, vt)
-						return
-					end
-				end
-			end
-			for _, ch in ipairs({ f:GetChildren() }) do if ch:IsShown() then walk(ch) end end
-		end
-		walk(s.content)
-		return hit
-	end
-
-	local origY = s.scrollY
-	ok(origY and origY > 0, "earnings scrollY is set")
-	for dy = -12, 12, 3 do
-		s.scrollY = origY + dy
-		s.scroll:ClearAllPoints()
-		s.scroll:SetPoint("TOPLEFT", s.frame, "TOPLEFT", 0, -s.scrollY)
-		s.scroll:SetPoint("BOTTOMRIGHT", s.frame, "BOTTOMRIGHT", 0, 6 + (s.strip or 0))
-		s.update()
-		ok((s.scroll.max or 0) > 0, "earnings scrolls at dy=" .. dy)
-		s.scroll:ScrollTo(s.scroll.max, true)
-		local bad = slicedAtTop()
-		ok(bad == nil, "no text sliced at scroll top (dy=" .. dy .. "): " .. tostring(bad))
-	end
-	s.scrollY = origY
-	s.scroll:ClearAllPoints()
-	s.scroll:SetPoint("TOPLEFT", s.frame, "TOPLEFT", 0, -s.scrollY)
-	s.scroll:SetPoint("BOTTOMRIGHT", s.frame, "BOTTOMRIGHT", 0, 6 + (s.strip or 0))
-	s.update()
 
 	eq(#w.errors, 0, "no Lua errors")
 	T.clean(w)

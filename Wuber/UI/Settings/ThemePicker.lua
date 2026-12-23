@@ -598,6 +598,7 @@ local function buildMiniRide(parent, sid, info, w, h, x, y)
 		paintPicker()
 		if type(UI.UpdateSettings) == "function" then UI.UpdateSettings() end
 	end)
+	T.Press(btn, { fill = btn.bg, pressed = "line", hover = "hover", rest = function(self) return self.selected and "hover" or "raised" end })
 	T.Tip(btn, W.L[(info and (info.name or info.label)) or sid], W.L["Live preview on a mini Ride screen. Click to apply."])
 
 	local mc = {

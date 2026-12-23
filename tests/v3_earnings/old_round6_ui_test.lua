@@ -48,7 +48,7 @@ test("r6 ui: heatmap - Earnings draws a 7 x 24 grid from DR.Heatmap; a tap says 
 	local tue8
 	for _, b in ipairs(hm.cells) do if b.wday == 2 and b.hour == 20 then tue8 = b end end
 	ok(tue8, "Tue 20:00")
-	eq(hm.bestCell, tue8, "the brightest square")
+	eq(hm.byId[hm.data.best or -1], tue8, "the brightest square")
 	H.runScript(tue8, "OnClick", "LeftButton")
 	-- (round 7: the pill as in the mockup, "Fri 20:00 · 4g/hr · ..."; round 13: "g/h", as the chart)
 	-- folded, too long for one line: two even lines in a taller pill (never cut)

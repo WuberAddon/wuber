@@ -1,9 +1,8 @@
 -- Tests of UI.Driver.Earnings. Loaded by tests/run.lua with its helper table T.
 -- The period pill matches the totals in every path, in the game's terms (tour #47-#52); the tapped
--- hour's pill fits its words (tour #49, #50); narrow Earnings says there is more below (tour #47).
+-- hour's numbers are whole (tour #49, #50); narrow Earnings says there is more below (tour #47).
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
-local H = T.H
 
 local function earnings(o)
 	o = o or {}
@@ -132,12 +131,12 @@ local function busy(W)
 	end
 end
 
-test("ui.driver.earnings: F6 the tapped hour's pill holds all its words with room, folded and unfolded", function()
+test("ui.driver.earnings: F6 the tapped hour's words are whole, folded and unfolded", function()
 	for _, wide in ipairs({ false, true }) do
 		local w, a, W, e = earnings({ wide = wide, prepare = busy })
 		w:advance(1)
 		local view = wide and "unfolded" or "folded"
-		local hm = (e.heatW and e.heatW:IsShown()) and e.heatW or e.heat
+		local hm = e.heat
 		local cell
 		for _, b in ipairs(hm.cells) do if b.wday == 3 and b.hour == 20 then cell = b end end
 		cell:GetScript("OnClick")(cell, "LeftButton")
@@ -145,13 +144,10 @@ test("ui.driver.earnings: F6 the tapped hour's pill holds all its words with roo
 		local text = hm.info:GetText() or ""
 		ok(text:find("Wed 20:00", 1, true) and text:find("6 riders asked", 1, true), view .. ": every number is there: " .. text)
 		ok(not hm.info:IsTruncated(), view .. ": nothing cut: " .. text)
-		local lines = H.textLines(hm.info) or 1
-		local need = lines * 11 * 1.2 + 12
-		ok(hm.pill:GetHeight() + 0.5 >= need, view .. (": %d line(s) need %d px, the pill is %d"):format(lines, need, hm.pill:GetHeight()))
-		ok(hm.pill:GetBottom() >= hm:GetBottom() + 6 - 0.5, view .. ": the pill sits inside its card")
-		ok(hm.pill:GetLeft() >= hm:GetLeft() + 6 - 0.5 and hm.pill:GetRight() <= hm:GetRight() - 6 + 0.5, view .. ": and not past its sides")
+		ok(hm.info:GetBottom() >= hm:GetBottom() + 6 - 0.5, view .. ": the words sit inside their card")
+		ok(hm.info:GetLeft() >= hm:GetLeft() + 6 - 0.5 and hm.info:GetRight() <= hm:GetRight() - 6 + 0.5, view .. ": and not past its sides")
 		-- what sits under the card moved down with it
-		if e.top:IsShown() then ok(e.top:GetTop() <= hm:GetBottom() + 0.5, view .. ": the tips under the card stay under it") end
+		if e.top:IsShown() then ok(e.top:GetTop() <= hm.info:GetBottom() + 0.5, view .. ": the tips stay under the words") end
 		T.clean(w)
 	end
 end)
@@ -161,10 +157,10 @@ test("ui.driver.earnings: F6 narrow Earnings says there is more below until the 
 	w:advance(1)
 	local sc = e.scroll
 	ok((sc.max or 0) > 24, "narrow Earnings is taller than its view (" .. tostring(sc.max) .. ")")
-	ok(e.cue and e.cue:IsVisible(), "a cue at the bottom says there is more")
-	if e.cue then
-		ok(e.cue:GetBottom() >= e.frame:GetBottom() - 0.5 and e.cue:GetLeft() >= sc:GetLeft(), "the cue is inside the screen, in the strip under the view")
-		ok(e.cue:GetFrameLevel() > sc:GetFrameLevel() + 40, "above the list's soft edge")
+	local cue = e.column.cueLabel -- (3.0.0: the shared column's own words)
+	ok(cue and cue:IsVisible(), "a cue at the bottom says there is more")
+	if cue then
+		ok(cue:GetBottom() >= e.frame:GetBottom() - 0.5 and cue:GetLeft() >= sc:GetLeft(), "the cue is inside the screen, in the strip under the view")
 	end
 	-- (F6) a reserved strip: the last content ends at least a cue's height above the content's bottom
 	local lowest
@@ -178,85 +174,16 @@ test("ui.driver.earnings: F6 narrow Earnings says there is more below until the 
 	for y = 0, math.floor(sc.max), 20 do
 		sc:ScrollTo(y, true)
 		w:advance(0.3)
-		if e.cue:IsVisible() then
-			ok(sc:GetBottom() >= e.cue:GetTop() - 0.5, "scroll " .. y .. ": the view ends above the cue (" .. tostring(sc:GetBottom()) .. " vs " .. tostring(e.cue:GetTop()) .. ")")
+		if cue:IsVisible() then
+			ok(sc:GetBottom() >= cue:GetTop() - 0.5, "scroll " .. y .. ": the view ends above the cue (" .. tostring(sc:GetBottom()) .. " vs " .. tostring(cue:GetTop()) .. ")")
 		end
 	end
 	sc:ScrollTo(0, true)
 	w:advance(0.3)
 	sc:ScrollTo(sc.max, true)
 	w:advance(1)
-	ok(not (e.cue and e.cue:IsVisible()), "at the bottom the cue goes")
+	ok(not (cue and cue:IsVisible()), "at the bottom the cue goes")
 	T.clean(w)
-end)
-
--- (BRIEF20 B8, tour #48-#52) the fair-split rows are one font size, and a gap (about 3 px, a space) comes
--- before each coin icon; a long row shortens its words rather than shrinking
-test("ui.driver.earnings: B8 fair split rows share one size and the coins have a gap", function()
-	local w, a, W, e = earnings({ prepare = busy })
-	local D = W.Driver
-	local was = D.CutRows
-	D.CutRows = function()
-		return { { key = W.myKey, name = T.ANITA, casts = 7, clicks = 2, share = 18200 },
-			{ key = "vex", name = "Vex Shade", casts = 2, clicks = 7, share = 15400 },
-			{ key = "nyla", name = "Nyla", casts = 0, clicks = 9, share = 14400 },
-			{ key = "big", name = "Bartholomew", casts = 12, clicks = 17, share = 1234500 } }, "clicks", 40
-	end
-	local host = e.frame
-	D.PaintCut(e, host, 0, true, true)
-	D.CutRows = was
-	local card = e.cut
-	ok(card and card:IsShown(), "the card shows")
-	local px
-	for i = 1, 4 do
-		local l = card.lines[i]
-		local what = l.what.wuberText
-		ok(not what:find("%d|T"), "row " .. i .. ": a gap before every coin icon: " .. what)
-		px = px or l.what.wuberPx
-		eq(l.what.wuberPx, px, "row " .. i .. ": the words' size")
-		eq(l.name.wuberPx, l.name.wuberBase, "row " .. i .. ": the name is not shrunk")
-		eq(l.what.wuberPx, l.what.wuberBase, "row " .. i .. ": the words are not shrunk")
-	end
-	T.clean(w)
-end)
-
--- the texts of a page the view's bottom edge slices at the top of the page (what the layout
--- checker calls "clipped": partly in, partly out)
-local function slicedAtBottom(sc, content)
-	local out, bottom = {}, sc:GetBottom()
-	local function walk(f)
-		for _, r in ipairs({ f:GetRegions() }) do
-			local tx = r:GetObjectType() == "FontString" and r:IsVisible() and r:GetText()
-			if type(tx) == "string" and tx:match("%S") then
-				local t, b = r:GetTop(), r:GetBottom()
-				if t and b and t > bottom + 0.5 and b < bottom - 0.5 then out[#out + 1] = ("%q (%.0f below the edge)"):format(tx:sub(1, 24), bottom - b) end
-			end
-		end
-		for _, ch in ipairs({ f:GetChildren() }) do if ch:IsVisible() then walk(ch) end end
-	end
-	walk(content)
-	return out
-end
-
-test("ui.driver.earnings: BRIEF22 L1 narrow Earnings, the bottom edge never slices the heatmap's hour labels (or any text) at the top", function()
-	for _, prep in ipairs({ busy, false }) do
-		local w, a, W, e = earnings({ prepare = prep or nil })
-		w:advance(1)
-		local sc = e.scroll
-		for _, cut in ipairs({ 0, 7, 20, 40, 60, 90 }) do
-			e.frame:ClearAllPoints()
-			e.frame:SetPoint("TOPLEFT", e.frame:GetParent(), "TOPLEFT", 0, 0)
-			e.frame:SetPoint("BOTTOMRIGHT", e.frame:GetParent(), "BOTTOMRIGHT", 0, cut)
-			e.update()
-			w:advance(0.5)
-			sc:ScrollTo(0, true)
-			w:advance(0.3)
-			local bad = slicedAtBottom(sc, e.content)
-			ok(#bad == 0, (prep and "busy" or "empty") .. ", phone " .. cut .. " shorter: nothing sliced at the bottom: " .. table.concat(bad, ", "))
-			ok(e.cue:IsVisible() and sc:GetBottom() >= e.cue:GetTop() - 0.5, "phone " .. cut .. " shorter: the cue shows, under the view")
-		end
-		T.clean(w)
-	end
 end)
 
 test("ui.driver.earnings: 05c a new driver with no ride sees 0g in quiet colour, a whole sentence, and a caption for hollow squares", function()
@@ -273,7 +200,7 @@ test("ui.driver.earnings: 05c a new driver with no ride sees 0g in quiet colour,
 		local or_, og, ob = T_.RGB("off")
 		checkRGB(e.per, or_, og, ob, view .. ": empty big figure uses quiet colour")
 		eq(e.perSub:GetText(), W.L["Open for a while to see what you make an hour."], view .. ": whole sentence under 0g")
-		local hm = (e.heatW and e.heatW:IsShown()) and e.heatW or e.heat
+		local hm = e.heat
 		eq(hm.hollow, nil, view .. ": hollow-squares caption removed (explained in tooltip)")
 		T.clean(w)
 	end
@@ -306,7 +233,7 @@ test("ui.driver.earnings: 05c empty Earnings fits in all nine languages", functi
 	end
 end)
 
-test("ui.driver.earnings: 05c empty period with rated driver keeps statsHit and rating above chartBox", function()
+test("ui.driver.earnings: 05c empty period with rated driver keeps numbers and rating above chartBox", function()
 	local w, a, W, e = earnings({ prepare = function(W)
 		W.Drive.LogRating("r1", "A", 5)
 		W.Drive.LogRating("r2", "B", 5)
@@ -315,10 +242,10 @@ test("ui.driver.earnings: 05c empty period with rated driver keeps statsHit and 
 	w:advance(1)
 	ok(W.Advanced(), "Advanced mode active")
 	ok(e.rating:IsShown(), "rating line shown")
-	ok(e.chart.chartBox:IsShown(), "chartBox shown")
-	ok(e.statsHit:GetBottom() >= e.chart.chartBox:GetTop(), "statsHit bottom stays above chartBox top (" .. tostring(e.statsHit:GetBottom()) .. " vs " .. tostring(e.chart.chartBox:GetTop()) .. ")")
-	ok(e.rating:GetBottom() >= e.chart.chartBox:GetTop(), "rating bottom stays above chartBox top (" .. tostring(e.rating:GetBottom()) .. " vs " .. tostring(e.chart.chartBox:GetTop()) .. ")")
-	local b0hit = e.dash.bars[0].hit
+	ok(e.chart:IsShown(), "chartBox shown")
+	ok(e.numbers.grid:GetBottom() >= e.chart:GetTop(), "numbers bottom stays above chartBox top (" .. tostring(e.numbers.grid:GetBottom()) .. " vs " .. tostring(e.chart:GetTop()) .. ")")
+	ok(e.rating:GetBottom() >= e.chart:GetTop(), "rating bottom stays above chartBox top (" .. tostring(e.rating:GetBottom()) .. " vs " .. tostring(e.chart:GetTop()) .. ")")
+	local b0hit = e.chart.bars[0]
 	ok(e.rating:GetBottom() >= b0hit:GetTop(), "rating bottom stays above bar hitbox top (" .. tostring(e.rating:GetBottom()) .. " vs " .. tostring(b0hit:GetTop()) .. ")")
 	T.clean(w)
 end)

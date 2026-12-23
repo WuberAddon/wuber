@@ -268,37 +268,39 @@ return {
 		end,
 	},
 	{
-		id = "[color] <Button> @Earnings.lua",
+		id = "[rounded] <Button> @Earnings.lua",
 		on = "earnings_heatmap",
-		does = "Heatmap cell selects that hour cell on the earnings heatmap.",
+		does = "A tap on a square of the map picks that hour: its frame stands on it and its numbers under the map.",
 		before = function(ctx, ctl)
-			local es = ctx.W.UI.drive and ctx.W.UI.drive.screens and ctx.W.UI.drive.screens.earnings
-			if es and es.heat then
-				es.heat.picked = nil
-				if not es.heat.grid then
-					es.heat.grid = { [ctl.f.wday] = { [ctl.f.hour] = { rides = 1, copper = 5000, open = 60, asks = 0 } } }
-				end
+			local D, b = ctx.W.Driver, ctl.f
+			-- (nothing is logged in this walk: one ride in that very hour)
+			D.HeatGrid = function()
+				local g = {}
+				for w = 0, 6 do g[w] = {} end
+				g[b.wday][b.hour] = { rides = 1, copper = 5000, open = 60, asks = 0 }
+				return g
 			end
-			return { picked = nil }
+			local es = ctx.W.UI.drive.screens.earnings
+			es.update()
+			return { picked = es.heat.picked }
 		end,
 		check = function(ctx, before, ctl)
-			local es = ctx.W.UI.drive and ctx.W.UI.drive.screens and ctx.W.UI.drive.screens.earnings
-			assert(es and es.heat and es.heat.picked == ctl.f and es.heat.picked ~= before.picked,
-				"clicking heatmap cell did not select it")
+			local es = ctx.W.UI.drive.screens.earnings
+			assert(before.picked == nil, "no square is picked before the tap")
+			assert(es.heat.picked == ctl.f, "the tap did not pick the square")
+			assert(tostring(es.heat.info:GetText()):find("1 ride", 1, true), "its numbers: " .. tostring(es.heat.info:GetText()))
 		end,
 	},
 	{
 		id = "Reset stats <Button> @Earnings.lua",
 		on = "earnings_heatmap",
-		does = "Reset stats button arms the confirmation prompt on first click.",
-		before = function(ctx)
-			local es = ctx.W.UI.drive and ctx.W.UI.drive.screens and ctx.W.UI.drive.screens.earnings
-			return { sure = es and es.sure }
+		does = "Reset stats asks once more: its words change, and nothing is reset yet.",
+		before = function(ctx, ctl)
+			return { words = ctl.f.label:GetText(), goal = ctx.W.Driver.GoalCopper() }
 		end,
-		check = function(ctx, before)
-			local es = ctx.W.UI.drive and ctx.W.UI.drive.screens and ctx.W.UI.drive.screens.earnings
-			assert(not before.sure, "sure should be nil before clicking Reset stats")
-			assert(es and es.sure == true, "Reset stats did not arm confirmation")
+		check = function(ctx, before, ctl)
+			assert(before.words == "Reset stats", "words before the click: " .. tostring(before.words))
+			assert(ctl.f.label:GetText() == "Click again to reset", "words after it: " .. tostring(ctl.f.label:GetText()))
 		end,
 	},
 	{
@@ -355,7 +357,7 @@ return {
 	-- Help and Help Bug screens (help, help_bug)
 	{
 		id = "[circle] <Button> @Panel.lua",
-		srcName = "Panel.lua Help back", srcMatch = S.src("Wuber/UI/Settings/Panel.lua", 'local back = T.RoundButton(p, "back", 32, "card")', "local function buildHelp(win)"),
+		srcName = "Panel.lua Help back", srcMatch = S.src("Wuber/UI/Settings/Panel.lua", 'local back = T.RoundButton(p, "back", 32, "card")', "local function newPage("),
 		on = "help",
 		does = "Help back button closes the Help panel.",
 		before = function(ctx)
@@ -365,47 +367,6 @@ return {
 			assert(before.shown == true, "Help should be shown before clicking back")
 			assert(not (ctx.W.UI.HelpShown and ctx.W.UI.HelpShown()), "Help back button did not close Help")
 		end,
-	},
-	{
-		id = "[circle] <Button> @Panel.lua",
-		srcName = "Panel.lua Settings back", srcMatch = S.src("Wuber/UI/Settings/Panel.lua", 'local back = T.RoundButton(p, "back", 32, "card")', "st.builtKey = W.myKey"),
-		on = "help",
-		skip = "covered by help.panel (Settings back button underneath Help)",
-	},
-	{
-		id = "Ask or search: how do I mute sounds? <Frame> @Find.lua",
-		on = "help",
-		skip = "covered by help.panel (Settings search box underneath Help)",
-	},
-	{
-		id = "(no label) Find.lua <EditBox> @Find.lua",
-		on = "help",
-		skip = "covered by help.panel (Settings search EditBox underneath Help)",
-	},
-	{
-		id = "[pill] <Button> @Find.lua",
-		on = "help",
-		skip = "covered by help.panel (Settings quick switch underneath Help)",
-	},
-	{
-		id = "Riding <Button> @Find.lua",
-		on = "help",
-		skip = "covered by help.panel (Settings section row underneath Help)",
-	},
-	{
-		id = "Driving <Button> @Find.lua",
-		on = "help",
-		skip = "covered by help.panel (Settings section row underneath Help)",
-	},
-	{
-		id = "Map <Button> @Find.lua",
-		on = "help",
-		skip = "covered by help.panel (Settings section row underneath Help)",
-	},
-	{
-		id = "Sound and effects <Button> @Find.lua",
-		on = "help",
-		skip = "covered by help.panel (Settings section row underneath Help)",
 	},
 	{
 		id = "curseforge.com/wow/addons/wuber <Frame> @Panel.lua",

@@ -28,6 +28,8 @@ return function(Hunt)
 		end
 		return nil
 	end
+	-- (3.0.0) the same over all that is on screen: a slide's large number and what it counts are two texts
+	local function said(ctx, pat) return table.concat(plain(ctx), " "):match(pat) end
 	-- the rider's ordinary day: a rider, no ride, no fight, not the very first run
 	local function riderDay(sit)
 		return is(sit, "role", "rider") and is(sit, "ride", "none") and is(sit, "combat", "no") and sit.session ~= "first"
@@ -769,6 +771,19 @@ return function(Hunt)
 		if not w.Shown() then ctx:cannot("the story did not play") end
 		return w, w.Story()
 	end
+	-- the words on the story itself (3.0.0: Trips, under it, tells some of the same facts)
+	local function told(ctx, st)
+		local out = {}
+		local function walk(f)
+			for _, r in ipairs({ f:GetRegions() }) do
+				local t = type(r.GetText) == "function" and ctx:visible(r) and r:GetText()
+				if t then out[#out + 1] = (t:gsub("|T.-|t", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+			end
+			for _, ch in ipairs({ f:GetChildren() }) do walk(ch) end
+		end
+		walk(st)
+		return table.concat(out, " ")
+	end
 	local WRAP_WHEN = function(sit) return is(sit, "role", "rider") and is(sit, "combat", "no") and sit.session ~= "first" and is(sit, "ride", "none") end
 
 	Hunt.promise{
@@ -859,16 +874,17 @@ return function(Hunt)
 			atTrips(ctx)
 			local w, st = openStory(ctx)
 			for _ = 1, #st.slides - 1 do
-				if has(ctx, "Behind the portal") then break end
+				if told(ctx, st):find("Behind the portal", 1, true) then break end
 				w.Next() ctx:advance(0.8)
 			end
-			if not has(ctx, "Behind the portal") then
+			local words = told(ctx, st)
+			if not words:find("Behind the portal", 1, true) then
 				ctx:fail("You gave two rides as a driver last month and your Wrapped has no Behind the portal slide.", onScreen(ctx))
 			end
-			if not has(ctx, "2 rides given") then
+			if not words:find("%f[%d]2 rides given") then
 				ctx:fail("You gave two rides as a driver last month and the Behind the portal slide does not say 2 rides given.", onScreen(ctx))
 			end
-			if not has(ctx, "5g") then
+			if not words:find("%f[%d]5g") then
 				ctx:fail("You took 3g and 2g driving last month and the Behind the portal slide does not say 5g taken.", onScreen(ctx))
 			end
 		end,
@@ -888,11 +904,8 @@ return function(Hunt)
 			atTrips(ctx)
 			local w, st = openStory(ctx)
 			for _ = 1, #st.slides do
-				for _, t in ipairs(plain(ctx)) do
-					if t:find("%f[%d]1 places") or t:find("%f[%d]1 summons") or t:find("%f[%d]1 rides") then
-						ctx:fail("Your Wrapped says '" .. t .. "' for a single place.", onScreen(ctx))
-					end
-				end
+				local t = said(ctx, "%f[%d]1 places") or said(ctx, "%f[%d]1 summons") or said(ctx, "%f[%d]1 rides")
+				if t then ctx:fail("Your Wrapped says '" .. t .. "' for a single place.", onScreen(ctx)) end
 				w.Next() ctx:advance(0.8)
 			end
 		end,

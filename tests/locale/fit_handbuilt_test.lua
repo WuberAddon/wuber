@@ -108,8 +108,8 @@ PROBES[#PROBES + 1] = { name = "console Skip", english = { 58 }, run = function(
 	return out
 end }
 
--- the guide card, at every tip: Skip tips
-PROBES[#PROBES + 1] = { name = "guide Skip tips", english = { 90 }, run = function(loc)
+-- the guide card, at every tip: Skip tips (3.0.0: the last tip has only Got it)
+PROBES[#PROBES + 1] = { name = "guide Skip tips", english = { 109 }, run = function(loc)
 	local w = T.newWorld()
 	local r = client(w, T.TESTCHAR, "MAGE", loc, nil, true)
 	local W = r.W
@@ -122,7 +122,7 @@ PROBES[#PROBES + 1] = { name = "guide Skip tips", english = { 90 }, run = functi
 	for i = 1, b and #W.UI.COACH or 0 do
 		W.UI.CoachStep(i)
 		w:advance(0.5)
-		if b:IsShown() then
+		if b:IsShown() and H.visible(b.skip) then
 			local o = read("Skip tips (tip " .. i .. ")", b.skip, b.skip.label, b)
 			if over(H.rect(b.skip), H.rect(b.next)) then o.under = "Next" end
 			out[#out + 1] = o

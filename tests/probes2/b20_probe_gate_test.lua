@@ -170,6 +170,7 @@ local function scanLiveSettings(ctx)
 	W.SetAdvanced(true)
 	W.UI.Toggle(true)
 	W.UI.EndSplash()
+	W.db.hidden["Somebody Hidden"] = true -- (3.0.0: the row Hidden drivers is made while somebody is hidden)
 	W.UI.OpenSettings("riding")
 	w:advance(0.6)
 

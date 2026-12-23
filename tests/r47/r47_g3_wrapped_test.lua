@@ -35,7 +35,8 @@ test("r47 g3: a month of free summons must not show 'free taken' on Behind the P
 	local s = M.Slides(rc)
 	local five
 	for _, e in ipairs(s) do if e.kicker == "Behind the portal" then five = e end end
-	ok(five and five.lines[1]:find("50s taken"), "control: a paid month reads '50s taken', reads '" .. tostring(five and five.lines[1]) .. "'")
+	-- (3.0.0) a month of only driving has the gold as its slide's large words
+	eq(five and five.big, "50s taken", "control: a paid month reads '50s taken'")
 	-- the bug: only free / rain-check summons (0 copper)
 	W.db.drive.log = { rides = { at(2026, 10, 5, 20) .. ",0,Dan,Undercity,m,0", at(2026, 10, 6, 20) .. ",0,Eve,Undercity,m,0" } }
 	-- (2.8.2) a month of only driving has no rider slides: the driver's slide comes second, so find it by its kicker
@@ -46,7 +47,10 @@ test("r47 g3: a month of free summons must not show 'free taken' on Behind the P
 	local f = r:findText("Behind the portal")
 	ok(#f > 0, "setup: the Behind the Portal slide is shown")
 	local bad = r:findText("free taken")
-	for _, e in ipairs(M.Slides(W.Mod("Core.Wrapped").Month(2026, 10))) do for _, l in ipairs(e.lines) do ok(not l:find("taken"), "no taken line: " .. l) end end
+	for _, e in ipairs(M.Slides(W.Mod("Core.Wrapped").Month(2026, 10))) do
+		for _, l in ipairs(e.lines) do ok(not l:find("taken"), "no taken line: " .. l) end
+		ok(not e.big:find("taken") and not tostring(e.unit):find("taken"), "nor as the large words: " .. e.big)
+	end
 	ok(#bad == 0, "the Behind the Portal slide reads 'free taken' for 2 rides given (the driver took nothing)")
 	T.clean(w)
 end)

@@ -1715,7 +1715,6 @@ L["Size, wide pages, position, tips, updates and Check my game."] = "Tamaño, p�
 L["Back to Settings: every section and the search."] = "Volver a Ajustes: todas las secciones y la búsqueda."
 L["Close Settings. Changes are saved as you make them."] = "Cierra los Ajustes. Los cambios se guardan al hacerlos."
 L["Hover over anything for help"] = "Pasa el cursor sobre cualquier cosa para ver ayuda"
-L["Drivers you chose to hide."] = "Conductores que elegiste ocultar."
 L["In Advanced mode, right-click a driver's card to hide them. This shows every hidden driver again."] = "En modo Avanzado, haz clic derecho en la tarjeta de un conductor para ocultarlo. Esto muestra de nuevo a todos los conductores ocultos."
 L["Show all"] = "Mostrar todos"
 L["%d driver is back"] = "%d conductor ha vuelto"
@@ -1726,7 +1725,6 @@ L["When the driver you booked, or the Mage bringing your Wuber Eats order, invit
 L["Leaves the driver's group by itself a few seconds after you've paid (never in combat)."] = "Sale solo del grupo del conductor unos segundos después de pagar (nunca en combate)."
 L["for time saved"] = "por tiempo ahorrado"
 L["Wuber shows how much flying each summon saves. This turns that time into gold, so you can see if a fare is worth it."] = "Wuber muestra cuánto vuelo ahorra cada invocación. Esto convierte ese tiempo en oro, para que veas si una tarifa vale la pena."
-L["Drag to set how much an hour of your time is worth, from 1g to 100g."] = "Arrastra para fijar cuánto vale una hora de tu tiempo, de 1g a 100g."
 L["Whispers and Wuber app requests."] = "Susurros y solicitudes de la app de Wuber."
 L["Invites whisperers and app requests, 1.5 s apart. A place you don't summon to waits in your list. Off: click a name to invite."] = "Invita a quienes susurran y a solicitudes de la app, con 1.5 s entre cada uno. Un lugar al que no invocas espera en tu lista. Desactivado: haz clic en un nombre para invitar."
 L["One line in public chat, by the same click."] = "Una línea en el chat público, con el mismo clic."
@@ -1862,10 +1860,7 @@ L["Turn login tips off. Settings > Riding > Tips turns them back on."] = "Desact
 L["Show the next tip now."] = "Mostrar el siguiente consejo ahora."
 L["Hide this tip. You won't see it again."] = "Oculta este consejo. No lo verás de nuevo."
 L["hint: Tip"] = "Consejo"
-L["TIPS"] = "CONSEJOS"
 L["That was the last tip. Type /wuber tips to see them again."] = "Ese fue el último consejo. Escribe /wuber tips para verlos de nuevo."
--- note: "TIPS OFF" badge: used consejos (hints), not propina
-L["TIPS OFF"] = "CONSEJOS DESACTIVADOS"
 L["Tips are off. Turn Login tips back on in Settings > Riding, or type /wuber tips."] = "Los consejos están desactivados. Vuelve a activar Consejos de inicio en Ajustes > Viajar, o escribe /wuber tips."
 L["Login tip: off in Settings (Riding, Tips)."] = "Consejo de inicio: desactivado en Ajustes (Viajar, Consejos)."
 L["Login tip: waits until the first-open guide has run."] = "Consejo de inicio: espera a que se haya mostrado la guía de primera apertura."
@@ -3628,7 +3623,6 @@ L["Wuber: suggested share for %s so far: %s"] = "Wuber: parte sugerida para %s h
 L["Lock"] = "Brujo"
 
 -- FX/Nameplates.lua
-L["Your founder's crown. It shows on your card, pin and over your head by itself; it can't be picked or given to anyone else."] = "Tu corona de fundador. Aparece sola en tu tarjeta, marcador y sobre tu cabeza; no se puede elegir ni dar a nadie más."
 L["Can't change nameplates in combat. Try again after the fight."] = "No se pueden cambiar las placas de nombre en combate. Inténtalo de nuevo tras el combate."
 L["Friendly nameplates are on: crowns and badges show over heads. Shift+V turns them off."] = "Las placas de nombre de aliados están activadas: las coronas e insignias se ven sobre las cabezas. Shift+V las desactiva."
 L["Couldn't switch them on from here. Press Shift+V, or turn on friendly nameplates in the game's settings."] = "No se pudieron activar desde aquí. Pulsa Shift+V, o activa las placas de nombre de aliados en los ajustes del juego."
@@ -4069,7 +4063,6 @@ L["No open driver under your price limit"] = "No hay ningún conductor abierto b
 L["Most I'll pay for a one-tap ride"] = "Máximo por un viaje en un toque"
 L["per summon"] = "por invocación"
 L["Wuber only asks open drivers at or under this amount when you book a place. Drag to set from 1g to 20g."] = "Wuber solo pregunta a conductores abiertos por este monto o menos al reservar un lugar. Arrastra para ajustar de 1g a 20g."
-L["Drag to set the most you'll pay for a one-tap ride, from 1g to 20g."] = "Arrastra para fijar lo máximo que pagarás por un viaje en un toque, de 1g a 20g."
 L["%dm"] = "%d min"
 L["Part-time clock"] = "Temporizador de turno"
 L["Open until I close"] = "Abierto hasta que cierre"
@@ -4186,7 +4179,7 @@ L["Play Wuber sounds on the Master channel"] = "Sonidos de Wuber en canal Maestr
 L["Heard with the game's Sound Effects off."] = "Suena sin efectos de sonido del juego."
 L["Wuber's sounds then follow the game's Master volume."] = "Los sonidos de Wuber siguen el volumen Maestro."
 L["Zensunim ping"] = "Aviso de Zensunim"
-L["A sound when a new chat request arrives."] = "Sonido al llegar una solicitud en chat."
+L["A sound for each new chat request."] = "Sonido al llegar una solicitud en chat."
 L["Plays again when that player asks again. Needs Driver sounds on All."] = "Suena otra vez si vuelve a preguntar. Requiere Sonidos de conductor en Todos."
 
 -- [17h] TODO: translate
@@ -5067,8 +5060,6 @@ L["No busy places heard in the last hour. Leave Wuber open while you play and ac
 L["Shows places your Wuber heard right now and in the last hour. Prices are what other open drivers list — your price is always yours."] = "Muestra lugares que tu Wuber escuchó ahora y en la última hora. Los precios son de otros conductores abiertos: tu precio siempre es tuyo."
 L["wish %s"] = "deseo %s"
 L["%d asked this hour"] = "%d pidieron esta hora"
-L["Places · %s: %s"] = "Lugares · %s: %s"
-L["Places · %s: %s, %s"] = "Lugares · %s: %s, %s"
 L["%d busy"] = "%d movidos"
 L["%d wanted"] = "%d buscados"
 L["Travel to %s first. Wuber summons riders to where you stand."] = "Viaja primero a %s. Wuber invoca a los pasajeros donde estás parado."
@@ -5132,7 +5123,16 @@ L["What's new in Wuber 2.9.5"] = "Novedades de Wuber 2.9.5"
 L["The big button in the Drive tab is smaller, so your riders get more room."] = "El botón grande de la pestaña Conducir es más pequeño, así tus pasajeros tienen más espacio."
 L["You can now summon the next rider before you trade with the one who just landed."] = "Ahora puedes invocar al siguiente pasajero antes de comerciar con el que acaba de llegar."
 
+L["helper"] = "ayudante"
+L["Show only riders summoned at %s (closed: nobody summons there now)."] = "Mostrar solo a los pasajeros invocados a %s (cerrado: ahora nadie invoca allí)."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
+-- L["Your founder's crown. It shows on your card, pin and over your head by itself; it can't be picked or given to anyone else."] = "Tu corona de fundador. Aparece sola en tu tarjeta, marcador y sobre tu cabeza; no se puede elegir ni dar a nadie más."
+-- L["Drivers you chose to hide."] = "Conductores que elegiste ocultar."
+-- L["Drag to set how much an hour of your time is worth, from 1g to 100g."] = "Arrastra para fijar cuánto vale una hora de tu tiempo, de 1g a 100g."
+-- L["Drag to set the most you'll pay for a one-tap ride, from 1g to 20g."] = "Arrastra para fijar lo máximo que pagarás por un viaje en un toque, de 1g a 20g."
+-- L["Places · %s: %s"] = "Lugares · %s: %s"
+-- L["Places · %s: %s, %s"] = "Lugares · %s: %s, %s"
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper está instalado, pero aún no tiene lista de conductores para este personaje."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "Ábrelo desde su ícono junto al reloj, marca este personaje y escribe /reload."
 -- L["BALLER MODE shades over head"] = "Lentes del MODO BALLER sobre la cabeza"

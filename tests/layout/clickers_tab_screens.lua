@@ -42,6 +42,7 @@ function X.install(L, W)
 		shotStub(cl, "CanAvail", const(not s.warlock))
 		shotStub(dr, "IsWarlock", const(s.warlock == true))
 		shotStub(dr, "IsCaptain", const(s.captain ~= false))
+		shotStub(dr, "CrewHere", const(0)) -- (a crew that is complete is offered no button)
 		shotStub(dr, "Lock", const(nil))
 		shotStub(w, "ClickTotal", const(s.clicks or 0))
 		local UI = w.UI

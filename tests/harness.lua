@@ -101,6 +101,39 @@ function H.listFiles(dir, ext)
 	return out
 end
 
+-- (speed) EMPTY: the one empty table of every texture and text, which have no children and no scripts. Writing into it raises.
+local EMPTY = setmetatable({}, { __newindex = function() error("harness: a write into the table that textures and texts share", 2) end })
+local OPT = { specialMetas = {}, dependsGen = 0, texts = {} }
+-- (speed) The text of an addon file in this checkout is read once a process: every window loads the same 450 files. Only in these four
+-- folders, which nothing writes to while tests run (the shards of one run share them); a changed copy, an old version or a file in memory
+-- is read every time. The file is still opened each time: one that is gone, or has another length, is read again.
+OPT.repoDirs = { H.ADDONS.Wuber .. "/", H.root .. "/lab/WuberLab/", H.ADDONS.RitualRides .. "/", H.ADDONS.Wuber1 .. "/" }
+function OPT.fileText(path)
+	local ours = false
+	if H.memFiles[path] == nil and not select(2, basePath(path)) then
+		for i = 1, #OPT.repoDirs do
+			local d = OPT.repoDirs[i]
+			if path:sub(1, #d) == d then ours = true break end
+		end
+	end
+	local f = openFile(path, "r")
+	if not f then return nil end
+	local src
+	if ours then
+		local hit, size = OPT.texts[path], f:seek("end")
+		if hit and hit.size == size then src = hit.src
+		else
+			f:seek("set", 0)
+			src = f:read("*a")
+			OPT.texts[path] = { size = size, src = src }
+		end
+	else
+		src = f:read("*a")
+	end
+	f:close()
+	return src
+end
+
 -- An addon's TOC field ("OptionalDeps", "Dependencies"...) as a list of names
 function H.tocField(addon, field, dirOverride)
 	local dir = dirOverride or H.ADDONS[addon]
@@ -211,12 +244,16 @@ H.SECRET_METHODS = {}
 -- real client calls H.rule with its id on its code path. Only a counter: it adds the hit to the test now running (H.testName), nothing else.
 -- WUBER_RULE_LOG=<file> makes tests/run.lua append "<id><TAB><test><TAB><count>" lines at its end (H.ruleDump); the report reads them.
 H.ruleHits = {}
+do
+local ruleHits = H.ruleHits
 function H.rule(id)
-	local r = H.ruleHits[id]
-	if not r then r = { n = 0, tests = {} } H.ruleHits[id] = r end
+	local r = ruleHits[id]
+	if not r then r = { n = 0, tests = {} } ruleHits[id] = r end
 	r.n = r.n + 1
 	local t = H.testName or "(outside a test)"
-	r.tests[t] = (r.tests[t] or 0) + 1
+	local rt = r.tests
+	rt[t] = (rt[t] or 0) + 1
+end
 end
 function H.ruleDump(path)
 	local f = path and io.open(path, "ab")
@@ -364,9 +401,7 @@ H.made = {}
 -- text, so a file a test rewrites is compiled again. The text is read as loadfile reads it (text mode).
 H.chunks = {}
 function H.compiled(path)
-	local f = openFile(path, "r")
-	local src = f and f:read("*a")
-	if f then f:close() end
+	local src = OPT.fileText(path)
 	local hit = src and H.chunks[path]
 	if hit and hit.src == src then return hit.fn end
 	local chunk, err
@@ -379,7 +414,7 @@ function H.release()
 	H.forbidOrphans = {}
 	for _, client in ipairs(H.made) do
 		for _, obj in ipairs(client.widgets or {}) do S[obj] = nil end
-		client.widgets, client.frames = {}, {}
+		client.widgets, client.frames, client.eventFrames = {}, {}, nil
 	end
 	H.made = {}
 end
@@ -387,23 +422,49 @@ end
 local classes = {}
 H.classes = classes -- (surface guard hook 1/3)
 local metas = {}
+-- (speed) flatOwners[class name][method] = the class that has it, so a read looks in one table and not up the whole line. A method given
+-- to a class later (a test's, a tool's) may stand before the one noted here: the note of that name goes, in every class, and the next
+-- read looks for it again. (One that is taken away reads as nil in its class, and the read looks again too.)
+local flatOwners = {}
+OPT.classMeta = { __newindex = function(c, k, v)
+	rawset(c, k, v)
+	for _, owner in pairs(flatOwners) do owner[k] = nil end
+end }
+local usedMethod = H.used.method
+local strByte = string.byte
 local function class(name, parent)
-	local c = { __name = name, __parent = parent and classes[parent] or nil }
+	local p = parent and classes[parent] or nil
+	local c = setmetatable({ __name = name, __parent = p }, OPT.classMeta)
 	classes[name] = c
 	return c
 end
 
+local function buildFlatOwners(name)
+	local owner = {}
+	local p = classes[name]
+	while p do
+		for k, v in pairs(p) do
+			if k ~= "__name" and k ~= "__parent" and v ~= nil and owner[k] == nil then
+				owner[k] = p
+			end
+		end
+		p = p.__parent
+	end
+	flatOwners[name] = owner
+	return owner
+end
+
 local function lookup(c, k)
 	while c do
-		local v = c[k] -- class tables have no metatable: the same as rawget, without a call
+		local v = rawget(c, k)
 		if v ~= nil then return v end
-		c = c.__parent
+		c = rawget(c, "__parent")
 	end
 	return nil
 end
 
-local function meta(name)
-	if metas[name] then return metas[name] end
+function OPT.specialMeta(name)
+	if OPT.specialMetas[name] then return OPT.specialMetas[name] end
 	local c = classes[name]
 	local mt = {
 		__index = function(t, k)
@@ -433,9 +494,58 @@ local function meta(name)
 			end
 			return nil
 		end,
+		__newindex = function(t, k, v)
+			local s = S[t]
+			if H.taint and s and s.isGameSnap then H.taint.field(t, k) end
+			rawset(t, k, v)
+		end,
+		__tostring = function(t)
+			local s = S[t]
+			return name .. "(" .. tostring(s and s.name or "anon") .. ")"
+		end,
+	}
+	if H.onMeta then H.onMeta(mt) end
+	OPT.specialMetas[name] = mt
+	return mt
+end
+
+local function meta(name)
+	if metas[name] then return metas[name] end
+	local c = classes[name]
+	local owner = flatOwners[name] or buildFlatOwners(name)
+	local mt = {
+		__index = function(t, k)
+			local o = owner[k]
+			if o then
+				local v = o[k]
+				if v ~= nil then
+					if usedMethod[k] == nil and type(k) == "string" then H.noteUse("method", k, name, 2) end
+					return v
+				end
+			end
+			local p = c
+			while p do
+				local pv = p[k]
+				if pv ~= nil then
+					if type(k) == "string" then owner[k] = p end
+					if usedMethod[k] == nil and type(k) == "string" then H.noteUse("method", k, name, 2) end
+					return pv
+				end
+				p = p.__parent
+			end
+			if type(k) == "string" then
+				local b = strByte(k, 1)
+				if b and b >= 65 and b <= 90 and k ~= "Text" and k ~= "Left" and k ~= "Right" and k ~= "Middle" then
+					local who = H.caller(2)
+					if who then H.unknown[name .. ":" .. k] = who end
+				end
+			end
+			return nil
+		end,
 		-- the taint guard: a field written onto a game frame by Wuber's code (a hook by assignment); the write itself goes on as before
 		__newindex = function(t, k, v)
-			if H.taint then H.taint.field(t, k) end
+			local s = S[t]
+			if H.taint and s and s.isGameSnap then H.taint.field(t, k) end
 			rawset(t, k, v)
 		end,
 		__tostring = function(t)
@@ -446,6 +556,16 @@ local function meta(name)
 	if H.onMeta then H.onMeta(mt) end -- (tools/perf-audit.lua --own: a widget lookup is the fake game's work)
 	metas[name] = mt
 	return mt
+end
+
+function OPT.syncMeta(obj)
+	local s = S[obj]
+	if not s then return end
+	if s.forbidden or s.secretAspect then
+		setmetatable(obj, OPT.specialMeta(s.otype))
+	else
+		setmetatable(obj, meta(s.otype))
+	end
 end
 
 local function st(self)
@@ -503,12 +623,43 @@ local function visible(obj)
 	local s = S[obj]
 	while s do
 		if not s.shown then return false end
-		if not s.parent then return true end
-		s = S[s.parent]
+		local p = s.parent
+		s = p and S[p]
 	end
 	return true
 end
 H.visible = visible
+
+function OPT.bumpLayout(s)
+	local c = s and s.client
+	if c then c.layoutGen = (c.layoutGen or 1) + 1 end
+end
+function OPT.bumpScale(s)
+	local c = s and s.client
+	if c then
+		c.scaleGen = (c.scaleGen or 1) + 1
+		c.layoutGen = (c.layoutGen or 1) + 1
+	end
+end
+function OPT.layoutGen(c)
+	local up = c.upS
+	if up and (up.w ~= c.upW or up.h ~= c.upH or up.ox ~= c.upOx or up.oy ~= c.upOy or up.scale ~= c.upScale) then
+		if up.scale ~= c.upScale then c.scaleGen = (c.scaleGen or 1) + 1 end
+		c.upW, c.upH, c.upOx, c.upOy, c.upScale = up.w, up.h, up.ox, up.oy, up.scale
+		c.layoutGen = (c.layoutGen or 1) + 1
+	end
+	local mc = c.mcS
+	if mc and mc.scale ~= c.mcScale then
+		c.mcScale = mc.scale
+		c.scaleGen = (c.scaleGen or 1) + 1
+		c.layoutGen = (c.layoutGen or 1) + 1
+	end
+	if H.STALE_WIDTH ~= c._staleWidth then
+		c._staleWidth = H.STALE_WIDTH
+		c.layoutGen = (c.layoutGen or 1) + 1
+	end
+	return c.layoutGen or 1, c.scaleGen or 1
+end
 
 -- What the game draws of a vertex colour's alpha. Seen in game twice (BRIEF19
 -- F5, the Earnings period pills, the top nav), and settled by the in-game alpha probe of
@@ -596,6 +747,9 @@ end
 -- an Alpha animation playing on this region or a frame above it
 local function underAlphaAnim(obj)
 	local s = S[obj]
+	if not s then return false end
+	local c = s.client
+	if c and next(c.playing) == nil then return false end
 	while s do
 		if s.animGroups then
 			for _, g in ipairs(s.animGroups) do
@@ -605,7 +759,8 @@ local function underAlphaAnim(obj)
 				end
 			end
 		end
-		s = s.parent and S[s.parent]
+		local p = s.parent
+		s = p and S[p]
 	end
 	return false
 end
@@ -802,6 +957,10 @@ local function setShown(self, on, method)
 	local s = st(self)
 	on = on and true or false
 	if s.shown == on then return end
+	if s.parent and not visible(s.parent) then
+		s.shown = on
+		return
+	end
 	local before = {}
 	local list = subtree(self)
 	if s.kind == "frame" then
@@ -913,8 +1072,8 @@ function Region:GetEffectiveAlpha()
 	local a, s = 1, S[self]
 	while s do
 		a = a * s.alpha
-		if not s.parent then break end
-		s = S[s.parent]
+		local p = s.parent
+		s = p and S[p]
 	end
 	return a
 end
@@ -924,7 +1083,11 @@ function Region:SetIgnoreParentScale(v) st(self).ignoreParentScale = v and true 
 function Region:SetScale(scale)
 	if blocked(self, "SetScale") then return end
 	if type(scale) ~= "number" or scale <= 0 then argerr(self, "SetScale", "Scale must be > 0") end
-	st(self).scale = scale
+	local s = st(self)
+	if s.scale ~= scale then
+		s.scale = scale
+		OPT.bumpScale(s)
+	end
 end
 function Region:GetScale() return st(self).scale end
 function Region:GetEffectiveScale() return H.effScale(self) end
@@ -954,7 +1117,11 @@ function Region:SetParent(parent)
 		for i, c in ipairs(kids) do if c == self then table.remove(kids, i) break end end
 	end
 	s.parent = parent
-	if parent then table.insert(S[parent].children, self) end
+	OPT.bumpScale(s)
+	if parent then
+		local ps = S[parent]
+		if ps.children == EMPTY then ps.children = { self } else table.insert(ps.children, self) end
+	end
 	-- a new parent resets strata and level to its own and one above it, and what is under the frame goes along (FlyoutRadial.lua "Changing
 	-- parent resets frame strata to that of the parent", LFDFrame.lua "Setting a new parent changes the frame level", FrameUtil
 	-- SetParentMaintainRenderLayering, which puts both back by hand); SetFixedFrameStrata / SetFixedFrameLevel hold theirs
@@ -995,28 +1162,32 @@ local function relOf(self, rel, method)
 end
 
 -- would anchoring self to rel make a loop?
-local dependsSeen = {}
-local function dependsWalk(rel, target)
+local function dependsWalk(rel, target, gen)
 	if rel == target then return true end
-	if dependsSeen[rel] then return false end
-	dependsSeen[rel] = true
-	for _, p in ipairs(S[rel].points) do
-		if p.rel and dependsWalk(p.rel, target) then return true end
+	local s = S[rel]
+	if s._depGen == gen then return false end
+	s._depGen = gen
+	local pts = s.points
+	for i = 1, #pts do
+		local pr = pts[i].rel
+		if pr and dependsWalk(pr, target, gen) then return true end
 	end
 	return false
 end
 local function dependsOn(rel, target)
 	if rel == target then return true end
-	for k in pairs(dependsSeen) do dependsSeen[k] = nil end
-	local hit = dependsWalk(rel, target)
-	for k in pairs(dependsSeen) do dependsSeen[k] = nil end
-	return hit
+	if not S[target].hasDep then return false end
+	local gen = OPT.dependsGen + 1
+	OPT.dependsGen = gen
+	return dependsWalk(rel, target, gen)
 end
 
 function Region:SetPoint(point, a, b, c, d)
 	if blocked(self, "SetPoint") then return end
-	if type(point) ~= "string" or not POINTS[point:upper()] then argerr(self, "SetPoint", "Invalid anchor point " .. tostring(point)) end
-	point = point:upper()
+	if type(point) ~= "string" then argerr(self, "SetPoint", "Invalid anchor point " .. tostring(point)) end
+	local pt = POINTS[point] and point or point:upper()
+	if not POINTS[pt] then argerr(self, "SetPoint", "Invalid anchor point " .. tostring(point)) end
+	point = pt
 	local rel, relPoint, x, y
 	if type(a) == "number" then
 		x, y = a, b
@@ -1025,7 +1196,11 @@ function Region:SetPoint(point, a, b, c, d)
 		if type(relPoint) == "number" then relPoint, x, y = nil, relPoint, c end
 	end
 	rel = relOf(self, rel, "SetPoint")
-	relPoint = relPoint and relPoint:upper() or point
+	if relPoint then
+		relPoint = POINTS[relPoint] and relPoint or relPoint:upper()
+	else
+		relPoint = point
+	end
 	if not POINTS[relPoint] then argerr(self, "SetPoint", "Invalid relative point " .. tostring(relPoint)) end
 	if x ~= nil and type(x) ~= "number" then argerr(self, "SetPoint", "offsetX must be a number") end
 	if y ~= nil and type(y) ~= "number" then argerr(self, "SetPoint", "offsetY must be a number") end
@@ -1033,11 +1208,24 @@ function Region:SetPoint(point, a, b, c, d)
 	if rel and dependsOn(rel, self) then
 		error("Action[SetPoint] failed because[Cannot anchor to a region dependent on it]: attempted from: " .. tostring(self), 2)
 	end
+	if rel then S[rel].hasDep = true end
 	local s = st(self)
-	for i, p in ipairs(s.points) do
-		if p.point == point then table.remove(s.points, i) break end
+	local pts = s.points
+	local nx, ny = x or 0, y or 0
+	local npts = #pts
+	for i = 1, npts do
+		local p = pts[i]
+		if p.point == point then
+			if i == npts and p.rel == rel and p.relPoint == relPoint and p.x == nx and p.y == ny then return end
+			table.remove(pts, i)
+			p.rel, p.relPoint, p.x, p.y = rel, relPoint, nx, ny -- (its table again: the game leaves no garbage for a moved frame)
+			pts[npts] = p
+			OPT.bumpLayout(s)
+			return
+		end
 	end
-	s.points[#s.points + 1] = { point = point, rel = rel, relPoint = relPoint, x = x or 0, y = y or 0 }
+	pts[npts + 1] = { point = point, rel = rel, relPoint = relPoint, x = nx, y = ny }
+	OPT.bumpLayout(s)
 end
 
 function Region:SetAllPoints(rel)
@@ -1045,14 +1233,26 @@ function Region:SetAllPoints(rel)
 	rel = relOf(self, rel, "SetAllPoints")
 	if rel == self then argerr(self, "SetAllPoints", "Cannot anchor to itself") end
 	if dependsOn(rel, self) then error("Action[SetAllPoints] failed because[Cannot anchor to a region dependent on it]", 2) end
-	st(self).points = {
+	S[rel].hasDep = true
+	local s = st(self)
+	local pts = s.points
+	if #pts == 2 and pts[1].point == "TOPLEFT" and pts[1].rel == rel and pts[1].relPoint == "TOPLEFT" and pts[1].x == 0 and pts[1].y == 0
+		and pts[2].point == "BOTTOMRIGHT" and pts[2].rel == rel and pts[2].relPoint == "BOTTOMRIGHT" and pts[2].x == 0 and pts[2].y == 0 then
+		return
+	end
+	s.points = {
 		{ point = "TOPLEFT", rel = rel, relPoint = "TOPLEFT", x = 0, y = 0 },
 		{ point = "BOTTOMRIGHT", rel = rel, relPoint = "BOTTOMRIGHT", x = 0, y = 0 },
 	}
+	OPT.bumpLayout(s)
 end
 function Region:ClearAllPoints()
 	if blocked(self, "ClearAllPoints") then return end
-	st(self).points = {}
+	local s = st(self)
+	if #s.points > 0 then
+		s.points = {}
+		OPT.bumpLayout(s)
+	end
 end
 function Region:GetNumPoints() return #st(self).points end
 function Region:GetPoint(i)
@@ -1066,10 +1266,21 @@ function Region:GetPointByName(name)
 	end
 end
 function Region:AdjustPointsOffset(dx, dy)
-	for _, p in ipairs(st(self).points) do p.x, p.y = p.x + dx, p.y + dy end
+	local s = st(self)
+	local pts = s.points
+	if #pts == 0 or (dx == 0 and dy == 0) then return end
+	for i = 1, #pts do local p = pts[i] p.x, p.y = p.x + dx, p.y + dy end
+	OPT.bumpLayout(s)
 end
 function Region:ClearPointsOffset()
-	for _, p in ipairs(st(self).points) do p.x, p.y = 0, 0 end
+	local s = st(self)
+	local pts = s.points
+	local changed = false
+	for i = 1, #pts do
+		local p = pts[i]
+		if p.x ~= 0 or p.y ~= 0 then p.x, p.y = 0, 0 changed = true end
+	end
+	if changed then OPT.bumpLayout(s) end
 end
 function Region:IsAnchoringRestricted() return false end
 
@@ -1078,16 +1289,22 @@ local function setW(self, w, method)
 	if type(w) ~= "number" then argerr(self, method, "Usage: " .. method .. "(width)") end
 	local s = st(self)
 	local old = s.w
-	s.w = w
-	if old ~= w and s.kind == "frame" then runScript(self, "OnSizeChanged", s.w or 0, s.h or 0) end
+	if old ~= w then
+		s.w = w
+		OPT.bumpLayout(s)
+		if s.kind == "frame" then runScript(self, "OnSizeChanged", s.w or 0, s.h or 0) end
+	end
 end
 local function setH(self, h, method)
 	if blocked(self, method) then return end
 	if type(h) ~= "number" then argerr(self, method, "Usage: " .. method .. "(height)") end
 	local s = st(self)
 	local old = s.h
-	s.h = h
-	if old ~= h and s.kind == "frame" then runScript(self, "OnSizeChanged", s.w or 0, s.h or 0) end
+	if old ~= h then
+		s.h = h
+		OPT.bumpLayout(s)
+		if s.kind == "frame" then runScript(self, "OnSizeChanged", s.w or 0, s.h or 0) end
+	end
 end
 function Region:SetWidth(w) setW(self, w, "SetWidth") end
 function Region:SetHeight(h) setH(self, h, "SetHeight") end
@@ -1096,57 +1313,139 @@ function Region:SetSize(w, h)
 	if type(w) ~= "number" or type(h) ~= "number" then argerr(self, "SetSize", "Usage: SetSize(width, height)") end
 	local s = st(self)
 	local changed = s.w ~= w or s.h ~= h
-	s.w, s.h = w, h
-	if changed and s.kind == "frame" then runScript(self, "OnSizeChanged", w, h) end
+	if changed then
+		s.w, s.h = w, h
+		OPT.bumpLayout(s)
+		if s.kind == "frame" then runScript(self, "OnSizeChanged", w, h) end
+	end
 end
 
 -- A small layout engine. Positions are kept in screen units (UIParent's at scale 1); a
 -- frame's own numbers (offsets, sizes, GetLeft...) are in its units: screen / effective scale.
-local function effScale(obj)
-	local sc, s = 1, S[obj]
-	while s do
-		sc = sc * (s.scale or 1)
-		if not s.parent then break end
-		s = S[s.parent]
+function OPT.effScaleGen(s, gen)
+	if not s then return 1 end
+	if s._eGen == gen then return s._eVal end
+	local sc = s.scale or 1
+	local p = s.parent
+	local ps = p and S[p]
+	if ps then
+		if sc == 1 then
+			sc = OPT.effScaleGen(ps, gen)
+		else
+			-- preserve exact bottom-up IEEE-754 multiplication order: ((s.scale * p.scale) * gp.scale)...
+			while ps do
+				sc = sc * (ps.scale or 1)
+				local pp = ps.parent
+				ps = pp and S[pp]
+			end
+		end
 	end
+	s._eGen, s._eVal = gen, sc
 	return sc
+end
+local function effScale(obj)
+	local s = S[obj]
+	if not s then return 1 end
+	local _, sgen = OPT.layoutGen(s.client)
+	return OPT.effScaleGen(s, sgen)
 end
 H.effScale = effScale
 
 -- Return (l, b, w, h) without allocating a Lua table (real C frames do not allocate on layout queries).
-local function rect4(obj, depth)
-	depth = (depth or 0) + 1
-	if depth > 60 then return nil end
+function OPT.rect4Gen(obj, depth, gen, sgen, useCache)
+	depth = depth + 1
+	if depth > 60 then return nil, nil, nil, nil, 61, true end
 	local s = S[obj]
-	local e = effScale(obj)
-	if s.isUIParent then return s.ox or 0, s.oy or 0, s.w * e, s.h * e end -- (2.9.1) ox/oy: a UI addon moved UIParent off the screen's corner (T.offsetUIParent)
-	-- a ScrollFrame places its scroll child itself: the child's top left corner on its own, moved by the scroll offsets, which are in the
-	-- CHILD's units (MapCanvas_ScrollContainerMixin.lua SetNormalizedVerticalScroll divides by the child's scale). Everything placed on
-	-- the child moves with it, and GetTop / GetRect say so, not cut to the view (SmartNavigation.lua HandleScroll, AchievementUI).
+	if useCache and s._rGen == gen then
+		local rd = s._rDepth
+		if depth - 1 + rd > 60 then return nil, nil, nil, nil, 61, true end
+		if s._rNil then return nil, nil, nil, nil, rd, false end
+		return s._rl, s._rb, s._rw, s._rh, rd, false
+	end
+	local e = OPT.effScaleGen(s, sgen)
+	if s.isUIParent then
+		local l, b, w, h = s.ox or 0, s.oy or 0, s.w * e, s.h * e
+		if useCache then s._rGen, s._rNil, s._rl, s._rb, s._rw, s._rh, s._rDepth = gen, false, l, b, w, h, 1 end
+		return l, b, w, h, 1, false
+	end
 	local sf = s.scrollOf
-	if #s.points == 0 and not sf then return nil end
+	local pts = s.points
+	local npts = #pts
+	if npts == 0 and not sf then
+		if useCache then s._rGen, s._rNil, s._rDepth = gen, true, 1 end
+		return nil, nil, nil, nil, 1, false
+	end
 	local left, right, cx, top, bottom, cy
-	for _, p in ipairs(s.points) do
-		local rl, rb, rw, rh = rect4(p.rel, depth)
-		if not rl then return nil end
+	local maxSub = 0
+	if npts == 1 then
+		local p = pts[1]
+		local rl, rb, rw, rh, rd, hitLimit = OPT.rect4Gen(p.rel, depth, gen, sgen, useCache)
+		if hitLimit then return nil, nil, nil, nil, 61, true end
+		if not rl then
+			local totalD = rd + 1
+			if useCache then s._rGen, s._rNil, s._rDepth = gen, true, totalD end
+			return nil, nil, nil, nil, totalD, false
+		end
+		maxSub = rd
 		local rp, pp = POINTS[p.relPoint], POINTS[p.point]
 		local ax = rl + rp[1] * rw + p.x * e
 		local ay = rb + rp[2] * rh + p.y * e
 		if pp[1] == 0 then left = ax elseif pp[1] == 1 then right = ax else cx = ax end
 		if pp[2] == 0 then bottom = ay elseif pp[2] == 1 then top = ay else cy = ay end
+	else
+		for i = 1, npts do
+			local p = pts[i]
+			local rl, rb, rw, rh, rd, hitLimit = OPT.rect4Gen(p.rel, depth, gen, sgen, useCache)
+			if hitLimit then return nil, nil, nil, nil, 61, true end
+			if not rl then
+				local totalD = (rd > maxSub and rd or maxSub) + 1
+				if useCache then s._rGen, s._rNil, s._rDepth = gen, true, totalD end
+				return nil, nil, nil, nil, totalD, false
+			end
+			if rd > maxSub then maxSub = rd end
+			local rp, pp = POINTS[p.relPoint], POINTS[p.point]
+			local ax = rl + rp[1] * rw + p.x * e
+			local ay = rb + rp[2] * rh + p.y * e
+			if pp[1] == 0 then left = ax elseif pp[1] == 1 then right = ax else cx = ax end
+			if pp[2] == 0 then bottom = ay elseif pp[2] == 1 then top = ay else cy = ay end
+		end
 	end
 	local ownW = s.w or (s.textWidth and s.textWidth(obj)) or 0
 	local ownH = s.h or (s.textHeight and s.textHeight(obj)) or 0
 	local w = (left and right) and (right - left) or ownW * e
 	local h = (top and bottom) and (top - bottom) or ownH * e
+	local l, b
 	if sf then
-		local fl, fb, _, fh = rect4(sf, depth)
-		if not fl then return nil end
+		local fl, fb, _, fh, rd, hitLimit = OPT.rect4Gen(sf, depth, gen, sgen, useCache)
+		if hitLimit then return nil, nil, nil, nil, 61, true end
+		if not fl then
+			local totalD = (rd > maxSub and rd or maxSub) + 1
+			if useCache then s._rGen, s._rNil, s._rDepth = gen, true, totalD end
+			return nil, nil, nil, nil, totalD, false
+		end
+		if rd > maxSub then maxSub = rd end
 		local fs = S[sf]
-		return fl - (fs.hscroll or 0) * e, fb + fh + (fs.vscroll or 0) * e - h, w, h
+		l, b = fl - (fs.hscroll or 0) * e, fb + fh + (fs.vscroll or 0) * e - h
+	else
+		l = left or (right and right - w) or (cx and cx - w / 2) or 0
+		b = bottom or (top and top - h) or (cy and cy - h / 2) or 0
 	end
-	local l = left or (right and right - w) or (cx and cx - w / 2) or 0
-	local b = bottom or (top and top - h) or (cy and cy - h / 2) or 0
+	local totalD = maxSub + 1
+	if useCache then
+		s._rGen, s._rNil, s._rl, s._rb, s._rw, s._rh, s._rDepth = gen, false, l, b, w, h, totalD
+	end
+	return l, b, w, h, totalD, false
+end
+local function rect4(obj, depth)
+	local s = S[obj]
+	local gen, sgen = OPT.layoutGen(s.client)
+	-- (speed) While texts are measured a size can change with no word to the layout, so an answer is kept for this one question only (a
+	-- number of its own, below every layout's): where many frames hang on each other, each is still worked out once, not once for every way to it.
+	if H.textMetrics ~= nil or H.measuredWidths ~= nil or H.measuredCut ~= nil then
+		OPT.asked = (OPT.asked or 0) - 1
+		gen = OPT.asked
+	end
+	local l, b, w, h = OPT.rect4Gen(obj, depth or 0, gen, sgen, not OPT.anew)
 	return l, b, w, h
 end
 local function rect(obj, depth)
@@ -1155,6 +1454,14 @@ local function rect(obj, depth)
 	return { l = l, b = b, w = w, h = h }
 end
 H.rect = rect
+-- H.rectAnew(obj): the same place, worked out with nothing remembered (slow): what tests/layout/places_test.lua compares H.rect with
+function H.rectAnew(obj)
+	OPT.anew = true
+	local ok, r = pcall(rect, obj)
+	OPT.anew = nil
+	if not ok then error(r, 0) end
+	return r
+end
 function H.STRATA_RANK(strata) return STRATA[strata] or -1 end
 
 function Region:GetWidth()
@@ -1505,7 +1812,7 @@ local FontString = class("FontString", "LayeredRegion")
 function FontString:SetFont(path, size, flags)
 	local ok = checkFontArgs(self, "SetFont", path, size, flags)
 	local was = st(self).font
-	if ok then st(self).font = { path = path, size = size, flags = flags or "" } end
+	if ok then st(self).font = { path = path, size = size, flags = flags or "" } OPT.bumpLayout(st(self)) end
 	if ok and H.textMetrics and not st(self).fontAt then -- (preview mode) when this string first got a font
 		st(self).fontAt = st(self).client.world.time
 	end
@@ -1532,6 +1839,7 @@ function FontString:SetFontObject(obj)
 	if type(obj) ~= "table" then argerr(self, "SetFontObject", "Usage: SetFontObject(font)") end
 	local f = obj.path and obj or (S[obj] and S[obj].font)
 	st(self).font = f and { path = f.path, size = f.size, flags = f.flags } or st(self).font
+	OPT.bumpLayout(st(self))
 end
 function FontString:GetFontObject() return nil end
 local function setText(self, text, method)
@@ -1542,6 +1850,7 @@ local function setText(self, text, method)
 	if not s.font then error(s.otype .. ":" .. method .. "(): Font not set", 3) end
 	local was = s.text
 	s.text = text ~= nil and tostring(text) or nil
+	if s.text ~= was then OPT.bumpLayout(s) end
 	-- laid out again only when the text really changes (the same text again keeps the
 	-- layout: the author's button, repainted every few seconds, stayed cut until the window re-set it)
 	if H.markStale and s.text ~= was then H.markStale(self) end
@@ -1577,16 +1886,16 @@ function FontString:SetJustifyV(j)
 	st(self).justifyV = j
 end
 function FontString:GetJustifyV() return st(self).justifyV or "MIDDLE" end
-function FontString:SetWordWrap(v) st(self).wrap = v and true or false end
+function FontString:SetWordWrap(v) local s = st(self) s.wrap = v and true or false OPT.bumpLayout(s) end
 function FontString:CanWordWrap() return st(self).wrap ~= false end
 -- (2.8.0) the game breaks a line between any two characters of a string that may wrap without spaces (Chinese: T.Para)
-function FontString:SetNonSpaceWrap(v) S[self].nonSpaceWrap = v and true or nil end
+function FontString:SetNonSpaceWrap(v) local s = S[self] s.nonSpaceWrap = v and true or nil OPT.bumpLayout(s) end
 function FontString:SetIndentedWordWrap(v) end
-function FontString:SetMaxLines(n) if type(n) ~= "number" then argerr(self, "SetMaxLines", "Usage: SetMaxLines(n)") end st(self).maxLines = n end
+function FontString:SetMaxLines(n) if type(n) ~= "number" then argerr(self, "SetMaxLines", "Usage: SetMaxLines(n)") end local s = st(self) s.maxLines = n OPT.bumpLayout(s) end
 function FontString:GetMaxLines() return st(self).maxLines or 0 end
-function FontString:SetSpacing(n) if type(n) == "number" then st(self).spacing = n end end
+function FontString:SetSpacing(n) if type(n) == "number" then local s = st(self) s.spacing = n OPT.bumpLayout(s) end end
 function FontString:GetSpacing() return st(self).spacing or 0 end
-function FontString:SetTextHeight(h) local f = st(self).font if f then f.size = h end end
+function FontString:SetTextHeight(h) local s = st(self) local f = s.font if f then f.size = h OPT.bumpLayout(s) end end
 function FontString:SetTextScale(s) end
 -- Preview mode (tools/preview/tour.lua): H.textMetrics = tools/preview/textlayout.lua measures,
 -- wraps and truncates text with the shipped fonts' real advances, as the game does, so the addon
@@ -1713,7 +2022,9 @@ local function addonFont(f)
 end
 local function markStale(self)
 	local s = S[self]
+	local old = s.stale
 	s.stale = addonFont(s.font) and fontPending(self) or nil
+	if s.stale ~= old then OPT.bumpLayout(s) end
 end
 H.fontPending = fontPending
 H.markStale = markStale
@@ -1750,13 +2061,14 @@ end
 function H.textRoom(self)
 	local s = S[self]
 	local hasL, hasR = false, false
-	for _, p in ipairs(s.points) do
-		local x = POINTS[p.point][1]
+	local pts = s.points
+	for i = 1, #pts do
+		local x = POINTS[pts[i].point][1]
 		if x == 0 then hasL = true elseif x == 1 then hasR = true end
 	end
 	if hasL and hasR then
-		local r = rect(self)
-		return r and (r.w / effScale(self)) or nil
+		local l, _, w = rect4(self)
+		return l and (w / effScale(self)) or nil
 	end
 	return s.w
 end
@@ -1764,13 +2076,14 @@ end
 function H.textTall(self)
 	local s = S[self]
 	local hasT, hasB = false, false
-	for _, p in ipairs(s.points) do
-		local y = POINTS[p.point][2]
+	local pts = s.points
+	for i = 1, #pts do
+		local y = POINTS[pts[i].point][2]
 		if y == 0 then hasB = true elseif y == 1 then hasT = true end
 	end
 	if hasT and hasB then
-		local r = rect(self)
-		return r and (r.h / effScale(self)) or nil
+		local l, _, _, h = rect4(self)
+		return l and (h / effScale(self)) or nil
 	end
 	return s.h
 end
@@ -2044,30 +2357,91 @@ local function forbiddenEvent(self, method, event)
 	if H.FORBIDDEN_EVENTS[event] then H.forbid(st(self).client, method .. "(\"" .. event .. "\")") end
 end
 
+function OPT.evAdd(c, event, f)
+	if not c then return end
+	local ef = c.eventFrames
+	if not ef then ef = {} c.eventFrames = ef end
+	local cur = ef[event]
+	if not cur then ef[event] = f return end
+	local seq = S[f].frameSeq or 0
+	if S[cur] then
+		if cur == f then return end
+		if (S[cur].frameSeq or 0) <= seq then ef[event] = { cur, f } else ef[event] = { f, cur } end
+		return
+	end
+	local n = #cur
+	if n == 0 or (S[cur[n]].frameSeq or 0) < seq then
+		cur[n + 1] = f
+	else
+		for i = 1, n do
+			if cur[i] == f then return end
+			if (S[cur[i]].frameSeq or 0) > seq then
+				table.insert(cur, i, f)
+				return
+			end
+		end
+		cur[n + 1] = f
+	end
+end
+function OPT.evDel(c, event, f)
+	local ef = c and c.eventFrames
+	local cur = ef and ef[event]
+	if not cur then return end
+	if S[cur] then
+		if cur == f then ef[event] = nil end
+		return
+	end
+	for i = 1, #cur do
+		if cur[i] == f then
+			table.remove(cur, i)
+			if #cur == 1 then ef[event] = cur[1]
+			elseif #cur == 0 then ef[event] = nil end
+			return
+		end
+	end
+end
+
 function Frame:RegisterEvent(event)
 	if type(event) ~= "string" then argerr(self, "RegisterEvent", "Usage: RegisterEvent(\"event\")") end
 	forbiddenEvent(self, "RegisterEvent", event)
-	local sc = st(self).client
+	local s = st(self)
+	local sc = s.client
 	local wcOn = event == "CAN_LOCAL_WHISPER_TARGET_RESPONSE" and sc and sc.world and sc.world.whisperCheck
 	if not H.KNOWN_EVENTS[event] and not wcOn then
 		error(("Frame:RegisterEvent(): Attempt to register unknown event \"%s\""):format(event), 2)
 	end
-	local s = st(self)
-	s.events[event] = true
+	if not s.events[event] then
+		s.events[event] = true
+		OPT.evAdd(sc, event, self)
+	end
 	return true
 end
 function Frame:RegisterUnitEvent(event, ...) return self:RegisterEvent(event) end
 function Frame:UnregisterEvent(event)
 	forbiddenEvent(self, "UnregisterEvent", event)
-	st(self).events[event] = nil
+	local s = st(self)
+	if s.events[event] then
+		s.events[event] = nil
+		OPT.evDel(s.client, event, self)
+	end
 end
 -- every event, the combat log too: forbidden in this client (tools/forbidden.lua, kind "method":
 -- the loader at the end of this file wraps every method on that list, this one included)
 function Frame:RegisterAllEvents()
 	local s = st(self)
-	for event in pairs(H.KNOWN_EVENTS) do s.events[event] = true end
+	for event in pairs(H.KNOWN_EVENTS) do
+		if not s.events[event] then
+			s.events[event] = true
+			OPT.evAdd(s.client, event, self)
+		end
+	end
 end
-function Frame:UnregisterAllEvents() st(self).events = {} end
+function Frame:UnregisterAllEvents()
+	local s = st(self)
+	local sc = s.client
+	for event in pairs(s.events) do OPT.evDel(sc, event, self) end
+	s.events = {}
+end
 function Frame:IsEventRegistered(event) return st(self).events[event] == true end
 
 function Frame:SetFrameStrata(strata)
@@ -2234,6 +2608,8 @@ function Frame:StopMovingOrSizing()
 			local ur = rect(up)
 			s.points = { { point = "CENTER", rel = up, relPoint = "CENTER",
 				x = (r.l + r.w / 2 - ur.w / 2) / e + (s.client.dragDX or 0), y = (r.b + r.h / 2 - ur.h / 2) / e + (s.client.dragDY or 0) } }
+			S[up].hasDep = true
+			OPT.bumpLayout(s)
 		end
 	end
 end
@@ -2397,7 +2773,7 @@ function Button:SetNormalFontObject(o)
 	local f = fontObj(o)
 	if not f then argerr(self, "SetNormalFontObject", "Usage: SetNormalFontObject(font)") end
 	st(self).normalFont = f
-	if st(self).fontString then S[st(self).fontString].font = f end
+	if st(self).fontString then S[st(self).fontString].font = f OPT.bumpLayout(st(self)) end
 end
 function Button:SetHighlightFontObject(o) end
 function Button:SetDisabledFontObject(o) end
@@ -2585,10 +2961,16 @@ function ScrollFrame:SetScrollChild(c)
 	if blocked(self, "SetScrollChild") then return end
 	if not isWidget(c) or S[c].kind ~= "frame" then argerr(self, "SetScrollChild", "Usage: SetScrollChild(scrollChild)") end
 	local s = st(self)
-	if s.scrollChild and s.scrollChild ~= c then S[s.scrollChild].scrollOf = nil end
+	if s.scrollChild and s.scrollChild ~= c then
+		S[s.scrollChild].scrollOf = nil
+		OPT.bumpLayout(s)
+	end
 	if S[c].parent ~= self then c:SetParent(self) end
-	s.scrollChild = c
-	S[c].scrollOf = self
+	if s.scrollChild ~= c or S[c].scrollOf ~= self then
+		s.scrollChild = c
+		S[c].scrollOf = self
+		OPT.bumpLayout(s)
+	end
 	local list = s.client.scrollers
 	if not list then list = {} s.client.scrollers = list end
 	for _, f in ipairs(list) do if f == self then return end end
@@ -2603,6 +2985,7 @@ local function setScroll(self, key, v, method, script)
 	local s = st(self)
 	if (s[key] or 0) == v then return end
 	s[key] = v
+	OPT.bumpLayout(s)
 	H.rule("scroll.moves-child")
 	runScript(self, script, v)
 end
@@ -2658,6 +3041,7 @@ local function syncTip(self)
 		S[fs].text = t
 		S[fs].shown = t ~= nil
 	end
+	OPT.bumpLayout(s)
 end
 H.syncTip = syncTip
 function Tooltip:SetOwner(owner, anchor, x, y)
@@ -2893,8 +3277,9 @@ function AnimGroup:GetLooping() return st(self).looping end
 function AnimGroup:GetLoopState() return st(self).playing and "FORWARD" or "NONE" end
 function AnimGroup:SetToFinalAlpha(v) st(self).toFinal = v and true or false end
 function AnimGroup:IsSetToFinalAlpha() return st(self).toFinal == true end
+local orders = {} -- (asked at every frame of every animation: one table, so that the fake game's own garbage is not counted as Wuber's)
 local function groupDuration(g)
-	local orders = {}
+	for k in pairs(orders) do orders[k] = nil end
 	for _, a in ipairs(S[g].anims) do
 		local as = S[a]
 		local d = as.delay + as.duration + as.endDelay
@@ -3028,7 +3413,9 @@ function AlphaAnim:GetFromAlpha() return st(self).fromAlpha or 0 end
 function AlphaAnim:GetToAlpha() return st(self).toAlpha or 0 end
 function TransAnim:SetOffset(x, y)
 	if type(x) ~= "number" or type(y) ~= "number" then argerr(self, "SetOffset", "Usage: SetOffset(x, y)") end
-	st(self).offset = { x, y }
+	local s = st(self)
+	local o = s.offset or {}
+	o[1], o[2], s.offset = x, y, o
 end
 function TransAnim:GetOffset() local o = st(self).offset or { 0, 0 } return o[1], o[2] end
 function ScaleAnim:SetScaleFrom(x, y)
@@ -3077,12 +3464,18 @@ local FRAME_TYPES = { Frame = true, Button = true, CheckButton = true, EditBox =
 
 function H.newWidget(client, otype, name, parent, kind)
 	local obj = setmetatable({}, meta(otype))
+	local isFrame = kind == "frame"
 	local s = {
-		client = client, otype = otype, kind = kind, name = nil, parent = parent, children = {}, points = {},
-		shown = true, alpha = 1, scale = 1, scripts = {}, events = {}, attrs = {},
+		client = client, otype = otype, kind = kind, name = nil, parent = parent,
+		children = isFrame and {} or EMPTY, points = {},
+		shown = true, alpha = 1, scale = 1, scripts = (kind == "region") and EMPTY or {},
 	}
+	if isFrame then s.events, s.attrs = {}, {} end
 	S[obj] = s
-	if parent then table.insert(S[parent].children, obj) end
+	if parent then
+		local ps = S[parent]
+		if ps.children == EMPTY then ps.children = { obj } else ps.children[#ps.children + 1] = obj end
+	end
 	-- made visible: visible from this frame on (made under a hidden parent: from when it shows)
 	if visible(obj) then s.bornAt = client and client.world and client.world.drawn or 0 end
 	if type(name) == "string" and name ~= "" then
@@ -3091,7 +3484,11 @@ function H.newWidget(client, otype, name, parent, kind)
 		rawset(client.env, name, obj)
 	end
 	client.widgets[#client.widgets + 1] = obj
-	if kind == "frame" then client.frames[#client.frames + 1] = obj end
+	if kind == "frame" then
+		local n = #client.frames + 1
+		s.frameSeq = n
+		client.frames[n] = obj
+	end
 	return obj
 end
 H.bareNewWidget = H.newWidget -- (the maker itself, under any wrapper a test file leaves on H.newWidget: tests/lib/alloc.lua)
@@ -3499,33 +3896,53 @@ function H.trackUpdate(f)
 	c.updaters[#c.updaters + 1] = f
 end
 
--- one frame of every client: OnUpdate scripts and animations
+function OPT.bySeq(a, b) return S[a].seq < S[b].seq end
+
+-- one frame of every client: OnUpdate scripts and animations. Returns true if any script/scroller/animation ran.
 function World:frame(dt)
-	for _, c in ipairs(self.clients) do
+	local ran = false
+	for _, c in ipairs(self.clients) do -- (ipairs: a script may close a window or open one while the frame runs)
 		if c.alive then
 			local list = c.updaters
 			for i = 1, #list do
 				local f = list[i]
 				local s = S[f]
-				if s.scripts.OnUpdate and visible(f) then runScript(f, "OnUpdate", dt) end
+				if s.scripts.OnUpdate and s.shown and visible(f) then
+					ran = true
+					runScript(f, "OnUpdate", dt)
+				end
 			end
-			for _, sf in ipairs(c.scrollers or {}) do
-				if S[sf].scripts.OnScrollRangeChanged and visible(sf) then H.scrollRangeTick(sf) end
+			if c.scrollers then
+				for _, sf in ipairs(c.scrollers) do
+					local ss = S[sf]
+					if ss.scripts.OnScrollRangeChanged and ss.shown and visible(sf) then
+						ran = true
+						H.scrollRangeTick(sf)
+					end
+				end
 			end
 			if next(c.playing) ~= nil then -- most frames play no animation: no list, no sort
-				local playing = {}
+				ran = true
+				local playing = c.playList or {}
+				c.playList = nil -- (a script that moves the clock on meanwhile takes a list of its own)
 				for g in pairs(c.playing) do playing[#playing + 1] = g end
-				table.sort(playing, function(a, b) return S[a].seq < S[b].seq end)
-				for _, g in ipairs(playing) do
+				table.sort(playing, OPT.bySeq)
+				for i = 1, #playing do
+					local g = playing[i]
 					H.stepAnimGroup(g, dt)
 					if not S[g].playing then c.playing[g] = nil end
 				end
+				for i = #playing, 1, -1 do playing[i] = nil end
+				c.playList = playing
 			end
 		end
 	end
 	-- the game draws the frame: what shows now has been drawn
 	self.drawn = (self.drawn or 0) + 1
+	return ran
 end
+
+OPT.frame = World.frame
 
 -- Runs the clock forward, firing every timer that falls due and every frame on the way.
 function World:advance(seconds)
@@ -3535,20 +3952,39 @@ function World:advance(seconds)
 	local best, index
 	local seenN, seenSeq, timers = -1, -1, nil
 	while true do
-		if #self.timers ~= seenN or self.seq ~= seenSeq or self.timers ~= timers then
+		local ts, step = self.timers, self.frameStep -- (a timer may change the step: read every time round)
+		local n = #ts
+		if n ~= seenN or self.seq ~= seenSeq or ts ~= timers then
 			best, index = nil, nil
-			for i, t in ipairs(self.timers) do
-				if t.at <= target and (not best or t.at < best.at or (t.at == best.at and t.seq < best.seq)) then best, index = t, i end
+			for i = 1, n do
+				local t = ts[i]
+				local tat = t.at
+				if tat <= target and (not best or tat < best.at or (tat == best.at and t.seq < best.seq)) then best, index = t, i end
 			end
-			timers, seenN, seenSeq = self.timers, #self.timers, self.seq
+			timers, seenN, seenSeq = ts, n, self.seq
 		end
-		local nextFrame = self.lastFrame + self.frameStep
+		local nextFrame = self.lastFrame + step
 		if nextFrame <= target and (not best or nextFrame <= best.at) then
 			self.time = nextFrame
 			self.lastFrame = nextFrame
-			self:frame(self.frameStep)
+			if self:frame(step) == false and self.frame == OPT.frame then
+				-- (speed) no script, scroll view or animation ran, and between two timers nothing else can start one: the frames up to
+				-- the next timer (or the end) are only counted. A test's own frame function gets every frame.
+				local limit = (best and best.at < target) and best.at or target
+				local drawn = self.drawn or 0
+				local lf = self.lastFrame
+				nextFrame = lf + step
+				while nextFrame <= limit do
+					lf = nextFrame
+					drawn = drawn + 1
+					nextFrame = lf + step
+				end
+				self.lastFrame = lf
+				self.time = lf
+				self.drawn = drawn
+			end
 		elseif best then
-			table.remove(self.timers, index)
+			table.remove(ts, index)
 			if best.at > self.time then self.time = best.at end
 			if not best.cancelled and (not best.client or best.client.alive) then
 				if best.every then
@@ -3556,9 +3992,9 @@ function World:advance(seconds)
 					best.at, best.seq = self.time + best.every, self.seq
 					if best.iterations then
 						best.iterations = best.iterations - 1
-						if best.iterations > 0 then self.timers[#self.timers + 1] = best end
+						if best.iterations > 0 then ts[#ts + 1] = best end
 					else
-						self.timers[#self.timers + 1] = best
+						ts[#ts + 1] = best
 					end
 				end
 				H.protect(self, best.client, best.where, best.fn)
@@ -5601,11 +6037,26 @@ end
 function Client.fireRaw(self, event, ...)
 	if not H.KNOWN_EVENTS[event] and not (event == "CAN_LOCAL_WHISPER_TARGET_RESPONSE" and self.world.whisperCheck) then error("the harness fired an event it doesn't list: " .. event) end
 	if event == "PLAYER_ENTERING_WORLD" then self.pewAt = self.world.time end -- (the touchy period, sendAddon)
-	local list = {}
-	for _, f in ipairs(self.frames) do
-		if S[f].events[event] then list[#list + 1] = f end
+	local ef = self.eventFrames
+	local reg = ef and ef[event]
+	if not reg then return end
+	if S[reg] then
+		local fn = S[reg].scripts.OnEvent
+		if fn then H.protect(self.world, self, "OnEvent " .. event, fn, reg, event, ...) end
+		return
 	end
-	for _, f in ipairs(list) do
+	local n = #reg
+	if n == 0 then return end
+	if n == 1 then
+		local f = reg[1]
+		local fn = S[f].scripts.OnEvent
+		if fn then H.protect(self.world, self, "OnEvent " .. event, fn, f, event, ...) end
+		return
+	end
+	local list = {}
+	for i = 1, n do list[i] = reg[i] end
+	for i = 1, n do
+		local f = list[i]
 		local fn = S[f].scripts.OnEvent
 		if fn then H.protect(self.world, self, "OnEvent " .. event, fn, f, event, ...) end
 	end
@@ -5641,6 +6092,7 @@ function Client:blankMap(s) self.mapBlankUntil = self.world.time + s end
 -- answer a secret value. on == false takes it off.
 function Client:secretFrame(frame, on)
 	S[frame].secretAspect = on ~= false or nil
+	OPT.syncMeta(frame)
 	return frame
 end
 
@@ -5800,7 +6252,7 @@ H.GONE = {
 	GetCoinTextureString = "C_CurrencyInfo",
 }
 function Client:probeFail(name, how)
-	local env, api = self.env, self.api or self.env
+	local env, api = self.env, self.rawApi or self.api or self.env
 	-- where the call lives: a namespace (C_Map ...: a proxy table, written through, so plain reads and writes); a global
 	-- in the client's API table and, when a layer (the localised client) wrote its own, in the addons' globals too
 	local places = {}
@@ -5831,6 +6283,7 @@ function Client:probeFail(name, how)
 		elseif how == "secret" then fn = function() return SECRET, SECRET, SECRET end
 		else error("probeFail: unknown how " .. tostring(how), 2) end
 		if raw then rawset(tbl, key, fn) else tbl[key] = fn end
+		if tbl == api and self._fast then self._fast[key] = nil end
 	end
 end
 
@@ -6635,8 +7088,14 @@ function World:addClient(name, opts)
 		return o
 	end
 	local UIParent = H.createFrame(client, "Frame", "UIParent")
-	S[UIParent].isUIParent = true
-	S[UIParent].w, S[UIParent].h = opts.screenW or 1920, opts.screenH or 1080
+	local upS = S[UIParent]
+	upS.isUIParent = true
+	upS.w, upS.h = opts.screenW or 1920, opts.screenH or 1080
+	client.layoutGen = 1
+	client.scaleGen = 1
+	client.upS = upS
+	client.upW, client.upH, client.upOx, client.upOy, client.upScale = upS.w, upS.h, upS.ox, upS.oy, upS.scale
+	client._staleWidth = H.STALE_WIDTH
 	local function child(ftype, fname, parent)
 		local f = H.createFrame(client, ftype, fname, parent or UIParent)
 		return f
@@ -6723,6 +7182,8 @@ function World:addClient(name, opts)
 	rawset(wm, "RefreshAllDataProviders", function(self) end)
 	rawset(wm, "IsMaximized", function(self) return false end)
 	client.mapCanvas = canvas
+	client.mcS = S[canvas]
+	client.mcScale = S[canvas].scale
 
 	env.EventRegistry = {
 		callbacks = {},
@@ -6953,6 +7414,7 @@ function World:addClient(name, opts)
 			return unpack(r)
 		end
 		if H.outof then t[name] = H.outof(t[name], name) end
+		if (t == api or t == client.api) and client._fast then client._fast[name] = nil end
 		if H.taint then H.taint.quiet = H.taint.quiet - 1 H.taint.accept(client, t, name) end
 	end
 	env.Mixin = function(obj, ...)
@@ -8074,15 +8536,21 @@ function World:addClient(name, opts)
 	if H.onApi then H.onApi(client, api) end -- (perf-audit --own: before the namespaces hide behind their proxies)
 
 	-- namespaces (C_Map...): reads are noted, like globals
+	local usedApi = H.used.api
 	for k, v in pairs(api) do
 		if type(k) == "string" and (k:match("^C_") or k == "OpenMapAPI" or k == "ChatFrameUtil" or k == "Enum") and type(v) == "table" then
 			local inner = v
+			local prefix = k .. "."
 			api[k] = setmetatable({}, {
 				__index = function(_, f)
 					local x = inner[f]
 					if type(f) == "string" then
-						if x ~= nil then H.noteUse("api", k .. "." .. f, nil, 2)
-						else local who = H.caller(2) if who then H.missingGlobals[k .. "." .. f] = who end end
+						local full = prefix .. f
+						if x ~= nil then
+							if usedApi[full] == nil then H.noteUse("api", full, nil, 2) end
+						else
+							local who = H.caller(2) if who then H.missingGlobals[full] = who end
+						end
 					end
 					return x
 				end,
@@ -8097,10 +8565,14 @@ function World:addClient(name, opts)
 	-- (BRIEF21 S3, speed) Reads of the base library (pairs, type, string...) are most of the suite's global
 	-- reads and are never noted: they are answered by a plain table (no Lua call per read), unless the API
 	-- has its own (table, rawget). Everything else goes to the function, which notes API reads and misses.
+	local fast
 	local slow = function(_, k)
 		local v = api[k]
 		if v ~= nil then
-			if H.used.api[k] == nil and type(k) == "string" then H.noteUse("api", k, nil, 2) end
+			if usedApi[k] == nil and type(k) == "string" then H.noteUse("api", k, nil, 2) end
+			-- (speed) answered by the plain table from now on; not before an addon's use is noted (H.used.api), and never while the API
+			-- is still being made. client.api's writes, hooksecurefunc and probeFail take the answer out again.
+			if client.envReady and usedApi[k] ~= nil then fast[k] = v end
 			return v
 		end
 		v = BASE[k]
@@ -8113,7 +8585,8 @@ function World:addClient(name, opts)
 		end
 		return v
 	end
-	local fast = setmetatable({}, { __index = slow }) -- filled below, once the API is complete
+	fast = setmetatable({}, { __index = slow }) -- filled below, once the API is complete
+	client._fast = fast
 	env = setmetatable({}, {
 		__index = fast,
 		__newindex = function(t, k, v)
@@ -8148,6 +8621,7 @@ function World:addClient(name, opts)
 		return v
 	end
 	for k, v in pairs(BASE) do if api[k] == nil then fast[k] = v end end
+	fast.rawget = api.rawget
 	-- code the addon makes with loadstring runs in the addons' global table, as in the game: never in the real globals
 	-- (which would hand it io, os, debug and collectgarbage)
 	fast.loadstring = function(text, chunkname)
@@ -8171,6 +8645,16 @@ function World:addClient(name, opts)
 	if client.locale and self.localeLayer and H.locales then H.locales.install(client) end
 	if H.onEnv then H.onEnv(client, env, fast, api) end -- (perf-audit --own: the finished globals, before any addon loads)
 	if H.taint then H.taint.snap(client) end -- (tests/fakegame/taint-allow.lua) what the game owns, before any addon loads
+	-- Wrap client.api so test overrides after login (c.api.Foo = ...) invalidate fast[k] cleanly.
+	client.rawApi = api
+	client.api = setmetatable({}, {
+		__index = api,
+		__newindex = function(_, k, v)
+			api[k] = v
+			fast[k] = nil
+		end,
+	})
+	client.envReady = true
 
 	-- load the addons as the client does: every file of each TOC, called with (name, namespace)
 	client.ns = {}
@@ -8206,7 +8690,9 @@ function World:addClient(name, opts)
 			if known and not known[file:gsub("\\", "/"):lower()] then
 				client.notLoaded[#client.notLoaded + 1] = file -- the game says nothing about it
 			elseif file:match("%.lua$") then
-				if exists(path) then
+				local cachedHit = H.chunks[path]
+				local fileExists = (cachedHit and cachedHit.repo and H.memFiles[path] == nil and not select(2, basePath(path))) or exists(path)
+				if fileExists then
 					local chunk, err
 					local gateFile = languageOff ~= nil and file:gsub("\\", "/") == "Core/Locale.lua"
 					if client.rewrite or gateFile then -- a test's changed source (tests/harness_draw.lua): never cached
@@ -8446,6 +8932,7 @@ function Client:showPlate(name, opts)
 		self:fire(opts.forbidden and "FORBIDDEN_NAME_PLATE_CREATED" or "NAME_PLATE_CREATED", f)
 	end
 	S[f].forbidden = opts.forbidden and true or nil
+	OPT.syncMeta(f)
 	S[f].shown = true
 	self.plates[index] = { player = p, frame = f, forbidden = opts.forbidden, secretName = opts.secretName, index = index }
 	-- as Moo found: the game fires NAME_PLATE_UNIT_ADDED for every plate; a forbidden one says so through IsForbidden
@@ -8547,7 +9034,7 @@ function World:closeClient(client, offline)
 		end
 	end
 	for _, obj in ipairs(client.widgets or {}) do S[obj] = nil end
-	client.widgets, client.frames = {}, {}
+	client.widgets, client.frames, client.eventFrames = {}, {}, nil
 	for i = #H.made, 1, -1 do
 		if H.made[i] == client then table.remove(H.made, i) end
 	end
@@ -8864,10 +9351,10 @@ do
 	-- called once per client, after the game's world is built and before any addon loads
 	function TG.snap(client)
 		local snap = { tables = {}, refs = {}, widgets = {}, names = {} }
-		for k, v in pairs(client.api) do
-			if type(v) == "table" and not isWidget(v) and v ~= client.api then snap.tables[k] = copy(v) snap.refs[k] = v end
+		for k, v in pairs(client.rawApi or client.api) do
+			if type(v) == "table" and not isWidget(v) and v ~= client.rawApi and v ~= client.api then snap.tables[k] = copy(v) snap.refs[k] = v end
 		end
-		for _, obj in ipairs(client.widgets) do snap.widgets[obj] = true end
+		for _, obj in ipairs(client.widgets) do snap.widgets[obj] = true S[obj].isGameSnap = true end
 		client.taintSnap = snap
 	end
 	TG.quiet = 0

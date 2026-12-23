@@ -473,6 +473,7 @@ test("breakit Drive.Chat: a driver who cannot tell whether they lead still offer
 		offerTold = false, at = d.W.Now(), order = 1 }
 	local b = d.env.WuberDriveButton
 	ok(b ~= nil, "the big button")
+	d.W.Drive.Button.Refresh() -- (its words first: a click does only what they say)
 	d:click(b)
 	w:advance(0.5)
 	ok(d.chatBox and d.chatBox:find("Dan", 1, true), "the offer is put in the chat box: " .. tostring(d.chatBox))
@@ -553,6 +554,7 @@ test("breakit Drive.Chat: a rider left behind hears that the driver moved", func
 	w:advance(0.5)
 	local b = d.env.WuberDriveButton
 	ok(b and T.H.visible(b), "the big button is shown")
+	d.W.Drive.Button.Refresh() -- (its words first: a click does only what they say)
 	d:click(b)
 	eq(#w:whispersTo(T.BOB), 1, "the left-behind rider is told once about the move")
 	T.clean(w)
@@ -574,6 +576,7 @@ test("breakit Drive.Chat: the rider who asked for the place first is the one put
 	}
 	local b = d.env.WuberDriveButton
 	ok(b ~= nil, "the big button")
+	d.W.Drive.Button.Refresh() -- (its words first: a click does only what they say)
 	d:click(b)
 	w:advance(0.5)
 	ok(d.chatBox and d.chatBox:find("Zyx", 1, true), "the rider who asked first is in the chat box: " .. tostring(d.chatBox))
@@ -601,6 +604,7 @@ test("breakit Drive.Chat: riders dropped at the same moment keep their order in 
 	end
 	local b = d.env.WuberDriveButton
 	ok(b ~= nil, "the big button")
+	d.W.Drive.Button.Refresh() -- (its words first: a click does only what they say)
 	d:click(b)
 	w:advance(0.5)
 	ok(d.chatBox and d.chatBox:find(first, 1, true), "the first dropped rider stays first in the chat box: " .. tostring(d.chatBox))
@@ -799,6 +803,7 @@ test("breakit Drive.Chat: the rider who moved first is told first", function()
 	local b = d.env.WuberDriveButton
 	ok(b and T.H.visible(b), "the big button is shown")
 	local n = #w.whispers
+	d.W.Drive.Button.Refresh() -- (its words first: a click does only what they say)
 	d:click(b)
 	eq(w.whispers[n + 1] and w.whispers[n + 1].to, T.ANITA, "the rider who moved first is whispered first")
 	eq(w.whispers[n + 2] and w.whispers[n + 2].to, T.BOB, "the later rider is whispered second")
@@ -868,6 +873,7 @@ test('breakit Drive.Chat: a rider is offered the ride only once', function()
 	end
 	local b = d.env.WuberDriveButton
 	ok(T.H.visible(b), 'the big button is on screen')
+	d.W.Drive.Button.Refresh() -- (its words first: a click does only what they say)
 	d:click(b)
 	eq(offers(), 1, 'Wuber reads the offer')
 	d:click(b)
@@ -900,6 +906,7 @@ test('breakit Drive.Chat: a rider who paid short is asked for the rest only once
 	end
 	local b = d.env.WuberDriveButton
 	ok(T.H.visible(b), 'the big button is on screen')
+	d.W.Drive.Button.Refresh() -- (its words first: a click does only what they say)
 	d:click(b)
 	eq(asks(), 1, 'Wuber is asked for the rest of the fare')
 	d:click(b)
@@ -933,6 +940,7 @@ test('breakit Drive.Chat: a rider already in a group is told that only once', fu
 	end
 	local b = d.env.WuberDriveButton
 	ok(T.H.visible(b), 'the big button is on screen')
+	d.W.Drive.Button.Refresh() -- (its words first: a click does only what they say)
 	d:click(b)
 	eq(told(), 1, 'Wuber is told he is already in a group')
 	d:click(b)
@@ -966,6 +974,7 @@ test('breakit Drive.Chat: a rider who asked for a place we do not serve is not t
 	end
 	local b = d.env.WuberDriveButton
 	ok(T.H.visible(b), 'the big button is on screen')
+	d.W.Drive.Button.Refresh() -- (its words first: a click does only what they say)
 	d:click(b)
 	eq(asks(), 1, 'Wuber is told where we summon to')
 	-- the rider asks again: what he was told about that other place is what keeps the answer unasked

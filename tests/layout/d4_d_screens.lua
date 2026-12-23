@@ -116,6 +116,23 @@ function X.install(L, W)
 				for _, f in ipairs(children(win, {})) do if type(f.name) == "table" and type(f.name.GetText) == "function" and f:IsVisible() then seen[#seen + 1] = tostring(f.name:GetText()) end end
 				return "the long name did not reach a row: " .. table.concat(seen, ",")
 			end
+			-- (3.0.0) a row gives a long name a second line, so no name is cut there: held to one line for this picture, as a label is
+			-- that has room for no more
+			local name = row.name
+			local was = { wuberWrapOn = name.wuberWrapOn, wuberWrapped = name.wuberWrapped, wuberLines = name.wuberLines, wuberMaxLines = name.wuberMaxLines }
+			local wide = name:GetWidth()
+			for k in pairs(was) do name[k] = nil end
+			name:SetWordWrap(false)
+			name:SetMaxLines(1)
+			name:SetWidth(140)
+			local put = X.undo
+			X.undo = function()
+				name:SetWordWrap(true)
+				name:SetMaxLines(0)
+				name:SetWidth(wide)
+				for k, v in pairs(was) do name[k] = v end
+				put()
+			end
 			w.Theme.WholeOnHover(row.name) -- (T.Fit sets it a moment after layout; a scene does not wait)
 			local owner = row.name.wuberWhole
 			if not owner then return "the long name got no hover" end

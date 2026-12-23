@@ -77,6 +77,13 @@ proof("AU24-18", "a flight time that is only worked out is 'about' wherever the 
 		if t:find("slower", 1, true) then verdict = t end
 		if t:find(" faster", 1, true) then line = t end
 	end
+	for _, f in ipairs(r.frames) do -- (3.0.0: the page leaves the line out when the verdict says the same; its tooltip has it)
+		local t = f.wuberTip
+		local title = type(t) == "table" and (type(t.title) == "function" and t.title(f) or t.title)
+		if not line and title == "Fly or summon?" and T.H.visible(f) then
+			line = tostring(type(t.text) == "function" and t.text(f) or t.text):match("^[^\n]* faster[^\n]*")
+		end
+	end
 	ok(verdict and verdict:find("about", 1, true), "control: the verdict says about. Visible: " .. seen:sub(1, 500))
 	ok(line, "control: the line under the verdict shows. Visible: " .. seen:sub(1, 500))
 	local before = line:match("^(.-)%d+ min faster")

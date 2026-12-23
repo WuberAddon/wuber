@@ -29,6 +29,15 @@ local function show(w, r, screen, key)
 	return r.W.UI.state.screens[screen]
 end
 
+-- (3.0.0) a side's time and its price are two labels now: read together, "9 min · costing 23s"
+local function said(time, cost) return cost:IsShown() and time.wuberText .. " · " .. cost.wuberText or time.wuberText end
+-- (3.0.0) the whole price is written in the fare's colour (it was only its number, by a colour code)
+local function inFare(W, fs)
+	local r, g, b = W.Theme.RGB("fare")
+	local x, y, z = fs:GetTextColor()
+	return math.abs(r - x) + math.abs(g - y) + math.abs(b - z) < 0.01
+end
+
 test("d1 p: the Confirm pill puts the amount in gold: same words with the codes taken out", function()
 	local w, r = riderWorld(100, 2300)
 	local s = show(w, r, "confirm", "mia runner")
@@ -46,9 +55,10 @@ test("d1 p: the booking sides carry their amounts in gold", function()
 	local w, r = riderWorld(100, 2300)
 	local s = show(w, r, "confirm", "mia runner")
 	local d = s.dial
-	ok(d.summonText.wuberText:find("^30 sec · costing " .. GOLD .. "55s|r"), "summon side: " .. d.summonText.wuberText)
-	ok(d.flyText.wuberText:find("· costing " .. GOLD .. "23s|r$"), "fly side: " .. d.flyText.wuberText)
-	eq(plain(d.summonText.wuberText), "30 sec · costing 55s", "the words")
+	ok(inFare(r.W, d.sumCost), "summon side: " .. d.sumCost.wuberText)
+	ok(inFare(r.W, d.flyCost), "fly side: " .. d.flyCost.wuberText)
+	eq(said(d.summonText, d.sumCost), "30 sec · costing 55s", "the words")
+	ok(said(d.flyText, d.flyCost):find(" · costing 23s$"), "and the other side's: " .. said(d.flyText, d.flyCost))
 end)
 
 test("d1 p: UI.FlightLine writes gold amounts only when its coins flag is set", function()

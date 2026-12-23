@@ -97,6 +97,55 @@ test("e3b-a: Report a bug on the live ride page rests on the phone's foot, not 5
 	T.clean(w)
 end)
 
+-- (3.0.0) with drivers online the list under the sheet is full down to its last row, the Stowaways: their words lie behind the sheet's
+-- buttons, and none of them may take a click there
+test("e3b-a: over a list of drivers every click on the raincheck sheet and its dim meets the sheet, never a row behind it", function()
+	local w, r, ui = open()
+	for i, name in ipairs({ "Mia Runner", "Bob Stone", "Ivy Moss", "Nia Walker" }) do
+		r.W.drivers[name:lower()] = { name = name, key = name:lower(), dest = "Undercity", price = 10000 + i * 1000, state = "open", team = 3, heard = r.env.GetTime(), ver = r.W.VERSION }
+	end
+	r.W.Fire("DRIVERS")
+	r.W.UI.RefreshNow()
+	w:advance(1)
+	local behind = {}
+	local function rows(f)
+		for _, c in ipairs({ f:GetChildren() }) do
+			if c:IsVisible() and c:IsMouseEnabled() and c:GetObjectType() == "Button" and H.rect(c) then behind[#behind + 1] = c end
+			rows(c)
+		end
+	end
+	-- (the scrolled list with its drivers; the header's own buttons stay free on purpose)
+	local list = ui.cards["mia runner"]
+	while not (list.DoesClipChildren and list:DoesClipChildren()) do list = list:GetParent() end
+	rows(list)
+	ok(#behind >= 4, "the page has rows to click: " .. #behind)
+	local f = raincheck(r, w)
+	ok(f and H.visible(f.card), "the sheet is up")
+	local function ours(o) while o do if o == f or o == f.dim or o == f.card then return true end o = o:GetParent() end return false end
+	local dim, met, words = H.rect(f.dim), 0, 0
+	for _, row in ipairs(behind) do
+		if row:IsVisible() then
+			local rc = H.rect(row)
+			for a = 1, 9 do
+				for b = 1, 3 do
+					local x, y = rc.l + rc.w * a / 10, rc.b + rc.h * b / 4
+					if x > dim.l and x < dim.l + dim.w and y > dim.b and y < dim.b + dim.h then
+						local top = r:frameAt(x, y)
+						ok(top and ours(top), "a click at " .. a .. "," .. b .. " of a row meets the sheet, not " .. tostring(top and top:GetName() or top))
+						met = met + 1
+					end
+				end
+			end
+			local c = H.rect(f.yes)
+			if c.b < rc.b + rc.h and rc.b < c.b + c.h then words = words + 1 end
+		end
+	end
+	ok(met >= 60, "points looked at: " .. met)
+	ok(words >= 1, "a row lies behind Accept")
+	eq(#w.errors, 0, "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
+	T.clean(w)
+end)
+
 test("e3b-a: the raincheck sheet dims the page to the window's top and rests on the tab bar, or on the foot on the ride page", function()
 	local w, r, ui, UI = open()
 	local f = raincheck(r, w)

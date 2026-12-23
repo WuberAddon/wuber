@@ -115,8 +115,7 @@ test("lab 2.6.5 leftovers: Earnings' 30 days click passes in Simple mode too (no
 end)
 
 test("lab 2.6.5 leftovers: guard, a dead 30 days tab still fails the click pass in Simple mode", function()
-	local w, c = world(undo("UI/Driver/Earnings.lua", '}, "today", function(v) s.range = v s.update() end, segW, 26, { byLabel = true })',
-		'}, "today", function(v) end, segW, 26, { byLabel = true })'))
+	local w, c = world(undo("UI/Driver/Earnings.lua", 'return choose("range", v)', 'return true'))
 	c.W.SetAdvanced(false)
 	w:advance(1)
 	local r = row(auto(w, c, { "a_click_earnings" }), "click earnings > 30 days")

@@ -4,7 +4,7 @@
 --   Mod.Items, Mod.Item, Mod.MedalItem, Mod.Medal (the trophy shelf uses them too), Mod.Cover (what opens over the page says so),
 --   Mod.Scrolling (a column that goes soft at its edges by itself; the shelf's too), Mod.foldBuild, Mod.foldLayout, Mod.view
 -- Internals: levelOf, savedInto, habitsInto, raincheckInto, medalsInto, linesInto, tripsInto, soften, buildHero, buildLevel, buildCell,
---   paintMedals, buildTrip, buildList, arrange, rouse, onScroll, paint, recapBlocks
+--   paintMedals, buildTrip, buildList, arrange, rouse, onScroll, paint
 -- Uses: UI.Kit
 -- Later: Core.Wrapped (which month is due, through W.Mod at run time), UI.Fold (Register: the wide "trips" page), UI.Rider.Shelf
 --   (UI.OpenShelf), UI.Rider.Wrapped (its card and chip, SyncSummary), UI.Weekly (its button)
@@ -800,6 +800,7 @@ local function buildTrip(host)
 	T.Tip(row, function(self) return self.trip and self.wuberShown.tipTitle end, function(self) return self.wuberShown.tip() end)
 	return row
 end
+local function softDisc(disc) disc:SetVertexColor(T.RGB("accent", 0.18)) end
 local function paintTrip(row, it)
 	local trip = not it.head
 	row.trip, row.natural, row.laidHigh = trip and it or nil, nil, nil
@@ -815,7 +816,8 @@ local function paintTrip(row, it)
 		if it.stars then star:SetVertexColor(T.RGB(i <= it.stars and "gold" or "off")) end
 	end
 	if not trip then return end
-	row.disc:SetVertexColor(T.RGB("accent", 0.18))
+	softDisc(row.disc)
+	if T.Fades(row) then T.AfterFade(row, row.disc, softDisc) end -- (painted while the window fades in it would stay solid, and hide the icon)
 	row.letter:SetText(it.who and letter(it.who) or "")
 	row.title:SetText(it.title)
 	row.sub:SetText(it.sub)
@@ -857,54 +859,6 @@ local function paintBlock(f)
 	f:SetShown(f.part ~= nil)
 	if f.part then T.PlaceOnce(f.part, "TOPLEFT", f, "TOPLEFT", 0, 0) end
 	if f == page.chip and f.part then f:Fit((T.FlowNeed(f.part))) end -- (it stands in no column)
-end
-
--- Until UI.Rider.Wrapped and UI.Weekly bring these three blocks themselves, they are made here, of the shared parts: their old
--- builders paint a violet of their own, which no light theme's words can be read on. A file that brings its block drops its
--- builder (Card, Chip, Button), and its part of this goes.
-local function recapBlocks()
-	local WR, WK = W.Mod("UI.Rider.Wrapped"), W.Mod("UI.Weekly")
-	if WR.Card then
-		UI.Block("trips", "wrapped_card", {
-			Data = function(d) return d.recap end,
-			Build = function(parent)
-				local row = T.ItemRow(parent, { left = "icon", right = { "chevron" } })
-				function row.onClick(self, button) if button ~= "RightButton" then WR.Open(self.year, self.month) end end
-				T.Tip(row, W.L["Azeroth Wrapped"], W.L["Your month in summons: places, time saved, your favourite driver. Tap to play it."])
-				tr.wrapCard = row
-				return row
-			end,
-			Paint = function(row, recap)
-				row.year, row.month = recap.year, recap.month
-				row:Set({ kind = "raised", icon = "star", iconTone = "gold", title = W.Lf("Your %s in Azeroth is ready", recap.name),
-					sub = W.L["Tap to see your month"] })
-			end,
-		})
-	end
-	if WR.Chip then
-		UI.Block("trips", "wrapped_chip", {
-			Data = function(d) return not d.simple and not d.recap and #WR.Months() > 0 and d or nil end,
-			Build = function(parent)
-				tr.wrapChip = WR.Chip(parent)
-				tr.wrapChip.tag:SetTag(W.L["Wrapped"], "accent", "ink")
-				return tr.wrapChip
-			end,
-			Paint = function() end,
-		})
-	end
-	if WK.Button then
-		UI.Block("trips", "weekly", {
-			Data = function(d) return d end,
-			Build = function(parent)
-				local row = T.ItemRow(parent, { left = "icon", right = { "chevron" } })
-				function row.onClick(_, button) if button ~= "RightButton" then WK.Show("this") end end
-				T.Tip(row, W.L["Show my week"], W.L["Your week so far: rides, time saved, top driver and medals, and for drivers summons, riders served and title progress."])
-				tr.week = row
-				return row
-			end,
-			Paint = function(row) row:Set({ kind = "raised", icon = "clock", title = W.L["Show my week"] }) end,
-		})
-	end
 end
 
 -- What stands where. Narrow: all of it in one column. Wide: the milestones and the month's recap in the side pane's card, whose
@@ -1086,7 +1040,6 @@ end
 
 function UI.BuildTrips(body)
 	tr.body = body
-	recapBlocks()
 	-- all of it in one frame: what opens over the page (the Wrapped story, a pushed page) puts that away, there is no wall behind it
 	tr.clip = CreateFrame("Frame", nil, body)
 	tr.clip:SetAllPoints(body)

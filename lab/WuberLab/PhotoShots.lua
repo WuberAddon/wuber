@@ -348,6 +348,15 @@ function L.PhotoReset(W)
 	if type(UI) ~= "table" then return end
 	local st = type(UI.state) == "table" and UI.state or {}
 	if type(st.rcOffer) == "table" and fn(st.rcOffer, "Hide") then st.rcOffer:Hide() end
+	-- (3.0.0) the login tip is a card of its own that stays till it is answered: it goes with its shot
+	local Tips = mod(W, "UI.Tips")
+	if Tips and fn(Tips, "Up") and Tips.Up() and fn(Tips, "Hide") then pcall(Tips.Hide) end
+	-- (one that had to step aside comes back by itself a second later, in a shot it is no part of: not during the tour)
+	if tour and Tips and type(Tips.state) == "table" then stub(Tips.state, "armed", false) end
+	-- (3.0.0) and the card for a character's first days, which comes by itself and comes back when it had to step aside for a summon
+	local Coach, c = mod(W, "UI.Coach"), fn(W, "Char") and call(W.Char)
+	if tour and type(c) == "table" then stub(c, "frontDoor", true) end
+	if Coach and type(st.frontDoor) == "table" and fn(Coach, "stopFrontDoorForNow") then pcall(Coach.stopFrontDoorForNow) end
 	local Wr = mod(W, "UI.Rider.Wrapped")
 	if Wr and fn(Wr, "Shown") and Wr.Shown() and fn(Wr, "Close") then pcall(Wr.Close) end
 	local Dec = mod(W, "UI.Driver.Decide")

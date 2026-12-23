@@ -252,6 +252,7 @@ test("find two clickers: entering and leaving step 2 syncs WuberShareButton imme
 	d:clickText("^Next$", { pattern = true })
 	w:advance(0.1)
 	eq(wz.step, 2, "entered step 2")
+	w:advance(0.5) -- (while the step slides in no button that acts lies where the player clicks: the slot docks as it stands)
 	local sb = d.env.WuberShareButton
 	ok(wz.askGuild:IsShown(), "Ask my guild pill shown")
 	ok(sb and sb:IsShown(), "WuberShareButton docks immediately on entering step 2 without RefreshNow")

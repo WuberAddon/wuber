@@ -1,15 +1,9 @@
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
+local Row = dofile(T.dir .. "/v3_drivers/row.lua")
 local function mkcard(r, extra)
-	local CM = r.W.Mod("UI.Rider.Cards")
-	local parent = r.env.CreateFrame("Frame", nil, r.env.UIParent)
-	local c = CM.buildCard(parent)
-	local d = { name = "Farra Way", key = "farra way", dest = "Ratchet", price = 5000, state = "open", team = 3,
-		service = "Farra's Rides", heard = r.env.GetTime() }
-	for k, v in pairs(extra or {}) do d[k] = v end
-	c.view = d
-	CM.fillCard(c, d)
-	return c, d, parent
+	local row, it, host = Row(r, extra)
+	return row, it.view, host
 end
 
 test("r47 n: AUD-164 the card menu stays on screen after Wuber is closed with Escape", function()
@@ -35,21 +29,20 @@ test("r47 n: AUD-168 a busy driver's state text is drawn over the end of a long 
 	local r = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar" })
 	w:advance(15)
 	local c, d, parent = mkcard(r, { state = "busy", queue = 3, dest = "Thunder Bluff", summoner = "Wuberwarlockxx" })
-	parent:SetSize(324, 64)
 	parent:ClearAllPoints()
 	parent:SetPoint("CENTER", r.env.UIParent, "CENTER", 0, 0)
 	w:advance(0.5)
-	-- (design 2) the state words are plain words of the row's second line, after the place and the Warlock: one text,
-	-- so nothing can be drawn over its end; it wraps, and the row grows with it
-	eq(c.stateText, "Busy · 3 waiting", "control: the state words")
-	local sub = c.sub:GetText()
-	ok(sub:find("Summoned by Wuberwarlockxx", 1, true), "control: the subtitle is the long one: " .. tostring(sub))
-	ok(sub:find("Summoned by Wuberwarlockxx · Busy · 3 waiting", 1, true), "the state words follow the subtitle in the same line: " .. tostring(sub))
-	eq(c.full, nil, "no second text beside the heart")
-	ok(c.sub:GetBottom() >= c:GetBottom() - 0.01 and c:GetHeight() >= c.title:GetHeight() + c.sub:GetHeight(), "the row is as tall as its words")
-	-- the price and the heart stand on the name's line or beside the words: never on the second line's words
-	local P, Sb = H.rect(c.price), H.rect(c.sub)
-	ok(P.b >= Sb.b + Sb.h - 0.01 or P.l >= Sb.l + Sb.w - 0.01, "the price is clear of the second line")
+	-- (3.0.0) the place and the state first; what must be said and finds no room before the fare stands on the line below
+	eq(c.subText, "Thunder Bluff · Busy · 3 waiting · Summoned by Wuberwarlockxx", "the state words follow the place, then the Warlock")
+	ok(c.tip():find("Wuberwarlockxx (a Warlock) summons you", 1, true), "the Warlock is in the tooltip: " .. c.tip())
+	ok(c.more and H.visible(c.more) and c.more:GetBottom() >= c:GetBottom() - 0.01, "the last line is inside the row")
+	ok(c:GetHeight() >= 14 + 11 + 11, "the row is as tall as its words")
+	-- the price and the heart stand on the name's line or beside the words: never on the words under the name
+	local P = H.rect(c.price)
+	for name, fs in pairs({ ["first line"] = c.sub, ["second line"] = c.more }) do
+		local Sb = H.rect(fs)
+		ok(P.b >= Sb.b + Sb.h - 0.01 or P.l >= Sb.l + Sb.w - 0.01, "the price is clear of the words' " .. name)
+	end
 	T.clean(w)
 end)
 

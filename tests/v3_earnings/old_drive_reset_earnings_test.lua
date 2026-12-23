@@ -242,7 +242,7 @@ test("reset earnings: Settings Driving row, search, Cancel no-op, Reset executes
 	if earn then
 		earn.update()
 		eq(earn.per:GetText(), "0g", "Earnings per-hour shows 0g after reset")
-		ok(tostring(earn.stats:GetText()):find("0g", 1, true), "Earnings stats shows 0g after reset")
+		ok(earn.numbers.cells.gold.words:GetText() == "0g", "Earnings stats shows 0g after reset")
 		ok(tostring(earn.allTime:GetText()):find("0g", 1, true), "Earnings All time shows 0g after reset")
 		ok(not earn.bestShift:IsShown(), "Earnings Best shift hidden after reset")
 	end
