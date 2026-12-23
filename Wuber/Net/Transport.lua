@@ -15,7 +15,8 @@
 --   HELD_BACK (kinds not whispered to a name inside its "No player named" back-off)
 -- Uses: Net.Base, Net.Community
 -- Later: Drive.Queue (W.Drive.customers[key].guid, read at run time: the GUID of a whisper target), Net.Channels (mayTransmit,
---   throttled: the channel's own budget; loads before, named here because it is reached through W.Mod). A channel message
+--   throttled: the channel's own budget; loads before, named here because it is reached through W.Mod), Net.ChannelSpread (isName,
+--   maySend, throttled: the stops' budget). A channel message
 --   dropped before the game is asked (not in the channel, the budget) takes no turn of the outbox (A12 v2).
 -- Events: listens ENCOUNTER_START, ENCOUNTER_END, PLAYER_ENTERING_WORLD; from the first whisper check only (never at
 --   load): CAN_LOCAL_WHISPER_TARGET_RESPONSE, CHAT_MSG_SYSTEM; fires NETWORK
@@ -32,6 +33,10 @@ local Mod = W.Module("Net.Transport", { "Net.Base", "Net.Community" })
 local BaseMod = W.Mod("Net.Base")
 local CommunityMod = W.Mod("Net.Community")
 local ChanMod = W.modules["Net.Channels"] and W.Mod("Net.Channels") or {} -- (the name walk's own channel budget; loads after Net.Base; none after a /reload with the old file list)
+local function stopOf(name) -- (2.9.7: Net.ChannelSpread when name is one of its stops, else nil)
+	local sp = name and W.modules["Net.ChannelSpread"] and W.Mod("Net.ChannelSpread") or nil
+	return sp and sp.isName(name) and sp or nil
+end
 local CHANNEL_KINDS, KINDS, NETK, WHISPER_TOO, address = BaseMod.CHANNEL_KINDS, BaseMod.KINDS, BaseMod.NETK, BaseMod.WHISPER_TOO, BaseMod.address
 local call, fb, myKey, now = BaseMod.call, BaseMod.fb, BaseMod.myKey, BaseMod.now
 local CX, comm = CommunityMod.CX, CommunityMod.comm
@@ -373,7 +378,10 @@ local function transmit(item)
 			return true, W.CHANNEL_CYCLE_ON == true
 		end
 		-- (Net.Channels) over Wuber's own channel budget: dropped, never held in front of a whisper
-		if ChanMod.mayTransmit and not ChanMod.mayTransmit(item.kind, item.onName ~= nil, item.onName) then
+		-- (a stop has a budget of its own: Net.ChannelSpread maySend)
+		local stop = stopOf(item.onName)
+		if stop and not stop.maySend(item.onName)
+			or not stop and ChanMod.mayTransmit and not ChanMod.mayTransmit(item.kind, item.onName ~= nil, item.onName) then
 			dropped(item.kind)
 			return true, true
 		end
@@ -421,6 +429,8 @@ local function transmit(item)
 			W.net.chanThrottled = (W.net.chanThrottled or 0) + 1
 			item.done = nil -- (not sent: nothing to count as sent)
 			if W.CHANNEL_CYCLE_ON and ChanMod.throttled then ChanMod.throttled() end
+			local stop = stopOf(item.onName)
+			if stop then stop.throttled() end
 			dropped(item.kind)
 			return true
 		end

@@ -61,6 +61,7 @@ Net\ForYou.lua
 Net\Heading.lua
 Net\ChannelSlots.lua
 Net\ChannelScale.lua
+Net\ChannelSpread.lua
 Net\Slots.lua
 Net\Explore.lua
 Theme\Tokens.lua

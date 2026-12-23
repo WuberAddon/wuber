@@ -803,7 +803,7 @@ local function riderFailed(l)
 	S.retry[l] = r
 	S.stats.retries = S.stats.retries + 1
 	say("rider_retry", l .. " " .. (r.nextAt - now()))
-	if not isOld(l) then stepAside(l, lockWait and "lock" or "nojoin") end -- (WuberNet is no place to step from)
+	if not isOld(l) then Mod.silentAt = now(); stepAside(l, lockWait and "lock" or "nojoin") end -- (WuberNet is no place to step from)
 end
 
 -- Net.Channels.sign, first: false = no sign (riders never test: B13; her failed join waits, riderFailed). Counts the
@@ -1350,6 +1350,7 @@ local function coldEcho(c)
 	if (S.echoAt or -1e9) >= c.sentAt or (S.takenAt or -1e9) < c.sentAt then return end
 	local heard = S.msgAt[c.name]
 	if heard and heard >= (S.inSince[c.name] or c.sentAt) then return end
+	Mod.silentAt = now() -- (Net.ChannelSpread: her own message did not come back)
 	coldStep(c.name, "silent")
 end
 
@@ -1933,7 +1934,7 @@ function Mod.reset()
 	S.bridges, S.leftAt, S.x = {}, {}, nil
 	S.msgAt, S.inSince, S.aside, S.lockSeen, S.asideName = {}, {}, {}, {}, nil
 	S.lastJoin, S.lastLive, S.liveSince, S.loadAt = -1e9, nil, -1e9, -1e9
-	S.sentAt, S.echoAt, S.lastChan, S.places = nil, -1e9, nil, {}
+	S.sentAt, S.echoAt, S.lastChan, S.places, Mod.silentAt = nil, -1e9, nil, {}, nil
 	S.cold, S.coldSending, S.coldSeen, S.coldRider, S.coldAnswers, S.coldLater = nil, false, {}, {}, {}, {}
 	S.sideAt = {}
 	S.openOn, S.otherDAt, S.skip, S.uiWas, S.takenAt, S.placeFrom = {}, {}, {}, false, nil, nil
