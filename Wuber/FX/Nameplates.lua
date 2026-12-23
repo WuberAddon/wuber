@@ -11,7 +11,8 @@
 -- Internals: hook slot emblem (set by FX.Emblem: the Pioneers' emblems follow the same plates)
 -- Uses: Theme.Widgets
 --   (T.PioneerLook, T.PioneerBadge, T.PIONEER are read at run time)
--- Later: Drive.Glow (who wears the shades: W.BallerMarked, W.BallerAny, W.BallerRestore; a driver's tier: W.GlowSeen)
+-- Later: Drive.Glow (who wears the shades: W.BallerMarked, W.BallerAny, W.BallerRestore; a driver's tier: W.GlowSeen, W.GlowAhead,
+--   W.GlowRose)
 -- Events: listens On NAME_PLATE_UNIT_ADDED, On NAME_PLATE_UNIT_REMOVED, On PLAYER_ENTERING_WORLD, Listen
 --   SETTINGS, Listen DRIVERS, Listen RITUAL, Listen RIDE, Listen DRIVE_RITUAL, Listen DRIVE_GLOW, Listen RIDE_GLOW, Listen BALLER_MARK, On PLAYER_REGEN_DISABLED, On
 --   PLAYER_REGEN_ENABLED, login;
@@ -48,6 +49,8 @@ local Worn = {
 	marked = function(key) return W.BallerMarked ~= nil and W.BallerMarked(key) end,
 	any = function(but) return W.BallerAny ~= nil and W.BallerAny(but) end,
 	seen = function(key) return W.GlowSeen and W.GlowSeen(key) or 0 end,
+	ahead = function() return W.GlowAhead ~= nil and W.GlowAhead() end,
+	rose = function(key) return W.GlowRose and W.GlowRose(key) or nil end,
 }
 
 local MAX_FRAMES = 10
@@ -1086,7 +1089,6 @@ end
 
 local BALLER_SIZE = 44
 local BALLER_MAX = 8
-local BALLER_OLD_SECS = 600  -- s: a 2.8.1 sender's "2" carries no time left: its own 10 minutes
 local STACK_GAP = 2          -- px between two layers of the stack
 local SELF_BASE = 34         -- your crown's own lift over the middle of the screen (placeSelf)
 local BALLER_COLS = 8
@@ -1424,7 +1426,7 @@ end)
 
 -- (public name kept: the marks are Drive.Glow's)
 function P.BallerRestore() return W.BallerRestore and W.BallerRestore() end
-P.BALLER_OLD_SECS = BALLER_OLD_SECS
+P.BALLER_OLD_SECS = W.BALLER_OLD_SECS or 600
 
 
 ---------------------------------------------------------------------------
@@ -1485,8 +1487,7 @@ P.BALLER_OLD_SECS = BALLER_OLD_SECS
 
 local GL = {
 	byUnit = {}, free = {}, count = 0, self = nil, selfTicker = nil, held = nil,
-	forecast = W.Mod("Drive.Glow").forecast or {}, -- (read here only: is anybody lit)
-	played = {}, -- [key] = the rise (its row's glowRoseAt) whose burst was played: once each, however often the head comes back
+	played = {}, -- [key] = the rise (W.GlowRose) whose burst was played: once each, however often the head comes back
 	dirty = true, lit = false, -- GL.anyLit's answer, and whether it has to be worked out again
 	active = {}, driver = nil, acc = 0, FPS = 30,
 	STAR = 14, SMALL_STAR = 10, STAR_GAP = 2, BRIGHT = 0.25, PULSE = 0.15, PULSE_SECS = 1.6, ORBIT_K = 0.22,
@@ -1615,7 +1616,7 @@ function GL.tierOf(key) return key and Worn.seen(key) or 0 end
 
 -- is anybody lit (a heard row with field 30, or a forecast)? Worked out again only after DRIVERS.
 function GL.anyLit()
-	if next(GL.forecast) ~= nil then return true end
+	if Worn.ahead() then return true end
 	if not GL.dirty then return GL.lit end
 	GL.dirty, GL.lit = false, false
 	if type(W.drivers) == "table" then
@@ -2623,8 +2624,7 @@ function GL.try(unit)
 	GL.count = GL.count + 1
 	GL.rest(ballerByUnit[unit], tier >= 3)
 	-- a driver heard before at a lower tier who just rose (0 to LIT makes the holder): the burst, as for a held head
-	local d = W.drivers and W.drivers[key]
-	local rose = type(d) == "table" and d.glowRoseAt or nil
+	local rose = Worn.rose(key)
 	if rose and W.Now() - rose < 5 and GL.played[key] ~= rose then
 		GL.played[key] = rose
 		GL.burst(h, false)
@@ -2766,8 +2766,7 @@ function P.GlowSweep()
 					GL.rest(ballerByUnit[unit], tier >= 3)
 					if tier > was and was >= 1 then
 						GL.burst(h, false)
-						local d = W.drivers and W.drivers[key]
-						if type(d) == "table" then GL.played[key] = d.glowRoseAt end
+						GL.played[key] = Worn.rose(key)
 					elseif was >= 4 and tier < was then
 						GL.cool(h) -- (SUPERNOVA burned out)
 					end

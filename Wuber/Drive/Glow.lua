@@ -1,10 +1,10 @@
 -- Module: Drive.Glow
 -- Purpose: GLOW UP (2.9.0): riders' tips light up their driver. Counts the tipped rides of this window (DRIVE_PAID),
 --   keeps the bars and the road clocks (W.Char().glow), fires DRIVE_GLOW. No UI here: no frames, no textures.
---   And on every client, what tips put over other heads: the tier the paying rider already knows of (W.GlowSeen), and who wears
---   the BALLER shades (W.BallerMark).
+--   And on every client, what tips put over other heads: the tier the paying rider already knows of (W.GlowSeen), when a driver's
+--   tier rose (W.GlowRose), and who wears the BALLER shades (W.BallerMark).
 -- API: DR.GlowInfo, DR.GlowWire, DR.GlowTick, DR.GlowName, DR.GlowNext, DR.GlowProgress, DR.GlowTierNow, W.GlowSeen,
---   W.BallerMark, W.BallerMarked, W.BallerMarkLeft, W.BallerAny, W.BallerRestore
+--   W.GlowAhead, W.GlowRose, W.BallerMark, W.BallerMarked, W.BallerMarkLeft, W.BallerAny, W.BallerRestore, W.BALLER_OLD_SECS
 -- Internals: Mod.rides (the tips per ride in memory), Mod.reset (tests), forecast, shades, saveHeard
 -- Uses: (none)
 -- Later: Net.Beacons (W.GlowOf, glowRow: is this driver known), Drive.Service (DR.Selling), Drive.Core (DR.Role, DR.IsCaptain, DR.IsCrewKey), Drive.Book (DR.BookOwn),
@@ -346,6 +346,15 @@ function W.GlowSeen(key)
 	return f and f.tier > tier and wallNow() < f.untilAt and f.tier or tier
 end
 
+-- W.GlowAhead() -> true while a GLOW UP that was just paid for waits for its driver's beacon
+function W.GlowAhead() return next(forecast) ~= nil end
+
+-- W.GlowRose(key) -> when this driver's beacon last said a higher tier than the one before (W.Now()), or nil
+function W.GlowRose(key)
+	local d = key ~= nil and heardRow(key)
+	return d and d.glowRoseAt or nil
+end
+
 W.Listen("RIDE_GLOW", function(r)
 	local g = type(r) == "table" and r.glow
 	if type(g) ~= "table" or not g.up then return end
@@ -368,6 +377,7 @@ Mod.forecast = forecast
 ---------------------------------------------------------------------------
 
 local BALLER_RIDE_TTL = 1200 -- s: a BALLER ride under way ("1") counts at most this long without news
+W.BALLER_OLD_SECS = 600       -- s: a 2.8.1 sender's "2" carries no time left: its own 10 minutes
 local BALLER_HEARD_MAX = 200 -- heard shades kept over a /reload, at most
 local shades = {}            -- [key] = { untilAt = wallNow() value, ride = bool }
 
