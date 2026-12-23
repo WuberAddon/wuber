@@ -44,7 +44,7 @@
 -- Who is believed: who is speaking is always the event's sender, resolved against the group
 -- roster (never a name in the payload). Group facts count only from a sender in my group AND
 -- in my crew; CFG/PAU/SVC/TPL only from the group leader or the captain, and at the captain's own window only from a crew
--- window marked as their own (DR.SteerKey; so are BLK, UBL and an ask that is invited at once; what a ride costs, IOU, a PAID by
+-- window marked as their own (DR.SteerKey; so are BLK and UBL; an ASK counts from every crew window; what a ride costs, IOU, a PAID by
 -- hand and DROP: DR.GoldKey; of a CFG the open sign also from the crew's Warlock who leads: DR.LeadOpen); HI from any group
 -- member (to learn they run Wuber). Own token bucket: burst 8, +1/s, retry on 3; an answer of 11
 -- (the game's chat lock, a boss fight) holds both lanes for 2 s and tries again, as Net.Transport does.
