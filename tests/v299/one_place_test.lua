@@ -169,6 +169,15 @@ test("299 one place: ten places one after the other, none twice, though some lie
 	T.clean(w)
 end)
 
+test("299 one place: a base at a border, now under the one name and now under the other, is one base", function()
+	local w, r = rider(23)
+	local trips = {}
+	for i = 1, 40 do trips[i] = i % 4 == 1 and "Gadgetzan" or i % 4 == 3 and "Tanaris" or ({ "Everlook", "Booty Bay", "Ironforge" })[(i / 2) % 3 + 1] end
+	eq(go(w, r, "Has Base", trips, 60), nil, "out and back, a minute each")
+	ok(#stand(r, "Has Base") >= 20, "control: they were moves: " .. #stand(r, "Has Base"))
+	T.clean(w)
+end)
+
 test("299 one place: the same place by its older or shorter name is the same", function()
 	local w, r = rider(21)
 	eq(go(w, r, "Place Changer", { "Feathermoon", "Booty Bay", "Light's Hope", "Everlook", "Feathermoon Stronghold", "booty bay", "Light's Hope Chapel",
