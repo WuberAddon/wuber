@@ -682,6 +682,7 @@ local GATE = {
 	-- player must act at once) waits for a cinematic only
 	skip = {
 		bird = { map = true }, inflight = { map = true },
+		alertAsk = { map = true, other = true }, -- (2.9.8) the alert character's question (Drive.Bell), a popup of the game's own: that window is often left alone with a card or the map open
 		mini = { login = true, map = true, other = true, npc = true }, -- the console's Main window pill (a real click): refused in a fight or a cinematic only
 		pay = { login = true, other = true, npc = true }, toast = { login = true }, raincheck = { login = true, other = true }, toastnow = { combat = true, login = true, map = true, other = true, npc = true },
 	},

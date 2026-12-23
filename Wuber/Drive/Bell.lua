@@ -635,6 +635,14 @@ local function answer(q, yes)
 	end
 end
 
+-- The player counts on a saved pair's alerts: its question is noticed like an alert, and so is what they send while it waits.
+local function noise(q)
+	if not q.old or (q.noiseAt and GetTime() - q.noiseAt < WORDS_GAP) then return end
+	q.noiseAt = GetTime()
+	if W.Sound and not (W.db and (W.db.driverSounds == "fares" or W.db.driverSounds == "off")) then W.Sound("alert") end
+	if type(FlashClientIcon) == "function" then pcall(FlashClientIcon) end
+end
+
 local function showQuestion(q)
 	if question ~= q or q.up then return end
 	local dialogs, show = rawget(_G, "StaticPopupDialogs"), rawget(_G, "StaticPopup_Show")
@@ -648,7 +656,7 @@ local function showQuestion(q)
 			OnCancel = function(_, _, why)
 				if why == "override" then W.Safe("alert character", answer, q) else W.Safe("alert character", answer, q, false) end
 			end,
-			timeout = 0, whileDead = 1, hideOnEscape = 1, noCancelOnReuse = 1, preferredIndex = 3,
+			timeout = 0, whileDead = 1, noCancelOnReuse = 1, preferredIndex = 3, -- (no hideOnEscape: the game would count Escape as No)
 		}
 		ok, dlg = pcall(show, DR.ALERT_POPUP)
 	end
@@ -658,10 +666,14 @@ local function showQuestion(q)
 		return
 	end
 	q.up = true
-	if q.old then -- the player counts on this window's alerts: it is noticed like one
-		if W.Sound and not (W.db and (W.db.driverSounds == "fares" or W.db.driverSounds == "off")) then W.Sound("alert") end
-		if type(FlashClientIcon) == "function" then pcall(FlashClientIcon) end
-	end
+	noise(q)
+end
+
+-- The question goes without an answer.
+local function putAway()
+	local hide = question and question.up and rawget(_G, "StaticPopup_Hide")
+	question = nil
+	if type(hide) == "function" then pcall(hide, DR.ALERT_POPUP) end
 end
 
 -- Asks the player whether this sender is their own driver: one question at a time, once for each sender, and what they last
@@ -669,6 +681,7 @@ end
 local function askAbout(key, sender, hello, text, lead)
 	local find = rawget(_G, "StaticPopup_FindVisible")
 	if question and question.up and type(find) == "function" and not find(DR.ALERT_POPUP) then question = nil end
+	if question and question.key ~= key and not question.old and isOld(key) then putAway() end -- (a saved pair goes before a new sender)
 	local q = question
 	if refused[key] or (q and q.key ~= key) or (W.HiddenByMe and W.HiddenByMe(key)) or call(DR.BlockEntry, key) then
 		ignore(sender)
@@ -688,10 +701,13 @@ local function askAbout(key, sender, hello, text, lead)
 	end
 	q.hello = hello or q.hello
 	if text then q.text, q.lead, q.at = text, lead, GetTime() end
-	if not new then return end
+	if not new then
+		if q.up and text then noise(q) end
+		return
+	end
 	local UI = W.UI
 	if type(UI) == "table" and type(UI.WhenMayOpen) == "function" then
-		UI.WhenMayOpen("crew", function() showQuestion(q) end, { key = "bell", every = 1 })
+		UI.WhenMayOpen("alertAsk", function() showQuestion(q) end, { key = "bell", every = 1 })
 	else
 		showQuestion(q)
 	end
@@ -1002,11 +1018,7 @@ function DR.BellForget()
 	stat.ignored = 0
 	strangerHint, strangerOrder = {}, {}
 	refused, asked = {}, 0
-	if question then
-		local hide = question.up and rawget(_G, "StaticPopup_Hide")
-		question = nil
-		if type(hide) == "function" then pcall(hide, DR.ALERT_POPUP) end
-	end
+	putAway()
 	return true
 end
 
