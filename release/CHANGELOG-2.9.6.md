@@ -4,7 +4,6 @@
 
 ## For drivers
 - **Back on the channel sooner:** If your messages stop coming back on Wuber's channel, Wuber now looks for the other drivers again first and finds its way back much sooner. **Can riders see you?** shows the real time until the next try.
-- **Fairer summon counts:** Wuber no longer shows a summon count or a Wuber Eats title that is higher than an honest player can have.
 
 ## For riders
 - **No surprise prices:** When you book a place, Wuber never asks a driver who costs more than the button said.
