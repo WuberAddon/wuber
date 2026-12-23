@@ -1436,8 +1436,13 @@ end
 local function rect4(obj, depth)
 	local s = S[obj]
 	local gen, sgen = OPT.layoutGen(s.client)
-	local useCache = H.textMetrics == nil and H.measuredWidths == nil and H.measuredCut == nil
-	local l, b, w, h = OPT.rect4Gen(obj, depth or 0, gen, sgen, useCache)
+	-- (speed) While texts are measured a size can change with no word to the layout, so an answer is kept for this one question only (a
+	-- number of its own, below every layout's): where many frames hang on each other, each is still worked out once, not once for every way to it.
+	if H.textMetrics ~= nil or H.measuredWidths ~= nil or H.measuredCut ~= nil then
+		OPT.asked = (OPT.asked or 0) - 1
+		gen = OPT.asked
+	end
+	local l, b, w, h = OPT.rect4Gen(obj, depth or 0, gen, sgen, not OPT.anew)
 	return l, b, w, h
 end
 local function rect(obj, depth)
@@ -1446,6 +1451,14 @@ local function rect(obj, depth)
 	return { l = l, b = b, w = w, h = h }
 end
 H.rect = rect
+-- H.rectAnew(obj): the same place, worked out with nothing remembered (slow): what tests/layout/places_test.lua compares H.rect with
+function H.rectAnew(obj)
+	OPT.anew = true
+	local ok, r = pcall(rect, obj)
+	OPT.anew = nil
+	if not ok then error(r, 0) end
+	return r
+end
 function H.STRATA_RANK(strata) return STRATA[strata] or -1 end
 
 function Region:GetWidth()
