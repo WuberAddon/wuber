@@ -109,7 +109,7 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 			if slots.echo then slots.echo(chanName, localID) end
 		end
 		local kind, _, f = W.Decode(text)
-		if kind == "D" and chan == "CHANNEL" then BeaconsMod.OwnEcho(f) end -- (2.9.7: what the others read of us now)
+		if kind == "D" and chan == "CHANNEL" and not viaComm then BeaconsMod.OwnEcho(f) end -- (2.9.7: what the others read of us now)
 		return
 	end
 	local kind, proto, f = W.Decode(text)
