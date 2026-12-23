@@ -1,7 +1,7 @@
 -- Module: Drive.Net
 -- Purpose: Engine to network bridge (was Drive_Net.lua).
 -- API: W.Drive, DR.net, DR.NetDriver, DR.NetBeacon, DR.NetCheck, DR.NetAfterChange, DR.NetHeldBack,
---   DR.ENGINE, DR.NetAttach, DR.ChosenMismatch, W.PassphraseOn, DR.PassWire, DR.PassHeard
+--   DR.ENGINE, DR.NetAttach, DR.ChosenMismatch, W.PassphraseOn, DR.PassWire, DR.PassHeard, DR.TakesFare
 -- Internals: (none) (2.3.0: a 2.3.0 rider's request with a new ride id takes their old row off first,
 --   unless a raincheck pays for that row or its summon is under way and the rider didn't cancel it:
 --   then the request is answered N busy)
@@ -495,10 +495,12 @@ local function customerOf(key)
 end
 
 -- Whether the crew member k may take a fare: a Warlock (they summon and are paid), a window marked "My own window" on the
--- Crew page, or the captain this window drives for. Who only clicks the portal is none of these. The class is the game's
--- own word for a group member; warlock: what the crew list says, for a class the game does not give.
-local function takesFare(k, warlock)
-	if call("BookOwn", k) == true or k == call("CaptainKey") then return true end
+-- Crew page (or this one, when its captain is marked), or the captain this window drives for. Who only clicks the portal is
+-- none of these. The class is the game's own word for a group member; warlock: what the crew list says, for a class the game
+-- does not give. (The S to the rider's Wuber below, and the words whispered to a rider: Drive.Chat.)
+function DR.TakesFare(k, warlock)
+	local captain = call("CaptainKey")
+	if k == captain or call("BookOwn", k) == true or (k == W.myKey and call("BookOwn", captain) == true) then return true end
 	local class = call("UnitClassKey", k)
 	if class then return class == "WARLOCK" end
 	return warlock == true
@@ -507,7 +509,7 @@ end
 -- Who the rider pays: the summoner's full name, when it is not this window.
 local function payeeOf(c)
 	local k = call("Payee", c.name)
-	if not k or k == W.myKey or not takesFare(k, true) then return nil end
+	if not k or k == W.myKey or not DR.TakesFare(k, true) then return nil end
 	return call("NameOf", k) or nil
 end
 
@@ -518,7 +520,7 @@ local function crewNames()
 	local out = {}
 	for _, m in ipairs(type(list) == "table" and list or {}) do
 		if type(m) == "table" and not m.me and type(m.name) == "string" and m.key ~= W.myKey
-			and takesFare(m.key, m.warlock and m.here) then out[#out + 1] = m.name end
+			and DR.TakesFare(m.key, m.warlock and m.here) then out[#out + 1] = m.name end
 	end
 	return out
 end

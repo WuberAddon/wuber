@@ -9,7 +9,7 @@
 --   (localisation: the language other players are written to, and a sentence in it)
 -- Internals: (none)
 -- Uses: (none)
--- Later: (none) (Drive.Book's DR.GetAppOwed / DR.GetAppSent and Drive.Mail's DR.MailOwed / DR.MailSent are
+-- Later: Drive.Net (DR.TakesFare) (Drive.Book's DR.GetAppOwed / DR.GetAppSent and Drive.Mail's DR.MailOwed / DR.MailSent are
 --   reached through DR at run time, from DR.Pending and DR.MarkSent)
 -- Events: listens On CHAT_MSG_WHISPER_INFORM, CHAT_MSG_WHISPER, CHAT_MSG_PARTY, CHAT_MSG_PARTY_LEADER,
 --   CHAT_MSG_RAID, CHAT_MSG_RAID_LEADER; fires DRIVE_ALERT
@@ -331,11 +331,71 @@ local function thankedKey(c)
 	return p or cash
 end
 
--- {payto}: "me" when the speaker is paid, the payee's short name, or "any of us".
-local function payto(c, kind)
+-- (2.9.6) "any of us" is right while everybody of the crew takes fares (Warlocks, the driver's own windows, the captain:
+-- DR.TakesFare). As soon as somebody only clicks the portal, a rider is told who is paid: "me" when the speaker is, else the
+-- summoner's name, or the driver's when no summoner is known.
+local function someOnlyClick()
+	local list = call("Crew")
+	for _, m in ipairs(type(list) == "table" and list or {}) do
+		if type(m) == "table" and m.key and call("TakesFare", m.key, m.warlock) == false then return true end
+	end
+	return false
+end
+
+local function fareKey(c)
+	local k = DR.PayeeKey(c)
+	if k and call("TakesFare", k, true) ~= false then return k end
+	return call("CaptainKey") or W.myKey
+end
+
+-- The language the words for a rider are in now, and "me" in it. Spanish and Russian say "with me" in one word of its own
+-- ("conmigo"), which "a trade with {payto}" cannot make: there it is the speaker's name.
+local function saidIn() return DR.WritesEnglish() and "enUS" or W.Locale.Code() end
+local NAME_FOR_ME = { esES = true, esMX = true, ruRU = true }
+local function paidWord(k)
+	if k == W.myKey and not NAME_FOR_ME[saidIn()] then return out().LC("pay to", "me") end
+	return DR.ShortOf(k) or W.Me()
+end
+
+-- "any of us" as Wuber's own messages say it in every language (Wuber/Locales; esMX as esES), for a text the driver wrote
+-- from them: { words, language, what follows the name }. "me" only fits words of the language it is in: else the name.
+local OLD_WORDS = {
+	{ "any of us", "enUS" },
+	{ "einem von uns", "deDE" },
+	{ "cualquiera de nosotros", "esES" },
+	{ "n'importe lequel d'entre nous", "frFR" },
+	{ "l'un de nous", "frFR" },
+	{ "\236\160\128\237\157\172 \236\164\145 \236\149\132\235\172\180\236\151\144\234\178\140\235\130\152", "koKR", "\236\151\144\234\178\140" },
+	{ "\236\160\128\237\157\172 \236\164\145 \236\149\132\235\172\180\235\130\152", "koKR" },
+	{ "qualquer um de n\195\179s", "ptBR" },
+	{ "\208\187\209\142\208\177\209\139\208\188 \208\184\208\183 \208\189\208\176\209\129", "ruRU" },
+	{ "\230\136\145\228\187\172\228\184\173\231\154\132\228\187\187\228\189\149\228\184\128\228\189\141", "zhCN" },
+	{ "\230\136\145\229\128\145\228\187\187\228\189\149\228\184\128\228\186\186", "zhTW" },
+}
+local PAY_KINDS = { greet = true, price = true, offer = true, next = true, pay = true, short = true }
+local function namePaid(text, k, word)
+	local lang = saidIn()
+	if lang == "esMX" then lang = "esES" end
+	for _, w in ipairs(OLD_WORDS) do
+		local name = (k ~= W.myKey or w[2] == lang) and word or DR.ShortOf(k) or W.Me()
+		-- (a capital first letter too; never inside another word: "many of us")
+		local first, rest = w[1]:sub(1, 1), w[1]:sub(2)
+		local pattern = first:find("%a") and ("%f[%a][" .. first:upper() .. first .. "]" .. rest .. "%f[%A]") or w[1]
+		text = text:gsub(pattern, function() return name .. (w[3] or "") end)
+	end
+	return text
+end
+
+-- {payto}: "me" when the speaker is paid, the payee's short name, or "any of us". Third: the key of who is paid, when the
+-- words must name them (someOnlyClick). preview: the Messages editor's draft, which names nobody of the crew by this.
+local function payto(c, kind, preview)
 	if type(c) ~= "table" then return out().L["any of us"], false end
 	if str1(c.payto) then return c.payto, true end
 	local thanks = kind == "thanks" or kind == "tip"
+	if PAY_KINDS[kind] and not preview and someOnlyClick() then
+		local k = fareKey(c)
+		return paidWord(k), k ~= W.myKey or kind == "greet" or kind == "pay", k
+	end
 	local k
 	if thanks then k = thankedKey(c) else k = DR.PayeeKey(c) end
 	if not k then return out().L["any of us"], false end
@@ -370,9 +430,11 @@ end
 -- it fits limit bytes, and as nil when it does not (DR.Text then makes the whole line in English).
 local function filled(kind, c, draft, limit)
 	local template = DR.Template(kind)
-	local to, other = payto(c, kind)
+	local to, other, paidKey = payto(c, kind, type(draft) == "string" and draft ~= "")
 	if other and DR.PAYTO_TEMPLATES[kind] and template == DR.TEMPLATES[kind] then template = DR.PAYTO_TEMPLATES[kind] end
 	if type(draft) == "string" and draft ~= "" then template = draft end
+	local written = template
+	if paidKey then template = namePaid(written, paidKey, to) end
 	local price = (c and tonumber(c.price)) or tonumber(W.Char().price) or W.MIN_PRICE
 	local paid = (c and tonumber(c.paid)) or 0
 	-- marked paid by hand (no amount seen): the thanks says the fare
@@ -407,7 +469,13 @@ local function filled(kind, c, draft, limit)
 		if #line <= limit then return line, true end
 		return nil
 	end
-	return fill(template, vars)
+	local text = fill(template, vars)
+	if paidKey and to ~= W.Short(to) and #W.Clean(text, 4000) > limit then
+		-- the whole name does not fit: the first name, before anything of the message is cut off
+		vars.payto = W.Short(to)
+		text = fill(namePaid(written, paidKey, vars.payto), vars)
+	end
+	return text
 end
 
 -- The filled-in text of one message. `c` is the customer (none for the advert), or for the
