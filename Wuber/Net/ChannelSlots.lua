@@ -73,7 +73,7 @@
 -- Internals: K (the constants), Mod.on, Mod.inUse, Mod.role, Mod.tester, Mod.liveFrom, Mod.walkedTo, Mod.placeOf, Mod.noteNamed,
 --   Mod.named, Mod.plan, Mod.tick, Mod.heard, Mod.echo, Mod.sent, Mod.maySend, Mod.blockJoin,
 --   Mod.signGate, Mod.listed, Mod.provenLive, Mod.place, Mod.lastChan, Mod.leftAt, Mod.leftovers, Mod.drop,
---   Mod.noteLeft, Mod.status, Mod.reset (tests)
+--   Mod.noteLeft, Mod.coldGiven, Mod.status, Mod.reset (tests)
 -- Uses: Core.Base, Net.Base, Net.Channels; at call time Net.Beacons (beaconFor), Net.ChannelScale (noteHeard),
 --   Net.HelperChannels (W.HelperChannelHint, when in the build)
 -- Later: Net.Base (blockJoin, sent), Net.Inbox (heard, echo), Net.Transport (maySend), Net.Channels (liveFrom, walkedTo, signGate, noteLeft), Net.ChannelScale (noteNamed, place, lastChan, leftAt), Net.FindLog (W.ChannelLog), UI.Bug
@@ -1539,13 +1539,13 @@ function Mod.coldMatch(key, id)
 	return true
 end
 
--- One cold answer (within her budget): the rider is owed a table question's answer, tagged with her id.
-function Mod.coldGiven(t) -- (how many in the last K.COLD_WINDOW s, and their times)
+function Mod.coldGiven(t) -- (how many cold answers in the last K.COLD_WINDOW s, and their times: Net.ChannelSpread too)
 	local keep = {}
 	for _, at in ipairs(S.coldAnswers) do if t - at < K.COLD_WINDOW then keep[#keep + 1] = at end end
 	S.coldAnswers = keep
 	return #keep, keep
 end
+-- One cold answer (within her budget): the rider is owed a table question's answer, tagged with her id.
 local function coldAnswer(addr, key, id, ver)
 	local t = now()
 	if not driving() then return false end
