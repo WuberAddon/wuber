@@ -7,7 +7,8 @@
 --     not work for a new rider.
 --   * A rider who lists nobody looks at stops, one after another, up to K.AT_ONCE at a time: join, one question, K.ANSWER s,
 --     leave. One who lists drivers and still has no ride after K.ROUND_AFTER s looks at K.ROUND of them, once in
---     K.ROUND_REST s, while her window is open.
+--     K.ROUND_REST s, while her window is open (K.ROUND_ASKED the first time, if she asked for a ride and nobody accepted).
+--     Drivers she knows from a table only, or who left her request without a ride, are nobody to her here (listsUseful).
 --   * The question on a stop is the cold ask's (a Q with an id, Net.ChannelSlots): a driver there answers by whisper with their
 --     own sign and their table, so one meeting brings everybody they know. A driver asks the same question on a new stop: their
 --     own message coming back proves the name, and another driver there answers it.
@@ -22,10 +23,10 @@
 -- Internals: S (this session's state), held (the stops this client is in or joining), draw, join, ask, leave, judge, needPosts,
 --   lookPace, step
 -- Uses: Net.Base (now, fb, NETK, holdGameNumbers, leaveOurs, myKey), Net.Channels, Net.ChannelSlots
--- Later: Net.Beacons (qArgs), Net.Transport (W.SendChannelOn, W.SendTo), Net.Discovery (capLeft)
--- Events: On PLAYER_ENTERING_WORLD, Listen DRIVE_PAID, Listen DRIVE_RAID_DONE, login; fires (none)
+-- Later: Net.Beacons (qArgs, heardWhisperPing), Net.Rides (W.LetDown), Net.Transport (W.SendChannelOn, W.SendTo), Net.Discovery (capLeft)
+-- Events: On PLAYER_ENTERING_WORLD, Listen RIDE, Listen DRIVE_PAID, Listen DRIVE_RAID_DONE, login; fires (none)
 -- Standalone: no
--- Test: tests/v297/spread_test.lua (and spread_mend_test, spread_late_test)
+-- Test: tests/v297/spread_test.lua (and spread_mend_test, spread_late_test, spread_share_test)
 -- From: new in 2.9.7
 
 local _, W = ...
@@ -67,11 +68,13 @@ local K = {
 	MIX_WIDE = { { 60, { 0 } }, { 1e18, { 0, 0, 0, 1 } } },
 	ROUND = 10,          -- looks of a rider who lists drivers and has no ride ...
 	ROUND_AFTER = 90,    -- ... this long after her window opened (and somebody was listed) ...
+	ROUND_ASKED = 20,    -- ... this many in the first one since the window opened if she has asked for a ride and nobody accepted ...
 	ROUND_GAP = 4,       -- ... one at a time, this many s apart at the least (she has drivers: no hurry) ...
 	ROUND_REST = 600,    -- ... and once in this long ...
 	ROUND_FEW = 5,       -- ... but with fewer drivers than this, heard by herself, when the last round met one she did not list
 	ROUND_BAD = 2,       -- (or her own names do not work, for this many rounds), ...
 	ROUND_FOUND = 120,   -- ... the next round comes after this long
+	NO_USE = 20,         -- s with nobody listed but drivers of no use to her (listsUseful) after which she looks as if she listed nobody
 	NO_NAME = 10,        -- s with her window open and in no channel of ours after which a rider's list is filled by whispers alone
 	TROUBLE_KEEP = 600,  -- s trouble counts after its last sign; the stops go after that
 	-- (a small ring is the better one as long as some of its names work: both sides are on those then)
@@ -93,6 +96,9 @@ local K = {
 	SEND_WINDOW = 60,
 	ID_KEEP = 15,        -- s after a question in which an answer with its id is taken ...
 	SENDERS = 2,         -- ... from this many drivers
+	ANSWERS = 6,         -- answers a driver gives to questions on stops in ANSWERS_IN s, those on the first names counted in (these
+	ANSWERS_IN = 60,     -- have their own count in Net.ChannelSlots, and what goes on here never takes from it)
+	SAME_DRIVER = 600,   -- s before a driver answers another driver they heard themselves again
 	SAME_RIDER = 60,     -- s before a driver answers the same player on a stop again ...
 	KNOWS_ME = 330,      -- ... or a player whose own whispered question came this lately
 	PASS_MIN = 2,        -- a rider who met drivers on a stop tells a new rider their names after this many s ...
@@ -136,6 +142,9 @@ local function fresh()
 		sentAt = {},        -- times of questions on stops
 		ids = {},           -- [id] = { at, senders = { [key] = true } }
 		answered = {},      -- [player key] = now(): a driver's last answer on a stop
+		gave = {},          -- the times of those answers (K.ANSWERS)
+		uselessAt = nil,    -- a rider: since when she lists only drivers of no use to her
+		rideAt = -1e9,      -- ... when she last asked for a ride and nobody has accepted
 		met = {},           -- [driver key] = now(): met on a stop
 		passing = {},       -- [player key] = true: names are on their way
 		askers = {}, nAskers = 0, -- [player key] = now(): a rider who asked on the name of the walk I am on
@@ -222,9 +231,10 @@ end
 -- What this client sees itself
 ---------------------------------------------------------------------------
 
--- One name tried: usable or not (this client's own join and echo). Most of them not usable: the next ring.
-local function judge(good, locked)
-	S.tries = S.tries + 1
+-- One name tried: usable or not (this client's own join and echo). Most of them not usable: the next ring. was: it was
+-- counted usable before, and is not any more (one name, so no second try).
+local function judge(good, locked, was)
+	if was then S.good = math.max(0, S.good - 1) else S.tries = S.tries + 1 end
 	if good then
 		S.good, S.fails, S.rest = S.good + 1, 0, K.REST
 	elseif locked then
@@ -278,6 +288,15 @@ end
 
 local function listsAnyone()
 	return type(W.drivers) == "table" and next(W.drivers) ~= nil
+end
+
+-- Whether one of them may be of use to her: heard by herself, and not one who leaves her requests without a ride while their
+-- sign says "open" (W.LetDown, Net.Rides: her own experience).
+local function listsUseful()
+	for key, d in pairs(type(W.drivers) == "table" and W.drivers or {}) do
+		if type(d) == "table" and not d.told and not (d.state == "open" and W.LetDown and W.LetDown(key)) then return true end
+	end
+	return false
 end
 
 -- Drivers this client heard themselves (a told row proves nobody).
@@ -366,7 +385,7 @@ end
 local function failed(e, l, why)
 	S.bad[l] = now() + K.BAD_KEEP
 	S.stats[why] = S.stats[why] + 1
-	judge(false)
+	judge(false, nil, e.good and e.ring == S.ring)
 	leave(e, l)
 end
 
@@ -444,7 +463,7 @@ local function step(e, l, t, list)
 		return
 	end
 	if not e.good then
-		e.good = true
+		e.good, e.ring = true, S.ring
 		S.stats.good = S.stats.good + 1
 		judge(true)
 		e.proveIn = K.PROVE_FIRST
@@ -473,8 +492,10 @@ local function lookPace(t)
 	if W.RideActive and W.RideActive() then S.noneAt, S.listAt, S.roundLeft = nil, nil, 0 return nil end
 	local bad = namesBad(t)
 	if bad then S.troubleAt = t end
-	if not listsAnyone() then
-		if not S.noneAt then S.noneAt, S.known, S.rounds = t, nil, 0 end
+	local some = listsAnyone()
+	S.uselessAt = some and not listsUseful() and (S.uselessAt or t) or nil
+	if not some or S.uselessAt and t - S.uselessAt >= K.NO_USE then
+		if not S.noneAt then S.noneAt, S.listAt, S.roundLeft, S.known, S.rounds = S.uselessAt or t, nil, 0, nil, 0 end
 		local inFor = W.OnNetwork() and BaseMod.fb.joinedAt and t - math.max(BaseMod.fb.joinedAt, S.noneAt) or nil
 		if bad and t - S.uiAt >= K.BLOCKED_AFTER or inFor and inFor >= K.NOBODY_AFTER or not inFor and t - S.uiAt >= K.NOBODY_AFTER * 2 then
 			S.searched = S.searched + 1
@@ -488,7 +509,8 @@ local function lookPace(t)
 	local rest = firstHand() < K.ROUND_FEW and (found or bad and S.rounds < K.ROUND_BAD) and K.ROUND_FOUND or K.ROUND_REST
 	if t - S.listAt >= K.ROUND_AFTER and t - S.roundAt >= rest then
 		S.rounds = found and 1 or S.rounds + 1
-		S.roundAt, S.roundLeft, S.known = t, K.ROUND, {}
+		S.roundLeft = S.roundAt < S.uiAt and S.rideAt >= S.uiAt and K.ROUND_ASKED or K.ROUND
+		S.roundAt, S.known = t, {}
 		for key in pairs(W.drivers) do S.known[key] = true end
 		return K.ROUND_GAP
 	end
@@ -547,8 +569,11 @@ function Mod.tick()
 		S.paused = false
 		for _, e in pairs(S.held) do
 			if not e.leaveAt then
-				if e.post then e.askAt, e.sentAt, e.echoAt, e.refuse, e.lock = nil, nil, nil, nil, nil
-				else e.leaveAt = -1e9 end
+				if e.post then -- (a password asked for meanwhile stays: that is the name's own)
+					e.askAt, e.sentAt, e.echoAt, e.refuse = nil, nil, nil, nil
+				else
+					e.leaveAt = -1e9
+				end
 			end
 		end
 	end
@@ -605,13 +630,24 @@ function Mod.heard(kind, addr, key, f, chanName, localID)
 	local l = channelOf(chanName, localID)
 	if not l or not Mod.isName(l) then return false end
 	if kind ~= "Q" or not Mod.on() or not driving() or type(key) ~= "string" then return true end
-	local t = now()
-	if t - (S.answered[key] or -1e9) < K.SAME_RIDER then return true end
-	local asker = BaseMod.fb.riders and BaseMod.fb.riders[key] -- (they asked me by whisper lately: they know me, and get my word there)
-	if asker and t - (asker.at or -1e9) < K.KNOWS_ME then return true end
+	local id = type(f) == "table" and type(f[8]) == "string" and f[8]:match("^(%w%w%w%w)$") or nil
+	local ver = id and type(f[7]) == "string" and W.Clean(f[7], 12) or ""
+	local B = W.Mod("Net.Beacons")
+	if ver == "" or key == BaseMod.myKey() or type(B.heardWhisperPing) ~= "function" then return true end
+	local t, last, d = now(), S.answered[key] or -1e9, W.drivers[key]
+	if t - last < (type(d) == "table" and not d.told and K.SAME_DRIVER or K.SAME_RIDER) then return true end
+	-- (they asked me by whisper lately, after my last answer here, which is on that record too: they know me, and get my word there)
+	local asker = BaseMod.fb.riders and BaseMod.fb.riders[key]
+	if asker and (asker.at or -1e9) > last and t - (asker.at or -1e9) < K.KNOWS_ME then return true end
+	local keep = {}
+	for _, at in ipairs(S.gave) do if t - at < K.ANSWERS_IN then keep[#keep + 1] = at end end
+	S.gave = keep
+	if #keep + (SlotsMod.coldGiven and SlotsMod.coldGiven(t) or 0) >= K.ANSWERS then return true end
+	keep[#keep + 1] = t
+	for k, at in pairs(S.answered) do if t - at >= K.SAME_DRIVER then S.answered[k] = nil end end
 	S.answered[key] = t
-	for k, at in pairs(S.answered) do if t - at >= K.SAME_RIDER then S.answered[k] = nil end end
-	if SlotsMod.coldHeard and SlotsMod.coldHeard(addr, key, f, chanName, localID, true) then S.stats.answers = S.stats.answers + 1 end
+	S.stats.answers = S.stats.answers + 1
+	W.Safe("cold answer", B.heardWhisperPing, addr, key, nil, { "", "", "", "", "l", "", ver, cold = id }) -- (as Net.ChannelSlots does)
 	return true
 end
 
@@ -727,6 +763,7 @@ end
 function Mod.reset() S = fresh() end -- (tests)
 
 W.On("PLAYER_ENTERING_WORLD", function() S.loadAt = now() end)
+W.Listen("RIDE", function(r) if type(r) == "table" then S.rideAt = r.acceptedAt and -1e9 or now() end end)
 W.Listen("DRIVE_PAID", function() S.paidAt = now() end)
 W.Listen("DRIVE_RAID_DONE", function() S.paidAt = now() end)
 W.OnLogin(function() W.Every(1, function() W.Safe("channel spread", Mod.tick) end) end)

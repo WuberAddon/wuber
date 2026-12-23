@@ -1540,15 +1540,17 @@ function Mod.coldMatch(key, id)
 end
 
 -- One cold answer (within her budget): the rider is owed a table question's answer, tagged with her id.
+function Mod.coldGiven(t) -- (how many in the last K.COLD_WINDOW s, and their times)
+	local keep = {}
+	for _, at in ipairs(S.coldAnswers) do if t - at < K.COLD_WINDOW then keep[#keep + 1] = at end end
+	S.coldAnswers = keep
+	return #keep, keep
+end
 local function coldAnswer(addr, key, id, ver)
 	local t = now()
 	if not driving() then return false end
-	local keep = {}
-	for _, at in ipairs(S.coldAnswers) do
-		if t - at < K.COLD_WINDOW then keep[#keep + 1] = at end
-	end
-	S.coldAnswers = keep
-	if #keep >= K.COLD_BUDGET then
+	local n, keep = Mod.coldGiven(t)
+	if n >= K.COLD_BUDGET then
 		S.stats.coldSkipped = S.stats.coldSkipped + 1
 		-- (faction first: a wave of cold riders on her faction's name, where "still here" goes every 5 minutes, would wait
 		-- for the next one: one public D instead, once in K.COLD_WINDOW s, only while the name is quiet enough for the

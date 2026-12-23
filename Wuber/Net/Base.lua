@@ -1343,7 +1343,7 @@ end
 -- Never moves ours past a channel of the player's that sits after the last of the game's.
 -- Without the swap nothing is done: leaving and joining again would take the same lowest free
 -- number.
-local slotSwaps, moving = 0, false
+local slotSwaps, stopSwaps, moving = 0, 0, false -- (stopSwaps: 2.9.7, those of the stops, so they never use up the first name's)
 
 -- The number of a joined channel by name, else nil.
 local function indexOfName(name)
@@ -1373,7 +1373,7 @@ local function keepAfterGame()
 	if moving then return end
 	local CI = C_ChatInfo
 	local swap = type(CI) == "table" and CI.SwapChatChannelsByChannelIndex
-	if type(swap) ~= "function" or slotSwaps >= SLOT_SWAPS then return end
+	if type(swap) ~= "function" then return end
 	if type(W.InCombat) == "function" and W.InCombat() then return end -- (the next update or the 10 s check)
 	local mine = ourJoined()
 	if not W.ChannelIndex() then -- (2.9.7: in stops alone, while the first name does not work: those make way too)
@@ -1384,7 +1384,7 @@ local function keepAfterGame()
 	moving = true
 	-- (every name of ours, not only W.CHANNEL: a NEXT left below the city's channels pushes them down a number)
 	for _, name in ipairs(mine) do
-		local ours = indexOfName(name)
+		local ours, stop = indexOfName(name), stopOf(name) ~= nil
 		for _ = 1, 10 do
 			if not ours then break end
 			local lastGame, nextUp
@@ -1394,8 +1394,8 @@ local function keepAfterGame()
 					if not nextUp or c.index < nextUp then nextUp = c.index end
 				end
 			end
-			if not lastGame or slotSwaps >= SLOT_SWAPS then break end
-			slotSwaps = slotSwaps + 1
+			if not lastGame or (stop and stopSwaps or slotSwaps) >= SLOT_SWAPS then break end
+			if stop then stopSwaps = stopSwaps + 1 else slotSwaps = slotSwaps + 1 end
 			pcall(swap, ours, nextUp)
 			local moved = indexOfName(name)
 			if moved ~= nextUp then break end -- not done yet: look again at the game's next update
