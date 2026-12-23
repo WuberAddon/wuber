@@ -136,10 +136,13 @@ Runs.BUDGET = {
 	earn_back2 = { ops = 150000, api = 1500, new = 20 },
 	cust1 = { ops = 150000, api = 2500, new = 100 },
 	cust_back = { ops = 200000, api = 1500, new = 20 },
-	crew1 = { ops = 300000, api = 4500, new = 250 },
+	-- api was 4500 and new 250: 4709 and 336. The page opens with the portal and who stands at it (893 calls), and holds its people, the
+	-- fair split and the clickers asked for in one column (version 3; opened by hand, once a login)
+	crew1 = { ops = 300000, api = 4900, new = 350 },
 	crew_back = { ops = 150000, api = 1500, new = 20 },
-	-- new was 20: 27, the sheet's new shape is made of more pictures (version 3, to be set again when the Drive page and the sheets are joined)
-	demand1 = { ops = 200000, api = 1500, new = 30 },
+	-- new was 20, then 30: 36, the page has the new head with its way back, and its sheet is made of more pictures (version 3; opened by
+	-- hand, once a login)
+	demand1 = { ops = 200000, api = 1500, new = 40 },
 	demand_back = { ops = 150000, api = 1500, new = 20 },
 	msgs1 = { ops = 600000, api = 10000, new = 600 },
 	msgs_back = { ops = 150000, api = 1500, new = 20 },
@@ -171,7 +174,9 @@ Runs.BUDGET = {
 	chat_line = { ops = 400000, api = 500, new = 20 },
 	toasts = { ops = 100000, api = 1500, new = 150 },
 	hud_search = { ops = 100000, api = 500, new = 20 },
-	size_card = { ops = 150000, api = 2500, new = 130 }, -- (2.9.0) cost 103100, 1642, 86 when written
+	-- (2.9.0) cost 103100, 1642, 86 when written, with ops 150000, api 2500 and new 130 allowed. Version 3: 190900, 3007, 142. It is one of the
+	-- shared cards now, with a column, two rows of choices and a place found clear of every button (once per account)
+	size_card = { ops = 200000, api = 3150, new = 150 },
 }
 
 -- No single run of any path, old or new, may cost more than this (M.cost). The costliest today is the login (about 62,000:
