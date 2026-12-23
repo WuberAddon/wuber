@@ -15,7 +15,8 @@
 -- Internals: otherType, askerBooked, beaconFor, chanFlag, dangerLevel, heardBeacon, heardPing, heardWhisperPing, impl, tickBeacon,
 --   tickPass (the passphrase flag to whisper riders riding with us), whisperBeacon; hook slots noteOnline (set by Net.Favourites), noteDirectory (Net.Discovery),
 --   noteWire (our D field 23, the driver's note) and noteHeard (field 23 of a heard D), both set by Net.DriverList; noteFull (set here: the note was left out, D too long),
---   Mod.Riding, Mod.OwnEcho, Mod.LastSaid, Mod.OnChannel (2.9.7: for Drive.AutoReply and Net.Inbox);
+--   Mod.Riding, Mod.OwnEcho, Mod.LastSaid, Mod.SpeakOn, Mod.RidesHere, Mod.RidesElsewhere, Mod.HereFor,
+--   Mod.MayBeHere, Mod.HeardHere (2.9.7: for Drive.AutoReply and Net.Inbox);
 --   noteInvite (nothing sets it since round 12, when community invites were forbidden; still
 --   called when set), turnTable (2.6.5: the table of a table question, set by the list build; turnAnswer sends it);
 --   priceHeard (2.9.6: a driver's own price goes into her record: called here, and for her own row in her own table);
@@ -1238,8 +1239,15 @@ end
 -- (2.9.7) What the others last heard of us (state, dest, ver, queue, ahead), read from our own D as it came back on the channel
 -- (Net.Inbox), so it changes when their rows do; nil while no beacon of ours is out, or once a row they heard then is too old.
 local said
+local saidOn = {} -- [channel name, lower] = { from, at }: when our own D first and last came back there
 function Mod.OwnEcho(f)
-	said = { at = now() }
+	local t, l = now(), W.Mod("Net.ChannelSlots").echoOn
+	said = { at = t }
+	if l then
+		local e = saidOn[l]
+		if not e or t - e.at > NETK.DRIVER_TTL_WHISPER then e = { from = t } saidOn[l] = e end
+		e.at = t
+	end
 	readPlace(said, f)
 	readStand(said, f)
 end
@@ -1247,10 +1255,62 @@ function Mod.LastSaid()
 	return beacon.online and said and now() - said.at <= NETK.DRIVER_TTL_WHISPER and said or nil
 end
 
--- (2.9.7) Whether a driver's row is alive on the channel, where all of us hear the same words at the same moment, their driver
--- too. One that only whispers keep (the channel's owner muted them, say) can be minutes old.
-function Mod.OnChannel(d)
-	return (d.via ~= "WHISPER" and not d.viaComm) or (d.chanAt ~= nil and now() - d.chanAt <= NETK.DRIVER_TTL_WHISPER)
+-- (2.9.7) The name of the walk a driver speaks on, by its place: a row's d.speaksOn (Net.ChannelScale: from their own D; false:
+-- on none, their own words do not come back; nil: not known) and mine here (nil on WuberNet, which has no place).
+function Mod.SpeakOn()
+	local Sl = W.Mod("Net.ChannelSlots")
+	return Sl.on() and Sl.placeOf(W.CHANNEL) or nil
+end
+
+-- (2.9.7) Whether a driver has a ride on the way, as their D told it on the name I speak on now: there all of us, their driver
+-- too, hear the same words at the same moment. nil: not heard there lately, or they speak on another name by now. What only a
+-- whisper told can be minutes old, and the others need not know it.
+function Mod.RidesHere(d)
+	if not d.chanOn then
+		if d.via == "WHISPER" or d.viaComm then return nil end
+		return Mod.Riding(d)
+	end
+	local e, mine = d.chanOn[W.CHANNEL:lower()], Mod.SpeakOn()
+	if not e or now() - e.at > NETK.DRIVER_TTL_WHISPER or (mine and d.speaksOn ~= nil and d.speaksOn ~= mine) then return nil end
+	return e.rides
+end
+
+-- (2.9.7) Of a driver I do not hear on my name (RidesHere is nil): whether a ride of theirs may have been told on another one,
+-- so that somebody there stands in and I do not hear of it. Then whether that name is another one than mine for sure (nobody I
+-- hear on mine stands in then).
+function Mod.RidesElsewhere(d)
+	local on, mine = d.speaksOn, Mod.SpeakOn()
+	if on == false then -- (nobody hears them now: only what they told before)
+		for _, e in pairs(d.chanOn or {}) do if e.rides and now() - e.at <= NETK.DRIVER_TTL_WHISPER then return true, false end end
+		return false, false
+	end
+	local here = Mod.HereFor()
+	-- (not on my name; or they said so once, and I have not heard them there for longer than anybody is silent: gone on)
+	if on and mine and (on ~= mine or here >= NETK.SPEAKS_AGAIN) then return true, true end
+	-- (on my name, or nobody knows: a ride told here before I came, or told on no channel yet)
+	return Mod.Riding(d) and here < NETK.RIDE_TOLD, false
+end
+
+-- (2.9.7) For how long (s) the others who speak on my name have heard me there: my own D comes back. 0: not now.
+NETK.RIDE_TOLD = 120 -- s in which a driver with rides on the way says something of them on the channel
+NETK.SPEAKS_AGAIN = 330 -- s in which an open driver says "still here" there (Net.ChannelScale K.EVERY, moved a little)
+function Mod.HereFor()
+	local e, t = saidOn[W.CHANNEL:lower()], now()
+	return e and t - e.at <= NETK.DRIVER_TTL_WHISPER and t - e.from or 0
+end
+
+-- (2.9.7) Whether a driver may speak on my name as far as I know: heard there lately, or I have not been there for as long as a
+-- word of theirs counts.
+function Mod.MayBeHere(d)
+	return Mod.RidesHere(d) ~= nil or Mod.HereFor() < NETK.DRIVER_TTL_WHISPER
+end
+
+-- (2.9.7) Whether the others who speak on my name count on me: my own D comes back there, and has for NETK.STAND_AFTER s (by
+-- then I know who else is open, who told it before I came).
+NETK.STAND_AFTER = 30
+function Mod.HeardHere()
+	if Mod.HereFor() < NETK.STAND_AFTER then return false end
+	return Mod.SpeakOn() == nil or W.Mod("Net.ChannelSlots").place() ~= nil
 end
 
 -- Sends our beacon (D) now, or once 5 s have passed since the last; or X once if we have
@@ -1259,7 +1319,7 @@ function W.SendBeacon()
 	local b = beaconFor(nil)
 	if not b then
 		if beacon.online then
-			beacon.online, beacon.sig, said = false, nil, nil
+			beacon.online, beacon.sig, said, saidOn = false, nil, nil, {}
 			W.SendChannel("X")
 		end
 		-- (2.6.5, faction first: her X on WuberNet too, where the bridge spoke for 2.6.4 riders)

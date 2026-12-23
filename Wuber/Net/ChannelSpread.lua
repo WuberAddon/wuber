@@ -26,7 +26,7 @@
 -- Later: Net.Beacons (qArgs, heardWhisperPing), Net.Rides (W.LetDown), Net.Transport (W.SendChannelOn, W.SendTo), Net.Discovery (capLeft)
 -- Events: On PLAYER_ENTERING_WORLD, Listen RIDE, Listen DRIVE_PAID, Listen DRIVE_RAID_DONE, login; fires (none)
 -- Standalone: no
--- Test: tests/v297/spread_test.lua (and spread_mend_test, spread_late_test, spread_share_test)
+-- Test: tests/v297/spread_test.lua (and spread_mend_test, spread_late_test, spread_share_test, spread_used_test)
 -- From: new in 2.9.7
 
 local _, W = ...
@@ -96,8 +96,9 @@ local K = {
 	SEND_WINDOW = 60,
 	ID_KEEP = 15,        -- s after a question in which an answer with its id is taken ...
 	SENDERS = 2,         -- ... from this many drivers
-	ANSWERS = 6,         -- answers a driver gives to questions on stops in ANSWERS_IN s, those on the first names counted in (these
-	ANSWERS_IN = 60,     -- have their own count in Net.ChannelSlots, and what goes on here never takes from it)
+	ANSWERS = 6,         -- answers a driver gives to questions on stops in ANSWERS_IN s; those on the first names have their own
+	ANSWERS_IN = 60,     -- count in Net.ChannelSlots: neither takes from the other
+	ANSWERS_STOP = 2,    -- ... and at most this many of them on one stop: whoever found one leaves her the others
 	SAME_DRIVER = 600,   -- s before a driver answers another driver they heard themselves again
 	SAME_RIDER = 60,     -- s before a driver answers the same player on a stop again ...
 	KNOWS_ME = 330,      -- ... or a player whose own whispered question came this lately
@@ -142,7 +143,7 @@ local function fresh()
 		sentAt = {},        -- times of questions on stops
 		ids = {},           -- [id] = { at, senders = { [key] = true } }
 		answered = {},      -- [player key] = now(): a driver's last answer on a stop
-		gave = {},          -- the times of those answers (K.ANSWERS)
+		gave = {},          -- those answers: { at, on = the stop } (K.ANSWERS)
 		uselessAt = nil,    -- a rider: since when she lists only drivers of no use to her
 		rideAt = -1e9,      -- ... when she last asked for a ride and nobody has accepted
 		met = {},           -- [driver key] = now(): met on a stop
@@ -639,11 +640,16 @@ function Mod.heard(kind, addr, key, f, chanName, localID)
 	-- (they asked me by whisper lately, after my last answer here, which is on that record too: they know me, and get my word there)
 	local asker = BaseMod.fb.riders and BaseMod.fb.riders[key]
 	if asker and (asker.at or -1e9) > last and t - (asker.at or -1e9) < K.KNOWS_ME then return true end
-	local keep = {}
-	for _, at in ipairs(S.gave) do if t - at < K.ANSWERS_IN then keep[#keep + 1] = at end end
+	local keep, here = {}, 0
+	for _, g in ipairs(S.gave) do
+		if t - g.at < K.ANSWERS_IN then
+			keep[#keep + 1] = g
+			if g.on == l then here = here + 1 end
+		end
+	end
 	S.gave = keep
-	if #keep + (SlotsMod.coldGiven and SlotsMod.coldGiven(t) or 0) >= K.ANSWERS then return true end
-	keep[#keep + 1] = t
+	if #keep >= K.ANSWERS or here >= K.ANSWERS_STOP then return true end
+	keep[#keep + 1] = { at = t, on = l }
 	for k, at in pairs(S.answered) do if t - at >= K.SAME_DRIVER then S.answered[k] = nil end end
 	S.answered[key] = t
 	S.stats.answers = S.stats.answers + 1

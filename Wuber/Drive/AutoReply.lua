@@ -9,7 +9,7 @@
 --   DR.MultiStation and DR.Careful are called at run time; the list keeps this file after them in the TOC)
 -- Later: Drive.Core and Drive.Team (DR.char, DR.units, DR.KeyHasApp, DR.UnitClassKey, DR.Send at run time), Drive.Queue (DR.Busy, DR.NeverRider, DR.ServedPlaces, DR.AskedFor, DR.CanInvite, DR.Travelling, DR.Classify,
 --   DR.Count, DR.FreeSeats, DR.customers, DR.units, DR.leftEarly, DR.LEFT_EARLY_KEEP at run time), Drive.Service (DR.Selling at run time), Drive.Book (DR.ServeHold at run time),
---   Net.Beacons (Mod.Riding, Mod.LastSaid, Mod.OnChannel at run time)
+--   Net.Beacons (Mod.Riding, Mod.LastSaid, Mod.RidesHere, Mod.HeardHere, Mod.SpeakOn at run time)
 -- Events: (none)
 -- Standalone: no
 -- Test: tests/v24/autoreply_test.lua
@@ -704,7 +704,12 @@ local EVEN_VER = "2.9.6"
 --  * Whoever hears an ask remembers it for the hour (DR.db.replyTurns), the driver whose turn it is too. First asked with no
 --    ride on the way: they may have whispered that asker, so nobody stands in, and they answer when asked after the ride.
 --    First asked during a ride: the asker stays with whoever stood in, who answers when asked again if a limit was in the way.
---  * Only rows alive on the channel count, where all of us hear the same words at the same moment (Mod.OnChannel).
+--  * The ride must have been told on the name of the channel I speak on, where all who speak there hear the same words at the
+--    same moment (Mod.RidesHere). Drivers can speak on different names, so only those on the riding driver's name stand in.
+--  * I stand in only with the lowest number of all who may: also of those I know by whisper alone. Whoever opened lately
+--    is heard by the others at once, but hears them on the channel only at their next beacon, five minutes on.
+--  * Whoever speaks on another name than the riding driver leaves the asker to that driver's name for the hour, if somebody
+--    there may stand in: they would never know.
 -- Nobody hears another driver's whisper, so ONE holds while the same drivers are there. An asker can hear from two, in any
 -- version, when they ask again after the drivers changed: the first one closed, is off the list or says busy, or somebody
 -- opened. From 2.9.7 on also when the one who stands in did not hear the first ask (they opened after it, or were away).
@@ -828,6 +833,29 @@ local function noteStoodIn(ask)
 	if n < DR.REPLY_MAX then stoodIn[ask] = stoodIn[ask] or now end
 end
 
+-- (2.9.7) Who may stand in for driver whose (their key), besides me: the drivers on 2.9.7 who tell of no ride and speak on
+-- the same name of the channel, or may do so. known[key] = row, rides[key] = their ride as told on my name. None when whose ride
+-- cannot have been told.
+local function inLine(whose, known, rides, BeaconsMod)
+	local out, mine = {}, BeaconsMod.SpeakOn()
+	local on, away = mine, false
+	if rides[whose] == nil then
+		local told
+		told, away = BeaconsMod.RidesElsewhere(known[whose])
+		if not told then return out end
+		on = known[whose].speaksOn or nil
+		if away and on == mine then on = nil end -- (gone on from my name: I do not know where to)
+	end
+	for dk, o in pairs(known) do
+		local at = o.speaksOn
+		if dk ~= whose and not rides[dk] and (mine == nil or at ~= false) and (not (on and at) or on == at) then
+			local here = rides[dk] ~= nil or BeaconsMod.MayBeHere(o)
+			if away and rides[dk] == nil or not away and here then out[#out + 1] = dk end
+		end
+	end
+	return out
+end
+
 -- Whether it is my turn to answer this asker; else false and why. Then whose turn it is, and whether they stand in.
 function DR.ReplyTurn(askerKey, place, isRelay)
 	local myKey = W.Str(W.myKey)
@@ -848,7 +876,7 @@ function DR.ReplyTurn(askerKey, place, isRelay)
 	if stoodIn[ask] and validRecent(stoodIn[ask], wallNow()) then return true end
 	local older, newer, taken = {}, {}, {}
 	local BeaconsMod = W.Mod("Net.Beacons")
-	local riding, free = {}, {} -- (2.9.7: the second in line)
+	local known, rides = {}, {} -- (2.9.7: the second in line: the rows on 2.9.7, and what they told of a ride on my name)
 	local function add(dk, old)
 		if taken[dk] then return end
 		taken[dk] = true
@@ -862,9 +890,7 @@ function DR.ReplyTurn(askerKey, place, isRelay)
 			local cmp = W.CompareVersions and W.CompareVersions(d.ver, "2.4.0")
 			if dest and dest ~= "" and sameKnown(dest, targetPlace) and (cmp == 0 or cmp == 1) then
 				add(dk, not W.VerAtLeast(d.ver, EVEN_VER))
-				if W.VerAtLeast(d.ver, SECOND_VER) and BeaconsMod.OnChannel(d) then
-					if BeaconsMod.Riding(d) then riding[dk] = true else free[#free + 1] = dk end
-				end
+				if W.VerAtLeast(d.ver, SECOND_VER) then known[dk], rides[dk] = d, BeaconsMod.RidesHere(d) end
 			end
 		end
 	end
@@ -879,21 +905,26 @@ function DR.ReplyTurn(askerKey, place, isRelay)
 		end
 	end
 	local mine, whose = myTurn(ask, myKey, older, newer)
-	local said = BeaconsMod.LastSaid()
+	local said, free = BeaconsMod.LastSaid(), false
 	if said and said.state == "open" and W.VerAtLeast(said.ver, SECOND_VER) and W.Str(said.dest) and sameKnown(said.dest, targetPlace) then
-		if BeaconsMod.Riding(said) then riding[myKey] = true else free[#free + 1] = myKey end
+		rides[myKey] = BeaconsMod.Riding(said)
+		free = not rides[myKey] and BeaconsMod.HeardHere()
 	elseif not said then
 		silent[#silent + 1] = myKey
 	end
 	-- (they ride with the crew's one beacon, the only one the others hear)
-	local crewRides = riding[myKey]
-	for _, dk in ipairs(crew) do crewRides = crewRides or riding[dk] end
-	for _, dk in ipairs(silent) do riding[dk] = crewRides end
-	local had = askedBefore(ask)
-	local second = riding[whose] and #free > 0 and had ~= "first"
-	if second then
-		whose = lowest(free, function(k) return W.EvenNumber(ask .. "|" .. k) end)
-		mine = whose == myKey
+	local crewRides = rides[myKey]
+	for _, dk in ipairs(crew) do crewRides = crewRides or rides[dk] end
+	for _, dk in ipairs(silent) do rides[dk] = crewRides end
+	local had, second = askedBefore(ask), false
+	if had ~= "first" and (rides[whose] or rides[whose] == nil and known[whose]) then
+		local line = inLine(whose, known, rides, BeaconsMod)
+		if rides[whose] and free then line[#line + 1] = myKey end
+		if #line > 0 then
+			second = true
+			whose = lowest(line, function(k) return W.EvenNumber(ask .. "|" .. k) end)
+			mine = whose == myKey
+		end
 	end
 	if not mine or had == "second" then
 		return false, "another driver's turn", not mine and whose or nil, second

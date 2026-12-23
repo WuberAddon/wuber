@@ -53,6 +53,7 @@ test("297 share: many questions on her stops: a new rider on the first name stil
 		local w = world(5)
 		local d = idle(w)
 		local stop, given = mine(d)[1], 0
+		d.W.Mod("Net.ChannelSpread").K.ANSWERS_STOP = 12 -- (all twelve on one stop: its own limit is spread_used_test's)
 		publicD[run] = 0
 		for i = 1, 14 do w:addBot("Asker" .. string.char(96 + i) .. " Reed", { spot = "Orgrimmar", class = "MAGE" }) end
 		local mark = #w.addonLog

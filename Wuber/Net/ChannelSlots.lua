@@ -1264,6 +1264,7 @@ end
 -- Net.Inbox: our own message came back over a channel: her note (B9), B3's X, the echo time.
 function Mod.echo(chanName, localID)
 	local l = nameOf(chanName, localID)
+	Mod.echoOn = l -- (Net.Beacons OwnEcho: the name our own D has just come back on)
 	if isOld(l) then S.oldEchoAt = now() return end -- (the bridge's own: no LIVE echo, no note)
 	S.echoAt = now()
 	provenLive(l)
@@ -1539,7 +1540,7 @@ function Mod.coldMatch(key, id)
 	return true
 end
 
-function Mod.coldGiven(t) -- (how many cold answers in the last K.COLD_WINDOW s, and their times: Net.ChannelSpread too)
+function Mod.coldGiven(t) -- (how many cold answers in the last K.COLD_WINDOW s, and their times)
 	local keep = {}
 	for _, at in ipairs(S.coldAnswers) do if t - at < K.COLD_WINDOW then keep[#keep + 1] = at end end
 	S.coldAnswers = keep
