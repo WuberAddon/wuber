@@ -407,7 +407,9 @@ READERS["UI/Driver/Demand.lua"] = 2
 -- (Net/Beacons.lua hourLook: takes the WUBER HOUR mark off every row when the hour is over; a told row never has one: nothing is
 -- sent, saved, counted, picked or booked.)
 READERS["Net/Vig.lua"] = 3
-READERS["Net/Beacons.lua"] = READERS["Net/Beacons.lua"] + 2
+-- (Net/Beacons.lua, SETTINGS "ruleset": the player picked the realm type, and the rows whose driver said another one with their own
+-- word go; a told row has no such word and stays until its driver is heard: nothing is saved, sent or counted from it)
+READERS["Net/Beacons.lua"] = READERS["Net/Beacons.lua"] + 3
 READERS["Net/Heard.lua"] = READERS["Net/Heard.lua"] - 1
 for _, rel in ipairs({ "Drive/AutoLines.lua", "Drive/Leads.lua", "Drive/Queue.lua", "Net/BusyZones.lua" }) do READERS[rel] = nil end
 

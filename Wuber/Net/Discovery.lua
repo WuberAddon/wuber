@@ -157,7 +157,7 @@ function W.CommunitySeeds()
 	return out
 end
 
--- The saved contacts: W.db.peers[key] = { name, addr, at = time(), ruleset (new entries; W.SeenHere) }.
+-- The saved contacts: W.db.peers[key] = { name, addr, at = time(), ruleset (new entries), heardOn (my type not known; W.SeenHere) }.
 local function peerList()
 	local d0 = db()
 	if type(d0.peers) ~= "table" then d0.peers = {} end
@@ -194,7 +194,7 @@ local function rememberPeer(key, name, addr)
 	elseif p.ruleset then
 		p.ruleset = W.Ruleset() or p.ruleset -- heard here now; an old untagged entry stays untagged
 	end
-	p.heardOn = not p.ruleset and (isNew or p.heardOn) and W.ServerId() or nil -- (W.SeenHere)
+	p.heardOn = not W.RulesetKnown() and (isNew or p.heardOn or p.ruleset) and W.ServerId() or nil -- (W.SeenHere)
 	p.name, p.addr, p.at = name, addr, stamp
 	list[key] = p
 	prunePeers(stamp)
@@ -965,7 +965,7 @@ end
 -- `except`, not ourselves, not hidden), fitting one message.
 local function gossipNames(except)
 	if W.RINGS_ON then return W.Mod("Net.Rings").names(except) end -- rings
-	local t, me, rs, list = now(), myKey(), W.Ruleset(), {}
+	local t, me, rs, list = now(), myKey(), W.RulesetKnown(), {} -- (2.9.6: never a guess)
 	if rs == "" then rs = nil end
 	for key, e in pairs(fb.direct) do
 		if t - e.at > NETK.GOSSIP_FRESH then
@@ -1226,7 +1226,7 @@ end
 
 local function heardGossip(key, f, allowSelf, source)
 	local t, me = now(), myKey()
-	local rs, seen = W.Ruleset(), seenList()
+	local rs, seen = W.RulesetKnown(), seenList() -- (2.9.6: never a guess: a name is left out only on what I know)
 	if rs == "" then rs = nil end
 	noteNames(held.heard, key, f, t) -- (she holds these: our K need not tell her)
 	local cap = W.IsCreator(me) and NETK.UNCONFIRMED_FOUNDER or NETK.UNCONFIRMED_MAX
