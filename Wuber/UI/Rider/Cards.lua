@@ -1101,25 +1101,46 @@ local function fillCard(c, d, glow, hold)
 	if not hold then c.group:Layout() end
 end
 
+-- Whether a driver goes to that place, or to a town or dungeon of a zone searched.
+local function goesTo(d, place)
+	if W.SamePlace then
+		local same = call(W.SamePlace, d.dest, place)
+		if same == true or same == nil and d.dest:lower() == place:lower() then return true end
+		return call(W.InZone, d.dest, place) == true
+	end
+	return d.dest:lower() == place:lower()
+end
+
+-- Whether a word of a driver's name or service begins with the typed text (4 letters or more: "tb" is only Thunder Bluff).
+local function namedSo(d, text)
+	local t = text and text:lower() or ""
+	if #t < 4 then return false end
+	return (" " .. d.name:lower()):find(" " .. t, 1, true) ~= nil or (" " .. d.service:lower()):find(" " .. t, 1, true) ~= nil
+end
+
+-- Whether a driver fits the search. A place searched: those who go there, nobody else.
 local function matches(d, filter)
 	if not filter then return true end
-	if filter.place then
-		if W.SamePlace then
-			local same = call(W.SamePlace, d.dest, filter.place)
-			if same == true then return true end
-			if same == nil and d.dest:lower() == filter.place:lower() then return true end
-			-- a zone searched: the drivers to its towns and dungeons too
-			if call(W.InZone, d.dest, filter.place) == true then return true end
-		elseif d.dest:lower() == filter.place:lower() then
-			return true
-		end
-		-- a driver whose name or service holds the typed text is shown too ("Gadget" vs Gadgetzan)
-		local pt = filter.text and filter.text:lower()
-		return pt ~= nil and (d.service:lower():find(pt, 1, true) ~= nil or d.name:lower():find(pt, 1, true) ~= nil)
-	end
+	if filter.place then return goesTo(d, filter.place) end
 	local t = filter.text:lower()
 	return d.dest:lower():find(t, 1, true) ~= nil or d.service:lower():find(t, 1, true) ~= nil
 		or d.name:lower():find(t, 1, true) ~= nil
+end
+
+-- The drivers a search lists, and whether some are there by their name alone. The whole name of a place, or a short one ("tb"):
+-- those who go there, nobody else. Text that may be either ("Gadget"): the drivers of that name too, and then the list is
+-- called "Matching drivers", never "Drivers to Gadgetzan". A whole name nobody goes to still finds a driver called so.
+local function found(all, filter)
+	local list, byName = {}, false
+	for _, d in ipairs(all) do if matches(d, filter) then list[#list + 1] = d end end
+	if not (filter and filter.place) then return list, false end
+	local text = filter.text or filter.place
+	local whole = W.NormPlace(text) == W.NormPlace(filter.place) or text:lower() == tostring(W.PlaceLabel(filter.place)):lower()
+	if whole and #list > 0 then return list, false end
+	for _, d in ipairs(all) do
+		if not goesTo(d, filter.place) and namedSo(d, filter.text) then list[#list + 1] = d; byName = true end
+	end
+	return list, byName
 end
 
 -- The place typed into the box, on this character's side: what W.PlaceFromWords makes of the whole text (a typo too),
@@ -1199,11 +1220,7 @@ local function buildSearch(sheet)
 		applySearch(self:GetText(), true)
 		local f = ui.filter
 		if f and f.place then
-			local any = false
-			for _, d in ipairs(UI.Drivers()) do
-				if matches(d, f) then any = true break end
-			end
-			if not any then UI.Toast(W.Lf("No drivers to %s right now", W.PlaceLabel(f.place)), "info") end
+			if #found(UI.Drivers(), f) == 0 then UI.Toast(W.Lf("No drivers to %s right now", W.PlaceLabel(f.place)), "info") end
 		elseif f then
 			local any = false
 			for _, d in ipairs(UI.Drivers()) do
@@ -1437,6 +1454,7 @@ Mod.heartButton = heartButton
 Mod.isFav = isFav
 Mod.layoutForYou = layoutForYou
 Mod.matches = matches
+Mod.found = found
 Mod.paintVigSurface = applyVigSurface
 Mod.updatedText = updatedText
 Mod.heardText = heardText
