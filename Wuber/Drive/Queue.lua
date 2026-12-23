@@ -883,7 +883,9 @@ local function heardPublic(guid, text, sender, inMarket)
 	if not ok then error(err, 0) end
 end
 
-W.On("CHAT_MSG_CHANNEL", function(text, sender, _, channelName, _, _, _, _, baseName, _, _, guid)
+W.On("CHAT_MSG_CHANNEL", function(text, sender, _, channelName, _, _, _, index, baseName, _, _, guid)
+	-- (2.9.7) words typed on Wuber's own channel are hidden in every chat window (Net.Base): nobody asks for a summon there
+	if W.ChannelFilter and W.ChannelFilter(nil, nil, nil, nil, nil, channelName, nil, nil, nil, index, baseName) then return end
 	heardPublic(guid, text, sender, market(str(baseName) or str(channelName)))
 end)
 W.On("CHAT_MSG_SAY", function(text, sender, _, _, _, _, _, _, _, _, _, guid) heardPublic(guid, text, sender, false) end)
