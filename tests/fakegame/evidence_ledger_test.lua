@@ -156,10 +156,10 @@ test("ledger: past bug B1 and B7: the arrow tests lean on guessed rules and the 
 	mkdirp(OUT)
 	local hitsFile = OUT .. "/ledger-hits-arrows.txt"
 	writeFile(hitsFile, "") -- (a fresh file: the harness appends)
-	-- Scan tests/ for the files that contain "back arrow" so the sub-run skips loading hundreds of unrelated test files
+	-- Scan tests/ (*.lua, case-insensitive) for files containing "back arrow" so the sub-run skips loading unrelated test files
 	local listCmd = WIN
-		and ('findstr /S /M /L /C:"back arrow" "' .. T.dir:gsub("/", "\\") .. '\\*_test.lua" 2>nul')
-		or ('grep -rlF "back arrow" "' .. T.dir .. '" --include="*_test.lua" 2>/dev/null')
+		and ('findstr /S /I /M /L /C:"back arrow" "' .. T.dir:gsub("/", "\\") .. '\\*.lua" 2>nul')
+		or ('grep -rilF "back arrow" "' .. T.dir .. '" --include="*.lua" 2>/dev/null')
 	local parts, seenPart = {}, {}
 	local tdirNorm = T.dir:gsub("\\", "/"):gsub("/$", "")
 	for line in run(listCmd):gmatch("[^\r\n]+") do
@@ -168,7 +168,7 @@ test("ledger: past bug B1 and B7: the arrow tests lean on guessed rules and the 
 		if not rel and norm:sub(1, #tdirNorm + 1) == tdirNorm .. "/" then
 			rel = norm:sub(#tdirNorm + 2):gsub("%.lua$", "")
 		end
-		if rel and not rel:find("evidence_ledger_test", 1, true) and not seenPart[rel] then
+		if rel and not rel:find("evidence_ledger_test", 1, true) and rel:sub(1, 9) ~= "fixtures/" and not seenPart[rel] then
 			seenPart[rel] = true
 			parts[#parts + 1] = rel
 		end

@@ -114,9 +114,7 @@ local function checkLangSubset(loc, partLabel, w, c, subset, checkLngAndReloads)
 	local missing = {}
 	for _, id in ipairs(subset) do if not walked[id] then missing[#missing + 1] = id end end
 	print(("  [lab language run] %s (%s): %d of %d screens walked; no row: %s"):format(loc, partLabel, #subset - #missing, #subset, table.concat(missing, ", ")))
-	if not checkLngAndReloads then
-		ok(#missing * 5 <= #subset, "walked nearly every screen in " .. partLabel .. "; no row: " .. table.concat(missing, ", "))
-	end
+	ok(#missing * 5 <= #subset, "walked nearly every screen in " .. partLabel .. "; no row: " .. table.concat(missing, ", "))
 	if checkLngAndReloads then
 		local steps = last.steps or {}
 		for _, id in ipairs(ASKED) do ok(steps[id] ~= nil, id .. " has a status") end

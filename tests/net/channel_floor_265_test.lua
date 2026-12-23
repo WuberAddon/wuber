@@ -41,7 +41,7 @@ end
 local MINUTES = 20
 local function evening(seed, state)
 	local w = T.newWorld({ seed = seed })
-	w.channelCycle, w.channelSlots, w.channelLimit = true, true, 20
+	w.channelCycle, w.channelSlots, w.channelLimit, w.frameStep = true, true, 20, 1
 	local d = T.driver(w, ANITA)
 	local d2 = T.driver(w, BEA, { spot = "Orgrimmar" })
 	local r = T.rider(w, TESTCHAR)
@@ -131,12 +131,10 @@ local SEEDS = tonumber(os.getenv("WUBER_FLOOR_SEEDS")) or 12
 -- band(figure, least slack): the no-channel spread of one figure, widened by itself.
 -- One test per judged state: as one test the 60 evenings held a single shard about four times longer than any other (each
 -- test plays its own "none" evenings, because the shards are separate processes).
-local function play(states, fromSeed, toSeed)
-	local s0, s1 = fromSeed or 1, toSeed or SEEDS
-	if s1 > SEEDS then s1 = SEEDS end
+local function play(states)
 	local res = {}
 	for _, state in ipairs(states) do res[state] = {} end
-	for seed = s0, s1 do
+	for seed = 1, SEEDS do
 		for _, state in ipairs(states) do
 			local row = cachedEvening(seed, state)
 			res[state][#res[state] + 1] = row
@@ -160,59 +158,37 @@ local function play(states, fromSeed, toSeed)
 	return res, tag, band
 end
 
--- Split 12-seed floor comparisons into 4 disjoint 3-seed chunks (seeds 1-3, 4-6, 7-9, 10-12) so every shard finishes well
--- under 60 s while keeping 100% of seeds, simulated minutes, and assertions.
-local CHUNKS = { { 1, 3 }, { 4, 6 }, { 7, 9 }, { 10, 12 } }
-
 -- (failing first: v2's "dead" evening began live for a minute, and it was checked against "none" one way only)
-for _, ch in ipairs(CHUNKS) do
-	local a, b = ch[1], ch[2]
-	if a <= SEEDS then
-		local hi = math.min(b, SEEDS)
-		test(("channel floor 265: A1 v3, seeds %d to %d: dead from the start within the no-channel spread, both ways"):format(a, hi), function()
-			local res, tag, band = play({ "none", "deadstart" }, a, hi)
-			local llo, lhi = band("listed", 0.05)
-			local qlo, qhi = band("rQ", 0.1)
-			local wlo, whi = band("dW", 0.1)
-			local dl, dq, dw = mean(res.deadstart, "listed"), mean(res.deadstart, "rQ"), mean(res.deadstart, "dW")
-			ok(dl >= llo and dl <= lhi, "dead from the start: listed within the no-channel spread, both ways (" .. tag .. ")")
-			ok(dq >= qlo and dq <= qhi, "dead from the start: rider questions a minute within the no-channel spread (" .. tag .. ")")
-			ok(dw >= wlo and dw <= whi, "dead from the start: driver whispers a minute within the no-channel spread (" .. tag .. ")")
-		end)
-	end
-end
+test("channel floor 265: A1 v3, seeds 1 to 12: dead from the start within the no-channel spread, both ways", function()
+	local res, tag, band = play({ "none", "deadstart" })
+	local llo, lhi = band("listed", 0.05)
+	local qlo, qhi = band("rQ", 0.1)
+	local wlo, whi = band("dW", 0.1)
+	local dl, dq, dw = mean(res.deadstart, "listed"), mean(res.deadstart, "rQ"), mean(res.deadstart, "dW")
+	ok(dl >= llo and dl <= lhi, "dead from the start: listed within the no-channel spread, both ways (" .. tag .. ")")
+	ok(dq >= qlo and dq <= qhi, "dead from the start: rider questions a minute within the no-channel spread (" .. tag .. ")")
+	ok(dw >= wlo and dw <= whi, "dead from the start: driver whispers a minute within the no-channel spread (" .. tag .. ")")
+end)
 
 for _, case in ipairs({ { "live", "a live channel" }, { "livedead", "live for 5 minutes, then dead" } }) do
 	local state = case[1]
-	for _, ch in ipairs(CHUNKS) do
-		local a, b = ch[1], ch[2]
-		if a <= SEEDS then
-			local hi = math.min(b, SEEDS)
-			test(("channel floor 265: A1 v3, seeds %d to %d: %s is never worse than no channel"):format(a, hi, case[2]), function()
-				local res, tag, band = play({ "none", state }, a, hi)
-				local llo = band("listed", 0.05)
-				local _, qhi = band("rQ", 0.1)
-				ok(mean(res[state], "listed") >= llo, state .. ": listed no worse than no channel (" .. tag .. ")")
-				ok(mean(res[state], "rQ") <= qhi, state .. ": rider questions a minute not above no channel (" .. tag .. ")")
-			end)
-		end
-	end
+	test("channel floor 265: A1 v3, seeds 1 to 12: " .. case[2] .. " is never worse than no channel", function()
+		local res, tag, band = play({ "none", state })
+		local llo = band("listed", 0.05)
+		local _, qhi = band("rQ", 0.1)
+		ok(mean(res[state], "listed") >= llo, state .. ": listed no worse than no channel (" .. tag .. ")")
+		ok(mean(res[state], "rQ") <= qhi, state .. ": rider questions a minute not above no channel (" .. tag .. ")")
+	end)
 end
 
 -- measured, not gated: none against the 9-tenths bar; none made the other way (free slots, joins failing)
-for _, ch in ipairs(CHUNKS) do
-	local a, b = ch[1], ch[2]
-	if a <= SEEDS then
-		local hi = math.min(b, SEEDS)
-		test(("channel floor 265: A1 v3, seeds %d to %d: no channel made two ways, measured"):format(a, hi), function()
-			local res = play({ "none", "off" }, a, hi)
-			local noneBar = mean(res.none, "listed") >= 0.9
-			print(("    none against the 9-tenths bar: %s; 20 own channels %.0f%% against free slots with failing joins %.0f%%"):format(
-				noneBar and "met" or "NOT met (spec A1 v3: to be explained before it gates)", mean(res.none, "listed") * 100,
-				mean(res.off, "listed") * 100))
-		end)
-	end
-end
+test("channel floor 265: A1 v3, seeds 1 to 12: no channel made two ways, measured", function()
+	local res = play({ "none", "off" })
+	local noneBar = mean(res.none, "listed") >= 0.9
+	print(("    none against the 9-tenths bar: %s; 20 own channels %.0f%% against free slots with failing joins %.0f%%"):format(
+		noneBar and "met" or "NOT met (spec A1 v3: to be explained before it gates)", mean(res.none, "listed") * 100,
+		mean(res.off, "listed") * 100))
+end)
 
 -- The maintainer's fixed call (13 Dec 2026): Wuber never stops working. Every channel dead (an outage or the pause): the riders
 -- still find the drivers by whisper, as well as on an evening with no channel at all.

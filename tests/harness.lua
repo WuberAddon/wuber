@@ -2151,7 +2151,8 @@ local function wrapLines(self, text, room, asGame)
 		if wc and wc.text == text and wc.room == room and wc.asGame == (asGame or false)
 			and wc.anyBreak == (anyBreak or false) and wc.px == px and wc.weight == weight
 			and wc.fsize == fsize and wc.stale == stale and wc.poppins == poppins
-			and wc.ru == ru and wc.rb == rb and wc.margin == H.GAME_TEXT_MARGIN then
+			and wc.ru == ru and wc.rb == rb and wc.margin == H.GAME_TEXT_MARGIN
+			and wc.staleWidth == H.STALE_WIDTH then
 			if wc.ruleHits > 0 then
 				local rh = H.ruleHits["font.small-width"]
 				if not rh then rh = { n = 0, tests = {} } H.ruleHits["font.small-width"] = rh end
@@ -2209,7 +2210,7 @@ local function wrapLines(self, text, room, asGame)
 		s._wrapCache = {
 			text = text, room = room, asGame = asGame or false, anyBreak = anyBreak or false,
 			px = px, weight = weight, fsize = fsize, stale = stale, poppins = poppins,
-			ru = ru, rb = rb, margin = H.GAME_TEXT_MARGIN, lines = lines, wide = wide,
+			ru = ru, rb = rb, margin = H.GAME_TEXT_MARGIN, staleWidth = H.STALE_WIDTH, lines = lines, wide = wide,
 			ruleHits = ruleAfter - ruleBefore,
 		}
 	end

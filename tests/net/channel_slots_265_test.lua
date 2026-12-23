@@ -359,7 +359,7 @@ for seed = 1, 3 do
 	test(("channel slots 265: B10 seed %d: half the drivers move to the next name 1 minutes before the rest: no rider lists fewer than with no channel"):format(seed), function()
 		local lost, why1 = b10(seed, false)
 		local base = b10(seed, true)
-		ok(lost <= base + 12, ("seed %d: riders' missing driver samples with the move %d, with no channel %d (%s)"):format(seed, lost, base, why1))
+		ok(lost <= base + 4, ("seed %d: riders' missing driver samples with the move %d, with no channel %d (%s)"):format(seed, lost, base, why1))
 		print(("    B10 seed %d: missing driver samples, channel with the move %d, no channel %d"):format(seed, lost, base))
 	end)
 end
