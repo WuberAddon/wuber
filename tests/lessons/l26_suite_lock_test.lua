@@ -17,8 +17,12 @@ local function sh(cmd)
 	os.remove(path)
 	return out
 end
-local ROOT = sh("pwd"):gsub("%s+$", "")
-local PAR = ROOT .. "/tools/suite-par.sh"
+local _root
+local function root()
+	if not _root then _root = sh("pwd"):gsub("%s+$", "") end
+	return _root
+end
+local function par() return root() .. "/tools/suite-par.sh" end
 
 -- A lock holder is a 'sleep'. It must still be alive whenever the run under test looks at the lock, however slow a busy PC is
 -- (holders of 20 and 25 s ran out before the run looked: the run saw no holder and never waited). So it lives 5 minutes and is
@@ -61,7 +65,7 @@ local function tree(name)
 	return d
 end
 local function run(d, env, args)
-	return sh('unset WUBER_SUITE_FRESH WUBER_SHARDS WUBER_SUITE_PARENT WUBER_CORES WUBER_SUITE_LOCK WUBER_SUITE_CACHE WUBER_SUITE_WAIT_MAX WUBER_SUITE_SLOTS; cd "' .. d .. '" && export ' .. (env == "" and "WUBER_X=1" or env) .. ' && WUBER_LUA="' .. d .. '/fakelua.sh" WUBER_SUITE_POLL=1 bash "' .. PAR .. '" "' .. d .. '" ' .. args .. '; echo "exit=$?"')
+	return sh('unset WUBER_SUITE_FRESH WUBER_SHARDS WUBER_SUITE_PARENT WUBER_CORES WUBER_SUITE_LOCK WUBER_SUITE_CACHE WUBER_SUITE_WAIT_MAX WUBER_SUITE_SLOTS; cd "' .. d .. '" && export ' .. (env == "" and "WUBER_X=1" or env) .. ' && WUBER_LUA="' .. d .. '/fakelua.sh" WUBER_SUITE_POLL=1 bash "' .. par() .. '" "' .. d .. '" ' .. args .. '; echo "exit=$?"')
 end
 
 -- guard: failed before because suite-par.sh had no result cache
@@ -135,7 +139,7 @@ test("l26: a live lock holder makes the run wait, the lock goes on exit, the run
 	local d = tree("wait")
 	local lk = d .. "/locks"
 	sh('mkdir -p "' .. lk .. '"')
-	local cmd = 'unset WUBER_SHARDS WUBER_SUITE_PARENT WUBER_CORES WUBER_SUITE_LOCK WUBER_SUITE_CACHE WUBER_SUITE_WAIT_MAX WUBER_SUITE_SLOTS; cd "' .. d .. '" && export WUBER_SUITE_LOCK="' .. lk .. '" WUBER_SUITE_SLOTS=1 && WUBER_LUA="' .. d .. '/fakelua.sh" WUBER_SUITE_POLL=1 bash "' .. PAR .. '" "' .. d .. '" 1; echo "exit=$?"'
+	local cmd = 'unset WUBER_SHARDS WUBER_SUITE_PARENT WUBER_CORES WUBER_SUITE_LOCK WUBER_SUITE_CACHE WUBER_SUITE_WAIT_MAX WUBER_SUITE_SLOTS; cd "' .. d .. '" && export WUBER_SUITE_LOCK="' .. lk .. '" WUBER_SUITE_SLOTS=1 && WUBER_LUA="' .. d .. '/fakelua.sh" WUBER_SUITE_POLL=1 bash "' .. par() .. '" "' .. d .. '" 1; echo "exit=$?"'
 	local script = table.concat({
 		'sleep 90 > /dev/null 2>&1 &',
 		'hp=$!',
@@ -272,7 +276,7 @@ test("l26: an unusable lock folder FAILS LOUDLY (exit 2) and suite.sh needs no f
 	put(d .. "/notafolder", "x\n")
 	local out = run(d, 'WUBER_SUITE_LOCK="' .. d .. '/notafolder"', "1")
 	ok(out:find("ERROR: cannot use WUBER_SUITE_LOCK", 1, true) and out:find("exit=2", 1, true) and not out:find("shard 1/1", 1, true), out)
-	local s = sh('cd "' .. d .. '" && mkdir -p tests && printf "x" > tests/run.lua && WUBER_SUITE_LOCK="' .. d .. '/slk" WUBER_LUA="' .. d .. '/fakelua.sh" bash "' .. ROOT .. '/tools/suite.sh" "' .. d .. '"; echo "exit=$?"')
+	local s = sh('cd "' .. d .. '" && mkdir -p tests && printf "x" > tests/run.lua && WUBER_SUITE_LOCK="' .. d .. '/slk" WUBER_LUA="' .. d .. '/fakelua.sh" bash "' .. root() .. '/tools/suite.sh" "' .. d .. '"; echo "exit=$?"')
 	ok(s:find("5 passed", 1, true) and s:find("exit=0", 1, true) and not s:find("flock", 1, true), s)
 end)
 

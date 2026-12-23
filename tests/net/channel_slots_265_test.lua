@@ -46,16 +46,21 @@ end
 local function hears(r, d) return r.W.drivers[r.W.Key(d.player.name)] ~= nil end
 
 -- Why a rider's row of a driver went (for the failure text): the row as last seen and the rider's channel state.
+-- Avoid string.format on every 5-second tick for passing rows; keep raw fields for failure text.
 local lastRow = {}
 local function seeRows(r, drivers)
 	for _, d in ipairs(drivers) do
 		local x = r.W.drivers[r.W.Key(d.player.name)]
 		if x then
-			lastRow[r.player.name .. d.player.name] = ("heard=%s chanAt=%s place=%s via=%s told=%s whisperAt=%s t=%s"):format(
-				tostring(x.heard), tostring(x.chanAt), tostring(x.chanPlace), tostring(x.via), tostring(x.told),
-				tostring(x.whisperAt), tostring(r.W.Mod("Net.Base").now()))
+			lastRow[r.player.name .. d.player.name] = { x.heard, x.chanAt, x.chanPlace, x.via, x.told, x.whisperAt,
+				r.W.Mod("Net.Base").now() }
 		end
 	end
+end
+local function fmtRow(v)
+	if type(v) ~= "table" then return tostring(v) end
+	return ("heard=%s chanAt=%s place=%s via=%s told=%s whisperAt=%s t=%s"):format(
+		tostring(v[1]), tostring(v[2]), tostring(v[3]), tostring(v[4]), tostring(v[5]), tostring(v[6]), tostring(v[7]))
 end
 local function why(r, d, w)
 	local lastD, lastX, xs = "-", "-", {}
@@ -70,7 +75,7 @@ local function why(r, d, w)
 		lastX = table.concat(xs, ",", math.max(1, #xs - 3))
 	end
 	local B = d.W.Mod("Net.Beacons")
-	return "[" .. tostring(lastRow[r.player.name .. d.player.name]) .. " rider on " .. tostring(r.W.CHANNEL)
+	return "[" .. fmtRow(lastRow[r.player.name .. d.player.name]) .. " rider on " .. tostring(r.W.CHANNEL)
 		.. (r.W.OnNetwork() and "" or " (out)") .. "; driver on " .. tostring(d.W.CHANNEL)
 		.. (d.W.OnNetwork() and "" or " (out)") .. " open=" .. tostring(B.beaconFor and B.beaconFor(nil) ~= nil)
 		.. " lastChanD=" .. lastD .. " X=" .. lastX .. " " .. tostring(d.W.ChannelStatusLine and d.W.ChannelStatusLine()) .. "]"
@@ -349,18 +354,15 @@ local function b10(seed, none)
 	return lost, table.concat(why1, " ")
 end
 
-test("channel slots 265: B10 half the drivers move to the next name 1 minutes before the rest: no rider lists fewer than with no channel", function()
-	local lost, base, whys = 0, 0, {}
-	for seed = 1, 3 do
-		local l, why1 = b10(seed, false)
-		lost = lost + l
-		if l > 0 then whys[#whys + 1] = why1 end
-		base = base + b10(seed, true)
-	end
-	ok(lost <= base + 12, ("riders' missing driver samples with the move %d, with no channel %d (%s)"):format(lost, base,
-		table.concat(whys, " ")))
-	print(("    B10: missing driver samples, channel with the move %d, no channel %d"):format(lost, base))
-end)
+-- Split B10 into one test per seed so each shard runs 1 pair (2 worlds) instead of 3 pairs (6 worlds).
+for seed = 1, 3 do
+	test(("channel slots 265: B10 seed %d: half the drivers move to the next name 1 minutes before the rest: no rider lists fewer than with no channel"):format(seed), function()
+		local lost, why1 = b10(seed, false)
+		local base = b10(seed, true)
+		ok(lost <= base + 4, ("seed %d: riders' missing driver samples with the move %d, with no channel %d (%s)"):format(seed, lost, base, why1))
+		print(("    B10 seed %d: missing driver samples, channel with the move %d, no channel %d"):format(seed, lost, base))
+	end)
+end
 
 -- B11: one false walker moves alone; a second mover brings everyone over.
 -- (v2: another driver's word never moves a driver whose LIVE works; v1's jump is gone)
@@ -937,8 +939,8 @@ test("channel slots 265: B13 v4 a silent name: twenty drivers who go two names o
 end)
 
 -- (failing first: v4's silent-name rule with no way back kept her on the liars' name until their rows ended)
-test("channel slots 265: B13 v4 two liars against twelve honest drivers on a quiet live name for an hour: never off it longer than 90 s", function()
-	for seed = 1, 3 do
+for seed = 1, 3 do
+	test(("channel slots 265: B13 v4 seed %d: two liars against twelve honest drivers on a quiet live name for an hour: never off it longer than 90 s"):format(seed), function()
 		local w = slotWorld(10 + seed)
 		local r = T.rider(w, TESTCHAR)
 		T.settle(w, 30)
@@ -975,8 +977,8 @@ test("channel slots 265: B13 v4 two liars against twelve honest drivers on a qui
 		print(("    seed %d: longest time off the honest name %d s, voices set aside %d"):format(seed, longest,
 			slots(r).status().stats.asides))
 		T.clean(w)
-	end
-end)
+	end)
+end
 
 -- (failing first: a rider's join of a passworded name was tried again after 60 s and 10 minutes)
 test("channel slots 265: B13 v4 a passworded name her drivers still name: one join, no dialog, no second join for 30 minutes", function()

@@ -97,10 +97,15 @@ T.test("tools/rec/gen-data.lua: the generator reads this tree, matches Data.lua 
 	ok(n >= 5, "Secure.lua buttons found: " .. n)
 end)
 
+-- Split into two tests so each shard runs one GEN.generate(ROOT, ...) scan instead of two (keeps rec/data_test >= 2 for safety-tests.txt).
 T.test("tools/rec/gen-data.lua: a forbidden event in Wuber makes it fail", function()
 	local out, err = GEN.generate(ROOT, { forbidden = { { name = "PLAYER_LOGIN", kind = "event", why = "test" } } })
 	eq(out, nil)
 	ok(tostring(err):find("PLAYER_LOGIN", 1, true), tostring(err))
-	local out2 = GEN.generate(ROOT, { forbidden = { { name = "GetTime", kind = "api", path = { "GetTime" }, why = "test" } } })
+end)
+
+T.test("tools/rec/gen-data.lua: a forbidden API in Wuber makes it fail", function()
+	local out2, err2 = GEN.generate(ROOT, { forbidden = { { name = "GetTime", kind = "api", path = { "GetTime" }, why = "test" } } })
 	eq(out2, nil, "an API name too")
+	ok(tostring(err2):find("GetTime", 1, true), tostring(err2))
 end)
