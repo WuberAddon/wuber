@@ -16,7 +16,7 @@
 --   DR.RestoreQueue, DR.on
 -- Internals: (none)
 -- Uses: (none)
--- Later: Drive.Raincheck (DR.RecentPaidSave/Load with the queue snapshot), Drive.Service (DR.SetOpt, DR.WhoIs), Drive.Book (DR.BookOwn)
+-- Later: Drive.Raincheck (DR.RecentPaidSave/Load with the queue snapshot), Drive.Service (DR.SetOpt, DR.WhoShown), Drive.Book (DR.BookOwn)
 -- Saves: W.Char().queue = { at, list, paid, with }; list holds joined+ riders and (AU24-36) riders still "queued",
 --   restored as queued with a fresh time (state "queued" in a list row is the new field value; old data has none).
 -- Events: listens On PLAYER_LOGOUT, SPELLS_CHANGED, login; fires DRIVE, DRIVE_ALERT, DRIVE_CREW, DRIVE_REMOVED
@@ -603,7 +603,7 @@ function DR.SteerRefused(k)
 	if not k or steerTold[k] or not DR.TrustKey(k) or DR.CaptainToo(k) then return false end
 	steerTold[k] = true
 	W.Print(W.Lf("%s is not marked as your own window, so it can't change your settings. If it is yours, switch on My own window on the Crew page.",
-		W.ShowName(DR.WhoIs(k), "driver", "full")))
+		DR.WhoShown(k)))
 	return true
 end
 
