@@ -186,6 +186,25 @@ test("296 crew asker: the fare in Bea's row counts as in every row of a crew War
 	T.clean(w)
 end)
 
+test("296 crew asker: two captains with fares of their own: every window has the one fare for this rider", function()
+	for _, bea in ipairs({ 40000, 60000 }) do
+		for _, joins in ipairs({ false, true }) do
+			local tag = bea .. (joins and ", in the group: " or ", invited: ")
+			local w, A, B, c = crew({ two = true, joins = joins, beaPrice = bea })
+			w:botWhisper(DAN, c[BEA], ASK)
+			w:advance(6)
+			eq(invited(w, DAN), 1, tag .. "setup: invited")
+			local C = c[CAL].W.Drive
+			for who, D in pairs({ Ana = A, Bea = B, Cal = C }) do
+				local r = D.customers[key(DAN)]
+				ok(r, tag .. "setup: " .. who .. "'s window has Dan")
+				eq(r.price, bea, tag .. "the fare in " .. who .. "'s window")
+			end
+			T.clean(w)
+		end
+	end
+end)
+
 test("296 crew asker: a crew member somebody asks for is not taken for a free ride", function()
 	local w, A, B = crew()
 	w:leave(CAL)

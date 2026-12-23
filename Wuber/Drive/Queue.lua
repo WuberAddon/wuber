@@ -618,6 +618,7 @@ function DR.Request(name, source, msg)
 		end
 	end
 	if source ~= "manual" and source ~= "relay" then W.Fire("DRIVE_REQUEST", c) end
+	if source == "relay" and DR.relayFare then DR.LockPrice(c, DR.relayFare) end -- (before the crew is told: every window the same fare)
 	if DR.units[k] then
 		c.joinedAt = GetTime()
 		DR.SetState(c, "joined")
@@ -1977,7 +1978,7 @@ function DR.Apply(kind, from, a, b, c3, d, e, f, g, h, i, j, k)
 		local function relayRequest(isPort, isPub, fareOnly)
 			local prev = DR.Find(a)
 			local leadMsg = (prev and prev.state == "lead" and type(prev.msg) == "string" and prev.msg ~= "") and prev.msg or nil
-			DR.relayStation = c3; local made = DR.Request(a, "relay"); DR.relayStation = nil
+			DR.relayStation, DR.relayFare = c3, fare; local made = DR.Request(a, "relay"); DR.relayStation, DR.relayFare = nil, nil
 			if type(made) == "table" then
 				lockPrice(made, fare)
 				if not fareOnly then crewDeal(made, fare) end
