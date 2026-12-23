@@ -29,4 +29,7 @@ return {
 	end,
 	frame = function(g) return g.env.WuberDriveMini end,
 	states = states,
+	allow = {
+		{ kind = "tofu", state = "long", locale = "zhCN", key = "^tofu .* É[^ ]* Fonts", reason = "a name as European realms have them, for its length: no character on a Chinese realm is called so" },
+	},
 }

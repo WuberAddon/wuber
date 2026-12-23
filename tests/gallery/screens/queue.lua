@@ -99,4 +99,7 @@ return {
 			{ name = "Éléonoregrande Ruiz", state = "lead", msg = "can somebody please summon me and my two friends to the Eastern Plaguelands, we pay well", source = "public", askedFor = "Eastern Plaguelands", replyIs = "live", wuberAsk = "ok", rides = 21 },
 		}) },
 	},
+	allow = {
+		{ kind = "tofu", state = "long", locale = "zhCN", key = "^tofu .* É[^ ]* Fonts", reason = "a name as European realms have them, for its length: no character on a Chinese realm is called so" },
+	},
 }

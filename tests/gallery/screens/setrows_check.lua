@@ -37,7 +37,7 @@ return {
 	},
 	allow = {
 		-- (one long page that scrolls: what stands at an edge of the view is cut there, in one language or another)
-		{ kind = "clipped", state = "driver", words = { "Choose", "Not known", "Unknown" }, reason = "it crosses an edge of the page, which scrolls" },
+		{ kind = "clipped", state = "driver", words = { "Choose", "Not known", "Unknown", "Realm type" }, reason = "it crosses an edge of the page, which scrolls" },
 		{ kind = "clipped", state = "failed,passed", words = { "Colourblind-safe palette", "Stronger contrast and clear colour pairs.", "Test living effects" }, reason = "it crosses an edge of the page, which scrolls" },
 		{ kind = "clipped", state = "row", words = { "Daylight Deluxe" }, reason = "it crosses an edge of the page, which scrolls" },
 	},

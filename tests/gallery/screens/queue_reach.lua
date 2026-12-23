@@ -88,6 +88,7 @@ return {
 	end,
 	states = states,
 	allow = {
+		{ kind = "clipped", state = "sheet_full", locale = "zhCN", words = { "Other Wuber heard", "not yet this shift" }, reason = "the list scrolls here, and the line over the buttons says so" },
 		{ kind = "clipped", state = "sheet_full", locale = "deDE", words = { "Other Wuber heard" }, reason = "the list scrolls here, and the line over the buttons says so" },
 	},
 }

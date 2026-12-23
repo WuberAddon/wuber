@@ -79,10 +79,11 @@ return {
 	},
 	-- (looked at in English, German and Russian; in the other languages another line may stand at the edge)
 	allow = {
+		{ kind = "clipped", state = "wanted,wanted_end", locale = "zhCN", words = { "Offer to click" }, reason = "the button of the row at the edge of the page, which scrolls" },
 		{ kind = "clipped", state = "wanted_end", words = { "Warlocks who need people to click their summoning portal. Offer to click and they can invite you to their crew." }, reason = "the words over the list, scrolled away: the page is at its end" },
 		{ kind = "clipped", state = "wanted_end", locale = "deDE", words = { { "just now", part = true } }, reason = "the row at the edge of the page, which scrolls" },
 		{ kind = "clipped", state = "wanted_one", locale = "deDE", words = { "Press \"I can click\" and Warlocks who need clickers see you and your zone for 30 minutes." }, reason = "the words at the lower edge of the page, which scrolls; the button they speak of is pinned under them" },
-		{ kind = "clipped", state = "wanted_many", words = { "needs 2 clickers" }, reason = "the row at the edge of the page, which scrolls" },
+		{ kind = "clipped", state = "wanted_many", words = { "needs 2 clickers", "Dan Pike" }, reason = "the row at the edge of the page, which scrolls" },
 		{ kind = "clipped", state = "wanted_many", locale = "deDE", words = { "suggested split: clickers share %d%%" }, reason = "the row at the edge of the page, which scrolls" },
 		{ kind = "clipped", state = "wanted_many", locale = "ruRU", words = { { "needs %d clicker", part = true } }, reason = "the row at the edge of the page, which scrolls" },
 		{ kind = "clipped", state = "asking_offers", words = { "Christopherx Abercrombiex" }, reason = "the row at the edge of the page, which scrolls" },

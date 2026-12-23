@@ -85,4 +85,7 @@ return {
 				g.W.After = after
 			end, shows = { HEAD, "Click again to leave" } },
 	},
+	allow = {
+		{ kind = "clipped", state = "split", words = { "Crew ready" }, reason = "the heading at the upper edge of the page, which scrolls: the picture shows the split further down" },
+	},
 }

@@ -17,6 +17,15 @@ local function stub(w, listed)
 	return true
 end
 
+-- both go back with the picture (L.PhotoReset): left on, every later picture had the Group Finder's row in its list
+local function thisShot(L, tbl, key, value)
+	local K = L.PhotoKit
+	local t = K and type(K.tour) == "function" and K.tour()
+	if not t then return end
+	t.shotStubs = t.shotStubs or {}
+	t.shotStubs[#t.shotStubs + 1] = { tbl, key, value }
+end
+
 local function undo(w)
 	if X.oldLFG then rawset(X.oldLFG.env, "C_LFGList", X.oldLFG.was) X.oldLFG = nil end
 	if w.db then w.db.groupFinder = false end
@@ -43,6 +52,8 @@ function X.install(L, W)
 					local csc = w.Driver.ui and w.Driver.ui.console and w.Driver.ui.console.scroll
 					if csc and csc.ScrollTo then csc:ScrollTo(0, true) end
 					if not stub(w, sc.listed) then return "no way to give the fake game a Group Finder" end
+					thisShot(L, X.oldLFG.env, "C_LFGList", X.oldLFG.was)
+					thisShot(L, w.db, "groupFinder", false)
 					w.db.groupFinder = true
 					if sc.sheet then
 						local c = type(w.Char) == "function" and w.Char()

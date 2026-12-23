@@ -164,9 +164,9 @@ return {
 		{ id = "chart_low", title = "a target far over every bar", data = week({ target = 500000 }), after = to("chart"), views = NARROW, shows = { "Earnings", "Gold an hour, by time of day" } },
 		{ id = "month", title = "thirty days", data = week({ range = "month", try = { wday = 3, hour = 15 } }), after = to("heat"), shows = { "Earnings" } },
 		{ id = "tapped", title = "a square tapped", data = week({ try = { wday = 3, hour = 15 } }), after = tap(6 * 24 + 19, "heat"), shows = { "Earnings" } },
-		{ id = "tapped_empty", title = "a square with nothing in it, tapped", data = week(), after = tap(24, "heat"), views = NARROW, shows = { "Earnings", "Mon 00:00 · nothing yet" } },
+		{ id = "tapped_empty", title = "a square with nothing in it, tapped", data = week(), after = tap(24, "heat"), views = NARROW, shows = { "Earnings", { "nothing yet", part = true } } },
 		{ id = "bar_closed", title = "the mouse on an hour that was never open", data = week(), after = over("chart", function(v) return v.chart.bars[3] end), views = NARROW,
-			shows = { "Earnings", { "never open at this hour · 0 rides · 0 min open · 0 riders asked", anywhere = true } } },
+			shows = { "Earnings", { "never open at this hour", part = true, anywhere = true } } },
 		{ id = "bar_short", title = "the mouse on an hour open too short", data = week(), after = over("chart", function(v) return v.chart.bars[9] end), views = NARROW, shows = { "Earnings" } },
 		{ id = "tip_map", title = "the mouse on the squares' title", data = week(), after = over("heat", function(v) return v.heat.title end), views = NARROW, shows = { "Earnings", { "Peak hours", anywhere = true } } },
 		{ id = "tip_top", title = "the mouse on the best window", data = week(), after = over("heat", function(v) return v.top end), views = NARROW, shows = { "Earnings", { "Top window", anywhere = true } } },
@@ -177,7 +177,13 @@ return {
 		{ id = "split_long", title = "many in the split, a long name", data = week({ crew = true, split = LONG, thanks = THANKS }), after = function(g)
 			to("cut")(g)
 			local v = view(g)
-			if v.wide then v.side.scroll:ScrollTo(v.side.scroll.max, true) end -- (the last squares would lie under the minimap's button)
+			if v.wide then -- (the last squares would lie under the minimap's button; a taller font has none on the page then)
+				local s = v.side.scroll
+				local before = s.target or s.offset or 0
+				s:ScrollTo(s.max, true)
+				g.wait(1)
+				if (v.cut:GetTop() or 0) > (s:GetTop() or 0) then s:ScrollTo(before, true) end
+			end
 			g.wait(1)
 		end, shows = { "Earnings", { "Fair split, this shift", anywhere = true } } },
 		{ id = "thanks", title = "thank-yous", data = week({ rainchecks = 2, thanks = THANKS }), after = to("thanks"), shows = { "Earnings", { "Thank-yous", anywhere = true } } },

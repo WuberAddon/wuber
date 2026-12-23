@@ -60,6 +60,7 @@ return {
 		{ id = "card_mine", title = "the card, a place I summon at already", views = UNFOLDED, data = { advanced = true, places = { BUSY, MINE } }, shows = CARD("Go there", "Open", "Busy") },
 	},
 	allow = {
+		{ kind = "clipped", state = "card,card_mine", locale = "zhCN", words = { "Open", { "%d driver", part = true } }, reason = "the row at the lower edge of the side pane, which scrolls" },
 		{ kind = "clipped", state = "card,card_mine", words = { "Open for a few hours and your best times light up here." }, reason = "the best hours under the card run on below the edge of the side pane, which scrolls" },
 		{ kind = "cut", state = "looking,checking", locale = "koKR", words = { "Open a few hours to find your best ones" }, known = "the best hours card is not this part's: its new drawing takes this out" },
 	},

@@ -13,17 +13,18 @@ local function cut(region, top, bottom)
 	for _, c in ipairs({ region:GetChildren() }) do if c:IsVisible() and cut(c, top, bottom) then return true end end
 	return false
 end
-local function reveal(g, column, part)
+-- (must: the whole part has to be there, though a word at the other edge is cut then)
+local function reveal(g, column, part, must)
 	local s = column.scroll
 	if part then column:Reveal(part) end
 	g.wait(1)
 	local from = s.target
-	for try = 1, 2 do -- (the whole part first; where that can't be, no cut word is what counts)
-		for i = 0, 40 do
-			for _, y in ipairs({ from + 3 * i, from - 3 * i }) do
+	for try, step in ipairs(must and { 3, 1 } or { 3, 1, 3 }) do -- (the whole part first; where that can't be, no cut word is what counts)
+		for i = 0, 120 / step do
+			for _, y in ipairs({ from + step * i, from - step * i }) do
 				if y >= 0 and y <= s.max then
 					s:ScrollTo(y, true)
-					local whole = try == 2 or not part or (part:GetTop() <= s:GetTop() and part:GetBottom() >= s:GetBottom()) or part:GetHeight() > s:GetHeight()
+					local whole = try == 3 or not part or (part:GetTop() <= s:GetTop() and part:GetBottom() >= s:GetBottom()) or part:GetHeight() > s:GetHeight()
 					if whole and not cut(s.content, s:GetTop(), s:GetBottom()) then return end
 				end
 			end

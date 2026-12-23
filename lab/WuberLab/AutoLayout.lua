@@ -307,7 +307,15 @@ screen({ id = "worldmap_sea", side = "rider", only = "unfolded",
 		local WM = mod(W, "UI.Rider.WorldMap")
 		return WM and type(WM.Show) == "function" and mod(W, "UI.Rider.SeaRoute")
 	end),
-	run = function(w) return homeWith(w) end,
+	run = function(w)
+		-- (the small console of an earlier picture steps aside: it is no part of this one)
+		local D, B = w.Driver, type(w.Drive) == "table" and w.Drive.Button
+		if type(B) == "table" and type(D) == "table" and type(D.SyncMini) == "function" then
+			shotStub(B, "Solo", function() return true end)
+			D.SyncMini()
+		end
+		return homeWith(w)
+	end,
 	post = function(w)
 		local WM = mod(w, "UI.Rider.WorldMap")
 		-- a Horde crossing (Orgrimmar to Undercity: flight, then the zeppelin) so the cut-edge arrow is drawn

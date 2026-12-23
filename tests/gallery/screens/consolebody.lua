@@ -58,8 +58,14 @@ return {
 		{ id = "crew_wide", title = "a full crew beside the page", views = UNFOLDED, data = { crew = FULL, turns = true, riders = ONE, today = { 1, 20000 }, rank = { 9, 7400 } }, shows = { "Riders" } },
 		{ id = "alone_wide", title = "nobody but me, nothing taken yet", views = UNFOLDED, data = { crew = {} }, shows = { "Riders" } },
 		{ id = "full_wide", title = "a good evening, everything beside the page", views = UNFOLDED, data = with(EVENING, { riders = THREE, turns = true, hours = true, places = PLACES_ASKED }), shows = { "Riders", { "Crew", anywhere = true } } },
-		{ id = "hours_wide", title = "the foot of the side pane: places and best hours", views = UNFOLDED, data = with(EVENING, { riders = THREE, turns = true, hours = true, see = function(_, g) return g.W.Mod("UI.Driver.Draw").side().top end, places = PLACES_ASKED }), shows = { "Riders", { "Best hours, last %s days", anywhere = true }, { "Places right now", anywhere = true } } },
+		{ id = "hours_wide", title = "the foot of the side pane: places and best hours", views = UNFOLDED, data = with(EVENING, { riders = THREE, turns = true, hours = true, see = function(_, g)
+			local side = g.W.Mod("UI.Driver.Draw").side()
+			return side and side.top -- (nil: this window is too small to be wide, and the shot is left out as the other wide ones)
+		end, places = PLACES_ASKED }), shows = { "Riders", { "Best hours, last %s days", anywhere = true }, { "Places right now", anywhere = true } } },
 		{ id = "helper_wide", title = "a helper beside the page", views = UNFOLDED, data = { helper = true, crew = FULL, turns = true }, shows = { "Waiting for riders", { "Crew", anywhere = true } } },
 		{ id = "business", title = "the foot of the page", views = FOLDED, data = { see = function(v) return v.links.customers end, blocked = { "a", "b" } }, shows = { "Customers" } },
+	},
+	allow = {
+		{ kind = "clipped", state = "hours_wide", locale = "zhCN", words = { "Places right now", "See all" }, reason = "the heading at the upper edge of the side pane, which is scrolled down to the best hours here" },
 	},
 }

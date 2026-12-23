@@ -1,17 +1,29 @@
 -- Driver: the setup in three steps (UI/Driver/Wizard.lua), reached by the buttons a driver presses.
 local Made = assert(loadfile("tests/v3_crew/scene.lua"))()
 local function view(g) return g.W.Driver.ui.subs.wizard end
--- walk(choice, steps, last, to): picks a way (1 to 3), goes on so many steps, does last(g) and scrolls to the part to(view)
-local function walk(choice, steps, last, to)
+-- walk(choice, steps, last, to, less): picks a way (1 to 3), goes on so many steps, does last(g) and scrolls to the part to(view), or to
+-- less(view) where the page's heading has gone then
+local function walk(choice, steps, last, to, less)
 	return function(g)
-		if choice then g.click(view(g).choices.order[choice]) g.wait(0.5) end
+		if choice then
+			local v = view(g)
+			local card, s = v.choices.order[choice], v.column.scroll
+			if (card:GetBottom() or 0) < (s:GetBottom() or 0) then Made.reveal(g, v.column, card) end -- (words that wrap push it down)
+			g.click(card)
+			g.wait(0.5)
+		end
 		for _ = 1, steps or 0 do
 			local v = view(g)
 			g.click(v.second:IsShown() and v.data.step == 2 and not v.data.sent and v.second or v.main)
 			g.wait(1)
 		end
 		if last then last(g) g.wait(1) end
-		Made.reveal(g, view(g).column, to and to(view(g)))
+		local v = view(g)
+		Made.reveal(g, v.column, to and to(v))
+		if less and (v.head:GetTop() or 0) > (v.column.scroll:GetTop() or 0) then
+			v.column.scroll:ScrollTo(0, true)
+			Made.reveal(g, v.column, less(v))
+		end
 	end
 end
 local HEAD = "Set up driving"
@@ -66,13 +78,17 @@ return {
 				g.W.Driver.RefreshNow()
 			end, function(v) return v.people.order[4] end), shows = { HEAD, "Waiting for %s to tap Yes", "%s said no", "No answer: %s may not have Wuber", "Add anyway", "Next", "Send offers again" } },
 		{ id = "cast", title = "step 3: the order, one without Wuber, one not ticked", data = { crew = { BEA, CAL, HAL }, chosen = { "me", "Bea Jones", "Cal Brown" }, at = 3,
-			checks = CHECKS }, after = walk(nil, 0, nil, function(v) return v.any end),
+			checks = CHECKS }, after = walk(nil, 0, nil, function(v) return v.any end, function(v) return v.summoners.order[4] end),
 			shows = { HEAD, "Who summons?", "Bea Jones", "Cal Brown", "Hal Birch", { "main caster", part = true }, "Tick to summon", "Done" } },
 		{ id = "cast_any", title = "step 3: whoever clicks first; the checks", data = { crew = { BEA }, chosen = { "me", "Bea Jones" }, at = 3, caster = "-", checks = { CHECKS[2] } },
-			after = function(g) Made.reveal(g, view(g).column, view(g).bell) end, shows = { HEAD, "Whoever clicks first", "Ready to drive", "I have a second account to alert", "Done" } },
+			after = function(g) Made.reveal(g, view(g).column, view(g).bell, true) end, shows = { HEAD, "Whoever clicks first", "Ready to drive", "I have a second account to alert", "Done" } },
 		{ id = "cast_nobody", title = "step 3, another class: no Warlock in the crew", data = { nolock = true, at = 3 }, after = walk(),
 			shows = { HEAD, "Who summons?", "No Warlock in your crew yet. Go Back and add your Warlock friend (or your own Warlock), then tick them here.", "Done" } },
 		{ id = "cast_untick", title = "step 3, another class: one Warlock, not ticked", data = { nolock = true, crew = { BEA }, chosen = {}, at = 3 }, after = walk(),
 			shows = { HEAD, "Bea Jones", "Tick at least one Warlock: someone has to cast.", "Done" } },
+	},
+	allow = {
+		{ kind = "clipped", state = "one", locale = "koKR", words = { "My other characters" }, reason = "the last of three choices, at the lower edge of the page, which scrolls" },
+		{ kind = "clipped", state = "cast_any", locale = "koKR", words = { "Who summons?" }, reason = "the page is scrolled to its end here, and its heading lies across the upper edge" },
 	},
 }
