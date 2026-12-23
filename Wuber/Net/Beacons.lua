@@ -4,6 +4,7 @@
 --   whisper push to riders, Q answers, W.SetDriving).
 -- API: W.hiddenDrivers, W.ExpireDrivers, W.HiddenByMe, W.IsHidden, W.HeardDriver, W.DriversChanged, W.DriversSorted,
 --   W.OwnWordFirst, W.LowerFare, W.OwnWordRows, W.RowStanding (2.9.6: a driver's own word counts before others'),
+--   W.VigStanding, W.PickBefore (2.9.8: who goes before the price is compared),
 --   W.EvenNumber, W.TieRank (2.9.6: who comes first at one price), W.OrderPrice (2.9.6: a lowered price settles before it
 --   counts for the order),
 --   W.Prominence, CX.ping, W.Ping, W.provider, W.engine, W.DriverImpl, W.SetEngine,
@@ -656,15 +657,44 @@ function W.OwnWordFirst(a, b)
 	return tb
 end
 
--- Whether a's fare is the one to name, not b's (both open): her own word first, one who let this player down (W.LetDown)
--- after the others, as they are asked, then the lower price as the order has it (W.OrderPrice: the one named is asked first
--- too; its words show the present price). No b: yes.
-function W.LowerFare(a, b)
-	if not b then return true end
+-- (2.9.8) Where the VIG mark puts a driver when a booking asks, a fare is named or Wuber picks one driver by itself, before
+-- any price is compared: 1 before 2 before 3 before 4. Only a proven mark counts (W.IsVig), never a claim.
+--   3  a VIG, whatever they ask; everybody else is 4. So is a VIG above the rider's own price limit (W.db.bookMaxGold, by the
+--      present price): a booking does not ask them, so no word may name them as the one it asks
+--   2  WUBER HOUR: a driver who wears its mark; a VIG above the hour's price stays 3, behind them
+--   1  a VIG in the hour: with its mark, or asking no more than its price while it runs
+-- Takes the driver's table, or a screen's view of it.
+function W.VigStanding(d)
+	local hour = d.wuberHour == true
+	if isVigKey(d.key) then
+		local g = tonumber(W.db and W.db.bookMaxGold) -- (the limit as the Request buttons read it: 1 to 20 gold, 10 unset)
+		if not g or g ~= g then g = 10 end
+		if (W.Num(d.price) or 0) <= math.max(1, math.min(20, math.floor(g + 0.5))) * 10000 then
+			return (hour or (W.OrderPrice(d) <= W.WUBER_HOUR_PRICE and W.WuberHourHeard())) and 1 or 3
+		end
+	end
+	return hour and 2 or 4
+end
+
+-- Whether a goes before b (both open) before their price is compared: true, false, or nil (no difference: compare on). Their
+-- own word first, one who let this player down (W.LetDown) after the others, then W.VigStanding: as W.DriverList's "best",
+-- so whoever is named or picked by this is whom a booking asks first.
+function W.PickBefore(a, b)
 	local own = W.OwnWordFirst(a, b)
 	if own ~= nil then return own end
 	local da, db = W.LetDown(a.key), W.LetDown(b.key)
 	if da ~= db then return db end
+	local va, vb = W.VigStanding(a), W.VigStanding(b)
+	if va ~= vb then return va < vb end
+	return nil
+end
+
+-- Whether a's fare is the one to name, not b's (both open): W.PickBefore, then the lower price as the order has it
+-- (W.OrderPrice: the one named is asked first too; its words show the present price). No b: yes.
+function W.LowerFare(a, b)
+	if not b then return true end
+	local first = W.PickBefore(a, b)
+	if first ~= nil then return first end
 	return W.OrderPrice(a) < W.OrderPrice(b)
 end
 

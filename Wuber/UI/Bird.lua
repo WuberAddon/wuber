@@ -84,7 +84,7 @@ end
 
 -- The driver worth suggesting: open, not you, flying there is known from here and the summon
 -- beats flying by at least a minute (the flight less that driver's summon wait, UI.SummonWait, is MIN_BACK or more, so the
--- card's time back is never "under a minute"); the most prominent, then the cheapest. Returns d, info or nil.
+-- card's time back is never "under a minute"); W.PickBefore (a VIG first), the most prominent, then the cheapest. Returns d, info or nil.
 function Mod.Pick()
 	local best, bestInfo
 	for _, d in ipairs(UI.Drivers()) do
@@ -105,8 +105,10 @@ function Mod.Pick()
 					info = { cost = cost, secs = secs, back = secs - wait, about = S(src) ~= "own" and S(src) ~= "shared", glow = N(glow) or 0 }
 				end
 			end
-			if info and (not best or info.glow > bestInfo.glow or (info.glow == bestInfo.glow and W.OrderPrice(d) < W.OrderPrice(best))) then
-				best, bestInfo = d, info
+			if info then
+				local first = best and W.PickBefore(d, best)
+				if first == nil then first = not best or info.glow > bestInfo.glow or (info.glow == bestInfo.glow and W.OrderPrice(d) < W.OrderPrice(best)) end
+				if first then best, bestInfo = d, info end
 			end
 		end
 	end
@@ -579,9 +581,9 @@ local function pickBestDriver(matchFn, excludedPlace)
 			and not (excludedPlace and W.SamePlace(d.dest, excludedPlace))
 			and matchFn(d) then
 			local glow = UI.Prominence and N((select(1, UI.Prominence(d)))) or 0
-			if not best or glow > bestGlow or (glow == bestGlow and W.OrderPrice(d) < W.OrderPrice(best)) then
-				best, bestGlow = d, glow
-			end
+			local first = best and W.PickBefore(d, best)
+			if first == nil then first = not best or glow > bestGlow or (glow == bestGlow and W.OrderPrice(d) < W.OrderPrice(best)) end
+			if first then best, bestGlow = d, glow end
 		end
 	end
 	return best
@@ -779,7 +781,8 @@ local function dockMatch()
 									if own == nil and pd == nearDist and nearD then
 										local ng = UI.Prominence and N((select(1, UI.Prominence(nearD)))) or 0
 										local dg = UI.Prominence and N((select(1, UI.Prominence(drv)))) or 0
-										better = dg > ng or (dg == ng and W.OrderPrice(drv) < W.OrderPrice(nearD))
+										better = W.PickBefore(drv, nearD)
+										if better == nil then better = dg > ng or (dg == ng and W.OrderPrice(drv) < W.OrderPrice(nearD)) end
 									end
 									if better then
 										local fp = W.ExactPlace(drv.dest)

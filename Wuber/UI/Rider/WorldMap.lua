@@ -1015,7 +1015,10 @@ local function drawDrivers(wm)
 		for _, d in ipairs(g.list) do
 			local v = type(UI.Prominence) == "function" and N(call(UI.Prominence, d, list)) or 0
 			if d.state == "open" then v = (v or 0) + 1000 end -- an open driver speaks for the place
-			if v and v > glow then best, glow = d, v end
+			local first -- (2.9.8) among those alike in that: W.PickBefore, a VIG first
+			if (d.state == "open") == (best.state == "open") then first = W.PickBefore(d, best) end
+			if first == nil then first = v > glow end
+			if first then best, glow = d, v end
 		end
 		g.best, g.glow = best, glow
 		ranked[#ranked + 1] = g

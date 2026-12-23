@@ -125,9 +125,9 @@ end
 local function isVigKey(key)
 	return type(W.IsVig) == "function" and key ~= nil and W.IsVig(key) == true
 end
--- driver table -> has the mark, let this player down (W.LetDown), the price "ready" and "best" compare: looked up once for each
--- sort (DL.Sorted), not at every comparison
-local vig, down, cost = {}, {}, {}
+-- driver table -> has the mark, where it puts them in "best" (W.VigStanding), let this player down (W.LetDown), the price
+-- "ready" and "best" compare: looked up once for each sort (DL.Sorted), not at every comparison
+local vig, stand, down, cost = {}, {}, {}, {}
 
 -- (2.9.6) A driver known only from others' tables stands below every open one heard first-hand, in both orders (W.RowStanding).
 local function apart(a, b)
@@ -153,14 +153,16 @@ local function tieBefore(a, b)
 	return tostring(a.key) < tostring(b.key)
 end
 
--- "Best" (2.6.0, 2.9.6): ready now (open, then busy, then paused), who let this player down after the others, then the
--- lowest price as steps gives it, then tieBefore. It is what a booking asks by itself, so a VIG is first at one price only.
+-- "Best" (2.6.0, 2.9.6): ready now (open, then busy, then paused), who let this player down after the others, then
+-- (2.9.8) a VIG, also a dearer one (W.VigStanding: not above the rider's own price limit, and WUBER HOUR's drivers before one
+-- above the hour's price), then the lowest price as steps gives it, then tieBefore. It is what a booking asks by itself.
 local function bestBefore(a, b)
 	local own = apart(a, b)
 	if own ~= nil then return own end
 	local ra, rb = readyRank(a), readyRank(b)
 	if ra ~= rb then return ra < rb end
 	if down[a] ~= down[b] then return down[b] == true end
+	if stand[a] ~= stand[b] then return stand[a] < stand[b] end
 	local wa, wb = a.wuberHour == true, b.wuberHour == true
 	if wa ~= wb then return wa end
 	if cost[a] ~= cost[b] then return cost[a] < cost[b] end
@@ -168,7 +170,7 @@ local function bestBefore(a, b)
 end
 
 -- The drivers in the order asked: "price" (W.DriversSorted as it is), "ready" (open, then busy by
--- queue, then paused, who let this player down after the others of the same state; price, then tieBefore) or "best" (above).
+-- queue, then paused, who let this player down after the others of the same state; a VIG, price, then tieBefore) or "best" (above).
 -- filter: nil, a function(d) -> boolean, or { free = true, match = function(d) }. Returns a new list of the driver tables (read only).
 function DL.Sorted(order, filter)
 	local list = W.DriversSorted()
@@ -193,9 +195,10 @@ function DL.Sorted(order, filter)
 		list = kept
 	end
 	if order == "ready" or order == "best" then
-		vig, down, cost = {}, {}, {}
+		vig, stand, down, cost = {}, {}, {}, {}
 		for _, d in ipairs(list) do
 			if isVigKey(d.key) then vig[d] = true end
+			if order == "best" then stand[d] = W.VigStanding(d) end
 			if W.LetDown(d.key) then down[d] = true end
 			cost[d] = order == "best" and steps(d) or W.OrderPrice(d)
 		end
@@ -206,9 +209,9 @@ function DL.Sorted(order, filter)
 			if own ~= nil then return own end
 			local ra, rb = readyRank(a), readyRank(b)
 			if ra ~= rb then return ra < rb end
+			if down[a] ~= down[b] then return down[b] == true end
 			local ga, gb = vig[a], vig[b]
 			if ga ~= gb then return ga end
-			if down[a] ~= down[b] then return down[b] == true end
 			local wa, wb = a.wuberHour == true, b.wuberHour == true
 			if wa ~= wb then return wa end
 			if ra == 0 and (a.ahead or 0) ~= (b.ahead or 0) then return (a.ahead or 0) < (b.ahead or 0) end
