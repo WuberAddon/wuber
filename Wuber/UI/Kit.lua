@@ -263,6 +263,8 @@ UI.Prominence = prominence
 
 local function sortDrivers(list)
 	table.sort(list, function(a, b)
+		-- (2.9.6) known only from others' tables: below every open driver heard first-hand
+		if (a.raw.told == true) ~= (b.raw.told == true) then return W.RowStanding(a, a.vig) < W.RowStanding(b, b.vig) end
 		if (a.vig == true) ~= (b.vig == true) then return a.vig == true end
 		local oa, ob = STATE_ORDER[a.state] or 3, STATE_ORDER[b.state] or 3
 		if oa ~= ob then return oa < ob end

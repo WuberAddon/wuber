@@ -404,8 +404,10 @@ READERS["UI/Driver/Demand.lua"] = 2
 -- place in my queue, no "busy" mark and no thank-you card: never a toast, save, send, count, auto-pick or booking.)
 -- (W.VigOther, the third line: whether a row belongs to the same sender as the proof. It compares and answers yes or no, a told
 -- row included: nothing is sent, saved, counted, picked or booked by it.)
+-- (Net/Beacons.lua hourLook: takes the WUBER HOUR mark off every row when the hour is over; a told row never has one: nothing is
+-- sent, saved, counted, picked or booked.)
 READERS["Net/Vig.lua"] = 3
-READERS["Net/Beacons.lua"] = READERS["Net/Beacons.lua"] + 1
+READERS["Net/Beacons.lua"] = READERS["Net/Beacons.lua"] + 2
 READERS["Net/Heard.lua"] = READERS["Net/Heard.lua"] - 1
 for _, rel in ipairs({ "Drive/AutoLines.lua", "Drive/Leads.lua", "Drive/Queue.lua", "Net/BusyZones.lua" }) do READERS[rel] = nil end
 

@@ -162,7 +162,7 @@ local function bestPlacesLine(list)
 				if not cur then
 					best[pk] = d
 					order[#order + 1] = pk
-				elseif (N(d.price) or math.huge) < (N(cur.price) or math.huge) then
+				elseif N(d.price) and W.LowerFare(d, cur) then
 					best[pk] = d
 				end
 			end

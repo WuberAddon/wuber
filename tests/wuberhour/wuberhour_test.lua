@@ -159,6 +159,7 @@ test("wuberhour: beacon field 33 emitted only when active, list ranking never pu
 	-- Rider list ranking (clean world): WUBER HOUR first within same bucket, never paused above open
 	local w2 = T.newWorld()
 	local r = makeRider(w2, "Sort Rider")
+	setRealmClock(r, 16, 25) -- (2.9.6: the mark counts in the hour only, by the rider's own realm clock)
 	injectBeacon(w2, "Paused WH", { price = 6700, state = "paused", wuberHour = true })
 	injectBeacon(w2, "Open Cheap", { price = 5000, state = "open", wuberHour = false })
 	injectBeacon(w2, "Open WH", { price = 6700, state = "open", wuberHour = true })

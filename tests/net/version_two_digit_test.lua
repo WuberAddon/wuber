@@ -136,6 +136,8 @@ test("version two-digit: W.HeardVersion and W.NewerVersion trust newer two-digit
 		local W = r.W
 		beacon(w, ANITA, "2.9.10")
 		eq(W.NewerVersion(), "2.9.10", "founder 2.9.10 trusted over 2.9.9")
+		w:advance(86400 + 60) -- (2.9.6: for a day others do not raise the founder's word: own_word_first_296_test)
+		eq(W.NewerVersion(), "2.9.10", "a day later: still told")
 		W.HeardVersion(BOB, "2.10.0")
 		eq(W.NewerVersion(), "2.9.10", "one player 2.10.0 not yet trusted")
 		W.HeardVersion(CAL, "2.9.12")

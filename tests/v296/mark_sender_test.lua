@@ -93,8 +93,9 @@ test("296 mark: while my world is not known there is no gold and nobody is left 
 	-- another world is picked (a wrong pick put right): what was judged in the old one counts no more
 	now = "US-RP"
 	w:advance(3)
-	V.hear(w, r, GOLD, CLAIM)
-	V.hear(w, r, "Cy Plain", CLAIM)
+	local there = { flag = "1", held = "1", rs = "H" } -- (the drivers of that world: a driver of another one is no driver for us)
+	V.hear(w, r, GOLD, there)
+	V.hear(w, r, "Cy Plain", there)
 	eq(W.IsVig(GOLD), false)
 	eq(listed(r, "cy plain"), true, "nobody stays left out from there")
 	W.RulesetKnown = known
