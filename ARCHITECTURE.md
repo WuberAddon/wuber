@@ -74,7 +74,7 @@ not the folder.
 | `Wuber/Net/` | 41 | 28917 |
 | `Wuber/Theme/` | 6 | 7279 |
 | `Wuber/Theme/Skins/` | 10 | 1144 |
-| `Wuber/FX/` | 4 | 6718 |
+| `Wuber/FX/` | 4 | 6655 |
 | `Wuber/FX/Living/` | 2 | 5220 |
 | `Wuber/UI/` | 24 | 18671 |
 | `Wuber/UI/Rider/` | 17 | 15686 |
@@ -86,7 +86,7 @@ not the folder.
 | `Wuber/UI/Eats/` | 6 | 3519 |
 | `Wuber/Stow/` | 6 | 1005 |
 | `Wuber/UI/Stow/` | 3 | 1456 |
-| total | 210 | 206711 |
+| total | 210 | 206648 |
 
 ### Modules in load order
 
@@ -1527,9 +1527,9 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/clickers/e_tabs_test.lua`; standalone: no
 
 #### 180. FX.Nameplates
-`Wuber/FX/Nameplates.lua`, 3229 lines. crowns and badges over heads, and the mouse-over tooltip line (was Nameplates.lua).
+`Wuber/FX/Nameplates.lua`, 3166 lines. crowns and badges over heads, and the mouse-over tooltip line (was Nameplates.lua).
 
-- API: W.Plates (2.6.5: P.CastPortalOn, P.CastPortalOff, P.CastPortalUpdate, P.CastPortal: the warlock's portal; P.BeamOn, P.BeamOff, P.Beam: the rider beamed up; 2.8.1/2.8.2 BALLER MODE: W.BallerMark, W.BallerMarked, W.BallerMarkLeft, P.BallerSweep, P.BallerEnsureSelf, P.BallerSelf, P.BallerSelfTicking, P.BallerRestore, P.MarkTop, P.StackBottom, P.SelfShadesUp: the Gold Aviator Shades and the one over-head stack; 2.9.0 GLOW UP: P.GlowSweep, P.GlowSelf, P.GlowHolder, P.GlowCount, P.GlowReleaseAll, P.GLOW, and the stack's "glow" layer; 2.9.0 Christmas hat: P.XmasSweep, P.XmasEnsureSelf, P.XmasReleaseAll, P.XmasHolder, P.XmasSelf, P.XmasCount; 2.9.2 top driver ranks: P.TopRankHolder; 2.9.5: P.PlateLift, how far everything over a head goes up on a plate another nameplate addon draws)
+- API: W.Plates (2.6.5: P.CastPortalOn, P.CastPortalOff, P.CastPortalUpdate, P.CastPortal: the warlock's portal; P.BeamOn, P.BeamOff, P.Beam: the rider beamed up; 2.8.1/2.8.2 BALLER MODE: W.BallerMark, W.BallerMarked, W.BallerMarkLeft, P.BallerSweep, P.BallerEnsureSelf, P.BallerSelf, P.BallerSelfTicking, P.BallerRestore, P.MarkTop, P.StackBottom, P.SelfShadesUp: the Gold Aviator Shades and the one over-head stack; 2.9.0 GLOW UP: P.GlowSweep, P.GlowSelf, P.GlowHolder, P.GlowCount, P.GlowReleaseAll, P.GLOW, and the stack's "glow" layer; 2.9.0 Christmas hat: P.XmasSweep, P.XmasReleaseAll, P.XmasHolder, P.XmasCount; 2.9.2 top driver ranks: P.TopRankHolder; 2.9.5: P.PlateLift, how far everything over a head goes up on a plate another nameplate addon draws)
 - Uses: Theme.Widgets; Later: (none)
 - Events: listens On NAME_PLATE_UNIT_ADDED, On NAME_PLATE_UNIT_REMOVED, On PLAYER_ENTERING_WORLD, Listen SETTINGS, Listen DRIVERS, Listen RITUAL, Listen RIDE, Listen DRIVE_RITUAL, Listen DRIVE_GLOW, Listen RIDE_GLOW, On PLAYER_REGEN_DISABLED, On PLAYER_REGEN_ENABLED, login; fires (none)
 - Test: `tests/fx/nameplates_test.lua` (not written yet); standalone: no

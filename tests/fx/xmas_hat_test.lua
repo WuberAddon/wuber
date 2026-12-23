@@ -36,6 +36,13 @@ local function hatOn(client, name)
 	end
 end
 
+-- (2.9.7) a hat that hangs on no nameplate: it would stand at one place on the screen, whatever the camera does
+local function looseHat(client)
+	for _, f in ipairs({ client.env.UIParent:GetChildren() }) do
+		if f.plateKind == "xmas" and f:IsShown() then return f end
+	end
+end
+
 test("xmas hat: date rule 23/24/25/26 Dec, repeats every year, and missing server time fallback", function()
 	local w = T.newWorld()
 	local c = T.rider(w, TESTCHAR)
@@ -149,7 +156,6 @@ test("xmas hat: overrides crown, VIG, badge, Pioneer emblem, GLOW UP; keeps BALL
 	ok(shadesOn(driver, TESTCHAR) ~= nil, "BALLER shades show on 23 Dec")
 	ok(hatOn(driver, TESTCHAR) == nil, "no Santa hat on 23 Dec")
 	ok(DP.SelfCrown() and DP.SelfCrown():IsShown(), "self crown shows on 23 Dec")
-	ok(DP.XmasSelf() == nil, "no self Santa hat on 23 Dec")
 	ok(DP.GlowSelf() ~= nil, "self GLOW UP shows on 23 Dec")
 	ok(RP.GlowCount() >= 1, "driver GLOW UP shows on rider screen on 23 Dec")
 
@@ -172,14 +178,12 @@ test("xmas hat: overrides crown, VIG, badge, Pioneer emblem, GLOW UP; keeps BALL
 	-- Non-Wuber stranger gets NO Santa hat
 	eq(hatOn(driver, "Stranger"), nil, "non-Wuber player does not get Santa hat")
 
-	-- Driver's own head: crown & GLOW UP suppressed, BALLER shades KEPT, self Santa hat ABOVE self shades
+	-- Driver's own head: crown & GLOW UP suppressed, BALLER shades KEPT, and no hat (the game gives it no plate)
 	ok(not (DP.SelfCrown() and DP.SelfCrown():IsShown()), "self crown suppressed on 24 Dec")
 	eq(DP.GlowSelf(), nil, "self GLOW UP suppressed on 24 Dec")
 	local selfSh = DP.BallerSelf()
-	local selfHt = DP.XmasSelf()
 	ok(selfSh and selfSh:IsShown(), "self BALLER shades kept on 24 Dec")
-	ok(selfHt and selfHt:IsShown(), "self Santa hat shown on 24 Dec")
-	ok(selfHt.lastUp > selfSh.lastUp, "self Santa hat sits above self BALLER shades")
+	eq(looseHat(driver), nil, "no hat that stands on the screen by itself")
 
 	-- Rider's screen: BOB's GLOW UP suppressed, Santa hat shown on BOB
 	eq(RP.GlowCount(), 0, "driver GLOW UP suppressed on 24 Dec")
@@ -190,7 +194,6 @@ test("xmas hat: overrides crown, VIG, badge, Pioneer emblem, GLOW UP; keeps BALL
 	DW.Fire("SETTINGS", "xmasHat")
 	w:advance(0.5)
 	eq(hatOn(driver, TESTCHAR), nil, "setting off hides plate Santa hat")
-	eq(DP.XmasSelf(), nil, "setting off hides self Santa hat")
 	ok(markOn(driver, TESTCHAR) ~= nil, "setting off restores VIG crown")
 	ok(DP.SelfCrown() and DP.SelfCrown():IsShown(), "setting off restores self crown")
 	ok(DP.GlowSelf() ~= nil, "setting off restores self GLOW UP")
@@ -218,15 +221,24 @@ test("xmas hat: /wuber xmas (on/off/toggle), Settings toggle, and combat safety"
 	W.SlashCommand("xmas on")
 	eq(W.XmasPreview(), true, "xmas on sets preview override")
 	eq(W.XmasHatOn(), true, "XmasHatOn is true under preview override")
-	ok(P.XmasSelf() ~= nil, "self Santa hat appears under preview override")
+	w:addBot("Snow Friend")
+	W.drivers = W.drivers or {}
+	W.IsVig = function(k) return k == W.Key("Snow Friend") end
+	c:showPlate("Snow Friend", { force = true })
+	P.XmasSweep()
+	local hat = hatOn(c, "Snow Friend")
+	ok(hat and hat:IsShown(), "another Wuber player has one under preview override")
+	eq(looseHat(c), nil, "the player's own screen has none by itself")
 
 	-- Combat hides self hat, leaving combat brings it back
 	c.combat = true
 	c:fire("PLAYER_REGEN_DISABLED")
-	eq(P.XmasSelf(), nil, "self Santa hat hidden in combat")
+	ok(not hat:IsShown(), "hidden in combat")
 	c.combat = false
 	c:fire("PLAYER_REGEN_ENABLED")
-	ok(P.XmasSelf() ~= nil, "self Santa hat returns after combat")
+	hat = hatOn(c, "Snow Friend")
+	ok(hat and hat:IsShown(), "back after combat")
+	eq(looseHat(c), nil, "and still none by itself")
 
 	-- Settings toggle "Christmas hat" exists, starts on, turns hat off even with preview override on
 	W.UI.OpenSettings("sound")
@@ -237,7 +249,7 @@ test("xmas hat: /wuber xmas (on/off/toggle), Settings toggle, and combat safety"
 	if ctl.put then ctl.put(false, ctl) end
 	eq(W.db.xmasHat, false, "toggle sets db.xmasHat = false")
 	eq(W.XmasHatOn(), false, "XmasHatOn false when setting off even with preview on")
-	eq(P.XmasSelf(), nil, "self Santa hat hidden when setting off")
+	eq(hatOn(c, "Snow Friend"), nil, "gone when the setting is off")
 
 	-- Turn setting back on
 	ctl:SetOn(true)
@@ -247,7 +259,7 @@ test("xmas hat: /wuber xmas (on/off/toggle), Settings toggle, and combat safety"
 	-- /wuber xmas toggle -> off, then toggle -> on, then off
 	W.SlashCommand("xmas toggle")
 	eq(W.XmasPreview(), false, "xmas toggle turns off")
-	eq(P.XmasSelf(), nil, "self Santa hat gone when preview off")
+	eq(hatOn(c, "Snow Friend"), nil, "gone when the preview is off")
 	W.SlashCommand("xmas")
 	eq(W.XmasPreview(), true, "bare /wuber xmas toggles on")
 	W.SlashCommand("xmas off")

@@ -5,7 +5,7 @@
 --   W.BallerMarkLeft, P.BallerSweep, P.BallerEnsureSelf, P.BallerSelf, P.BallerSelfTicking, P.BallerRestore, P.MarkTop, P.StackBottom,
 --   P.SelfShadesUp: the Gold Aviator Shades and the one over-head stack; 2.9.0 GLOW UP: P.GlowSweep, P.GlowSelf,
 --   P.GlowHolder, P.GlowCount, P.GlowReleaseAll, P.GLOW, and the stack's "glow" layer; 2.9.0 Christmas hat:
---   P.XmasSweep, P.XmasEnsureSelf, P.XmasReleaseAll, P.XmasHolder, P.XmasSelf, P.XmasCount;
+--   P.XmasSweep, P.XmasReleaseAll, P.XmasHolder, P.XmasCount;
 --   2.9.2 top driver ranks: P.TopRankHolder; 2.9.5: P.PlateLift, how far everything over a head goes up on a plate another
 --   nameplate addon draws)
 -- Internals: hook slot emblem (set by FX.Emblem: the Pioneers' emblems follow the same plates)
@@ -2941,6 +2941,7 @@ end)
 ---------------------------------------------------------------------------
 -- 2.9.0 Christmas hat: Santa hat over every Wuber player's head on 24 & 25 Dec (or /wuber xmas),
 -- replacing all other over-head emblems/badges/crowns/GLOW UP except BALLER shades (shown together).
+-- (2.9.7) Never over the player's own: the game gives an own character no plate, so that hat stood at a fixed place on the screen.
 ---------------------------------------------------------------------------
 
 local XM = {
@@ -2950,8 +2951,6 @@ local XM = {
 	byUnit = {},
 	free = {},
 	count = 0,
-	self = nil,
-	selfTicker = nil,
 }
 
 function XM.isWuber(key)
@@ -3039,59 +3038,6 @@ function XM.try(unit)
 	return true
 end
 
-function XM.placeSelf()
-	local h = XM.self
-	if not (h and h:IsShown()) then return end
-	local zoom = W.Num(api(GetCameraZoom))
-	if zoom and zoom < 0.8 then
-		h:SetAlpha(0)
-		return
-	end
-	h:SetAlpha(1)
-	local k = zoom and zoom > 0 and math.max(0.35, math.min(2.5, SELF_REF_ZOOM / zoom)) or 1
-	local sh = P.BallerSelf()
-	local up
-	if sh then
-		up = (W.Num(sh.lastUp) or P.SelfShadesUp()) + XM.SHADES_OFFSET
-	else
-		up = SELF_BASE
-		if api(IsMounted) == true then up = up + 22 end
-		if mooHere() then up = up + MOO_LIFT * 0.5 end
-	end
-	if h.lastK ~= k or h.lastUp ~= up then
-		h.lastK, h.lastUp = k, up
-		call(h, "SetScale", k)
-		h:ClearAllPoints()
-		h:SetPoint("BOTTOM", UIParent, "CENTER", 0, up)
-	end
-end
-
-function XM.hideSelf()
-	if XM.self then XM.self:Hide() end
-	if XM.selfTicker then
-		XM.selfTicker:Cancel()
-		XM.selfTicker = nil
-	end
-end
-
-function P.XmasEnsureSelf()
-	if not xmasOn() or W.InCombat() or W.InInstance() then
-		if (XM.self and XM.self:IsShown()) or XM.selfTicker then XM.hideSelf() end
-		return false
-	end
-	if not XM.self then
-		XM.self = XM.new()
-		XM.self.isSelf = true
-	end
-	if not XM.self:IsShown() then
-		XM.self.lastK, XM.self.lastUp = nil, nil
-		XM.self:Show()
-	end
-	XM.placeSelf()
-	if not XM.selfTicker then XM.selfTicker = W.Every(0.2, XM.placeSelf) end
-	return true
-end
-
 function P.XmasReleaseAll()
 	for unit in pairs(XM.byUnit) do XM.drop(unit) end
 end
@@ -3100,10 +3046,8 @@ function P.XmasSweep()
 	if W.InCombat() then return end
 	if not xmasOn() or W.InInstance() then
 		if XM.count > 0 then P.XmasReleaseAll() end
-		if XM.self or XM.selfTicker then XM.hideSelf() end
 		return
 	end
-	P.XmasEnsureSelf()
 	for unit, h in pairs(XM.byUnit) do
 		local key = playerKey(unit)
 		if not key or key ~= h.key or not XM.isWuber(key) or getPlate(unit) ~= h.plate then
@@ -3123,10 +3067,6 @@ function P.XmasHolder(unit)
 	return (h and h:IsShown()) and h or nil
 end
 
-function P.XmasSelf()
-	return (XM.self and XM.self:IsShown()) and XM.self or nil
-end
-
 function P.XmasCount() return XM.count end
 
 W.On("PLAYER_REGEN_DISABLED", function()
@@ -3139,7 +3079,6 @@ W.On("PLAYER_REGEN_DISABLED", function()
 	for _, h in pairs(GL.byUnit) do h:Hide() h.back:Hide() end -- (2.9.0) GLOW UP: hidden at once, nothing moved
 	if GL.self and GL.self:IsShown() then GL.self:Hide() GL.self.back:Hide() end
 	for _, h in pairs(XM.byUnit) do if h:IsShown() then h:Hide() end end
-	XM.hideSelf()
 end)
 W.On("PLAYER_REGEN_ENABLED", function()
 	for _, h in pairs(byUnit) do
@@ -3185,7 +3124,6 @@ W.On("PLAYER_ENTERING_WORLD", function()
 	P.BallerReleaseAll()
 	P.GlowReleaseAll()
 	P.XmasReleaseAll()
-	XM.hideSelf()
 	GL.hideSelf()
 	P.glowRestack = true
 	if ballerSelf and ballerSelf:IsShown() then hideSelfShades() end -- (an instance hides them; the sweep below brings them back)
@@ -3225,5 +3163,4 @@ W.OnLogin(function()
 	W.Safe("baller restore", P.BallerRestore)
 	W.Every(2, function() P.Sweep() P.BallerSweep() P.GlowSweep() P.XmasSweep() end)
 	P.EnsureSelf()
-	P.XmasEnsureSelf()
 end)
