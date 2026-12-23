@@ -10,7 +10,7 @@
 -- API: Eats.ShopDraw, Eats.DrawOffers, Eats.SHOP_WORDS
 -- Internals: WORDS, NOTE, MAX_ROWS, made, offerHolders, cancelNotice, openAskInnChat, lastScrollReady, refreshOffersScroll, buildShop, para, pill, stepper, rankRow, put, listed, has, canMake,
 --   offers, kindChoices, pickedIndex, drawKind, drawMore, marks, mark, rowLabel, drawList, drawSheet, drawStatus, buildOffer, drawOffer
---   (2.9.9) sh.fee: the fee Order has shown long enough to be read (KitMod.ReadPrice), the most a press orders at;
+--   (2.9.9) sh.fee: the fee Order has shown long enough to be read, by ReadPrice of UI.Kit: the most a press orders at;
 --   sh.said[Mage key]: the same for the fee on her row, handed over when the player picks her
 -- Uses: UI.Kit, Eats.Core, Eats.Switch, Eats.Items, Eats.Net, Eats.Mage, Eats.Order, UI.Eats.Card, UI.Eats.Console
 -- Later: (none)
