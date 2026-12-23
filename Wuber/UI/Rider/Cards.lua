@@ -1129,14 +1129,14 @@ end
 
 -- The drivers a search lists, and whether some are there by their name alone. The whole name of a place, or a short one ("tb"):
 -- those who go there, nobody else. Text that may be either ("Gadget"): the drivers of that name too, and then the list is
--- called "Matching drivers", never "Drivers to Gadgetzan". A whole name nobody goes to still finds a driver called so.
+-- called "Matching drivers", never "Drivers to Gadgetzan". A whole name nobody goes to lists nobody (and offers the bell).
 local function found(all, filter)
 	local list, byName = {}, false
 	for _, d in ipairs(all) do if matches(d, filter) then list[#list + 1] = d end end
 	if not (filter and filter.place) then return list, false end
 	local text = filter.text or filter.place
 	local whole = W.NormPlace(text) == W.NormPlace(filter.place) or text:lower() == tostring(W.PlaceLabel(filter.place)):lower()
-	if whole and #list > 0 then return list, false end
+	if whole then return list, false end
 	for _, d in ipairs(all) do
 		if not goesTo(d, filter.place) and namedSo(d, filter.text) then list[#list + 1] = d; byName = true end
 	end

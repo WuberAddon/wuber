@@ -57,3 +57,13 @@ test("v297 search: with nobody going there, letters inside a name list nobody", 
 	ok(not has(seen, "Gadgetzan Taxi"), "no driver to Gadgetzan under Thunder Bluff: " .. seen:sub(1, 400))
 	T.clean(w)
 end)
+
+test("v297 search: a whole place name nobody goes to lists nobody, not even a driver named after it", function()
+	local w, typed = world({ { "Mia Runner", "Undercity", "Ratchet Taxi" } })
+	local seen, title = typed("Ratchet")
+	ok(not has(seen, "Ratchet Taxi"), "the driver to Undercity is not listed: " .. seen:sub(1, 400))
+	ok(title ~= "Matching drivers", "no list of matching drivers: " .. tostring(title))
+	seen = typed("Ratchet Taxi")
+	ok(has(seen, "Ratchet Taxi"), "their own name still finds them: " .. seen:sub(1, 400))
+	T.clean(w)
+end)
