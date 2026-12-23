@@ -10,7 +10,8 @@
 -- API: Eats.ShopDraw, Eats.DrawOffers, Eats.SHOP_WORDS
 -- Internals: WORDS, NOTE, MAX_ROWS, made, offerHolders, cancelNotice, openAskInnChat, lastScrollReady, refreshOffersScroll, buildShop, para, pill, stepper, rankRow, put, listed, has, canMake,
 --   offers, kindChoices, pickedIndex, drawKind, drawMore, marks, mark, rowLabel, drawList, drawSheet, drawStatus, buildOffer, drawOffer
---   (2.9.7) sh.fee: the fee Order has shown long enough to be read (KitMod.ReadPrice), the most a press orders at
+--   (2.9.7) sh.fee: the fee Order has shown long enough to be read (KitMod.ReadPrice), the most a press orders at;
+--   sh.said[Mage key]: the same for the fee on her row, handed over when the player picks her
 -- Uses: UI.Kit, Eats.Core, Eats.Switch, Eats.Items, Eats.Net, Eats.Mage, Eats.Order, UI.Eats.Card, UI.Eats.Console
 -- Later: (none)
 -- Events: listens Listen EATS, On PLAYER_REGEN_ENABLED, On GROUP_ROSTER_UPDATE, On BAG_UPDATE_DELAYED, On BAG_UPDATE_COOLDOWN, On PLAYER_CONTROL_GAINED, On PLAYER_CONTROL_LOST; fires (none)
@@ -303,7 +304,7 @@ local function loadLastStacks(c)
 end
 
 local function buildShop(card, holder, inner)
-	local sh = { holder = holder, inner = inner, st = { mode = "list", water = 0, food = 0 }, rows = {}, fee = KitMod.ReadPrice() }
+	local sh = { holder = holder, inner = inner, st = { mode = "list", water = 0, food = 0 }, rows = {}, fee = KitMod.ReadPrice(), said = {} }
 	local st = sh.st
 	local function redraw() if type(Eats.RefreshCard) == "function" then Eats.RefreshCard() end end
 	local function act(fn)
@@ -342,7 +343,7 @@ local function buildShop(card, holder, inner)
 			if st.changing and (st.water + st.food) > 0 then w, f = st.water, st.food end
 			st.mode, st.mage, st.water, st.food, st.waterId, st.foodId = "sheet", c.key, w, f, nil, nil
 			st.more, st.changing, st.reveal = false, nil, true -- (Ride home's list brings Order into view once)
-			sh.fee.Pick()
+			sh.fee.Pick(sh.said[c.key] and sh.said[c.key].Read(c.key))
 		end))
 	end
 	sh.head = para(holder, inner, "body", "white", "medium")
@@ -465,6 +466,8 @@ local function drawList(sh, y)
 		local r = sh.rows[i]
 		if c then
 			sh.shownMages[i] = c
+			sh.said[c.key] = sh.said[c.key] or KitMod.ReadPrice()
+			sh.said[c.key].Say(c.key, tonumber(c.fee) or 0)
 			r:SetLabel(rowLabel(c))
 			T.Tip(r, rowLabel(c))
 			y = put(sh.holder, r, true, y)
