@@ -157,7 +157,10 @@ test("fx.nameplates: the tooltip line - founder, driver with price and destinati
 	W.drivers[bob] = { badge = "bolt", price = 5000, dest = "Undercity" }
 	text, red, green, blue = P.TooltipLine(bob)
 	ok(text:find("Wuber driver \194\183 " .. W.Money(5000) .. " to Undercity", 1, true), "driver: " .. tostring(text)) -- Nameplates.lua:453-470
-	ok(near(red, 0.804) and near(green, 0.490) and near(blue, 0.961), "violet")
+	-- (3.0: the theme's violet, paler, as the words over the world have it; it was a violet of its own)
+	local pale = P.TINT.pale
+	ok(near(red, pale[1]) and near(green, pale[2]) and near(blue, pale[3]), "the theme's violet")
+	ok(blue > 0.9 and red > green and blue > red, "which is violet")
 	W.drivers[bob] = { badge = "bolt", dest = "Undercity" }
 	ok(P.TooltipLine(bob):find("Wuber driver \194\183 to Undercity", 1, true), "no price: just the destination")
 	W.drivers[bob] = { badge = "bolt" }

@@ -7,7 +7,7 @@
 --   P.GlowHolder, P.GlowCount, P.GlowReleaseAll, P.GLOW, and the stack's "glow" layer; 2.9.0 Christmas hat:
 --   P.XmasSweep, P.XmasEnsureSelf, P.XmasReleaseAll, P.XmasHolder, P.XmasSelf, P.XmasCount;
 --   2.9.2 top driver ranks: P.TopRankHolder; 2.9.5: P.PlateLift, how far everything over a head goes up on a plate another
---   nameplate addon draws)
+--   nameplate addon draws; 3.0.0: P.Shine, P.TINT, the theme's and the look's colours as they show in the game world)
 -- Internals: hook slot emblem (set by FX.Emblem: the Pioneers' emblems follow the same plates)
 -- Uses: Theme.Widgets
 --   (T.PioneerLook, T.PioneerBadge, T.PIONEER are read at run time)
@@ -52,6 +52,34 @@ local Worn = {
 	ahead = function() return W.GlowAhead ~= nil and W.GlowAhead() end,
 	rose = function(key) return W.GlowRose and W.GlowRose(key) or nil end,
 }
+
+-- (3.0.0) The colours, from the theme and the look in force. What is drawn over heads lies on the game world, never on a page of
+-- Wuber's: most of it is light, added to what is behind it, and the words stand on a dark plate of their own. A light theme's
+-- violet or amber is a dark ink made for paper and would be next to nothing there, so P.Shine makes it as bright as it takes.
+-- Written into the same tables again with every change of theme or look (Tint.paint, at the end of the file): nothing here is
+-- worked out while something moves.
+local Tint = {
+	gold = { 0.976, 0.773, 0.243 }, warm = { 1, 0.847, 0.4 }, amber = { 0.976, 0.635, 0.243 }, -- (Classic's, until the login)
+	violet = { 0.663, 0.455, 0.961 }, pale = { 0.778, 0.640, 0.974 }, -- (pale: violet for words and for SUPERNOVA)
+	black = { 0, 0, 0 },
+}
+P.TINT = Tint
+
+-- P.Shine(colour, out) -> out: a colour (as T.RGB takes it) as it shows in the world: itself where it reads on black, else its own hue
+-- as bright as it goes, and from there paler until it does
+function P.Shine(colour, out)
+	local T = W.Theme
+	out = out or {}
+	out[1], out[2], out[3] = T.RGB(colour)
+	local r, g, b = out[1], out[2], out[3]
+	local best = math.max(r, g, b, 0.01)
+	for i = 0, 20 do
+		if T.Contrast(out, Tint.black) >= 4.5 then break end
+		local k = i / 20
+		out[1], out[2], out[3] = r / best + (1 - r / best) * k, g / best + (1 - g / best) * k, b / best + (1 - b / best) * k
+	end
+	return out
+end
 
 local MAX_FRAMES = 10
 local CROWN_SIZE = 46        -- px: the crown frame (the crown fills about 80% of it)
@@ -234,7 +262,8 @@ local function newHolder(kind, badge)
 		call(pill, "EnableMouse", false)
 		pill:SetPoint("LEFT", emb, "RIGHT", 4, 0)
 		if T and type(T.Rounded) == "function" then
-			pill.bg = T.Rounded(pill, "black", 8, "BACKGROUND", 0)
+			-- (the island's colours: dark in every theme and look, with a gold that reads on it)
+			pill.bg = T.Rounded(pill, T.Look("island.fill"), 8, "BACKGROUND", 0)
 			if pill.bg and pill.bg.SetAlpha then pill.bg:SetAlpha(0.78) end
 		end
 		local fs = T and type(T.Text) == "function" and T.Text(pill, "sub", "gold", "LEFT", "bold") or pill:CreateFontString(nil, "OVERLAY")
@@ -243,6 +272,12 @@ local function newHolder(kind, badge)
 		end
 		fs:SetPoint("LEFT", pill, "LEFT", 6, 0)
 		frame.pill, frame.name = pill, fs
+		frame.Paint = function(self)
+			if not (T and T.Look) then return end
+			if self.pill.bg then self.pill.bg:SetColor(T.Look("island.fill"), 1) end
+			self.name:SetTextColor(T.RGB(T.Look("island.tag")))
+		end
+		frame:Paint()
 		frame.SetTopRank = function(self, tid, label)
 			label = W.Str(label) or ""
 			if tid and self.emblem and self.topTitleId ~= tid then
@@ -646,21 +681,22 @@ local PIN_ICON = "|TInterface\\AddOns\\Wuber\\Media\\pin:14:14|t"
 
 local function lineFor(key)
 	local isVig = type(W.IsVig) == "function" and W.IsVig(key) == true
-	local vigSub = isVig and ("\n" .. W.Theme.Code("amber") .. CROWN_ICON_GOLD .. " " .. W.L["Very Important Geezer"] .. "|r") or ""
+	local vigSub = isVig and ("\n" .. W.Theme.Code(Tint.amber) .. CROWN_ICON_GOLD .. " " .. W.L["Very Important Geezer"] .. "|r") or ""
 	if W.IsCreator(key) then
-		return CROWN_ICON .. " " .. W.L["Wuber founder"] .. vigSub, 0.976, 0.773, 0.243
+		return CROWN_ICON .. " " .. W.L["Wuber founder"] .. vigSub, W.Theme.RGB(Tint.gold)
 	end
 	-- a Pioneer's line (under the driver's, when he drives)
 	local pioneer = pioneerOf(key)
 	local pio = pioneer and W.Theme.PIONEER[pioneer]
+	local pioTint = pio and P.Shine(pio.colour)
 	local d = driverFor(key)
 	if not d then
 		if pio then
-			local r, g, b = W.Theme.RGB(pio.colour)
+			local r, g, b = W.Theme.RGB(pioTint)
 			return PIN_ICON .. " " .. pio.tip .. vigSub, r, g, b
 		end
 		if isVig then
-			local r, g, b = W.Theme.RGB("amber")
+			local r, g, b = W.Theme.RGB(Tint.amber)
 			return CROWN_ICON_GOLD .. " " .. W.L["Very Important Geezer"], r, g, b
 		end
 		return nil
@@ -673,7 +709,7 @@ local function lineFor(key)
 	elseif dest then
 		text = text .. " · " .. W.Lf("to %s", dest)
 	end
-	if pio then text = text .. "\n" .. W.Theme.Code(pio.colour) .. pio.tip .. "|r" end
+	if pio then text = text .. "\n" .. W.Theme.Code(pioTint) .. pio.tip .. "|r" end
 	if isVig then text = text .. vigSub end
 	local rode = W.RodeWith(key)
 	if rode == 1 then
@@ -684,8 +720,8 @@ local function lineFor(key)
 	local topId, _, topTitle = topRankFor(key)
 	local icon = topId and topTitleIcon(topId) or badgeIcon(W.Str(d.badge), key)
 	if topTitle then text = W.L[topTitle] .. " · " .. text end
-	if topId then return icon .. text, 0.976, 0.773, 0.243 end
-	return icon .. text, 0.804, 0.490, 0.961
+	local r, g, b = W.Theme.RGB(topId and Tint.gold or Tint.pale)
+	return icon .. text, r, g, b
 end
 P.TooltipLine = lineFor
 
@@ -917,7 +953,8 @@ function P.CastPortalUpdate()
 			h.book:ClearAllPoints()
 			h.book:SetPoint("CENTER", h, "CENTER", 0, 0)
 		end
-		if cast.gold then h.book.tintOverride = { 0.976, 0.773, 0.243 } else h.book.tintOverride = nil end
+		-- (without gold only white art takes the theme's violet: the older portal is painted in its own)
+		h.book.tintOverride = cast.gold and Tint.gold or h.book.def and h.book.def.tint and Tint.violet or nil
 		h.book.texSet = false
 		cast.unit, cast.opened, cast.closing = unit, cast.opened or clock(), nil
 		h:SetScript("OnUpdate", castAnimate)
@@ -1046,7 +1083,7 @@ function P.BeamOn(riderKey, casterKey, gold)
 	local okT = pcall(h.art.SetTexture, h.art, "Interface\\AddOns\\Wuber\\Media\\fx\\" .. sheet.file)
 	if okT then pcall(h.art.SetBlendMode, h.art, "ADD") end
 	if gold == nil then gold = beamGoldFor(riderKey, W.Str(casterKey) and W.Key(W.Str(casterKey)) or nil) end
-	local c = gold and { 0.976, 0.773, 0.243 } or info.tint or fx.AD_VIOLET
+	local c = gold and Tint.gold or Tint.violet
 	h.art:SetVertexColor(c[1], c[2], c[3], 1)
 	h.art:SetTexCoord(fx.FrameCoords(info.sheet, info.first))
 	local run = { start = clock(), gold = gold == true, dur = info.count / info.fps }
@@ -1217,7 +1254,7 @@ local function ballerNewHolder()
 	h.sparkle = h:CreateTexture(nil, "BACKGROUND")
 	h.sparkle:SetTexture("Interface\\AddOns\\Wuber\\Media\\glow")
 	call(h.sparkle, "SetBlendMode", "ADD")
-	h.sparkle:SetVertexColor(0.976, 0.773, 0.243, 0.35)
+	h.sparkle:SetVertexColor(Tint.gold[1], Tint.gold[2], Tint.gold[3], 0.35)
 	h.sparkle:SetSize(BALLER_SIZE * 1.4, BALLER_SIZE * 1.4)
 	h.sparkle:SetPoint("CENTER", h, "CENTER", 0, 0)
 	h.art = h:CreateTexture(nil, "ARTWORK")
@@ -1554,8 +1591,8 @@ local GL = {
 	-- between the burst and the new tier, and never more than three layers (flash, burst, shock; burst, shock, first part)
 	IN_SECS = 0.25, IN_FIRST = 0.7, IN_AFTER = 0.8, IN_STEP = 0.1, BURST_DONE = 1.3, CALM = 0.6,
 	GLINT_MIN = 6, GLINT_MAX = 10,
-	GOLD = { 0.976, 0.773, 0.243 }, WARM = { 1, 0.847, 0.4 }, AMBER = { 0.976, 0.635, 0.243 }, NOVA = { 1, 0.95, 0.82 },
-	HOT = { 1, 0.984, 0.902 }, VIOLET = { 0.784, 0.635, 1 }, WHITE = { 1, 1, 1 },
+	-- (the theme's: Tint. White and white-hot are the heat of the light, the same in every theme)
+	GOLD = Tint.gold, WARM = Tint.warm, AMBER = Tint.amber, VIOLET = Tint.pale, HOT = { 1, 0.984, 0.902 }, WHITE = { 1, 1, 1 },
 	-- the painted sheets (W.GLOW.ART .. file): columns, rows, frames, frames a second, the frame a still shows (Reduce
 	-- motion and effects Light/Off: Google's still frames). The v4 sheets are white (tinted in code); the stars keep
 	-- their painted colours.
@@ -1835,7 +1872,7 @@ function GL.sheetTex(parent, layer, sub, name, a, blend)
 	return t
 end
 
--- a white sheet tinted (col: one of GL.GOLD, AMBER, NOVA, WHITE)
+-- a white sheet tinted (col: one of GL.GOLD, WARM, AMBER, VIOLET, WHITE)
 function GL.tint(t, col)
 	if t and col then t:SetVertexColor(col[1], col[2], col[3], 1) end
 end
@@ -3128,7 +3165,34 @@ W.Listen("DRIVERS", function()
 	if xmasOn() then P.XmasSweep() end
 end)
 
+-- the theme or the look changed: the colours again, and what is over heads now in them (what waits in a pool takes them when it is
+-- used, or here)
+function Tint.paint()
+	local T = W.Theme
+	for name, from in pairs({ gold = "primary.fill", warm = "primary.hover" }) do P.Shine(T.Look(from), Tint[name]) end
+	P.Shine("amber", Tint.amber)
+	P.Shine("accent", Tint.violet)
+	for i = 1, 3 do Tint.pale[i] = Tint.violet[i] + (1 - Tint.violet[i]) * 0.34 end
+	for _, list in ipairs({ byUnit, free.toprank }) do
+		for _, h in pairs(list) do if h.Paint then h:Paint() end end
+	end
+	local g = Tint.gold
+	local function sparkle(h) if h and h.sparkle then h.sparkle:SetVertexColor(g[1], g[2], g[3], 0.35) end end
+	for _, h in pairs(ballerByUnit) do sparkle(h) end
+	for _, h in ipairs(ballerFree) do sparkle(h) end
+	sparkle(ballerSelf)
+	for _, h in pairs(GL.byUnit) do GL.tints(h, h.tier or 1) end
+	if GL.self and GL.self.tier then GL.tints(GL.self, GL.self.tier) end
+	local book = cast.holder and cast.holder.book
+	if book then
+		book.texSet = false
+		if book.Refresh then book:Refresh() end
+	end
+	emblem("Paint")
+end
 W.OnLogin(function()
+	W.Theme.OnTheme(Tint, Tint.paint)
+	W.Safe("plates colours", Tint.paint)
 	hookTooltip()
 	W.Every(2, function() P.Sweep() P.BallerSweep() P.GlowSweep() P.XmasSweep() end)
 	P.EnsureSelf()

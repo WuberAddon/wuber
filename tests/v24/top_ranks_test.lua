@@ -370,7 +370,11 @@ test("v292 top ranks: over-head nameplate boundary 4999 vs 5000/99999, Reduce mo
 	local holder = P.TopRankHolder(unit)
 	ok(holder and holder:IsShown(), "toprank holder shows over friendly nameplate")
 	ok(holder.emblem and texName(holder.emblem.tex):lower():find("title_emblems_top", 1, true), "holder emblem uses title_emblems_top")
-	ok(holder.name and holder.name.wuberColor == "gold", "holder driver name is gold")
+	-- (3.0: the gold of the look's dark plate; the theme's own is the brown of a price in a light theme)
+	local nr, ng, nb = holder.name:GetTextColor()
+	local gr, gg, gb = W.Theme.RGB(W.Theme.Look("island.tag"))
+	eq(("%.3f %.3f %.3f"):format(nr, ng, nb), ("%.3f %.3f %.3f"):format(gr, gg, gb), "holder driver name in the look's gold")
+	ok(nr > 0.9 and ng > 0.7 and nb < 0.3, "which is gold")
 	eq(holder:GetScale(), 1, "holder fixed at scale 1 (no Scale animation on text)")
 
 	-- Reduce motion: holder emblem stays still at frame 0
