@@ -610,6 +610,7 @@ local function applyTurnRow(row, from, place, t, me, askedAt)
 				-- turn and gone K.ROW_LIFE s later unless she speaks herself (Net.Beacons hands her word to RingRider.firstHand).
 				-- A channel only adds: a row her whisper still keeps stays as it is, whatever a channel said after.
 				d.told, d.toldBy, d.toldAt, d.toldAge = true, from, t, 0
+				d.state, d.saidState = d.saidState or d.state, nil -- (2.9.9: a told row is never offered; its state is as told)
 				L.told[key] = { vouchers = { [from] = t }, firsts = {}, tellers = {}, since = t, goneAt = t }
 				TT.st.demoted = (TT.st.demoted or 0) + 1
 				L.changed = true

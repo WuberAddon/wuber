@@ -364,6 +364,25 @@ test("299 one place: a table with the driver's own row, or another's that says o
 	T.clean(w)
 end)
 
+test("299 one place: a table that says the driver is gone makes it a told row with no trace of this", function()
+	local w, r = rider(18)
+	local RL, TT, NAME, TIA = r.W.Mod("Net.RingList"), r.W.Mod("Net.RingTurn").TT, "Place Changer", "Tia Teller"
+	roam(w, r, NAME, { chat = "CHANNEL" })
+	say(w, r, TIA, C, { price = 90000 })
+	eq(paused(r, NAME), true, "setup")
+	row(r, NAME).whisperAt = nil -- (heard over the channel alone)
+	TT.asked[r.W.Key(TIA)] = { at = r.env.GetTime() }
+	w:inject(TIA, r.W.Encode("Z", unpack((RL.buildZ("f", { { name = NAME, state = "g", price = 0, age = 0, mark = 1 } }, nil, C)))), "WHISPER", r)
+	local d = row(r, NAME)
+	eq(d.told, true, "a told row now")
+	eq(d.state, "open", "as it was said")
+	eq(d.saidState, nil, "nothing left of it")
+	eq(#r.W.DriverList.OpenFor(C, 80000), 0, "and not offered")
+	say(w, r, NAME, C)
+	eq(row(r, NAME).state, "paused", "their own next word: as before")
+	T.clean(w)
+end)
+
 test("299 one place: Wuber Eats is not in it", function()
 	local E = dofile(T.dir .. "/eats/lib.lua")(T)
 	local w = T.newWorld({ seed = 15 })
