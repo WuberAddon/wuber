@@ -101,47 +101,43 @@ function H.listFiles(dir, ext)
 	return out
 end
 
--- An addon's TOC field ("OptionalDeps", "Dependencies"...) as a list of names
-local EMPTY = {}
-local OPT = { tocField = {}, tocFiles = {}, bindings = {}, specialMetas = {}, dependsGen = 0, measureCache = setmetatable({}, { __mode = "kv" }), wrapCache = setmetatable({}, { __mode = "kv" }) }
-function OPT.isRepo(path)
-	if H.memFiles[path] ~= nil then return false end
-	if select(2, basePath(path)) then return false end
-	for _, root in pairs(H.ADDONS) do
-		if path:sub(1, #root + 1) == root .. "/" then return true end
+-- (speed) EMPTY: the one empty table of every texture and text, which have no children and no scripts. Writing into it raises.
+local EMPTY = setmetatable({}, { __newindex = function() error("harness: a write into the table that textures and texts share", 2) end })
+local OPT = { specialMetas = {}, dependsGen = 0, texts = {} }
+-- (speed) The text of an addon file in this checkout is read once a process: every window loads the same 450 files. Only in these four
+-- folders, which nothing writes to while tests run (the shards of one run share them); a changed copy, an old version or a file in memory
+-- is read every time. The file is still opened each time: one that is gone, or has another length, is read again.
+OPT.repoDirs = { H.ADDONS.Wuber .. "/", H.root .. "/lab/WuberLab/", H.ADDONS.RitualRides .. "/", H.ADDONS.Wuber1 .. "/" }
+function OPT.fileText(path)
+	local ours = false
+	if H.memFiles[path] == nil and not select(2, basePath(path)) then
+		for i = 1, #OPT.repoDirs do
+			local d = OPT.repoDirs[i]
+			if path:sub(1, #d) == d then ours = true break end
+		end
 	end
-	if H.RR_TOMBSTONE and path:sub(1, #H.RR_TOMBSTONE + 1) == H.RR_TOMBSTONE .. "/" then return true end
-	return false
+	local f = openFile(path, "r")
+	if not f then return nil end
+	local src
+	if ours then
+		local hit, size = OPT.texts[path], f:seek("end")
+		if hit and hit.size == size then src = hit.src
+		else
+			f:seek("set", 0)
+			src = f:read("*a")
+			OPT.texts[path] = { size = size, src = src }
+		end
+	else
+		src = f:read("*a")
+	end
+	f:close()
+	return src
 end
+
+-- An addon's TOC field ("OptionalDeps", "Dependencies"...) as a list of names
 function H.tocField(addon, field, dirOverride)
 	local dir = dirOverride or H.ADDONS[addon]
-	if not dir then return {} end
-	local tocPath = dir .. "/" .. addon .. ".toc"
-	if OPT.isRepo(tocPath) then
-		local cached = OPT.tocField[tocPath]
-		if not cached then
-			cached = {}
-			local f = openFile(tocPath, "r")
-			if f then
-				for line in f:lines() do
-					local k, v = line:gsub("\r", ""):match("^##%s*([%w]+)%s*:%s*(.-)%s*$")
-					if k then
-						local list = cached[k]
-						if not list then list = {} cached[k] = list end
-						for n in v:gmatch("[^,%s]+") do list[#list + 1] = n end
-					end
-				end
-				f:close()
-			end
-			OPT.tocField[tocPath] = cached
-		end
-		local list = cached[field]
-		if not list then return {} end
-		local out = {}
-		for i = 1, #list do out[i] = list[i] end
-		return out
-	end
-	local f = openFile(tocPath, "r")
+	local f = dir and openFile(dir .. "/" .. addon .. ".toc", "r")
 	if not f then return {} end
 	local out = {}
 	for line in f:lines() do
@@ -176,30 +172,8 @@ end
 -- the .lua files of an addon's TOC, in order
 function H.tocFiles(addon, dirOverride)
 	local dir = dirOverride or H.ADDONS[addon]
-	local tocPath = dir .. "/" .. addon .. ".toc"
-	if OPT.isRepo(tocPath) then
-		local cached = OPT.tocFiles[tocPath]
-		if cached == nil then
-			local f = openFile(tocPath, "r")
-			if not f then
-				OPT.tocFiles[tocPath] = false
-				return nil
-			end
-			cached = {}
-			for line in f:lines() do
-				line = line:gsub("\r", ""):gsub("%s+$", ""):gsub("^%s+", "")
-				if line ~= "" and not line:match("^#") then cached[#cached + 1] = (line:gsub("\\", "/")) end
-			end
-			f:close()
-			OPT.tocFiles[tocPath] = cached
-		end
-		if not cached then return nil end
-		local out = {}
-		for i = 1, #cached do out[i] = cached[i] end
-		return out, dir
-	end
 	local out = {}
-	local f = openFile(tocPath, "r")
+	local f = openFile(dir .. "/" .. addon .. ".toc", "r")
 	if not f then return nil end
 	for line in f:lines() do
 		line = line:gsub("\r", ""):gsub("%s+$", ""):gsub("^%s+", "")
@@ -427,49 +401,44 @@ H.made = {}
 -- text, so a file a test rewrites is compiled again. The text is read as loadfile reads it (text mode).
 H.chunks = {}
 function H.compiled(path)
-	local repo = OPT.isRepo(path)
-	if repo then
-		local hit = H.chunks[path]
-		if hit and hit.repo then return hit.fn end
-		local chunk, err = loadfile(path)
-		if chunk then H.chunks[path] = { repo = true, fn = chunk } end
-		return chunk, err
-	end
-	local f = openFile(path, "r")
-	local src = f and f:read("*a")
-	if f then f:close() end
+	local src = OPT.fileText(path)
 	local hit = src and H.chunks[path]
 	if hit and hit.src == src then return hit.fn end
 	local chunk, err
-	if H.memFiles[path] ~= nil or select(2, basePath(path)) then
-		chunk, err = loadstring(src or "", "@" .. path)
-	elseif src and src:sub(1, 3) ~= "\239\187\191" and src:sub(1, 1) ~= "#" then
-		chunk, err = loadstring(src, "@" .. path)
-	else
-		chunk, err = loadfile(path)
-	end
+	if H.memFiles[path] ~= nil or select(2, basePath(path)) then chunk, err = loadstring(src or "", "@" .. path) else chunk, err = loadfile(path) end
 	if chunk and src then H.chunks[path] = { src = src, fn = chunk } end
 	return chunk, err
 end
 
-function H.release()
-	H.forbidOrphans = {}
-	for _, client in ipairs(H.made) do
+-- keep (a number): the first so many windows stay; without it every one goes.
+function H.release(keep)
+	keep = keep or 0
+	if keep == 0 then H.forbidOrphans = {} end
+	for i = #H.made, keep + 1, -1 do
+		local client = H.made[i]
 		for _, obj in ipairs(client.widgets or {}) do S[obj] = nil end
 		client.widgets, client.frames, client.eventFrames = {}, {}, nil
+		H.made[i] = nil
 	end
-	H.made = {}
+	if keep == 0 then H.made = {} end
 end
 
 local classes = {}
 H.classes = classes -- (surface guard hook 1/3)
 local metas = {}
+-- (speed) flatOwners[class name][method] = the class that has it, so a read looks in one table and not up the whole line. A method given
+-- to a class later (a test's, a tool's) may stand before the one noted here: the note of that name goes, in every class, and the next
+-- read looks for it again. (One that is taken away reads as nil in its class, and the read looks again too.)
 local flatOwners = {}
+OPT.classMeta = { __newindex = function(c, k, v)
+	rawset(c, k, v)
+	for _, owner in pairs(flatOwners) do owner[k] = nil end
+end }
 local usedMethod = H.used.method
 local strByte = string.byte
 local function class(name, parent)
 	local p = parent and classes[parent] or nil
-	local c = { __name = name, __parent = p }
+	local c = setmetatable({ __name = name, __parent = p }, OPT.classMeta)
 	classes[name] = c
 	return c
 end
@@ -1378,17 +1347,7 @@ end
 local function effScale(obj)
 	local s = S[obj]
 	if not s then return 1 end
-	local c = s.client
-	if not c then
-		local sc = 1
-		while s do
-			sc = sc * (s.scale or 1)
-			local p = s.parent
-			s = p and S[p]
-		end
-		return sc
-	end
-	local _, sgen = OPT.layoutGen(c)
+	local _, sgen = OPT.layoutGen(s.client)
 	return OPT.effScaleGen(s, sgen)
 end
 H.effScale = effScale
@@ -1481,10 +1440,8 @@ end
 local function rect4(obj, depth)
 	local s = S[obj]
 	if not s then return nil end
-	local c = s.client
-	local gen, sgen = 0, 0
-	if c then gen, sgen = OPT.layoutGen(c) end
-	local useCache = c ~= nil and H.textMetrics == nil and H.measuredWidths == nil and H.measuredCut == nil
+	local gen, sgen = OPT.layoutGen(s.client)
+	local useCache = H.textMetrics == nil and H.measuredWidths == nil and H.measuredCut == nil
 	local l, b, w, h = OPT.rect4Gen(obj, depth or 0, gen, sgen, useCache)
 	return l, b, w, h
 end
@@ -2060,28 +2017,6 @@ local function markStale(self)
 end
 H.fontPending = fontPending
 H.markStale = markStale
-function OPT.cachedMeasure(fn, th, text, px, weight)
-	local mc = OPT.measureCache
-	local entry = mc[fn]
-	local r = th.READABLE
-	local ru = (r and r.under) or false
-	local rb = (r and r.by) or false
-	if not entry or entry.ru ~= ru or entry.rb ~= rb then
-		entry = { ru = ru, rb = rb, byPx = {} }
-		mc[fn] = entry
-	end
-	local byPx = entry.byPx[px]
-	if not byPx then byPx = {} entry.byPx[px] = byPx end
-	local wk = weight or false
-	local byT = byPx[wk]
-	if not byT then byT = {} byPx[wk] = byT end
-	local hit = byT[text]
-	if hit ~= nil then return hit end
-	local ok, a = pcall(fn, text, px, weight)
-	local val = (ok and tonumber(a)) or false
-	byT[text] = val
-	return val
-end
 local function measureFS(self, text, asGame)
 	local s = S[self]
 	local c = s.client
@@ -2089,39 +2024,23 @@ local function measureFS(self, text, asGame)
 	local px = rawget(self, "wuberPx")
 	local v
 	if type(th) == "table" and type(th.MeasureText) == "function" and px and th.poppins ~= false then
-		local fn = th.MeasureText
-		local canCache = c._origMeasureText ~= nil and fn == c._origMeasureText
 		local weight = rawget(self, "wuberWeight")
 		local tp = H.TEXT_PIXELS
 		if type(tp) == "table" and tonumber(tp.px) then
 			local k = tonumber(tp.px) * effScale(self)
 			local sum = 0
-			local track = tonumber(tp.track) or 0
-			local ceilSnap = tp.snap == "ceil"
 			for ch in text:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
-				local a
-				if canCache then
-					a = OPT.cachedMeasure(fn, th, ch, px, weight)
-				else
-					local ok, res = pcall(fn, ch, px, weight)
-					a = (ok and tonumber(res)) or false
-				end
-				if a then
+				local ok, a = pcall(th.MeasureText, ch, px, weight)
+				if ok and tonumber(a) then
 					local p = a / 1.03 * k
-					p = ceilSnap and math.ceil(p - 1e-6) or math.floor(p + 0.5)
-					sum = sum + p + track
+					p = tp.snap == "ceil" and math.ceil(p - 1e-6) or math.floor(p + 0.5)
+					sum = sum + p + (tonumber(tp.track) or 0)
 				end
 			end
 			v = sum / k
 		else
-			local a
-			if canCache then
-				a = OPT.cachedMeasure(fn, th, text, px, weight)
-			else
-				local ok, res = pcall(fn, text, px, weight)
-				a = (ok and tonumber(res)) or false
-			end
-			if a then v = a / 1.03 * H.GAME_TEXT_MARGIN H.rule("font.small-width") end
+			local ok, a = pcall(th.MeasureText, text, px, weight)
+			if ok and tonumber(a) then v = a / 1.03 * H.GAME_TEXT_MARGIN H.rule("font.small-width") end
 		end
 	end
 	v = v or (#text * ((s.font and s.font.size) or 12) * 0.5)
@@ -2177,97 +2096,29 @@ local function breakUnits(word)
 	return out
 end
 local function wrapLines(self, text, room, asGame)
-	local s = S[self]
-	local anyBreak = s and s.nonSpaceWrap
-	local tp = H.TEXT_PIXELS
-	local c = s and s.client
-	local th = c and type(c.W) == "table" and c.W.Theme
-	local px = rawget(self, "wuberPx")
-	local weight = rawget(self, "wuberWeight")
-	local fsize = (s and s.font and s.font.size) or 12
-	local stale = (asGame and s and s.stale) or false
-	local poppins = type(th) == "table" and th.poppins ~= false and th.MeasureText or false
-	local r = type(th) == "table" and th.READABLE or nil
-	local ru = (r and r.under) or false
-	local rb = (r and r.by) or false
-	local canCache = s ~= nil and tp == nil and (not poppins or (c._origMeasureText ~= nil and poppins == c._origMeasureText))
-	if canCache then
-		local wc = OPT.wrapCache[s]
-		if wc and wc.text == text and wc.room == room and wc.asGame == (asGame or false)
-			and wc.anyBreak == (anyBreak or false) and wc.px == px and wc.weight == weight
-			and wc.fsize == fsize and wc.stale == stale and wc.poppins == poppins
-			and wc.ru == ru and wc.rb == rb and wc.margin == H.GAME_TEXT_MARGIN
-			and wc.staleWidth == H.STALE_WIDTH then
-			if wc.ruleHits > 0 then
-				local rh = H.ruleHits["font.small-width"]
-				if not rh then rh = { n = 0, tests = {} } H.ruleHits["font.small-width"] = rh end
-				rh.n = rh.n + wc.ruleHits
-				local t = H.testName or "(outside a test)"
-				rh.tests[t] = (rh.tests[t] or 0) + wc.ruleHits
-			end
-			return wc.lines, wc.wide
-		end
-	end
-	local ruleBefore = canCache and H.ruleHits["font.small-width"] and H.ruleHits["font.small-width"].n or 0
 	local slop = 1
-	local limit = room + slop
 	local lines = 0
-	local wide
+	local anyBreak = S[self] and S[self].nonSpaceWrap
 	for para in (text .. "\n"):gmatch("(.-)\n") do
 		local cur = ""
 		lines = lines + 1
-		if anyBreak then
-			for word in para:gmatch("%S+") do
-				local parts = breakUnits(word)
-				for i = 1, #parts do
-					local part = parts[i]
-					local pw = measureFS(self, part, asGame)
-					if pw > limit then wide = pw break end
-					local try = cur == "" and part or (cur .. (i == 1 and " " or "") .. part)
-					if cur ~= "" and measureFS(self, try, asGame) > limit then
-						lines, cur = lines + 1, part
-					else
-						cur = try
-					end
-				end
-				if wide then break end
-			end
-		else
-			for word in para:gmatch("%S+") do
-				local pw = measureFS(self, word, asGame)
-				if pw > limit then wide = pw break end
-				if cur == "" then
-					cur = word
+		for word in para:gmatch("%S+") do
+			local parts = anyBreak and breakUnits(word) or { word }
+			for i, part in ipairs(parts) do
+				if measureFS(self, part, asGame) > room + slop then return lines, measureFS(self, part, asGame) end
+				local try = cur == "" and part or (cur .. (i == 1 and " " or "") .. part)
+				if cur ~= "" and measureFS(self, try, asGame) > room + slop then
+					lines, cur = lines + 1, part
 				else
-					local try = cur .. " " .. word
-					if measureFS(self, try, asGame) > limit then
-						lines, cur = lines + 1, word
-					else
-						cur = try
-					end
+					cur = try
 				end
 			end
 		end
-		if wide then break end
 	end
-	if canCache then
-		local ruleAfter = H.ruleHits["font.small-width"] and H.ruleHits["font.small-width"].n or 0
-		OPT.wrapCache[s] = {
-			text = text, room = room, asGame = asGame or false, anyBreak = anyBreak or false,
-			px = px, weight = weight, fsize = fsize, stale = stale, poppins = poppins,
-			ru = ru, rb = rb, margin = H.GAME_TEXT_MARGIN, staleWidth = H.STALE_WIDTH, lines = lines, wide = wide,
-			ruleHits = ruleAfter - ruleBefore,
-		}
-	end
-	if wide then return lines, wide end
 	return lines
 end
 local function plainText(s)
-	local raw = s.text or ""
-	if s._plainRaw == raw then return s._plain end
-	local p = raw:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "WW"):gsub("|n", "\n")
-	s._plainRaw, s._plain = raw, p
-	return p
+	return (s.text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "WW"):gsub("|n", "\n")
 end
 function H.textLines(self)
 	local s = S[self]
@@ -2911,7 +2762,7 @@ function Button:SetNormalFontObject(o)
 	local f = fontObj(o)
 	if not f then argerr(self, "SetNormalFontObject", "Usage: SetNormalFontObject(font)") end
 	st(self).normalFont = f
-	if st(self).fontString then S[st(self).fontString].font = f end
+	if st(self).fontString then S[st(self).fontString].font = f OPT.bumpLayout(st(self)) end
 end
 function Button:SetHighlightFontObject(o) end
 function Button:SetDisabledFontObject(o) end
@@ -3179,6 +3030,7 @@ local function syncTip(self)
 		S[fs].text = t
 		S[fs].shown = t ~= nil
 	end
+	OPT.bumpLayout(s)
 end
 H.syncTip = syncTip
 function Tooltip:SetOwner(owner, anchor, x, y)
@@ -4033,9 +3885,7 @@ end
 -- one frame of every client: OnUpdate scripts and animations. Returns true if any script/scroller/animation ran.
 function World:frame(dt)
 	local ran = false
-	local clients = self.clients
-	for ci = 1, #clients do
-		local c = clients[ci]
+	for _, c in ipairs(self.clients) do -- (ipairs: a script may close a window or open one while the frame runs)
 		if c.alive then
 			local list = c.updaters
 			for i = 1, #list do
@@ -4046,10 +3896,8 @@ function World:frame(dt)
 					runScript(f, "OnUpdate", dt)
 				end
 			end
-			local sc = c.scrollers
-			if sc then
-				for i = 1, #sc do
-					local sf = sc[i]
+			if c.scrollers then
+				for _, sf in ipairs(c.scrollers) do
 					local ss = S[sf]
 					if ss.scripts.OnScrollRangeChanged and ss.shown and visible(sf) then
 						ran = true
@@ -4075,6 +3923,8 @@ function World:frame(dt)
 	return ran
 end
 
+OPT.frame = World.frame
+
 -- Runs the clock forward, firing every timer that falls due and every frame on the way.
 function World:advance(seconds)
 	local target = self.time + seconds
@@ -4082,9 +3932,8 @@ function World:advance(seconds)
 	-- ever added (World:after, a repeat: both bump self.seq) or removed here (the list gets shorter)
 	local best, index
 	local seenN, seenSeq, timers = -1, -1, nil
-	local step = self.frameStep
 	while true do
-		local ts = self.timers
+		local ts, step = self.timers, self.frameStep -- (a timer may change the step: read every time round)
 		local n = #ts
 		if n ~= seenN or self.seq ~= seenSeq or ts ~= timers then
 			best, index = nil, nil
@@ -4099,8 +3948,9 @@ function World:advance(seconds)
 		if nextFrame <= target and (not best or nextFrame <= best.at) then
 			self.time = nextFrame
 			self.lastFrame = nextFrame
-			if not self:frame(step) then
-				-- nothing ran this frame, so nothing can become active until the next timer or target
+			if self:frame(step) == false and self.frame == OPT.frame then
+				-- (speed) no script, scroll view or animation ran, and between two timers nothing else can start one: the frames up to
+				-- the next timer (or the end) are only counted. A test's own frame function gets every frame.
 				local limit = (best and best.at < target) and best.at or target
 				local drawn = self.drawn or 0
 				local lf = self.lastFrame
@@ -8701,7 +8551,9 @@ function World:addClient(name, opts)
 		local v = api[k]
 		if v ~= nil then
 			if usedApi[k] == nil and type(k) == "string" then H.noteUse("api", k, nil, 2) end
-			if client.envReady then fast[k] = v end
+			-- (speed) answered by the plain table from now on; not before an addon's use is noted (H.used.api), and never while the API
+			-- is still being made. client.api's writes, hooksecurefunc and probeFail take the answer out again.
+			if client.envReady and usedApi[k] ~= nil then fast[k] = v end
 			return v
 		end
 		v = BASE[k]
@@ -8862,67 +8714,27 @@ function World:addClient(name, opts)
 	client.gameBindings, client.gameKeys = {}, {}
 	for _, addon in ipairs(client.addons) do
 		local dir = client.addonDirs and client.addonDirs[addon] or H.ADDONS[addon]
-		local bpath = dir and (dir .. "/Bindings.xml")
-		if bpath and OPT.isRepo(bpath) then
-			local cached = OPT.bindings[bpath]
-			if cached == nil then
-				local fh = openFile(bpath, "rb")
-				if not fh then
-					OPT.bindings[bpath] = false
-				else
-					local xml = fh:read("*a"):gsub("<!%-%-.-%-%->", "")
-					fh:close()
-					cached = {}
-					local pos = 1
-					while true do
-						local s, e, attrs, selfClose = xml:find("<Binding%s+([^>]-)(/?)>", pos)
-						if not s then break end
-						local b = { addon = addon, body = "" }
-						for k, v in attrs:gmatch('([%w_]+)%s*=%s*"([^"]*)"') do b[k] = v end
-						pos = e + 1
-						if selfClose ~= "/" then
-							local bs, be = xml:find("</Binding>", pos, true)
-							if bs then b.body = xml:sub(pos, bs - 1) pos = be + 1 end
-						end
-						cached[#cached + 1] = b
-					end
-					OPT.bindings[bpath] = cached
+		local fh = dir and openFile(dir .. "/Bindings.xml", "rb")
+		if fh then
+			local xml = fh:read("*a"):gsub("<!%-%-.-%-%->", "")
+			fh:close()
+			local pos = 1
+			while true do
+				local s, e, attrs, selfClose = xml:find("<Binding%s+([^>]-)(/?)>", pos)
+				if not s then break end
+				local b = { addon = addon, body = "" }
+				for k, v in attrs:gmatch('([%w_]+)%s*=%s*"([^"]*)"') do b[k] = v end
+				pos = e + 1
+				if selfClose ~= "/" then
+					local bs, be = xml:find("</Binding>", pos, true)
+					if bs then b.body = xml:sub(pos, bs - 1) pos = be + 1 end
 				end
-			end
-			if cached then
-				for i = 1, #cached do
-					local b = cached[i]
-					local cp = {}
-					for k, v in pairs(b) do cp[k] = v end
-					client.gameBindings[#client.gameBindings + 1] = cp
-				end
-			end
-		else
-			local fh = bpath and openFile(bpath, "rb")
-			if fh then
-				local xml = fh:read("*a"):gsub("<!%-%-.-%-%->", "")
-				fh:close()
-				local pos = 1
-				while true do
-					local s, e, attrs, selfClose = xml:find("<Binding%s+([^>]-)(/?)>", pos)
-					if not s then break end
-					local b = { addon = addon, body = "" }
-					for k, v in attrs:gmatch('([%w_]+)%s*=%s*"([^"]*)"') do b[k] = v end
-					pos = e + 1
-					if selfClose ~= "/" then
-						local bs, be = xml:find("</Binding>", pos, true)
-						if bs then b.body = xml:sub(pos, bs - 1) pos = be + 1 end
-					end
-					client.gameBindings[#client.gameBindings + 1] = b
-				end
+				client.gameBindings[#client.gameBindings + 1] = b
 			end
 		end
 	end
 	client.W = client.ns.Wuber
 	client.RR = client.ns.RitualRides
-	if client.W and type(client.W.Theme) == "table" and type(client.W.Theme.MeasureText) == "function" then
-		client._origMeasureText = client.W.Theme.MeasureText
-	end
 	-- Tests start with an empty starter list (W.SEEDS) unless opts.seeds is set;
 	-- founders on W.FOUNDER_RULESET remain so founder-discovery tests still have them.
 	if client.W and type(client.W.SEEDS) == "table" and (not opts.seeds or type(opts.seeds) == "table") then

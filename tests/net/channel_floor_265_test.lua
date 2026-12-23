@@ -41,7 +41,7 @@ end
 local MINUTES = 20
 local function evening(seed, state)
 	local w = T.newWorld({ seed = seed })
-	w.channelCycle, w.channelSlots, w.channelLimit, w.frameStep = true, true, 20, 1
+	w.channelCycle, w.channelSlots, w.channelLimit = true, true, 20
 	local d = T.driver(w, ANITA)
 	local d2 = T.driver(w, BEA, { spot = "Orgrimmar" })
 	local r = T.rider(w, TESTCHAR)
@@ -135,10 +135,7 @@ local function play(states)
 	local res = {}
 	for _, state in ipairs(states) do res[state] = {} end
 	for seed = 1, SEEDS do
-		for _, state in ipairs(states) do
-			local row = cachedEvening(seed, state)
-			res[state][#res[state] + 1] = row
-		end
+		for _, state in ipairs(states) do res[state][seed] = cachedEvening(seed, state) end
 	end
 	local lines = {}
 	for _, state in ipairs(states) do

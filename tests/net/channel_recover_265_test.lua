@@ -128,15 +128,11 @@ test("channel 2.6.5: sends refused after every join: tried again after 10, 30 an
 	local mark = #w.addonLog
 	local at = {}
 	local t0 = w.time
-	local prevLeave = w.leaveChannel
-	function w.leaveChannel(self, client, cname, now_)
-		local r1, r2 = prevLeave(self, client, cname, now_)
+	for _ = 1, 6600 do
+		w:advance(1)
 		local n = d.leftChannels or 0
 		if n > last then at[#at + 1] = w.time - t0; last = n end
-		return r1, r2
 	end
-	w:advance(6600)
-	w.leaveChannel = prevLeave
 	local shown = {}
 	for i, s in ipairs(at) do shown[i] = string.format("%.0f", s) end
 	local list = table.concat(shown, ", ")

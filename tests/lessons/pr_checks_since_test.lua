@@ -22,65 +22,45 @@ local function sh(cmd)
 	os.remove(path)
 	return out
 end
-local _ROOT
-local function root()
-	if not _ROOT then _ROOT = sh("pwd"):gsub("%s+$", "") end
-	return _ROOT
-end
+local ROOT = sh("pwd"):gsub("%s+$", "")
 local REAL_LUA = (os.getenv("WUBER_LUA") ~= "" and os.getenv("WUBER_LUA")) or (arg and arg[-1]) or "lua5.1"
-local madeDir = {}
 local function put(path, text)
-	local dir = path:match("^(.*)/[^/]+$")
-	if dir and not madeDir[dir] then
-		sh('mkdir -p "' .. dir .. '"')
-		madeDir[dir] = true
-	end
+	sh('mkdir -p "$(dirname "' .. path .. '")"')
 	local f = assert(io.open(path, "wb"))
 	f:write(text)
 	f:close()
 	if path:match("%.sh$") then sh('chmod +x "' .. path .. '"') end
 end
-local function newdir(tag) seq = seq + 1 return tmpbase() .. "/wuber-prsince-" .. tag .. "-" .. os.time() .. "-" .. tostring({}):gsub("%W", "") .. "-" .. seq end
+local function newdir(tag) return tmpbase() .. "/wuber-prsince-" .. tag .. "-" .. os.time() .. "-" .. tostring({}):gsub("%W", "") .. "-" .. seq end
 local function git(d, cmd) return (sh('cd "' .. d .. '" && git -c user.name=t -c user.email=t@t ' .. cmd):gsub("%s+$", "")) end
-local function commit(d, msg) sh('cd "' .. d .. '" && git add -A && git -c user.name=t -c user.email=t@t commit -qm "' .. msg .. '"') end
+local function commit(d, msg) git(d, "add -A") git(d, 'commit -qm "' .. msg .. '"') end
 local function head(d) return git(d, "rev-parse HEAD") end
 
-local sharedGateTree, sharedGateBase
 local function tree()
-	if not sharedGateTree then
-		local d = newdir("gate")
-		local r = root()
-		local dirs = { d .. "/tools", d .. "/Wuber/Locales", d .. "/Wuber/Core", d .. "/tests/mutation" }
-		for _, p in ipairs(dirs) do madeDir[p] = true end
-		sh('mkdir -p "' .. table.concat(dirs, '" "') .. '" && cd "' .. r .. '/tools" && cp pr-checks.sh pr-scope.lua cpu-friendly.sh below-normal.py text-scope.sh "' .. d .. '/tools/"')
-		put(d .. "/Wuber/Locales/deDE.lua", 'L["Waiting"] = "Warten"\n')
-		put(d .. "/Wuber/Core/Net.lua", "return 1\n")
-		put(d .. "/tests/mutation/old_test.lua", "-- old\n")
-		put(d .. "/tests/run.lua", "local NOT_AUTO = { lib = true,\n\tfixtures = true }\n")
-		put(d .. "/tools/quick-check.sh", '#!/bin/bash\necho "$*" >> quick.txt\nif [ -n "$FAKE_PICKED" ]; then echo "picked: $FAKE_PICKED"; fi\n'
-			.. 'if [ -n "$FAKE_QUICK_FAIL" ]; then echo "quick-check: FAIL: x"; exit 1; fi\necho "quick-check: PASS (1 tests)"\n')
-		put(d .. "/fakelua.sh", '#!/bin/bash\nif [ "$1" = tools/pr-scope.lua ]; then exec "' .. REAL_LUA .. '" "$@"; fi\necho "$*" >> calls.txt\n'
-			.. 'echo "GAUNTLET layout result=pass shots=9 problems=0 known=0 covered=0 daylight=0 routes=0 languages=0"\n')
-		put(d .. "/fakepy.sh", "#!/bin/bash\necho '0 hits'\n")
-		put(d .. "/.gitignore", "tests/out/\ncalls.txt\nquick.txt\nfake*.sh\n")
-		sharedGateBase = sh('cd "' .. d .. '" && git init -q . && git add -A && git -c user.name=t -c user.email=t@t commit -qm base && git branch -q base && git checkout -q -b work && git rev-parse base'):match("(%x+)%s*$")
-		sharedGateTree = d
-	else
-		sh('cd "' .. sharedGateTree .. '" && git checkout -q -f base && git reset -q --hard ' .. sharedGateBase .. ' && git checkout -q -B work ' .. sharedGateBase .. ' && (git branch -D other >/dev/null 2>&1 || true) && git clean -qfd && rm -f calls.txt quick.txt tests/out/pr-checks-pass*.txt')
-	end
-	return sharedGateTree
+	local d = newdir("gate")
+	sh('mkdir -p "' .. d .. '/tools" && cd "' .. ROOT .. '/tools" && cp pr-checks.sh pr-scope.lua cpu-friendly.sh below-normal.py text-scope.sh "' .. d .. '/tools/"')
+	put(d .. "/Wuber/Locales/deDE.lua", 'L["Waiting"] = "Warten"\n')
+	put(d .. "/Wuber/Core/Net.lua", "return 1\n")
+	put(d .. "/tests/mutation/old_test.lua", "-- old\n")
+	put(d .. "/tests/run.lua", "local NOT_AUTO = { lib = true,\n\tfixtures = true }\n")
+	put(d .. "/tools/quick-check.sh", '#!/bin/bash\necho "$*" >> quick.txt\nif [ -n "$FAKE_PICKED" ]; then echo "picked: $FAKE_PICKED"; fi\n'
+		.. 'if [ -n "$FAKE_QUICK_FAIL" ]; then echo "quick-check: FAIL: x"; exit 1; fi\necho "quick-check: PASS (1 tests)"\n')
+	put(d .. "/fakelua.sh", '#!/bin/bash\nif [ "$1" = tools/pr-scope.lua ]; then exec "' .. REAL_LUA .. '" "$@"; fi\necho "$*" >> calls.txt\n'
+		.. 'echo "GAUNTLET layout result=pass shots=9 problems=0 known=0 covered=0 daylight=0 routes=0 languages=0"\n')
+	put(d .. "/fakepy.sh", "#!/bin/bash\necho '0 hits'\n")
+	put(d .. "/.gitignore", "tests/out/\ncalls.txt\nquick.txt\nfake*.sh\n")
+	git(d, "init -q .")
+	commit(d, "base")
+	git(d, "branch -q base")
+	git(d, "checkout -q -b work")
+	return d
 end
 local function checks(d, args, env)
-	return sh(': > "' .. d .. '/calls.txt" && : > "' .. d .. '/quick.txt"; unset WUBER_SUITE_LOCK WUBER_SLOW_SECS FAKE_PICKED FAKE_QUICK_FAIL; cd "' .. d .. '" && export WUBER_WOW_RUNNING=0 WUBER_CORES=32 ' .. (env or "")
+	sh('cd "' .. d .. '" && : > calls.txt && : > quick.txt')
+	return sh('unset WUBER_SUITE_LOCK WUBER_SLOW_SECS FAKE_PICKED FAKE_QUICK_FAIL; cd "' .. d .. '" && export WUBER_WOW_RUNNING=0 WUBER_CORES=32 ' .. (env or "")
 		.. ' && WUBER_LUA="' .. d .. '/fakelua.sh" PYTHON="' .. d .. '/fakepy.sh" bash tools/pr-checks.sh . --base base ' .. (args or "--mode fast") .. '; echo "exit=$?"')
 end
-local function read(d, f)
-	local fh = io.open(d .. "/" .. f, "rb")
-	if not fh then return "" end
-	local s = fh:read("*a")
-	fh:close()
-	return (s:gsub("%s+$", ""))
-end
+local function read(d, f) return (sh('cat "' .. d .. '/' .. f .. '" 2>/dev/null'):gsub("%s+$", "")) end
 local function sinceOf(d) return read(d, "quick.txt"):match("%-%-since (%S+)") end
 local function words(d, s) put(d .. "/Wuber/Locales/deDE.lua", 'L["Waiting"] = "' .. s .. '"\n') commit(d, "words") end
 local function code(d, n) put(d .. "/Wuber/Core/Net.lua", "return " .. n .. "\n") commit(d, "code " .. n) end
@@ -185,31 +165,24 @@ T.test("pr-checks: the default light gate runs no layout or languages pass, and 
 	eq(sinceOf(d), first, "the next light run starts at the last light PASS: " .. out)
 end)
 
--- quick-check on a throwaway tree with a made-up coverage map (shared across the qc/select tests, reset to base before each)
-local sharedQcTree, sharedQcBase
+-- quick-check on a throwaway tree with a made-up coverage map
 local function qcTree()
-	if not sharedQcTree then
-		local d = newdir("qc")
-		local r = root()
-		local dirs = { d .. "/tools", d .. "/tests/fixtures", d .. "/Wuber/Locales", d .. "/Wuber/Core", d .. "/tests/locale", d .. "/tests/localisation", d .. "/tests/theme", d .. "/tests/busyzones", d .. "/tests/core" }
-		for _, p in ipairs(dirs) do madeDir[p] = true end
-		sh('mkdir -p "' .. table.concat(dirs, '" "') .. '" && cd "' .. r .. '/tools" && cp quick-check.sh quick-select.lua tests-for.lua gates.lua "' .. d .. '/tools/"')
-		put(d .. "/tests/run.lua", "local NOT_AUTO = { lib = true,\n\tfixtures = true }\n")
-		put(d .. "/Wuber/Locales/deDE.lua", 'L["a"] = "b"\n')
-		put(d .. "/Wuber/Core/Net.lua", "return 1\n")
-		put(d .. "/tests/locale/words_test.lua", "-- x\n")
-		put(d .. "/tests/localisation/glyph_coverage_test.lua", "-- x\n")
-		put(d .. "/tests/theme/fit_test.lua", "-- x\n")
-		put(d .. "/tests/busyzones/zones_test.lua", "-- reads Wuber/Locales\n")
-		put(d .. "/tests/core/other_test.lua", "-- x\n")
-		put(d .. "/.gitignore", "tests/out/\nmap.txt\n")
-		put(d .. "/map.txt", "loads every file\tLocales/deDE.lua,Core/Net.lua\nonly loads words\tLocales/deDE.lua\nnet only\tCore/Net.lua\n")
-		sharedQcBase = sh('cd "' .. d .. '" && git init -q . && git add -A && git -c user.name=t -c user.email=t@t commit -qm base && git branch -q base && git rev-parse base'):match("(%x+)%s*$")
-		sharedQcTree = d
-	else
-		sh('cd "' .. sharedQcTree .. '" && git reset -q --hard ' .. sharedQcBase .. ' && git clean -qfd')
-	end
-	return sharedQcTree
+	local d = newdir("qc")
+	sh('mkdir -p "' .. d .. '/tools" "' .. d .. '/tests/fixtures" && cd "' .. ROOT .. '/tools" && cp quick-check.sh quick-select.lua tests-for.lua gates.lua "' .. d .. '/tools/"')
+	put(d .. "/tests/run.lua", "local NOT_AUTO = { lib = true,\n\tfixtures = true }\n")
+	put(d .. "/Wuber/Locales/deDE.lua", 'L["a"] = "b"\n')
+	put(d .. "/Wuber/Core/Net.lua", "return 1\n")
+	put(d .. "/tests/locale/words_test.lua", "-- x\n")
+	put(d .. "/tests/localisation/glyph_coverage_test.lua", "-- x\n")
+	put(d .. "/tests/theme/fit_test.lua", "-- x\n")
+	put(d .. "/tests/busyzones/zones_test.lua", "-- reads Wuber/Locales\n")
+	put(d .. "/tests/core/other_test.lua", "-- x\n")
+	put(d .. "/.gitignore", "tests/out/\nmap.txt\n")
+	put(d .. "/map.txt", "loads every file\tLocales/deDE.lua,Core/Net.lua\nonly loads words\tLocales/deDE.lua\nnet only\tCore/Net.lua\n")
+	git(d, "init -q .")
+	commit(d, "base")
+	git(d, "branch -q base")
+	return d
 end
 local function list(d)
 	return sh('cd "' .. d .. '" && QC_MAP="' .. d .. '/map.txt" QC_CACHE="' .. d .. '/none" WUBER_LUA="' .. REAL_LUA .. '" bash tools/quick-check.sh . --since base --no-surface --list')
@@ -251,7 +224,7 @@ end)
 T.test("quick-select: names the changed file that ran in the most tests, never a locale file", function()
 	local d = qcTree()
 	sh('mkdir -p "' .. d .. '/out"')
-	local out = sh('cd "' .. root() .. '" && "' .. REAL_LUA .. '" tools/quick-select.lua --map="' .. d .. '/map.txt" --out="' .. d .. '/out" Wuber/Locales/deDE.lua Wuber/Core/Net.lua')
+	local out = sh('cd "' .. ROOT .. '" && "' .. REAL_LUA .. '" tools/quick-select.lua --map="' .. d .. '/map.txt" --out="' .. d .. '/out" Wuber/Locales/deDE.lua Wuber/Core/Net.lua')
 	ok(out:find("picked: 2 tests picked because of Wuber/Core/Net.lua", 1, true), out)
 	ok(out:find("selected 2 tests", 1, true), out)
 end)

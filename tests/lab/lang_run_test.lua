@@ -65,57 +65,38 @@ local function said(c, text)
 end
 
 local ASKED = { "LNG-0", "LNG-1", "LNG-2", "LNG-3", "LNG-4", "LNG-5", "LNG-6", "LNG-7", "LNG-8", "LNG-9", "LNG-12", "LNG-13" }
-local LNG_SCREENS = { "home_search", "console_open", "crew", "wizard_notlock", "messages", "messages_edit", "a_lang_row" }
-local LNG_SET = {}
-for _, id in ipairs(LNG_SCREENS) do LNG_SET[id] = true end
+local langCount = {}
 
-local function partitionLangScreens(want)
-	local p1, rest = {}, {}
-	for _, id in ipairs(want) do
-		if LNG_SET[id] then p1[#p1 + 1] = id else rest[#rest + 1] = id end
-	end
-	-- Interleave remaining screens so fake-game skipped screens are spread evenly across both halves (balancing CPU time too).
-	local p2, p3 = {}, {}
-	for i, id in ipairs(rest) do
-		if i % 2 == 1 then p2[#p2 + 1] = id else p3[#p3 + 1] = id end
-	end
-	return p1, p2, p3
-end
-
-local function checkLangSubset(loc, partLabel, w, c, subset, checkLngAndReloads)
-	eq(c.W.Locale.Code(), loc, "the fake client shows " .. loc)
-	local L = c.ns.WuberLab
-	local want = L.LangRunScreens()
-	ok(#want > 0, "the language run has screens")
-	if checkLngAndReloads then
-		-- Verify that calling RoundStart({}) with no words picks the full L.LangRunScreens() list in lang mode.
-		local gotOpts
-		local realAuto = L.AutoStart
-		L.AutoStart = function(o) gotOpts = o return false, "stub" end
-		L.RoundStart({})
-		L.AutoStart = realAuto
-		eq(gotOpts and gotOpts.lang, true, "default picks lang mode")
-		eq(gotOpts and gotOpts.exact, true, "default picks exact list")
-		eq(#(gotOpts and gotOpts.words or {}), #want, "default picks L.LangRunScreens()")
-	end
-	local last, secs, ended = walk(c, w, { words = subset })
-	ok(ended, "the walk ended")
-	print(("  [lab language run] %s (%s): %d fake s, %d screen rows"):format(loc, partLabel, secs, #(last.screens or {})))
-	eq(last.lang, true, "lastAuto.lang")
-	eq(last.mode, "lang", "lastAuto.mode")
-	eq(L.db.autoCheck.lang, true, "WuberLabDB.autoCheck.lang")
-	eq(L.db.autoCheck.mode, "lang", "WuberLabDB.autoCheck.mode")
-	local allowed, walked, extra = {}, {}, {}
-	for _, id in ipairs(subset) do allowed[id] = true end
-	for _, s in ipairs(last.screens or {}) do
-		walked[s.id] = true
-		if not allowed[s.id] then extra[#extra + 1] = s.id end
-	end
-	local missing = {}
-	for _, id in ipairs(subset) do if not walked[id] then missing[#missing + 1] = id end end
-	print(("  [lab language run] %s (%s): %d of %d screens walked; no row: %s"):format(loc, partLabel, #subset - #missing, #subset, table.concat(missing, ", ")))
-	ok(#missing * 5 <= #subset, "walked nearly every screen in " .. partLabel .. "; no row: " .. table.concat(missing, ", "))
-	if checkLngAndReloads then
+for _, loc in ipairs({ "deDE", "zhCN", "koKR" }) do
+	test("lab language run: " .. loc .. " picks the language run, walks only its screens, answers LNG-0..13 over two reloads", function()
+		local w = newWorld()
+		w:addClient("Mia Runner", { spot = "Undercity", class = "WARLOCK" })
+		local c = client(w, loc)
+		eq(c.W.Locale.Code(), loc, "the fake client shows " .. loc)
+		local L = c.ns.WuberLab
+		local want = L.LangRunScreens()
+		ok(#want > 0, "the language run has screens")
+		local last, secs, ended = walk(c, w, {})
+		ok(ended, "the walk ended")
+		print(("  [lab language run] %s: language run walk %d fake s, %d screen rows"):format(loc, secs, #(last.screens or {})))
+		eq(last.lang, true, "lastAuto.lang")
+		eq(last.mode, "lang", "lastAuto.mode")
+		eq(L.db.autoCheck.lang, true, "WuberLabDB.autoCheck.lang")
+		eq(L.db.autoCheck.mode, "lang", "WuberLabDB.autoCheck.mode")
+		local allowed, walked, extra, distinct = {}, {}, {}, 0
+		for _, id in ipairs(want) do allowed[id] = true end
+		for _, s in ipairs(last.screens or {}) do
+			if not walked[s.id] then distinct = distinct + 1 end
+			walked[s.id] = true
+			if not allowed[s.id] then extra[#extra + 1] = s.id end
+		end
+		langCount[loc] = distinct
+		-- every language-run screen is walked, except ones whose setup skips in the fake game (no row: settings_bug, rank_card, ...;
+		-- 13 of 90 on 3 Dec)
+		local missing = {}
+		for _, id in ipairs(want) do if not walked[id] then missing[#missing + 1] = id end end
+		print(("  [lab language run] %s: %d of %d language-run screens walked; no row: %s"):format(loc, #want - #missing, #want, table.concat(missing, ", ")))
+		ok(#missing * 5 <= #want, "walked nearly every language-run screen; no row: " .. table.concat(missing, ", "))
 		local steps = last.steps or {}
 		for _, id in ipairs(ASKED) do ok(steps[id] ~= nil, id .. " has a status") end
 		local loadRes
@@ -138,34 +119,8 @@ local function checkLangSubset(loc, partLabel, w, c, subset, checkLngAndReloads)
 		for _, l in ipairs(c.chatLines or {}) do if tostring(l):find("Language run finished", 1, true) then line = tostring(l) end end
 		ok(line and line:find("%d+ min %d%d s"), "the last line says how long: " .. tostring(line))
 		print("  [lab language run] " .. loc .. ": " .. tostring(line))
-	end
-	-- last, so the rest is checked too: the walk is only the requested language-run screens
-	ok(#extra == 0, "walked only language-run screens; also: " .. table.concat(extra, ", "))
-end
-
--- Split each locale's language run into 3 disjoint tests (LNG screens + 2 reloads, and two halves of the remaining screens)
--- so every shard finishes well under 60 s while walking 100% of L.LangRunScreens() and answering 100% of LNG-0..13.
-for _, loc in ipairs({ "deDE", "zhCN", "koKR" }) do
-	test("lab language run: " .. loc .. " (part 1: LNG-0..13 over two reloads + default list)", function()
-		local w = newWorld()
-		w:addClient("Mia Runner", { spot = "Undercity", class = "WARLOCK" })
-		local c = client(w, loc)
-		local p1 = partitionLangScreens(c.ns.WuberLab.LangRunScreens())
-		checkLangSubset(loc, "part 1", w, c, p1, true)
-	end)
-	test("lab language run: " .. loc .. " (part 2: first half of remaining screens)", function()
-		local w = newWorld()
-		w:addClient("Mia Runner", { spot = "Undercity", class = "WARLOCK" })
-		local c = client(w, loc)
-		local _, p2 = partitionLangScreens(c.ns.WuberLab.LangRunScreens())
-		checkLangSubset(loc, "part 2", w, c, p2, false)
-	end)
-	test("lab language run: " .. loc .. " (part 3: second half of remaining screens)", function()
-		local w = newWorld()
-		w:addClient("Mia Runner", { spot = "Undercity", class = "WARLOCK" })
-		local c = client(w, loc)
-		local _, _, p3 = partitionLangScreens(c.ns.WuberLab.LangRunScreens())
-		checkLangSubset(loc, "part 3", w, c, p3, false)
+		-- last, so the rest is checked too: the walk is only L.LangRunScreens() (not every screen whose id starts with one of them)
+		ok(#extra == 0, "walked only language-run screens; also: " .. table.concat(extra, ", "))
 	end)
 end
 

@@ -1094,7 +1094,6 @@ end)
 
 test("all for one: a driver who closes tells the other drivers before any rider; riders who held her from a table lose her within 45 s; one who asks her gets an X", function()
 	local w = T.newWorld({ seed = 38 })
-	w.frameStep = 1
 	local ds = {}
 	for i = 1, 3 do ds[i] = tDriver(w, dname(i), { netOnly = true }) end
 	T.settle(w)
@@ -1306,7 +1305,6 @@ test("spec A6: three drivers, every whisper shuffled (seeds 1 to 12): the rider 
 	local bad = {}
 	for seed = 1, 12 do
 		local w = T.newWorld({ seed = 50 + seed })
-		w.frameStep = 1
 		local ds = {}
 		for i = 1, 3 do ds[i] = tDriver(w, dname(i), { netOnly = true }) end
 		T.settle(w)

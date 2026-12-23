@@ -597,8 +597,15 @@ test("b18_upgrade_matrix: (e) nothing grows without bound across 50 reloads", fu
 	clean(w)
 end)
 
--- Split (f) into one test per historical shape (v1_early, v2_prepaid, v23_pre24) so each shard measures 12 logins instead of 36,
--- keeping the exact same 5-round median delta vs fresh baseline and 512 KB budget.
+-- (f) One test for each old shape (v1_early, v2_prepaid, v23_pre24), so the shards can share them out: each measures 12 logins, not 36.
+-- Same method as the scenes login test (tests/lib/scenecount.lua): a full collect (twice) before and after each reading, and one
+-- throw-away login of the same shape first, so first-login caches and the garbage of earlier logins do not depend on test order.
+-- The fresh baseline is measured in the same round as the old shape, right before it, so whatever the process holds at that moment
+-- (earlier tests, shard, runner) is in both figures and drops out of the difference. Five rounds, and the MIDDLE difference is kept.
+-- The lowest is not safe: after some test orders one reading of a shape comes out about 1 MB under the others (seen on the fresh
+-- shape: 8039 KB against 9004 KB for the rest), because memory that earlier tests left reachable is let go during that login. One
+-- reading can also come out higher (a table or the string table growing to its next size inside that login). The middle of five
+-- ignores up to two such readings either way. Old realistic SavedVariables must not add more than 512 KB over a fresh login.
 local function checkLoginMemoryBudget(label, makeShape)
 	local function fullCollect()
 		collectgarbage("collect")

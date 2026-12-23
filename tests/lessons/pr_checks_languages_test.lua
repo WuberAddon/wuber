@@ -25,11 +25,7 @@ local function sh(cmd)
 	os.remove(path)
 	return out
 end
-local _ROOT
-local function root()
-	if not _ROOT then _ROOT = sh("pwd"):gsub("%s+$", "") end
-	return _ROOT
-end
+local ROOT = sh("pwd"):gsub("%s+$", "")
 local REAL_LUA = (os.getenv("WUBER_LUA") ~= "" and os.getenv("WUBER_LUA")) or (arg and arg[-1]) or "lua5.1"
 local madeDir = {}
 local function put(path, text)
@@ -55,7 +51,7 @@ local function scopeTree()
 	sh('cd "' .. d .. '" && git init -q . && git add -A && git -c user.name=t -c user.email=t@t commit -qm base && git branch -q base')
 	return d
 end
-local function scope(d) return (sh('cd "' .. d .. '" && bash "' .. root() .. '/tools/text-scope.sh" base'):gsub("%s+$", "")) end
+local function scope(d) return (sh('cd "' .. d .. '" && bash "' .. ROOT .. '/tools/text-scope.sh" base'):gsub("%s+$", "")) end
 local function reset(d) sh('cd "' .. d .. '" && git reset -q --hard base && git clean -qfd') end
 
 -- guard: infra, failed before because tools/text-scope.sh did not exist (the languages pass ran only for Theme, UI and Locales)
@@ -101,7 +97,7 @@ end)
 -- guard: infra, failed before because tools/cpu-friendly.sh had no friendly_jobs (the languages pass took no game-friendly --jobs)
 T.test("cpu-friendly: friendly_jobs keeps 8 without the game; while it runs at most 2 and never more than half the cores", function()
 	local function fj(env, n)
-		return (sh('unset WUBER_WOW_RUNNING WUBER_WOW_EXE WUBER_CORES; export ' .. env .. '; . "' .. root() .. '/tools/cpu-friendly.sh"; friendly_jobs ' .. n):gsub("%s+$", ""))
+		return (sh('unset WUBER_WOW_RUNNING WUBER_WOW_EXE WUBER_CORES; export ' .. env .. '; . "' .. ROOT .. '/tools/cpu-friendly.sh"; friendly_jobs ' .. n):gsub("%s+$", ""))
 	end
 	eq(fj("WUBER_WOW_RUNNING=0 WUBER_CORES=32", "8"), "8")
 	eq(fj("WUBER_WOW_RUNNING=0 WUBER_CORES=32", ""), "8")
@@ -115,7 +111,7 @@ local sharedGateTree
 local function tree()
 	if not sharedGateTree then
 		local d = newdir("gate")
-		sh('mkdir -p "' .. d .. '/tools" && cd "' .. root() .. '/tools" && cp pr-checks.sh pr-scope.lua cpu-friendly.sh below-normal.py text-scope.sh "' .. d .. '/tools/"')
+		sh('mkdir -p "' .. d .. '/tools" && cd "' .. ROOT .. '/tools" && cp pr-checks.sh pr-scope.lua cpu-friendly.sh below-normal.py text-scope.sh "' .. d .. '/tools/"')
 		madeDir[d] = true
 		madeDir[d .. "/tools"] = true
 		put(d .. "/Wuber/Locales/deDE.lua", 'L["Waiting"] = "Warten"\n')
@@ -145,13 +141,7 @@ end
 local function checks(d, env, args)
 	return sh('unset WUBER_SHARDS WUBER_SUITE_PARENT WUBER_SUITE_NESTED WUBER_CORES WUBER_SUITE_LOCK WUBER_SUITE_CACHE WUBER_SUITE_SLOTS WUBER_SUITE_FRESH WUBER_WOW_EXE FAKE_LANG_FAIL; cd "' .. d .. '" && export ' .. env .. ' && WUBER_LUA="' .. d .. '/fakelua.sh" PYTHON="' .. d .. '/fakepy.sh" bash tools/pr-checks.sh . --base base --mode fast ' .. (args or "") .. '; echo "exit=$?"')
 end
-local function calls(d)
-	local fh = io.open(d .. "/calls.txt", "rb")
-	if not fh then return "" end
-	local s = fh:read("*a")
-	fh:close()
-	return s
-end
+local function calls(d) return sh('cat "' .. d .. '/calls.txt" 2>/dev/null') end
 
 -- guard: infra, failed before because the local gate ran the languages pass only inside the English layout check, never with the
 -- hosted job's command, and never for player text in a Drive file
@@ -236,7 +226,7 @@ local function selectTree()
 end
 local function sel(d, args)
 	sh('rm -f "' .. d .. '"/out/names-*.txt')
-	return sh('cd "' .. root() .. '" && "' .. REAL_LUA .. '" tools/quick-select.lua --map="' .. d .. '/map.txt" --out="' .. d .. '/out" --times="' .. d .. '/times.txt" ' .. args .. ' Wuber/Core/Base.lua')
+	return sh('cd "' .. ROOT .. '" && "' .. REAL_LUA .. '" tools/quick-select.lua --map="' .. d .. '/map.txt" --out="' .. d .. '/out" --times="' .. d .. '/times.txt" ' .. args .. ' Wuber/Core/Base.lua')
 end
 local function chunks(out)
 	local n, most = 0, 0
@@ -254,17 +244,8 @@ T.test("quick-select: --chunk-secs splits a whole-suite selection so no chunk is
 	out = sel(d, "--jobs=1 --chunk-secs=100")
 	eq(select(1, chunks(out)), 10, out)
 	eq(select(2, chunks(out)), 100, out)
-	local files, lines = 0, 0
-	for i = 1, 64 do
-		local fh = io.open(d .. "/out/names-" .. i .. ".txt", "rb")
-		if not fh then break end
-		files = files + 1
-		local body = fh:read("*a")
-		fh:close()
-		for _ in body:gmatch("[^\r\n]+") do lines = lines + 1 end
-	end
-	eq(tostring(files), "10")
-	eq(tostring(lines), "100", "every test in exactly one chunk")
+	eq((sh('ls "' .. d .. '"/out/names-*.txt | wc -l'):gsub("%s+", "")), "10")
+	eq((sh('cat "' .. d .. '"/out/names-*.txt | grep -c .'):gsub("%s+", "")), "100", "every test in exactly one chunk")
 	out = sel(d, "--jobs=1 --chunk-secs=100 --max-chunks=4")
 	eq(select(1, chunks(out)), 4, out)
 	out = sel(d, "--jobs=7 --chunk-secs=100")
@@ -277,7 +258,7 @@ end)
 T.test("quick-check: a version bump's selection is chunks of about QC_CHUNK_SECS, each with a limit of 300 s + 4 x its estimate", function()
 	local d = selectTree()
 	local g = newdir("qc")
-	sh('mkdir -p "' .. g .. '/tools" "' .. g .. '/tests/fixtures" && cd "' .. root() .. '/tools" && cp quick-check.sh quick-select.lua tests-for.lua gates.lua "' .. g .. '/tools/" && cp "' .. d .. '/times.txt" "' .. g .. '/tests/fixtures/test-times.txt"')
+	sh('mkdir -p "' .. g .. '/tools" "' .. g .. '/tests/fixtures" && cd "' .. ROOT .. '/tools" && cp quick-check.sh quick-select.lua tests-for.lua gates.lua "' .. g .. '/tools/" && cp "' .. d .. '/times.txt" "' .. g .. '/tests/fixtures/test-times.txt"')
 	put(g .. "/tests/run.lua", "local NOT_AUTO = { lib = true,\n\tfixtures = true }\n")
 	put(g .. "/Wuber/Core/Base.lua", 'W.VERSION = "1.0.0"\n')
 	put(g .. "/.gitignore", "tests/out/\n")

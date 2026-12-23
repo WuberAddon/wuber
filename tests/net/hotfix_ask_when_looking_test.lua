@@ -22,14 +22,6 @@ local function makeBusyD(dest)
 	return "D~1~" .. (dest or "Ratchet") .. "~1413~500~500~5000~~busy~1~0~~2.6.3"
 end
 
--- Pure timer-driven wait: raises frameStep while no UI animation is checked, then restores it.
-local function fastAdvance(w, secs, step)
-	local prev = w.frameStep
-	if (step or 5) > prev then w.frameStep = step or 5 end
-	w:advance(secs)
-	w.frameStep = prev
-end
-
 local function addOnlineDrivers(w, r, count, prefix, opts)
 	local names = {}
 	local stamp = r.env.time()
@@ -55,7 +47,7 @@ test("hotfix 03 (1): closed window asks non-favs every 600s; favs and watches st
 	for _, name in ipairs(names) do
 		base[name] = #whisperedQs(w, TESTCHAR, name)
 	end
-	fastAdvance(w, 1800)
+	w:advance(1800)
 	for _, name in ipairs(names) do
 		local got = #whisperedQs(w, TESTCHAR, name) - base[name]
 		ok(got <= 4, name .. " got at most 4 Qs in 30 min with window closed (got " .. got .. ")")
@@ -77,13 +69,13 @@ test("hotfix 03 (1): closed window asks non-favs every 600s; favs and watches st
 	T.settle(w)
 	local favBase = #whisperedQs(w, TESTCHAR, favName)
 	local otherBase = #whisperedQs(w, TESTCHAR, otherNames[1])
-	fastAdvance(w, 1800)
+	w:advance(1800)
 	local favGot = #whisperedQs(w, TESTCHAR, favName) - favBase
 	local otherGot = #whisperedQs(w, TESTCHAR, otherNames[1]) - otherBase
 	ok(favGot >= 5, "favourite still gets Q every 300 s (got " .. favGot .. ")")
 	ok(otherGot <= 4, "non-fav still waits 600 s (got " .. otherGot .. ")")
 	T.goOnline(favDriver, { dest = "Ratchet" })
-	fastAdvance(w, 320)
+	w:advance(320)
 	ok(favToasts >= 1, "FAV_ONLINE still fires when favourite starts driving")
 	T.clean(w)
 
@@ -101,13 +93,13 @@ test("hotfix 03 (1): closed window asks non-favs every 600s; favs and watches st
 	T.settle(w)
 	local wBase = {}
 	for _, name in ipairs(watchNames) do wBase[name] = #whisperedQs(w, TESTCHAR, name) end
-	fastAdvance(w, 1800)
+	w:advance(1800)
 	for _, name in ipairs(watchNames) do
 		local got = #whisperedQs(w, TESTCHAR, name) - wBase[name]
 		ok(got >= 5, "with active watch, " .. name .. " asked every 300 s (got " .. got .. ")")
 	end
 	T.goOnline(watchDriver, { dest = "Ratchet" })
-	fastAdvance(w, 320)
+	w:advance(320)
 	ok(watchHits >= 1, "WATCH_HIT rings when a driver opens at watched place")
 	T.clean(w)
 end)
@@ -404,7 +396,7 @@ test("hotfix 03 (10): opening round orders same tier by e.seen descending; ordin
 	for i = 1, 20 do offsets[i] = (21 - i) * 60 end -- Driver01 oldest (1200s ago), Driver20 newest (60s ago)
 	local names = addOnlineDrivers(w, r, 20, "OrdDrv", { atOffsets = offsets })
 	T.settle(w)
-	fastAdvance(w, 680) -- (2.6.5: no forced round after the silent ping, so the closed rounds fall at 300 s steps; open 85 s after one, when all are due)
+	w:advance(680) -- (2.6.5: no forced round after the silent ping, so the closed rounds fall at 300 s steps; open 85 s after one, when all are due)
 	local before = #whisperedQs(w, TESTCHAR)
 	r.W.UI.Toggle(true)
 	w:advance(25)
@@ -417,7 +409,7 @@ test("hotfix 03 (10): opening round orders same tier by e.seen descending; ordin
 	-- Ordinary round keeps today's order (not e.seen descending):
 	-- Close window, wait 310 s so all are due again, then run an ordinary full round (window closed or via WhisperRound("full"))
 	r.W.UI.Toggle(false)
-	fastAdvance(w, 310)
+	w:advance(310)
 	local fb = r.W.Mod("Net.Base").fb
 	-- Give Driver01 (oldest seen) an older qAt than Driver20 so today's order picks Driver01 before Driver20
 	fb.qAt[r.W.Key(names[1])] = fb.qAt[r.W.Key(names[1])] - 50

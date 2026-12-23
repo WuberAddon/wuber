@@ -13,7 +13,7 @@ local DNAMES = { "Ash", "Birch", "Clay", "Dale", "Elm", "Frost", "Gorse", "Heath
 local SUR = { "Ashvale", "Brook", "Corrin", "Dunmore" }
 
 local function slotsWorld(seed)
-	local w = T.newWorld({ realm = H.FOUNDER_REALM, seed = seed or 7, frameStep = 1 })
+	local w = T.newWorld({ realm = H.FOUNDER_REALM, seed = seed or 7 })
 	w.channelCycle, w.channelSlots, w.channelLimit = true, true, 20
 	return w
 end
