@@ -3637,7 +3637,6 @@ L["Wuber: suggested share for %s so far: %s"] = "Wuber: предложенная
 L["Lock"] = "Чернокнижник"
 
 -- FX/Nameplates.lua
-L["Your founder's crown. It shows on your card, pin and over your head by itself; it can't be picked or given to anyone else."] = "Ваша корона основателя. Она сама показывается на вашей карточке, метке и над головой; её нельзя выбрать или отдать другому."
 L["Can't change nameplates in combat. Try again after the fight."] = "Нельзя менять индикаторы здоровья в бою. Попробуйте после боя."
 L["Friendly nameplates are on: crowns and badges show over heads. Shift+V turns them off."] = "Индикаторы дружественных игроков включены: короны и значки видны над головами. Shift+V выключает их."
 L["Couldn't switch them on from here. Press Shift+V, or turn on friendly nameplates in the game's settings."] = "Отсюда включить их не удалось. Нажмите Shift+V или включите индикаторы дружественных игроков в настройках игры."
@@ -5232,6 +5231,7 @@ L["helper"] = "помощник"
 L["Show only riders summoned at %s (closed: nobody summons there now)."] = "Показать только пассажиров, призываемых в %s (закрыто: сейчас там никто не призывает)."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
+-- L["Your founder's crown. It shows on your card, pin and over your head by itself; it can't be picked or given to anyone else."] = "Ваша корона основателя. Она сама показывается на вашей карточке, метке и над головой; её нельзя выбрать или отдать другому."
 -- L["Drivers you chose to hide."] = "Водители, которых вы скрыли."
 -- L["Drag to set how much an hour of your time is worth, from 1g to 100g."] = "Перетащите, чтобы задать цену часа вашего времени, от 1з до 100з."
 -- L["Drag to set the most you'll pay for a one-tap ride, from 1g to 20g."] = "Потяните, чтобы задать максимум за поездку в один клик (от 1g до 20g)."

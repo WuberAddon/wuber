@@ -3621,7 +3621,6 @@ L["Wuber: suggested share for %s so far: %s"] = "Wuber: 지금까지 %s의 추�
 L["Lock"] = "흑마법사"
 
 -- FX/Nameplates.lua
-L["Your founder's crown. It shows on your card, pin and over your head by itself; it can't be picked or given to anyone else."] = "내 창립자 왕관입니다. 카드, 핀, 머리 위에 저절로 표시되며, 고르거나 다른 사람에게 줄 수 없습니다."
 L["Can't change nameplates in combat. Try again after the fight."] = "전투 중에는 이름표를 바꿀 수 없습니다. 전투가 끝난 뒤 다시 시도하세요."
 L["Friendly nameplates are on: crowns and badges show over heads. Shift+V turns them off."] = "아군 이름표가 켜져 있습니다: 왕관과 배지가 머리 위에 표시됩니다. Shift+V로 끌 수 있습니다."
 L["Couldn't switch them on from here. Press Shift+V, or turn on friendly nameplates in the game's settings."] = "여기서는 켤 수 없습니다. Shift+V를 누르거나 게임 설정에서 아군 이름표를 켜세요."
@@ -5126,6 +5125,7 @@ L["helper"] = "도우미"
 L["Show only riders summoned at %s (closed: nobody summons there now)."] = "%s에서 소환되는 승객만 표시합니다 (닫힘: 지금 그곳에서 소환하는 사람이 없습니다)."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
+-- L["Your founder's crown. It shows on your card, pin and over your head by itself; it can't be picked or given to anyone else."] = "내 창립자 왕관입니다. 카드, 핀, 머리 위에 저절로 표시되며, 고르거나 다른 사람에게 줄 수 없습니다."
 -- L["Drivers you chose to hide."] = "숨기기로 한 기사."
 -- L["Drag to set how much an hour of your time is worth, from 1g to 100g."] = "끌어서 내 한 시간의 가치를 1g에서 100g 사이로 정하세요."
 -- L["Drag to set the most you'll pay for a one-tap ride, from 1g to 20g."] = "드래그해 원탭 탑승의 최대 요금을 1g~20g로 설정하세요."

@@ -3621,7 +3621,6 @@ L["Wuber: suggested share for %s so far: %s"] = "Wuber: parte sugerida para %s h
 L["Lock"] = "Brujo"
 
 -- FX/Nameplates.lua
-L["Your founder's crown. It shows on your card, pin and over your head by itself; it can't be picked or given to anyone else."] = "Tu corona de fundador. Aparece sola en tu tarjeta, chincheta y sobre tu cabeza; no se puede elegir ni dar a nadie más."
 L["Can't change nameplates in combat. Try again after the fight."] = "No se pueden cambiar las placas de nombre en combate. Inténtalo de nuevo tras el combate."
 L["Friendly nameplates are on: crowns and badges show over heads. Shift+V turns them off."] = "Las placas de nombre amistosas están activadas: las coronas e insignias se ven sobre las cabezas. Shift+V las desactiva."
 L["Couldn't switch them on from here. Press Shift+V, or turn on friendly nameplates in the game's settings."] = "No se pudieron activar desde aquí. Pulsa Shift+V, o activa las placas de nombre amistosas en los ajustes del juego."
@@ -5126,6 +5125,7 @@ L["helper"] = "ayudante"
 L["Show only riders summoned at %s (closed: nobody summons there now)."] = "Mostrar solo los pasajeros invocados en %s (cerrado: ahora nadie invoca allí)."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
+-- L["Your founder's crown. It shows on your card, pin and over your head by itself; it can't be picked or given to anyone else."] = "Tu corona de fundador. Aparece sola en tu tarjeta, chincheta y sobre tu cabeza; no se puede elegir ni dar a nadie más."
 -- L["Drivers you chose to hide."] = "Conductores que elegiste ocultar."
 -- L["Drag to set how much an hour of your time is worth, from 1g to 100g."] = "Arrastra para fijar cuánto vale una hora de tu tiempo, de 1g a 100g."
 -- L["Drag to set the most you'll pay for a one-tap ride, from 1g to 20g."] = "Arrastra para fijar lo máximo que pagarás por un viaje en un toque, de 1g a 20g."

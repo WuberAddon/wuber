@@ -3621,7 +3621,6 @@ L["Wuber: suggested share for %s so far: %s"] = "Wuber : part suggérée pour %s
 L["Lock"] = "Démo"
 
 -- FX/Nameplates.lua
-L["Your founder's crown. It shows on your card, pin and over your head by itself; it can't be picked or given to anyone else."] = "Votre couronne de fondateur. Elle s'affiche d'elle-même sur votre carte, votre épingle et au-dessus de votre tête ; elle ne peut être choisie ni donnée à personne d'autre."
 L["Can't change nameplates in combat. Try again after the fight."] = "Impossible de changer les plaques de nom en combat. Réessayez après le combat."
 L["Friendly nameplates are on: crowns and badges show over heads. Shift+V turns them off."] = "Les plaques de nom amicales sont activées : couronnes et badges s'affichent au-dessus des têtes. Shift+V les désactive."
 L["Couldn't switch them on from here. Press Shift+V, or turn on friendly nameplates in the game's settings."] = "Impossible de les activer d'ici. Appuyez sur Shift+V, ou activez les plaques de nom amicales dans les options du jeu."
@@ -5126,6 +5125,7 @@ L["helper"] = "assistant"
 L["Show only riders summoned at %s (closed: nobody summons there now)."] = "Afficher seulement les passagers invoqués à %s (fermé : personne n'y invoque en ce moment)."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
+-- L["Your founder's crown. It shows on your card, pin and over your head by itself; it can't be picked or given to anyone else."] = "Votre couronne de fondateur. Elle s'affiche d'elle-même sur votre carte, votre épingle et au-dessus de votre tête ; elle ne peut être choisie ni donnée à personne d'autre."
 -- L["Drivers you chose to hide."] = "Chauffeurs que vous avez choisi de masquer."
 -- L["Drag to set how much an hour of your time is worth, from 1g to 100g."] = "Faites glisser pour fixer ce que vaut une heure de votre temps, de 1g à 100g."
 -- L["Drag to set the most you'll pay for a one-tap ride, from 1g to 20g."] = "Glissez pour fixer le maximum pour une course en un clic, de 1g à 20g."

@@ -3621,7 +3621,6 @@ L["Wuber: suggested share for %s so far: %s"] = "Wuber：%s目前的建议分成
 L["Lock"] = "术士"
 
 -- FX/Nameplates.lua
-L["Your founder's crown. It shows on your card, pin and over your head by itself; it can't be picked or given to anyone else."] = "你的创始人皇冠。它会自动显示在你的卡片、标记和头顶上；不能被选择，也不能授予其他任何人。"
 L["Can't change nameplates in combat. Try again after the fight."] = "战斗中无法更改姓名板。战斗结束后再试。"
 L["Friendly nameplates are on: crowns and badges show over heads. Shift+V turns them off."] = "友方姓名板已开启：头顶显示皇冠和徽章。Shift+V可关闭。"
 L["Couldn't switch them on from here. Press Shift+V, or turn on friendly nameplates in the game's settings."] = "无法从这里开启。请按Shift+V，或在游戏设置中开启友方姓名板。"
@@ -5126,6 +5125,7 @@ L["helper"] = "帮手"
 L["Show only riders summoned at %s (closed: nobody summons there now)."] = "只显示在%s被召唤的乘客（已关闭：现在没有人在那里召唤）。"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
+-- L["Your founder's crown. It shows on your card, pin and over your head by itself; it can't be picked or given to anyone else."] = "你的创始人皇冠。它会自动显示在你的卡片、标记和头顶上；不能被选择，也不能授予其他任何人。"
 -- L["Drivers you chose to hide."] = "你选择隐藏的司机。"
 -- L["Drag to set how much an hour of your time is worth, from 1g to 100g."] = "拖动以设置你一小时时间的价值，从1g到100g。"
 -- L["Drag to set the most you'll pay for a one-tap ride, from 1g to 20g."] = "拖动设置一键乘车的最高车费，范围 1g 至 20g。"

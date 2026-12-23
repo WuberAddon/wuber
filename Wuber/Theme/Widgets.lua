@@ -1622,11 +1622,11 @@ end
 function T.TipArea(parent, title, text, over)
 	local f = CreateFrame("Frame", nil, parent)
 	f:SetAllPoints(over or parent)
-	if type(f.SetMouseClickEnabled) == "function" then -- (else no tooltip rather than a dead spot)
-		f:EnableMouse(true)
-		f:SetMouseClickEnabled(false)
-	end
-	return T.Tip(f, title, text)
+	T.Tip(f, title, text)
+	local through = type(f.SetMouseClickEnabled) == "function" -- (else no tooltip rather than a dead spot)
+	f:EnableMouse(through)
+	if through then f:SetMouseClickEnabled(false) end -- (last: a game that turns the mouse on with the tooltip's script would have the click back)
+	return f
 end
 
 -- The tip again, now (its words changed while the mouse is over it).
