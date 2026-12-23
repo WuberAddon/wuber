@@ -69,24 +69,24 @@ not the folder.
 
 | Folder | Modules | Lines |
 |---|---|---|
-| `Wuber/Core/` | 14 | 7639 |
-| `Wuber/Locales/` | 9 | 47916 |
-| `Wuber/Net/` | 41 | 28488 |
+| `Wuber/Core/` | 14 | 7640 |
+| `Wuber/Locales/` | 9 | 47925 |
+| `Wuber/Net/` | 41 | 28712 |
 | `Wuber/Theme/` | 6 | 7279 |
 | `Wuber/Theme/Skins/` | 10 | 1144 |
 | `Wuber/FX/` | 4 | 6718 |
 | `Wuber/FX/Living/` | 2 | 5220 |
-| `Wuber/UI/` | 24 | 18661 |
-| `Wuber/UI/Rider/` | 17 | 15645 |
+| `Wuber/UI/` | 24 | 18668 |
+| `Wuber/UI/Rider/` | 17 | 15669 |
 | `Wuber/UI/Settings/` | 5 | 6644 |
 | `Wuber/UI/Map/` | 4 | 2813 |
-| `Wuber/Drive/` | 31 | 27209 |
+| `Wuber/Drive/` | 31 | 27262 |
 | `Wuber/UI/Driver/` | 17 | 20921 |
 | `Wuber/Eats/` | 11 | 3799 |
 | `Wuber/UI/Eats/` | 6 | 3519 |
 | `Wuber/Stow/` | 6 | 1005 |
 | `Wuber/UI/Stow/` | 3 | 1456 |
-| total | 210 | 206076 |
+| total | 210 | 206394 |
 
 ### Modules in load order
 
@@ -103,7 +103,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/core/registry_test.lua`; standalone: no
 
 #### 2. Locales.deDE
-`Wuber/Locales/deDE.lua`, 5313 lines. the German (deDE) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/deDE.lua`, 5314 lines. the German (deDE) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.deDE
 - Uses: (none); Later: (none)
@@ -111,7 +111,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: (none); standalone: yes
 
 #### 3. Locales.esES
-`Wuber/Locales/esES.lua`, 5312 lines. the Spanish (Spain) (esES) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/esES.lua`, 5313 lines. the Spanish (Spain) (esES) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.esES
 - Uses: (none); Later: (none)
@@ -119,7 +119,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: (none); standalone: yes
 
 #### 4. Locales.esMX
-`Wuber/Locales/esMX.lua`, 5315 lines. the Spanish (Latin America) (esMX) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/esMX.lua`, 5316 lines. the Spanish (Latin America) (esMX) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.esMX
 - Uses: (none); Later: (none)
@@ -127,7 +127,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: (none); standalone: yes
 
 #### 5. Locales.frFR
-`Wuber/Locales/frFR.lua`, 5310 lines. the French (frFR) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/frFR.lua`, 5311 lines. the French (frFR) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.frFR
 - Uses: (none); Later: (none)
@@ -135,7 +135,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: (none); standalone: yes
 
 #### 6. Locales.koKR
-`Wuber/Locales/koKR.lua`, 5310 lines. the Korean (koKR) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/koKR.lua`, 5311 lines. the Korean (koKR) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.koKR
 - Uses: (none); Later: (none)
@@ -143,7 +143,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: (none); standalone: yes
 
 #### 7. Locales.ptBR
-`Wuber/Locales/ptBR.lua`, 5318 lines. the Portuguese (Brazil) (ptBR) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/ptBR.lua`, 5319 lines. the Portuguese (Brazil) (ptBR) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.ptBR
 - Uses: (none); Later: (none)
@@ -151,7 +151,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: (none); standalone: yes
 
 #### 8. Locales.ruRU
-`Wuber/Locales/ruRU.lua`, 5418 lines. the Russian (ruRU) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/ruRU.lua`, 5419 lines. the Russian (ruRU) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.ruRU
 - Uses: (none); Later: (none)
@@ -159,7 +159,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: (none); standalone: yes
 
 #### 9. Locales.zhCN
-`Wuber/Locales/zhCN.lua`, 5310 lines. the Simplified Chinese (zhCN) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/zhCN.lua`, 5311 lines. the Simplified Chinese (zhCN) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.zhCN
 - Uses: (none); Later: (none)
@@ -167,7 +167,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: (none); standalone: yes
 
 #### 10. Locales.zhTW
-`Wuber/Locales/zhTW.lua`, 5310 lines. the Traditional Chinese (zhTW) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/zhTW.lua`, 5311 lines. the Traditional Chinese (zhTW) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.zhTW
 - Uses: (none); Later: (none)
@@ -183,7 +183,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/locale/gate_test.lua`; standalone: yes
 
 #### 12. Core.Base
-`Wuber/Core/Base.lua`, 1201 lines. identity and constants (W.VERSION, PREFIX, CHANNEL, CREATOR), rulesets and seed drivers (the W.SEEDS block tools/build-seeds.js rewrites), secret-value guards (W.Plain/Str/Num), saved-settings defaults and W.InitDB / W.Char.
+`Wuber/Core/Base.lua`, 1202 lines. identity and constants (W.VERSION, PREFIX, CHANNEL, CREATOR), rulesets and seed drivers (the W.SEEDS block tools/build-seeds.js rewrites), secret-value guards (W.Plain/Str/Num), saved-settings defaults and W.InitDB / W.Char.
 
 - API: W.ADDON, Wuber, W.VERSION, W.PREFIX, W.CHANNEL, W.PROTO, W.CREATOR, W.IsCreator, W.IsVig, W.VigGold, W.CheckVigCode, W.VigSpelling, W.VigProof, W.UnlockVig, W.VigFlag, W.VIG_REVOKED, W.MIN_PRICE, W.SCROLL_HOP_ON, W.FOUNDER_RULESET, W.RulesetOf, W.Ruleset, W.NamedRuleset, W.ServerId, W.SetRuleset, W.RulesetChosen, W.RulesetSource, W.RulesetKnown, W.OnFounderRuleset, W.SaveCharFacts, W.SEEDS, W.SEED_FOUNDERS, W.SeedList, W.IsSeed, W.PIONEERS, W.PIONEER_NO, W.PIONEER_PLACES, W.PIONEER_LEFT, W.PioneerKind, W.PioneerNo, W.IsPioneer, W.PioneerNames, W.Plain, W.Str, W.Num, W.DEFAULTS, W.CHAR_DEFAULTS, W.InitDB, W.Char, W.Advanced, W.SetAdvanced, W.XMAS_HAT_TEX, W.IsXmasDay, W.XmasPreview, W.SetXmasPreview, W.XmasHatOn, W.BALLER_HOUR_TIP, W.WUBER_HOUR_PRICE, W.BallerTipFor, W.RealmClock, W.RealmDay, W.WuberHourWindow, W.WuberHourHeard, W.CheckWuberHour
 - Uses: (none); Later: (none)
@@ -279,9 +279,9 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/core/wrapped_test.lua`; standalone: no
 
 #### 24. Net.Base
-`Wuber/Net/Base.lua`, 1581 lines. Net constants (NETK, kinds, stages, badges, ride ranks), small helpers, names, the wire codec (W.Encode/Decode), the hidden channel (W.ChannelIndex, filters, W.CheckChannel) and the whisper-fallback state table fb (W.fallback).
+`Wuber/Net/Base.lua`, 1599 lines. Net constants (NETK, kinds, stages, badges, ride ranks), small helpers, names, the wire codec (W.Encode/Decode), the hidden channel (W.ChannelIndex, filters, W.CheckChannel) and the whisper-fallback state table fb (W.fallback).
 
-- API: W.drivers, W.incoming, W.ride, W.net, W.STAGES, W.DECLINE_REASONS, W.BADGES, W.BADGE_BY_ID, W.ValidBadge, W.RIDE_RANK, W.RIDE_ENDED, W.RIDE_LIMITS, W.CleanName, W.SaidName, W.MacroName, W.Encode, W.Decode, W.NewRideId, W.Faction, W.ChannelIndex, W.OnNetwork, W.HideChannel, W.ChannelFilter, W.NotFoundName, W.ExpectNotFound, W.OwnNotFound, W.fallback, W.SystemFilter, W.CheckChannel, W.NetKind, W.VerAtLeast, W.SeenHere, W.DriverUsuallyOn, W.HourLog (Hours, Yesterday, HeardDriver, HeardAsk, HomeEmpty), NETK.{DRIVER_TTL,OFFER_WAIT,RIDE_TIMEOUT,QUEUE_SILENCE,RESEND_AFTER,BEACON_EVERY,BEACON_JITTER,BEACON_GAP,Q_QUIET,PING_GAP,ACCEPT_WINDOW,BURST,RATE,MAX_QUEUE,MAX_BYTES,MAX_INCOMING,INCOMING_MAX_AGE,RESTORE_MAX_AGE,MAX_PRICE,NOT_FOUND_WINDOW,SEEN_MAX,SEEN_KEEP,SEEN_STALE,HOUR_LOG_DAYS,HOUR_LOG_MAX,HOUR_LOG_QUIET,BOOK_MAX,BOOK_STEP}
+- API: W.drivers, W.incoming, W.ride, W.net, W.STAGES, W.DECLINE_REASONS, W.BADGES, W.BADGE_BY_ID, W.ValidBadge, W.RIDE_RANK, W.RIDE_ENDED, W.RIDE_LIMITS, W.CleanName, W.SaidName, W.MacroName, W.Encode, W.Decode, W.NewRideId, W.Faction, W.ChannelIndex, W.OnNetwork, W.HideChannel, W.ChannelFilter, W.NotFoundName, W.NotFoundKey, W.OddSpelling, W.ExpectNotFound, W.OwnNotFound, W.fallback, W.SystemFilter, W.CheckChannel, W.NetKind, W.VerAtLeast, W.SeenHere, W.DriverUsuallyOn, W.HourLog (Hours, Yesterday, HeardDriver, HeardAsk, HomeEmpty), NETK.{DRIVER_TTL,OFFER_WAIT,RIDE_TIMEOUT,QUEUE_SILENCE,RESEND_AFTER,BEACON_EVERY,BEACON_JITTER,BEACON_GAP,Q_QUIET,PING_GAP,ACCEPT_WINDOW,BURST,RATE,MAX_QUEUE,MAX_BYTES,MAX_INCOMING,INCOMING_MAX_AGE,RESTORE_MAX_AGE,MAX_PRICE,NOT_FOUND_WINDOW,SEEN_MAX,SEEN_KEEP,SEEN_STALE,HOUR_LOG_DAYS,HOUR_LOG_MAX,HOUR_LOG_QUIET,BOOK_MAX,BOOK_STEP}
 - Uses: (none); Later: Net.Portal, Net.Raincheck, Net.Bounty, Drive.Rank, Drive.ScrollHop (their `heard`, for kinds G, V, W, L, J), Net.Outreach, Net.Channels (the name walk: sync, off, kill, isName) (W.ChannelBase: the game's channel names in every language)
 - Events: listens (none); fires NETWORK
 - Test: `tests/net/base_test.lua` (not written yet); standalone: no
@@ -327,7 +327,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/net/community_test.lua` (not written yet); standalone: no
 
 #### 30. Net.Transport
-`Wuber/Net/Transport.lua`, 1145 lines. The one outgoing queue: token bucket, priorities, transmit, W.SendChannel / W.SendTo / W.FlushQueue; groups, invites and summons (W.Invite, W.AcceptInvite, W.AcceptSummon...).
+`Wuber/Net/Transport.lua`, 1146 lines. The one outgoing queue: token bucket, priorities, transmit, W.SendChannel / W.SendTo / W.FlushQueue; groups, invites and summons (W.Invite, W.AcceptInvite, W.AcceptSummon...).
 
 - API: W.FlushQueue, W.QueueLength, W.SendChannel, W.SendChannelOn (Net.Channels' tests: a D on one named channel), CX.send, W.SendTo, W.InGroupWith, W.Invite, W.LeaveGroup, W.AcceptInvite, W.AcceptSummon, W.IsWarlock, NETK.{CANT_SEND_PROBE,MAX_LOW,FLY_QUEUED,SAME_QUIET}, W.SendRoute / Mod.sendRoute (the guild and group route's Q or K), Mod.dropped(kind) (one message given up, counted in W.net.dropped and by kind in W.net.droppedBy), Mod.answersWaiting() (Net.Beacons: the waiting whispers that are not a K), Mod.flyRoom(), Mod.kRoom() (Net.Discovery: whether the outbox has room for a whispered K), and Mod.queuedFor(kind, key) (Net.Flights: is there room for a flight price, is one still waiting for this player), Mod.namesLeft(key, text) (set by Net.Discovery: called when a whispered K has left for that player)
 - Uses: Net.Base, Net.Community; Later: Drive.Queue (W.Drive.customers[key].guid, read at run time: the GUID of a whisper target), Net.Channels (mayTransmit, throttled: the channel's own budget; loads before, named here because it is reached through W.Mod). A channel message dropped before the game is asked (not in the channel, the budget) takes no turn of the outbox (A12 v2).
@@ -335,7 +335,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/net/transport_test.lua` (not written yet); standalone: no
 
 #### 31. Net.Beacons
-`Wuber/Net/Beacons.lua`, 1607 lines. D/X/Q both ways: drivers heard by riders (heardBeacon, W.DriversSorted, W.Prominence, W.Ping) and the driver side (provider/engine, W.SendBeacon, the whisper push to riders, Q answers, W.SetDriving).
+`Wuber/Net/Beacons.lua`, 1629 lines. D/X/Q both ways: drivers heard by riders (heardBeacon, W.DriversSorted, W.Prominence, W.Ping) and the driver side (provider/engine, W.SendBeacon, the whisper push to riders, Q answers, W.SetDriving).
 
 - API: W.hiddenDrivers, W.ExpireDrivers, W.HiddenByMe, W.IsHidden, W.HeardDriver, W.DriversChanged, W.DriversSorted, W.OwnWordFirst, W.LowerFare, W.OwnWordRows, W.RowStanding (2.9.6: a driver's own word counts before others'), W.EvenNumber, W.TieRank (2.9.6: who comes first at one price), W.Prominence, CX.ping, W.Ping, W.provider, W.engine, W.DriverImpl, W.SetEngine, W.SetLocalDriver, W.Provider, W.DriverBeacon, W.BeaconFor, W.PriceOk, W.RealmHere, W.CleanRealm, CX.isolated, CX.beacon, CX.found, W.SendBeacon, W.RiderBooked, W.SetDriving, W.ChannelTestD (Net.Channels' test of a name: her unchanged D there), W.RealmClaimTag, W.HeardRealmClaim, W.RealmClaims, W.ResetRealmClaims (2.9.0: realm type learned from other players, D field 32, Q field 9), W.InMyGuild, W.GuildRideWith (2.8.2: "Guild rides on the house", D field 31), NETK.{RIDER_KEEP,PUSH_MAX,REPLY_QUIET,REPLY_CAP,STAGGER_MAX,BOOKED_FOR,DRIVER_TTL_WHISPER,PRICE_GRACE_WHISPER}
 - Uses: Net.Base, Net.Community, Net.Transport; Later: Net.Counts (W.CountBelieved: D field 22), FX.Emblem (W.EmblemHeard: beacon D field 20, W.EmblemFlag: our D field 20 and Q field 2), Net.Channels (dirty, room, dirtySent: a dropped D goes once when one would pass)
@@ -351,7 +351,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/driverlist/a_roster_test.lua`; standalone: no
 
 #### 33. Net.Requests
-`Wuber/Net/Requests.lua`, 468 lines. Driver side of a ride: incoming R, accept/decline, stages, queue places, cancels and ratings (W.AcceptRequest, W.SendStage, W.SendQueue...).
+`Wuber/Net/Requests.lua`, 471 lines. Driver side of a ride: incoming R, accept/decline, stages, queue places, cancels and ratings (W.AcceptRequest, W.SendStage, W.SendQueue...).
 
 - API: W.RestoreFinished, W.RestoreIncoming, W.AcceptRequest, W.DeclineRequest, W.SendStage, W.SendGift, W.SendQueue
 - Uses: Net.Base, Net.Beacons; Later: Net.BusyZones (W.BusyZones.Heard: an R's place, run time)
@@ -359,7 +359,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/net/requests_test.lua` (not written yet); standalone: no app) field 8 = the rider's own offer in copper, kept as ride.offer; nothing sends it yet.
 
 #### 34. Net.Rides
-`Wuber/Net/Rides.lua`, 2056 lines. Rider side of a ride: W.RequestRide/CancelRide/Rate/EndRide, stage tracking, arrival, auto-accept of invites and summons, the fare and trade-window payment, restoring a ride after /reload.
+`Wuber/Net/Rides.lua`, 2157 lines. Rider side of a ride: W.RequestRide/CancelRide/Rate/EndRide, stage tracking, arrival, auto-accept of invites and summons, the fare and trade-window payment, restoring a ride after /reload.
 
 - API: W.RideActive, W.AlreadyAt, W.RequestRide, W.CancelRide, W.EndRide, W.Rate, W.ClearRide, W.RequestWhisper, W.RequestMacro, W.CancelWhisper, W.CancelMacro, W.CheckArrival, CX.autoEnd, CX.driverHeard, W.CheckRide, W.GroupKeys, W.AutoLeave, W.tradeOpen, W.FareSteps, W.PayFare, W.RideTrader, W.TradePartnerOK, W.SummonerMapOK, W.FareLeft, W.THANK_GAP, W.THANK_PER_HOUR, W.BALLER_TIP_WINDOW, W.ValidateThankText, W.ThankDriver, W.Booking, W.Booking.ON, W.Booking.Plan, W.Booking.Start, W.Booking.Cancel, W.Booking.State, W.LetDown (2.9.6), W.GlowForecast, W.GlowDriverRow, W.GlowForecastFor (2.9.0 GLOW UP)
 - Uses: Net.Base, Net.Community, Net.Transport; Later: Net.Raincheck (W.Raincheck.ForDriver/Using/Used), Net.Bounty (W.Bounty.Mine/Cancel), Drive.Queue (DR.Classify), Net.Beacons (W.GlowTier), FX.Moments (FX.OnGlow, at run time)
@@ -383,7 +383,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/notes/a_store_test.lua,` (not written yet); standalone: no
 
 #### 37. Net.Discovery
-`Wuber/Net/Discovery.lua`, 1532 lines. Whisper rounds, the gossip mesh (K), known drivers and contacts, community seeds, the founders' directory and driver announces (sets Net.Beacons.noteDirectory).
+`Wuber/Net/Discovery.lua`, 1533 lines. Whisper rounds, the gossip mesh (K), known drivers and contacts, community seeds, the founders' directory and driver announces (sets Net.Beacons.noteDirectory).
 
 - API: W.NameFromKey, W.CommunitySeeds, W.KnownDrivers, W.IsKeptKnown, W.Contacts, W.WhisperRound, W.AmFounder, W.PruneDirectory, W.DirectoryNames, W.TickAnnounce, W.HelperListInfo, W.HelperStatus, W.HelperElsewhere, W.HelperOutdated, W.HELPER_LATEST, NETK.{KEEP_ASK,KEEP_LOOK,OFFLINE_AGAIN,BOUNCE_KEEP,CHANNEL_FRESH,ROUND_MAX,ROUND_STEP,OPEN_EVERY,OPEN_BURST_GAP,OPEN_MAX,CLOSED_EVERY,CLOSED_OTHERS,SILENT_AFTER,REJOIN_GAP,Q_GAP,Q_CAP,OFFLINE_FOR,OFFLINE_FOUNDER,KNOWN_MAX,SEEDS_KNOWN,SEEDS_PER_ROUND,OWN_WAIT,SEED_SILENT,SEEDS_OWN,PEERS_MAX,GOSSIP_NAMES,GOSSIP_FRESH,GOSSIP_PEER_GAP,GOSSIP_CAP,GOSSIP_LIVE_MIN,GOSSIP_SEEN,GOSSIP_TOLD_KEEP,GOSSIP_AGED_ASK,UNCONFIRMED_MAX,UNCONFIRMED_FOUNDER,UNCONFIRMED_TRIES,K_SEEN_FRESH,ADVERT_FRESH,MENTION_GAP,MENTION_CAP,MENTION_STEP,MENTION_QUEUE,MENTION_QUIET,DIRECTORY_KEEP,DIRECTORY_MAX,DIRECTORY_FRESH,ANNOUNCE_EVERY,ANNOUNCE_MAX,HELPER_SAME_AGE}
 - Uses: Net.Base, Net.Community, Net.Transport, Net.Beacons, Net.Favourites; Later: FX.Emblem (W.EmblemFlag: the whispered Q's field 2)
@@ -463,7 +463,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/net/rings_inbox_test.lua`; standalone: no
 
 #### 47. Net.RingRider
-`Wuber/Net/RingRider.lua`, 1626 lines. The rider side of the rings build: who is asked first, the lighthouse and her told rows, and (2.6.5) asking in turn; all behind W.RINGS_ON, nothing at load but functions and K. Sections A, B, C: docs/MODULE-GUIDE.md "Net.RingRider".
+`Wuber/Net/RingRider.lua`, 1628 lines. The rider side of the rings build: who is asked first, the lighthouse and her told rows, and (2.6.5) asking in turn; all behind W.RINGS_ON, nothing at load but functions and K. Sections A, B, C: docs/MODULE-GUIDE.md "Net.RingRider".
 
 - API: Mod.on, Mod.tier, Mod.hold, Mod.stats, Mod.reset; section C: Mod.turnOn, Mod.turnStats; section B: Mod.listsOn, Mod.want, Mod.home, Mod.told; for the hooks and Net.RingList: Mod.tick, Mod.skip, Mod.ttl, Mod.firstHand, Mod.heardM, Mod.expects (a list I asked for); the code list: Mod.syncField, Mod.syncTab, Mod.syncNote, Mod.syncHold and Mod.syncNext (an I that came early waits for the one before it); for Net.RingTurn (section C, its own file): Mod.L, Mod.inner
 - Uses: Core.Base; Later: (nothing)
@@ -471,7 +471,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/net/rings_rider_test.lua`; standalone: no
 
 #### 48. Net.RingTurn
-`Wuber/Net/RingTurn.lua`, 834 lines. Section C of the rider side of the rings build (2.6.5): ask in turn. A rider with the window open asks ONE open driver for her table every K.POLL seconds, a different one each time, and hears every open driver from it; the told rows under section C's rules. Moved out of Net.RingRider whole (no behaviour change); its constants stay in RingRider's K.
+`Wuber/Net/RingTurn.lua`, 858 lines. Section C of the rider side of the rings build (2.6.5): ask in turn. A rider with the window open asks ONE open driver for her table every K.POLL seconds, a different one each time, and hears every open driver from it; the told rows under section C's rules. Moved out of Net.RingRider whole (no behaviour change); its constants stay in RingRider's K.
 
 - API: for Net.RingRider only: Mod.on, Mod.TT, Mod.min, Mod.old, Mod.candidates, Mod.active, Mod.step, Mod.heard, Mod.expire; for tests: Mod.pickHint
 - Uses: Core.Base, Net.RingRider; Later: (nothing)
@@ -575,7 +575,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/net/heading_layer_test.lua`; standalone: no
 
 #### 61. Net.ChannelSlots
-`Wuber/Net/ChannelSlots.lua`, 1945 lines. The channel slots of 2.6.5 (the network spec v4 of 13 Dec 2026, part B, on top of Net.Channels' name walk). Whispers are the network; one small hidden channel per world sits on top, where only open drivers speak. B1: only those who use it now are in it. An open driver holds LIVE and NEXT from the start of her shift until K.AFTER s after she closes; a rider holds her name(s) while her Wuber window is open and K.AFTER s after it closes. A Wuber Eats Mage who is Delivering holds them as a rider does, window shut too (her courier beacon goes only there), and K.AFTER s after Delivering stops. (2.8.3) A player Wuber Eats is quietly listening for (low on food or water: W.Eats.Listening, UI.Eats.Offer) holds them as a rider does too, window shut, and sends nothing; that ends when Eats.Listening does (its own short tail), with no K.AFTER s after it. Nobody else is in any Wuber name; nothing is joined at login. At most one join of ours every K.JOIN_GAP s; every name hidden, nothing printed. Leftovers (v3): for as long as Wuber is not in use, every look (K.TICK s) leaves any walk name found joined (the game brings a crashed session's channels back seconds after the first screen). Faction first (the maintainer's question of 13 Dec 2026, Claude's pick): every name of the walk is the faction's own; WuberNet is no place of it. The 2.6.4 bridge: an open driver (or one in her K.AFTER s) who heard a 2.6.4 client in the last K.OLD_KEEP s (any route; the version a D, Q or R carries: Mod.noteVersion) holds WuberNet in NEXT's slot instead of NEXT and speaks there as B4 says: her D every NETK.BEACON_EVERY s and on a change, her X when she closes, one old answer to a channel Q in K.OLD_ANSWER_GAP s, all inside Net.Channels' one budget. Her control and her look down take that slot briefly (Net.Channels leaves WuberNet; it is joined again once nothing is held there). A join of WuberNet that does not take, a lock, or K.OLD_MISSES of her D there with no echo: skipped by Net.Channels' ladder, NEXT again. Never a third Wuber name. The rider's bridge (14 Dec 2026: release-day riders saw no 2.6.4 driver): a rider holds WuberNet as her second Wuber name, only while she heard a 2.6.4 client in the last K.OLD_KEEP s, or lists no driver K.RIDER_OLD_WAIT s after her faction name was joined, and K.AFTER s more (her one look a session, K.OLD_LOOK s, while her saved world says a 2.6.4 client was heard in K.OLD_DAYS, or she never looked); once there she sends ONE cold Q on it (2.6.4 drivers answer it with their D). WuberNet is never her LIVE and names no place. The one-slot swap (14 Dec 2026): a rider with room for one Wuber name only (Mod.riderFree) who lists no driver K.RIDER_OLD_WAIT s after her faction name was joined, while her saved world says a 2.6.4 client was heard in K.OLD_DAYS (or she never looked), holds WuberNet in that slot instead (Mod.oneSlotSwap); back when no 2.6.4 client was heard for K.OLD_KEEP s and K.AFTER s more, or she listed nobody there for K.SWAP_NOBODY s, then her faction name for K.SWAP_REST s at least. 2.6.6 (14 Dec 2026, the never-worse grid): the swap also starts K.SWAP_NOD s after her first cold Q there came back with no driver's answer, and ends when only 2.6.5 drivers answered her; a 2.6.5 driver whose saved world heard a 2.6.4 client in K.OLD_DAYS takes one listen-only look at WuberNet (K.OLD_LOOK s, once a session, driverLook). B2 v4: a driver two slots (LIVE and NEXT, Net.Channels.nextAfter(LIVE): never a name it has skipped or written dead), never a third: while Net.Channels holds a name for its control, a look down or a test (Mod.holds), that name takes NEXT's slot and NEXT is left. A rider one (a second only as B13's bridge). Free slots only, COUNTED: never past Net.Channels' limit (18, or N - 2 once the game's own line was seen) joined in all. A channel that is not ours is never left. B3: only open drivers send on a channel, and only D and X (W.SendChannel asks Mod.maySend); an X whose echo does not come back within K.X_ECHO s goes once more K.X_AGAIN s after the first. Riders never send there, except (ChatGPT's review, item 8) "Clickers wanted" (H), a bounty (W), the Wuber Eats courier beacon (E) and (2.8.2) the BALLER shades (U), which have no other way to players nobody whispered: anybody holding a name of ours may send them, K.SIDE_MAX in K.SIDE_WINDOW s at most between them. B8 (with Net.Channels, which owns the test, the control and the look down): a driver's join that did not take, with room in her counted list and no limit line, is a dead sign at once (Net.Channels.sign "nojoin"). B9 v3: there is no saved place. A driver's LIVE is Net.Channels' lowest usable name; the last name on which her OWN message came back is written (live / liveAt, server time) only as a note for the Helper and the netreport. B10: every open driver listens on LIVE and NEXT, so a driver who moves is heard by every driver: no split. B11 v3: another driver's word only counts as a voice: from a driver this client lists first-hand as open now, one a driver, her latest (gone with her X, a bounce or her row). v4: voices tell riders where to listen (B13), nothing else: no driver moves, tests or runs a control on any voice. B12 v3: W.ChannelPlaceFlag() for a table's first header field: the place she speaks on whenever her own message came back there in the last 10 minutes (Net.Channels.aliveFor; place 1 is "1", the byte 2.6.4 reads as "I hear the channel"); "0" with no channel, paused or resting in an outage. B13 v4: riders never test or walk. A rider holds the place most voices name (v4: a tie goes to the place of the freshest voice). v4, a silent name: when the name she is in has delivered no message at all for K.SILENT s (since its last message, or since she was in it) and K.SILENT_VOICES or more voices name it, the voices naming it that are older than its last message are set aside until those drivers speak again (Mod.noteNamed), or until the name she went to has given her nothing at all for K.ASIDE_LAPSE s either (then they count again). The bridge: the next place too only when K.VOICES_MIN or more voices, and at least K.BRIDGE_SHARE of all, name it; at most K.BRIDGE_MAX s, and not again until the most-named place changes. No voice: the name she last heard a driver on (saved apart, heardLive), else the Helper's live name (W.HelperChannelHint), else place 1 (the faction's first name, or the first name after it Net.Channels holds usable) at once, as 2.6.4 joined WuberNet. A whispered D names a place only from a driver she asked. A join of hers that does not take is tried once more after K.RETRY_SOON s, then not for K.RETRY_LATER s; nothing counts within K.LOAD_QUIET s of a loading screen. v4: a join that met a lock (Net.Channels was told of a password, a ban or a kick on that name within K.LOCK_LOOK s) waits Net.Channels.lockWait (the ladder: 30 min, 2 h, 8 h); the password dialog itself is Net.Channels' (passwordAsked). A name of ours it no longer holds is left again at most once in its skip time (Net.Channels.mayLeaveAgain: a kicked or banned name stays listed, in game 13 Dec 2026). Her names are never ones Net.Channels holds unusable (Mod.usable). Saved per world (WuberDB.chanCycle.worlds[world], beside Net.Channels' dead names; the Helper reads it after logout): live / liveAt (a driver's note) and heardLive / heardAt (a rider's), server times. The channel log for the test addon (W.ChannelLogOn, set by it only; nil for players): the last K.LOG_MAX events.
+`Wuber/Net/ChannelSlots.lua`, 1997 lines. The channel slots of 2.6.5 (the network spec v4 of 13 Dec 2026, part B, on top of Net.Channels' name walk). Whispers are the network; one small hidden channel per world sits on top, where only open drivers speak. B1: only those who use it now are in it. An open driver holds LIVE and NEXT from the start of her shift until K.AFTER s after she closes; a rider holds her name(s) while her Wuber window is open and K.AFTER s after it closes. A Wuber Eats Mage who is Delivering holds them as a rider does, window shut too (her courier beacon goes only there), and K.AFTER s after Delivering stops. (2.8.3) A player Wuber Eats is quietly listening for (low on food or water: W.Eats.Listening, UI.Eats.Offer) holds them as a rider does too, window shut, and sends nothing; that ends when Eats.Listening does (its own short tail), with no K.AFTER s after it. Nobody else is in any Wuber name; nothing is joined at login. At most one join of ours every K.JOIN_GAP s; every name hidden, nothing printed. Leftovers (v3): for as long as Wuber is not in use, every look (K.TICK s) leaves any walk name found joined (the game brings a crashed session's channels back seconds after the first screen). Faction first (the maintainer's question of 13 Dec 2026, Claude's pick): every name of the walk is the faction's own; WuberNet is no place of it. The 2.6.4 bridge: an open driver (or one in her K.AFTER s) who heard a 2.6.4 client in the last K.OLD_KEEP s (any route; the version a D, Q or R carries: Mod.noteVersion) holds WuberNet in NEXT's slot instead of NEXT and speaks there as B4 says: her D every NETK.BEACON_EVERY s and on a change, her X when she closes, one old answer to a channel Q in K.OLD_ANSWER_GAP s, all inside Net.Channels' one budget. Her control and her look down take that slot briefly (Net.Channels leaves WuberNet; it is joined again once nothing is held there). A join of WuberNet that does not take, a lock, or K.OLD_MISSES of her D there with no echo: skipped by Net.Channels' ladder, NEXT again. Never a third Wuber name. The rider's bridge (14 Dec 2026: release-day riders saw no 2.6.4 driver): a rider holds WuberNet as her second Wuber name, only while she heard a 2.6.4 client in the last K.OLD_KEEP s, or lists no driver K.RIDER_OLD_WAIT s after her faction name was joined, and K.AFTER s more (her one look a session, K.OLD_LOOK s, while her saved world says a 2.6.4 client was heard in K.OLD_DAYS, or she never looked); once there she sends ONE cold Q on it (2.6.4 drivers answer it with their D). WuberNet is never her LIVE and names no place. The one-slot swap (14 Dec 2026): a rider with room for one Wuber name only (Mod.riderFree) who lists no driver K.RIDER_OLD_WAIT s after her faction name was joined, while her saved world says a 2.6.4 client was heard in K.OLD_DAYS (or she never looked), holds WuberNet in that slot instead (Mod.oneSlotSwap); back when no 2.6.4 client was heard for K.OLD_KEEP s and K.AFTER s more, or she listed nobody there for K.SWAP_NOBODY s, then her faction name for K.SWAP_REST s at least. 2.6.6 (14 Dec 2026, the never-worse grid): the swap also starts K.SWAP_NOD s after her first cold Q there came back with no driver's answer, and ends when only 2.6.5 drivers answered her; a 2.6.5 driver whose saved world heard a 2.6.4 client in K.OLD_DAYS takes one listen-only look at WuberNet (K.OLD_LOOK s, once a session, driverLook). B2 v4: a driver two slots (LIVE and NEXT, Net.Channels.nextAfter(LIVE): never a name it has skipped or written dead), never a third: while Net.Channels holds a name for its control, a look down or a test (Mod.holds), that name takes NEXT's slot and NEXT is left. A rider one (a second only as B13's bridge). Free slots only, COUNTED: never past Net.Channels' limit (18, or N - 2 once the game's own line was seen) joined in all. A channel that is not ours is never left. B3: only open drivers send on a channel, and only D and X (W.SendChannel asks Mod.maySend); an X whose echo does not come back within K.X_ECHO s goes once more K.X_AGAIN s after the first. Riders never send there, except (ChatGPT's review, item 8) "Clickers wanted" (H), a bounty (W), the Wuber Eats courier beacon (E) and (2.8.2) the BALLER shades (U), which have no other way to players nobody whispered: anybody holding a name of ours may send them, K.SIDE_MAX in K.SIDE_WINDOW s at most between them. B8 (with Net.Channels, which owns the test, the control and the look down): a driver's join that did not take, with room in her counted list and no limit line, is a dead sign at once (Net.Channels.sign "nojoin"). B9 v3: there is no saved place. A driver's LIVE is Net.Channels' lowest usable name; the last name on which her OWN message came back is written (live / liveAt, server time) only as a note for the Helper and the netreport. B10: every open driver listens on LIVE and NEXT, so a driver who moves is heard by every driver: no split. B11 v3: another driver's word only counts as a voice: from a driver this client lists first-hand as open now, one a driver, her latest (gone with her X, a bounce or her row). v4: voices tell riders where to listen (B13), nothing else: no driver moves, tests or runs a control on any voice. B12 v3: W.ChannelPlaceFlag() for a table's first header field: the place she speaks on whenever her own message came back there in the last 10 minutes (Net.Channels.aliveFor; place 1 is "1", the byte 2.6.4 reads as "I hear the channel"); "0" with no channel, paused or resting in an outage. B13 v4: riders never test or walk. A rider holds the place most voices name (v4: a tie goes to the place of the freshest voice). v4, a silent name: when the name she is in has delivered no message at all for K.SILENT s (since its last message, or since she was in it) and K.SILENT_VOICES or more voices name it, the voices naming it that are older than its last message are set aside until those drivers speak again (Mod.noteNamed), or until the name she went to has given her nothing at all for K.ASIDE_LAPSE s either (then they count again). The bridge: the next place too only when K.VOICES_MIN or more voices, and at least K.BRIDGE_SHARE of all, name it; at most K.BRIDGE_MAX s, and not again until the most-named place changes. No voice: the name she last heard a driver on (saved apart, heardLive), else the Helper's live name (W.HelperChannelHint), else place 1 (the faction's first name, or the first name after it Net.Channels holds usable) at once, as 2.6.4 joined WuberNet. A whispered D names a place only from a driver she asked. A join of hers that does not take is tried once more after K.RETRY_SOON s, then not for K.RETRY_LATER s; nothing counts within K.LOAD_QUIET s of a loading screen. v4: a join that met a lock (Net.Channels was told of a password, a ban or a kick on that name within K.LOCK_LOOK s) waits Net.Channels.lockWait (the ladder: 30 min, 2 h, 8 h); the password dialog itself is Net.Channels' (passwordAsked). A name of ours it no longer holds is left again at most once in its skip time (Net.Channels.mayLeaveAgain: a kicked or banned name stays listed, in game 13 Dec 2026). Her names are never ones Net.Channels holds unusable (Mod.usable). Saved per world (WuberDB.chanCycle.worlds[world], beside Net.Channels' dead names; the Helper reads it after logout): live / liveAt (a driver's note) and heardLive / heardAt (a rider's), server times. The channel log for the test addon (W.ChannelLogOn, set by it only; nil for players): the last K.LOG_MAX events.
 
 - API: W.CHANNEL_SLOTS_ON (the switch, on), W.ChannelSlots (diagnostics), W.ChannelWalkLine (netreport), W.ChannelLog, W.ChannelLogText, W.channelLog, W.ChannelPlaceFlag
 - Uses: Core.Base, Net.Base, Net.Channels; Later: Net.Base (blockJoin, sent), Net.Inbox (heard, echo), Net.Transport (maySend), Net.Channels (liveFrom, walkedTo, signGate, noteLeft), Net.ChannelScale (noteNamed, place, lastChan, leftAt), Net.FindLog (W.ChannelLog), UI.Bug (W.ChannelLogText, W.ChannelWalkLine), the rider's ring list (W.ChannelPlaceFlag, noteNamed from a table header)
@@ -895,7 +895,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/ui/rider/pay_test.lua` (not written yet); standalone: no
 
 #### 101. UI.Rider.Ride
-`Wuber/UI/Rider/Ride.lua`, 1797 lines. The Driver-found screen (accepted to paying: steps, invite, portal, arrived, pay) and UI.DoAction. (design 4, C) A back chevron at its top left (s.back) shows Home with the tabs; the ride carries on. (2.6.0 look) When you pay, the status bar sits in the pay card right under the tip row and the card fits it.
+`Wuber/UI/Rider/Ride.lua`, 1821 lines. The Driver-found screen (accepted to paying: steps, invite, portal, arrived, pay) and UI.DoAction. (design 4, C) A back chevron at its top left (s.back) shows Home with the tabs; the ride carries on. (2.6.0 look) When you pay, the status bar sits in the pay card right under the tip row and the card fits it.
 
 - API: UI.DoAction, UI.FlexText, UI.RitualText
 - Uses: UI.Kit, UI.Secure, UI.Rider.HomeMap, UI.Rider.Confirm, UI.Rider.Booking; Later: UI.Share (the share pill's registration, at run time)
@@ -911,7 +911,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/ui/rider/done_test.lua` (not written yet); standalone: no
 
 #### 103. UI.Moments
-`Wuber/UI/Moments.lua`, 1190 lines. Ride toasts and minimap flash on RIDE (on arrival with a fare due it asks UI.OpenForPay, from UI.Rider.Pay, to open the app on the pay screen), the milestone / level-up pop card (UI.Celebrate, UI.ShowNextPop), favourite/watch online toasts, the note that another addon accepts summons by itself (AS).
+`Wuber/UI/Moments.lua`, 1197 lines. Ride toasts and minimap flash on RIDE (on arrival with a fare due it asks UI.OpenForPay, from UI.Rider.Pay, to open the app on the pay screen), the milestone / level-up pop card (UI.Celebrate, UI.ShowNextPop), favourite/watch online toasts, the note that another addon accepts summons by itself (AS).
 
 - API: UI.MilestoneIcon, UI.MilestoneTile, UI.MilestoneInfo, UI.ShowNextPop, UI.Celebrate, UI.RaincheckOffer, UI.RaincheckDate, UI.RankCard, UI.FirstFareCard, UI.PioneerClaimCard
 - Uses: UI.Kit, UI.Rider.Ride; Later: UI.Share, UI.WhatsNew (PlaceBeside), UI.Tips (NoteTabAsked)
@@ -1175,7 +1175,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/drive/team_test.lua` (not written yet); standalone: no
 
 #### 136. Drive.Queue
-`Wuber/Drive/Queue.lua`, 2388 lines. Riders and their states (was Drive_Queue.lua).
+`Wuber/Drive/Queue.lua`, 2435 lines. Riders and their states (was Drive_Queue.lua).
 
 - API: W.Drive, DR.customers, DR.units, DR.ignored, DR.helpers, DR.session, DR.requestFilters, DR.RANK, DR.Rank, DR.LEAD_TTL, DR.QUEUE_TTL, DR.WAIT_TTL, DR.CAST_TTL, DR.AWAY_AFTER, DR.ResolveKey, DR.Find, DR.CleanName, DR.Create, DR.SetState, DR.Remove, DR.Sorted, DR.Count, DR.Due, DR.NeverRider, DR.WuberLine, DR.Classify, DR.Wanted, DR.ResetRide, DR.Lead, DR.Request, DR.Invite, DR.ClickInvites (r30: whisper invites off, a queued rider's row click invites when the timer would), DR.SetPriority, DR.MarkPaid, DR.NotRider, DR.Market, DR.PublicLine, DR.Busy, DR.LeaderOf, DR.CanInvite, DR.LeadTarget, DR.HandLead, DR.LeadFix, DR.NextWaiting, DR.PumpInvites, DR.owing, DR.OWING_GRACE, DR.recentLeft, DR.LEFT_KEEP (riders who left in the last 120 s: a late PAID still counts), DR.leftEarly, DR.LEFT_EARLY_KEEP (riders who left or declined before the summon: a Block row for 30 minutes), DR.DecidesNonPayer, DR.OwingTick, DR.SyncRoster, DR.LockPrice, DR.AppDeal, DR.OFFER_GAP, DR.offerRefused, DR.Apply, DR.QueueTick, DR.PLACE_SETTLE, DR.MOVED_TTL, DR.moved, DR.ServedPlaces, DR.PlaceOK, DR.PlaceStale, DR.PlaceSweep, DR.Travelling (a request's place; riders for a place the driver left), DR.AskedFor, DR.AskOK (a request naming a place we don't serve is a lead, never invited), DR.DEAL_KEEP, DR.AgreedPrice (accept lower price: a public asker's own price, kept on their record), DR.SamePlace (2.9.2 A1: same place, or a town and the zone it stands in), DR.missed, DR.MISS_KEEP, DR.MISS_HOLD, DR.InviteHeld (2.9.6: two of Wuber's own invites unanswered: a lead for ten minutes)
 - Uses: Drive.Careful, Drive.AutoReply; Later: Drive.Raincheck (DR.RaincheckFact: DR.Apply hands it the IOU facts), Drive.Service (DR.SendConfig, DR.Summoners: a Warlock who left a typed place), Drive.Chat (DR.PlacesText), Drive.Book (DR.ServeHold: a held rider's request is a lead, never queued by itself; DR.RegularPrice: a returning rider's lower fare), Drive.Log (DR.CountRide: the lifetime count of a fare paid just after the rider left), Drive.Leads (RaidJoinSound)
@@ -1279,7 +1279,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/drive/button_test.lua`; standalone: no
 
 #### 149. Drive.Net
-`Wuber/Drive/Net.lua`, 1080 lines. Engine to network bridge (was Drive_Net.lua).
+`Wuber/Drive/Net.lua`, 1087 lines. Engine to network bridge (was Drive_Net.lua).
 
 - API: W.Drive, DR.net, DR.NetDriver, DR.NetBeacon, DR.NetCheck, DR.NetAfterChange, DR.NetHeldBack, DR.ENGINE, DR.NetAttach, DR.ChosenMismatch, W.PassphraseOn, DR.PassWire, DR.PassHeard, DR.TakesFare
 - Uses: (none); Later: Drive.Danger (DR.DangerLevel: beacon D field 18), Drive.Raincheck (DR.RaincheckRedeem: R field 7, A's last field), Drive.Rank (DR.RankCount: beacon D field 22), Drive.Core (DR.UnitClassKey), Drive.Book (DR.BookOwn): who a ride's S names for the fare
@@ -1343,7 +1343,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/drive/glow_count_test.lua,` (not written yet); standalone: no
 
 #### 157. Drive.Book
-`Wuber/Drive/Book.lua`, 1023 lines. the driver's customer book (round 9, Y1 and Y3): one note per rider, the Gifted stamp and the "Get Wuber" stamp, the facts the earnings log already has (rides, last ride, last place), and the book's sync between this driver's OWN crew windows (addon whispers to trusted crew members only).
+`Wuber/Drive/Book.lua`, 1022 lines. the driver's customer book (round 9, Y1 and Y3): one note per rider, the Gifted stamp and the "Get Wuber" stamp, the facts the earnings log already has (rides, last ride, last place), and the book's sync between this driver's OWN crew windows (addon whispers to trusted crew members only).
 
 - API: DR.BOOK, DR.BookEntry, DR.SetNote, DR.SetGifted, DR.CanGift, DR.GiftRide, DR.GuildHouseRide, DR.GuildHouseLabel (2.8.2), DR.CustomerFacts, DR.Customers, DR.GetAppState, DR.ServeHold, DR.SetServeHold, DR.OopsHold, DR.OopsMigrate, DR.LiftOopsHold, DR.OwesFare, DR.HasWuber, DR.AskGetApp, DR.GetAppOwed, DR.GetAppSent, DR.BookShareOn, DR.BookOwn, DR.SetBookOwn, DR.BookPeers, DR.BookHeard, DR.BookTick, DR.BookBacklog, DR.Regulars, DR.SetRegulars, DR.SetRegularsPart, DR.RegularPrice
 - Uses: (none); Later: Drive.Mail (DR.MailNote, DR.MailList: DR.Customers lists a rider whose mail was seen; DR.MailRecord: OwesFare), Drive.Raincheck (DR.CouponList, DR.CouponState: DR.Customers lists a player with an active coupon) (Drive.Core, Drive.Team, Drive.Chat and Drive.Log load earlier: reached through DR at run time: DR.Crew, DR.TrustKey, DR.peers, DR.Whisper, DR.CommBacklog, DR.ChatMode, DR.Log, DR.Opt, DR.IsCrewKey, DR.WuberLine, DR.TPREFIX)
