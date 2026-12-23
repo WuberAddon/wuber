@@ -179,9 +179,11 @@ test("297 spread: a rider with drivers and no ride looks at ten stops after 90 s
 	w:advance(85)
 	eq(lists(r, ds), 6, "setup")
 	eq(stats(r).joins, 0, "none in the first 85 s")
-	w:advance(75)
+	local most = 0
+	for _ = 1, 110 do w:advance(1) most = math.max(most, mine(r)) end
 	eq(stats(r).joins, 10, "then ten")
-	w:advance(465)
+	eq(most, 1, "one at a time")
+	w:advance(430)
 	eq(stats(r).joins, 10, "and no more for ten minutes")
 	eq(mine(r), 0, "she is in none")
 	r.W.UI.Toggle()

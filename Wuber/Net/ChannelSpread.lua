@@ -22,7 +22,7 @@
 -- Internals: S (this session's state), held (the stops this client is in or joining), draw, join, ask, leave, judge, needPosts,
 --   lookPace, step
 -- Uses: Net.Base (now, fb, NETK, holdGameNumbers, leaveOurs, myKey), Net.Channels, Net.ChannelSlots
--- Later: Net.Beacons (qArgs), Net.Transport (W.SendChannelOn, W.SendTo), Net.Discovery (capLeft), Net.RingTurn (match, trouble)
+-- Later: Net.Beacons (qArgs), Net.Transport (W.SendChannelOn, W.SendTo), Net.Discovery (capLeft)
 -- Events: On PLAYER_ENTERING_WORLD, Listen DRIVE_PAID, Listen DRIVE_RAID_DONE, login; fires (none)
 -- Standalone: no
 -- Test: tests/v297/spread_test.lua
@@ -67,11 +67,12 @@ local K = {
 	MIX_WIDE = { { 60, { 0 } }, { 1e18, { 0, 0, 0, 1 } } },
 	ROUND = 10,          -- looks of a rider who lists drivers and has no ride ...
 	ROUND_AFTER = 90,    -- ... this long after her window opened (and somebody was listed) ...
-	ROUND_GAP = 4,       -- ... this many s apart (she has drivers: no hurry) ...
+	ROUND_GAP = 4,       -- ... one at a time, this many s apart at the least (she has drivers: no hurry) ...
 	ROUND_REST = 600,    -- ... and once in this long ...
 	ROUND_FEW = 5,       -- ... but with fewer drivers than this, heard by herself, when the last round met one she did not list
 	ROUND_BAD = 2,       -- (or her own names do not work, for this many rounds), ...
 	ROUND_FOUND = 120,   -- ... the next round comes after this long
+	NO_NAME = 10,        -- s with her window open and in no channel of ours after which a rider's list is filled by whispers alone
 	TROUBLE_KEEP = 600,  -- s trouble counts after its last sign; the stops go after that
 	-- (a small ring is the better one as long as some of its names work: both sides are on those then)
 	TRY_FEW = 10,        -- names tried with none usable, ...
@@ -137,6 +138,7 @@ local function fresh()
 		met = {},           -- [driver key] = now(): met on a stop
 		passing = {},       -- [player key] = true: names are on their way
 		askers = {}, nAskers = 0, -- [player key] = now(): a rider who asked on the name of the walk I am on
+		seed = nil,         -- where its own draws are (chance)
 		sweepAt = -1e9,     -- when the game's list is looked through for a stop nobody holds (nil: not again)
 		stats = freshStats(),
 	}
@@ -256,10 +258,11 @@ local function driverTrouble(t)
 	return ChanMod.doubting ~= nil and ChanMod.doubting() == true
 end
 
--- Whether the first names fail this client now, or did in the last K.TROUBLE_KEEP s (Net.RingTurn: the list is filled by whisper).
+-- Whether the first names fail this client now, or did in the last K.TROUBLE_KEEP s (asked by the turns: the list is filled by whisper).
 function Mod.trouble()
 	local t = now()
-	return Mod.on() and (t - S.troubleAt < K.TROUBLE_KEEP or t - S.foundAt < K.TROUBLE_KEEP)
+	return Mod.on() and (t - S.troubleAt < K.TROUBLE_KEEP or t - S.foundAt < K.TROUBLE_KEEP
+		or S.uiAt ~= nil and t - S.uiAt >= K.NO_NAME and not W.OnNetwork())
 end
 
 -- How many stops a driver should hold now.
@@ -295,11 +298,24 @@ local function count(post)
 	return n
 end
 
+-- A number from 0 to 1. Draws of its own (Park and Miller, begun from her name and clock): what is looked at here never shifts
+-- what the rest of Wuber draws by chance.
+local function chance()
+	if not S.seed then
+		local n = math.floor(now() * 1000) % 2147483646
+		for c in tostring(BaseMod.myKey and BaseMod.myKey() or ""):gmatch(".") do n = (n * 31 + c:byte()) % 2147483646 end
+		S.seed = n + 1
+		for _ = 1, 3 do S.seed = S.seed * 16807 % 2147483647 end
+	end
+	S.seed = S.seed * 16807 % 2147483647
+	return S.seed / 2147483647
+end
+
 -- A stop not held, not tried lately and not one that failed, from that ring.
 local function draw(ring)
 	local top, t = K.RINGS[math.min(ring, #K.RINGS)], now()
 	for _ = 1, 40 do
-		local i = math.random(1, top)
+		local i = math.floor(chance() * top) + 1
 		local name = Mod.Name(i)
 		if not name then return nil end
 		local l = name:lower()
@@ -355,7 +371,7 @@ local DIGITS = "0123456789abcdefghijklmnopqrstuvwxyz"
 local function newId()
 	local out = {}
 	for i = 1, 4 do
-		local k = math.random(1, #DIGITS)
+		local k = math.floor(chance() * #DIGITS) + 1
 		out[i] = DIGITS:sub(k, k)
 	end
 	return table.concat(out)
@@ -429,7 +445,7 @@ local function step(e, l, t, list)
 		if t - e.sentAt >= K.ANSWER then leave(e, l) end
 	elseif t >= e.proveAt then
 		e.proveIn = math.min(e.proveIn * 2, t - S.lostAt < K.TROUBLE_KEEP and K.PROVE_SOON or K.PROVE_MAX)
-		e.proveAt = t + e.proveIn * (0.9 + math.random() * 0.2)
+		e.proveAt = t + e.proveIn * (0.9 + chance() * 0.2)
 		ask(e)
 	end
 end
@@ -559,7 +575,7 @@ function Mod.tick()
 		elseif want == K.POSTS and firstHand() < K.MEET then
 			if since >= lineOf(K.MEET_GAP, S.meets) and count(false) < 1 and join(false, S.ring) then S.meets = S.meets + 1 end
 		end
-	elseif pace and since >= pace and count(false) < K.AT_ONCE then
+	elseif pace and since >= pace and (S.roundLeft > 0 and next(S.held) == nil or S.roundLeft == 0 and count(false) < K.AT_ONCE) then
 		local mix = lineOf(S.ring == 1 and K.MIX or K.MIX_WIDE, S.looks)
 		if join(false, S.ring + mix[S.looks % #mix + 1]) then
 			S.looks = S.looks + 1
@@ -639,7 +655,7 @@ function Mod.refused(name)
 	if e then e.refuse = true end
 end
 
--- Net.RingTurn: whether a table with this id from this driver answers a question of ours on a stop.
+-- Asked by the turns: whether a table with this id from this driver answers a question of ours on a stop.
 function Mod.match(key, id)
 	local r, t = S.ids[id or ""], now()
 	if type(key) ~= "string" or not r or t - r.at > K.ID_KEEP then return false end
@@ -665,10 +681,10 @@ function Mod.asked(addr, key, f)
 	if next(S.met) == nil then return end
 	local others = 0
 	for k, at in pairs(S.askers) do if t - at >= K.PASS_KEEP then S.askers[k], S.nAskers = nil, S.nAskers - 1 elseif k ~= key then others = others + 1 end end
-	if math.random() * others >= K.PASS_WHO then return end
+	if chance() * others >= K.PASS_WHO then return end
 	if t - (fb.kSentTo[key] or -1e9) < NETK.GOSSIP_PEER_GAP or not D.capLeft or D.capLeft(fb.kSent, t, NETK.GOSSIP_CAP) <= 0 then return end
 	S.passing[key] = true
-	W.After(K.PASS_MIN + math.random() * (K.PASS_MAX - K.PASS_MIN), function()
+	W.After(K.PASS_MIN + chance() * (K.PASS_MAX - K.PASS_MIN), function()
 		S.passing[key] = nil
 		local names, t2 = {}, now()
 		for k, at in pairs(S.met) do

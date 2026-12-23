@@ -35,7 +35,7 @@ local function usable(...) return I().usable(...) end
 local function ask(...) return I().ask(...) end
 local function selfCheck(...) return I().selfCheck(...) end
 
-local turnOn, openCandidates, turnAudit, oldDriver, askUnknown, askOldAgain, turnMin, expireTurn, probeQ, recheckSoon -- (defined below; some are used above their place)
+local turnOn, openCandidates, turnAudit, oldDriver, askUnknown, askOldAgain, turnMin, expireTurn, probeQ, recheckSoon, fillSoon -- (defined below; some are used above their place)
 ---------------------------------------------------------------------------
 -- Section C (2.6.5): ask in turn. All for one, and one for all: a rider with the window open asks ONE open driver for her
 -- table every K.POLL seconds, a different one each time, and hears every open driver from it.
@@ -501,6 +501,7 @@ local function turnStep(t)
 		end
 		TT.rest = nil
 	end
+	if TT.freshAt then fillSoon(t) end
 	if t >= TT.nextAt then
 		-- every K.UNKNOWN_EVERY-th turn asks a name of unknown version instead (and any turn with nobody else to ask); a
 		-- confirm turn is no such turn and is not counted: rows are waiting for a table
@@ -700,10 +701,14 @@ end
 
 -- (2.9.7) While the channel names fail her (Net.ChannelSpread's trouble, her own signs) whispers alone fill her list: a table that
 -- brought drivers she did not list brings the next turn K.FILL_WAIT s from now, at most K.FILL_MAX times in K.POLL s; the turn
--- itself stays inside NETK.Q_CAP. On a day with no trouble nothing changes.
-local function fillSoon(t)
+-- itself stays inside NETK.Q_CAP. The trouble may show a few seconds after the table (TT.freshAt). On a day with no trouble
+-- nothing changes.
+function fillSoon(t)
 	local sp = W.modules[SPREAD] and W.Mod(SPREAD)
-	if not (sp and sp.trouble()) or TT.nextAt <= t + K.FILL_WAIT then return end
+	if not sp or t - TT.freshAt >= K.POLL then TT.freshAt = nil return end
+	if not sp.trouble() then return end
+	TT.freshAt = nil
+	if TT.nextAt <= t + K.FILL_WAIT then return end
 	local keep = {}
 	for _, at in ipairs(TT.fills) do if t - at < K.POLL then keep[#keep + 1] = at end end
 	TT.fills = keep
@@ -785,7 +790,7 @@ local function turnHeard(key, m)
 		end
 	end
 	if TT.waitN > waitN then confirmSoon(t) end
-	if fresh then fillSoon(t) end
+	if fresh then TT.freshAt = t fillSoon(t) end
 	if next(TT.recheck) ~= nil then recheckSoon(t) end
 	if K.SELF_AUDIT and a.rows > 0 and not L.selfAudited[key] then TT.audits[key] = true end
 	if L.changed then
