@@ -2,7 +2,7 @@
 -- Open opens the captain's window too (the group invites riders, and the captain may be the one to summon), at the captain's own
 -- price and words; their Close ends only what they opened; after the driver's own Close only the driver opens again
 -- (DR.LeadOpen, DR.OpenedBy). A member who only clicks opens and closes nothing and takes nobody off the driver's list.
--- Loaded by tests/run.lua.
+-- When they close and the driver stays open, riders see nobody: the driver's window says so (DR.LeadClosed). Loaded by tests/run.lua.
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 
@@ -20,7 +20,7 @@ local function crew(o)
 	local role = o.role or (class == "WARLOCK" and "lock" or "helper")
 	local w = H.NewWorld({})
 	local function saved(name, ch) ch.wizard = true return { Wuber = { chars = { [key(name)] = ch } } } end
-	local a = w:addClient(ANA, { spot = SPOT, class = o.runner and "MAGE" or "WARLOCK", shards = 10, saved = saved(ANA, {
+	local a = w:addClient(ANA, { spot = SPOT, class = o.runner and "MAGE" or "WARLOCK", shards = 10, locale = o.locale, languageOn = o.locale and true or nil, saved = saved(ANA, {
 		crew = { { name = BEA, role = role, app = true }, { name = CAL, role = "helper", app = true }, { name = DEE, role = "helper", app = false } }, captain = "",
 		runner = o.runner, summoners = o.runner and { BEA } or nil, price = PRICE }) })
 	local b = w:addClient(BEA, { spot = SPOT, class = class, shards = o.shards or 10, saved = saved(BEA, {
@@ -339,5 +339,201 @@ test("open sign 296: the captain takes a rider off every crew window's list, as 
 	s.wait()
 	eq(s.B.customers[key(DAN)], nil, "the Warlock's")
 	eq(s.C.customers[key(DAN)], nil, "the clicker's")
+	T.clean(s.w)
+end)
+
+---------------------------------------------------------------------------
+-- The Warlock who leads closes while the driver is open: riders see nobody, and the driver's window says so
+---------------------------------------------------------------------------
+
+local UNSEEN = "Riders can't see you"
+local ASK_LEAD = "Bea leads the group: only the leader can invite. Ask Bea to make you leader."
+local WAITING = "Open · waiting for riders"
+
+-- what a rider in Orgrimmar has on the list: the drivers' names
+local function rider(s)
+	local r = s.w:addClient("Eve Moss", { spot = "Orgrimmar", class = "ROGUE" })
+	r.W.Char().frontDoor = true
+	s.w:advance(20)
+	r.W.UI.Toggle(true)
+	return function()
+		local t = {}
+		for _, d in pairs(r.W.drivers) do t[#t + 1] = d.name end
+		return table.concat(t, ",")
+	end
+end
+
+local function unseen(s, tag, yes, title)
+	local p = s.A.Plan()
+	eq(s.A.IsOpen(), true, tag .. "the driver is still open")
+	eq(p.title, yes and (title or UNSEEN) or WAITING, tag .. "the button's words")
+	eq(p.sub == ASK_LEAD, yes, tag .. "what to do: " .. tostring(p.sub))
+	eq(s.A.CanInvite(), not yes, tag .. "somebody invites")
+	local ready = false
+	for _, l in ipairs(s.A.Readiness()) do ready = ready or l.ok == false and l.text:find("Bea Jones leads the group", 1, true) ~= nil end
+	eq(ready, yes, tag .. "the readiness list")
+end
+
+test("open sign 296: the driver opened, the Warlock who leads closes: the driver's window says that riders can't see them", function()
+	for _, o in ipairs({ {}, { captain = true }, { reload = true } }) do
+		local tag = o.captain and "two captains: " or o.reload and "after a reload: " or "one crew: "
+		local s = crew({ captain = o.captain })
+		local sees = rider(s)
+		if o.reload then
+			ok(s.B.SetOpen(true), "setup: Bea opens")
+			s.wait()
+			s.a = s.w:reload(s.a)
+			s.A = s.a.W.Drive
+			s.listen()
+		else
+			ok(s.A.SetOpen(true), "setup: Ana opens")
+			if o.captain then s.B.SetOpen(true) end
+		end
+		local alerts = {}
+		s.a.W.Listen("DRIVE_ALERT", function(text) if text:find(UNSEEN, 1, true) then alerts[#alerts + 1] = text end end)
+		s.wait(45)
+		eq(sees(), BEA, tag .. "setup: riders see the leader's window")
+		unseen(s, tag .. "open, ", false)
+		s.B.SetOpen(false)
+		s.wait(3)
+		unseen(s, tag .. "closed, ", true)
+		eq(s.lines(UNSEEN .. ". Bea Jones leads the group: only the leader can invite. Ask Bea Jones to make you leader."), 1, tag .. "said once in chat")
+		eq(#alerts, 1, tag .. "and shown once")
+		s.wait(60)
+		eq(sees(), "", tag .. "nobody on the riders' list")
+		unseen(s, tag .. "a minute later, ", true)
+		-- it comes back by itself
+		s.B.SetOpen(true)
+		s.wait(45)
+		unseen(s, tag .. "open again, ", false)
+		eq(sees(), BEA, tag .. "riders see them again")
+		s.B.SetOpen(false)
+		s.wait(3)
+		unseen(s, tag .. "closed again, ", true)
+		s.w:group({ ANA, BEA, CAL, DEE })
+		s.wait(45)
+		unseen(s, tag .. "the driver leads, ", false)
+		eq(sees(), ANA, tag .. "riders see the driver")
+		eq(#alerts, 1, tag .. "the same line not again within 5 minutes")
+		T.clean(s.w)
+	end
+end)
+
+test("open sign 296: another captain leads and is closed when the driver presses Open: said at once", function()
+	local s = crew({ captain = true })
+	s.B.SendConfig()
+	s.wait()
+	ok(s.A.SetOpen(true), "setup: Ana opens")
+	s.wait(2)
+	unseen(s, "", true)
+	eq(s.lines(UNSEEN), 1, "said")
+	T.clean(s.w)
+end)
+
+test("open sign 296: a runner's Warlock who leads closes: riders see the runner as paused, and the runner's window says so", function()
+	local s = crew({ runner = true })
+	ok(s.A.SetOpen(true), "setup: the runner opens")
+	s.wait()
+	eq(s.B.IsOpen(), true, "setup: their Warlock follows")
+	s.B.SetOpen(false)
+	s.wait()
+	unseen(s, "", true, "Riders see you as paused")
+	eq(s.A.NetBeacon().state, "paused", "what riders hear")
+	s.B.SetOpen(true)
+	s.wait()
+	unseen(s, "open again, ", false)
+	eq(s.A.NetBeacon().state, "open", "what riders hear then")
+	T.clean(s.w)
+end)
+
+test("open sign 296: a member's window that follows the driver's word again counts as open", function()
+	local s = crew()
+	s.A.SetOpen(true)
+	s.wait(5)
+	s.B.SetOpen(false)
+	s.wait()
+	unseen(s, "closed, ", true)
+	s.A.SetPrice(60000)
+	s.wait()
+	eq(s.B.IsOpen(), true, "the driver's settings open it, as before")
+	unseen(s, "told again, ", false)
+	-- their "closed" crossed the driver's "open" on the way: the member's window is told again
+	s.wait(10)
+	s.A.SendConfig()
+	s.cfg(0)
+	s.wait(4)
+	eq(s.B.IsOpen(), true, "open")
+	unseen(s, "crossed, ", false)
+	T.clean(s.w)
+end)
+
+test("open sign 296: the words fit the Drive tab in every language, and the status word is not Open", function()
+	local old = H.textMetrics
+	H.textMetrics = dofile("tools/preview/textlayout.lua") -- (the shipped fonts' widths)
+	local good, why = pcall(function()
+		for _, locale in ipairs({ "enUS", "deDE", "esES", "esMX", "frFR", "koKR", "ptBR", "ruRU", "zhCN", "zhTW" }) do
+			local s = crew({ locale = locale })
+			s.A.SetOpen(true)
+			s.wait(4)
+			s.B.SetOpen(false)
+			s.wait()
+			s.a.W.UI.ShowDrive("console")
+			s.wait(1)
+			local v, L = s.a.W.Driver.ui.console, s.a.W.L
+			eq(v.status.word:GetText(), L["Paused"], locale .. ": the status word")
+			eq(v.slot.title:GetText(), L[UNSEEN], locale .. ": the title")
+			for _, f in ipairs({ v.slot, s.a.env.WuberDriveButton }) do
+				for _, part in ipairs({ "title", "sub" }) do
+					ok(not f[part]:IsTruncated(), locale .. ": " .. part .. " is whole: " .. tostring(f[part]:GetText()))
+				end
+			end
+			T.clean(s.w)
+		end
+	end)
+	H.textMetrics = old
+	if not good then error(why, 0) end
+end)
+
+test("open sign 296: a group that ends while the driver's screen loads ends the driver's own Close too", function()
+	local s = crew()
+	s.A.SetOpen(true)
+	s.wait()
+	s.A.SetOpen(false)
+	s.wait()
+	local p, saved = s.a, s.a.env.WuberDB
+	s.w:closeClient(p, false)
+	for _, n in ipairs({ CAL, DEE, ANA }) do s.w:leave(n) end
+	s.wait()
+	s.a = s.w:addClient(ANA, { saved = { Wuber = saved }, class = "WARLOCK", reload = true, keepChannels = true, realm = p.realm })
+	s.A = s.a.W.Drive
+	s.wait(15)
+	s.w:group({ BEA, ANA, CAL, DEE })
+	s.wait(10)
+	s.B.SetOpen(true)
+	s.wait()
+	eq(s.A.IsOpen(), true, "open")
+	eq(s.B.IsOpen(), true, "and Bea's window stays open")
+	T.clean(s.w)
+end)
+
+test("open sign 296: a leading window that opens and closes all the time: one line each in 5 minutes, one answer in 5 seconds", function()
+	local s = crew()
+	for i = 1, 120 do s.cfg(i % 2) s.wait(1) end
+	eq(s.opened(), 1, "who pressed Open")
+	s.A.SetOpen(true)
+	for i = 1, 60 do s.cfg(i % 2) s.wait(1) end
+	eq(s.lines(UNSEEN), 1, "riders can't see you")
+	s.A.SetOpen(false)
+	local from = #s.w.addonLog
+	for _ = 1, 60 do s.cfg(1) s.wait(1) end
+	eq(s.A.IsOpen(), false, "closed all the time")
+	local n = 0
+	for i = from + 1, #s.w.addonLog do
+		local e = s.w.addonLog[i]
+		if e.from == ANA and e.text:find("^CFG~") then n = n + 1 end
+	end
+	ok(n >= 2 and n <= 13, "answers in a minute: " .. n)
+	s.wait(6)
+	eq(s.B.IsOpen(), false, "and the last one gets its answer")
 	T.clean(s.w)
 end)

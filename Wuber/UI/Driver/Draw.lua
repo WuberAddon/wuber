@@ -235,7 +235,7 @@ local function drawStatus(v)
 	ensureDrawHooks()
 	local s = v.status
 	D.PaintFuel(s.fuel)
-	local key = inCombat() and "combat" or (IsOpen() and ((IsPaused() or dr("AutoPauseReason") ~= nil) and "paused" or "open") or "closed") -- (2.4.9) the automatic pause counts as a pause, as on the fuel
+	local key = inCombat() and "combat" or (IsOpen() and ((IsPaused() or dr("AutoPauseReason") ~= nil or dr("LeadClosed") ~= nil) and "paused" or "open") or "closed") -- (2.4.9) the automatic pause counts as a pause, as on the fuel
 	local helper = D.Role() == "helper"
 	if helper and key == "closed" then key = "open" end
 	local raid = RaidMode()

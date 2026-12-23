@@ -927,15 +927,15 @@ function DR.LeaderOf()
 end
 
 -- Whether a window of this crew can invite riders: alone or leading as a Warlock, or the
--- leader is a crew Warlock running Wuber (it invites the riders we ASK about). A helper or a
--- stranger leading the group invites nobody: the beacon then says paused.
+-- leader is a crew Warlock running Wuber (it invites the riders we ASK about). A helper, a
+-- stranger or a Warlock who is closed (DR.LeadClosed) leading the group invites nobody: the beacon then says paused.
 function DR.CanInvite()
 	if not W.InGroup() or DR.IsLeader() then return DR.Role() == "driver" end
 	local k = DR.LeaderOf()
 	if not k or not DR.TrustKey(k) then return false end
 	local peer = DR.peers[k]
 	-- a non-Warlock runner is the captain (setting it up makes it so) and invites its own riders
-	return peer ~= nil and (peer.role == "L" or (peer.role == "H" and k == DR.CaptainKey()))
+	return peer ~= nil and (peer.role == "L" and not DR.LeadClosed() or (peer.role == "H" and k == DR.CaptainKey()))
 end
 
 -- A helper's window that leads the group hands the lead to a crew Warlock (the captain

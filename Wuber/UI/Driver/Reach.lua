@@ -108,7 +108,8 @@ local function decide(f)
 	local joining = L["Wuber is joining its channel. This takes about 30 s."]
 	-- 1 not listed at all; 2 paused; 3 Group full; 4 busy
 	if not f.listed then
-		add("nolist", "bad", L["Riders can't see you"], f.crew and L["Your crew isn't complete. Invite your clickers to the group."] or nil)
+		add("nolist", "bad", L["Riders can't see you"], f.crew and L["Your crew isn't complete. Invite your clickers to the group."]
+			or f.canInvite == false and L["Nobody in your group can invite. Make yourself group leader."] or nil)
 	else
 		if f.bstate == "paused" then add("paused", "warn", L["Riders see you as paused"], pausedWhy(f)) end
 		if f.seats ~= nil and f.seats <= 0 then

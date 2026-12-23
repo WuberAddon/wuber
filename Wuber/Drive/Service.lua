@@ -14,13 +14,14 @@
 --   order by Soul Shards, CFG field 16),
 --   DR.WuberHourWindow, DR.WuberHourOptedIn, DR.WuberHourActive, DR.WuberHourJoinToday, DR.WuberHourSkipToday,
 --   DR.WuberHourSetAuto, DR.EffectivePrice, DR.WuberHourWire, DR.WuberHourHeard, DR.ClearWuberHour, DR.CheckWuberHourNudge, DR.WuberHourAdvertDue (2.9.1 WUBER HOUR, CFG field 17),
---   DR.SetOpen, DR.LeadOpen, DR.OpenedBy (2.9.6: the leading crew Warlock's Open), DR.SetPaused, DR.LastRide, DR.SetLastRide, DR.UnfinishedCount, DR.LastRideOwed, DR.CheckLastRide, DR.SetPrice, DR.SetDest, DR.SetService, DR.SetCaster, DR.NameOf,
+--   DR.SetOpen, DR.LeadOpen, DR.OpenedBy, DR.LeadSign, DR.LeadClosed, DR.OpenSaid (2.9.6: the leading crew Warlock's Open and Close), DR.SetPaused, DR.LastRide, DR.SetLastRide, DR.UnfinishedCount, DR.LastRideOwed, DR.CheckLastRide, DR.SetPrice, DR.SetDest, DR.SetService, DR.SetCaster, DR.NameOf,
 --   DR.Summoners, DR.SetSummoners, DR.AddSummoner, DR.RemoveSummoner, DR.SetOpt, DR.CastOrder,
 --   DR.MainCaster, DR.CanCast, DR.MayCast, DR.NextCaster, DR.Payee, DR.PayeeHasApp, DR.WhoIs,
 --   DR.TeamShards, DR.ShardsChanged, DR.AdTargets, DR.NextAd, DR.MarkAdvert, DR.AdvertDue,
 --   DR.AdvertText, DR.CheckAdvert
 -- Internals: myKey, o, AUTO_LINES, autoSeen, parkFrom, clickersOffline, onCallFrom, hasTwoCrew, crewOnCall, missingCrew,
---   crewTurns, knownShards, turnsShared, byShards, shutDue, leadMoved
+--   crewTurns, knownShards, turnsShared, byShards, LINE_EVERY, lineTold, lineDue, AGAIN_EVERY,
+--   leadSign, openSaid, freshSaid, againAt, againDue, sayAgain, tellClosed, leadMoved
 -- Uses: (none)
 -- Later: (none)
 -- Events: listens On BAG_UPDATE_DELAYED, On PLAYER_FLAGS_CHANGED, On PLAYER_ENTERING_WORLD, On PARTY_LEADER_CHANGED, On GROUP_ROSTER_UPDATE,
@@ -392,7 +393,35 @@ end)
 -- (on) or Close. Their Open opens this window too: they invite, and I may be the one to summon. Their Close ends only what
 -- they opened (DR.openedBy; nil = I opened). After my own Close in this group only I open again (ch.shut), and a window that
 -- follows mine hears that I am closed, so nobody is invited for me. Returns false when their word did not count.
-local shutDue = false
+local LINE_EVERY = 300 -- the same line about the same Warlock at most every 5 minutes
+local lineTold = {}    -- [what .. key] = when
+local function lineDue(what, k)
+	local t = GetTime()
+	if lineTold[what .. k] and t - lineTold[what .. k] < LINE_EVERY then return false end
+	lineTold[what .. k] = t
+	return true
+end
+
+-- My crew's windows hear my settings (and that I am open or closed) again: soon, at most every AGAIN_EVERY s.
+local AGAIN_EVERY = 5
+local openSaid, freshSaid = -100, -100 -- when a CFG last said that I am open; the same without the ones from here
+local againAt, againDue = -100, false
+local function sayAgain()
+	if againDue then return end
+	againDue = true
+	W.After(math.max(0.3, againAt + AGAIN_EVERY - GetTime()), function()
+		againDue = false
+		if not (DR.on and DR.IsCaptain()) then return end
+		againAt = GetTime()
+		DR.SendConfig()
+		freshSaid = -100
+	end)
+end
+function DR.OpenSaid() -- (DR.SendConfig)
+	openSaid = GetTime()
+	freshSaid = openSaid
+end
+
 function DR.LeadOpen(k, on)
 	local m = DR.CrewEntry(k)
 	if not m or m.role ~= "lock" or m.app == false or DR.NoWarlock(k) or DR.Mode() ~= "sell" then return true end
@@ -407,19 +436,13 @@ function DR.LeadOpen(k, on)
 	local ch = DR.char()
 	if not DR.IsWarlock() or (ch.drive == true) == on then return true end -- (a runner who is no Warlock opens and closes alone)
 	if on and ch.shut then
-		if not shutDue and not DR.CaptainToo(k) then
-			shutDue = true
-			W.After(0.3, function()
-				shutDue = false
-				if DR.on and DR.IsCaptain() and ch.drive ~= true then DR.SendConfig() end
-			end)
-		end
+		if not DR.CaptainToo(k) then sayAgain() end
 		return false
 	end
 	if not on and DR.openedBy ~= k then return false end
 	ch.drive, DR.openedBy = on, on and k or nil
 	W.Fire("SETTINGS", "drive")
-	if on then W.Print(W.Lf("%s pressed Open, so you are open too.", DR.OpenedBy())) end
+	if on and lineDue("open", k) then W.Print(W.Lf("%s pressed Open, so you are open too.", DR.OpenedBy())) end
 	DR.Changed()
 	return true
 end
@@ -431,16 +454,60 @@ function DR.OpenedBy()
 	return W.ShowName(DR.WhoIs(k), "driver", "full")
 end
 
+-- The crew's Warlock who leads the group is closed while I am open: their window invites nobody, and riders see nobody (the
+-- leader's window is the one on the network, Drive.Net). Their key, or nil. Over as soon as they open, somebody else leads, or
+-- their window follows my own word again (a member's does; another captain's does not).
+local leadSign = {} -- [key] = { on, at }: the open sign last heard from a crew window
+function DR.LeadClosed()
+	if next(leadSign) == nil or not DR.IsCaptain() or DR.Role() ~= "driver" or not DR.Selling() then return nil end
+	local k = DR.LeaderOf()
+	local s = k and leadSign[k]
+	if not s or s.on or not (DR.CaptainToo(k) or s.at > openSaid) then return nil end
+	local m = DR.CrewEntry(k)
+	if not m or m.role ~= "lock" or m.app == false or DR.NoWarlock(k) then return nil end
+	return k
+end
+
+-- The driver hears it once (LINE_EVERY); the button, the status line and the reach row say it for as long as it lasts.
+local function tellClosed()
+	W.After(0.5, function()
+		local k = DR.on and DR.LeadClosed()
+		if not k or not lineDue("closed", k) then return end
+		local who = W.ShowName(DR.WhoIs(k), "driver", "full")
+		local text = (DR.NetDriver() and W.L["Riders see you as paused"] or W.L["Riders can't see you"]) .. ". "
+			.. W.Lf("%s leads the group: only the leader can invite. Ask %s to make you leader.", who, who)
+		W.Print(text)
+		DR.Alert(text, "info")
+	end)
+end
+
+-- The open sign of a crew window's CFG (Drive.Team).
+function DR.LeadSign(k, on)
+	local s = leadSign[k]
+	local new = not s or s.on ~= on
+	leadSign[k] = { on = on, at = GetTime() }
+	-- (their "closed" and my "open" crossed: a member's window is told again, so that both know the same)
+	if not on and GetTime() - freshSaid < 2 and DR.IsCaptain() and not DR.CaptainToo(k) then sayAgain() end
+	if not on then tellClosed() end
+	if new then DR.Changed() end
+end
+
 -- (another leader: what the last one opened is mine to close)
 local function leadMoved()
 	if DR.openedBy and not DR.IsLeaderKey(DR.openedBy) and (DR.IsLeader() or DR.LeaderOf()) then DR.openedBy = nil end
+	if DR.on and DR.LeadClosed() then tellClosed() end
 end
 W.On("PARTY_LEADER_CHANGED", leadMoved)
 W.On("GROUP_ROSTER_UPDATE", leadMoved)
--- (my own Close holds for this group: a new group or a new session starts afresh)
-W.On("GROUP_LEFT", function() DR.char().shut = nil end)
+-- (my own Close holds for this group: a new group or a new session starts afresh, also when the group ended during a /reload:
+-- looked at 3 s later, the game may know the group only then)
+W.On("GROUP_LEFT", function()
+	DR.char().shut = nil
+	for k in pairs(leadSign) do leadSign[k] = nil end
+end)
 W.On("PLAYER_ENTERING_WORLD", function(isInitialLogin)
 	if W.Plain(isInitialLogin) == true then DR.char().shut = nil end
+	if DR.char().shut then W.After(3, function() if not W.InGroup() then DR.char().shut = nil end end) end
 end)
 
 -- Open (GO ONLINE) or close; in raid mode Start / Stop raid summons. Returns ok, why ("rr",
@@ -477,6 +544,7 @@ function DR.SetOpen(on, waitCrew)
 	-- Close/Open: riders for a place we no longer serve go now (Drive.Queue)
 	if DR.PlaceSweep then DR.PlaceSweep(true) end
 	DR.SendConfig()
+	if on then tellClosed() end -- (another captain leads and is closed)
 	if was ~= on then W.Fire("SETTINGS", "drive") end
 	if on and DR.PumpInvites then
 		-- (AUD-66) riders who queued over QUEUE_TTL ago expire first: no invite out of the blue on reopen
