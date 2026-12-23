@@ -3188,6 +3188,10 @@ function Tint.paint()
 		book.texSet = false
 		if book.Refresh then book:Refresh() end
 	end
+	if beamP.run then
+		local c = beamP.run.gold and g or Tint.violet
+		beamP.holder.art:SetVertexColor(c[1], c[2], c[3], 1)
+	end
 	emblem("Paint")
 end
 W.OnLogin(function()

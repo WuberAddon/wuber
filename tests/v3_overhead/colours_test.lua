@@ -105,6 +105,11 @@ test("over heads: another theme repaints what is there now: name, stars' halo, s
 		shown = shown + 1
 	end
 	eq(shown, 4, "control: every theme was looked at")
+	Th.SetTheme("classic")
+	ok(P.BeamOn(W.Key("Glow"), nil, false), "control: a beam starts")
+	local beam = P.Beam()
+	Th.SetTheme("fel")
+	eq(of(beam.art), numbers(Tint.violet), "a beam in the air changes too")
 	eq(GL.GOLD, Tint.gold, "the glow has no gold of its own")
 	T.clean(w)
 end)

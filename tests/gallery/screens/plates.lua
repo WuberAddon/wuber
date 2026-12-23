@@ -1,5 +1,6 @@
 -- What Wuber puts over heads (FX/Nameplates.lua, FX/Emblem.lua): the game's friendly nameplates stand in the world, and so does your
--- own character in the middle of the screen. Never the window: it is shut in all of these.
+-- own character in the middle of the screen. Never the window: it is shut in all of these. (No "shows": the layout check leaves out words
+-- that stand in the game world. The name over a head is measured in tests/v3_overhead/colours_test.lua.)
 local function who(g, i) return "nameplate" .. i end
 local function heard(g, name, more)
 	local key = g.W.Key(name)
@@ -47,7 +48,7 @@ return {
 		return P.TopRankHolder(who(g, 1))
 	end,
 	states = {
-		{ id = "marks", title = "a top driver's name, a driver's badge, the founder", shows = { "Mia" }, after = function(g)
+		{ id = "marks", title = "a top driver's name, a driver's badge, the founder", after = function(g)
 			g.W.OnFounderRuleset = function() return true end
 			heard(g, "Mia Runner", { rank = 99999, badge = "star" })
 			heard(g, "Bob Stone", { badge = "bolt" })
@@ -82,14 +83,16 @@ return {
 			g.wait(1)
 		end },
 		{ id = "beam", title = "a rider is beamed up", after = function(g)
-			-- (it lasts 1.8 s and the gallery waits for a screen that stands still: this one starts again each time it ends)
+			-- (it lasts 1.8 s and the gallery waits for a screen that stands still: this one is held in its middle)
 			walk(g, { "Bob Stone" })
 			local P = g.W.Plates
 			local key = g.W.Key("Bob Stone")
-			local function again() if not P.Beam() then P.BeamOn(key, nil, false) end end
-			again()
-			g.W.Every(0.05, again)
-			g.wait(0.6)
+			P.BeamOn(key, nil, false)
+			g.wait(0.7)
+			local now = g.env.GetTime
+			local run = select(4, P.Beam())
+			local age = now() - run.start
+			g.W.Every(0.02, function() run.start = now() - age end)
 		end },
 		{ id = "emblems", title = "the Pioneers' emblems, and one over your own head", after = function(g)
 			pioneers(g)
