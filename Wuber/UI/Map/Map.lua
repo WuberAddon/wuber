@@ -436,7 +436,7 @@ end
 ---------------------------------------------------------------------------
 -- What stands on the map beside the pins: the card by the cursor, the two buttons in the corner, the dimming
 ---------------------------------------------------------------------------
-local CARD = { h = 44, side = 7, swirl = 30, gap = 9, pad = 16, up = 16 } -- the card by the cursor
+local CARD = { h = 44, top = 7, foot = 8, side = 7, swirl = 30, gap = 9, pad = 16, up = 16 } -- the card by the cursor
 local BTN = { h = 30, gap = 8, edge = 12, sign = 19 } -- the buttons; edge: from the map's edges, sign: the room of a tick
 
 -- The card by the cursor (one frame on the canvas, the same size on screen at any zoom, never takes the mouse).
@@ -456,9 +456,9 @@ local function HoverTag(child)
 		x = CARD.side + CARD.swirl + CARD.gap
 	end
 	tag.text = T.Text(tag, "body", "white", "LEFT", "bold")
-	tag.text:SetPoint("TOPLEFT", tag, "TOPLEFT", x, -7)
+	tag.text:SetPoint("TOPLEFT", tag, "TOPLEFT", x, -CARD.top)
 	tag.line = T.Text(tag, "caption", "quiet", "LEFT", "medium")
-	tag.line:SetPoint("BOTTOMLEFT", tag, "BOTTOMLEFT", x, 8)
+	tag.line:SetPoint("BOTTOMLEFT", tag, "BOTTOMLEFT", x, CARD.foot)
 	tag.wordsAt = x
 	tag:Hide()
 	tag.up = false
@@ -472,7 +472,9 @@ local function PaintTag(tag, v)
 	tag.text:SetText(v.name)
 	tag.line:SetText(line)
 	tag.w = math.ceil(tag.wordsAt + math.max(T.FitWidth(tag.text, v.name), T.FitWidth(tag.line, line)) + CARD.pad)
-	tag:SetWidth(tag.w)
+	-- (a font with tall letters makes it higher: its two lines never touch)
+	tag.h = math.max(CARD.h, math.ceil(CARD.top + (W.Num(tag.text:GetStringHeight()) or 0) + (W.Num(tag.line:GetStringHeight()) or 0) + CARD.foot))
+	tag:SetSize(tag.w, tag.h)
 end
 
 -- A button on the map: a T.Pill, made with no parent and then put there (NewFrame says why), on a piece of solid glass, for the map under
@@ -690,8 +692,8 @@ local function HideHover()
 end
 
 -- The card stays inside the part of the map that is seen: x, y (the cursor, from the canvas's top left, in the card's own units) and the
--- card's width -> where its middle goes, and whether it hangs under the cursor (no room over it).
-local function InView(child, x, y, width)
+-- card's width and height -> where its middle goes, and whether it hangs under the cursor (no room over it).
+local function InView(child, x, y, width, height)
 	local sc = WorldMapFrame.ScrollContainer
 	local okl, cl = call(child, "GetLeft")
 	local okt, ct = call(child, "GetTop")
@@ -703,7 +705,7 @@ local function InView(child, x, y, width)
 	local from, to, top = sl - cl * k, sr - cl * k, ct * k - st -- the seen part, from the canvas's left and top
 	local half = width / 2 + 4
 	if to - from > 2 * half then x = math.max(from + half, math.min(to - half, x)) end
-	return x, y, y - top < CARD.h + CARD.up + 4
+	return x, y, y - top < height + CARD.up + 4
 end
 -- [end]
 M.TagText = TagText
@@ -740,7 +742,7 @@ local function UpdateHover(shown, stitched)
 		PaintTag(tag, placeData)
 		if cx and w then
 			local scale = 1 / s
-			local x, y, under = InView(child, cx * w * s, cy * h * s, tag.w)
+			local x, y, under = InView(child, cx * w * s, cy * h * s, tag.w, tag.h)
 			tag:SetScale(scale)
 			tag:ClearAllPoints()
 			tag:SetPoint(under and "TOP" or "BOTTOM", child, "TOPLEFT", x, -y + (under and -(CARD.up + 12) or CARD.up))

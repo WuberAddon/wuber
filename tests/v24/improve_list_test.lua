@@ -304,6 +304,12 @@ test("improve list: /wuber improve opens copy box (empty and populated, read-onl
 	w:chatFrom("Nora Vale", p2, "CHANNEL", "LookingForGroup")
 	w:advance(1)
 	beforeSent = sent(w)
+	local function questions() -- (3.0) the window's own "any Mages?", once for each opening and never while a sheet is up
+		local n = 0
+		for _, m in ipairs(w.addonLog or {}) do if tostring(m.text):find("^E~") then n = n + 1 end end
+		return n
+	end
+	local asked = questions()
 	d:slash("/wuber improve")
 	w:advance(3)
 	ok(UI.Bug.ImproveShown(), "/wuber improve reopens with recorded lines")
@@ -358,7 +364,9 @@ test("improve list: /wuber improve opens copy box (empty and populated, read-onl
 	d:clickOn(f.close)
 	w:advance(2)
 	eq(UI.Bug.ImproveShown(), false, "Close button closes improve sheet")
-	eq(sent(w), beforeSent, "zero network/chat messages sent throughout")
+	asked = questions() - asked
+	ok(asked <= 1, "the window's own question at most once, not " .. asked .. " times")
+	eq(sent(w), beforeSent + asked, "zero network/chat messages sent throughout")
 
 	T.clean(w)
 end)
