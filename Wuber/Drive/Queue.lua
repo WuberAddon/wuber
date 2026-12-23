@@ -400,9 +400,9 @@ end
 
 -- a ride's own fields (also 2.1-2.3's); after "|" its Wuber ride, kept on a lead put back (Drive.Net ends it)
 local RIDE_KEYS = "caster cashier castAt endAt arrivedAt paidAt joinedAt invitedAt greeted thanked reminded short shortTold walked priority gone busy "
-	.. "busyTold busyWuber busyWuberAt turned turnedKey farSeen hereSince wantsPrice kicks kickedAt boxed tradeTries tradeAt offer offerTold cameWith helperOf awayAt summonAccepted summonFailed rideId prepaid payeeBlind askWhere whereTold "
+	.. "busyTold busyLife busyWuber busyWuberAt turned turnedAt turnedKey farSeen hereSince wantsPrice kicks kickedAt boxed tradeTries tradeAt offer offerTold cameWith helperOf awayAt summonAccepted summonFailed rideId prepaid payeeBlind askWhere whereTold "
 	.. "elsewhere elsewhereTold dest forPlace askFor askedFor placeOffAt station priceTold doneAt helps called calledAt auto autoMsg portalAsk relayFrom "
-	.. "scrollHop hopFee scrollCastSeen scrollCastAt scrollKickPending scrollHopped hopFeeDue arrivedWithoutSummon arrivedWarn arrivedWarnSent gifted crewRide guildHouse guildLine guildCounted wuberHour agreedPrice baller ballerTip crewSays | wuberRide wuberBuyer wuberPrice wuberLabel wuberVer voucher cover fullFare"
+	.. "scrollHop hopFee scrollCastSeen scrollCastAt scrollKickPending scrollHopped hopFeeDue arrivedWithoutSummon arrivedWarn arrivedWarnSent gifted crewRide guildHouse guildLine guildCounted wuberHour agreedPrice baller ballerTip crewSays | groupBack wuberRide wuberBuyer wuberPrice wuberLabel wuberVer voucher cover fullFare"
 local function resetRide(c)
 	-- (accept lower price) a deal is for one ride: a finished ride, or one never taken up in time, takes no deal along
 	if c.agreed and (c.state == "paid" or c.state == "done" or GetTime() - (tonumber(c.agreedAt) or 0) > DR.DEAL_KEEP) then dropDeal(c) end
@@ -996,7 +996,7 @@ local function inviteOne(pick, now, converts, byHand)
 	inviteLog[#inviteLog + 1] = now
 	if DR.customers[pick.key] ~= pick or pick.state ~= "queued" then return end
 	pick.invitedAt = now
-	pick.turned, pick.turnedKey = nil, nil
+	pick.turned, pick.turnedAt, pick.turnedKey = nil, nil, nil
 	pick.autoInvited = not byHand or nil
 	DR.SetState(pick, "invited")
 	DR.Send("ASK", pick.name, "invited", pick.station, pick.price)
@@ -1046,25 +1046,58 @@ function DR.Invite(c)
 end
 
 -- (2.9.6) "X is already in a group." The game says it of a rider who joined somebody, and also while anybody else's invite is
--- still open at the rider (60 s at most). A rider with Wuber who asked for this ride is in no group, so the invite goes out
--- again after these waits, within its own time (inviteTimeout, from the first one), or at once when the rider's Wuber asks
--- again (Drive.Net onAgain). After the last one the row goes back to the leads as before. c.turned: how many were turned away;
--- c.turnedKey: the wait that runs now.
+-- still open at the rider (60 s at most). The invite goes out again after these waits, within its own time (inviteTimeout,
+-- from the first one), or at once when the rider's Wuber asks again (Drive.Net onAgain). A rider's Wuber from 2.9.6 says when
+-- they sit in another group (DR.InOtherGroup), so for them all the waits run while nothing says so; an older one cannot tell
+-- the two apart: the first two. Without Wuber, or with one that names no version: none. After the last one the row goes back
+-- to the leads. c.turned: how many were turned away, since c.turnedAt; c.turnedKey: the wait that runs now.
 DR.INVITE_AGAIN = { 4, 8, 12, 18, 22 }
+local function againTimes(c)
+	if W.VerAtLeast(c.wuberVer, "2.9.6") then return #DR.INVITE_AGAIN end
+	return (c.wuberVer or not c.wuberRide and DR.HasWuber and DR.HasWuber(c)) and math.min(2, #DR.INVITE_AGAIN) or 0
+end
 function DR.TurnedAway(c)
-	local wait = DR.INVITE_AGAIN[(c.turned or 0) + 1]
-	if not wait or c.state ~= "invited" or DR.units[c.key] or not (c.wuberRide or DR.HasWuber and DR.HasWuber(c)) then return false end
-	local run = {}
-	c.turned, c.turnedKey = (c.turned or 0) + 1, run
+	local n = (c.turned or 0) + 1
+	if c.state ~= "invited" or DR.units[c.key] or n > againTimes(c) then return false end
+	local wait, run = DR.INVITE_AGAIN[n], {}
+	c.turned, c.turnedAt, c.turnedKey = n, c.turnedAt or GetTime(), run
 	W.After(wait, function()
 		if DR.customers[c.key] == c and c.turnedKey == run then DR.InviteAgain(c.key) end
 	end)
 	return true
 end
 
+-- The rider is in another group: the row goes back to the leads, "already in a group", and expires DR.LEAD_TTL_BUSY after the
+-- first invite that was turned away (their Wuber then hears why).
+local function toLeads(c)
+	c.busy, c.busyTold, c.heardBy = true, nil, myKey()
+	c.busyLife = math.max(5, (DR.LEAD_TTL_BUSY or 30) - (GetTime() - (c.turnedAt or GetTime())))
+	c.turnedKey = nil
+	local wasInvited = c.state == "invited"
+	DR.SetState(c, "lead")
+	-- the crew's other windows hear it, or they keep him invited and Busy for the invite timeout
+	if wasInvited and W.InGroup() then DR.Send("DROP", c.name) end
+end
+
+-- (2.9.6) The rider's own Wuber says that they sit in another group: no more invites until they have left it.
+function DR.InOtherGroup(key)
+	local c = DR.customers[key]
+	if not c or c.state ~= "invited" or DR.units[key] then return false end
+	toLeads(c)
+	return true
+end
+
 -- The invite once more, for a rider whose last one was turned away. Returns whether it went out.
+DR.GROUP_BACK = 3 -- times in one ride
 function DR.InviteAgain(key)
 	local c = DR.customers[key]
+	if c and c.state == "lead" and c.busy and c.wuberRide and (c.groupBack or 0) < DR.GROUP_BACK then
+		-- they have left the other group and still want this ride: in the queue again, at their old place and fare
+		c.groupBack, c.busy, c.busyTold, c.invitedAt = (c.groupBack or 0) + 1, nil, nil, nil
+		DR.SetState(c, "queued")
+		if W.InGroup() then DR.Send("ASK", c.name, "queued", c.station, c.price) end
+		return false
+	end
 	if not (c and c.turnedKey) then return false end
 	c.turnedKey = nil
 	if c.state ~= "invited" or DR.units[key] then return false end
@@ -1072,7 +1105,7 @@ function DR.InviteAgain(key)
 	while inviteLog[1] and now - inviteLog[1] > 60 do table.remove(inviteLog, 1) end
 	-- (two of the minute's invites are left for the other riders)
 	if not DR.on or DR.Travelling() or (DR.inviteHold and now < DR.inviteHold) or #inviteLog >= math.max(1, (opts.inviteCap or 8) - 2) then
-		DR.TurnedAway(c)
+		if not DR.TurnedAway(c) then toLeads(c) end
 		return false
 	end
 	local invite = (C_PartyInfo and C_PartyInfo.InviteUnit) or rawget(_G, "InviteUnit")
@@ -1182,13 +1215,8 @@ W.On("CHAT_MSG_SYSTEM", function(text)
 			local c = DR.Find(who)
 			DR.inviteMisses = 0
 			if c and (c.state == "invited" or c.state == "queued") then
-				if s.what == "grouped" and DR.TurnedAway(c) then -- (asked again in a moment)
-				elseif s.what == "grouped" then
-					c.busy, c.busyTold, c.heardBy = true, nil, myKey()
-					local wasInvited = c.state == "invited"
-					DR.SetState(c, "lead")
-					-- the crew's other windows hear it, or they keep him invited and Busy for the invite timeout
-					if wasInvited and W.InGroup() then DR.Send("DROP", c.name) end
+				if s.what == "grouped" then
+					if not DR.TurnedAway(c) then toLeads(c) end -- (else asked again in a moment)
 				else
 					if s.what == "declined" and c.state == "invited" then noteLeftEarly(c, "declined") end
 					DR.Remove(c, s.what)

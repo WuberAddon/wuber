@@ -889,10 +889,11 @@ local function onRequest(ride)
 	checkBeacon()
 end
 
--- (2.9.6) The same request once more, from a rider we have accepted: another player's invite was open at theirs, and is gone.
+-- (2.9.6) The same request once more, from a rider we have accepted: another player's invite was open at theirs and is gone,
+-- or they have left another group. ride.grouped: they sit in another group now.
 local function onAgain(ride)
 	local key = type(ride) == "table" and W.Key(str(ride.buyer))
-	if key then call("InviteAgain", key) end
+	if key then call(ride.grouped and "InOtherGroup" or "InviteAgain", key) end
 end
 
 local function onCancel(rideId, buyer)
