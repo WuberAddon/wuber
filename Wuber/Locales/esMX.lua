@@ -5149,6 +5149,7 @@ L["You don't have to mark your clickers as your own windows for that."] = "Para 
 L["Drivers with similar prices now take turns when a rider picks a place."] = "Los conductores con precios parecidos ahora se turnan cuando un pasajero elige un lugar."
 L["Tapped the wrong server type? Riders can still find you."] = "¿Elegiste el tipo de servidor equivocado? Los pasajeros aún pueden encontrarte."
 L["%s pressed Open, so you are open too."] = "%s presionó Abrir, así que tú también estás abierto."
+L["Happy Christmas from Wuber! Thank you for every ride."] = "¡Feliz Navidad de parte de Wuber! Gracias por cada viaje."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper está instalado, pero aún no tiene lista de conductores para este personaje."
