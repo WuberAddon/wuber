@@ -229,7 +229,7 @@ end
 -- the D has to name it: many copies name none (all from before 2.9.0, later ones while their realm type isn't known). Where
 -- only the type is known, a D that says nothing counts as theirs: another player of the same name and side who says nothing is
 -- left out with them.
-Mod.NOT_OFFERED = {} -- (2.9.10: nobody)
+Mod.NOT_OFFERED = {}
 local hashes, nHashes = {}, 0 -- [form] = its hash (worked out once a session)
 
 local function onList(key, f)

@@ -54,7 +54,7 @@ Wuber = W -- the one global (also read by tests and by /dump)
 -- Internal builds say "a.b.c-dev" (PLAN-2.3.2 release rule): the update notice's strict a.b.c
 -- parse ignores it, every version gate (W.VerAtLeast) reads it as a.b.c. Only the CurseForge build
 -- says the plain number.
-W.VERSION = "2.9.9"
+W.VERSION = "2.9.10"
 -- A TEST install (the build the maintainer looks at in the game before it is published) is marked by one toc line,
 -- "## X-Wuber-Test-Build: 1", that tools/test-build.py writes into the installed Wuber.toc only; the published zip
 -- never has it (tools/make_release_zip.py refuses one that does). W.VERSION stays the plain number, because Leylines
@@ -1102,10 +1102,24 @@ local function repairMilestoneStamps(db)
 	end
 end
 
+-- (2.9.10) Wuber's own cards no longer come up by themselves. Those with a switch in Settings: the switch is off from this version on
+-- (once; a player who puts it on again has the card back). Those without one: UI.Gone (UI.Kit). Rides, payments, the crew, the realm
+-- type question, the flight map's card, a new player's first guide and what the player asked to be told about come as before.
+W.NO_POPUPS = true
+local POPUP_SWITCHES = { "tipsOn", "weeklyRecap", "newsCard", "midFlight", "mageTip", "eatsOffers" }
+local function quietPopups(db)
+	if not W.NO_POPUPS then return end
+	for _, k in ipairs(POPUP_SWITCHES) do
+		W.DEFAULTS[k] = false -- ("Reset" in Settings keeps it off too)
+		if db.popupsOff ~= true then db[k] = false end
+	end
+	db.popupsOff = true
+end
 function W.InitDB()
 	if type(WuberDB) ~= "table" then WuberDB = {} end
 	local db = WuberDB
 	local had = next(db) ~= nil -- saved data from before this load
+	quietPopups(db)
 	fill(db, W.DEFAULTS)
 	for _, k in ipairs({ "chars", "rides", "favs", "watch", "hidden", "milestones", "toastAt", "blockedBuild", "directory", "tipsSeen", "feedback", "serverRuleset", "serverRulesetChosen", "serverRulesetHeard", "realmAsked", "vigProofs" }) do
 		if type(db[k]) ~= "table" then db[k] = {} end
