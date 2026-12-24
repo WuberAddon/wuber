@@ -291,7 +291,8 @@ local function castStep(plan, add, whisperOf, mode)
 	local unit = units()[up.key]
 	if not unit then return end
 	local cast, sim, faked = summonLines("/target [@" .. unit .. "]", up.name)
-	local callout = (not faked or hook("groupChat") == true) and call("SummonCalloutLine", up.name) or nil
+	local callout, brief
+	if not faked or hook("groupChat") == true then callout, brief = call("SummonCalloutLine", up.name) end
 	local function withCast(extra)
 		local l = {}
 		for i = 1, #extra do l[#l + 1] = extra[i] end
@@ -301,7 +302,9 @@ local function castStep(plan, add, whisperOf, mode)
 	local summon, greets, calledOut
 	if mode == "macro" and owesGreet(up) then
 		local greet = whisperOf(up, "greet")
-		if callout and add(withCast({ greet, callout }), true) then
+		-- (2.9.12) a long greeting leaves no room for the whole callout: its few words go instead. Neither fits: only the
+		-- callout stays out; the greeting and the summon go as ever
+		if callout and (add(withCast({ greet, callout }), true) or brief and add(withCast({ greet, brief }), true)) then
 			summon, greets, calledOut = up, true, true
 		elseif add(withCast({ greet })) then
 			summon, greets = up, true

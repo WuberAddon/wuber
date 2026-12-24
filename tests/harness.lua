@@ -1921,7 +1921,7 @@ function H.forbiddenLeft()
 			seen[w] = true
 			for _, v in ipairs(w.violations or {}) do
 				if tostring(v):find(H.FORBID_MARK, 1, true) or (H.mapTaint and tostring(v):find(H.mapTaint.MARK, 1, true))
-					or (H.taint and tostring(v):find(H.taint.MARK, 1, true)) then
+					or (H.taint and tostring(v):find(H.taint.MARK, 1, true)) or tostring(v):find(H.clickOnly.MARK, 1, true) then
 					out[#out + 1] = tostring(v)
 				end
 			end
@@ -5386,10 +5386,13 @@ function Client.fireRaw(self, event, ...)
 	for _, f in ipairs(self.frames) do
 		if S[f].events[event] then list[#list + 1] = f end
 	end
+	local before = self.firing -- (tests/lib/restricted.lua) the event under way: its handlers are not the click's
+	self.firing = event
 	for _, f in ipairs(list) do
 		local fn = S[f].scripts.OnEvent
 		if fn then H.protect(self.world, self, "OnEvent " .. event, fn, f, event, ...) end
 	end
+	self.firing = before
 end
 
 -- a chat event: message filters decide whether the chat window shows it
@@ -5801,6 +5804,15 @@ function Client:click(f, button, alreadyHit)
 	if w.mouseEvents ~= false then self:fire("GLOBAL_MOUSE_UP", button) end
 	w.hardware = nil
 	return true
+end
+
+-- A click handler run by itself: fn(...) with this client's click under way, for a step whose button the test does not draw.
+function Client:asClick(fn, ...)
+	local w = self.world
+	local before = w.hardware
+	w.hardware = self
+	fn(...)
+	w.hardware = before
 end
 
 -- The mouse goes down on the frame on top at a screen point, `seconds` of world time pass, and it comes up again (on the same
@@ -7812,6 +7824,9 @@ function World:addClient(name, opts)
 		end
 	end
 
+	-- what the client restricts (tests/lib/restricted.lua): addon code may call it from a click only
+	H.clickOnly.api(api, client)
+
 	-- (H.GONE) the old globals are not there: only their C_ calls
 	for name, ns in pairs(H.GONE) do
 		if type(api[ns]) == "table" and type(api[ns][name]) ~= "function" then api[ns][name] = api[name] end
@@ -8518,6 +8533,8 @@ do
 	H.SECRET_API = assert(loadfile(libdir .. "../fixtures/secret-api.lua"))()
 	for _, m in ipairs(H.SECRET_API.methods) do H.SECRET_METHODS[m] = true end
 	H.applyForbidden(assert(loadfile(libdir .. "../../tools/forbidden.lua"))())
+	-- what the client restricts to a click (tests/fixtures/restricted-api.lua)
+	H.clickOnly = assert(loadfile(libdir .. "restricted.lua"))()(H, assert(loadfile(libdir .. "../fixtures/restricted-api.lua"))())
 	-- decisions round: the world-map taint rules (tests/lib/maptaint.lua)
 	H.mapTaint = assert(loadfile(libdir .. "maptaint.lua"))()(H, function(f, map)
 		local s = S[f]

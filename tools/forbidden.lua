@@ -75,6 +75,12 @@ local list = {
 	-- call and records it in client.reloadForbidden, tests/fakegame/reload_forbidden_test.lua)
 	{ name = "ReloadUI", kind = "api", path = { "ReloadUI" }, fake = false,
 		why = "ReloadUI called from addon code is blocked as tainted (PF-050 L13.blocked, job 2855; #230)" },
+	-- The raid marker (2.9.12). The client's API documentation marks it HasRestrictions, and 2.9.5 to 2.9.11 called it from the
+	-- cast's events. No recording names it as the call behind a player's box (the game says UNKNOWN()), and nobody measured it
+	-- from a click or in a macro ("/tm"): until somebody does, Wuber and the Lab leave raid markers alone.
+	-- fake = false: the fake client keeps the general rule, refused outside a click (tests/lib/restricted.lua)
+	{ name = "SetRaidTarget", kind = "api", path = { "SetRaidTarget" }, fake = false,
+		why = "client 1.60.1 API documentation: HasRestrictions; Wuber never sets a raid marker (2.9.12)" },
 }
 for _, f in ipairs(family("C_CombatLogSecure", {"AddEventFilter","ClearEventFilters","CombatLogApplyFilterSettings","CombatLogMessage","CombatLogRefilterEntries","CreateCombatLogMessage","GetCurrentEntryInfo","GetCurrentEventInfo","GetEntryCount","SeekToNewestEntry","SeekToPreviousEntry","ShouldShowCurrentEntry"}, "client 1.60.1 API documentation: Environment SecureOnly: the combat log's secure API is closed to addons (job 2855, 26 Nov 2026)")) do list[#list + 1] = f end
 for _, f in ipairs(family("C_PingSecure", {"ClearHitTestPingInfo","CreateFrame","DisplayError","GetTargetPingReceiver","SendHitTestPing","SendPingResult","SendPlayerItemPing","SendPlayerSpellCategoryPing","SendPlayerSpellPing","SendUnitPing","SetHitTestPingTarget","SetHitTestTargetAndSendPing","SetPendingPingOffScreenCallback","SetPingCooldownStartedCallback","SetPingPinFrameAddedCallback","SetPingPinFrameRemovedCallback","SetPingPinFrameScreenClampStateUpdatedCallback","SetPingRadialWheelCreatedCallback","SetSendMacroPingCallback","SetTogglePingListenerCallback"}, "client 1.60.1 API documentation: Environment SecureOnly: the ping system's secure API is closed to addons (job 2855, 26 Nov 2026)")) do list[#list + 1] = f end
