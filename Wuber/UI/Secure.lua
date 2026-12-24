@@ -1008,7 +1008,9 @@ end
 
 -- Arms a Request button (on Confirm, Home, or a standalone UIParent card) to start a place booking.
 -- shown (copper, optional): the highest price the button says, the limit of the booking a click on it starts (clickBlock).
-function UI.ArmPlaceRequest(button, place, shown)
+-- woke (optional): the button said something else until now ("Tell me when a driver opens") and the player tapped nothing: a
+-- click already on its way does nothing (priceHeld: a flag, the secure button is not changed by it).
+function UI.ArmPlaceRequest(button, place, shown, woke)
 	if not button then
 		ui.armedPlace = nil
 		ui.placePrice.Say(nil)
@@ -1022,6 +1024,7 @@ function UI.ArmPlaceRequest(button, place, shown)
 		return
 	end
 	placeSaid(button, place, shown)
+	if woke then priceHold = { page = askPage(), till = now() + PRICE_HOLD } end
 	ui.armedPlace = { button = button, place = place }
 	if not button._wuberPlaceHooked and type(button.HookScript) == "function" then
 		button._wuberPlaceHooked = true
