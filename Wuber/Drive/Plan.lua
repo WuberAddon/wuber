@@ -322,7 +322,7 @@ local function castStep(plan, add, whisperOf, mode)
 		-- callout stays out; the greeting and the summon go as ever
 		if callout and (add(withCast({ greet, callout }), true) or brief and add(withCast({ greet, brief }), true)) then
 			summon, greets, calledOut = up, true, true
-		elseif add(withCast({ greet })) then
+		elseif add(withCast({ greet }), not owes) then -- (a second greeting never takes the room of "/dismount")
 			summon, greets = up, true
 		elseif owes and plan.lines == 0 and add({ whisperOf(DR.GreetRow(up, true), "greet") }) then
 			-- too long for one macro: the greeting now, the cast on the next click

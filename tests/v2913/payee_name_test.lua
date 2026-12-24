@@ -334,6 +334,43 @@ test("payee name: a captain who does not cast: named as before", function()
 	end
 end)
 
+test("payee name: {caster} in the driver's own words is the one who casts now, also after a broken cast", function()
+	local w, c = crew(WHO)
+	for _, x in pairs(c) do ok(x.W.Drive.SetTemplate("greet", "{caster} summons you, pay {payto} {price} please."), "saved") end
+	join(w, c)
+	cast(w, c, BEA)
+	breakOff(w, c, BEA)
+	cast(w, c, ANA)
+	local g = heard(w)
+	eq(g[#g].from, ANA, "Ana greets")
+	ok(g[#g].text:find("Ana Smith summons you", 1, true), g[#g].text)
+	T.clean(w)
+end)
+
+test("payee name: a second greeting never pushes the dismount out of the click", function()
+	local w, c = crew(WHO)
+	join(w, c)
+	cast(w, c, BEA)
+	breakOff(w, c, BEA)
+	c[ANA].env.IsMounted = function() return true end
+	local DR = c[ANA].W.Drive
+	local seen = {}
+	for n = 60, 200, 5 do -- longer and longer words: with room both go, without it the greeting stays out
+		local words = ("a "):rep(math.floor(n / 2))
+		local real = DR.Text
+		DR.Text = function(kind, ...) if kind == "greet" then return "pay {payto} " .. words .. tostring((select(1, ...)) and (select(1, ...)).payee) end return real(kind, ...) end
+		DR.Button.Refresh()
+		local p = DR.Plan()
+		DR.Text = real
+		ok(p.summon ~= nil and p.macrotext:find("/cast", 1, true), "it summons at " .. n .. ": " .. tostring(p.macrotext))
+		ok(p.macrotext:find("/dismount", 1, true), "and dismounts at " .. n .. ": " .. p.macrotext)
+		ok(#p.macrotext <= 255, "in one macro")
+		seen[p.macrotext:find("pay {payto}", 1, true) and "with" or "without"] = true
+	end
+	ok(seen.with and seen.without, "both cases were played")
+	T.clean(w)
+end)
+
 local dir, why = release("v2.9.12")
 test("payee name: a rider with 2.9.12 reads the Warlock who casts, also after a broken cast", function()
 	if not dir then print("SKIP payee name, beside 2.9.12: " .. tostring(why)) return end

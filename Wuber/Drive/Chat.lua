@@ -357,7 +357,7 @@ end
 -- summons, another Warlock may be quicker, so it names nobody (but me where somebody only clicks: "any of us" is wrong there).
 function DR.GreetRow(c, alone)
 	local open = alone and call("FareOpen", c) == true and not someOnlyClick()
-	return setmetatable({ payee = not open and W.myKey }, { __index = c })
+	return setmetatable({ payee = not open and W.myKey, caster = not open and W.myKey or nil }, { __index = c }) -- (caster: {caster} in own words)
 end
 
 -- The language the words for a rider are in now, and "me" in it. Spanish and Russian say "with me" in one word of its own
