@@ -34,11 +34,13 @@ for _, event in ipairs({ "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN" }) do
 	end)
 end
 
-test("2961 refusal: one while the crew message is sent still counts", function()
+test("2961 refusal: one while the crew message is sent still counts, for a while (2.9.15: never saved)", function()
 	local w, d, W = one()
 	W.Try("comm", function() d:fire("ADDON_ACTION_BLOCKED", "Wuber", "UNKNOWN()") end)
 	eq(W.IsBlocked("comm") and true or false, true)
-	eq(saved(d, W, "comm"), true)
+	eq(saved(d, W, "comm"), false)
+	w:advance(6)
+	eq(W.IsBlocked("comm") and true or false, false)
 	T.clean(w)
 end)
 

@@ -5148,6 +5148,8 @@ L["Tapped the wrong server type? Riders can still find you."] = "¿Elegiste el t
 L["%s pressed Open, so you are open too."] = "%s presionó Abrir, así que tú también estás abierto."
 L["Happy Christmas from Wuber! Thank you for every ride."] = "¡Feliz Navidad de parte de Wuber! Gracias por cada viaje."
 L["Your price is already the lowest."] = "Tu precio ya es el más bajo."
+L["not linked yet"] = "aún sin vincular"
+L["%s is on your blocked list. Yes takes them off it."] = "%s está en tu lista de bloqueados. Con Sí sale de ella."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper está instalado, pero aún no tiene lista de conductores para este personaje."

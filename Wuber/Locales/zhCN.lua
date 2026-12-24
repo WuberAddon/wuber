@@ -5145,6 +5145,8 @@ L["Tapped the wrong server type? Riders can still find you."] = "选错了服务
 L["%s pressed Open, so you are open too."] = "%s点击了“开放”，所以你也已开放。"
 L["Happy Christmas from Wuber! Thank you for every ride."] = "Wuber 祝你圣诞快乐！感谢你的每一次乘车。"
 L["Your price is already the lowest."] = "你的价格已经是最低价。"
+L["not linked yet"] = "尚未连接"
+L["%s is on your blocked list. Yes takes them off it."] = "%s在你的屏蔽名单上。点“是”即可移出名单。"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper 已安装，但还没有此角色的司机列表。"

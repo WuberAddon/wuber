@@ -125,15 +125,16 @@ test("drive.team: an offer whispers TO out of the group; the invited window show
 	local p = B.pendingOffers[key(T.ANA)]
 	ok(p, "Bea's window holds Ana's offer")
 	eq(p.service, "raid", "the card's service")
-	-- a second offer inside a minute: no second card (Team.lua OFFER_SHOWN = 60)
+	-- a second offer inside a minute: no second card (Team.lua OFFER_SHOWN = 60) before the minute is over
+	local cards = 0
+	bea.W.Listen("DRIVE_OFFER", function() cards = cards + 1 end)
 	B.pendingOffers[key(T.ANA)] = nil
 	ok(A.OfferCrew(T.BEA, "raid"), "offered again")
 	w:advance(2)
-	eq(B.pendingOffers[key(T.ANA)], nil, "no second card within a minute")
+	eq(cards, 0, "no second card within a minute")
 	w:advance(60)
-	ok(A.OfferCrew(T.BEA, "raid"), "offered a minute later")
-	w:advance(2)
-	ok(B.pendingOffers[key(T.ANA)], "a minute later the card shows again")
+	eq(cards, 1, "a minute later the card shows again (2.9.15: by itself)")
+	ok(B.pendingOffers[key(T.ANA)], "and waits for an answer")
 	T.clean(w)
 end)
 

@@ -107,6 +107,13 @@ local function plainState(key, name)
 	return nil, nil, heard
 end
 
+-- (2.9.15) one on my list whose own window has not said it is in my crew: what the row says instead of "joined", or nil
+local function notLinked(m)
+	if m.me or dr("IsCaptain") ~= true or m.here == false then return nil end
+	if dr("NotLinked", m.key) then return W.L["not linked yet"] end
+	return m.app ~= false and m.silent and W.L["not heard lately"] or nil
+end
+
 -- what an offer row says now: text, colour, and whether "Add anyway" shows
 local function offerState(key, name)
 	local crew = dr("Crew")
@@ -118,6 +125,11 @@ local function offerState(key, name)
 					if says then return says, tone end
 					if heard then return nil end -- (they have Wuber: not "doesn't have Wuber")
 					return W.Lf("%s doesn't have Wuber: added as a helper without it", short(name)), "muted"
+				end
+				local apart = notLinked(m)
+				if apart then
+					local says, tone = plainState(key, name)
+					return says, tone, nil, apart
 				end
 				return W.Lf("%s joined", short(name)), "glow"
 			end
@@ -170,8 +182,9 @@ local function paintPerson(r, p, mode, picks)
 	if role == "lock" and p.key and dr("CantSummon", p.key) == true then role = "helper" end -- (too low for the summoning spell: clicks)
 	T.SetIcon(r.icon, role == "lock" and "summon" or "ride")
 	r.icon:SetVertexColor(T.RGB(role == "lock" and "glow" or "white"))
-	local live, colour, anyway = offerState(p.key, p.name)
+	local live, colour, anyway, apart = offerState(p.key, p.name)
 	-- (AUD-147) the line stops left of the button when one shows; it shrinks, then wraps, never runs behind it
+	r.ask = mode == "member" and apart ~= nil and not live and dr("NotLinked", p.key) == true -- (2.9.15) asked again before they are removed
 	local btnShown = mode == "add" or mode == "member" or (mode == "pick" and live and anyway and true or false)
 	-- "Add anyway" is the longest label: its pill is wider so the words are whole (AUD-147, found by the layout scene)
 	local wide = btnShown and (anyway == true) and mode ~= "member"
@@ -179,7 +192,7 @@ local function paintPerson(r, p, mode, picks)
 	local btnW = wide and 104 or 84
 	r.btn:SetWidth(btnW)
 	if btnShown then
-		local word = mode == "member" and W.L["Remove"] or (anyway and W.L["Add anyway"] or (live and W.L["Ask again"] or W.L["Add"]))
+		local word = r.ask and W.L["Ask again"] or mode == "member" and W.L["Remove"] or (anyway and W.L["Add anyway"] or (live and W.L["Ask again"] or W.L["Add"]))
 		T.GrowPill(r.btn)
 		r.btn:SetLabel(word)
 		btnW = N(r.btn:GetWidth()) or btnW
@@ -193,7 +206,7 @@ local function paintPerson(r, p, mode, picks)
 	r.name:SetPoint("RIGHT", r, "RIGHT", btnShown and right or -100, 0)
 	r.sub:SetPoint("RIGHT", r, "RIGHT", right, 0)
 	r.sub.wuberRoom = INNER - 50 + right
-	r.sub:SetText(live or ROLE_TEXT[role])
+	r.sub:SetText(live or apart or ROLE_TEXT[role])
 	r.sub.wuberShrinkFirst = nil -- wrap onto a second line instead of shrinking to one with SetWordWrap(false)
 	T.Lines(r.sub, 2) -- (again each paint: a line given more lines below starts from two)
 	if r.sub.wuberLines and not r.sub.wuberWrapped and T.poppins == false then D.WrapLines(r.sub, r.sub.wuberLines) end
@@ -229,7 +242,7 @@ local function paintPerson(r, p, mode, picks)
 		r.btn:SetLabel(anyway and W.L["Add anyway"] or (live and W.L["Ask again"] or W.L["Add"]))
 		showBtn = true
 	elseif mode == "member" then
-		r.btn:SetLabel(W.L["Remove"])
+		r.btn:SetLabel(r.ask and W.L["Ask again"] or W.L["Remove"])
 		showBtn = true
 	end
 	setShown(r.toggle, showToggle)

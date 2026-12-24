@@ -55,10 +55,41 @@ function DR.BlockEntry(key)
 	return e
 end
 
+-- (2.9.15) Who was ever in a crew of this account (W.db.drive.mates): the player's own other characters above all. Wuber never puts
+-- one of them on the block list by itself.
+function DR.WasCrew(key, add)
+	local d = key and DR.db
+	if not d then return false end
+	if type(d.mates) ~= "table" then d.mates = {} end
+	if add then d.mates[key] = true end
+	return d.mates[key] == true
+end
+
+local function forNotPaying(reason) return type(reason) == "string" and reason:find(DR.NONPAY_REASON, 1, true) ~= nil end
+
+-- A crew offer from a name on the block list: may it be shown? Yes when Wuber put them there itself (an own character that was
+-- summoned and paid nothing), or when they were in my crew before. A stranger the player blocked by hand stays unheard.
+function DR.BlockedMayAsk(key)
+	local e = DR.BlockEntry(key)
+	return e ~= nil and (forNotPaying(e.reason) or DR.WasCrew(key))
+end
+
+W.OnLogin(function() -- (the crews saved before 2.9.15)
+	for _, c in pairs(type(W.db) == "table" and type(W.db.chars) == "table" and W.db.chars or {}) do
+		if type(c) == "table" then
+			if type(c.captain) == "string" and c.captain ~= "" then DR.WasCrew(W.Key(c.captain), true) end
+			for _, m in ipairs(type(c.crew) == "table" and c.crew or {}) do
+				if type(m) == "table" and type(m.name) == "string" then DR.WasCrew(W.Key(m.name), true) end
+			end
+		end
+	end
+end)
+
 -- Blocks a player (or changes the reason). `remote`: a crew window said. Returns key, new.
 function DR.Blacklist(name, reason, remote, at, auto)
 	local key = W.Key(name)
 	if not key or DR.IsCrewKey(key) or not DR.db then return nil end
+	if (auto or remote) and forNotPaying(reason) and DR.WasCrew(key) then return nil end
 	local c = DR.customers[key]
 	if c then key = c.key end
 	local had = DR.BlockEntry(key)
@@ -237,7 +268,7 @@ end)
 -- may tell them how.
 function DR.NonPayer(c)
 	local due = DR.Due(c)
-	if due <= 0 then return end
+	if due <= 0 or DR.WasCrew(c.key) then return end
 	if DR.MailOwes then DR.MailOwes(c, due) end
 	local blind = c.payeeBlind or (c.caster and not DR.SummonerHasApp(c.caster))
 	local others = not blind and (othersAbout() or aboutAt[c]) or nil

@@ -5145,6 +5145,8 @@ L["Tapped the wrong server type? Riders can still find you."] = "서버 유형�
 L["%s pressed Open, so you are open too."] = "%s님이 열기를 눌러서 나도 함께 열렸습니다."
 L["Happy Christmas from Wuber! Thank you for every ride."] = "Wuber가 전하는 메리 크리스마스! 함께해 주신 모든 이용에 감사드립니다."
 L["Your price is already the lowest."] = "이미 가장 낮은 가격입니다."
+L["not linked yet"] = "아직 연결되지 않음"
+L["%s is on your blocked list. Yes takes them off it."] = "%s님은 차단 목록에 있습니다. 예를 누르면 목록에서 빠집니다."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper가 설치되어 있지만 이 캐릭터의 기사 목록이 아직 없습니다."
