@@ -5249,6 +5249,7 @@ L["Drivers with similar prices now take turns when a rider picks a place."] = "�
 L["Tapped the wrong server type? Riders can still find you."] = "Выбрали не тот тип сервера? Пассажиры всё равно смогут вас найти."
 L["%s pressed Open, so you are open too."] = "%s: нажата кнопка «Открыть», поэтому вы тоже открыты."
 L["Happy Christmas from Wuber! Thank you for every ride."] = "Wuber поздравляет вас с Рождеством! Спасибо за каждую поездку."
+L["Your price is already the lowest."] = "Ваша цена уже самая низкая."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Mark the player being summoned"] = "Ставить метку на призываемого игрока"

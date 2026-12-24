@@ -5143,6 +5143,7 @@ L["Drivers with similar prices now take turns when a rider picks a place."] = "�
 L["Tapped the wrong server type? Riders can still find you."] = "选错了服务器类型？乘客仍然可以找到你。"
 L["%s pressed Open, so you are open too."] = "%s点击了“开放”，所以你也已开放。"
 L["Happy Christmas from Wuber! Thank you for every ride."] = "Wuber 祝你圣诞快乐！感谢你的每一次乘车。"
+L["Your price is already the lowest."] = "你的价格已经是最低价。"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Mark the player being summoned"] = "标记正在召唤的玩家"

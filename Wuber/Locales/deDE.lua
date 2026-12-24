@@ -5144,6 +5144,7 @@ L["Drivers with similar prices now take turns when a rider picks a place."] = "F
 L["Tapped the wrong server type? Riders can still find you."] = "Falschen Servertyp angetippt? Fahrgäste finden dich trotzdem."
 L["%s pressed Open, so you are open too."] = "%s hat auf Offen geklickt, deshalb bist du jetzt auch offen."
 L["Happy Christmas from Wuber! Thank you for every ride."] = "Frohe Weihnachten von Wuber! Danke für jede Fahrt."
+L["Your price is already the lowest."] = "Dein Preis ist schon der niedrigste."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Mark the player being summoned"] = "Beschworenen Spieler markieren"
