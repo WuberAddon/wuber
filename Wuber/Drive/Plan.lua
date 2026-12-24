@@ -607,6 +607,19 @@ local function crewName(key)
 end
 
 -- The words on the button once the steps are chosen.
+-- "Bea summons Kim": only while Bea can. The line is noted for DR.QueueTick, which asks Bea's window when no cast comes (2.9.13).
+local function turnLine(plan)
+	local can, why = call("CanCast", plan.turn)
+	if plan.turn and can == false and why then
+		plan.title = W.Lf("%s is in the group", short(plan.up.name))
+		plan.sub = W.Lf("Nobody can summon now (%s %s).", tostring(call("WhoShown", plan.turn)), why)
+		return
+	end
+	local l = DR.turnLine
+	if not l or l.c ~= plan.up or l.who ~= plan.turn then l = { c = plan.up, who = plan.turn, at = now(), wait = DR.TURN_ASK or 10 } end
+	plan.turnLine = l
+end
+
 local function title(plan)
 	local also = #plan.doing > 0 and table.concat(plan.doing, ", ") or nil
 	local busyName, busyCaster = plan.busyName, plan.busyCaster
@@ -655,6 +668,7 @@ local function title(plan)
 		plan.color = "wait"
 		plan.title = W.Lf("%s summons %s", tostring(call("WhoShown", plan.turn) or W.L["Your crew"]), short(plan.up.name))
 		plan.sub = W.L["click the portal here when it opens"]
+		turnLine(plan)
 	elseif plan.up and plan.dry then
 		plan.color = "wait"
 		plan.title = W.L["No Soul Shards on this Warlock"]
@@ -666,6 +680,7 @@ local function title(plan)
 		plan.title = W.Lf("%s summons %s", who or W.L["Your Warlock"], short(plan.up.name))
 		plan.sub = (now() - (plan.up.calledAt or -100) < CALL_AGAIN) and W.L["asked in chat - click the portal when it opens"]
 			or W.L["click the portal when it opens"]
+		if plan.turn then turnLine(plan) end
 	elseif plan.aside then
 		-- another Warlock's portal is up, others click it, and nobody is next
 		plan.color, plan.title, plan.sub = "wait", W.Lf("Summoning %s", short(plan.aside)), W.L["your crew clicks the portal"]
@@ -894,6 +909,7 @@ function DR.Plan()
 			return first
 		end
 	end
+	DR.turnLine = plan.turnLine
 	return plan
 end
 

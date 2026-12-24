@@ -32,6 +32,8 @@ end
 -- guard: a listed rider's second PAID also counts one ride
 test("p242 G3 guard: two PAIDs for a listed rider count the ride once", function()
 	local w, a, A = driver()
+	w:move(RIDER, "Undercity") -- (landed: paid before the summon is not a ride yet, tests/v2913/paid_before_summon_test.lua)
+	w:advance(1)
 	local price = A.customers["dan miller"].price
 	A.Apply("PAID", a.W.myKey, RIDER, tostring(price), "t")
 	w:advance(1)
