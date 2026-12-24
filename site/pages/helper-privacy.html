@@ -24,7 +24,7 @@
 <p>Your words and your Wuber version are posted to a private Discord channel that only the maintainer reads. The list service does not keep a copy. The message stays in that channel, under <a href="https://discord.com/privacy" rel="noopener">Discord's privacy policy</a>, until the maintainer deletes it. No character name is added, so include one only if you want us to know it. To have a message removed, ask on <a href="{{discord}}" rel="noopener">Discord</a>.</p>
 
 <h2 id="public">What anyone can see</h2>
-<p>The 16 list files (one per realm type and faction) are public. Anyone can read them: they hold each listed character's name, role, when they were last heard open, and their place. They also name the Wuber chat channel that was working, and any that were not, for that realm type and faction. One more public table lists game server numbers and their realm types, made only from what three or more installs agree on. It holds no character names.</p>
+<p>The 20 list files (one per realm type and faction) are public. Anyone can read them: they hold each listed character's name, role, when they were last heard open, and their place. They also name the Wuber chat channel that was working, and any that were not, for that realm type and faction. One more public table lists game server numbers and their realm types, made only from what three or more installs agree on. It holds no character names.</p>
 
 <h2 id="keeps">What the service keeps privately</h2>
 <p>Privately, the service keeps the day each name was last confirmed, your install number scrambled with a salted SHA-256 hash (never the number itself, plus daily send and sighting counts cleared after the day ends), and removals (name, realm type, when, and why). It also keeps the channel names each install last reported, for each realm type and faction. They are deleted after 7 days, or at once when you press "Take all my names off". It also keeps which realm type each install last gave for each game server number, for 60 days. No character name is kept with it.</p>
@@ -56,10 +56,12 @@
 <option value="EU-PvE">EU PvE</option>
 <option value="EU-PvP">EU PvP</option>
 <option value="EU-RP">EU RP</option>
+<option value="EU-RPPvP">EU RP-PvP</option>
 <option value="EU-HC">EU Hardcore</option>
 <option value="US-PvE">US PvE</option>
 <option value="US-PvP">US PvP</option>
 <option value="US-RP">US RP</option>
+<option value="US-RPPvP">US RP-PvP</option>
 <option value="US-HC">US Hardcore</option>
 </select></label>
 </div>
