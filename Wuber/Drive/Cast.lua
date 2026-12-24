@@ -227,6 +227,17 @@ local function sayCallout(name)
 	return W.Lf("Summoning %s, please click the portal!", who)
 end
 
+-- (2.9.12) The same line in its fewest words, for a click whose macro has no room for the long one.
+local function sayBrief(name)
+	local hide = type(W.StreamOn) == "function" and W.StreamOn() -- (streaming, names hidden: no name here either)
+	if type(DR.SaidLf) == "function" then
+		if hide then return (DR.SaidLf("Summoning")) end
+		return (DR.SaidLf("Summoning %s", W.Short(name)))
+	end
+	return hide and W.L["Summoning"] or W.Lf("Summoning %s", W.Short(name))
+end
+
+-- The line for the click's macro, and the short one; nil when none is due.
 function DR.SummonCalloutLine(name, skipOpt, skipCooldown)
 	if not skipOpt and call("Opt", "summonCallout") ~= true then return nil end
 	if DR.cast ~= nil then return nil end
@@ -239,7 +250,7 @@ function DR.SummonCalloutLine(name, skipOpt, skipCooldown)
 		local prev = calloutAt[k]
 		if prev and now() - prev < CALLOUT_COOLDOWN then return nil end
 	end
-	return slash .. sayCallout(name)
+	return slash .. sayCallout(name), slash .. sayBrief(name)
 end
 
 function DR.MarkSummonCallout(name, t)

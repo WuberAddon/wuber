@@ -352,15 +352,86 @@ test("drive.callout: on a mount with a long greeting the callout goes, not the d
 		return posts
 	end
 	eq(mounted("Hi!"), 1, "a short greeting leaves room for the callout")
-	eq(mounted(string.rep("x", 150)), 0, "a long one does not: the callout is left out")
+	eq(mounted(string.rep("x", 150)), 1, "a long one leaves room for the short callout")
+	eq(mounted(string.rep("x", 172)), 0, "a longer one does not: the callout is left out")
+end)
+
+test("drive.callout: no room for the whole callout: a short one still names the rider, in the same click", function()
+	local w, ana = setupSellParty()
+	local DR = ana.W.Drive
+	DR.SetOpt("summonCallout", true)
+	local greeting = string.rep("x", 170)
+	DR.SetTemplate("greet", greeting)
+	w:addBot(DAN)
+	w:botWhisper(DAN, ana, "summon pls")
+	w:advance(3.5)
+	local p = DR.Plan()
+	ok(p.summon and p.greets and p.callout, "greeting, callout and summon in one click: " .. tostring(p.macrotext))
+	ok(#p.macrotext <= 255, "in one macro: " .. #p.macrotext)
+	press(ana)
+	w:advance(1.5)
+	local posts = calloutPosts(w, ANA)
+	eq(#posts, 1, "one party line")
+	eq(posts[1].text, "Summoning Dan", "in few words")
+	ok(DR.cast ~= nil, "the summon is under way after this one click")
+	local whispered = false
+	for _, e in ipairs(w.whispers or {}) do
+		if e.to == DAN and tostring(e.text):find(greeting, 1, true) then whispered = true end
+	end
+	ok(whispered, "and Dan has the whole greeting")
+	-- names hidden for a stream: no name in the short one either
+	DR.cast = nil
+	ana.W.db.streamHide = true
+	local long, short = DR.SummonCalloutLine(EVA)
+	eq(long, "/p Summoning the next rider, please click the portal!", "the long one")
+	eq(short, "/p Summoning", "the short one names nobody")
+	T.clean(w)
+end)
+
+test("drive.callout: whatever the greeting's length, the callout never costs the greeting or the summon", function()
+	local w, ana = setupSellParty()
+	local DR = ana.W.Drive
+	w:addBot(DAN)
+	w:botWhisper(DAN, ana, "summon pls")
+	w:advance(3.5)
+	local kinds = { whole = 0, brief = 0, none = 0 }
+	for _, mounted in ipairs({ false, true }) do
+		ana.mounted = mounted
+		for n = 90, DR.TEXT_MAX, 4 do
+			DR.SetTemplate("greet", string.rep("x", n))
+			DR.SetOpt("summonCallout", false)
+			local off = DR.Plan()
+			DR.SetOpt("summonCallout", true)
+			local on = DR.Plan()
+			local what = n .. " letters" .. (mounted and ", mounted" or "")
+			ok(off.summon and off.greets, what .. ": greets and summons without the callout")
+			ok(on.summon and on.greets, what .. ": and with it")
+			ok(#on.macrotext <= 255, what .. ": one macro")
+			-- the callout is one line more, and nothing else changes
+			local rest, said = {}, nil
+			for line in on.macrotext:gmatch("[^\n]+") do
+				if line:find("^/p ") then said = line else rest[#rest + 1] = line end
+			end
+			eq(table.concat(rest, "\n"), off.macrotext, what .. ": the same lines")
+			eq(on.callout == true, said ~= nil, what .. ": noted as called out only when it goes")
+			local room = 255 - #off.macrotext - 1
+			local whole, brief = "/p Summoning Dan, please click the portal!", "/p Summoning Dan"
+			eq(said, room >= #whole and whole or room >= #brief and brief or nil, what .. ": the longest that fits in " .. room)
+			local kind = said == whole and "whole" or said and "brief" or "none"
+			kinds[kind] = kinds[kind] + 1
+		end
+	end
+	for k, n in pairs(kinds) do ok(n > 0, "seen: " .. k) end
+	ana.mounted = false
+	T.clean(w)
 end)
 
 test("drive.callout: 255-char macro budget drops callout gracefully without breaking cast", function()
 	local w, ana = setupSellParty()
 	local DR = ana.W.Drive
 	DR.SetOpt("summonCallout", true)
-	-- Set a near-max greet template (190 chars) so greet + callout + target + cast > 255, but greet + target + cast <= 255
-	DR.SetTemplate("greet", string.rep("x", 180))
+	-- The longest greeting (190 chars): not even the short callout fits, but greet + target + cast <= 255
+	DR.SetTemplate("greet", string.rep("x", 190))
 	w:addBot(DAN)
 	w:botWhisper(DAN, ana, "summon pls")
 	w:advance(3.5)
