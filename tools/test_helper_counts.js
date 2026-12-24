@@ -158,10 +158,10 @@ async function runTests() {
     }
   }
 
-  // 2. Endpoint allowlist: strictly the 16 existing public Helper list files
+  // 2. Endpoint allowlist: strictly the 20 existing public Helper list files
   const targets = counts.listTargets();
-  assert.strictEqual(targets.length, 16);
-  const allowedUrl = /^https:\/\/helper\.wuber\.io\/v1\/list\/(EU|US)-(PvE|PvP|RP|HC)\/(H|A)\.json$/;
+  assert.strictEqual(targets.length, 20);
+  const allowedUrl = /^https:\/\/helper\.wuber\.io\/v1\/list\/(EU|US)-(PvE|PvP|RP|RPPvP|HC)\/(H|A)\.json$/;
   for (const t of targets) {
     assert.match(t.url, allowedUrl, "unexpected URL: " + t.url);
   }
@@ -188,7 +188,7 @@ async function runTests() {
   const urlsInSrc = src.match(/https?:\/\/[^\s"'`]+/g) || [];
   assert.deepStrictEqual(urlsInSrc, ["https://helper.wuber.io/v1/list/"]);
 
-  // 4. All 16 lists succeed: totals, sorting, formatting, credentials omitted, accessible table, zero player names leaked
+  // 4. All 20 lists succeed: totals, sorting, formatting, credentials omitted, accessible table, zero player names leaked
   {
     const seenUrls = [];
     const seenOpts = [];
@@ -228,14 +228,14 @@ async function runTests() {
 
     const page = makeFakeDoc(true);
     const summary = await counts.run(page.doc, mockFetch);
-    assert.strictEqual(seenUrls.length, 16);
+    assert.strictEqual(seenUrls.length, 20);
     for (const u of seenUrls) assert.match(u, allowedUrl);
     for (const o of seenOpts) {
       assert.strictEqual(o && o.credentials, "omit", "must omit credentials");
       assert.strictEqual(o && o.mode, "cors", "must use cors mode");
     }
 
-    assert.strictEqual(summary.okCount, 16);
+    assert.strictEqual(summary.okCount, 20);
     assert.strictEqual(summary.drivers, 3);
     assert.strictEqual(summary.clickers, 1);
     assert.strictEqual(summary.riders, 2);
@@ -248,7 +248,7 @@ async function runTests() {
     for (const b of page.liveBlocks) assert.strictEqual(b.hidden, false);
     assert.strictEqual(page.status.hidden, false);
     assert.strictEqual(page.fallback.hidden, true);
-    assert.match(page.status.textContent, /all 16 public Helper lists/);
+    assert.match(page.status.textContent, /all 20 public Helper lists/);
     assert.match(page.status.textContent, /6 listed characters/);
     assert.match(page.status.textContent, /2 active realm lists/);
 
@@ -289,14 +289,14 @@ async function runTests() {
 
     const page = makeFakeDoc(false);
     const summary = await counts.run(page.doc, mockFetch);
-    assert.strictEqual(summary.okCount, 13);
+    assert.strictEqual(summary.okCount, 17);
     assert.strictEqual(summary.drivers, 1);
     assert.strictEqual(summary.clickers, 1);
     assert.strictEqual(summary.riders, 0);
     assert.strictEqual(page.nums.drivers.textContent, "1");
     assert.strictEqual(page.status.hidden, false);
     assert.strictEqual(page.fallback.hidden, true);
-    assert.match(page.status.textContent, /13 of 16 public Helper lists/);
+    assert.match(page.status.textContent, /17 of 20 public Helper lists/);
     assert.match(page.status.textContent, /3 could not be reached/);
   }
 
@@ -315,12 +315,12 @@ async function runTests() {
     assert.strictEqual(page.nums.drivers.textContent, "—");
   }
 
-  // 7. All 16 lists respond with empty arrays: renders 0 cleanly, omits table
+  // 7. All 20 lists respond with empty arrays: renders 0 cleanly, omits table
   {
     const mockFetch = async () => ({ ok: true, status: 200, json: async () => ({ v: 1, names: [] }) });
     const page = makeFakeDoc(true);
     const summary = await counts.run(page.doc, mockFetch);
-    assert.strictEqual(summary.okCount, 16);
+    assert.strictEqual(summary.okCount, 20);
     assert.strictEqual(summary.total, 0);
     assert.strictEqual(page.nums.drivers.textContent, "0");
     assert.strictEqual(page.fallback.hidden, true);
@@ -355,7 +355,7 @@ async function runTests() {
       return { ok: true, status: 200, json: async () => ({ v: 1, names: [] }) };
     };
     const summary = await counts.run(legacyDoc, mockFetch);
-    assert.strictEqual(summary.okCount, 16);
+    assert.strictEqual(summary.okCount, 20);
     assert.strictEqual(box.hidden, false);
     assert.match(box.textContent, /On the list now: 1 driver, 1 clicker, 0 riders/);
   }
@@ -384,7 +384,7 @@ async function runTests() {
         return Promise.resolve({ ok: true, status: 200, json: async () => ({ v: 1, names: [] }) });
       };
       const summary = await counts.fetchAll(mixedFetch);
-      assert.strictEqual(summary.okCount, 12);
+      assert.strictEqual(summary.okCount, 16);
       assert.strictEqual(activeTimers, 0, "all abort timers must be cleared");
     } finally {
       global.setTimeout = origSetTimeout;

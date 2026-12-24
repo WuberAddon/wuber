@@ -5,10 +5,12 @@
     { code: "EU-PvE", label: "EU PvE" },
     { code: "EU-PvP", label: "EU PvP" },
     { code: "EU-RP", label: "EU RP" },
+    { code: "EU-RPPvP", label: "EU RP-PvP" },
     { code: "EU-HC", label: "EU Hardcore" },
     { code: "US-PvE", label: "US PvE" },
     { code: "US-PvP", label: "US PvP" },
     { code: "US-RP", label: "US RP" },
+    { code: "US-RPPvP", label: "US RP-PvP" },
     { code: "US-HC", label: "US Hardcore" }
   ];
 
