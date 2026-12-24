@@ -2107,6 +2107,20 @@ function DR.Apply(kind, from, a, b, c3, d, e, f, g, h, i, j, k)
 	if not a then return end
 	local c, key = DR.Find(a)
 
+	if kind == "TURN" then
+		-- (2.9.13) that window's button says I summon this rider, and no cast comes (askTurn). c3: how many seconds they have waited
+		-- there. What is older than that here is their last ride: listed again. What is newer is news to that window: told.
+		if mine or not key or not DR.units[key] or W.Key(b or "") ~= myKey() then return end
+		if c and RANK[c.state] >= RANK.arrived then
+			if now - (c.paidAt or c.arrivedAt or c.at or 0) < (W.Int(c3) or 0) or not DR.GoldKey(from) then DR.SendState(c) return end
+			resetRide(c)
+			c.joinedAt = now
+			DR.SetState(c, "joined")
+		end
+		if DR.CrewHeard then DR.CrewHeard(from) end -- (closed here, or the crew's settings never came: asked for)
+		return DR.Apply("ADD", from, a, d)
+	end
+
 	-- a crew window serves a group member this window does not list: listed again
 	if not c and (kind == "ADD" or kind == "CAST" or kind == "CU") and key and DR.units[key] and not DR.NeverRider(key) then
 		DR.ignored[key] = nil
@@ -2114,7 +2128,8 @@ function DR.Apply(kind, from, a, b, c3, d, e, f, g, h, i, j, k)
 		if c then c.joinedAt = now end
 	end
 	if kind == "ADD" then
-		if c and key and DR.units[key] and (c.state == "done" or (c.state == "lead" and c.cameWith)) then
+		-- (2.9.13: "paid" too. They asked again before this window's thank-you, and nobody else may be the one who summons them)
+		if c and key and DR.units[key] and (c.state == "done" or c.state == "paid" or (c.state == "lead" and c.cameWith)) then
 			resetRide(c)
 			c.joinedAt = now
 			DR.SetState(c, "joined")
@@ -2433,8 +2448,22 @@ function DR.ArrivedAnotherWay(c, now)
 	return true
 end
 
+-- (2.9.13) "Bea summons Kim" on this window's button (DR.turnLine, Drive.Plan) stands no longer than its reason: when no cast comes,
+-- Bea's window is asked whether it has Kim to summon too (TURN). TURN_ASK seconds after the line came, and each time twice as long after.
+DR.TURN_ASK = 10
+local function askTurn(now)
+	local l = DR.turnLine
+	local c = l and l.c
+	if not c or DR.customers[c.key] ~= c or c.state ~= "joined" or not DR.peers[l.who] or now - l.at < l.wait then return end
+	if DR.CasterBusy and DR.CasterBusy(l.who) then return end
+	l.at, l.wait = now, l.wait * 2
+	DR.Send("TURN", c.name, l.who, math.floor(now - (c.joinedAt or c.at or now)), c.station or "")
+	if (c.paid or 0) > 0 then DR.SendState(c) end
+end
+
 function DR.QueueTick(now)
 	local opts = o()
+	askTurn(now)
 	for key, at in pairs(DR.offerRefused) do
 		if now - at >= DR.OFFER_GAP then DR.offerRefused[key] = nil end
 	end

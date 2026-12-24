@@ -30,6 +30,7 @@
 --   SVC service, keywords, caster|-     TPL kind, text
 --   ASK ADD DROP GR THX HELP CAST name   END name, ok   PAID name, copper, m
 --   ST name, state, caster, paid, cashier, flags, station, price, rideId (2.3.0)
+--   TURN name, the Warlock whose turn it is, seconds the rider has waited, station (2.9.13: "you summon them, do you know?")
 --   BLK key, reason, date   UBL key
 --   IOU op i|a|u|v, id, riderKey, cover, expires, rideId (2.3.0, the raincheck book)
 --   HRD name, kind i|l|p, text (2.6.3, what a clicker on my own window heard in chat; bulk lane, info only)
@@ -1182,7 +1183,7 @@ end
 -- Hearing
 ---------------------------------------------------------------------------
 
-local GROUP_KINDS = { CFG = true, PAU = true, SVC = true, TPL = true, ASK = true, ADD = true, DROP = true, GR = true, FAIL = true,
+local GROUP_KINDS = { CFG = true, PAU = true, SVC = true, TPL = true, ASK = true, ADD = true, TURN = true, DROP = true, GR = true, FAIL = true,
 	THX = true, HELP = true, CAST = true, ["END"] = true, PAID = true, ST = true, BLK = true, UBL = true,
 	-- 2.1 raid summons: queue add, drop, move to top, channel started
 	RA = true, RD = true, RT = true, CH = true,
