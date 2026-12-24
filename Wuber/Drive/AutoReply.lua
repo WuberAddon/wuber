@@ -256,8 +256,9 @@ end
 -- nobody joins and hears the price only as the summon starts. dealPrice: their own price, in the Deal words while it is what
 -- they pay. A ride that costs them nothing names no price.
 function DR.ReplyLine(name, place, dealPrice)
-	local fare = DR.FareFor and DR.FareFor(name, place) or nil
-	if dealPrice and (not fare or fare == dealPrice) then return DR.DealText(place, dealPrice), dealPrice end
+	local fare = dealPrice
+	if DR.FareFor then fare = DR.FareFor(name, place) end
+	if dealPrice and fare == dealPrice then return DR.DealText(place, dealPrice), dealPrice end
 	return DR.ReplyText(place, fare), fare
 end
 

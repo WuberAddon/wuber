@@ -61,13 +61,17 @@ local function line(price) return 'I\'m in Orgrimmar and can summon you here for
 local PLAIN = 'I\'m in Orgrimmar and can summon you here. Whisper me "summon Org".'
 local function invited(w, name) local n = 0 for _, i in ipairs(w.invites) do if key(i.to) == key(name) then n = n + 1 end end return n end
 
--- the asker whispers back what the whisper told them; the fare of their ride
-local function back(w, c, name)
-	w:botWhisper(name, c, "summon Org")
+-- what they whisper back in their own words; the fare of their ride, or nil while they are only listed (or not at all)
+local function answer(w, c, name, text)
+	if not w:player(name) then w:addBot(name, { spot = "Ratchet", acceptsInvites = true, faction = "Horde", money = 50 * GOLD }) end
+	w:botWhisper(name, c, text)
 	w:advance(3)
 	local row = c.W.Drive.customers[key(name)]
 	return row and row.state ~= "lead" and row.price or nil
 end
+
+-- the asker whispers back what the whisper told them; the fare of their ride
+local function back(w, c, name) return answer(w, c, name, "summon Org") end
 
 ---------------------------------------------------------------------------
 -- The raid group
@@ -328,7 +332,7 @@ test("v2915 whisper: a guild ride on the house, and a ride paid before, name no 
 	T.clean(w)
 end)
 
-local function crewOfThree(raid, hour)
+local function crewOfThree(raid, hour, words)
 	local copper, said = hour and 6700 or 8500, line(hour and "67s" or "85s")
 	local w = T.newWorld()
 	local names = { ANITA, ANA, BEA }
@@ -357,7 +361,7 @@ local function crewOfThree(raid, hour)
 		by[from or "?"] = (by[from or "?"] or 0) + 1
 		local c = w:clientOf(from)
 		if (by[from] or 0) == 1 then
-			eq(back(w, c, who), copper, who .. ": taken by " .. from)
+			eq(answer(w, c, who, words or "summon Org"), copper, who .. ": taken by " .. from)
 			eq(cs[1].W.Drive.customers[key(who)] and cs[1].W.Drive.customers[key(who)].price, copper, "and on the captain's list at that price")
 			eq(invited(w, who), 1, "invited by the one who leads")
 			for _, x in ipairs(cs) do
@@ -386,6 +390,10 @@ test("v2915 whisper: the same crew in WUBER HOUR", function()
 	crewOfThree(true, true)
 end)
 
+test("v2915 whisper: the same crew, and the answer names the price", function()
+	crewOfThree(true, false, "summon Org for 85s")
+end)
+
 test("v2915 whisper: the Reply button's tooltip and whisper name the same price", function()
 	local w, a, DR = world()
 	DR.SetOpt("autoReply", false)
@@ -402,6 +410,168 @@ test("v2915 whisper: the Reply button's tooltip and whisper name the same price"
 	w.hardware = nil
 	eq(select(2, heard(w, "Dan Miller")), line("60s"))
 	T.clean(w)
+end)
+
+-- their ride is over before the next one
+local function drop(w, DR, name)
+	local row = DR.customers[key(name)]
+	if row then DR.Remove(row, "drop") end
+	if w:player(name).group then w:leave(name) end
+	w:advance(3)
+end
+
+test("v2915 whisper: an answer that names the price is taken like one that doesn't, at the told price", function()
+	local w, a, DR = world({ price = 6000 })
+	local n = 0
+	for _, raised in ipairs({ false, true }) do
+		for _, text in ipairs({ "summon Org 60s", "summon Org for 60s", "summon org for 60 silver", "60s summon Org", "inv 60s", "summon 60s", "ok summon Org, 60s",
+			"summon Org 60s pls", "summon Org 60s ty", "summon Org 70s" }) do
+			n = n + 1
+			local who = "Asker" .. letters(n):lower() .. " Moss"
+			DR.char().price = 6000
+			ask(w, who)
+			eq(select(2, heard(w, who)), line("60s"), "setup")
+			if raised then DR.char().price = 12500 end
+			eq(answer(w, a, who, text), 6000, text .. (raised and ", the price went up since" or ""))
+			eq(invited(w, who), 1, text .. ": the invite")
+			drop(w, DR, who)
+		end
+	end
+	T.clean(w)
+end)
+
+test("v2915 whisper: who was told nothing and names today's price is taken at it; less than that goes the old way", function()
+	local w, a, DR = world({ price = 6000 })
+	eq(answer(w, a, "Dan Miller", "summon Org 60s"), 6000)
+	eq(invited(w, "Dan Miller"), 1)
+	drop(w, DR, "Dan Miller")
+	eq(answer(w, a, "Eve Moss", "summon Org for 1g"), 6000, "never more than the price")
+	drop(w, DR, "Eve Moss")
+	eq(answer(w, a, "Fay Wood", "summon Org 55s"), nil)
+	eq(DR.customers[key("Fay Wood")], nil, "less: skipped, as before")
+	eq(answer(w, a, "Gil Moss", "summon Org for free"), nil, "nothing is no price")
+	DR.SetOpt("skipLowOffers", false)
+	DR.SetLowestPrice(5000)
+	eq(answer(w, a, "Hal Reed", "summon Org 55s"), nil)
+	local c = DR.customers[key("Hal Reed")]
+	eq(c and c.state, "lead", "less, over the lowest price: listed for a click, as before")
+	eq(c and c.price, 5500, "at theirs")
+	-- told 60s, and they haggle
+	ask(w, "Ida Wood")
+	eq(select(2, heard(w, "Ida Wood")), line("60s"), "setup")
+	eq(answer(w, a, "Ida Wood", "summon Org 55s"), nil)
+	eq(invited(w, "Ida Wood"), 0)
+	T.clean(w)
+end)
+
+test("v2915 whisper: an amount makes no invite that the same words without it would not make", function()
+	local n = 0
+	for _, told in ipairs({ false, true }) do
+		for _, raised in ipairs({ false, true }) do
+			local w, a, DR = world({ price = 6000 })
+			for _, text in ipairs({
+				"WTS summon Org 60s", "selling summons Org 60s", "I can summon you for 60s", "I can summon you to Org for 60s", "I summon to Org 60s", "need a summon to Org? 60s",
+				"is it 60s?", "how much, 60s?", "summon Org 60s?", "60s for a summon to Org?", "is summon Org 60s", "60s?", "summon Org in 60s",
+				"summon Org 60s or 70s", "gave you 60s for the summon", "ty for the summon, 60s was fair", "thx for summon 60s", "got a summon to Org for 60s",
+				"my friend wants a summon to Org 60s", "summon from Org 60s", "no summon Org for 60s" }) do
+				n = n + 1
+				local who = "Asker" .. letters(n):lower() .. " Moss"
+				DR.char().price = 6000
+				if told then ask(w, who) eq(heard(w, who), 1, "setup") end
+				if raised then DR.char().price = 12500 end
+				eq(answer(w, a, who, text), nil, text .. (told and ", told" or "") .. (raised and ", raised" or ""))
+				eq(invited(w, who), 0, text .. ": no invite")
+				local c = DR.customers[key(who)]
+				eq(c and c.agreed, nil, text .. ": and no deal")
+				if c then DR.Remove(c, "drop") end
+			end
+			T.clean(w)
+		end
+	end
+	-- an advert to a driver: "summons", more than one, with a price
+	local w, a, DR = world({ price = 6000 })
+	eq(answer(w, a, "Una Lock", "summons Org 60s"), nil, "an advert is no request")
+	eq(invited(w, "Una Lock"), 0)
+	T.clean(w)
+end)
+
+test("v2915 whisper: with the price in it, words after a finished ride start no second one", function()
+	local w, a, DR = world({ price = 6000 })
+	for i, text in ipairs({ "summon Org 60s", "60s summon", "inv 60s", "summon Org for 60s" }) do
+		local who = "Asker" .. letters(i):lower() .. " Moss"
+		ask(w, who)
+		eq(back(w, a, who), 6000, "setup")
+		local c = DR.customers[key(who)]
+		DR.SetState(c, "arrived")
+		DR.Do("PAID", c.name, 6000)
+		w:advance(20)
+		eq(answer(w, a, who, text) and DR.customers[key(who)].state, "paid", text .. ", still in the group: the ride they paid")
+		if w:player(who).group then w:leave(who) end
+		w:advance(20)
+		local before = invited(w, who)
+		answer(w, a, who, text)
+		eq(invited(w, who), before, text .. ", after they left: listed at most")
+		if DR.customers[key(who)] then DR.Remove(DR.customers[key(who)], "drop") end
+		w:advance(3)
+	end
+	T.clean(w)
+end)
+
+test("v2915 whisper: words the driver marked as a wrong invite stay marked with the price in them", function()
+	local w, a, DR = world({ price = 6000 })
+	eq(answer(w, a, "Dan Miller", "inv 60s"), 6000, "control")
+	local c = DR.customers[key("Dan Miller")]
+	eq(DR.Oops(c), true, "setup: Oops")
+	eq(answer(w, a, "Eve Moss", "inv 60s"), nil, "the same words from somebody else")
+	eq(invited(w, "Eve Moss"), 0)
+	T.clean(w)
+end)
+
+test("v2915 whisper: while their coupon can be used no price is named, not even their own", function()
+	local w, a, DR = world({ price = GOLD })
+	DR.SetOpt("skipLowOffers", false)
+	DR.SetLowestPrice(6000)
+	for i, words in ipairs({ "WTB summon to Orgrimmar", "wtb summon to org 70s" }) do
+		local who = "Asker" .. letters(i):lower() .. " Moss"
+		eq(DR.IssueCoupon(who), true, "setup")
+		ask(w, who, words)
+		eq(select(2, heard(w, who)), PLAIN, words)
+		eq(back(w, a, who), 0, "and they pay nothing")
+		DR.RedeemCoupon(who, "summon")
+		drop(w, DR, who)
+		eq(DR.FareFor(who, "Orgrimmar"), GOLD, "the next ride has its price again")
+	end
+	T.clean(w)
+end)
+
+test("v2915 whisper: the told price is for the place it was told for, also when they name none or are added by hand", function()
+	for _, moved in ipairs({ true, false }) do
+		for _, how in ipairs({ "summon pls", "inv", "by hand", "joins" }) do
+			local w, a, DR = world({ price = 6000 })
+			ask(w, "Dan Miller")
+			eq(select(2, heard(w, "Dan Miller")), line("60s"), "setup")
+			w:advance(70)
+			eq(DR.customers[key("Dan Miller")], nil, "control: off the list")
+			DR.char().price = 12500
+			if moved then w:move(ANITA, "Ratchet") end
+			w:advance(60)
+			if moved then eq((DR.ServedPlaces() or {})[1], "Ratchet", "setup: moved") end
+			if how == "by hand" then
+				DR.Request("Dan Miller", "manual")
+				w:advance(3)
+			elseif how == "joins" then
+				w:group({ ANITA, "Dan Miller" })
+				w:rosterChanged(w:player(ANITA).group)
+				w:advance(3)
+			else
+				answer(w, a, "Dan Miller", how)
+			end
+			local c = DR.customers[key("Dan Miller")]
+			ok(c and c.state ~= "lead", how .. ": a rider, " .. tostring(c and c.state))
+			eq(c and c.price, moved and 12500 or 6000, how .. (moved and ", from another place" or ", from the same place"))
+			T.clean(w)
+		end
+	end
 end)
 
 ---------------------------------------------------------------------------
