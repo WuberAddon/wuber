@@ -1292,7 +1292,7 @@ test("channel cycle 265 A12 v2: six dropped channel messages in a minute delay n
 	T.clean(w)
 end)
 
-test("channel cycle 265 B8 v3: LIVE silent but joinable (an owner muted her, no notice): speaking on NEXT within 10 s of the sign, skipped 30 minutes, nothing saved, no strike; with the mute lifted she is back on it at her next start", function()
+test("channel cycle 265 B8 v3: LIVE silent but joinable (an owner muted her, no notice): speaking on NEXT within 10 s of the sign, nothing saved, no strike; with the mute lifted her own echo brings her back within minutes", function()
 	for seed = 1, 2 do
 		local w = cycWorld(seed)
 		local d = openDriver(w, ANITA)
@@ -1312,9 +1312,13 @@ test("channel cycle 265 B8 v3: LIVE silent but joinable (an owner muted her, no 
 		ok(chan(d).status().looksTook >= 1 and chan(d).status().silent >= 1, "seed " .. seed .. ": the last look took, the name was silent")
 		ok(not inList(d, first), "seed " .. seed .. ": the silent name was left")
 		eq(d.W.CHANNEL, chan(d).Name(2), "seed " .. seed .. ": speaking on name 2")
+		-- (2.9.11: the first name is no longer left alone for the 30 minutes of its skip. Most riders are there, so a driver who
+		-- speaks above it looks at it after 90 s, then 3, 6 and 12 minutes, and still goes back on her own echo alone:
+		-- Net.Channels CHK.LOOK_BACK, tests/net/channel_back_2911_test.lua)
+		w:advance(400)
+		eq(d.W.CHANNEL, chan(d).Name(2), "seed " .. seed .. ": still speaking on name 2 while it stays silent (only her own echo moves her)")
 		w:muteChannel(first, d, false)
-		w:advance(1500)
-		eq(d.W.CHANNEL, chan(d).Name(2), "seed " .. seed .. ": still speaking on name 2 while the skip runs (only her own echo moves her)")
+		ok(until_(w, 1100, function() return d.W.CHANNEL == first end) ~= nil, "seed " .. seed .. ": back on it by her own echo, long before the 30 minutes are over")
 		local saved = w:logout(d)
 		local d2 = openDriver(w, ANITA, { saved = saved })
 		eq(d2.W.CHANNEL, first, "seed " .. seed .. ": her next start: back on the first name")
@@ -1583,7 +1587,7 @@ local function countFrom(list, t0, t1)
 	return n
 end
 
-test("channel cycle 265 moderation facts (in game 13 Dec) 1: a kick or ban tells the victim nothing: her missing echo alone moves her to NEXT, the stuck name is left at most twice in its skip time, never counted live, and keeps its slot", function()
+test("channel cycle 265 moderation facts (in game 13 Dec) 1: a kick or ban tells the victim nothing: her missing echo alone moves her to NEXT, the stuck name is only looked at again, never counted live, and keeps its slot", function()
 	for seed = 1, 2 do
 		local w = cycWorld(seed)
 		local d = openDriver(w, ANITA)
@@ -1612,18 +1616,22 @@ test("channel cycle 265 moderation facts (in game 13 Dec) 1: a kick or ban tells
 			if client == d and type(cname) == "string" and cname:lower() == first:lower() then joins = joins + 1 end
 			return realJoin(self, client, cname)
 		end
-		local skipLeft = chan(d).skipLeft(first)
+		local skipLeft, looks0 = chan(d).skipLeft(first), chan(d).status().lookDowns
 		ok(skipLeft >= 1700, "seed " .. seed .. ": skipped for its 30 minutes (" .. skipLeft .. " s)")
+		-- (2.9.11: nothing but a look back goes there meanwhile, after 90 s, then 3, 6 and 12 minutes: most riders are there,
+		-- Net.Channels CHK.LOOK_BACK. The game never let go of her here, so every look stays silent)
 		local live = false
-		until_(w, skipLeft - 5, function()
+		until_(w, 1700, function()
 			if ourJoined(d) > 2 then three = true end
 			local st = chan(d).status()
 			if (st.live or ""):lower() == first:lower() or (chan(d).current() or ""):lower() == first:lower() then live = true end
 			for _, p in ipairs((slots(d).plan())) do if p.name:lower() == first:lower() then live = true end end
 			return false
 		end)
-		eq(countFrom(leaves, skipAt) <= 2, true, "seed " .. seed .. ": left at most twice in its skip time (" .. countFrom(leaves, skipAt) .. " leaves; " .. #leaves .. " since the kick)")
-		eq(joins, 0, "seed " .. seed .. ": never joined in its skip time")
+		local looks = chan(d).status().lookDowns - looks0
+		ok(looks >= 1 and looks <= 4, "seed " .. seed .. ": looked at again, at most four times (" .. looks .. ")")
+		eq(countFrom(leaves, skipAt) <= 2 + 3 * looks, true, "seed " .. seed .. ": left at most twice, and three times a look (" .. countFrom(leaves, skipAt) .. " leaves; " .. #leaves .. " since the kick)")
+		eq(joins <= looks, true, "seed " .. seed .. ": joined for a look only (" .. joins .. ")")
 		ok(not live, "seed " .. seed .. ": never her LIVE, her current name or a name of her plan while skipped")
 		ok(inList(d, first), "seed " .. seed .. ": still listed by the client (the game never let her out)")
 		ok(not three, "seed " .. seed .. ": it keeps its slot: never a third name of ours beside it")

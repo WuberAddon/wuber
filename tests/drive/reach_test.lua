@@ -172,6 +172,19 @@ test("reach: most riders on another name is amber", function()
 	T.clean(w)
 end)
 
+test("reach: on the other name than most riders: when Wuber tries that one again, in seconds; without a time the old words", function()
+	local w, a, W, D = driver()
+	local on2 = { live = "WuberLiftH", speaking = "WuberLiftH", echoOn = "WuberLiftH", most = { name = "WuberRideH", place = 1 } }
+	on2.lookIn = 42.7
+	local s = D.ReachState(1000, good(on2))
+	eq(s.key, "elsewhere", "the line")
+	eq(s.line, "Most riders listen on WuberRideH", "words")
+	eq(s.todo, "Trying again in 42 s. Riders who already know you can still book you.", "the countdown")
+	on2.lookIn = nil
+	eq(D.ReachState(1000, good(on2)).todo, "Wuber is checking WuberRideH. Riders there can't see you yet.", "no time known")
+	T.clean(w)
+end)
+
 test("reach: the order, first match wins (not listed, paused, Group full, busy, rest, channel)", function()
 	local w, a, W, D = driver()
 	local function key(o) return D.ReachState(1000, good(o)).key end

@@ -447,6 +447,14 @@ READERS["Net/Beacons.lua"] = READERS["Net/Beacons.lua"] + 2
 -- out: nothing is sent, saved, counted, picked or booked by it.)
 READERS["Net/Beacons.lua"] = READERS["Net/Beacons.lua"] + 1
 
+-- (2.9.11, Net/ChannelScale.lua "Both names", seven lines. Whether a driver lives on my second name, whether one is heard on a name,
+-- and whether another driver's word is what I would say too: they go by what was heard on a channel from the driver, which a told row
+-- never has. Whose close, change or row a driver passes on to the other name, a send: told rows are left out of all three, so
+-- hearsay is never passed on. No toast, save, count, auto-pick or booking.)
+-- The seventh, byLastName: only when my own next beacon is due; it reads chanOn, which a driver's own message on a channel sets, so
+-- a told row never counts.
+READERS["Net/ChannelScale.lua"] = 7
+
 test("rings rider: the readers of the driver table are the ones decided on: a new reader must be judged against a told row", function()
 	local files, root = R.wuberFiles()
 	local found = {}

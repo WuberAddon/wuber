@@ -54,7 +54,7 @@ Wuber = W -- the one global (also read by tests and by /dump)
 -- Internal builds say "a.b.c-dev" (PLAN-2.3.2 release rule): the update notice's strict a.b.c
 -- parse ignores it, every version gate (W.VerAtLeast) reads it as a.b.c. Only the CurseForge build
 -- says the plain number.
-W.VERSION = "2.9.10"
+W.VERSION = "2.9.11"
 -- A TEST install (the build the maintainer looks at in the game before it is published) is marked by one toc line,
 -- "## X-Wuber-Test-Build: 1", that tools/test-build.py writes into the installed Wuber.toc only; the published zip
 -- never has it (tools/make_release_zip.py refuses one that does). W.VERSION stays the plain number, because Leylines
@@ -540,10 +540,12 @@ W.SEEDS = {
 	["EU-PvE"] = { "Summgolf Four", "Kane Blackdeath", "Craito Go", "Doc Porter", "Apotheker Deadhawk", "Rippsaw Lock", "Nakitu Mijasi", "Lunter Hugin", "Kage Oniyama", "Bungus Enjoyer", "Luna Soulshatter", "Twinkdeath Moansoul", "Morpheus Thul", "Zulmarx Manifesto", "Slovved Warlock", "Tyrine Arlesia", "Nestum Noir", "Drazhul Iceskull", "Assi Osborn", "Nekrissa Morthera", "Granz Bert", "Enzo Pirelli", "Winston Gravecourt", "Kyscha Velkrath", "Zeus Keinplan", "Lootwig Mcgreed", "Mikesch Schwarzmaler", "Barrie Cinque", "Lynara Pinias", "Vexia Forg" },
 	["EU-PvP"] = {},
 	["EU-RP"] = {},
+	["EU-RPPvP"] = {},
 	["EU-HC"] = {},
 	["US-PvE"] = {},
 	["US-PvP"] = {},
 	["US-RP"] = {},
+	["US-RPPvP"] = {},
 	["US-HC"] = {},
 }
 -- END SEEDS

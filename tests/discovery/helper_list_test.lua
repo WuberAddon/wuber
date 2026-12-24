@@ -181,7 +181,7 @@ test("helper list: malformed, hostile, >40-char, wrong-v dropped; >2000 capped; 
 	clean(w2)
 end)
 
-test("helper list: other realm/faction ignored, RP-PvP ignored, closed driver never shown", function()
+test("helper list: other realm/faction ignored, closed driver never shown", function()
 	local w = newWorld({ realm = "CAMWOW US4 Realm 1 PvE" })
 	local data = {
 		v = 1,
@@ -198,24 +198,6 @@ test("helper list: other realm/faction ignored, RP-PvP ignored, closed driver ne
 	eq(c.W.HelperListInfo(), nil, "other realm and other faction produce nil info")
 	eq(#c.W.KnownDrivers(), 0, "other realm and other faction not added to KnownDrivers")
 
-	-- RP-PvP ignored completely even if data has EU-RPPvP
-	local wRp = newWorld({ realm = "CAMWOW EU4 Realm 7 RPPvP" })
-	local cRp = helperClient(wRp, "Rider RPPvP", {
-		realm = "CAMWOW EU4 Realm 7 RPPvP",
-		faction = "Horde",
-		helperData = {
-			v = 1,
-			made = 1765093320,
-			["EU-RPPvP"] = { H = { "Rp Driver|d|999|1" } },
-		},
-	})
-	wRp:advance(1)
-	eq(cRp.W.HelperListInfo(), nil, "EU-RPPvP ignored completely")
-	eq(#cRp.W.KnownDrivers(), 0, "EU-RPPvP adds nobody")
-	for _, line in ipairs(cRp.chatLines or {}) do
-		ok(not line:find("Wuber Helper connected", 1, true), "EU-RPPvP prints no chat line")
-	end
-
 	-- Closed/non-answering driver in Helper list is never shown in W.drivers
 	local wClosed = newWorld({ realm = "US-PvE" })
 	local cClosed = helperClient(wClosed, "Rider Closed", {
@@ -231,9 +213,47 @@ test("helper list: other realm/faction ignored, RP-PvP ignored, closed driver ne
 	eq(cClosed.W.drivers["silent driver"], nil, "driver who does not answer is never shown")
 
 	clean(w)
-	clean(wRp)
 	clean(wClosed)
 end)
+
+-- 2.9.11: the Helper has RP-PvP lists. Until then W.SEEDS had no row for the two RP-PvP types, which this test's old form
+-- asked for ("RP-PvP ignored completely"): a character of theirs counted as one whose type is not known, and was given the
+-- file's one list for the side, whatever type it was for.
+for _, t in ipairs({ { rs = "EU-RPPvP", realm = "CAMWOW EU4 Realm 7 RPPvP", other = "EU-PvE" }, { rs = "US-RPPvP", realm = "CAMWOW US2 Realm 4 RP PvP", other = "US-PvP" } }) do
+	test("helper list 2911: " .. t.rs .. ": its own list is read, another type's list never", function()
+		local own, other = { H = { "Rp Driver|d|999|1" } }, { H = { "Other Driver|d|1000|1" }, A = { "Other Side|d|1000|1" } }
+		local function rider(lists)
+			local w = ringsOff(newWorld({ realm = t.realm }))
+			local data = { v = 1, made = 1765093320 }
+			for k, v in pairs(lists) do data[k] = v end
+			local c = helperClient(w, "Rider Rppvp", { realm = t.realm, faction = "Horde", helperData = data })
+			w:advance(1)
+			eq(c.W.Ruleset(), t.rs, "the realm's name says the type")
+			return w, c
+		end
+		local function asked(w, c)
+			w:advance(60)
+			local n = {}
+			for _, m in ipairs(msgs(w, nil, c.player.name)) do if m.chatType == "WHISPER" then n[tostring(m.target)] = true end end
+			return n
+		end
+		-- its own list beside another type's
+		local w1, c1 = rider({ [t.rs] = own, [t.other] = other })
+		eq(c1.W.HelperStatus() ~= "elsewhere", true, "its own list is there")
+		eq(c1.W.HelperListInfo().drivers, 1, "one driver, of its own list")
+		local a1 = asked(w1, c1)
+		ok(a1["Rp Driver"], "the driver of its list is asked")
+		ok(not a1["Other Driver"], "the driver of the other type's list is not")
+		clean(w1)
+		-- only another type's list, same side
+		local w2, c2 = rider({ [t.other] = other })
+		eq(c2.W.HelperListInfo(), nil, "no list of its own: none")
+		eq(c2.W.HelperStatus(), "elsewhere", "and the signal bars can say whose list it is")
+		eq(#c2.W.KnownDrivers(), 0, "nobody of the other type is known")
+		ok(not asked(w2, c2)["Other Driver"], "nor asked")
+		clean(w2)
+	end)
+end
 
 test("helper list: Settings line uses made time, chat line printed once per list date", function()
 	local w = newWorld({ realm = "CAMWOW US4 Realm 1 PvE" })

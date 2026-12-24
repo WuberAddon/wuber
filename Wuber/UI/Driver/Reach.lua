@@ -9,13 +9,15 @@
 --   pause, the riders' channel, the driver's messages not coming back, riders elsewhere, a realm type others doubt, then
 --   checking, then ok. GREEN ONLY WITH PROOF:
 --   the driver's own echo on the driver's faction channel within 10 min AND (another Wuber heard on that channel within 5 min OR a rider
---   asked within 15 min). WuberNet's echoes and voices never count, the driver's own echo alone never counts; unsure is "check".
+--   asked within 15 min). 2.9.11: a second name where the driver's own copies come back (Net.ChannelScale heardThere) counts as
+--   that channel for the others heard, and riders there are not "elsewhere". WuberNet's echoes and voices never count, the
+--   driver's own echo alone never counts; unsure is "check".
 --   Net.Channels, Net.ChannelSlots and Net.Base are only read (type-checked, under pcall).
 -- API: D.ReachState, D.ReachFacts, D.DrawReach, D.ReachSheetUp, D.ReachReset, D.ReachTicking, D.screens.reach
 -- Internals: decide (the pure rule), readFacts, span, ensureRow/paintRow, ensureMark/paintMark, makeSheet/paintSheet, the 5 s ticker
 -- Uses: UI.Driver.State, UI.Driver.Draw
 -- Later: UI.Driver.Console (D.ShowSheet, D.SheetOpen, D.Refresh, D.WrapLines), UI.Driver.Screens (D.screens, UI.drive),
---   Net.Channels, Net.ChannelSlots, Net.Base (read at run time)
+--   Net.Channels, Net.ChannelSlots, Net.ChannelScale, Net.Base (read at run time)
 -- Events: listens -; fires - (a W.Every(5) ticker runs only while Open)
 -- Standalone: no
 -- Test: tests/drive/reach_test.lua, tests/ui/driver/reach_row_test.lua, tests/net/rider_ask_test.lua
@@ -89,7 +91,7 @@ local function rowsOf(f, s)
 	else row("echo", L["Your messages come back"], L["no answer"], f.doubt and "bad" or "check") end
 	-- 5 another Wuber heard
 	if f.othersLive then
-		row("others", L["Other Wuber heard"], W.Lf("%s ago, on %s", span(f.othersLive), f.live or "?"), f.othersLive <= PROOF.others and "ok" or "check")
+		row("others", L["Other Wuber heard"], W.Lf("%s ago, on %s", span(f.othersLive), f.othersOn or f.live or "?"), f.othersLive <= PROOF.others and "ok" or "check")
 	elseif f.others then
 		row("others", L["Other Wuber heard"], W.Lf("%s ago, on %s", span(f.others.age), f.others.name or "?"), "check")
 	else row("others", L["Other Wuber heard"], L["not yet this shift"], "check") end
@@ -149,7 +151,10 @@ local function decide(f)
 		end
 		-- 12 most riders listen elsewhere
 		if live and f.joinedLive and f.most and f.most.name then
-			add("elsewhere", "warn", W.Lf("Most riders listen on %s", f.most.name), W.Lf("Wuber is checking %s. Riders there can't see you yet.", f.most.name))
+			-- (nothing looks at that name before the look back: say when, and how riders there still get this driver)
+			add("elsewhere", "warn", W.Lf("Most riders listen on %s", f.most.name),
+				f.lookIn and W.Lf("Trying again in %d s. Riders who already know you can still book you.", math.max(1, math.floor(f.lookIn)))
+				or W.Lf("Wuber is checking %s. Riders there can't see you yet.", f.most.name))
 		end
 	end
 	-- 13 (2.9.8) others on this server say another realm type than the driver picked: the last one, riders do see the driver (the
@@ -271,11 +276,14 @@ local function readFacts(t)
 		local c = try(B.clock) or 0
 		f.pauseHours = math.max(1, math.ceil(((N(st.pausedUntil) or c) - c) / 3600))
 	end
+	f.lookIn = N(st.lookIn)
 	if f.resting then f.restLeft = N(st.restLeft) end -- (the true time left of a 5, 10, 20 or 30 minute rest)
 	local joinFails = type(W.net) == "table" and N(W.net.joinFails) or 0
 	f.pending = live ~= nil and not f.joinedLive and not f.limit and try(B.barred) ~= true and joinFails < 2 and f.age < PROOF.pendingFor
-	-- who else was heard, and where (the rows of the drivers' list know the name they were heard on)
+	-- who else was heard, and where (the rows of the drivers' list know the name they were heard on). also: another name of the
+	-- walk where the riders hear this driver as well (2.9.11): whoever is there counts as here
 	local liveL, bestLive, bestAny = lower(live), nil, nil
+	local also = live and try(mod("Net.ChannelScale").heardThere) or nil
 	local function hear(rows)
 		for key, d in pairs(type(rows) == "table" and rows or {}) do
 			if type(d) == "table" and key ~= W.myKey and not d.told and N(d.chanAt) and d.chanName then -- (a told row is hearsay, not a voice)
@@ -283,7 +291,7 @@ local function readFacts(t)
 				if age >= 0 then
 					local nm = lower(d.chanName)
 					if not bestAny or age < bestAny.age then bestAny = { age = age, name = shown(C, nm) } end
-					if liveL and nm == liveL and (not bestLive or age < bestLive) then bestLive = age end
+					if liveL and (nm == liveL or nm == also) and (not bestLive or age < bestLive) then bestLive, f.othersOn = age, shown(C, nm) end
 				end
 			end
 		end
@@ -301,7 +309,7 @@ local function readFacts(t)
 		for place, n in pairs(counts) do
 			if not best or n > counts[best] or (n == counts[best] and ((fresh and fresh[place] or 0) > (fresh and fresh[best] or 0))) then best = place end
 		end
-		if best and best ~= mine and counts[best] > (counts[mine] or 0) then
+		if best and best ~= mine and counts[best] > (counts[mine] or 0) and (not also or lower(try(C.Name, best)) ~= also) then
 			f.most = { place = best, name = try(C.Name, best) }
 		end
 	end

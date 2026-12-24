@@ -31,7 +31,8 @@
 --   loading screen): she leaves the name and joins it again, and one test D goes on the name she speaks on; the look is
 --   judged when that D comes back: the rejoin did not take (room, no lock told): refused: skipped; dead (a strike when
 --   alive for her) only when the game's own refusal notice came for that join and CHK.DEAD_ON is set; it took: one more D, an echo ends the doubt, none: silent (skipped). The look down:
---   an open driver who speaks above the lowest name usable for her tests that name every CHK.LOOK_DOWN s in NEXT's slot,
+--   an open driver who speaks above a name usable for her tests one such (CHK.LOOK_BACK, then every CHK.LOOK_DOWN s; of
+--   several the one tested longest ago, the lowest first; a silent one too, whatever is left of its skip) in NEXT's slot,
 --   without leaving LIVE, and moves down only on her own echo there. One free
 --   slot: the tests first, then the control on the next name alone. Dead names (CHK.DEAD_ON) are saved per world with the
 --   server's time of death and never joined again (CHK.DEAD_LIFE, nil: for good; set: an older one is tried by a look down
@@ -95,6 +96,10 @@ local CHK = {
 	LOOK_DOWN = 1800,     -- s between two looks down (B8 e), from when she took her present name...
 	LOOK_JITTER = 0.1,    -- ...moved by up to this part of it (her own draw)
 	LOOK_TICK = 15,       -- s between two looks at whether a look down is due
+	-- s until the walk's first name is looked at again after it went silent for her, or after a shift that opened above it:
+	-- the first look back, the second... then every LOOK_DOWN s. Her own echo there is the only thing that moves her (B11).
+	LOOK_BACK = { 90, 180, 360, 720 },
+	BACK_KEEP = 1800,     -- s she has to have spoken on the first name again before the steps above start over
 	PLACES = 400,         -- names in a walk: nothing past this is ever used (with nothing usable above, the walk wraps)
 	-- The game's own password request for a channel and its dialog (B8 v4): for a name of this faction's walk it is a
 	-- lock, and the dialog for that name is closed. Measured in game 13 Dec 2026: a join of a passworded channel (by
@@ -121,6 +126,8 @@ local CHK = {
 	-- s a sign waits at most for an older doubt's name it gave up to leave the game's list (the game's leave is
 	-- asynchronous, and waits out a fight), before it counts the free slots for its control
 	LEAVE_WAIT = 10,
+	COPY_MAX = 4,         -- her D a second time, on the name she holds beside her LIVE (Net.ChannelScale): at most this many ...
+	COPY_WINDOW = 60,     -- ... in this many s, an allowance of its own: they never take room from her D on LIVE
 	TEST_MAX = 12,        -- B8's test sends (the control, the tests in place, the last look, the look down)...
 	TEST_WINDOW = 300,    -- ...in any this many s at most: their own allowance, outside PER_MIN
 	TEST_LOOK = 1,        -- s between two looks for a test's echo
@@ -285,8 +292,9 @@ local function deadNow(s, n, look)
 	return true
 end
 
--- The skip set (B8 v4): [lower name] = { untilT (session time), kind = "lock" | "refused" | "silent" }. Memory only,
--- never saved, never a strike; a skip runs out by itself.
+-- The skip set (B8 v4): [lower name] = { untilT (session time), kind = "lock" | "refused" | "silent", look }. Memory only,
+-- never saved, never a strike; a skip runs out by itself. look (2.9.11, a silent name, as one lost message is enough for that):
+-- from then on a look down may test it while everything else, a new shift above all, still passes it over.
 local skip = {}
 local skipLevel = {} -- [lower name] = times it was skipped this session (the ladder)
 local stats -- (below)
@@ -297,6 +305,7 @@ local function skipped(n)
 	skip[n] = nil
 	return false
 end
+local function mayLook(n) return skip[n] ~= nil and skip[n].look ~= nil and now() >= skip[n].look end
 Mod.skipped = function(name) return skipped(lower(name)) end
 -- Seconds a name stays skipped (0: not skipped); for the tests and the netreport.
 Mod.skipLeft = function(name)
@@ -315,7 +324,7 @@ Mod.xName = function(name) return type(name) == "string" and xName(name:lower())
 local function usable(n, s, look)
 	n = n:lower()
 	if xName(n) then return false end
-	return not (deadNow(s or state(), n, look) or skipped(n))
+	return not (deadNow(s or state(), n, look) or skipped(n) and not (look and mayLook(n)))
 end
 Mod.usable = function(name) return type(name) == "string" and usable(name) end
 
@@ -326,13 +335,20 @@ local function ladder(n, level)
 	return CHK.SKIP[math.min(level, #CHK.SKIP)]
 end
 
+local lookedAt = {} -- [lower name] = session time of her last look down at it
+local backs, firstSince = 0, nil -- looks back made since the steps last started over; since when she speaks on the first name
+local function isFirst(n) return n ~= nil and n == lower(Mod.Name(1)) end
+-- s to the next look at the first name (CHK.LOOK_BACK, then CHK.LOOK_DOWN), before her own draw
+local function lookWait() return CHK.LOOK_BACK[backs + 1] or CHK.LOOK_DOWN end
 -- Skips a name by the ladder (kind: "lock", "refused", "silent"): CHK.SKIP[1] s the first time this session, then
 -- the next step each time. Returns whether it was newly skipped.
 local function skipName(n, kind)
-	if skipped(n) then return false end
+	if skipped(n) and not mayLook(n) then return false end
 	local level = (skipLevel[n] or 0) + 1
 	skipLevel[n] = level
-	skip[n] = { untilT = now() + ladder(n, level), kind = kind }
+	-- (a silent name's next look back does not wait for the ladder; a lock or a refusal keeps the ladder's time)
+	local at = kind == "silent" and n ~= CHK.OLD:lower() and now() + lookWait() * (1 - CHK.LOOK_JITTER) or nil
+	skip[n] = { untilT = now() + ladder(n, level), kind = kind, look = at }
 	stats.skips[kind] = (stats.skips[kind] or 0) + 1
 	if n ~= CHK.OLD:lower() then Mod.lastBad = now() end -- (2.9.9, Net.ChannelSpread: a name of the walk did not work for me)
 	if W.FindLog then W.FindLog.Channel("skipped", n .. " " .. kind) end
@@ -353,13 +369,24 @@ local function lowest(s, look)
 end
 
 -- LIVE (B8 v4): the name she speaks on, set at a start and moved only by her own echo (the control, a look down) or a
--- sign; nil: not picked yet (a rider, or before a start). The look down is due CHK.LOOK_DOWN s (her own draw) after she
--- took it.
+-- sign; nil: not picked yet (a rider, or before a start). The look down is due lookWait() s (her own draw) after she
+-- took it; a start above the first name never puts a look off that was due sooner.
 local live
 local lookDueAt = 1e18
+local function lookAgain(sooner)
+	local at = now() + lookWait() * (1 + (math.random() * 2 - 1) * CHK.LOOK_JITTER)
+	lookDueAt = sooner and math.min(lookDueAt, at) or at
+end
 local function setLive(name)
 	live = name
-	lookDueAt = now() + CHK.LOOK_DOWN * (1 + (math.random() * 2 - 1) * CHK.LOOK_JITTER)
+	if isFirst(lower(name)) then
+		firstSince = firstSince or now()
+		return lookAgain() -- (none is due there; the next name she takes sets it anew)
+	end
+	if firstSince and now() - firstSince >= CHK.BACK_KEEP then backs = 0 end
+	local left = firstSince ~= nil
+	firstSince = nil
+	lookAgain(not left)
 end
 
 -- Net.ChannelSlots, when it is in this build (the channel power branch), or nil. (The name is held in a variable:
@@ -459,9 +486,10 @@ end
 
 stats = { throttled = 0, capped = 0, sent = 0, signs = 0, noroom = 0, doubts = 0, controlsPassed = 0,
 	controlsFailed = 0, outages = 0, locks = 0, dirtySent = 0, rested = 0, tests = 0, testSends = 0, testsUnsent = 0,
-	looksRefused = 0, looksTook = 0, silent = 0, none = 0, lookDowns = 0, lookDownsMoved = 0, skips = {} }
+	copies = 0, copiesHeld = 0, looksRefused = 0, looksTook = 0, looksStuck = 0, silent = 0, none = 0, lookDowns = 0, lookDownsMoved = 0, skips = {} }
 local sentAt, holdUntil, hold, lastThrottle = {}, 0, CHK.HOLD, -1e9
 local testsAt = {}       -- session times of B8's test sends (their own allowance)
+local copiesAt = {}      -- session times of her D's copies on the name beside her LIVE (Mod.copyTo; CHK.COPY_MAX)
 local testSentAt = {}    -- [lower name] = session time a test send there last passed the allowance
 local leaving = {}
 local leftAt = {}        -- [lower name] = session time this client last left it (its own leave: not a put-out)
@@ -608,11 +636,19 @@ end
 -- Whether she is unsure of a name just now: a doubt of hers is open, or a control runs (Net.ChannelSpread).
 function Mod.doubting() return next(doubt) ~= nil or next(controlOn) ~= nil end
 
+-- (2.9.11) Whether a send of hers on name is her D's copy on the name she holds beside her LIVE, not a test of that name.
+function Mod.isCopy(name)
+	local n = lower(name)
+	return n ~= nil and n == Mod.copyTo and n ~= lower(W.CHANNEL) and not doubt[n] and not controlOn[n]
+end
+
 -- Whether her own message came back on name since session time t.
 local function echoedSince(name, t)
 	local at = echoS[lower(name) or ""]
 	return at ~= nil and at >= t
 end
+
+Mod.echoedSince = echoedSince
 
 -- Every doubt, control and beside name forgotten (she closed, the world paused): nothing is marked. Closing also clears
 -- the dirty mark (B5 v3: after her X nothing of hers goes).
@@ -725,6 +761,7 @@ function Mod.echoed(name)
 	if not n or not Mod.isName(n) then return end
 	local s = state()
 	s.heard[n], s.echoed[n] = clock(), clock()
+	if Mod.isCopy(n) then echoS[n] = now() return end -- (a copy's: she does not speak there, and it proves nothing about LIVE)
 	if n ~= OLD_L then s.live, s.liveAt = n, clock() end -- (the bridge's WuberNet is no place of her walk)
 	echoS[n], Mod.lastEcho = now(), now()
 	unheld[n] = nil
@@ -787,9 +824,13 @@ local function testName(name, back, joinedAt)
 		if echoedSince(name, t) then return back(true, t) end
 		if joinedAt and (refusedAt[n] or -1e9) >= joinedAt then return back(false, "nojoin", t) end
 		waited = waited + CHK.TEST_LOOK
-		if waited < CHK.ECHO_WAIT then return W.After(CHK.TEST_LOOK, look) end
+		-- (the CHK.ECHO_WAIT s run from the moment it left the outbox (Mod.mayTransmit): behind a ride's whispers it can wait
+		-- there, and one that left in the ninth second had one second for its echo)
+		local sentS = testSentAt[n]
+		if sentS and sentS < t then sentS = nil end
+		if (sentS and now() - sentS or waited) < CHK.ECHO_WAIT then return W.After(CHK.TEST_LOOK, look) end
 		-- (the game dropped it, or it never left: no answer either way, run again)
-		if lastThrottle >= t or (testSentAt[n] or -1e9) < t then
+		if lastThrottle >= t or not sentS then
 			stats.testsUnsent = stats.testsUnsent + 1
 			return testName(name, back, joinedAt)
 		end
@@ -1052,6 +1093,8 @@ local function lastLook(d)
 			if doubt[n] ~= d then return end
 			if not Mod.tester() or Mod.off() then return cancelAll() end
 			if lockedSince(n, d.firstAt) then return Mod.lock(d.name, "notice") end
+			-- (still listed: the leave did nothing, so what follows is no new join; counted, to tell the two apart)
+			if isJoined(d.name) then stats.looksStuck = stats.looksStuck + 1 end
 			local t = now()
 			if not joinName(d.name) then -- (no free slot now: the look waits)
 				return W.After(CHK.RETRIES[1], function() lastLook(d) end)
@@ -1466,8 +1509,8 @@ function Mod.passwordAsked(name)
 end
 
 -- The look down (B8 v4 e): while she is an open driver, not in a doubt, a rest, a hold or the CHK.LOAD_QUIET s after a
--- loading screen, with two slots: when a usable name L lies below the name she speaks on (the lowest such; a dead name
--- older than CHK.DEAD_LIFE counts here only), she tests it once in CHK.LOOK_DOWN s: she leaves NEXT, joins L, sends one
+-- loading screen, with two slots: when a usable name L lies below the name she speaks on (of several the one tested longest
+-- ago; a dead name older than CHK.DEAD_LIFE and a silent one count here only), she tests it, lookWait() s apart: she leaves NEXT, joins L, sends one
 -- test D there (the tests' allowance) and looks CHK.ECHO_WAIT s. Echo: L is her LIVE from that second (she leaves the
 -- old name). Join refused, a lock notice or no echo: L is skipped by the ladder and NEXT joined again; she never stopped
 -- speaking on LIVE. Nothing saved, no sign, no strike. Returns true when a look started.
@@ -1480,10 +1523,13 @@ function Mod.lookDown()
 	local hi = Mod.indexOf(here)
 	if not hi or not isJoined(here) then return false end
 	local s = state()
-	local L
+	-- (2.9.11: of several the one she tested longest ago, the lowest first: one lost message may have sent her past the name
+	-- the others are on)
+	local L, best
 	for i = 1, hi - 1 do
 		local m = Mod.Name(i)
-		if usable(m, s, true) then L = m break end
+		local at = lookedAt[lower(m)] or -1e9
+		if usable(m, s, true) and (not best or at < best) then L, best = m, at end
 	end
 	if not L then return false end
 	local list, count = listed()
@@ -1491,8 +1537,9 @@ function Mod.lookDown()
 	local heldNext = nx and lower(nx) ~= lower(here) and lower(nx) ~= lower(L) and list[lower(nx)] and nx or nil
 	if not heldNext and list[OLD_L] then heldNext = CHK.OLD end -- (the bridge holds NEXT's slot: it gives way the same)
 	if Mod.limit() - count + (heldNext and 1 or 0) < 1 then return false end -- (no slot for it)
-	lookDueAt = t + CHK.LOOK_DOWN * (1 + (math.random() * 2 - 1) * CHK.LOOK_JITTER)
 	local k = lower(L)
+	backs, lookedAt[k] = backs + 1, t
+	lookAgain()
 	look = { name = L, from = here }
 	controlOn[k] = true
 	stats.lookDowns = stats.lookDowns + 1
@@ -1505,6 +1552,7 @@ function Mod.lookDown()
 		if ok and lower(W.CHANNEL) == lower(here) and Mod.tester() then
 			stats.lookDownsMoved = stats.lookDownsMoved + 1
 			if s.dead[k] then s.dead[k] = nil end -- (an old dead name that echoes again is alive)
+			skip[k] = nil
 			setLive(L)
 			W.CHANNEL = L
 			if isJoined(here) then leave(here) end
@@ -1517,7 +1565,11 @@ function Mod.lookDown()
 		if lower(W.CHANNEL) ~= k and listed()[k] then leave(L) end
 		if heldNext then W.After(1, function() if not look then joinName(heldNext) end end) end
 	end
-	local function go() testName(L, done) end
+	-- (still listed from before, a leave the game did not take: left first, or the look would test that deaf entry again)
+	local function go()
+		if not isJoined(L) then return testName(L, done) end
+		leave(L, function() W.After(1, function() testName(L, done) end) end)
+	end
 	if heldNext then leave(heldNext, function() W.After(1, go) end) else go() end
 	return true
 end
@@ -1604,7 +1656,8 @@ end
 -- Net.Transport, before every channel send: false = over Wuber's own channel budget, inside a hold or an outage's rest:
 -- drop it (whispers never wait for it, and it costs the outbox nothing). kind: the message's kind; an X (closed) always
 -- goes, past the budget and past a hold. test: one of B8's tests (name: where it goes): outside the minute's budget, in
--- the tests' own allowance (CHK.TEST_MAX in CHK.TEST_WINDOW s), past an outage's rest, never past a hold (B5 v3). A D
+-- the tests' own allowance (CHK.TEST_MAX in CHK.TEST_WINDOW s), past an outage's rest, never past a hold (B5 v3). Mod.copyTo
+-- (Net.ChannelScale): the lower name her D's copies go to; a send there while no test runs is a copy. A D
 -- dropped here marks her row dirty.
 function Mod.mayTransmit(kind, test, name)
 	if not W.CHANNEL_CYCLE_ON then return true end
@@ -1618,6 +1671,20 @@ function Mod.mayTransmit(kind, test, name)
 	end
 	-- (faction first: the bridge's sends on WuberNet are no tests: B4, inside the one minute's budget)
 	if test and lower(name) == OLD_L then test = false end
+	-- (2.9.11) her D's copy on the name she holds beside her LIVE: no test (none runs there), its own allowance, no part of
+	-- the minute's budget; dropped in a hold or a rest, and never sent again for its own sake
+	if test and Mod.isCopy(name) then
+		local keep = {}
+		for _, at in ipairs(copiesAt) do if t - at < CHK.COPY_WINDOW then keep[#keep + 1] = at end end
+		copiesAt = keep
+		if t < holdUntil or t < rest.untilT or #keep >= CHK.COPY_MAX then
+			stats.copiesHeld = stats.copiesHeld + 1
+			return false
+		end
+		keep[#keep + 1] = t
+		stats.copies = stats.copies + 1
+		return true
+	end
 	if test then
 		if not testRoom() then
 			stats.testsUnsent = stats.testsUnsent + 1
@@ -1691,10 +1758,12 @@ function Mod.status()
 		locks = stats.locks, dirtySent = stats.dirtySent, rested = stats.rested, tests = stats.tests,
 		-- (B15 v4) skips by kind, last looks, looks down, tests that could not be sent, test sends
 		skips = skips, skippedNow = skippedNow, lookDowns = stats.lookDowns, lookDownsMoved = stats.lookDownsMoved,
-		looksRefused = stats.looksRefused,
-		looksTook = stats.looksTook, silent = stats.silent, testsUnsent = stats.testsUnsent, testSends = stats.testSends,
+		looksRefused = stats.looksRefused, copies = stats.copies, copiesHeld = stats.copiesHeld,
+		looksTook = stats.looksTook, looksStuck = stats.looksStuck, silent = stats.silent, testsUnsent = stats.testsUnsent, testSends = stats.testSends,
 		live = cur, speaking = W.CHANNEL, resting = now() < rest.untilT, note = s.live,
 		restLeft = math.max(0, rest.untilT - now()), -- s until the rest ends (UI.Driver.Reach counts it down)
+		-- s to the next look at a lower name; nil on the first name, and before a start
+		lookIn = live and not isFirst(lower(live)) and lookDueAt < 1e17 and math.max(0, lookDueAt - now()) or nil,
 	}
 end
 W.ChannelStatus = Mod.status
@@ -1712,6 +1781,7 @@ W.ChannelStatusLine = Mod.statusLine
 -- Tests: forget the session's budget, holds, doubts, skips and joins.
 function Mod.reset()
 	sentAt, holdUntil, hold, lastThrottle, leaving, doubt, echoS, othersAt = {}, 0, CHK.HOLD, -1e9, {}, {}, {}, {}
+	copiesAt, Mod.copyTo = {}, nil
 	testsAt, testSentAt, leftAt, held, outAt, refusedAt, lockAt = {}, {}, {}, {}, {}, {}, {}
 	loadAt, echo = -1e9, { pending = false }
 	speak, controlOn, rest, Mod.dirty = nil, {}, { untilT = -1e9, wait = CHK.REST }, false
@@ -1721,6 +1791,7 @@ function Mod.reset()
 	quietLook = {}
 	Mod.lastBad, Mod.lastEcho = nil, nil
 	live, lookDueAt, look, wasOpen, wasOff, riderLocks, owned = nil, 1e18, nil, false, false, {}, {}
+	backs, firstSince, lookedAt = 0, nil, {}
 end
 
 -- The game's "you can only be in N channels" line, read through the client's own format string (any language): N - 2

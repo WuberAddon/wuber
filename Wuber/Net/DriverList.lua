@@ -6,10 +6,10 @@
 -- API: W.DriverList, W.DriverList.NOTE_MAX, W.DriverList.CleanNote, W.DriverList.Note, W.DriverList.NoteWire,
 --   W.DriverList.Full, W.DriverList.Heard, W.DriverList.Sorted, W.DriverList.FreeOnly, W.DriverList.OpenFor,
 --   W.DriverList.RecentPlaces, W.DriverList.SeenToday, W.DriverList.PriceRange, W.DriverList.PlaceSummary, W.DriverList.AtFlightMaster (2.7.0)
--- Internals: readyRank, apart, steps, closeTo, shareCloseFares, tieBefore, bestBefore, noteOf, mine, isSummonDriver, canonPlace; hook slots set on Net.Beacons: noteWire (our note for beaconArgs), noteHeard
---   (field 23 of a heard D)
+-- Internals: waiting (2.9.11), readyRank, apart, steps, closeTo, shareCloseFares, tieBefore, bestBefore, noteOf, mine,
+--   isSummonDriver, canonPlace; hook slots set on Net.Beacons: noteWire (our note for beaconArgs), noteHeard (field 23 of a heard D)
 -- Uses: Net.Base, Net.Beacons
--- Later: UI.Rider.ListBar (Build B), Settings (Build C), Net.BusyZones (HourByPlace), Net.Bounty (Demand)
+-- Later: Net.Rides (W.LetDown, W.SeenWaiting), UI.Rider.ListBar (Build B), Settings (Build C), Net.BusyZones (HourByPlace), Net.Bounty (Demand)
 -- Events: listens DRIVERS, BUSYZONES, BOUNTY, DRIVE, SETTINGS; fires (none)
 -- Standalone: no
 -- Test: tests/driverlist/a_roster_test.lua
@@ -106,12 +106,20 @@ function DL.Heard(d, f)
 	return s
 end
 
+-- The riders ahead and in the queue as they count here: what the row says, or (2.9.11) the riders this player saw waiting with that
+-- driver when the row said less (W.SeenWaiting: one of them ahead, the others in the queue).
+local function waiting(d)
+	local n = W.SeenWaiting(d.key)
+	return math.max(d.ahead or 0, math.min(1, n)), math.max(d.queue or 0, n - 1)
+end
+
 -- Free to take a rider now: open, nobody waiting, seats left (seats unknown, nil, counts as room: only a driver's own 0 is full).
 function DL.FreeOnly(d)
 	if type(d) ~= "table" then return false end
 	if d.state ~= "open" then return false end
-	if (d.queue or 0) > 0 then return false end
-	if (d.ahead or 0) > 0 then return false end
+	local ahead, queue = waiting(d)
+	if queue > 0 then return false end
+	if ahead > 0 then return false end
 	if d.seats == 0 then return false end
 	return true
 end
@@ -140,7 +148,8 @@ end
 -- complete crew, a quick usual summon and many summons are shown on the row and decide nothing here; the riders a driver has
 -- ahead or waiting do: each makes them 15 % dearer (at most 2 ahead, 4 waiting).
 local function steps(d)
-	return W.OrderPrice(d) * (100 + 15 * math.min(2, d.ahead or 0) + 15 * math.min(4, d.queue or 0))
+	local ahead, queue = waiting(d)
+	return W.OrderPrice(d) * (100 + 15 * math.min(2, ahead) + 15 * math.min(4, queue))
 end
 
 -- (2.9.8) Who is OFFERED at a place: fares close to the cheapest count as the same fare, so those drivers share the riders evenly
@@ -250,8 +259,10 @@ function DL.Sorted(order, filter)
 			if ga ~= gb then return ga end
 			local wa, wb = a.wuberHour == true, b.wuberHour == true
 			if wa ~= wb then return wa end
-			if ra == 0 and (a.ahead or 0) ~= (b.ahead or 0) then return (a.ahead or 0) < (b.ahead or 0) end
-			if ra == 1 and (a.queue or 0) ~= (b.queue or 0) then return (a.queue or 0) < (b.queue or 0) end
+			local aheadA, queueA = waiting(a)
+			local aheadB, queueB = waiting(b)
+			if ra == 0 and aheadA ~= aheadB then return aheadA < aheadB end
+			if ra == 1 and queueA ~= queueB then return queueA < queueB end
 			if cost[a] ~= cost[b] then return cost[a] < cost[b] end
 			return tieBefore(a, b)
 		end)

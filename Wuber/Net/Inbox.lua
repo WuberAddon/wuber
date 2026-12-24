@@ -108,8 +108,10 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 		elseif chan == "CHANNEL" and spreadMod() and spreadMod().echo(chanName, localID) then
 			return -- (on a stop: it says nothing about the names of the walk)
 		elseif chan == "CHANNEL" then
-			fb.echoAt = now()
-			if W.CHANNEL_CYCLE_ON then W.Mod("Net.Channels").echoed(chanName) end -- (her own came back: alive for me)
+			local C = W.Mod("Net.Channels")
+			-- (2.9.11: a copy's echo says nothing of the name I speak on; a reload on top of an old file list may lack the module)
+			if not (C.isCopy and C.isCopy(chanName)) then fb.echoAt = now() end
+			if W.CHANNEL_CYCLE_ON then C.echoed(chanName) end -- (her own came back: alive for me)
 			local slots = W.Mod("Net.ChannelSlots") -- (2.6.5: the LIVE rate and the echo time)
 			if slots.echo then slots.echo(chanName, localID) end
 		end

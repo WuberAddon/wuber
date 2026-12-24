@@ -43,9 +43,6 @@ Mod.NOT_SHOWN = {
 	["a1a87a154bfc8977347a1116312753ab"] = true,
 	["ce175d9b5cf69576309e39028a060911"] = true,
 	["3f4f41e3c279c02071a167c6ca230152"] = true,
-	["13745f2ea2341532d2402f38b9578b96"] = true,
-	["5a6f4607b7549df346d85cf178dfca6d"] = true,
-	["bf5f2a249222971a6926f1b922538866"] = true,
 }
 
 local function good(v) return type(v) == "number" and v >= 0 and v < 1e10 end -- (false for nan and inf)
