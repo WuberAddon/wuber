@@ -180,6 +180,9 @@ for _, gap in ipairs({ 1, 10, 200 }) do
 		w:advance(gap)
 		w:botWhisper(DAN, ana, "summon")
 		w:botWhisper(DAN, bea, "inv")
+		w:advance(15)
+		w:botWhisper(DAN, ana, "summon") -- (they say it again: still a click)
+		w:botWhisper(DAN, bea, "inv")
 		w:advance(6)
 		eq(w:player(DAN).group, nil, "nobody is invited without a click")
 		for _, c in ipairs({ ana, bea }) do

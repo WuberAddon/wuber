@@ -732,7 +732,7 @@ local function onWhisper(text, sender)
 		if DR.Careful then verdict, why = DR.Careful(text, "whisper", sender) end
 		-- (one word alone from a rider whose ride has just ended, or who still stands in the group, starts no second ride and no
 		-- second fare: they are listed for a click. A rider who left has no row any more: DR.finished knows them)
-		if verdict == "invite" and (not c or c.state == "done") and DR.BareAsk(text) and (c and DR.units[key]
+		if verdict == "invite" and (not c or c.state == "done" or c.state == "lead") and DR.BareAsk(text) and (c and c.state == "done" and DR.units[key]
 			or c and c.paidAt and W.Now() - c.paidAt < 300 or GetTime() - (DR.finished[key] or -300) < 300) then verdict = "lead" end
 		if DR.OfferDeal and not (why and tostring(why):find("^seller")) then
 			local what, offered, mine = DR.OfferDeal(text, nil)
