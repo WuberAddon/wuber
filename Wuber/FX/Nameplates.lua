@@ -467,7 +467,7 @@ local function placeSelf()
 end
 
 local function selfWanted()
-	if not wanted() or xmasOn() then return false end
+	if not wanted() then return false end -- (2.9.12: also at Christmas, your own head has no hat)
 	local me = W.myKey or W.Me()
 	return W.IsCreator(me) or (type(W.IsVig) == "function" and W.IsVig(me) == true)
 end
@@ -2754,7 +2754,7 @@ function GL.raceK(unit)
 end
 
 function GL.selfTier()
-	if not wanted() or xmasOn() or W.InCombat() or W.InInstance() then return 0 end
+	if not wanted() or W.InCombat() or W.InInstance() then return 0 end
 	local DR = W.Drive
 	if type(DR) ~= "table" or type(DR.GlowTierNow) ~= "function" then return 0 end
 	if type(DR.Selling) == "function" and DR.Selling() ~= true then return 0 end
