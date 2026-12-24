@@ -166,10 +166,10 @@ test("mutation queue: a helper who leads the group hands the lead to the captain
 	T.settle(w)
 	b.W.Drive.char().crew = { T.ANA, T.CAL }
 	b.W.Drive.char().captain = T.CAL
-	c.W.Drive.char().crew = { { name = T.ANA, role = "lock", app = true }, { name = T.BEA, role = "helper", app = true } }
 	w:group({ T.BEA, T.ANA, T.CAL })
 	w:advance(2)
 	a.W.Drive.char().captain = T.CAL
+	c.W.Drive.char().crew = { { name = T.ANA, role = "lock", app = true }, { name = T.BEA, role = "helper", app = true } }
 	ok(c.W.Drive.SetOpen(true), "the captain's window is open")
 	ok(a.W.Drive.SetOpen(true), "so is the other Warlock's")
 	w:advance(4)

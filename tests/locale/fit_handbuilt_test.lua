@@ -381,3 +381,32 @@ test("fit handbuilt: in the nine other languages the Hide them words lie inside 
 	end
 	eq(#bad, 0, #bad .. " languages:\n  " .. table.concat(bad, "\n  "))
 end)
+
+-- (2.9.15) The crew offer of somebody on the player's own blocked list has a sentence more: the card grows with it, its words are
+-- whole and end above the buttons.
+test("fit handbuilt: in every language the crew offer that names a blocked player shows its words whole, above its buttons", function()
+	local bad = {}
+	for i = 0, #NINE do
+		local loc = NINE[i]
+		local undo = sweepText(loc)
+		local okR, err = pcall(function()
+			local w = T.newWorld()
+			local d = client(w, "Lockale", "WARLOCK", loc)
+			w:advance(2)
+			local before = d.W.L["%s is on your blocked list. Yes takes them off it."]
+			ok(loc == nil or before ~= "%s is on your blocked list. Yes takes them off it.", tostring(loc) .. ": translated")
+			d.W.Drive.db.blocklist["wilhelmina thunderstrike"] = { reason = "you left without paying last time", at = "1" }
+			d.W.UI.CrewOffer("Wilhelmina Thunderstrike", "")
+			w:advance(0.5)
+			local f = d.env.WuberCrewOffer
+			local t, y = H.rect(f.text), H.rect(f.yes)
+			local foot = t.b + t.h - (tonumber(f.text:GetStringHeight()) or 0) * H.effScale(f.text) -- the last line's
+			if f.text:IsTruncated() == true then bad[#bad + 1] = (loc or "enUS") .. ": cut: " .. f.text:GetText() end
+			if foot < y.b + y.h then bad[#bad + 1] = ("%s: the words end at %.0f, the buttons begin at %.0f"):format(loc or "enUS", foot, y.b + y.h) end
+			T.clean(w)
+		end)
+		undo()
+		if not okR then bad[#bad + 1] = (loc or "enUS") .. ": " .. tostring(err) end
+	end
+	eq(#bad, 0, table.concat(bad, "\n  "))
+end)

@@ -211,10 +211,9 @@ D.screens.crew = function(parent)
 			toast(W.Lf("%s is out of your crew", short(r.person.name)), "info")
 			D.Refresh(true)
 		end)
-		T.Tip(r.btn, function() return r.ask and W.L["Ask again"] or W.L["Remove"] end, function()
-			return r.ask and W.L["Sends them a crew offer. They tap Yes in their Wuber. No answer? You can add them anyway as a helper."]
-				or W.L["Takes them out of your crew. They're told, and are treated like anyone else again."]
-		end)
+		local askTip = W.L["Sends them a crew offer. They tap Yes in their Wuber. No answer? You can add them anyway as a helper."]
+		local outTip = W.L["Takes them out of your crew. They're told, and are treated like anyone else again."]
+		T.Tip(r.btn, function() return r.ask and W.L["Ask again"] or W.L["Remove"] end, function() return r.ask and askTip or outTip end)
 		return r
 	end)
 	s.head2 = T.Text(c, "caption", "glow", "LEFT", "bold")

@@ -1301,7 +1301,7 @@ function DR.CanCast(key)
 		if DR.RitualCooldown() > 0 then return false, W.L["summon on cooldown"] end
 		return true
 	end
-	if DR.NotLinked(key) then return false, W.L["not linked yet"] end -- (2.9.15) their button does not hear mine: the turn is not theirs
+	if not DR.HearsMe(key) then return false, W.L["not linked yet"] end -- (2.9.15) their button takes no word from mine: the turn is not theirs
 	if DR.units[key] and not DR.SummonerHasApp(key) then
 		-- a summoner without Wuber: we can't see shards or cooldown; in the group is enough
 		local m = DR.CrewEntry(key)
