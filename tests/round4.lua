@@ -3536,7 +3536,7 @@ do
 		eq(DRof(b).IsLeader(), true, "no hand-over without a click")
 		local fix = DRof(b).LeadFix()
 		ok(fix and fix.title == "Give lead to Ana", "Bea's window offers the step")
-		fix.run()
+		b:asClick(fix.run)
 		w:advance(1)
 		eq(DRof(a).IsLeader(), true, "Ana leads now")
 		ok(w.promotions and #w.promotions == 1 and w.promotions[1].from == BEA and w.promotions[1].to == ANA, "one hand-over, Bea to Ana")

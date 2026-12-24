@@ -5107,10 +5107,6 @@ L["Call out summons in group chat"] = "在队伍聊天中提示召唤"
 L["Posts a short line in party or raid chat when you start a summon."] = "开始召唤时，在队伍或团队聊天中发送一条简短提示。"
 L["On: when you click the big button to start a summon, posts one line in raid chat (if in a raid) or party chat (if in a party) asking everyone to click the portal. At most once every 20 seconds per rider; never in dungeons, raids, battlegrounds, arenas or instance groups. Off: no group chat callout."] = "开启：点击大按钮开始召唤时，在团队聊天（团队中）或队伍聊天（小队中）发送一行提示，请大家点击传送门。每位乘客每 20 秒最多一次；绝不在地下城、团队副本、战场、竞技场或副本队伍中发送。关闭：不在队伍聊天中提示。"
 L["callout call out announce summon portal party raid group chat click"] = "提示 喊话 播报 召唤 传送门 门 队伍 团队 聊天 点击"
-L["Mark the player being summoned"] = "标记正在召唤的玩家"
-L["Puts a raid marker on the rider when your summon starts."] = "开始召唤时为乘客加上团队标记。"
-L["On: when your summon starts on a rider, puts a free raid marker on them (prefers Star through Square, and only uses Cross or Skull if those are taken). If all 8 markers are used, moves the oldest finished Wuber marker. Keeps the marker after arrival, and clears only Wuber's own marker when the ride ends, the rider leaves the group, or you stop or pause driving. Never replaces or clears markers set by the group, and never runs in combat, dungeons, raids, battlegrounds, arenas, or instance groups. In a raid you need leader or assistant; in a party anyone can mark. Off: never sets raid markers."] = "开启：开始召唤乘客时，为其添加空闲的团队标记（优先使用星星到方块，仅在这些被占用时才使用十字或骷髅）。若 8 个标记都已被占用，则移动最早完成的 Wuber 标记。乘客抵达后保留标记，仅在行程结束、乘客离队或你停止或暂停接单时清除 Wuber 自己设置的标记。绝不替换或清除队伍已有的标记，且绝不在战斗中、地下城、团队副本、战场、竞技场或副本队伍中运行。在团队中需要团长或助理权限；在小队中任何人都可以标记。关闭：从不设置团队标记。"
-L["mark marker raid target icon star circle diamond triangle moon square cross skull summon"] = "标记 团队标记 目标 图标 星星 大饼 菱形 三角 月亮 方块 十字 骷髅 召唤"
 
 L["Only when I open it"] = "仅在我打开时"
 L["Wuber stays quiet until you open it."] = "在你打开之前，Wuber保持安静。"
@@ -5149,6 +5145,10 @@ L["%s pressed Open, so you are open too."] = "%s点击了“开放”，所以�
 L["Happy Christmas from Wuber! Thank you for every ride."] = "Wuber 祝你圣诞快乐！感谢你的每一次乘车。"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
+-- L["Mark the player being summoned"] = "标记正在召唤的玩家"
+-- L["Puts a raid marker on the rider when your summon starts."] = "开始召唤时为乘客加上团队标记。"
+-- L["On: when your summon starts on a rider, puts a free raid marker on them (prefers Star through Square, and only uses Cross or Skull if those are taken). If all 8 markers are used, moves the oldest finished Wuber marker. Keeps the marker after arrival, and clears only Wuber's own marker when the ride ends, the rider leaves the group, or you stop or pause driving. Never replaces or clears markers set by the group, and never runs in combat, dungeons, raids, battlegrounds, arenas, or instance groups. In a raid you need leader or assistant; in a party anyone can mark. Off: never sets raid markers."] = "开启：开始召唤乘客时，为其添加空闲的团队标记（优先使用星星到方块，仅在这些被占用时才使用十字或骷髅）。若 8 个标记都已被占用，则移动最早完成的 Wuber 标记。乘客抵达后保留标记，仅在行程结束、乘客离队或你停止或暂停接单时清除 Wuber 自己设置的标记。绝不替换或清除队伍已有的标记，且绝不在战斗中、地下城、团队副本、战场、竞技场或副本队伍中运行。在团队中需要团长或助理权限；在小队中任何人都可以标记。关闭：从不设置团队标记。"
+-- L["mark marker raid target icon star circle diamond triangle moon square cross skull summon"] = "标记 团队标记 目标 图标 星星 大饼 菱形 三角 月亮 方块 十字 骷髅 召唤"
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper 已安装，但还没有此角色的司机列表。"
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "请通过时钟旁的图标打开它，勾选此角色，然后输入 /reload。"
 -- L["BALLER MODE shades over head"] = "头顶 BALLER 模式墨镜"

@@ -407,7 +407,7 @@ test("breakit Drive.Queue: the lead hand-over step gives the lead to the driver 
 	local fix = b.W.Drive.LeadFix()
 	ok(fix and fix.title == "Give lead to Ana", "Bea is offered the lead hand-over")
 	b.W.Drive.handLeadAt = 1000000000000
-	fix.run()
+	b:asClick(fix.run)
 	w:advance(1)
 	eq(w:player(T.ANA).group.leader, T.ANA, "Ana leads after the click")
 	T.clean(w)
