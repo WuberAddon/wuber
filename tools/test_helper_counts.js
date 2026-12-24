@@ -384,7 +384,7 @@ async function runTests() {
         return Promise.resolve({ ok: true, status: 200, json: async () => ({ v: 1, names: [] }) });
       };
       const summary = await counts.fetchAll(mixedFetch);
-      assert.strictEqual(summary.okCount, 12);
+      assert.strictEqual(summary.okCount, 16);
       assert.strictEqual(activeTimers, 0, "all abort timers must be cleared");
     } finally {
       global.setTimeout = origSetTimeout;
