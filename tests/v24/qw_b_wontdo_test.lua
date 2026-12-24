@@ -17,7 +17,7 @@ local function open(wide)
 end
 
 local INVITE = "Wuber won't invite on an unclear whisper or for a place you don't summon to: those wait in your list. It never invites a blocked player."
-local REPLY = "Wuber won't whisper the same person twice in an hour, and never in combat, in an instance or during a ride."
+local REPLY = "Wuber won't whisper the same person twice in an hour, and never in combat, in a raid, in an instance or during a ride."
 
 local function check(c, st, key, words, label, sub, mode)
 	local ctl = st.controls["drive." .. key]

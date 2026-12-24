@@ -42,7 +42,7 @@ test("v24 autoreply: a clear public request gets one whisper and is not invited"
 	eq(replies[1] and replies[1].to, "Dan Miller", "whisper went to the asker")
 	eq(
 		replies[1] and replies[1].text,
-		'I\'m in Orgrimmar and can summon you here for ' .. a.W.Money(DR.EffectivePrice()) .. '. Whisper me "summon Org".',
+		'I\'m in Orgrimmar and can summon you here. Whisper me "summon Org".',
 		"exact reply text"
 	)
 	eq(#w.invites, beforeInv, "nobody was invited")
@@ -85,7 +85,7 @@ test("v24 autoreply: once per person per hour", function()
 	T.clean(w)
 end)
 
-test("v24 autoreply: never in combat, in an instance, during a ride, or to the group; a raid group in the open is a party", function()
+test("v24 autoreply: never in combat, in a raid, in an instance, during a ride, or to the group", function()
 	local w, a, DR, faction = openOrgDriver()
 
 	-- in combat
@@ -132,16 +132,16 @@ test("v24 autoreply: never in combat, in an instance, during a ride, or to the g
 	sayInTrade(w, faction, "Pat Gray", "WTB summon to Orgrimmar")
 	eq(#w:whispersTo("Pat Gray", "reply"), 1, "new asker outside group gets a reply")
 
-	-- (2.9.15) in a raid group outside an instance: as in the party (Ora Dunn clicks, she is no rider)
-	DR.helpers[key("Ora Dunn")] = true
-	if DR.Find("Ora Dunn") then DR.Remove(DR.Find("Ora Dunn")) end
+	-- in a raid
 	a.player.group.raid = true
-	sayInTrade(w, faction, "Quin Bell", "WTB summon to Orgrimmar", true)
-	eq(#w:whispersTo("Quin Bell", "reply"), 1, "a reply in a raid group")
-	a.player.instance = "raid"
-	DR.SetOpt("autoPause", false)
-	eq(select(2, DR.CanReply("Ray Holt")), "in an instance", "never in a raid instance")
-	a.player.instance = nil
+	eq(select(2, DR.CanReply("Quin Bell")), "in a raid", "the reason is the raid")
+	sayInTrade(w, faction, "Quin Bell", "WTB summon to Orgrimmar")
+	eq(#w:whispersTo("Quin Bell", "reply"), 0, "no reply in a raid")
+	eq(DR.customers[key("Quin Bell")] and DR.customers[key("Quin Bell")].state, "lead", "asker stays a lead in a raid")
+	-- (the lead) the raid made the grouped player a rider of a raid summon, so a ride is in progress afterwards: the
+	-- check here is only that the raid itself no longer is the reason
+	a.player.group.raid = false
+	ok(select(2, DR.CanReply("Ray Holt")) ~= "in a raid", "the raid is no longer the reason once it is over")
 
 	T.clean(w)
 end)

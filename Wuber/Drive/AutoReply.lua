@@ -1,13 +1,13 @@
 -- Module: Drive.AutoReply
 -- Purpose: Auto-reply whisper for clear public summon requests (Wuber 2.4).
 -- API: W.Drive, DR.REPLY_EVERY, DR.REPLY_MAX, DR.REPLY_AGAIN, DR.PORTAL_REPLY_HOURLY, DR.ReplyText, DR.DealText,
---   DR.ReplyLine, DR.ToldFare (2.9.15), DR.ReplyPlace, DR.PortalAsk, DR.PortalSeller, DR.CanReply, DR.ReplyTurn, DR.NoteAsk (2.9.9), DR.TryReply, DR.LastReply, DR.ReplyHeard,
+--   DR.ReplyPlace, DR.PortalAsk, DR.PortalSeller, DR.CanReply, DR.ReplyTurn, DR.NoteAsk (2.9.9), DR.TryReply, DR.LastReply, DR.ReplyHeard,
 --   DR.ReplyAsked, DR.CanManualReply, DR.ManualReply, DR.ReplyTurnAmong (2.9.6, for tests)
 -- Saved: WuberDB.drive.replied (whom this window whispered, by the hour), .replyTurns (2.9.9: whose askers are whose)
 -- Internals: NeedsMageSupplies, supplyWords, NOT_SUPPLY
 -- Uses: Drive.Places, Drive.Careful (nothing bound at load: DR.AskedPlaces, DR.PlaceEntry, DR.Norm, DR.DestIn,
 --   DR.MultiStation and DR.Careful are called at run time; the list keeps this file after them in the TOC)
--- Later: Drive.Core and Drive.Team (DR.char, DR.units, DR.KeyHasApp, DR.UnitClassKey, DR.Send at run time), Drive.Queue (DR.FareFor, DR.finished, DR.SamePlace, DR.DEAL_KEEP, DR.Busy, DR.NeverRider, DR.ServedPlaces, DR.AskedFor, DR.CanInvite, DR.Travelling, DR.Classify,
+-- Later: Drive.Core and Drive.Team (DR.char, DR.units, DR.KeyHasApp, DR.UnitClassKey, DR.Send at run time), Drive.Queue (DR.Busy, DR.NeverRider, DR.ServedPlaces, DR.AskedFor, DR.CanInvite, DR.Travelling, DR.Classify,
 --   DR.Count, DR.FreeSeats, DR.customers, DR.units, DR.leftEarly, DR.LEFT_EARLY_KEEP at run time), Drive.Service (DR.Selling at run time), Drive.Book (DR.ServeHold at run time),
 --   Net.Beacons (Mod.Riding, Mod.LastSaid, Mod.RidesHere, Mod.HeardHere, Mod.SpeakOn at run time)
 -- Events: (none)
@@ -23,16 +23,15 @@
 -- tools/check.lua (check 8) and the fake game (tests/harness.lua, H.replyRule) fail any other. The limits are
 -- hard rules: one whisper, to one player whose public line the careful gate called a clear request for one
 -- place this driver serves, to their full two-part name, at most once per person per hour (remembered in the
--- saved table), never in combat, in an instance or while a ride is in progress, never to anyone in
--- the group. (2.9.15) In a raid group outside an instance it goes out as in a party: drivers
--- use one to fit more riders. Never add a second call and never loosen a limit without the author's yes.
+-- saved table), never in combat, in a raid, in an instance or while a ride is in progress, never to anyone in
+-- the group. Never add a second call and never loosen a limit without the author's yes.
 --
 -- THE REPLY BUTTON (the author's yes of 8 Dec 2026): DR.ManualReply sends one whisper through the same
 -- sendWhisper on a driver's click of the row's Reply button. It skips ONLY (1) the strict reading of the
 -- public line, (2) DR.ReplyTurn, (3) DR.Busy (mid-ride), and (4) the automatic-whisper settings
 -- (autoInvite, watchPublic, autoReply, ChatMode). Every other limit stays: once per person per hour
 -- (re-allowed after a newer public request from that person, with a DR.REPLY_AGAIN = 10 s floor), 30/hr
--- and 8 s gap (10/hr portals) shared with automatic whispers, never in combat/instance, never to
+-- and 8 s gap (10/hr portals) shared with automatic whispers, never in combat/raid/instance, never to
 -- group/blocked/held/riders/drivers/self, only while open and able to invite, one lead per click.
 
 local _, W = ...
@@ -230,15 +229,10 @@ local function saidLf(key, short, ...)
 	return line
 end
 
--- copper (2.9.15): the fare it names; without one the line names no price.
-function DR.ReplyText(place, copper)
+function DR.ReplyText(place)
 	place = W.Str(place)
-	copper = tonumber(copper)
 	if not place or place == "" then return nil end
 	local short = shortPlace(place)
-	if copper and copper > 0 then
-		return saidLf('I\'m in %s and can summon you here for %s. Whisper me "summon %s".', short, place, W.Money(copper), short)
-	end
 	return saidLf('I\'m in %s and can summon you here. Whisper me "summon %s".', short, place, short)
 end
 
@@ -250,33 +244,6 @@ function DR.DealText(place, copper)
 	if not place or place == "" or not copper or copper <= 0 then return nil end
 	local short = shortPlace(place)
 	return saidLf('Deal: I\'m in %s and can summon you here for %s. Whisper me "summon %s".', short, place, W.Money(copper), short)
-end
-
--- (2.9.15) The whisper back to this asker, and the fare it names: what they are charged when they ask now (DR.FareFor), so
--- nobody joins and hears the price only as the summon starts. dealPrice: their own price, in the Deal words while it is what
--- they pay. A ride that costs them nothing names no price.
-function DR.ReplyLine(name, place, dealPrice)
-	local fare = dealPrice
-	if DR.FareFor then fare = DR.FareFor(name, place) end
-	if dealPrice and fare == dealPrice then return DR.DealText(place, dealPrice), dealPrice end
-	return DR.ReplyText(place, fare), fare
-end
-
--- (2.9.15) What each whisper back named, [asker] = { fare, place, at } (memory only): for DR.DEAL_KEEP seconds they are asked
--- for no more than that (Drive.Queue, keepTold), also after WUBER HOUR ended, the driver raised the price or their row expired.
-local told = {}
-local function noteTold(key, place, fare)
-	local t = W.Now()
-	for k, e in pairs(told) do if t - e.at > DR.DEAL_KEEP then told[k] = nil end end
-	if fare then told[key] = { fare = fare, place = place, at = t } end
-end
-
--- The fare this player was told for a ride to place (nil: any) and its place, or nil. It is for one ride: none once they have ridden.
-function DR.ToldFare(key, place)
-	local e = key and told[key]
-	if not e or W.Now() - e.at > DR.DEAL_KEEP or (DR.finished[key] or -1) >= e.at then return nil end
-	if place and not DR.SamePlace(place, e.place) then return nil end
-	return e.fare, e.place
 end
 
 local PORTAL_WORDS = { portal = true, portals = true, poral = true, porals = true, protal = true, portl = true, tele = true, teleport = true }
@@ -652,6 +619,9 @@ local function canReply(sender, isPortal, justRequested, manual)
 	if W.InCombat and W.InCombat() then
 		return false, "in combat"
 	end
+	if DR.InRaid and DR.InRaid() then
+		return false, "in a raid"
+	end
 	if W.InInstance and W.InInstance() then
 		return false, "in an instance"
 	end
@@ -963,7 +933,7 @@ function DR.ReplyTurn(askerKey, place, isRelay)
 	return true, nil, whose, second
 end
 
-local function deliverReply(key, clean, target, place, line, isPortal, fare)
+local function deliverReply(key, clean, target, place, line, isPortal)
 	local now = wallNow()
 	-- (lead review) remembered BEFORE the call, so an error can never whisper the same player twice; a whisper
 	-- that cannot be remembered is not sent
@@ -984,7 +954,6 @@ local function deliverReply(key, clean, target, place, line, isPortal, fare)
 	sentAt[#sentAt + 1] = monoNow
 	if isPortal then portalSentAt[#portalSentAt + 1] = monoNow end
 	tellCrew(key)
-	noteTold(key, place, fare)
 	lastReply = { to = clean, place = place, at = now }
 	return true
 end
@@ -1051,11 +1020,11 @@ local function tryReply(sender, text, verdict, justRequested, relayPlace, dealPr
 	if not turn then
 		return false, turnWhy
 	end
-	local line, fare = DR.ReplyLine(sender, place, dealPrice)
+	local line = (dealPrice and DR.DealText(place, dealPrice)) or DR.ReplyText(place)
 	if not line or #line > 255 then
 		return false, "reply too long"
 	end
-	return deliverReply(key, clean, target, place, line, isPortal, fare)
+	return deliverReply(key, clean, target, place, line, isPortal)
 end
 
 local function manualPlace(c)
@@ -1123,7 +1092,8 @@ function DR.CanManualReply(c)
 	if not can then
 		return false, why, mins
 	end
-	local line = DR.ReplyLine(c.name, place, DR.AgreedPrice and DR.AgreedPrice(c) or nil)
+	local dealPrice = DR.AgreedPrice and DR.AgreedPrice(c) or nil
+	local line = (dealPrice and DR.DealText(place, dealPrice)) or DR.ReplyText(place)
 	if not line or #line > 255 then
 		return false, "reply too long"
 	end
@@ -1145,11 +1115,12 @@ function DR.ManualReply(c)
 	if not key then
 		return false, "not a full name"
 	end
-	local line, fare = DR.ReplyLine(c.name, place, DR.AgreedPrice and DR.AgreedPrice(c) or nil)
+	local dealPrice = DR.AgreedPrice and DR.AgreedPrice(c) or nil
+	local line = (dealPrice and DR.DealText(place, dealPrice)) or DR.ReplyText(place)
 	if not line or #line > 255 then
 		return false, "reply too long"
 	end
-	local ok, why = deliverReply(key, clean, target, place, line, isPortal, fare)
+	local ok, why = deliverReply(key, clean, target, place, line, isPortal)
 	if DR.ReplyNote then DR.ReplyNote(key, ok, why, "hand") end
 	return ok, why
 end

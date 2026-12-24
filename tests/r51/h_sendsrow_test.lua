@@ -1,5 +1,5 @@
--- r51 h: R50-04, the row "What Wuber sends" says never in combat, in an instance or during a ride in its tooltip (2.9.15: in
--- a raid group outside one it whispers back as in a party); here each is proved true. Loaded by tests/run.lua with T.
+-- r51 h: R50-04, the row "What Wuber sends" says never in combat, in a raid, in an instance or during a ride in its
+-- tooltip; here each of the four is proved true (Wuber sends nothing by itself there). Loaded by tests/run.lua with T.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
@@ -30,13 +30,15 @@ end
 local function sent(w, name) return #w:whispersTo(name, "reply") end
 
 -- guard: the base already holds these limits (tests/v24/autoreply_test.lua); this ties them to the row's tooltip words
-test("r51 h: the tooltip's never-situations each send nothing, and the open case and a raid group in the open do send", function()
+test("r51 h: the tooltip's four never-situations each send nothing, and the open case does send", function()
 	local w, a, DR, faction = openOrgDriver()
 	local tip = w and a.W.Mod("UI.Settings.Rows").SENDING.tip
-	ok(tip:find("each person; never in combat, in an instance or during a ride)", 1, true), "the tooltip says when never")
-	-- the unchanged neighbouring path: with none of them, the one whisper back does go
+	for _, never in ipairs({ "in combat", "in a raid", "in an instance", "during a ride" }) do
+		ok(tip:find(never, 1, true), "the tooltip says never " .. never)
+	end
+	-- the unchanged neighbouring path: with none of the four, the one whisper back does go
 	local open = ask(w, faction, DR)
-	eq(sent(w, open), 1, "outside those situations the one whisper back is sent")
+	eq(sent(w, open), 1, "outside all four situations the one whisper back is sent")
 	-- combat
 	w:enterCombat(a)
 	eq(sent(w, ask(w, faction, DR)), 0, "nothing in combat")
@@ -49,11 +51,10 @@ test("r51 h: the tooltip's never-situations each send nothing, and the open case
 	a.player.instance = false
 	-- raid
 	w:addBot("Ora Dunn", { spot = "Ratchet", acceptsInvites = false, faction = faction })
-	DR.helpers[key("Ora Dunn")] = true -- (a friend who clicks, no rider)
 	w:group({ T.ANITA, "Ora Dunn" })
 	w:advance(1)
 	a.player.group.raid = true
-	eq(sent(w, ask(w, faction, DR)), 1, "the one whisper back in a raid group in the open")
+	eq(sent(w, ask(w, faction, DR)), 0, "nothing in a raid")
 	w:advance(5)
 	a.player.group.raid = false
 	w:advance(1)

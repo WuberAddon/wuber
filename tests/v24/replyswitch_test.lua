@@ -82,6 +82,6 @@ test("v24 replyswitch: the tooltip says what it does", function()
 	local body = tip and (type(tip.text) == "function" and tip.text(row) or tip.text) or ""
 	ok(body:find("Whispers once to a clear public request for your place", 1, true), "tooltip says what it does (the 20 rewrites, W-3): " .. body)
 	ok(body:find("Once an hour per person", 1, true), "tooltip states the hourly limit: " .. body)
-	ok(body:find("never in combat, an instance or a ride", 1, true), "and the places it never whispers: " .. body)
+	ok(body:find("never in combat, a raid, an instance or a ride", 1, true), "and the places it never whispers: " .. body)
 	T.clean(w)
 end)

@@ -2,7 +2,7 @@
 # drawn in the layout sweep, not in a slot and not only used by a self-sizing kind (tooltip, chat line, paragraph, row).
 # The test fails when the count rises. Lower it when it falls. "drawn" lines: the keys the English sweep drew (written by
 # WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 4290 keys in all.
-count	1804
+count	1806
 drawn	"Did someone order a spark?"
 drawn	"Going my way?"
 drawn	"Zap! Going up!"
@@ -1099,7 +1099,7 @@ drawn	Wuber whispers it to your rider without your click, 25 seconds after they 
 drawn	Wuber whispers it to your rider without your click, when you start their summon.
 drawn	Wuber whispers it without your click to a rider without the app who is first in your line and has waited 10 seconds, once per ride.
 drawn	Wuber won't invite on an unclear whisper or for a place you don't summon to: those wait in your list. It never invites a blocked player.
-drawn	Wuber won't whisper the same person twice in an hour, and never in combat, in an instance or during a ride.
+drawn	Wuber won't whisper the same person twice in an hour, and never in combat, in a raid, in an instance or during a ride.
 drawn	Wuber's channel is resting here for %d h
 drawn	Wuber's channel isn't answering
 drawn	Wuber's lowest fare is %s

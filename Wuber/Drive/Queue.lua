@@ -13,7 +13,6 @@
 --   DR.Travelling (a request's place; riders for a place the driver left), DR.AskedFor,
 --   DR.AskOK (a request naming a place we don't serve is a lead, never invited),
 --   DR.DEAL_KEEP, DR.AgreedPrice (accept lower price: a public asker's own price, kept on their record),
---   DR.FareFor (2.9.15: what a player is charged when they ask now, for the whisper back),
 --   DR.SamePlace (2.9.2 A1: same place, or a town and the zone it stands in),
 --   DR.missed, DR.MISS_KEEP, DR.MISS_HOLD, DR.InviteHeld (2.9.6: two of Wuber's own invites unanswered: a lead for ten minutes),
 --   DR.CREW_ASKS (2.9.8: riders a minute that one crew window hears and this one invites by itself)
@@ -124,19 +123,6 @@ local function rideFare(c)
 		if reg then c.agreed, c.agreedFor, c.agreedAt = reg, c.forPlace or c.askedFor, GetTime() end
 	end
 	return DR.AgreedPrice(c) or (DR.EffectivePrice and DR.EffectivePrice()) or DR.char().price
-end
-
--- (2.9.15) The whisper back named them a price (Drive.AutoReply, DR.ToldFare): they are asked for no more than that. When
--- theirs is more by now, the told one becomes their deal. It was for one place: not after we moved, whatever they say.
-local function keepTold(c, place)
-	if c.crewRide or c.gifted or DR.relayFare or not DR.ToldFare then return end -- (relayFare: the window they asked names it)
-	local fare, at = DR.ToldFare(c.key, place)
-	if not fare or fare >= (c.price or 0) then return end
-	local here = false
-	for _, p in ipairs(DR.ServedPlaces() or { at }) do here = here or DR.SamePlace(at, p) end
-	if not here then return end
-	c.agreed, c.agreedFor, c.agreedAt, c.price = fare, at, GetTime(), fare
-	if c.agreedPrice then c.agreedPrice = fare end
 end
 
 local function dropDeal(c)
@@ -257,7 +243,6 @@ local function create(name, state, source)
 		guid = (hearing and k == hearingKey) and hearing or nil, -- the sender's own record only, never one made for somebody else meanwhile
 	}
 	c.price = rideFare(c)
-	if state == "joined" then keepTold(c) end
 	DR.customers[k] = c
 	if state ~= "lead" and DR.leftEarly then DR.leftEarly[k] = nil end -- back as a rider: the old row goes
 	if state == "joined" then DR.missed[k] = nil end
@@ -382,25 +367,6 @@ function DR.NeverRider(k)
 	local c = k and DR.customers[k]
 	if c and c.crewRide and not DR.helpers[k] then return false end
 	return k == nil or k == myKey() or DR.IsCrewKey(k) or DR.IsBellKey(k) or DR.helpers[k] == true
-end
-
--- (2.9.15) What this player is charged when they ask for a ride to place now (copper): rideFare's own answer, for the whisper
--- back to name. nil when they owe nothing: a guild ride on the house, a crew ride, a gift, a coupon, or gold they paid before.
-function DR.FareFor(name, place)
-	name = DR.CleanName(name)
-	local k = W.Key(name)
-	if not k then return nil end
-	local c, early = DR.customers[k], ((DR.db or {}).paidEarly or {})[k]
-	if c and c.state ~= "lead" and c.state ~= "done" then return DR.Due(c) > 0 and DR.Due(c) or nil end
-	if DR.CrewRideKey(k) or early and time() - (early.at or 0) <= PAID_EARLY then return nil end
-	if DR.GuildHouseLabel and DR.GuildHouseLabel(name) then return nil end
-	local coupon = DR.CouponEntry and DR.CouponEntry(name)
-	if coupon and DR.CouponDecide(coupon, { service = "summon", reqId = c and DR.CouponReqId(c) }).zeroDue then return nil end
-	local ask = { key = k, name = name, forPlace = place }
-	if c and c.state == "lead" then ask.agreed, ask.agreedFor, ask.agreedAt = c.agreed, c.agreedFor, c.agreedAt end
-	ask.price = rideFare(ask)
-	keepTold(ask, place)
-	return ask.price
 end
 
 -- (2.7.0) Why a request of theirs was not taken, where the cause is known: "helper" (marked "Not a rider"), "crew"
@@ -654,7 +620,6 @@ function DR.Request(name, source, msg)
 		c.wuberHour = nil
 		c.agreedPrice = nil
 	end
-	keepTold(c, place)
 	c.msg = msg or c.msg
 	DR.moved[k] = nil -- asked again: for the place we serve now
 	if not multi() and not named then c.askFor = place end
@@ -720,15 +685,6 @@ function DR.NotRider(c)
 	DR.Do("DROP", c.name)
 end
 
--- (2.9.15) The words of an answer that names the fare our whisper back told them (DR.AskAtFare), without it; nil when it names
--- less, when we told them none for this place, or when they have ridden since (DR.ToldFare).
-local function fareNamed(key, name, text)
-	local _, place = askedFor(text)
-	place = place or not multi() and (servedNow() or {})[1] or nil
-	if not (DR.AskAtFare and DR.ToldFare and DR.ToldFare(key, place)) then return nil end
-	return DR.AskAtFare(text, name, DR.FareFor(name, place))
-end
-
 local function onWhisper(text, sender)
 	if not DR.on or DR.Role() ~= "driver" or not open() then return end
 	text, sender = str(text), str(sender)
@@ -749,11 +705,6 @@ local function onWhisper(text, sender)
 		c = nil
 	end
 	if c and hearing and not c.guid then c.guid = hearing end
-	-- (2.9.15) this crew window's own row of their public line, which the leader only keeps as a lead: now they ask, as the whisper
-	-- back told them to. A lead here too, so the request below reaches the leader, who invites.
-	if c and c.state == "queued" and c.auto == "public" and not c.listed and not DR.IsLeader() and DR.Classify(text) == "request" then
-		c.state = "lead"
-	end
 	if c and c.state ~= "lead" and c.state ~= "done" then
 		c.msg = text
 		-- the answer to "Where to?": the rider goes to that station
@@ -779,15 +730,11 @@ local function onWhisper(text, sender)
 		-- whisper naming a price: skipped below our floor, or taken at their price (dealNow) when allowed
 		local verdict, why = "lead", nil
 		if DR.Careful then verdict, why = DR.Careful(text, "whisper", sender) end
-		-- (2.9.15) they name the price they were told: read as if they had only asked
-		local plain = fareNamed(key, sender, text)
-		if plain then verdict, why = "invite", nil end
 		-- (one word alone from a rider whose ride has just ended, or who still stands in the group, starts no second ride and no
 		-- second fare: they are listed for a click. A rider who left has no row any more: DR.finished knows them)
-		if verdict == "invite" and (not c or c.state == "done" or c.state == "lead") and DR.BareAsk(plain or text) and (c and c.state == "done" and DR.units[key]
+		if verdict == "invite" and (not c or c.state == "done" or c.state == "lead") and DR.BareAsk(text) and (c and c.state == "done" and DR.units[key]
 			or c and c.paidAt and W.Now() - c.paidAt < 300 or GetTime() - (DR.finished[key] or -300) < 300) then verdict = "lead" end
-		-- (2.9.15: nor from another driver's Wuber, whose whisper back names a price: 'Whisper me "summon Org"')
-		if DR.OfferDeal and not plain and not (why and tostring(why):find("^seller")) and not (verdict ~= "invite" and text:find('"summon ', 1, true)) then
+		if DR.OfferDeal and not (why and tostring(why):find("^seller")) then
 			local what, offered, mine = DR.OfferDeal(text, nil)
 			if what == "skip" then
 				DR.lastLowSkip = { name = sender, offered = offered, price = mine }

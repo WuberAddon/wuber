@@ -73,7 +73,7 @@ UI.settings = st -- the controls, for tests: st.controls[key]
 -- the words live in this one table)
 local NOTES = W.LWords(function() return {
 	inviteNote = W.L["Wuber won't invite on an unclear whisper or for a place you don't summon to: those wait in your list. It never invites a blocked player."],
-	replyNote = W.L["Wuber won't whisper the same person twice in an hour, and never in combat, in an instance or during a ride."],
+	replyNote = W.L["Wuber won't whisper the same person twice in an hour, and never in combat, in a raid, in an instance or during a ride."],
 } end)
 
 -- Search (round 9, G1): every row is listed in st.index as it is made (UI.Settings.Find matches
@@ -460,12 +460,12 @@ end
 --     second; Net.Transport sends to the hidden channels and by hidden whisper to a driver or rider) and the crew's
 --     (Drive.Team: 8 at once, 1 a second; to the party or raid, and by hidden whisper to the crew and, through
 --     Drive.Bell, the alert character).
---   once an hour for each person; never in combat, an instance or during a ride: Drive.AutoReply
+--   once an hour for each person; never in combat, a raid, an instance or during a ride: Drive.AutoReply
 --     (DR.REPLY_EVERY = 3600, DR.CanReply), the only chat line sent without a click until the Messages switches.
 -- (the 20 rewrites, W-13) the row shows the short line; the whole of what is sent is its tooltip
 local SENDING = W.LWords(function() return { title = W.L["What Wuber sends"],
 	text = W.L["Hidden messages: at most 12 at once, then 2 a second. One whisper back to a public request (once an hour for each person, never in combat), and one thank-you whisper to your driver after you pay (change or switch off in Settings). Every other line waits for your click, unless you switched it on in Messages."],
-	tip = W.L["Hidden messages go only to Wuber's own hidden channels, to your group and to your driver, your riders, your crew and your alert character, and to other Wuber players Wuber knows of or who write \"wuber\" in public chat (a hidden question whether they are driving, from login and before you use any feature, which shows them that you run Wuber and are online), and while you drive other Wuber players see your name, that you are online and driving, your price, place and map position, whether you are open, paused or busy, your faction and your Wuber version: at most 12 at once, then at most 2 a second. The only chat lines Wuber sends by itself are one whisper back to a public request (at most once an hour for each person; never in combat, in an instance or during a ride), one thank-you whisper to your driver after a paid or free ride (which you can change or switch off in Settings; never in combat, in a raid or in an instance), and the lines you switch on in Messages; every other line waits for your own click or key press."] } end)
+	tip = W.L["Hidden messages go only to Wuber's own hidden channels, to your group and to your driver, your riders, your crew and your alert character, and to other Wuber players Wuber knows of or who write \"wuber\" in public chat (a hidden question whether they are driving, from login and before you use any feature, which shows them that you run Wuber and are online), and while you drive other Wuber players see your name, that you are online and driving, your price, place and map position, whether you are open, paused or busy, your faction and your Wuber version: at most 12 at once, then at most 2 a second. The only chat lines Wuber sends by itself are one whisper back to a public request (at most once an hour for each person; never in combat, in a raid, in an instance or during a ride), one thank-you whisper to your driver after a paid or free ride (which you can change or switch off in Settings; never in combat, in a raid or in an instance), and the lines you switch on in Messages; every other line waits for your own click or key press."] } end)
 local function sendingRow(parent, y)
 	local r
 	r, y = row(parent, y, SENDING.title, SENDING.text, SENDING.tip)
@@ -1206,7 +1206,7 @@ local function buildDriving(drive, dy)
 			end
 		end)
 	dy = optToggle(drive, dy, "autoReply", W.L["Whisper back to public requests"], W.L["Advanced: one whisper, then they whisper you."],
-		W.L["Whispers once to a clear public request for your place. Once an hour per person; never in combat, an instance or a ride."])
+		W.L["Whispers once to a clear public request for your place. Once an hour per person; never in combat, a raid, an instance or a ride."])
 	st.notes = st.notes or {}
 	dy, st.notes.autoReply = noteUnder(st.controls["drive.autoReply"], dy, NOTES.replyNote) -- (quick wins)
 	dy = Mod.markYouDecide(st.controls["drive.autoReply"], dy) -- (2.8.0)

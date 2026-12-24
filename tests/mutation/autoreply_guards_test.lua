@@ -346,7 +346,7 @@ test("mutation autoreply: a whisper that cannot be remembered or cannot be sent 
 	-- cannot be remembered: no saved table to keep the stamp in
 	local replied = DR.db.replied
 	DR.db.replied = false
-	with(DR, { db = false, FareFor = false, CanReply = function() return true end, -- (FareFor would make a new saved table)
+	with(DR, { db = false, CanReply = function() return true end,
 		ReplyPlace = function() return "Orgrimmar" end }, function()
 		with(a.W.db, { drive = false }, function()
 			local s2, r2 = DR.TryReply("Eve Stone", "WTB summon to Orgrimmar", "invite")

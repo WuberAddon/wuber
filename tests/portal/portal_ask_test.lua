@@ -66,7 +66,7 @@ test("portal 2: Orgrimmar driver with autoPublic on invites and whispers invite 
 	eq(#replies, 1, "one whisper sent")
 	eq(
 		replies[1] and replies[1].text,
-		DR.ReplyText("Orgrimmar", DR.EffectivePrice()),
+		DR.ReplyText("Orgrimmar"),
 		"exact invite-sent portal whisper text"
 	)
 	local c = DR.customers[key("Dan Portal")]
@@ -89,7 +89,7 @@ test("portal 2b: when invite is held back by a limit, second whisper text is sen
 	eq(#replies, 1, "one whisper sent")
 	eq(
 		replies[1] and replies[1].text,
-		DR.ReplyText("Orgrimmar", DR.EffectivePrice()),
+		DR.ReplyText("Orgrimmar"),
 		"second whisper text when invite is held back"
 	)
 	T.clean(w)
@@ -104,7 +104,7 @@ test("portal 3: Orgrimmar driver with autoPublic off whispers second text and do
 	eq(#replies, 1, "one whisper sent")
 	eq(
 		replies[1] and replies[1].text,
-		DR.ReplyText("Orgrimmar", DR.EffectivePrice()),
+		DR.ReplyText("Orgrimmar"),
 		"exact non-invite portal whisper text"
 	)
 	local c = DR.customers[key("Eve Portal")]
@@ -131,7 +131,7 @@ test("portal 5: Undercity driver answers and invites portal from Org to UC", fun
 	eq(#replies, 1, "one whisper sent")
 	eq(
 		replies[1] and replies[1].text,
-		DR.ReplyText("Undercity", DR.EffectivePrice()),
+		DR.ReplyText("Undercity"),
 		"exact Undercity invite whisper"
 	)
 	ok(DR.customers[key("Gil Portal")] ~= nil, "listed")
@@ -319,7 +319,7 @@ test("portal 14: helper window relays public portal ask when leader has autoPubl
 	eq(#replies, 1, "one portal whisper sent")
 	eq(
 		replies[1] and replies[1].text,
-		'I\'m in Orgrimmar and can summon you here for ' .. lead.W.Money(lead.W.Drive.EffectivePrice()) .. '. Whisper me "summon Org".',
+		'I\'m in Orgrimmar and can summon you here. Whisper me "summon Org".',
 		"leader sends the normal whisper"
 	)
 	T.clean(w)

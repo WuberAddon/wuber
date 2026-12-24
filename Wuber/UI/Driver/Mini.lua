@@ -704,7 +704,7 @@ function D.ReplyChip(parent)
 			if mini:IsShown() then W.Safe("drive mini", D.UpdateMini) end
 		end
 	end)
-	T.Tip(b, W.L["Whisper back to public requests"], W.L["Whispers once to a clear public request for your place. Once an hour per person; never in combat, an instance or a ride."] .. "\n" .. W.L["Click to switch."])
+	T.Tip(b, W.L["Whisper back to public requests"], W.L["Whispers once to a clear public request for your place. Once an hour per person; never in combat, a raid, an instance or a ride."] .. "\n" .. W.L["Click to switch."])
 	b:Paint()
 	return b
 end

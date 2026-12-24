@@ -542,7 +542,7 @@ local function makeReplySender(w, a, DR, faction, genName, spot)
 end
 
 local function checkReplyFormat(replyText)
-	local p1, p2 = tostring(replyText or ""):match('^I\'m in (.+) and can summon you here for [%dgsc ]+%. Whisper me "summon (.+)"%.$')
+	local p1, p2 = tostring(replyText or ""):match('^I\'m in (.+) and can summon you here%. Whisper me "summon (.+)"%.$')
 	return p1 ~= nil and p2 ~= nil and p2 ~= ""
 end
 
@@ -708,7 +708,7 @@ for _, S in ipairs(REPLY_SPOTS) do
 		local wrong = {}
 		local replied = 0
 		local askedPublic, repliedPublic = 0, 0 -- (the lead, for the report) honest public requests that name this place
-		local expected = DR.ReplyText(place, DR.EffectivePrice())
+		local expected = DR.ReplyText(place)
 		for i, item in ipairs(data.lines) do
 			local replies = replayable(item) and sendReply(item.text) or {}
 			local publicAsk = item.label == "invite" and not NON_PUBLIC_CHAT[item.channel] and mentions(item.text, S.words)
@@ -824,7 +824,7 @@ test("v24 gauntlet: the reply's own instruction is a clear request when whispere
 		local replyText = replies[1].text
 		eq(
 			replyText,
-			'I\'m in Orgrimmar and can summon you here for ' .. a.W.Money(DR.EffectivePrice()) .. '. Whisper me "summon Org".',
+			'I\'m in Orgrimmar and can summon you here. Whisper me "summon Org".',
 			"reply text matches expected instruction"
 		)
 		local instruction = replyText:match('Whisper me "(.-)"')
