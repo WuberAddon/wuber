@@ -8055,6 +8055,20 @@ function World:addClient(name, opts)
 			end
 		end
 	end
+	-- (2.9.10) Wuber's own cards no longer come up by themselves (W.NO_POPUPS). The older tests prove the cards themselves (they can
+	-- still be switched on or asked for), so they keep the behaviour from before; opts.noPopups: as in the game.
+	-- (2.9.10 also has no What's new card: for the older tests it carries the words of 2.9.9, the last version with one.)
+	if client.W and client.W.NO_POPUPS and opts.noPopups ~= true then
+		client.W.NO_POPUPS = false
+		local news = client.W.modules and client.W.modules["UI.WhatsNew"] and client.W.Mod("UI.WhatsNew")
+		local notes, own = news and news.NOTES, tostring(client.W.VERSION):match("^%d+%.%d+%.%d+")
+		if notes and own and not notes[own] and notes["2.9.9"] then
+			local copy = {}
+			for k, v in pairs(notes["2.9.9"]) do copy[k] = v end
+			copy.title = tostring(copy.title):gsub("2%.9%.9", own)
+			notes[own] = copy
+		end
+	end
 	-- opts.version: this window runs another Wuber version from login on (W.VERSION is read at
 	-- run time; a test that needs it before PLAYER_LOGIN, e.g. the update notice's saved field, sets it here)
 	if opts.version and client.W then client.W.VERSION = opts.version end

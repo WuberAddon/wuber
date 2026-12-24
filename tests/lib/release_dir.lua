@@ -14,11 +14,14 @@ return function(T)
 		local tmp = (os.getenv("WUBER_RELEASE_CACHE") or os.getenv("TMPDIR") or os.getenv("TEMP") or os.getenv("TMP") or "/tmp"):gsub("\\", "/"):gsub("/+$", "")
 		local dir = tmp .. "/wuber-full-" .. tag:gsub("[^%w%.%-]", "_") .. "-" .. rev:sub(1, 10)
 		if not T.H.exists(dir .. "/complete") then
-			if package.config:sub(1, 1) == "\\" then os.execute('mkdir "' .. dir:gsub("/", "\\") .. '" 2>nul') else os.execute('mkdir -p "' .. dir .. '"') end
-			os.execute('git -C "' .. repo .. '" archive ' .. rev .. ' Wuber | tar -x -C "' .. dir .. '"')
-			if not T.H.exists(dir .. "/Wuber/Wuber.toc") then return nil, "could not extract " .. tag end
-			local h = io.open(dir .. "/complete", "wb")
+			-- into a folder of this program's own, then renamed: another test program never reads a half written file
+			local part = dir .. "-part" .. tostring({}):gsub("%W", "") .. os.time()
+			if package.config:sub(1, 1) == "\\" then os.execute('mkdir "' .. part:gsub("/", "\\") .. '" 2>nul') else os.execute('mkdir -p "' .. part .. '"') end
+			os.execute('git -C "' .. repo .. '" archive ' .. rev .. ' Wuber | tar -x -C "' .. part .. '"')
+			if not T.H.exists(part .. "/Wuber/Wuber.toc") then return nil, "could not extract " .. tag end
+			local h = io.open(part .. "/complete", "wb")
 			if h then h:write(rev, "\n") h:close() end
+			if not os.rename(part, dir) and not T.H.exists(dir .. "/complete") then return part .. "/Wuber" end
 		end
 		return dir .. "/Wuber"
 	end

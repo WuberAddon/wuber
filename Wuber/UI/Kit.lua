@@ -771,11 +771,16 @@ end
 -- (2.9.5) UI.OnlyWhenOpened() -> true while the player's "Only when I open it" switch is on
 function UI.OnlyWhenOpened() return type(W.db) == "table" and W.db.onlyWhenOpened == true end
 
+-- (2.9.10) UI.Gone(what) -> true for a card that no longer comes up by itself and has no switch of its own (W.NO_POPUPS, Core.Base).
+-- What each one offers has its place in the window: Drive, Ride home, Settings, Help.
+GATE.gone = { wuberHour = true, helperNudge = true, getHelper = true, frontDoor = true, size = true, dock = true, nextStop = true }
+function UI.Gone(what) return W.NO_POPUPS == true and GATE.gone[what] == true end
+
 -- UI.MayOpen(what) -> true | false, reason, who. reason: "quiet" (Only when I open it) | "combat" | "cinematic" | "loading" | "instance" | "away" | "login" | "map" | "other" (who: the thing it waits for).
 -- Read only: it asks, it never shows or hides anything, so it is safe in a fight and around secure frames.
 function UI.MayOpen(what)
 	local skip = GATE.skip[what] or {}
-	if GATE.offers[what] and UI.OnlyWhenOpened() then return false, "quiet" end
+	if UI.Gone(what) or GATE.offers[what] and UI.OnlyWhenOpened() then return false, "quiet" end
 	-- (2.8.2) the first-session cards (the first-open guide, the front-door card) lie over the window's lower half: they
 	-- wait while a Wuber Eats offer or order is live (its Order, Accept and status are there; 45 s to answer)
 	if (what == "coach" or what == "frontDoor") and UI.EatsLive() then return false, "other", "eats" end
