@@ -34,6 +34,7 @@ t('Core.lua rewritten between the markers, the rest unchanged', () => {
   assert.ok(text.includes('\t["EU-PvE"] = { "Bob Stone", "Dan Driver" },'), text.slice(text.indexOf(B.BEGIN), text.indexOf(B.END)));
   assert.ok(text.includes('\t["EU-PvP"] = { "Pvp Lock" },'));
   assert.ok(text.includes('\t["US-HC"] = {},'), 'rulesets already listed stay, empty');
+  for (const rs of ['EU-RPPvP', 'US-RPPvP']) assert.ok(text.includes('\t["' + rs + '"] = {},'), rs + ' stays: its Helper list is read only with a row here');
   const orig = fs.readFileSync(path.join(__dirname, '..', 'Wuber', 'Core', 'Base.lua'), 'utf8');
   assert.strictEqual(text.slice(0, text.indexOf(B.BEGIN)), orig.slice(0, orig.indexOf(B.BEGIN)));
   assert.strictEqual(text.slice(text.indexOf(B.END)), orig.slice(orig.indexOf(B.END)));

@@ -540,10 +540,12 @@ W.SEEDS = {
 	["EU-PvE"] = { "Summgolf Four", "Kane Blackdeath", "Craito Go", "Doc Porter", "Apotheker Deadhawk", "Rippsaw Lock", "Nakitu Mijasi", "Lunter Hugin", "Kage Oniyama", "Bungus Enjoyer", "Luna Soulshatter", "Twinkdeath Moansoul", "Morpheus Thul", "Zulmarx Manifesto", "Slovved Warlock", "Tyrine Arlesia", "Nestum Noir", "Drazhul Iceskull", "Assi Osborn", "Nekrissa Morthera", "Granz Bert", "Enzo Pirelli", "Winston Gravecourt", "Kyscha Velkrath", "Zeus Keinplan", "Lootwig Mcgreed", "Mikesch Schwarzmaler", "Barrie Cinque", "Lynara Pinias", "Vexia Forg" },
 	["EU-PvP"] = {},
 	["EU-RP"] = {},
+	["EU-RPPvP"] = {},
 	["EU-HC"] = {},
 	["US-PvE"] = {},
 	["US-PvP"] = {},
 	["US-RP"] = {},
+	["US-RPPvP"] = {},
 	["US-HC"] = {},
 }
 -- END SEEDS
