@@ -58,11 +58,11 @@
 --   given her nothing at all for K.ASIDE_LAPSE s either (then they count again). 2.9.11, a deaf name: a rider can sit in a
 --   name and be given nothing (put out of it, or it is full; the game tells her neither). Quiet alone proves nothing: at a
 --   quiet hour a driver speaks every nine minutes. It is deaf when a voice names it and her own question there did not come
---   back either, or two voices name it and it gave her nothing for K.DEAF_WAIT s, longer than any driver may be silent, while
---   another name gave her a message in the last K.DEAF_SEEN s or a voice names another one. Then it is no place of hers for
---   K.DEAF_FIRST s, then she is in it again; when it gives her nothing for K.SILENT s she asks one question there, and without
---   its echo it is deaf for K.DEAF_KEEP s. So a lost message costs her K.DEAF_FIRST s at most. Or until the name she went to gives her
---   nothing for K.DEAF_BACK s. The bridge: the next
+--   back, nor the one she asks again after K.SILENT s of nothing there (one message may be lost), or two voices name it and
+--   it gave her nothing for K.DEAF_WAIT s, longer than any driver may be silent, while another name gave her a message in the
+--   last K.DEAF_SEEN s or a voice names another one. Then it is no place of hers for K.DEAF_FIRST s, then she is in it
+--   again; when it gives her nothing for K.SILENT s she asks one question there, and without its echo it is deaf for
+--   K.DEAF_KEEP s. Or until the name she went to gives her nothing for K.DEAF_BACK s. The bridge: the next
 --   place too only when K.VOICES_MIN or more voices, and at least K.BRIDGE_SHARE of all, name it; at most K.BRIDGE_MAX s,
 --   and not again until the most-named place changes. No voice: the name she last heard a driver on (saved apart,
 --   heardLive), else the Helper's live name (W.HelperChannelHint), else place 1 (the faction's first name, or the first
@@ -494,7 +494,8 @@ local function mostNamed(counts, fresh)
 	return best, bn
 end
 
--- Her one question on a name that was deaf (l) after she came back to it: its echo clears the name (Mod.echo), none proves it.
+-- Her one question on a name (l) that was deaf, after she came back to it, or whose first question gave no echo: its echo
+-- clears the name (Mod.echo), none proves it.
 function Mod.deafAsk(l)
 	local B = W.Mod("Net.Beacons")
 	if type(B.qArgs) ~= "function" or type(W.SendChannelOn) ~= "function" then return end
@@ -505,7 +506,10 @@ function Mod.deafAsk(l)
 	S.deafAskAt, S.askedOn[l] = t, t
 	W.After(K.COLD_ECHO, function()
 		if S.deafAskAt ~= t or lower(W.CHANNEL) ~= l or (S.takenAt or -1e9) < t then return end
-		if (S.echoAt or -1e9) < t and (S.msgAt[l] or -1e9) < t then S.noEcho = l end
+		if (S.echoAt or -1e9) < t and (S.msgAt[l] or -1e9) < t then
+			S.noEcho, S.deafSilent = l, t
+			if not S.wasDeaf[l] then Mod.tick() end -- (she has waited K.SILENT s already: she goes now, not at the next look)
+		end
 	end)
 end
 
@@ -520,6 +524,12 @@ local function deafName(l, place, quiet, counts)
 		life = life or other ~= l and not isOld(other) and Mod.placeOf(other) ~= nil and now() - at <= K.DEAF_SEEN
 	end
 	if not life then return end
+	-- (one question may be lost on a sound name: she asks once more, and goes when that one does not come back either)
+	if S.noEcho == l and not S.wasDeaf[l] and (voices < 2 or quiet < K.DEAF_WAIT)
+		and (S.deafSilent or -1e9) <= math.max(now() - quiet, S.echoAt or -1e9) then
+		if now() - (S.deafAskAt or -1e9) >= K.SILENT then Mod.deafAsk(l) end
+		return
+	end
 	S.deaf[l], S.deafName, S.noEcho = now() + (S.wasDeaf[l] and K.DEAF_KEEP or K.DEAF_FIRST), l, nil
 	S.wasDeaf[l] = true
 	S.stats.deaf = (S.stats.deaf or 0) + 1
@@ -2027,7 +2037,7 @@ function Mod.reset()
 	S.eatsAt = nil
 	S.bridges, S.leftAt, S.x = {}, {}, nil
 	S.msgAt, S.inSince, S.aside, S.lockSeen, S.asideName = {}, {}, {}, {}, nil
-	S.deaf, S.wasDeaf, S.deafName, S.noEcho, S.deafAskAt = {}, {}, nil, nil, nil
+	S.deaf, S.wasDeaf, S.deafName, S.noEcho, S.deafAskAt, S.deafSilent = {}, {}, nil, nil, nil, nil
 	S.lastJoin, S.lastLive, S.liveSince, S.loadAt = -1e9, nil, -1e9, -1e9
 	S.sentAt, S.echoAt, S.lastChan, S.places, Mod.silentAt = nil, -1e9, nil, {}, nil
 	S.cold, S.coldSending, S.coldSeen, S.coldRider, S.coldAnswers, S.coldLater = nil, false, {}, {}, {}, {}

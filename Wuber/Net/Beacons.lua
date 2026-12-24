@@ -26,7 +26,8 @@
 --   shown as paused for it: every message to others reads that one), noteStand (tests: a place alone);
 --   sentD, anyMarked (set by Net.Vig, 2.9.6: my D went to the channel; some driver is left out of the lists);
 --   scaleHold, scaleEvery, scaleWire, scaleHeard (set by Net.ChannelScale, 2.6.5: the LIVE channel's bounded traffic,
---   D field 27); scaleThere, scaleClosed, scaleNews, scalePass, scaleRead (the same, 2.9.11: both channel names, D field 35)
+--   D field 27); scaleThere, scaleClosed, scaleNews, scalePass, scaleRead (the same, 2.9.11: both channel names, D field 35;
+--   it calls dThere, dSoon)
 -- Uses: Net.Base, Net.Community, Net.Transport
 -- Later: Net.Counts (W.CountBelieved: D field 22), Net.Vig (fit: a D that takes a row), FX.Emblem (W.EmblemHeard: beacon D field 20, W.EmblemFlag: our D field 20 and Q field 2), Net.Channels (dirty, room,
 --   dirtySent: a dropped D goes once when one would pass)
@@ -2015,6 +2016,11 @@ end
 function Mod.dThere(name, l)
 	local b = beaconFor(nil)
 	return b ~= nil and beacon.online == true and W.SendChannelOn(name, "D", beaconArgs(b, "", l)) == true
+end
+
+-- (2.9.11, Net.ChannelScale) My D on LIVE is due now: a copy has just gone on its own.
+function Mod.dSoon()
+	if beacon.online then beacon.nextAt = math.min(beacon.nextAt or 0, now()) end
 end
 
 -- Net.Channels' test of a name (B8 v2): her unchanged D on that name, past NETK.BEACON_GAP (it goes through the channel

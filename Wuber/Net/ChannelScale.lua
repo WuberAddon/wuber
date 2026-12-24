@@ -36,12 +36,14 @@
 --     (Net.ChannelSlots NEXT) and hears both, so that driver joins them, with no channel, and so no seat, more than before:
 --     - says it on both: while a driver lives on the second name (heard speaking there in the last K.THERE_KEEP s, for
 --       K.THERE_SURE s at least) or a rider does (asked there in the last K.ASKED_KEEP s and not on the first name in the
---       K.ASKED_LIVE s before, as one who looks everywhere), my D goes there as well, once the one on LIVE has come back to me
---       (a driver in trouble there sends nothing more than before), and my X.
+--       K.ASKED_LIVE s before, as one who looks everywhere), my D goes there as well, just before the one on LIVE when the one
+--       before that has come back to me, else once this one has (a driver in trouble there sends nothing more than before),
+--       and my X.
 --       In a world on one name nobody does, and nothing is sent. The second name's own drivers come first: a copy goes only
 --       while they would still send at once after it, by their own rule above ((K.T - rate) x K.SHARE / drivers heard there is
 --       over 1; over K.THERE_STILL for a "still here"). In a crowd few of us speak there, and pass the others on (below). A
---       copy that waited goes alone.
+--       copy that waited goes alone; my next D on LIVE is due after it while a 2.9.9 or 2.9.10 driver is there, who takes the
+--       name they heard me on last for the one I speak on (BeaconsMod.dSoon; under the rules above, as any "still here").
 --     - passes it on: D field 35 names up to K.PASS_ROWS drivers I hear on my one name and nobody hears on the other, as far
 --       as the 250 bytes reach: news first (a driver opened, closed, or changed price, place or state), then whoever was named
 --       there longest ago. News brings my next D forward: each driver waits a time of their own, longer the more drivers are
@@ -50,7 +52,7 @@
 -- API: none
 -- Internals: K, Mod.second, Mod.passField, Mod.passRead, Mod.hasNews, Mod.heardOn, Mod.noteThere, Mod.shift, Mod.decide and
 --   Mod.hold (pure, for the scale test), Mod.rate, Mod.changes, Mod.drivers, Mod.noteHeard, Mod.noteChange, Mod.active,
---   Mod.lives, Mod.echoed, Mod.status, Mod.reset; hook slots on Net.Beacons: scaleHold, scaleEvery, scaleWire, scaleHeard, scaleNews,
+--   Mod.lives, Mod.echoed, Mod.heardThere (UI.Driver.Reach), Mod.status, Mod.reset; hook slots on Net.Beacons: scaleHold, scaleEvery, scaleWire, scaleHeard, scaleNews,
 --   scaleThere, scaleClosed, scalePass, scaleRead
 -- Uses: Core.Base, Net.Base, Net.Beacons, Net.ChannelSlots
 -- Later: the ring layer's expiry pass (lives), its packed row and its passed, Net.ChannelSlots (noteHeard, noteThere, echoed),
@@ -93,6 +95,7 @@ local K = {
 	-- Both names (2.9.11)
 	THERE_KEEP = 660,    -- s after the last D of a driver who speaks on my second name in which mine goes there too (a row's life, K.TTL)
 	THERE_SURE = 60,     -- ... if they still speak there this many s later: one lost echo takes a driver there for half a minute (Net.Channels)
+	TIDY = 60,           -- s between two looks through the riders who asked on my first name
 	ASKED_KEEP = 330,    -- ... and s after a rider's question there ...
 	ASKED_LIVE = 660,    -- ... who has not asked on LIVE in the s before (a rider asks on their own name first, then on others)
 	THERE_SAME = 20,     -- s a driver's D on one name may lag behind the one on the other and still say the same
@@ -433,13 +436,18 @@ local function inUse(l, t, sure)
 	return any
 end
 
+-- Riders whose last question on LIVE no longer counts are forgotten (Mod.noteThere: once in K.TIDY s).
+local function tidyAsked(t)
+	O.tidied = t
+	for key, at in pairs(O.askedLive) do if t - at > K.ASKED_LIVE then O.askedLive[key] = nil end end
+end
+
 -- The room there after one more D of mine: as its own drivers work out their chance to send (over 1: at once).
 local function roomThere(l, t)
 	local keep, who, n = {}, sub(O.who, l), 1
 	for _, at in ipairs(O.heard[l] or {}) do if t - at < K.RATE_WINDOW then keep[#keep + 1] = at end end
 	O.heard[l] = keep
 	for key, at in pairs(who) do if t - at > K.DRIVERS_WINDOW then who[key] = nil else n = n + 1 end end
-	for key, at in pairs(O.askedLive) do if t - at > K.ASKED_LIVE then O.askedLive[key] = nil end end
 	return (K.T - #keep - 1) * K.SHARE / n
 end
 
@@ -450,18 +458,33 @@ local function proven()
 	return S.lastD ~= nil and chan().echoedSince(LIVE(), S.lastD)
 end
 
--- A copy of my D on the second name, now or after its waits. changed: something in it is new.
-function sayThere(changed)
+-- Whether a driver on LIVE takes the name they heard me on last for the one I speak on (2.9.9 and 2.9.10, before copies: whose
+-- turn a rider in the trade chat is, AutoReply). After a copy they would leave that rider to the drivers of the other name.
+local function byLastName(t)
+	local l = LIVE()
+	for _, rows in ipairs({ W.drivers, W.hiddenDrivers or {} }) do
+		for _, d in pairs(rows) do
+			local e = type(d) == "table" and d.chanOn and d.chanOn[l]
+			if e and t - e.at < K.THERE_KEEP and W.VerAtLeast(d.ver, "2.9.9") and not W.VerAtLeast(d.ver, "2.9.11") then return true end
+		end
+	end
+	return false
+end
+
+-- A copy of my D on the second name, now or after its waits. changed: something in it is new; before: my D on LIVE follows it.
+function sayThere(changed, before)
 	local name, l = Mod.second()
 	local C, t = chan(), now()
 	if l then C.copyTo = l end -- (kept: a late echo of a copy is still a copy's)
 	if not name or not inUse(l, t, true) then O.owed, O.tries = false, 0 return false end
-	if O.saidOn ~= l then O.saidOn, O.saidAt = l, -1e9 end
+	if O.saidOn ~= l then O.saidOn, O.saidAt, O.saidFrom = l, -1e9, nil end
 	if changed then O.owed = "new" else O.owed = O.owed or t - O.saidAt >= K.EVERY * (1 - 2 * K.JITTER) end
 	if not O.owed or not proven() then return false end -- (not proven: my echo on LIVE calls it again, Mod.echoed)
 	if math.random() < roomThere(l, t) - (O.owed == "new" and 1 or K.THERE_STILL) then
 		if BeaconsMod.dThere(name, l) then
 			O.owed, O.tries, O.saidAt, O.copies = false, 0, t, O.copies + 1
+			O.saidFrom = O.saidFrom or t
+			if not before and byLastName(t) then BeaconsMod.dSoon() end
 			O.heard[l][#O.heard[l] + 1] = t
 			return true
 		end
@@ -478,13 +501,23 @@ function sayThere(changed)
 	end
 	return false
 end
--- (hook, W.SendBeacon: my D goes on LIVE now) The copy is due once that D has come back.
+-- (hook, W.SendBeacon: my D goes on LIVE now) The copy goes just before it, so that LIVE is where everybody heard me last; when
+-- the D before has not come back, it is due once this one has.
 BeaconsMod.scaleThere = function(changed)
+	if proven() then sayThere(changed, true) return end
 	if changed then O.owed = "new" else O.owed = O.owed or now() - O.saidAt >= K.EVERY * (1 - 2 * K.JITTER) end
 end
 -- Net.ChannelSlots: my own message has come back on LIVE.
 function Mod.echoed()
 	if O.owed and not O.wait then sayThere(false) end
+end
+
+-- (UI.Driver.Reach) The name beside LIVE where the riders hear me too: my copies go there and came back in the last
+-- K.THERE_KEEP s. nil: none.
+function Mod.heardThere()
+	local l = O.saidOn
+	if not l or not O.saidFrom or l == LIVE() then return nil end
+	return chan().echoedSince(l, math.max(O.saidFrom, now() - K.THERE_KEEP)) and l or nil
 end
 
 -- (hook, W.SendBeacon: I closed) My X where my copies went.
@@ -495,13 +528,27 @@ BeaconsMod.scaleClosed = function()
 end
 
 -- (somebody is there now: my first copy, spread over the drivers who hear them; wait: once that is sure)
-local function firstThere(wait)
-	W.After((wait or 0) + math.random() * K.THERE_FIRST, function() W.Safe("second name", sayThere, true) end)
+-- (one of each kind waits at a time, however many beacons of drivers who are not on my list come there; a driver who had not
+-- been there long enough when it ended is waited for once more)
+local firstThere
+function firstThere(wait)
+	local due = wait and "sureDue" or "firstDue"
+	if O[due] then return end
+	local mine = O
+	mine[due] = true
+	W.After((wait or 0) + math.random() * K.THERE_FIRST, function()
+		mine[due] = nil
+		if mine ~= O then return end
+		W.Safe("second name", sayThere, true)
+		local _, l = Mod.second()
+		if wait and l and inUse(l, now()) and not inUse(l, now(), true) then firstThere(K.THERE_SURE / 2) end
+	end)
 end
 
 -- Net.ChannelSlots, for every message heard on one of our names (l, lower letters): who speaks there, who asks there.
 function Mod.noteThere(l, kind, key, f)
 	local t = now()
+	if t - (O.tidied or O.since) >= K.TIDY then tidyAsked(t) end
 	if kind == "Q" then
 		if not key then return end
 		if l == LIVE() then O.askedLive[key] = t return end
@@ -545,7 +592,7 @@ function newsSoon(l, key, gone)
 	if not name then return end
 	local ll = LIVE()
 	local to = l == sl and ll or l == ll and sl or nil
-	if not to or not inUse(to, t) and to ~= ll then return end
+	if not to or to ~= ll and not inUse(to, t) then return end
 	sub(O.news, to)[key] = { at = t, gone = gone or nil }
 	if O.newsDue[to] then return end
 	O.newsDue[to] = true
