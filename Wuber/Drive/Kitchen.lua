@@ -152,6 +152,7 @@ W.Listen("DRIVE_RITUAL", function(name, phase, data)
 	if type(data) ~= "table" then return end
 	local c = DR.customers and data.key and DR.customers[data.key]
 	if type(c) ~= "table" or not c.wuberRide then return end
+	if phase == "h" and c.state ~= "summoning" then return end -- (who helped is named after the summon: the rider's window is past the portal)
 	DR.KitchenSend(c, phase, data)
 end)
 

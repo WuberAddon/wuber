@@ -1196,6 +1196,40 @@ local function holdStop(unit)
 	end
 end
 
+-- (2.9.13) A click on a portal sends no event to anybody (recorded in the game), so nobody's clicks were ever counted. After a summon
+-- that went out the window that says so names who helped, once each (HELP, field 2): the crew who stand here, because they are here
+-- to click; and when exactly two of the group stand here, both, because a portal takes two. Never the rider or another one who was
+-- summoned or paid, and no Warlock who was at a summon of their own. by: the caster; from: when their portal opened.
+local function nameHelpers(rider, by, from)
+	local c = rider and findName(rider)
+	if not c or mode() == "raid" or by ~= W.myKey and call("Here", units()[by]) ~= true then return end
+	local t, spot = now(), {}
+	local function busy(key)
+		if key == W.myKey then return DR.cast ~= nil end
+		local x = (ways(false) or {})[key]
+		return DR.CasterBusy(key) or (over[key] or -1e9) > (from or t)
+			or wayGood(x, t) and (x.kind == "cast" or x.kind == "portal") and t - x.at < UNDER_WAY[x.kind]
+	end
+	local function look(key, unit)
+		if key == by or key == c.key or busy(key) then return end
+		if key ~= W.myKey then
+			local near, asked = sure(rawget(_G, "UnitInRange"), unit)
+			if call("Here", unit) ~= true or call("Online", unit) == false or near == false and asked == true then return end
+		end
+		if call("Dead", unit) ~= true then spot[#spot + 1] = key end
+	end
+	for key, unit in pairs(units()) do if key ~= W.myKey then look(key, unit) end end
+	if by ~= W.myKey then look(W.myKey, "player") end
+	table.sort(spot)
+	for _, key in ipairs(spot) do
+		local row = DR.customers[key]
+		local rider = row and ((row.tries or 0) > 0 or (row.paid or 0) > 0) -- (anybody in the group can have a row: a friend who only clicks too)
+		if (call("IsCrewKey", key) == true or #spot == 2 and not rider) and not (c.helps and c.helps[key]) then
+			call("Do", "HELP", c.name, key == W.myKey and (W.myName or W.Me()) or W.UnitName(units()[key]))
+		end
+	end
+end
+
 local function finish(ok)
 	local cast = DR.cast
 	if not cast then return end
@@ -1204,6 +1238,7 @@ local function finish(ok)
 	two.closed = cast.stopAt and cast or nil
 	DR.castOver = cast.stopAt or now()
 	if cast.name then call("Do", "END", cast.name, ok and 1 or 0) end
+	if ok then nameHelpers(cast.name, W.myKey, cast.channel) end -- (after the END: that one is waited for)
 	if cast.name and crewed() then
 		-- said again: a window that missed it would take this rider for "being summoned" for five minutes
 		local tries = 0
@@ -1434,7 +1469,9 @@ local function plainStop(unit)
 	W.After(1, function()
 		if watching[key] ~= wt then return end
 		watching[key] = nil
-		call("Do", "END", wt.name, (helpers(wt.name) >= 1 or held >= 2) and 1 or 0, key)
+		local went = helpers(wt.name) >= 1 or held >= 2
+		call("Do", "END", wt.name, went and 1 or 0, key)
+		if went then nameHelpers(wt.name, key, wt.channel) end
 		call("Changed")
 	end)
 end
