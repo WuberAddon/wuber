@@ -1063,6 +1063,7 @@ L["You saved about %s of flying · saved to your trips"] = "Вы сэконом�
 L["They're busy with another ride."] = "Он занят другой поездкой."
 L["Their group is full right now."] = "Его группа сейчас заполнена."
 L["They've just closed for now."] = "Он только что закрылся."
+L["They can't be reached from here right now."] = "Сейчас с ним отсюда не связаться."
 L["They can't take your request."] = "Он не может принять ваш запрос."
 L["Their price has just changed."] = "Его цена только что изменилась."
 L["Next best to the same place"] = "Следующий лучший до того же места"
@@ -4343,6 +4344,7 @@ L["RP"] = "RP"
 L["RP-PvP"] = "RP-PvP"
 L["Hardcore"] = "Хардкор"
 L["%s · Set by you."] = "%s · Указано вами."
+L["%s · Set by you. Is it right?"] = "%s · Указано вами. Всё верно?"
 L["The game no longer names your realm. Choose the realm type your character plays on, so Wuber shows drivers and Pioneer Drivers from your own world."] = "Игра больше не сообщает название вашего мира. Выберите тип игрового мира вашего персонажа, чтобы Wuber показывал водителей и Первопроходцев-водителей из вашего мира."
 
 -- [2.6.4 04b] translated in 08t

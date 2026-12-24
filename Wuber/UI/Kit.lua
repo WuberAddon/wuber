@@ -327,7 +327,7 @@ local function rideView()
 		id = S(r.id) or tostring(r), driver = S(r.driver) or W.L["your driver"], driverKey = S(r.driverKey),
 		dest = S(r.dest) or W.L["your destination"], price = N(r.price), state = S(r.state) or "requesting",
 		wuberHour = W.Plain(r.wuberHour) == true or nil,
-		at = N(r.at), eta = N(r.eta), etaAt = N(r.etaAt), stage = S(r.stage), reason = S(r.reason),
+		at = N(r.at), eta = N(r.eta), etaAt = N(r.etaAt), stage = S(r.stage), reason = S(r.reason), unreached = W.Plain(r.unreached) == true,
 		service = S(r.service) and W.ShowService(S(r.service), S(r.driver)) or nil, summonUp = W.Plain(r.summonUp) == true,
 		finishing = W.Plain(r.finishing) == true,
 		unheard = r.toldNoSummon ~= nil and r.toldNoSummon == r.stage, summonFailed = W.Plain(r.summonFailed) == true, grouped = W.Plain(r.grouped) == true,

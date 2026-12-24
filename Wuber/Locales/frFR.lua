@@ -1061,6 +1061,7 @@ L["You saved about %s of flying · saved to your trips"] = "Vous avez économis�
 L["They're busy with another ride."] = "Il est occupé avec une autre course."
 L["Their group is full right now."] = "Son groupe est complet pour le moment."
 L["They've just closed for now."] = "Il vient de fermer pour le moment."
+L["They can't be reached from here right now."] = "Impossible de le joindre d'ici pour le moment."
 L["They can't take your request."] = "Il ne peut pas prendre votre demande."
 L["Their price has just changed."] = "Son prix vient de changer."
 L["Next best to the same place"] = "Meilleure option vers le même lieu"
@@ -4249,6 +4250,7 @@ L["RP"] = "RP"
 L["RP-PvP"] = "RP-PvP"
 L["Hardcore"] = "Hardcore"
 L["%s · Set by you."] = "%s · Défini par vous."
+L["%s · Set by you. Is it right?"] = "%s · Défini par vous. Est-ce exact ?"
 L["The game no longer names your realm. Choose the realm type your character plays on, so Wuber shows drivers and Pioneer Drivers from your own world."] = "Le jeu n'indique plus votre royaume. Choisissez le type de royaume sur lequel joue votre personnage afin que Wuber affiche les chauffeurs et Chauffeurs pionniers de votre propre monde."
 
 -- [2.6.4 04b] translated in 08t

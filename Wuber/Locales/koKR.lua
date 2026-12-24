@@ -1061,6 +1061,7 @@ L["You saved about %s of flying · saved to your trips"] = "비행 약 %s 절약
 L["They're busy with another ride."] = "다른 탑승으로 바쁩니다."
 L["Their group is full right now."] = "지금은 파티가 가득 찼습니다."
 L["They've just closed for now."] = "방금 영업을 마감했습니다."
+L["They can't be reached from here right now."] = "지금 여기서는 연락할 수 없습니다."
 L["They can't take your request."] = "요청을 받을 수 없습니다."
 L["Their price has just changed."] = "가격이 방금 바뀌었습니다."
 L["Next best to the same place"] = "같은 장소로 가는 다음 추천"
@@ -4249,6 +4250,7 @@ L["RP"] = "RP"
 L["RP-PvP"] = "RP-PvP"
 L["Hardcore"] = "하드코어"
 L["%s · Set by you."] = "%s · 직접 설정함."
+L["%s · Set by you. Is it right?"] = "%s · 직접 설정함. 맞나요?"
 L["The game no longer names your realm. Choose the realm type your character plays on, so Wuber shows drivers and Pioneer Drivers from your own world."] = "게임에서 더 이상 서버 이름을 알려주지 않습니다. 캐릭터가 플레이하는 서버 유형을 선택하면 Wuber가 같은 세계의 기사와 개척자 기사를 표시합니다."
 
 -- [2.6.4 04b] translated in 08t

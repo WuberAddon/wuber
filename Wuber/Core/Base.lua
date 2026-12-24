@@ -433,7 +433,7 @@ end
 -- a driver out or let the founders be whispered.
 function W.RulesetSure()
 	local rs = W.RulesetKnown()
-	if rs and not W.RulesetDoubt() then return rs end
+	if rs and not W.RulesetDoubt() and not (W.PickFails and W.PickFails(rs)) then return rs end -- (2.9.14 W.PickFails: Net.Beacons)
 	return nil
 end
 

@@ -714,7 +714,10 @@ local fb = {
 	bounced = {},       -- key -> { n, at, till }: "No player named" answers to our whispers in a row (any sign she is on ends the row: backOnline)
 	gone = {},         -- key -> true: a Wuber Helper name that bounced, off the Helper's list until she is heard again
 	rejected = {},     -- key -> GetTime() when dropped/rejected (kept for 30 min)
-	reachPingAt = {},  -- key -> GetTime() of last 1-per-30m reachability ping whisper for channel drivers with no realm type
+	reachPingAt = {},  -- key -> GetTime() of last 1-per-30m reachability ping whisper for channel drivers nothing vouches for
+	reachSent = {},    -- times of those sent inside an opening round's allowance (NETK.OPEN_MAX), beside qSent
+	bounceAt = {},     -- key -> when a whisper of mine to them last came back "No player named"
+	unreached = {},    -- key -> { at, n, ... }: a driver whose name bounced and none of my whispers got to since (Net.Beacons Reach)
 }
 W.fallback = fb -- read by the tests and /wuber status
 
@@ -724,6 +727,9 @@ local function away(key, t)
 	local off, row = fb.offlineUntil[key], fb.bounced[key]
 	local till = row and row.till
 	if till and (not off or till > off) then off = till end
+	-- (2.9.14) bounced twice and not reached since: a word of theirs on the channel ends the wait above, never this one
+	local m = fb.unreached[key]
+	if m and m.n > 1 and t < m.at + NETK.REACH_AGAIN[math.min(m.n, #NETK.REACH_AGAIN)] then return true end
 	return off ~= nil and t < off
 end
 

@@ -1061,6 +1061,7 @@ L["You saved about %s of flying · saved to your trips"] = "你节省了约%s的
 L["They're busy with another ride."] = "他们正忙于另一次行程。"
 L["Their group is full right now."] = "他们的小队现在已满。"
 L["They've just closed for now."] = "他们刚刚暂时关闭了。"
+L["They can't be reached from here right now."] = "目前无法从这里联系到他们。"
 L["They can't take your request."] = "他们无法接受你的请求。"
 L["Their price has just changed."] = "他们的价格刚刚变了。"
 L["Next best to the same place"] = "前往同一地点的次优选择"
@@ -4249,6 +4250,7 @@ L["RP"] = "RP"
 L["RP-PvP"] = "RP-PvP"
 L["Hardcore"] = "专家模式"
 L["%s · Set by you."] = "%s · 由你设置。"
+L["%s · Set by you. Is it right?"] = "%s · 由你设置。正确吗？"
 L["The game no longer names your realm. Choose the realm type your character plays on, so Wuber shows drivers and Pioneer Drivers from your own world."] = "游戏不再提供你的服务器名称。请选择你角色所在的服务器类型，以便 Wuber 显示来自同一世界的司机和先驱司机。"
 
 -- [2.6.4 04b] translated in 08t

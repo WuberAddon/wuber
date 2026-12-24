@@ -58,7 +58,7 @@ end
 -- ---- names -------------------------------------------------------------------------------------
 local NAMEFIELDS = { name = 1, addr = 1, driver = 1, driverKey = 1, buyer = 1, key = 1, noteBy = 1, captain = 1,
 	caster = 1, lead = 1, who = 1, player = 1, from = 1, by = 1 }
-local NAMEMAPS = { peers = 1, seenDrivers = 1, favs = 1, hidden = 1, directory = 1, drivers = 1, list = 1, blocklist = 1 }
+local NAMEMAPS = { peers = 1, seenDrivers = 1, unreached = 1, favs = 1, hidden = 1, directory = 1, drivers = 1, list = 1, blocklist = 1 }
 local NAMELISTS = { summoners = 1, crew = 1 }
 local map, order = {}, {}   -- lowercase real name -> Tester base ; order of first sight (in memory only)
 local function looksLikeName(s)
@@ -198,7 +198,7 @@ end
 local function older(db)
 	for _, k in ipairs({ "progressReady", "scaleV", "totals", "milestones", "fold", "tipsSeen", "tipsOn", "coach", "mapCal",
 		"mapView", "uiFlightSaved", "uiFlightQuote", "toastAt", "tierSeen", "flights", "flightNodes", "peers", "openMapHint",
-		"community", "msgSeen", "netFinished", "holdTip", "scale", "tipPct", "watch", "favs" }) do db[k] = nil end
+		"community", "msgSeen", "netFinished", "unreached", "holdTip", "scale", "tipPct", "watch", "favs" }) do db[k] = nil end
 	if db.drive then db.drive.v = nil; db.drive.publicV = nil; db.drive.log = nil end
 	return db
 end
