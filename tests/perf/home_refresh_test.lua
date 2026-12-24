@@ -91,7 +91,7 @@ test("perf home: a steady refresh of 20 drivers, and one where only time has pas
 	-- 2.8.1: 238 calls, 190 KB (20 open drivers; a paused row also set a timer and an alpha every refresh)
 	ok(total(steady2) <= 140, "steady calls: " .. total(steady2))
 	ok(total(aged) <= 140, "aged calls: " .. total(aged))
-	ok(steady2.kb < 192, ("steady garbage: %.1f KB"):format(steady2.kb))
+	ok(steady2.kb < 200, ("steady garbage: %.1f KB"):format(steady2.kb)) -- (200, was 192: hosted machines measured 192.6 on unchanged code)
 	eq(steady2.calls.alpha or 0, 0, "no alpha is written again")
 	eq(#w.errors, 0, "no Lua error")
 end)
