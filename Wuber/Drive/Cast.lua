@@ -1081,7 +1081,8 @@ function DR.TurnHold(up)
 	if crewed() then
 		for k in pairs(two.starting) do
 			local s = startingNow(k)
-			if s and not s.rider and now() - s.at < 2.5 then return true, s.at + 2.5 - now() end
+			-- (2.9.13) or whom, but too few are left to click a second portal: two started now would wait for each other
+			if s and (not s.rider or DR.PortalClickers(W.myKey) < (DR.CLICKERS or 2)) and now() - s.at < 2.5 then return true, s.at + 2.5 - now() end
 		end
 	end
 	-- one portal at a time, and another Warlock is at it
