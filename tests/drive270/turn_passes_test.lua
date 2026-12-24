@@ -85,3 +85,14 @@ test("turn: nobody can (all in a fight): the turn is not given away for good", f
 	w:advance(1)
 	eq(title(c[1]) .. " | " .. title(c[2]) .. " | " .. title(c[3]), "Bea Brightwater summons Dan | Summon Dan | Bea Brightwater summons Dan", "as before the fight")
 end)
+
+test("turn: many request words never push a Warlock off the list of who summons", function()
+	local words = {}
+	for i = 1, 20 do words[i] = ("rideword%02dxyz"):format(i) end -- (20 words, 259 letters: more than one message holds)
+	local w, c = setup({ ticked = { ANA, BEA, CAL }, whoever = true, words = words })
+	for i = 2, 3 do eq(table.concat(c[i].W.Drive.crewSummoners or {}, ","), table.concat(LOCKS, ","), "window " .. i .. " heard all three names") end
+	for i = 1, 3 do eq(title(c[i]), "Summon Dan", "window " .. i .. " may cast") end
+	eq(press(w, c[3]), 1, "the third key casts")
+	local heard = c[3].W.Drive.opts().keywords
+	ok(#heard >= 5 and heard[1] == words[1], "and the first request words came along: " .. #heard)
+end)

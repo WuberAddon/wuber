@@ -409,7 +409,13 @@ function DR.SendService()
 	end
 	local names = {}
 	for _, k in ipairs(chosen) do names[#names + 1] = (DR.NameOf(k) or k):gsub(",", "") end
-	DR.Send("SVC", ch.service or "", table.concat(o.keywords or {}, " "), caster, table.concat(names, ","))
+	local list = table.concat(names, ",")
+	-- (one message holds MAX_BYTES and is cut at its end, where the names are) too many request words: the last ones stay
+	-- out, never a summoner, who could not cast without a name on this list
+	local words = table.concat(o.keywords or {}, " ")
+	local room = MAX_BYTES - #table.concat({ "SVC", tostring(DR.TPROTO), ch.service or "", "", caster, list }, "~")
+	while #words > math.max(0, room) do words = words:match("^(.*) %S+$") or "" end
+	DR.Send("SVC", ch.service or "", words, caster, list)
 end
 
 -- The whole blocked list, as bulk (after every fact, never ahead of one): 40 names per batch, one BLK
