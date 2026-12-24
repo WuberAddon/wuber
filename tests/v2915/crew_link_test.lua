@@ -139,6 +139,16 @@ for _, cap in ipairs({ "invite", "chat", "comm" }) do
 	end)
 end
 
+test("crew link 2915: a mark for crew messages from an older version the player went back to for an evening means nothing", function()
+	local w, a, b, c = windows({ db = { [B] = { blockedSure = true, blockedBuild = { [build()] = { comm = true, trade = true } } } } })
+	eq(b.W.IsBlocked("comm"), false) eq(b.W.IsBlocked("trade"), true)
+	eq((b.W.db.blockedBuild[b.W.Build()] or {}).comm, nil, "and is gone")
+	ask(w, a, B, C)
+	yes(w, b, c)
+	linked(a, b, c)
+	T.clean(w)
+end)
+
 test("crew link 2915: a call the game really forbids is not tried over and over", function()
 	local w = H.NewWorld({ latency = 0.1 })
 	local a = w:addClient(A, { class = "WARLOCK" })
@@ -197,9 +207,19 @@ test("crew link 2915: an own Warlock who was summoned, paid nothing and left is 
 	w:advance(2)
 	-- (A came as a rider, was summoned and stands there without having paid: what the queue hands to the block list)
 	local rider = { key = key(A), name = A, state = "arrived", tries = 1, price = 10000, caster = key(B), at = b.env.GetTime() }
+	local heard = {}
+	b.W.Listen("DRIVE_ALERT", function(t) heard[#heard + 1] = tostring(t) end)
 	b.W.Drive.NonPayer(rider)
 	w:advance(5)
 	eq(blocked(b, A), nil, "not blocked at the driver")
+	eq(#b.W.Drive.LeftUnpaidList(), 0, "no unpaid row")
+	has(table.concat(heard, "|"), "left without paying 1g")
+	-- (the driver's own click on Block, on a row from before they joined a crew, counts)
+	b.W.Drive.leftUnpaid[key(A)] = { key = key(A), name = A, due = 10000, at = b.env.GetTime() }
+	b.W.Drive.BlockLeftUnpaid(key(A))
+	ok(blocked(b, A), "the driver's own click")
+	b.W.Drive.Unblacklist(A)
+	w:advance(3)
 	eq(blocked(c, A), nil, "nor at the crew")
 	-- (a word from an older window of the crew blocks nobody who was in this player's crew)
 	local why = b.W.Drive.NONPAY_REASON .. " (1g)"
@@ -247,6 +267,25 @@ test("crew link 2915: No on that card leaves the block, and a player blocked by 
 	ok(blocked(b, A), "No changes nothing")
 	eq(captain(b), "")
 	eq(said(a, B), "no")
+	-- (somebody who is no old crew member is not heard again after the No)
+	for _ = 1, 4 do a.W.Drive.OfferCrew(B) w:advance(61) eq(card(b), nil, "one No is enough") end
+	T.clean(w)
+end)
+
+test("crew link 2915: an old crew member blocked by hand: one card, and after the No nothing more, also after a /reload", function()
+	local w, a, b = windows({ names = { A, B }, db = { [B] = { drive = { mates = { [key(A)] = "out" },
+		blocklist = { [key(A)] = { reason = "rude", at = os.time(), name = A } } } } } })
+	ask(w, a, B)
+	has(card(b).text:GetText(), "blocked list")
+	b:clickOn(card(b).no)
+	w:advance(3)
+	for i = 1, 6 do
+		if i == 4 then b = w:reload(b) w:advance(8) end
+		a.W.Drive.OfferCrew(B)
+		w:advance(61)
+		eq(card(b), nil, "no card, " .. i)
+	end
+	ok(blocked(b, A), "and the block stands")
 	T.clean(w)
 end)
 
@@ -392,20 +431,49 @@ test("crew link 2915: the setup's Send offers asks them too", function()
 	T.clean(w)
 end)
 
-test("crew link 2915: a window that is in my crew and missing on my list: its Yes counts while I ask, else it is told", function()
+test("crew link 2915: my crew list was lost, their windows are still in my crew: back on the list by themselves", function()
 	local w, a, b, c = windows({ chars = {
 		[A] = { wizard = true, price = 10000 },
-		[B] = { wizard = true, price = 10000, captain = A, crew = {} } } })
+		[B] = { wizard = true, price = 10000, captain = A, crew = { lock(A), lock(C) } },
+		[C] = { wizard = true, price = 10000, captain = A, crew = { lock(A), lock(B) } } },
+		db = { [A] = { drive = { mates = { [key(B)] = "mine", [key(C)] = "mine" } } } } })
 	w:advance(35)
-	eq(captain(b), "", "never asked: told that it is in no crew")
-	-- (its yes got lost)
-	ask(w, a, B)
-	b.W.Drive.char().captain = A
-	b.W.Drive.pendingOffers[key(A)] = nil
-	ask(w, a, B, C)
-	yes(w, c)
-	w:advance(30)
 	linked(a, b, c)
+	eq(card(b), nil, "no question") eq(card(c), nil)
+	T.clean(w)
+end)
+
+test("crew link 2915: a window that says it is in my crew and never was, or that I took off my list, does not get into it by its word", function()
+	local w, a, b, c = windows({ chars = {
+		[A] = { wizard = true, price = 10000 },
+		[B] = { wizard = true, price = 10000, captain = A, crew = {} },
+		[C] = { wizard = true, price = 10000, captain = A, crew = {} } },
+		db = { [A] = { drive = { mates = { [key(C)] = "out" } } } } })
+	w:advance(35)
+	eq(crewOf(a), "", "nobody gets in")
+	eq(captain(b), A, "and nobody is put out") eq(captain(c), A)
+	ask(w, a, B, C)
+	eq(card(b), nil, "their windows have said yes already") eq(card(c), nil)
+	w:advance(5)
+	linked(a, b, c)
+	-- (taken off the list while their window could not hear it)
+	b.W.Drive.LeaveCrew()
+	w:advance(5)
+	a.W.Drive.RemoveCrew(C)
+	w:advance(5)
+	c.W.Drive.char().captain = A
+	c.W.Drive.Hello(true)
+	w:advance(35)
+	eq(crewOf(a):find(C, 1, true), nil, "stays off the list")
+	T.clean(w)
+end)
+
+test("crew link 2915: one I added without Wuber keeps the turn: asked in chat, whatever their own window says", function()
+	local w, a = windows({ names = { A, B }, chars = {
+		[A] = { wizard = true, price = 10000, caster = B, summoners = { B, A }, crew = { { name = B, role = "lock", app = false } } } } })
+	w:advance(30)
+	eq(a.W.Drive.CanCast(key(B)), true)
+	eq(select(2, a.W.Drive.MayCast()), key(B), "the driver's order holds")
 	T.clean(w)
 end)
 

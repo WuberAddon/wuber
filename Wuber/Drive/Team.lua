@@ -605,6 +605,14 @@ function DR.NotLinked(k)
 	return DR.IsCaptain() and DR.CrewEntry(k) ~= nil
 end
 
+-- Whether that Warlock is reached for a turn: their window is in my crew, or (two captains, 2.9.6) the crew it is in has me on its
+-- list. One I added without Wuber is asked in chat, their window does not matter.
+function DR.HearsMe(k)
+	if not DR.NotLinked(k) or DR.CrewEntry(k).app == false then return true end
+	local set = DR.CrewSaid(DR.follows[k] or k)
+	return set ~= nil and set[W.myKey] == true
+end
+
 local heardFollows -- (below the offers) what a window's word about its crew means for mine
 
 -- (2.9.9) The version a hello names: digits and dots, and a test build's word ("2.9.6", "2.9.6-dev"). Anything else is no version.
@@ -696,7 +704,8 @@ local OFFER_TTL = 300 -- a TY counts only for an offer made in the last 5 minute
 local OFFER_SHOWN = 60 -- one offer card per sender per minute
 local NOAPP_AFTER = 20
 
--- (2.9.15) An offer lives for OFFER_TTL on both sides, also over a /reload: kept with the character at logout, by the server's clock.
+-- (2.9.15) An offer lives for OFFER_TTL on both sides, also over a /reload: kept with the character at logout. Its time by the
+-- server's clock (wall) is read when it is made; nothing is asked of the game at logout.
 -- offersIn: what I was asked and have not answered; offersOut: whom I asked. { [key] = { name, at, service or kind, quiet } }
 local function wall()
 	local fn = rawget(_G, "GetServerTime") or rawget(_G, "time")
@@ -705,16 +714,16 @@ local function wall()
 end
 
 local function keepOffers()
-	local ch, now, t = DR.char(), GetTime(), wall()
+	local ch = DR.char()
 	local asks, asked
 	for k, p in pairs(DR.pendingOffers) do
 		asks = asks or {}
-		asks[k] = { name = p.name, service = p.service, at = t - math.floor(now - p.at) }
+		asks[k] = { name = p.name, service = p.service, at = p.wall }
 	end
 	for k, o in pairs(DR.offers) do
 		if o.state == "waiting" or o.state == "noapp" then
 			asked = asked or {}
-			asked[k] = { name = o.name, kind = o.kind, quiet = o.quiet, at = t - math.floor(now - o.at) }
+			asked[k] = { name = o.name, kind = o.kind, quiet = o.quiet, at = o.wall }
 		end
 	end
 	ch.offersIn, ch.offersOut = asks, asked
@@ -736,10 +745,10 @@ end
 W.OnLogin(function()
 	local ch = DR.char()
 	readOffers(ch.offersOut, function(k, name, at, e)
-		if DR.IsCaptain() then DR.offers[k] = { name = name, at = at, state = "waiting", kind = e.kind == "raid" and "raid" or nil, quiet = e.quiet == true or nil } end
+		if DR.IsCaptain() then DR.offers[k] = { name = name, at = at, wall = e.at, state = "waiting", kind = e.kind == "raid" and "raid" or nil, quiet = e.quiet == true or nil } end
 	end)
 	readOffers(ch.offersIn, function(k, name, at, e)
-		DR.pendingOffers[k] = { name = name, service = e.service == "raid" and "raid" or "", at = at }
+		DR.pendingOffers[k] = { name = name, service = e.service == "raid" and "raid" or "", at = at, wall = e.at }
 		W.Fire("DRIVE_OFFER", name, DR.pendingOffers[k].service)
 	end)
 	ch.offersIn, ch.offersOut = nil, nil
@@ -961,7 +970,7 @@ function DR.OfferCrew(name, kind, quiet)
 		return false, "offline"
 	end
 	if not quiet then W.Rested("comm") end -- (the player's click: tried now, whatever was refused before)
-	DR.offers[k] = { name = name, at = clock(), state = "waiting", kind = kind == "raid" and "raid" or nil, quiet = quiet and true or nil }
+	DR.offers[k] = { name = name, at = clock(), wall = wall(), state = "waiting", kind = kind == "raid" and "raid" or nil, quiet = quiet and true or nil }
 	if b then b.unsent = b.unsent + 1 end
 	offerWait[#offerWait + 1] = { target = name, click = b, service = service }
 	pumpOffers()
@@ -975,7 +984,7 @@ end
 function DR.askedAgain(k)
 	local o = DR.offers[k]
 	if not o or o.state ~= "waiting" or GetTime() - o.at > OFFER_TTL or not DR.IsCaptain() then return end
-	o.at = GetTime()
+	o.at, o.wall = GetTime(), wall()
 	crewWhisper(o.name, nil, "TO", o.kind == "raid" and "raid" or DR.char().service ~= "" and DR.char().service or W.myName or "")
 end
 
@@ -998,6 +1007,7 @@ local askDue = {}     -- [key] = true: an offer waits for that minute to end
 
 -- Somebody in my group who said they are the captain of a crew of their own.
 function DR.CaptainToo(k) return otherCrews[k] ~= nil end
+function DR.CrewSaid(cap) return otherCrews[cap] end -- (2.9.15) that captain's list, { [member's key] = true }
 
 local function inOtherCrew(k)
 	for cap, set in pairs(otherCrews) do
@@ -1127,11 +1137,11 @@ function DR.AnswerOffer(fromName, yes)
 	W.Rested("comm")
 	-- (TY says what this window is, L or H, so a Warlock invited out of the group
 	-- is a Warlock in the crew list at once; one who cannot summon only clicks: H)
-	if yes then sayYes(name) else DR.Whisper(name, "TN") end
+	if yes then sayYes(name) else DR.Whisper(name, "TN") DR.BlockedSaidNo(k) end
 	if yes then
 		local ch = DR.char()
 		if DR.BlockEntry(k) then DR.Unblacklist(name) end -- (2.9.15) the card said they are blocked (DR.BlockedMayAsk)
-		DR.WasCrew(k, true)
+		DR.WasCrew(k, "seen")
 		-- leaving an earlier crew: the old captain (or, if I was a captain, my crew) is told with TL
 		-- (the same message LeaveCrew sends; an old window treats it as that member leaving)
 		if ch.captain ~= "" then
@@ -1181,6 +1191,7 @@ function DR.RemoveCrew(name)
 	local m = DR.CrewEntry(k)
 	local who = m and m.name or name
 	if DR.IsCaptain() then
+		DR.WasCrew(k, "out")
 		DR.DropCrewMember(k)
 		DR.offers[k] = nil
 		if not m or m.app ~= false then DR.Whisper(who, "TL") end
@@ -1202,6 +1213,7 @@ function DR.LeaveCrew()
 	else
 		for _, m in ipairs(ch.crew) do
 			if m.app ~= false then DR.Whisper(m.name, "TL") end
+			DR.WasCrew(W.Key(m.name), "out")
 		end
 	end
 	for _, m in ipairs(ch.crew) do DR.peers[W.Key(m.name) or "?"] = nil end
@@ -1228,7 +1240,7 @@ local function applyCrew(list)
 		end
 	end
 	ch.crew = crew
-	for k in pairs(seen) do DR.WasCrew(k, true) end
+	for k in pairs(seen) do DR.WasCrew(k, "seen") end
 	-- a Warlock the captain removed who stays in the party is no longer a crew peer (her shards, her line)
 	local capKey = ch.captain ~= "" and W.Key(ch.captain) or nil
 	for k in pairs(DR.peers) do
@@ -1295,7 +1307,8 @@ local function joined(key, sender, says, o)
 end
 
 -- (2.9.15) Their hello says whose crew they are in. Mine, though I have no yes from them: the yes got lost, and this one counts
--- while my offer waits or they stand on my list. Mine, and neither is so: they are told.
+-- while my offer waits, or they stood on my list and I did not take them off it (the list was lost). Mine, and neither is so: it is
+-- only their word, so they are no crew here; nobody puts them out either.
 function heardFollows(key, name, p)
 	local cap = p[15] ~= "-" and W.Key(p[15]) or false
 	if cap ~= W.myKey and joinedAt[key] and GetTime() - joinedAt[key] < 5 then return end -- (sent before their yes, come behind it)
@@ -1307,11 +1320,9 @@ function heardFollows(key, name, p)
 		if o and GetTime() - o.at > OFFER_TTL then o = nil end
 		if m and m.app ~= false then
 			if o and o.state == "waiting" then o.state = "yes" end
-		elseif m or o and (o.state == "waiting" or o.state == "noapp") then
+		elseif m or o and (o.state == "waiting" or o.state == "noapp") or DR.IsCaptain() and DR.WasCrew(key) == "mine" then
 			joined(key, name, p[8], o or {})
 			return
-		else
-			lateYes(key, name)
 		end
 	end
 	if was ~= cap then
@@ -1340,7 +1351,7 @@ local function heardWhisper(kind, key, sender, p)
 		local service = p[3] == "raid" and "raid" or ""
 		-- (2.9.15) asked again while the card waits: the same card, five minutes more. After a No: a new one, but one card a minute
 		local wait = DR.pendingOffers[key]
-		DR.pendingOffers[key] = { name = sender, service = service, at = now }
+		DR.pendingOffers[key] = { name = sender, service = service, at = now, wall = wall() }
 		if wait and wait.service == service then return end
 		DR.offerShownAt = DR.offerShownAt or {}
 		local shownAt = DR.offerShownAt[key]

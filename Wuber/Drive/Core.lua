@@ -702,7 +702,7 @@ function DR.SetCrewMember(name, role, app)
 	m.name = name
 	m.role = role == "lock" and "lock" or "helper"
 	m.app = app ~= false
-	DR.WasCrew(k, true)
+	DR.WasCrew(k, "mine")
 	-- a crew member is never a customer
 	local cust = DR.customers[k]
 	if cust and not cust.crewRide then

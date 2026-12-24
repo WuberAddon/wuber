@@ -722,6 +722,7 @@ end
 function W.IsBlocked(cap)
 	local h = held[cap]
 	if h and W.Now() < h.till then return true, h.till - W.Now() end
+	if cap == "comm" then return false end -- (a mark an older version saved, also after going back to one, means nothing)
 	local db = W.db
 	local b = db and type(db.blockedBuild) == "table" and db.blockedBuild[W.Build()]
 	return type(b) == "table" and b[cap] == true
@@ -934,6 +935,9 @@ local function pruneOldBuilds(db)
 	if db.blockedSure ~= true and type(db.blockedBuild) == "table" then
 		for b, caps in pairs(db.blockedBuild) do db.blockedBuild[b] = type(caps) == "table" and caps.trade and { trade = true } or nil end
 		db.blockedSure = true
+	end
+	for _, caps in pairs(type(db.blockedBuild) == "table" and db.blockedBuild or {}) do
+		if type(caps) == "table" then caps.comm = nil end -- (never saved now: from an older version the player went back to)
 	end
 	pruneBuildTable(db.blockedBuild, cur)
 	pruneBuildTable(db.provenBuild, cur)
