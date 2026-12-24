@@ -946,6 +946,8 @@ local function begin(guid, channel)
 		return
 	end
 	local name = castTarget()
+	local sentTo = DR.castSent
+	call("CancelAlert", sentTo and t - sentTo.at < 6 and W.Key(sentTo.name) or W.Key(name or W.UnitName("target"))) -- (they cancelled a moment ago)
 	DR.cast = { name = name, at = t, guid = plain(guid), channel = channel and t or nil, shards = shardCount(name) }
 	-- 2.4: my own latest cast on this rider: an "accepted" or "declined" the game said before now is stale
 	local rk = name and W.Key(name)
