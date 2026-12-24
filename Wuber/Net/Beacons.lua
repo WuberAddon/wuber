@@ -1581,7 +1581,7 @@ function W.SendBeacon()
 	end
 	beacon.gen, beacon.pending, beacon.dueAt, beacon.pendSig = (beacon.gen or 0) + 1, false, nil, nil -- (a timer still out is spent)
 	beacon.forNews = nil
-	if Mod.scaleThere then W.Safe("second name", Mod.scaleThere, changed) end -- (2.9.11: my second name first, LIVE last)
+	if Mod.scaleThere then W.Safe("second name", Mod.scaleThere, changed) end -- (2.9.11: due on my second name as well)
 	W.SendChannel("D", beaconArgs(b, "", (W.CHANNEL or ""):lower()))
 	if not typeHeldBack("") then claims.told, claims.toldAt = W.RulesetSure(), now() end
 	if Mod.sentD then W.Safe("vig", Mod.sentD) end

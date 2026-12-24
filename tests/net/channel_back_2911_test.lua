@@ -83,6 +83,32 @@ test("channel back 2911: closing and opening again does not put the look back of
 	T.clean(w)
 end)
 
+test("channel back 2911: while the first name gives the driver nothing back, a new shift opens on the second one at once, also after a look at the first", function()
+	local w = world(4)
+	local d = openedOnSecond(w)
+	local one = chan(d).Name(1):lower()
+	ownCopy(w, d, function(n) if n == one then return math.huge end end)
+	ok(til(w, 150, function() return chan(d).status().lookDowns >= 1 end), "a look at the first name was made")
+	w:advance(30)
+	eq(place(d), 2, "it gave nothing: still on the second name")
+	-- closed until the next look is due or past, then opened: never on the silent name first
+	for _, rest in ipairs({ 20, 150, 200 }) do
+		T.goOffline(d)
+		w:advance(rest)
+		T.goOnline(d)
+		local onOne = 0
+		for _ = 1, 40 do
+			w:advance(0.5)
+			if place(d) == 1 then onOne = onOne + 1 end
+		end
+		eq(onOne, 0, "closed for " .. rest .. " s: half seconds spent on the silent name")
+	end
+	-- and the looks go on all the same: once it works again the driver is back
+	w.echoDelay = nil
+	ok(til(w, 2100, function() return place(d) == 1 end) ~= nil, "back once the own message comes back there")
+	T.clean(w)
+end)
+
 test("channel back 2911: others who speak on the first name never bring a driver there: without an own echo the driver stays, and looks at most five times in an hour", function()
 	local w = world(2)
 	local others = { T.driver(w, BOB), T.driver(w, BEA) }

@@ -168,7 +168,8 @@ test("both names 2911: a driver whose one message was lost speaks on the second 
 end)
 
 test("both names 2911: a driver only heard on the second name is passed on to the riders on the first one: shown below the others, bookable once they answered", function()
-	for seed = 1, 2 do
+	local passed = 0 -- (in one scene or another a table the rider asked for a moment before says it first)
+	for seed = 1, 3 do
 		local w, near, _, r1, _, out, mid = split(seed)
 		-- (tables would say it as well, later: none here, so that what is seen is what was passed on)
 		for _, c in ipairs({ near, mid }) do c.W.Mod("Net.RingList").turnTable = nil end
@@ -182,13 +183,15 @@ test("both names 2911: a driver only heard on the second name is passed on to th
 		local row = function() return r1.W.drivers[key(new)] end
 		local took = til(w, 45, function() return row() ~= nil end)
 		ok(took, "seed " .. seed .. ": listed on the first name within 45 s (" .. tostring(took) .. ")")
-		ok((turn(r1).TT.st.passed or 0) > 0 and row().told, "seed " .. seed .. ": by what was passed on")
+		ok(row().told, "seed " .. seed .. ": by what others say")
+		passed = passed + math.min(1, turn(r1).TT.st.passed or 0)
 		local list = r1.W.DriversSorted()
 		eq(list[#list].key, key(new), "seed " .. seed .. ": the cheapest, and yet under the drivers heard at first hand")
 		ok(til(w, 100, function() return row() and not row().told end), "seed " .. seed .. ": then by their own word")
 		eq(place(new), 2, "seed " .. seed .. ": the driver still speaks on the second name")
 		T.clean(w)
 	end
+	ok(passed >= 1, "by what was passed on in " .. passed .. " of 3 scenes")
 end)
 
 ---------------------------------------------------------------------------
@@ -230,7 +233,8 @@ test("both names 2911: what is passed on otherwise of a listed driver changes no
 		ok(d ~= nil and not d.told, "still listed at first hand")
 		eq(table.concat({ d.state, d.price, d.dest }, " "), table.concat({ state, price, dest }, " "), "as the driver said it")
 		for i, x in ipairs(r.W.DriversSorted()) do if x == d then eq(i, at, "at the same place in the list") end end
-		ok(til(w, 20, function() return asks(w, r, a, t) > 0 end), "and asked within 20 s")
+		-- (a driver asked just before that is asked again only K.OPEN_SKIP s after it)
+		ok(til(w, r.W.Mod("Net.RingRider").K.OPEN_SKIP + 20, function() return asks(w, r, a, t) > 0 end), "and asked soon")
 		w:advance(20)
 		d = r.W.drivers[key(a)]
 		eq(table.concat({ d.state, d.price, d.dest }, " "), table.concat({ state, price, dest }, " "), "their own answer stands")
@@ -361,7 +365,7 @@ test("both names 2911: a D with passed-on drivers stays within 250 bytes, keeps 
 	T.clean(w)
 end)
 
-test("both names 2911: one lost test message on the second name sends no driver to a third one while others are heard there", function()
+test("both names 2911: a driver whom one lost test message sent past the second name is back where the others are after a few minutes", function()
 	for seed = 1, 3 do
 		local w, out = world(seed)
 		local far, late = driver(w, "Far", 12000), driver(w, "Late", 13000)
@@ -387,7 +391,11 @@ test("both names 2911: one lost test message on the second name sends no driver 
 		late.price = 14000
 		ok(til(w, 600, function() return place(late) ~= 1 and not chan(late).doubting() end), "seed " .. seed .. ": moved on")
 		ok(lost, "seed " .. seed .. ": the first message there was lost")
-		eq(place(late), 2, "seed " .. seed .. ": on the second name, where the other one is")
+		-- (2.9.9: half an hour, the skipped name's whole rest)
+		local took = til(w, 420, function() return place(late) == 2 end)
+		ok(took, "seed " .. seed .. ": on the second name, where the other one is (" .. tostring(took) .. " s)")
+		w:advance(300)
+		eq(place(late), 2, "seed " .. seed .. ": and stays")
 		T.clean(w)
 	end
 end)

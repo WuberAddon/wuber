@@ -1616,10 +1616,10 @@ test("channel cycle 265 moderation facts (in game 13 Dec) 1: a kick or ban tells
 			if client == d and type(cname) == "string" and cname:lower() == first:lower() then joins = joins + 1 end
 			return realJoin(self, client, cname)
 		end
-		-- (2.9.11: the first name is looked at again after 90 s, then 3, 6 and 12 minutes, not only after the 30 of its skip:
-		-- most riders are there, Net.Channels CHK.LOOK_BACK. The game never let go of her here, so every look stays silent)
 		local skipLeft, looks0 = chan(d).skipLeft(first), chan(d).status().lookDowns
-		ok(skipLeft > 0 and skipLeft <= 100, "seed " .. seed .. ": left alone until the first look back (" .. skipLeft .. " s)")
+		ok(skipLeft >= 1700, "seed " .. seed .. ": skipped for its 30 minutes (" .. skipLeft .. " s)")
+		-- (2.9.11: nothing but a look back goes there meanwhile, after 90 s, then 3, 6 and 12 minutes: most riders are there,
+		-- Net.Channels CHK.LOOK_BACK. The game never let go of her here, so every look stays silent)
 		local live = false
 		until_(w, 1700, function()
 			if ourJoined(d) > 2 then three = true end

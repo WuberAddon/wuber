@@ -36,7 +36,8 @@
 --     (Net.ChannelSlots NEXT) and hears both, so that driver joins them, with no channel, and so no seat, more than before:
 --     - says it on both: while a driver lives on the second name (heard speaking there in the last K.THERE_KEEP s, for
 --       K.THERE_SURE s at least) or a rider does (asked there in the last K.ASKED_KEEP s and not on the first name in the
---       K.ASKED_LIVE s before, as one who looks everywhere), my D goes there as well, just before the one on LIVE, and my X.
+--       K.ASKED_LIVE s before, as one who looks everywhere), my D goes there as well, once the one on LIVE has come back to me
+--       (a driver in trouble there sends nothing more than before), and my X.
 --       In a world on one name nobody does, and nothing is sent. The second name's own drivers come first: a copy goes only
 --       while they would still send at once after it, by their own rule above ((K.T - rate) x K.SHARE / drivers heard there is
 --       over 1; over K.THERE_STILL for a "still here"). In a crowd few of us speak there, and pass the others on (below). A
@@ -45,15 +46,15 @@
 --       as the 250 bytes reach: news first (a driver opened, closed, or changed price, place or state), then whoever was named
 --       there longest ago. News brings my next D forward: each driver waits a time of their own, longer the more drivers are
 --       about (K.PASS_MIN, K.PASS_EACH), and whoever hears it passed on meanwhile says nothing. Only what I heard from the
---       driver myself, never what was passed on to me. What a rider makes of it: Net.RingTurn, Mod.passed.
+--       driver myself, never what was passed on to me. What a rider makes of it is the ring layer's (its passed).
 -- API: none
 -- Internals: K, Mod.second, Mod.passField, Mod.passRead, Mod.hasNews, Mod.heardOn, Mod.noteThere, Mod.shift, Mod.decide and
 --   Mod.hold (pure, for the scale test), Mod.rate, Mod.changes, Mod.drivers, Mod.noteHeard, Mod.noteChange, Mod.active,
---   Mod.lives, Mod.status, Mod.reset; hook slots on Net.Beacons: scaleHold, scaleEvery, scaleWire, scaleHeard, scaleNews,
+--   Mod.lives, Mod.echoed, Mod.status, Mod.reset; hook slots on Net.Beacons: scaleHold, scaleEvery, scaleWire, scaleHeard, scaleNews,
 --   scaleThere, scaleClosed, scalePass, scaleRead
 -- Uses: Core.Base, Net.Base, Net.Beacons, Net.ChannelSlots
--- Later: the ring layer's expiry pass (lives), Net.ChannelSlots (noteHeard, noteThere), Net.Channels (copyTo), Net.RingList (the
---   packed row), Net.RingTurn (passed), Net.Transport (W.SendChannelOn)
+-- Later: the ring layer's expiry pass (lives), its packed row and its passed, Net.ChannelSlots (noteHeard, noteThere, echoed),
+--   Net.Channels (copyTo, echoedSince), Net.Transport (W.SendChannelOn)
 -- Events: none
 -- Standalone: no
 -- Test: tests/net/channel_scale_265_test.lua, tests/net/both_names_2911_test.lua
@@ -444,6 +445,11 @@ end
 
 local sayThere, newsSoon
 
+-- Whether my last D on LIVE has come back to me: one that has not may mean that LIVE takes nothing from me now.
+local function proven()
+	return S.lastD ~= nil and chan().echoedSince(LIVE(), S.lastD)
+end
+
 -- A copy of my D on the second name, now or after its waits. changed: something in it is new.
 function sayThere(changed)
 	local name, l = Mod.second()
@@ -452,7 +458,7 @@ function sayThere(changed)
 	if not name or not inUse(l, t, true) then O.owed, O.tries = false, 0 return false end
 	if O.saidOn ~= l then O.saidOn, O.saidAt = l, -1e9 end
 	if changed then O.owed = "new" else O.owed = O.owed or t - O.saidAt >= K.EVERY * (1 - 2 * K.JITTER) end
-	if not O.owed then return false end
+	if not O.owed or not proven() then return false end -- (not proven: my echo on LIVE calls it again, Mod.echoed)
 	if math.random() < roomThere(l, t) - (O.owed == "new" and 1 or K.THERE_STILL) then
 		if BeaconsMod.dThere(name, l) then
 			O.owed, O.tries, O.saidAt, O.copies = false, 0, t, O.copies + 1
@@ -472,8 +478,14 @@ function sayThere(changed)
 	end
 	return false
 end
--- (hook, W.SendBeacon: my D goes on LIVE now)
-BeaconsMod.scaleThere = sayThere
+-- (hook, W.SendBeacon: my D goes on LIVE now) The copy is due once that D has come back.
+BeaconsMod.scaleThere = function(changed)
+	if changed then O.owed = "new" else O.owed = O.owed or now() - O.saidAt >= K.EVERY * (1 - 2 * K.JITTER) end
+end
+-- Net.ChannelSlots: my own message has come back on LIVE.
+function Mod.echoed()
+	if O.owed and not O.wait then sayThere(false) end
+end
 
 -- (hook, W.SendBeacon: I closed) My X where my copies went.
 BeaconsMod.scaleClosed = function()
@@ -591,7 +603,9 @@ function Mod.passField(l, room)
 		if e.gone then list[#list + 1] = { key = key, name = e.gone.name, state = "g", price = 0, place = e.gone.place, age = t - e.at, at = 1e9 + e.at } end
 	end
 	table.sort(list, function(a, b) if a.at ~= b.at then return a.at > b.at end return a.key < b.key end)
-	local RL, out, size = W.Mod("Net.RingList"), {}, 0
+	local RL, out, size = nil, {}, 0
+	if W.RINGS_ON then RL = W.Mod("Net.RingList") end -- rings
+	if not (RL and RL.packRow and RL.placeWire) then return nil end
 	for _, r in ipairs(list) do
 		r.mark = 1
 		local text = RL.packRow(r, 1)
@@ -609,10 +623,11 @@ end
 
 BeaconsMod.scalePass = Mod.passField
 
--- D field 35 read: rows as Net.RingList gives them ({ name, key, state, price, age, mark, place }); nothing in it is trusted.
+-- D field 35 read: rows as the packed row gives them ({ name, key, state, price, age, mark, place }); nothing in it is trusted.
 function Mod.passRead(text)
-	local RL, out = W.Mod("Net.RingList"), {}
-	if type(text) ~= "string" or #text > 200 then return out end
+	local RL, out = nil, {}
+	if W.RINGS_ON then RL = W.Mod("Net.RingList") end -- rings
+	if not (RL and RL.unpackRow and RL.placeRead) or type(text) ~= "string" or #text > 200 then return out end
 	for seg in text:gmatch("[^;]+") do
 		if #out >= K.PASS_ROWS then break end
 		local packed, place = seg:match("^([^@]+)@(.*)$")
@@ -636,12 +651,14 @@ local function bothHeard(d, f, l)
 		if had[d.key] or t - O.since >= K.PASS_FRESH then newsSoon(l, d.key) end
 		had[d.key] = sig
 	end
-	for _, r in ipairs(f[35] and Mod.passRead(f[35]) or {}) do
+	local letter
+	if W.RINGS_ON then letter = W.Mod("Net.RingList").letter end -- rings
+	for _, r in ipairs(letter and f[35] and Mod.passRead(f[35]) or {}) do
 		-- (only what I would say as well: wrong news keeps nobody from passing on the right one)
 		local news, row = sub(O.news, l), W.drivers[r.key]
 		local gone = news[r.key] and news[r.key].gone
 		if gone and r.state == "g" or not gone and row and not row.told and row.price == r.price
-			and W.Mod("Net.RingList").letter(row.saidState or row.state) == r.state then
+			and letter(row.saidState or row.state) == r.state then
 			sub(O.told, l)[r.key], news[r.key] = t, nil
 		end
 	end
@@ -650,9 +667,10 @@ Mod.bothHeard = bothHeard
 
 -- (hook, Net.Beacons heardBeacon: the D's driver is on the list now) A rider reads whom that driver passes on.
 BeaconsMod.scaleRead = function(d, f)
-	local mine = O.read == d.key
+	local mine, passed = O.read == d.key, nil
 	O.read = nil
-	if mine then W.Mod("Net.RingTurn").passed(d.key, Mod.passRead(f[35])) end
+	if W.RINGS_ON then passed = W.Mod("Net.RingTurn").passed end -- rings
+	if mine and passed then passed(d.key, Mod.passRead(f[35])) end
 end
 
 function Mod.status()

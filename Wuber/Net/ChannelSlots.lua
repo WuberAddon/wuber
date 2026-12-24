@@ -56,10 +56,12 @@
 --   message, or since she was in it) and K.SILENT_VOICES or more voices name it, the voices naming it that are older than
 --   its last message are set aside until those drivers speak again (Mod.noteNamed), or until the name she went to has
 --   given her nothing at all for K.ASIDE_LAPSE s either (then they count again). 2.9.11, a deaf name: a rider can sit in a
---   name and be given nothing (put out of it, or it is full; the game tells her neither). When it gave her no message in the
---   time its drivers must have spoken twice (K.DEAF_WAIT s for two of them, K.SILENT for eight or more) while another name
---   gave her one in the last K.DEAF_SEEN s or a voice names another one, it is no place of hers for K.DEAF_KEEP s, whoever
---   names it, or until the name she went to gives her nothing for K.DEAF_WAIT s either. The bridge: the next
+--   name and be given nothing (put out of it, or it is full; the game tells her neither). Quiet alone proves nothing: at a
+--   quiet hour a driver speaks every nine minutes. It is deaf when a voice names it and her own question there did not come
+--   back either, or two voices name it and it gave her nothing for K.DEAF_WAIT s, longer than any driver may be silent, while
+--   another name gave her a message in the last K.DEAF_SEEN s or a voice names another one. Then it is no place of hers for
+--   K.DEAF_FIRST s, K.DEAF_KEEP s when it still gives her nothing after that, or until the name she went to gives her
+--   nothing for K.DEAF_BACK s. The bridge: the next
 --   place too only when K.VOICES_MIN or more voices, and at least K.BRIDGE_SHARE of all, name it; at most K.BRIDGE_MAX s,
 --   and not again until the most-named place changes. No voice: the name she last heard a driver on (saved apart,
 --   heardLive), else the Helper's live name (W.HelperChannelHint), else place 1 (the faction's first name, or the first
@@ -110,9 +112,12 @@ local K = {
 	LOCK_LOOK = 30,     -- s: a lock Net.Channels was told of this recently makes a rider's failed join wait the ladder
 	SILENT = 90,        -- s with no message at all on the name a rider is in ...
 	SILENT_VOICES = 10, -- ... while this many voices name it: the voices older than its last message are set aside
-	DEAF_WAIT = 330,    -- (2.9.11) s with no message at all on a name one or two voices name, half that for four ...
+	DEAF_WAIT = 600,    -- (2.9.11) s with no message at all on a name two voices name (an open driver speaks at least every 540 s,
+	--                     Net.ChannelScale FLOOR_MAX) ...
 	DEAF_SEEN = 1800,   -- ... while another name gave her a message in these s, or a voice names one ...
-	DEAF_KEEP = 1800,   -- ... and it is no place of hers this long
+	DEAF_FIRST = 300,   -- ... and it is no place of hers this long the first time ...
+	DEAF_KEEP = 1800,   -- ... and this long when it goes on giving her nothing
+	DEAF_BACK = 330,    -- s: the name she went to gave her nothing at all this long: the deaf one is a place again
 	ASIDE_LAPSE = 45,   -- s: the name she went to after that gave her nothing at all this long: the set-aside voices count again
 	X_ECHO = 10,        -- s her X has to come back in ...
 	X_AGAIN = 20,       -- ... else it goes once more this long after the first
@@ -262,6 +267,7 @@ local S = {
 	inSince = {},      -- [lower name] = now(): since when that name is in her list (the look that first saw it)
 	aside = {},        -- [driver key] = true: her voice is set aside by the silent-name rule until she speaks again
 	deaf = {},         -- [lower name] = until when it is no place of hers: it gave her nothing (2.9.11); deafName: the last one
+	wasDeaf = {},      -- [lower name] = true: it was deaf, and nothing came on it since
 	lockSeen = {},     -- [lower name] = now(): a lock told on that name already counted for a rider's wait
 	asideName = nil,   -- the silent name whose voices were set aside
 	askedOn = {},      -- [lower name] = now(): her last cold Q on that name (the look round passes it over, K.ROUND_ASKED)
@@ -487,17 +493,18 @@ local function mostNamed(counts, fresh)
 	return best, bn
 end
 
--- The name she is in (l, its place) has given her nothing for quiet s (her own question did not come back either: enough
--- on its own); counts: the voices by place (Mod.named).
+-- The name she is in (l, its place) has given her nothing for quiet s (K.SILENT at least); counts: the voices by place
+-- (Mod.named). Deaf by proof only (the header): others who name another place never take her off a name that is merely quiet.
 local function deafName(l, place, quiet, counts)
 	local voices, life = counts[place] or 0, false
-	if voices < 1 or S.noEcho ~= l and quiet < math.max(K.SILENT, math.min(K.DEAF_WAIT, 2 * K.DEAF_WAIT / voices)) then return end
+	if voices < 1 or S.noEcho ~= l and not S.wasDeaf[l] and (voices < 2 or quiet < K.DEAF_WAIT) then return end
 	for i in pairs(counts) do life = life or i ~= place end
 	for other, at in pairs(S.msgAt) do
 		life = life or other ~= l and not isOld(other) and Mod.placeOf(other) ~= nil and now() - at <= K.DEAF_SEEN
 	end
 	if not life then return end
-	S.deaf[l], S.deafName, S.noEcho = now() + K.DEAF_KEEP, l, nil
+	S.deaf[l], S.deafName, S.noEcho = now() + (S.wasDeaf[l] and K.DEAF_KEEP or K.DEAF_FIRST), l, nil
+	S.wasDeaf[l] = true
 	S.stats.deaf = (S.stats.deaf or 0) + 1
 	say("deaf", place)
 end
@@ -538,7 +545,7 @@ local function asideLapse()
 	local was = S.asideName
 	local l = lower(W.CHANNEL)
 	local quiet = l and S.inSince[l] and now() - math.max(S.msgAt[l] or -1e9, S.inSince[l])
-	if S.deafName and quiet and l ~= S.deafName and quiet >= K.DEAF_WAIT then S.deaf, S.deafName = {}, nil end
+	if S.deafName and quiet and l ~= S.deafName and quiet >= K.DEAF_BACK then S.deaf, S.deafName = {}, nil end
 	if not was or not l or l == was or not S.inSince[l] then return end
 	local last = math.max(S.msgAt[l] or -1e9, S.inSince[l])
 	if now() - last < K.ASIDE_LAPSE then return end
@@ -1273,7 +1280,7 @@ function Mod.heard(kind, key, f, chanName, localID)
 	if not Mod.on() then return nil end
 	local C = chan()
 	if not l or not (C.isName and C.isName(l)) then return nil end
-	S.msgAt[l], S.deaf[l] = now(), nil -- (B13 v4: the name delivered a message)
+	S.msgAt[l], S.deaf[l], S.wasDeaf[l] = now(), nil, nil -- (B13 v4: the name delivered a message)
 	if S.noEcho == l then S.noEcho = nil end
 	local live = lower(W.CHANNEL)
 	local scale = W.Mod("Net.ChannelScale")
@@ -1312,10 +1319,12 @@ function Mod.echo(chanName, localID)
 	if chan().isCopy and chan().isCopy(l) then return end -- (2.9.11: a copy's, Net.ChannelScale: it proves nothing about LIVE)
 	S.echoAt = now()
 	if S.noEcho == l then S.noEcho = nil end
+	S.deaf[l or ""], S.wasDeaf[l or ""] = nil, nil
 	provenLive(l)
 	if not Mod.on() then return end
 	local scale = W.Mod("Net.ChannelScale")
 	if scale.noteHeard and l == lower(W.CHANNEL) then scale.noteHeard(true, "echo", nil) end
+	if scale.echoed and l == lower(W.CHANNEL) then W.Safe("second name", scale.echoed) end -- (2.9.11: now my copy may go)
 	if S.sentAt and W.ChannelLogOn == true then
 		say("echo", tostring(l) .. " " .. string.format("%.1f", now() - S.sentAt))
 		S.sentAt = nil
@@ -2000,7 +2009,7 @@ function Mod.reset()
 	S.eatsAt = nil
 	S.bridges, S.leftAt, S.x = {}, {}, nil
 	S.msgAt, S.inSince, S.aside, S.lockSeen, S.asideName = {}, {}, {}, {}, nil
-	S.deaf, S.deafName, S.noEcho = {}, nil, nil
+	S.deaf, S.wasDeaf, S.deafName, S.noEcho = {}, {}, nil, nil
 	S.lastJoin, S.lastLive, S.liveSince, S.loadAt = -1e9, nil, -1e9, -1e9
 	S.sentAt, S.echoAt, S.lastChan, S.places, Mod.silentAt = nil, -1e9, nil, {}, nil
 	S.cold, S.coldSending, S.coldSeen, S.coldRider, S.coldAnswers, S.coldLater = nil, false, {}, {}, {}, {}
