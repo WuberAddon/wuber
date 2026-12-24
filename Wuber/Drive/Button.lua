@@ -1222,7 +1222,7 @@ function B.Clicked()
 			end
 		end
 	end
-	if plan.box and DR.OpenBox then DR.OpenBox(plan.box.c, plan.box.kind) end
+	if plan.box and DR.OpenBox then DR.OpenBox(plan.box.c, plan.box.kind, plan.box.mine) end
 	-- what was noted is not noted twice, should a second click come before the next plan
 	b.plan = { marks = {}, color = plan.color, title = plan.title, sub = plan.sub, type = plan.type, paused = plan.paused }
 	call("Changed")

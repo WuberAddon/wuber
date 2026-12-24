@@ -509,11 +509,13 @@ function DR.TakesFare(k, warlock)
 	return warlock == true
 end
 
--- Who the rider pays: the summoner's full name, when it is not this window.
-local function payeeOf(c)
-	local k = call("Payee", c.name)
-	if not k or k == W.myKey or not DR.TakesFare(k, true) then return nil end
-	return call("NameOf", k) or nil
+-- Who the rider pays: the summoner's full name, when it is not this window. (2.9.13) Another Warlock named before broke their cast
+-- off and I summon: my own name, or the rider's window would keep theirs. Nobody while it is open who casts (DR.FareOpen).
+local function payeeOf(c, r)
+	local k = call("FareOpen", c) ~= true and call("Payee", c.name)
+	if not k or k == W.myKey or not DR.TakesFare(k, true) then return r.payTold and W.Me() or nil end
+	r.payTold = call("NameOf", k) or nil
+	return r.payTold
 end
 
 -- The others who may take the fare (full names, not this window): the rider's app warns about a trade with anyone it
@@ -536,7 +538,7 @@ local function sendStage(c, r)
 	local rank = STAGE_RANK[stage]
 	if rank <= (r.stage or 0) then return end -- sent already (or a later one)
 	r.stage = rank
-	W.SendStage(r.id, stage, r.buyer, payeeOf(c), crewNames())
+	W.SendStage(r.id, stage, r.buyer, payeeOf(c, r), crewNames())
 	if stage == "paid" or stage == "done" then r.over = true end
 end
 

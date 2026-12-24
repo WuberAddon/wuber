@@ -314,27 +314,29 @@ local function castStep(plan, add, whisperOf, mode)
 		return l
 	end
 	local summon, greets, calledOut
-	if mode == "macro" and owesGreet(up) then
-		local greet = whisperOf(up, "greet")
+	-- (2.9.13) again: another Warlock's greeting named them, their summon broke off, and now it is mine
+	local owes, again = owesGreet(up), call("GreetAgain", up) == true
+	if mode == "macro" and (owes or again) then
+		local greet = whisperOf(DR.GreetRow(up), "greet")
 		-- (2.9.12) a long greeting leaves no room for the whole callout: its few words go instead. Neither fits: only the
 		-- callout stays out; the greeting and the summon go as ever
 		if callout and (add(withCast({ greet, callout }), true) or brief and add(withCast({ greet, brief }), true)) then
 			summon, greets, calledOut = up, true, true
 		elseif add(withCast({ greet })) then
 			summon, greets = up, true
-		elseif plan.lines == 0 and add({ greet }) then
+		elseif owes and plan.lines == 0 and add({ whisperOf(DR.GreetRow(up, true), "greet") }) then
 			-- too long for one macro: the greeting now, the cast on the next click
 			marks[#marks + 1] = { kind = "greet", c = up }
 			doing[#doing + 1] = W.Lf("Greet %s", short(up.name))
 			says[#says + 1] = W.Lf("whispers %s the greeting (the summon is the next click)", short(up.name))
 		end
 		-- otherwise this click is full: the summon, with its greeting, is the next one
-	elseif callout and add(withCast({ callout }), true) then
-		summon, calledOut = up, true
-		if mode == "box" and owesGreet(up) and not plan.box then plan.box = { c = up, kind = "greet" } end
-	elseif add(cast) then
-		summon = up
-		if mode == "box" and owesGreet(up) and not plan.box then plan.box = { c = up, kind = "greet" } end
+	end
+	-- (a second greeting never costs a click: no room for it, and the summon goes without)
+	if not summon and not (mode == "macro" and owes) then
+		if callout and add(withCast({ callout }), true) then summon, calledOut = up, true
+		elseif add(cast) then summon = up end
+		if summon and mode == "box" and (owes or again) and not plan.box then plan.box = { c = up, kind = "greet", mine = true } end
 	end
 	if summon then
 		if greets then marks[#marks + 1] = { kind = "greet", c = up } end
