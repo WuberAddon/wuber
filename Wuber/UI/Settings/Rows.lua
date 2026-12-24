@@ -2110,8 +2110,8 @@ local function sync8()
 	for _, key in ipairs({ "drive.regularsAfter", "drive.regularsOff" }) do
 		local row = c[key] and c[key]:GetParent()
 		if row and row.desc then
-			row.desc:SetText(other and W.L["Follows your captain's setting."]
-				or call(DR().RegularsIdle) == true and W.L["Your price is already the lowest."] or W.L["Empty: off."])
+			local idle = not other and call(DR().RegularsIdle) == true
+			row.desc:SetText(other and W.L["Follows your captain's setting."] or idle and W.L["Your price is already the lowest."] or W.L["Empty: off."])
 		end
 	end
 	local kseg = c["drive.kickAfter"]
