@@ -773,7 +773,8 @@ local function shown(d)
 end
 local function otherwise(row, d)
 	return (d.saidState or d.state) ~= I().STATE[row.state] or d.price ~= row.price
-		or not W.SamePlace(d.told and d.toldPlace or d.dest or "", row.place or "")
+		-- (both as they travel: a door goes out as its city, a new town as its zone or as "Unknown")
+		or not W.SamePlace(W.PlaceWireText(d.told and d.toldPlace or d.dest or ""), W.PlaceWireText(row.place or ""))
 end
 function Mod.passed(from, rows)
 	local t, by, me = now(), W.drivers[from], base().myKey()
