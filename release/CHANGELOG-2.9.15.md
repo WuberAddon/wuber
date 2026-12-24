@@ -3,4 +3,7 @@
 ## For riders
 - **The rest of the false "They've just closed":** Wuber now also checks drivers it only knows about from other drivers. Someone your request can't get to normally isn't shown any more. While it checks, an empty list says "Searching...".
 
+## For drivers
+- **Crews link up again:** sometimes the crew invitation never showed on the other Warlock. That's mended: send it again and press Yes there.
+
 More guides and details are on [wuber.io](https://wuber.io/) · [Get Wuber on CurseForge](https://www.curseforge.com/wow/addons/wuber)
