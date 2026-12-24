@@ -103,6 +103,12 @@ function DR.AgreedPrice(c)
 	return a
 end
 
+-- Another window of my crew with Wuber leads the group.
+local function crewLeads()
+	local k = DR.LeaderOf()
+	return k ~= nil and DR.TrustKey(k) and DR.peers[k] ~= nil
+end
+
 -- The fare of a new ride for c: the deal heard just now (the first accepted price wins), else a deal kept on the
 -- record, else the driver's effective price.
 local function rideFare(c)
@@ -111,7 +117,8 @@ local function rideFare(c)
 		c.agreed, c.agreedFor, c.agreedAt = dealNow.price, dealNow.place, GetTime()
 	end
 	-- (regulars, off unless set) a returning rider's lower price is kept like a deal: the first price set wins
-	if c and not c.agreed and DR.RegularPrice then
+	-- (2.9.13) by the rule of the crew window that takes the riders: the others hear the fare from it
+	if c and not c.agreed and DR.RegularPrice and not crewLeads() then
 		local reg = DR.RegularPrice(c.name, c.forPlace or c.askedFor)
 		if reg then c.agreed, c.agreedFor, c.agreedAt = reg, c.forPlace or c.askedFor, GetTime() end
 	end

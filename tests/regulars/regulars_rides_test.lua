@@ -183,3 +183,33 @@ test("regulars rides 7: a crew member's Settings say that the captain's rule cou
 	eq(words(), "Empty: off.", "a member who leads the group takes the riders by their own rule")
 	T.clean(w)
 end)
+
+test("regulars rides 8: a regular invited by hand costs the same in every crew window, by the rule of the one that leads", function()
+	for lead = 1, 2 do
+		local w = T.newWorld()
+		local names, cs = { ANITA, T.BOB }, {}
+		for i, n in ipairs(names) do
+			cs[i] = T.driver(w, n, { spot = "Ratchet", saved = { Wuber = { chars = { [key(n)] = {
+				crew = { { name = names[3 - i], role = "lock", app = true }, { name = "Cam Helper", role = "helper", app = true } }, captain = i == 2 and ANITA or "", wizard = true, price = 2 * GOLD } } } } })
+		end
+		local mage = w:addClient("Cam Helper", { spot = "Ratchet", class = "MAGE", saved = { Wuber = { chars = { [key("Cam Helper")] = {
+			crew = { { name = ANITA, role = "lock", app = true } }, captain = ANITA, wizard = true, price = GOLD } } } } })
+		w:group({ names[lead], names[3 - lead], "Cam Helper" })
+		T.settle(w)
+		cs[1].W.Drive.SetOpen(true)
+		w:advance(5)
+		for i, c in ipairs(cs) do
+			c.W.Drive.char().price = 2 * GOLD
+			c.W.Drive.SetRegulars(3, i == lead and 10 or 30)
+			for n = 1, 3 do c.W.Drive.Log().rides[n] = table.concat({ c.env.time() - n * 86400, 20000, "Dan Miller", "Ratchet", "t", 20000 }, ",") end
+		end
+		w:addBot("Dan Miller", { spot = "Orgrimmar", acceptsInvites = true })
+		cs[lead].env.C_PartyInfo.InviteUnit("Dan Miller")
+		w:advance(6)
+		for _, c in ipairs({ cs[1], cs[2], mage }) do
+			local row = c.W.Drive.customers["dan miller"]
+			eq(row and row.price, 18000, c.player.name .. ", window " .. lead .. " leads")
+		end
+		T.clean(w)
+	end
+end)

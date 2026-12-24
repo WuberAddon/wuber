@@ -360,6 +360,11 @@ end
 -- (#792) a rider stamped Gifted before they joined: the crew windows can hear it now
 W.Listen("DRIVE_STATE", function(c, was)
 	if type(c) == "table" and c.gifted and c.state == "joined" and was ~= "joined" then DR.SendState(c) end
+	-- (2.9.13) a lower fare agreed here (a regular's, too) for a rider the crew did not hear of: every window asks for the same.
+	-- Again at the cast: at the join another window may not see them in the group yet
+	if type(c) == "table" and c.agreed and c.state ~= was and (c.state == "joined" or c.state == "summoning") and W.InGroup() and DR.IsLeader() then
+		DR.SendState(c)
+	end
 end)
 
 -- CFG: open (selling), price, maxGroup, kick, whisperMode, dest; 2.1: stations, mode, raid running;
