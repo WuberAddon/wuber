@@ -276,10 +276,35 @@ DR.LEFT_KEEP = 120
 -- (H24-12) END and HELP of a summon are still counted this long after it ended (or, for END, after its CAST)
 local LATE_END, LATE_HELP = 120, 20
 
+-- (2.9.13) A rider without a Wuber ride who paid early and left before their summon is still owed it (one with a Wuber ride asks
+-- for a raincheck): W.db.drive.paidEarly[key] = { paid, at }. Back within PAID_EARLY seconds, their next row has that gold on it,
+-- once: it is taken off the book as it goes on the row.
+local PAID_EARLY = 1800
+
+local function keepEarly(c)
+	if not c.prepaid or c.state ~= "joined" or c.wuberRide or c.voucher or (c.paid or 0) <= 0 then return end
+	local book, t = DR.db.paidEarly or {}, time()
+	for k, e in pairs(book) do if t - (e.at or 0) > PAID_EARLY then book[k] = nil end end
+	book[c.key] = { paid = c.paid, at = t }
+	DR.db.paidEarly = book
+	W.Print(W.ShowName(c.name, "rider", "as") .. " " .. W.L["left the group before the summon"] .. " · " .. W.L["paid"] .. " " .. W.Money(c.paid))
+end
+
+local function takeEarly(c)
+	local e = DR.db.paidEarly and DR.db.paidEarly[c.key]
+	if not e or c.wuberRide or c.gifted or (c.paid or 0) > 0 or (c.tries or 0) > 0 then return end
+	DR.db.paidEarly[c.key] = nil
+	if time() - (e.at or 0) > PAID_EARLY then return end
+	c.paid = e.paid
+	if DR.Due(c) <= 0 then c.prepaid, c.greeted = true, true end
+	DR.Changed()
+end
+
 function DR.Remove(c, why)
 	if not c then return end
 	if DR.customers[c.key] == c then
 		DR.customers[c.key] = nil
+		if why == "left" or why == "missing" then keepEarly(c) end
 		if why == "left" then
 			-- (H24-13) a PAID can come after the rider left: remember them a while so it still shows
 			local now = GetTime()
@@ -1876,6 +1901,8 @@ local function applyState(c, key, mine, a, b, c3, d, e, f, price, ride, from)
 	c.caster = c.caster or (c3 and W.Key(c3)) or nil
 	c.paid = math.max(c.paid or 0, math.min(99999999, W.Int(d) or 0))
 	c.cashier = c.cashier or (e and W.Key(e)) or nil
+	-- (2.9.13) paid before the first summon, told to a window that did not see it
+	if gold and c.state == "joined" and (c.tries or 0) == 0 and c.paid > 0 and DR.Due(c) <= 0 and not (f or ""):find("[sGv]") then c.prepaid = true end
 	local flags = f or ""
 	if flags:find("g", 1, true) then c.greeted = true end
 	if flags:find("t", 1, true) then c.thanked = true end
@@ -2457,6 +2484,7 @@ function DR.QueueTick(now)
 			end
 		elseif state == "joined" or state == "summoning" or state == "waiting" then
 			local dropped = false
+			if state == "joined" then takeEarly(c) end
 			if unit and DR.Online(unit) == false then
 				c.offlineAt = c.offlineAt or now
 				if now - c.offlineAt >= DR.OFFLINE_GRACE then
