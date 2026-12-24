@@ -3,7 +3,7 @@
 --   positions and travel time saved.
 -- API: W.PLACES, W.CleanDest, W.NormPlace, W.ExactPlace, W.FindPlace, W.SearchPlaces, W.PlaceAt,
 --   W.MyPosition, W.DestHere, W.SamePlace, W.ZoneHere, W.SPAM_WORDS, W.SpamReason, W.SentenceSpam,
---   W.CleanService, W.PlaceLabel,
+--   W.CleanService, W.PlainName, W.PlaceLabel,
 --   W.PlaceFromWords, W.PlaceForMe, W.InZone, W.GoesTo, W.EditDistance, W.TyposAllowed,
 --   W.ValidDest, W.WorldPos, W.PlaceWorld, W.CROSSINGS, W.SUMMON_SECS, W.TravelSaved, W.TimeValue,
 --   W.PLACES_WIRE_MAX, W.PlaceSide, W.PlaceUsable, W.PlaceWire, W.PlaceWireText, W.PlaceMatch, W.PlaceFromWire, W.PlaceFromBeacon, W.TownNear,
@@ -1200,18 +1200,62 @@ function W.SentenceSpam(text, own)
 	return why
 end
 
+-- (2.9.13) What a D says for a driver who set no service name: the plain English letters of the character's name ("Bjrn" of Björn),
+-- "Driver" when none are left. Every release sends it so and shows no more than that, so it stays so on the wire (Net.Beacons);
+-- who hears it gets the whole name back, which they know from the game (W.CleanService).
+function W.PlainName(service)
+	if type(service) ~= "string" or not service:find("[\128-\255]") then return service end
+	local s = W.CleanDest(service)
+	return s ~= "" and s or "Driver"
+end
+
+-- The whole UTF-8 letters of a text: half ones, control characters and what is invisible or turns the direction of a line go.
+local function wholeLetters(text)
+	local out, i = {}, 1
+	while i <= #text do
+		local a, b, c, d = text:byte(i, i + 3)
+		local n = a < 128 and 1 or a >= 194 and a < 224 and 2 or a >= 224 and a < 240 and 3 or a >= 240 and a < 245 and 4 or 0
+		local ch = text:sub(i, i + n - 1)
+		local code = -1
+		if n == 1 then code = a
+		elseif n > 1 and #ch == n and ch:find("^.[\128-\191]+$") then
+			code = n == 2 and (a - 192) * 64 + b - 128 or n == 3 and (a - 224) * 4096 + (b - 128) * 64 + c - 128
+				or (a - 240) * 262144 + (b - 128) * 4096 + (c - 128) * 64 + d - 128
+			if n == 3 and code < 0x800 or n == 4 and code < 0x10000 then code = -1 end
+		end
+		if code >= 32 and not (code >= 0x7F and code < 0xA0) and code ~= 0xAD and code ~= 0x61C and not (code >= 0x2000 and code <= 0x206F)
+			and code ~= 0x3164 and not (code >= 0xD800 and code <= 0xF8FF) and not (code >= 0xFE00 and code <= 0xFE0F) and code ~= 0xFEFF then
+			out[#out + 1] = ch
+		end
+		i = i + (code >= 0 and n or 1)
+	end
+	return table.concat(out)
+end
+
+-- A character's own name as the title of their row: whole, in whatever letters it is written (one in plain letters as before)
+local function ownName(name)
+	name = str(name) or ""
+	if name:find("[\128-\255]") then
+		local s = wholeLetters(W.CleanName and W.CleanName(name) or W.Clean(name, 60))
+		if s:find("[%w\128-\255]") then return s end
+	end
+	local s = W.CleanDest(name)
+	return s ~= "" and s or "Driver"
+end
+
 -- A driver's service name as riders may see it: letters, digits, spaces, ' and -, at most
 -- 24 characters; a spammy one (W.SpamReason) or an empty one becomes `fallbackName` (the
--- driver's full name). Returns the name, and the reason when it was refused.
+-- driver's full name, 2.9.13: whole, also when `text` is what W.PlainName leaves of it). Returns the name, and the reason
+-- when it was refused.
 function W.CleanService(text, fallbackName)
 	local raw = W.Clean(W.Plain(text) or "", 96)
 	local why = W.SpamReason(raw)
 	local s = raw:gsub("[^%w '%-]", ""):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
 	s = W.Clean(s, 24):gsub(" $", "")
-	if why or s == "" then
-		local fb = W.CleanDest(fallbackName or "")
-		if fb == "" then fb = "Driver" end
-		return fb, why
+	if why or s == "" then return ownName(fallbackName), why end
+	if fallbackName then
+		local sent = W.PlainName(fallbackName)
+		if s == sent or #sent > 24 and s == W.Clean(sent, 24):gsub(" $", "") then return ownName(fallbackName), nil end
 	end
 	return s, nil
 end

@@ -428,7 +428,7 @@ end
 
 -- The message filled in, not yet cut: Wuber's own wording in the driver's language comes back cleaned with true when
 -- it fits limit bytes, and as nil when it does not (DR.Text then makes the whole line in English).
-local function filled(kind, c, draft, limit)
+local function filledAs(service, kind, c, draft, limit)
 	local template = DR.Template(kind)
 	local to, other, paidKey = payto(c, kind, type(draft) == "string" and draft ~= "")
 	if other and DR.PAYTO_TEMPLATES[kind] and template == DR.TEMPLATES[kind] then template = DR.PAYTO_TEMPLATES[kind] end
@@ -446,7 +446,7 @@ local function filled(kind, c, draft, limit)
 		return DR.ShortOf(W.Key(v) or v) or W.Short(v)
 	end
 	local vars = {
-		service = DR.ServiceName(),
+		service = service,
 		guild = guildName(),
 		dest = str1(c and c.movedTo) or (call("MultiStation") == true and str1(c and c.station)) or dest,
 		from = c and str1(c.from) or nil,
@@ -476,6 +476,19 @@ local function filled(kind, c, draft, limit)
 		text = fill(namePaid(written, paidKey, vars.payto), vars)
 	end
 	return text
+end
+
+-- (2.9.13) Their own name stands whole for the service. Other letters take two or three bytes each: where a line has no
+-- room for it, the first name, then what stood there until 2.9.12, so that no line is cut that was not.
+local function filled(kind, c, draft, limit)
+	local service = DR.ServiceName()
+	local text, own = filledAs(service, kind, c, draft, limit)
+	if service ~= W.Me() or not service:find("[\128-\255]") then return text, own end
+	for _, short in ipairs({ W.Short(service), W.PlainName(service) }) do
+		if own or text and #W.Clean(text, 4000) <= limit then break end
+		text, own = filledAs(short, kind, c, draft, limit)
+	end
+	return text, own
 end
 
 -- The filled-in text of one message. `c` is the customer (none for the advert), or for the

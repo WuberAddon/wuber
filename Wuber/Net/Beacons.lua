@@ -1348,7 +1348,7 @@ local function beaconArgs(b, to, on)
 	-- that nobody takes a driver in the halls below for one up there (W.PlaceFromBeacon). An older copy still reads Undercity.
 	local up = mapID and W.ExactPlace(b.dest or "")
 	if up and up.under == mapID and (W.DestHere()) == up.name then mapID, x, y = up.mapID, math.floor(up.x * 1000 + 0.5), math.floor(up.y * 1000 + 0.5) end
-	local t = { dest, mapID, x, y, b.price, b.service, b.state, b.team, b.seats, W.Faction(),
+	local t = { dest, mapID, x, y, b.price, W.PlainName(b.service), b.state, b.team, b.seats, W.Faction(),
 		W.WireVersion(), b.badge, b.queue, chanFlag(), W.RealmHere(), b.unlisted and "0" or "1" }
 	local tail = { b.summoner, (b.danger or 0) > 0 and (b.danger .. ":" .. (b.dangerSecs or 0)) or nil,
 		b.showPass and "1" or nil, (W.EmblemFlag and W.EmblemFlag()) or nil, b.avgSummon, b.rank }
