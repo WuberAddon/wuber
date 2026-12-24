@@ -5146,10 +5146,6 @@ L["Happy Christmas from Wuber! Thank you for every ride."] = "Wuber 祝你聖誕
 L["Your price is already the lowest."] = "你的價格已經是最低價。"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
--- L["Mark the player being summoned"] = "標記正在召喚的玩家"
--- L["Puts a raid marker on the rider when your summon starts."] = "開始召喚時為乘客加上團隊標記。"
--- L["On: when your summon starts on a rider, puts a free raid marker on them (prefers Star through Square, and only uses Cross or Skull if those are taken). If all 8 markers are used, moves the oldest finished Wuber marker. Keeps the marker after arrival, and clears only Wuber's own marker when the ride ends, the rider leaves the group, or you stop or pause driving. Never replaces or clears markers set by the group, and never runs in combat, dungeons, raids, battlegrounds, arenas, or instance groups. In a raid you need leader or assistant; in a party anyone can mark. Off: never sets raid markers."] = "開啟：開始召喚乘客時，為其加上空閒的團隊標記（優先使用星星到方塊，僅在這些已被使用時才使用叉叉或骷髏）。若 8 個標記都已被使用，則移動最早完成的 Wuber 標記。乘客抵達後保留標記，僅在行程結束、乘客離隊或你停止或暫停接單時清除 Wuber 自己設定的標記。絕不替換或清除隊伍已有的標記，且絕不在戰鬥中、地城、團隊副本、戰場、競技場或副本隊伍中執行。在團隊中需要團長或助理權限；在小隊中任何人都可以標記。關閉：從不設定團隊標記。"
--- L["mark marker raid target icon star circle diamond triangle moon square cross skull summon"] = "標記 團隊標記 目標 圖示 星星 大餅 菱形 三角 月亮 方塊 叉叉 十字 骷髏 召喚"
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper 已安裝，但還沒有此角色的司機清單。"
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "請透過時鐘旁的圖示開啟它，勾選此角色，然後輸入 /reload。"
 -- L["BALLER MODE shades over head"] = "頭頂 BALLER 模式墨鏡"

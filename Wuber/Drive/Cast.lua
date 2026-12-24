@@ -232,12 +232,14 @@ end
 
 -- (2.9.12) The same line in its fewest words, for a click whose macro has no room for the long one.
 local function sayBrief(name)
-	local hide = type(W.StreamOn) == "function" and W.StreamOn() -- (streaming, names hidden: no name here either)
-	if type(DR.SaidLf) == "function" then
-		if hide then return (DR.SaidLf("Summoning")) end
-		return (DR.SaidLf("Summoning %s", W.Short(name)))
+	local said = type(DR.SaidLf) == "function"
+	if type(W.StreamOn) == "function" and W.StreamOn() then -- (streaming, names hidden: no name here either)
+		if said then return (DR.SaidLf("Summoning")) end
+		return W.L["Summoning"]
 	end
-	return hide and W.L["Summoning"] or W.Lf("Summoning %s", W.Short(name))
+	local who = W.Short(name)
+	if said then return (DR.SaidLf("Summoning %s", who)) end
+	return W.Lf("Summoning %s", who)
 end
 
 -- The line for the click's macro, and the short one; nil when none is due.

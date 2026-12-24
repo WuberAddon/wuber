@@ -5146,10 +5146,6 @@ L["Happy Christmas from Wuber! Thank you for every ride."] = "Wuber가 전하는
 L["Your price is already the lowest."] = "이미 가장 낮은 가격입니다."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
--- L["Mark the player being summoned"] = "소환 중인 플레이어 징표 표시"
--- L["Puts a raid marker on the rider when your summon starts."] = "소환이 시작될 때 탑승객에게 공격대 징표를 붙입니다."
--- L["On: when your summon starts on a rider, puts a free raid marker on them (prefers Star through Square, and only uses Cross or Skull if those are taken). If all 8 markers are used, moves the oldest finished Wuber marker. Keeps the marker after arrival, and clears only Wuber's own marker when the ride ends, the rider leaves the group, or you stop or pause driving. Never replaces or clears markers set by the group, and never runs in combat, dungeons, raids, battlegrounds, arenas, or instance groups. In a raid you need leader or assistant; in a party anyone can mark. Off: never sets raid markers."] = "켜짐: 탑승객을 소환하기 시작하면 빈 공격대 징표를 붙입니다(별부터 네모까지 우선 사용하며, 모두 사용 중일 때만 가위표와 해골을 사용). 8개 징표가 모두 사용 중이면 완료된 가장 오래된 Wuber 징표를 옮깁니다. 도착 후에도 징표를 유지하며, 탑승이 끝나거나 탑승객이 그룹을 떠나거나 운행을 중지/일시정지할 때 Wuber가 붙인 징표만 지웁니다. 그룹이 붙인 징표는 절대 바꾸거나 지우지 않으며, 전투, 던전, 공격대 인스턴스, 전장, 투기장, 인스턴스 파티에서는 작동하지 않습니다. 공격대에서는 공대장 또는 부공대장 권한이 필요하며, 파티에서는 누구나 표시할 수 있습니다. 꺼짐: 공격대 징표를 붙이지 않습니다."
--- L["mark marker raid target icon star circle diamond triangle moon square cross skull summon"] = "징표 표시 공격대 대상 아이콘 별 동그라미 다이아몬드 역삼각형 달 네모 가위표 엑스 해골 소환"
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper가 설치되어 있지만 이 캐릭터의 기사 목록이 아직 없습니다."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "시계 옆 아이콘으로 열고 이 캐릭터를 체크한 뒤 /reload를 입력하세요."
 -- L["BALLER MODE shades over head"] = "머리 위 BALLER 모드 선글라스"

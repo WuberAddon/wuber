@@ -481,4 +481,13 @@ return {
 		build = nil,
 		offline = "tests/fx/glow_up_test.lua: your own glow's feet follow your race's height: a Gnome's ring sits higher, an unknown race or no UnitRace is medium",
 	},
+	{
+		name = "UnitInRange",
+		calls = 1,
+		first = "Wuber/Drive/Cast.lua:1216",
+		fake = "function: returns boolean whether the unit exists in the same zone as the player, and true (it was checked)",
+		evidence = "docs",
+		source = "tests/surface/apisurface.lua S.globals.UnitInRange flags aut=true sr=true (its answer can be hidden: the addon then does without it)",
+		build = nil,
+	},
 }
