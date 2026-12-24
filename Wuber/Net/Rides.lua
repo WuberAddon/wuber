@@ -1084,6 +1084,10 @@ local function heardQueue(key, f)
 	if not r then return end
 	local place = clamp(position, 1, 40)
 	local same = r.position == place and r.etaAt
+	if r.position and r.position ~= place then -- (2.9.11: another place, so what a row said beside the old one is no word on this one)
+		r.saidLess = nil
+		if place > r.position then r.tookAt = now() end -- (their next row may still be the one from before)
+	end
 	r.position = place
 	rideWent(r, nil, place)
 	if place == 1 then r.nextAt = r.nextAt or now() end

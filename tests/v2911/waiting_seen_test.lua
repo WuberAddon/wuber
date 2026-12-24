@@ -429,14 +429,16 @@ test("2911 waiting, an honest driver: another driver of the same name, on anothe
 end)
 
 test("2911 waiting, an honest driver: rows on their way while the line moves", function()
-	-- Each course: what the rider hears, in order: { "P", place } or { "D", queue }; the last field: how many count.
+	-- Each course: what the rider hears, in order: { "P", place }, { "D", queue } or { "W" } (a minute goes by); the last field: how many count.
 	for i, c in ipairs({
 		{ { "P", 3 }, { "D", 1 }, { "P", 1 }, { "P", 1 }, 0 }, -- (two were served; the place came after the row)
 		{ { "P", 2 }, { "D", 1 }, { "I" }, 0 }, -- (the last word before the invite)
 		{ { "P", 1 }, { "D", 0 }, { "I" }, 0 }, -- (the row that went out with the invite)
 		{ { "P", 2 }, { "D", 2 }, { "D", 5 }, { "P", 2 }, 0 },
 		{ { "P", 1 }, { "P", 3 }, { "D", 3 }, { "P", 3 }, 0 }, -- (others were taken first)
-		{ { "P", 3 }, { "D", 1 }, { "P", 3 }, 3 },
+		{ { "P", 1 }, { "D", 1 }, { "P", 2 }, { "D", 2 }, { "P", 2 }, 0 }, -- (an older rider asked: my place rose just after a true row)
+		{ { "P", 3 }, { "W" }, { "D", 1 }, { "P", 2 }, { "P", 2 }, 0 }, -- (place 1 got lost on its way, then an older rider asked)
+		{ { "P", 3 }, { "W" }, { "D", 1 }, { "P", 3 }, 3 },
 	}) do
 		local s = scene({ dee = false, auto = false })
 		local r = s.r[1]
@@ -450,6 +452,7 @@ test("2911 waiting, an honest driver: rows on their way while the line moves", f
 		for j = 1, #c - 1 do
 			local what, n = c[j][1], c[j][2]
 			if what == "P" then s.w:inject(ANA, r.W.Encode("P", ride.id, n, 60), "WHISPER", r)
+			elseif what == "W" then s.w:advance(62)
 			elseif what == "D" then s.w:inject(ANA, rowWith(s, { [7] = "open", [13] = tostring(n), [28] = "" }), "WHISPER", r)
 			else s.w:invite(s.a, RIDERS[1]) end
 			s.w:advance(3)
