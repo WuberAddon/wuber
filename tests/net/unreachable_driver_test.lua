@@ -34,7 +34,7 @@ local function channelOf(c)
 	return c.W.CHANNEL or (c.player.channels[1] and c.player.channels[1].name) or "WuberNet"
 end
 
-test("unreachable driver: channel beacon with no realm type -> 1 ping -> bounce drops from list/map/hidden and rejects for 30m", function()
+test("unreachable driver: channel beacon with no realm type -> 1 ping -> bounce drops from list/map/hidden, and their word alone lists nobody", function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR, { faction = "Alliance", realm = "CAMWOW EU5 Realm 5 PvE" })
 	T.settle(w)
@@ -63,18 +63,31 @@ test("unreachable driver: channel beacon with no realm type -> 1 ping -> bounce 
 		ok(d.key ~= ghostKey, "unreachable driver absent from DriversSorted (list/map)")
 	end
 
-	-- Another channel beacon within 30 minutes (at +60s and +1700s) stays rejected and is not pinged again
+	-- Another channel beacon within 30 minutes (at +60s and +1700s) lists nobody. (2.9.14: it earns a question, 45 s, 5 and 30 minutes
+	-- after the bounces in a row, so that who was only logged out is back at once; it was none for 30 minutes, and then the row again.)
 	w:advance(60)
 	w:inject(ghost, makeBeaconText(), "CHANNEL", r, "WUBER", chan)
 	w:advance(0.2)
 	eq(W.drivers[ghostKey], nil, "driver stays rejected at +60s")
-	eq(countWhispers(w, T.TESTCHAR, "Q", ghost), 1, "no second ping while rejected at +60s")
+	eq(countWhispers(w, T.TESTCHAR, "Q", ghost), 2, "asked again at +60s")
+	w:advance(60)
+	w:inject(ghost, makeBeaconText(), "CHANNEL", r, "WUBER", chan)
+	w:advance(20)
+	eq(countWhispers(w, T.TESTCHAR, "Q", ghost), 2, "not again a minute after the second bounce")
+	eq(W.drivers[ghostKey], nil, "and not listed")
 
-	w:advance(1640) -- total ~1700s (< 1800s)
+	w:advance(1560) -- total ~1700s (< 1800s)
 	w:inject(ghost, makeBeaconText(), "CHANNEL", r, "WUBER", chan)
 	w:advance(0.2)
 	eq(W.drivers[ghostKey], nil, "driver stays rejected at +1700s (< 30m)")
-	eq(countWhispers(w, T.TESTCHAR, "Q", ghost), 1, "no second ping while rejected at +1700s")
+	eq(countWhispers(w, T.TESTCHAR, "Q", ghost), 3, "a third question, 5 minutes after the second")
+	for _ = 1, 20 do
+		w:advance(120)
+		w:inject(ghost, makeBeaconText(), "CHANNEL", r, "WUBER", chan)
+		w:advance(0.2)
+		eq(W.drivers[ghostKey], nil, "never listed again on the channel's word")
+	end
+	eq(countWhispers(w, T.TESTCHAR, "Q", ghost), 4, "and asked once in 30 minutes from then on")
 
 	-- Also verify hiddenDrivers is cleared on bounce
 	local hiddenName = "Hidden Ghost"

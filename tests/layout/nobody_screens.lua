@@ -91,7 +91,7 @@ function X.install(L, W)
 		shotStub(w, "Booking", { ON = false })
 		shotStub(w, "ride", {
 			id = "shot-why-" .. reason, driver = "Morgrim Ashvale", driverKey = "morgrim ashvale", short = "Morgrim",
-			dest = "Booty Bay", price = 0, state = "declined", reason = reason, at = 1,
+			dest = "Booty Bay", price = 0, state = "declined", reason = reason ~= "unreached" and reason or "closed", unreached = reason == "unreached" or nil, at = 1,
 		})
 		if w.UI and type(w.UI.Toggle) == "function" then w.UI.Toggle(true) end
 		if w.UI and w.UI.state and w.UI.state.splashing and type(w.UI.EndSplash) == "function" then w.UI.EndSplash() end
@@ -102,7 +102,8 @@ function X.install(L, W)
 		return true
 	end
 	-- (busy-decline) the invite could not reach them: declined, or they are in another group
-	for _, reason in ipairs({ "helper", "crew", "hold", "invite", "group" }) do
+	-- (2.9.14) unreached: the game knew no player of that name, the driver never got the question
+	for _, reason in ipairs({ "helper", "crew", "hold", "invite", "group", "unreached" }) do
 		addScreen({
 			id = "sorry_why_" .. reason,
 			side = "rider",

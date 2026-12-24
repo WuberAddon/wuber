@@ -519,6 +519,7 @@ local REASON_TEXT = W.LWords(function() return {
 	busy = W.L["They're busy with another ride."],
 	full = W.L["Their group is full right now."],
 	closed = W.L["They've just closed for now."],
+	unreached = W.L["They can't be reached from here right now."], -- (2.9.14: the game knew no such player; they closed nothing)
 	blocked = W.L["They can't take your request."],
 	price = W.L["Their price has just changed."],
 	helper = W.L["Leave their group first, then ask for a ride."],
@@ -530,15 +531,17 @@ local REASON_TEXT = W.LWords(function() return {
 -- The cheapest open or busy driver to the same place, not the one who said no.
 local function nextBest(rv)
 	if not rv then return nil end
+	local later -- (2.9.14: the first of those not known yet to be reached, when there is nobody else)
 	for _, d in ipairs(UI.Drivers()) do
 		if d.key ~= rv.driverKey and d.state ~= "paused" and d.key ~= myKey() then
 			local same
 			if W.SamePlace then same = call(W.SamePlace, d.dest, rv.dest) end
 			if same == nil then same = d.dest:lower() == rv.dest:lower() end
-			if same then return d end
+			if same and not W.Unchecked(d.key) then return d end
+			if same then later = later or d end
 		end
 	end
-	return nil
+	return later
 end
 
 local function buildSorry(body)
@@ -715,7 +718,7 @@ local function buildSorry(body)
 				-- in a group without the driver: their invite can't reach us (what to do, not "busy")
 				s.sub:SetText(W.Lf("You're in a group. Leave it so %s can invite you.", who))
 			else
-				s.sub:SetText(REASON_TEXT[rv and rv.reason or ""] or W.L["They can't take your ride right now."])
+				s.sub:SetText(REASON_TEXT[rv and (rv.unreached and "unreached" or rv.reason) or ""] or W.L["They can't take your ride right now."])
 			end
 			T.SetIcon(s.glyph, "close")
 		end
