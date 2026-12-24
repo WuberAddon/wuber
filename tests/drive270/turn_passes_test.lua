@@ -86,6 +86,31 @@ test("turn: nobody can (all in a fight): the turn is not given away for good", f
 	eq(title(c[1]) .. " | " .. title(c[2]) .. " | " .. title(c[3]), "Bea Brightwater summons Dan | Summon Dan | Bea Brightwater summons Dan", "as before the fight")
 end)
 
+-- lag: the game's own word about this player comes that much after its event (seconds)
+for _, lag in ipairs({ 0, 0.5 }) do
+	test(("turn: my own fight is over%s"):format(lag > 0 and ", and the game says so a moment late: my button offers the summon again within a second" or ": my button offers the summon again by itself, at once"), function()
+		local w, c = setup({ ticked = { ANA, BEA, CAL } })
+		local b = c[1].env.WuberDriveButton
+		local function offers() return b.title:GetText() == "Summon Dan" and (b:GetAttribute("macrotext") or ""):find("/cast", 1, true) ~= nil end
+		eq(offers(), true, "before the fight")
+		w:enterCombat(c[1])
+		w:advance(3)
+		eq(offers(), false, "in it: nothing to cast")
+		if lag > 0 then
+			c[1]:fire("PLAYER_REGEN_ENABLED")
+			w:advance(lag)
+			c[1].player.combat = false
+			w:advance(1.1) -- (the window looks once a second)
+		else
+			w:leaveCombat(c[1])
+		end
+		eq(offers(), true, "no click, no other event: the words and the cast are back")
+		local before = w.casts
+		c[1]:clickOn(b)
+		eq(w.casts - before, 1, "and one click casts")
+	end)
+end
+
 test("turn: many request words never push a Warlock off the list of who summons", function()
 	local words = {}
 	for i = 1, 20 do words[i] = ("rideword%02dxyz"):format(i) end -- (20 words, 259 letters: more than one message holds)
