@@ -148,19 +148,20 @@ local priceHold = nil -- { page, till }
 local function askPage() return tostring(ui.screen) .. "|" .. tostring(ui.confirmKey) .. "|" .. tostring(ui.placeName) end
 local function priceHeld() return priceHold ~= nil and now() < priceHold.till and priceHold.page == askPage() end
 
--- Says why a click asked nobody; after a price change the button is drawn again with the price of now.
+-- Says why a click asked nobody; after a change of price (or, on a driver's card, of place) the page is drawn again as it is now.
 local function blockToast(why, other)
 	UI.Toast(BLOCK_TEXT[why or ""] or other, "warn")
-	if why == "price" then
+	if why == "price" or why == "place" then
 		priceHold = { page = askPage(), till = now() + PRICE_HOLD }
-		ui.placePrice.Forget() -- (told now: the price it is drawn with next is the one the next click is for)
+		if why == "price" then ui.placePrice.Forget() end -- (told now: the price it is drawn with next is the one the next click is for)
 		UI.Refresh(true)
 	end
 end
 
 -- One driver's card (however it was opened): the rider agreed to the price the card opened with, or to a lower one it
--- showed since. ui.cardPrice = { key, copper } holds it; the card draws a new price within a tenth of a second, too soon to
+-- showed since. ui.cardPrice = { key, copper, dest } holds it; the card draws a new price within a tenth of a second, too soon to
 -- be read, so a click at a higher one asks nobody, says so once, and the next click is for the price then shown.
+-- (2.9.12) dest: the place the card opened with, kept the same way: a click asks nobody once the driver goes to another one.
 -- cardSeen(d, agreed): UI.Rider.Confirm says which driver it draws; agreed: the card opens now (or a click was just refused).
 local function cardFare(d)
 	if type(W.GuildRideWith) == "function" and call(W.GuildRideWith, d) == true then return 0 end -- on the house: no fare shown
@@ -169,20 +170,34 @@ end
 
 local function cardSeen(d, agreed)
 	local seen, fare = ui.cardPrice, cardFare(d)
-	if agreed or not seen or seen.key ~= d.key or fare < seen.copper then ui.cardPrice = { key = d.key, copper = fare } end
+	if agreed or not seen or seen.key ~= d.key then
+		ui.cardPrice = { key = d.key, copper = fare, dest = d.dest }
+	elseif fare < seen.copper then
+		seen.copper = fare -- (the place stays the one agreed to)
+	end
 end
 
--- A click on that card's Request button: requestBlock, and "price" when the driver now asks more than that.
+-- A click on that card's Request button: requestBlock, "place" when the driver now goes to another place than that (two names
+-- of one place are the same: W.SamePlace), and "price" when the driver now asks more.
 local function cardBlock(key)
 	local why, d = requestBlock(key)
 	local seen = ui.cardPrice
-	if not why and seen and seen.key == d.key and cardFare(d) > seen.copper then why = "price" end
+	if not why and seen and seen.key == d.key then
+		if seen.dest ~= d.dest and not samePlace(seen.dest, d.dest) then
+			why = "place"
+		elseif cardFare(d) > seen.copper then
+			why = "price"
+		end
+	end
 	return why, d
 end
 
 local function cardToast(why, other)
-	local d = why == "price" and UI.Driver(ui.confirmKey)
-	if d then cardSeen(d, true) end
+	local d = (why == "price" or why == "place") and UI.Driver(ui.confirmKey)
+	if d then
+		cardSeen(d, true)
+		if why == "place" then other = W.Lf("Summon to %s", W.PlaceLabel(d.dest)) end
+	end
 	blockToast(why, other)
 end
 
@@ -1008,7 +1023,9 @@ end
 
 -- Arms a Request button (on Confirm, Home, or a standalone UIParent card) to start a place booking.
 -- shown (copper, optional): the highest price the button says, the limit of the booking a click on it starts (clickBlock).
-function UI.ArmPlaceRequest(button, place, shown)
+-- woke (optional): the button said something else until now ("Tell me when a driver opens") and the player tapped nothing: a
+-- click already on its way does nothing (priceHeld: a flag, the secure button is not changed by it).
+function UI.ArmPlaceRequest(button, place, shown, woke)
 	if not button then
 		ui.armedPlace = nil
 		ui.placePrice.Say(nil)
@@ -1022,6 +1039,7 @@ function UI.ArmPlaceRequest(button, place, shown)
 		return
 	end
 	placeSaid(button, place, shown)
+	if woke then priceHold = { page = askPage(), till = now() + PRICE_HOLD } end
 	ui.armedPlace = { button = button, place = place }
 	if not button._wuberPlaceHooked and type(button.HookScript) == "function" then
 		button._wuberPlaceHooked = true

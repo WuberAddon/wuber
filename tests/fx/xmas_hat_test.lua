@@ -178,9 +178,9 @@ test("xmas hat: overrides crown, VIG, badge, Pioneer emblem, GLOW UP; keeps BALL
 	-- Non-Wuber stranger gets NO Santa hat
 	eq(hatOn(driver, "Stranger"), nil, "non-Wuber player does not get Santa hat")
 
-	-- Driver's own head: crown & GLOW UP suppressed, BALLER shades KEPT, and no hat (the game gives it no plate)
-	ok(not (DP.SelfCrown() and DP.SelfCrown():IsShown()), "self crown suppressed on 24 Dec")
-	eq(DP.GlowSelf(), nil, "self GLOW UP suppressed on 24 Dec")
+	-- Driver's own head: no hat (the game gives it no plate), so crown, GLOW UP and BALLER shades stay
+	ok(DP.SelfCrown() and DP.SelfCrown():IsShown(), "self crown stays on 24 Dec")
+	ok(DP.GlowSelf() ~= nil, "self GLOW UP stays on 24 Dec")
 	local selfSh = DP.BallerSelf()
 	ok(selfSh and selfSh:IsShown(), "self BALLER shades kept on 24 Dec")
 	eq(looseHat(driver), nil, "no hat that stands on the screen by itself")

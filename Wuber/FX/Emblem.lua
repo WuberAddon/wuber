@@ -464,8 +464,7 @@ local function placeSelf()
 	end
 end
 
-local function selfKind()
-	if type(W.XmasHatOn) == "function" and W.XmasHatOn() == true then return nil end
+local function selfKind() -- (2.9.12: also at Christmas, your own head has no hat)
 	if preview.on then return preview.kind end
 	if blocked() or (W.db and W.db.myEmblem == false) then return nil end
 	return iAmPioneer()
