@@ -554,6 +554,16 @@ local function selfSizing()
 						end
 					end
 				end
+				-- (2.9.15) a line said to other players (DR.SaidLf, or a file's own saidLf round it) is a chat line. Either quote mark, and
+				-- a quote mark with a backslash in it does not end the key.
+				for q in line:gsub("\\'", "\1"):gsub('\\"', "\2"):gmatch("[Ss]aidLf%(%s*((['\"]).-%2)") do
+					local k = unquote((q:gsub("\1", "\\'"):gsub("\2", '\\"')))
+					if k then
+						local u = uses[k] or { all = 0, self = 0 }
+						u.all, u.self = u.all + 1, u.self + 1
+						uses[k] = u
+					end
+				end
 			end
 		end
 	end
