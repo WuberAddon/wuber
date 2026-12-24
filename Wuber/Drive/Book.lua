@@ -919,16 +919,26 @@ function DR.SetRegularsPart(which, v)
 	return DR.Regulars()
 end
 
+-- The rule's price for a ride to place, or nil when it is not under the driver's own (that is Wuber's lowest already).
+local function ruledPrice(r, place)
+	local mine = DR.PriceFor and DR.PriceFor(place) or tonumber(DR.char().price) or 0
+	local price = math.max(W.MIN_PRICE or 5000, math.floor(mine * (100 - r.off) / 100))
+	return price < mine and price or nil
+end
+
+-- (2.9.13) Whether the rule is on and gives nothing at the driver's price (Settings says so).
+function DR.RegularsIdle()
+	local r = DR.Regulars()
+	return r ~= nil and ruledPrice(r) == nil
+end
+
 -- The price (copper) a regular pays for a ride to place, or nil: the rule is off, they are not yet a regular, or the lower
 -- price would not be under the driver's own. Never under Wuber's lowest fare.
 function DR.RegularPrice(name, place)
 	local r = DR.Regulars()
 	if not r or not name then return nil end
 	if DR.CustomerFacts(name).fares < r.after then return nil end
-	local mine = DR.PriceFor and DR.PriceFor(place) or tonumber(DR.char().price) or 0
-	local price = math.max(W.MIN_PRICE or 5000, math.floor(mine * (100 - r.off) / 100))
-	if price >= mine then return nil end
-	return price
+	return ruledPrice(r, place)
 end
 
 ---------------------------------------------------------------------------

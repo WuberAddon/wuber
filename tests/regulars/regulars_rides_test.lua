@@ -175,6 +175,11 @@ test("regulars rides 7: a crew member's Settings say that the captain's rule cou
 		return a
 	end
 	eq(words(), "Empty: off.", "a driver on their own")
+	d.W.Drive.SetRegulars(3, 10)
+	d.W.Drive.char().price = 5000
+	eq(words(), "Your price is already the lowest.", "the rule can give nothing")
+	d.W.Drive.char().price = 10000
+	eq(words(), "Empty: off.")
 	d.W.Drive.char().captain = T.BOB
 	eq(words(), "Follows your captain's setting.")
 	w:addBot(T.BOB, { spot = "Ratchet", class = "WARLOCK" })

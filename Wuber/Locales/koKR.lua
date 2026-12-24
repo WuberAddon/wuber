@@ -5147,6 +5147,7 @@ L["Drivers with similar prices now take turns when a rider picks a place."] = "�
 L["Tapped the wrong server type? Riders can still find you."] = "서버 유형을 잘못 눌렀나요? 그래도 승객이 나를 찾을 수 있습니다."
 L["%s pressed Open, so you are open too."] = "%s님이 열기를 눌러서 나도 함께 열렸습니다."
 L["Happy Christmas from Wuber! Thank you for every ride."] = "Wuber가 전하는 메리 크리스마스! 함께해 주신 모든 이용에 감사드립니다."
+L["Your price is already the lowest."] = "이미 가장 낮은 가격입니다."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper가 설치되어 있지만 이 캐릭터의 기사 목록이 아직 없습니다."

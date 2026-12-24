@@ -1305,9 +1305,9 @@ local function buildDriving(drive, dy)
 	end
 	local REG_TIP = W.L["Give a lower price to a rider who has already had enough rides from you. Set both numbers: how many rides they need (1 to 99) and how much off your price, in percent (1 to 50). Wuber counts the rides in your own earnings log, never goes under its lowest fare, and a lower price the rider typed and you accepted still wins. The rider gets no new line about it: the lower price simply appears in your normal price message. Empty: off."]
 	dy = fieldRow(drive, dy, "drive.regularsAfter", W.L["Regulars: rides needed"], W.L["Empty: off."], REG_TIP,
-		regGet("after"), regPut("after"), { max = 2, placeholder = "5" })
+		regGet("after"), regPut("after"), { max = 2 }) -- (2.9.13: no example in grey: it read as if it were set, and one number is no rule)
 	dy = fieldRow(drive, dy, "drive.regularsOff", W.L["Regulars: percent off"], W.L["Empty: off."], REG_TIP,
-		regGet("off"), regPut("off"), { max = 2, placeholder = "10" })
+		regGet("off"), regPut("off"), { max = 2 })
 	dy = toggleRow(drive, dy, "drive.autoPause", W.L["Pause driving when I am away, in an instance or on a flight"], "",
 		W.L["While you are away (AFK), inside a dungeon, raid, battleground or arena, or on a flight path, Wuber does not invite or whisper riders for you. It carries on by itself when you are back. Whether you are online as a driver is not changed."],
 		function() return dopts().autoPause ~= false end,
@@ -2109,7 +2109,10 @@ local function sync8()
 	local other = member and not (W.InGroup() and call(DR().IsLeader) == true)
 	for _, key in ipairs({ "drive.regularsAfter", "drive.regularsOff" }) do
 		local row = c[key] and c[key]:GetParent()
-		if row and row.desc then row.desc:SetText(other and W.L["Follows your captain's setting."] or W.L["Empty: off."]) end
+		if row and row.desc then
+			row.desc:SetText(other and W.L["Follows your captain's setting."]
+				or call(DR().RegularsIdle) == true and W.L["Your price is already the lowest."] or W.L["Empty: off."])
+		end
 	end
 	local kseg = c["drive.kickAfter"]
 	if kseg and kseg.SetValue then
