@@ -533,11 +533,13 @@ end
 
 -- One row of an M from informant "from" at place: a row I lack becomes a told row; a told row gets one more voucher; a g
 -- row takes away this informant's vouching only; a first-hand row alive is never changed.
-local function applyRow(row, from, place, t, me)
+local applyRow
+function applyRow(row, from, place, t, me)
 	local key = row.key
 	if key == me or key == from or W.IsHidden(key) then return false end
 	local d = W.drivers[key]
 	if row.state == "g" then
+		if not d then W.Mod("Net.Beacons").takenBack(key, from) end
 		local meta = L.told[key]
 		if d and d.told and meta and meta.vouchers[from] then
 			meta.vouchers[from] = nil
@@ -566,10 +568,9 @@ local function applyRow(row, from, place, t, me)
 		L.changed = true
 		return false
 	end
-	if toldCount() >= K.TOLD_MAX then L.st.refused = L.st.refused + 1 return false end
+	if toldCount() >= K.TOLD_MAX or base().away(key, t) then L.st.refused = L.st.refused + 1 return false end -- (2.9.15: nor a name that bounced lately)
 	if trust("toldRow", from, row) == false then L.st.refused = L.st.refused + 1 return false end
-	local nd = buildRow(row, place, from, t)
-	W.drivers[key] = nd
+	if not W.Mod("Net.Beacons").list(key, buildRow(row, place, from, t), from, function() applyRow(row, from, place, t, me) end) then return false end
 	L.told[key] = { vouchers = { [from] = t }, firsts = row.mark == 1 and { [from] = true } or {} } -- (firsts: who gave her as heard first-hand; "told" by an honest driver is her honest hearsay, never a strike)
 	L.st.toldTotal = L.st.toldTotal + 1
 	L.changed = true

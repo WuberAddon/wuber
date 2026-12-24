@@ -13,7 +13,8 @@
 --   W.CleanRealm, CX.isolated, CX.beacon, CX.found, W.SendBeacon, W.RiderBooked,
 --   W.SetDriving, W.ChannelTestD (Net.Channels' test of a name: her unchanged D there),
 --   W.RealmClaimTag, W.HeardRealmClaim, W.RealmClaims, W.ResetRealmClaims (2.9.0: realm type learned from other players, D field 32, Q field 9),
---   W.Unchecked, NETK.{REACH_AGAIN,REACH_SETTLE,REACH_SAVED}, Mod.bounced, Mod.reached, Mod.restoreReach (2.9.14: whom my whispers get to),
+--   W.Unchecked, NETK.{REACH_AGAIN,REACH_SETTLE,REACH_SILENT,REACH_SAVED}, Mod.bounced, Mod.reached, Mod.restoreReach (2.9.14: whom my whispers get to),
+--   Mod.list, Mod.waiting, Mod.takenBack, W.AskingDrivers, NETK.{REACH_GATE,REACH_HOLD,REACH_MOSTLY,REACH_TOLD} (2.9.15: the one way onto the list),
 --   W.InMyGuild, W.GuildRideWith (2.8.2: "Guild rides on the house", D field 31), NETK.{PRICE_SETTLE,PRICE_SLIP,PRICE_KEEP,RIDER_KEEP,PUSH_MAX,REPLY_QUIET,REPLY_CAP,STAGGER_MAX,BOOKED_FOR,DRIVER_TTL_WHISPER,PRICE_GRACE_WHISPER}
 -- Internals: otherType, askerBooked, beaconFor, chanFlag, dangerLevel, heardBeacon, heardPing, heardWhisperPing, impl, tickBeacon,
 --   tickPass (the passphrase flag to whisper riders riding with us), whisperBeacon; hook slots noteOnline (set by Net.Favourites), noteDirectory (Net.Discovery),
@@ -612,14 +613,29 @@ end
 -- offers (W.Unchecked, Net.DriverList; never a VIG or a favourite). A name that bounced is listed again when a whisper gets there:
 -- their next word on the channel gets them asked, it lists nobody by itself, also after a /reload (W.db.unreached). Who was only
 -- logged out answers at once; a driver of another type never does.
+-- (2.9.15) A driver I know from another driver's word alone (their table, or their D for the other channel name) says neither a
+-- type nor a server: Mod.list, the one way onto the list, keeps them off it until a whisper got there (Reach.admit). It is asked
+-- after all those heard first-hand, out of what they leave (Reach.askTold). Nobody stays off for want of a question: after
+-- NETK.REACH_HOLD seconds without one the row is listed all the same, below the others (W.Unchecked), and asked when there is room;
+-- at once where whispers do get to nearly everybody I am told of (Reach.mostly): most servers.
 ---------------------------------------------------------------------------
 NETK.REACH_AGAIN = { 45, 300, 1800 } -- seconds from the 1st, 2nd, 3rd (and any later) bounce of a name that speaks on to its next question
 NETK.REACH_SETTLE = 3 -- seconds a question is given to bounce before the row counts as checked
+NETK.REACH_SILENT = 660 -- seconds without a word after which a bounced name's next word is of somebody who may just be back (a driver on the
+-- walk's names speaks every 300 s, at most 540 in a crowd: Net.ChannelScale K.EVERY, K.FLOOR_MAX)
 NETK.REACH_SAVED = 100 -- names kept over a /reload
+NETK.REACH_GATE = true -- (2.9.15) false: passed-on drivers are listed unasked, as before (the tests of the lists' own rules)
+NETK.REACH_HOLD = 30 -- (2.9.15) seconds a passed-on driver waits off the list for a question that finds no room
+NETK.REACH_MOSTLY = { 3, 4 } -- whispers got to that many of them in the last half hour, and to that many times as many as bounced
+NETK.REACH_TOLD = 12 -- questions to passed-on drivers in any 70 s; in the minute of an opening round, what is left of its 40
 local heardBeacon
 -- wait: key -> { mark, back, due }: whose question is still to go or to settle. mark: a listed driver nothing vouches for; back: a
 -- bounced one who spoke again and is not listed (Reach.out), asked from `due` on
-local Reach = { wait = {}, on = false }
+-- (2.9.15) told: a passed-on driver: { told, at (since when), word (last told), by = { { teller, lists the row on that word }, ... in
+-- the order they came }, shown (listed before the question settled) }
+-- outs, thru: when names bounced, and when whispers got to those I was only told of
+local Reach = { wait = {}, on = false, outs = {}, thru = {} }
+function Reach.driving() return W.DriverBeacon ~= nil and W.DriverBeacon() and true or false end
 
 -- Sends the one question if the budget has room: NETK.Q_CAP less 4, as ever (back, somebody who may be back: all of it); while an
 -- opening round runs, that round's own NETK.OPEN_MAX, so its questions to known names no longer use up the room of these.
@@ -637,6 +653,22 @@ function Reach.ask(key, addr, t, back)
 	return true
 end
 
+-- The same for a passed-on driver. Their times are kept apart (fb.toldSent) and count against these questions alone: no
+-- question to somebody heard first-hand ever waits for them.
+function Reach.askTold(key, t)
+	if W.net.cantSend or (TransportMod.kRoom and not TransportMod.kRoom()) then return false end
+	local D, sent = W.Mod("Net.Discovery"), fb.toldSent
+	D.capLeft(sent, t, 0, 70) -- (drops the old ones, as below)
+	D.capLeft(fb.reachSent, t, 0, 70)
+	local left = math.min(D.capLeft(fb.qSent, t, NETK.Q_CAP, 70) - 4, NETK.REACH_TOLD) - #sent
+	if left <= 0 and (t - D.round.lastOpen >= 60 or #fb.qSent + #fb.reachSent + #sent >= NETK.OPEN_MAX) then return false end
+	local addr = Reach.wait[key].addr
+	if not W.SendTo(addr, "Q", unpack(qArgs())) then return false end
+	fb.reachPingAt[key], fb.qAt[key], fb.qAddr[key] = t, t, addr
+	sent[#sent + 1] = t
+	return true
+end
+
 -- Whether a whisper of mine went to key after the last bounce and was not answered "No player named" for `secs`.
 function Reach.through(key, t, secs)
 	local out = fb.whispered[key]
@@ -647,13 +679,25 @@ function Reach.tick()
 	Reach.on = false
 	local t = now()
 	local back, own, first, later, there = {}, {}, {}, {}, {} -- (who is back, a VIG or favourite, those nothing vouches for, the rest)
+	local told, list, driving = {}, {}, Reach.driving() -- (passed on: to be asked; to be listed now)
 	for key, row in pairs(Reach.wait) do
 		local d, m = W.drivers[key], fb.unreached[key]
-		if row.back then
-			if not (m and m.word) or t - m.spoke > NETK.DRIVER_TTL then Reach.wait[key] = nil
+		if row.told then
+			if d and not (d.told and row.shown) or not d and (row.shown or t - row.word >= NETK.DRIVER_TTL) or W.IsHidden(key) or driving then
+				Reach.wait[key] = nil -- (heard first-hand meanwhile, or nobody says it any more; an open driver keeps no such row)
+			elseif Reach.through(key, t, NETK.REACH_SETTLE) then
+				Reach.thru[#Reach.thru + 1] = t
+				if d then Reach.wait[key] = nil else list[#list + 1] = key end
+			elseif not Reach.through(key, t, 0) then
+				told[#told + 1] = key
+			end
+		elseif row.back then
+			if not (m and m.word) or t - m.spoke > NETK.DRIVER_TTL then -- (no room for the question all that time: their next word earns it anew)
+				Reach.wait[key] = nil
+				if m then m.word = nil end
 			elseif Reach.through(key, t, NETK.REACH_SETTLE) then there[#there + 1] = m.word
 			elseif not Reach.through(key, t, 0) and t >= (row.due or 0) then back[#back + 1] = { key = key, addr = m.word[1], m = m } end
-		elseif not d or d.told or d.whisperAt or Reach.through(key, t, NETK.REACH_SETTLE) then Reach.wait[key] = nil
+		elseif not d or d.whisperAt or Reach.through(key, t, NETK.REACH_SETTLE) then Reach.wait[key] = nil
 		elseif not Reach.through(key, t, 0) then
 			local to = (W.IsVig(key) or W.IsFav(key)) and own or row.mark and first or later
 			to[#to + 1] = d
@@ -661,10 +705,30 @@ function Reach.tick()
 	end
 	for _, word in ipairs(there) do
 		Reach.wait[word[3]] = nil
-		heardBeacon(unpack(word, 1, 7))
+		W.Safe("back", heardBeacon, unpack(word, 1, 7)) -- (one that fails never holds up those who still wait)
 	end
 	for _, list in ipairs({ back, own, first, later }) do
 		for _, d in ipairs(list) do if Reach.ask(d.key, d.addr, t, list == back) and d.m then d.m.asked = true end end
+	end
+	if #told > 0 then
+		local open = W.net.cantSend or Reach.mostly(t)
+		for _, key in ipairs(told) do
+			local row = Reach.wait[key]
+			if not row.shown and (open or t - row.at >= NETK.REACH_HOLD) then row.shown, list[#list + 1] = true, key end
+		end
+		-- (a favourite first, then in an order of each player's own, so that not everybody asks the same few)
+		table.sort(told, function(a, b)
+			if W.IsFav(a) ~= W.IsFav(b) then return W.IsFav(a) == true end
+			local ta, tb = W.TieRank(a), W.TieRank(b)
+			if ta ~= tb then return ta < tb end
+			return a < b
+		end)
+		for _, key in ipairs(told) do if not Reach.askTold(key, t) then break end end
+	end
+	if #list > 0 then
+		table.sort(list)
+		for _, key in ipairs(list) do Reach.show(key) end
+		W.DriversChanged()
 	end
 	if next(Reach.wait) ~= nil then Reach.start() end
 end
@@ -678,7 +742,7 @@ end
 -- theirs may be a wrong one (asked in the background, never set back for it), nil = no question.
 function Reach.needs(key, d)
 	local tag = (fb.lastBeacon[key] or {}).tag
-	if d.via ~= "CHANNEL" or d.told or d.whisperAt or fromMyServer(tag) or (W.DriverBeacon and W.DriverBeacon()) then return nil end
+	if d.via ~= "CHANNEL" or d.whisperAt or fromMyServer(tag) or (W.DriverBeacon and W.DriverBeacon()) then return nil end
 	local mine = W.Ruleset()
 	if mine and d.saidType ~= mine then return 1 end -- (another type: listed while mine is in doubt or a guess, see W.RulesetDoubt)
 	if not (Reach.doubt and now() - Reach.doubt < NETK.REACH_PING_GAP) then return nil end
@@ -690,13 +754,94 @@ function Reach.needs(key, d)
 	return 2
 end
 function Reach.check(key, d)
+	local told = Reach.wait[key] ~= nil and Reach.wait[key].told
+	if told and d.told then return end
 	local need = Reach.needs(key, d)
+	if told then -- (2.9.15: their own word now; the question may be on its way already)
+		Reach.wait[key] = nil
+		if d.via == "WHISPER" then Reach.thru[#Reach.thru + 1] = now() end
+	end
 	if not need or Reach.wait[key] then return end
 	local t, last = now(), fb.reachPingAt[key]
-	if Reach.through(key, t, NETK.REACH_SETTLE) or last and last > (fb.bounceAt[key] or -1) and t - last < NETK.REACH_PING_GAP then return end
+	if Reach.through(key, t, NETK.REACH_SETTLE) or last and not told and last > (fb.bounceAt[key] or -1) and t - last < NETK.REACH_PING_GAP then return end
 	Reach.wait[key] = { mark = need == 1 }
 	if not Reach.through(key, t, 0) then Reach.ask(key, d.addr, t) end
 	Reach.start()
+end
+
+-- (2.9.15) A row on another driver's word (from): true when it may be listed now. Else it is not taken (their own word named
+-- another type, or their name bounced lately), or it waits for its question: again() lists it.
+function Reach.admit(key, addr, from, again)
+	local t, row, out, other = now(), Reach.wait[key], fb.unreached[key], fb.saidOther[key]
+	if row and row.pass or not NETK.REACH_GATE or W.net.cantSend or Reach.driving() or Reach.through(key, t, NETK.REACH_SETTLE) or fromMyServer((fb.lastBeacon[key] or {}).tag) then return true end
+	if other and fb.rejected[key] == other.at and t - other.at < NETK.REACH_PING_GAP then return false end
+	if out and (out.word or t - out.at < math.max(NETK.OFFLINE_FOR, NETK.REACH_AGAIN[math.min(math.max(out.n, 1), #NETK.REACH_AGAIN)])) then return false end
+	if row and not row.told then return false end
+	local new = not row
+	if new then
+		row = { told = true, at = t, addr = addr, by = {}, shown = Reach.mostly(t) or nil }
+		Reach.wait[key] = row
+	end
+	row.word = t
+	if not again then row.shown = true end -- (nobody told of them just now: a hidden one shown again, who stood in the list a moment ago)
+	if not row.shown then
+		row.by[#row.by + 1] = { from, again }
+		if #row.by > 12 then table.remove(row.by, 1) end
+	end
+	if new then
+		if not Reach.through(key, t, 0) then Reach.askTold(key, t) end
+		Reach.start()
+		if next(W.drivers) == nil then W.DriversChanged() end -- (an empty list says that somebody is being asked)
+	end
+	return row.shown == true
+end
+-- Whether my whispers do get to nearly everybody I am told of: then they stand in the list while their questions go out.
+function Reach.mostly(t)
+	local D = W.Mod("Net.Discovery")
+	D.capLeft(Reach.outs, t, 0, NETK.REACH_PING_GAP)
+	D.capLeft(Reach.thru, t, 0, NETK.REACH_PING_GAP)
+	return #Reach.thru >= NETK.REACH_MOSTLY[1] and #Reach.thru >= NETK.REACH_MOSTLY[2] * #Reach.outs
+end
+-- Lists a waiting row on every word that came of it meanwhile, as if they came now one after the other.
+function Reach.show(key)
+	local row = Reach.wait[key]
+	row.pass = true
+	for _, e in ipairs(row.by) do W.Safe("told", e[2]) end -- (one that fails never holds up the others)
+	row.pass, row.by = nil, {}
+	if not row.shown then Reach.wait[key] = nil end
+end
+-- How many wait off the list without this one: on one teller's word alone (from), or all of them; and that a teller (nil: the
+-- driver) takes the word back.
+function Mod.waiting(from, without)
+	local n = 0
+	for key, row in pairs(Reach.wait) do
+		if row.told and not row.shown and key ~= without then
+			local alone = true
+			for _, e in ipairs(from and row.by or {}) do alone = alone and e[1] == from end
+			if alone then n = n + 1 end
+		end
+	end
+	return n
+end
+function Mod.takenBack(key, from)
+	local row = Reach.wait[key]
+	if not (row and row.told) then return end
+	for i = #row.by, 1, -1 do if not from or row.by[i][1] == from then table.remove(row.by, i) end end
+	if #row.by == 0 and not row.shown then Reach.wait[key] = nil end
+end
+-- Whether drivers I was told of are being asked and not listed yet: an empty list is no "nobody" then.
+function W.AskingDrivers()
+	for _, row in pairs(Reach.wait) do if row.told and not row.shown then return true end end
+	return false
+end
+
+-- The one way onto the list (2.9.15). d: the row; from, again: whose word it is when it is not the driver's own, and what lists
+-- it later (nil: a row that was kept aside comes back). Whether it is listed now.
+function Mod.list(key, d, from, again)
+	if d.told and not Reach.admit(key, d.addr, from, again) then return false end
+	W.drivers[key] = d
+	if not d.told then Reach.check(key, d) end -- (2.7.2 Item 19: a driver with no realm type is asked once; 2.9.14: above)
+	return true
 end
 
 -- Somebody who is heard on the channel bounced: they are not offline, so the others may be out of reach as well.
@@ -711,7 +856,7 @@ end
 -- meanwhile; nobody while I can't whisper at all.
 function W.Unchecked(key)
 	local row = Reach.wait[key]
-	return row ~= nil and row.mark == true and not (W.net.cantSend or W.IsVig(key) or W.IsFav(key))
+	return row ~= nil and (row.mark == true or row.told == true) and not (W.net.cantSend or W.IsVig(key) or W.IsFav(key))
 end
 
 -- A whisper of theirs came, or one of mine got there: every word of theirs counts again.
@@ -733,7 +878,7 @@ function Reach.out(key, addr, word)
 		Reach.back(key)
 		return false
 	end
-	local silent = not m.spoke or t - m.spoke >= NETK.DRIVER_TTL
+	local silent = not m.spoke or t - m.spoke >= NETK.REACH_SILENT
 	m.spoke = t
 	if m.word then m.word = word return true end -- (waits for its question or for what comes of it)
 	if t - fb.bounceAt[key] < 5 then return true end -- (their last word, overtaken by the bounce)
@@ -755,17 +900,21 @@ function Mod.bounced(key, d, name)
 	local t, was = now(), fb.unreached[key]
 	local late = was and t - fb.bounceAt[key] < 5
 	fb.bounceAt[key] = t
-	if not (d or name or was) or late and not was.asked then return end -- (no driver to me, or one more line of the same burst)
+	local told = Reach.wait[key] ~= nil and Reach.wait[key].told == true -- (2.9.15: passed on to me)
+	if not (d or name or was or told) or late and not was.asked then return end -- (no driver to me, or one more line of the same burst)
 	Reach.wait[key] = nil
-	local own, again = d and not d.told, was and was.asked
+	if d or told then Reach.outs[#Reach.outs + 1] = t end -- (a name out of a saved list says nothing: many of those are not on)
+	if told then W.DriversChanged() end
+	local own, again = d and not d.told, was and (was.asked or told)
 	was = was or { at = t, n = 0, spoke = (fb.lastBeacon[key] or {}).at }
 	local count = again or was.n == 0
-	local m = { at = count and t or was.at, n = was.n + (count and 1 or 0), spoke = was.spoke, heard = own or again or was.heard or nil }
+	local m = { at = count and t or was.at, n = was.n + (count and 1 or 0), spoke = was.spoke, heard = own or again or told or was.heard or nil,
+		told = (told or was.told) and not own or nil }
 	fb.unreached[key] = m
 	if own or again then Reach.suspect(key, t) end
 	if m.heard and type(W.db) == "table" then -- (a /reload or a new login brought them all back as open)
 		if type(W.db.unreached) ~= "table" then W.db.unreached = {} end
-		W.db.unreached[key] = { at = time() - (t - m.at), n = m.n, server = W.ServerId() }
+		W.db.unreached[key] = { at = time() - (t - m.at), n = m.n, server = W.ServerId(), told = m.told }
 	end
 end
 Mod.reached = Reach.back
@@ -786,8 +935,8 @@ function Mod.restoreReach()
 		W.db.unreached[key] = e
 		if e.server == W.ServerId() and not fb.unreached[key] then
 			fb.bounceAt[key] = at
-			fb.unreached[key] = { at = at, n = math.max(1, tonumber(e.n) or 1), heard = true }
-			Reach.doubt = math.max(Reach.doubt or at, at)
+			fb.unreached[key] = { at = at, n = math.max(1, tonumber(e.n) or 1), heard = true, told = e.told == true or nil }
+			if not e.told then Reach.doubt = math.max(Reach.doubt or at, at) end
 		end
 	end
 end
@@ -948,7 +1097,7 @@ function heardBeacon(addr, name, key, f, proto, via, viaComm)
 		return
 	end
 	W.hiddenDrivers[key] = nil
-	W.drivers[key] = d
+	Mod.list(key, d)
 	if Mod.scaleRead and f[35] then W.Safe("both names", Mod.scaleRead, d, f) end -- (2.9.11 Net.ChannelScale: field 35)
 	-- (/wuber netreport: an open driver heard herself, by whisper or on a channel)
 	if d.state ~= "paused" then W.NetHeard(d.via == "WHISPER" and "whisper" or d.via == "CHANNEL" and "channel" or "", key) end
@@ -956,7 +1105,6 @@ function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	W.DriversChanged()
 	if Mod.noteOnline then Mod.noteOnline(d, was) end
 	if Mod.noteInvite then Mod.noteInvite(d) end
-	Reach.check(key, d) -- (2.7.2 Item 19: a driver with no realm type is asked once; 2.9.14: above)
 end
 
 local function isVigKey(key)

@@ -462,7 +462,13 @@ local LIAR_SEED = tonumber(os.getenv("WUBER_LIAR_SEED")) or 3
 test("swarm liars: a share of the drivers answer list questions with lies; with rings and lists the clients take them for fakes and the metrics say how many", function()
 	-- the metric is proved with the second opinion of 2.6.4 (asked 20 to 30 s after the home's first list): a lying home's rows
 	-- are then still in the riders' lists when they are sampled at 90 s, so there is something to count
-	local function oldSecond(_, c)
+	-- (2.9.15: told rows are listed unasked here, as the lists' own rules have it: NETK.REACH_GATE, tests/v2915/told_reach_test.lua)
+	local function unasked(_, c)
+		local B = c.W and c.W.modules and c.W.modules["Net.Base"] and c.W.Mod("Net.Base")
+		if B and type(B.NETK) == "table" then B.NETK.REACH_GATE = false end
+	end
+	local function oldSecond(scn, c)
+		unasked(scn, c)
 		local RR = c.W and c.W.modules and c.W.modules["Net.RingRider"] and c.W.Mod("Net.RingRider")
 		if RR and type(RR.K) == "table" and RR.K.SECOND_FAR ~= nil then RR.K.SECOND_FAR = false end
 	end
@@ -474,7 +480,7 @@ test("swarm liars: a share of the drivers answer list questions with lies; with 
 	eq(M.liars.honestDistrusted, 0, "no honest driver was taken for one")
 	-- as shipped (2.6.5: a rider of every place asks her second opinion 2 to 5 s after the home's first list): the same liars,
 	-- taken for liars as well, and no more of their rows in the lists at 90 s than with the old timing
-	local _, N, scn2 = smallRun(LIAR_SEED, { players = 80, minutes = 8, warm = 3, founder = false, rings = "lists", driverShare = 0.1, liarShare = 0.3 })
+	local _, N, scn2 = smallRun(LIAR_SEED, { players = 80, minutes = 8, warm = 3, founder = false, rings = "lists", driverShare = 0.1, liarShare = 0.3, setup = unasked })
 	eq(#scn2.w.errors, 0, "as shipped: no Lua errors")
 	ok(N.liars.started >= 1, "as shipped: a liar opened (" .. N.liars.started .. ")")
 	ok(N.fakeRows <= M.fakeRows, "as shipped: no more rows for names that never drove than with the old timing: " .. N.fakeRows .. " against " .. M.fakeRows)

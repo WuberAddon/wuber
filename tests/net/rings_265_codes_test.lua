@@ -1079,6 +1079,7 @@ test("rings codes rider: a rider who reloads starts with no table and reads no c
 	local r2 = w:reload(r)
 	r2.W.VERSION = NEW -- (the harness reloads at the version of the tree: she is still a 2.6.5 client)
 	r2.W.Mod("Net.RingList").K.TURN_ON = false -- (the reload loads the switches as shipped: this scene is the home's code list)
+	r2.W.Mod("Net.Base").NETK.REACH_GATE = false -- (2.9.15, as tests/lib/rings.lua has it: the rows name nobody who plays)
 	w:splitChannel(r2, "lonely")
 	w:advance(2)
 	r2.W.Mod("Net.RingRider").want(SPOT)

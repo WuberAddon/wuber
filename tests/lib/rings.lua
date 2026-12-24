@@ -26,6 +26,7 @@
 --               tests of the frozen format, and must test it at every version of the addon (from 2.6.5 on two clients of
 --               the same version would speak the packed list, kind Z; rings_265_packed_test covers that with opts.packed).
 --               The code list (kind I, K.CODES_ON) is pinned off the same way unless opts.codes is set (rings_265_codes_test)
+--               So is the question before a told driver is listed (2.9.15, NETK.REACH_GATE), unless opts.reach is set
 -- The hook guard (tests/net/rings_switch_test.lua uses these):
 --   R.isHookLine(line), R.hookProblems(path, text), R.ringFileProblems(path, text), R.loadProbe(path, text), R.wuberFiles()
 return function(T)
@@ -143,6 +144,12 @@ return function(T)
 			-- (the code list, kind I, likewise: only rings_265_codes_test asks for it, with opts.codes)
 			local RL = c.W and c.W.modules and c.W.modules["Net.RingList"] and c.W.Mod("Net.RingList")
 			if RL and type(RL.K) == "table" and RL.K.CODES_ON ~= nil then RL.K.CODES_ON = false end
+		end
+		if not o.reach then
+			-- (2.9.15: a told driver is listed once a whisper got there; the ring tests are the tests of the lists' own rules and tell
+			-- of names nobody plays. tests/v2915/told_reach_test.lua asks for it with opts.reach)
+			local B = c.W and c.W.modules and c.W.modules["Net.Base"] and c.W.Mod("Net.Base")
+			if B and type(B.NETK) == "table" then B.NETK.REACH_GATE = false end
 		end
 		if c.W and c.W.Char and o.frontDoor ~= false then c.W.Char().frontDoor = true end
 		if kind == "driver" and o.netOnly then T.netOnly(c) end

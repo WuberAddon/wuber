@@ -213,7 +213,7 @@ function UI.SignalBars()
 	if not onNetwork() then return 0 end
 	if #UI.Drivers(1) > 0 then return 4 end
 	local net = type(W.net) == "table" and W.net or nil
-	if net and (N(net.heard) or 0) > 0 then return 3 end
+	if net and (N(net.heard) or 0) > 0 and not (W.AskingDrivers and W.AskingDrivers()) then return 3 end -- (2.9.15: "none heard yet" while told drivers are being asked)
 	return 2
 end
 
