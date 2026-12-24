@@ -60,7 +60,8 @@
 --   quiet hour a driver speaks every nine minutes. It is deaf when a voice names it and her own question there did not come
 --   back either, or two voices name it and it gave her nothing for K.DEAF_WAIT s, longer than any driver may be silent, while
 --   another name gave her a message in the last K.DEAF_SEEN s or a voice names another one. Then it is no place of hers for
---   K.DEAF_FIRST s, K.DEAF_KEEP s when it still gives her nothing after that, or until the name she went to gives her
+--   K.DEAF_FIRST s, then she is in it again; when it gives her nothing for K.SILENT s she asks one question there, and without
+--   its echo it is deaf for K.DEAF_KEEP s. So a lost message costs her K.DEAF_FIRST s at most. Or until the name she went to gives her
 --   nothing for K.DEAF_BACK s. The bridge: the next
 --   place too only when K.VOICES_MIN or more voices, and at least K.BRIDGE_SHARE of all, name it; at most K.BRIDGE_MAX s,
 --   and not again until the most-named place changes. No voice: the name she last heard a driver on (saved apart,
@@ -493,11 +494,27 @@ local function mostNamed(counts, fresh)
 	return best, bn
 end
 
+-- Her one question on a name that was deaf (l) after she came back to it: its echo clears the name (Mod.echo), none proves it.
+function Mod.deafAsk(l)
+	local B = W.Mod("Net.Beacons")
+	if type(B.qArgs) ~= "function" or type(W.SendChannelOn) ~= "function" then return end
+	local args, t = B.qArgs(""), now()
+	for i = #args + 1, 7 do args[i] = "" end
+	args[8] = Mod.coldId()
+	if not W.SendChannelOn(W.CHANNEL, "Q", unpack(args, 1, math.max(8, #args))) then return end
+	S.deafAskAt, S.askedOn[l] = t, t
+	W.After(K.COLD_ECHO, function()
+		if S.deafAskAt ~= t or lower(W.CHANNEL) ~= l or (S.takenAt or -1e9) < t then return end
+		if (S.echoAt or -1e9) < t and (S.msgAt[l] or -1e9) < t then S.noEcho = l end
+	end)
+end
+
 -- The name she is in (l, its place) has given her nothing for quiet s (K.SILENT at least); counts: the voices by place
 -- (Mod.named). Deaf by proof only (the header): others who name another place never take her off a name that is merely quiet.
 local function deafName(l, place, quiet, counts)
 	local voices, life = counts[place] or 0, false
-	if voices < 1 or S.noEcho ~= l and not S.wasDeaf[l] and (voices < 2 or quiet < K.DEAF_WAIT) then return end
+	if voices >= 1 and S.wasDeaf[l] and (S.deafAskAt or -1e9) < (S.inSince[l] or 0) then Mod.deafAsk(l) end
+	if voices < 1 or S.noEcho ~= l and (voices < 2 and not S.wasDeaf[l] or quiet < K.DEAF_WAIT) then return end
 	for i in pairs(counts) do life = life or i ~= place end
 	for other, at in pairs(S.msgAt) do
 		life = life or other ~= l and not isOld(other) and Mod.placeOf(other) ~= nil and now() - at <= K.DEAF_SEEN
@@ -1364,6 +1381,7 @@ local function coldId()
 end
 
 -- A string's hash (djb2, whole numbers below 2^32: the same on every client).
+Mod.coldId = coldId
 local function coldHash(s)
 	local h = 5381
 	for i = 1, #s do h = (h * 33 + s:byte(i)) % 4294967296 end
@@ -2009,7 +2027,7 @@ function Mod.reset()
 	S.eatsAt = nil
 	S.bridges, S.leftAt, S.x = {}, {}, nil
 	S.msgAt, S.inSince, S.aside, S.lockSeen, S.asideName = {}, {}, {}, {}, nil
-	S.deaf, S.wasDeaf, S.deafName, S.noEcho = {}, {}, nil, nil
+	S.deaf, S.wasDeaf, S.deafName, S.noEcho, S.deafAskAt = {}, {}, nil, nil, nil
 	S.lastJoin, S.lastLive, S.liveSince, S.loadAt = -1e9, nil, -1e9, -1e9
 	S.sentAt, S.echoAt, S.lastChan, S.places, Mod.silentAt = nil, -1e9, nil, {}, nil
 	S.cold, S.coldSending, S.coldSeen, S.coldRider, S.coldAnswers, S.coldLater = nil, false, {}, {}, {}, {}

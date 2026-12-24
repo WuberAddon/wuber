@@ -425,3 +425,40 @@ test("both names 2911: a rider who is given nothing on the first name goes to th
 	for _ = 1, 60 do w:advance(30) eq(place(r), 1, "one quiet driver is enough to stay") end
 	T.clean(w)
 end)
+
+test("both names 2911: a quiet name is no deaf one: whoever speaks on another name takes no rider off it", function()
+	for seed = 1, 3 do
+		local w = world(20 + seed)
+		local r = rider(w, "One")
+		w:advance(30)
+		Swarm.setWindow(r, true)
+		w:advance(20)
+		local S, one, two = r.W.Mod("Net.ChannelSlots"), chan(r).Name(1), chan(r).Name(2)
+		-- (what the game would deliver: a D on a name, heard by a rider who is in it, else the driver's whispered answer)
+		local function speak(who, at)
+			local name = at == 1 and one or two
+			local now, inside = r.W.Mod("Net.Base").now(), false
+			for _, e in ipairs(r.player.channels) do inside = inside or not e.pending and e.name:lower() == name:lower() end
+			r.W.drivers[who] = { key = who, name = who, addr = who, state = "open", heard = now, whisperAt = now }
+			if inside then S.heard("D", who, { [7] = "open", [27] = tostring(at) }, name) else S.noteNamed(who, at) end
+		end
+		local honest = { "Honesta-Realm", "Honestb-Realm", "Honestc-Realm" }
+		for _, who in ipairs(honest) do speak(who, 1) end
+		ok(til(w, 60, function() return place(r) == 1 end), "seed " .. seed .. ": on the first name")
+		local due, off, away = w.time + 540, 0, 0
+		for s = 1, 5400 do
+			-- (three drivers who speak as seldom as a driver may and in the same second, and two who say something on the second
+			-- name every minute)
+			if w.time >= due then
+				for _, who in ipairs(honest) do speak(who, 1) end
+				due = w.time + 540
+			end
+			if s % 60 == 0 then speak("Loudone-Realm", 2) speak("Loudtwo-Realm", 2) end
+			w:advance(1)
+			off = place(r) == 1 and 0 or off + 1
+			away = math.max(away, off)
+		end
+		eq(away, 0, "seed " .. seed .. ": seconds in one go off the quiet name")
+		T.clean(w)
+	end
+end)

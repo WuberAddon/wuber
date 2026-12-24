@@ -381,7 +381,7 @@ local function setLive(name)
 	live = name
 	if isFirst(lower(name)) then
 		firstSince = firstSince or now()
-		return
+		return lookAgain() -- (none is due there; the next name she takes sets it anew)
 	end
 	if firstSince and now() - firstSince >= CHK.BACK_KEEP then backs = 0 end
 	local left = firstSince ~= nil
