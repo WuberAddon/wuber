@@ -515,7 +515,10 @@ function Mod.noteThere(l, kind, key, f)
 	if kind ~= "D" and kind ~= "X" then return end
 	local h = sub(O.heard, l)
 	h[#h + 1] = t
-	if #h > 200 then roomThere(l, t) end
+	if #h > 200 then -- (far over K.T already; a flood costs no more than this)
+		table.remove(h, 1)
+		if t - (O.tidyAt or -1e9) >= 10 then O.tidyAt = t roomThere(l, t) end
+	end
 	if not key then return end
 	if kind == "D" then sub(O.who, l)[key] = t end
 	if kind == "D" then
