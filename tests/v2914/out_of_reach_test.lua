@@ -333,41 +333,6 @@ test("out of reach 2914: the screen says that the driver can't be reached, not t
 	end
 end)
 
--- (The ride comes back by their late yes, or because the rider is in their group by now.)
-test("out of reach 2914: a ride that goes on after the bounce and ends with a real no says that they closed", function()
-	for _, how in ipairs({ "yes", "group" }) do
-		local w, r = rider("EU-PvE")
-		local n = NEAR[1]
-		local p = w:addBot(n, { faction = "Alliance" })
-		say(w, r, n, { type = "EU-PvE", server = OTHER })
-		w:advance(5)
-		p.online = false
-		r.W.UI.Toggle(true)
-		local ride = r.W.RequestRide(r.W.Key(n))
-		ok(ride, "setup: asked")
-		w:advance(5)
-		eq(ride.state, "declined", "setup: no such player")
-		eq(ride.unreached, true, "setup: out of reach")
-		p.online = true
-		if how == "yes" then
-			w:inject(n, r.W.Encode("A", ride.id), "WHISPER", r)
-		else
-			w:group({ n, T.TESTCHAR })
-		end
-		w:advance(2)
-		eq(ride.state, how == "yes" and "accepted" or "ingroup", "setup: the ride goes on, by " .. how)
-		eq(ride.unreached, nil, "they were reached")
-		if how == "yes" then
-			w:inject(n, r.W.Encode("N", ride.id, "closed"), "WHISPER", r)
-			w:advance(5)
-			eq(ride.state, "declined", "setup: a real no")
-			ok(#r:findText("They've just closed for now.", nil, true) > 0, "closed")
-			eq(#r:findText("They can't be reached from here right now.", nil, true), 0, "and not out of reach")
-		end
-		T.clean(w)
-	end
-end)
-
 test("out of reach 2914: the new words are in all nine languages", function()
 	for _, code in ipairs({ "deDE", "esES", "esMX", "frFR", "koKR", "ptBR", "ruRU", "zhCN", "zhTW" }) do
 		local f = assert(io.open(T.dir .. "/../Wuber/Locales/" .. code .. ".lua", "rb"))

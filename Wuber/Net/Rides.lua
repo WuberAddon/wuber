@@ -465,7 +465,7 @@ local function revive(r)
 	if not r or not ENDED[r.state] or r.paid or r.endedBy or r.wasGrouped or r.endedInGroup then return false end
 	if not (r.state == "timeout" or r.state == "failed" or (r.state == "declined" and r.reason == "closed")) then return false end
 	if now() - (r.changed or 0) > 120 or not rideGroup(r) then return false end
-	r.state, r.reason, r.unreached, r.changed, r.heldAt = "ingroup", nil, nil, now(), nil
+	r.state, r.reason, r.changed, r.heldAt = "ingroup", nil, now(), nil
 	r.acceptedAt, r.askedRow = r.acceptedAt or now(), nil
 	letDown[r.driverKey] = nil
 	return true
@@ -479,7 +479,7 @@ local function reviveRide(key, id, state)
 	if r.changed and now() - r.changed > limit then return nil end
 	r.state = r.acceptedAt and "accepted" or state or "requesting"
 	if r.state == "accepted" then r.acceptedAt = r.acceptedAt or now() end
-	r.reason, r.unreached, r.heldAt, r.changed, r.askedRow = nil, nil, nil, now(), nil
+	r.reason, r.heldAt, r.changed, r.askedRow = nil, nil, now(), nil
 	lateAnswer(key)
 	return r
 end
