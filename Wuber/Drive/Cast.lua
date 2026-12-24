@@ -9,6 +9,8 @@
 --   the same: an id, a name, the crew clickers counted here; the words are DR.PortalWhyLine, Drive.Plan),
 --   DR.SummonLook, DR.SummonSeen (2.4: the game's own word on a group member's summon,
 --   C_IncomingSummon; looked at once a second from DR.CastWatch, never from painting),
+--   DR.SummonUnderWay (2.9.13: a rider another Warlock of the group is seen to summon, in the crew or not, is not offered
+--   until they land; every sign and how long it holds: UNDER_WAY),
 --   DR.SummonTrouble (#394: why a cast now would fail, for the button's words),
 --   DR.SummonPending, DR.SummonHeld (2.4, the double-summon guard: DR.NextSummon never gives a rider
 --   the game says has a summon waiting; the button's PreClick looks once more first),
@@ -17,7 +19,8 @@
 --   money, myStation, now, opts, raidTold, ritualName, settled, short, sorted, state, str1, units,
 --   watching, heldHelpers, holdStart, holdStop (2.3.0: a group member without Wuber who holds my
 --   portal 2 s or more is named in HELP field 2, once per summon), SUMMON, seen, summonRead,
---   summonLook (2.4), shardCount, shardProof (2.4: a Soul Shard still there a second into my channel
+--   summonLook (2.4), UNDER_WAY, ways, wayGood, wayOf, wayAim, wayStart, wayPortal, wayBroken, channels, wayLook,
+--   wayClosed, wayAnswer (2.9.13), shardCount, shardProof (2.4: a Soul Shard still there a second into my channel
 --   and gone when it ends proves the summon went out, where no helper was heard), over (a crew caster's
 --   channel this window saw end), ritualsHere, needsClick
 -- Uses: (none)
@@ -382,6 +385,138 @@ local function waitFresh(r, t)
 		and r.at <= t and t - r.at <= SUMMON.HOLD_MAX
 end
 
+---------------------------------------------------------------------------
+-- 2.9.13: a summon under way as the game itself shows it, with no word from the other Warlock
+---------------------------------------------------------------------------
+-- Two Warlocks in one group need not be in each other's crew: then no message of theirs counts here (Drive.Team), and the
+-- game's status says "waiting" only while the box is up. So this window also keeps what it sees: a Warlock of the group
+-- casting on a rider, their portal, and the rider's answer. Meanwhile that rider is not offered here (DR.SummonUnderWay).
+-- Every sign has its own end, all of them in this table (seconds since it was last seen); after it the rider is offered again.
+-- A cast whose rider the game does not show holds nobody.
+local UNDER_WAY = {
+	cast = 8,      -- the cast bar (5 s): the portal follows; broken, it ends at once
+	portal = 120,  -- the channel: looked for once a second where the client shows it, else from its start; closed, it ends at once
+	closed = 3,    -- the portal has closed: until the look of every second has seen whether a box came
+	accepted = 45, -- the rider took the summon: the way here, a slow loading screen included
+	gone = 20,     -- the box went before its time was up and no answer was seen: they may be on the way
+}
+local BOX = 115 -- a box that goes later than this ran out (it lasts 2 minutes)
+
+-- W.db.drive.summonWay, saved like summonWait: [caster key] = { by, rider, kind, at, look, shown } for what a Warlock does, and
+-- [">" .. rider key] = { rider, kind, at, look } for the rider's answer.
+local function ways(create)
+	local d = W.db and W.db.drive
+	if type(d) ~= "table" then return nil end
+	if type(d.summonWay) ~= "table" then
+		if not create then return nil end
+		d.summonWay = {}
+	end
+	return d.summonWay
+end
+
+local function wayGood(x, t)
+	return type(x) == "table" and UNDER_WAY[x.kind] and num(x.at) and num(x.look) and x.at <= t and x.look <= t and t - x.look <= RELOAD_GAP
+end
+
+-- What is kept of the group member behind this party or raid unit: their key, and their record or nil.
+local function wayOf(unit)
+	local u = plain(unit)
+	if type(u) ~= "string" or not (u:match("^party%d+$") or u:match("^raid%d+$")) then return nil end
+	local name = W.UnitName(u)
+	local key = name and W.Key(name)
+	if not key or key == W.myKey then return nil end
+	local list = ways(false)
+	return key, list and list[key]
+end
+
+-- Whom this unit has targeted: the key of the rider (or of anybody else), or nil when the game does not show it.
+local function wayAim(unit)
+	local name = W.UnitName(plain(unit) .. "target")
+	local c = name and call("Find", name)
+	return type(c) == "table" and (str1(c.key) or W.Key(c.name)) or name and W.Key(name) or nil
+end
+
+local function wayStart(unit)
+	local key = wayOf(unit)
+	local list = key and ways(true)
+	if not list then return end
+	local t = now()
+	local x = { by = key, rider = wayAim(unit), kind = "cast", at = t, look = t }
+	list[key] = x
+	-- (one click targets and casts: the new target can reach this window a moment after the cast. Later ones are not the rider)
+	W.After(0.4, function()
+		if x.kind ~= "cast" or wayOf(unit) ~= key then return end
+		local late = wayAim(unit)
+		if late and late ~= x.rider then x.rider = late call("Changed") end
+	end)
+	call("Changed")
+end
+
+-- Their channel began, or ended. (A clicker's click on a portal is a channel too: only after a cast is it a portal of theirs.)
+local function wayPortal(unit, ended)
+	local _, x = wayOf(unit)
+	if not x or x.kind ~= (ended and "portal" or "cast") then return end
+	x.kind, x.at = ended and "closed" or "portal", now()
+	call("Changed")
+end
+
+local function wayBroken(unit)
+	local key, x = wayOf(unit)
+	if x and x.kind == "cast" then
+		ways(true)[key] = nil
+		call("Changed")
+	end
+end
+
+-- Does the game show the ritual's channel on this unit now?
+local function channels(unit)
+	if type(UnitChannelInfo) ~= "function" or not unit then return false end
+	local ok, name, _, _, _, _, _, _, id = pcall(UnitChannelInfo, unit)
+	return ok and str(name) ~= nil and (num(id) == nil or num(id) == DR.RITUAL_ID)
+end
+
+-- Once a second, before the status is read: a portal still there, one that went unseen (they left, are out of sight, or it
+-- closed during a /reload), and what is over.
+local function wayLook(t)
+	local list = ways(false)
+	for k, x in pairs(list or {}) do
+		if not wayGood(x, t) then list[k] = nil
+		else
+			local blind = t - x.look > SUMMON.STALE -- (a /reload)
+			local c = not x.by and DR.customers and DR.customers[x.rider]
+			if x.by and x.kind ~= "closed" and channels(units()[k]) then
+				x.kind, x.at, x.shown = "portal", t, true
+			elseif x.kind == "portal" and (x.shown or blind or not units()[k]) then
+				x.kind, x.at = "closed", t
+			elseif c and c.state ~= "joined" and c.state ~= "summoning" and c.state ~= "waiting" then
+				list[k] = nil -- (they landed)
+			end
+			x.look = t
+			-- (a closed one is kept as long as its box can last: wayClosed)
+			if t - x.at >= (x.kind == "closed" and BOX or UNDER_WAY[x.kind]) then list[k] = nil end
+		end
+	end
+end
+
+-- When a portal for this rider was seen to close, if its box can still be up. A box found at the first look is that one's.
+local function wayClosed(key)
+	for _, x in pairs(ways(false) or {}) do
+		if x.rider == key and x.kind == "closed" then return x.at end
+	end
+	return nil
+end
+
+-- The game's status of this rider was `was` (nil: not known) since `since`, and is `st` now.
+local function wayAnswer(key, was, since, st, t)
+	if not was or st == nil or st == was or st == "none" and was ~= "waiting" then return end
+	local kind = st == "accepted" and "accepted" or st == "none" and t - since < BOX and "gone" or nil
+	local list = ways(kind ~= nil)
+	for k, x in pairs(list or {}) do
+		if x.rider == key and (not x.by or x.kind == "closed") then list[k] = nil end
+	end
+	if kind and list then list[">" .. key] = { rider = key, kind = kind, at = t, look = t } end
+end
+
 local function summonLook(key, unit, t)
 	local st = summonRead(unit)
 	local e = seen[key]
@@ -392,10 +527,14 @@ local function summonLook(key, unit, t)
 	e.look = t
 	local store = waitStore(false)
 	local kept = store and store[key]
+	-- (2.9.13) known from before the first look: the box a /reload interrupted, or the portal it came from
+	local box = e.st == nil and waitFresh(kept, t) and kept.at or nil
+	local from = box or e.st == nil and wayClosed(key) or nil
+	wayAnswer(key, e.st or (box or from and st == "accepted") and "waiting", e.at or from, st, t)
 	if st == nil then
 		e.st, e.at, e.first = nil, nil, nil
-	elseif e.st == nil and st == "waiting" and waitFresh(kept, t) then
-		e.st, e.at, e.first = st, kept.at, nil -- seen to appear before the /reload
+	elseif e.st == nil and st == "waiting" and from then
+		e.st, e.at, e.first = st, from, nil -- seen to appear before the /reload, or its portal was
 	elseif e.st == nil then
 		e.st, e.at, e.first = st, t, true -- there at the first look: how old it is, nobody knows
 	elseif e.st ~= st then
@@ -417,6 +556,7 @@ end
 -- One look at every rider in the group who is not here yet (the queue's joined, summoning and waiting riders;
 -- in raid mode the raid queue's rows). Riders who left that set are forgotten.
 function DR.SummonLook(t)
+	wayLook(t or now())
 	local api = rawget(_G, "C_IncomingSummon")
 	if type(api) ~= "table" or type(api.IncomingSummonStatus) ~= "function" then
 		for key in pairs(seen) do seen[key] = nil end -- no such call on this client: nothing is known, ever
@@ -489,6 +629,19 @@ function DR.SummonPending(c)
 	if e.first then return false end
 	local t = now()
 	return t - (e.look or -1e9) <= SUMMON.STALE and t - e.at <= SUMMON.HOLD_MAX
+end
+
+-- (2.9.13) Is a summon of this rider under way as far as this window can see? The sign: "cast" or "portal" and the key of the
+-- Warlock at it, "box" (DR.SummonPending), or "closed", "accepted" or "gone" (UNDER_WAY); nil: none, they can be summoned.
+function DR.SummonUnderWay(c)
+	local key, t, kind = riderKey(c), now(), nil
+	for _, x in pairs(key and ways(false) or {}) do
+		if wayGood(x, t) and x.rider == key and t - x.at < UNDER_WAY[x.kind] then
+			if x.kind == "cast" or x.kind == "portal" then return x.kind, x.by end
+			kind = x.kind
+		end
+	end
+	return call("SummonPending", c) == true and "box" or kind
 end
 
 ---------------------------------------------------------------------------
@@ -639,6 +792,9 @@ end
 
 -- A crew Warlock's portal closed with no summon (their END 0, or my own) just as another one's opened: the game keeps one.
 function DR.PortalEnded(key)
+	-- (2.9.13) their own word that nobody was summoned: no box is waited for
+	local list = ways(false)
+	if list and type(list[key]) == "table" and list[key].kind == "closed" then list[key] = nil end
 	local at = over[key]
 	if at and now() - at < 30 and cutBy(key, at) and crewed() then
 		over[key] = at - 1e-3
@@ -815,6 +971,7 @@ function DR.NextSummon(station)
 	for _, c in ipairs(sorted()) do
 		local can, reason = summonable(c, u[c.key], station)
 		if can and call("SummonPending", c) == true then can, reason = false, "summon pending" end
+		if can and call("SummonUnderWay", c) then can, reason = false, "a summon is under way" end
 		if can and call("SummonStarting", c) == true then can, reason = false, "another Warlock casts" end
 		if can then
 			if c.priority then return c end
@@ -834,11 +991,11 @@ function DR.NextSummon(station)
 end
 
 -- (2.4) The first rider DR.NextSummon passes over only because they have a summon waiting already, or nil:
--- what the button says when there is nobody else to summon.
+-- what the button says when there is nobody else to summon. (2.9.13: or a summon of theirs is under way)
 function DR.SummonHeld(station)
 	local u = units()
 	for _, c in ipairs(sorted()) do
-		if summonable(c, u[c.key], station) and call("SummonPending", c) == true then return c end
+		if summonable(c, u[c.key], station) and call("SummonUnderWay", c) then return c end
 	end
 	return nil
 end
@@ -1146,6 +1303,7 @@ local function castUnder()
 end
 
 W.On("UNIT_SPELLCAST_START", function(unit, guid, spellID)
+	if not mine(unit) and num(spellID) == DR.RITUAL_ID then wayStart(unit) end
 	if mine(unit) and not theirs(spellID) and isRitual(spellID) then
 		local cast = crewed() and castUnder()
 		if cast then
@@ -1248,6 +1406,7 @@ end
 
 W.On("UNIT_SPELLCAST_CHANNEL_START", function(unit, guid, spellID)
 	if not mine(unit) then
+		if num(spellID) == DR.RITUAL_ID then wayPortal(unit) end
 		local lock = num(spellID) == DR.RITUAL_ID and partyLock(unit)
 		if lock then
 			local rider
@@ -1305,6 +1464,7 @@ end)
 
 W.On("UNIT_SPELLCAST_CHANNEL_STOP", function(unit, _, spellID)
 	if not mine(unit) then
+		wayPortal(unit, true)
 		local u = plain(unit)
 		local name = type(u) == "string" and (u:match("^party%d+$") or u:match("^raid%d+$")) and W.UnitName(u)
 		local key = name and W.Key(name)
@@ -1409,6 +1569,7 @@ W.On("UNIT_SPELLCAST_FAILED", function(unit, guid, spellID)
 end)
 W.On("UNIT_SPELLCAST_INTERRUPTED", function(unit, guid, spellID)
 	if not mine(unit) and num(spellID) == DR.RITUAL_ID then
+		wayBroken(unit)
 		local key = partyLock(unit)
 		if key and two.starting[key] then two.starting[key] = nil call("Changed") end
 	end
