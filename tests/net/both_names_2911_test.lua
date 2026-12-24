@@ -463,6 +463,66 @@ test("both names 2911: a quiet name is no deaf one: whoever speaks on another na
 	end
 end)
 
+-- A rider's questions on a name since a moment, and when the last one went.
+local function questions(w, r, name, from)
+	local n, last = 0, nil
+	for _, e in ipairs(w.addonLog) do
+		if e.at >= from and e.chatType == "CHANNEL" and e.from == r.player.name and (e.text or ""):match("^Q~")
+			and (e.channelName or e.channel or ""):lower() == name:lower() then n, last = n + 1, e.at end
+	end
+	return n, last
+end
+test("both names 2911: one lost question takes no rider off a sound name: it is asked once more, and never when one came back", function()
+	for seed = 1, 3 do for lose = 0, 1 do
+		local w = world(seed)
+		local d, r = driver(w, "Aa", 10000), rider(w, "One")
+		w:advance(20)
+		d.W.SetDriving(true)
+		w:advance(120)
+		local lost, t = 0, w.time
+		w.echoDelay = function(c) if c == r and lost < lose then lost = lost + 1 return math.huge end end
+		Swarm.setWindow(r, true)
+		w:advance(12)
+		r.W.Mod("Net.ChannelSlots").heard("Q", "somebody", {}, chan(r).Name(2)) -- (a message on another name, once)
+		local before = questions(w, r, chan(r).Name(1), t)
+		local off = 0
+		for _ = 1, 400 do w:advance(1) if place(r) ~= 1 then off = off + 1 end end
+		local more = questions(w, r, chan(r).Name(1), t) - before
+		eq(lost, lose, "seed " .. seed .. ": questions lost")
+		eq(off, 0, "seed " .. seed .. ", " .. lose .. " lost: seconds off the sound name")
+		ok(more <= lose, "seed " .. seed .. ", " .. lose .. " lost: questions asked again: " .. more)
+		T.clean(w)
+	end end
+end)
+
+test("both names 2911: a name that gives a rider nothing is left once the second question is silent too, a few seconds after it", function()
+	for seed = 1, 3 do
+		local w, out = world(seed)
+		local near, mid, far, r = driver(w, "Near", 11000), driver(w, "Mid", 11500), driver(w, "Far", 12000), rider(w, "One")
+		out[far], out[r] = true, true
+		w:advance(20)
+		near.W.SetDriving(true) mid.W.SetDriving(true) far.W.SetDriving(true)
+		ok(til(w, 400, function() return place(near) == 1 and place(far) == 2 end), "seed " .. seed .. ": a driver on each name")
+		local t, one = w.time, chan(r).Name(1)
+		Swarm.setWindow(r, true)
+		ok(til(w, 10, function() return questions(w, r, one, t) == 1 end), "seed " .. seed .. ": the first question goes")
+		-- (two drivers' whispered answers: they are on the list and name the first name, so the rider does not step aside at
+		-- once as one who lists nobody does)
+		local now = r.W.Mod("Net.Base").now()
+		for _, d in ipairs({ near, mid }) do
+			r.W.drivers[key(d)] = { key = key(d), name = d.player.name, addr = d.player.name, state = "open", price = d.price, dest = "Orgrimmar", heard = now, whisperAt = now }
+			r.W.Mod("Net.ChannelSlots").noteNamed(key(d), 1)
+		end
+		local took = til(w, 300, function() return place(r) == 2 end)
+		local n, last = questions(w, r, one, t)
+		ok(took, "seed " .. seed .. ": the rider goes to the name that works")
+		eq(n, 2, "seed " .. seed .. ": questions there")
+		ok(w.time - last <= 7, "seed " .. seed .. ": gone " .. (w.time - last) .. " s after the second one")
+		ok(took <= 100, "seed " .. seed .. ": and " .. took .. " s after the first one")
+		T.clean(w)
+	end
+end)
+
 test("both names 2911: a flooded name costs no more for each message than a busy one", function()
 	local w = world()
 	local a = driver(w, "Near", 11000)
