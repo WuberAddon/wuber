@@ -85,7 +85,6 @@ local BOOK = {
 	SYNC_MAX = 400,    -- records in one answer to a BKQ
 	QUEUE_MAX = 1200,  -- messages waiting in the sync's queue (the oldest go first)
 	MAX_BYTES = 250,
-	ONE_RIDE = 1800,   -- payments this close together are one ride (as Drive.Log's DR.RideCount)
 	FUTURE = 86400,    -- a time from a crew window more than a day ahead of mine is not believed
 	HELLO_AGAIN = 10,  -- my BKH in answer to theirs, at most this often per window
 	ASK_QUIET = 90,    -- an open BKQ with no answer for this long is given up (asked again on a BKH)
@@ -746,7 +745,8 @@ end
 local index, indexNR, indexNT, indexLR, indexLT, indexRS = nil, nil, nil, nil, nil, nil
 local EMPTY_LIST = {}
 
--- [key] = { name, times = { sorted }, last, place }, from the log's rides and the crew's rides
+-- [key] = { name, times = { sorted, DR.RideAt }, fares = { the same, without the rides on the house }, last, place }, from the
+-- log's rides and the crew's rides
 local function logIndex()
 	local l = call("Log")
 	if type(l) ~= "table" then return EMPTY_LIST end
@@ -762,16 +762,20 @@ local function logIndex()
 	local idx = {}
 	for _, list in ipairs({ rides, team }) do
 		for lineIdx, line in ipairs(list) do
-			local at, copper, name, dest, _, price = tostring(line):match("^([^,]*),([^,]*),([^,]*),([^,]*),?([^,]*),?([^,]*)")
+			local at, copper, name, dest, how, price, mark = tostring(line):match("^([^,]*),([^,]*),([^,]*),([^,]*),?([^,]*),?([^,]*),?([^,]*)")
 			local k = name and name ~= "" and W.Key(name)
 			at = tonumber(at)
 			if k and at then
 				local e = idx[k]
 				if not e then
-					e = { name = name, times = {} }
+					e = { name = name, times = {}, fares = {} }
 					idx[k] = e
 				end
-				e.times[#e.times + 1] = at
+				local t = DR.RideAt(at, mark)
+				e.times[#e.times + 1] = t
+				-- (2.9.13) a ride on the house, and gold from somebody who was not on the list (a fare of 0), is none towards a
+				-- regular's price; a line from before 2.0 says no fare and counts
+				if not (mark == "h" or mark == "0" or list == rides and (how == "g" or tonumber(price) == 0)) then e.fares[#e.fares + 1] = t end
 				-- (playtest) tips come from the logged payments: gold paid minus the price (own payments only: a
 				-- crew line has no price), nothing new is saved
 				price, copper = tonumber(price), tonumber(copper)
@@ -784,8 +788,8 @@ local function logIndex()
 				if list == rides and price and price > 0 and copper then
 					-- payments this close together are one ride (a tip may come in a second trade, a fare in two): its tip is
 					-- what all of them paid over the price
-					if not e.payAt or at - e.payAt > BOOK.ONE_RIDE then e.payGot, e.payTip = 0, 0 end
-					e.payAt, e.payGot = at, e.payGot + copper
+					if DR.RideBegins(t, e.payAt) then e.payGot, e.payTip = 0, 0 end
+					e.payAt, e.payGot = t, e.payGot + copper
 					local over = math.max(0, e.payGot - price)
 					e.tipTotal = (e.tipTotal or 0) + (over - e.payTip)
 					e.payTip, tip = over, over
@@ -799,7 +803,7 @@ local function logIndex()
 			end
 		end
 	end
-	for _, e in pairs(idx) do table.sort(e.times) end
+	for _, e in pairs(idx) do table.sort(e.times) table.sort(e.fares) end
 	index, indexNR, indexNT, indexLR, indexLT, indexRS = idx, nr, nt, lr, lt, rs
 	return idx
 end
@@ -807,19 +811,19 @@ end
 local function rideCount(times)
 	local n, last = 0, nil
 	for _, at in ipairs(times or {}) do
-		if not last or at - last > BOOK.ONE_RIDE then n = n + 1 end
+		if DR.RideBegins(at, last) then n = n + 1 end
 		last = at
 	end
 	return n
 end
 
--- { rides, last (epoch or nil), place (or nil), lastTip / lastPrice (copper, nil when the last ride's price was not logged),
+-- { rides, fares (of those, the ones with a fare), last (epoch or nil), place (or nil), lastTip / lastPrice (copper, nil when the last ride's price was not logged),
 -- tipTotal (copper, nil when no ride had a price) } for a customer.
 function DR.CustomerFacts(name)
 	local k = keyOf(name)
 	local e = k and logIndex()[k]
-	if not e then return { rides = 0 } end
-	return { rides = rideCount(e.times), last = e.last, place = e.place, lastTip = e.lastTip, lastPrice = e.lastPrice, tipTotal = e.tipTotal }
+	if not e then return { rides = 0, fares = 0 } end
+	return { rides = rideCount(e.times), fares = rideCount(e.fares), last = e.last, place = e.place, lastTip = e.lastTip, lastPrice = e.lastPrice, tipTotal = e.tipTotal }
 end
 
 -- Everyone in the book or the log: { { key, name, rides, last, place, note, gift } }, the latest ride
@@ -920,7 +924,7 @@ end
 function DR.RegularPrice(name, place)
 	local r = DR.Regulars()
 	if not r or not name then return nil end
-	if (DR.CustomerFacts(name).rides or 0) < r.after then return nil end
+	if DR.CustomerFacts(name).fares < r.after then return nil end
 	local mine = DR.PriceFor and DR.PriceFor(place) or tonumber(DR.char().price) or 0
 	local price = math.max(W.MIN_PRICE or 5000, math.floor(mine * (100 - r.off) / 100))
 	if price >= mine then return nil end

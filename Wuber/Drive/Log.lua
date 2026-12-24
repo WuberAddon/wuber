@@ -31,6 +31,9 @@
 --           (for the in-game crew view only; the tool reads each account's own rides; 2.1 adds
 --           payee = the summoner the rider was to pay, and logs here the rides a runner marks
 --           paid for a summoner without Wuber)
+--           (2.9.13) both have a seventh field: "1" = the payment is a ride's first, "h" = the same for a ride on the
+--           house, "0" = more gold for a ride that was paid before. An older Wuber reads the first six and writes no more:
+--           a line without it is a guess by the clock (ONE_RIDE).
 --   raid    raiders summoned in raid mode (free), by local hour
 --   asks    one line per buyer seen in public chat:    "time,want,name,where,dest,text"
 --           (want: match, noplace, unclear, elsewhere; where: m = market channels, o = other)
@@ -217,12 +220,22 @@ end
 -- Writing
 ---------------------------------------------------------------------------
 
-function DR.LogRide(copper, name, how, price)
+-- (2.9.13) What a payment is to its rider's ride (the seventh field, above). c.paid has this payment in it already, and the
+-- row is not "paid" yet when it is the ride's first. A payment from somebody not on the list is no ride.
+local function rideMark(c, copper, price)
+	if type(c) ~= "table" or c.crewRide then return "0" end
+	if copperOf(c.paid) > copper or c.state == "paid" or c.state == "done" then return "0" end
+	return (copperOf(price) <= 0 or c.gifted or c.guildHouse or c.voucher) and "h" or "1"
+end
+
+local function marked(line, mark) return mark and (line .. "," .. mark) or line end
+
+function DR.LogRide(copper, name, how, price, mark)
 	local l = log()
 	if not l then return end
 	copper = copperOf(copper)
 	price = copperOf(price)
-	push(l.rides, table.concat({ now(), copper, field(name, 40), field(destNow(), 40), how == "m" and "m" or "t", price }, ","), MAX_LINES.rides, "ridesN")
+	push(l.rides, marked(table.concat({ now(), copper, field(name, 40), field(destNow(), 40), how == "m" and "m" or "t", price }, ","), mark), MAX_LINES.rides, "ridesN")
 	changed()
 	if copper > 0 and W.CheckMilestones then W.Safe("milestones", W.CheckMilestones) end
 end
@@ -272,11 +285,11 @@ local function logGuildRide(c, copper)
 end
 DR.LogGuildRide = logGuildRide
 
-function DR.LogTeamRide(copper, name, cashierKey, payeeKey)
+function DR.LogTeamRide(copper, name, cashierKey, payeeKey, mark)
 	local l = log()
 	if not l then return end
-	push(l.team, table.concat({ now(), copperOf(copper), field(name, 40), field(destNow(), 40), field(cashierKey, 40),
-		field(payeeKey or cashierKey, 40) }, ","), MAX_LINES.team, "teamN")
+	push(l.team, marked(table.concat({ now(), copperOf(copper), field(name, 40), field(destNow(), 40), field(cashierKey, 40),
+		field(payeeKey or cashierKey, 40) }, ","), mark), MAX_LINES.team, "teamN")
 	changed()
 end
 
@@ -643,8 +656,9 @@ W.Listen("DRIVE_PAID", function(name, copper, tip, cashierKey, mine, how, price)
 		st.copper = st.copper + credit
 		if not byHand then st.tips = st.tips + tip end
 	end
+	local mark = rideMark(c, copper, price)
 	if theirs then
-		DR.LogTeamRide(copper > 0 and copper or copperOf(price), (c and c.name) or name, payee, payee)
+		DR.LogTeamRide(copper > 0 and copper or copperOf(price), (c and c.name) or name, payee, payee, mark)
 	elseif mine and c and c.guildHouse and not byHand then
 		logGuildRide(c, copper) -- (2.8.2) a tip on a guild ride: the ride's one line, its gold raised
 	elseif mine then
@@ -652,9 +666,9 @@ W.Listen("DRIVE_PAID", function(name, copper, tip, cashierKey, mine, how, price)
 			local l = log()
 			if l then l.wuberHour = true; medalCache = nil end
 		end
-		DR.LogRide(copper, (c and c.name) or name, byHand and "m" or "t", price)
+		DR.LogRide(copper, (c and c.name) or name, byHand and "m" or "t", price, mark)
 	else
-		DR.LogTeamRide(copper, (c and c.name) or name, cashierKey, payee)
+		DR.LogTeamRide(copper, (c and c.name) or name, cashierKey, payee, mark)
 	end
 end)
 
@@ -1398,13 +1412,26 @@ W.Listen("DRIVE_LOG", function()
 	helpedCache = nil
 end)
 
+local ONE_RIDE = 1800 -- payments this close together are one ride, as far as a line without the seventh field can tell
+
+-- The time of a log line with what its seventh field says in the fraction (one number a line: the log has 12,500), and
+-- whether such a line begins a ride. last: the time of the rider's line before it.
+local MARK_AT = { ["1"] = 0.25, h = 0.5, ["0"] = 0.75 }
+function DR.RideAt(at, mark) return at + (MARK_AT[mark] or 0) end
+function DR.RideBegins(at, last)
+	if not last then return true end
+	local mark = at % 1
+	if mark == 0 then return at - last > ONE_RIDE end
+	return mark < 0.75
+end
+
 local function indexRides()
 	local l = log()
 	local idx = {}
 	if not l then return idx end
 	for _, list in ipairs({ l.rides, l.team }) do
 		for _, line in ipairs(list) do
-			local at, name = tostring(line):match("^(%d+),%d+,([^,]*)")
+			local at, name, rest = tostring(line):match("^(%d+),%d+,([^,]*)(.*)$")
 			local k = name and name ~= "" and W.Key(name)
 			if k then
 				local t = idx[k]
@@ -1412,15 +1439,13 @@ local function indexRides()
 					t = {}
 					idx[k] = t
 				end
-				t[#t + 1] = tonumber(at)
+				t[#t + 1] = DR.RideAt(tonumber(at), rest:match("^,[^,]*,[^,]*,[^,]*,([^,]*)"))
 			end
 		end
 	end
 	for _, t in pairs(idx) do table.sort(t) end
 	return idx
 end
-
-local ONE_RIDE = 1800 -- payments this close together are one ride
 
 -- lines from this log time on belong to the ride going on now (nil: the rider is not in the queue)
 local function rideCutoff(k)
@@ -1439,7 +1464,7 @@ function DR.RideCount(name)
 	local n, last = 0, nil
 	for _, at in ipairs(times) do
 		if before and at >= before then break end
-		if not last or at - last > ONE_RIDE then n = n + 1 end
+		if DR.RideBegins(at, last) then n = n + 1 end
 		last = at
 	end
 	return n, last
@@ -1480,7 +1505,7 @@ function DR.RecentRides(name, limit)
 				local p = {}
 				for f in (rest .. ","):gmatch("([^,]*),") do p[#p + 1] = f end
 				local preReset = isBeforeEarningsReset(l.earningsReset, nKey, idx, at)
-				lines[#lines + 1] = { at = at, seq = #lines, copper = preReset and 0 or (tonumber(copper) or 0), dest = p[2] or "",
+				lines[#lines + 1] = { at = at, key = DR.RideAt(at, p[5]), seq = #lines, copper = preReset and 0 or (tonumber(copper) or 0), dest = p[2] or "",
 					how = (mine and not preReset) and p[3] or nil, price = (mine and not preReset) and tonumber(p[4] or "") or nil }
 			end
 		end
@@ -1491,7 +1516,7 @@ function DR.RecentRides(name, limit)
 	end)
 	local all, ride = {}, nil
 	for _, x in ipairs(lines) do
-		if not ride or x.at - ride.last > ONE_RIDE then
+		if DR.RideBegins(x.key, ride and ride.last) then
 			ride = { at = x.at, dest = "", paid = 0, hand = 0 }
 			all[#all + 1] = ride
 		end

@@ -2105,6 +2105,12 @@ local function sync8()
 			end
 		end
 	end
+	-- (2.9.13) the Regulars rule that counts is the one of the window that takes the riders: in a crew, the captain's
+	local other = member and not (W.InGroup() and call(DR().IsLeader) == true)
+	for _, key in ipairs({ "drive.regularsAfter", "drive.regularsOff" }) do
+		local row = c[key] and c[key]:GetParent()
+		if row and row.desc then row.desc:SetText(other and W.L["Follows your captain's setting."] or W.L["Empty: off."]) end
+	end
 	local kseg = c["drive.kickAfter"]
 	if kseg and kseg.SetValue then
 		local ko = dopts()

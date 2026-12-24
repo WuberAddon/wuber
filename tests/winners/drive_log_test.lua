@@ -345,7 +345,7 @@ test("breakit Drive.Log: a payment keeps the fare the driver was told, not anoth
     DR.Log().rides = {}
     c.W.Fire("DRIVE_PAID", T.TESTCHAR, 3000, 0, nil, true, "t", 3000)
     local line = DR.Log().rides[1] or ""
-    eq(string.match(line, "([^,]*)$"), "3000", "the earnings log keeps the fare of this payment: " .. line)
+    eq(string.match(line, "^[^,]*,[^,]*,[^,]*,[^,]*,[^,]*,([^,]*)"), "3000", "the earnings log keeps the fare of this payment: " .. line)
     T.clean(w)
 end)
 

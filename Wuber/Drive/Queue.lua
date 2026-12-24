@@ -98,7 +98,8 @@ function DR.AgreedPrice(c)
 	if not a or a ~= a then return nil end
 	local mine = DR.PriceFor and DR.PriceFor(c.agreedFor) or (DR.EffectivePrice and DR.EffectivePrice()) or tonumber(DR.char().price) or 0
 	a = math.max(W.MIN_PRICE or 5000, math.floor(a))
-	if a >= mine then return nil end
+	-- (2.9.13) nor does a deal cost more than anybody else pays now: in WUBER HOUR the price is under most deals
+	if a >= (DR.EffectivePrice and DR.EffectivePrice(mine) or mine) then return nil end
 	return a
 end
 
