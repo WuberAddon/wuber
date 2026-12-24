@@ -207,7 +207,7 @@ lookTest("a bounced name whispered again: NET-4 says look", { "a_net_bounce" },
 	"Net/Transport.lua", "local off = HELD_BACK[kind] and BaseMod.away(key, now())", "local off = false", "NET-4", "was queued all the same")
 
 lookTest("names for a peer in line with the questions: NET-5 says look", { "a_net_burst" },
-	"Net/Transport.lua", 'return prio + ((chan == "WHISPER" and (kind == "K" or kind == "VG")) and 0.5 or 0)', "return prio", "NET-5", "left after a message that should wait for it")
+	"Net/Transport.lua", 'return prio + ((chan == "WHISPER" and kind == "K") and 0.5 or 0)', "return prio", "NET-5", "left after a message that should wait for it")
 
 lookTest("flight prices at a ride message's priority: NET-5 says look", { "a_net_burst" },
 	"Net/Transport.lua", 'if kind == "F" then return 4 end', 'if kind == "F" then return 1 end', "NET-5", "was taken")

@@ -8,7 +8,8 @@
 --   Mod.dropped(kind) (one message given up, counted in W.net.dropped and by kind in W.net.droppedBy), Mod.answersWaiting()
 --   (Net.Beacons: the waiting whispers that are not a K), Mod.flyRoom(), Mod.kRoom() (Net.Discovery: whether the outbox has room for a whispered K), and
 --   Mod.queuedFor(kind, key) (Net.Flights: is there room for a flight price, is one still waiting for this player),
---   Mod.namesLeft(key, text) (set by Net.Discovery: called when a whispered K has left for that player)
+--   Mod.namesLeft(key, text) (set by Net.Discovery: called when a whispered K has left for that player), Mod.proofWanted(key, text)
+--   (set by Net.Vig: the text of a question to that player, which may ask for their proof as well)
 -- Internals: COALESCE, ROUTE, transmitRoute, enqueue, hideInvitePopup, money, whisperKind, ASK / ask (the "can this player be whispered?"
 --   check before a hidden whisper; Mod.ASK holds its numbers, Mod.ask its state; counters W.net.notSent, W.net.askSilent),
 --   evict, order, SAME / lastOut (the same words to the same player are not sent twice in a row: W.net.merged, W.net.mergedBy),
@@ -611,10 +612,11 @@ local function priority(chan, kind, urgent, route)
 	return 1
 end
 
--- Where a message stands among those waiting: its priority, a whispered K or VIG proof (VG) half a step later (with Leylines on, a K that
--- answers a rider who asked about another place gets its full priority back: the hook line in enqueue).
+-- Where a message stands among those waiting: its priority, a whispered K half a step later (with Leylines on, a K that answers a rider
+-- who asked about another place gets its full priority back: the hook line in enqueue). (2.9.15) A VIG proof is an answer like a D and
+-- takes its turn among them: behind them all it never left a driver who always has answers waiting.
 local function order(prio, chan, kind)
-	return prio + ((chan == "WHISPER" and (kind == "K" or kind == "VG")) and 0.5 or 0)
+	return prio + ((chan == "WHISPER" and kind == "K") and 0.5 or 0)
 end
 
 -- How many whisper-fallback messages (priority 2, chat type WHISPER, held ones included) wait now.
@@ -640,7 +642,7 @@ local function answersWaiting()
 	end
 	for _, h in pairs(ask.held) do
 		for _, it in ipairs(h.items) do
-			if it.kind == "K" or it.kind == "VG" then n = n - 1 end
+			if it.kind == "K" then n = n - 1 end
 		end
 	end
 	return n
@@ -965,6 +967,7 @@ function W.SendTo(name, kind, ...)
 		W.net.notSent = (W.net.notSent or 0) + 1
 		return false
 	end
+	if kind == "Q" and Mod.proofWanted then text = Mod.proofWanted(key, text) end
 	-- exactly what last left for her a moment ago: she holds it already (true: nothing more to do for the caller)
 	if sameAsLast(key, kind, text) then return true end
 	-- messages already held for this player: the new one joins them (the same coalesce key replaces the held one)
