@@ -372,7 +372,7 @@ local function stopFrontDoorForNow()
 end
 
 local function maybeFrontDoor()
-	if ui.frontDoorTried or not W.db or W.db.coach ~= true then return end
+	if ui.frontDoorTried or not W.db or W.db.coach ~= true or UI.Gone("frontDoor") then return end
 	local win = ui.win
 	if not (win and win:IsShown()) or ui.splashing or ui.settingsOpen or ui.tab ~= "Ride" or ui.screen ~= "home" then return end
 	if rideActive() or ui.coaching then return end
@@ -656,7 +656,7 @@ end
 -- the card when it is due and the window is open; held back (a look again each second while the window is open) by the
 -- first-open guide, the splash, a ride and the common rules
 local function maybeSize()
-	if ui.sizeUp or type(W.db) ~= "table" or W.db.sizeAsked == true then return end
+	if ui.sizeUp or type(W.db) ~= "table" or W.db.sizeAsked == true or UI.Gone("size") then return end
 	local win = ui.win
 	if not (win and win:IsShown()) then return end
 	-- (and never beside another card that came by itself: the What's new card, a tip, an offer; one card at a time)

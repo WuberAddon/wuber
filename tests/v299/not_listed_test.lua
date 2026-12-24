@@ -71,7 +71,7 @@ test("299 fixed list: the shipped list holds whole entries and no names", functi
 		ok(type(v) == "string" and v:find("^%u%d*$"), "where: " .. tostring(v))
 		n = n + 1
 	end
-	ok(n > 0 and n < 10, "a short list: " .. n)
+	eq(n, 0, "2.9.10: nobody is on it")
 	T.clean(_)
 end)
 

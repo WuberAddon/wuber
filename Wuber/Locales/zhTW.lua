@@ -5146,6 +5146,7 @@ L["You don't have to mark your clickers as your own windows for that."] = "你�
 L["Drivers with similar prices now take turns when a rider picks a place."] = "乘客選擇地點時，價格相近的司機現在會輪流接單。"
 L["Tapped the wrong server type? Riders can still find you."] = "選錯了伺服器類型？乘客仍然可以找到你。"
 L["%s pressed Open, so you are open too."] = "%s 點了「開放」，所以你也已開放。"
+L["Happy Christmas from Wuber! Thank you for every ride."] = "Wuber 祝你聖誕快樂！感謝你的每一次搭乘。"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper 已安裝，但還沒有此角色的司機清單。"

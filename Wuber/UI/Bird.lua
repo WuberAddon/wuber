@@ -895,7 +895,7 @@ function UI.LiftCardOverToasts(c) liftOverToasts(c) end
 function UI.CardCoveredByBig(c) return coveredByBig(c) end
 
 function Mod.ShowDock(force)
-	if not W.db or W.db.birdTip == false then return false end
+	if not W.db or W.db.birdTip == false or UI.Gone("dock") then return false end
 	if mapFrame() then return false end
 	if not UI.MayOpen("bird") then return false, "wait" end
 	local rv = KitMod.rideView()
@@ -1375,7 +1375,7 @@ W.OnLogin(function()
 	W.After(HELPER_DELAY, function()
 		local deadline = GetTime() + 600
 		local function tryNudge()
-			if helperShownSession then return end
+			if helperShownSession or UI.Gone("helperNudge") then return end
 			if not W.db or W.db.tipsOn == false or W.db.helperNudgeOff == true then return end
 			if type(W.db.helperNudgeAt) == "number" and time() - W.db.helperNudgeAt < HELPER_COOLDOWN then return end
 			local hs = helperStatusNow()
@@ -1596,7 +1596,7 @@ do
 	end
 
 	local function switchedOff()
-		return not W.db or W.db.nextStop == false
+		return not W.db or W.db.nextStop == false or UI.Gone("nextStop")
 	end
 
 	-- dead, or a ghost on the way back to the body: nobody can be summoned then

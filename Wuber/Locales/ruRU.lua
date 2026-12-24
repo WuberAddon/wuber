@@ -5252,6 +5252,7 @@ L["You don't have to mark your clickers as your own windows for that."] = "Дл�
 L["Drivers with similar prices now take turns when a rider picks a place."] = "Водители с близкими ценами теперь получают пассажиров по очереди, когда пассажир выбирает место."
 L["Tapped the wrong server type? Riders can still find you."] = "Выбрали не тот тип сервера? Пассажиры всё равно смогут вас найти."
 L["%s pressed Open, so you are open too."] = "%s: нажата кнопка «Открыть», поэтому вы тоже открыты."
+L["Happy Christmas from Wuber! Thank you for every ride."] = "Wuber поздравляет вас с Рождеством! Спасибо за каждую поездку."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper установлен, но у него пока нет списка водителей для этого персонажа."

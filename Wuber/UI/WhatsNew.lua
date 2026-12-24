@@ -4,7 +4,7 @@
 --   after login; never on a fresh install, in combat, on a ride, on a flight, while summoning or over another card
 --   that opened by itself. The words are one table keyed by version (Mod.NOTES).
 -- API: Mod.NOTES, Mod.Version, Mod.Pending, Mod.Card, Mod.Show, Mod.Expand, Mod.Hide, Mod.Block, Mod.Why, Mod.Longest, Mod.Layout, Mod.PlaceBeside,
---   Mod.SavedLine, Mod.NoRoom
+--   Mod.SavedLine, Mod.NoRoom, Mod.Christmas
 --   Show(v[, expanded]): (2.8.0) the small update card (the title, the time saved, one news line, [Read more], the x); Expand():
 --   [Read more] opens the same card with the lines and one button, [Got it]. [Got it] and the cross count as seen.
 --   SavedLine([sec]): the small card's first line ("Wuber has saved you about 3 hours of travel": minutes, hours up to two
@@ -671,7 +671,19 @@ schedule = function(secs)
 	W.After(secs, try)
 end
 
+-- (2.9.10) one line in the player's own chat window on 24 or 25 December, once a year: no card, no sound, nothing is sent
+local function christmas()
+	local d, t = db(), W.Num(call(rawget(_G, "GetServerTime")))
+	if type(d) ~= "table" or not t or not W.IsXmasDay() then return end
+	local last = W.Num(d.xmasSaid)
+	if last and math.abs(t - last) < 30 * 86400 then return end
+	d.xmasSaid = t
+	W.Print(W.L["Happy Christmas from Wuber! Thank you for every ride."])
+end
+Mod.Christmas = christmas
+
 W.OnLogin(function()
+	W.After(8, function() W.Safe("christmas", christmas) end)
 	st.pending = decide()
 	st.tries = 0
 	if st.pending then schedule(K.FIRST) end
