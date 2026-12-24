@@ -2239,7 +2239,7 @@ function DR.Apply(kind, from, a, b, c3, d, e, f, g, h, i, j, k)
 		local inSummon = c.state == "summoning" or (c.castAt ~= nil and c.endSeen ~= nil and now - c.endSeen <= LATE_HELP)
 		if b then
 			hk = W.Key(b)
-			if not (hk and inSummon and (from == c.caster or DR.IsLeaderKey(from)) and DR.units[hk]
+			if not (hk and inSummon and (from == c.caster or DR.IsLeaderKey(from)) and (DR.units[hk] or hk == myKey())
 				and hk ~= c.key and hk ~= c.caster) then return end
 		end
 		local fresh = not (c.helps and c.helps[hk])

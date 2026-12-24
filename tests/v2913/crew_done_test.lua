@@ -15,10 +15,11 @@ local function row(c, name) return c.W.Drive.customers[key(name)] end
 
 -- link: "own" (Bea is the captain of her own crew, Ana not in it), "half" (only Ana has the other one on her list), "none"
 -- (nobody has the other one), "crew" (Bea in Ana's crew; whoever clicks). o.next: a second rider. o.lost: kinds of Ana's crew
--- messages that never arrive.
+-- messages that never arrive. The spell of another player's cast is hidden, as recorded in the game; o.shown: the client shows it.
 local function world(o)
 	local w = H.NewWorld({ senderFormat = o.sender })
 	w.helperEvents = false -- (recorded in the game: a click on a portal sends no spell event to anybody)
+	w.hideSpellIds = not o.shown and "others" or nil
 	local function saved(me)
 		local crew = {}
 		local function add(n, role, app) crew[#crew + 1] = { name = n, role = role, app = app } end
@@ -100,6 +101,8 @@ local LINKS = {
 	{ "neither has the other, names with their world", { link = "none", sender = "realm" } },
 	{ "one crew, no word of the cast arrives", { link = "crew", lost = { CAST = true, CU = true, END = true } } },
 	{ "one crew, no message arrives", { link = "crew", lost = true } },
+	{ "captain of her own crew, the client shows every spell", { link = "own", shown = true } },
+	{ "one crew, no message arrives, the client shows every spell", { link = "crew", lost = true, shown = true } },
 }
 for _, l in ipairs(LINKS) do
 	test("crew done: " .. l[1] .. ": the second window never offers a rider who is being summoned, and says why", function()
@@ -235,7 +238,7 @@ test("crew done: one crew, the other Warlock says that nobody was summoned: no w
 end)
 
 test("crew done: the end of the portal is never heard: over when the game shows the channel no more, else after 2 minutes", function()
-	local w, ana, bea = world({ link = "own" })
+	local w, ana, bea = world({ link = "own", shown = true })
 	deaf(bea, "UNIT_SPELLCAST_CHANNEL_STOP")
 	castOn(w, ana, DAN)
 	w:advance(150)
@@ -246,11 +249,51 @@ test("crew done: the end of the portal is never heard: over when the game shows 
 
 	w, ana, bea = world({ link = "own" })
 	deaf(bea, "UNIT_SPELLCAST_CHANNEL_STOP")
-	bea.env.UnitChannelInfo = function() end
 	castOn(w, ana, DAN)
 	w:advance(3)
 	w:cancelRitual(ANA)
-	between(again(w, bea, 200), 110, 122, "a client that shows no channel of others")
+	between(again(w, bea, 200), 110, 122, "a client that hides the channels of others")
+	T.clean(w)
+end)
+
+-- Where the client hides the spell, only a Warlock who casts on somebody of the group who is far away is summoning.
+test("crew done: a hidden cast that cannot be a summon holds nobody", function()
+	local WARREN = "Warren Vale"
+	for _, link in ipairs({ "none", "crew" }) do
+		local w, ana, bea = world({ link = link })
+		w:addBot(WARREN, { spot = FAR, class = "WARLOCK", acceptsSummon = false })
+		w:group({ ANA, BEA, BOB, CAM, DAN, WARREN })
+		w:advance(3)
+		if link == "crew" then bea.W.Drive.SetOpt("takeNextRider", true) w:advance(1) end
+		local before = offers(bea)
+		local function cast(who, target, what)
+			local p = w:player(who)
+			p.target = target and w:player(target) or nil
+			w:unitEvent(p, "UNIT_SPELLCAST_START", "Cast-X", w:spellId(true))
+			w:advance(0.2)
+			eq(offers(bea), before, link .. ": " .. what .. ": the cast")
+			w:advance(1)
+			w:unitEvent(p, "UNIT_SPELLCAST_CHANNEL_START", "Cast-X", w:spellId(true))
+			w:advance(1)
+			eq(offers(bea), before, link .. ": " .. what .. ": a channel")
+			eq(next(bea.W.db.drive.summonWay or {}), nil, link .. ": " .. what .. ": nothing is kept")
+			w:unitEvent(p, "UNIT_SPELLCAST_CHANNEL_STOP", "Cast-X", w:spellId(true), "")
+			w:advance(1)
+		end
+		cast(ANA, nil, "a Warlock with no target, or a monster")
+		cast(ANA, BOB, "a Warlock who targets somebody here")
+		cast(BOB, DAN, "no Warlock")
+		cast(WARREN, DAN, "a Warlock who waits for a summon beside the rider")
+		T.clean(w)
+	end
+end)
+
+test("crew done: a Warlock casts something else with the rider still targeted: held 8 seconds at most", function()
+	local w, ana, bea = world({ link = "own" })
+	ok(offers(bea))
+	ana:setTarget(w:player(DAN))
+	w:unitEvent(w:player(ANA), "UNIT_SPELLCAST_START", "Cast-X", w:spellId(true))
+	between(again(w, bea, 20), 0.5, 9.5, "a Healthstone, say")
 	T.clean(w)
 end)
 
