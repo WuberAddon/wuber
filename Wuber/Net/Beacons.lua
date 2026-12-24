@@ -26,7 +26,7 @@
 --   shown as paused for it: every message to others reads that one), noteStand (tests: a place alone);
 --   sentD, anyMarked (set by Net.Vig, 2.9.6: my D went to the channel; some driver is left out of the lists);
 --   scaleHold, scaleEvery, scaleWire, scaleHeard (set by Net.ChannelScale, 2.6.5: the LIVE channel's bounded traffic,
---   D field 27)
+--   D field 27); scaleThere, scaleClosed, scaleNews, scalePass, scaleRead (the same, 2.9.11: both channel names, D field 35)
 -- Uses: Net.Base, Net.Community, Net.Transport
 -- Later: Net.Counts (W.CountBelieved: D field 22), Net.Vig (fit: a D that takes a row), FX.Emblem (W.EmblemHeard: beacon D field 20, W.EmblemFlag: our D field 20 and Q field 2), Net.Channels (dirty, room,
 --   dirtySent: a dropped D goes once when one would pass)
@@ -753,6 +753,7 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	end
 	W.hiddenDrivers[key] = nil
 	W.drivers[key] = d
+	if Mod.scaleRead and f[35] then W.Safe("both names", Mod.scaleRead, d, f) end -- (2.9.11 Net.ChannelScale: field 35)
 	-- (/wuber netreport: an open driver heard herself, by whisper or on a channel)
 	if d.state ~= "paused" then W.NetHeard(d.via == "WHISPER" and "whisper" or d.via == "CHANNEL" and "channel" or "", key) end
 	if W.FindLog then W.FindLog.Heard(key, d.via == "WHISPER" and "whisper" or "channel") end

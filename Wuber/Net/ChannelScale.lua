@@ -50,7 +50,7 @@
 -- Internals: K, Mod.second, Mod.passField, Mod.passRead, Mod.hasNews, Mod.heardOn, Mod.noteThere, Mod.shift, Mod.decide and
 --   Mod.hold (pure, for the scale test), Mod.rate, Mod.changes, Mod.drivers, Mod.noteHeard, Mod.noteChange, Mod.active,
 --   Mod.lives, Mod.status, Mod.reset; hook slots on Net.Beacons: scaleHold, scaleEvery, scaleWire, scaleHeard, scaleNews,
---   scaleThere, scaleClosed, scalePass
+--   scaleThere, scaleClosed, scalePass, scaleRead
 -- Uses: Core.Base, Net.Base, Net.Beacons, Net.ChannelSlots
 -- Later: the ring layer's expiry pass (lives), Net.ChannelSlots (noteHeard, noteThere), Net.Channels (copyTo), Net.RingList (the
 --   packed row), Net.RingTurn (passed), Net.Transport (W.SendChannelOn)
@@ -383,6 +383,7 @@ end
 -- O.owed: a change of mine that is not on the second name yet; O.tries: waits in a row; O.told: [name] = { driver key -> when
 -- anybody, I too, last named that driver there }; O.news: [name] = { driver key -> { at, gone } }: not said there yet;
 -- O.had: [name] = { driver key -> what that driver last said there }; O.since: when I began to listen;
+-- O.read: the driver whose D on LIVE passes somebody on, until that driver is on my list (a rider's);
 -- O.lives: [name] = { driver key -> since when I know that they speak there }
 -- (a shift's; the counts copies, passed and early are the session's)
 local O
@@ -625,7 +626,7 @@ end
 -- A D heard on a channel (scaleHeard): what it says is news on my other name, and whom it names has been named there.
 local function bothHeard(d, f, l)
 	if not chan().tester() then
-		if f[35] and f[35] ~= "" and l == LIVE() then W.Mod("Net.RingTurn").passed(d.key, Mod.passRead(f[35])) end
+		O.read = f[35] and f[35] ~= "" and l == LIVE() and d.key or nil
 		return
 	end
 	local had, t = sub(O.had, l), now()
@@ -646,6 +647,13 @@ local function bothHeard(d, f, l)
 	end
 end
 Mod.bothHeard = bothHeard
+
+-- (hook, Net.Beacons heardBeacon: the D's driver is on the list now) A rider reads whom that driver passes on.
+BeaconsMod.scaleRead = function(d, f)
+	local mine = O.read == d.key
+	O.read = nil
+	if mine then W.Mod("Net.RingTurn").passed(d.key, Mod.passRead(f[35])) end
+end
 
 function Mod.status()
 	return { rate = Mod.rate(), drivers = Mod.drivers(), held = S.held, floor = S.floor, lone = S.lone, q = S.q or 0,

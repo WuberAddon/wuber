@@ -238,6 +238,19 @@ test("both names 2911: what is passed on otherwise of a listed driver changes no
 	end
 end)
 
+test("both names 2911: the first D a rider ever hears of a driver is read whole: whom it passes on is taken with it", function()
+	local w, a, b, r = listed(7)
+	local text = r.W.Mod("Net.RingList").packRow(row(w, a, { name = "Ghost Test", key = r.W.Key("Ghost Test"), price = 12000 }), 1)
+	ok(text, "a row")
+	b.W.Mod("Net.Beacons").scalePass = function() return text .. "@Orgrimmar" end
+	r.W.drivers[key(b)] = nil
+	b.price = 15500
+	ok(til(w, 40, function() return r.W.drivers[key(b)] ~= nil and r.W.drivers[key(b)].price == 15500 end), "heard again")
+	local d = r.W.drivers[r.W.Key("Ghost Test")]
+	ok(d and d.told, "and whom they pass on is a row at once")
+	T.clean(w)
+end)
+
 test("both names 2911: a name nobody listed is added once as a row below the others, and only a listed open driver's word adds one", function()
 	local w, a, b, r = listed(2)
 	local new = row(w, a, { name = "Ghost Test", key = r.W.Key("Ghost Test"), price = 100 * 100 })
