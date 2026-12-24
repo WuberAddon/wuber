@@ -263,7 +263,8 @@ end
 UI.Prominence = prominence
 
 local function sortDrivers(list)
-	for _, d in ipairs(list) do d.letDown, d.orderPrice = W.LetDown(d.key), W.OrderPrice(d) end
+	-- (2.9.15) d.letDown also: known from others alone and not asked yet whether a whisper gets there
+	for _, d in ipairs(list) do d.letDown, d.orderPrice = W.LetDown(d.key) or d.raw.told == true and W.Unchecked(d.key), W.OrderPrice(d) end
 	table.sort(list, function(a, b)
 		-- (2.9.6) known only from others' tables: below every open driver heard first-hand
 		if (a.raw.told == true) ~= (b.raw.told == true) then return W.RowStanding(a) < W.RowStanding(b) end

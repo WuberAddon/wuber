@@ -167,7 +167,7 @@ test("both names 2911: a driver whose one message was lost speaks on the second 
 	T.clean(w)
 end)
 
-test("both names 2911: a driver only heard on the second name is passed on to the riders on the first one: shown below the others, bookable once they answered", function()
+test("both names 2911: a driver only heard on the second name is passed on to the riders on the first one, asked, and listed by their own word", function()
 	local passed = 0 -- (in one scene or another a table the rider asked for a moment before says it first)
 	for seed = 1, 3 do
 		local w, near, _, r1, _, out, mid = split(seed)
@@ -183,11 +183,9 @@ test("both names 2911: a driver only heard on the second name is passed on to th
 		local row = function() return r1.W.drivers[key(new)] end
 		local took = til(w, 45, function() return row() ~= nil end)
 		ok(took, "seed " .. seed .. ": listed on the first name within 45 s (" .. tostring(took) .. ")")
-		ok(row().told, "seed " .. seed .. ": by what others say")
 		passed = passed + math.min(1, turn(r1).TT.st.passed or 0)
-		local list = r1.W.DriversSorted()
-		eq(list[#list].key, key(new), "seed " .. seed .. ": the cheapest, and yet under the drivers heard at first hand")
-		ok(til(w, 100, function() return row() and not row().told end), "seed " .. seed .. ": then by their own word")
+		-- (2.9.15: nobody is listed on others' word before a whisper got there, tests/v2915/told_reach_test.lua; the answer to it is here first)
+		ok(til(w, 5, function() return row() and not row().told end), "seed " .. seed .. ": by their own word")
 		eq(place(new), 2, "seed " .. seed .. ": the driver still speaks on the second name")
 		T.clean(w)
 	end
@@ -244,6 +242,7 @@ end)
 
 test("both names 2911: the first D a rider ever hears of a driver is read whole: whom it passes on is taken with it", function()
 	local w, a, b, r = listed(7)
+	r.W.Mod("Net.Base").NETK.REACH_GATE = false -- (2.9.15: Ghost is nobody; what is read is looked at here, not who can be reached)
 	local text = r.W.Mod("Net.RingList").packRow(row(w, a, { name = "Ghost Test", key = r.W.Key("Ghost Test"), price = 12000 }), 1)
 	ok(text, "a row")
 	b.W.Mod("Net.Beacons").scalePass = function() return text .. "@Orgrimmar" end
@@ -257,6 +256,7 @@ end)
 
 test("both names 2911: a name nobody listed is added once as a row below the others, and only a listed open driver's word adds one", function()
 	local w, a, b, r = listed(2)
+	r.W.Mod("Net.Base").NETK.REACH_GATE = false -- (2.9.15: as above)
 	local new = row(w, a, { name = "Ghost Test", key = r.W.Key("Ghost Test"), price = 100 * 100 })
 	turn(r).passed(r.W.Key("Nobody Test"), { new })
 	eq(r.W.drivers[new.key], nil, "a player who is not listed passes on nobody")

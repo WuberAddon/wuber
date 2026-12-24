@@ -582,7 +582,9 @@ local function soleRows(from)
 end
 
 -- One row of a table from driver "from" (rules in the header of this section).
-local function applyTurnRow(row, from, place, t, me, askedAt)
+-- waited (2.9.15): it was taken before and waited for the question of Net.Beacons Mod.list ({ w }: who else had vouched for it).
+local applyTurnRow
+function applyTurnRow(row, from, place, t, me, askedAt, waited)
 	local key = row.key
 	if type(key) ~= "string" or key == me or W.IsHidden(key) then return end
 	local d = W.drivers[key]
@@ -603,6 +605,7 @@ local function applyTurnRow(row, from, place, t, me, askedAt)
 		return
 	end
 	if row.state == "g" then
+		if not d then W.Mod("Net.Beacons").takenBack(key, from) end
 		if d and d.told and L.told[key] and L.told[key].goneAt then return end -- (spec B6 v2: already "closed"; goes at its 150 s, or hers)
 		if d and d.told then
 			local meta = L.told[key]
@@ -670,18 +673,19 @@ local function applyTurnRow(row, from, place, t, me, askedAt)
 	if base().away(key, t) then L.st.refused = L.st.refused + 1 return end -- (her name bounced lately: no row on anybody's word)
 	local xAt = listCodec().saidXAt and listCodec().saidXAt(key)
 	if xAt and t - row.age <= xAt then L.st.refused = L.st.refused + 1 return end -- (she said X to me after that word)
-	if toldCount() >= K.TOLD_MAX then L.st.refused = L.st.refused + 1 return end
+	local B = W.Mod("Net.Beacons")
+	if not waited and toldCount() + B.waiting(nil, key) >= K.TOLD_MAX then L.st.refused = L.st.refused + 1 return end -- (2.9.15: those who wait for their question count as well)
 	-- (one teller cannot fill my told rows. 14 Dec 2026, the still-here cadence: a cold ask's answers carry up to 36 rows each,
 	-- so a row her cap refused waits K.TURN_KEEP s; another teller who gives it too confirms it: no longer one teller's word)
-	local w = TT.waiting[key]
+	local w = waited and waited.w or TT.waiting[key]
 	if w and (w.from == from or t - w.at > K.TURN_KEEP or TT.caught[w.from]) then w = nil end
-	if not w and soleRows(from) >= K.TOLD_PER_TELLER then
+	if not w and not waited and soleRows(from) + B.waiting(from, key) >= K.TOLD_PER_TELLER then
 		TT.waiting[key], TT.waitN = { from = from, at = t }, TT.waitN + 1
 		L.st.refused = L.st.refused + 1 return
 	end
 	if trust("toldRow", from, row) == false then L.st.refused = L.st.refused + 1 return end
 	TT.waiting[key] = nil
-	W.drivers[key] = buildRow(row, place, from, t)
+	if not B.list(key, buildRow(row, place, from, t), from, function() applyTurnRow(row, from, place, t, me, askedAt, { w = w }) end) then return end
 	L.told[key] = { vouchers = { [from] = t }, firsts = row.mark == 1 and { [from] = true } or {}, tellers = { [from] = true }, since = t }
 	if w then -- (both vouch for it)
 		L.told[key].vouchers[w.from], L.told[key].tellers[w.from] = w.at, true
@@ -792,6 +796,8 @@ function Mod.passed(from, rows)
 			elseif row.state ~= "g" and (not d or d.told) then
 				TT.st.passed = (TT.st.passed or 0) + 1
 				applyTurnRow(row, from, row.place, t, me)
+			elseif not d then
+				W.Mod("Net.Beacons").takenBack(row.key, from) -- (2.9.15: closed, before anybody was listed)
 			end
 		end
 	end

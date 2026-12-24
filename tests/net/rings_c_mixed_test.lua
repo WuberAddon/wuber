@@ -89,6 +89,12 @@ local function mixedRun(dir, packed, keepLog)
 	end
 	local o = { players = 60, minutes = 14, warm = 10, seed = 3, driverShare = 0.15, rings = "lists", oldShare = 0.5, oldAsBuilt = true, keepVersionFloor = true,
 		packed = packed, keepLog = keepLog,
+		-- (2.9.15: told rows are listed unasked here, as the lists' own rules have it: a told driver is asked for her table. With
+		-- NETK.REACH_GATE she gets a plain question first, and one who then says 2.6.4 is asked for none)
+		setup = function(_, c)
+			local B = c.W and c.W.modules and c.W.modules["Net.Base"] and c.W.Mod("Net.Base")
+			if B and type(B.NETK) == "table" then B.NETK.REACH_GATE = false end
+		end,
 		-- the code under test is a newer version than 2.6.4 (the floor stays as built, 2.6.4)
 		rewrite = function(_, file, text) return (file:find("Core/Base.lua", 1, true) and text:gsub('W%.VERSION = "[%d%.]+"', 'W.VERSION = "2.6.5"')) or text end, oldDir = dir .. "/Wuber",
 		actors = { { every = 3, start = 300, fn = look } } }

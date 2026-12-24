@@ -716,6 +716,7 @@ local fb = {
 	rejected = {},     -- key -> GetTime() when dropped/rejected (kept for 30 min)
 	reachPingAt = {},  -- key -> GetTime() of last 1-per-30m reachability ping whisper for channel drivers nothing vouches for
 	reachSent = {},    -- times of those sent inside an opening round's allowance (NETK.OPEN_MAX), beside qSent
+	toldSent = {},     -- times of those to drivers I was only told of (NETK.REACH_TOLD)
 	bounceAt = {},     -- key -> when a whisper of mine to them last came back "No player named"
 	unreached = {},    -- key -> { at, n, ... }: a driver whose name bounced and none of my whispers got to since (Net.Beacons Reach)
 }

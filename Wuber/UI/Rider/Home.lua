@@ -1096,7 +1096,8 @@ local function updateWhere(s, all)
 	w.count:SetTextColor(T.RGB(chanText and "gold" or "muted"))
 	w.countGap = chanText and 8 or 2 -- (UI.FlightMap.WhereChip places the line under the heading)
 	if not UI.FlightMap then w.count:ClearAllPoints(); w.count:SetPoint("TOPLEFT", w.heading, "BOTTOMLEFT", 0, -w.countGap) end
-	w.count:SetText(chanText or openTotal == 0 and W.L["No driver is open right now."] or W.Plural(openTotal, "%d driver open right now", "%d drivers open right now"))
+	local asking = openTotal == 0 and W.AskingDrivers and W.AskingDrivers() -- (2.9.15: drivers another one told of are being asked)
+	w.count:SetText(chanText or asking and W.L["Searching..."] or openTotal == 0 and W.L["No driver is open right now."] or W.Plural(openTotal, "%d driver open right now", "%d drivers open right now"))
 	local selected, found = ui.wherePlace, false
 	for _, pk in ipairs(picks) do if samePlace(pk.place, selected) then selected, found = pk.place, true break end end
 	if not found then selected = picks[1] and picks[1].place or nil end
@@ -1645,7 +1646,8 @@ local function buildHome(body)
 		-- the empty state
 		local empty = #list == 0 and not raid and hiddenN == 0
 		if empty then
-			if not f and #all == 0 and s.frame:IsVisible() and not ui.closing and not s.emptyLogged then
+			local asking = not own and W.AskingDrivers and W.AskingDrivers() -- (2.9.15: drivers another one told of are being asked: not "nobody" yet)
+			if not f and #all == 0 and not asking and s.frame:IsVisible() and not ui.closing and not s.emptyLogged then
 				s.emptyLogged = true
 				if W.HourLog then W.Safe("hour log", W.HourLog.HomeEmpty) end
 			end
@@ -1660,7 +1662,7 @@ local function buildHome(body)
 			e:SetPoint("BOTTOMRIGHT", clip, "BOTTOMRIGHT", 0, 0)
 			local seenToday = (not f and #all == 0 and not own and type(W.DriverList) == "table" and type(W.DriverList.SeenToday) == "function") and (call(W.DriverList.SeenToday) or {}) or {}
 			local seenBlockOn = e.seenBlock ~= nil and #seenToday > 0
-			e.title:SetText(f and (f.place and W.Lf("No drivers to %s yet", W.PlaceLabel(f.place)) or W.L["No drivers match that"]) or (seenBlockOn and W.L["No driver is open right now."] or W.L["No drivers online"]))
+			e.title:SetText(asking and W.L["Searching..."] or f and (f.place and W.Lf("No drivers to %s yet", W.PlaceLabel(f.place)) or W.L["No drivers match that"]) or (seenBlockOn and W.L["No driver is open right now."] or W.L["No drivers online"]))
 			local wplace = f and f.place
 			if not f then ui.bountyRequested = nil end
 			-- nobody serves a known place: offer a bounty instead of the empty list's bell
