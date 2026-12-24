@@ -16,7 +16,7 @@
 --   DR.WuberHourSetAuto, DR.EffectivePrice, DR.WuberHourWire, DR.WuberHourHeard, DR.ClearWuberHour, DR.CheckWuberHourNudge, DR.WuberHourAdvertDue (2.9.1 WUBER HOUR, CFG field 17),
 --   DR.SetOpen, DR.LeadOpen, DR.OpenedBy, DR.LeadSign, DR.LeadClosed, DR.OpenSaid (2.9.6: the leading crew Warlock's Open and Close), DR.LeadCasts (2.9.6: two captains, the leader summons first), DR.SetPaused, DR.LastRide, DR.SetLastRide, DR.UnfinishedCount, DR.LastRideOwed, DR.CheckLastRide, DR.SetPrice, DR.SetDest, DR.SetService, DR.SetCaster, DR.NameOf,
 --   DR.Summoners, DR.SetSummoners, DR.AddSummoner, DR.RemoveSummoner, DR.SetOpt, DR.CastOrder,
---   DR.MainCaster, DR.CanCast, DR.MayCast, DR.NextCaster, DR.Payee, DR.PayeeHasApp, DR.WhoIs,
+--   DR.MainCaster, DR.CanCast, DR.MayCast, DR.NextCaster, DR.Payee, DR.FareOpen, DR.PayeeHasApp, DR.WhoIs,
 --   DR.TeamShards, DR.ShardsChanged, DR.AdTargets, DR.NextAd, DR.MarkAdvert, DR.AdvertDue,
 --   DR.AdvertText, DR.CheckAdvert
 -- Internals: myKey, o, AUTO_LINES, autoSeen, parkFrom, clickersOffline, onCallFrom, hasTwoCrew, crewOnCall, missingCrew,
@@ -1392,6 +1392,13 @@ function DR.Payee(name)
 	local c = name and DR.Find(name)
 	if c and c.caster then return c.caster end
 	return DR.NextCaster(name) or DR.CaptainKey()
+end
+
+-- (2.9.13) Whoever clicks first summons (nobody is the main caster, no turns by shards) and nobody has begun: who will be paid is
+-- not known yet.
+function DR.FareOpen(c)
+	if type(c) ~= "table" or DR.Rank(c.state) >= DR.Rank("summoning") or DR.MainCaster() or DR.TurnsByShards() then return false end
+	return #DR.CastOrder() > 1
 end
 
 -- Whether the payee runs Wuber (a trade with a summoner without it can't be seen).

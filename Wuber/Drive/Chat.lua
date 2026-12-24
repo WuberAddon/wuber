@@ -2,7 +2,7 @@
 -- Purpose: What riders are told and how it leaves (was Drive_Chat.lua).
 -- API: W.Drive, DR.TEXT_MAX, DR.ADVERT_MAX, DR.MACRO_MAX, DR.TEMPLATES, DR.PAYTO_TEMPLATES,
 --   DR.TEMPLATE_ORDER, DR.PLACEHOLDERS, DR.RAID_TEMPLATES, DR.chat, DR.attempts, DR.Keyword,
---   DR.ServiceName, DR.Guild, DR.Template, DR.PayeeKey, DR.KeyHasApp, DR.IsPlainSummoner,
+--   DR.ServiceName, DR.Guild, DR.Template, DR.PayeeKey, DR.GreetRow, DR.GreetAgain, DR.KeyHasApp, DR.IsPlainSummoner,
 --   DR.PayeeBlind, DR.PayeeHasApp, DR.ShortOf, DR.PlacesText, DR.Text, DR.TemplateSpam, DR.SetTemplate,
 --   DR.ChatMode, DR.Speaks, DR.RunnerWindow, DR.ModeNow, DR.WhisperChoice, DR.WhisperAllowed, DR.Pending, DR.MarkSent, DR.PriceAsked,
 --   DR.PumpChat, DR.WatchEcho, DR.ResetChat, DR.ChatBox, DR.OpenBox, DR.WritesEnglish, DR.SaidLf
@@ -257,8 +257,12 @@ local function str1(v) return type(v) == "string" and v ~= "" and v or nil end
 
 -- The key of the crew member a rider pays: the one who cast them (c.caster), else the engine's
 -- DR.Payee / DR.NextCaster (the one the queue expects to cast them). nil when nobody is known.
-function DR.PayeeKey(c)
-	if type(c) ~= "table" then return nil end
+-- (2.9.13) kind: the message it is for. One that goes before the cast names nobody while whoever clicks first summons
+-- (DR.FareOpen). c.payee: a row that says it itself (DR.GreetRow); false = nobody.
+local BEFORE = { price = true, offer = true, next = true }
+function DR.PayeeKey(c, kind)
+	if type(c) ~= "table" or c.payee == false then return nil end
+	if BEFORE[kind] and not str1(c.payee) and call("FareOpen", c) == true then return nil end
 	local k = str1(c.payee) or str1(c.caster) or str1(call("Payee", c.name))
 	if not k then k = str1(call("NextCaster", c.name)) end
 	return k and (W.Key(k) or k) or nil
@@ -342,10 +346,18 @@ local function someOnlyClick()
 	return false
 end
 
-local function fareKey(c)
-	local k = DR.PayeeKey(c)
+local function fareKey(c, kind)
+	local k = DR.PayeeKey(c, kind)
 	if k and call("TakesFare", k, true) ~= false then return k end
 	return call("CaptainKey") or W.myKey
+end
+
+-- (2.9.13) The rider's row as this window's greeting reads it. The greeting goes in the click that casts, so I am the one who is
+-- paid, whoever stands first in the list. alone: too long for that click, the cast is the next one: while whoever clicks first
+-- summons, another Warlock may be quicker, so it names nobody (but me where somebody only clicks: "any of us" is wrong there).
+function DR.GreetRow(c, alone)
+	local open = alone and call("FareOpen", c) == true and not someOnlyClick()
+	return setmetatable({ payee = not open and W.myKey }, { __index = c })
 end
 
 -- The language the words for a rider are in now, and "me" in it. Spanish and Russian say "with me" in one word of its own
@@ -393,11 +405,11 @@ local function payto(c, kind, preview)
 	if str1(c.payto) then return c.payto, true end
 	local thanks = kind == "thanks" or kind == "tip"
 	if PAY_KINDS[kind] and not preview and someOnlyClick() then
-		local k = fareKey(c)
+		local k = fareKey(c, kind)
 		return paidWord(k), k ~= W.myKey or kind == "greet" or kind == "pay", k
 	end
 	local k
-	if thanks then k = thankedKey(c) else k = DR.PayeeKey(c) end
+	if thanks then k = thankedKey(c) else k = DR.PayeeKey(c, kind) end
 	if not k then return out().L["any of us"], false end
 	if k == W.myKey then
 		-- 2.0 crews keep "any of us"; a 2.1 service (summoners chosen) names the summoner, even
@@ -512,6 +524,17 @@ function DR.Text(kind, c, draft)
 	local max = kind == "advert" and DR.ADVERT_MAX or DR.TEXT_MAX
 	if type(draft) == "string" and draft ~= "" and kind ~= "advert" then max = 255 end
 	return W.Clean(text, max)
+end
+
+-- (2.9.13) Another Warlock's greeting told this rider to pay them, their summon broke off, and now I cast: my greeting goes with my
+-- cast, so the last word the rider reads names the one who gets the gold. Not for one who owes nothing, nor for words that name nobody.
+function DR.GreetAgain(c)
+	local by = type(c) == "table" and c.greeted and str1(c.greetBy)
+	if not by or by == W.myKey or (tonumber(call("Due", c)) or 0) <= 0 then return false end
+	local mine = DR.GreetRow(c)
+	local _, named = payto(mine, "greet")
+	if not named and not DR.Template("greet"):find("{payto}", 1, true) then return false end
+	return DR.Text("greet", mine) ~= DR.Text("greet", setmetatable({ payee = by }, { __index = c }))
 end
 
 -- Why a message text is refused, or nil: the anti-spam filter on the words the driver wrote
@@ -889,8 +912,8 @@ function DR.ChatBox(text)
 	return true
 end
 
--- The whisper `kind` for customer c, into the chat box (twice at most, then given up).
-function DR.OpenBox(c, kind)
+-- The whisper `kind` for customer c, into the chat box (twice at most, then given up). mine: it goes with my own cast (DR.GreetRow).
+function DR.OpenBox(c, kind, mine)
 	if type(c) ~= "table" then return false end
 	c.boxed = c.boxed or {}
 	if (c.boxed[kind] or 0) >= 2 then
@@ -900,7 +923,7 @@ function DR.OpenBox(c, kind)
 		return false
 	end
 	c.boxed[kind] = (c.boxed[kind] or 0) + 1
-	local line = DR.Text(kind, c)
+	local line = DR.Text(kind, mine and DR.GreetRow(c) or c)
 	DR.boxed = { c = c, kind = kind, key = c.key or W.Key(c.name), at = now(), text = str(line) }
 	return DR.ChatBox("/w " .. W.Tell(c.name) .. " " .. line)
 end
