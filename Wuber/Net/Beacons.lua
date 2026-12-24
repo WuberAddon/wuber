@@ -13,7 +13,7 @@
 --   W.CleanRealm, CX.isolated, CX.beacon, CX.found, W.SendBeacon, W.RiderBooked,
 --   W.SetDriving, W.ChannelTestD (Net.Channels' test of a name: her unchanged D there),
 --   W.RealmClaimTag, W.HeardRealmClaim, W.RealmClaims, W.ResetRealmClaims (2.9.0: realm type learned from other players, D field 32, Q field 9),
---   W.Unchecked, NETK.{REACH_AGAIN,REACH_SETTLE,REACH_SAVED}, Mod.bounced, Mod.reached, Mod.restoreReach (2.9.14: whom my whispers get to),
+--   W.Unchecked, NETK.{REACH_AGAIN,REACH_SETTLE,REACH_SILENT,REACH_SAVED}, Mod.bounced, Mod.reached, Mod.restoreReach (2.9.14: whom my whispers get to),
 --   Mod.list, Mod.waiting, Mod.takenBack, W.AskingDrivers, NETK.{REACH_GATE,REACH_HOLD,REACH_MOSTLY,REACH_TOLD} (2.9.15: the one way onto the list),
 --   W.InMyGuild, W.GuildRideWith (2.8.2: "Guild rides on the house", D field 31), NETK.{PRICE_SETTLE,PRICE_SLIP,PRICE_KEEP,RIDER_KEEP,PUSH_MAX,REPLY_QUIET,REPLY_CAP,STAGGER_MAX,BOOKED_FOR,DRIVER_TTL_WHISPER,PRICE_GRACE_WHISPER}
 -- Internals: otherType, askerBooked, beaconFor, chanFlag, dangerLevel, heardBeacon, heardPing, heardWhisperPing, impl, tickBeacon,
@@ -621,6 +621,8 @@ end
 ---------------------------------------------------------------------------
 NETK.REACH_AGAIN = { 45, 300, 1800 } -- seconds from the 1st, 2nd, 3rd (and any later) bounce of a name that speaks on to its next question
 NETK.REACH_SETTLE = 3 -- seconds a question is given to bounce before the row counts as checked
+NETK.REACH_SILENT = 660 -- seconds without a word after which a bounced name's next word is of somebody who may just be back (a driver on the
+-- walk's names speaks every 300 s, at most 540 in a crowd: Net.ChannelScale K.EVERY, K.FLOOR_MAX)
 NETK.REACH_SAVED = 100 -- names kept over a /reload
 NETK.REACH_GATE = true -- (2.9.15) false: passed-on drivers are listed unasked, as before (the tests of the lists' own rules)
 NETK.REACH_HOLD = 30 -- (2.9.15) seconds a passed-on driver waits off the list for a question that finds no room
@@ -690,7 +692,9 @@ function Reach.tick()
 				told[#told + 1] = key
 			end
 		elseif row.back then
-			if not (m and m.word) or t - m.spoke > NETK.DRIVER_TTL then Reach.wait[key] = nil
+			if not (m and m.word) or t - m.spoke > NETK.DRIVER_TTL then -- (no room for the question all that time: their next word earns it anew)
+				Reach.wait[key] = nil
+				if m then m.word = nil end
 			elseif Reach.through(key, t, NETK.REACH_SETTLE) then there[#there + 1] = m.word
 			elseif not Reach.through(key, t, 0) and t >= (row.due or 0) then back[#back + 1] = { key = key, addr = m.word[1], m = m } end
 		elseif not d or d.whisperAt or Reach.through(key, t, NETK.REACH_SETTLE) then Reach.wait[key] = nil
@@ -873,7 +877,7 @@ function Reach.out(key, addr, word)
 		Reach.back(key)
 		return false
 	end
-	local silent = not m.spoke or t - m.spoke >= NETK.DRIVER_TTL
+	local silent = not m.spoke or t - m.spoke >= NETK.REACH_SILENT
 	m.spoke = t
 	if m.word then m.word = word return true end -- (waits for its question or for what comes of it)
 	if t - fb.bounceAt[key] < 5 then return true end -- (their last word, overtaken by the bounce)
