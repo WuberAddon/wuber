@@ -2769,7 +2769,7 @@ do
 		if shotStub(w, "Booking", { ON = false }) == false then return "no shot stub (L.PhotoKit)" end
 		shotStub(w, "ride", {
 			id = "shot-why-" .. reason, driver = "Morgrim Ashvale", driverKey = "morgrim ashvale", short = "Morgrim",
-			dest = "Booty Bay", price = 0, state = "declined", reason = reason, at = 1,
+			dest = "Booty Bay", price = 0, state = "declined", reason = reason ~= "unreached" and reason or "closed", unreached = reason == "unreached" or nil, at = 1,
 		})
 		if w.UI and type(w.UI.Toggle) == "function" then w.UI.Toggle(true) end
 		if w.UI and w.UI.state and w.UI.state.splashing and type(w.UI.EndSplash) == "function" then w.UI.EndSplash() end
@@ -2779,7 +2779,8 @@ do
 		if not (s and s.frame and s.frame:IsShown()) then return "sorry screen not shown" end
 		return true
 	end
-	for _, reason in ipairs({ "helper", "crew", "hold", "invite", "group" }) do
+	-- (2.9.14) unreached: the game knew no player of that name, the driver never got the question
+	for _, reason in ipairs({ "helper", "crew", "hold", "invite", "group", "unreached" }) do
 		screen({ id = "sorry_why_" .. reason, side = "rider",
 			title = "Sorry screen: the driver's reason is '" .. reason .. "' (2.7.0)",
 			need = gate("decline reason screen (W.ride on the sorry screen)", function(W) return type(W.UI) == "table" end),
