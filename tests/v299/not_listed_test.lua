@@ -1,6 +1,7 @@
 -- 2.9.9: the fixed list of the driver list (Net/Vig.lua, Mod.NOT_OFFERED): a character on it is left out of what a rider is
 -- offered, from their first own D on, exactly as a driver whose D does not fit its version. Everybody else is listed as ever:
--- first of all another player of the same name whose D says another server. The names here are invented.
+-- first of all another player of the same name whose D says another server. The shipped list is empty (2.9.10): every entry
+-- here is made up by the test itself, and the names are invented.
 -- Loaded by tests/run.lua with its helper table T; lua tests/run.lua "299 fixed list"
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
@@ -62,17 +63,31 @@ local function many(w, r, name, o)
 	return always
 end
 
-test("299 fixed list: the shipped list holds whole entries and no names", function()
-	local _, r = T.newWorld(), nil
-	r = Swarm.addClient(_, ME, { light = true })
-	local n = 0
-	for k, v in pairs(r.W.Mod("Net.Vig").NOT_OFFERED) do
-		ok(type(k) == "string" and #k == 32 and not k:find("[^0-9a-f]"), "an entry: " .. tostring(k))
-		ok(type(v) == "string" and v:find("^%u%d*$"), "where: " .. tostring(v))
-		n = n + 1
-	end
-	ok(n > 0 and n < 10, "a short list: " .. n)
-	T.clean(_)
+test("299 fixed list: the shipped list is empty: who was on one is listed again, and a D that does not fit its version is still left out", function()
+	local w, r = rider(6113, "EU-PvP")
+	local Vig = r.W.Mod("Net.Vig")
+	hear(w, r, ANA)
+	eq(listed(r, ANA), false, "setup: on a list, as this copy was before its update")
+	local w2 = T.newWorld()
+	local r2 = Swarm.addClient(w2, ME, { light = true }) -- (the list as it is shipped, nothing put into it)
+	T.settle(w2)
+	r2.W.SetRuleset("EU-PvP")
+	r2.W.ServerId = function() return 6113 end
+	eq(type(r2.W.Mod("Net.Vig").NOT_OFFERED), "table", "there is a list")
+	eq(next(r2.W.Mod("Net.Vig").NOT_OFFERED), nil, "and nobody is on it")
+	eq(many(w2, r2, ANA), true, "messages that fit: listed from the first one on")
+	eq(many(w2, r2, BEA), true, "as everybody else")
+	hear(w2, r2, ANA, { ver = "" })
+	w2:advance(30)
+	hear(w2, r2, ANA, { ver = "" })
+	eq(listed(r2, ANA), false, "messages without a version: left out by the version rule, list or no list")
+	eq(listed(r2, BEA), true, "nobody else is")
+	-- (and in the first copy, once its list is empty too)
+	Vig.NOT_OFFERED = {}
+	hear(w, r, ANA)
+	eq(listed(r, ANA), true, "listed again with the next message")
+	T.clean(w)
+	T.clean(w2)
 end)
 
 test("299 fixed list: left out from the first D on, for a rider on any server; others beside them are listed", function()
