@@ -966,7 +966,8 @@ local function fromPrice(place, open, maxC)
 	return low, math.max(low, high)
 end
 
-local function pickWhereTiles(all)
+-- tapped: { place, slot } of the tile the player tapped (ui.whereTapped), or nil
+local function pickWhereTiles(all, tapped)
 	local maxC, counts, uCounts, lowest, order, openTotal = whereMaxCopper(), {}, {}, {}, {}, 0
 	for _, d in ipairs(all or {}) do
 		if isOpenBookable(d) then
@@ -1005,6 +1006,18 @@ local function pickWhereTiles(all)
 	for _, name in ipairs(order) do addPlace(name) end
 	local caps = (type(W.Faction) == "function" and call(W.Faction) or "") == "A" and ALLIANCE_CAPITALS or HORDE_CAPITALS
 	for _, cap in ipairs(caps) do addPlace(cap) end
+	-- (2.9.12) the place the player tapped keeps its tile, where it was tapped, also once nobody goes there: the page never
+	-- picks another one for him
+	if tapped then
+		local at
+		for i, pk in ipairs(picks) do if samePlace(pk.place, tapped.place) then at = i end end
+		if not at then
+			picks[3] = nil
+			addPlace(tapped.place)
+			at = #picks
+		end
+		table.insert(picks, math.min(tapped.slot, #picks), table.remove(picks, at))
+	end
 	return picks, openTotal, maxC
 end
 
@@ -1035,7 +1048,7 @@ local function buildWhere(s, sheet)
 		safeScript(t, "OnClick", function(self)
 			if self.somewhere then ui.homeList = true; if type(UI.RefreshNow) == "function" then UI.RefreshNow() else UI.Refresh(true) end; if s.search and s.search.edit then s.search.edit:SetFocus() end
 			elseif self.place then
-				ui.wherePlace = self.place
+				ui.wherePlace, ui.whereTapped = self.place, { place = self.place, slot = i }
 				local said = not self.grey and w.said[self.place]
 				if ui.placePrice then ui.placePrice.Pick(said and said.Read(self.place) or nil) end -- (UI.Secure)
 				UI.Refresh(true)
@@ -1066,7 +1079,9 @@ end
 local function updateWhere(s, all)
 	if W.RINGS_ON then local kept = {} for _, d in ipairs(all or {}) do if not W.Mod("Net.RingRider").isTold(W.drivers[d.key]) then kept[#kept + 1] = d end end all = kept end -- rings
 	local w = s.where
-	local picks, openTotal, maxC = pickWhereTiles(all)
+	local tapped = ui.whereTapped -- (stays until another tile is tapped)
+	if tapped and not samePlace(tapped.place, ui.wherePlace) then tapped = nil end
+	local picks, openTotal, maxC = pickWhereTiles(all, tapped)
 	if W.RINGS_ON then ui.whereTiles, ui.whereOpen = {}, openTotal for i = 1, 3 do if picks[i] then ui.whereTiles[i] = { place = picks[i].place, served = picks[i].minPrice ~= nil } end end end -- rings
 	local chanText = W.ChannelNote and W.ChannelNote() or nil -- (2.8: off Wuber's own channel; gold, and clear of the chip beside the heading)
 	w.count:SetTextColor(T.RGB(chanText and "gold" or "muted"))
