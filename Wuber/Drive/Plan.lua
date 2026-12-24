@@ -33,6 +33,22 @@ end
 
 local function count(s) return tonumber(call("Count", s)) or 0 end
 
+-- (2.9.13) What the button says of a rider whose summon is under way already.
+local function heldWords(plan, c)
+	local way, by = call("SummonUnderWay", c)
+	plan.color = "wait"
+	if by then
+		plan.title = W.Lf("%s summons %s", tostring(call("WhoShown", by) or W.L["Your crew"]), short(c.name))
+		plan.sub = W.L["click the portal here when it opens"]
+	elseif way == "closed" or way == "accepted" or way == "gone" then
+		plan.title = W.Lf("Summon sent to %s", short(c.name))
+		plan.sub = way == "closed" and W.L["waiting for them to accept it"] or W.L["no summon to send right now"]
+	else
+		plan.title = W.Lf("%s has a summon waiting", short(c.name))
+		plan.sub = W.L["no second summon while it is up: it would waste a Soul Shard"]
+	end
+end
+
 local function idlePlan(plan)
 	local waiting, arrived, invited, queued, joined
 	for _, c in ipairs(sorted()) do
@@ -54,9 +70,7 @@ local function idlePlan(plan)
 		plan.title = W.Lf("Summon sent to %s", short(waiting.name))
 		plan.sub = W.L["waiting for them to accept it"]
 	elseif type(held) == "table" then
-		plan.color = "wait"
-		plan.title = W.Lf("%s has a summon waiting", short(held.name))
-		plan.sub = W.L["no second summon while it is up: it would waste a Soul Shard"]
+		heldWords(plan, held)
 	elseif arrived then
 		plan.color = "wait"
 		plan.title = W.Lf("Waiting for %s's %s", short(arrived.name), money(due(arrived)))
@@ -389,7 +403,7 @@ local function callStep(plan, add, whisperOf, chatMode)
 		local unit = c.state == "joined" and units()[c.key]
 		-- (AUD-91) the same guards as DR.NextSummon: an offline rider, one already here or a place we left takes no call slot
 		local key = unit and call("Online", unit) ~= false and not call("Here", unit) and call("Dead", unit) ~= true and call("PlaceStale", c) ~= true
-			and call("SummonPending", c) ~= true -- (2.4) nobody is asked to summon a rider who has a summon waiting
+			and not call("SummonUnderWay", c) -- (2.4) nobody is asked to summon a rider who has a summon waiting
 			and str1(call("NextCaster", c.name))
 		if key and not asked[key] and DR.IsPlainSummoner(key) and not summonerBusy(key, t)
 			and t - (c.calledAt or -100) >= CALL_AGAIN and addCall(plan, add, whisperOf, chatMode, c, key) then
@@ -431,7 +445,8 @@ local function raidPlan(plan, add, whisperOf)
 		if dry then plan.simDry = row end
 		-- (2.4) the game says this raider has a summon waiting already (DR.SummonPending): no cast and no call for
 		-- them. The assignment stays as every window works it out, so no other summoner takes them either.
-		local held = call("SummonPending", row) == true
+		-- (2.9.13) or another Warlock is seen to summon them, with or without a word of theirs (DR.SummonUnderWay)
+		local held = call("SummonUnderWay", row) ~= nil
 		if held and a.key == W.myKey and not dry then
 			dry = true
 			plan.held = row
@@ -538,9 +553,7 @@ local function raidTitle(plan)
 		if plan.simDry then plan.sub = W.Lf("%s isn't in test mode: a real summon needs Soul Shards", short(plan.simDry.name)) end
 	elseif plan.held then
 		-- (2.4) the raider this Warlock would summon has a summon waiting already
-		plan.color = "wait"
-		plan.title = W.Lf("%s has a summon waiting", short(plan.held.name or "?"))
-		plan.sub = W.L["no second summon while it is up: it would waste a Soul Shard"]
+		heldWords(plan, plan.held)
 	elseif n > 0 then
 		plan.color = "wait"
 		plan.title = W.Plural(n, "%d raider wants a summon", "%d raiders want a summon")
