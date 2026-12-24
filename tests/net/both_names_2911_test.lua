@@ -462,3 +462,25 @@ test("both names 2911: a quiet name is no deaf one: whoever speaks on another na
 		T.clean(w)
 	end
 end)
+
+test("both names 2911: a flooded name costs no more for each message than a busy one", function()
+	local w = world()
+	local a = driver(w, "Near", 11000)
+	w:advance(20)
+	a.W.SetDriving(true)
+	w:advance(60)
+	local M, l = scale(a), chan(a).Name(1):lower()
+	local function steps(n)
+		local c = 0
+		debug.sethook(function() c = c + 1 end, "", 1000)
+		for _ = 1, n do M.noteThere(l, "D", "kim test", { [27] = "2" }) end
+		debug.sethook()
+		return c
+	end
+	steps(400)
+	local busy = steps(1000)
+	steps(4000)
+	local flooded = steps(1000)
+	ok(flooded <= busy * 1.5 + 5, "steps for 1000 messages: " .. busy .. ", after 4000 more: " .. flooded)
+	T.clean(w)
+end)
