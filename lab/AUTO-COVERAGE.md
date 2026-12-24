@@ -300,6 +300,7 @@ To run only the ported rows: `/lab auto <id> <id> ...` (an id or its start), or 
 | sorry_why_hold | AutoLayout2.lua | folded |
 | sorry_why_invite | AutoLayout2.lua | folded |
 | sorry_why_group | AutoLayout2.lua | folded |
+| sorry_why_unreached | AutoLayout2.lua | folded |
 | ride_finishing | AutoLayout2.lua | folded |
 | ride_summon_failed | AutoLayout2.lua | folded |
 | crew_ride | AutoLayout2.lua | folded |
