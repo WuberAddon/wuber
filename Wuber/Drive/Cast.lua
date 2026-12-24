@@ -436,6 +436,23 @@ local function wayAim(unit)
 	return type(c) == "table" and (str1(c.key) or W.Key(c.name)) or name and W.Key(name) or nil
 end
 
+-- The client hides which spell another player casts (recorded in the game: every id of theirs was secret). The ritual is then known
+-- by what only it can be: a Warlock who stands here, or one of the crew, casts on somebody of the group who is not here (no other
+-- spell reaches that far). Never a rider who waits for a summon: they may stand beside the one they cast on. true: this unit does that now.
+local function castsFar(unit)
+	local key = wayOf(unit)
+	if not key or call("UnitClassKey", key) ~= "WARLOCK" or call("Here", plain(unit)) ~= true and call("IsCrewKey", key) ~= true then return false end
+	local aim = wayAim(unit)
+	local at = aim and units()[aim]
+	return at ~= nil and call("Here", at) ~= true
+end
+
+-- Was the ritual's cast by this unit seen to begin, and its portal not yet?
+local function wayCasts(unit)
+	local _, x = wayOf(unit)
+	return x ~= nil and x.kind == "cast"
+end
+
 local function wayStart(unit)
 	local key = wayOf(unit)
 	local list = key and ways(true)
@@ -1303,8 +1320,20 @@ local function castUnder()
 	return cast
 end
 
+-- A member of the group begins the ritual.
+local function theyCast(unit)
+	wayStart(unit)
+	local lock = crewed() and partyLock(unit)
+	if not lock then return end
+	local target = W.UnitName(plain(unit) .. "target")
+	over[lock] = nil -- (a new cast: what ended before it is not this one, whichever word came first)
+	two.starting[lock] = { at = now(), rider = target and findName(target) and W.Key(target) or nil }
+	call("Changed")
+end
+
+local hidden = {} -- [caster key] = when a cast of theirs began whose spell the client hides
+
 W.On("UNIT_SPELLCAST_START", function(unit, guid, spellID)
-	if not mine(unit) and num(spellID) == DR.RITUAL_ID then wayStart(unit) end
 	if mine(unit) and not theirs(spellID) and isRitual(spellID) then
 		local cast = crewed() and castUnder()
 		if cast then
@@ -1314,11 +1343,16 @@ W.On("UNIT_SPELLCAST_START", function(unit, guid, spellID)
 			two.watch[#two.watch + 1] = { kind = "overGot", at = cast.at, riders = { W.Key(cast.name) } }
 		end
 		begin(guid, false)
-	elseif not mine(unit) and num(spellID) == DR.RITUAL_ID and crewed() and partyLock(unit) then
-		local target = W.UnitName(plain(unit) .. "target")
-		over[partyLock(unit)] = nil -- (a new cast: what ended before it is not this one, whichever word came first)
-		two.starting[partyLock(unit)] = { at = now(), rider = target and findName(target) and W.Key(target) or nil }
-		call("Changed")
+	elseif not mine(unit) and (num(spellID) == DR.RITUAL_ID or num(spellID) == nil and castsFar(unit)) then
+		theyCast(unit)
+	elseif not mine(unit) and num(spellID) == nil and wayOf(unit) then
+		-- (one click targets and casts: the new target can reach this window a moment after the cast)
+		local key, u, t = wayOf(unit), plain(unit), now()
+		wayBroken(unit) -- (whatever they cast before is over)
+		hidden[key] = t
+		W.After(0.4, function()
+			if hidden[key] == t and wayOf(u) == key and castsFar(u) then theyCast(u) end
+		end)
 	elseif not mine(unit) and DR.OnPartySpellcast then
 		DR.OnPartySpellcast("UNIT_SPELLCAST_START", unit, guid, spellID)
 	end
@@ -1364,13 +1398,13 @@ local function plainTarget(key, unit)
 	return mode() == "raid" and tn or nil
 end
 
-local function plainStart(unit, spellID)
+local function plainStart(unit, spellID, cast)
 	local key, u = plainCaster(unit)
 	if not key or watching[key] then return end
 	if num(spellID) then
 		if not isRitual(spellID) then return end
-	elseif not (calls[key] and now() - calls[key].at < 90) then
-		return -- the spell is hidden: only right after we asked them
+	elseif not cast and not (calls[key] and now() - calls[key].at < 90) then
+		return -- the spell is hidden: only right after we asked them, or when its cast was seen (castsFar)
 	end
 	local name = plainTarget(key, u)
 	if not name then return end
@@ -1407,8 +1441,10 @@ end
 
 W.On("UNIT_SPELLCAST_CHANNEL_START", function(unit, guid, spellID)
 	if not mine(unit) then
-		if num(spellID) == DR.RITUAL_ID then wayPortal(unit) end
-		local lock = num(spellID) == DR.RITUAL_ID and partyLock(unit)
+		local cast = wayCasts(unit) and (num(spellID) == nil or num(spellID) == DR.RITUAL_ID)
+		local ritual = cast or num(spellID) == DR.RITUAL_ID
+		if cast then wayPortal(unit) end
+		local lock = ritual and partyLock(unit)
 		if lock then
 			local rider
 			for _, c in pairs(DR.customers or {}) do
@@ -1416,8 +1452,8 @@ W.On("UNIT_SPELLCAST_CHANNEL_START", function(unit, guid, spellID)
 			end
 			channelBegan(lock, rider)
 		end
-		if holdStart(unit, spellID) then return end
-		plainStart(unit, spellID)
+		if not cast and holdStart(unit, spellID) then return end -- (after their own cast it is their own portal, never a click on mine)
+		plainStart(unit, spellID, cast)
 		return
 	end
 	local name = helping()
@@ -1569,7 +1605,8 @@ W.On("UNIT_SPELLCAST_FAILED", function(unit, guid, spellID)
 	failed(unit, guid, spellID)
 end)
 W.On("UNIT_SPELLCAST_INTERRUPTED", function(unit, guid, spellID)
-	if not mine(unit) and num(spellID) == DR.RITUAL_ID then
+	if not mine(unit) and wayOf(unit) then hidden[wayOf(unit)] = nil end
+	if not mine(unit) and (num(spellID) == DR.RITUAL_ID or num(spellID) == nil and wayCasts(unit)) then
 		wayBroken(unit)
 		local key = partyLock(unit)
 		if key and two.starting[key] then two.starting[key] = nil call("Changed") end
