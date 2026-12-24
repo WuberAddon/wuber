@@ -216,11 +216,11 @@ test("helper list: other realm/faction ignored, closed driver never shown", func
 	clean(wClosed)
 end)
 
--- 2.9.10: the Helper has RP-PvP lists. Until then W.SEEDS had no row for the two RP-PvP types, which this test's old form
+-- 2.9.11: the Helper has RP-PvP lists. Until then W.SEEDS had no row for the two RP-PvP types, which this test's old form
 -- asked for ("RP-PvP ignored completely"): a character of theirs counted as one whose type is not known, and was given the
 -- file's one list for the side, whatever type it was for.
 for _, t in ipairs({ { rs = "EU-RPPvP", realm = "CAMWOW EU4 Realm 7 RPPvP", other = "EU-PvE" }, { rs = "US-RPPvP", realm = "CAMWOW US2 Realm 4 RP PvP", other = "US-PvP" } }) do
-	test("helper list 2910: " .. t.rs .. ": its own list is read, another type's list never", function()
+	test("helper list 2911: " .. t.rs .. ": its own list is read, another type's list never", function()
 		local own, other = { H = { "Rp Driver|d|999|1" } }, { H = { "Other Driver|d|1000|1" }, A = { "Other Side|d|1000|1" } }
 		local function rider(lists)
 			local w = ringsOff(newWorld({ realm = t.realm }))
