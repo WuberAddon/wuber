@@ -730,9 +730,10 @@ local function onWhisper(text, sender)
 		-- whisper naming a price: skipped below our floor, or taken at their price (dealNow) when allowed
 		local verdict, why = "lead", nil
 		if DR.Careful then verdict, why = DR.Careful(text, "whisper", sender) end
-		-- (one word alone from a rider whose ride has just ended, or who still stands in the group, starts no second ride and no second fare)
-		if verdict == "invite" and c and c.state == "done" and DR.BareAsk(text)
-			and (DR.units[key] or c.paidAt and W.Now() - c.paidAt < 300) then verdict = "lead" end
+		-- (one word alone from a rider whose ride has just ended, or who still stands in the group, starts no second ride and no
+		-- second fare: they are listed for a click. A rider who left has no row any more: DR.finished knows them)
+		if verdict == "invite" and (not c or c.state == "done") and DR.BareAsk(text) and (c and DR.units[key]
+			or c and c.paidAt and W.Now() - c.paidAt < 300 or GetTime() - (DR.finished[key] or -300) < 300) then verdict = "lead" end
 		if DR.OfferDeal and not (why and tostring(why):find("^seller")) then
 			local what, offered, mine = DR.OfferDeal(text, nil)
 			if what == "skip" then
@@ -1912,8 +1913,9 @@ local function applyState(c, key, mine, a, b, c3, d, e, f, price, ride, from)
 	c.caster = c.caster or (c3 and W.Key(c3)) or nil
 	c.paid = math.max(c.paid or 0, math.min(99999999, W.Int(d) or 0))
 	c.cashier = c.cashier or (e and W.Key(e)) or nil
-	-- (2.9.13) paid before the first summon, told to a window that did not see it
-	if gold and c.state == "joined" and (c.tries or 0) == 0 and c.paid > 0 and DR.Due(c) <= 0 and not (f or ""):find("[sGv]") then c.prepaid = true end
+	-- (2.9.13) paid before the summon (the first, or the next after one that failed), told to a window that did not see it
+	if gold and c.state == "joined" and (b == "joined" or (c.tries or 0) == 0 and not (f or ""):find("s", 1, true))
+		and c.paid > 0 and DR.Due(c) <= 0 and not (f or ""):find("[Gv]") then c.prepaid = true end
 	local flags = f or ""
 	if flags:find("g", 1, true) then c.greeted = true end
 	if flags:find("t", 1, true) then c.thanked = true end

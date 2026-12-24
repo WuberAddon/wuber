@@ -140,3 +140,53 @@ test("half paid before the summon: the rest is owed after it", function()
 	for _, c in ipairs({ ana, bea }) do rides(c, 1, 20000) end
 	T.clean(w)
 end)
+
+for _, how in ipairs({ "is declined", "runs out", "is cancelled at the portal" }) do
+	test("the first summon " .. how .. ", then the rider without Wuber pays: summoned again, one fare and one ride", function()
+		local w, ana, bea = setup()
+		join(w, ana)
+		local before = w.casts
+		untilTrue(w, 30, "Bea summons Dan", function() press(ana) press(bea) return w.casts > before end)
+		if how == "is cancelled at the portal" then
+			w:advance(3.2)
+			w:cancelRitual(BEA)
+		else
+			untilTrue(w, 10, "Bob clicks", function() return w:clickPortal(BOB) end)
+			w:advance(1)
+			ok(w:clickPortal(CAM), "Cam clicks")
+			untilTrue(w, 20, "Dan's box", function() return w:player(DAN).pendingSummon end)
+			if how == "is declined" then w:answerSummon(DAN, false) end
+		end
+		untilTrue(w, 200, "waiting for the next summon", function() return row(ana, DAN).state == "joined" and row(bea, DAN).state == "joined" end)
+		pay(w, ana, 1)
+		for _, c in ipairs({ ana, bea }) do
+			eq(row(c, DAN).state, "joined", c.player.name .. ": paid, not summoned yet")
+			rides(c, 0, 10000)
+		end
+		summoned(w, ana, bea)
+		for _, c in ipairs({ ana, bea }) do rides(c, 1, 10000) eq(c.W.Drive.Due(row(c, DAN)), 0, c.player.name .. ": nothing more to pay") end
+		T.clean(w)
+	end)
+end
+
+for _, gap in ipairs({ 1, 10, 200 }) do
+	test("paid, thanked and gone: one word " .. gap .. " s later starts no second ride in any window", function()
+		local w, ana, bea = setup()
+		join(w, ana)
+		summoned(w, ana, bea)
+		pay(w, bea, 1)
+		untilTrue(w, 20, "the ride is over", function() press(ana) press(bea) return row(ana, DAN).state == "done" end)
+		w:leave(DAN)
+		w:advance(gap)
+		w:botWhisper(DAN, ana, "summon")
+		w:botWhisper(DAN, bea, "inv")
+		w:advance(6)
+		eq(w:player(DAN).group, nil, "nobody is invited without a click")
+		for _, c in ipairs({ ana, bea }) do
+			local r = row(c, DAN)
+			ok(r == nil or r.state == "lead", c.player.name .. ": at most listed for a click")
+			rides(c, 1, 10000)
+		end
+		T.clean(w)
+	end)
+end

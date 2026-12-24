@@ -130,7 +130,9 @@ test("short whispers: every other gate stays", function()
 	eq(c.state, "paid")
 	DR.units[c.key] = nil
 	DR.Remove(c)
-	eq(real(w, a, DR, "summon", "Pat Paid"), "invite", "after they left the group it asks")
+	eq(real(w, a, DR, "summon", "Pat Paid"), "lead", "just after their ride: listed for a click")
+	w:advance(300)
+	eq(real(w, a, DR, "summon", "Pat Paid"), "invite", "five minutes later it asks")
 	DR.opts().autoInvite = false
 	eq(DR.WouldDo("inv", "whisper").action, "lead", "the driver invites by hand")
 	DR.opts().autoInvite = true
