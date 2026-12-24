@@ -906,6 +906,7 @@ function DR.Plan()
 		local first = build(true)
 		if goesNow(first) then
 			first.acceptTrade, first.acceptMin = plan.acceptTrade, plan.acceptMin -- (the sound of a right amount still plays)
+			DR.turnLine = nil
 			return first
 		end
 	end

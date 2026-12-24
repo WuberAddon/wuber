@@ -89,6 +89,17 @@ test("summon first: a rider landed and has the fare in the window Wuber opened: 
 	T.clean(w)
 end)
 
+-- (DR.turnLine: "Bea summons Eve" on this button; Bea's window is asked about it when no cast comes)
+test("summon first: a line about somebody else's turn does not outlive the summon that goes first here", function()
+	local w, ana, DR = setup()
+	landDan(w, ana, DR)
+	danPays(w, ana, DR, true)
+	DR.turnLine = { c = DR.customers[key(EVE)], who = key(BOB), at = w.time, wait = 10 } -- (what the button said a moment ago)
+	eq(DR.Plan().title, "Summon Eve")
+	eq(DR.turnLine, nil, "nobody is asked for a summon this button offers itself")
+	T.clean(w)
+end)
+
 test("summon first: the setting off: the trade is accepted first, as before", function()
 	local w, ana, DR = setup(false)
 	landDan(w, ana, DR)
