@@ -4251,7 +4251,6 @@ L["RP"] = "RP"
 L["RP-PvP"] = "RP-PvP"
 L["Hardcore"] = "Hardcore"
 L["%s · Set by you."] = "%s · Von dir festgelegt."
-L["%s · Set by you. Is it right?"] = "%s · Von dir festgelegt. Stimmt das?"
 L["The game no longer names your realm. Choose the realm type your character plays on, so Wuber shows drivers and Pioneer Drivers from your own world."] = "Das Spiel nennt deinen Realm nicht mehr. Wähle den Realmtyp deines Charakters, damit Wuber Fahrer und Pionier-Fahrer aus deiner eigenen Welt zeigt."
 
 -- [2.6.4 04b] translated in 08t

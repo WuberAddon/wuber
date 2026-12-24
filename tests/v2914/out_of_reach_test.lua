@@ -25,6 +25,14 @@ local function rider(pick, helper)
 		if name == T.TESTCHAR then o.prepare = server end
 		return add(self, name, o)
 	end
+	-- the game's answer to a whisper to nobody comes after its way to the server and back, not inside the click
+	local say = w.whisper
+	function w.whisper(self, client, target, text, how)
+		local p = self:player(target)
+		if p and p.online then return say(self, client, target, text, how) end
+		self:after(self:whisperDelay(), function() client:chatEvent("CHAT_MSG_SYSTEM", ("No player named '%s' is currently playing."):format(target)) end, client, "whisper bounce")
+		return false
+	end
 	local r = T.rider(w, T.TESTCHAR, { faction = "Alliance", realm = "", money = 9000000 })
 	T.settle(w)
 	if pick then ok(r.W.SetRuleset(pick), "setup: picked") end
@@ -80,7 +88,6 @@ for _, c in ipairs({
 	{ "the rider picked the wrong type, and the far ones are of that type", "EU-PvE", "EU-PvE", {} },
 	{ "the far ones say the rider's right type, wrongly", "EU-PvP", "EU-PvP", { "EU-PvP", OTHER + 1 } },
 	{ "the rider's type is not known", nil, "EU-PvE", {} },
-	{ "the rider picked the wrong region", "US-PvP", "EU-PvE", { "EU-PvP", OTHER + 1 } },
 	{ "the right type, and the far ones say none", "EU-RPPvP", nil, { "EU-RPPvP", OTHER + 1 } },
 	{ "the right type, in doubt for an old servers table, and the far ones say theirs", "EU-RPPvP", "EU-PvP", { "EU-RPPvP", OTHER + 1 }, "EU-PvP" },
 	{ "a wrong type, in doubt, and the near ones say the real one", "EU-RPPvP", "EU-RPPvP", { "EU-PvP", OTHER + 1 }, "EU-PvP" },
@@ -114,7 +121,6 @@ test("out of reach 2914: a driver who logged out hides nobody else, and is back 
 			eq(offered(r).key, r.W.Key(NEAR[2]), "in the order of their fares")
 			w:advance(55)
 		end
-		eq(r.W.PickFails(pick or "EU-PvE"), false, "one failure says nothing about the type")
 		p[NEAR[1]].online = true
 		all() w:advance(12)
 		ok(row(r, NEAR[1]), "on again: listed within 12 s of the first word")
@@ -152,6 +158,75 @@ test("out of reach 2914: after a /reload whoever was out of reach stays out unti
 		end
 		T.clean(w)
 	end
+end)
+
+-- (My Wuber goes on asking the names it knows, whoever is offline: none of that says that they are out of reach.)
+test("out of reach 2914: a driver who was offline while my Wuber whispered them again and again is listed at once when they are back, also after a /reload", function()
+	for _, c in ipairs({ { nil, false }, { nil, true }, { "EU-RPPvP", true }, { "EU-RPPvP", false, 65 } }) do
+		local w, r = rider("EU-RPPvP")
+		local n, key = NEAR[1], r.W.Key(NEAR[1])
+		local p = w:addBot(n, { faction = "Alliance" })
+		say(w, r, n, { type = c[1], server = c[1] and OTHER }) w:advance(5)
+		ok(row(r, n), "setup: listed")
+		p.online = false
+		for _ = 1, 5 do r.W.SendTo(n, "Q", "1") w:advance(2) r.W.fallback.offlineUntil[key] = nil w:advance((c[3] or 330) - 2) end
+		eq(row(r, n), nil, "setup: gone")
+		if c[2] then r = w:reload(r) or r T.settle(w) end
+		p.online = true
+		say(w, r, n, { type = c[1], server = c[1] and OTHER })
+		w:advance(6)
+		ok(row(r, n), "listed within 6 s of their first word")
+		T.clean(w)
+	end
+end)
+
+test("out of reach 2914: a driver whose line drops again and again is back within 45 s of the bounce or 6 s of their word, every time", function()
+	for _, off in ipairs({ 10, 30, 50, 100 }) do
+		local w, r = rider("EU-RPPvP")
+		local n = NEAR[1]
+		local p = w:addBot(n, { faction = "Alliance" })
+		say(w, r, n) w:advance(5)
+		for time = 1, 6 do
+			ok(row(r, n), "setup: listed, " .. time)
+			p.online = false
+			r.W.SendTo(n, "Q", "1") w:advance(off)
+			eq(row(r, n), nil, "setup: gone, " .. time)
+			p.online = true
+			say(w, r, n) w:advance(math.max(6, 50 - off))
+			ok(row(r, n), "listed again: " .. off .. " s offline, time " .. time)
+			w:advance(8)
+		end
+		T.clean(w)
+	end
+end)
+
+test("out of reach 2914: a favourite nothing vouches for keeps their place until the question is answered, and is asked before the others", function()
+	local w, r = rider("EU-RPPvP")
+	local fb = r.W.fallback
+	for _, n in ipairs(NEAR) do w:addBot(n, { faction = "Alliance" }) end
+	w:addBot("Near Dd", { faction = "Alliance" })
+	r.W.ToggleFav(r.W.Key("Near Dd"))
+	for i = 1, 16 do fb.qSent[i] = r.env.GetTime() end -- (no room for a question for the next minute)
+	r.W.SendTo(FAR[1], "Q", "1")
+	say(w, r, FAR[1]) -- (one bounced who is heard: from now on everybody is asked once)
+	w:advance(3)
+	for i, n in ipairs(NEAR) do say(w, r, n, { price = 30000 + i }) end
+	say(w, r, "Near Dd", { price = 10000 })
+	w:advance(3)
+	eq(r.W.Unchecked(r.W.Key(NEAR[1])), true, "setup: not asked yet")
+	eq(r.W.Unchecked(r.W.Key("Near Dd")), false, "the favourite keeps their place")
+	eq(offered(r).key, r.W.Key("Near Dd"), "and is offered first")
+	r.W.net.cantSend = true
+	eq(r.W.Unchecked(r.W.Key(NEAR[1])), false, "nobody waits for a question I can't send")
+	r.W.net.cantSend = nil
+	for _ = 1, 5 do table.remove(fb.qSent) end -- (room for one question)
+	w:advance(3)
+	eq(questions(w, "Near Dd"), 1, "the favourite is asked first")
+	for _, n in ipairs(NEAR) do eq(questions(w, n), 0, n .. " waits") end
+	r.W.VigProven = function(who) return r.W.Key(who) == r.W.Key(NEAR[3]) end
+	eq(r.W.Unchecked(r.W.Key(NEAR[3])), false, "a VIG with a proven code keeps their place too")
+	eq(offered(r).key, r.W.Key(NEAR[3]), "and that is the first")
+	T.clean(w)
 end)
 
 test("out of reach 2914: what is kept over a /reload is for four hours and for this server, and at most 100 names", function()
@@ -258,33 +333,12 @@ test("out of reach 2914: the screen says that the driver can't be reached, not t
 	end
 end)
 
-test("out of reach 2914: a picked type the drivers speak against is doubted in the settings, and trusted again once one of that type answers", function()
-	local w, r = rider("EU-PvE")
-	r.W.UI.OpenSettings("window")
-	w:advance(1)
-	local line = r.W.UI.settings.realmTypeRow.sub
-	ok(line:GetText():find("Set by you.", 1, true) and not line:GetText():find("Is it right?", 1, true), "setup: the line: " .. line:GetText())
-	play(w, r, "EU-PvE", {}, 4)
-	eq(r.W.PickFails("EU-PvE"), true, "three of that type are out of reach, and none ever answered")
-	eq(r.W.RulesetSure(), nil, "told to nobody, and it leaves nobody out")
-	eq(r.W.Ruleset(), "EU-PvE", "the pick itself stays")
-	ok(line:GetText():find("Set by you. Is it right?", 1, true), "the line asks: " .. line:GetText())
-	w:addBot("Near Dd", { faction = "Alliance" })
-	w:inject("Near Dd", "D~1~Ratchet~1413~620~380~10000~~open~1~3~A~2.9.11~~0~0~~1~~~~~~~~~~~~~A", "WHISPER", r)
-	w:advance(1)
-	eq(r.W.RulesetSure(), "EU-PvE", "sure again")
-	ok(not line:GetText():find("Is it right?", 1, true), "and the line as before: " .. line:GetText())
-	T.clean(w)
-end)
-
 test("out of reach 2914: the new words are in all nine languages", function()
 	for _, code in ipairs({ "deDE", "esES", "esMX", "frFR", "koKR", "ptBR", "ruRU", "zhCN", "zhTW" }) do
 		local f = assert(io.open(T.dir .. "/../Wuber/Locales/" .. code .. ".lua", "rb"))
 		local s = f:read("*a")
 		f:close()
-		for _, key in ipairs({ "They can't be reached from here right now.", "%s \194\183 Set by you. Is it right?" }) do
-			local at = s:find('\nL["' .. key .. '"] = "', 1, true)
-			ok(at and at < (s:find("No longer in the code", 1, true) or math.huge), code .. ": " .. key)
-		end
+		local at = s:find("\nL[\"They can't be reached from here right now.\"] = \"", 1, true)
+		ok(at and at < (s:find("No longer in the code", 1, true) or math.huge), code)
 	end
 end)

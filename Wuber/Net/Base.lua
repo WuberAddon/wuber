@@ -729,7 +729,7 @@ local function away(key, t)
 	if till and (not off or till > off) then off = till end
 	-- (2.9.14) bounced twice and not reached since: a word of theirs on the channel ends the wait above, never this one
 	local m = fb.unreached[key]
-	if m and m.n > 1 and t < m.at + NETK.REACH_AGAIN[math.min(m.n, #NETK.REACH_AGAIN)] then return true end
+	if m and m.n > 1 and not m.word and t < m.at + NETK.REACH_AGAIN[math.min(m.n, #NETK.REACH_AGAIN)] then return true end
 	return off ~= nil and t < off
 end
 

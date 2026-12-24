@@ -4250,7 +4250,6 @@ L["RP"] = "RP"
 L["RP-PvP"] = "RP-PvP"
 L["Hardcore"] = "专家模式"
 L["%s · Set by you."] = "%s · 由你设置。"
-L["%s · Set by you. Is it right?"] = "%s · 由你设置。正确吗？"
 L["The game no longer names your realm. Choose the realm type your character plays on, so Wuber shows drivers and Pioneer Drivers from your own world."] = "游戏不再提供你的服务器名称。请选择你角色所在的服务器类型，以便 Wuber 显示来自同一世界的司机和先驱司机。"
 
 -- [2.6.4 04b] translated in 08t

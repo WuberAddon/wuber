@@ -54,7 +54,6 @@ local function realmTypeDesc()
 	if not rs then return W.L["Not known"] end
 	local label = formatRuleset(rs)
 	if type(W.RulesetChosen) == "function" and RowsMod.call(W.RulesetChosen) == true then
-		if W.RulesetKnown() == rs and W.PickFails(rs) then return W.Lf("%s · Set by you. Is it right?", label) end -- (2.9.14: the drivers heard speak against it)
 		return W.Lf("%s · Set by you.", label)
 	end
 	return label
