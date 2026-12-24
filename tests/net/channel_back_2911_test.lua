@@ -60,6 +60,16 @@ test("channel back 2911: a shift that opened on the second name is on the first 
 	end
 end)
 
+test("channel back 2911: the driver's page knows the seconds to the next look, and none on the first name", function()
+	local w = world(1)
+	local d = openedOnSecond(w)
+	local f = d.W.Driver.ReachFacts()
+	ok(type(f.lookIn) == "number" and f.lookIn > 0 and f.lookIn <= 100, "on the second name: " .. tostring(f.lookIn))
+	ok(til(w, 150, function() return place(d) == 1 end), "back on the first name")
+	eq(d.W.Driver.ReachFacts().lookIn, nil, "nothing to wait for there")
+	T.clean(w)
+end)
+
 test("channel back 2911: closing and opening again does not put the look back off", function()
 	local w = world(1)
 	local d = openedOnSecond(w)
