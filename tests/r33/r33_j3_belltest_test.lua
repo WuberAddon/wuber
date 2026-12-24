@@ -21,13 +21,26 @@ test("r33 j3 AUD-113: Test says 'sent' to the alert character while the game blo
 	eq(how, "sent")
 	ok(count() >= 2, "control: the hello and the test alert reached the wire: " .. count())
 	ok(wub:said("Test from Ana") or #wub.W.db.drive.bell.team > 0, "control: the alert character heard")
-	-- the game refused addon messages once (what W.Try records in the saved variables)
+	-- the game refuses addon messages, while the call runs (2.9.15: such a refusal is not saved, the messages rest for a while)
 	local before = count()
-	ana.W.db.blockedBuild[ana.W.Build()] = { comm = true }
+	local api, refuse = ana.env.C_ChatInfo, true
+	local send = api.SendAddonMessage
+	api.SendAddonMessage = function(prefix, ...)
+		if refuse and prefix == "WUBERT" then ana:fire("ADDON_ACTION_BLOCKED", "Wuber", "UNKNOWN()") return end
+		return send(prefix, ...)
+	end
 	w:advance(700) -- clear the 5 s repeat guard
+	for _, at in ipairs({ "refused just now", "it rests", "refused again" }) do
+		okT, how = ana.W.Drive.BellTest()
+		eq(okT, false, at .. ": Settings > Test says '" .. tostring(how) .. "' (ok=" .. tostring(okT) .. ") but nothing was sent")
+		w:advance(at == "refused just now" and 2 or 40)
+		eq(count(), before, "no new alert whisper can go out while the game refuses them")
+	end
+	refuse = false
+	w:advance(700)
 	okT, how = ana.W.Drive.BellTest()
 	w:advance(4)
-	eq(count(), before, "no new alert whisper can go out while 'comm' is blocked")
-	eq(okT, false, "Settings > Test says '" .. tostring(how) .. "' (ok=" .. tostring(okT) .. ") but nothing was sent: the whisper queue drops it because 'comm' is blocked")
+	eq(okT, true, "over: it goes out again") eq(how, "sent")
+	ok(count() > before, "and is on the wire")
 	T.clean(w)
 end)
