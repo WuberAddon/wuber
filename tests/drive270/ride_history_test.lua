@@ -24,8 +24,8 @@ end
 
 local function add(list, ...) list[#list + 1] = table.concat({ ... }, ",") end
 
-local function queueZed(w, a)
-	a:chatEvent("CHAT_MSG_WHISPER", "summon", "Zed Return")
+local function queueZed(w, a, text)
+	a:chatEvent("CHAT_MSG_WHISPER", text or "summon", "Zed Return")
 	w:advance(1)
 	ok(a.W.Drive.customers["zed return"], "Zed is in the queue")
 end
@@ -166,7 +166,7 @@ test("ride history: a click on the ride count does what the click on the row doe
 		DR.SetOpt("autoInvite", false) -- the row's left click is then the invite
 		DR.LogRide(5000, "Zed Return", "t", 5000)
 		w:advance(5)
-		queueZed(w, a)
+		queueZed(w, a, "u summoning?") -- (not clear enough to be invited by itself)
 		local r = consoleRow(a, "zed return")
 		ok(T.H.visible(r.again), "the row shows the ride count")
 		eq(DR.customers["zed return"].state, "lead", "waiting for the click")

@@ -13,7 +13,7 @@ end
 
 local function queueBot(w, a, name)
 	w:addBot(name, { spot = "Undercity" })
-	a:chatEvent("CHAT_MSG_WHISPER", "summon", name)
+	a:chatEvent("CHAT_MSG_WHISPER", "u summoning?", name) -- (they wait for the click; "summon" alone is invited)
 	w:advance(1)
 	local c = a.W.Drive.customers[name:lower()]
 	ok(c, name .. " is in the queue")

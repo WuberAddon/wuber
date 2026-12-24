@@ -698,9 +698,9 @@ local function onWhisper(text, sender)
 		return
 	end
 	local c = DR.customers[key]
-	-- (2.7.0) paid and still in the group, clearly asking again (not a thank-you): a new ride
+	-- (2.7.0) paid and still in the group, clearly asking again (not a thank-you, nor one word alone): a new ride
 	if c and c.state == "paid" and DR.units[key] and (DR.WuberLine(text)
-		or (DR.Classify(text) == "request" and DR.Careful and DR.Careful(text, "whisper", sender) == "invite")) then
+		or (DR.Classify(text) == "request" and DR.Careful and not DR.BareAsk(text) and DR.Careful(text, "whisper", sender) == "invite")) then
 		DR.Remove(c, "rebook")
 		c = nil
 	end
