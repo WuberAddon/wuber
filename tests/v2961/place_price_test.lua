@@ -238,23 +238,28 @@ test("2961 place price: a place's page opened from another one books at the firs
 	T.clean(c.w)
 end)
 
-test("2961 place price: Where to?: the button moved on to another place by itself: a click at once asks nobody", function()
+test("2961 place price: Where to?: the only driver goes elsewhere: the button stays with its place and asks nobody", function()
 	local c = setup(true)
 	eq(c.button.place, PLACE, "setup: the place is picked")
 	local d = c.W.drivers[c.W.Key(ANA)]
 	d.dest = OTHER
 	c.W.UI.RefreshNow()
-	eq(c.button.place, OTHER, "setup: the only driver goes elsewhere now, and so does the button")
+	eq(c.button.place, PLACE, "(2.9.12) the only driver goes elsewhere now, the button does not")
+	eq(c.button.grey, true, "nobody goes there")
 	c.W.UI.SyncSecure()
+	for _ = 1, 2 do
+		c.click()
+		eq((c.asked()), 0, "nobody is asked")
+		c.w:advance(3)
+	end
+	for i = 1, 3 do local t = c.W.UI.state.screens.home.where.tiles[i] if t.place == OTHER then c.r:clickOn(t) end end
+	c.w:advance(0.5)
 	c.click()
-	eq((c.asked()), 0, "nobody is asked")
-	c.w:advance(0.7)
-	c.click()
-	eq(c.W.Booking.State().place, OTHER, "the next click books the place the button says")
+	eq((c.W.Booking.State() or {}).place, OTHER, "the other place is booked once its tile was tapped")
 	T.clean(c.w)
 end)
 
-test("2961 place price: Where to?: the first driver to open is asked by a click at once", function()
+test("2961 place price: Where to?: the first driver to open is asked by the first click, but for one already on its way", function()
 	local c = setup(true, {})
 	local w = c.W.UI.state.screens.home.where
 	local tile
@@ -274,7 +279,10 @@ test("2961 place price: Where to?: the first driver to open is asked by a click 
 	c.drawn("90s")
 	c.W.UI.SyncSecure()
 	c.click()
-	eq((c.asked()), 1, "asked at the first click")
+	eq((c.asked()), 0, "(2.9.12) a click at once was meant for the words before: nobody is asked")
+	c.w:advance(0.7)
+	c.click()
+	eq((c.asked()), 1, "asked at the first click after that")
 	eq(#c.toasts, 0, "no toast")
 	T.clean(c.w)
 end)
