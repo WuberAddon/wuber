@@ -25,6 +25,13 @@ local function rider(o)
 	local r = R.rider(w, ME, { rewrite = R.onLists, packed = true, turn = true, reach = true, saved = o.saved })
 	r.W.Mod("Net.Rings").K.MIN_VER = r.W.VERSION
 	T.settle(w)
+	-- (whatever puts a new name into the table of the listed ones, by whatever name it calls the table: it has to be Mod.list)
+	local gate = r.W.Mod("Net.Beacons").list
+	setmetatable(r.W.drivers, { __newindex = function(list, key, d)
+		local by = debug.getinfo(2, "fSl")
+		if by.func ~= gate and #w.errors < 5 then w.errors[#w.errors + 1] = "listed past Mod.list: " .. by.short_src .. ":" .. by.currentline end
+		rawset(list, key, d)
+	end })
 	if o.teller ~= false then w:addBot(TELLER, { spot = SPOT }) end
 	r.W.UI.Toggle(true)
 	w:advance(o.wait or 3)
@@ -340,7 +347,86 @@ test("told 2915: a driver nobody vouches for who was hidden and is shown again i
 	T.clean(w)
 end)
 
--- (Every road onto the list goes one way, so that the next one cannot forget the question.)
+-- (Hearsay of a hidden driver is not kept aside: Net.RingRider drops it within a second. Shown again before that, the row is back.)
+test("told 2915: a told driver listed unasked who is hidden and shown again at once is back at once, asked, and holds up nobody", function()
+	for _, x in ipairs({ 0.05, 0.25, 0.65 }) do -- (before and after the next look at those who wait)
+		local w, r = rider({ wait = 70 })
+		local sent, key = r.W.fallback.toldSent, r.W.Key("Near Aax")
+		w:addBot("Near Aax", { spot = SPOT }) w:addBot("Near Abx", { spot = SPOT })
+		local function fill() for i = 1, 40 do sent[i] = r.env.GetTime() end end
+		fill() w:advance(0.2)
+		say(w, r, TELLER, { "Near Aax" })
+		for _ = 1, 32 do fill() w:advance(1) end
+		ok(row(r, "Near Aax") and r.W.Unchecked(key), "setup: listed unasked")
+		w:advance(0.9)
+		r.W.HideDriver(key)
+		eq(row(r, "Near Aax"), nil, "hidden")
+		w:advance(x)
+		r.W.HideDriver(key, false)
+		ok(row(r, "Near Aax"), x .. " s later: back at once")
+		eq(r.W.Unchecked(key), true, "and still not checked")
+		say(w, r, TELLER, { "Near Abx" })
+		for i = #sent, 1, -1 do sent[i] = nil end
+		w:advance(6)
+		ok(row(r, "Near Aax"), "still listed")
+		eq(questions(w, "Near Aax"), 1, "asked")
+		eq(r.W.Unchecked(key), false, "and checked now")
+		ok(row(r, "Near Abx"), "and whoever waited meanwhile is listed as well")
+		eq(r.W.lastError, nil, "no error")
+		T.clean(w)
+	end
+end)
+
+test("told 2915: a word that fails when it is taken holds up nobody else, and that driver can be listed by the next one", function()
+	local w, r = rider()
+	local B, tries = r.W.Mod("Net.Beacons"), 0
+	for _, x in ipairs({ "Near Aax", "Near Abx" }) do w:addBot(x, { spot = SPOT }) end
+	eq(B.list(r.W.Key("Near Aax"), { key = r.W.Key("Near Aax"), name = "Near Aax", addr = "Near Aax", told = true }, r.W.Key(TELLER),
+		function() tries = tries + 1 error("test") end), false, "setup: waits")
+	say(w, r, TELLER, { "Near Abx" })
+	w:advance(6)
+	eq(tries, 1, "setup: it was taken once and failed")
+	ok(tostring(r.W.lastError):find("test", 1, true), "and said so")
+	r.W.lastError = nil
+	ok(row(r, "Near Abx"), "the other one is listed")
+	say(w, r, TELLER, { "Near Aax" })
+	w:advance(1)
+	ok(row(r, "Near Aax"), "and the next word lists this one")
+	T.clean(w)
+end)
+
+-- (Whoever is left out for a mark that is not theirs lies aside too, unasked: Net/Vig.lua settle puts them back.)
+test("told 2915: a driver left out for a mark who comes back into the list is asked like any other", function()
+	local w, r = rider({ wait = 70 })
+	ok(r.W.SetRuleset("EU-RPPvP"), "setup: my type")
+	w:advance(3)
+	local key, V = r.W.Key("Far Aax"), r.W.Mod("Net.Vig")
+	local out, hides = {}, r.W.VigHides
+	for _, x in ipairs({ "Far Aax", "Near Aax" }) do
+		out[r.W.Key(x)] = true
+		V.marks()[r.W.Key(x)] = { row = r.W.Key(x), asks = 0, bare = 0, askAt = math.huge }
+	end
+	r.W.VigHides = function(k) return out[k] or hides(k) end -- (what a wrong proof does)
+	r.W.Mod("Net.Beacons").anyMarked = true
+	w:addBot("Near Aax", { spot = SPOT })
+	say(w, r, "Far Aax") say(w, r, "Near Aax")
+	w:advance(3)
+	eq(row(r, "Far Aax"), nil, "setup: left out")
+	ok(r.W.hiddenDrivers[key], "setup: kept aside")
+	eq(questions(w, "Far Aax"), 0, "setup: not asked")
+	out = {}
+	ok(r.W.SetRuleset("EU-PvE"), "setup: another type: what was judged in the old one says nothing here")
+	w:advance(1.2)
+	ok(row(r, "Near Aax"), "back in the list")
+	w:advance(5)
+	eq(questions(w, "Far Aax"), 1, "asked")
+	eq(row(r, "Far Aax"), nil, "and gone: no whisper gets there")
+	ok(row(r, "Near Aax"), "the other one stays")
+	T.clean(w)
+end)
+
+-- (Every road onto the list goes one way, so that the next one cannot forget the question. This reads the plain writes; one
+-- through another name of the table is found by rider() above, in every scene of this file.)
 test("told 2915: one place in all of Wuber puts a driver on the list", function()
 	local found = {}
 	local files, root = R.wuberFiles()

@@ -705,7 +705,7 @@ function Reach.tick()
 	end
 	for _, word in ipairs(there) do
 		Reach.wait[word[3]] = nil
-		heardBeacon(unpack(word, 1, 7))
+		W.Safe("back", heardBeacon, unpack(word, 1, 7)) -- (one that fails never holds up those who still wait)
 	end
 	for _, list in ipairs({ back, own, first, later }) do
 		for _, d in ipairs(list) do if Reach.ask(d.key, d.addr, t, list == back) and d.m then d.m.asked = true end end
@@ -783,6 +783,7 @@ function Reach.admit(key, addr, from, again)
 		Reach.wait[key] = row
 	end
 	row.word = t
+	if not again then row.shown = true end -- (nobody told of them just now: a hidden one shown again, who stood in the list a moment ago)
 	if not row.shown then
 		row.by[#row.by + 1] = { from, again }
 		if #row.by > 12 then table.remove(row.by, 1) end
@@ -805,7 +806,7 @@ end
 function Reach.show(key)
 	local row = Reach.wait[key]
 	row.pass = true
-	for _, e in ipairs(row.by) do e[2]() end
+	for _, e in ipairs(row.by) do W.Safe("told", e[2]) end -- (one that fails never holds up the others)
 	row.pass, row.by = nil, {}
 	if not row.shown then Reach.wait[key] = nil end
 end
@@ -835,7 +836,7 @@ function W.AskingDrivers()
 end
 
 -- The one way onto the list (2.9.15). d: the row; from, again: whose word it is when it is not the driver's own, and what lists
--- it later. Whether it is listed now.
+-- it later (nil: a row that was kept aside comes back). Whether it is listed now.
 function Mod.list(key, d, from, again)
 	if d.told and not Reach.admit(key, d.addr, from, again) then return false end
 	W.drivers[key] = d
