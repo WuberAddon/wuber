@@ -4,7 +4,7 @@
 --   DR.CommBacklog, DR.Send, DR.Whisper, DR.Do, DR.Hello, DR.SyncStates, DR.StationsWire,
 --   DR.SendConfig, DR.SendService, DR.SendBlocklist, DR.SendCrew, DR.CrewList, DR.SyncAnswerer,
 --   DR.SyncOut, DR.SyncNow, DR.OfferCrew, DR.AnswerOffer, DR.RemoveCrew, DR.LeaveCrew, DR.OnTeamAddon,
---   DR.GroupChannel, DR.OfferTick, DR.OFFERS, DR.KnownOffline, DR.CrewWhisper, DR.StartTeam, DR.SendState, DR.SendBulk, DR.CaptainToo, DR.KeepOwnConfig, DR.RestoreOwnConfig (a crew member's
+--   DR.GroupChannel, DR.OfferTick, DR.OFFERS, DR.KnownOffline, DR.KnownFriend, DR.CrewWhisper, DR.StartTeam, DR.SendState, DR.SendBulk, DR.CaptainToo, DR.KeepOwnConfig, DR.RestoreOwnConfig (a crew member's
 --   own price, typed place, largest group, kick and whisper mode: kept aside in W.Char().crewOwn while the captain's
 --   CFG rules, put back once on every way out of the crew)
 -- Internals: (none)
@@ -30,6 +30,7 @@
 --   SVC service, keywords, caster|-     TPL kind, text
 --   ASK ADD DROP GR THX HELP CAST name   END name, ok   PAID name, copper, m
 --   ST name, state, caster, paid, cashier, flags, station, price, rideId (2.3.0)
+--   TURN name, the Warlock whose turn it is, seconds the rider has waited, station (2.9.13: "you summon them, do you know?")
 --   BLK key, reason, date   UBL key
 --   IOU op i|a|u|v, id, riderKey, cover, expires, rideId (2.3.0, the raincheck book)
 --   HRD name, kind i|l|p, text (2.6.3, what a clicker on my own window heard in chat; bulk lane, info only)
@@ -360,6 +361,11 @@ end
 -- (#792) a rider stamped Gifted before they joined: the crew windows can hear it now
 W.Listen("DRIVE_STATE", function(c, was)
 	if type(c) == "table" and c.gifted and c.state == "joined" and was ~= "joined" then DR.SendState(c) end
+	-- (2.9.13) a lower fare agreed here (a regular's, too) for a rider the crew did not hear of: every window asks for the same.
+	-- Again at the cast: at the join another window may not see them in the group yet
+	if type(c) == "table" and c.agreed and c.state ~= was and (c.state == "joined" or c.state == "summoning") and W.InGroup() and DR.IsLeader() then
+		DR.SendState(c)
+	end
 end)
 
 -- CFG: open (selling), price, maxGroup, kick, whisperMode, dest; 2.1: stations, mode, raid running;
@@ -409,7 +415,13 @@ function DR.SendService()
 	end
 	local names = {}
 	for _, k in ipairs(chosen) do names[#names + 1] = (DR.NameOf(k) or k):gsub(",", "") end
-	DR.Send("SVC", ch.service or "", table.concat(o.keywords or {}, " "), caster, table.concat(names, ","))
+	local list = table.concat(names, ",")
+	-- (one message holds MAX_BYTES and is cut at its end, where the names are) too many request words: the last ones stay
+	-- out, never a summoner, who could not cast without a name on this list
+	local words = table.concat(o.keywords or {}, " ")
+	local room = MAX_BYTES - #table.concat({ "SVC", tostring(DR.TPROTO), ch.service or "", "", caster, list }, "~")
+	while #words > math.max(0, room) do words = words:match("^(.*) %S+$") or "" end
+	DR.Send("SVC", ch.service or "", words, caster, list)
 end
 
 -- The whole blocked list, as bulk (after every fact, never ahead of one): 40 names per batch, one BLK
@@ -794,6 +806,12 @@ local function friendOffline(k)
 		if name and W.Key(W.SplitName(name)) == k then return plain(info.connected) == false end
 	end
 	return nil
+end
+
+-- (2.9.13) Whether this character is on the player's friends list (the game's list, read now and not kept).
+function DR.KnownFriend(name)
+	local k = W.Key(name)
+	return k ~= nil and friendOffline(k) ~= nil
 end
 
 -- True only when Wuber can tell cheaply that this character is offline: the group says so, or (not heard lately) the
@@ -1182,7 +1200,7 @@ end
 -- Hearing
 ---------------------------------------------------------------------------
 
-local GROUP_KINDS = { CFG = true, PAU = true, SVC = true, TPL = true, ASK = true, ADD = true, DROP = true, GR = true, FAIL = true,
+local GROUP_KINDS = { CFG = true, PAU = true, SVC = true, TPL = true, ASK = true, ADD = true, TURN = true, DROP = true, GR = true, FAIL = true,
 	THX = true, HELP = true, CAST = true, ["END"] = true, PAID = true, ST = true, BLK = true, UBL = true,
 	-- 2.1 raid summons: queue add, drop, move to top, channel started
 	RA = true, RD = true, RT = true, CH = true,

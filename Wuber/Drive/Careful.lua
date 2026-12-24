@@ -667,6 +667,26 @@ function Mod.SellerPhrase(norm, buyer)
 	return false
 end
 
+-- (2.9.13) A whisper to a driver that is nothing but one word that asks (these, or the driver's own whisper word) is a clear
+-- request. Capitals, punctuation and the same word again make no difference. Returns that word, else nil. For whispers alone: in
+-- public chat such a line says nothing about who is asked.
+local BARE_ASK = { inv = true, invite = true, summon = true, summ = true, sum = true }
+local INVITE_WORD = { inv = true, invite = true }
+function DR.BareAsk(text)
+	if type(text) ~= "string" or #text > 80 or text:find("[|\128-\255]") then return nil end
+	local said
+	for w in text:lower():gsub("[%p%c]", " "):gmatch("%S+") do
+		if said and w ~= said then return nil end
+		said = w
+	end
+	if said and (BARE_ASK[said] or DR.Keyword and said == tostring(DR.Keyword()):lower()) then return said end
+	return nil
+end
+
+local function knowsUs(name)
+	return name ~= nil and (DR.KnownFriend and DR.KnownFriend(name) or W.InMyGuild and W.InMyGuild(name)) and true or false
+end
+
 -- Decides whether a chat line clearly asks for a summon for the sender.
 -- channel: "whisper" or "public". sender: optional player name. Returns verdict ("invite", "lead", "ignore") and a plain reason.
 function DR.Careful(text, channel, sender)
@@ -681,6 +701,15 @@ function DR.Careful(text, channel, sender)
 		return isPublic and "ignore" or "lead", "empty"
 	end
 	if not isPublic then
+		local bare = DR.BareAsk(text)
+		if bare then
+			-- (words the driver marked as a wrong invite are held for everyone here)
+			local oopsWhy = oopsReason(text, sender)
+			if oopsWhy then return "lead", oopsWhy end
+			-- a friend or guild member who says only "inv" may want the group, not a ride
+			if INVITE_WORD[bare] and knowsUs(sender) then return "lead", "no asking word" end
+			return "invite", "clear request"
+		end
 		local okW, reason = checkWhisper(text, norm, allWords, true)
 		if okW then
 			if not (DR.WuberLine and DR.WuberLine(text)) then

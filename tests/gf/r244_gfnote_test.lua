@@ -2,10 +2,12 @@
 -- big letters for the driver to TYPE by hand (no copy box, no Ctrl+C step). The note must still match Wuber's own detection.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
+local gfOn = dofile(T.dir .. "/lib/group_finder_on.lua")
 
 local function sheet(dest)
 	local w = T.newWorld()
 	local d = T.driver(w, T.ANITA)
+	gfOn(d.W)
 	T.settle(w)
 	d.W.db.groupFinder = true
 	T.goOnline(d)

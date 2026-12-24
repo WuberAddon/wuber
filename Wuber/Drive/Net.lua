@@ -1,7 +1,8 @@
 -- Module: Drive.Net
 -- Purpose: Engine to network bridge (was Drive_Net.lua).
 -- API: W.Drive, DR.net, DR.NetDriver, DR.NetBeacon, DR.NetCheck, DR.NetAfterChange, DR.NetHeldBack,
---   DR.ENGINE, DR.NetAttach, DR.ChosenMismatch, W.PassphraseOn, DR.PassWire, DR.PassHeard, DR.TakesFare
+--   DR.ENGINE, DR.NetAttach, DR.ChosenMismatch, W.PassphraseOn, DR.PassWire, DR.PassHeard, DR.TakesFare,
+--   DR.CancelAlert (Drive.Cast asks as my own ritual starts)
 -- Internals: (none) (2.3.0: a 2.3.0 rider's request with a new ride id takes their old row off first,
 --   unless a raincheck pays for that row or its summon is under way and the rider didn't cancel it:
 --   then the request is answered N busy)
@@ -56,12 +57,14 @@ local HOLD = 60         -- seconds a declined rider's "WTB summon to" whisper is
 local CANCEL_HOLD = 30  -- seconds a rider who cancelled is not taken by whisper at all
 local PRICE_KEPT = 150  -- seconds a price riders were shown is still honoured
 local RIDE_KEPT = 600   -- seconds a Wuber ride still belongs to a rider put back in the queue
+local CANCEL_TOLD = 300 -- seconds after a cancel in my group in which a cast of mine on that player says so once more
 local QUEUE_AGAIN = 60  -- seconds after which a rider still in the queue is sent the same place again
 
 local NET = {
 	rides = {},      -- [customer key] = { id, buyer, stage (rank sent), price (kept) or nil, at, pos, posAt, label }
 	held = {},       -- [key] = when a Wuber request was declined
 	cancelled = {},  -- [key] = when the rider cancelled on Wuber
+	calledOff = {},  -- [key] = { at, text }: cancelled while in my group, gone once they ride again
 	rated = {},      -- [rideId] = true
 	shown = {},      -- [price] = when riders were last shown it
 	sig = nil,       -- the beacon's signature last time
@@ -506,11 +509,13 @@ function DR.TakesFare(k, warlock)
 	return warlock == true
 end
 
--- Who the rider pays: the summoner's full name, when it is not this window.
-local function payeeOf(c)
-	local k = call("Payee", c.name)
-	if not k or k == W.myKey or not DR.TakesFare(k, true) then return nil end
-	return call("NameOf", k) or nil
+-- Who the rider pays: the summoner's full name, when it is not this window. (2.9.13) Another Warlock named before broke their cast
+-- off and I summon: my own name, or the rider's window would keep theirs. Nobody while it is open who casts (DR.FareOpen).
+local function payeeOf(c, r)
+	local k = call("FareOpen", c) ~= true and call("Payee", c.name)
+	if not k or k == W.myKey or not DR.TakesFare(k, true) then return r.payTold and W.Me() or nil end
+	r.payTold = call("NameOf", k) or nil
+	return r.payTold
 end
 
 -- The others who may take the fare (full names, not this window): the rider's app warns about a trade with anyone it
@@ -533,7 +538,7 @@ local function sendStage(c, r)
 	local rank = STAGE_RANK[stage]
 	if rank <= (r.stage or 0) then return end -- sent already (or a later one)
 	r.stage = rank
-	W.SendStage(r.id, stage, r.buyer, payeeOf(c), crewNames())
+	W.SendStage(r.id, stage, r.buyer, payeeOf(c, r), crewNames())
 	if stage == "paid" or stage == "done" then r.over = true end
 end
 
@@ -915,6 +920,19 @@ local function onAgain(ride)
 	if key then call(ride.grouped and "InOtherGroup" or "InviteAgain", key) end
 end
 
+-- A rider in my group cancelled in the app: an alert beside the chat line (text), and the same once more as my own ritual starts on
+-- that player (no text; begin in Drive.Cast, once a cast). Only this window is told; never in a raid summon or with the driver closed.
+function DR.CancelAlert(key, text)
+	if not key or not (DR.units and DR.units[key]) then return end
+	local t = now()
+	for k, e in pairs(NET.calledOff) do
+		if t - e.at > CANCEL_TOLD then NET.calledOff[k] = nil end
+	end
+	if text then NET.calledOff[key] = { at = t, text = text } end
+	local e = NET.calledOff[key]
+	if e and call("IsOpen") and call("Mode") ~= "raid" then call("Alert", e.text, "info") end
+end
+
 local function onCancel(rideId, buyer)
 	rideId, buyer = str(rideId), str(buyer)
 	if not rideId or not buyer then return end
@@ -934,7 +952,9 @@ local function onCancel(rideId, buyer)
 		call("Do", "DROP", c.name) -- first: the book frees a raincheck tied to this ride while it still has its id
 		c.wuberRide, c.wuberBuyer, c.wuberPrice = nil, nil, nil
 	end
-	W.Print(W.Lf("%s cancelled their Wuber ride.", W.ShowName(W.CleanName(buyer) or "?", "rider", "as")))
+	local text = W.Lf("%s cancelled their Wuber ride.", W.ShowName(W.CleanName(buyer) or "?", "rider", "as"))
+	W.Print(text)
+	DR.CancelAlert(key, text)
 end
 
 local function onRating(rideId, buyer, stars)
@@ -1017,6 +1037,7 @@ W.OnLogin(function()
 end)
 
 W.Listen("DRIVE_STATE", function(c, was)
+	if type(c) == "table" and c.key and c.state ~= "lead" then NET.calledOff[c.key] = nil end -- (they ride again)
 	if type(c) == "table" then stateChanged(c, was) end
 end)
 

@@ -9,25 +9,25 @@
 --   the same: an id, a name, the crew clickers counted here; the words are DR.PortalWhyLine, Drive.Plan),
 --   DR.SummonLook, DR.SummonSeen (2.4: the game's own word on a group member's summon,
 --   C_IncomingSummon; looked at once a second from DR.CastWatch, never from painting),
+--   DR.SummonUnderWay (2.9.13: a rider another Warlock of the group is seen to summon, in the crew or not, is not offered
+--   until they land; every sign and how long it holds: UNDER_WAY),
 --   DR.SummonTrouble (#394: why a cast now would fail, for the button's words),
 --   DR.SummonPending, DR.SummonHeld (2.4, the double-summon guard: DR.NextSummon never gives a rider
 --   the game says has a summon waiting; the button's PreClick looks once more first),
---   DR.SummonCalloutLine, DR.MarkSummonCallout (optional party/raid callout on summon start, 20 s per rider, off in instances),
---   DR.SummonMarkerOf, DR.CanMarkSummon (optional raid marker 1..8 on summon start; off by default, never replaces group markers)
--- Internals: CALL_AGAIN, CALLOUT_COOLDOWN, COLORS, HEIGHT, MARKER_ORDER, SAY, VERB, WIDTH, btnDB, call, calloutAt, calls, due, isLeader, mode,
+--   DR.SummonCalloutLine, DR.MarkSummonCallout (optional party/raid callout on summon start, 20 s per rider, off in instances)
+-- Internals: CALL_AGAIN, CALLOUT_COOLDOWN, COLORS, HEIGHT, SAY, VERB, WIDTH, btnDB, call, calloutAt, calls, due, isLeader, mode,
 --   money, myStation, now, opts, raidTold, ritualName, settled, short, sorted, state, str1, units,
 --   watching, heldHelpers, holdStart, holdStop (2.3.0: a group member without Wuber who holds my
 --   portal 2 s or more is named in HELP field 2, once per summon), SUMMON, seen, summonRead,
---   summonLook (2.4), shardCount, shardProof (2.4: a Soul Shard still there a second into my channel
+--   summonLook (2.4), UNDER_WAY, ways, wayGood, wayOf, wayAim, wayStart, wayPortal, wayBroken, channels, wayLook,
+--   wayClosed, wayAnswer (2.9.13), shardCount, shardProof (2.4: a Soul Shard still there a second into my channel
 --   and gone when it ends proves the summon went out, where no helper was heard), over (a crew caster's
 --   channel this window saw end), ritualsHere, needsClick
 -- Uses: (none)
 -- Later: (none)
 -- Events: listens On UNIT_SPELLCAST_SENT, On UNIT_SPELLCAST_START, On UNIT_SPELLCAST_CHANNEL_START, On
 --   UNIT_SPELLCAST_SUCCEEDED, On UNIT_SPELLCAST_CHANNEL_STOP, On UNIT_SPELLCAST_FAILED, On
---   UNIT_SPELLCAST_INTERRUPTED, On BAG_UPDATE_DELAYED, On GROUP_ROSTER_UPDATE, On GROUP_LEFT,
---   On PLAYER_REGEN_ENABLED, Listen DRIVE, Listen DRIVE_RAID, Listen DRIVE_REMOVED, Listen DRIVE_STATE,
---   Listen SETTINGS; fires DRIVE_RITUAL (2.3.0: phase "t" when this window targets a rider
+--   UNIT_SPELLCAST_INTERRUPTED, On BAG_UPDATE_DELAYED; fires DRIVE_RITUAL (2.3.0: phase "t" when this window targets a rider
 --   for the summon); skinButton and skin (old line 49) moved to Drive.Button
 -- Standalone: no
 -- Test: tests/drive/cast_test.lua
@@ -230,6 +230,19 @@ local function sayCallout(name)
 	return W.Lf("Summoning %s, please click the portal!", who)
 end
 
+-- (2.9.12) The same line in its fewest words, for a click whose macro has no room for the long one.
+local function sayBrief(name)
+	local said = type(DR.SaidLf) == "function"
+	if type(W.StreamOn) == "function" and W.StreamOn() then -- (streaming, names hidden: no name here either)
+		if said then return (DR.SaidLf("Summoning")) end
+		return W.L["Summoning"]
+	end
+	local who = W.Short(name)
+	if said then return (DR.SaidLf("Summoning %s", who)) end
+	return W.Lf("Summoning %s", who)
+end
+
+-- The line for the click's macro, and the short one; nil when none is due.
 function DR.SummonCalloutLine(name, skipOpt, skipCooldown)
 	if not skipOpt and call("Opt", "summonCallout") ~= true then return nil end
 	if DR.cast ~= nil then return nil end
@@ -242,346 +255,12 @@ function DR.SummonCalloutLine(name, skipOpt, skipCooldown)
 		local prev = calloutAt[k]
 		if prev and now() - prev < CALLOUT_COOLDOWN then return nil end
 	end
-	return slash .. sayCallout(name)
+	return slash .. sayCallout(name), slash .. sayBrief(name)
 end
 
 function DR.MarkSummonCallout(name, t)
 	local k = str1(name) and W.Key(name) or nil
 	if k then calloutAt[k] = t or now() end
-end
-
----------------------------------------------------------------------------
--- Summon raid marker (optional, off by default)
----------------------------------------------------------------------------
-
-local MARKER_ORDER = { 1, 2, 3, 4, 5, 6, 7, 8 } -- Star..Square first; Cross (7) and Skull (8) last
--- [rider key] = { index = 1..8, unit, done, doneAt, setAt, seq, inRaidQueue }
-local summonMarkers = {}
-local summonMarkerSeq = 0
-local summonMarkerSawOpen = false
-
-local function isSecret(v)
-	if type(v) == "nil" then return false end
-	if type(W.IsSecret) == "function" then
-		local ok, hidden = pcall(W.IsSecret, v)
-		if not ok or hidden == true then return true end
-	end
-	local fn = rawget(_G, "issecretvalue")
-	if type(fn) ~= "function" then return false end
-	local ok, is = pcall(fn, v)
-	return not ok or is == true
-end
-
-local function markerInCombat()
-	if type(W.InCombat) == "function" and W.InCombat() then return true end
-	if type(InCombatLockdown) == "function" then
-		local ok, v = pcall(InCombatLockdown)
-		if not ok or plain(v) == true then return true end
-	end
-	return false
-end
-
-local function markerInRaid()
-	local r = call("InRaid")
-	if r == nil and type(IsInRaid) == "function" then
-		local ok, v = pcall(IsInRaid)
-		r = ok and plain(v) == true
-	end
-	return r == true
-end
-
-local function markerInGroup()
-	if markerInRaid() then return true end
-	local g = call("InGroup")
-	if g == nil and type(IsInGroup) == "function" then
-		local ok, v = pcall(IsInGroup)
-		g = ok and plain(v) == true
-	end
-	return g == true
-end
-
-local function hasMarkerPermission()
-	if not markerInGroup() then return false end
-	if not markerInRaid() then return true end -- in PARTY: any party member may set markers
-	for _, fname in ipairs({ "UnitIsGroupLeader", "UnitIsGroupAssistant", "UnitIsRaidOfficer" }) do
-		local fn = rawget(_G, fname)
-		if type(fn) == "function" then
-			local ok, v = pcall(fn, "player")
-			if ok and plain(v) == true then return true end
-		end
-	end
-	return false
-end
-
-local function canModifyMarkers()
-	if markerInCombat() then return false end
-	if inBlockedInstance() then return false end
-	return hasMarkerPermission()
-end
-
-local function canMarkUnit(unit)
-	if type(unit) ~= "string" or unit == "" then return false end
-	local fn = rawget(_G, "CanBeRaidTarget")
-	if type(fn) == "function" then
-		local ok, v = pcall(fn, unit)
-		if not ok or plain(v) ~= true then return false end
-	end
-	return true
-end
-
--- Returns (index 1..8 or nil, blocked). blocked = true means secret/error/unexpected: never overwrite or clear.
-local function readRaidTarget(unit)
-	local fn = rawget(_G, "GetRaidTargetIndex")
-	if type(fn) ~= "function" or type(unit) ~= "string" or unit == "" then return nil, true end
-	local ok, v = pcall(fn, unit)
-	if not ok or isSecret(v) then return nil, true end
-	if v == nil then return nil, false end
-	local idx = num(v)
-	if not idx then return nil, true end
-	if idx == 0 then return nil, false end
-	idx = math.floor(idx)
-	if idx >= 1 and idx <= 8 then return idx, false end
-	return nil, true
-end
-
-local function writeRaidTarget(unit, index)
-	local fn = rawget(_G, "SetRaidTarget")
-	if type(fn) ~= "function" or type(unit) ~= "string" or unit == "" then return false end
-	local ok = pcall(fn, unit, index)
-	return ok == true
-end
-
-local function groupUnitList()
-	local list, seenU = { "player" }, { player = true }
-	local function add(u)
-		if type(u) == "string" and u ~= "" and not seenU[u] then
-			seenU[u] = true
-			list[#list + 1] = u
-		end
-	end
-	for i = 1, 4 do add("party" .. i) end
-	for i = 1, 40 do add("raid" .. i) end
-	for _, u in pairs(units()) do add(u) end
-	return list
-end
-
-local function scanUsedMarkers(skipKey)
-	local used = {}
-	for _, u in ipairs(groupUnitList()) do
-		local idx = readRaidTarget(u)
-		if idx then used[idx] = true end
-	end
-	for k, m in pairs(summonMarkers) do
-		if k ~= skipKey and m.index then used[m.index] = true end
-	end
-	return used
-end
-
-local function markerIndexInUse(idx, skipKey, skipUnit)
-	for _, u in ipairs(groupUnitList()) do
-		if u ~= skipUnit then
-			local cur = readRaidTarget(u)
-			if cur == idx then return true end
-		end
-	end
-	for k, m in pairs(summonMarkers) do
-		if k ~= skipKey and m.index == idx then return true end
-	end
-	return false
-end
-
-local function clearSummonMarker(rk)
-	local m = rk and summonMarkers[rk]
-	if not m then return false end
-	local unit = units()[rk]
-	-- Rider left the group (or unit token gone): drop without touching recycled unit tokens.
-	if type(unit) ~= "string" or unit == "" then
-		summonMarkers[rk] = nil
-		return false
-	end
-	if not canModifyMarkers() then
-		m.pendingClear = true
-		return false
-	end
-	local cur, blocked = readRaidTarget(unit)
-	if blocked then return false end
-	if cur ~= m.index then
-		-- Already cleared or changed by the group: never clear their marker.
-		summonMarkers[rk] = nil
-		return false
-	end
-	if writeRaidTarget(unit, 0) then
-		summonMarkers[rk] = nil
-		return true
-	end
-	return false
-end
-
-local function pickReusableMarker()
-	local finished = {}
-	for k, m in pairs(summonMarkers) do
-		if m.done and m.index then finished[#finished + 1] = { key = k, m = m } end
-	end
-	table.sort(finished, function(a, b)
-		local da, db = a.m.doneAt or 0, b.m.doneAt or 0
-		if da ~= db then return da < db end
-		return (a.m.seq or 0) < (b.m.seq or 0)
-	end)
-	for _, entry in ipairs(finished) do
-		local k, m = entry.key, entry.m
-		local idx = m.index
-		local oldUnit = units()[k]
-		if type(oldUnit) ~= "string" or oldUnit == "" then
-			summonMarkers[k] = nil
-			if not markerIndexInUse(idx, k, nil) then return idx end
-		else
-			local cur, blocked = readRaidTarget(oldUnit)
-			if not blocked then
-				if cur == idx then
-					if not markerIndexInUse(idx, k, oldUnit) and clearSummonMarker(k) then
-						return idx
-					end
-				else
-					summonMarkers[k] = nil
-					if not markerIndexInUse(idx, k, nil) then return idx end
-				end
-			end
-		end
-	end
-	return nil
-end
-
-local function markSummonStart(name)
-	if call("Opt", "summonMarker") ~= true then return false end
-	if not canModifyMarkers() then return false end
-	local rk = str1(name) and W.Key(name) or nil
-	if not rk then return false end
-	local unit = units()[rk]
-	if type(unit) ~= "string" or unit == "" then return false end
-	if not canMarkUnit(unit) then return false end
-	local cur, blocked = readRaidTarget(unit)
-	if blocked then return false end
-	local existing = summonMarkers[rk]
-	if cur then
-		if existing and existing.index == cur then
-			existing.unit, existing.done, existing.doneAt, existing.setAt, existing.pendingClear = unit, false, nil, now(), nil
-			existing.inRaidQueue = mode() == "raid" and type(DR.raidRows) == "table" and DR.raidRows[rk] ~= nil
-			if call("IsOpen") == true then summonMarkerSawOpen = true end
-			return true
-		end
-		if existing then summonMarkers[rk] = nil end
-		return false
-	end
-	if existing then summonMarkers[rk] = nil end
-	local used = scanUsedMarkers(nil)
-	local chosen
-	for _, idx in ipairs(MARKER_ORDER) do
-		if not used[idx] then chosen = idx break end
-	end
-	if not chosen then chosen = pickReusableMarker() end
-	if not chosen then return false end
-	if not writeRaidTarget(unit, chosen) then return false end
-	summonMarkerSeq = summonMarkerSeq + 1
-	summonMarkers[rk] = {
-		index = chosen,
-		unit = unit,
-		done = false,
-		doneAt = nil,
-		setAt = now(),
-		seq = summonMarkerSeq,
-		inRaidQueue = mode() == "raid" and type(DR.raidRows) == "table" and DR.raidRows[rk] ~= nil,
-	}
-	if call("IsOpen") == true then summonMarkerSawOpen = true end
-	return true
-end
-
-local function markSummonDoneByKey(rk)
-	local m = rk and summonMarkers[rk]
-	if m and not m.done then
-		m.done = true
-		m.doneAt = now()
-		return true
-	end
-	return false
-end
-
-local function markSummonDone(name)
-	local rk = str1(name) and W.Key(name) or nil
-	return rk and markSummonDoneByKey(rk) or false
-end
-
-local function markerDriverStopped()
-	if call("Active") == false then return true end
-	if call("IsPaused") == true then return true end
-	if type(DR.Paused) == "function" and call("Paused") == true then return true end
-	local open = call("IsOpen")
-	if open == true then
-		summonMarkerSawOpen = true
-	elseif summonMarkerSawOpen and open == false then
-		return true
-	end
-	return false
-end
-
-local function clearAllSummonMarkers()
-	local keys = {}
-	for k in pairs(summonMarkers) do keys[#keys + 1] = k end
-	for _, k in ipairs(keys) do clearSummonMarker(k) end
-end
-
-local function sweepRaidMarkers()
-	if next(summonMarkers) == nil then return end
-	if markerDriverStopped() then
-		clearAllSummonMarkers()
-		if next(summonMarkers) == nil then summonMarkerSawOpen = false end
-		return
-	end
-	local rows = type(DR.raidRows) == "table" and DR.raidRows or {}
-	local keys = {}
-	for k, m in pairs(summonMarkers) do
-		if m.inRaidQueue and not rows[k] then keys[#keys + 1] = k end
-	end
-	for _, k in ipairs(keys) do clearSummonMarker(k) end
-end
-
-local function sweepMarkers()
-	if next(summonMarkers) == nil then return end
-	if not markerInGroup() then
-		for k in pairs(summonMarkers) do summonMarkers[k] = nil end
-		summonMarkerSawOpen = false
-		return
-	end
-	if markerDriverStopped() then
-		clearAllSummonMarkers()
-		if next(summonMarkers) == nil then summonMarkerSawOpen = false end
-		return
-	end
-	local u = units()
-	local rows = type(DR.raidRows) == "table" and DR.raidRows or {}
-	local keys = {}
-	for k, m in pairs(summonMarkers) do
-		if m.pendingClear or type(u[k]) ~= "string" or u[k] == "" then
-			keys[#keys + 1] = k
-		elseif m.inRaidQueue and not rows[k] then
-			keys[#keys + 1] = k
-		end
-	end
-	for _, k in ipairs(keys) do clearSummonMarker(k) end
-end
-
--- Read-only lookup: whether this driver can mark a summon right now (skipOpt=true ignores the summonMarker toggle).
-function DR.CanMarkSummon(skipOpt)
-	if not skipOpt and call("Opt", "summonMarker") ~= true then return false end
-	if type(rawget(_G, "SetRaidTarget")) ~= "function" then return false end
-	return canModifyMarkers()
-end
-
--- Read-only lookup: the raid marker index Wuber currently tracks for a rider, or nil (and done flag).
-function DR.SummonMarkerOf(name)
-	local rk = str1(name) and W.Key(name) or nil
-	local m = rk and summonMarkers[rk]
-	if not m then return nil end
-	return m.index, m.done == true
 end
 
 local function raidRows()
@@ -708,6 +387,155 @@ local function waitFresh(r, t)
 		and r.at <= t and t - r.at <= SUMMON.HOLD_MAX
 end
 
+---------------------------------------------------------------------------
+-- 2.9.13: a summon under way as the game itself shows it, with no word from the other Warlock
+---------------------------------------------------------------------------
+-- Two Warlocks in one group need not be in each other's crew: then no message of theirs counts here (Drive.Team), and the
+-- game's status says "waiting" only while the box is up. So this window also keeps what it sees: a Warlock of the group
+-- casting on a rider, their portal, and the rider's answer. Meanwhile that rider is not offered here (DR.SummonUnderWay).
+-- Every sign has its own end, all of them in this table (seconds since it was last seen); after it the rider is offered again.
+-- A cast whose rider the game does not show holds nobody.
+local UNDER_WAY = {
+	cast = 8,      -- the cast bar (5 s): the portal follows; broken, it ends at once
+	portal = 120,  -- the channel: looked for once a second where the client shows it, else from its start; closed, it ends at once
+	closed = 3,    -- the portal has closed: until the look of every second has seen whether a box came
+	accepted = 45, -- the rider took the summon: the way here, a slow loading screen included
+	gone = 20,     -- the box went before its time was up and no answer was seen: they may be on the way
+}
+local BOX = 115 -- a box that goes later than this ran out (it lasts 2 minutes)
+
+-- W.db.drive.summonWay, saved like summonWait: [caster key] = { by, rider, kind, at, look, shown } for what a Warlock does, and
+-- [">" .. rider key] = { rider, kind, at, look } for the rider's answer.
+local function ways(create)
+	local d = W.db and W.db.drive
+	if type(d) ~= "table" then return nil end
+	if type(d.summonWay) ~= "table" then
+		if not create then return nil end
+		d.summonWay = {}
+	end
+	return d.summonWay
+end
+
+local function wayGood(x, t)
+	return type(x) == "table" and UNDER_WAY[x.kind] and num(x.at) and num(x.look) and x.at <= t and x.look <= t and t - x.look <= RELOAD_GAP
+end
+
+-- What is kept of the group member behind this party or raid unit: their key, and their record or nil.
+local function wayOf(unit)
+	local u = plain(unit)
+	if type(u) ~= "string" or not (u:match("^party%d+$") or u:match("^raid%d+$")) then return nil end
+	local name = W.UnitName(u)
+	local key = name and W.Key(name)
+	if not key or key == W.myKey then return nil end
+	local list = ways(false)
+	return key, list and list[key]
+end
+
+-- Whom this unit has targeted: the key of the rider (or of anybody else), or nil when the game does not show it.
+local function wayAim(unit)
+	local name = W.UnitName(plain(unit) .. "target")
+	local c = name and call("Find", name)
+	return type(c) == "table" and (str1(c.key) or W.Key(c.name)) or name and W.Key(name) or nil
+end
+
+-- The client hides which spell another player casts (recorded in the game: every id of theirs was secret). The ritual is then known
+-- by what only it can be: a Warlock who stands here, or one of the crew, casts on somebody of the group who is not here (no other
+-- spell reaches that far). Never a rider who waits for a summon: they may stand beside the one they cast on. true: this unit does that now.
+local function castsFar(unit)
+	local key = wayOf(unit)
+	if not key or call("UnitClassKey", key) ~= "WARLOCK" or call("Here", plain(unit)) ~= true and call("IsCrewKey", key) ~= true then return false end
+	local aim = wayAim(unit)
+	local at = aim and units()[aim]
+	return at ~= nil and call("Here", at) ~= true
+end
+
+-- Was the ritual's cast by this unit seen to begin, and its portal not yet?
+local function wayCasts(unit)
+	local _, x = wayOf(unit)
+	return x ~= nil and x.kind == "cast"
+end
+
+local function wayStart(unit)
+	local key = wayOf(unit)
+	local list = key and ways(true)
+	if not list then return end
+	local t = now()
+	local x = { by = key, rider = wayAim(unit), kind = "cast", at = t, look = t }
+	list[key] = x
+	-- (one click targets and casts: the new target can reach this window a moment after the cast. Later ones are not the rider)
+	W.After(0.4, function()
+		if x.kind ~= "cast" or wayOf(unit) ~= key then return end
+		local late = wayAim(unit)
+		if late and late ~= x.rider then x.rider = late call("Changed") end
+	end)
+	call("Changed")
+end
+
+-- Their channel began, or ended. (A clicker's click on a portal is a channel too: only after a cast is it a portal of theirs.)
+local function wayPortal(unit, ended)
+	local _, x = wayOf(unit)
+	if not x or x.kind ~= (ended and "portal" or "cast") then return end
+	x.kind, x.at = ended and "closed" or "portal", now()
+	call("Changed")
+end
+
+local function wayBroken(unit)
+	local key, x = wayOf(unit)
+	if x and x.kind == "cast" then
+		ways(true)[key] = nil
+		call("Changed")
+	end
+end
+
+-- Does the game show the ritual's channel on this unit now?
+local function channels(unit)
+	if type(UnitChannelInfo) ~= "function" or not unit then return false end
+	local ok, name, _, _, _, _, _, _, id = pcall(UnitChannelInfo, unit)
+	return ok and str(name) ~= nil and (num(id) == nil or num(id) == DR.RITUAL_ID)
+end
+
+-- Once a second, before the status is read: a portal still there, one that went unseen (they left, are out of sight, or it
+-- closed during a /reload), and what is over.
+local function wayLook(t)
+	local list = ways(false)
+	for k, x in pairs(list or {}) do
+		if not wayGood(x, t) then list[k] = nil
+		else
+			local blind = t - x.look > SUMMON.STALE -- (a /reload)
+			local c = not x.by and DR.customers and DR.customers[x.rider]
+			if x.by and x.kind ~= "closed" and channels(units()[k]) then
+				x.kind, x.at, x.shown = "portal", t, true
+			elseif x.kind == "portal" and (x.shown or blind or not units()[k]) then
+				x.kind, x.at = "closed", t
+			elseif c and c.state ~= "joined" and c.state ~= "summoning" and c.state ~= "waiting" then
+				list[k] = nil -- (they landed)
+			end
+			x.look = t
+			-- (a closed one is kept as long as its box can last: wayClosed)
+			if t - x.at >= (x.kind == "closed" and BOX or UNDER_WAY[x.kind]) then list[k] = nil end
+		end
+	end
+end
+
+-- When a portal for this rider was seen to close, if its box can still be up. A box found at the first look is that one's.
+local function wayClosed(key)
+	for _, x in pairs(ways(false) or {}) do
+		if x.rider == key and x.kind == "closed" then return x.at end
+	end
+	return nil
+end
+
+-- The game's status of this rider was `was` (nil: not known) since `since`, and is `st` now.
+local function wayAnswer(key, was, since, st, t)
+	if not was or st == nil or st == was or st == "none" and was ~= "waiting" then return end
+	local kind = st == "accepted" and "accepted" or st == "none" and t - since < BOX and "gone" or nil
+	local list = ways(kind ~= nil)
+	for k, x in pairs(list or {}) do
+		if x.rider == key and (not x.by or x.kind == "closed") then list[k] = nil end
+	end
+	if kind and list then list[">" .. key] = { rider = key, kind = kind, at = t, look = t } end
+end
+
 local function summonLook(key, unit, t)
 	local st = summonRead(unit)
 	local e = seen[key]
@@ -718,10 +546,14 @@ local function summonLook(key, unit, t)
 	e.look = t
 	local store = waitStore(false)
 	local kept = store and store[key]
+	-- (2.9.13) known from before the first look: the box a /reload interrupted, or the portal it came from
+	local box = e.st == nil and waitFresh(kept, t) and kept.at or nil
+	local from = box or e.st == nil and wayClosed(key) or nil
+	wayAnswer(key, e.st or (box or from and st == "accepted") and "waiting", e.at or from, st, t)
 	if st == nil then
 		e.st, e.at, e.first = nil, nil, nil
-	elseif e.st == nil and st == "waiting" and waitFresh(kept, t) then
-		e.st, e.at, e.first = st, kept.at, nil -- seen to appear before the /reload
+	elseif e.st == nil and st == "waiting" and from then
+		e.st, e.at, e.first = st, from, nil -- seen to appear before the /reload, or its portal was
 	elseif e.st == nil then
 		e.st, e.at, e.first = st, t, true -- there at the first look: how old it is, nobody knows
 	elseif e.st ~= st then
@@ -743,6 +575,7 @@ end
 -- One look at every rider in the group who is not here yet (the queue's joined, summoning and waiting riders;
 -- in raid mode the raid queue's rows). Riders who left that set are forgotten.
 function DR.SummonLook(t)
+	wayLook(t or now())
 	local api = rawget(_G, "C_IncomingSummon")
 	if type(api) ~= "table" or type(api.IncomingSummonStatus) ~= "function" then
 		for key in pairs(seen) do seen[key] = nil end -- no such call on this client: nothing is known, ever
@@ -815,6 +648,19 @@ function DR.SummonPending(c)
 	if e.first then return false end
 	local t = now()
 	return t - (e.look or -1e9) <= SUMMON.STALE and t - e.at <= SUMMON.HOLD_MAX
+end
+
+-- (2.9.13) Is a summon of this rider under way as far as this window can see? The sign: "cast" or "portal" and the key of the
+-- Warlock at it, "box" (DR.SummonPending), or "closed", "accepted" or "gone" (UNDER_WAY); nil: none, they can be summoned.
+function DR.SummonUnderWay(c)
+	local key, t, kind = riderKey(c), now(), nil
+	for _, x in pairs(key and ways(false) or {}) do
+		if wayGood(x, t) and x.rider == key and t - x.at < UNDER_WAY[x.kind] then
+			if x.kind == "cast" or x.kind == "portal" then return x.kind, x.by end
+			kind = x.kind
+		end
+	end
+	return call("SummonPending", c) == true and "box" or kind
 end
 
 ---------------------------------------------------------------------------
@@ -965,6 +811,9 @@ end
 
 -- A crew Warlock's portal closed with no summon (their END 0, or my own) just as another one's opened: the game keeps one.
 function DR.PortalEnded(key)
+	-- (2.9.13) their own word that nobody was summoned: no box is waited for
+	local list = ways(false)
+	if list and type(list[key]) == "table" and list[key].kind == "closed" then list[key] = nil end
 	local at = over[key]
 	if at and now() - at < 30 and cutBy(key, at) and crewed() then
 		over[key] = at - 1e-3
@@ -1081,7 +930,8 @@ function DR.TurnHold(up)
 	if crewed() then
 		for k in pairs(two.starting) do
 			local s = startingNow(k)
-			if s and not s.rider and now() - s.at < 2.5 then return true, s.at + 2.5 - now() end
+			-- (2.9.13) or whom, but too few are left to click a second portal: two started now would wait for each other
+			if s and (not s.rider or DR.PortalClickers(W.myKey) < (DR.CLICKERS or 2)) and now() - s.at < 2.5 then return true, s.at + 2.5 - now() end
 		end
 	end
 	-- one portal at a time, and another Warlock is at it
@@ -1141,6 +991,7 @@ function DR.NextSummon(station)
 	for _, c in ipairs(sorted()) do
 		local can, reason = summonable(c, u[c.key], station)
 		if can and call("SummonPending", c) == true then can, reason = false, "summon pending" end
+		if can and call("SummonUnderWay", c) then can, reason = false, "a summon is under way" end
 		if can and call("SummonStarting", c) == true then can, reason = false, "another Warlock casts" end
 		if can then
 			if c.priority then return c end
@@ -1160,11 +1011,11 @@ function DR.NextSummon(station)
 end
 
 -- (2.4) The first rider DR.NextSummon passes over only because they have a summon waiting already, or nil:
--- what the button says when there is nobody else to summon.
+-- what the button says when there is nobody else to summon. (2.9.13: or a summon of theirs is under way)
 function DR.SummonHeld(station)
 	local u = units()
 	for _, c in ipairs(sorted()) do
-		if summonable(c, u[c.key], station) and call("SummonPending", c) == true then return c end
+		if summonable(c, u[c.key], station) and call("SummonUnderWay", c) then return c end
 	end
 	return nil
 end
@@ -1272,6 +1123,8 @@ local function begin(guid, channel)
 		return
 	end
 	local name = castTarget()
+	local sentTo = DR.castSent
+	call("CancelAlert", sentTo and t - sentTo.at < 6 and W.Key(sentTo.name) or W.Key(name or W.UnitName("target"))) -- (they cancelled a moment ago)
 	DR.cast = { name = name, at = t, guid = plain(guid), channel = channel and t or nil, shards = shardCount(name) }
 	-- 2.4: my own latest cast on this rider: an "accepted" or "declined" the game said before now is stale
 	local rk = name and W.Key(name)
@@ -1290,7 +1143,6 @@ local function begin(guid, channel)
 		if not DR.cast then call("Changed") return end -- (another Warlock has this rider: DR.SameRider)
 		local c = findName(name)
 		DR.cast.saidAt = c and c.castAt
-		pcall(markSummonStart, name)
 	end
 	local last = two.last
 	two.last = nil
@@ -1346,6 +1198,40 @@ local function holdStop(unit)
 	end
 end
 
+-- (2.9.13) A click on a portal sends no event to anybody (recorded in the game), so nobody's clicks were ever counted. After a summon
+-- that went out the window that says so names who helped, once each (HELP, field 2): the crew who stand here, because they are here
+-- to click; and when exactly two of the group stand here, both, because a portal takes two. Never the rider or another one who was
+-- summoned or paid, and no Warlock who was at a summon of their own. by: the caster; from: when their portal opened.
+local function nameHelpers(rider, by, from)
+	local c = rider and findName(rider)
+	if not c or mode() == "raid" or by ~= W.myKey and call("Here", units()[by]) ~= true then return end
+	local t, spot = now(), {}
+	local function busy(key)
+		if key == W.myKey then return DR.cast ~= nil end
+		local x = (ways(false) or {})[key]
+		return DR.CasterBusy(key) or (over[key] or -1e9) > (from or t)
+			or wayGood(x, t) and (x.kind == "cast" or x.kind == "portal") and t - x.at < UNDER_WAY[x.kind]
+	end
+	local function look(key, unit)
+		if key == by or key == c.key or busy(key) then return end
+		if key ~= W.myKey then
+			local near, asked = sure(rawget(_G, "UnitInRange"), unit)
+			if call("Here", unit) ~= true or call("Online", unit) == false or near == false and asked == true then return end
+		end
+		if call("Dead", unit) ~= true then spot[#spot + 1] = key end
+	end
+	for key, unit in pairs(units()) do if key ~= W.myKey then look(key, unit) end end
+	if by ~= W.myKey then look(W.myKey, "player") end
+	table.sort(spot)
+	for _, key in ipairs(spot) do
+		local row = DR.customers[key]
+		local rider = row and ((row.tries or 0) > 0 or (row.paid or 0) > 0) -- (anybody in the group can have a row: a friend who only clicks too)
+		if (call("IsCrewKey", key) == true or #spot == 2 and not rider) and not (c.helps and c.helps[key]) then
+			call("Do", "HELP", c.name, key == W.myKey and (W.myName or W.Me()) or W.UnitName(units()[key]))
+		end
+	end
+end
+
 local function finish(ok)
 	local cast = DR.cast
 	if not cast then return end
@@ -1353,8 +1239,8 @@ local function finish(ok)
 	DR.cast, DR.castIntent, DR.castIdle = nil, nil, nil
 	two.closed = cast.stopAt and cast or nil
 	DR.castOver = cast.stopAt or now()
-	if ok and cast.name then pcall(markSummonDone, cast.name) end
 	if cast.name then call("Do", "END", cast.name, ok and 1 or 0) end
+	if ok then nameHelpers(cast.name, W.myKey, cast.channel) end -- (after the END: that one is waited for)
 	if cast.name and crewed() then
 		-- said again: a window that missed it would take this rider for "being summoned" for five minutes
 		local tries = 0
@@ -1471,6 +1357,19 @@ local function castUnder()
 	return cast
 end
 
+-- A member of the group begins the ritual.
+local function theyCast(unit)
+	wayStart(unit)
+	local lock = crewed() and partyLock(unit)
+	if not lock then return end
+	local target = W.UnitName(plain(unit) .. "target")
+	over[lock] = nil -- (a new cast: what ended before it is not this one, whichever word came first)
+	two.starting[lock] = { at = now(), rider = target and findName(target) and W.Key(target) or nil }
+	call("Changed")
+end
+
+local hidden = {} -- [caster key] = when a cast of theirs began whose spell the client hides
+
 W.On("UNIT_SPELLCAST_START", function(unit, guid, spellID)
 	if mine(unit) and not theirs(spellID) and isRitual(spellID) then
 		local cast = crewed() and castUnder()
@@ -1481,11 +1380,16 @@ W.On("UNIT_SPELLCAST_START", function(unit, guid, spellID)
 			two.watch[#two.watch + 1] = { kind = "overGot", at = cast.at, riders = { W.Key(cast.name) } }
 		end
 		begin(guid, false)
-	elseif not mine(unit) and num(spellID) == DR.RITUAL_ID and crewed() and partyLock(unit) then
-		local target = W.UnitName(plain(unit) .. "target")
-		over[partyLock(unit)] = nil -- (a new cast: what ended before it is not this one, whichever word came first)
-		two.starting[partyLock(unit)] = { at = now(), rider = target and findName(target) and W.Key(target) or nil }
-		call("Changed")
+	elseif not mine(unit) and (num(spellID) == DR.RITUAL_ID or num(spellID) == nil and castsFar(unit)) then
+		theyCast(unit)
+	elseif not mine(unit) and num(spellID) == nil and wayOf(unit) then
+		-- (one click targets and casts: the new target can reach this window a moment after the cast)
+		local key, u, t = wayOf(unit), plain(unit), now()
+		wayBroken(unit) -- (whatever they cast before is over)
+		hidden[key] = t
+		W.After(0.4, function()
+			if hidden[key] == t and wayOf(u) == key and castsFar(u) then theyCast(u) end
+		end)
 	elseif not mine(unit) and DR.OnPartySpellcast then
 		DR.OnPartySpellcast("UNIT_SPELLCAST_START", unit, guid, spellID)
 	end
@@ -1531,13 +1435,13 @@ local function plainTarget(key, unit)
 	return mode() == "raid" and tn or nil
 end
 
-local function plainStart(unit, spellID)
+local function plainStart(unit, spellID, cast)
 	local key, u = plainCaster(unit)
 	if not key or watching[key] then return end
 	if num(spellID) then
 		if not isRitual(spellID) then return end
-	elseif not (calls[key] and now() - calls[key].at < 90) then
-		return -- the spell is hidden: only right after we asked them
+	elseif not cast and not (calls[key] and now() - calls[key].at < 90) then
+		return -- the spell is hidden: only right after we asked them, or when its cast was seen (castsFar)
 	end
 	local name = plainTarget(key, u)
 	if not name then return end
@@ -1567,14 +1471,19 @@ local function plainStop(unit)
 	W.After(1, function()
 		if watching[key] ~= wt then return end
 		watching[key] = nil
-		call("Do", "END", wt.name, (helpers(wt.name) >= 1 or held >= 2) and 1 or 0, key)
+		local went = helpers(wt.name) >= 1 or held >= 2
+		call("Do", "END", wt.name, went and 1 or 0, key)
+		if went then nameHelpers(wt.name, key, wt.channel) end
 		call("Changed")
 	end)
 end
 
 W.On("UNIT_SPELLCAST_CHANNEL_START", function(unit, guid, spellID)
 	if not mine(unit) then
-		local lock = num(spellID) == DR.RITUAL_ID and partyLock(unit)
+		local cast = wayCasts(unit) and (num(spellID) == nil or num(spellID) == DR.RITUAL_ID)
+		local ritual = cast or num(spellID) == DR.RITUAL_ID
+		if cast then wayPortal(unit) end
+		local lock = ritual and partyLock(unit)
 		if lock then
 			local rider
 			for _, c in pairs(DR.customers or {}) do
@@ -1582,8 +1491,8 @@ W.On("UNIT_SPELLCAST_CHANNEL_START", function(unit, guid, spellID)
 			end
 			channelBegan(lock, rider)
 		end
-		if holdStart(unit, spellID) then return end
-		plainStart(unit, spellID)
+		if not cast and holdStart(unit, spellID) then return end -- (after their own cast it is their own portal, never a click on mine)
+		plainStart(unit, spellID, cast)
 		return
 	end
 	local name = helping()
@@ -1631,6 +1540,7 @@ end)
 
 W.On("UNIT_SPELLCAST_CHANNEL_STOP", function(unit, _, spellID)
 	if not mine(unit) then
+		wayPortal(unit, true)
 		local u = plain(unit)
 		local name = type(u) == "string" and (u:match("^party%d+$") or u:match("^raid%d+$")) and W.UnitName(u)
 		local key = name and W.Key(name)
@@ -1734,7 +1644,9 @@ W.On("UNIT_SPELLCAST_FAILED", function(unit, guid, spellID)
 	failed(unit, guid, spellID)
 end)
 W.On("UNIT_SPELLCAST_INTERRUPTED", function(unit, guid, spellID)
-	if not mine(unit) and num(spellID) == DR.RITUAL_ID then
+	if not mine(unit) and wayOf(unit) then hidden[wayOf(unit)] = nil end
+	if not mine(unit) and (num(spellID) == DR.RITUAL_ID or num(spellID) == nil and wayCasts(unit)) then
+		wayBroken(unit)
 		local key = partyLock(unit)
 		if key and two.starting[key] then two.starting[key] = nil call("Changed") end
 	end
@@ -1824,32 +1736,10 @@ function DR.PortalFactLines()
 	}
 end
 
-W.On("GROUP_ROSTER_UPDATE", function()
-	if next(summonMarkers) == nil then return end
-	if DR.SyncRoster then pcall(DR.SyncRoster) end
-	pcall(sweepMarkers)
-end)
-W.On("GROUP_LEFT", function() pcall(sweepMarkers) end)
-W.On("PLAYER_REGEN_ENABLED", function() if next(summonMarkers) ~= nil then pcall(sweepMarkers) end end)
-W.Listen("DRIVE", function() pcall(sweepMarkers) end)
-W.Listen("DRIVE_RAID", function() pcall(sweepRaidMarkers) end)
-W.Listen("SETTINGS", function(k) if k == "drive" or k == "paused" then pcall(sweepMarkers) end end)
-W.Listen("DRIVE_REMOVED", function(c)
-	local rk = riderKey(c)
-	if rk then pcall(clearSummonMarker, rk) end
-end)
-W.Listen("DRIVE_STATE", function(c)
-	if type(c) == "table" and (c.state == "arrived" or c.state == "paid" or c.state == "done") then
-		local rk = riderKey(c)
-		if rk then pcall(markSummonDoneByKey, rk) end
-	end
-end)
-
 -- Once a second: a ritual whose end the events did not tell.
 function DR.CastWatch(t)
 	t = t or now()
 	call("SummonLook", t) -- 2.4: the game's word on each waiting rider's summon, once a second
-	if next(summonMarkers) ~= nil then pcall(sweepMarkers) end
 	if two.watch[1] then watchSummons(t) end
 	for key, wt in pairs(watching) do
 		-- a friend's ritual whose end we never saw (out of range): over after 330 s
@@ -1900,7 +1790,6 @@ Mod.CALL_AGAIN = CALL_AGAIN
 Mod.CALLOUT_COOLDOWN = CALLOUT_COOLDOWN
 Mod.COLORS = COLORS
 Mod.HEIGHT = HEIGHT
-Mod.MARKER_ORDER = MARKER_ORDER
 Mod.SAY = SAY
 Mod.VERB = VERB
 Mod.WIDTH = WIDTH

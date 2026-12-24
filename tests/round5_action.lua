@@ -358,11 +358,12 @@ test("r5 action: the log - a crew ride carries the payee; a runner's mark-paid f
 	DR.SummonerHasApp = function(k) return k ~= "bea jones" end
 	W.Fire("DRIVE_PAID", "Dan Miller", 5000, 0, "cal brown", false, "t", 5000)
 	local l = DR.Log()
-	ok(l.team[#l.team]:find(",Dan Miller,.*,cal brown,bea jones$"), "team line with the payee: " .. tostring(l.team[#l.team]))
+	-- (2.9.13: the seventh field says that the ride counts for the regular rider's discount)
+	ok(l.team[#l.team]:find(",Dan Miller,.*,cal brown,bea jones,1$"), "team line with the payee: " .. tostring(l.team[#l.team]))
 	local rides = #l.rides
 	W.Fire("DRIVE_PAID", "Dan Miller", 5000, 0, "ana smith", true, "m", 5000)
 	eq(#l.rides, rides, "not the runner's own ride")
-	ok(l.team[#l.team]:find(",bea jones,bea jones$"), "Bea's ride on the runner's crew view: " .. tostring(l.team[#l.team]))
+	ok(l.team[#l.team]:find(",bea jones,bea jones,1$"), "Bea's ride on the runner's crew view: " .. tostring(l.team[#l.team]))
 	eq(DR.LogTotals(0, "crew").rides, 2, "Earnings' Crew view counts both")
 	eq(DR.RaidCount(), 0)
 	W.Fire("DRIVE_RAID_DONE", "Eve Long", "bea jones")
@@ -502,7 +503,7 @@ test("r5 action: scenario 2 - Mage runner, Warlock friend without Wuber: the cal
 	w:advance(1)
 	ok(lastWhisper(w, "Dan Miller"):find("Bea Jones got your 50s", 1, true), "thanks name Bea: " .. lastWhisper(w, "Dan Miller"))
 	local l = DR.Log()
-	ok((l.team[#l.team] or ""):find("^%d+,5000,Dan Miller,.*,bea jones,bea jones$"), "Bea's ride in the Mage's Crew log: " .. tostring(l.team[#l.team]))
+	ok((l.team[#l.team] or ""):find("^%d+,5000,Dan Miller,.*,bea jones,bea jones,1$"), "Bea's ride in the Mage's Crew log: " .. tostring(l.team[#l.team]))
 	-- a rider who leaves without a word is not auto-blocked: nobody could watch them pay Bea
 	w:addBot("Eve Long", { spot = "Orgrimmar" })
 	w:botWhisper("Eve Long", mia, "summon pls")

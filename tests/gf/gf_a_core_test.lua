@@ -2,6 +2,7 @@
 -- Design: docs/DESIGN-GROUP-FINDER.md. Every promise is its own test.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
+local gfOn = dofile(T.dir .. "/lib/group_finder_on.lua")
 
 local NOTE = "Wuber summons to Ashenvale"
 
@@ -10,6 +11,8 @@ local function world(on)
 	local w = T.newWorld()
 	local d = T.driver(w, T.ANITA)
 	local r = T.rider(w, T.TESTCHAR)
+	gfOn(d.W)
+	gfOn(r.W)
 	T.settle(w)
 	T.goOnline(d)
 	if on then r.W.db.groupFinder = true end

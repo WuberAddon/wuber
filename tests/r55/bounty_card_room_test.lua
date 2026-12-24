@@ -1,5 +1,6 @@
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
+local gfOn = dofile(T.dir .. "/lib/group_finder_on.lua")
 local E = assert(loadfile(H.root .. "/tests/layout/engine.lua"))(H)
 
 local function setup(place, opts)
@@ -11,6 +12,7 @@ local function setup(place, opts)
 	w:advance(15)
 	local W, UI = c.W, c.W.UI
 	if opts.gf then
+		gfOn(W)
 		W.db.groupFinder = true
 		if opts.tall then
 			W.GroupFinder.Pending = function() return true end

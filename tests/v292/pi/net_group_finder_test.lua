@@ -1,4 +1,5 @@
 local T = ...
+local gfOn = dofile(T.dir .. "/lib/group_finder_on.lua")
 
 -- 20261220-082011-H-Wuber-Net-GroupFinder-lua
 do
@@ -7,6 +8,7 @@ local test, eq, ok = T.test, T.eq, T.ok
 test("pitrickle disabling groupFinder clears pending search and stops its timeout", function()
 	local w = T.newWorld()
 	local c = w:addClient("Testchar", { spot = "Orgrimmar", class = "WARLOCK" })
+	gfOn(c.W)
 	local GF = c.W.GroupFinder
 	c.env.C_LFGList = { Search = function() end }
 	GF.CATEGORY = 6
@@ -48,6 +50,7 @@ local test = T.test
 test("pitrickle GroupFinder.Search re-resolves category before searching", function()
 	local w = T.newWorld()
 	local c = w:addClient("Anita Lift", { spot = "Orgrimmar", class = "WARLOCK" })
+	gfOn(c.W)
 	c.W.db.groupFinder = true
 
 	local activeId = 100

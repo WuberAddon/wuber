@@ -20,3 +20,7 @@ ignore	WTB summon to Orgrimmar |cff71d5ff|Hspell:23161|h[Summon Dreadsteed]|h|r	
 ignore	can i train dagggers in org? or UC	a weapon-training question, not a summon request
 invite	WTB summon to Orgrimmar	control: a plain buyer is still read
 lead	Any summons to org?	control: a question with no clear ask waits as a lead
+ignore	inv	one word asks only in a whisper to the driver; in public chat it says nothing about who is asked
+ignore	summon	one word asks only in a whisper to the driver; in public chat it says nothing about who is asked
+ignore	org	one word asks only in a whisper to the driver; in public chat it says nothing about who is asked
+ignore	inv inv	one word asks only in a whisper to the driver; in public chat it says nothing about who is asked

@@ -8,6 +8,7 @@
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
+local gfOn = dofile(T.dir .. "/lib/group_finder_on.lua")
 local Fit = dofile(T.dir .. "/lib/fit.lua")
 
 local function setupFoldedHome(opts)
@@ -252,6 +253,7 @@ test("05c home folded: belowGF + plain re-anchors e.title to -19 when preGfUnder
 	local W, UI = r.W, r.W.UI
 	W.drivers = {}
 	W.db.stowOff = true -- nothing above the empty state in this case (with Stowaways on the Explore row stands there)
+	gfOn(W)
 	W.db.groupFinder = true
 	W.GroupFinder.Pending = function() return true end
 	W.GroupFinder.ExtraCount = function() return 999 end
@@ -287,6 +289,7 @@ test("05c home folded: belowGF + plain re-anchors e.title to -19 when preGfUnder
 	local W2, UI2 = r2.W, r2.W.UI
 	W2.drivers = {}
 	W2.db.stowOff = true
+	gfOn(W2)
 	W2.db.groupFinder = true
 	W2.Bounty.Mine = function() return { place = "Gadgetzan", copper = 5000, at = os.time() - 120, left = 1680 } end
 	lowerSheet(s2, 220)
@@ -308,6 +311,7 @@ test("05c home folded: 1-row Group Finder card stays above one-button empty stac
 	local w, r, s = setupFoldedHome({ usual = true, forYou = false })
 	local W, UI = r.W, r.W.UI
 	W.drivers = {}
+	gfOn(W)
 	W.db.groupFinder = true
 	UI.RefreshNow()
 	w:advance(1)

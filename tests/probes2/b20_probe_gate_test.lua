@@ -293,6 +293,7 @@ end
 test("probes2 b20 gate: every Settings row and control has a probe", function()
 	local cov = loadCoverage()
 	local ctx = Lib.newWorld()
+	dofile(T.dir .. "/lib/group_finder_on.lua")(ctx.W) -- (2.9.13) its row stands in the registry, the released files do not draw it
 	local settingKeys, settingRows = scanLiveSettings(ctx)
 	judge({ settingKeys = settingKeys, settingRows = settingRows, checkStale = true }, cov, ctx)
 

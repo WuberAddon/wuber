@@ -119,7 +119,6 @@ local KEYWORDS = W.LWords(function() return {
 	[W.L["This is my alert window"]] = W.L["bell alert alt multibox account window crew own driver"],
 	[W.L["Take turns"]] = W.L["take turns soul shards summoner crew rotate most"], -- (2.9.1)
 	[W.L["Call out summons in group chat"]] = W.L["callout call out announce summon portal party raid group chat click"], -- row keywords
-	[W.L["Mark the player being summoned"]] = W.L["mark marker raid target icon star circle diamond triangle moon square cross skull summon"], -- row keywords
 	[W.L["Show ride passphrase"]] = W.L["password code word secret phrase"], -- round 9 (D)
 	[W.L["Drivers on the world map"]] = W.L["pins map world openmap addon"],
 	[W.L["Badges over heads"]] = W.L["crowns badges pioneer emblems nameplates plates crown badge heads names"],
@@ -1146,8 +1145,8 @@ local function buildDriving(drive, dy)
 	if type(Mod.syncStarterNote) == "function" then Mod.syncStarterNote() end
 	local afterStarterH = st.controls["starter"] and st.controls["starter"].row and (N(st.controls["starter"].row:GetHeight()) or 0) or 0
 	dy = dy + (afterStarterH - beforeStarterH)
-	-- (Group Finder, B1) off by default; its words are drafts kept in W.GroupFinder.DRAFT_WORDS
-	if type(W.GroupFinder) == "table" and type(W.GroupFinder.DRAFT_WORDS) == "table" then
+	-- (Group Finder, B1) no row while W.GroupFinder.ENABLED is off; its words are drafts kept in W.GroupFinder.DRAFT_WORDS
+	if type(W.GroupFinder) == "table" and W.GroupFinder.ENABLED == true and type(W.GroupFinder.DRAFT_WORDS) == "table" then
 		local gw = W.GroupFinder.DRAFT_WORDS
 		dy = toggleRow(drive, dy, "groupFinder", gw.settingName, gw.settingHint, gw.settingHint,
 			function() return db().groupFinder == true end, function(on) set("groupFinder", on and true or false) end)
@@ -1305,9 +1304,9 @@ local function buildDriving(drive, dy)
 	end
 	local REG_TIP = W.L["Give a lower price to a rider who has already had enough rides from you. Set both numbers: how many rides they need (1 to 99) and how much off your price, in percent (1 to 50). Wuber counts the rides in your own earnings log, never goes under its lowest fare, and a lower price the rider typed and you accepted still wins. The rider gets no new line about it: the lower price simply appears in your normal price message. Empty: off."]
 	dy = fieldRow(drive, dy, "drive.regularsAfter", W.L["Regulars: rides needed"], W.L["Empty: off."], REG_TIP,
-		regGet("after"), regPut("after"), { max = 2, placeholder = "5" })
+		regGet("after"), regPut("after"), { max = 2 }) -- (2.9.13: no example in grey: it read as if it were set, and one number is no rule)
 	dy = fieldRow(drive, dy, "drive.regularsOff", W.L["Regulars: percent off"], W.L["Empty: off."], REG_TIP,
-		regGet("off"), regPut("off"), { max = 2, placeholder = "10" })
+		regGet("off"), regPut("off"), { max = 2 })
 	dy = toggleRow(drive, dy, "drive.autoPause", W.L["Pause driving when I am away, in an instance or on a flight"], "",
 		W.L["While you are away (AFK), inside a dungeon, raid, battleground or arena, or on a flight path, Wuber does not invite or whisper riders for you. It carries on by itself when you are back. Whether you are online as a driver is not changed."],
 		function() return dopts().autoPause ~= false end,
@@ -1543,9 +1542,6 @@ local function buildDriving(drive, dy)
 	dy = optToggle(drive, dy, "summonCallout", W.L["Call out summons in group chat"], -- row
 		W.L["Posts a short line in party or raid chat when you start a summon."], -- row desc (T.Para)
 		W.L["On: when you click the big button to start a summon, posts one line in raid chat (if in a raid) or party chat (if in a party) asking everyone to click the portal. At most once every 20 seconds per rider; never in dungeons, raids, battlegrounds, arenas or instance groups. Off: no group chat callout."]) -- row tip
-	dy = optToggle(drive, dy, "summonMarker", W.L["Mark the player being summoned"], -- row
-		W.L["Puts a raid marker on the rider when your summon starts."], -- row desc (T.Para)
-		W.L["On: when your summon starts on a rider, puts a free raid marker on them (prefers Star through Square, and only uses Cross or Skull if those are taken). If all 8 markers are used, moves the oldest finished Wuber marker. Keeps the marker after arrival, and clears only Wuber's own marker when the ride ends, the rider leaves the group, or you stop or pause driving. Never replaces or clears markers set by the group, and never runs in combat, dungeons, raids, battlegrounds, arenas, or instance groups. In a raid you need leader or assistant; in a party anyone can mark. Off: never sets raid markers."]) -- row tip
 
 	dy = section(drive, dy + 4, W.L["Driving: adverts"])
 	dy = sliderRow(drive, dy, "drive.adEvery", W.L["Advert reminder"], W.L["0: never"],
@@ -2087,7 +2083,7 @@ local function sync8()
 	local c = st.controls or {}
 	for _, key in ipairs({ "flightOffers", "tips", "ridersWaiting", "drive.showPass",
 		"drive.watchPublic", "drive.awayGuard", "drive.autoAccept", "drive.autoTrade", "drive.remindPay",
-		"drive.needShards", "drive.raidsum", "drive.raidclick", "drive.summonCallout", "drive.summonMarker", "drive.watchBounty", "drive.shareNotes" }) do
+		"drive.needShards", "drive.raidsum", "drive.raidclick", "drive.summonCallout", "drive.watchBounty", "drive.shareNotes" }) do
 		local t = c[key]
 		if t and t.get then
 			local on = t.get() and true or false
@@ -2103,6 +2099,15 @@ local function sync8()
 			if sp.row and sp.row.desc then
 				sp.row.desc:SetText(member and W.L["Follows your captain's setting."] or plain)
 			end
+		end
+	end
+	-- (2.9.13) the Regulars rule that counts is the one of the window that takes the riders: in a crew, the captain's
+	local other = member and not (W.InGroup() and call(DR().IsLeader) == true)
+	for _, key in ipairs({ "drive.regularsAfter", "drive.regularsOff" }) do
+		local row = c[key] and c[key]:GetParent()
+		if row and row.desc then
+			local idle = not other and call(DR().RegularsIdle) == true
+			row.desc:SetText(other and W.L["Follows your captain's setting."] or idle and W.L["Your price is already the lowest."] or W.L["Empty: off."])
 		end
 	end
 	local kseg = c["drive.kickAfter"]

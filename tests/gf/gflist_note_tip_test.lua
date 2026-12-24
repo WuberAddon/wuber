@@ -2,10 +2,12 @@
 -- button's name as its title and the steps as its line (2.4.3 had it on the copy box; the note is a label now).
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
+local gfOn = dofile(T.dir .. "/lib/group_finder_on.lua")
 
 local function sheet(dest)
 	local w = T.newWorld()
 	local d = T.driver(w, T.ANITA)
+	gfOn(d.W)
 	T.settle(w)
 	d.W.db.groupFinder = true
 	T.goOnline(d)

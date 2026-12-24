@@ -16,11 +16,11 @@
 --   DR.WuberHourSetAuto, DR.EffectivePrice, DR.WuberHourWire, DR.WuberHourHeard, DR.ClearWuberHour, DR.CheckWuberHourNudge, DR.WuberHourAdvertDue (2.9.1 WUBER HOUR, CFG field 17),
 --   DR.SetOpen, DR.LeadOpen, DR.OpenedBy, DR.LeadSign, DR.LeadClosed, DR.OpenSaid (2.9.6: the leading crew Warlock's Open and Close), DR.LeadCasts (2.9.6: two captains, the leader summons first), DR.SetPaused, DR.LastRide, DR.SetLastRide, DR.UnfinishedCount, DR.LastRideOwed, DR.CheckLastRide, DR.SetPrice, DR.SetDest, DR.SetService, DR.SetCaster, DR.NameOf,
 --   DR.Summoners, DR.SetSummoners, DR.AddSummoner, DR.RemoveSummoner, DR.SetOpt, DR.CastOrder,
---   DR.MainCaster, DR.CanCast, DR.MayCast, DR.NextCaster, DR.Payee, DR.PayeeHasApp, DR.WhoIs,
+--   DR.MainCaster, DR.CanCast, DR.MayCast, DR.NextCaster, DR.Payee, DR.FareOpen, DR.PayeeHasApp, DR.WhoIs,
 --   DR.TeamShards, DR.ShardsChanged, DR.AdTargets, DR.NextAd, DR.MarkAdvert, DR.AdvertDue,
 --   DR.AdvertText, DR.CheckAdvert
 -- Internals: myKey, o, AUTO_LINES, autoSeen, parkFrom, clickersOffline, onCallFrom, hasTwoCrew, crewOnCall, missingCrew,
---   crewTurns, knownShards, turnsShared, byShards, LINE_EVERY, lineTold, lineDue, AGAIN_EVERY,
+--   crewTurns, heldUp, knownShards, turnsShared, byShards, LINE_EVERY, lineTold, lineDue, AGAIN_EVERY,
 --   leadSign, openSaid, freshSaid, againAt, againDue, sayAgain, tellClosed, leadCasts, led, leadCaster, leadMoved
 -- Uses: (none)
 -- Later: (none)
@@ -1272,9 +1272,26 @@ function DR.MainCaster()
 	return want -- named, but not in this group now
 end
 
+-- What the game itself says about a summoner (me too): dead, in a fight (the big button is locked there) or logged out.
+-- Every window asks the game about the same Warlock, so all of them pass the turn on alike, and give it back alike.
+local function heldUp(key)
+	local mine = key == myKey()
+	local unit = mine and "player" or DR.units[key]
+	if not unit then return nil end
+	if not mine and DR.Online(unit) == false then return W.L["offline"] end
+	if DR.Dead(unit) then return W.Str(rawget(_G, "DEAD")) or "dead" end -- (the game's own word, in its language)
+	if mine then return W.InCombat() and W.L["in combat"] or nil end
+	local fn = rawget(_G, "UnitAffectingCombat")
+	if type(fn) ~= "function" then return nil end
+	local good, v = pcall(fn, unit)
+	return good and W.Plain(v) == true and W.L["in combat"] or nil
+end
+
 -- Whether a crew Warlock (or this window) can summon now, and why not.
 function DR.CanCast(key)
 	local opts, now = o(), GetTime()
+	local held = heldUp(key)
+	if held then return false, held end
 	if key == myKey() then
 		if not DR.IsWarlock() then return false, W.L["is not a Warlock"] end
 		local _, known, early = DR.Ritual()
@@ -1375,6 +1392,13 @@ function DR.Payee(name)
 	local c = name and DR.Find(name)
 	if c and c.caster then return c.caster end
 	return DR.NextCaster(name) or DR.CaptainKey()
+end
+
+-- (2.9.13) Whoever clicks first summons (nobody is the main caster, no turns by shards) and nobody has begun: who will be paid is
+-- not known yet.
+function DR.FareOpen(c)
+	if type(c) ~= "table" or DR.Rank(c.state) >= DR.Rank("summoning") or DR.MainCaster() or DR.TurnsByShards() then return false end
+	return #DR.CastOrder() > 1
 end
 
 -- Whether the payee runs Wuber (a trade with a summoner without it can't be seen).

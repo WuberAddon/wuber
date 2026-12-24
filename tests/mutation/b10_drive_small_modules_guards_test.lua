@@ -136,9 +136,10 @@ test("mutation b10 drive: Careful whisper gate rejects adverts, long lines, past
 	eq(v5, "lead", "ill summon is lead")
 	eq(r5, "an offer, not a request", "reason is offer")
 
-	local v6, r6 = DR.Careful("summon", "whisper", "Dan Miller")
-	eq(v6, "lead", "bare summon is lead")
+	local v6, r6 = DR.Careful("summon now", "whisper", "Dan Miller")
+	eq(v6, "lead", "summon now is lead")
 	eq(r6, "no asking word", "reason is no asking word")
+	eq((DR.Careful("summon", "whisper", "Dan Miller")), "invite", "nothing but summon is invite (2.9.13)")
 
 	local v7 = DR.Careful("summon me", "whisper", "Dan Miller")
 	eq(v7, "invite", "summon me is invite")

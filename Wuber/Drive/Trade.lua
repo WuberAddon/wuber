@@ -186,9 +186,11 @@ function DR.Settle(c, byHand)
 	if rank >= DR.Rank("paid") then return end
 	-- 2.3.0: a 2.3.0 app rider in the group who paid by trade before arriving is
 	-- still summoned; "paid" once here (QueueTick), so a ride that fails first can earn a raincheck
+	-- 2.9.13: so is a rider without Wuber who pays the crew before their summon (a captain in the riders' town), also after one that failed
 	if not byHand and rank >= DR.Rank("joined") and rank < DR.Rank("arrived")
-		and W.VerAtLeast and W.VerAtLeast(c.wuberVer, "2.3.0") then
-		c.prepaid = true
+		and (W.VerAtLeast and W.VerAtLeast(c.wuberVer, "2.3.0")
+			or ((c.tries or 0) == 0 or c.state == "joined") and DR.units[c.key] ~= nil and not DR.ArrivedAt(c, DR.units[c.key])) then
+		c.prepaid, c.greeted = true, true -- (the greeting asks for the fare: they are not asked again)
 	else
 		if not c.guildCounted then DR.session.rides = DR.session.rides + 1 end -- (2.8.2) a guild ride counted when it landed
 		DR.SetState(c, "paid")

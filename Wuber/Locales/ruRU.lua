@@ -5213,10 +5213,6 @@ L["Call out summons in group chat"] = "Объявлять призыв в чат
 L["Posts a short line in party or raid chat when you start a summon."] = "Отправляет короткую строку в чат группы или рейда при начале призыва."
 L["On: when you click the big button to start a summon, posts one line in raid chat (if in a raid) or party chat (if in a party) asking everyone to click the portal. At most once every 20 seconds per rider; never in dungeons, raids, battlegrounds, arenas or instance groups. Off: no group chat callout."] = "Вкл.: при нажатии большой кнопки для начала призыва отправляет строку в чат рейда (в рейде) или группы (в группе) с просьбой нажать на портал. Не чаще раза в 20 секунд на пассажира; никогда в подземельях, рейдах, на полях боя, аренах или в группах подземелий. Выкл.: без объявлений в чате группы."
 L["callout call out announce summon portal party raid group chat click"] = "объявление объявлять призыв портал группа рейд чат нажать"
-L["Mark the player being summoned"] = "Ставить метку на призываемого игрока"
-L["Puts a raid marker on the rider when your summon starts."] = "Ставит рейдовую метку на пассажира, когда начинается призыв."
-L["On: when your summon starts on a rider, puts a free raid marker on them (prefers Star through Square, and only uses Cross or Skull if those are taken). If all 8 markers are used, moves the oldest finished Wuber marker. Keeps the marker after arrival, and clears only Wuber's own marker when the ride ends, the rider leaves the group, or you stop or pause driving. Never replaces or clears markers set by the group, and never runs in combat, dungeons, raids, battlegrounds, arenas, or instance groups. In a raid you need leader or assistant; in a party anyone can mark. Off: never sets raid markers."] = "Вкл.: когда начинается ваш призыв на пассажира, ставит свободную рейдовую метку (предпочитает от Звезды до Квадрата и использует Крест или Череп, только если остальные заняты). Если заняты все 8 меток, переносит самую старую завершённую метку Wuber. Сохраняет метку после прибытия и снимает только собственную метку Wuber, когда поездка завершается, пассажир покидает группу или вы останавливаете или ставите работу на паузу. Никогда не заменяет и не снимает метки группы и не работает в бою, подземельях, рейдах, на полях боя, аренах и в группах подземелий. В рейде нужен лидер или помощник; в группе метки может ставить любой. Выкл.: никогда не ставит рейдовые метки."
-L["mark marker raid target icon star circle diamond triangle moon square cross skull summon"] = "метка маркер рейд цель значок звезда круг ромб треугольник луна квадрат крест череп призыв"
 
 L["Only when I open it"] = "Только когда я открою"
 L["Wuber stays quiet until you open it."] = "Wuber молчит, пока вы его не откроете."
@@ -5253,6 +5249,7 @@ L["Drivers with similar prices now take turns when a rider picks a place."] = "�
 L["Tapped the wrong server type? Riders can still find you."] = "Выбрали не тот тип сервера? Пассажиры всё равно смогут вас найти."
 L["%s pressed Open, so you are open too."] = "%s: нажата кнопка «Открыть», поэтому вы тоже открыты."
 L["Happy Christmas from Wuber! Thank you for every ride."] = "Wuber поздравляет вас с Рождеством! Спасибо за каждую поездку."
+L["Your price is already the lowest."] = "Ваша цена уже самая низкая."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper установлен, но у него пока нет списка водителей для этого персонажа."

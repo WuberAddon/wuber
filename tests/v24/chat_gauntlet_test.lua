@@ -8,12 +8,15 @@ local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 -- BECAUSE of that channel ("need a summon to sw" among guild mates), and Wuber does not read those channels for
 -- buyers, so it is not replayed elsewhere. The author's own lines and the real lines are always tried both ways.
 local GROUP_CHAT = { party = true, guild = true, raid = true }
+-- (the maintainer, 24 Dec 2026) a WHISPER that is nothing but one of these is a clear request from 2.9.13 on, also with a "?"
+-- (tests/linetester/short_whispers_test.lua); the labels are older and stay as they were given.
+local SHORT_ASK = { inv = true, summon = true, summ = true, sum = true }
 local function applies(item, how)
 	if item.label == "never-invite" then return true end
 	if item.label ~= "unclear" then return false end
 	if item.real or item.writer == "author" then return true end
 	if GROUP_CHAT[item.channel] then return false end
-	if how == "whisper" then return item.channel == "whisper" end
+	if how == "whisper" then return item.channel == "whisper" and not SHORT_ASK[(item.text:lower():gsub("%W", ""))] end
 	return item.channel ~= "whisper"
 end
 

@@ -4,7 +4,7 @@
 --   Wuber/Locales/<locale>.lua (one per language, listed in Wuber.toc before this file); each adds a function to
 --   W.LocalePacks, and this file runs the client's one at load, before any file that reads W.L at load.
 -- API: W.L, W.LC, W.Lf, W.Format, W.Plural, W.LWords, W.Locale (Code, Client, LANGUAGES, CHOICES, ON, Offered, Wanted,
---   Active, Decimal, ShortDate, Saved, Command, fallbacks, PluralForm, Font, font, ScriptFont, Use, Packs, Building)
+--   Active, Decimal, ShortDate, Saved, Command, fallbacks, PluralForm, Font, font, ScriptFont, CanDraw, Use, Packs, Building)
 -- Internals: L, packs, SHORT_MONTHS, apply, fillWords, builders, rebuild, english, pluralRule, FONTS, fellBack
 -- Uses: (none)
 -- Later: (none)
@@ -307,6 +307,12 @@ function Locale.ScriptFont(text)
 	local at = text:find("[\227-\237]")
 	if not at then return nil end
 	return SCRIPT_FONTS[text:byte(at) >= 234 and "hangul" or "han"]
+end
+
+-- (2.9.13) Whether the font of Wuber's text (Locale.font; nil: Inter) has the scripts of a text: by the first bytes of the letters it may lack
+local LACKS = { ruRU = "[\198-\207\210-\244]", koKR = "[\196-\207\210-\233\238-\244]", zhCN = "[\198-\207\210-\225\234-\244]", zhTW = "[\196-\207\210-\225\234-\244]" }
+function Locale.CanDraw(text)
+	return not text:find(Locale.font and LACKS[client] or "[\198-\244]")
 end
 
 -- the languages a client can still need: its own (and the one its own falls back to)

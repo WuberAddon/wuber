@@ -275,3 +275,77 @@ test("picked place: a window opened, a tile tapped, or other drivers' news: the 
 		T.clean(c.w)
 	end
 end)
+
+-- The tiles change places as drivers come and go: a tap picks the place the player saw there.
+local FAR = "Booty Bay"
+local MANY = { { "Far One", FAR }, { "Far Two", FAR }, { "Far Three", FAR }, { ANA, PICK }, { CAL, PICK }, { BEA, OTHER } }
+SPOTS[FAR] = "Booty Bay"
+local function swapped(when)
+	local c = setup(MANY)
+	c.w:advance(3)
+	local tile, slot = c.tile(PICK)
+	eq(slot, 2, when .. ": setup: the second tile")
+	eq(c.tile(OTHER) ~= nil, true, when .. ": setup: the other place has a tile too")
+	local rc = H.rect(tile)
+	local x, y = rc.l + rc.w / 2, rc.b + rc.h / 2
+	c.r:moveMouse(x, y)
+	c.w:advance(0.3)
+	local function change() c.set(ANA, "gone") c.set(CAL, "gone") c.w:advance(0.3) end
+	if when == "down, then up" then
+		c.r:hold(x, y, 0.08, "LeftButton", change)
+	else
+		change()
+		c.r:hold(x, y, 0.08)
+	end
+	c.w:advance(0.3)
+	local on = c.where.go.place
+	eq(on, PICK, when .. ": the tap picks the place that was seen there, not " .. OTHER)
+	eq(c.says(), BELL, when .. ": which has no driver now")
+	eq(select(2, c.tile(PICK)), slot, when .. ": and its tile is where it was tapped")
+	c.press()
+	c.w:advance(0.5)
+	c.nobody(when)
+	c.tap(OTHER)
+	c.w:advance(0.3)
+	eq(c.where.go.place, OTHER, when .. ": the other place, once its own tile is tapped")
+	T.clean(c.w)
+end
+for _, when in ipairs({ "down, then up", "just before the tap" }) do
+	test("picked place: the tiles change places under the mouse (" .. when .. "): the tap picks the place that was seen", function() swapped(when) end)
+end
+
+test("picked place: the window opened anew has other tiles: a quick tap picks what stands there now", function()
+	local c = setup(MANY)
+	c.w:advance(3)
+	local tile = c.tile(PICK)
+	c.W.UI.Toggle(false)
+	c.w:advance(3)
+	c.set(ANA, "gone") c.set(CAL, "gone")
+	c.w:advance(3)
+	c.W.UI.Toggle(true)
+	c.w:advance(0.4)
+	eq(tile.place, OTHER, "setup: the tile stands for another place now")
+	local rc = H.rect(tile)
+	c.r:hold(rc.l + rc.w / 2, rc.b + rc.h / 2, 0.08)
+	c.w:advance(0.3)
+	eq(c.where.go.place, OTHER, "the place on the tile")
+	T.clean(c.w)
+end)
+
+test("picked place: a double-click on a tile that has just changed picks what was seen there, both times", function()
+	local c = setup(MANY)
+	c.w:advance(3)
+	local tile = c.tile(PICK)
+	local rc = H.rect(tile)
+	local x, y = rc.l + rc.w / 2, rc.b + rc.h / 2
+	c.r:moveMouse(x, y)
+	c.w:advance(0.3)
+	c.set(ANA, "gone") c.set(CAL, "gone")
+	c.w:advance(0.3)
+	c.r:hold(x, y, 0.05)
+	c.w:advance(0.1)
+	c.r:hold(x, y, 0.05)
+	c.w:advance(0.3)
+	eq(c.where.go.place, PICK, "the place that was seen there")
+	T.clean(c.w)
+end)

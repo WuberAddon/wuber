@@ -1001,7 +1001,6 @@ E.settings = {
 	{ key = "drive.raidsum", label = "Whispering raiders when their summon starts", sec = "driving", adv = true, probe = "b2" },
 	{ key = "drive.raidclick", label = "Asking the raid to click the portal", sec = "driving", adv = true, probe = "b2" },
 	{ key = "drive.summonCallout", label = "Call out summons in group chat", sec = "driving", adv = true, probe = "b2" },
-	{ key = "drive.summonMarker", label = "Mark the player being summoned", sec = "driving", adv = true, probe = "b2" },
 	{ key = "drive.watchBounty", label = "Showing what riders want", sec = "driving", adv = true, probe = "b2" },
 	{ key = "drive.shareNotes", label = "Sharing notes with your own accounts", sec = "driving", adv = true, probe = "b2" },
 

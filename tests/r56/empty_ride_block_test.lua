@@ -1,6 +1,7 @@
 -- 2.6.3 step 10a: The empty Ride screen ("Seen earlier today", 24-hour strip, Watch again, minimap hover).
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
+local gfOn = dofile(T.dir .. "/lib/group_finder_on.lua")
 local TESTCHAR = T.TESTCHAR
 
 local BASE = { "D", "1", "Ratchet", "1413", "500", "500", "5000", "Svc", "open", "1", "4", "", "2.3.4-dev", "", "0", "1", "", "1" }
@@ -237,6 +238,7 @@ test("10a empty ride: with Group Finder on and 3 seen places, plainTop stays com
 	local w = T.newWorld()
 	local r = rider(w)
 	r.env.C_LFGList = { HasActiveEntryInfo = function() return false end }
+	gfOn(r.W)
 	r.W.db.groupFinder = true
 	beacon(w, "Fms One", { dest = "Feathermoon Stronghold", price = 5000 })
 	beacon(w, "Fms Two", { dest = "Feathermoon Stronghold", price = 5000 })

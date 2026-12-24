@@ -377,7 +377,11 @@ local function swapWord(text, word, alias)
 end
 function W.ShowService(service, name, role)
 	if type(service) ~= "string" or service == "" or type(name) ~= "string" or not W.StreamOn() then
-		if type(service) == "string" and service ~= "" then return service end
+		if type(service) == "string" and service ~= "" then
+			-- (2.9.13) a title that is their name, in letters the font of Wuber's text lacks: the plain word, never empty boxes
+			if service == name and service:find("[\196-\255]") and W.Locale and not W.Locale.CanDraw(service) then return W.PlainName(service) end
+			return service
+		end
 		if type(name) ~= "string" then return service end
 		return W.ShowName(name, role or "driver", "as")
 	end

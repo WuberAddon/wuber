@@ -11,6 +11,7 @@
 -- hidden while the page is drawn and shown after, and the list 0 wide and 0 high at the first layout.
 local T = ...
 local test, ok, H = T.test, T.ok, T.H
+local gfOn = dofile(T.dir .. "/lib/group_finder_on.lua")
 local TL = dofile(H.root .. "/tools/preview/textlayout.lua")
 
 local function rect(f)
@@ -32,7 +33,7 @@ local function run(o)
 	local c = T.rider(w, T.TESTCHAR, { screenW = 1920 / 1080 * unitH, screenH = unitH, physW = 1920, physH = 1080, saved = { Wuber = { coach = true } } })
 	w:advance(15)
 	local W, UI = c.W, c.W.UI
-	if o.gf then W.db.groupFinder = true end
+	if o.gf then gfOn(W) W.db.groupFinder = true end
 	UI.Toggle(true)
 	w:advance(3)
 	local function fold(narrow) W.db.fold = { v = 1, pages = {}, narrow = narrow } UI.Fold.Apply() end

@@ -21,7 +21,8 @@
 -- (W.VigSpelling), who claims the mark in their own D, and whose proof is wrong or who has none after three answered questions
 -- (judge; a proof that was lost on the way is never held against them). Never the driver of my own ride. Nothing is saved,
 -- nobody is told, nothing more is sent to them.
--- A proof is for one world: while mine is not known (W.RulesetKnown) none is checked, so there is no gold and nobody is left out.
+-- A proof is for one world: while mine is not known (W.RulesetKnown) none is checked. What was judged before stays as it is until
+-- another world is known: then all of it goes.
 -- A mark belongs to one sender, the address whose proof checked out (by). W.Key drops a realm, so two senders can share a key:
 -- then the other one's messages change nothing of the mark, and nobody under that key is ever left out.
 -- A check is one sum of a few milliseconds: one at a time, a second apart, never in combat or while a summon runs.
@@ -56,7 +57,7 @@ local FORMAT, PIECE = "2", 60
 -- texts (sender -> how many were read), firm (a failure would count), failed, queued, checkAt, wrong, doubt (one came that says
 -- nothing), asks, askAt, sentAt, due, bare (D answers without a proof), hide.
 local marks, order, first, count = {}, {}, 1, 0
-local world -- the one the marks were judged in
+local world -- the one the marks were judged in: the last one known
 local todo, spent = {}, {}               -- keys with a proof to check, the oldest first; the times of the last minute's checks
 local owe, gave, sentAt = {}, {}, {}     -- who gets my proof, who got it when, and the times of the last minute
 local chanAt, chanDue, loginAt
@@ -150,8 +151,9 @@ function W.VigHeard(name, flag, row, held)
 	if not m or not (row and row.viaComm) and not speaks(m, row and row.addr or name) then return end
 	local t = now()
 	local whispered = row ~= nil and row.via == "WHISPER"
-	-- (on the channel the proof follows by itself: wait for it, and not every listener asks at once)
-	if says and not m.askAt then m.askAt = t + (whispered and 5 + math.random() * 10 or 30 + math.random() * 60) end
+	-- (on the channel the proof follows within seconds when it is due, but most of the time it is not: a short wait, and not every
+	-- listener asks at once)
+	if says and not m.askAt then m.askAt = t + (whispered and 5 + math.random() * 10 or 8 + math.random() * 12) end
 	if not row then
 		m.q = says
 	elseif row.viaComm then
@@ -477,11 +479,11 @@ function Mod.tick()
 	end
 	if next(marks) == nil then return end
 	local here = W.RulesetKnown()
-	if world and here ~= world then -- (another one was picked: what was judged in the old one says nothing here)
+	if world and here and here ~= world then -- (another one was picked: what was judged in the old one says nothing here)
 		for _, m in pairs(marks) do m.hide = nil settle(m) end
 		marks, order, first, count, todo, sane, wanted = {}, {}, 1, 0, {}, nil, nil
 	end
-	world = here
+	world = here or world
 	if here and (wanted or todo[1]) and not busy() then
 		if wanted then
 			trySane()

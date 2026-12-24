@@ -1921,7 +1921,7 @@ function H.forbiddenLeft()
 			seen[w] = true
 			for _, v in ipairs(w.violations or {}) do
 				if tostring(v):find(H.FORBID_MARK, 1, true) or (H.mapTaint and tostring(v):find(H.mapTaint.MARK, 1, true))
-					or (H.taint and tostring(v):find(H.taint.MARK, 1, true)) then
+					or (H.taint and tostring(v):find(H.taint.MARK, 1, true)) or tostring(v):find(H.clickOnly.MARK, 1, true) then
 					out[#out + 1] = tostring(v)
 				end
 			end
@@ -4951,7 +4951,9 @@ end
 
 -- Ritual Rides' ritual (ported from its harness): a Warlock casts on a target in the group;
 -- two helpers click the portal; then the target is summoned.
-function World:spellId() return self.hideSpellIds and SECRET or 698 end
+-- w.hideSpellIds: true = the client shows no spell id at all; "others" = as recorded in the real game, a window sees its own spell but
+-- not which spell another player casts: secret in the UNIT_SPELLCAST events of party and raid units, in UnitCastingInfo and UnitChannelInfo.
+function World:spellId(other) return (self.hideSpellIds == true or other and self.hideSpellIds) and SECRET or 698 end
 
 -- One ritual per caster (two Warlocks at two stations can channel at once). w.ritual is the
 -- latest one still going (what older tests read).
@@ -4985,7 +4987,7 @@ function World:castBy(p, spell, client)
 	self.ritual = r
 	fire("UNIT_SPELLCAST_SENT", "player", t.name, guid, self:spellId())
 	fire("UNIT_SPELLCAST_START", "player", guid, self:spellId())
-	self:unitEvent(p, "UNIT_SPELLCAST_START", guid, self:spellId())
+	self:unitEvent(p, "UNIT_SPELLCAST_START", guid, self:spellId(true))
 	self:after(0.5, function()
 		if self.rituals[p.name] ~= r then return end
 		r.stage = "channel"
@@ -4993,8 +4995,8 @@ function World:castBy(p, spell, client)
 		if self.shardAtCast then p.shards = p.shards - 1 end
 		fire("UNIT_SPELLCAST_SUCCEEDED", "player", guid, self:spellId())
 		fire("UNIT_SPELLCAST_CHANNEL_START", "player", guid, self:spellId())
-		self:unitEvent(p, "UNIT_SPELLCAST_SUCCEEDED", guid, self:spellId())
-		self:unitEvent(p, "UNIT_SPELLCAST_CHANNEL_START", guid, self:spellId())
+		self:unitEvent(p, "UNIT_SPELLCAST_SUCCEEDED", guid, self:spellId(true))
+		self:unitEvent(p, "UNIT_SPELLCAST_CHANNEL_START", guid, self:spellId(true))
 	end, client, "ritual")
 end
 
@@ -5046,7 +5048,7 @@ function World:clickPortal(who)
 	if r.caster.client and r.caster.client.alive then
 		r.caster.client:fire("UNIT_SPELLCAST_CHANNEL_STOP", "player", r.guid, self:spellId(), "")
 	end
-	self:unitEvent(r.caster, "UNIT_SPELLCAST_CHANNEL_STOP", r.guid, self:spellId(), "")
+	self:unitEvent(r.caster, "UNIT_SPELLCAST_CHANNEL_STOP", r.guid, self:spellId(true), "")
 	if self.helperEvents ~= false then
 		for helper in pairs(r.clicks) do
 			local hc = self:player(helper).client
@@ -5078,7 +5080,7 @@ function World:cancelRitual(casterName)
 	ritualDone(self, r)
 	local c = r.caster.client
 	local event = r.stage == "channel" and "UNIT_SPELLCAST_CHANNEL_STOP" or "UNIT_SPELLCAST_INTERRUPTED"
-	self:unitEvent(r.caster, event, r.guid, self:spellId(), "")
+	self:unitEvent(r.caster, event, r.guid, self:spellId(true), "")
 	if not (c and c.alive) then return end
 	c:fire(event, "player", r.guid, self:spellId(), "")
 end
@@ -5386,10 +5388,13 @@ function Client.fireRaw(self, event, ...)
 	for _, f in ipairs(self.frames) do
 		if S[f].events[event] then list[#list + 1] = f end
 	end
+	local before = self.firing -- (tests/lib/restricted.lua) the event under way: its handlers are not the click's
+	self.firing = event
 	for _, f in ipairs(list) do
 		local fn = S[f].scripts.OnEvent
 		if fn then H.protect(self.world, self, "OnEvent " .. event, fn, f, event, ...) end
 	end
+	self.firing = before
 end
 
 -- a chat event: message filters decide whether the chat window shows it
@@ -5801,6 +5806,15 @@ function Client:click(f, button, alreadyHit)
 	if w.mouseEvents ~= false then self:fire("GLOBAL_MOUSE_UP", button) end
 	w.hardware = nil
 	return true
+end
+
+-- A click handler run by itself: fn(...) with this client's click under way, for a step whose button the test does not draw.
+function Client:asClick(fn, ...)
+	local w = self.world
+	local before = w.hardware
+	w.hardware = self
+	fn(...)
+	w.hardware = before
 end
 
 -- The mouse goes down on the frame on top at a screen point, `seconds` of world time pass, and it comes up again (on the same
@@ -6975,6 +6989,7 @@ function World:addClient(name, opts)
 	env.UnitCastingInfo = function(unit)
 		local u = client:unit(unit or "player")
 		local r = u and w.rituals and w.rituals[u.name]
+		if r and r.stage == "cast" and u ~= p and w.hideSpellIds == "others" then return SECRET, SECRET, SECRET, SECRET, SECRET, SECRET, SECRET, SECRET, SECRET end
 		if r and r.stage == "cast" then
 			return w.ritualName, w.ritualName, 136223, r.t0 * 1000, (r.t0 + 0.5) * 1000, false, r.guid, nil, w:spellId(), 0, 0
 		end
@@ -6986,6 +7001,7 @@ function World:addClient(name, opts)
 		if not u then return nil end
 		for _, r in pairs(w.rituals or {}) do
 			if r.stage == "channel" and (r.caster == u or r.clicks[u.name]) then
+				if u ~= p and w.hideSpellIds == "others" then return SECRET, SECRET, SECRET, SECRET, SECRET, SECRET, SECRET, SECRET end
 				-- name, displayName, textureID, startMs, endMs, isTradeskill, notInterruptible, spellID, isEmpowered, numEmpowerStages, castBarID
 				return w.ritualName, w.ritualName, 136223, r.t1 * 1000, (r.t1 + 120) * 1000, false, nil, w:spellId(), false, 0, nil
 			end
@@ -7812,6 +7828,9 @@ function World:addClient(name, opts)
 		end
 	end
 
+	-- what the client restricts (tests/lib/restricted.lua): addon code may call it from a click only
+	H.clickOnly.api(api, client)
+
 	-- (H.GONE) the old globals are not there: only their C_ calls
 	for name, ns in pairs(H.GONE) do
 		if type(api[ns]) == "table" and type(api[ns][name]) ~= "function" then api[ns][name] = api[name] end
@@ -8518,6 +8537,8 @@ do
 	H.SECRET_API = assert(loadfile(libdir .. "../fixtures/secret-api.lua"))()
 	for _, m in ipairs(H.SECRET_API.methods) do H.SECRET_METHODS[m] = true end
 	H.applyForbidden(assert(loadfile(libdir .. "../../tools/forbidden.lua"))())
+	-- what the client restricts to a click (tests/fixtures/restricted-api.lua)
+	H.clickOnly = assert(loadfile(libdir .. "restricted.lua"))()(H, assert(loadfile(libdir .. "../fixtures/restricted-api.lua"))())
 	-- decisions round: the world-map taint rules (tests/lib/maptaint.lua)
 	H.mapTaint = assert(loadfile(libdir .. "maptaint.lua"))()(H, function(f, map)
 		local s = S[f]

@@ -33,6 +33,22 @@ end
 
 local function count(s) return tonumber(call("Count", s)) or 0 end
 
+-- (2.9.13) What the button says of a rider whose summon is under way already.
+local function heldWords(plan, c)
+	local way, by = call("SummonUnderWay", c)
+	plan.color = "wait"
+	if by then
+		plan.title = W.Lf("%s summons %s", tostring(call("WhoShown", by) or W.L["Your crew"]), short(c.name))
+		plan.sub = W.L["click the portal here when it opens"]
+	elseif way == "closed" or way == "accepted" or way == "gone" then
+		plan.title = W.Lf("Summon sent to %s", short(c.name))
+		plan.sub = way == "closed" and W.L["waiting for them to accept it"] or W.L["no summon to send right now"]
+	else
+		plan.title = W.Lf("%s has a summon waiting", short(c.name))
+		plan.sub = W.L["no second summon while it is up: it would waste a Soul Shard"]
+	end
+end
+
 local function idlePlan(plan)
 	local waiting, arrived, invited, queued, joined
 	for _, c in ipairs(sorted()) do
@@ -54,9 +70,7 @@ local function idlePlan(plan)
 		plan.title = W.Lf("Summon sent to %s", short(waiting.name))
 		plan.sub = W.L["waiting for them to accept it"]
 	elseif type(held) == "table" then
-		plan.color = "wait"
-		plan.title = W.Lf("%s has a summon waiting", short(held.name))
-		plan.sub = W.L["no second summon while it is up: it would waste a Soul Shard"]
+		heldWords(plan, held)
 	elseif arrived then
 		plan.color = "wait"
 		plan.title = W.Lf("Waiting for %s's %s", short(arrived.name), money(due(arrived)))
@@ -291,7 +305,8 @@ local function castStep(plan, add, whisperOf, mode)
 	local unit = units()[up.key]
 	if not unit then return end
 	local cast, sim, faked = summonLines("/target [@" .. unit .. "]", up.name)
-	local callout = (not faked or hook("groupChat") == true) and call("SummonCalloutLine", up.name) or nil
+	local callout, brief
+	if not faked or hook("groupChat") == true then callout, brief = call("SummonCalloutLine", up.name) end
 	local function withCast(extra)
 		local l = {}
 		for i = 1, #extra do l[#l + 1] = extra[i] end
@@ -299,25 +314,29 @@ local function castStep(plan, add, whisperOf, mode)
 		return l
 	end
 	local summon, greets, calledOut
-	if mode == "macro" and owesGreet(up) then
-		local greet = whisperOf(up, "greet")
-		if callout and add(withCast({ greet, callout }), true) then
+	-- (2.9.13) again: another Warlock's greeting named them, their summon broke off, and now it is mine
+	local owes, again = owesGreet(up), call("GreetAgain", up) == true
+	if mode == "macro" and (owes or again) then
+		local greet = whisperOf(DR.GreetRow(up), "greet")
+		-- (2.9.12) a long greeting leaves no room for the whole callout: its few words go instead. Neither fits: only the
+		-- callout stays out; the greeting and the summon go as ever
+		if callout and (add(withCast({ greet, callout }), true) or brief and add(withCast({ greet, brief }), true)) then
 			summon, greets, calledOut = up, true, true
-		elseif add(withCast({ greet })) then
+		elseif add(withCast({ greet }), not owes) then -- (a second greeting never takes the room of "/dismount")
 			summon, greets = up, true
-		elseif plan.lines == 0 and add({ greet }) then
+		elseif owes and plan.lines == 0 and add({ whisperOf(DR.GreetRow(up, true), "greet") }) then
 			-- too long for one macro: the greeting now, the cast on the next click
 			marks[#marks + 1] = { kind = "greet", c = up }
 			doing[#doing + 1] = W.Lf("Greet %s", short(up.name))
 			says[#says + 1] = W.Lf("whispers %s the greeting (the summon is the next click)", short(up.name))
 		end
 		-- otherwise this click is full: the summon, with its greeting, is the next one
-	elseif callout and add(withCast({ callout }), true) then
-		summon, calledOut = up, true
-		if mode == "box" and owesGreet(up) and not plan.box then plan.box = { c = up, kind = "greet" } end
-	elseif add(cast) then
-		summon = up
-		if mode == "box" and owesGreet(up) and not plan.box then plan.box = { c = up, kind = "greet" } end
+	end
+	-- (a second greeting never costs a click: no room for it, and the summon goes without)
+	if not summon and not (mode == "macro" and owes) then
+		if callout and add(withCast({ callout }), true) then summon, calledOut = up, true
+		elseif add(cast) then summon = up end
+		if summon and mode == "box" and (owes or again) and not plan.box then plan.box = { c = up, kind = "greet", mine = true } end
 	end
 	if summon then
 		if greets then marks[#marks + 1] = { kind = "greet", c = up } end
@@ -389,7 +408,7 @@ local function callStep(plan, add, whisperOf, chatMode)
 		local unit = c.state == "joined" and units()[c.key]
 		-- (AUD-91) the same guards as DR.NextSummon: an offline rider, one already here or a place we left takes no call slot
 		local key = unit and call("Online", unit) ~= false and not call("Here", unit) and call("Dead", unit) ~= true and call("PlaceStale", c) ~= true
-			and call("SummonPending", c) ~= true -- (2.4) nobody is asked to summon a rider who has a summon waiting
+			and not call("SummonUnderWay", c) -- (2.4) nobody is asked to summon a rider who has a summon waiting
 			and str1(call("NextCaster", c.name))
 		if key and not asked[key] and DR.IsPlainSummoner(key) and not summonerBusy(key, t)
 			and t - (c.calledAt or -100) >= CALL_AGAIN and addCall(plan, add, whisperOf, chatMode, c, key) then
@@ -431,7 +450,8 @@ local function raidPlan(plan, add, whisperOf)
 		if dry then plan.simDry = row end
 		-- (2.4) the game says this raider has a summon waiting already (DR.SummonPending): no cast and no call for
 		-- them. The assignment stays as every window works it out, so no other summoner takes them either.
-		local held = call("SummonPending", row) == true
+		-- (2.9.13) or another Warlock is seen to summon them, with or without a word of theirs (DR.SummonUnderWay)
+		local held = call("SummonUnderWay", row) ~= nil
 		if held and a.key == W.myKey and not dry then
 			dry = true
 			plan.held = row
@@ -538,9 +558,7 @@ local function raidTitle(plan)
 		if plan.simDry then plan.sub = W.Lf("%s isn't in test mode: a real summon needs Soul Shards", short(plan.simDry.name)) end
 	elseif plan.held then
 		-- (2.4) the raider this Warlock would summon has a summon waiting already
-		plan.color = "wait"
-		plan.title = W.Lf("%s has a summon waiting", short(plan.held.name or "?"))
-		plan.sub = W.L["no second summon while it is up: it would waste a Soul Shard"]
+		heldWords(plan, plan.held)
 	elseif n > 0 then
 		plan.color = "wait"
 		plan.title = W.Plural(n, "%d raider wants a summon", "%d raiders want a summon")
@@ -591,6 +609,19 @@ local function crewName(key)
 end
 
 -- The words on the button once the steps are chosen.
+-- "Bea summons Kim": only while Bea can. The line is noted for DR.QueueTick, which asks Bea's window when no cast comes (2.9.13).
+local function turnLine(plan)
+	local can, why = call("CanCast", plan.turn)
+	if plan.turn and can == false and why then
+		plan.title = W.Lf("%s is in the group", short(plan.up.name))
+		plan.sub = W.Lf("Nobody can summon now (%s %s).", tostring(call("WhoShown", plan.turn)), why)
+		return
+	end
+	local l = DR.turnLine
+	if not l or l.c ~= plan.up or l.who ~= plan.turn then l = { c = plan.up, who = plan.turn, at = now(), wait = DR.TURN_ASK or 10 } end
+	plan.turnLine = l
+end
+
 local function title(plan)
 	local also = #plan.doing > 0 and table.concat(plan.doing, ", ") or nil
 	local busyName, busyCaster = plan.busyName, plan.busyCaster
@@ -639,6 +670,7 @@ local function title(plan)
 		plan.color = "wait"
 		plan.title = W.Lf("%s summons %s", tostring(call("WhoShown", plan.turn) or W.L["Your crew"]), short(plan.up.name))
 		plan.sub = W.L["click the portal here when it opens"]
+		turnLine(plan)
 	elseif plan.up and plan.dry then
 		plan.color = "wait"
 		plan.title = W.L["No Soul Shards on this Warlock"]
@@ -650,6 +682,7 @@ local function title(plan)
 		plan.title = W.Lf("%s summons %s", who or W.L["Your Warlock"], short(plan.up.name))
 		plan.sub = (now() - (plan.up.calledAt or -100) < CALL_AGAIN) and W.L["asked in chat - click the portal when it opens"]
 			or W.L["click the portal when it opens"]
+		if plan.turn then turnLine(plan) end
 	elseif plan.aside then
 		-- another Warlock's portal is up, others click it, and nobody is next
 		plan.color, plan.title, plan.sub = "wait", W.Lf("Summoning %s", short(plan.aside)), W.L["your crew clicks the portal"]
@@ -875,9 +908,11 @@ function DR.Plan()
 		local first = build(true)
 		if goesNow(first) then
 			first.acceptTrade, first.acceptMin = plan.acceptTrade, plan.acceptMin -- (the sound of a right amount still plays)
+			DR.turnLine = nil
 			return first
 		end
 	end
+	DR.turnLine = plan.turnLine
 	return plan
 end
 

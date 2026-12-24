@@ -1,8 +1,8 @@
 -- Module: Net.GroupFinder
--- Purpose: the game's Group Finder as a second way to find drivers (decision draft, setting groupFinder, off by default):
+-- Purpose: the game's Group Finder as a second way to find drivers (GF.ENABLED, off in the released files; setting groupFinder):
 --   the rider's search (one click, one answer) and the driver's own listing (shown, removed on his click). Never creates a listing.
 -- API: W.GroupFinder (alias GF), GF.On, GF.Search, GF.Pending, GF.ListedZone, GF.ExtraCount, GF.MyListing, GF.Delist, GF.StillListed,
---   GF.SearchCategory, GF.DRAFT_WORDS, GF.CATEGORY
+--   GF.SearchCategory, GF.DRAFT_WORDS, GF.CATEGORY, GF.ENABLED
 -- Internals: SEARCH_GIVE_UP, LISTED_KEEP, pending, pendingToken, listed, extra, lfg, readable, text, categoryOf, driverOnline,
 --   handleResults, zoneOf, finish
 -- Uses: Net.Base
@@ -30,6 +30,11 @@ Mod.GF = GF
 
 local SEARCH_GIVE_UP = 15 -- seconds: a search the game never answers stops being pending
 local LISTED_KEEP = 600   -- seconds: a listed driver is forgotten after 10 minutes
+
+-- The one switch of the whole feature, off in the released files. While it is off GF.On() is false whatever a player has saved
+-- (so nothing is drawn and no C_LFGList call is made) and Settings has no row for it. Tests of the feature set it to true
+-- (tests/lib/group_finder_on.lua).
+GF.ENABLED = false
 
 -- The probed category id (filled from the in-game probe, step 1 of the design's proof list). nil until then.
 GF.CATEGORY = nil
@@ -76,7 +81,7 @@ local function text(v)
 end
 
 function GF.On()
-	return type(W.db) == "table" and W.db.groupFinder == true
+	return GF.ENABLED == true and type(W.db) == "table" and W.db.groupFinder == true
 end
 
 local function fireChange()

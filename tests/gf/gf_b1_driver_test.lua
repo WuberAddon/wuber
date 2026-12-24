@@ -2,6 +2,7 @@
 -- Every click here is a real click (client:clickOn / clickText), never Button:Click.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
+local gfOn = dofile(T.dir .. "/lib/group_finder_on.lua")
 
 local WORDS
 local function words(d)
@@ -31,6 +32,7 @@ end
 local function world(on)
 	local w = T.newWorld()
 	local d = T.driver(w, T.ANITA)
+	gfOn(d.W)
 	T.settle(w)
 	if on then d.W.db.groupFinder = true end
 	T.goOnline(d)
@@ -48,6 +50,7 @@ local function isOpen(d) return d.W.Drive.IsOpen() == true end
 test("gf b1.1: Settings: a real click on the Group Finder row's switch turns the setting on and off, and fires SETTINGS", function()
 	local w = T.newWorld()
 	local d = T.driver(w, T.ANITA)
+	gfOn(d.W)
 	T.settle(w)
 	local W = d.W
 	local fired = {}

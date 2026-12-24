@@ -131,6 +131,8 @@ These limits live in the constants tables of the two ring files (their `K`), so 
 | Crew offers that may go out at once. | `OFFERS.BURST` | 4 | `Wuber/Drive/Team.lua` |
 | After that, one crew offer goes each this many seconds. | `OFFERS.EVERY` | 1 | `Wuber/Drive/Team.lua` |
 
+A crew window whose button says that another Warlock of the crew summons a rider asks that Warlock's window, when no cast comes, whether it has the rider on its list (TURN): one group message 10 s after the line appeared (`DR.TURN_ASK` in Wuber/Drive/Queue.lua), the next after 20 s more, then 40 s, each time twice as long. The asked window answers only when it knows more, with one message (2.9.13).
+
 A character Wuber already knows is offline (the group, the friends list or the guild roster says so) gets no crew whisper.
 
 A captain who comes to a group where a crew member already is sends the crew's settings there by themselves: two group messages (CFG and SVC), once for each time the two meet, 5 s after the first hello heard from a crew member (`SETTINGS_WAIT` in Wuber/Drive/Team.lua), never again on later hellos, and not at all when a whole sync that was asked for has already carried them. They go through the crew's own send budget like everything else.

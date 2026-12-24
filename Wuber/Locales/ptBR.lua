@@ -5115,10 +5115,6 @@ L["Call out summons in group chat"] = "Avisar evocações no chat de grupo"
 L["Posts a short line in party or raid chat when you start a summon."] = "Envia uma linha curta no chat de grupo ou raide quando você inicia uma evocação."
 L["On: when you click the big button to start a summon, posts one line in raid chat (if in a raid) or party chat (if in a party) asking everyone to click the portal. At most once every 20 seconds per rider; never in dungeons, raids, battlegrounds, arenas or instance groups. Off: no group chat callout."] = "Ativado: ao clicar no botão grande para iniciar uma evocação, envia uma linha no chat de raide (em raide) ou de grupo (em grupo) pedindo para clicarem no portal. No máximo uma vez a cada 20 segundos por passageiro; nunca em masmorras, raides, campos de batalha, arenas ou grupos de instância. Desativado: sem aviso no chat de grupo."
 L["callout call out announce summon portal party raid group chat click"] = "aviso avisar anunciar evocação portal grupo raide chat clicar"
-L["Mark the player being summoned"] = "Marcar o jogador sendo evocado"
-L["Puts a raid marker on the rider when your summon starts."] = "Coloca um marcador de raide no passageiro quando a evocação começa."
-L["On: when your summon starts on a rider, puts a free raid marker on them (prefers Star through Square, and only uses Cross or Skull if those are taken). If all 8 markers are used, moves the oldest finished Wuber marker. Keeps the marker after arrival, and clears only Wuber's own marker when the ride ends, the rider leaves the group, or you stop or pause driving. Never replaces or clears markers set by the group, and never runs in combat, dungeons, raids, battlegrounds, arenas, or instance groups. In a raid you need leader or assistant; in a party anyone can mark. Off: never sets raid markers."] = "Ativado: quando sua evocação começa em um passageiro, coloca um marcador de raide livre (prefere de Estrela a Quadrado e só usa Xis ou Caveira se estiverem ocupados). Se todos os 8 marcadores estiverem em uso, move o marcador finalizado mais antigo do Wuber. Mantém o marcador após a chegada e remove apenas o marcador do próprio Wuber quando a corrida termina, o passageiro sai do grupo ou você para ou pausa o serviço. Nunca substitui nem remove marcadores do grupo e nunca funciona em combate, masmorras, raides, campos de batalha, arenas ou grupos de instância. Em raide é preciso líder ou assistente; em grupo qualquer um pode marcar. Desativado: nunca define marcadores de raide."
-L["mark marker raid target icon star circle diamond triangle moon square cross skull summon"] = "marcar marcador alvo raide ícone estrela círculo diamante triângulo lua quadrado xis cruz caveira evocação"
 
 L["Only when I open it"] = "Só quando eu abrir"
 L["Wuber stays quiet until you open it."] = "O Wuber fica quieto até você abrir."
@@ -5155,6 +5151,7 @@ L["Drivers with similar prices now take turns when a rider picks a place."] = "M
 L["Tapped the wrong server type? Riders can still find you."] = "Escolheu o tipo de servidor errado? Os passageiros ainda podem encontrar você."
 L["%s pressed Open, so you are open too."] = "%s clicou em Aberto, então você também está aberto."
 L["Happy Christmas from Wuber! Thank you for every ride."] = "Feliz Natal do Wuber! Obrigado por cada viagem."
+L["Your price is already the lowest."] = "Seu preço já é o mais baixo."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "O Wuber Helper está instalado, mas ainda não tem lista de motoristas para este personagem."

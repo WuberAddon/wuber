@@ -112,6 +112,7 @@ local PROBES = {
 	{ key = "driverNote", sec = "driving", adv = true, kind = "field", alt = "Back at nine",
 		get = function(W) local ch = W.Char(); return ch and ch.driverNote or "" end },
 	{ key = "groupFinder", sec = "driving", adv = true, kind = "toggle",
+		everyLoad = function(W) dofile(T.dir .. "/lib/group_finder_on.lua")(W) end, -- (2.9.13) the released files have no such row
 		get = function(W) return W.db.groupFinder == true end },
 	{ key = "drive.maxGroup", sec = "driving", adv = true, kind = "slider", alt = 10,
 		get = function(W)
@@ -261,8 +262,6 @@ local PROBES = {
 		get = function(W) return W.Drive.Opt("raidclick") == true end },
 	{ key = "drive.summonCallout", sec = "driving", adv = true, kind = "toggle",
 		get = function(W) return W.Drive.Opt("summonCallout") == true end },
-	{ key = "drive.summonMarker", sec = "driving", adv = true, kind = "toggle",
-		get = function(W) return W.Drive.Opt("summonMarker") == true end },
 	{ key = "drive.watchBounty", sec = "driving", adv = true, kind = "toggle",
 		get = function(W) return W.Drive.Opt("watchBounty") == true end },
 	{ key = "drive.shareNotes", sec = "driving", adv = true, kind = "toggle",
@@ -396,6 +395,7 @@ end
 
 local function probeOne(p)
 	local ctx = Lib.newWorld()
+	if p.everyLoad then p.everyLoad(ctx.W) end -- (called again after the /reload)
 	if p.prep then p.prep(ctx.W) end
 	local w, c, W = ctx.w, ctx.c, ctx.W
 	local st = openSection(ctx, p.sec, p.adv)
@@ -426,6 +426,7 @@ local function probeOne(p)
 		c = w:reload(c)
 		ctx.c, ctx.W = c, c.W
 		W = c.W
+		if p.everyLoad then p.everyLoad(W) end
 		local advArg = p.adv
 		if p.key == "advanced" then advArg = nil end
 		st = openSection(ctx, p.sec, advArg)
