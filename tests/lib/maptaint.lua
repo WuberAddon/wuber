@@ -54,6 +54,7 @@ return function(H, isUnder)
 			if not info then return nil end
 			if info.what ~= "C" and info.what ~= "tail" then
 				local src = (info.source or ""):gsub("\\", "/")
+				if src:find("/wuber-full-", 1, true) then return nil end -- (tests/lib/release_dir.lua: a released copy is as it was; the list is about this checkout)
 				local at = src:find(dir, 1, true)
 				local before = at and src:sub(at - 1, at - 1) or ""
 				if at and (at <= 2 or before == "/" or before == "@") then
