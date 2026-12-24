@@ -91,6 +91,7 @@ NETK.MAX_BYTES = 255
 NETK.MAX_INCOMING = 20   -- open requests a driver holds before saying "full"
 NETK.INCOMING_MAX_AGE = 1800
 NETK.RESTORE_MAX_AGE = 600 -- a saved ride is picked up again after /reload if this fresh
+NETK.ASK_MAX_AGE = 60      -- a request nobody accepted yet only if this fresh
 NETK.BOOK_MAX = 3          -- a booking asks at most this many drivers one after another
 NETK.BOOK_STEP = 20        -- seconds before moving on to the next driver on silence
 

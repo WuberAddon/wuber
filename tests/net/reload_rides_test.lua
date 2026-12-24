@@ -49,6 +49,102 @@ test("net.rides: asked, rider /reload resends R once after 8 s and driver A make
 	T.clean(w)
 end)
 
+-- The game left with a request nobody had accepted: away is how long, and what the next login does by itself.
+local function askedAndLeft(away)
+	local w = T.newWorld()
+	local d = T.driver(w, ANITA, { spot = "Orgrimmar", netOnly = true })
+	local r = T.rider(w, TESTCHAR, { spot = "Ratchet" })
+	T.settle(w)
+	T.goOnline(d)
+	local ride = r.W.RequestRide("anita lift")
+	ok(ride, "ride requested")
+	w:advance(1)
+	eq(#d.W.incoming, 1, "setup: the driver has the request")
+	local saved = w:logout(r)
+	w:advance(away)
+	local said = countR(w)
+	local r2 = T.rider(w, TESTCHAR, { spot = "Ratchet", saved = saved })
+	w:advance(8.5) -- (NETK.RESEND_AFTER is 8)
+	return w, d, r2, ride, countR(w) - said
+end
+
+test("net.rides: asked, the game left for a quarter of a minute: the request goes on (R4)", function()
+	local w, d, r, ride, again = askedAndLeft(15)
+	eq(r.W.ride and r.W.ride.state, "requesting", "restored")
+	eq(again, 1, "one more R")
+	ok(d.W.AcceptRequest(ride.id, 5), "driver accepted")
+	w:advance(1)
+	eq(r.W.ride.state, "accepted", "and the driver's yes counts")
+	T.clean(w)
+end)
+
+test("net.rides: asked, nobody accepted, the game left for longer than a minute: the login asks for nothing (R4)", function()
+	for _, away in ipairs({ 62, 120, 500 }) do
+		local w, d, r, ride, again = askedAndLeft(away)
+		eq(again, 0, away .. " s: no R by itself")
+		w:advance(20)
+		eq(#T.msgs(w, "R", TESTCHAR), 1, away .. " s: nor later")
+		eq(r.W.ride, nil, away .. " s: no ride")
+		eq(r.W.db.ride, nil, away .. " s: none kept")
+		eq(#T.msgs(w, "C", TESTCHAR), 0, away .. " s: and no other word to the driver")
+		-- a yes that comes after all finds a rider who does not wait: the driver is told, and lets go
+		ok(d.W.AcceptRequest(ride.id, 5, TESTCHAR), away .. " s: a late yes")
+		w:advance(2)
+		eq(r.W.ride, nil, away .. " s: still no ride")
+		eq(#T.msgs(w, "C", TESTCHAR), 1, away .. " s: the driver hears that nobody waits")
+		eq(#d.W.incoming, 0, away .. " s: and has no rider left")
+		T.clean(w)
+	end
+end)
+
+test("net.rides: the driver's yes never reached the rider, who comes back later: the driver let go by then (R4)", function()
+	local w = T.newWorld()
+	local d = T.driver(w, ANITA, { spot = "Orgrimmar" })
+	local r = T.rider(w, TESTCHAR, { spot = "Ratchet" })
+	T.settle(w)
+	T.goOnline(d)
+	ok(r.W.RequestRide("anita lift"), "ride requested")
+	for _ = 1, 100 do
+		if d.W.Drive.customers[RIDER_KEY] then break end
+		w:advance(0.02)
+	end
+	ok(d.W.Drive.customers[RIDER_KEY], "setup: the driver has the rider")
+	eq(r.W.ride.state, "requesting", "setup: the rider has not read the yes")
+	local saved = w:logout(r)
+	w:advance(62)
+	eq(d.W.Drive.customers[RIDER_KEY], nil, "the driver's list let the absent rider go")
+	local r2 = T.rider(w, TESTCHAR, { spot = "Ratchet", saved = saved })
+	w:advance(60)
+	eq(r2.W.ride, nil, "no ride")
+	eq(d.W.Drive.customers[RIDER_KEY], nil, "and nobody new on the driver's list")
+	eq(r2.W.InGroup(), false, "nor in the group")
+	T.clean(w)
+end)
+
+test("net.rides: a ride the driver accepted, one under way and one that owes its fare are restored for ten minutes (R4)", function()
+	for state, rank in pairs(T.newWorld():addClient(TESTCHAR, {}).W.RIDE_RANK) do
+		for _, away in ipairs({ 62, 590, 610 }) do
+			local w = T.newWorld()
+			local d = T.driver(w, ANITA, { spot = "Orgrimmar", netOnly = true })
+			local r = T.rider(w, TESTCHAR, { spot = "Ratchet" })
+			T.settle(w)
+			T.goOnline(d)
+			local ride = r.W.RequestRide("anita lift")
+			w:advance(1)
+			ok(d.W.AcceptRequest(ride.id, 5), "driver accepted")
+			w:advance(1)
+			eq(r.W.ride.state, "accepted", "setup: accepted")
+			r.W.db.ride.state = state
+			local saved = w:logout(r)
+			w:advance(away)
+			local r2 = T.rider(w, TESTCHAR, { spot = "Ratchet", saved = saved })
+			local keeps = rank > 1 and away < 600
+			eq(r2.W.ride and r2.W.ride.id, keeps and ride.id or nil, state .. ", " .. away .. " s away")
+			T.clean(w)
+		end
+	end
+end)
+
 test("net.rides: asked, rider logout and invite still comes -> ingroup -> portal -> paid (R2)", function()
 	local w = T.newWorld()
 	local d = T.driver(w, ANITA, { spot = "Orgrimmar" })

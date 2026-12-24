@@ -2108,6 +2108,7 @@ function W.FareLeft()
 end
 
 -- After a /reload: the ride saved in W.db.ride, if under way and under 10 min old (2.3.0: or paid, failed, within 30 min of paying).
+-- A request nobody has accepted yet only within NETK.ASK_MAX_AGE: a later login asks for nothing by itself.
 local function restoreRide()
 	local s = W.db and W.db.ride
 	if type(s) ~= "table" then return end
@@ -2121,7 +2122,7 @@ local function restoreRide()
 	end
 	local since = clock() - (num(s.paidAt) or -1e9) -- (2.3.0: a paid ride that failed may ask for a raincheck for 30 min)
 	local keep = state ~= nil and rideId(s.id) and str(s.driverKey) and ((ENDED[state] and state ~= "done" and s.paid and since >= 0 and since < 1800)
-		or (age >= 0 and age < NETK.RESTORE_MAX_AGE and ((RANK[state] ~= nil and state ~= "done") or (state == "done" and not s.rated and not s.unpaid))))
+		or (age >= 0 and age < (state == "requesting" and NETK.ASK_MAX_AGE or NETK.RESTORE_MAX_AGE) and ((RANK[state] ~= nil and state ~= "done") or (state == "done" and not s.rated and not s.unpaid))))
 	if not keep then
 		W.db.ride = nil
 		return
