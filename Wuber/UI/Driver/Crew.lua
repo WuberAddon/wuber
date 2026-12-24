@@ -316,20 +316,20 @@ D.screens.crew = function(parent)
 					paintPerson(r, m, captain and "member" or nil)
 					local bits = { ROLE_TEXT[m.role] or ROLE_TEXT.helper }
 					if m.captain then bits[#bits + 1] = W.L["captain"] end
-					local says, tone, wuber
+					local says, tone, wuber, apart
 					if m.app == false then
 						says, tone, wuber = WizardMod.plainState(m.key, m.name)
 						if says or not wuber then bits[#bits + 1] = says or W.L["no Wuber"] end
 					elseif dr("NotLinked", m.key) then -- (2.9.15) on my list, but their own window is in no crew or in another one
 						says, tone = WizardMod.plainState(m.key, m.name)
 						bits[#bits + 1] = says or W.L["not linked yet"]
-						tone = tone or "red"
+						tone, apart = tone or "red", true
 					elseif m.silent then bits[#bits + 1] = W.L["not heard lately"] end
 					-- (2.4.8) in the group but disconnected: does not count for Open
 					local offline = m.here ~= false and dr("CrewOffline", m.key) == true
 					if m.here == false then bits[#bits + 1] = W.L["not in your group"]
 					elseif offline then bits[#bits + 1] = W.L["offline"] end
-					if m.role == "lock" and N(m.shards) then bits[#bits + 1] = W.Plural(m.shards, "%d shard", "%d shards") end
+					if m.role == "lock" and N(m.shards) and not apart then bits[#bits + 1] = W.Plural(m.shards, "%d shard", "%d shards") end
 					-- (round 13, I18) with news to give, the role words go (the icon and the tooltip say the role):
 					-- 'Summons and clicks · not in your ...' was cut
 					if #bits > 1 then table.remove(bits, 1) end
