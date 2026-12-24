@@ -495,8 +495,21 @@ BeaconsMod.scaleClosed = function()
 end
 
 -- (somebody is there now: my first copy, spread over the drivers who hear them; wait: once that is sure)
-local function firstThere(wait)
-	W.After((wait or 0) + math.random() * K.THERE_FIRST, function() W.Safe("second name", sayThere, true) end)
+-- (one of each kind waits at a time, however many beacons of drivers who are not on my list come there; a driver who had not
+-- been there long enough when it ended is waited for once more)
+local firstThere
+function firstThere(wait)
+	local due = wait and "sureDue" or "firstDue"
+	if O[due] then return end
+	local mine = O
+	mine[due] = true
+	W.After((wait or 0) + math.random() * K.THERE_FIRST, function()
+		mine[due] = nil
+		if mine ~= O then return end
+		W.Safe("second name", sayThere, true)
+		local _, l = Mod.second()
+		if wait and l and inUse(l, now()) and not inUse(l, now(), true) then firstThere(K.THERE_SURE / 2) end
+	end)
 end
 
 -- Net.ChannelSlots, for every message heard on one of our names (l, lower letters): who speaks there, who asks there.
@@ -545,7 +558,7 @@ function newsSoon(l, key, gone)
 	if not name then return end
 	local ll = LIVE()
 	local to = l == sl and ll or l == ll and sl or nil
-	if not to or not inUse(to, t) and to ~= ll then return end
+	if not to or to ~= ll and not inUse(to, t) then return end
 	sub(O.news, to)[key] = { at = t, gone = gone or nil }
 	if O.newsDue[to] then return end
 	O.newsDue[to] = true

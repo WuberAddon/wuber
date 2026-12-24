@@ -484,3 +484,33 @@ test("both names 2911: a flooded name costs no more for each message than a busy
 	ok(flooded <= busy * 1.5 + 5, "steps for 1000 messages: " .. busy .. ", after 4000 more: " .. flooded)
 	T.clean(w)
 end)
+
+test("both names 2911: beacons on the second name from senders who are not on the driver's list start one look, not one each", function()
+	local w = world(2)
+	local a = driver(w, "Near", 11000)
+	w:advance(20)
+	a.W.SetDriving(true)
+	w:advance(60)
+	local two, n, after = chan(a).Name(2):lower(), 0, a.W.After
+	a.W.After = function(...) n = n + 1 return after(...) end
+	for i = 1, 500 do scale(a).noteThere(two, "D", "nobody" .. i .. "-realm", { [27] = "2" }) end
+	a.W.After = after
+	ok(n <= 1, "looks started by 500 beacons: " .. n)
+	w:advance(120)
+	eq(chan(a).status().copies, 0, "and nothing is said there for them")
+	T.clean(w)
+	-- a driver who really speaks there gets the first copy all the same
+	local out
+	w, out = world(3)
+	a = driver(w, "Near", 11000)
+	local far = driver(w, "Far", 12000)
+	out[far] = true
+	w:advance(20)
+	a.W.SetDriving(true) far.W.SetDriving(true)
+	ok(til(w, 400, function()
+		if w.time > 40 and w.time % 60 < 1 then scale(a).noteThere(two, "D", "nobody" .. w.time .. "-realm", { [27] = "2" }) end
+		return place(far) == 2
+	end), "a driver on the second name")
+	ok(til(w, 360, function() return chan(a).status().copies >= 1 end), "the first copy goes to them")
+	T.clean(w)
+end)
