@@ -7,9 +7,9 @@
 --   CX.autoEnd, CX.driverHeard, W.CheckRide, W.GroupKeys, W.AutoLeave, W.tradeOpen, W.FareSteps, W.PayFare,
 --   W.RideTrader, W.TradePartnerOK, W.SummonerMapOK, W.FareLeft, W.THANK_GAP, W.THANK_PER_HOUR, W.BALLER_TIP_WINDOW,
 --   W.ValidateThankText, W.ThankDriver, W.Booking, W.Booking.ON, W.Booking.Plan, W.Booking.Start,
---   W.Booking.Cancel, W.Booking.State, W.LetDown (2.9.6), W.GlowForecast, W.GlowDriverRow, W.GlowForecastFor (2.9.0 GLOW UP)
+--   W.Booking.Cancel, W.Booking.State, W.LetDown (2.9.6), W.SeenWaiting (2.9.11), W.GlowForecast, W.GlowDriverRow, W.GlowForecastFor (2.9.0 GLOW UP)
 -- Internals: heardAccept, heardDecline, heardQueue, heardStage, restoreRide, requestArgs, noteLetDown, weighRide, moreToAsk,
---   noteTime, rideTimes (2.3.0: rideId -> { paidAt, endedAt }), Mod.rideGlow (2.9.0: r.glow when the tip counts)
+--   rideWent, Mod.lookRow, Mod.SEEN (2.9.11), noteTime, rideTimes (2.3.0: rideId -> { paidAt, endedAt }), Mod.rideGlow (2.9.0: r.glow when the tip counts)
 -- Uses: Net.Base, Net.Community, Net.Transport
 -- Later: Net.Raincheck (W.Raincheck.ForDriver/Using/Used), Net.Bounty (W.Bounty.Mine/Cancel),
 --   Drive.Queue (DR.Classify), Net.Beacons (W.GlowTier), FX.Moments (FX.OnGlow, at run time)
@@ -201,12 +201,69 @@ local function weighRide(r, state, reason)
 	noteLetDown(r, busy or inLine)
 end
 
+---------------------------------------------------------------------------
+-- (2.9.11) Waiting riders are judged by what the rider sees
+---------------------------------------------------------------------------
+-- A driver's row says how many riders wait (D field 13) and how many are ahead (field 28). While a driver holds my ride I am one
+-- of them, and every release says so in each D: busy, a rider in the queue, or a rider ahead. A row that says less than I know
+-- counts for me with the riders I know of, for KEEP seconds: one in their group is one, one in line is their own place. It changes
+-- only the order in which drivers are asked and who counts as free (Net.DriverList), for this player, on this PC, this session;
+-- nothing is said, sent or saved. How long a ride takes is never judged: clickers are away, a rider is slow.
+-- In doubt the row counts as it is (Mod.lookRow says when it is looked at), and it takes three things in this order: their word
+-- that they took my ride, LATE seconds later a new D of theirs that says less, and then their next step with this same ride.
+-- A ride in which their row says it right ends it.
+local SEEN = { LATE = 60, KEEP = 3600 }
+Mod.SEEN = SEEN -- (tests)
+local seenWaiting = {} -- key -> { at, n }
+
+-- How many riders this player saw waiting with a driver whose row said less (0: none, or long ago).
+function W.SeenWaiting(key)
+	local row = key and seenWaiting[key]
+	if not row then return 0 end
+	if now() - row.at >= SEEN.KEEP then
+		seenWaiting[key] = nil
+		return 0
+	end
+	return row.n
+end
+
+local function noteWaiting(key, n)
+	for k, row in pairs(seenWaiting) do
+		if now() - row.at >= SEEN.KEEP then seenWaiting[k] = nil end
+	end
+	seenWaiting[key] = { at = now(), n = n }
+end
+
+-- The driver's next step with this ride: in line it is my place, told again (place; at an invite my wait in line is over), in the
+-- group the summon. r.saidLess: { queue, place }, what a D said while I was in line at that place; r.saidNone: one said nobody
+-- waits while I waited in their group; r.saidWell: one said it right.
+local function rideWent(r, state, place)
+	local less = r.saidLess
+	if place then
+		if less then less.place = math.min(less.place, place) end
+		if less and less.place > less.queue then
+			r.saidLess, r.judged = nil, true
+			noteWaiting(r.driverKey, less.place)
+		end
+		return
+	end
+	r.saidLess = nil
+	if state ~= "summoning" and state ~= "portal" then return end
+	if r.saidNone then
+		r.saidNone, r.judged = nil, true
+		noteWaiting(r.driverKey, math.max(1, W.SeenWaiting(r.driverKey)))
+	elseif r.saidWell and not r.judged then
+		seenWaiting[r.driverKey] = nil
+	end
+end
+
 -- Moves the ride forward (never back). Fires "RIDE". Returns whether it moved.
 local function advance(r, state)
 	if r ~= W.ride or ENDED[r.state] then return false end
 	if (RANK[state] or 0) <= (RANK[r.state] or 0) then return false end
 	if booking.active and r.id == booking.rideId then bookingAccept() end
 	r.state, r.changed = state, now()
+	rideWent(r, state)
 	if (RANK[state] or 0) >= RANK.accepted then r.acceptedAt = r.acceptedAt or now() end
 	r.heldAt = nil -- (time held in the old state must not be added to the new state's clock)
 	if r.driverKey and (reallyInvited(r) or W.InGroupWith(r.driverKey)) then letDown[r.driverKey] = nil end
@@ -407,7 +464,7 @@ local function revive(r)
 	if not (r.state == "timeout" or r.state == "failed" or (r.state == "declined" and r.reason == "closed")) then return false end
 	if now() - (r.changed or 0) > 120 or not rideGroup(r) then return false end
 	r.state, r.reason, r.changed, r.heldAt = "ingroup", nil, now(), nil
-	r.acceptedAt = r.acceptedAt or now()
+	r.acceptedAt, r.askedRow = r.acceptedAt or now(), nil
 	letDown[r.driverKey] = nil
 	return true
 end
@@ -420,7 +477,7 @@ local function reviveRide(key, id, state)
 	if r.changed and now() - r.changed > limit then return nil end
 	r.state = r.acceptedAt and "accepted" or state or "requesting"
 	if r.state == "accepted" then r.acceptedAt = r.acceptedAt or now() end
-	r.reason, r.heldAt, r.changed = nil, nil, now()
+	r.reason, r.heldAt, r.changed, r.askedRow = nil, nil, now(), nil
 	lateAnswer(key)
 	return r
 end
@@ -492,6 +549,7 @@ function W.RequestRide(driverKey)
 		-- this account can't send addon messages: the request goes only as the chat whisper
 		noAddon = W.net.cantSend or nil,
 		showPass = d.showPass == true or nil, -- round 9 (C10): the driver's passphrase flag, cached (Net.Beacons refreshes it)
+		askedRow = not d.told and { realm = d.realm, ver = d.ver, service = d.service, rank = d.rank } or nil, -- (2.9.11 Mod.lookRow)
 	}
 	-- 2.3.0: a raincheck the rider holds for this driver (Confirm's "Use raincheck", on by default)
 	local RC = W.Raincheck
@@ -851,6 +909,8 @@ local function heardAccept(addr, key, f)
 	r.eta = netInt(f[3], 0, 3600, 0)
 	r.etaAt = now() + r.eta
 	r.heardAt = now()
+	r.tookAt = now()
+	if again then r.saidLess, r.saidNone = nil, nil end -- (they took it anew: what their row said before may have been right)
 	if not r.acceptedAt then tellBooked() end
 	r.acceptedAt = r.acceptedAt or now()
 	if booking.active and r.id == booking.rideId then bookingAccept() end
@@ -1025,6 +1085,7 @@ local function heardQueue(key, f)
 	local place = clamp(position, 1, 40)
 	local same = r.position == place and r.etaAt
 	r.position = place
+	rideWent(r, nil, place)
 	if place == 1 then r.nextAt = r.nextAt or now() end
 	if not same then
 		r.eta = netInt(f[3], 0, 3600, 0)
@@ -1111,6 +1172,7 @@ function W.CheckRide()
 	end
 	Mod.watchGroup(r, t)
 	W.CheckArrival()
+	W.Safe("row", Mod.lookRow, r, t)
 end
 
 -- Accepts the invite that is up for the rider, the way a click on the game's
@@ -1500,6 +1562,45 @@ local function driverOnline(r)
 		end
 	end
 	return true
+end
+
+-- (2.9.11) A new D of my ride's driver, looked at once (every second, W.CheckRide), against what I know of their waiting riders:
+-- in line at the place they gave me, or in their group before they began my summon. Not looked at, because their Wuber may not
+-- have my ride any more or the words may not be theirs:
+--   one that comes within SEEN.LATE s of the yes (sent before it, and late); a row told by others or by the community's channel
+--   another place, realm, version, title or a quite different count of summons than when I asked (somebody else of that name)
+--   no number at all (an older or another addon)
+--   a ride picked up again after a /reload or after it had ended, a gift, a crew's ride, one with a payment
+--   me at the destination, in another group or with somebody else's invite open
+--   the rest of a ride whose driver went offline, or told me nothing for SEEN.SILENT s while I was in line (started again)
+SEEN.SILENT, SEEN.COUNT = 90, 5
+function Mod.lookRow(r, t)
+	local row = r.askedRow
+	if not row or r.noAddon or r.crewRide or r.gifted or r.paid or (r.paidSoFar or 0) > 0 then return end
+	local line = r.state == "accepted" and r.position and r.stage ~= "invited" and not r.inviter and not W.InGroup()
+	local group = r.state == "ingroup" and W.InGroupWith(r.driverKey)
+	if (group and not driverOnline(r)) or (line and t - (r.heardAt or t) > SEEN.SILENT) then
+		r.askedRow = nil
+		return
+	end
+	if r.state == "accepted" then r.saidNone = nil end -- (out of their group again)
+	local heard = fb.lastBeacon[r.driverKey]
+	if not heard or heard == r.rowSeen then return end
+	r.rowSeen = heard
+	local d = W.HeardDriver(r.driverKey)
+	if not (line or group) or not d or d.told or d.viaComm or heard.state == "paused" then return end
+	if heard.at - (r.tookAt or r.acceptedAt or t) < SEEN.LATE then return end
+	if d.dest ~= r.dest or d.realm ~= row.realm or d.ver ~= row.ver or d.service ~= row.service then return end
+	if math.abs((d.rank or 0) - (row.rank or 0)) > SEEN.COUNT then return end
+	if W.HereIs(r.dest) or W.InviteBox(r) == "other" or not num(d.queue) then return end
+	if heard.state == "open" and line and d.queue < r.position then
+		local less = r.saidLess
+		if not less or d.queue < less.queue then r.saidLess = { queue = d.queue, place = r.position } end
+	elseif heard.state == "open" and group and d.queue + (d.ahead or 0) < 1 then
+		r.saidNone = true
+	else
+		r.saidWell = true
+	end
 end
 
 local function inRaidNow()
