@@ -268,6 +268,7 @@ test("ui.rider.where_to: excludes self, non-blank price & real block toast out o
 	W.UI.RefreshNow()
 	r:clickOn(wh.tiles[1])
 	W.UI.RefreshNow()
+	w:advance(0.7) -- (2.9.12: the button has just become a request by itself)
 
 	-- 2. In another group: tile stays priced (non-blank priceText) and clicking Summon me out of combat toasts Leave your group first
 	local origInGroup = W.InGroup

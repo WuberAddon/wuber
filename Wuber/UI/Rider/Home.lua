@@ -966,8 +966,8 @@ local function fromPrice(place, open, maxC)
 	return low, math.max(low, high)
 end
 
--- tapped: { place, slot } of the tile the player tapped (ui.whereTapped), or nil
-local function pickWhereTiles(all, tapped)
+-- kept: { place, slot } of the tile that stays (ui.whereKept), or nil
+local function pickWhereTiles(all, kept)
 	local maxC, counts, uCounts, lowest, order, openTotal = whereMaxCopper(), {}, {}, {}, {}, 0
 	for _, d in ipairs(all or {}) do
 		if isOpenBookable(d) then
@@ -1006,17 +1006,17 @@ local function pickWhereTiles(all, tapped)
 	for _, name in ipairs(order) do addPlace(name) end
 	local caps = (type(W.Faction) == "function" and call(W.Faction) or "") == "A" and ALLIANCE_CAPITALS or HORDE_CAPITALS
 	for _, cap in ipairs(caps) do addPlace(cap) end
-	-- (2.9.12) the place the player tapped keeps its tile, where it was tapped, also once nobody goes there: the page never
-	-- picks another one for him
-	if tapped then
+	-- (2.9.12) the place the player tapped, or the one the big button has named, keeps its tile where it was, also once nobody
+	-- goes there: the page never puts another one on the button
+	if kept then
 		local at
-		for i, pk in ipairs(picks) do if samePlace(pk.place, tapped.place) then at = i end end
+		for i, pk in ipairs(picks) do if samePlace(pk.place, kept.place) then at = i end end
 		if not at then
 			picks[3] = nil
-			addPlace(tapped.place)
+			addPlace(kept.place)
 			at = #picks
 		end
-		table.insert(picks, math.min(tapped.slot, #picks), table.remove(picks, at))
+		table.insert(picks, math.min(kept.slot, #picks), table.remove(picks, at))
 	end
 	return picks, openTotal, maxC
 end
@@ -1048,7 +1048,7 @@ local function buildWhere(s, sheet)
 		safeScript(t, "OnClick", function(self)
 			if self.somewhere then ui.homeList = true; if type(UI.RefreshNow) == "function" then UI.RefreshNow() else UI.Refresh(true) end; if s.search and s.search.edit then s.search.edit:SetFocus() end
 			elseif self.place then
-				ui.wherePlace, ui.whereTapped = self.place, { place = self.place, slot = i }
+				ui.wherePlace, ui.whereKept, w.go.bell = self.place, { place = self.place, slot = i }, nil
 				local said = not self.grey and w.said[self.place]
 				if ui.placePrice then ui.placePrice.Pick(said and said.Read(self.place) or nil) end -- (UI.Secure)
 				UI.Refresh(true)
@@ -1079,9 +1079,11 @@ end
 local function updateWhere(s, all)
 	if W.RINGS_ON then local kept = {} for _, d in ipairs(all or {}) do if not W.Mod("Net.RingRider").isTold(W.drivers[d.key]) then kept[#kept + 1] = d end end all = kept end -- rings
 	local w = s.where
-	local tapped = ui.whereTapped -- (stays until another tile is tapped)
-	if tapped and not samePlace(tapped.place, ui.wherePlace) then tapped = nil end
-	local picks, openTotal, maxC = pickWhereTiles(all, tapped)
+	-- (2.9.12) ui.whereKept: a tapped place, until another tile is tapped; or the one the button named without a tap, until the
+	-- window is opened anew (opens)
+	local kept, opens = ui.whereKept, ui.opens or 0
+	if kept and (not samePlace(kept.place, ui.wherePlace) or (kept.opens or opens) ~= opens) then kept, ui.whereKept = nil, nil end
+	local picks, openTotal, maxC = pickWhereTiles(all, kept)
 	if W.RINGS_ON then ui.whereTiles, ui.whereOpen = {}, openTotal for i = 1, 3 do if picks[i] then ui.whereTiles[i] = { place = picks[i].place, served = picks[i].minPrice ~= nil } end end end -- rings
 	local chanText = W.ChannelNote and W.ChannelNote() or nil -- (2.8: off Wuber's own channel; gold, and clear of the chip beside the heading)
 	w.count:SetTextColor(T.RGB(chanText and "gold" or "muted"))
@@ -1117,10 +1119,13 @@ local function updateWhere(s, all)
 		t:SetPoint("TOPLEFT", w.grid, "TOPLEFT", (col - 1) * (tileW + 8), row == 1 and 0 or -(h1 + 8))
 	end
 	w.grid:SetHeight(h1 + 8 + h2)
-	local selGrey = true
-	for i = 1, 3 do if w.tiles[i]:IsShown() and samePlace(w.tiles[i].place, selected) then selGrey = w.tiles[i].grey break end end
+	local selGrey, slot = true, 1
+	for i = 1, 3 do if w.tiles[i]:IsShown() and samePlace(w.tiles[i].place, selected) then selGrey, slot = w.tiles[i].grey, i break end end
 	local go, placeLabel = w.go, selected and W.PlaceLabel(selected) or ""
 	go.place, go.grey = selected, selGrey
+	if not selGrey and not kept then ui.whereKept = { place = selected, slot = slot, opens = opens } end
+	local woke = not selGrey and go.bell == opens -- the bell became a request by itself, under the mouse perhaps
+	go.bell = selGrey and opens or nil
 	if selGrey or not selected then
 		if type(UI.ArmPlaceRequest) == "function" then UI.ArmPlaceRequest(nil) end
 		go.title:ClearAllPoints(); go.title:SetPoint("CENTER", go, "CENTER", 0, 0); go.title:SetText(W.L["Tell me when a driver opens"]); setShown(go.sub, false)
@@ -1141,7 +1146,7 @@ local function updateWhere(s, all)
 		go:SetHeight(math.max(52, 18 + math.max(T.DrawnSize("body"), math.ceil(N(go.title:GetStringHeight()) or 0)) + math.max(T.DrawnSize("sub"), math.ceil(N(go.sub:GetStringHeight()) or 0))))
 		w.pay1:SetText(W.L["Wuber picks the best open driver."]); w.pay2:SetText(W.Lf("Pay %s by trade when you land. Nothing up front.", priceText))
 		setShown(w.pay1, true); setShown(w.pay2, true)
-		if type(UI.ArmPlaceRequest) == "function" then UI.ArmPlaceRequest((not (W.net and W.net.cantSend)) and go or nil, selected, hi) end
+		if type(UI.ArmPlaceRequest) == "function" then UI.ArmPlaceRequest((not (W.net and W.net.cantSend)) and go or nil, selected, hi, woke) end
 	end
 	local under, Eats = w.allBtn, W.Eats
 	if type(Eats) == "table" and type(Eats.WhereSlot) == "function" then under = Eats.WhereSlot(w, under, w.pay2:IsShown() and w.pay2 or go) end -- (the Mages delivering)
