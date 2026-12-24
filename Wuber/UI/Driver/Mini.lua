@@ -232,9 +232,11 @@ function UI.CrewOffer(fromName, service, resume)
 		W.After(1, function()
 			if f.token ~= token or not f.from then return end
 			local waits = type(DR.pendingOffers) == "table" and DR.pendingOffers[W.Key(f.from) or "?"]
-			f.seen = waits and 0 or f.waited and 60 or (f.seen or 0) + 1 -- (it waited and does not any more: over, or answered elsewhere)
-			f.waited = waits ~= nil
-			if f.seen >= 60 then
+			if waits then f.seen = 0
+			elseif f.waited then f.seen = 60 -- (it waited and does not any more: over, or answered elsewhere)
+			elseif W.Plain(Try(f, "IsVisible")) == true then f.seen = (f.seen or 0) + 1 end
+			f.waited = waits and true or nil
+			if (f.seen or 0) >= 60 then
 				f.from = nil
 				A.FadeOut(f, 0.3)
 				return
