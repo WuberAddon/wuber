@@ -1099,7 +1099,7 @@ drawn	Wuber whispers it to your rider without your click, 25 seconds after they 
 drawn	Wuber whispers it to your rider without your click, when you start their summon.
 drawn	Wuber whispers it without your click to a rider without the app who is first in your line and has waited 10 seconds, once per ride.
 drawn	Wuber won't invite on an unclear whisper or for a place you don't summon to: those wait in your list. It never invites a blocked player.
-drawn	Wuber won't whisper the same person twice in an hour, and never in combat, in a raid, in an instance or during a ride.
+drawn	Wuber won't whisper the same person twice in an hour, and never in combat, in an instance or during a ride.
 drawn	Wuber's channel is resting here for %d h
 drawn	Wuber's channel isn't answering
 drawn	Wuber's lowest fare is %s
