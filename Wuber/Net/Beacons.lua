@@ -602,7 +602,8 @@ end
 
 local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	fb.unconfirmed[key] = nil -- the driver himself: confirmed (or filtered out below)
-	if (via == "CHANNEL" or via == nil) and fb.rejected[key] and now() - fb.rejected[key] < (NETK.REACH_PING_GAP or 1800) then
+	-- (2.9.12: not a driver whose own word names my server: whispers reach them, so "No player named" only meant they were offline)
+	if (via == "CHANNEL" or via == nil) and fb.rejected[key] and now() - fb.rejected[key] < (NETK.REACH_PING_GAP or 1800) and not fromMyServer(f[32]) then
 		return
 	end
 	local faction, mine = f[10], W.Faction()
