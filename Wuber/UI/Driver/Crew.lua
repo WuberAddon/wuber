@@ -206,11 +206,15 @@ D.screens.crew = function(parent)
 		local r = personRow(p)
 		safeScript(r.btn, "OnClick", function()
 			if not r.person then return end
+			if r.ask then return offer(r.person.name) end -- (2.9.15) their window is not in my crew: asked again
 			dr("RemoveCrew", r.person.name)
 			toast(W.Lf("%s is out of your crew", short(r.person.name)), "info")
 			D.Refresh(true)
 		end)
-		T.Tip(r.btn, W.L["Remove"], W.L["Takes them out of your crew. They're told, and are treated like anyone else again."])
+		T.Tip(r.btn, function() return r.ask and W.L["Ask again"] or W.L["Remove"] end, function()
+			return r.ask and W.L["Sends them a crew offer. They tap Yes in their Wuber. No answer? You can add them anyway as a helper."]
+				or W.L["Takes them out of your crew. They're told, and are treated like anyone else again."]
+		end)
 		return r
 	end)
 	s.head2 = T.Text(c, "caption", "glow", "LEFT", "bold")
@@ -317,6 +321,10 @@ D.screens.crew = function(parent)
 					if m.app == false then
 						says, tone, wuber = WizardMod.plainState(m.key, m.name)
 						if says or not wuber then bits[#bits + 1] = says or W.L["no Wuber"] end
+					elseif dr("NotLinked", m.key) then -- (2.9.15) on my list, but their own window is in no crew or in another one
+						says, tone = WizardMod.plainState(m.key, m.name)
+						bits[#bits + 1] = says or W.L["not linked yet"]
+						tone = tone or "red"
 					elseif m.silent then bits[#bits + 1] = W.L["not heard lately"] end
 					-- (2.4.8) in the group but disconnected: does not count for Open
 					local offline = m.here ~= false and dr("CrewOffline", m.key) == true

@@ -154,6 +154,7 @@ test("mutation queue: a helper hands the lead over at once, and does not ask aga
 	T.settle(w)
 	b.W.Drive.char().crew = { T.ANA }
 	b.W.Drive.char().captain = T.ANA
+	a.W.Drive.char().crew = { { name = T.BEA, role = "helper", app = true } } -- (2.9.15: a captain who does not know her sends her home)
 	w:group({ T.BEA, T.ANA })
 	w:advance(2)
 	ok(a.W.Drive.SetOpen(true), "the driver is open")

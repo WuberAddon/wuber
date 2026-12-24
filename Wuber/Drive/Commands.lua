@@ -208,9 +208,11 @@ end
 function C.team(arg)
 	if arg:lower() == "clear" or arg:lower() == "leave" then
 		if call("IsCaptain") then
+			local names = {} -- (first the names: each removal rewrites the list that DR.Crew hands out)
 			for _, m in ipairs(call("Crew") or {}) do
-				if type(m) == "table" and m.key ~= W.myKey then call("RemoveCrew", m.name) end
+				if type(m) == "table" and m.key ~= W.myKey then names[#names + 1] = m.name end
 			end
+			for _, name in ipairs(names) do call("RemoveCrew", name) end
 			say(W.L["Your crew is cleared."])
 		else
 			call("LeaveCrew")

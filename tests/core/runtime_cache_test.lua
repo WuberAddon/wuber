@@ -54,6 +54,7 @@ test("Core.Runtime: old build keys in blockedBuild and provenBuild are pruned on
 	local c = T.rider(w, "Bob", {
 		saved = {
 			Wuber = {
+				blockedSure = true, -- (2.9.15: marks kept since the wrong guesses were forgotten)
 				blockedBuild = { ["70938"] = { trade = true }, ["70959"] = { chat = true }, [cur] = { invite = true } },
 				provenBuild = { ["70938"] = { summon = true }, ["70959"] = { trade = true }, [cur] = { summon = true } },
 			},
