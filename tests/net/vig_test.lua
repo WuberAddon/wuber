@@ -144,6 +144,62 @@ test("vig proof: a rider who misses the one on the channel asks once and has the
 	T.clean(w)
 end)
 
+-- (the channel carries the proof once in some minutes: whoever logs in between has to ask)
+test("vig proof: a rider who logs in between two of them on the channel asks for it soon, and once", function()
+	for seed = 1, 3 do
+		local w = T.newWorld({ seed = seed })
+		local d = client(w, GOLD, { light = true, driver = true })
+		claimant(d, "real")
+		T.settle(w)
+		ok(d.W.SetDriving(true) ~= false, "online")
+		w:advance(60 + 40 * seed)
+		local r = client(w, SPY, { light = true })
+		w:advance(1)
+		Swarm.setWindow(r, true)
+		local key, row, gold = r.W.Key(GOLD), nil, nil
+		for s = 1, 120 do
+			w:advance(1)
+			row = row or r.W.drivers[key] and s
+			gold = gold or r.W.IsVig(key) and s
+		end
+		ok(row and gold, "seed " .. seed .. ": listed and proven")
+		ok(gold - row <= 30, "seed " .. seed .. ": proven " .. gold - row .. " s after the row was there")
+		eq(asks(w, SPY), 1, "seed " .. seed .. ": one question")
+		T.clean(w)
+	end
+end)
+
+test("vig proof: a moment in which my world is not known forgets nothing; another world does, also after such a moment", function()
+	local w, _, r, key = scene({ mark = "real" })
+	hear(w, r, "Thief Lock", { flag = "1", held = "1" })
+	prove(w, r, "Thief Lock", (V.proof(OTHER)))
+	w:advance(100)
+	eq(r.W.IsVig(key), true, "proven")
+	eq(r.W.IsHidden("Thief Lock"), true, "and a wrong one left out")
+	local W, known, asked = r.W, r.W.RulesetKnown, asks(w, SPY)
+	W.RulesetKnown = function() end
+	for _ = 1, 5 do
+		w:advance(1)
+		eq(W.IsVig(key), true, "not known: as it was")
+	end
+	W.RulesetKnown = known
+	w:advance(5)
+	eq(W.IsVig(key), true, "known again")
+	eq(W.IsHidden("Thief Lock"), true, "the wrong one is still left out")
+	eq(asks(w, SPY), asked, "nothing is asked again")
+	-- not known, and then another one
+	W.RulesetKnown = function() end
+	w:advance(3)
+	W.RulesetKnown = function() return "EU-RP" end
+	w:advance(2)
+	eq(W.IsVig(key), false, "another world: what was judged in the first one is gone")
+	eq(W.IsHidden("Thief Lock"), false, "for the wrong one too")
+	w:advance(60)
+	eq(W.IsVig(key), false, "and the proof does not count there")
+	W.RulesetKnown = known
+	T.clean(w)
+end)
+
 test("vig proof: a VIG rider shows the proof to the driver they book, once", function()
 	local w, d, r, key = scene()
 	claimant(r, "real")
