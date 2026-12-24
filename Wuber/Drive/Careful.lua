@@ -857,14 +857,13 @@ function DR.OfferedPrice(text)
 end
 
 -- (2.9.15) The whisper back names the price, so many say it too: "summon UC 60s", "summon UC for 60s", "inv 60s". The gate above
--- reads a price without an asking word as an advert. A whisper that names one amount, and that one covers what they pay (fare),
--- is read without it: returns those words when they are a clear request (DR.Careful's own answer to them), else nil.
--- "summons UC 60s" is an advert's wording: only from somebody who was told a price (told).
-function DR.AskAtFare(text, sender, fare, told)
+-- reads a price without an asking word as an advert, and from somebody we told no price it stays one ("summon 5g"). The answer of
+-- somebody we did tell (Drive.Queue, fareNamed) that names one amount, which covers what they pay (fare), is read without it:
+-- returns those words when they are a clear request (DR.Careful's own answer to them), else nil.
+function DR.AskAtFare(text, sender, fare)
 	if type(text) ~= "string" then return nil end
 	local found, s = amounts(text)
 	if #found ~= 1 or found[1].v <= 0 or found[1].v < (tonumber(fare) or 0) then return nil end
-	if not told and s:find("%f[%a]summ?o?n?s%f[%A]") then return nil end
 	local plain = s:sub(1, found[1].from - 1):gsub("%f[%a]for%s*$", "") .. " " .. s:sub(found[1].to + 1)
 	if DR.Careful(plain, "whisper", sender) ~= "invite" or oopsReason(text, sender, true) then return nil end
 	return plain

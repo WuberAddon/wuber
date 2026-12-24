@@ -440,13 +440,14 @@ test("v2915 whisper: an answer that names the price is taken like one that doesn
 	T.clean(w)
 end)
 
-test("v2915 whisper: who was told nothing and names today's price is taken at it; less than that goes the old way", function()
+test("v2915 whisper: who was told no price, or names less than theirs, goes the old way", function()
 	local w, a, DR = world({ price = 6000 })
-	eq(answer(w, a, "Dan Miller", "summon Org 60s"), 6000)
-	eq(invited(w, "Dan Miller"), 1)
-	drop(w, DR, "Dan Miller")
-	eq(answer(w, a, "Eve Moss", "summon Org for 1g"), 6000, "never more than the price")
-	drop(w, DR, "Eve Moss")
+	for i, text in ipairs({ "summon Org 60s", "summon Org for 1g", "summon 5g", "inv 60s" }) do
+		local who = "Asker" .. letters(i):lower() .. " Moss"
+		eq(answer(w, a, who, text), nil, text .. ", from a stranger: it may be an advert")
+		eq(DR.customers[key(who)] and DR.customers[key(who)].state, "lead", text .. ": listed for a click")
+		eq(invited(w, who), 0, text)
+	end
 	eq(answer(w, a, "Fay Wood", "summon Org 55s"), nil)
 	eq(DR.customers[key("Fay Wood")], nil, "less: skipped, as before")
 	eq(answer(w, a, "Gil Moss", "summon Org for free"), nil, "nothing is no price")
@@ -519,9 +520,13 @@ end)
 
 test("v2915 whisper: words the driver marked as a wrong invite stay marked with the price in them", function()
 	local w, a, DR = world({ price = 6000 })
+	ask(w, "Dan Miller")
 	eq(answer(w, a, "Dan Miller", "inv 60s"), 6000, "control")
 	local c = DR.customers[key("Dan Miller")]
 	eq(DR.Oops(c), true, "setup: Oops")
+	drop(w, DR, "Dan Miller")
+	ask(w, "Eve Moss")
+	eq(heard(w, "Eve Moss"), 1, "setup")
 	eq(answer(w, a, "Eve Moss", "inv 60s"), nil, "the same words from somebody else")
 	eq(invited(w, "Eve Moss"), 0)
 	T.clean(w)

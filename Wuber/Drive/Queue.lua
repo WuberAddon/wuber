@@ -720,15 +720,13 @@ function DR.NotRider(c)
 	DR.Do("DROP", c.name)
 end
 
--- (2.9.15) The words of a whisper that names the fare (DR.AskAtFare), without it; nil when it names less, or right after a ride:
--- then a price may well be about that one.
-local function fareNamed(key, name, text, c)
-	if not DR.AskAtFare then return nil end
+-- (2.9.15) The words of an answer that names the fare our whisper back told them (DR.AskAtFare), without it; nil when it names
+-- less, when we told them none for this place, or when they have ridden since (DR.ToldFare).
+local function fareNamed(key, name, text)
 	local _, place = askedFor(text)
 	place = place or not multi() and (servedNow() or {})[1] or nil
-	local told = DR.ToldFare and DR.ToldFare(key, place) ~= nil
-	if not told and (c and c.state == "done" or GetTime() - (DR.finished[key] or -DR.LEFT_EARLY_KEEP) < DR.LEFT_EARLY_KEEP) then return nil end
-	return DR.AskAtFare(text, name, DR.FareFor(name, place), told)
+	if not (DR.AskAtFare and DR.ToldFare and DR.ToldFare(key, place)) then return nil end
+	return DR.AskAtFare(text, name, DR.FareFor(name, place))
 end
 
 local function onWhisper(text, sender)
@@ -781,8 +779,8 @@ local function onWhisper(text, sender)
 		-- whisper naming a price: skipped below our floor, or taken at their price (dealNow) when allowed
 		local verdict, why = "lead", nil
 		if DR.Careful then verdict, why = DR.Careful(text, "whisper", sender) end
-		-- (2.9.15) they name the price they were told, or today's: read as if they had only asked (never after a finished ride)
-		local plain = fareNamed(key, sender, text, c)
+		-- (2.9.15) they name the price they were told: read as if they had only asked
+		local plain = fareNamed(key, sender, text)
 		if plain then verdict, why = "invite", nil end
 		-- (one word alone from a rider whose ride has just ended, or who still stands in the group, starts no second ride and no
 		-- second fare: they are listed for a click. A rider who left has no row any more: DR.finished knows them)
