@@ -1045,12 +1045,19 @@ local function buildWhere(s, sheet)
 		t.title = whereText(t, "body", "white", "LEFT", "bold", tileW - 24); t.title:SetPoint("TOPLEFT", t, "TOPLEFT", 12, -10)
 		t.sub = whereText(t, "sub", "muted", "LEFT", "regular", tileW - 24); t.sub:SetPoint("TOPLEFT", t.title, "BOTTOMLEFT", 0, -3)
 		T.Press(t, { fill = t.bg })
+		function t.Seen(self) return self.was and now() - self.since < 0.6 and self.was or self.place end
+		t:HookScript("OnMouseDown", function(self) self.down = self:Seen() end)
 		safeScript(t, "OnClick", function(self)
+			-- (2.9.13) the tiles change places as drivers come and go: a tap picks the place the player saw here, the one of the mouse
+			-- down, or the one that stood here until a moment ago
+			local place = self.down or self:Seen()
+			self.down = nil
 			if self.somewhere then ui.homeList = true; if type(UI.RefreshNow) == "function" then UI.RefreshNow() else UI.Refresh(true) end; if s.search and s.search.edit then s.search.edit:SetFocus() end
-			elseif self.place then
-				ui.wherePlace, ui.whereKept, w.go.bell = self.place, { place = self.place, slot = i }, nil
-				local said = not self.grey and w.said[self.place]
-				if ui.placePrice then ui.placePrice.Pick(said and said.Read(self.place) or nil) end -- (UI.Secure)
+			elseif place then
+				ui.wherePlace, ui.whereKept, w.go.bell = place, { place = place, slot = i }, nil
+				local said = not (self.grey and place == self.place) and w.said[place]
+				self.was, self.place = nil, place -- (its own redraw is no change: the second click of a double-click picks the same)
+				if ui.placePrice then ui.placePrice.Pick(said and said.Read(place) or nil) end -- (UI.Secure)
 				UI.Refresh(true)
 			end
 		end)
@@ -1101,6 +1108,8 @@ local function updateWhere(s, all)
 	for i = 1, 3 do
 		local t, pk = w.tiles[i], picks[i]
 		if pk then
+			if t.place and t.opens == opens and not samePlace(t.place, pk.place) then t.was, t.since = t.place, now() end -- (another place than a moment ago)
+			t.opens = opens
 			t.place, t.grey, t.selected = pk.place, pk.minPrice == nil, samePlace(pk.place, selected)
 			w.said[pk.place] = w.said[pk.place] or KitMod.ReadPrice(samePlace)
 			w.said[pk.place].Say(pk.place, pk.high)
