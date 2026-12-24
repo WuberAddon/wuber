@@ -1061,6 +1061,7 @@ L["You saved about %s of flying · saved to your trips"] = "비행 약 %s 절약
 L["They're busy with another ride."] = "다른 탑승으로 바쁩니다."
 L["Their group is full right now."] = "지금은 파티가 가득 찼습니다."
 L["They've just closed for now."] = "방금 영업을 마감했습니다."
+L["They can't be reached from here right now."] = "지금 여기서는 연락할 수 없습니다."
 L["They can't take your request."] = "요청을 받을 수 없습니다."
 L["Their price has just changed."] = "가격이 방금 바뀌었습니다."
 L["Next best to the same place"] = "같은 장소로 가는 다음 추천"

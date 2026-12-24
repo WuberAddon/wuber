@@ -1061,6 +1061,7 @@ L["You saved about %s of flying · saved to your trips"] = "你节省了约%s的
 L["They're busy with another ride."] = "他们正忙于另一次行程。"
 L["Their group is full right now."] = "他们的小队现在已满。"
 L["They've just closed for now."] = "他们刚刚暂时关闭了。"
+L["They can't be reached from here right now."] = "目前无法从这里联系到他们。"
 L["They can't take your request."] = "他们无法接受你的请求。"
 L["Their price has just changed."] = "他们的价格刚刚变了。"
 L["Next best to the same place"] = "前往同一地点的次优选择"

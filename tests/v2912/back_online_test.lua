@@ -1,7 +1,8 @@
 -- 2.9.12: a driver who dropped offline while listed (a logout, another character, a lost connection) and is back is heard again.
 -- The whisper that finds them gone says "No player named", which takes them off the list and leaves their word on the channel out
 -- for 30 minutes: that is for drivers of another server, whom nobody here can whisper. A driver whose own word names my server is
--- not one of those. Everybody else stays out as before. Loaded by tests/run.lua with its helper table T.
+-- not one of those. (2.9.14: anybody else is asked by whisper at their next word, 45 s after the bounce or later: listed again when the
+-- whisper gets there. They were left out for 30 minutes, also those who had only logged out.) Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 local release = dofile(T.dir .. "/lib/release_dir.lua")(T)
@@ -78,9 +79,6 @@ end)
 for _, c in ipairs({
 	{ "of the other faction", { faction = "H" } },
 	{ "of another server and another server type", { code = "B", claim = "B" .. OTHER } },
-	{ "of another server with my server type", { claim = "A" .. OTHER } },
-	{ "who names no server", { claim = false } },
-	{ "who names neither server nor server type", { code = false, claim = false } },
 	{ "below the lowest fare", { price = 1 } },
 }) do
 	test("back online 2912: a driver " .. c[1] .. " stays out as before", function()
@@ -100,6 +98,33 @@ for _, c in ipairs({
 			say(w, r, word(c[2]))
 			eq(row(r), nil, "their word on the channel lists nobody")
 		end
+		T.clean(w)
+	end)
+end
+
+for _, c in ipairs({
+	{ "of another server with my server type", { claim = "A" .. OTHER } },
+	{ "who names no server", { claim = false } },
+	{ "who names neither server nor server type", { code = false, claim = false } },
+}) do
+	test("back online 2912: a driver " .. c[1] .. " is listed again when a whisper gets there, not on their word alone", function()
+		local w, r = rider()
+		say(w, r, word(c[2]))
+		if row(r) then ask(w, r) end
+		eq(row(r), nil, "gone")
+		w:advance(50)
+		local before = asked(w)
+		say(w, r, word(c[2]))
+		eq(asked(w) - before, 1, "their next word: asked")
+		w:advance(20)
+		eq(row(r), nil, "nobody there: not listed")
+		w:advance(300)
+		w:addBot(LOCK, { faction = "Alliance" })
+		say(w, r, word(c[2]))
+		eq(row(r), nil, "on again: their word alone lists nobody yet")
+		w:advance(12)
+		ok(row(r), "the whisper did not bounce: listed again")
+		eq(asked(w) - before, 2, "with one more question")
 		T.clean(w)
 	end)
 end

@@ -1063,6 +1063,7 @@ L["You saved about %s of flying · saved to your trips"] = "Вы сэконом�
 L["They're busy with another ride."] = "Он занят другой поездкой."
 L["Their group is full right now."] = "Его группа сейчас заполнена."
 L["They've just closed for now."] = "Он только что закрылся."
+L["They can't be reached from here right now."] = "Сейчас с ним отсюда не связаться."
 L["They can't take your request."] = "Он не может принять ваш запрос."
 L["Their price has just changed."] = "Его цена только что изменилась."
 L["Next best to the same place"] = "Следующий лучший до того же места"

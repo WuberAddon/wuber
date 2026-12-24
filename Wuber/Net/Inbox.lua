@@ -130,6 +130,7 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 		if slots.noteVersion then W.Safe("old client", slots.noteVersion, key, kind, f) end
 	end
 	BaseMod.backOnline(key, chan ~= "WHISPER") -- over any route: she is on, whatever "No player named" said before (channel does not clear whisper-bounce rejection)
+	if chan == "WHISPER" then BeaconsMod.reached(key) end -- (2.9.14: whispers go both ways between us)
 	if chan == "GUILD" or chan == "PARTY" or chan == "RAID" then
 		-- the guild and group route (Net.GroupRoute): only a Q (answered by whisper, the asker never pushed to) and a K
 		-- (names to ask, never shown). Everything else here is dropped: no D or X counted, no contact, no K back, no
@@ -183,6 +184,7 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 		-- AUD-42: a hidden driver who signs off is gone too (Show all hidden drivers must not bring her back)
 		if W.hiddenDrivers and W.hiddenDrivers[key] then W.hiddenDrivers[key] = nil end
 		if fb.direct then fb.direct[key] = nil end -- she closed: her name is in no K of ours until her next D
+		if fb.unreached[key] then fb.unreached[key].word = nil end -- ... and what she said before counts no more
 		if DiscoveryMod.directoryGone then DiscoveryMod.directoryGone(key) end -- ... nor in a founder's
 		if W.RINGS_ON then W.Mod("Net.RingList").saidX(key) end -- rings
 	elseif kind == "Q" then
@@ -397,6 +399,7 @@ W.OnLogin(function()
 	round.loginAt = now()
 	db().ruleset = W.RulesetSure() -- for tools/build-seeds.js and the Wuber Helper (2.8.2: never a guess)
 	W.Safe("restore finished", W.RestoreFinished)
+	W.Safe("restore reach", BeaconsMod.restoreReach)
 	local fxm = W.Mod("FX.Moments") -- (it loads later: its moments for the saved ride are marked seen first)
 	if fxm and fxm.markRestored then W.Safe("restore moments", fxm.markRestored) end
 	W.Safe("restore ride", restoreRide)

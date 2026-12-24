@@ -243,7 +243,7 @@ function DL.Sorted(order, filter)
 		for _, d in ipairs(list) do
 			if isVigKey(d.key) and (order == "ready" or DL.FreeOnly(d)) then vig[d] = true end -- ("best", "offer": the mark of one who is not free counts for nothing)
 			if best then stand[d] = W.VigStanding(d) end
-			if W.LetDown(d.key) then down[d] = true end
+			if W.LetDown(d.key) or W.Unchecked(d.key) then down[d] = true end -- (2.9.14: or not known yet whether a whisper gets there)
 			cost[d] = best and steps(d) or W.OrderPrice(d)
 		end
 		if order == "offer" then shareCloseFares(list) end

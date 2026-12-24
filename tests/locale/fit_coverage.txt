@@ -941,6 +941,7 @@ drawn	Their summon comes before the others
 drawn	Theme
 drawn	Then: %s
 drawn	They came to click the portal: never billed
+drawn	They can't be reached from here right now.
 drawn	They paid some other way (Ctrl-click)
 drawn	Thirsty? A Mage can bring it.
 drawn	This Mage hasn't said what they can make.

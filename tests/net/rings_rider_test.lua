@@ -455,6 +455,12 @@ READERS["Net/Beacons.lua"] = READERS["Net/Beacons.lua"] + 1
 -- a told row never counts.
 READERS["Net/ChannelScale.lua"] = 7
 
+-- (2.9.14, whom my whispers get to. Net/Beacons.lua, two lines: the rows whose question is still to go, and the rows to ask after a
+-- heard driver bounced: a told row is left out of both, it is asked at a turn as before. Net/Rides.lua, one line: the row a bounce
+-- takes off the list: a told one is remembered as not reached and says nothing about the others. No toast, save, count, auto-pick or booking.)
+READERS["Net/Beacons.lua"] = READERS["Net/Beacons.lua"] + 2
+READERS["Net/Rides.lua"] = READERS["Net/Rides.lua"] + 1
+
 test("rings rider: the readers of the driver table are the ones decided on: a new reader must be judged against a told row", function()
 	local files, root = R.wuberFiles()
 	local found = {}

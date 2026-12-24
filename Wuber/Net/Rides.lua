@@ -427,6 +427,7 @@ W.On("CHAT_MSG_SYSTEM", function(text)
 		fb.offlineUntil[key] = now() + (seed and NETK.OFFLINE_FOUNDER or NETK.OFFLINE_FOR)
 		fb.riders[key] = nil
 		if fb.direct then fb.direct[key] = nil end -- (her name is in no K of ours until she is heard herself)
+		W.Mod("Net.Beacons").bounced(key, W.drivers[key] or W.hiddenDrivers[key], fb.unconfirmed[key] ~= nil)
 		if fb.unconfirmed and fb.unconfirmed[key] then
 			-- a name from gossip nobody plays: dropped, not taken again for 30 min
 			fb.unconfirmed[key] = nil
@@ -448,6 +449,7 @@ W.On("CHAT_MSG_SYSTEM", function(text)
 	end
 	local r = W.ride
 	if r and r.driverKey == key and (r.state == "requesting" or r.state == "accepted") then
+		r.unreached = true -- (2.9.14: the driver never got it and closed nothing; the screen says so)
 		if booking.active and r.id == booking.rideId then
 			bookingAdvanceOrEnd(r, "declined", "closed")
 			return

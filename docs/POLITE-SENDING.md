@@ -14,7 +14,7 @@ Every limit on what Wuber sends to other players, in plain sentences, each with 
 | After a channel ping with no other player heard on the channel, a rider asks for a rejoin after this many seconds, only if its own ping did not come back on the channel either; Net.Base refuses it. (2.6.5: no whisper round any more: a looking rider asks open drivers in turn.) | `NETK.SILENT_AFTER` | 75 | `Wuber/Net/Discovery.lua` |
 | A channel rejoin is asked for at most once per this many seconds, and never by a client that has heard its own message or another player on the channel since it joined; Net.Base refuses it, so the channel is not left. | `NETK.REJOIN_GAP` | 300 | `Wuber/Net/Discovery.lua` |
 | At most one whispered Q to the same driver per this many seconds. | `NETK.Q_GAP` | 45 | `Wuber/Net/Discovery.lua` |
-| At most this many whispered Qs in any 60 seconds, except the one opening round of at most 40, at most once per 120 s, and a rider's confirm turn (up to 2 above it: RingRider `K.CONFIRM_MAX`). | `NETK.Q_CAP` | 16 | `Wuber/Net/Discovery.lua` |
+| At most this many whispered Qs in any 60 seconds, except the one opening round of at most 40, at most once per 120 s, and a rider's confirm turn (up to 2 above it: RingRider `K.CONFIRM_MAX`). (2.9.14) In the minute of an opening round the questions of `NETK.REACH_PING_GAP` may use what is left of that round's 40. | `NETK.Q_CAP` | 16 | `Wuber/Net/Discovery.lua` |
 | Opening the Wuber window asks at most this many known drivers at once. | `NETK.OPEN_MAX` | 40 | `Wuber/Net/Discovery.lua` |
 | An opening burst runs at most once per this many seconds. | `NETK.OPEN_BURST_GAP` | 120 | `Wuber/Net/Discovery.lua` |
 | A driver heard on the channel this recently (seconds) gets no whispered Q. | `NETK.CHANNEL_FRESH` | 90 | `Wuber/Net/Discovery.lua` |
@@ -81,7 +81,7 @@ GLOW UP adds no message: its bars are one character on the beacon, and only a ch
 | Limit | Constant | Value | Where |
 |---|---|---|---|
 | A rider sends Q at most once per this many seconds. | `NETK.PING_GAP` | 20 | `Wuber/Net/Base.lua` |
-| A channel driver with no realm type gets at most one reachability Q whisper per this many seconds. | `NETK.REACH_PING_GAP` | 1800 | `Wuber/Net/Beacons.lua` |
+| A channel driver with no realm type gets at most one reachability Q whisper per this many seconds. (2.9.14) So does one who says another type than mine, listed while mine is in doubt. For as long after a driver bounced ("No player named") who had just been heard, so does every other listed driver nothing vouches for: my own type not known or in doubt, or only picked. A name that bounced gets the next one for its own word on the channel: at once when it had been silent, else 45 s, then 5, then 30 minutes after its bounces in a row (`NETK.REACH_AGAIN`; only a bounce of such a question counts). All of them count in `NETK.Q_CAP`: the last ones up to all of it, the others up to 4 less. | `NETK.REACH_PING_GAP` | 1800 | `Wuber/Net/Beacons.lua` |
 | After the driver's note that the summon is under way or finishing, a rider whose game has not asked them for it says "no summon here" (kind V, word nosummon), once per note; nothing is repeated. | `NETK.OFFER_WAIT` | 20 | `Wuber/Net/Base.lua` |
 | R is sent once more after this many seconds without A or N. | `NETK.RESEND_AFTER` | 8 | `Wuber/Net/Base.lua` |
 | A booking asks at most this many open drivers one after another. | `NETK.BOOK_MAX` | 3 | `Wuber/Net/Base.lua` |

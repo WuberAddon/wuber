@@ -1061,6 +1061,7 @@ L["You saved about %s of flying · saved to your trips"] = "Vous avez économis�
 L["They're busy with another ride."] = "Il est occupé avec une autre course."
 L["Their group is full right now."] = "Son groupe est complet pour le moment."
 L["They've just closed for now."] = "Il vient de fermer pour le moment."
+L["They can't be reached from here right now."] = "Impossible de le joindre d'ici pour le moment."
 L["They can't take your request."] = "Il ne peut pas prendre votre demande."
 L["Their price has just changed."] = "Son prix vient de changer."
 L["Next best to the same place"] = "Meilleure option vers le même lieu"

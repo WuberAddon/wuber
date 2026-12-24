@@ -1365,6 +1365,8 @@ local function pruneFallback(t)
 	older(fb.direct, NETK.GOSSIP_FRESH)
 	older(fb.routeHeard, NETK.ADVERT_FRESH)
 	older(fb.bounced, NETK.BOUNCE_KEEP)
+	older(fb.bounceAt, NETK.BOUNCE_KEEP)
+	older(fb.unreached, NETK.BOUNCE_KEEP)
 	for k, until_ in pairs(fb.offlineUntil) do
 		if t >= until_ then fb.offlineUntil[k] = nil end
 	end
