@@ -14,7 +14,7 @@ Every limit on what Wuber sends to other players, in plain sentences, each with 
 | After a channel ping with no other player heard on the channel, a rider asks for a rejoin after this many seconds, only if its own ping did not come back on the channel either; Net.Base refuses it. (2.6.5: no whisper round any more: a looking rider asks open drivers in turn.) | `NETK.SILENT_AFTER` | 75 | `Wuber/Net/Discovery.lua` |
 | A channel rejoin is asked for at most once per this many seconds, and never by a client that has heard its own message or another player on the channel since it joined; Net.Base refuses it, so the channel is not left. | `NETK.REJOIN_GAP` | 300 | `Wuber/Net/Discovery.lua` |
 | At most one whispered Q to the same driver per this many seconds. | `NETK.Q_GAP` | 45 | `Wuber/Net/Discovery.lua` |
-| At most this many whispered Qs in any 60 seconds, except the one opening round of at most 40, at most once per 120 s, and a rider's confirm turn (up to 2 above it: RingRider `K.CONFIRM_MAX`). (2.9.14) In the minute of an opening round the questions of `NETK.REACH_PING_GAP` may use what is left of that round's 40. | `NETK.Q_CAP` | 16 | `Wuber/Net/Discovery.lua` |
+| At most this many whispered Qs in any 60 seconds, except the one opening round of at most 40, at most once per 120 s, and a rider's confirm turn (up to 2 above it: RingRider `K.CONFIRM_MAX`). (2.9.14) In the minute of an opening round the questions of `NETK.REACH_PING_GAP` may use what is left of that round's 40. (2.9.15) A rider's questions for VIG proofs come on top (`NETK.VIG_OWN`). | `NETK.Q_CAP` | 16 | `Wuber/Net/Discovery.lua` |
 | Opening the Wuber window asks at most this many known drivers at once. | `NETK.OPEN_MAX` | 40 | `Wuber/Net/Discovery.lua` |
 | An opening burst runs at most once per this many seconds. | `NETK.OPEN_BURST_GAP` | 120 | `Wuber/Net/Discovery.lua` |
 | A driver heard on the channel this recently (seconds) gets no whispered Q. | `NETK.CHANNEL_FRESH` | 90 | `Wuber/Net/Discovery.lua` |
@@ -249,12 +249,13 @@ Nothing goes out in combat or in an instance, with "Share drivers with my guild 
 
 ## VIG marks (kind VG, 2.9.6)
 
-A driver who shows the mark proves it with a VG; a rider asks for a missing one with an ordinary whispered Q (field 11), inside `NETK.Q_CAP`, only with the Wuber window open and never in combat, an instance or a ride.
+A driver who shows the mark proves it with a VG; a rider asks for a missing one with an ordinary whispered Q (field 11), only with the Wuber window open and never in combat, an instance or a ride. (2.9.15) A question that goes to that driver anyway asks for the proof as well. The others are counted apart from `NETK.Q_CAP` (`NETK.VIG_OWN`) and take none of its room, nor of the reach questions'; four places in the outbox stay free for these, and ride messages go before all of them.
 
 | Limit | Constant | Value | Where |
 |---|---|---|---|
 | A rider asks the same driver for the proof at most this many times a session. | `NETK.VIG_ASKS` | 3 | `Wuber/Net/Vig.lua` |
-| ... with at least this many seconds between two questions. | `NETK.VIG_ASK_GAP` | 180 | `Wuber/Net/Vig.lua` |
+| ... with at least this many seconds between two questions. (2.9.15) A driver who says they hold a proof is asked the second time after 20 s and the third time 65 s after that (`NETK.VIG_AGAIN`). | `NETK.VIG_ASK_GAP` | 180 | `Wuber/Net/Vig.lua` |
+| (2.9.15) Questions of their own for proofs, to all drivers together, in any 70 seconds. | `NETK.VIG_OWN` | 6 | `Wuber/Net/Vig.lua` |
 | A driver's proof follows her D on the channel at most once in this many seconds. | `NETK.VIG_CHANNEL` | 300 | `Wuber/Net/Vig.lua` |
 | The proof is whispered to the same player at most once in this many seconds, and only to one who asks (or, by a rider, to the driver being booked). | `NETK.VIG_REPLY` | 60 | `Wuber/Net/Vig.lua` |
 | ... and to all players together at most this many times in 60 seconds. | `NETK.VIG_PER_MIN` | 12 | `Wuber/Net/Vig.lua` |
