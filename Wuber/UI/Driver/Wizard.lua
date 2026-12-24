@@ -199,7 +199,7 @@ local function paintPerson(r, p, mode, picks)
 	end
 	-- (text fit group 6) a button wider than the word Add (its longer forms in French, Spanish...) takes a line of its own under the
 	-- words, at the right: the name and its line keep the row's width
-	local under = btnShown and (btnW > 104 or r.ask and btnW > 84 or (anyway == true and T.poppins == false))
+	local under = btnShown and (btnW > 104 or (anyway == true and T.poppins == false))
 	r.btn:ClearAllPoints()
 	if under then r.btn:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -10, 8) else r.btn:SetPoint("RIGHT", r, "RIGHT", -10, 0) end
 	local right = (btnShown and not under) and -(btnW + 16) or -12
