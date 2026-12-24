@@ -78,12 +78,12 @@ test("14b reply button: mid-ride click sends one whisper, marks hand, shows whis
 	local title, body = tipOf(a, btn)
 	eq(title, "Reply", "tooltip title is Reply")
 	ok(body:find("Whispers them Wuber's reply, once.", 1, true), "live tooltip has approved sentence: " .. body)
-	ok(body:find(DR.ReplyText("Orgrimmar"), 1, true), "live tooltip includes exact whisper line")
+	ok(body:find(DR.ReplyText("Orgrimmar", DR.EffectivePrice()), 1, true), "live tooltip includes exact whisper line")
 
 	a:clickOn(btn)
 	local ws = w:whispersTo("Dan Miller")
 	eq(#ws, 1, "one whisper sent on Reply click")
-	eq(ws[1].text, DR.ReplyText("Orgrimmar"), "whisper matches DR.ReplyText")
+	eq(ws[1].text, DR.ReplyText("Orgrimmar", DR.EffectivePrice()), "whisper matches DR.ReplyText")
 	local st, code = DR.ReplyStatus(c)
 	eq(st, "sent", "ReplyStatus is sent")
 	eq(code, "S1", "code is S1")
@@ -287,11 +287,11 @@ test("14b reply button: kept limits grey with right tooltip or hide per override
 	expectGrey("in combat", BUSY_TIP)
 	w:leaveCombat(a)
 
-	-- in a raid
+	-- (2.9.15) in a raid group in the open: live, as in a party
 	w:addBot(T.BOB, { spot = "Orgrimmar", faction = fac })
 	w:group({ T.ANITA, T.BOB })
 	a.player.group.raid = true
-	expectGrey("in a raid", BUSY_TIP)
+	eq(paintLead(a, r, c).live, true, "in a raid group: button live")
 	a.player.group.raid = false
 	a.player.group = nil
 	w:player(T.BOB).group = nil

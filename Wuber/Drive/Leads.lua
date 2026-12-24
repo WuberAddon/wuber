@@ -36,9 +36,8 @@ DR.REPLY_CODES = {
 	["wuber tag"] = "N2",
 	-- N3: mid-ride
 	["a ride is in progress"] = "N3",
-	-- N4: combat, raid or instance
+	-- N4: combat or instance
 	["in combat"] = "N4",
-	["in a raid"] = "N4",
 	["in an instance"] = "N4",
 	-- N5: paused, away, between places or last ride
 	["not open"] = "N5",
@@ -205,9 +204,7 @@ function DR.ManualReplyState(c)
 	if not DR.CanManualReply then return nil end
 	local can, placeOrWhy = DR.CanManualReply(c)
 	if can then
-		local dealPrice = DR.AgreedPrice and DR.AgreedPrice(c) or nil
-		local line = (dealPrice and DR.DealText and DR.DealText(placeOrWhy, dealPrice))
-			or (DR.ReplyText and DR.ReplyText(placeOrWhy)) or ""
+		local line = DR.ReplyLine(c.name, placeOrWhy, DR.AgreedPrice and DR.AgreedPrice(c) or nil) or ""
 		local head = W.L["Whispers them Wuber's reply, once."]
 		local tip = line ~= "" and (head .. "\n" .. line) or head
 		return "live", tip, placeOrWhy

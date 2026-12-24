@@ -1,7 +1,7 @@
 -- Module: Drive.Careful
 -- Purpose: Strict auto-invite gate DR.Careful(text, channel, sender) and oops learning for whispers and public chat.
 -- API: W.Drive, DR.Careful, DR.CanOops, DR.Oops, DR.CanFalseLead, DR.MarkFalseLead, DR.FalseLead, DR.FalseLeadLog, DR.FalseLeadNames, DR.OopsPortal, DR.OopsForget, DR.OopsLog, DR.RecordUnsure, DR.UnsureLog, DR.ClearUnsure,
---   DR.OfferedPrice, DR.PriceFor, DR.OfferBelowPrice, DR.LowestPrice, DR.SetLowestPrice, DR.OfferDeal, DR.OfferVerdict, DR.SellerLine
+--   DR.OfferedPrice, DR.AskAtFare (2.9.15), DR.PriceFor, DR.OfferBelowPrice, DR.LowestPrice, DR.SetLowestPrice, DR.OfferDeal, DR.OfferVerdict, DR.SellerLine
 -- Internals: IsWhisperIf
 -- Uses: Drive.Places
 -- Later: Drive.Queue, Drive.Log (DR.AskedFor, DR.Remove, DR.Changed, DR.CountWrong at run time), UI.Bug (UI.Bug.MakeNameScrubber, UI.Bug.ScrubNames at run time)
@@ -778,11 +778,8 @@ local function wordsBefore(s, i)
 	return a, b
 end
 
--- The price a public line offers, in copper: "70s", "70 silver", "1g", "1.5g", "1g50s", "50c", "free". A tip is extra money, so the word tip alone is no price.
--- nil when it names none (a bare number is no price), or names several and none stands next to a word like
--- pay / for / paying / offering.
-function DR.OfferedPrice(text)
-	if type(text) ~= "string" then return nil end
+-- The amounts a line names: { v = copper, mark, tip, from, to = where it stands in s }, and s, the line in lower case.
+local function amounts(text)
 	local s = (text:lower():gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
 	local found, i, n = {}, 1, #s
 	while i <= n do
@@ -816,7 +813,7 @@ function DR.OfferedPrice(text)
 				local a, b = wordsBefore(s, i)
 				if not (TIME_MARK[b or ""] and total < 10000) then
 					found[#found + 1] = { v = math.floor(total + 0.5), mark = (PAY_MARK[a or ""] or PAY_MARK[b or ""]) and true or false,
-						tip = (TIP_MARK[a or ""] or TIP_MARK[b or ""]) and true or false }
+						tip = (TIP_MARK[a or ""] or TIP_MARK[b or ""]) and true or false, from = i, to = cur - 1 }
 				end
 			end
 			i = math.max(cur, i + #numStr)
@@ -824,6 +821,15 @@ function DR.OfferedPrice(text)
 			i = i + 1
 		end
 	end
+	return found, s
+end
+
+-- The price a public line offers, in copper: "70s", "70 silver", "1g", "1.5g", "1g50s", "50c", "free". A tip is extra money, so the word tip alone is no price.
+-- nil when it names none (a bare number is no price), or names several and none stands next to a word like
+-- pay / for / paying / offering.
+function DR.OfferedPrice(text)
+	if type(text) ~= "string" then return nil end
+	local found, s = amounts(text)
 	if #found == 0 then
 		local words = {}
 		for w in s:gmatch("%a+") do words[#words + 1] = w end
@@ -848,6 +854,20 @@ function DR.OfferedPrice(text)
 	end
 	if only then return only end
 	return marked or nil
+end
+
+-- (2.9.15) The whisper back names the price, so many say it too: "summon UC 60s", "summon UC for 60s", "inv 60s". The gate above
+-- reads a price without an asking word as an advert. A whisper that names one amount, and that one covers what they pay (fare),
+-- is read without it: returns those words when they are a clear request (DR.Careful's own answer to them), else nil.
+-- "summons UC 60s" is an advert's wording: only from somebody who was told a price (told).
+function DR.AskAtFare(text, sender, fare, told)
+	if type(text) ~= "string" then return nil end
+	local found, s = amounts(text)
+	if #found ~= 1 or found[1].v <= 0 or found[1].v < (tonumber(fare) or 0) then return nil end
+	if not told and s:find("%f[%a]summ?o?n?s%f[%A]") then return nil end
+	local plain = s:sub(1, found[1].from - 1):gsub("%f[%a]for%s*$", "") .. " " .. s:sub(found[1].to + 1)
+	if DR.Careful(plain, "whisper", sender) ~= "invite" or oopsReason(text, sender, true) then return nil end
+	return plain
 end
 
 -- What the driver asks for a ride to this place (copper). One price for every place today.

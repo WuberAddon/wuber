@@ -64,7 +64,7 @@ end
 
 local ENGLISH = {
 	listNote = "Note for riders", why = "it has a long number in it",
-	notes = "Wuber won't whisper the same person twice in an hour, and never in combat, in a raid, in an instance or during a ride.",
+	notes = "Wuber won't whisper the same person twice in an hour, and never in combat, in an instance or during a ride.",
 	sending = "What Wuber sends",
 	kw = "privacy limits limit hidden messages message whispers sending sent spam rate how many often chat addon thank thanks",
 	helpTitle = "How Wuber finds drivers",

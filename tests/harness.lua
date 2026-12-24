@@ -9,8 +9,8 @@
 --   * chat lines (SendChatMessage) are blocked for addons; a whisper goes out only from a
 --     secure macro button clicked by the player. ONE exception (Wuber 2.4, the author's rule of
 --     21 Nov 2026): the auto-reply whisper from Wuber/Drive/AutoReply.lua, inside the limits of
---     H.replyRule (a whisper only, a full two-part name, nobody in the group, never in combat, a
---     raid or an instance, once per player per hour; a Reply button click may send again after a
+--     H.replyRule (a whisper only, a full two-part name, nobody in the group, never in combat or an
+--     instance, once per player per hour; a Reply button click may send again after a
 --     newer public line from that player and at least H.REPLY_AGAIN seconds). A SECOND and last exception (the decisions
 --     round, the author's yes of 21 Nov 2026 22:28): a line Wuber sends by itself from
 --     Wuber/Drive/AutoLines.lua, inside the limits of H.linesRule (a whisper only, only to a rider
@@ -4082,7 +4082,7 @@ end
 -- 21 Nov 2026): Wuber's auto-reply whisper. The game lets an addon whisper without a click (proved in game);
 -- Wuber's own rule is narrower, and the fake client holds it to that rule: a WHISPER, sent from the one call
 -- site H.REPLY_SITE, to a full two-part name, never to the sender or anyone in the sender's group, never in
--- combat, in a raid or in an instance, and at most once per player per H.REPLY_EVERY seconds.
+-- combat or in an instance (2.9.15: a raid group outside one is a party with more seats), and at most once per player per H.REPLY_EVERY seconds.
 -- Returns nil when the line may go, else why not (the caller records a violation). src: the calling file
 -- (a test may pass it; else the nearest addon file on the stack).
 H.REPLY_SITE = "Wuber/Drive/AutoReply.lua"
@@ -4109,7 +4109,6 @@ function H.replyRule(w, client, kind, target, src)
 	if t and t == p then return "a whisper to yourself" end
 	if t and p.group ~= nil and t.group == p.group then return "a whisper to someone in the group" end
 	if p.combat then return "in combat" end
-	if p.group ~= nil and p.group.raid then return "in a raid" end
 	if p.instance then return "in an instance" end
 	local tKey = key(target)
 	local last = w.replies and w.replies[p.name] and w.replies[p.name][tKey]

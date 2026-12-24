@@ -135,7 +135,7 @@ test("accept lower 4: the whisper back names their price and how to go on; their
 	local w2, a2, DR2, f2 = openDriver({ autoPublic = false })
 	local who2 = say(w2, f2, "wtb summon to uc 2g")
 	local s2 = w2:whispersTo(who2, "reply")
-	eq(s2[1] and s2[1].text, 'I\'m in Undercity and can summon you here. Whisper me "summon UC".', "the normal whisper")
+	eq(s2[1] and s2[1].text, 'I\'m in Undercity and can summon you here for 1g. Whisper me "summon UC".', "the normal whisper")
 	eq(DR2.customers[key(who2)] and DR2.customers[key(who2)].agreed, nil, "no deal")
 	T.clean(w2)
 	T.clean(w)
@@ -224,7 +224,8 @@ test("accept lower 9: a deal holds for its place and its time only", function()
 	local w2, a2, DR2, f2 = openDriver({ autoPublic = false })
 	local who2 = say(w2, f2, "wtb summon to uc 70s")
 	local c2 = DR2.customers[key(who2)]
-	c2.agreedAt = c2.agreedAt - DR2.DEAL_KEEP - 1
+	eq(c2.price, 7000, "setup: their price")
+	w2:advance(DR2.DEAL_KEEP + 1) -- (2.9.15: the price they were whispered holds as long, also when their row is gone)
 	w2:botWhisper(who2, a2, "summon Undercity")
 	w2:advance(1)
 	c2 = DR2.customers[key(who2)]

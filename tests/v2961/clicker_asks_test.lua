@@ -123,7 +123,7 @@ test("298 clicker asks: with public invites off the rider is listed and whispere
 			eq(state(A, DAN), "lead", tag .. "listed")
 			eq(invited(w, DAN), 0, tag .. "not invited")
 			eq(whispered(w, DAN), 1, tag .. "whispered back once")
-			eq(w:whispersTo(DAN, "reply")[1].text, A.ReplyText(SPOT), tag .. "the usual words")
+			eq(w:whispersTo(DAN, "reply")[1].text, A.ReplyText(SPOT, A.EffectivePrice()), tag .. "the usual words")
 			w:advance(15)
 			hears(c[KIM], DAN)
 			w:advance(4)
@@ -279,7 +279,7 @@ test("298 clicker asks: the fare in the ask is not the driver's; a crew Warlock'
 	c[CAL].W.Drive.Send("ASK", DAN, "public", SPOT, 6000, SPOT)
 	w:advance(3)
 	eq(A.customers[key(DAN)].price, PRICE, "a listed rider: the driver's fare")
-	eq(w:whispersTo(DAN, "reply")[1].text, A.ReplyText(SPOT), "and the whisper names it")
+	eq(w:whispersTo(DAN, "reply")[1].text, A.ReplyText(SPOT, A.EffectivePrice()), "and the whisper names it")
 	T.clean(w)
 end)
 
