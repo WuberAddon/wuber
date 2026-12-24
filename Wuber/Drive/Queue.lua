@@ -730,6 +730,9 @@ local function onWhisper(text, sender)
 		-- whisper naming a price: skipped below our floor, or taken at their price (dealNow) when allowed
 		local verdict, why = "lead", nil
 		if DR.Careful then verdict, why = DR.Careful(text, "whisper", sender) end
+		-- (one word alone from a rider whose ride has just ended, or who still stands in the group, starts no second ride and no second fare)
+		if verdict == "invite" and c and c.state == "done" and DR.BareAsk(text)
+			and (DR.units[key] or c.paidAt and W.Now() - c.paidAt < 300) then verdict = "lead" end
 		if DR.OfferDeal and not (why and tostring(why):find("^seller")) then
 			local what, offered, mine = DR.OfferDeal(text, nil)
 			if what == "skip" then

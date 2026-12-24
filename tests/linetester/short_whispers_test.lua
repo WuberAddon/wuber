@@ -140,3 +140,41 @@ test("short whispers: every other gate stays", function()
 	eq(DR.WouldDo("inv", "whisper").action, "ignore", "closed, the line tester")
 	T.clean(w)
 end)
+
+for _, word in ipairs({ "summon", "inv", "sum", "invite" }) do
+	for _, after in ipairs({ 5, 200 }) do
+		test("short whispers: paid and thanked, still in the group, '" .. word .. "' after " .. after .. " s starts no second ride", function()
+			local w, a, DR = openDriver()
+			for _, n in ipairs({ "Bob Helper", "Cam Helper" }) do w:addBot(n, { spot = "Undercity" }) end
+			w:addBot("Pat Paid", { spot = "Undercity", money = 90000 })
+			w:group({ T.ANITA, "Bob Helper", "Cam Helper", "Pat Paid" })
+			w:advance(2)
+			local c = DR.Find("Pat Paid") or DR.Create("Pat Paid", "joined", "whisper")
+			c.tries = 1
+			DR.SetState(c, "arrived")
+			DR.Do("PAID", "Pat Paid", 10000)
+			DR.Do("THX", "Pat Paid")
+			eq(DR.Find("Pat Paid").state, "done", "the ride is over")
+			w:advance(after)
+			a:fire("CHAT_MSG_WHISPER", word, "Pat Paid")
+			w:advance(1)
+			local d = DR.Find("Pat Paid")
+			eq(d and d.state, "done", "no second ride")
+			eq(DR.Due(d), 0, "nothing owed")
+			eq(d.msg, word, "the driver can still read it")
+			T.clean(w)
+		end)
+	end
+end
+
+test("short whispers: a rider who left and comes back later with one word gets a new ride", function()
+	local w, a, DR = openDriver()
+	local c = DR.Create("Pat Paid", "joined", "whisper")
+	c.tries = 1
+	DR.SetState(c, "arrived")
+	DR.Do("PAID", "Pat Paid", 10000)
+	DR.Do("THX", "Pat Paid")
+	w:advance(400)
+	eq(real(w, a, DR, "summon", "Pat Paid"), "invite", "a new ride")
+	T.clean(w)
+end)
