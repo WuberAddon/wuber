@@ -489,5 +489,6 @@ return {
 		evidence = "docs",
 		source = "tests/surface/apisurface.lua S.globals.UnitInRange flags aut=true sr=true (its answer can be hidden: the addon then does without it)",
 		build = nil,
+		offline = "tests/v2913/crew_clicks_test.lua: only the players who stand at the portal are counted as its clickers; one who is away is not",
 	},
 }

@@ -152,14 +152,23 @@ local function relog(verOther, verLock)
 	eq(#w.errors, 0, "no Lua error: " .. tostring(w.errors[1]))
 	return took, left
 end
+-- A shallow checkout (the hosted one) has no release tags: what needs an older version says so and is played on a full clone.
+local function have(...)
+	for _, ver in ipairs({ ... }) do
+		if not release("v" .. ver) then print("SKIP back online 2912: v" .. ver .. " is not in this clone (shallow checkout?)") return false end
+	end
+	return true
+end
 for _, ver in ipairs({ "now", "2.9.11", "2.9.6" }) do
 	test("back online 2912: an open driver hears one of version " .. ver .. " again who dropped offline and is back", function()
+		if ver ~= "now" and not have(ver) then return end
 		local took, left = relog("now", ver)
 		ok(left, "the bounce was noted")
 		ok(took and took <= 20, "listed first-hand within 20 s (" .. tostring(took) .. ")")
 	end)
 end
 test("back online 2912: beside 2.8.2 nothing changes: it names no server, and an older client reads this version as before", function()
+	if not have("2.8.2", "2.9.6", "2.9.11") then return end
 	local took, left = relog("now", "2.8.2")
 	ok(left, "the bounce was noted")
 	eq(took, nil, "a driver who names no server is left out on the channel as before")

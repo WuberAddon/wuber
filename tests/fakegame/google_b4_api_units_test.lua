@@ -128,6 +128,11 @@ test("b4 api units: every row matches logged-in fake game presence and return sh
 		UnitIsGroupLeader = function(fn) eq(type(fn("player")), "boolean", "UnitIsGroupLeader returns boolean") end,
 		UnitIsPlayer = function(fn) eq(type(fn("player")), "boolean", "UnitIsPlayer returns boolean") end,
 		UnitIsUnit = function(fn) eq(fn("player", "player"), true, "UnitIsUnit('player','player') is true") end,
+		UnitInRange = function(fn)
+			local near, asked = fn("player")
+			eq(type(near), "boolean", "UnitInRange returns boolean")
+			eq(type(asked), "boolean", "and whether it could look")
+		end,
 		UnitIsVisible = function(fn) eq(type(fn("player")), "boolean", "UnitIsVisible returns boolean") end,
 		UnitLevel = function(fn) eq(fn("player"), 60, "UnitLevel returns integer level") end,
 		UnitName = function(fn)

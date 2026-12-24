@@ -15,7 +15,7 @@ test("r46 lead: a ride marked paid by hand for another summoner adds no gold to 
 	W.Fire("DRIVE_PAID", "Dan Miller", 5000, 0, "ana smith", true, "m", 5000)
 	eq(DR.Stats().copper, before, "Bea got the gold: none of it in Ana's stats")
 	local l = DR.Log()
-	ok(l.team[#l.team]:find(",bea jones,bea jones$"), "Bea's ride on the crew view: " .. tostring(l.team[#l.team]))
+	ok(l.team[#l.team]:find(",bea jones,bea jones,1$"), "Bea's ride on the crew view: " .. tostring(l.team[#l.team]))
 	-- my own hand mark that carries an amount still counts (HUNT-45)
 	DR.customers["eve long"] = { name = "Eve Long", key = "eve long", state = "arrived", price = 5000, at = 0 }
 	W.Fire("DRIVE_PAID", "Eve Long", 5000, 0, "ana smith", true, "m", 5000)
