@@ -1333,8 +1333,9 @@ end
 -- rides on the house, 32 the realm claim (code and server id, as "B6939"). A reader takes each by its place and reads an
 -- absent or garbled one as nothing; 2.8.2 and older read nothing past 31 (tests/beacon290/fields_test.lua: a driver's D of
 -- each release against a rider of each).
--- to: who it goes to, for the realm type (typeHeldBack).
-local function beaconArgs(b, to)
+-- 2.9.11: 35 drivers of my other name, passed on (Net.ChannelScale), only in a D on a channel of the walk.
+-- to: who it goes to, for the realm type (typeHeldBack). on: the channel name it goes on (lower letters; nil: a whisper).
+local function beaconArgs(b, to, on)
 	local x = b.x and math.floor(b.x * 1000 + 0.5) or nil
 	local y = b.y and math.floor(b.y * 1000 + 0.5) or nil
 	-- (2.7.0) a flight master's town older copies do not know goes as its zone, as a 2.6.5 driver there sends it (W.PlaceWire);
@@ -1391,6 +1392,16 @@ local function beaconArgs(b, to)
 		local v = tail[i - 16]
 		if v == nil then v = "" end
 		t[i] = v
+	end
+	if on and Mod.scalePass then
+		-- (what the 250 bytes leave, less the order number the outbox writes into field 26)
+		local size = 1 + 1 + #tostring(W.PROTO) + 10 + (35 - last)
+		for i = 1, last do size = size + 1 + #tostring(t[i] == nil and "" or t[i]) end
+		local pass = size < 220 and Mod.scalePass(on, 250 - size) or nil
+		if pass then
+			for i = last + 1, 34 do t[i] = "" end
+			t[35], last = pass, 35
+		end
 	end
 	return unpack(t, 1, last)
 end
@@ -1534,6 +1545,7 @@ function W.SendBeacon()
 		if beacon.online then
 			beacon.online, beacon.sig, said, saidOn = false, nil, nil, {}
 			W.SendChannel("X")
+			if Mod.scaleClosed then W.Safe("second name", Mod.scaleClosed) end
 		end
 		-- (2.6.5, faction first: her X on WuberNet too, where the bridge spoke for 2.6.4 riders)
 		local CS = W.Mod("Net.ChannelSlots")
@@ -1551,13 +1563,25 @@ function W.SendBeacon()
 		return true
 	end
 	local changed = not beacon.online or signature(b) ~= beacon.sig
-	local hold = Mod.scaleHold and Mod.scaleHold(changed, not beacon.online) or 0 -- (2.6.5 Net.ChannelScale)
+	-- (2.9.11: a D brought forward for news of another driver, which somebody else has passed on by now: not needed)
+	local news = not changed and now() < (beacon.nextAt or 0) and Mod.scaleNews ~= nil
+	if news and Mod.scaleNews() then
+		beacon.forNews = true
+	elseif news and beacon.forNews then
+		beacon.forNews = nil
+		return false
+	else
+		news = false
+	end
+	local hold = Mod.scaleHold and Mod.scaleHold(changed or news, not beacon.online) or 0 -- (2.6.5 Net.ChannelScale)
 	if hold > 0 then
 		holdBeacon(hold, signature(b))
 		return true
 	end
 	beacon.gen, beacon.pending, beacon.dueAt, beacon.pendSig = (beacon.gen or 0) + 1, false, nil, nil -- (a timer still out is spent)
-	W.SendChannel("D", beaconArgs(b, ""))
+	beacon.forNews = nil
+	if Mod.scaleThere then W.Safe("second name", Mod.scaleThere, changed) end -- (2.9.11: my second name first, LIVE last)
+	W.SendChannel("D", beaconArgs(b, "", (W.CHANNEL or ""):lower()))
 	if not typeHeldBack("") then claims.told, claims.toldAt = W.RulesetSure(), now() end
 	if Mod.sentD then W.Safe("vig", Mod.sentD) end
 	CX.beacon(b, changed)
@@ -1984,6 +2008,12 @@ local function tickBeacon()
 		W.SendBeacon()
 		return
 	end
+end
+
+-- (2.9.11, Net.ChannelScale) My D on the second name I hold (l: in lower letters). Returns whether it was queued.
+function Mod.dThere(name, l)
+	local b = beaconFor(nil)
+	return b ~= nil and beacon.online == true and W.SendChannelOn(name, "D", beaconArgs(b, "", l)) == true
 end
 
 -- Net.Channels' test of a name (B8 v2): her unchanged D on that name, past NETK.BEACON_GAP (it goes through the channel

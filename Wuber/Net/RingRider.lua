@@ -97,6 +97,9 @@ local K = {
 	                               -- question, at most this many of them in K.POLL s (the others at a turn)
 	TELL_LAG = 5,                  -- 2.9.6: a table's "open again" of a busy driver is shown before she is asked only when it is this much
 	                               -- newer than her own word (ages are whole seconds, and her D may reach two players some seconds apart)
+	PASS_SPREAD = 8,               -- 2.9.11: a driver passed on otherwise than I show them (Net.RingTurn, Mod.passed) is asked within this
+	PASS_ASKS = 6,                 -- long, at most this many of them in K.POLL s (inside NETK.Q_CAP, as every question)
+	PASS_WRONG = 2,                -- a driver whose passed-on news was wrong this often in K.SOLE_BAN s passes on nothing more to me for as long
 	SAME_GAP = 60,                 -- a turn goes to the driver it asked last only this long after that question (a lone driver: once a minute)
 	TURN_KEEP = 60,                -- a table is read this long after the question it answers
 	ROW_LIFE = 150,                -- a table row lives this long after the last table that carried it, unless the driver speaks herself

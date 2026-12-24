@@ -514,6 +514,7 @@ local function placeWire(p)
 	return i and i <= W.PLACES_WIRE_MAX and ("#" .. P.to(i, 2)) or p -- (2.7.0: a code only for the places 2.6.5 knows)
 end
 function Mod.placeCode(i) return P.to(i, 2) end
+Mod.placeWire = placeWire -- (D field 35, Net.ChannelScale)
 
 -- One place of f3 read: a code -> its name (false: a code not known here, never a place made up), else the text.
 local function placeRead(seg)
@@ -523,6 +524,7 @@ local function placeRead(seg)
 	local e = i and W.PLACES and W.PLACES[i]
 	return type(e) == "table" and e.name or false
 end
+Mod.placeRead = placeRead
 
 function Mod.buildZ(what, rows, unknown, place, tag)
 	if not (what == "f" or what == "c" or what == "s") then return nil end

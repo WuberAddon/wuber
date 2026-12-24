@@ -2,16 +2,16 @@
 -- Purpose: Section C of the rider side of the rings build (2.6.5): ask in turn. A rider with the window open asks ONE open
 --   driver for her table every K.POLL seconds, a different one each time, and hears every open driver from it; the told rows
 --   under section C's rules. Moved out of Net.RingRider whole (no behaviour change); its constants stay in RingRider's K.
--- API: for Net.RingRider only: Mod.on, Mod.TT, Mod.min, Mod.old, Mod.candidates, Mod.active, Mod.step, Mod.heard, Mod.expire;
---   for tests: Mod.pickHint
+-- API: Mod.passed (Net.ChannelScale: drivers passed on in a D); for Net.RingRider only: Mod.on, Mod.TT, Mod.min, Mod.old,
+--   Mod.candidates, Mod.active, Mod.step, Mod.heard, Mod.expire; for tests: Mod.pickHint
 -- Internals: TT (the state of the turns), updated, turnActive, openCandidates, pollPool, recheckOrder, pickNext, pickHint, askTurn, recheckSoon,
---   askUnknown, askOldAgain, openBurst, failover, turnStep, applyTurnRow, turnHeard, turnAudit, expireTurn, shuffleRank
+--   askUnknown, askOldAgain, openBurst, failover, passAsk, turnStep, applyTurnRow, turnHeard, turnAudit, expireTurn, shuffleRank
 -- Uses: Core.Base; at call time Net.RingRider (K, L, Mod.inner: its helpers), Net.Base (fb, NETK, now), Net.RingList (the
 --   codec, K.TURN_ON), Net.RingTrust (through RingRider's trust)
 -- Later: (nothing)
 -- Events: none; runs from Net.RingRider's one-second step and its M hook
 -- Standalone: no
--- Test: tests/net/all_for_one_265_test.lua
+-- Test: tests/net/all_for_one_265_test.lua, tests/net/both_names_2911_test.lua
 -- From: Net.RingRider section C (2.6.5)
 -- The rules, in sentences with their constants: docs/POLITE-SENDING.md "Asking in turn"; docs/MODULE-GUIDE.md "Net.RingRider".
 
@@ -35,7 +35,7 @@ local function usable(...) return I().usable(...) end
 local function ask(...) return I().ask(...) end
 local function selfCheck(...) return I().selfCheck(...) end
 
-local turnOn, openCandidates, turnAudit, oldDriver, askUnknown, askOldAgain, turnMin, expireTurn, probeQ, recheckSoon, fillSoon -- (defined below; some are used above their place)
+local turnOn, openCandidates, turnAudit, oldDriver, askUnknown, askOldAgain, turnMin, expireTurn, probeQ, recheckSoon, fillSoon, passAsk -- (defined below; some are used above their place)
 ---------------------------------------------------------------------------
 -- Section C (2.6.5): ask in turn. All for one, and one for all: a rider with the window open asks ONE open driver for her
 -- table every K.POLL seconds, a different one each time, and hears every open driver from it.
@@ -69,6 +69,10 @@ local TT = {
 	waiting = {},     -- key -> { from, at }: a row one teller's K.TOLD_PER_TELLER refused, taken when another teller gives it too
 	waitN = 0,        -- rows set waiting so far; confirms = times the next turn was brought forward for them
 	confirms = {}, fills = {},
+	passAsks = {},    -- when the questions about them left (the last K.POLL s)
+	passed = {},      -- key -> { at, due, row, from, was }: passed on otherwise than I show them (Mod.passed); the driver is asked
+	passCheck = {},   -- key -> the same, once asked: the answer says who was right
+	passWrong = {},   -- driver key -> { n, at }: how often what they passed on was wrong
 }
 Mod.TT = TT -- (Net.RingRider reads it: the opening, the closed window's rest, the stats)
 
@@ -561,6 +565,7 @@ local function turnStep(t)
 	end
 	TT.noneListed = next(W.drivers) == nil
 	if next(TT.recheck) ~= nil then recheckSoon(t) end
+	if next(TT.passed) ~= nil or next(TT.passCheck) ~= nil then passAsk(t) end
 	turnAudit(t)
 end
 
@@ -752,6 +757,68 @@ function recheckSoon(t)
 			TT.recheck[key] = nil -- (gone, or she has spoken since)
 		elseif not TT.freed[key] and usable(key, t) and not (q and t - q < K.OPEN_SKIP) and probeQ({ key = key, addr = d.addr or d.name }, t, {}) then
 			keep[#keep + 1] = t
+		end
+	end
+end
+
+-- (2.9.11) Drivers of the other channel name, passed on in the D of an open driver I hear on mine (D field 35, Net.ChannelScale).
+-- Nobody asked for it, so it does less than a table's row: it adds a driver I do not list (as a told row, under the same rules
+-- and limits: shown under those I heard myself, not to be booked before they answer), and renews one it says the same of.
+-- Whatever it says otherwise of a driver I list (also "closed") changes nothing here: that driver is asked, within
+-- K.PASS_SPREAD s so that a whole channel does not ask at once, at most K.PASS_ASKS of them in K.POLL s. Wrong is what an
+-- answer proves never to have been so (the driver says just what I showed before); whoever is wrong K.PASS_WRONG times is not
+-- listened to any more, so that nobody can have a driver asked again and again.
+local function shown(d)
+	return table.concat({ tostring(d.saidState or d.state), tostring(d.price), tostring(d.told and d.toldPlace or d.dest or "") }, "|")
+end
+local function otherwise(row, d)
+	return (d.saidState or d.state) ~= I().STATE[row.state] or d.price ~= row.price
+		or not W.SamePlace(d.told and d.toldPlace or d.dest or "", row.place or "")
+end
+function Mod.passed(from, rows)
+	local t, by, me = now(), W.drivers[from], base().myKey()
+	if not TT.on or not turnOn() or not (updated(from, by) and by.state ~= "paused") or TT.caught[from] then return end
+	local bad = TT.passWrong[from]
+	if bad and t - bad.at >= K.SOLE_BAN then TT.passWrong[from], bad = nil, nil end
+	if bad and bad.n >= K.PASS_WRONG then return end
+	for _, row in ipairs(rows) do
+		local d = W.drivers[row.key]
+		if row.key ~= from and row.key ~= me and row.state ~= "p" then
+			if d and otherwise(row, d) then
+				TT.passed[row.key] = TT.passed[row.key] or { due = t + math.random() * K.PASS_SPREAD }
+				local p = TT.passed[row.key]
+				p.at, p.row, p.from, p.was = t, row, from, shown(d)
+			elseif row.state ~= "g" and (not d or d.told) then
+				TT.st.passed = (TT.st.passed or 0) + 1
+				applyTurnRow(row, from, row.place, t, me)
+			end
+		end
+	end
+end
+function passAsk(t)
+	local fb, keep = base().fb, {}
+	for _, at in ipairs(TT.passAsks) do if t - at < K.POLL then keep[#keep + 1] = at end end
+	TT.passAsks = keep
+	for key, p in pairs(TT.passCheck) do
+		local d = W.drivers[key]
+		if d and not d.told and (d.heard or 0) > p.at then
+			if otherwise(p.row, d) and shown(d) == p.was then
+				local bad = TT.passWrong[p.from] or { n = 0 }
+				bad.n, bad.at, TT.passWrong[p.from] = bad.n + 1, t, bad
+			end
+			TT.passCheck[key] = nil
+		elseif not d or t - p.at >= K.POLL then
+			TT.passCheck[key] = nil
+		end
+	end
+	for key, p in pairs(TT.passed) do
+		local d, q = W.drivers[key], fb.qAt[key]
+		if not d or t - p.at >= K.ROW_LIFE or (not d.told and (d.heard or 0) > p.at) or not otherwise(p.row, d) then
+			TT.passed[key] = nil -- (gone, or the driver has spoken since, or a table brought it)
+		elseif t >= p.due and #keep < K.PASS_ASKS and usable(key, t) and not (q and t - q < K.OPEN_SKIP)
+			and probeQ({ key = key, addr = d.addr or d.name }, t, {}) then
+			p.at = t
+			TT.passCheck[key], TT.passed[key], keep[#keep + 1] = p, nil, t
 		end
 	end
 end

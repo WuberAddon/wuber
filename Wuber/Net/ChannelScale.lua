@@ -31,15 +31,32 @@
 --   * B6: a row last heard on a name of the walk lives K.TTL s (Mod.lives); on WuberNet today's 150 s rule; v2: once
 --     this client has left that name, K.AFTER_LEAVE s more at most. An X, a bounce of a whisper to her (the existing code
 --     drops the row) or her own newer word end it at once.
+--   * Both names (2.9.11). One name does not carry everybody: some clients hear nothing on the first name, whatever the reason,
+--     and drivers and riders of the same world end up on two. A driver who speaks on the lower one holds the next one too
+--     (Net.ChannelSlots NEXT) and hears both, so that driver joins them, with no channel, and so no seat, more than before:
+--     - says it on both: while a driver lives on the second name (heard speaking there in the last K.THERE_KEEP s, for
+--       K.THERE_SURE s at least) or a rider does (asked there in the last K.ASKED_KEEP s and not on the first name in the
+--       K.ASKED_LIVE s before, as one who looks everywhere), my D goes there as well, just before the one on LIVE, and my X.
+--       In a world on one name nobody does, and nothing is sent. The second name's own drivers come first: a copy goes only
+--       while they would still send at once after it, by their own rule above ((K.T - rate) x K.SHARE / drivers heard there is
+--       over 1; over K.THERE_STILL for a "still here"). In a crowd few of us speak there, and pass the others on (below). A
+--       copy that waited goes alone.
+--     - passes it on: D field 35 names up to K.PASS_ROWS drivers I hear on my one name and nobody hears on the other, as far
+--       as the 250 bytes reach: news first (a driver opened, closed, or changed price, place or state), then whoever was named
+--       there longest ago. News brings my next D forward: each driver waits a time of their own, longer the more drivers are
+--       about (K.PASS_MIN, K.PASS_EACH), and whoever hears it passed on meanwhile says nothing. Only what I heard from the
+--       driver myself, never what was passed on to me. What a rider makes of it: Net.RingTurn, Mod.passed.
 -- API: none
--- Internals: K, Mod.decide and Mod.hold (pure, for the scale test), Mod.rate, Mod.changes, Mod.drivers, Mod.noteHeard,
---   Mod.noteChange, Mod.active,
---   Mod.lives, Mod.status, Mod.reset; hook slots on Net.Beacons: scaleHold, scaleEvery, scaleWire, scaleHeard
+-- Internals: K, Mod.second, Mod.passField, Mod.passRead, Mod.hasNews, Mod.heardOn, Mod.noteThere, Mod.shift, Mod.decide and
+--   Mod.hold (pure, for the scale test), Mod.rate, Mod.changes, Mod.drivers, Mod.noteHeard, Mod.noteChange, Mod.active,
+--   Mod.lives, Mod.status, Mod.reset; hook slots on Net.Beacons: scaleHold, scaleEvery, scaleWire, scaleHeard, scaleNews,
+--   scaleThere, scaleClosed, scalePass
 -- Uses: Core.Base, Net.Base, Net.Beacons, Net.ChannelSlots
--- Later: the ring layer's expiry pass (lives), Net.ChannelSlots (noteHeard)
+-- Later: the ring layer's expiry pass (lives), Net.ChannelSlots (noteHeard, noteThere), Net.Channels (copyTo), Net.RingList (the
+--   packed row), Net.RingTurn (passed), Net.Transport (W.SendChannelOn)
 -- Events: none
 -- Standalone: no
--- Test: tests/net/channel_scale_265_test.lua
+-- Test: tests/net/channel_scale_265_test.lua, tests/net/both_names_2911_test.lua
 -- From: new (2.6.5 channel power)
 --
 local _, W = ...
@@ -72,6 +89,24 @@ local K = {
 	LONE_LOOK = 1,       -- s (moved by half either way) between its looks
 	CHG_WINDOW = 30,     -- s: changes heard on LIVE this recently divide the lone chance (squared; v4: 30, not 10: with
 	                     -- 10, 300 drivers' changes held at 27 a minute all went in one second once the window emptied)
+	-- Both names (2.9.11)
+	THERE_KEEP = 660,    -- s after the last D of a driver who speaks on my second name in which mine goes there too (a row's life, K.TTL)
+	THERE_SURE = 60,     -- ... if they still speak there this many s later: one lost echo takes a driver there for half a minute (Net.Channels)
+	ASKED_KEEP = 330,    -- ... and s after a rider's question there ...
+	ASKED_LIVE = 660,    -- ... who has not asked on LIVE in the s before (a rider asks on their own name first, then on others)
+	THERE_SAME = 20,     -- s a driver's D on one name may lag behind the one on the other and still say the same
+	THERE_STILL = 2,     -- the copy of a "still here" leaves this much room there: (K.T - rate) x K.SHARE / drivers there
+	THERE_MAX = 60,      -- s: a copy's waits double up to this
+	THERE_FIRST = 20,    -- s in which the first copies are spread, when a second name comes into use
+	PASS_ROWS = 5,       -- drivers named in one D at most
+	PASS_FRESH = 330,    -- s since a driver was heard on my one name in which they are passed on (they speak every K.EVERY s)
+	PASS_AGAIN = 45,     -- s before a driver with no news is named again on the same name, by anybody (a rider keeps a row 150 s)
+	PASS_MIN = 3,        -- s news waits at least before my D is brought forward for it ...
+	PASS_EACH = 1.2,     -- ... and up to this many s more for every driver who could pass it on ...
+	PASS_MOST = 45,      -- ... up to this
+	PASS_T = 8,          -- messages a minute on LIVE from which no D of mine is brought forward: the news rides on one that goes anyway
+	PASS_GAP = 30,       -- s between two D of mine that go for others' news alone
+	NEWS_KEEP = 90,      -- s news is news
 }
 Mod.K = K
 
@@ -240,6 +275,7 @@ local active = Mod.active
 ---------------------------------------------------------------------------
 -- The hooks in Net.Beacons
 ---------------------------------------------------------------------------
+function Mod.shift() end -- (a shift begins: "Both names" below)
 
 -- W.SendBeacon, before a D goes on the channel: 0 = go, else hold it that many seconds (the beacon's own wait then
 -- sends the newest D).
@@ -249,6 +285,7 @@ BeaconsMod.scaleHold = function(changed, first)
 	if first or not S.floorFig then -- (her own floor, drawn once a shift)
 		S.floorFig = K.FLOOR_MIN + math.random() * (K.FLOOR_MAX - K.FLOOR_MIN)
 	end
+	if first then Mod.shift() end
 	if first then -- (her first D after opening or joining is never held: the riders there have no row of hers)
 		S.lastD, S.change, S.tries = nil, nil, 0
 		return 0
@@ -302,8 +339,11 @@ BeaconsMod.scaleHeard = function(d, f, via)
 			d.chanOn = d.chanOn or {}
 			d.chanOn[l] = { at = d.heard, rides = BeaconsMod.Riding(d) }
 		end
-		if i then d.speaksOn = i end
+		-- (2.9.11: the place they name themselves: a D on their second name is a copy, they speak on the other one)
+		local own = (f[27] or ""):match("^%d%d?%d?$")
+		if i then d.speaksOn = own and tonumber(own) or i end
 		if l and type(W.CHANNEL) == "string" and l == W.CHANNEL:lower() then Mod.noteChange(d.key, f) end
+		if l and i then W.Safe("both names", Mod.bothHeard, d, f, l) end
 		return
 	end
 	local i = (f[27] or ""):match("^%d+$") and tonumber(f[27]) or nil
@@ -321,18 +361,299 @@ function Mod.lives(d, t)
 	if type(d) ~= "table" or not d.chanAt or not d.chanPlace then return false end -- (WuberNet: no place, today's rule)
 	if not (SlotsMod.on and SlotsMod.on()) then return false end
 	if t - d.chanAt > K.TTL then return false end
-	-- (v2: once this client has left the name the row was heard on, K.AFTER_LEAVE s more at most)
-	local left = d.chanName and SlotsMod.leftAt and SlotsMod.leftAt(d.chanName)
-	if left and left >= d.chanAt then return t - left <= K.AFTER_LEAVE end
+	-- (v2: once this client has left the name the row was heard on, K.AFTER_LEAVE s more at most; 2.9.11: a driver heard on
+	-- two names of mine goes by the one I am still in)
+	local gone
+	for n, e in pairs(d.chanOn or (d.chanName and { [d.chanName] = { at = d.chanAt } }) or {}) do
+		local left = t - e.at <= K.TTL and SlotsMod.leftAt and SlotsMod.leftAt(n)
+		if left and left >= e.at then gone = math.max(gone or left, left) elseif t - e.at <= K.TTL then return true end
+	end
+	if gone then return t - gone <= K.AFTER_LEAVE end
 	return true
 end
 
+---------------------------------------------------------------------------
+-- Both names (2.9.11; the rules are in the header)
+---------------------------------------------------------------------------
+
+-- O.asked: [lower name] = when a rider who lives there last asked there;
+-- O.askedLive: [rider key] = when they last asked on LIVE;
+-- O.heard: [lower name] = { times of D, X and my own copies there }; O.who: [name] = { driver key -> when last heard there };
+-- O.saidAt: when my last copy was handed over, on O.saidOn;
+-- O.owed: a change of mine that is not on the second name yet; O.tries: waits in a row; O.told: [name] = { driver key -> when
+-- anybody, I too, last named that driver there }; O.news: [name] = { driver key -> { at, gone } }: not said there yet;
+-- O.had: [name] = { driver key -> what that driver last said there }; O.since: when I began to listen;
+-- O.lives: [name] = { driver key -> since when I know that they speak there }
+-- (a shift's; the counts copies, passed and early are the session's)
+local O
+local function freshO(was)
+	return { since = now(), asked = {}, askedLive = {}, heard = {}, who = {}, saidAt = -1e9, saidOn = nil, owed = false, tries = 0,
+		told = {}, news = {}, had = {}, newsDue = {}, lives = {}, earlyAt = -1e9,
+		copies = was and was.copies or 0, passed = was and was.passed or 0, early = was and was.early or 0 }
+end
+O = freshO()
+function Mod.shift() O = freshO(O) end
+local function sub(t, k) local x = t[k] if not x then x = {} t[k] = x end return x end
+
+local function chan() return W.Mod("Net.Channels") end
+local function lower(s) return type(s) == "string" and s:lower() or nil end
+local function LIVE() return lower(W.CHANNEL) or "" end
+
+-- My second name (its name, and in lower letters): the next usable one after LIVE, held beside it, while I speak on LIVE and no
+-- test runs on either (Net.Channels). nil: none now.
+function Mod.second()
+	local C = chan()
+	if not (active() and C.nextAfter and C.tester and C.tester()) then return nil end
+	local live = C.current()
+	if not live or lower(live) ~= LIVE() or C.doubting() or C.resting() then return nil end
+	local n = C.nextAfter(live)
+	local l = lower(n)
+	if not l or l == lower(live) or not (SlotsMod.placeOf(l)) then return nil end
+	local ok, id = pcall(GetChannelName, n)
+	if not (ok and type(id) == "number" and id > 0) then return nil end
+	return n, l
+end
+
+-- Whether anybody lives on that name (lower letters): a driver whose own word it is that they speak there, or a rider.
+-- sure: a driver who has done so for K.THERE_SURE s (before that they may only be there to test it).
+local function inUse(l, t, sure)
+	if t - (O.asked[l] or -1e9) < K.ASKED_KEEP then return true end
+	local i, any, lives = SlotsMod.placeOf(l), false, sub(O.lives, l)
+	for key, d in pairs(W.drivers) do
+		local e = d.speaksOn == i and d.chanOn and d.chanOn[l]
+		if e and t - e.at < K.THERE_KEEP then
+			lives[key] = lives[key] or t
+			any = any or not sure or t - lives[key] >= K.THERE_SURE
+		else
+			lives[key] = nil
+		end
+	end
+	return any
+end
+
+-- The room there after one more D of mine: as its own drivers work out their chance to send (over 1: at once).
+local function roomThere(l, t)
+	local keep, who, n = {}, sub(O.who, l), 1
+	for _, at in ipairs(O.heard[l] or {}) do if t - at < K.RATE_WINDOW then keep[#keep + 1] = at end end
+	O.heard[l] = keep
+	for key, at in pairs(who) do if t - at > K.DRIVERS_WINDOW then who[key] = nil else n = n + 1 end end
+	for key, at in pairs(O.askedLive) do if t - at > K.ASKED_LIVE then O.askedLive[key] = nil end end
+	return (K.T - #keep - 1) * K.SHARE / n
+end
+
+local sayThere, newsSoon
+
+-- A copy of my D on the second name, now or after its waits. changed: something in it is new.
+function sayThere(changed)
+	local name, l = Mod.second()
+	local C, t = chan(), now()
+	if l then C.copyTo = l end -- (kept: a late echo of a copy is still a copy's)
+	if not name or not inUse(l, t, true) then O.owed, O.tries = false, 0 return false end
+	if O.saidOn ~= l then O.saidOn, O.saidAt = l, -1e9 end
+	if changed then O.owed = "new" else O.owed = O.owed or t - O.saidAt >= K.EVERY * (1 - 2 * K.JITTER) end
+	if not O.owed then return false end
+	if math.random() < roomThere(l, t) - (O.owed == "new" and 1 or K.THERE_STILL) then
+		if BeaconsMod.dThere(name, l) then
+			O.owed, O.tries, O.saidAt, O.copies = false, 0, t, O.copies + 1
+			O.heard[l][#O.heard[l] + 1] = t
+			return true
+		end
+		return false
+	end
+	O.tries = O.tries + 1
+	if not O.wait then
+		O.wait = true
+		local first = O.owed == "new" and K.DEFER_MIN * 2 or K.STILL_WAIT
+		W.After(math.min(K.THERE_MAX, first * 2 ^ math.min(O.tries - 1, 5)) * (0.5 + math.random() / 2), function()
+			O.wait = nil
+			if O.owed then W.Safe("second name", sayThere, false) end
+		end)
+	end
+	return false
+end
+-- (hook, W.SendBeacon: my D goes on LIVE now)
+BeaconsMod.scaleThere = sayThere
+
+-- (hook, W.SendBeacon: I closed) My X where my copies went.
+BeaconsMod.scaleClosed = function()
+	local l = O.saidOn
+	if l and now() - O.saidAt < K.THERE_KEEP and l ~= LIVE() then W.SendChannelOn(l, "X") end
+	O = freshO(O)
+end
+
+-- (somebody is there now: my first copy, spread over the drivers who hear them; wait: once that is sure)
+local function firstThere(wait)
+	W.After((wait or 0) + math.random() * K.THERE_FIRST, function() W.Safe("second name", sayThere, true) end)
+end
+
+-- Net.ChannelSlots, for every message heard on one of our names (l, lower letters): who speaks there, who asks there.
+function Mod.noteThere(l, kind, key, f)
+	local t = now()
+	if kind == "Q" then
+		if not key then return end
+		if l == LIVE() then O.askedLive[key] = t return end
+		if t - (O.askedLive[key] or -1e9) >= K.ASKED_LIVE then
+			local was = inUse(l, t)
+			O.asked[l] = t
+			if not was then firstThere() end
+		end
+		return
+	end
+	if kind ~= "D" and kind ~= "X" then return end
+	local h = sub(O.heard, l)
+	h[#h + 1] = t
+	if #h > 200 then roomThere(l, t) end
+	if not key then return end
+	if kind == "D" then sub(O.who, l)[key] = t end
+	if kind == "D" then
+		-- (a copy's sender, and one who only tests the name, names another place in field 27 or none: it proves nobody there)
+		if l ~= LIVE() and f[27] == tostring(SlotsMod.placeOf(l)) then
+			if not inUse(l, t) then firstThere(K.THERE_SURE + 1) end
+			sub(O.lives, l)[key] = O.lives[l][key] or t
+		end
+		return
+	end
+	-- an X: news on my other name, unless the driver closed there as well
+	local d, had = W.drivers[key], sub(O.had, l)[key]
+	O.had[l][key] = nil
+	if d and not d.told and had then
+		sub(O.news, l)[key] = nil
+		newsSoon(l, key, { name = d.name, price = d.price, place = d.dest })
+	end
+end
+
+-- What a driver said on one of my names (l) is news on the other one, unless they say it there themselves.
+function newsSoon(l, key, gone)
+	local t = now()
+	local name, sl = Mod.second()
+	if not name then return end
+	local ll = LIVE()
+	local to = l == sl and ll or l == ll and sl or nil
+	if not to or not inUse(to, t) and to ~= ll then return end
+	sub(O.news, to)[key] = { at = t, gone = gone or nil }
+	if O.newsDue[to] then return end
+	O.newsDue[to] = true
+	local function look()
+		O.newsDue[to] = nil
+		if not Mod.second() or not Mod.hasNews(to) then return end
+		if to ~= LIVE() then sayThere(true) return end
+		if Mod.rate() < K.PASS_T and now() - O.earlyAt >= K.PASS_GAP then
+			O.early, O.earlyAt = O.early + 1, now()
+			W.SendBeacon()
+			return
+		end
+		O.newsDue[to] = true
+		W.After(K.DEFER_MAX * (0.5 + math.random()), function() W.Safe("pass on", look) end)
+	end
+	-- (on the second name those who speak there already go first: the fewer of us there, the more room its own drivers have)
+	local wait = math.random() * math.min(K.PASS_MOST, Mod.drivers() * K.PASS_EACH)
+	if to ~= ll then wait = O.saidOn == to and wait / 2 or K.PASS_MOST / 2 + wait end
+	W.After(K.PASS_MIN + wait, function() W.Safe("pass on", look) end)
+end
+
+-- Whether I hold news for that name which nobody has said there yet.
+function Mod.hasNews(to)
+	local t, any = now(), false
+	for key, e in pairs(O.news[to] or {}) do
+		local d = W.drivers[key]
+		if t - e.at >= K.NEWS_KEEP or W.IsHidden(key) or not e.gone and (not d or d.told) or Mod.heardOn(key, to, e.at) then O.news[to][key] = nil else any = true end
+	end
+	return any
+end
+BeaconsMod.scaleNews = function() return O.news[LIVE()] ~= nil and Mod.second() ~= nil and Mod.hasNews(LIVE()) end
+
+-- Whether a driver says it on that name themselves: heard there no more than K.THERE_SAME s before at (when I heard them on my
+-- other name), or they speak on it. One who went on to another name is not, whatever they said here before.
+function Mod.heardOn(key, l, at)
+	local d = W.drivers[key]
+	local e = d and d.chanOn and d.chanOn[l]
+	return e ~= nil and (e.at >= at - K.THERE_SAME or d.speaksOn == SlotsMod.placeOf(l))
+end
+
+-- D field 35 for a D that goes on the name l: the drivers I pass on, in at most room bytes; nil: none.
+function Mod.passField(l, room)
+	local name, sl = Mod.second()
+	local ll = LIVE()
+	if not name or not (l == ll or l == sl) then return nil end
+	local from, t, list = l == ll and sl or ll, now(), {}
+	if not inUse(l == ll and sl or l, t) then return nil end
+	Mod.hasNews(l)
+	local news, told = O.news[l] or {}, sub(O.told, l)
+	for key, d in pairs(W.drivers) do
+		local e = not d.told and not W.IsHidden(key) and d.chanOn and d.chanOn[from]
+		if e and t - e.at < K.PASS_FRESH and not Mod.heardOn(key, l, e.at) and (news[key] or t - (told[key] or -1e9) >= K.PASS_AGAIN) then
+			list[#list + 1] = { key = key, name = d.name, state = d.saidState or d.state, price = d.price, place = d.dest, age = t - e.at,
+				at = news[key] and 1e9 + news[key].at or -(told[key] or -1e6) }
+		end
+	end
+	for key, e in pairs(news) do
+		if e.gone then list[#list + 1] = { key = key, name = e.gone.name, state = "g", price = 0, place = e.gone.place, age = t - e.at, at = 1e9 + e.at } end
+	end
+	table.sort(list, function(a, b) if a.at ~= b.at then return a.at > b.at end return a.key < b.key end)
+	local RL, out, size = W.Mod("Net.RingList"), {}, 0
+	for _, r in ipairs(list) do
+		r.mark = 1
+		local text = RL.packRow(r, 1)
+		if text then
+			text = text .. "@" .. RL.placeWire(W.Clean(W.PlaceWireText(r.place or ""), 40))
+			if #out < K.PASS_ROWS and size + #text + 1 <= room and not text:find("[;~]") then
+				out[#out + 1], size = text, size + #text + 1
+				told[r.key], news[r.key] = t, nil
+				O.passed = O.passed + 1
+			end
+		end
+	end
+	return #out > 0 and table.concat(out, ";") or nil
+end
+
+BeaconsMod.scalePass = Mod.passField
+
+-- D field 35 read: rows as Net.RingList gives them ({ name, key, state, price, age, mark, place }); nothing in it is trusted.
+function Mod.passRead(text)
+	local RL, out = W.Mod("Net.RingList"), {}
+	if type(text) ~= "string" or #text > 200 then return out end
+	for seg in text:gmatch("[^;]+") do
+		if #out >= K.PASS_ROWS then break end
+		local packed, place = seg:match("^([^@]+)@(.*)$")
+		local row = packed and RL.unpackRow(packed)
+		place = row and RL.placeRead(place)
+		if row and place then row.place, row.index = place, nil out[#out + 1] = row end
+	end
+	return out
+end
+
+-- A D heard on a channel (scaleHeard): what it says is news on my other name, and whom it names has been named there.
+local function bothHeard(d, f, l)
+	if not chan().tester() then
+		if f[35] and f[35] ~= "" and l == LIVE() then W.Mod("Net.RingTurn").passed(d.key, Mod.passRead(f[35])) end
+		return
+	end
+	local had, t = sub(O.had, l), now()
+	local sig = table.concat({ tostring(f[1]), tostring(f[5]), tostring(f[7]) }, "|")
+	if had[d.key] ~= sig then
+		-- (one I hear for the first time is news only when I have listened long enough to know the drivers there)
+		if had[d.key] or t - O.since >= K.PASS_FRESH then newsSoon(l, d.key) end
+		had[d.key] = sig
+	end
+	for _, r in ipairs(f[35] and Mod.passRead(f[35]) or {}) do
+		-- (only what I would say as well: wrong news keeps nobody from passing on the right one)
+		local news, row = sub(O.news, l), W.drivers[r.key]
+		local gone = news[r.key] and news[r.key].gone
+		if gone and r.state == "g" or not gone and row and not row.told and row.price == r.price
+			and W.Mod("Net.RingList").letter(row.saidState or row.state) == r.state then
+			sub(O.told, l)[r.key], news[r.key] = t, nil
+		end
+	end
+end
+Mod.bothHeard = bothHeard
+
 function Mod.status()
 	return { rate = Mod.rate(), drivers = Mod.drivers(), held = S.held, floor = S.floor, lone = S.lone, q = S.q or 0,
-		changes = Mod.changes(), floorFig = S.floorFig, active = active() }
+		changes = Mod.changes(), floorFig = S.floorFig, active = active(), copies = O.copies, passed = O.passed, early = O.early }
 end
 
 function Mod.reset()
 	S.heard, S.drivers, S.sigs, S.changes, S.held, S.tries, S.lastD, S.floor = {}, {}, {}, {}, 0, 0, nil, 0
 	S.lone, S.floorFig, S.change, S.changeAt, S.q, S.from = 0, nil, nil, -1e9, 0, {}
+	O = freshO()
 end

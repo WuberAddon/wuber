@@ -1,0 +1,406 @@
+-- Both names of the walk (2.9.11, Net.ChannelScale "Both names", Net.RingTurn Mod.passed): a driver who speaks on the first name
+-- says it on the second one too while somebody is there, and passes on whom they hear on the other one; nothing in a world on
+-- one name; the second name's own drivers always go first; and a driver passed on is only ever added below the others or asked.
+-- Loaded by tests/run.lua with its helper table T.
+local T = ...
+local test, eq, ok = T.test, T.eq, T.ok
+local Swarm = dofile(T.dir .. "/lib/swarm.lua")(T.H)
+
+local function chan(c) return c.W.Mod("Net.Channels") end
+local function scale(c) return c.W.Mod("Net.ChannelScale") end
+local function turn(c) return c.W.Mod("Net.RingTurn") end
+local function place(c) return chan(c).indexOf(c.W.CHANNEL) end
+local function key(c) return c.W.Key(c.player.name) end
+
+-- A world of light clients in the walk's names. out[client] = true: the first name takes this client's joins and gives and
+-- takes nothing (put out, or a full channel: the client is told nothing).
+local function world(seed)
+	local w = T.newWorld({ seed = seed or 1, frameStep = 1 })
+	w.channelCycle, w.channelSlots, w.channelLimit = true, true, 20
+	local out = {}
+	local function seat(client) -- (as soon as the join is through, before anything is sent there)
+		for _, e in ipairs(client.player.channels) do
+			if out[client] and not e.pending and e.name:lower() == chan(client).Name(1):lower() then
+				e.deaf = true
+				if w.channels[e.name:lower()] then w.channels[e.name:lower()].members[client] = nil end
+			end
+		end
+	end
+	local join, send = w.joinChannel, w.sendAddon
+	function w.joinChannel(self, client, name)
+		local a, b = join(self, client, name)
+		self:after(self.joinDelay + 0.001, function() seat(client) end, client, "seat")
+		return a, b
+	end
+	function w.sendAddon(self, client, ...) seat(client) return send(self, client, ...) end
+	return w, out
+end
+local function driver(w, name, price)
+	local c = Swarm.addClient(w, name .. " Test", { light = true, driver = true })
+	c.price, c.st = price or 10000, "open"
+	c.W.SetLocalDriver(function()
+		if c.W.Char().drive ~= true then return nil end
+		return { dest = "Orgrimmar", mapID = c.env.C_Map.GetBestMapForUnit("player"), x = 0.5, y = 0.5, price = c.price,
+			service = c.W.Me(), state = c.st, team = 3, seats = 4 }
+	end)
+	return c
+end
+local function rider(w, name) return Swarm.addClient(w, name .. " Test", { light = true }) end
+local function til(w, limit, fn)
+	local t0 = w.time
+	while w.time - t0 <= limit do
+		if fn() then return w.time - t0 end
+		w:advance(1)
+	end
+	return nil
+end
+-- D and X sent by client on a name since a moment.
+local function sentOn(w, name, from, who)
+	local n, last = 0, nil
+	for _, e in ipairs(w.addonLog) do
+		if e.at >= from and e.chatType == "CHANNEL" and (not who or e.from == who.player.name) and (e.text or ""):match("^[DX]~")
+			and (e.channelName or e.channel or ""):lower() == name:lower() then n, last = n + 1, e.text end
+	end
+	return n, last
+end
+-- Two drivers on the first name (near and mid) and one on the second (far), and a rider with the window open on each.
+local function split(seed)
+	local w, out = world(seed)
+	local near, far, mid = driver(w, "Near", 11000), driver(w, "Far", 12000), driver(w, "Mid", 11500)
+	local r1, r2 = rider(w, "One"), rider(w, "Two")
+	out[far], out[r2] = true, true
+	w:advance(20)
+	near.W.SetDriving(true) far.W.SetDriving(true) mid.W.SetDriving(true)
+	ok(til(w, 400, function() return place(near) == 1 and place(far) == 2 end), "a driver on each name (" .. tostring(place(near)) .. ", " .. tostring(place(far)) .. ")")
+	Swarm.setWindow(r1, true) Swarm.setWindow(r2, true)
+	ok(til(w, 400, function() return place(r1) == 1 and place(r2) == 2 end), "a rider on each name (" .. tostring(place(r1)) .. ", " .. tostring(place(r2)) .. ")")
+	w:advance(60)
+	return w, near, far, r1, r2, out, mid
+end
+
+test("both names 2911: a world on one name: nothing is ever sent on the second one, and no driver is passed on", function()
+	local w = world(1)
+	local ds = { driver(w, "Aa", 10000), driver(w, "Bb", 11000), driver(w, "Cc", 12000) }
+	local r = rider(w, "One")
+	w:advance(20)
+	for _, d in ipairs(ds) do d.W.SetDriving(true) end
+	Swarm.setWindow(r, true)
+	local t = w.time
+	for i = 1, 20 do ds[1 + i % 3].price = 10000 + 100 * i w:advance(60) end
+	for _, d in ipairs(ds) do
+		eq(place(d), 1, d.player.name .. " speaks on the first name")
+		eq(chan(d).status().copies, 0, d.player.name .. ": no copy")
+		eq(scale(d).status().passed, 0, d.player.name .. ": nobody passed on")
+	end
+	for _, e in ipairs(w.addonLog) do
+		if e.at >= t and e.chatType == "CHANNEL" and (e.text or ""):match("^D~") then eq(select(2, e.text:gsub("~", "~")) < 36, true, "no field 35: " .. e.text) end
+	end
+	T.clean(w)
+end)
+
+test("both names 2911: a driver on the first name is heard at first hand on the second one, changes and closing too, and never moves there", function()
+	for seed = 1, 2 do
+		local w, near, _, _, r2 = split(seed)
+		local row = function() return r2.W.drivers[key(near)] end
+		ok(til(w, 330, function() return row() and not row().told and row().chanOn ~= nil end), "seed " .. seed .. ": heard on the second name")
+		near.price = 15500
+		local took = til(w, 30, function() return row() and row().price == 15500 end)
+		ok(took, "seed " .. seed .. ": the new price is there within 30 s (" .. tostring(took) .. ")")
+		eq(place(near), 1, "seed " .. seed .. ": the driver speaks on the first name as before")
+		eq(chan(near).current():lower(), chan(near).Name(1):lower(), "seed " .. seed .. ": and stays there: a copy's echo moves nobody")
+		eq(chan(near).status().testSends, 0, "seed " .. seed .. ": a copy is no test")
+		near.W.SetDriving(false)
+		ok(til(w, 10, function() return row() == nil end), "seed " .. seed .. ": closing is heard there too")
+		T.clean(w)
+	end
+end)
+
+test("both names 2911: a copy names the driver's own name to a rider who hears that one, and the second name to a rider who does not", function()
+	local w, near, _, r1, r2 = split(3)
+	w:advance(330)
+	local slots = function(c) return c.W.Mod("Net.ChannelSlots") end
+	local f = { [7] = "open", [27] = "1" }
+	local two = chan(r1).Name(2)
+	for _, r in ipairs({ r1, r2 }) do -- (this driver is the only voice)
+		for k in pairs(r.W.drivers) do if k ~= key(near) then r.W.drivers[k] = nil end end
+		slots(r).heard("D", key(near), f, two)
+	end
+	eq(next((slots(r1).named())), 1, "the rider on the first name stays with it")
+	eq(next((slots(r2).named())), 2, "the rider it gives nothing stays where this driver is heard")
+	T.clean(w)
+end)
+
+test("both names 2911: a rider's look at the second name while they live on the first one starts nothing there", function()
+	local w = world(4)
+	local d, r = driver(w, "Aa", 10000), rider(w, "One")
+	w:advance(20)
+	d.W.SetDriving(true)
+	w:advance(60)
+	local one, two = chan(d).Name(1):lower(), chan(d).Name(2):lower()
+	scale(d).noteThere(one, "Q", key(r), {})
+	w:advance(200)
+	scale(d).noteThere(two, "Q", key(r), {})
+	w:advance(330)
+	eq(chan(d).status().copies, 0, "asked on the first name a while ago: that is where this rider listens")
+	scale(d).noteThere(two, "Q", "Another Rider", {})
+	w:advance(60)
+	ok(chan(d).status().copies > 0, "one who only asks on the second name gets a copy")
+	T.clean(w)
+end)
+
+test("both names 2911: a driver whose one message was lost speaks on the second name for a moment: the others say nothing there", function()
+	local w = world(6)
+	local ds = {}
+	for i = 1, 6 do ds[i] = driver(w, string.char(64 + i, 96 + i), 10000 + 100 * i) end
+	w:advance(20)
+	for _, d in ipairs(ds) do d.W.SetDriving(true) end
+	w:advance(400)
+	local a, lost, two = ds[1], false, false
+	w.echoDelay = function(client) -- (one message of A's never comes back)
+		if client == a and not lost then lost = true return math.huge end
+	end
+	a.price = 15000
+	for _ = 1, 200 do w:advance(1) two = two or place(a) == 2 end
+	ok(lost and two, "setup: A went to the second name")
+	eq(place(a), 1, "A is back on the first name")
+	for i = 1, 6 do eq(chan(ds[i]).status().copies, 0, ds[i].player.name .. " sent nothing for that") end
+	T.clean(w)
+end)
+
+test("both names 2911: a driver only heard on the second name is passed on to the riders on the first one: shown below the others, bookable once they answered", function()
+	for seed = 1, 2 do
+		local w, near, _, r1, _, out, mid = split(seed)
+		-- (tables would say it as well, later: none here, so that what is seen is what was passed on)
+		for _, c in ipairs({ near, mid }) do c.W.Mod("Net.RingList").turnTable = nil end
+		r1.W.Mod("Net.ChannelSlots").K.BRIDGE_MAX = -1 -- (nor a short look at the second name of the rider's own)
+		w:advance(300)
+		local new = driver(w, "New", 9000) -- (nobody has ever heard of this one)
+		out[new] = true
+		w:advance(5)
+		new.W.SetDriving(true)
+		ok(til(w, 120, function() return place(new) == 2 end), "seed " .. seed .. ": on the second name")
+		local row = function() return r1.W.drivers[key(new)] end
+		local took = til(w, 45, function() return row() ~= nil end)
+		ok(took, "seed " .. seed .. ": listed on the first name within 45 s (" .. tostring(took) .. ")")
+		ok((turn(r1).TT.st.passed or 0) > 0 and row().told, "seed " .. seed .. ": by what was passed on")
+		local list = r1.W.DriversSorted()
+		eq(list[#list].key, key(new), "seed " .. seed .. ": the cheapest, and yet under the drivers heard at first hand")
+		ok(til(w, 100, function() return row() and not row().told end), "seed " .. seed .. ": then by their own word")
+		eq(place(new), 2, "seed " .. seed .. ": the driver still speaks on the second name")
+		T.clean(w)
+	end
+end)
+
+---------------------------------------------------------------------------
+-- What a stranger can do with it: nothing
+---------------------------------------------------------------------------
+-- A rider with the window open who lists two drivers heard on the channel, and the questions this rider sends from now on.
+local function listed(seed)
+	local w = world(seed)
+	local a, b, r = driver(w, "Aa", 10000), driver(w, "Bb", 20000), rider(w, "One")
+	w:advance(20)
+	a.W.SetDriving(true) b.W.SetDriving(true)
+	Swarm.setWindow(r, true)
+	ok(til(w, 120, function()
+		local x, y = r.W.drivers[key(a)], r.W.drivers[key(b)]
+		return x and y and not x.told and not y.told
+	end), "both listed at first hand")
+	w:advance(50)
+	return w, a, b, r
+end
+local function row(w, c, o)
+	return { name = o.name or c.player.name, key = o.key or key(c), state = o.state or "o", price = o.price or c.price, age = 0, mark = 1, place = o.place or "Orgrimmar" }
+end
+local function asks(w, r, who, from)
+	local n = 0
+	for _, e in ipairs(w.addonLog) do
+		if e.at >= from and e.from == r.player.name and e.chatType == "WHISPER" and (e.text or ""):match("^Q~") and e.target == who.player.name then n = n + 1 end
+	end
+	return n
+end
+
+test("both names 2911: what is passed on otherwise of a listed driver changes nothing: neither closed nor busy nor another price or place; that driver is asked", function()
+	for _, o in ipairs({ { state = "g", price = 0 }, { state = "b" }, { price = 500000 }, { price = 9000 }, { place = "Undercity" } }) do
+		local w, a, b, r = listed(1)
+		local d, t = r.W.drivers[key(a)], w.time
+		local state, price, dest, at = d.state, d.price, d.dest, nil
+		for i, x in ipairs(r.W.DriversSorted()) do if x == d then at = i end end
+		turn(r).passed(key(b), { row(w, a, o) })
+		d = r.W.drivers[key(a)]
+		ok(d ~= nil and not d.told, "still listed at first hand")
+		eq(table.concat({ d.state, d.price, d.dest }, " "), table.concat({ state, price, dest }, " "), "as the driver said it")
+		for i, x in ipairs(r.W.DriversSorted()) do if x == d then eq(i, at, "at the same place in the list") end end
+		ok(til(w, 20, function() return asks(w, r, a, t) > 0 end), "and asked within 20 s")
+		w:advance(20)
+		d = r.W.drivers[key(a)]
+		eq(table.concat({ d.state, d.price, d.dest }, " "), table.concat({ state, price, dest }, " "), "their own answer stands")
+		T.clean(w)
+	end
+end)
+
+test("both names 2911: a name nobody listed is added once as a row below the others, and only a listed open driver's word adds one", function()
+	local w, a, b, r = listed(2)
+	local new = row(w, a, { name = "Ghost Test", key = r.W.Key("Ghost Test"), price = 100 * 100 })
+	turn(r).passed(r.W.Key("Nobody Test"), { new })
+	eq(r.W.drivers[new.key], nil, "a player who is not listed passes on nobody")
+	r.W.drivers[key(b)].told = true
+	turn(r).passed(key(b), { new })
+	eq(r.W.drivers[new.key], nil, "nor does one known by hearsay")
+	r.W.drivers[key(b)].told = nil
+	turn(r).passed(key(b), { new })
+	local d = r.W.drivers[new.key]
+	ok(d and d.told == true, "added as a told row")
+	local list = r.W.DriversSorted()
+	eq(list[#list], d, "under the drivers heard at first hand, also at a lower price")
+	turn(r).passed(key(a), { row(w, a, { name = "Ghost Test", key = new.key, price = 90 * 100 }) })
+	eq(d.price, 10000, "another price of a told row changes nothing either")
+	local rows = {}
+	for i = 1, 30 do rows[i] = row(w, a, { name = "Fake" .. string.char(96 + i % 26 + 1) .. string.char(97 + math.floor(i / 26)) .. " Test" }) rows[i].key = r.W.Key(rows[i].name) end
+	turn(r).passed(key(b), rows)
+	local n = 0
+	for _, x in pairs(r.W.drivers) do if x.told then n = n + 1 end end
+	ok(n <= r.W.Mod("Net.RingRider").K.TOLD_PER_TELLER, "one driver's word fills no list (" .. n .. ")")
+	Swarm.setWindow(r, false)
+	w:advance(5)
+	local before = turn(r).TT.st.passed or 0
+	turn(r).passed(key(a), { new })
+	eq(turn(r).TT.st.passed or 0, before, "nothing is taken with the window closed")
+	T.clean(w)
+end)
+
+test("both names 2911: false news of every driver costs a rider a few questions a minute, never more", function()
+	local w = world(3)
+	local ds, r = {}, rider(w, "One")
+	for i = 1, 12 do ds[i] = driver(w, "Drv" .. string.char(96 + i), 10000 + 100 * i) end
+	w:advance(20)
+	for _, d in ipairs(ds) do d.W.SetDriving(true) end
+	Swarm.setWindow(r, true)
+	w:advance(90)
+	local K, t = r.W.Mod("Net.RingRider").K, w.time
+	local out0 = #turn(r).TT.passAsks
+	for _ = 1, 40 do
+		local rows = {}
+		for i = 2, 12 do rows[#rows + 1] = row(w, ds[i], { state = "g", price = 0 }) end
+		turn(r).passed(key(ds[1]), rows)
+		w:advance(1)
+	end
+	ok(#turn(r).TT.passAsks - out0 <= K.PASS_ASKS, "at most " .. K.PASS_ASKS .. " in " .. K.POLL .. " s (" .. #turn(r).TT.passAsks .. ")")
+	for i = 2, 12 do ok(r.W.drivers[key(ds[i])] ~= nil, "still listed: " .. ds[i].player.name) end
+	-- and whoever is proven wrong is not listened to any more: nobody can have a driver asked again and again
+	for _ = 1, 300 do
+		turn(r).passed(key(ds[1]), { row(w, ds[2], { state = "g", price = 0 }) })
+		w:advance(1)
+	end
+	local late = 0
+	for _, at in ipairs(turn(r).TT.passAsks) do if r.W.Mod("Net.Base").now() - at < 200 then late = late + 1 end end
+	eq(late, 0, "minutes on, false news makes this rider ask nobody")
+	ok(turn(r).TT.passWrong[key(ds[1])].n >= K.PASS_WRONG, "that driver's news is not taken any more")
+	T.clean(w)
+end)
+
+---------------------------------------------------------------------------
+-- Room, size, reading
+---------------------------------------------------------------------------
+test("both names 2911: a copy waits while the second name's own drivers would have to: a crowd there is never slowed by us", function()
+	local w, near = split(1)
+	local two = chan(near).Name(2):lower()
+	local K = scale(near).K
+	local function crowd(drivers, msgs)
+		local f = {} f[27] = "2"
+		for i = 1, math.max(drivers, msgs) do scale(near).noteThere(two, "D", "crowd " .. (i % drivers + 1), f) end
+	end
+	w:advance(61)
+	local before = chan(near).status().copies
+	crowd(30, 14)
+	near.price = 17700
+	w:advance(20)
+	eq(chan(near).status().copies, before, "30 drivers and 30 messages in the last minute there: no copy")
+	ok((K.T - 30) * K.SHARE / 30 < 1, "(their own rule would hold them)")
+	eq(sentOn(w, chan(near).Name(1), w.time - 20, near) >= 1, true, "on the first name the change went at once")
+	ok(til(w, 180, function() return chan(near).status().copies > before end), "it goes once there is room again")
+	T.clean(w)
+end)
+
+test("both names 2911: a D with passed-on drivers stays within 250 bytes, keeps every other field, and an odd field 35 reads as nobody", function()
+	local w, near, far, r1, _, _, mid = split(2)
+	mid = key(mid)
+	w:advance(400)
+	local longest, seen = 0, 0
+	for _, e in ipairs(w.addonLog) do
+		if e.chatType == "CHANNEL" and (e.text or ""):match("^D~") then
+			longest = math.max(longest, #e.text)
+			local _, _, f = near.W.Decode(e.text)
+			if f[35] and f[35] ~= "" then
+				seen = seen + 1
+				local rows = scale(near).passRead(f[35])
+				ok(#rows >= 1 and #rows <= scale(near).K.PASS_ROWS, "read again: " .. f[35])
+				ok(rows[1].key == key(far) or rows[1].key == key(near) or rows[1].key == mid, "a driver of the other name: " .. rows[1].key)
+				ok((f[26] or "") ~= "" and (f[27] == "1" or f[27] == "2"), "the order number and the place are there")
+			end
+		end
+	end
+	ok(seen > 0, "some D passed a driver on (" .. seen .. ")")
+	ok(longest <= 250, "no D over 250 bytes (" .. longest .. ")")
+	for _, x in ipairs({ "", ";", "@", "x@y", ("a"):rep(400), "1101abc@", "zzzzzzzz@#zz;;;", "0100Far Test" }) do
+		eq(#scale(r1).passRead(x), 0, "nobody in " .. x:sub(1, 20))
+	end
+	eq(#scale(r1).passRead(nil), 0, "nobody in nothing")
+	T.clean(w)
+end)
+
+test("both names 2911: one lost test message on the second name sends no driver to a third one while others are heard there", function()
+	for seed = 1, 3 do
+		local w, out = world(seed)
+		local far, late = driver(w, "Far", 12000), driver(w, "Late", 13000)
+		out[far] = true
+		w:advance(20)
+		far.W.SetDriving(true) late.W.SetDriving(true)
+		ok(til(w, 400, function() return place(far) == 2 and place(late) == 1 end), "one driver on each name")
+		w:advance(120)
+		-- now the first name goes silent for the second driver as well, and the first message on the second name is lost
+		out[late] = true
+		local one, two, lost = chan(late).Name(1):lower(), chan(late).Name(2):lower(), false
+		for _, e in ipairs(late.player.channels) do if e.name:lower() == one then e.deaf = true end end
+		w.channels[one].members[late] = nil
+		local real, on = w.sendAddon, nil
+		w.sendAddon = function(self, c, prefix, text, chatType, target, ...)
+			local e = chatType == "CHANNEL" and self:channelOf(c.player, tonumber(target))
+			on = e and e.name:lower() or nil
+			return real(self, c, prefix, text, chatType, target, ...)
+		end
+		w.echoDelay = function(c)
+			if c == late and on == two and not lost and chan(late).doubting() then lost = true return math.huge end
+		end
+		late.price = 14000
+		ok(til(w, 600, function() return place(late) ~= 1 and not chan(late).doubting() end), "seed " .. seed .. ": moved on")
+		ok(lost, "seed " .. seed .. ": the first message there was lost")
+		eq(place(late), 2, "seed " .. seed .. ": on the second name, where the other one is")
+		T.clean(w)
+	end
+end)
+
+test("both names 2911: a rider who is given nothing on the first name goes to the second one, where a driver is heard, and stays; a rider who hears a lone driver never leaves", function()
+	for seed = 1, 2 do
+		local w, near, far, r1, r2 = split(seed)
+		-- (the drivers of the first name answer this rider by whisper, and each answer names the first name)
+		local listens, there = 0, 0
+		w:advance(400)
+		for _ = 1, 40 do
+			w:advance(30)
+			listens = listens + 1
+			if place(r2) == 2 then there = there + 1 end
+			eq(place(r1), 1, "seed " .. seed .. ": the rider who hears the first name stays there")
+		end
+		ok(there >= listens * 0.8, "seed " .. seed .. ": the other one is on the second name nearly all the time (" .. there .. " of " .. listens .. ")")
+		T.clean(w)
+	end
+	local w = world(4)
+	local d, r = driver(w, "Aa", 10000), rider(w, "One")
+	w:advance(20)
+	d.W.SetDriving(true)
+	Swarm.setWindow(r, true)
+	w:advance(60)
+	r.W.Mod("Net.ChannelSlots").heard("Q", "somebody", {}, chan(r).Name(2)) -- (a message on another name, once)
+	for _ = 1, 60 do w:advance(30) eq(place(r), 1, "one quiet driver is enough to stay") end
+	T.clean(w)
+end)

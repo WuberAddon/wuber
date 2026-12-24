@@ -149,7 +149,10 @@ local function decide(f)
 		end
 		-- 12 most riders listen elsewhere
 		if live and f.joinedLive and f.most and f.most.name then
-			add("elsewhere", "warn", W.Lf("Most riders listen on %s", f.most.name), W.Lf("Wuber is checking %s. Riders there can't see you yet.", f.most.name))
+			-- (nothing looks at that name before the look back: say when, and how riders there still get this driver)
+			add("elsewhere", "warn", W.Lf("Most riders listen on %s", f.most.name),
+				f.lookIn and W.Lf("Trying again in %d s. Riders who already know you can still book you.", math.max(1, math.floor(f.lookIn)))
+				or W.Lf("Wuber is checking %s. Riders there can't see you yet.", f.most.name))
 		end
 	end
 	-- 13 (2.9.8) others on this server say another realm type than the driver picked: the last one, riders do see the driver (the
@@ -271,6 +274,7 @@ local function readFacts(t)
 		local c = try(B.clock) or 0
 		f.pauseHours = math.max(1, math.ceil(((N(st.pausedUntil) or c) - c) / 3600))
 	end
+	f.lookIn = N(st.lookIn)
 	if f.resting then f.restLeft = N(st.restLeft) end -- (the true time left of a 5, 10, 20 or 30 minute rest)
 	local joinFails = type(W.net) == "table" and N(W.net.joinFails) or 0
 	f.pending = live ~= nil and not f.joinedLive and not f.limit and try(B.barred) ~= true and joinFails < 2 and f.age < PROOF.pendingFor
