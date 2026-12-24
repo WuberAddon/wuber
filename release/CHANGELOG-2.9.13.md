@@ -17,5 +17,6 @@
 - **Whole names:** names with special letters are shown in full.
 - **Your group sees who you summon:** when your greeting is long and leaves no room for the whole line, Wuber now says a short "Summoning" with the rider's name.
 - **No more raid markers:** Wuber no longer puts a marker on the player being summoned, and that switch is gone from Settings.
+- **Group Finder preview removed:** Wuber's own driver list and trade chat do that job.
 
 More guides and details are on [wuber.io](https://wuber.io/) · [Get Wuber on CurseForge](https://www.curseforge.com/wow/addons/wuber)

@@ -3,6 +3,7 @@
 -- and nothing hooked by the Group Finder parts, Home's frames built lazily, the category cached, no literal player text.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
+local gfOn = dofile(T.dir .. "/lib/group_finder_on.lua")
 
 local NOTE = "Wuber summons to Ashenvale"
 local SEARCH = "Search the Group Finder"
@@ -10,7 +11,9 @@ local SEARCH = "Search the Group Finder"
 local function world(on)
 	local w = T.newWorld()
 	local d = T.driver(w, T.ANITA)
+	gfOn(d.W)
 	local r = T.rider(w, T.TESTCHAR)
+	gfOn(r.W)
 	T.settle(w)
 	T.goOnline(d)
 	if on then r.W.db.groupFinder = true end
@@ -143,6 +146,7 @@ end
 local function driverWorld()
 	local w = T.newWorld()
 	local d = T.driver(w, T.ANITA)
+	gfOn(d.W)
 	T.settle(w)
 	d.W.db.groupFinder = true
 	T.goOnline(d)
@@ -211,7 +215,9 @@ sessionBody = function(on, mtRef)
 	local hooks = { secure = 0, script = 0, foreign = {} }
 	local w = T.newWorld()
 	local d = T.driver(w, T.ANITA)
+	gfOn(d.W)
 	local r = T.rider(w, T.TESTCHAR)
+	gfOn(r.W)
 	T.settle(w)
 	d.W.db.groupFinder = on
 	r.W.db.groupFinder = on

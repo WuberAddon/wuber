@@ -20,6 +20,7 @@ end
 local function undo(w)
 	if X.oldLFG then rawset(X.oldLFG.env, "C_LFGList", X.oldLFG.was) X.oldLFG = nil end
 	if w.db then w.db.groupFinder = false end
+	w.GroupFinder.ENABLED = false
 end
 
 local SCENES = {
@@ -43,6 +44,7 @@ function X.install(L, W)
 					local csc = w.Driver.ui and w.Driver.ui.console and w.Driver.ui.console.scroll
 					if csc and csc.ScrollTo then csc:ScrollTo(0, true) end
 					if not stub(w, sc.listed) then return "no way to give the fake game a Group Finder" end
+					w.GroupFinder.ENABLED = true -- (the released files keep it off: tests/lib/group_finder_on.lua)
 					w.db.groupFinder = true
 					if sc.sheet then
 						local c = type(w.Char) == "function" and w.Char()

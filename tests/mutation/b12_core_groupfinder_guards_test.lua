@@ -33,10 +33,14 @@ end)
 -- Net.GroupFinder
 ---------------------------------------------------------------------------
 
+local gfOn = dofile(T.dir .. "/lib/group_finder_on.lua")
+
 local function gfWorld(on)
 	local w = T.newWorld()
 	local d = T.driver(w, T.ANITA)
 	local r = T.rider(w, T.TESTCHAR)
+	gfOn(d.W)
+	gfOn(r.W)
 	T.settle(w)
 	T.goOnline(d)
 	if on then r.W.db.groupFinder = true end

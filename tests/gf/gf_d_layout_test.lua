@@ -3,12 +3,14 @@
 -- Setting off: no Group Finder element on Home and no C_LFGList call.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
+local gfOn = dofile(T.dir .. "/lib/group_finder_on.lua")
 local E = assert(loadfile(H.root .. "/tests/layout/engine.lua"))(H)
 
 local function setup(on, tall)
 	local untag = E.tag({ Wuber = H.ADDONS.Wuber })
 	local w = T.newWorld()
 	local c = T.rider(w, T.TESTCHAR, { screenW = 1920, screenH = 1080, saved = { Wuber = { coach = true, tipsOn = false, newsSeen = "9.9.9" } } })
+	gfOn(c.W)
 	w:advance(15)
 	local W, UI = c.W, c.W.UI
 	W.Usual = function() return { dest = "Ironforge" } end

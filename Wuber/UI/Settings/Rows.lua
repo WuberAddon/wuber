@@ -1145,8 +1145,8 @@ local function buildDriving(drive, dy)
 	if type(Mod.syncStarterNote) == "function" then Mod.syncStarterNote() end
 	local afterStarterH = st.controls["starter"] and st.controls["starter"].row and (N(st.controls["starter"].row:GetHeight()) or 0) or 0
 	dy = dy + (afterStarterH - beforeStarterH)
-	-- (Group Finder, B1) off by default; its words are drafts kept in W.GroupFinder.DRAFT_WORDS
-	if type(W.GroupFinder) == "table" and type(W.GroupFinder.DRAFT_WORDS) == "table" then
+	-- (Group Finder, B1) no row while W.GroupFinder.ENABLED is off; its words are drafts kept in W.GroupFinder.DRAFT_WORDS
+	if type(W.GroupFinder) == "table" and W.GroupFinder.ENABLED == true and type(W.GroupFinder.DRAFT_WORDS) == "table" then
 		local gw = W.GroupFinder.DRAFT_WORDS
 		dy = toggleRow(drive, dy, "groupFinder", gw.settingName, gw.settingHint, gw.settingHint,
 			function() return db().groupFinder == true end, function(on) set("groupFinder", on and true or false) end)

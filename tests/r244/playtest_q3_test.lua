@@ -1,12 +1,14 @@
 -- The "List me in the Group Finder" sheet's steps name the buttons the real Group Finder has, and say to type the note by hand (the game's Note box refuses paste).
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
+local gfOn = dofile(T.dir .. "/lib/group_finder_on.lua")
 
 local WANT = "Open the Group Finder, go to List yourself, choose the Custom category, pick a Playstyle, click the Note box and type the note below by hand, then List me."
 
 test("playtest Q3: the sheet shows the new Group Finder steps", function()
 	local w = T.newWorld()
 	local d = T.driver(w, T.ANITA)
+	gfOn(d.W)
 	T.settle(w)
 	d.W.db.groupFinder = true
 	T.goOnline(d)
