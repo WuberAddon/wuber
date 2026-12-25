@@ -1010,7 +1010,7 @@ function heardBeacon(addr, name, key, f, proto, via, viaComm)
 		fb.answeredAt[key] = d.heard
 		if f[14] == "1" then fb.peerOnChanAt = d.heard end
 	end
-	fb.lastBeacon[key] = { state = d.state, dest = d.dest, at = d.heard, tag = f[32] }
+	fb.lastBeacon[key] = { state = d.state, dest = d.dest, at = d.heard, tag = f[32], hears = f[14] }
 	-- heard from the driver himself: may go in a K (only a client that says its version: a test
 	-- double or anything that doesn't is never passed on)
 	d.unlisted = f[16] == "0" or nil -- opted out of the starter list (Settings)
