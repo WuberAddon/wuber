@@ -322,6 +322,31 @@ test("told 2915: once whispers got to three of them and nobody bounced, the next
 	T.clean(w)
 end)
 
+-- (2.9.18) One message a second leaves. All questions went into the outbox at once and were counted again each second they waited there.
+test("told 2918: a question that waits in the outbox counts once, and who speaks up on the channel meanwhile is not asked", function()
+	local w, r = rider({ wait = 70 })
+	local near = names("Near", 12)
+	for _, x in ipairs(near) do w:addBot(x, { spot = SPOT }) end
+	tellAll(w, r, near)
+	w:advance(1.5)
+	local own = {}
+	for _, x in ipairs(near) do if questions(w, x) == 0 then own[#own + 1] = x end end
+	ok(#own >= 8, "setup: not asked yet: " .. #own)
+	for _, x in ipairs(own) do say(w, r, x, nil, { price = 9100 }) end
+	w:advance(12)
+	eq(listed(r, near), 12, "all are listed")
+	ok(asked(w, own) <= 4, "asked although they had spoken: " .. asked(w, own) .. " of " .. #own)
+	T.clean(w)
+	w, r = rider({ wait = 70 })
+	for _, x in ipairs(near) do w:addBot(x, { spot = SPOT }) end
+	tellAll(w, r, near)
+	w:advance(8)
+	local n = 0
+	for _, x in ipairs(near) do if r.W.fallback.reachPingAt[r.W.Key(x)] then n = n + 1 end end
+	eq(#r.W.fallback.toldSent, n, "counted as often as asked")
+	T.clean(w)
+end)
+
 test("told 2915: a driver told as closed meanwhile is not listed", function()
 	local w, r = rider()
 	w:addBot("Near Aax", { spot = SPOT })

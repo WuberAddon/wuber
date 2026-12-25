@@ -84,6 +84,7 @@ local K = {
 	SILENT_MIN = 150,    -- a member silent for the longer of this and SILENT_CYCLES worst-case check cycles is gone
 	SILENT_CYCLES = 2,   -- one cycle is the longest wait for her next check (size x interval x (1 + JITTER)), one for a lost check
 	TAKEN_MAX = 600,     -- a row taken off today's push list whose offer was never answered by the budget goes back after this long
+	TABLES_VER = "2.6.5", -- (2.9.18) from this version on players read tables (Mod.namesKnown)
 	NAMES_FRESH = 150,   -- a rider's K names only drivers heard first-hand this recently
 }
 Mod.K = K
@@ -528,6 +529,22 @@ function Mod.tick(b, signature, beaconArgs)
 	if not W.RINGS_ON then return end
 	local ok, err = pcall(step, b, signature, beaconArgs)
 	if not ok then S.errors, S.lastError = S.errors + 1, tostring(err) end
+end
+
+-- (2.9.18, Net.Discovery maybeGossip) Whether names (K) would tell key nothing: a player of 2.6.5 or newer reads the drivers on
+-- the channel and in tables. That is an open driver whose own last D says that they hear others on the channel (field 14), and,
+-- while I am an open driver myself, whoever asks me and says so (field 1).
+function Mod.namesKnown(key, kind, f)
+	local B, ver, hears = W.Mod("Net.Beacons"), nil, nil
+	if kind == "Q" then
+		if type(f) ~= "table" or B.beaconFor(nil) == nil then return false end
+		ver, hears = f[7], f[1]
+	else
+		local d, last = W.drivers[key], base().fb.lastBeacon[key]
+		if not d or d.told or not last then return false end
+		ver, hears = d.ver, last.hears
+	end
+	return hears == "1" and type(ver) == "string" and W.VerAtLeast(W.Clean(ver, 12), K.TABLES_VER) == true
 end
 
 -- How long the ring lets this row live since it was last heard: a number of seconds for a ring member, nil for anybody else
