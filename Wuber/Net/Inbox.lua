@@ -113,10 +113,15 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 			if not (C.isCopy and C.isCopy(chanName)) then fb.echoAt = now() end
 			if W.CHANNEL_CYCLE_ON then C.echoed(chanName) end -- (her own came back: alive for me)
 			local slots = W.Mod("Net.ChannelSlots") -- (2.6.5: the LIVE rate and the echo time)
-			if slots.echo then slots.echo(chanName, localID) end
+			-- (2.9.19: with its kind: her own VIG proof is no driver's row in the count that spaces her D)
+			if slots.echo then slots.echo(chanName, localID, (W.Decode(text))) end
 		end
 		local kind, _, f = W.Decode(text)
 		if kind == "D" and chan == "CHANNEL" and not viaComm then BeaconsMod.OwnEcho(f) end -- (2.9.9: what the others read of us now)
+		if kind == "VG" and chan == "CHANNEL" and not viaComm then -- (2.9.19 Net.Vig: my proof is out for all who wait)
+			local vig = W.Mod("Net.Vig")
+			if vig.echo then W.Safe("vig", vig.echo) end
+		end
 		return
 	end
 	local kind, proto, f = W.Decode(text)

@@ -42,7 +42,7 @@ local PROBES = {
 		get = function(W) return W.db.weeklyRecap ~= false end },
 	-- (2.8.0) the small update card after an update (tests/v24/f3_j_timecard_test.lua clicks it too)
 	{ key = "newsCard", sec = "riding", adv = false, kind = "toggle",
-		get = function(W) return W.db.newsCard ~= false end },
+		get = function(W) return W.db.newsCard == true end },
 	-- (2.6.3 05a) "For you" suggestions on Ride home
 	{ key = "suggestions", sec = "riding", adv = false, kind = "toggle",
 		get = function(W) return W.db.suggestions ~= false end },

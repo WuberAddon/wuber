@@ -1741,12 +1741,12 @@ def _star_glint(size, cx, cy, arm):
     return np.clip(core + 0.85 * np.maximum(h_arm, v_arm), 0.0, 1.0)
 
 
-def phone_top_title(tid, frame=0, px=64):
+def phone_top_title(tid, frame=0, px=64, spec=None):
     """(2.9.2) One frame (0..9) of a v2 top-ladder driver badge (rungs 6..16). Frame 0 is the clean still
     frame shown under Reduce motion; frames 1..9 sweep a subtle diagonal sheen (and bezel glints on
     the gold tiers) clipped cleanly inside the medal."""
     import numpy as np
-    spec = PHONE_TOP_TITLES[tid]
+    spec = spec or PHONE_TOP_TITLES[tid]
     P = Paint(px)
     size = P.size
     side = (MEDAL_SIDE - (2 if spec.get("halo") else 0)) * px / 64.0
@@ -2832,6 +2832,8 @@ def crown_gold_main(args):
 #                                milestone's round tile in gold (the pop card's tile), cell 7 clear,
 #                                cells 8-12 the five rank medals in gold (FX.TITLE_IDS order without the founder's,
 #                                who keeps the violet crest), cells 13-15 clear
+#   Media/fx/title_emblems_top_gold.tga  1024 x 512: the eleven top rank medals in gold, on the grid and with the ten
+#                                frames of Media/fx/title_emblems_top.tga
 GOLD_DISC = ("#FFCF52", "#C17F08")                # a round face, top to bottom: the pin's disc, the pop's tile
 GOLD_TILE = ("#FFCE4F", "#BD7B08")                # a tile, top-left to bottom-right
 GOLD_RING = ("#FFF6D0", "#F9C53E", "#A86D00")     # a medal's rim (the gold rider medal's)
@@ -2877,6 +2879,23 @@ def gold_ms_tile(px=64):
     return P.image()
 
 
+def gold_top_title(tid, frame=0, px=64):
+    """A top rank's medal (rungs 6..16) in gold: phone_top_title's own shape, glyph and shine, the ring and the face gold."""
+    spec = dict(PHONE_TOP_TITLES[tid], ring=GOLD_RING, face=GOLD_FACE, shine_col="#ffffff")
+    if spec["collar"]:
+        spec["collar"] = ("#FFF2B8", "#9A5F00")
+    if spec["trim"]:
+        spec["trim"] = "#FFF0B0"
+    if spec.get("face_glow"):
+        spec["face_glow"] = ("#FFF2B0", spec["face_glow"][1])
+    return phone_top_title(tid, frame, px, spec)
+
+
+def title_top_gold_sheet():
+    """Media/fx/title_emblems_top_gold.tga: the grid and frames of Media/fx/title_emblems_top.tga, every medal in gold."""
+    return _sheet([gold_top_title(tid, f) for tid in PHONE_TOP_ORDER for f in range(10)], 16, 8, 64)
+
+
 def marks_gold_sheet():
     """Media/fx/marks_gold.tga: 512 x 128, 8 x 2 cells of 64 (the layout is in the block comment above)."""
     clear = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
@@ -2889,7 +2908,8 @@ def marks_gold_sheet():
     return _sheet(cells, 8, 2, 64)
 
 
-GOLD_TEXTURES = [("portal_gold", portal_gold), ("fx/milestone_gold", milestone_gold_sheet), ("fx/marks_gold", marks_gold_sheet)]
+GOLD_TEXTURES = [("portal_gold", portal_gold), ("fx/milestone_gold", milestone_gold_sheet), ("fx/marks_gold", marks_gold_sheet),
+                 ("fx/title_emblems_top_gold", title_top_gold_sheet)]
 
 
 def gold_marks_preview(path):
@@ -2940,7 +2960,7 @@ def gold_marks_preview(path):
 
 
 def gold_marks_main(args):
-    """python tools/make_media.py --gold-marks [--preview PNG]: writes, checks and packs the three gold files."""
+    """python tools/make_media.py --gold-marks [--preview PNG]: writes, checks and packs the gold files."""
     import importlib.util
     spec = importlib.util.spec_from_file_location("tga_rle", os.path.join(HERE, "art", "tga_rle.py"))
     rle = importlib.util.module_from_spec(spec)

@@ -56,7 +56,8 @@
 --   Mod.mayJoin, Mod.atLimit, Mod.limit, Mod.sync, Mod.tester, Mod.sign, Mod.lock, Mod.notice, Mod.kill, Mod.heard,
 --   Mod.echoed, Mod.aliveFor, Mod.usable, Mod.skipped, Mod.joinFailed, Mod.sent, Mod.room, Mod.mayTransmit, Mod.dirty,
 --   Mod.dirtySent, Mod.throttled, Mod.resting, Mod.status, Mod.refuses, Mod.lookDue, Mod.letIn, Mod.provenIn,
---   Mod.startLook (2.9.17), Mod.reset (tests)
+--   Mod.startLook (2.9.17), Mod.reset (tests); hook slot Mod.proofFirst (set by Net.Vig, 2.9.19: until when the minute's last
+--   place is kept for a driver's VIG proof)
 -- Uses: Core.Base, Net.Base (now, fb, resetJoinTry, joinAsked, joinAnswered, answered, turnedAway, joinedAt, slowUntil)
 -- Later: Net.FindLog (W.FindLog.Channel: find log lines "suspect", "well", "control", "outage", "skipped", "locked",
 --   "killed", "silent", "paused", "noroom", "none"), Net.Beacons (W.BeaconFor: who is an open driver, read at run time;
@@ -1786,11 +1787,19 @@ local function prune(t)
 	return #keep
 end
 
--- Whether a D would pass now (Net.Beacons' dirty flag): no hold, no outage rest, room in the minute.
-function Mod.room()
+-- (2.9.19) A driver who changes state at every summon fills the minute with her D alone, and her VIG proof for the channel was
+-- dropped every time. While one waits (Mod.proofFirst, a time set by Net.Vig, a few seconds at most) a D leaves the minute's
+-- last place to it: the D goes when the next place is free, as it does whenever the minute is full.
+local function proofPlace(t)
+	return (type(Mod.proofFirst) == "number" and t < Mod.proofFirst) and 1 or 0
+end
+
+-- Whether a D would pass now (Net.Beacons' dirty flag): no hold, no outage rest, room in the minute. proof: the same for a
+-- VIG proof (Net.Vig).
+function Mod.room(proof)
 	if not W.CHANNEL_CYCLE_ON then return true end
 	local t = now()
-	return t >= holdUntil and t >= rest.untilT and prune(t) < CHK.PER_MIN
+	return t >= holdUntil and t >= rest.untilT and prune(t) < CHK.PER_MIN - (proof and 0 or proofPlace(t))
 end
 
 -- Net.Transport, before every channel send: false = over Wuber's own channel budget, inside a hold or an outage's rest:
@@ -1841,7 +1850,7 @@ function Mod.mayTransmit(kind, test, name)
 		why = "capped"
 	elseif t < rest.untilT then
 		why = "rested"
-	elseif prune(t) >= CHK.PER_MIN then
+	elseif prune(t) >= CHK.PER_MIN - (kind == "D" and proofPlace(t) or 0) then
 		why = "capped"
 	end
 	if why then

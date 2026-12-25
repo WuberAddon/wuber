@@ -168,8 +168,8 @@ test("v292 top ranks: 1024x512 title_emblems_top.tga on disk, FX.TitleForRung, F
 		eq(b.still, 0, step.id .. " still frame 0")
 		eq(b.fps, 12, step.id .. " 12 fps")
 		eq(b.loop, true, step.id .. " loops")
-		-- VIG marks_gold stays strictly separate (rungs 1..5 only; top-ladder tiers have no marks_gold twin)
-		eq(FX.BookInfo("title_" .. step.id .. "_gold"), nil, step.id .. " has no marks_gold override")
+		-- rungs 1..5 have their gold medals in marks_gold, the top ladder in a sheet of its own
+		eq((FX.BookInfo("title_" .. step.id .. "_gold") or {}).sheet, "title_emblems_top_gold", step.id .. "'s gold medal has its own sheet")
 	end
 	for _, baseId in ipairs({ "learner", "cabbie", "black_cab", "chauffeur", "knowledge", "founder" }) do
 		eq(FX.TitleSheet(baseId), "title_emblems", baseId .. " TitleSheet is title_emblems")
@@ -203,11 +203,21 @@ test("v292 top ranks: 1024x512 title_emblems_top.tga on disk, FX.TitleForRung, F
 	w:advance(0.4)
 	ok(te.emblem.pos > 0, "Full FX animates top-tier shine frames")
 
-	-- VIG gold flag on rung 2 still uses marks_gold, while rung 16 keeps title_emblems_top and founder keeps title_emblems
+	-- VIG gold flag on rung 2 still uses marks_gold, rungs 6..16 have their own gold sheet, and founder keeps title_emblems
 	te:SetTitle("cabbie", true)
 	ok(texName(te.emblem.tex):lower():find("marks_gold", 1, true), "VIG keeps marks_gold on rung 2")
-	te:SetTitle("owns_fleet", true)
-	ok(texName(te.emblem.tex):lower():find("title_emblems_top", 1, true), "top rank keeps title_emblems_top even with gold=true")
+	for rung = 1, 16 do -- a VIG's medal is gold at every rank, not only up to 2,000 summons
+		local id = FX.TitleForRung(rung)
+		local usual, gold = FX.BookInfo("title_" .. id), FX.BookInfo("title_" .. id .. "_gold")
+		ok(gold, "rank " .. rung .. " has a gold medal")
+		te:SetTitle(id, true)
+		ok(texName(te.emblem.tex):lower():find(rung <= 5 and "marks_gold" or "title_emblems_top_gold", 1, true), "rank " .. rung .. " shows it for a VIG")
+		te:SetTitle(id, false)
+		ok(not texName(te.emblem.tex):lower():find("gold", 1, true), "rank " .. rung .. " without VIG keeps the usual medal")
+		if rung > 5 then eq(gold.first .. "/" .. gold.count .. "/" .. gold.fps, usual.first .. "/" .. usual.count .. "/" .. usual.fps, "rank " .. rung .. ": the same run of pictures") end
+	end
+	local gs = tgaInfo(FX_DIR .. "title_emblems_top_gold.tga")
+	ok(gs, "the gold sheet is there")
 	te:SetTitle("founder", true)
 	ok(texName(te.emblem.tex):lower():find("title_emblems", 1, true) and not texName(te.emblem.tex):lower():find("title_emblems_top", 1, true), "founder keeps founder crest")
 	T.clean(w)

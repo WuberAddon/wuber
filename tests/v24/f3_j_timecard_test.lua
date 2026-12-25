@@ -126,10 +126,10 @@ test("v280 time card: Update card off means no card, and the version counts as s
 	T.clean(w)
 end)
 
-test("v280 time card: Settings, Riding has Update card after Weekly recap, on by default, search finds it, a click turns it off", function()
+test("v280 time card: Settings, Riding has Update card after Weekly recap, search finds it, a click turns it off, a second one on (off by default: tests/quiet/no_popups_2910_test.lua)", function()
 	local w = T.newWorld()
 	local r, W = login(w, saved(nil, { newsSeen = "9.9.9" }))
-	ok(W.db.newsCard ~= false, "on by default")
+	eq(W.db.newsCard, true, "on in this test game (tests/harness.lua)")
 	w:advance(8)
 	W.UI.Toggle(true)
 	w:advance(3)

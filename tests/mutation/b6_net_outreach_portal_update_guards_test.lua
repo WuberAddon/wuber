@@ -107,44 +107,41 @@ test("mutation b6 net: Update.Why names each busy reason holding back the notice
 	T.clean(w)
 end)
 
--- guards Wuber/Net/Update.lua:129 (local value -> nil: tryNotice UI nil)
--- guards Wuber/Net/Update.lua:130 (cmp ~=->==: tryNotice aborts when UI.Toast is function)
--- guards Wuber/Net/Update.lua:132 (cmp ==->~=: tryNotice skips OpenHelp on toast click)
--- guards Wuber/Net/Update.lua:134 (if cond negated: tryNotice treats valid toast as nil)
--- guards Wuber/Net/Update.lua:136 (drop statement: tryNotice does not retry when Toast returns nil)
--- guards Wuber/Net/Update.lua:137 (return -> nil: tryNotice returns nil when Toast returns nil)
--- guards Wuber/Net/Update.lua:139 (drop statement: tryNotice omits toast tip)
--- guards Wuber/Net/Update.lua:140 (drop statement: tryNotice does not mark shown)
--- guards Wuber/Net/Update.lua:141 (return true->false: tryNotice returns false on success)
-test("mutation b6 net: Update.tryNotice retries when Toast is suppressed and sets tip and OpenHelp on success", function()
+-- (2.9.19: a line in the own chat window, no toast)
+-- guards Wuber/Net/Update.lua tryNotice (if cond negated: speaks while held back)
+-- guards Wuber/Net/Update.lua tryNotice (drop statement: does not try again after being held back)
+-- guards Wuber/Net/Update.lua tryNotice (return -> nil: returns nil when held back)
+-- guards Wuber/Net/Update.lua tryNotice (drop statement: no line in the chat)
+-- guards Wuber/Net/Update.lua tryNotice (drop statement: does not write down what was told, and when)
+-- guards Wuber/Net/Update.lua tryNotice (drop statement: does not mark shown)
+-- guards Wuber/Net/Update.lua tryNotice (return true->false: returns false on success)
+test("mutation b6 net: Update.tryNotice tries again after being held back, then prints one line, writes it down and opens nothing", function()
 	local w, c, W = setupClient({ spot = "Orgrimmar", class = "WARLOCK", faction = "Horde", version = "2.3.0" })
 	W.InitDB()
 	local Upd = W.Mod("Net.Update")
 	W.db.newer = { ver = NEXT(W), at = c.env.time() }
 
-	local origToast, origOpen, origCombat = W.UI.Toast, W.UI.OpenHelp, W.InCombat
+	local told = c:toldOfNewer()
+	local origOpen, origCombat = W.UI.OpenHelp, W.InCombat
+	W.InCombat = function() return true end
+	eq(Upd.tryNotice(), false, "returns false while held back")
+	eq(Upd.shown(), false, "not marked shown while held back")
+	eq(#told, 0, "nothing told")
+
+	local opened = 0
+	W.UI.OpenHelp = function() opened = opened + 1 end
 	W.InCombat = function() return false end
-
-	W.UI.Toast = function() return nil end
-	eq(Upd.tryNotice(), false, "returns false when Toast is suppressed")
-	eq(Upd.shown(), false, "not marked shown when Toast is suppressed")
-
-	local openedPage, openedTab, clickFn
-	local toastObj = {}
-	W.UI.OpenHelp = function(page, tab) openedPage, openedTab = page, tab end
-	W.UI.Toast = function(msg, kind, fn)
-		clickFn = fn
-		return toastObj
-	end
 	w:advance(Upd.U.RETRY + 1)
 	eq(Upd.shown(), true, "retry timer fires tryNotice after RETRY")
-	ok(type(toastObj.tip) == "string" and toastObj.tip ~= "", "toast tip populated")
-	ok(type(clickFn) == "function", "toast click handler passed")
-	clickFn()
-	eq(openedPage, "settings", "OpenHelp page is settings")
-	eq(openedTab, "address", "OpenHelp tab is address")
+	eq(#told, 1, "one line")
+	eq(told[1] and told[1].kind, "chat", "in the own chat window")
+	eq(told[1] and told[1].text, "Wuber " .. NEXT(W) .. " is out. Get it on CurseForge.", "its words")
+	local last = W.db.newer.told
+	eq(last and last.ver, NEXT(W), "written down: what")
+	ok(last and math.abs(last.at - c.env.time()) < 30, "and when")
+	eq(opened, 0, "it opens nothing by itself")
 
-	W.UI.Toast, W.UI.OpenHelp, W.InCombat = origToast, origOpen, origCombat
+	W.UI.OpenHelp, W.InCombat = origOpen, origCombat
 	T.clean(w)
 end)
 

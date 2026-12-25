@@ -6206,6 +6206,23 @@ function Client:enter()
 	return true
 end
 
+-- (2.9.19) every time this player is told from now on that a newer Wuber is out, as { text, kind }: "chat" is the line in the own
+-- chat window, "toast" a pop-up (there is none any more, so a test that counts or reads the kind catches one that comes back)
+function Client:toldOfNewer()
+	local list, W = {}, self.W
+	local print, toast = W.Print, W.UI.Toast
+	W.Print = function(...) -- stub: the real one, written down
+		local text = table.concat({ ... }, " ")
+		if text:find("is out. Get it on CurseForge", 1, true) then list[#list + 1] = { text = text, kind = "chat" } end
+		return print(...)
+	end
+	W.UI.Toast = function(text, kind, ...) -- stub: the real one, written down
+		if tostring(text):find("is out. Get it on CurseForge", 1, true) then list[#list + 1] = { text = text, kind = "toast" } end
+		return toast(text, kind, ...)
+	end
+	return list
+end
+
 function Client:said(pattern)
 	for _, line in ipairs(self.chatLines) do
 		if line:find(pattern) then return true end
@@ -8088,6 +8105,7 @@ function World:addClient(name, opts)
 	-- (2.9.10 also has no What's new card: for the older tests it carries the words of 2.9.9, the last version with one.)
 	if client.W and client.W.NO_POPUPS and opts.noPopups ~= true then
 		client.W.NO_POPUPS = false
+		client.W.DEFAULTS.newsCard = true -- (2.9.19: the card after an update only comes when its switch is on: here it is)
 		local news = client.W.modules and client.W.modules["UI.WhatsNew"] and client.W.Mod("UI.WhatsNew")
 		local notes, own = news and news.NOTES, tostring(client.W.VERSION):match("^%d+%.%d+%.%d+")
 		if notes and own and not notes[own] and notes["2.9.9"] then

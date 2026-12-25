@@ -1,7 +1,7 @@
 -- Module: Drive.Log
 -- Purpose: Earnings log and stats (was Drive_Log.lua).
 -- API: W.Drive, DR.Log, DR.LogRide, DR.LogTeamRide, DR.LogRaid, DR.RaidCount, DR.LogAsk, DR.LogNet,
---   DR.LogRivals, DR.Rivals, DR.LogTick, DR.ResetStats, DR.RestoreStats, DR.ResetEarnings, DR.Stats, DR.LogSince, DR.LogTotals, DR.Hours,
+--   DR.LogRivals, DR.Rivals, DR.LogTick, DR.ResetStats, DR.RestoreStats, DR.ResetEarnings, DR.Stats, DR.DayStart, DR.LogSince, DR.LogTotals, DR.Hours,
 --   DR.BestHours, DR.TryHours, DR.BusySoon, DR.ServerDay, DR.Streak, DR.TonightRides, DR.IsBestNight, DR.EarningsRecords,
 --   DR.WDAYS, DR.Heatmap, DR.RideCount, DR.RecentRides, DR.RidersHelped, DR.ShiftCheck, DR.ShiftSummary,
 --   DR.LogReport, DR.LogPrune, DR.SummonAvg (FEAT-01: the usual summon time of the last 20 whole rides; 2.6.0: the
@@ -927,16 +927,22 @@ end
 -- Reading
 ---------------------------------------------------------------------------
 
--- local midnight of today
-local function midnight(t)
-	local d = date("*t", t)
-	return t - (d.hour * 3600 + d.min * 60 + d.sec)
+-- When the day of t began on this computer's clock. The game says it: on the two days a year on which the clocks change, t less the
+-- hours on the clock is an hour off. That sum is what is left when the game gives nothing, or no time of that day.
+function DR.DayStart(t)
+	t = tonumber(t) or now()
+	local ok, d = pcall(date, "*t", t)
+	if not ok or type(d) ~= "table" then return t - t % 86400 end
+	local start
+	ok, start = pcall(time, { year = d.year, month = d.month, day = d.day, hour = 0 })
+	if ok and type(start) == "number" and start <= t and t - start < 90000 then return start end -- (at most 25 hours ago)
+	return t - ((tonumber(d.hour) or 0) * 3600 + (tonumber(d.min) or 0) * 60 + (tonumber(d.sec) or 0))
 end
 
 -- `days`: "today" (or 0, or 1) = since local midnight; else the last N days.
 local function sinceOf(days)
 	local t = now()
-	if days == nil or days == "today" or tonumber(days) == nil or tonumber(days) <= 1 then return midnight(t) end
+	if days == nil or days == "today" or tonumber(days) == nil or tonumber(days) <= 1 then return DR.DayStart(t) end
 	return t - math.floor(tonumber(days)) * 86400
 end
 DR.LogSince = sinceOf

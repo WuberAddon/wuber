@@ -1,7 +1,7 @@
 -- Module: UI.Minimap
 -- Purpose: The minimap button (UI.FlashMinimap, UI.RefreshMinimap, UI.MayPause).
 -- API: UI.MayPause, UI.FlashMinimap, UI.RefreshMinimap
--- Internals: buildMinimap, placeMinimap, refreshMinimap, hookDriveButton
+-- Internals: buildMinimap, placeMinimap, refreshMinimap, hookDriveButton, tipLines, watchStandIn (another addon's button in place of Wuber's)
 -- Uses: UI.Kit
 -- Later: UI.Window (tabShown, run time), UI.Driver.Demand (ridersLooking, ridersLookingTipLine, run time)
 -- Events: listens On PLAYER_REGEN_ENABLED, Listen DRIVE, FOLD, the big button's place (DR.Button.onPlace); fires (none)
@@ -205,6 +205,110 @@ local function onDragUpdate(self)
 	end
 end
 
+-- what Wuber's own tip says
+local function tipLines()
+	local lines = {}
+	local list = UI.Drivers()
+	local open = 0
+	for _, d in ipairs(list) do if d.state == "open" then open = open + 1 end end
+	local seenLine = nil
+	if open == 0 then
+		local DL = W.DriverList
+		local seen = type(DL) == "table" and type(DL.SeenToday) == "function" and call(DL.SeenToday) or nil
+		if type(seen) == "table" and seen[1] and seen[1].place then
+			seenLine = W.Lf("No driver open. Seen earlier: %s.", W.PlaceLabel(seen[1].place))
+		end
+	end
+	if seenLine then
+		lines[#lines + 1] = { seenLine, "white" }
+	else
+		lines[#lines + 1] = { W.Plural(open, "%d driver open now", "%d drivers open now"), "white" }
+	end
+	local places = bestPlacesLine(list)
+	if places then lines[#lines + 1] = { places, "white" } end
+	local rv = rideView()
+	if rideActive(rv) then lines[#lines + 1] = { W.Lf("Your ride: %s to %s", rv.short, W.PlaceLabel(rv.dest)), "glow" } end
+	local drive = UI.DriveSummary and UI.DriveSummary()
+	if drive then lines[#lines + 1] = { drive, "white" } end
+	local dm = W.Mod("UI.Driver.Demand")
+	local wantedLine = type(dm) == "table" and type(dm.ridersLookingTipLine) == "function" and call(dm.ridersLookingTipLine) or nil
+	if wantedLine then lines[#lines + 1] = { wantedLine, "gold" } end
+	if not isDriving() and type(W.IsWarlock) == "function" and call(W.IsWarlock) == true then
+		local BZ = W.BusyZones
+		local s = type(BZ) == "table" and type(BZ.Summary) == "function" and call(BZ.Summary) or nil
+		if type(s) == "table" and N(s.riders) and s.riders >= 1 then
+			local asking = N(s.asking) or 0
+			local checking = N(s.checking) or 0
+			local cap = s.capped == true and BZ.MAX or nil
+			if asking > 0 then
+				if cap and asking >= cap then
+					lines[#lines + 1] = { W.Plural(asking, "%d+ riders asked for a summon in the last 10 minutes", "%d+ riders asked for a summon in the last 10 minutes"), "white" }
+				else
+					lines[#lines + 1] = { W.Plural(asking, "%d rider asked for a summon in the last 10 minutes", "%d riders asked for a summon in the last 10 minutes"), "white" }
+				end
+				if checking > 0 then
+					if cap and checking >= cap then
+						lines[#lines + 1] = { W.Plural(checking, "%d+ Wuber players checked for drivers", "%d+ Wuber players checked for drivers"), "muted" }
+					else
+						lines[#lines + 1] = { W.Plural(checking, "%d Wuber player checked for drivers", "%d Wuber players checked for drivers"), "muted" }
+					end
+				end
+			elseif checking > 0 then
+				if cap and checking >= cap then
+					lines[#lines + 1] = { W.Plural(checking, "%d+ Wuber players checked for drivers", "%d+ Wuber players checked for drivers"), "white" }
+				else
+					lines[#lines + 1] = { W.Plural(checking, "%d Wuber player checked for drivers", "%d Wuber players checked for drivers"), "white" }
+				end
+			end
+		end
+	end
+	if call(W.Advanced) == false then
+		lines[#lines + 1] = W.L["Left-click: open or close. Drag: move."]
+		local wm = W.Mod("UI.Window")
+		if not isDriving() and type(wm) == "table" and type(wm.tabShown) == "function" and wm.tabShown("Drive") then
+			local TipLine = W.L["Right-click: sell summons with Wuber"]
+			lines[#lines + 1] = TipLine
+		end
+	else
+		if UI.MayPause() and type(W.Drive) == "table" and type(W.Drive.IsOpen) == "function" and call(W.Drive.IsOpen) == true then
+			lines[#lines + 1] = W.L["Left-click: open or close. Right-click: your driver console. Shift-right-click: pause or resume driving. Drag: move."]
+		else
+			lines[#lines + 1] = W.L["Left-click: open or close. Right-click: your driver console. Drag: move."]
+		end
+	end
+	return lines
+end
+local function showTip(on) T.TipShow(on, "Wuber", tipLines(), "ANCHOR_LEFT") end -- (design 4) Wuber's own tip card, beside the button
+
+-- (2.9.19) Leatrix Plus can hide the minimap buttons of other addons and put one of its own there for each, up to 16 s after login. Its
+-- tip on the one for Wuber says nothing about Wuber: Wuber's own stands there instead. A click on it reaches Wuber's button already.
+local STAND_IN = "LeaPlusCustomIcon_WuberMinimapButton"
+local function takeStandIn(lib)
+	if Mod.standIn then return end
+	local b = call(lib.GetMinimapButton, lib, STAND_IN)
+	if type(b) ~= "table" or type(b.HookScript) ~= "function" then return end
+	Mod.standIn = b
+	b:HookScript("OnEnter", function(self)
+		W.Safe("minimap", function()
+			local theirs = GameTooltip
+			if theirs:IsOwned(self) then theirs:Hide() end
+			showTip(self)
+		end)
+	end)
+	b:HookScript("OnLeave", function(self) W.Safe("minimap", T.TipHide, self) end)
+end
+local function watchStandIn()
+	local stub = rawget(_G, "LibStub")
+	local lib = type(stub) == "table" and type(stub.GetLibrary) == "function" and call(stub.GetLibrary, stub, "LibDBIcon-1.0", true) or nil
+	if type(lib) ~= "table" or type(lib.GetMinimapButton) ~= "function" then return end
+	takeStandIn(lib)
+	if Mod.standIn or type(lib.RegisterCallback) ~= "function" then return end
+	-- (a moment later: the button is announced before its own tip is put on, and the last one to come is the one that shows)
+	call(lib.RegisterCallback, Mod, "LibDBIcon_IconCreated", function(_, _, name)
+		if name == STAND_IN then W.After(0, function() takeStandIn(lib) end) end
+	end)
+end
+
 local function buildMinimap()
 	if ui.minimap or type(Minimap) ~= "table" then return end
 	local b = CreateFrame("Button", "WuberMinimapButton", Minimap)
@@ -261,77 +365,7 @@ local function buildMinimap()
 	end)
 	safeScript(b, "OnEnter", function(self)
 		self.hover:Show()
-		-- (design 4) Wuber's own tip card, beside the button (T.TipShow); the words are as they were
-		local lines = {}
-		local list = UI.Drivers()
-		local open = 0
-		for _, d in ipairs(list) do if d.state == "open" then open = open + 1 end end
-		local seenLine = nil
-		if open == 0 then
-			local DL = W.DriverList
-			local seen = type(DL) == "table" and type(DL.SeenToday) == "function" and call(DL.SeenToday) or nil
-			if type(seen) == "table" and seen[1] and seen[1].place then
-				seenLine = W.Lf("No driver open. Seen earlier: %s.", W.PlaceLabel(seen[1].place))
-			end
-		end
-		if seenLine then
-			lines[#lines + 1] = { seenLine, "white" }
-		else
-			lines[#lines + 1] = { W.Plural(open, "%d driver open now", "%d drivers open now"), "white" }
-		end
-		local places = bestPlacesLine(list)
-		if places then lines[#lines + 1] = { places, "white" } end
-		local rv = rideView()
-		if rideActive(rv) then lines[#lines + 1] = { W.Lf("Your ride: %s to %s", rv.short, W.PlaceLabel(rv.dest)), "glow" } end
-		local drive = UI.DriveSummary and UI.DriveSummary()
-		if drive then lines[#lines + 1] = { drive, "white" } end
-		local dm = W.Mod("UI.Driver.Demand")
-		local wantedLine = type(dm) == "table" and type(dm.ridersLookingTipLine) == "function" and call(dm.ridersLookingTipLine) or nil
-		if wantedLine then lines[#lines + 1] = { wantedLine, "gold" } end
-		if not isDriving() and type(W.IsWarlock) == "function" and call(W.IsWarlock) == true then
-			local BZ = W.BusyZones
-			local s = type(BZ) == "table" and type(BZ.Summary) == "function" and call(BZ.Summary) or nil
-			if type(s) == "table" and N(s.riders) and s.riders >= 1 then
-				local asking = N(s.asking) or 0
-				local checking = N(s.checking) or 0
-				local cap = s.capped == true and BZ.MAX or nil
-				if asking > 0 then
-					if cap and asking >= cap then
-						lines[#lines + 1] = { W.Plural(asking, "%d+ riders asked for a summon in the last 10 minutes", "%d+ riders asked for a summon in the last 10 minutes"), "white" }
-					else
-						lines[#lines + 1] = { W.Plural(asking, "%d rider asked for a summon in the last 10 minutes", "%d riders asked for a summon in the last 10 minutes"), "white" }
-					end
-					if checking > 0 then
-						if cap and checking >= cap then
-							lines[#lines + 1] = { W.Plural(checking, "%d+ Wuber players checked for drivers", "%d+ Wuber players checked for drivers"), "muted" }
-						else
-							lines[#lines + 1] = { W.Plural(checking, "%d Wuber player checked for drivers", "%d Wuber players checked for drivers"), "muted" }
-						end
-					end
-				elseif checking > 0 then
-					if cap and checking >= cap then
-						lines[#lines + 1] = { W.Plural(checking, "%d+ Wuber players checked for drivers", "%d+ Wuber players checked for drivers"), "white" }
-					else
-						lines[#lines + 1] = { W.Plural(checking, "%d Wuber player checked for drivers", "%d Wuber players checked for drivers"), "white" }
-					end
-				end
-			end
-		end
-		if call(W.Advanced) == false then
-			lines[#lines + 1] = W.L["Left-click: open or close. Drag: move."]
-			local wm = W.Mod("UI.Window")
-			if not isDriving() and type(wm) == "table" and type(wm.tabShown) == "function" and wm.tabShown("Drive") then
-				local TipLine = W.L["Right-click: sell summons with Wuber"]
-				lines[#lines + 1] = TipLine
-			end
-		else
-			if UI.MayPause() and type(W.Drive) == "table" and type(W.Drive.IsOpen) == "function" and call(W.Drive.IsOpen) == true then
-				lines[#lines + 1] = W.L["Left-click: open or close. Right-click: your driver console. Shift-right-click: pause or resume driving. Drag: move."]
-			else
-				lines[#lines + 1] = W.L["Left-click: open or close. Right-click: your driver console. Drag: move."]
-			end
-		end
-		T.TipShow(self, "Wuber", lines, "ANCHOR_LEFT")
+		showTip(self)
 	end)
 	safeScript(b, "OnLeave", function(self)
 		self.hover:Hide()
@@ -429,6 +463,7 @@ end
 
 UI.RefreshMinimap = function() W.Safe("minimap", refreshMinimap) end
 
+W.OnLogin(watchStandIn)
 W.Listen("DRIVE", schedulePlace)
 W.Listen("FOLD", schedulePlace)
 W.Listen("DRIVERS", UI.RefreshMinimap)

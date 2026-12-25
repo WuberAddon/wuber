@@ -535,15 +535,13 @@ end)
 test("own word 296 version: 3.0.0 is announced to a 2.9.x copy, by two drivers' beacons or by the founder's alone", function()
 	for i, who in ipairs({ { "Ann Own", "Bob Own" }, { T.ANITA } }) do
 		local w, r = versionRider(nil, 31 + i)
-		local toasts, real = {}, r.W.UI.Toast
-		r.W.UI.Toast = function(text, ...)
-			toasts[#toasts + 1] = text
-			return real(text, ...)
-		end
+		local told = r:toldOfNewer()
 		for _, n in ipairs(who) do say(w, r, n, { ver = "3.0.0" }) end
 		w:advance(30)
 		eq(r.W.NewerVersion(), "3.0.0", "heard from " .. #who)
-		eq(toasts[1], "Wuber 3.0.0 is out. Get it on CurseForge.", "the note")
+		eq(told[1] and told[1].text, "Wuber 3.0.0 is out. Get it on CurseForge.", "the line")
+		eq(told[1] and told[1].kind, "chat", "in the own chat window")
+		eq(#told, 1, "once")
 		T.clean(w)
 	end
 end)

@@ -119,7 +119,9 @@ local function heightOf(n, size) return n * T.DrawnSize(size) + (n - 1) * T.Spac
 -- a title's medal: the first (still) frame of its run in its title sheet (title_emblems or title_emblems_top)
 local function medal(tex, id)
 	local FX = W.FX
-	local book = type(FX) == "table" and type(FX.BookInfo) == "function" and id and call(FX.BookInfo, "title_" .. id) or nil
+	local info0 = type(FX) == "table" and type(FX.BookInfo) == "function" and id and FX.BookInfo or nil
+	local gold = info0 and type(W.VigGold) == "function" and type(W.Me) == "function" and call(W.VigGold, W.Me()) == true
+	local book = info0 and (gold and call(info0, "title_" .. id .. "_gold") or call(info0, "title_" .. id)) or nil
 	local sheetName = (type(book) == "table" and S(book.sheet)) or "title_emblems"
 	local info = type(FX) == "table" and type(FX.SheetInfo) == "function" and call(FX.SheetInfo, sheetName) or nil
 	local first = (type(book) == "table" and N(book.first)) or (type(FX) == "table" and type(FX.TitleFirst) == "function" and call(FX.TitleFirst, id)) or nil

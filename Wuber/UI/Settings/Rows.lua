@@ -1845,10 +1845,10 @@ local function buildRiding8(c, y)
 	y = toggleRow(c, y, "weeklyRecap", W.L["Weekly recap"], W.L["A card with your last week, on your first login each Monday."],
 		W.L["On your first login after Monday 00:00, shows a card with your last week: rides, time saved, top driver and medals, and for drivers summons, riders served and title progress. Never in combat or in an instance. Nothing is sent. Off: no card; Show my week on the Trips tab still works."],
 		function() return db().weeklyRecap ~= false end, function(on) set("weeklyRecap", on and true or false) end)
-	-- (2.8.0) the small card after an update: time saved, one news line, Read more (UI.WhatsNew, on by default)
+	-- (2.8.0) the small card after an update: time saved, one news line, Read more (UI.WhatsNew; 2.9.19: off by default)
 	y = toggleRow(c, y, "newsCard", W.L["Update card"], W.L["A small card after Wuber updates: your time saved and what's new."],
 		W.L["Once after each Wuber update, shows a small card: the travel time Wuber has saved you and one line of news. Read more opens the whole list. Never in combat, on a ride or over another card. Nothing is sent. Off: no card."], -- (the row's tooltip)
-		function() return db().newsCard ~= false end, function(on) set("newsCard", on and true or false) end)
+		function() return db().newsCard == true end, function(on) set("newsCard", on and true or false) end)
 	y = toggleRow(c, y, "flightMapCard", W.L["Flight map card"], "", "", function() return db().flightMapCard ~= false end, function(on) set("flightMapCard", on and true or false) end)
 	-- (2.6.3 05a) "For you" suggestions on Ride home (on by default; stays in Simple)
 	y = toggleRow(c, y, "suggestions", W.L["Suggestions"], W.L["Suggest places you might want to go on Ride home."],

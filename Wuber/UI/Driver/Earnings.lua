@@ -345,9 +345,7 @@ local RANGES = W.LWords(function() return { today = { 1, W.L["Today"] }, week = 
 local function since(range)
 	if range == "today" then
 		local t = N(call(time)) or 0
-		local ok, d = pcall(date, "*t", t)
-		if ok and type(d) == "table" then return t - ((N(d.hour) or 0) * 3600 + (N(d.min) or 0) * 60 + (N(d.sec) or 0)) end
-		return t - 86400
+		return N(dr("DayStart", t)) or t - 86400
 	end
 	return (N(call(time)) or 0) - RANGES[range][1] * 86400
 end

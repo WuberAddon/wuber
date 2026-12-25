@@ -631,10 +631,23 @@ return function(Hunt)
 		ctx:advance(0.5)
 	end
 
-	local function noteUp(ctx) return visibleText(ctx, NOTE_PAT) end
+	-- (2.9.19) the note is a line in the own chat window: the first one not read yet (each window has its own chat). A pop-up is none.
+	local function noteUp(ctx)
+		if visibleText(ctx, NOTE_PAT) then ctx:fail("The note that a newer Wuber is out pops up on the screen.", onScreen(ctx)) end
+		local me = ctx.me
+		for i = (me.notesRead or 0) + 1, #(me.chatLines or {}) do
+			if me.chatLines[i]:find(NOTE_PAT) then return me.chatLines[i], i end
+		end
+		return nil
+	end
 
-	-- waits for the note; true when it showed
-	local function waitNote(ctx, secs) return waitFor(ctx, function() return noteUp(ctx) ~= nil end, secs, 0.5) end
+	-- waits for the note; the line when it came (it counts as read then)
+	local function waitNote(ctx, secs)
+		waitFor(ctx, function() return noteUp(ctx) ~= nil end, secs, 0.5)
+		local line, at = noteUp(ctx)
+		if line then ctx.me.notesRead, ctx.lastNote = at, line end
+		return line
+	end
 
 	local function settled(ctx, secs)
 		-- the build may have left a toast or gate card up: let it go before the check starts
@@ -646,7 +659,7 @@ return function(Hunt)
 	Hunt.promise{
 		id = "update.founders_word_shows_note",
 		area = "Update note",
-		text = "When the founder's Wuber says a newer version is out, a quiet note tells you so, with where to get it, within a minute or so of you being idle.",
+		text = "When the founder's Wuber says a newer version is out, a line in your own chat tells you so, with where to get it, within a minute or so of you being idle.",
 		source = "BRIEF11 (the founder's word is enough); Settings > This window > Tell me about updates",
 		kind = "scenario",
 		pre = released,
@@ -660,7 +673,7 @@ return function(Hunt)
 			if not waitNote(ctx, 60) then
 				ctx:fail("The founder's Wuber says version " .. NEWV .. " is out, you are idle and have the update note on, and a minute later no note has told you.", onScreen(ctx))
 			end
-			if not visibleText(ctx, (NEWV:gsub("%.", "%%."))) then ctx:fail("The update note does not name the new version.", tostring(noteUp(ctx))) end
+			if not ctx.lastNote:find(NEWV, 1, true) then ctx:fail("The update note does not name the new version.", tostring(ctx.lastNote)) end
 		end,
 	}
 
@@ -677,7 +690,7 @@ return function(Hunt)
 			if ctx.W.VERSION ~= REL then ctx:cannot("could not give the window a released version number") end
 			settled(ctx)
 			heard(ctx, "Bea Jones", NEWV)
-			if waitNote(ctx, 40) then ctx:fail("One ordinary player says a newer Wuber is out and you are already told.", tostring(noteUp(ctx))) end
+			if waitNote(ctx, 40) then ctx:fail("One ordinary player says a newer Wuber is out and you are already told.", tostring(ctx.lastNote)) end
 			heard(ctx, "Cal Brown", NEWV)
 			if not waitNote(ctx, 60) then
 				ctx:fail("Two different players say version " .. NEWV .. " is out, you are idle with the note on, and a minute later no note has told you.", onScreen(ctx))
@@ -700,7 +713,7 @@ return function(Hunt)
 			if ctx.W.db.updateNotes ~= false then ctx:na("the switch is not off") end
 			settled(ctx)
 			heard(ctx, FOUNDER, NEWV)
-			if waitNote(ctx, 60) then ctx:fail("You switched Tell me about updates off and the founder says a newer Wuber is out: a note tells you anyway.", tostring(noteUp(ctx))) end
+			if waitNote(ctx, 60) then ctx:fail("You switched Tell me about updates off and the founder says a newer Wuber is out: a note tells you anyway.", tostring(ctx.lastNote)) end
 		end,
 	}
 
@@ -709,7 +722,7 @@ return function(Hunt)
 		id = "update.waits_for_the_fight",
 		area = "Update note",
 		text = "The newer-version note never comes in the middle of a fight: it waits, and then comes once the fight is over.",
-		source = "Net.Update header (shows one quiet toast once the player is idle: not in combat, not on a ride)",
+		source = "Net.Update header (one line in the own chat once the player is idle: not in combat, not on a ride)",
 		kind = "scenario",
 		pre = released,
 		when = function(sit) return sit.session ~= "first" and is(sit, "role", "rider") and is(sit, "ride", "none") and sit.updateNotes ~= "off" and is(sit, "combat", "no") end,
@@ -722,7 +735,7 @@ return function(Hunt)
 			-- r51 (HUNT F005): off the founders' ruleset one player's word is not trusted (Net/Update.lua NEED = 2),
 			-- so a second player is heard too; on the founders' realm the founder alone was already enough.
 			heard(ctx, "Bea Jones", NEWV)
-			if waitNote(ctx, 40) then ctx:fail("You are in a fight and the note that a newer Wuber is out pops up in the middle of it.", tostring(noteUp(ctx))) end
+			if waitNote(ctx, 40) then ctx:fail("You are in a fight and the note that a newer Wuber is out comes in the middle of it.", tostring(ctx.lastNote)) end
 			ctx.w:leaveCombat(ctx.me)
 			ctx:note("the fight ends")
 			if not waitNote(ctx, 60) then
@@ -734,8 +747,8 @@ return function(Hunt)
 	Hunt.promise{
 		id = "update.once_a_session",
 		area = "Update note",
-		text = "The newer-version note comes once in a session, however many players say it afterwards, and once more the next time you log in.",
-		source = "Net.Update header (one quiet toast per session); BRIEF11",
+		text = "The newer-version note comes once in a session, however many players say it afterwards, not again the same day, and once more when you log in a day later.",
+		source = "Net.Update header (one line per session, one a day per account); BRIEF11",
 		kind = "scenario",
 		pre = released,
 		when = function(sit) return UPD_WHEN(sit) and sit.updateNotes ~= "off" end,
@@ -749,9 +762,16 @@ return function(Hunt)
 			heard(ctx, FOUNDER, NEWV)
 			heard(ctx, "Bea Jones", NEWV)
 			heard(ctx, "Cal Brown", NEWV)
-			if waitNote(ctx, 90) then ctx:fail("The note that a newer Wuber is out has shown, and it comes up again in the same session.", tostring(noteUp(ctx))) end
+			if waitNote(ctx, 90) then ctx:fail("The note that a newer Wuber is out has shown, and it comes up again in the same session.", tostring(ctx.lastNote)) end
 			ctx:relog()
-			ctx:note("log out and in again, still on the old version")
+			ctx:note("log out and in again the same day, still on the old version")
+			settled(ctx, 3)
+			if waitNote(ctx, 60) then ctx:fail("You were told of the newer Wuber today and are told again after logging in.", tostring(ctx.lastNote)) end
+			local n = ctx.W.db.newer
+			if not (n and n.told and n.told.at) then ctx:fail("Wuber did not write down that it told you today.", onScreen(ctx)) end
+			n.told.at = n.told.at - 86400
+			ctx:relog()
+			ctx:note("log in again a day later")
 			settled(ctx, 3)
 			if not waitNote(ctx, 90) then
 				ctx:fail("You still have the old Wuber after logging in again and no note tells you a newer one is out.", onScreen(ctx))
@@ -762,8 +782,8 @@ return function(Hunt)
 	Hunt.promise{
 		id = "update.click_shows_the_address",
 		area = "Update note",
-		text = "Clicking the newer-version note opens Settings where the CurseForge address is, and where you can turn the note off.",
-		source = "Net.Update (tip: Click to see where to get it (Settings, This window), where you can also turn this off.)",
+		text = "The newer-version line names CurseForge, and Help shows the address there and how to turn the line off.",
+		source = "Net.Update (the line's words); UI.Settings.Panel (Help, the address box and its note)",
 		kind = "scenario",
 		pre = released,
 		when = function(sit) return UPD_WHEN(sit) and sit.updateNotes ~= "off" end,
@@ -773,20 +793,21 @@ return function(Hunt)
 			settled(ctx)
 			heard(ctx, FOUNDER, NEWV)
 			if not waitNote(ctx, 60) then ctx:na("the note did not come (another promise says so)") end
-			local fs = ctx.me:findText(NOTE_PAT)
-			if #fs == 0 then ctx:cannot("the note's text is not findable") end
-			ctx.me:clickOn(fs[1])
+			if not shown(ctx) then ctx.W.UI.Toggle(true) end
 			ctx:advance(2)
-			ctx:note("click the note")
+			ctx.W.UI.OpenHelp("settings", "address")
+			ctx:advance(2)
+			ctx:note("open Help at the address")
 			if not shown(ctx) or not ui(ctx).settingsOpen then
-				ctx:fail("You click the note that says a newer Wuber is out and Settings does not open.", onScreen(ctx))
+				ctx:fail("You open Help at \"Where to get Wuber\" and it does not open.", onScreen(ctx))
 			end
 			local addr = false
 			for _, t in ipairs(ctx.me:findText("curseforge", true, true)) do addr = true end
 			if not addr then
 				for _, t in ipairs(ctx:texts()) do if t:find("curseforge", 1, true) then addr = true end end
 			end
-			if not addr then ctx:fail("You click the note that says a newer Wuber is out and the Settings page that opens shows no CurseForge address.", onScreen(ctx)) end
+			if not addr then ctx:fail("Help at \"Where to get Wuber\" shows no CurseForge address.", onScreen(ctx)) end
+			if #ctx.me:findText("/wuber updates off", false, true) == 0 then ctx:fail("Help does not say how to turn the line about newer versions off.", onScreen(ctx)) end
 		end,
 	}
 

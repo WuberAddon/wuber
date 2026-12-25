@@ -174,8 +174,8 @@ L["%s %s: back by %s after %d s"] = "%s %s：通过%s重新上线（间隔%d秒�
 
 -- Net/Update.lua
 L["Wuber %s is out. Get it on CurseForge."] = "Wuber %s 已发布。请前往CurseForge获取。"
-L["A newer Wuber is out. Click to open Help at \"Where to get Wuber\", which shows the address and how to turn this note off (/wuber updates off)."] = "有新版Wuber了。点击打开帮助中的“获取Wuber”，那里会显示下载地址，以及如何关闭此提示（/wuber updates off）。"
 L["Update notice: already shown this session (Wuber %s is out)."] = "更新通知：本次登录已显示过（Wuber %s 已发布）。"
+L["Update notice: already shown today (Wuber %s is out)."] = "更新通知：今天已显示过（Wuber %s 已发布）。"
 L["Update notice: off (type /wuber updates on)."] = "更新提示：已关闭（输入 /wuber updates on 开启）。"
 L["Update notice: not in combat."] = "更新通知：战斗中不显示。"
 L["Update notice: waits for another message to close."] = "更新通知：等待另一条消息关闭后显示。"
@@ -5147,6 +5147,7 @@ L["%s is on your blocked list. Yes takes them off it."] = "%s在你的屏蔽名�
 L["No answer. Trial account? Press %s."] = "没有回应。是试玩账号吗？请点击“%s”。"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
+-- L["A newer Wuber is out. Click to open Help at \"Where to get Wuber\", which shows the address and how to turn this note off (/wuber updates off)."] = "有新版Wuber了。点击打开帮助中的“获取Wuber”，那里会显示下载地址，以及如何关闭此提示（/wuber updates off）。"
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper 已安装，但还没有此角色的司机列表。"
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "请通过时钟旁的图标打开它，勾选此角色，然后输入 /reload。"
 -- L["BALLER MODE shades over head"] = "头顶 BALLER 模式墨镜"

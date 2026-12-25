@@ -174,8 +174,8 @@ L["%s %s: back by %s after %d s"] = "%s %s: вернулся через %s че�
 
 -- Net/Update.lua
 L["Wuber %s is out. Get it on CurseForge."] = "Вышел Wuber %s. Скачайте его на CurseForge."
-L["A newer Wuber is out. Click to open Help at \"Where to get Wuber\", which shows the address and how to turn this note off (/wuber updates off)."] = "Вышла новая версия Wuber. Нажмите, чтобы открыть справку на «Где взять Wuber»: там адрес и способ выключить это уведомление (/wuber updates off)."
 L["Update notice: already shown this session (Wuber %s is out)."] = "Уведомление об обновлении уже показано в этом сеансе (вышел Wuber %s)."
+L["Update notice: already shown today (Wuber %s is out)."] = "Уведомление об обновлении уже показано сегодня (вышел Wuber %s)."
 L["Update notice: off (type /wuber updates on)."] = "Уведомление об обновлениях: выкл. (введите /wuber updates on)."
 L["Update notice: not in combat."] = "Уведомление об обновлении: не в бою."
 L["Update notice: waits for another message to close."] = "Уведомление об обновлении: ждет закрытия другого сообщения."
@@ -5253,6 +5253,7 @@ L["%s is on your blocked list. Yes takes them off it."] = "%s в вашем чё
 L["No answer. Trial account? Press %s."] = "Нет ответа. Пробная версия? Нажмите «%s»."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
+-- L["A newer Wuber is out. Click to open Help at \"Where to get Wuber\", which shows the address and how to turn this note off (/wuber updates off)."] = "Вышла новая версия Wuber. Нажмите, чтобы открыть справку на «Где взять Wuber»: там адрес и способ выключить это уведомление (/wuber updates off)."
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper установлен, но у него пока нет списка водителей для этого персонажа."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "Откройте его через значок у часов, отметьте этого персонажа, затем введите /reload."
 -- L["BALLER MODE shades over head"] = "Очки РЕЖИМА BALLER над головой"

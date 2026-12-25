@@ -209,4 +209,14 @@ return {
 		build = nil,
 		offline = "addon's own frames/widgets state only",
 	},
+	{
+		name = ":IsOwned",
+		calls = 1,
+		first = "Wuber/UI/Minimap.lua:294",
+		fake = "True when the frame given is the one the tooltip was last put on with SetOwner, else false.",
+		evidence = "docs",
+		source = "Blizzard 1.60.1 UI Blizzard_UIPanels_Game/Mainline/TradeFrame.lua:138 (if GameTooltip:IsOwned(tradeItemButton) then GameTooltip:Hide()), Blizzard_BuffFrame/BuffFrame.lua:1259",
+		build = "71619",
+		offline = "asks the game's own tooltip whose it is; nothing leaves the client",
+	},
 }

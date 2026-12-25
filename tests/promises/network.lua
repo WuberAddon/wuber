@@ -359,15 +359,20 @@ return function(Hunt)
 
 	local NOTE_PAT = "Wuber %d+%.%d+%.%d+ is out"
 
-	-- records every toast the phone really shows (the quiet note is a toast); returns the list it fills
-	local function watchToasts(ctx)
+	-- every line about a newer Wuber the own chat window gets from now on (2.9.19: a line there, no pop-up); returns the list it fills.
+	-- A pop-up about it is a break of the promise in itself.
+	local function watchNotes(ctx)
 		local list = {}
-		local UI = ctx.W.UI
-		local real = UI.Toast
-		UI.Toast = function(text, kind, fn, direct)
-			local t = real(text, kind, fn, direct)
-			if t and tostring(text):find(NOTE_PAT) then list[#list + 1] = tostring(text) end
-			return t
+		local W, UI = ctx.W, ctx.W.UI
+		local print, toast = W.Print, UI.Toast
+		W.Print = function(...)
+			local text = table.concat({ ... }, " ")
+			if text:find(NOTE_PAT) then list[#list + 1] = text end
+			return print(...)
+		end
+		UI.Toast = function(text, ...)
+			if tostring(text):find(NOTE_PAT) then list.popup = tostring(text) end
+			return toast(text, ...)
 		end
 		return list
 	end
@@ -381,12 +386,11 @@ return function(Hunt)
 			if ok and active then ctx:na("a ride is on") end
 		end
 		if ctx.W.db and ctx.W.db.updateNotes == false then ctx:na("Tell me about updates is off") end
-		-- a background note (UI.Toast: update, fav, watch) waits while another card of ours is open (Wrapped, a bug report, a
-		-- tip...), by design (UI.MayOpen "toast"): then the promise does not apply
+		-- (the check only judges a calm screen: another card of ours open, Wrapped, a bug report or a tip, is not one)
 		local UI = ctx.W.UI
 		if UI and type(UI.MayOpen) == "function" then
 			local okMay, may, gate, who = pcall(UI.MayOpen, "toast")
-			if okMay and may == false then ctx:na("another card of ours holds the background note (" .. tostring(gate) .. " " .. tostring(who) .. ")") end
+			if okMay and may == false then ctx:na("another card of ours is open (" .. tostring(gate) .. " " .. tostring(who) .. ")") end
 		end
 	end
 
@@ -399,7 +403,7 @@ return function(Hunt)
 	Hunt.promise{
 		id = "net.newer_notice",
 		area = "Network",
-		text = "When two other players are on a newer Wuber, you get one quiet note a few seconds later that it is out on CurseForge.",
+		text = "When two other players are on a newer Wuber, you get one line in your own chat a few seconds later that it is out on CurseForge, and no pop-up.",
 		source = "BRIEF11; Settings > This window > Tell me about updates; CHANGELOG 2.3.3",
 		kind = "scenario",
 		needs = { role = "rider" },
@@ -407,18 +411,19 @@ return function(Hunt)
 		check = function(ctx)
 			quiet(ctx)
 			asReleased(ctx)
-			local toasts = watchToasts(ctx)
+			local notes = watchNotes(ctx)
 			peerOnVersion(ctx, "Orgrimmar")
 			peerOnVersion(ctx, "Undercity")
 			ctx:advance(2)
 			local seen
-			local ok = waitFor(ctx, function() seen = toasts[1] return seen ~= nil end, 25)
+			local ok = waitFor(ctx, function() seen = notes[1] return seen ~= nil end, 25)
 			if not ok then
 				ctx:fail("Two players you can hear run Wuber " .. NEWER .. ", yours is older, and half a minute later no note says a newer Wuber is out.", listText(ctx))
 			end
 			if not seen:find(NEWER, 1, true) then
 				ctx:fail("The note about the newer Wuber does not say which version is out (" .. NEWER .. ").", seen)
 			end
+			if notes.popup then ctx:fail("The newer Wuber comes as a pop-up, not only as a line in your chat.", notes.popup) end
 		end,
 	}
 
@@ -433,10 +438,10 @@ return function(Hunt)
 		check = function(ctx)
 			quiet(ctx)
 			asReleased(ctx)
-			local toasts = watchToasts(ctx)
+			local notes = watchNotes(ctx)
 			peerOnVersion(ctx, "Orgrimmar")
 			ctx:advance(30)
-			local seen = toasts[1]
+			local seen = notes[1]
 			if seen then
 				ctx:fail("Only one player claims a newer Wuber and you are told one is out anyway.", seen)
 			end
@@ -454,11 +459,12 @@ return function(Hunt)
 		check = function(ctx)
 			if ctx.me.player.combat then ctx:na("in combat") end
 			asReleased(ctx)
-			local toasts = watchToasts(ctx)
+			local notes = watchNotes(ctx)
 			peerOnVersion(ctx, "Orgrimmar")
 			peerOnVersion(ctx, "Undercity")
 			ctx:advance(30)
-			local seen = toasts[1]
+			local seen = notes[1]
+			seen = seen or notes.popup
 			if seen then ctx:fail("You switched Tell me about updates off and Wuber still says a newer Wuber is out.", seen) end
 		end,
 	}
@@ -467,14 +473,14 @@ return function(Hunt)
 		id = "net.newer_once",
 		area = "Network",
 		text = "You are told about a newer Wuber once per play session, not again and again.",
-		source = "Net.Update header (one quiet toast per session)",
+		source = "Net.Update header (one line per session)",
 		kind = "scenario",
 		needs = { role = "rider" },
 		when = function(sit) return is(sit, "ride", "none") and is(sit, "combat", "no") and sit.updateNotes ~= "off" and sit.session ~= "first" end,
 		check = function(ctx)
 			quiet(ctx)
 			asReleased(ctx)
-			local list = watchToasts(ctx)
+			local list = watchNotes(ctx)
 			peerOnVersion(ctx, "Orgrimmar")
 			peerOnVersion(ctx, "Undercity")
 			local d3 = peerOnVersion(ctx, "Thunder Bluff")

@@ -242,18 +242,10 @@ function D.Fix(fix)
 	return { label = label, run = run, tip = S(fix.tip) }
 end
 
--- seconds since local midnight -> the start of today (time()); nil if the clock can't say
-local function TodayStart()
-	local t = N(call(time))
-	if not t then return nil end
-	local ok, d = pcall(date, "*t", t)
-	if not ok or type(d) ~= "table" then return t - (t % 86400) end
-	return t - ((N(d.hour) or 0) * 3600 + (N(d.min) or 0) * 60 + (N(d.sec) or 0))
-end
-
 -- today's rides and gold (the log when Drive_Log has it, else this session's count)
 function D.Today()
-	local since = TodayStart()
+	local t = N(call(time))
+	local since = t and N(dr("DayStart", t))
 	local tot = since and dr("LogTotals", since, "me")
 	if type(tot) == "table" then return N(tot.rides) or 0, N(tot.copper) or 0 end
 	local s = type(DR.session) == "table" and DR.session or {}

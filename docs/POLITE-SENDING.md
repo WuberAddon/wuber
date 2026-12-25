@@ -256,13 +256,17 @@ Nothing goes out in combat or in an instance, with "Share drivers with my guild 
 
 ## VIG marks (kind VG, 2.9.6)
 
-A driver who shows the mark proves it with a VG; a rider asks for a missing one with an ordinary whispered Q (field 11), inside `NETK.Q_CAP`, only with the Wuber window open and never in combat, an instance or a ride.
+A driver who shows the mark proves it with a VG; a rider asks for a missing one with an ordinary whispered Q (field 11), inside `NETK.Q_CAP`, only with the Wuber window open and never in combat, an instance or a ride. (2.9.19) A rider keeps a proof that checked out and checks it again when its sender claims the mark in a later session: then nobody is asked.
 
 | Limit | Constant | Value | Where |
 |---|---|---|---|
-| A rider asks the same driver for the proof at most this many times a session. | `NETK.VIG_ASKS` | 3 | `Wuber/Net/Vig.lua` |
-| ... with at least this many seconds between two questions. | `NETK.VIG_ASK_GAP` | 180 | `Wuber/Net/Vig.lua` |
+| A rider asks the same driver for the proof at most this many times a session. A question the driver answered with "I hold one" while the proof did not come (lost in a crowd) is not counted; after the first such miss the next question follows 20 to 40 s later, after a further one `NETK.VIG_ASK_GAP` times the misses plus one. | `NETK.VIG_ASKS` | 3 | `Wuber/Net/Vig.lua` |
+| ... and with those at most this many times, whatever the answers. | `NETK.VIG_ASKS_ALL` | 6 | `Wuber/Net/Vig.lua` |
+| ... with at least this many seconds between two questions (this much longer after each one that was not counted). | `NETK.VIG_ASK_GAP` | 180 | `Wuber/Net/Vig.lua` |
 | A driver's proof follows her D on the channel at most once in this many seconds. | `NETK.VIG_CHANNEL` | 300 | `Wuber/Net/Vig.lua` |
+| (2.9.19) When riders wait for it, an open driver's proof goes to the channel instead of a whisper to each, at most once in this many seconds. It counts among her six channel messages a minute; when they are used up, her D goes first for 10 s. | `NETK.VIG_PUBLIC` | 30 | `Wuber/Net/Vig.lua` |
+| ... when at least this many wait (one alone gets a whisper; one who could not be whispered for 10 s is enough). | `NETK.VIG_WAITERS` | 2 | `Wuber/Net/Vig.lua` |
+| ... and who waited for one and asks again within this many seconds gets a whisper. | `NETK.VIG_SERVED` | 600 | `Wuber/Net/Vig.lua` |
 | The proof is whispered to the same player at most once in this many seconds, and only to one who asks (or, by a rider, to the driver being booked). | `NETK.VIG_REPLY` | 60 | `Wuber/Net/Vig.lua` |
 | ... and to all players together at most this many times in 60 seconds. | `NETK.VIG_PER_MIN` | 12 | `Wuber/Net/Vig.lua` |
 

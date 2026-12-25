@@ -430,15 +430,17 @@ test("d4 d: check.lua rule 11 fails on GameTooltip in a Wuber file, except the u
 	ok(type(scan) == "function", "check.lua has the rule")
 	if type(scan) ~= "function" then return end
 	local old = "local function tip(self)\n\tGameTooltip:SetOwner(self, \"ANCHOR_LEFT\")\n\tGameTooltip:AddLine(\"Wuber\")\n\tGameTooltip:Show()\nend\n"
-	local line, n, max = scan("UI/Minimap.lua", old)
+	local line, n, max = scan("UI/Map/Pins.lua", old)
 	eq(line, 2, "a tip drawn on the game's tooltip: the first line that names it")
 	eq(n, 3, "named three times")
 	eq(max, 0, "none allowed there")
-	eq(scan("UI/Minimap.lua", "-- GameTooltip in a comment\nlocal x = \"GameTooltipTextLeft\"\n"), nil, "a comment and another name do not count")
+	eq(scan("UI/Map/Pins.lua", "-- GameTooltip in a comment\nlocal x = \"GameTooltipTextLeft\"\n"), nil, "a comment and another name do not count")
 	eq(scan("Theme/Widgets.lua", "local gt = GameTooltip\n") ~= nil, true, "the theme may not name it either")
 	local n2 = 0
 	for _ in pairs(T.CHECK.TIP_ALLOW) do n2 = n2 + 1 end
-	eq(n2, 1, "one file on the allow-list")
+	eq(n2, 2, "two files on the allow-list")
+	eq(T.CHECK.TIP_ALLOW["UI/Minimap.lua"], 1, "UI/Minimap.lua: once, to hide the tip of another addon's button (2.9.19)")
+	eq(scan("UI/Minimap.lua", old), 3, "and no tip of its own there")
 	ok(T.CHECK.TIP_ALLOW["FX/Nameplates.lua"], "FX/Nameplates.lua: the game's unit tooltip")
 	-- today's files pass, and Nameplates uses no more than its allowance
 	local root = T.root or H.root

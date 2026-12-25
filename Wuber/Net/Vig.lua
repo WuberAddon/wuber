@@ -3,12 +3,13 @@
 --   for that name; carries the proofs (kind VG), asks for a missing one, and says which driver is left out of my lists;
 --   also (2.9.9) a driver whose own D does not fit the version it names, or names none, and one on a fixed list.
 -- API: W.VigHeard, W.VigProven, W.VigOther, W.VigHides, W.VigShow,
---   NETK.{VIG_SINCE,VIG_ASKS,VIG_ASK_GAP,VIG_ANSWER,VIG_GRACE,VIG_CHECK_GAP,VIG_TEXTS,VIG_CHECKS,VIG_CHANNEL,VIG_REPLY,
---   VIG_PER_MIN,VIG_MARKS,FIT_GAP,FIT_SAME,FIT_KEEP}
--- Internals: fit (every D that takes a row: Net.Beacons heardBeacon), unfit, NOT_OFFERED (tests), heard (a VG), asked (a whispered Q), tick (from Net.Inbox, every second), stamp, marks, reset (tests)
+--   NETK.{VIG_SINCE,VIG_ASKS,VIG_ASKS_ALL,VIG_ASK_GAP,VIG_ANSWER,VIG_GRACE,VIG_CHECK_GAP,VIG_TEXTS,VIG_CHECKS,VIG_CHANNEL,
+--   VIG_PUBLIC,VIG_WAITERS,VIG_SERVED,VIG_REPLY,VIG_PER_MIN,VIG_MARKS,VIG_KEPT,VIG_KEPT_FOR,VIG_BUSY_WAIT,FIT_GAP,FIT_SAME,FIT_KEEP}
+-- Internals: fit (every D that takes a row: Net.Beacons heardBeacon), unfit, NOT_OFFERED (tests), heard (a VG), echo (my own VG
+--   came back on the channel: Net.Inbox), asked (a whispered Q), tick (from Net.Inbox, every second), stamp, marks, reset (tests)
 -- Uses: Net.Base, Net.Transport, Net.Beacons, Net.Discovery
--- Later: Core.Proof (W.ProofCheck, PUBLIC, Sha256), Drive.Cast (DR.RitualBusy), Net.Raincheck (ForDriver)
--- Events: listens (none); fires (none); sets Net.Beacons.sentD, Net.Beacons.anyMarked
+-- Later: Core.Proof (W.ProofCheck, PUBLIC, Sha256), Drive.Cast (DR.RitualBusy), Net.Raincheck (ForDriver), Net.Channels (room)
+-- Events: listens (none); fires (none); sets Net.Beacons.sentD, Net.Beacons.anyMarked, Net.Channels.proofFirst
 -- Standalone: no
 -- Test: tests/net/vig_test.lua, tests/v299/version_fit_test.lua, tests/v299/not_listed_test.lua
 -- From: new (2.9.6)
@@ -19,13 +20,19 @@
 -- who takes another world for theirs) a failed check says nothing. In doubt there is no gold and the driver is listed like
 -- everybody. Left out, for this session, is only a driver of 2.9.6 or newer, whose name can be read in one way only
 -- (W.VigSpelling), who claims the mark in their own D, and whose proof is wrong or who has none after three answered questions
--- (judge; a proof that was lost on the way is never held against them). Never the driver of my own ride. Nothing is saved,
--- nobody is told, nothing more is sent to them.
+-- (judge; a proof that was lost on the way is never held against them). Never the driver of my own ride. Nobody is told,
+-- nothing more is sent to them, and nothing of it is saved.
+-- (2.9.19) Saved is only a proof that checked out, with its sender, for the world it was checked in (W.db.vigKept, kept): when
+-- that same sender claims the mark again after a /reload or a login, the saved text is checked again as if it had just come,
+-- and nobody has to be asked. The saved text itself is never believed: one that fails is forgotten and means nothing more, the
+-- driver is asked as if nothing had been saved.
+-- (2.9.19) Several riders who wait for my proof get one on the channel (give): it is public anyway, and one message serves all.
 -- A proof is for one world: while mine is not known (W.RulesetKnown) none is checked. What was judged before stays as it is until
 -- another world is known: then all of it goes.
 -- A mark belongs to one sender, the address whose proof checked out (by). W.Key drops a realm, so two senders can share a key:
 -- then the other one's messages change nothing of the mark, and nobody under that key is ever left out.
--- A check is one sum of a few milliseconds: one at a time, a second apart, never in combat or while a summon runs.
+-- A check is one sum of about a millisecond: one at a time, a second apart, never in combat, while I cast or while my own
+-- summon runs; a crew mate's summon is waited out for NETK.VIG_BUSY_WAIT s at most (busy).
 
 local _, W = ...
 local Mod = W.Module("Net.Vig", { "Net.Base", "Net.Transport", "Net.Beacons", "Net.Discovery" })
@@ -34,17 +41,24 @@ local BeaconsMod, DiscoveryMod = W.Mod("Net.Beacons"), W.Mod("Net.Discovery")
 local NETK, fb, now, myKey = BaseMod.NETK, BaseMod.fb, BaseMod.now, BaseMod.myKey
 
 NETK.VIG_SINCE = "2.9.6"  -- an older driver cannot hold a proof: never asked for one, never left out
-NETK.VIG_ASKS = 3         -- questions for a proof to one driver, a session
-NETK.VIG_ASK_GAP = 180    -- seconds between two of them
+NETK.VIG_ASKS = 3         -- questions for a proof to one driver, a session (one they answered while their proof did not come is not counted)
+NETK.VIG_ASKS_ALL = 6     -- ... and with those, whatever the answers
+NETK.VIG_ASK_GAP = 180    -- seconds between two of them (after each one that was not counted this much longer)
 NETK.VIG_ANSWER = 60      -- a D whispered this soon after the question is its answer
 NETK.VIG_GRACE = 20       -- ... and the proof may come this long after that D
 NETK.VIG_CHECK_GAP = 5    -- a failed proof is checked again after this many seconds before it counts
 NETK.VIG_TEXTS = 5        -- different proofs read from one player, a session
 NETK.VIG_CHECKS = 20      -- checks for all players together in a minute (and one a second)
 NETK.VIG_CHANNEL = 300    -- my proof follows a D on the channel at most once in this many seconds
+NETK.VIG_PUBLIC = 30      -- ... for riders who wait for it at most once in this many
+NETK.VIG_WAITERS = 2      -- ... when this many wait (one alone: a whisper; one who could not be whispered for 10 s counts as enough)
+NETK.VIG_SERVED = 600     -- who waited for one on the channel and asks again within this many seconds gets a whisper
 NETK.VIG_REPLY = 60       -- ... goes to the same player at most once in this many
 NETK.VIG_PER_MIN = 12     -- ... and to all players together at most this often in a minute
 NETK.VIG_MARKS = 500      -- players whose claim is kept (the oldest goes first)
+NETK.VIG_KEPT = 60        -- proofs that checked out, saved for the next session (the one seen longest ago goes first)
+NETK.VIG_KEPT_FOR = 5184000 -- ... for this many seconds after they were last seen to check out (60 days)
+NETK.VIG_BUSY_WAIT = 60   -- a check waits this long at most for a crew mate's summon to end
 NETK.FIT_GAP = 20         -- (2.9.9) seconds between the first D that does not fit its version and one that counts as the second
 NETK.FIT_SAME = 60        -- ... and, for one without an order number, as long as the same text may be the first one repeated
 NETK.FIT_KEEP = 700       -- ... and how long the last of them counts (a row lives 660 s at most: it is gone before)
@@ -55,12 +69,17 @@ local FORMAT, PIECE = "2", 60
 -- d, q (what their last D and Q claim), new (2.9.6+), sure (one spelling), held (their D says they hold a proof), serial (a
 -- proof that checked out), by (whose it is), both (another sender showed the same one), text, from (the last proof read and its sender),
 -- texts (sender -> how many were read), firm (a failure would count), failed, queued, checkAt, wrong, doubt (one came that says
--- nothing), asks, askAt, sentAt, due, bare (D answers without a proof), hide.
+-- nothing), asks, sent (questions in all), askAt, sentAt, due, lost (their answer said a proof is held: it is due by then),
+-- missed (how often it did not come), bare (D answers without a proof), kept (text is the saved one), looked (the saved ones
+-- were looked through), hide.
 local marks, order, first, count = {}, {}, 1, 0
 local world -- the one the marks were judged in: the last one known
 local todo, spent = {}, {}               -- keys with a proof to check, the oldest first; the times of the last minute's checks
 local owe, gave, sentAt = {}, {}, {}     -- who gets my proof, who got it when, and the times of the last minute
 local chanAt, chanDue, loginAt
+local pubAt, pubOut, served = nil, nil, {} -- the last proof put on the channel for riders who wait, since when one is on its way, who waited for one and when
+local pubBad, pubFails, pubWait = nil, 0 -- when one of those did not go or did not come back, how many in a row; since when one waits for room
+local busySince, keptLooked              -- since when a crew mate's summon holds the checks up; the saved proofs were tidied this session
 local sane, wanted                       -- whether the check itself works here (nil: not tried yet), and somebody hangs on it
 
 local function markOf(key, make)
@@ -162,7 +181,9 @@ function W.VigHeard(name, flag, row, held)
 		m.d, m.held, m.new = says, held == "1", W.VerAtLeast(row.ver, NETK.VIG_SINCE)
 		m.sure = select(2, W.VigSpelling(row.addr))
 		if whispered and m.sentAt then
-			if says and m.new and not m.held and t - m.sentAt <= NETK.VIG_ANSWER then m.due = t + NETK.VIG_GRACE end
+			-- (their answer: without a proof it counts against the claim; with one that then does not come, the question was lost
+			-- in a crowd and is not counted)
+			if says and m.new and t - m.sentAt <= NETK.VIG_ANSWER then m[m.held and "lost" or "due"] = t + NETK.VIG_GRACE end
 			m.sentAt = nil
 		end
 		judge(m) -- (Net.Beacons puts the row in its place right after this)
@@ -305,6 +326,64 @@ local function stamp(text, key)
 	return ("%d"):format(h % 1000000000)
 end
 
+-- (2.9.19) Proofs that checked out, for the next session: W.db.vigKept[world][key] = { p = the proof, by = its sender as the
+-- game named them, at = time() when it last checked out }. NETK.VIG_KEPT of them at most, each for NETK.VIG_KEPT_FOR s. Whatever
+-- stands there is only a text to be checked again (look): anything of another shape counts as nothing and goes at the next tidy.
+local Kept = {}
+
+function Kept.shape(e)
+	return type(e) == "table" and type(e.p) == "string" and #e.p <= 178 and e.p:find("^%d+%.[%w_%-]+$") ~= nil
+		and type(e.by) == "string" and #e.by <= 80 and type(e.at) == "number"
+end
+
+-- Drops what has no shape or is too old, then the ones seen longest ago until NETK.VIG_KEPT are left.
+function Kept.tidy()
+	local db = W.db
+	if type(db) ~= "table" or db.vigKept == nil then return end
+	if type(db.vigKept) ~= "table" then db.vigKept = nil return end
+	local wall, rows = time(), {}
+	for world, of in pairs(db.vigKept) do
+		if type(world) ~= "string" or type(of) ~= "table" then
+			db.vigKept[world] = nil
+		else
+			for key, e in pairs(of) do
+				local age = Kept.shape(e) and type(key) == "string" and wall - e.at
+				if age and age >= -86400 and age <= NETK.VIG_KEPT_FOR then rows[#rows + 1] = { of = of, key = key, at = e.at } else of[key] = nil end
+			end
+		end
+	end
+	table.sort(rows, function(a, b) return a.at > b.at end)
+	for i = NETK.VIG_KEPT + 1, #rows do rows[i].of[rows[i].key] = nil end
+	for world, of in pairs(db.vigKept) do
+		if next(of) == nil then db.vigKept[world] = nil end
+	end
+	if next(db.vigKept) == nil then db.vigKept = nil end
+end
+
+-- The saved proof of this key in this world, when that same sender speaks under it now.
+function Kept.of(here, key, addr)
+	local all = type(W.db) == "table" and W.db.vigKept
+	local of = type(all) == "table" and all[here]
+	local e = type(of) == "table" and of[key]
+	if Kept.shape(e) and same(e.by, addr) then return e.p end
+end
+
+function Kept.put(here, key, text, by)
+	local db = W.db
+	if type(db) ~= "table" or type(here) ~= "string" or type(by) ~= "string" or #by > 80 then return end
+	if type(db.vigKept) ~= "table" then db.vigKept = {} end
+	if type(db.vigKept[here]) ~= "table" then db.vigKept[here] = {} end
+	local new = db.vigKept[here][key] == nil
+	db.vigKept[here][key] = { p = text, by = by, at = time() }
+	if new then Kept.tidy() end
+end
+
+function Kept.drop(here, key)
+	local all = type(W.db) == "table" and W.db.vigKept
+	local of = type(all) == "table" and all[here]
+	if type(of) == "table" then of[key] = nil end
+end
+
 local function revoked(text)
 	local n = tonumber(text:match("^%d+"))
 	if W.VIG_REVOKED[n or 0] == true then return true end
@@ -320,6 +399,10 @@ function Mod.heard(addr, _, key, f, _, viaComm)
 	if not m then return end
 	local theirs = viaComm or speaks(m, addr)
 	local text = (f[3] or "") .. (f[4] or "") .. (f[5] or "")
+	if m.kept and not m.serial then
+		if viaComm then return end -- (the saved one of ours is checked first)
+		m.text, m.from, m.kept = nil, nil, nil -- (one that comes now is read as if nothing were saved)
+	end
 	if m.serial then
 		if not theirs and text == m.text then m.both = true end
 		return
@@ -338,13 +421,30 @@ function Mod.heard(addr, _, key, f, _, viaComm)
 	if not m.queued then m.queued, todo[#todo + 1] = true, key end
 end
 
--- Now is no time for a sum: a fight, or a summon that runs (mine as a driver or a clicker, or the one I wait for).
-local function busy()
+-- Whether the game shows a cast or a channel of my own (a portal I click is one).
+local function casting()
+	for _, name in ipairs({ "UnitCastingInfo", "UnitChannelInfo" }) do
+		local fn = rawget(_G, name)
+		if type(fn) == "function" then
+			local ok, spell = pcall(fn, "player")
+			if ok and W.Str(spell) then return true end
+		end
+	end
+	return false
+end
+
+-- Now is no time for a sum: a fight, a cast of my own, the summon I wait for, or one I cast. A crew mate's summon (I stand by
+-- as a clicker) is waited out too, but at a busy portal one follows the other all evening: after NETK.VIG_BUSY_WAIT s without a
+-- pause the sum is done between two clicks (it takes about a millisecond).
+local function busy(t)
 	local r, DR = W.ride, W.Drive
-	if W.InCombat() or type(r) == "table" and (r.state == "summoning" or r.state == "portal") then return true end
-	if type(DR) ~= "table" or type(DR.RitualBusy) ~= "function" then return false end
-	local ok, who = pcall(DR.RitualBusy)
-	return ok and who ~= nil
+	if W.InCombat() or type(r) == "table" and (r.state == "summoning" or r.state == "portal") or casting() then return true end
+	if type(DR) ~= "table" or type(DR.RitualBusy) ~= "function" then busySince = nil return false end
+	local ok, who, caster = pcall(DR.RitualBusy)
+	if not (ok and who ~= nil) then busySince = nil return false end
+	if caster == nil or caster == myKey() then return true end
+	busySince = busySince or t
+	return t - busySince < NETK.VIG_BUSY_WAIT
 end
 
 -- One check. A proof is wrong only when it failed twice, seconds apart.
@@ -359,6 +459,10 @@ local function checkOne(t)
 			local fine, serial = pcall(W.ProofCheck, m.text, (W.VigSpelling(m.from)))
 			if fine and serial then
 				m.serial, m.by, m.wrong, m.doubt = serial, m.from, nil, nil
+				if not m.far then pcall(Kept.put, world, key, m.text, m.from) end
+			elseif m.kept then
+				m.text, m.from, m.kept = nil, nil, nil -- (the saved one counts no more: they are asked as if nothing had been saved)
+				pcall(Kept.drop, world, key)
 			elseif m.far then
 				m.text = nil -- (over the community: perhaps another world's player of this name)
 			elseif not fine or not m.firm or revoked(m.text) then
@@ -389,7 +493,18 @@ local function ask(key, m, d, t)
 	q[11] = "1"
 	if not W.SendTo(d.addr, "Q", unpack(q, 1, 11)) then return end
 	fb.qAt[key], fb.qAddr[key], fb.qSent[#fb.qSent + 1] = t, d.addr, t
-	m.asks, m.sentAt, m.askAt = m.asks + 1, t, t + NETK.VIG_ASK_GAP
+	m.asks, m.sent, m.sentAt, m.askAt = m.asks + 1, (m.sent or 0) + 1, t, t + NETK.VIG_ASK_GAP * (1 + (m.missed or 0))
+	m.due, m.lost = nil, nil
+end
+
+-- The proof saved for this sender in an earlier session, if there is one: it waits for its check like one that just came.
+local function recall(m, t)
+	m.looked = true
+	if m.two or not m.addr then return end
+	local fine, text = pcall(Kept.of, world, m.row, m.addr)
+	if not (fine and text) or #(text:match("^%d+%.([%w_%-]+)$") or "") ~= 171 then return end
+	m.text, m.from, m.kept, m.far, m.failed, m.firm, m.checkAt = text, m.addr, true, nil, nil, false, t
+	if not m.queued then m.queued, todo[#todo + 1] = true, m.row end
 end
 
 local function look(t)
@@ -401,9 +516,19 @@ local function look(t)
 			m.due = nil
 			if not m.text then m.bare = m.bare + 1 judge(m) end
 		end
+		if m.lost and t >= m.lost then
+			m.lost = nil
+			if not (m.text or m.serial) then
+				m.asks, m.missed = math.max(0, m.asks - 1), (m.missed or 0) + 1
+				-- (the first time: the proof for all who waited went by on a channel name I do not hear, most likely. Asked
+				-- again soon, she whispers it; a second miss waits the long gap)
+				if m.missed == 1 then m.askAt = math.min(m.askAt or t, t + 20 + math.random() * 20) end
+			end
+		end
 		if m.hide then settle(m) end
-		local d = may and claims(m) and not (m.serial or m.text or m.doubt or m.due) and m.asks < NETK.VIG_ASKS and t >= m.askAt
-			and W.drivers[m.row]
+		if world and not m.looked and claims(m) and not (m.serial or m.text) then recall(m, t) end
+		local d = may and claims(m) and not (m.serial or m.text or m.doubt or m.due or m.lost) and m.asks < NETK.VIG_ASKS
+			and (m.sent or 0) < NETK.VIG_ASKS_ALL and t >= m.askAt and W.drivers[m.row]
 		if d and not d.told and d.addr and W.VerAtLeast(d.ver, NETK.VIG_SINCE) and t - (fb.qAt[m.row] or -100) >= 10
 			and not BaseMod.away(m.row, t) and DiscoveryMod.capLeft(fb.qSent, t, NETK.Q_CAP, 70) > 0 and TransportMod.kRoom() then
 			ask(m.row, m, d, t)
@@ -441,18 +566,64 @@ BeaconsMod.sentD = function()
 	end
 end
 
-local function give(t)
-	if chanDue and t >= chanDue then
-		chanDue = nil
-		if send() then chanAt = t end
+-- (2.9.19) Several wait for my proof: one on the channel serves them all, NETK.VIG_PUBLIC s apart at least. The one that
+-- follows my D now and then (chanDue) goes the same way. Whether it went is known only when it comes back to me (Mod.echo):
+-- then all who waited have it. Somebody who waited for one and asks again did not hear it (another channel name of ours, not
+-- in it yet): a whisper, as ever. The channel has room for six messages a minute and a busy driver's D fills them: the proof
+-- waits up to 30 s for a place, which the D leaves to it after the first 10 s (Net.Channels proofFirst). When there was
+-- none, or it did not go or did not come back within 10 s, everybody is whispered as ever until the next one may be tried:
+-- after NETK.VIG_PUBLIC s, twice as long after each one more that failed, NETK.VIG_CHANNEL s at most.
+-- Returns whether those who wait are left to the one on the channel, on its way or soon due.
+local function failed(t)
+	pubOut, pubWait, pubBad, pubFails = nil, nil, t, pubFails + 1
+end
+local function public(t)
+	if pubOut and t - pubOut >= 10 then failed(t) end
+	for key, at in pairs(served) do
+		if t - at >= NETK.VIG_SERVED then served[key] = nil end
 	end
+	if chanDue and t - (chanAt or -NETK.VIG_CHANNEL) < NETK.VIG_CHANNEL then chanDue = nil end -- (one went meanwhile: enough)
+	if pubBad and t - pubBad < math.min(NETK.VIG_PUBLIC * 2 ^ (pubFails - 1), NETK.VIG_CHANNEL) then return false end
+	if pubOut then return true end
+	local n, oldest = 0, t
+	for key, o in pairs(owe) do
+		if not (gave[key] or served[key]) and t - o.at >= 2 and t - o.at <= 120 then n, oldest = n + 1, math.min(oldest, o.at) end
+	end
+	local waiting = n >= NETK.VIG_WAITERS or t - oldest >= 10
+	if not (waiting or chanDue and t >= chanDue) then pubWait = nil return false end
+	if t - (pubAt or -NETK.VIG_PUBLIC) < NETK.VIG_PUBLIC then return waiting end
+	local CH = W.Mod("Net.Channels")
+	if type(CH.room) == "function" and not CH.room(true) then
+		pubWait = pubWait or t
+		if t - pubWait >= 30 then failed(t) return false end
+		if t - pubWait >= 10 then CH.proofFirst = t + 5 end -- (her D first: the proof asks for a place only after 10 s)
+		return waiting
+	end
+	pubAt, pubWait, chanDue = t, nil, nil -- (whatever becomes of it: the gap holds)
+	CH.proofFirst = t + 5 -- (there is room: it is the proof's until it has left the outbox)
+	if send() then pubOut = t else CH.proofFirst = nil failed(t) end
+	return pubOut ~= nil
+end
+
+-- My own proof came back on the channel: who waited for it has it.
+function Mod.echo()
+	local t = now()
+	chanAt, pubOut, pubBad, pubFails = t, nil, nil, 0
+	W.Mod("Net.Channels").proofFirst = nil
+	for key in pairs(owe) do
+		if not served[key] then owe[key], served[key] = nil, t end
+	end
+end
+
+local function give(t)
 	for key, at in pairs(gave) do
 		if t - at >= NETK.VIG_REPLY then gave[key] = nil end
 	end
+	local held = public(t)
 	for key, o in pairs(owe) do
 		if gave[key] or t - o.at > 120 then
 			owe[key] = nil
-		elseif t - o.at >= 2 and TransportMod.kRoom() and DiscoveryMod.capLeft(sentAt, t, NETK.VIG_PER_MIN, 60) > 0 then
+		elseif not (held and not served[key]) and t - o.at >= 2 and TransportMod.kRoom() and DiscoveryMod.capLeft(sentAt, t, NETK.VIG_PER_MIN, 60) > 0 then
 			owe[key] = nil -- (2 s: my D, the answer itself, goes first)
 			if send(o.addr) then gave[key], sentAt[#sentAt + 1] = t, t end
 			return
@@ -472,6 +643,10 @@ end
 function Mod.tick()
 	local t = now()
 	loginAt = loginAt or t
+	if not keptLooked and t - loginAt >= 20 and not W.InCombat() then
+		keptLooked = true
+		pcall(Kept.tidy) -- (once a session: the old ones go)
+	end
 	news(t)
 	give(t)
 	for key, o in pairs(unfit) do
@@ -484,7 +659,7 @@ function Mod.tick()
 		marks, order, first, count, todo, sane, wanted = {}, {}, 1, 0, {}, nil, nil
 	end
 	world = here or world
-	if here and (wanted or todo[1]) and not busy() then
+	if here and (wanted or todo[1]) and not busy(t) then
 		if wanted then
 			trySane()
 		elseif DiscoveryMod.capLeft(spent, t, NETK.VIG_CHECKS, 60) > 0 then
@@ -500,5 +675,6 @@ function Mod.unfit() return unfit end
 function Mod.reset()
 	marks, order, first, count, todo, spent, sane, wanted, world = {}, {}, 1, 0, {}, {}, nil, nil, nil
 	owe, gave, sentAt, chanAt, chanDue = {}, {}, {}, nil, nil
+	pubAt, pubOut, pubBad, pubFails, pubWait, served, busySince, keptLooked = nil, nil, nil, 0, nil, {}, nil, nil
 	unfit, hashes, nHashes = {}, {}, 0
 end

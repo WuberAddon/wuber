@@ -374,7 +374,10 @@ end
 
 honest("every proof is lost, every D arrives", { before = function(w) lose(w, "VG", GOLD) end }, function(w, _, r, key)
 	eq(r.W.IsVig(key), false, "no gold")
-	eq(asks(w, SPY), 3, "asked three times")
+	-- (2.9.19: they answered each time that they hold one, so these questions were lost on the way and are not counted as their
+	-- three; asked again at growing distances, NETK.VIG_ASKS_ALL times at most: tests/net/marks_reach_test.lua)
+	local n = asks(w, SPY)
+	ok(n >= 3 and n <= r.W.Mod("Net.Base").NETK.VIG_ASKS_ALL, "asked a few times: " .. n)
 	ok((w.lostOnes or 0) >= 3, "proofs were lost: " .. tostring(w.lostOnes))
 end)
 

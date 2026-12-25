@@ -14,6 +14,7 @@ test("breakit Net.Update: our own version report never helps trigger a newer-ver
     w:advance(6)
     eq(r.env.WuberDB.newer, nil, "one real player is not enough to trust a newer version")
     eq(#r:findText("is out", false, true), 0, "no update notice is shown")
+    ok(not r:said("is out%. Get it"), "nor told in the chat")
     T.clean(w)
 end)
 
@@ -49,7 +50,7 @@ test('breakit Net.Update: a damaged saved value still lets the update check fini
 end)
 
 -- gap bool:146:12:1, written by an automated writer
-test("breakit Net.Update: a newer-version toast does not jump ahead of its scheduled time while I am in combat", function()
+test("breakit Net.Update: a newer-version notice does not jump ahead of its scheduled time while I am in combat", function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR, { version = "2.3.0" })
 	T.settle(w)
@@ -61,7 +62,10 @@ test("breakit Net.Update: a newer-version toast does not jump ahead of its sched
 	r.W.HeardVersion("bea moon", "2.3.2")
 	w:leaveCombat(r)
 	w:advance(6)
-	eq(#r:findText("is out", false, true), 0, "no update toast yet: the first retry is still due later")
+	eq(#r:findText("is out", false, true), 0, "nothing on screen")
+	ok(not r:said("is out%. Get it"), "nothing told yet: the first retry is still due later")
+	w:advance(10)
+	ok(r:said("Wuber 2%.3%.2 is out%. Get it"), "and then it is told")
 	T.clean(w)
 end)
 
@@ -159,7 +163,10 @@ test("breakit Net.Update: a newer-version notice already waiting is not shown ea
 	w:inject(T.ANITA, "D~1~Ratchet~1413~500~500~5000~~open~1~0~~2.3.2", "CHANNEL")
 	w:advance(7)
 	eq(r.W.NewerVersion(), "2.3.2", "the newer one is trusted")
-	eq(#r:findText("Wuber 2.3.2 is out", false, true), 0, "no notice on screen yet: its wait is still running")
+	eq(#r:findText("Wuber 2.3.2 is out", false, true), 0, "nothing on screen")
+	ok(not r:said("Wuber 2%.3%.2 is out"), "nothing told yet: its wait is still running")
+	w:advance(10)
+	ok(r:said("Wuber 2%.3%.2 is out%. Get it"), "and then it is told")
 	T.clean(w)
 end)
 
@@ -177,6 +184,7 @@ test("breakit Net.Update: a version the game hides as a secret never gets an upd
 	r.W.HeardVersion('bea moon', '2.4.0')
 	w:advance(6)
 	eq(#r:findText('is out', false, true), 0, 'no update notice is on screen')
+	ok(not r:said('is out%. Get it'), 'nor in the chat')
 	eq(r.env.WuberDB.newer, nil, 'nothing is saved in WuberDB')
 	T.clean(w)
 end)

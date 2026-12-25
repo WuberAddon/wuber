@@ -56,7 +56,7 @@ test("b4 api frames: inventory and fake-game conformance", function()
 	local animFlip = ag:CreateAnimation("FlipBook")
 	local vec = env.CreateVector2D(0, 0)
 
-	local sampleWidgets = { f, b, eb, sf, sb, ms, actor, tex, line, fs, ag, animAlpha, animTrans, animScale, animFlip, vec }
+	local sampleWidgets = { f, b, eb, sf, sb, ms, actor, tex, line, fs, ag, animAlpha, animTrans, animScale, animFlip, vec, env.GameTooltip } -- (2.9.19: a tooltip has methods of its own)
 	local function findWidget(m)
 		for _, obj in ipairs(sampleWidgets) do
 			if type(obj[m]) == "function" then return obj end
@@ -174,6 +174,13 @@ test("b4 api frames: inventory and fake-game conformance", function()
 		IsForbidden = function() eq(type(f:IsForbidden()), "boolean", ":IsForbidden") end,
 		IsMouseEnabled = function() eq(type(f:IsMouseEnabled()), "boolean", ":IsMouseEnabled") end,
 		IsMouseOver = function() eq(type(f:IsMouseOver()), "boolean", ":IsMouseOver") end,
+		IsOwned = function()
+			local tip = env.GameTooltip
+			tip:SetOwner(b, "ANCHOR_LEFT")
+			eq(tip:IsOwned(b), true, ":IsOwned by the frame it was put on")
+			eq(tip:IsOwned(f), false, ":IsOwned by no other")
+			tip:Hide()
+		end,
 		IsPlaying = function() eq(type(ag:IsPlaying()), "boolean", ":IsPlaying") end,
 		IsProtected = function() eq(type(f:IsProtected()), "boolean", ":IsProtected") end,
 		IsShown = function() eq(type(f:IsShown()), "boolean", ":IsShown") end,

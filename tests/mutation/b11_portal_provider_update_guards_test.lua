@@ -205,7 +205,7 @@ test("mutation b11 update: trust no-downgrade/refresh, agreed order, prune and U
 	eq(r.W.NewerVersion(), "2.4.0", "agreed on 2nd highest (2.4.0)")
 	eq(fired, 1, "NEWER_VERSION fired once")
 	w:advance(6)
-	eq(Upd.shown(), true, "trust schedules toast after U.SOON")
+	eq(Upd.shown(), true, "trust schedules the line after U.SOON")
 
 	-- (2.9.6) The founder's word stands in for the higher one; two ordinary players agreeing on a lower one do not
 	eq(r.W.HeardVersion(r.W.Key(ANITA), "2.3.1"), true, "founder heard")
@@ -251,12 +251,13 @@ end)
 -- guards Wuber/Net/Update.lua:241 (cmp ~=->==: Why returns nil when d.newer is not a table)
 -- guards Wuber/Net/Update.lua:245 (if cond negated: Why reports already shown this session)
 -- guards Wuber/Net/Update.lua:246 (if cond negated: Why reports updateNotes off)
-test("mutation b11 update: Why states (nil, off, shown) and SETTINGS re-enable schedules toast", function()
+test("mutation b11 update: Why states (nil, off, shown) and SETTINGS re-enable schedules the line", function()
 	local w = T.newWorld({ realm = T.H.FOUNDER_REALM })
 	local r = T.rider(w, TESTCHAR, { version = "2.3.0" })
 	T.settle(w)
 	r.W.db.updateNotes = false
 	local Upd = r.W.Mod("Net.Update")
+	local told = r:toldOfNewer()
 
 	eq(Upd.Why(), nil, "Why nil when no newer version")
 	eq(r.W.HeardVersion(r.W.Key(ANITA), "2.3.1"), true, "founder version heard")
@@ -264,18 +265,20 @@ test("mutation b11 update: Why states (nil, off, shown) and SETTINGS re-enable s
 	eq(Upd.Why(), "Update notice: off (type /wuber updates on).", "Why reports updates off")
 	-- Let HeardVersion's initial U.SOON timer fire while updateNotes is still false (waiting resets to false)
 	w:advance(6)
-	eq(Upd.shown(), false, "toast suppressed while updateNotes is false")
+	eq(Upd.shown(), false, "no line while updateNotes is false")
 
-	-- Unrelated SETTINGS key must not schedule toast; updateNotes must
+	-- Unrelated SETTINGS key must not schedule the line; updateNotes must
 	r.W.db.updateNotes = true
 	r.W.Fire("SETTINGS", "otherKey")
 	w:advance(6)
-	eq(Upd.shown(), false, "unrelated SETTINGS key does not schedule toast")
+	eq(Upd.shown(), false, "unrelated SETTINGS key does not schedule the line")
 
-	-- Re-enable via SETTINGS: schedules toast after U.SOON (5s)
+	-- Re-enable via SETTINGS: schedules the line after U.SOON (5s)
 	r.W.Fire("SETTINGS", "updateNotes")
 	w:advance(6)
-	eq(Upd.shown(), true, "toast shown after re-enabling updateNotes")
+	eq(Upd.shown(), true, "told after re-enabling updateNotes")
+	eq(#told, 1, "one line")
+	eq(told[1] and told[1].kind, "chat", "in the own chat window")
 	eq(Upd.Why(), "Update notice: already shown this session (Wuber 2.3.1 is out).", "Why reports already shown")
 
 	T.clean(w)

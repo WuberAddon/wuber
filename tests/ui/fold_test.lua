@@ -352,7 +352,7 @@ test("ui.fold 5: no Scale: the tweens change only width, the window's place and 
 	T.clean(w)
 end)
 
-test("ui.fold 6: near the right edge it slides left while it widens; folding keeps the left edge and the overlays", function()
+test("ui.fold 6: near the right edge it slides left while it widens; folding puts it back where it stood, with its overlays", function()
 	local w = T.newWorld()
 	local r = T.rider(w)
 	T.settle(w)
@@ -373,15 +373,162 @@ test("ui.fold 6: near the right edge it slides left while it widens; folding kee
 	local req = r.env.WuberRequestButton
 	ok(req:IsVisible(), "Request overlay on its pill")
 	local function rect(f) return ("%.1f,%.1f,%.1f,%.1f"):format(f:GetLeft(), f:GetBottom(), f:GetWidth(), f:GetHeight()) end
-	local before, left = rect(req), wf:GetLeft()
+	local before, x0, left = rect(req), req:GetLeft(), wf:GetLeft()
 	UI.Fold.Toggle()
 	w:advance(1)
 	eq(wf:GetWidth(), 360, "folded")
-	eq(wf:GetLeft(), left, "the left edge did not move back")
+	eq(wf:GetLeft(), 1400, "(2.9.19) back where it stood")
+	eq(table.concat(W.db.pos, " "), "TOPLEFT TOPLEFT 1400 -100", "and so is the saved place")
 	ok(req:IsVisible(), "Request overlay back")
-	eq(rect(req), before, "the overlay's rect is unchanged")
+	ok(math.abs((req:GetLeft() - x0) - (1400 - left) * s) < 0.1, "the overlay went with its pill: " .. before .. " -> " .. rect(req))
 	T.clean(w)
 end)
+
+-- (2.9.19) A player at the right edge: Settings unfolded the window and slid it left, and shutting it narrowed the window from the
+-- right, so that it ended further towards the middle.
+do
+	-- where the window stands: left and top in the screen's units
+	local function at(r)
+		local wf = win(r)
+		local s = wf:GetEffectiveScale() / r.env.UIParent:GetEffectiveScale()
+		return wf:GetLeft() * s, wf:GetTop() * s
+	end
+	local function same(r, x, y, what)
+		local a, b = at(r)
+		ok(math.abs(a - x) < 0.6 and math.abs(b - y) < 0.6, ("%s: %.2f, %.2f and not %.2f, %.2f"):format(what, a, b, x, y))
+	end
+	local function scene(pos, instant)
+		local w = T.newWorld()
+		local r = T.rider(w)
+		T.settle(w)
+		r.W.db.pos = pos
+		r.W.db.fold = { v = 1, pages = { ride = "closed" }, narrow = false }
+		if instant then r.W.db.fx = "off" end
+		local W, UI = open(w, r, { noPages = true })
+		eq(UI.Fold.IsUnfolded(), false, "setup: narrow on Ride")
+		return w, r, W, UI
+	end
+	local function settings(w, r, on)
+		if on then r.W.UI.OpenSettings() else r.W.UI.CloseSettings() end
+		w:advance(1)
+		eq(r.W.UI.Fold.IsUnfolded(), on, on and "Settings unfolds it" or "shut: narrow again")
+	end
+	-- the saved place is the one on the screen: a window placed afresh by it stands there too
+	local function agrees(r, x, y, what)
+		ok(r.W.UI.PlaceWindow(), what .. ": placed by the saved place")
+		same(r, x, y, what .. ": the saved place")
+	end
+
+	test("ui.fold 11: Settings opened and shut five times at the right edge: the window stands where it stood, with and without the animation", function()
+		for _, instant in ipairs({ false, true }) do
+			for _, pos in ipairs({ { "TOPLEFT", "TOPLEFT", 1480, -100 }, { "RIGHT", "RIGHT", -12, 30 } }) do
+				local w, r, W = scene({ unpack(pos) }, instant)
+				local x, y = at(r)
+				for i = 1, 5 do
+					settings(w, r, true)
+					ok(at(r) < x - 100, "control: it slid left")
+					settings(w, r, false)
+					same(r, x, y, "time " .. i)
+					eq(table.concat(W.db.pos, " "), table.concat(pos, " "), "the saved place")
+				end
+				agrees(r, x, y, "after five")
+				T.clean(w)
+			end
+		end
+	end)
+
+	test("ui.fold 12: at the left edge nothing moves, and nothing is saved", function()
+		local w, r, W = scene({ "TOPLEFT", "TOPLEFT", 20, -100 })
+		local x, y = at(r)
+		settings(w, r, true)
+		same(r, x, y, "wide")
+		settings(w, r, false)
+		same(r, x, y, "narrow")
+		eq(table.concat(W.db.pos, " "), "TOPLEFT TOPLEFT 20 -100", "the saved place")
+		T.clean(w)
+	end)
+
+	test("ui.fold 13: dragged while it is wide, it stays where the player put it", function()
+		for _, far in ipairs({ 300, 1 }) do
+			local w, r, W, UI = scene({ "TOPLEFT", "TOPLEFT", 1480, -100 })
+			settings(w, r, true)
+			local wf = win(r)
+			local l = wf:GetLeft()
+			local head = UI.state.top
+			H.state[head].scripts.OnDragStart(head)
+			wf:ClearAllPoints()
+			wf:SetPoint("TOPLEFT", r.env.UIParent, "TOPLEFT", l - far, -100)
+			H.state[head].scripts.OnDragStop(head)
+			w:advance(1)
+			local x, y = at(r)
+			settings(w, r, false)
+			same(r, x, y, "narrow, " .. far .. " to the left")
+			agrees(r, x, y, "dragged")
+			T.clean(w)
+		end
+	end)
+
+	test("ui.fold 14: Wuber's own place, never saved: back there as well", function()
+		local w, r, W, UI = scene(nil)
+		setScreen(r, 1000)
+		w:advance(1)
+		UI.PlaceWindow()
+		local x, y = at(r)
+		for _ = 1, 3 do
+			settings(w, r, true)
+			ok(at(r) < x - 20, "control: it slid left")
+			eq(W.db.pos, nil, "not saved")
+			settings(w, r, false)
+			same(r, x, y, "back")
+			eq(W.db.pos, nil, "still Wuber's own")
+		end
+		-- another size picked while it is wide: Wuber's own place at that size
+		settings(w, r, true)
+		UI.SetSize("small")
+		w:advance(1)
+		settings(w, r, false)
+		x, y = at(r)
+		agrees(r, x, y, "another size")
+		T.clean(w)
+	end)
+
+	test("ui.fold 15: another size picked while it is wide, a fight and a /reload in between", function()
+		local w, r, W, UI = scene({ "TOPLEFT", "TOPLEFT", 1480, -100 })
+		-- (the place is kept in the window's own units: at another size it is where a window that was never wide would stand)
+		UI.SetSize("small")
+		w:advance(1)
+		local x, y = at(r)
+		UI.SetSize("fit")
+		w:advance(1)
+		settings(w, r, true)
+		UI.SetSize("small")
+		w:advance(1)
+		settings(w, r, false)
+		same(r, x, y, "smaller: where it stands at that size")
+		eq(table.concat(W.db.pos, " "), "TOPLEFT TOPLEFT 1480 -100", "smaller: the saved place")
+		agrees(r, x, y, "smaller")
+		UI.SetSize("fit")
+		w:advance(1)
+		x, y = at(r)
+		-- shut in a fight: it stays wide until the fight is over, and goes back then
+		settings(w, r, true)
+		w:enterCombat(r)
+		UI.CloseSettings()
+		w:advance(1)
+		eq(UI.Fold.IsUnfolded(), true, "a fight: no change of width")
+		w:leaveCombat(r)
+		w:advance(2)
+		eq(UI.Fold.IsUnfolded(), false, "after it")
+		same(r, x, y, "after the fight")
+		-- logged out while it is wide: what is saved is the place it goes back to
+		local saved = table.concat(W.db.pos, " ")
+		settings(w, r, true)
+		ok(table.concat(W.db.pos, " ") ~= saved, "control: the slide's place is saved while it is wide")
+		r:fire("PLAYER_LOGOUT")
+		eq(table.concat(W.db.pos, " "), saved, "logged out")
+		T.clean(w)
+	end)
+end
 
 test("ui.fold 7: fx off is instant; an interrupted tween snaps to its end first", function()
 	local w = T.newWorld()
