@@ -24,7 +24,7 @@ except ImportError:  # no Pillow or numpy
     MM = None
     RLE = None
 
-FILES = {"portal_gold": (128, 128), "fx/milestone_gold": (512, 512), "fx/marks_gold": (512, 128)}
+FILES = {"portal_gold": (128, 128), "fx/milestone_gold": (512, 512), "fx/marks_gold": (512, 128), "fx/title_emblems_top_gold": (1024, 512)}
 
 
 def pixels(name):
@@ -109,6 +109,13 @@ class GoldMarks(unittest.TestCase):
             self.assertLessEqual(np.abs(gold[..., 3] - usual[..., 3]).max(), 1, tid + ": the same medal, pixel for pixel")
             self.assertTrue(is_gold(coloured(gold)), tid + ": the ring and the face are gold")
         self.assertNotIn("founder", MM.GOLD_TITLE_CELLS, "the founder's crest has no gold twin")
+
+    def test_gold_top_medals_sit_where_the_usual_ones_do(self):
+        golds, tops = pixels("fx/title_emblems_top_gold"), pixels("fx/title_emblems_top")
+        self.assertLessEqual(np.abs(golds[..., 3] - tops[..., 3]).max(), 1, "every frame has the usual medal's own shape")
+        for i, tid in enumerate(MM.PHONE_TOP_ORDER):
+            y, x = (i * 10 // 16) * 64, (i * 10 % 16) * 64
+            self.assertTrue(is_gold(coloured(golds[y:y + 64, x:x + 64])), tid + ": the ring and the face are gold")
 
     def test_the_gold_tile_and_the_clear_cells(self):
         marks = pixels("fx/marks_gold")

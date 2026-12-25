@@ -619,7 +619,7 @@ local function badgeIcon(id, key)
 		col * 64 + 2, col * 64 + 62, row * 64 + 2, row * 64 + 62)
 end
 
-local function topTitleIcon(id)
+local function topTitleIcon(id, key)
 	local first = id and W.FX and W.FX.TitleFirst and W.FX.TitleFirst(id)
 	if not first then return "" end
 	local sh = W.FX and W.FX.SheetInfo and W.FX.SheetInfo("title_emblems_top")
@@ -628,8 +628,9 @@ local function topTitleIcon(id)
 	local cell = (sh and sh.cell) or 64
 	local cols = (sh and sh.cols) or math.floor(w / cell)
 	local col, row = first % cols, math.floor(first / cols)
-	return ("|TInterface\\AddOns\\Wuber\\Media\\fx\\title_emblems_top:14:14:0:0:%d:%d:%d:%d:%d:%d|t "):format(
-		w, h, col * cell + 2, col * cell + cell - 2, row * cell + 2, row * cell + cell - 2)
+	local file = type(W.VigGold) == "function" and W.VigGold(key) == true and "title_emblems_top_gold" or "title_emblems_top"
+	return ("|TInterface\\AddOns\\Wuber\\Media\\fx\\%s:14:14:0:0:%d:%d:%d:%d:%d:%d|t "):format(
+		file, w, h, col * cell + 2, col * cell + cell - 2, row * cell + 2, row * cell + cell - 2)
 end
 
 local PIN_ICON = "|TInterface\\AddOns\\Wuber\\Media\\pin:14:14|t"
@@ -672,7 +673,7 @@ local function lineFor(key)
 		text = text .. "\n" .. W.Plural(rode, "You rode with them %d time", "You rode with them %d times") -- Tooltip line (GameTooltip:AddLine)
 	end
 	local topId, _, topTitle = topRankFor(key)
-	local icon = topId and topTitleIcon(topId) or badgeIcon(W.Str(d.badge), key)
+	local icon = topId and topTitleIcon(topId, key) or badgeIcon(W.Str(d.badge), key)
 	if topTitle then text = W.L[topTitle] .. " · " .. text end
 	if topId then return icon .. text, 0.976, 0.773, 0.243 end
 	return icon .. text, 0.804, 0.490, 0.961

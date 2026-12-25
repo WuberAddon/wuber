@@ -901,7 +901,7 @@ function UI.RankCard()
 	end
 	if f.emblem then
 		if emblemId then
-			f.emblem:SetTitle(emblemId, false)
+			f.emblem:SetTitle(emblemId, not founder and type(W.VigGold) == "function" and type(W.Me) == "function" and call(W.VigGold, W.Me()) == true)
 			f.head:SetPoint("TOPRIGHT", f.body, "TOPRIGHT", -58, -4)
 		else
 			f.emblem:Hide()

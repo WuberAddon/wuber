@@ -72,6 +72,7 @@ local SHEETS = {
 	hourglass = { file = "hourglass", w = 512, h = 256, cell = 64, cols = 8, blend = "BLEND" },
 	title_emblems = { file = "title_emblems", w = 512, h = 512, cell = 64, cols = 8, blend = "BLEND" },
 	title_emblems_top = { file = "title_emblems_top", w = 1024, h = 512, cell = 64, cols = 16, blend = "BLEND" },
+	title_emblems_top_gold = { file = "title_emblems_top_gold", w = 1024, h = 512, cell = 64, cols = 16, blend = "BLEND" },
 	portal_key = { file = "portal_key", w = 512, h = 256, cell = 64, cols = 8, blend = "BLEND" },
 	soulshard = { file = "soulshard", w = 512, h = 256, cell = 64, cols = 8, blend = "BLEND" },
 }
@@ -239,8 +240,11 @@ end
 for id, first in pairs(TITLE_FIRST) do
 	local sheet = TOP_TITLES[id] and "title_emblems_top" or "title_emblems"
 	BOOKS["title_" .. id] = { sheet = sheet, first = first, count = 10, fps = 12, loop = true, badge = id, still = 0 }
+	if TOP_TITLES[id] then -- (2.9.19) the same medal and frames in gold
+		BOOKS["title_" .. id .. "_gold"] = { sheet = "title_emblems_top_gold", first = first, count = 10, fps = 12, loop = true, badge = id, still = 0 }
+	end
 end
-for n = 1, 5 do -- rungs 1..5 have VIG gold twins in marks_gold; the founder's crest and top tiers keep their own art
+for n = 1, 5 do -- rungs 1..5 have VIG gold twins in marks_gold, rungs 6..16 in title_emblems_top_gold (above); the founder's crest keeps its own art
 	BOOKS["title_" .. FX.TITLE_IDS[n] .. "_gold"] = { sheet = "marks_gold", first = 7 + n, count = 1, fps = 1, loop = true, badge = FX.TITLE_IDS[n] }
 end
 -- (for the tests) a sheet's grid and a book's frame run, copied
