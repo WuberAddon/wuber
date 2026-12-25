@@ -707,7 +707,8 @@ local runScript -- forward
 -- A toplevel frame (SetToplevel) is raised when it is shown or clicked, as the client does:
 -- its level goes above every other shown frame in its strata, its own subtree moves with it
 -- (explicit levels shift by the same amount), 10000 at most.
-local function raiseFrame(obj)
+-- own: it goes above the parts of its own in that strata too, so it is raised even with nothing over it (H.CLICK_RAISES)
+local function raiseFrame(obj, own)
 	local s = S[obj]
 	if not s or s.kind ~= "frame" or not s.client then return end
 	local strata = obj:GetFrameStrata()
@@ -715,7 +716,7 @@ local function raiseFrame(obj)
 	for _, f in ipairs(subtree(obj)) do mine[f] = true end
 	local top = -1
 	for _, f in ipairs(s.client.frames or {}) do
-		if not mine[f] and S[f].kind == "frame" and visible(f) and not S[f].isUIParent and f:GetFrameStrata() == strata then
+		if (own or not mine[f]) and S[f].kind == "frame" and visible(f) and not S[f].isUIParent and f:GetFrameStrata() == strata then
 			local l = f:GetFrameLevel()
 			if l > top then top = l end
 		end
@@ -731,6 +732,9 @@ local function raiseFrame(obj)
 	end
 end
 H.raiseFrame = raiseFrame
+-- Every click in a toplevel window raises it, whether something lies over it or not: off, a world turns it on ({ clickRaises = true }), and
+-- WUBER_CLICK_RAISES=1 does for a whole run.
+H.CLICK_RAISES = os.getenv("WUBER_CLICK_RAISES") == "1"
 
 -- combat lockdown: a protected frame can't be changed by an addon
 local function blocked(self, method)
@@ -3231,6 +3235,7 @@ function H.NewWorld(opts)
 		acceptGroupNeedsClick = opts.acceptGroupNeedsClick == true,
 		confirmSummonNeedsClick = opts.confirmSummonNeedsClick == true,
 		tradeOrder = opts.tradeOrder, -- nil: the recorded order; "old" (money, close, line), "real", "closeMoneyLine" (World:tradeAccept)
+		clickRaises = opts.clickRaises, -- true: every click in a toplevel window raises it, over its own parts too (nil: H.CLICK_RAISES)
 		mouseEvents = opts.mouseEvents, -- (fga f) false: a click fires no GLOBAL_MOUSE_DOWN/UP
 		cancelSummonOnExit = opts.cancelSummonOnExit, -- false: no CANCEL_SUMMON on leaving a group (World:groupExit)
 		summonArrival = opts.summonArrival, -- "old": every summon lands 1 s after with a loading screen (World:confirmSummon)
@@ -5793,7 +5798,12 @@ function Client:click(f, button, alreadyHit)
 	-- the mouse goes down on a toplevel frame (or inside one): the client raises it
 	local tl = f
 	while tl and not S[tl].toplevel do tl = S[tl].parent end
-	if tl then raiseFrame(tl) end
+	if tl then
+		local own = w.clickRaises
+		if own == nil then own = H.CLICK_RAISES end
+		if own then H.rule("frame.click-raises") end
+		raiseFrame(tl, own)
+	end
 	if s.otype == "Button" or s.otype == "CheckButton" then
 		local clicks = s.clicks or {}
 		local downs = clicks[button .. "Down"] or clicks.AnyDown

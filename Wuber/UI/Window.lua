@@ -491,7 +491,7 @@ function UI.HeadAbove(on, who)
 	for _, b in ipairs(list) do
 		if b and b.SetFrameStrata then
 			if on and not b.wuberHeadWas then
-				b.wuberHeadWas = { b:GetFrameStrata(), b:GetFrameLevel() }
+				b.wuberHeadWas = { b:GetFrameStrata(), b:GetFrameLevel() - (N(b:GetParent():GetFrameLevel()) or 0) }
 				b:SetFrameStrata("FULLSCREEN_DIALOG")
 				b:SetFrameLevel(HEAD.above)
 			elseif not on and b.wuberHeadWas then
@@ -500,7 +500,8 @@ function UI.HeadAbove(on, who)
 				-- the window's strata now (UI.Raise may have moved it while the sheet was up), not the one saved
 				local now = ui.win and ui.win.GetFrameStrata and ui.win:GetFrameStrata() or was[1]
 				b:SetFrameStrata(now or was[1])
-				b:SetFrameLevel(was[2])
+				-- (2.9.20) and as high over what they lie on as before: a click on Wuber raises the window, and at the old level they were under it
+				b:SetFrameLevel(math.max(0, math.min(10000, (N(b:GetParent():GetFrameLevel()) or 0) + was[2])))
 			end
 		end
 	end
