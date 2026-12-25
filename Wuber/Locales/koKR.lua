@@ -174,8 +174,8 @@ L["%s %s: back by %s after %d s"] = "%s %s: %s로 복귀 (%d초 후)"
 
 -- Net/Update.lua
 L["Wuber %s is out. Get it on CurseForge."] = "Wuber %s 버전이 나왔습니다. CurseForge에서 받으세요."
-L["A newer Wuber is out. Click to open Help at \"Where to get Wuber\", which shows the address and how to turn this note off (/wuber updates off)."] = "새 Wuber가 나왔습니다. 클릭하면 도움말의 \"Wuber를 받을 수 있는 곳\"이 열리며, 주소와 이 알림을 끄는 방법(/wuber updates off)을 볼 수 있습니다."
 L["Update notice: already shown this session (Wuber %s is out)."] = "업데이트 알림: 이번 접속에서 이미 표시했습니다 (Wuber %s 버전 출시)."
+L["Update notice: already shown today (Wuber %s is out)."] = "업데이트 알림: 오늘 이미 표시했습니다 (Wuber %s 버전 출시)."
 L["Update notice: off (type /wuber updates on)."] = "업데이트 알림: 꺼짐 (/wuber updates on 입력)."
 L["Update notice: not in combat."] = "업데이트 알림: 전투 중에는 표시하지 않습니다."
 L["Update notice: waits for another message to close."] = "업데이트 알림: 다른 메시지가 닫히기를 기다립니다."
@@ -5147,6 +5147,7 @@ L["%s is on your blocked list. Yes takes them off it."] = "%s님은 차단 목�
 L["No answer. Trial account? Press %s."] = "응답 없음. 체험 계정인가요? “%s” 버튼을 누르세요."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
+-- L["A newer Wuber is out. Click to open Help at \"Where to get Wuber\", which shows the address and how to turn this note off (/wuber updates off)."] = "새 Wuber가 나왔습니다. 클릭하면 도움말의 \"Wuber를 받을 수 있는 곳\"이 열리며, 주소와 이 알림을 끄는 방법(/wuber updates off)을 볼 수 있습니다."
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper가 설치되어 있지만 이 캐릭터의 기사 목록이 아직 없습니다."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "시계 옆 아이콘으로 열고 이 캐릭터를 체크한 뒤 /reload를 입력하세요."
 -- L["BALLER MODE shades over head"] = "머리 위 BALLER 모드 선글라스"

@@ -4,16 +4,16 @@
 --   3: no new traffic), trusts a newer one when the founder says it (W.IsCreator on the message's
 --   real sender key, never a name in a payload) or when a third of the players who said a newer one in the last 24 h (2 at
 --   least) said it or higher (2.9.6: that may lower a saved one too; never one more than U.AHEAD above ours in its first
---   number; the founder's word goes before others'), keeps it in WuberDB.newer = { ver, at, sure }, and shows one quiet toast
---   per session once the player is idle. /wuber updates off (WuberDB.updateNotes, nil = on)
---   turns the toast off. A saved version not heard again for 14 days is forgotten.
+--   number; the founder's word goes before others'), keeps it in WuberDB.newer = { ver, at, sure, told }, and says so in one
+--   line in the player's own chat window once the player is idle (2.9.19: no toast): once per session, and at most once a day
+--   per account (told = { ver, at }, the last line; a still newer version may be told the same day). /wuber updates off
+--   (WuberDB.updateNotes, nil = on) turns the line off. A saved version not heard again for 14 days is forgotten.
 -- API: W.ParseVersion, W.CompareVersions, W.HeardVersion, W.NewerVersion, W.UPDATE_URL, Mod.Why
 --   Why(): nil, or the line /wuber why prints while a known newer version's notice is held back; read-only.
--- Internals: U, parse, parseCompare, splitChunks, comparePre, mine, news, saved, trust, agreed, prune, forgetAbove, busy, noticeOn, tryNotice, schedule; for
+-- Internals: U, parse, parseCompare, splitChunks, comparePre, mine, news, saved, trust, agreed, prune, forgetAbove, busy, noticeOn, toldToday, tryNotice, schedule; for
 --   tests: Mod.count, Mod.shown, Mod.tryNotice, Mod.U
 -- Uses: (none)
--- Later: UI.Toasts (UI.Toast), UI.Settings.Panel (UI.OpenHelp), Net.Rides (W.RideActive),
---   Drive.Queue (DR.Busy)
+-- Later: UI.Toasts (UI.ToastShowing), Net.Rides (W.RideActive), Drive.Queue (DR.Busy)
 -- Events: listens Listen SETTINGS (updateNotes), login; fires NEWER_VERSION
 -- Standalone: no
 -- Test: tests/net/update_test.lua
@@ -45,6 +45,7 @@ local U = {
 	FIRST = 20,    -- seconds after login before a saved notice may show
 	SOON = 5,      -- seconds after a newer version is first trusted
 	FORGET = 14 * 86400, -- a saved version nobody repeated for 14 days is dropped (a forged one dies out)
+	DAY = 86400,   -- the line comes at most once in this long, on all of the account's characters
 	RETRY = 15,    -- while in combat, on a ride or summoning: look again this often
 	AHEAD = 1,     -- a version is believed up to this many above ours in its first number
 	URL = "curseforge.com/wow/addons/wuber",
@@ -187,28 +188,29 @@ local function busy()
 end
 
 local shown, waiting = false, false
+local told -- the last line, { ver, at }: WuberDB.newer.told, read at login and saved again with every newer version
 local schedule
 
--- The toast, once per session, only when idle and the setting is on.
+-- version n was told less than a day ago, here or on another character (a newer one than was told may come)
+local function toldToday(n)
+	local at, _, was = type(told) == "table" and W.Num(told.at) or nil, nil, nil
+	if at then _, was = parse(told.ver) end
+	return was ~= nil and n <= was and math.abs(wall() - at) < U.DAY
+end
+
+-- The line in the player's own chat window: no toast, no sound, nothing sent. Once per session, once a day, only when idle
+-- and the setting is on.
 local function tryNotice()
 	if shown or not noticeOn() then return false end
-	local v = saved()
-	if not v then return false end
+	local v, n = saved()
+	if not v or toldToday(n) then return false end
 	if busy() then
 		schedule(U.RETRY)
 		return false
 	end
-	local UI = W.UI
-	if type(UI) ~= "table" or type(UI.Toast) ~= "function" then return false end
-	local t = UI.Toast(W.Lf("Wuber %s is out. Get it on CurseForge.", v), "update", function()
-		if type(UI.OpenHelp) == "function" then UI.OpenHelp("settings", "address") end
-	end)
-	if type(t) ~= "table" then
-		-- another toast that must stay (the portal) is up: try again later
-		schedule(U.RETRY)
-		return false
-	end
-	t.tip = W.L["A newer Wuber is out. Click to open Help at \"Where to get Wuber\", which shows the address and how to turn this note off (/wuber updates off)."]
+	W.Print(W.Lf("Wuber %s is out. Get it on CurseForge.", v))
+	told = { ver = v, at = wall() }
+	W.db.newer.told = told
 	shown = true
 	return true
 end
@@ -236,7 +238,7 @@ local function trust(v, n, founder)
 	end
 	local sure = have and not founder and W.Num(d.newer.sure)
 	if sure and (n < have or math.abs(t - sure) < U.KEEP) then return end
-	d.newer = { ver = v, at = t, sure = founder and t or nil }
+	d.newer = { ver = v, at = t, sure = founder and t or nil, told = told }
 	W.Fire("NEWER_VERSION", v)
 	schedule(U.SOON)
 end
@@ -316,12 +318,14 @@ function W.HeardVersion(key, ver)
 	return true
 end
 
--- after a relog: a saved notice shows once more (updated since: it is cleared)
+-- after a relog: a saved notice shows once more, a day after the last line at the soonest (updated since: it is cleared)
 W.OnLogin(function()
+	local d = W.db
+	told = type(d) == "table" and type(d.newer) == "table" and d.newer.told or nil
 	if saved() then schedule(U.FIRST) end
 end)
 
--- the setting turned back on: the toast may still come this session
+-- the setting turned back on: the line may still come this session
 W.Listen("SETTINGS", function(key)
 	if key == "updateNotes" and noticeOn() and saved() then schedule(U.SOON) end
 end)
@@ -337,6 +341,7 @@ function Mod.Why()
 	if not (v and my and news(n, my)) or not at or (t > 0 and t - at > U.FORGET) then return nil end
 	if shown then return W.Lf("Update notice: already shown this session (Wuber %s is out).", v) end
 	if not noticeOn() then return W.L["Update notice: off (type /wuber updates on)."] end
+	if toldToday(n) then return W.Lf("Update notice: already shown today (Wuber %s is out).", v) end
 	local why = busy()
 	if why == "combat" then return W.L["Update notice: not in combat."] end
 	if why == "toast" then return W.L["Update notice: waits for another message to close."] end

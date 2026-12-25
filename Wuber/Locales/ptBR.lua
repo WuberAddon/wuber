@@ -174,8 +174,8 @@ L["%s %s: back by %s after %d s"] = "%s %s: voltou por %s após %d s"
 
 -- Net/Update.lua
 L["Wuber %s is out. Get it on CurseForge."] = "O Wuber %s foi lançado. Baixe no CurseForge."
-L["A newer Wuber is out. Click to open Help at \"Where to get Wuber\", which shows the address and how to turn this note off (/wuber updates off)."] = "Há um Wuber mais novo. Clique para abrir a Ajuda em \"Onde obter o Wuber\", que mostra o endereço e como desligar este aviso (/wuber updates off)."
 L["Update notice: already shown this session (Wuber %s is out)."] = "Aviso de atualização: já mostrado nesta sessão (o Wuber %s foi lançado)."
+L["Update notice: already shown today (Wuber %s is out)."] = "Aviso de atualização: já mostrado hoje (o Wuber %s foi lançado)."
 L["Update notice: off (type /wuber updates on)."] = "Aviso de atualização: desligado (digite /wuber updates on)."
 L["Update notice: not in combat."] = "Aviso de atualização: não em combate."
 L["Update notice: waits for another message to close."] = "Aviso de atualização: espera outra mensagem fechar."
@@ -5155,6 +5155,7 @@ L["%s is on your blocked list. Yes takes them off it."] = "%s está na sua lista
 L["No answer. Trial account? Press %s."] = "Sem resposta. Conta de teste? Pressione %s."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
+-- L["A newer Wuber is out. Click to open Help at \"Where to get Wuber\", which shows the address and how to turn this note off (/wuber updates off)."] = "Há um Wuber mais novo. Clique para abrir a Ajuda em \"Onde obter o Wuber\", que mostra o endereço e como desligar este aviso (/wuber updates off)."
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "O Wuber Helper está instalado, mas ainda não tem lista de motoristas para este personagem."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "Abra-o pelo ícone perto do relógio, marque este personagem e digite /reload."
 -- L["BALLER MODE shades over head"] = "Óculos do MODO BALLER sobre a cabeça"

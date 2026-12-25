@@ -174,8 +174,8 @@ L["%s %s: back by %s after %d s"] = "%s %s: zurück über %s nach %d s"
 
 -- Net/Update.lua
 L["Wuber %s is out. Get it on CurseForge."] = "Wuber %s ist da. Hol es dir auf CurseForge."
-L["A newer Wuber is out. Click to open Help at \"Where to get Wuber\", which shows the address and how to turn this note off (/wuber updates off)."] = "Ein neueres Wuber ist da. Klicke, um die Hilfe bei „Wo du Wuber bekommst“ zu öffnen: Dort stehen die Adresse und wie du diesen Hinweis ausschaltest (/wuber updates off)."
 L["Update notice: already shown this session (Wuber %s is out)."] = "Update-Hinweis: in dieser Sitzung schon angezeigt (Wuber %s ist da)."
+L["Update notice: already shown today (Wuber %s is out)."] = "Update-Hinweis: heute schon angezeigt (Wuber %s ist da)."
 L["Update notice: off (type /wuber updates on)."] = "Update-Hinweis: aus (gib /wuber updates on ein)."
 L["Update notice: not in combat."] = "Update-Hinweis: nicht im Kampf."
 L["Update notice: waits for another message to close."] = "Update-Hinweis: wartet, bis eine andere Nachricht geschlossen ist."
@@ -5148,6 +5148,7 @@ L["%s is on your blocked list. Yes takes them off it."] = "%s steht auf deiner S
 L["No answer. Trial account? Press %s."] = "Keine Antwort. Probeaccount? Drücke „%s“."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
+-- L["A newer Wuber is out. Click to open Help at \"Where to get Wuber\", which shows the address and how to turn this note off (/wuber updates off)."] = "Ein neueres Wuber ist da. Klicke, um die Hilfe bei „Wo du Wuber bekommst“ zu öffnen: Dort stehen die Adresse und wie du diesen Hinweis ausschaltest (/wuber updates off)."
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper ist installiert, hat aber noch keine Fahrerliste für diesen Charakter."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "Öffne ihn über sein Symbol neben der Uhr, hake diesen Charakter an und gib dann /reload ein."
 -- L["BALLER MODE shades over head"] = "BALLER-MODUS-Brille über dem Kopf"

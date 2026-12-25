@@ -20,7 +20,8 @@ test("breakit Net.Update: changing an unrelated setting does not show an update 
 		local before = #r:visibleTexts()
 		r.W.Fire("SETTINGS", C[1])
 		w:advance(6)
-		eq(#r:visibleTexts(), before, "no update toast appears for an unrelated setting")
+		eq(#r:visibleTexts(), before, "nothing appears for an unrelated setting")
+		ok(not r:said("is out%. Get it"), "nor is it told in the chat")
 		T.clean(w)
 		end)
 		if not good then failed[#failed + 1] = case[1] .. ": " .. tostring(err) end

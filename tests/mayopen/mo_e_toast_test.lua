@@ -1,4 +1,4 @@
--- May-I-open, group e: a background toast is held (not dropped), a ride toast is not, the newer-version toast waits for the map (P10, P11).
+-- May-I-open, group e: a background toast is held (not dropped), a ride toast is not, a toast of the kind "update" waits for the map (P10, P11; since 2.9.19 the newer version is told in the chat, not with one).
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 local L = assert(loadfile(T.dir .. "/mayopen/lib.lua"))(T)
@@ -50,17 +50,17 @@ test("mayopen e: P10c a favourite toast that comes in a fight is kept and shows 
 	T.clean(w)
 end)
 
-test("mayopen e: P11 the newer-version toast waits for the map", function()
+test("mayopen e: P11 a toast of the kind update waits for the map", function()
 	local w, c = L.settled()
 	L.noNews(w, c)
 	local UI = c.W.UI
 	L.playerMap(w, c, true)
 	local t = UI.Toast("Wuber 9.9.9 is out. Get it on CurseForge.", "update")
-	eq(t, nil, "held: nil, which Net.Update reads as try again later")
+	eq(t, nil, "held: nil, so the caller may try again later")
 	w:advance(1)
 	eq(UI.ToastShowing(), false, "no update toast over the map")
 	L.playerMap(w, c, false)
-	t = UI.Toast("Wuber 9.9.9 is out. Get it on CurseForge.", "update") -- Net.Update tries again, as it does on nil
+	t = UI.Toast("Wuber 9.9.9 is out. Get it on CurseForge.", "update") -- asked again
 	ok(type(t) == "table", "it shows when the map is shut")
 	eq(UI.ToastShowing(), true, "and is up")
 	T.clean(w)

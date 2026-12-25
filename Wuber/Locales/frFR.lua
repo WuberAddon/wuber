@@ -174,8 +174,8 @@ L["%s %s: back by %s after %d s"] = "%s %s : revenu par %s après %d s"
 
 -- Net/Update.lua
 L["Wuber %s is out. Get it on CurseForge."] = "Wuber %s est disponible. Récupérez-le sur CurseForge."
-L["A newer Wuber is out. Click to open Help at \"Where to get Wuber\", which shows the address and how to turn this note off (/wuber updates off)."] = "Une version plus récente de Wuber est disponible. Cliquez pour ouvrir l'aide à « Où obtenir Wuber », qui montre l'adresse et comment désactiver cette note (/wuber updates off)."
 L["Update notice: already shown this session (Wuber %s is out)."] = "Avis de mise à jour : déjà affiché durant cette session (Wuber %s est disponible)."
+L["Update notice: already shown today (Wuber %s is out)."] = "Avis de mise à jour : déjà affiché aujourd'hui (Wuber %s est disponible)."
 L["Update notice: off (type /wuber updates on)."] = "Avis de mise à jour : désactivé (tapez /wuber updates on)."
 L["Update notice: not in combat."] = "Avis de mise à jour : pas en combat."
 L["Update notice: waits for another message to close."] = "Avis de mise à jour : attend la fermeture d'un autre message."
@@ -5147,6 +5147,7 @@ L["%s is on your blocked list. Yes takes them off it."] = "%s est sur votre list
 L["No answer. Trial account? Press %s."] = "Pas de réponse. Compte d'essai ? Appuyez sur %s."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
+-- L["A newer Wuber is out. Click to open Help at \"Where to get Wuber\", which shows the address and how to turn this note off (/wuber updates off)."] = "Une version plus récente de Wuber est disponible. Cliquez pour ouvrir l'aide à « Où obtenir Wuber », qui montre l'adresse et comment désactiver cette note (/wuber updates off)."
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper est installé, mais n'a pas encore de liste de chauffeurs pour ce personnage."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "Ouvrez-le depuis son icône près de l'horloge, cochez ce personnage, puis tapez /reload."
 -- L["BALLER MODE shades over head"] = "Lunettes du MODE BALLER au-dessus de la tête"

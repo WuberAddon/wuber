@@ -21,7 +21,7 @@
 -- Test: tests/v24/f3_j_whatsnew_test.lua
 -- From: new in Wuber 2.4 (round FIX3, group J)
 --
--- Saved per account: W.db.newsCard (2.8.0; Settings, Riding, "Update card"; false: no card, the version counts as seen).
+-- Saved per account: W.db.newsCard (2.8.0; Settings, Riding, "Update card"; 2.9.19: off by default, the card only when it is true; without it the version counts as seen).
 -- W.db.newsSeen, the newest version whose card the player closed (or that had nothing to show:
 -- a fresh install, or a version with no entry). Fresh install: no earlier version saved and nothing used yet
 -- (the first-open guide not done, no trips, no driving log): the current version is saved silently and no card shows.
@@ -273,7 +273,7 @@ local function decide()
 	local d = db()
 	local v = Mod.Version()
 	if type(d) ~= "table" or not v then return nil end
-	if d.newsCard == false or d.onlyWhenOpened == true then -- (2.8.0) Settings, Riding, "Update card" off (or, 2.9.5, "Only when I open it" on): no card, the version counts as seen
+	if d.newsCard ~= true or d.onlyWhenOpened == true then -- (2.8.0) Settings, Riding, "Update card" not on (or, 2.9.5, "Only when I open it" on): no card, the version counts as seen
 		d.newsSeen = v
 		return nil
 	end
@@ -643,7 +643,7 @@ local function try()
 	st.waiting = false
 	if not st.pending then return end
 	local d = db()
-	if type(d) == "table" and (d.newsCard == false or d.onlyWhenOpened == true) then
+	if type(d) == "table" and (d.newsCard ~= true or d.onlyWhenOpened == true) then
 		d.newsSeen, st.pending = st.pending, nil
 		return
 	end

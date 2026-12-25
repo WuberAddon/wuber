@@ -1,7 +1,7 @@
 -- Tests of Net.Update (round 11): "a newer Wuber is out". Loaded by tests/run.lua with its
 -- helper table T. Parsing and comparing versions; who is believed (the founder alone on the founders'
 -- ruleset, else two different players; never a name in a payload); the cap on remembered players;
--- the saved field (small, cleared once up to date); the toast (once per session, only when idle,
+-- the saved field (small, cleared once up to date); the line in the player's own chat window (once per session and once a day, only when idle,
 -- off with the setting); Settings' rows (the toggle, the read-only address) and its search.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
@@ -15,7 +15,7 @@ local function beacon(w, from, ver, service, more)
 	w:advance(0.5)
 end
 
--- a rider (Wuber) on the network, every toast recorded
+-- a rider (Wuber) on the network, every time it is told of a newer Wuber recorded
 local function setup(opts)
 	opts = opts or {}
 	local w = T.newWorld({ realm = T.H.FOUNDER_REALM })
@@ -23,14 +23,7 @@ local function setup(opts)
 	local r = T.rider(w, TESTCHAR, { saved = opts.saved, version = opts.ver or "2.3.0" })
 	if opts.realm then r.realm = opts.realm end
 	T.settle(w)
-	local toasts = {}
-	local UI = r.W.UI
-	local real = UI.Toast
-	UI.Toast = function(text, kind, fn)
-		toasts[#toasts + 1] = { text = text, kind = kind, fn = fn }
-		return real(text, kind, fn)
-	end
-	return w, r, r.W.Mod("Net.Update"), toasts
+	return w, r, r.W.Mod("Net.Update"), r:toldOfNewer()
 end
 
 -- nothing Wuber sent carries the versions heard (no new traffic)
@@ -53,7 +46,7 @@ test("net.update: contract (registered, deps, header, public names); idle: nothi
 	eq(W.NewerVersion(), nil, "nothing newer known")
 	eq(W.db.newer, nil, "nothing saved")
 	eq(W.db.updateNotes, nil, "the setting: nil = on (no saved default)")
-	eq(Mod.shown(), false, "no toast")
+	eq(Mod.shown(), false, "nothing told")
 	eq(Mod.tryNotice(), false, "nothing to tell")
 	T.clean(w)
 end)
@@ -86,8 +79,8 @@ test("net.update: parsing - three parts of digits, each 0..99; compare is numeri
 	T.clean(w)
 end)
 
-test("net.update: the founder's beacon alone is trusted; saved small; one toast; nothing sent", function()
-	local w, r, Mod, toasts = setup()
+test("net.update: the founder's beacon alone is trusted; saved small; one line in the own chat, no toast; nothing sent", function()
+	local w, r, Mod, told = setup()
 	beacon(w, ANITA, "2.3.1")
 	eq(r.W.NewerVersion(), "2.3.1", "trusted from the founder alone")
 	local s = r.W.db.newer
@@ -98,31 +91,37 @@ test("net.update: the founder's beacon alone is trusted; saved small; one toast;
 	eq(n, 3, "one small table: ver, at and sure (2.9.6: when the founder said it)")
 	eq(s and s.sure, s and s.at, "the founder's word, now")
 	eq(Mod.count(), 0, "the founder isn't kept as a reporter")
+	local sounds = #r.sounds
 	w:advance(6)
-	eq(#toasts, 1, "one toast")
-	eq(toasts[1] and toasts[1].text, NOTE, "its words")
-	eq(toasts[1] and toasts[1].kind, "update", "the quiet kind (no sound)")
-	ok(#r:findText(NOTE, false, true) > 0, "on screen")
+	eq(#told, 1, "told once")
+	eq(told[1] and told[1].text, NOTE, "its words")
+	eq(told[1] and told[1].kind, "chat", "in the own chat window, no pop-up")
+	ok(r:said("Wuber 2%.3%.1 is out%. Get it on CurseForge%."), "the line stands in the chat")
+	eq(#r:findText(NOTE, false, true), 0, "nothing on screen")
+	ok(not r.W.UI.ToastShowing(), "nothing told")
+	eq(#r.sounds, sounds, "no sound")
 	noneSent(w, "founder")
-	-- a click opens Help at the address (Settings diet: the address is at the end of Help)
-	toasts[1].fn()
+	-- (Settings diet: the address is at the end of Help)
+	r.W.UI.Toggle(true)
 	w:advance(1)
-	ok(r.W.UI.HelpShown(), "the toast's click opens Help, where the address is")
+	r.W.UI.OpenHelp("settings", "address")
+	w:advance(1)
+	ok(r.W.UI.HelpShown(), "Help opens at the address")
 	T.clean(w)
 end)
 
 test("net.update: Anita Lift's name on another ruleset is just one player", function()
-	local w, r, Mod, toasts = setup({ realm = "CAMWOW US2 Realm 1 PvP" })
+	local w, r, Mod, told = setup({ realm = "CAMWOW US2 Realm 1 PvP" })
 	beacon(w, ANITA, "2.3.1")
 	eq(r.W.NewerVersion(), nil, "not the founder here: one player is not enough")
 	eq(Mod.count(), 1, "remembered as one player")
 	w:advance(10)
-	eq(#toasts, 0, "no toast")
+	eq(#told, 0, "nothing told")
 	T.clean(w)
 end)
 
 test("net.update: one player is not enough (nor twice); two different players are; older ones don't count", function()
-	local w, r, Mod, toasts = setup()
+	local w, r, Mod, told = setup()
 	w:addBot(BOB)
 	beacon(w, BOB, "2.3.1")
 	eq(r.W.NewerVersion(), nil, "one player: not trusted")
@@ -136,13 +135,13 @@ test("net.update: one player is not enough (nor twice); two different players ar
 	eq(Mod.count(), 1, "an older version isn't remembered")
 	eq(r.W.NewerVersion(), nil, "still not trusted")
 	w:advance(10)
-	eq(#toasts, 0, "no toast yet")
+	eq(#told, 0, "nothing told yet")
 	beacon(w, CAL, "2.3.2")
 	eq(r.W.NewerVersion(), "2.3.2", "two players said 2.3.2 or higher: 2.3.2 (not Bob's 2.4.0)")
 	eq(r.W.db.newer.ver, "2.3.2", "saved")
 	w:advance(6)
-	eq(#toasts, 1, "one toast")
-	eq(toasts[1] and toasts[1].text, "Wuber 2.3.2 is out. Get it on CurseForge.", "its words")
+	eq(#told, 1, "told once")
+	eq(told[1] and told[1].text, "Wuber 2.3.2 is out. Get it on CurseForge.", "its words")
 	noneSent(w, "two players")
 	T.clean(w)
 end)
@@ -207,19 +206,19 @@ test("net.update: at most 50 players remembered; reports older than 24 h are dro
 end)
 
 test("net.update: saved across a relog; cleared once this copy is up to date; junk cleared", function()
-	local w, r, Mod, toasts = setup({ saved = { Wuber = { newer = { ver = "2.3.1", at = H.EPOCH - 86400 } } } })
+	local w, r, Mod, told = setup({ saved = { Wuber = { newer = { ver = "2.3.1", at = H.EPOCH - 86400 } } } })
 	eq(r.W.NewerVersion(), "2.3.1", "kept from the last session")
 	w:advance(8) -- 20 s after login
-	eq(#toasts, 1, "shown again after the relog")
-	eq(toasts[1] and toasts[1].text, NOTE, "its words")
+	eq(#told, 1, "shown again after the relog")
+	eq(told[1] and told[1].text, NOTE, "its words")
 	r.W.VERSION = "2.3.1"
 	eq(r.W.NewerVersion(), nil, "updated: nothing newer")
 	eq(r.W.db.newer, nil, "the saved field is cleared")
 	T.clean(w)
-	local w2, r2, _, toasts2 = setup({ saved = { Wuber = { newer = { ver = "2.3.0", at = H.EPOCH } } } })
+	local w2, r2, _, told2 = setup({ saved = { Wuber = { newer = { ver = "2.3.0", at = H.EPOCH } } } })
 	eq(r2.W.db.newer, nil, "the same version as ours: cleared at login")
 	w2:advance(10)
-	eq(#toasts2, 0, "no toast")
+	eq(#told2, 0, "nothing told")
 	T.clean(w2)
 	local w3, r3 = setup({ saved = { Wuber = { newer = "2.9.9" } } })
 	eq(r3.W.db.newer, nil, "not a table: cleared")
@@ -229,10 +228,10 @@ test("net.update: saved across a relog; cleared once this copy is up to date; ju
 	eq(r4.W.db.newer, nil, "not a version: cleared")
 	T.clean(w4)
 	-- not heard again for 15 days: forgotten (a forged version dies out)
-	local w5, r5, _, toasts5 = setup({ saved = { Wuber = { newer = { ver = "2.9.9", at = H.EPOCH - 15 * 86400 } } } })
+	local w5, r5, _, told5 = setup({ saved = { Wuber = { newer = { ver = "2.9.9", at = H.EPOCH - 15 * 86400 } } } })
 	eq(r5.W.db.newer, nil, "15 days old: cleared")
 	w5:advance(10)
-	eq(#toasts5, 0, "no toast")
+	eq(#told5, 0, "nothing told")
 	T.clean(w5)
 	-- heard again: kept another 14 days
 	local w6, r6 = setup({ saved = { Wuber = { newer = { ver = "2.3.1", at = H.EPOCH - 13 * 86400 } } } })
@@ -240,82 +239,162 @@ test("net.update: saved across a relog; cleared once this copy is up to date; ju
 	beacon(w6, ANITA, "2.3.1")
 	ok(r6.W.db.newer.at >= H.EPOCH, "the founder said it again: its time is renewed")
 	T.clean(w6)
-	-- the setting off: a saved version shows no toast at login
-	local w7, r7, _, toasts7 = setup({ saved = { Wuber = { updateNotes = false, newer = { ver = "2.3.1", at = H.EPOCH } } } })
+	-- the setting off: a saved version tells nothing at login
+	local w7, r7, _, told7 = setup({ saved = { Wuber = { updateNotes = false, newer = { ver = "2.3.1", at = H.EPOCH } } } })
 	w7:advance(15)
-	eq(#toasts7, 0, "off: no toast after the relog")
+	eq(#told7, 0, "off: nothing told after the relog")
 	eq(r7.W.NewerVersion(), "2.3.1", "still known")
 	T.clean(w7)
 end)
 
 test("net.update: shown once per session", function()
-	local w, r, Mod, toasts = setup()
+	local w, r, Mod, told = setup()
 	r.W.HeardVersion("bob stone", "2.3.1")
 	r.W.HeardVersion("bea moon", "2.3.1")
 	w:advance(6)
-	eq(#toasts, 1, "shown")
+	eq(#told, 1, "shown")
 	ok(Mod.shown(), "Mod.shown")
 	beacon(w, ANITA, "2.3.2")
 	eq(r.W.NewerVersion(), "2.3.2", "a newer one is trusted and saved")
 	w:advance(30)
-	eq(#toasts, 1, "but no second toast this session")
+	eq(#told, 1, "but no second line this session")
 	eq(Mod.tryNotice(), false, "asked again: no")
 	T.clean(w)
 end)
 
 test("net.update: waits for the end of combat, of a ride, and of summoning", function()
-	local w, r, Mod, toasts = setup()
+	local w, r, Mod, told = setup()
 	local W = r.W
 	w:enterCombat(r)
 	beacon(w, ANITA, "2.3.1")
 	w:advance(30)
-	eq(#toasts, 0, "not in combat")
+	eq(#told, 0, "not in combat")
 	w:leaveCombat(r)
 	-- on a ride (asked straight away: a faked ride must not reach the ride's own timers)
 	local rideActive = W.RideActive
 	W.RideActive = function() return true end
 	eq(Mod.tryNotice(), false, "not during a ride")
 	W.RideActive = rideActive
-	eq(#toasts, 0, "no toast during the ride")
+	eq(#told, 0, "nothing told during the ride")
 	-- summoning (a driver serving riders)
 	local DR = W.Drive
 	local busy = DR.Busy
 	DR.Busy = function() return true end
 	eq(Mod.tryNotice(), false, "not while summoning")
 	DR.Busy = busy
-	eq(#toasts, 0, "no toast while summoning")
+	eq(#told, 0, "nothing told while summoning")
 	-- a rider asking (a driver's W.incoming)
 	W.incoming[#W.incoming + 1] = { id = "AbCdEf", buyerKey = "bob stone", state = "new", at = W.Now() }
 	eq(Mod.tryNotice(), false, "not while a rider is asking")
 	table.remove(W.incoming)
 	-- another toast on screen
 	W.UI.Toast("Something else", "info")
-	eq(Mod.tryNotice(), false, "not over another toast")
-	eq(#toasts, 1, "only that other toast")
+	eq(Mod.tryNotice(), false, "not while a toast is up")
+	eq(#told, 0, "nothing told beside it")
 	w:advance(16)
-	eq(#toasts, 2, "idle again: shown")
-	eq(toasts[2] and toasts[2].text, NOTE, "its words")
+	eq(#told, 1, "idle again: told")
+	eq(told[1] and told[1].text, NOTE, "its words")
 	T.clean(w)
 end)
 
-test("net.update: a toast that couldn't show (the portal toast stays) is tried again", function()
-	local w, r, Mod, toasts = setup()
+test("net.update: a line that had to wait (the portal toast stays) is tried again", function()
+	local w, r, Mod, told = setup()
 	local UI = r.W.UI
-	local recorder = UI.Toast
-	UI.Toast = function(text, kind, fn)
-		toasts[#toasts + 1] = { text = text, kind = kind, refused = true }
-		return nil
-	end
+	local showing, asked = UI.ToastShowing, 0
+	UI.ToastShowing = function() asked = asked + 1 return true end -- stub: a toast that stays up
 	beacon(w, ANITA, "2.3.1")
 	w:advance(6)
-	eq(#toasts, 1, "asked once, refused")
+	ok(asked > 0, "looked")
+	eq(#told, 0, "held")
 	eq(Mod.shown(), false, "not counted as shown")
-	UI.Toast = recorder
+	eq(r.W.db.newer.told, nil, "nor as told today")
+	UI.ToastShowing = showing
 	w:advance(16)
-	eq(#toasts, 2, "tried again")
-	eq(toasts[2] and toasts[2].text, NOTE, "and shown")
+	eq(#told, 1, "tried again")
+	eq(told[1] and told[1].text, NOTE, "and told")
 	ok(Mod.shown(), "now shown")
 	T.clean(w)
+end)
+
+---------------------------------------------------------------------------
+-- (2.9.19) one line a day per account
+---------------------------------------------------------------------------
+
+-- the next login of the same account: what was saved, moved back by ago seconds (nil: as it is)
+local function again(r, ago)
+	local n = r.W.db.newer
+	return { saved = { Wuber = { coach = true, newer = { ver = n.ver, at = n.at, sure = n.sure, told = { ver = n.told.ver, at = n.told.at - (ago or 0) } } } } }
+end
+
+test("net.update: at most once a day per account; a still newer version may be told the same day", function()
+	local w, r, _, told = setup()
+	beacon(w, ANITA, "2.3.1")
+	w:advance(6)
+	eq(#told, 1, "told")
+	eq(r.W.db.newer.told.ver, "2.3.1", "written down: what")
+	ok(math.abs(r.W.db.newer.told.at - r.env.time()) < 10, "and when")
+	T.clean(w)
+	local same, day = again(r), again(r, 86400)
+	-- the same day: not again, whoever says it
+	local w2, r2, Mod2, told2 = setup(same)
+	w2:addBot(ANITA) -- (a whisper reaches her, so she is heard again)
+	w2:advance(30)
+	beacon(w2, ANITA, "2.3.1")
+	r2.W.HeardVersion("bob stone", "2.3.1")
+	r2.W.HeardVersion("bea moon", "2.3.1")
+	w2:advance(60)
+	eq(#told2, 0, "not told again the same day")
+	eq(Mod2.shown(), false, "nor counted as shown")
+	eq(Mod2.Why(), "Update notice: already shown today (Wuber 2.3.1 is out).", "/wuber why says so")
+	eq(r2.W.NewerVersion(), "2.3.1", "still known")
+	-- a still newer one: told
+	beacon(w2, ANITA, "2.3.2")
+	w2:advance(6)
+	eq(#told2, 1, "a still newer one is told the same day")
+	eq(told2[1] and told2[1].text, "Wuber 2.3.2 is out. Get it on CurseForge.", "its words")
+	eq(r2.W.db.newer.told.ver, "2.3.2", "written down")
+	T.clean(w2)
+	-- back to a lower one the same day (the founder's word): not told
+	local w3, r3, _, told3 = setup(again(r2))
+	beacon(w3, ANITA, "2.3.1")
+	w3:advance(60)
+	eq(r3.W.NewerVersion(), "2.3.1", "believed")
+	eq(#told3, 0, "but lower than what was told today: no line")
+	T.clean(w3)
+	-- a day later
+	local w4, _, _, told4 = setup(day)
+	w4:advance(10)
+	eq(#told4, 1, "a day later: told once more")
+	w4:advance(300)
+	eq(#told4, 1, "once")
+	T.clean(w4)
+end)
+
+test("net.update: what was told today is not forgotten when the founder's word clears the saved version", function()
+	local w, r = setup()
+	beacon(w, ANITA, "2.3.1")
+	w:advance(6)
+	T.clean(w)
+	local w2, r2, _, told2 = setup(again(r))
+	r2.W.HeardVersion(r2.W.Key(ANITA), "2.3.0")
+	eq(r2.W.db.newer, nil, "cleared: the founder has what I have")
+	r2.W.HeardVersion("bob stone", "2.3.1")
+	r2.W.HeardVersion("bea moon", "2.3.1")
+	eq(r2.W.NewerVersion(), "2.3.1", "two players say it")
+	w2:advance(60)
+	eq(#told2, 0, "told today already")
+	eq(r2.W.db.newer.told.ver, "2.3.1", "and still written down")
+	T.clean(w2)
+end)
+
+test("net.update: a damaged note of the last line never breaks anything: the line comes", function()
+	for i, bad in ipairs({ "yesterday", { ver = "x", at = H.EPOCH }, { ver = "2.3.1" }, { at = H.EPOCH }, {} }) do
+		local w, _, _, told = setup({ saved = { Wuber = { coach = true, newer = { ver = "2.3.1", at = H.EPOCH, told = bad } } } })
+		w:advance(10)
+		eq(#told, 1, "told, case " .. i)
+		eq(#w.errors, 0, "no errors, case " .. i)
+		T.clean(w)
+	end
 end)
 
 -- Settings open (folded), on the window's section when where = "window"
@@ -328,8 +407,8 @@ local function settings(r, w, where)
 	return r.W.UI.settings, r.W.Mod("UI.Settings.Find")
 end
 
-test("net.update: the setting off - no toast; /wuber updates off saves it, on turns it back on", function()
-	local w, r, Mod, toasts = setup()
+test("net.update: the setting off - nothing told; /wuber updates off saves it, on turns it back on", function()
+	local w, r, Mod, told = setup()
 	-- (Settings diet) the row left Settings: the typed command is the switch
 	r.W.SlashCommand("updates")
 	eq(r.W.db.updateNotes, nil, "alone it changes nothing")
@@ -337,12 +416,12 @@ test("net.update: the setting off - no toast; /wuber updates off saves it, on tu
 	eq(r.W.db.updateNotes, false, "off, saved")
 	beacon(w, ANITA, "2.3.1")
 	w:advance(30)
-	eq(#toasts, 0, "no toast while it is off")
+	eq(#told, 0, "nothing told while it is off")
 	eq(r.W.NewerVersion(), "2.3.1", "still known (Settings says so)")
 	r.W.SlashCommand("updates on")
 	ok(r.W.db.updateNotes ~= false, "on again")
 	w:advance(6)
-	eq(#toasts, 1, "turned back on: the toast comes after all (once)")
+	eq(#told, 1, "turned back on: the line comes after all (once)")
 	T.clean(w)
 end)
 
@@ -457,7 +536,7 @@ end)
 
 test("release rule: the update notice ignores 2.3.2-dev, a peer's (beacon, R, HI) and our own", function()
 	-- a released 2.3.0 window hears the founder and two players say 2.3.2-dev: nothing
-	local w, r, Mod, toasts = setup()
+	local w, r, Mod, told = setup()
 	beacon(w, ANITA, DEV)
 	eq(r.W.HeardVersion("bob stone", DEV), false, "a peer's -dev: not a version")
 	eq(r.W.HeardVersion("bea jones", DEV), false)
@@ -465,11 +544,11 @@ test("release rule: the update notice ignores 2.3.2-dev, a peer's (beacon, R, HI
 	eq(r.W.db.newer, nil, "nothing saved")
 	eq(Mod.count(), 0, "nobody remembered")
 	w:advance(30)
-	eq(#toasts, 0, "no toast")
+	eq(#told, 0, "nothing told")
 	noneSent(w, "a -dev peer")
 	T.clean(w)
 	-- our own window says 2.3.2-dev: the notice is off, whatever others say; nothing breaks
-	local w2, r2, Mod2, toasts2 = setup({ ver = DEV, saved = { Wuber = { newer = { ver = "2.3.3", at = H.EPOCH } } } })
+	local w2, r2, Mod2, told2 = setup({ ver = DEV, saved = { Wuber = { newer = { ver = "2.3.3", at = H.EPOCH } } } })
 	eq(r2.W.ParseVersion(r2.W.VERSION), nil, "our version is not a.b.c")
 	eq(r2.W.NewerVersion(), nil, "a saved notice is not shown to a dev build")
 	beacon(w2, ANITA, "2.3.3")
@@ -477,7 +556,7 @@ test("release rule: the update notice ignores 2.3.2-dev, a peer's (beacon, R, HI
 	eq(r2.W.NewerVersion(), nil, "the founder's newer number: nothing")
 	eq(Mod2.count(), 0, "nobody remembered")
 	w2:advance(30)
-	eq(#toasts2, 0, "no toast")
+	eq(#told2, 0, "nothing told")
 	eq(r2.W.lastError, nil, "no error: " .. tostring(r2.W.lastError))
 	T.clean(w2)
 	-- a crew HI saying 2.3.2-dev (field 3) to a released window: nothing either

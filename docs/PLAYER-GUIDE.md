@@ -135,7 +135,7 @@ Settings are shorter and grouped. Resetting a window position, the big button's 
 - `/wuber advanced`: switches Advanced mode on or off, without changing your settings, rides or shifts.
 - `/wuber tips`: brings back a login tip. **(full restart)**
 - `/wuber why`: says what Wuber is hiding right now and why, or "Nothing is hidden right now."
-- `/wuber updates on` or `/wuber updates off`: turns the "a newer Wuber is out" note on or off. `/wuber updates` alone says which it is now. Wuber learns of newer versions from messages other Wuber players already send; it sends nothing extra for this.
+- `/wuber updates on` or `/wuber updates off`: turns the "a newer Wuber is out" line in your chat (at most once a day) on or off. `/wuber updates` alone says which it is now. Wuber learns of newer versions from messages other Wuber players already send; it sends nothing extra for this.
 - `/wuber emblem on` and `/wuber emblem off`: show or hide the overhead badges ("Badges over heads" in Settings follows). `/wuber emblem` alone lists the other choices.
 - `/wuber minimap`: shows or hides the minimap button.
 - `/wuber price 50s`: shows or sets your price as a driver.
