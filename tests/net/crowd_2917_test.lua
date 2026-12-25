@@ -157,7 +157,6 @@ test("crowd 2918: the rounds for the whole list use up no more than half of a dr
 	for _, d in ipairs(ds) do T.goOnline(d) end
 	w:advance(80)
 	for _, d in ipairs(ds) do d.W.Mod("Net.ChannelSlots").K.COLD_BUDGET = 100 end -- (every question gets its whispers: the lines are the rounds' alone)
-	local from = #w.addonLog
 	local function asks(n, id)
 		local name = "Ride" .. letter(n) .. " Lift"
 		for _, d in ipairs(ds) do d.W.Mod("Net.ChannelSlots").coldHeard(name, d.W.Key(name), { "", "", "", "", "", "", "2.9.18", id }, d.W.CHANNEL, d.W.ChannelIndex()) end
@@ -171,11 +170,16 @@ test("crowd 2918: the rounds for the whole list use up no more than half of a dr
 		ok(mine >= 1 and mine <= 2, d.player.name .. "'s lines in the rounds: " .. mine)
 	end
 	w:advance(8) -- (the rush is over: no round for the next question)
-	local before = said(w, "Driv", "D", from)
+	local function public() local n = 0 for _, d in ipairs(ds) do n = n + (d.W.ChannelSlots().stats.coldPublic or 0) end return n end
+	local had, first, last = public(), nil, nil
 	asks(1, "ab112") -- (the second question of one of them)
-	w:advance(8)
+	for i = 1, 80 do
+		w:advance(0.1)
+		if public() > had then had, first, last = public(), first or i, i end
+	end
 	-- (one as a rule; two who draw nearly the same wait both speak before they hear each other)
-	ok(said(w, "Driv", "D", from) > before, "it is answered on the name")
+	ok(first ~= nil, "it is answered on the name")
+	ok(last - first <= 5, "and nobody answers it once more: " .. (last - first) / 10 .. " s from the first answer to the last")
 	T.clean(w)
 end)
 
