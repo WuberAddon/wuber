@@ -720,6 +720,7 @@ function DR.DropCrewMember(k)
 	for i, m in ipairs(c.crew) do
 		if W.Key(m.name) == k then
 			table.remove(c.crew, i)
+			if type(c.stationMemory) == "table" then c.stationMemory[k] = nil end
 			DR.peers[k] = nil
 			if DR.openedBy == k then DR.openedBy = nil end
 			if DR.ClearStay then DR.ClearStay(k) end

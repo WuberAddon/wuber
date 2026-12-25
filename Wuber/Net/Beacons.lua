@@ -579,6 +579,50 @@ end
 
 -- What a D says of where its driver is and how they stand. One reader for others' rows and for our own words as they came back
 -- (2.9.9 Mod.OwnEcho), so that a driver never reads themselves otherwise than the others do.
+-- D field 36. Each of up to eight places uses its two-digit catalogue
+-- index plus a short name check. Only ever draw a local catalogue entry.
+-- The first byte distinguishes an on-call primary from a live one.
+local mapCodes, mapNames
+local function mapCodebook()
+	if mapCodes then return end
+	mapCodes, mapNames = {}, {}
+	for i, place in ipairs(W.PLACES) do
+		if i <= 255 then
+			local letters = place.name:lower():gsub("[^a-z]", "")
+			local code = string.format("%02x", i) .. letters:sub(1, 2) .. letters:sub(-1)
+			if #code == 5 then mapCodes[place.name], mapNames[code] = code, place.name end
+		end
+	end
+end
+
+local function packSpots(spots, only)
+	if not spots or #spots == 0 then return end
+	mapCodebook()
+	local codes = { only and "q" or "l" }
+	for i = 1, math.min(8, #spots) do
+		local code = mapCodes[spots[i]]
+		if code then codes[#codes + 1] = code end
+	end
+	if #codes > 1 then return table.concat(codes) end
+end
+
+local function readSpots(d, text)
+	d.mapSpots, d.mapOnly = nil, nil
+	if d.state == "paused" or not text or #text < 6 or #text > 41 or (#text - 1) % 5 ~= 0 then return end
+	local tag = text:sub(1, 1)
+	if tag ~= "l" and tag ~= "q" then return end
+	if tag == "q" and (not d.onCall or d.state ~= "busy") then return end
+	mapCodebook()
+	local names, seen = {}, {}
+	for i = 2, #text, 5 do
+		local place = mapNames[text:sub(i, i + 4)]
+		if not place or seen[place] then return end
+		names[#names + 1], seen[place] = place, true
+	end
+	if not seen[d.dest] then return end
+	d.mapSpots, d.mapOnly = names, tag == "q"
+end
+
 local function readPlace(d, f)
 	local mapID = W.Int(f[2])
 	d.mapID = (mapID and mapID > 0) and mapID or nil
@@ -1061,6 +1105,7 @@ function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	if Mod.noteHeard then W.Safe("note", Mod.noteHeard, d, f) else d.note = nil end
 	-- 2.6.2: field 24 "1" = this driver is open with their crew on call (absent, an older driver: off)
 	d.onCall = f[24] == "1" or nil
+	readSpots(d, f[36])
 	-- 2.6.3: field 25 "1" claims the VIG mark; 2.9.6: field 34 "1" says the driver holds the proof (Net.Vig)
 	if W.VigHeard then W.Safe("vig", W.VigHeard, key, f[25], d, f[34]) end
 	-- 2.9.0: field 30 = GLOW UP, one character ("1".."9" bars, "X" SUPERNOVA, "0" switched off); absent (an older driver,
@@ -1445,6 +1490,7 @@ local function normaliseBeacon(b, out)
 	out.team = clamp(localInt(pick(b, "team", 8)) or 1, 1, 3)
 	out.seats = localInt(pick(b, "seats", 9)) and clamp(localInt(pick(b, "seats", 9)), 0, 40) or nil -- (a driver addon that gives none: unknown, field 9 goes empty)
 	out.onCall = b.onCall == true or nil
+	out.spotWire = not W.provider and packSpots(b.mapSpots, b.mapOnly) or nil
 	local ahead = localInt(plain(b.ahead))
 	out.ahead = (out.state == "open" and ahead and ahead >= 1 and ahead <= 2) and ahead or nil
 	-- 2.9.0: GLOW UP's one character (D field 30, Drive.Glow); a provider addon's beacon never carries one
@@ -1516,6 +1562,7 @@ local function sigWith(b, price, state)
 	sigParts[17] = b.guildHouse and "g" or ""
 	-- (2.9.1) WUBER HOUR: its own part, so toggling/crossing 16:20 or 17:20 beacons at once
 	sigParts[18] = b.wuberHour and "wh" or ""
+	sigParts[19] = b.spotWire
 	return table.concat(sigParts, "|")
 end
 local function signature(b) -- position alone is not a change (a queue change is, within the 5 s gap)
@@ -1673,7 +1720,7 @@ local function beaconArgs(b, to, on)
 	-- (2.7.0) a flight master's town older copies do not know goes as its zone, as a 2.6.5 driver there sends it (W.PlaceWire);
 	-- a 2.7.0 rider gets the town back from the position (W.PlaceFromBeacon)
 	local dest, mapID = b.dest, b.mapID
-	if W.PlaceWire then dest = W.PlaceWire(dest, true) end
+	if W.PlaceWire and not b.spotWire then dest = W.PlaceWire(dest, true) end
 	-- (2.9.9) up in the Ruins of Lordaeron the game shows the Undercity's map: the entrance goes on the map above ground, so
 	-- that nobody takes a driver in the halls below for one up there (W.PlaceFromBeacon). An older copy still reads Undercity.
 	local up = mapID and W.ExactPlace(b.dest or "")
@@ -1725,14 +1772,25 @@ local function beaconArgs(b, to, on)
 		if v == nil then v = "" end
 		t[i] = v
 	end
+	-- Keep existing channel sharing in field 35. Reserve room for the
+	-- transport sequence number before adding the optional map extension.
+	local extra = b.spotWire and (1 + #b.spotWire) or 0
 	if on and Mod.scalePass then
 		-- (what the 250 bytes leave, less the order number the outbox writes into field 26)
 		local size = 1 + 1 + #tostring(W.PROTO) + 10 + (35 - last)
 		for i = 1, last do size = size + 1 + #tostring(t[i] == nil and "" or t[i]) end
-		local pass = size < 220 and Mod.scalePass(on, 250 - size) or nil
+		local pass = size + extra < 220 and Mod.scalePass(on, 250 - size - extra) or nil
 		if pass then
 			for i = last + 1, 34 do t[i] = "" end
 			t[35], last = pass, 35
+		end
+	end
+	if b.spotWire then
+		local size = 2 + #tostring(W.PROTO) + 10 + (35 - last) + extra
+		for i = 1, last do size = size + 1 + #tostring(t[i] == nil and "" or t[i]) end
+		if size <= 250 then
+			for i = last + 1, 35 do t[i] = "" end
+			t[36], last = b.spotWire, 36
 		end
 	end
 	return unpack(t, 1, last)
