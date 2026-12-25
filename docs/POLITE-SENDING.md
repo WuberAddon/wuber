@@ -260,7 +260,7 @@ A driver who shows the mark proves it with a VG; a rider asks for a missing one 
 
 | Limit | Constant | Value | Where |
 |---|---|---|---|
-| A rider asks the same driver for the proof at most this many times a session. A question the driver answered with "I hold one" while the proof did not come (lost in a crowd) is not counted. | `NETK.VIG_ASKS` | 3 | `Wuber/Net/Vig.lua` |
+| A rider asks the same driver for the proof at most this many times a session. A question the driver answered with "I hold one" while the proof did not come (lost in a crowd) is not counted; after the first such miss the next question follows 20 to 40 s later, after a further one `NETK.VIG_ASK_GAP` times the misses plus one. | `NETK.VIG_ASKS` | 3 | `Wuber/Net/Vig.lua` |
 | ... and with those at most this many times, whatever the answers. | `NETK.VIG_ASKS_ALL` | 6 | `Wuber/Net/Vig.lua` |
 | ... with at least this many seconds between two questions (this much longer after each one that was not counted). | `NETK.VIG_ASK_GAP` | 180 | `Wuber/Net/Vig.lua` |
 | A driver's proof follows her D on the channel at most once in this many seconds. | `NETK.VIG_CHANNEL` | 300 | `Wuber/Net/Vig.lua` |

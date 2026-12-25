@@ -530,6 +530,42 @@ test("marks asks: a question they answered while their proof could not go out is
 	T.clean(w)
 end)
 
+-- (the proof for all who wait goes on the driver's own channel name; not every rider hears that one)
+test("marks asks: a rider who did not hear the proof for all who waited asks once more within a minute and has it by whisper", function()
+	local w = T.newWorld()
+	local d = driver(w)
+	local r = client(w, ME)
+	local vig = r.W.Mod("Net.Vig")
+	local real = vig.heard
+	vig.heard = function(addr, name, key, f, chan, ...) -- (nothing of it reaches this rider over the channel)
+		if chan == "CHANNEL" then return end
+		return real(addr, name, key, f, chan, ...)
+	end
+	T.settle(w)
+	d.W.SetDriving(true)
+	w:advance(30)
+	local from = w.time
+	Swarm.setWindow(r, true)
+	local others = names(40, 43)
+	local asked, gold
+	for s = 1, 90 do
+		if not asked and asks(w, ME) >= 1 then
+			asked = s
+			for _, n in ipairs(others) do question(w, d, n) end -- (others ask in the same seconds)
+		end
+		w:advance(1)
+		gold = gold or r.W.IsVig(GOLD) and s
+	end
+	ok(asked, "setup: the rider asked")
+	ok(#sent(w, "VG", GOLD, "CHANNEL", from) >= 1, "setup: one proof on the channel for all who waited")
+	ok(gold and gold - asked <= 75, "gold within 75 s of the first question: " .. tostring(gold and gold - asked))
+	eq(asks(w, ME), 2, "one question more, no others")
+	eq(#sent(w, "VG", GOLD, "WHISPER", from), 1, "and one whispered proof: the others had theirs")
+	w:advance(600)
+	eq(asks(w, ME), 2, "nothing asked after it")
+	T.clean(w)
+end)
+
 test("marks asks: six questions at most to a driver whose proof never comes, three to one who never answers", function()
 	local w = T.newWorld()
 	local d = driver(w)

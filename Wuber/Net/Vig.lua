@@ -518,7 +518,12 @@ local function look(t)
 		end
 		if m.lost and t >= m.lost then
 			m.lost = nil
-			if not (m.text or m.serial) then m.asks, m.missed = math.max(0, m.asks - 1), (m.missed or 0) + 1 end
+			if not (m.text or m.serial) then
+				m.asks, m.missed = math.max(0, m.asks - 1), (m.missed or 0) + 1
+				-- (the first time: the proof for all who waited went by on a channel name I do not hear, most likely. Asked
+				-- again soon, she whispers it; a second miss waits the long gap)
+				if m.missed == 1 then m.askAt = math.min(m.askAt or t, t + 20 + math.random() * 20) end
+			end
 		end
 		if m.hide then settle(m) end
 		if world and not m.looked and claims(m) and not (m.serial or m.text) then recall(m, t) end
