@@ -408,6 +408,8 @@ C.TIP_ALLOW = {
 	-- the game's own unit tooltip (the mouse over a player in the world) gets one line from Wuber: the hook on the
 	-- game's tooltip and the check that it is that tooltip. The tooltip stays the game's.
 	["FX/Nameplates.lua"] = 4,
+	-- another addon's button in place of Wuber's minimap button: that addon's own tip is hidden, Wuber's card is shown there
+	["UI/Minimap.lua"] = 1,
 }
 -- nil when `file` (a TOC path) may hold what `src` holds; else the line of the first name too many, how many
 -- times it is named, and how many it may be.
