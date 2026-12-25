@@ -1301,6 +1301,9 @@ function DR.CanCast(key)
 		if DR.RitualCooldown() > 0 then return false, W.L["summon on cooldown"] end
 		return true
 	end
+	-- (2.9.15) their button takes no word from mine: the turn is not theirs. Only the window that leads the group says so, or two
+	-- windows would have the button for one rider
+	if DR.IsLeader() and not DR.HearsMe(key) then return false, W.L["not linked yet"] end
 	if DR.units[key] and not DR.SummonerHasApp(key) then
 		-- a summoner without Wuber: we can't see shards or cooldown; in the group is enough
 		local m = DR.CrewEntry(key)

@@ -105,6 +105,7 @@ drawn	%s is due - accept by hand if that is fine
 drawn	%s is in the queue
 drawn	%s is in the trade window
 drawn	%s is near %s in %s
+drawn	%s is on your blocked list. Yes takes them off it.
 drawn	%s is relogging a clicker, so there is a short wait. Your summon starts when they're ready.
 drawn	%s isn't your driver
 drawn	%s joined your Passenger list
@@ -572,7 +573,7 @@ drawn	Night Shift
 drawn	No Soul Shards on this Warlock
 drawn	No Warlock is asking for clickers right now.
 drawn	No Warlock is asking for clickers right now. Warlocks: press "I need clickers" above.
-drawn	No answer: %s may not have Wuber
+drawn	No answer. Trial account? Press %s.
 drawn	No busy places heard in the last hour. Leave Wuber open while you play and active spots will show here.
 drawn	No charge
 drawn	No clickers on the board right now.
@@ -1208,6 +1209,7 @@ drawn	no second summon while it is up: it would waste a Soul Shard
 drawn	nobody is summoned: tap Resume
 drawn	nobody new is invited: tap Resume
 drawn	not enough mana for the summon
+drawn	not linked yet
 drawn	not on %s
 drawn	not yet this shift
 drawn	on %s

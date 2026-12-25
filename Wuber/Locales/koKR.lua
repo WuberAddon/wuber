@@ -3026,7 +3026,6 @@ L["Summons and clicks"] = "소환과 클릭"
 L["%s doesn't have Wuber: added as a helper without it"] = "%s님은 Wuber가 없습니다: Wuber 없이 도우미로 추가했습니다"
 L["%s joined"] = "%s님이 합류했습니다"
 L["%s said no"] = "%s님이 거절했습니다"
-L["No answer: %s may not have Wuber"] = "응답 없음: %s님은 Wuber가 없을 수 있습니다"
 L["Waiting for %s to tap Yes"] = "%s님이 예를 누르기를 기다리는 중"
 L["In my crew"] = "내 크루에 있음"
 L["On: this person gets a crew offer when you tap Send offers. They must tap Yes on their side."] = "켬: 제안 보내기를 누르면 이 사람이 크루 제안을 받습니다. 상대가 직접 예를 눌러야 합니다."
@@ -5145,6 +5144,9 @@ L["Tapped the wrong server type? Riders can still find you."] = "서버 유형�
 L["%s pressed Open, so you are open too."] = "%s님이 열기를 눌러서 나도 함께 열렸습니다."
 L["Happy Christmas from Wuber! Thank you for every ride."] = "Wuber가 전하는 메리 크리스마스! 함께해 주신 모든 이용에 감사드립니다."
 L["Your price is already the lowest."] = "이미 가장 낮은 가격입니다."
+L["not linked yet"] = "아직 연결되지 않음"
+L["%s is on your blocked list. Yes takes them off it."] = "%s님은 차단 목록에 있습니다. 예를 누르면 목록에서 빠집니다."
+L["No answer. Trial account? Press %s."] = "응답 없음. 체험 계정인가요? “%s” 버튼을 누르세요."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper가 설치되어 있지만 이 캐릭터의 기사 목록이 아직 없습니다."

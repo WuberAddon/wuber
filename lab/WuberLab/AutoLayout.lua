@@ -625,7 +625,7 @@ screen({ id = "sheet_places", side = "driver", unfold = true, declares = NO_UNFO
 		return true
 	end })
 
--- (AUD-147) the setup's Step 2 (and the Crew screen) with one row in "No answer: <name> may not have Wuber" for the longest allowed
+-- (AUD-147) the setup's Step 2 (and the Crew screen) with one row in "No answer. Trial account? Press Add anyway." for the longest allowed
 -- name (12 letters) and the Add anyway button showing: the line must be whole, inside its row and clear of the button, at every size
 local function noAnswer(w)
 	local DR = w.Drive
@@ -640,7 +640,7 @@ local function rowCheck(rows, want)
 	for _, r in ipairs(rows or {}) do
 		if type(r) == "table" and r.sub and r.IsShown and r:IsShown() and r.person then
 			local txt = r.sub:GetText() or ""
-			if txt ~= "No answer: Wolfgangbert may not have Wuber" then return "the row says: " .. txt end
+			if txt ~= "No answer. Trial account? Press Add anyway." then return "the row says: " .. txt end
 			if not (r.btn and r.btn:IsShown()) then return "no Add anyway button on the row" end
 			-- whole, inside the row and clear of the button (the frame edges, in screen units)
 			local sb, rb, sr, bl = r.sub:GetBottom(), r:GetBottom(), r.sub:GetRight(), r.btn:GetLeft()

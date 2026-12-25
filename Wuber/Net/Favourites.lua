@@ -380,7 +380,7 @@ function W.HideDriver(key, on)
 		W.hiddenDrivers[key] = nil
 		local t = now()
 		if d and (t - (d.heard or 0) <= NETK.DRIVER_TTL or (d.whisperAt ~= nil and t - d.whisperAt <= NETK.DRIVER_TTL_WHISPER)) then
-			W.drivers[key] = d
+			W.Mod("Net.Beacons").list(key, d)
 		end
 	end
 	W.Fire("SETTINGS", "hidden")

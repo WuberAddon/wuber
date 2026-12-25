@@ -57,6 +57,8 @@ local ASSUMPTIONS = {
 		test = "fake assumption: fontReadyAt is nil by default so fonts are ready at login" },
 	{ key = "HasAccessConstraints",
 		test = "fake assumption: HasAccessConstraints answers false for every frame" },
+	{ key = "GetTime beside time() (docs/FIELD-NOTES-WOW-FOREVER.md 8.6)",
+		test = "fake assumption: GetTime and time() run on one clock" },
 	{ key = "Sound settings in background",
 		none = "fake has no sound engine or audio settings" },
 }
@@ -444,4 +446,22 @@ test("fake assumption: HasAccessConstraints answers false for every frame", func
 	eq(env.UIParent:HasAccessConstraints(), false, "UIParent:HasAccessConstraints() is false")
 	local f = env.CreateFrame("Button", nil, env.UIParent)
 	eq(f:HasAccessConstraints(), false, "new Button:HasAccessConstraints() is false")
+end)
+
+-- In game: close the game for a few minutes and start it again; a saved time still shows its true age.
+test("fake assumption: GetTime and time() run on one clock", function()
+	local w, c, env = bare()
+	local at, real = env.GetTime(), env.time()
+	eq(type(at), "number", "seconds, as a number")
+	eq(env.GetTime(), at, "asked twice in one frame: the same")
+	ok(real - at > 1e9, "time() is the real date and GetTime is not: a mix of the two shows")
+	w:advance(5.25)
+	ok(math.abs(env.GetTime() - at - 5.25) < 0.001, "it runs with the world, with fractions of a second")
+	eq(env.time() - real, 5, "time() goes along, in whole seconds")
+	at = env.GetTime()
+	c = w:reload(c, { gap = 2 })
+	ok(c.env.GetTime() >= at, "a /reload does not start it again")
+	at, real = c.env.GetTime(), c.env.time()
+	w:skipRealClock(3600)
+	eq(c.env.GetTime(), at, "an hour asleep: GetTime stood still") eq(c.env.time() - real, 3600, "the real clock did not")
 end)

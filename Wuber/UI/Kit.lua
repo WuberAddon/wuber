@@ -263,7 +263,8 @@ end
 UI.Prominence = prominence
 
 local function sortDrivers(list)
-	for _, d in ipairs(list) do d.letDown, d.orderPrice = W.LetDown(d.key), W.OrderPrice(d) end
+	-- (2.9.15) d.letDown also: known from others alone and not asked yet whether a whisper gets there
+	for _, d in ipairs(list) do d.letDown, d.orderPrice = W.LetDown(d.key) or d.raw.told == true and W.Unchecked(d.key), W.OrderPrice(d) end
 	table.sort(list, function(a, b)
 		-- (2.9.6) known only from others' tables: below every open driver heard first-hand
 		if (a.raw.told == true) ~= (b.raw.told == true) then return W.RowStanding(a) < W.RowStanding(b) end
@@ -693,7 +694,9 @@ local GATE = {
 	-- (2.9.5) what "Only when I open it" keeps away: offers, news and adverts for Wuber's own features. Never a ride, a payment, the
 	-- crew, a question Wuber needs answered, or a card inside the window the player opened
 	offers = { bird = true, inflight = true, news = true, weekly = true, wuberHour = true, helperNudge = true, getHelper = true, mageTip = true, eatsOffer = true },
-	lets = {}, -- lets[name][what] = true: what does not wait for name although name stands before it (it never covers what)
+	-- lets[name][what] = true: what does not wait for name although name stands before it (it never covers what)
+	-- (2.9.15) a crew offer waits for no card that stands there until the player closes it: their captain is waiting. It keeps clear of them
+	lets = { tip = { crew = true }, coach = { crew = true }, frontDoor = { crew = true } },
 	cinematicAt = nil, -- set by CINEMATIC_START, cleared by CINEMATIC_STOP (a stop that never came ends by itself; a movie is read from MovieFrame)
 	CINEMATIC_MAX = 600,
 }
@@ -833,7 +836,7 @@ GATE.rank.realmAsk = 3
 GATE.up.realmAsk = function() return namedUp("WuberRealmAskCard") end
 -- (a toast does not wait for it: the question stays until it is answered, and a toast at the top of the screen never covers
 -- it; holding them would keep "riders are looking" and the rest away for as long as the player leaves the question open)
-GATE.lets.realmAsk = { toast = true }
+GATE.lets.realmAsk = { toast = true, crew = true }
 -- (2.9.1) a toast (including the 4:20 WUBER HOUR nudge) never waits for the WUBER HOUR pop-up card
 GATE.lets.wuberHour = { toast = true }
 

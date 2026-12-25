@@ -556,7 +556,7 @@ test("2911 waiting: side by side, every honest driver gets the same riders as be
 				end
 			end
 		end
-		for _, e in ipairs(w.addonLog) do log[#log + 1] = ("%.1f %s %s %s %s"):format(e.at, e.from, e.chatType, tostring(e.target), (e.text:gsub("%f[%d]2%.9%.1%d%f[%D]", "VER"))) end -- (each side names its own version)
+		for _, e in ipairs(w.addonLog) do log[#log + 1] = ("%.1f %s %s %s %s"):format(e.at, e.from, e.chatType, tostring(e.target), (e.text:gsub("%f[%d]2%.9%.1%d%f[%D]", "VER"):gsub("^(HI~.*)~%-$", "%1"))) end -- (each side names its own version; since 2.9.15 a hello says "-": in nobody's crew)
 		for i, c in ipairs(r) do
 			for _, x in ipairs(DRIVERS) do
 				if not before then eq(c.W.SeenWaiting(key(x[1])), 0, GO[i] .. " believes " .. x[1]) end

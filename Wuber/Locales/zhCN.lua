@@ -3026,7 +3026,6 @@ L["Summons and clicks"] = "召唤并点击"
 L["%s doesn't have Wuber: added as a helper without it"] = "%s没有Wuber：已作为无Wuber的帮手添加"
 L["%s joined"] = "%s已加入"
 L["%s said no"] = "%s拒绝了"
-L["No answer: %s may not have Wuber"] = "无回应：%s可能没有Wuber"
 L["Waiting for %s to tap Yes"] = "等待%s点击“是”"
 L["In my crew"] = "在我的车队中"
 L["On: this person gets a crew offer when you tap Send offers. They must tap Yes on their side."] = "开启：点击“发送邀请”时，此人会收到车队邀请。他们必须在自己那边点击“是”。"
@@ -5145,6 +5144,9 @@ L["Tapped the wrong server type? Riders can still find you."] = "选错了服务
 L["%s pressed Open, so you are open too."] = "%s点击了“开放”，所以你也已开放。"
 L["Happy Christmas from Wuber! Thank you for every ride."] = "Wuber 祝你圣诞快乐！感谢你的每一次乘车。"
 L["Your price is already the lowest."] = "你的价格已经是最低价。"
+L["not linked yet"] = "尚未连接"
+L["%s is on your blocked list. Yes takes them off it."] = "%s在你的屏蔽名单上。点“是”即可移出名单。"
+L["No answer. Trial account? Press %s."] = "没有回应。是试玩账号吗？请点击“%s”。"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper 已安装，但还没有此角色的司机列表。"

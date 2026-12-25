@@ -101,7 +101,7 @@ local function settle(m)
 	local d = from[key]
 	if not d then return end
 	from[key] = nil
-	to[key] = to[key] or d
+	if to == W.hiddenDrivers then to[key] = to[key] or d elseif not to[key] then BeaconsMod.list(key, d) end -- (2.9.15: asked like any other)
 	W.DriversChanged()
 end
 

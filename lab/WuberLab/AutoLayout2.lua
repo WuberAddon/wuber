@@ -5812,6 +5812,73 @@ do
 end
 
 ---------------------------------------------------------------------------
+-- tests/layout/crew_link_screens.lua: a Warlock on the Crew page who is not linked yet, and the crew offer of a blocked name (2.9.15)
+---------------------------------------------------------------------------
+do
+	screen({ id = "crew_notlinked", side = "driver", title = "Your crew: a Warlock whose own window has not said yes",
+		need = gate("not linked yet (Drive.NotLinked, the tour's crew)", function(W)
+			return type(W.Drive) == "table" and type(W.Drive.NotLinked) == "function" and haveTour("crew")
+		end),
+		run = runOf("crew"),
+		post = function(w)
+			if not w.UI.ShowDrive("crew") then return "no crew screen" end
+			local s = w.Driver.ui and w.Driver.ui.subs and w.Driver.ui.subs.crew
+			if not s then return "no crew screen" end
+			local who
+			for _, m in ipairs(w.Drive.Crew() or {}) do
+				if not m.me and m.app ~= false and m.here ~= false and not who then who = m.key end
+			end
+			if not who then return "nobody in the crew has Wuber" end
+			if shotStub(w.Drive, "NotLinked", function(k) return k == who end) == false then return "no shot stub (L.PhotoKit)" end
+			shotStub(w.Drive, "IsCaptain", function() return true end)
+			w.Driver.RefreshNow()
+			for _, row in ipairs(s.members and s.members.list or {}) do
+				if row:IsShown() and row.person and row.person.key == who then
+					if not tostring(row.sub:GetText()):find(w.L["not linked yet"], 1, true) then return "the row says: " .. tostring(row.sub:GetText()) end
+					if row.btn.label and row.btn.label:GetText() ~= w.L["Ask again"] then return "the button says: " .. tostring(row.btn.label:GetText()) end
+					return true
+				end
+			end
+			return "no row for them"
+		end })
+
+	-- the card's own answers are never pressed: it is only shown, and taken away with no answer given
+	local function hideOffer()
+		local f = _G.WuberCrewOffer
+		if type(f) == "table" and type(f.Hide) == "function" then f.from = nil f:Hide() end
+	end
+	-- the card alone: no window and no big button beside it (a protected frame is left as it is)
+	local function clear(w)
+		if w.UI.IsShown and w.UI.IsShown() then w.UI.Toggle(false) end
+		for _, f in ipairs({ w.UI.state.win or false, w.UI.state.phone or false }) do if f then f:Hide() end end
+		for _, name in ipairs({ "WuberDriveButton", "WuberDriveMini", "WuberDriveFrame", "WuberInFlight", "WuberNewsCard", "WuberBell" }) do
+			local f = _G[name]
+			if type(f) == "table" and type(f.Hide) == "function" and not (type(f.IsProtected) == "function" and f:IsProtected()) then f:Hide() end
+		end
+	end
+	screen({ id = "crew_offer_blocked", side = "driver", noWin = true, wait = 0.5,
+		title = "The crew offer of somebody on the player's own blocked list",
+		need = gate("crew offer of a blocked name (UI.CrewOffer, Drive.BlockEntry)", function(W)
+			return type(W.UI) == "table" and type(W.UI.CrewOffer) == "function" and type(W.Drive) == "table" and type(W.Drive.BlockEntry) == "function"
+		end),
+		run = function(w)
+			if shotStub(w.Drive, "BlockEntry", function() return { reason = "you left without paying last time", at = "1" } end) == false then
+				return "no shot stub (L.PhotoKit)"
+			end
+			if w.db and w.db.drive and w.db.drive.button then shotStub(w.db.drive.button, "shown", false) end
+			undo(hideOffer)
+			clear(w)
+			return true
+		end,
+		post = function(w)
+			clear(w)
+			if not w.UI.CrewOffer("Wilhelmina Thunderstrike", "") then return "no offer card" end
+			return true
+		end,
+		afterShot = hideOffer, hide = hideOffer })
+end
+
+---------------------------------------------------------------------------
 -- pay_part: LAST of the rows on purpose
 ---------------------------------------------------------------------------
 

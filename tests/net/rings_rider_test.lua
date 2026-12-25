@@ -461,6 +461,11 @@ READERS["Net/ChannelScale.lua"] = 7
 READERS["Net/Beacons.lua"] = READERS["Net/Beacons.lua"] + 2
 READERS["Net/Rides.lua"] = READERS["Net/Rides.lua"] + 1
 
+-- (2.9.15, the one way onto the list, Mod.list. Net/Beacons.lua, one line: whether the list is empty when a told driver starts to
+-- wait for a question, so that the screen says so. Net/Favourites.lua, one line less: a driver shown again goes that way too.)
+READERS["Net/Beacons.lua"] = READERS["Net/Beacons.lua"] + 1
+READERS["Net/Favourites.lua"] = READERS["Net/Favourites.lua"] - 1
+
 test("rings rider: the readers of the driver table are the ones decided on: a new reader must be judged against a told row", function()
 	local files, root = R.wuberFiles()
 	local found = {}

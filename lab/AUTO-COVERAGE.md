@@ -294,6 +294,8 @@ To run only the ported rows: `/lab auto <id> <id> ...` (an id or its start), or 
 | plate_top_ranks | AutoLayout2.lua | folded |
 | console_choose_elsewhere | AutoLayout2.lua | folded+unfolded |
 | get_helper_card | AutoLayout2.lua | folded |
+| crew_notlinked | AutoLayout2.lua | folded |
+| crew_offer_blocked | AutoLayout2.lua | folded |
 | pay_part | AutoLayout2.lua | folded+unfolded |
 | sorry_why_helper | AutoLayout2.lua | folded |
 | sorry_why_crew | AutoLayout2.lua | folded |

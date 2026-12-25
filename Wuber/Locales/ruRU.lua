@@ -3032,7 +3032,6 @@ L["Summons and clicks"] = "Призывает и кликает"
 L["%s doesn't have Wuber: added as a helper without it"] = "У %s нет Wuber: добавлен как помощник без него"
 L["%s joined"] = "%s вступил"
 L["%s said no"] = "%s отказался"
-L["No answer: %s may not have Wuber"] = "Нет ответа: возможно, у %s нет Wuber"
 L["Waiting for %s to tap Yes"] = "Ждём, пока %s нажмёт «Да»"
 L["In my crew"] = "В моей команде"
 L["On: this person gets a crew offer when you tap Send offers. They must tap Yes on their side."] = "Вкл.: этот человек получит предложение в команду, когда вы нажмёте «Отправить предложения». Он должен нажать «Да» у себя."
@@ -5251,6 +5250,9 @@ L["Tapped the wrong server type? Riders can still find you."] = "Выбрали 
 L["%s pressed Open, so you are open too."] = "%s: нажата кнопка «Открыть», поэтому вы тоже открыты."
 L["Happy Christmas from Wuber! Thank you for every ride."] = "Wuber поздравляет вас с Рождеством! Спасибо за каждую поездку."
 L["Your price is already the lowest."] = "Ваша цена уже самая низкая."
+L["not linked yet"] = "ещё не связан"
+L["%s is on your blocked list. Yes takes them off it."] = "%s в вашем чёрном списке. «Да» уберёт из него."
+L["No answer. Trial account? Press %s."] = "Нет ответа. Пробная версия? Нажмите «%s»."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper установлен, но у него пока нет списка водителей для этого персонажа."

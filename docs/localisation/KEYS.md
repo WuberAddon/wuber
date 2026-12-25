@@ -2857,7 +2857,7 @@ word comes from the client instead.
 | %s doesn't have Wuber: added as a helper without it | UI/Driver/Wizard.lua:98 | format | s |  |  |
 | %s joined | UI/Driver/Wizard.lua:99 (+1) | format | s |  |  |
 | %s said no | UI/Driver/Wizard.lua:105 | format | s |  |  |
-| No answer: %s may not have Wuber | UI/Driver/Wizard.lua:106 | format | s |  |  |
+| No answer. Trial account? Press %s. | UI/Driver/Wizard.lua:142 | format | s |  |  |
 | Waiting for %s to tap Yes | UI/Driver/Wizard.lua:108 | format | s |  |  |
 | In my crew | UI/Driver/Wizard.lua:132 | label |  |  | glossary: crew |
 | On: this person gets a crew offer when you tap Send offers. They must tap Yes on their side. | UI/Driver/Wizard.lua:132 | sentence |  |  | glossary: crew |

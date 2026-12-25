@@ -137,7 +137,7 @@ test("dec g: 'Send offers again' sends again to people who did not answer (AUD-2
 	-- control: the first Send offers did send (toast + both rows now say they wait)
 	ok(#d:findText("Waiting for Mia") > 0, "control: first Send offers reached Mia: " .. T.list(d:visibleTexts()):sub(-200))
 	w:advance(25) -- nobody tapped Yes: 'No answer' on both rows
-	ok(#d:findText("No answer: Mia") > 0, "control: Mia shows No answer")
+	ok(#d:findText("No answer. Trial account?") >= 2, "control: both rows show No answer")
 	ok(#d:findText("^Send offers again$", false) > 0 or #d:findText("Send offers again") > 0, "control: the button now reads Send offers again")
 	d:clickText("Send offers again") w:advance(0.5)
 	ok(#d:findText("Pick someone first") == 0, "no 'Pick someone first' toast")

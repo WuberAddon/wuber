@@ -696,20 +696,46 @@ function W.Build()
 	return build ~= nil and tostring(build) or "?"
 end
 
--- Whether the game refused `cap` on this build.
+-- (2.9.15) A refusal is certain when it comes while the call runs. One without a name just after it is a guess, and is not saved: the
+-- call rests for a while, longer each time, so one the game really forbids is tried a few times a session at most and a wrong blame
+-- is over by itself. The crew's messages are never saved as refused, a crew cannot do without them. held[cap] = { n, till, at }.
+local REST = { 10, 120 } -- seconds after the first and the second refusal; from the third on until the next login or /reload
+local REST_COMM = { 5, 30, 300 } -- the crew's messages; from the third on one try in five minutes, and at the player's own click
+local REST_FRESH = 600 -- a refusal this long after the last one counts as the first again
+local held = {}
+
+local function rest(cap, func)
+	local h, t = held[cap], W.Now()
+	if h and t < h.till then return end
+	h = { n = (h and t - h.at < REST_FRESH and h.n or 0) + 1, at = t }
+	held[cap] = h
+	h.till = t + (cap == "comm" and REST_COMM[math.min(h.n, #REST_COMM)] or REST[h.n] or math.huge)
+	W.Fire("BLOCKED", cap, func)
+end
+
+-- (2.9.15) The player clicked for it: a resting call may be tried now.
+function W.Rested(cap)
+	if held[cap] then held[cap].till = 0 end
+end
+
+-- Whether the game refused `cap` on this build (saved), or a moment ago (resting: and the seconds it still rests).
 function W.IsBlocked(cap)
+	local h = held[cap]
+	if h and W.Now() < h.till then return true, h.till - W.Now() end
+	if cap == "comm" then return false end -- (a mark an older version saved, also after going back to one, means nothing)
 	local db = W.db
 	local b = db and type(db.blockedBuild) == "table" and db.blockedBuild[W.Build()]
 	return type(b) == "table" and b[cap] == true
 end
 
-local function block(cap, func)
+local function block(cap, func, guess)
 	local db = W.db or W.InitDB()
 	local build = W.Build()
-	if type(db.blockedBuild[build]) ~= "table" then db.blockedBuild[build] = {} end
 	-- a block (also one that arrives just after W.Try returned) never leaves the build proven for cap
 	local proven = type(db.provenBuild) == "table" and db.provenBuild[build]
 	if type(proven) == "table" then proven[cap] = nil end
+	if guess or cap == "comm" then return rest(cap, func) end
+	if type(db.blockedBuild[build]) ~= "table" then db.blockedBuild[build] = {} end
 	if db.blockedBuild[build][cap] then return end
 	db.blockedBuild[build][cap] = true
 	W.Fire("BLOCKED", cap, func)
@@ -759,6 +785,7 @@ end
 function W.RetryBlocked()
 	local db = W.db or W.InitDB()
 	db.blockedBuild[W.Build()] = nil
+	held = {}
 	W.blocked = {}
 	W.Fire("BLOCKED", nil, nil)
 	return true
@@ -842,7 +869,7 @@ local function onBlocked(addon, func)
 	if W.Plain(addon) ~= ADDON then return end
 	func = tostring(W.Plain(func) or "?")
 	pcall(noteBlocked, func)
-	local cap
+	local cap, guess
 	if guard then
 		guard.blocked = func
 		cap = guard.cap
@@ -852,8 +879,8 @@ local function onBlocked(addon, func)
 		end
 		-- (2.9.9) never the crew's messages: they go out right behind an invite or a whisper, and a refusal of their own comes while
 		-- the call runs (the guard above). A guess would switch them off for good
-		if not cap and lastTry and lastTry.cap ~= "comm" and W.Now() - lastTry.at < 0.5 and func:find("UNKNOWN", 1, true) then cap = lastTry.cap end
-		if cap then block(cap, func) end
+		if not cap and lastTry and lastTry.cap ~= "comm" and W.Now() - lastTry.at < 0.5 and func:find("UNKNOWN", 1, true) then cap, guess = lastTry.cap, true end
+		if cap then block(cap, func, guess) end
 	end
 	if W.blocked[func] then return end
 	W.blocked[func] = true
@@ -903,6 +930,15 @@ end
 local function pruneOldBuilds(db)
 	if type(db) ~= "table" then return end
 	local cur = W.Build()
+	-- (2.9.15) what older versions kept may be a wrong guess, and no message ever said what it switched off: forgotten once. All but
+	-- "trade", which the game is known to forbid (trying it again would only bring its warning up again)
+	if db.blockedSure ~= true and type(db.blockedBuild) == "table" then
+		for b, caps in pairs(db.blockedBuild) do db.blockedBuild[b] = type(caps) == "table" and caps.trade and { trade = true } or nil end
+		db.blockedSure = true
+	end
+	for _, caps in pairs(type(db.blockedBuild) == "table" and db.blockedBuild or {}) do
+		if type(caps) == "table" then caps.comm = nil end -- (never saved now: from an older version the player went back to)
+	end
 	pruneBuildTable(db.blockedBuild, cur)
 	pruneBuildTable(db.provenBuild, cur)
 end

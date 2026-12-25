@@ -1374,7 +1374,7 @@ function DR.BlockLeftUnpaid(key)
 	DR.leftUnpaid[key] = nil
 	if DR.Blacklist then
 		local reason = (DR.NONPAY_REASON or "left without paying") .. " (" .. W.Money(e.due or 0) .. ")"
-		DR.Blacklist(e.name, reason, false, nil, true)
+		DR.Blacklist(e.name, reason, false, nil, true, true)
 	end
 	DR.Changed()
 	return true

@@ -159,7 +159,7 @@ local function buttonBoxes()
 	local out = {}
 	local ue = N(Try(UIParent, "GetEffectiveScale"))
 	if not (ue and ue > 0) then return nil end
-	for _, name in ipairs({ "WuberDriveButton", "WuberDriveMini", "WuberNewsCard", "WuberInFlight", "WuberTipCard", "WuberDriveFrame", "WuberFrame" }) do
+	for _, name in ipairs({ "WuberDriveButton", "WuberDriveMini", "WuberNewsCard", "WuberInFlight", "WuberTipCard", "WuberRealmAskCard", "WuberDriveFrame", "WuberFrame" }) do
 		addBox(out, ue, rawget(_G, name))
 	end
 	addBox(out, ue, st.pop)
@@ -205,9 +205,14 @@ function UI.CrewOffer(fromName, service, resume)
 			f.text:SetText(W.Lf("You'll get a call to click the portal and %s's invites are accepted for you.", who))
 		end
 	end
+	-- (2.9.15) somebody on my blocked list (DR.BlockedMayAsk): said here, never left out in silence
+	if dr("BlockEntry", W.Key(fromName)) then
+		f.text:SetText(W.Lf("%s is on your blocked list. Yes takes them off it.", who) .. " " .. (f.text.wuberParaText or ""))
+	end
 	offerRow(f)
-	-- (2.8.2) a title on two lines moves the words under it down by its line, and the card grows by the same
-	local titleMore = f.title.wuberWrapped and (T.DrawnSize("body") + T.Spacing("body")) or 0
+	-- (2.8.2) a title on more lines moves the words under it down by them, and the card grows by the same; (2.9.15) by every line it
+	-- draws: a long name takes three in some languages
+	local titleMore = T.LineExtra(f.title)
 	f.text:ClearAllPoints()
 	f.text:SetPoint("TOPLEFT", f, "TOPLEFT", 18, -72 - titleMore)
 	local h = OFFER_H + titleMore + ((f.text.paraH or 0) > 49 and (f.text.paraH - OFFER_TEXT_ROOM) or 0)
@@ -221,13 +226,17 @@ function UI.CrewOffer(fromName, service, resume)
 	local token = (f.token or 0) + 1
 	f.token = token
 	f.service = svc
-	if not resume then f.seen = 0 end
-	-- no answer in a minute ON SCREEN: put away (no answer is sent). Only the seconds the card is visible count, so a cinematic
-	-- or a fight (UI.GameClosed) does not use the minute up unseen.
+	if not resume then f.seen, f.waited = 0, nil end
+	-- (2.9.15) it stands until it is answered, or the offer is over (DR.OfferTick: five minutes after they last asked). Nothing else
+	-- on the screen asks this question.
 	local function tick()
 		W.After(1, function()
 			if f.token ~= token or not f.from then return end
-			if W.Plain(Try(f, "IsVisible")) == true then f.seen = (f.seen or 0) + 1 end
+			local waits = type(DR.pendingOffers) == "table" and DR.pendingOffers[W.Key(f.from) or "?"]
+			if waits then f.seen = 0
+			elseif f.waited then f.seen = 60 -- (it waited and does not any more: over, or answered elsewhere)
+			elseif W.Plain(Try(f, "IsVisible")) == true then f.seen = (f.seen or 0) + 1 end
+			f.waited = waits and true or nil
 			if (f.seen or 0) >= 60 then
 				f.from = nil
 				A.FadeOut(f, 0.3)
@@ -1209,7 +1218,11 @@ end)
 -- first seconds after login, the world map, another card of ours); a later offer replaces a waiting one
 W.Listen("DRIVE_OFFER", function(fromName, service)
 	offerSeq = offerSeq + 1
-	UI.WhenMayOpen("crew", function() UI.CrewOffer(fromName, service) end, { key = "crew", every = 1 })
+	local waits = type(DR.pendingOffers) == "table" and DR.pendingOffers[W.Key(fromName) or "?"] or nil
+	UI.WhenMayOpen("crew", function()
+		if waits and not DR.pendingOffers[W.Key(fromName)] then return end -- (2.9.15) answered or over while it waited to open
+		UI.CrewOffer(fromName, service)
+	end, { key = "crew", every = 1 })
 end)
 -- the game puts it away (a fight, a cinematic): unanswered and not used up; it comes back when UI.MayOpen says so
 W.Listen("MAYOPEN_CLOSED", function()

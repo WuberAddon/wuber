@@ -206,11 +206,14 @@ D.screens.crew = function(parent)
 		local r = personRow(p)
 		safeScript(r.btn, "OnClick", function()
 			if not r.person then return end
+			if r.ask then return offer(r.person.name) end -- (2.9.15) their window is not in my crew: asked again
 			dr("RemoveCrew", r.person.name)
 			toast(W.Lf("%s is out of your crew", short(r.person.name)), "info")
 			D.Refresh(true)
 		end)
-		T.Tip(r.btn, W.L["Remove"], W.L["Takes them out of your crew. They're told, and are treated like anyone else again."])
+		local askTip = W.L["Sends them a crew offer. They tap Yes in their Wuber. No answer? You can add them anyway as a helper."]
+		local outTip = W.L["Takes them out of your crew. They're told, and are treated like anyone else again."]
+		T.Tip(r.btn, function() return r.ask and W.L["Ask again"] or W.L["Remove"] end, function() return r.ask and askTip or outTip end)
 		return r
 	end)
 	s.head2 = T.Text(c, "caption", "glow", "LEFT", "bold")
@@ -313,16 +316,20 @@ D.screens.crew = function(parent)
 					paintPerson(r, m, captain and "member" or nil)
 					local bits = { ROLE_TEXT[m.role] or ROLE_TEXT.helper }
 					if m.captain then bits[#bits + 1] = W.L["captain"] end
-					local says, tone, wuber
+					local says, tone, wuber, apart
 					if m.app == false then
 						says, tone, wuber = WizardMod.plainState(m.key, m.name)
 						if says or not wuber then bits[#bits + 1] = says or W.L["no Wuber"] end
+					elseif dr("NotLinked", m.key) then -- (2.9.15) on my list, but their own window is in no crew or in another one
+						says, tone = WizardMod.plainState(m.key, m.name)
+						bits[#bits + 1] = says or W.L["not linked yet"]
+						tone, apart = tone or "red", true
 					elseif m.silent then bits[#bits + 1] = W.L["not heard lately"] end
 					-- (2.4.8) in the group but disconnected: does not count for Open
 					local offline = m.here ~= false and dr("CrewOffline", m.key) == true
 					if m.here == false then bits[#bits + 1] = W.L["not in your group"]
 					elseif offline then bits[#bits + 1] = W.L["offline"] end
-					if m.role == "lock" and N(m.shards) then bits[#bits + 1] = W.Plural(m.shards, "%d shard", "%d shards") end
+					if m.role == "lock" and N(m.shards) and not apart then bits[#bits + 1] = W.Plural(m.shards, "%d shard", "%d shards") end
 					-- (round 13, I18) with news to give, the role words go (the icon and the tooltip say the role):
 					-- 'Summons and clicks · not in your ...' was cut
 					if #bits > 1 then table.remove(bits, 1) end
@@ -377,9 +384,11 @@ D.screens.crew = function(parent)
 				for _, p in ipairs(list) do
 					j = j + 1
 					local r = s.others.get(j)
-					paintPerson(r, p, "add")
+					-- (2.9.15) placed before it is painted: a row not placed yet has no width, and a line too long for it did not wrap in the
+					-- languages the game's own font draws
 					r:ClearAllPoints()
 					r:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
+					paintPerson(r, p, "add")
 					-- (w4) a row that grew for a wrapped line moves the next one down; a row of one line steps 56 as it always did
 					y = y + math.max(56, (N(r:GetHeight()) or 50) + 6)
 				end

@@ -312,7 +312,7 @@ test("ui.driver.wizard: a person row says what the offer is doing and offers the
 	eq(btn, "Ask again", "Ask again")
 	DR.offers[key].state = "noapp"
 	sub, btn = paint("add")
-	eq(sub, "No answer: Wanda Lock may not have Wuber", "no answer") -- Wizard.lua:106
+	eq(sub, "No answer. Trial account? Press Add anyway.", "no answer names the button") -- Wizard.lua:106
 	eq(btn, "Add anyway", "Add anyway")
 	DR.offers[key].state = "no"
 	sub = paint("add")

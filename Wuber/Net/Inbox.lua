@@ -185,6 +185,7 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 		if W.hiddenDrivers and W.hiddenDrivers[key] then W.hiddenDrivers[key] = nil end
 		if fb.direct then fb.direct[key] = nil end -- she closed: her name is in no K of ours until her next D
 		if fb.unreached[key] then fb.unreached[key].word = nil end -- ... and what she said before counts no more
+		BeaconsMod.takenBack(key) -- ... nor what others said of her
 		if DiscoveryMod.directoryGone then DiscoveryMod.directoryGone(key) end -- ... nor in a founder's
 		if W.RINGS_ON then W.Mod("Net.RingList").saidX(key) end -- rings
 	elseif kind == "Q" then
