@@ -3394,8 +3394,13 @@ function World:joinChannel(client, name)
 	local p = client.player
 	client.joinCalls = (client.joinCalls or 0) + 1
 	if type(name) ~= "string" or name == "" then error("Usage: JoinTemporaryChannel(name [, password, frameID, hasVoice])", 3) end
-	for _, c in ipairs(p.channels) do
-		if c.name:lower() == name:lower() then return end
+	for i, c in ipairs(p.channels) do
+		if c.name:lower() == name:lower() then
+			-- (w.refusedAgain; no log shows which: the game answers a second join of a refused name in the list as it did the first)
+			if not (c.stays and self.refusedAgain) or c.pending then return end
+			table.remove(p.channels, i)
+			break
+		end
 	end
 	local locked = self.channels[name:lower()]
 	if locked and locked.password then
@@ -3435,6 +3440,9 @@ function World:joinChannel(client, name)
 		if not still then return end -- left again before the join finished
 		entry.pending = nil
 		if entry.deaf then
+			-- (w.refusedStays; the game's logs of 25 Dec 2026) a refused name keeps its place in the list until the player logs out:
+			-- a leave does nothing and gives no notice, a /reload changes nothing, and the list's third value is true for it
+			entry.stays = self.refusedStays and self:channelDisabledFor(client, name) or nil
 			client.refusedJoins = (client.refusedJoins or 0) + 1
 			client:fire("CHAT_MSG_CHANNEL_NOTICE", "NOT_ALLOWED_IN_CHANNEL", "", "", index .. ". " .. name, "", "", 0, index, name)
 			client:fire("CHANNEL_UI_UPDATE")
@@ -3571,7 +3579,7 @@ function World:leaveChannel(client, name, now_)
 	local p = client.player
 	for i, c in ipairs(p.channels) do
 		if c.name:lower() == name:lower() then
-			if c.stuckUntil and self.time < c.stuckUntil then return end -- (kicked: the leave does nothing yet)
+			if c.stuckUntil and self.time < c.stuckUntil or c.stays then return end -- (kicked: the leave does nothing yet; refused: never)
 			table.remove(p.channels, i)
 			local ch = self.channels[name:lower()]
 			if ch then ch.members[client] = nil end
@@ -7226,7 +7234,7 @@ function World:addClient(name, opts)
 		local n = 0
 		for i = 1, #p.channels do
 			local c = p.channels[i]
-			chanListBuf[n + 1], chanListBuf[n + 2], chanListBuf[n + 3] = c.index, c.name, false
+			chanListBuf[n + 1], chanListBuf[n + 2], chanListBuf[n + 3] = c.index, c.name, c.stays == true
 			n = n + 3
 		end
 		return unpack(chanListBuf, 1, n)

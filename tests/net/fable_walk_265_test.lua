@@ -162,17 +162,36 @@ test("fable 265 M11 (cold ask): a rider moved off her silent saved name asks at 
 	local one = chan(d).Name(1) -- (place 1: WuberNet, or under faction first her faction's name)
 	local r = savedRider(w, 3, 3600)
 	T.settle(w, 30)
-	T.goOnline(d)
-	ok(until_(w, 60, function() return d.W.CHANNEL == one and d.W.OnNetwork() end) ~= nil, "setup: the driver is on place 1")
 	r.W.UI.Show("home")
 	ok(until_(w, 30, function() return slots(r).status().stats.coldAsks >= 2 end) ~= nil,
 		"setup: her two cold Qs go on her saved name (" .. names(r) .. ")")
+	-- (2.9.20: she asks on place 1 from her second seat too, the test below; the driver comes after that question)
+	ok(until_(w, 30, function() return r.W.CHANNEL ~= one and not inList(r, one) and slots(r).status().stats.lookAsks >= 1 end) ~= nil,
+		"setup: and one on place 1, which she left again (" .. names(r) .. ")")
+	T.goOnline(d)
+	ok(until_(w, 60, function() return d.W.CHANNEL == one and d.W.OnNetwork() end) ~= nil, "setup: the driver is on place 1")
 	local before = slots(r).status().stats.coldAsks
 	ok(until_(w, 120, function() return r.W.CHANNEL == one and inList(r, one) end) ~= nil,
 		"setup: she moves to place 1 (" .. tostring(r.W.CHANNEL) .. ": " .. names(r) .. ")")
 	ok(until_(w, 15, function() return slots(r).status().stats.coldAsks > before end) ~= nil,
 		"a cold Q goes on place 1 within 15 s of her move (" .. tostring(slots(r).status().stats.coldAsks) .. ")")
 	ok(until_(w, 15, function() return listsDriver(r, d) end) ~= nil, "and she lists the driver")
+	T.clean(w)
+end)
+
+-- 2.9.20: with room for two she does not wait for her saved name to be called silent: place 1 is asked from her second seat at once.
+test("fable 265 M11 (2.9.20, room for two): a rider on a silent saved name lists the driver of place 1 within 15 s", function()
+	local w = slotWorld(14)
+	local d = T.driver(w, ANITA)
+	local one = chan(d).Name(1)
+	local r = savedRider(w, 3, 3600)
+	T.settle(w, 30)
+	T.goOnline(d)
+	ok(until_(w, 60, function() return d.W.CHANNEL == one and d.W.OnNetwork() end) ~= nil, "setup: the driver is on place 1")
+	r.W.UI.Show("home")
+	local at = until_(w, 60, function() return listsDriver(r, d) end)
+	ok(at ~= nil and at <= 15, "she lists the driver (" .. tostring(at) .. " s; " .. tostring(r.W.CHANNEL) .. ": " .. names(r) .. ")")
+	ok(until_(w, 120, function() return r.W.CHANNEL == one and inList(r, one) end) ~= nil, "and she moves to place 1 (" .. names(r) .. ")")
 	T.clean(w)
 end)
 

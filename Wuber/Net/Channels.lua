@@ -320,6 +320,9 @@ local stats -- (below)
 local function skipped(n)
 	local e = n and skip[n]
 	if not e then return false end
+	-- (2.9.20) a refusal of another session says nothing about the first name now: it is full for a while, and lets a rider in again
+	-- minutes later. She asks it anew (a no takes a third of a second); a driver goes by the note, and looks again (Mod.startLook).
+	if e.noted and n == lower(Mod.Name(1)) and not Mod.tester() then return false end
 	if now() < e.untilT then return true end
 	skip[n] = nil
 	return false
@@ -399,6 +402,13 @@ local function keepRefused(m)
 		end
 	end
 end
+-- (2.9.20, Net.ChannelSlots) The game refused a rider the name she asked for from her second seat: it is passed over from now on as one
+-- that refused her on her first (turnAway), so no voice takes her there; it is asked again at Net.ChannelSlots' own times.
+function Mod.refusedSecond(name)
+	local n = lower(name)
+	if Mod.tester() or not Mod.indexOf(n) or n == lower(W.CHANNEL) or not BaseMod.turnedAway(n) or skipped(n) then return end
+	if skipName(n, "refused") then skip[n].keep = true end
+end
 -- (Net.Base) The game let her in: the name refuses her no longer, so her next login starts there again.
 function Mod.letIn(n)
 	if recalled then state().refused[n] = nil end
@@ -415,7 +425,7 @@ local function recall()
 		if left <= 0 or left > CHK.REFUSED_KEEP + 60 or not Mod.indexOf(n) then
 			s.refused[n] = nil
 		elseif not skipped(n) then
-			skip[n] = { untilT = now() + math.min(left, CHK.SKIP[1]), kind = "refused", look = now(), at = at, kept = true }
+			skip[n] = { untilT = now() + math.min(left, CHK.SKIP[1]), kind = "refused", look = now(), at = at, kept = true, noted = true }
 		end
 	end
 end
