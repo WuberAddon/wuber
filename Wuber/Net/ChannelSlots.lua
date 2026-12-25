@@ -1179,8 +1179,7 @@ local function join(name)
 	BaseMod.joinAsked(name)
 	pcall(fn, name)
 	say("join", l)
-	local function look()
-		if BaseMod.joinedAt(name) == t and BaseMod.waitingJoin(name) then return W.After(K.JOIN_LOOK, look) end -- (2.9.17: not answered yet)
+	W.After(K.JOIN_LOOK, function()
 		S.pending[l] = nil
 		if BaseMod.joinedAt(name) ~= t or BaseMod.turnedAway(name) then return end -- (joined anew since, or refused: told already)
 		local id = indexOf(name)
@@ -1202,8 +1201,7 @@ local function join(name)
 		-- sign at once (Net.Channels.joinFailed counts the room); nothing is read from other joins
 		if C.joinFailed then C.joinFailed(name)
 		elseif not (C.atLimit and C.atLimit()) and C.sign then C.sign(name, "nojoin") end
-	end
-	W.After(K.JOIN_LOOK, look)
+	end)
 end
 
 -- Whether her look holds this name now (Net.Channels: a name that refused her is not left while she asks there).
@@ -1449,6 +1447,8 @@ local function coldId()
 	end
 	return table.concat(out)
 end
+-- Her request on the name l: how often she asked (tries), and how often in a row the question came back or never went (back).
+local function newCold(id, l, t) return { id = id, name = l, sentAt = t, tries = 0, back = 0, senders = {} } end
 
 -- A string's hash (djb2, whole numbers below 2^32: the same on every client).
 Mod.coldId = coldId
@@ -1545,7 +1545,7 @@ local function lookRound()
 	S.roundAt = t
 	if #names == 0 then return end
 	local c = S.cold
-	if not c or c.name ~= here then c = { id = coldId(), tries = 0, back = 0, sentAt = t, name = here, senders = {} } end
+	if not c or c.name ~= here then c = newCold(coldId(), here, t) end
 	S.cold = c
 	S.look = { cold = c, names = names, i = 1, at = t, few = true }
 	S.stats.looks = S.stats.looks + 1
@@ -1694,12 +1694,14 @@ function Mod.coldAsk(joined)
 	local args = B.qArgs("")
 	for i = #args + 1, 7 do args[i] = "" end
 	local id = c and c.id or coldId()
-	args[8] = id
+	-- (2.9.17: her second try carries a "2" behind the id. For a driver before 2.9.17 that is no id: it says its D on the name, the
+	-- old answer, instead of nothing because it has seen the first)
+	args[8] = c and c.tries > 0 and id .. "2" or id
 	S.coldSending = true
 	local ok, sent = pcall(W.SendChannel, "Q", unpack(args, 1, math.max(8, #args)))
 	S.coldSending = false
 	if not (ok and sent) then return false end -- (not sent: no wait starts)
-	c = c or { id = id, tries = 0, back = 0, senders = {} }
+	c = c or newCold(id, here, t)
 	c.tries, c.sentAt, c.name = c.tries + 1, t, lower(W.CHANNEL)
 	c.firstAt = c.firstAt or t
 	c.crowd = c.crowd or othersAsked(c.name, t - K.PUBLIC_NEAR)
@@ -1719,7 +1721,8 @@ end
 
 -- Tests: an open cold request with this id, as if its first try had just gone.
 function Mod.coldSet(id)
-	S.cold = { id = id, tries = 1, back = 0, sentAt = now(), name = lower(W.CHANNEL), senders = {} }
+	S.cold = newCold(id, lower(W.CHANNEL), now())
+	S.cold.tries = 1
 end
 
 -- The turn code asks: whether a table tagged with id from driver key belongs to her open cold request (it then counts that
@@ -1880,7 +1883,7 @@ end
 -- so the old public answer is not given; false for any other Q (an older rider's: answered the old way).
 function Mod.coldHeard(addr, key, f, chanName, localID, late)
 	if not Mod.on() or type(f) ~= "table" or type(key) ~= "string" then return false end
-	local id = type(f[8]) == "string" and f[8]:match("^(%w%w%w%w)$") or nil
+	local id = type(f[8]) == "string" and f[8]:match("^(%w%w%w%w)2?$") or nil
 	local ver = type(f[7]) == "string" and W.Clean(f[7], 12) or ""
 	if not id or ver == "" then return false end
 	local t, me = now(), myKey()

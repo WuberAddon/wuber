@@ -107,44 +107,62 @@ test("crowd 2917: a rider who asks a second time was not reached: one driver of 
 		if loud then
 			for _, d in ipairs(ds) do local scale = d.W.Mod("Net.ChannelScale") scale.rate = function() return scale.K.T end end
 		end
-		local function asks()
-			for _, d in ipairs(ds) do d.W.Mod("Net.ChannelSlots").coldHeard("Ridea Lift", d.W.Key("Ridea Lift"), { "", "", "", "", "", "", "2.9.15", "ab12" }, d.W.CHANNEL, d.W.ChannelIndex()) end
+		local function asks(id)
+			for _, d in ipairs(ds) do ok(d.W.Mod("Net.ChannelSlots").coldHeard("Ridea Lift", d.W.Key("Ridea Lift"), { "", "", "", "", "", "", "2.9.15", id }, d.W.CHANNEL, d.W.ChannelIndex()), "taken as a rider's first question") end
 		end
 		local function public()
 			local n = 0
 			for _, d in ipairs(ds) do n = n + (d.W.ChannelSlots().stats.coldPublic or 0) end
 			return n
 		end
-		asks()
+		asks("ab12")
 		w:advance(1)
-		asks() -- (the same one twice, a moment apart: the second name brings it too)
+		asks("ab12") -- (the same one twice, a moment apart: the second name brings it too)
 		w:advance(4)
 		eq(public(), 0, "the first question is a whisper's")
 		w:advance(1)
-		asks()
+		asks("ab122")
 		w:advance(8)
 		eq(public(), loud and 0 or 1, loud and "loud: nobody" or "the second one is answered on the name, by one of them")
 		T.clean(w)
 	end
 end)
 
+test("crowd 2917: a rider's second question is one that a driver before 2.9.17 answers on the name", function()
+	local w = world(1)
+	local r = riders(w, 1)[1]
+	w:advance(8)
+	r.W.UI.Toggle()
+	w:advance(20)
+	local ids = {}
+	for _, e in ipairs(w.addonLog) do
+		local text = tostring(e.text)
+		if e.chatType == "CHANNEL" and e.from:find("^Ride") and text:sub(1, 1) == "Q" and tostring(e.channel):lower() == r.W.CHANNEL:lower() then
+			ids[#ids + 1] = text:match("([^~]*)$")
+		end
+	end
+	eq(#ids, 2, "two questions on the name")
+	ok(ids[1]:match("^%w%w%w%w$") ~= nil, "the first has its id: a few drivers answer it by whisper: " .. ids[1])
+	eq(ids[2], ids[1] .. "2", "the second is no such question for them (four signs are an id), and every one of them says its D")
+	T.clean(w)
+end)
+
 test("crowd 2917: a rush of riders gets the whole list, not one driver only: five drivers and ten riders, all pairs within twelve seconds", function()
-	for seed = 1, 2 do
+	for seed = 1, 2 do for _, budget in ipairs({ 0, 6 }) do
 		local w = world(seed)
 		local ds, rs = drivers(w, 5), riders(w, 10)
 		w:advance(8)
 		for _, d in ipairs(ds) do T.goOnline(d) end
 		w:advance(75)
-		for _, d in ipairs(ds) do d.W.Mod("Net.ChannelSlots").K.COLD_BUDGET = 0 end -- (no whispered answer at all: the name alone)
-		local at, last = {}, {}
+		for _, d in ipairs(ds) do d.W.Mod("Net.ChannelSlots").K.COLD_BUDGET = budget end -- (0: no whispered answer at all, the name alone)
+		local at = {}
 		for i = 1, #rs do at[i] = i * 0.2 end
-		local t0 = w.time
 		come(w, rs, ds, at, 2.1 + 12)
 		for i, r in ipairs(rs) do
-			for k, d in ipairs(ds) do ok(lists(r, d), ("seed %d: rider %d lists driver %d"):format(seed, i, k)) end
+			for k, d in ipairs(ds) do ok(lists(r, d), ("seed %d, %d whispers a minute: rider %d lists driver %d"):format(seed, budget, i, k)) end
 		end
 		T.clean(w)
-	end
+	end end
 end)
 
 local function hears(r, name) -- (name's question, on the name r is in)

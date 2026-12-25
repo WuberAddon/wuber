@@ -140,6 +140,20 @@ test("channel refused 2917: a rider whom the first name refuses asks on the seco
 	T.clean(w)
 end)
 
+test("channel refused 2917: the walk itself joins the next name within a second, also without Net.ChannelSlots", function()
+	local w = world(1)
+	local one = firstName(w)
+	w.channelSlots = false
+	refuseFor(w, one, { [ANITA] = true })
+	local joins = watchJoins(w, ANITA) -- (without the slots a player joins at login)
+	local d = T.driver(w, ANITA)
+	ok(til(w, 60, function() return #joins > 0 end) ~= nil, "the first name was tried")
+	eq(joins[1].name, one, "that one first")
+	local took = til(w, 10, function() return place(d) == 2 and d.W.ChannelIndex() ~= nil end)
+	ok(took ~= nil and took <= 1.5, "on the second name after " .. tostring(took) .. " s")
+	T.clean(w)
+end)
+
 test("channel refused 2917: when every name refuses a driver the walk goes on quickly but in no storm of joins", function()
 	local w = world(1)
 	local real = w.joinChannel
