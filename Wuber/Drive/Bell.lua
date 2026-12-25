@@ -1009,6 +1009,7 @@ function DR.BellTest()
 	if not canSend() then return false, W.Lf("can't reach %s right now (offline, or the game refused it)", name) end
 	sendHello()
 	DR.Ring("Test from " .. me() .. " - the alert works", true)
+	if not canSend() then return false, W.Lf("can't reach %s right now (offline, or the game refused it)", name) end -- (2.9.15: refused just now)
 	return true, "sent"
 end
 

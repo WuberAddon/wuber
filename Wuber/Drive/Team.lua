@@ -952,7 +952,7 @@ function DR.OfferCrew(name, kind, quiet)
 	if not DR.IsCaptain() then return false, "member" end
 	-- a raid pick of a Warlock already in my crew: his window drops a card from its own captain
 	-- (heardWhisper TO), so he joins the summoners at once
-	local m = kind == "raid" and not DR.NotLinked(k) and DR.CrewEntry(k)
+	local m = kind == "raid" and DR.HearsMe(k) and DR.CrewEntry(k)
 	if m and DR.AddSummoner then
 		DR.offers[k] = nil
 		return DR.AddSummoner(m.name or name) ~= false, "crew"

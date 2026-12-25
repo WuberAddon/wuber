@@ -140,6 +140,7 @@ local LIST = {
 	{ kind = "words", screen = "^console_stay_done", known = "console_open clone with quiet stay card and ten-minute end summary (82 folded / 134 unfolded): waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^console_summon", known = "135 words today, budget 120: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^crew/", known = "122 words today, budget 70: waits for its rewrite (the word rule, plan 3)" },
+	{ kind = "words", screen = "^crew_notlinked/", known = "150 words today, budget 70: the Crew page again, with one row that asks (the word rule, plan 3)" },
 	{ kind = "words", screen = "^crew_noanswer_long/", known = "77 words today, budget 70: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^customers/", known = "157 words today, budget 120: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^customers_serve/", known = "the Customers screen's word count over its budget (as ^customers/), plus the six words of the Don't serve again until pill (design 4, H): waits for its rewrite (the word rule, plan 3)" },

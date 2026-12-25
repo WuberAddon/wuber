@@ -517,8 +517,9 @@ end
 function D.CrewOwnMark(r, m)
 	-- (2.9.6) shown for every crew member who runs Wuber, also while Settings "Share notes with my own accounts" is off: the
 	-- mark says whose settings and block list this window follows too (DR.SteerKey)
-	local show = type(m) == "table" and not m.me and m.app ~= false and S(m.key) ~= nil
-	if not show and not r.own then return end
+	-- (2.9.15) not beside "Ask again": a window that is not linked takes no settings from here
+	local show = type(m) == "table" and not m.me and m.app ~= false and S(m.key) ~= nil and not r.ask
+	if not show and not r.own and not r.ask then return end
 	if not r.own then
 		r.own = T.Toggle(r, false, function(on, t)
 			if not r.ownKey then return end
@@ -548,13 +549,14 @@ function D.CrewOwnMark(r, m)
 	r.own:SetPoint("RIGHT", r, "RIGHT", -right, 5)
 	if show then r.own:SetOn(dr("BookOwn", m.key) == true) end
 	-- the name and the line under it stop short of the switch
-	r.name:SetPoint("RIGHT", r, "RIGHT", show and -(right + 52) or -100, 0)
-	r.sub:SetPoint("RIGHT", r, "RIGHT", show and -(right + 52) or -12, 0)
+	local clear = show and right + 52 or r.ask and right or nil
+	r.name:SetPoint("RIGHT", r, "RIGHT", -(clear or 100), 0)
+	r.sub:SetPoint("RIGHT", r, "RIGHT", -(clear or 12), 0)
 	-- (round 13, I18) fitted again to the room the switch leaves ('Summons and clicks · 14 sh...')
 	-- (its room before the row is placed: the row's width less the left inset and the right end)
 	local rw = tonumber((r:GetWidth())) or 0
-	r.name.wuberRoom = rw > 0 and (rw - 50 - (show and (right + 52) or 100)) or nil
-	r.sub.wuberRoom = rw > 0 and (rw - 50 - (show and (right + 52) or 12)) or nil
+	r.name.wuberRoom = rw > 0 and (rw - 50 - (clear or 100)) or nil
+	r.sub.wuberRoom = rw > 0 and (rw - 50 - (clear or 12)) or nil
 	T.Fit(r.name)
 	T.Fit(r.sub)
 end

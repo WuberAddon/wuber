@@ -1333,8 +1333,7 @@ local function left(c)
 				DR.owing[c.key] = { c = c, at = now, grace = crewHere() and DR.OWING_GRACE or 2 }
 			else
 				local ref = c.endAt or (c.state == "summoning" and (c.castAt or c.at)) or c.at
-				if ref and now - ref <= DR.LEFT_UNPAID_WINDOW and not DR.owing[c.key] and not (DR.BlockEntry and DR.BlockEntry(c.key))
-					and not DR.WasCrew(c.key) then
+				if ref and now - ref <= DR.LEFT_UNPAID_WINDOW and not DR.owing[c.key] and not (DR.BlockEntry and DR.BlockEntry(c.key)) then
 					DR.leftUnpaid[c.key] = DR.leftUnpaid[c.key] or { key = c.key, name = c.name, due = DR.Due(c), at = now, c = c }
 				end
 			end
@@ -1354,7 +1353,7 @@ end
 
 -- A rider who left owing, for the driver to decide (Block, or let it go): the row of DR.LeftUnpaidList.
 local function listUnpaid(c, now)
-	if c.lookedAt or DR.Due(c) <= 0 or DR.leftUnpaid[c.key] or DR.BlockEntry and DR.BlockEntry(c.key) or DR.WasCrew(c.key) then return end
+	if c.lookedAt or DR.Due(c) <= 0 or DR.leftUnpaid[c.key] or DR.BlockEntry and DR.BlockEntry(c.key) then return end
 	DR.leftUnpaid[c.key] = { key = c.key, name = c.name, due = DR.Due(c), at = now, c = c }
 	DR.Changed()
 end
@@ -1375,7 +1374,7 @@ function DR.BlockLeftUnpaid(key)
 	DR.leftUnpaid[key] = nil
 	if DR.Blacklist then
 		local reason = (DR.NONPAY_REASON or "left without paying") .. " (" .. W.Money(e.due or 0) .. ")"
-		DR.Blacklist(e.name, reason, false, nil, not DR.WasCrew(key)) -- (2.9.15: the driver's own click counts, for an old crew member too)
+		DR.Blacklist(e.name, reason, false, nil, true, true)
 	end
 	DR.Changed()
 	return true

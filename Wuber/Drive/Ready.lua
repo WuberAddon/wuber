@@ -67,41 +67,45 @@ end
 
 local function forNotPaying(reason) return type(reason) == "string" and reason:find(DR.NONPAY_REASON, 1, true) ~= nil end
 
--- A crew offer from a name on the block list: may it be shown? Yes when Wuber put them there itself (an own character that was
--- summoned and paid nothing), or when they were in my crew before. A stranger the player blocked by hand stays unheard. After a No
--- only an old crew member whom Wuber blocked may ask again; anybody else on the list is not heard any more.
+-- A crew offer from a name on the block list: may it be shown? Only when Wuber put them there itself for not paying (an own
+-- character that was summoned). Whom the player blocked stays unheard. After a No only an old crew member may ask again.
 function DR.BlockedMayAsk(key)
 	local e = DR.BlockEntry(key)
-	return type(e) == "table" and not e.no and (forNotPaying(e.reason) or DR.WasCrew(key) ~= false)
+	return type(e) == "table" and not e.no and not e.hand and forNotPaying(e.reason)
 end
 
 function DR.BlockedSaidNo(key)
 	local e = DR.BlockEntry(key)
-	if type(e) == "table" and not (forNotPaying(e.reason) and DR.WasCrew(key)) then e.no = true end
+	if type(e) == "table" and not DR.WasCrew(key) then e.no = true end
 end
 
-W.OnLogin(function() -- (the crews saved before 2.9.15)
+W.OnLogin(function() -- (the crews saved before 2.9.15; one the player took off a list stays "out")
+	local function keep(name, how)
+		local k = W.Key(name)
+		if DR.WasCrew(k) ~= "out" then DR.WasCrew(k, how) end
+	end
 	for _, c in pairs(type(W.db) == "table" and type(W.db.chars) == "table" and W.db.chars or {}) do
 		if type(c) == "table" then
-			if type(c.captain) == "string" and c.captain ~= "" then DR.WasCrew(W.Key(c.captain), "seen") end
+			if type(c.captain) == "string" and c.captain ~= "" then keep(c.captain, "seen") end
 			for _, m in ipairs(type(c.crew) == "table" and c.crew or {}) do
-				if type(m) == "table" and type(m.name) == "string" then DR.WasCrew(W.Key(m.name), c.captain == "" and "mine" or "seen") end
+				if type(m) == "table" and type(m.name) == "string" then keep(m.name, c.captain == "" and "mine" or "seen") end
 			end
 		end
 	end
 end)
 
--- Blocks a player (or changes the reason). `remote`: a crew window said. Returns key, new.
-function DR.Blacklist(name, reason, remote, at, auto)
+-- Blocks a player (or changes the reason). `remote`: a crew window said; `auto`: for not paying; `clicked`: that, by the driver's
+-- own click. Returns key, new.
+function DR.Blacklist(name, reason, remote, at, auto, clicked)
 	local key = W.Key(name)
 	if not key or DR.IsCrewKey(key) or not DR.db then return nil end
-	if (auto or remote) and forNotPaying(reason) and DR.WasCrew(key) then return nil end
+	if (auto or remote) and not clicked and forNotPaying(reason) and DR.WasCrew(key) then return nil end
 	local c = DR.customers[key]
 	if c then key = c.key end
 	local had = DR.BlockEntry(key)
 	reason = W.Clean((reason and reason ~= "") and reason or (had and had.reason) or "", 80)
 	DR.db.blocklist[key] = { reason = reason, at = W.Clean(at or (had and had.at) or stamp(), 20),
-		no = type(had) == "table" and had.no or nil }
+		no = type(had) == "table" and had.no or nil, hand = clicked or not auto and not remote or type(had) == "table" and had.hand or nil }
 	if c and DR.customers[key] == c then
 		if DR.units[key] then DR.ignored[key] = true end
 		DR.Remove(c, "blocked")
@@ -277,13 +281,13 @@ function DR.NonPayer(c)
 	local due = DR.Due(c)
 	if due <= 0 then return end
 	if DR.MailOwes then DR.MailOwes(c, due) end
-	local mate = DR.WasCrew(c.key) -- (2.9.15: the driver is told, nothing is held against them)
+	local mate = DR.WasCrew(c.key) -- (2.9.15: not blocked by itself, the driver decides on the row)
 	local blind = c.payeeBlind or (c.caster and not DR.SummonerHasApp(c.caster))
 	local others = not blind and (othersAbout() or aboutAt[c]) or nil
 	if o().autoBlock and not blind and not others and not mate then
 		DR.Blacklist(c.name, DR.NONPAY_REASON .. " (" .. W.Money(due) .. ")", false, nil, true)
 	else
-		if o().autoBlock and others and not mate and c.key and DR.leftUnpaid and not DR.BlockEntry(c.key) then
+		if o().autoBlock and not blind and (others or mate) and c.key and DR.leftUnpaid and not DR.BlockEntry(c.key) then
 			DR.leftUnpaid[c.key] = { key = c.key, name = c.name, due = due, at = GetTime(), c = c }
 			DR.Changed()
 		end
