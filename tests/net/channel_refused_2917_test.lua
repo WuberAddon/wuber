@@ -889,8 +889,9 @@ test("channel refused 2920: nobody open: the question on WuberNet comes every fi
 	-- (2.9.19 in the same hour: joins, messages. With two places she may join six times more: at ten minutes from one question
 	-- to the next it was as many as in 2.9.19, but a driver who opened after her question was found that much later, and nobody who
 	-- updates may stop seeing drivers. Few riders are in that place: refused by the first name, and nobody listed. Four messages
-	-- more: three questions in a visit that nobody answers. The refused first name, asked again every ten minutes in the end, counts
-	-- as one of the three names of a look, from her second look on)
+	-- more: three questions in a visit that nobody answers. And the refused first name is asked again, every ten minutes in the end: 9
+	-- to 12 times in this hour by the waits' spread, a join the game answers at once, with no message. Most drivers speak there, and
+	-- no look at another name is given up for it, or a driver there would be found later than in 2.9.19)
 	for _, c in ipairs({ { "refused", 2, 29, 105 }, { "refused", 1, 6, 57 }, { "full", 2, 37, 114 }, { "full", 1, 14, 67 } }) do
 		local v = visitWorld(c[1], c[2], 1, 0, 0)
 		watchVisit(v, 3600)
@@ -898,7 +899,11 @@ test("channel refused 2920: nobody open: the question on WuberNet comes every fi
 		ok(v.visits >= 1 and v.visits <= (c[2] == 1 and 1 or 12), tag .. "visits " .. v.visits)
 		ok(v.inOld <= v.visits * 30, tag .. "seconds on WuberNet: " .. v.inOld)
 		eq(v.on, false, tag .. "left")
-		ok(#v.joins <= c[3] + (c[2] == 1 and 0 or 6), tag .. "joins " .. #v.joins .. ", 2.9.19 " .. c[3])
+		ok(#v.joins <= c[3] + (c[2] == 1 and 0 or c[1] == "refused" and 14 or 6), tag .. "joins " .. #v.joins .. ", 2.9.19 " .. c[3])
+		local first, others = 0, 0
+		for _, l in ipairs(v.joins) do if l == v.one then first = first + 1 elseif l ~= "wubernet" then others = others + 1 end end
+		ok(c[1] ~= "refused" or first <= 12, tag .. "of these the first name " .. first)
+		ok(others <= 25, tag .. "of these names she looks at " .. others)
 		ok(v.sent <= c[4] + 4, tag .. "messages " .. v.sent .. ", 2.9.19 " .. c[4])
 		T.clean(v.w)
 	end

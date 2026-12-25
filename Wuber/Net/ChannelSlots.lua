@@ -1659,8 +1659,6 @@ local function lookStart(c)
 		if not n then break end
 		if (not C.usable or C.usable(n)) and not setAside(i) then names[#names + 1] = n end
 	end
-	-- (2.9.20: the first name, asked by lookHome, is one of the three from her second look on: one of the others, by chance, waits)
-	if S.lookedAt and #names == K.STEP_MAX and S.homeAt then table.remove(names, math.random(#names)) end
 	if #names == 0 then return end
 	S.look, S.lookedAt = { cold = c, names = names, i = 1, at = t }, t
 	S.stats.looks = S.stats.looks + 1
@@ -1684,10 +1682,10 @@ local function lookRound()
 		local l = n and n:lower()
 		-- (2.9.17: a name that refused her too, once it is due: her question coming back there is what ends the refusal)
 		local open = (not C.usable or C.usable(n)) and not setAside(i) or C.lookDue ~= nil and C.lookDue(n)
-		-- (2.9.20: not the first name, lookHome asks that one, and it counts as one of the three)
+		-- (2.9.20: not the first name, lookHome asks that one)
 		if l and i > 1 and l ~= here and open and t - (S.askedOn[l] or -1e9) >= K.ROUND_ASKED then
 			names[#names + 1] = n
-			if #names >= K.STEP_MAX - 1 then break end
+			if #names >= K.STEP_MAX then break end
 		end
 	end
 	S.roundAt = t
