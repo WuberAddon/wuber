@@ -8,7 +8,7 @@
 -- Later: UI.Phone (the fold button it builds: ui.phone.fold), UI.Driver.* (D.Mode, D.CurrentScreen,
 --   D.SheetOpen), Drive (DR.Mode)
 -- Events: listens Listen PAGE, Listen SETTINGS, On DISPLAY_SIZE_CHANGED, On UI_SCALE_CHANGED, On PLAYER_REGEN_DISABLED,
---   On PLAYER_REGEN_ENABLED; fires FOLD (unfolded, page) after every completed change
+--   On PLAYER_REGEN_ENABLED, On PLAYER_LOGOUT, Listen WINDOW_DRAG, RESIZE; fires FOLD (unfolded, page) after every completed change
 -- Standalone: no
 -- Test: tests/ui/fold_test.lua
 -- From: new in Wuber 2.3.0
@@ -361,6 +361,7 @@ local function anchorTopLeft(win)
 end
 
 local function setLeft(win, x, y)
+	if ui.moving then return end -- (the player has hold of the window)
 	win:ClearAllPoints()
 	win:SetPoint("TOPLEFT", UIParent, "TOPLEFT", x, y)
 end
@@ -372,6 +373,33 @@ local function overflow(win, x)
 	local s = scaleOf(win)
 	local over = x + WIDE_W + BEZEL - (sw - TW.edge) / s
 	return over > 0 and over or 0
+end
+
+-- (2.9.19) Where a window that slid left as it unfolded stood before that, for folding: x, y in its units and the saved place that
+-- goes with it (nil: Wuber's own place, never saved). Nothing when the player has moved it since, or the saved place is another by now.
+local function backTo(win, l, y)
+	local was = st.shift
+	st.shift = nil
+	if not (was and l) or ui.moving or not W.db then return nil end
+	local p = W.db.pos
+	local there = math.abs(l - was.slid) <= 2 and math.abs(y - was.top) <= 2
+	if not was.pos then
+		if p ~= nil then return nil end
+	elseif not there or type(p) ~= "table" or p[1] ~= "TOPLEFT" or p[2] ~= "TOPLEFT"
+		or math.abs((tonumber(p[3]) or 1e9) - l) > 1 or math.abs((tonumber(p[4]) or 1e9) - y) > 1 then
+		return nil
+	end
+	if there and math.abs(scaleOf(win) - was.scale) < 0.0001 then return was.left, was.top, was.pos end
+	-- another size picked while it was wide, or opened again meanwhile: where the narrow window belongs as it is now
+	win:SetWidth(WIN_W)
+	W.db.pos = was.pos
+	local placed = UI.PlaceWindow()
+	local x0, y0 = anchorTopLeft(win)
+	W.db.pos = p
+	win:SetWidth(WIDE_W)
+	setLeft(win, l, y)
+	if not placed then return nil end
+	return x0, y0, was.pos
 end
 
 local function ticker()
@@ -446,19 +474,17 @@ local function unfold(page, instant)
 		-- saved only when the window really moved (re-anchoring alone changes nothing on screen),
 		-- and only a place the player chose: Wuber's default place (no W.db.pos)
 		-- is worked out afresh each time, and saving it would make it count as the player's own
-		-- (HUNT-144) the place before the slide and the one saved by it are kept, so folding can put the window back
+		-- (HUNT-144, 2.9.19) the place before the slide is kept, so folding can put the window back (backTo)
 		st.shift = nil
-		if x0 and dx > 0 and W.db and W.db.pos ~= nil then
+		if x0 and dx > 0 and W.db and not ui.moving then
 			local was = W.db.pos
-			local copy = {}
-			for i = 1, #was do copy[i] = was[i] end
-			savePosition()
-			local now2 = W.db.pos
-			if type(now2) == "table" then
-				local mine = {}
-				for i = 1, #now2 do mine[i] = now2[i] end
-				st.shift = { was = copy, saved = mine, left = x0, top = y0 }
+			local copy
+			if was ~= nil then
+				copy = {}
+				for i = 1, #was do copy[i] = was[i] end
+				savePosition()
 			end
+			st.shift = { pos = copy, saved = copy and W.db.pos or nil, left = x0, top = y0, slid = x0 - dx, scale = scaleOf(win) }
 		end
 		settled(tw)
 		W.Fire("FOLD", true, page)
@@ -485,22 +511,14 @@ local function fold(page, instant)
 	local h = r and r.holder
 	hideOverlays()
 	st.unfolded, st.page = false, page
-	-- the left edge never moves back: the window narrows from the right
-	anchorTopLeft(win)
-	-- (HUNT-144) the wide pane slid the window left and saved that place: folding back puts the saved place back as it was, unless the
-	-- player has moved the window since (the saved place is no longer the one the slide made)
-	local shift = st.shift
-	st.shift = nil
+	-- the window narrows from the right; one that slid left to have room goes back to where it stood
+	local l, y = anchorTopLeft(win)
+	local x0, y0, pos = backTo(win, l, y)
 	local function finish(tw)
 		win:SetWidth(WIN_W)
-		if shift and W.db and type(W.db.pos) == "table" then
-			local same = true
-			for i = 1, math.max(#shift.saved, #W.db.pos) do
-				if shift.saved[i] ~= W.db.pos[i] then same = false end
-			end
-			if same then
-				W.db.pos = shift.was -- (the window itself stays where it is: the left edge never moves back)
-			end
+		if x0 and not ui.moving then
+			setLeft(win, x0, y0)
+			if pos then W.db.pos = pos end
 		end
 		hideHolders()
 		if h then placeHolder(h, 0, 1) end
@@ -516,7 +534,9 @@ local function fold(page, instant)
 	function tw.step(e)
 		local q = part(e, 0, TW.sideOut)
 		placeHolder(h, TW.toX * q, 1 - q)
-		win:SetWidth(WIDE_W - (WIDE_W - WIN_W) * ease(part(e, TW.narrowAt, TW.narrow)))
+		local k = ease(part(e, TW.narrowAt, TW.narrow))
+		win:SetWidth(WIDE_W - (WIDE_W - WIN_W) * k)
+		if x0 then setLeft(win, l + (x0 - l) * k, y + (y0 - y) * k) end
 	end
 	tw.finish = function() finish(tw) end
 	playTween(tw)
@@ -609,6 +629,12 @@ end
 ---------------------------------------------------------------------------
 
 W.Listen("PAGE", function() Fold.Apply() end)
+W.Listen("WINDOW_DRAG", function(on) if on then st.shift = nil end end) -- (it stays where the player puts it)
+-- (a /reload or logging out while it is wide: the saved place is the one it goes back to)
+W.On("PLAYER_LOGOUT", function()
+	local was, p = st.shift, W.db and W.db.pos
+	if was and was.saved and p == was.saved then W.db.pos = was.pos end -- (nothing is read from the game here: Core.Base)
+end)
 W.Listen("RESIZE", function()
 	local bh = KitMod.BodyH()
 	if st.pane then st.pane:SetHeight(bh) end
