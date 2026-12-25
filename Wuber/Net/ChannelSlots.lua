@@ -312,7 +312,7 @@ local S = {
 	coldAnswers = {},  -- times of a driver's cold answers (her budget)
 	public = {},       -- [lower name] = { asked = the last question there nobody answered, crowd = a crowd's last one, came = { { at, key } }:
 	--                    the riders who asked there, due = my timer runs } (coldPublic)
-	saidAt = {},       -- [lower name] = now(): my last message there as an open driver
+	saidAt = {},       -- [lower name] = now(): my last message there as an open driver (not a VIG proof)
 	publicAt = {},     -- times of my public answers in the last K.COLD_WINDOW s
 	openAt = {},       -- [lower name] = times of the D of open drivers heard there in the last 60 s
 	openOn = {},       -- [lower name] = { [driver key] = now() }: D heard there that said open (coldKnown asks the list as well)
@@ -1391,7 +1391,8 @@ function Mod.heard(kind, key, f, chanName, localID)
 end
 
 -- Net.Inbox: our own message came back over a channel: her note (B9), B3's X, the echo time.
-function Mod.echo(chanName, localID)
+-- kind (2.9.19): what came back. Her VIG proof is no row of a driver: it does not count in the rate that spaces her D.
+function Mod.echo(chanName, localID, kind)
 	local l = nameOf(chanName, localID)
 	Mod.echoOn = l -- (Net.Beacons OwnEcho: the name our own D has just come back on)
 	if isOld(l) then S.oldEchoAt = now() return end -- (the bridge's own: no LIVE echo, no note)
@@ -1402,7 +1403,7 @@ function Mod.echo(chanName, localID)
 	provenLive(l)
 	if not Mod.on() then return end
 	local scale = W.Mod("Net.ChannelScale")
-	if scale.noteHeard and l == lower(W.CHANNEL) then scale.noteHeard(true, "echo", nil) end
+	if scale.noteHeard and l == lower(W.CHANNEL) and kind ~= "VG" then scale.noteHeard(true, "echo", nil) end
 	if scale.echoed and l == lower(W.CHANNEL) then W.Safe("second name", scale.echoed) end -- (2.9.11: now my copy may go)
 	if S.sentAt and W.ChannelLogOn == true then
 		say("echo", tostring(l) .. " " .. string.format("%.1f", now() - S.sentAt))
@@ -1415,11 +1416,12 @@ function Mod.returned(name)
 	if not isOld(lower(name)) then S.backAt = now() end
 end
 
--- Net.Base, after every channel send the game took (name: where it went).
-function Mod.sent(name)
+-- Net.Base, after every channel send the game took (name: where it went; kind, 2.9.19: what it was).
+function Mod.sent(name, kind)
 	if isOld(lower(name)) then S.oldTakenAt = now() return end -- (the bridge's: Net.ChannelSlots' own echo look)
 	S.sentAt, S.takenAt = now(), now()
-	if driving() then S.saidAt[lower(name) or ""] = now() end
+	-- (2.9.19: her VIG proof is not her offer: counted as one, it kept the D back that the riders who had just come wait for)
+	if driving() and kind ~= "VG" then S.saidAt[lower(name) or ""] = now() end
 end
 
 ---------------------------------------------------------------------------

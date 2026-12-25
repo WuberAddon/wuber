@@ -464,7 +464,7 @@ local function transmit(item)
 		end
 		if item.chan == "WHISPER" then noteOut(item) end
 		if orderKey then ORDER.out[orderKey] = { n = order, at = now() } end
-		if item.chan == "CHANNEL" and BaseMod.channelSent then BaseMod.channelSent(true, item.onName or W.CHANNEL, item.onName ~= nil) end
+		if item.chan == "CHANNEL" and BaseMod.channelSent then BaseMod.channelSent(true, item.onName or W.CHANNEL, item.onName ~= nil, item.kind) end
 	else
 		W.net.failed = W.net.failed + 1
 		item.done = nil
@@ -612,7 +612,8 @@ local function priority(chan, kind, urgent, route)
 	if kind == "F" then return 4 end
 	if W.RINGS_ON and (kind == "M" or kind == "Z" or kind == "I") then return 2 end -- rings
 	if route then return 3 end -- the guild and group route waits with the channel
-	if chan == "CHANNEL" then return (kind == "D" or kind == "X") and 2 or 3 end
+	-- (2.9.19: a VIG proof on the channel takes its turn among the answers; behind them it never left a busy driver's outbox)
+	if chan == "CHANNEL" then return (kind == "D" or kind == "X" or kind == "VG") and 2 or 3 end
 	if WHISPER_TOO[kind] or kind == "K" then return 2 end
 	return 1
 end
@@ -691,7 +692,7 @@ local function enqueue(chan, target, kind, text, coalesce, done, urgent, route, 
 			return false
 		end
 	end
-	if prio == 2 and not urgent and not isBeacon then
+	if prio == 2 and not urgent and not isBeacon and chan ~= "CHANNEL" then
 		-- the fallback never crowds the queue: past 12 waiting whispers one gives way. A K (names for a peer to try) is the first
 		-- thing given up: a new K is dropped, and anything else (an answer, a question) takes the place of the newest waiting K;
 		-- with no K waiting the new one is dropped, as before.
