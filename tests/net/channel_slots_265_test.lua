@@ -753,15 +753,18 @@ test("channel slots 265: B13 v3 25 drivers on place 2 and one on 3: one name; a 
 	fakeVoice(r, "Liarone-Realm", 3)
 	fakeVoice(r, "Liartwo-Realm", 3)
 	eq(#riderPlan(r), 2, "two liars on the next place: the bridge")
-	local held = 0
+	-- (2.9.20: a rider on the second name asks on the first one now and then, from the same second seat: ten seconds, no bridge)
+	local held, looks, n1 = 0, 0, chan(r).Name(1)
 	for _ = 1, 40 do
 		w:advance(10)
 		for i = 1, 3 do fakeVoice(r, "Honest" .. i .. "-Realm", 2) end
 		fakeVoice(r, "Liarone-Realm", 3)
 		fakeVoice(r, "Liartwo-Realm", 3)
-		if #riderPlan(r) == 2 then held = held + 10 end
+		plan = riderPlan(r)
+		if plan[2] == n1 then looks = looks + 1 elseif #plan == 2 then held = held + 10 end
 	end
 	ok(held <= 180, "the bridge lasted 3 minutes at most (" .. held .. " s)")
+	ok(looks <= 1, "and she asked on the first name once at most (" .. looks .. ")")
 	eq(riderPlan(r)[1], n2, "and she is on the honest drivers' name")
 	T.clean(w)
 end)

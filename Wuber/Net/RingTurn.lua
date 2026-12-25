@@ -51,7 +51,7 @@ local TT = {
 	openAt = nil, thirdAt = nil, rest = nil, -- the opening: when, when the third may go, who is left to be the third
 	gotAt = nil,      -- when the last table came
 	farAt = nil,      -- when a driver heard on WuberNet was last asked (K.FAR_ASK)
-	far = {},         -- key -> { from, at, heard }: another of them named that one open last (Mod.keepFar)
+	far = {},         -- key -> { from, at, heard }: another driver named that one open last (Mod.keepFar)
 	failAt = -1000,   -- the last failover
 	said = {},        -- key -> { driver key -> true }: what each driver's last table carried
 	ban = {},         -- "teller|key" -> until: a sole row of hers that nobody confirmed, not taken from her again
@@ -615,15 +615,17 @@ local function soleRows(from)
 end
 
 -- (2.9.20, Net.Rings expire) The row of a driver heard in a visit to WuberNet, where this rider does not listen, has run out. When another
--- of them named that driver in a table since, it goes on as that table's row (told: asked before a booking, and gone K.ROW_LIFE s
--- after the last table that names it), instead of going until the next one comes. Returns whether it stays.
+-- driver named that one in a table since, it goes on as that table's row (told: asked before a booking, and gone K.ROW_LIFE s
+-- after the last table that names it), instead of going until the next one comes: whoever closes is in no table any more, however
+-- long ago the teller heard that driver (a "still here" comes every nine minutes). Returns whether it stays.
 function Mod.keepFar(d, t)
 	local v = type(d) == "table" and not d.told and TT.far[d.key]
-	if not v or t - v.at >= K.ROW_LIFE or v.heard < (d.heard or 0) then return false end
+	if not v or t - v.at >= K.ROW_LIFE or v.at < (d.heard or 0) then return false end
 	TT.far[d.key] = nil
 	if d.state == "paused" or not farDriver(d.key) or TT.caught[v.from] or not usable(d.key, t) then return false end
 	d.told, d.toldBy, d.toldAt, d.toldAge = true, v.from, v.at, v.at - v.heard
-	d.heard, d.whisperAt = v.heard, v.heard
+	d.heard = math.max(v.heard, d.heard or 0)
+	d.whisperAt = d.heard
 	d.state, d.saidState = d.saidState or d.state, nil
 	L.told[d.key] = { vouchers = { [v.from] = v.at }, firsts = {}, tellers = { [v.from] = true }, since = v.at }
 	TT.st.farKept = (TT.st.farKept or 0) + 1
@@ -684,7 +686,7 @@ function applyTurnRow(row, from, place, t, me, askedAt, waited)
 		-- One change is shown before her answer: a busy driver who is open again, at the price she gave herself. It puts nobody
 		-- behind, so no question of its own leaves for it: she is asked at the next turn, in another driver's place
 		local st = I().STATE[row.state]
-		if st and st ~= "paused" and farDriver(key) and farDriver(from) then TT.far[key] = { from = from, at = t, heard = t - row.age } end
+		if st and st ~= "paused" and farDriver(key) then TT.far[key] = { from = from, at = t, heard = t - row.age } end
 		if row.mark == 1 and st and st ~= "paused" and ((d.saidState or d.state) ~= st or d.price ~= row.price) then
 			TT.recheck[key] = t
 			TT.st.conflicts = (TT.st.conflicts or 0) + 1

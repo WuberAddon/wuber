@@ -1501,15 +1501,16 @@ NETK.KEEP_ASK = 90
 NETK.KEEP_LOOK = 5 -- seconds between two looks for such rows
 keepAlive = function(t)
 	if not W.db or W.net.cantSend or (W.RideActive and W.RideActive()) then return end
-	local ttl, rings = NETK.DRIVER_TTL_WHISPER, uiShown() and W.Mod("Net.Rings")
-	local due = {}
+	local ttl = NETK.DRIVER_TTL_WHISPER
+	local due, lapsed = {}, nil
+	if W.RINGS_ON then lapsed = uiShown() and W.Mod("Net.Rings").lapsed end -- rings
 	for key, d in pairs(W.drivers) do
 		local at = d.whisperAt
 		if at and d.via == "WHISPER" and not d.told and t - at >= ttl - NETK.KEEP_ASK and t - at <= ttl
 			and t - (d.heard or 0) >= ttl - NETK.KEEP_ASK then
 			local q = fb.qAt[key]
 			if not (q and q >= at) and not BaseMod.away(key, t) then due[#due + 1] = d end
-		elseif rings and not d.told and d.via ~= "WHISPER" and d.heard and (W.IsVig(key) or W.IsFav(key)) and rings.lapsed(d, t + NETK.KEEP_ASK) then
+		elseif lapsed and not d.told and d.via ~= "WHISPER" and d.heard and (W.IsVig(key) or W.IsFav(key)) and lapsed(d, t + NETK.KEEP_ASK) then
 			local q = fb.qAt[key]
 			if not (q and q >= d.heard) and not BaseMod.away(key, t) then due[#due + 1] = d end
 		end

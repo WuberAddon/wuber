@@ -227,7 +227,7 @@ local K = {
 	                    -- starts then, not only after K.RIDER_OLD_WAIT
 	-- (2.9.20) The first name from her second seat (lookHome): at once when the window opens, then so many s after each refusal, and
 	-- every last one's while the window is open (each a third shorter or longer, by chance)
-	HOME_AGAIN = { 30, 60, 120, 300 },
+	HOME_AGAIN = { 30, 60, 120, 300, 600 },
 	HOME_ASKED = 600,   -- s to the next time after she was in it, when it was left again
 	-- (2.9.20) The one question on WuberNet (Mod.oldVisit)
 	VISIT_STAY = 22,    -- s she waits there for an answer: a driver answers one question in K.OLD_ANSWER_GAP s, within 3 s
@@ -842,20 +842,16 @@ end
 
 -- (2.9.20) The other name of the walk she is in, while her place is a: she keeps it as her second one for K.BRIDGE_MAX s, once per pair
 -- in K.BRIDGE_FORGET s, as the bridge. A place given up is taken by the next player: a full name that had let her in did not
--- do so again ten seconds later, and with it went the drivers who speak there. The first name, or one on which a driver spoke; not
--- while a look or the visit needs that seat.
+-- do so again ten seconds later, and with it went the drivers who speak there. Only the first name, and only when a driver spoke on it
+-- or names it: any other is left as before, or she would go on speaking on a name its drivers had left. Not while a look or the
+-- visit needs that seat.
 local homeDue
 local function otherSeat(a)
-	if S.look or S.visitAt or homeDue(now()) then return nil end
-	local C = chan()
-	for l in pairs((Mod.listed())) do
-		local i = Mod.placeOf(l)
-		if i and i ~= a and (i == 1 or (S.otherDAt[l] or -1e9) >= (S.inSince[l] or 0)) and not S.pending[l] and not S.leaving[l] and BaseMod.answered(l) and not setAside(i)
-			and (not C.usable or C.usable(l)) and Mod.pairKept(math.min(a, i) .. "+" .. math.max(a, i)) then
-			return i
-		end
-	end
-	return nil
+	if a == 1 or S.look or S.visitAt or homeDue(now()) then return nil end
+	local inIt, n, l = Mod.inFirst()
+	if not inIt or S.pending[l] or setAside(1) or chan().usable and not chan().usable(n) then return nil end
+	if (S.otherDAt[l] or -1e9) < (S.inSince[l] or 0) and not Mod.named()[1] then return nil end
+	return Mod.pairKept("1+" .. a) and 1 or nil
 end
 
 -- Net.Channels.current starts its walk here: a rider at the place her drivers name (B13). A driver's walk is
@@ -1404,6 +1400,8 @@ function Mod.tick()
 	local list, total = Mod.listed()
 	for l in pairs(S.inSince) do if not list[l] then S.inSince[l] = nil end end
 	for l in pairs(list) do if C.isName and C.isName(l) and not S.inSince[l] then S.inSince[l] = now() end end
+	-- (2.9.20: a refused name in the list, also one left over from before a /reload, is noted before the plan can take it for hers)
+	if C.refusedSecond then for l in pairs(list) do C.refusedSecond(l) end end
 	if not Mod.tester() then asideLapse(); silentName(); savedQuiet() end -- (B13 v4, before the plan reads the voices)
 	local plan = Mod.plan()
 	local want = {}
@@ -1456,7 +1454,9 @@ function Mod.tick()
 	end
 	for _, p in ipairs(plan) do
 		local l = p.name:lower()
-		if l ~= live and not list[l] and not S.pending[l] and not S.leaving[l] and (Mod.tester() or retryOk(l)) and not held[l] then
+		-- (2.9.20: a first name that refused her and could not be left is asked under its old entry: Net.Base before)
+		local free = not list[l] or S.look ~= nil and S.look.home and BaseMod.turnedAway(l)
+		if l ~= live and free and not S.pending[l] and not S.leaving[l] and (Mod.tester() or retryOk(l)) and not held[l] then
 			join(p.name)
 			return
 		end
@@ -1659,6 +1659,8 @@ local function lookStart(c)
 		if not n then break end
 		if (not C.usable or C.usable(n)) and not setAside(i) then names[#names + 1] = n end
 	end
+	-- (2.9.20: the first name, asked by lookHome, is one of the three from her second look on: one of the others, by chance, waits)
+	if S.lookedAt and #names == K.STEP_MAX and S.homeAt then table.remove(names, math.random(#names)) end
 	if #names == 0 then return end
 	S.look, S.lookedAt = { cold = c, names = names, i = 1, at = t }, t
 	S.stats.looks = S.stats.looks + 1
@@ -1682,9 +1684,10 @@ local function lookRound()
 		local l = n and n:lower()
 		-- (2.9.17: a name that refused her too, once it is due: her question coming back there is what ends the refusal)
 		local open = (not C.usable or C.usable(n)) and not setAside(i) or C.lookDue ~= nil and C.lookDue(n)
-		if l and l ~= here and open and t - (S.askedOn[l] or -1e9) >= K.ROUND_ASKED then
+		-- (2.9.20: not the first name, lookHome asks that one, and it counts as one of the three)
+		if l and i > 1 and l ~= here and open and t - (S.askedOn[l] or -1e9) >= K.ROUND_ASKED then
 			names[#names + 1] = n
-			if #names >= K.STEP_MAX then break end
+			if #names >= K.STEP_MAX - 1 then break end
 		end
 	end
 	S.roundAt = t
@@ -1731,7 +1734,7 @@ local function lookHome()
 	local n = homeDue(t)
 	if not n or S.look or S.visitAt or W.InCombat() or not (W.OnNetwork and W.OnNetwork()) or S.leaving[here] or not planned(here) then return end
 	for l in pairs((Mod.listed())) do -- (the name of the look before this one is left first: never three at once)
-		if l ~= here and chan().isName(l) and BaseMod.answered(l) and not planned(l) then return end
+		if l ~= here and chan().isName(l) and seated(l) and not planned(l) then return end
 	end
 	S.look = { names = { n }, i = 1, at = t, home = true }
 	S.retry[n:lower()] = nil -- (the waits after a refusal are this one's)

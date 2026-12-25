@@ -546,6 +546,22 @@ local function joinName(name)
 	name = str(name)
 	return name and name:gsub("^%d+%.%s*", ""):lower() or nil
 end
+-- (2.9.20) A name that refused the player stays in the game's list, through a /reload too, and nothing of the last session says so
+-- then: it was taken for joined, and a rider sat there hearing nobody. The list marks it (its third value: false for every name the
+-- player is in, 26 of 26 in the logs; true for one refused or left). Read for a name not asked for since the login; riders only.
+local marked, markedAt = {}, -1e9
+local function markedOff(n)
+	if joinAt[n] or not W.CHANNEL_CYCLE_ON or W.Mod("Net.ChannelSlots").tester() then return false end
+	if now() - markedAt >= 1 then
+		marked, markedAt = {}, now()
+		local res = { pcall(GetChannelList) }
+		for i = 2, res[1] and table.maxn(res) or 0, 3 do
+			local l = W.Plain(res[i + 2]) == true and joinName(W.Plain(res[i + 1]))
+			if l then marked[l] = true end
+		end
+	end
+	return marked[n] == true
+end
 local function unanswered(n)
 	if not waiting[n] then return false end
 	if now() < waiting[n] - 0.05 then return true end
@@ -560,7 +576,7 @@ end
 function Mod.joinAsked(name)
 	local n = joinName(name)
 	if not n then return end
-	before[n] = turned[n]
+	before[n] = turned[n] or markedOff(n) or nil
 	joinAt[n], turned[n] = now(), nil
 	waitAnswer(n)
 end
@@ -593,12 +609,12 @@ end
 -- Whether a listed name may count as joined; whether the game refused it; when we last asked to join it (nil: not this session).
 function Mod.answered(name)
 	local n = joinName(name)
-	return n ~= nil and not unanswered(n) and not turned[n]
+	return n ~= nil and not unanswered(n) and not turned[n] and not markedOff(n)
 end
 function Mod.waitingJoin(name) return unanswered(joinName(name) or "") end
 function Mod.turnedAway(name)
 	local n = joinName(name) or ""
-	return not unanswered(n) and turned[n] == true
+	return not unanswered(n) and (turned[n] == true or markedOff(n))
 end
 function Mod.joinedAt(name) return joinAt[joinName(name) or ""] end
 -- (2.9.20) When we asked for the join of name that the game has not answered to this moment (nil: it has).

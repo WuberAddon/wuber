@@ -368,7 +368,7 @@ function Kept.of(here, key, addr)
 	if Kept.shape(e) and same(e.by, addr) then return e.p end
 end
 
--- (2.9.20, Net.RingTurn) Whether a proof of this driver's is saved for the world I am in. It gives nobody a mark: only their own D
+-- (2.9.20, the rider's turns) Whether a proof of this driver's is saved for the world I am in. It gives nobody a mark: only their own D
 -- claims it, and the saved text is checked then.
 function Mod.saved(key)
 	local here, all = W.RulesetKnown(), type(W.db) == "table" and W.db.vigKept
