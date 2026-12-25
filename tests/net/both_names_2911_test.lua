@@ -515,7 +515,7 @@ test("both names 2911: every place of the list, passed on as it travels, is the 
 	T.clean(w)
 end)
 
-test("both names 2911: the page does not say that riders on the second name can't see a driver whose copies come back there; else it does", function()
+test("both names 2911: a second name where the driver's copies come back counts as the driver's own; else the page never says riders can see the driver", function()
 	for _, back in ipairs({ true, false }) do
 		local w, out = world(1)
 		local d, ps, r = T.driver(w, T.ANITA), {}, rider(w, "Two")
@@ -542,7 +542,7 @@ test("both names 2911: the page does not say that riders on the second name can'
 		Swarm.setWindow(r, true)
 		w:advance(300)
 		eq(place(d), 1, "the driver speaks on the first name")
-		local amber, seen = 0, 0
+		local named, seen = 0, 0
 		for _ = 1, 60 do
 			w:advance(10)
 			for _, p in ipairs(back and {} or ps) do -- (known by their whispers alone, which name the second one)
@@ -551,14 +551,15 @@ test("both names 2911: the page does not say that riders on the second name can'
 				d.W.Mod("Net.ChannelSlots").noteNamed(key(p), 2)
 			end
 			local s = d.W.Driver.ReachState(d.env.GetTime())
-			if s.key == "elsewhere" then amber = amber + 1 end
+			if d.W.Driver.ReachFacts().most then named = named + 1 end
 			if s.key == "ok" then seen = seen + 1 end
 		end
 		if back then
-			eq(amber, 0, "looks at which the page said riders there can't see them")
+			eq(named, 0, "looks at which the driver's Wuber held the other name for the one most are on")
 			ok(seen >= 50, "looks at which it said riders can: " .. seen .. " of 60")
 		else
-			ok(amber >= 50, "nothing comes back there: looks at which the page says so: " .. amber .. " of 60")
+			ok(named >= 50, "nothing comes back there: looks at which the driver's Wuber knows it: " .. named .. " of 60")
+			eq(seen, 0, "looks at which the page said riders can see the driver") -- (2.9.16: no warning there, and never a tick)
 		end
 		T.clean(w)
 	end

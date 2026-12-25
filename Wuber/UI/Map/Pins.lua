@@ -275,10 +275,10 @@ local function Tooltip(pin)
 	if not team then
 		-- nothing said
 	elseif team >= 3 then
-		add(W.L["No helpers needed"], "muted")
+		add(W.L["No clickers needed"], "muted")
 	else
 		local n = 3 - math.max(1, math.floor(team))
-		add(W.Plural(n, "Bring %d helper", "Bring %d helpers"), "muted")
+		add(W.Plural(n, "Bring %d clicker", "Bring %d clickers"), "muted")
 	end
 	if W.Num(d.seats) == 0 then add(W.L["Group full"], "muted") end
 	local queue = W.Num(d.queue)

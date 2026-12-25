@@ -241,11 +241,11 @@ test("crew on call 8: rider Cards and Confirm hide bring-helpers/friends when on
 	eq(d and d.onCall, true, "rider sees onCall")
 	ok(d and d.team < 3, "rider sees team < 3")
 
-	-- 1. onCall = true, team = 1: Cards and Confirm must NOT show Bring 2 helpers / Bring 2 friends
+	-- 1. onCall = true, team = 1: Cards and Confirm must NOT show Bring 2 clickers / Bring 2 friends
 	r.W.UI.Toggle(true)
 	w:advance(1)
 	ok(hasText(r, CHIP_TEXT), "onCall card shows crew on call chip")
-	ok(not hasText(r, "Bring 2 helpers"), "onCall card does not show Bring 2 helpers")
+	ok(not hasText(r, "Bring 2 clickers"), "onCall card does not show Bring 2 clickers")
 
 	r.W.UI.Show("confirm", key(ANA))
 	w:advance(1)
@@ -259,7 +259,7 @@ test("crew on call 8: rider Cards and Confirm hide bring-helpers/friends when on
 			"onCall Confirm tooltip does not tell rider to bring friends")
 	end
 
-	-- 2. onCall = false/nil, team = 1: normal short-crew driver still shows Bring 2 helpers / Bring 2 friends
+	-- 2. onCall = false/nil, team = 1: normal short-crew driver still shows Bring 2 clickers / Bring 2 friends
 	local shortKey = "zoe short"
 	r.W.drivers[shortKey] = {
 		key = shortKey,
@@ -275,7 +275,7 @@ test("crew on call 8: rider Cards and Confirm hide bring-helpers/friends when on
 	}
 	r.W.UI.Show("home")
 	w:advance(1)
-	ok(hasText(r, "Bring 2 helpers"), "normal short-crew card still shows Bring 2 helpers")
+	ok(hasText(r, "Bring 2 clickers"), "normal short-crew card still shows Bring 2 clickers")
 
 	r.W.UI.Show("confirm", shortKey)
 	w:advance(1)

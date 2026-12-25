@@ -316,7 +316,7 @@ local FIT = {
 	{ level = "warn", extra = { resting = true, restLeft = 40 } },
 	{ level = "warn", extra = { paused24 = true, pauseHours = 9 } },
 	{ level = "bad", extra = { echoLive = false, doubt = true } },
-	{ level = "warn", extra = { most = { name = "WuberLiftH", place = 2 } } },
+	{ level = "ok", extra = { most = { name = "WuberLiftH", place = 2 }, lookIn = 289 } },
 	{ level = "warn", extra = { bstate = "paused", auto = "away", canInvite = false, joinedLive = false, echoLive = false, limit = true } },
 }
 

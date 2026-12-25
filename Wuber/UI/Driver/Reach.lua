@@ -6,11 +6,11 @@
 --   mark takes no height and no text width, whatever it says, so it never moves a rider. (No header, as while paused: no mark.)
 --   The state is pure: D.ReachState(now, facts) decides from a facts table that D.ReachFacts reads from the game (nothing is
 --   sent, nothing is joined, nothing is written down). First match wins: not listed, paused, Group full, busy, rest or 24 h
---   pause, the riders' channel, the driver's messages not coming back, riders elsewhere, a realm type others doubt, then
+--   pause, the riders' channel, the driver's messages not coming back, a realm type others doubt, then
 --   checking, then ok. GREEN ONLY WITH PROOF:
 --   the driver's own echo on the driver's faction channel within 10 min AND (another Wuber heard on that channel within 5 min OR a rider
 --   asked within 15 min). 2.9.11: a second name where the driver's own copies come back (Net.ChannelScale heardThere) counts as
---   that channel for the others heard, and riders there are not "elsewhere". WuberNet's echoes and voices never count, the
+--   that channel for the others heard. WuberNet's echoes and voices never count, the
 --   driver's own echo alone never counts; unsure is "check".
 --   Net.Channels, Net.ChannelSlots and Net.Base are only read (type-checked, under pcall).
 -- API: D.ReachState, D.ReachFacts, D.DrawReach, D.ReachSheetUp, D.ReachReset, D.ReachTicking, D.screens.reach
@@ -148,13 +148,6 @@ local function decide(f)
 		elseif not f.echoLive and f.doubt then
 			-- 9 the driver's own message does not come back
 			add("echo", "bad", L["Your messages aren't getting through"], L["Wuber is trying the next channel name: wait about 1 min."])
-		end
-		-- 12 most riders listen elsewhere
-		if live and f.joinedLive and f.most and f.most.name then
-			-- (nothing looks at that name before the look back: say when, and how riders there still get this driver)
-			add("elsewhere", "warn", W.Lf("Most riders listen on %s", f.most.name),
-				f.lookIn and W.Lf("Trying again in %d s. Riders who already know you can still book you.", math.max(1, math.floor(f.lookIn)))
-				or W.Lf("Wuber is checking %s. Riders there can't see you yet.", f.most.name))
 		end
 	end
 	-- 13 (2.9.8) others on this server say another realm type than the driver picked: the last one, riders do see the driver (the
@@ -301,7 +294,7 @@ local function readFacts(t)
 	f.othersLive, f.others = bestLive, bestAny
 	local ask = type(W.net) == "table" and N(W.net.riderAskAt) or nil
 	f.rider = ask and math.max(0, t - ask) or nil
-	-- most riders listen elsewhere: two voices or more name another place of the walk
+	-- two voices or more name another place of the walk (a fact only, like lookIn: since 2.9.16 the page draws nothing from them)
 	local counts, total, fresh = try(Sl.named)
 	local mine = live and try(Sl.placeOf, live)
 	if type(counts) == "table" and (N(total) or 0) >= 2 and mine then

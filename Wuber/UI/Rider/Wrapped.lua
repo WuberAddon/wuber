@@ -169,7 +169,7 @@ function Mod.Slides(r)
 		local s5 = { kicker = W.L["Behind the portal"], big = dr.rides .. (dr.rides == 1 and W.L[" ride given"] or W.L[" rides given"]), lines = {} }
 		if (N(dr.gold) or 0) > 0 then s5.lines[1] = W.Format(W.LC("gold the driver took", "%s taken"), money(dr.gold)) end
 		if N(dr.bestHour) then s5.lines[#s5.lines + 1] = W.Lf("Best hour: %02d:00", dr.bestHour) end
-		if (N(dr.helpers) or 0) > 0 then s5.lines[#s5.lines + 1] = dr.helpers .. (dr.helpers == 1 and W.L[" helper thanked"] or W.L[" helpers thanked"]) end
+		if (N(dr.helpers) or 0) > 0 then s5.lines[#s5.lines + 1] = dr.helpers .. (dr.helpers == 1 and W.L[" clicker thanked"] or W.L[" clickers thanked"]) end
 		slides[#slides + 1] = s5
 	end
 	-- (a heading starts with a capital: French and Spanish months are written lower case, "novembre en bref")

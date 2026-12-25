@@ -44,7 +44,7 @@ test("breakit Drive.Commands: stations command lists each station with its summo
 		d:slash("/wuber drive stations")
 		local text = table.concat(d.chatLines or {}, "\n")
 		ok(text:find("summoner(s), ", 1, true) ~= nil, C[1] .. text)
-		ok(text:find("helper(s)", 1, true) ~= nil, C[2] .. text)
+		ok(text:find("clicker(s)", 1, true) ~= nil, C[2] .. text)
 		T.clean(w)
 		end)
 		if not good then failed[#failed + 1] = case[1] .. ": " .. tostring(err) end

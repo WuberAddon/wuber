@@ -63,7 +63,7 @@ test("v24 words c: 1 the shift card with a crew says 'this shift', '<n> yours ·
 	end
 	local rule = plain(s.split.rule.wuberText):gsub("^%+%d+ more in Earnings%. ", "")
 	eq(rule, "Casters 40%, clickers 60%.", "the rule line")
-	eq(plain(s.split.note.wuberText), "Pay your helpers by trade.", "the note")
+	eq(plain(s.split.note.wuberText), "Pay your clickers by trade.", "the note")
 	local hit = s.split.headHit
 	ok(hit and hit.wuberTip, "the heading has a tooltip")
 	eq(plain(s.split.head.wuberText), "Fair split", "the heading")

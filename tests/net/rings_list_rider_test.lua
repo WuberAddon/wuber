@@ -251,7 +251,7 @@ test("rings list rider: a told row's seats are unknown: no Group full, it passes
 	T.clean(w)
 end)
 
--- (2.7.3 hunt) a told row does not know the driver's crew either: no "Bring 2 helpers" (or "Crew ready") from hearsay;
+-- (2.7.3 hunt) a told row does not know the driver's crew either: no "Bring 2 clickers" (or "Crew ready") from hearsay;
 -- her own D gives the real crew.
 test("rings list rider: a told row's crew is unknown: no helpers line on her row or in About, and her own D gives the crew", function()
 	local w, r = handHome(14, LH)
@@ -679,8 +679,8 @@ test("rings list rider: nothing new on screen: the window with told rows shows n
 		local set = {}
 		for _, t in ipairs(H.drawnTexts(client)) do
 			-- (the clock differs between two worlds; a told row does not know the crew, so the crew words a first-hand row
-			-- adds, " · Bring 2 helpers" and the like, are taken out of both: told text must still be first-hand text)
-			local s = t.text:gsub(" · Bring %d+ helpers?", ""):gsub(" · No helpers needed", "")
+			-- adds, " · Bring 2 clickers" and the like, are taken out of both: told text must still be first-hand text)
+			local s = t.text:gsub(" · Bring %d+ clickers?", ""):gsub(" · No clickers needed", "")
 			if not s:match("^%d+:%d+$") then set[s] = true end
 		end
 		return set

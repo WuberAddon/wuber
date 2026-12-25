@@ -243,7 +243,7 @@ test("mutation b5 map: pin tooltip shows rank, helpers needed, and queue count",
 		flat[#flat + 1] = type(entry) == "table" and tostring(entry[1]) or tostring(entry)
 	end
 	local joined = table.concat(flat, "\n")
-	ok(joined:find("Bring 2 helpers", 1, true) ~= nil, "tooltip shows Bring 2 helpers")
+	ok(joined:find("Bring 2 clickers", 1, true) ~= nil, "tooltip shows Bring 2 clickers")
 	ok(joined:find("2 riders waiting", 1, true) ~= nil, "tooltip shows 2 riders waiting")
 	ok(joined:find("· 3", 1, true) ~= nil, "tooltip shows rank title and number")
 	T.clean(w)

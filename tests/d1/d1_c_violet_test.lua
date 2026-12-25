@@ -112,7 +112,7 @@ end)
 test("d1 c: a badge is grey unless the caller names a colour (gold stays for who asks); the alert card warns in red", function()
 	local Th, holder = theme()
 	local C = Th.C
-	local b = Th.Badge(holder, "No helpers needed")
+	local b = Th.Badge(holder, "No clickers needed")
 	ok(textIs(b.label, C.muted), "no colour given: muted words")
 	ok(not textIs(b.label, C.gold), "no colour given: not gold")
 	local f = Th.Badge(holder, "Founder", "gold")

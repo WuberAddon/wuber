@@ -242,7 +242,7 @@ test("add rider: the menu says Add rider for the friend, Invite for a lead; Not 
 	local items = D.ui.sheets.menu.items
 	eq(items.invite.label:GetText(), "Add rider", "the friend's first choice")
 	eq(items.invite.sub:GetText(), "They want a summon too: puts them in your queue.", "and its line")
-	ok(items.helper:IsShown(), "Not a rider (a helper) is still there")
+	ok(items.helper:IsShown(), "Not a rider (a clicker) is still there")
 	a:clickOn(items.helper)
 	w:advance(1.5)
 	eq(cust(a, EVE), nil, "a helper leaves the list")

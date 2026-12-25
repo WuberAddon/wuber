@@ -68,7 +68,7 @@ test("r50 G: Add anyway with room in the crew still toasts that the helper was a
 	a:clickOn(row.btn)
 	w:advance(1)
 	local said
-	for _, t in ipairs(seen) do if t:find("added as a helper", 1, true) then said = t end end
+	for _, t in ipairs(seen) do if t:find("added as a clicker", 1, true) then said = t end end
 	ok(said, "toast says added")
 	ok(W.Drive.CrewEntry(key), "and he is in the crew")
 	T.clean(w)

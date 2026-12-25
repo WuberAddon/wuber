@@ -3,7 +3,7 @@
 --   search box and filtering. (Design 2, item 10) A driver "card" is a ROW of one card (T.RowGroup of Theme.Forms):
 --   the driver's picture at the left (c.avatar: their own badge c.mark, else their initial on a violet-soft disc), the
 --   name (c.title) with the Founder badge after it (c.royal.chip, thin gold outline), the second line (c.sub:
---   "To Undercity · No helpers needed", then the state words "Busy · 3 waiting", "Group full", "Usually about 45 sec";
+--   "To Undercity · No clickers needed", then the state words "Busy · 3 waiting", "Group full", "Usually about 45 sec";
 --   it wraps, the row grows), and at the right the PvP shield when hot, the price in gold (c.price), the heart
 --   (c.heart) and a chevron (c.chevron); the price and the heart stand on the name's line when the name leaves room. A name whose longest word is too wide for the price's column: the price and the heart go under the words (c.priceBox). No crown, badge or Pioneer emblem after the name: their words are in the
 --   row's tooltip. (2.6.0 look) A driver with a verified rank has their title medal (c.medal, FX.TitleEmblem, 18 px,
@@ -978,10 +978,10 @@ end
 
 local function helpersText(d)
 	if not d.team then return nil end -- (crew unknown: say nothing)
-	if d.team >= 3 then return W.L["No helpers needed"] end
+	if d.team >= 3 then return W.L["No clickers needed"] end
 	if d.onCall then return nil end
 	local n = 3 - d.team
-	return W.Plural(n, "Bring %d helper", "Bring %d helpers")
+	return W.Plural(n, "Bring %d clicker", "Bring %d clickers")
 end
 
 local function chipFor(d)

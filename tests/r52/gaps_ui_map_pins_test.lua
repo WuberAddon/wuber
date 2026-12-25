@@ -254,7 +254,7 @@ test("ui.map.pins: an online driver's pin grows under the cursor, tells the driv
 	ok(#r:findText("Click to request", false, true) > 0, "the tip says Click to request") -- Pins.lua Tooltip
 	ok(#r:findText("To " .. tostring(bob.dest), false, true) > 0, "and where Bob goes")
 	local team = W.Num(bob.team) or 1
-	local want = team >= 3 and "No helpers needed" or ("Bring " .. (3 - math.max(1, math.floor(team))) .. ((3 - math.max(1, math.floor(team))) == 1 and " helper" or " helpers"))
+	local want = team >= 3 and "No clickers needed" or ("Bring " .. (3 - math.max(1, math.floor(team))) .. ((3 - math.max(1, math.floor(team))) == 1 and " clicker" or " clickers"))
 	ok(#r:findText(want, false, true) > 0, "the helpers line: " .. want)
 	pin:GetScript("OnLeave")(pin)
 	near(pin:GetScale(), before, "leave: back to size")

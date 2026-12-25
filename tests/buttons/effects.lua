@@ -180,7 +180,7 @@ G.rider3 = {
 	{ id = "All <Button> @Home.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "(long text) <Button> @Cards.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "[icons] <Button> @Cards.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
-	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
+	{ id = "To Booty Bay · No clickers needed <Button> @Cards.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	-- (2.6.4 05c) Helper's end-of-shift card
 	{ id = "Closed <Frame> @Build.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "Shift complete <Frame> @Sheets.lua", action = "click", on = "helper_shift", expect = "changed" },
@@ -245,8 +245,8 @@ G.rider3 = {
 	{ id = "Start driving <Button> @Decide.lua", action = "click", on = "yd_ready_open", expect = "changed" },
 	{ id = "(no label) Home.lua <Button> @Home.lua", skip = "slides the sheet to hide/show the map and persists W.db.homeMapHidden across later screens in the walk; probed and restored in tests/buttons/probes/rider.lua" },
 	-- (2.9.0) the size card on its scene, beside the Ride page (its picks are probed in tests/buttons/probes/size.lua)
-	{ id = "To Orgrimmar · No helpers needed <Button> @Cards.lua", action = "click", on = "size_card", expect = "changed" },
-	{ id = "To Ratchet · No helpers needed <Button> @Cards.lua", action = "click", on = "size_card", expect = "changed" },
+	{ id = "To Orgrimmar · No clickers needed <Button> @Cards.lua", action = "click", on = "size_card", expect = "changed" },
+	{ id = "To Ratchet · No clickers needed <Button> @Cards.lua", action = "click", on = "size_card", expect = "changed" },
 	{ id = "[circle] <Button> @Coach.lua", action = "click", on = "size_card", expect = "changed", probe = "size" },
 	{ id = "Small <Button> @Coach.lua", probe = "size", skip = "sets the saved window size, and every later screen of the walk would be drawn at it; probed and put back in tests/buttons/probes/size.lua (tests/buttons/size_probes_test.lua)" },
 	{ id = "Medium <Button> @Coach.lua", probe = "size", skip = "sets the saved window size, and every later screen of the walk would be drawn at it; probed and put back in tests/buttons/probes/size.lua (tests/buttons/size_probes_test.lua)" },
@@ -392,7 +392,7 @@ G.driver1 = {
 	{ id = "Rider <Frame> @Sheets.lua", action = "click", on = "menu_chat", expect = "same", why = "edit field: a click only gives it the cursor, nothing else shows" },
 	{ id = "[circle] <Button> @Sheets.lua", action = "click", on = "menu_chat", expect = "changed" },
 	{ id = "Mark as paid <Button> @Sheets.lua", action = "click", on = "menu_chat", expect = "changed" },
-	{ id = "Not a rider (a helper) <Button> @Sheets.lua", action = "click", on = "menu_chat", expect = "changed" },
+	{ id = "Not a rider (a clicker) <Button> @Sheets.lua", action = "click", on = "menu_chat", expect = "changed" },
 	{ id = "Take off the list <Button> @Sheets.lua", action = "click", on = "menu_chat", expect = "changed" },
 	{ id = "Block... <Button> @Sheets.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "? <Frame> @Customers.lua", action = "click", on = "note", expect = "same", why = "edit field: a click only gives it the cursor, nothing else shows" },

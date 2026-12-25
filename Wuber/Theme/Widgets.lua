@@ -460,7 +460,7 @@ function T.Chip(parent, text, colour)
 	return f
 end
 
--- A badge with an outline (no dot): T.Badge(parent, "No helpers needed", colour). Grey ("muted") unless the caller
+-- A badge with an outline (no dot): T.Badge(parent, "No clickers needed", colour). Grey ("muted") unless the caller
 -- names a colour: gold is for a price, the main button and the Founder badge, so only a caller can ask for it.
 function T.Badge(parent, text, colour)
 	local f = CreateFrame("Frame", nil, parent)

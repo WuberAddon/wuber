@@ -1739,7 +1739,7 @@
 0.281	AU24-10: a line waiting in the chat box is not marked sent by a different whisper to the same rider
 0.246	AU24-03: a buyer line (wtb/lf + a place) that says 'whisper me' or 'ready' is a buyer, not dropped as an advert
 0.344	AU24-03: the public reader lists and invites a 'WTB summon to Orgrimmar, whisper me' buyer in Trade
-1.554	AU24-21: a full crew (8 beside the captain) never toasts that a ninth person was added as a helper
+1.554	AU24-21: a full crew (8 beside the captain) never toasts that a ninth person was added as a clicker
 1.124	AU24-21: the wizard's Add anyway never toasts that a ninth person was added when the crew is full
 1.268	AU24-04: a crew Warlock's window that reloads mid-raid shows the runner's waiting raiders again
 1.221	AU24-05: after the runner reloads mid-raid the runner's window and the crew's windows list the same raiders
@@ -5372,7 +5372,7 @@
 0.392	mutation b7 theme.widgets: T.DriverBadge builds plain star token for unknown badge id
 0.301	mutation b7 theme.widgets: T.ShowPioneer repaints existing badge when kind changes
 0.608	mutation b7 ui.map.pins: FxLevel fallback reads W.db.fx and AuraMT:Show reveals aura frame
-0.729	mutation b7 ui.map.pins: pin tooltip shows Busy right now, No helpers needed, and This is you
+0.729	mutation b7 ui.map.pins: pin tooltip shows Busy right now, No clickers needed, and This is you
 0.505	mutation b7 ui.map.pins: SetLevels updates frame level of non-plain FX crown
 0.772	mutation b7 ui.map.pins: NewPin falls back to summon glyph and GameFontNormal when portal or font fails
 0.554	mutation b7 ui.map.pins: creator pin falls back to Plain star texture when W.FX.Crown is absent
