@@ -1,0 +1,24 @@
+<!--meta {"path":"bug/","title":"Send a Wuber bug report","description":"Paste your Wuber bug report and press Send. You need no account.","crumb":"Bug report","crumbs":[],"schema":[],"robots":"noindex"}-->
+<header class="page-head bug-head"><div class="wrap narrow"><h1>Send a bug report</h1><p class="lede">Paste it. Press Send. Done.</p></div></header>
+<div class="wrap narrow bug">
+<form id="bug-form" class="tool" novalidate>
+<label for="bug-report">Paste your bug report here</label>
+<textarea id="bug-report" rows="5" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="bug-how bug-hint"></textarea>
+<p id="bug-how" class="bug-small">Press <kbd>Ctrl</kbd> + <kbd>V</kbd> to paste. On a Mac, press <kbd>Cmd</kbd> + <kbd>V</kbd>.</p>
+<p id="bug-hint" class="bug-hint" role="status"></p>
+<label for="bug-note">What went wrong? <span>(You can leave this empty.)</span></label>
+<textarea id="bug-note" rows="2" maxlength="1000" autocomplete="off"></textarea>
+<p class="bug-small">Don't write your name or other people's names.</p>
+<button class="btn btn-gold" id="bug-send" type="submit" disabled>Send</button>
+<p id="bug-error" class="bug-error" role="alert"></p>
+<noscript><p class="bug-error">This page needs JavaScript. Please turn it on, or ask on Discord.</p></noscript>
+</form>
+<section id="bug-done" class="tool bug-done" hidden>
+<h2 id="bug-thanks" tabindex="-1">Thank you! We got it.</h2>
+<p>Your number is <strong id="bug-id"></strong></p>
+<p class="bug-small">If you talk to us on Discord, tell us this number.</p>
+</section>
+<p class="bug-other">You can also ask in <strong>#help</strong> <a href="{{discord}}" rel="noopener">on our Discord</a>.</p>
+<p class="bug-small">Only we can read what you send. We delete it after 60 days. <a href="{{root}}privacy/#bug">More about this</a></p>
+</div>
+<script src="{{root}}assets/bug.js" defer></script>
