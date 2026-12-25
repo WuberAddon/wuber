@@ -18,7 +18,7 @@
 --   DR.CREW_ASKS (2.9.8: riders a minute that one crew window hears and this one invites by itself)
 -- Internals: (none)
 -- Uses: Drive.Careful, Drive.AutoReply
--- Later: Drive.Raincheck (DR.RaincheckFact: DR.Apply hands it the IOU facts), Drive.Service
+-- Later: Drive.Tours (OnTour, Whisper), Drive.Raincheck (DR.RaincheckFact: DR.Apply hands it the IOU facts), Drive.Service
 --   (DR.SendConfig, DR.Summoners: a Warlock who left a typed place), Drive.Chat (DR.PlacesText),
 --   Drive.Book (DR.ServeHold: a held rider's request is a lead, never queued by itself; DR.RegularPrice: a returning rider's lower fare),
 --   Drive.Log (DR.CountRide: the lifetime count of a fare paid just after the rider left), Drive.Leads (RaidJoinSound)
@@ -364,6 +364,8 @@ DR.MakeCrewRide = crewRide
 -- Never a rider: crew, the alert character, a group member marked "Not a rider".
 -- (2.7.0) While one of the crew has a crew ride on the list, they are its rider.
 function DR.NeverRider(k)
+	local tours = W.Mod("Drive.Tours")
+	if k and tours.OnTour and tours.OnTour(k) then return true end
 	local c = k and DR.customers[k]
 	if c and c.crewRide and not DR.helpers[k] then return false end
 	return k == nil or k == myKey() or DR.IsCrewKey(k) or DR.IsBellKey(k) or DR.helpers[k] == true
@@ -689,6 +691,8 @@ local function onWhisper(text, sender)
 	if not DR.on or DR.Role() ~= "driver" or not open() then return end
 	text, sender = str(text), str(sender)
 	if not text or not sender then return end
+	local tours = W.Mod("Drive.Tours")
+	if tours.Whisper and tours.Whisper(text, sender) then return end
 	local key
 	key, sender = heardKey(sender)
 	if not key or DR.NeverRider(key) then return end
