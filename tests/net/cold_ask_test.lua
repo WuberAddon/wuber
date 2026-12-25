@@ -42,6 +42,7 @@ test("coldAsk: sends cold Q when on network with no drivers, respects gap and Se
 	local w = slotWorld(1)
 	local r = T.rider(w, TESTCHAR)
 	local CS = r.W.Mod("Net.ChannelSlots")
+	CS.K.COLD_LISTEN = 0 -- (2.9.17: she listens a second before she asks; not what this one is about)
 	local origSend = r.W.SendChannel
 	local sentKinds = {}
 	local allowSend = false

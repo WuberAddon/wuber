@@ -123,12 +123,10 @@ test("channel back 2911: others who speak on the first name never bring a driver
 	ok(st.lookDowns >= 3 and st.lookDowns <= 14, "looks in the hour: " .. st.lookDowns)
 	eq(st.lookDownsMoved, 0, "none of them moved the driver")
 	eq(st.signs, 0, "and the name the driver speaks on was never in doubt")
-	-- the check page: no countdown (2.9.17), nor that something is being checked now
-	local s = d.W.Driver.ReachState()
-	if s and s.key == "elsewhere" then
-		ok(tostring(s.todo):find("%d") == nil, "the page gives no number: " .. tostring(s.todo))
-		ok(not tostring(s.todo):find("is checking", 1, true), "and does not say it is checking")
-	end
+	-- (2.9.16) the check page: the driver's own channel works, so it names no fault; when the next look comes is still known
+	local s, f = d.W.Driver.ReachState(), d.W.Driver.ReachFacts()
+	ok(s.level == "ok" or s.level == "check", "the page: " .. tostring(s.level) .. ", " .. tostring(s.line))
+	ok(type(f.lookIn) == "number", "the seconds to the next look: " .. tostring(f.lookIn))
 	-- the name works for the driver again: the next look brings the driver back
 	w.echoDelay = nil
 	ok(til(w, 2100, function() return place(d) == 1 end) ~= nil, "back once the own message comes back there")

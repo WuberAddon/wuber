@@ -1544,6 +1544,10 @@ local function lookRound()
 	end
 	S.roundAt = t
 	if #names == 0 then return end
+	-- (2.9.17: heard the drivers before she had to ask: on her own name first, or those there take her for a rider of the other
+	-- name, Net.ChannelScale noteThere, and say their D on that one too)
+	local scale = W.Mod("Net.ChannelScale")
+	if t - (S.askedOn[here] or -1e9) >= (scale.K and scale.K.ASKED_LIVE or 660) then table.insert(names, 1, W.CHANNEL) end
 	local c = S.cold
 	if not c or c.name ~= here then c = newCold(coldId(), here, t) end
 	S.cold = c

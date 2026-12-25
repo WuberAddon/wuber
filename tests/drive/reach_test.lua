@@ -1,6 +1,6 @@
 -- "Can riders see you?": the pure state behind the Drive tab's row and its check sheet.
 -- Loaded by tests/run.lua with its helper table T. D.ReachState(now, facts) decides from a facts table (D.ReachFacts reads it
--- from the game); first match wins: not listed, paused, Group full, busy, rest / 24 h pause, channel, echo, elsewhere,
+-- from the game); first match wins: not listed, paused, Group full, busy, rest / 24 h pause, channel, echo, realm type,
 -- checking, ok. GREEN ONLY WITH PROOF: the driver's own echo on the faction channel within 10 min AND (another Wuber heard on that
 -- channel within 5 min OR a rider asked within 15 min). Unsure is "check", never green.
 local T = ...
@@ -163,20 +163,98 @@ test("reach: messages that do not come back (a doubt running) are red with the n
 	T.clean(w)
 end)
 
-test("reach: no row about the name most riders listen on, whether the driver's messages come back or not", function()
+-- 2.9.16: another name that more voices name is a fact for the reports, not a line on the driver's page
+test("reach: most riders on another name: the page keeps to what it knows of the driver's own channel", function()
 	local w, a, W, D = driver()
-	local most = { name = "WuberRideH", place = 1 }
-	local on2 = { live = "WuberLiftH", speaking = "WuberLiftH", echoOn = "WuberLiftH", most = most, lookIn = 42.7 }
-	local s = D.ReachState(1000, good(on2))
-	eq(s.key, "ok", "others are heard, the messages come back")
-	eq(s.line, "Riders can see you", "headline")
-	on2.othersLive, on2.rider, on2.age = 1500, false, 1500
-	s = D.ReachState(1000, good(on2))
-	eq(s.line, "Can't tell yet: no other Wuber heard for 25 min", "a quiet time: nothing is wrong")
-	eq(s.todo, "Your channel works. Quiet times are normal: riders who come online will see you.", "text, no countdown")
-	s = D.ReachState(1000, good({ echoLive = false, most = most }))
-	eq(s.level, "check", "nothing comes back: it is looked into")
-	eq(s.line, "Checking if riders can see you\226\128\166", "headline")
+	local most = { name = "WuberLiftH", place = 2 }
+	local s = D.ReachState(1000, good({ most = most }))
+	eq(s.level, "ok", "green, with its proof")
+	eq(s.line, "Riders can see you", "line")
+	eq(s.more, 0, "no second problem")
+	local n = D.ReachState(1000, good({ most = most, othersLive = NONE, age = 7 * 60 }))
+	eq(n.level, "check", "no proof: never green")
+	eq(n.line, "Can't tell yet: no other Wuber heard for 7 min", "line")
+	eq(n.todo, "Your channel works. Quiet times are normal: riders who come online will see you.", "text")
+	eq(n.more, 0, "no second problem")
+	T.clean(w)
+end)
+
+test("reach: on the other name than most riders: no countdown, with a time and without one", function()
+	local w, a, W, D = driver()
+	local on2 = { live = "WuberLiftH", speaking = "WuberLiftH", echoOn = "WuberLiftH", most = { name = "WuberRideH", place = 1 } }
+	for _, look in ipairs({ 42.7, NONE }) do
+		on2.lookIn = look
+		on2.othersLive = 60
+		local s = D.ReachState(1000, good(on2))
+		eq(s.key, "ok", "heard there: riders can see the driver")
+		on2.othersLive = NONE
+		local n = D.ReachState(1000, good(on2))
+		eq(n.key, "noproof", "nobody heard there: can't tell yet")
+		eq(n.then_, nil, "nothing after it")
+	end
+	T.clean(w)
+end)
+
+test("reach: every mix of facts: another name changes nothing on the page, and a channel that works is never amber or red", function()
+	local w, a, W, D = driver()
+	local function words(s)
+		local out = { s.level, s.key, tostring(s.line), tostring(s.todo), tostring(s.then_), tostring(s.more) }
+		for _, r in ipairs(s.rows) do out[#out + 1] = r.key .. "=" .. tostring(r.value) .. "/" .. r.level end
+		return table.concat(out, "\n")
+	end
+	local CHANNEL = { nolive = true, notjoined = true, limit = true, fight = true, pending = true, echo = true, rest = true, pause = true, elsewhere = true }
+	local AXES = {
+		{ {}, { bstate = "paused", auto = "away" }, { bstate = "busy", parked = true }, { seats = 0, bstate = "busy", groupSize = 5 }, { listed = false, bstate = NONE, seats = NONE } },
+		{ {}, { joinedLive = false }, { live = NONE, joinedLive = false } },
+		{ {}, { echoLive = false, echoOn = NONE }, { echoLive = false, echoOn = NONE, doubt = true } },
+		{ {}, { resting = true, restLeft = 40 }, { paused24 = true, pauseHours = 9 } },
+		{ {}, { limit = true }, { combat = true }, { pending = true } },
+		{ {}, { age = 20 } },
+		{ {}, { othersLive = NONE }, { othersLive = NONE, rider = 60 }, { othersLive = NONE, others = { age = 30, name = "WuberLiftH" } } },
+		{ {}, { saidType = "US PvE", myType = "US PvP" } },
+	}
+	local mixes, works, green, wrong = 0, 0, 0, {}
+	local function bad(what, s) if #wrong < 5 then wrong[#wrong + 1] = what .. ": " .. words(s):gsub("\n", " | ") end end
+	local function look(f)
+		mixes = mixes + 1
+		local s = D.ReachState(1000, good(f))
+		local plain = words(s)
+		for _, lookIn in ipairs({ 289, NONE }) do
+			f.most, f.lookIn = { name = "WuberSeatH", place = 3 }, lookIn
+			local m = D.ReachState(1000, good(f))
+			if words(m) ~= plain then bad("another name changes the page", m) end
+		end
+		f.most, f.lookIn = nil, nil
+		if plain:find("Most riders listen", 1, true) or plain:find("Wuber is checking", 1, true) or plain:find("Riders there", 1, true) then bad("the old words", s) end
+		if plain:find("Trying again in", 1, true) and not f.resting then bad("a countdown without a rest", s) end
+		local g = good(f)
+		if g.live and g.joinedLive and g.echoLive and not g.resting and not g.paused24 then
+			works = works + 1
+			if CHANNEL[s.key] then bad("a channel that works is named as the fault", s) end
+			for _, r in ipairs(s.rows) do
+				if (r.key == "channel" or r.key == "echo") and r.level ~= "ok" then bad("a channel that works has a row that is not green", s) end
+			end
+			if g.listed and g.bstate == "open" and not g.saidType and s.level ~= "ok" and s.level ~= "check" then bad("amber or red with nothing wrong", s) end
+		end
+		if s.level == "ok" then
+			green = green + 1
+			if not (g.joinedLive and g.echoLive and g.age >= 90 and ((g.othersLive or 1e9) <= 300 or (g.rider or 1e9) <= 900)) then bad("green without proof", s) end
+		end
+	end
+	local function walk(i, f)
+		if i > #AXES then return look(f) end
+		for _, o in ipairs(AXES[i]) do
+			local n = {}
+			for k, v in pairs(f) do n[k] = v end
+			for k, v in pairs(o) do n[k] = v end
+			walk(i + 1, n)
+		end
+	end
+	walk(1, {})
+	eq(table.concat(wrong, "\n"), "", "what is wrong")
+	eq(mixes, 5 * 3 * 3 * 3 * 4 * 2 * 4 * 2, "mixes looked at")
+	eq(works, 5 * 4 * 2 * 4 * 2, "of them with a channel that works")
+	eq(green, 4 * 2, "of them green")
 	T.clean(w)
 end)
 
@@ -189,7 +267,7 @@ test("reach: the order, first match wins (not listed, paused, Group full, busy, 
 	eq(key({ bstate = "busy", parked = true, resting = true }), "busy", "busy before rest")
 	eq(key({ resting = true, joinedLive = false }), "rest", "rest before the channel")
 	eq(key({ joinedLive = false, echoLive = false, doubt = true }), "notjoined", "channel before echo")
-	eq(key({ echoLive = false, doubt = true, most = { name = "WuberLiftH", place = 2 } }), "echo", "echo before elsewhere")
+	eq(key({ echoLive = false, doubt = true, most = { name = "WuberLiftH", place = 2 } }), "echo", "messages that do not come back")
 	local nl = D.ReachState(1000, good({ listed = false, bstate = NONE, seats = NONE, crew = true }))
 	eq(nl.level, "bad", "red")
 	eq(nl.line, "Riders can't see you", "line")
