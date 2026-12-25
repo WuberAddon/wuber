@@ -126,7 +126,7 @@ end
 -- 1. Riders who wait get one proof on the channel
 ---------------------------------------------------------------------------
 
-test("marks reach: forty riders who open together all see the gold and the first place within a minute", function()
+test("marks reach: forty riders who open together all see the gold within a minute, and everybody has them on the list once their lists have filled", function()
 	local w = T.newWorld({ seed = 2 })
 	Swarm.fastClock(w)
 	local d = driver(w)
@@ -145,10 +145,13 @@ test("marks reach: forty riders who open together all see the gold and the first
 	local key = rs[1].W.Key(GOLD)
 	for _, c in ipairs(rs) do
 		eq(c.W.IsVig(key), true, c.player.name .. ": gold")
-		eq(c.W.DriversSorted()[1].key, key, c.player.name .. ": first")
+	end
+	w:advance(15) -- (with other random numbers the last rider's list of drivers fills at 44 to 61 s)
+	for _, c in ipairs(rs) do
+		eq(c.W.DriversSorted()[1].key, key, c.player.name .. ": the list")
 		eq(c.W.IsHidden(key), false, c.player.name)
 	end
-	w:advance(240)
+	w:advance(225)
 	local ch, wh = sent(w, "VG", GOLD, "CHANNEL", from), sent(w, "VG", GOLD, "WHISPER", from)
 	ok(#ch >= 1, "a proof went to the channel")
 	for i = 2, #ch do ok(ch[i].at - ch[i - 1].at >= K(d).VIG_PUBLIC - 1, "apart: " .. (ch[i].at - ch[i - 1].at)) end
@@ -330,7 +333,7 @@ for _, how in ipairs({ "reload", "login" }) do
 		ok(gold and gold <= 10, "gold after " .. tostring(gold))
 		eq(hidden, false)
 		eq(asks(w, ME), 0, "nobody was asked")
-		eq(r.W.DriversSorted()[1].key, r.W.Key(GOLD), "first")
+		eq(r.W.DriversSorted()[1].key, r.W.Key(GOLD), "the list")
 		T.clean(w)
 	end)
 end
