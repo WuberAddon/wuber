@@ -515,7 +515,9 @@ local function turnStep(t)
 				for _, q in ipairs(fb.qSent) do
 					if t - q < 60 then recent = recent + 1 end
 				end
-				if updated(key, d) and d.state ~= "paused" and recent < K.LANDED_CAP then
+				-- (2.9.20: the opening's own, K.OPEN_ASK at most, whatever else has left: the plain questions to drivers of other days
+				-- used the cap up within two seconds, and the first list came only with the next turn)
+				if updated(key, d) and d.state ~= "paused" and (a.why == "opening" or recent < K.LANDED_CAP) then
 					askTurn({ key = key, name = d.name, addr = d.addr or d.name, first = true }, t, "landed")
 				end
 			elseif a.got or (sent and dAt >= sent and t - dAt >= K.D_ALONE) then -- (a D with her table close behind waits for it)

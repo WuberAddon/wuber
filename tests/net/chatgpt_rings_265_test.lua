@@ -292,3 +292,32 @@ test("chatgpt 9: an opening answered through a probe asks no third driver", func
 	eq(TT.st.third, 0, "no third question of the opening")
 	T.clean(w)
 end)
+
+-- 2.9.20: plain questions to drivers of other days leave with the opening, one a second; they counted against K.LANDED_CAP, and the
+-- first driver who answered was not asked for a table
+test("list first 2920: the opening's two are asked for their table as they answer, whatever else has left; the cap stays for the others", function()
+	for _, why in ipairs({ "opening", "third" }) do
+		local w = T.newWorld({ seed = 56 })
+		local names = {}
+		for i = 1, 30 do names[i] = ("Sav %02d"):format(i) end
+		local r = tRider(w, names)
+		for _, name in ipairs(names) do w:addBot(name, { spot = SPOT }) end
+		T.settle(w)
+		r.W.UI.Toggle(true)
+		w:advance(3)
+		local TT, K, fb = r.W.Mod("Net.RingTurn").TT, r.W.Mod("Net.RingRider").K, r.W.Mod("Net.Base").fb
+		local first = {}
+		for key, a in pairs(TT.asked) do
+			if a.probe and a.why == "opening" then first[#first + 1] = key a.why = why end
+		end
+		eq(#first, 2, "control: the opening asked two drivers a plain question")
+		while #fb.qSent < K.LANDED_CAP + 2 do fb.qSent[#fb.qSent + 1] = now(r) end
+		ok(#fb.qSent < r.W.Mod("Net.Base").NETK.Q_CAP - 2, "control: there is room for two more questions: " .. #fb.qSent)
+		for _, name in ipairs(names) do
+			for _, key in ipairs(first) do if r.W.Key(name) == key then dFrom(w, r, name, r.W.VERSION) end end
+		end
+		w:advance(3)
+		eq(TT.st.landed or 0, why == "opening" and 2 or 0, why .. ": asked for their table as their D landed")
+		T.clean(w)
+	end
+end)
