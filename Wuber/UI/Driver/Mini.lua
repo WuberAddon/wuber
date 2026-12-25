@@ -210,8 +210,9 @@ function UI.CrewOffer(fromName, service, resume)
 		f.text:SetText(W.Lf("%s is on your blocked list. Yes takes them off it.", who) .. " " .. (f.text.wuberParaText or ""))
 	end
 	offerRow(f)
-	-- (2.8.2) a title on two lines moves the words under it down by its line, and the card grows by the same
-	local titleMore = f.title.wuberWrapped and (T.DrawnSize("body") + T.Spacing("body")) or 0
+	-- (2.8.2) a title on more lines moves the words under it down by them, and the card grows by the same; (2.9.15) by every line it
+	-- draws: a long name takes three in some languages
+	local titleMore = T.LineExtra(f.title)
 	f.text:ClearAllPoints()
 	f.text:SetPoint("TOPLEFT", f, "TOPLEFT", 18, -72 - titleMore)
 	local h = OFFER_H + titleMore + ((f.text.paraH or 0) > 49 and (f.text.paraH - OFFER_TEXT_ROOM) or 0)

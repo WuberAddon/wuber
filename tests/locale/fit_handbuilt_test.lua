@@ -410,3 +410,34 @@ test("fit handbuilt: in every language the crew offer that names a blocked playe
 	end
 	eq(#bad, 0, table.concat(bad, "\n  "))
 end)
+
+-- (2.9.15) The languages whose letters stand taller (koKR, zhCN, zhTW): a long name takes the title to two lines, and the words under it
+-- begin below them, on the ordinary card and on the one that names a blocked player. A title on one line leaves the card as it always was.
+test("fit handbuilt: in every language the crew offer's words begin under its title, also when a long name takes two lines", function()
+	local bad = {}
+	for i = 0, #NINE do
+		local loc = NINE[i]
+		local undo = sweepText(loc)
+		local okR, err = pcall(function()
+			local w = T.newWorld()
+			local d = client(w, "Lockale", "WARLOCK", loc)
+			w:advance(2)
+			for _, o in ipairs({ { "Bo Li" }, { "Wilhelmina Thunderstrike" }, { "Wilhelmina Thunderstrike", true } }) do
+				d.W.Drive.db.blocklist["wilhelmina thunderstrike"] = o[2] and { reason = "you left without paying last time", at = "1" } or nil
+				d.W.UI.CrewOffer(o[1], "")
+				w:advance(0.5)
+				local f = d.env.WuberCrewOffer
+				local a, t = H.rect(f.title), H.rect(f.text)
+				local what = (loc or "enUS") .. ": " .. o[1] .. (o[2] and ", blocked" or "")
+				if o[1] ~= "Bo Li" then ok(f.title.wuberWrapped, what .. ": setup, two lines") end
+				if a.b < t.b + t.h then bad[#bad + 1] = ("%s: the title ends at %.1f, the words begin at %.1f"):format(what, a.b, t.b + t.h) end
+				local _, _, _, _, y = f.text:GetPoint(1)
+				if not f.title.wuberWrapped and y ~= -72 then bad[#bad + 1] = ("%s: one line, and the words moved to %.1f"):format(what, y) end
+			end
+			T.clean(w)
+		end)
+		undo()
+		if not okR then bad[#bad + 1] = (loc or "enUS") .. ": " .. tostring(err) end
+	end
+	eq(#bad, 0, table.concat(bad, "\n  "))
+end)
