@@ -137,10 +137,10 @@ local K = {
 	DEAF_KEEP = 1800,   -- ... and this long when it goes on giving her nothing
 	DEAF_BACK = 330,    -- s: the name she went to gave her nothing at all this long: the deaf one is a place again
 	JOIN_ASK = 14,      -- (2.9.20) s after a join the game has not answered: she asks one question there ...
-	JOIN_NONE = 20,     -- ... and from here on the name is deaf when that did not come back either (neverIn); twice, four times ... as
-	--                     long while no name at all has worked: the game may be slow with every answer
-	SLOW_MORE = 10,     -- s longer than an answer that came later than that: so long the next ones are waited for (Mod.lateAnswer) ...
-	SLOW_MAX = 60,      -- ... when it came within so many s
+	JOIN_NONE = 20,     -- ... and from here on the name is deaf when that did not come back either (neverIn) ...
+	JOIN_NONE_ALL = 40, -- ... or from here on, then after twice, four times ... as long, while no name at all has worked: the game may be
+	--                     slow with every answer
+	SLOW_MORE = 10,     -- s longer than an answer that came later than that: so long the next ones are waited for (Mod.lateAnswer)
 	ASIDE_LAPSE = 45,   -- s: the name she went to after that gave her nothing at all this long: the set-aside voices count again
 	X_ECHO = 10,        -- s her X has to come back in ...
 	X_AGAIN = 20,       -- ... else it goes once more this long after the first
@@ -225,6 +225,10 @@ local K = {
 	-- 2.6.6 (14 Dec 2026, the never-worse grid's one-slot cells: 20-37 s to the first 2.6.4 driver, 2.6.4 2-4 s)
 	SWAP_NOD = 6,       -- s after her first cold Q on her faction name went (and came back) with no driver listed: the swap
 	                    -- starts then, not only after K.RIDER_OLD_WAIT
+	-- (2.9.20) The first name from her second seat (lookHome): at once when the window opens, then so many s after each refusal, and
+	-- every last one's while the window is open (each a third shorter or longer, by chance)
+	HOME_AGAIN = { 30, 60, 120, 300 },
+	HOME_ASKED = 600,   -- s to the next time after she was in it, when it was left again
 	-- (2.9.20) The one question on WuberNet (Mod.oldVisit)
 	VISIT_STAY = 22,    -- s she waits there for an answer: a driver answers one question in K.OLD_ANSWER_GAP s, within 3 s
 	VISIT_PLAIN = { 6, 15 }, -- s after it: nobody has answered, so she asks every driver there (visitPlain)
@@ -383,6 +387,8 @@ local S = {
 	visitPlains = 0,   -- her questions to every driver there in this one
 	visitCuts = {},    -- times of those cut short by her window in the last K.VISIT_CUT_IN s
 	aloneAt = nil,     -- since when her window is open and she lists nobody
+	homeAt = nil, homeN = 0, -- (lookHome) when she asks the first name from her second seat next, and how often it was asked in a row
+	homeIn = nil,      -- when she was in it last
 	awayAt = nil,      -- since when it is open while the first name gives her nothing, with room for two
 	awayRest = -1e9,   -- none for that reason alone before then
 	visitAway = false, -- whether the visit under way is one for that reason
@@ -624,7 +630,7 @@ local function neverIn(l, place)
 	for n, e in pairs(S.echoOf) do
 		other = other or n ~= l and t - e <= K.DEAF_SEEN and not deafTo(Mod.placeOf(n)) and not BaseMod.turnedAway(n)
 	end
-	local wait = math.min(math.max(other and K.JOIN_NONE or K.JOIN_NONE * 2 ^ S.noneIn, S.slowJoin), K.DEAF_WAIT)
+	local wait = math.min(math.max(other and K.JOIN_NONE or K.JOIN_NONE_ALL * 2 ^ S.noneIn, S.slowJoin), K.DEAF_WAIT)
 	local ask = S.deafAskAt or -1e9
 	if ask < at then return Mod.deafAsk(l) end
 	-- (the game took the question, or gave it back; one that never went settles nothing)
@@ -637,8 +643,8 @@ end
 -- (Net.Base joinAnswered) The game let her into a name only now, late s after she asked. Later than neverIn waits: the game is slow, and
 -- the names set aside before were left too early. They are places of hers again, and she waits longer from now on.
 function Mod.lateAnswer(late)
-	if late < K.JOIN_NONE or late > K.SLOW_MAX then return end
-	S.slowJoin = math.max(S.slowJoin, late + K.SLOW_MORE)
+	if late < K.JOIN_NONE then return end
+	S.slowJoin = math.min(math.max(S.slowJoin, late + K.SLOW_MORE), K.DEAF_WAIT)
 	for l in pairs(S.left) do S.left[l], S.deaf[l], S.wasDeaf[l] = nil, nil, nil end
 	say("late_answer", math.floor(late))
 end
@@ -652,7 +658,8 @@ local function silentName()
 	local since = l and S.inSince[l]
 	if not place or not since then return 0 end
 	neverIn(l, place)
-	local last = math.max(S.msgAt[l] or -1e9, since)
+	-- (2.9.20: nor while it has been hers for less than that: it was her second name before, and the drivers there had just answered her)
+	local last = math.max(S.msgAt[l] or -1e9, since, S.lastLive == l and S.liveSince or -1e9)
 	if now() - last < K.SILENT then return 0 end
 	local counts = Mod.named()
 	deafName(l, place, now() - last, counts)
@@ -779,23 +786,29 @@ function Mod.walkedTo(name)
 	return false
 end
 
+-- Whether she may hold these two names now (pair: "1+2").
+function Mod.pairKept(pair)
+	local t, at = now(), S.bridges[pair]
+	if not at or t - at > K.BRIDGE_FORGET then
+		at = t
+		S.bridges[pair] = at
+		S.stats.bridges = S.stats.bridges + 1
+		say("bridge", pair)
+	end
+	return t - at <= K.BRIDGE_MAX
+end
+
 -- A rider's places (B13 v4): the most named (a tie: the freshest voice's place); the next one too as the bridge (K.VOICES_MIN voices and
 -- K.BRIDGE_SHARE of all, K.BRIDGE_MAX s at most, once per pair of places in K.BRIDGE_FORGET s). No voice: her saved name, else the Helper's.
 local function riderPlaces()
 	local counts, total, fresh = Mod.named()
 	local best = mostNamed(counts, fresh)
+	-- (2.9.20: she is in the first name, which may not let her in again: another one takes her away only with twice its voices)
+	if best and best > 1 and (counts[1] or 0) * 2 > counts[best] and Mod.inFirst() then best = 1 end
 	if best then
 		local up = counts[best + 1] or 0
 		if up >= K.VOICES_MIN and up >= total * K.BRIDGE_SHARE then
-			local pair, t = best .. "+" .. (best + 1), now()
-			local at = S.bridges[pair]
-			if not at or t - at > K.BRIDGE_FORGET then
-				at = t
-				S.bridges[pair] = at
-				S.stats.bridges = S.stats.bridges + 1
-				say("bridge", pair)
-			end
-			if t - at <= K.BRIDGE_MAX then S.placeFrom = "voices" return best, best + 1 end
+			if Mod.pairKept(best .. "+" .. (best + 1)) then S.placeFrom = "voices" return best, best + 1 end
 		end
 		S.placeFrom = "voices"
 		return best, nil
@@ -823,6 +836,24 @@ local function riderPlaces()
 		local n = C.Name and C.Name(i)
 		if not n then break end
 		if (not C.usable or C.usable(n)) and not setAside(i) then S.placeFrom = "fallback" return i, nil end
+	end
+	return nil
+end
+
+-- (2.9.20) The other name of the walk she is in, while her place is a: she keeps it as her second one for K.BRIDGE_MAX s, once per pair
+-- in K.BRIDGE_FORGET s, as the bridge. A place given up is taken by the next player: a full name that had let her in did not
+-- do so again ten seconds later, and with it went the drivers who speak there. The first name, or one on which a driver spoke; not
+-- while a look or the visit needs that seat.
+local homeDue
+local function otherSeat(a)
+	if S.look or S.visitAt or homeDue(now()) then return nil end
+	local C = chan()
+	for l in pairs((Mod.listed())) do
+		local i = Mod.placeOf(l)
+		if i and i ~= a and (i == 1 or (S.otherDAt[l] or -1e9) >= (S.inSince[l] or 0)) and not S.pending[l] and not S.leaving[l] and BaseMod.answered(l) and not setAside(i)
+			and (not C.usable or C.usable(l)) and Mod.pairKept(math.min(a, i) .. "+" .. math.max(a, i)) then
+			return i
+		end
 	end
 	return nil
 end
@@ -901,6 +932,7 @@ function Mod.plan()
 	else
 		local a, b = riderPlaces()
 		if not a then return out, 0 end
+		b = b or otherSeat(a)
 		for _, p in ipairs({ { "live", a }, { "next", b } }) do
 			local name = p[2] and C.Name(p[2]) or nil
 			-- (never a name Net.Channels holds unusable for her: dead, or skipped)
@@ -1049,6 +1081,14 @@ local function indexOf(name)
 	local ok, id = pcall(GetChannelName, name)
 	id = ok and tonumber(id) or nil
 	return (id and id > 0 and BaseMod.answered(name)) and id or nil
+end
+
+-- (2.9.20) Whether she is in the first name of the walk now, and that name.
+function Mod.inFirst()
+	local C = chan()
+	local n = C.Name and C.Name(1)
+	local l = n and n:lower()
+	return l ~= nil and indexOf(n) ~= nil and not S.leaving[l] and BaseMod.answered(n), n, l
 end
 
 ---------------------------------------------------------------------------
@@ -1282,7 +1322,8 @@ local function join(name)
 	say("join", l)
 	W.After(K.JOIN_LOOK, function()
 		S.pending[l] = nil
-		if BaseMod.joinedAt(name) ~= t or BaseMod.turnedAway(name) then return end -- (joined anew since, or refused: told already)
+		if BaseMod.joinedAt(name) ~= t then return end -- (joined anew since)
+		if BaseMod.turnedAway(name) then return chan().refusedSecond(name) end -- (refused: Net.Channels was told; 2.9.20: a rider's second name too)
 		local id = indexOf(name)
 		if id then
 			S.stats.joins = S.stats.joins + 1
@@ -1661,20 +1702,64 @@ local function lookRound()
 	Mod.tick()
 end
 
+-- (2.9.20) Full in the evening, the first name refuses a rider, and lets the next one in a minute later; most drivers speak there.
+-- On another name (her saved one, or since it refused her) she asks it from her second seat, so nothing she has is given up:
+-- when the window opens, and K.HOME_AGAIN s after each refusal. Never on a ride, nor with room for one Wuber name only: a name that
+-- refuses her can stay in the game's list, and with it the place.
+local function homeWait() return K.HOME_AGAIN[math.max(1, math.min(S.homeN, #K.HOME_AGAIN))] * (1 + (math.random() * 2 - 1) / 3) end
+function homeDue(t)
+	local inIt, n, l = Mod.inFirst()
+	local C, here = chan(), lower(W.CHANNEL)
+	if inIt then S.homeIn = t end
+	if not l or not uiShown() or Mod.tester() or Mod.role() ~= "rider" or here == l or inIt then
+		S.homeAt, S.homeN = nil, 0
+		return nil
+	end
+	if not S.homeAt then
+		local no, last = C.refuses ~= nil and C.refuses(n), BaseMod.joinedAt(n)
+		S.homeN = no and 1 or 0
+		S.homeAt = math.max(t, no and last and last + homeWait() or (S.homeIn or -1e9) + K.HOME_ASKED)
+	end
+	-- (locked, or silent: the ladder's; one she set aside for another reason than a refusal, or that never answered, waits too)
+	local no, asked = C.refuses ~= nil and C.refuses(n), BaseMod.joinedAt(n) or -1e9
+	if t < S.homeAt or t - asked < K.HOME_AGAIN[1] * 2 / 3 or not no and (C.usable and not C.usable(n) or (S.skip[l] or -1e9) > t) or (S.deaf[l] or -1e9) > t then return nil end
+	if W.RideActive and W.RideActive() or Mod.riderFree() < 2 or silenced() then return nil end
+	return n
+end
+local function lookHome()
+	local t, here = now(), lower(W.CHANNEL)
+	local n = homeDue(t)
+	if not n or S.look or S.visitAt or W.InCombat() or not (W.OnNetwork and W.OnNetwork()) or S.leaving[here] or not planned(here) then return end
+	for l in pairs((Mod.listed())) do -- (the name of the look before this one is left first: never three at once)
+		if l ~= here and chan().isName(l) and BaseMod.answered(l) and not planned(l) then return end
+	end
+	S.look = { names = { n }, i = 1, at = t, home = true }
+	S.retry[n:lower()] = nil -- (the waits after a refusal are this one's)
+	S.homeN = S.homeN + 1
+	S.homeAt = t + homeWait()
+	S.stats.looks = S.stats.looks + 1
+	say("look_home", S.homeN)
+	Mod.tick()
+end
+
 -- One second of a look ahead (Mod.quick): her one cold Q on the name she holds for it, then the next name. It ends when she
 -- lists a driver (the driver's D names her place: the plan takes her there) or has looked at every name.
 function Mod.lookTick()
 	local L = S.look
 	if not L then return end
 	local t = now()
-	if S.cold ~= L.cold or listsAnyone() and not (L.few and listsFew()) or Mod.role() ~= "rider" or not recent(S.uiAt, t) or silenced()
+	if not L.home and (S.cold ~= L.cold or listsAnyone() and not (L.few and listsFew())) or Mod.role() ~= "rider" or not recent(S.uiAt, t) or silenced()
 		or Mod.riderFree() < 2 then
 		S.look = nil
 		return Mod.tick()
 	end
 	local name = L.names[L.i]
 	local l = name:lower()
-	if not L.asked and indexOf(name) and not S.pending[l] and not S.leaving[l] then
+	if L.home and not L.asked then -- (her own question's id, once it has gone; a new one when she lists somebody already)
+		L.cold = S.cold and S.cold.name == lower(W.CHANNEL) and S.cold.tries > 0 and S.cold or nil
+		if not L.cold and (listsAnyone() or t - L.at >= K.LOOK_WAIT) then L.cold = newCold(coldId(), lower(W.CHANNEL), t) S.cold = L.cold end
+	end
+	if not L.asked and L.cold and indexOf(name) and not S.leaving[l] and not (S.pending[l] and not (L.home and BaseMod.answered(name))) then
 		local B = W.Mod("Net.Beacons")
 		if type(B.qArgs) == "function" and type(W.SendChannelOn) == "function" then
 			local args = B.qArgs("")
@@ -1691,6 +1776,10 @@ function Mod.lookTick()
 			end
 		end
 	elseif (L.asked and t - L.asked >= K.LOOK_WAIT) or t - L.at >= K.LOOK_MAX or BaseMod.turnedAway(name) and (BaseMod.joinedAt(name) or -1e9) >= L.at then
+		if BaseMod.turnedAway(name) then
+			chan().refusedSecond(name)
+			if L.home then S.lastJoin = -1e9 end -- (2.9.20: a no costs nothing, the seat is free for WuberNet at once)
+		end
 		L.i, L.at, L.asked = L.i + 1, t, nil
 		if not L.names[L.i] then S.look = nil end
 	end
@@ -2107,7 +2196,8 @@ function Mod.oldVisit()
 	local rider = W.CHANNEL_OLD_ASK == true and not W.CHANNEL_OLD_ON and Mod.on() and uiShown() and one ~= nil and here ~= nil and Mod.role() == "rider"
 	local alone = rider and not listsAnyone()
 	S.aloneAt = alone and (S.aloneAt or t) or nil
-	local lost = rider and (here ~= one or S.noEcho == one or C.refuses ~= nil and C.refuses(one)) -- (the first name gives her nothing)
+	local inOne = Mod.inFirst()
+	local lost = rider and (here ~= one and not inOne or S.noEcho == one or C.refuses ~= nil and C.refuses(one)) -- (the first name gives her nothing)
 	local away = lost and Mod.riderFree() >= 2 and not (W.RideActive and W.RideActive())
 	S.awayAt = away and (S.awayAt or t) or nil
 	local may = lost and alone or away
@@ -2131,7 +2221,7 @@ function Mod.oldVisit()
 		return false, false
 	end
 	-- (not in a fight: no channel can be left in one, neither her own for WuberNet nor WuberNet again)
-	if not may or S.look or t < S.visitRest or W.InCombat() or (C.off and C.off()) or (C.usable and C.usable(oldName()) ~= true) then return false, false end
+	if not may or S.look or homeDue(t) or t < S.visitRest or W.InCombat() or (C.off and C.off()) or (C.usable and C.usable(oldName()) ~= true) then return false, false end
 	local no, free = tonumber(worldState().oldNo), Mod.riderFree()
 	if free < 1 or no and clock() - no < ((C.CHK and C.CHK.REFUSED_KEEP) or 21600) then return false, false end
 	local since = indexOf(W.CHANNEL) and not BaseMod.turnedAway(here) and S.inSince[here]
@@ -2436,6 +2526,7 @@ end
 function Mod.reset()
 	S.driveAt, S.uiAt, S.drove, S.pending, S.leaving, S.retry, S.named = nil, nil, false, {}, {}, {}, {}
 	S.look, S.lookedAt, S.roundAt, S.askedOn = nil, nil, nil, {}
+	S.homeAt, S.homeN, S.homeIn = nil, 0, nil
 	S.eatsAt = nil
 	S.bridges, S.leftAt, S.x = {}, {}, nil
 	S.msgAt, S.inSince, S.aside, S.lockSeen, S.asideName = {}, {}, {}, {}, nil
@@ -2488,6 +2579,7 @@ function Mod.quick()
 	end
 	local c = S.cold
 	if not listsAnyone() and (coldBack(c) or not coldRests(c, now())) then Mod.coldAsk() end
+	W.Safe("look home", lookHome)
 	W.Safe("look round", lookRound)
 	-- (the rider's bridge: WuberNet joined at once when it is wanted, and her one Q there as soon as she is in)
 	if not driving() then
