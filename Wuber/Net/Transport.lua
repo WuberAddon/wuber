@@ -616,7 +616,8 @@ local function priority(chan, kind, urgent, route)
 	if route then return 3 end -- the guild and group route waits with the channel
 	-- (2.9.19: a VIG proof on the channel takes its turn among the answers; behind them it never left a busy driver's outbox)
 	if chan == "CHANNEL" then
-		return (kind == "D" or kind == "X" or kind == "VG" or kind == "Q" and not W.Mod("Net.ChannelSlots").tester()) and 2 or 3
+		local slots = W.Mod("Net.ChannelSlots") -- (no such function: updated, and only /reload typed so far)
+		return (kind == "D" or kind == "X" or kind == "VG" or kind == "Q" and slots.tester and not slots.tester()) and 2 or 3
 	end
 	if WHISPER_TOO[kind] or kind == "K" then return 2 end
 	return 1

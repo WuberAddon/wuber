@@ -13,8 +13,8 @@
 --   Faction first (the maintainer's question of 13 Dec 2026, Claude's pick): every name of the walk is the faction's own;
 --   WuberNet is no place of it. 2.9.20: nobody holds WuberNet any more (W.CHANNEL_OLD_ON, off): the bridges, the looks and the
 --   swap described below are not used, but for one: a rider whom the first name does not let in (refused, or full and silent)
---   and who has listed nobody for K.RIDER_OLD_WAIT s asks there once and leaves it (W.CHANNEL_OLD_ASK, Mod.oldVisit); one on a
---   later name who does list drivers asks there too, K.AWAY_WAIT s after her window opened and at most once in K.AWAY_REST s. Why: an
+--   and who has listed nobody for K.RIDER_OLD_WAIT s asks there once and leaves it (W.CHANNEL_OLD_ASK, Mod.oldVisit); with room for
+--   two names she asks as soon as her window opens, listing somebody or not, at most once in K.AWAY_REST s for that. Why: an
 --   open driver of 2.6.5 to 2.9.19 who heard a 2.6.4 client speaks on the first name and WuberNet only. To go once those are
 --   rare. The 2.6.4 bridge: an open driver (or one in her K.AFTER s) who heard a 2.6.4 client in
 --   the last K.OLD_KEEP s (any route; the version a D, Q or R carries: Mod.noteVersion) holds WuberNet in NEXT's slot
@@ -139,6 +139,8 @@ local K = {
 	JOIN_ASK = 14,      -- (2.9.20) s after a join the game has not answered: she asks one question there ...
 	JOIN_NONE = 20,     -- ... and from here on the name is deaf when that did not come back either (neverIn); twice, four times ... as
 	--                     long while no name at all has worked: the game may be slow with every answer
+	SLOW_MORE = 10,     -- s longer than an answer that came later than that: so long the next ones are waited for (Mod.lateAnswer) ...
+	SLOW_MAX = 60,      -- ... when it came within so many s
 	ASIDE_LAPSE = 45,   -- s: the name she went to after that gave her nothing at all this long: the set-aside voices count again
 	X_ECHO = 10,        -- s her X has to come back in ...
 	X_AGAIN = 20,       -- ... else it goes once more this long after the first
@@ -232,7 +234,7 @@ local K = {
 	VISIT_CUT = 30,     -- ... this long after one cut short by her window, with room for two ...
 	VISIT_CUTS = 3,     -- ... for so many of them in K.VISIT_CUT_IN s at most
 	VISIT_CUT_IN = 600,
-	AWAY_WAIT = 4,      -- s after her window opened a rider on a later name who lists drivers asks there too ...
+	AWAY_WAIT = 1,      -- s after her window opened one with room for two names asks there, whomever she lists (S.visitAway) ...
 	AWAY_ANSWER = 4,    -- (a D there within so many s of her question answers it: every driver there says theirs within 3 s) ...
 	AWAY_STAY = 8,      -- ... leaves so many s after an answered question, else K.VISIT_STAY s after it ...
 	AWAY_REST = 3600,   -- ... and does not ask again for that long
@@ -323,6 +325,8 @@ local S = {
 	wasDeaf = {},      -- [lower name] = true: it was deaf, and nothing came on it since
 	echoOf = {},       -- [lower name] = now(): our last own message heard back on that name (2.9.20)
 	noneIn = 0,        -- how many names in a row never let her in, with none that works (neverIn)
+	left = {},         -- [lower name] = true: set aside by neverIn
+	slowJoin = 0,      -- s the game has taken for its slowest answer, and K.SLOW_MORE: neverIn waits that long (Mod.lateAnswer)
 	lockSeen = {},     -- [lower name] = now(): a lock told on that name already counted for a rider's wait
 	asideName = nil,   -- the silent name whose voices were set aside
 	askedOn = {},      -- [lower name] = now(): her last cold Q on that name (the look round passes it over, K.ROUND_ASKED)
@@ -379,10 +383,11 @@ local S = {
 	visitPlains = 0,   -- her questions to every driver there in this one
 	visitCuts = {},    -- times of those cut short by her window in the last K.VISIT_CUT_IN s
 	aloneAt = nil,     -- since when her window is open and she lists nobody
-	awayAt = nil,      -- since when it is open while she is on a later name, with room for two
+	awayAt = nil,      -- since when it is open while the first name gives her nothing, with room for two
 	awayRest = -1e9,   -- none for that reason alone before then
 	visitAway = false, -- whether the visit under way is one for that reason
 	visitD = nil,      -- now() a driver first said their D on WuberNet after her question there
+	visited = {},      -- [driver key] = now(): heard there last (Mod.farDriver)
 	-- the driver's look (2.6.6)
 	dLookFrom = nil,   -- now() her look at WuberNet began (driverLook)
 	dLooked = false,   -- that look was decided (once a session)
@@ -619,14 +624,23 @@ local function neverIn(l, place)
 	for n, e in pairs(S.echoOf) do
 		other = other or n ~= l and t - e <= K.DEAF_SEEN and not deafTo(Mod.placeOf(n)) and not BaseMod.turnedAway(n)
 	end
-	local wait = other and K.JOIN_NONE or math.min(K.JOIN_NONE * 2 ^ S.noneIn, K.DEAF_WAIT)
+	local wait = math.min(math.max(other and K.JOIN_NONE or K.JOIN_NONE * 2 ^ S.noneIn, S.slowJoin), K.DEAF_WAIT)
 	local ask = S.deafAskAt or -1e9
 	if ask < at then return Mod.deafAsk(l) end
 	-- (the game took the question, or gave it back; one that never went settles nothing)
 	if t - at < wait or t - ask < K.COLD_ECHO or math.max(S.takenAt or -1e9, S.backAt or -1e9) < ask then return end
 	S.deaf[l], S.wasDeaf[l], S.noEcho = t + (S.wasDeaf[l] and K.DEAF_KEEP or K.DEAF_FIRST), true, nil
-	S.stats.deaf, S.noneIn = (S.stats.deaf or 0) + 1, other and 0 or S.noneIn + 1
+	S.stats.deaf, S.noneIn, S.left[l] = (S.stats.deaf or 0) + 1, other and 0 or S.noneIn + 1, true
 	say("never_in", place)
+end
+
+-- (Net.Base joinAnswered) The game let her into a name only now, late s after she asked. Later than neverIn waits: the game is slow, and
+-- the names set aside before were left too early. They are places of hers again, and she waits longer from now on.
+function Mod.lateAnswer(late)
+	if late < K.JOIN_NONE or late > K.SLOW_MAX then return end
+	S.slowJoin = math.max(S.slowJoin, late + K.SLOW_MORE)
+	for l in pairs(S.left) do S.left[l], S.deaf[l], S.wasDeaf[l] = nil, nil, nil end
+	say("late_answer", math.floor(late))
 end
 
 -- B13 v4, a silent name: the name a rider is in has delivered no message at all for K.SILENT s (since its last message, or
@@ -1439,7 +1453,7 @@ function Mod.heard(kind, key, f, chanName, localID)
 	local C = chan()
 	if not l or not (C.isName and C.isName(l)) then return nil end
 	S.msgAt[l], S.deaf[l], S.wasDeaf[l] = now(), nil, nil -- (B13 v4: the name delivered a message)
-	if kind == "D" and isOld(l) then S.visitD = S.visitD or now() end
+	if kind == "D" and isOld(l) then S.visitD, S.visited[key] = S.visitD or now(), now() end
 	if S.noEcho == l then S.noEcho = nil end
 	local live = lower(W.CHANNEL)
 	local scale = W.Mod("Net.ChannelScale")
@@ -2082,10 +2096,11 @@ end
 -- driver she lists, K.VISIT_STAY s after her question (visitPlain asks again meanwhile), or after K.VISIT_MAX s; WuberNet is left then. Not again before K.VISIT_REST
 -- s (K.VISIT_REST_ONE; K.VISIT_CUT when her window shut before an answer), nor for CHK.REFUSED_KEEP s once WuberNet refused
 -- her: the game may keep a refused name in her list, and with it the place. The second result: not yet, but within seconds (coldNod waits for it).
--- A rider who does list drivers, but not from the first name, lacks those who speak on the first name and WuberNet only, for minutes, or for
--- good when no table names them. With room for two names she asks there as well (S.visitAway): K.AWAY_WAIT s after her window opened,
+-- Also when she does list drivers of her own name, she lacks those who speak on the first name and WuberNet only, for minutes, or for good
+-- when no table names them. So with room for two names she asks there first of all (S.visitAway): K.AWAY_WAIT s after her window opened,
 -- one question that every driver there answers with their D, one more when that was not answered (visitPlain); she leaves K.AWAY_STAY s
--- after an answered one, and does not ask again for K.AWAY_REST s. Tables, lists and her own requests keep the rows from then on, as for any driver.
+-- after an answered one, and does not ask for that reason again for K.AWAY_REST s. The table of one of them, asked in turn, keeps the
+-- others' rows from then on (Mod.farDriver).
 function Mod.oldVisit()
 	local C, t, here = chan(), now(), lower(W.CHANNEL)
 	local one = C.Name and lower(C.Name(1))
@@ -2095,11 +2110,11 @@ function Mod.oldVisit()
 	local lost = rider and (here ~= one or S.noEcho == one or C.refuses ~= nil and C.refuses(one)) -- (the first name gives her nothing)
 	local away = lost and Mod.riderFree() >= 2 and not (W.RideActive and W.RideActive())
 	S.awayAt = away and (S.awayAt or t) or nil
-	local may = lost and alone or away and (not S.visitAt or S.visitAway)
+	local may = lost and alone or away
 	if S.visitAt then
 		local stay = S.visitAway and visitAnswered() and K.AWAY_STAY or K.VISIT_STAY
 		local waited = S.rOldQAt >= S.visitAt and t - S.rOldQAt >= stay
-		if may and not waited and t - S.visitAt < K.VISIT_MAX then return true, false end
+		if (S.visitAway and away or not S.visitAway and lost and alone) and not waited and t - S.visitAt < K.VISIT_MAX then return true, false end
 		if BaseMod.turnedAway(oldName()) then worldState().oldNo = clock() end
 		if S.rOldQAt < S.visitAt then S.visitRest = math.min(S.visitRest, t + K.VISIT_REST) end -- (she never got to ask)
 		-- (she shut the window before an answer: when she opens it again she does not wait the whole rest)
@@ -2116,19 +2131,26 @@ function Mod.oldVisit()
 		return false, false
 	end
 	-- (not in a fight: no channel can be left in one, neither her own for WuberNet nor WuberNet again)
-	local rest = alone and S.visitRest or math.max(S.visitRest, S.awayRest)
-	if not may or S.look or t < rest or W.InCombat() or (C.off and C.off()) or (C.usable and C.usable(oldName()) ~= true) then return false, false end
+	if not may or S.look or t < S.visitRest or W.InCombat() or (C.off and C.off()) or (C.usable and C.usable(oldName()) ~= true) then return false, false end
 	local no, free = tonumber(worldState().oldNo), Mod.riderFree()
 	if free < 1 or no and clock() - no < ((C.CHK and C.CHK.REFUSED_KEEP) or 21600) then return false, false end
 	local since = indexOf(W.CHANNEL) and not BaseMod.turnedAway(here) and S.inSince[here]
 	if not since then return false, false end
 	since = math.min(since, BaseMod.joinedAt(here) or since) -- (inSince is written by the look every K.TICK s)
-	if alone and (t - since < K.SWAP_NOD or t - S.aloneAt < K.RIDER_OLD_WAIT) then return false, true end
-	if not alone and math.min(t - since, t - S.awayAt) < K.AWAY_WAIT then return false, false end
-	S.visitAt, S.visitPlains, S.visitRest, S.visitAway = t, 0, t + (free < 2 and K.VISIT_REST_ONE or K.VISIT_REST), not alone
+	local first = away and t >= S.awayRest
+	if first and math.min(t - since, t - S.awayAt) < K.AWAY_WAIT then return false, alone end
+	if not first and not alone then return false, false end
+	if not first and (t - since < K.SWAP_NOD or t - S.aloneAt < K.RIDER_OLD_WAIT) then return false, true end
+	S.visitAt, S.visitPlains, S.visitRest, S.visitAway = t, 0, t + (free < 2 and K.VISIT_REST_ONE or K.VISIT_REST), first
 	S.stats.riderBridges = S.stats.riderBridges + 1
 	say("old_visit", here)
 	return true, false
+end
+
+-- (2.9.20, for her question in turn) Whether this rider heard that driver on WuberNet in the last hour, in a visit: where they speak she is not.
+function Mod.farDriver(key)
+	local at = S.visited[key]
+	return at ~= nil and now() - at < K.AWAY_REST
 end
 
 -- Whether this rider holds WuberNet now as her second name (her reasons, riderOldWant, and K.AFTER s after the last of
@@ -2185,7 +2207,8 @@ function Mod.riderOldTick()
 	if not swapped and not Mod.riderBridgeOn() then return end
 	local name = oldName()
 	local l = name:lower()
-	if not indexOf(name) or S.pending[l] or S.leaving[l] then return end
+	-- (2.9.20: once the game has let her in she asks, not only at the look K.JOIN_LOOK s after the join)
+	if not indexOf(name) or S.pending[l] and not (S.visitAt and BaseMod.noAnswerSince(name) == nil) or S.leaving[l] or BaseMod.turnedAway(name) then return end
 	-- (swapped, WuberNet is her only name: W.OnNetwork, which asks for her faction name, is not asked)
 	if not (swapped or (W.OnNetwork and W.OnNetwork())) or silenced() or type(W.SendChannelOn) ~= "function" then return end
 	local t = now()
@@ -2416,7 +2439,7 @@ function Mod.reset()
 	S.eatsAt = nil
 	S.bridges, S.leftAt, S.x = {}, {}, nil
 	S.msgAt, S.inSince, S.aside, S.lockSeen, S.asideName = {}, {}, {}, {}, nil
-	S.noneIn = 0
+	S.noneIn, S.left, S.slowJoin = 0, {}, 0
 	S.deaf, S.wasDeaf, S.echoOf, S.deafName, S.noEcho, S.deafAskAt, S.deafSilent = {}, {}, {}, nil, nil, nil, nil
 	S.lastJoin, S.lastLive, S.liveSince, S.loadAt = -1e9, nil, -1e9, -1e9
 	S.sentAt, S.echoAt, S.lastChan, S.places, Mod.silentAt = nil, -1e9, nil, {}, nil
@@ -2430,7 +2453,7 @@ function Mod.reset()
 	S.rbUntil, S.rbOn, S.lookFrom, S.looked, S.rOldQIn, S.rOldQAt, S.rbJoinLook = -1e9, false, nil, false, nil, -1e9, nil
 	S.swapAt, S.swapListAt, S.swapRest = nil, nil, -1e9
 	S.visitAt, S.visitRest, S.visitCuts, S.visitPlains, S.aloneAt = nil, -1e9, {}, 0, nil
-	S.awayAt, S.awayRest, S.visitAway, S.visitD = nil, -1e9, false, nil
+	S.awayAt, S.awayRest, S.visitAway, S.visitD, S.visited = nil, -1e9, false, nil, {}
 	S.dLookFrom, S.dLooked = nil, false
 	S.stats = freshStats()
 end

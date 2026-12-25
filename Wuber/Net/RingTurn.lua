@@ -3,7 +3,7 @@
 --   driver for her table every K.POLL seconds, a different one each time, and hears every open driver from it; the told rows
 --   under section C's rules. Moved out of Net.RingRider whole (no behaviour change); its constants stay in RingRider's K.
 -- API: Mod.passed (Net.ChannelScale: drivers passed on in a D); for Net.RingRider only: Mod.on, Mod.TT, Mod.min, Mod.old,
---   Mod.candidates, Mod.active, Mod.step, Mod.heard, Mod.expire; for tests: Mod.pickHint
+--   Mod.candidates, Mod.active, Mod.step, Mod.heard, Mod.expire; for Net.Rings: Mod.keepFar; for tests: Mod.pickHint
 -- Internals: TT (the state of the turns), updated, turnActive, openCandidates, pollPool, recheckOrder, pickNext, pickHint, askTurn, recheckSoon,
 --   askUnknown, askOldAgain, openBurst, failover, passAsk, turnStep, applyTurnRow, turnHeard, turnAudit, expireTurn, shuffleRank
 -- Uses: Core.Base; at call time Net.RingRider (K, L, Mod.inner: its helpers), Net.Base (fb, NETK, now), Net.RingList (the
@@ -50,6 +50,8 @@ local TT = {
 	nextAt = 0,       -- the next turn
 	openAt = nil, thirdAt = nil, rest = nil, -- the opening: when, when the third may go, who is left to be the third
 	gotAt = nil,      -- when the last table came
+	farAt = nil,      -- when a driver heard on WuberNet was last asked (K.FAR_ASK)
+	far = {},         -- key -> { from, at, heard }: another of them named that one open last (Mod.keepFar)
 	failAt = -1000,   -- the last failover
 	said = {},        -- key -> { driver key -> true }: what each driver's last table carried
 	ban = {},         -- "teller|key" -> until: a sole row of hers that nobody confirmed, not taken from her again
@@ -215,6 +217,12 @@ local function recheckOrder()
 	return list
 end
 
+-- (2.9.20) Whether that driver speaks where this rider is not: heard in a visit to WuberNet.
+local function farDriver(key)
+	local slots = W.Mod("Net.ChannelSlots")
+	return slots.farDriver ~= nil and slots.farDriver(key)
+end
+
 -- The next driver of a turn (nil: nobody to ask).
 -- Second value: when the turn may ask again, when the only one left is the driver asked last under K.SAME_GAP s ago.
 local function pickNext(t, except)
@@ -244,6 +252,13 @@ local function pickNext(t, except)
 	local la = except and TT.asked[except]
 	local same = la and la.alive and t - la.at < K.SAME_GAP -- (an unanswered one is asked again at the next turn)
 	if #first + #told == 0 and except and not same then first, told = pollPool(t, nil, true) end
+	if not TT.farAt or t - TT.farAt >= K.FAR_ASK then
+		local far = {}
+		for _, list in ipairs({ first, told }) do
+			for _, e in ipairs(list) do if farDriver(e.key) then far[#far + 1] = e end end
+		end
+		if #far > 0 then return far[math.random(1, #far)] end
+	end
 	if #told > 0 and not TT.lastTold then
 		-- a told row is asked herself before her K.ROW_LIFE runs out: one held a third of it (her own word, or her row goes);
 		-- a row one teller alone gives first (it goes at K.ROW_LIFE unless she answers herself), then the oldest
@@ -341,6 +356,7 @@ local function askTurn(e, t, why)
 	TT.asked[e.key] = { at = t, rec = rec, told = isTold, tellers = tellers, why = why, probe = d == nil or nil }
 	TT.miss[e.key] = { prev = TT.miss[e.key] and TT.miss[e.key].last or nil, last = t }
 	TT.last, TT.lastTold, TT.lastRecheck = e.key, isTold, e.recheck == true
+	if farDriver(e.key) then TT.farAt = t end
 	TT.st.asked = TT.st.asked + 1
 	TT.st[why] = (TT.st[why] or 0) + 1
 	if isTold then TT.st.toldAsked = TT.st.toldAsked + 1 end
@@ -446,6 +462,7 @@ end
 local function failover(t, failed)
 	if t - TT.failAt < K.FAILOVER then return end
 	if TT.pollAt and TT.failAt >= TT.pollAt then return end -- (one failover per turn at most: a slow driver starts no storm)
+	if farDriver(failed) then TT.farAt = nil end -- (no table came: another of them)
 	local e = pickNext(t, failed)
 	if e and e.key ~= failed and askTurn(e, t, "failover") then TT.failAt = t end
 end
@@ -581,6 +598,23 @@ local function soleRows(from)
 	return n
 end
 
+-- (2.9.20, Net.Rings expire) The row of a driver heard in a visit to WuberNet, where this rider does not listen, has run out. When another
+-- of them named that driver in a table since, it goes on as that table's row (told: asked before a booking, and gone K.ROW_LIFE s
+-- after the last table that names it), instead of going until the next one comes. Returns whether it stays.
+function Mod.keepFar(d, t)
+	local v = type(d) == "table" and not d.told and TT.far[d.key]
+	if not v or t - v.at >= K.ROW_LIFE or v.heard < (d.heard or 0) then return false end
+	TT.far[d.key] = nil
+	if d.state == "paused" or not farDriver(d.key) or TT.caught[v.from] or not usable(d.key, t) then return false end
+	d.told, d.toldBy, d.toldAt, d.toldAge = true, v.from, v.at, v.at - v.heard
+	d.heard, d.whisperAt = v.heard, v.heard
+	d.state, d.saidState = d.saidState or d.state, nil
+	L.told[d.key] = { vouchers = { [v.from] = v.at }, firsts = {}, tellers = { [v.from] = true }, since = v.at }
+	TT.st.farKept = (TT.st.farKept or 0) + 1
+	L.changed = true
+	return true
+end
+
 -- One row of a table from driver "from" (rules in the header of this section).
 -- waited (2.9.15): it was taken before and waited for the question of Net.Beacons Mod.list ({ w }: who else had vouched for it).
 local applyTurnRow
@@ -634,6 +668,7 @@ function applyTurnRow(row, from, place, t, me, askedAt, waited)
 		-- One change is shown before her answer: a busy driver who is open again, at the price she gave herself. It puts nobody
 		-- behind, so no question of its own leaves for it: she is asked at the next turn, in another driver's place
 		local st = I().STATE[row.state]
+		if st and st ~= "paused" and farDriver(key) and farDriver(from) then TT.far[key] = { from = from, at = t, heard = t - row.age } end
 		if row.mark == 1 and st and st ~= "paused" and ((d.saidState or d.state) ~= st or d.price ~= row.price) then
 			TT.recheck[key] = t
 			TT.st.conflicts = (TT.st.conflicts or 0) + 1

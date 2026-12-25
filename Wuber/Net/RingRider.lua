@@ -100,6 +100,8 @@ local K = {
 	PASS_SPREAD = 8,               -- 2.9.11: a driver passed on otherwise than I show them (Net.RingTurn, Mod.passed) is asked within this
 	PASS_ASKS = 6,                 -- long, at most this many of them in K.POLL s (inside NETK.Q_CAP, as every question)
 	PASS_WRONG = 2,                -- a driver whose passed-on news was wrong this often in K.SOLE_BAN s passes on nothing more to me for as long
+	FAR_ASK = 80,                  -- 2.9.20: turns: a driver heard in a visit to WuberNet (Net.ChannelSlots farDriver) is asked this often: their
+	                               -- table names the others who speak where this rider is not, whose rows would go after K.ROW_LIFE
 	SAME_GAP = 60,                 -- a turn goes to the driver it asked last only this long after that question (a lone driver: once a minute)
 	TURN_KEEP = 60,                -- a table is read this long after the question it answers
 	ROW_LIFE = 150,                -- a table row lives this long after the last table that carried it, unless the driver speaks herself

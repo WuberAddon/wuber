@@ -583,9 +583,12 @@ function Mod.joinAnswered(name, refused)
 	local n = joinName(name)
 	if not n or refused and not waiting[n] and not silent[n] and now() - (joinAt[n] or -1e9) > ANSWER_LATE then return end
 	if refused and W.CHANNEL_CYCLE_ON and W.Mod("Net.Channels").provenIn(n) then return end -- (she is heard there: a stray notice)
+	local late = not refused and (waiting[n] or silent[n]) and joinAt[n] and now() - joinAt[n]
 	waiting[n], silent[n], turned[n] = nil, nil, refused and W.CHANNEL_CYCLE_ON and true or nil
 	local C = not refused and W.CHANNEL_CYCLE_ON and W.Mod("Net.Channels")
 	if C and C.letIn then C.letIn(n) end
+	local slots = late and W.Mod("Net.ChannelSlots")
+	if slots and slots.lateAnswer then slots.lateAnswer(late) end -- (2.9.20)
 end
 -- Whether a listed name may count as joined; whether the game refused it; when we last asked to join it (nil: not this session).
 function Mod.answered(name)

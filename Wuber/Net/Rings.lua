@@ -570,8 +570,9 @@ end
 function Mod.expire()
 	local B = base()
 	local t, NETK, gone = B.now(), B.NETK, false
+	local keepFar = W.Mod("Net.RingTurn").keepFar -- (2.9.20)
 	for key, d in pairs(W.drivers) do
-		if not lives(d, t, NETK) then
+		if not lives(d, t, NETK) and not (keepFar and keepFar(d, t)) then
 			W.drivers[key] = nil
 			if W.FindLog then W.FindLog.Dropped(key) end
 			gone = true
