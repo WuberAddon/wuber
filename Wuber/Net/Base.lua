@@ -13,7 +13,7 @@
 --   joinReady, gameNumbersFree, holdGameNumbers (2.7.3: /1 and /2 are General's and Trade's for KEEP_FREE_WAIT s; giveBackGameNumbers),
 --   nameLetters, hideChannel, isOurChannel, localInt, myKey, netInt, now, pruneSeen,
 --   rememberSeen, rideId, seenList, away, backOnline, longGone, whisperedRecently, junkReply, lateHandler, netHandler; hook slot
---   W.NetCount, W.NetSample, NETK.COUNT_MINUTES, W.NetHeard, W.NetHeardCounts, NETK.HEARD_KEEP, NETK.HEARD_MAX (this session's figures for /wuber netreport: W.net.{minutes,seen,since,joins,firstDriverAt,drivers,most});
+--   W.NetCount, W.NetSample, NETK.COUNT_MINUTES, W.NetHeard, W.NetHeardCounts, NETK.HEARD_KEEP, NETK.DRIVERS_MAX (this session's figures for /wuber netreport: W.net.{minutes,seen,since,joins,firstDriverAt,drivers,most});
 --   onJoined (set by Net.Beacons); accessor resetJoinTry; channelSent (Net.Transport tells every channel send's outcome),
 --   joinAsked, joinAnswered, answered, waitingJoin, turnedAway, joinedAt, slowUntil (2.9.17: a join counts once the game has answered it),
 --   joinRefused, barred, repairing: a refused channel is given up, NETK.{LOST_AFTER,BAR_WAITS}; counters
@@ -350,7 +350,7 @@ end
 -- Busy realms: how many open drivers this client hears. W.net.drivers[route][key] = when last heard ("whisper": her own D by
 -- whisper; "table": a row of another's table; "channel": her own D on a channel). The report prints counts, never a key.
 NETK.HEARD_KEEP = 3600  -- the report counts the drivers heard this recently
-NETK.HEARD_MAX = 500    -- names held a route at most
+NETK.DRIVERS_MAX = 500  -- names held a route at most (2.9.20: a name of its own. Net.Heard, which loads later, set NETK.HEARD_MAX to its 8 sellers)
 W.net.drivers, W.net.most = { whisper = {}, table = {}, channel = {} }, 0
 local held = {} -- route -> names held
 function W.NetHeard(route, key)
@@ -358,13 +358,13 @@ function W.NetHeard(route, key)
 	if not list then return end
 	local t = now()
 	if not list[key] then
-		if (held[route] or 0) >= NETK.HEARD_MAX then
+		if (held[route] or 0) >= NETK.DRIVERS_MAX then
 			local n = 0
 			for k, at in pairs(list) do
 				if t - at >= NETK.HEARD_KEEP then list[k] = nil else n = n + 1 end
 			end
 			held[route] = n
-			if n >= NETK.HEARD_MAX then return end
+			if n >= NETK.DRIVERS_MAX then return end
 		end
 		held[route] = (held[route] or 0) + 1
 	end
