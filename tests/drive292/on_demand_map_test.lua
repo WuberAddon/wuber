@@ -51,9 +51,10 @@ test("on demand map: five offline spots, one sender, no automatic request or inv
 	ok(row and row.mapSpots, "a real beacon reached the rider")
 	eq(#row.mapSpots, 5, "one pin per spot")
 	local mod = W.Mod("UI.Rider.WorldMap")
-	W.UI.Fold.IsUnfolded = function() return true end
+	W.UI.Fold.IsUnfolded = function() return true end -- stub: the standalone map holder has no phone to unfold
 	local holder = r.env.CreateFrame("Frame", nil, r.env.UIParent)
 	holder:SetSize(360, 544)
+	holder:SetPoint("TOPLEFT", r.env.UIParent, "TOPLEFT", 400, -100)
 	mod.Build(holder)
 	mod.Show("world")
 	local wm = mod.cache.maps[holder]
@@ -62,7 +63,7 @@ test("on demand map: five offline spots, one sender, no automatic request or inv
 		local pin = wm.pins[i]
 		eq(pin.key, "blue sky")
 		ok(pin.askPlace and pin.askPlace ~= "Orgrimmar")
-		pin:Click()
+		r:clickOn(pin)
 		eq(r.chatBox, "/w Blue-Sky " .. pin.askPlace .. "?", "draft names the captain and the clicked spot")
 	end
 	ok(not W.ride, "no booking without a rider decision")
@@ -86,9 +87,9 @@ test("on demand map: moves replace old pins, shared locations collapse and the c
 	eq(#d.NetBeacon().mapSpots, 4, "shared destination")
 	peer.place = "Orgrimmar"
 	local near = d.Here
-	d.Here = function() return false end
+	d.Here = function() return false end -- stub: simulate a distant unit in the same zone
 	eq(#d.NetBeacon().mapSpots, 4, "no nearby Warlock")
-	d.Here = function() return true end
+	d.Here = function() return true end -- stub: move it into view without changing the reported zone
 	eq(#d.NetBeacon().mapSpots, 5, "nearby live Warlock")
 	d.Here = near
 	disconnect()
