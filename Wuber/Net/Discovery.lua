@@ -1186,6 +1186,7 @@ local function maybeGossip(addr, key, kind, f)
 	if W.RINGS_ON then tables = W.Mod("Net.RingList").on() == true end -- rings
 	if W.RINGS_ON and tables and kind == "Q" and type(f) == "table" and W.Mod("Net.RingList").turnQ(f) and W.DriverBeacon and W.DriverBeacon() then return end -- rings
 	local t = now()
+	if W.RINGS_ON and tables and not amFounder() and W.Mod("Net.Rings").namesKnown(key, kind, f) then return end -- rings
 	local last = fb.kSentTo[key]
 	if last and t - last < NETK.GOSSIP_PEER_GAP then return end
 	local founderQ = kind == "Q" and amFounder()

@@ -25,6 +25,8 @@ test("pitrickle recheck for just-asked driver is not dropped", function()
 	for k in pairs(TT.recheck) do TT.recheck[k] = nil end
 	TT.last = k1
 	TT.recheck[k1] = base.now()
+	-- (just asked: else the client asks them by itself in these two seconds, and their answer rightly ends the recheck)
+	base.fb.qAt[k1] = base.now()
 	TT.turns = 0
 	TT.confirmDue = nil
 	TT.nextAt = base.now() + 1

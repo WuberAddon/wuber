@@ -155,6 +155,7 @@ local K = {
 	PUBLIC_GAP = 2.5,   -- s from one D there to the next public answer, ...
 	PUBLIC_BUSY = 6,    -- ... twice that from this many D there in a minute on
 	PUBLIC_MAX = 4,     -- public answers of one driver in K.COLD_WINDOW s at most (Net.Channels lets a driver send six messages a minute there)
+	PUBLIC_ROUNDS = 2,  -- ... and with this many given none for the whole list any more: the rest is for riders who list nobody (2.9.18)
 	PUBLIC_KEEP = 20,   -- s a question waits for one
 	PUBLIC_CROWD = 5,   -- this many riders asking there within ...
 	PUBLIC_NEAR = 10,   -- ... this many s are a crowd: one D of each driver then costs less than a whisper to each rider
@@ -1756,7 +1757,8 @@ local coldKnown
 -- the rider asks again. A D there serves everybody who asked before it, so ONE driver says it, soon; the others hear it and are
 -- silent. More come only for riders who asked after it, K.PUBLIC_GAP s apart. (Before, each driver out of answers said one
 -- at once and none for a minute: when many riders came, all of them spoke in the same second, and who asked after it waited
--- three minutes.) Only while the name is quiet enough for the governor (Net.ChannelScale's K.T a minute).
+-- three minutes.) 2.9.18: on a loud name too (Net.ChannelScale's K.T a minute), at the longer gap: the drivers' own lines
+-- make it loud (questions are not counted), and one D serves every rider who waits. Only the rush's round is left out there.
 local function publicOf(l)
 	local P = S.public[l]
 	if not P then P = { asked = -1e9, crowd = -1e9, came = {} } S.public[l] = P end
@@ -1801,6 +1803,8 @@ function Mod.publicLook(l)
 	-- (the last D there of a driver riders can list, or mine; how many in the last minute, and since the last of these riders came)
 	local mine, n, after, known = S.saidAt[l] or -1e9, 0, 0, {}
 	local last = mine
+	local B, scale, C = W.Mod("Net.Beacons"), W.Mod("Net.ChannelScale"), chan()
+	local loud = scale.rate and scale.K and scale.rate() >= scale.K.T
 	for _, k in ipairs(coldKnown(l)) do known[k] = true end
 	for _, e in ipairs(S.openAt[l] or {}) do
 		if t - e.at < 60 then
@@ -1812,17 +1816,16 @@ function Mod.publicLook(l)
 	if last >= P.asked then -- (everybody whom no whisper answers has heard one: mine once they have all come, for the whole list)
 		local came = 0
 		for _, e in ipairs(P.came) do if since - e.at < K.PUBLIC_NEAR then came = came + 1 end end
-		if mine >= since or after >= K.PUBLIC_ALL or came < 2 then return end -- (one rider alone gets the list by whisper from that driver)
+		if mine >= since or after >= K.PUBLIC_ALL or came < 2 or loud or publicGiven(t) >= K.PUBLIC_ROUNDS then return end -- (one rider alone gets the list by whisper from that driver)
 		if P.rest ~= since then
 			P.rest = since
 			return publicDue(l, math.max(0, since + K.PUBLIC_REST - t) + math.random() * K.PUBLIC_OVER)
 		end
 	else
-		local gap = K.PUBLIC_GAP * (n >= K.PUBLIC_BUSY and 2 or 1)
+		local gap = K.PUBLIC_GAP * ((loud or n >= K.PUBLIC_BUSY) and 2 or 1)
 		if t - last < gap then return publicDue(l, last + gap - t + math.random() * K.PUBLIC_SPREAD) end
 	end
-	local B, scale, C = W.Mod("Net.Beacons"), W.Mod("Net.ChannelScale"), chan()
-	if scale.rate and scale.K and scale.rate() >= scale.K.T or publicGiven(t) >= K.PUBLIC_MAX or C.room and not C.room() then return end
+	if publicGiven(t) >= K.PUBLIC_MAX or C.room and not C.room() then return end
 	local b = B.beaconFor and B.beaconArgs and B.beaconFor(nil)
 	if b and W.SendChannel("D", B.beaconArgs(b, "")) then
 		S.publicAt[#S.publicAt + 1] = t
