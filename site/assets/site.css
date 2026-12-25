@@ -445,6 +445,8 @@ a.btn[href*="curseforge"]:hover,a.btn[href*="curseforge"]:focus-visible,a.btn[hr
 .growing-note:last-child{margin-bottom:0}
 @media (max-width:640px){.growing-band{padding:44px 0}.growing-card,.growing-card-compact{padding:18px 16px}.growing-grid,.growing-grid-helper{grid-template-columns:1fr}.growing-actions{width:100%}.growing-actions .btn{flex:1 1 100%}}
 /* bug report page */
+.hero-text .news-bug{margin-top:-8px}
+.bug .bug-get{margin:0 0 14px;color:var(--text)}
 .bug-head{padding:18px 0 14px}
 .bug-head h1{font-size:clamp(1.8rem,4vw,2.3rem);margin-bottom:.2em}
 .bug-head .lede{margin:0}

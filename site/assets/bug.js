@@ -16,7 +16,7 @@
 
   var IS_REPORT = "This is a Wuber bug report. Now press Send.";
   var IS_CUT = "This is very long. We will send the first part. Now press Send.";
-  var NOT_REPORT = "This is not a Wuber bug report, but you can still send it. To get a report: open Wuber in the game, go to Settings and press Bug report.";
+  var NOT_REPORT = "This is not a Wuber bug report, but you can still send it. To get a report: type /wuber bug in the game.";
   var EMPTY = "Paste your bug report first, or write what went wrong.";
   var WAIT = "You sent a lot in a short time. Please wait one minute, then press Send again.";
   var TOMORROW = "You sent a lot today. Please send this one tomorrow, or ask in #help on our Discord.";
