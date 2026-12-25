@@ -368,6 +368,14 @@ function Kept.of(here, key, addr)
 	if Kept.shape(e) and same(e.by, addr) then return e.p end
 end
 
+-- (2.9.20, Net.RingTurn) Whether a proof of this driver's is saved for the world I am in. It gives nobody a mark: only their own D
+-- claims it, and the saved text is checked then.
+function Mod.saved(key)
+	local here, all = W.RulesetKnown(), type(W.db) == "table" and W.db.vigKept
+	local of = type(all) == "table" and here and all[here]
+	return type(of) == "table" and Kept.shape(of[key]) or false
+end
+
 function Kept.put(here, key, text, by)
 	local db = W.db
 	if type(db) ~= "table" or type(here) ~= "string" or type(by) ~= "string" or #by > 80 then return end

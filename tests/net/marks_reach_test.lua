@@ -6,6 +6,7 @@ local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local Swarm = dofile(T.dir .. "/lib/swarm.lua")(T.H)
 local V = dofile(T.dir .. "/lib/vig.lua")
+local R = dofile(T.dir .. "/lib/rings.lua")(T)
 
 local GOLD, ME, OTHER = "Vig Lock", "Gold Rider", "Pop Lock"
 local TWIN = "Vig Lock-CAMWOW EU4 Realm 7"
@@ -337,6 +338,98 @@ for _, how in ipairs({ "reload", "login" }) do
 		T.clean(w)
 	end)
 end
+
+-- a table of a teller's, by whisper: these drivers, open
+local function tableFrom(w, r, from, names)
+	local rows = {}
+	for _, n in ipairs(names) do rows[#rows + 1] = { name = n, state = "o", price = 6000, age = 3, mark = 1 } end
+	local fields = r.W.Mod("Net.RingList").buildZ("f", rows, nil, "Ratchet")
+	w:inject(from, r.W.Encode("Z", unpack(fields)), "WHISPER", r)
+end
+
+test("marks kept: a driver known from a table only, whose proof is saved, is asked first and at once: gold within ten seconds, nothing on the table's word", function()
+	for seed = 1, 3 do
+		local w = T.newWorld({ seed = seed })
+		local r = R.rider(w, ME, { rewrite = R.onLists, packed = true, turn = true })
+		V.use(r.W)
+		w:splitChannel(r, "lonely")
+		r.W.Mod("Net.Rings").K.MIN_VER = r.W.VERSION
+		r.W.db.vigKept = { [r.W.RulesetKnown()] = { [r.W.Key(GOLD)] = { p = (V.proof(GOLD)), by = GOLD, at = r.env.time() } } }
+		T.settle(w)
+		local names, TELLER = { "Ann Told", "Bea Told", "Cyd Told", "Dot Told", GOLD, "Eve Told", "Fay Told" }, "Pop Teller"
+		for _, n in ipairs(names) do w:addBot(n, { spot = "Ratchet" }) end
+		w:addBot(TELLER, { spot = "Ratchet" })
+		V.hear(w, r, TELLER, { ver = r.W.VERSION, chat = "WHISPER" })
+		r.W.UI.Toggle(true)
+		local told, asked, others, gold = nil, nil, 0, nil
+		local seen = #T.msgs(w, "Q", ME, "WHISPER")
+		for t = 1, 90 do
+			w:advance(1)
+			local row = r.W.drivers[r.W.Key(GOLD)]
+			if row and row.told then
+				told = told or t
+				eq(r.W.IsVig(GOLD), false, "no gold on the table's word")
+			end
+			if told and not gold and r.W.IsVig(GOLD) then gold = t end
+			local qs = T.msgs(w, "Q", ME, "WHISPER")
+			for i = seen + 1, #qs do
+				if qs[i].target == TELLER and not told then
+					tableFrom(w, r, TELLER, names)
+				elseif qs[i].target == GOLD then
+					asked = asked or t
+					V.hear(w, r, GOLD, { flag = "1", held = "1", chat = "WHISPER", ver = r.W.VERSION })
+				elseif told and not asked and qs[i].target ~= TELLER then
+					others = others + 1
+				end
+			end
+			seen = #qs
+			if gold then break end
+		end
+		local tag = "seed " .. seed .. ": "
+		ok(told, tag .. "setup: listed from the table")
+		ok(asked and asked - told <= 4, tag .. "asked " .. tostring(asked and asked - told) .. " s after the table")
+		eq(others, 0, tag .. "other told drivers asked before")
+		ok(gold and gold - told <= 10, tag .. "gold " .. tostring(gold and gold - told) .. " s after the table")
+		T.clean(w)
+	end
+end)
+
+test("marks kept: while the window is open a driver with the mark, and a favourite, are asked before their channel row lapses, and stay listed by their own answer", function()
+	for seed = 1, 3 do
+		local w = T.newWorld({ seed = seed })
+		local r = client(w, ME)
+		T.settle(w)
+		Swarm.setWindow(r, true)
+		w:advance(5)
+		proven(w, r, GOLD)
+		local FAV, all = "Fay Lock", { GOLD, "Fay Lock" }
+		for i = 1, 22 do all[#all + 1] = "Dr" .. string.char(96 + i) .. " Lock" end
+		r.W.db.favs[r.W.Key(FAV)] = true
+		local function say(name, chat) V.hear(w, r, name, { flag = name == GOLD and "1" or "", held = name == GOLD and "1" or "", chat = chat, ver = r.W.VERSION }) end
+		for _, n in ipairs(all) do say(n) end
+		r.W.WhisperRound = function() end -- (the window's own rounds are off here: only the question before the end counts)
+		local seen, n, off = #T.msgs(w, "Q", ME, "WHISPER"), {}, {}
+		for t = 1, 400 do
+			w:advance(1)
+			local qs = T.msgs(w, "Q", ME, "WHISPER")
+			for i = seen + 1, #qs do
+				local to = qs[i].target
+				n[to] = (n[to] or 0) + 1
+				if to == GOLD or to == FAV then say(to, "WHISPER") end
+			end
+			seen = #qs
+			for _, name in ipairs({ GOLD, FAV }) do
+				local row = r.W.drivers[r.W.Key(name)]
+				if not row or row.told then off[name] = off[name] or t end
+			end
+		end
+		local tag = "seed " .. seed .. ": "
+		eq(off[GOLD], nil, tag .. "the one with the mark is gone after")
+		eq(off[FAV], nil, tag .. "the favourite is gone after")
+		ok((n[GOLD] or 0) <= 5 and (n[FAV] or 0) <= 5, tag .. "questions: " .. tostring(n[GOLD]) .. ", " .. tostring(n[FAV]))
+		T.clean(w)
+	end
+end)
 
 test("marks kept: the saved text is never believed: another sender, no claim, another world, a revoked number", function()
 	-- somebody else under the same name (another server of the type) gets nothing from it

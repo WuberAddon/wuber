@@ -467,6 +467,21 @@ local function failover(t, failed)
 	if e and e.key ~= failed and askTurn(e, t, "failover") then TT.failAt = t end
 end
 
+-- (2.9.20) A driver I know from another's table only, whose proof I have saved (Net.Vig), is asked at once, not at one of the next
+-- turns: only their own D brings the mark, the price and the place in the order that go with it. One a second, each once in K.OPEN_SKIP s.
+local function askSaved(t)
+	local best
+	for key, d in pairs(W.drivers) do
+		if d.told and L.told[key] and not L.old[key] and d.state ~= "paused" and (not best or key < best.key) then
+			local q = base().fb.qAt[key]
+			if not (q and t - q < K.OPEN_SKIP) and usable(key, t) and W.Mod("Net.Vig").saved(key) then
+				best = { key = key, name = d.name, addr = d.addr or d.name }
+			end
+		end
+	end
+	if best then askTurn(best, t, "saved") end
+end
+
 -- Every second while the window is open and turns are on.
 local function turnStep(t)
 	local fb = base().fb
@@ -538,6 +553,7 @@ local function turnStep(t)
 		TT.rest = nil
 	end
 	if TT.freshAt then fillSoon(t) end
+	askSaved(t)
 	if t >= TT.nextAt then
 		-- every K.UNKNOWN_EVERY-th turn asks a name of unknown version instead (and any turn with nobody else to ask); a
 		-- confirm turn is no such turn and is not counted: rows are waiting for a table
