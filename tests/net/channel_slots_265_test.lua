@@ -272,7 +272,9 @@ test("channel slots 265: B3 a rider sends no channel message but her cold ask; a
 		-- (2.9.9: no ride in an hour with the window open: ten questions on stops in ten minutes)
 		ok(stops <= 60, r.player.name .. "'s hour on stops: " .. stops)
 		-- (2.9.6: and with fewer than five drivers heard her look rounds', nine an hour on names nobody else is on)
-		ok(n <= 2 + 9, r.player.name .. " sent at most her cold ask and her look rounds' on a channel (" .. n .. ")")
+		-- (2.9.17: and one on her own name before the first round, as she knew these drivers and never asked there; without it
+		-- they took her for a rider of another name and said their D there too)
+		ok(n <= 2 + 9 + 1, r.player.name .. " sent at most her cold ask and her look rounds' on a channel (" .. n .. ")")
 		for k in pairs(kinds) do eq(k, "Q", r.player.name .. "'s channel kind") end
 	end
 	local n, kinds, stops = channelSends(w, ANITA, t0)
