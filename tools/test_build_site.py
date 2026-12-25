@@ -557,6 +557,39 @@ class SiteTemplateAndAssets(unittest.TestCase):
         self.assertIn("it puts the name back at its next upload", page)
         self.assertIn("no other Helper can list the name for 7 days", page)
 
+    def test_bug_page_asks_for_nothing_personal_and_works_with_labels(self):
+        page = bs.read(os.path.join(bs.SITE, "pages", "bug.html"))
+        form = re.search(r'<form\s+id="bug-form"[^>]*>.*?</form>', page, re.S).group(0)
+        self.assertEqual(re.findall(r'<(?:input|select|textarea)\b[^>]*\bid="([^"]+)"', form), ["bug-report", "bug-note"])
+        self.assertNotRegex(form, r"<(?:input|select)\b|\baction=")
+        for box in ("bug-report", "bug-note"):
+            self.assertIn('<label for="%s">' % box, form)
+        # without its script the page must not look as if it could send
+        self.assertRegex(form, r'<button\b[^>]*id="bug-send"[^>]*\bdisabled\b')
+        self.assertIn('id="bug-error" class="bug-error" role="alert"', form)
+        # the one other way stands outside the form, so it is there before and after sending
+        self.assertIn('href="{{discord}}"', page[page.index('id="bug-done"'):])
+
+    def test_bug_script_and_page_match_the_service(self):
+        js = bs.read(os.path.join(bs.SITE, "assets", "bug.js"))
+        base = bs.read(os.path.join(bs.SITE, "templates", "base.html"))
+        host = re.search(r'ENDPOINT = "(https://[^/"]+)/v1/bug"', js).group(1)
+        self.assertRegex(base, r"connect-src [^;]*" + re.escape(host))
+        self.assertIn("MAX_REPORT = 150000", js)  # service: MAX_REPORT_CHARS
+        page = bs.read(os.path.join(bs.SITE, "pages", "bug.html"))
+        self.assertIn('id="bug-note" rows="2" maxlength="1000"', page)  # service: MAX_NOTE_CHARS
+        self.assertNotRegex(js, r"innerHTML|insertAdjacentHTML|document\.write|localStorage|cookie")
+        # what a player wrote is cleared only after the service has it
+        self.assertEqual(js.count('report.value = note.value = ""'), 1)
+        self.assertLess(js.index("data.ok === true"), js.index('report.value = note.value = ""'))
+
+    def test_privacy_page_says_what_happens_to_a_bug_report(self):
+        page = bs.read(os.path.join(bs.SITE, "pages", "privacy.html"))
+        part = page[page.index('<h2 id="bug">'):page.index('<h2 id="website">')]
+        for words in ("Only we can read it", "delete it after 60 days", "private Discord channel", "never kept with a report"):
+            self.assertIn(words, part)
+        self.assertIn("privacy/#bug", bs.read(os.path.join(bs.SITE, "pages", "bug.html")))
+
     def test_jsonld_escapes_closing_tag_sequence(self):
         cfg = json.loads(bs.read(os.path.join(bs.SITE, "site.json")))
         cfg["version"] = "2.9.9"
