@@ -534,23 +534,24 @@ test("channel cycle 265 B8 v4: names 1 to 6 refuse the join and one driver speak
 	ok(took ~= nil and took <= 45, "a fresh driver on 7 within 45 s of first use (" .. tostring(took) .. " s)" .. why(d))
 	ok(w.time - firstUse > 0, "time passed")
 	T.clean(w)
-	-- the cursor: names 1-6 refused, 7-12 silent for her (they let her in, nothing comes back)
+	-- the cursor: names 1-6 refused (2.9.17: she walks past them at once), 7-13 silent for her (they let her in, nothing
+	-- comes back): she speaks on 7, two runs of the control over 8-10 and 11-13 fail
 	local w2 = cycWorld(2)
 	local probe2 = T.rider(w2, TESTCHAR)
-	local names = chan(probe2).Names(14)
+	local names = chan(probe2).Names(15)
 	for i = 1, 6 do w2:disableChannel(names[i]) end
 	local d2 = T.driver(w2, ANITA)
-	for i = 7, 12 do w2:muteChannel(names[i], d2) end
+	for i = 7, 13 do w2:muteChannel(names[i], d2) end
 	local dj = watchJoins(w2, d2)
 	T.settle(w2, 40)
 	T.goOnline(d2)
 	local outAt
 	ok(until_(w2, 900, function()
 		if not outAt and chan(d2).status().outages >= 1 then outAt = w2.time end
-		return on(d2, 13)
-	end) ~= nil, "after the rest she speaks on 13" .. why(d2))
+		return on(d2, 14)
+	end) ~= nil, "after the rest she speaks on 14" .. why(d2))
 	ok(outAt ~= nil, "an outage came first (two runs of three silent names)")
-	eq(joinsAfter(dj, names[7], outAt or 0), 0, "after the rest the control did not start from NEXT (7) again")
+	eq(joinsAfter(dj, names[9], outAt or 0), 0, "after the rest the control did not go over 8-10 again")
 	eq(deadCount(d2), 0, "nothing dead")
 	T.clean(w2)
 end)
@@ -1618,7 +1619,7 @@ test("channel cycle 265 moderation facts (in game 13 Dec) 1: a kick or ban tells
 		end
 		local skipLeft, looks0 = chan(d).skipLeft(first), chan(d).status().lookDowns
 		ok(skipLeft >= 1700, "seed " .. seed .. ": skipped for its 30 minutes (" .. skipLeft .. " s)")
-		-- (2.9.11: nothing but a look back goes there meanwhile, after 90 s, then 3, 6 and 12 minutes: most riders are there,
+		-- (2.9.11: nothing but a look back goes there meanwhile, after 90 s, then 3 minutes, then every 5: most riders are there,
 		-- Net.Channels CHK.LOOK_BACK. The game never let go of her here, so every look stays silent)
 		local live = false
 		until_(w, 1700, function()
@@ -1629,7 +1630,7 @@ test("channel cycle 265 moderation facts (in game 13 Dec) 1: a kick or ban tells
 			return false
 		end)
 		local looks = chan(d).status().lookDowns - looks0
-		ok(looks >= 1 and looks <= 4, "seed " .. seed .. ": looked at again, at most four times (" .. looks .. ")")
+		ok(looks >= 1 and looks <= 6, "seed " .. seed .. ": looked at again, at most six times (" .. looks .. ")")
 		eq(countFrom(leaves, skipAt) <= 2 + 3 * looks, true, "seed " .. seed .. ": left at most twice, and three times a look (" .. countFrom(leaves, skipAt) .. " leaves; " .. #leaves .. " since the kick)")
 		eq(joins <= looks, true, "seed " .. seed .. ": joined for a look only (" .. joins .. ")")
 		ok(not live, "seed " .. seed .. ": never her LIVE, her current name or a name of her plan while skipped")

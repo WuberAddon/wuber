@@ -2327,6 +2327,8 @@ for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_
 	"net/lists_ignored_265_test", -- 2.6.5: a known driver named in a whispered list is asked at once; a finished ride does not silence the driver
 	"net/rest_265_test", -- 2.6.5: the booked silences, cold start, the outbox points, place codes
 	"net/flight_places_wire_test", -- 2.7.0: the flight masters' new towns never reach a 2.6.5 copy by a name or code it lacks
+	"net/channel_refused_2917_test", -- 2.9.17: nothing sent before a join is answered; a refused name left at once and remembered
+	"net/crowd_2917_test", -- 2.9.17: many riders at once: one driver answers on the name for all of them
 	"net/channel_back_2911_test", -- 2.9.11: the way back to the walk's first name, by the driver's own echo alone
 	"net/both_names_2911_test", -- 2.9.11: a driver is heard on both names of the walk, and passes on whom they hear on the other one
 	"net/flight_places_old_peer_test", -- 2.7.0: an older rider's filtered list question is answered; new-town flight prices stay with 2.7.0
