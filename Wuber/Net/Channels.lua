@@ -639,6 +639,9 @@ end
 function Mod.forgetLeave(name)
 	local n = lower(name)
 	if n then unheld[n] = nil end
+	-- (2.9.20: WuberNet, joined for a second question soon after the first, Net.ChannelSlots oldVisit: she is in it anew, and leaves
+	-- it when that one is over, not CHK.STUCK_RETRY s after the leave before)
+	if n == CHK.OLD:lower() then leftAt[n] = nil end
 end
 
 local function rejoinLater(secs)

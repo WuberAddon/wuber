@@ -223,6 +223,9 @@ local K = {
 	VISIT_MAX = 40,     -- s in all, whatever keeps her from getting in or asking
 	VISIT_REST = 300,   -- s from one visit to the next (a driver who opens later is found by then) ...
 	VISIT_REST_ONE = 3600, -- ... and with room for one Wuber name only (it costs her own name for that long)
+	VISIT_CUT = 30,     -- ... this long after one cut short by her window, with room for two ...
+	VISIT_CUTS = 3,     -- ... for so many of them in K.VISIT_CUT_IN s at most
+	VISIT_CUT_IN = 600,
 }
 Mod.K = K
 
@@ -361,6 +364,7 @@ local S = {
 	-- the one question on WuberNet (2.9.20)
 	visitAt = nil,     -- now() the visit under way began
 	visitRest = -1e9,  -- no other one before then
+	visitCuts = {},    -- times of those cut short by her window in the last K.VISIT_CUT_IN s
 	aloneAt = nil,     -- since when her window is open and she lists nobody
 	-- the driver's look (2.6.6)
 	dLookFrom = nil,   -- now() her look at WuberNet began (driverLook)
@@ -2028,8 +2032,8 @@ end
 -- (she is on another name, or it refuses her, or her question did not come back there), whose window is open, who has listed
 -- nobody for K.RIDER_OLD_WAIT s and whose question on her present name had K.SWAP_NOD s for an answer. The visit ends with the first
 -- driver she lists, K.VISIT_STAY s after her question, or after K.VISIT_MAX s; WuberNet is left then. Not again before K.VISIT_REST
--- s (K.VISIT_REST_ONE), nor for CHK.REFUSED_KEEP s once WuberNet refused her: the game may keep a refused name in her list, and
--- with it the place. The second result: not yet, but within seconds (coldNod waits for it).
+-- s (K.VISIT_REST_ONE; K.VISIT_CUT when her window shut before an answer), nor for CHK.REFUSED_KEEP s once WuberNet refused
+-- her: the game may keep a refused name in her list, and with it the place. The second result: not yet, but within seconds (coldNod waits for it).
 function Mod.oldVisit()
 	local C, t, here = chan(), now(), lower(W.CHANNEL)
 	local one = C.Name and lower(C.Name(1))
@@ -2041,6 +2045,12 @@ function Mod.oldVisit()
 		if may and not waited and t - S.visitAt < K.VISIT_MAX then return true, false end
 		if BaseMod.turnedAway(oldName()) then worldState().oldNo = clock() end
 		if S.rOldQAt < S.visitAt then S.visitRest = math.min(S.visitRest, t + K.VISIT_REST) end -- (she never got to ask)
+		-- (she shut the window before an answer: when she opens it again she does not wait the whole rest)
+		if not waited and not uiShown() and not listsAnyone() and Mod.riderFree() >= 2 then
+			local cuts = S.visitCuts
+			while cuts[1] and t - cuts[1] >= K.VISIT_CUT_IN do table.remove(cuts, 1) end
+			if #cuts < K.VISIT_CUTS then cuts[#cuts + 1], S.visitRest = t, math.min(S.visitRest, t + K.VISIT_CUT) end
+		end
 		S.visitAt = nil
 		say("old_visit_over", listsAnyone() and "listed" or "nobody")
 		W.After(1, function() W.Safe("old visit over", Mod.tick) end) -- (WuberNet is left at once, not at the next K.TICK)
@@ -2340,7 +2350,7 @@ function Mod.reset()
 	S.public, S.publicAt, S.openAt, S.saidAt, S.hold = {}, {}, {}, {}, nil
 	S.rbUntil, S.rbOn, S.lookFrom, S.looked, S.rOldQIn, S.rOldQAt, S.rbJoinLook = -1e9, false, nil, false, nil, -1e9, nil
 	S.swapAt, S.swapListAt, S.swapRest = nil, nil, -1e9
-	S.visitAt, S.visitRest, S.aloneAt = nil, -1e9, nil
+	S.visitAt, S.visitRest, S.visitCuts, S.aloneAt = nil, -1e9, {}, nil
 	S.dLookFrom, S.dLooked = nil, false
 	S.stats = freshStats()
 end

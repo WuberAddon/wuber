@@ -869,6 +869,43 @@ test("channel refused 2920: a driver of 2.6.5 to 2.9.19 who opens after her ques
 	end
 end)
 
+test("channel refused 2920: the window shut before an answer and opened again a minute later: she asks again soon, not five minutes later", function()
+	for seed = 1, 3 do for _, how in ipairs({ "refused", "full" }) do for _, at in ipairs({ 16, 17 }) do
+		local v = visitWorld(how, 2, seed, 2, 0)
+		local tag = ("%s, seed %d, shut after %d s: "):format(how, seed, at)
+		watchVisit(v, at)
+		eq(v.visits, 1, tag .. "setup: her visit has begun")
+		Swarm.setWindow(v.r, false)
+		watchVisit(v, 60)
+		eq(v.on, false, tag .. "WuberNet is left meanwhile")
+		if not v.first then -- (an answer may still have come by whisper)
+			Swarm.setWindow(v.r, true)
+			watchVisit(v, 200)
+			ok(v.inOld <= 15, tag .. "seconds on WuberNet in both visits: " .. v.inOld)
+			ok(v.first and v.first <= 35, tag .. "a driver after so many s with the window open again: " .. tostring(v.first))
+			eq(v.on, false, tag .. "and WuberNet is left again")
+		end
+		T.clean(v.w)
+	end end end
+end)
+
+test("channel refused 2920: opening and shutting the window again and again makes a few visits more, no storm", function()
+	for _, free in ipairs({ 2, 1 }) do
+		local v = visitWorld("refused", free, 1, 0, 0)
+		for _ = 1, 10 do
+			Swarm.setWindow(v.r, true)
+			watchVisit(v, 17)
+			Swarm.setWindow(v.r, false)
+			watchVisit(v, 43)
+		end
+		-- (every five minutes, and three more with two places; the window opens ten times)
+		ok(v.visits >= 1 and v.visits <= (free == 1 and 2 or 5), free .. " free: visits in ten minutes: " .. v.visits)
+		eq(v.on, false, free .. " free: and left")
+		ok(v.inOld <= v.visits * 10, free .. " free: seconds on WuberNet: " .. v.inOld)
+		T.clean(v.w)
+	end
+end)
+
 test("channel refused 2920: a WuberNet that refuses her too is asked once, not again after a /reload, and she keeps her name", function()
 	for _, free in ipairs({ 2, 1 }) do
 		local v = visitWorld("refused", free, 1, 0, 0)
