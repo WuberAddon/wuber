@@ -6413,7 +6413,7 @@ function World:addClient(name, opts)
 	if opts.keepChannels then
 		for _, c in ipairs(p.channels) do
 			local ch = self.channels[c.name:lower()]
-			if ch then ch.members[client] = true end
+			if ch and not c.deaf then ch.members[client] = true end -- (a refused name stays in the list, and gives nothing)
 		end
 	end
 	-- (REC selftest.login) opts.mapBlank = s: C_Map answers nothing for s seconds after the login (Client:blankMap)

@@ -805,6 +805,8 @@ test("channel refused 2920: a rider the first name gives nothing finds the drive
 		eq(v.visits, 1, tag .. "WuberNet joined once")
 		ok(v.inOld <= 15, tag .. "seconds on WuberNet: " .. v.inOld)
 		eq(v.on, false, tag .. "and left")
+		-- (a look round, every three minutes, holds another name for ten seconds: one that is on now is waited for)
+		for _ = 1, 25 do if #inNames(v.r) > 1 then v.w:advance(1) end end
 		eq(#inNames(v.r), 1, tag .. "her place is a name of the walk's again")
 		T.clean(v.w)
 	end end end
@@ -1067,11 +1069,14 @@ test("channel refused 2920: a join answered late is only slow: she stays there; 
 	end
 end)
 
-test("channel refused 2920: a name whose join is never answered, and no other name gave her own words back: on to the next one after 20 s", function()
+test("channel refused 2920: a name whose join is never answered, and no other name gave her own words back: on to the next one after 40 s", function()
+	-- (when a name gave them back she waits 20 s, the test above. With none it can be the whole game that is slow, and a name left
+	-- after 20 s would have let her in at 30: K.JOIN_NONE_ALL. 2.9.19 stayed there for good)
 	for seed = 1, 3 do
 		local v = thirdWorld(1e9, seed)
 		v.r.W.Mod("Net.ChannelSlots").K.DEAF_SEEN = 1
-		v.watch(35)
+		v.watch(50)
+		ok(v.on3 >= 15 and v.on3 <= 46, "seed " .. seed .. ": seconds on the name that never answers: " .. v.on3)
 		ok(v.r.W.CHANNEL:lower() ~= v.three, "seed " .. seed .. ": not there any more")
 		ok(place(v.r) ~= nil and v.r.W.OnNetwork(), "seed " .. seed .. ": in a name that works")
 		T.clean(v.w)
@@ -1377,17 +1382,19 @@ test("channel refused 2920: a refused name still in the list after a /reload is 
 		local asked = 0
 		for _, l in ipairs(v.joins) do if l == v.one then asked = asked + 1 end end
 		ok(asked >= 1 and asked <= 6, tag .. "the first name is asked " .. asked .. " times in five minutes")
-		-- the first name lets riders in now, but the game answers no second join of a name in the list: she stays where she is heard
-		if not again then
-			v.w:disableChannel(v.one, function(c) return v.new[c] == true end)
-			local on1 = 0
-			for _ = 1, 700 do
-				watchVisit(v, 1)
-				if place(v.r) == 1 then on1 = on1 + 1 end
-			end
-			eq(on1, 0, tag .. "seconds on the first name, which gives her nothing")
-			ok(v.n >= 2, tag .. "drivers listed in the end: " .. tostring(v.n))
+		-- The first name lets riders in now. She asks it every ten minutes by then, up to 800 s apart: in it again when the game
+		-- answers a second join of a name in the list, and never taken for it when the game does not.
+		v.w:disableChannel(v.one, function(c) return v.new[c] == true end)
+		local inOne, on1 = nil, 0
+		for x = 1, 900 do
+			watchVisit(v, 1)
+			local first = entryOf(v.r, v.one)
+			if first and not first.pending and not first.deaf then inOne = inOne or x end
+			if place(v.r) == 1 and not inOne then on1 = on1 + 1 end
 		end
+		eq(inOne ~= nil, again, tag .. "in the first name again (" .. tostring(inOne) .. " s)")
+		eq(on1, 0, tag .. "seconds on the first name while it gives her nothing")
+		ok(v.n >= 2, tag .. "drivers listed in the end: " .. tostring(v.n))
 		T.clean(v.w)
 	end end
 end)
