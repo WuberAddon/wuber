@@ -138,7 +138,8 @@ test("2911 waiting: in line the driver told the rider their place, and the row s
 		for i = 1, 3 do book(s, i) end
 		s.w:advance(5)
 		eq(s.r[3].W.ride.position, 3, "setup: third in line")
-		for _ = 1, 150 do s.w:advance(1) end
+		-- (it takes a row at least a minute after the booking, about one a minute comes, and then their place, told every minute)
+		for _ = 1, 210 do s.w:advance(1) end
 		eq(heard(s, 3).queue, c[1], "setup: the row")
 		eq(seen(s.r[3]), c[2], "seen by the third, with a row that says " .. c[1])
 		eq(seen(s.r[1]), c[1] == 0 and 1 or 0, "seen by the first: only themselves")
@@ -496,10 +497,11 @@ test("2911 waiting: side by side, every honest driver gets the same riders as be
 	local release = dofile(T.dir .. "/lib/release_dir.lua")(T)
 	local old = release("v2.9.10") or release("release/2.9.10")
 	local LONG = os.getenv("WUBER_WAIT_LONG") == "1"
+	local RIDE = { R = true, C = true, A = true, N = true, S = true, P = true, B = true, L = true, G = true, T = true }
 	local DRIVERS = { { ANA, 20000 }, { DEE, 20500 }, { "Fay Hill", 21000 }, { "Gil Hart", 24000 } }
 	local GO = { "Bea Jones", "Cal Stone", "Dan Reed", "Eve Moss", "Hal West" }
 	if not LONG then DRIVERS[4], GO[5] = nil, nil end
-	local function run(before, seed)
+	local function run(before, seed, old) -- (before: the look switched off, or with old that release's code)
 		local w = T.newWorld({ seed = seed })
 		local dirs = before and old and { Wuber = old } or nil
 		local d, r, log, rides, looked = {}, {}, {}, 0, 0
@@ -556,6 +558,19 @@ test("2911 waiting: side by side, every honest driver gets the same riders as be
 				end
 			end
 		end
+		-- what the riders and drivers get: who rides with whom for how much, and the messages of the rides, for each pair in order
+		local got = {}
+		for _, line in ipairs(log) do
+			local who = line:match("^%d+ (.-) rides")
+			got[who] = (got[who] or "") .. line:gsub("^%d+ .- rides", " rides") .. ";"
+		end
+		for _, e in ipairs(w.addonLog) do
+			local kind = e.text:match("^(%w+)")
+			if e.chatType == "WHISPER" and RIDE[kind] then
+				local pair = e.from .. " to " .. tostring(e.target)
+				got[pair] = (got[pair] or "") .. kind
+			end
+		end
 		for _, e in ipairs(w.addonLog) do log[#log + 1] = ("%.1f %s %s %s %s"):format(e.at, e.from, e.chatType, tostring(e.target), (e.text:gsub("%f[%d]2%.9%.1%d%f[%D]", "VER"):gsub("^(HI~.*)~%-$", "%1"))) end -- (each side names its own version; since 2.9.15 a hello says "-": in nobody's crew)
 		for i, c in ipairs(r) do
 			for _, x in ipairs(DRIVERS) do
@@ -563,16 +578,25 @@ test("2911 waiting: side by side, every honest driver gets the same riders as be
 			end
 		end
 		eq(looked, (before and old) and 0 or #r, "setup: which code ran")
-		return log, rides
+		return log, rides, got
 	end
 	do
 		local seed = LONG and 2 or 1
 		local a, rides = run(true, seed)
-		local b = run(false, seed)
-		say("side by side with", old or "the look switched off", "rides", rides, "lines", #a)
+		local b, _, now = run(false, seed)
+		say("side by side with the look switched off", "rides", rides, "lines", #a)
 		ok(rides >= (LONG and 40 or 6), "setup: enough rides, not " .. rides)
 		for i = 1, math.max(#a, #b) do
 			if a[i] ~= b[i] then error(("line %d differs:\n  before: %s\n  now:    %s"):format(i, tostring(a[i]), tostring(b[i])), 0) end
+		end
+		-- the released 2.9.10, where this clone has it: the same rides. (Until 2.9.17 every message was the same; 2.9.18 sends fewer
+		-- names (K) on purpose, which moves the random waits of all that comes after)
+		if old then
+			local _, _, was = run(true, seed, old)
+			local keys = {}
+			for k in pairs(was) do keys[k] = true end
+			for k in pairs(now) do keys[k] = true end
+			for k in pairs(keys) do eq(now[k], was[k], "as with 2.9.10: " .. k) end
 		end
 	end
 end)
