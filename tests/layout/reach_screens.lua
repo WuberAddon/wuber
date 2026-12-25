@@ -30,7 +30,6 @@ local SCENES = {
 	{ "reach_limit", "Driver console: the Can riders see you? row, too many channels", { limit = true, joinedLive = false, echoLive = false }, false },
 	{ "reach_fight", "Driver console: the Can riders see you? row, joins after the fight", { combat = true, joinedLive = false, echoLive = false }, false },
 	{ "reach_pending", "Driver console: the Can riders see you? row, rejoining", { pending = true, joinedLive = false, echoLive = false, age = 20 }, false },
-	{ "reach_elsewhere", "Driver console: the Can riders see you? row, most riders listen elsewhere", { most = { name = "WuberRideA", place = 2 } }, false },
 	{ "reach_type", "Driver console: the Can riders see you? row, others here say another realm type", { saidType = "US PvE", myType = "US PvP" }, false },
 	{ "reach_noproof", "Driver console: the Can riders see you? row, own echo, no other Wuber heard", { othersLive = NONE, others = NONE }, false },
 	{ "reach_joining", "Driver console: the Can riders see you? row, just opened, joining", { echoLive = false, echoOn = NONE, joinedLive = true, age = 20 }, false },

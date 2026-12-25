@@ -224,7 +224,6 @@ To run only the ported rows: `/lab auto <id> <id> ...` (an id or its start), or 
 | reach_limit | AutoLayout2.lua | folded |
 | reach_fight | AutoLayout2.lua | folded |
 | reach_pending | AutoLayout2.lua | folded |
-| reach_elsewhere | AutoLayout2.lua | folded |
 | reach_type | AutoLayout2.lua | folded |
 | reach_noproof | AutoLayout2.lua | folded |
 | reach_joining | AutoLayout2.lua | folded |

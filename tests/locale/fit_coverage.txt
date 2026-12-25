@@ -540,7 +540,6 @@ drawn	Molten
 drawn	Money and where you are
 drawn	More
 drawn	More users, more drivers. Your list grows with every ride and favourite.
-drawn	Most riders listen on %s
 drawn	Most waiting
 drawn	My other account
 drawn	My price
@@ -1082,7 +1081,6 @@ drawn	Wuber can show the %d you lack and who summons there.
 drawn	Wuber channel (optional)
 drawn	Wuber driver
 drawn	Wuber is a radio network. Drivers call out; every Wuber on your realm hears them.
-drawn	Wuber is checking %s. Riders there can't see you yet.
 drawn	Wuber is joining its channel. This takes about 30 s.
 drawn	Wuber is looking for drivers. Got a Warlock, or a friend with one?
 drawn	Wuber is rejoining %s: wait 30 s.
