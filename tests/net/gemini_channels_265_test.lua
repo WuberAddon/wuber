@@ -333,9 +333,10 @@ test("gemini 265 #11b: a driver who owns another channel still steps off the fir
 	T.clean(w)
 end)
 
--- (faction first: WuberNet is only the bridge a 2.6.4 client's question opens; a password there is a lock even for its
--- owner: the bridge is skipped by the ladder and she holds NEXT again, as on any name of ours)
-test("gemini 265 #11b: the owner of WuberNet, the bridge (the game made her owner), skips it on a stranger's password", function()
+-- (2.9.20, a new rule of the maintainer, 25 Dec 2026: a 2.6.4 client's question opens no bridge any more, so WuberNet is in a
+-- driver's list only from before the update. Also when she owns it and a stranger sets a password there: she is out of it and
+-- holds NEXT, and it is never asked for again)
+test("gemini 265 #11b: a driver who owns a WuberNet left from before is out of it, also after a stranger's password, and holds NEXT", function()
 	local w = slotWorld(1)
 	local d = T.driver(w, ANITA)
 	local old = w:addClient(BOB, { spot = "Orgrimmar", class = "MAGE", channelCycle = false, channelSlots = false, version = "2.6.4" })
@@ -343,13 +344,17 @@ test("gemini 265 #11b: the owner of WuberNet, the bridge (the game made her owne
 	T.goOnline(d)
 	ok(until_(w, 60, function() return d.W.OnNetwork() end) ~= nil, "setup: the driver is on a channel")
 	old.W.Mod("Net.Transport").whisperKind(ANITA, "Q", unpack(old.W.Mod("Net.Beacons").qArgs()))
-	ok(until_(w, 120, function() return inList(d, "WuberNet") end) ~= nil, "setup: she holds WuberNet as the bridge (" .. names(d) .. ")")
+	w:advance(60)
+	ok(not inList(d, "WuberNet"), "a 2.6.4 client's question brings no WuberNet (" .. names(d) .. ")")
+	w:joinChannel(d, "WuberNet")
+	w:advance(1)
+	ok(inList(d, "WuberNet"), "setup: WuberNet left in her list from before (" .. names(d) .. ")")
 	w:setChannelOwner("WuberNet", d)
 	w:setChannelPassword("WuberNet", "pw", "Stranger")
-	w:advance(3)
-	ok(chan(d).skipped("WuberNet"), "a lock: the bridge's WuberNet is skipped")
 	ok(until_(w, 30, function() return not inList(d, "WuberNet") and inList(d, chan(d).Name(2)) end) ~= nil,
-		"off WuberNet, NEXT held again (" .. names(d) .. ")")
+		"off WuberNet, NEXT held (" .. names(d) .. ")")
+	w:advance(120)
+	ok(not inList(d, "WuberNet") and inList(d, chan(d).Name(2)), "and it stays so (" .. names(d) .. ")")
 	T.clean(w)
 end)
 

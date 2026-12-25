@@ -4,6 +4,9 @@
 -- looked), swaps that one slot to WuberNet. Back to her faction name when no 2.6.4 client was heard for 30 minutes and
 -- the 2-minute tail, or she listed nobody on WuberNet for 60 s; then 10 minutes on her faction name before she tries
 -- WuberNet again. Never two Wuber names in one slot's room.
+-- 2.9.20, a new rule (the maintainer, 25 Dec 2026): 2.6.4 and older are not looked after any more, so no rider joins
+-- WuberNet, for no reason. Until 2.9.19 these tests asked for the opposite. Same scenes: she stays in her faction names, finds
+-- every driver from 2.6.5 on, and a driver on 2.6.4 only by a whisper to a name she knows.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, ok, eq = T.test, T.ok, T.eq
@@ -66,6 +69,7 @@ local function watch(r)
 		if n > o.most then o.most, o.mostNames = n, names end
 		if type(r.W.CHANNEL) == "string" and r.W.CHANNEL:lower() == "wubernet" then o.oldLive = true end
 		if slots(r).placeOf("WuberNet") ~= nil then o.oldPlace = true end
+		if inName(r, "WuberNet") then o.onOld = true end
 	end
 	return o
 end
@@ -83,9 +87,10 @@ local function heardOld(r)
 	slots(r).noteVersion("Someone-Elsewhere", "Q", {})
 end
 
-test("one-slot swap: every driver on 2.6.4: a one-slot rider lists one within 45 s", function()
+test("one-slot swap: every driver on 2.6.4: a one-slot rider keeps her slot for her faction name, and lists who opens there", function()
 	local w = slotsWorld(31)
 	local d1, d2 = oldDriver(w, ANA), oldDriver(w, BEA)
+	local d = T.driver(w, ANITA, { netOnly = true })
 	local r = oneSlotRider(w, TESTCHAR)
 	T.settle(w, 40)
 	d1.W.SetDriving(true)
@@ -93,19 +98,15 @@ test("one-slot swap: every driver on 2.6.4: a one-slot rider lists one within 45
 	w:advance(90)
 	ok(inName(d1, "WuberNet"), "the 2.6.4 driver sits on WuberNet")
 	local o = watch(r)
-	local t0 = w.time
 	r.W.UI.Show("home")
-	local firstAt
-	while w.time - t0 <= 60 do
-		w:advance(0.5)
-		o.look()
-		if not firstAt and (lists(r, ANA) or lists(r, BEA)) then firstAt = w.time - t0 end
-	end
-	ok(firstAt ~= nil and firstAt <= 45, "she lists a 2.6.4 driver within 45 s (" .. tostring(firstAt) .. " s; "
-		.. select(2, ours(r)) .. ")" .. diag(r))
-	ok(inName(r, "WuberNet"), "her one slot holds WuberNet" .. diag(r))
+	for _ = 1, 120 do w:advance(0.5) o.look() end
+	ok(not o.onOld, "never on WuberNet (" .. select(2, ours(r)) .. ")" .. diag(r))
+	d.W.SetDriving(true)
+	w:advance(10)
+	ok(lists(r, ANITA), "a driver who opens is listed within 10 s" .. diag(r))
 	ok(o.most <= 1, "never two Wuber names in one slot's room (" .. o.most .. ": " .. o.mostNames .. ")")
 	ok(not o.oldPlace, "WuberNet never a place")
+	eq(slots(r).status().stats.oneSlotSwaps or 0, 0, "no swap")
 	T.clean(w)
 end)
 
@@ -136,58 +137,46 @@ test("one-slot swap: only 2.6.5 drivers: a one-slot rider never leaves her facti
 	T.clean(w)
 end)
 
-test("one-slot swap: nobody on WuberNet for 60 s: back to her faction name for 10 minutes, then she tries again", function()
+test("one-slot swap: a one-slot rider who lists nobody and heard 2.6.4 lately: no swap in 15 minutes, always in a faction name", function()
 	local w = slotsWorld(35)
 	local r = oneSlotRider(w, TESTCHAR)
 	T.settle(w, 40)
-	heardOld(r) -- (her world heard a 2.6.4 client lately: every try is due)
+	heardOld(r)
 	local o = watch(r)
-	local t0 = w.time
 	r.W.UI.Show("home")
-	local onAt, offAt, againAt
-	while w.time - t0 <= 900 do
+	w:advance(10)
+	local out = 0
+	for _ = 1, 890 do
 		w:advance(1)
 		o.look()
 		if r.W.UI.IsShown and not r.W.UI.IsShown() then r.W.UI.Show("home") end
-		local on = inName(r, "WuberNet")
-		if on and not onAt then onAt = w.time - t0 end
-		if onAt and not on and not offAt then offAt = w.time - t0 end
-		if offAt and on and not againAt then againAt = w.time - t0 end
+		if not (r.W.CHANNEL and inName(r, r.W.CHANNEL)) then out = out + 1 end
 	end
-	ok(onAt ~= nil and onAt <= 30, "she swaps to WuberNet when her faction name lists nobody (" .. tostring(onAt) .. ")" .. diag(r))
-	ok(offAt ~= nil and offAt - onAt <= 75, "back to her faction name after 60 s listing nobody (" .. tostring(onAt)
-		.. " -> " .. tostring(offAt) .. ")" .. diag(r))
-	ok(againAt == nil or againAt - offAt >= 600, "no WuberNet in the 10 minutes after (" .. tostring(offAt) .. " -> "
-		.. tostring(againAt) .. ")")
-	ok(againAt ~= nil and againAt - offAt <= 660, "she tries again after the 10 minutes (" .. tostring(againAt) .. ")" .. diag(r))
+	ok(not o.onOld, "never on WuberNet" .. diag(r))
+	ok(out <= 15, "in her faction name all the time but for the moment of a walk (" .. out .. " s out)" .. diag(r))
 	ok(o.most <= 1, "never two Wuber names (" .. o.most .. ": " .. o.mostNames .. ")")
 	ok(not o.oldLive, "WuberNet never her LIVE")
+	eq(slots(r).status().stats.oneSlotSwaps or 0, 0, "no swap")
 	T.clean(w)
 end)
 
-test("one-slot swap: no 2.6.4 client heard and none anywhere: one try, then never again (also in her next session)", function()
+test("one-slot swap: no 2.6.4 client heard and none anywhere: no try at WuberNet, nor in her next session", function()
 	local w = slotsWorld(37)
 	local r = oneSlotRider(w, TESTCHAR)
 	T.settle(w, 40)
+	local o = watch(r)
 	r.W.UI.Show("home")
-	local t0, tries, was = w.time, 0, false
-	while w.time - t0 <= 1200 do
-		w:advance(1)
-		if r.W.UI.IsShown and not r.W.UI.IsShown() then r.W.UI.Show("home") end
-		local on = inName(r, "WuberNet")
-		if on and not was then tries = tries + 1 end
-		was = on
+	local function run(s)
+		for _ = 1, s do
+			w:advance(1)
+			o.look()
+			if r.W.UI.IsShown and not r.W.UI.IsShown() then r.W.UI.Show("home") end
+		end
 	end
-	eq(tries, 1, "one try at WuberNet (she never looked)" .. diag(r))
-	ok(not inName(r, "WuberNet"), "back on her faction name")
-	local SL = slots(r)
-	SL.reset()
-	local t1, back = w.time, false
-	while w.time - t1 <= 300 do
-		w:advance(1)
-		if r.W.UI.IsShown and not r.W.UI.IsShown() then r.W.UI.Show("home") end
-		if inName(r, "WuberNet") then back = true end
-	end
-	ok(not back, "no try in her next session")
+	run(1200)
+	ok(not o.onOld, "no try (she never looked before)" .. diag(r))
+	slots(r).reset()
+	run(300)
+	ok(not o.onOld, "no try in her next session")
 	T.clean(w)
 end)

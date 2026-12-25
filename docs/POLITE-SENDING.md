@@ -161,6 +161,7 @@ A rider who lists no driver asks on her channel name (ChannelSlots `K.COLD_TRIES
 
 Channel slots (Wuber/Net/ChannelSlots.lua; these live in its constants table `K`, so they are written as sentences):
 
+- (2.9.20) Nobody joins WuberNet any more and nothing is sent there (`W.CHANNEL_OLD_ON`, off): 2.6.4 and older are not looked after. A driver's second channel is always the next name of the walk. The two lines below, and whatever else this page says of sends on WuberNet, held until 2.9.19.
 - (2.6.6) A 2.6.5 driver whose saved world heard a 2.6.4 client in the last 7 days looks at WuberNet once a session, at the start of her first shift, for 60 s (`K.OLD_LOOK`), in NEXT's slot. She sends nothing there in it; a 2.6.4 client heard there starts the bridge, whose sends are counted as before. A driver whose world never heard a 2.6.4 client takes no look.
 - (2.6.6) A rider with room for one Wuber name swaps it to WuberNet 6 s (`K.SWAP_NOD`) after her first cold Q on her faction name went, came back, and no driver answered it (else after 15 s, `K.RIDER_OLD_WAIT`). Nothing more is sent for it: her one Q on WuberNet, as before.
 

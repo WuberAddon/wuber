@@ -321,7 +321,9 @@ end)
 
 -- B4: faction first: on her faction's names a driver speaks a D about every 5 minutes; only the bridge (WuberNet, held while she
 -- heard a 2.6.4 client in the last 30 minutes) is spoken on as 2.6.4 did, a D about every minute.
-test("channel scale 265: B4 on the bridge (WuberNet) a driver beacons every minute as 2.6.4 did; on her LIVE name every 5 minutes", function()
+-- (2.9.20, a new rule of the maintainer, 25 Dec 2026: 2.6.4 is not looked after any more. Until then the third case asked for a
+-- D a minute on WuberNet, the bridge; now a driver a 2.6.4 client asked speaks as any other, and never there)
+test("channel scale 265: B4 a driver beacons every 5 minutes on her LIVE name, also when a 2.6.4 client asked her, and never on WuberNet", function()
 	for _, case in ipairs({ { killOld = false }, { killOld = true }, { bridge = true } }) do
 		local w = newWorld(2, case.killOld)
 		local d = T.driver(w, ANITA)
@@ -334,7 +336,7 @@ test("channel scale 265: B4 on the bridge (WuberNet) a driver beacons every minu
 		ok(until_(w, 500, function() return d.W.OnNetwork() and d.W.CHANNEL == live end) ~= nil,
 			"on its LIVE name (" .. tostring(d.W.CHANNEL) .. ")")
 		if old then
-			-- (a 2.6.4 client whispers her a Q: she holds WuberNet as the bridge and speaks there every minute)
+			-- (a 2.6.4 client whispers her a Q: until 2.9.19 that began the bridge)
 			old.W.Mod("Net.Transport").whisperKind(ANITA, "Q", unpack(old.W.Mod("Net.Beacons").qArgs()))
 		end
 		w:advance(90)
@@ -347,12 +349,8 @@ test("channel scale 265: B4 on the bridge (WuberNet) a driver beacons every minu
 				elseif (e.channel or ""):lower() == live:lower() then onLive = onLive + 1 end
 			end
 		end
-		if case.bridge then
-			ok(onNet >= 16, "WuberNet (the bridge): about 20 D in 20 minutes (" .. onNet .. ")")
-		else
-			ok(onLive >= 3 and onLive <= 6, (case.killOld and "name 2" or "name 1") .. ": about 4 D in 20 minutes (" .. onLive .. ")")
-			eq(onNet, 0, "no D on WuberNet with no 2.6.4 client about")
-		end
+		ok(onLive >= 3 and onLive <= 6, (case.killOld and "name 2" or "name 1") .. ": about 4 D in 20 minutes (" .. onLive .. ")")
+		eq(onNet, 0, "no D on WuberNet, " .. (case.bridge and "though a 2.6.4 client asked her" or "with no 2.6.4 client about"))
 		T.clean(w)
 	end
 end)

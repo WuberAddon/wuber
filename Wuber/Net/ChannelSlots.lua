@@ -11,7 +11,8 @@
 --   name hidden, nothing printed. Leftovers (v3): for as long as Wuber is not in use, every look (K.TICK s) leaves any walk
 --   name found joined (the game brings a crashed session's channels back seconds after the first screen).
 --   Faction first (the maintainer's question of 13 Dec 2026, Claude's pick): every name of the walk is the faction's own;
---   WuberNet is no place of it. The 2.6.4 bridge: an open driver (or one in her K.AFTER s) who heard a 2.6.4 client in
+--   WuberNet is no place of it. 2.9.20: nobody holds WuberNet any more (W.CHANNEL_OLD_ON, off): the bridges, the looks and the
+--   swap described below are not used. The 2.6.4 bridge: an open driver (or one in her K.AFTER s) who heard a 2.6.4 client in
 --   the last K.OLD_KEEP s (any route; the version a D, Q or R carries: Mod.noteVersion) holds WuberNet in NEXT's slot
 --   instead of NEXT and speaks there as B4 says: her D every NETK.BEACON_EVERY s and on a change, her X when she closes,
 --   one old answer to a channel Q in K.OLD_ANSWER_GAP s, all inside Net.Channels' one budget. Her control and her look
@@ -97,11 +98,16 @@ local _, W = ...
 local Mod = W.Module("Net.ChannelSlots", { "Core.Base", "Net.Base", "Net.Channels" })
 
 if W.CHANNEL_SLOTS_ON == nil then W.CHANNEL_SLOTS_ON = true end
+-- (2.9.20, the maintainer's decision of 25 Dec 2026) Wuber no longer uses WuberNet, the one channel of 2.6.4 and older: no bridge, no
+-- look, no swap, no message there, and the second seat is always the next name's. The four places that could want it ask this
+-- (Mod.bridgeOn, Mod.riderBridgeOn, Mod.oneSlotSwap, coldNod); whatever this file says of WuberNet holds only while it is on.
+if W.CHANNEL_OLD_ON == nil then W.CHANNEL_OLD_ON = false end
 
 local K = {
 	STANDBY = 1,        -- names an open driver holds after LIVE (NEXT)
 	TICK = 5,           -- s between two looks at the plan
 	JOIN_GAP = 4,       -- s between two joins of ours
+	LEFT_LISTED = 20,   -- s after a leave in which the name still counts as one she is in
 	JOIN_LOOK = 4,      -- s after a join before it is judged (the game takes up to half a second)
 	AFTER = 120,        -- s a driver (after her close) or a rider (after her window closed) stays in her names
 	VOICES_MIN = 2,     -- voices naming the next place for a rider's bridge
@@ -855,6 +861,14 @@ local function retryOk(l)
 	return not r or now() >= r.nextAt
 end
 
+-- Whether a listed name of ours takes one of her two seats. (2.9.20) Not one the game refused her, nor one whose leave did nothing:
+-- it can stay in the list until she logs out, she is not in it, and a driver counted so never got into the next name.
+local function seated(l)
+	local left = S.leftAt[l]
+	return not BaseMod.turnedAway(l)
+		and not (left and now() - left >= K.LEFT_LISTED and left > (BaseMod.joinedAt(l) or -1e9))
+end
+
 -- Net.Base W.CheckChannel: no join of W.CHANNEL when Wuber is not in use, when there is no free slot for it, or (a rider)
 -- while her failed join of it waits.
 function Mod.blockJoin()
@@ -868,7 +882,7 @@ function Mod.blockJoin()
 	-- waiting out a fight or a name the game keeps after a kick, nothing more is joined until one is gone)
 	local C, list = chan(), Mod.listed()
 	local here, mine = lower(W.CHANNEL), 0
-	for l in pairs(list) do if C.isName and C.isName(l) then mine = mine + 1 end end
+	for l in pairs(list) do if C.isName and C.isName(l) and seated(l) then mine = mine + 1 end end
 	for l in pairs(S.pending) do if not list[l] then mine = mine + 1 end end
 	if here and not list[here] and not S.pending[here] and mine >= 2 then return true end
 	-- (a rider with room for one Wuber name: nothing is joined while another of ours still holds it, a leave waiting out a
@@ -1016,7 +1030,7 @@ end
 -- 2.6.4 client in the last K.OLD_KEEP s (or whose X there went K.OLD_X_KEEP s ago or less), or whose look holds it
 -- (driverLook), channels not off, and WuberNet usable for her (Net.Channels: not skipped, not dead).
 function Mod.bridgeOn()
-	if not Mod.on() or Mod.role() ~= "driver" then return false end
+	if not W.CHANNEL_OLD_ON or not Mod.on() or Mod.role() ~= "driver" then return false end
 	local t = now()
 	if not oldFresh(t) and not driverLook(t) then return false end
 	local C = chan()
@@ -1280,7 +1294,8 @@ function Mod.tick()
 		-- (a driver's W.CHANNEL is Net.Channels' too: during a control it is not the plan's LIVE)
 		local keep = want[l] or S.pending[l] or held[l] or (l == live and (Mod.tester() or Mod.role() == "driver"))
 		-- (in game 13 Dec 2026: a kicked or banned name stays listed and its leave can do nothing for minutes; it is left
-		-- again at most once in its skip time, Net.Channels.mayLeaveAgain, and keeps its slot meanwhile: counted below)
+		-- again at most once in its skip time, Net.Channels.mayLeaveAgain; 2.9.20: it keeps its slot meanwhile only for
+		-- K.LEFT_LISTED s, and not at all when it refused her: seated)
 		-- (mayLeaveAgain counts a try: asked last, only when a leave really goes: not while one of it waits out a fight,
 		-- and never the name W.CHANNEL holds while the plan has none)
 		if C.isName and C.isName(l) and not keep and not S.leaving[l] and (l ~= live or plan[1])
@@ -1309,7 +1324,7 @@ function Mod.tick()
 	if S.swapAt and live and not isOld(live) and (S.leaving[live] or (Mod.listed())[live]) then return end
 	-- (B2 v4: never a third Wuber name, whoever holds the other two: a name being left still counts until it is gone)
 	local mine = 0
-	for l in pairs(list) do if C.isName and C.isName(l) then mine = mine + 1 end end
+	for l in pairs(list) do if C.isName and C.isName(l) and seated(l) then mine = mine + 1 end end
 	for l in pairs(S.pending) do if not list[l] then mine = mine + 1 end end
 	if mine >= 2 then
 		for l in pairs(want) do if list[l] then hide(want[l].name) end end
@@ -1620,7 +1635,7 @@ local function coldNod(c, n)
 	-- (her WuberNet look first, where 2.6.4 drivers answer: she walks on only once her Q there had its answer time, or
 	-- WuberNet is no use to her)
 	local C = chan()
-	local oldUsable = not (C.off and C.off()) and (not C.usable or C.usable(oldName()) == true)
+	local oldUsable = W.CHANNEL_OLD_ON and not (C.off and C.off()) and (not C.usable or C.usable(oldName()) == true)
 	-- (rOldQIn: nil until a Q went, and again when the game did not take it)
 	if oldUsable and n <= K.NOD_LOOKS and not (S.rOldQIn and t - S.rOldQAt >= K.OLD_ECHO) then return again(K.COLD_NOD) end
 	local from = S.placeFrom
@@ -1984,7 +1999,7 @@ end
 -- "old" and "nobody"; the look has no tail). Never a driver's (hers is Mod.bridgeOn), never while channels are off or
 -- WuberNet is unusable for her (Net.Channels: skipped, dead).
 function Mod.riderBridgeOn()
-	if not Mod.on() or Mod.tester() or Mod.role() ~= "rider" then return false end
+	if not W.CHANNEL_OLD_ON or not Mod.on() or Mod.tester() or Mod.role() ~= "rider" then return false end
 	-- (a Delivering Wuber Eats Mage with her window shut is a rider only for her courier beacon: she looks for no driver)
 	if not recent(S.uiAt, now()) then
 		S.rbOn = false
@@ -2062,7 +2077,7 @@ end
 -- K.OLD_KEEP s and the K.AFTER s tail, or she listed nobody for K.SWAP_NOBODY s on WuberNet: then her faction name for
 -- K.SWAP_REST s before another try. Never a driver's; never while channels are off or WuberNet is unusable for her.
 function Mod.oneSlotSwap()
-	if not Mod.on() or Mod.tester() or Mod.role() ~= "rider" then return swapEnd("role") end
+	if not W.CHANNEL_OLD_ON or not Mod.on() or Mod.tester() or Mod.role() ~= "rider" then return swapEnd("role") end
 	if not recent(S.uiAt, now()) then return swapEnd("role") end -- (a courier with her window shut: her faction name)
 	local C = chan()
 	if (C.off and C.off()) or (C.usable and C.usable(oldName()) ~= true) then return swapEnd("unusable", true) end
