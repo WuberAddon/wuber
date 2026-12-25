@@ -520,9 +520,10 @@ local function look(t)
 			m.lost = nil
 			if not (m.text or m.serial) then
 				m.asks, m.missed = math.max(0, m.asks - 1), (m.missed or 0) + 1
-				-- (the first time: the proof for all who waited went by on a channel name I do not hear, most likely. Asked
-				-- again soon, she whispers it; a second miss waits the long gap)
-				if m.missed == 1 then m.askAt = math.min(m.askAt or t, t + 20 + math.random() * 20) end
+				-- (the first time: the proof for all who waited went by on a channel name I do not hear, or the whispered one got
+				-- lost. Asked again soon, she whispers it, but the same player only once in VIG_REPLY s: a question sooner than
+				-- that is dropped. Her answer came VIG_GRACE s ago; a second miss waits the long gap)
+				if m.missed == 1 then m.askAt = math.min(m.askAt or t, t - NETK.VIG_GRACE + NETK.VIG_REPLY + 5 + math.random() * 5) end
 			end
 		end
 		if m.hide then settle(m) end
