@@ -435,6 +435,7 @@ G.driver2 = {
 	{ id = "[pill] <Frame> @Customers.lua", action = "click", on = "customers_queued", expect = "same", why = "a pill with mouse scripts only (hover/press look): a click is taken and nothing else shows" },
 	{ id = "Name or Name-Realm <Frame> @Wizard.lua", action = "click", on = "crew", expect = "changed", why = "edit field: a click gives it the focus, its placeholder hint goes (and the focus look shows)" },
 	{ id = "(no label) Wizard.lua <EditBox> @Wizard.lua", action = "click", on = "crew", expect = "same", why = "edit field: a click only gives it the cursor, nothing else shows" },
+	{ id = "[pill] <Frame> @Wizard.lua", action = "click", on = "crew_notlinked", expect = "same", why = "the edit field above with the focus it still has from the page before: no hint, and a click shows nothing new" },
 	{ id = "Add <Button> @Wizard.lua", action = "click", on = "crew", expect = "changed" },
 	{ id = "By clicks <Button> @Crew.lua", action = "click", on = "crew", expect = "same", why = "By clicks is already the active cutRule segment on crew, so clicking it changes nothing" },
 	{ id = "Equal <Button> @Crew.lua", action = "click", on = "crew", expect = "changed" },

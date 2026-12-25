@@ -310,7 +310,7 @@ end
 local GROUPS = {
 	rider1 = { "home", "chat_home", "worldmap" }, rider2 = { "confirm", "portal", "tracker", "pass_rider", "pay", "stranger", "done_", "raincheck", "d4c_" },
 	driver1 = { "console", "button_", "menu_chat", "note", "row_marks", "pass_driver", "wizard" },
-	driver2 = { "customers", "crew" }, driver3 = { "demand", "pvp", "raid", "shift", "messages" },
+	driver2 = { "customers", "crew", "crew_notlinked" }, driver3 = { "demand", "pvp", "raid", "shift", "messages" },
 	earnings = { "earnings" }, earnings2 = { "earnings_tips" }, earnings3 = { "earnings_heatmap" }, earnings4 = { "earnings_empty" },
 	rider4 = { "rank_row", "rank_card", "rank_own", "tip_edge", "tip_long", "tip_whole", "tip_chip" },
 	rider5 = { "sheet_places", "sheet_fm_unknown", "sheet_done", "sheet_home_online" },
