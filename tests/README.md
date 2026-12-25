@@ -286,6 +286,7 @@ The fake game is a model. Each line: a thing it does not simulate (or models fro
 - A new file needs a full restart (PF-115), frames made in combat (PF-122) and a real emote from a timer (PF-124): the fake reloads any file and has no combat lockdown of frames or emote engine. In game: restart after a new file; click each secure button in and out of combat; use /wuber emote steps by hand.
 - Font load after login (PF-117) is off by default in the fake (opt-in world.fontReadyAt); the real Inter font loads after about 0.6 s (PF-063). In game: the Lab Auto check row a_font.
 - HasAccessConstraints: the fake answers false for every frame; only TradeFrameTradeButton is proven (PF-065). In game: the Lab's Game facts row TRADEBTN at a trade window, and a click on each secure button by hand.
+- GetTime beside time() (docs/FIELD-NOTES-WOW-FOREVER.md 8.6): in the fake both run on the world's clock; the real GetTime counts from start-up, so a time saved with it means nothing after a restart. In game: close the game for a few minutes and start it again; what Wuber saved before (a ride in Trips, a blocked name) still shows its true age.
 - Sound settings in background: the fake has no sound engine; whether a sound plays with the game in the background, muted or with a channel off is the player's settings. In game step: alt-tab away during a ride, with the game's "sound in background" setting off and then on, and listen for the cue.
 
 ## Known bugs (docs/KNOWN-BUGS.md)
