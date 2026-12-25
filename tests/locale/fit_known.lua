@@ -42,7 +42,6 @@ return {
 			["wizard_summoner/folded | Wizard.lua:534(Tokens.lua) sub | cut"] = "cut: cut short (\"...\") ('главный призыв�~')",
 		},
 		koKR = {
-			["crew_noanswer_long/folded | Wizard.lua:123(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('열려면 차원문을 클�~')",
 		},
 		zhCN = {
 			["crew_noanswer_long/folded | Wizard.lua:123(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('开放前，你的小队中�~')",
