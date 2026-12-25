@@ -662,3 +662,61 @@ test("channel refused 2917: the driver's page never shows how many seconds are l
 	eq(s.key, "ok", "a rider asked half a minute ago: riders can see this driver")
 	T.clean(w)
 end)
+
+-- 2.9.20: a name that refused the player and that the game keeps in the list takes none of the two seats. That must have an end:
+-- the list has 20 places, and the player needs them for Trade in the next city or a guild's own channel.
+local function stuckWorld(who, others, refused)
+	local w = world(5)
+	w.frameStep = 1
+	local c = who == "driver" and T.driver(w, ANITA, { netOnly = true, channels = others }) or T.rider(w, TESTCHAR, { channels = others })
+	local C = chan(c)
+	for i = 1, refused or C.CHK.PLACES do
+		local name = C.Name(i)
+		if name then w:disableChannel(name, function(x) return x == c end) end
+	end
+	local real = w.leaveChannel
+	w.leaveChannel = function(self, client, name, ...) -- (a leave of a refused name does nothing)
+		if client == c then for _, e in ipairs(c.player.channels) do if e.deaf and e.name:lower() == tostring(name):lower() then return end end end
+		return real(self, client, name, ...)
+	end
+	T.settle(w, 40)
+	if who == "driver" then c.W.SetDriving(true) else c.W.UI.Show("home") end
+	return w, c, C
+end
+
+test("channel refused 2920: every name refuses and none can be left: never more than four in the list, and the last places stay free", function()
+	for _, who in ipairs({ "driver", "rider" }) do for _, others in ipairs({ 5, 14, 16 }) do
+		local w, c = stuckWorld(who, others)
+		local most, full = 0, 0
+		for _ = 1, 240 do
+			w:advance(5)
+			if who == "rider" and not c.W.UI.IsShown() then c.W.UI.Show("home") end
+			local n = 0
+			for _, name in ipairs(inNames(c)) do if not name:find("^wuberstop") then n = n + 1 end end -- (the stops have a limit of their own)
+			most, full = math.max(most, n), math.max(full, #c.player.channels)
+		end
+		local tag = who .. ", " .. others .. " other channels: "
+		ok(most >= 2, tag .. "the scene: more than one name was tried (" .. most .. ")")
+		ok(most <= 4, tag .. "names of the walk in the list at most: " .. most)
+		ok(full <= 18, tag .. "channels in all at most: " .. full .. " of 20")
+		T.clean(w)
+	end end
+end)
+
+test("channel refused 2920: one refused name that cannot be left costs no seat, with few and with many other channels", function()
+	for _, others in ipairs({ 5, 14 }) do
+		local w, d, C = stuckWorld("driver", others, 1)
+		w:advance(120)
+		local held = {}
+		for _, e in ipairs(d.player.channels) do if not e.deaf then held[e.name:lower()] = true end end
+		ok(held[C.Name(2):lower()] and held[C.Name(3):lower()], others .. " other channels: the driver holds the next two names ("
+			.. table.concat(inNames(d), ",") .. ")")
+		eq(place(d), 2, others .. " other channels: and speaks on the second")
+		T.clean(w)
+		local w2, r, C2 = stuckWorld("rider", others, 1)
+		w2:advance(120)
+		eq(place(r), 2, others .. " other channels: the rider is on the second name")
+		eq(r.env.GetChannelName(C2.Name(2)) > 0, true, others .. " other channels: and in it")
+		T.clean(w2)
+	end
+end)

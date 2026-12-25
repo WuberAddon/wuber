@@ -108,6 +108,7 @@ local K = {
 	TICK = 5,           -- s between two looks at the plan
 	JOIN_GAP = 4,       -- s between two joins of ours
 	LEFT_LISTED = 20,   -- s after a leave in which the name still counts as one she is in
+	LOOSE_MAX = 2,      -- listed names she is not in that take no seat, at most (seatsTaken)
 	JOIN_LOOK = 4,      -- s after a join before it is judged (the game takes up to half a second)
 	AFTER = 120,        -- s a driver (after her close) or a rider (after her window closed) stays in her names
 	VOICES_MIN = 2,     -- voices naming the next place for a rider's bridge
@@ -869,6 +870,20 @@ local function seated(l)
 		and not (left and now() - left >= K.LEFT_LISTED and left > (BaseMod.joinedAt(l) or -1e9))
 end
 
+-- How many of her two seats are taken: names listed (list, total: Mod.listed) or being joined. At most K.LOOSE_MAX names go
+-- uncounted (seated), and none once the list holds as many as Net.Channels' limit: when name after name refuses her and none can
+-- be left, the last free places stay the player's.
+local function seatsTaken(list, total)
+	local C, mine, loose = chan(), 0, 0
+	for l in pairs(list) do
+		if C.isName and C.isName(l) then
+			if seated(l) then mine = mine + 1 else loose = loose + 1 end
+		end
+	end
+	for l in pairs(S.pending) do if not list[l] then mine = mine + 1 end end
+	return mine + math.max(0, loose - (total < (C.limit and C.limit() or 18) and K.LOOSE_MAX or 0))
+end
+
 -- Net.Base W.CheckChannel: no join of W.CHANNEL when Wuber is not in use, when there is no free slot for it, or (a rider)
 -- while her failed join of it waits.
 function Mod.blockJoin()
@@ -880,10 +895,8 @@ function Mod.blockJoin()
 	if #plan == 0 then return true end
 	-- (B2 v4: never a third name of ours: with two of ours listed or being joined and W.CHANNEL not among them, a leave
 	-- waiting out a fight or a name the game keeps after a kick, nothing more is joined until one is gone)
-	local C, list = chan(), Mod.listed()
-	local here, mine = lower(W.CHANNEL), 0
-	for l in pairs(list) do if C.isName and C.isName(l) and seated(l) then mine = mine + 1 end end
-	for l in pairs(S.pending) do if not list[l] then mine = mine + 1 end end
+	local list, total = Mod.listed()
+	local here, mine = lower(W.CHANNEL), seatsTaken(list, total)
 	if here and not list[here] and not S.pending[here] and mine >= 2 then return true end
 	-- (a rider with room for one Wuber name: nothing is joined while another of ours still holds it, a leave waiting out a
 	-- fight or the swap's WuberNet; and her faction name not at all while the swap holds that slot)
@@ -1274,7 +1287,7 @@ function Mod.tick()
 		end
 		S.lastLive, S.liveSince = live, now()
 	end
-	local list = Mod.listed()
+	local list, total = Mod.listed()
 	for l in pairs(S.inSince) do if not list[l] then S.inSince[l] = nil end end
 	for l in pairs(list) do if C.isName and C.isName(l) and not S.inSince[l] then S.inSince[l] = now() end end
 	if not Mod.tester() then asideLapse(); silentName(); savedQuiet() end -- (B13 v4, before the plan reads the voices)
@@ -1323,10 +1336,7 @@ function Mod.tick()
 	-- (the one-slot swap: WuberNet is joined only once her faction name is gone from the game's list)
 	if S.swapAt and live and not isOld(live) and (S.leaving[live] or (Mod.listed())[live]) then return end
 	-- (B2 v4: never a third Wuber name, whoever holds the other two: a name being left still counts until it is gone)
-	local mine = 0
-	for l in pairs(list) do if C.isName and C.isName(l) and seated(l) then mine = mine + 1 end end
-	for l in pairs(S.pending) do if not list[l] then mine = mine + 1 end end
-	if mine >= 2 then
+	if seatsTaken(list, total) >= 2 then
 		for l in pairs(want) do if list[l] then hide(want[l].name) end end
 		return
 	end
