@@ -221,7 +221,7 @@ local K = {
 	-- (2.9.20) The one question on WuberNet (Mod.oldVisit)
 	VISIT_STAY = 20,    -- s she waits there for an answer: a driver answers one question in K.OLD_ANSWER_GAP s, within 3 s
 	VISIT_MAX = 40,     -- s in all, whatever keeps her from getting in or asking
-	VISIT_REST = 600,   -- s from one visit to the next ...
+	VISIT_REST = 300,   -- s from one visit to the next (a driver who opens later is found by then) ...
 	VISIT_REST_ONE = 3600, -- ... and with room for one Wuber name only (it costs her own name for that long)
 }
 Mod.K = K

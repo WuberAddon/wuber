@@ -836,17 +836,35 @@ test("channel refused 2920: with one updated driver open she needs no WuberNet; 
 	end
 end)
 
-test("channel refused 2920: nobody open: the question on WuberNet comes seldom, and an hour costs no more joins than in 2.9.19", function()
-	-- (2.9.19 in the same hour: joins, messages)
+test("channel refused 2920: nobody open: the question on WuberNet comes every five minutes, once an hour with one free place, and costs few joins", function()
+	-- (2.9.19 in the same hour: joins, messages. With two places she may join six times more: at ten minutes from one question
+	-- to the next it was as many as in 2.9.19, but a driver who opened after her question was found that much later, and nobody who
+	-- updates may stop seeing drivers. Few riders are in that place: refused by the first name, and nobody listed)
 	for _, c in ipairs({ { "refused", 2, 29, 105 }, { "refused", 1, 6, 57 }, { "full", 2, 37, 114 }, { "full", 1, 14, 67 } }) do
 		local v = visitWorld(c[1], c[2], 1, 0, 0)
 		watchVisit(v, 3600)
 		local tag = c[1] .. ", " .. c[2] .. " free: "
-		ok(v.visits >= 1 and v.visits <= (c[2] == 1 and 1 or 6), tag .. "visits " .. v.visits)
+		ok(v.visits >= 1 and v.visits <= (c[2] == 1 and 1 or 12), tag .. "visits " .. v.visits)
 		ok(v.inOld <= v.visits * 30, tag .. "seconds on WuberNet: " .. v.inOld)
 		eq(v.on, false, tag .. "left")
-		ok(#v.joins <= c[3], tag .. "joins " .. #v.joins .. ", 2.9.19 " .. c[3])
+		ok(#v.joins <= c[3] + (c[2] == 1 and 0 or 6), tag .. "joins " .. #v.joins .. ", 2.9.19 " .. c[3])
 		ok(v.sent <= c[4] + 2, tag .. "messages " .. v.sent .. ", 2.9.19 " .. c[4])
+		T.clean(v.w)
+	end
+end)
+
+test("channel refused 2920: a driver of 2.6.5 to 2.9.19 who opens after her question is found at the next one, five minutes later", function()
+	for _, how in ipairs({ "refused", "full" }) do
+		local v = visitWorld(how, 2, 1, 2, 0)
+		for _, d in ipairs(v.ds) do d.W.SetDriving(false) end
+		watchVisit(v, 60)
+		eq(v.first, nil, how .. ": setup: nobody is open at her first question")
+		for _, d in ipairs(v.ds) do d.W.SetDriving(true) end
+		watchVisit(v, 300)
+		ok(v.first and v.first <= 270, how .. ": found after the driver opened, s: " .. tostring(v.first))
+		eq(v.n, 2, how .. ": both are listed")
+		eq(v.visits, 2, how .. ": WuberNet joined")
+		eq(v.on, false, how .. ": and left")
 		T.clean(v.w)
 	end
 end)
