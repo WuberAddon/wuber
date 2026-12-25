@@ -776,6 +776,24 @@ local function pinFor(wm, i)
 	p.count:SetPoint("CENTER", p.icon, "CENTER", 0, 2)
 	p:RegisterForClicks("LeftButtonUp")
 	safeScript(p, "OnClick", function(self)
+		if self.askPlace then
+			-- Recheck the sender and the offer. Never let a stale pin
+			-- request the primary destination instead.
+			local d = UI.Driver(self.key)
+			if not d or d.state == "paused" or W.IsHidden(self.key) then return end
+			for _, place in ipairs(d.mapSpots or {}) do
+				if place == self.askPlace then
+					local cfu = W.Plain(rawget(_G, "ChatFrameUtil"))
+					local open = (type(cfu) == "table" and W.Plain(cfu.OpenChat)) or W.Plain(rawget(_G, "ChatFrame_OpenChat"))
+					local target = W.MacroName(d.name)
+					if target and type(open) == "function" then
+						pcall(open, "/w " .. target .. " " .. place .. "?", rawget(_G, "DEFAULT_CHAT_FRAME"))
+					end
+					return
+				end
+			end
+			return
+		end
 		if self.key and UI.Show then UI.Show("confirm", self.key) end
 	end)
 	T.Press(p)
@@ -990,7 +1008,26 @@ local STATE_RANK = { open = 1, busy = 2 } -- (paused, or not known: 3)
 local function drawDrivers(wm)
 	local list = type(UI.Drivers) == "function" and call(UI.Drivers) or {}
 	local groups, order = {}, {}
+	-- A pin is a view of the same sender, never another directory entry.
+	local views = {}
 	for _, d in ipairs(type(list) == "table" and list or {}) do
+		if d.mapSpots and d.state ~= "paused" then
+			for _, place in ipairs(d.mapSpots) do
+				if d.mapOnly or place ~= d.dest then
+					local view = {}
+					for k, v in pairs(d) do view[k] = v end
+					view.dest, view.askPlace, view.state = place, place, "busy"
+					view.mapID, view.x, view.y = nil, nil, nil
+					views[#views + 1] = view
+				else
+					views[#views + 1] = d
+				end
+			end
+		else
+			views[#views + 1] = d
+		end
+	end
+	for _, d in ipairs(views) do
 		-- (round 13, I21) every driver the list shows has a pin: a busy or paused one muted
 		if type(d) == "table" and S(d.dest) then
 			local cont, wx, wy, p = placeWorld(d.dest)
@@ -1055,7 +1092,7 @@ local function drawDrivers(wm)
 		if n >= WM.PINS then break end
 		n = n + 1
 		local p, d = pinFor(wm, n), g.best
-		p.key = d.key
+		p.key, p.askPlace = d.key, d.askPlace
 		p:ClearAllPoints()
 		p:SetPoint("CENTER", wm.view, "TOPLEFT", g.x, -g.y)
 		local open = d.state == "open"
@@ -1064,9 +1101,9 @@ local function drawDrivers(wm)
 		local lines = {}
 		for _, o in ipairs(g.list) do
 			local wl = waitLine(o)
-			lines[#lines + 1] = o.short .. " · " .. money(o.price) .. (o.state == "paused" and W.L[" · paused"] or o.state ~= "open" and W.L[" · busy"] or (wl and (" · " .. wl) or ""))
+			lines[#lines + 1] = o.short .. " · " .. money(o.price) .. (o.askPlace and (" · " .. W.L["Busy · crew on call: a short extra wait"]) or o.state == "paused" and W.L[" · paused"] or o.state ~= "open" and W.L[" · busy"] or (wl and (" · " .. wl) or ""))
 		end
-		T.Tip(p, W.Lf("To %s", W.PlaceLabel(d.dest)), table.concat(lines, "\n") .. (open and ("\n" .. W.Lf("Click to book %s.", d.short)) or ("\n" .. W.L["Click to see this driver."])))
+		T.Tip(p, W.Lf("To %s", W.PlaceLabel(d.dest)), table.concat(lines, "\n") .. (d.askPlace and ("\n" .. W.L["Whisper"]) or open and ("\n" .. W.Lf("Click to book %s.", d.short)) or ("\n" .. W.L["Click to see this driver."])))
 		if d.creator then
 			if not p.crown then p.crown = T.Crown(p, 14, d.key) end
 			if p.crown then

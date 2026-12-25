@@ -1,7 +1,7 @@
 -- Module: Drive.Places
 -- Purpose: Place names riders use and reading "WTB summon to X" chat lines (was Drive_Places.lua).
 -- API: W.Drive, DR.Norm, DR.PLACES, DR.Distance, DR.Near, DR.Summonish, DR.PlaceEntry, DR.DestNames,
---   DR.PlaceIn, DR.Mentions, DR.HasGameLink, DR.PublicWant, DR.AskedPlaces, DR.MapOf, DR.PlaceOf, DR.Stations, DR.WorkStations,
+--   DR.PlaceIn, DR.Mentions, DR.HasGameLink, DR.PublicWant, DR.AskedPlaces, DR.MapOf, DR.PlaceOf, DR.Stations, DR.WorkStations, DR.MapStations,
 --   DR.MultiStation, DR.StationList, DR.SetStation, DR.StationOf, DR.MyStation, DR.ForMyStation,
 --   DR.DestIn, DR.Route, DR.ArrivedAt
 -- Internals: SELL, SELLISH, ADVERT_PHRASES, NearWord, Arrows
@@ -1147,6 +1147,40 @@ end
 local HEARD_TTL = 45 -- same 45 s silent rule as DR.CanCast (Drive/Service.lua)
 local OFFLINE_GRACE = 25 -- loading-screen grace so a brief blip does not close a station
 local summonerSeen = {} -- [key] = { place = ..., map = ..., downAt = ..., placeLost = ... } (reused per key, no per-tick alloc)
+
+-- An opt-in map is separate from open stations. Only trust a recent report
+-- from a selected crew Warlock in our group. An offline report can never
+-- open a station, start a cast, or move a Warlock to the captain's position.
+function DR.MapStations(chosen)
+	local ch = DR.char()
+	if ch.stationMap ~= true or ch.captain ~= "" or DR.Mode() ~= "sell" or not chosen or #chosen == 0 then return end
+	if type(ch.stationMemory) ~= "table" then ch.stationMemory = {} end
+	local book, now, here = ch.stationMemory, GetTime(), DR.PlaceOf("player")
+	local pins, seen, primary, caster = {}, {}
+	for _, k in ipairs(chosen) do
+		local unit, peer = DR.units[k], DR.peers[k]
+		local self = k == W.myKey
+		local online = self or (unit and DR.Online(unit))
+		local reported = peer and peer.role == "L" and now - (peer.at or 0) <= HEARD_TTL
+		local active = self or (online and reported and not DR.Dead(unit) and not DR.NoWarlock(k))
+		local place
+		if active then
+			place = W.ExactPlace(self and here or (peer and peer.place) or "")
+			if not self then book[k] = place and place.name or nil end
+		elseif not online and type(book[k]) == "string" then
+			place = W.ExactPlace(book[k])
+		end
+		if place and not stationOff(place.name)
+			and (not here or not W.SamePlace(here, place.name) or self or (active and DR.Here(unit))) then
+			if active and not primary then primary, caster = place.name, k end
+			if not seen[place.name] then
+				seen[place.name] = true
+				pins[#pins + 1] = place.name
+			end
+		end
+	end
+	return pins, primary, caster
+end
 
 local function pruneLiveness()
 	for k in pairs(summonerSeen) do

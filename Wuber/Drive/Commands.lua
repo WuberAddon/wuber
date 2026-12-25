@@ -609,6 +609,15 @@ function C.summoners(arg)
 end
 
 function C.stations(arg)
+	local mode = arg:lower():match("^map%s+(%a+)$")
+	if mode == "on" or mode == "off" then
+		if not DR.IsCaptain() then return end
+		local ch = DR.char()
+		ch.stationMap = mode == "on" or nil
+		if not ch.stationMap then ch.stationMemory = nil end
+		say(W.Lf(ch.stationMap and "%s: on." or "%s: off.", W.L["Stations"] .. " · " .. W.L["Map"]))
+		return
+	end
 	local place, onoff = arg:match("^(.-)%s+(%a+)$")
 	if place and (onoff:lower() == "on" or onoff:lower() == "off") then call("SetStation", place, onoff:lower() == "on") end
 	local list = call("Stations") or {}
