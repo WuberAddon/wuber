@@ -1,0 +1,650 @@
+-- A first channel name the game does not let a player into (2.9.17, Net.Base joinAsked, Net.Channels turnAway): nothing is
+-- sent on a name before the game has answered the join; a refused name is left for the next one at once, rider and driver
+-- alike; it is remembered for this world, so a login, a /reload and a new shift start on the name that works; and a driver
+-- looks at it again in the background, so those who were refused and those who were not still meet.
+-- Loaded by tests/run.lua with its helper table T.
+local T = ...
+local test, eq, ok = T.test, T.eq, T.ok
+local ANITA, BOB, BEA, TESTCHAR = T.ANITA, T.BOB, T.BEA, T.TESTCHAR
+
+local function chan(c) return c.W.Mod("Net.Channels") end
+local function place(c) return chan(c).indexOf(c.W.CHANNEL) end
+local function world(seed)
+	local w = T.newWorld({ seed = seed or 1, frameStep = 0.1 })
+	w.channelCycle, w.channelSlots, w.channelLimit = true, true, 20
+	w.numberEarly = true -- (as in the game: the name has its number before the join is answered)
+	return w
+end
+local function til(w, limit, fn)
+	local t0 = w.time
+	while w.time - t0 <= limit do
+		if fn() then return w.time - t0 end
+		w:advance(0.1)
+	end
+	return nil
+end
+local function isWalk(name) return type(name) == "string" and name:lower():find("^wuber%a+[hax]%d*$") ~= nil end
+-- The walk's names a client is in now.
+local function inNames(c)
+	local out = {}
+	for _, e in ipairs(c.player.channels) do if isWalk(e.name) then out[#out + 1] = e.name:lower() end end
+	return out
+end
+-- Every join of a name of the walk by player who, with its time.
+local function watchJoins(w, who)
+	local at, real = {}, w.joinChannel
+	w.joinChannel = function(self, client, name, ...)
+		if client.player.name == who and isWalk(name) then at[#at + 1] = { name = name:lower(), t = self.time } end
+		return real(self, client, name, ...)
+	end
+	return at
+end
+local function sentOn(w, who, from)
+	local out = {}
+	for _, e in ipairs(w.addonLog) do
+		if e.from == who and e.chatType == "CHANNEL" and isWalk(e.channel) and e.at >= (from or 0) then out[#out + 1] = e end
+	end
+	return out
+end
+local function firstName(w)
+	local c = T.rider(w, BEA)
+	T.settle(w, 40)
+	local one = chan(c).Name(1):lower()
+	w:logout(c)
+	return one
+end
+local function refuseFor(w, one, who) w:disableChannel(one, function(c) return who[c.player.name] == true end) end
+
+test("channel refused 2917: nothing is sent on a channel before the game has answered the join, however long it takes", function()
+	for _, delay in ipairs({ 0.2, 0.9, 2.5 }) do
+		local w = world(2)
+		w.joinDelay = delay
+		local d, r = T.driver(w, ANITA), T.rider(w, TESTCHAR)
+		w:advance(3)
+		T.goOnline(d)
+		r.W.UI.Toggle()
+		w:advance(60)
+		eq((d.earlySends or 0) + (r.earlySends or 0), 0, delay .. " s: messages sent too early")
+		eq(place(d), 1, delay .. " s: the driver is on the first name")
+		ok(r.W.drivers[r.W.Key(ANITA)] ~= nil, delay .. " s: the rider lists the driver")
+		eq(chan(d).status().signs, 0, delay .. " s: a slow answer is no bad sign for the name")
+		T.clean(w)
+	end
+end)
+
+test("channel refused 2917: a join the game never answers counts by the channel list after three seconds", function()
+	local w = world(1)
+	local r = T.rider(w, TESTCHAR)
+	local fire = r.fire
+	r.fire = function(self, event, ...) -- (she is let in, but the game's answer never reaches the addon)
+		if event == "CHAT_MSG_CHANNEL_NOTICE" then return end
+		return fire(self, event, ...)
+	end
+	w:advance(2)
+	r.W.UI.Toggle()
+	local asked = til(w, 40, function() return r.W.ChannelIndex() ~= nil or #inNames(r) > 0 end)
+	ok(asked ~= nil, "the name is in the list")
+	eq(r.W.ChannelIndex(), nil, "it does not count yet")
+	local took = til(w, 6, function() return r.W.ChannelIndex() ~= nil end)
+	ok(took ~= nil and took >= 2.5 and took <= 3.6, "it counts after three seconds: " .. tostring(took))
+	T.clean(w)
+end)
+
+test("channel refused 2917: a driver whom the first name refuses is on the second one within two seconds, and riders there and on the first list this driver", function()
+	for seed = 1, 3 do
+		local w = world(seed)
+		local one = firstName(w)
+		refuseFor(w, one, { [ANITA] = true })
+		local r = T.rider(w, TESTCHAR)
+		T.settle(w, 40)
+		local joins = watchJoins(w, ANITA)
+		local d = T.driver(w, ANITA)
+		w:advance(40 + seed * 1.3) -- (at another moment of its own 5 s clock each time)
+		T.goOnline(d)
+		r.W.UI.Toggle()
+		ok(til(w, 60, function() return #joins > 0 end) ~= nil, "seed " .. seed .. ": the first name was tried")
+		local took = til(w, 10, function() return place(d) == 2 and d.W.ChannelIndex() ~= nil end)
+		ok(took ~= nil and took <= 2, "seed " .. seed .. ": on the second name after " .. tostring(took) .. " s")
+		local seen = til(w, 30, function() return r.W.drivers[r.W.Key(ANITA)] ~= nil end)
+		ok(seen ~= nil and seen <= 30, "seed " .. seed .. ": with nobody else about, the rider on the first name lists the driver after " .. tostring(seen) .. " s")
+		for _, e in ipairs(sentOn(w, ANITA)) do ok(e.channel:lower() ~= one, "seed " .. seed .. ": nothing was sent on the refused name") end
+		T.clean(w)
+	end
+end)
+
+test("channel refused 2917: a rider whom the first name refuses asks on the second one at once and stays there", function()
+	local w = world(3)
+	local one = firstName(w)
+	refuseFor(w, one, { [TESTCHAR] = true })
+	local d = T.driver(w, ANITA)
+	T.settle(w, 40)
+	T.goOnline(d)
+	w:advance(30)
+	local joins = watchJoins(w, TESTCHAR)
+	local r = T.rider(w, TESTCHAR)
+	local lines = #(r.chat or {})
+	w:advance(2)
+	r.W.UI.Toggle()
+	ok(til(w, 60, function() return #joins > 0 end) ~= nil, "a name was tried")
+	local took = til(w, 20, function() return r.W.drivers[r.W.Key(ANITA)] ~= nil end)
+	ok(took ~= nil and took <= 6, "the driver is listed after " .. tostring(took) .. " s")
+	eq(place(r), 2, "on the second name")
+	local away = 0
+	for _ = 1, 600 do
+		w:advance(0.1)
+		if place(r) ~= 2 then away = away + 1 end
+		ok(#inNames(r) <= 2, "never more than two names of ours")
+	end
+	eq(away, 0, "tenths of a second off the second name in the next minute")
+	eq(#(r.chat or {}), lines, "no chat line about it")
+	T.clean(w)
+end)
+
+test("channel refused 2917: when every name refuses a driver the walk goes on quickly but in no storm of joins", function()
+	local w = world(1)
+	local real = w.joinChannel
+	w.joinChannel = function(self, client, name, ...)
+		if client.player.name == ANITA and isWalk(name) then client.refuseJoins = 1 end
+		return real(self, client, name, ...)
+	end
+	local joins = watchJoins(w, ANITA)
+	local d = T.driver(w, ANITA)
+	w:advance(3)
+	T.goOnline(d)
+	w:advance(120)
+	ok(#joins >= 6, "names tried: " .. #joins)
+	for i = 7, #joins do ok(joins[i].t - joins[i - 6].t >= 6, "seven joins within " .. (joins[i].t - joins[i - 6].t) .. " s") end
+	ok(#joins <= 60, "joins in two minutes: " .. #joins)
+	eq(next(d.W.db.chanCycle.worlds[chan(d).world()].refused or {}), nil, "with no name that works, nothing is remembered")
+	T.clean(w)
+end)
+
+-- Every channel message of everybody comes back ("not in that channel") while hole.on; joins are answered as usual.
+local function holeIn(w)
+	local hole, send = { on = false, back = 0 }, w.sendAddon
+	w.sendAddon = function(self, client, prefix, text, chatType, target)
+		if hole.on and chatType == "CHANNEL" then
+			hole.back = hole.back + 1
+			return T.H.SEND_RESULT.InvalidChannel
+		end
+		return send(self, client, prefix, text, chatType, target)
+	end
+	return hole
+end
+local function remembered(c)
+	local s = c.W.db.chanCycle and c.W.db.chanCycle.worlds[chan(c).world()]
+	return s and next(s.refused or {}) or nil
+end
+
+test("channel refused 2917: only the game's own notice sends a rider on: twenty seconds in which every message comes back do not", function()
+	for seed = 1, 3 do
+		local w = world(seed)
+		local hole = holeIn(w)
+		local d = T.driver(w, ANITA)
+		T.settle(w, 40)
+		T.goOnline(d)
+		w:advance(60)
+		local r = T.rider(w, TESTCHAR)
+		w:advance(8)
+		hole.on = true
+		r.W.UI.Toggle()
+		local t0 = w.time
+		local away = til(w, 20, function() return place(r) ~= 1 end)
+		hole.on = false
+		ok(hole.back >= 2, "seed " .. seed .. ": messages came back: " .. hole.back)
+		eq(away, nil, "seed " .. seed .. ": the rider left the first name")
+		local seen = til(w, 60, function() return r.W.drivers[r.W.Key(ANITA)] ~= nil end)
+		ok(seen ~= nil and w.time - t0 <= 40, "seed " .. seed .. ": the driver is listed " .. tostring(seen) .. " s after it")
+		eq(place(r), 1, "seed " .. seed .. ": on the first name")
+		eq(remembered(r), nil, "seed " .. seed .. ": no refusal is remembered")
+		T.clean(w)
+	end
+end)
+
+test("channel refused 2917: a join answered after 5, 8 or 12 s is only slow: rider and driver stay on the first name and meet soon after", function()
+	for _, delay in ipairs({ 5, 8, 12 }) do
+		for seed = 1, 2 do
+			local w, name = world(seed), delay .. " s, seed " .. seed .. ": "
+			w.joinDelay = delay
+			local joins = watchJoins(w, TESTCHAR)
+			local d, r = T.driver(w, ANITA), T.rider(w, TESTCHAR)
+			w:advance(3)
+			T.goOnline(d)
+			r.W.UI.Toggle()
+			local away
+			local seen
+			for i = 1, 600 do
+				w:advance(0.1)
+				if place(r) ~= 1 or place(d) ~= 1 then away = away or i / 10 end
+				if not seen and r.W.drivers[r.W.Key(ANITA)] then seen = i / 10 end
+			end
+			eq(away, nil, name .. "off the first name")
+			ok(seen ~= nil and seen <= delay + 7, name .. "the driver is listed after " .. tostring(seen) .. " s")
+			ok(#joins <= 6, name .. "joins in a minute: " .. #joins)
+			eq(chan(d).status().signs, 0, name .. "no bad sign for the driver's name")
+			eq(remembered(r), nil, name .. "no refusal is remembered")
+			T.clean(w)
+		end
+	end
+end)
+
+test("channel refused 2917: a join that is not answered yet has not failed, whoever asked for it", function()
+	-- (a message that goes out when the first three seconds are over comes back: from then on the answer is waited for again)
+	for _, who in ipairs({ TESTCHAR, ANITA }) do
+		local w = world(1)
+		w.joinDelay = 7
+		local c = who == ANITA and T.driver(w, who) or T.rider(w, who)
+		local slots = c.W.Mod("Net.ChannelSlots")
+		slots.K.COLD_LISTEN = 0 -- (a rider's question goes at once)
+		T.settle(w, 40)
+		local signs, failed = chan(c).status().signs, slots.stats and slots.stats.failed or c.W.ChannelSlots().stats.failed
+		if who == ANITA then T.goOnline(c) else c.W.UI.Toggle() end
+		for i = 1, 200 do
+			w:advance(0.1)
+			eq(c.W.net.joinFails or 0, 0, who .. ": failed joins after " .. i / 10 .. " s")
+		end
+		eq(c.W.ChannelSlots().stats.failed, failed, who .. ": failed joins beside the name spoken on")
+		eq(chan(c).status().signs, signs, who .. ": bad signs")
+		eq(place(c), 1, who .. ": on the first name")
+		ok(c.W.OnNetwork(), who .. ": in it")
+		T.clean(w)
+	end
+end)
+
+test("channel refused 2917: five minutes of slow chat cost a rider no more joins and no later first driver than 2.9.15", function()
+	-- (2.9.15 in this scene: joins answered after 6 s: 17 joins, the driver after 10 to 11 s; after 8 s: 25 joins, 129 s)
+	for _, case in ipairs({ { delay = 6, joins = 17, first = 11.5 }, { delay = 8, joins = 25, first = 20 } }) do
+		local w = world(2)
+		local d = T.driver(w, ANITA)
+		T.settle(w, 40)
+		T.goOnline(d)
+		w:advance(60)
+		w.joinDelay = case.delay
+		local r = T.rider(w, TESTCHAR)
+		w:advance(2)
+		local joins = watchJoins(w, TESTCHAR)
+		r.W.UI.Toggle()
+		local seen = til(w, 300, function() return r.W.drivers[r.W.Key(ANITA)] ~= nil end)
+		ok(seen ~= nil and seen <= case.first, case.delay .. " s: the driver is listed after " .. tostring(seen) .. " s")
+		w:advance(300 - (seen or 0))
+		eq(place(r), 1, case.delay .. " s: on the first name")
+		ok(#joins <= case.joins, case.delay .. " s: joins in five minutes: " .. #joins)
+		T.clean(w)
+	end
+end)
+
+test("channel refused 2917: what counts as the game's answer to a join", function()
+	local w = world(1)
+	local r = T.rider(w, TESTCHAR)
+	w:advance(5)
+	local B, n = r.W.Mod("Net.Base"), "WuberRideH"
+	B.joinAsked(n)
+	ok(B.waitingJoin(n) and not B.answered(n), "asked: it is waited for")
+	B.joinAnswered(n)
+	ok(B.answered(n), "let in")
+	w:advance(11)
+	B.joinAnswered(n, true)
+	ok(B.answered(n) and not B.turnedAway(n), "a stray notice long after the answer is none")
+	B.joinAsked(n)
+	w:advance(1)
+	B.joinAnswered(n, true)
+	ok(B.turnedAway(n) and not B.answered(n), "refused")
+	B.joinAsked(n)
+	ok(B.waitingJoin(n) and not B.turnedAway(n), "asked anew")
+	w:advance(3.5)
+	ok(B.turnedAway(n), "a second join the game says nothing to changes nothing: still refused")
+	local fresh = "WuberLiftH"
+	B.joinAsked(fresh)
+	w:advance(3.5)
+	ok(B.answered(fresh), "no answer after three seconds: the list decides")
+	B.channelSent(false, fresh, true)
+	ok(B.waitingJoin(fresh), "but a message that comes back then says that the answer is still to come")
+	w:advance(12)
+	B.joinAnswered(fresh, true)
+	ok(B.turnedAway(fresh), "and it may still be a refusal, however late")
+	T.clean(w)
+end)
+
+test("channel refused 2917: a stray refusal notice for a name on which the driver is heard: never off the network, back within half a minute", function()
+	local w = world(1)
+	local d, r = T.driver(w, ANITA), T.rider(w, TESTCHAR)
+	T.settle(w, 40)
+	r.W.UI.Toggle()
+	T.goOnline(d)
+	ok(til(w, 20, function() return d.W.ChannelIndex() ~= nil and chan(d).aliveFor(d.W.CHANNEL) end), "the driver's own message came back")
+	d:fire("CHAT_MSG_CHANNEL_NOTICE", "NOT_ALLOWED_IN_CHANNEL", "", "", "6. " .. d.W.CHANNEL, "", "", 0, 6, d.W.CHANNEL)
+	local off = 0
+	for _ = 1, 600 do
+		w:advance(0.1)
+		if d.W.ChannelIndex() == nil then off = off + 1 end
+	end
+	eq(off, 0, "tenths of a second off the network")
+	eq(place(d), 1, "on the first name")
+	eq(remembered(d), nil, "no refusal is remembered")
+	T.clean(w)
+end)
+
+test("channel refused 2917: nothing goes on a name beside the one spoken on before the game has answered that join either", function()
+	local w = world(1)
+	w.joinDelay = 2
+	local d = T.driver(w, ANITA)
+	T.settle(w, 40)
+	T.goOnline(d)
+	local two = chan(d).Name(2)
+	local seen = til(w, 60, function()
+		for _, e in ipairs(d.player.channels) do if e.name:lower() == two:lower() and e.pending then return true end end
+	end)
+	ok(seen ~= nil, "the second name is being joined")
+	eq(d.W.SendChannelOn(two, "D", "x"), false, "a message for it is not taken")
+	w:advance(1)
+	eq(d.earlySends or 0, 0, "and none went")
+	T.clean(w)
+end)
+
+test("channel refused 2917: while names refuse a player one after the other no other part of Wuber joins one before its time", function()
+	local w = world(1)
+	local d = T.driver(w, ANITA)
+	T.settle(w, 40)
+	local joins = watchJoins(w, ANITA)
+	local B = d.W.Mod("Net.Base")
+	B.slowUntil = B.now() + 30
+	T.goOnline(d)
+	local function names() -- (the stops are no names of the walk)
+		local out = {}
+		for _, j in ipairs(joins) do if not j.name:find("^wuberstop") then out[#out + 1] = j.name end end
+		return out
+	end
+	w:advance(B.slowUntil - B.now() - 0.5) -- (going online took a moment of it)
+	eq(table.concat(names(), ","), "", "joins before the time")
+	w:advance(30)
+	ok(#names() >= 2, "and after it both names are joined: " .. table.concat(names(), ","))
+	T.clean(w)
+end)
+
+test("channel refused 2917: the driver's second name is not joined before that time either", function()
+	local w = world(1)
+	local d = T.driver(w, ANITA)
+	T.settle(w, 40)
+	T.goOnline(d)
+	local two = chan(d).Name(2):lower()
+	local function has() for _, n in ipairs(inNames(d)) do if n == two then return true end end return false end
+	ok(til(w, 20, function() return place(d) == 1 and d.W.OnNetwork() end) ~= nil and not has(), "on the first name, not yet in the second one")
+	local B = d.W.Mod("Net.Base")
+	B.slowUntil = B.now() + 30
+	ok(til(w, 29.5, has) == nil, "not in the second one before the time")
+	ok(til(w, 20, has) ~= nil, "in it afterwards")
+	T.clean(w)
+end)
+
+test("channel refused 2917: the game letting a player in ends a remembered refusal, also when nothing is sent there; a join that did not take does not", function()
+	local w = world(1)
+	local r = T.rider(w, TESTCHAR)
+	T.settle(w, 40)
+	r.W.UI.Toggle()
+	w:advance(10)
+	local s = r.W.db.chanCycle.worlds[chan(r).world()]
+	s.refused.wuberroadh = w.time
+	local function notice(index) r:fire("CHAT_MSG_CHANNEL_NOTICE", "YOU_CHANGED", "", "", index .. ". WuberRoadH", "", "", 0, index, "WuberRoadH") end
+	notice(0)
+	ok(s.refused.wuberroadh ~= nil, "a join without a number: kept")
+	notice(7)
+	eq(s.refused.wuberroadh, nil, "let in: forgotten")
+	T.clean(w)
+end)
+
+local function refusedOnce(w, who, driver)
+	local one = firstName(w)
+	local bad = { [who] = true }
+	refuseFor(w, one, bad)
+	local make = driver and T.driver or T.rider
+	local c = make(w, who)
+	T.settle(w, 40)
+	if driver then T.goOnline(c) else c.W.UI.Toggle() end
+	w:advance(20)
+	eq(place(c), 2, "refused once: on the second name")
+	return one, bad, w:logout(c)
+end
+
+test("channel refused 2917: after a login the rider starts on the name that worked, without asking the refused one", function()
+	local w = world(2)
+	local one, _, saved = refusedOnce(w, TESTCHAR, false)
+	w:advance(30)
+	local joins = watchJoins(w, TESTCHAR)
+	local r = T.rider(w, TESTCHAR, { saved = saved })
+	w:advance(2)
+	r.W.UI.Toggle()
+	w:advance(25)
+	eq(place(r), 2, "on the second name")
+	ok(#joins > 0, "a name was joined")
+	for _, j in ipairs(joins) do ok(j.name ~= one, "the refused name was not joined") end
+	T.clean(w)
+end)
+
+test("channel refused 2917: after a login the driver starts on the name that worked, and is back on the first one within half a minute when it lets this driver in again", function()
+	for seed = 1, 3 do
+		local w = world(seed)
+		local _, bad, saved = refusedOnce(w, ANITA, true)
+		w:advance(30)
+		bad[ANITA] = nil
+		local d = T.driver(w, ANITA, { saved = saved })
+		local joins = watchJoins(w, ANITA)
+		w:advance(3)
+		T.goOnline(d)
+		ok(til(w, 20, function() return d.W.ChannelIndex() ~= nil end), "seed " .. seed .. ": in a channel")
+		eq(place(d), 2, "seed " .. seed .. ": the start is on the second name")
+		eq(joins[1] and joins[1].name, chan(d).Name(2):lower(), "seed " .. seed .. ": joined first")
+		local took = til(w, 40, function() return place(d) == 1 end)
+		ok(took ~= nil and took <= 30, "seed " .. seed .. ": back on the first name after " .. tostring(took) .. " s")
+		eq(next(d.W.db.chanCycle.worlds[chan(d).world()].refused), nil, "seed " .. seed .. ": and the refusal is forgotten")
+		T.clean(w)
+	end
+end)
+
+test("channel refused 2917: a refused rider stays on the second name however quiet it is, where the drivers of the first one can be reached", function()
+	for _, drivers in ipairs({ 1, 3 }) do
+		local w = world(drivers)
+		refuseFor(w, firstName(w), { [TESTCHAR] = true })
+		local ds = {}
+		for i = 1, drivers do ds[i] = T.driver(w, ({ ANITA, BOB, BEA })[i]) end
+		T.settle(w, 40)
+		for _, d in ipairs(ds) do T.goOnline(d) w:advance(2) end
+		w:advance(60)
+		local r = T.rider(w, TESTCHAR)
+		w:advance(2)
+		r.W.UI.Toggle()
+		w:advance(20)
+		for i = 1, 88 do
+			eq(place(r), 2, drivers .. " drivers: the place after " .. i * 10 .. " s")
+			w:advance(10)
+		end
+		T.clean(w)
+	end
+end)
+
+test("channel refused 2917: a rider who starts past a remembered name tries it again within the half hour and stays there, and the refusal is forgotten", function()
+	local w = world(2)
+	local one, bad, saved = refusedOnce(w, TESTCHAR, false)
+	w:advance(30)
+	bad[TESTCHAR] = nil
+	local r = T.rider(w, TESTCHAR, { saved = saved })
+	w:advance(2)
+	r.W.UI.Toggle()
+	w:advance(20)
+	eq(place(r), 2, "the start is on the second name")
+	local world1 = r.W.db.chanCycle.worlds[chan(r).world()]
+	ok(world1.refused[one] ~= nil, "because it is remembered")
+	local back
+	for i = 1, 190 do w:advance(10) if place(r) == 1 then back = back or i * 10 else back = nil end end
+	ok(back ~= nil and back <= 1860, "back on the first name after " .. tostring(back) .. " s, for good")
+	eq(next(world1.refused), nil, "and the refusal is forgotten")
+	T.clean(w)
+end)
+
+test("channel refused 2917: a rider who lists one driver only looks at the refused name beside the one that works: back on it within 25 minutes", function()
+	local w = world(2)
+	local one = firstName(w)
+	local gone = { [TESTCHAR] = true }
+	refuseFor(w, one, gone)
+	local d, r = T.driver(w, ANITA), T.rider(w, TESTCHAR)
+	T.settle(w, 40)
+	T.goOnline(d)
+	r.W.UI.Toggle()
+	ok(til(w, 60, function() return place(r) == 2 and r.W.drivers[r.W.Key(ANITA)] end) ~= nil, "on the second name, with the driver listed")
+	gone[TESTCHAR] = nil
+	local back
+	for i = 1, 25 * 60 do
+		w:advance(1)
+		if place(r) == 1 and r.W.OnNetwork() then back = i break end
+	end
+	ok(back ~= nil, "back on the first name")
+	eq(chan(r).refuses(one), false, "the refusal is over")
+	T.clean(w)
+end)
+
+test("channel refused 2917: a refusal nobody saw to is told again: not left on that name", function()
+	local w = world(1)
+	local r = T.rider(w, TESTCHAR)
+	T.settle(w, 40)
+	r.W.UI.Toggle()
+	w:advance(20)
+	eq(place(r), 1, "on the first name")
+	local B, one = r.W.Mod("Net.Base"), r.W.CHANNEL
+	B.joinAsked(one)
+	B.joinAnswered(one, true) -- (the name was in doubt, say, when the notice came: nothing else happened)
+	eq(r.W.ChannelIndex(), nil, "it does not count any more")
+	ok(til(w, 15, function() return place(r) == 2 and r.W.OnNetwork() end) ~= nil, "on the second name")
+	T.clean(w)
+end)
+
+test("channel refused 2917: a message that comes back before the join is answered is no bad sign for the name", function()
+	local w = world(1)
+	local d = T.driver(w, ANITA)
+	T.settle(w, 40)
+	T.goOnline(d)
+	w:advance(20)
+	local B, one, signs = d.W.Mod("Net.Base"), d.W.CHANNEL, chan(d).status().signs
+	B.joinAsked(one)
+	B.channelSent(false, one)
+	w:advance(1)
+	eq(chan(d).status().signs, signs, "bad signs")
+	B.joinAnswered(one)
+	B.channelSent(false, one)
+	w:advance(1)
+	ok(chan(d).status().signs > signs, "one that comes back afterwards is one")
+	T.clean(w)
+end)
+
+test("channel refused 2917: a rider the first name goes on refusing misses no more than three seconds when it is tried again", function()
+	local w = world(2)
+	local one = firstName(w)
+	refuseFor(w, one, { [TESTCHAR] = true })
+	local d, r = T.driver(w, ANITA), T.rider(w, TESTCHAR)
+	T.settle(w, 40)
+	T.goOnline(d)
+	r.W.UI.Toggle()
+	w:advance(30)
+	eq(place(r), 2, "refused: on the second name")
+	ok(r.W.drivers[r.W.Key(ANITA)] ~= nil, "the driver on the first name is listed")
+	local joins, off, worst = watchJoins(w, TESTCHAR), 0, 0
+	for _ = 1, 21000 do
+		w:advance(0.1)
+		if place(r) == 2 and r.W.ChannelIndex() then off = 0 else off = off + 0.1 worst = math.max(worst, off) end
+	end
+	local tried = 0
+	for _, x in ipairs(joins) do if x.name == one then tried = tried + 1 end end
+	-- (once after CHK.SKIP[1] s, and by her looks round, in the second seat, while she speaks on the name that works)
+	ok(tried >= 1 and tried <= 7, "the refused name was tried " .. tried .. " times in 35 minutes")
+	ok(worst <= 3, "off the second name for " .. worst .. " s")
+	T.clean(w)
+end)
+
+test("channel refused 2917: a refused driver says the D once more 9 to 12 s later, for those who joined the second name after them, and only once", function()
+	for seed = 1, 3 do
+		local w = world(seed)
+		refuseFor(w, firstName(w), { [ANITA] = true })
+		T.settle(w, 40)
+		local d = T.driver(w, ANITA)
+		w:advance(3)
+		T.goOnline(d)
+		w:advance(120)
+		local said = {}
+		for _, e in ipairs(sentOn(w, ANITA)) do if e.text:sub(1, 2) == "D~" then said[#said + 1] = e.at end end
+		eq(#said, 2, "seed " .. seed .. ": Ds in two minutes")
+		ok(said[2] - said[1] >= 7 and said[2] - said[1] <= 14, "seed " .. seed .. ": the second one after " .. tostring(said[2] - said[1]) .. " s")
+		T.clean(w)
+	end
+end)
+
+test("channel refused 2917: a driver still refused after a login never stops speaking on the name that works", function()
+	local w = world(2)
+	local one, _, saved = refusedOnce(w, ANITA, true)
+	w:advance(30)
+	local d = T.driver(w, ANITA, { saved = saved })
+	local joins = watchJoins(w, ANITA)
+	w:advance(3)
+	T.goOnline(d)
+	til(w, 20, function() return d.W.ChannelIndex() ~= nil end)
+	local away = 0
+	for _ = 1, 3600 do
+		w:advance(1)
+		if place(d) ~= 2 then away = away + 1 end
+	end
+	eq(away, 0, "seconds off the second name in an hour")
+	local looks = 0
+	for _, j in ipairs(joins) do if j.name == one then looks = looks + 1 end end
+	ok(looks >= 8 and looks <= 15, "looks at the first name in the hour: " .. looks)
+	T.clean(w)
+end)
+
+test("channel refused 2917: a remembered refusal ends six hours after the last one", function()
+	local w = world(1)
+	local one, _, saved = refusedOnce(w, TESTCHAR, false)
+	for _, s in pairs(saved.Wuber.chanCycle.worlds) do
+		for n, at in pairs(s.refused or {}) do s.refused[n] = at - 21600 end
+	end
+	local joins = watchJoins(w, TESTCHAR)
+	local r = T.rider(w, TESTCHAR, { saved = saved })
+	w:advance(2)
+	r.W.UI.Toggle()
+	til(w, 60, function() return #joins > 0 end)
+	eq(joins[1] and joins[1].name, one, "the first name is tried first again")
+	T.clean(w)
+end)
+
+test("channel refused 2917: a driver whom the first name puts out in the middle of a shift is on the second one within 40 s of the first message that comes back, and it is remembered", function()
+	for seed = 4, 6 do
+		local w = world(seed)
+		local one = firstName(w)
+		local d = T.driver(w, ANITA)
+		T.settle(w, 40)
+		T.goOnline(d)
+		w:advance(60)
+		eq(place(d), 1, "seed " .. seed .. ": on the first name")
+		refuseFor(w, one, { [ANITA] = true })
+		local from = w.time
+		local function back() for _, e in ipairs(sentOn(w, ANITA, from)) do if e.channel:lower() == one and e.result == T.H.SEND_RESULT.InvalidChannel then return true end end end
+		ok(til(w, 700, back) ~= nil, "seed " .. seed .. ": a message came back")
+		local took = til(w, 60, function() return place(d) == 2 end)
+		ok(took ~= nil and took <= 40, "seed " .. seed .. ": on the second name after " .. tostring(took) .. " s")
+		ok(til(w, 200, function() return d.W.db.chanCycle.worlds[chan(d).world()].refused[one] ~= nil end), "seed " .. seed .. ": and it is remembered")
+		T.clean(w)
+	end
+end)
+
+test("channel refused 2917: the driver's page never shows how many seconds are left until another name is looked at", function()
+	local w = world(1)
+	local d = T.driver(w, ANITA)
+	T.settle(w, 40)
+	T.goOnline(d)
+	w:advance(20)
+	local f = d.W.Driver.ReachFacts()
+	f.most, f.lookIn = { name = "WuberLiftH", place = 2 }, 1799
+	f.rider, f.age = nil, 600
+	local s = d.W.Driver.ReachState(w.time, f)
+	ok(not (tostring(s.line) .. tostring(s.todo)):find("WuberLiftH"), "the channel works: nothing about another name")
+	ok(not tostring(s.todo):find("%d"), "no number: " .. tostring(s.todo))
+	f.rider = 30
+	s = d.W.Driver.ReachState(w.time, f)
+	eq(s.key, "ok", "a rider asked half a minute ago: riders can see this driver")
+	T.clean(w)
+end)

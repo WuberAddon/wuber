@@ -163,25 +163,20 @@ test("reach: messages that do not come back (a doubt running) are red with the n
 	T.clean(w)
 end)
 
-test("reach: most riders on another name is amber", function()
+test("reach: no row about the name most riders listen on, whether the driver's messages come back or not", function()
 	local w, a, W, D = driver()
-	local s = D.ReachState(1000, good({ most = { name = "WuberLiftH", place = 2 } }))
-	eq(s.level, "warn", "amber")
-	eq(s.line, "Most riders listen on WuberLiftH", "line")
-	eq(s.todo, "Wuber is checking WuberLiftH. Riders there can't see you yet.", "text")
-	T.clean(w)
-end)
-
-test("reach: on the other name than most riders: when Wuber tries that one again, in seconds; without a time the old words", function()
-	local w, a, W, D = driver()
-	local on2 = { live = "WuberLiftH", speaking = "WuberLiftH", echoOn = "WuberLiftH", most = { name = "WuberRideH", place = 1 } }
-	on2.lookIn = 42.7
+	local most = { name = "WuberRideH", place = 1 }
+	local on2 = { live = "WuberLiftH", speaking = "WuberLiftH", echoOn = "WuberLiftH", most = most, lookIn = 42.7 }
 	local s = D.ReachState(1000, good(on2))
-	eq(s.key, "elsewhere", "the line")
-	eq(s.line, "Most riders listen on WuberRideH", "words")
-	eq(s.todo, "Trying again in 42 s. Riders who already know you can still book you.", "the countdown")
-	on2.lookIn = nil
-	eq(D.ReachState(1000, good(on2)).todo, "Wuber is checking WuberRideH. Riders there can't see you yet.", "no time known")
+	eq(s.key, "ok", "others are heard, the messages come back")
+	eq(s.line, "Riders can see you", "headline")
+	on2.othersLive, on2.rider, on2.age = 1500, false, 1500
+	s = D.ReachState(1000, good(on2))
+	eq(s.line, "Can't tell yet: no other Wuber heard for 25 min", "a quiet time: nothing is wrong")
+	eq(s.todo, "Your channel works. Quiet times are normal: riders who come online will see you.", "text, no countdown")
+	s = D.ReachState(1000, good({ echoLive = false, most = most }))
+	eq(s.level, "check", "nothing comes back: it is looked into")
+	eq(s.line, "Checking if riders can see you\226\128\166", "headline")
 	T.clean(w)
 end)
 

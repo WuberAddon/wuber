@@ -3207,6 +3207,9 @@ function H.NewWorld(opts)
 		realm = opts.realm, -- every client's realm name unless the client gives its own (nil: H.DEFAULT_REALM, "")
 		latency = opts.latency or 0.1,
 		joinDelay = opts.joinDelay or 0.3,   -- a join takes a moment before GetChannelName knows it (0.1-0.45 s in the real game)
+		-- (measured, 304 joins in the game's logs of 11 to 24 Dec 2026) numberEarly = true: GetChannelName knows the name before the
+		-- game has answered the join, and a message sent there before the answer comes back InvalidChannel: nobody hears it.
+		numberEarly = opts.numberEarly or false,
 		joinFails = opts.joinFails or false,
 		-- (REC login.channels.fresh, login.pew.fresh) a fresh login starts with no channel; the game's own channels
 		-- and ZONE_CHANGED_NEW_AREA come loginDelay s after PLAYER_ENTERING_WORLD. "atOnce": both at login (the old fake)
@@ -3809,6 +3812,12 @@ function World:sendAddon(client, prefix, text, chatType, target)
 			return H.SEND_RESULT.InvalidChannel
 		end
 		entry.channel = c.name
+		if c.pending then -- (w.numberEarly: the join is not answered yet)
+			entry.result = H.SEND_RESULT.InvalidChannel
+			client.earlySends = (client.earlySends or 0) + 1
+			self.addonLog[#self.addonLog + 1] = entry
+			return H.SEND_RESULT.InvalidChannel
+		end
 		if self:channelDisabledFor(client, c.name) then -- (w:disableChannel: switched off by the game)
 			entry.result = H.SEND_RESULT.InvalidChannel
 			self.addonLog[#self.addonLog + 1] = entry
@@ -7179,7 +7188,7 @@ function World:addClient(name, opts)
 	env.GetChannelName = function(id)
 		if client.secrets.channels then return SECRET, SECRET, SECRET end
 		for _, c in ipairs(p.channels) do
-			if not c.pending and ((type(id) == "number" and c.index == id) or (type(id) == "string" and c.name:lower() == id:lower())) then
+			if (not c.pending or w.numberEarly) and ((type(id) == "number" and c.index == id) or (type(id) == "string" and c.name:lower() == id:lower())) then
 				return c.index, c.name, 0, false
 			end
 		end

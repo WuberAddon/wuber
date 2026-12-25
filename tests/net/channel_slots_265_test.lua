@@ -529,8 +529,8 @@ test("channel slots 265: B13 v3 a rider with a stale saved name is on the driver
 	T.clean(w)
 end)
 
--- (failing first: a rider's join that did not take was never tried again in the session)
-test("channel slots 265: B13 v2 a rider's refused join is tried again after a minute and takes; nothing counts after a loading screen", function()
+-- (2.9.17: before, she waited on the name that refused her, tried it again after a minute, and heard nobody meanwhile)
+test("channel slots 265: B13 v2 a rider whom her drivers' name refuses hears them on the next name within seconds; nothing counts after a loading screen", function()
 	local w = slotWorld(2)
 	local drivers = { T.driver(w, ANITA), T.driver(w, BEA, { spot = "Orgrimmar" }) }
 	local r = T.rider(w, TESTCHAR)
@@ -540,12 +540,11 @@ test("channel slots 265: B13 v2 a rider's refused join is tried again after a mi
 	local n2 = chan(r).Name(1)
 	w:disableChannel(n2, function(c) return c == r end) -- (refused for her alone, for a while)
 	r.W.UI.Show("home")
-	ok(until_(w, 60, function() return slots(r).status().stats.retries >= 1 end) ~= nil, "her join did not take: a retry waits")
-	eq(r.W.CHANNEL, n2, "she stays on her drivers' name (no walk of her own)")
-	w.disabledChannels[n2:lower()] = nil
-	for _, ch in ipairs(r.player.channels) do if ch.name:lower() == n2:lower() then ch.deaf = nil end end
-	ok(until_(w, 120, function() return r.W.OnNetwork() and r.W.CHANNEL == n2 end) ~= nil, "tried again within a minute or so, and in")
-	-- a refusal just after a loading screen counts for nothing
+	ok(until_(w, 10, function() return r.W.OnNetwork() and r.W.CHANNEL == chan(r).Name(2) end) ~= nil, "on the second name within seconds")
+	ok(until_(w, 60, function() return hears(r, drivers[1]) and hears(r, drivers[2]) end) ~= nil, "she hears both drivers there")
+	w:advance(600)
+	eq(r.W.CHANNEL, chan(r).Name(2), "their voices name the refused one: she stays where she hears them")
+	-- a failed join just after a loading screen counts for nothing
 	local before = slots(r).status().stats.retries
 	r:fire("PLAYER_ENTERING_WORLD", false, false)
 	slots(r).signGate(n2, "nojoin")

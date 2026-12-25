@@ -6,7 +6,7 @@
 -- Uses: Net.Base, Net.Community, Net.Beacons, Net.Requests, Net.Rides, Net.Favourites, Net.Discovery
 -- Later: Net.Bounty (tick), Net.GroupRoute (tick), FX.Moments (markRestored), FX.Emblem (W.EmblemHeard: the Q ping's
 --   field 2), Net.BusyZones (W.BusyZones.Heard: a Q from a rider), Net.Channels (heard: a message on one of our names;
---   notice: a kick or a ban of this character, or a password set on a name she is in, is a lock), Net.ChannelSpread (heard, echo: a
+--   letIn, through Net.Base joinAnswered: the game's answer to a join; notice: a kick or a ban of this character, or a password set on a name she is in, is a lock), Net.ChannelSpread (heard, echo: a
 --   message on one of its stops; asked: a new rider's question)
 -- Events: listens On CHAT_MSG_ADDON, On CHAT_MSG_WHISPER, On CHAT_MSG_CHANNEL_NOTICE, On
 --   CHAT_MSG_CHANNEL_NOTICE_USER (a password on the channel), On CHANNEL_UI_UPDATE, On ZONE_CHANGED_NEW_AREA, On (loop over several events), login; fires COMMUNITY, DRIVERS
@@ -322,9 +322,16 @@ W.On("CHAT_MSG_CHANNEL_NOTICE_USER", function(kind, target, _, chanString, who, 
 	end
 end)
 
-W.On("CHAT_MSG_CHANNEL_NOTICE", function(kind, _, _, chanString, _, _, _, _, chanBase)
+W.On("CHAT_MSG_CHANNEL_NOTICE", function(kind, _, _, chanString, _, _, _, chanIndex, chanBase)
 	if isOurChannel(chanString) or isOurChannel(chanBase) then
 		keepNotice(kind)
+		-- (2.9.17) the game's answer to a join of ours: it counts from now on (W.CheckChannel below), or it never does
+		local about = (str(chanBase) and chanBase ~= "") and chanBase or chanString
+		if str(kind) == "YOU_CHANGED" or str(kind) == "YOU_JOINED" then
+			if tonumber(W.Plain(chanIndex)) ~= 0 then BaseMod.joinAnswered(about) end -- (number 0: a join that did not take)
+		elseif str(kind) == "NOT_ALLOWED_IN_CHANNEL" or str(kind) == "BANNED" then
+			BaseMod.joinAnswered(about, true)
+		end
 		-- (a mute: this client has no ChannelMute, in game 13 Dec 2026; no mute notice is read. A password and a ban go
 		-- through Net.Base below.)
 		if str(kind) == "WRONG_PASSWORD" then -- (the name it is about: the walk may be testing one beside W.CHANNEL)

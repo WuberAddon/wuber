@@ -2391,7 +2391,7 @@ BaseMod.onJoined = function()
 	channelPing() -- just arrived: ask the drivers where they are
 	-- (2.6.5: a rider's channel Q is held; a rider who lists nobody sends her cold ask instead, Net.ChannelSlots)
 	local slots = W.Mod("Net.ChannelSlots")
-	if slots and slots.coldAsk then W.Safe("cold ask", slots.coldAsk) end
+	if slots and slots.coldAsk then W.Safe("cold ask", slots.coldAsk, true) end
 	beacon.online = false -- a new channel session: the first beacon goes at once
 	W.SendBeacon()
 end

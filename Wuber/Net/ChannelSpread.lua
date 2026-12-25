@@ -225,7 +225,7 @@ end
 local function isIn(name)
 	if type(GetChannelName) ~= "function" then return false end
 	local ok, id = pcall(GetChannelName, name)
-	return ok and type(id) == "number" and id > 0
+	return ok and type(id) == "number" and id > 0 and BaseMod.answered(name) -- (2.9.17: the game has let her in)
 end
 
 ---------------------------------------------------------------------------
@@ -368,6 +368,7 @@ local function join(post, ring)
 	S.tried[l], S.lastJoin = t, t
 	S.stats.joins = S.stats.joins + 1
 	S.stats[post and "posts" or "looks"] = S.stats[post and "posts" or "looks"] + 1
+	BaseMod.joinAsked(name)
 	pcall(fn, name)
 	W.After(0.5, function() if S.held[l] and W.HideChannel then W.HideChannel(name) end end)
 	return true

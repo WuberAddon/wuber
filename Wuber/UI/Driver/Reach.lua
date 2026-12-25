@@ -149,13 +149,6 @@ local function decide(f)
 			-- 9 the driver's own message does not come back
 			add("echo", "bad", L["Your messages aren't getting through"], L["Wuber is trying the next channel name: wait about 1 min."])
 		end
-		-- 12 most riders listen elsewhere
-		if live and f.joinedLive and f.most and f.most.name then
-			-- (nothing looks at that name before the look back: say when, and how riders there still get this driver)
-			add("elsewhere", "warn", W.Lf("Most riders listen on %s", f.most.name),
-				f.lookIn and W.Lf("Trying again in %d s. Riders who already know you can still book you.", math.max(1, math.floor(f.lookIn)))
-				or W.Lf("Wuber is checking %s. Riders there can't see you yet.", f.most.name))
-		end
 	end
 	-- 13 (2.9.8) others on this server say another realm type than the driver picked: the last one, riders do see the driver (the
 	-- beacon leaves the pick out, Net.Beacons)
