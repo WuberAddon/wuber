@@ -9,6 +9,6 @@
 - **Wuber's own tip with Leatrix Plus:** when its button takes the place of Wuber's at the minimap, pointing at it now shows Wuber's own tip, with how many drivers are open.
 
 ## For drivers
-- **"Today" really is today:** your rides and gold of today count from midnight, also on the days when the clocks change.
+- **"Today" really is today:** your rides and earnings of today count from midnight, also on the days when the clocks change.
 
 More guides and details are on [wuber.io](https://wuber.io/) · [Get Wuber on CurseForge](https://www.curseforge.com/wow/addons/wuber)
