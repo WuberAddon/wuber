@@ -97,7 +97,7 @@ test("crowd 2917: a rider alone is answered within four seconds, and no driver s
 	T.clean(w)
 end)
 
-test("crowd 2917: a rider who asks a second time was not reached: one driver of four says it on the name, and nobody while the name is loud", function()
+test("crowd 2917: a rider who asks a second time was not reached: one driver of four says it on the name, also while the name is loud", function()
 	for _, loud in ipairs({ false, true }) do
 		local w = world(1)
 		local ds = drivers(w, 4)
@@ -123,9 +123,59 @@ test("crowd 2917: a rider who asks a second time was not reached: one driver of 
 		w:advance(1)
 		asks("ab122")
 		w:advance(8)
-		eq(public(), loud and 0 or 1, loud and "loud: nobody" or "the second one is answered on the name, by one of them")
+		eq(public(), 1, (loud and "loud: " or "") .. "the second one is answered on the name, by one of them")
 		T.clean(w)
 	end
+end)
+
+-- (2.9.18: the riders' own questions made the name loud, and the answer for all of them was held back until they had stopped)
+test("crowd 2918: riders who go on coming when the whispers are used up and the name is loud: each lists a driver within ten seconds, for few lines", function()
+	for seed = 1, 2 do
+		local w = world(seed)
+		local ds, rs = drivers(w, 4), riders(w, 24)
+		w:advance(8)
+		for _, d in ipairs(ds) do T.goOnline(d) end
+		w:advance(75)
+		for _, d in ipairs(ds) do
+			d.W.Mod("Net.ChannelSlots").K.COLD_BUDGET = 0
+			d.W.Mod("Net.ChannelScale").K.T = 5 -- (as with four times as many players)
+		end
+		local at, from = {}, #w.addonLog
+		for i = 1, #rs do at[i] = i * 1.5 end
+		local got = come(w, rs, ds, at, 48)
+		for i = 1, #rs do ok(got[i] ~= nil and got[i] <= 10, ("seed %d: rider %d after %s s"):format(seed, i, tostring(got[i]))) end
+		local n = said(w, "Driv", "D", from)
+		ok(n <= 16, "seed " .. seed .. ": the drivers' lines on the name in 48 s: " .. n)
+		T.clean(w)
+	end
+end)
+
+test("crowd 2918: the rounds for the whole list use up no more than half of a driver's lines: a rider who lists nobody still gets one", function()
+	local w = world(1)
+	local ds = drivers(w, 3)
+	w:advance(8)
+	for _, d in ipairs(ds) do T.goOnline(d) end
+	w:advance(80)
+	for _, d in ipairs(ds) do d.W.Mod("Net.ChannelSlots").K.COLD_BUDGET = 100 end -- (every question gets its whispers: the lines are the rounds' alone)
+	local from = #w.addonLog
+	local function asks(n, id)
+		local name = "Ride" .. letter(n) .. " Lift"
+		for _, d in ipairs(ds) do d.W.Mod("Net.ChannelSlots").coldHeard(name, d.W.Key(name), { "", "", "", "", "", "", "2.9.18", id }, d.W.CHANNEL, d.W.ChannelIndex()) end
+	end
+	for rush = 1, 4 do -- (five new riders at once, four times in 24 s: each rush asks for the whole list)
+		for i = 1, 5 do asks((rush - 1) * 5 + i, "ab" .. rush .. i) end
+		w:advance(6)
+	end
+	for _, d in ipairs(ds) do
+		local mine = d.W.ChannelSlots().stats.coldPublic or 0
+		ok(mine >= 1 and mine <= 2, d.player.name .. "'s lines in the rounds: " .. mine)
+	end
+	w:advance(8) -- (the rush is over: no round for the next question)
+	local before = said(w, "Driv", "D", from)
+	asks(1, "ab112") -- (the second question of one of them)
+	w:advance(8)
+	eq(said(w, "Driv", "D", from) - before, 1, "one of them answers it on the name")
+	T.clean(w)
 end)
 
 test("crowd 2917: a rider's second question is one that a driver before 2.9.17 answers on the name", function()
