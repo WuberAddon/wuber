@@ -39,30 +39,34 @@ test("fr g (HUNT-142): the key pill reads Press... whole after Set", function()
 	T.clean(w)
 end)
 
-test("fr g (HUNT-135): the newer-version note opens Help at the address; its tip names that place", function()
+test("fr g (HUNT-135): the newer-version note is a line in the chat; Help names the address and how to turn it off", function()
 	local w = T.newWorld({ realm = H.FOUNDER_REALM }) -- a D from another realm is dropped; the world names one (the game names none since build 71037)
 	local r = T.rider(w, T.TESTCHAR, { version = "2.3.0" })
 	T.settle(w)
-	local toasts = {}
-	local UI = r.W.UI
-	local real = UI.Toast
+	local toasts, lines = {}, {}
+	local UI, W = r.W.UI, r.W
+	local realToast, realPrint = UI.Toast, W.Print
 	UI.Toast = function(text, kind, fn)
-		toasts[#toasts + 1] = { text = text, kind = kind, fn = fn }
-		local t = real(text, kind, fn)
-		toasts[#toasts].t = t
-		return t
+		toasts[#toasts + 1] = tostring(text)
+		return realToast(text, kind, fn)
+	end
+	W.Print = function(text, ...)
+		lines[#lines + 1] = tostring(text)
+		return realPrint(text, ...)
 	end
 	w:inject(T.ANITA, "D~1~Ratchet~1413~500~500~5000~~open~1~0~~2.3.1", "CHANNEL")
 	w:advance(6)
-	ok(toasts[1], "the note is up")
-	toasts[1].fn()
+	-- (2.9.19: no toast any more; the note is one line in the player's own chat)
+	local said = 0
+	for _, l in ipairs(lines) do if l:find("Wuber 2.3.1 is out", 1, true) then said = said + 1 end end
+	eq(said, 1, "the note is said once in the chat")
+	for _, t in ipairs(toasts) do ok(not t:find("is out", 1, true), "no toast says it: " .. t) end
+	UI.OpenHelp("settings", "address")
 	w:advance(1)
 	ok(UI.HelpShown(), "Help opens")
 	local st = UI.settings
 	ok(st.help.urlBox and st.help.urlBox:IsShown(), "the address box is on screen")
 	ok(#r:findText("/wuber updates off", false, true) > 0, "it says how to turn the note off")
 	ok(st.help.scroll > 0, "scrolled down to the address")
-	local tip = toasts[1].t and toasts[1].t.tip or ""
-	ok(tip:find("Where to get Wuber", 1, true) and not tip:find("This window", 1, true), "its tip names Help: " .. tip)
 	T.clean(w)
 end)
