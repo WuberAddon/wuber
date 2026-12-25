@@ -727,7 +727,7 @@ local Swarm = dofile(T.dir .. "/lib/swarm.lua")(T.H)
 local function visitWorld(how, free, seed, old, new)
 	local w = world(seed)
 	w.frameStep = 1
-	local v = { w = w, ds = {}, joins = {}, sent = 0, visits = 0, inOld = 0 }
+	local v = { w = w, ds = {}, new = {}, joins = {}, sent = 0, visits = 0, inOld = 0 }
 	local join, send = w.joinChannel, w.sendAddon
 	local function seat(c) -- (a full first name: the join goes through, nothing is given or taken there)
 		if how ~= "full" or c ~= v.r then return end
@@ -754,12 +754,14 @@ local function visitWorld(how, free, seed, old, new)
 	end
 	for i = 1, old + new do
 		local d = Swarm.addClient(w, ({ "Ann", "Bea", "Cyd" })[i] .. " Lock", { driver = true, light = true })
-		if i <= old then d.W.CHANNEL_OLD_ON = true end
+		if i <= old then d.W.CHANNEL_OLD_ON = true else v.new[d] = true end
 		v.ds[i] = d
 	end
 	v.r = Swarm.addClient(w, "Look Rider", { light = true, channels = 20 - free })
 	v.one = chan(v.r).Name(1):lower()
 	if how == "refused" then w:disableChannel(v.one, function(c) return c == v.r end) end
+	-- (later: the new drivers are refused there too, so they and she are on the second name, the old ones on the first)
+	if how == "later" then w:disableChannel(v.one, function(c) return c == v.r or v.new[c] == true end) end
 	T.settle(w, 40)
 	for _, d in ipairs(v.ds) do d.W.SetDriving(true) end
 	v.heard = function() -- (the old ones heard a 2.6.4 client lately)
@@ -820,12 +822,13 @@ test("channel refused 2920: a fight while she waits: WuberNet is asked after it,
 	end end
 end)
 
-test("channel refused 2920: with one updated driver open she needs no WuberNet; nor does a rider the first name lets in", function()
+test("channel refused 2920: with one updated driver open she visits WuberNet once at most, never with room for one name; nor does a rider the first name lets in", function()
 	for _, how in ipairs({ "refused", "full" }) do for _, free in ipairs({ 2, 1 }) do
 		local v = visitWorld(how, free, 1, 1, 1)
 		watchVisit(v, 300)
 		ok(v.first and v.first <= 25, how .. ", " .. free .. " free: first driver after " .. tostring(v.first))
-		eq(v.visits, 0, how .. ", " .. free .. " free: WuberNet joined")
+		eq(v.visits, free == 2 and 1 or 0, how .. ", " .. free .. " free: WuberNet joined")
+		eq(v.on, false, how .. ", " .. free .. " free: and left")
 		T.clean(v.w)
 	end end
 	for _, free in ipairs({ 2, 1 }) do
@@ -961,7 +964,7 @@ local function thirdWorld(answer, seed, once)
 	local join = w.joinChannel
 	function w.joinChannel(self, c, name, ...)
 		local was = self.joinDelay
-		if c == v.r and name:lower() == v.three then
+		if c == v.r and (name:lower() == v.three or v.all) then
 			self.joinDelay = answer
 			if once then answer = was end
 		end
@@ -1021,14 +1024,103 @@ test("channel refused 2920: a join answered late is only slow: she stays there; 
 	end
 end)
 
-test("channel refused 2920: a name whose join is never answered is kept while no other name gave her own words back", function()
-	local v = thirdWorld(1e9)
-	local M = v.r.W.Mod("Net.ChannelSlots")
-	M.K.DEAF_SEEN = 1
-	v.watch(60)
-	eq(v.moves, 1, "changes of the name")
-	eq(v.r.W.CHANNEL:lower(), v.three, "still there")
+test("channel refused 2920: a name whose join is never answered, and no other name gave her own words back: on to the next one after 20 s", function()
+	for seed = 1, 3 do
+		local v = thirdWorld(1e9, seed)
+		v.r.W.Mod("Net.ChannelSlots").K.DEAF_SEEN = 1
+		v.watch(35)
+		ok(v.r.W.CHANNEL:lower() ~= v.three, "seed " .. seed .. ": not there any more")
+		ok(place(v.r) ~= nil and v.r.W.OnNetwork(), "seed " .. seed .. ": in a name that works")
+		T.clean(v.w)
+	end
+end)
+
+test("channel refused 2920: the game answers no join at all, or every one late: few joins, slower each time", function()
+	-- (joins of the walk's names, the looks into other names included: 13 before 2.9.20, when she stayed on the third name)
+	for _, answer in ipairs({ 1e9, 25, 60 }) do
+		local v = thirdWorld(answer)
+		v.r.W.Mod("Net.ChannelSlots").K.DEAF_SEEN, v.all, v.joins = 1, true, {}
+		v.watch(900)
+		local n, C = 0, chan(v.r)
+		for _, l in ipairs(v.joins) do if C.indexOf(l) then n = n + 1 end end
+		ok(n <= 20, answer .. " s: joins in 15 minutes: " .. n)
+		ok(v.moves <= 10, answer .. " s: changes of the name in 15 minutes: " .. v.moves)
+		if answer < 100 then ok(place(v.r) ~= nil and v.r.W.OnNetwork(), answer .. " s: and she is in a name") end
+		T.clean(v.w)
+	end
+end)
+
+test("channel refused 2920: a rider on the second name lists its drivers and, soon, those of 2.6.5 to 2.9.19 on the first", function()
+	for seed = 1, 3 do for _, late in ipairs({ false, true }) do
+		local v = visitWorld("later", 2, seed, 2, 1)
+		local tag = ("seed %d%s: "):format(seed, late and ", they answered somebody just before she came" or "")
+		watchVisit(v, 3)
+		if late then for i = 1, 2 do v.ds[i].W.Mod("Net.ChannelSlots").bridgeAnswer("WuberNet") end end
+		watchVisit(v, late and 27 or 15)
+		eq(v.n, 3, tag .. "drivers listed")
+		watchVisit(v, 3570)
+		eq(v.visits, 1, tag .. "WuberNet joined in an hour")
+		ok(v.inOld <= (late and 28 or 15), tag .. "seconds on WuberNet: " .. v.inOld)
+		eq(v.on, false, tag .. "and left")
+		local cold, plain = askedOld(v)
+		ok(cold == 0 and plain <= (late and 2 or 1), tag .. "questions there: " .. cold .. " " .. plain)
+		eq(v.n, 3, tag .. "listed an hour later")
+		T.clean(v.w)
+	end end
+end)
+
+test("channel refused 2920: no visit to WuberNet beside drivers with room for one name, on the first name, or a second time within the hour", function()
+	local v = visitWorld("later", 1, 1, 0, 2)
+	watchVisit(v, 600)
+	eq(v.visits .. " " .. v.n, "0 2", "one free: visits, drivers listed")
 	T.clean(v.w)
+	v = visitWorld("fine", 2, 1, 0, 2)
+	watchVisit(v, 600)
+	eq(v.visits .. " " .. v.n, "0 2", "on the first name: visits, drivers listed")
+	T.clean(v.w)
+	v = visitWorld("later", 2, 1, 0, 2)
+	for _ = 1, 20 do
+		Swarm.setWindow(v.r, true)
+		watchVisit(v, 60)
+		Swarm.setWindow(v.r, false)
+		watchVisit(v, 60)
+	end
+	eq(v.visits, 1, "the window opened twenty times in 40 minutes: visits")
+	eq(v.on, false, "and left")
+	T.clean(v.w)
+end)
+
+test("channel refused 2920: a rider who knows many drivers of other days: her question on the channel goes before her whispers to them", function()
+	for seed = 1, 3 do
+		local v = visitWorld("fine", 2, seed, 0, 2)
+		Swarm.setWindow(v.r, false)
+		local seen = v.r.W.db.seenDrivers or {}
+		v.r.W.db.seenDrivers = seen
+		for i = 1, 16 do
+			local name = "Gone" .. string.char(96 + i) .. " Lock"
+			seen[v.r.W.Key(name)] = { name = name, addr = name, at = v.r.env.time() - i }
+		end
+		v.r = v.w:reload(v.r)
+		v.r.W.UI = v.r.W.UI or {}
+		v.r.W.UI.IsShown = function() return v.r.swarmWindow == true end
+		v.r.swarmWindow = false
+		v.w:advance(200)
+		local from, first, whispers = #v.w.addonLog, nil, 0
+		Swarm.setWindow(v.r, true)
+		for s = 1, 40 do
+			v.w:advance(1)
+			for i = from + 1, #v.w.addonLog do
+				local e = v.w.addonLog[i]
+				if e.from == v.r.player.name and e.text:find("Q~", 1, true) then
+					if e.chatType == "WHISPER" then whispers = whispers + 1 else first = first or s end
+				end
+			end
+			from = #v.w.addonLog
+		end
+		ok(whispers >= 8, "seed " .. seed .. ": setup: she whispers to those she knows: " .. whispers)
+		ok(first and first <= 6, "seed " .. seed .. ": her first question on the channel after so many s: " .. tostring(first))
+		T.clean(v.w)
+	end
 end)
 
 test("channel refused 2920: a rider who turns driver in the middle of the visit leaves WuberNet, and is no rider in a visit any more", function()

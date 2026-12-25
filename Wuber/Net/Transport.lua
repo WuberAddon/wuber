@@ -606,14 +606,18 @@ NETK.MAX_LOW = 12 -- whisper-fallback messages (D, X, Q, K by whisper) waiting a
 -- Order in the queue: ride whispers (1), then channel beacons (D, X) ahead of waiting
 -- whisper-fallback messages (2, where only whispers count toward MAX_LOW), then the channel (3),
 -- then shared flight prices (4). Among the whispers of priority 2 a K (names for a peer to try) waits behind the rest:
--- a rider is waiting on an answer (D, X, a list) or a question, nobody on a K (order).
+-- a rider is waiting on an answer (D, X, a list) or a question, nobody on a K (order). 2.9.20: a rider's question on the channel (Q)
+-- goes ahead of her waiting whispers too, as a beacon does: one question reaches every driver there, and it waited 13 to 22 s behind
+-- her questions to the drivers of other days, one a second, most of them not online.
 NETK.FLY_QUEUED = 3 -- shared-flight-price messages waiting at most
 local function priority(chan, kind, urgent, route)
 	if kind == "F" then return 4 end
 	if W.RINGS_ON and (kind == "M" or kind == "Z" or kind == "I") then return 2 end -- rings
 	if route then return 3 end -- the guild and group route waits with the channel
 	-- (2.9.19: a VIG proof on the channel takes its turn among the answers; behind them it never left a busy driver's outbox)
-	if chan == "CHANNEL" then return (kind == "D" or kind == "X" or kind == "VG") and 2 or 3 end
+	if chan == "CHANNEL" then
+		return (kind == "D" or kind == "X" or kind == "VG" or kind == "Q" and not W.Mod("Net.ChannelSlots").tester()) and 2 or 3
+	end
 	if WHISPER_TOO[kind] or kind == "K" then return 2 end
 	return 1
 end
@@ -684,6 +688,7 @@ local function enqueue(chan, target, kind, text, coalesce, done, urgent, route, 
 	if W.RINGS_ON then item.ord = W.Mod("Net.RingBudget").order(item) end -- rings
 	local ord = item.ord
 	local late = ord > prio -- (names for a peer: the first thing to wait and to give way)
+	local first = isBeacon or chan == "CHANNEL" and kind == "Q" and prio == 2 -- (ahead of the whispers that wait)
 	if prio == 4 then
 		local low = 0
 		for _, item in ipairs(queue) do if item.prio == 4 then low = low + 1 end end
@@ -733,11 +738,11 @@ local function enqueue(chan, target, kind, text, coalesce, done, urgent, route, 
 	end
 	local at = #queue + 1
 	-- ahead of every message of a lower priority still waiting (a K by whisper counts as half a step lower), and for channel
-	-- beacons ahead of waiting whispers at priority 2
+	-- beacons and a rider's question on the channel ahead of waiting whispers at priority 2
 	for i, other in ipairs(queue) do
 		local op = other.prio or 3
 		if (other.ord or op) > ord
-			or (isBeacon and op == prio and other.chan == "WHISPER")
+			or (first and op == prio and other.chan == "WHISPER")
 			or (urgent and op == prio and other.kind ~= "D") then
 			at = i
 			break
