@@ -2954,7 +2954,7 @@ test("scenario 5: solo, no crew: opens, beacon team 1; the rider's friends are '
 	local r = rider(w)
 	DRof(lock).SetOpen(true)
 	w:advance(15)
-	eq(r.W.drivers["anita lift"].team, 1, "Bring 2 helpers")
+	eq(r.W.drivers["anita lift"].team, 1, "Bring 2 clickers")
 	ask(w, lock, "Dan Moss")
 	w:addBot("Fred Friend", { spot = "Orgrimmar" })
 	lock.env.C_PartyInfo.InviteUnit("Fred Friend") -- the driver invites Dan's friend by hand

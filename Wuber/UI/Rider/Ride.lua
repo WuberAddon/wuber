@@ -260,7 +260,7 @@ local function buildKitchen(f)
 		k.pips[i] = pip
 	end
 	k:EnableMouse(true)
-	T.Tip(k, W.L["The summon, live"], W.L["Your driver's Wuber says how the summon is going: the caster, then each helper's click on the portal."])
+	T.Tip(k, W.L["The summon, live"], W.L["Your driver's Wuber says how the summon is going: the caster, then each clicker's click on the portal."])
 	k:Hide()
 	return k
 end

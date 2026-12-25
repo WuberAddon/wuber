@@ -86,9 +86,9 @@ test("mutation b7 ui.map.pins: FxLevel fallback reads W.db.fx and AuraMT:Show re
 end)
 
 -- guards Wuber/UI/Map/Pins.lua:247 (drop statement: tooltip omits "Busy right now" for busy driver)
--- guards Wuber/UI/Map/Pins.lua:253 (drop statement: tooltip omits "No helpers needed" when team >= 3)
+-- guards Wuber/UI/Map/Pins.lua:253 (drop statement: tooltip omits "No clickers needed" when team >= 3)
 -- guards Wuber/UI/Map/Pins.lua:264 (drop statement: tooltip omits "This is you" for own pin)
-test("mutation b7 ui.map.pins: pin tooltip shows Busy right now, No helpers needed, and This is you", function()
+test("mutation b7 ui.map.pins: pin tooltip shows Busy right now, No clickers needed, and This is you", function()
 	local w, r = mapWithBob()
 	local W = r.W
 	r.env.WorldMapFrame:Show()
@@ -106,7 +106,7 @@ test("mutation b7 ui.map.pins: pin tooltip shows Busy right now, No helpers need
 	ok(tip and H.visible(tip), "tooltip is shown")
 	local joined = collectTexts(tip)
 	ok(joined:find("Busy right now", 1, true) ~= nil, "tooltip shows Busy right now")
-	ok(joined:find("No helpers needed", 1, true) ~= nil, "tooltip shows No helpers needed")
+	ok(joined:find("No clickers needed", 1, true) ~= nil, "tooltip shows No clickers needed")
 	ok(joined:find("This is you", 1, true) ~= nil, "tooltip shows This is you")
 	H.state[pin].scripts.OnLeave(pin)
 	W.myKey = origMyKey

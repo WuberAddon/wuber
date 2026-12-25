@@ -268,7 +268,7 @@ test("r8 driver: cut - the shift card's fair split, the rule, 'never moves gold'
 	eq(p.lines[1].what.wuberText, "2g 10s", "my share")
 	eq(p.lines[2].what.wuberText, "1g 40s", "Farra's share")
 	ok(p.rule.wuberText:find("Casters 40%, clickers 60%.", 1, true), p.rule.wuberText)
-	eq(p.note.wuberText, "Pay your helpers by trade.", "the note")
+	eq(p.note.wuberText, "Pay your clickers by trade.", "the note")
 	ok(T.H.visible(p.post), "Post to party shows in a group")
 	eq(p.post.label.wuberText, "Post to party", "its words")
 	-- registered with UI.Share; its line is the split, <= 240 and clean

@@ -51,7 +51,7 @@ local function checkMenuInsideSheet(a, W, label)
 		"Oops, wrong invite", "Says sorry and removes them",
 		"Take off the list", "Nothing is said (right-click)",
 		"Mark as paid", "They paid some other way (Ctrl-click)",
-		"Not a rider (a helper)", "They came to click the portal: never billed",
+		"Not a rider (a clicker)", "They came to click the portal: never billed",
 		"Block...", "Never serve them again (shift-right-click)",
 	}) do
 		for _, fs in ipairs(a:findText(txt, false, true)) do

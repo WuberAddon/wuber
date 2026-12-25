@@ -452,7 +452,7 @@ test("breakit Drive.Places: the captain standing at a station counts as one of i
 	w:advance(2)
 	d:slash("/wuber drive stations")
 	local text = table.concat(d.chatLines or {}, "\n")
-	ok(text:find("Orgrimmar: 1 summoner(s), 1 helper(s)", 1, true), "the captain at Orgrimmar is counted as its helper: " .. text)
+	ok(text:find("Orgrimmar: 1 summoner(s), 1 clicker(s)", 1, true), "the captain at Orgrimmar is counted as its helper: " .. text)
 	T.clean(w)
 end)
 
@@ -474,7 +474,7 @@ test("breakit Drive.Places: a helper at the station counts once, even when liste
 	w:advance(2)
 	d:slash("/wuber drive stations")
 	local text = table.concat(d.chatLines or {}, "\n")
-	ok(text:find("Undercity: 1 summoner(s), 1 helper(s)", 1, true), "one helper at Undercity, not two: " .. text)
+	ok(text:find("Undercity: 1 summoner(s), 1 clicker(s)", 1, true), "one helper at Undercity, not two: " .. text)
 	T.clean(w)
 end)
 

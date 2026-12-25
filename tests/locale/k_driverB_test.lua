@@ -19,7 +19,7 @@ local KEYS = {
 	-- Sheets
 	"Wuber's lowest fare is %s", "Wuber's lowest fare is %s: it'll be %s",
 	-- Wizard, Crew
-	"%d helper", "%d helpers", "%d shard", "%d shards",
+	"%d clicker", "%d clickers", "%d shard", "%d shards",
 }
 
 local function packSource()

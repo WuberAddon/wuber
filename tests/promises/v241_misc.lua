@@ -336,7 +336,7 @@ return function(Hunt)
 			local full, added = false, false
 			for _, t in ipairs(seen) do
 				if t:lower():find("full", 1, true) then full = true end
-				if t:find("added as a helper", 1, true) then added = t end
+				if t:find("added as a clicker", 1, true) then added = t end
 			end
 			if added then ctx:fail("You click Add anyway on a full crew and Wuber says '" .. added .. "', but he was not added.") end
 			if not full then ctx:fail("You click Add anyway on a full crew and nothing says the crew is full (" .. (#seen == 0 and "no message" or table.concat(seen, " | ")) .. ").") end

@@ -58,8 +58,8 @@ local function raidWorld(second)
 	return w, dru, cal, ray, bea
 end
 
--- AU24-21: Add anyway on the Crew screen toasts "X added as a helper" although the crew is full and X was not added.
-proof("AU24-21", "a full crew (8 beside the captain) never toasts that a ninth person was added as a helper", function()
+-- AU24-21: Add anyway on the Crew screen toasts "X added as a clicker" although the crew is full and X was not added.
+proof("AU24-21", "a full crew (8 beside the captain) never toasts that a ninth person was added as a clicker", function()
 	local w = T.newWorld()
 	local a = T.driver(w, T.ANITA, { spot = "Undercity" })
 	local extra = "Ninth Guy"
@@ -97,7 +97,7 @@ proof("AU24-21", "a full crew (8 beside the captain) never toasts that a ninth p
 	local inCrew = false
 	for _, m in ipairs(DR.char().crew) do if W.Key(m.name) == key then inCrew = true end end
 	local said = false
-	for _, t in ipairs(seen) do if t:find("added as a helper", 1, true) then said = t end end
+	for _, t in ipairs(seen) do if t:find("added as a clicker", 1, true) then said = t end end
 	ok(inCrew or not said, "toast said '" .. tostring(said) .. "' but the crew (" .. #DR.char().crew .. ") does not hold " .. extra)
 	T.clean(w)
 end)
@@ -136,7 +136,7 @@ proof("AU24-21", "the wizard's Add anyway never toasts that a ninth person was a
 	local inCrew = false
 	for _, m in ipairs(DR.char().crew) do if W.Key(m.name) == key then inCrew = true end end
 	local said
-	for _, t in ipairs(seen) do if t:find("added as a helper", 1, true) then said = t end end
+	for _, t in ipairs(seen) do if t:find("added as a clicker", 1, true) then said = t end end
 	ok(inCrew or not said, "toast said '" .. tostring(said) .. "' but the crew does not hold " .. extra)
 	T.clean(w)
 end)

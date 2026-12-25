@@ -621,9 +621,9 @@ function C.stations(arg)
 	for _, st in ipairs(list) do
 		if type(st) == "table" then
 			if st.open == false then
-				say(W.Lf("%s: %d summoner(s), %d helper(s) - switched off", tostring(st.place), #(st.summoners or {}), #(st.helpers or {})))
+				say(W.Lf("%s: %d summoner(s), %d clicker(s) - switched off", tostring(st.place), #(st.summoners or {}), #(st.helpers or {})))
 			else
-				say(W.Lf("%s: %d summoner(s), %d helper(s)", tostring(st.place), #(st.summoners or {}), #(st.helpers or {})))
+				say(W.Lf("%s: %d summoner(s), %d clicker(s)", tostring(st.place), #(st.summoners or {}), #(st.helpers or {})))
 			end
 		end
 	end

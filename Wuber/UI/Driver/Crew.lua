@@ -88,7 +88,7 @@ local function whoText(st)
 	for _, k in ipairs(type(st.summoners) == "table" and st.summoners or {}) do names[#names + 1] = short(nameOf(k)) end
 	local helpers = type(st.helpers) == "table" and #st.helpers or 0
 	local t = #names > 0 and table.concat(names, ", ") or W.L["no summoner"]
-	if helpers > 0 then t = t .. " + " .. W.Plural(helpers, "%d helper", "%d helpers") end
+	if helpers > 0 then t = t .. " + " .. W.Plural(helpers, "%d clicker", "%d clickers") end
 	return t
 end
 
@@ -211,7 +211,7 @@ D.screens.crew = function(parent)
 			toast(W.Lf("%s is out of your crew", short(r.person.name)), "info")
 			D.Refresh(true)
 		end)
-		local askTip = W.L["Sends them a crew offer. They tap Yes in their Wuber. No answer? You can add them anyway as a helper."]
+		local askTip = W.L["Sends them a crew offer. They tap Yes in their Wuber. No answer? You can add them anyway as a clicker."]
 		local outTip = W.L["Takes them out of your crew. They're told, and are treated like anyone else again."]
 		T.Tip(r.btn, function() return r.ask and W.L["Ask again"] or W.L["Remove"] end, function() return r.ask and askTip or outTip end)
 		return r
@@ -224,7 +224,7 @@ D.screens.crew = function(parent)
 			if not r.person then return end
 			if r.anyway then
 				if dr("AddPlainHelper", r.person.name, (r.person.role or WizardMod.classRole(r.person.class)) == "lock" and "lock" or nil) then
-					toast(W.Lf("%s added as a helper (without Wuber)", short(r.person.name)), "info")
+					toast(W.Lf("%s added as a clicker (without Wuber)", short(r.person.name)), "info")
 				else
 					toast(W.Lf("Crew is full (%d players)", tonumber(W.Drive.CREW_MAX) or 8), "warn")
 				end
@@ -233,7 +233,7 @@ D.screens.crew = function(parent)
 				offer(r.person.name)
 			end
 		end)
-		T.Tip(r.btn, W.L["Add"], W.L["Sends them a crew offer. They tap Yes in their Wuber. No answer? You can add them anyway as a helper."])
+		T.Tip(r.btn, W.L["Add"], W.L["Sends them a crew offer. They tap Yes in their Wuber. No answer? You can add them anyway as a clicker."])
 		return r
 	end)
 	s.adder = addByName(c, function(name)
@@ -244,7 +244,7 @@ D.screens.crew = function(parent)
 	end)
 	s.splitHead = T.Text(c, "caption", "glow", "LEFT", "bold")
 	s.splitHead:SetText(W.L["Fair split"])
-	local ruleTip = W.L["By clicks: the Warlocks who cast share their part by casts, everyone else by portal clicks. Equal: everyone who cast or clicked gets the same. Wuber never moves gold: pay your helpers by trade."]
+	local ruleTip = W.L["By clicks: the Warlocks who cast share their part by casts, everyone else by portal clicks. Equal: everyone who cast or clicked gets the same. Wuber never moves gold: pay your clickers by trade."]
 	local rr = splitCard(c, W.L["How the shift's gold is split"], W.L["Shown on the end-of-shift card."], ruleTip, 84)
 	s.cutSeg = T.Segmented(rr, {
 		{ value = "clicks", label = W.L["By clicks"], tip = W.L["Casters share their part by casts; the rest by clicks."] },

@@ -1070,7 +1070,7 @@ local function crewChip(parent)
 	safeScript(b, "OnClick", function() D.ShowScreen("crew") end)
 	T.Tip(b, function(self) local n = self.m and S(self.m.name) return n and W.ShowName(n, "driver", "as") or W.L["Crew"] end, function(self)
 		local m = self.m or {}
-		local t = m.role == "lock" and W.L["A Warlock in your crew: summons and clicks."] or W.L["A helper in your crew: clicks the portal."]
+		local t = m.role == "lock" and W.L["A Warlock in your crew: summons and clicks."] or W.L["A clicker in your crew: clicks the portal."]
 		if m.role == "lock" and N(m.shards) and m.shards >= 0 then t = t .. " " .. W.Plural(m.shards, "%d Soul Shard.", "%d Soul Shards.") end
 		if self.turn then t = t .. " " .. W.L["Casts the next summon."] end
 		if m.silent then t = t .. " " .. W.L["Not heard from for a while (no Wuber running, or away)."] end

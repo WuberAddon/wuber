@@ -269,7 +269,7 @@ test("v24 simple driver: 7 the row menu lists at most five items in Simple, with
 	ok(D.OpenMenu(dan), "the menu opens in Simple")
 	w:advance(1)
 	local list, joined = menuTitles(D)
-	for _, bad in ipairs({ "Mark as paid", "Not a rider (a helper)", "Note...", "Edit note", "Gifted", "Give raincheck" }) do
+	for _, bad in ipairs({ "Mark as paid", "Not a rider (a clicker)", "Note...", "Edit note", "Gifted", "Give raincheck" }) do
 		ok(not has(list, bad), "Simple: no '" .. bad .. "' in " .. joined)
 	end
 	for _, t in ipairs(list) do
@@ -296,7 +296,7 @@ test("v24 simple driver: 7 the row menu lists at most five items in Simple, with
 	switch(w, a, true)
 	local listA, joinedA = menuTitles(D)
 	ok(has(listA, "Mark as paid"), "Advanced: Mark as paid is listed: " .. joinedA)
-	ok(has(listA, "Not a rider (a helper)"), "Advanced: Not a rider (a helper) is listed: " .. joinedA)
+	ok(has(listA, "Not a rider (a clicker)"), "Advanced: Not a rider (a clicker) is listed: " .. joinedA)
 	ok(has(listA, "Note..."), "Advanced: Note... is listed: " .. joinedA)
 	ok(has(listA, "Gifted"), "Advanced: Gifted is listed: " .. joinedA)
 	ok(has(listA, "Send \"Get Wuber\""), "Advanced: Get Wuber is listed: " .. joinedA)

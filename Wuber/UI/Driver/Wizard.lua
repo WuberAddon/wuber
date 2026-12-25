@@ -124,7 +124,7 @@ local function offerState(key, name)
 					local says, tone, heard = plainState(key, name)
 					if says then return says, tone end
 					if heard then return nil end -- (they have Wuber: not "doesn't have Wuber")
-					return W.Lf("%s doesn't have Wuber: added as a helper without it", short(name)), "muted"
+					return W.Lf("%s doesn't have Wuber: added as a clicker without it", short(name)), "muted"
 				end
 				local apart = notLinked(m)
 				if apart then
@@ -278,7 +278,7 @@ local function addByName(parent, onAdd)
 	T.Box(box.add.label, box.add, { min = 84, max = math.floor(INNER / 2), pad = 34, flow = true,
 		onGrow = function(p) box.field:SetWidth(INNER - 8 - (N(p:GetWidth()) or 84)) end })
 	safeScript(box.add, "OnClick", submit)
-	T.Tip(box.add, W.L["Add by name"], W.L["Sends a crew offer to this player. They tap Yes in their Wuber. Someone without Wuber can be added anyway as a helper."])
+	T.Tip(box.add, W.L["Add by name"], W.L["Sends a crew offer to this player. They tap Yes in their Wuber. Someone without Wuber can be added anyway as a clicker."])
 	T.Tip(box.field.edit, W.L["Add by name"], W.L["A player who isn't in your group yet: type their name (with -Realm if they're on another realm)."])
 	return box
 end
@@ -559,7 +559,7 @@ local function paintTwo(w, c)
 			safeScript(r.btn, "OnClick", function()
 				if r.person then
 					if dr("AddPlainHelper", r.person.name, (r.person.role or classRole(r.person.class)) == "lock" and "lock" or nil) then
-						toast(W.Lf("%s added as a helper (without Wuber)", short(r.person.name)), "info")
+						toast(W.Lf("%s added as a clicker (without Wuber)", short(r.person.name)), "info")
 					else
 						toast(W.Lf("Crew is full (%d players)", tonumber(W.Drive.CREW_MAX) or 8), "warn")
 					end

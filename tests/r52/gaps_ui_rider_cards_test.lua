@@ -236,15 +236,15 @@ test("ui.rider.cards: a driver row's second line, price and state words follow t
 	local UI, W = c.W.UI, c.W
 	local Kit = W.Mod("UI.Kit")
 	local function row(key) return UI.state.cards[key] end
-	eq(row("ana").subText, "To Undercity · No helpers needed", "full team") -- Cards.lua:504
-	eq(row("bea").subText, "To Ratchet · Bring 1 helper", "one short: singular") -- Cards.lua:462
-	eq(row("cal").subText, "To Booty Bay · Bring 2 helpers · Busy · 4 waiting", "two short, busy with a queue")
+	eq(row("ana").subText, "To Undercity · No clickers needed", "full team") -- Cards.lua:504
+	eq(row("bea").subText, "To Ratchet · Bring 1 clicker", "one short: singular") -- Cards.lua:462
+	eq(row("cal").subText, "To Booty Bay · Bring 2 clickers · Busy · 4 waiting", "two short, busy with a queue")
 	eq(row("dan").subText, "To Orgrimmar · Summoned by Warla · Paused", "a Warlock casts for them; paused")
 	ok(row("dan").disabled, "a paused row is disabled")
-	eq(row("eve").subText, "To Gadgetzan · No helpers needed · Group full", "no seats") -- Cards.lua:498
-	eq(row("fay").subText, "To Ironforge · No helpers needed · Busy · about 2 min · Group full", "busy and full")
-	eq(row("gus").subText, "To Darnassus · No helpers needed · Usually about 45 sec", "the usual summon") -- Cards.lua:501
-	eq(row("hal").subText, "To Stormwind City · No helpers needed", "somebody waiting: no usual")
+	eq(row("eve").subText, "To Gadgetzan · No clickers needed · Group full", "no seats") -- Cards.lua:498
+	eq(row("fay").subText, "To Ironforge · No clickers needed · Busy · about 2 min · Group full", "busy and full")
+	eq(row("gus").subText, "To Darnassus · No clickers needed · Usually about 45 sec", "the usual summon") -- Cards.lua:501
+	eq(row("hal").subText, "To Stormwind City · No clickers needed", "somebody waiting: no usual")
 	eq(row("ana").stateText, nil, "an open plain driver has no state words")
 	eq(row("cal").stateText, "Busy · 4 waiting", "the state words alone")
 	eq(row("ana").titleText, "Ana's Rides", "the row's title is the service")

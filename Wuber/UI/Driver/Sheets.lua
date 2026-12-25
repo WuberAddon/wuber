@@ -619,7 +619,7 @@ D.screens.menu = function(parent)
 	item("invite", W.L["Invite"], W.L["Invite them to your group now"], "ride", "glow")
 	item("next", W.L["Summon next"], W.L["Their summon comes before the others"], "summon", "glow")
 	item("paid", W.L["Mark as paid"], W.L["They paid some other way (Ctrl-click)"], "coin", "glow")
-	item("helper", W.L["Not a rider (a helper)"], W.L["They came to click the portal: never billed"], "star", "glow")
+	item("helper", W.L["Not a rider (a clicker)"], W.L["They came to click the portal: never billed"], "star", "glow")
 	item("oops", W.L["Oops, wrong invite"], W.L["Says sorry and removes them"], "close", "glow")
 	item("falselead", W.L["Oops, false lead"], W.L["Not a ride request: their same words stay hidden until you reload"], "close", "glow")
 	item("drop", W.L["Take off the list"], W.L["Nothing is said (right-click)"], "close", "muted")
@@ -952,7 +952,7 @@ local function buildSplit(s, b, sh)
 	T.Lines(p.rule, 2)
 	p.note = T.Text(b, "caption", "muted", "LEFT", "medium")
 	p.note:SetWidth(320)
-	p.note:SetText(W.L["Pay your helpers by trade."])
+	p.note:SetText(W.L["Pay your clickers by trade."])
 	p.post = T.Pill(b, W.L["Post to party"], "primary", 156, 44)
 	p.post:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 20, 14)
 	if type(p.post.HookScript) == "function" then
@@ -973,7 +973,7 @@ local function buildSplit(s, b, sh)
 		local line = D.SplitText(D.lastShift and D.lastShift.cut)
 		return (call(W.InCombat) == true and W.L["Waits for the fight to end, then you can post the split in party chat (raid chat in a raid), once, on your click."]
 			or W.L["Posts the split in party chat (raid chat in a raid), once, on your click."])
-			.. (line and ("\n\n" .. line) or "") .. "\n\n" .. W.L["Nothing is paid by this: trade your helpers their share."]
+			.. (line and ("\n\n" .. line) or "") .. "\n\n" .. W.L["Nothing is paid by this: trade your clickers their share."]
 	end)
 	-- the share overlay (UI.Share, the secure WuberShareButton) docks over the pill; once per card
 	local function textFn()
