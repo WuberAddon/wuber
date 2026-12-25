@@ -117,7 +117,7 @@ end
 
 test("told 2915: whoever a whisper gets to is listed within 5 s at 15, 40 and 60 (as many as Wuber keeps), whatever their Wuber answers, with one question each", function()
 	for _, n in ipairs({ 15, 40, 60 }) do
-		local w, r = rider()
+		local w, r = rider({ wait = 4 }) -- (2.9.17: the rider listens a second before the first question, so the room it took is back a second later)
 		local near = names("Near", n)
 		for _, x in ipairs(near) do w:addBot(x, { spot = SPOT }) end -- (they never answer a word: a whisper that does not come back is enough)
 		tellAll(w, r, near)

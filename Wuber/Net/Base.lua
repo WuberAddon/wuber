@@ -15,6 +15,7 @@
 --   rememberSeen, rideId, seenList, away, backOnline, longGone, whisperedRecently, junkReply, lateHandler, netHandler; hook slot
 --   W.NetCount, W.NetSample, NETK.COUNT_MINUTES, W.NetHeard, W.NetHeardCounts, NETK.HEARD_KEEP, NETK.HEARD_MAX (this session's figures for /wuber netreport: W.net.{minutes,seen,since,joins,firstDriverAt,drivers,most});
 --   onJoined (set by Net.Beacons); accessor resetJoinTry; channelSent (Net.Transport tells every channel send's outcome),
+--   joinAsked, joinAnswered, answered, waitingJoin, turnedAway, joinedAt, slowUntil (2.9.17: a join counts once the game has answered it),
 --   joinRefused, barred, repairing: a refused channel is given up, NETK.{LOST_AFTER,BAR_WAITS}; counters
 --   W.net.chanRefused, W.net.chanBarred; find log "barred"; rejoin (always refused)
 --   (W.net.chanNotice, W.net.chanSend: the game's last words on the channel, this session only; Net.Inbox, Net.Transport)
@@ -527,13 +528,88 @@ end
 -- The channel
 ---------------------------------------------------------------------------
 
--- The channel's index once joined, else nil.
-function W.ChannelIndex()
+-- (2.9.17) A join of ours counts once the game has answered it. The game lists a name with its number in the moment the join
+-- is called, but takes nothing there before its answer: a quarter of a second as a rule, 2.6 s at most (304 joins, December
+-- 2026). What went earlier came back refused: the first question of a rider, the first D of a driver. A name the game refused
+-- stays in the list with its number and takes nothing either: it counts as not joined until it is joined anew.
+-- When a message comes back and the game has not answered the join at all, the join is only slow (a busy evening): the answer is
+-- waited for on, and the message goes again.
+local ANSWER_MAX = 3 -- s after which a join without an answer counts by the list alone
+local ANSWER_LATE = 10 -- s after a join in which a refusal notice still is its answer, when another answer came before it
+local ANSWER_LAST = 30 -- s after a join in which a message that came back means that the answer is still to come
+local joinAt = {}    -- [lower name] = now() of our last join of it
+local waiting = {}   -- [lower name] = until when the answer to that join is waited for
+local silent = {}    -- [lower name] = true: that time went by, and no answer came yet
+local turned = {}    -- [lower name] = true: the game refused it
+local before = {}    -- [lower name] = true: it had refused her when that join was asked (the game may say nothing to a second one)
+local function joinName(name)
+	name = str(name)
+	return name and name:gsub("^%d+%.%s*", ""):lower() or nil
+end
+local function unanswered(n)
+	if not waiting[n] then return false end
+	if now() < waiting[n] - 0.05 then return true end
+	waiting[n], silent[n], turned[n] = nil, true, before[n]
+	return false
+end
+local function waitAnswer(n)
+	waiting[n], silent[n] = now() + ANSWER_MAX, nil
+	W.After(ANSWER_MAX, function() if waiting[n] and not unanswered(n) then W.CheckChannel(false) end end)
+end
+-- Told by every place that calls a join of ours, just before it.
+function Mod.joinAsked(name)
+	local n = joinName(name)
+	if not n then return end
+	before[n] = turned[n]
+	joinAt[n], turned[n] = now(), nil
+	waitAnswer(n)
+end
+-- A message of ours came back from there ("not in that channel"). Returns whether that only means that the join is not answered yet.
+local function tooEarly(name)
+	local n = joinName(name)
+	if not n then return false end
+	if unanswered(n) then return true end
+	if not silent[n] or now() - joinAt[n] >= ANSWER_LAST then return false end
+	waitAnswer(n)
+	if n == W.CHANNEL:lower() then
+		Mod.fb.pingLost = true -- (the question goes again once she is in)
+		W.After(0, function() W.CheckChannel(false) end)
+	end
+	return true
+end
+-- The game's answer (Net.Inbox). refused: it did not let her in; only a notice that comes soon after a join of ours says so
+-- (with the walk off there is no other name to go to: there barChannel's waits decide, as before).
+function Mod.joinAnswered(name, refused)
+	local n = joinName(name)
+	if not n or refused and not waiting[n] and not silent[n] and now() - (joinAt[n] or -1e9) > ANSWER_LATE then return end
+	if refused and W.CHANNEL_CYCLE_ON and W.Mod("Net.Channels").provenIn(n) then return end -- (she is heard there: a stray notice)
+	waiting[n], silent[n], turned[n] = nil, nil, refused and W.CHANNEL_CYCLE_ON and true or nil
+	local C = not refused and W.CHANNEL_CYCLE_ON and W.Mod("Net.Channels")
+	if C and C.letIn then C.letIn(n) end
+end
+-- Whether a listed name may count as joined; whether the game refused it; when we last asked to join it (nil: not this session).
+function Mod.answered(name)
+	local n = joinName(name)
+	return n ~= nil and not unanswered(n) and not turned[n]
+end
+function Mod.waitingJoin(name) return unanswered(joinName(name) or "") end
+function Mod.turnedAway(name)
+	local n = joinName(name) or ""
+	return not unanswered(n) and turned[n] == true
+end
+function Mod.joinedAt(name) return joinAt[joinName(name) or ""] end
+-- Mod.slowUntil (Net.Channels turnAway): names refused her one after the other; no join of a name of the walk before it.
+
+-- W.CHANNEL's number in the game's list, else nil; and the same once joined.
+local function listNumber()
 	if type(GetChannelName) ~= "function" then return nil end
 	local ok, id = pcall(GetChannelName, W.CHANNEL)
 	id = ok and num(id) or nil
-	if id and id > 0 then return id end
-	return nil
+	return id and id > 0 and id or nil
+end
+function W.ChannelIndex()
+	local id = listNumber()
+	return id and Mod.answered(W.CHANNEL) and id or nil
 end
 
 -- Whether this client is on the network (in the channel).
@@ -1480,21 +1556,26 @@ function W.CheckChannel(tryJoin)
 	-- after two failed joins (10 channels already?) ask only once a minute: a refused join
 	-- may print a line in chat each time
 	-- (a channel the game refuses is not asked again until its wait is over: barChannel below)
-	if tryJoin and not (bar.on and now() < bar.untilT) and joinReady()
+	if tryJoin and not (bar.on and now() < bar.untilT) and not Mod.waitingJoin(W.CHANNEL) and now() >= (Mod.slowUntil or 0)
+		and not (listNumber() and Mod.turnedAway(W.CHANNEL)) and joinReady() -- (2.9.17: in the list, refused: it is to be left, a second join does nothing)
 		and now() - lastJoinTry >= (((W.net.joinFails or 0) >= 2) and 60 or 10) then
 		lastJoinTry = now()
 		bar.on = false -- (the one quiet try after a wait: a refusal of it gives the channel up again, for longer)
 		local join = (type(JoinTemporaryChannel) == "function" and JoinTemporaryChannel)
 			or (type(JoinChannelByName) == "function" and JoinChannelByName) or nil
 		local tried = W.CHANNEL
-		if join then pcall(join, tried) end
+		if join then
+			Mod.joinAsked(tried)
+			pcall(join, tried)
+		end
 		W.After(3, function()
 			if bar.on then return end -- (a refused channel is no failed join)
 			if W.CheckChannel(false) then
 				W.net.joinFails = 0
 				return
 			end
-			if W.CHANNEL_CYCLE_ON and W.CHANNEL ~= tried then return end -- (the walk moved on meanwhile: a lock, a control)
+			-- (the walk moved on meanwhile: a lock, a control, a refusal; 2.9.17: or the game has not answered yet)
+			if W.CHANNEL_CYCLE_ON and (W.CHANNEL ~= tried or Mod.turnedAway(tried) or Mod.waitingJoin(tried)) then return end
 			W.net.joinFails = (W.net.joinFails or 0) + 1
 			if W.FindLog then W.FindLog.Channel("join_failed", W.net.locked and "password" or "failed") end
 			-- (the walk) a join that does not take with room to spare (counted): Net.Channels decides (a dead sign at once
@@ -1575,7 +1656,9 @@ function Mod.channelSent(accepted, name, test)
 		return
 	end
 	W.net.chanRefused = (W.net.chanRefused or 0) + 1
-	if bar.on then return end
+	local slots = W.Mod("Net.ChannelSlots")
+	if slots.returned then slots.returned(name or W.CHANNEL) end
+	if bar.on or tooEarly(name or W.CHANNEL) then return end -- (sent before the join was answered: says nothing about the name)
 	lost = lost + 1
 	-- (the walk: one refused send is a dead sign of an open driver's name; the retries guard against a passing refusal)
 	if lost >= ((W.CHANNEL_CYCLE_ON and 1) or NETK.LOST_AFTER) then barChannel("lost", nil, W.CHANNEL_CYCLE_ON and name or nil) end

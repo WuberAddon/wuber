@@ -1,5 +1,5 @@
 -- The way back to the walk's first name (2.9.11, Net.Channels CHK.LOOK_BACK): a driver who speaks above it looks at it again
--- after 90 s, then 3, 6 and 12 minutes, then every CHK.LOOK_DOWN s, and goes back only on the driver's own echo there. Also:
+-- after 90 s, then 3 minutes, then every CHK.LOOK_DOWN s (2.9.17: 5 minutes), and goes back only on the driver's own echo there. Also:
 -- a test's echo is waited for from the moment the message left, and the check page says when the next look comes.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
@@ -109,7 +109,7 @@ test("channel back 2911: while the first name gives the driver nothing back, a n
 	T.clean(w)
 end)
 
-test("channel back 2911: others who speak on the first name never bring a driver there: without an own echo the driver stays, and looks at most five times in an hour", function()
+test("channel back 2911: others who speak on the first name never bring a driver there: without an own echo the driver stays, and looks at most fourteen times in an hour", function()
 	local w = world(2)
 	local others = { T.driver(w, BOB), T.driver(w, BEA) }
 	T.settle(w, 40)
@@ -120,7 +120,7 @@ test("channel back 2911: others who speak on the first name never bring a driver
 	local moved = til(w, 3600, function() return place(d) == 1 end)
 	eq(moved, nil, "never on the first name")
 	local st = chan(d).status()
-	ok(st.lookDowns >= 3 and st.lookDowns <= 5, "looks in the hour: " .. st.lookDowns)
+	ok(st.lookDowns >= 3 and st.lookDowns <= 14, "looks in the hour: " .. st.lookDowns)
 	eq(st.lookDownsMoved, 0, "none of them moved the driver")
 	eq(st.signs, 0, "and the name the driver speaks on was never in doubt")
 	-- (2.9.16) the check page: the driver's own channel works, so it names no fault; when the next look comes is still known

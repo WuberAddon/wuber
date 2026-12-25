@@ -56,6 +56,12 @@ local function dropped(kind)
 	kind = type(kind) == "string" and kind or "?"
 	by[kind] = (by[kind] or 0) + 1
 end
+-- (2.9.17) The same for a channel message: a rider's question that never went is asked again (Net.ChannelSlots).
+local function unsent(item)
+	dropped(item.kind)
+	local slots = item.kind == "Q" and W.Mod("Net.ChannelSlots")
+	if slots and slots.returned then slots.returned(item.onName or W.CHANNEL) end
+end
 
 -- A waiting message leaves the queue unsent: counted, and whoever queued it with a done function is told (done(true)).
 local function evict(i)
@@ -367,14 +373,14 @@ local function transmit(item)
 		-- read again: the index can change (a test of Net.Channels goes on its own name, beside W.CHANNEL)
 		if item.onName then
 			local ok, id = pcall(GetChannelName, item.onName)
-			target = (ok and type(id) == "number" and id > 0) and id or nil
+			target = (ok and type(id) == "number" and id > 0 and BaseMod.answered(item.onName)) and id or nil
 		else
 			target = W.ChannelIndex()
 		end
 		-- (A12 v2) a channel message dropped before the game is asked takes no turn of the outbox: true, true (with the
 		-- name walk on, the game's default; tests without it keep their transcripts)
 		if not target then
-			dropped(item.kind)
+			unsent(item)
 			return true, W.CHANNEL_CYCLE_ON == true
 		end
 		-- (Net.Channels) over Wuber's own channel budget: dropped, never held in front of a whisper
@@ -382,7 +388,7 @@ local function transmit(item)
 		local stop = stopOf(item.onName)
 		if stop and not stop.maySend(item.onName)
 			or not stop and ChanMod.mayTransmit and not ChanMod.mayTransmit(item.kind, item.onName ~= nil, item.onName) then
-			dropped(item.kind)
+			unsent(item)
 			return true, true
 		end
 	end
@@ -431,7 +437,7 @@ local function transmit(item)
 			local stop = stopOf(item.onName)
 			if stop then stop.throttled(item.onName) -- (the stops rest; the first names are not held back for it)
 			elseif W.CHANNEL_CYCLE_ON and ChanMod.throttled then ChanMod.throttled() end
-			dropped(item.kind)
+			unsent(item)
 			return true
 		end
 		item.tries = (item.tries or 0) + 1
@@ -771,7 +777,7 @@ end
 function W.SendChannelOn(name, kind, ...)
 	if not CHANNEL_KINDS[kind] or type(name) ~= "string" or type(GetChannelName) ~= "function" then return false end
 	local ok, id = pcall(GetChannelName, name)
-	if not (ok and type(id) == "number" and id > 0) then return false end
+	if not (ok and type(id) == "number" and id > 0 and BaseMod.answered(name)) then return false end -- (2.9.17: nothing before the game has let her in)
 	return enqueue("CHANNEL", nil, kind, W.Encode(kind, ...), "test:" .. name:lower(), nil, nil, nil, name)
 end
 
