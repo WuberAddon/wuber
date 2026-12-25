@@ -573,7 +573,7 @@ drawn	Night Shift
 drawn	No Soul Shards on this Warlock
 drawn	No Warlock is asking for clickers right now.
 drawn	No Warlock is asking for clickers right now. Warlocks: press "I need clickers" above.
-drawn	No answer: %s may not have Wuber
+drawn	No answer. Trial account? Press %s.
 drawn	No busy places heard in the last hour. Leave Wuber open while you play and active spots will show here.
 drawn	No charge
 drawn	No clickers on the board right now.

@@ -331,6 +331,22 @@ test("any size: the long 'You need two others' line is whole in French and Russi
 	end
 end)
 
+-- (2.9.15) "No answer. Trial account? Press Add anyway." on the setup's Step 2 and on the Crew page. The row was measured before it had
+-- its place, so the line stayed on one line, cut, in the languages the game's own font draws. (The known list has a line for this label
+-- in three languages, for another sentence: this looks at this sentence itself, known or not.)
+test("any size: a clicker who does not answer: the whole line in every language, with the languages pass's margin", function()
+	local start = { enUS = "No answer", deDE = "Keine Antwort", frFR = "Pas de r", esES = "Sin respuesta", esMX = "Sin respuesta", ptBR = "Sem resposta",
+		ruRU = "Нет ответа", koKR = "응답 없음", zhCN = "没有回应", zhTW = "沒有回應" }
+	for _, case in ipairs({ { "enUS" }, { "deDE", 8 }, { "frFR", 8 }, { "esES", 8 }, { "esMX", 8 }, { "ptBR", 8 }, { "ruRU", 15 }, { "koKR", 15 }, { "zhCN", 15 }, { "zhTW", 15 } }) do
+		local res = shoot(case[1] ~= "enUS" and case[1] or nil, 1.0, { "crew_noanswer_long", "wizard_noanswer_long" }, case[2])
+		local bad = {}
+		for _, h in ipairs(res.hits) do
+			if tostring(h.what):find(start[case[1]], 1, true) then bad[#bad + 1] = h.shot .. " " .. h.kind .. ": " .. tostring(h.what) .. " " .. tostring(h.detail) end
+		end
+		eq(table.concat(bad, "\n  "), "", case[1])
+	end
+end)
+
 test("any size: today's takings in Korean and Chinese: the line under the gold figure starts under it at the large sizes", function()
 	for _, case in ipairs({ { "koKR", 1.15 }, { "zhCN", 1.3 }, { "zhTW", 1.6 } }) do
 		local res = shoot(case[1], case[2], { "console_open" })

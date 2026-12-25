@@ -5,5 +5,6 @@
 
 ## For drivers
 - **Crews link up again:** sometimes the crew invitation never showed on the other Warlock. That's mended: send it again and press Yes there.
+- **Clicker on a trial account?** If they don't answer the crew offer, Wuber now tells you to press Add anyway.
 
 More guides and details are on [wuber.io](https://wuber.io/) · [Get Wuber on CurseForge](https://www.curseforge.com/wow/addons/wuber)

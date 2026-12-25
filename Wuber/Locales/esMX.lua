@@ -3029,7 +3029,6 @@ L["Summons and clicks"] = "Invoca y hace clic"
 L["%s doesn't have Wuber: added as a helper without it"] = "%s no tiene Wuber: agregado como ayudante sin él"
 L["%s joined"] = "%s se unió"
 L["%s said no"] = "%s dijo que no"
-L["No answer: %s may not have Wuber"] = "Sin respuesta: puede que %s no tenga Wuber"
 L["Waiting for %s to tap Yes"] = "Esperando a que %s toque Sí"
 L["In my crew"] = "En mi equipo"
 L["On: this person gets a crew offer when you tap Send offers. They must tap Yes on their side."] = "Activado: esta persona recibe una oferta de equipo cuando tocas Enviar ofertas. Debe tocar Sí de su lado."
@@ -5150,6 +5149,7 @@ L["Happy Christmas from Wuber! Thank you for every ride."] = "¡Feliz Navidad de
 L["Your price is already the lowest."] = "Tu precio ya es el más bajo."
 L["not linked yet"] = "aún sin vincular"
 L["%s is on your blocked list. Yes takes them off it."] = "%s está en tu lista de bloqueados. Con Sí sale de ella."
+L["No answer. Trial account? Press %s."] = "Sin respuesta. ¿Cuenta de prueba? Pulsa %s."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper está instalado, pero aún no tiene lista de conductores para este personaje."

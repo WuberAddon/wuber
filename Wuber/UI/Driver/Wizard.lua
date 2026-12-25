@@ -138,7 +138,8 @@ local function offerState(key, name)
 	local o = type(DR.offers) == "table" and DR.offers[key] or nil
 	if type(o) ~= "table" then return nil end
 	if o.state == "no" then return W.Lf("%s said no", short(name)), "red" end
-	if o.state == "noapp" then return W.Lf("No answer: %s may not have Wuber", short(name)), "red", true end
+	-- (2.9.15) a trial account hears the offer, but the game lets nothing it answers out: the line names the button that takes them in
+	if o.state == "noapp" then return W.Lf("No answer. Trial account? Press %s.", W.L["Add anyway"]), "red", true end
 	if o.state == "yes" then return W.Lf("%s joined", short(name)), "glow" end
 	return W.Lf("Waiting for %s to tap Yes", short(name)), "muted"
 end
@@ -491,9 +492,9 @@ local function paintTwo(w, c)
 		end
 		for i, p in ipairs(list) do
 			local r = w.people.get(i)
-			paintPerson(r, p, "add")
-			r:ClearAllPoints()
+			r:ClearAllPoints() -- (2.9.15) before it is painted: its line wraps by the width it has
 			r:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
+			paintPerson(r, p, "add")
 			if r.modeWired ~= "solo" then
 				r.modeWired = "solo"
 				r.wired = nil
@@ -549,9 +550,9 @@ local function paintTwo(w, c)
 	for i, p in ipairs(list) do
 		local r = w.people.get(i)
 		w.picked = w.picked or {}
-		paintPerson(r, p, "pick", w.picked)
-		r:ClearAllPoints()
+		r:ClearAllPoints() -- (2.9.15) before it is painted: its line wraps by the width it has
 		r:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
+		paintPerson(r, p, "pick", w.picked)
 		if r.anyway and not r.wired then
 			r.wired = true
 			r.modeWired = "pick"

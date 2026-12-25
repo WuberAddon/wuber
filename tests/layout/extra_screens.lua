@@ -542,7 +542,7 @@ function X.install(L, W)
 			added[#added + 1] = "sheet_places"
 		end
 	end
-	-- (round 47, AUD-147) the setup's Step 2 (and the Crew screen) with one row in "No answer: <name> may not have Wuber"
+	-- (round 47, AUD-147) the setup's Step 2 (and the Crew screen) with one row in "No answer. Trial account? Press Add anyway."
 	-- for the longest allowed name (12 letters) and the Add anyway button showing: the line must be whole, inside its
 	-- row and clear of the button, at every size
 	do
@@ -561,7 +561,7 @@ function X.install(L, W)
 			for _, r in ipairs(rows or {}) do
 				if type(r) == "table" and r.sub and r.IsShown and r:IsShown() and r.person then
 					local txt = r.sub:GetText() or ""
-					if txt ~= w.Lf("No answer: %s may not have Wuber", "Wolfgangbert") then return "the row says: " .. txt end
+					if txt ~= w.Lf("No answer. Trial account? Press %s.", w.L["Add anyway"]) then return "the row says: " .. txt end
 					if not (r.btn and r.btn:IsShown()) then return "no Add anyway button on the row" end
 					-- whole, inside the row and clear of the button (the frame edges, in screen units)
 					local sb, rb, sr, bl = r.sub:GetBottom(), r:GetBottom(), r.sub:GetRight(), r.btn:GetLeft()
@@ -570,7 +570,7 @@ function X.install(L, W)
 					if bt and sb and bt <= sb + 0.5 then bl = nil end
 					-- a client in another language: a longer line is a layout finding of that screen (not a broken run): said
 					-- on stderr, the shot is still taken for the sweep's own checks
-					if w.L["No answer: %s may not have Wuber"] ~= "No answer: %s may not have Wuber" then
+					if w.L["No answer. Trial account? Press %s."] ~= "No answer. Trial account? Press %s." then
 						local why = (sb and rb and sb < rb and "the line runs below its row") or (sr and bl and sr > bl and "the line reaches the button")
 							or (r.sub.IsTruncated and r.sub:IsTruncated() and "the line is cut")
 						if why then io.stderr:write("layout note (" .. tostring(want) .. "): " .. why .. "\n") end

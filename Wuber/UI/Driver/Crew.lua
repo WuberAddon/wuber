@@ -384,9 +384,11 @@ D.screens.crew = function(parent)
 				for _, p in ipairs(list) do
 					j = j + 1
 					local r = s.others.get(j)
-					paintPerson(r, p, "add")
+					-- (2.9.15) placed before it is painted: a row not placed yet has no width, and a line too long for it did not wrap in the
+					-- languages the game's own font draws
 					r:ClearAllPoints()
 					r:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
+					paintPerson(r, p, "add")
 					-- (w4) a row that grew for a wrapped line moves the next one down; a row of one line steps 56 as it always did
 					y = y + math.max(56, (N(r:GetHeight()) or 50) + 6)
 				end
