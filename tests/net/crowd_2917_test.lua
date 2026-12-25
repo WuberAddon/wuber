@@ -174,8 +174,74 @@ test("crowd 2918: the rounds for the whole list use up no more than half of a dr
 	local before = said(w, "Driv", "D", from)
 	asks(1, "ab112") -- (the second question of one of them)
 	w:advance(8)
-	eq(said(w, "Driv", "D", from) - before, 1, "one of them answers it on the name")
+	-- (one as a rule; two who draw nearly the same wait both speak before they hear each other)
+	ok(said(w, "Driv", "D", from) > before, "it is answered on the name")
 	T.clean(w)
+end)
+
+-- (2.9.18) The limits of the public answer, counted on the name. n drivers without a whisper left; new riders ask at the times in at
+-- (s from now). Returns the public answers of the next secs s ({ s from now, driver }), without the drivers' own beacons.
+local function answers(seed, n, loud, at, secs)
+	local w = world(seed)
+	local ds = drivers(w, n)
+	w:advance(8)
+	for _, d in ipairs(ds) do T.goOnline(d) end
+	w:advance(100)
+	for _, d in ipairs(ds) do
+		d.W.Mod("Net.ChannelSlots").K.COLD_BUDGET = 0
+		local scale = d.W.Mod("Net.ChannelScale")
+		scale.rate = function() return loud and scale.K.T or 0 end
+	end
+	local out, had, t0, nextOne = {}, {}, w.time, 1
+	for i, d in ipairs(ds) do had[i] = d.W.ChannelSlots().stats.coldPublic or 0 end
+	while w.time - t0 < secs do
+		while at[nextOne] and w.time - t0 >= at[nextOne] do
+			local name = "Rideq" .. letter(math.floor(nextOne / 26) + 1) .. letter(nextOne % 26 + 1) .. " Lift"
+			for _, d in ipairs(ds) do
+				d.W.Mod("Net.ChannelSlots").coldHeard(name, d.W.Key(name), { "", "", "", "", "", "", "2.9.18", ("a%03d"):format(nextOne) }, d.W.CHANNEL, d.W.ChannelIndex())
+			end
+			nextOne = nextOne + 1
+		end
+		local from = #w.addonLog
+		w:advance(0.1)
+		for i, d in ipairs(ds) do
+			local now = d.W.ChannelSlots().stats.coldPublic or 0
+			if now > had[i] then
+				eq(said(w, d.player.name, "D", from), 1, "the answer is a line on the name")
+				had[i], out[#out + 1] = now, { t = w.time - t0, by = i }
+			end
+		end
+	end
+	T.clean(w)
+	return out
+end
+local function every(gap, secs) local at = {} for t = 0, secs, gap do at[#at + 1] = t end return at end
+-- The times of the answers; those within half a second are one (two who draw nearly the same wait speak before they hear each other).
+local function turns(list)
+	local out = {}
+	for _, a in ipairs(list) do if not out[1] or a.t - out[#out] > 0.5 then out[#out + 1] = a.t end end
+	return out
+end
+
+test("crowd 2918: the limits of the public answer: its gap, twice that on a loud name, four a minute from one driver, and no round of everybody when loud", function()
+	local seed = tonumber(os.getenv("WUBER_LIMITS_SEED")) or 1
+	-- (the second rider comes after the answer to the first)
+	local quiet = turns(answers(seed, 12, false, { 0, 2 }, 6))
+	ok(quiet[2] ~= nil, "quiet: both riders are answered")
+	ok(quiet[2] - quiet[1] >= 2.4, ("quiet: %.1f s from one answer to the next"):format(quiet[2] - quiet[1]))
+
+	local list = answers(seed, 12, true, every(2.6, 28), 32)
+	local loud = turns(list)
+	ok(#loud >= 4, "loud: the riders are still answered: " .. #loud .. " times")
+	for i = 2, #loud do ok(loud[i] - loud[i - 1] >= 4.4, ("loud: %.1f s from one answer to the next"):format(loud[i] - loud[i - 1])) end
+
+	local two, by = answers(seed, 2, false, every(2.6, 56), 58), { 0, 0 }
+	for _, a in ipairs(two) do by[a.by] = by[a.by] + 1 end
+	ok(by[1] <= 4 and by[2] <= 4, "two drivers in a minute: " .. by[1] .. " and " .. by[2])
+	ok(by[1] + by[2] >= 6, "two drivers use their lines: " .. by[1] .. " and " .. by[2])
+
+	local rush = answers(seed, 12, true, every(0.1, 0.9), 5)
+	ok(#rush >= 1 and #rush <= 4, "ten riders in a second on a loud name, twelve drivers: " .. #rush .. " lines in 5 s")
 end)
 
 test("crowd 2917: a rider's second question is one that a driver before 2.9.17 answers on the name", function()
