@@ -14,7 +14,7 @@
 --   W.SetDriving, W.ChannelTestD (Net.Channels' test of a name: her unchanged D there),
 --   W.RealmClaimTag, W.HeardRealmClaim, W.RealmClaims, W.ResetRealmClaims (2.9.0: realm type learned from other players, D field 32, Q field 9),
 --   W.Unchecked, NETK.{REACH_AGAIN,REACH_SETTLE,REACH_SILENT,REACH_SAVED}, Mod.bounced, Mod.reached, Mod.restoreReach (2.9.14: whom my whispers get to),
---   Mod.list, Mod.waiting, Mod.takenBack, W.AskingDrivers, NETK.{REACH_GATE,REACH_HOLD,REACH_MOSTLY,REACH_TOLD,REACH_QUEUE} (2.9.15: the one way onto the list),
+--   Mod.list, Mod.waiting, Mod.takenBack, W.AskingDrivers, NETK.{REACH_GATE,REACH_HOLD,REACH_MOSTLY,REACH_TOLD,REACH_OPEN,REACH_QUEUE} (2.9.15: the one way onto the list),
 --   W.InMyGuild, W.GuildRideWith (2.8.2: "Guild rides on the house", D field 31), NETK.{PRICE_SETTLE,PRICE_SLIP,PRICE_KEEP,RIDER_KEEP,PUSH_MAX,REPLY_QUIET,REPLY_CAP,STAGGER_MAX,BOOKED_FOR,DRIVER_TTL_WHISPER,PRICE_GRACE_WHISPER}
 -- Internals: otherType, askerBooked, beaconFor, chanFlag, dangerLevel, heardBeacon, heardPing, heardWhisperPing, impl, tickBeacon,
 --   tickPass (the passphrase flag to whisper riders riding with us), whisperBeacon; hook slots noteOnline (set by Net.Favourites), noteDirectory (Net.Discovery),
@@ -627,7 +627,8 @@ NETK.REACH_SAVED = 100 -- names kept over a /reload
 NETK.REACH_GATE = true -- (2.9.15) false: passed-on drivers are listed unasked, as before (the tests of the lists' own rules)
 NETK.REACH_HOLD = 30 -- (2.9.15) seconds a passed-on driver waits off the list for a question that finds no room
 NETK.REACH_MOSTLY = { 3, 4 } -- whispers got to that many of them in the last half hour, and to that many times as many as bounced
-NETK.REACH_TOLD = 12 -- questions to passed-on drivers in any 70 s; in the minute of an opening round, what is left of its 40
+NETK.REACH_TOLD = 12 -- questions to passed-on drivers in any 70 s; in the minute of an opening round more, up to NETK.REACH_OPEN
+NETK.REACH_OPEN = 28 -- (2.9.18) ... and there only while fewer than this many whispered Qs in all went in that minute
 NETK.REACH_QUEUE = 4 -- (2.9.18) of these questions wait in the outbox at most: who speaks up on the channel meanwhile is not asked
 local heardBeacon
 -- wait: key -> { mark, back, due }: whose question is still to go or to settle. mark: a listed driver nothing vouches for; back: a
@@ -672,7 +673,7 @@ function Reach.askTold(key, t)
 	D.capLeft(sent, t, 0, 70) -- (drops the old ones, as below)
 	D.capLeft(fb.reachSent, t, 0, 70)
 	local left = math.min(D.capLeft(fb.qSent, t, NETK.Q_CAP, 70) - 4, NETK.REACH_TOLD) - #sent
-	if left <= 0 and (t - D.round.lastOpen >= 60 or #fb.qSent + #fb.reachSent + #sent >= NETK.OPEN_MAX) then return false end
+	if left <= 0 and (t - D.round.lastOpen >= 60 or #fb.qSent + #fb.reachSent + #sent >= NETK.REACH_OPEN) then return false end
 	local addr = Reach.wait[key].addr
 	if not W.SendTo(addr, "Q", unpack(qArgs())) then return false end
 	fb.reachPingAt[key], fb.qAt[key], fb.qAddr[key] = t, t, addr

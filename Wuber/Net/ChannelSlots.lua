@@ -1757,8 +1757,8 @@ local coldKnown
 -- the rider asks again. A D there serves everybody who asked before it, so ONE driver says it, soon; the others hear it and are
 -- silent. More come only for riders who asked after it, K.PUBLIC_GAP s apart. (Before, each driver out of answers said one
 -- at once and none for a minute: when many riders came, all of them spoke in the same second, and who asked after it waited
--- three minutes.) 2.9.18: on a loud name too (Net.ChannelScale's K.T a minute), at the longer gap: the riders' own questions
--- make it loud, and one D ends them all. Only the rush's round is left out there.
+-- three minutes.) 2.9.18: on a loud name too (Net.ChannelScale's K.T a minute), at the longer gap: the drivers' own lines
+-- make it loud (questions are not counted), and one D serves every rider who waits. Only the rush's round is left out there.
 local function publicOf(l)
 	local P = S.public[l]
 	if not P then P = { asked = -1e9, crowd = -1e9, came = {} } S.public[l] = P end
