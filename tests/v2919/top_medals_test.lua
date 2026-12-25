@@ -20,14 +20,14 @@ test("top medals 2919: the driver's own screens: the Drive page, the new title c
 		local W = d.W
 		if on then V.give(W) end
 		local n = 0
-		W.Drive.RankCount = function() return n end
-		W.Drive.IsOpen = function() return true end
+		W.Drive.RankCount = function() return n end -- stub: the character's own count of summons; no fake game makes 99,999 of them
+		W.Drive.IsOpen = function() return true end -- stub: true while driving; the rank card is on the console only then
 		W.db.coach = true
 		d.wide = true
 		T.openDrive(d)
 		W.UI.ShowDrive("console")
 		w:advance(1)
-		W.UI.MayOpen = function() return true end
+		W.UI.MayOpen = function() return true end -- stub: whether a card may open now; the card is asked for by hand here
 		for rung = 1, 16 do
 			n = W.RANKS[rung].at
 			W.Driver.RefreshNow()
