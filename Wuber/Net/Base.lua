@@ -598,6 +598,11 @@ function Mod.turnedAway(name)
 	return not unanswered(n) and turned[n] == true
 end
 function Mod.joinedAt(name) return joinAt[joinName(name) or ""] end
+-- (2.9.20) When we asked for the join of name that the game has not answered to this moment (nil: it has).
+function Mod.noAnswerSince(name)
+	local n = joinName(name) or ""
+	return (waiting[n] or silent[n]) and joinAt[n] or nil
+end
 -- Mod.slowUntil (Net.Channels turnAway): names refused her one after the other; no join of a name of the walk before it.
 
 -- W.CHANNEL's number in the game's list, else nil; and the same once joined.
