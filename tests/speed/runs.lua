@@ -161,7 +161,9 @@ Runs.BUDGET = {
 	close2 = { ops = 1050000, api = 12000, new = 20 },
 	idle_closed = { ops = 600000, api = 500, new = 20 },
 	whisper = { ops = 450000, api = 500, new = 50 },
-	whisper_after = { ops = 1200000, api = 20000, new = 1650 },
+	-- (2.9.21) ops 1200000 -> 1250000: no more work, 2.9.20 and 2.9.21 cost the same (1146000 to 1155000 alone), but 1202200 was counted
+	-- once in a hosted shard, after other tests
+	whisper_after = { ops = 1250000, api = 20000, new = 1650 },
 	chat_line = { ops = 400000, api = 500, new = 20 },
 	toasts = { ops = 100000, api = 1500, new = 150 },
 	hud_search = { ops = 100000, api = 500, new = 20 },
