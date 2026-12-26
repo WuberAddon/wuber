@@ -14,7 +14,7 @@
 --   W.SetDriving, W.ChannelTestD (Net.Channels' test of a name: her unchanged D there),
 --   W.RealmClaimTag, W.HeardRealmClaim, W.RealmClaims, W.ResetRealmClaims (2.9.0: realm type learned from other players, D field 32, Q field 9),
 --   W.Unchecked, NETK.{REACH_AGAIN,REACH_SETTLE,REACH_SILENT,REACH_SAVED}, Mod.bounced, Mod.reached, Mod.restoreReach (2.9.14: whom my whispers get to),
---   Mod.list, Mod.waiting, Mod.takenBack, W.AskingDrivers, NETK.{REACH_GATE,REACH_HOLD,REACH_MOSTLY,REACH_TOLD,REACH_OPEN,REACH_QUEUE} (2.9.15: the one way onto the list),
+--   Mod.list, Mod.waiting, Mod.takenBack, W.AskingDrivers, NETK.{REACH_GATE,REACH_HOLD,REACH_MOSTLY,REACH_TOLD,REACH_OPEN,REACH_QUEUE} (2.9.15: the one way onto the list), Mod.toldFirst, NETK.REACH_FIRST (2.9.21),
 --   W.InMyGuild, W.GuildRideWith (2.8.2: "Guild rides on the house", D field 31), NETK.{PRICE_SETTLE,PRICE_SLIP,PRICE_KEEP,RIDER_KEEP,PUSH_MAX,REPLY_QUIET,REPLY_CAP,STAGGER_MAX,BOOKED_FOR,DRIVER_TTL_WHISPER,PRICE_GRACE_WHISPER}
 -- Internals: otherType, askerBooked, beaconFor, chanFlag, dangerLevel, heardBeacon, heardPing, heardWhisperPing, impl, tickBeacon,
 --   tickPass (the passphrase flag to whisper riders riding with us), whisperBeacon; hook slots noteOnline (set by Net.Favourites), noteDirectory (Net.Discovery),
@@ -630,6 +630,7 @@ NETK.REACH_MOSTLY = { 3, 4 } -- whispers got to that many of them in the last ha
 NETK.REACH_TOLD = 12 -- questions to passed-on drivers in any 70 s; in the minute of an opening round more, up to NETK.REACH_OPEN
 NETK.REACH_OPEN = 28 -- (2.9.18) ... and there only while fewer than this many whispered Qs in all went in that minute
 NETK.REACH_QUEUE = 4 -- (2.9.18) of these questions wait in the outbox at most: who speaks up on the channel meanwhile is not asked
+NETK.REACH_FIRST = 4 -- (2.9.21) the first of these questions in 70 s that go ahead of those to drivers of other days (one more than NETK.REACH_MOSTLY asks for)
 local heardBeacon
 -- wait: key -> { mark, back, due }: whose question is still to go or to settle. mark: a listed driver nothing vouches for; back: a
 -- bounced one who spoke again and is not listed (Reach.out), asked from `due` on
@@ -675,10 +676,29 @@ function Reach.askTold(key, t)
 	local left = math.min(D.capLeft(fb.qSent, t, NETK.Q_CAP, 70) - 4, NETK.REACH_TOLD) - #sent
 	if left <= 0 and (t - D.round.lastOpen >= 60 or #fb.qSent + #fb.reachSent + #sent >= NETK.REACH_OPEN) then return false end
 	local addr = Reach.wait[key].addr
+	Reach.wait[key].first = #sent < NETK.REACH_FIRST and not Reach.mostly(t)
 	if not W.SendTo(addr, "Q", unpack(qArgs())) then return false end
 	fb.reachPingAt[key], fb.qAt[key], fb.qAddr[key] = t, t, addr
 	sent[#sent + 1] = t
 	return true
+end
+
+-- HOOK (Net.Transport enqueue): where a whispered question to `target` goes into the outbox, `at` being where it would go. (2.9.21) Once
+-- whispers got to three drivers I was told of, all the others are listed at once (Reach.mostly); those three waited behind the
+-- questions to drivers of other days, one a second and most of them not online, with dozens of rows in hand. So did whoever bounced
+-- on another day and was just heard on the channel again (row.back). These, and of the told ones the first NETK.REACH_FIRST, go ahead
+-- of those now, and of nobody else: not of a favourite, or of anybody I heard myself (so of no table question: only a listed driver
+-- gets one).
+function Mod.toldFirst(target, queue, at)
+	local row = Reach.wait[W.Key(target) or ""]
+	if not (row and (row.back or row.told and row.first)) then return at end
+	while at > 1 do
+		local it = queue[at - 1]
+		local key = it.kind == "Q" and it.chan == "WHISPER" and W.Key(it.target)
+		if not key or W.drivers[key] or Reach.wait[key] or W.IsVig(key) or W.IsFav(key) then break end
+		at = at - 1
+	end
+	return at
 end
 
 -- Whether a whisper of mine went to key after the last bounce and was not answered "No player named" for `secs`.

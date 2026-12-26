@@ -14,7 +14,8 @@
 --   WuberNet is no place of it. 2.9.20: nobody holds WuberNet any more (W.CHANNEL_OLD_ON, off): the bridges, the looks and the
 --   swap described below are not used, but for one: a rider whom the first name does not let in (refused, or full and silent)
 --   and who has listed nobody for K.RIDER_OLD_WAIT s asks there once and leaves it (W.CHANNEL_OLD_ASK, Mod.oldVisit); with room for
---   two names she asks as soon as her window opens, listing somebody or not, at most once in K.AWAY_REST s for that. Why: an
+--   two names she asks as soon as her window opens, listing somebody or not, at most once in K.AWAY_REST s for that; with room
+--   for one (2.9.21) few drivers count like none (lacksDrivers). Why: an
 --   open driver of 2.6.5 to 2.9.19 who heard a 2.6.4 client speaks on the first name and WuberNet only. To go once those are
 --   rare. The 2.6.4 bridge: an open driver (or one in her K.AFTER s) who heard a 2.6.4 client in
 --   the last K.OLD_KEEP s (any route; the version a D, Q or R carries: Mod.noteVersion) holds WuberNet in NEXT's slot
@@ -392,6 +393,7 @@ local S = {
 	awayAt = nil,      -- since when it is open while the first name gives her nothing, with room for two
 	awayRest = -1e9,   -- none for that reason alone before then
 	visitAway = false, -- whether the visit under way is one for that reason
+	visitFew = false,  -- whether she listed somebody when it began (lacksDrivers)
 	visitD = nil,      -- now() a driver first said their D on WuberNet after her question there
 	visited = {},      -- [driver key] = now(): heard there last (Mod.farDriver)
 	-- the driver's look (2.6.6)
@@ -2180,9 +2182,18 @@ local function visitAnswered()
 	return S.visitD ~= nil and S.visitD - S.rOldQAt <= K.AWAY_ANSWER
 end
 
+-- (2.9.21) Whether this rider's own name gives too little: nobody at all; with room for one Wuber name also fewer than K.FEW drivers she
+-- heard herself, as one of them kept her from all who speak on the first name and WuberNet only. (With two places she asks there anyway.)
+-- A visit that began with nobody listed ends with the first driver, as before (S.visitFew). Few drivers are no reason while a ride is asked
+-- for or on: her own name is left for the visit, and a fight that begins meanwhile keeps her off it.
+local function lacksDrivers()
+	if not listsAnyone() then return true end
+	return (not S.visitAt or S.visitFew) and Mod.riderFree() < 2 and not (W.RideActive and W.RideActive()) and listsFew()
+end
+
 -- (2.9.20) Whether this rider is on WuberNet now for her one question. Only one whom the faction's first name gives nothing
 -- (she is on another name, or it refuses her, or her question did not come back there), whose window is open, who has listed
--- nobody for K.RIDER_OLD_WAIT s and whose question on her present name had K.SWAP_NOD s for an answer. The visit ends with the first
+-- nobody (lacksDrivers) for K.RIDER_OLD_WAIT s and whose question on her present name had K.SWAP_NOD s for an answer. The visit ends with the first
 -- driver she lists, K.VISIT_STAY s after her question (visitPlain asks again meanwhile), or after K.VISIT_MAX s; WuberNet is left then. Not again before K.VISIT_REST
 -- s (K.VISIT_REST_ONE; K.VISIT_CUT when her window shut before an answer), nor for CHK.REFUSED_KEEP s once WuberNet refused
 -- her: the game may keep a refused name in her list, and with it the place. The second result: not yet, but within seconds (coldNod waits for it).
@@ -2195,7 +2206,7 @@ function Mod.oldVisit()
 	local C, t, here = chan(), now(), lower(W.CHANNEL)
 	local one = C.Name and lower(C.Name(1))
 	local rider = W.CHANNEL_OLD_ASK == true and not W.CHANNEL_OLD_ON and Mod.on() and uiShown() and one ~= nil and here ~= nil and Mod.role() == "rider"
-	local alone = rider and not listsAnyone()
+	local alone = rider and lacksDrivers()
 	S.aloneAt = alone and (S.aloneAt or t) or nil
 	local inOne = Mod.inFirst()
 	local lost = rider and (here ~= one and not inOne or S.noEcho == one or C.refuses ~= nil and C.refuses(one)) -- (the first name gives her nothing)
@@ -2232,16 +2243,17 @@ function Mod.oldVisit()
 	if first and math.min(t - since, t - S.awayAt) < K.AWAY_WAIT then return false, alone end
 	if not first and not alone then return false, false end
 	if not first and (t - since < K.SWAP_NOD or t - S.aloneAt < K.RIDER_OLD_WAIT) then return false, true end
-	S.visitAt, S.visitPlains, S.visitRest, S.visitAway = t, 0, t + (free < 2 and K.VISIT_REST_ONE or K.VISIT_REST), first
+	S.visitAt, S.visitPlains, S.visitRest, S.visitAway, S.visitFew = t, 0, t + (free < 2 and K.VISIT_REST_ONE or K.VISIT_REST), first, listsAnyone()
 	S.stats.riderBridges = S.stats.riderBridges + 1
 	say("old_visit", here)
 	return true, false
 end
 
 -- (2.9.20, for her question in turn) Whether this rider heard that driver on WuberNet in the last hour, in a visit: where they speak she is not.
-function Mod.farDriver(key)
+-- since: ... and that long ago at least.
+function Mod.farDriver(key, since)
 	local at = S.visited[key]
-	return at ~= nil and now() - at < K.AWAY_REST
+	return at ~= nil and now() - at < K.AWAY_REST and now() - at >= (since or 0)
 end
 
 -- Whether this rider holds WuberNet now as her second name (her reasons, riderOldWant, and K.AFTER s after the last of
@@ -2283,7 +2295,7 @@ local function visitPlain(name)
 	local asked = S.visitAt and S.rOldQAt >= S.visitAt
 	local at = asked and (S.visitAway and S.visitPlains == 0 and K.OLD_ANSWER_GAP or K.VISIT_PLAIN[S.visitPlains + 1])
 	-- (S.visitAway: her first one was without an id already; once more when that was not answered)
-	if not at or now() - S.rOldQAt < at or (S.visitAway and (S.visitPlains > 0 or visitAnswered()) or not S.visitAway and listsAnyone()) then return end
+	if not at or now() - S.rOldQAt < at or (S.visitAway and (S.visitPlains > 0 or visitAnswered()) or not S.visitAway and not lacksDrivers()) then return end
 	if W.SendChannelOn(name, "Q", unpack(W.Mod("Net.Beacons").qArgs(""))) then
 		S.visitPlains = S.visitPlains + 1
 		say("rider_old_plain", name:lower())

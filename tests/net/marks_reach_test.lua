@@ -765,3 +765,106 @@ test("marks releases: riders of 2.9.18 and 2.9.6 beside a new driver, a new ride
 		T.clean(w)
 	end
 end)
+
+---------------------------------------------------------------------------
+-- 6. A game that was started with a Wuber older than 2.9.6 (2.9.21)
+---------------------------------------------------------------------------
+-- After an update and /reload alone it has not loaded the files that are new since: nobody has a mark there, and all else goes on.
+
+local LATER = { ["Core/Proof.lua"] = true, ["Net/Counts.lua"] = true, ["Net/Vig.lua"] = true, ["Net/ChannelSpread.lua"] = true } -- (2.9.6 to 2.9.9)
+local function halfNew(addon, file, text)
+	if addon == "Wuber" and LATER[(file:gsub("\\", "/"))] then return "" end
+	return text
+end
+-- (the clock of the questions keeps its errors to itself: they are counted there, not shown)
+local function noErrors(c, what)
+	local list = c.W.Mod("Net.RingRider").listStats()
+	eq(list.errors, 0, what .. ": errors in the table questions")
+	eq(c.W.Mod("Net.RingList").stats().errors, 0, what .. ": errors in the lists")
+	eq(c.W.Mod("Net.Rings").stats().errors, 0, what .. ": errors in the rings")
+end
+
+test("marks reload: a game started before 2.9.6, updated with /reload alone, goes on asking for tables with an unanswered name of a table in the list", function()
+	for _, whole in ipairs({ true, false }) do
+		local w, how = T.newWorld({ seed = 1 }), whole and "every file: " or "without the new files: "
+		local r = R.rider(w, ME, { rewrite = whole and R.onLists or halfNew, packed = true, turn = true, reach = true })
+		w:splitChannel(r, "lonely")
+		r.W.Mod("Net.Rings").K.MIN_VER = r.W.VERSION
+		T.settle(w)
+		eq(next(r.W.Mod("Net.Vig")) ~= nil, whole, "setup: Net/Vig.lua")
+		w:addBot(OTHER, { spot = "Ratchet" })
+		w:addBot("Ann Told", { spot = "Ratchet" })
+		V.hear(w, r, OTHER, { ver = r.W.VERSION, chat = "WHISPER" })
+		r.W.UI.Toggle(true)
+		w:advance(3)
+		local stood, asked, before = 0, 0, nil
+		for t = 1, 240 do
+			if t % 30 == 1 then
+				V.hear(w, r, OTHER, { ver = r.W.VERSION, chat = "WHISPER" })
+				tableFrom(w, r, OTHER, { "Ann Told" })
+			end
+			w:advance(1)
+			local d, n = r.W.drivers[r.W.Key("Ann Told")], #T.msgs(w, "Q", ME, "WHISPER")
+			if d and d.told then stood = stood + 1 end
+			if t > 60 then asked = asked + n - (before or n) end
+			before = n
+		end
+		ok(stood >= 120, how .. "setup: the name stands in the list for " .. stood .. " s")
+		noErrors(r, how)
+		ok(asked >= 4, how .. asked .. " questions in the last three minutes")
+		T.clean(w)
+	end
+end)
+
+local function press(d) d.W.Drive.Button.Refresh() return d:clickOn(d.env.WuberDriveButton) end -- (the big button, where it is drawn)
+
+test("marks reload: a ride asked for, summoned and paid by a rider, then with a driver, whose game was started before 2.9.6", function()
+	for _, side in ipairs({ "rider", "driver" }) do
+		local w = T.newWorld({ seed = 3 })
+		local function files(who) return { rewrite = who == side and halfNew or R.onLists, packed = true, turn = true, reach = true } end
+		local d, r = R.driver(w, T.ANITA, files("driver")), R.rider(w, T.TESTCHAR, files("rider"))
+		for _, n in ipairs({ T.BEA, T.CAL, "Ann Told" }) do w:addBot(n, { spot = "Ratchet" }) end
+		w:group({ T.ANITA, T.BEA, T.CAL })
+		T.settle(w)
+		eq(next((side == "rider" and r or d).W.Mod("Net.Vig")), nil, "setup: Net/Vig.lua is not loaded")
+		r.W.Mod("Net.Rings").K.MIN_VER = r.W.VERSION
+		T.goOnline(d)
+		r.W.UI.Toggle(true)
+		w:advance(3)
+		for _ = 1, 3 do tableFrom(w, r, T.ANITA, { "Ann Told" }) w:advance(30) end
+		ok(r.W.drivers[r.W.Key("Ann Told")], side .. ": the name of the table is listed")
+		T.requestVia(r, T.ANITA:lower())
+		for _ = 1, 15 do
+			w:advance(2)
+			if r.W.ride and r.W.ride.state == "portal" then break end
+			local p = d.W.Drive.Plan()
+			if p and p.title and p.title:find("^Summon") then press(d) end
+			if w.ritual and w.ritual.stage == "channel" then w:clickPortal(T.BEA) w:clickPortal(T.CAL) end
+		end
+		eq(r.W.ride and r.W.ride.state, "portal", side .. ": the summon is up")
+		r.W.UI.Toggle(true)
+		w:advance(3)
+		r:clickText("Accept summon")
+		w:advance(8)
+		eq(r.W.ride.state, "paying", side .. ": arrived")
+		local fare = r.W.ride.price
+		ok(fare > 0, "setup: a fare")
+		if not r.player.trade then press(d) w:advance(1) end
+		ok(r.player.trade, side .. ": the big button opens the trade")
+		w:typeTradeMoney(r.player, 0, 0, fare)
+		w:advance(0.5)
+		w:tradeAccept(r.player)
+		w:advance(0.5)
+		press(d)
+		w:advance(0.5)
+		if d.player.trade then w:tradeAccept(d) end
+		w:advance(5)
+		eq(r.W.ride.state, "done", side .. ": paid")
+		eq(d.W.Drive.session.rides, 1, side .. ": one ride")
+		eq(d.W.Drive.session.copper, fare, side .. ": the fare once")
+		w:advance(60)
+		noErrors(r, side .. ", the rider")
+		noErrors(d, side .. ", the driver")
+		T.clean(w)
+	end
+end)

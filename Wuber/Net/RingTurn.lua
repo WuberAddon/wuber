@@ -50,6 +50,8 @@ local TT = {
 	nextAt = 0,       -- the next turn
 	openAt = nil, thirdAt = nil, rest = nil, -- the opening: when, when the third may go, who is left to be the third
 	gotAt = nil,      -- when the last table came
+	tableQ = {},      -- when my table questions left (ownRoom)
+	alone = 0,        -- how often since the last turn (or the opening) the D alone answered
 	farAt = nil,      -- when a driver heard on WuberNet was last asked (K.FAR_ASK)
 	far = {},         -- key -> { from, at, heard }: another driver named that one open last (Mod.keepFar)
 	failAt = -1000,   -- the last failover
@@ -218,9 +220,10 @@ local function recheckOrder()
 end
 
 -- (2.9.20) Whether that driver speaks where this rider is not: heard in a visit to WuberNet.
-local function farDriver(key)
+-- since (2.9.21): only one heard there at least that long ago.
+local function farDriver(key, since)
 	local slots = W.Mod("Net.ChannelSlots")
-	return slots.farDriver ~= nil and slots.farDriver(key)
+	return slots.farDriver ~= nil and slots.farDriver(key, since)
 end
 
 -- The next driver of a turn (nil: nobody to ask).
@@ -255,7 +258,9 @@ local function pickNext(t, except)
 	if not TT.farAt or t - TT.farAt >= K.FAR_ASK then
 		local far = {}
 		for _, list in ipairs({ first, told }) do
-			for _, e in ipairs(list) do if farDriver(e.key) then far[#far + 1] = e end end
+			-- (2.9.21: not in the first K.FAR_ASK s: everybody who visits hears the same few there, and asked by all of them at
+			-- once they had no table left to give)
+			for _, e in ipairs(list) do if farDriver(e.key, K.FAR_ASK) then far[#far + 1] = e end end
 		end
 		if #far > 0 then return far[math.random(1, #far)] end
 	end
@@ -336,6 +341,24 @@ function probeQ(e, t, rec)
 	return true
 end
 
+-- (2.9.21) K.OWN_ROOM table questions in 70 s go whatever else has left: one brings up to 36 drivers, a plain one the driver asked, and
+-- the plain ones of an opening alone used up the room of the whole minute (NETK.Q_CAP counts both), so that a list stood still.
+local function ownRoom(t, why)
+	local D = W.Mod("Net.Discovery")
+	return why ~= "saved" and D.capLeft(TT.tableQ, t, K.OWN_ROOM, 70) > 0
+end
+
+-- (2.9.21) A driver with many askers says the D alone (Net.Beacons NETK.TURN_BUSY). How often another one heard first-hand may then be
+-- asked at once, as at a cold opening, before the next turn: K.ALONE_MAX times in the first K.ALONE_FOR s while no table has come,
+-- once a turn when one has, and not at all from K.ALONE_END s on, however many tables come: a window may stand open for hours, and the
+-- turns alone go on then.
+local function aloneMax(t)
+	local open = TT.openAt and t - TT.openAt or K.ALONE_END
+	if open >= K.ALONE_END then return 0 end
+	if TT.gotAt and TT.gotAt >= TT.openAt then return 1 end
+	return open < K.ALONE_FOR and K.ALONE_MAX or 0
+end
+
 -- One table question to e; why is "opening", "third", "poll" or "failover". False when it could not be staged now.
 local function askTurn(e, t, why)
 	local d = W.drivers[e.key]
@@ -347,7 +370,8 @@ local function askTurn(e, t, why)
 		-- driver is asked for her table as soon as it lands (turnStep, a.probe)
 		if not probeQ(e, t, rec) then return false end
 	elseif not ask(e, "l", "", {}, rec, { hint = pickHint(e.key, t), held = type(d) == "table" and not d.told and d.heard ~= nil,
-		reserve = why == "confirm" and K.CONFIRM_MAX or nil }) then return false end
+		reserve = ownRoom(t, why) and base().NETK.OPEN_MAX or why == "confirm" and K.CONFIRM_MAX or nil }) then return false end
+	if d ~= nil then TT.tableQ[#TT.tableQ + 1] = t end
 	local tellers
 	if isTold and L.told[e.key] then
 		tellers = {}
@@ -438,7 +462,7 @@ function askOldAgain(key, addr)
 end
 
 local function openBurst(t)
-	TT.openAt, TT.thirdAt, TT.rest, TT.pollAt, TT.emptyAt, TT.noneListed = t, nil, nil, t, nil, nil -- (nothing left over from the last look)
+	TT.openAt, TT.alone, TT.thirdAt, TT.rest, TT.pollAt, TT.emptyAt, TT.noneListed = t, 0, nil, nil, t, nil, nil -- (nothing left over from the last look)
 	TT.st.opens = TT.st.opens + 1
 	local list = openCandidates(t, false)
 	local n, i = 0, 1
@@ -469,12 +493,15 @@ end
 
 -- (2.9.20) A driver I know from another's table only, whose proof I have saved (Net.Vig), is asked at once, not at one of the next
 -- turns: only their own D brings the mark, the price and the place in the order that go with it. One a second, each once in K.OPEN_SKIP s.
+-- (2.9.21: Net/Vig.lua came with 2.9.6. A game started with an older Wuber has not loaded it after an update and /reload alone: nobody
+-- has a proof there. Called all the same, it ended this step with an error each second, and no turn came while such a name stood.)
 local function askSaved(t)
-	local best
+	local saved, best = W.Mod("Net.Vig").saved, nil
+	if not saved then return end
 	for key, d in pairs(W.drivers) do
 		if d.told and L.told[key] and not L.old[key] and d.state ~= "paused" and (not best or key < best.key) then
 			local q = base().fb.qAt[key]
-			if not (q and t - q < K.OPEN_SKIP) and usable(key, t) and W.Mod("Net.Vig").saved(key) then
+			if not (q and t - q < K.OPEN_SKIP) and usable(key, t) and saved(key) then
 				best = { key = key, name = d.name, addr = d.addr or d.name }
 			end
 		end
@@ -492,15 +519,18 @@ local function turnStep(t)
 	if TT.emptyAt or TT.noneListed then
 		-- (a cold opening: nobody to ask; or the last step listed nobody, the opening's saved names silent) the first updated
 		-- driver I hold first-hand (a seed's answer, her whisper) is asked for her table now, not a whole K.POLL later: with one
-		-- plain answer the window would list her alone until then. One a turn asked lately is waited for instead.
+		-- plain answer the window would list her alone until then. One a turn asked lately is waited for instead, and the one who
+		-- answered the last question gets the next one K.SAME_GAP s after it, as at a turn (2.9.21).
 		for _, e in ipairs(openCandidates(t, true)) do
 			local a = TT.asked[e.key]
-			if e.first and not (a and t - a.at < K.OPEN_SKIP) and askTurn(e, t, "landed") then
+			local gap = a and a.alive and e.key == TT.last and K.SAME_GAP or K.OPEN_SKIP
+			if e.first and not (a and t - a.at < gap) and askTurn(e, t, "landed") then
 				TT.emptyAt, TT.pollAt, TT.nextAt = nil, t, t + spread(K.POLL, K.POLL_SPREAD)
 				break
 			end
 		end
 	end
+	local failed = {} -- (2.9.21: seen to after the loop: asking another driver writes a new row into TT.asked, and some of its rows were left out)
 	for key, a in pairs(TT.asked) do
 		if not a.done then
 			local sent = a.rec.sentAt
@@ -522,6 +552,7 @@ local function turnStep(t)
 				end
 			elseif a.got or (sent and dAt >= sent and t - dAt >= K.D_ALONE) then -- (a D with her table close behind waits for it)
 				a.done, a.alive = true, true
+				if not a.got and TT.alone < aloneMax(t) then TT.alone, TT.emptyAt = TT.alone + 1, t end
 			elseif sent and off and off > t then
 				-- her whisper bounced: a told row was a driver who is not there; each who gave her as heard first-hand gets a strike
 				a.done = true
@@ -530,16 +561,17 @@ local function turnStep(t)
 					trust("checked", v, key, false)
 					TT.ban[v .. "|" .. key] = t + K.SOLE_BAN -- (and her row is not taken from that teller again for a while)
 				end
-				failover(t, key)
+				failed[#failed + 1] = key
 			elseif sent and t - sent >= K.FAILOVER then
 				a.done = true
-				failover(t, key)
+				failed[#failed + 1] = key
 			elseif not sent and t - a.at >= K.SEND_WAIT then
 				a.done = true
 			end
 		end
 		if t - a.at > K.TURN_KEEP then TT.asked[key] = nil end
 	end
+	for _, key in ipairs(failed) do failover(t, key) end
 	if TT.thirdAt and t >= TT.thirdAt then
 		TT.thirdAt = nil
 		local answered = false
@@ -578,7 +610,7 @@ local function turnStep(t)
 		end
 		TT.confirmDue = nil
 		if sent then
-			TT.pollAt, TT.emptyAt = t, nil
+			TT.pollAt, TT.emptyAt, TT.alone = t, nil, 0
 			TT.nextAt = t + spread(K.POLL, K.POLL_SPREAD)
 		else TT.nextAt = waitTo or t + 5 end
 	end
