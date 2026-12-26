@@ -420,6 +420,25 @@ test("minute 2921: after two minutes a D alone brings no extra question, whether
 	end
 end)
 
+test("minute 2921: a lone driver who answers with the D alone is asked again only K.SAME_GAP s later", function()
+	local w, r = heardWorld(57, 1)
+	local K = r.W.Mod("Net.RingRider").K
+	r.W.UI.Toggle(true)
+	local seen, last, least = 0, nil, 1000
+	for t = 1, 300 do
+		w:advance(1)
+		local qs = tableQs(w)
+		for i = seen + 1, #qs do
+			if last then least = math.min(least, t - last) end
+			last = t
+			dFrom(w, r, qs[i].to, r.W.VERSION)
+		end
+		seen = #qs
+	end
+	ok(seen >= 4 and least >= K.SAME_GAP, seen .. " questions, the closest two " .. least .. " s apart")
+	T.clean(w)
+end)
+
 test("minute 2921: once a table has come a D alone brings one other driver at most", function()
 	local n, K = askedWith(57, 1)
 	ok(n <= K.OPEN_ASK + 1, "the opening's two and one more at most (" .. n .. ")")
