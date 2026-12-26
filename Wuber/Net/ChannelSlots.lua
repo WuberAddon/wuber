@@ -2184,9 +2184,11 @@ end
 
 -- (2.9.21) Whether this rider's own name gives too little: nobody at all; with room for one Wuber name also fewer than K.FEW drivers she
 -- heard herself, as one of them kept her from all who speak on the first name and WuberNet only. (With two places she asks there anyway.)
--- A visit that began with nobody listed ends with the first driver, as before (S.visitFew).
+-- A visit that began with nobody listed ends with the first driver, as before (S.visitFew). Few drivers are no reason while a ride is asked
+-- for or on: her own name is left for the visit, and a fight that begins meanwhile keeps her off it.
 local function lacksDrivers()
-	return not listsAnyone() or (not S.visitAt or S.visitFew) and Mod.riderFree() < 2 and listsFew()
+	if not listsAnyone() then return true end
+	return (not S.visitAt or S.visitFew) and Mod.riderFree() < 2 and not (W.RideActive and W.RideActive()) and listsFew()
 end
 
 -- (2.9.20) Whether this rider is on WuberNet now for her one question. Only one whom the faction's first name gives nothing

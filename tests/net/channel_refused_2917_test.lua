@@ -1200,6 +1200,36 @@ test("minute 2921: a rider with one place and few drivers visits WuberNet too: o
 	T.clean(v.w)
 end)
 
+-- (WuberNet is the rider's only place then: a fight that begins in the visit keeps them off their own name until it is over.)
+test("minute 2921: that visit never begins while a ride is asked for or on, ends when one is asked for, and comes after the ride", function()
+	for _, at in ipairs({ 8, 17 }) do -- (before the visit would begin, and in it)
+		local v = visitWorld("refused", 1, 2, 2, 1)
+		local drv
+		for d in pairs(v.new) do drv = d end
+		watchVisit(v, at)
+		eq(v.on, at == 17, "setup: on WuberNet when the ride is asked for")
+		ok(v.r.W.drivers[drv.W.Key(drv.player.name)], "setup: the driver of the own name is listed")
+		v.r.W.RequestRide(drv.W.Key(drv.player.name))
+		ok(v.r.W.RideActive(), "setup: a ride is asked for")
+		watchVisit(v, 8) -- (the next look, K.TICK, ends the visit)
+		for _, q in pairs(drv.W.incoming or {}) do drv.W.AcceptRequest(q.id, 30) end
+		local inRide = 0
+		for _ = 1, 60 do
+			watchVisit(v, 1)
+			if v.on and v.r.W.RideActive() then inRide = inRide + 1 end
+		end
+		eq(inRide, 0, "asked at " .. at .. " s: seconds on WuberNet in the ride")
+		eq(v.r.W.ride.state, "accepted", "asked at " .. at .. " s: the driver's answer came, and the ride is on")
+		if at == 8 then
+			eq(v.visits, 0, "and no visit")
+			v.r.W.CancelRide()
+			watchVisit(v, 40)
+			eq(v.visits, 1, "it comes when the ride is over")
+		end
+		T.clean(v.w)
+	end
+end)
+
 test("channel refused 2920: a rider who knows many drivers of other days: her question on the channel goes before her whispers to them", function()
 	for seed = 1, 3 do
 		local v = visitWorld("fine", 2, seed, 0, 2)
