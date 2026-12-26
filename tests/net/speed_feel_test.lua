@@ -23,11 +23,13 @@ local SEED = tonumber(os.getenv("WUBER_LIST_SEED")) or 1
 --   worse, the known price of no push until a rider asks drivers in turn: F S5 (about 82% -> 66%, worst 61%) and R S2f
 --   (about 58% -> 52%, worst 39%);  better, and tightened: R S4l (25% -> 20%, worst 23%) and R S4u (67 -> 46, worst 62).
 -- 13 Dec, one answer per table question: F S5 and R S2f back to their limits from before 2.6.5 (0.76, 0.42), T2 to 30 s.
+-- 25 Dec (2.9.20): F S6m 2.8 -> 3.2. Seeds 1, 3, 5, 7: 2.9.19 asks 2.7 2.9 2.7 2.7 a minute, 2.9.20 asks 2.8 3.0 3.0 2.8: the one short
+-- visit to WuberNet and the channel question that goes before the waiting whispers. What a driver sends (S6d) stayed the same.
 local GUARD = {
 	R = { { "S1m", 3 }, { "S1p", 25 }, { "S2m", 75 }, { "S2f", 0.42 }, { "S4p", 30 }, { "S4l", 0.28 }, { "S4u", 100 },
 		{ "S5", 0.62 }, { "S6d", 62 }, { "S6x", 14 }, { "S6q", 13 }, { "S6m", 6.2 }, { "O1f 2.6.3", 15 }, { "O1f 2.5.3", 15 } },
 	F = { { "S1m", 6 }, { "S1p", 14 }, { "S2m", 24 }, { "S2p", 105 }, { "S2f", 0.73 }, { "S3o", 180 }, { "S4p", 8 },
-		{ "S4l", 0.07 }, { "S4u", 4 }, { "S5", 0.76 }, { "S6d", 47 }, { "S6x", 2 }, { "S6q", 14 }, { "S6m", 2.8 } },
+		{ "S4l", 0.07 }, { "S4u", 4 }, { "S5", 0.76 }, { "S6d", 47 }, { "S6x", 2 }, { "S6q", 14 }, { "S6m", 3.2 } },
 }
 local PRINT = { "S1m", "S1p", "S2m", "S2p", "S2f", "S3o", "S4p", "S4l", "S4u", "S5", "S6d", "S6x", "S6q", "S6m", "O1f 2.6.3", "O1a 2.6.3", "O1f 2.5.3" }
 

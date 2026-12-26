@@ -6,6 +6,7 @@ local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local Swarm = dofile(T.dir .. "/lib/swarm.lua")(T.H)
 local V = dofile(T.dir .. "/lib/vig.lua")
+local R = dofile(T.dir .. "/lib/rings.lua")(T)
 
 local GOLD, ME, OTHER = "Vig Lock", "Gold Rider", "Pop Lock"
 local TWIN = "Vig Lock-CAMWOW EU4 Realm 7"
@@ -338,6 +339,98 @@ for _, how in ipairs({ "reload", "login" }) do
 	end)
 end
 
+-- a table of a teller's, by whisper: these drivers, open
+local function tableFrom(w, r, from, names)
+	local rows = {}
+	for _, n in ipairs(names) do rows[#rows + 1] = { name = n, state = "o", price = 6000, age = 3, mark = 1 } end
+	local fields = r.W.Mod("Net.RingList").buildZ("f", rows, nil, "Ratchet")
+	w:inject(from, r.W.Encode("Z", unpack(fields)), "WHISPER", r)
+end
+
+test("marks kept: a driver known from a table only, whose proof is saved, is asked first and at once: gold within ten seconds, nothing on the table's word", function()
+	for seed = 1, 3 do
+		local w = T.newWorld({ seed = seed })
+		local r = R.rider(w, ME, { rewrite = R.onLists, packed = true, turn = true })
+		V.use(r.W)
+		w:splitChannel(r, "lonely")
+		r.W.Mod("Net.Rings").K.MIN_VER = r.W.VERSION
+		r.W.db.vigKept = { [r.W.RulesetKnown()] = { [r.W.Key(GOLD)] = { p = (V.proof(GOLD)), by = GOLD, at = r.env.time() } } }
+		T.settle(w)
+		local names, TELLER = { "Ann Told", "Bea Told", "Cyd Told", "Dot Told", GOLD, "Eve Told", "Fay Told" }, "Pop Teller"
+		for _, n in ipairs(names) do w:addBot(n, { spot = "Ratchet" }) end
+		w:addBot(TELLER, { spot = "Ratchet" })
+		V.hear(w, r, TELLER, { ver = r.W.VERSION, chat = "WHISPER" })
+		r.W.UI.Toggle(true)
+		local told, asked, others, gold = nil, nil, 0, nil
+		local seen = #T.msgs(w, "Q", ME, "WHISPER")
+		for t = 1, 90 do
+			w:advance(1)
+			local row = r.W.drivers[r.W.Key(GOLD)]
+			if row and row.told then
+				told = told or t
+				eq(r.W.IsVig(GOLD), false, "no gold on the table's word")
+			end
+			if told and not gold and r.W.IsVig(GOLD) then gold = t end
+			local qs = T.msgs(w, "Q", ME, "WHISPER")
+			for i = seen + 1, #qs do
+				if qs[i].target == TELLER and not told then
+					tableFrom(w, r, TELLER, names)
+				elseif qs[i].target == GOLD then
+					asked = asked or t
+					V.hear(w, r, GOLD, { flag = "1", held = "1", chat = "WHISPER", ver = r.W.VERSION })
+				elseif told and not asked and qs[i].target ~= TELLER then
+					others = others + 1
+				end
+			end
+			seen = #qs
+			if gold then break end
+		end
+		local tag = "seed " .. seed .. ": "
+		ok(told, tag .. "setup: listed from the table")
+		ok(asked and asked - told <= 4, tag .. "asked " .. tostring(asked and asked - told) .. " s after the table")
+		eq(others, 0, tag .. "other told drivers asked before")
+		ok(gold and gold - told <= 10, tag .. "gold " .. tostring(gold and gold - told) .. " s after the table")
+		T.clean(w)
+	end
+end)
+
+test("marks kept: while the window is open a driver with the mark, and a favourite, are asked before their channel row lapses, and stay listed by their own answer", function()
+	for seed = 1, 3 do
+		local w = T.newWorld({ seed = seed })
+		local r = client(w, ME)
+		T.settle(w)
+		Swarm.setWindow(r, true)
+		w:advance(5)
+		proven(w, r, GOLD)
+		local FAV, all = "Fay Lock", { GOLD, "Fay Lock" }
+		for i = 1, 22 do all[#all + 1] = "Dr" .. string.char(96 + i) .. " Lock" end
+		r.W.db.favs[r.W.Key(FAV)] = true
+		local function say(name, chat) V.hear(w, r, name, { flag = name == GOLD and "1" or "", held = name == GOLD and "1" or "", chat = chat, ver = r.W.VERSION }) end
+		for _, n in ipairs(all) do say(n) end
+		r.W.WhisperRound = function() end -- (the window's own rounds are off here: only the question before the end counts)
+		local seen, n, off = #T.msgs(w, "Q", ME, "WHISPER"), {}, {}
+		for t = 1, 400 do
+			w:advance(1)
+			local qs = T.msgs(w, "Q", ME, "WHISPER")
+			for i = seen + 1, #qs do
+				local to = qs[i].target
+				n[to] = (n[to] or 0) + 1
+				if to == GOLD or to == FAV then say(to, "WHISPER") end
+			end
+			seen = #qs
+			for _, name in ipairs({ GOLD, FAV }) do
+				local row = r.W.drivers[r.W.Key(name)]
+				if not row or row.told then off[name] = off[name] or t end
+			end
+		end
+		local tag = "seed " .. seed .. ": "
+		eq(off[GOLD], nil, tag .. "the one with the mark is gone after")
+		eq(off[FAV], nil, tag .. "the favourite is gone after")
+		ok((n[GOLD] or 0) <= 5 and (n[FAV] or 0) <= 5, tag .. "questions: " .. tostring(n[GOLD]) .. ", " .. tostring(n[FAV]))
+		T.clean(w)
+	end
+end)
+
 test("marks kept: the saved text is never believed: another sender, no claim, another world, a revoked number", function()
 	-- somebody else under the same name (another server of the type) gets nothing from it
 	local w, r = rider()
@@ -533,17 +626,22 @@ test("marks asks: a question they answered while their proof could not go out is
 	T.clean(w)
 end)
 
--- (the proof for all who wait goes on the driver's own channel name; not every rider hears that one)
-test("marks asks: a rider who did not hear the proof for all who waited asks once more within a minute and has it by whisper", function()
-	local w = T.newWorld()
-	local d = driver(w)
-	local r = client(w, ME)
+-- no proof reaches this rider over the channel
+local function deaf(r)
 	local vig = r.W.Mod("Net.Vig")
 	local real = vig.heard
-	vig.heard = function(addr, name, key, f, chan, ...) -- (nothing of it reaches this rider over the channel)
+	vig.heard = function(addr, name, key, f, chan, ...)
 		if chan == "CHANNEL" then return end
 		return real(addr, name, key, f, chan, ...)
 	end
+end
+
+-- (the proof for all who wait goes on the driver's own channel name; not every rider hears that one)
+test("marks asks: a rider who did not hear the proof for all who waited asks once more and has it by whisper", function()
+	local w = T.newWorld()
+	local d = driver(w)
+	local r = client(w, ME)
+	deaf(r)
 	T.settle(w)
 	d.W.SetDriving(true)
 	w:advance(30)
@@ -551,7 +649,7 @@ test("marks asks: a rider who did not hear the proof for all who waited asks onc
 	Swarm.setWindow(r, true)
 	local others = names(40, 43)
 	local asked, gold
-	for s = 1, 90 do
+	for s = 1, 100 do
 		if not asked and asks(w, ME) >= 1 then
 			asked = s
 			for _, n in ipairs(others) do question(w, d, n) end -- (others ask in the same seconds)
@@ -561,12 +659,43 @@ test("marks asks: a rider who did not hear the proof for all who waited asks onc
 	end
 	ok(asked, "setup: the rider asked")
 	ok(#sent(w, "VG", GOLD, "CHANNEL", from) >= 1, "setup: one proof on the channel for all who waited")
-	ok(gold and gold - asked <= 75, "gold within 75 s of the first question: " .. tostring(gold and gold - asked))
+	-- (2.9.20: was 75; the second question waits until her 60 s for one player are over)
+	ok(gold and gold - asked <= 80, "gold within 80 s of the first question: " .. tostring(gold and gold - asked))
 	eq(asks(w, ME), 2, "one question more, no others")
 	eq(#sent(w, "VG", GOLD, "WHISPER", from), 1, "and one whispered proof: the others had theirs")
 	w:advance(600)
 	eq(asks(w, ME), 2, "nothing asked after it")
 	T.clean(w)
+end)
+
+-- (she whispers the same player once in NETK.VIG_REPLY s: a question that comes sooner is dropped, and the next one is minutes away)
+test("marks asks: a whispered proof that is lost is asked for once more, when she answers again, and is there within a minute and a half", function()
+	for seed = 1, 8 do
+		local w = T.newWorld({ seed = seed })
+		local d = driver(w)
+		local r = client(w, ME)
+		deaf(r)
+		T.settle(w)
+		d.W.SetDriving(true)
+		w:advance(30)
+		local real, lost = w.sendAddon, 0
+		w.sendAddon = function(self, c, prefix, text, ch, ...)
+			if lost == 0 and ch == "WHISPER" and c.player.name == GOLD and text:match("^([^~]*)") == "VG" then lost = 1 return 0 end
+			return real(self, c, prefix, text, ch, ...)
+		end
+		Swarm.setWindow(r, true)
+		local asked, gold
+		for s = 1, 500 do
+			w:advance(1)
+			asked = asked or asks(w, ME) >= 1 and s
+			gold = gold or r.W.IsVig(GOLD) and s
+			if gold then break end
+		end
+		eq(lost, 1, "setup: one whispered proof was lost")
+		ok(gold and gold - asked <= 90, ("seed %d: gold within 90 s of the first question: %s"):format(seed, tostring(gold and gold - asked)))
+		eq(asks(w, ME), 2, "one question more, no others")
+		T.clean(w)
+	end
 end)
 
 test("marks asks: six questions at most to a driver whose proof never comes, three to one who never answers", function()

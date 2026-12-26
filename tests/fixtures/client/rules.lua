@@ -100,6 +100,9 @@ return {
 	-- frames
 	{ id = "drag.anchor-center", what = "a dragged frame is re-anchored by its CENTER",
 		evidence = "guess", source = "FAKE-GAPS HUNT-01: the real game picks the point nearest a screen edge or corner", bug = "-" },
+	{ id = "frame.click-raises", what = "a click anywhere in a toplevel window raises it, its parts with it, also when nothing lies over it (only with clickRaises)",
+		evidence = "guess", source = "a player's film of 25 Dec: the header's buttons gone at the click on a sheet's x, as a raise by more than 64 levels makes them; the levels themselves were not read", bug = "-",
+		names = { "SetToplevel" } },
 	{ id = "frame.clamp-ignored", what = "SetClampedToScreen is stored but never applied (a window saved off screen stays off screen)",
 		evidence = "guess", source = "FAKE-GAPS bug hunt job 072: the real game pulls it back", bug = "-" },
 }

@@ -11,6 +11,9 @@
 --     driver for her list as 2.6.4 did.
 -- The tests say both what must happen and what must not: no swap before her question came back, no home of old for a
 -- rider with a free slot, one look a session, one leave after a fight.
+-- 2.9.20, a new rule (the maintainer, 25 Dec 2026): 2.6.4 and older are not looked after any more, so nobody joins WuberNet: no
+-- swap (1), no look (2). The scenes of (1) and (2) are the same and now ask that she keeps her faction names; (3) uses no
+-- channel and stands as it was.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, ok, eq = T.test, T.ok, T.eq
@@ -116,7 +119,7 @@ do
 	for _, s in ipairs(sur) do for _, f in ipairs(first) do OLD_NAMES[#OLD_NAMES + 1] = f .. " " .. s end end
 end
 
-test("network cells 2.6.6: a one-slot rider among 2.6.4 drivers lists one within 16 s", function()
+test("network cells 2.6.6: a one-slot rider among 2.6.4 drivers keeps her slot for her faction name: no swap, no WuberNet", function()
 	local w = slotsWorld(41)
 	local olds = {}
 	for i = 1, 3 do olds[i] = oldDriver(w, OLD_NAMES[i]) end
@@ -126,34 +129,23 @@ test("network cells 2.6.6: a one-slot rider among 2.6.4 drivers lists one within
 	for _, d in ipairs(olds) do d.W.SetDriving(true) end
 	w:advance(90)
 	ok(inName(olds[1], "WuberNet"), "the 2.6.4 drivers sit on WuberNet")
-	local t0, firstAt, most = w.time, nil, 0
+	local t0, most, onOld = w.time, 0, false
 	r.W.UI.Show("home")
-	w:advance(3)
-	eq(stats(r).oneSlotSwaps, 0, "no swap before her question came back and SWAP_NOD passed" .. diag(r))
 	while w.time - t0 <= 60 do
 		w:advance(0.5)
 		local n = ours(r)
 		if n > most then most = n end
-		if not firstAt then
-			for i = 1, 3 do if lists(r, OLD_NAMES[i]) then firstAt = w.time - t0 end end
-		end
+		if inName(r, "WuberNet") then onOld = true end
 	end
-	ok(firstAt ~= nil and firstAt <= 16, "she lists a 2.6.4 driver within 16 s (" .. tostring(firstAt) .. " s; 2.6.4: about 2 s; 2.6.5: 23-26 s)"
-		.. diag(r))
-	ok(inName(r, "WuberNet"), "her one slot holds WuberNet (" .. select(2, ours(r)) .. ")")
+	ok(#logTimes(r, "cold_ask") >= 2, "she asks on her faction name, twice" .. diag(r))
+	eq(stats(r).oneSlotSwaps, 0, "no swap" .. diag(r))
+	ok(not onOld, "never on WuberNet (" .. select(2, ours(r)) .. ")")
+	ok(inName(r, chan(r).Name(1)), "still on her faction name (" .. select(2, ours(r)) .. ")")
 	ok(most <= 1, "never two Wuber names in one slot's room (" .. most .. ")")
-	local K = slots(r).K
-	local asked, swapped = logTimes(r, "cold_ask")[1], logTimes(r, "one_slot_swap")[1]
-	ok(asked and swapped, "she asked, then swapped" .. diag(r))
-	ok(swapped - asked >= K.SWAP_NOD - 0.2, "not sooner than SWAP_NOD after her first question (" .. (swapped - asked) .. " s)")
-	ok(swapped - asked <= K.SWAP_NOD + 2, "counted from her FIRST question, not from a later one (" .. (swapped - asked) .. " s)")
-	local left, joined = logTimes(r, "leave")[1], logTimes(r, "join", "wubernet")[1]
-	ok(left and joined, "she left her faction name and joined WuberNet" .. diag(r))
-	ok(joined - left <= 1.05, "WuberNet joined as soon as the old name is gone, not at the next slow look (" .. (joined - left) .. " s)")
 	T.clean(w)
 end)
 
-test("network cells 2.6.6: a one-slot rider whose question never comes back does not swap sooner", function()
+test("network cells 2.6.6: a one-slot rider whose question never comes back asks again on her faction name, and never swaps", function()
 	local w = slotsWorld(51)
 	local r = T.rider(w, TESTCHAR, { channels = 19 })
 	r.W.ChannelLogOn = true
@@ -161,17 +153,14 @@ test("network cells 2.6.6: a one-slot rider whose question never comes back does
 	-- (the game throttles her sends on her faction name: her question is never taken and never comes back)
 	w:muteChannel("WuberRideH", r, true, { result = 8 })
 	r.W.UI.Show("home")
-	w:advance(12)
-	local K = slots(r).K
-	ok(#logTimes(r, "cold_ask") >= 1, "she did ask" .. diag(r))
-	eq(stats(r).oneSlotSwaps, 0, "no sooner swap without her question back" .. diag(r))
-	ok(waitFor(w, 10, 0.5, function() return stats(r).oneSlotSwaps == 1 end), "the ordinary wait still swaps her" .. diag(r))
-	ok(logTimes(r, "one_slot_swap")[1] - logTimes(r, "joined")[1] >= K.RIDER_OLD_WAIT - 0.2,
-		"after RIDER_OLD_WAIT on her faction name")
+	w:advance(40)
+	ok(#logTimes(r, "cold_ask") >= 2, "she asks again" .. diag(r))
+	eq(stats(r).oneSlotSwaps, 0, "no swap" .. diag(r))
+	eq(#logTimes(r, "join", "wubernet"), 0, "WuberNet never joined" .. diag(r))
 	T.clean(w)
 end)
 
-test("network cells 2.6.6: a one-slot rider's wait counts from her first question, also when it comes back late", function()
+test("network cells 2.6.6: a one-slot rider whose question comes back late asks twice and stays on her faction name", function()
 	local w = slotsWorld(51)
 	local r = T.rider(w, TESTCHAR, { channels = 19 })
 	local other = T.rider(w, ANA)
@@ -182,33 +171,26 @@ test("network cells 2.6.6: a one-slot rider's wait counts from her first questio
 	other.W.UI.Show("home") -- (asks, and asks again 6 s later: after our rider joined)
 	w:advance(3)
 	r.W.UI.Show("home")
-	local K = slots(r).K
-	ok(waitFor(w, 20, 0.5, function() return stats(r).oneSlotSwaps == 1 end), "she swaps" .. diag(r))
+	w:advance(25)
 	eq(#logTimes(r, "cold_ask"), 2, "she had asked twice" .. diag(r))
-	local first, swapped = logTimes(r, "cold_ask")[1], logTimes(r, "one_slot_swap")[1]
-	ok(swapped - first <= K.SWAP_NOD + 3.5, "counted from the first question (" .. (swapped - first) .. " s)" .. diag(r))
+	eq(stats(r).oneSlotSwaps, 0, "no swap" .. diag(r))
+	ok(inName(r, "WuberRideH"), "on her faction name (" .. select(2, ours(r)) .. ")")
 	T.clean(w)
 end)
 
-test("network cells 2.6.6: the swap ends on a 2.6.5 driver's answer only after OLD_ECHO on WuberNet", function()
+test("network cells 2.6.6: a one-slot rider who found nobody lists a driver who starts later, on the name she never left", function()
 	local w = slotsWorld(53)
 	local n1 = T.driver(w, ANA, { netOnly = true })
 	local r = T.rider(w, TESTCHAR, { channels = 19 })
 	r.W.ChannelLogOn = true
 	T.settle(w, 40)
 	r.W.UI.Show("home")
-	ok(waitFor(w, 30, 0.2, function() return stats(r).oneSlotSwaps == 1 end), "nobody about: she swaps" .. diag(r))
-	-- (now a 2.6.5 driver starts and says so in Trade: the rider asks her by whisper and lists her)
+	w:advance(30)
+	eq(stats(r).oneSlotSwaps, 0, "nobody about: no swap" .. diag(r))
 	n1.W.SetDriving(true)
-	w:chatFrom(ANA, ADVERT, "CHANNEL", "Trade")
-	ok(waitFor(w, 10, 0.2, function() return #logTimes(r, "join", "wubernet") == 1 end), "WuberNet joined" .. diag(r))
-	local K, joined = slots(r).K, logTimes(r, "join", "wubernet")[1]
-	local t0 = w.time
-	ok(waitFor(w, K.OLD_ECHO - 3, 0.2, function() return lists(r, ANA) end), "she lists the 2.6.5 driver" .. diag(r))
-	w:advance(math.max(0, t0 + K.OLD_ECHO - 2 - w.time))
-	eq(stats(r).swapBacks, 0, "WuberNet has not had OLD_ECHO to answer yet: the swap holds (joined at " .. joined .. ")" .. diag(r))
-	ok(waitFor(w, 2 + K.TICK + 2, 0.5, function() return stats(r).swapBacks == 1 end),
-		"then only 2.6.5 answered: back to her faction name" .. diag(r))
+	ok(waitFor(w, 10, 0.2, function() return lists(r, ANA) end), "she lists the driver within 10 s" .. diag(r))
+	eq(#logTimes(r, "join", "wubernet"), 0, "WuberNet never joined" .. diag(r))
+	eq(#logTimes(r, "leave"), 0, "and her faction name never left" .. diag(r))
 	T.clean(w)
 end)
 
@@ -220,23 +202,22 @@ test("network cells 2.6.6: a leave due in a fight waits for it and goes exactly 
 	r.W.UI.Show("home")
 	w:advance(3)
 	ok(inName(r, "WuberRideH"), "on her faction name before the fight" .. diag(r))
+	-- (2.9.20: the one-slot swap was the leave here. Now her window closes, and the name is left K.AFTER s later)
+	r.W.UI.Toggle()
 	w:enterCombat(r)
-	ok(waitFor(w, 30, 0.5, function() return stats(r).oneSlotSwaps == 1 end), "the swap falls due in the fight" .. diag(r))
-	w:advance(18) -- (the fight ends well away from any 5 s look, so only the fight's end itself can be what acts)
+	w:advance(slots(r).K.AFTER + 22) -- (the fight ends well away from any 5 s look, so only the fight's end itself can be what acts)
 	eq(#logTimes(r, "leave"), 0, "no channel is left during a fight" .. diag(r))
 	ok(inName(r, "WuberRideH"), "still on her faction name")
 	w:leaveCombat(r)
 	w:advance(0.3)
 	eq(#logTimes(r, "leave", "wuberrideh"), 1, "left the moment the fight ended" .. diag(r))
 	w:advance(20)
-	local left, joined = logTimes(r, "leave", "wuberrideh")[1], logTimes(r, "join", "wubernet")[1]
-	ok(joined and joined - left <= 1.05, "WuberNet joined as soon as the old name is gone, not at the next slow look ("
-		.. tostring(joined and joined - left) .. " s)" .. diag(r))
 	eq(#logTimes(r, "leave", "wuberrideh"), 1, "and only once" .. diag(r))
+	eq((ours(r)), 0, "out of every Wuber name (" .. select(2, ours(r)) .. ")")
 	T.clean(w)
 end)
 
-test("network cells 2.6.6: a one-slot rider among mixed drivers lists the 2.6.4 half within 60 s", function()
+test("network cells 2.6.6: a one-slot rider among mixed drivers lists every driver from 2.6.5 on, and those hold their next name", function()
 	local w = slotsWorld(43)
 	local olds = {}
 	for i = 1, 3 do olds[i] = oldDriver(w, OLD_NAMES[i]) end
@@ -258,21 +239,16 @@ test("network cells 2.6.6: a one-slot rider among mixed drivers lists the 2.6.4 
 	while w.time - t0 <= 60 do
 		w:advance(1)
 		if not all then
-			local n = 0
-			for i = 1, 3 do if lists(r, OLD_NAMES[i]) then n = n + 1 end end
-			if n == 3 and lists(r, ANITA) and lists(r, BOB) then all = w.time - t0 end
+			if lists(r, ANITA) and lists(r, BOB) then all = w.time - t0 end
 		end
 	end
-	local n = 0
-	for i = 1, 3 do if lists(r, OLD_NAMES[i]) then n = n + 1 end end
-	ok(all ~= nil, "she lists all 5 drivers within 60 s (2.6.4 drivers listed: " .. n .. " of 3; 2.6.5: "
-		.. tostring(lists(r, ANITA)) .. "/" .. tostring(lists(r, BOB)) .. "; driver looks " .. (slots(n1).status().stats.driverLooks or -1)
-		.. ")" .. diag(r))
-	ok(inName(n1, "WuberNet"), "a 2.6.5 driver who heard 2.6.4 drivers in her look holds WuberNet (the bridge)")
+	ok(all ~= nil and all <= 15, "she lists both within 15 s (" .. tostring(all) .. ")" .. diag(r))
+	ok(not inName(r, "WuberNet") and not inName(n1, "WuberNet") and not inName(n2, "WuberNet"), "nobody of them on WuberNet")
+	ok(inName(n1, chan(n1).Name(2)) and inName(n2, chan(n2).Name(2)), "both drivers hold NEXT (" .. select(2, ours(n1)) .. ")")
 	T.clean(w)
 end)
 
-test("network cells 2.6.6: a driver's look at WuberNet: only when her world heard 2.6.4 lately; once, 60 s, listening only", function()
+test("network cells 2.6.6: a driver takes no look at WuberNet, also when her world heard 2.6.4 lately: LIVE and NEXT all the time", function()
 	local w = slotsWorld(45)
 	local d = T.driver(w, ANITA, { netOnly = true })
 	local f = T.driver(w, BOB, { netOnly = true, spot = "Crossroads" })
@@ -294,25 +270,21 @@ test("network cells 2.6.6: a driver's look at WuberNet: only when her world hear
 	end
 	d.W.SetDriving(true)
 	f.W.SetDriving(true)
-	local t0, onFrom, onTo, stays, fOn, most = w.time, nil, nil, 0, false, 0
-	local was = false
+	local t0, stays, fOn, most, without = w.time, 0, false, 0, 0
 	while w.time - t0 <= 400 do
 		w:advance(1)
-		local on = inName(d, "WuberNet")
-		if on and not was then stays = stays + 1 onFrom = onFrom or (w.time - t0) end
-		if was and not on and not onTo then onTo = w.time - t0 end
-		was = on
+		if inName(d, "WuberNet") then stays = stays + 1 end
+		if w.time - t0 > 20 and not inName(d, chan(d).Name(2)) then without = without + 1 end
 		if inName(f, "WuberNet") then fOn = true end
 		local n = ours(d)
 		if n > most then most = n end
 	end
-	eq(stays, 1, "one look at WuberNet" .. diag(d))
-	ok(onFrom ~= nil and onFrom <= 20, "at the start of her shift (" .. tostring(onFrom) .. ")")
-	ok(onTo ~= nil and onTo - onFrom <= 70, "about 60 s (" .. tostring(onFrom) .. " -> " .. tostring(onTo) .. ")")
-	eq(sentOld, 0, "nothing sent on WuberNet in the look (no 2.6.4 client there)")
+	eq(stays, 0, "no look at WuberNet" .. diag(d))
+	eq(sentOld, 0, "nothing sent there")
 	ok(most <= 2, "never a third Wuber name (" .. most .. ")")
-	eq(slots(d).status().stats.driverLooks, 1, "one look counted")
-	ok(not fOn, "a driver whose world never heard a 2.6.4 client takes no look")
+	eq(slots(d).status().stats.driverLooks, 0, "no look counted")
+	eq(without, 0, "seconds without NEXT after the first 20")
+	ok(not fOn, "nor a driver whose world never heard a 2.6.4 client")
 	eq(slots(f).status().stats.driverLooks, 0, "no look counted for her")
 	T.clean(w)
 end)
@@ -355,6 +327,8 @@ test("network cells 2.6.6: a rider with a free channel slot never asks a 2.6.4 d
 	T.settle(w, 40)
 	for _, d in ipairs(olds) do d.W.SetDriving(true) end
 	w:advance(90)
+	-- (2.9.20: not through WuberNet any more. She sees one of them advertise in Trade and asks her by whisper)
+	w:chatFrom(OLD_NAMES[1], ADVERT, "CHANNEL", "Trade")
 	local ring = r.W.Mod("Net.RingRider")
 	local t0, home, listed = w.time, nil, false
 	r.W.UI.Show("home")
@@ -363,7 +337,7 @@ test("network cells 2.6.6: a rider with a free channel slot never asks a 2.6.4 d
 		home = home or ring.home()
 		listed = listed or lists(r, OLD_NAMES[1])
 	end
-	ok(listed, "she does list the 2.6.4 drivers, through the channel" .. diag(r))
+	ok(listed, "she does list the 2.6.4 driver, by whisper" .. diag(r))
 	eq(home, nil, "a rider with room never takes a 2.6.4 driver as her home of old")
 	eq(ring.listStats().homes, 0, "no 2.6.4 driver became her home")
 	eq(ring.listStats().questions.l, 0, "no list question sent")
@@ -399,13 +373,14 @@ test("network cells 2.6.6: a 2.6.4 driver known only second-hand is no home of o
 	local n1 = T.driver(w, ANA, { netOnly = true })
 	local r = T.rider(w, TESTCHAR, { channels = 20 })
 	T.settle(w, 40)
-	heardFromOld(w, { n1 }) -- (so the 2.6.5 driver holds WuberNet and hears the 2.6.4 one there)
+	heardFromOld(w, { n1 })
 	old.W.SetDriving(true)
 	n1.W.SetDriving(true)
 	w:advance(150)
-	ok(lists(n1, OLD_NAMES[1]), "the 2.6.5 driver knows her first-hand")
-	-- (just after her next beacon her Wuber stops with no goodbye while her character stays online: the rider's whisper
-	-- to her is not bounced and never answered, so the rider can only be told of her)
+	-- (2.9.20: the driver meets her by whisper, no longer on WuberNet. Just after her answer her Wuber stops with no goodbye while
+	-- her character stays online: the rider's whisper to her is not bounced and never answered, so the rider can only be told of her)
+	n1.W.Mod("Net.Transport").whisperKind(OLD_NAMES[1], "Q", unpack(n1.W.Mod("Net.Beacons").qArgs()))
+	ok(waitFor(w, 20, 0.5, function() return lists(n1, OLD_NAMES[1]) end), "the 2.6.5 driver knows her first-hand")
 	ok(waitFor(w, 90, 1, function()
 		local d = n1.W.drivers[n1.W.Key(OLD_NAMES[1])]
 		return d ~= nil and n1.env.GetTime() - d.heard <= 2
@@ -430,7 +405,7 @@ test("network cells 2.6.6: a 2.6.4 driver known only second-hand is no home of o
 	T.clean(w)
 end)
 
-test("network cells 2.6.6: a driver's look is decided once a session: none later, when her 2.6.4 client has gone quiet", function()
+test("network cells 2.6.6: a driver who hears a 2.6.4 client in her shift holds NEXT all the time: no bridge, no look", function()
 	local w = slotsWorld(63)
 	local d = T.driver(w, ANITA, { netOnly = true })
 	T.settle(w, 40)
@@ -438,11 +413,13 @@ test("network cells 2.6.6: a driver's look is decided once a session: none later
 	w:advance(30)
 	eq(stats(d).driverLooks, 0, "a world that never heard 2.6.4: no look at the start of the shift")
 	heardFromOld(w, { d })
-	ok(waitFor(w, 30, 1, function() return inName(d, "WuberNet") end), "the bridge holds WuberNet for the 2.6.4 client")
-	ok(waitFor(w, slots(d).K.OLD_KEEP + 120, 5, function() return not inName(d, "WuberNet") end), "and lets it go when quiet")
-	w:advance(60)
-	eq(stats(d).driverLooks, 0, "no look mid-session: hers was decided at the start of her shift")
-	ok(not inName(d, "WuberNet"), "not back on WuberNet")
+	local C, lost = chan(d), 0
+	for _ = 1, (slots(d).K.OLD_KEEP + 120) / 5 do
+		w:advance(5)
+		if inName(d, "WuberNet") or not (inName(d, C.Name(1)) and inName(d, C.Name(2))) then lost = lost + 1 end
+	end
+	eq(lost, 0, "looks at which she was on WuberNet or missed LIVE or NEXT, in 32 minutes")
+	eq(stats(d).driverLooks, 0, "no look mid-session")
 	T.clean(w)
 end)
 
@@ -460,7 +437,7 @@ test("network cells 2.6.6: no driver's look when 2.6.4 was last heard longer ago
 	T.clean(w)
 end)
 
-test("network cells 2.6.6: a rider looks at WuberNet again only while 2.6.4 was heard in the last OLD_DAYS", function()
+test("network cells 2.6.6: a rider never looks at WuberNet: not at first, nor the day after a 2.6.4 client was heard", function()
 	local w = slotsWorld(67)
 	local r = T.rider(w, TESTCHAR)
 	T.settle(w, 40)
@@ -471,7 +448,7 @@ test("network cells 2.6.6: a rider looks at WuberNet again only while 2.6.4 was 
 		return c
 	end
 	open(r)
-	eq(stats(r).oldLooks, 1, "her first ever look" .. diag(r))
+	eq(stats(r).oldLooks, 0, "no first look" .. diag(r))
 	local function later(c, secs)
 		w:skipRealClock(secs)
 		c = w:reload(c)
@@ -482,7 +459,8 @@ test("network cells 2.6.6: a rider looks at WuberNet again only while 2.6.4 was 
 	eq(stats(r).oldLooks, 0, "looked before and never heard 2.6.4: no look" .. diag(r))
 	heardFromOld(w, { r })
 	r = later(r, DAY)
-	eq(stats(r).oldLooks, 1, "2.6.4 heard yesterday, in another session: she looks" .. diag(r))
+	eq(stats(r).oldLooks, 0, "2.6.4 heard yesterday, in another session: no look" .. diag(r))
+	ok(not inName(r, "WuberNet"), "not on WuberNet")
 	r = later(r, slots(r).K.OLD_DAYS + 3600)
 	eq(stats(r).oldLooks, 0, "heard longer ago than OLD_DAYS: no look" .. diag(r))
 	T.clean(w)

@@ -1,9 +1,10 @@
 -- 2.6.5, faction first (the maintainer's question of 13 Dec 2026, Claude's pick; the network spec's Walk, LIVE and B4):
--- place 1 is the faction's own first name and WuberNet is no place of a 2.6.5 walk. A 2.6.5 driver who heard a 2.6.4
--- client in the last 30 minutes holds WuberNet beside her LIVE as the bridge, in NEXT's slot, and speaks there as 2.6.4
--- did; with none heard for 30 minutes she leaves it and holds NEXT again. Riders on 2.6.5 join WuberNet only as their own
--- bridge (rider_bridge_265_test). Never
--- three Wuber names; Horde and Alliance never share a name.
+-- place 1 is the faction's own first name and WuberNet is no place of a 2.6.5 walk. Never three Wuber names; Horde and
+-- Alliance never share a name.
+-- 2.9.20, a new rule (the maintainer, 25 Dec 2026): 2.6.4 and older are not looked after any more, so nobody joins WuberNet.
+-- Until 2.9.19 a driver who heard a 2.6.4 client held it in NEXT's slot for 30 minutes (the bridge), and these tests asked for
+-- that. It cost the seat on the second name, where many riders are: nobody there heard such a driver on the channel, and a
+-- WuberNet that refused the driver kept the seat until logout. The scenes are the same; the driver now holds LIVE and NEXT.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, ok, eq = T.test, T.ok, T.eq
@@ -124,13 +125,12 @@ test("faction first: a 2.6.5 rider and driver meet on the faction name within 10
 		ok(metAt ~= nil and metAt <= 10, tag .. ": they meet on " .. tostring(chan(d).Name(1)) .. " within 10 s ("
 			.. tostring(metAt) .. " s; driver on " .. tostring(d.W.CHANNEL) .. ", rider on " .. tostring(r.W.CHANNEL) .. ")")
 		eq(joins[ANITA] or 0, 0, tag .. ": the driver never joined WuberNet")
-		-- (the rider's bridge, 14 Dec: her one look a session may try WuberNet once; never again while it fails)
-		ok((joins[TESTCHAR] or 0) <= 1, tag .. ": the rider tried WuberNet at most once, her look (" .. tostring(joins[TESTCHAR]) .. ")")
+		eq(joins[TESTCHAR] or 0, 0, tag .. ": nor the rider (2.9.20; until then her one look a session could)")
 		T.clean(w)
 	end
 end)
 
--- One scene for the bridge: a 2.6.5 driver, a 2.6.4 rider who whispers her, a 2.6.5 rider.
+-- One scene for all below: a driver, a 2.6.4 rider who whispers her (until 2.9.19 that began the bridge), a rider.
 local function bridgeScene(seed)
 	local w = slotsWorld(seed)
 	local joins = watchOld(w, false)
@@ -147,87 +147,85 @@ local function bridgeScene(seed)
 	return w, d, old, r, joins
 end
 
-test("faction first: a 2.6.5 driver who heard a 2.6.4 rider holds her faction name and WuberNet, and the 2.6.4 rider lists her", function()
+test("faction first: a driver who heard a 2.6.4 rider holds her two faction names and never WuberNet, and both riders list her", function()
 	local w, d, old, r, joins = bridgeScene(5)
 	local C = chan(d)
 	local t0, bothAt, oldAt = w.time, nil, nil
 	local most, mostNames = 0, ""
+	local function look()
+		local n, names = ours(d)
+		if n > most then most, mostNames = n, names end
+	end
 	while w.time - t0 <= 60 do
 		w:advance(0.5)
-		local n, names = ours(d)
-		if n > most then most, mostNames = n, names end
-		if not bothAt and inName(d, C.Name(1)) and inName(d, "WuberNet") then bothAt = w.time - t0 end
+		look()
+		if not bothAt and inName(d, C.Name(1)) and inName(d, C.Name(2)) then bothAt = w.time - t0 end
 		if not oldAt and lists(old, ANITA) then oldAt = w.time - t0 end
 	end
-	ok(bothAt ~= nil and bothAt <= 20, "she holds " .. C.Name(1) .. " and WuberNet within 20 s of the whisper (" .. tostring(bothAt) .. ")")
+	ok(bothAt ~= nil and bothAt <= 20, "she holds " .. C.Name(1) .. " and " .. C.Name(2) .. " within 20 s of the whisper (" .. tostring(bothAt) .. ")")
 	eq(d.W.CHANNEL, C.Name(1), "she speaks on her faction's name")
-	ok(not inName(d, C.Name(2)), "no NEXT while the bridge holds its slot")
-	ok(oldAt ~= nil and oldAt <= 30, "the 2.6.4 rider lists her within 30 s (" .. tostring(oldAt) .. ")")
-	ok(most <= 2, "never three Wuber names (" .. most .. ": " .. mostNames .. ")")
-	-- ten minutes: the 2.6.4 rider (asking on WuberNet every 30 s, as 2.6.4) never loses her; the 2.6.5 rider never joins WuberNet
-	local gaps, askAt = 0, w.time
+	ok(oldAt ~= nil and oldAt <= 30, "the 2.6.4 rider who whispered her has her answer within 30 s (" .. tostring(oldAt) .. ")")
+	-- ten minutes: nothing brings WuberNet back, whoever asks
+	local askAt = w.time
 	for _ = 1, 60 do
 		w:advance(10)
-		if w.time - askAt >= 30 then askAt = w.time; old.W.Ping() end
-		if not lists(old, ANITA) then gaps = gaps + 1 end
-		local n, names = ours(d)
-		if n > most then most, mostNames = n, names end
+		if w.time - askAt >= 30 then askAt = w.time; oldAsks(old, ANITA) end
+		look()
+		ok(inName(d, C.Name(2)), "NEXT is hers all the time (" .. select(2, ours(d)) .. ")")
 	end
-	eq(gaps, 0, "looks in ten minutes at which the 2.6.4 rider did not list her")
-	ok(most <= 2, "never three Wuber names in ten minutes (" .. most .. ": " .. mostNames .. ")")
-	ok(lists(r, ANITA), "the 2.6.5 rider lists her")
-	-- (the rider's bridge, 14 Dec: she heard the 2.6.4 rider, so she may hold WuberNet beside her faction name, never as LIVE)
-	ok(r.W.CHANNEL ~= nil and r.W.CHANNEL:lower() ~= "wubernet", "the 2.6.5 rider's LIVE is never WuberNet (" .. tostring(r.W.CHANNEL) .. ")")
-	ok((ours(r)) <= 2, "the 2.6.5 rider never in three Wuber names (" .. select(2, ours(r)) .. ")")
-	local st = d.W.Mod("Net.ChannelSlots").status().stats
-	ok(st.oldD >= 9, "her D on WuberNet about every minute (" .. st.oldD .. ")")
+	ok(lists(r, ANITA), "the rider lists her")
+	eq(joins[ANITA] or 0, 0, "the driver never joined WuberNet")
+	eq(joins[TESTCHAR] or 0, 0, "nor did the rider")
+	ok(most <= 2, "never three Wuber names (" .. most .. ": " .. mostNames .. ")")
+	eq(d.W.Mod("Net.ChannelSlots").status().stats.oldD, 0, "no D of hers on WuberNet")
 	T.clean(w)
 end)
 
-test("faction first: a 2.6.4 rider's Q on WuberNet is answered there when the client keeps the channel's name secret", function()
+test("faction first: a driver whose list still holds WuberNet from before leaves it, answers no question there and holds NEXT", function()
 	local w, d, old = bridgeScene(5)
-	w:advance(60)
-	ok(inName(d, "WuberNet"), "bridging (" .. select(2, ours(d)) .. ")")
+	w:advance(30)
+	local C, S = chan(d), d.W.Mod("Net.ChannelSlots")
+	w:joinChannel(d, "WuberNet") -- (as after an update in the middle of a session)
 	local q = old.W.Encode("Q", unpack(old.W.Mod("Net.Beacons").qArgs()))
-	w:logout(old)
-	w:advance(120)
-	local S = d.W.Mod("Net.ChannelSlots")
+	w:advance(1)
 	local id = d.env.GetChannelName("WuberNet")
 	ok((tonumber(id) or 0) > 0, "WuberNet has a number (" .. tostring(id) .. ")")
-	local before = S.status().stats.oldAnswers
 	d:fire("CHAT_MSG_ADDON", d.W.PREFIX, q, "CHANNEL", BOB, "", 0, id, nil, 0)
-	w:advance(5)
-	eq(S.status().stats.oldAnswers - before, 1, "her answer on WuberNet")
+	w:advance(30)
+	eq(S.status().stats.oldAnswers, 0, "no answer on WuberNet")
+	ok(not inName(d, "WuberNet"), "left (" .. select(2, ours(d)) .. ")")
+	ok(inName(d, C.Name(1)) and inName(d, C.Name(2)), "LIVE and NEXT (" .. select(2, ours(d)) .. ")")
 	T.clean(w)
 end)
 
-test("faction first: no 2.6.4 client heard for 30 minutes: she leaves WuberNet and holds NEXT again", function()
-	local w, d, old = bridgeScene(7)
+test("faction first: a WuberNet that refused her and stays in the game's list takes no seat: she holds NEXT within a minute", function()
+	local w = slotsWorld(7)
+	local d = T.driver(w, ANITA, { netOnly = true })
 	local C = chan(d)
-	w:advance(60)
-	ok(inName(d, "WuberNet"), "on WuberNet while the 2.6.4 rider is about")
-	w:logout(old)
-	local t0 = w.time
-	local stillAt25, most = nil, 0
-	while w.time - t0 <= 32 * 60 do
-		w:advance(5)
-		local n = ours(d)
-		if n > most then most = n end
-		if not stillAt25 and w.time - t0 >= 25 * 60 then stillAt25 = inName(d, "WuberNet") end
+	T.settle(w, 40)
+	-- (from before the update: the game had refused her WuberNet, and a leave of such a name can do nothing until she logs out.
+	-- Until 2.9.19 it counted as one of her two names for good, so she never got into the second one)
+	w:disableChannel("WuberNet", function(c) return c == d end)
+	local real = w.leaveChannel
+	w.leaveChannel = function(self, client, name, ...)
+		if client == d and tostring(name):lower() == "wubernet" then return end
+		return real(self, client, name, ...)
 	end
-	ok(stillAt25 == true, "still on WuberNet 25 minutes after the last 2.6.4 word")
-	ok(not inName(d, "WuberNet"), "off WuberNet after 30 minutes")
-	ok(inName(d, C.Name(1)) and inName(d, C.Name(2)), "LIVE and NEXT again (" .. select(2, ours(d)) .. ")")
-	eq(d.W.CHANNEL, C.Name(1), "she still speaks on her faction's name")
-	ok(most <= 2, "never three Wuber names (" .. most .. ")")
+	w:joinChannel(d, "WuberNet")
+	w:advance(2)
+	d.W.SetDriving(true)
+	w:advance(60)
+	ok(select(2, ours(d)):find("WuberNet", 1, true), "the scene: WuberNet is still in the list (" .. select(2, ours(d)) .. ")")
+	ok(inName(d, C.Name(1)) and inName(d, C.Name(2)), "LIVE and NEXT (" .. select(2, ours(d)) .. ")")
+	eq(d.W.CHANNEL, C.Name(1), "she speaks on her LIVE")
 	T.clean(w)
 end)
 
-test("faction first: a bridging driver whose LIVE is refused runs her control in the bridge's slot, never in three names", function()
-	local w, d = bridgeScene(9)
+test("faction first: a driver who heard a 2.6.4 rider and whose LIVE is refused speaks on the next name, never in three names", function()
+	local w, d, _, _, joins = bridgeScene(9)
 	local C = chan(d)
 	w:advance(60)
-	ok(inName(d, "WuberNet") and inName(d, C.Name(1)), "bridging (" .. select(2, ours(d)) .. ")")
+	ok(inName(d, C.Name(1)) and inName(d, C.Name(2)), "LIVE and NEXT (" .. select(2, ours(d)) .. ")")
 	local first = C.Name(1)
 	w:disableChannel(first)
 	-- (her next D there is what finds it: a price change sends one at once)
@@ -242,27 +240,63 @@ test("faction first: a bridging driver whose LIVE is refused runs her control in
 	end
 	ok(movedAt ~= nil and movedAt <= 15, "speaking on " .. C.Name(2) .. " within 15 s of her D on the refused name (" .. tostring(movedAt) .. ")")
 	ok(most <= 2, "never three Wuber names (" .. most .. ": " .. mostNames .. ")")
-	ok(inName(d, "WuberNet"), "the bridge holds WuberNet again after the verdict (" .. select(2, ours(d)) .. ")")
+	eq(joins[ANITA] or 0, 0, "WuberNet never joined")
 	T.clean(w)
 end)
 
-test("faction first: a bridge whose WuberNet takes her D and never echoes it (muted) is skipped, and NEXT is held again", function()
-	local w, d = bridgeScene(11)
+test("faction first: a muted WuberNet is nothing to her: LIVE and NEXT all the time, nothing skipped, nothing dead", function()
+	local w, d, _, _, joins = bridgeScene(11)
 	local C = chan(d)
 	w:advance(30)
-	ok(inName(d, "WuberNet"), "bridging (" .. select(2, ours(d)) .. ")")
 	w:muteChannel("WuberNet", d, true)
-	local t0, offAt, most = w.time, nil, 0
+	local t0, most, lost = w.time, 0, 0
 	while w.time - t0 <= 240 do
 		w:advance(1)
 		local n = ours(d)
 		if n > most then most = n end
-		if not offAt and not inName(d, "WuberNet") and inName(d, C.Name(2)) then offAt = w.time - t0 end
+		if not (inName(d, C.Name(1)) and inName(d, C.Name(2))) then lost = lost + 1 end
 	end
-	ok(offAt ~= nil and offAt <= 150, "off WuberNet and on NEXT within two of her minutely D (" .. tostring(offAt) .. ")")
-	ok(C.skipped("WuberNet"), "WuberNet skipped by the ladder")
+	eq(lost, 0, "seconds without LIVE and NEXT")
+	eq(joins[ANITA] or 0, 0, "WuberNet never joined")
+	ok(not C.skipped("WuberNet"), "so it is not skipped either")
 	eq(d.W.CHANNEL, C.Name(1), "her LIVE untouched")
 	eq(#(C.state().dead or {}), 0, "nothing dead")
 	ok(most <= 2, "never three Wuber names (" .. most .. ")")
+	T.clean(w)
+end)
+
+-- 2.9.20: what the seat on the second name is for. Riders whom the first name refuses are on the second one; a rider whose whispers
+-- reach nobody hears a driver there or nowhere. Until 2.9.19 one question of a 2.6.4 client took the driver off that name.
+test("faction first: a driver a 2.6.4 client asked is listed, by the driver's own word, by a rider of the second name whose whispers are lost", function()
+	local w = slotsWorld(13)
+	local d = T.driver(w, ANITA, { netOnly = true })
+	local other = T.driver(w, T.BEA, { netOnly = true })
+	local old = oldRider(w, BOB)
+	local r = T.rider(w, TESTCHAR)
+	local C = chan(d)
+	w:disableChannel(C.Name(1), function(c) return c == other or c == r end)
+	local send = w.sendAddon
+	w.sendAddon = function(self, client, prefix, text, chatType, target, ...)
+		if chatType == "WHISPER" and (client == r or target == TESTCHAR) then return 0 end -- (taken by the game, and gone)
+		return send(self, client, prefix, text, chatType, target, ...)
+	end
+	T.settle(w, 40)
+	chan(r).state().oldLookAt = r.env.GetServerTime() - 86400 -- (not new: the one look at WuberNet was yesterday)
+	d.W.SetDriving(true)
+	other.W.SetDriving(true)
+	w:advance(10)
+	oldAsks(old, ANITA)
+	w:advance(60)
+	r.W.UI.Show("home")
+	local t0, at = w.time, nil
+	while w.time - t0 <= 300 and not at do
+		w:advance(1)
+		if not r.W.UI.IsShown() then r.W.UI.Show("home") end
+		oldAsks(old, ANITA)
+		local x = r.W.drivers[r.W.Key(ANITA)]
+		if x and not x.told then at = w.time - t0 end
+	end
+	eq(r.W.CHANNEL, C.Name(2), "the scene: the rider is on the second name")
+	ok(at ~= nil, "listed with the driver's own word within 5 minutes (" .. tostring(at) .. " s; driver in " .. select(2, ours(d)) .. ")")
 	T.clean(w)
 end)
