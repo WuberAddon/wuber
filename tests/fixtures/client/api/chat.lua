@@ -58,16 +58,6 @@ return {
 		build = "71037",
 	},
 	{
-		name = "C_Club.AcceptInvitation",
-		calls = 1,
-		first = "Wuber/Net/Community.lua:295",
-		fake = "nil in default world; with clubs = true, requires hardware click and fires CLUB_ADDED after latency",
-		evidence = "docs",
-		source = "tests/surface/apisurface.lua (C_Club.AcceptInvitation: aut=true, hr=true); the maintainer's field notes, section 4.11",
-		build = nil,
-		game = "club.accept_invitation",
-	},
-	{
 		name = "C_Club.AddClubStreamChatChannel",
 		calls = 1,
 		first = "Wuber/Net/Community.lua:238",
@@ -85,16 +75,6 @@ return {
 		source = "tests/surface/apisurface.lua (C_Club.GetClubMembers: aut=true, scl=true, sr=true)",
 		build = nil,
 		game = "club.get_members",
-	},
-	{
-		name = "C_Club.GetInvitationsForSelf",
-		calls = 1,
-		first = "Wuber/Net/Community.lua:275",
-		fake = "nil in default world; with clubs = true, returns array of invitation tables for the player",
-		evidence = "guess",
-		source = "tests/harness.lua:6430 (modelled for community invites without a recorded sample)",
-		build = nil,
-		game = "club.get_invitations",
 	},
 	{
 		name = "C_Club.GetMemberInfo",

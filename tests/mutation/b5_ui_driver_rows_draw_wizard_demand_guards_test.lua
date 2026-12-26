@@ -192,7 +192,7 @@ test("mutation b5 ui driver draw: the console has no community card and no tip a
 	W.CommunityAvailable = function() return true end
 	W.CommunityMember = function() return false end
 	W.CommunityInvite = function() return 42 end
-	W.OnFounderRuleset = function() return true end
+	W.OnFounderRuleset = function() return true end -- stub: true on the ruleset the old tip was shown on; the fake game has no such realm here
 	W.SetAdvanced(true)
 	D.RefreshNow()
 	eq(D.ui.console.comm, nil, "no card")
