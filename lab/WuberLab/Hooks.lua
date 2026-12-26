@@ -655,7 +655,7 @@ local function wrapWuber(W)
 	-- result, switched off, invites): Wuber keeps them out of chat
 	if type(W.Debug) == "function" then
 		L.Wrap(W, "Debug", function(kind, text)
-			if kind ~= "community" then return end
+			if kind ~= "clubs" and kind ~= "community" then return end -- ("community" before 2.9.22)
 			L.Log("comm", short(text, 220))
 			local t = str(text) or ""
 			if t:find("^found") then L.Signal("comm_found") end
@@ -1020,10 +1020,10 @@ L.OnLogin(function()
 	-- the community at a glance once Wuber had its look (about 15 s after login)
 	L.After(22, function()
 		local W2 = L.W()
-		if W2 and type(W2.CommunityStatus) == "function" then
-			local c = type(W2.community) == "table" and W2.community or {}
-			L.Log("comm", ("status: %s state=%s index=%s off=%s sent=%s heard=%s"):format(show(call(W2.CommunityStatus)),
-				show(c.state), show(c.index), show(c.off), show(c.sent), show(c.heard)))
+		if W2 and type(W2.community) == "table" then
+			local c = W2.community
+			L.Log("comm", ("status: state=%s index=%s off=%s sent=%s heard=%s"):format(show(c.state),
+				 show(c.index), show(c.off), show(c.sent), show(c.heard)))
 		end
 	end)
 	lastMoney = num(call(GetMoney))

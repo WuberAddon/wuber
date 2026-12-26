@@ -22,7 +22,7 @@ local function CXof(c) return c.W.Mod("Net.Community").CX end
 local function debugLines(c, part)
 	local out = {}
 	for _, e in ipairs(c.W.debugLog or {}) do
-		if e.kind == "community" and e.text:find(part, 1, true) then out[#out + 1] = e.text end
+		if e.kind == "clubs" and e.text:find(part, 1, true) then out[#out + 1] = e.text end
 	end
 	return out
 end
@@ -42,7 +42,6 @@ test("mutation net: a guild called Wuber, or a club with no id, is not the Wuber
 	ok(c.W.CommunityMember(), "control: the real community is found")
 	c.env.C_Club.GetSubscribedClubs = function() return { { clubId = 5, name = "Wuber", clubType = 2 } } end
 	ok(not c.W.CommunityMember(), "a guild named Wuber is not the community")
-	eq(c.W.CommunityStatus(), "Community: not joined.", "and says so")
 	c.env.C_Club.GetSubscribedClubs = function() return { { clubId = "", name = "Wuber", clubType = 1 } } end
 	ok(not c.W.CommunityMember(), "a club whose id is empty is not usable")
 	T.clean(w)
@@ -157,7 +156,7 @@ end)
 -- guards Wuber/Net/Community.lua:167 (mutation run, mutant 28492: drop statement)
 -- guards Wuber/Net/Community.lua:168 (mutation run, mutant 32203: return -> nil)
 -- guards Wuber/Net/Community.lua:307 (mutation run, mutant 12582: local value -> nil)
-test("mutation net: when the community channel can carry messages its number is read again and shown in the status", function()
+test("mutation net: when the community channel can carry messages its number is read again", function()
 	local w, c = world()
 	local CX, comm = CXof(c), c.W.community
 	w:joinChannel(c, COMM)
@@ -167,7 +166,6 @@ test("mutation net: when the community channel can carry messages its number is 
 	comm.index = 99 -- numbers move
 	eq(c.W.CommunityIndex(), n, "the number")
 	eq(comm.index, n, "and it is kept")
-	eq(c.W.CommunityStatus(), "Community: joined, channel " .. n .. ".", "the status names it")
 	comm.off = true
 	eq(c.W.CommunityIndex(), nil, "switched off: no channel")
 	CX.TRANSPORT = false
@@ -268,76 +266,32 @@ test("mutation net: our role in the community is read from the game's record of 
 	T.clean(w)
 end)
 
--- guards Wuber/Net/Community.lua:274 (mutation run, mutant 1141: swap or->and)
--- guards Wuber/Net/Community.lua:276 (mutation run, mutant 15081: swap or->and)
-test("mutation net: a member is not offered an invitation to the community they are already in", function()
-	local w, c = world()
-	c.env.C_Club.GetInvitationsForSelf = function()
-		return { { club = { clubId = 77, name = "Wuber" }, inviter = { name = ANITA } } }
+-- (2.9.22) the Join card is gone, and with it everything that read or took an invitation
+test("mutation net: an invitation to the club named Wuber is neither read nor taken, by a member or by anybody else", function()
+	for _, members in ipairs({ { [BOB] = 4 }, { [ANITA] = 1 } }) do
+		local w, c = world({ members = members })
+		local read, taken = 0, 0
+		c.env.C_Club.GetInvitationsForSelf = function()
+			read = read + 1
+			return { { club = { clubId = 77, name = "Wuber" }, inviter = { name = ANITA } } }
+		end
+		c.env.C_Club.AcceptInvitation = function() taken = taken + 1 return true end
+		c:fire("CLUB_INVITATION_ADDED_FOR_SELF")
+		c.W.CommunityCheck()
+		if T.HAVE_UI then
+			c.W.Char().wizard = true
+			c.W.UI.Toggle(true)
+			w:advance(2.5)
+			c.W.UI.SelectTab("Drive")
+		end
+		w:advance(65)
+		eq(read, 0, "no invitation is read")
+		eq(taken, 0, "and none is taken")
+		eq(c.W.CommunityInvite, nil, "no way to read one")
+		eq(c.W.CommunityAccept, nil, "no way to take one")
+		eq(c.W.CommunityStatus, nil, "no sentence about it")
+		T.clean(w)
 	end
-	eq(c.W.CommunityInvite(), nil, "already a member: nothing to accept")
-	T.clean(w)
-	w, c = world({ members = { [ANITA] = 1 } })
-	c.env.C_Club.GetInvitationsForSelf = function() return nil end
-	eq(c.W.CommunityInvite(), nil, "the game gave no list: nothing, and no error")
-	T.clean(w)
-end)
-
--- guards Wuber/Net/Community.lua:279 (mutation run, mutant 29312: if cond negated)
-test("mutation net: the invitation taken is the one to the club named Wuber, from the founder", function()
-	local w = T.newWorld({ clubs = true })
-	local other = w:addClub({ id = 5, name = "Goldshire Fishing", members = { [ANITA] = 1 } })
-	local club = w:addClub({ id = 77, name = "Wuber", members = { [ANITA] = 1 } })
-	local c = w:addClient(BOB, { spot = "Ratchet", class = "WARLOCK", realm = EU5, allowMissing = not T.HAVE_UI })
-	T.settle(w, 25)
-	w:clubInvite(other, ANITA, BOB)
-	w:clubInvite(club, ANITA, BOB)
-	w:advance(1)
-	local id, who = c.W.CommunityInvite()
-	eq(id, 77, "the Wuber club's id")
-	eq(who, ANITA, "and who invited")
-	T.clean(w)
-end)
-
--- guards Wuber/Net/Community.lua:297 (mutation run, mutant 26954: drop statement)
--- guards Wuber/Net/Community.lua:300 (mutation run, mutant 31524: return -> nil)
-test("mutation net: accepting the invitation reports whether the game took it and remembers a failure", function()
-	local w, c = world()
-	local comm, called = c.W.community, {}
-	local result
-	c.env.C_Club.AcceptInvitation = function(id) called[#called + 1] = id; return result end
-	comm.acceptFailed = true
-	eq(c.W.CommunityAccept(77), true, "the game took it")
-	eq(called[1], 77, "with the club's id")
-	eq(comm.acceptFailed, false, "no failure remembered")
-	result = false
-	eq(c.W.CommunityAccept(77), false, "the game refused")
-	eq(comm.acceptFailed, true, "the failure is remembered")
-	c.env.C_Club.AcceptInvitation = function() error("boom") end
-	eq(c.W.CommunityAccept(77), false, "an error is a refusal")
-	T.clean(w)
-end)
-
--- guards Wuber/Net/Community.lua:290 (mutation run, mutant 17889: drop statement)
--- guards Wuber/Net/Community.lua:291 (mutation run, mutant 11660: if cond negated)
--- guards Wuber/Net/Community.lua:292 (mutation run, mutant 7708: drop statement)
--- guards Wuber/Net/Community.lua:293 (mutation run, mutant 18893: return false->true)
-test("mutation net: accepting with no club id does nothing and says it failed", function()
-	local w, c = world()
-	local calls = 0
-	c.env.C_Club.AcceptInvitation = function() calls = calls + 1 end
-	c.W.community.acceptFailed = false
-	eq(c.W.CommunityAccept(nil), false, "refused")
-	eq(c.W.community.acceptFailed, true, "remembered")
-	eq(calls, 0, "the game was not asked")
-	c.env.issecretvalue = function(v) return v == "SECRET" end
-	eq(c.W.CommunityAccept("SECRET"), false, "an id the game hides is no id")
-	c.env.issecretvalue = nil
-	eq(calls, 0, "still not asked")
-	c.env.C_Club.AcceptInvitation = nil
-	eq(c.W.CommunityAccept(77), false, "a game with no way to accept")
-	eq(c.W.community.acceptFailed, true, "remembered")
-	T.clean(w)
 end)
 
 -- guards Wuber/Net/Community.lua:315 (mutation run, mutant 1776: if cond negated)

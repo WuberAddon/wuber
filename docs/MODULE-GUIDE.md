@@ -46,7 +46,7 @@ Peer-to-peer addon messaging, discovery beacons, ride state protocol, community 
 - `Wuber/Net/FindLog.lua` (`Net.FindLog`): local ring of the last 500 driver-discovery events (`W.FindLog`, saved in `W.db.findLog`, never sent anywhere) and `/wuber findlog` summary.
 - `Wuber/Net/Update.lua` (`Net.Update`): learns newer addon versions from incoming traffic and shows a quiet update toast once per session.
 - `Wuber/Net/Counts.lua` (`Net.Counts`): how much of another player's summon count or Eats title rank is shown (`W.CountBelieved`): never more than an honest player can have reached since this client last heard them; saved in `W.db.countsHeard`, 300 players at most.
-- `Wuber/Net/Community.lua` (`Net.Community`): WoW Community second-transport discovery (`W.CommunityAvailable`, `W.CommunityCheck`, `W.CommunityStatus`).
+- `Wuber/Net/Community.lua` (`Net.Community`): WoW Community second-transport discovery (`W.CommunityAvailable`, `W.CommunityCheck`); it shows and says nothing.
 - `Wuber/Net/Transport.lua` (`Net.Transport`): single outgoing message queue with token bucket/priorities (`W.SendChannel`, `W.SendTo`, `W.FlushQueue`) and group/invite/summon actions.
 - `Wuber/Net/Beacons.lua` (`Net.Beacons`): driver beacons (`D`/`X`/`Q`) both ways: rider-side driver list (`W.DriversSorted`, `W.Ping`) and driver-side broadcasting (`W.SendBeacon`, `W.SetDriving`).
 - `Wuber/Net/DriverList.lua` (`Net.DriverList`): the data side of the rider's driver list: the driver's note (D field 23), the price and ready-now sorts, the free-only filter and the 48-hour per-place counts (`W.DriverList`).

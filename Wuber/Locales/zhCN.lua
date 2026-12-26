@@ -182,15 +182,8 @@ L["Update notice: waits for another message to close."] = "更新通知：等待
 L["Update notice: not during a ride."] = "更新通知：行程中不显示。"
 L["Update notice: not while you are summoning."] = "更新通知：你正在召唤时不显示。"
 
--- Net/Community.lua
-L["Community: not available in this game."] = "社区：在此游戏中不可用。"
-L["Community: not joined."] = "社区：未加入。"
-L["Community: joined, channel %s."] = "社区：已加入，频道%s。"
-L["Community: joined."] = "社区：已加入。"
-
 -- Net/Community.lua (not converted yet)
 L["not available (no C_Club)"] = "不可用（没有C_Club）"
-L["not a member of the Wuber community"] = "不是Wuber社区成员"
 L[", switched off"] = "，已关闭"
 
 -- Net/Requests.lua
@@ -229,7 +222,6 @@ L["Network: not joined. Requests still work by whisper."] = "网络：未加入�
 L["This account can't send addon messages: listening only."] = "此账号无法发送插件消息：仅监听。"
 L["realm unknown"] = "服务器未知"
 L["by whisper"] = "通过密语"
-L["in the community"] = "在社区中"
 L["on the channel"] = "在频道中"
 L["Drivers online: %s (%s)."] = "在线司机：%s（%s）。"
 L["Drivers online: %s."] = "在线司机：%s。"
@@ -2921,16 +2913,6 @@ L["Your summoners cast one after another: the star on a chip shows whose turn is
 L["Me"] = "我"
 L["%d shard in the team"] = "小队中有%d块碎片"
 L["%d shards in the team"] = "小队中有%d块碎片"
-L["Tip: join the Wuber community for more visibility"] = "提示：加入Wuber社区可获得更多曝光"
-L["The Wuber community's member list (Guild & Communities, J) helps riders on other realm copies find you. "] = "Wuber社区的成员列表（公会与社区，J）可帮助其他服务器副本的乘客找到你。 "
-L["Wuber community"] = "Wuber社区"
-L["Ask the founder's team for an invitation. Wuber adds no channel and nothing shows in your chat."] = "向创始人团队索取邀请。Wuber不会添加频道，你的聊天中也不会显示任何内容。"
-L["Join the Wuber community"] = "加入Wuber社区"
-L["Join"] = "加入"
-L["Accepts the invitation to the Wuber community. Its member list helps riders find you across realms."] = "接受Wuber社区的邀请。其成员列表可帮助乘客跨服务器找到你。"
-L["The community's member list helps riders on other realm copies find you (Guild & Communities, J). No channel, nothing in your chat."] = "社区的成员列表可帮助其他服务器副本的乘客找到你（公会与社区，J）。不占用频道，不会在你的聊天中出现任何内容。"
-L["Its member list helps riders find you across realms."] = "其成员列表可帮助乘客跨服务器找到你。"
-L["Open Guild & Communities (J) to accept"] = "打开公会与社区（J）来接受"
 L["Blocked (%d)"] = "已屏蔽（%d）"
 L["Left before the summon"] = "召唤前离开"
 L["declined the invite before the summon"] = "召唤前拒绝了邀请"

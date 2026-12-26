@@ -83,23 +83,6 @@ test("mutation net: when the game cannot answer the whisper check, the message i
 	T.clean(w)
 end)
 
--- guards Wuber/Net/Community.lua:291 (mutation run 2765, mutant 11660: if cond negated)
--- guard: passes on main by design; proven to fail with the line broken
-test("mutation net: accepting a community invitation with no club id is refused and never calls the game", function()
-	local w = T.newWorld()
-	local r = T.rider(w, TESTCHAR)
-	T.settle(w)
-	local calls = 0
-	r.env.C_Club = r.env.C_Club or {}
-	r.env.C_Club.AcceptInvitation = function() calls = calls + 1 return true end
-	eq(r.W.CommunityAccept(nil), false, "no club id: refused")
-	eq(calls, 0, "the game was never asked")
-	eq(r.W.community.acceptFailed, true, "the failure is noted")
-	eq(r.W.CommunityAccept("club-1"), true, "control: with an id the game is asked")
-	eq(calls, 1, "once")
-	T.clean(w)
-end)
-
 -- guards Wuber/Net/Transport.lua:627 (mutation run 2765, mutant 16760: cmp ~=->==)
 -- guard: passes on main by design; proven to fail with the line broken
 test("mutation net: leaving the group uses the game's own LeaveParty call, and the older global when that is missing", function()

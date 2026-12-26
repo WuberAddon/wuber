@@ -345,7 +345,7 @@ L.LANG_RUN = {
 	"a_set_driving", "a_set_map", "a_set_sound", "a_set_window", "a_minimap_tip", "a_home_long", "a_welcome",
 	"a_crew_justyou", "a_bird_card", "a_settings_adv", "a_coach_2", "tipcard", "confirm_usual_long",
 	"finding_grouped", "blocked_off", "blocked_full", "settings_check_long", "confirm_dial_zeppelin",
-	"console_join", "wizard_noanswer_long", "crew_noanswer_long", "home_busy_long", "home_search_long", "inflight",
+	"wizard_noanswer_long", "crew_noanswer_long", "home_busy_long", "home_search_long", "inflight",
 	"console_summon_long", "done_unpaid_mail", "customers_serve", "d4c_ride_pay", "sheet_home_online",
 	"gf_console_still", "sheet_gf_list", "whatsnew", "whatsnew_list", "settings_sending", "settings_undo_news",
 	"toast_long", "messages_line_greet", "messages_line_pay", "messages_line_next", "simple_home",

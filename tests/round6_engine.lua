@@ -102,20 +102,19 @@ test("r6 engine: realms (#8): a one-word rider from another node whispering with
 end)
 
 ---------------------------------------------------------------------------
--- founder (#1): the community invitation is trusted only on the founders' ruleset
+-- founder (#1): an invitation to a club named Wuber is nobody's, on any ruleset (2.9.22)
 ---------------------------------------------------------------------------
 
-test("r6 engine: founder (#1): an invitation from 'Anita Lift' on another ruleset is not the founder's", function()
-	for _, case in ipairs({ { realm = "CAMWOW US2 Realm 1 PvE", want = false }, { realm = "CAMWOW EU5 Realm 5 PvP", want = false },
-		{ realm = "CAMWOW EU5 Realm 5 PvE", want = true } }) do
+test("r6 engine: founder (#1): an invitation from 'Anita Lift' is left alone on every ruleset", function()
+	for _, case in ipairs({ { realm = "CAMWOW US2 Realm 1 PvE" }, { realm = "CAMWOW EU5 Realm 5 PvP" }, { realm = "CAMWOW EU5 Realm 5 PvE" } }) do
 		local w = H.NewWorld({ clubs = true })
 		w:addClub({ id = 77, name = "Wuber", members = { [ANITA] = 1 } })
 		local d = w:addClient(BOB, { spot = "Ratchet", class = "WARLOCK", realm = case.realm })
 		settle(w)
 		w:clubInvite(w:club(77), ANITA, BOB)
-		w:advance(1)
-		local id = d.W.CommunityInvite()
-		eq(id ~= nil, case.want, case.realm .. ": invitation trusted")
+		w:advance(35)
+		eq(d.acceptInvitationCalls, nil, case.realm .. ": not taken")
+		eq(d.W.CommunityMember(), false, case.realm .. ": and no member of it")
 		clean(w)
 	end
 end)

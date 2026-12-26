@@ -182,15 +182,8 @@ L["Update notice: waits for another message to close."] = "업데이트 알림: 
 L["Update notice: not during a ride."] = "업데이트 알림: 탑승 중에는 표시하지 않습니다."
 L["Update notice: not while you are summoning."] = "업데이트 알림: 소환 중에는 표시하지 않습니다."
 
--- Net/Community.lua
-L["Community: not available in this game."] = "커뮤니티: 이 게임에서는 사용할 수 없습니다."
-L["Community: not joined."] = "커뮤니티: 가입하지 않았습니다."
-L["Community: joined, channel %s."] = "커뮤니티: 가입함, 채널 %s."
-L["Community: joined."] = "커뮤니티: 가입했습니다."
-
 -- Net/Community.lua (not converted yet)
 L["not available (no C_Club)"] = "사용할 수 없음 (C_Club 없음)"
-L["not a member of the Wuber community"] = "Wuber 커뮤니티 회원이 아님"
 L[", switched off"] = ", 꺼짐"
 
 -- Net/Requests.lua
@@ -229,7 +222,6 @@ L["Network: not joined. Requests still work by whisper."] = "네트워크: 연�
 L["This account can't send addon messages: listening only."] = "이 계정은 애드온 메시지를 보낼 수 없습니다: 수신만 합니다."
 L["realm unknown"] = "서버 알 수 없음"
 L["by whisper"] = "귓속말로"
-L["in the community"] = "커뮤니티에서"
 L["on the channel"] = "채널에서"
 L["Drivers online: %s (%s)."] = "접속 중인 기사: %s (%s)."
 L["Drivers online: %s."] = "접속 중인 기사: %s."
@@ -2921,16 +2913,6 @@ L["Your summoners cast one after another: the star on a chip shows whose turn is
 L["Me"] = "나"
 L["%d shard in the team"] = "팀에 조각 %d개"
 L["%d shards in the team"] = "팀에 조각 %d개"
-L["Tip: join the Wuber community for more visibility"] = "안내: Wuber 커뮤니티에 가입하면 더 많이 노출됩니다"
-L["The Wuber community's member list (Guild & Communities, J) helps riders on other realm copies find you. "] = "Wuber 커뮤니티 회원 목록(길드 및 커뮤니티, J)은 다른 서버 사본의 승객이 나를 찾는 데 도움이 됩니다. "
-L["Wuber community"] = "Wuber 커뮤니티"
-L["Ask the founder's team for an invitation. Wuber adds no channel and nothing shows in your chat."] = "창립자 팀에 초대를 요청하세요. Wuber는 채널을 추가하지 않으며 내 대화창에도 아무것도 표시되지 않습니다."
-L["Join the Wuber community"] = "Wuber 커뮤니티 가입"
-L["Join"] = "가입"
-L["Accepts the invitation to the Wuber community. Its member list helps riders find you across realms."] = "Wuber 커뮤니티 초대를 수락합니다. 회원 목록은 승객이 서버를 넘어 나를 찾는 데 도움이 됩니다."
-L["The community's member list helps riders on other realm copies find you (Guild & Communities, J). No channel, nothing in your chat."] = "커뮤니티 회원 목록은 다른 서버 사본의 승객이 나를 찾는 데 도움이 됩니다 (길드 및 커뮤니티, J). 채널도 없고 대화창에 아무것도 나오지 않습니다."
-L["Its member list helps riders find you across realms."] = "회원 목록은 승객이 서버를 넘어 나를 찾는 데 도움이 됩니다."
-L["Open Guild & Communities (J) to accept"] = "수락하려면 길드 및 커뮤니티(J)를 여세요"
 L["Blocked (%d)"] = "차단됨 (%d)"
 L["Left before the summon"] = "소환 전에 떠남"
 L["declined the invite before the summon"] = "소환 전에 초대를 거절함"

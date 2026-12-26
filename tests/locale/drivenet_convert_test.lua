@@ -177,8 +177,7 @@ test("locale drive: the line that says another addon took over the driving reads
 end)
 
 local NET_KEYS = {
-	"There's no ride to pay for.", "Community: not available in this game.", "Community: not joined.", "Community: joined.",
-	"Network: not joined. Requests still work by whisper.",
+	"There's no ride to pay for.", "Network: not joined. Requests still work by whisper.",
 }
 
 test("locale net: the pay answers and the network status read the language pack, English unchanged", function()
@@ -189,11 +188,12 @@ test("locale net: the pay answers and the network status read the language pack,
 	local okP, whyEn = W.PayFare()
 	eq(okP, false, "no ride: nothing to pay")
 	eq(whyEn, "There's no ride to pay for.", "English answer")
-	local commEn = W.CommunityStatus()
+	local netEn = W.NetStatus()
 	W.Locale.Use("deDE", pack(NET_KEYS))
 	local _, whyDe = W.PayFare()
 	eq(whyDe, "DE:There's no ride to pay for.", "German answer")
-	eq(W.CommunityStatus(), "DE:" .. commEn, "the community status in the pack's words")
+	eq(netEn, "Network: not joined. Requests still work by whisper.", "English network status")
+	eq(W.NetStatus(), "DE:" .. netEn, "the network status in the pack's words")
 	W.Locale.Use("enUS")
 	local _, whyBack = W.PayFare()
 	eq(whyBack, "There's no ride to pay for.", "back to English")

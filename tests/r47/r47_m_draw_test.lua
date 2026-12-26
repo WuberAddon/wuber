@@ -23,7 +23,7 @@ test("r47 m: AUD-162 raid mode, summons stopped: the status dot has no grey halo
 	T.clean(w)
 end)
 
-test("r47 m: AUD-163 the Join community card's subtitle wraps to two lines and the card is tall enough", function()
+test("r47 m: AUD-163 an invited driver sees no Join community card, and the page is as long as before the invitation", function()
 	local w = T.newWorld({ clubs = true, realm = T.H.FOUNDER_REALM })
 	local club = w:addClub({ id = 77, name = "Wuber", members = { ["Anita Lift"] = 1 }, streams = {
 		{ streamId = 2, name = "Wuber", streamType = 3, leadersAndModeratorsOnly = true },
@@ -33,12 +33,10 @@ test("r47 m: AUD-163 the Join community card's subtitle wraps to two lines and t
 	d.W.Char().wizard = true
 	d.W.UI.Toggle(true) w:advance(2.5)
 	d:clickText("Drive") w:advance(1)
+	local foot = d.W.Driver.ui.console.scroll.max
 	w:clubInvite(club, "Anita Lift", "Bob Stone") w:advance(1)
-	local fs = d:findText("Its member list helps riders find you across realms.")[1]
-	ok(fs, "the Join card's line is on screen: " .. T.list(d:visibleTexts()):sub(1, 200))
-	local card = fs:GetParent()
-	-- (2.9.1) three lines since the Join pill holds its word in every language (Russian needs the third): wrapped, never cut
-	ok((tonumber(fs.wuberLines) or 0) >= 2, "the subtitle may wrap (2 or 3 lines), not be cut with '...' (wuberLines=" .. tostring(fs.wuberLines) .. ")")
-	ok(card:GetHeight() >= 68, "the card is taller to hold two lines, got " .. tostring(card:GetHeight()))
+	for _, t in ipairs(d:visibleTexts()) do ok(not t:lower():find("communit", 1, true), "no word of a community: " .. t) end
+	eq(#d:findText("Join"), 0, "no Join pill")
+	eq(d.W.Driver.ui.console.scroll.max, foot, "no room for a card")
 	T.clean(w)
 end)

@@ -1,6 +1,6 @@
 -- Module: UI.Driver.Draw
 -- Purpose: Drawing the console each refresh: status, slot, controls, ready list, filter, queue, crew
---   names line ("You · Mia · Vex", "Taking turns") and chips, community strip, the "Your business" list at the page's end, drawConsole/drawProvider.
+--   names line ("You · Mia · Vex", "Taking turns") and chips, the "Your business" list at the page's end, drawConsole/drawProvider.
 -- API: D.RaidTonight, D.HERO_LOOK, D.SlotWords, D.FuelInfo, D.PaintFuel, D.ChipCount, D.WhisperWord, D.OpenHeaderState, D.PaintOpenHeader
 -- (2.6.0 look) the queue's card, the Group Finder card and the provider's request cards are flat (T.FlatCard with
 --   UI.Driver.Build's FLAT: see-through on the window's art, a 1 px "line" edge); the gold-edged cards keep their look.
@@ -1573,8 +1573,6 @@ local function hideSell(v)
 	if v.empty.pulse.running then v.empty.pulse:Stop() end
 	for _, b in ipairs(v.chips) do b:Hide() end
 	for _, b in ipairs(v.fchips or {}) do b:Hide() end
-	if v.comm then v.comm:Hide() end
-	if v.commHint then v.commHint:Hide() end
 	if v.chosenNote then v.chosenNote:Hide() end
 	if v.pvp then v.pvp:Hide() end
 	if v.streakLine then v.streakLine:Hide() end if v.goalBar then v.goalBar:SetShown(false) end
@@ -1587,78 +1585,6 @@ local function hideSell(v)
 	if D.HidePlacesPill then D.HidePlacesPill(v) end
 	if v.wanted then v.wanted:Hide() end
 	D.multiStation = false
-end
-
--- the Wuber community card at the foot of the scroll (a Join card when invited, else nothing)
-local function drawCommunity(v, y)
-	local avail = type(W.CommunityAvailable) == "function" and call(W.CommunityAvailable) == true
-	local member = avail and type(W.CommunityMember) == "function" and call(W.CommunityMember) == true
-	local clubId = (avail and not member and type(W.CommunityInvite) == "function") and call(W.CommunityInvite) or nil
-	local card = v.comm
-	-- not in the community yet and no invitation: one quiet line with a tip
-	if not v.commHint then
-		local h = CreateFrame("Frame", nil, v.scroll.content)
-		h:SetSize(SLOT_W, 20)
-		h.text = T.Text(h, "caption", "muted", "CENTER", "regular")
-		h.text:SetAllPoints(h)
-		h.text:SetText(W.L["Tip: join the Wuber community for more visibility"])
-		h:EnableMouse(true)
-		T.Tip(h, W.L["Wuber community"], W.L["The Wuber community's member list (Guild & Communities, J) helps riders on other realm copies find you. "]
-			.. W.L["Ask the founder's team for an invitation. Wuber adds no channel and nothing shows in your chat."])
-		v.commHint = h
-	end
-	-- (AUD-182) the tip talks of the founder's team: off the founder ruleset it is hidden
-	local hinted = adv() and avail and not member and clubId == nil and call(W.OnFounderRuleset) == true
-	setShown(v.commHint, hinted)
-	if hinted then
-		v.commHint:ClearAllPoints()
-		v.commHint:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -(y + 2))
-		y = y + 26
-	end
-	if clubId == nil then
-		if card then card:Hide() end
-		return y
-	end
-	if not card then
-		card = T.Card(v.scroll.content, SLOT_W, 70, { colour = "card", radius = 14, shadow = false, border = "goldDeep" })
-		local crown = T.Icon(card, "crown", 20, "gold", "OVERLAY")
-		crown:SetPoint("LEFT", card, "LEFT", 14, 0)
-		-- (2.9.1) the Join pill first, wide enough for its word in every language: the title and the line end 8 before it
-		card.join = T.Pill(card, W.L["Join"], "primary", 96, 30) -- (96: "Rejoindre", "Beitreten" with the fit margin)
-		card.join:SetPoint("RIGHT", card, "RIGHT", -12, 0)
-		card.title = T.Text(card, "body", "white", "LEFT", "bold")
-		card.title:SetPoint("TOPLEFT", card, "TOPLEFT", 44, -10)
-		card.title:SetPoint("RIGHT", card.join, "LEFT", -8, 0)
-		card.title:SetText(W.L["Join the Wuber community"])
-		T.Lines(card.title, 2) -- (2.9.1) a long title (Russian) wraps beside the Join pill; the card grows to hold it
-		card.text = T.Text(card, "caption", "muted", "LEFT", "regular")
-		card.text:SetPoint("TOPLEFT", card.title, "BOTTOMLEFT", 0, -3)
-		card.text:SetPoint("RIGHT", card.join, "LEFT", -8, 0)
-		T.Lines(card.text, 3) -- (r47 AUD-163) wraps before it is cut (2.9.1: three lines beside the Join pill's words)
-		safeScript(card.join, "OnClick", function()
-			-- a hardware click on Join: the only place AcceptInvitation is called
-			local fine = type(W.CommunityAccept) == "function" and call(W.CommunityAccept, card.clubId) == true
-			card.failed = not fine
-			D.Refresh()
-		end)
-		T.Tip(card.join, W.L["Join"], W.L["Accepts the invitation to the Wuber community. Its member list helps riders find you across realms."])
-		card:EnableMouse(true)
-		T.Tip(card, W.L["Wuber community"], W.L["The community's member list helps riders on other realm copies find you (Guild & Communities, J). No channel, nothing in your chat."])
-		v.comm = card
-	end
-	if card.clubId ~= clubId then card.failed = nil end
-	card.clubId = clubId
-	setShown(card.join, not card.failed)
-	card.text:SetText(card.failed and W.L["Open Guild & Communities (J) to accept"] or W.L["Its member list helps riders find you across realms."])
-	-- (2.9.1) as tall as its lines: 70 for one title line and one or two text lines, more when the title wraps
-	T.Fit(card.title) -- (fitted again at the width the Join pill's words left them)
-	T.Fit(card.text)
-	local cardH = math.max(70, math.ceil(10 + T.TextHeight(card.title) + 3 + T.TextHeight(card.text) + 10))
-	card:SetHeight(cardH)
-	card:ClearAllPoints()
-	card:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
-	card:Show()
-	return y + cardH + 10
 end
 
 -- (Group Finder, B1) with the setting on: one card, the driver's status in the Group Finder, "List me" (a sheet with the steps and
@@ -2201,7 +2127,6 @@ local function drawConsole(v)
 		else
 			y = drawCrew(v, y)
 		end
-		y = drawCommunity(v, y)
 		y = BuildMod.drawPioneerRace(v, y)
 	end
 	y = BuildMod.drawFirstShiftCard(v, y, (not RaidMode() and D.Role() == "driver" and BuildMod.hasActiveAlertOrQueue()) and dr("FirstShiftTicks") or nil)

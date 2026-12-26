@@ -13,7 +13,7 @@ use this key once converted); **places**: the format places to keep; **max**: th
 where known (else keep a label within about 1.3 times the English); **notes**: context, and where a game
 word comes from the client instead.
 
-3624 keys (ruRU has 53 more: the plural few forms).
+3607 keys (ruRU has 53 more: the plural few forms).
 
 | key | where | kind | places | max | notes |
 |---|---|---|---|---|---|
@@ -175,12 +175,7 @@ word comes from the client instead.
 | Update notice: waits for another message to close. | Net/Update.lua:249 | sentence |  |  |  |
 | Update notice: not during a ride. | Net/Update.lua:250 | sentence |  |  | glossary: ride |
 | Update notice: not while you are summoning. | Net/Update.lua:251 | sentence |  |  |  |
-| Community: not available in this game. | Net/Community.lua:305 | sentence |  |  |  |
-| Community: not joined. | Net/Community.lua:306 | sentence |  |  |  |
-| Community: joined, channel %s. | Net/Community.lua:308 | format | s |  |  |
-| Community: joined. | Net/Community.lua:309 | sentence |  |  |  |
 | not available (no C_Club) | Net/Community.lua:249 | pending, sentence |  |  |  |
-| not a member of the Wuber community | Net/Community.lua:251 | pending, sentence |  |  |  |
 | , switched off | Net/Community.lua:259 | pending, label |  |  |  |
 | Leave combat first. | Net/Transport.lua:720 (+1) | sentence |  |  |  |
 | Click Accept on the game's summon box. | Net/Transport.lua:724 | sentence |  |  | glossary: summon |
@@ -212,7 +207,6 @@ word comes from the client instead.
 | This account can't send addon messages: listening only. | Net/Outreach.lua:475 | sentence |  |  |  |
 | realm unknown | Net/Outreach.lua:482 | label |  |  |  |
 | by whisper | Net/Outreach.lua:483 | label |  |  | glossary: whisper |
-| in the community | Net/Outreach.lua:483 | label |  |  |  |
 | on the channel | Net/Outreach.lua:483 | label |  |  |  |
 | Drivers online: %s (%s). | Net/Outreach.lua:486 | format | s s |  | glossary: driver |
 | Drivers online: %s. | Net/Outreach.lua:487 (+1) | format | s |  | glossary: driver |
@@ -2760,16 +2754,6 @@ word comes from the client instead.
 | Me | UI/Driver/Draw.lua:1261 (+3) | label |  |  |  |
 | %d shard in the team | UI/Driver/Draw.lua:1264 | plural | d |  |  |
 | %d shards in the team | UI/Driver/Draw.lua:1264 | plural | d |  |  |
-| Tip: join the Wuber community for more visibility | UI/Driver/Draw.lua:1299 | sentence |  |  | glossary: tip |
-| The Wuber community's member list (Guild & Communities, J) helps riders on other realm copies find you.  | UI/Driver/Draw.lua:1301 | sentence |  |  | glossary: rider |
-| Wuber community | UI/Driver/Draw.lua:1301 (+1) | label |  |  |  |
-| Ask the founder's team for an invitation. Wuber adds no channel and nothing shows in your chat. | UI/Driver/Draw.lua:1302 | sentence |  |  |  |
-| Join the Wuber community | UI/Driver/Draw.lua:1324 | label |  |  |  |
-| Join | UI/Driver/Draw.lua:1329 (+1) | label |  |  |  |
-| Accepts the invitation to the Wuber community. Its member list helps riders find you across realms. | UI/Driver/Draw.lua:1337 | sentence |  |  | glossary: rider |
-| The community's member list helps riders on other realm copies find you (Guild & Communities, J). No channel, nothing in your chat. | UI/Driver/Draw.lua:1339 | sentence |  |  | glossary: rider |
-| Its member list helps riders find you across realms. | UI/Driver/Draw.lua:1345 | sentence |  |  | glossary: rider |
-| Open Guild & Communities (J) to accept | UI/Driver/Draw.lua:1345 | sentence |  |  |  |
 | Blocked (%d) | UI/Driver/Draw.lua:1416 | format | d |  |  |
 | Left before the summon | UI/Driver/Draw.lua:1476 | label |  |  | glossary: summon |
 | declined the invite before the summon | UI/Driver/Draw.lua:1516 | sentence |  |  | glossary: summon |
@@ -3473,7 +3457,6 @@ word comes from the client instead.
 | You can't drive right now. | UI/Commands.lua:87 | sentence |  |  |  |
 | Driver mode isn't loaded, so riders can't see you yet. | UI/Commands.lua:92 | sentence |  |  | glossary: driver, rider |
 | You're online as a driver at %s. | UI/Commands.lua:94 | format | s |  | glossary: driver |
-| You're not on the Wuber network yet, so riders can't see you unless your community is joined. | UI/Commands.lua:95 | sentence |  |  | glossary: rider |
 | You're offline. | UI/Commands.lua:97 | sentence |  |  |  |
 | %s sets your price. | UI/Commands.lua:141 | format | s |  |  |
 | Your price is %s. Change it with %s. | UI/Commands.lua:146 | format | s s |  |  |

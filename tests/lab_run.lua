@@ -104,7 +104,7 @@ test("lab run: every check is well formed; the order keeps scenes whole, swaps w
 		end
 	end
 	ok(#logins >= 10, "login checks: " .. #logins)
-	for _, id in ipairs({ "login_channel", "login_community", "login_prefixes", "login_flights", "login_button", "login_settings",
+	for _, id in ipairs({ "login_channel", "login_prefixes", "login_flights", "login_button", "login_settings",
 		"login_versions", "login_selftest", "login_errors", "login_saved" }) do ok(L.RUN_BY_ID[id], "login check " .. id) end
 	-- "look" checks kept to a minimum
 	local looks = 0
