@@ -493,12 +493,15 @@ end
 
 -- (2.9.20) A driver I know from another's table only, whose proof I have saved (Net.Vig), is asked at once, not at one of the next
 -- turns: only their own D brings the mark, the price and the place in the order that go with it. One a second, each once in K.OPEN_SKIP s.
+-- (2.9.21: Net/Vig.lua came with 2.9.6. A game started with an older Wuber has not loaded it after an update and /reload alone: nobody
+-- has a proof there. Called all the same, it ended this step with an error each second, and no turn came while such a name stood.)
 local function askSaved(t)
-	local best
+	local saved, best = W.Mod("Net.Vig").saved, nil
+	if not saved then return end
 	for key, d in pairs(W.drivers) do
 		if d.told and L.told[key] and not L.old[key] and d.state ~= "paused" and (not best or key < best.key) then
 			local q = base().fb.qAt[key]
-			if not (q and t - q < K.OPEN_SKIP) and usable(key, t) and W.Mod("Net.Vig").saved(key) then
+			if not (q and t - q < K.OPEN_SKIP) and usable(key, t) and saved(key) then
 				best = { key = key, name = d.name, addr = d.addr or d.name }
 			end
 		end
