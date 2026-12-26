@@ -350,10 +350,13 @@ end
 
 -- (2.9.21) A driver with many askers says the D alone (Net.Beacons NETK.TURN_BUSY). How often another one heard first-hand may then be
 -- asked at once, as at a cold opening, before the next turn: K.ALONE_MAX times in the first K.ALONE_FOR s while no table has come,
--- once a turn when one has, and not at all when a whole minute brought none (nobody here gives any: the turns go on as before).
+-- once a turn when one has, and not at all from K.ALONE_END s on, however many tables come: a window may stand open for hours, and the
+-- turns alone go on then.
 local function aloneMax(t)
-	if TT.gotAt and TT.openAt and TT.gotAt >= TT.openAt then return 1 end
-	return TT.openAt and t - TT.openAt < K.ALONE_FOR and K.ALONE_MAX or 0
+	local open = TT.openAt and t - TT.openAt or K.ALONE_END
+	if open >= K.ALONE_END then return 0 end
+	if TT.gotAt and TT.gotAt >= TT.openAt then return 1 end
+	return open < K.ALONE_FOR and K.ALONE_MAX or 0
 end
 
 -- One table question to e; why is "opening", "third", "poll" or "failover". False when it could not be staged now.

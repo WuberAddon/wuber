@@ -398,6 +398,28 @@ test("minute 2921: where nobody gives a table the extra questions end with the f
 	T.clean(w)
 end)
 
+-- (A window may stand open for hours. The drivers answer, but only the first question, or every fourth one, brings a table.)
+test("minute 2921: after two minutes a D alone brings no extra question, whether tables come or not", function()
+	for _, every in ipairs({ 1000, 4 }) do
+		local w, r = heardWorld(57, 12)
+		local K = r.W.Mod("Net.RingRider").K
+		r.W.UI.Toggle(true)
+		local seen, late = 0, 0
+		for t = 1, 1020 do
+			w:advance(1)
+			local qs = tableQs(w)
+			for i = seen + 1, #qs do
+				if t > 120 then late = late + 1 end
+				dFrom(w, r, qs[i].to, r.W.VERSION)
+				if i % every == 1 then zFrom(w, r, qs[i].to, { row(qs[i].to, "o", 6000, 0, 1), row("Far One", "o", 6000, 3, 2) }) end
+			end
+			seen = #qs
+		end
+		ok(late >= 10 and late <= 900 / K.POLL, "a table with one question in " .. every .. ": " .. late .. " questions in 15 minutes, a turn is " .. K.POLL .. " s")
+		T.clean(w)
+	end
+end)
+
 test("minute 2921: once a table has come a D alone brings one other driver at most", function()
 	local n, K = askedWith(57, 1)
 	ok(n <= K.OPEN_ASK + 1, "the opening's two and one more at most (" .. n .. ")")
