@@ -321,3 +321,110 @@ test("list first 2920: the opening's two are asked for their table as they answe
 		T.clean(w)
 	end
 end)
+
+---------------------------------------------------------------------------
+-- 2.9.21: the first minute does not hang on one busy driver
+---------------------------------------------------------------------------
+
+-- A rider who has heard n updated drivers herself, her window still closed
+local function heardWorld(seed, n)
+	local w = T.newWorld({ seed = seed })
+	local r, names = tRider(w), {}
+	for i = 1, n do
+		names[i] = ("Near %02d"):format(i)
+		w:addBot(names[i], { spot = SPOT })
+	end
+	T.settle(w)
+	for _, name in ipairs(names) do dFrom(w, r, name, r.W.VERSION) end
+	w:advance(2)
+	return w, r, names
+end
+
+-- The table questions she sent, those after the first `from` messages
+local function tableQs(w, from)
+	local out, qs = {}, qsFrom(w, TESTCHAR)
+	for i = (from or 0) + 1, #qs do
+		if qs[i].ask == "l" then out[#out + 1] = qs[i] end
+	end
+	return out
+end
+
+-- A driver with many askers waiting answers a table question with the D alone (Net.Beacons NETK.TURN_BUSY). Every table question of
+-- the first 35 s is answered so, but the table-th (nil: all of them); returns how many table questions left in that time.
+local function askedWith(seed, tableNo)
+	local w, r = heardWorld(seed, 12)
+	r.W.UI.Toggle(true)
+	local seen, n = 0, 0
+	for _ = 1, 35 do
+		w:advance(1)
+		local qs = tableQs(w)
+		for i = seen + 1, #qs do
+			n = n + 1
+			dFrom(w, r, qs[i].to, r.W.VERSION)
+			if n == tableNo then zFrom(w, r, qs[i].to, { row(qs[i].to, "o", 6000, 0, 1), row("Far One", "o", 6000, 3, 2) }) end
+		end
+		seen = #qs
+	end
+	local K, to = r.W.Mod("Net.RingRider").K, {}
+	for _, q in ipairs(tableQs(w)) do
+		ok(not to[q.to], "nobody is asked twice: " .. q.to)
+		to[q.to] = true
+	end
+	T.clean(w)
+	return n, K
+end
+
+test("minute 2921: a driver answers with the D alone: while no table has come the next is asked at once, K.ALONE_MAX times at most", function()
+	local n, K = askedWith(57, nil)
+	ok(n > K.OPEN_ASK, "more were asked than the opening's two (" .. n .. ")")
+	ok(n <= K.OPEN_ASK + K.ALONE_MAX + 1, "and no storm of questions (" .. n .. ")")
+end)
+
+test("minute 2921: once a table has come a D alone brings one other driver at most", function()
+	local n, K = askedWith(57, 1)
+	ok(n <= K.OPEN_ASK + 1, "the opening's two and one more at most (" .. n .. ")")
+end)
+
+test("minute 2921: K.OWN_ROOM table questions in 70 s go when plain questions have used the room up, and no more", function()
+	for _, spent in ipairs({ false, true }) do
+		local w, r = heardWorld(58, 12)
+		local TT, K, base = r.W.Mod("Net.RingTurn").TT, r.W.Mod("Net.RingRider").K, r.W.Mod("Net.Base")
+		r.W.UI.Toggle(true)
+		w:advance(3)
+		local before = #qsFrom(w, TESTCHAR)
+		for _ = 1, base.NETK.Q_CAP do base.fb.qSent[#base.fb.qSent + 1] = now(r) end
+		TT.tableQ = {}
+		if spent then for i = 1, K.OWN_ROOM or 5 do TT.tableQ[i] = now(r) end end
+		TT.turns, TT.nextAt = 0, now(r) + 1
+		w:advance(5)
+		eq(#tableQs(w, before) > 0, not spent, (spent and "its own room is used up too" or "its own room is free") .. ": the turn's table question")
+		T.clean(w)
+	end
+end)
+
+test("minute 2921: a driver heard on WuberNet is not preferred in the first K.FAR_ASK s, and is after them", function()
+	for _, ago in ipairs({ 5, 100 }) do
+		local w, r, names = heardWorld(59, 12)
+		local TT, slots = r.W.Mod("Net.RingTurn").TT, r.W.Mod("Net.ChannelSlots")
+		local far = r.W.Key(names[7])
+		local was = slots.farDriver
+		-- (as if heard there `ago` s ago)
+		slots.farDriver = function(key, since) return key == far and ago >= (since or 0) end
+		r.W.UI.Toggle(true)
+		w:advance(2)
+		local hits = 0
+		for _ = 1, 8 do
+			TT.farAt, TT.asked, TT.last = nil, {}, nil
+			r.W.Mod("Net.Base").fb.qSent, r.W.Mod("Net.Base").fb.qAt = {}, {}
+			local before = #qsFrom(w, TESTCHAR)
+			TT.turns, TT.nextAt = 0, now(r)
+			w:advance(2)
+			local q = tableQs(w, before)[1]
+			if q and r.W.Key(q.to) == far then hits = hits + 1 end
+		end
+		slots.farDriver = was
+		if ago == 5 then ok(hits < 8, "heard 5 s ago: one of twelve like the others (" .. hits .. " of 8)")
+		else eq(hits, 8, "heard 100 s ago: asked first, every time") end
+		T.clean(w)
+	end
+end)

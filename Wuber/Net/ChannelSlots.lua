@@ -2239,9 +2239,10 @@ function Mod.oldVisit()
 end
 
 -- (2.9.20, for her question in turn) Whether this rider heard that driver on WuberNet in the last hour, in a visit: where they speak she is not.
-function Mod.farDriver(key)
+-- since: ... and that long ago at least.
+function Mod.farDriver(key, since)
 	local at = S.visited[key]
-	return at ~= nil and now() - at < K.AWAY_REST
+	return at ~= nil and now() - at < K.AWAY_REST and now() - at >= (since or 0)
 end
 
 -- Whether this rider holds WuberNet now as her second name (her reasons, riderOldWant, and K.AFTER s after the last of
