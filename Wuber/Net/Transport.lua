@@ -749,6 +749,7 @@ local function enqueue(chan, target, kind, text, coalesce, done, urgent, route, 
 			break
 		end
 	end
+	if kind == "Q" and chan == "WHISPER" then at = W.Mod("Net.Beacons").toldFirst(target, queue, at) end -- (2.9.21)
 	table.insert(queue, at, item)
 	W.FlushQueue()
 	return true

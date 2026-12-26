@@ -9,6 +9,11 @@ local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 local R = dofile(T.dir .. "/lib/rings.lua")(T)
 local ME, SPOT, TELLER = T.TESTCHAR, "Ratchet", "Tia Teller"
 
+local function names(what, n)
+	local out = {}
+	for i = 1, n do out[i] = what .. " " .. string.char(65 + math.floor((i - 1) / 26)) .. string.char(97 + (i - 1) % 26) .. "x" end
+	return out
+end
 -- One rider with the window open who hears one driver, the teller. The game's "No player named" takes its way to the server.
 -- Whoever is no bot of the world is out of reach.
 local function rider(o)
@@ -23,8 +28,10 @@ local function rider(o)
 		return false
 	end
 	local r = R.rider(w, ME, { rewrite = R.onLists, packed = true, turn = true, reach = true, saved = o.saved })
+	-- (days: so many drivers of an earlier day in the saved list, none of them online now; soon: the window opens so long after the login)
+	for i, x in ipairs(names("Olden", o.days or 0)) do r.W.db.seenDrivers[r.W.Key(x)] = { name = x, addr = x, at = r.env.time() - 10000 - i, place = SPOT } end
 	r.W.Mod("Net.Rings").K.MIN_VER = r.W.VERSION
-	T.settle(w)
+	if o.soon then w:advance(o.soon) else T.settle(w) end
 	-- (whatever puts a new name into the table of the listed ones, by whatever name it calls the table: it has to be Mod.list)
 	local gate = r.W.Mod("Net.Beacons").list
 	setmetatable(r.W.drivers, { __newindex = function(list, key, d)
@@ -36,11 +43,6 @@ local function rider(o)
 	r.W.UI.Toggle(true)
 	w:advance(o.wait or 3)
 	return w, r
-end
-local function names(what, n)
-	local out = {}
-	for i = 1, n do out[i] = what .. " " .. string.char(65 + math.floor((i - 1) / 26)) .. string.char(97 + (i - 1) % 26) .. "x" end
-	return out
 end
 -- A D of one driver on the channel. pass: names passed on in it (field 35), at most five
 local function say(w, r, name, pass, o)
@@ -344,6 +346,45 @@ test("told 2918: a question that waits in the outbox counts once, and who speaks
 	local n = 0
 	for _, x in ipairs(near) do if r.W.fallback.reachPingAt[r.W.Key(x)] then n = n + 1 end end
 	eq(#r.W.fallback.toldSent, n, "counted as often as asked")
+	T.clean(w)
+end)
+
+-- (2.9.21) A rider with a saved list: the questions to those of earlier days, one a second, went first, so the rows of the tables that
+-- came in the first two seconds stood in the list after 10 s. Nobody is asked more often for it.
+test("told 2921: the first drivers I am told of are asked ahead of those of other days, so all of them are listed 6 s after the word", function()
+	local w, r = rider({ soon = 5, wait = 2, days = 14, teller = false })
+	local near, old = names("Near", 12), names("Olden", 14)
+	for _, x in ipairs(near) do w:addBot(x, { spot = SPOT }) end
+	ok(asked(w, old) >= 2, "setup: those of other days are being asked: " .. asked(w, old))
+	tellAll(w, r, near)
+	w:advance(6.2)
+	ok(listed(r, near) >= 11, "listed 6 s after the word: " .. listed(r, near) .. " of 12")
+	-- (only the first few go ahead: the others are asked as well, and nobody twice)
+	w:advance(20)
+	ok(asked(w, old) >= 12, "those of other days are asked all the same: " .. asked(w, old))
+	for _, x in ipairs(old) do ok(questions(w, x) <= 1, x .. ": " .. questions(w, x)) end
+	T.clean(w)
+end)
+
+test("told 2921: such a question goes ahead of nobody but drivers of other days: not of a favourite, or anybody I heard", function()
+	local w, r = rider({ wait = 70, days = 6 })
+	local B, key = r.W.Mod("Net.Beacons"), r.W.Key
+	say(w, r, TELLER, { "Near Aax" })
+	r.W.IsFav = function(k) return k == key("Olden Abx") end
+	local function q(name) return { kind = "Q", chan = "WHISPER", target = name } end
+	local function place(...) local queue = { ... } return B.toldFirst("Near Aax", queue, #queue + 1) end
+	eq(place(q("Olden Aax"), q("Olden Acx")), 1, "ahead of both")
+	eq(place(q("Olden Aax"), q("Olden Abx"), q("Olden Acx")), 3, "behind a favourite")
+	eq(place(q("Olden Aax"), q(TELLER), q("Olden Acx")), 3, "behind somebody heard")
+	eq(place(q("Olden Aax"), { kind = "D", chan = "WHISPER", target = "Olden Acx" }), 3, "behind an answer")
+	eq(B.toldFirst("Olden Aex", { q("Olden Aax") }, 2), 2, "a driver nobody told of: at the end, as before")
+	-- (somebody who bounced and is heard on the channel again: listed by that question alone)
+	say(w, r, "Late Aax") r.W.SendTo("Late Aax", "Q", "1")
+	w:advance(60)
+	eq(row(r, "Late Aax"), nil, "setup: bounced")
+	eq(B.toldFirst("Late Aax", { q("Olden Aax") }, 2), 2, "not heard again: at the end")
+	say(w, r, "Late Aax")
+	eq(B.toldFirst("Late Aax", { q("Olden Aax") }, 2), 1, "heard again: ahead")
 	T.clean(w)
 end)
 
