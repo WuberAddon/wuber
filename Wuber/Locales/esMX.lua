@@ -183,15 +183,8 @@ L["Update notice: waits for another message to close."] = "Aviso de actualizaci�
 L["Update notice: not during a ride."] = "Aviso de actualización: no durante un viaje."
 L["Update notice: not while you are summoning."] = "Aviso de actualización: no mientras invocas."
 
--- Net/Community.lua
-L["Community: not available in this game."] = "Comunidad: no disponible en este juego."
-L["Community: not joined."] = "Comunidad: no te has unido."
-L["Community: joined, channel %s."] = "Comunidad: te uniste, canal %s."
-L["Community: joined."] = "Comunidad: te has unido."
-
 -- Net/Community.lua (not converted yet)
 L["not available (no C_Club)"] = "no disponible (sin C_Club)"
-L["not a member of the Wuber community"] = "no eres miembro de la comunidad de Wuber"
 L[", switched off"] = ", desactivado"
 
 -- Net/Requests.lua
@@ -230,7 +223,6 @@ L["Network: not joined. Requests still work by whisper."] = "Red: no te has unid
 L["This account can't send addon messages: listening only."] = "Esta cuenta no puede enviar mensajes de addon: solo escucha."
 L["realm unknown"] = "reino desconocido"
 L["by whisper"] = "por susurro"
-L["in the community"] = "en la comunidad"
 L["on the channel"] = "en el canal"
 L["Drivers online: %s (%s)."] = "Conductores en línea: %s (%s)."
 L["Drivers online: %s."] = "Conductores en línea: %s."
@@ -2924,16 +2916,6 @@ L["Your summoners cast one after another: the star on a chip shows whose turn is
 L["Me"] = "Yo"
 L["%d shard in the team"] = "%d fragmento en el equipo"
 L["%d shards in the team"] = "%d fragmentos en el equipo"
-L["Tip: join the Wuber community for more visibility"] = "Consejo: únete a la comunidad de Wuber para tener más visibilidad"
-L["The Wuber community's member list (Guild & Communities, J) helps riders on other realm copies find you. "] = "La lista de miembros de la comunidad de Wuber (Hermandad y comunidades, J) ayuda a que pasajeros de otras copias del reino te encuentren. "
-L["Wuber community"] = "Comunidad de Wuber"
-L["Ask the founder's team for an invitation. Wuber adds no channel and nothing shows in your chat."] = "Pide una invitación al equipo del fundador. Wuber no añade ningún canal y no aparece nada en tu chat."
-L["Join the Wuber community"] = "Únete a la comunidad de Wuber"
-L["Join"] = "Unirse"
-L["Accepts the invitation to the Wuber community. Its member list helps riders find you across realms."] = "Acepta la invitación a la comunidad de Wuber. Su lista de miembros ayuda a que los pasajeros te encuentren entre reinos."
-L["The community's member list helps riders on other realm copies find you (Guild & Communities, J). No channel, nothing in your chat."] = "La lista de miembros de la comunidad ayuda a que pasajeros de otras copias del reino te encuentren (Hermandad y comunidades, J). Sin canal, nada en tu chat."
-L["Its member list helps riders find you across realms."] = "Su lista de miembros ayuda a que los pasajeros te encuentren entre reinos."
-L["Open Guild & Communities (J) to accept"] = "Abre Hermandad y comunidades (J) para aceptar"
 L["Blocked (%d)"] = "Bloqueados (%d)"
 L["Left before the summon"] = "Se fue antes de la invocación"
 L["declined the invite before the summon"] = "rechazó la invitación antes de la invocación"

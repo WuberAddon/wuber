@@ -605,15 +605,15 @@ function W.NetStatusLines()
 			break
 		end
 		parts[#parts + 1] = tostring(d.name) .. ": " .. (d.realm or W.L["realm unknown"]) .. ", "
-			.. (d.via == "WHISPER" and W.L["by whisper"] or (d.viaComm and W.L["in the community"] or W.L["on the channel"]))
+			.. (d.via == "WHISPER" and W.L["by whisper"] or W.L["on the channel"])
 	end
 	local drivers
 	if #parts > 0 then drivers = W.Lf("Drivers online: %s (%s).", #list, table.concat(parts, "; "))
 	else drivers = W.Lf("Drivers online: %s.", #list) end
 	local adverts = W.net.advertsHeard or 0
 	drivers = drivers .. " [Wuber] adverts heard: " .. adverts .. "."
-	-- the community and the ruleset on the network line (old subcommands print no more lines than before)
-	return { net .. " " .. W.CommunityStatus() .. " " .. W.Lf("Ruleset: %s.", W.Ruleset() or W.L["unknown"]), drivers }
+	-- the ruleset on the network line (old subcommands print no more lines than before)
+	return { net .. " " .. W.Lf("Ruleset: %s.", W.Ruleset() or W.L["unknown"]), drivers }
 end
 
 ---------------------------------------------------------------------------

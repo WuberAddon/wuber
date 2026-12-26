@@ -124,8 +124,7 @@ test("v24 simple driver: 3 the line of what riders want is not drawn in Simple",
 	T.clean(w)
 end)
 
-test("v24 simple driver: 4 the community tip is not drawn in Simple; the Join card stays in both modes", function()
-	local TIP = "Tip: join the Wuber community for more visibility"
+test("v24 simple driver: 4 no community tip and no Join card, in Simple or Advanced, invited or not", function()
 	local invite = nil
 	local w, a, W = console({ world = { clubs = true }, before = function(_, W0)
 		W0.CommunityAvailable = function() return true end
@@ -134,20 +133,17 @@ test("v24 simple driver: 4 the community tip is not drawn in Simple; the Join ca
 		W0.OnFounderRuleset = function() return true end
 	end })
 	local v = W.Driver.ui.console
-	eq(count(a, TIP), 0, "Simple: no tip")
-	switch(w, a, true)
-	again(w, W)
-	eq(count(a, TIP), 1, "Advanced: the tip shows")
-	switch(w, a, false)
-	eq(count(a, TIP), 0, "Simple again: no tip")
-	invite = 7
-	again(w, W)
-	ok(count(a, "Join the Wuber community") > 0, "Simple, invited: the Join card shows")
-	ok(vis(v.comm), "Simple: the card frame shows")
-	eq(count(a, TIP), 0, "Simple, invited: still no tip")
-	switch(w, a, true)
-	again(w, W)
-	ok(count(a, "Join the Wuber community") > 0, "Advanced, invited: the Join card shows")
+	for _, id in ipairs({ false, 7 }) do
+		invite = id or nil
+		for _, advanced in ipairs({ true, false }) do
+			switch(w, a, advanced)
+			again(w, W)
+			local how = (advanced and "Advanced" or "Simple") .. (id and ", invited" or "")
+			eq(count(a, "ommunit"), 0, how .. ": no word of it")
+			eq(v.comm, nil, how .. ": no card")
+			eq(v.commHint, nil, how .. ": no tip")
+		end
+	end
 	T.clean(w)
 end)
 

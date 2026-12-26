@@ -1025,7 +1025,7 @@ AddTab()
 
 -- (2.3: BOUNTY, DRIVE_CUT, DRIVE_DANGER and RAINCHECK need no listener here: the console and its
 -- open screen redraw once a second anyway, and the behaviour transcript keeps its wiring)
-for _, ev in ipairs({ "DRIVE", "DRIVE_CREW", "DRIVE_LOG", "DRIVE_PAID", "DRIVE_RANK", "SETTINGS", "PROVIDER", "COMMUNITY", "ADVERT", "REQUESTS" }) do
+for _, ev in ipairs({ "DRIVE", "DRIVE_CREW", "DRIVE_LOG", "DRIVE_PAID", "DRIVE_RANK", "SETTINGS", "PROVIDER", "ADVERT", "REQUESTS" }) do
 	W.Listen(ev, function() D.Refresh() end)
 end
 W.Listen("WUBER_HOUR_CHANGED", function()

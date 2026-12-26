@@ -589,26 +589,6 @@ screen({ id = "confirm_dial_zeppelin", side = "rider", unfold = true,
 		return true
 	end })
 
--- (AUD-163) the Drive console with the "Join the Wuber community" card showing: a driver who holds a founder invitation (the
--- community calls are stubbed for this shot only)
-screen({ id = "console_join", side = "driver", unfold = true,
-	title = "Driver console: the Join the Wuber community card (a club invitation held)",
-	need = gate("the tour's console_open", function() return haveTour("console_open") end),
-	run = function(w)
-		local r = runOf("console_open")(w)
-		if r ~= true then return r end
-		if shotStub(w, "CommunityAvailable", function() return true end) == false then return "no shot stub" end
-		shotStub(w, "CommunityMember", function() return false end)
-		shotStub(w, "CommunityInvite", function() return 12345 end)
-		if w.Driver and w.Driver.RefreshNow then w.Driver.RefreshNow() end
-		-- the card is the foot of the scroll: show the bottom, or the check would not see it
-		local ui = w.Driver and w.Driver.ui
-		local sc = ui and ui.console and ui.console.scroll
-		if not (sc and sc.ScrollTo) then return "no console scroll" end
-		sc:ScrollTo(sc.max or 9999, true)
-		return true
-	end })
-
 -- (AUD-157/158) the Price and place card with three long place matches ("ea"): pills at their normal size, none past the card's edge
 screen({ id = "sheet_places", side = "driver", unfold = true, declares = NO_UNFOLD,
 	title = "Price and place card: three long place matches typed (ea)",

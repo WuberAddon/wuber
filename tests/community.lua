@@ -1,5 +1,5 @@
--- The Wuber community (WoW Communities) as a second transport, the founder's invites, the
--- Drive tab's Join card; and the rider's way out of a ride stuck after arriving (W.EndRide,
+-- The Wuber community (WoW Communities) as a second transport, the founder's invites,
+-- no word of it to a player (2.9.22); and the rider's way out of a ride stuck after arriving (W.EndRide,
 -- auto-end, the 2-hour restore rule, no booking to where you already stand).
 -- Loaded by run.lua with its helpers.
 --
@@ -55,9 +55,41 @@ end
 local function debugLines(c, part)
 	local out = {}
 	for _, e in ipairs(c.W.debugLog or {}) do
-		if e.kind == "community" and (not part or e.text:find(part, 1, true)) then out[#out + 1] = e.text end
+		if e.kind == "clubs" and (not part or e.text:find(part, 1, true)) then out[#out + 1] = e.text end
 	end
 	return out
+end
+
+-- (2.9.22) the word for it in each language Wuber speaks, lower case where the script has one
+local WORDS = { enUS = { "communit" }, deDE = { "communit", "gemeinschaft" }, frFR = { "communaut" }, esES = { "comunidad" }, esMX = { "comunidad" },
+	ptBR = { "comunidade" }, ruRU = { "\208\190\208\177\209\137\208\181\209\129\209\130\208\178" }, koKR = { "\236\187\164\235\174\164\235\139\136\237\139\176" },
+	zhCN = { "\231\164\190\229\140\186", "\231\164\190\231\190\164" }, zhTW = { "\231\164\190\231\190\164", "\231\164\190\229\141\128" } }
+
+local function wordIn(text, lang)
+	text = tostring(text):lower()
+	for _, set in ipairs({ WORDS.enUS, WORDS[lang] or WORDS.enUS }) do
+		for _, word in ipairs(set) do if text:find(word, 1, true) then return word end end
+	end
+	return nil
+end
+
+-- (2.9.22) no player reads a word about the community: not on the window (hidden parts of it too), in a tip, in chat, in the status
+-- lines or in the bug report
+local function silent(c, what, lang)
+	local function none(text, where) ok(not wordIn(text, lang), what .. ", " .. where .. ": " .. tostring(text):sub(1, 160)) end
+	for _, t in ipairs(c:visibleTexts()) do none(t, "on the screen") end
+	for _, f in ipairs(c.widgets) do
+		if type(f) == "table" then
+			if type(f.GetText) == "function" then none(f:GetText() or "", "a text of the window") end
+			local tip = rawget(f, "wuberTip")
+			for _, v in pairs(type(tip) == "table" and tip or { tip }) do
+				if type(v) == "string" then none(v, "a tip") end
+			end
+		end
+	end
+	for _, l in ipairs(c.chatLines) do none(l, "in chat") end
+	for _, l in ipairs(c.W.NetStatusLines()) do none(l, "in the status") end
+	if HAVE_UI then none(c.W.UI.Bug.Report("x"), "in the bug report") end
 end
 
 local function hasText(c, text)
@@ -87,7 +119,7 @@ test("community: rider and driver on different realm copies find each other thro
 		eq(c.W.community.state, "member", c.player.name .. " is in the community")
 		eq(c.W.CommunityIndex(), nil, "no community channel (SPEC5)")
 		eq(c.clubChannelAdds, nil, "no channel added")
-		eq(c.W.CommunityStatus(), "Community: joined.", "status")
+		silent(c, c.player.name)
 	end
 	goOnline(d)
 	r.W.WhisperRound("full", true)
@@ -113,14 +145,12 @@ test("community: none in this game, not a member, or no channel number -> no err
 	goOnline(d)
 	w:advance(40)
 	eq(r.W.community.state, "none")
-	eq(r.W.CommunityStatus(), "Community: not available in this game.")
-	ok(table.concat(r.W.NetStatusLines(), " "):find("Community: not available in this game.", 1, true), "status line")
+	silent(r, "no clubs in this game")
 	ok(r.W.drivers["bob stone"], "WuberNet as before")
 	eq(#d.chatLines + #r.chatLines, 0, "nothing in chat: " .. list(d.chatLines, " / ") .. list(r.chatLines, " / "))
 	if HAVE_UI then
 		openDrive(d)
-		ok(not hasText(d, "Join the Wuber community"), "no Join card")
-		ok(not hasText(d, "Tip: join the Wuber community for more visibility"), "no hint")
+		silent(d, "the driver's page")
 	end
 	clean(w)
 	-- communities, but not in Wuber's
@@ -132,7 +162,7 @@ test("community: none in this game, not a member, or no channel number -> no err
 	settle(w, 60)
 	eq(r.W.community.state, "out")
 	eq(r.clubChannelAdds, nil, "no channel added for another community")
-	eq(r.W.CommunityStatus(), "Community: not joined.")
+	silent(r, "not a member")
 	eq(#r.chatLines, 0, "nothing in chat")
 	clean(w)
 	-- a member, but this client gives community streams no channel number
@@ -145,7 +175,7 @@ test("community: none in this game, not a member, or no channel number -> no err
 	w:advance(300)
 	eq(d.W.community.state, "member")
 	eq(d.clubChannelAdds, nil, "never asked for a channel (SPEC5 community)")
-	eq(d.W.CommunityStatus(), "Community: joined.")
+	silent(d, "a member")
 	eq(d.commSends, nil, "nothing sent there")
 	eq(#d.chatLines, 0, "nothing in chat")
 	clean(w)
@@ -212,75 +242,48 @@ test("community: the founder never sends community invites (forbidden in this cl
 end)
 
 ---------------------------------------------------------------------------
--- The Drive tab: Join card and hint
+-- (2.9.22) No player reads of it: no card, no tip, no status line, in any language
 ---------------------------------------------------------------------------
 
-test("community: the Join card shows for drivers with an invitation and accepts only on a click", function()
+test("community: nothing of it is drawn or printed, invited or not, a member or not, in every language", function()
 	if not HAVE_UI then error("Wuber's UI files are missing") end
-	local w = newWorld({ clubs = true, realm = T.H.FOUNDER_REALM })
-	local club = wuberClub(w)
-	local d = client(w, BOB, { warlock = true })
-	local mage = client(w, TESTCHAR)
-	settle(w, 25)
-	-- no invitation: the hint, with a tooltip
-	openDrive(d)
-	ok(hasText(d, "Tip: join the Wuber community for more visibility"), "the hint: " .. list(d:visibleTexts(), "; "))
-	ok(not hasText(d, "Join the Wuber community"), "no card yet")
-	local hint = d:findText("Tip: join the Wuber community for more visibility")[1]
-	ok(hint and hint:GetParent().wuberTip, "the hint has a tooltip")
-	-- an invitation from a stranger: still just the hint
-	w:clubInvite(club, "Random Guy", BOB)
-	w:advance(1)
-	ok(not hasText(d, "Join the Wuber community"), "no card for a stranger's invitation")
-	-- from the founder: the card
-	w:clubInvite(club, ANITA, BOB)
-	w:clubInvite(club, ANITA, TESTCHAR)
-	w:advance(1)
-	ok(hasText(d, "Join the Wuber community"), "the card: " .. list(d:visibleTexts(), "; "))
-	ok(hasText(d, "Its member list helps riders find you across realms."), "its line (SPEC5 community: no channel)")
-	ok(not hasText(d, "Tip: join the Wuber community for more visibility"), "the hint gives way")
-	local joinFs = d:findText("Join")[1]
-	ok(joinFs and joinFs:GetParent().wuberTip, "Join has a tooltip")
-	w:advance(60)
-	eq(d.acceptInvitationCalls, nil, "never accepted without a click")
-	-- a rider (not a driver) gets no card
-	if mage.W.UI then
-		mage.W.UI.Toggle(true)
-		w:advance(2.5)
-		mage:clickText("Drive")
+	for _, lang in ipairs({ "enUS", "deDE", "frFR", "esES", "esMX", "ptBR", "ruRU", "koKR", "zhCN", "zhTW" }) do
+		local w = newWorld({ clubs = true, realm = T.H.FOUNDER_REALM })
+		local club = wuberClub(w, { [CAL] = 4 })
+		local function warlock(name)
+			return w:addClient(name, { spot = "Ratchet", class = "WARLOCK", money = 100000, locale = lang, languageOn = lang ~= "enUS" or nil })
+		end
+		local d, member = warlock(BOB), warlock(CAL)
+		settle(w, 25)
+		eq(d.W.Locale.Active(), lang ~= "enUS", "Wuber speaks " .. lang)
+		eq(member.W.community.state, "member", lang .. ": still found, without a word")
+		for _, c in ipairs({ d, member }) do
+			c.W.Char().wizard = true
+			c.W.SetAdvanced(true)
+			c.W.UI.Toggle(true)
+			w:advance(2.5)
+			c.W.UI.SelectTab("Drive")
+			w:advance(1)
+			ok(c.W.Driver.ui.console:IsVisible(), lang .. ": the Drive page is open")
+		end
+		silent(d, lang .. ", not a member, Advanced", lang)
+		silent(member, lang .. ", a member, Advanced", lang)
+		local foot = d.W.Driver.ui.console.scroll.max
+		-- the founder's invitation is the game's own window's matter
+		w:clubInvite(club, ANITA, BOB)
+		w:advance(2)
+		silent(d, lang .. ", invited, Advanced", lang)
+		eq(d.W.Driver.ui.console.scroll.max, foot, lang .. ": the page is as long as without the invitation")
+		d.W.SetAdvanced(false)
 		w:advance(1)
-		ok(not hasText(mage, "Join the Wuber community"), "no card for a rider")
+		silent(d, lang .. ", invited, Simple", lang)
+		w:advance(60)
+		eq(d.acceptInvitationCalls, nil, lang .. ": the invitation is never taken by Wuber")
+		for k, v in pairs(lang ~= "enUS" and d.W.L or {}) do
+			ok(not wordIn(k, lang) and not wordIn(v, lang), lang .. ": no such text in the language: " .. tostring(k))
+		end
+		clean(w)
 	end
-	eq(mage.acceptInvitationCalls, nil, "the rider's invitation untouched")
-	-- the click
-	d:clickText("Join")
-	w:advance(2)
-	eq(d.acceptInvitationCalls, 1, "AcceptInvitation once, from the click")
-	ok(d.W.CommunityMember(), "a member now")
-	ok(not hasText(d, "Join the Wuber community"), "the card is gone")
-	ok(not hasText(d, "Tip: join the Wuber community for more visibility"), "and the hint")
-	w:advance(5)
-	-- (no channel follows; the membership makes the roster whisper seeds)
-	eq(d.W.CommunityIndex(), nil, "no community channel")
-	eq(d.W.CommunityStatus(), "Community: joined.", d.W.CommunityStatus())
-	clean(w)
-end)
-
-test("community: a refused accept says to use Guild & Communities (J)", function()
-	if not HAVE_UI then error("Wuber's UI files are missing") end
-	local w = newWorld({ clubs = true, realm = T.H.FOUNDER_REALM })
-	local club = wuberClub(w)
-	w.acceptInvitationFails = true
-	local d = client(w, BOB, { warlock = true })
-	settle(w, 25)
-	w:clubInvite(club, ANITA, BOB)
-	openDrive(d)
-	d:clickText("Join")
-	w:advance(1)
-	ok(hasText(d, "Open Guild & Communities (J) to accept"), "the fallback line: " .. list(d:visibleTexts(), "; "))
-	ok(not hasText(d, "Join"), "no Join button any more")
-	eq(#d.chatLines, 0, "nothing in chat")
-	clean(w)
 end)
 
 ---------------------------------------------------------------------------

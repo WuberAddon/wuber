@@ -49,7 +49,7 @@ C.RULES = {
 	{ { "^UI%.Rider%.Done$", "^UI%.Rider%.Trips$", "^UI%.Rider%.Wrapped$", "^UI%.Moments$", "^FX%.Moments$", "^FX%.Effects$" },
 		"Finish a ride: the Done screen, Trips and the celebration show; no text grows or shrinks." },
 	{ { "^UI%.Settings%." }, "Settings: search a word, open About, change one setting, /reload: it stays." },
-	{ { "^Net%.Community$", "^Net%.Outreach$" }, "Log in: the community is joined, no invite popup." },
+	{ { "^Net%.Community$", "^Net%.Outreach$" }, "Log in: no invite popup, and no word of a community." },
 	{ { "^Net%.Base$", "^Net%.Transport$", "^Net%.Beacons$", "^Net%.Discovery$", "^Net%.Requests$", "^Net%.Rides$",
 		"^Net%.Inbox$", "^Net%.Provider$", "^Net%.Update$", "^Net%.Favourites$" },
 		"Two accounts: each sees the other within a minute; a request reaches the driver." },

@@ -494,31 +494,6 @@ function X.install(L, W)
 			end }
 		added[#added + 1] = "confirm_dial_zeppelin"
 	end
-	-- (round 47 M, AUD-163) the Drive console with the "Join the Wuber community" card showing: a driver who holds a
-	-- founder invitation (the community calls are stubbed for this shot only)
-	do
-		local openBase
-		for _, s in ipairs(L.PHOTO_SCREENS) do if s.id == "console_open" then openBase = s end end
-		if openBase and type(openBase.run) == "function" then
-			L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "console_join", side = "driver", unfold = true,
-				title = "Driver console: the Join the Wuber community card (a club invitation held)",
-				run = function(w)
-					local r = openBase.run(w)
-					if r ~= true then return r end
-					if shotStub(w, "CommunityAvailable", function() return true end) == false then return "no shot stub" end
-					shotStub(w, "CommunityMember", function() return false end)
-					shotStub(w, "CommunityInvite", function() return 12345 end)
-					if w.Driver and w.Driver.RefreshNow then w.Driver.RefreshNow() end
-					-- the card is the foot of the scroll: show the bottom, or the sweep would not see it
-					local ui = w.Driver and w.Driver.ui
-					local sc = ui and ui.console and ui.console.scroll
-					if not (sc and sc.ScrollTo) then return "no console scroll" end
-					sc:ScrollTo(sc.max or 9999, true)
-					return true
-				end }
-			added[#added + 1] = "console_join"
-		end
-	end
 	-- (round 47, AUD-157/158) the Price and place card with three long place matches ("ea"): pills at their normal size, none past the card's edge
 	do
 		local base

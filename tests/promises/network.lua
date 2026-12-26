@@ -633,7 +633,7 @@ return function(Hunt)
 		end,
 	}
 	---------------------------------------------------------------------------------------------------------------
-	-- 4. The public API for driver addons (WuberAPI), the Wuber community
+	-- 4. The public API for driver addons (WuberAPI), no word of a community
 	---------------------------------------------------------------------------------------------------------------
 	local function otherAddon(ctx, name, price, seats)
 		local nm = freeName(ctx)
@@ -749,15 +749,13 @@ return function(Hunt)
 	}
 
 	Hunt.promise{
-		id = "net.community_join",
+		id = "net.no_community",
 		area = "Network",
-		text = "When the Wuber community invites a Warlock, the Drive tab offers a Join card and clicking Join joins the community without adding a chat channel.",
-		source = "Drive tab: 'Join the Wuber community' (tooltip: No channel, nothing in your chat); Net.Community header",
+		text = "Nothing on the Drive tab speaks of a WoW community, also not to a Warlock who holds an invitation to one, and Wuber never takes that invitation.",
+		source = "2.9.22: the Join card and the tip are gone; Net.Community header",
 		kind = "scenario",
 		needs = { role = "warlock", session = "login" },
-		-- gap: with a ride on, the Join card sits below the fold and the check cannot scroll to it
 		when = function(sit) return is(sit, "phone", LISTY) and is(sit, "ride", "none") end,
-		gap = "the check cannot scroll the Drive tab to reach the Join card when the page is long",
 		pre = function(ctx) ctx.worldOpts.clubs = true end,
 		check = function(ctx)
 			local w, W = ctx.w, ctx.W
@@ -767,55 +765,16 @@ return function(Hunt)
 			local inviter = (key(ctx.name) == "wuber rocks") and "Wuber TestCharacter" or "Wuber Rocks"
 			local club = w:addClub({ id = 77, name = "Wuber", members = { [inviter] = 1 }, streams = {
 				{ streamId = 2, name = "Wuber", streamType = 3, leadersAndModeratorsOnly = true }, { streamId = 1, name = "General", streamType = 0 } } })
-			if W.OnFounderRuleset and not W.OnFounderRuleset() then ctx:na("not on the founders' ruleset") end
 			w:clubInvite(club, inviter, ctx.name)
 			ctx:advance(2)
-			ctx:note("the founder's community invites me")
-			-- the Drive tab: scroll to the card
-			local UI = W.UI
-			UI.Toggle(true) ctx:advance(3)
-			-- (2.4) a player closes what is over the screen first: Help, and the What's new card (Got it)
-			local function clearOver()
-				if type(UI.HelpShown) == "function" and UI.HelpShown() and type(UI.CloseHelp) == "function" then
-					UI.CloseHelp(true)
-					ctx:note("close Help")
-					ctx:advance(0.5)
-				end
-				for _ = 1, 3 do
-					local gb = ctx.me:button("Got it")
-					if gb and ctx:visible(gb) then pcall(function() ctx.me:click(gb) end) ctx:note("tap Got it on the card in the way") ctx:advance(0.5) else break end
-				end
-				-- (job 2680) older saved data: the What's new pop-up (See what's new / Not now) is over the page; a player taps Not now
-				for _ = 1, 3 do
-					local nb = ctx.me:button("Not now")
-					if nb and ctx:visible(nb) then pcall(function() ctx.me:click(nb) end) ctx:note("tap Not now on the What's new card in the way") ctx:advance(0.5) else break end
-				end
+			ctx:note("a club named Wuber invites me")
+			W.UI.Toggle(true) ctx:advance(3)
+			W.UI.SelectTab("Drive") ctx:advance(1)
+			for _, t in ipairs(ctx:texts()) do
+				if tostring(t):lower():find("communit", 1, true) then ctx:fail("The Drive tab speaks of a community: " .. tostring(t), listText(ctx)) end
 			end
-			clearOver()
-			ctx.me:clickText("Drive") ctx:advance(1)
-			clearOver()
-			local function found() for _, t in ipairs(ctx:texts()) do if t == "Join the Wuber community" then return true end end end
-			if not found() then
-				if not (W.CommunityInvite and W.CommunityInvite()) then
-					ctx:fail("The Wuber community invites you and Wuber does not know of the invitation (no Join card can show).", listText(ctx))
-				end
-				ctx:na("Wuber knows of the invitation; its card is below the fold and the check cannot scroll")
-			end
-			-- (counted here, not before the invite: with real saved data the net channel can still be joining at login)
-			local chans = 0
-			for i = 1, 20 do if (ctx.me.env.GetChannelName(i) or 0) > 0 then chans = chans + 1 end end
-			clearOver()
-			local hit = ctx.me:clickText("Join")
-			-- (job 2680) the Join text is below the fold, behind the tab bar: the click landed on another button, not on Join (known false alarm)
-			if hit and hit.label and hit.label.GetText and hit.label:GetText() ~= "Join" then ctx:cannot("the Join card is below the fold; the click landed on " .. tostring(hit.label:GetText())) end
-			ctx:advance(3)
-			if club.members[key(ctx.name)] == nil and not (W.CommunityMember and W.CommunityMember()) then
-				ctx:fail("You click Join on the Wuber community card and you are not in the community.", listText(ctx))
-			end
-			local after = 0
-			for i = 1, 20 do if (ctx.me.env.GetChannelName(i) or 0) > 0 then after = after + 1 end end
-			if after > chans then
-				ctx:fail("Joining the Wuber community takes one of your chat channel slots (it says it would not).")
+			if (ctx.me.acceptInvitationCalls or 0) > 0 or club.members[key(ctx.name)] ~= nil then
+				ctx:fail("Wuber took the invitation to the community by itself.")
 			end
 		end,
 	}

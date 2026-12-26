@@ -43,7 +43,7 @@ local function loadApiFacts2(w)
 	return c, L
 end
 
-test("b5 api facts 2: covers all 38 guess rows in chat.lua and frames.lua", function()
+test("b5 api facts 2: covers all 37 guess rows in chat.lua and frames.lua", function()
 	local w = newWorld({ clubs = true })
 	local _, L = loadApiFacts2(w)
 	local G = L.GameFacts
@@ -61,7 +61,7 @@ test("b5 api facts 2: covers all 38 guess rows in chat.lua and frames.lua", func
 		local key = row.file .. "::" .. row.name
 		ok(have[key], "guess row has check in ApiFacts2.lua: " .. key)
 	end
-	eq(#G.API_CHECKS2, #ordered, "exact 1-to-1 count (38 guess rows)")
+	eq(#G.API_CHECKS2, #ordered, "exact 1-to-1 count (37 guess rows)")
 	clean(w)
 end)
 

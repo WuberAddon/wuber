@@ -663,24 +663,6 @@ L.AddCheck({ id = "login_channel", login = true, who = "cast", timeout = 60,
 	end,
 	onTimeout = function() return "fail", "not on Wuber's channel after 60 s" end })
 
-L.AddCheck({ id = "login_community", login = true, who = "cast", timeout = 60,
-	poll = function(ctx)
-		local W = L.W()
-		if ctx.t < 25 or not W then return end
-		local s = str(J.call(W, "CommunityStatus")) or "?"
-		-- (finding 29) the status is Wuber's own sentence in the client's language ("Community: beigetreten, Kanal 7."):
-		-- compared with W.L / W.Lf of the same keys, the English words only as the older Wuber's fallback
-		local function same(key, fmt)
-			local ok, t = pcall(function() return W.L[key] end)
-			if not (ok and type(t) == "string") then t = key end
-			if fmt then t = "^" .. t:gsub("[%^%$%(%)%.%[%]%*%+%-%?%%]", "%%%0"):gsub("%%%%s", ".+") .. "$" return s:find(t) ~= nil end
-			return s == t
-		end
-		if s:find("not available", 1, true) or same("Community: not available in this game.") then return "skip", s end
-		if s:find("joined,", 1, true) or s:find("joined%.$") or same("Community: joined, channel %s.", true) or same("Community: joined.") then return "pass", s end
-		return "fail", s
-	end })
-
 L.AddCheck({ id = "login_flights", login = true, who = "cast", timeout = 10,
 	poll = function()
 		local W = L.W()

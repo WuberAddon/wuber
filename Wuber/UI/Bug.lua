@@ -14,7 +14,7 @@
 -- From: new in Wuber 2.3.2
 --
 -- The logs are Core.Runtime's W.errorLog ({ at, where, text, n }) and W.blockedAt ({ at, func, where, n, guess }: the last 5 blocked actions and the Wuber file:line under the call; guess = taken from the last breadcrumb) and W.crumbs ({ at, tag, where, n }: the last 5 Wuber calls the game may refuse) and W.eventLog ({ at, name, n }:
--- W.Fire names only, never their values); the report shows RITUAL as SUMMON PORTAL (shownName). W.debugLog is not used (it holds advert texts).
+-- W.Fire names only, never their values); the report shows RITUAL as SUMMON PORTAL and COMMUNITY as CLUBS (shownName). W.debugLog is not used (it holds advert texts).
 -- UI.Bug.Report(note) -> the report text (note: what happened, as typed). UI.Bug.frame: the window
 -- (a T.Sheet: f.note, f.copy: T.Field; f.select: the main button, f.close: the x; f.holder: the frame WuberBug it sits in), built on the first open.
 
@@ -488,6 +488,7 @@ end
 local function shownName(name)
 	name = tostring(name or "")
 	if name:find("^[Rr][Ii][Tt][Uu][Aa][Ll]$") then return "SUMMON PORTAL" end
+	if name == "COMMUNITY" then return "CLUBS" end -- (2.9.22) no player reads of a community
 	return (name:gsub("[Rr][Ii][Tt][Uu][Aa][Ll]", "SUMMON_PORTAL"))
 end
 

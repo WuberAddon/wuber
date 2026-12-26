@@ -1,5 +1,5 @@
 -- Decisions round, group B: the driver console. FAB-02 (Close asks while riders are listed), AUD-196 (Shift-Skip on a
--- rider only owed a sorry says the plain toast), AUD-182 (the community tip is hidden off the founder ruleset).
+-- rider only owed a sorry says the plain toast), AUD-182 (no community tip on the console, 2.9.22: on no ruleset).
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 local function key(name) return (name:lower():gsub("[%s%-]+", " ")) end
@@ -116,6 +116,6 @@ test("dec b: AUD-182 off the founder ruleset the community tip is hidden", funct
 	d.W.Char().wizard = true
 	d.W.UI.Toggle(true) w:advance(2.5)
 	d:clickText("Drive") w:advance(1)
-	ok(#d:findText("Tip: join the Wuber community for more visibility") == 0, "the tip is not shown")
+	for _, t in ipairs(d:visibleTexts()) do ok(not t:lower():find("communit", 1, true), "no word of a community: " .. t) end
 	T.clean(w)
 end)

@@ -977,7 +977,7 @@ function D.BuildOpenHeader(parent, width)
 	return card
 end
 
--- the scrolling middle: Ready to drive, the queue, the crew strip, the community card
+-- the scrolling middle: Ready to drive, the queue, the crew strip
 local function buildMiddle(v)
 	-- (round 9 previews) lift 12: the rows sit 3 levels up; Earnings, Messages, Crew... open over the
 	-- console at its level + 20, and a higher fade showed through them
@@ -1780,7 +1780,6 @@ local function hasActiveAlertOrQueue()
 		end
 	end
 	if type(DR.customers) == "table" and next(DR.customers) ~= nil then return true end
-	if type(W.CommunityInvite) == "function" and W.CommunityInvite() ~= nil then return true end
 	return false
 end
 

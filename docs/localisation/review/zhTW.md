@@ -21,9 +21,6 @@ Reviewed `Wuber/Locales/zhTW.lua` key by key against `docs/localisation/GLOSSARY
 | `Update notice: not while you are summoning.` | `更新通知:召喚進行中不顯示。` | `更新通知：召喚進行中不顯示。` | Unify mixed half-width ASCII punctuation with Traditional Chinese full-width punctuation. |
 | `not available (no C_Club)` | `無法使用 (沒有 C_Club)` | `無法使用（沒有 C_Club）` | Unify mixed half-width ASCII punctuation with Traditional Chinese full-width punctuation. |
 | `, switched off` | `,已關閉` | `，已關閉` | Unify mixed half-width ASCII punctuation with Traditional Chinese full-width punctuation. |
-| `Community: not available in this game.` | `社群:此遊戲中無法使用。` | `社群：此遊戲中無法使用。` | Unify mixed half-width ASCII punctuation with Traditional Chinese full-width punctuation. |
-| `Community: not joined.` | `社群:尚未加入。` | `社群：尚未加入。` | Unify mixed half-width ASCII punctuation with Traditional Chinese full-width punctuation. |
-| `Community: joined.` | `社群:已加入。` | `社群：已加入。` | Unify mixed half-width ASCII punctuation with Traditional Chinese full-width punctuation. |
 | `Sorry, I have to cancel - thanks anyway` | `抱歉,我得取消了,還是謝謝你` | `抱歉，我得取消了，還是謝謝你` | Unify mixed half-width ASCII punctuation with Traditional Chinese full-width punctuation. |
 | `This ride costs nothing, so there is nothing to pay.` | `這趟行程不收費,所以無需付款。` | `這趟行程不收費，所以無需付款。` | Unify mixed half-width ASCII punctuation with Traditional Chinese full-width punctuation. |
 | `1 driver by whisper` | `1 位司機 (密語)` | `1 位司機（密語）` | Unify mixed half-width ASCII punctuation with Traditional Chinese full-width punctuation. |
@@ -520,10 +517,6 @@ Reviewed `Wuber/Locales/zhTW.lua` key by key against `docs/localisation/GLOSSARY
 | `Pick who summons: tap Warlocks` | `選擇誰召喚:點擊術士` | `選擇誰召喚：點擊術士` | Unify mixed half-width ASCII punctuation with Traditional Chinese full-width punctuation. |
 | `Pick the Warlock (a friend or your own) who casts the summons.` | `選擇施放召喚的術士 (朋友或你自己的)。` | `選擇施放召喚的術士（朋友或你自己的）。` | Unify mixed half-width ASCII punctuation with Traditional Chinese full-width punctuation. |
 | ` (not enough people there to click the portal yet).` | ` (那裡的人還不夠點擊傳送門)。` | ` （那裡的人還不夠點擊傳送門）。` | Unify mixed half-width ASCII punctuation with Traditional Chinese full-width punctuation. |
-| `Tip: join the Wuber community for more visibility` | `提示:加入 Wuber 社群可提高曝光` | `提示：加入 Wuber 社群可提高曝光` | Unify mixed half-width ASCII punctuation with Traditional Chinese full-width punctuation. |
-| `The Wuber community's member list (Guild & Communities, J) helps riders on other realm copies find you. ` | `Wuber 社群的成員名單 (公會與社群,J) 能幫助其他伺服器副本上的乘客找到你。 ` | `Wuber 社群的成員名單（公會與社群，J）能幫助其他伺服器副本上的乘客找到你。 ` | Unify mixed half-width ASCII punctuation with Traditional Chinese full-width punctuation. |
-| `The community's member list helps riders on other realm copies find you (Guild & Communities, J). No channel, nothing in your chat.` | `社群的成員名單能幫助其他伺服器副本上的乘客找到你 (公會與社群,J)。沒有頻道,聊天中不會出現任何內容。` | `社群的成員名單能幫助其他伺服器副本上的乘客找到你（公會與社群，J）。沒有頻道，聊天中不會出現任何內容。` | Unify mixed half-width ASCII punctuation with Traditional Chinese full-width punctuation. |
-| `Open Guild & Communities (J) to accept` | `開啟公會與社群 (J) 來接受` | `開啟公會與社群（J）來接受` | Unify mixed half-width ASCII punctuation with Traditional Chinese full-width punctuation. |
 | `Your old addon answers Wuber requests until you switch it off.` | `你的舊插件會回應 Wuber 請求,直到你把它關閉。` | `你的舊插件會回應 Wuber 請求，直到你把它關閉。` | Unify mixed half-width ASCII punctuation with Traditional Chinese full-width punctuation. |
 | `Adds them to the summon queue by hand. Only for someone who asked (in voice, say): nobody is queued who didn't ask.` | `手動把他們加入召喚隊列。僅限曾詢問的人 (例如透過語音):沒有詢問的人不會被排入。` | `手動把他們加入召喚隊列。僅限曾詢問的人（例如透過語音）：沒有詢問的人不會被排入。` | Unify mixed half-width ASCII punctuation with Traditional Chinese full-width punctuation. |
 | `Raid member` | `團員` | `團隊成員` | Use glossary term `團隊` (`團隊成員`) to distinguish `Raid member` from `Raider` (`團員`). |
@@ -716,7 +709,6 @@ Reviewed `Wuber/Locales/zhTW.lua` key by key against `docs/localisation/GLOSSARY
 | `What happened?` | `發生了什麼事?` | `發生了什麼事？` | Unify mixed half-width ASCII punctuation with Traditional Chinese full-width punctuation. |
 | `What did you do, and what went wrong?` | `你做了什麼,哪裡出了問題?` | `你做了什麼，哪裡出了問題？` | Unify mixed half-width ASCII punctuation with Traditional Chinese full-width punctuation. |
 | `Driver mode isn't loaded, so riders can't see you yet.` | `司機模式尚未載入,所以乘客還看不到你。` | `司機模式尚未載入，所以乘客還看不到你。` | Unify mixed half-width ASCII punctuation with Traditional Chinese full-width punctuation. |
-| `You're not on the Wuber network yet, so riders can't see you unless your community is joined.` | `你還沒加入 Wuber 網路,除非你加入了社群,否則乘客看不到你。` | `你還沒加入 Wuber 網路，除非你加入了社群，否則乘客看不到你。` | Unify mixed half-width ASCII punctuation with Traditional Chinese full-width punctuation. |
 | `Hidden right now, and why:` | `目前隱藏,與原因:` | `目前隱藏，與原因：` | Unify mixed half-width ASCII punctuation with Traditional Chinese full-width punctuation. |
 | `Driving: offline.` | `駕駛:離線。` | `駕駛：離線。` | Unify mixed half-width ASCII punctuation with Traditional Chinese full-width punctuation. |
 | `Distances (time saved, map pins)` | `距離 (節省的時間、地圖標記)` | `距離（節省的時間、地圖標記）` | Unify mixed half-width ASCII punctuation with Traditional Chinese full-width punctuation. |

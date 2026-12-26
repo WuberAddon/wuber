@@ -2,8 +2,8 @@
 -- Purpose: The Wuber WoW Community as a second transport (CX table, comm state, W.community):
 --   discovery of the club stream and its channel.
 -- API: W.community, CX.api, CX.call, W.CommunityAvailable, W.CommunityMember, W.CommunityIndex,
---   W.IsCommunityChannel, CX.note, W.CommunityCheck, W.CommunityInvite, W.CommunityAccept,
---   W.CommunityStatus, CX.fail
+--   W.IsCommunityChannel, CX.note, W.CommunityCheck, CX.fail
+--   (2.9.22: nothing of it is shown, said or offered to a player: no card, no tip, no status line, no invitation read or taken)
 -- Internals: CX, comm
 -- Uses: Net.Base
 -- Later: (none)
@@ -63,7 +63,7 @@ local comm = {
 	othersAt = nil, echoAt = nil,
 	online = false, lastD = -1000, force = false,
 	lastQ = -1000, lastQHeard = -1000, lastQReply = -1000, replyPending = false,
-	startAt = nil, sig = nil, acceptFailed = false,
+	startAt = nil, sig = nil,
 }
 W.community = comm -- read by the tests, /wuber status and the test addon
 
@@ -186,7 +186,7 @@ function W.IsCommunityChannel(index, name)
 	return n ~= nil and n == comm.name:lower()
 end
 
-function CX.note(text) W.Debug("community", text) end
+function CX.note(text) W.Debug("clubs", text) end
 
 -- Hides the join notice of the community channel when Wuber added it (a channel the player
 -- added to chat themselves keeps its notices; its chat is never touched).
@@ -256,7 +256,7 @@ function W.CommunityCheck()
 		if comm.state == "none" then
 			CX.note("not available (no C_Club)")
 		elseif comm.state == "out" then
-			CX.note("not a member of the Wuber community")
+			CX.note("not a member")
 		elseif not CX.TRANSPORT then
 			CX.note("found: club " .. tostring(comm.clubId) .. " (no channel: its online members are whisper seeds)")
 		elseif usable then
@@ -272,49 +272,6 @@ function W.CommunityCheck()
 		W.Fire("COMMUNITY", comm.state)
 	end
 	return comm.state
-end
-
--- A pending invitation to the Wuber community from the founder's team (or from anyone when
--- the game doesn't say who): clubId, inviter name; nil when none or already a member.
-function W.CommunityInvite()
-	-- (the founders' names mean them only on their own ruleset)
-	if not W.OnFounderRuleset() then return nil end
-	if not W.CommunityAvailable() or findClub() then return nil end
-	local okc, list = CX.call("GetInvitationsForSelf")
-	if not okc or type(list) ~= "table" then return nil end
-	for _, inv in ipairs(list) do
-		local club = type(inv) == "table" and type(inv.club) == "table" and inv.club or nil
-		if club and lowerTrim(club.name) == "wuber" then
-			local id = plain(club.clubId)
-			local who = type(inv.inviter) == "table" and str(inv.inviter.name) or nil
-			if id ~= nil and (not who or W.IsCreator(W.Key(who))) then return id, who end
-		end
-	end
-	return nil
-end
-
--- Accepts the invitation (call it from a click only). Returns whether the game took it.
-function W.CommunityAccept(clubId)
-	clubId = plain(clubId)
-	if clubId == nil or not CX.api("AcceptInvitation") then
-		comm.acceptFailed = true
-		return false
-	end
-	local okc, res = CX.call("AcceptInvitation", clubId)
-	local fine = okc and res ~= false
-	comm.acceptFailed = not fine
-	CX.note("AcceptInvitation " .. (fine and "sent" or "failed"))
-	W.After(1.5, function() W.CommunityCheck() end)
-	return fine
-end
-
--- For /wuber status: "Community: joined, channel 7." and the like.
-function W.CommunityStatus()
-	if not W.CommunityAvailable() then return W.L["Community: not available in this game."] end
-	if not findClub() then return W.L["Community: not joined."] end
-	local idx = W.CommunityIndex()
-	if idx then return W.Lf("Community: joined, channel %s.", idx) end
-	return W.L["Community: joined."]
 end
 
 -- A send on the community channel failed (why: the result or "error").

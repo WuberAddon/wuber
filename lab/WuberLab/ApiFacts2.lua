@@ -120,18 +120,6 @@ local CHECKS = {
 		end,
 	},
 	{
-		id = "apifacts2.club.get_invitations",
-		name = "C_Club.GetInvitationsForSelf",
-		source = "chat.lua",
-		readOnly = true,
-		run = function()
-			local fn = tfn("C_Club", "GetInvitationsForSelf")
-			local r, err = ask(fn)
-			local s = r and (type(r[1]) == "table" and ("table:" .. #r[1]) or shape(r[1])) or err
-			return "C_Club.GetInvitationsForSelf=" .. s, { present = type(fn) == "function", value = s }
-		end,
-	},
-	{
 		id = "apifacts2.chat.fcf_current_frame",
 		name = "FCF_GetCurrentChatFrame",
 		source = "chat.lua",

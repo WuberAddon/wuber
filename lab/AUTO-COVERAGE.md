@@ -116,7 +116,6 @@ To run only the ported rows: `/lab auto <id> <id> ...` (an id or its start), or 
 | settings_search_pay | AutoLayout.lua | folded+unfolded |
 | settings_sound | AutoLayout.lua | folded+unfolded |
 | confirm_dial_zeppelin | AutoLayout.lua | folded+unfolded |
-| console_join | AutoLayout.lua | folded+unfolded |
 | sheet_places | AutoLayout2.lua | folded+unfolded |
 | wizard_noanswer_long | AutoLayout.lua | folded |
 | crew_noanswer_long | AutoLayout.lua | folded |

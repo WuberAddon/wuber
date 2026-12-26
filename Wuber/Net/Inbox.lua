@@ -410,7 +410,7 @@ local function tick()
 	W.Safe("ride", W.CheckRide)
 	W.Safe("requests", tickIncoming)
 	W.Safe("whisper", tickWhisper)
-	W.Safe("community invites", CX.tickInvites)
+	W.Safe("club invites", CX.tickInvites)
 	local bounty = W.Mod("Net.Bounty") -- (2.3.0: the rider's re-sends and expiry, the demand's TTL)
 	if bounty and bounty.tick then W.Safe("bounty", bounty.tick) end
 	local vig = W.Mod("Net.Vig")
@@ -423,7 +423,7 @@ local function tick()
 	end
 	if comm.startAt and now() >= comm.startAt and (comm.checkedAt == nil or now() - comm.checkedAt >= 30) then
 		comm.checkedAt = now()
-		W.Safe("community", W.CommunityCheck)
+		W.Safe("clubs", W.CommunityCheck)
 	end
 end
 W.NetTick = tick

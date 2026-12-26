@@ -40,7 +40,7 @@ function X.install(L, W)
 				run = function(w)
 					local r = base.run(w)
 					if r ~= true then return r end
-					-- an earlier scene (console_join) leaves the console scrolled to its foot; every scene here starts at the top
+					-- an earlier scene may leave the console scrolled: every scene here starts at the top
 					local csc = w.Driver.ui and w.Driver.ui.console and w.Driver.ui.console.scroll
 					if csc and csc.ScrollTo then csc:ScrollTo(0, true) end
 					if not stub(w, sc.listed) then return "no way to give the fake game a Group Finder" end

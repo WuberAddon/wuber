@@ -101,11 +101,6 @@ local CHECKS = {
 		end,
 	},
 	{
-		id = "club.accept_invitation",
-		title = "C_Club.AcceptInvitation",
-		run = function() return fnPresence("C_Club.AcceptInvitation", tfn("C_Club", "AcceptInvitation")) end,
-	},
-	{
 		id = "club.get_members",
 		title = "C_Club.GetClubMembers",
 		run = function()
@@ -117,15 +112,6 @@ local CHECKS = {
 				count = r and (type(r[1]) == "table" and ("count:" .. #r[1]) or shape(r[1])) or err
 			end
 			return ("C_Club.GetClubMembers=%s (%s)"):format(type(fn), count), { present = type(fn) == "function", sample = count }
-		end,
-	},
-	{
-		id = "club.get_invitations",
-		title = "C_Club.GetInvitationsForSelf",
-		run = function()
-			local r, err = ask(tfn("C_Club", "GetInvitationsForSelf"))
-			local s = r and (type(r[1]) == "table" and ("table:#" .. #r[1]) or shape(r[1])) or err
-			return "C_Club.GetInvitationsForSelf=" .. s, { result = s }
 		end,
 	},
 	{

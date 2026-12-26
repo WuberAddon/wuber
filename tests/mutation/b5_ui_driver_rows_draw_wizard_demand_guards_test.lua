@@ -186,25 +186,17 @@ test("mutation b5 ui driver draw: station filter chip sets filter, refreshes, an
 	T.clean(w)
 end)
 
--- guards Wuber/UI/Driver/Draw.lua:759 (cmp ==->~=: Join button fails to accept community invite)
-test("mutation b5 ui driver draw: clicking Join on community card accepts invite and hides Join", function()
+-- (2.9.22) the community card and its tip are gone from the console
+test("mutation b5 ui driver draw: the console has no community card and no tip about one", function()
 	local w, a, W, D, DR = setupDriver()
-	local origAvail, origMem, origInv, origAccept = W.CommunityAvailable, W.CommunityMember, W.CommunityInvite, W.CommunityAccept
 	W.CommunityAvailable = function() return true end
 	W.CommunityMember = function() return false end
 	W.CommunityInvite = function() return 42 end
-	local acceptedId
-	W.CommunityAccept = function(id)
-		acceptedId = id
-		return true
-	end
+	W.OnFounderRuleset = function() return true end -- stub: true on the ruleset the old tip was shown on; the fake game has no such realm here
+	W.SetAdvanced(true)
 	D.RefreshNow()
-	local card = D.ui.console.comm
-	ok(card and card.join and card.join:IsShown(), "community Join pill shown")
-	a:clickOn(card.join)
-	eq(acceptedId, 42, "CommunityAccept called with clubId")
-	eq(card.failed, false, "card.failed is false when CommunityAccept returns true")
-	W.CommunityAvailable, W.CommunityMember, W.CommunityInvite, W.CommunityAccept = origAvail, origMem, origInv, origAccept
+	eq(D.ui.console.comm, nil, "no card")
+	eq(D.ui.console.commHint, nil, "no tip")
 	T.clean(w)
 end)
 
