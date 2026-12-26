@@ -868,12 +868,14 @@ test("channel refused 2920: a fight while she waits: WuberNet is asked after it,
 	end end
 end)
 
-test("channel refused 2920: with one updated driver open she visits WuberNet once at most, never with room for one name; nor does a rider the first name lets in", function()
+test("channel refused 2920: with one updated driver open she visits WuberNet once at most, with room for one name too when the first name refused her; nor does a rider the first name lets in", function()
 	for _, how in ipairs({ "refused", "full" }) do for _, free in ipairs({ 2, 1 }) do
 		local v = visitWorld(how, free, 1, 1, 1)
 		watchVisit(v, 300)
 		ok(v.first and v.first <= 25, how .. ", " .. free .. " free: first driver after " .. tostring(v.first))
-		eq(v.visits, free == 2 and 1 or 0, how .. ", " .. free .. " free: WuberNet joined")
+		-- (2.9.21: with one place too, few drivers count like none. In a full first name she asks nothing while she lists somebody, so
+		-- she does not know that it is silent)
+		eq(v.visits, (free == 2 or how == "refused") and 1 or 0, how .. ", " .. free .. " free: WuberNet joined")
 		eq(v.on, false, how .. ", " .. free .. " free: and left")
 		T.clean(v.w)
 	end end
@@ -1140,10 +1142,10 @@ test("channel refused 2920: the drivers of 2.6.5 to 2.9.19 found in the visit st
 	end
 end)
 
-test("channel refused 2920: no visit to WuberNet beside drivers with room for one name, on the first name, or a second time within the hour", function()
-	local v = visitWorld("later", 1, 1, 0, 2)
+test("channel refused 2920: no visit to WuberNet beside five drivers with room for one name, on the first name, or a second time within the hour", function()
+	local v = visitWorld("later", 1, 1, 0, 5)
 	watchVisit(v, 600)
-	eq(v.visits .. " " .. v.n, "0 2", "one free: visits, drivers listed")
+	eq(v.visits .. " " .. v.n, "0 5", "one free: visits, drivers listed")
 	T.clean(v.w)
 	v = visitWorld("fine", 2, 1, 0, 2)
 	watchVisit(v, 600)
@@ -1158,6 +1160,43 @@ test("channel refused 2920: no visit to WuberNet beside drivers with room for on
 	end
 	eq(v.visits, 1, "the window opened twenty times in 40 minutes: visits")
 	eq(v.on, false, "and left")
+	T.clean(v.w)
+end)
+
+-- 2.9.21: a rider with one place and few drivers visits too. A single row that leads to nobody (a driver who answers no question) kept her
+-- from the drivers on WuberNet: the visit was for a rider who lists nobody at all.
+local function stray(v)
+	local w, name = v.w, "Stray Lock"
+	w:addBot(name, { spot = "Ratchet" })
+	w:inject(name, "D~1~Ratchet~1413~500~500~6000~~open~1~0~~" .. v.r.W.VERSION .. "~~~~Stormrage", "WHISPER", v.r)
+	w:advance(1)
+	return function() return v.r.W.drivers[v.r.W.Key(name)] ~= nil end
+end
+test("minute 2921: a rider with one place and few drivers visits WuberNet too: one stray row does not keep her from the drivers there", function()
+	-- (four: some of them answer no question with a request id, so the visit asks again without one, listing somebody or not)
+	for _, how in ipairs({ "refused", "third" }) do for seed = 1, 3 do
+		local v = visitWorld(how, 1, seed, 4, 0)
+		local listed, tag = stray(v), how .. ", seed " .. seed .. ": "
+		ok(listed(), tag .. "setup: the stray row is listed")
+		local all, lost
+		for s = 1, 120 do
+			watchVisit(v, 1)
+			if v.n == 4 then all = all or s end
+			lost = lost or not listed() or all and v.n < 4
+		end
+		ok(all and all <= 30, tag .. "all four drivers there listed after " .. tostring(all) .. " s")
+		eq(v.visits, 1, tag .. "WuberNet joined")
+		ok(not lost, tag .. "nobody she lists is lost by it")
+		eq(v.on, false, tag .. "WuberNet is left")
+		ok(v.inOld <= 15, tag .. "seconds away from her own name: " .. v.inOld)
+		T.clean(v.w)
+	end end
+	-- (two there: she still has few after it, and does not go again within the hour)
+	local v = visitWorld("refused", 1, 1, 2, 0)
+	stray(v)
+	watchVisit(v, 1200)
+	eq(v.visits .. " " .. v.n, "1 2", "two drivers there, twenty minutes: visits, drivers listed")
+	ok(v.inOld <= 26, "seconds away from her own name: " .. v.inOld)
 	T.clean(v.w)
 end)
 
