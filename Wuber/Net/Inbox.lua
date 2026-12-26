@@ -4,7 +4,7 @@
 -- API: W.NetTick
 -- Internals: (none)
 -- Uses: Net.Base, Net.Community, Net.Beacons, Net.Requests, Net.Rides, Net.Favourites, Net.Discovery
--- Later: Net.Bounty (tick), Net.GroupRoute (tick), FX.Moments (markRestored), FX.Emblem (W.EmblemHeard: the Q ping's
+-- Later: Net.Transport (ORDER: the clock of the order numbers), Net.Bounty (tick), Net.GroupRoute (tick), FX.Moments (markRestored), FX.Emblem (W.EmblemHeard: the Q ping's
 --   field 2), Net.BusyZones (W.BusyZones.Heard: a Q from a rider), Net.Channels (heard: a message on one of our names;
 --   letIn, through Net.Base joinAnswered: the game's answer to a join; notice: a kick or a ban of this character, or a password set on a name she is in, is a lock), Net.ChannelSpread (heard, echo: a
 --   message on one of its stops; asked: a new rider's question)
@@ -48,18 +48,40 @@ local str = W.Str
 -- X is older too (the X wins a tie). Her newest number is kept while her row is held, ORDER_KEEP s in any case, and
 -- ORDER_GONE_KEEP s after her X or after her row went (taken as her last word plus the longest row life). One without a
 -- number (an older client: a 2.6.5 driver numbers every one, the note giving way) is read as it arrives.
+-- (2.9.21) So is one whose number is more than ORDER_AHEAD s ahead of the server's clock: that number says nothing of the
+-- others and is never kept among them. Wuber's own run a few seconds ahead at most (NETK.BURST at once, then NETK.RATE a second);
+-- only one saved by a clock that was wrong for a while is further ahead, by up to a day (Net.Transport ORDER.AHEAD). Such a
+-- driver is read as she speaks, and her words of the same ORDER_KEEP s are still put in their order (aheadOrder).
 local ORDER_KEEP = 6          -- seconds
 local ORDER_GONE_KEEP = 300   -- seconds her number is kept after her X, or after her row went
 local ORDER_ROW_MAX = 660     -- seconds a row lives at most after her last word (a whisper's or a channel's life)
+local ORDER_AHEAD = 120       -- seconds a number may be ahead of the server's clock (two servers' clocks need not agree)
 local heardOrder = {}         -- key -> { n, at, x }: only drivers whose last D or X was numbered
+local aheadOrder = {}         -- the same of the numbers further ahead, for ORDER_KEEP s
 
 local function isHeld(key)
 	return W.drivers[key] ~= nil or (W.hiddenDrivers ~= nil and W.hiddenDrivers[key] ~= nil)
 end
 
+local function isOlder(o, n, kind) return o and n > 0 and (n < o.n or (n == o.n and o.x and kind ~= "X")) end
+
+-- (the clock the senders number by; one that stands before their first day is no clock, and every number counts)
+local function tooFarAhead(n)
+	local O = W.Mod("Net.Transport").ORDER
+	local today = O.clock() - O.DAY0
+	return today > 0 and n > today + ORDER_AHEAD
+end
+
 local function overtaken(key, text, f, kind)
 	local n, t, o = W.Int(f[26]) or 0, now(), heardOrder[key]
-	local older = o and n > 0 and (n < o.n or (n == o.n and o.x and kind ~= "X"))
+	if tooFarAhead(n) then
+		local a = aheadOrder[key]
+		if a and t - a.at >= ORDER_KEEP then a = nil end
+		if isOlder(a, n, kind) then return true end
+		aheadOrder[key] = { n = n, at = t, x = kind == "X" }
+		return false
+	end
+	local older = isOlder(o, n, kind)
 	if older then
 		local held = isHeld(key)
 		local keep = o.x and ORDER_GONE_KEEP or (ORDER_ROW_MAX + ORDER_GONE_KEEP)
@@ -76,8 +98,11 @@ local function overtaken(key, text, f, kind)
 end
 
 local function pruneHeardOrder()
-	if next(heardOrder) == nil then return end
 	local t = now()
+	for key, a in pairs(aheadOrder) do
+		if t - a.at >= ORDER_KEEP then aheadOrder[key] = nil end
+	end
+	if next(heardOrder) == nil then return end
 	for key, o in pairs(heardOrder) do
 		if not isHeld(key) then
 			local keep = o.x and ORDER_GONE_KEEP or (ORDER_ROW_MAX + ORDER_GONE_KEEP)
