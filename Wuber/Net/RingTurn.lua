@@ -519,6 +519,7 @@ local function turnStep(t)
 			end
 		end
 	end
+	local failed = {} -- (2.9.21: seen to after the loop: asking another driver writes a new row into TT.asked, and some of its rows were left out)
 	for key, a in pairs(TT.asked) do
 		if not a.done then
 			local sent = a.rec.sentAt
@@ -551,16 +552,17 @@ local function turnStep(t)
 					trust("checked", v, key, false)
 					TT.ban[v .. "|" .. key] = t + K.SOLE_BAN -- (and her row is not taken from that teller again for a while)
 				end
-				failover(t, key)
+				failed[#failed + 1] = key
 			elseif sent and t - sent >= K.FAILOVER then
 				a.done = true
-				failover(t, key)
+				failed[#failed + 1] = key
 			elseif not sent and t - a.at >= K.SEND_WAIT then
 				a.done = true
 			end
 		end
 		if t - a.at > K.TURN_KEEP then TT.asked[key] = nil end
 	end
+	for _, key in ipairs(failed) do failover(t, key) end
 	if TT.thirdAt and t >= TT.thirdAt then
 		TT.thirdAt = nil
 		local answered = false

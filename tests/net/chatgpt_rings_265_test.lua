@@ -428,3 +428,31 @@ test("minute 2921: a driver heard on WuberNet is not preferred in the first K.FA
 		T.clean(w)
 	end
 end)
+
+-- (Asking another driver writes a new row into the table of those asked. Done while that table is gone through, Lua may leave out
+-- some of its rows, or end with an error.)
+test("minute 2921: when several drivers asked stay silent at once, each of them is seen to in the same second, and one other is asked", function()
+	for _, n in ipairs({ 4, 8 }) do
+		local w, r, names = heardWorld(60 + n, 12)
+		local TT, K = r.W.Mod("Net.RingTurn").TT, r.W.Mod("Net.RingRider").K
+		r.W.UI.Toggle(true)
+		w:advance(3)
+		local t, recs, fb = now(r), {}, r.W.Mod("Net.Base").fb
+		for key in pairs(TT.asked) do TT.asked[key] = nil end
+		fb.qSent, fb.qAt = {}, {}
+		for i = 1, n do
+			fb.answeredAt[r.W.Key(names[i])] = nil
+			recs[i] = { at = t - K.FAILOVER, rec = { sentAt = t - K.FAILOVER }, why = "turn", told = false }
+			TT.asked[r.W.Key(names[i])] = recs[i]
+		end
+		TT.failAt, TT.pollAt, TT.nextAt, TT.st.failover = -1000, t, t + 60, 0
+		local errors = #w.errors
+		w:advance(1)
+		local open = 0
+		for i = 1, n do if not recs[i].done then open = open + 1 end end
+		eq(open, 0, "left out of " .. n .. " asked")
+		eq(TT.st.failover, 1, "one other driver asked")
+		eq(#w.errors, errors, "no error")
+		T.clean(w)
+	end
+end)
