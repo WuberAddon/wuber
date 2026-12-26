@@ -375,11 +375,13 @@ test("crowd 2917: a question that never went, or came back, is no try: it goes a
 	ok(tries[3] - tries[2] > tries[2] - tries[1], "each later than the one before")
 	room = true
 	local from, went = #w.addonLog, nil
-	for i = 1, 200 do
+	-- (2.9.20: 13 s until then, and what went so soon was the question on WuberNet, which only 2.6.4 drivers heard. It is not asked
+	-- any more; the one on the rider's own name goes after its own wait, which has doubled to 24 s here, as before)
+	for i = 1, 260 do
 		w:advance(0.1)
 		if said(w, "Ride", "Q", from) > 0 then went = i / 10 break end
 	end
-	ok(went ~= nil and went <= 13, "with room again it went after " .. tostring(went) .. " s")
+	ok(went ~= nil and went <= 25, "with room again it went after " .. tostring(went) .. " s")
 	T.clean(w)
 
 	w = world(1)

@@ -13,7 +13,7 @@
 --   joinReady, gameNumbersFree, holdGameNumbers (2.7.3: /1 and /2 are General's and Trade's for KEEP_FREE_WAIT s; giveBackGameNumbers),
 --   nameLetters, hideChannel, isOurChannel, localInt, myKey, netInt, now, pruneSeen,
 --   rememberSeen, rideId, seenList, away, backOnline, longGone, whisperedRecently, junkReply, lateHandler, netHandler; hook slot
---   W.NetCount, W.NetSample, NETK.COUNT_MINUTES, W.NetHeard, W.NetHeardCounts, NETK.HEARD_KEEP, NETK.HEARD_MAX (this session's figures for /wuber netreport: W.net.{minutes,seen,since,joins,firstDriverAt,drivers,most});
+--   W.NetCount, W.NetSample, NETK.COUNT_MINUTES, W.NetHeard, W.NetHeardCounts, NETK.HEARD_KEEP, NETK.DRIVERS_MAX (this session's figures for /wuber netreport: W.net.{minutes,seen,since,joins,firstDriverAt,drivers,most});
 --   onJoined (set by Net.Beacons); accessor resetJoinTry; channelSent (Net.Transport tells every channel send's outcome),
 --   joinAsked, joinAnswered, answered, waitingJoin, turnedAway, joinedAt, slowUntil (2.9.17: a join counts once the game has answered it),
 --   joinRefused, barred, repairing: a refused channel is given up, NETK.{LOST_AFTER,BAR_WAITS}; counters
@@ -350,7 +350,7 @@ end
 -- Busy realms: how many open drivers this client hears. W.net.drivers[route][key] = when last heard ("whisper": her own D by
 -- whisper; "table": a row of another's table; "channel": her own D on a channel). The report prints counts, never a key.
 NETK.HEARD_KEEP = 3600  -- the report counts the drivers heard this recently
-NETK.HEARD_MAX = 500    -- names held a route at most
+NETK.DRIVERS_MAX = 500  -- names held a route at most (2.9.20: a name of its own. Net.Heard, which loads later, set NETK.HEARD_MAX to its 8 sellers)
 W.net.drivers, W.net.most = { whisper = {}, table = {}, channel = {} }, 0
 local held = {} -- route -> names held
 function W.NetHeard(route, key)
@@ -358,13 +358,13 @@ function W.NetHeard(route, key)
 	if not list then return end
 	local t = now()
 	if not list[key] then
-		if (held[route] or 0) >= NETK.HEARD_MAX then
+		if (held[route] or 0) >= NETK.DRIVERS_MAX then
 			local n = 0
 			for k, at in pairs(list) do
 				if t - at >= NETK.HEARD_KEEP then list[k] = nil else n = n + 1 end
 			end
 			held[route] = n
-			if n >= NETK.HEARD_MAX then return end
+			if n >= NETK.DRIVERS_MAX then return end
 		end
 		held[route] = (held[route] or 0) + 1
 	end
@@ -546,6 +546,22 @@ local function joinName(name)
 	name = str(name)
 	return name and name:gsub("^%d+%.%s*", ""):lower() or nil
 end
+-- (2.9.20) A name that refused the player stays in the game's list, through a /reload too, and nothing of the last session says so
+-- then: it was taken for joined, and a rider sat there hearing nobody. The list marks it (its third value: false for every name the
+-- player is in, 26 of 26 in the logs; true for one refused or left). Read for a name not asked for since the login; riders only.
+local marked, markedAt = {}, -1e9
+local function markedOff(n)
+	if joinAt[n] or not W.CHANNEL_CYCLE_ON or W.Mod("Net.ChannelSlots").tester() then return false end
+	if now() - markedAt >= 1 then
+		marked, markedAt = {}, now()
+		local res = { pcall(GetChannelList) }
+		for i = 2, res[1] and table.maxn(res) or 0, 3 do
+			local l = W.Plain(res[i + 2]) == true and joinName(W.Plain(res[i + 1]))
+			if l then marked[l] = true end
+		end
+	end
+	return marked[n] == true
+end
 local function unanswered(n)
 	if not waiting[n] then return false end
 	if now() < waiting[n] - 0.05 then return true end
@@ -560,7 +576,7 @@ end
 function Mod.joinAsked(name)
 	local n = joinName(name)
 	if not n then return end
-	before[n] = turned[n]
+	before[n] = turned[n] or markedOff(n) or nil
 	joinAt[n], turned[n] = now(), nil
 	waitAnswer(n)
 end
@@ -583,21 +599,29 @@ function Mod.joinAnswered(name, refused)
 	local n = joinName(name)
 	if not n or refused and not waiting[n] and not silent[n] and now() - (joinAt[n] or -1e9) > ANSWER_LATE then return end
 	if refused and W.CHANNEL_CYCLE_ON and W.Mod("Net.Channels").provenIn(n) then return end -- (she is heard there: a stray notice)
+	local late = not refused and (waiting[n] or silent[n]) and joinAt[n] and now() - joinAt[n]
 	waiting[n], silent[n], turned[n] = nil, nil, refused and W.CHANNEL_CYCLE_ON and true or nil
 	local C = not refused and W.CHANNEL_CYCLE_ON and W.Mod("Net.Channels")
 	if C and C.letIn then C.letIn(n) end
+	local slots = late and W.Mod("Net.ChannelSlots")
+	if slots and slots.lateAnswer then slots.lateAnswer(late) end -- (2.9.20)
 end
 -- Whether a listed name may count as joined; whether the game refused it; when we last asked to join it (nil: not this session).
 function Mod.answered(name)
 	local n = joinName(name)
-	return n ~= nil and not unanswered(n) and not turned[n]
+	return n ~= nil and not unanswered(n) and not turned[n] and not markedOff(n)
 end
 function Mod.waitingJoin(name) return unanswered(joinName(name) or "") end
 function Mod.turnedAway(name)
 	local n = joinName(name) or ""
-	return not unanswered(n) and turned[n] == true
+	return not unanswered(n) and (turned[n] == true or markedOff(n))
 end
 function Mod.joinedAt(name) return joinAt[joinName(name) or ""] end
+-- (2.9.20) When we asked for the join of name that the game has not answered to this moment (nil: it has).
+function Mod.noAnswerSince(name)
+	local n = joinName(name) or ""
+	return (waiting[n] or silent[n]) and joinAt[n] or nil
+end
 -- Mod.slowUntil (Net.Channels turnAway): names refused her one after the other; no join of a name of the walk before it.
 
 -- W.CHANNEL's number in the game's list, else nil; and the same once joined.

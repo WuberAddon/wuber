@@ -190,6 +190,20 @@ test("ui.netreport: drivers heard in the last hour by route, and the most listed
 	T.clean(w)
 end)
 
+-- 2.9.20: the report said "8" at most for every route, however many a player heard: Net.Heard (sellers in trade chat, eight rows)
+-- set the same number after Net.Base.
+test("ui.netreport: more than eight drivers on a route are all counted, and trade chat still shows eight sellers", function()
+	local w, r = session()
+	local W = r.W
+	W.net.drivers = { whisper = {}, table = {}, channel = {} }
+	for i = 1, 40 do W.NetHeard("channel", "channel" .. i) end
+	for i = 1, 25 do W.NetHeard("whisper", "whisper" .. i) end
+	local counts = W.NetHeardCounts()
+	eq(counts.channel, 40, "every driver of the channel") eq(counts.whisper, 25, "and of the whispers") eq(counts.all, 65)
+	eq(W.Mod("Net.Base").NETK.HEARD_MAX, 8, "the sellers' rows keep their own number")
+	T.clean(w)
+end)
+
 test("ui.netreport: nothing yet says so; a full report fits one Discord message", function()
 	local w, r = session()
 	local W = r.W

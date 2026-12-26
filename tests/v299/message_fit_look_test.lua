@@ -232,18 +232,20 @@ test("299 fit look: every release at once at one place, " .. (walk and "with the
 	for _, e in ipairs(all) do e.c.W.SetDriving(true) w:advance(1) end
 	r.W.UI.Show("home")
 	w:advance(90)
+	-- (2.9.20) 2.6.4 speaks only on WuberNet, where nobody sits any more: on the real channels it is not looked for
+	local function gone(e) return walk and e.ver == "2.6.4" end
 	local missing, seen = {}, {}
 	for _ = 1, 120 do
 		w:advance(10)
 		for _, e in ipairs(all) do
 			local key = r.W.Key(e.name)
 			if has(r.W.DriversSorted(), key) and not r.W.IsHidden(key) then seen[e.ver] = true
-			elseif seen[e.ver] or not walk then missing[e.ver] = (missing[e.ver] or 0) + 1 end
+			elseif not gone(e) and (seen[e.ver] or not walk) then missing[e.ver] = (missing[e.ver] or 0) + 1 end
 		end
 	end
 	for _, e in ipairs(all) do
-		ok(seen[e.ver], e.ver .. ": listed at some look")
-		if walk and e.ver ~= "2.6.4" then
+		ok(seen[e.ver] or gone(e), e.ver .. ": listed at some look")
+		if walk and not gone(e) then
 			local named
 			for _, m in ipairs(beacons(w, e.name)) do named = named or (T.fields(m)[29] or "") ~= "" end
 			ok(named, "setup: " .. e.ver .. " sent field 27")

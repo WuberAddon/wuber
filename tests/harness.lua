@@ -707,7 +707,8 @@ local runScript -- forward
 -- A toplevel frame (SetToplevel) is raised when it is shown or clicked, as the client does:
 -- its level goes above every other shown frame in its strata, its own subtree moves with it
 -- (explicit levels shift by the same amount), 10000 at most.
-local function raiseFrame(obj)
+-- own: it goes above the parts of its own in that strata too, so it is raised even with nothing over it (H.CLICK_RAISES)
+local function raiseFrame(obj, own)
 	local s = S[obj]
 	if not s or s.kind ~= "frame" or not s.client then return end
 	local strata = obj:GetFrameStrata()
@@ -715,7 +716,7 @@ local function raiseFrame(obj)
 	for _, f in ipairs(subtree(obj)) do mine[f] = true end
 	local top = -1
 	for _, f in ipairs(s.client.frames or {}) do
-		if not mine[f] and S[f].kind == "frame" and visible(f) and not S[f].isUIParent and f:GetFrameStrata() == strata then
+		if (own or not mine[f]) and S[f].kind == "frame" and visible(f) and not S[f].isUIParent and f:GetFrameStrata() == strata then
 			local l = f:GetFrameLevel()
 			if l > top then top = l end
 		end
@@ -731,6 +732,9 @@ local function raiseFrame(obj)
 	end
 end
 H.raiseFrame = raiseFrame
+-- Every click in a toplevel window raises it, whether something lies over it or not: off, a world turns it on ({ clickRaises = true }), and
+-- WUBER_CLICK_RAISES=1 does for a whole run.
+H.CLICK_RAISES = os.getenv("WUBER_CLICK_RAISES") == "1"
 
 -- combat lockdown: a protected frame can't be changed by an addon
 local function blocked(self, method)
@@ -3231,6 +3235,7 @@ function H.NewWorld(opts)
 		acceptGroupNeedsClick = opts.acceptGroupNeedsClick == true,
 		confirmSummonNeedsClick = opts.confirmSummonNeedsClick == true,
 		tradeOrder = opts.tradeOrder, -- nil: the recorded order; "old" (money, close, line), "real", "closeMoneyLine" (World:tradeAccept)
+		clickRaises = opts.clickRaises, -- true: every click in a toplevel window raises it, over its own parts too (nil: H.CLICK_RAISES)
 		mouseEvents = opts.mouseEvents, -- (fga f) false: a click fires no GLOBAL_MOUSE_DOWN/UP
 		cancelSummonOnExit = opts.cancelSummonOnExit, -- false: no CANCEL_SUMMON on leaving a group (World:groupExit)
 		summonArrival = opts.summonArrival, -- "old": every summon lands 1 s after with a loading screen (World:confirmSummon)
@@ -3389,8 +3394,13 @@ function World:joinChannel(client, name)
 	local p = client.player
 	client.joinCalls = (client.joinCalls or 0) + 1
 	if type(name) ~= "string" or name == "" then error("Usage: JoinTemporaryChannel(name [, password, frameID, hasVoice])", 3) end
-	for _, c in ipairs(p.channels) do
-		if c.name:lower() == name:lower() then return end
+	for i, c in ipairs(p.channels) do
+		if c.name:lower() == name:lower() then
+			-- (w.refusedAgain; no log shows which: the game answers a second join of a refused name in the list as it did the first)
+			if not (c.stays and self.refusedAgain) or c.pending then return end
+			table.remove(p.channels, i)
+			break
+		end
 	end
 	local locked = self.channels[name:lower()]
 	if locked and locked.password then
@@ -3430,6 +3440,9 @@ function World:joinChannel(client, name)
 		if not still then return end -- left again before the join finished
 		entry.pending = nil
 		if entry.deaf then
+			-- (w.refusedStays; the game's logs of 25 Dec 2026) a refused name keeps its place in the list until the player logs out:
+			-- a leave does nothing and gives no notice, a /reload changes nothing, and the list's third value is true for it
+			entry.stays = self.refusedStays and self:channelDisabledFor(client, name) or nil
 			client.refusedJoins = (client.refusedJoins or 0) + 1
 			client:fire("CHAT_MSG_CHANNEL_NOTICE", "NOT_ALLOWED_IN_CHANNEL", "", "", index .. ". " .. name, "", "", 0, index, name)
 			client:fire("CHANNEL_UI_UPDATE")
@@ -3566,7 +3579,7 @@ function World:leaveChannel(client, name, now_)
 	local p = client.player
 	for i, c in ipairs(p.channels) do
 		if c.name:lower() == name:lower() then
-			if c.stuckUntil and self.time < c.stuckUntil then return end -- (kicked: the leave does nothing yet)
+			if c.stuckUntil and self.time < c.stuckUntil or c.stays then return end -- (kicked: the leave does nothing yet; refused: never)
 			table.remove(p.channels, i)
 			local ch = self.channels[name:lower()]
 			if ch then ch.members[client] = nil end
@@ -5793,7 +5806,12 @@ function Client:click(f, button, alreadyHit)
 	-- the mouse goes down on a toplevel frame (or inside one): the client raises it
 	local tl = f
 	while tl and not S[tl].toplevel do tl = S[tl].parent end
-	if tl then raiseFrame(tl) end
+	if tl then
+		local own = w.clickRaises
+		if own == nil then own = H.CLICK_RAISES end
+		if own then H.rule("frame.click-raises") end
+		raiseFrame(tl, own)
+	end
 	if s.otype == "Button" or s.otype == "CheckButton" then
 		local clicks = s.clicks or {}
 		local downs = clicks[button .. "Down"] or clicks.AnyDown
@@ -6395,7 +6413,7 @@ function World:addClient(name, opts)
 	if opts.keepChannels then
 		for _, c in ipairs(p.channels) do
 			local ch = self.channels[c.name:lower()]
-			if ch then ch.members[client] = true end
+			if ch and not c.deaf then ch.members[client] = true end -- (a refused name stays in the list, and gives nothing)
 		end
 	end
 	-- (REC selftest.login) opts.mapBlank = s: C_Map answers nothing for s seconds after the login (Client:blankMap)
@@ -7216,7 +7234,7 @@ function World:addClient(name, opts)
 		local n = 0
 		for i = 1, #p.channels do
 			local c = p.channels[i]
-			chanListBuf[n + 1], chanListBuf[n + 2], chanListBuf[n + 3] = c.index, c.name, false
+			chanListBuf[n + 1], chanListBuf[n + 2], chanListBuf[n + 3] = c.index, c.name, c.stays == true
 			n = n + 3
 		end
 		return unpack(chanListBuf, 1, n)
