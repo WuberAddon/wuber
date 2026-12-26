@@ -380,6 +380,24 @@ test("minute 2921: a driver answers with the D alone: while no table has come th
 	ok(n <= K.OPEN_ASK + K.ALONE_MAX + 1, "and no storm of questions (" .. n .. ")")
 end)
 
+test("minute 2921: where nobody gives a table the extra questions end with the first minute: later the turns alone go on", function()
+	local w, r = heardWorld(57, 12)
+	local TT, K = r.W.Mod("Net.RingTurn").TT, r.W.Mod("Net.RingRider").K
+	r.W.UI.Toggle(true)
+	local seen, late = 0, 0
+	for t = 1, 300 do
+		w:advance(1)
+		local qs = tableQs(w)
+		for i = seen + 1, #qs do
+			if t > 65 then late = late + 1 end
+			dFrom(w, r, qs[i].to, r.W.VERSION)
+		end
+		seen = #qs
+	end
+	ok(late <= 300 / K.POLL + 1, "one question a turn at most: " .. late .. " in 235 s, a turn is " .. K.POLL .. " s")
+	T.clean(w)
+end)
+
 test("minute 2921: once a table has come a D alone brings one other driver at most", function()
 	local n, K = askedWith(57, 1)
 	ok(n <= K.OPEN_ASK + 1, "the opening's two and one more at most (" .. n .. ")")

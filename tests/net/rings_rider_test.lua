@@ -466,6 +466,10 @@ READERS["Net/Rides.lua"] = READERS["Net/Rides.lua"] + 1
 READERS["Net/Beacons.lua"] = READERS["Net/Beacons.lua"] + 1
 READERS["Net/Favourites.lua"] = READERS["Net/Favourites.lua"] - 1
 
+-- (2.9.21, the order of the questions that wait in the outbox, Mod.toldFirst. Net/Beacons.lua, one line: a question to somebody who is
+-- listed keeps its place, a told row like any other. It sends, saves and counts nothing.)
+READERS["Net/Beacons.lua"] = READERS["Net/Beacons.lua"] + 1
+
 test("rings rider: the readers of the driver table are the ones decided on: a new reader must be judged against a told row", function()
 	local files, root = R.wuberFiles()
 	local found = {}

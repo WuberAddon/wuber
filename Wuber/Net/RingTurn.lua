@@ -348,9 +348,12 @@ local function ownRoom(t, why)
 	return why ~= "saved" and D.capLeft(TT.tableQ, t, K.OWN_ROOM, 70) > 0
 end
 
--- (2.9.21) Whether no table has come since the window opened.
-local function noTableYet()
-	return not (TT.gotAt and TT.openAt and TT.gotAt >= TT.openAt)
+-- (2.9.21) A driver with many askers says the D alone (Net.Beacons NETK.TURN_BUSY). How often another one heard first-hand may then be
+-- asked at once, as at a cold opening, before the next turn: K.ALONE_MAX times in the first K.ALONE_FOR s while no table has come,
+-- once a turn when one has, and not at all when a whole minute brought none (nobody here gives any: the turns go on as before).
+local function aloneMax(t)
+	if TT.gotAt and TT.openAt and TT.gotAt >= TT.openAt then return 1 end
+	return TT.openAt and t - TT.openAt < K.ALONE_FOR and K.ALONE_MAX or 0
 end
 
 -- One table question to e; why is "opening", "third", "poll" or "failover". False when it could not be staged now.
@@ -541,9 +544,7 @@ local function turnStep(t)
 				end
 			elseif a.got or (sent and dAt >= sent and t - dAt >= K.D_ALONE) then -- (a D with her table close behind waits for it)
 				a.done, a.alive = true, true
-				-- (2.9.21: a driver with many askers says the D alone, Net.Beacons NETK.TURN_BUSY. Another one heard first-hand is asked
-				-- at once, as at a cold opening, not at the next turn: once a turn, K.ALONE_MAX times while no table has come)
-				if not a.got and TT.alone < (noTableYet() and K.ALONE_MAX or 1) then TT.alone, TT.emptyAt = TT.alone + 1, t end
+				if not a.got and TT.alone < aloneMax(t) then TT.alone, TT.emptyAt = TT.alone + 1, t end
 			elseif sent and off and off > t then
 				-- her whisper bounced: a told row was a driver who is not there; each who gave her as heard first-hand gets a strike
 				a.done = true
