@@ -3,6 +3,65 @@
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
+local function hyjal(env, map, name)
+	env.GetSubZoneText = function() return "" end
+	env.GetRealZoneText = function() return name end
+	env.GetZoneText = env.GetRealZoneText
+	env.C_Map.GetBestMapForUnit = function() return map end
+	env.C_Map.GetPlayerMapPosition = function() return nil end
+	env.C_Map.GetMapInfo = function(id)
+		if id == map then return { name = name, mapID = map, mapType = 3, parentMapID = 1414 } end
+	end
+end
+
+test("Core.Places: Hyjal ruRU resolves to a canonical destination without coordinates", function()
+	local w = T.newWorld()
+	local c = T.rider(w, "Bob", { locale = "ruRU", languageOn = true })
+	local W, env = c.W, c.env
+	hyjal(env, 2482, "Гора Хиджал")
+	eq((W.DestHere()), "Mount Hyjal", "Russian zone resolves by map")
+	eq(W.ZoneHere(), "Mount Hyjal", "history uses the canonical zone")
+	eq(W.PlaceLabel("Mount Hyjal"), "Гора Хиджал", "display uses the client's map label")
+	eq(W.PlaceWire("Mount Hyjal", true), "Mount Hyjal", "wire stays ASCII")
+	env.C_Map.GetMapInfo = nil
+	eq((W.DestHere()), "Mount Hyjal", "known map does not require map metadata")
+	hyjal(env, 2482, "Гора Хиджал")
+	env.C_Map.GetMapInfo = function() return { name = "Хиджал", mapID = 2482 } end
+	eq((W.DestHere()), "Mount Hyjal", "a map named otherwise than the zone still resolves")
+	env.IsInInstance = function() return true, "party" end
+	eq((W.DestHere()), "Unknown", "an instance is not taken for the zone outside")
+	env.IsInInstance = function() return false, "none" end
+	hyjal(env, 2482, "Some Unlisted Place")
+	env.C_Map.GetMapInfo = function() return { name = "Mount Hyjal", mapID = 2482 } end
+	eq((W.DestHere()), "Some Unlisted Place", "a readable other name is kept")
+	hyjal(env, 99999, "Гора Хиджал")
+	eq((W.DestHere()), "Unknown", "an unrecognised map is not guessed to be Hyjal")
+	hyjal(env, nil, "Mount Hyjal")
+	eq((W.DestHere()), "Mount Hyjal", "English name fallback still works")
+	T.clean(w)
+end)
+
+test("Core.Places: Hyjal ruRU driver publishes a destination riders can list", function()
+	local w = T.newWorld()
+	local d = T.driver(w, "Anita-Wuber", { locale = "ruRU", shards = 20 })
+	local r = T.rider(w, "Bob")
+	w:addBot("Helper One", { spot = "Ratchet", class = "MAGE" })
+	w:addBot("Helper Two", { spot = "Ratchet", class = "MAGE" })
+	w:group({ "Anita-Wuber", "Helper One", "Helper Two" })
+	hyjal(d.env, 2482, "Гора Хиджал")
+	T.settle(w)
+	ok(d.W.Drive.SetOpen(true), "selling opens")
+	local b = d.W.Drive.NetBeacon()
+	ok(b, "a valid location produces a beacon")
+	eq(b.dest, "Mount Hyjal", "canonical destination is advertised")
+	d.W.SendBeacon()
+	T.settle(w, 60)
+	local row = r.W.drivers[d.W.myKey]
+	ok(row, "the passenger receives the driver")
+	eq(row.dest, "Mount Hyjal", "the passenger lists Hyjal")
+	T.clean(w)
+end)
+
 test("Core.Places: W.DestHere skips position calls in a capital city and still answers outside", function()
 	local w = T.newWorld()
 	local c = T.rider(w, "Bob")

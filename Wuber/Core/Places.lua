@@ -153,9 +153,8 @@ W.PLACES = {
 	P("zone", "The Hinterlands", 1425, 0.5, 0.5, nil, { "hinterlands" }),
 	P("zone", "Tirisfal Glades", 1420, 0.5, 0.5, nil, { "tirisfal" }),
 	P("zone", "Silverpine Forest", 1421, 0.5, 0.5, nil, { "silverpine" }),
-	-- Mount Hyjal (the game's own name; flight points "Summit of Eternity" and "Tainted Foothills" are in it). Its
-	-- uiMapID in this client is not known from any source here, so none is guessed: no pin, found by name.
-	P("zone", "Mount Hyjal", nil, 0.5, 0.5, nil, { "hyjal", "mt hyjal", "hyjal summit" }),
+	-- WoW Forever 1.60.1: the zone map also used by its flight points below.
+	P("zone", "Mount Hyjal", 2482, 0.5, 0.5, nil, { "hyjal", "mt hyjal", "hyjal summit" }),
 }
 
 -- (2.7.0) How many places a 2.6.5 copy knows: the first 79 above, in this order (frozen: tests/net/rest_265_test.lua; their
@@ -261,7 +260,7 @@ N("dungeon", "Ragefire Chasm", 1454, 0.526, 0.490, "Orgrimmar", { "rfc", "ragefi
 N("dungeon", "Stormwind Stockade", 1453, 0.508, 0.670, "Stormwind", { "stocks", "stockade", "stockades", "stormwind stockades" }, 25)
 N("dungeon", "The Deadmines", 1436, 0.419, 0.728, "Westfall", { "vc", "deadmine", "dead mines" }, 200)
 N("town", "Valanaar", 2521, 0.622, 0.726, "Zephras Isle", {}, 250)
-local ZONE_OF = {} -- [uiMapID] = the zone's name (W.PlaceFromBeacon)
+local ZONE_OF = { [2482] = "Mount Hyjal" } -- [uiMapID] = the zone's name (W.PlaceFromBeacon)
 for _, z in ipairs({ { "Alterac Mountains", 1416, "alterac" }, { "Loch Modan", 1432 }, { "Duskwood", 1431 }, { "Westfall", 1436 },
 	{ "Redridge Mountains", 1433, "redridge" }, { "Wetlands", 1437 }, { "Deadwind Pass", 1430, "deadwind" },
 	{ "The Riverglades", 2548 }, { "Shen'dralas", 2652, "shen dralas" }, { "Durotar", 1411 }, { "Mulgore", 1412 },
@@ -1048,13 +1047,16 @@ function readHere()
 		if town then return town.name, town end
 	end
 	local zone = str(call(GetRealZoneText)) or str(call(GetZoneText))
+	p = zone and exact(zone)
+	if not p and mapID and ZONE_OF[mapID] then
+		-- (2.9.9) the zone in this client's language, on its own map. Also when the map has another name or none and the
+		-- zone's text is lost to CleanDest (Cyrillic): never inside an instance, whose map can be the zone outside.
+		local info = W.Plain(call(C_Map.GetMapInfo, mapID))
+		local same = zone and type(info) == "table" and str(info.name) == zone
+		if same or ((not zone or W.CleanDest(zone) == "") and not W.Plain(call(IsInInstance))) then p = exact(ZONE_OF[mapID]) end
+	end
+	if p then return p.name, p end
 	if zone then
-		p = exact(zone)
-		if not p and mapID and ZONE_OF[mapID] then -- (2.9.9) the zone in this client's language, on its own map
-			local info = W.Plain(call(C_Map.GetMapInfo, mapID))
-			if type(info) == "table" and str(info.name) == zone then p = exact(ZONE_OF[mapID]) end
-		end
-		if p then return p.name, p end
 		local clean = W.CleanDest(zone)
 		if clean ~= "" then return clean, nil end
 	end
