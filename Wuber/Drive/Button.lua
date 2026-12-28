@@ -926,7 +926,7 @@ function B.Place(fromTick)
 		if t and t == DR.trade and not t.acceptSoundPlayed and t.money >= plan.acceptMin then
 			t.acceptSoundPlayed = true
 			if not (W.db and W.db.driverSounds == "off") then
-				W.Sound("trade")
+				W.Sound("trade", nil, "payment_ready")
 			end
 		end
 	end

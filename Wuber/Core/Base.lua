@@ -804,6 +804,7 @@ W.DEFAULTS = {
 	soundMaster = false,    -- true: Wuber's sounds play on the Master channel
 	leadSound = true,       -- the sound for a new chat request
 	driverSounds = "all",   -- driver sounds: "all", "fares" (fares only), or "off"
+	soundPack = "game",     -- "game": the game's own sounds; or a pack of Wuber's own (W.SOUND_PACKS)
 	mapPins = true,         -- drivers on the world map
 	lastDest = nil,         -- the destination picked last time
 	rides = {},             -- the rider's trip history, newest last, at most 100 (W.AddTrip)

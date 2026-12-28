@@ -383,7 +383,7 @@ local function build(win)
 	y = section(sound, 6, W.L["Sound"])
 	y = toggleRow(sound, y, "sound", W.L["Sounds"], W.L["Pings, chimes and the summon alert."], W.L["Plays a sound when a driver accepts, when the summon is up, and on milestones."], function() return db().sound ~= false end, function(on) set("sound", on) end)
 	local masterTip = W.L["Wuber's sounds then follow the game's Master volume."]
-	y = toggleRow(sound, y, "soundMaster", W.L["Play Wuber sounds on the Master channel"], W.L["Heard with the game's Sound Effects off."], masterTip, function() return db().soundMaster == true end, function(on) set("soundMaster", on) end)
+	y = toggleRow(sound, y, "soundMaster", W.L["Play Wuber sounds on the Master channel"], W.L["Heard with the game's Sound Effects off."], masterTip, function() return db().soundMaster == true end, function(on) set("soundMaster", on) end) y = PagesMod.soundPackRow(sound, y)
 	local dsTip = W.L["All: fare chimes, rising run notes and request alerts. Fares only: coin chime and rising notes on fares. Off: silent."]
 	local dsr; dsr, y = row(sound, y, W.L["Driver sounds"], W.L["Coin chime and rising notes on every fare."], dsTip, 84)
 	local dsTip1, dsTip2, dsTip3 = W.L["Fare chimes, rising notes and request alerts."], W.L["Coin chime and rising notes on fares only."], W.L["No driver sounds or flashes. Toasts still show."]
@@ -645,7 +645,7 @@ function UI.UpdateSettings()
 	if c.scale and not c.scale.pending then
 		local v = scaleNow()
 		if math.abs((c.scale.value or 0) - v) > 0.001 then c.scale:Set(v) end
-	end if PagesMod.syncSizes then PagesMod.syncSizes() end if c.theme and type(c.theme.Paint) == "function" then c.theme.Paint() end if PagesMod.syncRealmType then PagesMod.syncRealmType() end if PagesMod.syncWinHeight then PagesMod.syncWinHeight() end
+	end if PagesMod.syncSizes then PagesMod.syncSizes() end if c.theme and type(c.theme.Paint) == "function" then c.theme.Paint() end if PagesMod.syncRealmType then PagesMod.syncRealmType() end if PagesMod.syncWinHeight then PagesMod.syncWinHeight() end if PagesMod.syncSoundPack then PagesMod.syncSoundPack() end
 	local n = hiddenCount()
 	if st.hiddenRow and st.lastHidden ~= n then
 		st.lastHidden = n

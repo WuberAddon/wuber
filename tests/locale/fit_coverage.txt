@@ -267,6 +267,7 @@ drawn	By clicks
 drawn	By summon: %s, usually about %s.
 drawn	CLICK THE PORTAL
 drawn	Cabbie
+drawn	Calm
 drawn	Can riders see you?
 drawn	Can't fly to %s? %s summons there · %s.
 drawn	Can't tell yet: no other Wuber heard for %d min
@@ -388,6 +389,7 @@ drawn	Explore: see the flight paths you're missing, who can summon you there, an
 drawn	Explorer
 drawn	FLIGHT MAP
 drawn	FLIGHT PATHS NOTED
+drawn	Fantasy
 drawn	Fares only
 drawn	Favourite driver: %s
 drawn	Favourite drivers online
@@ -427,6 +429,7 @@ drawn	Full
 drawn	GLOW UP now shows only while open as a driver, with a crisp star crown on other players, plus cleaner battleground alerts.
 drawn	GLOW UP: when riders tip, their driver lights up with gold stars over their head.
 drawn	GLOWING
+drawn	Game
 drawn	Gift ride
 drawn	Gifted
 drawn	Gifted %s
@@ -858,6 +861,7 @@ drawn	Something not working?
 drawn	Somewhere else
 drawn	Sound %s · effects %s · badges %s
 drawn	Sound and effects
+drawn	Sound pack
 drawn	Sounds
 drawn	Spent %s
 drawn	Start
@@ -991,6 +995,7 @@ drawn	Update card
 drawn	Usually %s
 drawn	Usually here %s
 drawn	VIG
+drawn	Varied
 drawn	Very Important Geezer
 drawn	WUBER HOUR
 drawn	WUBER HOUR (4:20pm-5:20pm realm time): 67s fare cap, half-price 2g 50s BALLER tip, top-of-list placement, and new badges.

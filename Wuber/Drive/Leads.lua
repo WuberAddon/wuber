@@ -382,7 +382,7 @@ local function ringLead()
 	local now = GetTime()
 	if lastLeadSoundAt and now - lastLeadSoundAt < (DR.LEAD_SOUND_GAP or 3) then return false end
 	lastLeadSoundAt = now
-	W.Sound("lead")
+	W.Sound("lead", nil, "chat_request")
 	return true
 end
 
@@ -455,7 +455,7 @@ function Mod.RaidJoinSound(roster, isOpen, now)
 				and not (DR.NeverRider and DR.NeverRider(m.key))
 				and now - lastJoinSoundAt >= JOIN_SOUND_CD
 				and (DR.customers[m.key] or not buyerWaits()) then -- (a rider on the list asked this driver: always heard)
-				W.Sound("invite")
+				W.Sound("invite", nil, "rider_joined")
 				lastJoinSoundAt = now
 				played = true
 			end

@@ -280,6 +280,8 @@ local PROBES = {
 		get = function(W) return W.db.sound ~= false end },
 	{ key = "soundMaster", sec = "sound", adv = false, kind = "toggle",
 		get = function(W) return W.db.soundMaster == true end },
+	{ key = "soundPack", sec = "sound", adv = false, kind = "segmented", alt = "calm",
+		get = function(W) return W.db.soundPack or "game" end },
 	{ key = "driverSounds", sec = "sound", adv = false, kind = "segmented", alt = "fares",
 		get = function(W) return W.db.driverSounds or "all" end },
 	{ key = "leadSound", sec = "sound", adv = false, kind = "toggle",
