@@ -6,13 +6,13 @@
 --   no typed width on a translated label. Every button refuses in combat ("After combat").
 -- API: Eats.Console, Eats.RefreshConsole, Eats.CONSOLE_WORDS, Eats.AdvertTarget
 -- Internals: WORDS, PAD, GAP, HOLDERS, consoles, build, line, place, stockLine, bagRows, refuse, click, commitFee, draw,
---   redraw, drawAdvert, drawTitle, syncSecure
+--   redraw, drawPortals, feeRow, drawAdvert, drawTitle, syncSecure
 -- (2.6.0, E5) console.advert holds the "Advertise deliveries" pill (the secure overlay WuberEatsAdvertButton lies over it
 -- and posts only on the Mage's own click; the pill says why it is muted: "Advert %dm", "In combat", "No channel");
 -- console.title holds the Mage's title (a label: wraps) with its tip "Counted by the Mage's own Wuber."; console.track
 -- is filled by Eats.DrawTrack, which lives in UI/Eats/Tracker.lua. (2.9.2) Behind More: "Invite my buyers so we can find
 -- each other" (Eats.InviteOn / SetInviteOn, Eats.Track; violet while on).
--- Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Net, Eats.Mage
+-- Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Portals, Eats.Net, Eats.Mage
 -- Later: UI.Eats.Card (the console inside the Ride home card for a Mage), UI.Eats.Shop (Eats.DrawOffers fills
 --   console.offer), Eats.Handover / Track / Advert / Titles (fill the other holders)
 -- Events: listens Listen EATS, Listen SETTINGS, PLAYER_REGEN_ENABLED; fires (none)
@@ -22,7 +22,7 @@
 --
 local _, W = ...
 local Eats = W.Mod("Eats.Core")
-local Mod = W.Module("UI.Eats.Console", { "Eats.Core", "Eats.Switch", "Eats.Items", "Eats.Net", "Eats.Mage" })
+local Mod = W.Module("UI.Eats.Console", { "Eats.Core", "Eats.Switch", "Eats.Items", "Eats.Portals", "Eats.Net", "Eats.Mage" })
 if not Eats.ENABLED then return end
 local T = W.Theme
 
@@ -51,6 +51,10 @@ local WORDS = W.LWords(function() return {
 	more = W.L["More"], -- (2.8.0) drawn on a small T.Pill (T.GrowPill: grows)
 	paused = W.L["Delivering is paused while you are Away."], -- (2.8.2) drawn by the status T.Para line (wraps; the console grows)
 	noSpell = W.L["Learn Conjure Water or Conjure Food to deliver."], -- (2.8.2) drawn by the status T.Para line (wraps; the console grows)
+	portalsOn = W.L["Portals: on"], -- drawn on a full-width T.Pill (T.Box: grows, then wraps)
+	portalsOff = W.L["Portals: off"], -- drawn on a full-width T.Pill (T.Box: grows, then wraps)
+	portalFee = W.L["Fee per portal"], -- drawn by a T.Para line (wraps; the console grows)
+	portalRune = W.L["You need a Rune of Portals."], -- drawn by a T.Para line (wraps; the console grows)
 	invite = W.L["Invite my buyers so we can find each other"], -- (2.9.2) drawn on a full-width T.Pill behind More (T.Box: grows, then wraps)
 } end)
 Eats.CONSOLE_WORDS = WORDS
@@ -78,6 +82,8 @@ local function click(con, what)
 		Eats.SetDelivering(not Eats.Delivering())
 	elseif what == "water" or what == "food" then
 		Eats.SetReady(what, not Eats.Ready(what))
+	elseif what == "portals" then
+		Eats.SetPortalsOn(not Eats.PortalsOn())
 	elseif what == "invite" and type(Eats.SetInviteOn) == "function" then
 		Eats.SetInviteOn(not Eats.InviteOn())
 	end
@@ -88,6 +94,13 @@ local function commitFee(con, text)
 	if refuse(con) then return end
 	local copper = W.ParseMoney(text)
 	if copper then Eats.SetFee(copper) end
+	Eats.RefreshConsole()
+end
+
+local function commitPortalFee(con, text)
+	if refuse(con) then return end
+	local copper = W.ParseMoney(text)
+	if copper then Eats.SetPortalFee(copper) end
 	Eats.RefreshConsole()
 end
 
@@ -133,6 +146,13 @@ local function build(holder, width)
 	con.fee = T.Field(con, 160, 32, { max = 16, get = function() return W.Money(Eats.Fee()) end,
 		onCommit = function(text) Eats.Safe("fee", commitFee, con, text) end })
 	con.fee:Hide()
+	-- portals: the switch, the capitals this Mage can open, the fee per portal (only for a Mage who has learned one)
+	con.portals = pill(con, inner, WORDS.portalsOff, "portals")
+	con.portalLine = T.Para(con, "sub", "white", inner)
+	con.portalFeeLabel = T.Para(con, "sub", "muted", inner - 170, "medium")
+	con.portalFee = T.Field(con, 160, 32, { max = 16, get = function() return W.Money(Eats.PortalFee() or 0) end,
+		onCommit = function(text) Eats.Safe("portal-fee", commitPortalFee, con, text) end })
+	con.portalFee:Hide()
 	-- the holders later screens fill (empty and hidden until then)
 	for _, name in ipairs(HOLDERS) do
 		local f = CreateFrame("Frame", nil, con)
@@ -264,6 +284,39 @@ local function busy()
 	return false
 end
 
+-- a fee's row: its label at the left, the box at the right (or both hidden); returns the y below it
+local function feeRow(con, label, box, text, shown, y)
+	if not shown then
+		label:Hide()
+		box:Hide()
+		return y
+	end
+	if type(box.Sync) == "function" then box:Sync() end
+	anchor(box, "TOPRIGHT", con, "TOPRIGHT", -PAD, -y)
+	box:Show()
+	label:ClearAllPoints()
+	label:SetPoint("TOPLEFT", con, "TOPLEFT", PAD, -(y + 8))
+	label:SetPoint("TOPRIGHT", con, "TOPRIGHT", -(PAD + 170), -(y + 8))
+	local lh = tonumber(label:SetPara(text)) or 14
+	label:Show()
+	return y + math.max((tonumber((box:GetHeight())) or 32), lh + 8) + GAP
+end
+
+-- the portals' part of the console; returns the y below it
+local function drawPortals(con, shown, y)
+	local known = shown and Eats.KnownPortals() or ""
+	local on = known ~= "" and Eats.PortalsOn()
+	if known ~= "" then
+		con.portals:SetLabel(on and WORDS.portalsOn or WORDS.portalsOff)
+		con.portals:SetStyle(on and "violet" or "dark")
+		T.Tip(con.portals, on and WORDS.portalsOn or WORDS.portalsOff)
+	end
+	y = place(con, con.portals, known ~= "", y)
+	local ready = on and Eats.PortalsReady() or ""
+	y = line(con, con.portalLine, on and (ready ~= "" and Eats.PortalCities(ready) or WORDS.portalRune) or nil, y)
+	return feeRow(con, con.portalFeeLabel, con.portalFee, WORDS.portalFee, on, y)
+end
+
 -- (2.8.0, the V4 design) top: "Wuber Eats" and Delivering on/off; an order going: the order, the hand-over and the map
 -- first; else the bags on one line, the fee on one row and Advertise deliveries in gold; More: You can make, the cap line
 -- and the title (with an order going also the bags, the fee and the advert)
@@ -352,20 +405,8 @@ local function draw(con)
 		con.foodReady:Hide()
 	end
 	-- the fee: its label at the left, the box at the right
-	if showStock then
-		if type(con.fee.Sync) == "function" then con.fee:Sync() end
-		anchor(con.fee, "TOPRIGHT", con, "TOPRIGHT", -PAD, -y)
-		con.fee:Show()
-		con.feeLabel:ClearAllPoints()
-		con.feeLabel:SetPoint("TOPLEFT", con, "TOPLEFT", PAD, -(y + 8))
-		con.feeLabel:SetPoint("TOPRIGHT", con, "TOPRIGHT", -(PAD + 170), -(y + 8))
-		local lh = tonumber(con.feeLabel:SetPara(WORDS.fee)) or 14
-		con.feeLabel:Show()
-		y = y + math.max((tonumber((con.fee:GetHeight())) or 32), lh + 8) + GAP
-	else
-		con.feeLabel:Hide()
-		con.fee:Hide()
-	end
+	y = feeRow(con, con.feeLabel, con.fee, WORDS.fee, showStock, y)
+	y = drawPortals(con, showStock, y)
 	-- Advertise deliveries (gold while it can post)
 	drawAdvert(con, signed and (not going or more))
 	if con.advert:IsShown() then y = place(con, con.advert, true, y) end

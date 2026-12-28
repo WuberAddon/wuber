@@ -218,6 +218,8 @@ A second set of channel names, used only while the first ones do not work for a 
 | (2.8.3) ... it is tried this long after Wuber Eats opened while the channel name is still being joined, then given up until the next opening. | `EATS.ASK_TRY` | 20 | `Wuber/Eats/Net.lua` |
 | (2.8.3) A Delivering Mage answers asks with her normal beacon (on the channel) at most once in this many seconds. | `EATS.ASK_ANSWER_GAP` | 15 | `Wuber/Eats/Net.lua` |
 
+A portal order adds one short whisper to its buyer each time the Mage has cast that portal ("it is open"), and two fields to the beacon of a Mage who offers portals; the switch or the portal fee changed brings the next beacon forward to 2 seconds later, one for several changes.
+
 Every Eats message is under 80 bytes and goes through the shared send budget below; order messages go by addon whisper only, to one player.
 
 Two more limits of the order flow (Wuber/Eats/Order.lua, in Eats.TUNE): a client answers a message about an order it no longer knows (a /reload forgets orders) with one cancel per order id, at most 20 such answers in a session (answeredMax); and an accepted order ends by itself after 30 minutes (orderMax), with one cancel to the other side.

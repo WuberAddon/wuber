@@ -11,12 +11,12 @@
 --   buyer; the secure overlay WuberEatsTargetButton of UI.Secure lies over it out of combat: Eats.TargetPill,
 --   Eats.TargetMacro "/target <buyer>", Eats.TargetClicked). Eats.InviteBlock and Eats.InviteBuyer live in Eats/Track.lua
 --   (loaded before this file).
--- API: Eats.DrawHandover, Eats.DrawStrip, Eats.HANDOVER_WORDS, Eats.TargetPill, Eats.TargetMacro, Eats.TargetClicked
--- Internals: WORDS, TAG_WORDS, GAP, READY, WAIT, made, mages, plainCall, refresh, mageOrder, targetIsBuyer, inRange, put, pill, buildMage,
+-- API: Eats.DrawHandover, Eats.DrawStrip, Eats.HANDOVER_WORDS, Eats.TargetPill, Eats.TargetMacro, Eats.TargetClicked, Eats.PortalPill
+-- Internals: drawPortal, portalHint, WORDS, TAG_WORDS, GAP, READY, WAIT, made, mages, plainCall, refresh, mageOrder, targetIsBuyer, inRange, put, pill, buildMage,
 --   openClick, buildStrip, starRow, paintStars, againWhy
 --   (2.9.9) s.askFee: the fee "Order again" was told is asked now; it is on the button and the most the next press orders at.
 --   Before that the button says none and stands for the fee just paid.
--- Uses: UI.Kit, Eats.Core, Eats.Switch, Eats.Net, Eats.Order, Eats.Handover
+-- Uses: UI.Kit, Eats.Core, Eats.Switch, Eats.Portals, Eats.Net, Eats.Order, Eats.Handover, Eats.PortalRun
 -- Later: UI.Secure (WuberEatsTargetButton), UI.Eats.Console (calls Eats.DrawHandover for console.handover), UI.Eats.Shop (calls Eats.DrawStrip under the
 --   buyer's status)
 -- Events: listens PLAYER_TARGET_CHANGED, PLAYER_REGEN_ENABLED; fires (none)
@@ -26,7 +26,7 @@
 --
 local _, W = ...
 local Eats = W.Mod("Eats.Core")
-local Mod = W.Module("UI.Eats.Handover", { "UI.Kit", "Eats.Core", "Eats.Switch", "Eats.Net", "Eats.Order", "Eats.Handover" })
+local Mod = W.Module("UI.Eats.Handover", { "UI.Kit", "Eats.Core", "Eats.Switch", "Eats.Portals", "Eats.Net", "Eats.Order", "Eats.Handover", "Eats.PortalRun" })
 if not Eats.ENABLED then return end
 local T = W.Theme
 local now = W.Mod("UI.Kit").now
@@ -45,6 +45,13 @@ local WORDS = W.LWords(function() return {
 	prompt = W.L["Rate your delivery"], -- drawn by a T.Para line (wraps; the card grows)
 	tap = W.L["Tap a star"], -- drawn by a T.Para line (wraps; the card grows)
 	thanks = W.L["Thanks for rating"], -- drawn by a T.Para line (wraps; the card grows)
+	feeFirst = W.L["Take the fee first, then open the portal."], -- drawn by a T.Para line (wraps; the console grows)
+	traded = W.L["The trade went through. Open the portal."], -- drawn by a T.Para line (wraps; the console grows)
+	needGroup = W.L["The portal only works for your group. Invite them first."], -- drawn by a T.Para line (wraps; the console grows)
+	needRune = W.L["You need a Rune of Portals."], -- drawn by a T.Para line (wraps; the console grows)
+	portalUp = W.L["The portal is open. Waiting for them to arrive."], -- drawn by a T.Para line (wraps; the console grows)
+	portalGone = W.L["The portal has closed. Open it again, or press Done."], -- drawn by a T.Para line (wraps; the console grows)
+	done = W.L["Done"], -- drawn on a full-width T.Pill (T.Box: grows, then wraps)
 	again = W.L["Order again"], -- drawn on a full-width T.Pill (T.Box: grows, then wraps)
 	combat = W.L["After combat"], -- drawn by a T.Para line (wraps; the card or console grows)
 } end)
@@ -165,6 +172,16 @@ local function buildMage(holder, inner)
 		if W.InCombat() then h.note = WORDS.combat end -- (out of combat the secure overlay takes the click)
 		refresh()
 	end)
+	-- a portal order: what to do next, "Portal to <city>" (backed by the secure overlay WuberEatsPortalButton) and Done
+	h.portalLine = T.Para(holder, "sub", "gold", inner, "medium")
+	h.portal = pill(holder, inner, "", "primary", "eats-portal", function()
+		if W.InCombat() then h.note = WORDS.combat end -- (out of combat the secure overlay takes the click)
+		refresh()
+	end)
+	h.done = pill(holder, inner, WORDS.done, "dark", "eats-portal-done", function()
+		if W.InCombat() then h.note = WORDS.combat elseif h.id then h.note = nil Eats.PortalDone(h.id) end
+		refresh()
+	end)
 	h.note = nil
 	h.noteLine = T.Para(holder, "sub", "muted", inner)
 	h.others = {}
@@ -173,6 +190,29 @@ local function buildMage(holder, inner)
 	made[#made + 1] = h
 	mages[#mages + 1] = h
 	return h
+end
+
+-- the Mage's next step of a portal order, in words
+local function portalHint(o)
+	local _, why = Eats.PortalMacro()
+	if Eats.PortalOpen(o.id) then return WORDS.portalUp end
+	if why == "group" then return WORDS.needGroup end
+	if why == "rune" then return WORDS.needRune end
+	if Eats.PortalOpened(o.id) then return WORDS.portalGone end
+	return Eats.Traded(o.id) and WORDS.traded or WORDS.feeFirst
+end
+
+local function drawPortal(holder, h, o, y)
+	local p = Eats.PortalOrder(o)
+	y = put(holder, h.portalLine, p and portalHint(o) or nil, y)
+	if p then
+		local label = Eats.PortalText(p)
+		h.portal:SetLabel(label)
+		T.Tip(h.portal, label)
+		h.portal:SetStyle((Eats.PortalMacro() and not Eats.PortalOpen(o.id)) and "primary" or "dark")
+	end
+	y = put(holder, h.portal, p ~= nil, y)
+	return put(holder, h.done, p ~= nil and Eats.PortalOpened(o.id), y)
 end
 
 -- Eats.DrawHandover(holder, inner): the hand-over of the Mage's accepted order in console.handover (shown and sized
@@ -188,7 +228,7 @@ function Eats.DrawHandover(holder, inner)
 	end
 	h.id = o.id
 	local y = 0
-	y = put(holder, h.byHand, Eats.ByHandText(o), y)
+	y = put(holder, h.byHand, not Eats.Traded(o.id) and Eats.ByHandText(o) or nil, y)
 	-- (2.9.2) Invite <buyer> while the buyer is not in the group (shown when an invite can go, or only combat is in the way)
 	local who = W.ShowName(tostring(o.buyerName or "?"), "rider", "as")
 	local block = "order"
@@ -208,6 +248,7 @@ function Eats.DrawHandover(holder, inner)
 		T.Tip(h.target, label)
 	end
 	y = put(holder, h.target, showTarget, y)
+	y = drawPortal(holder, h, o, y)
 	local ticks = Eats.TradeTicks(o.id)
 	for i, fs in ipairs(h.ticks) do
 		local r = o.rows[i]
@@ -282,6 +323,7 @@ local function againWhy(why, secs)
 	if why == "limit" then return W.L["Too many orders. Try again in a few minutes."] end -- drawn by a T.Para line (wraps)
 	if why == "zone" then return W.L["The game didn't say which zone you're in"] end -- drawn by a T.Para line (wraps)
 	if why == "mage" then return W.L["That Mage isn't delivering any more"] end -- drawn by a T.Para line (wraps)
+	if why == "here" then return W.L["You're already there"] end -- drawn by a T.Para line (wraps)
 	if why == "send" then return W.L["Orders aren't getting through on this client"] end -- drawn by a T.Para line (wraps)
 	if why == "fee" then return W.L["Their price has just changed."] end -- drawn by a T.Para line (wraps)
 	return nil
@@ -291,6 +333,7 @@ local function buildStrip(holder, inner)
 	local s = CreateFrame("Frame", nil, holder)
 	s:SetSize(inner, 1)
 	s.typeLine = T.Para(s, "body", "gold", inner, "medium") -- (2.8.0) "Type 50s" in gold: what the buyer does next
+	s.portalLine = T.Para(s, "body", "white", inner, "medium") -- a portal order: it is open, click it
 	s.warnLine = T.Para(s, "sub", "red", inner)
 	s.got = pill(s, inner, WORDS.got, "primary", "eats-got", function()
 		if W.InCombat() then s.note = WORDS.combat elseif s.id then s.note = nil Eats.GotIt(s.id) end
@@ -346,10 +389,13 @@ function Eats.DrawStrip(holder, o, y)
 	if o.state == "accepted" then
 		local warn, notMage
 		if type(Eats.TradeWarning) == "function" then warn, notMage = Eats.TradeWarning(o.id) end
-		yy = put(s, s.typeLine, not notMage and Eats.ByHandText(o) or nil, yy) -- (never "Type 50s" under somebody else's trade)
+		yy = put(s, s.typeLine, not notMage and not Eats.Traded(o.id) and Eats.ByHandText(o) or nil, yy) -- (never "Type 50s" under somebody else's trade)
 		yy = put(s, s.warnLine, warn, yy)
-		yy = put(s, s.got, true, yy)
+		local portal = Eats.PortalOrder(o)
+		yy = put(s, s.portalLine, (portal and Eats.PortalOpen(o.id)) and W.Lf("Your portal to %s is open. Click it within a minute.", Eats.PortalCity(portal)) or nil, yy) -- drawn by a T.Para line (wraps; the card grows)
+		yy = put(s, s.got, not portal or Eats.PortalOpened(o.id), yy) -- (a portal: nothing to have got before it opened)
 	else
+		s.portalLine:Hide()
 		s.typeLine:Hide()
 		s.warnLine:Hide()
 		s.got:Hide()
@@ -392,6 +438,16 @@ function Eats.TargetPill()
 	if not o or targetIsBuyer(o) then return nil end
 	for _, h in ipairs(mages) do
 		if h.id == o.id and h.target:IsVisible() then return h.target end
+	end
+	return nil
+end
+
+-- Eats.PortalPill() -> the shown "Portal to <city>" pill the secure overlay may lie over now (the cast can go), else nil
+function Eats.PortalPill()
+	if W.InCombat() or not Eats.IsOn() or not Eats.PortalMacro() then return nil end
+	local o = mageOrder()
+	for _, h in ipairs(mages) do
+		if o and h.id == o.id and h.portal:IsVisible() then return h.portal end
 	end
 	return nil
 end

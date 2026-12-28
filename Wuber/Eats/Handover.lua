@@ -15,11 +15,11 @@
 --   A small tally in WuberDB.eats (counts plus pairs, which saves for 7 days which buyers have rated; no positions, no ids).
 --   Eats never calls W.AddTrip: an order is not a ride.
 -- API: Eats.PROVEN_BUILDS, Eats.TradeOpenable, Eats.ByHandText, Eats.TradeTicks, Eats.TradeWarning, Eats.ActiveOrder,
---   Eats.GotIt, Eats.Refused, Eats.ClearRefused, Eats.Seen, Eats.Rate, Eats.Rated, Eats.Tally, Eats.TAGS
+--   Eats.GotIt, Eats.Traded, Eats.Refused, Eats.ClearRefused, Eats.Seen, Eats.Rate, Eats.Rated, Eats.Tally, Eats.TAGS
 -- Internals: REFUSALS, watch, other, seen, rated, refused, verified, pending, clock, stamp, dayOf, tally, bump, mine, conjured,
 --   partner, targetKey, orderWith, known, notMyMage, onShow, goods, onGoods, onAccept, prove, onInfo, check, onClosed, onBags, onError,
 --   refusedOrder, proveBuyer, proveMage, heardG, countRating, heardT, slotItem
--- Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Net, Eats.Order
+-- Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Portals, Eats.Net, Eats.Order
 -- Later: UI.Eats.Handover (the Mage's hand-over on the console, the buyer's strip and the stars), Eats.Titles (reads
 --   Eats.Tally().verified), Net.Rides (W.RideTrader, W.RideActive), Drive.Core (DR.IsCrewKey, DR.customers), UI.Toasts (UI.Toast)
 -- Events: listens TRADE_SHOW, TRADE_CLOSED, TRADE_REQUEST_CANCEL, TRADE_PLAYER_ITEM_CHANGED, TRADE_TARGET_ITEM_CHANGED,
@@ -31,7 +31,7 @@
 --
 local _, W = ...
 local Eats = W.Mod("Eats.Core")
-local Mod = W.Module("Eats.Handover", { "Eats.Core", "Eats.Switch", "Eats.Items", "Eats.Net", "Eats.Order" })
+local Mod = W.Module("Eats.Handover", { "Eats.Core", "Eats.Switch", "Eats.Items", "Eats.Portals", "Eats.Net", "Eats.Order" })
 if not Eats.ENABLED then return end
 
 Eats.TUNE.proofWait = 5 -- seconds after the trade closed in which the game's "trade complete" line or a bag change counts
@@ -52,7 +52,8 @@ local watch = nil    -- the trade window with an order's other party: { id, role
                      -- (goods: the Mage's side of the window last read as holding something (true), empty (false) or
                      -- not readable (nil); session only)
 local other = nil    -- the buyer's order id while a trade window is open with somebody who is not its Mage (session only)
-local seen = {}      -- id -> "trade" | "buyer": this client saw the delivery (session only)
+local traded = {}    -- id -> true: a portal order whose trade the game said completed (never the delivery; session only)
+local seen = {}      -- id -> "trade" | "buyer" | "portal": this client saw the delivery (session only)
 local rated = {}     -- id -> stars given (the buyer) or heard (the Mage), once per order (session only)
 local refused = {}   -- id -> true: the game refused the trade (the Mage's side, session only)
 local verified = {}  -- id -> true: counted in the Mage's verified tally (session only)
@@ -179,7 +180,7 @@ local function onShow()
 		end
 		return
 	end
-	watch = { id = o.id, role = o.role, before = conjured() }
+	watch = { id = o.id, role = o.role, portal = Eats.PortalRow(o.rows) ~= nil, before = conjured() }
 	W.Fire("EATS", "trade")
 end
 
@@ -230,6 +231,8 @@ local function proveBuyer(id, how)
 	return true
 end
 
+Mod.proveBuyer = proveBuyer
+
 -- the Mage's own client saw it go: delivered (unless the buyer's word came first) and verified, once per order
 local function proveMage(id)
 	local o = Eats.Order(id)
@@ -246,6 +249,10 @@ end
 local function prove(wt)
 	if watch ~= wt then return end
 	watch = nil
+	if wt.portal then -- (a trade is only the fee: the portal itself is the delivery, Eats.PortalRun)
+		traded[wt.id] = true
+		return
+	end
 	if wt.role == "buyer" then proveBuyer(wt.id, "trade") else proveMage(wt.id) end
 end
 
@@ -264,7 +271,7 @@ local function onInfo(a, b)
 	local done = W.Plain(rawget(_G, "ERR_TRADE_COMPLETE"))
 	if type(msg) ~= "string" or type(done) ~= "string" or done == "" or msg ~= done then return end
 	if wt.closedAt and clock() - wt.closedAt > Eats.TUNE.proofWait then return end
-	if wt.goods == false then return end
+	if wt.goods == false and not wt.portal then return end
 	wt.complete = true
 	if wt.closedAt then prove(wt) end
 end
@@ -274,7 +281,7 @@ end
 -- never (1, 1)) and no cancel arrived (TRADE_REQUEST_CANCEL / ERR_TRADE_CANCELLED)
 local function check()
 	local wt = watch
-	if not (wt and wt.closedAt) then return end
+	if not (wt and wt.closedAt) or wt.portal then return end
 	if clock() - wt.closedAt > Eats.TUNE.proofWait then
 		watch = nil
 		return
@@ -337,7 +344,7 @@ function Eats.TradeTicks(id)
 	local wt = watch
 	if not (wt and wt.id == id and wt.role == "mage" and not wt.closedAt) then return nil end
 	local o = Eats.Order(id)
-	if not o then return nil end
+	if not o or wt.portal then return nil end
 	local stackSize = tonumber(Eats.TUNE.stackSize) or 20
 	local haveKind, haveId = { water = 0, food = 0 }, {}
 	local ok = pcall(function()
@@ -394,7 +401,7 @@ function Eats.TradeWarning(id)
 		return nil
 	end
 	local wt = watch
-	if not (wt and wt.id == id and wt.role == "buyer" and not wt.closedAt) then return nil end
+	if not (wt and wt.id == id and wt.role == "buyer" and not wt.closedAt) or wt.portal then return nil end
 	local o = Eats.Order(id)
 	if not (o and o.role == "buyer" and o.state == "accepted") then return nil end
 	local items = {}
@@ -471,6 +478,9 @@ function Eats.GotIt(id)
 	if W.InCombat() then return false end
 	return proveBuyer(W.Plain(id) or "", "buyer")
 end
+
+-- Eats.Traded(id) -> true once the game said that the trade for a portal order went through (what was in it is not claimed)
+function Eats.Traded(id) return traded[W.Plain(id) or ""] == true end
 
 function Eats.Refused(id) return refused[W.Plain(id) or ""] == true end
 function Eats.ClearRefused(id)

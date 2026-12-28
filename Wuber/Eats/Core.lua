@@ -3,7 +3,7 @@
 --   W.Eats only when the code switch in Eats/Switch.lua is on), the error budget (Eats.Safe), the state for this session
 --   (Eats.State, Eats.IsOn, Eats.CardState), the tunables in one table and the protocol letter.
 -- API: Eats.Safe, Eats.State, Eats.IsOn, Eats.CardState, Eats.Built, Eats.TUNE, Eats.PROTO, Eats.errors, Eats.broken
--- Internals: count
+-- Internals: count, none, empty
 -- Uses: (none: Core via W)
 -- Later: Eats.Switch (Eats.ENABLED, W.Eats), Eats.Probe (Eats.probe), UI.Eats.Card (Eats.RefreshCard)
 -- Events: listens (none); fires EATS ("off" once the error budget is spent)
@@ -31,6 +31,14 @@ Eats.PROTO = "e1"
 
 Eats.errors = 0      -- Lua errors inside Eats this session (never saved)
 Eats.broken = false  -- true once the budget is spent: off until the next login (never saved)
+
+-- a /reload right after the update keeps the old file list: without Eats/Portals.lua and Eats/PortalRun.lua (which replace
+-- these) nobody offers or orders a portal and the rest of Wuber Eats works as before
+local function none() return nil end
+local function empty() return "" end
+Eats.PortalOf, Eats.PortalRow, Eats.PortalOrder, Eats.PortalFee, Eats.CourierHasPortal = none, none, none, none, none
+Eats.PortalKeys, Eats.PortalsReady, Eats.KnownPortals = empty, empty, empty
+function Eats.RowsFee(c) return tonumber(c.fee) end
 
 -- the code switch is on (Eats/Switch.lua): Eats is built into this Wuber
 function Eats.Built() return Eats.ENABLED == true end

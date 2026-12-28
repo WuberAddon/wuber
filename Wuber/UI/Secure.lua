@@ -4,7 +4,8 @@
 --   WuberEatsAdvertButton (which = "eats"), over the Mage's "Advertise deliveries" pill (W.Eats, guarded: made only when
 --   Wuber Eats is built in, never shown in combat; the line is set only in the click itself from Eats.AdvertPlan).
 --   (2.9.2) WuberEatsTargetButton (which = "eatsTarget") over the Mage's "Target <buyer>" pill: "/target <buyer>" from
---   Eats.TargetMacro, set only in the click, out of combat.
+--   Eats.TargetMacro, set only in the click, out of combat. WuberEatsPortalButton (which = "eatsPortal") over the Mage's
+--   "Portal to <city>" pill: "/cast <portal spell>" from Eats.PortalMacro, the same way.
 -- API: UI.SyncSecure, UI.ArmPlaceRequest, UI.RequestButtonState, UI.RequestButtonLine, UI.RequestMissed
 -- Internals: BLOCK_TEXT, blockToast, buildSecure, cardBlock, cardSeen, cardToast, clickBlock, combatRequest, doCancel, hideOverlays,
 --   requestBlock, requestMacro, settleLater, priceHeld, animHolds, mouseFoci, frameLabel, clickBlocker, placeSaid, ui.placePrice
@@ -421,6 +422,15 @@ local function overlayTarget(which, sheetUp)
 		if type(Ea) ~= "table" or type(Ea.TargetPill) ~= "function" then return nil end
 		return call(Ea.TargetPill)
 	end
+	if which == "eatsPortal" then
+		-- the Mage's "Portal to <city>" pill (Wuber Eats' hand-over), wherever it is drawn
+		if win and win:IsShown() and (ui.moving or ui.splashing or ui.settingsOpen or ui.closing or now() < ui.animUntil) then
+			return nil
+		end
+		local Ea = W.Eats
+		if type(Ea) ~= "table" or type(Ea.PortalPill) ~= "function" then return nil end
+		return call(Ea.PortalPill)
+	end
 	if not (win and win:IsShown()) or ui.moving or ui.splashing or ui.settingsOpen or ui.closing then return nil end
 	if animHolds(which) then return nil end
 	if which == "heard" then
@@ -740,6 +750,7 @@ local function runSync()
 	if secure.advert then placeOverlay(secure.advert, not sheetUp and overlayTarget("advert", false) or nil) end
 	if secure.eats then placeOverlay(secure.eats, not sheetUp and overlayTarget("eats", false) or nil) end
 	if secure.eatsTarget then placeOverlay(secure.eatsTarget, not sheetUp and overlayTarget("eatsTarget", false) or nil) end
+	if secure.eatsPortal then placeOverlay(secure.eatsPortal, not sheetUp and overlayTarget("eatsPortal", false) or nil) end
 	if secure.share then placeOverlay(secure.share, not sheetUp and overlayTarget("share", false) or nil) end
 	if secure.heard then placeOverlay(secure.heard, not sheetUp and overlayTarget("heard", false) or nil) end
 	if secure.scrollKick then placeOverlay(secure.scrollKick, not sheetUp and overlayTarget("scrollKick", false) or nil) end
@@ -965,6 +976,25 @@ local function buildSecure()
 			elseif type(Ea) == "table" and type(Ea.RefreshConsole) == "function" then
 				call(Ea.RefreshConsole)
 			end
+		end)
+	end
+	-- the Mage's "Portal to <city>": "/cast <portal spell>" (W.Eats.PortalMacro), set only in the click itself, emptied after;
+	-- never in combat
+	if type(W.Eats) == "table" then
+		secure.eatsPortal = makeSecure("WuberEatsPortalButton", function(self, _, down)
+			self.armed = nil
+			if down or inCombat() then return end
+			self:SetAttribute("macrotext", "")
+			local Ea = W.Eats
+			if type(Ea) ~= "table" or type(Ea.PortalMacro) ~= "function" or overlayTarget("eatsPortal") == nil then return end
+			local macro = S(call(Ea.PortalMacro))
+			if not macro or #macro > 255 or not macro:match("^/cast %S") or macro:sub(7):find("[%c|;/\\%[%]]") then return end
+			self:SetAttribute("type", "macro")
+			self:SetAttribute("macrotext", macro)
+			self.armed = true
+		end, function()
+			local Ea = W.Eats
+			if type(Ea) == "table" and type(Ea.PortalClicked) == "function" then call(Ea.PortalClicked) end
 		end)
 	end
 	-- the share pills: "/p <line>", "/ra <line>", or "/g <line>" (guild pills),

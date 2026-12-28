@@ -181,6 +181,7 @@ local function delivered(id)
 end
 Mod.delivered = delivered
 
-W.Listen("EATS", function(what, id)
-	if what == "delivered" then Eats.Safe("title", delivered, id) end
+W.Listen("EATS", function(what, id, how)
+	-- (a portal only the Mage calls done, Eats.PortalDone, does not count)
+	if what == "delivered" and how ~= "mage" then Eats.Safe("title", delivered, id) end
 end)

@@ -6,8 +6,8 @@
 --   Eats.SUBS, Eats.EncodeAsk, Eats.DecodeAsk, Eats.SendAsk
 -- Internals: EATS, SUBS, OPTIONAL_TAIL, READ, WRITE, WHY, STAGES, handlers, int, idOk, rowsIn, rowsOut, fieldsOf, beaconFields,
 --   dispatch, heardO, heardE
--- Uses: Eats.Core, Eats.Switch, Eats.Items
--- Later: Eats.Mage (E), Eats.Order (o a d x), Eats.Handover (t g), Eats.Track (w m): each registers through Eats.On
+-- Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Portals
+-- Later: Eats.Mage (E), Eats.Order (o a d x), Eats.Handover (t g), Eats.Track (w m), Eats.PortalRun (p): each registers through Eats.On
 -- Events: listens login; fires (none)
 -- Standalone: no
 -- Test: tests/eats/net_test.lua
@@ -17,6 +17,8 @@
 --   E~<proto>~e1~<on 1|0>~<faction H|A>~<water>~<food>~<fee copper>~<zone map id>~<title rank 0-6>     (< 40 bytes)
 --   water / food: a count from the bags (0-999), or "r" (ready, set by hand: no conjured id found, design U1).
 --   on 0: the Mage stopped Delivering (the buyer drops the row at once).
+--   fields 13 and 14, only from a Mage who offers portals: the capitals' letters (Eats.PORTALS, "SID") and the fee per
+--   portal in copper. An older Wuber ignores them.
 -- (2.8.3) Kind E, the buyer's ask ("any Mages?"), over the channel only:
 --   E~<proto>~e1~a~<faction H|A>                                                                          (< 20 bytes)
 --   sent when a buyer opens Wuber Eats, at most once in EATS.ASK_EVERY s; a Delivering Mage of that faction answers it
@@ -36,12 +38,14 @@
 --                          cap (as on w), scroll (optional, as on a)
 --   t rating   id, stars 1-5, tag id (0-99, empty: none)
 --   g the buyer's "I got it"   id
+--   p the Mage's portal is open   id
+--   (o) a portal is one row of one, alone: "pSx1" (p and the capital's letter). An older Wuber drops such an order silently.
 -- An unknown sub-letter, a protocol other than e1 or a malformed field: dropped silently. Extra fields at the end are
 -- ignored (a later version may add some). A handler gets (msg, sender): sender = { key, name, addr } as the game reported
 -- it; no Eats message carries a player name. Nothing is heard or sent while Eats.IsOn() is false.
 local _, W = ...
 local Eats = W.Mod("Eats.Core")
-local Mod = W.Module("Eats.Net", { "Eats.Core", "Eats.Switch", "Eats.Items" })
+local Mod = W.Module("Eats.Net", { "Eats.Core", "Eats.Switch", "Eats.Items", "Eats.Portals" })
 if not Eats.ENABLED then return end
 
 -- every Eats limit (later Eats jobs only read them); docs/POLITE-SENDING.md lists each one (tests/polestar/p19)
@@ -79,6 +83,7 @@ local SUBS = {
 	m = { "id", "stage", "map", "x", "y", "cap", "scroll" },
 	t = { "id", "stars", "tag" },
 	g = { "id" },
+	p = { "id" },
 }
 Eats.SUBS = SUBS
 local WHY = { d = { b = true, n = true, f = true, s = true, d = true }, x = { c = true, o = true, t = true, r = true, h = true } }
@@ -107,7 +112,9 @@ local function rowsIn(s)
 		local item, n = part:match("^(%w+)x(%d)$")
 		if not item then return nil end
 		n = tonumber(n)
-		if item ~= "w" and item ~= "f" then
+		if Eats.PortalOf(item) then
+			if s ~= item .. "x1" then return nil end -- (a portal is an order of its own)
+		elseif item ~= "w" and item ~= "f" then
 			item = int(item, 1, 999999)
 			if not (item and Eats.IsConjured(item)) then return nil end
 		end
@@ -242,6 +249,11 @@ local function beaconFields(t)
 		for i = 9, 11 do out[i] = out[i] or "" end
 		out[12] = t.claim
 	end
+	local portals, pfee = Eats.PortalKeys(t.portals, fac), tonumber(t.portalFee)
+	if portals ~= "" and pfee and pfee >= 1 and pfee <= EATS.MAX_FEE then
+		for i = 9, 12 do out[i] = out[i] or "" end
+		out[13], out[14] = portals, string.format("%d", math.floor(pfee))
+	end
 	return out
 end
 
@@ -274,7 +286,9 @@ function Eats.DecodeBeacon(f)
 	local readyFood = r11 ~= "" and int(r11, 0, 127) or nil
 	local claim = W.Plain(f[12])
 	claim = type(claim) == "string" and #claim <= 9 and claim:match("^%u%d+$") or nil
-	return { claim = claim, on = on == "1", faction = fac, water = water, food = food, fee = fee, map = map > 0 and map or nil, rank = rank,
+	local portalFee = int(f[14], 1, EATS.MAX_FEE)
+	local portals = portalFee and Eats.PortalKeys(W.Plain(f[13]), fac) or ""
+	return { portals = portals, portalFee = portals ~= "" and portalFee or nil, claim = claim, on = on == "1", faction = fac, water = water, food = food, fee = fee, map = map > 0 and map or nil, rank = rank,
 		maxWater = maxWater, maxFood = maxFood, readyWater = readyWater, readyFood = readyFood }
 end
 

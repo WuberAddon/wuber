@@ -14,7 +14,7 @@
 -- Internals: WORDS, BUYER_KEYS, LIVE, orders, sent, silent, silentN, lastCancelAt, answered, newId, clock, copy, live,
 --   isLive, prune, finish, toast, asks, askOf, tookBack, myZone, myResting, restBool, onTaxi, scrollCooldownLeft, scrollValOf, zoneName, polite, answerUnknown, noteHeard, needStacks, bagCount, otherReserved, haveStock,
 --   heardO, heardA, heardD, heardX, heardOther, timeoutAnswer, timeoutOrder, eatsOff, offerRowsText
--- Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Net, Eats.Mage
+-- Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Portals, Eats.Net, Eats.Mage
 -- Later: UI.Eats.Shop (the buyer's list, sheet and status; the Mage's offers), Eats.Handover (MarkDelivered),
 --   Eats.Track (positions after "accepted", stop on "ended"), Eats.Titles (listens for "delivered")
 -- Events: listens Listen EATS; fires EATS ("order": any order changed; "offer", id: a new offer for the Mage;
@@ -48,7 +48,7 @@
 -- WAITING_PER_MAGE places is for a buyer who did not take an order back here, or let one run out, in that time.
 local _, W = ...
 local Eats = W.Mod("Eats.Core")
-local Mod = W.Module("Eats.Order", { "Eats.Core", "Eats.Switch", "Eats.Items", "Eats.Net", "Eats.Mage" })
+local Mod = W.Module("Eats.Order", { "Eats.Core", "Eats.Switch", "Eats.Items", "Eats.Portals", "Eats.Net", "Eats.Mage" })
 if not Eats.ENABLED then return end
 local EATS = Eats.EATS
 
@@ -98,7 +98,8 @@ local BUYER_KEYS = { "No answer from this Mage", "Orders aren't getting through 
 	"This Mage hasn't said what they can make.", "This Mage's best", "Stronger", "Weaker",
 	"Check the trade: %s needs level %d.", "You ordered %s.", "Don't pay this trade: pay %s.", "Your Mage went offline. The order ended.",
 	"Faster delivery: wait at an Inn or in a city.", "You're at an Inn: your Mage can reach you fast.",
-	"Your Mage is on a flight and can come to you by scroll when they land. Wait at an Inn to be ready." }
+	"Your Mage is on a flight and can come to you by scroll when they land. Wait at an Inn to be ready.",
+	"Portal to %s", "Portals: %s", "Order a portal", "Your portal to %s is open. Click it within a minute.", "You're already there" }
 Eats.BUYER_WORDS = BUYER_KEYS
 
 local LIVE = { waiting = true, accepted = true }
@@ -378,6 +379,8 @@ end
 -- the Mage has the rows in the bags (less what is set aside), or ready by hand (design U1); with RANKS on, a row with
 -- an id also passes when the Mage can make that rank
 local function haveStock(rows)
+	local portal = Eats.PortalRow(rows)
+	if portal then return Eats.PortalsReady():find(portal.key, 1, true) ~= nil end
 	local s = Eats.Stock()
 	if not Eats.RANKS then
 		local need = needStacks(rows)
@@ -485,7 +488,7 @@ end
 
 -- Eats.PlaceOrder(mageKey, rows[, limit]) -> id, or nil and why: "off", "combat", "mage" (not a courier heard now), "rows"
 -- (none, a bad row, over EATS.MAX_STACKS), "live" (one live order already), "wait" (and the seconds left after a
--- cancel), "limit" (EATS.ORDERS_PER_10MIN), "zone" (the game does not say the zone), "fee" (and her
+-- cancel), "limit" (EATS.ORDERS_PER_10MIN), "zone" (the game does not say the zone), "here" (a portal to the city the buyer is in), "fee" (and her
 -- fee of now: it is over limit, the copper the buyer has read; no limit: whatever it is), "send"
 function Eats.PlaceOrder(mageKey, rows, limit)
 	if not Eats.IsOn() then return nil, "off" end
@@ -510,7 +513,11 @@ function Eats.PlaceOrder(mageKey, rows, limit)
 	if #sent >= EATS.ORDERS_PER_10MIN then return nil, "limit" end
 	local map = myZone()
 	if not map then return nil, "zone" end
-	if limit and (tonumber(c.fee) or 0) > limit then return nil, "fee", tonumber(c.fee) end
+	local portal = Eats.PortalRow(clean)
+	if portal and not Eats.CourierHasPortal(c, portal) then return nil, "mage" end
+	if portal and portal.map == map then return nil, "here" end
+	local fee = Eats.RowsFee(c, clean)
+	if limit and (fee or 0) > limit then return nil, "fee", fee end
 	prune()
 	local id = newId()
 	local level = Eats.MyLevel()
@@ -519,7 +526,7 @@ function Eats.PlaceOrder(mageKey, rows, limit)
 	if not id or not Eats.Send(c.name, "o", { id = id, map = map, rows = clean, level = level, rest = rest }) then return nil, "send" end
 	sent[#sent + 1] = t
 	orders[id] = { id = id, role = "buyer", buyer = W.Key(W.Me()), mage = c.key, buyerName = W.Me(), mageName = c.name,
-		rows = clean, fee = c.fee, map = map, level = level, state = "waiting", at = t }
+		rows = clean, fee = fee, map = map, level = level, state = "waiting", at = t }
 	W.After(EATS.ANSWER_WAIT, function() Eats.Safe("order-answer", timeoutAnswer, id) end)
 	W.Fire("EATS", "order")
 	return id
@@ -649,11 +656,16 @@ local function heardO(msg, sender)
 	if not haveStock(msg.rows) then Eats.Send(sender.name, "d", { id = msg.id, why = "s" }) return end
 	asks[sender.key] = asked or {}
 	table.insert(asks[sender.key], clock())
+	local portal = Eats.PortalRow(msg.rows)
+	local fee
+	if portal then fee = Eats.BeaconPortalFee() else fee = Eats.BeaconFee and Eats.BeaconFee() or Eats.Fee() end
 	orders[msg.id] = { id = msg.id, role = "mage", buyer = sender.key, mage = W.Key(W.Me()), buyerName = sender.name,
-		mageName = W.Me(), rows = msg.rows, fee = Eats.BeaconFee and Eats.BeaconFee() or Eats.Fee(), map = msg.map, level = msg.level,
+		mageName = W.Me(), rows = msg.rows, fee = fee, map = msg.map, level = msg.level,
 		buyerResting = restBool(msg.rest), state = "waiting", at = clock() }
 	W.After(EATS.ANSWER_WAIT, function() Eats.Safe("offer-answer", timeoutAnswer, msg.id) end)
-	W.Print(W.Lf("%s ordered food or water. Open Wuber to answer.", W.ShowName(tostring(sender.name), "rider", "as")))
+	local who = W.ShowName(tostring(sender.name), "rider", "as")
+	W.Print(portal and W.Lf("%s ordered a portal to %s. Open Wuber to answer.", who, Eats.PortalCity(portal))
+		or W.Lf("%s ordered food or water. Open Wuber to answer.", who))
 	toast(W.Lf("%s ordered. Open Wuber to answer.", W.ShowName(tostring(sender.name), "rider", "as")), "advert", true) -- (a buyer is waiting: never held back)
 	if W.Sound then W.Sound("found") end
 	W.Fire("EATS", "offer", msg.id)
@@ -724,7 +736,7 @@ Eats.On("o", heardO)
 Eats.On("a", heardA)
 Eats.On("d", heardD)
 Eats.On("x", heardX)
-for _, sub in ipairs({ "w", "m", "t", "g" }) do Eats.On(sub, heardOther) end
+for _, sub in ipairs({ "w", "m", "t", "g", "p" }) do Eats.On(sub, heardOther) end
 Mod.heardO, Mod.heardA, Mod.heardD, Mod.heardX = heardO, heardA, heardD, heardX
 
 -- Eats switched off (here): every live order ends; the other side hears "o" (the Mage's buyers: "Your Mage switched
@@ -768,6 +780,8 @@ W.On("CHAT_MSG_SYSTEM", function(text) Eats.Safe("order-bounce", bounced, text) 
 
 -- "Conjured water × 2, Conjured food × 1" (the game's item names where an id is known)
 function Eats.RowsText(rows)
+	local portal = Eats.PortalRow(rows)
+	if portal then return Eats.PortalText(portal) end
 	local parts = {}
 	for _, r in ipairs(rows or {}) do
 		local id = r.item

@@ -405,7 +405,7 @@ function Eats.TrackJoke(id, yd)
 	local now = clock()
 	if now - p.at > EATS.PIN_FADE then return nil end -- (only on a fresh position)
 	if yd == nil then yd = Eats.Distance(id) end
-	if yd and yd <= Eats.TUNE.nearYards then return "nearby", WORDS.nearby end
+	if yd and yd <= Eats.TUNE.nearYards and not Eats.PortalRow((Eats.Order(t.id) or {}).rows) then return "nearby", WORDS.nearby end
 	local j = t.jump
 	if j and j.map == p.map and now - j.at <= Eats.TUNE.shortcutFor then
 		local zone = zoneName(j.map)
@@ -690,7 +690,8 @@ local function leaveLater(id)
 		return
 	end
 	j.leaving = true
-	W.After(Eats.TUNE.leaveAfter, function()
+	local wait = type(Eats.PortalLeaveWait) == "function" and Eats.PortalLeaveWait(id) or nil -- (a portal still standing)
+	W.After(math.max(Eats.TUNE.leaveAfter, wait or 0), function()
 		W.AfterCombat(function() W.Safe("eats-invite-leave", leave, id, j) end)
 	end)
 end

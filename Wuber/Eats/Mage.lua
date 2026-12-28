@@ -6,7 +6,7 @@
 --   beacon. A Mage is never a driver: nothing here touches W.drivers, the driver map or a driver count.
 -- API: Eats.DEFAULT_FEE, Eats.IsMage, Eats.SignedUp, Eats.SignUp, Eats.Delivering, Eats.SetDelivering, Eats.Fee,
 --   Eats.SetFee, Eats.BeaconFee, Eats.Couriers, Eats.OpenCourierCount, Eats.PauseReason, Eats.CanDeliver,
---   Eats.ForgetCourier, Eats.AskMages
+--   Eats.ForgetCourier, Eats.AskMages, Eats.BeaconPortalFee
 -- Internals: delivering, nextAt, lastBeaconFee, paused, couriers, courierCount, char, myMap, rank, availStock, readyBits,
 --   beacon, sendBeacon, tick, heardBeacon, prune, stop, askAt, askToken, answeredAt, askWhy, heardAsk
 -- (2.8.3) The ask: a buyer who opens Wuber Eats sends one "any Mages?" (Eats.AskMages, at most once in EATS.ASK_EVERY s)
@@ -15,7 +15,7 @@
 -- (2.8.2) Paused like a driver (Drive.Service's DR.AutoPauseReason): while the game marks the Mage Away, Delivering stays
 -- on but the beacon says "on 0" (buyers drop her row at once, old versions too) and an order is answered "busy"; the
 -- once-a-second tick sees Away start and end (no event of its own), and sends "on 1" at once when it ends.
--- Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Net
+-- Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Portals, Eats.Net
 -- Later: Net.Counts (W.CountBelieved: the rank heard), Eats.Titles (Eats.TitleRank, looked up guarded), UI.Eats.Console, UI.Eats.Shop (the list on screen)
 -- Events: listens login, Listen EATS; fires EATS ("mage": sign-up or fee changed, "delivering", "couriers")
 -- Standalone: no
@@ -26,7 +26,7 @@
 -- not Delivering, not the stock, never a position (the beacon carries the zone's map id only).
 local _, W = ...
 local Eats = W.Mod("Eats.Core")
-local Mod = W.Module("Eats.Mage", { "Eats.Core", "Eats.Switch", "Eats.Items", "Eats.Net" })
+local Mod = W.Module("Eats.Mage", { "Eats.Core", "Eats.Switch", "Eats.Items", "Eats.Portals", "Eats.Net" })
 if not Eats.ENABLED then return end
 local EATS = Eats.EATS
 
@@ -35,6 +35,7 @@ Eats.DEFAULT_FEE = 5000 -- 50s (the maintainer's Q8: one fee per order)
 local delivering = false -- Delivering: on (session only)
 local nextAt = nil       -- GetTime() the next beacon is due
 local lastBeaconFee = nil -- the fee carried by the last sent beacon
+local lastPortalFee = nil -- the fee per portal carried by the last sent beacon
 local paused = false     -- (2.8.2) the "on 0" beacon went out for Eats.PauseReason(); Delivering itself stays on (tick)
 local tick
 local couriers, courierCount = {}, 0 -- buyer: senderKey -> { key, name, addr, map, water, food, fee, rank, maxWater, maxFood, readyWater, readyFood, at }
@@ -98,6 +99,15 @@ function Eats.BeaconFee()
 	return lastBeaconFee or Eats.Fee()
 end
 
+function Eats.BeaconPortalFee()
+	return lastPortalFee or Eats.PortalFee()
+end
+
+-- the next beacon goes within 2 s (the portal switch or fee changed; several changes in a row are one beacon)
+function Mod.beaconSoon()
+	if delivering then nextAt = math.min(nextAt or math.huge, clock() + 2) end
+end
+
 -- Eats.SetFee(copper) -> true, or false for no fee, a negative one or one over the limit
 function Eats.SetFee(copper)
 	copper = tonumber(copper)
@@ -133,7 +143,7 @@ end
 function Eats.CanDeliver()
 	if type(Eats.CanMake) ~= "function" then return true end
 	local w, f = Eats.CanMake("water"), Eats.CanMake("food")
-	if w == 0 and f == 0 then return false, "spell" end
+	if w == 0 and f == 0 and Eats.PortalsReady() == "" then return false, "spell" end
 	return true
 end
 
@@ -179,14 +189,15 @@ local function beacon(on)
 	local mf = Eats.CanMake("food")
 	return { claim = W.RealmClaimTag and W.RealmClaimTag() or nil, on = on, faction = W.Faction(), water = availStock("water"), food = availStock("food"),
 		fee = Eats.Fee(), map = myMap() or 0, rank = rank(),
-		maxWater = mw, maxFood = mf, readyWater = readyBits(s.rows, "water"), readyFood = readyBits(s.rows, "food") }
+		maxWater = mw, maxFood = mf, readyWater = readyBits(s.rows, "water"), readyFood = readyBits(s.rows, "food"),
+		portals = Eats.PortalsReady(), portalFee = Eats.PortalFee() }
 end
 
 local function sendBeacon(on)
 	local t = beacon(on)
 	if t.faction ~= "H" and t.faction ~= "A" then return false end
 	local okSend = Eats.SendBeacon(t)
-	if okSend and on then lastBeaconFee = t.fee end
+	if okSend and on then lastBeaconFee, lastPortalFee = t.fee, t.portalFee end
 	return okSend
 end
 
@@ -306,7 +317,7 @@ local function heardBeacon(b, sender)
 	if not sender.viaComm then rank = W.CountBelieved and W.CountBelieved(key, b.rank, "E") or b.rank end
 	couriers[key] = { sure = b.chan == "WHISPER" or B.fromMyServer(b.claim) or (b.claim ~= nil and W.RulesetSure() ~= nil), key = key, name = sender.name, addr = sender.addr, map = b.map, water = b.water, food = b.food,
 		fee = b.fee, rank = rank, maxWater = b.maxWater, maxFood = b.maxFood, readyWater = b.readyWater, readyFood = b.readyFood,
-		at = clock() }
+		portals = b.portals, portalFee = b.portalFee, at = clock() }
 	courierCache = nil
 	if checkLeft > 0 and not checkOn and not couriers[key].sure and not askedMages[key] then
 		checkOn = true
@@ -361,7 +372,7 @@ function Mod.checkMages()
 end
 
 -- Eats.Couriers() -> the Mages heard, newest first: { { key, name, map, sameZone, water, food (count or "r"), fee, rank,
--- maxWater, maxFood, readyWater, readyFood, age } }. Empty while Eats is not on. (Positions are never in a beacon: sameZone is the rough distance there is.)
+-- maxWater, maxFood, readyWater, readyFood, portals (letters), portalFee, age } }. Empty while Eats is not on. (Positions are never in a beacon: sameZone is the rough distance there is.)
 function Eats.Couriers()
 	if not Eats.IsOn() then return {} end
 	prune()
@@ -371,7 +382,7 @@ function Eats.Couriers()
 		for _, c in pairs(couriers) do
 			out[#out + 1] = { key = c.key, name = c.name, map = c.map, sameZone = c.map ~= nil and c.map == here,
 				water = c.water, food = c.food, fee = c.fee, rank = c.rank, maxWater = c.maxWater, maxFood = c.maxFood,
-				readyWater = c.readyWater, readyFood = c.readyFood, at = c.at, age = math.max(0, t - c.at) }
+				readyWater = c.readyWater, readyFood = c.readyFood, portals = c.portals, portalFee = c.portalFee, at = c.at, age = math.max(0, t - c.at) }
 		end
 		table.sort(out, sortCouriers)
 		courierCache, courierCacheMap = out, here
@@ -384,13 +395,13 @@ function Eats.Couriers()
 	return courierCache
 end
 
--- Zero-alloc count of open couriers who can bring water or food (matches Eats.OpenCouriers()).
+-- Zero-alloc count of open couriers who can bring water, food or a portal (matches Eats.OpenCouriers()).
 function Eats.OpenCourierCount()
 	if not Eats.IsOn() then return 0 end
 	prune()
 	local n = 0
 	for _, c in pairs(couriers) do
-		if courierOffers(c, "water") or courierOffers(c, "food") then n = n + 1 end
+		if courierOffers(c, "water") or courierOffers(c, "food") or Eats.CourierHasPortal(c) then n = n + 1 end
 	end
 	return n
 end

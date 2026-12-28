@@ -9,10 +9,10 @@
 --   full-width T.Pill (T.Box bound); no typed width on a translated label. Every button refuses in combat.
 -- API: Eats.ShopDraw, Eats.DrawOffers, Eats.SHOP_WORDS
 -- Internals: WORDS, NOTE, MAX_ROWS, made, offerHolders, cancelNotice, openAskInnChat, lastScrollReady, refreshOffersScroll, buildShop, para, pill, stepper, rankRow, put, listed, has, canMake,
---   offers, kindChoices, pickedIndex, drawKind, drawMore, marks, mark, rowLabel, drawList, drawSheet, drawStatus, buildOffer, drawOffer
+--   offers, kindChoices, pickedIndex, drawKind, drawPortals, sheetFee, drawMore, marks, mark, rowLabel, drawList, drawSheet, drawStatus, buildOffer, drawOffer
 --   (2.9.9) sh.fee: the fee Order has shown long enough to be read, by ReadPrice of UI.Kit: the most a press orders at;
 --   sh.said[Mage key]: the same for the fee on her row, handed over when the player picks her
--- Uses: UI.Kit, Eats.Core, Eats.Switch, Eats.Items, Eats.Net, Eats.Mage, Eats.Order, UI.Eats.Card, UI.Eats.Console
+-- Uses: UI.Kit, Eats.Core, Eats.Switch, Eats.Items, Eats.Portals, Eats.Net, Eats.Mage, Eats.Order, UI.Eats.Card, UI.Eats.Console
 -- Later: (none)
 -- Events: listens Listen EATS, On PLAYER_REGEN_ENABLED, On GROUP_ROSTER_UPDATE, On BAG_UPDATE_DELAYED, On BAG_UPDATE_COOLDOWN, On PLAYER_CONTROL_GAINED, On PLAYER_CONTROL_LOST; fires (none)
 -- Standalone: no
@@ -21,7 +21,7 @@
 --
 local _, W = ...
 local Eats = W.Mod("Eats.Core")
-local Mod = W.Module("UI.Eats.Shop", { "UI.Kit", "Eats.Core", "Eats.Switch", "Eats.Items", "Eats.Net", "Eats.Mage", "Eats.Order",
+local Mod = W.Module("UI.Eats.Shop", { "UI.Kit", "Eats.Core", "Eats.Switch", "Eats.Items", "Eats.Portals", "Eats.Net", "Eats.Mage", "Eats.Order",
 	"UI.Eats.Card", "UI.Eats.Console" })
 if not Eats.ENABLED then return end
 local T = W.Theme
@@ -82,6 +82,7 @@ local function note(why, secs)
 	if why == "limit" then return W.L["Too many orders. Try again in a few minutes."] end -- drawn by a T.Para line (wraps)
 	if why == "zone" then return W.L["The game didn't say which zone you're in"] end -- drawn by a T.Para line (wraps)
 	if why == "mage" then return W.L["That Mage isn't delivering any more"] end -- drawn by a T.Para line (wraps)
+	if why == "here" then return W.L["You're already there"] end -- drawn by a T.Para line (wraps)
 	if why == "send" then return W.L["Orders aren't getting through on this client"] end -- drawn by a T.Para line (wraps)
 	if why == "fee" then return W.L["Their price has just changed."] end -- drawn by a T.Para line (wraps)
 	return nil
@@ -205,7 +206,7 @@ end
 local function listed()
 	local out = {}
 	for _, c in ipairs(Eats.Couriers()) do
-		if offers(c, "water") or offers(c, "food") then out[#out + 1] = c end
+		if offers(c, "water") or offers(c, "food") or Eats.CourierHasPortal(c) then out[#out + 1] = c end
 	end
 	if Eats.RANKS and #out > 1 then
 		local lv = Eats.MyLevel()
@@ -237,6 +238,7 @@ local function rowLabel(c)
 	local where = c.sameZone and WORDS.here or OrderMod.zoneName(c.map) or "?"
 	-- (2.8.0) name, zone and fee: the title is on the order screen, under the name
 	return W.ShowName(tostring(c.name), "mage", "as") .. " \194\183 " .. where .. " \194\183 " .. W.Money(c.fee or 0)
+		.. (Eats.CourierHasPortal(c) and (" \194\183 " .. W.Lf("Portals: %s", Eats.PortalCities(c.portals))) or "") -- glued into the Mage row's full-width T.Pill (T.Box: grows, then wraps)
 end
 
 -- (E5) the Mage's title in this client's language (Eats.Titles, guarded); the rank number until it is there
@@ -333,6 +335,8 @@ local function buildShop(card, holder, inner)
 		end)
 	end
 	sh.total = function() return st.water + st.food end
+	-- (a stack chosen: the portal goes, and Order says the other fee, read from now)
+	local function noPortal() if st.portal then st.portal = nil sh.fee.Pick() end end
 	sh.empty = para(holder, inner, "sub", "muted")
 	for i = 1, MAX_ROWS do
 		sh.rows[i] = pill(holder, inner, "", "dark", act(function()
@@ -342,6 +346,7 @@ local function buildShop(card, holder, inner)
 			-- (2.8.0) from Change Mage: the stacks already chosen stay
 			if st.changing and (st.water + st.food) > 0 then w, f = st.water, st.food end
 			st.mode, st.mage, st.water, st.food, st.waterId, st.foodId = "sheet", c.key, w, f, nil, nil
+			st.portal = nil
 			st.more, st.changing, st.reveal = false, nil, true -- (Ride home's list brings Order into view once)
 			sh.fee.Pick(sh.said[c.key] and sh.said[c.key].Read(c.key))
 		end))
@@ -356,7 +361,7 @@ local function buildShop(card, holder, inner)
 	sh.waterLine = para(holder, inner - STEP_W - GAP)
 	sh.waterStep = stepper(holder, inner,
 		act(function() if st.water > 0 then st.water = st.water - 1 end end),
-		act(function() if sh.total() < Eats.EATS.MAX_STACKS then st.water = st.water + 1 end end))
+		act(function() if sh.total() < Eats.EATS.MAX_STACKS then st.water = st.water + 1 noPortal() end end))
 	sh.addWater, sh.subWater = sh.waterStep.add, sh.waterStep.sub
 	sh.foodHead = para(holder, inner, "sub", "muted")
 	sh.foodRank = para(holder, inner - STEP_W - GAP, "body", "white", "medium") -- (2.8.0) left of the stepper
@@ -366,8 +371,18 @@ local function buildShop(card, holder, inner)
 	sh.foodLine = para(holder, inner - STEP_W - GAP)
 	sh.foodStep = stepper(holder, inner,
 		act(function() if st.food > 0 then st.food = st.food - 1 end end),
-		act(function() if sh.total() < Eats.EATS.MAX_STACKS then st.food = st.food + 1 end end))
+		act(function() if sh.total() < Eats.EATS.MAX_STACKS then st.food = st.food + 1 noPortal() end end))
 	sh.addFood, sh.subFood = sh.foodStep.add, sh.foodStep.sub
+	-- a pill per capital this Mage opens a portal to (violet: chosen; a portal is an order of its own, so the stacks go)
+	sh.portals = {}
+	for i = 1, 3 do
+		sh.portals[i] = pill(holder, inner, "", "dark", act(function()
+			local p = sh.shownPortals and sh.shownPortals[i]
+			if not p then return end
+			if st.portal == p.key then st.portal = nil else st.portal, st.water, st.food = p.key, 0, 0 end
+			sh.fee.Pick()
+		end))
+	end
 	sh.oldMage = para(holder, inner, "sub", "muted")
 	sh.cap = para(holder, inner, "caption", "muted")
 	sh.promise = para(holder, inner, "caption", "muted")
@@ -379,6 +394,7 @@ local function buildShop(card, holder, inner)
 			if not offers(c, "food") then st.food, st.foodId = 0, nil end
 		end
 		local rows = {}
+		if st.portal then rows[1] = { item = "p" .. st.portal, stacks = 1 } end
 		local lv = Eats.RANKS and Eats.MyLevel() or nil
 		if st.water > 0 then
 			local item = "w"
@@ -397,13 +413,14 @@ local function buildShop(card, holder, inner)
 			rows[#rows + 1] = { item = item, stacks = st.food }
 		end
 		if #rows == 0 then return end
-		local id, why, secs = Eats.PlaceOrder(st.mage, rows, sh.fee.Read(st.mage))
+		local id, why, secs = Eats.PlaceOrder(st.mage, rows, sh.fee.Read(st.portal and (st.mage .. ":portal") or st.mage))
 		if why == "fee" then
 			sh.fee.Forget() -- (told now: the next press is for the fee the button says next)
 			sh.feeTill = KitMod.now() + FEE_HOLD
 		end
 		if id then
-			saveLastStacks(st.water, st.food)
+			if not st.portal then saveLastStacks(st.water, st.food) end
+			st.portal = nil
 			st.mode, st.water, st.food, st.waterId, st.foodId = "list", 0, 0, nil, nil -- (the status shows while the order is the latest)
 		else
 			st.note = note(why, secs)
@@ -455,6 +472,7 @@ local function hideAll(sh)
 		"foodHead", "foodRank", "foodRanks", "foodSub", "foodLine", "foodStep", "oldMage", "cap",
 		"promise", "order", "back", "more", "change", "status", "what", "innTip", "cancel", "note" }) do sh[k]:Hide() end
 	for _, r in ipairs(sh.rows) do r:Hide() end
+	for _, r in ipairs(sh.portals) do r:Hide() end
 end
 
 local function drawList(sh, y)
@@ -548,6 +566,28 @@ local function drawMore(sh, c, kind, y)
 	return put(h, ranksF, true, y)
 end
 
+-- the capitals this Mage opens a portal to, each with the fee
+local function drawPortals(sh, c, y)
+	local st = sh.st
+	sh.shownPortals = {}
+	for _, p in ipairs(Eats.PORTALS or {}) do
+		if Eats.CourierHasPortal(c, p) then sh.shownPortals[#sh.shownPortals + 1] = p end
+	end
+	for i, b in ipairs(sh.portals) do
+		local p = sh.shownPortals[i]
+		if p then
+			local text = Eats.PortalText(p) .. " \194\183 " .. W.Money(c.portalFee)
+			b:SetLabel(text)
+			b:SetStyle(st.portal == p.key and "violet" or "dark")
+			T.Tip(b, text)
+		end
+		y = put(sh.holder, b, p ~= nil, y)
+	end
+	return y
+end
+
+local function sheetFee(st, c) return tonumber(st.portal and c.portalFee or c.fee) or 0 end
+
 local function drawSheet(sh, y)
 	local st = sh.st
 	local c = courierByKey(st.mage)
@@ -567,17 +607,20 @@ local function drawSheet(sh, y)
 	y = put(h, sh.headSub, titleOf(c), y - GAP + 2)
 	y = drawKind(sh, c, "water", y)
 	y = drawKind(sh, c, "food", y)
+	if st.portal and not Eats.CourierHasPortal(c, Eats.PortalOf("p" .. st.portal)) then st.portal = nil end
+	y = drawPortals(sh, c, y)
 	local isOldMage = Eats.RANKS and Eats.MyLevel() ~= nil and c.maxWater == nil and c.maxFood == nil
 	y = put(h, sh.oldMage, isOldMage and WORDS.oldMage or false, y)
 	y = put(h, sh.cap, sh.total() >= Eats.EATS.MAX_STACKS and WORDS.cap or false, y)
 	-- (2.8.0 release fix) the fee rides on the gold button ("Order · 50s"): the Mage's line with the fee can be above the
 	-- list's top at the window's normal size once Order is brought into view, and the price must show beside Order
-	local orderText = (tonumber(c.fee) or 0) > 0 and (WORDS.order .. " \194\183 " .. W.Money(c.fee)) or WORDS.order
+	local fee = sheetFee(st, c)
+	local orderText = fee > 0 and (WORDS.order .. " \194\183 " .. W.Money(fee)) or WORDS.order
 	sh.order:SetLabel(orderText)
-	sh.fee.Say(c.key, tonumber(c.fee) or 0)
+	sh.fee.Say(st.portal and (c.key .. ":portal") or c.key, fee)
 	T.Tip(sh.order, orderText)
 	sh.orderTop = y
-	y = put(h, sh.order, sh.total() > 0, y)
+	y = put(h, sh.order, sh.total() > 0 or st.portal ~= nil, y)
 	sh.orderBottom = y - GAP
 	y = put(h, sh.promise, WORDS.promise, y)
 	sh.back:Hide()

@@ -5,8 +5,8 @@ return function(T)
 	local H = T.H
 
 	-- every Eats file of Wuber.toc (they load last, Eats first, then its screens), as the TOC spells them
-	E.FILES = { "Eats\\Core.lua", "Eats\\Switch.lua", "Eats\\Probe.lua", "Eats\\Items.lua", "Eats\\Net.lua",
-		"Eats\\Mage.lua", "Eats\\Order.lua", "Eats\\Handover.lua", "Eats\\Book.lua", "Eats\\Track.lua", "Eats\\Titles.lua",
+	E.FILES = { "Eats\\Core.lua", "Eats\\Switch.lua", "Eats\\Probe.lua", "Eats\\Items.lua", "Eats\\Portals.lua", "Eats\\Net.lua",
+		"Eats\\Mage.lua", "Eats\\Order.lua", "Eats\\Handover.lua", "Eats\\Book.lua", "Eats\\PortalRun.lua", "Eats\\Track.lua", "Eats\\Titles.lua",
 		"Eats\\Advert.lua", "UI\\Eats\\Card.lua", "UI\\Eats\\Console.lua", "UI\\Eats\\Shop.lua",
 		"UI\\Eats\\Handover.lua", "UI\\Eats\\Tracker.lua", "UI\\Eats\\Offer.lua", "UI\\Eats\\Tab.lua" }
 	E.SET = {}
