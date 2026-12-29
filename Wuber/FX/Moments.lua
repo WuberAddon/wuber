@@ -177,6 +177,7 @@ end
 
 local FARE_LADDER = { "fare1", "fare2", "fare3", "fare4", "fare5", "fare6" } -- (the next two are the ready check and the raid warning: false alarms in a trade)
 local FARE_RUN_GAP = 600 -- 10 minutes between fares ends the run
+local BIG_TIP = 50000 -- copper (5g): from here a sound pack plays its big tip
 
 local function driverSoundOn()
 	local db = W.db
@@ -215,8 +216,9 @@ function FX.OnDrivePaid(name, copper, tip, cashierKey, mine, how)
 	end
 	FX.fareRunAt = t
 	if driverSoundOn() then
-		W.Sound(tip > 0 and "tip" or "coin")
-		W.Sound(FARE_LADDER[math.min(FX.fareRun, #FARE_LADDER)])
+		local packed = W.Sound(tip > 0 and "tip" or "coin", nil, tip >= BIG_TIP and "big_tip" or tip > 0 and "tip" or "paid")
+		-- (the rising notes are sounds of the game's own windows: they go with the coin, not with a pack)
+		if not packed then W.Sound(FARE_LADDER[math.min(FX.fareRun, #FARE_LADDER)]) end
 	end
 	return which
 end

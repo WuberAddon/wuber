@@ -546,6 +546,20 @@ W.SOUND = {
 	fare1 = 856, fare2 = 841, fare3 = 850, fare4 = 851, fare5 = 3175, fare6 = 5274, fare7 = 8960, fare8 = 8959,
 }
 
+-- Sound packs (Settings > Sound > Sound pack): Wuber's own short sounds in place of the game's, for the moments a caller of
+-- W.Sound names. One file for each moment, Media\sound\<pack>\<moment>.ogg, drawn by tools/sound-packs. The moments:
+-- driving: chat_request, ride_request, rider_joined, payment_ready, paid, tip, big_tip, went_online, went_offline, portal_call,
+-- no_payment, summon_failed, shards_low, no_answer, paused, advert_time, wuber_hour; riding: driver_accepted, summon_ready, arrived.
+W.SOUND_PACKS = { calm = true, varied = true, fantasy = true }
+
+-- True when the game plays the pack's file. (A file that came with an update is not found before the game is started again.)
+local function playPack(moment, master)
+	local pack, play = W.db.soundPack, rawget(_G, "PlaySoundFile")
+	if not (moment and W.SOUND_PACKS[pack] and type(play) == "function") then return false end
+	local ok, willPlay = pcall(play, "Interface\\AddOns\\Wuber\\Media\\sound\\" .. pack .. "\\" .. moment .. ".ogg", master and "Master" or "SFX")
+	return ok and W.Plain(willPlay) == true
+end
+
 local function playOne(id, master)
 	if master then return pcall(PlaySound, id, "Master") end
 	return pcall(PlaySound, id)
@@ -578,11 +592,14 @@ function W.QuietWhy(buyer)
 end
 
 -- news (optional, true): this sound can wait, so it is not played at all while W.QuietWhy() has a reason.
-function W.Sound(which, news)
+-- moment (optional): what it is about, for the sound pack; the game's sound plays when no pack is chosen or it cannot play.
+-- Returns true when the pack's sound played.
+function W.Sound(which, news, moment)
 	if not (W.db and W.db.sound and PlaySound) then return end
 	if news and W.QuietWhy() then return end
 	local id = W.SOUND[which] or which
 	local master = W.db.soundMaster == true
+	if playPack(moment, master) then return true end
 	local ok, willPlay = playOne(id, master)
 	if not ok or not willPlay then
 		if which == "lead" then

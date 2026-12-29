@@ -76,7 +76,7 @@ local function onRide()
 	if rv.portalUp then
 		UI.Toast(W.Lf("Accept the summon to %s!", W.PlaceLabel(dest)), "summon")
 	elseif rv.state == "accepted" then
-		UI.Toast(W.Lf("%s accepted - %s to %s", who, price, W.PlaceLabel(dest)), "found")
+		UI.Toast(W.Lf("%s accepted - %s to %s", who, price, W.PlaceLabel(dest)), "accepted")
 	elseif rv.state == "invited" then
 		if rv.raw and W.Plain(rv.raw.autoAccepted) == true then
 			UI.Toast(W.Lf("Joining %s's group", who), "info")
@@ -84,7 +84,7 @@ local function onRide()
 			UI.Toast(W.Lf("%s invited you. Accept the invite.", who), "info")
 		end
 	elseif rv.state == "arrived" then
-		UI.Toast(W.Lf("You've arrived in %s", W.PlaceLabel(dest)), "found")
+		UI.Toast(W.Lf("You've arrived in %s", W.PlaceLabel(dest)), "arrived")
 		-- something still due: the app opens on the pay screen (UI.Rider.Pay; once per ride, not in combat)
 		if UI.OpenForPay then UI.OpenForPay("arrived") end
 	elseif rv.state == "paying" then

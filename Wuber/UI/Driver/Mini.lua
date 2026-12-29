@@ -1180,7 +1180,10 @@ local function raincheckAlert(text, data, name)
 	return t
 end
 
-W.Listen("DRIVE_ALERT", function(text, kind, data, name)
+-- What an alert is about, for the sound pack, when it does not say so itself (DR.Alert's moment).
+local ALERT_MOMENT = { portal = "portal_call", shards = "shards_low", nonpayer = "no_payment", raincheck = "summon_failed", away = "paused", advert = "advert_time" }
+
+W.Listen("DRIVE_ALERT", function(text, kind, data, name, moment)
 	text = S(text)
 	if not text then return end
 	kind = S(kind) or "info"
@@ -1193,7 +1196,7 @@ W.Listen("DRIVE_ALERT", function(text, kind, data, name)
 		end)
 		if type(t) == "table" then t.tip = W.L["Click to open your driver console."] end
 	end
-	if not (W.db and (W.db.driverSounds == "fares" or W.db.driverSounds == "off")) then W.Sound("alert", UI.ToastIsNews(kind)) end
+	if not (W.db and (W.db.driverSounds == "fares" or W.db.driverSounds == "off")) then W.Sound("alert", UI.ToastIsNews(kind), moment or ALERT_MOMENT[kind]) end
 	if kind == "portal" and type(UIErrorsFrame) == "table" and type(UIErrorsFrame.AddMessage) == "function" then
 		pcall(UIErrorsFrame.AddMessage, UIErrorsFrame, text, 1, 0.36, 0.48)
 	end
@@ -1346,7 +1349,7 @@ local function requestToast(c)
 		text = W.Lf("%s asked for a summon", who)
 	end
 	if not (W.db and (W.db.driverSounds == "fares" or W.db.driverSounds == "off")) then
-		W.Sound("found")
+		W.Sound("found", nil, "ride_request")
 		if type(FlashClientIcon) == "function" then pcall(FlashClientIcon) end
 	end
 	-- (a rider is waiting: never held back)

@@ -249,8 +249,11 @@ local toasts, toastPool = {}, {}
 local toastHost
 local TOAST_W, TOAST_H, TOAST_GAP, TOAST_TOP = 320, 56, 8, -18
 local TOAST_KIND = {
+	-- moment: what the sound is about, for the sound pack (W.Sound)
 	found = { colour = "glow", glyph = "check", sound = "found" },
-	summon = { colour = "magenta", glyph = "summon", sound = "alert" },
+	accepted = { colour = "glow", glyph = "check", sound = "found", moment = "driver_accepted" },
+	arrived = { colour = "glow", glyph = "check", sound = "found", moment = "arrived" },
+	summon = { colour = "magenta", glyph = "summon", sound = "alert", moment = "summon_ready" },
 	request = { colour = "glow", glyph = "summon", sound = "found" },
 	ask = { colour = "glow", glyph = "summon" },
 	info = { colour = "accent", glyph = "ride" },
@@ -770,7 +773,7 @@ function showToast(text, kind, onClick, button, news, silent)
 	t.curX = toastX
 	A.FadeIn(t, 0.22)
 	layoutToasts()
-	if spec.sound and not silent then W.Sound(spec.sound) end
+	if spec.sound and not silent then W.Sound(spec.sound, nil, spec.moment) end
 	local token = (t.token or 0) + 1
 	t.token = token
 	W.After(spec.stay or 4, function()

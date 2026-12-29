@@ -454,9 +454,11 @@ function DR.Changed()
 end
 
 -- data (optional, 2.3.0): what the alert is about, for the toast's click (kind "raincheck":
--- { rideId, name })
-function DR.Alert(text, kind, data)
-	if data ~= nil then
+-- { rideId, name }); moment (optional): what it is about, for the sound pack, where the kind does not tell (W.Sound)
+function DR.Alert(text, kind, data, moment)
+	if moment then
+		W.Fire("DRIVE_ALERT", text, kind or "info", data, nil, moment)
+	elseif data ~= nil then
 		W.Fire("DRIVE_ALERT", text, kind or "info", data)
 	else
 		W.Fire("DRIVE_ALERT", text, kind or "info")

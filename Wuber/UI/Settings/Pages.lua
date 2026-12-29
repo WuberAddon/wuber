@@ -3,7 +3,7 @@
 --   small helpers split out of UI.Settings.Panel (a pure move, no change in what anything does).
 -- API: UI.HELP_TITLE, UI.HELP, UI.HELP_FOOTER (the text of the Help page)
 -- Internals: Mod.SECTIONS, Mod.sectionRanges, Mod.paragraph, Mod.placePara, Mod.creditsText, Mod.creditsInfo, Mod.layoutCredits, Mod.pagesOf, Mod.mayTravel, Mod.coverTab, Mod.pushedShown, Mod.coverSoon, Mod.panelMove, Mod.sectionMove,
---   Mod.helpTitle, Mod.timeFormat, Mod.scaleNow, Mod.badgeMotion, Mod.linesFor, Mod.optionsFrame, Mod.realmTypeRow, Mod.syncRealmType, Mod.SetRealmTypePickerOpen, Mod.winHeightRow, Mod.syncWinHeight, Mod.sizeRow, Mod.syncSizes, Mod.fxRow, buildOptionsPage
+--   Mod.helpTitle, Mod.timeFormat, Mod.scaleNow, Mod.badgeMotion, Mod.linesFor, Mod.optionsFrame, Mod.realmTypeRow, Mod.syncRealmType, Mod.SetRealmTypePickerOpen, Mod.winHeightRow, Mod.syncWinHeight, Mod.sizeRow, Mod.syncSizes, Mod.fxRow, Mod.soundPackRow, Mod.syncSoundPack, buildOptionsPage
 -- Pages (design 2, N): st.pages is one frame the size of the window that cuts its children off; Settings, Help and
 --   a section are pushed into it (A.Push) and popped (A.PopPage). In combat the swap is at once (opts.secure).
 -- Options page: at login one plain frame "WuberOptionsPage" goes into the game's Options > AddOns list when the client
@@ -189,6 +189,35 @@ function Mod.winHeightRow(parent, y)
 	end, INNER - 28, 30, { byLabel = false })
 	seg:SetPoint("BOTTOMLEFT", hr, "BOTTOMLEFT", 16, 12)
 	st.controls.winHeight = seg
+	return y
+end
+
+-- Sound pack (Sound and effects): the game's own sounds or a pack of Wuber's (W.SOUND_PACKS). A pick plays the sound of a payment.
+local function soundPack()
+	local pack = db().soundPack
+	return W.SOUND_PACKS[pack] and pack or "game" -- (a pack this version does not have: the game's)
+end
+
+function Mod.syncSoundPack()
+	local seg = st.controls and st.controls.soundPack
+	if seg and seg.value ~= soundPack() then seg:SetValue(soundPack(), true) end
+end
+
+function Mod.soundPackRow(parent, y)
+	local packTip = W.L["Game: the game's own sounds. Calm: short, soft notes. Varied: a different sound for each moment. Fantasy: lutes, horns and magic. The rising notes on fares play with Game only."]
+	local r
+	r, y = RowsMod.row(parent, y, W.L["Sound pack"], "", packTip, 84)
+	local seg = RowsMod.segmented(r, {
+		{ value = "game", label = W.L["Game"], tip = W.L["The game's own sounds."] },
+		{ value = "calm", label = W.L["Calm"], tip = W.L["Short, soft notes."] },
+		{ value = "varied", label = W.L["Varied"], tip = W.L["A different sound for each moment."] },
+		{ value = "fantasy", label = W.L["Fantasy"], tip = W.L["Lutes, horns and magic."] },
+	}, soundPack(), function(v)
+		RowsMod.set("soundPack", v)
+		W.Sound("coin", nil, "paid")
+	end, INNER - 28, 30)
+	seg:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 16, 12)
+	st.controls.soundPack = seg
 	return y
 end
 

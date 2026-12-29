@@ -2009,7 +2009,7 @@ local function summonFailed(c)
 	for _, other in pairs(DR.customers) do if other.priority then first = false end end
 	if first then c.priority = true end
 	DR.SetState(c, "joined")
-	if DR.Alert and open() then DR.Alert(W.Lf("Summon for %s didn't go through: summon again", W.ShowName(c.name, "rider")), "info") end
+	if DR.Alert and open() then DR.Alert(W.Lf("Summon for %s didn't go through: summon again", W.ShowName(c.name, "rider")), "info", nil, "summon_failed") end
 	return true
 end
 DR.SummonFailed = summonFailed
@@ -2601,7 +2601,7 @@ function DR.QueueTick(now)
 				DR.Remove(c, "timeout")
 				DR.inviteMisses = (DR.inviteMisses or 0) + 1
 				if DR.inviteMisses == 3 then
-					DR.Alert(W.L["Three invites in a row went unanswered. If those players never saw one, invite by hand (/invite Name): they still become riders."], "info")
+					DR.Alert(W.L["Three invites in a row went unanswered. If those players never saw one, invite by hand (/invite Name): they still become riders."], "info", nil, "no_answer")
 				end
 			end
 		elseif state == "joined" or state == "summoning" or state == "waiting" then
