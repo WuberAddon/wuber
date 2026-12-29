@@ -12,6 +12,7 @@ local function openWindow(wide)
 	-- (2.5.0) the Clickers tab (on by default) switched off: this is the three-tab bar (tests/clickers/e_tabs_test.lua proves the
 	-- bar with the board off is the bar of a build without it)
 	r.W.db.clickersBoard = false
+	r.W.db.eatsCard = false -- (#1282) and the Eats tab (tests/eats/tab_test.lua)
 	r.W.Fire("SETTINGS", "clickersBoard")
 	r.W.UI.Toggle(true)
 	w:advance(3)

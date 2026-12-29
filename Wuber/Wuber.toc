@@ -204,6 +204,7 @@ Eats\Net.lua
 Eats\Mage.lua
 Eats\Order.lua
 Eats\Handover.lua
+Eats\Book.lua
 Eats\Track.lua
 Eats\Titles.lua
 Eats\Advert.lua
@@ -213,6 +214,7 @@ UI\Eats\Shop.lua
 UI\Eats\Handover.lua
 UI\Eats\Tracker.lua
 UI\Eats\Offer.lua
+UI\Eats\Tab.lua
 Stow\Core.lua
 Stow\Data.lua
 Stow\Timetable.lua

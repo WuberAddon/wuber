@@ -411,6 +411,7 @@ local TAB_TIPS = W.LWords(function() return {
 	["Drive"] = W.L["Sell summons: your driver console, crew, messages and earnings (Warlocks and their crews)."],
 	-- (2.5.0) the Clickers tab's tip (UI.Clickers adds the tab at login)
 	Clickers = W.L["Warlocks who need people to click their portal. Offer to click for one."],
+	Eats = W.L["Food and water by Mage: order or deliver, your money and your history."], -- (#1282) UI.Eats.Tab adds the tab at login
 } end)
 
 -- (design 2, C) The header zone and the tab bar: sizes in one table.
@@ -418,7 +419,7 @@ local HEAD = { h = 56, bar = 56, btn = 32, gap = 8, edge = 16, foldW = 48, hitGa
 UI.HEAD_H = HEAD.h
 UI.TABBAR_H = HEAD.bar
 UI.HEAD_ROW = HEAD.row
-local TAB_GLYPH = { ["Ride"] = "ride", ["Trips"] = "clock", ["Drive"] = "wheel", ["Clickers"] = "click" }
+local TAB_GLYPH = { ["Ride"] = "ride", ["Trips"] = "clock", ["Drive"] = "wheel", ["Clickers"] = "click", ["Eats"] = "eats_tab" }
 local pushed = {}
 
 -- the header buttons right to left: the x, the cog, the fold button (no table made per look)
@@ -652,6 +653,7 @@ local function paintTabs()
 end
 
 local function tabShown(name)
+	if name == "Eats" then return type(W.Eats) == "table" and call(W.Eats.TabOn) == true end -- (#1282) while Wuber Eats is on
 	if name ~= "Drive" then return name ~= "Clickers" or (type(W.Clickers) == "table" and call(W.Clickers.BoardOn) == true) end -- (2.5.0) Clickers: while the board is on
 	if call(W.Advanced) ~= false then return true end
 	if call(W.IsWarlock) == true then return true end
@@ -1463,6 +1465,7 @@ function UI.RefreshNow()
 	local scr = screens[ui.screen]
 	if scr and scr.update and ui.tab == "Ride" and not ui.settingsOpen then W.Safe("screen " .. tostring(ui.screen), scr.update) end
 	if ui.tab == "Trips" and not ui.settingsOpen and type(UI.UpdateTrips) == "function" then W.Safe("trips", UI.UpdateTrips) end
+	if ui.tab == "Eats" and not ui.settingsOpen and type(W.Eats) == "table" then call(W.Eats.UpdateTab) end
 	if ui.settingsOpen and type(UI.UpdateSettings) == "function" then W.Safe("settings", UI.UpdateSettings) end
 	if ui.frontDoor and ui.frontDoor:IsShown() and (rideActive() or ui.tab ~= "Ride" or ui.screen ~= "home" or ui.settingsOpen) then CoachMod.stopFrontDoorForNow() end
 	if ui.coaching and (rideActive() or ui.tab ~= "Ride" or ui.screen ~= "home" or ui.settingsOpen) then CoachMod.stopCoachForNow() end

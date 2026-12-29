@@ -539,6 +539,8 @@ local function redraw(card)
 		local UI = W.UI
 		if type(UI) == "table" and type(UI.Refresh) == "function" then W.Safe("eats-card-home", UI.Refresh, true) end
 	end
+	-- (#1282) the Eats tab's card: whatever stands under it moves with its height
+	if card.onSize and (card:IsShown() ~= wasShown or math.abs((tonumber((card:GetHeight())) or 0) - wasH) > 0.5) then card.onSize() end
 end
 
 -- Eats.HomeCard(holder, width) -> the card for that holder (made once), drawn for the state now; the caller places it
@@ -660,6 +662,7 @@ local function askFromHome()
 		end)
 	end)
 end
+Mod.askFromHome = askFromHome -- (#1282) the Eats tab asks the same way
 
 -- the card placed on Ride home at (x, y) in content; returns the room it takes (its height and a gap; 0 when there is
 -- no card) and the card when it shows

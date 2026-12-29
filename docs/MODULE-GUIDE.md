@@ -253,6 +253,7 @@ Wuber Eats (2.6.0, Mages deliver conjured food and water): the fail-safe core, i
 - `Wuber/Eats/Mage.lua` (`Eats.Mage`): The Mage's side: signing up to deliver, stock, the beacon. (empty module so far; a later step fills it).
 - `Wuber/Eats/Order.lua` (`Eats.Order`): One order end to end, both sides: request, accept, on the way, hand-over, done or cancelled. (empty module so far; a later step fills it).
 - `Wuber/Eats/Handover.lua` (`Eats.Handover`): Handing an order over to another Mage when the first cannot reach the buyer. (empty module so far; a later step fills it).
+- `Wuber/Eats/Book.lua` (`Eats.Book`): Wuber Eats' own history and sums, for the Mage and the buyer (`Eats.BookSum`, `Eats.BookLog`), written once per delivered order in `WuberDB.eatsBook`; never a position or an order id. Covered by `tests/eats/book_test.lua`.
 - `Wuber/Eats/Track.lua` (`Eats.Track`): The Mage's position for the order's buyer: only after the accept, at most every 15 s, never saved. (empty module so far; a later step fills it).
 - `Wuber/Eats/Titles.lua` (`Eats.Titles`): The Mage's lowly delivery titles and their promotion toasts. (empty module so far; a later step fills it).
 - `Wuber/Eats/Advert.lua` (`Eats.Advert`): The Mage's chat advert: only on the Mage's own click on the secure advert overlay. (empty module so far; a later step fills it).
@@ -281,6 +282,7 @@ The Wuber Eats screens. Only the Ride home card draws anything so far. Covered b
 - `Wuber/UI/Eats/Handover.lua` (`UI.Eats.Handover`): The hand-over and can't-reach sheets. (empty module so far; a later step fills it).
 - `Wuber/UI/Eats/Tracker.lua` (`UI.Eats.Tracker`): The buyer's tracker: the Mage on the map and the honest estimate line. (empty module so far; a later step fills it).
 - `Wuber/UI/Eats/Offer.lua` (`UI.Eats.Offer`): (2.7.7) Wuber Eats offers in the player's own game: the food and water card (sitting down to eat bought food, or after a fight low on health or mana), the "Wuber Eats is here" card and the Wuber Eats mark beside the minimap button; one Eats card an hour, Not now quiets them for the session, nothing is sent. New file: a full game restart.
+- `Wuber/UI/Eats/Tab.lua` (`UI.Eats.Tab`): The Eats tab: the working card, the money of the last 7 days, Today, All time, the Mage's rating, and the deliveries one by one. Covered by `tests/eats/tab_test.lua`.
 
 ## `Wuber/Media/`
 
