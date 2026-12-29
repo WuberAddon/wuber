@@ -129,7 +129,7 @@ local function fillRow(row, r)
 	if whispered then
 		row:SetSub(WORDS.whispered)
 	else
-		row:SetSub(W.Lf("Summon to %s", r.place) .. DOT .. price .. DOT .. ageText(now() - r.at))
+		row:SetSub(W.Lf("Summon to %s", W.PlaceLabel(r.place)) .. DOT .. price .. DOT .. ageText(now() - r.at))
 	end
 	if row.button then row.button:SetActive(not whispered and not W.Heard.CapLeft()) end
 	-- (text fit) the secure Heard overlay lies on this pill: its size is decided once, the first time its row is filled out

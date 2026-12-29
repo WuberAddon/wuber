@@ -660,9 +660,9 @@ local function lineFor(key)
 	local price = W.Num(d.price)
 	local dest = W.Str(d.dest)
 	if price and dest then
-		text = text .. " · " .. W.Lf("%s to %s", W.Money(price), dest)
+		text = text .. " · " .. W.Lf("%s to %s", W.Money(price), W.PlaceLabel(dest))
 	elseif dest then
-		text = text .. " · " .. W.Lf("to %s", dest)
+		text = text .. " · " .. W.Lf("to %s", W.PlaceLabel(dest))
 	end
 	if pio then text = text .. "\n" .. W.Theme.Code(pio.colour) .. pio.tip .. "|r" end
 	if isVig then text = text .. vigSub end

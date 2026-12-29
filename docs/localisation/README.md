@@ -15,6 +15,13 @@ turns on "Show Wuber in English" in Settings (This window) or types `/wuber lang
 as `WuberDB.showEnglish` and read at ADDON_LOADED. On a Russian, Korean or Chinese client that English is drawn in
 the client's own font, chosen while the files load, not in Inter.
 
+## Names of places
+
+The names of cities, zones, towns and dungeons are the game's own, in the Spanish of Spain and of Latin America
+(`Wuber/Core/PlaceNames.lua`), never a translation of ours. What is sent, saved or compared stays the
+English name; a player searches in their own language and finds drivers who play in any other. The rules, the steps for
+adding a place, map or language, and where the official names come from: [PLACE-NAMES.md](PLACE-NAMES.md).
+
 Every language is **machine translated, corrections welcome**: the translations were written by Claude (an AI)
 from KEYS.md and GLOSSARY.md, not yet read by a native speaker. A native speaker who corrects a file helps every
 player of that language: see "Translations" in CONTRIBUTING.md.

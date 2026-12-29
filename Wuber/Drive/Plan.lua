@@ -129,7 +129,7 @@ local function idlePlan(plan)
 		end
 		local dest = call("Dest") or ""
 		plan.title = W.L["Open · waiting for riders"]
-		plan.sub = W.Lf("%s to %s · whisper word: %s", money(tonumber(W.Char().price) or W.MIN_PRICE), tostring(dest), DR.Keyword and DR.Keyword() or "summon")
+		plan.sub = W.Lf("%s to %s · whisper word: %s", money(tonumber(W.Char().price) or W.MIN_PRICE), W.PlaceLabel(tostring(dest)), DR.Keyword and DR.Keyword() or "summon")
 		-- (2.5.1) "Keep driving with clickers offline": whom to log in before a rider can be summoned
 		plan.sub = call("CrewParkedLine") or plan.sub
 	end

@@ -1006,7 +1006,7 @@ local function buildConfirm(body)
 			local place = type(W.AlreadyAt) == "function" and call(W.AlreadyAt, d.dest) or d.dest
 			local cw = N(s.card:GetWidth()) or 0
 			s.warn:SetWidth(math.max(180, cw - 2 * PAD))
-			s.warn:SetText(W.Lf("This driver summons to %s, where you are now. Go back and pick a driver going somewhere else.", tostring(place)))
+			s.warn:SetText(W.Lf("This driver summons to %s, where you are now. Go back and pick a driver going somewhere else.", W.PlaceLabel(tostring(place))))
 			setShown(s.warn, true)
 			blocks[#blocks + 1] = { frame = s.warn, h = 4 * (T.DrawnSize("sub") + T.Spacing("sub")), dy = 4 }
 		end
@@ -1038,7 +1038,7 @@ local function buildConfirm(body)
 		if s.map:IsVisible() then updateMap(s.map, UI.Drivers()) end
 		if why == "here" then
 			local place = type(W.AlreadyAt) == "function" and call(W.AlreadyAt, d.dest) or d.dest
-			s.request:SetLabel(W.Lf("You're already in %s.", tostring(place)))
+			s.request:SetLabel(W.Lf("You're already in %s.", W.PlaceLabel(tostring(place))))
 			s.request:SetActive(false)
 		elseif why then
 			s.request:SetLabel(BLOCK_TEXT[why] or W.L["Can't request"])

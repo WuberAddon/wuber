@@ -319,7 +319,7 @@ local function myZone()
 	return type(m) == "number" and m >= 1 and m <= 99999 and math.floor(m) or nil
 end
 
--- the game's name of a zone (C_Map.GetMapInfo needs no keys), else nil
+-- the name of a zone to show (C_Map.GetMapInfo needs no keys; W.PlaceLabel: in the language of place names), else nil
 function Mod.zoneName(map)
 	local cm = W.Plain(rawget(_G, "C_Map"))
 	local f = type(cm) == "table" and W.Plain(cm.GetMapInfo) or nil
@@ -327,7 +327,7 @@ function Mod.zoneName(map)
 	local ok, info = pcall(f, map)
 	info = ok and W.Plain(info) or nil
 	local name = type(info) == "table" and W.Plain(info.name) or nil
-	return type(name) == "string" and name ~= "" and name or nil
+	return type(name) == "string" and name ~= "" and W.PlaceLabel(name) or nil
 end
 
 -- how many stacks of each kind the rows ask for

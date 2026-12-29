@@ -51,9 +51,10 @@ test("locale k4 rider: Home's bell pill is as wide as its longer German words, 2
 		w:advance(3)
 		r.W.UI.Show("home")
 		w:advance(2)
-		local chip = r:findText("The Barrens")
+		local place = german and "Brachland" or "The Barrens" -- (the chip shows the client's name of the zone)
+		local chip = r:findText(place)
 		if #chip == 0 then error("no place chip: " .. seen(r)) end
-		r:clickText("The Barrens")
+		r:clickText(place)
 		w:advance(2)
 		local hit = r:findText(german and LONG or "Tell me when one opens", false, true)
 		if #hit == 0 then error("no bell: " .. seen(r)) end

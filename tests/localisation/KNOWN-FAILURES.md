@@ -14,7 +14,10 @@ Run: `bash tools/locale-tests.sh all` (or one locale: `bash tools/locale-tests.s
 ## Locales x checks (main, 2026-12-02)
 
 Updated after the channel-name fix (pull request 368, W.ChannelBase reads the local channel names): 54 channel cells now pass
-and are off the list (143 known failures before, 89 now).
+and are off the list (143 known failures before, 89 after it).
+
+Updated after the Spanish names of places (`Wuber/Core/PlaceNames.lua`): 10 esES and esMX cells now pass and are off the list
+(79 now).
 
 | Check | enUS | deDE | frFR | esES | esMX | ptBR | ruRU | koKR | zhCN | zhTW |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -31,17 +34,17 @@ and are off the list (143 known failures before, 89 now).
 | buyer-watch-lfg | ok | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** |
 | dest-town | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
 | dest-city | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
-| dest-city-no-position | ok | ok | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** |
-| dest-town-no-position | ok | ok | ok | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** |
-| dest-name-shared | ok | ok | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** |
-| flights-learn | ok | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** |
+| dest-city-no-position | ok | ok | **KF** | ok | ok | **KF** | **KF** | **KF** | **KF** | **KF** |
+| dest-town-no-position | ok | ok | ok | ok | ok | **KF** | **KF** | **KF** | **KF** | **KF** |
+| dest-name-shared | ok | ok | **KF** | ok | ok | **KF** | **KF** | **KF** | **KF** | **KF** |
+| flights-learn | ok | **KF** | **KF** | ok | ok | **KF** | **KF** | **KF** | **KF** | **KF** |
 | class-warlock | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
 | system-not-found | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
 | money-symbols | ok | ok | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** |
 | money-words | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** |
 | ride-complete | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
-| mixed-dest | ok | ok | ok | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** |
-| known failures | 1 | 4 | 7 | 12 | 10 | 10 | 11 | 12 | 11 | 11 |
+| mixed-dest | ok | ok | ok | ok | ok | **KF** | **KF** | **KF** | **KF** | **KF** |
+| known failures | 1 | 4 | 7 | 7 | 5 | 10 | 11 | 12 | 11 | 11 |
 
 enUS is the same shape in English (channel names with " - Zone" / " - City", zoneChannelID, UnitRace): it shows which failures come
 from the language, not the shape. The one enUS failure (money-words) is English-only too: W.ParseMoney does not read "5 Gold".
@@ -56,13 +59,13 @@ from the language, not the shape. The one enUS failure (money-words) is English-
 - **channel-base-services** (esES, esMX, ptBR, zhCN, zhTW, ruRU): W.ChannelBase (Wuber/Net/Outreach.lua:82) knows only the English 'Trade (Services)'.
 - **buyer-watch-trade** (deDE, frFR, esES, esMX, ptBR, zhCN, zhTW, ruRU, koKR): DR.Market (Wuber/Drive/Queue.lua:646-656) matches the channel name against the English words of watchChannels (Wuber/Drive/Core.lua:78): a driver hears no buyers in the local Trade channel.
 - **buyer-watch-lfg** (deDE, frFR, esES, esMX, ptBR, zhCN, zhTW, ruRU, koKR): DR.Market (Wuber/Drive/Queue.lua:646-656) matches English words only: a driver hears no buyers in the local LookingForGroup channel.
-- **dest-city-no-position** (frFR, esES, esMX, ptBR, zhCN, zhTW, ruRU, koKR): W.DestHere (Wuber/Core/Places.lua:289-295) matches GetRealZoneText against the English place table; with no map position the local city name is not a place (W.CleanDest also drops non-ASCII letters).
-- **dest-town-no-position** (esES, esMX, ptBR, zhCN, zhTW, ruRU, koKR): W.DestHere (Wuber/Core/Places.lua:283-284) matches GetSubZoneText against the English place table; with no map position the local town name is not a place.
-- **dest-name-shared** (frFR, esES, esMX, ptBR, zhCN, zhTW, ruRU, koKR): W.DestHere falls back to the local zone text through W.CleanDest (Wuber/Core/Places.lua:291-295), which drops non-ASCII letters: riders see a mangled or 'Unknown' place.
-- **flights-learn** (deDE, frFR, esES, esMX, ptBR, zhCN, zhTW, ruRU, koKR): W.LearnFlights (Wuber/Core/Flights.lua:303-312) stores prices under the local flight node names (nodePlace / flyKey, Flights.lua:90-107), not Wuber's place keys: learned and shared prices do not line up with English clients.
+- **dest-city-no-position** (frFR, ptBR, zhCN, zhTW, ruRU, koKR): W.DestHere (Wuber/Core/Places.lua:289-295) matches GetRealZoneText against the English place table; with no map position the local city name is not a place (W.CleanDest also drops non-ASCII letters).
+- **dest-town-no-position** (ptBR, zhCN, zhTW, ruRU, koKR): W.DestHere (Wuber/Core/Places.lua:283-284) matches GetSubZoneText against the English place table; with no map position the local town name is not a place.
+- **dest-name-shared** (frFR, ptBR, zhCN, zhTW, ruRU, koKR): W.DestHere falls back to the local zone text through W.CleanDest (Wuber/Core/Places.lua:291-295), which drops non-ASCII letters: riders see a mangled or 'Unknown' place.
+- **flights-learn** (deDE, frFR, ptBR, zhCN, zhTW, ruRU, koKR): W.LearnFlights (Wuber/Core/Flights.lua:303-312) stores prices under the local flight node names (nodePlace / flyKey, Flights.lua:90-107), not Wuber's place keys: learned and shared prices do not line up with English clients.
 - **money-symbols** (frFR, esES, esMX, ptBR, zhCN, zhTW, ruRU, koKR): W.ParseMoney (Wuber/Core/Runtime.lua:320-339) reads only the letters g, s and c, not the client's own coin letters.
 - **money-words** (enUS, deDE, frFR, esES, esMX, ptBR, zhCN, zhTW, ruRU, koKR): W.ParseMoney (Wuber/Core/Runtime.lua:320-339) reads only g/s/c letters, not the coin words of GOLD_AMOUNT (in English either).
-- **mixed-dest** (esES, esMX, ptBR, zhCN, zhTW, ruRU, koKR): a driver whose map position is not known yet sends the local zone or subzone text (W.DestHere -> W.CleanDest, Wuber/Core/Places.lua:291-295) as his place: an English rider cannot match it ('Unknown' or a local name).
+- **mixed-dest** (ptBR, zhCN, zhTW, ruRU, koKR): a driver whose map position is not known yet sends the local zone or subzone text (W.DestHere -> W.CleanDest, Wuber/Core/Places.lua:291-295) as his place: an English rider cannot match it ('Unknown' or a local name).
 
 ## Guards (pass on every locale today)
 - **fake-client**: the fake itself plays each client (GetLocale, channel names, class name, globals, zone text).

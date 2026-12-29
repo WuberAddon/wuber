@@ -449,7 +449,7 @@ local function updateMap(m, list)
 		setShown(m.ride, on)
 	end
 	if not m.strip then
-		m.zone:SetTag(zone or W.L["Azeroth"])
+		m.zone:SetTag(zone and W.PlaceLabel(zone) or W.L["Azeroth"])
 		-- (round 20, B7) the location pill pokes out from behind the raincheck sheet: hidden while it shows
 		local rc = ui.rcOffer
 		setShown(m.zone, not (rc and rc:IsShown()))

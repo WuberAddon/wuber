@@ -661,8 +661,8 @@ function DR.Request(name, source, msg)
 	if named and source == "manual" then
 		c.askedFor = place
 		local now = servedNow()
-		if now then DR.Alert(W.Lf("%s asked for %s, not %s: on your list because you added them.", W.ShowName(c.name, "rider"), place, now[1]), "info")
-		else DR.Alert(W.Lf("%s asked for %s: on your list because you added them.", W.ShowName(c.name, "rider"), place), "info") end
+		if now then DR.Alert(W.Lf("%s asked for %s, not %s: on your list because you added them.", W.ShowName(c.name, "rider"), W.PlaceLabel(place), W.PlaceLabel(now[1])), "info")
+		else DR.Alert(W.Lf("%s asked for %s: on your list because you added them.", W.ShowName(c.name, "rider"), W.PlaceLabel(place)), "info") end
 	end
 	-- several stations: the rider goes where they asked to go
 	if DR.Route then

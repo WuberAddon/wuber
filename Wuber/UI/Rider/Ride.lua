@@ -1475,13 +1475,14 @@ local function buildFound(body)
 		if rv.portalUp and type(W.SummonerMapOK) == "function" then mapOK, where = call(W.SummonerMapOK, rv.raw) end
 		if mapOK == false then
 			-- the map check (review #26): a warning card, never a block
-			where = S(where)
+			where = W.PlaceLabel(S(where))
+			local dest = W.PlaceLabel(rv.dest)
 			head = where and W.Lf("Summoner is in %s", where) or W.L["Check before accepting"]
-			bodyText = where and W.Lf("Not %s - check before accepting", rv.dest)
-				or W.Lf("Nobody in this group seems to be in %s.", rv.dest)
+			bodyText = where and W.Lf("Not %s - check before accepting", dest)
+				or W.Lf("Nobody in this group seems to be in %s.", dest)
 			s.alertTitle = W.L["Check before you accept"]
-			s.alertTip = (where and W.Lf("Careful: your summoner is in %s, not %s.", where, rv.dest)
-				or W.Lf("Careful: nobody in this group seems to be in %s.", rv.dest))
+			s.alertTip = (where and W.Lf("Careful: your summoner is in %s, not %s.", where, dest)
+				or W.Lf("Careful: nobody in this group seems to be in %s.", dest))
 				.. " " .. W.L["The summon may take you somewhere else. Read where the game's summon window says before you accept."]
 		elseif not stranger and rv.rank < RIDE_RANK.arrived then
 			-- PvP near the summon spot (5.6): the higher of the live tracker's level and the driver's

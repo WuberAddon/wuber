@@ -28,6 +28,7 @@ Core\Runtime.lua
 Core\Proof.lua
 Core\Perf.lua
 Core\Words.lua
+Core\PlaceNames.lua
 Core\Places.lua
 Core\Flights.lua
 Core\FlightPaths.lua

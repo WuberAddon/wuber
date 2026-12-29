@@ -1006,7 +1006,7 @@ end
 -- The place: "" = where I stand. `words`: the "Also called" names (comma separated), or nil.
 function DR.SetDest(text, words)
 	local ch = DR.char()
-	ch.dest = W.Clean(text or "", 32)
+	ch.dest = W.Clean(W.PlaceTyped(text) or "", 32)
 	if words ~= nil then ch.destWords = W.Clean(words, 120) end
 	if DR.PlaceSweep then DR.PlaceSweep(true) end -- a new place: riders for the old one go
 	DR.SendConfig()

@@ -112,6 +112,7 @@ Locale.CHOICES = { "enUS", "deDE", "esES", "esMX", "frFR", "koKR", "ptBR", "ruRU
 -- A language that reads another one's lines where its own file has none: Latin American Spanish takes the
 -- Spanish of Spain before English.
 local FALLBACK = { esMX = "esES" }
+Locale.FALLBACK = FALLBACK -- (Core/PlaceNames.lua: the names of places fall back the same way)
 
 local function english(loc) return loc == nil or loc == "enUS" or loc == "enGB" end
 

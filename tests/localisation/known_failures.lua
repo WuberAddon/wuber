@@ -53,8 +53,6 @@ return {
 	},
 	["dest-city-no-position"] = {
 		frFR = "W.DestHere (Wuber/Core/Places.lua:289-295) matches GetRealZoneText against the English place table; with no map position the local city name is not a place (W.CleanDest also drops non-ASCII letters) (got: place (name Fossoyeuse): expected Undercity, got nil)",
-		esES = "W.DestHere (Wuber/Core/Places.lua:289-295) matches GetRealZoneText against the English place table; with no map position the local city name is not a place (W.CleanDest also drops non-ASCII letters) (got: place (name Entraas): expected Undercity, got nil)",
-		esMX = "W.DestHere (Wuber/Core/Places.lua:289-295) matches GetRealZoneText against the English place table; with no map position the local city name is not a place (W.CleanDest also drops non-ASCII letters) (got: place (name Entraas): expected Undercity, got nil)",
 		ptBR = "W.DestHere (Wuber/Core/Places.lua:289-295) matches GetRealZoneText against the English place table; with no map position the local city name is not a place (W.CleanDest also drops non-ASCII letters) (got: place (name Cidade Baixa): expected Undercity, got nil)",
 		ruRU = "W.DestHere (Wuber/Core/Places.lua:289-295) matches GetRealZoneText against the English place table; with no map position the local city name is not a place (W.CleanDest also drops non-ASCII letters) (got: place (name Unknown): expected Undercity, got nil)",
 		koKR = "W.DestHere (Wuber/Core/Places.lua:289-295) matches GetRealZoneText against the English place table; with no map position the local city name is not a place (W.CleanDest also drops non-ASCII letters) (got: place (name Unknown): expected Undercity, got nil)",
@@ -62,8 +60,6 @@ return {
 		zhTW = "W.DestHere (Wuber/Core/Places.lua:289-295) matches GetRealZoneText against the English place table; with no map position the local city name is not a place (W.CleanDest also drops non-ASCII letters) (got: place (name Unknown): expected Undercity, got nil)",
 	},
 	["dest-town-no-position"] = {
-		esES = "W.DestHere (Wuber/Core/Places.lua:283-284) matches GetSubZoneText against the English place table; with no map position the local town name is not a place (got: place (name Los Baldos): expected Ratchet, got nil)",
-		esMX = "W.DestHere (Wuber/Core/Places.lua:283-284) matches GetSubZoneText against the English place table; with no map position the local town name is not a place (got: place (name Los Baldos): expected Ratchet, got nil)",
 		ptBR = "W.DestHere (Wuber/Core/Places.lua:283-284) matches GetSubZoneText against the English place table; with no map position the local town name is not a place (got: place (name Sertes): expected Ratchet, got nil)",
 		ruRU = "W.DestHere (Wuber/Core/Places.lua:283-284) matches GetSubZoneText against the English place table; with no map position the local town name is not a place (got: place (name Unknown): expected Ratchet, got nil)",
 		koKR = "W.DestHere (Wuber/Core/Places.lua:283-284) matches GetSubZoneText against the English place table; with no map position the local town name is not a place (got: place (name Unknown): expected Ratchet, got nil)",
@@ -72,8 +68,6 @@ return {
 	},
 	["dest-name-shared"] = {
 		frFR = "W.DestHere falls back to the local zone text through W.CleanDest (Wuber/Core/Places.lua:291-295), which drops non-ASCII letters: riders see a mangled or 'Unknown' place (got: W.DestHere name (riders on other clients match it against their place table): expected Booty Bay, got Valle de Strangleronce)",
-		esES = "W.DestHere falls back to the local zone text through W.CleanDest (Wuber/Core/Places.lua:291-295), which drops non-ASCII letters: riders see a mangled or 'Unknown' place (got: W.DestHere name (riders on other clients match it against their place table): expected Booty Bay, got Vega de Tuercespina)",
-		esMX = "W.DestHere falls back to the local zone text through W.CleanDest (Wuber/Core/Places.lua:291-295), which drops non-ASCII letters: riders see a mangled or 'Unknown' place (got: W.DestHere name (riders on other clients match it against their place table): expected Booty Bay, got Vega de Tuercespina)",
 		ptBR = "W.DestHere falls back to the local zone text through W.CleanDest (Wuber/Core/Places.lua:291-295), which drops non-ASCII letters: riders see a mangled or 'Unknown' place (got: W.DestHere name (riders on other clients match it against their place table): expected Booty Bay, got Selva do Espinhao)",
 		ruRU = "W.DestHere falls back to the local zone text through W.CleanDest (Wuber/Core/Places.lua:291-295), which drops non-ASCII letters: riders see a mangled or 'Unknown' place (got: W.DestHere name (riders on other clients match it against their place table): expected Booty Bay, got Unknown)",
 		koKR = "W.DestHere falls back to the local zone text through W.CleanDest (Wuber/Core/Places.lua:291-295), which drops non-ASCII letters: riders see a mangled or 'Unknown' place (got: W.DestHere name (riders on other clients match it against their place table): expected Booty Bay, got Unknown)",
@@ -83,8 +77,6 @@ return {
 	["flights-learn"] = {
 		deDE = "W.LearnFlights (Wuber/Core/Flights.lua:303-312) stores prices under the local flight node names (nodePlace / flyKey, Flights.lua:90-107), not Wuber's place keys: learned and shared prices do not line up with English clients (got: learned keys: H|undercity|tarrens m hle)",
 		frFR = "W.LearnFlights (Wuber/Core/Flights.lua:303-312) stores prices under the local flight node names (nodePlace / flyKey, Flights.lua:90-107), not Wuber's place keys: learned and shared prices do not line up with English clients (got: learned keys: H|fossoyeuse|moulin de tarren)",
-		esES = "W.LearnFlights (Wuber/Core/Flights.lua:303-312) stores prices under the local flight node names (nodePlace / flyKey, Flights.lua:90-107), not Wuber's place keys: learned and shared prices do not line up with English clients (got: learned keys: H|entra as|molino tarren)",
-		esMX = "W.LearnFlights (Wuber/Core/Flights.lua:303-312) stores prices under the local flight node names (nodePlace / flyKey, Flights.lua:90-107), not Wuber's place keys: learned and shared prices do not line up with English clients (got: learned keys: H|entra as|molino tarren)",
 		ptBR = "W.LearnFlights (Wuber/Core/Flights.lua:303-312) stores prices under the local flight node names (nodePlace / flyKey, Flights.lua:90-107), not Wuber's place keys: learned and shared prices do not line up with English clients (got: learned keys: H|cidade baixa|serraria tarren)",
 		ruRU = "W.LearnFlights (Wuber/Core/Flights.lua:303-312) stores prices under the local flight node names (nodePlace / flyKey, Flights.lua:90-107), not Wuber's place keys: learned and shared prices do not line up with English clients (got: learned keys: )",
 		koKR = "W.LearnFlights (Wuber/Core/Flights.lua:303-312) stores prices under the local flight node names (nodePlace / flyKey, Flights.lua:90-107), not Wuber's place keys: learned and shared prices do not line up with English clients (got: learned keys: )",
@@ -114,8 +106,6 @@ return {
 		zhTW = "W.ParseMoney (Wuber/Core/Runtime.lua:320-339) reads only g/s/c letters, not the coin words of GOLD_AMOUNT (in English either) (got: 5金幣: expected 50000, got nil)",
 	},
 	["mixed-dest"] = {
-		esES = "a driver whose map position is not known yet sends the local zone or subzone text (W.DestHere -> W.CleanDest, Wuber/Core/Places.lua:291-295) as his place: an English rider cannot match it ('Unknown' or a local name) (got: the driver's place as the rider sees it: expected Ratchet, got Unknown)",
-		esMX = "a driver whose map position is not known yet sends the local zone or subzone text (W.DestHere -> W.CleanDest, Wuber/Core/Places.lua:291-295) as his place: an English rider cannot match it ('Unknown' or a local name) (got: the driver's place as the rider sees it: expected Ratchet, got Unknown)",
 		ptBR = "a driver whose map position is not known yet sends the local zone or subzone text (W.DestHere -> W.CleanDest, Wuber/Core/Places.lua:291-295) as his place: an English rider cannot match it ('Unknown' or a local name) (got: the driver's place as the rider sees it: expected Ratchet, got Unknown)",
 		ruRU = "a driver whose map position is not known yet sends the local zone or subzone text (W.DestHere -> W.CleanDest, Wuber/Core/Places.lua:291-295) as his place: an English rider cannot match it ('Unknown' or a local name) (got: the driver's place as the rider sees it: expected Ratchet, got Unknown)",
 		koKR = "a driver whose map position is not known yet sends the local zone or subzone text (W.DestHere -> W.CleanDest, Wuber/Core/Places.lua:291-295) as his place: an English rider cannot match it ('Unknown' or a local name) (got: the driver's place as the rider sees it: expected Ratchet, got Unknown)",

@@ -1337,9 +1337,9 @@ local function requestToast(c)
 	local price = N(c.price) or 0
 	local text
 	if place and price > 0 then
-		text = W.Lf("%s asked for a summon to %s · %s", who, place, money(price))
+		text = W.Lf("%s asked for a summon to %s · %s", who, W.PlaceLabel(place), money(price))
 	elseif place then
-		text = W.Lf("%s asked for a summon to %s", who, place)
+		text = W.Lf("%s asked for a summon to %s", who, W.PlaceLabel(place))
 	elseif price > 0 then
 		text = W.Lf("%s asked for a summon · %s", who, money(price))
 	else

@@ -261,11 +261,11 @@ function Mod.LayoutFoot(s, hidden, shown, y)
 			c = chip(foot, 24, function(self)
 				if self.place then UI.ToggleWatch(self.place) end
 			end, nil)
-			T.Tip(c, function(self) return self.place end, WORDS.recentTipBody)
+			T.Tip(c, function(self) return W.PlaceLabel(self.place) end, WORDS.recentTipBody)
 			list[i] = c
 		end
 		c.place = recent[i].place
-		setChip(c, recent[i].place .. " (" .. recent[i].count .. ")", UI.IsWatching(recent[i].place))
+		setChip(c, W.PlaceLabel(recent[i].place) .. " (" .. recent[i].count .. ")", UI.IsWatching(recent[i].place))
 	end
 	for i = #recent + 1, #list do
 		list[i].chipLabel = nil

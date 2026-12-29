@@ -40,6 +40,7 @@ Wuber is a World of Warcraft addon for WoW Forever (Interface 16001, Lua 5.1) th
 | Module map (generated) | `ARCHITECTURE.md`; hand-written intro `tools/architecture-intro.md` |
 | Tests and fake game | `tests/`, `tests/run.lua`, `tests/harness.lua`; the fake game: `tests/README.md` (when to run what: only "Testing gate" below) |
 | Every limit on what Wuber sends to other players (checked by a test) | `docs/POLITE-SENDING.md` |
+| Rules for languages and names of places: read before adding a place, map, flight master or language (checked by a test) | `docs/localisation/PLACE-NAMES.md` |
 | Every helper script and its options | `tools/README.md` |
 | In-game test addon (Wuber never mentions it) | `lab/` |
 | Release steps | `docs/RELEASING.md` |

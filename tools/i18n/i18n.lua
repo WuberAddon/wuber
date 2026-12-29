@@ -219,7 +219,7 @@ local CODE_CALLS = { "DR%.Send", "W%.Send", "SendAddonMessage", "C_ChatInfo", "W
 	-- a module's own function called by name (call("Ritual"), dr("SetStation")): an identifier, never words
 	"%f[%w_]call", "%f[%w_]dr" }
 local STAY_ENGLISH_FILES = { ["Core/Locale.lua"] = true, ["Core/Words.lua"] = true, ["Net/Transport.lua"] = true, ["Net/Base.lua"] = true, ["Core/Registry.lua"] = true }
-local GAME_FILES = { ["Core/Places.lua"] = true, ["Core/Flights.lua"] = true, ["Core/FlightPaths.lua"] = true,
+local GAME_FILES = { ["Core/Places.lua"] = true, ["Core/PlaceNames.lua"] = true, ["Core/Flights.lua"] = true, ["Core/FlightPaths.lua"] = true,
 	["Core/FlightTimes.lua"] = true, ["Drive/Places.lua"] = true }
 LIB.STAY_ENGLISH_FILES, LIB.GAME_FILES = STAY_ENGLISH_FILES, GAME_FILES
 

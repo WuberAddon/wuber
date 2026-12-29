@@ -288,6 +288,36 @@ do
 	end
 end
 
+-- The names in other languages (p.others: whatever language a line is in, its place is the one place). FOREIGN[name] = entry,
+-- FOREIGN_WORDS[first word] = the most words of a name that starts with it. Looked up whole, never as a typo: a chat line is
+-- mostly words of its own, and one of them is soon a letter or two from a foreign name ("entrance" and Entranas).
+local FOREIGN, FOREIGN_WORDS = {}, {}
+for _, entry in ipairs(PLACES) do
+	for _, name in ipairs(entry.place and entry.place.others or {}) do
+		local n = bare(name)
+		if n ~= "" and not STOP[n] and not ALIAS[n] then
+			local first, nw = n:match("^%S+"), 1
+			for _ in n:gmatch(" ") do nw = nw + 1 end
+			ALIAS[n], FOREIGN[n] = { entry, #PLACES * 100 }, entry
+			if not BYNAME[n] then BYNAME[n] = entry end
+			FOREIGN_WORDS[first] = math.max(FOREIGN_WORDS[first] or 0, nw)
+			if nw > MAXW then MAXW = nw end
+		end
+	end
+end
+-- Every such name in a line's words: found(place in the line, name, entry), the longest at each word.
+local function eachForeign(words, found)
+	for i = 1, #words do
+		for k = math.min(FOREIGN_WORDS[words[i]] or 0, #words - i + 1), 1, -1 do
+			local n = table.concat(words, " ", i, i + k - 1)
+			if FOREIGN[n] then
+				found(i, n, FOREIGN[n])
+				break
+			end
+		end
+	end
+end
+
 -- The matching entry of a place name ({ name, aliases... }), or nil.
 function DR.PlaceEntry(name)
 	local n = bare(name)
@@ -593,24 +623,29 @@ local function mentions(words, dest)
 	SCAN_WORDS = words
 	scan(DR.DestNames(), 1, mine)
 	local found = {}
+	local function addOther(m)
+		local taken = false
+		-- one word names one place: "darkshore" is Darkshore, not Duskwood's "darkshire"
+		-- one letter off; the nearest spelling wins, and the first place at a tie
+		for j, x in ipairs(others) do
+			if x.at == m.at then
+				taken = true
+				if (m.dist or 0) < (x.dist or 0) then others[j] = m end
+			end
+		end
+		if not taken then others[#others + 1] = m end
+	end
 	for _, entry in ipairs(PLACES) do
 		if entry ~= destEntry then
 			scan(entry, 2, found, entry)
-			for _, m in ipairs(found) do
-				local taken = false
-				-- one word names one place: "darkshore" is Darkshore, not Duskwood's "darkshire"
-				-- one letter off; the nearest spelling wins, and the first place at a tie
-				for j, x in ipairs(others) do
-					if x.at == m.at then
-						taken = true
-						if (m.dist or 0) < (x.dist or 0) then others[j] = m end
-					end
-				end
-				if not taken then others[#others + 1] = m end
-			end
+			for _, m in ipairs(found) do addOther(m) end
 			for i = #found, 1, -1 do found[i] = nil end
 		end
 	end
+	eachForeign(words, function(at, name, entry)
+		if entry == destEntry then mine[#mine + 1] = { at = at, name = name, dist = 0 }
+		else addOther({ at = at, name = name, entry = entry, dist = 0 }) end
+	end)
 	-- the driver's own place against the others, word by word: the nearer spelling wins,
 	-- the driver's own place at a tie ("summon to darkshore" in Duskwood is Darkshore, "darkshire" is ours)
 	local keptOthers = {}
@@ -1358,7 +1393,7 @@ end
 
 -- The runner switches a station off (or on again). Synced in CFG.
 function DR.SetStation(place, on)
-	place = W.Clean(place or "", 32)
+	place = W.Clean(W.PlaceTyped(place) or "", 32)
 	if place == "" or DR.char().captain ~= "" then return false end
 	local list = DR.char().stations
 	for p in pairs(list) do

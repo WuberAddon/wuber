@@ -1709,6 +1709,7 @@ function UI.IsShown() return ui.win ~= nil and ui.win:IsShown() end
 -- place into the text.
 function UI.SetSearch(text, plain)
 	text = S(text) or ""
+	if not plain then text = W.PlaceBox(text) end
 	local home = ui.winBuilt and screens.home or rawget(screens, "home")
 	if home and home.empty then home.empty.moreOpen = false end
 	local e = home and home.search and home.search.edit

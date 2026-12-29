@@ -142,7 +142,7 @@ function Mod.Slides(r)
 	local slides = {}
 	local rides = N(r.rides) or 0
 	slides[#slides + 1] = { kicker = S(r.name) and W.Lf("Your %s in Azeroth", S(r.name)) or W.L["Your month in Azeroth"], big = W.Plural(rides, "%s summon", "%s summons"),
-		lines = { W.Plural(N(r.places) or 0, "%s place", "%s places") .. (S(r.topPlace) and (" · " .. W.Lf("most of all %s", r.topPlace)) or "") } }
+		lines = { W.Plural(N(r.places) or 0, "%s place", "%s places") .. (S(r.topPlace) and (" · " .. W.Lf("most of all %s", W.PlaceLabel(r.topPlace))) or "") } }
 	local saved = N(r.saved) or 0
 	-- (2.8.2) a month of only driving has no ride: its time saved, favourite driver and new places would be words that are
 	-- not true ("A few minutes", "Lots of drivers"), so only the month, the driver's slide and the summary show
@@ -154,11 +154,15 @@ function Mod.Slides(r)
 		local s3 = { kicker = W.L["Favourite driver"], big = S(r.topDriver) and W.ShowName(S(r.topDriver), "driver", "as") or W.L["Lots of drivers"], lines = {} }
 		if N(r.topDriverN) and r.topDriverN > 1 then s3.lines[#s3.lines + 1] = W.Lf("%s rides together", r.topDriverN) end
 		local hop = r.longestHop
-		if type(hop) == "table" and S(hop.from) and S(hop.to) then s3.lines[#s3.lines + 1] = W.Lf("Longest hop: %s to %s", hop.from, hop.to) end
+		if type(hop) == "table" and S(hop.from) and S(hop.to) then s3.lines[#s3.lines + 1] = W.Lf("Longest hop: %s to %s", W.PlaceLabel(hop.from), W.PlaceLabel(hop.to)) end
 		slides[#slides + 1] = s3
 		local newN = type(r.newPlaces) == "table" and #r.newPlaces or 0
 		local s4 = { kicker = W.L["New this month"], big = W.Plural(newN, "%s new place", "%s new places"), lines = {} }
-		if newN > 0 then s4.lines[#s4.lines + 1] = table.concat(r.newPlaces, ", ", 1, math.min(3, newN)) .. (newN > 3 and W.L[" and more"] or "") end
+		if newN > 0 then
+			local names = {}
+			for i = 1, math.min(3, newN) do names[i] = W.PlaceLabel(r.newPlaces[i]) end
+			s4.lines[#s4.lines + 1] = table.concat(names, ", ") .. (newN > 3 and W.L[" and more"] or "")
+		end
 		if (N(r.streak) or 0) >= 2 then s4.lines[#s4.lines + 1] = W.Lf("%s days in a row", r.streak) end
 		local tier = N(r.tier) or 0
 		if tier >= 1 and type(W.TierName) == "function" then s4.lines[#s4.lines + 1] = W.Lf("%s rider", S(call(W.TierName, tier))) end

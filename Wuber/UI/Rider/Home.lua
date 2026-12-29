@@ -262,7 +262,7 @@ function UI.BuildRaidCard(content)
 	function u.Paint(self, info)
 		local who = W.ShowName(info.runner, "driver")
 		local sums = type(info.summoners) == "table" and info.summoners or {}
-		self.title:SetText(info.queued and (info.state == "summoning" and W.L["Your summon is coming"] or W.L["You're on the summon list"]) or W.Lf("Get summoned to %s", S(info.place) or W.L["the raid"]))
+		self.title:SetText(info.queued and (info.state == "summoning" and W.L["Your summon is coming"] or W.L["You're on the summon list"]) or W.Lf("Get summoned to %s", W.PlaceLabel(S(info.place)) or W.L["the raid"]))
 		local pos = N(info.position)
 		local sub = info.queued and (pos and (pos == 1 and W.L["You're next"] or W.Lf("You're %s in line", ordinal(pos))) or W.L["Accept when it pops"])
 			or (W.Lf("%s runs summons", who) .. (#sums > 0 and (" · " .. W.Plural(#sums, "%d Warlock", "%d Warlocks")) or ""))
@@ -677,7 +677,7 @@ local function buildEmpty(parent)
 	safeScript(f.bountyGo, "OnClick", function(self)
 		if UI.BountyMine() then UI.Toast(W.L["Bounty offers: you already have one pinned."], "info"); return end
 		local place = self.place; if not place then return end
-		f.moreOpen = false; ui.bountyRequested = true; applySearch(place, true)
+		f.moreOpen = false; ui.bountyRequested = true; applySearch(W.PlaceBox(place), true)
 	end)
 	T.Tip(f.bountyGo, W.L["Pin a bounty"], function(self)
 		local place = self.place
@@ -765,10 +765,10 @@ function UI.FillPlaceChips(s, all)
 	for _, p in ipairs(order) do
 		local on = same(current, p)
 		if on then matched = true end
-		want[#want + 1] = { label = p, place = p, on = on }
+		want[#want + 1] = { label = W.PlaceLabel(p), place = p, on = on }
 	end
 	-- a searched place with nobody going there yet still shows, selected
-	if f and f.place and not matched then table.insert(want, 2, { label = f.place, place = f.place, on = true }) end
+	if f and f.place and not matched then table.insert(want, 2, { label = W.PlaceLabel(f.place), place = f.place, on = true }) end
 	local chips = {}
 	for i, it in ipairs(want) do
 		local c = row.list[i]
@@ -783,9 +783,9 @@ function UI.FillPlaceChips(s, all)
 			safeScript(c, "OnClick", function(self)
 				local e = s.search and s.search.edit
 				if e and (S(e:GetText()) or "") ~= "" then e:SetText("") e:ClearFocus() end
-				applySearch(self.place or "", self.place ~= nil)
+				applySearch(W.PlaceBox(self.place or ""), self.place ~= nil)
 			end)
-			T.Tip(c, function(self) return self.place or W.L["All drivers"] end, function(self)
+			T.Tip(c, function(self) return W.PlaceLabel(self.place) or W.L["All drivers"] end, function(self)
 				if not self.place then return W.L["Show every driver online."] end
 				return W.Lf("Only drivers going to %s.", W.PlaceLabel(self.place))
 			end)

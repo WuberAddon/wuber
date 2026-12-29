@@ -1054,7 +1054,7 @@ local function fillCard(c, d, glow, hold)
 	local GF = W.GroupFinder
 	local gz = GF and GF.ListedZone(d.key)
 	if gz then
-		c.subText = c.subText .. " · " .. string.format(GF.DRAFT_WORDS.card, gz)
+		c.subText = c.subText .. " · " .. string.format(GF.DRAFT_WORDS.card, W.PlaceLabel(gz))
 	end
 	-- (2.8.2) a driver whose guild rides are on the house, and we are in that guild: those words, never the gold
 	local p = (type(W.GuildRideWith) == "function" and W.GuildRideWith(d)) and W.L["On the house (guild)"] or money(d.price)
@@ -1123,7 +1123,13 @@ local function matches(d, filter)
 	if not filter then return true end
 	if filter.place then return goesTo(d, filter.place) end
 	local t = filter.text:lower()
-	return d.dest:lower():find(t, 1, true) ~= nil or d.service:lower():find(t, 1, true) ~= nil
+	local dest, own = d.dest:lower():find(t, 1, true) ~= nil, W.PlaceBox(d.dest)
+	if own ~= d.dest then -- the player's own language has a name for it: that one only, accents or not ("botin": Bahía del Botín)
+		local plain = W.Mod("Core.Places").plainWords
+		local typed = plain(filter.text)
+		dest = typed ~= "" and plain(own):find(typed, 1, true) ~= nil
+	end
+	return dest or d.service:lower():find(t, 1, true) ~= nil
 		or d.name:lower():find(t, 1, true) ~= nil
 end
 
@@ -1136,6 +1142,7 @@ local function found(all, filter)
 	if not (filter and filter.place) then return list, false end
 	local text = filter.text or filter.place
 	local whole = W.NormPlace(text) == W.NormPlace(filter.place) or text:lower() == tostring(W.PlaceLabel(filter.place)):lower()
+		or W.PlaceTyped(text) == filter.place
 	if whole then return list, false end
 	for _, d in ipairs(all) do
 		if not goesTo(d, filter.place) and namedSo(d, filter.text) then list[#list + 1] = d; byName = true end

@@ -54,7 +54,7 @@ end
 
 local function continentName(c)
 	local info = type(C_Map) == "table" and type(C_Map.GetMapInfo) == "function" and W.Plain(select(2, pcall(C_Map.GetMapInfo, c.map))) or nil
-	return (type(info) == "table" and S(info.name)) or c.name
+	return W.PlaceLabel((type(info) == "table" and S(info.name)) or c.name)
 end
 
 -- what the row and the page read: { total, known, checked = { continent rows }, unchecked = { ... }, complete }
@@ -553,7 +553,7 @@ local function pathRow(id, spots)
 	local n = W.FLY.TaxiData().nodes[id]
 	local town = W.Explore.PlaceOf(id)
 	local e = W.Explore.For(id)
-	local out = { title = town and W.PlaceLabel(town) or n[1], rowPara = {}, tier = e.tier }
+	local out = { title = W.PlaceLabel(town or n[1]), rowPara = {}, tier = e.tier }
 	local best = e.drivers[1]
 	if best then
 		local d = best.d
@@ -572,7 +572,7 @@ local function pathRow(id, spots)
 	out.rowPara[#out.rowPara + 1] = doubleLine(id, town, spots)
 	local minutes, from = W.Explore.Floor(id)
 	if minutes then
-		out.rowPara[#out.rowPara + 1] = W.Lf("From %s, your nearest flight path: a ride of at least %d min", from, minutes)
+		out.rowPara[#out.rowPara + 1] = W.Lf("From %s, your nearest flight path: a ride of at least %d min", W.PlaceLabel(from), minutes)
 	end
 	return out
 end

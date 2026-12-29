@@ -722,7 +722,7 @@ local function drawStatic(wm)
 			end
 			b:ClearAllPoints()
 			b:SetPoint("CENTER", wm.view, "TOPLEFT", x, -y)
-			T.Tip(b, n[1], W.L["A flight master."])
+			T.Tip(b, W.PlaceLabel(n[1]), W.L["A flight master."])
 			b:Show()
 		end
 	end

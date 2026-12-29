@@ -81,6 +81,7 @@ local function findName(arg)
 end
 
 local function dest() return tostring(call("Dest") or "") end
+local function destShown() return W.PlaceLabel(dest()) end -- for say(); what is sent (the advert) keeps dest()
 local function price() return tonumber(W.Char().price) or W.MIN_PRICE end
 
 local TOGGLES = W.LWords(function() return {
@@ -149,7 +150,7 @@ local function open(on)
 	if on and call("Mode") == "raid" then
 		say(W.L["Open: raid summons. Raiders who say 123 in raid chat are summoned at no charge."])
 	elseif on then
-		say(W.Lf("Open: %s to %s. Riders whisper \"%s\".", W.Money(price()), dest(), DR.Keyword and DR.Keyword() or "summon"))
+		say(W.Lf("Open: %s to %s. Riders whisper \"%s\".", W.Money(price()), destShown(), DR.Keyword and DR.Keyword() or "summon"))
 	else
 		say(W.L["Closed. Nobody is invited or asked to pay."])
 	end
@@ -198,11 +199,11 @@ end
 function C.dest(arg)
 	if arg == "" then
 		local d = W.Char().dest
-		if d == nil or d == "" then say(W.Lf("You summon to %s (where you stand).", dest())) else say(W.Lf("You summon to %s.", dest())) end
+		if d == nil or d == "" then say(W.Lf("You summon to %s (where you stand).", destShown())) else say(W.Lf("You summon to %s.", destShown())) end
 		return
 	end
 	call("SetDest", arg:lower() == "auto" and "" or arg)
-	say(W.Lf("You summon to %s.", dest()))
+	say(W.Lf("You summon to %s.", destShown()))
 end
 
 function C.team(arg)
@@ -615,15 +616,15 @@ function C.stations(arg)
 	if place and (onoff:lower() == "on" or onoff:lower() == "off") then call("SetStation", place, onoff:lower() == "on") end
 	local list = call("Stations") or {}
 	if #list == 0 then
-		say(W.Lf("You summon to %s.", dest()))
+		say(W.Lf("You summon to %s.", destShown()))
 		return
 	end
 	for _, st in ipairs(list) do
 		if type(st) == "table" then
 			if st.open == false then
-				say(W.Lf("%s: %d summoner(s), %d clicker(s) - switched off", tostring(st.place), #(st.summoners or {}), #(st.helpers or {})))
+				say(W.Lf("%s: %d summoner(s), %d clicker(s) - switched off", W.PlaceLabel(tostring(st.place)), #(st.summoners or {}), #(st.helpers or {})))
 			else
-				say(W.Lf("%s: %d summoner(s), %d clicker(s)", tostring(st.place), #(st.summoners or {}), #(st.helpers or {})))
+				say(W.Lf("%s: %d summoner(s), %d clicker(s)", W.PlaceLabel(tostring(st.place)), #(st.summoners or {}), #(st.helpers or {})))
 			end
 		end
 	end
@@ -645,7 +646,7 @@ function C.status()
 	end
 	if call("Mode") ~= "raid" then
 		if call("IsOpen") then
-			if paused then say(W.Lf("Driving open: %s to %s, paused.", W.Money(price()), dest())) else say(W.Lf("Driving open: %s to %s.", W.Money(price()), dest())) end
+			if paused then say(W.Lf("Driving open: %s to %s, paused.", W.Money(price()), destShown())) else say(W.Lf("Driving open: %s to %s.", W.Money(price()), destShown())) end
 		else say(paused and W.L["Driving closed, paused."] or W.L["Driving closed."]) end
 	end
 	for _, l in ipairs(lines) do

@@ -118,7 +118,7 @@ D.screens.sheet = function(parent)
 	function s.currentDest()
 		if s.mode == "choose" then
 			local txt = S(s.search and s.search:Text()) or S(s.dest)
-			if txt and txt ~= "" and txt ~= "Unknown" then return txt end
+			if txt and txt ~= "" and txt ~= "Unknown" then return W.PlaceTyped(txt) end
 		end
 		local here = type(W.DestHere) == "function" and call(W.DestHere) or nil
 		local p = placeName(here)
@@ -166,7 +166,7 @@ D.screens.sheet = function(parent)
 		h:HookScript("OnLeave", function(self) self.fill:SetColor("raised") end)
 		safeScript(h, "OnClick", function(self)
 			s.dest = self.place
-			s.search:SetText(self.place)
+			s.search:SetText(W.PlaceBox(self.place))
 			pcall(s.search.edit.ClearFocus, s.search.edit)
 			for _, x in ipairs(s.hits) do x:Hide() end
 			s.hitRows = 0
@@ -373,7 +373,7 @@ D.screens.sheet = function(parent)
 		if want and want ~= "" then s.dest = W.Clean(want, 40) end
 		s.mode = s.dest and "choose" or "here"
 		s.where:SetValue(s.mode)
-		s.search:SetText(s.dest or "")
+		s.search:SetText(W.PlaceBox(s.dest or ""))
 		s.also:SetText((want and want ~= "" and not W.SamePlace(want, S(c.dest) or "")) and "" or (S(c.destWords) or ""))
 		s.service:SetText(S(c.service) or "")
 		s.refreshMarket()
