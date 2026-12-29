@@ -268,3 +268,30 @@ test("eats portals: the console: no portal learned, no switch; else the switch, 
 	ok(not H.visible(con.portals), "nothing learned: nothing shown")
 	T.clean(w)
 end)
+
+test("eats portals: a delivered portal is in the Eats tab's history and money on both sides (#1282)", function()
+	local w, m, b, _, _, id = accepted()
+	for _, c in ipairs({ m, b }) do
+		c.W.db.coach = true
+		c.W.UI.Show("Eats")
+	end
+	w:advance(2)
+	ok(E.says(m.W.Eats.Tab().c, "Portal to Undercity"), "the Mage's order too")
+	cast(w, m, 11418)
+	arrive(w, b, UNDERCITY)
+	eq((b.W.Eats.Order(id) or {}).state, "delivered", "arrived")
+	for _, x in ipairs({ { m, "mage" }, { b, "buyer" } }) do
+		local c, side = x[1], x[2]
+		local Ea = c.W.Eats
+		eq(Ea.BookSum(side).n, 1, side .. ": one delivery")
+		eq(Ea.BookSum(side).fee, 10000, side .. ": the portal's fee")
+		c.W.UI.Show("Eats")
+		w:advance(2)
+		local t = Ea.Tab()
+		eq(E.text(t.money.big), c.W.Money(10000), side .. ": the money")
+		ok(E.text(t.rows[1].sub):find("Portal to Undercity", 1, true) == 1, side .. ": the row says where to: " .. E.text(t.rows[1].sub))
+		ok(tostring(t.rows[1].pic:GetTextureFilePath()):find("portal_still", 1, true), side .. ": with the portal's picture")
+	end
+	eq(#w.errors, 0, "no error (" .. table.concat(w.errors, "; ") .. ")")
+	T.clean(w)
+end)

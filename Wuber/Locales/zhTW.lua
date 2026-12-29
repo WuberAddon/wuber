@@ -4678,7 +4678,7 @@ L["Wuber Eats: %d Mages delivering. Click to order."] = "Wuber Eats：%d 位法�
 
 -- UI/Eats/Tab.lua, UI/Window.lua (#1282: the Eats tab)
 L["Eats"] = "Eats"
-L["Food and water by Mage: order or deliver, your money and your history."] = "法師送來的食物和水：下單或外送，查看你的收支和紀錄。"
+L["Food, water and portals by Mage: order or deliver, your money and your history."] = "法師提供的食物、水和傳送門：下單或外送，查看你的收支和紀錄。"
 L["No Mages are delivering right now. When one is, you order here."] = "現在沒有法師在外送。有法師外送時，你可以在這裡下單。"
 L["Ordered"] = "已下單"
 L["All time"] = "總計"

@@ -4678,7 +4678,7 @@ L["Wuber Eats: %d Mages delivering. Click to order."] = "Wuber Eats : %d mages l
 
 -- UI/Eats/Tab.lua, UI/Window.lua (#1282: the Eats tab)
 L["Eats"] = "Eats"
-L["Food and water by Mage: order or deliver, your money and your history."] = "Nourriture et eau par un mage : commandez ou livrez, votre or et votre historique."
+L["Food, water and portals by Mage: order or deliver, your money and your history."] = "Nourriture, eau et portails par un mage : commandez ou livrez, votre or et votre historique."
 L["No Mages are delivering right now. When one is, you order here."] = "Aucun mage ne livre en ce moment. Dès qu'un mage livre, vous commandez ici."
 L["Ordered"] = "Commandé"
 L["All time"] = "Total"

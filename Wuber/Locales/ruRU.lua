@@ -4783,7 +4783,7 @@ L["Wuber Eats: %d Mages delivering. Click to order."] = "Wuber Eats: %d маго
 
 -- UI/Eats/Tab.lua, UI/Window.lua (#1282: the Eats tab)
 L["Eats"] = "Eats"
-L["Food and water by Mage: order or deliver, your money and your history."] = "Еда и вода от мага: заказ или доставка, ваши деньги и история."
+L["Food, water and portals by Mage: order or deliver, your money and your history."] = "Еда, вода и порталы от мага: заказ или доставка, ваши деньги и история."
 L["No Mages are delivering right now. When one is, you order here."] = "Сейчас ни один маг не доставляет. Когда маг появится, заказать можно будет здесь."
 L["Ordered"] = "Заказано"
 L["All time"] = "За всё время"

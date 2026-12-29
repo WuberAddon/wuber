@@ -314,7 +314,7 @@ function X.install(L, W)
 			local log = {}
 			for i = 1, o.n do
 				log[i] = { at = 1733000000 - i * 86400, side = "mage", who = MAGES[i % 3 + 1].name, fee = 123456 * i, stars = i % 6,
-					rows = { { item = 8077, stacks = 4 }, { item = i % 2 == 0 and 8075 or "f", stacks = 2 } } }
+					rows = i % 3 == 0 and { { item = "pT", stacks = 1 } } or { { item = 8077, stacks = 4 }, { item = i % 2 == 0 and 8075 or "f", stacks = 2 } } }
 			end
 			local days = {}
 			for i = 1, 7 do days[i] = { n = o.n > 0 and i % 4 or 0, fee = o.n > 0 and (i % 4) * 250000 or 0, wday = i } end

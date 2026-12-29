@@ -411,7 +411,7 @@ local TAB_TIPS = W.LWords(function() return {
 	["Drive"] = W.L["Sell summons: your driver console, crew, messages and earnings (Warlocks and their crews)."],
 	-- (2.5.0) the Clickers tab's tip (UI.Clickers adds the tab at login)
 	Clickers = W.L["Warlocks who need people to click their portal. Offer to click for one."],
-	Eats = W.L["Food and water by Mage: order or deliver, your money and your history."], -- (#1282) UI.Eats.Tab adds the tab at login
+	Eats = W.L["Food, water and portals by Mage: order or deliver, your money and your history."], -- (#1282) UI.Eats.Tab adds the tab at login
 } end)
 
 -- (design 2, C) The header zone and the tab bar: sizes in one table.
