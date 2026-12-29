@@ -1426,9 +1426,22 @@ local function paintWelcome(v)
 			v.nudge:Hide()
 		end
 	end
+	-- a Mage who has learned a portal: her Portals card has the page above the main button (UI.Eats.Portal)
+	local portals = type(W.Eats) == "table" and type(W.Eats.DriveWelcome) == "function" and W.Eats.DriveWelcome(v) == true
+	if portals or v.portalsShown then
+		for _, x in ipairs({ v.art, v.title, v.sub, v.need }) do setShown(x, not portals) end
+		for _, p in ipairs(v.points) do setShown(p.icon, not portals) setShown(p.text, not portals) end
+		v.portalsShown = portals or nil
+		if portals then v.paintedFor = nil end
+	end
 	local w = lock and WELCOME.lock or WELCOME.other
 	local vh = math.floor(N(v:GetHeight()) or 0)
 	local skipShown = (not lock) or adv
+	if portals then
+		placeWelcomeGo(v, T.MAIN.foot + 30 + 6)
+		v.skip:SetLabel(W.L["Just help a friend's summons"])
+		return
+	end
 	if v.paintedFor == lock and v.paintedNudge == nudge and v.paintedH == vh and v.paintedSkip == skipShown then return end
 	v.paintedFor, v.paintedNudge, v.paintedH, v.paintedSkip = lock, nudge, vh, skipShown
 	-- (2.8.2) the words, then the What you need card, stop above the main button and its link. The real logo always

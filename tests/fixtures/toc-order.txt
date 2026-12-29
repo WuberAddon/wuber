@@ -205,6 +205,7 @@ UI\Eats\Handover.lua
 UI\Eats\Tracker.lua
 UI\Eats\Offer.lua
 UI\Eats\Tab.lua
+UI\Eats\Portal.lua
 Stow\Core.lua
 Stow\Data.lua
 Stow\Timetable.lua

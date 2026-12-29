@@ -455,16 +455,16 @@ local function targetKey()
 	return W.Key(name)
 end
 
--- Eats.ActiveOrder() -> the Mage's accepted order to focus on: open trade's order, else targeted buyer's, else oldest
-function Eats.ActiveOrder()
+-- Eats.ActiveOrder(kind) -> (kind "food" | "portal": only of that kind) the Mage's accepted order to focus on: open trade's order, else targeted buyer's, else oldest
+function Eats.ActiveOrder(kind)
 	local wt = watch
 	if wt and wt.role == "mage" and not wt.closedAt then
 		local o = Eats.Order(wt.id)
-		if o and o.state == "accepted" then return o end
+		if o and o.state == "accepted" and (kind == nil or Eats.KindOf(o) == kind) then return o end
 	end
 	local tk = targetKey()
 	local oldest = nil
-	for _, o in ipairs(Eats.Offers()) do
+	for _, o in ipairs(Eats.Offers(kind)) do
 		if o.state == "accepted" then
 			if tk and o.buyer == tk then return o end
 			if not oldest then oldest = o end

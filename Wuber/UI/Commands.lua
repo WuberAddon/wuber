@@ -941,7 +941,7 @@ function W.MissingParts()
 	if type(W.Eats) == "table" and not W.modules["Eats.Book"] then out[#out + 1] = "Eats_Book" end
 	if type(W.Eats) == "table" and not W.modules["UI.Eats.Tab"] then out[#out + 1] = "UI_Eats_Tab" end
 	-- (Mage portals: without them Wuber Eats is food and water only, Eats/Core.lua)
-	for _, n in ipairs({ "Eats.Portals", "Eats.PortalRun" }) do
+	for _, n in ipairs({ "Eats.Portals", "Eats.PortalRun", "UI.Eats.Portal" }) do
 		if type(W.Eats) == "table" and not W.modules[n] then out[#out + 1] = (n:gsub("%.", "_")) end
 	end
 	-- (2.8.0) "You Drive, You Decide": without it the first Open opens at once, as before

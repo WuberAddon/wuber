@@ -12,7 +12,7 @@
 --   Eats.TargetMacro "/target <buyer>", Eats.TargetClicked). Eats.InviteBlock and Eats.InviteBuyer live in Eats/Track.lua
 --   (loaded before this file).
 -- API: Eats.DrawHandover, Eats.DrawStrip, Eats.HANDOVER_WORDS, Eats.TargetPill, Eats.TargetMacro, Eats.TargetClicked, Eats.PortalPill
--- Internals: drawPortal, portalHint, WORDS, TAG_WORDS, GAP, READY, WAIT, made, mages, plainCall, refresh, mageOrder, targetIsBuyer, inRange, put, pill, buildMage,
+-- Internals: shownPill, drawPortal, portalHint, WORDS, TAG_WORDS, GAP, READY, WAIT, made, mages, plainCall, refresh, mageOrder, targetIsBuyer, inRange, put, pill, buildMage,
 --   openClick, buildStrip, starRow, paintStars, againWhy
 --   (2.9.9) s.askFee: the fee "Order again" was told is asked now; it is on the button and the most the next press orders at.
 --   Before that the button says none and stands for the fee just paid.
@@ -64,9 +64,10 @@ local TAG_WORDS = W.LWords(function() return {
 Eats.HANDOVER_WORDS = WORDS
 
 -- the Mage's accepted order the hand-over is about (open trade, else targeted buyer, else oldest), else nil
-local function mageOrder()
-	if type(Eats.ActiveOrder) == "function" then return Eats.ActiveOrder() end
-	for _, o in ipairs(Eats.Offers()) do
+-- (kind "food": Wuber Eats' console; "portal": Drive's Portals card; nil: either)
+local function mageOrder(kind)
+	if type(Eats.ActiveOrder) == "function" then return Eats.ActiveOrder(kind) end
+	for _, o in ipairs(Eats.Offers(kind)) do
 		if o.state == "accepted" then return o end
 	end
 	return nil
@@ -137,7 +138,7 @@ local function openClick(h)
 		return
 	end
 	h.note = nil
-	local o = mageOrder()
+	local o = mageOrder(h.kind)
 	if not (o and Eats.TradeOpenable() and targetIsBuyer(o)) then
 		refresh()
 		return
@@ -216,11 +217,12 @@ local function drawPortal(holder, h, o, y)
 end
 
 -- Eats.DrawHandover(holder, inner): the hand-over of the Mage's accepted order in console.handover (shown and sized
--- here), hidden when there is none
-function Eats.DrawHandover(holder, inner)
+-- here), hidden when there is none; kind: "food" (Wuber Eats' console, the default) or "portal" (Drive)
+function Eats.DrawHandover(holder, inner, kind)
 	if type(holder) ~= "table" then return end
 	local h = holder.wuberHandover or buildMage(holder, tonumber(inner) or 300)
-	local o = Eats.IsOn() and mageOrder() or nil
+	h.kind = kind or "food"
+	local o = Eats.IsOn() and mageOrder(h.kind) or nil
 	if not o then
 		h.id, h.lit = nil, false
 		holder:Hide()
@@ -268,7 +270,7 @@ function Eats.DrawHandover(holder, inner)
 	y = put(holder, h.cancel, refused, y)
 	y = put(holder, h.noteLine, h.note, y)
 	local others = {}
-	for _, x in ipairs(Eats.Offers()) do
+	for _, x in ipairs(Eats.Offers(h.kind)) do
 		if x.state == "accepted" and x.id ~= o.id then others[#others + 1] = x end
 	end
 	for i, fs in ipairs(h.others) do
@@ -431,32 +433,35 @@ function Eats.DrawStrip(holder, o, y)
 	return y + yy
 end
 
--- Eats.TargetPill() -> (2.9.2) the shown "Target <buyer>" pill the secure overlay may lie over now (out of combat), else nil
-function Eats.TargetPill()
+-- the shown pill of that name ("target" | "portal") on a console or card of the Mage's, and the order it is for; else nil
+local function shownPill(name)
 	if W.InCombat() or not Eats.IsOn() then return nil end
-	local o = mageOrder()
-	if not o or targetIsBuyer(o) then return nil end
 	for _, h in ipairs(mages) do
-		if h.id == o.id and h.target:IsVisible() then return h.target end
+		local o = h.id and mageOrder(h.kind) or nil
+		if o and h.id == o.id and h[name]:IsVisible() then return h[name], o end
 	end
 	return nil
 end
 
+-- Eats.TargetPill() -> (2.9.2) the shown "Target <buyer>" pill the secure overlay may lie over now (out of combat), else nil
+function Eats.TargetPill()
+	local b, o = shownPill("target")
+	if not b or targetIsBuyer(o) then return nil end
+	return b
+end
+
 -- Eats.PortalPill() -> the shown "Portal to <city>" pill the secure overlay may lie over now (the cast can go), else nil
 function Eats.PortalPill()
-	if W.InCombat() or not Eats.IsOn() or not Eats.PortalMacro() then return nil end
-	local o = mageOrder()
-	for _, h in ipairs(mages) do
-		if o and h.id == o.id and h.portal:IsVisible() then return h.portal end
-	end
-	return nil
+	local b = shownPill("portal")
+	return b and Eats.PortalMacro() and b or nil
 end
 
 -- Eats.TargetMacro() -> (2.9.2) "/target <buyer>" for the Mage's order, set only in the overlay's own click; nil when the
 -- name could break the line
 function Eats.TargetMacro()
 	if W.InCombat() then return nil end
-	local o = mageOrder()
+	local _, o = shownPill("target")
+	o = o or mageOrder()
 	local name = o and W.Plain(o.buyerName)
 	if type(name) ~= "string" or name == "" or #name > 60 or name:find("^%s") or name:find("[%c|;/\\%[%]]") then return nil end
 	return "/target " .. name
@@ -466,8 +471,8 @@ end
 -- shows "After combat" on the Mage's hand-over, matching the pill underneath
 function Eats.TargetClicked(armed)
 	if not armed and W.InCombat() then
-		local o = mageOrder()
 		for _, h in ipairs(mages) do
+			local o = h.id and mageOrder(h.kind) or nil
 			if o and h.id == o.id then h.note = WORDS.combat end
 		end
 	end

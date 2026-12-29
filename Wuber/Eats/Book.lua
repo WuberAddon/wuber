@@ -47,7 +47,9 @@ local function dayOf(at)
 	return math.floor(at / 86400), nil
 end
 
-local function side(v) return v == "mage" and "mage" or "buyer" end
+-- "mage" and "buyer": food and water (the Eats tab); "pmage" and "pbuyer": portals (Drive, Ride), kept apart
+local SIDES = { mage = "mage", buyer = "buyer", pmage = "pmage", pbuyer = "pbuyer" }
+local function side(v) return SIDES[v] or "buyer" end
 
 -- the saved book; create: made on the first delivery (nothing is saved for a player who never uses Wuber Eats)
 local function book(create)
@@ -74,10 +76,11 @@ end
 local function write(o)
 	local b = book(true)
 	if not b then return end
-	local at, fee, who = stamp(), num(o.fee), side(o.role)
+	local mage = o.role == "mage"
+	local at, fee, who = stamp(), num(o.fee), side((Eats.KindOf(o) == "portal" and "p" or "") .. (mage and "mage" or "buyer"))
 	local rows = {}
 	for i, r in ipairs(o.rows or {}) do rows[i] = { item = r.item, stacks = num(r.stacks) } end
-	local line = { at = at, side = who, who = tostring((who == "mage" and o.buyerName or o.mageName) or "?"), rows = rows, fee = fee }
+	local line = { at = at, side = who, who = tostring((mage and o.buyerName or o.mageName) or "?"), rows = rows, fee = fee }
 	b.log[#b.log + 1] = line
 	while #b.log > Eats.BOOK_MAX do table.remove(b.log, 1) end
 	local day = dayOf(at)

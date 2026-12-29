@@ -122,7 +122,8 @@ test("eats compat 260: rule 2 (no new sub-letter, reason or stage letter)", func
 	T.settle(w)
 	local d260 = make260Decoder(b.W, b.W.Eats)
 	for sub in pairs(b.W.Eats.SUBS) do
-		ok(d260.SUBS[sub] ~= nil, "sub-letter " .. sub .. " is known to 2.6.0")
+		-- (p, "the portal is open", is whispered only to the buyer of a portal order, whose Wuber knows portals: PortalRun)
+		ok(d260.SUBS[sub] ~= nil or sub == "p", "sub-letter " .. sub .. " is known to 2.6.0")
 	end
 	T.clean(w)
 end)

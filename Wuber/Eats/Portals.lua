@@ -33,6 +33,7 @@ Eats.PORTAL_RUNE = 17032 -- Rune of Portals (one a cast; a talent can take that 
 Eats.DEFAULT_PORTAL_FEE = 10000 -- 1g
 local MAX_FEE = 99999999 -- as EATS.MAX_FEE
 
+local on = false -- Portals: on (session only)
 local BY_KEY = {}
 for _, p in ipairs(Eats.PORTALS) do BY_KEY[p.key] = p end
 
@@ -130,19 +131,30 @@ function Eats.PortalReagent(p)
 	return ok and W.Plain(yes) == true
 end
 
-function Eats.PortalsOn()
-	local c = char()
-	return c ~= nil and c.eatsPortals == true
-end
+-- the switch (Drive's "Portals: on"): off after every login, as Delivering is, and on its own: a Mage may bring only food
+-- and water, only portals, or both
+function Eats.PortalsOn() return on end
 
-function Eats.SetPortalsOn(on)
-	local c = char()
-	if not c then return false end
-	c.eatsPortals = on and true or nil
-	W.Fire("EATS", "mage")
-	beaconSoon()
+-- Eats.SetPortalsOn(on) -> true, or false and why: "off" (Eats is not on), "class" (not a Mage), "spell" (none learned),
+-- "combat". Going off always works.
+function Eats.SetPortalsOn(want)
+	want = want and true or false
+	if want == on then return true end
+	if want then
+		if not Eats.IsOn() then return false, "off" end
+		if not Eats.IsMage() then return false, "class" end
+		if Eats.KnownPortals() == "" then return false, "spell" end
+		if W.InCombat() then return false, "combat" end
+		if not Eats.SignUp() then return false, "off" end
+	end
+	on = want
+	local fn = W.modules["Eats.Mage"] and W.Mod("Eats.Mage").portalsChanged or nil
+	if type(fn) == "function" then fn() end
+	W.Fire("EATS", "portals")
 	return true
 end
+-- (Eats.Mage: Wuber Eats went off) no beacon, no word: the caller says it
+function Mod.reset() on = false end
 
 -- Eats.PortalsReady() -> the letters of the portals this Mage offers now: switched on, learned, and a rune in the bags
 function Eats.PortalsReady()

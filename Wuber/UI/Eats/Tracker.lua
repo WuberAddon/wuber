@@ -171,12 +171,12 @@ local function draw(tr, o)
 end
 
 -- Eats.TrackerDraw(holder, inner, y) -> the y below the tracker in the buyer's status (y itself while the latest order
--- is not accepted: nothing shows). Made once per holder (holder.wuberEatsTracker).
-function Eats.TrackerDraw(holder, inner, y)
+-- is not accepted: nothing shows); kind: "food" (the default) or "portal". Made once per holder (holder.wuberEatsTracker).
+function Eats.TrackerDraw(holder, inner, y, kind)
 	y = tonumber(y) or 0
 	if type(holder) ~= "table" then return y end
 	local tr = holder.wuberEatsTracker
-	local o = type(Eats.MyOrder) == "function" and Eats.MyOrder() or nil
+	local o = type(Eats.MyOrder) == "function" and Eats.MyOrder(kind or "food") or nil
 	if not (o and o.state == "accepted") then
 		if tr then
 			tr.frame:Hide()
@@ -201,11 +201,12 @@ end
 
 -- Eats.DrawTrack(holder, inner): console.track on the Mage's console: shown and sized for the Mage's accepted order
 -- (the buyer's pin, the estimate line), hidden when there is none
-function Eats.DrawTrack(holder, inner)
+function Eats.DrawTrack(holder, inner, kind)
+	kind = kind or "food"
 	if type(holder) ~= "table" then return end
-	local o = type(Eats.ActiveOrder) == "function" and Eats.ActiveOrder() or nil
+	local o = type(Eats.ActiveOrder) == "function" and Eats.ActiveOrder(kind) or nil
 	if not o then
-		for _, x in ipairs(type(Eats.Offers) == "function" and Eats.Offers() or {}) do
+		for _, x in ipairs(type(Eats.Offers) == "function" and Eats.Offers(kind) or {}) do
 			if x.state == "accepted" and not o then o = x end
 		end
 	end

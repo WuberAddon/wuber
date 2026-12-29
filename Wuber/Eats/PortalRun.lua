@@ -49,7 +49,7 @@ end
 -- Eats.PortalMacro() -> "/cast <portal spell>" for the order in hand; nil and why: "order", "combat", "group", "rune"
 function Eats.PortalMacro()
 	if not Eats.IsOn() then return nil, "order" end
-	local o = Eats.ActiveOrder()
+	local o = Eats.ActiveOrder("portal")
 	local p = Eats.PortalOrder(o)
 	if not p then return nil, "order" end
 	if W.InCombat() then return nil, "combat" end

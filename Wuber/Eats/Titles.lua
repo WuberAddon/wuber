@@ -181,7 +181,7 @@ local function delivered(id)
 end
 Mod.delivered = delivered
 
-W.Listen("EATS", function(what, id, how)
-	-- (a portal only the Mage calls done, Eats.PortalDone, does not count)
-	if what == "delivered" and how ~= "mage" then Eats.Safe("title", delivered, id) end
+W.Listen("EATS", function(what, id)
+	-- (a portal is no food or water: it counts for no Wuber Eats title)
+	if what == "delivered" and Eats.KindOf(Eats.Order(id)) == "food" then Eats.Safe("title", delivered, id) end
 end)

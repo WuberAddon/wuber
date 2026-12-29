@@ -38,6 +38,9 @@ local function none() return nil end
 local function empty() return "" end
 Eats.PortalOf, Eats.PortalRow, Eats.PortalOrder, Eats.PortalFee, Eats.CourierHasPortal = none, none, none, none, none
 Eats.PortalKeys, Eats.PortalsReady, Eats.KnownPortals = empty, empty, empty
+function Eats.PortalsOn() return false end
+-- Eats.KindOf(o) -> "portal" for a portal order (ordered on Ride, answered on Drive), else "food" (Wuber Eats)
+function Eats.KindOf(o) return type(o) == "table" and Eats.PortalRow(o.rows) and "portal" or "food" end
 function Eats.RowsFee(c) return tonumber(c.fee) end
 
 -- the code switch is on (Eats/Switch.lua): Eats is built into this Wuber

@@ -22,6 +22,7 @@
 --                     compass line, Invite and Target on the hand-over
 --   eats_more         (2.9.2) the Mage console with More open: You can make, the cap line, "Invite my buyers ..."
 --   eats_tab_mage, eats_tab_buyer, eats_tab_empty  (#1282) the Eats tab
+--   eats_portal_ride, eats_portal_open, eats_portal_drive, eats_portal_cast  Mage portals: Ride's card, Drive's card
 --   home_eats_order   (2.8.0) Ride home with drivers open and the order screen opened from Order water: Order in view
 -- Returns install(L, W): adds the screens, returns the ids it added.
 local X = {}
@@ -292,6 +293,68 @@ function X.install(L, W)
 	scene("eats_more", "Wuber Eats Mage console with More open: You can make, the cap line, the invite setting",
 		{ mages = 0, console = true, more = true })
 
+	-- Mage portals (UI.Eats.Portal): the buyer's card (Ride) and the Mage's (Drive), each in a plain holder
+	local function portalScene(id, title, o)
+		L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = id, side = "rider", title = title, run = function(w)
+			local Eats = w.Eats
+			if type(Eats) ~= "table" or type(Eats.PortalSlot) ~= "function" then return "no portals" end
+			closeCard()
+			stage(w)
+			local keys = w.Faction() == "A" and "SID" or "OUT"
+			local rows = { { item = "p" .. keys:sub(3, 3), stacks = 1 } }
+			local order = o.state and { id = "demo5", role = o.mage and "mage" or "buyer", buyer = "bea-demo", buyerName = "Bea", mage = MAGES[1].key,
+				mageName = MAGES[1].name, map = 1411, level = 37, fee = 10000, state = o.state, at = 1, acceptedAt = 0, rows = rows } or nil
+			shotStub(w.db, "eatsCard", true)
+			shotStub(w.db, "eatsOff", false)
+			shotStub(Eats, "CardState", function() return "on" end)
+			shotStub(Eats, "IsOn", function() return true end)
+			shotStub(Eats, "IsMage", function() return o.mage == true end)
+			shotStub(Eats, "Couriers", function()
+				return { { key = MAGES[1].key, name = MAGES[1].name, map = 1411, water = 0, food = 0, fee = 5000, portals = keys, portalFee = 12345 } }
+			end)
+			shotStub(Eats, "MyOrder", function(kind) return kind == "portal" and order or nil end)
+			shotStub(Eats, "Offers", function(kind) return kind == "portal" and o.mage and order and { order } or {} end)
+			shotStub(Eats, "ActiveOrder", function(kind) return kind == "portal" and o.mage and o.state == "accepted" and order or nil end)
+			shotStub(Eats, "KnownPortals", function() return keys end)
+			shotStub(Eats, "PortalsOn", function() return true end)
+			shotStub(Eats, "PortalsReady", function() return o.noRune and "" or keys end)
+			shotStub(Eats, "PortalOpened", function() return o.opened == true end)
+			shotStub(Eats, "PortalOpen", function() return o.opened == true end)
+			shotStub(Eats, "InviteBlock", function() return nil end)
+			shotStub(Eats, "PortalMacro", function() return nil, "group" end)
+			if o.mage then
+				shotStub(Eats, "PinView", function() return { state = "zone", zone = "Durotar", line = w.Lf("%s is near %s in %s", "Bea", "Razor Hill", "Durotar") } end)
+				shotStub(Eats, "FindLines", function()
+					return w.Lf("%s is near %s in %s", "Bea", "Razor Hill", "Durotar"), w.Lf("About %d yards southeast. About %d min (a guess).", 777, 2)
+				end)
+			end
+			shotStub(Eats, "BookSum", function() return { n = 9, fee = 123456, week = { n = 9, fee = 123456 }, today = { n = 0, fee = 0 }, days = {} } end)
+			local holder = holderOf(w, o.mage and "wuberPortalShotDrive" or "wuberPortalShotRide")
+			if not holder then return "no UIParent to hold the card" end
+			local card
+			if o.mage then
+				card = Eats.PortalPanel(holder, 340)
+			else
+				local _
+				_, card = Eats.PortalSlot(holder, 324, 0, 0, nil)
+				if card and o.pick then
+					card.chosen = keys:sub(3, 3)
+					_, card = Eats.PortalSlot(holder, 324, 0, 0, nil)
+				end
+			end
+			if not (card and card:IsShown()) then return "the Portals card did not show" end
+			shown, shownHolder = card, holder
+			card:ClearAllPoints()
+			card:SetPoint("TOP", holder, "TOP", 0, 0)
+			return true
+		end, hide = function() closeCard() restoreStage() end }
+		added[#added + 1] = id
+	end
+	portalScene("eats_portal_ride", "Ride's Portals card: a capital chosen, Order", { pick = true })
+	portalScene("eats_portal_open", "Ride's Portals card: the portal is open", { state = "accepted", opened = true })
+	portalScene("eats_portal_drive", "Drive's Portals card: on, no rune, an order to answer", { mage = true, noRune = true, state = "waiting" })
+	portalScene("eats_portal_cast", "Drive's Portals card: an accepted order", { mage = true, state = "accepted" })
+
 	-- (#1282) the Eats tab, on the lab's trips screen (the window open on a tab): the book is a stub of the shot
 	local function tabScene(id, title, o)
 		local b
@@ -314,7 +377,7 @@ function X.install(L, W)
 			local log = {}
 			for i = 1, o.n do
 				log[i] = { at = 1733000000 - i * 86400, side = "mage", who = MAGES[i % 3 + 1].name, fee = 123456 * i, stars = i % 6,
-					rows = i % 3 == 0 and { { item = "pT", stacks = 1 } } or { { item = 8077, stacks = 4 }, { item = i % 2 == 0 and 8075 or "f", stacks = 2 } } }
+					rows = { { item = 8077, stacks = 4 }, { item = i % 2 == 0 and 8075 or "f", stacks = 2 } } }
 			end
 			local days = {}
 			for i = 1, 7 do days[i] = { n = o.n > 0 and i % 4 or 0, fee = o.n > 0 and (i % 4) * 250000 or 0, wday = i } end

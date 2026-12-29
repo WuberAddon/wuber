@@ -218,7 +218,7 @@ A second set of channel names, used only while the first ones do not work for a 
 | (2.8.3) ... it is tried this long after Wuber Eats opened while the channel name is still being joined, then given up until the next opening. | `EATS.ASK_TRY` | 20 | `Wuber/Eats/Net.lua` |
 | (2.8.3) A Delivering Mage answers asks with her normal beacon (on the channel) at most once in this many seconds. | `EATS.ASK_ANSWER_GAP` | 15 | `Wuber/Eats/Net.lua` |
 
-A portal order adds one short whisper to its buyer each time the Mage has cast that portal ("it is open"), and two fields to the beacon of a Mage who offers portals; the switch or the portal fee changed brings the next beacon forward to 2 seconds later, one for several changes.
+A portal order adds one short whisper to its buyer each time the Mage has cast that portal ("it is open"), and two fields to the beacon of a Mage who offers portals; the switch sends the beacon at once, as Delivering does (one beacon carries both kinds), and a changed portal fee brings the next one forward to 2 seconds later, one for several changes.
 
 Every Eats message is under 80 bytes and goes through the shared send budget below; order messages go by addon whisper only, to one player.
 

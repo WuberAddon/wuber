@@ -6,8 +6,8 @@
 --   beacon. A Mage is never a driver: nothing here touches W.drivers, the driver map or a driver count.
 -- API: Eats.DEFAULT_FEE, Eats.IsMage, Eats.SignedUp, Eats.SignUp, Eats.Delivering, Eats.SetDelivering, Eats.Fee,
 --   Eats.SetFee, Eats.BeaconFee, Eats.Couriers, Eats.OpenCourierCount, Eats.PauseReason, Eats.CanDeliver,
---   Eats.ForgetCourier, Eats.AskMages, Eats.BeaconPortalFee
--- Internals: delivering, nextAt, lastBeaconFee, paused, couriers, courierCount, char, myMap, rank, availStock, readyBits,
+--   Eats.ForgetCourier, Eats.AskMages, Eats.BeaconPortalFee, Eats.Working
+-- Internals: delivering, nextAt, lastBeaconFee, paused, couriers, courierCount, char, myMap, rank, availStock, readyBits, noPortals,
 --   beacon, sendBeacon, tick, heardBeacon, prune, stop, askAt, askToken, answeredAt, askWhy, heardAsk
 -- (2.8.3) The ask: a buyer who opens Wuber Eats sends one "any Mages?" (Eats.AskMages, at most once in EATS.ASK_EVERY s)
 -- over the channel, and a Delivering Mage answers it with her normal beacon at once (heardAsk, at most once in
@@ -105,7 +105,7 @@ end
 
 -- the next beacon goes within 2 s (the portal switch or fee changed; several changes in a row are one beacon)
 function Mod.beaconSoon()
-	if delivering then nextAt = math.min(nextAt or math.huge, clock() + 2) end
+	if Eats.Working() then nextAt = math.min(nextAt or math.huge, clock() + 2) end
 end
 
 -- Eats.SetFee(copper) -> true, or false for no fee, a negative one or one over the limit
@@ -127,6 +127,10 @@ end
 
 function Eats.Delivering() return delivering end
 
+-- Eats.Working() -> true while this Mage takes orders of either kind: food and water (Delivering) or portals
+-- (Eats.PortalsOn, switched on Drive). The beacon goes for either and offers only what is on.
+function Eats.Working() return delivering or Eats.PortalsOn() == true end
+
 -- (2.8.2) Eats.PauseReason() -> "away" while the game marks this character Away (UnitIsAFK), else nil. As a driver's
 -- automatic pause: Delivering stays on, buyers do not see her and an order is answered "busy".
 function Eats.PauseReason()
@@ -143,7 +147,7 @@ end
 function Eats.CanDeliver()
 	if type(Eats.CanMake) ~= "function" then return true end
 	local w, f = Eats.CanMake("water"), Eats.CanMake("food")
-	if w == 0 and f == 0 and Eats.PortalsReady() == "" then return false, "spell" end
+	if w == 0 and f == 0 then return false, "spell" end
 	return true
 end
 
@@ -184,6 +188,11 @@ local function readyBits(rows, kind)
 end
 
 local function beacon(on)
+	if not delivering then -- (only portals: nothing to eat or drink from her, in older versions' lists either)
+		return { claim = W.RealmClaimTag and W.RealmClaimTag() or nil, on = on, faction = W.Faction(), water = 0, food = 0,
+			fee = Eats.Fee(), map = myMap() or 0, rank = rank(), maxWater = 0, maxFood = 0, readyWater = 0, readyFood = 0,
+			portals = Eats.PortalsReady(), portalFee = Eats.PortalFee() }
+	end
 	local s = Eats.Stock()
 	local mw = Eats.CanMake("water")
 	local mf = Eats.CanMake("food")
@@ -191,6 +200,11 @@ local function beacon(on)
 		fee = Eats.Fee(), map = myMap() or 0, rank = rank(),
 		maxWater = mw, maxFood = mf, readyWater = readyBits(s.rows, "water"), readyFood = readyBits(s.rows, "food"),
 		portals = Eats.PortalsReady(), portalFee = Eats.PortalFee() }
+end
+
+local function noPortals()
+	local fn = W.modules["Eats.Portals"] and W.Mod("Eats.Portals").reset or nil
+	if type(fn) == "function" then fn() end
 end
 
 local function sendBeacon(on)
@@ -203,8 +217,9 @@ end
 
 -- once a second: the beacon when it is due (off the network it backs off to OFF_NET_RETRY s)
 tick = function()
-	if not delivering then return end
+	if not Eats.Working() then return end
 	if not (Eats.IsOn() and Eats.SignedUp()) then
+		noPortals()
 		delivering, nextAt, lastBeaconFee, paused = false, nil, nil, false
 		W.Fire("EATS", "delivering")
 		return
@@ -239,9 +254,20 @@ Mod.tick = tick
 -- Delivering ends (a click, Eats switched off): no more beacons; the "on 0" beacon tells the buyers at once
 local function stop()
 	if not delivering then return end
-	delivering, nextAt, lastBeaconFee, paused = false, nil, nil, false
-	sendBeacon(false)
+	delivering = false
+	Mod.portalsChanged()
 	W.Fire("EATS", "delivering")
+end
+
+-- one of the two switches moved: the buyers hear at once what is offered now, or that nothing is
+function Mod.portalsChanged()
+	nextAt = nil
+	if Eats.Working() then
+		tick()
+		return
+	end
+	lastBeaconFee, paused = nil, false
+	sendBeacon(false)
 end
 
 -- Eats.SetDelivering(on) -> true, or false and why: "off" (Eats is not on), "class", "signup" (not signed up), "combat".
@@ -395,13 +421,13 @@ function Eats.Couriers()
 	return courierCache
 end
 
--- Zero-alloc count of open couriers who can bring water, food or a portal (matches Eats.OpenCouriers()).
+-- Zero-alloc count of open couriers who can bring water or food (matches Eats.OpenCouriers()).
 function Eats.OpenCourierCount()
 	if not Eats.IsOn() then return 0 end
 	prune()
 	local n = 0
 	for _, c in pairs(couriers) do
-		if courierOffers(c, "water") or courierOffers(c, "food") or Eats.CourierHasPortal(c) then n = n + 1 end
+		if courierOffers(c, "water") or courierOffers(c, "food") then n = n + 1 end
 	end
 	return n
 end
@@ -417,7 +443,7 @@ local answeredAt = nil -- Mage: clock() her beacon last answered an ask
 -- nil when this player may ask now, else the first rule that says no
 local function askWhy()
 	if not Eats.IsOn() then return "off" end
-	if delivering or Eats.IsMage() then return "mage" end -- (a Mage conjures her own)
+	if Eats.Working() or Eats.IsMage() then return "mage" end -- (a Mage conjures her own)
 	if W.db and W.db.eatsCard == false then return "card" end -- (no Eats card: Wuber Eats is hidden for this player)
 	if W.InInstance() then return "instance" end
 	local o = type(Eats.MyOrder) == "function" and Eats.MyOrder() or nil
@@ -470,7 +496,7 @@ end
 -- Mage: an ask heard on the channel. Her normal beacon goes at once (over the channel, as every minute), at most once in
 -- EATS.ASK_ANSWER_GAP s; never while she is not Delivering or is paused (Away), never for the other faction.
 local function heardAsk(a, sender)
-	if not delivering or paused or Eats.PauseReason() or not (Eats.IsOn() and Eats.SignedUp()) then return end
+	if not Eats.Working() or paused or Eats.PauseReason() or not (Eats.IsOn() and Eats.SignedUp()) then return end
 	if not (sender and sender.key) or sender.key == W.Key(W.Me()) then return end
 	if a.faction ~= W.Faction() then return end
 	local t = clock()
@@ -486,7 +512,8 @@ W.Listen("EATS", function(what)
 	-- (Eats is off now: Eats.Safe may refuse to run once the error budget is spent, so this is W.Safe)
 	W.Safe("eats off", function()
 		couriers, courierCount, courierCache, courierCacheMap = {}, 0, nil, nil
-		if delivering then
+		if Eats.Working() then
+			noPortals()
 			delivering, nextAt, lastBeaconFee, paused = false, nil, nil, false
 			if not Eats.broken then sendBeacon(false) end
 			W.Fire("EATS", "delivering")

@@ -5,9 +5,9 @@
 --   one, as Trips shows rides. A player with both sides in the book (an alt) switches between Delivered and Ordered.
 --   The tab shows while Wuber Eats is on and its card is not hidden (Eats.TabOn, read by UI.Window's tab rule).
 -- API: Eats.TabOn, Eats.UpdateTab, Eats.Tab
--- Internals: WORDS, DAYS, tab, money, wdayName, dayText, figures, buildMoney, drawMoney, drawPicture, buildRow, drawRow, drawLog,
+-- Internals: WORDS, DAYS, tab, money, wdayName, dayText, figures, buildMoney, drawMoney, buildRow, drawRow, drawLog,
 --   build, whose, under
--- Uses: UI.Kit, Eats.Core, Eats.Switch, Eats.Portals, Eats.Book, UI.Eats.Card
+-- Uses: UI.Kit, Eats.Core, Eats.Switch, Eats.Book, UI.Eats.Card
 -- Later: UI.Window (UI.AddTab, the tab rule, UI.RefreshNow calls Eats.UpdateTab)
 -- Events: listens Listen EATS, Listen SETTINGS; fires (none)
 -- Standalone: no
@@ -16,7 +16,7 @@
 --
 local _, W = ...
 local Eats = W.Mod("Eats.Core")
-local Mod = W.Module("UI.Eats.Tab", { "UI.Kit", "Eats.Core", "Eats.Switch", "Eats.Portals", "Eats.Book", "UI.Eats.Card" })
+local Mod = W.Module("UI.Eats.Tab", { "UI.Kit", "Eats.Core", "Eats.Switch", "Eats.Book", "UI.Eats.Card" })
 if not Eats.ENABLED then return end
 local T = W.Theme
 local UI = W.UI
@@ -213,19 +213,14 @@ end
 -- The deliveries one by one
 ---------------------------------------------------------------------------
 
--- the picture of what was brought: the water, the food, or the gnome with both; the portal for a portal (its own art, not
--- one of the card's pictures)
-local function drawPicture(pic, rows)
-	if Eats.PortalRow(type(rows) == "table" and rows or {}) then
-		pic:SetTexture(T.MEDIA .. "portal_still")
-		return
-	end
+-- the picture of what was brought: the water, the food, or the gnome with both
+local function picture(rows)
 	local water, food
 	for _, r in ipairs(type(rows) == "table" and rows or {}) do
 		local kind = r.item == "w" and "water" or r.item == "f" and "food" or Eats.IsConjured(r.item)
 		if kind == "water" then water = true elseif kind == "food" then food = true end
 	end
-	pic:SetKind(water and not food and "thirsty" or food and not water and "hungry" or nil)
+	return water and not food and "thirsty" or food and not water and "hungry" or nil
 end
 
 local function buildRow(c)
@@ -259,7 +254,7 @@ local function drawRow(r, line, who, y)
 	h = under(r.sub, r, x, h, what .. (when and what ~= "" and DOT or "") .. (when or "")) + 9
 	h = math.max(h, PIC + 16)
 	r:SetSize(INNER, h)
-	drawPicture(r.pic, line.rows)
+	r.pic:SetKind(picture(line.rows))
 	r.fee:SetText(money(line.fee))
 	local stars = math.min(5, math.floor(W.Num(line.stars) or 0))
 	for i, st in ipairs(r.stars) do

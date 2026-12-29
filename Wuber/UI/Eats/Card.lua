@@ -49,7 +49,6 @@ local WORDS = W.LWords(function() return {
 	start = W.L["Start delivering"], -- drawn on a full-width T.Pill (T.Box: grows, then wraps)
 	orderWater = W.L["Order water"], -- (2.8.0) drawn on a half-width T.Pill (T.Box: grows, then wraps)
 	orderFood = W.L["Order food"], -- (2.8.0) drawn on a half-width T.Pill (T.Box: grows, then wraps)
-	orderPortal = W.L["Order a portal"], -- drawn on a full-width T.Pill (T.Box: grows, then wraps)
 	back = W.L["Back"], -- (2.8.0) the small Back at the top of the order screen (T.Pill, grows)
 	combat = W.L["After combat"], -- drawn by a T.Para line (wraps; the card grows)
 	noSpell = W.L["Learn Conjure Water or Conjure Food to deliver."], -- (2.8.2) drawn by the card's note T.Para line (wraps; the card grows)
@@ -91,7 +90,7 @@ function Eats.OpenCouriers()
 	local out = {}
 	local list = type(Eats.Couriers) == "function" and Eats.Couriers() or {}
 	for _, c in ipairs(list) do
-		if Eats.CourierOffers(c, "water") or Eats.CourierOffers(c, "food") or Eats.CourierHasPortal(c) then out[#out + 1] = c end
+		if Eats.CourierOffers(c, "water") or Eats.CourierOffers(c, "food") then out[#out + 1] = c end
 	end
 	return out
 end
@@ -189,10 +188,6 @@ local function buildOn(card)
 	card.orderFood:SetScript("OnClick", order({ food = true }))
 	T.Tip(card.orderFood, WORDS.orderFood)
 	card.orderFood:Hide()
-	card.orderPortal = T.Pill(card, WORDS.orderPortal, "primary", inner, 36)
-	card.orderPortal:SetScript("OnClick", order({ portal = true }))
-	T.Tip(card.orderPortal, WORDS.orderPortal)
-	card.orderPortal:Hide()
 	-- (2.8.0) Back at the top right of the order screen: to the card (an order that ended is put away)
 	card.back = T.Pill(card, WORDS.back, "dark", 64, 24)
 	card.back:SetScript("OnClick", function() Eats.Safe("card-back", function()
@@ -284,7 +279,7 @@ end
 
 local function hideOn(card)
 	for _, k in ipairs({ "tap", "offTap", "mageBtn", "shopHolder", "conHolder", "noteLine", "brand", "pic", "heroName", "heroLine",
-		"heroCount", "orderWater", "orderFood", "orderPortal", "back" }) do
+		"heroCount", "orderWater", "orderFood", "back" }) do
 		if card[k] then card[k]:Hide() end
 	end
 end
@@ -294,12 +289,6 @@ local function pickMage(kinds)
 	local shopMod = W.modules["UI.Eats.Shop"] and W.Mod("UI.Eats.Shop") or nil
 	local list = type(shopMod) == "table" and type(shopMod.listed) == "function" and shopMod.listed() or Eats.OpenCouriers()
 	local any
-	if kinds.portal then
-		for _, c in ipairs(list) do -- (the Mage with the most capitals to choose from, the first of them listed)
-			if Eats.CourierHasPortal(c) and (not any or #c.portals > #any.portals) then any = c end
-		end
-		return any
-	end
 	for _, c in ipairs(list) do
 		local w = not kinds.water or Eats.CourierOffers(c, "water")
 		local f = not kinds.food or Eats.CourierOffers(c, "food")
@@ -319,7 +308,6 @@ function applyOrder(card, kinds)
 	st.note, st.more, st.changing = nil, false, nil
 	st.reveal = true -- (2.8.0) Ride home's list brings the order screen's Order button into view once (Eats.HomeReveal)
 	local c = type(kinds) == "table" and pickMage(kinds) or nil
-	st.portal = nil
 	if c then
 		st.mode, st.mage, st.waterId, st.foodId = "sheet", c.key, nil, nil
 		st.water = (kinds.water and Eats.CourierOffers(c, "water")) and 1 or 0
@@ -381,7 +369,7 @@ end
 local function drawOn(card)
 	local open = Eats.OpenCouriers()
 	local n = #open
-	local order = type(Eats.MyOrder) == "function" and Eats.MyOrder() or nil
+	local order = type(Eats.MyOrder) == "function" and Eats.MyOrder("food") or nil
 	local dismissed = card.shop and card.shop.st and card.shop.st.dismissed
 	local showOrder = order and (order.state == "waiting" or order.state == "accepted" or order.id ~= dismissed)
 	local live = order and (order.state == "waiting" or order.state == "accepted")
@@ -470,11 +458,7 @@ local function drawOn(card)
 			food = food or Eats.CourierOffers(c, "food")
 		end
 		y = orderButtons(card, water, food, y)
-		local portal = false
-		for _, c in ipairs(open) do portal = portal or Eats.CourierHasPortal(c) end
-		y = place(card, card.orderPortal, portal and (tonumber((card.orderPortal:GetHeight())) or 36) or nil, y)
 	else
-		card.orderPortal:Hide()
 		card.orderWater:Hide()
 		card.orderFood:Hide()
 	end
@@ -574,6 +558,7 @@ end
 
 function Eats.RefreshCard()
 	for _, card in ipairs(cards) do redraw(card) end
+	if type(Eats.RefreshPortalCard) == "function" then Eats.RefreshPortalCard() end -- (UI.Eats.Portal: the buyer's card on Ride)
 end
 
 -- (2.8.2) Simple mode, where every player starts: Ride home opens on the "Where to?" tiles, and the cards (this one too)
@@ -678,6 +663,7 @@ local function askFromHome()
 		end)
 	end)
 end
+Mod.cardPage, Mod.rideOrBooking = cardPage, rideOrBooking -- (UI.Eats.Portal)
 Mod.askFromHome = askFromHome -- (#1282) the Eats tab asks the same way
 
 -- the card placed on Ride home at (x, y) in content; returns the room it takes (its height and a gap; 0 when there is
@@ -831,13 +817,16 @@ function Eats.WhereSlot(page, above, lowest)
 	return ok and btn or above
 end
 
-W.Listen("EATS", function(what)
+W.Listen("EATS", function(what, id)
 	-- (the first Mage heard, or the last one gone, while "Where to?" is on screen: the page is drawn again)
 	local K = W.modules["UI.Kit"] and W.Mod("UI.Kit") or nil
 	local home = type(K) == "table" and K.ui and K.ui.screens and K.ui.screens.home or nil
 	if type(home) == "table" and home.where and home.where:IsVisible() and whereCount() ~= (where and where.n or 0) then
 		if W.UI and type(W.UI.Refresh) == "function" then W.Safe("eats-where", W.UI.Refresh, true) end
 	end
+	-- (a portal order for this Mage is answered on Drive: Ride home stays as it is)
+	local o = (what == "offer" or what == "accepted") and Eats.Order(id) or nil
+	if o and o.role == "mage" and Eats.KindOf(o) == "portal" then what = nil end
 	-- (2.8.2) an order for this Mage to answer, or the buyer's order just accepted: Ride home is on the card's page
 	if (what == "offer" or what == "accepted") and Eats.IsOn() and cardPage() then
 		local ui = W.UI

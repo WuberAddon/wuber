@@ -443,8 +443,9 @@ end
 -- Whether this Mage is Delivering for Wuber Eats now.
 local function delivering()
 	local E = W.Eats
-	if type(E) ~= "table" or type(E.Delivering) ~= "function" then return false end
-	local ok, on = pcall(E.Delivering)
+	local works = type(E) == "table" and (E.Working or E.Delivering) or nil -- (food and water, or portals)
+	if type(works) ~= "function" then return false end
+	local ok, on = pcall(works)
 	return ok and on == true
 end
 

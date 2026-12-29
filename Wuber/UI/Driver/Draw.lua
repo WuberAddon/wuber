@@ -2070,6 +2070,8 @@ local function drawConsole(v)
 	local pioNo = T.PioneerLook(W.myKey) == "driver" and type(W.PioneerNo) == "function" and W.PioneerNo(W.myKey) or nil
 	y = drawConsoleNote(v, "pioneerLine", y, pioNo and W.Lf("Pioneer Driver No. %d", pioNo) or nil, "teal")
 	y = drawOpenHeader(v, y)
+	-- (a Mage's portals: her own card, UI.Eats.Portal)
+	if type(W.Eats) == "table" and type(W.Eats.DrivePortals) == "function" then y = W.Eats.DrivePortals(v.scroll.content, PAD, SLOT_W, y) end
 	local chosen = (dr("IsOpen") == true and not RaidMode() and D.Role() ~= "helper") and dr("ChosenMismatch") or nil
 	y = drawConsoleNote(v, "chosenNote", y, chosen and W.Lf("You're listed where you stand: go to %s to be listed there", W.PlaceLabel(chosen)) or nil, "amber", 3)
 	y = BuildMod.drawTenMore(v, y, t)

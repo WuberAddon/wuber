@@ -99,7 +99,7 @@ local BUYER_KEYS = { "No answer from this Mage", "Orders aren't getting through 
 	"Check the trade: %s needs level %d.", "You ordered %s.", "Don't pay this trade: pay %s.", "Your Mage went offline. The order ended.",
 	"Faster delivery: wait at an Inn or in a city.", "You're at an Inn: your Mage can reach you fast.",
 	"Your Mage is on a flight and can come to you by scroll when they land. Wait at an Inn to be ready.",
-	"Portal to %s", "Portals: %s", "Order a portal", "Your portal to %s is open. Click it within a minute.", "You're already there" }
+	"Portal to %s", "Portals", "Order a portal", "Your portal to %s is open. Click it within a minute.", "You're already there" }
 Eats.BUYER_WORDS = BUYER_KEYS
 
 local LIVE = { waiting = true, accepted = true }
@@ -447,15 +447,16 @@ end
 
 -- (2.8.2) the Mage let an offer run out (her own timer, or the buyer's "timed out" first): after Eats.TUNE.missedOff
 -- in a row Delivering goes off, and she is told why (a chat line and a toast)
-local function mageMissed()
-	if not Eats.Delivering() then return end -- (2.9.9) she had stopped: nothing is carried over to the next time
+local function mageMissed(kind)
+	local portal = kind == "portal"
+	if portal and not Eats.PortalsOn() or not portal and not Eats.Delivering() then return end -- (2.9.9) she had stopped: nothing is carried over to the next time
 	if W.InCombat() then return end -- (2.9.9) in a fight she can neither accept nor decline: not one she missed
 	missed = missed + 1
 	if missed < Eats.TUNE.missedOff then return end
 	local n = missed
 	missed = 0
-	Eats.SetDelivering(false)
-	local line = W.Lf("You missed %d orders in a row, so Delivering is off. Turn it on again when you're back.", n) -- (2.8.2) a chat line and a toast (T.Para: wraps)
+	if portal then Eats.SetPortalsOn(false) else Eats.SetDelivering(false) end
+	local line = portal and W.Lf("You missed %d orders in a row, so Portals are off. Turn them on again when you're back.", n) or W.Lf("You missed %d orders in a row, so Delivering is off. Turn it on again when you're back.", n) -- (2.8.2) a chat line and a toast (T.Para: wraps)
 	W.Print(line)
 	toast(line, "warn", true)
 end
@@ -474,7 +475,7 @@ local function timeoutAnswer(id)
 	else
 		finish(o, "noanswer") -- (the buyer's own timer says so on the buyer's side)
 		tookBack(o.buyer)
-		mageMissed()
+		mageMissed(Eats.KindOf(o))
 	end
 end
 
@@ -532,11 +533,12 @@ function Eats.PlaceOrder(mageKey, rows, limit)
 	return id
 end
 
--- the buyer's latest order (live, else the last that ended), for the status
-function Eats.MyOrder()
+-- the buyer's latest order (live, else the last that ended), for the status; kind ("food" | "portal", Eats.KindOf): the
+-- latest of that kind (each has its own screens; one order at a time all the same)
+function Eats.MyOrder(kind)
 	local best = nil
 	for _, o in pairs(orders) do
-		if o.role == "buyer" and (not best or o.at > best.at) then best = o end
+		if o.role == "buyer" and (not best or o.at > best.at) and (kind == nil or Eats.KindOf(o) == kind) then best = o end
 	end
 	return copy(best)
 end
@@ -548,10 +550,10 @@ function Eats.SilentText() return Eats.Silent() and WORDS.silent or nil end
 -- The Mage
 ---------------------------------------------------------------------------
 
--- Eats.Offers() -> the Mage's live orders (waiting and accepted), oldest first (copies)
-function Eats.Offers()
+-- Eats.Offers() -> the Mage's live orders (waiting and accepted), oldest first (copies); kind: only those
+function Eats.Offers(kind)
 	local out = {}
-	for _, o in pairs(orders) do if o.role == "mage" and isLive(o) then out[#out + 1] = copy(o) end end
+	for _, o in pairs(orders) do if o.role == "mage" and isLive(o) and (kind == nil or Eats.KindOf(o) == kind) then out[#out + 1] = copy(o) end end
 	table.sort(out, function(a, b)
 		if a.at ~= b.at then return a.at < b.at end
 		return a.id < b.id
@@ -642,7 +644,9 @@ local function heardO(msg, sender)
 	if orders[msg.id] then return end
 	prune()
 	-- (2.8.2) Away (Eats.PauseReason) answers like Delivering off: busy, at once
-	if not Eats.Delivering() or Eats.PauseReason() then Eats.Send(sender.name, "d", { id = msg.id, why = "b" }) return end
+	local on
+	if Eats.PortalRow(msg.rows) then on = Eats.PortalsOn() else on = Eats.Delivering() end
+	if not on or Eats.PauseReason() then Eats.Send(sender.name, "d", { id = msg.id, why = "b" }) return end
 	local waiting = 0
 	for _, o in pairs(orders) do
 		if o.role == "mage" and isLive(o) then
@@ -664,7 +668,7 @@ local function heardO(msg, sender)
 		buyerResting = restBool(msg.rest), state = "waiting", at = clock() }
 	W.After(EATS.ANSWER_WAIT, function() Eats.Safe("offer-answer", timeoutAnswer, msg.id) end)
 	local who = W.ShowName(tostring(sender.name), "rider", "as")
-	W.Print(portal and W.Lf("%s ordered a portal to %s. Open Wuber to answer.", who, Eats.PortalCity(portal))
+	W.Print(portal and W.Lf("%s ordered a portal to %s. Open Drive to answer.", who, Eats.PortalCity(portal))
 		or W.Lf("%s ordered food or water. Open Wuber to answer.", who))
 	toast(W.Lf("%s ordered. Open Wuber to answer.", W.ShowName(tostring(sender.name), "rider", "as")), "advert", true) -- (a buyer is waiting: never held back)
 	if W.Sound then W.Sound("found") end
@@ -717,7 +721,7 @@ local function heardX(msg, sender)
 		local ranOut = msg.why == "t" and waited and clock() - o.at >= Eats.TUNE.missedAfter
 		if waited then tookBack(o.buyer) end
 		finish(o, ranOut and "noanswer" or (msg.why == "t" and not waited and "timeout" or "bcancel"))
-		if ranOut then mageMissed() end
+		if ranOut then mageMissed(Eats.KindOf(o)) end
 	end
 end
 
@@ -751,7 +755,7 @@ local function eatsOff()
 end
 W.Listen("EATS", function(what)
 	if what == "off" then W.Safe("eats-orders-off", eatsOff) end
-	if what == "delivering" and not Eats.Delivering() then missed = 0 end
+	if (what == "delivering" or what == "portals") and not Eats.Working() then missed = 0 end
 end)
 
 -- (2.8.2) the buyer: the game says the Mage of a live order is not playing ("No player named", after one of our

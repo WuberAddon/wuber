@@ -1160,6 +1160,7 @@ local function updateWhere(s, all)
 	end
 	local under, Eats = w.allBtn, W.Eats
 	if type(Eats) == "table" and type(Eats.WhereSlot) == "function" then under = Eats.WhereSlot(w, under, w.pay2:IsShown() and w.pay2 or go) end -- (the Mages delivering)
+	if type(Eats) == "table" and type(Eats.PortalWhereSlot) == "function" then under = Eats.PortalWhereSlot(w, under, w.pay2:IsShown() and w.pay2 or go) end -- (a Mage opens portals)
 	if UI.FlightMap then UI.FlightMap.WhereSlot(w, under, w.pay2:IsShown() and w.pay2 or go) UI.FlightMap.WhereChip(w) end
 end
 
@@ -1494,6 +1495,14 @@ local function buildHome(body)
 		-- (2.8.0) the Wuber Eats card goes high, above the cards and the driver list, while there is no ride business on the
 		-- page (no search, no raid summons, no bounty of yours); else it keeps its place under them
 		local eatsEarly = (not f) and (not raid) and (not mine)
+		-- the Portals card (UI.Eats.Portal): over everything a capital could be reached by; with a search only that capital's
+		if not raid and type(W.Eats) == "table" and type(W.Eats.PortalSlot) == "function" then
+			local want -- (nil: no search; false: a search that is no place)
+			if f then want = (not byName and S(f.place)) or false end
+			local ph, pc = W.Eats.PortalSlot(content, INNER, PAD, s.listTop, want)
+			s.listTop = s.listTop + ph
+			if pc then s.emptyUnder = pc end
+		end
 		if eatsEarly and type(W.Eats) == "table" and type(W.Eats.HomeSlot) == "function" then local eh, ec = W.Eats.HomeSlot(content, INNER, PAD, s.listTop) s.listTop = s.listTop + (tonumber(eh) or 0) if ec then s.emptyUnder = ec end end
 		local deferForYou = (not f) and (not s.wide) and (ud ~= nil) and (#list > 0) and s.forYou ~= nil and type(CardsMod.layoutForYou) == "function"
 		if not deferForYou then

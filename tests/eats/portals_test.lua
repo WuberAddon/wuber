@@ -16,14 +16,13 @@ local function two(opts)
 	opts = opts or {}
 	local w = T.newWorld({ tradeOrder = "real" })
 	local m = E.mage(w, MAGE, { spot = DUROTAR, spells = opts.spells or HORDE })
-	local b = T.rider(w, BUYER, { class = "WARRIOR", spot = DUROTAR })
+	local b = T.rider(w, BUYER, { class = "WARRIOR", spot = DUROTAR, simple = opts.simple })
 	T.settle(w)
 	m:setBag(RUNE, opts.runes or 3)
 	if opts.water ~= false then m:setBag(5350, 40) end
 	local Em = m.W.Eats
-	Em.SignUp()
-	if opts.on ~= false then Em.SetPortalsOn(true) end
-	Em.SetDelivering(true)
+	if opts.on ~= false then ok(Em.SetPortalsOn(true), "portals on") end
+	if opts.food then Em.SignUp() Em.SetDelivering(true) end
 	w:advance(3)
 	return w, m, b, Em, b.W.Eats
 end
@@ -82,8 +81,8 @@ test("eats portals: six capitals, three a side, each with its own letter, spell 
 end)
 
 test("eats portals: the beacon: off until switched on, learned ones only, a rune in the bags, the fee", function()
-	local w, m, b, Em = two({ on = false, spells = { [11417] = true, [11418] = true } })
-	eq(row(b).portals, "", "off by default")
+	local w, m, b, Em = two({ on = false, food = true, spells = { [11417] = true, [11418] = true } })
+	eq(Em.PortalsOn(), false) eq(row(b).portals, "", "off by default")
 	eq(#T.fields(T.msgs(w, "E", MAGE)[1]) <= 14, true, "no portal fields while off")
 	eq(Em.KnownPortals(), "OU", "what she has learned")
 	Em.SetPortalsOn(true)
@@ -207,15 +206,81 @@ test("eats portals: Done is the Mage's only after a cast, and counts for no titl
 	T.clean(w)
 end)
 
-test("eats portals: the secure button over the pill casts only on the Mage's click, never in combat", function()
+-- the Drive tab's Portals card, wherever Drive shows it (its welcome or its console)
+local function panel(c)
+	c.W.db.coach = true
+	c.W.UI.Show("Drive")
+	c.world:advance(2)
+	local d = c.W.Driver.ui
+	for _, v in ipairs({ d.welcome.portals and d.welcome.portals.content or false, d.console.scroll.content }) do
+		if v and v.wuberPortalPanel and H.visible(v.wuberPortalPanel) then return v.wuberPortalPanel end
+	end
+end
+-- Ride home's Portals card
+local function ride(c)
+	c.W.db.coach = true
+	c.W.db.advanced = true
+	c.W.UI.Show("home")
+	c.world:advance(2)
+	c.W.UI.Refresh(true)
+	c.world:advance(2)
+	local s = c.W.Mod("UI.Kit").ui.screens.home
+	for _, x in ipairs(S[c.env.UIParent].client.widgets) do if rawget(x, "wuberPortalCard") then return x.wuberPortalCard, s end end
+end
+
+test("eats portals: the two switches: only portals, only food, both; one off leaves the other", function()
+	local w, m, b, Em, Eb = two()
+	eq(Em.Delivering(), false) eq(Em.Working(), true)
+	eq(row(b).portals, "OUT") eq(row(b).water, 0) eq(row(b).maxWater, 0, "nothing to drink from her")
+	eq(#Eb.OpenCouriers(), 0, "no Mage for food or water") eq(Eb.OpenCourierCount(), 0)
+	eq(select(2, Eb.PlaceOrder(b.W.Key(MAGE), { { item = "w", stacks = 1 } })) == nil, true)
+	w:advance(2)
+	eq(Eb.MyOrder("food").state, "busy", "a food order gets no from her")
+	Em.SetDelivering(true) w:advance(3)
+	eq(#Eb.OpenCouriers(), 1) eq(row(b).portals, "OUT", "both")
+	Em.SetPortalsOn(false) w:advance(3)
+	eq(#Eb.OpenCouriers(), 1) eq(row(b).portals, "", "food and water alone")
+	eq((function() order(w, b, "U") return Eb.MyOrder("portal") end)(), nil, "no portal to order")
+	Em.SetPortalsOn(true) Em.SetDelivering(false) w:advance(3)
+	eq(#Eb.OpenCouriers(), 0) eq(row(b).portals, "OUT", "portals alone")
+	Em.SetPortalsOn(false) w:advance(3)
+	eq(#Eb.Couriers(), 0, "neither: she is gone at once")
+	T.clean(w)
+end)
+
+test("eats portals: missed portal orders switch Portals off and leave Delivering on", function()
+	local w, m, b, Em, Eb = two({ food = true })
+	Em.TUNE.missedOff = 1
+	order(w, b, "U")
+	w:advance(Em.EATS.ANSWER_WAIT + 3)
+	eq(Em.PortalsOn(), false, "off") eq(Em.Delivering(), true, "food and water go on")
+	T.clean(w)
+end)
+
+test("eats portals: Drive: the switch, the fee, the order and the secure cast; nothing of it on the Eats console", function()
 	if not T.HAVE_UI then return end
-	local w, m, _, Em = accepted()
+	local w, m, b, Em, Eb = two({ on = false })
+	local p = panel(m)
+	ok(p ~= nil, "the card is on Drive before driving is set up")
+	local d = m.W.Driver.ui
+	eq(m.W.Driver.Mode(), "welcome") ok(not H.visible(d.welcome.need) and H.visible(d.welcome.go), "in the welcome's place, over Set up driving")
+	m:clickOn(p.switch) w:advance(3)
+	eq(Em.PortalsOn(), true) eq(E.text(p.switch.label), m.W.L["Portals: on"]) eq(row(b).portals, "OUT", "the buyers hear it")
+	m:setBag(RUNE, 0) Em.RefreshConsole()
+	ok(E.says(p, m.W.L["You need a Rune of Portals."]), "no rune: said")
+	m:setBag(RUNE, 3) Em.RefreshConsole()
+	local id = order(w, b, "U")
+	w:advance(1)
 	local con = placed(E.console(m))
-	Em.RefreshConsole()
-	local h, btn = con.handover.wuberHandover, m.env.WuberEatsPortalButton
-	ok(btn ~= nil, "the secure button is there")
+	ok(E.says(p, "Portal to Undercity"), "the order is on Drive") ok(not con.offer:IsShown(), "not on the Eats console")
+	m:clickOn(p.offer.wuberOffers[1].accept)
+	w:advance(4)
+	eq(Em.Order(id).state, "accepted", "Accept on Drive")
+	ok(not con.handover:IsShown() and not con.track:IsShown(), "nor its hand-over and map")
+	local h, btn = p.handover.wuberHandover, m.env.WuberEatsPortalButton
+	p = panel(m)
 	m.W.UI.SyncSecure() w:advance(1) m.W.UI.SyncSecure()
-	ok(H.visible(h.portal), "Portal to Undercity shows") ok(H.visible(btn), "with the button over it")
+	ok(H.visible(h.portal), "Portal to Undercity shows") ok(H.visible(btn), "with the secure button over it")
 	eq(S[btn].attrs.macrotext, "", "empty before the click")
 	local ran
 	local set = btn.SetAttribute
@@ -229,69 +294,87 @@ test("eats portals: the secure button over the pill casts only on the Mage's cli
 	T.clean(w)
 end)
 
-test("eats portals: the buyer's screens: Order a portal, a pill per city with the fee, one or the other", function()
+test("eats portals: Drive shows no such card to a Mage without a portal, nor to anybody else", function()
 	if not T.HAVE_UI then return end
-	local w, _, b, _, Eb = two({ water = true })
-	local card = E.card(b, 320)
-	ok(H.visible(card.orderPortal), "Order a portal on the card")
-	b:clickOn(card.orderPortal) w:advance(1)
-	local sh = card.shop
-	eq(#sh.shownPortals, 3, "three cities")
-	ok(H.visible(sh.portals[1]) and not H.visible(sh.order), "nothing chosen: no Order")
-	b:clickOn(sh.addWater) w:advance(1)
-	eq(sh.st.water, 1)
-	b:clickOn(sh.portals[2]) w:advance(1)
-	eq(sh.st.portal, "U") eq(sh.st.water, 0, "a portal takes the stacks off")
-	ok(E.text(sh.order.label):find("1g", 1, true) ~= nil, "Order says the portal's fee: " .. E.text(sh.order.label))
-	b:clickOn(sh.addWater) w:advance(1)
-	eq(sh.st.portal, nil, "and a stack takes the portal off")
-	b:clickOn(sh.subWater) w:advance(1)
-	b:clickOn(sh.portals[2]) w:advance(1)
-	b:clickOn(sh.order) w:advance(1)
-	local o = Eb.MyOrder() or {}
-	eq(o.fee, 10000) eq(o.rows and o.rows[1].item, "pU")
+	local w, m, b = two({ on = false, spells = {} })
+	eq(panel(m), nil) ok(H.visible(m.W.Driver.ui.welcome.need), "the usual welcome")
+	eq(m.W.Eats.SetPortalsOn(true), false)
+	eq(panel(b), nil)
 	T.clean(w)
 end)
 
-test("eats portals: the console: no portal learned, no switch; else the switch, the cities and the fee box", function()
+test("eats portals: Ride: a pill per capital with the fee, Order, the status, the stars; the Eats card has none of it", function()
 	if not T.HAVE_UI then return end
-	local w, m = two({ on = false, spells = { [11418] = true } })
-	local con = placed(E.console(m))
-	ok(H.visible(con.portals) and not H.visible(con.portalFee), "off: only the switch")
-	m:clickOn(con.portals) w:advance(1)
-	eq(m.W.Eats.PortalsOn(), true) ok(H.visible(con.portalFee), "on: the fee box") ok(E.says(con, "Undercity"), "and the city")
-	m:setBag(RUNE, 0) m.W.Eats.RefreshConsole()
-	ok(E.says(con, m.W.L["You need a Rune of Portals."]), "no rune: said")
-	T.clean(w)
-	w, m = two({ on = false, spells = {} })
-	con = placed(E.console(m))
-	ok(not H.visible(con.portals), "nothing learned: nothing shown")
-	T.clean(w)
-end)
-
-test("eats portals: a delivered portal is in the Eats tab's history and money on both sides (#1282)", function()
-	local w, m, b, _, _, id = accepted()
-	for _, c in ipairs({ m, b }) do
-		c.W.db.coach = true
-		c.W.UI.Show("Eats")
-	end
-	w:advance(2)
-	ok(E.says(m.W.Eats.Tab().c, "Portal to Undercity"), "the Mage's order too")
+	local w, m, b, Em, Eb = two()
+	local card = ride(b)
+	ok(card and H.visible(card), "the Portals card on Ride home")
+	eq(#card.shown, 3, "three capitals") ok(not H.visible(card.order), "nothing chosen: no Order")
+	b:clickOn(card.picks[2]) w:advance(1)
+	ok(E.text(card.order.label):find("1g", 1, true) ~= nil, "Order says the fee: " .. E.text(card.order.label))
+	b:clickOn(card.order) w:advance(1)
+	local o = Eb.MyOrder("portal") or {}
+	eq(o.fee, 10000) eq(o.rows and o.rows[1].item, "pU") eq(Eb.MyOrder("food"), nil)
+	ok(E.says(card, "Portal to Undercity") and H.visible(card.cancel), "the status and Cancel")
+	local eats = E.card(b, 320)
+	ok(not (eats and eats:IsShown()), "nothing for the Eats card to show")
+	Em.AcceptOrder(o.id) w:advance(4)
 	cast(w, m, 11418)
 	arrive(w, b, UNDERCITY)
-	eq((b.W.Eats.Order(id) or {}).state, "delivered", "arrived")
-	for _, x in ipairs({ { m, "mage" }, { b, "buyer" } }) do
-		local c, side = x[1], x[2]
-		local Ea = c.W.Eats
-		eq(Ea.BookSum(side).n, 1, side .. ": one delivery")
-		eq(Ea.BookSum(side).fee, 10000, side .. ": the portal's fee")
-		c.W.UI.Show("Eats")
-		w:advance(2)
-		local t = Ea.Tab()
-		eq(E.text(t.money.big), c.W.Money(10000), side .. ": the money")
-		ok(E.text(t.rows[1].sub):find("Portal to Undercity", 1, true) == 1, side .. ": the row says where to: " .. E.text(t.rows[1].sub))
-		ok(tostring(t.rows[1].pic:GetTextureFilePath()):find("portal_still", 1, true), side .. ": with the portal's picture")
+	card = ride(b)
+	eq(Eb.Order(o.id).state, "delivered") ok(H.visible(card.back) and not H.visible(card.cancel), "arrived: the stars and Back")
+	ok(E.says(card, Eb.HANDOVER_WORDS.prompt), "asked for stars")
+	b:clickOn(card.back) w:advance(1)
+	eq(#card.shown, 2, "back to the capitals, but the one she stands in")
+	T.clean(w)
+end)
+
+test("eats portals: Ride: a searched capital shows only its portal, another place none", function()
+	if not T.HAVE_UI then return end
+	local w, _, b = two()
+	local card = ride(b)
+	b.W.UI.SetSearch("Undercity") w:advance(2)
+	ok(H.visible(card), "Undercity searched") eq(#card.shown, 1) eq(card.shown[1].p.key, "U") ok(H.visible(card.order), "Order at once")
+	b.W.UI.SetSearch("Felwood") w:advance(2)
+	ok(not H.visible(card), "no portal goes to Felwood")
+	b.W.UI.SetSearch("") w:advance(2)
+	eq(#card.shown, 3)
+	T.clean(w)
+end)
+
+test("eats portals: Ride in Simple mode: the row on Where to? leads to the card", function()
+	if not T.HAVE_UI then return end
+	local w, m, b = two({ simple = true })
+	b.W.db.coach = true
+	b.W.UI.Show("home") w:advance(3)
+	local s = b.W.UI.state.screens.home
+	ok(s.where and H.visible(s.where), "Where to? is up")
+	local btn
+	for _, x in ipairs(S[b.env.UIParent].client.widgets) do
+		if S[x].kind == "frame" and rawget(x, "label") and rawget(x, "chevron") and E.text(x.label) == b.W.L["Order a portal"] and H.visible(x) then btn = x end
 	end
-	eq(#w.errors, 0, "no error (" .. table.concat(w.errors, "; ") .. ")")
+	ok(btn ~= nil, "the row is there")
+	if btn then b:clickOn(btn) w:advance(2) end
+	local card
+	for _, x in ipairs(S[b.env.UIParent].client.widgets) do card = card or rawget(x, "wuberPortalCard") end
+	ok(card and H.visible(card), "and leads to the card")
+	m.W.db.advanced = false
+	eq(m.W.Mod("UI.Window").tabShown("Drive"), true, "the Mage's Drive tab is there in Simple mode")
+	T.clean(w)
+end)
+
+test("eats portals: a delivered portal is in no Eats history, money or title, but in the Mage's week on Drive (#1282)", function()
+	if not T.HAVE_UI then return end
+	local w, m, b, Em, Eb, id = accepted()
+	local n = Em.TitleCount()
+	cast(w, m, 11418)
+	arrive(w, b, UNDERCITY)
+	eq(Eb.Order(id).state, "delivered")
+	for _, x in ipairs({ { Em, "mage" }, { Eb, "buyer" } }) do
+		eq(x[1].BookSum(x[2]).n, 0, x[2] .. ": nothing in the Eats tab") eq(#x[1].BookLog(x[2]), 0)
+		eq(x[1].BookSum("p" .. x[2]).week.fee, 10000, x[2] .. ": kept as a portal")
+	end
+	eq(Em.TitleCount(), n, "no Eats title counts it")
+	local p = panel(m)
+	ok(E.text(p.earned):find("1g", 1, true) ~= nil, "the week on Drive: " .. E.text(p.earned))
 	T.clean(w)
 end)
