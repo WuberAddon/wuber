@@ -1,5 +1,5 @@
--- VIG drivers first for a place (and the "All" list): usual order inside each group;
--- a revoked proof, a claim without one or an unheard flag not first; price, trust and counts untouched.
+-- VIG status never changes the order of local or cross-place driver lists.
+-- Keep proof handling, price, rank and count checks alongside the ordering checks.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local TESTCHAR = T.TESTCHAR
@@ -41,7 +41,7 @@ local function rider()
 	return w, r
 end
 
-test("vig_first: VIG drivers list first for a place, usual order kept inside each group", function()
+test("vig_first: all drivers at one place share the same fare order regardless of VIG", function()
 	local w, r = rider()
 	local W = r.W
 	beacon(w, "Norm Cheap", { dest = "Ratchet", price = 5000, state = "open", rank = 5 })
@@ -54,23 +54,17 @@ test("vig_first: VIG drivers list first for a place, usual order kept inside eac
 	beacon(w, "Vig Paused", { dest = "Ratchet", price = 9000, state = "paused", vig = "1" })
 	V.mark(W, "Vig Paused")
 
-	-- OpenFor(place) uses "best", what a booking asks by itself: VIG first (2.9.8: also a dearer one)
-	-- (inside each group close fares share, so W.TieRank says which of the two is first: tests/v2961/close_fares_test.lua)
-	local offer = names(W.DriverList.OpenFor("Ratchet"))
-	local vigs, norms = offer:match("^(Vig %a+,Vig %a+),(Norm %a+,Norm %a+)$")
-	ok(vigs and norms, "OpenFor puts both VIGs first: " .. offer)
-	eq(names(W.DriverList.Sorted("best")):match("^[^,]+,[^,]+,[^,]+,[^,]+"), "Vig Mid,Vig Dear,Norm Cheap,Norm Dear", "the list \"best\": price order inside each group")
-
-	-- Sorted(price) and W.DriversSorted(): VIG first, cheaper first (then name) inside each group
-	eq(names(W.DriverList.Sorted("price")), "Vig Mid,Vig Paused,Vig Dear,Norm Cheap,Norm Paused,Norm Dear", "Sorted(price) puts VIG first, price order inside each group")
-	eq(names(W.DriversSorted()), "Vig Mid,Vig Paused,Vig Dear,Norm Cheap,Norm Paused,Norm Dear", "DriversSorted puts VIG first, price order inside each group")
-
-	-- Sorted(ready): open->busy->paused, VIG first and price inside each
-	eq(names(W.DriverList.Sorted("ready")), "Vig Mid,Vig Dear,Norm Cheap,Norm Dear,Vig Paused,Norm Paused", "Sorted(ready) puts VIG first among drivers in the same state")
-
-	-- UI.Drivers(): open->paused, VIG first and price inside each
+	ok(W.IsVig("Vig Dear") and W.IsVig("Vig Mid") and W.IsVig("Vig Paused"), "all three marks are active")
+	local open = "Norm Cheap,Norm Dear,Vig Mid,Vig Dear"
+	local byState = open .. ",Norm Paused,Vig Paused"
+	local byPrice = "Norm Cheap,Norm Paused,Norm Dear,Vig Mid,Vig Paused,Vig Dear"
+	eq(names(W.DriverList.OpenFor("Ratchet")), open, "bookable drivers in fare order")
+	eq(names(W.DriverList.Sorted("best")), byState, "best sorts by state then fare")
+	eq(names(W.DriverList.Sorted("price")), byPrice, "price includes paused drivers at their fare")
+	eq(names(W.DriversSorted()), byPrice, "all drivers in fare order")
+	eq(names(W.DriverList.Sorted("ready")), byState, "ready sorts by state then fare")
 	local uiAll = W.UI.Drivers()
-	eq(names(uiAll), "Vig Mid,Vig Dear,Norm Cheap,Norm Dear,Vig Paused,Norm Paused", "UI.Drivers puts VIG first among drivers in the same state")
+	eq(names(uiAll), byState, "cards show the same order within each state")
 
 	-- Price, trust (rank), and counts are untouched
 	eq(#uiAll, 6, "count untouched")
@@ -83,7 +77,7 @@ test("vig_first: VIG drivers list first for a place, usual order kept inside eac
 	T.clean(w)
 end)
 
-test("vig_first: All list puts VIG drivers first across places", function()
+test("vig_first: All list sorts by fare across places regardless of VIG", function()
 	local w, r = rider()
 	local W = r.W
 	beacon(w, "Ratchet Cheap", { dest = "Ratchet", price = 5000, state = "open" })
@@ -93,8 +87,26 @@ test("vig_first: All list puts VIG drivers first across places", function()
 	V.mark(W, "Booty Vig")
 	V.mark(W, "Org Vig")
 
-	eq(names(W.DriversSorted()), "Org Vig,Booty Vig,Ratchet Cheap,Org Mid", "All list (DriversSorted) puts VIG first across places")
-	eq(names(W.UI.Drivers()), "Org Vig,Booty Vig,Ratchet Cheap,Org Mid", "All list (UI.Drivers) puts VIG first across places")
+	local expected = "Ratchet Cheap,Org Mid,Org Vig,Booty Vig"
+	eq(names(W.DriversSorted()), expected, "all places in fare order")
+	eq(names(W.UI.Drivers()), expected, "cards across places in fare order")
+	T.clean(w)
+end)
+
+test("vig_first: a VIG mark cannot break an equal-fare tie", function()
+	local w, r = rider()
+	local W = r.W
+	beacon(w, "Twin One", { price = 5000 })
+	beacon(w, "Twin Two", { price = 5000 })
+	local list = W.DriversSorted()
+	eq(#list, 2, "two equal fares")
+	local expected = names(list)
+	local second = list[2].name
+	V.mark(W, second)
+	ok(W.IsVig(second), "the second driver now has the mark")
+	eq(names(W.DriversSorted()), expected, "price tie unchanged")
+	eq(names(W.DriverList.OpenFor("Ratchet")), expected, "booking tie unchanged")
+	eq(names(W.UI.Drivers()), expected, "card tie unchanged")
 	T.clean(w)
 end)
 

@@ -2403,39 +2403,31 @@ do
 		return { key = d.key, name = d.name, price = d.price, addr = d.addr or d.name, fav = (W.IsFav and W.IsFav(d.key)) == true, driver = d }
 	end
 
-	local function stillOffered(key)
+	-- Refresh the next choice just before each attempt. Another driver
+	-- may have cut their price since the button was drawn. Retain the
+	-- original retry budget and never ask a driver twice.
+	local function nextOffer()
+		if booking.index >= booking.attemptLimit then return end
+		local pos = {}
+		for i, e in ipairs(booking.list) do pos[e.key] = i end
+		local canAdd = W.net.heard > booking.heardCount
 		for _, d in ipairs(openFor(booking.place, booking.maxCopper, true)) do
-			if d.key == key then return true end
+			local i = pos[d.key]
+			if i and i > booking.index then return pickOf(d), i end
+			if not i and canAdd and d.state == "open" then return pickOf(d), #booking.list + 1 end
 		end
-		return false
 	end
 
-	-- (2.9.6) The drivers of the plan brought nothing: up to three more who are open for the same place now, at or under
-	-- the same price limit, each asked once. Nobody more when no other is open, or when nothing at all was heard since the
-	-- booking began (then it is this player's own connection).
-	local function moreToAsk()
-		if booking.index < #booking.list then return true end
-		if W.net.heard <= (booking.heardCount or 0) then return false end
-		local asked = {}
-		for _, e in ipairs(booking.list) do asked[e.key] = true end
-		for _, d in ipairs(openFor(booking.place, booking.maxCopper)) do
-			if booking.more >= NETK.BOOK_MAX then break end
-			if not asked[d.key] then
-				booking.list[#booking.list + 1] = pickOf(d)
-				booking.more = booking.more + 1
-			end
-		end
-		return booking.index < #booking.list
-	end
-
-	local function askNext(token)
+	local function askNext(token, entry, pos)
 		if not booking.active or booking.token ~= token then return nil end
-		while moreToAsk() do
+		while entry do
 			booking.index = booking.index + 1
-			local entry = booking.list[booking.index]
+			if pos ~= booking.index then booking.list[pos] = booking.list[booking.index] end
+			booking.list[booking.index] = entry
 			booking.asking = entry
 			W.ride = nil
-			local r = stillOffered(entry.key) and W.RequestRide(entry.key) or nil
+			booking.maxCopper = entry.price
+			local r = W.RequestRide(entry.key)
 			if r then
 				booking.rideId = r.id
 				local myToken, myId = token, r.id
@@ -2447,6 +2439,7 @@ do
 			booking.movedOn[entry.key] = now()
 			booking.declined[#booking.declined + 1] = { key = entry.key, name = entry.name, reason = "gone" }
 			booking.declinedKeys[entry.key] = "gone"
+			entry, pos = nextOffer()
 		end
 		bookingStop("nobody")
 		W.ride = nil
@@ -2462,10 +2455,11 @@ do
 				booking.declinedKeys[r.driverKey] = reason
 			end
 		end
-		if moreToAsk() then
+		local entry, pos = nextOffer()
+		if entry then
 			if r then weighRide(r, endState, reason) end -- (the last one is weighed by finish)
 			W.ride = nil
-			if askNext(booking.token) then return end
+			askNext(booking.token, entry, pos)
 			return
 		end
 		bookingStop("nobody")
@@ -2476,8 +2470,11 @@ do
 		local cap = maxCopper ~= nil and num(maxCopper) or nil
 		local all = openFor(place, cap)
 		local picks = {}
+		-- The button quotes one fare. Do not retry above it without a new click.
+		if all[1] then cap = all[1].price end
 		local limit = math.min(#all, NETK.BOOK_MAX)
 		for i = 1, limit do
+			if all[i].price ~= cap then break end
 			picks[i] = pickOf(all[i])
 		end
 		return { place = place, maxCopper = cap, drivers = picks, count = #all }
@@ -2492,7 +2489,8 @@ do
 		booking.place = place
 		booking.maxCopper = plan.maxCopper
 		booking.list = plan.drivers
-		booking.index, booking.more, booking.heardCount = 0, 0, W.net.heard
+		booking.index, booking.heardCount = 0, W.net.heard
+		booking.attemptLimit = #plan.drivers + NETK.BOOK_MAX
 		booking.asking = nil
 		booking.declined = {}
 		booking.declinedKeys = {}
@@ -2507,7 +2505,7 @@ do
 		booking.active = true
 		booking.status = "asking"
 		booking.token = booking.token + 1
-		local r = askNext(booking.token)
+		local r = askNext(booking.token, plan.drivers[1], 1)
 		if not r then return nil, "nobody" end
 		return r
 	end
