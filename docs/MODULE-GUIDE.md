@@ -147,6 +147,7 @@ Driver engine: service state, customer queue, raid summons, trade payment detect
 - `Wuber/Drive/Mail.lua` (`Drive.Mail`): after-the-ride mail instructions and inbox header scan (`DR.MailLine`, `DR.MailScan`, `DR.MailNote`).
 - `Wuber/Drive/Trust.lua` (`Drive.Trust`): the driver's joined view of the player's notes on a rider (empty module so far; a later step fills it).
 - `Wuber/Drive/ScrollHop.lua` (`Drive.ScrollHop`): Scroll of Liminal Passage (item 213548, spell 434752) anti-abuse protection for Warlock summon drivers, on by default (`DR.OnPartySpellcast`, `DR.OnArrivalWithoutSummon`, `DR.Unblock`, `DR.ScrollHopTick`).
+- `Wuber/Drive/Tours.lua` (Drive.Tours) handles /wuber tour, Sleeping Bag tour listings, private requests and the captain’s group.
 - `Wuber/Drive/Commands.lua` (`Drive.Commands`): `/wuber drive` subcommands (`DR.COMMANDS`, `DR.Command`).
 
 ## `Wuber/UI/`

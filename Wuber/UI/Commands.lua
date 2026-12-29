@@ -6,7 +6,7 @@
 -- Uses: (none: Core via W)
 -- Later: Core.Perf (W.Perf.Command: /wuber perf), FX.Emblem (W.Emblem.Command: /wuber emblem), UI.Bug (UI.Bug.Open: /wuber bug; UI.Bug.OpenImprove: /wuber improve; UI.Bug.OpenNetReport: /wuber netreport), Drive.Careful (DR.ClearUnsure: /wuber improve clear), UI.Tips (IsOn, SetOn, ShowNow, ShowAgain: /wuber tips),
 --   /wuber why: UI.Tips (Why), UI.Bird (Why), UI.FlightPins (Why), UI.InFlight (Why), UI.Driver.Customers (WhyInvite), UI.Rider.Home (WhyUsual, WhyBounty),
---   UI.Coach (Why), Net.Update (Why), UI.Moments (WhyMilestone), UI.WhatsNew (Why)
+--   Drive.Tours (Command), UI.Coach (Why), Net.Update (Why), UI.Moments (WhyMilestone), UI.WhatsNew (Why)
 -- Events: listens login; fires SETTINGS
 -- Standalone: no
 -- Test: tests/ui/commands_test.lua
@@ -819,6 +819,9 @@ local function run(msg)
 	rest = rest or ""
 	if cmd == "" then
 		toggleWindow()
+	elseif cmd == "tour" then
+		local tours = W.Mod("Drive.Tours")
+		if tours.Command then tours.Command(rest) end
 	elseif cmd == "drive" then
 		driveCommand(rest)
 	elseif cmd == "price" then
@@ -897,7 +900,7 @@ local DRIVE_PARTS = {
 }
 -- Rider-side parts that load late: a table of that name under W.UI (UI.Bug, UI.Fold, UI.Share, UI.Bird, UI.Tips).
 local UI_PARTS = { "Bug", "Fold", "Share" }
-local MOD_PARTS = { { "UI.Bird", "Show" }, { "UI.Tips", "ShowNow" }, { "UI.Rider.ScrollHop", "HomeSlot" }, { "Net.ChannelSlots", "tick" }, { "Net.ChannelScale", "hold" }, { "UI.StreamMark", "Show" }, { "UI.Driver.Reach", "DrawReach" }, { "UI.BagMarks", "Setup" }, { "Net.Vig", "tick" }, { "Net.ChannelSpread", "tick" } } -- modules without a UI.* table: a function on the module
+local MOD_PARTS = { { "Drive.Tours", "Command" }, { "UI.Bird", "Show" }, { "UI.Tips", "ShowNow" }, { "UI.Rider.ScrollHop", "HomeSlot" }, { "Net.ChannelSlots", "tick" }, { "Net.ChannelScale", "hold" }, { "UI.StreamMark", "Show" }, { "UI.Driver.Reach", "DrawReach" }, { "UI.BagMarks", "Setup" }, { "Net.Vig", "tick" }, { "Net.ChannelSpread", "tick" } } -- modules without a UI.* table: a function on the module
 function W.MissingParts()
 	local DR = W.Drive
 	local out = {}

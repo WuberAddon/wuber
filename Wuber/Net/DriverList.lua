@@ -9,7 +9,7 @@
 -- Internals: waiting (2.9.11), readyRank, apart, steps, closeTo, shareCloseFares, tieBefore, bestBefore, noteOf, mine,
 --   isSummonDriver, canonPlace; hook slots set on Net.Beacons: noteWire (our note for beaconArgs), noteHeard (field 23 of a heard D)
 -- Uses: Net.Base, Net.Beacons
--- Later: Net.Rides (W.LetDown, W.SeenWaiting), UI.Rider.ListBar (Build B), Settings (Build C), Net.BusyZones (HourByPlace), Net.Bounty (Demand)
+-- Later: Drive.Tours (Note), Net.Rides (W.LetDown, W.SeenWaiting), UI.Rider.ListBar (Build B), Settings (Build C), Net.BusyZones (HourByPlace), Net.Bounty (Demand)
 -- Events: listens DRIVERS, BUSYZONES, BOUNTY, DRIVE, SETTINGS; fires (none)
 -- Standalone: no
 -- Test: tests/driverlist/a_roster_test.lua
@@ -86,7 +86,8 @@ end
 
 -- The value of D field 23 for this beacon, or nil.
 function DL.NoteWire()
-	return DL.Note()
+	local tours = W.Mod("Drive.Tours")
+	return (tours.Note and tours.Note()) or DL.Note()
 end
 
 -- Whether our note was left out of the last beacon because the D would pass 250 bytes ("beacon full").

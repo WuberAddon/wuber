@@ -120,6 +120,8 @@ F.ADDED = { "Core/Registry.lua",
 	"Core/FlightKnown.lua", "Net/Explore.lua", "UI/Rider/FlightMap.lua",
 	-- 2.6.1: Scroll of Liminal Passage anti-abuse protection
 	"Drive/ScrollHop.lua",
+	-- Sleeping Bag tour bookings and group progress
+	"Drive/Tours.lua",
 	-- 2.6.3: Lead whisper-back notes and relayed public-request reply
 	"Drive/Leads.lua",
 	-- 2.6.4: the rings build (all behind W.RINGS_ON, off)
