@@ -250,7 +250,6 @@ local function Tooltip(pin)
 	local spec = look and type(Th.PIONEER) == "table" and Th.PIONEER[look] or nil
 	-- the theme's Pioneer colour, as the badge and the app's map panel (UI.Rider.HomeMap)
 	if spec then add(spec.tip, spec.colour) end
-	if type(W.IsVig) == "function" and W.IsVig(pin.key) == true then add(W.L["Very Important Geezer"], "amber") end
 	local badge = BadgeInfo(d.badge)
 	if badge then add(W.Lf("%s badge", badge.name), "glow") end
 	local rank = W.Num(pin.rank ~= nil and pin.rank or d.rank)
@@ -672,23 +671,22 @@ local function Plain(pin, file, size, colour)
 	return t
 end
 
--- the spinning crown over the creator's or VIG's pin (W.FX.Crown, else a plain gold star)
-local function ShowCrown(pin, d, look)
+-- the spinning crown over the creator's pin (W.FX.Crown, else a plain gold star)
+local function ShowCrown(pin, d)
 	local who = d.key or d.name
 	-- (2.8.2) the same driver's crown is already up and in place (HideCrown clears pin.crown): no seed, no key, no table lookup
-	if pin.crown and pin.crownWho == who and pin.crownLook == look then return end
+	if pin.crown and pin.crownWho == who then return end
 	local seed = Seed(who)
-	local ckey = (look or "") .. ":" .. tostring(seed)
 	pin.crowns = pin.crowns or {}
-	local c = pin.crowns[ckey]
+	local c = pin.crowns[seed]
 	if not c then
 		if W.FX and type(W.FX.Crown) == "function" then
-			local ok, f = pcall(W.FX.Crown, pin.deco, 22, seed, look)
+			local ok, f = pcall(W.FX.Crown, pin.deco, 22, seed)
 			if ok and type(f) == "table" then c = f end
 		end
 		if not c then c = Plain(pin, "star", 14, GOLD) end
 		if pin.level and not plainIcon[c] and c.SetFrameLevel then pcall(c.SetFrameLevel, c, pin.level + 4) end
-		pin.crowns[ckey] = c
+		pin.crowns[seed] = c
 	end
 	if pin.crown == c then return end -- already up, in place (HideCrown clears pin.crown)
 	for k, other in pairs(pin.crowns) do
@@ -698,7 +696,7 @@ local function ShowCrown(pin, d, look)
 	pcall(c.SetPoint, c, "BOTTOM", pin, "TOP", 0, -4)
 	pcall(c.Show, c)
 	pin.crown = c
-	pin.crownWho, pin.crownLook = who, look
+	pin.crownWho = who
 end
 
 local function HideCrown(pin)
@@ -708,7 +706,7 @@ local function HideCrown(pin)
 	pin.crown = nil
 end
 
--- (2.9.2) top-rank driver's title medal above their map pin (never replacing Founder or VIG crowns)
+-- (2.9.2) top-rank driver's title medal above their map pin (never replacing the Founder crown)
 local function ShowTopMedal(pin, id)
 	if not id then
 		if pin.topMedals then
@@ -740,20 +738,19 @@ local function ShowTopMedal(pin, id)
 end
 
 -- the driver's badge at the pin's lower right (W.FX.Badge, else W.BADGES' plain icon)
-local function ShowBadge(pin, d, gold)
+local function ShowBadge(pin, d)
 	local info = BadgeInfo(d.badge)
 	local want = info and info.id
-	local bkey = want and (want .. (gold and "_gold" or "")) or nil
-	if pin.badgeUp == bkey then return end -- the same badge, already up and in place (or none, none up)
-	pin.badgeUp = bkey
+	if pin.badgeUp == want then return end -- the same badge, already up and in place (or none, none up)
+	pin.badgeUp = want
 	for id, b in pairs(pin.badges) do
-		if id ~= bkey then pcall(b.Hide, b) end
+		if id ~= want then pcall(b.Hide, b) end
 	end
 	if not want then return end
-	local b = pin.badges[bkey]
+	local b = pin.badges[want]
 	if not b then
 		if W.FX and type(W.FX.Badge) == "function" then
-			local ok, f = pcall(W.FX.Badge, pin.deco, want, 14, gold)
+			local ok, f = pcall(W.FX.Badge, pin.deco, want, 14)
 			if ok and type(f) == "table" then b = f end
 		end
 		if not b then
@@ -765,7 +762,7 @@ local function ShowBadge(pin, d, gold)
 			b:SetSize(14, 14)
 		end
 		if pin.level and not plainIcon[b] and b.SetFrameLevel then pcall(b.SetFrameLevel, b, pin.level + 4) end
-		pin.badges[bkey] = b
+		pin.badges[want] = b
 	end
 	pcall(b.ClearAllPoints, b)
 	pcall(b.SetPoint, b, "CENTER", pin, "BOTTOMRIGHT", -2, 3)
@@ -822,18 +819,6 @@ local function Paint(pin, d, chosen, glow, creator)
 			pin.body:SetAlpha(state == "paused" and 0.65 or 1)
 		end
 	end
-	-- the VIG look: the same mark on a gold disc (Media/portal_gold: same size, same place, same turn)
-	-- (2.8.2) asked once per repaint (it looks the key up): the portal mark, the crown and the badge all use the answer
-	local vigGold = not creator and type(W.VigGold) == "function" and W.VigGold(d.key) == true
-	local gold = pin.portal and vigGold
-	if gold ~= (pin.goldMark == true) then
-		local ok, loaded = pcall(pin.glyph.SetTexture, pin.glyph, MEDIA .. (gold and "portal_gold" or "portal"))
-		if gold and not (ok and loaded ~= false) then
-			pcall(pin.glyph.SetTexture, pin.glyph, MEDIA .. "portal") -- the file is not there yet (no restart): the usual mark
-			gold = false
-		end
-		pin.goldMark = gold
-	end
 	-- only the creator's pin (and the chosen one) animate for ever; the rest glow still
 	if state == "open" and (creator or chosen) then StartPulse(pin) else StopPulse(pin) end
 	if pin.auraRing then
@@ -859,17 +844,13 @@ local function Paint(pin, d, chosen, glow, creator)
 		StartCreator(pin)
 		ShowCrown(pin, d)
 		ShowTopMedal(pin, nil)
-	elseif vigGold then
-		StopCreator(pin)
-		ShowCrown(pin, d, "gold")
-		ShowTopMedal(pin, nil)
 	else
 		StopCreator(pin)
 		HideCrown(pin)
 		local medalId = topRank and W.FX and type(W.FX.TitleForRung) == "function" and W.FX.TitleForRung(topRung, false) or nil
 		ShowTopMedal(pin, medalId)
 	end
-	ShowBadge(pin, d, vigGold)
+	ShowBadge(pin, d)
 	StartPortalSpin(pin)
 	local fav = IsFav(d.key) and true or false
 	if pin.heartSet ~= fav then

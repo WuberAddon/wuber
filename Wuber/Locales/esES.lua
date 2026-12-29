@@ -4171,11 +4171,6 @@ L["Zensunim ping"] = "Aviso de Zensunim"
 L["A sound when a new chat request arrives."] = "Sonido al llegar una petición en chat."
 L["Plays again when that player asks again. Needs Driver sounds on All."] = "Suena otra vez si vuelve a preguntar. Requiere Sonidos de conductor en Todos."
 
--- [17h] TODO: translate
-L["VIG"] = "VIG"
-L["Very Important Geezer"] = "Veterano Muy Importante"
-L["You are now a Very Important Geezer."] = "Ahora eres un Veterano Muy Importante."
-
 -- [10a] TODO: translate
 L["Seen earlier today"] = "Vistos hoy antes"
 L["Watch again"] = "Vigilar de nuevo"
@@ -5114,7 +5109,6 @@ L["Where to? now shows how many Mages deliver, and a place you book never costs 
 L["What's new in Wuber 2.9.9"] = "Novedades de Wuber 2.9.9"
 L["Riders find a driver faster, and Wuber copes better when its channel is crowded."] = "Los pasajeros encuentran conductor más rápido, y Wuber se las arregla mejor cuando su canal está lleno."
 L["Search for a place to see only the drivers who go there. Missing WoW Forever places are in the list now, Dalaran among them."] = "Busca un lugar y verás solo a los conductores que van allí. Los lugares de WoW Forever que faltaban ya están en la lista, Dalaran entre ellos."
-L["Your VIG mark needs a new code, made for this character. Ask for it where you got the first one."] = "Tu distintivo VIG necesita un código nuevo, hecho para este personaje. Pídelo donde conseguiste el primero."
 L["%s is not marked as your own window, so it can't change your settings. If it is yours, switch on My own window on the Crew page."] = "%s no está marcado como tu propia ventana, así que no puede cambiar tus ajustes. Si es tuya, activa \"Mi propia ventana\" en la página Equipo."
 L["Answer the open group invite first. Then %s can invite you."] = "Responde primero a la invitación de grupo abierta. Después %s podrá invitarte."
 L["What's new in Wuber 2.9.7"] = "Novedades de Wuber 2.9.7"

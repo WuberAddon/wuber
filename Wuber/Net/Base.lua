@@ -160,7 +160,6 @@ W.NetKind("U", { channel = true, whisperToo = true }, function(...)
 	local m = W.Mod("Net.Rides")
 	if m and type(m.heardBaller) == "function" then return m.heardBaller(...) end
 end) -- 2.8.1: BALLER MODE notice & over-head shades (old drivers drop unknown kind U)
-W.NetKind("VG", { channel = true, whisperToo = true }, lateHandler("Net.Vig")) -- 2.9.6: the proof of a VIG mark (older ones drop it)
 -- S stages on the wire; "waiting" (an older word for portal) is sent as "portal"
 -- ("failed", 2.7.0, is no step of the ride: the summon did not go through; an older rider drops it)
 local STAGES = { invited = true, summoning = true, portal = true, arrived = true, paid = true, done = true, failed = true }
@@ -1702,11 +1701,10 @@ end
 -- Net.Transport tells every channel send's outcome here: taken, or refused with "not in that channel" (which the game
 -- also answers while its own list still shows the channel: a driver on 11 Dec 2026, 109 in a row).
 -- name: the channel it went on (Net.Channels' tests send on a name beside W.CHANNEL); test: one of those tests.
--- kind (2.9.19): the message's kind, for Net.ChannelSlots.
-function Mod.channelSent(accepted, name, test, kind)
+function Mod.channelSent(accepted, name, test)
 	local stop = test and stopOf(name)
 	if stop then return stop.sent(name, accepted) end
-	if accepted and W.Mod("Net.ChannelSlots").sent then W.Mod("Net.ChannelSlots").sent(name, kind) end -- (2.6.5: the echo time)
+	if accepted and W.Mod("Net.ChannelSlots").sent then W.Mod("Net.ChannelSlots").sent(name) end -- (2.6.5: the echo time)
 	if accepted then
 		lost, bar.n = 0, 0
 		local chan = chanMod()

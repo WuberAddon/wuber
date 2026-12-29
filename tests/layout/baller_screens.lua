@@ -1,6 +1,6 @@
 -- Layout scenes for 2.8.2 BALLER MODE's Gold Aviator Shades (the maintainer's test of 2.8.1: the shades dropped off a
--- head that already had the gold crown):
---   baller_stack       over your own head, mid-screen: the VIG gold crown, your Pioneer emblem (the preview) and the
+-- head that already had the crown):
+--   baller_stack       over your own head, mid-screen: the founder's crown, your Pioneer emblem (the preview) and the
 --                      Gold Aviator Shades together, one above the other (the scene fails when any two overlap)
 --   tip_baller_shades  the Trips card with the Silver Badge's tooltip up: "Gold Aviator Shades: 2 days 14 hours left"
 -- Installed by tests/layout/extra_screens.lua.
@@ -16,7 +16,7 @@ function X.install(L, W)
 		if not saved then return end
 		local s = saved
 		saved = nil
-		w.IsVig = s.isVig
+		w.IsCreator = s.isCreator
 		if w.db then w.db.ballerShadesUntil, w.db.ballerBadge = s.untilAt, s.badge end
 		if type(w.Emblem) == "table" and type(w.Emblem.Preview) == "function" and s.preview then pcall(w.Emblem.Preview, false) end
 		local me = w.myKey or (w.Me and w.Key(w.Me()))
@@ -32,7 +32,7 @@ function X.install(L, W)
 		end
 	end
 	local function keep(w)
-		saved = saved or { isVig = w.IsVig, untilAt = w.db and w.db.ballerShadesUntil, badge = w.db and w.db.ballerBadge, preview = false }
+		saved = saved or { isCreator = w.IsCreator, untilAt = w.db and w.db.ballerShadesUntil, badge = w.db and w.db.ballerBadge, preview = false }
 	end
 	local function top(h, size)
 		local up = h and h:IsShown() and tonumber(h.lastUp)
@@ -44,13 +44,13 @@ function X.install(L, W)
 		side = "rider",
 		noWin = true,
 		wait = 0.6,
-		title = "Over your own head: the VIG gold crown, your Pioneer emblem and the BALLER Gold Aviator Shades, stacked, none covering another",
+		title = "Over your own head: the founder's crown, your Pioneer emblem and the BALLER Gold Aviator Shades, stacked, none covering another",
 		run = function(w)
 			keep(w)
 			if w.UI and w.UI.state and w.UI.state.win and w.UI.state.win.Hide then w.UI.state.win:Hide() end
 			local me = w.myKey or (w.Me and w.Key(w.Me()))
 			if not me then return "no key of my own" end
-			w.IsVig = function(k) return k == me end
+			w.IsCreator = function(k) return k == me end
 			w.Plates.EnsureSelf()
 			if type(w.Emblem) == "table" and type(w.Emblem.Preview) == "function" then
 				w.Emblem.Preview(true)

@@ -341,14 +341,7 @@ function UI.ShowNextPop()
 	f.kicker:SetText(p.kicker)
 	f.title:SetText(p.title)
 	f.sub:SetText(p.sub or "")
-	local gold = type(W.VigGold) == "function" and W.VigGold(W.myKey or (type(W.Me) == "function" and W.Me())) == true
-	local tileName = p.tile or "ms_tile_ride"
-	T.SetIcon(f.tile, tileName)
-	if gold and type(tileName) == "string" and tileName:sub(1, 8) == "ms_tile_"
-		and W.FX and type(W.FX.FrameCoords) == "function" then
-		f.tile:SetTexture(T.MEDIA .. "fx\\marks_gold")
-		f.tile:SetTexCoord(W.FX.FrameCoords("marks_gold", 6))
-	end
+	T.SetIcon(f.tile, p.tile or "ms_tile_ride")
 	if p.icon then
 		T.SetIcon(f.icon, p.icon)
 		setShown(f.icon, true)
@@ -360,8 +353,8 @@ function UI.ShowNextPop()
 	A.Pop(f.disc, 0.5, 0.12)
 	W.Sound(888) -- the level-up fanfare
 	if T.FxLevel() ~= "off" and W.FX and type(W.FX.Play) == "function" then
-		-- (2.6.5) the light round a ride milestone is gold for the founder as well as for a VIG
-		local popGold = gold or (type(W.FX.RiderGold) == "function" and W.FX.RiderGold())
+		-- (2.6.5) the light round a ride milestone is gold for the founder
+		local popGold = type(W.FX.RiderGold) == "function" and W.FX.RiderGold()
 		local ok, err = pcall(W.FX.Play, popGold and "milestone_gold" or "milestone", f.disc, { size = 180 })
 		if not ok then W.Error("FX milestone", err) end
 	end
@@ -901,7 +894,7 @@ function UI.RankCard()
 	end
 	if f.emblem then
 		if emblemId then
-			f.emblem:SetTitle(emblemId, not founder and type(W.VigGold) == "function" and type(W.Me) == "function" and call(W.VigGold, W.Me()) == true)
+			f.emblem:SetTitle(emblemId)
 			f.head:SetPoint("TOPRIGHT", f.body, "TOPRIGHT", -58, -4)
 		else
 			f.emblem:Hide()

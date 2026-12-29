@@ -1,11 +1,11 @@
 -- Module: FX.Moments
 -- Purpose: when effects play: the ride's screen moments, paid/rating bursts, combat and loading stops, the
 --   W.SendStage hook.
--- API: FX.OnRide, FX.OnPaid, FX.OnDrivePaid, FX.FareRun, FX.OnRating, FX.OnDriveRitual (gold portal on a founder's or VIG's own cast), FX.OnVig,
+-- API: FX.OnRide, FX.OnPaid, FX.OnDrivePaid, FX.FareRun, FX.OnRating, FX.OnDriveRitual (gold portal on a founder's own cast),
 --   FX.OnBaller, FX.StopBaller, FX.OnGoalCheck, FX.PlayThanks, FX.RiderGold (2.6.5: Tonight's goal, the thanks after a ride),
 --   FX.OnGlow, FX.GlowBadge, FX.GlowSign, FX.GlowCoords, FX.GLOW_CELLS (2.9.0 GLOW UP: the moment and the atlas's cells)
 -- Internals: Mod.markRestored (called by Net.Inbox before the ride is restored); Mod.bookingTaken, Mod.thanksWatch,
---   Mod.thanksTry, Mod.thanksStop, Mod.ThanksRun, Mod.THANKS_HOLD (2.6.5); Mod.StopVig, Mod.StopBaller, Mod.BallerRun, Mod.BallerCard;
+--   Mod.thanksTry, Mod.thanksStop, Mod.ThanksRun, Mod.THANKS_HOLD (2.6.5); Mod.StopBaller, Mod.BallerRun, Mod.BallerCard;
 --   Mod.GlowRun, Mod.GlowCard, Mod.GlowPending, Mod.StopGlow, Mod.GLOW_MOMENT (2.9.0)
 -- Uses: (none)
 -- Later: (none)
@@ -35,7 +35,7 @@ local portalHandle = nil
 local AFTER_ARRIVED = { arrived = true, paying = true, done = true }
 local beamOnPortal -- (2.6.5) beamed up: set below
 
--- founder's or VIG's gold summon (Net.Portal decides; any doubt or a missing check: violet)
+-- a founder's gold summon (Net.Portal decides; any doubt or a missing check: violet)
 local function isGold(r, what)
 	local f = W.GoldSummon or W.FounderSummon
 	if type(f) ~= "function" then return false end
@@ -44,19 +44,15 @@ local function isGold(r, what)
 end
 
 local pendingGold = false
-local driverGold = {} -- [rideId] = true: the arrival's summoner was a founder or VIG (kept for the thanks, after the group)
+local driverGold = {} -- [rideId] = true: the arrival's summoner was a founder (kept for the thanks, after the group)
 
--- (2.6.5) the rider's own moments (arrival, thanks, ride milestones) are gold too when the rider is a VIG or a founder
+-- (2.6.5) the rider's own moments (arrival, thanks, ride milestones) are gold too when the rider is a founder
 function FX.RiderGold()
 	local me = W.myKey or (type(W.Me) == "function" and W.Me()) or nil
 	if me == nil then return false end
-	for _, f in ipairs({ "IsVig", "IsCreator" }) do
-		if type(W[f]) == "function" then
-			local ok, res = pcall(W[f], me)
-			if ok and res == true then return true end
-		end
-	end
-	return false
+	if type(W.IsCreator) ~= "function" then return false end
+	local ok, res = pcall(W.IsCreator, me)
+	return ok and res == true
 end
 
 local function playArrival()
@@ -126,7 +122,7 @@ function FX.OnRide(r)
 	end
 end
 
--- The founder's or VIG's own cast: when the cast watcher says they are casting for a rider
+-- The founder's own cast: when the cast watcher says they are casting for a rider
 -- (DRIVE_RITUAL phase "c", caster = me) the gold portal opens on their own screen too. data.caster, when
 -- given, must be me (a key, or "me"/true); a missing caster means the watcher's own cast. Net.Portal
 -- decides (W.GoldSummon{own}; any doubt: nothing).
@@ -326,7 +322,7 @@ local function thanksArt(card, book, frame, gold)
 end
 
 -- Plays it now (the checks are the caller's). forced: a variation number (tests, previews); byDriver: the summoner was
--- a founder or VIG. Returns the run or nil.
+-- a founder. Returns the run or nil.
 function FX.PlayThanks(r, forced, byDriver)
 	if type(r) ~= "table" then return nil end
 	local fxSetting = W.db and W.db.fx
@@ -413,7 +409,7 @@ end
 -- middle of the screen). A tall narrow column still reads right when the camera is zoomed or tilted: it always
 -- passes through the middle of the screen where the character is. Once per ride, never in combat (combat stops it
 -- at once), not during a cinematic or a loading screen; Reduce motion (or Light) shows the brightest frame still;
--- effects off shows nothing. Gold when the rider is a founder or a VIG, or the summon is a gold one (W.GoldSummon).
+-- effects off shows nothing. Gold when the rider is a founder, or the summon is a gold one (W.GoldSummon).
 -- Its own card (like the thanks), so the portal under it keeps playing.
 ---------------------------------------------------------------------------
 
@@ -505,311 +501,13 @@ beamOnPortal = function(r, id)
 end
 
 ---------------------------------------------------------------------------
--- The VIG celebration: plays once when unlocked (replay = true to replay without saving).
--- Never in combat, never scales text or any ancestor of text.
----------------------------------------------------------------------------
-
-local vigCard, vigRun, vigQueued = nil, nil, false
-
-local function clamp01(x) if x < 0 then return 0 elseif x > 1 then return 1 end return x end
-local function setAlpha(f, a) if f and f.SetAlpha then f:SetAlpha(a) end end
-
-local function ensureSelfAfterVig()
-	if not (W.Plates and type(W.Plates.EnsureSelf) == "function") then return end
-	if type(W.InCombat) == "function" and W.InCombat() then
-		if type(W.AfterCombat) == "function" then
-			W.AfterCombat(function()
-				if W.Plates and type(W.Plates.EnsureSelf) == "function" then pcall(W.Plates.EnsureSelf) end
-			end)
-		end
-	else
-		pcall(W.Plates.EnsureSelf)
-	end
-end
-
-local function stopVigCard()
-	if vigRun then
-		local run = vigRun
-		vigRun = nil
-		if run.handle then pcall(run.handle.Stop, run.handle, true) end
-		if run.selfCrown then
-			run.selfCrown.alphaHold = nil
-			setAlpha(run.selfCrown, 1)
-		end
-		if not run.replay and not run.selfShown and W.VigFlag() then
-			ensureSelfAfterVig()
-		end
-	end
-	if vigCard then
-		vigCard:SetScript("OnUpdate", nil)
-		vigCard:Hide()
-	end
-end
-
-local function buildVigCard(h)
-	local T = W.Theme
-	local card = CreateFrame("Frame", nil, UIParent)
-	pcall(card.SetFrameStrata, card, "LOW")
-	pcall(card.SetFrameLevel, card, 5)
-	pcall(card.EnableMouse, card, false)
-	card:SetAllPoints(UIParent)
-	card:Hide()
-	local halo = card:CreateTexture(nil, "BACKGROUND", nil, -2)
-	pcall(halo.SetTexture, halo, "Interface\\AddOns\\Wuber\\Media\\glow")
-	pcall(halo.SetBlendMode, halo, "BLEND")
-	halo:SetVertexColor(0, 0, 0, 1)
-	card.halo = halo
-	local calmGlow = card:CreateTexture(nil, "BACKGROUND", nil, -1)
-	pcall(calmGlow.SetTexture, calmGlow, "Interface\\AddOns\\Wuber\\Media\\fx\\parts")
-	calmGlow:SetTexCoord(0, 128 / 512, 0, 128 / 256)
-	pcall(calmGlow.SetBlendMode, calmGlow, "ADD")
-	calmGlow:SetVertexColor(0.976, 0.773, 0.243, 1)
-	calmGlow:Hide()
-	card.calmGlow = calmGlow
-	local crown = FX.Crown(card, math.floor(h * 0.22 + 0.5), "vig", "goldBig")
-	card.crown = crown
-	local streak = card:CreateTexture(nil, "OVERLAY", nil, 2)
-	pcall(streak.SetTexture, streak, "Interface\\AddOns\\Wuber\\Media\\fx\\parts")
-	streak:SetTexCoord(256 / 512, 384 / 512, 0, 128 / 256)
-	pcall(streak.SetBlendMode, streak, "ADD")
-	streak:SetVertexColor(1, 0.93, 0.70, 1)
-	streak:Hide()
-	card.streak = streak
-	local kickerSize = (T and T.SIZE and T.SIZE.title) or 22
-	local heroSize = (T and T.SIZE and T.SIZE.hero) or 40
-	local kicker, title
-	if T and type(T.Text) == "function" then
-		kicker = T.Text(card, kickerSize, "amber", "CENTER", "bold")
-		title = T.Text(card, heroSize, "goldLight", "CENTER", "bold")
-	else
-		kicker = card:CreateFontString(nil, "OVERLAY")
-		title = card:CreateFontString(nil, "OVERLAY")
-	end
-	kicker:SetText(W.L["VIG"])
-	title:SetText(W.L["Very Important Geezer"])
-	card.kicker, card.title = kicker, title
-	return card
-end
-
-local function stepVig(self)
-	local run = vigRun
-	if not run then
-		self:SetScript("OnUpdate", nil)
-		self:Hide()
-		return
-	end
-	local t = clock() - run.start
-	local h, cy, cs = run.h, run.cy, run.cs
-	local kickerY = cy - cs * 0.5 - 34
-	local titleY = kickerY - 50
-	if run.calm then
-		if t >= 3.7 then
-			stopVigCard()
-			return
-		end
-		local a = 1
-		if t < 0.3 then a = clamp01(t / 0.3)
-		elseif t > 3.3 then a = clamp01((3.7 - t) / 0.4) end
-		setAlpha(self, a)
-		return
-	end
-	if t >= 3.6 then
-		stopVigCard()
-		return
-	end
-	-- dark halo: 0.05..0.45 fade to 0.5
-	if t >= 0.05 then
-		setAlpha(self.halo, 0.5 * clamp01((t - 0.05) / 0.4))
-		self.halo:Show()
-	else
-		setAlpha(self.halo, 0)
-	end
-	-- crown drop & settle
-	if self.crown then
-		if t < 0.10 then
-			setAlpha(self.crown, 0)
-		else
-			setAlpha(self.crown, clamp01((t - 0.10) / 0.12))
-			local off = 0
-			if t < 0.55 then
-				local s = clamp01((t - 0.10) / 0.45)
-				off = 0.62 * h * (1 - s * s)
-			elseif t < 1.05 then
-				local u = t - 0.55
-				off = -0.055 * cs * math.sin(math.pi * u / 0.22) * math.exp(-7 * u)
-			end
-			self.crown:ClearAllPoints()
-			self.crown:SetPoint("CENTER", self, "CENTER", 0, cy + off)
-		end
-	end
-	-- landing moment at 0.55 s: sound + chat once
-	if t >= 0.55 and not run.landed then
-		run.landed = true
-		if type(W.Sound) == "function" then pcall(W.Sound, 888) end
-		if type(W.Print) == "function" then pcall(W.Print, W.L["You are now a Very Important Geezer."]) end
-	end
-	-- kicker "VIG": 0.72..0.97 fade in + slide up 10
-	if t >= 0.72 then
-		local s = clamp01((t - 0.72) / 0.25)
-		setAlpha(self.kicker, s)
-		self.kicker:ClearAllPoints()
-		self.kicker:SetPoint("CENTER", self, "CENTER", 0, kickerY - 10 * (1 - s))
-	else
-		setAlpha(self.kicker, 0)
-	end
-	-- title "Very Important Geezer": 0.85..1.15 fade in + slide up 14
-	if t >= 0.85 then
-		local s = clamp01((t - 0.85) / 0.30)
-		setAlpha(self.title, s)
-		self.title:ClearAllPoints()
-		self.title:SetPoint("CENTER", self, "CENTER", 0, titleY - 14 * (1 - s))
-	else
-		setAlpha(self.title, 0)
-	end
-	-- light streak: 1.40..2.10
-	if t >= 1.40 and t <= 2.10 then
-		local s = clamp01((t - 1.40) / 0.70)
-		setAlpha(self.streak, 0.9 * math.sin(math.pi * s))
-		self.streak:ClearAllPoints()
-		self.streak:SetPoint("CENTER", self, "CENTER", -250 + 500 * s, titleY - 9)
-		self.streak:Show()
-	else
-		self.streak:Hide()
-	end
-	-- own gold crown fades in at 3.10 s
-	if t >= 3.10 and not run.selfShown then
-		run.selfShown = true
-		if W.Plates and type(W.Plates.EnsureSelf) == "function" then pcall(W.Plates.EnsureSelf) end
-		local sc = W.Plates and type(W.Plates.SelfCrown) == "function" and W.Plates.SelfCrown() or nil
-		if sc then
-			sc.alphaHold = true
-			run.selfCrown = sc
-		end
-	end
-	if run.selfCrown then
-		if t < 3.10 then
-			setAlpha(run.selfCrown, 0)
-		else
-			setAlpha(run.selfCrown, clamp01((t - 3.10) / 0.30))
-		end
-	end
-	-- card fade out: 3.15..3.60
-	if t >= 3.15 then
-		setAlpha(self, clamp01((3.60 - t) / 0.45))
-	else
-		setAlpha(self, 1)
-	end
-end
-
-local function playVig(replay)
-	if not replay and W.db and W.db.vigSeen == true then return end
-	if W.InCombat() then
-		if not replay and not vigQueued and type(W.AfterCombat) == "function" then
-			vigQueued = true
-			W.AfterCombat(function()
-				vigQueued = false
-				FX.OnVig()
-			end)
-		end
-		return
-	end
-	if not replay and type(W.db) == "table" then W.db.vigSeen = true end
-	stopVigCard()
-	local h = W.Num(UIParent and UIParent.GetHeight and UIParent:GetHeight())
-	if not h or h <= 0 then h = 768 end
-	local cy, cs = h * 0.16, math.floor(h * 0.22 + 0.5)
-	if not vigCard then vigCard = buildVigCard(h) end
-	local card = vigCard
-	local textW = math.max(320, math.floor(h * 0.9))
-	card.kicker:SetWidth(textW)
-	card.title:SetWidth(textW)
-	card.kicker:SetText(W.L["VIG"])
-	card.title:SetText(W.L["Very Important Geezer"])
-	card.halo:SetSize(h * 1.25, h * 0.95)
-	card.halo:ClearAllPoints()
-	card.halo:SetPoint("CENTER", card, "CENTER", 0, cy - h * 0.07)
-	card.streak:SetSize(h * 0.34, h * 0.05)
-	card.streak:Hide()
-	if card.crown and card.crown.SetCrownSize then card.crown:SetCrownSize(cs) end
-	local handle = nil
-	if FX.Mode() == "full" then
-		handle = FX.Fullscreen("vig", { size = h * 0.66, y = cy, ownRandom = true })
-	end
-	local calm = handle == nil
-	local kickerY = cy - cs * 0.5 - 34
-	local titleY = kickerY - 50
-	vigRun = { start = clock(), h = h, cy = cy, cs = cs, calm = calm, handle = handle, replay = replay }
-	if calm then
-		setAlpha(card.halo, 0.5)
-		card.halo:Show()
-		card.calmGlow:SetSize(h * 0.8, h * 0.8)
-		card.calmGlow:ClearAllPoints()
-		card.calmGlow:SetPoint("CENTER", card, "CENTER", 0, cy)
-		setAlpha(card.calmGlow, 0.32)
-		card.calmGlow:Show()
-		if card.crown then
-			if card.crown.SetStill then pcall(card.crown.SetStill, card.crown, true) end
-			card.crown.pos = 0
-			setAlpha(card.crown, 1)
-			card.crown:ClearAllPoints()
-			card.crown:SetPoint("CENTER", card, "CENTER", 0, cy)
-			card.crown:Show()
-		end
-		setAlpha(card.kicker, 1)
-		card.kicker:ClearAllPoints()
-		card.kicker:SetPoint("CENTER", card, "CENTER", 0, kickerY)
-		setAlpha(card.title, 1)
-		card.title:ClearAllPoints()
-		card.title:SetPoint("CENTER", card, "CENTER", 0, titleY)
-		setAlpha(card, 0)
-		card:Show()
-		if type(W.Sound) == "function" then pcall(W.Sound, 888) end
-		if type(W.Print) == "function" then pcall(W.Print, W.L["You are now a Very Important Geezer."]) end
-		if not replay and W.Plates and type(W.Plates.EnsureSelf) == "function" then pcall(W.Plates.EnsureSelf) end
-	else
-		card.calmGlow:Hide()
-		setAlpha(card.halo, 0)
-		card.halo:Show()
-		if card.crown then
-			if card.crown.SetStill then pcall(card.crown.SetStill, card.crown, false) end
-			setAlpha(card.crown, 0)
-			card.crown:ClearAllPoints()
-			card.crown:SetPoint("CENTER", card, "CENTER", 0, cy + 0.62 * h)
-			card.crown:Show()
-		end
-		setAlpha(card.kicker, 0)
-		setAlpha(card.title, 0)
-		if not replay and W.Plates and type(W.Plates.SelfCrown) == "function" then
-			local sc = W.Plates.SelfCrown()
-			if sc and sc.selfKind == "vig" then
-				sc.alphaHold = true
-				vigRun.selfCrown = sc
-				setAlpha(sc, 0)
-			end
-		end
-		setAlpha(card, 0)
-		card:Show()
-	end
-	card:SetScript("OnUpdate", function(self)
-		local ok, err = pcall(stepVig, self)
-		if not ok then
-			W.Error("fx vig", err)
-			stopVigCard()
-		end
-	end)
-end
-
-function FX.OnVig(replay)
-	local ok, err = pcall(playVig, replay == true)
-	if not ok then W.Error("fx vig", err) end
-end
-Mod.StopVig = stopVigCard
-
----------------------------------------------------------------------------
--- (2.8.1) The BALLER MODE celebration: modeled on VIG, lands the 32-frame
+-- (2.8.1) The BALLER MODE celebration: lands the 32-frame
 -- 3D rotating Gold Aviator Shades with the golden burst, "BALLER MODE",
 -- and "+5g". Never in combat, never scales text or any ancestor of text.
 ---------------------------------------------------------------------------
+
+local function clamp01(x) if x < 0 then return 0 elseif x > 1 then return 1 end return x end
+local function setAlpha(f, a) if f and f.SetAlpha then f:SetAlpha(a) end end
 
 local baller = { COLS = 8, ROWS = 4, FRAMES = 32, DU = 1 / 8, DV = 1 / 4, SPIN = 1.2, DUR = 2.2, CALM_DUR = 0.6 }
 
@@ -1000,7 +698,7 @@ local function playBaller()
 	card.streak:Hide()
 	local handle = nil
 	if not reduced and FX.Mode() == "full" then
-		handle = FX.Fullscreen("vig", { size = h * 0.66, y = cy, ownRandom = true })
+		handle = FX.Fullscreen("gold_burst", { size = h * 0.66, y = cy, ownRandom = true })
 	end
 	local calm = reduced or handle == nil
 	local kickerY = cy - cs * 0.5 - 30
@@ -1342,15 +1040,9 @@ W.On("PLAYER_ENTERING_WORLD", function()
 			if pendingArrival and not loading then playArrival() end
 		end)
 	end
-	if type(W.db) == "table" and W.VigFlag() and not W.db.vigSeen then
-		W.After(0.3, function()
-			if not loading and type(W.db) == "table" and W.VigFlag() and not W.db.vigSeen then FX.OnVig() end
-		end)
-	end
 end)
 W.On("PLAYER_REGEN_DISABLED", function()
 	FX.StopAll(true)
-	stopVigCard()
 	stopBallerCard()
 	thanksStop()
 	beamStop()

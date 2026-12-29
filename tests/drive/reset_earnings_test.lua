@@ -90,7 +90,6 @@ local function seedDriver(savedExtras)
 				wizard = true, welcomed = true, price = 5000, goal = 500000, badge = "heart",
 				rank = { n = 15, seen = { [2] = true } },
 				glow = { top = 3, score = 40, untilAt = nowT + 3600 },
-				vig = true,
 			},
 		},
 		drive = {
@@ -368,7 +367,6 @@ test("reset earnings: zeroes all money, preserves every other field byte-for-byt
 	eq(statsAfter.spent, statsBefore.spent, "rider spent preserved")
 	eq(W.db.chars["ana smith"].rank.n, 15, "title progress preserved")
 	eq(W.db.chars["ana smith"].glow.top, 3, "GLOW UP preserved")
-	eq(W.db.chars["ana smith"].vig, true, "VIG preserved")
 
 	-- Simulated /reload with saved WuberDB
 	local savedAfter = copy(W.db)

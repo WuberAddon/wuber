@@ -223,9 +223,6 @@ test("out of reach 2914: a favourite nothing vouches for keeps their place until
 	w:advance(3)
 	eq(questions(w, "Near Dd"), 1, "the favourite is asked first")
 	for _, n in ipairs(NEAR) do eq(questions(w, n), 0, n .. " waits") end
-	r.W.VigProven = function(who) return r.W.Key(who) == r.W.Key(NEAR[3]) end
-	eq(r.W.Unchecked(r.W.Key(NEAR[3])), false, "a VIG with a proven code keeps their place too")
-	eq(offered(r).key, r.W.Key(NEAR[3]), "and that is the first")
 	T.clean(w)
 end)
 

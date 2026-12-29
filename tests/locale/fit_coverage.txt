@@ -990,8 +990,6 @@ drawn	Up to 6 stacks (one trade)
 drawn	Update card
 drawn	Usually %s
 drawn	Usually here %s
-drawn	VIG
-drawn	Very Important Geezer
 drawn	WUBER HOUR
 drawn	WUBER HOUR (4:20pm-5:20pm realm time): 67s fare cap, half-price 2g 50s BALLER tip, top-of-list placement, and new badges.
 drawn	WUBER HOUR at 4:20

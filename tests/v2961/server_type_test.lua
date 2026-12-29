@@ -136,7 +136,7 @@ end)
 
 test("2961 server type: with a driver listed the guess is enough and nobody is asked", function()
 	local w = newWorld({ realm = "" })
-	local V = dofile(T.dir .. "/lib/vig.lua")
+	local V = dofile(T.dir .. "/lib/hear.lua")
 	local c = add(w, "Served Rider", 7922)
 	say(c, 7922, "B", "Dorna Vale", "Elsbet Moor", "Mirelle Thorn")
 	V.hear(w, c, "Hester Quill", { rs = "B", chat = "WHISPER" })

@@ -5,7 +5,7 @@
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local E = dofile(T.dir .. "/eats/lib.lua")(T)
-local V = dofile(T.dir .. "/lib/vig.lua")
+local V = dofile(T.dir .. "/lib/hear.lua")
 
 local function setup()
 	local w = T.newWorld()

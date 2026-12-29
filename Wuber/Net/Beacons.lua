@@ -4,7 +4,7 @@
 --   whisper push to riders, Q answers, W.SetDriving).
 -- API: W.hiddenDrivers, W.ExpireDrivers, W.HiddenByMe, W.IsHidden, W.HeardDriver, W.DriversChanged, W.DriversSorted,
 --   W.OwnWordFirst, W.LowerFare, W.OwnWordRows, W.RowStanding (2.9.6: a driver's own word counts before others'),
---   W.VigStanding, W.PickBefore (2.9.8: who goes before the price is compared),
+--   W.PickBefore (2.9.8: who goes before the price is compared), W.LeftOut, NETK.{FIT_GAP,FIT_SAME,FIT_KEEP,FIT_HASHES} (2.9.9),
 --   NETK.{PLACE_FAR,PLACE_ZONE,PLACE_WINDOW,PLACE_RETURNS,PLACE_SETTLE,PLACE_MOVES,PLACE_NAMES} (2.9.9: a driver stays at one place),
 --   W.EvenNumber, W.TieRank (2.9.6: who comes first at one price), W.OrderPrice (2.9.6: a lowered price settles before it
 --   counts for the order),
@@ -26,19 +26,20 @@
 --   priceHeard (2.9.6: a driver's own price goes into her record: called here, and for her own row in her own table);
 --   standHeard (2.9.9: the same two callers: whether the driver keeps to one place; d.saidState is the state as said, on a row
 --   shown as paused for it: every message to others reads that one), noteStand (tests: a place alone);
---   sentD, anyMarked (set by Net.Vig, 2.9.6: my D went to the channel; some driver is left out of the lists);
+--   anyUnfit (some driver is left out of the lists), fit (every D that takes a row), fitTick (Net.Inbox, every second), unfit, fitReset,
+--   NOT_OFFERED (tests);
 --   scaleHold, scaleEvery, scaleWire, scaleHeard (set by Net.ChannelScale, 2.6.5: the LIVE channel's bounded traffic,
 --   D field 27); scaleThere, scaleClosed, scaleNews, scalePass, scaleRead (the same, 2.9.11: both channel names, D field 35;
 --   it calls dThere, dSoon)
 -- Uses: Net.Base, Net.Community, Net.Transport
--- Later: Net.Counts (W.CountBelieved: D field 22), Net.Vig (fit: a D that takes a row), FX.Emblem (W.EmblemHeard: beacon D field 20, W.EmblemFlag: our D field 20 and Q field 2), Net.Channels (dirty, room,
+-- Later: Net.Counts (W.CountBelieved: D field 22; Sha256), FX.Emblem (W.EmblemHeard: beacon D field 20, W.EmblemFlag: our D field 20 and Q field 2), Net.Channels (dirty, room,
 --   dirtySent: a dropped D goes once when one would pass)
 --   and Net.Raincheck (W.Raincheck.ForDriver)
 -- Events: listens On PLAYER_GUILD_UPDATE, On GUILD_ROSTER_UPDATE (W.GuildRideWith's kept answers), Listen SETTINGS
 --   ("ruleset": the realm type was picked); fires ADVERT,
 --   DRIVERS, ENGINE, SETTINGS; sets Net.Base.onJoined
 -- Standalone: no
--- Test: tests/net/beacons_test.lua, tests/v299/one_place_test.lua
+-- Test: tests/net/beacons_test.lua, tests/v299/one_place_test.lua, tests/v299/version_fit_test.lua, tests/v299/not_listed_test.lua
 -- From: Net.lua 1174-1829 (Wuber 2.2.1)
 --
 ---------------------------------------------------------------------------
@@ -92,11 +93,11 @@ function W.HiddenByMe(key)
 	return key ~= nil and type(h) == "table" and h[key] == true
 end
 
--- Whether this driver is not offered to the player: hidden by them, or left out for a false VIG mark (Net.Vig). Every list,
+-- Whether this driver is not offered to the player: hidden by them, or left out (W.LeftOut, below). Every list,
 -- pin, card and suggestion asks this; what is no offer (a crew, a clicker, a rider) asks W.HiddenByMe.
 function W.IsHidden(key)
 	if W.HiddenByMe(key) then return true end
-	return Mod.anyMarked == true and W.VigHides(W.Key(key)) == true
+	return Mod.anyUnfit == true and W.LeftOut(W.Key(key)) == true
 end
 
 -- The row of a driver heard now, offered to me or not.
@@ -107,9 +108,143 @@ local ownIsHidden = W.IsHidden
 -- (speed) true when some driver may be hidden; false only when W.IsHidden is this file's own and nobody is in the list,
 -- so the per-driver lookups can be skipped (a replaced W.IsHidden is always asked)
 local function maybeHidden()
-	if W.IsHidden ~= ownIsHidden or Mod.anyMarked then return true end
+	if W.IsHidden ~= ownIsHidden or Mod.anyUnfit then return true end
 	local h = W.db and W.db.hidden
 	return type(h) == "table" and next(h) ~= nil
+end
+
+NETK.FIT_GAP = 20         -- (2.9.9) seconds between the first D that does not fit its version and one that counts as the second
+NETK.FIT_SAME = 60        -- ... and, for one without an order number, as long as the same text may be the first one repeated
+NETK.FIT_KEEP = 700       -- ... and how long the last of them counts (a row lives 660 s at most: it is gone before)
+NETK.FIT_HASHES = 500     -- ... and names whose hash is kept (Mod.NOT_OFFERED)
+
+---------------------------------------------------------------------------
+-- (2.9.9) A D that does not fit the version it names
+---------------------------------------------------------------------------
+-- Two pairs are judged, because neither can come from any release:
+--   field 34 "1" beside a version from before 2.9.6. The D of those releases ends at field 33 or earlier, and in those that
+--   fill field 34 (2.9.6 to 2.9.31) what fills it is in the same file as W.VERSION, so an update caught half way cannot mix
+--   the two.
+--   (Field 33 is not judged: for some days copies existed that sent it and still said 2.9.0.)
+--   field 11 (the version) empty beside a field 26 or 27 (its number, its place on the channels; both new in 2.6.5). Every
+--   release names itself in every D, a fixed text. Only W.Encode could take it out, by cutting every text to nothing: then the
+--   state (field 7) is empty too. A version that is strange, cut or unknown is not "none": listed.
+-- Both halves are read from one and the same message, never from the row, which may hold older words.
+-- Left out is a driver whose newest D does not fit when an earlier one did not either: another message by its order number
+-- (one without a number: by its text, and the same text again after NETK.FIT_SAME s), NETK.FIT_GAP s or more before, and none
+-- that fits in between. Any D that fits, or that leaves a doubt, ends it at once, and so does an error here. Only the driver's
+-- own D counts, under a name that can be nobody else's; not the community's channel, which crosses worlds, and not a D that
+-- takes no row (the other faction, another server type, a fare below the lowest: somebody else of that name). My own ride and
+-- a raincheck they gave me stay as they are. Nothing is saved, sent or said.
+
+do -- (its own block: the names below are nobody else's)
+-- the releases it is certain for, by their exact text: each numbers its D (field 26), none has a field 34
+local NO_34 = {}
+for ver in ("2.6.5 2.7.0 2.7.1 2.7.2 2.7.3 2.7.4 2.7.5 2.7.6 2.8.0 2.8.1 2.8.2 2.9.0 2.9.1 2.9.2 2.9.3 2.9.4 2.9.5"):gmatch("%S+") do NO_34[ver] = true end
+local unfit = {} -- key -> { n (order number), text (instead of one), first, at (when the first and the last one came), out }: only who sent such a D
+
+local function number(v) return v ~= nil and v:find("^%d+$") ~= nil and (W.Int(v) or 0) > 0 end
+
+local function misfits(f)
+	if #f > 34 then return false end -- (more than any release sends: newer than this copy)
+	local ver = f[11]
+	if ver == "" then return (f[7] or "") ~= "" and (number(f[26]) or number(f[27])) end
+	return f[34] == "1" and NO_34[ver] == true and number(f[26])
+end
+
+-- The fixed list: characters left out in the same way, from their first own D on. An entry is
+--   ["<the first 32 hex digits of the SHA-256 of 'offer~<side>~<world>~<key>'>"] = "<where they play>"
+-- side is the D's own (field 10, "A" or "H"); key is W.Key(name); world is written as in Net.Counts, the ruleset ("EU-PvE") or
+-- a server's number, one entry for each: the number of the server the D names, else my own ruleset, else my own server's number.
+-- Where they play is what is known of it, as field 32 writes it: "B6939", realm type and server, or the type alone, "B".
+-- A name is there once on a server, but servers of one realm type share the channels, and the game names no server with a
+-- sender. So whatever the D says of where it is from has to fit: a server (field 32) the very same one, a realm type (field 29)
+-- the same, and a realm's name (field 15) fits none. Then it is another player of that name, and listed. Where a server is known
+-- the D has to name it: many copies name none (all from before 2.9.0, later ones while their realm type isn't known). Where
+-- only the type is known, a D that says nothing counts as theirs: another player of the same name and side who says nothing is
+-- left out with them.
+Mod.NOT_OFFERED = {}
+local hashes, nHashes = {}, 0 -- [form] = its hash (worked out once a session)
+
+local function onList(key, f)
+	local list = Mod.NOT_OFFERED
+	if next(list) == nil then return false end
+	local server, kind = f[32] or "", f[29] or ""
+	if (f[15] or "") ~= "" then return false end
+	local world = server:match("^%u(%d+)$")
+	if server == "" then world = W.RulesetSure() or W.ServerId() end
+	if not world then return false end
+	local form = "offer~" .. (f[10] or "") .. "~" .. world .. "~" .. key
+	if not hashes[form] then
+		if nHashes >= NETK.FIT_HASHES then hashes, nHashes = {}, 0 end
+		hashes[form] = W.Mod("Net.Counts").Sha256(form):sub(1, 16):gsub(".", function(c) return ("%02x"):format(c:byte()) end)
+		nHashes = nHashes + 1
+	end
+	local where = list[hashes[form]]
+	if type(where) ~= "string" or not where:find("^%u%d*$") then return false end
+	if #where > 1 and server ~= where then return false end -- (it names no server: perhaps another player of the name)
+	return (server == "" or server == where) and (kind == "" or kind == where:sub(1, 1))
+end
+
+function Mod.fit(key, addr, f, viaComm)
+	local o = unfit[key]
+	unfit[key] = nil -- (whatever happens below: listed)
+	local fine, fixed = pcall(onList, key, f)
+	fixed = fine and fixed
+	if not fixed and not misfits(f) then return end
+	if viaComm or not addr:find("^[A-Za-z]+ [A-Za-z]+$") then unfit[key] = o return end -- (perhaps somebody else of that name: no word either way)
+	local n, t = number(f[26]) and W.Int(f[26]) or 0, now()
+	local text = n == 0 and table.concat(f, "~") or nil
+	if fixed then
+		o, Mod.anyUnfit = { n = n, text = text, first = t, out = true }, true
+	elseif not o then
+		o = { n = n, text = text, first = t }
+	else
+		local another = n > o.n
+		if text then another = text ~= o.text or t - o.first >= NETK.FIT_SAME end
+		if another and t - o.first >= NETK.FIT_GAP then o.out, Mod.anyUnfit = true, true end
+	end
+	o.at = t
+	unfit[key] = o
+end
+
+local function leftOut(key)
+	local o = unfit[key]
+	if not (o and o.out) or now() - o.at > NETK.FIT_KEEP then return false end
+	local R = W.Raincheck
+	if type(R) ~= "table" or type(R.ForDriver) ~= "function" then return true end
+	local fine, theirs = pcall(R.ForDriver, key)
+	return fine and theirs == nil
+end
+
+-- Whether this driver is left out of what offers drivers to a rider. Asked by W.IsHidden, which every list asks.
+function W.LeftOut(key)
+	key = W.Key(key)
+	if not leftOut(key) then return false end
+	local r = W.ride
+	return not (type(r) == "table" and W.Key(r.driverKey) == key) -- (my ride goes on as it is until it is cleared)
+end
+
+-- The row lies where W.IsHidden says: among the drivers, or aside with the hidden ones.
+local function settle(key)
+	local from, to = W.hiddenDrivers, W.drivers
+	if W.IsHidden(key) then from, to = to, from end
+	local d = from[key]
+	if not d then return end
+	from[key] = nil
+	if to == W.hiddenDrivers then to[key] = to[key] or d elseif not to[key] then Mod.list(key, d) end -- (2.9.15: asked like any other)
+	W.DriversChanged()
+end
+
+-- Every second (Net.Inbox).
+function Mod.fitTick()
+	for key, o in pairs(unfit) do
+		if o.out then settle(key) end -- (my ride with them ended, or a raincheck was used)
+	end
+end
+
+function Mod.unfit() return unfit end
+function Mod.fitReset() unfit, hashes, nHashes = {}, {}, 0 end
 end
 
 -- "DRIVERS" once for a burst of beacons: 80 beacons in 2 s make
@@ -655,7 +790,7 @@ end
 --   (2.9.24) a driver who says a type while mine is not known or in doubt
 --   for 30 minutes after a driver bounced who had just been heard (Reach.doubt): everybody listed whom nothing vouches for
 -- They are listed all the while; until that question went and brought no such line, the row stands behind the others in what Wuber
--- offers (W.Unchecked, Net.DriverList; never a VIG or a favourite). A name that bounced is listed again when a whisper gets there:
+-- offers (W.Unchecked, Net.DriverList; never a favourite). A name that bounced is listed again when a whisper gets there:
 -- their next word on the channel gets them asked, it lists nobody by itself, also after a /reload (W.db.unreached). Who was only
 -- logged out answers at once; a driver of another type never does.
 -- (2.9.15) A driver I know from another driver's word alone (their table, or their D for the other channel name) says neither a
@@ -744,7 +879,7 @@ function Mod.toldFirst(target, queue, at)
 	while at > 1 do
 		local it = queue[at - 1]
 		local key = it.kind == "Q" and it.chan == "WHISPER" and W.Key(it.target)
-		if not key or W.drivers[key] or Reach.wait[key] or W.IsVig(key) or W.IsFav(key) then break end
+		if not key or W.drivers[key] or Reach.wait[key] or W.IsFav(key) then break end
 		at = at - 1
 	end
 	return at
@@ -761,7 +896,7 @@ function Mod.gotThrough(key) return Reach.through(key, now(), NETK.REACH_SETTLE)
 function Reach.tick()
 	Reach.on = false
 	local t = now()
-	local back, own, first, later, there = {}, {}, {}, {}, {} -- (who is back, a VIG or favourite, those nothing vouches for, the rest)
+	local back, own, first, later, there = {}, {}, {}, {}, {} -- (who is back, a favourite, those nothing vouches for, the rest)
 	local told, list, driving = {}, {}, Reach.driving() -- (passed on: to be asked; to be listed now)
 	for key, row in pairs(Reach.wait) do
 		local d, m = W.drivers[key], fb.unreached[key]
@@ -782,7 +917,7 @@ function Reach.tick()
 			elseif not Reach.through(key, t, 0) and t >= (row.due or 0) then back[#back + 1] = { key = key, addr = m.word[1], m = m } end
 		elseif not d or d.whisperAt or Reach.through(key, t, NETK.REACH_SETTLE) then Reach.wait[key] = nil
 		elseif not Reach.through(key, t, 0) then
-			local to = (W.IsVig(key) or W.IsFav(key)) and own or row.mark and first or later
+			local to = W.IsFav(key) and own or row.mark and first or later
 			to[#to + 1] = d
 		end
 	end
@@ -936,11 +1071,11 @@ function Reach.suspect(who, t)
 	for key, d in pairs(W.drivers) do if key ~= who then Reach.check(key, d) end end
 end
 
--- Whether a listed driver nothing vouches for still waits for that question. Never a VIG or a favourite: they keep their place
+-- Whether a listed driver nothing vouches for still waits for that question. Never a favourite: they keep their place
 -- meanwhile; nobody while I can't whisper at all.
 function W.Unchecked(key)
 	local row = Reach.wait[key]
-	return row ~= nil and (row.mark == true or row.told == true) and not (W.net.cantSend or W.IsVig(key) or W.IsFav(key))
+	return row ~= nil and (row.mark == true or row.told == true) and not (W.net.cantSend or W.IsFav(key))
 end
 
 -- A whisper of theirs came, or one of mine got there: every word of theirs counts again.
@@ -1073,9 +1208,9 @@ function heardBeacon(addr, name, key, f, proto, via, viaComm)
 		return
 	end
 	d.service, d.serviceRefused = W.CleanService(f[6], name)
-	-- (2.9.6) a row never carries the name of another driver on the list, a founder or a VIG as its title
+	-- (2.9.6) a row never carries the name of another driver on the list or a founder as its title
 	local titled = W.Key(d.service)
-	if titled and titled ~= key and (W.HeardDriver(titled) or W.IsCreator(titled) or W.IsVig(titled)) then d.service = W.CleanService("", name) end
+	if titled and titled ~= key and (W.HeardDriver(titled) or W.IsCreator(titled)) then d.service = W.CleanService("", name) end
 	readStand(d, f)
 	d.team = netInt(f[8], 1, 3, 1)
 	d.seats = netInt(f[9], 0, 40, nil) -- (empty or garbled: unknown, never 0 = "Group full"; only her own 0 is full)
@@ -1104,8 +1239,8 @@ function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	local saidName = W.SaidName
 	local summoner = f[17] and type(saidName) == "function" and saidName(f[17]) or nil
 	d.summoner = (summoner and summoner ~= "" and W.Key(summoner)) and summoner or nil
-	-- (2.9.6: a founder or a VIG is named by themselves alone, never in somebody else's beacon)
-	if d.summoner and W.Key(d.summoner) ~= key and (W.IsCreator(W.Key(d.summoner)) or W.IsVig(W.Key(d.summoner))) then d.summoner = nil end
+	-- (2.9.6: a founder is named by themselves alone, never in somebody else's beacon)
+	if d.summoner and W.Key(d.summoner) ~= key and W.IsCreator(W.Key(d.summoner)) then d.summoner = nil end
 	-- 2.3.0: field 18 "level:seconds" (PvP near the summon spot: 1 enemy players seen, 2 a
 	-- fight); absent or garbled: 0
 	local lvl, secs = (f[18] or ""):match("^(%d):(%d+)$")
@@ -1134,8 +1269,6 @@ function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	if Mod.noteHeard then W.Safe("note", Mod.noteHeard, d, f) else d.note = nil end
 	-- 2.6.2: field 24 "1" = this driver is open with their crew on call (absent, an older driver: off)
 	d.onCall = f[24] == "1" or nil
-	-- 2.6.3: field 25 "1" claims the VIG mark; 2.9.6: field 34 "1" says the driver holds the proof (Net.Vig)
-	if W.VigHeard then W.Safe("vig", W.VigHeard, key, f[25], d, f[34]) end
 	-- 2.9.0: field 30 = GLOW UP, one character ("1".."9" bars, "X" SUPERNOVA, "0" switched off); absent (an older driver,
 	-- nothing lit) or anything else: nil. The tier is worked out once here, not per repaint.
 	local glow = f[30]
@@ -1170,8 +1303,7 @@ function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	local ride = W.ride
 	if type(ride) == "table" and ride.driverKey == key then ride.showPass = d.showPass == true or nil end
 	-- (2.9.9: does it fit the version it names? Only a D that got this far is judged: it takes the row, W.IsHidden says which)
-	local vig = W.Mod("Net.Vig")
-	if vig.fit then W.Safe("vig", vig.fit, key, addr, f, viaComm) end
+	if Mod.fit then W.Safe("fit", Mod.fit, key, addr, f, viaComm) end
 	if W.IsHidden(key) then
 		-- kept aside: no card, pin, toast or nameplate badge
 		W.hiddenDrivers[key] = d
@@ -1192,10 +1324,6 @@ function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	if Mod.noteInvite then Mod.noteInvite(d) end
 end
 
-local function isVigKey(key)
-	return type(W.IsVig) == "function" and key ~= nil and W.IsVig(key) == true
-end
-
 -- (2.9.6) A driver's own word counts before others': a driver I know only from other drivers' tables (told) never stands
 -- above, and never names a price before, an open driver I heard myself. With told rows alone everything is as without this.
 -- Each takes the driver's table, or a screen's view of it (raw).
@@ -1210,38 +1338,16 @@ function W.OwnWordFirst(a, b)
 	return tb
 end
 
--- (2.9.8) Where the VIG mark puts a driver when a booking asks, a fare is named or Wuber picks one driver by itself, before
--- any price is compared: 1 before 2 before 3 before 4. Only a proven mark counts (W.IsVig), never a claim.
---   3  a VIG who is free (W.DriverList.FreeOnly: open, nobody waiting or ahead, a seat left), whatever they ask; everybody
---      else is 4. So is a VIG who is not free: nobody waits in their line while a free driver stands ready. So is a VIG above
---      the rider's own price limit (W.db.bookMaxGold, by the present price): a booking does not ask them, so no word may name
---      them as the one it asks
---   2  WUBER HOUR: a driver who wears its mark; a VIG above the hour's price stays 3, behind them
---   1  a VIG in the hour: with its mark, or asking no more than its price while it runs
--- Takes the driver's table, or a screen's view of it.
-function W.VigStanding(d)
-	local hour = d.wuberHour == true
-	local DL = W.DriverList
-	if isVigKey(d.key) and DL and DL.FreeOnly(type(d.raw) == "table" and d.raw or d) then
-		local g = tonumber(W.db and W.db.bookMaxGold) -- (the limit as the Request buttons read it: 1 to 20 gold, 10 unset)
-		if not g or g ~= g then g = 10 end
-		if (W.Num(d.price) or 0) <= math.max(1, math.min(20, math.floor(g + 0.5))) * 10000 then
-			return (hour or (W.OrderPrice(d) <= W.WUBER_HOUR_PRICE and W.WuberHourHeard())) and 1 or 3
-		end
-	end
-	return hour and 2 or 4
-end
-
 -- Whether a goes before b (both open) before their price is compared: true, false, or nil (no difference: compare on). Their
--- own word first, one who let this player down (W.LetDown) after the others, then W.VigStanding: as W.DriverList's "best",
+-- own word first, one who let this player down (W.LetDown) after the others, then WUBER HOUR: as W.DriverList's "best",
 -- so whoever is named or picked by this is whom a booking asks first.
 function W.PickBefore(a, b)
 	local own = W.OwnWordFirst(a, b)
 	if own ~= nil then return own end
 	local da, db = W.LetDown(a.key), W.LetDown(b.key)
 	if da ~= db then return db end
-	local va, vb = W.VigStanding(a), W.VigStanding(b)
-	if va ~= vb then return va < vb end
+	local wa, wb = a.wuberHour == true, b.wuberHour == true
+	if wa ~= wb then return wa end
 	return nil
 end
 
@@ -1263,7 +1369,7 @@ function W.OwnWordRows(list)
 end
 
 -- Where a row stands against one of the other kind in the lists that put open before busy before paused (two rows of one
--- kind keep the list's own order): open, told open, busy, told busy, paused, told paused. (A VIG stands with their state.)
+-- kind keep the list's own order): open, told open, busy, told busy, paused, told paused.
 function W.RowStanding(d)
 	local told = isTold(d)
 	if d.state == "open" then return told and 4 or 2 end
@@ -1295,10 +1401,10 @@ function W.TieRank(key)
 	return v
 end
 
--- All known drivers, VIG first, then sorted by price (as W.OrderPrice has it), the founder first among equal prices, then by W.TieRank
+-- All known drivers, sorted by price (as W.OrderPrice has it), the founder first among equal prices, then by W.TieRank
 -- (the tables themselves: read only); drivers known only from others' tables last. Hidden drivers are never in the list.
 function W.DriversSorted()
-	local list, vig = {}, {} -- (the marks are looked up once, not at every comparison; only the marked are noted)
+	local list = {}
 	local anyHidden = maybeHidden() -- nobody hidden (the usual): no key needs looking up
 	local ours = type(W.RulesetSure) == "function" and W.RulesetSure() or nil -- (never a guess)
 	if ours == "" then ours = nil end
@@ -1306,13 +1412,10 @@ function W.DriversSorted()
 		local drs = type(d) == "table" and d.ruleset or nil
 		if not (anyHidden and W.IsHidden(key)) and not (ours and drs and drs ~= "" and drs ~= ours) then
 			list[#list + 1] = d
-			if isVigKey(d.key) then vig[d] = true end
 		end
 	end
 	table.sort(list, function(a, b)
 		if (a.told == true) ~= (b.told == true) then return b.told == true end
-		local va, vb = vig[a], vig[b]
-		if va ~= vb then return va end
 		local woa, wob = (a.wuberHour == true and a.state == "open"), (b.wuberHour == true and b.state == "open")
 		if woa ~= wob then return woa end
 		local pa, pb = orderPrice(a), orderPrice(b)
@@ -1688,26 +1791,24 @@ end
 
 -- The fields of every question this client sends (a whispered Q, the channel's and the community's copy, the guild and
 -- group route, the ring check): 1 the channel flag (first; nil: chanFlag(), "" on the channel itself), 2 "0" for a hidden
--- Pioneer emblem, 3 "1" for the VIG flag, 4 to 6 EMPTY, 7 my version (2.6.5). Fields 4 to 6 stay empty on purpose: 2.6.4
+-- Pioneer emblem, 3 to 6 EMPTY, 7 my version (2.6.5). Fields 4 to 6 stay empty on purpose: 2.6.4
 -- reads field 5 as "a list question" (l, s, d) and field 6 as codes, so anything there would turn a plain question into a
 -- list question on a 2.6.4 driver. No released version reads field 7 (2.5.3 reads 1 and 2, 2.6.3 1 to 3, 2.6.4 also 5 and
 -- 6; the decoder has no field count); a 2.6.5 driver reads it as "this asker reads tables and needs no name lists".
 -- Field 8 is a 2.6.5 cold ask's id (Net.ChannelSlots fills it); 9 (2.8.2) the realm claim (W.RealmClaimTag), only with a
--- version, field 8 then "" (a cold ask's id needs 4 letters or digits: an empty one is no cold ask). 11 (2.9.6) "1" asks a
--- driver for the proof of their VIG mark (Net.Vig adds it).
+-- version, field 8 then "" (a cold ask's id needs 4 letters or digits: an empty one is no cold ask). Fields 3 and
+-- 11 were in use up to 2.9.31: never read, and never to be used for anything else.
 function qArgs(first)
 	if first == nil then first = chanFlag() end
 	local emblemOff = W.EmblemFlag and W.EmblemFlag() -- 2.3.2: field 2 "0" (a hidden Pioneer emblem)
-	local vig = W.VigFlag and W.VigFlag() -- 2.6.3: field 3 "1" (cosmetic VIG flag)
 	local ver = type(W.VERSION) == "string" and W.Clean(W.VERSION, 12) or ""
 	if ver == "" then -- (no version to say: the question as 2.6.4 sent it)
-		if vig then return { first, emblemOff or "", vig } end
 		if emblemOff then return { first, emblemOff } end
 		return { first }
 	end
 	local claim = W.RealmClaimTag and W.RealmClaimTag()
-	if claim then return { first, emblemOff or "", vig or "", "", "", "", ver, "", claim } end
-	return { first, emblemOff or "", vig or "", "", "", "", ver }
+	if claim then return { first, emblemOff or "", "", "", "", "", ver, "", claim } end
+	return { first, emblemOff or "", "", "", "", "", ver }
 end
 
 -- Our internal realm as the game names it ("CAMWOW EU4 Realm 7"; Forever runs several per
@@ -1732,12 +1833,13 @@ end
 -- driver's average summon in whole seconds (only with 3 or more whole rides), 22 (2.4) the
 -- driver's verified summons (1..99999, omitted when 0), 23 (driver list) the driver's note (Net.DriverList; only while set, and
 -- left out of a beacon that would pass 250 bytes with it: nothing else is shortened for it).
--- 2.9.0, the D past field 22 (tail[7] to tail[16]; each "" below the last one in use): 23 the note, 24 "1" on call, 25 "1"
--- VIG, 26 the order number (Net.Transport writes it; empty here), 27 the place of LIVE in the walk (Net.ChannelScale), 28
+-- 2.9.0, the D past field 22 (tail[7] to tail[16]; each "" below the last one in use): 23 the note, 24 "1" on call, 25
+-- empty, 26 the order number (Net.Transport writes it; empty here), 27 the place of LIVE in the walk (Net.ChannelScale), 28
 -- riders ahead (1 or 2), 29 the realm type's 1-letter code, 30 GLOW UP's one character ("1".."9", "X", "0"), 31 "1" guild
 -- rides on the house, 32 the realm claim (code and server id, as "B6939"). A reader takes each by its place and reads an
 -- absent or garbled one as nothing; 2.8.2 and older read nothing past 31 (tests/beacon290/fields_test.lua: a driver's D of
 -- each release against a rider of each).
+-- Fields 25 and 34 were in use up to 2.9.31: sent empty or not at all, and never to be used for anything else.
 -- 2.9.11: 35 drivers of my other name, passed on (Net.ChannelScale), only in a D on a channel of the walk.
 -- to: who it goes to, for the realm type (typeHeldBack). on: the channel name it goes on (lower letters; nil: a whisper).
 local function beaconArgs(b, to, on)
@@ -1758,7 +1860,6 @@ local function beaconArgs(b, to, on)
 	local note = Mod.noteWire and Mod.noteWire() or nil
 	if type(note) == "string" and note ~= "" then tail[7] = note end
 	if b.onCall then tail[8] = "1" end
-	if W.VigFlag and W.VigFlag() == "1" then tail[9] = "1" end
 	-- (2.6.5 Net.ChannelScale: field 27, the place of LIVE in the walk; field 26 is the whisper order number of
 	-- Net.Transport, left empty here)
 	if Mod.scaleWire then tail[11] = Mod.scaleWire() end
@@ -1777,10 +1878,8 @@ local function beaconArgs(b, to, on)
 	if b.guildHouse then tail[15] = "1" end
 	-- (2.9.1) field 33 (tail[17]) "1" = WUBER HOUR active (nil when off so non-WUBER-HOUR beacons stay 32 fields)
 	if b.wuberHour == true then tail[17] = "1" end
-	-- (2.9.6) field 34 (tail[18]) "1" = I hold the proof of the VIG mark (Net.Vig)
-	if W.VigProof and W.VigProof() then tail[18] = "1" end
 	local last = 16
-	for i = 1, 18 do if tail[i] ~= nil then last = 16 + i end end
+	for i = 1, 17 do if tail[i] ~= nil then last = 16 + i end end
 	Mod.noteFull = nil
 	if tail[7] ~= nil then
 		-- the D with the note must fit in 250 bytes (AGENTS.md): else the note stays out of this beacon, every other field whole
@@ -1790,7 +1889,7 @@ local function beaconArgs(b, to, on)
 		if size > 250 then
 			tail[7], Mod.noteFull = nil, true
 			last = 16
-			for i = 1, 18 do if tail[i] ~= nil then last = 16 + i end end
+			for i = 1, 17 do if tail[i] ~= nil then last = 16 + i end end
 		end
 	end
 	for i = 17, last do
@@ -2008,7 +2107,6 @@ function W.SendBeacon()
 	if Mod.scaleThere then W.Safe("second name", Mod.scaleThere, changed) end -- (2.9.11: due on my second name as well)
 	W.SendChannel("D", beaconArgs(b, "", (W.CHANNEL or ""):lower()))
 	if not typeHeldBack("") then claims.told, claims.toldAt = W.RulesetSure(), now() end
-	if Mod.sentD then W.Safe("vig", Mod.sentD) end
 	CX.beacon(b, changed)
 	-- (changed: this D, or one before it the channel budget dropped (Net.Channels' dirty mark), was a change)
 	local CHd = W.CHANNEL_CYCLE_ON and W.Mod("Net.Channels")

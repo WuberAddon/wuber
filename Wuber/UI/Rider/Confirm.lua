@@ -62,7 +62,6 @@ local chipFor = CardsMod.chipFor
 local usualSummon = CardsMod.usualSummon
 local heartButton = CardsMod.heartButton
 local isFav = CardsMod.isFav
-local paintVigSurface = CardsMod.paintVigSurface
 local T = W.Theme
 local A = T.Animate
 local Try = T.Try
@@ -241,21 +240,19 @@ function Mod.rankOnCard(card, d)
 	end
 	if card.medal then
 		if medalId then
-			local gold = d and d.vig and not d.creator and true or false
-			if card.medalId ~= medalId or card.medalGold ~= gold then
-				card.medalId, card.medalGold = medalId, gold
-				card.medal:SetTitle(medalId, gold)
+			if card.medalId ~= medalId then
+				card.medalId = medalId
+				card.medal:SetTitle(medalId)
 			end
 		else
-			card.medalId, card.medalGold = nil, nil
+			card.medalId = nil
 			card.medal:Hide()
 		end
 	end
 	if n and title then
 		local label = W.L[title]
 		local text = label .. " · " .. n
-		local vigGold = d and d.vig == true and not d.creator
-		local chipTone = topRank and "gold" or (vigGold and "white" or "muted")
+		local chipTone = topRank and "gold" or "muted"
 		if not card.rankChip then
 			local chip = T.Badge(card.row, text, chipTone)
 			chip:EnableMouse(true)
@@ -677,13 +674,8 @@ local function buildConfirm(body)
 		card.note:Hide()
 		if card.again then card.again:Hide() end
 		if card.crown then card.crown:Hide() end
-		if card.vigCrown then card.vigCrown:Hide() end
 		T.ShowPioneer(card, "pioneer", nil, 16, card.row, true)
 		card.avatar:SetVertexColor(T.RGB("accent"))
-		if type(paintVigSurface) == "function" then
-			row.vigOpts = row.vigOpts or { base = "card", fillSub = -2, title = card.service, subs = { card.driver, card.note } }
-			paintVigSurface(row, false, row.vigOpts)
-		end
 		row:SetHeight(70)
 		setShown(row, true)
 		for _, h in ipairs({ s.dial, s.dialSimple, s.saved, s.pvp, s.rc, s.gold }) do h:Hide() end
@@ -856,27 +848,14 @@ local function buildConfirm(body)
 			card.again:SetPoint("TOPLEFT", card.row, "TOPLEFT", 74, -58 - extra - noteH - rankH - drop)
 		end
 		row:SetHeight(rowH)
-		local vigGold = d.vig == true and not d.creator
-		card.avatar:SetVertexColor(T.RGB((d.creator or vigGold) and "goldDeep" or "accent"))
-		if type(paintVigSurface) == "function" then
-			row.vigOpts = row.vigOpts or { base = "card", fillSub = -2, title = card.service, subs = { card.driver, card.note } }
-			paintVigSurface(row, vigGold, row.vigOpts)
-		end
+		card.avatar:SetVertexColor(T.RGB(d.creator and "goldDeep" or "accent"))
 		if d.creator then
 			if not card.crown then card.crown = T.Crown(card.row, 22, d.key) end
 			card.crown:ClearAllPoints()
 			card.crown:SetPoint("CENTER", card.avatar, "TOP", 0, 2)
 			card.crown:Show()
-			if card.vigCrown then card.vigCrown:Hide() end
-		elseif d.vig then
-			if not card.vigCrown then card.vigCrown = T.Crown(card.row, 22, d.key, "gold") end
-			card.vigCrown:ClearAllPoints()
-			card.vigCrown:SetPoint("CENTER", card.avatar, "TOP", 0, 2)
-			card.vigCrown:Show()
-			if card.crown then card.crown:Hide() end
-		else
-			if card.crown then card.crown:Hide() end
-			if card.vigCrown then card.vigCrown:Hide() end
+		elseif card.crown then
+			card.crown:Hide()
 		end
 		-- a Pioneer Driver's badge on the avatar's corner (the shipped list only; a founder: none)
 		local pb = T.ShowPioneer(card, "pioneer", T.PioneerLook(d.key), 16, card.row, true, d.key)

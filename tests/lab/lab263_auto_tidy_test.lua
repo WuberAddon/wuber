@@ -121,7 +121,7 @@ test("lab 263 tidy: a_263_rider, a_263_driver, and a_263_settings pass in Auto c
 		end
 	end
 	eq(#verifyBad, 0, "all 2.6.3 verify checks passed: " .. table.concat(verifyBad, " | "))
-	ok(verifyPass >= 19, "at least 19 verify checks passed including 03b, 10c, 14a/14c, 17a (got " .. verifyPass .. ")")
+	ok(verifyPass >= 18, "at least 18 verify checks passed including 03b, 10c, 14a/14c, 17a (got " .. verifyPass .. ")")
 
 	local sentAfter = #(w.addonLog or {}) + #(w.whispers or {}) + #(w.chatPosts or {}) + #(w.invites or {})
 	eq(sentAfter, sentBefore, "Auto check sent nothing")

@@ -4171,11 +4171,6 @@ L["Zensunim ping"] = "Zensunim 알림"
 L["A sound when a new chat request arrives."] = "새 채팅 요청이 도착할 때 재생되는 소리."
 L["Plays again when that player asks again. Needs Driver sounds on All."] = "그 플레이어가 다시 물으면 다시 재생됩니다. 기사 알림음이 전체여야 합니다."
 
--- [17h] TODO: translate
-L["VIG"] = "VIG"
-L["Very Important Geezer"] = "초특급 어르신"
-L["You are now a Very Important Geezer."] = "이제 초특급 어르신이 되셨습니다."
-
 -- [10a] TODO: translate
 L["Seen earlier today"] = "오늘 앞서 목격됨"
 L["Watch again"] = "다시 알림 받기"
@@ -5114,7 +5109,6 @@ L["Where to? now shows how many Mages deliver, and a place you book never costs 
 L["What's new in Wuber 2.9.9"] = "Wuber 2.9.9 새로운 기능"
 L["Riders find a driver faster, and Wuber copes better when its channel is crowded."] = "승객이 기사를 더 빨리 찾고, Wuber 채널이 붐빌 때도 더 잘 작동합니다."
 L["Search for a place to see only the drivers who go there. Missing WoW Forever places are in the list now, Dalaran among them."] = "장소를 검색하면 그곳으로 가는 기사만 표시됩니다. 빠져 있던 WoW Forever 장소가 이제 목록에 있으며, 달라란도 포함됩니다."
-L["Your VIG mark needs a new code, made for this character. Ask for it where you got the first one."] = "VIG 표시에는 이 캐릭터 전용으로 만든 새 코드가 필요합니다. 첫 코드를 받은 곳에 요청하세요."
 L["%s is not marked as your own window, so it can't change your settings. If it is yours, switch on My own window on the Crew page."] = "%s님은 '내 창'으로 표시되어 있지 않아 내 설정을 바꿀 수 없습니다. 내 창이라면 크루 페이지에서 '내 창'을 켜세요."
 L["Answer the open group invite first. Then %s can invite you."] = "먼저 열린 파티 초대에 답하세요. 그다음 %s님이 초대합니다."
 L["What's new in Wuber 2.9.7"] = "Wuber 2.9.7 새로운 기능"

@@ -2,20 +2,15 @@
 local T = ...
 local test, eq = T.test, T.eq
 
-test("FX.RiderGold returns false for an ordinary player and true for VIG or Creator", function()
+test("FX.RiderGold returns false for an ordinary player and true for the Creator", function()
 	local w = T.newWorld()
 	local c = w:addClient("Testchar", { spot = "Orgrimmar", class = "WARLOCK" })
 	local W = c.W
 
 	W.myKey = "testchar"
-	W.IsVig = function() return false end
 	W.IsCreator = function() return false end
 	eq(W.FX.RiderGold(), false, "ordinary player is not rider gold")
 
-	W.IsVig = function(k) return k == "testchar" end
-	eq(W.FX.RiderGold(), true, "VIG player is rider gold")
-
-	W.IsVig = function() return false end
 	W.IsCreator = function(k) return k == "testchar" end
 	eq(W.FX.RiderGold(), true, "Creator player is rider gold")
 
@@ -29,8 +24,7 @@ test("FX.RiderGold falls back to W.Me when W.myKey is nil and returns false when
 
 	W.myKey = nil
 	W.Me = function() return "anita lift" end
-	W.IsVig = function(k) return k == "anita lift" end
-	W.IsCreator = function() return false end
+	W.IsCreator = function(k) return k == "anita lift" end
 	eq(W.FX.RiderGold(), true, "uses W.Me() when W.myKey is nil")
 
 	W.Me = function() return nil end
@@ -42,22 +36,20 @@ test("FX.RiderGold falls back to W.Me when W.myKey is nil and returns false when
 	T.clean(w)
 end)
 
-test("FX.RiderGold handles errors, missing predicates, and non-boolean truthy returns", function()
+test("FX.RiderGold handles errors, a missing predicate, and non-boolean truthy returns", function()
 	local w = T.newWorld()
 	local c = w:addClient("Testchar", { spot = "Orgrimmar", class = "WARLOCK" })
 	local W = c.W
 
 	W.myKey = "testchar"
-	W.IsVig = function() error("boom") end
-	W.IsCreator = function() return true end
-	eq(W.FX.RiderGold(), true, "continues to IsCreator when IsVig errors")
+	W.IsCreator = function() error("boom") end
+	eq(W.FX.RiderGold(), false, "an error is no gold")
 
-	W.IsVig = nil
 	W.IsCreator = function() return "yes" end
 	eq(W.FX.RiderGold(), false, "requires strict true rather than a truthy string")
 
 	W.IsCreator = nil
-	eq(W.FX.RiderGold(), false, "returns false when neither predicate is a function")
+	eq(W.FX.RiderGold(), false, "returns false when the predicate is missing")
 
 	T.clean(w)
 end)

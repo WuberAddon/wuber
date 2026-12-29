@@ -1,7 +1,7 @@
 -- 2.9.9, two rules about what a driver's beacon (D) says. An honest driver comes first in both: in doubt they are listed.
 --   1. a D that does not fit the version it names (field 34, which came with 2.9.6, beside an older version), or that names none
 --      though it has a field every release that names itself came with (26 or 27, from 2.6.5): from the second such D on the
---      driver is left out of this rider's lists, until a D fits again (Net.Vig fit);
+--      driver is left out of this rider's lists, until a D fits again (Net.Beacons fit);
 --   2. a usual summon (field 21) under 20 s is too short to be a whole ride: read as not sent (Net.Beacons heardBeacon).
 -- "guard": what keeps an honest driver listed, one test each, red when that guard is taken out of the code. What both kinds of 1
 -- share is played with both. Real windows of the released versions as drivers: version_fit_releases_test.lua.
@@ -9,7 +9,7 @@
 local T = ...
 local eq, ok = T.eq, T.ok
 local Swarm = dofile(T.dir .. "/lib/swarm.lua")(T.H)
-local V = dofile(T.dir .. "/lib/vig.lua")
+local V = dofile(T.dir .. "/lib/hear.lua")
 
 local ANA, BEA, SPY = "Ana Smith", "Bea Jones", "Gold Rider"
 local CODES = { ["EU-PvE"] = "A", ["EU-PvP"] = "B", ["EU-RP"] = "C", ["EU-RPPvP"] = "D" }
@@ -274,7 +274,7 @@ test("299 fit guard: a D whose texts were all cut to nothing", function()
 		w:advance(40)
 		eq(W.IsHidden(key), false)
 	end
-	eq(next(W.Mod("Net.Vig").unfit()), nil, "nothing is held against them")
+	eq(next(W.Mod("Net.Beacons").unfit()), nil, "nothing is held against them")
 	T.clean(w)
 end)
 
@@ -385,7 +385,7 @@ both("299 fit guard: a D that is no driver for me at all says nothing about the 
 			-- (the very first with such a fare takes the row away until the driver's next own word, rule or no rule)
 			if s >= 100 then eq(listed(r, ANA), true, what .. ", listed after " .. s .. " s") end
 		end
-		eq(next(r.W.Mod("Net.Vig").unfit()), nil, what)
+		eq(next(r.W.Mod("Net.Beacons").unfit()), nil, what)
 		T.clean(w)
 	end
 end)
@@ -439,9 +439,9 @@ both("299 fit guard: when something in it throws, the driver is listed", functio
 	w:advance(3)
 	eq(listed(r, ANA), false)
 	-- reading the message fails half way (no sender to look at): what was held against them is dropped, and the D is read as ever
-	local Vig = W.Mod("Net.Vig")
-	local fit, threw = Vig.fit, 0
-	Vig.fit = function(k, _, f, c)
+	local Fit = W.Mod("Net.Beacons")
+	local fit, threw = Fit.fit, 0
+	Fit.fit = function(k, _, f, c)
 		local fine, why = pcall(fit, k, nil, f, c)
 		if not fine then threw = threw + 1 error(why, 0) end
 	end
@@ -452,7 +452,7 @@ both("299 fit guard: when something in it throws, the driver is listed", functio
 	end
 	eq(threw, 3, "it threw")
 	w.errors, W.lastError = {}, nil
-	Vig.fit = nil -- (a module of this name without it: nobody is judged, and no error either)
+	Fit.fit = nil -- (without it: nobody is judged, and no error either)
 	hear(w, r, ANA)
 	eq(listed(r, ANA), true)
 	T.clean(w)
@@ -474,16 +474,16 @@ end)
 -- the list is exact: every release from 2.6.5 to 2.9.5, and nothing else that can be found inside its text
 test("299 fit guard: judged are the seventeen releases that number their D and have no field 34, each by its whole name", function()
 	local w, r = rider()
-	local Vig = r.W.Mod("Net.Vig")
+	local Fit = r.W.Mod("Net.Beacons")
 	local n, f = 0, {}
 	for i = 1, 34 do f[i] = "" end
 	f[7], f[26], f[34] = "open", "71", "1"
 	for a = 0, 3 do for b = 0, 12 do for c = 0, 12 do
 		local ver = a .. "." .. b .. "." .. c
-		Vig.reset()
+		Fit.fitReset()
 		f[11] = ver
-		Vig.fit(r.W.Key(ANA), ANA, f, false) -- (as Net.Inbox calls it; so many at once from one sender would not all be read)
-		local judged = next(Vig.unfit()) ~= nil
+		Fit.fit(r.W.Key(ANA), ANA, f, false) -- (as Net.Inbox calls it; so many at once from one sender would not all be read)
+		local judged = next(Fit.unfit()) ~= nil
 		local known = ({ ["2.6"] = c == 5, ["2.7"] = c <= 6, ["2.8"] = c <= 2, ["2.9"] = c <= 5 })[a .. "." .. b] or false
 		eq(judged, known, ver)
 		n = n + (judged and 1 or 0)
@@ -495,8 +495,8 @@ end)
 test("299 fit guard: a reset of the module forgets who was left out", function()
 	local w, r = rider()
 	out(w, r, ANA)
-	r.W.Mod("Net.Vig").reset()
-	eq(next(r.W.Mod("Net.Vig").unfit()), nil)
+	r.W.Mod("Net.Beacons").fitReset()
+	eq(next(r.W.Mod("Net.Beacons").unfit()), nil)
 	eq(r.W.IsHidden(r.W.Key(ANA)), false)
 	hear(w, r, ANA)
 	eq(listed(r, ANA), true, "the next one is the first again")

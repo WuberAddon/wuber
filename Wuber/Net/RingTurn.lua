@@ -344,9 +344,9 @@ end
 
 -- (2.9.21) K.OWN_ROOM table questions in 70 s go whatever else has left: one brings up to 36 drivers, a plain one the driver asked, and
 -- the plain ones of an opening alone used up the room of the whole minute (NETK.Q_CAP counts both), so that a list stood still.
-local function ownRoom(t, why)
+local function ownRoom(t)
 	local D = W.Mod("Net.Discovery")
-	return why ~= "saved" and D.capLeft(TT.tableQ, t, K.OWN_ROOM, 70) > 0
+	return D.capLeft(TT.tableQ, t, K.OWN_ROOM, 70) > 0
 end
 
 -- (2.9.21) A driver with many askers says the D alone (Net.Beacons NETK.TURN_BUSY). How often another one heard first-hand may then be
@@ -371,7 +371,7 @@ local function askTurn(e, t, why)
 		-- driver is asked for her table as soon as it lands (turnStep, a.probe)
 		if not probeQ(e, t, rec) then return false end
 	elseif not ask(e, "l", "", {}, rec, { hint = pickHint(e.key, t), held = type(d) == "table" and not d.told and d.heard ~= nil,
-		reserve = ownRoom(t, why) and base().NETK.OPEN_MAX or why == "confirm" and K.CONFIRM_MAX or nil }) then return false end
+		reserve = ownRoom(t) and base().NETK.OPEN_MAX or why == "confirm" and K.CONFIRM_MAX or nil }) then return false end
 	if d ~= nil then TT.tableQ[#TT.tableQ + 1] = t end
 	local tellers
 	if isTold and L.told[e.key] then
@@ -492,24 +492,6 @@ local function failover(t, failed)
 	if e and e.key ~= failed and askTurn(e, t, "failover") then TT.failAt = t end
 end
 
--- (2.9.20) A driver I know from another's table only, whose proof I have saved (Net.Vig), is asked at once, not at one of the next
--- turns: only their own D brings the mark, the price and the place in the order that go with it. One a second, each once in K.OPEN_SKIP s.
--- (2.9.21: Net/Vig.lua came with 2.9.6. A game started with an older Wuber has not loaded it after an update and /reload alone: nobody
--- has a proof there. Called all the same, it ended this step with an error each second, and no turn came while such a name stood.)
-local function askSaved(t)
-	local saved, best = W.Mod("Net.Vig").saved, nil
-	if not saved then return end
-	for key, d in pairs(W.drivers) do
-		if d.told and L.told[key] and not L.old[key] and d.state ~= "paused" and (not best or key < best.key) then
-			local q = base().fb.qAt[key]
-			if not (q and t - q < K.OPEN_SKIP) and usable(key, t) and saved(key) then
-				best = { key = key, name = d.name, addr = d.addr or d.name }
-			end
-		end
-	end
-	if best then askTurn(best, t, "saved") end
-end
-
 -- Every second while the window is open and turns are on.
 local function turnStep(t)
 	local fb = base().fb
@@ -588,7 +570,6 @@ local function turnStep(t)
 		TT.rest = nil
 	end
 	if TT.freshAt then fillSoon(t) end
-	askSaved(t)
 	if t >= TT.nextAt then
 		-- every K.UNKNOWN_EVERY-th turn asks a name of unknown version instead (and any turn with nobody else to ask); a
 		-- confirm turn is no such turn and is not counted: rows are waiting for a table

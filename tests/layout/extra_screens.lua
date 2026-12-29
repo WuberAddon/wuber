@@ -1413,19 +1413,6 @@ function X.install(L, W)
 			end
 		end
 	end
-	-- (2.6.3 step 17h) VIG celebration card and VIG driver card on Home: tests/layout/vig_screens.lua
-	do
-		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
-		local dir = src:match("^@(.*)[/\\]")
-		local ch = dir and loadfile(dir .. "/vig_screens.lua")
-		if ch then
-			local okx, R = pcall(ch)
-			if okx and type(R) == "table" and R.install then
-				local oki, ids = pcall(R.install, L, W)
-				if oki and type(ids) == "table" then for _, id in ipairs(ids) do added[#added + 1] = id end end
-			end
-		end
-	end
 	-- (2.8.2) BALLER MODE shades: crown, emblem and shades stacked over your head; the Silver Badge's time-left tip:
 	-- tests/layout/baller_screens.lua
 	do

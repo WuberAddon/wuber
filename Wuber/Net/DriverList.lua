@@ -130,13 +130,10 @@ local function readyRank(d)
 	return 2
 end
 
-local function isVigKey(key)
-	return type(W.IsVig) == "function" and key ~= nil and W.IsVig(key) == true
-end
--- driver table -> has the mark, where it puts them in "best" (W.VigStanding), let this player down (W.LetDown), the price
--- "ready" and "best" compare: looked up once for each sort (DL.Sorted), not at every comparison
-local vig, stand, down, cost = {}, {}, {}, {}
-local even = {} -- (2.9.8, "offer" only) driver table -> counts as the cheapest while asking more: no mark goes before the others' turn
+-- driver table -> let this player down (W.LetDown), the price "ready" and "best" compare: looked up once for each sort
+-- (DL.Sorted), not at every comparison
+local down, cost = {}, {}
+local even = {} -- (2.9.8, "offer" only) driver table -> counts as the cheapest while asking more: no crown goes before the others' turn
 
 -- (2.9.6) A driver known only from others' tables stands below every open one heard first-hand, in both orders (W.RowStanding).
 local function apart(a, b)
@@ -165,13 +162,13 @@ local function closeTo(low, price)
 	return price - from <= DL.CLOSE_FARE and price * 2 <= from * 3
 end
 -- Worked out once for a sort, from the cheapest of those bestBefore compares by price (an open driver of the same standing: a
--- driver only named by others, one who let this player down, a VIG or WUBER HOUR never sets the fare for the rest). Only a
+-- driver only named by others, one who let this player down, or WUBER HOUR never sets the fare for the rest). Only a
 -- driver free now (DL.FreeOnly) comes in; whoever has riders ahead or waiting keeps the cost steps gives, so stays behind them.
 local function shareCloseFares(list)
 	local low, group = {}, {}
 	for _, d in ipairs(list) do
 		if d.state == "open" then
-			local g = (stand[d] or 0) + (d.wuberHour == true and 8 or 0) + (d.told == true and 16 or 0) + (down[d] and 32 or 0)
+			local g = (d.wuberHour == true and 8 or 0) + (d.told == true and 16 or 0) + (down[d] and 32 or 0)
 				+ (W.IsFav and W.IsFav(d.key) and 64 or 0)
 			local p = W.OrderPrice(d)
 			group[d] = g
@@ -184,10 +181,8 @@ local function shareCloseFares(list)
 	end
 end
 
--- Two drivers alike: a VIG, then the founder as everywhere, then this player's own steady number (W.TieRank).
+-- Two drivers alike: the founder first as everywhere, then this player's own steady number (W.TieRank).
 local function tieBefore(a, b)
-	local ga, gb = vig[a] and not even[a] or false, vig[b] and not even[b] or false
-	if ga ~= gb then return ga end
 	local ca, cb = a.creator == true and not even[a], b.creator == true and not even[b]
 	if ca ~= cb then return ca end
 	local ta, tb = W.TieRank(a.key), W.TieRank(b.key)
@@ -196,15 +191,13 @@ local function tieBefore(a, b)
 end
 
 -- "Best" (2.6.0, 2.9.6): ready now (open, then busy, then paused), who let this player down after the others, then
--- (2.9.8) a VIG who is free, also a dearer one (W.VigStanding: not above the rider's own price limit, and WUBER HOUR's drivers
--- before one above the hour's price), then the lowest price as steps gives it, then tieBefore. It is what a booking asks by itself.
+-- WUBER HOUR's drivers, then the lowest price as steps gives it, then tieBefore. It is what a booking asks by itself.
 local function bestBefore(a, b)
 	local own = apart(a, b)
 	if own ~= nil then return own end
 	local ra, rb = readyRank(a), readyRank(b)
 	if ra ~= rb then return ra < rb end
 	if down[a] ~= down[b] then return down[b] == true end
-	if stand[a] ~= stand[b] then return stand[a] < stand[b] end
 	local wa, wb = a.wuberHour == true, b.wuberHour == true
 	if wa ~= wb then return wa end
 	if cost[a] ~= cost[b] then return cost[a] < cost[b] end
@@ -212,7 +205,7 @@ local function bestBefore(a, b)
 end
 
 -- The drivers in the order asked: "price" (W.DriversSorted as it is), "ready" (open, then busy by
--- queue, then paused, who let this player down after the others of the same state; a VIG, price, then tieBefore), "best" (above)
+-- queue, then paused, who let this player down after the others of the same state; WUBER HOUR, price, then tieBefore), "best" (above)
 -- or "offer" (2.9.8: "best" with close fares as one, shareCloseFares: whom Wuber offers at ONE place; the lists stay cheapest first).
 -- filter: nil, a function(d) -> boolean, or { free = true, match = function(d) }. Returns a new list of the driver tables (read only).
 function DL.Sorted(order, filter)
@@ -239,10 +232,8 @@ function DL.Sorted(order, filter)
 	end
 	local best = order == "best" or order == "offer"
 	if order == "ready" or best then
-		vig, stand, down, cost, even = {}, {}, {}, {}, {}
+		down, cost, even = {}, {}, {}
 		for _, d in ipairs(list) do
-			if isVigKey(d.key) and (order == "ready" or DL.FreeOnly(d)) then vig[d] = true end -- ("best", "offer": the mark of one who is not free counts for nothing)
-			if best then stand[d] = W.VigStanding(d) end
 			if W.LetDown(d.key) or W.Unchecked(d.key) then down[d] = true end -- (2.9.14: or not known yet whether a whisper gets there)
 			cost[d] = best and steps(d) or W.OrderPrice(d)
 		end
@@ -255,8 +246,6 @@ function DL.Sorted(order, filter)
 			local ra, rb = readyRank(a), readyRank(b)
 			if ra ~= rb then return ra < rb end
 			if down[a] ~= down[b] then return down[b] == true end
-			local ga, gb = vig[a], vig[b]
-			if ga ~= gb then return ga end
 			local wa, wb = a.wuberHour == true, b.wuberHour == true
 			if wa ~= wb then return wa end
 			local aheadA, queueA = waiting(a)
@@ -592,7 +581,6 @@ function DL.PlaceSummary()
 				status = "open",
 				pressure = 0,
 				_prices = {},
-				_vig = false,
 			}
 			byKey[lk] = e
 			list[#list + 1] = e
@@ -624,7 +612,6 @@ function DL.PlaceSummary()
 				local q = math.max(0, math.floor(tonumber(d.queue) or 0))
 				local a = math.max(0, math.floor(tonumber(d.ahead) or 0))
 				e.waiting = e.waiting + q + a
-				if isVigKey(key) then e._vig = true end
 			end
 		end
 	end
@@ -710,7 +697,6 @@ function DL.PlaceSummary()
 		if da ~= db then return da > db end
 		local na, nb = a.bountyNewest or huge, b.bountyNewest or huge
 		if na ~= nb then return na < nb end
-		if a._vig ~= b._vig then return a._vig end
 		if a.drivers ~= b.drivers then return a.drivers < b.drivers end
 		return a.place < b.place
 	end)
@@ -718,7 +704,6 @@ function DL.PlaceSummary()
 	-- Strip internal scratch fields before exposing
 	for _, e in ipairs(list) do
 		e._prices, e._told = nil, nil
-		e._vig = nil
 	end
 
 	summaryCache = list

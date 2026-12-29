@@ -44,10 +44,6 @@ local function rankEmblem(card, rung)
 		return
 	end
 	local book = "title_" .. id
-	if type(W.VigGold) == "function" and type(W.Me) == "function" and call(W.VigGold, W.Me()) == true
-		and type(FXm.Has) == "function" and FXm.Has(book .. "_gold") then
-		book = book .. "_gold"
-	end
 	if not card.emblem then
 		local okE, emb = pcall(FXm.Flipbook, card, book, 30)
 		if okE and emb then

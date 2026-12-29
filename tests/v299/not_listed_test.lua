@@ -1,17 +1,17 @@
--- 2.9.9: the fixed list of the driver list (Net/Vig.lua, Mod.NOT_OFFERED): a character on it is left out of what a rider is
+-- 2.9.9: the fixed list of the driver list (Net/Beacons.lua, Mod.NOT_OFFERED): a character on it is left out of what a rider is
 -- offered, from their first own D on, exactly as a driver whose D does not fit its version. Everybody else is listed as ever:
 -- first of all another player of the same name whose D says another server. The names here are invented.
 -- Loaded by tests/run.lua with its helper table T; lua tests/run.lua "299 fixed list"
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 local Swarm = dofile(T.dir .. "/lib/swarm.lua")(H)
-local V = dofile(T.dir .. "/lib/vig.lua")
+local V = dofile(T.dir .. "/lib/hear.lua")
 local release = dofile(T.dir .. "/lib/release_dir.lua")(T)
 local ANA, BEA, ME = "Ana Smith", "Bea Jones", "Gold Rider"
 local KEY = "ana smith"
 
 local function entry(W, form)
-	return (W.Mod("Core.Proof").Sha256("offer~" .. form):sub(1, 16):gsub(".", function(c) return ("%02x"):format(c:byte()) end))
+	return (W.Mod("Net.Counts").Sha256("offer~" .. form):sub(1, 16):gsub(".", function(c) return ("%02x"):format(c:byte()) end))
 end
 
 local order = 5200000
@@ -43,7 +43,7 @@ local function rider(server, ruleset, full, where)
 	T.settle(w)
 	if ruleset then r.W.SetRuleset(ruleset) end
 	r.W.ServerId = function() return server end
-	r.W.Mod("Net.Vig").NOT_OFFERED = entries(r.W, where or "B6112")
+	r.W.Mod("Net.Beacons").NOT_OFFERED = entries(r.W, where or "B6112")
 	return w, r
 end
 local function listed(r, name)
@@ -66,7 +66,7 @@ test("299 fixed list: the shipped list holds whole entries and no names", functi
 	local _, r = T.newWorld(), nil
 	r = Swarm.addClient(_, ME, { light = true })
 	local n = 0
-	for k, v in pairs(r.W.Mod("Net.Vig").NOT_OFFERED) do
+	for k, v in pairs(r.W.Mod("Net.Beacons").NOT_OFFERED) do
 		ok(type(k) == "string" and #k == 32 and not k:find("[^0-9a-f]"), "an entry: " .. tostring(k))
 		ok(type(v) == "string" and v:find("^%u%d*$"), "where: " .. tostring(v))
 		n = n + 1
@@ -251,15 +251,15 @@ end)
 
 test("299 fixed list guard: an empty list costs nothing; else one hash a character and session", function()
 	local w, r = rider(6112, "EU-PvP")
-	local Vig, Proof = r.W.Mod("Net.Vig"), r.W.Mod("Core.Proof")
+	local Fit, Counts = r.W.Mod("Net.Beacons"), r.W.Mod("Net.Counts")
 	r.W.Mod("Net.Counts").NOT_SHOWN = {} -- (its own hashes are another matter)
-	local sha, n = Proof.Sha256, 0
-	Proof.Sha256 = function(...) n = n + 1 return sha(...) end
-	local full = Vig.NOT_OFFERED
-	Vig.NOT_OFFERED = {}
+	local sha, n = Counts.Sha256, 0
+	Counts.Sha256 = function(...) n = n + 1 return sha(...) end
+	local full = Fit.NOT_OFFERED
+	Fit.NOT_OFFERED = {}
 	eq(many(w, r, ANA), true, "nobody is on it")
 	eq(n, 0, "no hash")
-	Vig.NOT_OFFERED = full
+	Fit.NOT_OFFERED = full
 	for _ = 1, 5 do hear(w, r, ANA) hear(w, r, BEA) w:advance(20) end
 	eq(n, 2, "two characters, ten messages")
 	eq(listed(r, ANA), false)
@@ -269,29 +269,29 @@ end)
 test("299 fixed list guard: a list that is broken, or a hash that fails, lists everybody, and the version is still looked at", function()
 	local w, r = rider(6112, "EU-PvP")
 	local W = r.W
-	local Vig, Proof = W.Mod("Net.Vig"), W.Mod("Core.Proof")
+	local Fit, Counts = W.Mod("Net.Beacons"), W.Mod("Net.Counts")
 	local mine, both = entry(W, "H~6112~" .. KEY), entry(W, "H~EU-PvP~" .. KEY)
 	for what, list in pairs({ ["a word"] = "x", ["yes"] = true, ["a number"] = 5, ["a list of names"] = { ANA, KEY }, ["the value is a word"] = { [mine] = "yes" }, ["yes for a place"] = { [mine] = true },
 		["the value is false"] = { [mine] = false }, ["the value is 1"] = { [mine] = 1 }, ["no place"] = { [mine] = "" }, ["a table"] = { [mine] = {} },
 		["in capitals"] = { [mine:upper()] = "B6112" }, ["cut short"] = { [mine:sub(1, 30)] = "B6112" } }) do
 		if type(list) == "table" and list[mine] ~= nil then list[both] = list[mine] end
-		Vig.NOT_OFFERED = list
+		Fit.NOT_OFFERED = list
 		eq(many(w, r, ANA), true, what)
 		eq(many(w, r, ANA, { server = "" }), true, what)
 	end
-	Vig.NOT_OFFERED = nil
+	Fit.NOT_OFFERED = nil
 	eq(many(w, r, ANA), true, "no list")
-	Vig.NOT_OFFERED = { [mine] = "B6112" }
-	Vig.reset()
-	local sha = Proof.Sha256
+	Fit.NOT_OFFERED = { [mine] = "B6112" }
+	Fit.fitReset()
+	local sha = Counts.Sha256
 	W.Mod("Net.Counts").NOT_SHOWN = {}
-	Proof.Sha256 = function() error("boom") end
+	Counts.Sha256 = function() error("boom") end
 	eq(many(w, r, ANA), true, "the hash fails")
 	hear(w, r, BEA, { ver = "" })
 	w:advance(30)
 	hear(w, r, BEA, { ver = "" })
 	eq(listed(r, BEA), false, "a D without a version is still seen")
-	Proof.Sha256 = sha
+	Counts.Sha256 = sha
 	hear(w, r, ANA)
 	eq(listed(r, ANA), false, "and it works again")
 	eq(W.lastError, nil, "no error was reported")
@@ -308,7 +308,7 @@ test("299 fixed list guard: without a word for 12 minutes nothing is held agains
 	eq(r.W.IsHidden(KEY), false, "after 12")
 	hear(w, r, ANA)
 	eq(r.W.IsHidden(KEY), true)
-	r.W.Mod("Net.Vig").reset()
+	r.W.Mod("Net.Beacons").fitReset()
 	eq(r.W.IsHidden(KEY), false)
 	T.clean(w)
 end)

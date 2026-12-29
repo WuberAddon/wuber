@@ -1018,7 +1018,7 @@ local function drawDrivers(wm)
 			local v = type(UI.Prominence) == "function" and N(call(UI.Prominence, d, list)) or 0
 			if d.state == "open" then v = (v or 0) + 1000 end
 			if v > top then top = v end
-			-- (2.9.8) an open driver before a busy one before a paused one, then W.PickBefore (a VIG first), then the glow
+			-- (2.9.8) an open driver before a busy one before a paused one, then W.PickBefore, then the glow
 			local first = not best
 			if best then
 				local rd, rb = STATE_RANK[d.state] or 3, STATE_RANK[best.state] or 3
@@ -1074,18 +1074,8 @@ local function drawDrivers(wm)
 				p.crown:SetPoint("BOTTOM", p.icon, "TOP", 0, -2)
 				p.crown:Show()
 			end
-			if p.vigCrown then p.vigCrown:Hide() end
-		elseif d.vig then
-			if not p.vigCrown then p.vigCrown = T.Crown(p, 14, d.key, "gold") end
-			if p.vigCrown then
-				p.vigCrown:ClearAllPoints()
-				p.vigCrown:SetPoint("BOTTOM", p.icon, "TOP", 0, -2)
-				p.vigCrown:Show()
-			end
-			if p.crown then p.crown:Hide() end
-		else
-			if p.crown then p.crown:Hide() end
-			if p.vigCrown then p.vigCrown:Hide() end
+		elseif p.crown then
+			p.crown:Hide()
 		end
 		local placed = false
 		if g.rank <= WM.TAGS then

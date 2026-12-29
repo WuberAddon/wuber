@@ -9,7 +9,7 @@ local DAY = 86400
 
 -- the entry for one character on one world, made as Net/Counts.lua describes it
 local function entry(W, world, key)
-	return (W.Mod("Core.Proof").Sha256("count~" .. world .. "~" .. key):sub(1, 16):gsub(".", function(c) return ("%02x"):format(c:byte()) end))
+	return (W.Mod("Net.Counts").Sha256("count~" .. world .. "~" .. key):sub(1, 16):gsub(".", function(c) return ("%02x"):format(c:byte()) end))
 end
 
 -- (the fake game's date is before the count existed: the server's clock is moved past it)

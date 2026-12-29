@@ -6,7 +6,8 @@
 -- Loaded by tests/run.lua with its helper table T; lua tests/run.lua "299 no version look". Without the release tags: SKIP.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
-local V = dofile(T.dir .. "/lib/vig.lua")
+local V = dofile(T.dir .. "/lib/hear.lua")
+local Old = dofile(T.dir .. "/lib/old_fields.lua")
 local Swarm = dofile(T.dir .. "/lib/swarm.lua")(H)
 local release = dofile(T.dir .. "/lib/release_dir.lua")(T)
 local SPOT, ANA, RIDER = "Ratchet", "Ana Smith", "Gold Rider"
@@ -14,7 +15,7 @@ local PRICE = 7000
 
 local EVERY = { "2.4.3", "2.4.4", "2.4.5", "2.4.6", "2.4.7", "2.4.8", "2.4.9", "2.5.0", "2.5.1", "2.5.2", "2.5.3", "2.6.0", "2.6.1", "2.6.2", "2.6.3", "2.6.4",
 	"2.6.5", "2.7.0", "2.7.1", "2.7.2", "2.7.3", "2.7.4", "2.7.5", "2.7.6", "2.8.0", "2.8.1", "2.8.2", "2.9.0", "2.9.1", "2.9.2", "2.9.3", "2.9.4",
-	"2.9.5", "2.9.6", "2.9.7", "2.9.8", "now" }
+	"2.9.5", "2.9.6", "2.9.7", "2.9.8", "2.9.31", "now" }
 
 ---------------------------------------------------------------------------
 -- 1. What released copies send
@@ -52,7 +53,8 @@ for _, ver in ipairs(EVERY) do
 		local w = T.newWorld({ seed = 9 })
 		local i, state = 1, "open"
 		local function start(saved)
-			local c = Swarm.addClient(w, ANA, { light = true, driver = true, addonDirs = dir and { Wuber = dir } or nil, saved = saved or { Wuber = { vig = true, vigSeen = true } } })
+			local c = Swarm.addClient(w, ANA, { light = true, driver = true, addonDirs = dir and { Wuber = dir } or nil, saved = saved })
+			if not c.W.VigProof then Old.fill(c.W) end -- (field 34, from 2.9.6 on, once the realm type is known)
 			local guid = c.env.UnitGUID
 			c.env.UnitGUID = function(unit) if unit == "player" then return "Player-" .. 7401 .. "-0A1B2C3D" end return guid(unit) end
 			c.env.GetRealmName = function() return "CAMWOW EU4 Realm 7 with a long name" end
@@ -70,12 +72,7 @@ for _, ver in ipairs(EVERY) do
 		local W = c.W
 		for _, known in ipairs({ false, true }) do
 			if known and W.SetRuleset then W.SetRuleset("EU-PvE") end
-			if known and W.VigProof then
-				V.use(W)
-				W.db.vigProofs = { [W.myKey] = "1.x" }
-				W.VigProof() -- (it has looked at its saved proof before the test's key was there: that answer goes)
-				V.give(W)
-			end
+			if known then Old.fill(W) end
 			for k = 1, 8 do
 				i, state = k, ({ "open", "busy", "paused" })[k % 3 + 1]
 				W.Char().driverNote = WORDS[k % 4 + 1]
@@ -167,7 +164,7 @@ local function world(seed)
 	local w = T.newWorld({ seed = seed or 31 })
 	Swarm.fastClock(w)
 	local r = T.rider(w, RIDER)
-	V.use(r.W)
+	V.world(r.W)
 	T.settle(w)
 	r.W.UI.Show("home")
 	w:advance(2)
@@ -302,7 +299,7 @@ test("299 no version look: a ride asked for goes on, and the rider can still end
 end)
 
 test("299 no version look: misfits only after a long quiet time, for both reasons: the first is one, the second is two, one that fits ends it", function()
-	local odd = { ["no version"] = {}, ["an older version and the proof"] = { [11] = "2.9.5", [25] = "1", [34] = "1" } }
+	local odd = { ["no version"] = {}, ["an older version and a later field"] = { [11] = "2.9.5", [25] = "1", [34] = "1" } }
 	for what, f in pairs(odd) do
 		for _, quiet in ipairs({ 60, 720, 3600 }) do
 			for _, how in ipairs({ "WHISPER", "CHANNEL" }) do
@@ -325,7 +322,7 @@ end)
 
 -- (an update, a step back and a new login with the released code itself; each side of it names its own version)
 test("299 no version look: a driver who updates or steps back in the middle of a session is listed at every second", function()
-	for _, way in ipairs({ { "2.6.4", "now" }, { "2.9.5", "now" }, { "now", "2.9.5" }, { "2.9.5", "2.9.6" }, { "2.9.6", "2.9.5" } }) do
+	for _, way in ipairs({ { "2.6.4", "now" }, { "2.9.5", "now" }, { "2.9.31", "now" }, { "now", "2.9.5" }, { "2.9.5", "2.9.6" }, { "2.9.6", "2.9.5" } }) do
 		local dirs, have = {}, true
 		for _, ver in ipairs(way) do
 			if ver ~= "now" then
@@ -336,16 +333,11 @@ test("299 no version look: a driver who updates or steps back in the middle of a
 		end
 		if have then
 			local w, r = world(12)
-			local c = Swarm.addClient(w, ANA, { light = true, driver = true, addonDirs = dirs[way[1]], saved = { Wuber = { vig = true, vigSeen = true } } })
+			local c = Swarm.addClient(w, ANA, { light = true, driver = true, addonDirs = dirs[way[1]] })
 			local function drive()
 				c.W.SetLocalDriver(function() return { dest = SPOT, mapID = 1413, x = 0.62, y = 0.37, price = PRICE, service = "Ana Rides", state = "open", team = 1, seats = 4, queue = 0 } end)
 				if c.W.SetRuleset then c.W.SetRuleset("EU-PvE") end
-				if c.W.VigProof then
-					V.use(c.W)
-					c.W.db.vigProofs = { [c.W.myKey] = "1.x" }
-					c.W.VigProof()
-					V.give(c.W)
-				end
+				Old.fill(c.W)
 				c.W.SendBeacon()
 			end
 			drive()

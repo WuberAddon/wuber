@@ -252,8 +252,8 @@ test("glow up: the stack: glow above shades above mark, small stars with both, t
 	eq(h:GetWidth() .. "x" .. h:GetHeight(), bigW .. "x" .. bigH, "the big stars' holder with nothing under it")
 	eq(GL.starPx(false), 18, "the big star: 14 px boosted 1.25 times")
 	eq(GL.starPx(true), 13, "the small star: 10 px boosted 1.25 times")
-	-- a VIG crown under it, then the shades: crown < shades < glow, small size with both
-	W.IsVig = function(k) return k == key end -- stub: W.IsVig reads the shipped VIG list; the test driver is on no list
+	-- a founder's crown under it, then the shades: crown < shades < glow, small size with both
+	W.IsCreator = function(k) return k == key end -- stub: the test driver is on no list
 	P.Sweep()
 	W.BallerMark(BOB, "2")
 	P.GlowSweep()
@@ -676,7 +676,7 @@ test("glow up: every tier shows exactly five stars, never fewer, also at 1 and 9
 	end
 	-- the same on a stack with shades under it (small stars): still five
 	local h = litHolder(obs, names[1], 6)
-	W.IsVig = function(k) return k == W.Key(names[1]) end -- stub: W.IsVig reads the shipped VIG list; the test driver is on no list
+	W.IsCreator = function(k) return k == W.Key(names[1]) end -- stub: the test driver is on no list
 	P.Sweep()
 	W.BallerMark(names[1], "2")
 	P.GlowSweep()

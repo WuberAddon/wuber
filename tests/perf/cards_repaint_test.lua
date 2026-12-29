@@ -33,8 +33,8 @@ local STEPS = {
 	{ fav = true, badge = "bolt" },
 	{ fav = true, badge = "bolt", danger = 1 },
 	{ badge = "star", danger = 2, rank = 3 },
-	{ badge = "star", danger = 2, rank = 3, vig = true },
-	{ badge = "star", danger = 2, rank = 3, vig = true, creator = true },
+	{ badge = "star", danger = 2, rank = 3, state = "busy" },
+	{ badge = "star", danger = 2, rank = 3, creator = true },
 	{ creator = true, state = "paused" },
 	{ danger = 1 },
 	{ },
@@ -43,7 +43,7 @@ local WIDTHS = { 340, 260 }
 
 local function fill(r, CM, favs, c, step, i)
 	favs["farra" .. i] = step.fav == true
-	local d = driver(i, { badge = step.badge, danger = step.danger, rank = step.rank, vig = step.vig, creator = step.creator, state = step.state })
+	local d = driver(i, { badge = step.badge, danger = step.danger, rank = step.rank, creator = step.creator, state = step.state })
 	c.view = d
 	CM.fillCard(c, d)
 end
@@ -107,12 +107,12 @@ test("perf cards: a repaint of 20 cards that changes nothing makes far fewer gam
 	T.clean(w)
 end)
 
--- (2.8.2) twenty cards the way a busy list has them: ranks with their medals, founders, VIGs, badges, hot summon spots,
+-- (2.8.2) twenty cards the way a busy list has them: ranks with their medals, founders, badges, hot summon spots,
 -- long names that put the marks under the words. A steady refresh, and a tick where only a timer text changes.
 local MIXED = { STEPS[5], STEPS[6], STEPS[7], STEPS[4], STEPS[3], STEPS[2], STEPS[8], STEPS[1] }
 local function mixedDriver(i, heard)
 	local step = MIXED[(i - 1) % #MIXED + 1]
-	local d = driver(i, { badge = step.badge, danger = step.danger, rank = step.rank, vig = step.vig, creator = step.creator, state = step.state, heard = heard })
+	local d = driver(i, { badge = step.badge, danger = step.danger, rank = step.rank, creator = step.creator, state = step.state, heard = heard })
 	if i % 5 == 0 then d.service = "A Very Long Service Name For Drivers " .. i end
 	return d, step
 end
@@ -176,7 +176,7 @@ test("perf cards: marks that move between the line and the box under the words l
 			for round = 1, 2 do
 				for si, step in ipairs(MIXED) do
 					favs["farra1"] = step.fav == true
-					local d = driver(1, { badge = step.badge, danger = step.danger, rank = step.rank, vig = step.vig, creator = step.creator, state = step.state, service = name })
+					local d = driver(1, { badge = step.badge, danger = step.danger, rank = step.rank, creator = step.creator, state = step.state, service = name })
 					used.view = d
 					CM.fillCard(used, d)
 					CM.fillCard(used, d)

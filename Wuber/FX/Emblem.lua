@@ -451,7 +451,7 @@ local function placeSelf()
 	if api(IsMounted) == true then up = up + 22 end
 	local P = plates()
 	local crown = P and P.SelfCrown and P.SelfCrown()
-	if crown and crown:IsShown() then -- (2.8.2) your own crown (a founder's preview, a VIG Pioneer's own) is over the head: the emblem sits above it (crown is 46 high)
+	if crown and crown:IsShown() then -- (2.8.2) your own crown (a founder's preview) is over the head: the emblem sits above it (crown is 46 high)
 		local _, _, _, _, cy = crown:GetPoint(1)
 		cy = W.Num(cy)
 		if cy then up = math.max(up, cy + 46 + E.LOOKS[look()].lift) end

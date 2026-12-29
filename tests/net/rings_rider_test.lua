@@ -398,20 +398,17 @@ READERS["UI/Bird.lua"] = 1
 READERS["Net/DriverList.lua"] = 11
 READERS["UI/Driver/Demand.lua"] = 2
 
--- (2.9.6, Net/Vig.lua: the question for a VIG proof is a send: it skips told rows. Its other line only moves a row between the
--- listed and the hidden ones, where W.IsHidden says. Net/Beacons.lua W.HeardDriver, one line for what five files asked by
+-- (2.9.9, Net/Beacons.lua settle: it only moves a row between the listed and the hidden ones, where W.IsHidden says: nothing is
+-- sent, saved, counted, picked or booked by it. Net/Beacons.lua W.HeardDriver, one line for what five files asked by
 -- themselves, "is this another Wuber driver": as before a told row counts, which only means no automatic answer, no lead, no
 -- place in my queue, no "busy" mark and no thank-you card: never a toast, save, send, count, auto-pick or booking.)
--- (W.VigOther, the third line: whether a row belongs to the same sender as the proof. It compares and answers yes or no, a told
--- row included: nothing is sent, saved, counted, picked or booked by it.)
 -- (Net/Beacons.lua hourLook: takes the WUBER HOUR mark off every row when the hour is over; a told row never has one: nothing is
 -- sent, saved, counted, picked or booked.)
-READERS["Net/Vig.lua"] = 3
 -- (Net/Beacons.lua, SETTINGS "ruleset": the player picked the realm type, and the rows whose driver said another one with their own
 -- word go; a told row has no such word and stays until its driver is heard: nothing is saved, sent or counted from it)
 -- (the same place, a wrong pick put right: a row with no word of its own gets the new type, a told row too, whose type is always
 -- mine: nothing is sent, counted, picked or booked by it)
-READERS["Net/Beacons.lua"] = READERS["Net/Beacons.lua"] + 4
+READERS["Net/Beacons.lua"] = READERS["Net/Beacons.lua"] + 5
 READERS["Net/Heard.lua"] = READERS["Net/Heard.lua"] - 1
 for _, rel in ipairs({ "Drive/AutoLines.lua", "Drive/Leads.lua", "Drive/Queue.lua", "Net/BusyZones.lua" }) do READERS[rel] = nil end
 
@@ -441,11 +438,6 @@ READERS["Net/ChannelSpread.lua"] = 7
 -- held are looked at again and the lists are told once. It goes by the driver's own word alone, a told row has no such record: nothing
 -- is sent, saved, counted, picked or booked by it.)
 READERS["Net/Beacons.lua"] = READERS["Net/Beacons.lua"] + 2
-
--- (2.9.8, Net/Beacons.lua W.VigStanding: asks W.DriverList.FreeOnly about the one row it is given, and reads no table. A told row can be
--- given; it stands behind every row heard first-hand before this is asked (W.OwnWordFirst, the lists' own rule), and a booking leaves it
--- out: nothing is sent, saved, counted, picked or booked by it.)
-READERS["Net/Beacons.lua"] = READERS["Net/Beacons.lua"] + 1
 
 -- (2.9.11, Net/ChannelScale.lua "Both names", seven lines. Whether a driver lives on my second name, whether one is heard on a name,
 -- and whether another driver's word is what I would say too: they go by what was heard on a channel from the driver, which a told row

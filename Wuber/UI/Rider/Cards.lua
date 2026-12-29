@@ -11,7 +11,7 @@
 --   c.rankChip stays); cardMarks counts its width on the name's line. buildCard(group) makes the row in that group (a plain frame: in a one-row card of its own, flat: T.FlatCard);
 --   fillCard(c, d, glow, hold) lays the group out again unless hold is true (the caller then calls group:Layout()).
 -- API: UI.IsFav, UI.ToggleFav, UI.HideDriver, UI.HeartButton, UI.DangerOf, UI.DangerLine
--- Internals: applySearch, buildCard, buildForYou, buildSearch, chipFor, fillCard, flip, forYouTileTitle, forYouVisible, heartButton, isFav, layoutForYou, matches, medalLook, glowLook, paintVigSurface, put,
+-- Internals: applySearch, buildCard, buildForYou, buildSearch, chipFor, fillCard, flip, forYouTileTitle, forYouVisible, heartButton, isFav, layoutForYou, matches, medalLook, glowLook, put,
 --   updatedText, heardText (driver list: "heard 2 min ago" after 130 s), shieldChip, usualSummon (FEAT-01 b: "about 45 sec" for an open driver with nobody waiting who sends
 --   their average summon; the list card's right-hand line says "Usually about 45 sec", Confirm's grey line ends with it)
 -- Uses: UI.Kit
@@ -238,230 +238,8 @@ local function creatorLook(c, on)
 	if c.royal then flip(c.royal.chip, on) end
 end
 
--- (2.9.1 Part G) VIG gold row/header styling: derived from the active theme's gold family with a WCAG luminance
--- safety floor so every skin (Classic, all 9 living skins with Glass 0/20/40, Daylight Deluxe, Colorblind safe, and
--- static themes) keeps >= 4.5:1 contrast. Fully static (no flashing, no sparkles, still in Reduce motion).
-local function vigIsColorblind()
-	return type(T.Skins) == "table" and type(T.Skins.IsColorblind) == "function" and T.Skins.IsColorblind() == true
-end
-
-local function vigChan(v)
-	if v <= 0.03928 then return v / 12.92 end
-	return ((v + 0.055) / 1.055) ^ 2.4
-end
-local function vigLum(rgb)
-	return 0.2126 * vigChan(rgb[1]) + 0.7152 * vigChan(rgb[2]) + 0.0722 * vigChan(rgb[3])
-end
-local function vigContrast(a, b)
-	local l1, l2 = vigLum(a), vigLum(b)
-	if l1 < l2 then l1, l2 = l2, l1 end
-	return (l1 + 0.05) / (l2 + 0.05)
-end
-local function vigMix(bg, fg, a)
-	return { bg[1] + (fg[1] - bg[1]) * a, bg[2] + (fg[2] - bg[2]) * a, bg[3] + (fg[3] - bg[3]) * a }
-end
-local function vigEnsure(fg, bg, minRatio)
-	if vigContrast(fg, bg) >= minRatio then return fg end
-	local target = vigLum(bg) > 0.5 and { 0, 0, 0 } or { 1, 1, 1 }
-	local lo, hi = 0, 1
-	for _ = 1, 12 do
-		local mid = (lo + hi) * 0.5
-		if vigContrast(vigMix(fg, target, mid), bg) >= minRatio then
-			hi = mid
-		else
-			lo = mid
-		end
-	end
-	local out = vigMix(fg, target, hi)
-	return { out[1], out[2], out[3], fg[4] or 1 }
-end
-
 local function initialToken()
 	return (type(T.IsLiving) == "function" and T.IsLiving()) and "white" or "accent"
-end
-
-local function setVigTextColor(fs, r, g, b, a, fallbackToken)
-	if not fs then return end
-	if fs.wuberVigOrigColor == nil then
-		fs.wuberVigOrigColor = fs.wuberColor or fallbackToken
-	end
-	fs:SetTextColor(r, g, b, a or 1)
-	fs.wuberColor = nil
-end
-
-local function restoreVigTextColor(fs, fallbackToken)
-	if not fs then return end
-	local tok = fs.wuberVigOrigColor or fallbackToken
-	fs.wuberVigOrigColor = nil
-	if tok then
-		fs:SetTextColor(T.RGB(tok))
-		fs.wuberColor = tok
-	end
-end
-
-local function vigPalette(baseTok)
-	local light = type(T.IsLight) == "function" and T.IsLight() == true
-	local gr, gg, gb = T.RGB("gold")
-	local lr, lg, lb = T.RGB("goldLight")
-	if light then
-		-- Light skins (Daylight Deluxe, Daylight, Parchment, Rose): warm sunlit cream-gold paper fill
-		-- (brighter than panel so gold/amber/muted chips and text keep >= 4.5:1 even at Glass 40%).
-		local cr, cg, cb = T.RGB("card")
-		local pr, pg, pb = T.RGB("goldPress")
-		local mr, mg, mb = T.RGB("muted")
-		local fill = { cr + (1.0 - cr) * 0.25, cg + (0.94 - cg) * 0.25, cb + (0.68 - cb) * 0.25, 0.96 }
-		local title = vigEnsure({ pr, pg, pb, 1 }, fill, 5.0)
-		local sub = vigEnsure({ pr + (mr - pr) * 0.28, pg + (mg - pg) * 0.28, pb + (mb - pb) * 0.28, 1 }, fill, 5.0)
-		local price = vigEnsure({ pr, pg, pb, 1 }, fill, 5.0)
-		return {
-			light = true,
-			fill = fill,
-			frame = { gr, gg, gb, 0.90 },
-			frameIn = { gr, gg, gb, 0.35 },
-			title = title,
-			sub = sub,
-			price = price,
-			disc = { gr, gg, gb, 0.20 },
-			chipTok = "goldPress",
-			whTok = "goldPress",
-		}
-	end
-	-- Dark skins (Classic, all dark living skins, Colorblind safe, dark static themes):
-	-- Warm dark gold-tinted fill over the dark surface, crisp Wuber gold rounded frame, and gold-on-dark text.
-	local br, bg, bb = T.RGB(baseTok or "panel")
-	local wr, wg, wb = T.RGB("white")
-	local bLum = 0.2126 * br + 0.7152 * bg + 0.0722 * bb
-	local sr, sg, sb = br * 0.55 + bLum * 0.45, bg * 0.55 + bLum * 0.45, bb * 0.55 + bLum * 0.45
-	local k = 0.14
-	local fill = { sr + (gr - sr) * k, sg + (gg - sg) * k, sb + (gb - sb) * k, 0.90 }
-	local title = vigEnsure({ lr, lg, lb, 1 }, fill, 5.0)
-	local sub = vigEnsure({ lr + (wr - lr) * 0.30, lg + (wg - lg) * 0.30, lb + (wb - lb) * 0.30, 1 }, fill, 5.0)
-	local price = vigEnsure({ gr, gg, gb, 1 }, fill, 5.0)
-	return {
-		light = false,
-		fill = fill,
-		frame = { gr, gg, gb, 0.95 },
-		frameIn = { gr, gg, gb, 0.42 },
-		title = title,
-		sub = sub,
-		price = price,
-		disc = { gr, gg, gb, 0.22 },
-		chipTok = "amber",
-		whTok = "gold",
-	}
-end
-
-local function makeRoundedEdge(frame, col, layer, sub, out)
-	local e = T.Rounded(frame, col, T.CORNER.radius, layer, sub, out)
-	for _, t in pairs(e.parts) do t:SetTexture(T.MEDIA .. "rounded_edge") end
-	return e
-end
-
-local function applyVigSurface(frame, on, opts)
-	if not frame then return end
-	on = on and true or false
-	opts = opts or frame.vigOpts or {}
-	frame.vigOpts = opts
-	local theme = T.activeTheme or "classic"
-	local cb = vigIsColorblind()
-	if frame.vigStateOn == on and (not on or (frame.vigTheme == theme and frame.vigCB == cb)) then return end
-	if not on and not frame.vigEverOn then
-		frame.vigStateOn = false
-		return
-	end
-	frame.vigStateOn, frame.vigTheme, frame.vigCB = on, theme, cb
-	frame.vigOn = on
-	if on then
-		frame.vigEverOn = true
-		local pal = vigPalette(opts.base)
-		if not frame.vigFill then
-			frame.vigFill = T.Rounded(frame, pal.fill, T.CORNER.radius, "BACKGROUND", opts.fillSub or 0)
-			if type(T.Glass) == "function" then T.Glass(frame.vigFill) end
-			frame.vigEdgeIn = makeRoundedEdge(frame, pal.frameIn, "ARTWORK", 1, -1)
-			frame.vigEdge = makeRoundedEdge(frame, pal.frame, "ARTWORK", 2, 0)
-			if type(T.OnTheme) == "function" then
-				frame.vigThemeKey = {}
-				T.OnTheme(frame.vigThemeKey, function()
-					if frame.vigOn then
-						frame.vigStateOn = nil
-						applyVigSurface(frame, true, frame.vigOpts)
-					end
-				end)
-			end
-		end
-		frame.vigFill:SetColor(pal.fill, pal.fill[4])
-		frame.vigFill:SetShown(true)
-		frame.vigEdgeIn:SetColor(pal.frameIn, pal.frameIn[4])
-		frame.vigEdgeIn:SetShown(true)
-		frame.vigEdge:SetColor(pal.frame, pal.frame[4])
-		frame.vigEdge:SetShown(true)
-		setVigTextColor(opts.title, pal.title[1], pal.title[2], pal.title[3], pal.title[4], "white")
-		if opts.subs then
-			for i = 1, #opts.subs do
-				setVigTextColor(opts.subs[i], pal.sub[1], pal.sub[2], pal.sub[3], pal.sub[4], "muted")
-			end
-		end
-		if opts.sub then setVigTextColor(opts.sub, pal.sub[1], pal.sub[2], pal.sub[3], pal.sub[4], "muted") end
-		if opts.note then setVigTextColor(opts.note, pal.sub[1], pal.sub[2], pal.sub[3], pal.sub[4], "muted") end
-		if opts.disc then opts.disc:SetVertexColor(pal.disc[1], pal.disc[2], pal.disc[3], pal.disc[4]) end
-		if opts.avatarInitial then setVigTextColor(opts.avatarInitial, pal.title[1], pal.title[2], pal.title[3], pal.title[4], "accent") end
-		if opts.price then setVigTextColor(opts.price, pal.price[1], pal.price[2], pal.price[3], pal.price[4], "gold") end
-		if frame.vig and frame.vig.chip and frame.vig.chipTok ~= pal.chipTok then
-			frame.vig.chip:SetBadge(W.L["VIG"], pal.chipTok)
-			frame.vig.chipTok = pal.chipTok
-		end
-		if frame.whChip and frame.whChip.cardUp then
-			local whText = W.L["WUBER HOUR"]
-			if frame.whChipTok ~= pal.whTok or frame.whChipText ~= whText then
-				frame.whChip:SetBadge(whText, pal.whTok)
-				frame.whChipTok, frame.whChipText = pal.whTok, whText
-			end
-		end
-	else
-		if frame.vigFill then frame.vigFill:SetShown(false) end
-		if frame.vigEdgeIn then frame.vigEdgeIn:SetShown(false) end
-		if frame.vigEdge then frame.vigEdge:SetShown(false) end
-		restoreVigTextColor(opts.title, "white")
-		if opts.subs then
-			for i = 1, #opts.subs do
-				restoreVigTextColor(opts.subs[i], "muted")
-			end
-		end
-		if opts.sub then restoreVigTextColor(opts.sub, "muted") end
-		if opts.note then restoreVigTextColor(opts.note, "muted") end
-		if opts.disc then opts.disc:SetVertexColor(T.C.accent[1], T.C.accent[2], T.C.accent[3], 0.18) end
-		if opts.avatarInitial then
-			opts.avatarInitial.wuberVigOrigColor = nil
-			local tok = initialToken()
-			opts.avatarInitial.wuberColor = tok
-			opts.avatarInitial:SetTextColor(T.RGB(tok))
-		end
-		if opts.price then restoreVigTextColor(opts.price, "gold") end
-		if frame.vig and frame.vig.chip and frame.vig.chipTok ~= "amber" then
-			frame.vig.chip:SetBadge(W.L["VIG"], "amber")
-			frame.vig.chipTok = "amber"
-		end
-		if frame.whChip and frame.whChip.cardUp and frame.whChipTok ~= "gold" then
-			local whText = W.L["WUBER HOUR"]
-			frame.whChip:SetBadge(whText, "gold")
-			frame.whChipTok, frame.whChipText = "gold", whText
-		end
-	end
-end
-
-local function vigLook(c, on, vigGold)
-	on = on and true or false
-	local chipTok = (vigGold and type(T.IsLight) == "function" and T.IsLight() == true) and "goldPress" or "amber"
-	if on and not c.vig then
-		local chip = T.Badge(c, W.L["VIG"], chipTok)
-		overCard(chip, c)
-		T.Tip(chip, W.L["VIG"], W.L["Very Important Geezer"])
-		c.vig = { chip = chip, chipTok = chipTok }
-	elseif on and c.vig and c.vig.chipTok ~= chipTok then
-		c.vig.chip:SetBadge(W.L["VIG"], chipTok)
-		c.vig.chipTok = chipTok
-	end
-	if c.vig then flip(c.vig.chip, on) end
 end
 
 -- (2.4 / 2.9.2) the driver's verified summon rank chip: plain grey T.Badge for rungs 1..8, gold chip + gold name for top ranks (rung >= 9, 5,000+)
@@ -518,16 +296,15 @@ local function medalLook(c, d)
 		c.medal = FXm.TitleEmblem(c, ROWK.medal, ROWK.medal)
 	end
 	if c.medal then
-		-- (2.8.2) the same medal (title and gold) is not set again; c.medalUp is what the medal says after the last set
+		-- (2.8.2) the same medal is not set again; c.medalUp is what the medal says after the last set
 		if id then
-			local gold = d.vig and not d.creator and true or false
-			if c.medalId ~= id or c.medalGold ~= gold then
-				c.medalId, c.medalGold = id, gold
-				c.medal:SetTitle(id, gold)
+			if c.medalId ~= id then
+				c.medalId = id
+				c.medal:SetTitle(id)
 				c.medalUp = c.medal:IsShown() and true or false
 			end
 		elseif c.medalUp ~= false then
-			c.medalId, c.medalGold, c.medalUp = nil, nil, false
+			c.medalId, c.medalUp = nil, false
 			c.medal:Hide()
 		end
 	end
@@ -569,7 +346,6 @@ local function buildCard(parent)
 	-- (2.9.1 RC) a living skin's accent on its own 18% disc stays under 4.5:1 (and the row's Glass shows the sheet's
 	-- drifting layers through it): there the letter takes the words' own colour; the other looks keep the accent letter
 	local function initialColour()
-		if av.initial.wuberVigOrigColor ~= nil then return end
 		local tok = initialToken()
 		av.initial.wuberColor = tok
 		av.initial:SetTextColor(T.RGB(tok))
@@ -614,7 +390,6 @@ local function buildCard(parent)
 		if d.creator then lines = lines .. W.L[" A Wuber founder. Wuber was made by this driver's team."] end
 		local look = T.PioneerLook(d.key) -- the shipped list only; a founder: none
 		if look then lines = lines .. " " .. (T.PioneerTip(d.key, look) or T.PIONEER[look].tip) .. "." end
-		if d.vig then lines = lines .. " " .. W.L["Very Important Geezer"] .. "." end
 		local LB = W.Mod("UI.Rider.ListBar")
 		local noteOf = LB and LB.NoteOf
 		local note = noteOf and noteOf(d)
@@ -641,16 +416,14 @@ end
 local function cardMarks(c, d)
 	local av = c.avatar
 	local id = d.badge
-	local gold = d.vig and not d.creator
-	local mkey = id and (id .. (gold and "_gold" or "")) or nil
-	if mkey and mkey ~= c.badgeId then
+	if id and id ~= c.badgeId then
 		if c.mark then c.mark:Hide() end
 		c.markAt = nil
 		c.marks = c.marks or {}
-		c.mark = c.marks[mkey] or T.DriverBadge(av, id, T.ROW.disc, true, gold)
-		c.marks[mkey] = c.mark
-		c.badgeId = mkey
-	elseif not mkey and c.mark then
+		c.mark = c.marks[id] or T.DriverBadge(av, id, T.ROW.disc, true)
+		c.marks[id] = c.mark
+		c.badgeId = id
+	elseif not id and c.mark then
 		c.mark:Hide()
 		c.markAt = nil
 		c.badgeId = nil
@@ -662,17 +435,6 @@ local function cardMarks(c, d)
 		c.crownMark:SetPoint("CENTER", av, "CENTER")
 	end
 	if c.crownMark then flip(c.crownMark, crown) end
-	-- a VIG (not founder) with no badge picked: the gold crown's rest frame stands in the disc
-	local vigCrown = gold and id == nil
-	if vigCrown and not c.vigCrownMark then
-		local t = av:CreateTexture(nil, "OVERLAY")
-		t:SetSize(T.ROW.disc - 4, T.ROW.disc - 4)
-		t:SetPoint("CENTER", av, "CENTER")
-		t:SetTexture(T.MEDIA .. "fx\\crown_gold")
-		t:SetTexCoord(2 / 512, 62 / 512, 2 / 256, 62 / 256)
-		c.vigCrownMark = t
-	end
-	if c.vigCrownMark then flip(c.vigCrownMark, vigCrown) end
 	local has = id ~= nil and c.mark ~= nil
 	if has and c.markAt ~= c.mark then -- placed and shown once per badge: the picture's centre never moves
 		c.mark:ClearAllPoints()
@@ -681,7 +443,7 @@ local function cardMarks(c, d)
 		c.markAt = c.mark
 	end
 	flip(av.disc, not has)
-	flip(av.initial, not has and not crown and not vigCrown)
+	flip(av.initial, not has and not crown)
 	local initial = initialOf((S(d.name) and W.ShowName(S(d.name), "driver", "as")) or (S(d.service) and W.ShowService(S(d.service), S(d.name))) or d.who)
 	if av.initialShown ~= initial then
 		av.initialShown = initial
@@ -693,20 +455,17 @@ local function cardMarks(c, d)
 	-- room there: the second line then runs under them, up to the chevron. A name too long for that keeps its own
 	-- column: the price, the heart and the chevron stand together at the row's middle, as wide as they are.
 	local chip = (d.creator and c.royal and c.royal.chip) or nil
-	local vchip = (d.vig and c.vig and c.vig.chip) or nil
 	local rchip = (c.rankChip and c.rankUp == true) and c.rankChip or nil
 	-- (2.9.1) WUBER HOUR badge on Rider list rows
 	local whchip
 	if d.wuberHour == true then
 		local whText = W.L["WUBER HOUR"]
-		local vigGold = d.vig == true and not d.creator
-		local whTok = (vigGold and type(T.IsLight) == "function" and T.IsLight() == true) and "goldPress" or "gold"
 		if not c.whChip then
-			c.whChip = T.Badge(c, whText, whTok)
-			c.whChipTok, c.whChipText = whTok, whText
-		elseif c.whChipTok ~= whTok or c.whChipText ~= whText then
-			c.whChip:SetBadge(whText, whTok)
-			c.whChipTok, c.whChipText = whTok, whText
+			c.whChip = T.Badge(c, whText, "gold")
+			c.whChipText = whText
+		elseif c.whChipText ~= whText then
+			c.whChip:SetBadge(whText, "gold")
+			c.whChipText = whText
 		end
 		flip(c.whChip, true)
 		whchip = c.whChip
@@ -728,7 +487,6 @@ local function cardMarks(c, d)
 	end
 	tw = math.max(tw, c.titleFitW or 0)
 	local cw = chip and (N(chip:GetWidth()) or 60) + ROWK.gap or 0
-	local vw = vchip and (N(vchip:GetWidth()) or 40) + ROWK.gap or 0
 	local rw = rchip and (N(rchip:GetWidth()) or 60) + ROWK.gap or 0
 	local whw = whchip and (N(whchip:GetWidth()) or 76) + ROWK.gap or 0
 	local function roomFor(rightW) return math.max(40, c.group.width - c.textX - (rightW + T.ROW.gap) - T.ROW.pad) end
@@ -778,7 +536,7 @@ local function cardMarks(c, d)
 	c.below = nil
 	local avail = roomFor(c.rightW) - (onLine and (ROWK.lead + block) or 0)
 	local used = tw
-	local chipBelow, vchipBelow, rchipBelow, whBelow, medalBelow = false, false, false, false, false
+	local chipBelow, rchipBelow, whBelow, medalBelow = false, false, false, false
 	-- (2.8.2) a mark that stands on the name's line is anchored by put (written once); one that goes under the words is
 	-- anchored in the box below (put again) or, when it is alone down there, by the card's layout
 	-- (2.9.0) the medal and the GLOW UP badge go together: on the name's line, or both under the words
@@ -804,23 +562,9 @@ local function cardMarks(c, d)
 			chipBelow = true
 		end
 	end
-	if vchip then
-		if not medalBelow and not chipBelow and used + vw <= avail then
-			if chip then
-				put(c, vchip, "LEFT", chip, "RIGHT", ROWK.gap, 0)
-			else
-				put(c, vchip, "LEFT", c.title, "LEFT", used + ROWK.gap, 0)
-			end
-			used = used + vw
-		else
-			vchipBelow = true
-		end
-	end
 	if rchip then
-		if not chipBelow and not vchipBelow and not medalBelow and used + rw <= avail then
-			if vchip then
-				put(c, rchip, "LEFT", vchip, "RIGHT", ROWK.gap, 0)
-			elseif chip then
+		if not chipBelow and not medalBelow and used + rw <= avail then
+			if chip then
 				put(c, rchip, "LEFT", chip, "RIGHT", ROWK.gap, 0)
 			else
 				put(c, rchip, "LEFT", c.title, "LEFT", used + ROWK.gap, 0)
@@ -831,11 +575,9 @@ local function cardMarks(c, d)
 		end
 	end
 	if whchip then
-		if not chipBelow and not vchipBelow and not rchipBelow and not medalBelow and used + whw <= avail then
+		if not chipBelow and not rchipBelow and not medalBelow and used + whw <= avail then
 			if rchip then
 				put(c, whchip, "LEFT", rchip, "RIGHT", ROWK.gap, 0)
-			elseif vchip then
-				put(c, whchip, "LEFT", vchip, "RIGHT", ROWK.gap, 0)
 			elseif chip then
 				put(c, whchip, "LEFT", chip, "RIGHT", ROWK.gap, 0)
 			else
@@ -849,7 +591,6 @@ local function cardMarks(c, d)
 	if medalBelow and medal then items[#items + 1] = medal end
 	if medalBelow and glow then items[#items + 1] = glow end
 	if chipBelow then items[#items + 1] = chip end
-	if vchipBelow then items[#items + 1] = vchip end
 	if rchipBelow then items[#items + 1] = rchip end
 	if whBelow then items[#items + 1] = whchip end
 	if pbox then items[#items + 1] = pbox end
@@ -1076,22 +817,11 @@ local function fillCard(c, d, glow, hold)
 	c.dangerLevel, c.dangerSecs = UI.DangerOf(d)
 	shieldChip(c, c.dangerLevel)
 	c.blockW = pw + ROWK.price + ROWK.heart + (c.dangerLevel >= 1 and c.shieldW + ROWK.shield or 0)
-	local vigGold = d.vig == true and not d.creator
 	creatorLook(c, d.creator)
-	vigLook(c, d.vig, vigGold)
 	rankLook(c, d.rank)
 	medalLook(c, d)
 	glowLook(c, d)
 	cardMarks(c, d)
-	if not c.vigOpts then
-		c.vigOpts = {
-			base = "panel", fillSub = 0,
-			title = c.title, subs = { c.sub }, price = c.price,
-			disc = c.avatar and c.avatar.disc,
-			avatarInitial = c.avatar and c.avatar.initial,
-		}
-	end
-	applyVigSurface(c, vigGold, c.vigOpts)
 	local alpha = c.disabled and ROWK.paused or 1
 	if c.alphaSet ~= alpha then -- (2.8.2) written when it changes; Home's fade-ins say so when they move it (c.alphaSet)
 		c.alphaSet = alpha
@@ -1455,7 +1185,6 @@ Mod.isFav = isFav
 Mod.layoutForYou = layoutForYou
 Mod.matches = matches
 Mod.found = found
-Mod.paintVigSurface = applyVigSurface
 Mod.updatedText = updatedText
 Mod.heardText = heardText
 Mod.usualSummon = usualSummon

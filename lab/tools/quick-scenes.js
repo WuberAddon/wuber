@@ -22,7 +22,7 @@ const SECS_PER_SCENE = 5;
 const RULES = [
   { match: /^Wuber\/UI\/Rider\/Home/, scenes: ['home', 'home_search'] },
   { match: /^Wuber\/UI\/Rider\/ListBar/, scenes: ['home', 'home_search'] },
-  { match: /^Wuber\/UI\/Rider\/Cards/, scenes: ['home', 'home_vig'] },
+  { match: /^Wuber\/UI\/Rider\/Cards/, scenes: ['home'] },
   { match: /^Wuber\/UI\/Rider\/HeardRows/, scenes: ['home_heard_few'] },
   { match: /^Wuber\/UI\/Rider\/Booking/, scenes: ['confirm'] },
   { match: /^Wuber\/UI\/Rider\/Confirm/, scenes: ['confirm', 'portal'] },

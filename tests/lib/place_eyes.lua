@@ -10,7 +10,7 @@
 return function(T)
 local Eyes = {}
 local H = T.H
-local V = dofile(T.dir .. "/lib/vig.lua")
+local V = dofile(T.dir .. "/lib/hear.lua")
 -- id = { name, parent, continent, x from, y from, x to, y to } (yards, x north, y west)
 local ZONES = {
 	[1411] = { "Durotar", 1414, 1, -1716.7, -7250, 1808.3, -1962.5 }, [1412] = { "Mulgore", 1414, 1, -3835.4, -3675, 266.7, 2479.2 },

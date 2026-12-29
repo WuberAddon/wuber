@@ -229,9 +229,8 @@ test("ui.driver.demand 2.9.2: open Kargath driver in Simple mode with active rid
 	ok(ps and ps.frame:IsShown(), "Places screen is visible")
 	ok(#ps.rows >= 2, "rows built for heard places")
 	ok(ps.rows[1].place.wuberText:find("Thunder Bluff", 1, true), "Thunder Bluff ranked first: " .. tostring(ps.rows[1].place.wuberText))
-	-- Zero mentions of VIG or "free" anywhere in visible Places text
+	-- Zero mentions of "free" anywhere in visible Places text
 	local allVis = table.concat(a:visibleTexts(), " | "):lower()
-	ok(not allVis:find("vig", 1, true), "never mentions VIG on Places screen")
 	ok(not allVis:find("free", 1, true), "never says free on Places screen")
 	-- Test sort chips: "Most waiting" and "No driver yet"
 	a:clickOn(ps.chips[2])

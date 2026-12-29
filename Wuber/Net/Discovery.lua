@@ -1496,7 +1496,7 @@ end
 -- is open, she is a favourite or at a watched place, or this is a founder's client. An open driver answers with her D and
 -- stays; a closed one does not answer, and her row lapses when it always did: no row lives longer than before unless the
 -- driver herself said she is open. A ring member (her row is the ring's) and a row told by another driver are not asked.
--- (2.9.20) While the window is open, a favourite or a driver with a mark who was heard on the channel is asked in the same way, before
+-- (2.9.20) While the window is open, a favourite who was heard on the channel is asked in the same way, before
 -- the row lapses: a channel left behind, or a D that did not come, else left them to what other drivers' tables say.
 NETK.KEEP_ASK = 90
 NETK.KEEP_LOOK = 5 -- seconds between two looks for such rows
@@ -1511,7 +1511,7 @@ keepAlive = function(t)
 			and t - (d.heard or 0) >= ttl - NETK.KEEP_ASK then
 			local q = fb.qAt[key]
 			if not (q and q >= at) and not BaseMod.away(key, t) then due[#due + 1] = d end
-		elseif lapsed and not d.told and d.via ~= "WHISPER" and d.heard and (W.IsVig(key) or W.IsFav(key)) and lapsed(d, t + NETK.KEEP_ASK) then
+		elseif lapsed and not d.told and d.via ~= "WHISPER" and d.heard and W.IsFav(key) and lapsed(d, t + NETK.KEEP_ASK) then
 			local q = fb.qAt[key]
 			if not (q and q >= d.heard) and not BaseMod.away(key, t) then due[#due + 1] = d end
 		end

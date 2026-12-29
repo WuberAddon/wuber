@@ -1,16 +1,16 @@
--- 2.9.9, looked at from outside: the short fixed list in Net/Vig.lua. One entry is one character: a side, a server and a name.
+-- 2.9.9, looked at from outside: the short fixed list in Net/Beacons.lua. One entry is one character: a side, a server and a name.
 -- Everybody else stays listed, whatever they share with an entry; a ride and a raincheck go on; a list that is empty or that
 -- can't be read leaves everybody listed; a message costs next to nothing. The names here are invented.
 -- Loaded by tests/run.lua with its helper table T; lua tests/run.lua "299 list look".
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
-local V = dofile(T.dir .. "/lib/vig.lua")
+local V = dofile(T.dir .. "/lib/hear.lua")
 local Swarm = dofile(T.dir .. "/lib/swarm.lua")(H)
 local release = dofile(T.dir .. "/lib/release_dir.lua")(T)
 local ANA, RIDER, KEY = "Ana Smith", "Gold Rider", "ana smith"
 
 local function hex(W, text)
-	return (W.Mod("Core.Proof").Sha256(text):sub(1, 16):gsub(".", function(c) return ("%02x"):format(c:byte()) end))
+	return (W.Mod("Net.Counts").Sha256(text):sub(1, 16):gsub(".", function(c) return ("%02x"):format(c:byte()) end))
 end
 -- one character as the list has them: by their server's number and by their realm type; where: "B6112", or "B" (server not known)
 local function entries(W, where)
@@ -20,11 +20,11 @@ local function world(list)
 	local w = T.newWorld({ seed = 41 })
 	Swarm.fastClock(w)
 	local r = T.rider(w, RIDER)
-	V.use(r.W)
+	V.world(r.W)
 	T.settle(w)
-	local Vig = r.W.Mod("Net.Vig")
-	Vig.NOT_OFFERED = entries(r.W, "B6112")
-	if list then Vig.NOT_OFFERED = list(r.W, hex(r.W, "offer~H~6112~" .. KEY)) end
+	local Fit = r.W.Mod("Net.Beacons")
+	Fit.NOT_OFFERED = entries(r.W, "B6112")
+	if list then Fit.NOT_OFFERED = list(r.W, hex(r.W, "offer~H~6112~" .. KEY)) end
 	r.W.UI.Show("home")
 	w:advance(1)
 	return w, r
@@ -75,7 +75,7 @@ test("299 list look: names that are nearly the same: only that name, however the
 	for name, out in pairs({ ["Ana Smith"] = true, ["ANA SMITH"] = true, ["ana smith"] = true, ["Ana Smithe"] = false, ["Anna Smith"] = false, ["Ana Smit"] = false,
 		["Ána Smith"] = false, ["Ana Smíth"] = false, ["Ana Smith-Realm9"] = false, ["Ana-Smith"] = false, ["Ana-Marie Smith"] = false, ["Smith Ana"] = false,
 		["Anasmith"] = false, ["Ana Smith-Jones"] = false }) do
-		r.W.Mod("Net.Vig").reset()
+		r.W.Mod("Net.Beacons").fitReset()
 		for k in pairs(r.W.drivers) do r.W.drivers[k] = nil end
 		for k in pairs(r.W.hiddenDrivers) do r.W.hiddenDrivers[k] = nil end
 		say(w, r, name)
@@ -121,7 +121,7 @@ test("299 list look: a list that is empty, missing or broken, and a hash that fa
 	for what, sha in pairs({ ["no hash"] = false, ["a hash that throws"] = function() error("no") end, ["a hash of nothing"] = function() return nil end,
 		["a hash of another kind"] = function() return 5 end }) do
 		local w, r = world()
-		r.W.Mod("Core.Proof").Sha256 = sha or nil
+		r.W.Mod("Net.Counts").Sha256 = sha or nil
 		for _ = 1, 3 do say(w, r, ANA, nil, nil, 30) end
 		eq(listed(r), true, what)
 		w.errors = {}
@@ -134,7 +134,7 @@ test("299 list look: a ride asked for before goes on to its end, then the driver
 	say(w, r, ANA, nil, "WHISPER", 5)
 	ok(W.RequestRide(KEY), "asked")
 	local id = W.ride.id
-	W.Mod("Net.Vig").NOT_OFFERED = entries(W, "B6112")
+	W.Mod("Net.Beacons").NOT_OFFERED = entries(W, "B6112")
 	for _ = 1, 5 do
 		say(w, r, ANA, nil, "WHISPER", 15)
 		ok(W.ride and W.ride.id == id and W.ride.driverKey == KEY, "the same ride")
@@ -214,19 +214,19 @@ end
 
 test("299 list look: what one message costs", function()
 	local w, r = world()
-	local W, Vig = r.W, r.W.Mod("Net.Vig")
+	local W, Fit = r.W, r.W.Mod("Net.Beacons")
 	local f = {}
 	for i = 1, 33 do f[i] = "" end
 	f[7], f[10], f[11], f[26], f[32] = "open", "H", "2.9.8", "71", "B6115"
-	local sha, n = W.Mod("Core.Proof").Sha256, 0
-	W.Mod("Core.Proof").Sha256 = function(s) n = n + 1 return sha(s) end
-	for _ = 1, 1000 do Vig.fit(KEY, ANA, f, false) end
+	local sha, n = W.Mod("Net.Counts").Sha256, 0
+	W.Mod("Net.Counts").Sha256 = function(s) n = n + 1 return sha(s) end
+	for _ = 1, 1000 do Fit.fit(KEY, ANA, f, false) end
 	ok(n <= 2, "one driver is worked out once, not at every message: " .. n)
 	local t = os.clock()
-	for _ = 1, 20000 do Vig.fit(KEY, ANA, f, false) end
+	for _ = 1, 20000 do Fit.fit(KEY, ANA, f, false) end
 	local each = (os.clock() - t) / 20000 * 1000000
 	t = os.clock()
-	for i = 1, 200 do f[32] = "B" .. 7000 + i Vig.fit(KEY, ANA, f, false) end
+	for i = 1, 200 do f[32] = "B" .. 7000 + i Fit.fit(KEY, ANA, f, false) end
 	local first = (os.clock() - t) / 200 * 1000000
 	if os.getenv("WUBER_FIT_INFO") == "1" then print(("INFO list look: %.1f us for a message, %.0f us for the first of a driver"):format(each, first)) end
 	ok(each < 200, "a message, in microseconds: " .. each)

@@ -9,7 +9,7 @@
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 local R = dofile(T.dir .. "/lib/rings.lua")(T)
-local V = dofile(T.dir .. "/lib/vig.lua")
+local V = dofile(T.dir .. "/lib/hear.lua")
 local L = dofile(T.dir .. "/lib/real_land.lua")
 local ME, ANA, BEA, CAL = T.TESTCHAR, "Ana Smith", "Bea Jones", "Cal Brown"
 -- nine places, each far from every other one

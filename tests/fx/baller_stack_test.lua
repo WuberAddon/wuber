@@ -49,7 +49,7 @@ local function markOn(client, name)
 	end
 end
 
-test("baller stack: on a nameplate the shades sit above the VIG crown, and move up when it comes later", function()
+test("baller stack: on a nameplate the shades sit above the founder's crown, and move up when it comes later", function()
 	local w = T.newWorld()
 	local driver = T.driver(w, BOB, { dest = "Undercity", price = 5000 })
 	T.rider(w, TESTCHAR)
@@ -66,12 +66,12 @@ test("baller stack: on a nameplate the shades sit above the VIG crown, and move 
 	eq(lift(h, plate), DP.StackBottom(key, "shades"), "placed at the stack's shades layer")
 	eq(lift(h, plate), 2, "nothing under them: just over the plate")
 
-	-- the rider turns out to be a VIG: the gold crown comes onto the plate, the shades go above it
-	DW.IsVig = function(k) return k == key end
+	-- the rider turns out to be a founder: the crown comes onto the plate, the shades go above it
+	DW.IsCreator = function(k) return k == key end -- stub: the test character is on no list
 	DP.Sweep()
 	DP.BallerSweep()
 	local crown = markOn(driver, TESTCHAR)
-	ok(crown and crown.plateKind == "vig", "the VIG crown is on the plate")
+	ok(crown and crown.plateKind == "crown", "the crown is on the plate")
 	local crownTop = lift(crown, plate) + 46
 	ok(lift(h, plate) >= crownTop, "shades above the crown's top (" .. tostring(lift(h, plate)) .. " >= " .. crownTop .. ")")
 	eq(DP.MarkTop(key), crownTop, "MarkTop is the crown's top")
@@ -110,8 +110,8 @@ test("baller stack: your own shades over your head, above your crown and your em
 	local _, rel, relPt = h:GetPoint(1)
 	ok(rel == rider.env.UIParent and relPt == "CENTER", "over the middle of the screen")
 
-	-- a VIG's own gold crown over the head: the shades sit above it
-	W.IsVig = function(k) return k == me end -- stub: W.IsVig reads the shipped VIG list; the test character is on no list
+	-- a founder's own crown over the head: the shades sit above it
+	W.IsCreator = function(k) return k == me end -- stub: the test character is on no list
 	P.EnsureSelf()
 	local crown = P.SelfCrown()
 	ok(crown and crown:IsShown(), "your crown shows")

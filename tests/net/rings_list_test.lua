@@ -680,7 +680,7 @@ test("rings list check: with lists on the ring check asks with fields 4-6 (place
 	eq(#q1.q.list, 2, "field 6: the codes of the two rows I hold")
 	local RL = c1.W.Mod("Net.RingList")
 	ok(q1.q.codes[RL.code(c1.W.Key(dname(1)), "open", 6100, SPOT)] and q1.q.codes[RL.code(c1.W.Key(dname(2)), "open", 6200, SPOT)], "the right codes")
-	eq(#q1.f, 7, "seven fields: chan, emblem, vig, place, ask, codes, and (2.6.5) the version")
+	eq(#q1.f, 7, "seven fields: chan, emblem, an empty one, place, ask, codes, and (2.6.5) the version")
 	eq(q1.f[7], c1.W.VERSION, "field 7 is the version")
 	T.clean(w1)
 	local w2, c2, q2 = checkFrom(R.on)

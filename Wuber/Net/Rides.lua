@@ -581,7 +581,6 @@ function W.RequestRide(driverKey)
 	W.ride = r
 	if Mod.noteOther then Mod.noteOther(r) end -- (somebody's group invite was open already)
 	W.SendTo(r.addr, "R", requestArgs(r))
-	if W.VigShow then W.Safe("vig", W.VigShow, d) end
 	fireRide(r)
 	-- 2.3.0: booking any ride ends the rider's bounty
 	local B = W.Bounty

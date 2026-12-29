@@ -2,9 +2,10 @@
 -- Purpose: how much of another player's summon count (D field 22) or Eats title rank (E field 8) this client shows: never
 --   more than an honest player can have reached since this client last heard them. Hides nobody; sends nothing.
 -- API: W.CountBelieved
--- Internals: Mod.LIMIT, Mod.MAX, Mod.SINCE, Mod.NOT_SHOWN (tests); Mod.clock, Mod.mostEver (Drive.Rank judges its own saved count with them)
+-- Internals: Mod.LIMIT, Mod.MAX, Mod.SINCE, Mod.NOT_SHOWN (tests); Mod.clock, Mod.mostEver (Drive.Rank judges its own saved count with them),
+--   Mod.Sha256 (also for Net.Beacons' fixed list)
 -- Uses: (none)
--- Later: Core.Base (W.RulesetKnown, W.ServerId), Core.Proof (Sha256), Eats.Titles (Eats.TITLE_STEPS, Eats.TitleRank)
+-- Later: Core.Base (W.RulesetKnown, W.ServerId), Eats.Titles (Eats.TITLE_STEPS, Eats.TitleRank)
 -- Events: listens (none); fires (none)
 -- Standalone: no
 -- Test: tests/net/counts_296_test.lua, tests/v297/counts_not_shown_test.lua
@@ -42,6 +43,85 @@ Mod.NOT_SHOWN = {
 	["ce175d9b5cf69576309e39028a060911"] = true,
 	["3f4f41e3c279c02071a167c6ca230152"] = true,
 }
+
+---------------------------------------------------------------------------
+-- SHA-256, plain arithmetic: the same in the game and in the tests; nothing is worked out before the first call
+---------------------------------------------------------------------------
+do
+local floor, char = math.floor, string.char
+local WORD = 4294967296
+local START = "6a09e667 bb67ae85 3c6ef372 a54ff53a 510e527f 9b05688c 1f83d9ab 5be0cd19"
+local ROUND = [[
+428a2f98 71374491 b5c0fbcf e9b5dba5 3956c25b 59f111f1 923f82a4 ab1c5ed5 d807aa98 12835b01 243185be 550c7dc3 72be5d74 80deb1fe 9bdc06a7 c19bf174
+e49b69c1 efbe4786 0fc19dc6 240ca1cc 2de92c6f 4a7484aa 5cb0a9dc 76f988da 983e5152 a831c66d b00327c8 bf597fc7 c6e00bf3 d5a79147 06ca6351 14292967
+27b70a85 2e1b2138 4d2c6dfc 53380d13 650a7354 766a0abb 81c2c92e 92722c85 a2bfe8a1 a81a664b c24b8b70 c76c51a3 d192e819 d6990624 f40e3585 106aa070
+19a4c116 1e376c08 2748774c 34b0bcb5 391c0cb3 4ed8aa4a 5b9cca4f 682e6ff3 748f82ee 78a5636f 84c87814 8cc70208 90befffa a4506ceb bef9a3f7 c67178f2]]
+
+local function words(hex)
+	local t = {}
+	for w in hex:gmatch("%x+") do t[#t + 1] = tonumber(w, 16) end
+	return t
+end
+
+local XOR, K -- made at the first call: XOR[x * 16 + y] for x, y below 16; the round constants
+local function prepare()
+	local t = {}
+	for i = 0, 255 do
+		local x, y, r = floor(i / 16), i % 16, 0
+		for bit = 0, 3 do
+			local p = 2 ^ bit
+			if floor(x / p) % 2 ~= floor(y / p) % 2 then r = r + p end
+		end
+		t[i] = r
+	end
+	XOR, K = t, words(ROUND)
+end
+
+local function xor(a, b, c)
+	local X, r, p = XOR, 0, 1
+	for _ = 1, 8 do
+		local x, y, z = a % 16, b % 16, c % 16
+		r = r + X[X[x * 16 + y] * 16 + z] * p
+		a, b, c, p = (a - x) / 16, (b - y) / 16, (c - z) / 16, p * 16
+	end
+	return r
+end
+
+-- x turned right by n bits (p = 2^n)
+local function turn(x, p)
+	local low = x % p
+	return (x - low) / p + low * (WORD / p)
+end
+
+function Mod.Sha256(text)
+	if not K then prepare() end
+	local bits = #text * 8
+	text = text .. "\128" .. ("\0"):rep((55 - #text) % 64 + 4)
+		.. char(floor(bits / 16777216) % 256, floor(bits / 65536) % 256, floor(bits / 256) % 256, bits % 256)
+	local H, w = words(START), {}
+	for at = 1, #text, 64 do
+		for i = 1, 16 do
+			local b1, b2, b3, b4 = text:byte(at + i * 4 - 4, at + i * 4 - 1)
+			w[i] = ((b1 * 256 + b2) * 256 + b3) * 256 + b4
+		end
+		for i = 17, 64 do
+			local x, y = w[i - 15], w[i - 2]
+			w[i] = (w[i - 16] + w[i - 7] + xor(turn(x, 2 ^ 7), turn(x, 2 ^ 18), (x - x % 2 ^ 3) / 2 ^ 3)
+				+ xor(turn(y, 2 ^ 17), turn(y, 2 ^ 19), (y - y % 2 ^ 10) / 2 ^ 10)) % WORD
+		end
+		local a, b, c, d, e, f, g, h = unpack(H)
+		for i = 1, 64 do
+			-- "f where e, else g" and "at least two of a, b, c" follow from sums and xor
+			local t = h + K[i] + w[i] + xor(turn(e, 2 ^ 6), turn(e, 2 ^ 11), turn(e, 2 ^ 25)) + (f + g + xor(e, g, 0) - xor(e, f, 0)) / 2
+			local u = xor(turn(a, 2 ^ 2), turn(a, 2 ^ 13), turn(a, 2 ^ 22)) + (a + b + c - xor(a, b, c)) / 2
+			a, b, c, d, e, f, g, h = (t + u) % WORD, a, b, c, (d + t) % WORD, e, f, g
+		end
+		for i, v in ipairs({ a, b, c, d, e, f, g, h }) do H[i] = (H[i] + v) % WORD end
+	end
+	for i, v in ipairs(H) do H[i] = char(floor(v / 16777216), floor(v / 65536) % 256, floor(v / 256) % 256, v % 256) end
+	return table.concat(H)
+end
+end
 
 local function good(v) return type(v) == "number" and v >= 0 and v < 1e10 end -- (false for nan and inf)
 local function goodRow(r) return type(r) == "table" and good(r.n) and good(r.at) and good(r.h) and good(r.d) end
@@ -94,7 +174,7 @@ local function notShown(key)
 	for _, form in ipairs(forms) do
 		if not marks[form] then
 			if nMarks >= Mod.MAX then marks, nMarks = {}, 0 end
-			local hex = W.Mod("Core.Proof").Sha256("count~" .. form):sub(1, 16):gsub(".", function(c) return ("%02x"):format(c:byte()) end)
+			local hex = Mod.Sha256("count~" .. form):sub(1, 16):gsub(".", function(c) return ("%02x"):format(c:byte()) end)
 			marks[form], nMarks = hex, nMarks + 1
 		end
 		listed = listed or Mod.NOT_SHOWN[marks[form]] == true

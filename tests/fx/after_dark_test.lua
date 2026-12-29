@@ -4,7 +4,6 @@
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local TESTCHAR, BOB, CAL = T.TESTCHAR, T.BOB, T.CAL
-local V = dofile(T.dir .. "/lib/vig.lua")
 
 -- the maintainer's pick: exactly one variation per moment
 local SLOTS = {
@@ -128,7 +127,7 @@ test("fx.after_dark: the new opening hands off to the old turning loop, which ke
 end)
 
 ---------------------------------------------------------------------------
--- Gold: the driver's VIG or founder look (Net.Portal), and the rider's own for the rider's moments
+-- Gold: the driver's founder look (Net.Portal), and the rider's own for the rider's moments
 ---------------------------------------------------------------------------
 
 local function drawn(c, FX, part)
@@ -142,16 +141,22 @@ local function drawn(c, FX, part)
 	return out
 end
 
+-- the founders of this window's world, by key
+local function founders(W, ...)
+	local set = {}
+	for _, k in ipairs({ ... }) do set[k] = true end
+	W.IsCreator = function(k) return set[W.Key(k) or ""] == true end -- stub: the founder's list names no character of these tests
+end
+
 -- a whole ride for a rider grouped with the driver: the tints of the portal, the arrival and the thanks
-local function rideTints(driverVig, riderVig)
-	local w = T.newWorld()
-	local d = T.driver(w, "Vig Lock")
+local function rideTints(driverGold, riderGold)
+	local w = T.newWorld({ realm = T.H.FOUNDER_REALM })
+	local d = T.driver(w, "Pop Lock")
 	local r = T.rider(w, "Gold Rider")
 	T.settle(w)
 	local W, FX = r.W, r.W.FX
 	W.db.fx, W.db.reduceMotion = "full", false
-	if driverVig then V.mark(W, d.W.myKey) end
-	if riderVig then V.give(W) W.db.vigSeen = true end
+	founders(W, driverGold and d.W.myKey or "", riderGold and W.myKey or "")
 	w:group({ d.player.name, r.player.name })
 	w:advance(1)
 	W.ride = { id = "G1", state = "portal", driver = d.player.name, driverKey = d.W.myKey, payee = d.player.name,
@@ -176,25 +181,24 @@ local function rideTints(driverVig, riderVig)
 	return one(portal) .. " " .. one(arrival) .. " " .. one(thanks)
 end
 
-test("fx.after_dark gold: a VIG driver gives gold, an ordinary driver violet", function()
+test("fx.after_dark gold: a founder driver gives gold, an ordinary driver violet", function()
 	eq(rideTints(true, false), "gold gold gold", "portal, arrival, thanks")
 	eq(rideTints(false, false), "violet violet violet", "an ordinary rider with an ordinary driver: violet everywhere")
 end)
 
-test("fx.after_dark gold: a VIG rider with an ordinary driver: gold arrival and thanks, violet portal", function()
+test("fx.after_dark gold: a founder rider with an ordinary driver: gold arrival and thanks, violet portal", function()
 	eq(rideTints(false, true), "violet gold gold", "portal follows the driver")
 end)
 
 test("fx.after_dark gold: the warlock's portal follows the driver, not the rider", function()
 	for _, case in ipairs({ { driver = true, rider = false, want = "gold" }, { driver = false, rider = true, want = "violet" } }) do
-		local w = T.newWorld()
+		local w = T.newWorld({ realm = T.H.FOUNDER_REALM })
 		local r = T.rider(w, TESTCHAR)
 		w:addBot(CAL, { spot = "Orgrimmar", class = "WARLOCK" })
 		T.settle(w)
 		local W, P = r.W, r.W.Plates
 		W.db.fx, W.db.reduceMotion = "full", false
-		if case.driver then V.mark(W, CAL) end
-		if case.rider then V.give(W) W.db.vigSeen = true end
+		founders(W, case.driver and W.Key(CAL) or "", case.rider and W.myKey or "")
 		w:group({ CAL, r.player.name })
 		r:showPlate(CAL, { force = true })
 		w:advance(2.5)
@@ -209,7 +213,7 @@ test("fx.after_dark gold: the warlock's portal follows the driver, not the rider
 	end
 end)
 
-test("fx.after_dark gold: a ride milestone is gold for a VIG or founder rider", function()
+test("fx.after_dark gold: a ride milestone is gold for a founder rider", function()
 	local w, r = rider()
 	local W, UI = r.W, r.W.UI
 	local played, orig = {}, W.FX.Play
@@ -221,10 +225,6 @@ test("fx.after_dark gold: a ride milestone is gold for a VIG or founder rider", 
 		return played[#played]
 	end
 	eq(pop(), "milestone", "ordinary rider: violet")
-	V.give(W)
-	W.db.vigSeen = true
-	eq(pop(), "milestone_gold", "VIG rider: gold")
-	V.take(W)
 	W.IsCreator = function() return true end
 	eq(pop(), "milestone_gold", "founder rider: gold")
 	W.FX.Play = orig

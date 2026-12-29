@@ -216,7 +216,6 @@ local function driverView(d)
 	local queue = N(d.queue)
 	if queue then queue = clamp(math.floor(queue), 0, 40) end
 	local creator = type(W.IsCreator) == "function" and call(W.IsCreator, key) == true
-	local vig = type(W.IsVig) == "function" and call(W.IsVig, key) == true
 	-- FEAT-01: the driver's average summon in seconds (D field 21), 10..900 or nil
 	local avg = N(d.avgSummon)
 	if avg and (avg < 10 or avg > 900) then avg = nil end
@@ -227,7 +226,7 @@ local function driverView(d)
 		key = key, name = name, short = W.ShowName(name, "driver"), who = W.ShowName(name, "driver", "as"), dest = S(d.dest) or "Unknown",
 		price = math.max(0, N(d.price) or 0), service = W.ShowService(service, name), state = state,
 		team = team, seats = N(d.seats), heard = N(d.heard), mapID = N(d.mapID), x = x, y = y,
-		badge = S(d.badge), queue = queue, creator = creator, vig = vig, raw = d, avgSummon = avg and math.floor(avg) or nil,
+		badge = S(d.badge), queue = queue, creator = creator, raw = d, avgSummon = avg and math.floor(avg) or nil,
 		rank = rank and math.floor(rank) or nil,
 		onCall = W.Plain(d.onCall) == true or nil,
 		wuberHour = W.Plain(d.wuberHour) == true or nil,
@@ -272,7 +271,6 @@ local function sortDrivers(list)
 		if oa ~= ob then return oa < ob end
 		-- (2.9.6) who let this player down (no answer, a refusal) after the others in the same state
 		if a.letDown ~= b.letDown then return b.letDown == true end
-		if (a.vig == true) ~= (b.vig == true) then return a.vig == true end -- (then a VIG, whatever they ask)
 		if (a.wuberHour == true) ~= (b.wuberHour == true) then return a.wuberHour == true end
 		if a.orderPrice ~= b.orderPrice then return a.orderPrice < b.orderPrice end -- (2.9.6: a lowered price settles first)
 		-- the creator first among drivers of the same price
@@ -284,7 +282,7 @@ local function sortDrivers(list)
 	return list
 end
 
--- Every driver heard, open first, then busy, then paused; within each a VIG first, then the cheapest.
+-- Every driver heard, open first, then busy, then paused; within each the cheapest first.
 -- UI.Drivers(1): just the first one that has a view, in no order (what "is anyone heard" needs: the signal bars ask it at
 -- every redraw, and a view of all forty is a lot to make for a yes or a no); the list is empty exactly when the full list is.
 function UI.Drivers(atMost)

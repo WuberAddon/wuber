@@ -1,7 +1,7 @@
 -- Wuber 2.9.2: Top Ranks V2 (11 new tiers, rungs 6..16, 2,000..99,999 verified summons; gold from rung 9 / 5,000+).
 -- Covers: all 11 thresholds (below/at/above), gold boundary (4,999 non-gold vs 5,000 gold), >= 99,999 cap,
 -- FX.TitleForRung / FX.TitleEmblem / 1024x512 title_emblems_top.tga, Reduce motion still frame,
--- rider row / Confirm / over-head nameplate while selling, VIG & Founder precedence,
+-- rider row / Confirm / over-head nameplate while selling, Founder precedence,
 -- Map pins, Driver Console, Trophy Shelf, DRIVE_RANK pop-up & brag grammar for all 11 titles, and all 9 locales.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
@@ -123,10 +123,10 @@ test("v292 top ranks: all 11 new thresholds (below/at/above), gold boundary 4999
 end)
 
 ---------------------------------------------------------------------------
--- 2. FX sheet (1024x512, 16 cols), TitleForRung, TitleEmblem, Reduce motion, VIG & Founder
+-- 2. FX sheet (1024x512, 16 cols), TitleForRung, TitleEmblem, Reduce motion, Founder
 ---------------------------------------------------------------------------
 
-test("v292 top ranks: 1024x512 title_emblems_top.tga on disk, FX.TitleForRung, FX.TitleEmblem, Reduce motion and VIG/Founder precedence", function()
+test("v292 top ranks: 1024x512 title_emblems_top.tga on disk, FX.TitleForRung, FX.TitleEmblem, Reduce motion and Founder precedence", function()
 	local g = tgaInfo(FX_DIR .. "title_emblems_top.tga")
 	ok(g, "Wuber/Media/fx/title_emblems_top.tga exists")
 	if g then
@@ -168,8 +168,6 @@ test("v292 top ranks: 1024x512 title_emblems_top.tga on disk, FX.TitleForRung, F
 		eq(b.still, 0, step.id .. " still frame 0")
 		eq(b.fps, 12, step.id .. " 12 fps")
 		eq(b.loop, true, step.id .. " loops")
-		-- rungs 1..5 have their gold medals in marks_gold, the top ladder in a sheet of its own
-		eq((FX.BookInfo("title_" .. step.id .. "_gold") or {}).sheet, "title_emblems_top_gold", step.id .. "'s gold medal has its own sheet")
 	end
 	for _, baseId in ipairs({ "learner", "cabbie", "black_cab", "chauffeur", "knowledge", "founder" }) do
 		eq(FX.TitleSheet(baseId), "title_emblems", baseId .. " TitleSheet is title_emblems")
@@ -188,7 +186,7 @@ test("v292 top ranks: 1024x512 title_emblems_top.tga on disk, FX.TitleForRung, F
 	eq(FX.Mode(), "off", "Reduce motion sets FX.Mode to off")
 	local te = FX.TitleEmblem(host, 26, 26)
 	te:SetPoint("CENTER")
-	te:SetTitle("owns_fleet", false)
+	te:SetTitle("owns_fleet")
 	ok(te:IsShown(), "top-tier TitleEmblem shows")
 	ok(texName(te.emblem.tex):lower():find("title_emblems_top", 1, true), "uses title_emblems_top texture")
 	eq(te.emblem.pos, 0, "Reduce motion starts at still frame 0")
@@ -203,22 +201,13 @@ test("v292 top ranks: 1024x512 title_emblems_top.tga on disk, FX.TitleForRung, F
 	w:advance(0.4)
 	ok(te.emblem.pos > 0, "Full FX animates top-tier shine frames")
 
-	-- VIG gold flag on rung 2 still uses marks_gold, rungs 6..16 have their own gold sheet, and founder keeps title_emblems
-	te:SetTitle("cabbie", true)
-	ok(texName(te.emblem.tex):lower():find("marks_gold", 1, true), "VIG keeps marks_gold on rung 2")
-	for rung = 1, 16 do -- a VIG's medal is gold at every rank, not only up to 2,000 summons
-		local id = FX.TitleForRung(rung)
-		local usual, gold = FX.BookInfo("title_" .. id), FX.BookInfo("title_" .. id .. "_gold")
-		ok(gold, "rank " .. rung .. " has a gold medal")
-		te:SetTitle(id, true)
-		ok(texName(te.emblem.tex):lower():find(rung <= 5 and "marks_gold" or "title_emblems_top_gold", 1, true), "rank " .. rung .. " shows it for a VIG")
-		te:SetTitle(id, false)
-		ok(not texName(te.emblem.tex):lower():find("gold", 1, true), "rank " .. rung .. " without VIG keeps the usual medal")
-		if rung > 5 then eq(gold.first .. "/" .. gold.count .. "/" .. gold.fps, usual.first .. "/" .. usual.count .. "/" .. usual.fps, "rank " .. rung .. ": the same run of pictures") end
+	-- every rank has the one medal, never a gold copy, and the founder keeps title_emblems
+	for rung = 1, 16 do
+		te:SetTitle(FX.TitleForRung(rung))
+		local file = texName(te.emblem.tex):lower()
+		ok(file:find(rung <= 5 and "title_emblems" or "title_emblems_top", 1, true) and not file:find("gold", 1, true), "rank " .. rung .. ": the usual medal")
 	end
-	local gs = tgaInfo(FX_DIR .. "title_emblems_top_gold.tga")
-	ok(gs, "the gold sheet is there")
-	te:SetTitle("founder", true)
+	te:SetTitle("founder")
 	ok(texName(te.emblem.tex):lower():find("title_emblems", 1, true) and not texName(te.emblem.tex):lower():find("title_emblems_top", 1, true), "founder keeps founder crest")
 	T.clean(w)
 end)
@@ -331,10 +320,9 @@ test("v292 top ranks: over-head nameplate boundary 4999 vs 5000/99999, Reduce mo
 	w:addBot(T.BOB, { spot = "Orgrimmar", class = "WARLOCK" })
 	w:addBot("Dan Moss", { spot = "Orgrimmar", class = "WARLOCK" })
 	w:addBot(T.ANITA, { spot = "Orgrimmar", class = "WARLOCK" })
-	w:addBot(T.CAL, { spot = "Orgrimmar", class = "WARLOCK" })
 	T.settle(w)
 	local W, P = r.W, r.W.Plates
-	local bob, dan, anita, cal = W.Key(T.BOB), "dan moss", W.Key(T.ANITA), W.Key(T.CAL)
+	local bob, dan, anita = W.Key(T.BOB), "dan moss", W.Key(T.ANITA)
 	local sentBefore = #(w.addonLog or {})
 
 	-- Dan selling at 4,999 (Five Stars, rung 8): NOT top rank, NO gold nameplate
@@ -343,10 +331,6 @@ test("v292 top ranks: over-head nameplate boundary 4999 vs 5000/99999, Reduce mo
 	W.drivers[bob] = { name = T.BOB, key = bob, dest = "Undercity", price = 5000, state = "open", team = 3, badge = "bolt", rank = 5000 }
 	-- Anita (Founder) selling with 99,999: Founder crown wins
 	W.drivers[anita] = { name = T.ANITA, key = anita, dest = "Undercity", price = 5000, state = "open", team = 3, badge = "skull", rank = 99999 }
-	-- Cal (VIG) selling with 99,999: VIG gold crown wins
-	W.drivers[cal] = { name = T.CAL, key = cal, dest = "Undercity", price = 5000, state = "open", team = 3, badge = "star", rank = 99999 }
-	local origVig = W.IsVig
-	W.IsVig = function(k) return k == cal or (origVig and origVig(k)) end -- stub: mark Cal as VIG to prove VIG crown precedence over top rank
 
 	-- Boundary check: 4,999 gets plain driver badge, NOT toprank
 	local kindD, whatD = P.LookFor(dan)
@@ -363,7 +347,6 @@ test("v292 top ranks: over-head nameplate boundary 4999 vs 5000/99999, Reduce mo
 	eq(kindB, "toprank", "5000 selling driver gets toprank plate look")
 	eq(whatB, "rift_captain", "toprank title id matches Rift Captain at 5,000")
 	eq(P.LookFor(anita), "crown", "Founder crown wins over top-rank nameplate")
-	eq(P.LookFor(cal), "vig", "VIG crown wins over top-rank nameplate")
 
 	-- Tooltip line at 99,999 (Owns the Fleet) uses 1024:512 sheet coords, title, and gold colour
 	W.drivers[bob].rank = 99999

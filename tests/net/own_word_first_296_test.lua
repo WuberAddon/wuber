@@ -7,7 +7,7 @@
 --             newer one say it; they may lower a saved one; the founder's word goes before theirs; a saved one that cannot be
 --             is cleared at login
 --   realm     a guessed realm type leaves nobody out: no beacon, saved driver, contact or passed-on name
---   summoner  a founder or a VIG is named as the one who summons by themselves alone; only a player's name is shown
+--   summoner  a founder is named as the one who summons by themselves alone; only a player's name is shown
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
@@ -649,13 +649,11 @@ test("own word 296 realm: a guessed type leaves no saved driver, contact or pass
 	T.clean(w)
 end)
 
-test("own word 296 summoner: a founder or a VIG is named by themselves alone", function()
+test("own word 296 summoner: a founder is named by themselves alone", function()
 	local w = T.newWorld({ seed = 26, realm = T.H.FOUNDER_REALM })
 	local r = T.rider(w, ME)
 	T.settle(w)
 	local W = r.W
-	local isVig = W.IsVig
-	W.IsVig = function(k) return W.Key(k) == W.Key("Vera Gold") or isVig(k) end
 	W.SaidName = W.CleanName
 	local function named(summoner)
 		say(w, r, "Runa Runner", { f = { [17] = summoner } })
@@ -663,7 +661,6 @@ test("own word 296 summoner: a founder or a VIG is named by themselves alone", f
 	end
 	eq(named("Bea Warlock"), "Bea Warlock", "a crew's Warlock is named as before")
 	eq(named(T.ANITA), nil, "a founder")
-	eq(named("Vera Gold"), nil, "a VIG")
 	ok(row(r, "Runa Runner"), "the driver stays listed")
 	T.clean(w)
 end)

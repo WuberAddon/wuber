@@ -6,7 +6,7 @@
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local R = dofile(T.dir .. "/lib/rings.lua")(T)
-local V = dofile(T.dir .. "/lib/vig.lua")
+local V = dofile(T.dir .. "/lib/hear.lua")
 local ME, ANA, FAY, PAL = T.TESTCHAR, "Ana Smith", "Fay Reed", "Pal Friend"
 local LINE = "No player named '%s' is currently playing."
 

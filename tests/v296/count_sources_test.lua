@@ -4,7 +4,7 @@
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local E = dofile(T.dir .. "/eats/lib.lua")(T)
-local V = dofile(T.dir .. "/lib/vig.lua")
+local V = dofile(T.dir .. "/lib/hear.lua")
 local DAY = 86400
 
 local function world()

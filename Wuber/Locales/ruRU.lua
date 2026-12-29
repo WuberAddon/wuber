@@ -4262,11 +4262,6 @@ L["Zensunim ping"] = "Сигнал Zensunim"
 L["A sound when a new chat request arrives."] = "Звук при поступлении нового запроса в чате."
 L["Plays again when that player asks again. Needs Driver sounds on All."] = "Звучит снова, если игрок спрашивает повторно. Нужны Звуки водителя: Все."
 
--- [17h] TODO: translate
-L["VIG"] = "VIG"
-L["Very Important Geezer"] = "Очень важный старина"
-L["You are now a Very Important Geezer."] = "Теперь вы — Очень важный старина."
-
 -- [10a] TODO: translate
 L["Seen earlier today"] = "Видели раньше сегодня"
 L["Watch again"] = "Следить снова"
@@ -5220,7 +5215,6 @@ L["Where to? now shows how many Mages deliver, and a place you book never costs 
 L["What's new in Wuber 2.9.9"] = "Что нового в Wuber 2.9.9"
 L["Riders find a driver faster, and Wuber copes better when its channel is crowded."] = "Пассажиры быстрее находят водителя, а Wuber лучше справляется, когда в его канале многолюдно."
 L["Search for a place to see only the drivers who go there. Missing WoW Forever places are in the list now, Dalaran among them."] = "При поиске места видны только водители, которые туда едут. Недостающие места WoW Forever теперь есть в списке, среди них Даларан."
-L["Your VIG mark needs a new code, made for this character. Ask for it where you got the first one."] = "Для вашего знака VIG нужен новый код, созданный для этого персонажа. Попросите его там же, где получили первый."
 L["%s is not marked as your own window, so it can't change your settings. If it is yours, switch on My own window on the Crew page."] = "%s не отмечен как ваше окно, поэтому не может менять ваши настройки. Если это ваше окно, включите «Моё окно» на странице «Команда»."
 L["Answer the open group invite first. Then %s can invite you."] = "Сначала ответьте на открытое приглашение в группу. Потом %s сможет вас пригласить."
 L["What's new in Wuber 2.9.7"] = "Что нового в Wuber 2.9.7"

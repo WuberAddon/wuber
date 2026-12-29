@@ -2,8 +2,7 @@
 -- Purpose: identity and constants (W.VERSION, PREFIX, CHANNEL, CREATOR), rulesets and seed drivers (the
 --   W.SEEDS block tools/build-seeds.js rewrites), secret-value guards (W.Plain/Str/Num), saved-settings
 --   defaults and W.InitDB / W.Char.
--- API: W.ADDON, Wuber, W.VERSION, W.PREFIX, W.CHANNEL, W.PROTO, W.CREATOR, W.IsCreator, W.IsVig, W.VigGold,
---   W.CheckVigCode, W.VigSpelling, W.VigProof, W.UnlockVig, W.VigFlag, W.VIG_REVOKED, W.MIN_PRICE,
+-- API: W.ADDON, Wuber, W.VERSION, W.PREFIX, W.CHANNEL, W.PROTO, W.CREATOR, W.IsCreator, W.MIN_PRICE,
 --   W.SCROLL_HOP_ON, W.FOUNDER_RULESET, W.SERVER_TYPES, W.RulesetOf, W.Ruleset, W.NamedRuleset, W.ServerId, W.SetRuleset, W.RulesetChosen, W.RulesetSource, W.RulesetKnown, W.RulesetDoubt, W.RulesetSure, W.OnFounderRuleset, W.SaveCharFacts, W.SEEDS, W.SEED_FOUNDERS, W.SeedList,
 --   W.IsSeed, W.PIONEERS, W.PIONEER_NO, W.PIONEER_PLACES, W.PIONEER_LEFT, W.PioneerKind, W.PioneerNo, W.IsPioneer, W.PioneerNames, W.Plain, W.Str, W.Num, W.DEFAULTS,
 --   W.CHAR_DEFAULTS, W.InitDB, W.Char, W.Advanced, W.SetAdvanced, W.XMAS_HAT_TEX, W.IsXmasDay, W.XmasPreview, W.SetXmasPreview, W.XmasHatOn,
@@ -54,7 +53,7 @@ Wuber = W -- the one global (also read by tests and by /dump)
 -- Internal builds say "a.b.c-dev" (PLAN-2.3.2 release rule): the update notice's strict a.b.c
 -- parse ignores it, every version gate (W.VerAtLeast) reads it as a.b.c. Only the CurseForge build
 -- says the plain number.
-W.VERSION = "2.9.31"
+W.VERSION = "2.9.32"
 -- A TEST install (the build the maintainer looks at in the game before it is published) is marked by one toc line,
 -- "## X-Wuber-Test-Build: 1", that tools/test-build.py writes into the installed Wuber.toc only; the published zip
 -- never has it (tools/make_release_zip.py refuses one that does). W.VERSION stays the plain number, because Leylines
@@ -102,84 +101,6 @@ function W.IsCreator(nameOrKey)
 	if not me and W.UnitName and W.Key then me = W.Key(W.UnitName("player")) end
 	if k == me then return true end
 	return type(W.OnFounderRuleset) == "function" and W.OnFounderRuleset() == true
-end
--- VIG: a gold look and the first place in a place's list (the maintainer, 18 Dec 2026); never price, trust or counts.
--- Since 2.9.6 the mark is a proof made for one character of one world (W.ProofCheck, Core.Proof). Each character keeps its own
--- in db.vigProofs; db.vig, the old account-wide unlock, means nothing here. What others claim: Net.Vig.
-W.VIG_REVOKED = {} -- numbers of proofs that no longer count
-local own = {} -- the last look at my own proof: text, key, world, serial
-local function me()
-	return W.myKey or (W.UnitName and W.Key and W.Key(W.UnitName("player"))) or nil
-end
-
--- The name a proof must have been made for when the game calls somebody this, as W.ProofCheck takes it: the key of their own
--- row and no other reading of the name (the "-1" stands for a realm: W.Key then cuts nothing else off). None when W.Key cut off
--- more than a server's realm: that may be a part of somebody else's name. Second: whether the name can be read in one way only
--- (plain letters with one space: no "-" in it, no accents).
-function W.VigSpelling(name)
-	name = W.Str(name)
-	local key = name and W.Key(name)
-	if not key then return nil, false end
-	local person, tail = name:match("^(.+)%-([^%-]+)$")
-	if not (person and W.IsRealmTail(tail)) then person = name end
-	if W.Key(person .. "-1") ~= key then return nil, false end
-	return key .. "-1", person:find("^[A-Za-z]+ [A-Za-z]+$") ~= nil
-end
-
--- The number of a proof made for the character being played, else false.
-function W.CheckVigCode(code)
-	if type(code) ~= "string" or not me() or type(W.ProofCheck) ~= "function" then return false end
-	code = code:gsub("%s+", "")
-	local ok, serial = pcall(W.ProofCheck, code, (W.VigSpelling(W.UnitName and W.UnitName("player") or me())))
-	return ok and serial or false
-end
-
--- My proof and its number while it checks out for the character being played, else nil.
-function W.VigProof()
-	local all, key = type(W.db) == "table" and W.db.vigProofs, me()
-	local text = type(all) == "table" and key and all[key]
-	if type(text) ~= "string" then return nil end
-	local world = W.RulesetKnown()
-	if own.text ~= text or own.key ~= key or own.world ~= world then
-		own = { text = text, key = key, world = world, serial = W.CheckVigCode(text) }
-	end
-	if own.serial then return text, own.serial end
-end
-
-function W.IsVig(nameOrKey)
-	local k = W.Key and W.Key(nameOrKey)
-	if k == nil then return false end
-	if k == me() then return W.VigProof() ~= nil end
-	return type(W.VigProven) == "function" and W.VigProven(nameOrKey) == true
-end
-function W.VigGold(nameOrKey)
-	return W.IsVig(nameOrKey) and not W.IsCreator(nameOrKey)
-end
-function W.VigFlag()
-	return W.VigProof() and "1" or nil
-end
-
--- "/wuber vig <code>": nothing is said about a code that is not this character's.
-function W.UnlockVig(code)
-	if not W.CheckVigCode(code) then return false end
-	local db = W.db or (W.InitDB and W.InitDB())
-	if type(db) ~= "table" then return false end
-	if type(db.vigProofs) ~= "table" then db.vigProofs = {} end
-	db.vigProofs[me()] = code:gsub("%s+", "")
-	db.vigAsked = true -- (Net.Vig: the line about new codes is not needed any more)
-	local inFight = type(W.InCombat) == "function" and W.InCombat() == true
-	if W.Plates and type(W.Plates.EnsureSelf) == "function" then
-		if not inFight then
-			pcall(W.Plates.EnsureSelf)
-		elseif type(W.AfterCombat) == "function" then
-			W.AfterCombat(function()
-				if W.Plates and type(W.Plates.EnsureSelf) == "function" then pcall(W.Plates.EnsureSelf) end
-			end)
-		end
-	end
-	if type(W.SendBeacon) == "function" then pcall(W.SendBeacon) end
-	if W.FX and type(W.FX.OnVig) == "function" then pcall(W.FX.OnVig) end
-	return true
 end
 W.MIN_PRICE = 5000      -- 50s: the lowest fare on the network (drivers' time is worth it).
                         -- Riders never see a driver beaconing less; drivers can't set less.
@@ -439,7 +360,7 @@ function W.RulesetSource()
 end
 
 -- The ruleset the game named, the player picked, the founders' list has for this server or that was remembered from one of
--- those; never a guess. A pick others contradict (W.RulesetDoubt) is still in it: for the proofs, which say what they were made for.
+-- those; never a guess. A pick others contradict (W.RulesetDoubt) is still in it.
 function W.RulesetKnown()
 	local rs, from = resolveRuleset()
 	if rs and KNOWN_FROM[from] then return rs end
@@ -1152,7 +1073,7 @@ function W.InitDB()
 	local had = next(db) ~= nil -- saved data from before this load
 	quietPopups(db)
 	fill(db, W.DEFAULTS)
-	for _, k in ipairs({ "chars", "rides", "favs", "watch", "hidden", "milestones", "toastAt", "blockedBuild", "directory", "tipsSeen", "feedback", "serverRuleset", "serverRulesetChosen", "serverRulesetHeard", "realmAsked", "vigProofs" }) do
+	for _, k in ipairs({ "chars", "rides", "favs", "watch", "hidden", "milestones", "toastAt", "blockedBuild", "directory", "tipsSeen", "feedback", "serverRuleset", "serverRulesetChosen", "serverRulesetHeard", "realmAsked" }) do
 		if type(db[k]) ~= "table" then db[k] = {} end
 	end
 	if type(db.advertOnline) ~= "boolean" then db.advertOnline = true end

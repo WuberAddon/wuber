@@ -462,27 +462,25 @@ test("told 2915: a word that fails when it is taken holds up nobody else, and th
 	T.clean(w)
 end)
 
--- (Whoever is left out for a mark that is not theirs lies aside too, unasked: Net/Vig.lua settle puts them back.)
-test("told 2915: a driver left out for a mark who comes back into the list is asked like any other", function()
+-- (Whoever is left out for a D that does not fit lies aside too, unasked: Net/Beacons.lua settle puts them back.)
+test("told 2915: a driver left out for what they sent who comes back into the list is asked like any other", function()
 	local w, r = rider({ wait = 70 })
-	ok(r.W.SetRuleset("EU-RPPvP"), "setup: my type")
+	ok(r.W.SetRuleset("EU-PvE"), "setup: my type is known, and these two say none")
 	w:advance(3)
-	local key, V = r.W.Key("Far Aax"), r.W.Mod("Net.Vig")
-	local out, hides = {}, r.W.VigHides
-	for _, x in ipairs({ "Far Aax", "Near Aax" }) do
-		out[r.W.Key(x)] = true
-		V.marks()[r.W.Key(x)] = { row = r.W.Key(x), asks = 0, bare = 0, askAt = math.huge }
-	end
-	r.W.VigHides = function(k) return out[k] or hides(k) end -- (what a wrong proof does)
-	r.W.Mod("Net.Beacons").anyMarked = true
+	local key, B = r.W.Key("Far Aax"), r.W.Mod("Net.Beacons")
+	local out, leftOut = {}, r.W.LeftOut
+	for _, x in ipairs({ "Far Aax", "Near Aax" }) do out[r.W.Key(x)] = true end
+	r.W.LeftOut = function(k) return out[k] or leftOut(k) end -- (what a second D that does not fit does)
+	B.anyUnfit = true
 	w:addBot("Near Aax", { spot = SPOT })
 	say(w, r, "Far Aax") say(w, r, "Near Aax")
+	for k in pairs(out) do B.unfit()[k] = { n = 0, first = r.env.GetTime(), at = r.env.GetTime(), out = true } end
 	w:advance(3)
 	eq(row(r, "Far Aax"), nil, "setup: left out")
 	ok(r.W.hiddenDrivers[key], "setup: kept aside")
 	eq(questions(w, "Far Aax"), 0, "setup: not asked")
 	out = {}
-	ok(r.W.SetRuleset("EU-PvE"), "setup: another type: what was judged in the old one says nothing here")
+	r.W.LeftOut = function() return false end -- (as with a raincheck of theirs)
 	w:advance(1.2)
 	ok(row(r, "Near Aax"), "back in the list")
 	w:advance(5)

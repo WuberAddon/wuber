@@ -84,7 +84,7 @@ end
 
 -- The driver worth suggesting: open, not you, flying there is known from here and the summon
 -- beats flying by at least a minute (the flight less that driver's summon wait, UI.SummonWait, is MIN_BACK or more, so the
--- card's time back is never "under a minute"); W.PickBefore (a VIG first), the most prominent, then the cheapest. Returns d, info or nil.
+-- card's time back is never "under a minute"); W.PickBefore first, then the most prominent, then the cheapest. Returns d, info or nil.
 function Mod.Pick()
 	local best, bestInfo
 	for _, d in ipairs(UI.Drivers()) do
@@ -2106,7 +2106,7 @@ end
 -- W.HeardRealmClaim), is a suggestion: the card opens with that region lit and that type marked, and the player answers it.
 -- What fewer say lights nothing; nor does Wuber pick a region of its own. With a region lit one tap on the type is the answer.
 -- (2.9.6) The type of the Helper's one list ("helperlist") is the weakest guess: the list may be for another character. Then
--- it is asked too, also with drivers listed (VIG proofs, the channel's memory and the right Helper list hang on the answer),
+-- it is asked too, also with drivers listed (the channel's memory and the right Helper list hang on the answer),
 -- once per character (W.Char().realmAsked). Never while a ride runs, the player's own or one they give.
 -- (2.9.8) And once more, also in the same session, when others on this server say another type than the player tapped
 -- (W.RulesetDoubt; W.Char().realmDoubt keeps the type they said when it was asked): theirs is marked. The same tap again stands.

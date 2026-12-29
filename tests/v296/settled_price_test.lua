@@ -13,7 +13,7 @@
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local R = dofile(T.dir .. "/lib/rings.lua")(T)
-local V = dofile(T.dir .. "/lib/vig.lua")
+local V = dofile(T.dir .. "/lib/hear.lua")
 local ME, SPOT, FAR = T.TESTCHAR, "Ratchet", "Orgrimmar"
 local MOVER, FAIR = "Moving Mm", { "Fair Ax", "Fair Bx" }
 
@@ -169,7 +169,7 @@ test("296 settled: a price limit goes by the present price", function()
 	T.clean(s.w)
 end)
 
-test("296 settled: at the same price in the order nothing but the usual rules decides, a VIG first; the lower present price is no help", function()
+test("296 settled: at the same price in the order nothing but the usual rules decides; the lower present price is no help", function()
 	local firsts = 0
 	for seed = 1, 6 do
 		local w, r = rider(seed, "Rider " .. string.char(64 + seed) .. "x")
@@ -182,8 +182,6 @@ test("296 settled: at the same price in the order nothing but the usual rules de
 			eq(names(list), before, "rider " .. seed .. ": the same order as before")
 		end
 		if r.W.DriversSorted()[1].name == MOVER then firsts = firsts + 1 end
-		V.mark(r.W, "Fair Cx")
-		eq(r.W.DriverList.Sorted("best")[1].name, "Fair Cx", "a VIG goes first at one price in the order")
 		T.clean(w)
 	end
 	ok(firsts < 6, "the lowered one is not first for everybody")

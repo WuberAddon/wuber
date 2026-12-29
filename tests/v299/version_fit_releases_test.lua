@@ -1,10 +1,10 @@
--- 2.9.9: no driver of a real release is ever left out by the rule about a D that does not fit its version (Net.Vig fit).
+-- 2.9.9: no driver of a real release is ever left out by the rule about a D that does not fit its version (Net.Beacons fit).
 -- Every driver here is the released code of its version in the fake game, every rider this version: one hears the channel, one
 -- hears whispers alone. After every single D a rider reads it is checked that it names a version and that nothing at all is held
 -- against its sender.
 --   network   the network code of a release, in every state a D can tell of (one by one, and all at once with the longest words)
 --   updates   ... and an update in the middle of a session, newer and back again, by /reload and by a new login
---   windows   the whole window of a release, driven as a player does: open, a real ride, paused, WUBER HOUR, VIG, a crew, guild
+--   windows   the whole window of a release, driven as a player does: open, a real ride, paused, WUBER HOUR, a crew, guild
 --             rides, a note, raid mode, closed and open again
 --   oldest    the network code of the releases before 2.6.4, back to the first tag (they too name themselves)
 -- By default a few releases; WUBER_FIT_ALL=1 plays all. WUBER_FIT_INFO=1 prints the numbers of messages checked.
@@ -12,18 +12,20 @@
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local Swarm = dofile(T.dir .. "/lib/swarm.lua")(T.H)
-local V = dofile(T.dir .. "/lib/vig.lua")
+local V = dofile(T.dir .. "/lib/hear.lua")
+local Old = dofile(T.dir .. "/lib/old_fields.lua")
 local release = dofile(T.dir .. "/lib/release_dir.lua")(T)
 
 local ANA, HEARS, DEAF = "Ana Smith", "Gold Rider", "Pip Rider"
 local ALL, INFO = os.getenv("WUBER_FIT_ALL") == "1", os.getenv("WUBER_FIT_INFO") == "1"
 local NOW = "now"
 local EVERY = { "2.6.4", "2.6.5", "2.7.0", "2.7.1", "2.7.2", "2.7.3", "2.7.4", "2.7.5", "2.7.6", "2.8.0", "2.8.1", "2.8.2",
-	"2.9.0", "2.9.1", "2.9.2", "2.9.3", "2.9.4", "2.9.5", "2.9.6", "2.9.7", NOW }
+	"2.9.0", "2.9.1", "2.9.2", "2.9.3", "2.9.4", "2.9.5", "2.9.6", "2.9.7", "2.9.31", NOW }
 local OLDEST = { "2.4.3", "2.4.6", "2.4.7", "2.4.8", "2.4.9", "2.5.0", "2.5.1", "2.5.2", "2.5.3", "2.6.0", "2.6.1", "2.6.2", "2.6.3" }
-local FEW = { "2.6.4", "2.8.2", "2.9.0", "2.9.5", "2.9.6", NOW }
+local FEW = { "2.6.4", "2.8.2", "2.9.0", "2.9.5", "2.9.6", "2.9.31", NOW }
 -- the last field a D of a release has, read from the tags (beaconArgs): the states below must reach it
-local LAST = { ["2.6.4"] = 25, ["2.6.5"] = 27, ["2.7.0"] = 27, ["2.7.1"] = 27, ["2.8.2"] = 31, ["2.9.0"] = 32, ["2.9.6"] = 34, ["2.9.7"] = 34, [NOW] = 34 }
+local LAST = { ["2.6.4"] = 25, ["2.6.5"] = 27, ["2.7.0"] = 27, ["2.7.1"] = 27, ["2.8.2"] = 31, ["2.9.0"] = 32, ["2.9.6"] = 34, ["2.9.7"] = 34, ["2.9.31"] = 34, [NOW] = 33 }
+local HAS_34 = { ["2.9.6"] = true, ["2.9.7"] = true, ["2.9.31"] = true }
 for i, v in ipairs(OLDEST) do LAST[v] = i < 3 and 22 or i < 12 and 23 or i + 12 end
 for _, v in ipairs({ "2.7.2", "2.7.3", "2.7.4", "2.7.5", "2.7.6", "2.8.0", "2.8.1" }) do LAST[v] = 29 end
 for _, v in ipairs({ "2.9.1", "2.9.2", "2.9.3", "2.9.4", "2.9.5" }) do LAST[v] = 33 end
@@ -46,16 +48,16 @@ end
 
 -- Every D this rider reads is counted, and nothing may be held against anybody after it.
 local function watch(r, seen, where)
-	local Vig = r.W.Mod("Net.Vig")
-	local fit = Vig.fit
-	Vig.fit = function(key, addr, f, viaComm)
+	local Fit = r.W.Mod("Net.Beacons")
+	local fit = Fit.fit
+	Fit.fit = function(key, addr, f, viaComm)
 		fit(key, addr, f, viaComm)
 		seen.n, seen.last = (seen.n or 0) + 1, math.max(seen.last or 0, #f)
 		seen.vers = seen.vers or {}
 		seen.vers[f[11] or "?"] = (seen.vers[f[11] or "?"] or 0) + 1
-		seen.proof = (seen.proof or 0) + (f[34] == "1" and 1 or 0)
+		seen.later = (seen.later or 0) + (f[34] == "1" and 1 or 0)
 		seen.hour = (seen.hour or 0) + (f[33] == "1" and 1 or 0)
-		if (f[11] or "") == "" or next(Vig.unfit()) ~= nil or r.W.IsHidden(key) then seen.bad = (seen.bad or "") .. " " .. where() .. ": " .. table.concat(f, "~") end
+		if (f[11] or "") == "" or next(Fit.unfit()) ~= nil or r.W.IsHidden(key) then seen.bad = (seen.bad or "") .. " " .. where() .. ": " .. table.concat(f, "~") end
 	end
 end
 local total = 0
@@ -66,14 +68,14 @@ local function report(what, seen)
 	for ver, n in pairs(seen.vers or {}) do v[#v + 1] = (ver == "" and "none" or ver) .. "=" .. n end
 	table.sort(v)
 	print(("INFO 299 releases: %s: %d messages checked (%s; %d with field 34, %d with field 33, last field %d), %d hidden; %d in all"):format(what, seen.n or 0,
-		table.concat(v, " "), seen.proof or 0, seen.hour or 0, seen.last or 0, seen.bad and 1 or 0, total))
+		table.concat(v, " "), seen.later or 0, seen.hour or 0, seen.last or 0, seen.bad and 1 or 0, total))
 end
 
 local function riders(w, seen, where)
 	local out = {}
 	for _, name in ipairs({ HEARS, DEAF }) do
 		local r = Swarm.addClient(w, name, { light = true })
-		V.use(r.W)
+		V.world(r.W)
 		out[#out + 1] = r
 	end
 	T.settle(w)
@@ -115,17 +117,17 @@ local STATES = {
 		service = "Summons while you wait and more" }, "The longest note there can be, ok" },
 }
 
--- a driver of that release; saved: from an earlier session. The mark is the old switch and a real proof: each release takes its own.
+-- a driver of that release; saved: from an earlier session.
 local function driver(w, v, saved, reload, class) -- (class: a Warlock by itself)
 	local c
 	if reload then
 		reload.addonDirs = v.dir and { Wuber = v.dir } or nil
 		c = w:reload(reload)
 	else
-		c = Swarm.addClient(w, ANA, { light = true, driver = true, class = class, addonDirs = v.dir and { Wuber = v.dir } or nil, saved = saved or { Wuber = { vig = true, vigSeen = true } } })
+		c = Swarm.addClient(w, ANA, { light = true, driver = true, class = class, addonDirs = v.dir and { Wuber = v.dir } or nil, saved = saved })
 	end
 	local W = c.W
-	if W.modules["Core.Proof"] then V.use(W) end
+	if not W.VigProof then Old.fill(W) end -- (field 25 from the first second on)
 	-- (they know their realm type and their server, a made-up one: fields 29 and 32)
 	local guid, server = c.env.UnitGUID, 7411
 	c.env.UnitGUID = function(unit) if unit == "player" then return "Player-" .. server .. "-0A1B2C3D" end return guid(unit) end
@@ -152,16 +154,6 @@ local function driver(w, v, saved, reload, class) -- (class: a Warlock by itself
 	if wire then net.scaleWire = function() if (w.fitState or {}).crowd then return "1" end return wire() end end
 	return c
 end
-local function mark(c)
-	local W = c.W
-	if not W.VigFlag then return end -- (before 2.6.3)
-	if W.modules["Core.Proof"] then
-		ok(V.unlock(W), "the proof is taken")
-		-- (at a login the check ran before the test key was in place: with another text the last answer is not used again)
-		if not W.VigFlag() then W.db.vigProofs[W.myKey] = W.db.vigProofs[W.myKey] .. " " end
-	end
-	eq(c.W.VigFlag(), "1", "the mark is on, " .. c.W.VERSION)
-end
 local function play(w, c, s)
 	w.fitState = s[2]
 	c.W.Char().driverNote = s[3] or ""
@@ -179,12 +171,11 @@ local function network(v)
 	c.W.SendBeacon()
 	T.settle(w)
 	c.W.SetDriving(false)
-	for _, marked in ipairs({ false, true }) do
-		if marked then mark(c) elseif c.W.db.vig and not c.W.UnlockVig then c.W.db.vig = false end
-		if marked and not c.W.modules["Core.Proof"] then c.W.db.vig = true end
+	for _, later in ipairs({ false, true }) do
+		if later then Old.fill(c.W) else Old.clear(c.W) end
 		ok(c.W.SetDriving(true) ~= false, "online")
 		for _, s in ipairs(STATES) do
-			at = s[1] .. (marked and ", VIG" or "")
+			at = s[1] .. (later and ", fields 25 and 34" or "")
 			play(w, c, s)
 			goDeaf(w, rs)
 			ok(lists(rs[1]), v.ver .. ", " .. at .. ": listed")
@@ -198,7 +189,7 @@ local function network(v)
 	eq(seen.bad, nil)
 	eq(seen.last, LAST[v.ver], v.ver .. ": the states reach the last field of its D")
 	ok(seen.n >= 26, "messages: " .. seen.n)
-	eq((seen.proof or 0) > 0, v.ver == NOW or v.ver >= "2.9.6", "field 34 is from 2.9.6 on")
+	eq((seen.later or 0) > 0, HAS_34[v.ver] == true, "field 34 is from 2.9.6 to 2.9.31")
 	report("network " .. v.ver, seen)
 	T.clean(w)
 end
@@ -231,9 +222,9 @@ end)
 test("299 releases: an update in the middle of a session, newer and back to an older one, by /reload and by a new login: nobody is left out", function()
 	local list = known("updates")
 	local pairs_ = {}
-	for i = #list, 1, -1 do -- (to this version, and with WUBER_FIT_ALL to the first two with a field 34 too)
+	for i = #list, 1, -1 do -- (to this version, and with WUBER_FIT_ALL to three with a field 34 too)
 		local new = list[i]
-		if new.ver == NOW or ALL and (new.ver == "2.9.6" or new.ver == "2.9.7") then
+		if new.ver == NOW or ALL and (new.ver == "2.9.6" or new.ver == "2.9.7" or new.ver == "2.9.31") then
 			for j = 1, i - 1 do pairs_[#pairs_ + 1] = { list[j], new } end
 		end
 	end
@@ -244,7 +235,7 @@ test("299 releases: an update in the middle of a session, newer and back to an o
 			local rs = riders(w, seen, function() return at end)
 			local c = driver(w, v)
 			T.settle(w)
-			mark(c)
+			Old.fill(c.W)
 			ok(c.W.SetDriving(true) ~= false)
 			w:advance(60)
 			goDeaf(w, rs)
@@ -260,7 +251,7 @@ test("299 releases: an update in the middle of a session, newer and back to an o
 					c = driver(w, to, w.savedOf[ANA])
 				end
 				w:advance(8)
-				mark(c)
+				Old.fill(c.W)
 				ok(c.W.SetDriving(true) ~= false)
 				for _, i in ipairs({ 1, 2, 6, 14 }) do
 					play(w, c, i == 14 and STATES[#STATES] or STATES[i])
@@ -297,7 +288,7 @@ test("299 releases: a half-copied update, the files of two releases mixed: nobod
 	}) do
 		local w, seen = T.newWorld(), {}
 		riders(w, seen, function() return name end)
-		local c = Swarm.addClient(w, ANA, { light = true, driver = true, addonDirs = { Wuber = new }, saved = { Wuber = { vig = true } },
+		local c = Swarm.addClient(w, ANA, { light = true, driver = true, addonDirs = { Wuber = new },
 			rewrite = function(addon, file, text)
 				if addon ~= "Wuber" or text == "" then return text end
 				file = file:gsub("/", "\\")
@@ -305,8 +296,8 @@ test("299 releases: a half-copied update, the files of two releases mixed: nobod
 			end })
 		w.errors = {} -- (such a mix may well be broken: only what it sends counts here)
 		pcall(function()
-			V.use(c.W)
-			V.unlock(c.W)
+			Old.fill(c.W)
+			V.world(c.W)
 			c.W.SetDriving(true)
 		end)
 		pcall(c.W.SetDriving, true)
@@ -327,7 +318,7 @@ test("299 releases: the whole window of each release, driven as a player does: n
 			local w, seen, at = H.NewWorld({}), {}, "start"
 			for _, n in ipairs({ "Cal Brown", "Bob Helper" }) do w:addBot(n, { spot = "Undercity", class = "MAGE" }) end
 			local function crewSaved()
-				return { Wuber = { vig = true, vigSeen = true, chars = { ["ana smith"] = { wizard = true, price = 12000, captain = "",
+				return { Wuber = { chars = { ["ana smith"] = { wizard = true, price = 12000, captain = "",
 					crew = { { name = "Cal Brown", role = "helper", app = false }, { name = "Bob Helper", role = "helper", app = false } } } } } }
 			end
 			local d = w:addClient(ANA, { spot = "Undercity", class = "WARLOCK", shards = 20, addonDirs = v.dir and { Wuber = v.dir } or nil, saved = crewSaved(), allowMissing = true })
@@ -335,7 +326,8 @@ test("299 releases: the whole window of each release, driven as a player does: n
 			w:player(ANA).guild, w:player(HEARS).guild = "Friends", "Friends"
 			local W, DR = d.W, d.W.Drive
 			if v.ver ~= NOW then eq(W.VERSION, v.ver, "the released code runs") end
-			if W.modules["Core.Proof"] then ok(V.unlock(W)) end
+			if v.ver == NOW or HAS_34[v.ver] then V.world(W) end
+			Old.fill(W)
 			local opened = 0
 			local function step(name, fn, secs)
 				at = name
@@ -363,14 +355,14 @@ test("299 releases: the whole window of each release, driven as a player does: n
 			step("closed", function() DR.SetOpen(false) end, 20)
 			step("raid mode", function() DR.SetMode("raid") end, 30)
 			step("back", function() DR.SetMode("sell") DR.SetOpen(true) end)
-			step("a reload", function() d = w:reload(d) W, DR = d.W, d.W.Drive if W.modules["Core.Proof"] then V.use(W) end end, 90)
+			step("a reload", function() d = w:reload(d) W, DR = d.W, d.W.Drive Old.fill(W) end, 90)
 			step("still open", function() DR.SetOpen(true) end)
 			ok(lists(rs[1]), v.ver .. ": listed at the end")
 			eq(seen.bad, nil)
 			ok(opened >= 9, v.ver .. ": seen open at " .. opened .. " steps")
 			ok(seen.n >= 12, v.ver .. ": messages: " .. seen.n)
 			if v.ver == NOW or v.ver >= "2.9.1" then ok((seen.hour or 0) > 0, v.ver .. ": WUBER HOUR was told") end
-			if v.ver == NOW or v.ver >= "2.9.6" then ok((seen.proof or 0) > 0, v.ver .. ": the proof was told") end
+			eq((seen.later or 0) > 0, HAS_34[v.ver] == true, v.ver .. ": field 34 was sent")
 			report("window " .. v.ver, seen)
 		end
 	end

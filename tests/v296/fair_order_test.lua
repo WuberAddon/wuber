@@ -3,7 +3,7 @@
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local R = dofile(T.dir .. "/lib/rings.lua")(T)
-local V = dofile(T.dir .. "/lib/vig.lua")
+local V = dofile(T.dir .. "/lib/hear.lua")
 local ME, SPOT = T.TESTCHAR, "Ratchet"
 
 -- a driver's beacon; o.f: single fields by number
@@ -338,12 +338,11 @@ test("fair order: at one price nothing a driver says of themselves decides, only
 	ok(n >= 3, n .. " different drivers are first for somebody")
 end)
 
-test("fair order: known only from others' tables stays last, before the VIG rule and before who let us down in the lists", function()
+test("fair order: known only from others' tables stays last in the lists, though cheaper", function()
 	local w, r = rider(17)
 	say(w, r, "Own Aa", { price = 9000 })
 	say(w, r, "Told Bb", { price = 5000 })
 	say(w, r, "Told Cc", { price = 5000 })
-	V.mark(r.W, "Told Cc")
 	r.W.drivers[r.W.Key("Told Bb")].told = true
 	r.W.drivers[r.W.Key("Told Cc")].told = true
 	for i, list in ipairs({ r.W.DriversSorted(), r.W.DriverList.Sorted("ready"), r.W.DriverList.Sorted("best"), r.W.UI.Drivers() }) do

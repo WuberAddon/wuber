@@ -103,7 +103,7 @@ test("xmas hat: date rule 23/24/25/26 Dec, repeats every year, and missing serve
 	T.clean(w)
 end)
 
-test("xmas hat: overrides crown, VIG, badge, Pioneer emblem, GLOW UP; keeps BALLER shades together", function()
+test("xmas hat: overrides crown, badge, Pioneer emblem, GLOW UP; keeps BALLER shades together", function()
 	local w = T.newWorld()
 	local driver = T.driver(w, BOB, { dest = "Undercity", price = 5000 })
 	local rider = T.rider(w, TESTCHAR)
@@ -122,15 +122,14 @@ test("xmas hat: overrides crown, VIG, badge, Pioneer emblem, GLOW UP; keeps BALL
 	rider:showPlate(BOB, { force = true })
 	w:advance(0.5)
 
-	-- Make TESTCHAR a VIG + Pioneer + BALLER on driver's screen
-	DW.IsVig = function(k) return k == rKey end
+	-- Make TESTCHAR a Pioneer + BALLER on driver's screen
 	local rs = (type(DW.Ruleset) == "function" and DW.Ruleset()) or "EU-PvE"
 	DW.PIONEERS = { riders = { [rs] = { TESTCHAR } }, drivers = {} }
 	DW.PioneerKind = function(k) return k == rKey and "rider" or nil end
 	DW.BallerMark(TESTCHAR, "2")
-	-- Make driver herself a VIG + BALLER + GLOW UP tier 2
+	-- Make driver herself a founder + BALLER + GLOW UP tier 2
 	local myKey = DW.myKey or DW.Key(BOB)
-	DW.IsVig = function(k) return k == rKey or k == myKey end
+	DW.IsCreator = function(k) return k == myKey end
 	DW.BallerMark(myKey, "2")
 	local origGlowTier = DW.Drive and DW.Drive.GlowTierNow
 	local origSelling = DW.Drive and DW.Drive.Selling
@@ -152,7 +151,7 @@ test("xmas hat: overrides crown, VIG, badge, Pioneer emblem, GLOW UP; keeps BALL
 	RP.GlowSweep()
 	RP.XmasSweep()
 
-	ok(markOn(driver, TESTCHAR) ~= nil, "normal VIG crown shows on 23 Dec")
+	ok(markOn(driver, TESTCHAR) ~= nil, "normal Pioneer badge shows on 23 Dec")
 	ok(shadesOn(driver, TESTCHAR) ~= nil, "BALLER shades show on 23 Dec")
 	ok(hatOn(driver, TESTCHAR) == nil, "no Santa hat on 23 Dec")
 	ok(DP.SelfCrown() and DP.SelfCrown():IsShown(), "self crown shows on 23 Dec")
@@ -166,8 +165,8 @@ test("xmas hat: overrides crown, VIG, badge, Pioneer emblem, GLOW UP; keeps BALL
 	RW.Fire("SETTINGS", "xmasHat")
 	w:advance(0.5)
 
-	-- Other Wuber player (TESTCHAR): crown & Pioneer suppressed, BALLER shades KEPT, Santa hat ABOVE shades
-	eq(markOn(driver, TESTCHAR), nil, "VIG crown suppressed on 24 Dec")
+	-- Other Wuber player (TESTCHAR): Pioneer badge & emblem suppressed, BALLER shades KEPT, Santa hat ABOVE shades
+	eq(markOn(driver, TESTCHAR), nil, "Pioneer badge suppressed on 24 Dec")
 	eq(DW.Emblem.Kind(rKey), nil, "Pioneer emblem suppressed on 24 Dec")
 	local sh = shadesOn(driver, TESTCHAR)
 	local ht = hatOn(driver, TESTCHAR)
@@ -194,7 +193,7 @@ test("xmas hat: overrides crown, VIG, badge, Pioneer emblem, GLOW UP; keeps BALL
 	DW.Fire("SETTINGS", "xmasHat")
 	w:advance(0.5)
 	eq(hatOn(driver, TESTCHAR), nil, "setting off hides plate Santa hat")
-	ok(markOn(driver, TESTCHAR) ~= nil, "setting off restores VIG crown")
+	ok(markOn(driver, TESTCHAR) ~= nil, "setting off restores Pioneer badge")
 	ok(DP.SelfCrown() and DP.SelfCrown():IsShown(), "setting off restores self crown")
 	ok(DP.GlowSelf() ~= nil, "setting off restores self GLOW UP")
 
@@ -223,7 +222,7 @@ test("xmas hat: /wuber xmas (on/off/toggle), Settings toggle, and combat safety"
 	eq(W.XmasHatOn(), true, "XmasHatOn is true under preview override")
 	w:addBot("Snow Friend")
 	W.drivers = W.drivers or {}
-	W.IsVig = function(k) return k == W.Key("Snow Friend") end
+	W.IsCreator = function(k) return k == W.Key("Snow Friend") end
 	c:showPlate("Snow Friend", { force = true })
 	P.XmasSweep()
 	local hat = hatOn(c, "Snow Friend")

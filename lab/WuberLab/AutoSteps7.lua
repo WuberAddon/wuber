@@ -2132,9 +2132,9 @@ do
 		end })
 
 	-- a_263_settings: 11a (Replay tips from Riding), 11b (Solo Warlock Simple mode Drive tab twice),
-	-- 11c (Settings > Riding Simple vs Advanced), 15 (Driving hides Scroll hop rows), 17h (no VIG in Settings/Help)
+	-- 11c (Settings > Riding Simple vs Advanced), 15 (Driving hides Scroll hop rows)
 	screen({ id = "a_263_settings", side = "settings",
-		title = "2.6.3 Settings & Simple checks: Replay tips, solo Warlock door, Riding Simple/Adv, no Scroll hop rows, no VIG text",
+		title = "2.6.3 Settings & Simple checks: Replay tips, solo Warlock door, Riding Simple/Adv, no Scroll hop rows",
 		run = function(W)
 			return P.settings(W, function() return true end)
 		end,
@@ -2191,20 +2191,15 @@ do
 					keptValues = gsKept and cbKept,
 				}
 			end)
-			-- 15 & 17h: Settings > Driving has no Scroll hop rows; Settings & Help never mention VIG
-			guarded(r, "drive15vig", function()
+			-- 15: Settings > Driving has no Scroll hop rows
+			guarded(r, "drive15", function()
 				if fn(UI, "Show") then UI.Show("settings") end
 				if fn(UI, "OpenSettings") then UI.OpenSettings("drive") end
 				local win = uiState(W) and uiState(W).win
 				local driveTexts = win and visibleTexts(win) or {}
 				local noScrollSwitch = not hasText(driveTexts, "Allow Scroll of Liminal Passage hops")
 				local noHopFee = not hasText(driveTexts, "Hop fee")
-				local noVigSettings = not hasText(driveTexts, "Very Important Geezer") and not hasText(driveTexts, "VIG")
-				local noVigHelp = true
-				if fn(UI, "Show") then UI.Show("help") end
-				local ht = win and visibleTexts(win) or {}
-				noVigHelp = not hasText(ht, "Very Important Geezer") and not hasText(ht, "VIG")
-				r.drive15vig = { scrollOff = (W.SCROLL_HOP_ON ~= true), noScrollSwitch = noScrollSwitch, noHopFee = noHopFee, noVig = noVigSettings and noVigHelp }
+				r.drive15 = { scrollOff = (W.SCROLL_HOP_ON ~= true), noScrollSwitch = noScrollSwitch, noHopFee = noHopFee }
 			end)
 			-- 11b: Solo Warlock in Simple mode sees Find two clickers / welcome card on Drive tab twice
 			guarded(r, "solo11b", function()
@@ -2283,11 +2278,11 @@ do
 					tostring(rd.simpleHideShare), tostring(rd.simpleHideBoard), tostring(rd.simpleKeepHeard), tostring(rd.simpleKeepEats),
 					tostring(rd.advShowShare), tostring(rd.advShowBoard), tostring(rd.keptValues)), "263-11c")
 			end
-			local d15 = r.drive15vig
+			local d15 = r.drive15
 			if type(d15) ~= "table" then
-				out[#out + 1] = result("15 Scroll hop rows & 17h VIG hidden", "skip", "Driving settings check did not run", "263-15")
+				out[#out + 1] = result("15 Scroll hop rows hidden", "skip", "Driving settings check did not run", "263-15")
 			elseif d15.broke then
-				out[#out + 1] = result("15 Scroll hop rows & 17h VIG hidden", "look", "check broke: " .. d15.broke, "263-15")
+				out[#out + 1] = result("15 Scroll hop rows hidden", "look", "check broke: " .. d15.broke, "263-15")
 			else
 				if not d15.scrollOff then
 					out[#out + 1] = result("15 Scroll hop rows hidden", "skip", "W.SCROLL_HOP_ON is on in this build", "263-15")
@@ -2295,11 +2290,6 @@ do
 					out[#out + 1] = result("15 Scroll hop rows hidden", "pass", "proved Settings > Driving shows neither Allow Scroll of Liminal Passage hops nor Hop fee", "263-15")
 				else
 					out[#out + 1] = result("15 Scroll hop rows hidden", "look", ("noSwitch=%s noFee=%s"):format(tostring(d15.noScrollSwitch), tostring(d15.noHopFee)), "263-15")
-				end
-				if d15.noVig then
-					out[#out + 1] = result("17h VIG hidden from Settings/Help", "pass", "proved Settings and Help contain no mention of VIG", "263-17h")
-				else
-					out[#out + 1] = result("17h VIG hidden from Settings/Help", "look", "Settings or Help mentioned VIG", "263-17h")
 				end
 			end
 			local s11 = r.solo11b

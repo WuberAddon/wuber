@@ -6,7 +6,7 @@
 -- Loaded by tests/run.lua with its helper table T; lua tests/run.lua "2961 new rider"
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
-local V = dofile(T.dir .. "/lib/vig.lua")
+local V = dofile(T.dir .. "/lib/hear.lua")
 local RIDER = "Nora Frost"
 
 local function world(seed)

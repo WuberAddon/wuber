@@ -7,7 +7,7 @@
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local E = dofile(T.dir .. "/eats/lib.lua")(T)
-local V = dofile(T.dir .. "/lib/vig.lua")
+local V = dofile(T.dir .. "/lib/hear.lua")
 local MAGE, BUYER = T.ANA, T.BEA
 local ROWS = { { item = "w", stacks = 1 } }
 

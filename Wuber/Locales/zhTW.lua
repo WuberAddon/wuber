@@ -4171,11 +4171,6 @@ L["Zensunim ping"] = "Zensunim 提示音"
 L["A sound when a new chat request arrives."] = "收到新的聊天請求時播放提示音。"
 L["Plays again when that player asks again. Needs Driver sounds on All."] = "該玩家再次詢問時會再次播放。需要司機音效設為全部。"
 
--- [17h] TODO: translate
-L["VIG"] = "VIG"
-L["Very Important Geezer"] = "超級重要老前輩"
-L["You are now a Very Important Geezer."] = "你現在是超級重要老前輩了。"
-
 -- [10a] TODO: translate
 L["Seen earlier today"] = "今天稍早見過"
 L["Watch again"] = "再次關注"
@@ -5114,7 +5109,6 @@ L["Where to? now shows how many Mages deliver, and a place you book never costs 
 L["What's new in Wuber 2.9.9"] = "Wuber 2.9.9 新內容"
 L["Riders find a driver faster, and Wuber copes better when its channel is crowded."] = "乘客能更快找到司機，Wuber 頻道擁擠時也運作得更好。"
 L["Search for a place to see only the drivers who go there. Missing WoW Forever places are in the list now, Dalaran among them."] = "搜尋地點時，只會顯示前往那裡的司機。先前缺少的 WoW Forever 地點現已加入清單，包括達拉然。"
-L["Your VIG mark needs a new code, made for this character. Ask for it where you got the first one."] = "你的 VIG 標記需要一個專為該角色製作的新代碼。請向給你第一個代碼的人索取。"
 L["%s is not marked as your own window, so it can't change your settings. If it is yours, switch on My own window on the Crew page."] = "%s 沒有被標記為你自己的視窗，所以不能更改你的設定。如果是你的，請在車隊頁面開啟「我自己的視窗」。"
 L["Answer the open group invite first. Then %s can invite you."] = "請先處理已開啟的小隊邀請，然後 %s 才能邀請你。"
 L["What's new in Wuber 2.9.7"] = "Wuber 2.9.7 新內容"

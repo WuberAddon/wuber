@@ -3,14 +3,14 @@
 --   close         at most 1 gold above the cheapest, and at most half as much again; dearer ones after them, the cheapest first.
 --                 The cheapest counts as the next full step (10 silver below 1 gold, 25 silver from there on)
 --   one rider     has the same driver first at every click (W.TieRank), and who is asked is who was shown
---   before that   as it was: heard first-hand, open, who let this player down last, a proven VIG, WUBER HOUR
---   never         through a claim, a mark nobody has proven, a queue, a full group, a price lowered for a moment, over the limit
+--   before that   as it was: heard first-hand, open, who let this player down last, WUBER HOUR
+--   never         through a claim, a queue, a full group, a price lowered for a moment, over the limit
 --   the lists     stay cheapest first
 -- WUBER_CLOSE_SAY=1 prints the shares. Loaded by tests/run.lua with its helper table T; lua tests/run.lua "298 close fares"
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local R = dofile(T.dir .. "/lib/rings.lua")(T)
-local V = dofile(T.dir .. "/lib/vig.lua")
+local V = dofile(T.dir .. "/lib/hear.lua")
 local ME, SPOT, LIMIT = T.TESTCHAR, "Ratchet", 100000
 local HOUR = { [33] = "1" }
 -- ten drivers at one place: two at 2g, two at 2g 50s, six at 3g
@@ -26,13 +26,9 @@ local function say(w, r, name, price, o)
 	f[5], f[7], f[8], f[9], f[11] = tostring(price), o.state or "open", "1", tostring(o.seats or 4), r.W.VERSION
 	f[13], f[14], f[16] = tostring(o.queue or 0), "1", "1"
 	if o.ahead then f[28] = tostring(o.ahead) end
-	if o.vig or o.claim then f[25] = "1" end
+	if o.claim then f[25], f[34] = "1", "1" end -- (a field of older versions that nobody reads)
 	for i, v in pairs(o.f or {}) do f[i] = tostring(v) end
 	w:inject(name, "D~1~" .. table.concat(f, "~"), "WHISPER", r)
-	if o.vig then
-		V.mark(r.W, name)
-		ok(r.W.IsVig(r.W.Key(name)), "setup: " .. name .. " is a proven VIG")
-	end
 end
 local function sayAll(w, r, list) for _, d in ipairs(list) do say(w, r, d[1], d[2], d[3]) end end
 local function rider(seed, name)
@@ -172,31 +168,26 @@ test("298 close fares: riders ahead, riders waiting or a full group: never in wi
 	T.clean(w)
 end)
 
-test("298 close fares: a proven VIG is first also when dearer, a mark nobody has proven only shares", function()
+test("298 close fares: a driver who claims something in a field nobody reads only shares", function()
 	local w, r = rider(50)
-	sayAll(w, r, { { "Two Aa", 20000 }, { "Claim Aa", 30000, { claim = true } }, { "Vig Lock", 45000, { vig = true } } })
-	local share = riders(r, 200, function(list) eq(list[1].name, "Vig Lock", "the VIG first") end)
-	ok(share["Vig Lock"] > 0.999, "for every rider")
-	local second = {}
-	riders(r, 300, function(list) second[list[2].name] = (second[list[2].name] or 0) + 1 / 300 end)
-	ok((second["Claim Aa"] or 0) > 0.38 and (second["Claim Aa"] or 0) < 0.62, "the claim neither helps nor harms: " .. tostring(second["Claim Aa"]))
+	sayAll(w, r, { { "Two Aa", 20000 }, { "Claim Aa", 30000, { claim = true } } })
+	local share = riders(r, 300)
+	ok((share["Claim Aa"] or 0) > 0.38 and (share["Claim Aa"] or 0) < 0.62, "the claim neither helps nor harms: " .. tostring(share["Claim Aa"]))
 	T.clean(w)
 end)
 
-test("298 close fares: a cheap VIG or a WUBER HOUR driver goes first and never sets the fare for the others", function()
-	for i, o in ipairs({ { vig = true }, { f = HOUR } }) do
-		local w, r = rider(55 + i)
-		if o.f then r.env.GetGameTime = function() return 16, 30 end end -- (WUBER HOUR runs)
-		sayAll(w, r, { { "First Aa", 6700, o }, { "Two Aa", 20000 }, { "Three Aa", 30000 } })
-		if o.f then eq(row(r, "First Aa").wuberHour, true, "setup: wears the mark") end
-		local second = {}
-		riders(r, 300, function(list)
-			eq(list[1].name, "First Aa", "case " .. i .. ": first for everybody")
-			second[list[2].name] = (second[list[2].name] or 0) + 1 / 300
-		end)
-		ok((second["Three Aa"] or 0) > 0.38 and (second["Two Aa"] or 0) > 0.38, "case " .. i .. ": the next ones share evenly")
-		T.clean(w)
-	end
+test("298 close fares: a WUBER HOUR driver goes first and never sets the fare for the others", function()
+	local w, r = rider(57)
+	r.env.GetGameTime = function() return 16, 30 end -- (WUBER HOUR runs)
+	sayAll(w, r, { { "First Aa", 6700, { f = HOUR } }, { "Two Aa", 20000 }, { "Three Aa", 30000 } })
+	eq(row(r, "First Aa").wuberHour, true, "setup: wears the mark")
+	local second = {}
+	riders(r, 300, function(list)
+		eq(list[1].name, "First Aa", "first for everybody")
+		second[list[2].name] = (second[list[2].name] or 0) + 1 / 300
+	end)
+	ok((second["Three Aa"] or 0) > 0.38 and (second["Two Aa"] or 0) > 0.38, "the next ones share evenly")
+	T.clean(w)
 end)
 
 test("298 close fares: the founder is first at the cheapest fare, as before, and only shares when dearer", function()

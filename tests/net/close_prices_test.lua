@@ -7,11 +7,11 @@
 --   the band    who shares and who does not, the edges to the copper, who sets the lowest price
 --   steady      the order heard in changes nothing; one rider always gets the same driver
 --   even        over many riders everybody in the band gets the same share (fixed names: the same numbers at every run)
---   as before   a VIG, WUBER HOUR, own word first, let down last, riders waiting, counts, the lists
+--   as before   WUBER HOUR, own word first, let down last, riders waiting, counts, the lists
 -- Loaded by tests/run.lua with its helper table T; lua tests/run.lua "close prices"
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
-local V = dofile(T.dir .. "/lib/vig.lua")
+local V = dofile(T.dir .. "/lib/hear.lua")
 local ME, SPOT = T.TESTCHAR, "Ratchet"
 local G = 10000 -- one gold in copper
 
@@ -236,16 +236,6 @@ end)
 -- As before
 ---------------------------------------------------------------------------
 
-test("close prices: a VIG with a proof is first, also when dearer than the band", function()
-	local w, r = rider({ { "Near Ax", 2 * G }, { "Near Bx", 2 * G }, { "Marked Cx", 5 * G } })
-	V.mark(r.W, "Marked Cx")
-	for i = 1, 40 do
-		as(r, i)
-		eq(offered(r), "Marked Cx," .. table.concat(byRank(r, { "Near Ax", "Near Bx" }), ","), "rider " .. i)
-	end
-	T.clean(w)
-end)
-
 test("close prices: a WUBER HOUR driver is before a normal one at a close or lower price", function()
 	local w = T.newWorld()
 	local r = T.rider(w, ME)
@@ -287,10 +277,10 @@ test("close prices: a driver with riders waiting or ahead stands behind every fr
 	T.clean(w)
 end)
 
-test("close prices: a count, a usual time, a crew and a mark without a proof move nobody", function()
+test("close prices: a count, a usual time, a crew and what an older Wuber claims for itself (fields 25 and 34) move nobody", function()
 	local w, r = rider({ { "Plain Ax", 2 * G }, { "Plain Bx", 2 * G },
-		{ "Claims Cx", { price = 2 * G, f = { [8] = 3, [21] = 20, [22] = 900, [25] = "1" } } },
-		{ "Claims Dx", { price = 5 * G, f = { [8] = 3, [21] = 10, [22] = 5000, [25] = "1" } } }, { "Plain Ex", 4 * G } })
+		{ "Claims Cx", { price = 2 * G, f = { [8] = 3, [21] = 20, [22] = 900, [25] = "1", [34] = "1" } } },
+		{ "Claims Dx", { price = 5 * G, f = { [8] = 3, [21] = 10, [22] = 5000, [25] = "1", [34] = "1" } } }, { "Plain Ex", 4 * G } })
 	shares(r, { "Plain Ax", "Plain Bx", "Claims Cx" }, { "Plain Ex", "Claims Dx" }, "by the price alone")
 	T.clean(w)
 end)

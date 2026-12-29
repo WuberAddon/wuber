@@ -149,12 +149,12 @@ test("place board: DL.PlaceSummary ranks busy underserved places above crowded z
 	eq(win.hi, 30000, "n == 1 driver price hi")
 	eq(win.priceCount, 1, "n == 1 priceCount")
 
-	-- Zero player names/keys or VIG markers anywhere in returned rows
+	-- Zero player names or keys anywhere in returned rows
 	for _, e in ipairs(list) do
 		for k, v in pairs(e) do
-			ok(k ~= "name" and k ~= "key" and k ~= "vig" and k ~= "driversList", "no private/VIG field: " .. tostring(k))
+			ok(k ~= "name" and k ~= "key" and k ~= "driversList", "no private field: " .. tostring(k))
 			if type(v) == "string" then
-				ok(not v:find("Lock", 1, true) and not v:lower():find("vig", 1, true), "no player name or VIG in string: " .. v)
+				ok(not v:find("Lock", 1, true), "no player name in string: " .. v)
 			end
 		end
 	end
@@ -205,25 +205,15 @@ test("place board: excludes Mage/Eats beacons completely and memoizes with 0 idl
 	T.clean(w)
 end)
 
-test("place board: VIG drivers tie-break internally on equal-pressure places with zero public VIG exposure", function()
+test("place board: places with equal pressure go by their name, and no row carries a field for the board alone", function()
 	local w, d, W = driverWorld()
-	local DL = W.DriverList
 	beacon(w, "Norm Lock", { dest = "Ratchet", price = 20000, queue = 1 })
-	beacon(w, "Vig Lock", { dest = "Everlook", price = 20000, queue = 1 })
-	local origVig = W.IsVig
-	W.IsVig = function(k) return k == "vig lock" end
-	W.Fire("DRIVERS")
-	local list = DL.PlaceSummary()
-	eq(list[1].place, "Everlook", "VIG-hosted equal-pressure place tie-breaks first internally")
+	beacon(w, "Even Lock", { dest = "Everlook", price = 20000, queue = 1 })
+	local list = W.DriverList.PlaceSummary()
+	eq(list[1].place .. "," .. list[2].place, "Everlook,Ratchet", "by the name")
 	for _, row in ipairs(list) do
-		for k, v in pairs(row) do
-			ok(not tostring(k):lower():find("vig", 1, true), "zero VIG key exposed: " .. tostring(k))
-			if type(v) == "string" then
-				ok(not v:lower():find("vig", 1, true), "zero VIG value exposed: " .. v)
-			end
-		end
+		for k in pairs(row) do ok(tostring(k):sub(1, 1) ~= "_", "no scratch field: " .. tostring(k)) end
 	end
-	W.IsVig = origVig
 	T.clean(w)
 end)
 

@@ -1,11 +1,10 @@
 -- Tests of the 2.6.5 moment 12, "Beamed up" (Wuber/FX/Moments.lua FX.PlayBeam on the rider's screen, Wuber/FX/Nameplates.lua
 -- P.BeamOn on the rider's nameplate in the driver's crew windows, Wuber/FX/Effects.lua BOOKS.beam): the maintainer's pick
--- 12-c, once on the summoning stage, never in combat, Reduce motion a still, gold for a VIG or founder rider or a gold
+-- 12-c, once on the summoning stage, never in combat, Reduce motion a still, gold for a founder rider or a gold
 -- summon. Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local TESTCHAR, BOB, CAL = T.TESTCHAR, T.BOB, T.CAL
-local V = dofile(T.dir .. "/lib/vig.lua")
 
 local function tgaSize(path)
 	local f = io.open(path, "rb")
@@ -139,7 +138,7 @@ test("fx.beam_up: Reduce motion shows the still frame; effects off shows nothing
 	T.clean(w)
 end)
 
-test("fx.beam_up: gold for a VIG rider with an ordinary driver; violet for an ordinary rider and driver", function()
+test("fx.beam_up: gold for a founder rider with an ordinary driver; violet for an ordinary rider and driver", function()
 	local w, r = rider()
 	local W = r.W
 	local M = W.Mod("FX.Moments")
@@ -149,17 +148,17 @@ test("fx.beam_up: gold for a VIG rider with an ordinary driver; violet for an or
 	local cr, cg, cb = run.card.art:GetVertexColor()
 	ok(math.abs(cr - W.FX.AD_VIOLET[1]) < 0.01 and math.abs(cb - W.FX.AD_VIOLET[3]) < 0.01, "tinted violet")
 	M.beamStop()
-	V.give(W)
-	ok(W.IsVig(W.myKey), "the rider is a VIG")
+	local listed = W.IsCreator
+	W.IsCreator = function(k) return W.Key(k) == W.myKey end -- stub: the rider is a founder
 	ok(not W.GoldSummon(summoned(W, "BU8")), "the driver is ordinary (no gold summon)")
 	W.Fire("RIDE", W.ride)
 	run = M.BeamRun()
-	eq(run.gold, true, "a VIG rider: gold")
+	eq(run.gold, true, "a founder rider: gold")
 	cr, cg, cb = run.card.art:GetVertexColor()
 	ok(cr > 0.9 and cg > 0.7 and cb < 0.4, "in gold")
 	M.beamStop()
-	V.take(W)
-	-- a gold summon (the driver is a founder or VIG): gold for an ordinary rider too
+	W.IsCreator = listed
+	-- a gold summon (the driver is a founder): gold for an ordinary rider too
 	local orig = W.GoldSummon
 	W.GoldSummon = function() return true end
 	W.Fire("RIDE", summoned(W, "BU9"))
@@ -229,7 +228,7 @@ test("fx.beam_up plate: the crew's summon sent beams on that rider's plate only,
 	T.clean(w)
 end)
 
-test("fx.beam_up plate: hidden in combat; never under Reduce motion; gold for a VIG rider", function()
+test("fx.beam_up plate: hidden in combat; never under Reduce motion; gold for a founder rider", function()
 	local w, r = plateWorld()
 	local W, P = r.W, r.W.Plates
 	sent(W, BOB, "PB4")
@@ -245,9 +244,9 @@ test("fx.beam_up plate: hidden in combat; never under Reduce motion; gold for a 
 	sent(W, CAL, "PB6")
 	eq((P.Beam()), nil, "Reduce motion: no beam on plates")
 	W.db.reduceMotion = false
-	V.mark(W, CAL)
+	W.IsCreator = function(k) return W.Key(k) == W.Key(CAL) end -- stub: Cal is a founder
 	sent(W, CAL, "PB7")
 	local _, _, _, run = P.Beam()
-	ok(run and run.gold, "a VIG rider: gold")
+	ok(run and run.gold, "a founder rider: gold")
 	T.clean(w)
 end)
