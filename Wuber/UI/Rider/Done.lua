@@ -531,17 +531,16 @@ local REASON_TEXT = W.LWords(function() return {
 -- The cheapest open or busy driver to the same place, not the one who said no.
 local function nextBest(rv)
 	if not rv then return nil end
-	local later -- (2.9.14: the first of those not known yet to be reached, when there is nobody else)
+	local best
 	for _, d in ipairs(UI.Drivers()) do
 		if d.key ~= rv.driverKey and d.state ~= "paused" and d.key ~= myKey() then
 			local same
 			if W.SamePlace then same = call(W.SamePlace, d.dest, rv.dest) end
 			if same == nil then same = d.dest:lower() == rv.dest:lower() end
-			if same and not W.Unchecked(d.key) then return d end
-			if same then later = later or d end
+			if same and W.LowerFare(d, best) then best = d end
 		end
 	end
-	return later
+	return best
 end
 
 local function buildSorry(body)
