@@ -6,9 +6,9 @@ return function(T)
 
 	-- every Eats file of Wuber.toc (they load last, Eats first, then its screens), as the TOC spells them
 	E.FILES = { "Eats\\Core.lua", "Eats\\Switch.lua", "Eats\\Probe.lua", "Eats\\Items.lua", "Eats\\Net.lua",
-		"Eats\\Mage.lua", "Eats\\Order.lua", "Eats\\Handover.lua", "Eats\\Track.lua", "Eats\\Titles.lua",
+		"Eats\\Mage.lua", "Eats\\Order.lua", "Eats\\Handover.lua", "Eats\\Book.lua", "Eats\\Track.lua", "Eats\\Titles.lua",
 		"Eats\\Advert.lua", "UI\\Eats\\Card.lua", "UI\\Eats\\Console.lua", "UI\\Eats\\Shop.lua",
-		"UI\\Eats\\Handover.lua", "UI\\Eats\\Tracker.lua", "UI\\Eats\\Offer.lua" }
+		"UI\\Eats\\Handover.lua", "UI\\Eats\\Tracker.lua", "UI\\Eats\\Offer.lua", "UI\\Eats\\Tab.lua" }
 	E.SET = {}
 	for _, f in ipairs(E.FILES) do E.SET[f] = true end
 	function E.isEats(file) return E.SET[(file:gsub("/", "\\"))] == true end

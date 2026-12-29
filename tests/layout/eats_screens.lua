@@ -21,6 +21,7 @@
 --   eats_find         (2.9.2) the Mage console with an accepted order, the buyer in another zone: the buyer line and the
 --                     compass line, Invite and Target on the hand-over
 --   eats_more         (2.9.2) the Mage console with More open: You can make, the cap line, "Invite my buyers ..."
+--   eats_tab_mage, eats_tab_buyer, eats_tab_empty  (#1282) the Eats tab
 --   home_eats_order   (2.8.0) Ride home with drivers open and the order screen opened from Order water: Order in view
 -- Returns install(L, W): adds the screens, returns the ids it added.
 local X = {}
@@ -290,6 +291,52 @@ function X.install(L, W)
 		{ mages = 0, console = true, find = true })
 	scene("eats_more", "Wuber Eats Mage console with More open: You can make, the cap line, the invite setting",
 		{ mages = 0, console = true, more = true })
+
+	-- (#1282) the Eats tab, on the lab's trips screen (the window open on a tab): the book is a stub of the shot
+	local function tabScene(id, title, o)
+		local b
+		for _, s in ipairs(L.PHOTO_SCREENS) do if s.id == "trips" then b = s break end end
+		if not (b and type(b.run) == "function") then return end
+		L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = id, side = "rider", title = title, run = function(w)
+			local Eats = w.Eats
+			if type(Eats) ~= "table" or type(Eats.UpdateTab) ~= "function" then return "no Eats tab" end
+			local r = b.run(w)
+			if r ~= true then return r end
+			shotStub(w.db, "eatsCard", true)
+			shotStub(w.db, "eatsOff", false)
+			shotStub(Eats, "CardState", function() return "on" end)
+			shotStub(Eats, "IsOn", function() return true end)
+			shotStub(Eats, "Couriers", function() return o.mages or {} end)
+			shotStub(Eats, "IsMage", function() return o.mage == true end)
+			shotStub(Eats, "CanDeliver", function() return false end)
+			shotStub(Eats, "SilentText", function() return nil end)
+			shotStub(Eats, "MyOrder", function() return nil end)
+			local log = {}
+			for i = 1, o.n do
+				log[i] = { at = 1733000000 - i * 86400, side = "mage", who = MAGES[i % 3 + 1].name, fee = 123456 * i, stars = i % 6,
+					rows = { { item = 8077, stacks = 4 }, { item = i % 2 == 0 and 8075 or "f", stacks = 2 } } }
+			end
+			local days = {}
+			for i = 1, 7 do days[i] = { n = o.n > 0 and i % 4 or 0, fee = o.n > 0 and (i % 4) * 250000 or 0, wday = i } end
+			local any = o.n > 0 and 1 or 0
+			shotStub(Eats, "BookLog", function() return log end)
+			shotStub(Eats, "BookHas", function(side) return o.n > 0 and (o.both or side == "buyer") end)
+			shotStub(Eats, "BookSum", function()
+				return { n = 128 * any, fee = 12345678 * any, today = { n = 3 * any, fee = 750000 * any },
+					week = { n = 10 * any, fee = 2500000 * any }, days = days }
+			end)
+			shotStub(Eats, "Tally", function() return { got = 0, delivered = 128 * any, verified = 0, stars = 48, rated = o.mage and 10 or 0 } end)
+			if w.UI.SelectTab("Eats") == false then return "no Eats tab" end
+			Eats.UpdateTab()
+			local t = Eats.Tab()
+			if not (t and t.money:IsShown()) then return "the Eats tab drew nothing" end
+			return true
+		end, hide = b.hide }
+		added[#added + 1] = id
+	end
+	tabScene("eats_tab_mage", "Eats tab: a Mage with both sides in the book: the switch, earnings, rating, deliveries", { mage = true, both = true, n = 24 })
+	tabScene("eats_tab_buyer", "Eats tab: a buyer, two Mages delivering, orders in the book", { n = 5, mages = { MAGES[1], MAGES[2] } })
+	tabScene("eats_tab_empty", "Eats tab: a buyer's first look, no Mage delivering, nothing in the book", { n = 0 })
 
 	-- Ride home (empty, no drivers) with the Wuber Eats card shown in its states (2.6.2 step 14):
 	-- "Why?" and the card must not overlap, and no text may be cut by a button.
