@@ -230,6 +230,7 @@ local function driverView(d)
 		badge = S(d.badge), queue = queue, creator = creator, vig = vig, raw = d, avgSummon = avg and math.floor(avg) or nil,
 		rank = rank and math.floor(rank) or nil,
 		onCall = W.Plain(d.onCall) == true or nil,
+		mapSpots = d.mapSpots, mapOnly = d.mapOnly,
 		wuberHour = W.Plain(d.wuberHour) == true or nil,
 		-- the Warlock who casts, when the one riders talk to isn't one
 		summoner = (S(d.summoner) and W.Key(S(d.summoner)) ~= key) and W.ShowName(S(d.summoner), "driver") or nil,

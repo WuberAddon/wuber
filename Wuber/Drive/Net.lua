@@ -78,12 +78,12 @@ local function now() return W.Now() end
 local function call(name, ...)
 	local fn = DR[name]
 	if type(fn) ~= "function" then return nil end
-	local ok, a, b = pcall(fn, ...)
+	local ok, a, b, c = pcall(fn, ...)
 	if not ok then
 		W.Error("drive " .. name, a)
 		return nil
 	end
-	return a, b
+	return a, b, c
 end
 
 local function charDB() return W.Char() end
@@ -346,6 +346,11 @@ local function netBeacon()
 	if not W.IsWarlock() and (type(chosen) ~= "table" or #chosen == 0) then return nil end
 	-- (2.9.2 A1) no valid summoning spot (Unknown / wide map): off the list unless a ride is already going on
 	local dest = destHere()
+	local pins, primary, caster = call("MapStations", chosen)
+	if pins then
+		dest = primary or pins[1] or ""
+		if not primary then parked = true end
+	end
 	local noSpot = dest == ""
 	if noSpot and not rideGoing() then return nil end
 	local state = "open"
@@ -368,7 +373,8 @@ local function netBeacon()
 	local c = charDB()
 	-- "Summoned by Bea" on the rider's card when the runner is not the one who summons
 	local summoner
-	if type(chosen) == "table" and chosen[1] and chosen[1] ~= W.myKey then summoner = call("NameOf", chosen[1]) end
+	if not pins and type(chosen) == "table" then caster = chosen[1] end
+	if caster and caster ~= W.myKey then summoner = call("NameOf", caster) end
 	-- the test addon's test mode (DR.SimHooks.peers, review 2.2 #3): off the public network;
 	-- only riders who run the test mode too hear this driver ({ [key] = name }, maybe empty)
 	local only
@@ -386,7 +392,12 @@ local function netBeacon()
 	out.price = myPrice()
 	out.service = c.service
 	out.state = state
-	out.team = teamHere()
+	out.team = pins and not primary and 1 or teamHere()
+	out.mapSpots = pins and state ~= "paused" and seats > 0 and not isBusy and not call("LastRide") and pins or nil
+	out.mapOnly = pins and not primary and not noSpot or nil
+	-- The captain can be in an unrelated zone. Use the catalogue for remote pins.
+	local pin = pins and not noSpot and W.ExactPlace(dest)
+	out.mapID, out.x, out.y = pin and pin.mapID or nil, pin and pin.x or nil, pin and pin.y or nil
 	out.seats = seats
 	out.queue = math.min(40, count("queued"))
 	out.summoner = summoner
@@ -396,7 +407,7 @@ local function netBeacon()
 	out.showPass = W.PassphraseOn() or nil -- round 9: D field 19
 	out.avgSummon = (call("SummonAvg")) -- FEAT-01: D field 21, the usual (2.6.0: median) summon of 3+ whole rides (nil: not sent)
 	out.rank = rank >= 1 and math.floor(rank) or nil -- 2.4: D field 22, verified summons (nil when 0)
-	out.onCall = call("CrewOnCall") == true or nil -- 2.6.2: D field 24, "Open with my crew on call"
+	out.onCall = out.mapOnly or call("CrewOnCall") == true or nil -- 2.6.2: D field 24, "Open with my crew on call"
 	out.guildHouse = call("Opt", "guildHouse") == true or nil -- 2.8.2: D field 31, "Guild rides on the house"
 	out.ahead = (takeNext and state == "open" and ahead >= 1 and ahead <= (DR.MAX_AHEAD or 2)) and ahead or nil -- 2.7.2: D field 28, riders ahead (1 or 2)
 	out.glow = (type(DR.GlowWire) == "function" and DR.GlowWire()) or nil -- 2.9.0: D field 30, GLOW UP (nil: not sent; Drive.Glow missing after a /reload: nil)
@@ -438,7 +449,7 @@ local function signature()
 	local peers = 0
 	for _ in pairs(type(b.only) == "table" and b.only or {}) do peers = peers + 1 end
 	return table.concat({ tostring(b.dest), tostring(b.price), tostring(b.service), b.state, b.team, b.seats, b.queue,
-		tostring(b.summoner), b.only and ("p" .. peers) or "", b.danger or "", b.showPass and "s" or "", b.onCall and "c" or "", glowSig(b.glow), b.wuberHour and "wh" or "" }, "~") -- (2.4) not b.rank: a new count waits for the next regular beacon
+		tostring(b.summoner), b.mapSpots and table.concat(b.mapSpots, ",") or "", b.only and ("p" .. peers) or "", b.danger or "", b.showPass and "s" or "", b.onCall and "c" or "", glowSig(b.glow), b.wuberHour and "wh" or "" }, "~") -- (2.4) not b.rank: a new count waits for the next regular beacon
 end
 
 -- A change riders should hear about now (Net keeps beacons 5 s apart by itself).
