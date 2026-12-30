@@ -10,6 +10,8 @@ Drive/Leads.lua	1	read it before 3.0
 Drive/Log.lua	1	read it before 3.0
 Drive/Queue.lua	1	read it before 3.0
 Eats/Order.lua	1	DriverList.Needs alone (a fee against the buyer's purse): no row of the table is read
+Features/RidingSOS/SOS.lua	1	SOS only considers first-hand offers; a told row cannot be picked, requested or used for its fare
+Features/RidingSOS/tests/riding_sos_test.lua	1	fake-game fixture writes its own driver records and checks that a told offer is skipped
 FX/Nameplates.lua	4	read it before 3.0
 Net/Base.lua	3	read it before 3.0
 Net/Beacons.lua	23	read it before 3.0; whether a title looks like the name of somebody on the list: a told row counts there too, as with the exact name before, and only takes the title away; the glow of a very low fare: only drawing; W.PickBefore asks the quiet flag: a told row stands behind every one heard first-hand before that; whom my whispers get to (2.9.14): the rows whose question is still to go, and the rows to ask after a heard driver bounced: a told row is left out of both, it is asked at a turn as before; the one way onto the list (2.9.15): whether the list is empty when a told driver starts to wait for a question, so that the screen says so

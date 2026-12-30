@@ -73,7 +73,7 @@ end
 
 local SAVED = { "id", "driver", "addr", "driverKey", "service", "dest", "price", "state", "stage",
 	"eta", "rated", "stars", "paid", "from", "reason", "summonAccepted", "inviter",
-	"destWire", "destOk", "saved", "savedHow", "fromZone", "position", "line", "tier", "rides",
+	"destWire", "destOk", "requestOnce", "saved", "savedHow", "fromZone", "position", "line", "tier", "rides",
 	"origGroup", "mates", "mateGap", "wasGrouped", "waitingOut", "autoAccepted", "payClicked", "noAddon",
 	"startedAt", "arrivedAt", "arrivedZone", "driverMap", "driverX", "driverY", "wasFar", "unpaid", "removed", "endedBy", "flightCost", "flightExact", "paidSoFar",
 	"payee", "payto", "summoner", "summonedBy", "crew", "gifted", "finishing", "summonFailed", "crewRide",
@@ -574,7 +574,8 @@ end
 -- Asking the same driver again while still requesting returns the same ride.
 -- most (3.0.0): the most the rider has read, when that is less than this driver's usual fare (0: "On the house"). It is r.fareToCome until
 -- the driver's yes at or under it, or their word that the ride is a gift. Nothing else takes such a ride: no step, no place in the queue, no group.
-function W.RequestRide(driverKey, most)
+-- once keeps the consented fare ceiling and suppresses R resends for a manual SOS request.
+function W.RequestRide(driverKey, most, once)
 	local d = W.drivers[driverKey] or W.drivers[W.Key(driverKey) or ""]
 	if not d then W.Log("myride.not-asked", "driver-gone-from-the-list", driverKey) return nil, "gone" end
 	if d.key == myKey() then return nil, "self" end
@@ -608,21 +609,23 @@ function W.RequestRide(driverKey, most)
 		origGroup = W.GroupKeys(d.key), wasGrouped = W.InGroup() or nil, waitingOut = W.InInstance() or nil,
 		-- this account can't send addon messages: the request goes only as the chat whisper
 		noAddon = W.net.cantSend or W.ListenOnly() or nil,
-		fareToCome = num(most) and (num(d.price) or 0) > most and most or nil,
+		fareToCome = num(most) and (once or (num(d.price) or 0) > most) and most or nil,
+		requestOnce = once or nil,
 		showPass = d.showPass == true or nil, -- round 9 (C10): the driver's passphrase flag, cached (Net.Beacons refreshes it)
 		askedRow = not d.told and { realm = d.realm, ver = d.ver, service = d.service, rank = d.rank } or nil, -- (2.9.11 Mod.lookRow)
 	}
+	if once and not W.SendTo(r.addr, "R", requestArgs(r)) then return nil, "offline" end
 	W.ride = r
 	W.Log("myride.asked", d.told and "told-of-by-others" or "heard-myself", d.key, r.price)
 	W.Log("myride.place", r.noAddon and "by-chat-only" or "by-wuber", d.key, W.LogPlace(d.dest))
 	if Mod.noteOther then Mod.noteOther(r) end -- (somebody's group invite was open already)
-	W.SendTo(r.addr, "R", requestArgs(r))
+	if not once then W.SendTo(r.addr, "R", requestArgs(r)) end
 	if W.VigShow then W.Safe("vig", W.VigShow, d) end
 	fireRide(r)
 	-- 2.3.0: booking any ride ends the rider's bounty
 	local B = W.Bounty
 	if type(B) == "table" and type(B.Mine) == "function" and B.Mine() then W.Safe("bounty", B.Cancel, "booked") end
-	W.After(NETK.RESEND_AFTER, function() W.Safe("resend", W.CheckRide) end)
+	if not once then W.After(NETK.RESEND_AFTER, function() W.Safe("resend", W.CheckRide) end) end
 	W.After(NETK.RIDE_TIMEOUT, function() W.Safe("timeout", W.CheckRide) end)
 	return r
 end
@@ -1304,7 +1307,7 @@ function W.CheckRide()
 	-- (3.0.0) also behind an invite that was quicker than the answer: the request may be lost and the driver know them by their whisper only
 	local unheard = r.state == "requesting"
 		or (r.state == "invited" or r.state == "ingroup") and not (r.heardAt or r.noAddon or r.summonAccepted)
-	if unheard and not r.resent and t - (r.at or t) >= NETK.RESEND_AFTER then
+	if unheard and not r.requestOnce and not r.resent and t - (r.at or t) >= NETK.RESEND_AFTER then
 		r.resent = true
 		W.Log("myride.asked", "no-answer-yet-once-more", r.driverKey)
 		W.SendTo(r.addr, "R", requestArgs(r))
@@ -1386,7 +1389,7 @@ end
 
 -- The booked driver's invite (W.db.autoAccept, "Auto-accept my driver's invite").
 local function autoAcceptInvite(r)
-	if not (W.db and W.db.autoAccept) then
+	if r.requestOnce or not (W.db and W.db.autoAccept) then
 		W.Log("group.not-accepted", "accepting-by-itself-is-off", r.driverKey)
 		return false
 	end
@@ -1497,6 +1500,7 @@ end
 
 -- The same request once more, for a ride still waiting: a 2.9.6 driver then invites again.
 local function askAgain(r)
+	if r.requestOnce then return end
 	W.After(0.2 + math.random() * 0.6, function()
 		if not waits(r) or openBox() or (r.askedTimes or 0) >= BOX.TIMES or now() - (r.askedAt or -100) < BOX.AGAIN then return end
 		r.askedTimes, r.askedAt = (r.askedTimes or 0) + 1, now()
@@ -1866,6 +1870,7 @@ function Mod.backAgain(r, t)
 		boxWentAway(r)
 		if rideGroup(r) then W.SendTo(r.addr, "V", "nosummon", r.id) end
 	end
+	if r.requestOnce then r.loginAt, r.awayAt = nil, nil return end
 	if not login then return end
 	local rank, group = RANK[r.state] or 0, rideGroup(r)
 	if r.noAddon or r.summonAccepted or rank < RANK.accepted or rank >= RANK.arrived or (r.heardAt or -1) >= login
@@ -2238,7 +2243,7 @@ W.On("CONFIRM_SUMMON", function()
 	if x then x.box, x.boxAt, x.answered = true, now(), nil end
 end)
 function Mod.leaveCancelled(r, begun)
-	if not (W.db and W.db.autoLeave) or r.crewRide or r.wasGrouped or r.paid or (num(r.paidSoFar) or 0) > 0 or r.tookBox or r.summonAccepted then return end
+	if r.requestOnce or not (W.db and W.db.autoLeave) or r.crewRide or r.wasGrouped or r.paid or (num(r.paidSoFar) or 0) > 0 or r.tookBox or r.summonAccepted then return end
 	if not W.InGroup() then
 		if not r.inviter then return end
 	elseif not rideGroup(r) and not (r.grouped and W.InInstance()) then return end -- (a group of the player's own)
@@ -2248,7 +2253,7 @@ end
 -- Leaves the driver's group 3 s after a paid ride (W.db.autoLeave), never in combat (it
 -- waits), and only when nobody from the group we were in before the ride is with us.
 function W.AutoLeave(r)
-	if not (W.db and W.db.autoLeave) or not r or r.crewRide or r.doneByTimeout or r.endedBy or r.leaveQueued then return false end -- (crew stay: they click)
+	if not (W.db and W.db.autoLeave) or not r or r.requestOnce or r.crewRide or r.doneByTimeout or r.endedBy or r.leaveQueued then return false end -- (crew stay: they click)
 	-- already in a group (even the driver's own) when booking: that group is the rider's to keep
 	if r.wasGrouped then W.Log("group.stay", "was-in-a-group-before-the-ride", r.driverKey) return false end
 	r.leaveQueued = true
