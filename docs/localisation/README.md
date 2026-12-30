@@ -15,6 +15,22 @@ turns on "Show Wuber in English" in Settings (This window) or types `/wuber lang
 as `WuberDB.showEnglish` and read at ADDON_LOADED. On a Russian, Korean or Chinese client that English is drawn in
 the client's own font, chosen while the files load, not in Inter.
 
+## Names of places
+
+A place has one name in Wuber: the English one in `W.PLACES` (`Wuber/Core/Places.lua`). It is what is sent, saved and compared.
+
+- **Shown:** `W.PlaceLabel(name)`, only where the player reads it (label, tooltip, chat line Wuber prints). Never send, save or compare
+  its result. Cities and zones have the client's own map names in every language. Towns and dungeons have the game's own names too (by
+  the numbers in `AREAS` and `W.INSTANCE_PLACE`) in the languages of `TOWN_LANGS`: the Spanish of Spain and of Latin America. No name is
+  translated by us or kept in a language file, so the two Spanishes are right by themselves.
+- **Read:** `W.ExactPlace`, `W.PlaceNamed`, `W.PlaceFromWords` and `W.SearchPlaces` know a place by its name in every language, never `==`
+  on the text. On a client in another language the accents of its own names may be left out ("bahia del botin").
+- **A new place:** its area numbers in `AREAS`, or a dungeon's own number in `W.INSTANCE_PLACE`. Without one it is shown in English.
+- **Another language with its own town names:** its code in `TOWN_LANGS`. Then look at the screens in it: the names are often longer. If
+  "every name is found with all, some or none of its accents" fails for it, add the letter it names to `PLAIN_OF`.
+
+The tests: `tests/localisation/place_spanish_test.lua` and `place_names_test.lua`.
+
 Every language is **machine translated, corrections welcome**: the translations were written by Claude (an AI)
 from KEYS.md and GLOSSARY.md, not yet read by a native speaker. A native speaker who corrects a file helps every
 player of that language: see "Translations" in CONTRIBUTING.md.

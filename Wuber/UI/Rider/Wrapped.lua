@@ -107,7 +107,7 @@ function Mod.Slides(r)
 		if (N(dr.riders) or 0) > 0 then lines[1] = W.Lf("Riders served: %s", dr.riders) end
 	else
 		_, lines = slide("month", "crest", title, rideWords(rides), rides)
-		lines[1] = placeWords(places) .. (S(r.topPlace) and (" · " .. W.Lf("most of all %s", r.topPlace)) or "")
+		lines[1] = placeWords(places) .. (S(r.topPlace) and (" · " .. W.Lf("most of all %s", W.PlaceLabel(r.topPlace))) or "")
 	end
 	if rides > 0 then
 		_, lines = slide("saved", "clock", W.L["Time saved"], saved >= 60 and durationOf(r) or W.L["A few minutes"])
@@ -117,11 +117,15 @@ function Mod.Slides(r)
 		_, lines = slide("driver", "heart", W.L["Favourite driver"], S(r.topDriver) and driverName(r) or W.L["Lots of drivers"])
 		if N(r.topDriverN) and r.topDriverN > 1 then lines[#lines + 1] = W.Lf("%s rides together", r.topDriverN) end
 		local hop = r.longestHop
-		if type(hop) == "table" and S(hop.from) and S(hop.to) then lines[#lines + 1] = W.Lf("Longest hop: %s to %s", hop.from, hop.to) end
+		if type(hop) == "table" and S(hop.from) and S(hop.to) then lines[#lines + 1] = W.Lf("Longest hop: %s to %s", W.PlaceLabel(hop.from), W.PlaceLabel(hop.to)) end
 
 		local new = type(r.newPlaces) == "table" and r.newPlaces or {}
 		_, lines = slide("new", "pin", W.L["New this month"], W.Plural(#new, "%s new place", "%s new places"), #new)
-		if #new > 0 then lines[#lines + 1] = table.concat(new, ", ", 1, math.min(3, #new)) .. (#new > 3 and W.L[" and more"] or "") end
+		if #new > 0 then
+			local names = {}
+			for i = 1, math.min(3, #new) do names[i] = W.PlaceLabel(new[i]) end
+			lines[#lines + 1] = table.concat(names, ", ") .. (#new > 3 and W.L[" and more"] or "")
+		end
 		if (N(r.streak) or 0) >= 2 then lines[#lines + 1] = W.Lf("%s days in a row", r.streak) end
 		local tier = N(r.tier) or 0
 		if tier >= 1 and type(W.TierName) == "function" then lines[#lines + 1] = W.Lf("%s rider", S(call(W.TierName, tier))) end

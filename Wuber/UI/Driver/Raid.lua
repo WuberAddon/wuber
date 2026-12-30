@@ -101,11 +101,12 @@ end
 
 -- [data]
 local function awayIn(out, e, on)
+	local zone = W.PlaceLabel(e.zone)
 	local n = #out.away + 1
 	local it = out.spare[n] or { add = { arg = {} } }
 	out.spare[n], out.away[n] = it, it
-	it.key, it.name, it.shown, it.colour, it.where = W.Key and W.Key(e.name) or e.name, e.name, short(e.name), classColour(e.class), e.zone
-	it.tip = e.zone and W.Lf("In your raid but not where your summoners stand (in %s). Click + to queue them.", e.zone)
+	it.key, it.name, it.shown, it.colour, it.where = W.Key and W.Key(e.name) or e.name, e.name, short(e.name), classColour(e.class), zone
+	it.tip = zone and W.Lf("In your raid but not where your summoners stand (in %s). Click + to queue them.", zone)
 		or W.L["In your raid but not where your summoners stand. Click + to queue them."]
 	local o = it.add
 	o.label, o.act, o.off, o.tipTitle = "+", "queue", not on and W.L["Raid summons are stopped"] or nil, W.Lf("Queue %s", it.shown)

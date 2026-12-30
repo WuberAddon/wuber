@@ -315,7 +315,7 @@ local function raidInto(out, info)
 		r.cancel = offer(r.cancel, W.L["Cancel request"], "raidCancel", nil,
 			asTip(W.L["Cancel my request"], W.L["Takes you off your raid's summon list."]))
 	else
-		r.title = W.Lf("Get summoned to %s", S(info.place) or W.L["the raid"])
+		r.title = W.Lf("Get summoned to %s", W.PlaceLabel(S(info.place)) or W.L["the raid"])
 		r.sub = W.Lf("%s runs summons", W.ShowName(info.runner, "driver")) .. (locks > 0 and " · " .. W.Plural(locks, "%d Warlock", "%d Warlocks") or "")
 		r.cancel = nil
 	end

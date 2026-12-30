@@ -687,7 +687,7 @@ local function lineFor(key)
 	end
 	local text = W.L["Wuber driver"]
 	local price = W.Num(d.price)
-	local dest = W.Str(d.dest)
+	local dest = W.PlaceLabel(W.Str(d.dest))
 	if price and dest then
 		text = text .. " · " .. W.Lf("%s to %s", W.Money(price), dest)
 	elseif dest then

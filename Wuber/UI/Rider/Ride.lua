@@ -386,7 +386,7 @@ local function noteInto(out, rv, stranger)
 		if rv.portalUp then mapOK, where = call(W.SummonerMapOK, rv.raw) end
 		if mapOK == false then -- the map check (review #26)
 			local dest = W.PlaceLabel(rv.dest)
-			where = S(where)
+			where = W.PlaceLabel(S(where))
 			kind, head = "map", where and W.Lf("Summoner is in %s", where) or W.L["Check before accepting"]
 			body = where and W.Lf("Not %s - check before accepting", dest) or W.Lf("Nobody in this group seems to be in %s.", dest)
 			title = W.L["Check before you accept"]

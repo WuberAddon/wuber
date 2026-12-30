@@ -240,7 +240,7 @@ local function pathItem(id, spots)
 	end
 	local minutes, from = W.Explore.Floor(id)
 	if minutes then
-		tip[#tip + 1] = W.Lf("From %s, your nearest flight path: a ride of at least %d min", from, minutes)
+		tip[#tip + 1] = W.Lf("From %s, your nearest flight path: a ride of at least %d min", W.PlaceLabel(from), minutes)
 	end
 	it.tip = table.concat(tip, "\n")
 	return it

@@ -897,8 +897,8 @@ function DR.Request(name, source, msg)
 	if named and source == "manual" then
 		c.askedFor = place
 		local now = servedNow()
-		if now then DR.Alert(W.Lf("%s asked for %s, not %s: on your list because you added them.", W.ShowName(c.name, "rider"), place, now[1]), "info")
-		else DR.Alert(W.Lf("%s asked for %s: on your list because you added them.", W.ShowName(c.name, "rider"), place), "info") end
+		if now then DR.Alert(W.Lf("%s asked for %s, not %s: on your list because you added them.", W.ShowName(c.name, "rider"), W.PlaceLabel(place), W.PlaceLabel(now[1])), "info")
+		else DR.Alert(W.Lf("%s asked for %s: on your list because you added them.", W.ShowName(c.name, "rider"), W.PlaceLabel(place)), "info") end
 	end
 	-- several stations: the rider goes where they asked to go
 	if DR.Route then
@@ -2156,7 +2156,7 @@ function DR.SyncRoster()
 					if c.wuberPrice then c.price = c.wuberPrice end
 					-- a lead who asked for another place, invited by hand: the driver's choice, said
 					if c.state == "lead" and c.askedFor then
-						DR.Alert(W.Lf("%s joined, but asked for %s.", W.ShowName(c.name, "rider"), c.askedFor), "info")
+						DR.Alert(W.Lf("%s joined, but asked for %s.", W.ShowName(c.name, "rider"), W.PlaceLabel(c.askedFor)), "info")
 					end
 					DR.SetState(c, "joined")				end
 			elseif DR.moved[m.key] and DR.moved[m.key].invited and now - (DR.moved[m.key].at or now) < DR.MOVED_TTL then
@@ -3179,7 +3179,7 @@ local function followMe()
 	end
 	ch.dest = ""
 	W.Log("place.changed", "i-left-the-typed-place", nil, W.LogPlace(here))
-	DR.Alert(W.Lf("You left %s: you summon to %s now, where you stand.", d, here), "info")
+	DR.Alert(W.Lf("You left %s: you summon to %s now, where you stand.", W.PlaceLabel(d), W.PlaceLabel(here)), "info")
 	if DR.SendConfig then DR.SendConfig() end
 	W.Fire("SETTINGS", "dest")
 	DR.Changed()
