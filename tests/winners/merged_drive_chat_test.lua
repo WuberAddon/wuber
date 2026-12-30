@@ -23,6 +23,7 @@ test("breakit Drive.Chat: a summoner without Wuber is marked in the summoner lis
 		d.W.Drive.ShortOf = function(k) return k end
 		d.W.Drive.SetSummoners = function() end
 		d.W.Drive.Summoners = function() return { "Bob" } end
+		d.W.Drive.SetOpt("chooseCaster", true) -- (3.0.0: the picks are listed only with the choice on)
 		d:slash("/wuber drive summoners Bob")
 		local line = d.chatLines[#d.chatLines] or ""
 		ok(line:find("no Wuber", 1, true), C[1])
@@ -52,6 +53,7 @@ test("breakit Drive.Chat: a raid summoner without Wuber is marked in the summone
 		d.W.Drive.ShortOf = function(k) return k end
 		d.W.Drive.SetSummoners = function() end
 		d.W.Drive.Summoners = function() return { "Bob" } end
+		d.W.Drive.SetOpt("chooseCaster", true) -- (3.0.0: the picks are listed only with the choice on)
 		d:slash("/wuber drive summoners Bob")
 		local line = d.chatLines[#d.chatLines] or ""
 		ok(line:find("no Wuber", 1, true), "the raid summoner is marked as having no Wuber")
@@ -77,6 +79,7 @@ test("breakit Drive.Chat: the summoner list shows the known player's name (3 cas
 		local d = T.driver(w, T.ANA)
 		T.settle(w)
 		d.W.Drive.WhoIs = function(key) return "Zed Quill" end
+		d.W.Drive.SetOpt("chooseCaster", true) -- (3.0.0: the picks are listed only with the choice on)
 		d:slash("/wuber drive summoners " .. d.player.name)
 		local line = d.chatLines[#d.chatLines]
 		ok(type(line) == "string" and line:find("Zed Quill", 1, true) ~= nil, "the summoner list shows the known player's full name")

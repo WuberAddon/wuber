@@ -25,11 +25,11 @@ return {
 		skip = "secure button: runs a game macro or secure action, never clicked" },
 	{ id = "Closed <Button> @Button.lua", on = "console_open",
 		skip = "secure button: WuberDriveButton runs a game macro or secure action, never clicked" },
-	{ id = "Open <Button> @Build.lua", on = "console_open",
+	{ id = "Open <Button> @Console.lua", on = "console_open",
 		skip = "covered by secure button WuberGoButton in this state, never clicked" },
-	{ id = "(no label) Build.lua <Frame> @Build.lua", srcName = "Build.lua slot", srcMatch = S.src("Wuber/UI/Driver/Build.lua", 'local slot = CreateFrame("Frame", nil, v)'), on = "console_open",
+	{ id = "(no label) Console.lua <Frame> @Console.lua", srcName = "Console.lua slot", srcMatch = S.src("Wuber/UI/Driver/Console.lua", 'local slot = CreateFrame("Frame", nil, v)'), on = "console_open",
 		skip = "covered by secure button WuberDriveButton in this state, never clicked" },
-	{ id = "Closed <Frame> @Build.lua", on = "note",
+	{ id = "Closed <Frame> @Console.lua", on = "note",
 		skip = "covered by the Note sheet backdrop in this state" },
 
 	-- Phone header / window chrome (probed on console_open)
@@ -91,10 +91,10 @@ return {
 		check = function(ctx)
 			return ctx.W.UI.state.tab == "Drive", "expected tab Drive, got " .. tostring(ctx.W.UI.state.tab)
 		end },
-	{ id = "Clickers <Button> @Window.lua", on = "console_open",
-		does = "Switches from the Drive tab to the Clickers board (2.5.0, on by default).",
+	{ id = "Eats <Button> @Window.lua", on = "console_open", sends = 1, -- (one "any Mages?", once a minute at most)
+		does = "Switches from the Drive tab to the Eats tab (3.0.0).",
 		check = function(ctx)
-			return ctx.W.UI.state.tab == "Clickers", "expected tab Clickers, got " .. tostring(ctx.W.UI.state.tab)
+			return ctx.W.UI.state.tab == "Eats", "expected tab Eats, got " .. tostring(ctx.W.UI.state.tab)
 		end },
 	{ id = "[circle] <Button> @Minimap.lua", on = "console_open",
 		does = "Toggles the Wuber window closed from the minimap button.",
@@ -104,7 +104,7 @@ return {
 		end },
 
 	-- Driver console (probed on console_open)
-	{ id = "Sell summons <Button> @Build.lua", on = "console_open",
+	{ id = "Sell summons <Button> @State.lua", on = "console_open",
 		setup = function(ctx)
 			ctx.W.Driver.SetMode("raid")
 			ctx.w:advance(0.3)
@@ -113,24 +113,24 @@ return {
 		check = function(ctx)
 			return ctx.W.Drive.Mode() == "sell", "expected mode sell, got " .. tostring(ctx.W.Drive.Mode())
 		end },
-	{ id = "Raid summons <Button> @Build.lua", on = "console_open",
+	{ id = "Raid summons <Button> @State.lua", on = "console_open",
 		does = "Switches the driver console from sell mode to raid summons mode.",
 		check = function(ctx)
 			return ctx.W.Drive.Mode() == "raid", "expected mode raid, got " .. tostring(ctx.W.Drive.Mode())
 		end },
-	{ id = "50s to Undercity <Button> @Build.lua", on = "console_open",
+	{ id = "1g to Undercity <Button> @State.lua", on = "console_open",
 		does = "Opens the price and place sheet from the fare pill.",
 		check = function(ctx)
 			local sh = ctx.W.Driver.ui and ctx.W.Driver.ui.sheets and ctx.W.Driver.ui.sheets.sheet
 			return sh and sh.frame and sh.frame:IsShown() == true, "expected price/place sheet to be shown"
 		end },
-	{ id = "(no label) Build.lua <Frame> @Build.lua", srcName = "Build.lua today", srcMatch = S.src("Wuber/UI/Driver/Build.lua", 'local today = CreateFrame("Frame", nil, s)'), on = "console_open",
+	{ id = "(no label) State.lua <Frame> @State.lua", srcName = "State.lua today", srcMatch = S.src("Wuber/UI/Driver/State.lua", 'local today = CreateFrame("Frame", nil, s)'), on = "console_open",
 		does = "Opens the Earnings screen when clicking today's takings.",
 		check = function(ctx)
 			local scr = ctx.W.UI.drive and ctx.W.UI.drive.screens and ctx.W.UI.drive.screens.earnings
 			return scr and scr.frame and scr.frame:IsShown() == true, "expected Earnings screen to be shown"
 		end },
-	{ id = "Pause <Button> @Build.lua", on = "console_open",
+	{ id = "Pause <Button> @Console.lua", on = "console_open",
 		setup = function(ctx)
 			ctx.W.Driver.SetOnline(true)
 			ctx.w:advance(0.3)
@@ -139,7 +139,7 @@ return {
 		check = function(ctx)
 			return ctx.W.Drive.IsPaused() == true, "expected Drive.IsPaused() == true"
 		end },
-	{ id = "Advertise <Button> @Build.lua", on = "console_open",
+	{ id = "Advertise <Button> @Console.lua", on = "console_open",
 		does = "Shows the 'Open first, then advertise' toast when the console is closed.",
 		check = function(ctx)
 			return hasText(ctx, "Open first, then advertise"), "expected toast 'Open first, then advertise'"
@@ -153,20 +153,17 @@ return {
 	{ id = "Busy & few drivers <Button> @Demand.lua", on = "places_screen_empty",
 		does = "Selects the 'Busy & few drivers' sort chip on the Places right now screen.",
 		check = function(ctx)
-			local scr = ctx.W.UI.drive and ctx.W.UI.drive.screens and ctx.W.UI.drive.screens.places
-			return scr and scr.sort == "pressure", "expected Places sort == 'pressure'"
+			return ctx.W.Mod("UI.Driver.Demand").page.sort == "pressure", "expected Places sort == 'pressure'"
 		end },
 	{ id = "Most waiting <Button> @Demand.lua", on = "places_screen_empty",
 		does = "Selects the 'Most waiting' sort chip on the Places right now screen.",
 		check = function(ctx)
-			local scr = ctx.W.UI.drive and ctx.W.UI.drive.screens and ctx.W.UI.drive.screens.places
-			return scr and scr.sort == "waiting", "expected Places sort == 'waiting'"
+			return ctx.W.Mod("UI.Driver.Demand").page.sort == "waiting", "expected Places sort == 'waiting'"
 		end },
 	{ id = "No driver yet <Button> @Demand.lua", on = "places_screen_empty",
 		does = "Selects the 'No driver yet' sort chip on the Places right now screen.",
 		check = function(ctx)
-			local scr = ctx.W.UI.drive and ctx.W.UI.drive.screens and ctx.W.UI.drive.screens.places
-			return scr and scr.sort == "nodriver", "expected Places sort == 'nodriver'"
+			return ctx.W.Mod("UI.Driver.Demand").page.sort == "nodriver", "expected Places sort == 'nodriver'"
 		end },
 	{ id = "Crew <Button> @Build.lua", on = "console_open",
 		does = "Opens the Crew screen from the driver console.",
@@ -201,7 +198,7 @@ return {
 		end },
 
 	-- Note sheet (probed on note)
-	{ id = "? <Frame> @Customers.lua", on = "note",
+	{ id = "Dan Rider <Frame> @Customers.lua", on = "note",
 		does = "Keeps the Note sheet open when clicking the sheet card.",
 		check = function(ctx)
 			local sh = ctx.W.Driver.ui and ctx.W.Driver.ui.sheets and ctx.W.Driver.ui.sheets.note
@@ -219,7 +216,7 @@ return {
 			local sh = ctx.W.Driver.ui and ctx.W.Driver.ui.sheets and ctx.W.Driver.ui.sheets.note
 			return sh and sh.field and sh.field.edit:HasFocus() == true, "expected Note EditBox to have focus"
 		end },
-	{ id = "(no label) Customers.lua <EditBox> @Customers.lua", srcName = "Customers.lua note field", srcMatch = S.src("Wuber/UI/Driver/Customers.lua", "s.field = T.Field(b, 320, 92"), on = "note",
+	{ id = "(no label) Customers.lua <EditBox> @Customers.lua", srcName = "Customers.lua note field", srcMatch = S.src("Wuber/UI/Driver/Customers.lua", "v.field = T.Field(c.body, 320,"), on = "note",
 		does = "Focuses the Note EditBox directly.",
 		check = function(ctx)
 			local sh = ctx.W.Driver.ui and ctx.W.Driver.ui.sheets and ctx.W.Driver.ui.sheets.note
@@ -237,13 +234,6 @@ return {
 			local closed = sh and sh.frame and not sh.frame:IsShown()
 			return (saved or closed) == true, "expected Save button to flash Saved or close Note sheet"
 		end },
-	{ id = "Gifted <Button> @Customers.lua", on = "note",
-		does = "Stamps the customer as gifted in the customer book.",
-		check = function(ctx)
-			local sh = ctx.W.Driver.ui and ctx.W.Driver.ui.sheets and ctx.W.Driver.ui.sheets.note
-			local lbl = sh and sh.gift and sh.gift.label and sh.gift.label:GetText() or ""
-			return lbl:find("Gifted", 1, true) ~= nil and hasText(ctx, "stamped gifted"), "expected Gifted toast and stamped label"
-		end },
 	{ id = "Block <Button> @Customers.lua", on = "note",
 		does = "Opens the block confirmation and reason dialog for the customer.",
 		check = function(ctx)
@@ -252,7 +242,7 @@ return {
 		end },
 
 	-- Customers screen (probed on customers)
-	{ id = "[circle] <Button> @Screens.lua", on = "customers",
+	{ id = "[back] <Button> @Window.lua", on = "customers",
 		does = "Returns from Customers to the driver console.",
 		check = function(ctx)
 			local scr = ctx.W.UI.drive and ctx.W.UI.drive.screens and ctx.W.UI.drive.screens.customers
@@ -265,11 +255,27 @@ return {
 			local scr = ctx.W.UI.drive and ctx.W.UI.drive.screens and ctx.W.UI.drive.screens.customers
 			return scr and scr.search and scr.search.edit:HasFocus() == true, "expected Customers search EditBox to have focus"
 		end },
-	{ id = "(no label) Customers.lua <EditBox> @Customers.lua", srcName = "Customers.lua search", srcMatch = S.src("Wuber/UI/Driver/Customers.lua", "s.search = T.Field(c, INNER, 32"), on = "customers",
+	{ id = "(no label) Customers.lua <EditBox> @Customers.lua", srcName = "Customers.lua search", srcMatch = S.src("Wuber/UI/Driver/Customers.lua", "box = T.Field(c.body, 320, FIND.h"), on = "customers",
 		does = "Focuses the Customers search EditBox directly.",
 		check = function(ctx)
 			local scr = ctx.W.UI.drive and ctx.W.UI.drive.screens and ctx.W.UI.drive.screens.customers
 			return scr and scr.search and scr.search.edit:HasFocus() == true, "expected Customers search EditBox to have focus"
+		end },
+
+	-- Blocked screen (probed on blocked_off: nobody is blocked)
+	{ id = "Type a name <Frame> @Messages.lua", on = "blocked_off",
+		does = "Focuses the name box when clicking its container frame.",
+		check = function(ctx)
+			return ctx.W.UI.drive.screens.blocked.search.edit:HasFocus() == true, "expected the name box to have focus"
+		end },
+	{ id = "Block <Button> @Messages.lua", on = "blocked_off",
+		setup = function(ctx)
+			ctx.c:type(ctx.W.UI.drive.screens.blocked.search.edit, "Zed Carter", false)
+			ctx.w:advance(0.3)
+		end,
+		does = "Blocks the player whose name is typed.",
+		check = function(ctx)
+			return ctx.W.Drive.BlockEntry("zed carter") ~= nil, "expected Zed Carter on the block list"
 		end },
 
 	-- Crew screen (probed on crew)
@@ -293,7 +299,7 @@ return {
 		setup = function(ctx)
 			ctx.W.Drive.opts().cutRule = "equal"
 			local scr = ctx.W.UI.drive.screens.crew
-			if scr and scr.cutSeg then scr.cutSeg:SetValue("equal") end
+			if scr and scr.split.seg then scr.split.seg:SetValue("equal") end
 			ctx.w:advance(0.2)
 		end,
 		does = "Switches the fair-split rule from Equal back to By clicks.",
@@ -306,9 +312,32 @@ return {
 			return ctx.W.Drive.opts().cutRule == "equal", "expected cutRule equal, got " .. tostring(ctx.W.Drive.opts().cutRule)
 		end },
 	{ id = "[circle] <Slider> @Crew.lua", on = "crew",
-		does = "Enables mouse-wheel control on the Casters' part slider when clicked.",
+		does = "Enables mouse-wheel control on the Warlocks' part slider when clicked.",
 		check = function(ctx, before)
 			return before.ctl and before.ctl.f and before.ctl.f.wheelOn == true, "expected wheelOn to be enabled on slider"
+		end },
+	{ id = "Find clickers <Button> @Crew.lua", on = "crew_find",
+		does = "Starts asking for clickers and opens the page that says so.",
+		check = function(ctx)
+			return ctx.W.Clickers.Asking() and ctx.W.Driver.CurrentScreen() == "find", "expected Wuber to ask, on the page Find clickers"
+		end },
+	{ id = "Find clickers <Button> @Wizard.lua", on = "wizard_find_clickers",
+		does = "Starts asking for clickers and opens the page that says so.",
+		check = function(ctx)
+			return ctx.W.Clickers.Asking() and ctx.W.Driver.CurrentScreen() == "find", "expected Wuber to ask, on the page Find clickers"
+		end },
+	{ id = "Invite <Button> @Wizard.lua", on = "find_clickers",
+		does = "Invites that one player, and says so on the row.",
+		check = function(ctx)
+			local invited = ctx.W.Mod("UI.Driver.FindClickers").page.invited
+			local n = 0
+			for _ in pairs(invited) do n = n + 1 end
+			return n == 1 and hasText(ctx, "Invited"), "expected one invited player, got " .. n
+		end },
+	{ id = "Stop <Button> @Wizard.lua", on = "find_clickers",
+		does = "Ends the asking and goes back to where the button is.",
+		check = function(ctx)
+			return not ctx.W.Clickers.Asking() and ctx.W.Driver.CurrentScreen() ~= "find", "expected the asking to be over and the page before"
 		end },
 	{ id = "Run the setup again <Button> @Crew.lua", on = "crew",
 		does = "Opens the driver setup wizard from the Crew screen.",
@@ -316,8 +345,26 @@ return {
 			local wiz = ctx.W.UI.drive and ctx.W.UI.drive.wizard
 			return wiz and wiz.frame and wiz.frame:IsShown() == true, "expected Wizard screen to be shown"
 		end },
-	{ id = "-- <Button> @Build.lua", on = "console_open",
-		skip = "no probe yet (added by tools/update-gates.sh): write a real probe (does + check) or give the real reason" },
+	{ id = "-- <Button> @State.lua", on = "console_open",
+		does = "Sets the part-time clock to 15 minutes, and the button says so.",
+		check = function(ctx)
+			local set = ctx.W.Driver.ShiftMinutes()
+			return set == 15 and hasText(ctx, "15m"), "expected the clock at 15m, got " .. tostring(set)
+		end },
 	{ id = "Whisper back: on <Button> @Mini.lua", on = "console_open",
 		skip = "no probe yet (added by tools/update-gates.sh): write a real probe (does + check) or give the real reason" },
+	-- "I can click" (UI/Driver/ICanClick.lua)
+	{ id = "I can click <Button> @Wizard.lua", on = "wizard_canclick_first", sends = 1,
+		does = "Puts the player on the list of those who can click (one message on the hidden channel) and opens the page that says so.",
+		check = function(ctx)
+			return ctx.W.Clickers.IsAvailable() and ctx.W.Driver.CurrentScreen() == "canclick" and hasText(ctx, "You're on the list."), "expected the page with the player on the list"
+		end },
+	{ id = "Stop <Button> @ICanClick.lua", on = "wizard_canclick", sends = 1,
+		does = "Takes the player off the list (one message says so); the button says I can click then.",
+		check = function(ctx, before)
+			return not ctx.W.Clickers.IsAvailable() and before.ctl.f.label:GetText() == "I can click", "expected to be off the list"
+		end },
+	{ id = "Offer to click <Button> @Wizard.lua", on = "wizard_canclick", sends = 1,
+		does = "Offers to click for the driver of that row, whose button says Offered then.",
+		check = function(ctx) return hasText(ctx, "Offered"), "expected the row to say Offered" end },
 }

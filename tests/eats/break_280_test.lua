@@ -1,5 +1,5 @@
 -- Wuber Eats 2.8.0, two things a break test found (lua tests/run.lua "eats break"):
---   1. a ride or booking that starts takes the Eats card and its order sheet off Ride home, as the other cards give way
+--   1. a ride or booking that starts puts the Mages and the order screen away, as the other cards give way
 --      (the card comes back, closed, when the ride or booking is over and an order or Mage is still there);
 --   2. the Mage hand-over's "Open trade" is the main action of its screen, so it is gold ("primary") when lit and "dark"
 --      when not, never violet.
@@ -31,7 +31,7 @@ local function eatsWorld()
 	b.W.Char().eatsOffer = { bought = true }
 	d:setBag(6265, 10)
 	d.W.Drive.SetDest("Winterspring")
-	d.W.Drive.SetPrice(5000)
+	d.W.Drive.SetPrice(10000)
 	d.W.Drive.SetOpen(true)
 	m:setBag(5350, 40)
 	m:setBag(5349, 20)
@@ -41,53 +41,47 @@ local function eatsWorld()
 	return w, m, d, b
 end
 
-test("eats break: a booking that starts takes the Eats card and its order sheet off Ride home", function()
+test("eats break: a booking that starts puts the list of Mages and the order screen away, and the tab says why", function()
 	if not T.HAVE_UI then ok(true, "no UI in this run") return end
 	local w, m, d, b = eatsWorld()
-	b.W.UI.Toggle(true)
+	b.W.UI.Show("Eats")
+	w:advance(0.5)
+	local page = b.W.Mod("UI.Eats.Card").page
+	eq(page.frame.data.view, "order", "the Mages are listed before the booking")
+	b.W.Eats.OpenOrder({ water = true })
+	w:advance(0.5)
+	ok(H.visible(page.frame.shop.order), "the order screen is open")
+	local started, why = b.W.Booking.Start("Winterspring", 10000)
+	ok(started ~= nil, "the booking starts: " .. tostring(why))
+	w:advance(0.5)
+	b.W.UI.Show("Eats")
+	w:advance(0.5)
+	eq(page.frame.data.view, "wait", "no list and no order while the booking runs")
+	ok(not H.visible(page.frame.shop.order), "the order screen is away")
+	eq(page.frame.wait:GetText(), b.W.L["Not during a ride"], "and the tab says why")
 	b.W.UI.Show("home")
 	w:advance(0.5)
 	local card = b.W.UI.state.screens.home.content.wuberEatsCard
-	ok(card and H.visible(card), "the Eats card shows before the booking")
-	if not card then T.clean(w) return end
-	local ow = button(card, b.W.L["Order water"])
-	ok(ow, "Order water shows")
-	if ow then
-		b:scrollIntoView(ow)
-		b:clickOn(ow)
-		w:advance(0.5)
-	end
-	eq(card.isOpen, true, "the order sheet is open")
-	local started, why = b.W.Booking.Start("Winterspring", 5000)
-	ok(started ~= nil, "the booking starts: " .. tostring(why))
-	w:advance(0.5)
-	b.W.UI.Show("home")
-	w:advance(0.5)
-	eq(card:IsShown(), false, "the card is gone while the booking runs")
-	ok(not card.isOpen, "and its order sheet is closed")
+	ok(not (card and H.visible(card)), "nothing of it on Ride home")
 	eq(#w.errors, 0, "no error")
 	T.clean(w)
 end)
 
-test("eats break: the card comes back, closed, when the booking is over", function()
+test("eats break: the Mages are listed again when the booking is over", function()
 	if not T.HAVE_UI then ok(true, "no UI in this run") return end
 	local w, m, d, b = eatsWorld()
-	b.W.UI.Toggle(true)
-	b.W.UI.Show("home")
+	b.W.UI.Show("Eats")
 	w:advance(0.5)
-	local card = b.W.UI.state.screens.home.content.wuberEatsCard
-	if not card then ok(false, "the card is made") T.clean(w) return end
-	ok(b.W.Booking.Start("Winterspring", 5000) ~= nil, "the booking starts")
+	local page = b.W.Mod("UI.Eats.Card").page
+	ok(b.W.Booking.Start("Winterspring", 10000) ~= nil, "the booking starts")
 	w:advance(0.5)
-	b.W.UI.Show("home")
-	w:advance(0.5)
-	eq(card:IsShown(), false, "gone during the booking")
+	eq(page.frame.data.view, "wait", "gone during the booking")
 	b.W.Booking.Cancel()
 	w:advance(1)
-	b.W.UI.Show("home")
+	b.W.UI.Show("Eats")
 	w:advance(0.5)
-	eq(card:IsShown(), true, "back after the booking")
-	ok(not card.isOpen, "closed (the first look, not the order sheet)")
+	eq(page.frame.data.view, "order", "back after the booking")
+	eq(page.frame.shop.data.view, "list", "with the list")
 	eq(#w.errors, 0, "no error")
 	T.clean(w)
 end)

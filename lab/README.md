@@ -80,10 +80,14 @@ Reduce motion, the toast), the advert line built by the function Advertise posts
 never pressed) and the second press held by the 15-minute gap, one beacon and one CFG at the change (counted by stubs that send
 nothing), a sample WUBER HOUR driver on the Ride list, the Confirm card and the Pay card's BALLER button, 18:00 with all of it
 gone; Glass on every living skin at 0, 20 and 40 percent; your own GLOW UP after 1, 3 and SUPERNOVA (the `DRIVE_PAID` events,
-not your own trade, from sample names); the What's new 2.9.1 card's labels; and a last row that proves the clock, selling, theme,
+not your own trade, from sample names); and a last row that proves the clock, selling, theme,
 Glass, Reduce motion, the advert clock, GLOW UP and the WUBER HOUR answers are your own again. Every row takes its own
 screenshot (`s.alwaysShot`). Not while open as a driver (the Auto check refuses then). Table: **AUTO-COVERAGE.md**, "2.9.1 rows".
 Offline: `lua5.1 tests/run.lua auto291`. New file: restart the game once.
+
+**The four looks (3.0.0, AutoLooks.lua):** rows `look_*` in the same Auto check draw Ride home, a driver's page, the driver's console and Settings
+in each of the four looks, narrow and wide; `/lab auto look_` runs only them, about a minute. Your own look comes back by itself. New file:
+restart the game once.
 
 ## The language run (job 4579): the Auto round in a few minutes per language
 The maintainer runs the Auto round once per language, nine times. On a client whose language Wuber shows, the Lab bar's
@@ -96,7 +100,7 @@ before. Estimated walk about 3.5 minutes instead of about 10 (plus the two Reloa
 `lang = true, mode = "lang"`, so lang-round-results.lua, the reader prompts and lang-summary.py read it unchanged.
 Kept: screens whose words come from the language files and can run long (home, search, booking, pay, Drive console and its
 pills, Crew and the setup, Earnings, Messages and the editor, Settings pages, Help, the bug window, the floating console,
-What's new, long-text and clipping screens, the simple layout, the language row). Skipped: button presses, key checks,
+long-text and clipping screens, the simple layout, the language row). Skipped: button presses, key checks,
 the speed pass, combat/trade/passive checks, maps, demo names and numbers, screens that show the same words as a kept one.
 The whole round stays: `/lab round full` (or the Lab bar's More > Full Auto round); an English client's default is the whole
 round. The per-screen keep/skip table with timings is in the job report.
@@ -163,7 +167,7 @@ round. The per-screen keep/skip table with timings is in the job report.
     bounty, watch), home_bounty, worldmap (unfolded only: routes, boats, driver pins, bounty
     coins), confirm (the dial with the coin icons), portal (violet), portal_founder (Anita's gold
     portal), tracker (the live portal tracker), pay (tip buttons, arrival Share pill), stranger,
-    done_paid (Share pill), done_unpaid, raincheck (offered to the rider), trips, wrapped,
+    done_paid (Share pill), done_unpaid, trips, wrapped,
     wrapped_summary. Driver: console_open (shard fuel gauge), button_summoning, button_portal,
     button_waiting, console_closed, menu_chat (Send "Get Wuber"), note (the note sheet),
     row_marks (note and Gifted marks with the row's tooltip), customers, crew ("my account"),
@@ -175,7 +179,7 @@ round. The per-screen keep/skip table with timings is in the job report.
     **For the launch video**: home_search (a rider looking for a summon to Undercity, drivers
     listed), pass_rider and pass_driver (the two-word passphrase on the rider's screen, and the same words
     on the driver's queue row with its tooltip), wizard_notlock and wizard_summoner (a runner who isn't a
-    Warlock: the setup's "My own Warlock (multibox)", then "Who summons?" with two crew Warlocks ticked),
+    Warlock: the setup's one page, then "Who summons?" with two crew Warlocks ticked),
     settings_summoner (Settings > Driving, "Who summons" for that runner), wuber_test (Check my game's
     results and the /wuber test line in chat). **Gated shots** (`L.PHOTO_GATED`; Photo.lua's
     `L.PhotoScreens()` puts each after the screen it names): openmap_pins (OpenMap's world map with the
@@ -258,9 +262,7 @@ Then it is one prompt at the top of the screen on every window:
   calibration (both skipped at once, "no flight paths known on this character", when the character's
   last flight map had no place to fly to), TaxiNodePosition at a flight master, an enemy player's
   nameplate (his PvP flag) and GetZonePVPInfo, who the summon box names, the gold portal (and violet for a non-founder), the share macro
-  (/p in a party, /ra in a raid, nothing in combat) and the "Skip the bird" card beside the flight map; then
-  **the raincheck** as one scene (paid by trade, Anita closes before casting, ask, give, accept, rebook free,
-  cancel). What only the tester can judge is one short **Yes / No** on the prompt (No fails it, with a screenshot).
+  (/p in a party, /ra in a raid, nothing in combat) and the "Skip the bird" card beside the flight map. What only the tester can judge is one short **Yes / No** on the prompt (No fails it, with a screenshot).
   The summon box, the arrival, share clicks, combat, an enemy player's nameplate and the flight map are watched on
   every window from login (kept in `WuberLabDB.probe8`), so a check about the ride's summon reads what the
   ride showed. A probe that can't be seen yet (no flight timed, no enemy player met) is a skip and comes

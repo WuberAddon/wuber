@@ -5,14 +5,16 @@
 --   the last 48 hours (from this PC's own seenDrivers; nothing is sent or asked for).
 -- API: W.DriverList, W.DriverList.NOTE_MAX, W.DriverList.CleanNote, W.DriverList.Note, W.DriverList.NoteWire,
 --   W.DriverList.Full, W.DriverList.Heard, W.DriverList.Sorted, W.DriverList.FreeOnly, W.DriverList.OpenFor,
---   W.DriverList.RecentPlaces, W.DriverList.SeenToday, W.DriverList.PriceRange, W.DriverList.PlaceSummary, W.DriverList.AtFlightMaster (2.7.0)
--- Internals: waiting (2.9.11), readyRank, apart, steps, closeTo, shareCloseFares, tieBefore, bestBefore, noteOf, mine,
---   isSummonDriver, canonPlace; hook slots set on Net.Beacons: noteWire (our note for beaconArgs), noteHeard (field 23 of a heard D)
+--   W.DriverList.RecentPlaces, W.DriverList.SeenToday, W.DriverList.PriceRange, W.DriverList.PlaceSummary, W.DriverList.AtFlightMaster (2.7.0),
+--   W.DriverList.PlaceGroups, W.DriverList.MANY_THRESHOLD, W.DriverList.Quiet, W.DriverList.QuietLast,
+--   W.DriverList.Needs, W.DriverList.Lacks, W.DriverList.WithinPurse, W.DriverList.CloseTo (3.0.0)
+-- Internals: waiting (2.9.11), readyRank, look, apart, steps, closeTo, shareCloseFares, tieBefore, bestBefore, quietKeys, lowKeys, refreshQuiet, fareKind, countedFares, heardOf, noteOf, mine, isSummonDriver, canonPlace, median; hook slots set on Net.Beacons: noteWire (our note for beaconArgs), noteHeard
+--   (field 23 of a heard D)
 -- Uses: Net.Base, Net.Beacons
 -- Later: Net.Rides (W.LetDown, W.SeenWaiting), UI.Rider.ListBar (Build B), Settings (Build C), Net.BusyZones (HourByPlace), Net.Bounty (Demand)
--- Events: listens DRIVERS, BUSYZONES, BOUNTY, DRIVE, SETTINGS; fires (none)
+-- Events: listens DRIVERS, BUSYZONES, BOUNTY, SETTINGS, WUBER_HOUR_CHANGED; fires (none)
 -- Standalone: no
--- Test: tests/driverlist/a_roster_test.lua
+-- Test: tests/driverlist/a_roster_test.lua, tests/net/quiet_price_test.lua
 -- From: new in Wuber 2.4.4
 --
 -- The note: this character's own short line for riders (W.Char().driverNote, absent = none). It rides D as
@@ -43,6 +45,7 @@ local DL = {
 	AT_YARDS = 150,      -- (2.7.0) AtFlightMaster: a driver this near the flight master is "at" it
 	NEAR_YARDS = 1500,   -- (2.7.0) AtFlightMaster: "near" (about 2 minutes on a fast mount, in a straight line)
 	SUMMARY_TTL = 4,     -- (2.9.2) PlaceSummary memoization TTL in seconds (0 idle allocations)
+	MANY_THRESHOLD = 21, -- (3.0.0) this many drivers at one place: the rider's list shows places first (PlaceGroups), not drivers
 }
 W.DriverList = DL
 
@@ -130,13 +133,15 @@ local function readyRank(d)
 	return 2
 end
 
-local function isVigKey(key)
-	return type(W.IsVig) == "function" and key ~= nil and W.IsVig(key) == true
-end
--- driver table -> has the mark, where it puts them in "best" (W.VigStanding), let this player down (W.LetDown), the price
--- "ready" and "best" compare: looked up once for each sort (DL.Sorted), not at every comparison
-local vig, stand, down, cost = {}, {}, {}, {}
-local even = {} -- (2.9.8, "offer" only) driver table -> counts as the cheapest while asking more: no mark goes before the others' turn
+-- driver table -> let this player down (W.LetDown), the price "ready" and "best" compare, and the first things
+-- "best" goes by as one number: worked out once for each driver (look, below), not at every comparison of a sort
+local down, cost, lead = {}, {}, {}
+local even = {} -- (2.9.8, "offer" only) driver table -> counts as the cheapest while asking more: the founder's mark does not go before the others' turn
+
+-- (3.0.0) The drivers whose fare is very low now ([key] = true): filled by refreshQuiet below, read here at every comparison.
+-- lowKeys: the same with everybody open counted as another one, riders waiting or not: only for the fares drivers read of each other
+-- (fareKind), so that nobody is asked to go under a very low one while the others are full.
+local quietKeys, lowKeys = {}, {}
 
 -- (2.9.6) A driver known only from others' tables stands below every open one heard first-hand, in both orders (W.RowStanding).
 local function apart(a, b)
@@ -145,11 +150,24 @@ local function apart(a, b)
 end
 
 -- The price as "best" compares it (2.9.6; W.OrderPrice: a lowered one settles first). The price is the one thing a driver is held to: it is what the player pays. A
--- complete crew, a quick usual summon and many summons are shown on the row and decide nothing here; the riders a driver has
+-- complete crew and many summons are shown on the row and decide nothing here; the riders a driver has
 -- ahead or waiting do: each makes them 15 % dearer (at most 2 ahead, 4 waiting).
 local function steps(d)
 	local ahead, queue = waiting(d)
 	return W.OrderPrice(d) * (100 + 15 * math.min(2, ahead) + 15 * math.min(4, queue))
+end
+
+-- Works out what a sort compares of one driver. lead, the smaller the better: how the driver stands (W.RowStanding: open, then busy,
+-- then paused, each heard first-hand before told), (3.0.0) a very low fare after the others, let down after the others, then the
+-- ride on the house and WUBER HOUR (W.VigStanding, 0 to 4). shown: "list", the order of the driver list on the screen.
+local function look(d, best, shown)
+	if W.LetDown(d.key) or W.Unchecked(d.key) then down[d] = true end -- (2.9.14: or not known yet whether a whisper gets there)
+	cost[d] = best and steps(d) or W.OrderPrice(d)
+	if best then lead[d] = W.RowStanding(d) * 32 + (quietKeys[d.key] and 16 or 0) + (down[d] and 8 or 0) + W.VigStanding(d, shown) end
+end
+local function lookAt(list, best, shown)
+	down, cost, lead, even = {}, {}, {}, {}
+	for _, d in ipairs(list) do look(d, best, shown) end
 end
 
 -- (2.9.8) Who is OFFERED at a place: fares close to the cheapest count as the same fare, so those drivers share the riders evenly
@@ -164,15 +182,16 @@ local function closeTo(low, price)
 	local from = math.ceil(low / step) * step
 	return price - from <= DL.CLOSE_FARE and price * 2 <= from * 3
 end
--- Worked out once for a sort, from the cheapest of those bestBefore compares by price (an open driver of the same standing: a
--- driver only named by others, one who let this player down, a VIG or WUBER HOUR never sets the fare for the rest). Only a
+DL.CloseTo = closeTo
+-- Worked out once for a sort, from the cheapest of those bestBefore compares by price (an open driver of the same standing, lead: a
+-- driver only named by others, one who let this player down, one in WUBER HOUR never sets the fare for the rest, nor, 3.0.0, does
+-- a very low fare: it is last, and what 50 silver counts as close to must not part two drivers at 1g and 1g 40s). Only a
 -- driver free now (DL.FreeOnly) comes in; whoever has riders ahead or waiting keeps the cost steps gives, so stays behind them.
 local function shareCloseFares(list)
 	local low, group = {}, {}
 	for _, d in ipairs(list) do
 		if d.state == "open" then
-			local g = (stand[d] or 0) + (d.wuberHour == true and 8 or 0) + (d.told == true and 16 or 0) + (down[d] and 32 or 0)
-				+ (W.IsFav and W.IsFav(d.key) and 64 or 0)
+			local g = lead[d] + (d.wuberHour == true and 256 or 0) + (W.IsFav and W.IsFav(d.key) and 512 or 0)
 			local p = W.OrderPrice(d)
 			group[d] = g
 			if not low[g] or p < low[g] then low[g] = p end
@@ -184,10 +203,8 @@ local function shareCloseFares(list)
 	end
 end
 
--- Two drivers alike: a VIG, then the founder as everywhere, then this player's own steady number (W.TieRank).
+-- Two drivers alike: the founder, then this player's own steady number (W.TieRank).
 local function tieBefore(a, b)
-	local ga, gb = vig[a] and not even[a] or false, vig[b] and not even[b] or false
-	if ga ~= gb then return ga end
 	local ca, cb = a.creator == true and not even[a], b.creator == true and not even[b]
 	if ca ~= cb then return ca end
 	local ta, tb = W.TieRank(a.key), W.TieRank(b.key)
@@ -195,25 +212,146 @@ local function tieBefore(a, b)
 	return tostring(a.key) < tostring(b.key)
 end
 
--- "Best" (2.6.0, 2.9.6): ready now (open, then busy, then paused), who let this player down after the others, then
--- (2.9.8) a VIG who is free, also a dearer one (W.VigStanding: not above the rider's own price limit, and WUBER HOUR's drivers
--- before one above the hour's price), then the lowest price as steps gives it, then tieBefore. It is what a booking asks by itself.
+-- "Best" (2.6.0, 2.9.6): ready now (open, then busy, then paused), (3.0.0) a very low fare (DL.Quiet) after the others as ready
+-- as it is, who let this player down after those, (2.9.8) WUBER HOUR (W.VigStanding;
+-- all this is lead), then the lowest price as steps gives it, then
+-- tieBefore. It is what a booking asks by itself. Call refreshQuiet and look before a sort by it.
 local function bestBefore(a, b)
-	local own = apart(a, b)
-	if own ~= nil then return own end
-	local ra, rb = readyRank(a), readyRank(b)
-	if ra ~= rb then return ra < rb end
-	if down[a] ~= down[b] then return down[b] == true end
-	if stand[a] ~= stand[b] then return stand[a] < stand[b] end
-	local wa, wb = a.wuberHour == true, b.wuberHour == true
-	if wa ~= wb then return wa end
+	if lead[a] ~= lead[b] then return lead[a] < lead[b] end
 	if cost[a] ~= cost[b] then return cost[a] < cost[b] end
 	return tieBefore(a, b)
 end
 
+-- Warlock summon drivers only (excludes any Mage / Wuber Eats / raid beacon if ever present).
+local function isSummonDriver(d)
+	if type(d) ~= "table" then return false end
+	if d.eats == true or d.isEats == true or d.kind == "eats" or d.service == "eats" or d.mode == "raid" then return false end
+	if type(d.class) == "string" and d.class:upper() == "MAGE" then return false end
+	return true
+end
+
+-- The middle of n sorted prices (with an even count the mean of the two middle ones), to whole silver.
+local function median(prices, n)
+	local mid = (n % 2 == 1) and prices[(n + 1) / 2] or (prices[n / 2] + prices[n / 2 + 1]) / 2
+	return math.floor(mid / 100 + 0.5) * 100
+end
+
+-- (3.0.0) Very low fares are quiet: nobody has to race to the bottom to be seen. The fare itself is never changed or hidden, and
+-- the driver can be booked as ever; they only lead nothing (bestBefore) and the screens draw a plain row (DL.Quiet). Very low is
+-- under W.MIN_PRICE, the lowest fare Wuber lets a driver set (an older Wuber lets them ask 50s). From there on a fare is like any
+-- other, however much less it is than the fares around it (24 December: "under half of the usual one" was very low too until then).
+-- Never: a driver in WUBER HOUR, the rider's favourite, a guild ride on the house, a place where no other driver can take the rider now
+-- (DL.FreeOnly: beside one with a line of riders a free driver is no second choice).
+-- One pass over W.drivers answers for every row; the tables are kept, so asking makes no garbage.
+local quietState = { dirty = true, at = nil, places = {}, placeKeys = {}, placeN = 0, mine = {} }
+local PLACES_KEPT = 200 -- (place names come over the network: the kept ones are thrown away at this many)
+
+-- The place a booking means by this text (DL.PlaceGroups groups by the same rule).
+local function quietPlace(dest)
+	if type(dest) ~= "string" or dest == "" then dest = "Unknown" end
+	local key = quietState.placeKeys[dest]
+	if key then return key end
+	local known = W.ExactPlace(dest)
+	key = W.NormPlace(known and known.name or dest)
+	if key == "" then key = dest end
+	quietState.placeKeys[dest], quietState.placeN = key, quietState.placeN + 1
+	return key
+end
+
+-- Whether the rider has this driver in the list at all (as W.DriversSorted) and it summons.
+local function listed(key, d, ours)
+	if not isSummonDriver(d) or key == W.myKey then return false end
+	local theirs = d.ruleset
+	if ours and theirs and theirs ~= "" and theirs ~= ours then return false end
+	return not (W.IsHidden and W.IsHidden(key))
+end
+
+-- How this driver counts as another one at their place: 1 when open, and 1 more when free to take the rider now, both only if heard by
+-- this client. Hearsay (a told row) counts for nothing, or one made-up row could make an honest driver quiet; the row itself can be quiet.
+local function counts(d)
+	if W.RINGS_ON and W.Mod("Net.RingRider").isTold(d) then return 0, 0 end -- rings
+	if d.state ~= "open" then return 0, 0 end
+	return 1, DL.FreeOnly(d) and 1 or 0
+end
+
+-- Whether the fare is very low, and whether that puts the driver behind others who are free now (never the second without the first)
+local function veryLow(key, d, place)
+	local price = num(d.price)
+	if not price or price <= 0 or d.wuberHour == true or not place then return false end
+	if price >= W.MIN_PRICE then return false end
+	local open, free = counts(d)
+	if place.open - open < 1 then return false end
+	if W.IsFav and W.IsFav(key) then return false end
+	if W.GuildRideWith and W.GuildRideWith(d) then return false end
+	return true, place.free - free >= 1
+end
+
+-- Works out who is quiet now. force: also within the same moment (the drivers may have changed without an event yet).
+local function refreshQuiet(force)
+	local t = BaseMod.now and BaseMod.now() or 0
+	if not force and not quietState.dirty and quietState.at == t then return end
+	quietState.dirty, quietState.at = false, t
+	for key in pairs(lowKeys) do quietKeys[key], lowKeys[key] = nil, nil end
+	if quietState.placeN >= PLACES_KEPT then quietState.places, quietState.placeKeys, quietState.placeN = {}, {}, 0 end
+	for _, place in pairs(quietState.places) do place.open, place.free = 0, 0 end
+	local ours = type(W.RulesetSure) == "function" and W.RulesetSure() or nil -- (as W.DriversSorted: never a guess, nor a type others doubt)
+	if ours == "" then ours = nil end
+	local rows = quietState.mine -- (the drivers this rider has in the list at all: asked once for each)
+	for key in pairs(rows) do rows[key] = nil end
+	for key, d in pairs(W.drivers or {}) do
+		if listed(key, d, ours) then rows[key] = d end
+		local open, free = 0, 0
+		if rows[key] then open, free = counts(d) end
+		if open > 0 then
+			local at = quietPlace(d.dest)
+			local place = quietState.places[at]
+			if not place then
+				place = { open = 0, free = 0 }
+				quietState.places[at] = place
+			end
+			place.open, place.free = place.open + open, place.free + free
+		end
+	end
+	for key, d in pairs(rows) do
+		local low, behind = veryLow(key, d, quietState.places[quietPlace(d.dest)])
+		if low then lowKeys[key], quietKeys[key] = true, behind or nil end
+	end
+end
+
+-- Whether this driver's fare is very low now, so that they are shown quietly: a shorter plain row, no card, never picked for a
+-- headline, a suggestion or the island. d: an entry of W.drivers, a screen's row of one (row.raw), or a driver's key. A lookup:
+-- ask it for every row, in the page's [data] part.
+function DL.Quiet(d)
+	local key = d
+	if type(d) == "table" then key = d.key or (type(d.raw) == "table" and d.raw.key) or nil end
+	if key == nil then return false end
+	refreshQuiet()
+	return quietKeys[key] == true
+end
+
+-- A list with the quiet drivers behind the others, both in the order given. An entry is a driver, or a table with one as .d.
+function DL.QuietLast(list)
+	refreshQuiet(true)
+	local out, low = {}, nil
+	for _, e in ipairs(list) do
+		local d = type(e.d) == "table" and e.d or e
+		if quietKeys[d.key] then
+			low = low or {}
+			low[#low + 1] = e
+		else
+			out[#out + 1] = e
+		end
+	end
+	for _, e in ipairs(low or {}) do out[#out + 1] = e end
+	return out
+end
+
 -- The drivers in the order asked: "price" (W.DriversSorted as it is), "ready" (open, then busy by
--- queue, then paused, who let this player down after the others of the same state; a VIG, price, then tieBefore), "best" (above)
+-- queue, then paused, who let this player down after the others of the same state; WUBER HOUR, the riders ahead or waiting, price, then tieBefore), "best" (above),
+-- "list" (the driver list on the screen when the player asked for no other: "best", but a ride on the house stands by its price)
 -- or "offer" (2.9.8: "best" with close fares as one, shareCloseFares: whom Wuber offers at ONE place; the lists stay cheapest first).
+-- Whatever Wuber picks or suggests by itself goes by "best" or "offer", never by "list".
+-- "price" and "ready" are what the player asked to sort by: a very low fare stands where it belongs.
 -- filter: nil, a function(d) -> boolean, or { free = true, match = function(d) }. Returns a new list of the driver tables (read only).
 function DL.Sorted(order, filter)
 	local list = W.DriversSorted()
@@ -237,17 +375,10 @@ function DL.Sorted(order, filter)
 		end
 		list = kept
 	end
-	local best = order == "best" or order == "offer"
-	if order == "ready" or best then
-		vig, stand, down, cost, even = {}, {}, {}, {}, {}
-		for _, d in ipairs(list) do
-			if isVigKey(d.key) and (order == "ready" or DL.FreeOnly(d)) then vig[d] = true end -- ("best", "offer": the mark of one who is not free counts for nothing)
-			if best then stand[d] = W.VigStanding(d) end
-			if W.LetDown(d.key) or W.Unchecked(d.key) then down[d] = true end -- (2.9.14: or not known yet whether a whisper gets there)
-			cost[d] = best and steps(d) or W.OrderPrice(d)
-		end
-		if order == "offer" then shareCloseFares(list) end
-	end
+	local best = order == "best" or order == "offer" or order == "list"
+	if best then refreshQuiet(true) end
+	if order == "ready" or best then lookAt(list, best, order == "list") end
+	if order == "offer" then shareCloseFares(list) end
 	if order == "ready" then
 		table.sort(list, function(a, b)
 			local own = apart(a, b)
@@ -255,8 +386,6 @@ function DL.Sorted(order, filter)
 			local ra, rb = readyRank(a), readyRank(b)
 			if ra ~= rb then return ra < rb end
 			if down[a] ~= down[b] then return down[b] == true end
-			local ga, gb = vig[a], vig[b]
-			if ga ~= gb then return ga end
 			local wa, wb = a.wuberHour == true, b.wuberHour == true
 			if wa ~= wb then return wa end
 			local aheadA, queueA = waiting(a)
@@ -272,11 +401,12 @@ function DL.Sorted(order, filter)
 	return list
 end
 
--- Open drivers for `place` at or under `maxCopper` (optional; by the present price), favourites first (`W.IsFav`), then "offer"; last of all, whoever
--- it is, who let this player down (W.LetDown: no answer, a refusal), so a booking asks the others first.
+-- Open drivers for `place` at or under `maxCopper` (optional; by the present price), favourites first (`W.IsFav`), then "offer" (very low
+-- fares last); last of all, whoever it is, who let this player down (W.LetDown: no answer, a refusal), so a booking asks the others first.
 -- Excludes self, hidden drivers (`W.DriversSorted` already drops them), and drivers when the rider is in another group.
 -- busyToo: busy drivers stay in (a booking already under way: a busy driver takes new riders into her line).
-function DL.OpenFor(place, maxCopper, busyToo)
+-- houseMax (3.0.0): who gives this rider the ride on the house counts up to this usual fare instead (the button named the others' alone).
+function DL.OpenFor(place, maxCopper, busyToo, houseMax)
 	place = W.Str(place)
 	if not place or place == "" then return {} end
 	local cap = maxCopper ~= nil and num(maxCopper) or nil
@@ -288,7 +418,8 @@ function DL.OpenFor(place, maxCopper, busyToo)
 		if d.key == W.myKey then return false end
 		if W.IsHidden and W.IsHidden(d.key) then return false end
 		if inOtherGroup and not (W.InGroupWith and W.InGroupWith(d.key)) then return false end
-		if cap and (num(d.price) or 0) > cap then return false end
+		local fare = num(d.price) or 0
+		if cap and fare > cap and not (houseMax and fare <= houseMax and W.GuildRideWith(d)) then return false end
 		return true
 	end)
 	local favs, rest, last = {}, {}, {}
@@ -306,12 +437,57 @@ function DL.OpenFor(place, maxCopper, busyToo)
 	return favs
 end
 
+---------------------------------------------------------------------------
+-- (3.0.0) The rider's purse against the fare, before anybody is asked. What is in it stays here: these say what a ride costs, never what
+-- the rider has, and it is neither sent nor saved nor logged.
+---------------------------------------------------------------------------
+
+-- copper, when the purse holds less than that; nil when it is enough, when nothing is due, or when the game doesn't say what is in it
+function DL.Needs(copper)
+	copper = num(copper)
+	if not copper or copper <= 0 or type(GetMoney) ~= "function" then return nil end
+	local fine, held = pcall(GetMoney)
+	held = fine and num(held) or nil
+	return held and held < copper and copper or nil
+end
+
+-- Whether driver key drives with this character: the captain of the crew I am in, or one of my crew with Wuber. Such a summon is a crew ride,
+-- without a fare (Drive.Queue, DR.CrewRideKey).
+local function crewRideWith(key)
+	local DR = W.Drive
+	if not key or type(DR) ~= "table" or type(DR.TrustKey) ~= "function" then return false end
+	local fine, crew = pcall(DR.TrustKey, key)
+	return fine and crew == true
+end
+
+-- What a ride with driver d would cost the rider now, when the purse can't pay it (else nil): nothing for a guild ride on the house or a crew
+-- ride. d: an entry of W.drivers, or a screen's row of one.
+function DL.Lacks(d)
+	if type(d) == "table" and type(d.raw) == "table" then d = d.raw end
+	if type(d) ~= "table" then return nil end
+	local due = num(d.price) or 0
+	if not DL.Needs(due) then return nil end
+	if W.GuildRideWith and W.GuildRideWith(d) or crewRideWith(d.key) then return nil end
+	return DL.Needs(due)
+end
+
+-- The drivers of the list whom the purse can pay, in the same order; and the least that one of the others would cost (nil: there is none).
+-- For whom Wuber picks by itself only: a list on the screen keeps them all.
+function DL.WithinPurse(list)
+	local out, least = {}, nil
+	for _, d in ipairs(list) do
+		local need = DL.Lacks(d)
+		if need then least = math.min(least or need, need) else out[#out + 1] = d end
+	end
+	return out, least
+end
+
 -- (2.7.0) Open drivers at or near one flight master (a W.TAXI.nodes id): the lookup of the flight map page. Reads only,
 -- sends nothing. Returns { at = { drivers }, near = { { d = driver, yards = n }, ... } } or nil (an id W.TAXI does not
 -- have, or a flight master of the other faction: never listed). at: drivers whose destination is that flight master's
 -- town (W.FlightMasterPlace; DL.OpenFor's rules and order: favourites first, then the offer), then drivers whose beacon
 -- position is within AT_YARDS of it. near: the other open drivers whose position, or whose destination's position, is
--- within NEAR_YARDS on the same continent, nearest first. Summon drivers only (W.drivers: no Mage portals); maxCopper
+-- within NEAR_YARDS on the same continent, nearest first. In both a very low fare goes last. Summon drivers only (W.drivers: no Mage portals); maxCopper
 -- as for OpenFor.
 function DL.AtFlightMaster(nodeId, maxCopper)
 	local T = type(W.TAXI) == "table" and type(W.TAXI.nodes) == "table" and W.TAXI.nodes or nil
@@ -361,7 +537,7 @@ function DL.AtFlightMaster(nodeId, maxCopper)
 		if a.yards ~= b.yards then return a.yards < b.yards end
 		return tostring(a.d.key) < tostring(b.d.key)
 	end)
-	out.near = near
+	out.at, out.near = DL.QuietLast(out.at), DL.QuietLast(near)
 	return out
 end
 
@@ -374,14 +550,6 @@ local function mine(key)
 		if okCrew and crew == true then return true end
 	end
 	return false
-end
-
--- Warlock summon drivers only (excludes any Mage / Wuber Eats / raid beacon if ever present).
-local function isSummonDriver(d)
-	if type(d) ~= "table" then return false end
-	if d.eats == true or d.isEats == true or d.kind == "eats" or d.service == "eats" or d.mode == "raid" then return false end
-	if type(d.class) == "string" and d.class:upper() == "MAGE" then return false end
-	return true
 end
 
 -- Canonical place name (uses W.CleanDest + W.ValidDest, falls back to cleaned string; nil for empty/"Unknown").
@@ -402,8 +570,8 @@ local function canonPlace(raw)
 	end
 	local out
 	if type(W.ValidDest) == "function" then
-		local name, valid = W.ValidDest(cleaned)
-		if valid and W.Str(name) and name ~= "" then out = name end
+		local name = W.ValidDest(cleaned)
+		if W.Str(name) and name ~= "" and name ~= "Unknown" then out = name end
 	end
 	if not out then
 		out = W.Clean(cleaned, 32)
@@ -416,31 +584,52 @@ end
 -- (2.6.0, 2.9.2) What open drivers ask now, optionally filtered to one place (canonicalized via W.SamePlace):
 -- lowest, middle (the median; with an even count the mean of the two middle prices, to whole silver), highest
 -- and how many, or nil when no other open driver is heard. From W.drivers as heard (open Warlock summon drivers
--- only, hidden drivers left out; this character and its crew left out; 2.9.6: drivers known only from others' tables count
--- only while none is heard first-hand). (2.9.6) Each counts with the price the riders' lists have them at (W.OrderPrice), so a
--- price that comes and goes is not the lowest here either. Nothing is sent or asked for.
-function DL.PriceRange(place)
-	local want = W.Str(place)
-	if want == "" or want == "Unknown" then want = nil end
-	local prices, told = {}, {}
+-- only, hidden drivers left out; this character and its crew left out). (2.9.6) Each counts with the price the riders' lists
+-- have them at (W.OrderPrice), so a price that comes and goes is not the lowest here either. Nothing is sent or asked for.
+-- Which of them count (countedFares): 2.9.6: drivers known only from others' tables only while none is heard first-hand; 3.0.0:
+-- very low fares (lowKeys) are not in the numbers, nor in how many: no driver is asked to go under them. Where every fare is
+-- very low the numbers are of all of them.
+local function fareKind(key, d)
+	return (d.told and 3 or 1) + (lowKeys[key] and 1 or 0)
+end
+local function countedFares(kinds)
+	return kinds[1] or kinds[2] or kinds[3] or kinds[4]
+end
+local function noteFare(kinds, key, d, price)
+	local kind = fareKind(key, d)
+	local list = kinds[kind]
+	if not list then
+		list = {}
+		kinds[kind] = list
+	end
+	list[#list + 1] = price
+end
+local function openPrices(want)
+	local kinds, at = {}, want and quietPlace(want)
 	for key, d in pairs(W.drivers or {}) do
 		if isSummonDriver(d) and d.state == "open" and not mine(key) and not (W.IsHidden and W.IsHidden(key)) then
 			local p = W.OrderPrice(d)
 			if p > 0 then
-				if not want or (d.dest and type(W.SamePlace) == "function" and W.SamePlace(d.dest, want) == true) then
-					local to = d.told and told or prices
-					to[#to + 1] = p
+				if not want or (d.dest and quietPlace(d.dest) == at) then
+					noteFare(kinds, key, d, p)
 				end
 			end
 		end
 	end
-	if #prices == 0 then prices = told end
+	return countedFares(kinds)
+end
+function DL.PriceRange(place)
+	local want = W.Str(place)
+	if want == "" or want == "Unknown" then want = nil end
+	refreshQuiet(true)
+	-- (it only reads the driver's settings, for each driver heard: they are looked up once for it, DR.CharOnce)
+	local once = type(W.Drive) == "table" and W.Drive.CharOnce
+	local prices = type(once) == "function" and once(openPrices, want) or openPrices(want)
+	if not prices then return nil end
 	local n = #prices
 	if n == 0 then return nil end
 	table.sort(prices)
-	local mid = (n % 2 == 1) and prices[(n + 1) / 2] or (prices[n / 2] + prices[n / 2 + 1]) / 2
-	mid = math.floor(mid / 100 + 0.5) * 100
-	return prices[1], mid, prices[n], n
+	return prices[1], median(prices, n), prices[n], n
 end
 
 -- (2.9.2) Unified calm per-place board combining live Warlock summon drivers (W.drivers), rolling 60-min asks
@@ -448,6 +637,7 @@ end
 -- idle allocations). No player names or keys anywhere in the output.
 -- (2.9.5) My own beacon counts as one driver at a place on the board (its row says mine = true): it never adds a row by
 -- itself, is never in the prices (other drivers' only) and never makes a place "crowded".
+-- (3.0.0) lo, mid, hi and priceCount leave very low fares out, as PriceRange does.
 local summaryOpen = false -- (was I open when the board was made?)
 local function amOpen()
 	local DR = W.Drive
@@ -460,7 +650,7 @@ local summaryDrvN, summaryDrvSum, summaryBzRev, summaryBtyN, summaryBtySum, summ
 local origBountyDemand = nil
 
 local function markSummaryDirty()
-	summaryDirty = true
+	summaryDirty, quietState.dirty = true, true
 end
 local function markBzDirty()
 	if summaryCache then
@@ -471,7 +661,7 @@ local function markBzDirty()
 	end
 	summaryDirty = true
 end
-for _, ev in ipairs({ "DRIVERS", "BOUNTY", "SETTINGS" }) do
+for _, ev in ipairs({ "DRIVERS", "BOUNTY", "SETTINGS", "WUBER_HOUR_CHANGED" }) do
 	W.Listen(ev, markSummaryDirty)
 end
 W.Listen("BUSYZONES", markBzDirty)
@@ -562,17 +752,8 @@ function DL.PlaceSummary()
 	local function getEntry(rawName, onlyListed)
 		local place = canonPlace(rawName)
 		if not place then return nil end
-		local lk = place:lower()
-		local e = byKey[lk]
-		if not e and type(W.SamePlace) == "function" then
-			for _, existing in ipairs(list) do
-				if W.SamePlace(existing.place, place) == true then
-					e = existing
-					byKey[lk] = e
-					break
-				end
-			end
-		end
+		local at = quietPlace(place) -- (one key for every name of the place, as W.SamePlace answers)
+		local e = byKey[at]
 		if not e and not onlyListed then
 			e = {
 				place = place,
@@ -591,10 +772,9 @@ function DL.PlaceSummary()
 				priceCount = 0,
 				status = "open",
 				pressure = 0,
-				_prices = {},
-				_vig = false,
+				_fares = {},
 			}
-			byKey[lk] = e
+			byKey[at] = e
 			list[#list + 1] = e
 		end
 		return e
@@ -602,6 +782,7 @@ function DL.PlaceSummary()
 
 	-- 1. Live Warlock summon drivers (W.drivers)
 	local isHidden = W.IsHidden
+	refreshQuiet(true)
 	for key, d in pairs(W.drivers or {}) do
 		if isSummonDriver(d) and (d.state == "open" or d.state == "busy") and not (isHidden and isHidden(key)) then
 			local e = getEntry(d.dest)
@@ -609,14 +790,7 @@ function DL.PlaceSummary()
 				if d.state == "open" then
 					e.open = e.open + 1
 					local p = W.OrderPrice(d) -- (as PriceRange)
-					if p > 0 and not mine(key) then
-						local to = e._prices
-						if d.told then
-							e._told = e._told or {}
-							to = e._told
-						end
-						to[#to + 1] = p
-					end
+					if p > 0 and not mine(key) then noteFare(e._fares, key, d, p) end
 				else
 					e.busy = e.busy + 1
 				end
@@ -624,7 +798,6 @@ function DL.PlaceSummary()
 				local q = math.max(0, math.floor(tonumber(d.queue) or 0))
 				local a = math.max(0, math.floor(tonumber(d.ahead) or 0))
 				e.waiting = e.waiting + q + a
-				if isVigKey(key) then e._vig = true end
 			end
 		end
 	end
@@ -678,13 +851,11 @@ function DL.PlaceSummary()
 
 	-- Compute per-place price ranges, status tags, and calm demand-to-supply pressure
 	for _, e in ipairs(list) do
-		local ps = #e._prices == 0 and e._told or e._prices -- (told prices only where nobody is heard first-hand)
-		local pn = #ps
+		local ps = countedFares(e._fares)
+		local pn = ps and #ps or 0
 		if pn > 0 then
 			table.sort(ps)
-			local mid = (pn % 2 == 1) and ps[(pn + 1) / 2] or (ps[pn / 2] + ps[pn / 2 + 1]) / 2
-			mid = math.floor(mid / 100 + 0.5) * 100
-			e.lo, e.mid, e.hi, e.priceCount = ps[1], mid, ps[pn], pn
+			e.lo, e.mid, e.hi, e.priceCount = ps[1], median(ps, pn), ps[pn], pn
 		end
 		if e.drivers == 0 then
 			e.status = "nodriver"
@@ -710,15 +881,13 @@ function DL.PlaceSummary()
 		if da ~= db then return da > db end
 		local na, nb = a.bountyNewest or huge, b.bountyNewest or huge
 		if na ~= nb then return na < nb end
-		if a._vig ~= b._vig then return a._vig end
 		if a.drivers ~= b.drivers then return a.drivers < b.drivers end
 		return a.place < b.place
 	end)
 
 	-- Strip internal scratch fields before exposing
 	for _, e in ipairs(list) do
-		e._prices, e._told = nil, nil
-		e._vig = nil
+		e._fares = nil
 	end
 
 	summaryCache = list
@@ -790,6 +959,81 @@ function DL.SeenToday(at)
 	while #out > DL.SEEN_TODAY_PLACES do out[#out] = nil end
 	for _, e in ipairs(out) do e._at = nil end
 	return out
+end
+
+-- What this client heard of a driver, behind a row of the screens (UI.Drivers keeps it as row.raw; the row itself lacks what the
+-- order "best" goes by, how many are ahead for one); an entry of W.drivers is that itself.
+local function heardOf(d)
+	return type(d.raw) == "table" and d.raw or d
+end
+
+-- (3.0.0) The drivers of a list (W.drivers entries, or the screens' own rows of them) gathered by place, for a long list. Every
+-- driver is in one group. Two spellings are one place exactly when a booking says so (W.SamePlace), so a place opened from its
+-- group lists the drivers it counted. Returns a new list of
+--   { place, drivers = { as given, in that order }, count, openCount, wuberHour (an open driver has it),
+--     minPrice = the lowest fare (of the open drivers; of all, when none is open; nil: none to show), always a driver's own fare
+--       (whose: W.LowerFare, 2.9.6),
+--       never a very low one (DL.Quiet): where every open driver asks very little there is none, and the row says no fare,
+--     quietCount = how many of the drivers are quiet,
+--     fastest = the driver first in the order "best" among the open (none open: the first given) }
+-- in this order: somebody open, WUBER HOUR, more open drivers, the lower fare, the name.
+-- fastest is for the words of a row. Whom a request for a place asks is OpenFor's to say: it knows favourites, the limit, the
+-- rider's own group and which drivers are only hearsay.
+function DL.PlaceGroups(list)
+	local byKey, groups = {}, {}
+	if type(list) ~= "table" then return groups end
+	refreshQuiet(true)
+	lookAt({})
+	for _, given in ipairs(list) do
+		if type(given) == "table" then
+			local d = heardOf(given)
+			look(d, true)
+			local place = type(d.dest) == "string" and d.dest ~= "" and d.dest or "Unknown"
+			local known = W.ExactPlace(place)
+			if known then place = known.name end
+			local key = W.NormPlace(place)
+			if key == "" then key = place end -- (a name with no plain letter in it)
+			local g = byKey[key]
+			if not g then
+				g = { place = place, drivers = {}, count = 0, openCount = 0, quietCount = 0, wuberHour = false }
+				byKey[key] = g
+				groups[#groups + 1] = g
+			end
+			g.count = g.count + 1
+			g.drivers[g.count] = given
+			if d.state == "open" then
+				g.openCount = g.openCount + 1
+				if d.wuberHour == true and not d.told then g.wuberHour = true end
+				if not d.told then g.own = true end
+				if not g.fastest or bestBefore(d, heardOf(g.fastest)) then g.fastest = given end
+			end
+		end
+	end
+	for _, g in ipairs(groups) do
+		local least
+		for _, given in ipairs(g.drivers) do
+			local d = heardOf(given)
+			if d.wuberHour == true and d.state == "open" and not g.own then g.wuberHour = true end
+			if quietKeys[d.key] then
+				g.quietCount = g.quietCount + 1
+			elseif (num(d.price) or 0) > 0 and (d.state == "open" or g.openCount == 0) and W.LowerFare(d, least) then least = d end
+		end
+		g.own = nil -- (somebody open there was heard first-hand: only for this)
+		g.minPrice = least and num(least.price)
+		g.fastest = g.fastest or g.drivers[1]
+	end
+	table.sort(groups, function(a, b)
+		local oa, ob = a.openCount > 0, b.openCount > 0
+		if oa ~= ob then return oa end
+		if a.wuberHour ~= b.wuberHour then return a.wuberHour end
+		if a.openCount ~= b.openCount then return a.openCount > b.openCount end
+		local pa, pb = a.minPrice or math.huge, b.minPrice or math.huge
+		if pa ~= pb then return pa < pb end
+		local na, nb = a.place:lower(), b.place:lower()
+		if na ~= nb then return na < nb end
+		return a.place < b.place
+	end)
+	return groups
 end
 
 BeaconsMod.noteWire = DL.NoteWire

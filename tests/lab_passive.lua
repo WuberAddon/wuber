@@ -789,6 +789,21 @@ test("lab passive: no auto tour where the game wants a click per shot; a refused
 	clean(w2)
 end)
 
+-- WuberDB is all of it as before; only its log has new rows, and every one of them is of the trade that Wuber heard
+local function putBack(c, before)
+	local mine = c.env.WuberDB.log.chars[c.W.myKey]
+	local at, n, had, row = mine.at, mine.n, tonumber(before:match('%["n"%]=(%d+),%["old"%]')), {}
+	ok(had and n > had, "the log has the trade")
+	for i = had * 7 + 1, n * 7 do
+		if i % 7 == 2 then ok(mine.live[i]:find("^trade%."), "a new row of the log that is not of the trade: " .. mine.live[i]) end
+		row[i], mine.live[i] = mine.live[i], nil
+	end
+	mine.n, mine.at = had, tonumber(before:match('%["at"%]=(%d+),%["live"%]'))
+	eq(dbText(c), before, "WuberDB put back")
+	for i, v in pairs(row) do mine.live[i] = v end
+	mine.n, mine.at = n, at
+end
+
 test("lab passive: a real trade during the auto tour stops it first, then reaches Wuber; a manual tour too (job 4578)", function()
 	local w = newWorld()
 	local c, L = idleClient(w)
@@ -807,7 +822,7 @@ test("lab passive: a real trade during the auto tour stops it first, then reache
 	c:fire("TRADE_SHOW")
 	ok(not L.Touring(), "the tour stopped")
 	eq(list(heard), "TRADE_SHOW", "Wuber heard the trade, after the tour had put its data back")
-	eq(dbText(c), before, "WuberDB put back")
+	putBack(c, before)
 	c:fire("TRADE_CLOSED")
 	f:SetScript("OnEvent", orig)
 	clean(w)
@@ -832,7 +847,7 @@ test("lab passive: a real trade during the auto tour stops it first, then reache
 	ok(not L2.Touring(), "a manual tour stops for a real trade")
 	eq(L2.lastTour and L2.lastTour.reason, "a trade", "why")
 	eq(list(heard2), "TRADE_SHOW; TRADE_MONEY_CHANGED; TRADE_ACCEPT_UPDATE; TRADE_CLOSED; CANCEL_SUMMON", "Wuber heard all of it, after the tour had put its data back")
-	eq(dbText(c2), before2, "WuberDB put back")
+	putBack(c2, before2)
 	f2:SetScript("OnEvent", orig2)
 	clean(w2)
 end)

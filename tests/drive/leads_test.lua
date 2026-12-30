@@ -245,7 +245,7 @@ test("drive.leads: clicker gap closed — Warlock whispers for a summon request 
 	local replies = w:whispersTo("Stray Asker", "reply")
 	eq(#replies, 1, "exactly one whisper sent")
 	eq(replies[1] and replies[1].from, T.ANITA, "whisper came from the Warlock leader")
-	eq(replies[1] and replies[1].text, LDR.ReplyText("Orgrimmar"), "matches DR.ReplyText")
+	eq(replies[1] and replies[1].text, LDR.ReplyText("Orgrimmar", LDR.EffectivePrice()), "matches DR.ReplyText")
 	local lead = LDR.customers[key("Stray Asker")]
 	ok(lead ~= nil and lead.state == "lead", "leader has lead")
 	local st, code = LDR.ReplyStatus(lead)

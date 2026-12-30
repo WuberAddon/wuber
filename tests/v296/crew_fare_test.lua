@@ -90,12 +90,12 @@ end)
 test("296 crew fare: a crew member the game shows as another class is never named as the one to pay", function()
 	local w, ana, c = scene()
 	local DR = ana.W.Drive
-	local real = DR.Payee
-	DR.Payee = function() return key(BEA) end
+	local real = DR.PayeeKey -- (3.0.0: Drive.Net asks this one; who cast stands before what DR.Payee expects)
+	DR.PayeeKey = function() return key(BEA) end
 	DR.Do("CAST", RIDER) w:advance(1)
-	DR.Payee = function() return key(DEE) end
+	DR.PayeeKey = function() return key(DEE) end
 	DR.Do("END", RIDER, 1) w:advance(1)
-	DR.Payee = real
+	DR.PayeeKey = real
 	local all = stages(w)
 	for _, f in ipairs(all) do ok(f[5] == nil or key(f[5]) ~= key(BEA), "not Bea: " .. table.concat(f, "~")) end
 	eq(key(all[#all][5] or ""), key(DEE), "a second Warlock still is")

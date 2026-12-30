@@ -56,10 +56,13 @@ test("#89: universal.layout reports nothing while the splash fades out, and stil
 	local texts = {}
 	for _, fs in ipairs(U.shown(c, { "FontString" })) do
 		local so = U.S[fs]
-		if so and type(so.text) == "string" and so.text:match("%S") and U.isWuber(fs) then texts[#texts + 1] = fs end
+		-- (the window's own texts: a card that stands over the window by itself covers what is under it, that is no overlap)
+		local top = fs:GetParent()
+		while top and top ~= c.env.WuberFrame do top = top:GetParent() end
+		if so and type(so.text) == "string" and so.text:match("%S") and U.isWuber(fs) and top then texts[#texts + 1] = fs end
 	end
 	ok(#texts >= 2, "control: the page has texts to move")
-	local a, b = texts[1], texts[#texts]
+	local a, b = texts[5], texts[#texts] -- (the clock and three tabs come first, the fourth is a sign: the page begins at the fifth)
 	b:ClearAllPoints()
 	b:SetPoint("CENTER", a, "CENTER", 0, 0)
 	ctx:advance(1.5)

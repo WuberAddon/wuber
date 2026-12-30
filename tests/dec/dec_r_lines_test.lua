@@ -6,6 +6,7 @@
 -- each limit of the module, the switches in Messages, and the chat gauntlet replayed with the switches on (no line
 -- to a stranger) and off (no self-sent line at all). Loaded by tests/run.lua with its helper table T.
 local T = ...
+local Old = dofile(T.dir .. "/lib/old_ways.lua")
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 local ANITA = T.ANITA or "Anita Lift"
 local SPOT = "Undercity"
@@ -479,11 +480,11 @@ end)
 
 local NEXT_WORDS = "You're next, %s. I'll invite you as soon as there is room."
 
--- a driver who serves one rider at a time, busy with Dan (in the group, not summoned yet): whoever asks now waits
+-- a driver whose group is full with Dan (in the group, not summoned yet): whoever asks now waits
 -- in the line for room
 local function lineScene(on)
 	local w, a, DR = scene(on)
-	DR.SetOpt("oneAtATime", true)
+	Old.oneRide(a)
 	local dan = asks(w, a, DR, "Dan Moss")
 	eq(dan and dan.state, "joined", "Dan is in the group: the driver is busy")
 	return w, a, DR, dan
@@ -574,7 +575,7 @@ end)
 test("dec r: You're next: a rider with the app gets none (their own screen shows their place)", function()
 	local w, a, DR = lineScene({ "next" })
 	-- the app's own request line, whispered: a rider whose app could not send its request
-	local eve = queues(w, a, DR, "Eve Hall", "WTB summon to Undercity for 50s")
+	local eve = queues(w, a, DR, "Eve Hall", "WTB summon to Undercity for 1g")
 	ok(DR.WuberLine(eve.msg), "(the app's own request line)")
 	w:advance(30)
 	eq(#autos(w), 0, "nothing to a rider with the app")
@@ -713,16 +714,16 @@ test("dec r: Messages: Greeting, Welcome, please pay and You're next each have t
 			w:advance(1)
 			local au = s.editor.auto
 			ok(au and au:IsShown(), how .. " " .. kind .. ": the switch's card is shown")
-			eq(au.label:GetText(), labels[kind], how .. " " .. kind .. ": its label")
-			ok(not H.truncation(au.label), how .. " " .. kind .. ": the label is whole")
-			ok((au.note:GetText() or ""):find("without your click", 1, true), how .. " " .. kind .. ": the line under it")
-			ok((au.note:GetText() or ""):find(whenText[kind], 1, true), how .. " " .. kind .. ": it says when the line goes: " .. tostring(au.note:GetText()))
-			ok(not H.truncation(au.note), how .. " " .. kind .. ": the line under it is whole")
+			eq(au.title:GetText(), labels[kind], how .. " " .. kind .. ": its label")
+			ok(not H.truncation(au.title), how .. " " .. kind .. ": the label is whole")
+			ok((au.sub:GetText() or ""):find("without your click", 1, true), how .. " " .. kind .. ": the line under it")
+			ok((au.sub:GetText() or ""):find(whenText[kind], 1, true), how .. " " .. kind .. ": it says when the line goes: " .. tostring(au.sub:GetText()))
+			ok(not H.truncation(au.sub), how .. " " .. kind .. ": the line under it is whole")
 			eq(au.toggle.on, false, how .. " " .. kind .. ": off by default")
 			local tip = au.toggle.wuberTip
 			ok(tip and tip.title and tip.text, how .. " " .. kind .. ": the switch has a tooltip")
-			eq(type(tip.title) == "function" and tip.title() or tip.title, labels[kind], "the tooltip's title")
-			local tipText = type(tip.text) == "function" and tip.text() or tip.text
+			eq(type(tip.title) == "function" and tip.title(au.toggle) or tip.title, labels[kind], "the tooltip's title")
+			local tipText = type(tip.text) == "function" and tip.text(au.toggle) or tip.text
 			ok(tostring(tipText):find(cannot[kind], 1, true), how .. " " .. kind .. ": the tooltip says what happens when it cannot go: " .. tostring(tipText))
 			ok(au.wuberTip ~= nil, "the card has the tooltip too")
 			-- a click turns this line on, and only this line
@@ -819,7 +820,7 @@ local function gauntletDriver(spot, how, on)
 end
 
 -- Replays every fixture line; returns { lines, invited, rode, auto, wrong = { ... }, greet, pay, queued, next }.
--- line: the driver is busy and serves one rider at a time, so whoever is accepted WAITS IN THE LINE. Then one
+-- line: the driver's group is full with one rider, so whoever is accepted WAITS IN THE LINE. Then one
 -- player at a time is left in the line for 11 seconds (the moment of You're next) while the next lines are said.
 local function replay(spot, how, on, line)
 	local data = loadFixture()
@@ -851,9 +852,9 @@ local function replay(spot, how, on, line)
 		ok(channel ~= nil, spot .. " (" .. how .. "): the driver hears a public channel")
 	end
 	if line then
-		-- one rider at a time, and a rider in the group who is never summoned: everyone who is accepted from now on
+		-- the group is full with a rider who is never summoned: everyone who is accepted from now on
 		-- waits in the line (set up after the channel was found: a busy driver invites no probe)
-		DR.opts().oneAtATime = true
+		Old.oneRide(a)
 		w:addBot("Rita Rider", { spot = "Ratchet", faction = faction })
 		w:botWhisper("Rita Rider", a, "summon pls")
 		w:advance(3)

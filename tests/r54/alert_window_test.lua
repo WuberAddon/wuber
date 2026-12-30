@@ -12,7 +12,7 @@ test("alert window: stranger hello ignored when on (including spoofed payload)",
 
 	eq(wub.W.Drive.AlertWindow and wub.W.Drive.AlertWindow() or false, false, "off by default")
 	wub.W.SetAdvanced(true)
-	wub.W.UI.OpenSettings("driving")
+	wub.W.UI.OpenSettings("bell")
 	w:advance(1)
 	local sw = wub.W.UI.settings and wub.W.UI.settings.controls and wub.W.UI.settings.controls["drive.alertWindow"]
 	ok(sw ~= nil, "Settings switch drive.alertWindow exists")
@@ -110,7 +110,7 @@ test("alert window: setting saved over a reload", function()
 	eq(wub.W.Drive.AlertWindow(), true, "AlertWindow still true after reload")
 	eq(wub.W.Char().alertWindow, true, "Char().alertWindow still true after reload")
 	wub.W.SetAdvanced(true)
-	wub.W.UI.OpenSettings("driving")
+	wub.W.UI.OpenSettings("bell")
 	w:advance(1)
 	local sw = wub.W.UI.settings and wub.W.UI.settings.controls and wub.W.UI.settings.controls["drive.alertWindow"]
 	ok(sw ~= nil and sw.get() == true, "Settings switch still on after reload")

@@ -266,7 +266,7 @@ local function layoutCheck(ctx, force)
 				local a, b = U.sides(h)
 				if a and b then
 					if U.coachOwned(a) ~= U.coachOwned(b) then skip = true
-					elseif U.fxOwned(a) or U.fxOwned(b) then
+					elseif U.fxOwned(a, c) or U.fxOwned(b, c) then
 						local key = h.kind .. "|" .. tostring(h.key)
 						live[key] = true
 						local t0 = seenFx[key]
@@ -542,7 +542,8 @@ local function snapshot(ctx)
 	local shown = {}
 	for _, f in ipairs(c.frames) do
 		local s = S[f]
-		if s.shown and U.isWuber(f) and H.visible(f) then shown[#shown + 1] = tostring(f) end
+		-- (a frame without a size is a clock, not something to see: it hides by itself when its work is done)
+		if s.shown and U.isWuber(f) and H.visible(f) and (tonumber(f:GetWidth()) or 0) > 0 and (tonumber(f:GetHeight()) or 0) > 0 then shown[#shown + 1] = tostring(f) end
 	end
 	local gt = c.env.GameTooltip
 	local fx = {}
@@ -858,9 +859,10 @@ local function sees(ctx, skipBig)
 	for _, t in ipairs(wuberTexts(ctx.me)) do
 		local n = normText(t.text)
 		if skipBig and underBigButton(t.obj) then n = nil end
-		-- (the bird card and toasts stay a few seconds by design, e.g. the bird card 6 s: gone after the 15 s the reload waits)
+		-- (the bird card and toasts stay a few seconds by design, e.g. the bird card 6 s: gone after the 15 s the reload waits;
+		-- the cards that come up by themselves ask once)
 		local nm = E.nameOf(t.obj)
-		if nm:find("^Bird%.lua:") or nm:find("^Toasts%.lua:") then n = nil end
+		if nm:find("^Bird%.lua:") or nm:find("^Toasts%.lua:") or U.onSelfCard(t.obj) then n = nil end
 		-- (the splash caption "Summons, on demand" plays for the first moments after the phone opens (Phone.lua:66): over after the reload's wait)
 		if nm:find("^Phone%.lua:") and t.text == "Summons, on demand" then n = nil end
 		-- (every text of the tip card and the coach marks: the tip tour re-offers after a reload on purpose, as the header says for "TIP n OF m")
@@ -941,30 +943,11 @@ local function reloadFindings(ctx)
 			if W.Driver and W.Driver.CurrentScreen and tab == "Drive" and W.Driver.CurrentScreen() ~= "console" then sub = true end
 		end)
 		local tabPage = page == "ride" or page == "trips" or not shown or (page == nil and not sub)
-		-- overlays that are not meant to survive a /reload (the Report a bug sheet, a Wrapped story, the What's new card: the game closes
-		-- them too) are closed first the way a player would (their x, "Got it"), so the page under them is the one compared
+		-- overlays that are not meant to survive a /reload (the Report a bug sheet, a Wrapped story: the game closes
+		-- them too) are closed first the way a player would (their x), so the page under them is the one compared
 		local closedOverlay = false
 		pcall(function() if W.UI.Bug and W.UI.Bug.Shown and W.UI.Bug.Shown() then W.UI.Bug.Close() closedOverlay = true end end)
 		pcall(function() local WM = ctx:mod("UI.Rider.Wrapped") if WM and WM.Shown and WM.Shown() then WM.Close() closedOverlay = true end end)
-		-- (a What's new card that is only pending shows a few seconds after login: wait for it, then close it, so it does not come up
-		-- on one side of the reload only)
-		pcall(function()
-			local WN = ctx:mod("UI.WhatsNew")
-			local waited = 0
-			while WN and WN.Pending and WN.Pending() and waited < 30 do
-				local nc = rawget(ctx.me.env, "WuberNewsCard")
-				if nc and S[nc] and S[nc].shown then break end
-				ctx:advance(2) waited = waited + 2
-			end
-		end)
-		pcall(function()
-			local nc = rawget(ctx.me.env, "WuberNewsCard")
-			if not (nc and S[nc] and S[nc].shown) then return end
-			-- the pop-up says "Not now", the opened card "Got it": both count as the player's close
-			local b = ctx.me:button("Got it")
-			if not (b and ctx:visible(b)) then b = ctx.me:button("Not now") end
-			if b and ctx:visible(b) then ctx.me:clickOn(b) closedOverlay = true end
-		end)
 		if closedOverlay then ctx:advance(1) end
 		-- a tab's numbers count up for about 3 s when it opens ("49m" then "50m"): read only after they settle
 		ctx:advance(3)
@@ -1050,9 +1033,8 @@ local function knownAmounts(ctx)
 	pcall(function()
 		local r = W.ride
 		if r then
-			add(r.price, "the ride's price") add(r.fare, "the fare") add(r.tip, "the tip") add(r.voucherCover, "the raincheck")
+			add(r.price, "the ride's price") add(r.fare, "the fare") add(r.tip, "the tip")
 			add(r.flightCost, "the flying cost")
-			if r.price and r.voucherCover then add(r.price - r.voucherCover, "price less raincheck") end
 			if r.price and r.tip then add(r.price + r.tip, "price and tip") end
 			if r.price then
 				local pct = tonumber(W.db.tipPct) or 0
@@ -1084,7 +1066,7 @@ P{ id = "universal.gold_matches", kind = "always", text = "Every amount of gold 
 		if not (c and c.alive) then return end
 		local known
 		for _, t in ipairs(wuberTexts(c)) do
-			if not t.tip or true then
+			if t.text:sub(1, 17) ~= "Wuber bug report\n" then -- (3.0.0: the text a player copies for us: its "9s" are seconds, no fare is shown there)
 				for _, m in ipairs(U.moneyIn(t.text)) do
 					if not m.canonical then
 						say(ctx, "Wuber shows the amount \"%s\" in \"%s\" and it is not written the usual way (%s).", m.text, t.text:sub(1, 60), (ctx.W.Money(m.copper)))

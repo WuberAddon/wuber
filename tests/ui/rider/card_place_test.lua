@@ -6,7 +6,7 @@ local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local ANA, TESTCHAR = T.ANA, T.TESTCHAR
 local PLACE, OTHER = "Booty Bay", "Ratchet"
-local SAID = "Summon to " .. OTHER
+local SAID = "They have just moved to another place." -- (3.0.0: the page behind it shows which one)
 
 -- a rider with the card of one open driver (50s) open and settled
 local function setup()
@@ -43,7 +43,12 @@ local function setup()
 		for _, x in ipairs(w.whispers) do if x.from == TESTCHAR then out[#out + 1] = x.text end end
 		return out
 	end
-	function c.headline() return W.UI.state.screens.confirm.card.headline:GetText() or "" end
+	-- the place the page books now, in its own words ("" when it says none of the two, or both)
+	function c.headline()
+		local said = " " .. table.concat(T.H.visibleTexts and T.H.visibleTexts(W.UI.state.screens.confirm) or r:visibleTexts(), " | ")
+		local a, b = said:find(PLACE, 1, true) ~= nil, said:find(OTHER, 1, true) ~= nil
+		return a ~= b and (a and PLACE or OTHER) or said
+	end
 	c.show()
 	c.button = W.UI.state.screens.confirm.request
 	return c
@@ -88,7 +93,7 @@ for _, way in ipairs(WAYS) do
 		eq(b:GetAttribute("macrotext"), macro, "the secure button carries what it carried before")
 		eq(b:GetAttribute("type"), kind, "and is what it was")
 		c.w:advance(0.1)
-		eq(c.headline(), SAID, "the card is drawn again with the new place")
+		eq(c.headline(), OTHER, "the card is drawn again with the new place")
 		c.r:clickOn(c.button)
 		local n, dest = c.asks()
 		eq(n, 1, "one request")
@@ -118,7 +123,7 @@ test("ui.rider.card_place: heard and drawn before the click: the first click sti
 	local c = setup()
 	c.hear(OTHER)
 	c.W.UI.RefreshNow()
-	eq(c.headline(), SAID, "setup: drawn")
+	eq(c.headline(), OTHER, "setup: drawn")
 	c.r:clickOn(c.button)
 	eq((c.asks()), 0, "nobody is asked") eq(c.toasts[1], SAID, "told")
 	c.w:advance(0.7)

@@ -2,16 +2,19 @@
 -- Purpose: other players' VIG marks (2.9.6): a claim ("1" in a D's field 25 or a Q's field 3) counts only with the proof
 --   for that name; carries the proofs (kind VG), asks for a missing one, and says which driver is left out of my lists;
 --   also (2.9.9) a driver whose own D does not fit the version it names, or names none, and one on a fixed list.
--- API: W.VigHeard, W.VigProven, W.VigOther, W.VigHides, W.VigShow,
+-- API: W.VigHeard, W.VigProven, W.VigLooks, W.VigOther, W.VigHides, W.VigShow,
 --   NETK.{VIG_SINCE,VIG_ASKS,VIG_ASKS_ALL,VIG_ASK_GAP,VIG_ANSWER,VIG_GRACE,VIG_CHECK_GAP,VIG_TEXTS,VIG_CHECKS,VIG_CHANNEL,
---   VIG_PUBLIC,VIG_WAITERS,VIG_SERVED,VIG_REPLY,VIG_PER_MIN,VIG_MARKS,VIG_KEPT,VIG_KEPT_FOR,VIG_BUSY_WAIT,FIT_GAP,FIT_SAME,FIT_KEEP}
--- Internals: fit (every D that takes a row: Net.Beacons heardBeacon), unfit, NOT_OFFERED (tests), heard (a VG), echo (my own VG
---   came back on the channel: Net.Inbox), asked (a whispered Q), tick (from Net.Inbox, every second), stamp, marks, reset (tests)
+--   VIG_PUBLIC,VIG_WAITERS,VIG_SERVED,VIG_REPLY,VIG_PER_MIN,VIG_MARKS,VIG_KEPT,VIG_KEPT_FOR,VIG_BUSY_WAIT,VIG_AGAIN,VIG_OWN,
+--   VIG_FOLLOWS,FIT_GAP,FIT_SAME,FIT_KEEP}
+-- Internals: fit (every D that takes a row: Net.Beacons heardBeacon), unfit, heard (a VG), echo (my own VG
+--   came back on the channel: Net.Inbox), asked (a whispered Q), answers (3.0.0, for Net.Beacons: whether a whispered D came for my
+--   question for the proof alone), tick (from Net.Inbox, every second), stamp, marks, reset (tests)
 -- Uses: Net.Base, Net.Transport, Net.Beacons, Net.Discovery
--- Later: Core.Proof (W.ProofCheck, PUBLIC, Sha256), Drive.Cast (DR.RitualBusy), Net.Raincheck (ForDriver), Net.Channels (room)
--- Events: listens (none); fires (none); sets Net.Beacons.sentD, Net.Beacons.anyMarked, Net.Channels.proofFirst
+-- Later: Core.Proof (W.ProofCheck, PUBLIC, Sha256), Drive.Cast (DR.RitualBusy), Net.Channels (room)
+-- Events: listens (none); fires (none); sets Net.Beacons.sentD, Net.Beacons.anyMarked, Net.Transport.proofWanted,
+--   Net.Transport.proofAsk, Net.Channels.proofFirst
 -- Standalone: no
--- Test: tests/net/vig_test.lua, tests/v299/version_fit_test.lua, tests/v299/not_listed_test.lua
+-- Test: tests/net/vig_test.lua, tests/v2915/vig_seen_test.lua, tests/v299/version_fit_test.lua
 -- From: new (2.9.6)
 --
 -- VG: format "2", a stamp, the proof in pieces of 60 letters. A proof is public once it is sent: it counts only for the player
@@ -33,6 +36,16 @@
 -- then the other one's messages change nothing of the mark, and nobody under that key is ever left out.
 -- A check is one sum of about a millisecond: one at a time, a second apart, never in combat, while I cast or while my own
 -- summon runs; a crew mate's summon is waited out for NETK.VIG_BUSY_WAIT s at most (busy).
+-- (2.9.15) The gold comes seconds after the row: whoever says they hold a proof (field 34) is asked for it soon, by a question of
+-- its own or by one that goes to them anyway (Net.Transport W.SendTo, proofWanted). The questions of its own are counted apart
+-- (NETK.VIG_OWN), so neither do they wait for the room of NETK.Q_CAP nor take any of it from the other questions. On the
+-- driver's side a rider without a row is answered before any proof goes (give), and whoever holds the row as it is gets the
+-- proof alone, no second D (asked).
+-- (3.0.0) A mark is a look. Whether somebody has one, says so or has a proof saved here changes nothing of whom a rider asks for their
+-- offer, when, how often, or how long and where they stand in a list. So a question for a proof alone goes only to a driver who is
+-- listed on their own word and is not being checked (Net.Beacons checking), behind every other question that waits (Net.Transport
+-- proofAsk); it is not noted as a question for an offer, does not show that whispers get there, and a D that comes for it is no newer
+-- word of theirs (answers).
 
 local _, W = ...
 local Mod = W.Module("Net.Vig", { "Net.Base", "Net.Transport", "Net.Beacons", "Net.Discovery" })
@@ -43,7 +56,7 @@ local NETK, fb, now, myKey = BaseMod.NETK, BaseMod.fb, BaseMod.now, BaseMod.myKe
 NETK.VIG_SINCE = "2.9.6"  -- an older driver cannot hold a proof: never asked for one, never left out
 NETK.VIG_ASKS = 3         -- questions for a proof to one driver, a session (one they answered while their proof did not come is not counted)
 NETK.VIG_ASKS_ALL = 6     -- ... and with those, whatever the answers
-NETK.VIG_ASK_GAP = 180    -- seconds between two of them (after each one that was not counted this much longer)
+NETK.VIG_ASK_GAP = 180    -- seconds between two of them (from the third on this many times the ones that were not counted)
 NETK.VIG_ANSWER = 60      -- a D whispered this soon after the question is its answer
 NETK.VIG_GRACE = 20       -- ... and the proof may come this long after that D
 NETK.VIG_CHECK_GAP = 5    -- a failed proof is checked again after this many seconds before it counts
@@ -56,6 +69,9 @@ NETK.VIG_SERVED = 600     -- who waited for one on the channel and asks again wi
 NETK.VIG_REPLY = 60       -- ... goes to the same player at most once in this many
 NETK.VIG_PER_MIN = 12     -- ... and to all players together at most this often in a minute
 NETK.VIG_MARKS = 500      -- players whose claim is kept (the oldest goes first)
+NETK.VIG_AGAIN = { 65, 180 } -- (2.9.15) seconds to the second and the third question to one who says they hold a proof (they send it once in VIG_REPLY)
+NETK.VIG_OWN = 6          -- (2.9.15) questions for proofs to all drivers together in any 70 s
+NETK.VIG_FOLLOWS = 330    -- (2.9.15) on the channel for longer than this, a D of somebody new is their first one: the proof follows it there
 NETK.VIG_KEPT = 60        -- proofs that checked out, saved for the next session (the one seen longest ago goes first)
 NETK.VIG_KEPT_FOR = 5184000 -- ... for this many seconds after they were last seen to check out (60 days)
 NETK.VIG_BUSY_WAIT = 60   -- a check waits this long at most for a crew mate's summon to end
@@ -69,13 +85,14 @@ local FORMAT, PIECE = "2", 60
 -- d, q (what their last D and Q claim), new (2.9.6+), sure (one spelling), held (their D says they hold a proof), serial (a
 -- proof that checked out), by (whose it is), both (another sender showed the same one), text, from (the last proof read and its sender),
 -- texts (sender -> how many were read), firm (a failure would count), failed, queued, checkAt, wrong, doubt (one came that says
--- nothing), asks, sent (questions in all), askAt, sentAt, due, lost (their answer said a proof is held: it is due by then),
+-- nothing), asks, sent (questions in all), askAt, sentAt, lastAsk, alone, told (when the last question for the proof alone went, whether a D came since), due, lost (their answer said a proof is held: it is due by then),
 -- missed (how often it did not come), bare (D answers without a proof), kept (text is the saved one), looked (the saved ones
 -- were looked through), hide.
 local marks, order, first, count = {}, {}, 1, 0
 local world -- the one the marks were judged in: the last one known
 local todo, spent = {}, {}               -- keys with a proof to check, the oldest first; the times of the last minute's checks
 local owe, gave, sentAt = {}, {}, {}     -- who gets my proof, who got it when, and the times of the last minute
+local ownAsks = {}                       -- the times of my questions for a proof (apart from fb.qSent)
 local chanAt, chanDue, loginAt
 local pubAt, pubOut, served = nil, nil, {} -- the last proof put on the channel for riders who wait, since when one is on its way, who waited for one and when
 local pubBad, pubFails, pubWait = nil, 0 -- when one of those did not go or did not come back, how many in a row; since when one waits for room
@@ -172,7 +189,12 @@ function W.VigHeard(name, flag, row, held)
 	local whispered = row ~= nil and row.via == "WHISPER"
 	-- (on the channel the proof follows within seconds when it is due, but most of the time it is not: a short wait, and not every
 	-- listener asks at once)
-	if says and not m.askAt then m.askAt = t + (whispered and 5 + math.random() * 10 or 8 + math.random() * 12) end
+	if says and held == "1" and not m.held and m.asks == 0 and row and not row.viaComm then -- (2.9.15: their own word that they hold one)
+		local follows = not whispered and fb.joinedAt and t - fb.joinedAt >= NETK.VIG_FOLLOWS
+		m.askAt = t + (follows and 7 + math.random() * 3 or math.random())
+	elseif says and not m.askAt then
+		m.askAt = t + (whispered and 5 + math.random() * 10 or 8 + math.random() * 12)
+	end
 	if not row then
 		m.q = says
 	elseif row.viaComm then
@@ -192,11 +214,20 @@ end
 
 -- Whether this player's mark is proven. The row shown under the name must be that of the proof's sender: the gold leads to nobody else.
 function W.VigProven(nameOrKey)
+	if next(marks) == nil then return false end -- (the usual: asked for every row of every list)
 	local key = W.Key(nameOrKey)
 	local m = marks[key]
 	if not (m and m.serial and claims(m)) then return false end
 	local d = W.HeardDriver(nameOrKey) or W.HeardDriver(key)
 	return d == nil or d.addr == nil or same(d.addr, m.by)
+end
+
+-- (3.0.0) Whether a title looks like the name of a proven VIG other than key (W.SameLook), also one who is not on the list now
+function W.VigLooks(title, key)
+	for k, m in pairs(marks) do
+		if m.serial and k ~= key and W.SameLook(title, k) and W.VigProven(k) then return true end
+	end
+	return false
 end
 
 -- Whether a D or X under this key comes from somebody else than the proven VIG whose row is listed and fresh: it must not take
@@ -224,13 +255,32 @@ end
 -- (one without a number: by its text, and the same text again after NETK.FIT_SAME s), NETK.FIT_GAP s or more before, and none
 -- that fits in between. Any D that fits, or that leaves a doubt, ends it at once, and so does an error here. Only the driver's
 -- own D counts, under a name that can be nobody else's; not the community's channel, which crosses worlds, and not a D that
--- takes no row (the other faction, another server type, a fare below the lowest: somebody else of that name). My own ride and
--- a raincheck they gave me stay as they are. Nothing is saved, sent or said.
+-- takes no row (the other faction, another server type, a fare below the lowest: somebody else of that name). My own ride
+-- stays as it is. Nothing is saved, sent or said.
 
 -- the releases it is certain for, by their exact text: each numbers its D (field 26), none has a field 34
 local NO_PROOF = {}
 for ver in ("2.6.5 2.7.0 2.7.1 2.7.2 2.7.3 2.7.4 2.7.5 2.7.6 2.8.0 2.8.1 2.8.2 2.9.0 2.9.1 2.9.2 2.9.3 2.9.4 2.9.5"):gmatch("%S+") do NO_PROOF[ver] = true end
 local unfit = {} -- key -> { n (order number), text (instead of one), first, at (when the first and the last one came), out }: only who sent such a D
+
+-- (2.9.15) What a D says of an offer, as one number: the fields whose change a driver tells at once (Net.Beacons signature), as they
+-- go over the wire. The rider's of the D their row came from (field 10 of the question below), the driver's of the D they would send
+-- now: the same number = the rider holds my word as it is. The position, the counts and the times are not in it, as in the signature.
+local OFFER = { 1, 2, 5, 6, 7, 8, 9, 12, 13, 16, 17, 19, 24, 28, 30, 31, 33 }
+local function offer(f)
+	local parts = {}
+	for i, n in ipairs(OFFER) do parts[i] = f[n] or "" end
+	parts[#parts + 1] = (f[18] or ""):match("^%d*") -- (how dangerous it is there, without the seconds)
+	return ("o%x"):format(W.EvenNumber(table.concat(parts, "~"))) -- (never the "1" that field 10 of a table question may be)
+end
+local function noteOffer(key, f)
+	local m = marks[key]
+	if m and f[34] == "1" then m.offer, m.offerAt, m.price, m.state = offer(f), now(), W.Int(f[5]), f[7] end
+end
+-- The number for this row, or nothing when it is not (or no longer) the very D it was made from.
+local function held(m, d)
+	return m.held and m.offer and d.heard == m.offerAt and d.price == m.price and d.state == m.state and m.offer or nil
+end
 
 local function number(v) return v ~= nil and v:find("^%d+$") ~= nil and (W.Int(v) or 0) > 0 end
 
@@ -241,52 +291,15 @@ local function misfits(f)
 	return f[34] == "1" and NO_PROOF[ver] == true and number(f[26])
 end
 
--- The fixed list: characters left out in the same way, from their first own D on. An entry is
---   ["<the first 32 hex digits of the SHA-256 of 'offer~<side>~<world>~<key>'>"] = "<where they play>"
--- side is the D's own (field 10, "A" or "H"); key is W.Key(name); world is written as in Net.Counts, the ruleset ("EU-PvE") or
--- a server's number, one entry for each: the number of the server the D names, else my own ruleset, else my own server's number.
--- Where they play is what is known of it, as field 32 writes it: "B6939", realm type and server, or the type alone, "B".
--- A name is there once on a server, but servers of one realm type share the channels, and the game names no server with a
--- sender. So whatever the D says of where it is from has to fit: a server (field 32) the very same one, a realm type (field 29)
--- the same, and a realm's name (field 15) fits none. Then it is another player of that name, and listed. Where a server is known
--- the D has to name it: many copies name none (all from before 2.9.0, later ones while their realm type isn't known). Where
--- only the type is known, a D that says nothing counts as theirs: another player of the same name and side who says nothing is
--- left out with them.
-Mod.NOT_OFFERED = {}
-local hashes, nHashes = {}, 0 -- [form] = its hash (worked out once a session)
-
-local function onList(key, f)
-	local list = Mod.NOT_OFFERED
-	if next(list) == nil then return false end
-	local server, kind = f[32] or "", f[29] or ""
-	if (f[15] or "") ~= "" then return false end
-	local world = server:match("^%u(%d+)$")
-	if server == "" then world = W.RulesetSure() or W.ServerId() end
-	if not world then return false end
-	local form = "offer~" .. (f[10] or "") .. "~" .. world .. "~" .. key
-	if not hashes[form] then
-		if nHashes >= NETK.VIG_MARKS then hashes, nHashes = {}, 0 end
-		hashes[form] = part().Sha256(form):sub(1, 16):gsub(".", function(c) return ("%02x"):format(c:byte()) end)
-		nHashes = nHashes + 1
-	end
-	local where = list[hashes[form]]
-	if type(where) ~= "string" or not where:find("^%u%d*$") then return false end
-	if #where > 1 and server ~= where then return false end -- (it names no server: perhaps another player of the name)
-	return (server == "" or server == where) and (kind == "" or kind == where:sub(1, 1))
-end
-
 function Mod.fit(key, addr, f, viaComm)
 	local o = unfit[key]
 	unfit[key] = nil -- (whatever happens below: listed)
-	local fine, fixed = pcall(onList, key, f)
-	fixed = fine and fixed
-	if not fixed and not misfits(f) then return end
+	if not viaComm then pcall(noteOffer, key, f) end
+	if not misfits(f) then return end
 	if viaComm or not addr:find("^[A-Za-z]+ [A-Za-z]+$") then unfit[key] = o return end -- (perhaps somebody else of that name: no word either way)
 	local n, t = number(f[26]) and W.Int(f[26]) or 0, now()
 	local text = n == 0 and table.concat(f, "~") or nil
-	if fixed then
-		o, BeaconsMod.anyMarked = { n = n, text = text, first = t, out = true }, true
-	elseif not o then
+	if not o then
 		o = { n = n, text = text, first = t }
 	else
 		local another = n > o.n
@@ -299,11 +312,7 @@ end
 
 local function leftOut(key)
 	local o = unfit[key]
-	if not (o and o.out) or now() - o.at > NETK.FIT_KEEP then return false end
-	local R = W.Raincheck
-	if type(R) ~= "table" or type(R.ForDriver) ~= "function" then return true end
-	local fine, theirs = pcall(R.ForDriver, key)
-	return fine and theirs == nil
+	return o ~= nil and o.out == true and now() - o.at <= NETK.FIT_KEEP
 end
 
 -- Whether this driver is left out of what offers drivers to a rider. Asked by W.IsHidden, which every list asks.
@@ -366,14 +375,6 @@ function Kept.of(here, key, addr)
 	local of = type(all) == "table" and all[here]
 	local e = type(of) == "table" and of[key]
 	if Kept.shape(e) and same(e.by, addr) then return e.p end
-end
-
--- (2.9.20, the rider's turns) Whether a proof of this driver's is saved for the world I am in. It gives nobody a mark: only their own D
--- claims it, and the saved text is checked then.
-function Mod.saved(key)
-	local here, all = W.RulesetKnown(), type(W.db) == "table" and W.db.vigKept
-	local of = type(all) == "table" and here and all[here]
-	return type(of) == "table" and Kept.shape(of[key]) or false
 end
 
 function Kept.put(here, key, text, by)
@@ -450,7 +451,7 @@ local function busy(t)
 	if type(DR) ~= "table" or type(DR.RitualBusy) ~= "function" then busySince = nil return false end
 	local ok, who, caster = pcall(DR.RitualBusy)
 	if not (ok and who ~= nil) then busySince = nil return false end
-	if caster == nil or caster == myKey() then return true end
+	if caster == nil or W.Key(caster) == myKey() then return true end
 	busySince = busySince or t
 	return t - busySince < NETK.VIG_BUSY_WAIT
 end
@@ -494,15 +495,57 @@ end
 -- Asking for a proof
 ---------------------------------------------------------------------------
 
--- An ordinary whispered Q with field 11 "1", booked like every Q: their D comes as always, their proof after it.
+local function mayAsk()
+	local UI = W.UI
+	return type(W.ProofCheck) == "function" and not W.net.cantSend and not W.RideActive() and not W.InInstance() and not W.InCombat()
+		and type(UI) == "table" and type(UI.IsShown) == "function" and UI.IsShown() == true
+end
+
+local function booked(m, t)
+	m.asks, m.sent, m.sentAt, m.lastAsk = m.asks + 1, (m.sent or 0) + 1, t, t
+	m.askAt = t + (m.held and NETK.VIG_AGAIN[m.sent] or NETK.VIG_ASK_GAP * math.max(1, m.missed or 0))
+	m.due, m.lost = nil, nil
+end
+
+-- (2.9.15) The text of a question that goes to this player anyway: it asks for the proof as well (field 11) when they say they
+-- hold one, I lack it and I have a D of theirs (field 11 says so to them), and counts as one of the NETK.VIG_ASKS. Nothing else of
+-- the question changes. One just asked is asked again: the newer question may take the place of one that still waits in the outbox.
+function TransportMod.proofWanted(key, text)
+	local m, t, d = marks[key], now(), W.drivers[key]
+	if not (m and m.d and m.held) or m.serial or m.text or m.doubt or not d or d.told or not mayAsk() then return text end
+	local again = m.asks > 0 and t - (m.lastAsk or -100) < 5
+	if not again and (m.asks >= NETK.VIG_ASKS or (m.sent or 0) >= NETK.VIG_ASKS_ALL or m.lost or t + 1 < m.askAt) then return text end
+	local parts = W.Split(text) -- (the kind, the protocol, then the fields)
+	if parts[13] == "1" then return text end -- (ask, below)
+	for i = #parts + 1, 13 do parts[i] = "" end
+	parts[13] = "1"
+	local longer = table.concat(parts, "~")
+	if #longer > TransportMod.ORDER.MAX then return text end
+	if not again then booked(m, t) end
+	return longer
+end
+
+-- Whether a question to this player still waits to go: another one would take its place.
+local function waits(key)
+	local held = TransportMod.ask.held[key]
+	for _, it in ipairs(held and held.items or {}) do if it.kind == "Q" then return true end end
+	return TransportMod.queuedFor("Q", key)
+end
+
+-- An ordinary whispered Q with field 11 "1". (2.9.15) To one who says they hold a proof field 10 names the offer I have of them: a
+-- driver from this version on sends the proof alone when that is their offer now, else their D as well; older ones always do both.
+-- It is not noted as a question that brings a D: whoever sends none would count as somebody who does not answer.
 local function ask(key, m, d, t)
 	local q = BeaconsMod.qArgs()
 	for i = 1, 10 do q[i] = q[i] or "" end
-	q[11] = "1"
-	if not W.SendTo(d.addr, "Q", unpack(q, 1, 11)) then return end
-	fb.qAt[key], fb.qAddr[key], fb.qSent[#fb.qSent + 1] = t, d.addr, t
-	m.asks, m.sent, m.sentAt, m.askAt = m.asks + 1, (m.sent or 0) + 1, t, t + NETK.VIG_ASK_GAP * (1 + (m.missed or 0))
-	m.due, m.lost = nil, nil
+	q[10], q[11] = held(m, d) or "", "1"
+	TransportMod.proofAsk = true
+	local sent = W.SendTo(d.addr, "Q", unpack(q, 1, 11))
+	TransportMod.proofAsk = nil
+	if not sent then return end
+	m.alone, m.told = t, nil
+	ownAsks[#ownAsks + 1] = t
+	booked(m, t)
 end
 
 -- The proof saved for this sender in an earlier session, if there is one: it waits for its check like one that just came.
@@ -515,10 +558,21 @@ local function recall(m, t)
 	if not m.queued then m.queued, todo[#todo + 1] = true, m.row end
 end
 
+-- (3.0.0) Whether a D whispered by this player now came only because I asked for the proof alone: the first one soon after it, when they
+-- owe me no answer to another question; and later ones as long as they tell whoever asked them of every change (NETK.RIDER_KEEP), when I
+-- asked them nothing else in that time. Not in the 20 s after a newer question of mine to everybody: it may be the answer to that.
+function Mod.answers(key)
+	local m, t = marks[key], now()
+	local at, q, all = m and m.alone, fb.qAt[key], fb.askedAll
+	if not at or t - at > NETK.RIDER_KEEP or all and all >= at and t - all <= 20 then return false end
+	local first = not m.told and t - at <= NETK.VIG_ANSWER
+	m.told = true
+	if first then return not (q and t - q <= NETK.VIG_ANSWER and q > (fb.answeredAt[key] or -1)) end
+	return not (q and t - q <= NETK.RIDER_KEEP)
+end
+
 local function look(t)
-	local UI = W.UI
-	local may = type(W.ProofCheck) == "function" and not W.net.cantSend and not W.RideActive() and not W.InInstance() and not W.InCombat()
-		and type(UI) == "table" and type(UI.IsShown) == "function" and UI.IsShown() == true
+	local may = mayAsk()
 	for key, m in pairs(marks) do
 		if m.due and t >= m.due then
 			m.due = nil
@@ -527,19 +581,23 @@ local function look(t)
 		if m.lost and t >= m.lost then
 			m.lost = nil
 			if not (m.text or m.serial) then
+				-- (the first time: the proof for all who waited went by on a channel name I do not hear, most likely. The second
+				-- question comes 65 s after the first (VIG_AGAIN), and she whispers it. Not sooner: one that was whispered and got
+				-- lost is not whispered again within VIG_REPLY)
 				m.asks, m.missed = math.max(0, m.asks - 1), (m.missed or 0) + 1
-				-- (the first time: the proof for all who waited went by on a channel name I do not hear, or the whispered one got
-				-- lost. Asked again soon, she whispers it, but the same player only once in VIG_REPLY s: a question sooner than
-				-- that is dropped. Her answer came VIG_GRACE s ago; a second miss waits the long gap)
-				if m.missed == 1 then m.askAt = math.min(m.askAt or t, t - NETK.VIG_GRACE + NETK.VIG_REPLY + 5 + math.random() * 5) end
 			end
 		end
 		if m.hide then settle(m) end
 		if world and not m.looked and claims(m) and not (m.serial or m.text) then recall(m, t) end
 		local d = may and claims(m) and not (m.serial or m.text or m.doubt or m.due or m.lost) and m.asks < NETK.VIG_ASKS
 			and (m.sent or 0) < NETK.VIG_ASKS_ALL and t >= m.askAt and W.drivers[m.row]
-		if d and not d.told and d.addr and W.VerAtLeast(d.ver, NETK.VIG_SINCE) and t - (fb.qAt[m.row] or -100) >= 10
-			and not BaseMod.away(m.row, t) and DiscoveryMod.capLeft(fb.qSent, t, NETK.Q_CAP, 70) > 0 and TransportMod.kRoom() then
+		-- (2.9.15) Room for four more questions stays free in the outbox. One who does not say that they hold a proof is asked as
+		-- before, when the other questions leave room, and leaves half of these to those who do.
+		if d and not d.told and d.addr and W.VerAtLeast(d.ver, NETK.VIG_SINCE) and not BaseMod.away(m.row, t) and not waits(m.row)
+			and not BeaconsMod.checking(m.row)
+			and TransportMod.kRoom() and TransportMod.fallbackWaiting() < NETK.MAX_LOW - 4
+			and DiscoveryMod.capLeft(ownAsks, t, NETK.VIG_OWN, 70) > (m.held and 0 or NETK.VIG_OWN / 2)
+			and (m.held or t - (fb.qAt[m.row] or -100) >= 10 and DiscoveryMod.capLeft(fb.qSent, t, NETK.Q_CAP, 70) > 0) then
 			ask(m.row, m, d, t)
 			may = false -- (one a second)
 		end
@@ -558,8 +616,43 @@ local function send(addr)
 	return W.SendChannel("VG", FORMAT, stamp(text, myKey()), a, b, c)
 end
 
-function Mod.asked(addr, key, f)
-	if f[11] == "1" and W.VigProof() then owe[key] = { addr = addr, at = now() } end
+-- (2.9.15) The offer I would send this player now, as that number (offer, above); nil: none.
+local function myOffer(key)
+	local b = BeaconsMod.beaconFor(key)
+	if not b then return nil end
+	local mine = W.Split(W.Encode("D", BeaconsMod.beaconArgs(b, key)))
+	return offer({ unpack(mine, 3, #mine) })
+end
+
+-- A whispered Q. (2.9.15) When it names the offer they have of me (field 10; a table question never does): "same" when that is my
+-- offer now, so they need no D (they are still told that I close, as everybody who asked), "old" when it is not or I can't tell.
+-- answer: the proof is one by itself (they named their row, or a table question asked for it along the way). To anybody else, a copy
+-- from before 2.9.15, it goes after my D and behind every other answer, as ever.
+-- soon (3.0.0, Net.Call): my D has just gone to them as the answer to a call; the proof follows at the next look.
+function Mod.asked(addr, key, f, soon)
+	if f[11] ~= "1" or not W.VigProof() then return nil end
+	local table_ = (f[5] or "") ~= ""
+	local named = not table_ and (f[10] or ""):match("^o%x+$")
+	local o = { addr = addr, at = now() - (soon and 1 or 0), answer = table_ or named ~= nil }
+	owe[key] = o
+	if not named then return nil end
+	local fine, mine = pcall(myOffer, key)
+	if not fine or mine ~= named or W.RiderBooked(key) then return "old" end
+	o.offer = named
+	fb.riders[key] = { key = key, addr = addr, at = o.at }
+	return "same"
+end
+
+-- Who was to get the proof alone gets my D as well when my offer becomes another one soon after the question, whether the proof still
+-- waits (looked at every 5 s) or just left. Not later than 30 s: a D that comes minutes after the question may find them logged out, and
+-- none would follow at their next login (told already). By then they hear a new price as everybody does.
+local function changed(key, o, t)
+	if not o.offer or t < (o.lookAt or 0) or t - o.at > 30 then return end
+	o.lookAt = t + 5
+	local fine, mine = pcall(myOffer, key)
+	if fine and mine == o.offer then return end
+	o.offer = nil
+	BeaconsMod.heardWhisperPing(o.addr, key, true, nil, true)
 end
 
 -- The driver I just asked for a ride gets my proof too (they never ask a rider for it).
@@ -614,13 +707,17 @@ local function public(t)
 	return pubOut ~= nil
 end
 
--- My own proof came back on the channel: who waited for it has it.
+-- My own proof came back on the channel: who waited for it has it. (Who was to get it alone: my D as well when my offer is
+-- another one by now, as after a whisper.)
 function Mod.echo()
 	local t = now()
 	chanAt, pubOut, pubBad, pubFails = t, nil, nil, 0
 	W.Mod("Net.Channels").proofFirst = nil
-	for key in pairs(owe) do
-		if not served[key] then owe[key], served[key] = nil, t end
+	for key, o in pairs(owe) do
+		if not served[key] then
+			owe[key], served[key], o.lookAt = nil, t, nil
+			W.Safe("vig", changed, key, o, t)
+		end
 	end
 end
 
@@ -630,11 +727,20 @@ local function give(t)
 	end
 	local held = public(t)
 	for key, o in pairs(owe) do
+		changed(key, o, t)
 		if gave[key] or t - o.at > 120 then
 			owe[key] = nil
-		elseif not (held and not served[key]) and t - o.at >= 2 and TransportMod.kRoom() and DiscoveryMod.capLeft(sentAt, t, NETK.VIG_PER_MIN, 60) > 0 then
-			owe[key] = nil -- (2 s: my D, the answer itself, goes first)
-			if send(o.addr) then gave[key], sentAt[#sentAt + 1] = t, t end
+		-- (2.9.15) One that is an answer by itself has an answer's place in the outbox, but none goes there while a rider without a row
+		-- waits, and only one at a time: whoever asks next waits for one proof at most.
+		elseif not (held and not served[key]) and t - o.at >= (o.answer and 1 or 2) and not (o.answer and (TransportMod.proofWaits() or BeaconsMod.firstOwed()))
+			and TransportMod.kRoom() and DiscoveryMod.capLeft(sentAt, t, NETK.VIG_PER_MIN, 60) > 0 then
+			owe[key] = nil
+			TransportMod.proofNow = o.answer
+			local sent = send(o.addr)
+			TransportMod.proofNow = nil
+			if sent then gave[key], sentAt[#sentAt + 1] = t, t end
+			o.lookAt = nil
+			changed(key, o, t)
 			return
 		end
 	end
@@ -659,7 +765,7 @@ function Mod.tick()
 	news(t)
 	give(t)
 	for key, o in pairs(unfit) do
-		if o.out then settle({ row = key }) end -- (my ride with them ended, or a raincheck was used)
+		if o.out then settle({ row = key }) end -- (my ride with them ended)
 	end
 	if next(marks) == nil then return end
 	local here = W.RulesetKnown()
@@ -683,7 +789,7 @@ function Mod.marks() return marks end
 function Mod.unfit() return unfit end
 function Mod.reset()
 	marks, order, first, count, todo, spent, sane, wanted, world = {}, {}, 1, 0, {}, {}, nil, nil, nil
-	owe, gave, sentAt, chanAt, chanDue = {}, {}, {}, nil, nil
+	owe, gave, sentAt, chanAt, chanDue, ownAsks = {}, {}, {}, nil, nil, {}
 	pubAt, pubOut, pubBad, pubFails, pubWait, served, busySince, keptLooked = nil, nil, nil, 0, nil, {}, nil, nil
-	unfit, hashes, nHashes = {}, {}, 0
+	unfit = {}
 end

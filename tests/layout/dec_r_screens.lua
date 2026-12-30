@@ -4,6 +4,7 @@
 --   messages_line_greet  the Greeting's editor scrolled to its switch "Send the greeting by itself", switched on
 --   messages_line_pay    the editor of Welcome, please pay scrolled to "Send the pay reminder by itself", off
 --   messages_line_next   the editor of You're next scrolled to "Send You're next by itself", on
+-- They show Advanced's editor (3.0.0: Simple has one of its own, tests/gallery/screens/messages.lua, with a switch only while it is on).
 -- Returns install(L, W): adds the screens, returns the ids it added.
 local X = {}
 
@@ -39,9 +40,12 @@ function X.install(L, W)
 	local base
 	for _, s in ipairs(L.PHOTO_SCREENS) do if s.id == "messages" then base = s end end
 	if not (base and type(base.run) == "function") then return added end
+	local simple -- the tour came here in Simple: it goes on in it
 	local function scene(id, kind, on, title)
 		L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = id, side = "driver", unfold = true, title = title,
 			run = function(w)
+				simple = simple or w.Advanced() ~= true
+				if simple then w.SetAdvanced(true) end
 				local r = base.run(w)
 				if r ~= true then return r end
 				return show(w, kind, on, false)
@@ -49,6 +53,8 @@ function X.install(L, W)
 			-- (the tour applies the fold after run: the editor may have moved into the side pane)
 			post = function(w) return show(w, kind, on, true) end,
 			hide = function()
+				if simple then W.SetAdvanced(false) end
+				simple = nil
 				if type(W.Drive) == "table" and type(W.Drive.SetLineOn) == "function" then W.Drive.SetLineOn(kind, false) end
 			end }
 		added[#added + 1] = id

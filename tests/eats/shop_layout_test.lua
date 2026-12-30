@@ -168,7 +168,7 @@ test("eats shop picker: levels 10, 37, 60 with 2.6.1 Mage, Stronger/Weaker, step
 	for _, tc in ipairs(cases) do
 		local w = T.newWorld()
 		local m = E.mage(w, MAGE, { level = 60, spells = { 10140, 28612 } })
-		local b = T.rider(w, BUYER, { class = "WARRIOR", prepare = function(env) env.UnitLevel = function() return tc.lv end end })
+		local b = T.rider(w, BUYER, { class = "PRIEST", prepare = function(env) env.UnitLevel = function() return tc.lv end end })
 		T.settle(w)
 		-- D3: Mage has empty bags (Made to order) for food, and ready stack for bestW
 		m:setBag(tc.bestW, 20)
@@ -190,8 +190,7 @@ test("eats shop picker: levels 10, 37, 60 with 2.6.1 Mage, Stronger/Weaker, step
 		b:clickOn(card.shop.more)
 		w:advance(0.2)
 		ok(card.shop.waterWeaker and H.visible(card.shop.waterWeaker), "L" .. tc.lv .. ": Weaker button visible")
-		b:clickOn(card.shop.waterWeaker)
-		b:clickOn(card.shop.addWater)
+		b:clickOn(card.shop.waterWeaker) -- (3.0.0: one stack of water is chosen from the start)
 		b:clickOn(card.shop.addFood)
 		b:clickOn(card.shop.order)
 		w:advance(1)
@@ -288,7 +287,7 @@ test("eats shop picker: unknown buyer level shows no picker and sends w/f", func
 	T.clean(w)
 end)
 
-test("eats shop picker: Mage list order (best first, then same zone, then lower fee)", function()
+test("eats shop picker: Mage list order (same zone first, then best, then lower fee)", function()
 	if not T.HAVE_UI then return end
 	local w = T.newWorld()
 	local b = T.rider(w, BUYER, { class = "WARRIOR", level = 60 })
@@ -310,9 +309,10 @@ test("eats shop picker: Mage list order (best first, then same zone, then lower 
 	local card = E.card(b, WIDTH)
 	card.open(true)
 	w:advance(0.5)
-	eq(card.shop.shownMages[1] and card.shop.shownMages[1].name, "Nearcheap", "1st: best + same zone + cheaper")
-	eq(card.shop.shownMages[2] and card.shop.shownMages[2].name, "Nearexp", "2nd: best + same zone + pricier")
-	eq(card.shop.shownMages[3] and card.shop.shownMages[3].name, "Farbest", "3rd: best + other zone")
-	eq(card.shop.shownMages[4] and card.shop.shownMages[4].name, "Lowmage", "4th: cannot make buyer's best")
+	-- (3.0.0: the zone counts before the strength: the Mage has to walk to the buyer)
+	eq(card.shop.shownMages[1] and card.shop.shownMages[1].name, "Nearcheap", "1st: same zone + best + cheaper")
+	eq(card.shop.shownMages[2] and card.shop.shownMages[2].name, "Nearexp", "2nd: same zone + best + pricier")
+	eq(card.shop.shownMages[3] and card.shop.shownMages[3].name, "Lowmage", "3rd: same zone, cannot make buyer's best")
+	eq(card.shop.shownMages[4] and card.shop.shownMages[4].name, "Farbest", "4th: other zone")
 	T.clean(w)
 end)

@@ -66,12 +66,12 @@ test("baller stack: on a nameplate the shades sit above the VIG crown, and move 
 	eq(lift(h, plate), DP.StackBottom(key, "shades"), "placed at the stack's shades layer")
 	eq(lift(h, plate), 2, "nothing under them: just over the plate")
 
-	-- the rider turns out to be a VIG: the gold crown comes onto the plate, the shades go above it
-	DW.IsVig = function(k) return k == key end
+	-- the rider turns out to be the founder: the crown comes onto the plate, the shades go above it
+	DW.IsCreator = function(k) return k == key end
 	DP.Sweep()
 	DP.BallerSweep()
 	local crown = markOn(driver, TESTCHAR)
-	ok(crown and crown.plateKind == "vig", "the VIG crown is on the plate")
+	ok(crown and crown.plateKind == "crown", "the crown is on the plate")
 	local crownTop = lift(crown, plate) + 46
 	ok(lift(h, plate) >= crownTop, "shades above the crown's top (" .. tostring(lift(h, plate)) .. " >= " .. crownTop .. ")")
 	eq(DP.MarkTop(key), crownTop, "MarkTop is the crown's top")
@@ -86,12 +86,16 @@ test("baller stack: on a nameplate the shades sit above the VIG crown, and move 
 	-- the emblem's own base is the crown's top (one stack, not the old fixed lifts)
 	eq(E.PlateBottom(key), 2 + E.LOOKS[E.Look()].lift + crownTop + 2, "the emblem starts above the crown")
 
-	-- "Badges over heads" off: no crown drawn, the shades come down to the plate
+	-- "Badges over heads" off: no crown drawn, and (3.0.0) no shades either
 	DW.db.plates = false
 	DW.Fire("SETTINGS", "plates")
 	DP.BallerSweep()
 	eq(DP.MarkTop(key), 0, "no mark with badges off")
-	eq(lift(h, plate), 2, "shades back on the plate")
+	eq(shadesOn(driver, TESTCHAR) and shadesOn(driver, TESTCHAR):IsShown() or false, false, "nor the shades")
+	DW.db.plates = true
+	DW.Fire("SETTINGS", "plates")
+	DP.BallerSweep()
+	ok(shadesOn(driver, TESTCHAR) and shadesOn(driver, TESTCHAR):IsShown(), "on again: they are back")
 	eq(#w.errors, 0, "no Lua errors: " .. table.concat(w.errors, "; "))
 	T.clean(w)
 end)
@@ -110,8 +114,19 @@ test("baller stack: your own shades over your head, above your crown and your em
 	local _, rel, relPt = h:GetPoint(1)
 	ok(rel == rider.env.UIParent and relPt == "CENTER", "over the middle of the screen")
 
-	-- a VIG's own gold crown over the head: the shades sit above it
-	W.IsVig = function(k) return k == me end -- stub: W.IsVig reads the shipped VIG list; the test character is on no list
+	-- (3.0.0) "Badges over heads" off is off for one's own head too
+	W.db.plates = false
+	W.Fire("SETTINGS", "plates")
+	w:advance(0.5)
+	eq(P.BallerSelf() and P.BallerSelf():IsShown() or false, false, "badges off: not over your own head")
+	W.db.plates = true
+	W.Fire("SETTINGS", "plates")
+	w:advance(0.5)
+	h = P.BallerSelf()
+	ok(h and h:IsShown(), "on again: they are back")
+
+	-- the founder's own crown over the head: the shades sit above it
+	W.IsCreator = function(k) return k == me end -- stub: the test character is no founder
 	P.EnsureSelf()
 	local crown = P.SelfCrown()
 	ok(crown and crown:IsShown(), "your crown shows")

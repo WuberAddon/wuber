@@ -72,7 +72,7 @@ local function withRide(r, w, state, extra)
 	w:advance(1)
 end
 
-test("d2 f: Request summon is the one main button, in the main button's place", function()
+test("d2 f: Summon me is the one main button, in the main button's place", function()
 	local w, d, r = riderWorld()
 	local UI = r.W.UI
 	UI.SelectTab("Ride") UI.Show("confirm", d.W.myKey) w:advance(2)
@@ -89,11 +89,9 @@ test("d2 f: the ride screen's action is the one main button, in the same place",
 	oneMain("ride (invite)", r.env.WuberFrame, scr.frame, scr.action)
 	withRide(r, w, "arrived", { arrived = true })
 	UI.Show("found") w:advance(2)
-	-- (2.6.0 look) the pay look's status pill sits in the pay card under the tip row, not at the page's foot
-	local pa, pp = scr.action, scr.pay
-	ok(pa:IsVisible() and pp:IsVisible() and pa:GetLeft() >= pp:GetLeft() - Fit.SLOP and pa:GetRight() <= pp:GetRight() + Fit.SLOP
-		and pa:GetBottom() >= pp:GetBottom() - Fit.SLOP and pa:GetTop() <= pp:GetTop() + Fit.SLOP, "ride (pay): the status pill is in the pay card")
-	ok(near(pa:GetHeight(), r.W.Theme.MAIN.h), "ride (pay): T.MAIN.h high (" .. tostring(pa:GetHeight()) .. ")")
+	-- (3.0.0) the pay look's sentence stands where the main button was: the page's foot
+	ok(scr.action:IsVisible(), "ride (pay): the sentence is there")
+	oneMain("ride (pay)", r.env.WuberFrame, scr.frame, scr.action, r.W.Theme)
 end)
 
 test("d2 f: Done and Try another driver are the one main button, in the same place", function()
@@ -108,19 +106,23 @@ test("d2 f: Done and Try another driver are the one main button, in the same pla
 	oneMain("done (unpaid)", r.env.WuberFrame, scr.frame)
 end)
 
-test("d2 f: the trade button under the trade window is the main button's height, the trade window's width", function()
+-- (3.0.0) a click there never paid and only seemed to: under the trade window stands a sentence that says what to type
+test("d2 f: under the trade window is no button, only what to type, as wide as the trade window", function()
 	local w, d, r = riderWorld()
 	withRide(r, w, "arrived", { arrived = true })
-	r.env.TradeFrame:Show()
-	r:fire("TRADE_SHOW") w:advance(1)
-	local ps = primaries(r.env.TradeFrame)
-	eq(#ps, 1, "one trade button is shown")
-	local b = ps[1]
-	ok(b, "the button is there")
-	if not b then return end
 	local tfw = r.env.TradeFrame
-	ok(near(b:GetHeight(), r.W.Theme.MAIN.h), "T.MAIN.h high (" .. tostring(b:GetHeight()) .. ")")
-	eq(b:GetNumPoints(), 2, "anchored to both sides of the trade window: as wide as it")
+	tfw:SetWidth(384) -- (as wide as the game's own; the fake one is a dot)
+	do local real, who = r.env.UnitName, r.W.ride.payee -- (the game knows who the trade is with)
+		r.env.UnitName = function(u, ...) if tostring(u):lower() == "npc" then return who end return real(u, ...) end end
+	tfw:Show()
+	r:fire("TRADE_SHOW") w:advance(1)
+	eq(#primaries(tfw), 0, "no button is shown")
+	local b
+	for _, f in ipairs({ tfw:GetChildren() }) do if f:IsVisible() and f.label and f.overpay then b = f end end
+	ok(b, "the sentence is there")
+	ok(not b:IsMouseEnabled(), "and takes no click")
+	ok(b.label:GetText():find("50 in silver", 1, true), "it says what to type: " .. tostring(b.label:GetText()))
+	ok(near(b:GetWidth(), tfw:GetWidth()), "as wide as the trade window (" .. tostring(b:GetWidth()) .. ")")
 	local _, rel = b:GetPoint(1)
 	ok(rel == tfw, "anchored to the trade window")
 end)
@@ -154,41 +156,45 @@ test("d2 f: the notes sheet's Save is the one main button, Gifted a second butto
 	T.clean(w)
 end)
 
-test("d2 f: the wizard has one main button at the bottom on every step, no Back button, Skip for now is a link", function()
+test("d2 f: the setup has one main button at the bottom, on the page and on Who summons?, no Back button, any second one is a link", function()
 	local w = T.newWorld()
 	local d = T.driver(w, T.ANITA, { spot = "Ratchet" })
+	local more = {}
+	for i, n in ipairs({ "Mia Mage", "Wim Mage", "Zoe Mage", "Gus Mage", "Ida Mage" }) do w:addBot(n, { spot = "Ratchet", class = "MAGE" }) more[i] = n end
 	T.settle(w)
 	T.openDrive(d)
 	d.W.Driver.ShowScreen("wizard") w:advance(1)
 	local s = d.W.Driver.ui.subs.wizard
 	ok(s.backBtn == nil, "no Back button (the chevron at the top goes back)")
 	ok(s.back and H.visible(s.back), "the chevron is there")
-	d:clickText("My friends help") w:advance(0.5)
-	oneMain("wizard step 1", s.frame, s.frame, s.next)
-	d:clickOn(s.next) w:advance(1)
-	eq(s.step, 2, "step 2")
-	oneMain("wizard step 2 (before offers)", s.frame, s.frame, s.send)
-	eq(s.skip.style, "ghost", "Skip for now is a link")
-	ok(H.visible(s.skip), "the link is shown")
-	ok(not H.visible(s.next), "Next waits until the offers are sent")
-	s.sent = true s.paint() w:advance(0.3)
-	oneMain("wizard step 2 (after offers)", s.frame, s.frame, s.next)
-	eq(s.send.style, "ghost", "Send offers again is a link")
-	s.back:GetScript("OnClick")(s.back) w:advance(1)
-	eq(s.step, 1, "the chevron goes back a step")
-	s.step = 3 s.paint() w:advance(0.3)
-	oneMain("wizard step 3", s.frame, s.frame, s.next)
+	oneMain("setup, nobody there", s.frame, s.frame, s.main)
+	ok(not s.second:IsShown(), "and nothing else to press")
+	w:group({ T.ANITA, more[1], more[2] }) w:advance(1)
+	eq(s.main.label:GetText(), "Start", "control")
+	oneMain("setup, two friends", s.frame, s.frame, s.main)
+	w:player(T.ANITA).group.raid = true
+	d:fire("GROUP_ROSTER_UPDATE") w:advance(1)
+	d.W.Driver.Refresh(true) w:advance(1)
+	oneMain("setup, in a raid", s.frame, s.frame, s.main)
+	eq(s.second.style, "ghost", "a second button is a link")
+	d.W.Drive.SetOpt("chooseCaster", true)
+	d.W.Driver.ShowScreen("console") w:advance(1)
+	d.W.Driver.ShowScreen("wizard", 3) w:advance(1)
+	eq(s.step, 3, "control: Who summons?")
+	oneMain("Who summons?", s.frame, s.frame, s.next)
+	d:clickOn(s.back) w:advance(1)
+	eq(d.W.Driver.CurrentScreen(), "console", "the chevron leaves")
 	T.clean(w)
 end)
 
-test("d2 f: Set up driving on the driver's first page is the main button, in its place", function()
+test("d2 f: the big button on the driver's first page is the main button, in its place", function()
 	local w = T.newWorld()
 	local d = T.driver(w, T.ANITA, { spot = "Ratchet" })
 	T.settle(w)
 	d.W.UI.Toggle(true) w:advance(2.5)
 	d:clickText("Drive") w:advance(1)
-	local b = d:findText("^Set up driving$", true)[1]
-	ok(b, "the first page shows Set up driving")
+	local b = d:findText("^Invite a friend$", true)[1]
+	ok(b, "the first page shows its button")
 	if not b then return end
 	local btn = b:GetParent()
 	eq(btn.style, "primary", "it is the main button")
@@ -210,7 +216,7 @@ test("d2 f: the main button's words are bold on Confirm, the ride screen and the
 	UI.SelectTab("Ride") UI.Show("confirm", d.W.myKey) w:advance(2)
 	local req = UI.state.screens.confirm.request
 	isBold(req, "confirm")
-	req:SetLabel("Request summon · 50s")
+	req:SetLabel("Summon me · 50s")
 	isBold(req, "confirm after SetLabel")
 	req:SetStyle("primary")
 	isBold(req, "confirm after SetStyle")

@@ -5,6 +5,17 @@ local ok = T.ok
 local function key(name) return (name:lower():gsub("[%s%-]+", " ")) end
 local MIA = "Mia Runner"
 
+-- (3.0.0) the comparison's tooltip: its first line is the one the page leaves out when the verdict says the same
+local function compareTip(c)
+	for _, f in ipairs(c.frames) do
+		local t = f.wuberTip
+		local title = type(t) == "table" and (type(t.title) == "function" and t.title(f) or t.title)
+		if title and T.H.visible(f) and tostring(title):find("Fly or summon?", 1, true) then
+			return tostring(type(t.text) == "function" and t.text(f) or t.text)
+		end
+	end
+end
+
 local function confirmLine(measured)
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR, {})
@@ -20,6 +31,7 @@ local function confirmLine(measured)
 		if t:find("slower", 1, true) then verdict = t end
 		if t:find(" faster", 1, true) then line = t end
 	end
+	line = line or (compareTip(r) or ""):match("^[^\n]* faster[^\n]*")
 	T.clean(w)
 	return verdict, line
 end
@@ -58,10 +70,10 @@ test("AU24-33 r50: every stop of the Custom tip picker has a tooltip", function(
 	w:advance(1)
 	ok(s.pick:IsShown(), "the picker opens")
 	local bare = 0
-	for _, b in ipairs(s.pick.keys) do
+	for _, b in ipairs(s.tipStops) do
 		if b:IsShown() and not b.wuberTip then bare = bare + 1 end
 	end
-	ok(bare == 0, bare .. " of " .. #s.pick.keys .. " picker stops show no tooltip")
+	ok(bare == 0 and #s.tipStops >= 10, bare .. " of " .. #s.tipStops .. " picker stops show no tooltip")
 	T.clean(w)
 end)
 
@@ -75,9 +87,12 @@ test("AU24-33 r50: the 0 and 100 stops say what they do", function()
 	r.W.UI.Toggle(true)
 	w:advance(3)
 	local s = r.W.UI.state.screens.found
-	local first, last = s.pick.keys[1].wuberTip, s.pick.keys[#s.pick.keys].wuberTip
-	ok(first and tostring(first.title):find("No tip", 1, true), "0 stop: " .. tostring(first and first.title))
-	ok(last and tostring(last.title):find("100%", 1, true), "100 stop: " .. tostring(last and last.title))
+	r:clickOn(s.tipKeys[4]) -- (Custom: its stops are made when they are first asked for)
+	w:advance(1)
+	local function say(b, what) local v = b.wuberTip and b.wuberTip[what] if type(v) == "function" then v = v(b) end return v end
+	local first, last = say(s.tipStops[1], "title"), say(s.tipStops[#s.tipStops], "title")
+	ok(tostring(first):find("No tip", 1, true), "0 stop: " .. tostring(first))
+	ok(tostring(last):find("100%", 1, true), "100 stop: " .. tostring(last))
 	T.clean(w)
 end)
 

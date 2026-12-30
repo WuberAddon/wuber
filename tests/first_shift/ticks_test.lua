@@ -1,4 +1,5 @@
--- Tests for 2.6.4 step 02a: Your first shift (five ticks on the Ready card and console).
+-- Tests for 2.6.4 step 02a: Your first shift, the five ticks. (3.0.0) The page does not list them any more: nothing on the list could
+-- be clicked, and the big button says what comes next.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
@@ -43,18 +44,15 @@ test("first_shift: driver with no paid rides sees five ticks; each turns on from
 	eq(tickById(ticks, "firstRider").done, false, "firstRider unticked before any rider")
 	eq(tickById(ticks, "firstFare").done, false, "firstFare unticked before first fare")
 
-	ok(has(a, "Your first shift"), "console shows Your first shift in Advanced mode")
-	ok(has(a, "Crew"), "console shows Crew tick")
-	ok(has(a, "Price and place"), "console shows Price and place tick")
-	ok(has(a, "Open"), "console shows Open tick")
-	ok(has(a, "First rider"), "console shows First rider tick")
-	ok(has(a, "First fare"), "console shows First fare tick")
+	eq(has(a, "Your first shift"), false, "(3.0.0) no list on the page in Advanced mode")
+	ok(not has(a, "First fare"), "nor any of its lines")
 
-	-- Simple mode also shows them on the console
+	-- nor in Simple mode
 	W.db.advanced = false
 	DR.char().crew = { { name = "Bea Click", key = "bea click" } }
 	W.Driver.RefreshNow()
-	ok(has(a, "Your first shift"), "console shows Your first shift in Simple mode")
+	eq(has(a, "Your first shift"), false, "nor in Simple mode")
+	eq(has(a, "First fare"), false, "nor any of its lines")
 	W.db.advanced = true
 	DR.char().crew = {}
 	W.Driver.RefreshNow()
@@ -91,8 +89,8 @@ test("first_shift: driver with no paid rides sees five ticks; each turns on from
 	ok(opened, "driver can open with crewOnCall and 2 saved crew")
 	ticks = DR.FirstShiftTicks()
 	eq(tickById(ticks, "open").done, true, "open ticked when open")
-	W.Driver.Refresh(true)
-	ok(has(a, "Your first shift"), "Your first shift stays visible when open and ready")
+	W.Driver.RefreshNow()
+	ok(not has(a, "Your first shift"), "(3.0.0) once open the list is gone: nothing left on it can be clicked")
 
 	-- First rider tick: lead does not count, queued rider or wreq log does
 	DR.customers["bob lead"] = { name = "Bob Lead", key = "bob lead", state = "lead" }
@@ -114,7 +112,6 @@ test("first_shift: first fare removes ticks for good, also after reload", functi
 	local W, DR = a.W, a.W.Drive
 	T.openDrive(a)
 	ok(type(DR.FirstShiftTicks()) == "table", "ticks present before first fare")
-	ok(has(a, "Your first shift"), "Your first shift shown before first fare")
 
 	-- Complete first fare
 	DR.LogRide(5000, "Bob Rider", "t", 5000)
@@ -160,41 +157,6 @@ test("first_shift: driver with prior rides, raid mode, and helpers never see tic
 	w:advance(15)
 	c.W.Drive.char().captain = "anita lift"
 	eq(c.W.Drive.FirstShiftTicks(), nil, "helper never sees ticks")
-
-	T.clean(w)
-end)
-
-test("first_shift: active alerts or riders move ticks below business without pushing ready card; 2-line headings never overlap", function()
-	local w = T.newWorld()
-	local a = T.driver(w, T.ANITA, { spot = "Orgrimmar" })
-	w:advance(15)
-	local W, DR, D = a.W, a.W.Drive, a.W.Driver
-	T.openDrive(a)
-	local v = D.ui.console
-
-	-- Idle with #bad > 0: ticks live inside v.ready and v.firstShift stays hidden
-	ok(v.ready and v.ready:IsShown(), "v.ready shown when idle")
-	ok(not (v.firstShift and v.firstShift:IsShown()), "v.firstShift hidden when idle")
-	local idleReadyH = v.ready:GetHeight()
-
-	-- Simulate a 2-line card.title and 2-line card.shiftHead via GetStringHeight
-	local origTitleH = v.ready.title.GetStringHeight
-	local origHeadH = v.ready.shiftHead and v.ready.shiftHead.GetStringHeight
-	v.ready.title.GetStringHeight = function() return 40 end
-	if v.ready.shiftHead then v.ready.shiftHead.GetStringHeight = function() return 36 end end
-	D.RefreshNow()
-	ok(v.ready:GetHeight() > idleReadyH + 20, "v.ready expands for 2-line title and shiftHead (was " .. tostring(idleReadyH) .. ", now " .. tostring(v.ready:GetHeight()) .. ")")
-	v.ready.title.GetStringHeight = origTitleH
-	if v.ready.shiftHead then v.ready.shiftHead.GetStringHeight = origHeadH end
-
-	-- With an active rider, v.ready drops its ticks (shrinking) and v.firstShift draws below
-	D.RefreshNow()
-	local baseReadyWithTicksH = v.ready:GetHeight()
-	DR.customers["bob rider"] = { name = "Bob Rider", key = "bob rider", state = "queued", source = "whisper" }
-	D.RefreshNow()
-	ok(not v.ready:IsShown() or v.ready:GetHeight() < baseReadyWithTicksH - 50, "v.ready hides or shrinks when active rider moves ticks to v.firstShift")
-	ok(v.firstShift and v.firstShift:IsShown(), "v.firstShift shown below when rider is queued")
-	ok(has(a, "Your first shift"), "Your first shift still visible with active rider")
 
 	T.clean(w)
 end)

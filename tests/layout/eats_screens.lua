@@ -21,7 +21,7 @@
 --   eats_find         (2.9.2) the Mage console with an accepted order, the buyer in another zone: the buyer line and the
 --                     compass line, Invite and Target on the hand-over
 --   eats_more         (2.9.2) the Mage console with More open: You can make, the cap line, "Invite my buyers ..."
---   home_eats_order   (2.8.0) Ride home with drivers open and the order screen opened from Order water: Order in view
+--   home_eats_order   (2.8.0) the order screen with drivers open (3.0.0: on the Eats tab): Order in view
 -- Returns install(L, W): adds the screens, returns the ids it added.
 local X = {}
 
@@ -64,7 +64,7 @@ local function restoreStage()
 	shownWas = nil
 end
 
--- the card alone: the Wuber window, the What's new card, the mid-flight card and the big button put away first
+-- the card alone: the Wuber window, the mid-flight card and the big button put away first
 local function stage(w)
 	w.db.coach = true
 	local okc, Coach = pcall(w.Mod, "UI.Coach")
@@ -72,7 +72,7 @@ local function stage(w)
 	if type(w.UI.Toggle) == "function" then pcall(w.UI.Toggle, false) end
 	local win = type(w.UI.state) == "table" and w.UI.state.win
 	if type(win) == "table" and win.IsShown and win:IsShown() then pcall(win.Hide, win) end
-	for _, name in ipairs({ "UI.WhatsNew", "UI.InFlight", "UI.Weekly" }) do
+	for _, name in ipairs({ "UI.InFlight", "UI.Weekly" }) do
 		local okm, M = pcall(w.Mod, name)
 		if okm and type(M) == "table" and type(M.Hide) == "function" then pcall(M.Hide) end
 	end
@@ -112,6 +112,7 @@ function X.install(L, W)
 			pcall(con.Hide, con)
 		end
 		if type(card) ~= "table" then return end
+		if card.page then return card.page:Close(true) end
 		card.isOpen, card.mageOpen, card.note = false, false, nil
 		local sh = card.shop
 		if type(sh) == "table" and type(sh.st) == "table" then
@@ -148,6 +149,7 @@ function X.install(L, W)
 				stage(w)
 				local mages = {}
 				for i = 1, o.mages do mages[i] = MAGES[i] end
+				shotStub(w, "ride", nil) -- (a ride of the shots before keeps the card away)
 				shotStub(w.db, "eatsCard", true)
 				shotStub(w.db, "eatsOff", false)
 				shotStub(Eats, "CardState", function() return "on" end)
@@ -323,10 +325,10 @@ function X.install(L, W)
 		L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = e
 		added[#added + 1] = id
 	end
-	homeScene("home_eats_off", "Rider home, nobody online: Wuber Eats card off", { state = "off" })
-	homeScene("home_eats_unavail", "Rider home, nobody online: Wuber Eats card unavailable (longest reason)", { state = "unavailable", reason = "addon" })
-	homeScene("home_eats_mage", "Rider home, nobody online: Wuber Eats card on (Mage)", { state = "on", mage = true, mages = { MAGES[1] } })
-	homeScene("home_eats_on", "Rider home, nobody online: Wuber Eats card on (not Mage)", { state = "on", mage = false, mages = { MAGES[1] } })
+	homeScene("home_eats_off", "Rider home, nobody online, Wuber Eats off: nothing of it here", { state = "off" })
+	homeScene("home_eats_unavail", "Rider home, nobody online, Wuber Eats unavailable: nothing of it here", { state = "unavailable", reason = "addon" })
+	homeScene("home_eats_mage", "Rider home, nobody online, a Mage delivering: nothing of it here", { state = "on", mage = true, mages = { MAGES[1] } })
+	homeScene("home_eats_on", "Rider home, nobody online, a Mage heard: nothing of it here", { state = "on", mage = false, mages = { MAGES[1] } })
 
 	-- (2.8.0 release fix) the maintainer's state: Ride home with drivers open in the list (the tour's "home" scene), a level
 	-- 60 buyer pressed Order water on the gnome card, and the order screen opened inside the list. Order (gold) must stand
@@ -338,11 +340,12 @@ function X.install(L, W)
 		if b and type(b.run) == "function" then
 			local e = {}
 			for k, v in pairs(b) do e[k] = v end
-			e.id, e.title, e.video = "home_eats_order", "Rider home, drivers open: the Wuber Eats order screen opened from Order water", nil
+			e.id, e.title, e.video, e.unfold = "home_eats_order", "The Eats tab, drivers open: the order screen", nil, nil
 			e.run = function(w, view)
 				local Eats = w.Eats
 				if type(Eats) ~= "table" or type(Eats.OpenOrder) ~= "function" then return "W.Eats is not there" end
 				closeCard()
+				shotStub(w, "ride", nil) -- (a ride of the shots before keeps the card away)
 				shotStub(w.db, "eatsCard", true)
 				shotStub(w.db, "eatsOff", false)
 				shotStub(Eats, "CardState", function() return "on" end)
@@ -357,9 +360,9 @@ function X.install(L, W)
 				if r ~= true then return r end
 				if not Eats.OpenOrder({ water = true }) then return "the order screen did not open" end
 				if w.UI.RefreshNow then w.UI.RefreshNow() end
-				local home = type(w.UI.state) == "table" and type(w.UI.state.screens) == "table" and w.UI.state.screens.home
-				local card = home and home.content and home.content.wuberEatsCard
-				if not (card and card.shop and card.shop.st.mode == "sheet") then return "the Wuber Eats order screen is not on Ride home" end
+				local page = w.Mod("UI.Eats.Card").page -- (3.0.0: the Eats tab)
+				local card = page and page:IsOpen() and page.frame
+				if not (card and card.shop and card.shop.st.mode == "sheet") then return "the Wuber Eats order screen is not on its page" end
 				shown = card
 				return true
 			end

@@ -6,8 +6,10 @@
 -- font loads (the real heights again).
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
+local parts = assert(loadfile(H.root .. "/tests/v3_home/parts.lua"))(H) -- (3.0.0: the parts by their old names)
 
-local STACK = { "disc", "title", "sub" }
+-- (3.0.0: the page is a column. The gold button stands in its foot, where the list never reaches; the parts stand one under the other)
+local STACK = { "title", "line", "more" }
 
 local function setup(pin)
 	local w = T.newWorld()
@@ -37,37 +39,39 @@ local function rect(f)
 end
 
 local function stackClear(c, label)
-	local e = c.W.UI.state.screens.home.empty
+	local s = c.W.UI.state.screens.home
+	local e = parts(c.env)(s)
 	ok(H.visible(e.watch), label .. ": main button shows")
 	ok(H.visible(e.more), label .. ": More link shows")
 	local p = rect(e.watch)
-	local seen = 0
+	ok(rect(s.clip).b >= p.t - 0.5, label .. ": the list ends over the main button")
+	local over, name
 	for _, k in ipairs(STACK) do
 		local f = e[k]
-		if f and f:IsVisible() then
-			seen = seen + 1
-			local r = rect(f)
-			ok(r.b >= p.t + 12 - 0.5, ("%s: %s ends %.1f above main button (12 wanted)"):format(label, k, r.b - p.t))
-		end
+		ok(f:IsVisible(), label .. ": " .. k .. " is there")
+		local r = rect(f)
+		if over then ok(over >= r.t - 0.5, ("%s: %s starts %.1f under %s, on its words"):format(label, k, over - r.t, name)) end
+		-- a label with no height yet still draws one line
+		local _, px = nil, 0
+		if f.GetFont then _, px = f:GetFont() end
+		over, name = math.min(r.b, r.t - (px or 0)), k
 	end
-	ok(seen >= 2, label .. ": the title and the line are there")
-	local m = rect(e.more)
-	ok(p.b >= m.t + 4 - 0.5, ("%s: More sits cleanly below main button (%.1f)"):format(label, p.b - m.t))
 end
 
 -- the title and the line report 0 (font not loaded) on one refresh; returns a function that brings the real heights back
 local function zeroHeights(e)
-	local t0, s0 = e.title.GetStringHeight, e.sub.GetStringHeight
-	e.title.GetStringHeight = function() return 0 end
-	e.sub.GetStringHeight = function() return 0 end
+	local title, line = e.title, e.line
+	local t0, s0 = title.GetStringHeight, line.GetStringHeight
+	title.GetStringHeight = function() return 0 end
+	line.GetStringHeight = function() return 0 end
 	return function()
-		e.title.GetStringHeight, e.sub.GetStringHeight = t0, s0
+		title.GetStringHeight, line.GetStringHeight = t0, s0
 	end
 end
 
 test("p242 H2: G1: a title and line reporting height 0 (font not loaded) still leave the stack above Ping drivers", function()
 	local w, c, W, UI = setup(nil)
-	local e = UI.state.screens.home.empty
+	local e = parts(c.env)(UI.state.screens.home)
 	local back = zeroHeights(e)
 	UI.Refresh(true)
 	w:advance(0.1) -- (a refresh runs on the next frame)
@@ -83,7 +87,7 @@ end)
 -- the same with your bounty's row up (152 of the list's 238): the OpenMap line was let in on the short room too
 test("p242 H2: G1: heights 0 with your bounty's row up: the stack still ends above Ping drivers", function()
 	local w, c, W, UI = setup("Orgrimmar")
-	local e = UI.state.screens.home.empty
+	local e = parts(c.env)(UI.state.screens.home)
 	local back = zeroHeights(e)
 	UI.Refresh(true)
 	w:advance(0.1) -- (a refresh runs on the next frame)

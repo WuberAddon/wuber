@@ -140,35 +140,3 @@ test("rec: real: a /reload keeps the channel list and Wuber's channel, on the ne
 	ok(sent, "a message on the channel in the first second")
 	T.clean(w)
 end)
-
--- login.pew.reload, the round 26 tip bug: tests/r26_a_tips.lua and r25_a_tips.lua had to patch the client to
--- fire (false, true); with the fake's own w:reload the tip code now takes its reload path untouched.
-local function tipsLogin(w, saved)
-	local c = T.rider(w, T.TESTCHAR, { saved = saved or { Wuber = { coach = true } }, class = "WARLOCK" })
-	w:advance(2)
-	return c
-end
-local function cardUp(c)
-	local card = c.W.Mod("UI.Tips").Card()
-	return card and H.visible(card) and card or nil
-end
-
-test("rec: real: w:reload takes the tips' reload path: the login's tip waits, a shown one does not come back (login.pew.reload)", function()
-	if not T.HAVE_UI then return end
-	local w = T.newWorld()
-	local c = tipsLogin(w)
-	eq(c.W.db.tipsPending, true, "a login saves its tip as pending")
-	local c2 = w:reload(c)
-	eq(c2.W.Mod("UI.Tips").state.armed, true, "the reload keeps the pending tip")
-	c2.W.UI.Toggle(true)
-	w:advance(5)
-	ok(cardUp(c2), "the tip shows on the first open")
-	c2.W.UI.Toggle(false)
-	w:advance(1)
-	local c3 = w:reload(c2)
-	eq(c3.W.Mod("UI.Tips").state.armed, false, "a reload after the tip showed: nothing armed")
-	c3.W.UI.Toggle(true)
-	w:advance(5)
-	ok(not cardUp(c3), "and no second tip")
-	T.clean(w)
-end)

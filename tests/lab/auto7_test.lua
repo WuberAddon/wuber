@@ -137,18 +137,18 @@ end)
 
 -- the fix undone: the step says look
 local BREAKS = {
-	{ "a_driver_hits", "PR-97", "UI/Driver/Sheets.lua", "-- (job 2767) Enter confirms like the Block button\n\t\tonEnter = function()", "-- (job 2767) Enter confirms like the Block button\n\t\tonEnterGone = function()", "Enter in the block-reason box" },
+	{ "a_driver_hits", "PR-97", "UI/Driver/Sheets.lua", "onEnter = function() s.block() end }) -- (job 2767: Enter too)", "onEnterGone = function() s.block() end })", "Enter in the block-reason box" },
 	{ "a_settings_asks", "PR-79", "UI/Settings/Find.lua", "if #words < 2 then return words end", "do return words end", "question" },
-	{ "a_settings_asks", "PR-78", "UI/Bug.lua", 'add("Other addons: " .. #others .. " loaded")', 'add("Other addons: unknown")', "other-addons" },
-	{ "a_settings_asks", "PR-78", "UI/Bug.lua", 'add("Character: " .. characterLine())', 'add("Character: unknown")', "class and level" },
-	{ "a_settings_asks", "PR-78", "UI/Bug.lua", "add(\"Changed settings:\")\n\tfor _, s in ipairs(settingsLines()) do add(s) end", 'add("Changed settings:")\n\tadd("  none")', "the changed setting" },
+	{ "a_settings_asks", "PR-78", "UI/BugText.lua", 'if not others then return "Other addons: unknown" end', 'if true then return "Other addons: unknown" end', "other-addons" },
+	{ "a_settings_asks", "PR-78", "UI/BugText.lua", 'return "Me: " .. character() end', 'return "Me: unknown" end', "class and level" },
+	{ "a_settings_asks", "PR-78", "UI/BugText.lua", 'return "Settings that differ: " .. (#out > 0 and table.concat(out, " ") or "none")', 'return "Settings that differ: none"', "the changed setting" },
 	{ "a_settings_asks", "PR-50", "FX/Emblem.lua", "E.Sweep()\n\t\tsyncSettings()\n\t\tsay(a == \"on\"", "E.Sweep()\n\t\tsay(a == \"on\"", "OFF" },
 	{ "a_settings_asks", "PR-62", "UI/Window.lua", "top:SetHitRectInsets(inset, rinset, 0, 0)", "top:SetHitRectInsets(0, rinset, 0, 0)", "top Wuber frame" },
 	{ "a_driver_hits", "PR-62", "UI/Window.lua", "top:SetHitRectInsets(inset, rinset, 0, 0)", "top:SetHitRectInsets(0, rinset, 0, 0)", "top Wuber frame" },
-	{ "a_rider_checks", "PR-115", "UI/Moments.lua", "\t\tUI.SelectTab(\"Trips\")\n\t\t-- the tap asked for Trips", "\t\t-- the tap asked for Trips", "tab" },
+	{ "a_rider_checks", "PR-115", "UI/Moments.lua", "\tUI.SelectTab(\"Trips\")\n\treturn true", "\treturn true", "tab" },
 	{ "a_rider_checks", "PR-116", "UI/Rider/Trips.lua", 'if type(t) == "table" and not t.unpaid then', 'if type(t) == "table" then', "trips" },
 	{ "a_rider_checks", "PR-116", "Core/Stats.lua", "if trip.unpaid then return end", "", "rides" },
-	{ "a_rider_checks", "PR-48", "UI/Map/Pins.lua", 'tag:SetPoint("TOP", pin, "BOTTOM", 0, -(12 + 3))', 'tag:SetPoint("TOP", pin, "BOTTOM", 0, -3)', "aura frame" },
+	{ "a_rider_checks", "PR-48", "UI/Map/Pins.lua", 'tag:SetPoint("TOP", pin.body, "BOTTOM", 0, -(12 + 3))', 'tag:SetPoint("TOP", pin.body, "BOTTOM", 0, -3)', "aura frame" },
 	{ "a_pill_hit", "PR-45", "UI/Phone.lua", "if state then isl:EnableMouse(pillClickShows(rv)) end", "if state then isl:EnableMouse(true) end", "takes the mouse" },
 }
 for i, b in ipairs(BREAKS) do

@@ -43,6 +43,7 @@ local function openWorld(opts)
 	local w = T.newWorld({ frameStep = 1 / 60 })
 	local r = T.rider(w, T.TESTCHAR, { screenW = opts.screenW or 1920, screenH = opts.screenH or 1080 })
 	local W = r.W
+	W.Theme.PICTURES = nil -- the 2.9 handset (a /reload straight after the update); the glass: tests/v3_shell
 	T.settle(w)
 	W.db = W.db or {}
 	W.db.reduceMotion = false
@@ -52,9 +53,20 @@ local function openWorld(opts)
 	return W, w, r
 end
 
+-- 3.0.0: Ride home has no solid sheet any more. Such a sheet is a shared tool other pages still use: the cases below lay one on Home
+-- themselves, over the whole list.
+local function homeSheet(W, r)
+	local home = W.UI.state.screens.home
+	local sheet = W.Theme.Card(home.clip:GetParent())
+	sheet:SetAllPoints(home.clip)
+	sheet:SetFrameLevel(math.max(1, home.clip:GetFrameLevel() - 1))
+	W.FX.Motion.GlassBed("test_sheet", sheet)
+	return sheet
+end
+
 test("LivingGlassStack: backdrop level is strictly above win screen fill and below edge, pages, cards, and covers scroll area", function()
 	-- Pick arcane_plasma BEFORE opening the window (cold start: tabbar does not exist yet)
-	local W, w = openWorld({ glass = 20 })
+	local W, w, r = openWorld({ glass = 20 })
 	W.Theme.SetTheme("arcane_plasma")
 	W.UI.Toggle(true)
 	w:advance(1.5)
@@ -101,12 +113,13 @@ test("LivingGlassStack: backdrop level is strictly above win screen fill and bel
 		"glassFrame bottom (" .. ("%.1f"):format(gRect.b) .. ") stops at tabbar top (" .. ("%.1f"):format(bRect.b + bRect.h) .. ")")
 
 	-- Covers the Home scroll area (home.clip) and sheet card area
-	ok(home and home.sheet and home.clip, "Home sheet and scroll clip exist")
+	ok(home and home.clip, "Home's scroll clip exists")
+	local sheet = homeSheet(W, r)
 	local clipRect = H.rect(home.clip)
-	local sheetRect = H.rect(home.sheet)
+	local sheetRect = H.rect(sheet)
 	ok(covers(gRect, clipRect), "glassFrame covers Home scroll clip area")
 	ok(covers(gRect, sheetRect), "glassFrame covers Home sheet area")
-	ok(gfLvl < home.sheet:GetFrameLevel(), "glassFrame is strictly below Home sheet")
+	ok(gfLvl < sheet:GetFrameLevel(), "glassFrame is strictly below Home sheet")
 	ok(gfLvl < home.clip:GetFrameLevel(), "glassFrame is strictly below Home scroll clip")
 
 	-- Where to? tiles (when shown) must be Glass-marked and go see-through at Glass 20
@@ -152,7 +165,7 @@ test("LivingGlassStack: backdrop level is strictly above win screen fill and bel
 	W.Theme.SetGlass(0)
 	w:advance(0.3)
 	ok(not shown(gf), "Glass 0 hides glassFrame")
-	ok(math.abs(midAlpha(home.sheet.bg) - 1.00) < 0.01, "Glass 0 keeps Home sheet fill solid (1.00)")
+	ok(math.abs(midAlpha(sheet.bg) - 1.00) < 0.01, "Glass 0 keeps Home sheet fill solid (1.00)")
 	if home.where and home.where.tiles and home.where.tiles[1] then
 		ok(math.abs(midAlpha(home.where.tiles[1].bg) - 1.00) < 0.01, "Glass 0 keeps Where to? tile solid (1.00)")
 	end
@@ -228,7 +241,7 @@ test("LivingGlassStack: Wide window stretches glassFrame across both panes", fun
 	T.clean(w)
 end)
 
-test("LivingGlassStack: Simple-mode Where to? tiles are Glass-marked and toggle with Glass 20 vs 0", function()
+test("LivingGlassStack: Simple-mode Where to? tiles are cards of the look, as see-through as the look says", function()
 	local W, w = openWorld({ glass = 20 })
 	W.SetAdvanced(false)
 	local kitUi = W.Mod("UI.Kit").ui
@@ -251,15 +264,9 @@ test("LivingGlassStack: Simple-mode Where to? tiles are Glass-marked and toggle 
 		.. " raid=" .. tostring(W.UI.RaidHere and W.UI.RaidHere()) .. ")")
 	for i = 1, 4 do
 		local t = wr.tiles[i]
-		ok(t.bg and t.bg.glass == true, "Where to? tile " .. i .. " is Glass-marked")
-		ok(math.abs(midAlpha(t.bg) - 0.80) < 0.02, "Where to? tile " .. i .. " alpha is 0.80 at Glass 20")
-	end
-
-	W.Theme.SetGlass(0)
-	w:advance(0.3)
-	for i = 1, 4 do
-		local t = wr.tiles[i]
-		ok(math.abs(midAlpha(t.bg) - 1.00) < 0.01, "Where to? tile " .. i .. " alpha is 1.00 at Glass 0")
+		-- (3.0.0: a card of the look, which says how much shows through it, as with every other card)
+		ok(t.surface and t.surface.frame == t and (t.surface.kind == "plain" or t.surface.kind == "picked"), "Where to? tile " .. i .. " is a card of the look")
+		ok(math.abs(midAlpha(t.bg) - W.Theme.Look(t.surface.kind .. ".alpha")) < 0.02, "Where to? tile " .. i .. " has the look's strength: " .. midAlpha(t.bg))
 	end
 	eq(#w.errors, 0, "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
 	T.clean(w)

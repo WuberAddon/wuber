@@ -69,7 +69,7 @@ New block in Settings, Driving, above "List me in Wuber's starter list", titled 
 > While you are open as a driver, every Wuber user on your realm and faction can see: your character's name, that you are online, the place you stand in and where on its map, your price, whether you are free, busy or paused and how many are waiting, your average summon time and summon count, your note, and which Wuber version you use. While you are closed, nothing about you is sent. Riders who heard you in the last 14 days remember your name and the place you were at, so they can ask you again; unless you turn off "List me in Wuber's starter list", the place (never your name) also counts toward "Seen in the last 48 hours" on their screen.
 (review: words widened to match what Wuber sends)
 
-Rider side, under the list's sort row (one grey line, tap for the tooltip): "Drivers set their own price and note. Wuber can't check them."
+Rider side, under the list's sort row (one grey line, tap for the tooltip): "Drivers set their own price and note."
 
 Default (Claude's pick): the list itself stays as today: being open as a driver means being listed (that is what opening is). The new note is opt-in (empty). The recent-places count (below) counts only drivers who did not opt out of the starter list. No existing setting changes its default.
 

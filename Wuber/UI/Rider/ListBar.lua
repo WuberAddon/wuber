@@ -1,38 +1,38 @@
 -- Module: UI.Rider.ListBar
--- Purpose: the thin sort and filter row of Home's driver list (Sort chip, Open now chip; it stands right above the
---   driver rows), and under the list: "N busy drivers hidden · Show", "Seen in the last 48 hours", and the grey line
---   that says listings cannot be checked. Also the one place that decides whether a driver's note may be
---   shown (NoteOf). Reads the roster rules from W.DriverList (Net.DriverList, Build A).
--- API: UI.Rider.ListBar.Order, SetOrder, NextOrder, FreeOnly, SetFreeOnly, NoteOf, Apply, Build, LayoutBar, LayoutFoot, BuildSeenBlock, LayoutSeenBlock
--- Internals: chip, setChip, placeChips; module state freeOnly (session only, never saved)
--- Uses: UI.Kit
--- Later: UI.Rider.Cards (the note on the row and in its tip), UI.Rider.Confirm (the note under the name),
---   UI.Rider.Home (places the bar and the foot, filters and orders the list)
+-- Purpose: the rider's driver list, as blocks of the page "home" (UI.Block): "search" (the box and the place chips), "sort" (the Sort
+--   and Open now chips), "rows" (every driver), "foot" (the hidden drivers, the recent places, the line about listings). ("foryou" is
+--   UI.Rider.Cards'.) Also the one place that decides whether a driver's note may be shown (NoteOf).
+-- API: UI.Rider.ListBar.Data (the whole list as data: items, open, online, hidden), Held, Asked, Order, SetOrder, NextOrder, BarOn, FreeOnly,
+--   SetFreeOnly, NoteOf, Apply, Chips, Foot, Acts; for UI.Rider.Home: BuildSeenBlock, LayoutSeenBlock
+-- Internals: sorted, itemsInto, buildChips, buildSort, buildRows, buildFoot; module state freeOnly (session only, never saved)
+-- Uses: UI.Kit, UI.Rider.Cards
+-- Later: UI.Rider.Booking (UI.ToggleWatch, UI.IsWatching)
 -- Events: listens (none); fires (none)
 -- Standalone: no
--- Test: tests/driverlist/b_ui_test.lua
--- From: new in Wuber 2.4.4
+-- Test: tests/v3_drivers/data_test.lua
+-- Also tested in: tests/v3_drivers/screen_test.lua, tests/driverlist/b_ui_test.lua
+-- From: new in Wuber 2.4.4; drawn anew in 3.0.0
 --
--- Sort is kept in W.db.ui.driverSort ("price" = Home's order as it always was, "ready" = open first, then busy by
--- the shortest queue, then paused; "best" (2.6.0) = W.DriverList's overall order: ready now, then a free VIG, then the
--- lowest price, riders waiting counted in). The chip goes Price, Ready now, Best. Open now is the rider's choice for this session only: a rider who left it on
--- and sees an empty list next week would think Wuber is dead. Nothing here sends anything: the chips only change
--- what the rider's own list shows; a tap on a recent place is the existing bell (UI.ToggleWatch).
+-- The order is "best" (W.DriverList "list": who can summon now, then the lowest price, riders
+-- waiting counted in; very low fares last) until the rider picks another with the Sort chip: "ready" (open first, then busy by the
+-- shortest queue) or "price". It is kept in W.db.ui.driverSort. Open now
+-- is the rider's choice for this session only: a rider who left it on and sees an empty list next week would think Wuber is dead.
+-- Both chips are off until Settings, Riding brings them (W.db.listButtons). Nothing here sends anything: a tap on a recent place is
+-- the bell (UI.ToggleWatch).
+-- ui.cards[key] is the row of a driver (UI.Rider.Cards says what is on it).
 
 local _, W = ...
-local Mod = W.Module("UI.Rider.ListBar", { "UI.Kit" })
+local Mod = W.Module("UI.Rider.ListBar", { "UI.Kit", "UI.Rider.Cards" })
 local KitMod = W.Mod("UI.Kit")
+local FlowMod = W.Mod("Theme.Flow")
+local CardsMod = W.Mod("UI.Rider.Cards")
 local T = W.Theme
 local UI = W.UI
 local INNER = KitMod.INNER
-local N = KitMod.N
-local safeScript = KitMod.safeScript
-local setShown = KitMod.setShown
+local N, call = KitMod.N, KitMod.call
+local safeScript, setShown, ui = KitMod.safeScript, KitMod.setShown, KitMod.ui
 
 local SHORT_LIST = 3 -- "Seen in the last 48 hours" shows under a list this short (or an empty one)
-local CHIP_H = 30
-local GAP = 8
-
 Mod.SHORT_LIST = SHORT_LIST
 Mod.freeOnly = false
 
@@ -42,49 +42,36 @@ local WORDS = W.LWords(function() return {
 	sortReady = W.L["Sort: Ready now"],
 	sortBest = W.L["Sort: Best"],
 	free = W.L["Open now"],
-	line = W.L["Drivers set their own price and note. Wuber can't check them."],
+	line = W.L["Drivers set their own price and note."],
 	recent = W.L["Seen in the last 48 hours:"],
 	sortTipTitle = W.L["Sort the list"],
 	sortTipBody = W.L["Price: open drivers first, then busy, then paused; the cheapest first within each. Ready now: the same, but among busy drivers the shortest queue comes first."] .. " " .. W.L["Best: drivers who can summon you now come first, then the cheapest."],
 	freeTipTitle = W.L["Open now"],
 	freeTipBody = W.L["Show only drivers who are open, with nobody waiting and room in their group. Wuber does not keep this switch for next time."],
-	lineTipTitle = W.L["Listings are not checked"],
-	lineTipBody = W.L["Each driver sets their own price and note. Wuber shows what they send and cannot check it. You pay in the trade window, after the summon."],
+	lineTipBody = W.L["You pay in the trade window, after the summon."],
 	showTipTitle = W.L["Show every driver"],
 	showTipBody = W.L["Turn Open now off."],
-	recentTipBody = W.L["Places where two or more drivers were seen in the last 48 hours. Tap one to be told when a driver to that place comes online."],
+	recentTipBody = W.L["Places where two or more drivers were seen in the last 48 hours. Click one to be told when a driver to that place comes online."],
 } end)
 Mod.WORDS = WORDS
 
-function Mod.hiddenText(n)
-	return n .. (n == 1 and W.L[" busy driver hidden · Show"] or W.L[" busy drivers hidden · Show"])
-end
-
+-- the rider's choices, asked by Settings and by the data below
 local ORDERS = { price = true, ready = true, best = true }
 local NEXT = { price = "ready", ready = "best", best = "price" }
-
--- "price", "ready" or "best" (the saved choice; anything else is price; price while the chips are off)
+-- The chips are off by default for everyone (W.db.listButtons == true brings them back: Settings, Riding). While they are off the list
+-- is in the usual order and shows every driver: a choice the player can't see is never applied. The saved order stays for later.
+function Mod.BarOn() return W.db ~= nil and W.db.listButtons == true end
 function Mod.Order()
-	if not Mod.BarOn() then return "price" end
-	local u = W.db and W.db.ui
-	local o = type(u) == "table" and u.driverSort or nil
-	return (o ~= "price" and ORDERS[o]) and o or "price"
+	local u = Mod.BarOn() and W.db.ui
+	local order = type(u) == "table" and u.driverSort or nil
+	return ORDERS[order] and order or "best"
 end
-
+function Mod.NextOrder(order) return NEXT[order] or "best" end
 function Mod.SetOrder(order)
 	if not W.db then return end
 	if type(W.db.ui) ~= "table" then W.db.ui = {} end
-	W.db.ui.driverSort = (order ~= "price" and ORDERS[order]) and order or nil
+	W.db.ui.driverSort = (order ~= "best" and ORDERS[order]) and order or nil
 end
-
--- The order the Sort chip goes to next: Price, Ready now, Best, Price.
-function Mod.NextOrder(order) return NEXT[order] or "price" end
-
--- (2.8.1) the Sort and Open now chips are OFF by default for everyone (W.db.listButtons == true brings them back: Settings,
--- Riding). While they are off the list keeps its usual order (Price) and shows every driver: a choice the player can't
--- see is never applied. The saved order stays for when they come back.
-function Mod.BarOn() return W.db ~= nil and W.db.listButtons == true end
-
 function Mod.FreeOnly() return Mod.freeOnly == true and Mod.BarOn() end
 function Mod.SetFreeOnly(on) Mod.freeOnly = on and true or false end
 
@@ -101,22 +88,23 @@ function Mod.NoteOf(d)
 	return n
 end
 
--- The rows Home shows: list (already matched to the search) kept to open drivers while Open now is on, in the
--- chosen order. Returns the new list and how many drivers Open now left out.
-function Mod.Apply(list)
-	local out, hidden = {}, 0
-	local DL = W.DriverList
+-- [data]
+function Mod.hiddenText(n)
+	return n .. (n == 1 and W.L[" busy driver hidden · Show"] or W.L[" busy drivers hidden · Show"])
+end
+
+-- The drivers the list shows: list (already matched to the search) kept to open drivers while Open now is on, in the chosen order.
+-- ordered: list is what UI.Drivers() has just given, so "best" is its order already and it is not sorted again.
+-- Returns the new list and how many drivers Open now left out.
+function Mod.Apply(list, ordered)
+	local out, hidden, DL, free = {}, 0, W.DriverList, Mod.FreeOnly()
 	for _, d in ipairs(list) do
-		if Mod.FreeOnly() and DL and not DL.FreeOnly(d) then
-			hidden = hidden + 1
-		else
-			out[#out + 1] = d
-		end
+		if free and DL and not DL.FreeOnly(d) then hidden = hidden + 1 else out[#out + 1] = d end
 	end
 	local order = Mod.Order()
-	if order ~= "price" and DL and #out > 1 then
+	if order ~= "price" and not (ordered and order == "best") and DL and #out > 1 then
 		local rank, pos = {}, {}
-		for i, d in ipairs(DL.Sorted(order)) do rank[d.key] = i end
+		for i, d in ipairs(DL.Sorted(order == "best" and "list" or order)) do rank[d.key] = i end
 		for i, d in ipairs(out) do pos[d] = i end
 		table.sort(out, function(a, b)
 			local ra, rb = rank[a.key] or (100000 + pos[a]), rank[b.key] or (100000 + pos[b])
@@ -127,355 +115,592 @@ function Mod.Apply(list)
 	return out, hidden
 end
 
--- a chip: the shape of Home's place chips (a button holding a T.Tag)
+-- the rows' items, in the list's order. The thin line stands between two plain rows only.
+local function thinLines(items)
+	local was
+	for _, it in ipairs(items) do
+		it.line = was ~= nil and not was.kind and not it.kind
+		was = it
+	end
+	return items
+end
+local function itemsInto(items, list, place)
+	for i, d in ipairs(list) do CardsMod.RowInto(UI.ItemAt(items, i, d.key), d, place) end
+	return thinLines(UI.CutAfter(items, #list))
+end
+
+-- While the mouse is on the list nobody changes places under it: items (in the order they should have) in the order of ids, those who
+-- stand there now; who is new comes after them. -> the items to show, late (true: that is not the order they should have)
+function Mod.Held(items, ids)
+	local place, kept, late = {}, {}, false
+	for i, id in ipairs(ids) do place[id] = i end
+	for i, it in ipairs(items) do
+		kept[i] = it
+		place[it.id] = place[it.id] or #ids + i
+	end
+	table.sort(kept, function(a, b) return place[a.id] < place[b.id] end)
+	for i, it in ipairs(kept) do late = late or it ~= items[i] end
+	return late and thinLines(kept) or items, late
+end
+-- what the rider asked the list for: with another search, order or switch it is a new list
+function Mod.Asked()
+	local f = ui.filter
+	return table.concat({ f and f.place or "", f and f.text or "", Mod.Order(), Mod.FreeOnly() and "open" or "" }, "\n")
+end
+
+-- Mod.Data(arg, out) -> out: the list now. arg: { place =, text = } as Home hands it (UI.BlockArg), nil for every driver.
+--   items (the rows), open and online (how many of them), hidden (left out by Open now)
+function Mod.Data(arg, out)
+	out = out or {}
+	local filter = arg and (arg.place or arg.text) and arg or nil
+	local list, byName = CardsMod.found(UI.Drivers(), filter)
+	list, out.hidden = Mod.Apply(list, true)
+	out.items = itemsInto(out.items or {}, list, not byName and filter and filter.place or nil) -- (a list that is not called by one place: every row says its own)
+	out.online, out.open = #list, 0
+	for _, d in ipairs(list) do
+		if d.state == "open" then out.open = out.open + 1 end
+	end
+	return out
+end
+
+-- The place chips: "All" and the places drivers go to, most drivers first; the place searched for stands before them, also when nobody goes.
+-- (every driver counts, your own advert too; no chip for a town of the other faction: her row still shows under "All")
+function Mod.Chips(filter, drivers, out)
+	out = out or {}
+	local count, order = {}, {}
+	for _, d in ipairs(drivers) do
+		local k = d.dest
+		if k and k ~= "" and k ~= "Unknown" and call(W.PlaceUsable, k) ~= false then
+			if not count[k] then order[#order + 1] = k count[k] = 0 end
+			count[k] = count[k] + (d.state == "paused" and 0.5 or 1)
+		end
+	end
+	table.sort(order, function(a, b)
+		if count[a] ~= count[b] then return count[a] > count[b] end
+		return a < b
+	end)
+	local current = filter and (filter.place or filter.text) or nil
+	local n, lit = 1, nil
+	local all = UI.ItemAt(out, 1, "all")
+	all.label, all.place, all.on = W.L["All"], nil, current == nil
+	local function add(place, on)
+		n = n + 1
+		local it = UI.ItemAt(out, n, "to " .. place)
+		it.label, it.place, it.on = W.PlaceLabel(place), place, on
+	end
+	for _, p in ipairs(order) do
+		if current and current:lower() == p:lower() then lit = p end
+	end
+	lit = lit or filter and filter.place or nil
+	local also = filter and filter.also or nil -- (3.0.0: "dm" is Dire Maul and the Deadmines: a press picks the one that was meant)
+	if lit then add(lit, true) end -- (first, or a narrow row has no room left for the one that is on)
+	if also then
+		add(also, false) -- (these two alone: with others behind them "+2 more" hid the second in most languages. "All" has the others)
+	else
+		for _, p in ipairs(order) do
+			if p ~= lit then add(p, false) end
+		end
+	end
+	return UI.CutAfter(out, n)
+end
+
+-- Under the list: hidden (how many drivers Open now left out), shown (rows in the list; math.huge: no foot at all) -> out, or nil:
+-- nothing to say. out: hidden (words) or nil, places (the bells of the recent places), line (true: listings are not checked)
+function Mod.Foot(hidden, shown, out)
+	out = out or {}
+	local DL = W.DriverList
+	local seen = shown == 0 and DL and #(DL.SeenToday() or {}) > 0 -- (Home says those itself, by the hour)
+	local recent = DL and not seen and shown <= SHORT_LIST and DL.RecentPlaces() or {}
+	local places = out.places or {}
+	for i, r in ipairs(recent) do
+		local it = UI.ItemAt(places, i, r.place)
+		it.place, it.label, it.on = r.place, W.PlaceLabel(r.place) .. " (" .. r.count .. ")", UI.IsWatching(r.place) == true
+	end
+	out.places = UI.CutAfter(places, #recent)
+	out.hidden = Mod.FreeOnly() and hidden > 0 and Mod.hiddenText(hidden) or nil
+	out.line = hidden > 0 or (shown > 0 and shown < math.huge)
+	if not out.hidden and #recent == 0 and not out.line then return nil end
+	return out
+end
+
+-- the same for the search block, which counts every driver heard
+local function searchData(arg, out)
+	out = out or {}
+	out.chips = Mod.Chips(arg and (arg.place or arg.text) and arg or nil, W.DriversSorted(), out.chips)
+	return out
+end
+
+-- "Seen earlier today", for a list with nobody in it. seen: W.DriverList.SeenToday(); most: how many places; watching(place): the bell of that place is on.
+-- out.counted (some hour is known), out.rows (place, text, bell = "on", "ended" or "off"), out.hours (0 to 23, how busy each was, 0 to 1), out.hour (now)
+local function seenData(seen, watching, out, most)
+	local rows = out.rows or {}
+	local n = math.min(#seen, most or 3, 3)
+	for i = 1, n do
+		local it, one = seen[i], UI.ItemAt(rows, i, seen[i].place)
+		one.place = it.place
+		one.text = W.PlaceLabel(it.place) .. ", " .. W.Plural(it.count or 1, "%d driver", "%d drivers") .. ", " .. W.Ago(it.ago or 0)
+		one.bell = watching(it.place) == true and "on" or call(W.WatchEnded, it.place) == true and "ended" or "off"
+	end
+	out.rows = UI.CutAfter(rows, n)
+	local log, most, hours = W.HourLog and call(W.HourLog.Hours) or {}, 0, out.hours or {}
+	for h = 0, 23 do
+		hours[h] = type(log[h]) == "table" and N(log[h].drivers) or 0
+		most = math.max(most, hours[h])
+	end
+	out.counted = most > 0 -- (nothing noted yet: no row of empty bars)
+	for h = 0, 23 do hours[h] = most > 0 and hours[h] / most or 0 end
+	local t = type(date) == "function" and call(date, "*t") or nil
+	out.hours, out.hour = hours, type(t) == "table" and N(t.hour) or nil
+	return out
+end
+
+-- the Sort and Open now chips
+local function sortData(out)
+	local order = Mod.Order()
+	out.sort = order == "ready" and WORDS.sortReady or order == "price" and WORDS.sortPrice or WORDS.sortBest
+	out.free = Mod.FreeOnly()
+	return out
+end
+
+-- [acts]
+Mod.Acts = {
+	order = function()
+		Mod.SetOrder(Mod.NextOrder(Mod.Order()))
+		UI.Refresh(true)
+		return true
+	end,
+	free = function(on)
+		Mod.SetFreeOnly(on)
+		UI.Refresh(true)
+		return true
+	end,
+	-- a chip: its place, which then stands in the box as well, or every driver again (and an empty box)
+	place = function(place)
+		UI.SetSearch(place and W.PlaceLabel(place) or "")
+		if place then CardsMod.applySearch(place, true) end -- (the place itself, whatever its name could be read as)
+		return true
+	end,
+	watch = function(place)
+		UI.ToggleWatch(place)
+		return true
+	end,
+}
+
+-- [draw]
+local CHIP = { h = 26, row = 32, gap = 8, pad = 14, tight = 10, tightGap = 5 }
+local SEP = 8
+
+-- A chip: a button that holds a T.Tag. on: the chosen one.
+-- A click counts only for what the chip said when the mouse went down on it (the places move along as drivers come and go).
 local function chip(parent, h, onClick, tipTitle, tipBody)
 	local c = CreateFrame("Button", nil, parent)
 	c:SetSize(60, h)
-	c.tag = T.Tag(c, "", { h = h, size = "sub", pad = 16 })
+	c.tag = T.Tag(c, "", { h = CHIP.h, size = "sub", pad = CHIP.pad })
 	c.tag:SetPoint("LEFT", c, "LEFT", 0, 0)
 	c.tag:EnableMouse(false)
 	c:RegisterForClicks("LeftButtonUp")
 	T.Press(c, { fill = c.tag.fill })
-	safeScript(c, "OnClick", onClick)
+	local down, still = CardsMod.PressOf(function() return c.place or c.more or c.label end)
+	safeScript(c, "OnClick", function(self) if still() then onClick(self) end end)
+	c:HookScript("OnMouseDown", down)
 	if tipTitle then T.Tip(c, tipTitle, tipBody) end
 	return c
 end
-
-local function setChip(c, label, on)
-	if c.chipLabel == label and c.chipOn == on then return end -- the same words and colours: the chip is as it was
-	c.chipLabel, c.chipOn = label, on
-	local tag = c.tag
-	tag.pad, tag.lead = 16, 16
-	T.PlaceOnce(tag.label, "LEFT", tag, "LEFT", 16, 0)
-	tag:SetTag(label, on and "accent" or "card", on and "white" or "muted")
-	c:SetWidth(N(tag:GetWidth()) or 60)
-	c:Show()
+-- turns when a chip's words measure differently: a theme, another size, a font that arrived late, a second look
+local looks, new = 0, {}
+local function wordsMark() return FlowMod.mark + T.textEpoch + looks + (T.poppins and 0.5 or 0) end -- (three counts that only grow)
+local function lookAgain()
+	looks = looks + 1
+	UI.Refresh(true)
+end
+-- its words, or the same again -> its width (kept for each padding: a row of chips is tried with two)
+local function setChip(c, label, on, pad)
+	pad, on = pad or CHIP.pad, on and true or false
+	local at = wordsMark()
+	if not c.seen then
+		c.seen = true
+		T.LookAgain(new, lookAgain)
+	end
+	if c.label ~= label or c.on ~= on or c.mark ~= at then c.label, c.on, c.mark, c.widths = label, on, at, {} end
+	if c.widths[pad] == nil or c.padNow ~= pad then
+		local tag = c.tag
+		tag.pad, tag.lead, c.padNow = pad, pad, pad
+		T.PlaceOnce(tag.label, "LEFT", tag, "LEFT", pad, 0)
+		tag:SetTag(label, on and "accent" or "card", on and "ink" or "muted")
+		c.widths[pad] = N(tag:GetWidth()) or 60
+	end
+	if c.wide ~= c.widths[pad] then
+		c.wide = c.widths[pad]
+		c:SetWidth(c.wide)
+	end
+	return c.wide
 end
 
--- Builds the bar and the foot as children of Home's scrolling content. Returns bar, foot.
-function Mod.Build(s, content)
-	local bar = CreateFrame("Frame", nil, content)
-	bar:SetSize(INNER, CHIP_H)
-	bar.sort = chip(bar, CHIP_H, function()
-		Mod.SetOrder(Mod.NextOrder(Mod.Order()))
-		UI.Refresh(true)
-	end, WORDS.sortTipTitle, WORDS.sortTipBody)
-	bar.sort:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, 0)
-	bar.free = chip(bar, CHIP_H, function()
-		Mod.SetFreeOnly(not Mod.freeOnly)
-		UI.Refresh(true)
-	end, WORDS.freeTipTitle, WORDS.freeTipBody)
-	bar:Hide()
+-- The place chips, on one line. When they don't all fit they stand closer; when they still don't, the last one says how many more there
+-- are, and a click on it shows all of them on as many lines as they take, and then a last one that closes them again. So does a place
+-- that is picked, and leaving the page.
+local function buildChips(f)
+	f.list = f.list or {}
+	local function tipText(self)
+		if self.more then return nil end
+		if not self.place then return W.L["Show every driver online."] end
+		return W.Lf("Only drivers going to %s.", W.PlaceLabel(self.place))
+	end
+	local function make()
+		return chip(f, CHIP.row, function(self)
+			f.open = self.more and not f.open
+			if self.more then f:Again() else UI.Act(Mod, "place", self.place) end
+		end, function(self)
+			if self.more then return self.label end
+			return self.place and W.PlaceLabel(self.place) or W.L["All drivers"]
+		end, tipText)
+	end
+	f.moreChip = make()
+	f.moreChip.more = true
+	f.moreChip:Hide()
+	f:HookScript("OnHide", function(self) self.open = false end)
+	function f.Again() UI.Refresh(true) end
+	function f.Fit(self, wide)
+		local items, list, open = self.items or {}, self.list, self.open
+		-- (the same chips at the same width: they stand already)
+		local mark = { wide, open and 1 or 0, wordsMark() }
+		for _, it in ipairs(items) do mark[#mark + 1] = (it.on and "+" or "-") .. it.label end
+		mark = table.concat(mark, "\n")
+		if self.laid == mark then return self.laidHigh end
+		self.laid = mark
+		local function total(pad, gap)
+			local x = 0
+			for i, it in ipairs(items) do x = x + setChip(list[i], it.label, it.on, pad) + (i > 1 and gap or 0) end
+			return x
+		end
+		local pad, gap = CHIP.pad, CHIP.gap
+		if total(pad, gap) > wide then pad, gap = CHIP.tight, CHIP.tightGap end
+		local all = total(pad, gap) <= wide
+		local x, y, shown = 0, 0, 0
+		for i in ipairs(items) do
+			local c = list[i]
+			local w = c.widths[pad]
+			local fits
+			if all or open then
+				fits = true
+				if x > 0 and x + w > wide then x, y = 0, y + CHIP.row end
+			else -- (room for the last chip, unless this is the last place)
+				local rest = #items - i
+				local more = rest > 0 and gap + setChip(self.moreChip, W.Lf("+%d more", rest), false, pad) or 0
+				fits = shown == i - 1 and (x + w + more <= wide or i == 1)
+			end
+			c:SetShown(fits)
+			if fits then
+				T.PlaceOnce(c, "TOPLEFT", self, "TOPLEFT", x, -y)
+				x, shown = x + w + gap, i
+			end
+		end
+		local last = not all
+		self.moreChip:SetShown(last)
+		if last then
+			local w = setChip(self.moreChip, open and W.L["Close"] or W.Lf("+%d more", #items - shown), false, pad)
+			if open and x > 0 and x + w > wide then x, y = 0, y + CHIP.row end
+			T.PlaceOnce(self.moreChip, "TOPLEFT", self, "TOPLEFT", x, -y)
+		end
+		self.laidHigh = y + CHIP.row
+		self:SetSize(wide, self.laidHigh)
+		return self.laidHigh
+	end
+	function f.Set(self, items)
+		self.items = items
+		for i, it in ipairs(items) do
+			self.list[i] = self.list[i] or make()
+			self.list[i].place = it.place
+		end
+		for i = #items + 1, #self.list do
+			if self.list[i]:IsShown() then self.laid = nil end -- (else the same places a moment later would count as laid out, and stay hidden)
+			self.list[i]:Hide()
+		end
+	end
+	return f
+end
 
-	local foot = CreateFrame("Frame", nil, content)
+UI.Block("home", "search", {
+	Data = searchData,
+	Build = function(parent)
+		local f = CreateFrame("Frame", nil, parent)
+		f:SetSize(INNER, 72)
+		f.search = CardsMod.buildSearch(f)
+		T.PlaceOnce(f.search, "TOPLEFT", f, "TOPLEFT", 0, 0)
+		f.chips = buildChips(CreateFrame("Frame", nil, f))
+		function f.Fit(self, wide)
+			local h = self.search:Fit(wide)
+			self.chips:SetShown(#self.chips.items > 1)
+			if #self.chips.items > 1 then
+				T.PlaceOnce(self.chips, "TOPLEFT", self, "TOPLEFT", 0, -(h + 4))
+				h = h + 4 + self.chips:Fit(wide)
+			end
+			self:SetSize(wide, h)
+			return h
+		end
+		return f
+	end,
+	Paint = function(f, d)
+		f.chips:Set(d.chips)
+		f.search.Hint()
+	end,
+})
+
+local function buildSort(parent)
+	local bar = CreateFrame("Frame", nil, parent)
+	bar:SetSize(INNER, CHIP.row)
+	bar.sort = chip(bar, CHIP.row, function() UI.Act(Mod, "order") end, WORDS.sortTipTitle, WORDS.sortTipBody)
+	bar.free = chip(bar, CHIP.row, function(self) UI.Act(Mod, "free", not self.on) end, WORDS.freeTipTitle, WORDS.freeTipBody)
+	function bar.Fit(self, wide)
+		local first, second = self.sort.wide or 60, self.free.wide or 60
+		if self.laidWide ~= wide or self.laidFirst ~= first or self.laidSecond ~= second then
+			self.laidWide, self.laidFirst, self.laidSecond = wide, first, second
+			local under = first + CHIP.gap + second > wide
+			self.laidHigh = under and 2 * CHIP.row or CHIP.row
+			T.PlaceOnce(self.sort, "TOPLEFT", self, "TOPLEFT", 0, 0)
+			T.PlaceOnce(self.free, "TOPLEFT", self, "TOPLEFT", under and 0 or first + CHIP.gap, under and -CHIP.row or 0)
+			self:SetSize(wide, self.laidHigh)
+		end
+		return self.laidHigh
+	end
+	return bar
+end
+local function paintSort(bar, d)
+	setChip(bar.sort, d.sort, false)
+	setChip(bar.free, WORDS.free, d.free)
+end
+
+-- the mouse is on the part of the list that can be seen
+local function mouseOn(l)
+	if not l:IsVisible() then return false end
+	local at = l
+	while at and at ~= UIParent do
+		local clips = at == l or at:GetObjectType() == "ScrollFrame" or type(at.DoesClipChildren) == "function" and call(at.DoesClipChildren, at) == true
+		if clips and not at:IsMouseOver() then return false end
+		at = at:GetParent()
+	end
+	return true
+end
+-- the order the list should have comes as soon as the mouse has left it
+local function whenLeft(l)
+	if l.waiting then return end
+	l.waiting = true
+	W.After(0.25, function()
+		l.waiting = nil
+		if not l.late or not l:IsVisible() then return end
+		if mouseOn(l) then return whenLeft(l) end
+		UI.Refresh(true)
+	end)
+end
+
+-- The rows: a list that stands in the page and scrolls with it. l:Fill(items)
+local function buildRows(parent)
+	local l = T.List(parent, { scroll = false, gap = "gap.small", fields = CardsMod.ROW_FIELDS, build = CardsMod.BuildRow, paint = CardsMod.PaintRow })
+	CardsMod.Watch(l)
+	l:HookScript("OnHide", function(self) self.asked = nil end) -- (a page that opens has the right order)
+	function l.Fill(self, items)
+		local asked = Mod.Asked()
+		local hold = self.asked == asked and mouseOn(self)
+		self.asked, self.late = asked, false
+		if hold then
+			items, self.late = Mod.Held(items, self.ids)
+			if self.late then whenLeft(self) end
+		end
+		self:Set(items)
+		for _, it in ipairs(items) do
+			local row = self:Row(it.id)
+			if row then -- (what changes with every beacon and is not drawn: the tooltip asks for it)
+				row.view, row.tip, row.short, row.dangerSecs, row.heard, row.quiet = it.view, it.tip, it.short, it.dangerSecs, it.view.heard, it.stale
+				ui.cards[it.id] = row
+			end
+		end
+	end
+	return l
+end
+
+local function buildFoot(parent)
+	local foot = CreateFrame("Frame", nil, parent)
 	foot:SetSize(INNER, 24)
 	foot.show = CreateFrame("Button", nil, foot)
 	foot.show:RegisterForClicks("LeftButtonUp")
-	foot.show.label = T.Text(foot.show, "sub", "muted", "LEFT", "regular")
+	foot.show.label = T.Text(foot.show, "sub", "link", "LEFT", "medium")
 	foot.show.label:SetPoint("LEFT", foot.show, "LEFT", 0, 0)
-	foot.show:SetPoint("TOPLEFT", foot, "TOPLEFT", 0, 0)
 	T.Press(foot.show)
-	safeScript(foot.show, "OnClick", function()
-		Mod.SetFreeOnly(false)
-		UI.Refresh(true)
-	end)
+	safeScript(foot.show, "OnClick", function() UI.Act(Mod, "free", false) end)
 	T.Tip(foot.show, WORDS.showTipTitle, WORDS.showTipBody)
-	foot.recent = T.Text(foot, "sub", "muted", "LEFT", "regular")
-	T.FitOrWrap(foot.recent)
+	foot.recent = T.Text(foot, "sub", "quiet", "LEFT", "regular")
 	foot.recent:SetText(WORDS.recent)
 	foot.places = {}
-	foot.line = T.Text(foot, "caption", "muted", "LEFT", "regular")
-	foot.line:SetWidth(INNER)
-	T.FitOrWrap(foot.line)
+	foot.line = T.Text(foot, "caption", "quiet", "LEFT", "regular")
 	foot.line:SetText(WORDS.line)
 	foot.hit = CreateFrame("Frame", nil, foot)
 	foot.hit:EnableMouse(true)
-	foot.hit:SetPoint("TOPLEFT", foot.line, "TOPLEFT", 0, 0)
-	foot.hit:SetPoint("BOTTOMRIGHT", foot.line, "BOTTOMRIGHT", 0, 0)
-	T.Tip(foot.hit, WORDS.lineTipTitle, WORDS.lineTipBody)
-	foot:Hide()
-	return bar, foot
-end
-
--- Places the bar at y (content coordinates, down from the top); returns its height (0: hidden).
-function Mod.LayoutBar(s, on, y)
-	local bar = s.listBar
-	if not bar then return 0 end
-	if not on or not Mod.BarOn() then
-		if bar.barUp ~= false then
-			bar.barUp = false
-			bar:Hide()
+	foot.hit:SetAllPoints(foot.line)
+	T.Tip(foot.hit, WORDS.line, WORDS.lineTipBody)
+	function foot.Fit(self, wide)
+		local y = 0
+		local function put(part, h)
+			T.PlaceOnce(part, "TOPLEFT", self, "TOPLEFT", 0, -y)
+			y = y + h
 		end
-		return 0
-	end
-	local order = Mod.Order()
-	setChip(bar.sort, order == "ready" and WORDS.sortReady or order == "best" and WORDS.sortBest or WORDS.sortPrice, false)
-	setChip(bar.free, WORDS.free, Mod.FreeOnly())
-	if not bar.freePlaced then -- (the Open now chip always sits right of the Sort chip)
-		bar.freePlaced = true
-		bar.free:ClearAllPoints()
-		bar.free:SetPoint("LEFT", bar.sort, "RIGHT", GAP, 0)
-	end
-	if s.barY ~= y or s.barIn ~= s.content then -- (only this function moves or shows the bar; Build sized it)
-		s.barY, s.barIn = y, s.content
-		bar:ClearAllPoints()
-		bar:SetPoint("TOPLEFT", s.content, "TOPLEFT", KitMod.PAD, -y)
-	end
-	if not bar.barUp then
-		bar.barUp = true
-		bar:Show()
-	end
-	return CHIP_H + 14 -- the list's own top gap (UI.LIST_PAD) under the bar, as above it
-end
-
--- Under the list: the hidden count, the recent places, and the listings note. Places the foot at y; returns its height
--- with the gap under it (0: hidden). hidden: how many drivers Open now left out; shown: rows on the list.
-function Mod.LayoutFoot(s, hidden, shown, y)
-	local foot = s.listFoot
-	if not foot then return 0 end
-	local DL = W.DriverList
-	local recent = {}
-	local hasSeenToday = shown == 0 and DL and type(DL.SeenToday) == "function" and #(DL.SeenToday() or {}) > 0
-	if DL and not hasSeenToday and shown <= SHORT_LIST and type(DL.RecentPlaces) == "function" then recent = DL.RecentPlaces() or {} end
-	local showHidden = Mod.FreeOnly() and hidden > 0
-	local showNote = (hidden > 0) or (shown > 0 and shown < math.huge)
-	if not showHidden and #recent == 0 and not showNote then
-		foot.line:Hide()
-		foot.hit:Hide()
-		foot:Hide()
-		return 0
-	end
-	local h = 0
-	setShown(foot.show, showHidden)
-	if showHidden then
-		foot.show.label:SetText(Mod.hiddenText(hidden))
-		local w = math.ceil(N(T.TextWidth(foot.show.label)) or 160)
-		local lh = math.max(T.DrawnSize("sub"), math.ceil(N(foot.show.label:GetStringHeight()) or 0))
-		foot.show:SetSize(w + 4, lh + 6)
-		h = lh + 6
-	end
-	local list = foot.places
-	for i = 1, #recent do
-		local c = list[i]
-		if not c then
-			c = chip(foot, 24, function(self)
-				if self.place then UI.ToggleWatch(self.place) end
-			end, nil)
-			T.Tip(c, function(self) return W.PlaceLabel(self.place) end, WORDS.recentTipBody)
-			list[i] = c
+		if self.show:IsShown() then
+			local w = math.ceil(T.FitWidth(self.show.label, self.show.label.wuberText)) + 4
+			local h = T.FitPart(self.show.label, math.min(w, wide)) + 8
+			self.show:SetSize(math.min(w, wide), h)
+			put(self.show, h)
 		end
-		c.place = recent[i].place
-		setChip(c, W.PlaceLabel(recent[i].place) .. " (" .. recent[i].count .. ")", UI.IsWatching(recent[i].place))
-	end
-	for i = #recent + 1, #list do
-		list[i].chipLabel = nil
-		list[i]:Hide()
-	end
-	setShown(foot.recent, #recent > 0)
-	if #recent > 0 then
-		local top = h > 0 and (h + 8) or 0
-		foot.recent:ClearAllPoints()
-		foot.recent:SetPoint("TOPLEFT", foot, "TOPLEFT", 0, -top)
-		foot.recent:SetWidth(INNER)
-		local rh = math.max(T.DrawnSize("sub"), math.ceil(N(foot.recent:GetStringHeight()) or 0))
-		local x, row = 0, 0
-		local chipTop = top + rh + 4
-		for i = 1, #recent do
-			local c = list[i]
-			local cw = N(c:GetWidth()) or 60
-			if x > 0 and x + cw > INNER then
-				x, row = 0, row + 1
+		if self.recent:IsShown() then
+			y = y + SEP -- (its own heading: further from the rows over it than from its places)
+			put(self.recent, T.FitPart(self.recent, wide) + 4)
+			local x = 0
+			for _, c in ipairs(self.places) do
+				if c:IsShown() then
+					local w = N(c:GetWidth()) or 60
+					if x > 0 and x + w > wide then x, y = 0, y + CHIP.row end
+					T.PlaceOnce(c, "TOPLEFT", self, "TOPLEFT", x, -y)
+					x = x + w + CHIP.gap
+				end
 			end
-			c:ClearAllPoints()
-			c:SetPoint("TOPLEFT", foot, "TOPLEFT", x, -(chipTop + row * (24 + 6)))
-			x = x + cw + GAP
+			y = y + CHIP.row
 		end
-		h = chipTop + (row + 1) * 24 + row * 6
+		if self.line:IsShown() then
+			y = y + (y > 0 and SEP or 0)
+			put(self.line, T.FitPart(self.line, wide))
+		end
+		self:SetSize(wide, math.max(1, y))
+		return y
 	end
-	setShown(foot.line, showNote)
-	setShown(foot.hit, showNote)
-	if showNote then
-		local top = h > 0 and (h + 8) or 0
-		foot.line:ClearAllPoints()
-		foot.line:SetPoint("TOPLEFT", foot, "TOPLEFT", 0, -top)
-		local lineH = math.max(T.DrawnSize("caption"), math.ceil(N(foot.line:GetStringHeight()) or 0))
-		h = top + lineH
+	return foot
+end
+local function paintFoot(foot, d)
+	setShown(foot.show, d.hidden ~= nil)
+	if d.hidden then foot.show.label:SetText(d.hidden) end
+	for i, it in ipairs(d.places) do
+		local c = foot.places[i]
+		if not c then
+			c = chip(foot, CHIP.row, function(self) if self.place then UI.Act(Mod, "watch", self.place) end end,
+				function(self) return self.place and W.PlaceLabel(self.place) end, WORDS.recentTipBody)
+			foot.places[i] = c
+		end
+		c.place = it.place
+		setChip(c, it.label, it.on)
+		c:Show()
 	end
-	foot:SetSize(INNER, h)
-	foot:ClearAllPoints()
-	foot:SetPoint("TOPLEFT", s.content, "TOPLEFT", KitMod.PAD, -y)
-	foot:Show()
-	return h + 6
+	for i = #d.places + 1, #foot.places do foot.places[i]:Hide() end
+	setShown(foot.recent, #d.places > 0)
+	setShown(foot.line, d.line)
+	setShown(foot.hit, d.line)
 end
 
-local SEEN_BAR_W, SEEN_BAR_GAP, SEEN_STRIP_H = 10, 2, 10
+-- The blocks. One redraw asks for the list once: "sort", the first of them, keeps it for the two under it (each takes it once, so
+-- that a page which asks for one of them alone always gets the list of that moment).
+local look = {}
+local function listNow(arg, taker)
+	if taker and look[taker] then
+		look[taker] = nil
+		return look.list
+	end
+	look.list = Mod.Data(arg, look.list)
+	look.rows, look.foot = taker ~= "rows" and taker ~= "foot" or nil, taker ~= "foot" or nil
+	return look.list
+end
+UI.Block("home", "sort", { Data = function(arg, out)
+	local d = listNow(arg)
+	return Mod.BarOn() and d.online + d.hidden > 0 and sortData(out or {}) or nil
+end, Build = buildSort, Paint = paintSort })
+UI.Block("home", "rows", { Data = function(arg)
+	local d = listNow(arg, "rows")
+	return d.online > 0 and d or nil
+end, Build = buildRows, Paint = function(l, d) l:Fill(d.items) end })
+UI.Block("home", "foot", { Data = function(arg, out)
+	local d = listNow(arg, "foot")
+	return Mod.Foot(d.hidden, d.online, out)
+end, Build = buildFoot, Paint = paintFoot })
 
-local function populateSeenBlock(sb)
-	if sb.built then return end
+-- "Seen earlier today": up to three places with a bell each, and the day as 24 small bars (when any hour is known).
+local SEEN = { bar = 10, gap = 2, strip = 10, air = 8, bell = 28, bellH = 22 }
+local function buildSeen(sb)
 	sb.built = true
-	local onToggle, tipFn = sb._onToggle, sb._tipFn
-	sb.bg = T.Rounded(sb, "card", 12, "BACKGROUND", 0)
-	sb.bg:SetColor("card", 0.55)
-	sb.edge = T.Rounded(sb, "line", 13, "BACKGROUND", -1, 1)
-	sb.heading = T.Text(sb, "caption", "muted", "LEFT", "bold")
-	sb.heading:SetPoint("TOPLEFT", sb, "TOPLEFT", 12, -6)
-	sb.heading:SetWidth(INNER - 24)
-	T.FitOrWrap(sb.heading)
+	T.Surface(sb, "plain")
+	sb.heading = T.Text(sb, "caption", "quiet", "LEFT", "bold")
 	sb.heading:SetText(W.L["Seen earlier today"])
-	sb.rows = {}
 	for i = 1, 3 do
 		local row = CreateFrame("Frame", nil, sb)
-		row:SetSize(INNER - 24, 26)
-		row.text = T.Text(row, "sub", "muted", "LEFT", "regular")
-		row.text:SetPoint("LEFT", row, "LEFT", 0, 0)
-		T.FitOrWrap(row.text)
+		row.text = T.Text(row, "sub", "white", "LEFT", "regular")
 		local bell = CreateFrame("Button", nil, row)
-		bell:SetSize(28, 24)
-		bell:SetPoint("RIGHT", row, "RIGHT", 0, 0)
 		bell:RegisterForClicks("LeftButtonUp")
-		bell.fill = T.PillFill(bell, "card", 24, "BACKGROUND", 0)
-		bell.icon = T.Icon(bell, "bell", 13, "muted", "OVERLAY")
-		bell.icon:SetPoint("CENTER", bell, "CENTER", 0, 0)
-		bell.tick = T.Icon(bell, "check", 13, "ink", "OVERLAY")
-		bell.tick:SetPoint("CENTER", bell, "CENTER", 0, 0)
-		bell.tick:Hide()
-		bell.label = T.Text(bell, "caption", "glow", "LEFT", "medium")
-		bell.label:Hide()
+		bell.fill = T.PillFill(bell, "card", SEEN.bellH, "BACKGROUND", 0)
+		bell.icon, bell.tick = T.Icon(bell, "bell", 13, "quiet", "OVERLAY"), T.Icon(bell, "check", 13, "ink", "OVERLAY")
+		bell.tick:SetPoint("CENTER", bell, "CENTER")
+		bell.label = T.Text(bell, "caption", "link", "LEFT", "medium")
+		bell.label:SetText(W.L["Watch again"])
+		bell.label:SetPoint("LEFT", bell, "LEFT", 24, 0)
 		T.Press(bell, { fill = bell.fill })
-		safeScript(bell, "OnClick", function(self)
-			if self.place and type(onToggle) == "function" then onToggle(self.place) end
-		end)
-		T.Tip(bell, W.L["Tell me when a driver comes online"], tipFn)
-		row.bell = bell
-		row:Hide()
-		sb.rows[i] = row
+		safeScript(bell, "OnClick", function(self) if self.place then sb.onBell(self.place) end end)
+		T.Tip(bell, W.L["Tell me when a driver comes online"], sb.bellTip)
+		row.bell, sb.rows[i] = bell, row
 	end
 	local strip = CreateFrame("Frame", nil, sb)
-	strip:SetSize(INNER - 24, SEEN_STRIP_H)
 	strip:EnableMouse(true)
 	T.Tip(strip, W.L["Drivers seen by hour"], W.L["Each bar is an hour of the day (local time) when drivers were seen recently."])
 	strip.bars = {}
-	local totalW = 24 * SEEN_BAR_W + 23 * SEEN_BAR_GAP
-	local x0 = math.max(0, math.floor((INNER - 24 - totalW) / 2))
-	for h = 0, 23 do
-		local bar = strip:CreateTexture(nil, "ARTWORK")
-		bar:SetSize(SEEN_BAR_W, 2)
-		bar:SetPoint("BOTTOMLEFT", strip, "BOTTOMLEFT", x0 + h * (SEEN_BAR_W + SEEN_BAR_GAP), 0)
-		bar:SetColorTexture(T.RGB("line", 0.6))
-		strip.bars[h] = bar
-	end
+	for h = 0, 23 do strip.bars[h] = strip:CreateTexture(nil, "ARTWORK") end
 	sb.strip = strip
 end
-
--- Builds the "Seen earlier today" block container; rows and 24-hour strip are populated lazily on first show.
-function Mod.BuildSeenBlock(parent, onToggle, tipFn)
+function Mod.BuildSeenBlock(parent, onBell, bellTip)
 	local sb = CreateFrame("Frame", nil, parent)
 	sb:SetSize(INNER, 60)
-	sb.rows = {}
-	sb._onToggle = onToggle
-	sb._tipFn = tipFn
+	sb.rows, sb.onBell, sb.bellTip = {}, onBell, bellTip
 	sb:Hide()
 	return sb
 end
-
--- Populates and lays out the "Seen earlier today" block; returns its height (0: hidden).
-function Mod.LayoutSeenBlock(sb, seen, isWatchingFn)
+-- fills it and shows it -> its height (0: hidden)
+function Mod.LayoutSeenBlock(sb, seen, watching, most)
 	if type(seen) ~= "table" or #seen == 0 then
 		sb:Hide()
 		return 0
 	end
-	if not sb.built then populateSeenBlock(sb) end
-	local count = math.min(#seen, #sb.rows)
-	if count == 0 then
-		sb:Hide()
-		return 0
-	end
-	local call = KitMod.call
-	sb.heading:SetText(W.L["Seen earlier today"])
-	local y = 6 + math.max(T.DrawnSize("caption"), math.ceil(N(sb.heading:GetStringHeight()) or 12)) + 2
-	local watchAgainWord = W.L["Watch again"]
-	for i = 1, #sb.rows do
-		local row = sb.rows[i]
-		local item = seen[i]
-		if item then
-			local place = item.place
-			local bell = row.bell
-			bell.place = place
-			local watching = type(isWatchingFn) == "function" and isWatchingFn(place) == true
-			local ended = (not watching) and type(W.WatchEnded) == "function" and call(W.WatchEnded, place) == true
-			local bellW = 28
-			bell.icon:ClearAllPoints()
-			if ended then
-				bell.label:SetText(watchAgainWord)
-				local lw = math.ceil(math.max(T.MeasureText(watchAgainWord, "caption", "medium") * 1.08, N(T.FitWidth(bell.label, watchAgainWord)) or 0))
-				bellW = math.max(82, math.min(180, lw + 32))
-				bell:SetSize(bellW, 20)
-				bell.fill:SetColor("card")
-				bell.icon:SetPoint("LEFT", bell, "LEFT", 7, 0)
-				bell.icon:SetVertexColor(T.RGB("glow"))
-				bell.icon:Show()
-				bell.tick:Hide()
-				bell.label:ClearAllPoints()
-				bell.label:SetPoint("LEFT", bell.icon, "RIGHT", 4, 0)
-				bell.label:SetPoint("RIGHT", bell, "RIGHT", -6, 0)
-				bell.label:Show()
-			elseif watching then
-				bell:SetSize(28, 20)
-				bell.fill:SetColor("accent")
-				bell.icon:Hide()
-				bell.tick:Show()
-				bell.label:Hide()
-			else
-				bell:SetSize(28, 20)
-				bell.fill:SetColor("card")
-				bell.icon:SetPoint("CENTER", bell, "CENTER", 0, 0)
-				bell.icon:SetVertexColor(T.RGB("muted"))
-				bell.icon:Show()
-				bell.tick:Hide()
-				bell.label:Hide()
-			end
-			row.text:SetWidth(math.max(100, INNER - 24 - bellW - 8))
-			row.text:SetText(W.PlaceLabel(place) .. ", " .. W.Plural(item.count or 1, "%d driver", "%d drivers") .. ", " .. W.Ago(item.ago or 0))
-			local rowH = math.max(20, math.ceil(N(row.text:GetStringHeight()) or 14) + 2)
-			row:SetSize(INNER - 24, rowH)
-			row:ClearAllPoints()
-			row:SetPoint("TOPLEFT", sb, "TOPLEFT", 12, -y)
-			row:Show()
-			y = y + rowH + 2
-		else
-			row.bell.place = nil
-			row:Hide()
+	if not sb.built then buildSeen(sb) end
+	local d = seenData(seen, watching, sb.data or {}, most)
+	sb.data = d
+	local wide = INNER - 2 * T.Look("pad.card")
+	local left, y = T.Look("pad.card"), SEEN.air
+	T.PlaceOnce(sb.heading, "TOPLEFT", sb, "TOPLEFT", left, -y)
+	y = y + T.FitPart(sb.heading, wide) + 2
+	for i, row in ipairs(sb.rows) do
+		local it, bell = d.rows[i], row.bell
+		row:SetShown(it ~= nil)
+		bell.place = it and it.place or nil
+		if it then
+			bell.fill:SetColor(it.bell == "on" and "accent" or "card")
+			bell.icon:SetShown(it.bell ~= "on")
+			bell.tick:SetShown(it.bell == "on")
+			bell.label:SetShown(it.bell == "ended")
+			T.PlaceOnce(bell.icon, it.bell == "ended" and "LEFT" or "CENTER", bell, it.bell == "ended" and "LEFT" or "CENTER", it.bell == "ended" and 7 or 0, 0)
+			local bellW = it.bell == "ended" and math.ceil(T.FitWidth(bell.label, W.L["Watch again"])) + 30 or SEEN.bell
+			bell:SetSize(bellW, SEEN.bellH)
+			T.PlaceOnce(bell, "RIGHT", row, "RIGHT", 0, 0)
+			row.text:SetText(it.text)
+			local h = math.max(SEEN.bellH, T.FitPart(row.text, wide - bellW - 8))
+			row:SetSize(wide, h)
+			T.PlaceOnce(row.text, "LEFT", row, "LEFT", 0, 0)
+			T.PlaceOnce(row, "TOPLEFT", sb, "TOPLEFT", left, -y)
+			y = y + h + 2
 		end
 	end
-	local hours = W.HourLog and type(W.HourLog.Hours) == "function" and call(W.HourLog.Hours) or nil
-	local maxD = 0
-	if type(hours) == "table" then
-		for h = 0, 23 do
-			local d = type(hours[h]) == "table" and (N(hours[h].drivers) or 0) or 0
-			if d > maxD then maxD = d end
-		end
+	local x = math.max(0, math.floor((wide - 24 * SEEN.bar - 23 * SEEN.gap) / 2))
+	for h, bar in pairs(sb.strip.bars) do
+		local much, here = d.hours[h], d.hour == h
+		bar:SetSize(SEEN.bar, much > 0 and math.max(4, math.floor((SEEN.strip - 2) * much + 0.5)) or 2)
+		T.PlaceOnce(bar, "BOTTOMLEFT", sb.strip, "BOTTOMLEFT", x + h * (SEEN.bar + SEEN.gap), 0)
+		bar:SetColorTexture(T.RGB(here and "accent" or much > 0 and "quiet" or "line", (here or much > 0) and 0.7 or 0.6))
 	end
-	local curHour = type(date) == "function" and call(date, "*t") or nil
-	curHour = type(curHour) == "table" and N(curHour.hour) or nil
-	for h = 0, 23 do
-		local bar = sb.strip.bars[h]
-		local d = (type(hours) == "table" and type(hours[h]) == "table") and (N(hours[h].drivers) or 0) or 0
-		if maxD > 0 and d > 0 then
-			bar:SetHeight(math.max(4, math.floor((SEEN_STRIP_H - 2) * (d / maxD) + 0.5)))
-			if curHour == h then
-				bar:SetColorTexture(T.RGB("accent", 0.7))
-			else
-				bar:SetColorTexture(T.RGB("muted", 0.7))
-			end
-		else
-			bar:SetHeight(2)
-			bar:SetColorTexture(T.RGB("line", curHour == h and 0.95 or 0.6))
-		end
-	end
-	sb.strip:ClearAllPoints()
-	sb.strip:SetPoint("TOPLEFT", sb, "TOPLEFT", 12, -(y + 2))
-	local totalH = y + 2 + SEEN_STRIP_H + 4
-	sb:SetSize(INNER, totalH)
+	sb.strip:SetSize(wide, SEEN.strip)
+	sb.strip:SetShown(d.counted)
+	T.PlaceOnce(sb.strip, "TOPLEFT", sb, "TOPLEFT", left, -(y + 2))
+	y = y + (d.counted and 2 + SEEN.strip or -2) + SEEN.air
+	sb:SetSize(INNER, y)
 	sb:Show()
-	return totalH
+	return y
 end
+-- [end]

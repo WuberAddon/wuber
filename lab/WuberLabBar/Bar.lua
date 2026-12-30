@@ -376,7 +376,7 @@ local function stepsRows()
 	local s = rawget(_G, "WuberLabBarSteps")
 	return type(s) == "table" and type(s.auto) == "table" and #s.auto > 0
 end
-button("Auto test", 100, "Auto test: when the Steps note lists Auto check rows (2.9.1: WUBER HOUR, Glass, GLOW UP, What's new), runs them all by themselves on this one account: hands off, a few minutes, each row a PASS or LOOK line and a screenshot; close the Drive tab first (not open as a driver). Otherwise the whole 2.6.5 two-account test: press it on your Warlock and on your second account, standing together and not grouped (Shift-click on the second one if it is a Warlock too), leave both alone (about 25 minutes) and type /reload each time the screen says TYPE /reload NOW.", function()
+button("Auto test", 100, "Auto test: when the Steps note lists Auto check rows (2.9.1: WUBER HOUR, Glass, GLOW UP), runs them all by themselves on this one account: hands off, a few minutes, each row a PASS or LOOK line and a screenshot; close the Drive tab first (not open as a driver). Otherwise the whole 2.6.5 two-account test: press it on your Warlock and on your second account, standing together and not grouped (Shift-click on the second one if it is a Warlock too), leave both alone (about 25 minutes) and type /reload each time the screen says TYPE /reload NOW.", function()
 	if stepsRows() then
 		if not autoAllowed() then return end
 		taintForRun()
@@ -606,16 +606,20 @@ item("VIG party", "Replays the VIG celebration once without changing any saved d
 	if not (W and type(W.FX) == "table" and type(W.FX.OnVig) == "function") then say("Wuber VIG celebration isn't loaded") return end
 	pcall(W.FX.OnVig, true)
 end)
-item("VIG pop", "Shows one milestone pop in the VIG gold look without changing any saved data.", function()
+local goldWas
+item("VIG pop", "Opens Wuber and shows one milestone's line in the VIG gold look.", function()
 	local W = wuberW()
 	if not (W and type(W.UI) == "table" and type(W.UI.Celebrate) == "function") then
 		say("Wuber milestone pop isn't loaded")
 		return
 	end
-	local orig = W.VigGold
-	W.VigGold = function() return true end
+	if not goldWas then
+		goldWas = W.VigGold
+		W.VigGold = function() return true end
+		C_Timer.After(4, function() W.VigGold, goldWas = goldWas, nil end) -- (the line comes a moment after the window)
+	end
+	if type(W.UI.Toggle) == "function" then pcall(W.UI.Toggle, true) end
 	pcall(W.UI.Celebrate, "first_ride")
-	W.VigGold = orig
 end)
 -- Reload: a secure button (type "macro", macrotext "/reload"), created at PLAYER_LOGIN only (below); this is its place in the menu
 local reloadY = menuY

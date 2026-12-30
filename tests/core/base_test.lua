@@ -20,7 +20,7 @@ end
 test("Core.Base contract: the Pioneer lists ship empty, so nobody is a Pioneer and the credits are empty", function()
 	local W, w = T.contract("Core.Base", "tests/core/base_test.lua", {
 		["W.PIONEERS"] = "table", ["W.PioneerKind"] = "function", ["W.IsPioneer"] = "function",
-		["W.PioneerNames"] = "function", ["W.IsCreator"] = "function", ["W.Ruleset"] = "function",
+		["W.PioneerNames"] = "function", ["W.IsCreator"] = "function", ["W.IsFounder"] = "function", ["W.Ruleset"] = "function",
 	})
 	for _, kind in ipairs({ "riders", "drivers" }) do
 		eq(type(W.PIONEERS[kind]), "table", kind)

@@ -1,40 +1,40 @@
 -- Decisions round, group X3. Reading the round's behaviour transcript showed a line players see gone from Confirm:
--- the About this driver card's last line ("Bring friends to click the portal" / "Their crew clicks the portal").
+-- the About this driver card's last line ("Bring clickers" / "No clickers needed").
 -- The cause: "Favourite" under the heart made the driver card's grey line a few pixels narrower, a line such as
--- "Ratchet · Bring 2 friends · Open · Founder" wrapped, the card grew 13, and the folded sheet (full already)
+-- "Ratchet · Bring 2 clickers · Open · Founder" wrapped, the card grew 13, and the folded sheet (full already)
 -- let About's crew line go. Now every line stays while the sheet can make the room (the tighter card, then the
 -- short Fly or summon card); a line leaves only after that. Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
-local function plain(s) return (tostring(s):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+-- (3.0.0) a side's time and its price are two labels now: read together, "9 min · costing 23s"
+local function said(time, cost) return cost:IsShown() and time.wuberText .. " · " .. cost.wuberText or time.wuberText end
 
--- the About card's shown lines, in order
-local function aboutShown(r)
-	local a = r.W.Mod("UI.Rider.Confirm").side.about
-	local out = {}
-	if a and H.visible(a) then
-		for _, fs in ipairs(a.lines) do
-			if H.visible(fs) then out[#out + 1] = fs.wuberText end
-		end
+-- what "About this driver" says reaches the player: in its card, or, when the page has no room for that, in the tooltip of the driver's card
+-- (3.0.0: it is there whole or not at all, never without its last line)
+local function aboutReaches(r, s, key, how)
+	local want = r.W.Mod("UI.Rider.Confirm").aboutLines(r.W.UI.Driver(key))
+	eq(want[#want], "Bring clickers", how .. ": control: its last line")
+	local said
+	if H.visible(s.about) then said = s.about.sub:GetText() else said = s.card.wuberTip.text(s.card) end
+	for _, line in ipairs(want) do ok(said:find(line, 1, true), how .. ": \"" .. line .. "\" is lost: " .. said) end
+	-- and nothing of the page stands under what is pinned to its foot
+	local foot = H.rect(s.request)
+	for _, part in ipairs({ s.title, s.sub, s.card, s.signs, s.dial, s.gold, s.about }) do
+		if H.visible(part) then ok(H.rect(part).b >= foot.b + foot.h - 0.5, how .. ": a part of the page lies under Request") end
 	end
-	return out, a
-end
-
--- the stack ends over the Request pill (nothing was pushed under it to keep the lines)
-local function fitsSheet(s, how)
-	ok(s.stackEnd - 10 <= 544 - s.cardTop - (54 + 16 + 8), "the stack ends over the Request pill (" .. how .. "): ends " .. tostring(s.stackEnd) .. ", sheet top " .. tostring(s.cardTop))
 end
 
 local function bothSides(s)
 	local d = s.dial
 	ok(H.visible(d), "the Fly or summon card shows")
-	ok(plain(d.flyText.wuberText):find("^%d+ min · costing "), "the fly side: " .. plain(d.flyText.wuberText))
-	ok(plain(d.summonText.wuberText):find("^%d+ %a+ · costing "), "the summon side: " .. plain(d.summonText.wuberText))
+	ok(said(d.flyText, d.flyCost):find("^%d+ min · costing "), "the fly side: " .. said(d.flyText, d.flyCost))
+	ok(said(d.summonText, d.sumCost):find("^%d+ %a+ · costing "), "the summon side: " .. said(d.summonText, d.sumCost))
 	ok(not H.truncation(d.summonText) and not H.truncation(d.flyText), "neither side is cut")
+	ok(not H.truncation(d.sumCost) and not H.truncation(d.flyCost), "nor its price")
 end
 
-test("dec x3: folded Confirm keeps About this driver's last line when the driver card's grey line wraps", function()
+test("dec x3: folded Confirm never loses About this driver's last line", function()
 	local w = T.newWorld({ realm = T.H.FOUNDER_REALM })
 	local d = T.driver(w)
 	local r = T.rider(w)
@@ -52,19 +52,14 @@ test("dec x3: folded Confirm keeps About this driver's last line when the driver
 	local s = r.W.UI.state.screens.confirm
 	ok(not s.wide, "folded")
 	bothSides(s)
-	ok(s.card.driver.wuberWrapped, "the grey line wrapped (the case that lost the line): " .. tostring(s.card.driver.wuberText))
-	ok(not H.truncation(s.card.driver), "and is not cut")
-	local lines, a = aboutShown(r)
-	ok(a and H.visible(a), "About this driver shows")
-	eq(lines[#lines], "Bring friends to click the portal", "its last line (" .. table.concat(lines, " | ") .. ")")
-	eq(#lines, #r.W.Mod("UI.Rider.Confirm").aboutLines(r.W.UI.Driver(key)), "no line left out")
-	ok(#r:findText("Bring friends to click the portal") > 0, "the rider can read it")
+	ok(s.sub:GetText():find("Bring 2 clickers", 1, true), "the rider reads whom to bring: " .. s.sub:GetText())
+	ok(not H.truncation(s.sub), "and the line is not cut")
+	aboutReaches(r, s, key, "folded")
 	ok(#r:findText("Favourite") > 0, "Favourite is still written with the heart")
-	fitsSheet(s, "folded")
 	T.clean(w)
 end)
 
-test("dec x3: unfolded Confirm with time and price on both sides shows About this driver down to its last line", function()
+test("dec x3: unfolded Confirm with time and price on both sides loses no line of About this driver", function()
 	local w = T.newWorld()
 	local d = T.driver(w)
 	local r = T.rider(w)
@@ -81,10 +76,6 @@ test("dec x3: unfolded Confirm with time and price on both sides shows About thi
 	local s = r.W.UI.state.screens.confirm
 	ok(s.wide, "unfolded")
 	bothSides(s)
-	local lines, a = aboutShown(r)
-	ok(a and H.visible(a), "About this driver shows")
-	eq(lines[#lines], "Bring friends to click the portal", "its last line (" .. table.concat(lines, " | ") .. ")")
-	eq(#lines, #r.W.Mod("UI.Rider.Confirm").aboutLines(r.W.UI.Driver(key)), "no line left out")
-	fitsSheet({ stackEnd = s.stackEnd, cardTop = s.cardTop }, "unfolded")
+	aboutReaches(r, s, key, "unfolded")
 	T.clean(w)
 end)

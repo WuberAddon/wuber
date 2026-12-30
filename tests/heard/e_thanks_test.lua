@@ -10,7 +10,7 @@ local SAY = "Say thanks"
 local RATCHET = { mapID = 1413, x = 0.63, y = 0.37, zone = "The Barrens", sub = "Ratchet" }
 
 local function has(r, words)
-	for _, t in ipairs(r:visibleTexts()) do if t:find(words, 1, true) then return true end end
+	for _, t in ipairs(r:visibleTexts()) do if t:gsub("\n", " "):find(words, 1, true) then return true end end
 	return false
 end
 local function said(r) return table.concat(r:visibleTexts(), " | ") end
@@ -26,7 +26,7 @@ local function world(opts)
 	end
 	r.W.UI.Toggle(true)
 	w:advance(3)
-	if r.W.UI.CloseCoach then pcall(r.W.UI.CloseCoach) end
+	r.W.UI.EndCoach() -- (the first-open guide lies over the Whisper buttons; since 3.0.0 a click on its card whispers nobody)
 	w:advance(1)
 	return w, r, r.W
 end

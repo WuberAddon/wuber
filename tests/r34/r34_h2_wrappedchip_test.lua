@@ -12,7 +12,9 @@ test("r34 h2: the Wrapped chip's first right-click opens the month before, as it
 	local opened = {}
 	Mod.Months = function() return months end
 	Mod.Open = function(y, m) opened[#opened + 1] = y .. "-" .. m end
-	local chip = Mod.Chip(UIParent)
+	-- (3.0.0) the chip is a block of the Trips page
+	r.W.UI.BlockArg("trips", {})
+	local chip = r.W.UI.BlockPart("trips", "wrapped_chip", UIParent)
 	local click = chip:GetScript("OnClick")
 	click(chip, "RightButton")
 	click(chip, "RightButton")
@@ -24,7 +26,7 @@ test("r34 h2: the Wrapped chip's first right-click opens the month before, as it
 	-- one month only: right-click still opens it
 	months = { { year = 2026, month = 10 } }
 	opened = {}
-	local c2 = Mod.Chip(UIParent)
+	local c2 = r.W.UI.BlockPart("trips", "wrapped_chip", r.env.CreateFrame("Frame", nil, UIParent))
 	c2:GetScript("OnClick")(c2, "RightButton")
 	eq(opened[1], "2026-10", "a single month")
 	Mod.Months, Mod.Open = oldM, oldO

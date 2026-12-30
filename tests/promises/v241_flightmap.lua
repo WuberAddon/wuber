@@ -61,7 +61,7 @@ return function(Hunt)
 	end
 
 	-- every Wuber frame the player can see now
-	local NAMES = { "WuberDriveButton", "WuberDriveMini", "WuberDriveFrame", "WuberInFlight", "WuberNewsCard", "WuberCrewOffer", "WuberBell" }
+	local NAMES = { "WuberDriveButton", "WuberDriveMini", "WuberDriveFrame", "WuberInFlight", "WuberCrewOffer", "WuberBell" }
 	local function wuberRects(ctx)
 		local out = {}
 		local K = ctx:mod("UI.Kit")

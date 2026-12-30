@@ -1,11 +1,11 @@
--- tests/lab/auto291_test.lua: the Lab's 2.9.1 rows (lab/WuberLab/Auto291.lua: WUBER HOUR, Glass, GLOW UP, What's new)
+-- tests/lab/auto291_test.lua: the Lab's 2.9.1 rows (lab/WuberLab/Auto291.lua: WUBER HOUR, Glass, GLOW UP)
 -- run as the Lab bar's Auto test runs them (the Auto check over the a291 rows), in the fake game, on one Warlock:
 --   * the check ends by itself, no row breaks, every row is shot (including on repeat runs)
 --   * zero sends (no addon message, whisper, chat post, invite, or SendChatMessage)
 --   * exact WuberDB restoration (including pre-seeded glow, theme, Glass, opt-in flags, and no leftover sample riders)
 --   * GetGameTime / GetServerTime are never replaced; W.RealmClock is restored to Wuber's own
 --   * non-English locale (deDE) still builds the exact English WUBER HOUR advert line
---   * both Part C pop-up contracts (W.Driver.*WuberHourPop* and UI.WhatsNew.Hour*) pass cleanly
+--   * the WUBER HOUR row on the Drive page passes cleanly
 --   * tools/release.sh and tools/make_release_zip.py exclude lab/ from the player zip
 -- Skipped with one passing note when the Lab isn't there.
 local T = ...
@@ -208,17 +208,17 @@ test("lab auto291: the Auto test over the a291 rows ends by itself, shoots each 
 		"hour list top", "hour list chip", "hour list buttons",
 		"hour confirm banner", "hour confirm buttons",
 		"hour baller prices", "hour baller flash", "hour baller still",
-		"hour after off", "hour after status", "hour after price", "hour after flash", "hour after card", "hour after popup", "hour after beacon",
+		"hour after off", "hour after status", "hour after price", "hour after flash", "hour after card", "hour after beacon",
 		"glass living", "glass backdrop", "glass behind cards", "glass labels",
 		"glow 1", "glow 3", "glow supernova",
-		"whatsnew buttons", "whatsnew words", "put back",
+		"put back",
 	}) do
 		ok(looked[name] == nil, name .. ": " .. tostring(looked[name]))
 	end
 	for _, id in ipairs({
-		"a291_hour_popup", "a291_hour_console", "a291_hour_join", "a291_hour_open", "a291_hour_advert",
+		"a291_hour_console", "a291_hour_join", "a291_hour_open", "a291_hour_advert",
 		"a291_hour_beacon", "a291_hour_ride_list", "a291_hour_confirm", "a291_hour_baller", "a291_hour_after",
-		"a291_glow_1", "a291_glow_3", "a291_glow_supernova", "a291_whatsnew_card", "a291_whatsnew_list",
+		"a291_glow_1", "a291_glow_3", "a291_glow_supernova",
 		"a291_zz_put_back",
 	}) do
 		ok(shot[id], id .. " ran and was shot")
@@ -237,7 +237,7 @@ test("lab auto291: the Auto test over the a291 rows ends by itself, shoots each 
 	-- and single-row GLOW UP still restores GlowSelf to nil
 	local beforeRepeat = shotCount()
 	local m2 = marks(w)
-	local endAt2 = runAuto(w, L, { words = { "a291_hour_open", "a291_glow_supernova", "a291_whatsnew_list" }, exact = true })
+	local endAt2 = runAuto(w, L, { words = { "a291_hour_open", "a291_glow_supernova", "a291_hour_confirm" }, exact = true })
 	eq(shotCount() - beforeRepeat, 3, "repeat run still takes a screenshot per row")
 	local repBad = {}
 	for _, r in ipairs((L.lastAuto and L.lastAuto.results) or {}) do
@@ -280,66 +280,6 @@ test("lab auto291: non-English locale (deDE) still composes exact English WUBER 
 	clean(w)
 end)
 
-test("lab auto291: dual Part C pop-up adapter supports UI.WhatsNew.Hour* contract too", function()
-	local w, c, L, W, shotCount = makeClient()
-	local WN = W.Mod and W.Mod("UI.WhatsNew")
-	ok(type(WN) == "table", "UI.WhatsNew loaded")
-	local f = c.env.CreateFrame("Frame", "WuberHourCardTest", c.env.UIParent)
-	f:SetSize(280, 140)
-	f:SetPoint("CENTER")
-	local function mkFS(parent, txt)
-		local fs = parent:CreateFontString(nil, "OVERLAY")
-		fs:SetFont("Fonts\\FRIZQT__.TTF", 12, "")
-		fs:SetText(txt)
-		return fs
-	end
-	local function mkBtn(txt)
-		local b = c.env.CreateFrame("Button", nil, f)
-		b:SetSize(80, 24)
-		b:SetScript("OnClick", function() end)
-		b.label = mkFS(b, txt)
-		return b
-	end
-	f.title = mkFS(f, "WUBER HOUR at 4:20")
-	f.line = mkFS(f, "67s summons for an hour.")
-	f.join = mkBtn("Join today")
-	f.skip = mkBtn("Not today")
-	f.every = mkBtn("Every day")
-	f:Hide()
-
-	local blockedByConsole = function()
-		local card = W.Driver and W.Driver.ui and W.Driver.ui.console and W.Driver.ui.console.wuberHourCard
-		return card and card:IsVisible() == true
-	end
-	local tickCalls = 0
-	WN.HourCard = function() return f end
-	WN.HourShown = function() return f:IsShown() == true end
-	WN.HourWanted = function() return not blockedByConsole(), blockedByConsole() and "console" or nil end
-	WN.HourBlock = function() return blockedByConsole() and "console" or nil end
-	WN.HourShow = function() f:Show() return true end
-	WN.HourHide = function() f:Hide() end
-	WN.HourTick = function() tickCalls = tickCalls + 1 if not blockedByConsole() then f:Show() return true end return false end
-	local origShowCard = W.Driver.ShowWuberHourCard
-	W.Driver.ShowWuberHourCard = function()
-		if WN.HourShown() then return false end
-		return origShowCard()
-	end
-
-	runAuto(w, L, { words = { "a291_hour_popup", "a291_hour_console" }, exact = true })
-	eq(shotCount(), 2, "UI.WhatsNew popup and console rows both shot")
-	ok(tickCalls >= 2, "UI.WhatsNew.HourTick invoked on both popup and console rows (" .. tickCalls .. ")")
-	local bad = {}
-	for _, r in ipairs((L.lastAuto and L.lastAuto.results) or {}) do
-		if r.kind:find("^verify ") and r.status ~= "pass" and r.status ~= "info" then
-			bad[#bad + 1] = r.kind .. "=" .. tostring(r.status) .. " (" .. tostring(r.detail) .. ")"
-		end
-	end
-	eq(#bad, 0, "UI.WhatsNew.Hour* popup + console zero looks: " .. list(bad, " | "))
-	eq(f:IsShown(), false, "UI.WhatsNew popup hidden after row")
-	eq(#w.errors, 0, "zero Lua errors with UI.WhatsNew.Hour* contract")
-	clean(w)
-end)
-
 test("lab auto291: tools/release.sh and tools/make_release_zip.py exclude lab/ from the player zip", function()
 	local function readAll(rel)
 		local fh = assert(io.open(H.root .. "/" .. rel, "r"))
@@ -350,9 +290,11 @@ test("lab auto291: tools/release.sh and tools/make_release_zip.py exclude lab/ f
 	local relSh = readAll("tools/release.sh")
 	local zipPy = readAll("tools/make_release_zip.py")
 	ok(relSh:find("tools/make_release_zip.py", 1, true) ~= nil, "release.sh builds zip via tools/make_release_zip.py")
-	ok(zipPy:find('git("archive", "--format=zip", "--mtime=@" + ctime, tree, "Wuber")', 1, true) ~= nil,
+	-- (what is exported is said once: Wuber/, less the tests a feature keeps in its own folder)
+	ok(zipPy:find('\nSHIPPED = ("Wuber", ":(exclude,glob)Wuber/Features/*/tests/**")', 1, true) ~= nil, "make_release_zip.py exports only Wuber/")
+	ok(zipPy:find('git("archive", "--format=zip", "--mtime=@" + ctime, tree, *SHIPPED)', 1, true) ~= nil,
 		"make_release_zip.py stamped archive exports only Wuber/")
-	ok(zipPy:find('git("archive", "--format=zip", ref, "Wuber")', 1, true) ~= nil,
+	ok(zipPy:find('git("archive", "--format=zip", ref, *SHIPPED)', 1, true) ~= nil,
 		"make_release_zip.py plain archive exports only Wuber/")
 	ok(zipPy:find("lab", 1, true) ~= nil and zipPy:find('not n.startswith("Wuber/")', 1, true) ~= nil,
 		"make_release_zip.py rejects any file outside Wuber/ or under lab/")

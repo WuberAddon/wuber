@@ -19,7 +19,8 @@ local function memberSaved(me, captain, all)
 end
 
 -- Mia (a Mage) runs the service; Bea is the ticked summoner; Cal is another crew Warlock, NOT ticked.
-local function crew(caster)
+-- choose: "Choose who summons" is on (3.0.0: off, every Warlock of the crew summons, ticked or not).
+local function crew(caster, choose)
 	local w = T.newWorld()
 	local all = { { name = MIA, role = "helper" }, { name = BEA, role = "lock" }, { name = CAL, role = "lock" } }
 	local mia = w:addClient(MIA, { spot = SPOT, class = "MAGE", saved = runnerSaved(MIA,
@@ -29,11 +30,18 @@ local function crew(caster)
 	local cal = w:addClient(CAL, { spot = SPOT, class = "WARLOCK", saved = memberSaved(CAL, MIA, all) })
 	w:group({ MIA, BEA, CAL })
 	T.settle(w)
+	if choose then
+		local DR = mia.W.Drive
+		DR.SetOpt("chooseCaster", true)
+		DR.SetSummoners({ BEA })
+		DR.SetCaster(caster)
+		w:advance(3)
+	end
 	return w, mia, bea, cal
 end
 
 test("r32 j: control, with a main caster set, an unticked crew Warlock does not get the Summon button", function()
-	local w, mia, bea, cal = crew("")
+	local w, mia, bea, cal = crew("", true)
 	ok(bea.W.Drive.MayCast(), "Bea, the ticked summoner, casts")
 	local may, turn = cal.W.Drive.MayCast()
 	ok(not may, "Cal (not ticked) should wait for Bea")
@@ -42,9 +50,19 @@ test("r32 j: control, with a main caster set, an unticked crew Warlock does not 
 end)
 
 test("r32 j: with Whoever clicks first on, an unticked crew Warlock waits for the ticked summoner", function()
-	local w, mia, bea, cal = crew("-")
+	local w, mia, bea, cal = crew("-", true)
 	ok(bea.W.Drive.MayCast(), "Bea, the ticked summoner, may cast")
 	local may, turn = cal.W.Drive.MayCast()
 	ok(not may, "Cal's window says he casts the next summon (his big button reads Summon, not the portal) although only Bea is ticked as summoner; the wizard says 'Any ticked Warlock casts' (caster = " .. tostring(cal.W.Char().caster) .. ", turn = " .. tostring(turn) .. ")")
 	T.clean(w)
+end)
+
+test("r32 j: nobody chose who summons: Cal, a Warlock of the crew like Bea, gets the Summon button too, whatever was ticked in 2.9", function()
+	for _, caster in ipairs({ "", "-" }) do
+		local w, mia, bea, cal = crew(caster)
+		eq(mia.W.Drive.ChoosesCaster(), false, "off by default")
+		ok(bea.W.Drive.MayCast(), "Bea may cast")
+		ok(cal.W.Drive.MayCast(), "and so may Cal")
+		T.clean(w)
+	end
 end)

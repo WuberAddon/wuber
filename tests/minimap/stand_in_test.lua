@@ -1,4 +1,4 @@
--- 2.9.19: another addon (Leatrix Plus) hides the minimap buttons it does not know and puts one of its own there for each, made with
+-- 3.0.0: another addon (Leatrix Plus) hides the minimap buttons it does not know and puts one of its own there for each, made with
 -- LibDBIcon some seconds after login. Its tip tells the player to write to the addon's author; Wuber's own tip stands there instead.
 -- The library and the other addon are stand-ins, written here from what they do.
 -- Loaded by tests/run.lua with its helper table T.

@@ -569,7 +569,7 @@ return function(Hunt)
 	Hunt.promise{
 		id = "b4demand.mini_shows_when_floating_and_open_close",
 		area = "DriverMini",
-		text = "When the big Drive button floats while closed, the mini console hides Pause and shows Open; clicking Open opens your service and shows both Pause and Close.",
+		text = "When the big Drive button floats while closed, the mini console hides Pause and shows Open; clicking Open opens your service and shows both Pause and Stop driving.",
 		source = "Wuber/UI/Driver/Mini.lua:206-243,287-309,405-433",
 		kind = "scenario",
 		needs = { role = "warlock", ride = "none", phone = "closed" },
@@ -592,8 +592,8 @@ return function(Hunt)
 			if not DR(ctx).IsOpen() then
 				ctx:fail("Clicking Open on the floating mini console did not open your service.")
 			end
-			if not m.pause:IsShown() or m.close.label.wuberText ~= "Close" then
-				ctx:fail("After clicking Open on the mini console, Pause is not shown or Close does not say Close.")
+			if not m.pause:IsShown() or m.close.label.wuberText ~= "Stop driving" then
+				ctx:fail("After clicking Open on the mini console, Pause is not shown or the other button does not say Stop driving.")
 			end
 		end,
 	}

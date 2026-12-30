@@ -30,9 +30,6 @@ return function(Hunt)
 		end
 		local st = settingsUp(ctx)
 		if not st then ctx:cannot("/wuber help did not open Settings") end
-		local offer
-		pcall(function() offer = ui(ctx).rcOffer end)
-		if offer and offer.IsShown and offer:IsShown() then ctx:na("the rain check offer card is up over Settings") end
 		ctx.W.UI.OpenSettings(section)
 		ctx:advance(1)
 		ctx:note("open Settings" .. (section and (" " .. section) or ""))
@@ -193,8 +190,9 @@ return function(Hunt)
 				ctx:fail("A rider blocked for not paying is on the Blocked list and the reason is cut off: \"" .. tostring(longRow.why:GetText()) .. "\".")
 			end
 			if shortRow then
-				if shortRow:GetHeight() ~= 50 then
-					ctx:fail("A rider blocked with a one-word reason has a row " .. shortRow:GetHeight() .. " tall instead of the usual 50.")
+				local usual = ctx.W.Theme.ROW.two
+				if shortRow:GetHeight() ~= usual then
+					ctx:fail("A rider blocked with a one-word reason has a row " .. shortRow:GetHeight() .. " tall instead of the usual " .. usual .. ".")
 				end
 				local a, b = R(longRow), R(shortRow)
 				if a and b and a.l == b.l and not (a.b <= b.t + 0.5 or b.b <= a.t + 0.5) then

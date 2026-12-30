@@ -18,7 +18,8 @@ test("r47 e4: leaving and coming back to Home within 0.6 s starts the tips twice
 	local real = r.W.UI.CoachStep
 	r.W.UI.CoachStep = function(i, ...) calls[#calls + 1] = { i = i, t = r.env.GetTime() } return real(i, ...) end
 	r.W.UI.Toggle(true)
-	ok(waitForCoachTimer(w, r), "control: the first-open guide was queued after the splash")
+	r.W.UI.ReplayCoach() -- (Help > Replay: since 3.0.0 the guide comes only when it is asked for)
+	ok(waitForCoachTimer(w, r), "control: the guide was queued after the splash")
 	local t0 = r.env.GetTime()
 	local Coach = r.W.Mod("UI.Coach")
 	-- Settings opened (stops the guide for now) and closed again, 0.1 s apart, inside the 0.6 s delay

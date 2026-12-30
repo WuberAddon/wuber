@@ -1,0 +1,5 @@
+# Old tests of the driver's page that went with its map strip and its sheet. tools/v3/README.md says how a line looks.
+tests/r37/r37_c_headerpin_test.lua  the pin on the map strip over the sheet, clear of the route header: the narrow page has no map any more (tests/v3_slots/old_gaps_ui_rider_confirm_test.lua says so); the wide window's map has nothing over it
+tests/r37/r37_d_pinsheet_test.lua  the same strip: its pin, way and "you" above the top of the sheet. There is no strip and no sheet
+tests/r37/r37_e_pinside_test.lua  the same strip: the pin on the player's side of the route header's box
+tests/r33/r33_f_destpin_test.lua  the same strip: the tip of its pin above the sheet

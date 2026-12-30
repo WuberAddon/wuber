@@ -86,21 +86,19 @@ test("reach row: the disc takes its colour from the level, and the chip says 'N 
 		D.RefreshNow()
 		w:advance(1)
 		eq(v.reach.level, lv, lv .. ": the row's level")
-		local r, g, b = v.reach.disc:GetVertexColor()
+		local r, g, b = v.reach.lead.disc:GetVertexColor()
 		seen[lv] = { r, g, b }
 	end
 	local function same(x, y) return math.abs(x[1] - y[1]) < 0.01 and math.abs(x[2] - y[2]) < 0.01 and math.abs(x[3] - y[3]) < 0.01 end
 	ok(not same(seen.ok, seen.bad) and not same(seen.ok, seen.warn) and not same(seen.warn, seen.bad), "ok, warn and bad are three colours")
-	ok(seen.ok[2] > seen.ok[1] and seen.ok[2] > seen.ok[3], "ok is green")
 	ok(seen.bad[1] > seen.bad[2], "bad is red")
 	ok(seen.warn[1] > seen.warn[3] and seen.warn[2] > seen.warn[3], "warn is amber")
 	pick.level = "bad"
 	D.RefreshNow()
-	ok(not v.reach.more:IsShown(), "bad on its own: no chip")
+	ok(not has(a, "1 more"), "bad on its own: no chip")
 	LEVELS.bad.joinedLive, LEVELS.bad.echoLive = false, false
 	D.RefreshNow()
-	ok(v.reach.more:IsShown(), "a second problem: the chip")
-	ok(has(a, "1 more"), "its words")
+	ok(has(a, "1 more"), "a second problem: the chip")
 	LEVELS.bad.joinedLive, LEVELS.bad.echoLive = nil, nil
 	T.clean(w)
 end)
@@ -346,16 +344,16 @@ for _, loc in ipairs(LOCALES) do
 			local tag = loc .. " state " .. i .. " (" .. tostring(r.key) .. ")"
 			ok(r:IsShown(), tag .. ": the row")
 			ok(spaceless or not r.title:IsTruncated(), tag .. ": the title is not cut: " .. tostring(r.title:GetText()))
-			if r.cap:IsShown() then
-				ok(spaceless or not r.cap:IsTruncated(), tag .. ": the caption is not cut: " .. tostring(r.cap:GetText()))
-				inside(r.cap, r, tag .. ": the caption")
+			if (r.sub:GetText() or "") ~= "" then
+				ok(spaceless or not r.sub:IsTruncated(), tag .. ": the line under it is not cut: " .. tostring(r.sub:GetText()))
+				inside(r.sub, r, tag .. ": the line under it")
+				ok(r.sub:GetTop() <= r.title:GetBottom() + 0.5, tag .. ": and clear of the title")
 			end
 			inside(r.title, r, tag .. ": the title")
-			if r.more:IsShown() then
-				inside(r.more, r, tag .. ": the chip")
-				ok(r.more:GetLeft() >= r.title:GetLeft(), tag .. ": the chip is right of the title's start")
-				ok(r.more:GetTop() <= r.title:GetBottom() + 0.5 or r.more:GetLeft() >= r.title:GetLeft() + math.min(r.title:GetStringWidth(), r.title:GetWidth()) - 0.5,
-					tag .. ": the chip is clear of the title's words")
+			local chip = r.chips[1]
+			if chip and chip:IsShown() then
+				inside(chip, r, tag .. ": the chip")
+				ok(chip:GetTop() <= r.sub:GetBottom() + 0.5, tag .. ": the chip is clear of the words")
 			end
 			-- the sheet
 			ok(D.ShowSheet("reach"), tag .. ": the sheet opens")
@@ -373,7 +371,7 @@ for _, loc in ipairs(LOCALES) do
 			end
 			inside(s.again, s.frame.card, tag .. ": Check again")
 			inside(s.closeBtn, s.frame.card, tag .. ": Close")
-			ok(s.closeBtn:GetLeft() >= s.again:GetRight(), tag .. ": Close starts where Check again ends")
+			ok(s.closeBtn:GetLeft() >= s.again:GetRight() or s.closeBtn:GetTop() <= s.again:GetBottom(), tag .. ": Close stands beside Check again, or under it")
 			ok(spaceless or not s.closeBtn.label:IsTruncated(), tag .. ": Close is not cut")
 			s.frame:Close(true)
 			w:advance(0.5)

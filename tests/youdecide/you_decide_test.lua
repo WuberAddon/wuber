@@ -1,8 +1,7 @@
--- (2.8.0) "You Drive, You Decide" (UI.Driver.Decide): the drivers' first-time setup, one question a page, and the driver
--- console's drag grip (UI.Driver.Mini, Drive.Button). A new driver said setup was a headache: they could not tell how to
--- move the small driver window, and whispering, portal answers, invites and blocking were on without their knowing they
--- could be changed. The setup asks once per character before the first Open (and once after the update to a driver
--- already open); each answer sets the same setting Settings does; Settings marks those rows and can run it again.
+-- (2.8.0) "You Drive, You Decide" (UI.Driver.Decide): the drivers' setup, and the driver console's drag grip (UI.Driver.Mini,
+-- Drive.Button). A new driver said setup was a headache: they could not tell how to move the small driver window, and
+-- whispering, invites and blocking were on without their knowing they could be changed. (3.0.0) One page in place of ten: five rows
+-- of short answers, the current one lit; a click sets the same setting Settings does, at once. It never comes by itself and pauses nobody.
 -- The harness keeps the setup off for older tests (client.youDecide); these tests opt in.
 -- lua tests/run.lua "you decide"
 local T = ...
@@ -13,13 +12,14 @@ local NINE = { "deDE", "frFR", "esES", "esMX", "ptBR", "ruRU", "koKR", "zhCN", "
 
 local function key(name) return (name:lower():gsub("[%s%-]+", " ")) end
 
--- a Warlock driver who has set up driving (no crew rule), the setup on; o.char: their saved char fields; o.locale
+-- a Warlock driver who has set up driving (no crew rule), the setup on; o.char: their saved char fields; o.drive: their saved driver settings; o.locale; o.screen = { width, height }
 local function setup(o)
 	o = o or {}
 	local w = T.newWorld()
 	local char = { captain = "", wizard = true, frontDoor = true }
 	for k, v in pairs(o.char or {}) do char[k] = v end
-	local opts = { spot = "Undercity", class = "WARLOCK", youDecide = true, saved = { Wuber = { chars = { [key(ANA)] = char } } } }
+	local opts = { spot = "Undercity", class = "WARLOCK", youDecide = true, saved = { Wuber = { drive = o.drive and { opts = o.drive }, chars = { [key(ANA)] = char } } } }
+	if o.screen then opts.screenW, opts.screenH = o.screen[1], o.screen[2] end
 	if o.locale then
 		w:setLocale(o.locale)
 		opts.locale = o.locale
@@ -63,11 +63,24 @@ local function asks(w, a)
 	w:advance(20)
 end
 
--- the answer pill showing value v on the page shown now
-local function answerFor(a, v)
-	for _, b in ipairs(card(a).answers) do
-		if b:IsShown() and b.value == v then return b end
+-- the answer showing value v in the row called id
+local function answerFor(a, id, v)
+	for _, r in ipairs(card(a).rows) do
+		for _, b in ipairs(r.id == id and r.seg.buttons or {}) do
+			if b.value == v then return b end
+		end
 	end
+end
+-- the value lit in the row called id (one, no more)
+local function lit(a, id)
+	local n, v = 0, nil
+	for _, r in ipairs(card(a).rows) do
+		for _, b in ipairs(r.id == id and r.seg.buttons or {}) do
+			if H.visible(b) and not b.chosen.hidden then n, v = n + 1, b.value end
+		end
+	end
+	eq(n, 1, id .. ": one answer is lit")
+	return v
 end
 local function click(w, a, f)
 	ok(f ~= nil and H.visible(f), "the button is there to click")
@@ -75,22 +88,35 @@ local function click(w, a, f)
 	w:advance(0.5)
 end
 
-test("you decide: the first Open shows the setup; nothing opens and nothing is sent until it ends; Skip opens", function()
+-- (3.0.0) The first Open asks nothing any more: it opens, and the questions stand in Settings ("Run the setup again").
+-- An Open that waits for the setup's end is still in the setup itself: D.ShowSetup("open").
+test("you decide: the first Open opens at once and asks nothing", function()
 	local w, a, DR, D = setup()
-	ok(D.SetupDue(), "a driver who never saw it: due")
+	ok(D.SetupDue(), "a driver who never saw it")
+	eq(D.SetOnline(true), true, "the first Open opens")
+	w:advance(1)
+	ok(DR.IsOpen() == true, "open")
+	ok(not shown(a), "no setup came")
+	T.clean(w)
+end)
+
+local ASKED = { "autoReply", "autoInvite", "skipLowOffers", "autoBlock", "tellBlocked", "clickersOffline" }
+
+test("you decide: an Open that waits for the setup: nothing opens and nothing is sent until it ends; Done opens", function()
+	local w, a, DR, D = setup()
 	local sent = sends(w, a)
-	eq(D.SetOnline(true), false, "the first Open waits")
+	eq(D.ShowSetup("open"), true, "the setup comes")
 	w:advance(1)
 	ok(shown(a), "the setup shows")
-	eq(D.SetupPage(), 0, "on its first page")
-	ok(H.visible(card(a).start) and H.visible(card(a).skip), "Start and Skip on the first page")
+	eq(D.SetupPage(), 0, "its one page")
+	eq(card(a).done.label:GetText(), a.W.L["Start driving"], "the button says what it does")
 	ok(DR.IsOpen() ~= true, "not open while the setup shows")
 	asks(w, a)
 	eq(sent.count(), 0, "no chat line and no invite while the setup shows")
 	ok(DR.IsOpen() ~= true, "still not open")
-	click(w, a, card(a).skip)
-	ok(not shown(a), "Skip closes the setup")
-	ok(DR.IsOpen() == true, "Skip opens (the Open that waited): driving starts when it ends")
+	click(w, a, card(a).done)
+	ok(not shown(a), "Done closes the setup")
+	ok(DR.IsOpen() == true, "Done opens (the Open that waited): driving starts when it ends")
 	eq(a.W.Char().youDecide, D.SETUP_VERSION, "seen, saved on the character")
 	-- shown once
 	D.SetOnline(false, nil, true)
@@ -101,291 +127,200 @@ test("you decide: the first Open shows the setup; nothing opens and nothing is s
 	T.clean(w)
 end)
 
-test("you decide: Skip keeps every default; the x counts as Skip", function()
+test("you decide: only looking and pressing Done keeps every default, and they were lit; the x does the same", function()
 	local w, a, DR, D = setup()
 	local before = {}
-	for _, k in ipairs({ "autoReply", "answerPortals", "autoInvite", "skipLowOffers", "autoBlock", "tellBlocked", "clickersOffline" }) do before[k] = DR.opts()[k] end
-	D.SetOnline(true)
+	for k, v in pairs(DR.opts()) do before[k] = v end
+	D.ShowSetup("open")
 	w:advance(1)
-	click(w, a, card(a).skip)
-	for k, v in pairs(before) do eq(DR.opts()[k], v, k .. " kept") end
+	eq(lit(a, "reply"), DR.OPT_DEFAULTS.autoReply) eq(lit(a, "invite"), DR.OPT_DEFAULTS.autoInvite)
+	eq(lit(a, "price"), DR.OPT_DEFAULTS.skipLowOffers) eq(lit(a, "clickers-none"), DR.OPT_LATE.clickersOffline)
+	eq(lit(a, "leavers"), "quiet", "blocked, without a word")
+	click(w, a, card(a).done)
+	for k, v in pairs(DR.opts()) do eq(before[k], v, k .. " kept") end
 	for _, k in ipairs({ "autoReply", "answerPortals", "autoInvite", "skipLowOffers", "autoBlock", "tellBlocked", "clickersOffline" }) do
-				local def = DR.OPT_DEFAULTS[k]
+		local def = DR.OPT_DEFAULTS[k]
 		if def == nil then def = DR.OPT_LATE[k] end
 		eq(DR.Opt(k), def, k .. " is the default")
 	end
 	T.clean(w)
-	-- the x, mid-way: what was answered stays, the rest as it was, and driving starts
+	-- the x, after one answer: that one stays, the rest as it was, and driving starts
 	local w2, a2, DR2, D2 = setup()
-	D2.SetOnline(true)
+	D2.ShowSetup("open")
 	w2:advance(1)
-	click(w2, a2, card(a2).start)
-	eq(D2.SetupPage(), "reply", "the first question")
-	click(w2, a2, answerFor(a2, false))
+	click(w2, a2, answerFor(a2, "reply", false))
 	click(w2, a2, card(a2).close)
 	ok(not shown(a2), "the x closes it")
 	eq(DR2.opts().autoReply, false, "the answer given is kept")
 	eq(DR2.opts().autoInvite ~= false, true, "the rest as it was")
-	ok(DR2.IsOpen() == true, "the x opens, as Skip does")
+	ok(DR2.IsOpen() == true, "the x opens, as Done does")
 	ok(not D2.SetupDue(), "seen")
 	T.clean(w2)
 end)
 
-test("you decide: the Drive tab's Open pill shows the setup with no advert (the secure go button stays off it)", function()
+test("you decide: the Drive tab's Open pill opens at the first click, with no setup in the way", function()
 	local w, a, DR, D = setup()
 	T.openDrive(a)
 	a.W.UI.ShowDrive("console")
 	w:advance(1)
-	eq(D.AdvertTarget("go"), nil, "no advert overlay over Open while the setup is due")
-	local sent = sends(w, a)
 	T.clickGo(a)
 	w:advance(1)
-	ok(shown(a), "the click showed the setup")
-	ok(DR.IsOpen() ~= true, "not open")
-	eq(sent.count(), 0, "no advert went out")
+	ok(not shown(a), "no setup")
+	ok(DR.IsOpen() == true, "open")
 	T.clean(w)
 end)
 
-test("you decide: every answer sets the real setting (and the SETTINGS event Settings sends); the count; Start driving", function()
+-- Settings, Driving (as tests/buttons/b7_settings_effect_test.lua opens it)
+local function openDriving(a)
+	local W = a.W
+	W.SetAdvanced(true)
+	if not W.UI.state or not W.UI.state.win or not W.UI.state.win:IsShown() then
+		W.UI.Toggle(true)
+		a.world:advance(1)
+	end
+	W.UI.OpenSettings("drive")
+	a.world:advance(1)
+	return W.UI.settings
+end
+
+test("you decide: every answer sets the real setting, sends the SETTINGS event Settings sends, and Settings shows the same", function()
 	local w, a, DR, D = setup()
+	openDriving(a)
+	local Pages = a.W.Mod("UI.Settings.Pages")
 	local fired = {}
 	a.W.Listen("SETTINGS", function(k) fired[#fired + 1] = k end)
-	D.SetOnline(true)
+	D.ShowSetup("again")
 	w:advance(1)
-	click(w, a, card(a).start)
-	eq(D.SetupPage(), "reply", "1: whisper back")
-	eq(card(a).count:GetText(), a.W.Lf("%d of %d", 1, 10), "1 of 10")
-	ok(card(a).where:GetText():find(a.W.L["Whisper back to public requests"], 1, true), "names the setting: " .. tostring(card(a).where:GetText()))
-	eq(card(a).where:GetText(), a.W.Lf("Change this any time in Settings (Advanced): %s", a.W.L["Whisper back to public requests"]), "a row Advanced mode shows: says so")
-	click(w, a, answerFor(a, true))
-	eq(DR.opts().autoReply, true, "whisper back: on")
-	eq(D.SetupPage(), "portals", "2: portal requests (asked while whisper back is on)")
-	eq(card(a).count:GetText(), a.W.Lf("%d of %d", 2, 10), "2 of 10")
-	click(w, a, answerFor(a, false))
-	eq(DR.opts().answerPortals, false, "portal requests: off")
-	eq(D.SetupPage(), "invite", "3: invites")
-	click(w, a, answerFor(a, false))
-	eq(DR.opts().autoInvite, false, "invites: off")
-	eq(D.SetupPage(), "price", "4: offers below my price")
-	click(w, a, answerFor(a, false))
-	eq(DR.opts().skipLowOffers, false, "answer anyway: skipLowOffers off")
-	eq(D.SetupPage(), "leavers", "5: riders who leave without paying")
-	ok(H.visible(card(a).note), "the note: Wuber's own list, Undo")
-	click(w, a, answerFor(a, "quiet"))
-	eq(DR.opts().autoBlock, true, "block quietly: blocks")
-	eq(DR.opts().tellBlocked, false, "block quietly: no whisper")
-	eq(D.SetupPage(), "clickers-what", "6: what a summon needs")
-	click(w, a, card(a).finish)
-	eq(D.SetupPage(), "clickers-where", "7: where clickers come from")
-	click(w, a, card(a).finish)
-	eq(D.SetupPage(), "clickers-none", "8: clickers offline")
-	click(w, a, answerFor(a, true))
-	eq(DR.opts().clickersOffline, true, "keep driving with clickers offline: on")
-	eq(D.SetupPage(), "window", "9: the driver window")
-	ok(H.visible(card(a).sample), "the grip as the window shows it")
-	eq(card(a).finish.label:GetText(), a.W.L["Next"], "Next")
-	click(w, a, card(a).finish)
-	eq(D.SetupPage(), "ready", "10: ready")
-	eq(card(a).count:GetText(), a.W.Lf("%d of %d", 10, 10), "10 of 10")
-	eq(card(a).finish.label:GetText(), a.W.L["Start driving"], "the Open waits: Start driving")
-	local all = table.concat(fired, " ")
-	for _, k in ipairs({ "drive.autoReply", "drive.answerPortals", "drive.autoInvite", "drive.skipLowOffers", "drive.autoBlock", "drive.tellBlocked", "drive.clickersOffline" }) do
-		ok(all:find(k, 1, true), "the same SETTINGS event as Settings: " .. k)
+	local ROWS = {
+		{ "reply", "drive.autoReply", { false, true } }, { "invite", "drive.autoInvite", { false, true } },
+		{ "price", "drive.skipLowOffers", { false, true } }, { "leavers", "drive.leavers", { "tell", "off", "quiet" } },
+		{ "clickers-none", "drive.clickersOffline", { true, false } },
+	}
+	for _, r in ipairs(ROWS) do
+		for _, v in ipairs(r[3]) do
+			click(w, a, answerFor(a, r[1], v))
+			eq(lit(a, r[1]), v, r[1] .. ": lit")
+			eq(Pages.Value(r[2]), v, r[1] .. ": what Settings shows")
+			ok(shown(a), r[1] .. ": the page stays")
+		end
 	end
-	click(w, a, card(a).finish)
+	local all = table.concat(fired, " ")
+	for _, k in ipairs(ASKED) do ok(all:find("drive." .. k, 1, true), "the same SETTINGS event as Settings: " .. k) end
+	click(w, a, card(a).done)
 	ok(not shown(a), "ended")
-	ok(DR.IsOpen() == true, "driving started")
+	ok(DR.IsOpen() ~= true, "nobody pressed Open")
 	T.clean(w)
 end)
 
-test("you decide: the price page says what the setting does (skipLowOffers on: skipped; off: answered at the driver's own price)", function()
+test("you decide: the price row does what it says (skipLowOffers on: skipped; off: answered at the driver's own price)", function()
 	local w, a, DR, D = setup()
 	D.ShowSetup("again")
 	w:advance(1)
-	click(w, a, card(a).start)
-	click(w, a, answerFor(a, true))
-	click(w, a, answerFor(a, true))
-	click(w, a, answerFor(a, true))
-	eq(D.SetupPage(), "price", "the price page")
 	DR.char().price = 10000 -- 1g
-	ok(H.visible(card(a).note), "the note says the answered riders are asked the driver's own price")
-	ok(card(a).note:GetText():find(a.W.L["Lowest price I accept"], 1, true), "and names the lowest price setting")
-	eq(answerFor(a, true).label:GetText(), a.W.Lf("%s (recommended)", a.W.L["Yes, skip offers below my price"]), "skipping is today's default")
+	eq(lit(a, "price"), true, "skipping is today's default")
 	ok(DR.OfferBelowPrice("LF summon to Undercity 50s", "Undercity"), "on: a request naming 50s is skipped")
-	click(w, a, answerFor(a, false))
+	local tell = answerFor(a, "price", false)
+	ok(tostring(tell.wuberTip.text):find(a.W.L["Lowest price I accept"], 1, true), "the tooltip names the lowest price setting")
+	click(w, a, tell)
 	eq(DR.opts().skipLowOffers, false, "off")
 	ok(not DR.OfferBelowPrice("LF summon to Undercity 50s", "Undercity"), "off: answered, at the driver's own price")
-	eq(DR.OfferVerdict(5000, "Undercity"), nil, "off, no lowest price: no lower deal (the normal price)")
-	click(w, a, card(a).back)
-	click(w, a, answerFor(a, true))
+	eq(DR.OfferVerdict(5000, "Undercity"), "tell", "off, no lowest price: no lower deal, they hear the normal price before any invite (3.0.0)")
+	click(w, a, answerFor(a, "price", true))
 	eq(DR.opts().skipLowOffers, true, "back on")
 	T.clean(w)
 end)
 
-test("you decide: the clickers page asks Keep driving with clickers offline and says it is an Advanced setting", function()
+test("you decide: the clickers row is Keep driving with clickers offline, there and back", function()
 	local w, a, DR, D = setup()
 	D.ShowSetup("again")
 	w:advance(1)
 	eq(DR.opts().clickersOffline ~= true, true, "off to begin with (today's default)")
-	click(w, a, card(a).start)
-	for _ = 1, 12 do
-		if D.SetupPage() == "clickers-none" then break end
-		local first = card(a).answers[1]
-		click(w, a, H.visible(first) and first or card(a).finish)
-	end
-	eq(D.SetupPage(), "clickers-none", "the page")
-	eq(answerFor(a, false).label:GetText(), a.W.Lf("%s (recommended)", a.W.L["Wait until two clickers are back"]), "waiting is today's default")
-	eq(answerFor(a, true).label:GetText(), a.W.L["Keep driving with clickers offline"], "the other answer is the setting's own name")
-	eq(card(a).where:GetText(), a.W.Lf("Change this any time in Settings (Advanced): %s", a.W.L["Keep driving with clickers offline"]), "says Settings, Advanced")
-	click(w, a, answerFor(a, true))
+	eq(answerFor(a, "clickers-none", lit(a, "clickers-none")).label:GetText(), a.W.L["Wait for them"], "waiting is lit")
+	click(w, a, answerFor(a, "clickers-none", true))
 	eq(DR.opts().clickersOffline, true, "on")
-	eq(D.SetupPage(), "window", "the next page")
-	click(w, a, card(a).back)
-	ok(answerFor(a, true).chosen, "the answer given is the chosen one")
-	click(w, a, answerFor(a, false))
+	click(w, a, answerFor(a, "clickers-none", false))
 	eq(DR.opts().clickersOffline, false, "off again")
 	T.clean(w)
 end)
 
-test("you decide: the two clickers pages are info only: they set nothing, name the tab, and Got it goes on", function()
-	local w, a, DR, D = setup()
+test("you decide: five rows and no more: portal requests, clicker pages and the window are left to Settings, and stay as they were", function()
+	local w, a, DR, D = setup({ drive = { answerPortals = false } })
 	D.ShowSetup("again")
 	w:advance(1)
-	click(w, a, card(a).start)
-	for _ = 1, 8 do
-		if D.SetupPage() == "clickers-what" then break end
-		click(w, a, card(a).answers[1])
-	end
-	local snap = {}
-	for k, v in pairs(DR.opts()) do snap[k] = v end
-	eq(D.SetupPage(), "clickers-what", "the first info page")
-	ok(not answerFor(a, true) and not answerFor(a, false), "no answers")
-	eq(card(a).finish.label:GetText(), a.W.L["Got it"], "Got it")
-	eq(card(a).where:GetText(), a.W.Lf("Find this in the %s tab.", a.W.L["Drive"]), "the tab")
-	click(w, a, card(a).finish)
-	eq(D.SetupPage(), "clickers-where", "the second info page")
-	ok(card(a).line:GetText():find(a.W.L["Crew"], 1, true), "names Crew")
-	ok(card(a).line:GetText():find(a.W.L["Add anyway"], 1, true), "names Add anyway")
-	ok(card(a).note:GetText():find(a.W.L["I need clickers"], 1, true), "names I need clickers")
-	ok(card(a).note:GetText():find(a.W.L["Raid summons"], 1, true), "names Raid summons")
-	click(w, a, card(a).finish)
-	eq(D.SetupPage(), "clickers-none", "on to the question")
-	for k, v in pairs(DR.opts()) do eq(snap[k], v, "the info pages changed nothing: " .. k) end
+	local ids = {}
+	for i, r in ipairs(card(a).rows) do ids[i] = r.id end
+	eq(table.concat(ids, " "), "reply invite price leavers clickers-none")
+	for _, r in ipairs(card(a).rows) do click(w, a, r.seg.buttons[2]) end
+	eq(DR.opts().answerPortals, false, "never touched")
+	eq(#card(a).rows, 5, "whisper back off takes no row away")
+	click(w, a, answerFor(a, "leavers", "off"))
+	eq(DR.opts().autoBlock, false, "Let it go: no blocking")
 	T.clean(w)
 end)
 
-test("you decide: the last page lists what was chosen; Done when nothing waits", function()
-	local w, a, DR, D = setup()
-	D.ShowSetup("again")
-	w:advance(1)
-	click(w, a, card(a).start)
-	click(w, a, answerFor(a, true)) -- whisper back: yes
-	click(w, a, answerFor(a, false)) -- portals: no
-	click(w, a, answerFor(a, true)) -- invite: yes
-	click(w, a, answerFor(a, false)) -- price: answer anyway
-	click(w, a, answerFor(a, "off")) -- leavers: nothing
-	click(w, a, card(a).finish)
-	click(w, a, card(a).finish)
-	click(w, a, answerFor(a, false)) -- wait for clickers
-	click(w, a, card(a).finish) -- window: Next
-	eq(D.SetupPage(), "ready", "the last page")
-	local lines = {}
-	for _, fs in ipairs(card(a).sums) do if H.visible(fs) then lines[#lines + 1] = fs:GetText() end end
-	eq(#lines, 6, "one line for each answered setting")
-	eq(lines[1], a.W.Lf("Whisper back: %s", a.W.L["Yes"]), "whisper back")
-	eq(lines[2], a.W.Lf("Portal requests: %s", a.W.L["No"]), "portals")
-	eq(lines[3], a.W.Lf("Invite riders: %s", a.W.L["Yes"]), "invite")
-	eq(lines[4], a.W.Lf("Offers below my price: %s", a.W.L["Answered at my price"]), "price")
-	eq(lines[5], a.W.Lf("Riders who leave: %s", a.W.L["Do nothing"]), "leavers")
-	eq(lines[6], a.W.Lf("Clickers offline: %s", a.W.L["Wait for two clickers"]), "clickers")
-	eq(card(a).finish.label:GetText(), a.W.L["Done"], "nothing waits: Done")
-	ok(not H.visible(card(a).where), "no 'change this' line on the last page")
-	ok(not answerFor(a, true) and not answerFor(a, false), "no answers on it")
-	click(w, a, card(a).finish)
-	ok(not shown(a), "Done ends it")
-	T.clean(w)
-end)
-
-test("you decide: Do nothing turns blocking off; with whisper back off the portal page is not asked (9 pages); Back walks back", function()
-	local w, a, DR, D = setup()
-	D.ShowSetup("again")
-	w:advance(1)
-	click(w, a, card(a).start)
-	click(w, a, answerFor(a, false))
-	eq(DR.opts().autoReply, false, "whisper back: off")
-	eq(D.SetupPage(), "invite", "the portal page is skipped (Settings greys it too)")
-	eq(card(a).count:GetText(), a.W.Lf("%d of %d", 2, 9), "2 of 9")
-	click(w, a, answerFor(a, true))
-	click(w, a, answerFor(a, true))
-	click(w, a, answerFor(a, "off"))
-	eq(DR.opts().autoBlock, false, "Do nothing: no blocking")
-	eq(D.SetupPage(), "clickers-what", "on to the clickers pages")
-	-- Back all the way: clickers-what, leavers, price, invite, then (portals skipped) whisper back, then the start
-	click(w, a, card(a).back)
-	eq(D.SetupPage(), "leavers", "Back: leavers")
-	click(w, a, card(a).back)
-	eq(D.SetupPage(), "price", "Back: price")
-	click(w, a, card(a).back)
-	eq(D.SetupPage(), "invite", "Back: invites")
-	click(w, a, card(a).back)
-	eq(D.SetupPage(), "reply", "Back: whisper back (the portal page is still not asked)")
-	click(w, a, card(a).back)
-	eq(D.SetupPage(), 0, "Back: the first page")
-	eq(DR.opts().autoReply, false, "Back changed nothing")
-	eq(DR.opts().autoBlock, false, "Back changed nothing else")
-	T.clean(w)
-end)
-
-test("you decide: Back on the portal page goes to whisper back, the answer kept", function()
-	local w, a, DR, D = setup()
-	D.ShowSetup("open")
-	w:advance(1)
-	click(w, a, card(a).start)
-	click(w, a, answerFor(a, true))
-	eq(D.SetupPage(), "portals", "on the portal page")
-	click(w, a, card(a).back)
-	eq(D.SetupPage(), "reply", "back on whisper back")
-	ok(answerFor(a, true).chosen, "the answer given is the one marked as chosen")
-	T.clean(w)
-end)
-
-test("you decide: today's default is marked (recommended) and the current value is the chosen one (drivers from before)", function()
+test("you decide: a driver from before sees their own choices lit, not the defaults", function()
 	local w, a, DR, D = setup()
 	DR.SetOpt("autoInvite", false)
 	DR.SetOpt("tellBlocked", true)
 	D.ShowSetup("open")
 	w:advance(1)
-	click(w, a, card(a).start)
-	click(w, a, answerFor(a, true))
-	click(w, a, answerFor(a, true))
-	eq(D.SetupPage(), "invite", "invites")
-	local yes, no = answerFor(a, true), answerFor(a, false)
-	eq(yes.label:GetText(), a.W.Lf("%s (recommended)", a.W.L["Yes, invite Grimble"]), "the default is marked")
-	eq(no.label:GetText(), a.W.L["No, I'll invite myself"], "the other is not")
-	ok(no.chosen and no.style == "violet", "their current value (off) is the chosen one")
-	ok(not yes.chosen and yes.style == "dark", "the default is not shown as chosen")
-	click(w, a, no)
-	eq(D.SetupPage(), "price", "offers below my price")
-	click(w, a, answerFor(a, true))
-	eq(D.SetupPage(), "leavers", "leavers")
-	ok(answerFor(a, "tell").chosen, "Block and tell them: their current value")
-	eq(answerFor(a, "quiet").label:GetText(), a.W.Lf("%s (recommended)", a.W.L["Block quietly"]), "Block quietly: the default")
-	eq(answerFor(a, "tell").label:GetText(), a.W.L["Block and tell them"], "Block and tell them: not marked")
+	eq(lit(a, "invite"), false, "their current value (off)")
+	eq(lit(a, "leavers"), "tell", "Block and tell them: their current value")
+	eq(lit(a, "reply"), true, "never changed: the default")
+	click(w, a, card(a).done)
+	eq(DR.opts().autoInvite, false, "kept") eq(DR.opts().tellBlocked, true, "kept")
 	T.clean(w)
 end)
 
-test("you decide: a driver open from before the update is paused at login, sees it once, its end resumes", function()
-	local w, a, DR, D = setup({ char = { drive = true } })
+-- (3.0.0) Nothing comes by itself: a driver who was open before the update stays open, with their own price and their own choices, and the
+-- setup waits in Settings.
+test("you decide: a driver open from before the update stays open at login: no setup, no pause, their own price and choices", function()
+	local CHOICES = { "autoReply", "answerPortals", "autoInvite", "skipLowOffers", "autoBlock", "tellBlocked", "clickersOffline" }
+	local own = { { name = "nothing ever changed", drive = {} },
+		{ name = "everything the other way", drive = { autoReply = false, answerPortals = false, autoInvite = false, skipLowOffers = false, autoBlock = true, tellBlocked = true, clickersOffline = true } } }
+	for _, how in ipairs(own) do
+		local char = { drive = true, price = 23400, dest = "Undercity" }
+		local w, a, DR, D = setup({ char = char, drive = how.drive })
+		w:advance(30)
+		ok(not shown(a), how.name .. ": no setup after login")
+		eq(DR.IsOpen(), true, how.name .. ": still open")
+		ok(DR.IsPaused() ~= true, how.name .. ": not paused")
+		eq(a.W.Char().youDecideHeld, nil, how.name .. ": nor held")
+		eq(DR.PriceFor("Undercity"), 23400, how.name .. ": their own price")
+		for _, k in ipairs(CHOICES) do
+			local want = how.drive[k]
+			if want == nil then want = DR.OPT_DEFAULTS[k] end
+			if want == nil then want = DR.OPT_LATE[k] end
+			eq(DR.Opt(k), want, how.name .. ": " .. k)
+		end
+		-- and they serve riders as they chose: who asks is invited by itself, or is not
+		local sent = sends(w, a)
+		asks(w, a)
+		eq(#w.invites > sent.invites0, how.drive.autoInvite ~= false, how.name .. ": riders who ask are invited by themselves")
+		-- a reload changes nothing of it
+		a = w:reload(a)
+		a.youDecide = true -- (the fake game keeps the setup away from every client that does not ask for it)
+		w:advance(30)
+		ok(not shown(a) and a.W.Drive.IsOpen() == true and a.W.Drive.IsPaused() ~= true, how.name .. ": the same after a reload")
+		eq(a.W.Drive.PriceFor("Undercity"), 23400, how.name .. ": and the price")
+		-- the next Open asks nothing either
+		a.W.Driver.SetOnline(false, nil, true)
+		w:advance(1)
+		eq(a.W.Driver.SetOnline(true), true, how.name .. ": the next Open opens")
+		w:advance(1)
+		ok(not shown(a), how.name .. ": no setup")
+		eq(a.W.Drive.IsOpen(), true, how.name .. ": open")
+		eq(a.W.Drive.PriceFor("Undercity"), 23400, how.name .. ": the price is as it was")
+		T.clean(w)
+	end
+end)
+
+test("you decide: a driver whom 2.9.9 left paused for the setup takes riders again after the update", function()
+	local w, a, DR, D = setup({ char = { drive = true, paused = true, youDecideHeld = true } })
 	w:advance(5)
-	ok(shown(a), "the setup came after login")
-	ok(DR.IsPaused() == true, "paused while it shows (nothing is sent)")
-	eq(a.W.Char().youDecideHeld, true, "held is saved (a logout keeps it right)")
-	local sent = sends(w, a)
-	asks(w, a)
-	eq(sent.count(), 0, "nothing whispered or invited while it shows")
-	click(w, a, card(a).skip)
-	ok(DR.IsPaused() ~= true, "the end: riders again")
-	ok(DR.IsOpen() == true, "still open")
+	ok(not shown(a), "no setup")
+	eq(DR.IsOpen(), true, "open")
+	ok(DR.IsPaused() ~= true, "and not paused")
 	eq(a.W.Char().youDecideHeld, nil, "held cleared")
 	T.clean(w)
 end)
@@ -402,20 +337,7 @@ test("you decide: helpers, raid summons and drivers who saw it never get it", fu
 	T.clean(w2)
 end)
 
--- Settings, Driving (as tests/buttons/b7_settings_effect_test.lua opens it)
-local function openDriving(a)
-	local W = a.W
-	W.SetAdvanced(true)
-	if not W.UI.state or not W.UI.state.win or not W.UI.state.win:IsShown() then
-		W.UI.Toggle(true)
-		a.world:advance(1)
-	end
-	W.UI.OpenSettings("drive")
-	a.world:advance(1)
-	return W.UI.settings
-end
-
-test("you decide: Settings' Run the setup again shows it (also when seen); open, it pauses until the end", function()
+test("you decide: Settings' Run the setup again shows it (also when seen); a driver who is open drives on", function()
 	local w, a, DR, D = setup({ char = { youDecide = 1 } })
 	DR.SetOpen(true)
 	w:advance(1)
@@ -428,27 +350,26 @@ test("you decide: Settings' Run the setup again shows it (also when seen); open,
 	a:clickOn(b)
 	w:advance(1)
 	ok(shown(a), "the setup shows again")
-	ok(DR.IsPaused() == true, "a driver who is open is paused while it shows")
+	ok(DR.IsPaused() ~= true, "a driver who is open is not paused by it")
 	asks(w, a)
-	eq(sent.count(), 0, "nothing whispered or invited while it shows")
-	click(w, a, card(a).start)
-	click(w, a, answerFor(a, false))
+	ok(sent.count() > 0, "riders who ask are served while it shows")
+	click(w, a, answerFor(a, "reply", false))
 	eq(DR.opts().autoReply, false, "the answer is the setting")
 	local sw = st.controls["drive.autoReply"]
 	eq(sw.on, false, "Settings' switch follows (one source of truth)")
 	click(w, a, card(a).close)
-	ok(DR.IsPaused() ~= true, "riders again")
-	ok(DR.IsOpen() == true, "still open")
+	ok(DR.IsPaused() ~= true and DR.IsOpen() == true, "still open")
 	T.clean(w)
 end)
 
 test("you decide: in Settings the rows the setup asks about carry its mark over their bold names", function()
 	local w, a, DR, D = setup({ char = { youDecide = 1 } })
+	DR.SetOpt("clickersOffline", true) -- (3.0.0: its row stands for whoever has it on, as the setup's answer does)
 	local st = openDriving(a)
 	local want = {
 		[a.W.L["Invite riders who whisper me"]] = true, [a.W.L["Whisper back to public requests"]] = true,
-		[a.W.L["Also answer portal requests"]] = true, [a.W.L["Riders who leave without paying"]] = true,
-		[a.W.L["Lock the big button"]] = true, [a.W.L["Skip requests that offer less than my price"]] = true,
+		[a.W.L["Riders who leave without paying"]] = true,
+		[a.W.L["Lowest price I accept"]] = true,
 		[a.W.L["Keep driving with clickers offline"]] = true,
 	}
 	local seen = 0
@@ -464,7 +385,7 @@ test("you decide: in Settings the rows the setup asks about carry its mark over 
 		ok(mr and tr and mr.b >= tr.b + tr.h - 0.5, name .. ": the mark is over the name")
 		ok(mr.l >= H.rect(r).l and mr.l + mr.w <= H.rect(r).l + H.rect(r).w + 0.5, name .. ": the mark inside its row")
 	end
-	eq(seen, 7, "seven rows marked")
+	eq(seen, 5, "five rows marked")
 	for name in pairs(want) do ok(false, "not marked: " .. name) end
 	T.clean(w)
 end)
@@ -534,86 +455,96 @@ test("you decide: a locked button has no grip; in a fight the grip moves nothing
 	T.clean(w)
 end)
 
--- every shown line of the page whole and inside it; nothing overlaps
+-- every shown word of the page whole and inside it; nothing overlaps, nothing scrolls
 local function checkPage(a, what)
 	local c = card(a)
 	ok(c and H.visible(c), what .. ": shows")
 	local cr = H.rect(c)
 	local sr = H.rect(a.env.UIParent)
 	ok(cr.l >= sr.l - 0.5 and cr.l + cr.w <= sr.l + sr.w + 0.5 and cr.b >= sr.b - 0.5 and cr.b + cr.h <= sr.b + sr.h + 0.5, what .. ": on screen")
-	local texts = { c.title, c.line, c.note, c.where, c.count, c.sums[1], c.sums[2], c.sums[3], c.sums[4], c.sums[5], c.sums[6] }
-	for _, fs in ipairs(texts) do
-		if H.visible(fs) then
-			local t = tostring(fs:GetText())
-			local okT, isT = pcall(fs.IsTruncated, fs)
-			local tr = H.truncation(fs)
-			ok(not ((tr and tr.stale) or (okT and isT)), what .. ": cut: " .. t)
-			local r = H.rect(fs)
-			ok(r and r.l >= cr.l - 0.5 and r.l + r.w <= cr.l + cr.w + 0.5 and r.b >= cr.b - 0.5, what .. ": inside: " .. t)
+	eq(c.column.scroll.max, 0, what .. ": nothing to scroll")
+	local function inside(f, name)
+		local r = H.rect(f)
+		ok(r and r.l >= cr.l - 0.5 and r.l + r.w <= cr.l + cr.w + 0.5 and r.b >= cr.b - 0.5, what .. ": inside: " .. name)
+	end
+	local texts, stack = { c.title, c.intro }, { c.title, c.intro }
+	for _, r in ipairs(c.rows) do
+		texts[#texts + 1] = r.line
+		stack[#stack + 1] = r
+		ok(H.visible(r.art) and H.visible(r.line) and H.visible(r.seg), what .. ": the row shows: " .. r.id)
+		inside(r.art, r.id)
+		local lr, gr, ar = H.rect(r.line), H.rect(r.seg), H.rect(r.art)
+		ok(lr.b >= gr.b + gr.h - 0.5, what .. ": the line clear of its answers: " .. r.id)
+		ok(ar.l + ar.w <= lr.l + 0.5, what .. ": the picture clear of the line: " .. r.id)
+		ok(ar.l + ar.w <= gr.l + 0.5 or ar.b >= gr.b + gr.h - 0.5, what .. ": the picture clear of the answers: " .. r.id)
+		for i, b in ipairs(r.seg.buttons) do
+			texts[#texts + 1] = b.label
+			inside(b, r.id .. " " .. i)
+			local before = i > 1 and H.rect(r.seg.buttons[i - 1])
+			local me = H.rect(b)
+			ok(not before or before.l + before.w <= me.l + 0.5 or before.b >= me.b + me.h - 0.5, what .. ": the answers side by side: " .. r.id)
 		end
 	end
-	-- the stack, top to bottom: the line, the note, the answers, the grip, the setting's name, the foot
-	local stack = {}
-	for _, f in ipairs({ c.art, c.line, c.note, c.answers[1], c.answers[2], c.answers[3], c.sums[1], c.sums[2], c.sums[3], c.sums[4], c.sums[5], c.sums[6], c.sample, c.where }) do
-		if H.visible(f) then stack[#stack + 1] = f end
+	texts[#texts + 1], stack[#stack + 1] = c.done.label, c.done
+	for _, fs in ipairs(texts) do
+		local t = tostring(fs:GetText())
+		ok(H.visible(fs), what .. ": shown: " .. t)
+		local okT, isT = pcall(fs.IsTruncated, fs)
+		local tr = H.truncation(fs)
+		ok(not ((tr and tr.stale) or (okT and isT)), what .. ": cut: " .. t)
+		inside(fs, t)
 	end
-	for _, b in ipairs({ c.start, c.back }) do if H.visible(b) then stack[#stack + 1] = b break end end
 	for i = 2, #stack do
 		local up, dn = H.rect(stack[i - 1]), H.rect(stack[i])
 		ok(up.b >= dn.b + dn.h - 0.5, what .. ": item " .. (i - 1) .. " clear of item " .. i)
 	end
-	local tt, ct = H.rect(c.title), H.rect(c.count)
-	if H.visible(c.count) then ok(tt.l + math.min(tt.w, (tonumber(c.title:GetStringWidth()) or tt.w)) <= ct.l + ct.w - (tonumber(c.count:GetStringWidth()) or 0) + 0.5, what .. ": the title clear of the count") end
-	for _, b in ipairs({ c.answers[1], c.answers[2], c.answers[3], c.start, c.skip, c.back, c.finish }) do
-		if H.visible(b) then
-			local okT, isT = pcall(b.label.IsTruncated, b.label)
-			ok(not (okT and isT), what .. ": button words cut: " .. tostring(b.label:GetText()))
-			local r = H.rect(b)
-			ok(r.l >= cr.l - 0.5 and r.l + r.w <= cr.l + cr.w + 0.5 and r.b >= cr.b - 0.5, what .. ": button inside: " .. tostring(b.label:GetText()))
-		end
-	end
-	if H.visible(c.start) and H.visible(c.skip) then
-		local s, k = H.rect(c.start), H.rect(c.skip)
-		ok(s.l + s.w <= k.l + 0.5 or s.b >= k.b + k.h - 0.5, what .. ": Start clear of Skip")
-	end
-	if H.visible(c.back) and H.visible(c.finish) then
-		local s, k = H.rect(c.back), H.rect(c.finish)
-		ok(s.l + s.w <= k.l + 0.5, what .. ": Back clear of the last button")
-	end
 end
 
--- every page: the first, then each of the ten (whisper back on, so all are asked); the ask pages answered with their first answer
+-- the page as it comes, and with the last answer of every row lit
 local function everyPage(w, a, D, what)
 	D.ShowSetup("open")
 	w:advance(1)
-	checkPage(a, what .. " first page")
-	click(w, a, card(a).start)
-	for _ = 1, 12 do
-		local id = D.SetupPage()
-		checkPage(a, what .. " " .. tostring(id))
-		if id == "ready" then break end
-		local first = card(a).answers[1]
-		click(w, a, H.visible(first) and first or card(a).finish)
-	end
-	eq(D.SetupPage(), "ready", what .. ": reached the last page")
+	checkPage(a, what)
+	for _, r in ipairs(card(a).rows) do click(w, a, r.seg.buttons[#r.seg.buttons]) end
+	checkPage(a, what .. ", all changed")
 end
 
-test("you decide: every page fits in English", function()
+test("you decide: the page fits in English", function()
 	local w, a, DR, D = setup()
 	everyPage(w, a, D, "enUS")
 	T.clean(w)
 end)
 
-for _, loc in ipairs(NINE) do
-	test("you decide: every page fits in " .. loc .. " with its own words", function()
-		local w, a, DR, D = setup({ locale = loc })
-		everyPage(w, a, D, loc)
-		ok(card(a).where:GetText() ~= "Change this any time in Settings (Advanced): Lock the big button", loc .. ": translated")
-		T.clean(w)
-	end)
+-- (3.0.0) measured with the shipped fonts' own widths, on as many lines as the words take: the plain rule of the harness counts
+-- a Russian or Chinese letter two or three times and never wraps
+local TL = dofile(H.root .. "/tools/preview/textlayout.lua")
+local function realWidths(fn)
+	local was = { H.textMetrics, TL.PX, TL.SNAP, TL.SIZE_SNAP, TL.STRETCH }
+	H.textMetrics = TL
+	TL.PX, TL.SNAP, TL.SIZE_SNAP, TL.STRETCH = 1080 / 1082, "round", "round", 1
+	TL.LF.installCaseModel()
+	local went, err = pcall(fn)
+	H.textMetrics, TL.PX, TL.SNAP, TL.SIZE_SNAP, TL.STRETCH = was[1], was[2], was[3], was[4], was[5]
+	TL.LF.removeCaseModel()
+	if not went then error(err, 0) end
 end
 
-test("you decide: under Daylight UI every page fits and the grip shows", function()
+for _, loc in ipairs(NINE) do
+	test("you decide: the page fits in " .. loc .. " with its own words", function() realWidths(function()
+		for _, screen in ipairs({ { 1920, 1080 }, { 1024, 768 } }) do
+			local w, a, DR, D = setup({ locale = loc, screen = screen })
+			T.openDrive(a)
+			everyPage(w, a, D, loc .. " " .. screen[1])
+			for _, r in ipairs(card(a).rows) do
+				if card(a).wide == 440 then eq(r.seg.stacked, false, loc .. ": the answers stand side by side: " .. r.id) end
+			end
+			ok(card(a).intro:GetText() ~= "Click what you want Wuber to do.", loc .. ": translated")
+			T.clean(w)
+		end
+	end) end)
+end
+
+test("you decide: under Daylight UI the page fits and the grip shows", function()
 	local Daylight = dofile(T.dir .. "/lib/fakes_daylight.lua")
 	local w, a, DR, D = setup()
 	Daylight.attach(H, w, a, { unitFrames = true, flightTimer = false })
@@ -625,10 +556,9 @@ test("you decide: under Daylight UI every page fits and the grip shows", functio
 	T.clean(w)
 end)
 
-test("you decide: every page has its picture; the slot shows only where a page has art; with none no gap is left", function()
+test("you decide: every row has its picture; a row without one leaves no gap", function()
 	local w, a, DR, D = setup()
-	for _, id in ipairs({ "start", "reply", "portals", "invite", "price", "leavers", "clickers-what", "clickers-where",
-		"clickers-none", "window", "ready" }) do
+	for _, id in ipairs({ "reply", "invite", "price", "leavers", "clickers-none" }) do
 		eq(D.SETUP_ART[id], "Interface\\AddOns\\Wuber\\Media\\drive\\" .. id, "the picture of " .. id)
 		local f = io.open(T.dir .. "/../Wuber/Media/drive/" .. id .. ".tga", "rb")
 		ok(f ~= nil, "its file is there: " .. id)
@@ -638,30 +568,39 @@ test("you decide: every page has its picture; the slot shows only where a page h
 	D.SETUP_ART.reply = nil
 	D.ShowSetup("again")
 	w:advance(1)
-	click(w, a, card(a).start)
 	local c = card(a)
-	ok(not H.visible(c.art), "no entry: the slot is hidden")
-	local function lineFromTop() local cr, lr = H.rect(c), H.rect(c.line) return (cr.b + cr.h) - (lr.b + lr.h) end
-	local top0 = lineFromTop()
-	local h0 = H.rect(c).h
-	D.SETUP_ART.reply = "Interface\\AddOns\\Wuber\\Media\\badge.tga"
-	click(w, a, card(a).back)
-	click(w, a, card(a).start)
-	ok(H.visible(c.art), "an entry: the slot shows")
-	local r = H.rect(c.art)
-	ok(r.w == r.h and r.w >= 56 and r.w <= 96, "square: " .. tostring(r.w) .. "x" .. tostring(r.h))
-	local cr, tr = H.rect(c), H.rect(c.title)
-	ok(r.l >= cr.l and r.l + r.w <= cr.l + cr.w, "inside the page")
-	ok(r.b + r.h <= tr.b + 0.5, "under the title")
-	ok(H.rect(c.line).b + H.rect(c.line).h <= r.b + 0.5, "the words below it")
-	ok(H.rect(c).h > h0, "the page grew by the slot")
-	checkPage(a, "with art")
-	D.SETUP_ART.reply = nil
-	click(w, a, card(a).back)
-	click(w, a, card(a).start)
-	ok(not H.visible(c.art), "the entry gone: hidden again")
-	eq(H.rect(c).h, h0, "and the gap is gone: the page is as tall as before")
-	eq(lineFromTop(), top0, "the words sit where they did")
+	local r = c.rows[1]
+	ok(not H.visible(r.art), "no entry: no picture")
+	eq(H.rect(r.line).l, H.rect(r).l, "and the words start at the edge")
 	D.SETUP_ART.reply = saved
+	click(w, a, answerFor(a, "reply", false))
+	ok(H.visible(r.art), "an entry: the picture shows")
+	local ar = H.rect(r.art)
+	ok(math.abs(ar.w - ar.h) < 0.5 and ar.w >= 32, "square: " .. tostring(ar.w) .. "x" .. tostring(ar.h))
+	checkPage(a, "with art")
+	T.clean(w)
+end)
+
+test("you decide: a closed driver has a big button to the setup until it was seen, then one quiet row; both open it", function()
+	local w, a, DR, D = setup({ char = { drive = false } })
+	if DR.IsOpen() then D.SetOnline(false) w:advance(1) end
+	eq(DR.IsOpen(), false, "control: closed")
+	a.W.UI.Show() a.W.UI.SelectTab("Drive") a.W.UI.ShowDrive("console") w:advance(1)
+	local own = function() return D.ui.console.parts end
+	local yes = own().setupcard and own().setupcard.yes
+	ok(yes and yes:IsVisible(), "the card with its button")
+	ok(not (own().setuprow and own().setuprow:IsShown()), "and no row beside it")
+	click(w, a, yes)
+	eq(D.SetupShown(), true, "the button opens the setup")
+	eq(D.SetupDue(), true, "looking is not seeing it to its end")
+	D.SetupDone() w:advance(1)
+	ok(not own().setupcard:IsShown(), "the card is gone")
+	ok(own().setuprow:IsVisible(), "the row stands there")
+	click(w, a, own().setuprow)
+	eq(D.SetupShown(), true, "the row opens it too")
+	D.SetupDone()
+	D.SetOnline(true) w:advance(2)
+	eq(DR.IsOpen(), true, "control: open")
+	ok(not own().setuprow:IsShown() and not own().setupcard:IsShown(), "nothing of it while open")
 	T.clean(w)
 end)

@@ -29,6 +29,8 @@ end
 test("r46 h: Share notes is in Settings and the typed command turns it off and on", function()
 	local w, r, c = openSettings()
 	ok(c["drive.shareNotes"] ~= nil, "row in Settings")
+	r.W.UI.OpenSettings("driving") -- (a page nobody sees is brought up to date when it is shown)
+	w:advance(1)
 	r:slash("/wuber drive sharenotes off")
 	eq(r.W.Drive.opts().shareNotes, false, "off, saved")
 	eq(c["drive.shareNotes"].on, false, "switch synced off")

@@ -15,9 +15,9 @@ local function printed(W) local out = {} W.Print = function(t) out[#out + 1] = t
 
 local DRIVE_KEYS = {
 	"Driving commands (everything is also in the Drive tab and Settings):", "The big button is shown.",
-	"Closed", "Raid summons stopped", "click Open in Wuber's Drive tab", "click Start in Wuber's Drive tab",
-	"Click Open below to start taking riders", "Click Start below to begin raid summons", "click Open below", "click Start below",
-	"Open · waiting for riders", "Paused", "nobody new is invited: tap Resume", "the group leader invites",
+	"Closed", "Raid summons stopped", "Click here to start taking riders",
+	"Click here to start raid summons", "Click here to take riders again", "Click here to summon again", "You need a Soul Shard",
+	"Open · waiting for riders", "Paused", "the group leader invites",
 	"the invite goes out as soon as there is room", "click a name in the list to invite", "nobody new is invited until you are back",
 }
 
@@ -55,10 +55,10 @@ end)
 -- below is forced through the DR functions the checklist reads, so a line that is plain English again (not through
 -- W.L) shows as English on the German client and fails here.
 local READY = {
-	{ name = "a Warlock runner whose old addon is on", lock = "rr", warlock = true, role = "driver", crew = true, short = true,
+	{ name = "a Warlock runner whose old addon is on", choose = true, lock = "rr", warlock = true, role = "driver", crew = true, short = true,
 		known = true, shards = false, leader = true, chat = "macro", keys = {
 			"Your old summoning addon is still on: it drives until you switch it off.", "Hearing Wuber from all of them.", "Invite my crew",
-			"Knows the summoning spell.", "The Soul Shard count can't be read.", "Whoever clicks casts.", "Me as caster",
+			"Knows the summoning spell.", "The Soul Shard count can't be read.", "Whoever clicks first summons.", "I summon",
 			"You lead the group: this window invites riders.", "Whispers go out when you click the big button." } },
 	{ name = "a Warlock runner with no crew, another addon driving", lock = "provider", warlock = true, role = "driver",
 		known = false, shards = 0, leader = false, chat = "box", keys = {
@@ -66,10 +66,11 @@ local READY = {
 			"The summoning spell isn't known yet: a Warlock trainer teaches it at level 20.",
 			"No Soul Shards: Drain Soul a mob as it dies to make one.", "Another window leads and invites; this one helps.",
 			"Whispers go in the chat box: Enter sends each one." } },
-	{ name = "a runner who is no Warlock", warlock = false, role = "driver", chat = "off", keys = {
+	{ name = "a runner who is no Warlock", choose = true, warlock = false, role = "driver", chat = "off", keys = {
 			"Choose who summons", "Choose", "Whispers are off: riders are told nothing." } },
+	{ name = "a runner who is no Warlock and chooses nobody", warlock = false, role = "driver", chat = "off", keys = { "You need a Warlock", "Add" } },
 	{ name = "a helper who leads the group", warlock = false, role = "helper", keys = {
-			"Set up driving to run a summoning service with a Warlock friend.", "You lead the group: only the leader can invite riders." } },
+			"Set up driving to run a summoning service with a Warlock friend.", "Make %s the leader: only the leader can invite." } },
 }
 
 -- the checklist's texts and fix labels in state s: { [text or label] = true }
@@ -82,6 +83,7 @@ local function readiness(a, s)
 		LeadTarget = function() return nil, "Bob" end,
 		Summoners = function() return {} end,
 		Mode = function() return "sell" end,
+		ChoosesCaster = function() return s.choose == true end,
 		Crew = function() return s.crew and { {}, { key = "bea jones", app = true, here = true } } or { {} } end,
 		CrewOffline = function() return false end,
 		CrewShort = function() return s.short end,
@@ -129,22 +131,23 @@ test("locale drive: the Ready checklist's sentences and fix labels read the lang
 	for _, s in ipairs(READY) do
 		local en = readiness(a, s)
 		for _, k in ipairs(s.keys) do
-			ok(en[k], s.name .. ": English '" .. k .. "' (" .. shown(en) .. ")")
+			ok(en[(k:gsub("%%s", "Bob"))], s.name .. ": English '" .. k .. "' (" .. shown(en) .. ")")
 			all[#all + 1] = k
 		end
 	end
-	eq(#all, 21, "every text the checklist shows through W.L")
+	eq(#all, 23, "every text the checklist shows through W.L")
 	W.Locale.Use("deDE", pack(all))
 	for _, s in ipairs(READY) do
 		local de = readiness(a, s)
 		for _, k in ipairs(s.keys) do
-			ok(de["DE:" .. k], s.name .. ": German '" .. k .. "' through W.L (" .. shown(de) .. ")")
-			ok(not de[k], s.name .. ": '" .. k .. "' is not left in English")
+			local said = k:gsub("%%s", "Bob")
+			ok(de["DE:" .. said], s.name .. ": German '" .. k .. "' through W.L (" .. shown(de) .. ")")
+			ok(not de[said], s.name .. ": '" .. k .. "' is not left in English")
 		end
 	end
 	W.Locale.Use("enUS")
 	local back = readiness(a, READY[1])
-	ok(back["Knows the summoning spell."] and back["Me as caster"], "back to English (" .. shown(back) .. ")")
+	ok(back["Knows the summoning spell."] and back["I summon"], "back to English (" .. shown(back) .. ")")
 	T.clean(w)
 end)
 

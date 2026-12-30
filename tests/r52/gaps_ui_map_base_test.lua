@@ -48,14 +48,13 @@ test("ui.map.base: contract (registered, deps, header, public names)", function(
 		["Mod.BadgeInfo"] = "function",
 		["Mod.Chosen"] = "function",
 		["Mod.Text"] = "function",
-		["Mod.Accent"] = "function",
+		["Mod.OnMap"] = "function",
+		["Mod.Pic"] = "function",
 		["Mod.ScaleTo"] = "function",
-		["Mod.hex"] = "function",
 		["Mod.PIN"] = "number",
 		["Mod.TICK"] = "number",
 		["Mod.MEDIA"] = "string",
 		["Mod.ROUTE"] = "table",
-		["Mod.VIOLET"] = "table",
 	})
 	ok(Mod, "W.Mod(\"UI.Map.Base\")")
 	T.clean(w)
@@ -91,14 +90,14 @@ test("ui.map.base: XY reads a vector's x and y and gives nothing for anything el
 end)
 
 -- guard: coverage, fable-2411 draft adopted in r52
-test("ui.map.base: Text falls back for nothing; hex reads RRGGBB; Seed is stable, small and tells names apart", function()
+test("ui.map.base: Text falls back for nothing; OnMap follows the theme; Seed is stable, small and tells names apart", function()
 	local w, r, W, B = setup()
 	eq(B.Text(nil, "?"), "?", "no value: the fallback") -- Base.lua Text: W.Str(v) or fallback
 	eq(B.Text("Bob", "?"), "Bob", "a name stays")
-	local c = B.hex("FF8000")
-	near(c[1], 1, "red")
-	near(c[2], 128 / 255, "green")
-	near(c[3], 0, "blue")
+	local violet = { B.OnMap("accent") }
+	for i = 1, 3 do ok(violet[i] >= 0 and violet[i] <= 1, "a colour") end
+	W.Theme.ApplyTheme("frost", true)
+	ok(B.OnMap("accent") ~= violet[1], "another theme, another colour")
 	eq(B.Seed(nil), 0, "no text: 0")
 	eq(B.Seed(""), 0, "empty: 0")
 	eq(B.Seed("a"), 97, "one letter: its byte")

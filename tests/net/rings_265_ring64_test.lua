@@ -104,9 +104,9 @@ local function codeOf(r, name)
 end
 
 -- A rider who asks for every place, with Lig Housea at Ratchet as the driver she asks first.
-local function riderWorld(seed)
+local function riderWorld(seed, reach)
 	local w = T.newWorld({ seed = seed + SEED - 5 })
-	local r = R.rider(w, T.TESTCHAR, { rewrite = R.onLists })
+	local r = R.rider(w, T.TESTCHAR, { rewrite = R.onLists, reach = reach })
 	w:splitChannel(r, "lonely")
 	if r.W.RINGS_ON then r.W.Mod("Net.Rings").K.MIN_VER = r.W.VERSION end
 	r.W.db.seenDrivers[r.W.Key(LH)] = { name = LH, addr = LH, at = r.env.time() - 11, place = SPOT }
@@ -220,8 +220,9 @@ test("rings 2.6.5 ring64: drivers the second holds at her own place, or as hears
 	T.clean(w)
 end)
 
-test("rings 2.6.5 ring64: a home who hid three open drivers at her own place that the second holds first-hand is still marked", function()
-	local w, r = riderWorld(63)
+for _, reach in ipairs({ false, true }) do
+test("rings 2.6.5 ring64: a home who hid three open drivers at her own place that the second holds first-hand is still marked" .. (reach and ", also while Wuber still asks whether a whisper gets to them (2.9.15)" or ""), function()
+	local w, r = riderWorld(63, reach)
 	local Mod, TR = r.W.Mod("Net.RingRider"), r.W.Mod("Net.RingTrust")
 	local lhKey = r.W.Key(LH)
 	w:addBot("Ho Aone", { spot = SPOT })
@@ -244,6 +245,7 @@ test("rings 2.6.5 ring64: a home who hid three open drivers at her own place tha
 	eq(#w.errors, 0, "no error")
 	T.clean(w)
 end)
+end
 
 -- (guard: passes on 2.6.4 too, where the second driver's "not known" catches her; it proves the place-bound judging still does)
 test("rings 2.6.5 ring64: a lying home whose invented rows the second driver (at another place) cannot judge is still marked and left within two minutes", function()

@@ -16,13 +16,8 @@ local function tiles(st)
 	end
 	return f, none, byId
 end
-local function card(r, d)
-	local CM = r.W.Mod("UI.Rider.Cards")
-	local parent = r.env.CreateFrame("Frame", nil, r.env.UIParent)
-	local c = CM.buildCard(parent)
-	CM.fillCard(c, d)
-	return c
-end
+local Row = dofile(T.dir .. "/v3_drivers/row.lua")
+local function card(r, d) return (Row(r, d)) end
 local function drv(r, extra)
 	local d = { name = "Farra Way", key = "farra way", dest = "Ratchet", price = 5000, state = "open", team = 3,
 		service = "Farra's Rides", heard = r.env.GetTime(), summoner = "Farra Way", creator = true }
@@ -50,10 +45,12 @@ test("r54 b: a founder can pick Star (label says Star, crown tile off), and the 
 	d.W.Char().badge = ""
 	local st = open(d, w, "driving")
 	local f, _, byId = tiles(st)
+	d:scrollIntoView(byId.star)
 	d:click(byId.star)
 	eq(d.W.Char().badge, "star", "star saved")
 	eq(st.badgeName:GetText(), "Star", "label says Star")
 	ok(not f.chosen and byId.star.chosen, "only Star is ringed")
+	d:scrollIntoView(f) -- (the words over the tiles are others now)
 	d:click(f)
 	eq(d.W.Char().badge, "", "the crown tile clears the pick: automatic")
 	ok(f.chosen and not byId.star.chosen, "the crown is ringed")
@@ -66,11 +63,11 @@ test("r54 b: a founder's card shows the crown (not a letter) with no pick, and t
 	local r = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar" })
 	w:advance(15)
 	local c = card(r, drv(r))
-	ok(c.crownMark and c.crownMark:IsShown(), "the crown is on the card")
+	ok(c.avatar.crown and c.avatar.crown:IsShown(), "the crown is on the card")
 	ok(not c.avatar.initial:IsShown(), "no letter beside it")
 	c = card(r, drv(r, { badge = "star" }))
 	ok(c.mark and c.mark:IsShown(), "the picked badge shows")
-	ok(not (c.crownMark and c.crownMark:IsShown()), "no crown over a pick")
+	ok(not (c.avatar.crown and c.avatar.crown:IsShown()), "no crown over a pick")
 	T.clean(w)
 end)
 
@@ -80,7 +77,7 @@ test("r54 b guard: a non-founder never gets the crown; None is a tile and shows 
 	local r = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar" })
 	w:advance(15)
 	local c = card(r, drv(r, { name = "Bob Test", key = "bob test", creator = false }))
-	ok(not (c.crownMark and c.crownMark:IsShown()), "no crown")
+	ok(not (c.avatar.crown and c.avatar.crown:IsShown()), "no crown")
 	ok(c.avatar.initial:IsShown(), "the letter")
 	T.clean(w)
 	local w2 = T.newWorld()
@@ -89,6 +86,7 @@ test("r54 b guard: a non-founder never gets the crown; None is a tile and shows 
 	local st = open(d2, w2, "driving")
 	local f, none = tiles(st)
 	ok(f == nil and none, "None is there, no crown tile")
+	d2:scrollIntoView(none)
 	d2:click(none)
 	eq(d2.W.Char().badge, "", "None saved")
 	T.clean(w2)

@@ -1066,7 +1066,7 @@ def phone_glyph():
 
 
 def click_glyph():
-    """64x64 mouse pointer with three short click lines at its tip (the Clickers tab): drawn on
+    """64x64 mouse pointer with three short click lines at its tip (a portal click; the tab of 2.5 to 2.9): drawn on
     the 24 grid with the same 2-unit stroke as the steering wheel, so the tab glyphs match."""
     m = canvas(64, 64)
     d = ImageDraw.Draw(m)
@@ -4066,7 +4066,7 @@ TEXTURES = [
     ("speaker", speaker_glyph),
     ("phone_glyph", phone_glyph),
     ("chevron", chevron_glyph),
-    ("click", click_glyph),  # the Clickers tab
+    ("click", click_glyph),  # a portal click
     ("soulshard", soulshard),  # 2.6.0: the soul shard picture, design C (still; the turning sheet is Media/fx/soulshard)
 ] + PHONE_TEXTURES + FLATFX_TEXTURES + GOLD_TEXTURES + BALLER_TEXTURES + GLOW_TEXTURES  # 2.6.0: the flat phone emblems and the flat effects; the gold marks; 2.8.1: BALLER MODE
 

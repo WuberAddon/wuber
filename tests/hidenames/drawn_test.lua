@@ -134,11 +134,23 @@ test("hide names: on, the Skip and Gift ride tips, their toast and a 'summoning'
 		for _, l in ipairs(W.Driver.PillTip()) do out[#out + 1] = l[1] end
 		return plain(table.concat(out, " | "))
 	end
-	DR.SkipTarget = function() return cs[1] end
+	-- (with both there the button shows their names)
+	cs[1].wantsPrice = true
+	W.Driver.ShowNames("skip", "page")
+	cs[1].wantsPrice = nil
+	local names = {}
+	for _, r in ipairs(a.env.WuberNames.rows) do if r:IsVisible() then names[#names + 1] = plain(r.label:GetText() .. " " .. r.sub:GetText()) end end
+	eq(#names, 2, "both are on the list of names")
+	eq(leaks(table.concat(names, " | ")), "", "the list of names leaks: " .. table.concat(names, " | "))
+	a.env.WuberNames:Hide()
+	local dan = cs[1]
+	cs[1], cs[2] = dan, nil
+	DR.SkipTarget = function() return dan end
 	eq(W.Driver.PillKind(), "skip", "a waiting rider is skipped")
 	local skip = tipWords()
 	eq(leaks(skip), "", "the Skip tip leaks: " .. skip)
 	ok(skip:find("Rider ", 1, true), "the Skip tip names them by number: " .. skip)
+	cs[1], DR.customers[busy.key] = busy, busy -- (on the engine's list again: a gift is for somebody who is)
 	DR.SkipTarget = function() return busy end
 	eq(W.Driver.PillKind(), "gift", "a ride under way is gifted")
 	local gift = tipWords()
@@ -160,10 +172,12 @@ test("hide names: on, the rider's gifted-ride toasts and the Stowaways card draw
 	local said = {}
 	local toast = W.UI.Toast
 	W.UI.Toast = function(msg) said[#said + 1] = plain(msg) end
-	W.Fire("GIFTED", { id = "g1", driver = "Zebulon Quillon" })
+	W.Fire("GIFTED", { id = "g1", driver = "Zebulon Quillon", gifted = true, guildRide = true })
 	W.Fire("GIFT_NOPAY", { id = "g2", driver = "Zebulon Quillon" })
 	W.UI.Toast = toast
 	eq(#said, 2, "both toasts were said")
+	said[3] = plain(W.Mod("UI.Gift").Data({ id = "g3", driver = "Zebulon Quillon" }).who) -- (3.0.0) the gift's own moment
+	ok(said[3]:find("Driver ", 1, true), "and there too: " .. said[3])
 	local words = table.concat(said, " | ")
 	eq(leaks(words), "", "the gift toasts leak: " .. words)
 	ok(words:find("Driver ", 1, true), "the driver is numbered: " .. words)
@@ -181,7 +195,17 @@ test("hide names: on, the rider's gifted-ride toasts and the Stowaways card draw
 	if W.UI.state.splashing then W.UI.EndSplash() end
 	W.UI.RefreshNow()
 	w:advance(3)
-	local card = all(r)
+	-- the driver of a spot is named in its row's tooltip
+	local tips = {}
+	for _, f in ipairs(r.widgets) do
+		local tip = f.wuberTip
+		if tip and f.IsVisible and f:IsVisible() then
+			local text = tip.text
+			if type(text) == "function" then text = text(f) end
+			tips[#tips + 1] = plain(tostring(text))
+		end
+	end
+	local card = all(r) .. " | " .. table.concat(tips, " | ")
 	eq(leaks(card), "", "the Stowaways card leaks: " .. card)
 	ok(card:find("Driver ", 1, true), "the card's driver line is numbered: " .. card)
 	eq(#w.errors, 0, table.concat(w.errors, "; "))

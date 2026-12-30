@@ -89,7 +89,7 @@ test("ui.driver.scroll_banners: casting banner exposes Kick & Block target and c
 		at = w.now,
 	}
 	d.W.Driver.RefreshNow()
-	w:advance(0.2)
+	w:advance(1.2) -- (3.0.0: a button that has just come takes no click for a moment)
 
 	ok(hasText(d, "Scroll cast detected"), "casting eyebrow shown")
 	local pill, targetName = d.W.Driver.ScrollKickTarget()
@@ -121,7 +121,7 @@ test("ui.driver.scroll_banners: Kick & Block direct fallback checks combat and s
 		at = w.now,
 	}
 	d.W.Driver.RefreshNow()
-	w:advance(0.2)
+	w:advance(0.8) -- (3.0.0: a button that has just come takes no click for 0.6 s)
 
 	-- Track toasts
 	local toasts = {}
@@ -131,7 +131,7 @@ test("ui.driver.scroll_banners: Kick & Block direct fallback checks combat and s
 		if origToast then return origToast(msg, kind) end
 	end
 
-	-- Scroll sync: scrolling v.scroll calls UI.SyncSecure, aligns overlay with pill, and hides when off-screen
+	-- Scroll sync: (3.0.0) Kick & Block stands on a bar of its own under the list: it never scrolls away, and its overlay stays on it
 	local v = d.W.Driver.ui.console
 	local kickBtn = findBtn(d, "Kick & Block")
 	ok(kickBtn, "Kick & Block pill found")
@@ -145,10 +145,15 @@ test("ui.driver.scroll_banners: Kick & Block direct fallback checks combat and s
 		ok(math.abs((sec:GetLeft() or 0) - (kickBtn:GetLeft() or 0)) < 1, "overlay left matches pill after scroll")
 		ok(math.abs((sec:GetBottom() or 0) - (kickBtn:GetBottom() or 0)) < 1, "overlay bottom matches pill after scroll")
 	end
+	local left, bottom = kickBtn:GetLeft(), kickBtn:GetBottom()
 	v.scroll:ScrollTo(600, true)
-	eq(sec:IsShown(), false, "overlay hidden when Kick & Block pill is scrolled out of view")
+	w:advance(0.3)
+	eq(findBtn(d, "Kick & Block"), kickBtn, "the button is still there when the list is scrolled")
+	ok(math.abs(kickBtn:GetLeft() - left) < 0.1 and math.abs(kickBtn:GetBottom() - bottom) < 0.1, "at its place")
+	ok(sec:IsShown() and math.abs(sec:GetLeft() - left) < 1 and math.abs(sec:GetBottom() - bottom) < 1, "with its overlay on it")
 	v.scroll:ScrollTo(0, true)
-	ok(sec:IsShown(), "overlay shown again when scrolled back into view")
+	w:advance(0.3)
+	ok(sec:IsShown(), "and when it is scrolled back")
 
 	-- In combat: direct click on Kick & Block pill toasts "Not in combat."
 	d.player.combat = true
@@ -165,7 +170,13 @@ test("ui.driver.scroll_banners: Kick & Block direct fallback checks combat and s
 	w:advance(0.1)
 	ok(#toasts > prevCount, "out-of-combat direct click shows a toast")
 	ok(toasts[#toasts].msg ~= d.W.L["Not in combat."], "out-of-combat direct click does not toast Not in combat.")
-	eq(toasts[#toasts].msg, d.W.L["not the group's leader"], "out-of-combat direct click explains why kick overlay is unavailable")
+	-- (3.0.0) this Mage is in no group of ours, so nobody has to lead one: the click brings the overlay back, says so, and the next one works
+	eq(toasts[#toasts].msg, d.W.L["One moment - click again"], "out-of-combat direct click says what to do")
+	eq(d.W.Drive.BlockEntry("castmage"), nil, "and did nothing yet")
+	w:advance(0.7)
+	d:clickOn(kickBtn)
+	w:advance(0.2)
+	ok(d.W.Drive.BlockEntry("castmage") ~= nil, "the next click blocks them")
 end)
 
 test("ui.driver.scroll_banners: non-Warlock crew leader gets WuberScrollKickButton and uninvites + blocks", function()
@@ -199,7 +210,7 @@ test("ui.driver.scroll_banners: non-Warlock crew leader gets WuberScrollKickButt
 		at = w.now,
 	}
 	d.W.Driver.RefreshNow()
-	w:advance(0.2)
+	w:advance(1.2) -- (3.0.0: a button that has just come takes no click for a moment)
 
 	d.W.UI.SyncSecure()
 	ok(sec:IsShown(), "WuberScrollKickButton is shown over Kick & Block for non-Warlock crew leader")

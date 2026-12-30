@@ -92,18 +92,20 @@ test("network means whisper 265: a rider whose channel is given up is not told t
 	local toasts = {}
 	local realToast = UI.Toast
 	UI.Toast = function(msg, ...) toasts[#toasts + 1] = tostring(msg); return realToast(msg, ...) end
-	local label = r:findText("^Ping drivers$", true)[1]
-	local pill = label and label:GetParent()
-	local onClick = pill and pill:GetScript("OnClick") -- direct-click: the button sits in the closed More menu; only its answer is checked here
-	ok(onClick ~= nil, "the Ping drivers button is there")
-	pill.inactive = nil
-	onClick(pill)
+	-- (3.0.0) it sits under More, which is made when it is first opened: both clicks are a player's own
+	local more = UI.state.screens.home.parts.more
+	ok(more and more.link and more.link:IsVisible(), "More is there")
+	r:clickOn(more.link)
+	w:advance(21) -- (the chat command just asked everybody: the button waits its 20 s)
+	local pill = more.list:Row("ping")
+	ok(pill and pill:IsVisible(), "the Ping drivers button is there")
+	r:clickOn(pill)
 	check(#toasts > 0, "the Ping drivers button answers")
 	UI.Toast = realToast
 	for _, m in ipairs(toasts) do check(m ~= "Can't send right now", "the Ping drivers button does not say it can't reach the network") end
 	-- the bounty offer for the usual place, nobody listed
 	local why = r.W.Mod("UI.Rider.Home").WhyBounty()
-	check(why ~= "Bounty offers: Wuber can't send messages right now.", "the bounty offer is not refused for the network (" .. tostring(why) .. ")")
+	check(why ~= "Ask for a summon: Wuber can't send messages right now.", "the bounty offer is not refused for the network (" .. tostring(why) .. ")")
 	-- the usual-place hint: a driver listed elsewhere, nobody at the usual place
 	local list = { drv(r.env, "Zed", "Undercity", 7500) }
 	UI.Drivers = function() return list end

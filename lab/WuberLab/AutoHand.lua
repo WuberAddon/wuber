@@ -5,11 +5,9 @@
 --
 --   a_hand_tall     HAND-TALL    Settings, Window height: Tall makes the list's view taller by at least one row, and Normal
 --                                puts it back exactly (was: "switch Normal to Tall, check that lists show more rows, switch back")
---   a_hand_bounty   HAND-BOUNTY  Ride, More: the coin and the words of "Pin a bounty" are one group centred in its pill, the pill
+--   a_hand_bounty   HAND-BOUNTY  Ride, More: the coin and the words of "Ask for a summon" are one group centred in its pill, the pill
 --                                lines up with the two pills under it (was: "check the text lines up with the two buttons")
 --                                Measured with the real client's font, which the fake game can only estimate.
---   a_hand_coupon   HAND-COUPON  Drive, Customers: a ride coupon issued to a made-up name shows on its row with "Coupon available",
---                                and is gone after it is removed (was: "issue a ride coupon to an alt, check it, remove it")
 --   a_hand_slots    HAND-SLOTS   chat channels: General is /1, Trade (when joined) is /2, and Wuber's hidden channel is neither
 --                                (asked by hand in 2.6.0 and 2.6.5; English client only, the game's names differ elsewhere)
 --   a_hand_free     HAND-FREE-SLOTS  reads Wuber's count of free chat channel slots (2.6.5), any client language
@@ -22,7 +20,7 @@ local K, P = L.PhotoKit, L.PhotoShotKit
 local str, num = L.str, L.num
 local fn = K.fn
 
-L.HAND_STEPS = { TALL = "HAND-TALL", BOUNTY = "HAND-BOUNTY", COUPON = "HAND-COUPON", SLOTS = "HAND-SLOTS", FREE = "HAND-FREE-SLOTS" }
+L.HAND_STEPS = { TALL = "HAND-TALL", BOUNTY = "HAND-BOUNTY", SLOTS = "HAND-SLOTS", FREE = "HAND-FREE-SLOTS" }
 local S = L.HAND_STEPS
 
 local SCREENS = L.AUTO_SCREENS
@@ -164,7 +162,7 @@ screen({ id = "a_hand_tall", side = "rider", steps = { S.TALL },
 	end })
 
 ---------------------------------------------------------------------------
--- a_hand_bounty: "Pin a bounty" is centred like the pills under it
+-- a_hand_bounty: "Ask for a summon" is centred like the pills under it
 ---------------------------------------------------------------------------
 
 local function box(f)
@@ -173,16 +171,54 @@ local function box(f)
 	return { l = l, r = r, w = r - l, b = b, t = t }
 end
 
+-- (3.0.0) More opens a list: Ask for a summon, Ping drivers, Why can't I see anyone? as three rows of one width, each with its words whole
+local function moreRows(W, home)
+	local more = home.parts.more
+	if not (type(more) == "table" and shown(more)) then return { ok = false, why = "the empty Ride screen has no More link" } end
+	if not shown(more.list) then
+		local click = type(more.link) == "table" and callm(more.link, "GetScript", "OnClick")
+		if type(click) == "function" then pcall(click, more.link, "LeftButton") end
+		P.refresh(W)
+	end
+	local rows = {}
+	local function walk(f, depth)
+		if type(f) ~= "table" or depth > 6 or not shown(f) then return end
+		local d = f.wuberShown
+		if type(d) == "table" and (d.act == "pin" or d.act == "ping" or d.act == "why") then rows[d.act] = f return end
+		for _, c in ipairs({ callm(f, "GetChildren") }) do walk(c, depth + 1) end
+	end
+	walk(more.list, 0)
+	if not rows.pin then return { ok = false, why = "More did not show Ask for a summon" } end
+	local bad, first = {}, box(rows.pin)
+	if not first then return { skip = "the row has no place on screen yet" } end
+	for _, k in ipairs({ "pin", "ping", "why" }) do
+		local o = rows[k] and box(rows[k])
+		if not o then
+			bad[#bad + 1] = "no row " .. k
+		else
+			if math.abs(o.l - first.l) > 1 or math.abs(o.r - first.r) > 1 then
+				bad[#bad + 1] = ("the %s row's edges (%s..%s) do not line up with Ask for a summon (%s..%s)"):format(k, round(o.l), round(o.r), round(first.l), round(first.r))
+			end
+			local t = rows[k].title
+			if type(t) == "table" and callm(t, "IsTruncated") == true then bad[#bad + 1] = "the words of the " .. k .. " row are cut" end
+		end
+	end
+	if #bad > 0 then return { ok = false, why = table.concat(bad, "; ") } end
+	return { ok = true, why = "version 3: the three rows More opens line up, their words whole" }
+end
+
 local function bountyCheck(W)
 	local st = uiState(W)
+	local home = st and type(st.screens) == "table" and st.screens.home
+	if type(home) == "table" and type(home.parts) == "table" and home.parts.more then return moreRows(W, home) end
 	local e = st and type(st.screens) == "table" and type(st.screens.home) == "table" and st.screens.home.empty
-	if type(e) ~= "table" or type(e.bountyGo) ~= "table" then return { ok = false, why = "the empty Ride screen has no Pin a bounty pill" } end
+	if type(e) ~= "table" or type(e.bountyGo) ~= "table" then return { ok = false, why = "the empty Ride screen has no Ask for a summon pill" } end
 	if not shown(e.moreMenu) then
 		local click = type(e.more) == "table" and fn(e.more, "GetScript") and e.more:GetScript("OnClick")
 		if type(click) == "function" then pcall(click, e.more, "LeftButton") end
 		P.refresh(W)
 	end
-	if not shown(e.bountyGo) then return { ok = false, why = "More did not show Pin a bounty" } end
+	if not shown(e.bountyGo) then return { ok = false, why = "More did not show Ask for a summon" } end
 	local b, i, lb = e.bountyGo, e.bountyGo.icon, e.bountyGo.label
 	local br, ir, lr = box(b), box(i), box(lb)
 	if not (br and ir and lr) then return { skip = "the pill has no place on screen yet" } end
@@ -202,7 +238,7 @@ local function bountyCheck(W)
 		local o = box(e[k])
 		if o and shown(e[k]) then
 			if math.abs(o.l - br.l) > 1 or math.abs(o.r - br.r) > 1 then
-				bad[#bad + 1] = ("the %s pill's edges (%s..%s) do not line up with Pin a bounty (%s..%s)"):format(k, round(o.l), round(o.r),
+				bad[#bad + 1] = ("the %s pill's edges (%s..%s) do not line up with Ask for a summon (%s..%s)"):format(k, round(o.l), round(o.r),
 					round(br.l), round(br.r))
 			end
 		end
@@ -212,7 +248,7 @@ local function bountyCheck(W)
 end
 
 screen({ id = "a_hand_bounty", side = "rider", steps = { S.BOUNTY },
-	title = "Ride, More: Pin a bounty's coin and words are centred and line up with the two pills under it",
+	title = "Ride, More: Ask for a summon's coin and words are centred and line up with the two pills under it",
 	run = function(W)
 		P.homeBase(W, {})
 		return P.rider(W, "home")
@@ -224,106 +260,7 @@ screen({ id = "a_hand_bounty", side = "rider", steps = { S.BOUNTY },
 		return true
 	end,
 	verify = function()
-		return { verdict(data().handBounty, "Pin a bounty lines up", S.BOUNTY) }
-	end })
-
----------------------------------------------------------------------------
--- a_hand_coupon: a coupon issued on Customers shows on its row, and goes when removed
----------------------------------------------------------------------------
-
-local COUPON_NAME = "Labcoupon Friendzq" -- a made-up name: nothing is ever sent to it
-
-local function customersScreen(W)
-	local d = type(W.UI) == "table" and type(W.UI.drive) == "table" and W.UI.drive
-	local cs = d and type(d.screens) == "table" and d.screens.customers
-	return type(cs) == "table" and cs or nil
-end
-
-local function couponCheck(W)
-	local DR = W.Drive
-	if not (fn(DR, "IssueCoupon") and fn(DR, "CancelCoupon") and fn(DR, "CouponState")) then
-		return { skip = "this Wuber has no ride coupons (older than 2.6.5)" }
-	end
-	local cs = customersScreen(W)
-	if not (cs and type(cs.search) == "table" and fn(cs, "update")) then return { ok = false, why = "the Customers screen has no search box" } end
-	if type(W.db) ~= "table" then return { skip = "saved data not ready" } end
-	local had = W.db.coupons
-	local copy
-	if type(had) == "table" then
-		copy = {}
-		for k, v in pairs(had) do copy[k] = v end
-		if type(had.list) == "table" then
-			copy.list = {}
-			for k, v in pairs(had.list) do copy.list[k] = v end
-		end
-	end
-	local avail = (type(W.L) == "table" and W.L["Coupon available"]) or "Coupon available"
-	local out = {}
-	-- the tour shows a demo customer book (a stub of DR.Customers): for this check the screen reads Wuber's own list, which
-	-- is the one a coupon holder joins; the stub is put back below
-	local stubbed = DR.Customers
-	local own = fn(K, "real") and K.real(DR, "Customers") or nil
-	if type(own) == "function" then DR.Customers = own end
-	local okRun, err = pcall(function()
-		local issued = DR.IssueCoupon(COUPON_NAME)
-		out.issued = issued == true and DR.CouponState(COUPON_NAME) == "available"
-		cs.search:SetText(COUPON_NAME)
-		cs.update()
-		P.refresh(W)
-		-- the rows only: the search box and the "new name" card hold the typed name too
-		local skip = {}
-		for _, k in ipairs({ "search", "newCard" }) do if type(cs[k]) == "table" then skip[cs[k]] = true end end
-		local root = cs.frame or cs.content
-		local seen = texts(root, nil, nil, skip)
-		local okL, list = pcall(DR.Customers, COUPON_NAME)
-		out.listed = okL and type(list) == "table" and #list or -1
-		out.texts, out.shown = #seen, shown(cs.frame or cs.content)
-		out.row = hasText(seen, COUPON_NAME)
-		out.tag = hasText(seen, avail)
-		out.removed = DR.CancelCoupon(COUPON_NAME) == true and DR.CouponState(COUPON_NAME) == nil
-		cs.update()
-		P.refresh(W)
-		out.tagGone = not hasText(texts(root, nil, nil, skip), avail)
-	end)
-	pcall(cs.search.SetText, cs.search, "")
-	DR.Customers = stubbed
-	pcall(cs.update)
-	W.db.coupons = copy
-	if had == nil then W.db.coupons = nil end
-	if not okRun then return { broke = tostring(err):sub(1, 200) } end
-	local bad = {}
-	if not out.issued then bad[#bad + 1] = "the coupon was not issued" end
-	if not out.row then
-		bad[#bad + 1] = ("the name's row did not show on Customers (Wuber lists %s for the name, the screen %s, %s texts shown)"):format(
-			tostring(out.listed), out.shown and "shows" or "is hidden", tostring(out.texts))
-	end
-	if not out.tag then bad[#bad + 1] = "the row did not say " .. avail end
-	if not out.removed then bad[#bad + 1] = "removing the coupon failed" end
-	if not out.tagGone then bad[#bad + 1] = avail .. " still shows after removing it" end
-	if #bad > 0 then return { ok = false, why = table.concat(bad, "; ") } end
-	return { ok = true, why = "issued, shown on its Customers row with " .. avail .. ", removed, gone" }
-end
-
-screen({ id = "a_hand_coupon", side = "driver", steps = { S.COUPON },
-	title = "Drive, Customers: a ride coupon issued to a made-up name shows on its row, then is removed",
-	run = function(W)
-		local r = P.openConsole(W)
-		if r ~= true then return r end
-		local DR = W.Drive
-		if not (fn(DR, "IssueCoupon") and fn(DR, "CancelCoupon")) then return "this Wuber has no ride coupons (older than 2.6.5): skipped" end
-		local D = W.Driver
-		if fn(D, "ShowScreen") then D.ShowScreen("customers") elseif fn(W.UI, "ShowDrive") then W.UI.ShowDrive("customers") end
-		P.driveRefresh(W)
-		return true
-	end,
-	post = function(W)
-		local d = data()
-		d.handCoupon = nil
-		guarded(d, "handCoupon", function() d.handCoupon = couponCheck(W) end)
-		return true
-	end,
-	verify = function()
-		return { verdict(data().handCoupon, "Ride coupon on Customers", S.COUPON) }
+		return { verdict(data().handBounty, "Ask for a summon lines up", S.BOUNTY) }
 	end })
 
 ---------------------------------------------------------------------------

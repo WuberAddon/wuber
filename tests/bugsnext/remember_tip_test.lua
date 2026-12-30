@@ -52,7 +52,7 @@ test("ui.rider.pay: remembered tip preset stays active across rides, Simple mode
 	w:advance(1)
 	eq(r.W.db.tipPct, 20, "20% saved in WuberDB")
 	eq(r.W.UI.PayTotal(r.W.UI.Ride()), 6000, "ride 1 total 50s + 20% = 60s")
-	eq(s.pay.big:GetText(), r.W.Money(6000), "ride 1 pay card shows 60s")
+	eq(s.card.big:GetText(), r.W.Money(6000), "ride 1 the page shows 60s")
 	ok(not r.W.ride.paid, "ride 1 not paid automatically")
 	eq(setMoneyCalls, 0, "no automatic SetTradeMoney call on ride 1")
 
@@ -62,13 +62,13 @@ test("ui.rider.pay: remembered tip preset stays active across rides, Simple mode
 	eq(r.W.UI.TipPct(), 20, "20% remembered on ride 2")
 	ok(s.tipKeys[3].on and not s.tipKeys[1].on, "20% button pre-selected on ride 2")
 	eq(r.W.UI.PayTotal(r.W.UI.Ride()), 9600, "ride 2 total 80s + 20% = 96s")
-	eq(s.pay.big:GetText(), r.W.Money(9600), "ride 2 pay card shows 96s")
+	eq(s.card.big:GetText(), r.W.Money(9600), "ride 2 the page shows 96s")
 
 	-- Pick Custom 15% on ride 2, then /reload and switch to Simple mode
 	r:clickOn(s.tipKeys[4]) -- Custom
 	w:advance(1)
 	local stop15
-	for _, b in ipairs(s.pick.keys) do if b.pct == 15 then stop15 = b end end
+	for _, b in ipairs(s.tipStops) do if b.pct == 15 then stop15 = b end end
 	ok(stop15, "15% stop button exists")
 	r:clickOn(stop15)
 	w:advance(1)
@@ -92,7 +92,7 @@ test("ui.rider.pay: remembered tip preset stays active across rides, Simple mode
 	ok(s.tipKeys[4]:IsShown() and s.tipKeys[4].on, "Custom 15% button shown and pre-selected in Simple mode")
 	eq(s.tipKeys[4].top:GetText(), "15%", "Custom button shows 15%")
 	eq(r.W.UI.PayTotal(r.W.UI.Ride()), 5800, "ride 3 total 50s + 15% rounded up = 58s")
-	eq(s.pay.big:GetText(), r.W.Money(5800), "ride 3 pay card shows 58s")
+	eq(s.card.big:GetText(), r.W.Money(5800), "ride 3 the page shows 58s")
 	ok(not r.W.ride.paid, "ride 3 not paid automatically")
 
 	-- Both sides: switch back to No tip (0%), verify next ride pre-selects 0%
@@ -104,7 +104,7 @@ test("ui.rider.pay: remembered tip preset stays active across rides, Simple mode
 	eq(r.W.UI.TipPct(), 0, "0% remembered on ride 4")
 	ok(s.tipKeys[1].on and not s.tipKeys[3].on, "No tip pre-selected on ride 4")
 	eq(r.W.UI.PayTotal(r.W.UI.Ride()), 5000, "ride 4 total is fare alone (50s)")
-	eq(s.pay.big:GetText(), r.W.Money(5000), "ride 4 pay card shows 50s")
+	eq(s.card.big:GetText(), r.W.Money(5000), "ride 4 the page shows 50s")
 
 	-- Corrupt/unknown saved tipPct falls back safely to 0% (No tip)
 	r.W.db.tipPct = 33

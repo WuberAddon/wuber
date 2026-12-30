@@ -45,9 +45,9 @@ local function sells(r, name)
 	for _, c in ipairs(r.W.Eats.Couriers()) do if c.key == r.W.Key(name) then return true end end
 	return false
 end
-local function asked(w, name)
+local function asked(w, name, kind)
 	local n = 0
-	for _, e in ipairs(T.msgs(w, "Q", T.TESTCHAR, "WHISPER")) do if H.key(e.target) == H.key(name) then n = n + 1 end end
+	for _, e in ipairs(T.msgs(w, kind or "Q", T.TESTCHAR, "WHISPER")) do if H.key(e.target) == H.key(name) then n = n + 1 end end
 	return n
 end
 
@@ -101,7 +101,7 @@ test("other worlds 2924: Mages who name no type (every version before) are check
 	mage(w, r, "Near Mage")
 	mage(w, r, "Own Mage", "EU-RP", 7401)
 	w:advance(10)
-	eq(asked(w, "Far Mage"), 0, "nobody is asked with the window closed")
+	eq(asked(w, "Far Mage", "E"), 0, "nobody is asked with the window closed")
 	ok(sells(r, "Far Mage"), "listed until then")
 	r.W.UI.Show()
 	r.W.Eats.AskMages()
@@ -113,11 +113,8 @@ test("other worlds 2924: Mages who name no type (every version before) are check
 	w:advance(30)
 	ok(sells(r, "Near Mage"), "can be reached: stays")
 	ok(sells(r, "Own Mage"), "on my server: stays")
-	eq(asked(w, "Near Mage"), 1, "one question")
-	eq(asked(w, "Own Mage"), 0, "none to a Mage of my server")
-	w:advance(60)
-	mage(w, r, "Far Mage")
-	ok(sells(r, "Far Mage"), "she may only have logged off: listed again after a minute, and checked again")
+	eq(asked(w, "Near Mage", "E"), 1, "one question")
+	eq(asked(w, "Own Mage", "E"), 0, "none to a Mage of my server")
 	T.clean(w)
 end)
 

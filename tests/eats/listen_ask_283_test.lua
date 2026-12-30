@@ -68,6 +68,15 @@ local function deliver(w, m)
 	m.W.UI.Toggle(false)
 end
 
+-- the same buyer with no Mage about (3.0.0: with one on the page there is nothing to ask for)
+local function nobody(seed)
+	local w = realWorld(seed)
+	local b = T.rider(w, BUYER, { class = "WARRIOR" })
+	quiet(b)
+	T.settle(w, 30)
+	w:advance(90)
+	return w, b
+end
 -- a Mage delivering, window shut, past every tail; and a Warrior buyer who never opened Wuber
 local function scene(seed, buyerOpts)
 	local w = realWorld(seed)
@@ -190,77 +199,58 @@ test("eats listen ask: never starts in a fight (joined after it) and never in an
 	end
 end)
 
-test("eats listen ask: the first Mage heard while low brings the food card (the fight's own look found none)", function()
-	if not T.HAVE_UI then return end
-	local w, m, b = scene(11)
-	local d = b.W.Char()
-	d.eatsOffer = d.eatsOffer or {}
-	d.eatsOffer.bought = true -- (no "Wuber Eats is here" card first)
-	b.player.health, b.player.healthMax = 30, 100
-	b:fire("PLAYER_REGEN_DISABLED")
-	w:advance(1)
-	b:fire("PLAYER_REGEN_ENABLED")
-	w:advance(4)
-	local O = b.W.Mod("UI.Eats.Offer")
-	local up = function() local c = O.Card() return c ~= nil and H.visible(c) end
-	ok(not up(), "right after the fight: no Mage known yet, no card")
-	local t = until_(w, 90, up)
-	ok(t ~= nil, "the card comes once the quiet listen hears the Mage (" .. tostring(t) .. ")")
-	T.clean(w)
-end)
-
 ---------------------------------------------------------------------------
 -- 2. The ask
 ---------------------------------------------------------------------------
 
 test("eats listen ask: a buyer opening Wuber sends one ask and the Mage answers with her beacon within seconds, not up to a minute", function()
 	local w, m, b = scene(12)
-	-- (the Mage's beacon has just gone: without the ask the buyer would wait about a minute)
+	-- (the Mage's beacon has just gone: without the ask the buyer would wait about a minute. 3.0.0: said so lately, her answer goes to
+	-- the buyer alone; tests/v3_eats/ask_calm_test.lua has the answers over the channel)
 	local n0 = beacons(w, MAGE)
 	ok(until_(w, 70, function() return beacons(w, MAGE) > n0 end) ~= nil, "setup: the Mage's minute beacon went just now")
 	local before = beacons(w, MAGE)
-	b.W.UI.Show("home")
+	b.W.UI.Show("Eats")
 	local t = until_(w, 60, function() return #b.W.Eats.Couriers() >= 1 end)
 	ok(t ~= nil and t <= 20, "the buyer lists the Mage within 20 s of opening Wuber (" .. tostring(t) .. ")")
 	eq(asks(w, BUYER), 1, "one ask on the channel")
-	ok(beacons(w, MAGE) >= before + 1, "the Mage answered with her normal beacon")
+	eq(beacons(w, MAGE), before, "nothing more on the channel, where she had just said it")
 	local askAt
 	for _, e in ipairs(w:messages("E", BUYER, "CHANNEL")) do if isAsk(e.text) then askAt = e.at end end
 	local answer
-	for _, e in ipairs(w:messages("E", MAGE, "CHANNEL")) do if askAt and not answer and e.at >= askAt then answer = e.at - askAt end end
+	for _, e in ipairs(w:messages("E", MAGE, "WHISPER")) do if askAt and not answer and e.at >= askAt then answer = e.at - askAt end end
 	ok(answer ~= nil and answer <= 5, "her beacon followed the ask within 5 s (" .. tostring(answer) .. ")")
-	eq(#w:messages(nil, MAGE, "WHISPER"), 0, "the Mage whispered nobody")
+	eq(#w:messages(nil, MAGE, "WHISPER"), 1, "the Mage whispered nothing else")
 	eq(#w:messages("E", BUYER, "WHISPER"), 0, "the ask is never whispered")
 	eq(#w.errors, 0, "no Lua error")
 	T.clean(w)
 end)
 
 test("eats listen ask: once a minute at most, however often Wuber Eats is opened", function()
-	local w, m, b = scene(13)
-	b.W.UI.Show("home")
+	local w, b = nobody(13)
+	b.W.UI.Show("Eats")
 	ok(until_(w, 30, function() return asks(w, BUYER) >= 1 end) ~= nil, "the first ask went")
 	for _ = 1, 5 do
 		b.W.UI.Toggle(false)
 		w:advance(3)
-		b.W.UI.Show("home")
+		b.W.UI.Show("Eats")
 		w:advance(3)
 		b.W.Eats.OpenOrder(nil)
 		w:advance(2)
 	end
 	eq(asks(w, BUYER), 1, "still one ask within the minute")
-	w:advance(30)
 	b.W.UI.Toggle(false)
-	w:advance(1)
-	b.W.UI.Show("home")
-	ok(until_(w, 10, function() return asks(w, BUYER) >= 2 end) ~= nil, "a minute later, opening Wuber asks again")
+	w:advance(65) -- (whoever was on the channel all the last minute has heard every Mage there is)
+	b.W.UI.Show("Eats")
+	ok(until_(w, 25, function() return asks(w, BUYER) >= 2 end) ~= nil, "a minute later, opening Wuber asks again")
 	T.clean(w)
 end)
 
-test("eats listen ask: one ask per opening: a window left open on Ride home for five minutes, redrawn by every beacon, asks once", function()
-	local w, m, b = scene(15)
-	b.W.UI.Show("home")
+test("eats listen ask: one ask per opening: a window left open on the Eats tab for five minutes, redrawn by every beacon, asks once", function()
+	local w, b = nobody(15)
+	b.W.UI.Show("Eats")
 	ok(until_(w, 30, function() return asks(w, BUYER) >= 1 end) ~= nil, "opening Wuber asked")
-	-- (the Mage's beacon every minute redraws Ride home: that is no new opening)
+	-- (the Mage's beacon every minute redraws the tab: that is no new opening)
 	for _ = 1, 10 do
 		w:advance(30)
 		if type(b.W.UI.Refresh) == "function" then b.W.UI.Refresh(true) end
@@ -269,21 +259,21 @@ test("eats listen ask: one ask per opening: a window left open on Ride home for 
 	eq(asks(w, BUYER), 1, "one ask in five minutes with the window open")
 	b.W.UI.Toggle(false)
 	w:advance(2)
-	b.W.UI.Show("home")
-	ok(until_(w, 10, function() return asks(w, BUYER) >= 2 end) ~= nil, "shut and opened again: it asks again")
+	b.W.UI.Show("Eats")
+	ok(until_(w, 25, function() return asks(w, BUYER) >= 2 end) ~= nil, "shut and opened again: it asks again")
 	T.clean(w)
 end)
 
 test("eats listen ask: /wuber bug and /wuber improve open the window but are no opening of Wuber Eats: no ask", function()
-	local w, m, b = scene(16)
+	local w, b = nobody(16)
 	b.W.SlashCommand("bug")
-	w:advance(5)
+	w:advance(45)
 	eq(asks(w, BUYER), 0, "no ask while the bug report covers the window")
 	b.W.UI.Bug.Close(true)
 	b.W.UI.Toggle(false)
 	w:advance(2)
 	b.W.SlashCommand("improve")
-	w:advance(5)
+	w:advance(45)
 	eq(asks(w, BUYER), 0, "no ask while the improve sheet covers the window")
 	T.clean(w)
 end)
@@ -294,10 +284,13 @@ test("eats listen ask: a Mage answers asks at most once in 15 s; no ask from a M
 	quiet(b2)
 	w:advance(20)
 	local before = beacons(w, MAGE)
-	b.W.UI.Show("home")
+	b.W.UI.Show("Eats")
 	ok(until_(w, 30, function() return asks(w, BUYER) >= 1 end) ~= nil, "buyer 1 asked")
 	w:advance(3)
-	b2.W.UI.Show("home")
+	-- (3.0.0: buyer 2's own page would not ask, the Mage has just answered; a press on Wuber Eats does)
+	b2.W.UI.Show("Eats")
+	ok(until_(w, 10, function() return b2.W.OnNetwork() end) ~= nil, "buyer 2 is on the channel")
+	b2.W.Eats.OpenOrder(nil)
 	ok(until_(w, 30, function() return asks(w, BUYER2) >= 1 end) ~= nil, "buyer 2 asked")
 	w:advance(1)
 	local n = beacons(w, MAGE) - before
@@ -316,13 +309,13 @@ test("eats listen ask: a Mage answers asks at most once in 15 s; no ask from a M
 	w:advance(65)
 	b.W.UI.Toggle(false)
 	w:advance(1)
-	b.W.UI.Show("home")
+	b.W.UI.Show("Eats")
 	w:advance(10)
 	eq(asks(w, BUYER), 1, "with an order on the go: no second ask")
-	-- the Eats card hidden: no ask
+	-- the Eats card hidden (3.0.0: Wuber Eats switched off, the one switch there is; its tab goes): no ask
 	local w2, m2, c = scene(15)
-	c.W.db.eatsCard = false
-	c.W.UI.Show("home")
+	c.W.db.eatsOff = true
+	c.W.UI.Show("Eats")
 	w2:advance(30)
 	eq(asks(w2, BUYER), 0, "the Eats card hidden in Settings: no ask")
 	T.clean(w2)
@@ -353,14 +346,10 @@ test("eats listen ask: the ask is a few bytes, far under the Eats limit and the 
 	T.clean(w)
 end)
 
--- the whole Wuber folder of a release (git archive of the tag), extracted once into the temporary folder; nil and why
+-- the whole Wuber folder of a release (git archive of the tag), extracted once into the temporary folder
 local function releaseDir(tag)
 	local repo = (T.dir .. "/.."):gsub("\\", "/")
-	local p = io.popen('git -C "' .. repo .. '" rev-parse --verify --quiet "' .. tag .. '^{commit}" 2>&1')
-	local rev = p and p:read("*a") or ""
-	if p then p:close() end
-	rev = rev:match("^(%x%x%x%x%x%x%x+)%s*$")
-	if not rev then return nil, "no " .. tag .. " in this clone" end
+	local rev = dofile(T.dir .. "/lib/oldcommit.lua")(repo, tag) -- (it errors when the release cannot be had)
 	local tmp = os.getenv("WUBER_RELEASE_CACHE") or os.getenv("TMPDIR") or os.getenv("TEMP") or os.getenv("TMP") or "/tmp"
 	tmp = tmp:gsub("\\", "/"):gsub("/+$", "")
 	local dir = tmp .. "/wuber-full-" .. tag:gsub("[^%w%.%-]", "_") .. "-" .. rev:sub(1, 10)
@@ -368,7 +357,7 @@ local function releaseDir(tag)
 	if not exists(dir .. "/complete") then
 		if package.config:sub(1, 1) == "\\" then os.execute('mkdir "' .. dir:gsub("/", "\\") .. '" 2>nul') else os.execute('mkdir -p "' .. dir .. '"') end
 		os.execute('git -C "' .. repo .. '" archive ' .. rev .. ' Wuber | tar -x -C "' .. dir .. '"')
-		if not exists(dir .. "/Wuber/Wuber.toc") or not exists(dir .. "/Wuber/Eats/Net.lua") then return nil, "could not extract " .. tag end
+		if not exists(dir .. "/Wuber/Wuber.toc") or not exists(dir .. "/Wuber/Eats/Net.lua") then error("could not extract " .. tag, 0) end
 		local h = io.open(dir .. "/complete", "wb")
 		if h then h:write(rev, "\n") h:close() end
 	end
@@ -376,11 +365,7 @@ local function releaseDir(tag)
 end
 
 test("eats listen ask: 2.8.2 against the ask: an old Mage drops it without an error and goes on beaconing; an old buyer lists nothing from it; a new buyer still finds the old Mage", function()
-	local dir, why = releaseDir("v2.8.2")
-	if not dir then
-		print("SKIP eats listen ask (2.8.2): " .. tostring(why))
-		return
-	end
+	local dir = releaseDir("v2.8.2")
 	local w = realWorld(16)
 	local old = T.rider(w, MAGE, { class = "MAGE", addonDirs = { Wuber = dir } })
 	local oldBuyer = T.rider(w, BUYER2, { class = "WARRIOR", addonDirs = { Wuber = dir } })
@@ -398,7 +383,7 @@ test("eats listen ask: 2.8.2 against the ask: an old Mage drops it without an er
 	w:advance(20)
 	local before = beacons(w, MAGE)
 	local t0 = w.time
-	b.W.UI.Show("home")
+	b.W.UI.Show("Eats")
 	ok(until_(w, 30, function() return asks(w, BUYER) >= 1 end) ~= nil, "the new buyer asked on the channel")
 	w:advance(5)
 	-- the old Mage drops it: no answer before her own minute, no error

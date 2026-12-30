@@ -249,30 +249,6 @@ test("settings effect b11: drive.whisperMode changes W.Drive.ChatMode", function
 	eq(#w.errors, 0, "no Lua errors")
 end)
 
-test("settings effect b11: tips toggles whether UI.Tips shows a login tip", function()
-	local ctx = Lib.newWorld()
-	local w, c, W = ctx.w, ctx.c, ctx.W
-	local tipsMod = W.Mod("UI.Tips")
-	ok(tipsMod ~= nil, "UI.Tips module exists")
-
-	local st = openSection(ctx, "riding", false)
-	local ctl = st.controls.tips
-	ok(ctl and ctl.on == true, "tips starts on")
-	eq(tipsMod.IsOn(), true, "tips on: UI.Tips.IsOn() is true")
-
-	c:scrollIntoView(ctl)
-	c:clickOn(ctl)
-	w:advance(0.4)
-	eq(ctl.on, false, "tips toggled off")
-	eq(tipsMod.IsOn(), false, "tips off: UI.Tips.IsOn() is false")
-
-	c:clickOn(ctl)
-	w:advance(0.4)
-	eq(ctl.on, true, "tips toggled on")
-	eq(tipsMod.IsOn(), true, "tips on restored: UI.Tips.IsOn() is true")
-	eq(#w.errors, 0, "no Lua errors")
-end)
-
 test("settings effect b11: drive.bell and drive.bellTest ring the alert character", function()
 	local ctx = Lib.newWorld()
 	local w, c, W = ctx.w, ctx.c, ctx.W

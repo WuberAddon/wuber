@@ -1,12 +1,13 @@
 -- 2.8.2: nobody has to pick a realm type. The game names no realm on WoW Forever; Wuber knows a server's realm type from
 -- the player's pick, its memory, the founders' servers, the Wuber Helper's servers table (WuberHelperData.servers), what
 -- 3 or more other Wuber players on the same server id said (D field 32, Q field 9), or the Helper's one list; only when
--- none knows it, one card asks the first time it matters (the window opens). A guess is never sent on, never saved as
+-- none knows it, a row on Ride home asks (3.0.0: never a card by itself). A guess is never sent on, never saved as
 -- this character's or this server's own type, and never beats the player's own pick.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local newWorld, settle, clean = T.newWorld, T.settle, T.clean
+local Row = assert(loadfile(T.dir .. "/ruleset/realm_row.lua"))()(T)
 
 -- A client on server id `server` whose game names no realm. opts.driver: a Warlock; opts.db: the account's WuberDB.
 local function add(w, name, server, opts)
@@ -177,40 +178,35 @@ test("zero setup 282: the wire carries a known type only; older clients read the
 	clean(w)
 end)
 
-test("zero setup 282: two taps answer the card the first time the window opens, and it is never shown once known", function()
+test("zero setup 282: a click and two taps answer the row on Ride home, and it is never shown once known", function()
 	local w = newWorld({ realm = "" })
 	local c = add(w, "Asked Rider", 7401)
 	settle(w)
 	c.W.db.coach = true -- (the first-open tips were read)
-	local Bird = c.W.Mod("UI.Bird")
 	c.W.UI.Toggle(true)
 	w:advance(5)
-	local card = Bird.RealmAskCard()
-	ok(not (card and card:IsShown()), "not in the first minute (other players may say it)")
+	eq(Row.shows(c), false, "not in the first minute (other players may say it)")
 	w:advance(60)
-	card = Bird.RealmAskCard()
-	ok(card and card:IsShown(), "the question shows once the window is open after the first minute")
-	ok(c:clickText("EU"), "region EU (2.9.9: none is lit before; tests/v2961/server_type_test.lua)")
-	ok(c:clickText("PvP"), "then PvP")
+	eq(Row.shows(c), true, "the question stands there once the window is open after the first minute")
+	Row.tap(w, c, "EU") -- (2.9.9: no region is lit before; tests/v2961/server_type_test.lua)
+	Row.tap(w, c, "PvP")
 	w:advance(1)
 	eq(c.W.Ruleset(), "EU-PvP", "set for this server")
 	eq(c.W.RulesetChosen(), true, "as the player's own pick")
-	ok(not card:IsShown(), "the card is gone")
+	eq(Row.shows(c), false, "the row is gone")
 	c.W.UI.Toggle(false)
 	w:advance(1)
 	c.W.UI.Toggle(true)
 	w:advance(5)
-	ok(not card:IsShown(), "never again once known")
+	eq(Row.shows(c), false, "never again once known")
 
 	local u = add(w, "Us Rider", 7402)
 	settle(w)
 	w:advance(61)
 	u.W.UI.Toggle(true)
 	w:advance(2)
-	local uc = u.W.Mod("UI.Bird").RealmAskCard()
-	ok(uc and uc:IsShown(), "the question shows beside the first-open tips (it decides which drivers the list shows)")
-	ok(u:clickText("US"), "region US")
-	ok(u:clickText("RP"), "then RP")
+	Row.tap(w, u, "US")
+	Row.tap(w, u, "RP")
 	w:advance(1)
 	eq(u.W.Ruleset(), "US-RP")
 
@@ -225,8 +221,7 @@ test("zero setup 282: two taps answer the card the first time the window opens, 
 	ok(#m.W.DriversSorted() > 0, "a driver is listed")
 	m.W.UI.Toggle(true)
 	w:advance(2)
-	local mc = m.W.Mod("UI.Bird").RealmAskCard()
-	ok(not (mc and mc:IsShown()), "not asked while drivers are listed")
+	eq(Row.shows(m), false, "not asked while drivers are listed")
 	ok(d ~= nil)
 
 	local k = add(w, "Known Rider", 6945)
@@ -234,12 +229,11 @@ test("zero setup 282: two taps answer the card the first time the window opens, 
 	w:advance(61)
 	k.W.UI.Toggle(true)
 	w:advance(2)
-	local kc = k.W.Mod("UI.Bird").RealmAskCard()
-	ok(not (kc and kc:IsShown()), "a known realm type is never asked")
+	eq(Row.shows(k), false, "a known realm type is never asked")
 	clean(w)
 end)
 
-test("zero setup 282: the question shows at most once per server, never in a fight, an instance or the first minute", function()
+test("zero setup 282: Not now counts for that character on that server; not in the first minute", function()
 	local w = newWorld({ realm = "" })
 	local c = add(w, "Once Rider", 7501)
 	settle(w)
@@ -247,76 +241,64 @@ test("zero setup 282: the question shows at most once per server, never in a fig
 	local Bird = c.W.Mod("UI.Bird")
 	c.W.UI.Toggle(true)
 	eq(Bird.RealmAskWhy(), "login", "not in the first minute")
-	c.W.UI.Toggle(false)
-	w:advance(61)
-	local oldLock, oldInst = c.env.InCombatLockdown, c.env.IsInInstance
-	c.env.InCombatLockdown = function() return true end
-	eq(Bird.RealmAskWhy(true), "combat", "never in a fight")
-	c.env.InCombatLockdown = oldLock
-	c.env.IsInInstance = function() return true, "party" end
-	eq(Bird.RealmAskWhy(true), "instance", "never in an instance")
-	c.env.IsInInstance = oldInst
-	c.W.UI.Toggle(true)
-	w:advance(2)
-	local card = Bird.RealmAskCard()
-	ok(card and card:IsShown(), "asked once")
-	ok(c:clickText("Not now"), "Not now")
+	w:advance(62)
+	eq(Row.shows(c), true, "asked")
+	Row.tap(w, c, "Not now")
 	w:advance(1)
-	ok(not card:IsShown(), "put away")
+	eq(Row.shows(c), false, "put away")
 	eq(c.W.Ruleset(), nil, "still not known")
-	-- another character of this account on the same server, in its own session: never asked again there
+	eq(Bird.RealmAskWhy(true), "asked here")
+	-- another character of this account on the same server has the row, and its answer is the answer for the first one too
 	local s = add(w, "Twin Rider", 7501, { db = c.W.db })
 	settle(w)
 	s.W.db.coach = true
 	w:advance(61)
 	s.W.UI.Toggle(true)
 	w:advance(2)
-	local SB = s.W.Mod("UI.Bird")
-	local sc = SB.RealmAskCard()
-	ok(not (sc and sc:IsShown()), "never a second time on this server")
-	eq(SB.RealmAskWhy(true), "asked here")
-	-- the same account on another server is asked there, once
-	local o = add(w, "Other Rider", 7502, { db = c.W.db })
+	Row.tap(w, s, "EU")
+	Row.tap(w, s, "PvE")
+	eq(s.W.Ruleset(), "EU-PvE", "answered there")
+	local db = s.W.db
+	w:logout(c)
+	c = add(w, "Once Rider", 7501, { db = db })
+	settle(w)
+	eq(c.W.Mod("UI.Bird").RealmAskWhy(true), "known", "so nobody of this account is asked on this server")
+	-- on another server the question is a new one
+	local o = add(w, "Other Rider", 7502, { db = db })
 	settle(w)
 	o.W.db.coach = true
 	w:advance(61)
 	o.W.UI.Toggle(true)
 	w:advance(2)
-	local oc = o.W.Mod("UI.Bird").RealmAskCard()
-	ok(oc and oc:IsShown(), "asked on another server")
+	eq(Row.shows(o), true, "asked on another server")
 	clean(w)
 end)
 
-test("zero setup 282: the open question holds the guide and cards but never a toast, and keeps clear of the big button", function()
+test("zero setup 282: the question is no card: nothing comes over the game for it, and nothing waits for it", function()
 	local w = newWorld({ realm = "" })
 	local c = add(w, "Toast Rider", 7701)
 	settle(w)
 	c.W.db.coach = true
-	c.W.Char().frontDoor = true -- (the first-open cards were seen)
-	-- the big round button where the card would go first (left of the window), set up in the first minute
-	local UIParent = c.env.UIParent
-	ok(rawget(c.env, "WuberDriveMini") == nil, "a Mage has no driver console")
-	local big = c.env.CreateFrame("Frame", "WuberDriveMini", UIParent) -- (the console, as the big pieces are read by name)
+	local function onScreen()
+		local n = 0
+		for _, kid in ipairs({ c.env.UIParent:GetChildren() }) do if T.H.visible(kid) then n = n + 1 end end
+		return n
+	end
+	local before = onScreen()
+	for _ = 1, 12 do
+		w:advance(10)
+		eq(onScreen(), before, "nothing comes by itself, whatever nobody knows")
+	end
 	c.W.UI.Toggle(true)
-	w:advance(0.1)
-	local win = c.W.UI.state.win
-	win:ClearAllPoints()
-	win:SetPoint("CENTER", UIParent, "CENTER", 0, 0) -- (room on both sides: the left one is taken by the big button)
-	big:ClearAllPoints()
-	big:SetSize(300, 400)
-	big:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", win:GetLeft() * win:GetEffectiveScale() - 12, win:GetTop() * win:GetEffectiveScale())
-	big:Show()
-	w:advance(62)
-	local Bird = c.W.Mod("UI.Bird")
-	local card = Bird.RealmAskCard()
-	ok(card and card:IsShown(), "asked")
-	ok(win:GetLeft() * win:GetEffectiveScale() - 12 - card:GetWidth() >= 0, "there was room on the left")
-	ok(not c.W.UI.CardCoveredByBig(card), "not under the big button")
-	local may, mwhy, mwho = c.W.UI.MayOpen("toast")
-	eq(may, true, "a toast does not wait for the question: " .. tostring(mwhy) .. " " .. tostring(mwho))
-	local mayNews, why, who = c.W.UI.MayOpen("news")
-	eq(mayNews, false, "the What's new card waits")
-	eq(who, "realmAsk", "for the question (" .. tostring(why) .. ")")
+	w:advance(2)
+	eq(Row.shows(c), true, "it is on Ride home")
+	local open = onScreen()
+	Row.unfold(w, c)
+	eq(onScreen(), open, "nor does the click bring a card")
+	for _, what in ipairs({ "toast", "weekly" }) do
+		local may, why, who = c.W.UI.MayOpen(what)
+		eq(may, true, what .. " does not wait for the question: " .. tostring(why) .. " " .. tostring(who))
+	end
 	clean(w)
 end)
 

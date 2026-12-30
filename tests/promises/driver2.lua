@@ -515,8 +515,11 @@ return function(Hunt)
 	---------------------------------------------------------------------------
 	-- the crew wizard
 	---------------------------------------------------------------------------
+	-- (3.0.0) one page: a headline that says what is missing, and one big button for it
+	local HEADS = { "^You need a Warlock$", "^You need %d clickers?$", "^You're ready to drive!$", "^Raid summons$", "^No summoning spell on this Warlock$" }
 	local function wizUp(ctx)
-		if not (find(ctx, "^Who summons") or find(ctx, "^Pick your crew$")) then ctx:cannot("the crew wizard is not on screen") end
+		for _, t in ipairs(HEADS) do if find(ctx, t) then return end end
+		ctx:cannot("the crew setup is not on screen")
 	end
 	-- a second window with Wuber (any class) standing with me, in my group
 	local function addFriend(ctx, name, class)
@@ -529,105 +532,116 @@ return function(Hunt)
 		return c
 	end
 
+	-- the setup is off the screen, the console on it
+	local function wizGone(ctx)
+		local v = ctx.W.Driver.ui and ctx.W.Driver.ui.subs.wizard
+		if v and v.frame:IsVisible() then ctx:fail("The crew setup is still on screen.", allText(ctx)) end
+	end
+
 	Hunt.promise{
-		id = "wizard.warlock_three_choices",
+		id = "wizard.one_button",
 		area = "Wizard",
-		text = "The crew wizard asks a Warlock Who summons with you? and offers three choices: Just me, My friends help, and My other characters.",
-		source = "Wizard (step 1)",
+		text = "The crew setup asks a Warlock nothing: it says what is missing and has one big button for it, Invite a friend or Start.",
+		source = "Wizard (the setup, one page)",
 		kind = "scenario",
 		needs = { phone = "drive_wizard", role = "warlock" },
 		check = function(ctx)
 			wizUp(ctx)
-			if not find(ctx, "^Who summons with you%?") then ctx:fail("A Warlock opens the crew wizard and it does not ask Who summons with you?", allText(ctx)) end
-			for _, t in ipairs({ "^Just me$", "^My friends help$", "^My other characters$" }) do
-				if not find(ctx, t) then ctx:fail("A Warlock opens the crew wizard and the choice " .. t:gsub("[%^%$]", "") .. " is missing.", allText(ctx)) end
+			for _, t in ipairs({ "^Just me$", "^My friends help$", "^My other characters$", "^Next$" }) do
+				if find(ctx, t) then ctx:fail("A Warlock opens the crew setup and has to choose: " .. t:gsub("[%^%$]", "") .. " is there.", allText(ctx)) end
 			end
+			local n = 0
+			for _, t in ipairs({ "^Invite a friend$", "^Invite my crew$", "^Start$", "^Add$", "^Add all$", "^Done$", "^Raid summons$" }) do
+				if find(ctx, t) then n = n + 1 end
+			end
+			if n == 0 then ctx:fail("A Warlock opens the crew setup and there is no button that goes on.", allText(ctx)) end
 		end,
 	}
 
 	Hunt.promise{
-		id = "wizard.just_me_done",
+		id = "wizard.start_opens",
 		area = "Wizard",
-		text = "A Warlock who picks Just me and taps Next and Done is set up: the console stops saying the crew is not set up and says you drive alone.",
-		source = "Wizard (Just me: You need two others in your group to click the portal before you can open.; You're set up. Press Open when you're ready)",
+		text = "A Warlock with two friends in the group taps Start once: both are helpers, the driver is open, and the console is there.",
+		source = "tooltip (Start: Everybody listed here is your clicker: they click the portal and never pay. Then you're open for riders.)",
 		kind = "scenario",
-		needs = { phone = "drive_wizard", role = "warlock" },
-		when = function(sit) return sit.saved == nil or sit.saved == "fresh" end,
+		needs = { phone = "drive_wizard", role = "warlock", group = "solo", ride = "none" },
+		when = function(sit) return (sit.saved == nil or sit.saved == "fresh") and (sit.combat == nil or sit.combat == "none") end,
 		check = function(ctx)
 			wizUp(ctx)
-			if not pressRow(ctx, "^Just me$") then ctx:cannot("no Just me choice") end
-			if not pressRow(ctx, "^Next$") then ctx:cannot("no Next button") end
-			if not pressRow(ctx, "^Done$") then
-				ctx:fail("A Warlock picks Just me, taps Next, and there is no Done button to finish with.", allText(ctx))
-			end
-			if find(ctx, "^Who summons") then ctx:fail("A Warlock finishes the crew wizard with Done and the wizard is still on screen.", allText(ctx)) end
-			if #DR(ctx).Crew() ~= 1 then ctx:fail("A Warlock picks Just me and finishes the wizard and somebody is in the crew.") end
-			if find(ctx, "Crew not set up yet") then ctx:fail("A Warlock finishes the crew wizard with Just me and the Ready to drive list still says the crew is not set up.", allText(ctx)) end
+			local one, two = addFriend(ctx, "Wiz Friend", "MAGE"), addFriend(ctx, "Wiz Mate", "PRIEST")
+			ctx:advance(1)
+			if DR(ctx).IsOpen() then DR(ctx).SetOpen(false) ctx:advance(1) end
+			if not pressRow(ctx, "^Start$") then ctx:cannot("no Start button") end
+			if #DR(ctx).Crew() ~= 3 then ctx:fail("A Warlock taps Start with two friends in the group and they are not both helpers.", tostring(#DR(ctx).Crew() - 1)) end
+			if not DR(ctx).IsOpen() then ctx:fail("A Warlock taps Start with two friends in the group and is not open.", allText(ctx)) end
+			wizGone(ctx)
+			if find(ctx, "Crew not set up yet") then ctx:fail("A Warlock taps Start and the Ready to drive list still says the crew is not set up.", allText(ctx)) end
+			return one, two
 		end,
 	}
 
 	Hunt.promise{
-		id = "wizard.back_keeps_choice",
+		id = "wizard.back_loses_nothing",
 		area = "Wizard",
-		text = "Tap Back in the wizard and your choice is still there: Next goes straight on again.",
-		source = "tooltip (Back: The step before. Nothing is lost.)",
+		text = "Leave the crew setup and come back: whoever joined is still there, and the button goes on from there.",
+		source = "tooltip (Back: Back to your driver console.)",
 		kind = "scenario",
 		needs = { phone = "drive_wizard", role = "warlock" },
 		check = function(ctx)
 			wizUp(ctx)
-			if not pressRow(ctx, "^My friends help$") then ctx:cannot("no My friends help choice") end
-			if not pressRow(ctx, "^Next$") then ctx:cannot("no Next button") end
-			if not find(ctx, "^Pick your crew$") then ctx:cannot("step 2 did not open") end
-			if not pressRow(ctx, "^Back$") then ctx:cannot("no Back button") end
-			if not find(ctx, "^Who summons with you%?") then ctx:cannot("Back did not go to step 1") end
-			if not pressRow(ctx, "^Next$") then ctx:fail("You tap Back in the wizard and Next is gone.", allText(ctx)) end
-			if not find(ctx, "^Pick your crew$") then
-				ctx:fail("You pick My friends help, tap Next, then Back, then Next again and you are not on Pick your crew: the choice was lost.", allText(ctx))
-			end
+			local D, before = ctx.W.Driver, #DR(ctx).Crew()
+			local v = D.ui and D.ui.subs.wizard
+			if not (v and v.back and v.back:IsVisible()) then ctx:na("nothing behind the page to go back to") end
+			ctx.me:clickOn(v.back)
+			ctx:advance(1)
+			ctx:note("Back")
+			wizGone(ctx)
+			D.ShowScreen("wizard")
+			ctx:advance(1)
+			wizUp(ctx)
+			if #DR(ctx).Crew() ~= before then ctx:fail("You leave the crew setup and come back, and your crew is not what it was.") end
 		end,
 	}
 
 	Hunt.promise{
 		id = "wizard.nonwarlock_needs_caster",
 		area = "Wizard",
-		text = "A player who is not a Warlock cannot pick Just me: the wizard says a Warlock must cast and Next never skips the pick of a Warlock.",
-		source = "Wizard (You need a Warlock to cast: pick one in the next step)",
+		text = "A player who is not a Warlock and has none is told so, with a button that fills in /invite: nobody opens without a Warlock.",
+		source = "Wizard (You need a Warlock; Invite a Warlock to your group.)",
 		kind = "scenario",
-		needs = { phone = "drive_wizard", role = "friend" },
+		needs = { phone = "drive_wizard", role = "rider" },
+		when = function(sit) return (sit.saved == nil or sit.saved == "fresh") and (sit.group == nil or sit.group == "solo") end,
 		check = function(ctx)
+			if ctx.me.player.class == "WARLOCK" then ctx:na("a Warlock") end
 			wizUp(ctx)
-			if not find(ctx, "^Who summons for you%?") then ctx:fail("A Mage opens the crew wizard and it does not ask Who summons for you?", allText(ctx)) end
-			if not find(ctx, "^A Warlock friend$") then ctx:fail("A Mage opens the crew wizard and there is no A Warlock friend choice.", allText(ctx)) end
-			if not find(ctx, "You need a Warlock to cast") then ctx:fail("A Mage opens the crew wizard and nothing says a Warlock has to cast.", allText(ctx)) end
-			pressRow(ctx, "^Just me$")
-			if not pressRow(ctx, "^Next$") then ctx:cannot("no Next button") end
-			if find(ctx, "^Who summons%?$") and not find(ctx, "^Pick your crew$") then
-				ctx:fail("A Mage taps Just me and Next and the wizard goes straight to Who summons? as if he could cast himself.", allText(ctx))
-			end
+			if not find(ctx, "^You need a Warlock$") then ctx:fail("A Mage opens the crew setup and nothing says that a Warlock is needed.", allText(ctx)) end
+			if find(ctx, "^Start$") then ctx:fail("A Mage without a Warlock can press Start.", allText(ctx)) end
+			if not pressRow(ctx, "^Invite a friend$") then ctx:fail("A Mage without a Warlock has no button that goes on.", allText(ctx)) end
+			if ctx.W.UI.state.tab ~= "Drive" then ctx:fail("Invite a friend leaves the Drive tab.", tostring(ctx.W.UI.state.tab)) end
+			if DR(ctx).IsOpen() then ctx:fail("A Mage without a Warlock is open for riders.") end
 		end,
 	}
 
 	Hunt.promise{
-		id = "wizard.offer_waits_for_yes",
+		id = "wizard.friend_gets_one_card",
 		area = "Wizard",
-		text = "In the wizard, Send offers gives each picked player one card; nobody is in your crew until they tap Yes themselves, and you are told you are waiting for them.",
-		source = "tooltip (Send offers: Each person you picked gets one card: Join your summoning crew? ... Nobody joins without their own click)",
+		text = "The friend whom the setup's button takes along counts at once and gets one card; with their Yes their own window is in the crew too.",
+		source = "tooltip (Add: They click the portal for you. A clicker never pays.)",
 		kind = "scenario",
-		needs = { phone = "drive_wizard", role = "warlock" },
-		when = function(sit) return sit.saved == nil or sit.saved == "fresh" end,
+		needs = { phone = "drive_wizard", role = "warlock", group = "solo", ride = "none" },
+		when = function(sit) return (sit.saved == nil or sit.saved == "fresh") and (sit.combat == nil or sit.combat == "none") end,
 		check = function(ctx)
 			wizUp(ctx)
 			local friend = addFriend(ctx, "Wiz Friend", "MAGE")
-			if not pressRow(ctx, "^My friends help$") then ctx:cannot("no My friends help choice") end
-			if not pressRow(ctx, "^Next$") then ctx:cannot("no Next button") end
-			if not find(ctx, "^Wiz Friend") then ctx:cannot("the wizard does not list the friend in my group") end
-			if not pressRow(ctx, "^Send offers") then ctx:fail("You pick a friend in the wizard and there is no Send offers button.", allText(ctx)) end
-			-- in a raid the offers go through the throttled outbox: the card comes about 2 s later
+			addFriend(ctx, "Wiz Mate", "PRIEST")
+			ctx:advance(1)
+			if not find(ctx, "^Wiz Friend") then ctx:cannot("the setup does not list the friend in my group") end
+			if DR(ctx).IsOpen() then DR(ctx).SetOpen(false) ctx:advance(1) end
+			if not pressRow(ctx, "^Start$") then ctx:cannot("no Start button") end
+			if #DR(ctx).Crew() < 2 then ctx:fail("You press the setup's button with a friend beside you and the friend is not your helper.") end
 			waitFor(ctx, function() local p = friend.W.Drive.pendingOffers return p and p[key(ctx.name)] ~= nil end, 10)
 			local pend = friend.W.Drive.pendingOffers
-			if not (pend and pend[key(ctx.name)]) then ctx:fail("You send an offer in the wizard and the friend's window gets no crew card.") end
-			if #DR(ctx).Crew() > 1 then ctx:fail("You send a crew offer in the wizard and the friend is in your crew before they tapped Yes.") end
-			if not find(ctx, "Waiting for Wiz") then ctx:fail("You send a crew offer in the wizard and it does not say you are waiting for them to tap Yes.", allText(ctx)) end
+			if not (pend and pend[key(ctx.name)]) then ctx:fail("You take a friend along and the friend's window gets no crew card.") end
 			friend.W.Drive.AnswerOffer(ctx.name, true)
 			ctx:advance(3)
 			ctx:note("Wiz Friend taps Yes")
@@ -639,18 +653,15 @@ return function(Hunt)
 	Hunt.promise{
 		id = "wizard.lists_my_group",
 		area = "Wizard",
-		text = "On the Pick your crew step, everybody in your group is listed, so you can offer them a place.",
-		source = "Wizard (People in your group now. Warlocks summon and click; anyone else clicks the portal)",
+		text = "On the crew setup everybody in your group is listed, unless they are your riders.",
+		source = "Wizard (the setup, one page)",
 		kind = "scenario",
 		needs = { phone = "drive_wizard", role = "warlock", group = "party" },
 		check = function(ctx)
 			wizUp(ctx)
-			if not pressRow(ctx, "^My friends help$") then ctx:cannot("no My friends help choice") end
-			if not pressRow(ctx, "^Next$") then ctx:cannot("no Next button") end
-			if not find(ctx, "^Pick your crew$") then ctx:cannot("step 2 did not open") end
 			for _, n in ipairs({ "Alder Mate", "Birch Mate" }) do
-				if not find(ctx, "^" .. n .. "$") then
-					say(ctx, "You are in a party with %s and the Pick your crew step does not list them.", n)
+				if not find(ctx, "^" .. n .. "$") and DR(ctx).IsRider(key(n)) ~= "rider" then
+					say(ctx, "You are in a party with %s and the crew setup does not list them.", n)
 				end
 			end
 		end,
@@ -715,7 +726,7 @@ return function(Hunt)
 		id = "stations.ready_names_places",
 		area = "Stations",
 		text = "With summoners in two places, the Ready to drive list names both places and says which one needs riders to bring a friend.",
-		source = "Ready to drive (Stations: ... - riders bring a friend)",
+		source = "Ready to drive (Stations: ... - riders bring a clicker)",
 		kind = "scenario",
 		needs = { role = "friend" },
 		check = function(ctx)
@@ -855,7 +866,8 @@ return function(Hunt)
 		check = function(ctx)
 			if not find(ctx, "Crew not set up yet") then ctx:na("the list does not say the crew is not set up") end
 			if not press(ctx, "^Set up my crew$", { wait = 2 }) then ctx:fail("The Ready list says the crew is not set up and shows no Set up my crew button.", allText(ctx)) end
-			if not find(ctx, "^Who summons with you%?") then ctx:fail("You tap Set up my crew and the crew wizard does not open.", allText(ctx)) end
+			local v = ctx.W.Driver.ui and ctx.W.Driver.ui.subs.wizard
+			if not (v and v.frame:IsVisible()) then ctx:fail("You tap Set up my crew and the crew setup does not open.", allText(ctx)) end
 		end,
 	}
 
@@ -1255,7 +1267,7 @@ return function(Hunt)
 	Hunt.promise{
 		id = "drivecmd.switches_flip",
 		area = "Drive commands",
-		text = "Each switch the /wuber drive help lists (for example oneatatime) turns on and off with 'on' and 'off', says which, and the setting really changes.",
+		text = "Each switch the /wuber drive help lists (for example autotrade) turns on and off with 'on' and 'off', says which, and the setting really changes.",
 		source = "/wuber drive help (Switches, each with on or off)",
 		kind = "scenario",
 		needs = { role = "warlock" },

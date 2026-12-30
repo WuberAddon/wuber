@@ -1,7 +1,7 @@
 -- 2.9.9: a driver stays at one place (Net/Beacons.lua noteStand, standHeard). One who goes back and forth among places far apart,
 -- again and again within half an hour, is shown as paused, so not offered, until they have stayed at one place for a quarter of an hour.
 --   the rule     what counts and what does not; nobody with eight moves or fewer in half an hour, in whatever order
---   what it does not offered, not to be asked, last in every list; my ride, a raincheck I hold and my favourites as they say; others are told the driver's own word
+--   what it does not offered, not to be asked, last in every list; my ride and my favourites as they say; others are told the driver's own word
 --   real drivers with their own windows: riding through zones, a border, summoned from place to place, a place by mistake, crews
 --   an evening   200 drivers who move as drivers do, none of them paused by it (WUBER_PLACE_SEEDS=n for more evenings,
 --                WUBER_PLACE_SAY=1 prints how near the busiest came)
@@ -360,37 +360,6 @@ test("299 one place: my ride's driver and a favourite stand as they say", functi
 	T.clean(w)
 end)
 
-test("299 one place: a driver whose raincheck I hold stands as they say, and it can be used", function()
-	local w, r = rider(22)
-	local W, NAME = r.W, "Place Changer"
-	roam(w, r, NAME)
-	W.db.rainchecks = { abcd1234 = { driverKey = W.Key(NAME), driver = NAME, addr = NAME, service = NAME, cover = 20000, state = "active", rideId = "old1",
-		at = r.env.time() - 600, expires = r.env.time() + 86400 } }
-	eq(paused(r, NAME), true, "setup: shown as paused")
-	w:advance(5)
-	say(w, r, NAME, C)
-	eq(row(r, NAME).state, "open", "with their raincheck in my hand")
-	W.db.rainchecks.abcd1234.state = "used"
-	say(w, r, NAME, C)
-	eq(row(r, NAME).state, "paused", "once it is used")
-	-- an error in there, or no rainchecks at all
-	local R, real = W.Raincheck, W.Raincheck.ForDriver
-	R.ForDriver = function() error("no") end
-	say(w, r, NAME, C)
-	eq(row(r, NAME).state, "open", "an error: as they say")
-	R.ForDriver = real
-	W.Raincheck = nil
-	say(w, r, NAME, C)
-	W.Raincheck = R
-	eq(row(r, NAME).state, "paused", "without that part of Wuber: as before")
-	W.db.rainchecks.abcd1234.state = "active"
-	say(w, r, NAME, C)
-	local ride, why = W.RequestRide(W.Key(NAME))
-	ok(ride, "asked: " .. tostring(why))
-	eq(ride.voucher, "abcd1234", "with the raincheck")
-	T.clean(w)
-end)
-
 test("299 one place: what a driver tells others of them is what they said themselves: open", function()
 	local w = T.newWorld({ seed = 14 })
 	local a = R.driver(w, ANA, { netOnly = true, rewrite = R.onLists, spot = "Ratchet" })
@@ -472,7 +441,7 @@ test("299 one place: a table that says the driver is gone makes it a told row wi
 	row(r, NAME).whisperAt = nil -- (heard over the channel alone)
 	TT.asked[r.W.Key(TIA)] = { at = r.env.GetTime() }
 	w:inject(TIA, r.W.Encode("Z", unpack((RL.buildZ("f", { { name = NAME, state = "g", price = 0, age = 0, mark = 1 } }, nil, C)))), "WHISPER", r)
-	-- (2.9.23: the driver is asked first, and the row stays as heard for the 12 s an answer has)
+	-- (3.0.0: the driver is asked first, and the row stays as heard for the 12 s an answer has)
 	eq(row(r, NAME).told, nil, "not on that table's word alone")
 	eq(paused(r, NAME), true, "as heard, so not offered either")
 	w:advance(20)

@@ -80,7 +80,7 @@ return function(Hunt)
 		id = "looks.light_no_fullscreen",
 		area = "Looks",
 		text = "With Effects on Light there are no full-screen effects (only badges and small effects in the window).",
-		source = "Settings > Sound and effects > Effects: 'Light: no full-screen effects, still badges' / 'Effects in the window only'",
+		source = "Settings > Sound and effects > Effects: 'Calm: no full-screen effects, still badges' / 'Effects in the window only'",
 		kind = "scenario",
 		needs = { role = "rider", ride = "summoning", fx = "light" },
 		when = function(sit) return is(sit, "combat", "no") end,

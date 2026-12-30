@@ -36,7 +36,6 @@ test("hide names: on, a player is Rider 1, Driver 1 ... the same all session, co
 	eq(W.ShowName("Bo Vane", "driver"), "Driver 2", "the second driver")
 	eq(W.ShowName("Ann Pike", "rider"), "Driver 1", "the role a player is first drawn in stays theirs")
 	eq(W.ShowName("Sam Cole", "seller"), "Seller 1", "a seller heard in chat")
-	eq(W.ShowName("Cy Dunn", "clicker"), "Clicker 1", "a clicker")
 	eq(W.ShowName("Mage Row", "mage"), "Mage 1", "a Mage")
 	eq(W.ShowName("Rider 1"), "Rider 1", "an alias handed back in is not numbered again")
 	eq(W.ShowName("Rider 2", "driver"), "Rider 2", "even with another role")

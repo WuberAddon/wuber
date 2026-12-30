@@ -2,19 +2,18 @@
 -- Purpose: the driver's customer book (round 9, Y1 and Y3): one note per rider, the Gifted stamp and the
 --   "Get Wuber" stamp, the facts the earnings log already has (rides, last ride, last place), and the
 --   book's sync between this driver's OWN crew windows (addon whispers to trusted crew members only).
--- API: DR.BOOK, DR.BookEntry, DR.SetNote, DR.SetGifted, DR.CanGift, DR.GiftRide, DR.GuildHouseRide, DR.GuildHouseLabel (2.8.2), DR.CustomerFacts, DR.Customers, DR.GetAppState,
+-- API: DR.BOOK, DR.BookEntry, DR.SetNote, DR.SetGifted, DR.CanGift, DR.GiftRide, DR.GiftUndo, DR.GiftSettle, DR.GiftPaid, DR.GiftDue (3.0.0), DR.GuildHouseRide, DR.GuildHouseLabel (2.8.2), DR.GuildHouseCheck, DR.GuildHouseSweep, DR.GuildHouseOn, DR.GuildHouseFree, DR.GuildHouseUnknown, DR.GuildHouseBooked, DR.GuildHouseLook, DR.GuildHouseWaits, DR.GuildHouseHint (3.0.0), DR.CustomerFacts, DR.Customers, DR.GetAppState,
 --   DR.ServeHold, DR.SetServeHold, DR.OopsHold, DR.OopsMigrate, DR.LiftOopsHold, DR.OwesFare, DR.HasWuber, DR.AskGetApp, DR.GetAppOwed, DR.GetAppSent, DR.BookShareOn, DR.BookOwn, DR.SetBookOwn, DR.BookPeers,
---   DR.BookHeard, DR.BookTick, DR.BookBacklog, DR.Regulars, DR.SetRegulars, DR.SetRegularsPart, DR.RegularPrice
--- Internals: book, ensure, touch, apply, newer, recordMessages, parts, pump (the sync's own paced queue),
+--   DR.BookHeard, DR.BookTick, DR.BookBacklog, DR.RideTimes (3.0.0: when a player paid, for Drive.Log's count of rides)
+-- Internals: book, noteWuber, ensure, touch, apply, newer, recordMessages, parts, pump (the sync's own paced queue),
 --   ask (my open BKQ per crew window), ownList, appHeard (who sent a Wuber addon message this session)
 -- Uses: (none)
--- Later: Drive.Mail (DR.MailNote, DR.MailList: DR.Customers lists a rider whose mail was seen; DR.MailRecord: OwesFare),
---   Drive.Raincheck (DR.CouponList, DR.CouponState: DR.Customers lists a player with an active coupon)
+-- Later: Drive.Trade (DR.GiftTrade, DR.TradeWith, DR.TradePaying: the trade that is open with the rider), Drive.Mail (DR.MailNote, DR.MailList: DR.Customers lists a rider whose mail was seen; DR.MailRecord: OwesFare),
 --   (Drive.Core, Drive.Team, Drive.Chat and Drive.Log load earlier: reached through DR at run
 --   time: DR.Crew, DR.TrustKey, DR.peers, DR.Whisper, DR.CommBacklog, DR.ChatMode, DR.Log, DR.Opt,
 --   DR.IsCrewKey, DR.WuberLine, DR.TPREFIX)
 -- Events: listens On CHAT_MSG_ADDON (round 12: notes who runs Wuber, nothing else), On CHAT_MSG_SYSTEM ("No player named" after a sync whisper; a chat filter added at login
---   hides that line), login; Drive.Ready's DR.Tick calls DR.BookTick once a second; Drive.Team's whisper
+--   hides that line), Listen DRIVE_STATE (3.0: a rider in my queue who runs Wuber is noted; guild rides on the house), On GUILD_ROSTER_UPDATE (those too), login; Drive.Ready's DR.Tick calls DR.BookTick once a second; Drive.Team's whisper
 --   handler hands BKH / BKQ / BKR to DR.BookHeard; Drive.Chat's DR.Pending / DR.MarkSent call
 --   DR.GetAppOwed / DR.GetAppSent; fires (none: DR.Changed after an edit)
 -- Standalone: no
@@ -25,7 +24,7 @@
 -- without notes saves exactly what 2.3.0 saved). Keyed by W.Key of the rider's full name:
 --   book = { v = 1, seq = n, list = { [key] = rec }, seen = { [crew key] = their seq } }
 --   rec  = { name, note (at most 200 bytes), noteAt (epoch of the last note edit), gift (epoch of the
---            first Gifted stamp), app (epoch the "Get Wuber" whisper last went), seq (this window's count),
+--            last Gifted stamp), app (epoch the "Get Wuber" whisper last went), seq (this window's count),
 --            wuber (round 12: epoch this window first knew they run Wuber; this window's own, never synced) }
 --
 -- Who sees it: nobody but this driver and the crew windows it marked "My own account" (a crew can
@@ -54,7 +53,7 @@
 -- The queue's cap drops the oldest message to the same window first.
 -- A record is sent at once to every marked window when it changes. Merge: per customer the newest note
 -- edit wins (an emptied note too; the same second: the writer's key, then the text, so two windows
--- agree); a Gifted stamp is never removed by a sync (the earliest is kept); the newest "Get Wuber" stamp
+-- agree); a Gifted stamp is never removed by a sync (the latest is kept); the newest "Get Wuber" stamp
 -- is kept. The sync's queue hands Drive.Team one message a second, only while its outbox is empty (so a
 -- rider's PAID, CAST, END or ST never waits behind a sync) and only to a window still online and marked;
 -- the windows take turns (the one whispered longest ago first), so no answer waits behind another's.
@@ -68,7 +67,9 @@
 -- ride id), the Wuber request line or a [Wuber] line, me or my crew, a driver heard, any Wuber addon
 -- message from them this session, a saved Wuber contact (W.db.peers, W.db.seenDrivers), a rider who
 -- pinged or booked on the network, or a book record marked so (rec.wuber, set the first time one of
--- the others said so while the rider has a record: it outlives a reload).
+-- the others said so while the rider has a record: it outlives a reload). (3.0) That is written when Wuber learns it
+-- (noteWuber: an addon message from them, a ride of theirs moving on, a record made), not when a menu is opened; and never for the
+-- request line or a [Wuber] line alone: they are words that anybody can type, so they count while the row stands and no longer.
 
 local _, W = ...
 local Mod = W.Module("Drive.Book", {})
@@ -160,6 +161,18 @@ function DR.BookEntry(name)
 	return type(rec) == "table" and rec or nil
 end
 
+-- c (a queue customer or a name) has a record and Wuber knows they run Wuber: the record remembers it past a /reload. This
+-- window's own mark: no record is made for it and nothing is sent. What they typed ("line") is no proof: then only what is known
+-- of the name counts.
+local function noteWuber(c)
+	local name = type(c) == "table" and c.name or c
+	local rec = DR.BookEntry(name)
+	if not rec or rec.wuber then return end
+	local why = DR.HasWuber(c)
+	if why == "line" then why = DR.HasWuber(name) end
+	if why and why ~= "crew" then rec.wuber = stamp() end
+end
+
 local function ensure(b, name)
 	local k = keyOf(name)
 	if not k then return nil end
@@ -169,6 +182,7 @@ local function ensure(b, name)
 		b.list[k] = rec
 	end
 	rec.name = W.Clean(S(name) or rec.name or k, BOOK.NAME_MAX)
+	noteWuber(k)
 	return rec, k
 end
 
@@ -382,7 +396,7 @@ local function apply(b, name, noteAt, gift, app, note, by)
 		changed = true
 	end
 	gift = (gift and gift <= cap) and gift or nil
-	if gift and (not rec.gift or gift < rec.gift) then
+	if gift and gift > (tonumber(rec.gift) or 0) then -- (3.0.0: the last gift counts, no more the first)
 		rec.gift = gift
 		changed = true
 	end
@@ -395,7 +409,7 @@ local function apply(b, name, noteAt, gift, app, note, by)
 	return changed
 end
 
--- BKH / BKQ / BKR from a whisper (Drive.Team): true when it was one of the book's kinds.
+-- BKH / BKQ / BKR / BKE from a whisper (Drive.Team): true when it was one of the book's kinds.
 function DR.BookHeard(kind, key, sender, p)
 	if not BOOK.KINDS[kind] then return false end
 	-- only windows marked here as my own accounts (and still trusted crew), only while sharing is on
@@ -495,6 +509,11 @@ W.On("CHAT_MSG_ADDON", function(prefix, _, _, sender)
 	if appHeardN >= BOOK.HEARD_MAX then appHeard, appHeardN = {}, 0 end
 	appHeard[k] = true
 	appHeardN = appHeardN + 1
+	noteWuber(k)
+end)
+
+W.Listen("DRIVE_STATE", function(c)
+	if type(c) == "table" and S(c.name) and not S(c.helperOf) then noteWuber(c) end
 end)
 
 -- "No player named X is currently playing." just after the sync whispered X (a marked window outside my
@@ -585,54 +604,144 @@ function DR.SetNote(name, text)
 	return true
 end
 
--- "Gifted <date>": once per customer (never removed). Returns true, or false and the date it has.
+-- "Gifted <date>": the day of the last ride that was a gift to them (3.0.0: a new gift, a new date). Only the book: DR.GiftRide
+-- takes the fare off. Returns true and the date.
 function DR.SetGifted(name)
-	local old = DR.BookEntry(name)
-	if old and old.gift then return false, old.gift end
-	local k = keyOf(name)
-	if not k then return false end
+	if not keyOf(name) then return false end
 	local b = book(true)
 	if not b then return false end
 	local rec = ensure(b, name)
-	rec.gift = stamp()
-	local c = DR.customers and DR.customers[k]
-	if c and c.state ~= "done" then
-		c.gifted = true
-		if W.InGroup() then call("SendState", c) end -- the crew windows bill this ride too
-	end
+	rec.gift = math.max(stamp(), (tonumber(rec.gift) or 0) + 1)
 	touch(b, rec)
 	pushAll(rec)
 	call("Changed")
 	return true, rec.gift
 end
 
+-- Whether a gift given in this window counts in the whole crew: the captain's, one of the captain's own, or a Warlock's (DR.GoldKey, as
+-- the other windows see this one). A friend who only clicks the portal gives nobody's fare away.
+local function giftCounts()
+	local captain = DR.char().captain
+	return captain == "" or call("IsWarlock") == true or DR.BookOwn(W.Key(captain)) == true
+end
+
 -- (2.7.0) Whether c's ride can still be made a gift: a listed ride, not yet paid or finished, not already one.
 function DR.CanGift(c)
 	return type(c) == "table" and not c.gifted and not c.prepaid and c.state ~= "lead" and c.state ~= "done" and c.state ~= "paid"
-		and DR.customers ~= nil and DR.customers[c.key] == c
+		and DR.customers ~= nil and DR.customers[c.key] == c and giftCounts()
+		and call("TradePaying", c.key) ~= true -- (3.0.0: both sides have accepted, their gold is on its way)
 end
 
 -- (2.7.0) "Gift ride": no fare for this one ride, at any point of it. The mark is the ride's own: the book's
--- once-per-customer stamp is neither needed nor a limit. Returns true when the ride became a gift.
-function DR.GiftRide(c)
+-- date is no limit. Returns true when the ride became a gift.
+-- (3.0.0) undo: the driver's click, which they can take back for DR.GIFT_UNDO seconds. This window asks for nothing from the click on;
+-- the rider, the crew and the book hear of the gift when that time is over (DR.GiftSettle), as a gift can't be unsaid. Sooner when it
+-- would be too late for them: they land, they leave after the summon, a trade with them opens, a whisper says that the ride is free,
+-- they book again, this window logs out. With a trade open they could pay in those seconds: it stands at once, and that trade is closed
+-- (DR.GiftTrade). c.giftMine: given with a click in this window. c.giftHeld: what was
+-- there before the click; book: the driver gave it, so the book gets the date (a guild ride's gift is no present of theirs).
+DR.GIFT_UNDO = 5
+function DR.GiftRide(c, undo)
 	if not DR.CanGift(c) then return false end
-	c.gifted = true
+	local held = { short = c.short, shortTold = c.shortTold, book = undo and true or nil }
+	c.gifted, c.giftHeld, c.giftMine = true, held, held.book
 	c.short, c.shortTold = nil, nil
-	if W.InGroup() then call("SendState", c) end -- the crew windows bill this ride too
+	if not undo or call("TradeWith", c.key) == true then return DR.GiftSettle(c) end
+	W.After(DR.GIFT_UNDO, function() if c.giftHeld == held then DR.GiftSettle(c) end end)
 	call("Changed")
 	return true
+end
+
+-- The gift stands: everybody is told, and the book has the date. False when nothing was held.
+function DR.GiftSettle(c)
+	local held = type(c) == "table" and c.giftHeld
+	if not held then return false end
+	c.giftHeld = nil
+	if held.book then DR.SetGifted(c.name) end
+	if W.InGroup() then call("SendState", c) end -- the crew windows bill this ride too
+	call("NetGift", c) -- (their own Wuber)
+	if held.book then call("GiftTrade", c) end -- (nobody pays for a present)
+	call("Changed")
+	return true
+end
+
+-- The click is taken back: the ride costs what it did. False when the gift stands already.
+function DR.GiftUndo(c)
+	local held = type(c) == "table" and c.giftHeld
+	if not held then return false end
+	c.gifted, c.giftHeld, c.giftMine, c.short, c.shortTold = nil, nil, nil, held.short, held.shortTold
+	call("Changed")
+	return true
+end
+
+-- They paid in another window while the gift was held: there was none, and the driver who gave it is told
+local function missed(c)
+	W.Log("pay.gift", "paid-before-they-heard-of-it", c.key)
+	DR.GiftUndo(c)
+	W.Print(W.Lf("%s paid before the gift reached them, so it was not given.", W.ShowName(c.name, "rider", "as")))
+end
+
+-- Gold came from a rider whose ride is the driver's gift (Drive.Queue, c.paid counts it already). All of the fare while the gift was held: no
+-- gift. Else the gift stands, the ride shows as paid, and the driver hears it: in the window that has the gold and in the one that gave
+-- the ride. Returns true when the gift stands.
+function DR.GiftPaid(c, copper, mine)
+	if type(c) ~= "table" or not c.gifted or c.crewRide or c.guildHouse or c.guildGift then return false end
+	if c.giftHeld and (c.paid or 0) >= (c.price or 0) then missed(c) return false end
+	DR.GiftSettle(c)
+	if mine or c.giftMine then
+		W.Log("pay.gift", "gold-for-a-ride-given-away", c.key, copper)
+		W.Print(W.Lf("%s gave you %s, though the ride was a gift.", W.ShowName(c.name, "rider", "as"), W.Money(copper)))
+	end
+	return true
+end
+
+-- as they land or the ride ends
+W.Listen("DRIVE_STATE", function(c)
+	if type(c) ~= "table" or not c.giftHeld then return end
+	if c.state == "arrived" then DR.GiftSettle(c) elseif c.state == "paid" then missed(c) end
+end)
+
+-- (3.0.0) The Gift button glows for a rider worth one: their rides with a fare since the last gift, from DR.GIFT_GLOW_AT on.
+-- DR.GiftDue(c) -> how many, and whether they ever had a gift; nil: no glow
+DR.GIFT_GLOW_AT = 10
+function DR.GiftDue(c)
+	if not DR.CanGift(c) then return nil end
+	local rec = DR.BookEntry(c.name)
+	local n = DR.FaresSince(c.name, rec and tonumber(rec.gift))
+	if n < DR.GIFT_GLOW_AT then return nil end
+	return n, rec ~= nil and rec.gift ~= nil
+end
+
+-- (3.0.0) Whether "Guild rides on the house" counts in this window: the captain's word. A crew member's own switch promises nobody the
+-- captain's fare, also while their window is the one riders ask.
+function DR.GuildHouseOn()
+	return DR.Opt("guildHouse") == true and call("IsCaptain") == true
 end
 
 -- (2.8.2) "Guild rides on the house" (Settings, Driving; DR.Opt("guildHouse"), off by default): a Wuber request from
 -- a rider in this character's own guild becomes a gift ride the moment it is taken (Drive.Net), the row marked
 -- c.guildHouse. The check is the game's live guild roster (W.InMyGuild), here and now, never what the rider says.
 -- Once taken it stands: a guild change or the setting switched off later does not bring the fare back (the rider was
--- told nothing is owed). Returns true when this ride became a guild ride.
+-- told nothing is owed). Returns true when nothing is owed for this ride any more.
+-- (3.0.0) A rider who paid part of the fare before they booked gets the driver's plain "Gift ride"
+-- (their log lines stand).
 function DR.GuildHouseRide(c, buyer)
-	if type(c) ~= "table" or c.crewRide or c.prepaid or c.voucher or c.helperOf then return false end
+	if type(c) ~= "table" or c.crewRide or c.prepaid or c.helperOf then return false end
 	if c.guildHouse then return true end
-	if DR.Opt("guildHouse") ~= true or c.gifted then return false end
-	if not (type(W.InMyGuild) == "function" and W.InMyGuild(buyer or c.name) == true) then return false end
+	if not DR.GuildHouseOn() or c.gifted then return false end
+	local mate, unsure
+	if type(W.InMyGuild) == "function" then mate, unsure = W.InMyGuild(buyer or c.name) end
+	if mate ~= true then
+		if c.key then W.LogState("pay.guild-ride", unsure and "no-the-game-has-no-guild-list-yet" or "no-not-in-my-guild", c.key, nil, "guild:" .. c.key) end
+		return false
+	end
+	W.Log("pay.nothing-owed", "guild-rides-are-free", c.key)
+	if (tonumber(c.paid) or 0) > 0 then
+		c.guildGift = true -- (the rider is told that it is a guild ride, no present of the driver's: Drive.Net)
+		if DR.customers[c.key] == c and DR.CanGift(c) then return DR.GiftRide(c) end
+		c.gifted = true -- (they have left)
+		return true
+	end
 	c.guildHouse, c.gifted, c.price = true, true, 0
 	c.wuberHour, c.agreedPrice = nil, nil
 	c.short, c.shortTold = nil, nil
@@ -641,18 +750,118 @@ function DR.GuildHouseRide(c, buyer)
 	return true
 end
 
--- (2.8.2) The words for a rider on the driver's own screens: "Guildie: on the house" when their ride is one (the row
--- says so), or, before it is taken, when it will be (the setting is on and the roster lists them now); else nil.
-function DR.GuildHouseLabel(name)
-	local k = W.Key(name)
-	if not k then return nil end
-	local c = DR.customers and DR.customers[k]
-	if type(c) == "table" and c.guildHouse then return W.L["Guildie: on the house"] end
-	if type(c) == "table" and (c.gifted or c.crewRide) then return nil end
-	if DR.Opt("guildHouse") == true and type(W.InMyGuild) == "function" and W.InMyGuild(name) == true then
-		return W.L["Guildie: on the house"]
+-- (3.0.0) Whether this row's ride was booked through Wuber: the request came to this window (c.booked, Drive.Net's onRequest), or to
+-- another one of the crew, which passes the ride's id on (c.rideId). Only such a ride can be a guild ride on the house: a guild member who
+-- whispers, asks in a chat, is added by hand or is simply in the group is a customer like any other.
+function DR.GuildHouseBooked(c)
+	return type(c) == "table" and not c.scrollHop and (c.booked == true or c.wuberRide ~= nil or c.rideId ~= nil)
+end
+
+-- (3.0.0) A booking taken before the game listed its rider as a guild member still becomes free: the check is made again as the row
+-- moves on, in the first seconds after landing and when the rider leaves (Drive.Queue), when the guild roster arrives and when the
+-- setting is switched on. Only the window that runs the service checks: a crew member's own switch does not waive the captain's
+-- fare. The game alone says who is in the guild (W.InMyGuild), nobody's message. Returns true when nothing is owed for this ride.
+function DR.GuildHouseCheck(c)
+	if type(c) ~= "table" then return false end
+	if c.guildHouse then return true end
+	if not DR.GuildHouseBooked(c) or not DR.GuildHouseOn() or c.gifted or c.prepaid or c.walked or c.helperOf or c.cameWith then return false end
+	if c.state == "lead" or c.state == "paid" or c.state == "done" then return false end
+	if call("Mode") == "raid" or call("NeverRider", c.key) or call("CrewRideKey", c.key) then return false end
+	if not DR.GuildHouseRide(c) then return false end
+	if c.guildHouse then
+		if c.wuberPrice then c.wuberPrice = 0 end
+		call("LogGuildLanded", c) -- known only after landing: the ride's 0g line is still due
 	end
-	return nil
+	return true
+end
+
+-- (3.0.0) What the game says of this rider, while the setting is on, kept on the row (the captain's window alone looks).
+-- c.mate: true, in my guild; false, not; nil, the game can't say yet.
+-- c.spared: true, or the game can't say yet: Wuber never blocks them by itself for leaving unpaid, the driver decides (DR.NonPayer).
+-- The crew's windows hear that with the row (ST flag m): the one that summoned the rider is the one that would block.
+function DR.GuildHouseLook(c)
+	if type(c) ~= "table" or call("IsCaptain") ~= true then return end
+	local on = DR.GuildHouseOn() and not c.crewRide
+	local was = c.mate
+	if on and type(W.InMyGuild) == "function" then
+		local yes, unsure = W.InMyGuild(c.name)
+		if yes or not unsure then c.mate = yes == true end
+	else
+		c.mate = nil
+	end
+	local spared = on and c.mate ~= false or nil
+	local told = spared ~= c.spared
+	c.spared = spared
+	if told and not c.gifted and DR.customers[c.key] == c and call("Rank", c.state) >= call("Rank", "joined") and W.InGroup() then call("SendState", c) end
+	if told or was ~= c.mate then call("Changed") end
+end
+
+-- (3.0.0) Seconds a leaver's row waits for the game's guild list before it is decided on without it (DR.OwingTick).
+DR.GUILD_WAIT = 30
+function DR.GuildHouseWaits(c, waited)
+	return waited < DR.GUILD_WAIT and c.spared == true and c.mate == nil and DR.GuildHouseOn()
+end
+
+-- (3.0.0) The words on the row of a guild member who did not book through Wuber: they would ride free if they did. Else nil.
+function DR.GuildHouseHint(c)
+	if type(c) ~= "table" or c.mate ~= true or not DR.GuildHouseOn() or DR.GuildHouseBooked(c) then return nil end
+	if c.gifted or c.crewRide or c.prepaid or c.walked or c.helperOf or c.cameWith or c.state == "paid" or c.state == "done" then return nil end
+	return W.L["Guildie: free with Wuber"]
+end
+
+-- (3.0.0) Every rider is looked at anew. One who left with the fare of a booking open and is known as a guild member only now, in the
+-- two minutes a leaver is kept in sight (DR.recentLeft): the ride they had becomes a guild ride too, and what Wuber noted against them for
+-- it goes (DR.OwesNothing).
+function DR.GuildHouseSweep()
+	for _, c in ipairs(call("Sorted") or {}) do
+		DR.GuildHouseLook(c)
+		DR.GuildHouseCheck(c)
+	end
+	if not DR.GuildHouseOn() then return end
+	for _, e in pairs(DR.recentLeft or {}) do
+		if (e.c.tries or 0) > 0 and DR.GuildHouseCheck(e.c) then call("OwesNothing", e.c) end
+	end
+end
+
+W.Listen("DRIVE_STATE", function(c)
+	DR.GuildHouseLook(c)
+	DR.GuildHouseCheck(c)
+end)
+local sweepDue = false
+W.On("GUILD_ROSTER_UPDATE", function()
+	if sweepDue or not DR.GuildHouseOn() then return end
+	sweepDue = true -- (a big guild's roster changes in bursts: looked at once)
+	W.After(0.3, function()
+		sweepDue = false
+		DR.GuildHouseSweep()
+		call("AnswerZero")
+	end)
+end)
+
+-- (3.0.0) Whether a ride that this player books through Wuber is one on the house: the row says so, or (before it is booked) the setting
+-- is on and the game lists them in the guild now. It says nothing about a ride asked for in any other way. A ride that has landed
+-- says nothing about the next one: that is a new question.
+function DR.GuildHouseFree(name)
+	local k = W.Key(name)
+	if not k then return false end
+	local c = DR.customers and DR.customers[k]
+	if type(c) == "table" and c.state ~= "arrived" and c.state ~= "paid" and c.state ~= "done" then
+		if c.guildHouse then return true end
+		if c.gifted or c.crewRide then return false end
+	end
+	return DR.GuildHouseOn() and type(W.InMyGuild) == "function" and W.InMyGuild(name) == true
+end
+
+-- (3.0.0) Whether that can't be said yet: the game has no guild list, or one that shows them offline (W.InMyGuild asks it for a new one).
+function DR.GuildHouseUnknown(name)
+	if not DR.GuildHouseOn() then return false end
+	local yes, unsure = W.InMyGuild(name)
+	return not yes and unsure == true
+end
+
+-- (2.8.2) The words for it on the driver's own screens: "Guildie: on the house", else nil.
+function DR.GuildHouseLabel(name)
+	return DR.GuildHouseFree(name) and W.L["Guildie: on the house"] or nil
 end
 
 -- Whether this rider left owing (Drive.Mail's list: it goes when they pay, or after 30 days).
@@ -742,7 +951,7 @@ end
 -- Facts from the earnings log (nothing new is recorded for them)
 ---------------------------------------------------------------------------
 
-local index, indexNR, indexNT, indexLR, indexLT, indexRS = nil, nil, nil, nil, nil, nil
+local index, indexNR, indexNT, indexLR, indexLT, indexRS, indexED = nil, nil, nil, nil, nil, nil, nil
 local EMPTY_LIST = {}
 
 -- [key] = { name, times = { sorted, DR.RideAt }, fares = { the same, without the rides on the house }, last, place }, from the
@@ -756,7 +965,8 @@ local function logIndex()
 	local lr, lt = rides[nr], team[nt]
 	local reset = type(l.earningsReset) == "table" and l.earningsReset or nil
 	local rs = reset and (tostring(reset.at or "") .. ":" .. tostring(reset.ridesN or "") .. ":" .. tostring(reset.teamN or "")) or ""
-	if index and nr == indexNR and nt == indexNT and lr == indexLR and lt == indexLT and rs == indexRS then return index end
+	local edits = call("RidesEdits")
+	if index and nr == indexNR and nt == indexNT and lr == indexLR and lt == indexLT and rs == indexRS and edits == indexED then return index end
 	local rn = reset and tonumber(reset.ridesN) or nil
 	local rat = reset and tonumber(reset.at) or nil
 	local idx = {}
@@ -773,8 +983,8 @@ local function logIndex()
 				end
 				local t = DR.RideAt(at, mark)
 				e.times[#e.times + 1] = t
-				-- (2.9.13) a ride on the house, and gold from somebody who was not on the list (a fare of 0), is none towards a
-				-- regular's price; a line from before 2.0 says no fare and counts
+				-- (2.9.13) a ride on the house, and gold from somebody who was not on the list (a fare of 0), is no ride with a
+				-- fare; a line from before 2.0 says none and counts
 				if not (mark == "h" or mark == "0" or list == rides and (how == "g" or tonumber(price) == 0)) then e.fares[#e.fares + 1] = t end
 				-- (playtest) tips come from the logged payments: gold paid minus the price (own payments only: a
 				-- crew line has no price), nothing new is saved
@@ -785,6 +995,10 @@ local function logIndex()
 				end
 				if preReset then price, copper = nil, 0 end
 				local tip = nil
+				if list == rides and copper and (mark == "h" or how == "g") then -- (3.0.0) a ride on the house: all gold on it is a tip
+					e.tipTotal = (e.tipTotal or 0) + copper
+					price = nil
+				end
 				if list == rides and price and price > 0 and copper then
 					-- payments this close together are one ride (a tip may come in a second trade, a fare in two): its tip is
 					-- what all of them paid over the price
@@ -804,8 +1018,14 @@ local function logIndex()
 		end
 	end
 	for _, e in pairs(idx) do table.sort(e.times) table.sort(e.fares) end
-	index, indexNR, indexNT, indexLR, indexLT, indexRS = idx, nr, nt, lr, lt, rs
+	index, indexNR, indexNT, indexLR, indexLT, indexRS, indexED = idx, nr, nt, lr, lt, rs, edits
 	return idx
+end
+
+-- When the player of this key paid me or my crew: { sorted, DR.RideAt }, or nil (Drive.Log counts the rides from it).
+function DR.RideTimes(k)
+	local e = logIndex()[k]
+	return e and e.times or nil
 end
 
 local function rideCount(times)
@@ -815,6 +1035,20 @@ local function rideCount(times)
 		last = at
 	end
 	return n
+end
+
+-- How many rides with a fare they had after that moment (nil: ever).
+function DR.FaresSince(name, at)
+	local k = keyOf(name)
+	local e = k and logIndex()[k]
+	if not e then return 0 end
+	if not at then return rideCount(e.fares) end
+	local after = {}
+	for i = #e.fares, 1, -1 do
+		if e.fares[i] <= at then break end
+		table.insert(after, 1, e.fares[i])
+	end
+	return rideCount(after)
 end
 
 -- { rides, fares (of those, the ones with a fare), last (epoch or nil), place (or nil), lastTip / lastPrice (copper, nil when the last ride's price was not logged),
@@ -841,10 +1075,9 @@ function DR.Customers(filter)
 		rec = type(rec) == "table" and rec or {}
 		-- (payment by mail, Drive.Mail, which loads later) "Mail seen: 5g from Dan, 21 Nov.": listed for that alone too
 		local mail = DR.MailNote and DR.MailNote(name) or nil
-		local coupon = DR.CouponState and DR.CouponState(name) or nil
-		if not (f.rides > 0 or rec.note or rec.gift or mail or coupon == "available") then return end
+		if not (f.rides > 0 or rec.note or rec.gift or mail) then return end
 		out[#out + 1] = { key = k, name = S(rec.name) or name, rides = f.rides, last = f.last, place = f.place,
-			note = rec.note, gift = rec.gift, noteAt = rec.noteAt, mail = mail, coupon = coupon }
+			note = rec.note, gift = rec.gift, noteAt = rec.noteAt, mail = mail }
 	end
 	for k, e in pairs(logIndex()) do add(k, e.name) end
 	local owedList = DR.MailList and DR.MailList() or nil
@@ -856,10 +1089,6 @@ function DR.Customers(filter)
 			if type(rec) == "table" then add(k, rec.name or k) end
 		end
 	end
-	local couponList = DR.CouponList and DR.CouponList() or nil
-	for k, cp in pairs(type(couponList) == "table" and couponList or {}) do
-		if type(cp) == "table" and cp.state == "available" and S(cp.name) then add(k, cp.name) end
-	end
 	table.sort(out, function(x, y)
 		local a1, b1 = x.last or 0, y.last or 0
 		if a1 ~= b1 then return a1 > b1 end
@@ -868,77 +1097,6 @@ function DR.Customers(filter)
 		return x.key < y.key
 	end)
 	return out
-end
-
----------------------------------------------------------------------------
--- Regulars (step 1): a rider who has already had enough rides from THIS driver gets a lower price. The driver's own rule,
--- off unless set, read from the driver's own earnings log (DR.CustomerFacts); no new line is sent to the rider (the lower price just appears in the normal price message) and nothing about the rider is saved.
--- ch.regulars = { after = rides needed, off = percent off the driver's price }.
----------------------------------------------------------------------------
-
-DR.REGULAR_MAX_OFF = 50
-
--- { after, off } while the rule is on, else nil.
-function DR.Regulars()
-	local ch = DR.char and DR.char()
-	local r = type(ch) == "table" and ch.regulars or nil
-	if type(r) ~= "table" then return nil end
-	local after, off = tonumber(r.after), tonumber(r.off)
-	if not after or not off or after ~= after or off ~= off or after < 1 or off < 1 then return nil end
-	return { after = math.floor(after), off = math.min(DR.REGULAR_MAX_OFF, math.floor(off)) }
-end
-
--- Sets the rule; nil, or either number under 1, switches it off.
-function DR.SetRegulars(after, off)
-	local ch = DR.char and DR.char()
-	if type(ch) ~= "table" then return nil end
-	after, off = tonumber(after), tonumber(off)
-	if not after or not off or after ~= after or off ~= off or after < 1 or off < 1 then
-		ch.regulars = nil
-	else
-		ch.regulars = { after = math.min(99, math.floor(after)), off = math.min(DR.REGULAR_MAX_OFF, math.floor(off)) }
-	end
-	if DR.Changed then DR.Changed() end
-	return DR.Regulars()
-end
-
--- Sets one number ("after" rides needed 1 to 99, "off" percent 1 to 50); empty or under 1 clears it. The settings row uses
--- this so a half-typed rule is kept but stays off. Returns the rule while it is on, else nil.
-function DR.SetRegularsPart(which, v)
-	local ch = DR.char and DR.char()
-	if type(ch) ~= "table" or (which ~= "after" and which ~= "off") then return nil end
-	local r = type(ch.regulars) == "table" and ch.regulars or {}
-	v = tonumber(v)
-	if not v or v ~= v or v < 1 then
-		r[which] = nil
-	else
-		r[which] = math.min(which == "after" and 99 or DR.REGULAR_MAX_OFF, math.floor(v))
-	end
-	ch.regulars = (r.after or r.off) and r or nil
-	if DR.Changed then DR.Changed() end
-	return DR.Regulars()
-end
-
--- The rule's price for a ride to place, or nil when it is not under the driver's own (that is Wuber's lowest already).
-local function ruledPrice(r, place)
-	local mine = DR.PriceFor and DR.PriceFor(place) or tonumber(DR.char().price) or 0
-	local price = math.max(W.MIN_PRICE or 5000, math.floor(mine * (100 - r.off) / 100))
-	return price < mine and price or nil
-end
-
--- (2.9.13) Whether the rule is on and gives nothing at the driver's price (Settings says so).
-function DR.RegularsIdle()
-	local r = DR.Regulars()
-	return r ~= nil and ruledPrice(r) == nil
-end
-
--- The price (copper) a regular pays for a ride to place, or nil: the rule is off, they are not yet a regular, or the lower
--- price would not be under the driver's own. Never under Wuber's lowest fare.
-function DR.RegularPrice(name, place)
-	local r = DR.Regulars()
-	if not r or not name then return nil end
-	if DR.CustomerFacts(name).fares < r.after then return nil end
-	return ruledPrice(r, place)
 end
 
 ---------------------------------------------------------------------------
@@ -972,15 +1130,13 @@ end
 -- "ok" (may be asked), "queued" (the next click sends it), "sent" (today already), "app" (Wuber
 -- knows they run Wuber: DR.HasWuber), "crew", "off" (whispers are off), "raid", or "none".
 -- peek = true: the same answer, read only (painting a row or a pane writes nothing; without
--- it an "app" answer stamps the rider's book record, as before).
+-- it an "app" answer stamps the rider's book record, by the same rule as everywhere: noteWuber. (3.0) No screen has to ask for that).
 function DR.GetAppState(c, peek)
-	if type(c) ~= "table" or not S(c.name) or S(c.helperOf) or c.iouOnly then return "none" end
+	if type(c) ~= "table" or not S(c.name) or S(c.helperOf) then return "none" end
 	local why = DR.HasWuber(c)
 	if why == "crew" then return "crew" end
 	if why then
-		-- their record (if they have one) remembers it past a reload; this window's own mark
-		local rec = not peek and DR.BookEntry(c.name) or nil
-		if rec and not rec.wuber then rec.wuber = stamp() end
+		if not peek then noteWuber(c) end
 		return "app"
 	end
 	if call("ModeNow") == "raid" then return "raid" end

@@ -22,7 +22,6 @@ in the code, never translated in the files.
 | crew | wuber | Crew | equipo | equipo | équipe | 크루 | equipe | команд | 车队 | 車隊 |
 | driver | wuber | Fahrer | conductor | conductor | chauffeur | 기사 | motorista | водител | 司机 | 司機 |
 | fare | wuber | Fahrpreis | tarifa | tarifa | tarif | 요금 | tarifa | тариф | 车费 | 車資 |
-| rain check | wuber | Gutschein | vale | vale | bon | 보상권 | vale | купон | 补偿券 | 補償券 |
 | ride | wuber | Fahrt | viaje | viaje | course | 탑승 | corrida | поездк | 行程 | 行程 |
 | rider | wuber | Fahrgast | pasajero | pasajero | passager | 승객 | passageiro | пассажир | 乘客 | 乘客 |
 | station | wuber | Station | parada | parada | station | 정류장 | ponto | станци | 站点 | 站點 |

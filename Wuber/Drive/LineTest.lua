@@ -28,6 +28,7 @@ local function pauseWord(p)
 	if p == "dead" then return W.Str(rawget(_G, "DEAD")) or p end -- (the game's own word, in its language)
 	if p == "shards" then return W.L["you don't have enough Soul Shards"] end
 	if p == "crew" then return W.L["your crew is not complete"] end
+	if p == "dead" then return W.L["you are dead"] end
 	return p
 end
 
@@ -72,16 +73,18 @@ function DR.WouldDo(text, source)
 		if DR.HasGameLink and DR.HasGameLink(text) then return result("ignore", W.L["a game link, not a request"]) end
 	end
 	local verdict, reason
-	local priceRules = isPublic -- a whisper follows the price rules too, unless it is a Wuber rider's own request line
+	local priceRules, line = isPublic, nil -- a whisper follows the price rules too, unless it is a Wuber rider's own request line
 	if isPublic then
 		verdict, reason = DR.Careful(text, "public")
 	else
 		local kind = DR.Classify(text)
+		if kind == "other" and DR.BareAsk(text) then kind = "request" end -- (as in Drive.Queue: "uc" alone)
 		if kind == "cancel" then return result("ignore", W.L["a cancel; nothing is done by itself"]) end
 		if kind == "price" then return result("lead", W.L["asks your price; waits for your click"]) end
 		if kind == "other" then return result("lead", W.L["not a clear request; waits for your click"]) end
 		if DR.WuberLine(text) then
 			verdict, reason = "invite", W.L["a Wuber rider's request"]
+			priceRules, line = true, true
 		else
 			verdict, reason = DR.Careful(text, "whisper")
 			priceRules = not tostring(reason):find("^seller")
@@ -101,11 +104,19 @@ function DR.WouldDo(text, source)
 	-- the price rules (public chat, and whispers that clearly ask)
 	local note
 	if priceRules and DR.OfferDeal then
-		local what, offered, mine = DR.OfferDeal(text, portal)
+		local what, offered, mine
+		if line then -- (as in Drive.Queue: the fare in Wuber's own line, and one that riders were shown a moment ago holds)
+			what, offered, mine = DR.OfferVerdict(W.ParseMoney(text:lower():match("%s+for%s+(%d.*)$")) or DR.OfferedPrice(text))
+			if what and DR.PriceShown and DR.PriceShown(offered) then what = nil end
+		else
+			what, offered, mine = DR.OfferDeal(text, portal)
+		end
 		if what == "skip" then
 			return result("skip", W.Lf("offers %s, below %s", money(offered), money(mine)))
 		elseif what == "deal" then
 			note = W.Lf("at their price, %s", money(offered))
+		elseif what == "tell" then -- (3.0.0) no invite before they heard the price
+			return result("lead", W.Lf("offers %s, below %s", money(offered), money(mine)))
 		end
 	end
 	if verdict == "invite" and not isPublic and DR.AskedFor and not (DR.MultiStation and DR.MultiStation()) then

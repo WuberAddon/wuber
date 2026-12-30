@@ -2,7 +2,6 @@
 --   flightmap_page   the page: both continents counted, a driver at one flight master, the rest with nobody
 --   flightmap_one    the page with one continent counted and no driver open
 --   flightmap_row    the Ride page's driver list with the row under the drivers
---   flightmap_card   the card beside the flight map (once per account)
 -- The flight paths and the drivers are shot stubs or the character's own saved table, put back at the next reset.
 -- Returns install(L, W): adds the screens, returns the ids it added.
 local X = {}
@@ -15,12 +14,10 @@ function X.install(L, W)
 		for _, s in ipairs(L.PHOTO_SCREENS) do if s.id == id then return s end end
 	end
 	local saved -- { char, fly, explore, hints, coach }
-	local stand
 	local function restore(w)
 		if not saved then return end
 		saved.char.fly, w.db.explore, w.db.hints, w.db.coach = saved.fly, saved.explore, saved.hints, saved.coach
 		saved = nil
-		if w.UI.FlightMap then w.UI.FlightMap.HideCard() end
 	end
 	if not L.flightResetWrapped then
 		L.flightResetWrapped = true
@@ -85,20 +82,9 @@ function X.install(L, W)
 	scene("flightmap_one", "home", "Flight map page: one continent counted, nobody driving", page(false, false))
 	scene("flightmap_row", "home", "Rider home: the flight map row", function(w)
 		counted(w, false)
-		w.db.explore = { fresh = false } -- (still "New": the row stands above the list, in the picture)
+		w.db.explore = { fresh = false } -- (still "New")
 		w.UI.state.homeList = true
 		if w.UI.RefreshNow then w.UI.RefreshNow() else w.UI.Refresh(true) end
-		return true
-	end)
-	scene("flightmap_card", "home", "The card beside the flight map", function(w)
-		counted(w, false)
-		w.db.coach, w.db.hints = true, nil
-		w.UI.Toggle(false)
-		if not stand then
-			stand = w.UI.FlightMap.StandIn()
-		end
-		local ok = w.UI.FlightMap.TryCard(stand)
-		if not ok then return "the card did not show" end
 		return true
 	end)
 	return added

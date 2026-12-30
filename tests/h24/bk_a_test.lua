@@ -1,4 +1,4 @@
--- Group A break-it guards (job 415): the sheets (T.Sheet opts.head, Report a bug, raincheck), E3b-01 and E3b-09.
+-- Group A break-it guards (job 415): the sheets (T.Sheet opts.head, Report a bug), E3b-01 and E3b-09.
 -- Each test passes on the real code and fails when the line named above it is broken.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
@@ -20,15 +20,6 @@ local function ride(r, w, st)
 	r.W.Fire("RIDE")
 	r.W.UI.RefreshNow()
 	w:advance(2)
-end
-
-local nrc = 0
-local function raincheck(r)
-	nrc = nrc + 1
-	r.W.Raincheck.Mine = function()
-		return { { id = "h24bk" .. nrc, state = "offered", driver = "Anita Lift", cover = 5000, expires = os.time() + 6 * 86400 } }
-	end
-	return r.W.UI.RaincheckOffer()
 end
 
 -- every shown, mouse-enabled frame under root that holds the point (x, y), in walk order
@@ -170,36 +161,5 @@ test("h24 a bk: Report a bug opened again after the tab bar went away is placed 
 	ok(near(hr.b, wr.b), ("the holder reaches the window's foot with no frame in between (holder %.1f, window %.1f)"):format(hr.b, wr.b))
 	local want = ui.win:GetHeight() - UI.HEAD_H
 	ok(near(f.sheetH, want), ("the sheet height is the room under the header zone (%.0f, want %.0f)"):format(f.sheetH, want))
-	T.clean(w)
-end)
-
--- guard: break-it, Wuber/UI/Moments.lua:403 the open raincheck sheet does not move when the tab bar goes away
-test("h24 a bk: the raincheck sheet open on Home follows the foot down when a ride starts", function()
-	local w, r, ui, UI = openWin()
-	local f = raincheck(r)
-	w:advance(1)
-	ok(f and f.open, "the offer is open")
-	ride(r, w, "summoning")
-	ok(UI.TabsHidden(), "the tab bar is away")
-	local wr, hr, cr = H.rect(ui.win), H.rect(f.holder), H.rect(f.card)
-	ok(near(hr.b, wr.b), ("the holder reaches the window's foot (holder %.1f, window %.1f)"):format(hr.b, wr.b))
-	ok(near(cr.b, wr.b), ("the card rests on the foot (card %.1f, window %.1f)"):format(cr.b, wr.b))
-	eq(#w.errors, 0, "Lua errors")
-	T.clean(w)
-end)
-
--- guard: break-it, Wuber/UI/Moments.lua:451 a new offer does not place the holder (it waits a frame for the OnUpdate)
-test("h24 a bk: a raincheck offer shown after the tab bar went away is on the foot at once", function()
-	local w, r, ui, UI = openWin()
-	local f = raincheck(r)
-	w:advance(1)
-	f:Close(true)
-	w:advance(1)
-	ride(r, w, "summoning")
-	ok(UI.TabsHidden(), "the tab bar is away")
-	local g = raincheck(r)
-	ok(g == f, "the same sheet comes back")
-	local wr, hr = H.rect(ui.win), H.rect(g.holder)
-	ok(near(hr.b, wr.b), ("the holder reaches the window's foot with no frame in between (holder %.1f, window %.1f)"):format(hr.b, wr.b))
 	T.clean(w)
 end)

@@ -60,6 +60,15 @@ function M.parse(text)
 		local label, value = line:match("^([^:]+): (.*)$")
 		local spec = label and LINES[label]
 		if spec then out[spec[1]] = spec[2](value) end
+		-- (3.0.0) "name 1: in=412s sent=12 back=11 ..." and "name 1 silence: n=2 ago=130s ...": as written, but for whole numbers
+		local place, silence = (label or ""):match("^name (%d+)( ?%a*)$")
+		if place then
+			out.names = out.names or {}
+			local n = out.names[tonumber(place)] or {}
+			out.names[tonumber(place)] = n
+			if silence ~= "" then n.silence = {} n = n.silence end
+			for k, v in value:gmatch("([%w_]+)=(%S+)") do n[k] = tonumber(v) or v end
+		end
 	end
 	for label, spec in pairs(LINES) do
 		if not out[spec[1]] and not spec.optional then return nil, "no \"" .. label .. "\" line (cut off?)" end

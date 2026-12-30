@@ -216,9 +216,10 @@ test("v24 f3 e summon seen: the declined and accepted words fit the row at every
 			end
 		end
 	end
-	eq(shown["340Dan Mossdeclined"], " · " .. DECLINED, "the console row, a short name: the question too")
-	eq(shown["340Dan Mossaccepted"], " · " .. ACCEPTED, "the console row: summon accepted")
+	eq(shown["340Dan Mossdeclined"], DECLINED, "the console row, a short name: the question too")
+	eq(shown["340Dan Mossaccepted"], ACCEPTED, "the console row: summon accepted")
+	-- (3.0.0: the words stand on a line of their own under the name, so no dot leads them)
 	-- (design 3: Inter is narrower than Poppins, so the two-word form fits where only "declined" did)
-	eq(shown["284Bartholomews Ashrenderdeclined"], " · summon declined", "the mini console, a 12-letter name: the two words")
+	eq(shown["284Bartholomews Ashrenderdeclined"], "summon declined", "the mini console, a 12-letter name: the two words")
 	T.clean(w)
 end)

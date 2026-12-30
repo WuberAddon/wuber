@@ -264,10 +264,10 @@ test("crew offers 2.9.5: the Crew page and the setup tell the truth about a plai
 			if r:IsShown() and r.person and r.person.key == k then return r.sub:GetText() end
 		end
 	end
-	ok(tostring(row()):find("Waiting for Bea", 1, true), "waiting: " .. tostring(row()))
+	eq(row(), "Waiting", "asked, no answer yet")
 	bea.W.Drive.AnswerOffer(T.ANA, false)
 	w:advance(3)
-	ok(tostring(row()):find("said no", 1, true), "said no: " .. tostring(row()))
+	eq(row(), "Said no", "her answer")
 	DR.offers[k] = nil
 	ok(not tostring(row()):find("no Wuber", 1, true), "never 'no Wuber' while it is heard: " .. tostring(row()))
 	DR.apps[k] = nil

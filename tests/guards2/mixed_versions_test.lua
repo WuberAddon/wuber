@@ -1,4 +1,4 @@
--- Guard and mutation tests for 2.4.9 version, WhatsNew 2.4.8/2.4.9 notes, and mixed-version crew rides.
+-- Guard and mutation tests for 2.4.9 version and mixed-version crew rides.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
@@ -9,27 +9,13 @@ local function key(name)
 	return (name:lower():gsub("[%s%-]+", " "))
 end
 
--- guards Wuber/Core/Base.lua:33, Wuber/UI/WhatsNew.lua:59, Wuber/UI/WhatsNew.lua:65, Wuber/UI/WhatsNew.lua:67, Wuber/UI/WhatsNew.lua:68
-test("guards2 b20 mixver 1: W.VERSION is the files' own and WhatsNew carries 2.4.8 and 2.4.9 release notes", function()
+-- guards Wuber/Core/Base.lua:33
+test("guards2 b20 mixver 1: W.VERSION is the files' own", function()
 	local w = T.newWorld()
 	w.asBuilt = true -- (the files' own version, also in a transcript run on a stamped tree)
-	local r = T.rider(w, TESTCHAR, { saved = { Wuber = { whatsNewSeen = "2.4.7" } } })
+	local r = T.rider(w, TESTCHAR)
 	w:advance(6)
 	eq(r.W.VERSION, SRC.version(), "shipped version is the one Wuber/Core/Base.lua says")
-
-	local WN = r.W.Mod("UI.WhatsNew")
-	local n248 = WN and WN.NOTES and WN.NOTES["2.4.8"]
-	local n249 = WN and WN.NOTES and WN.NOTES["2.4.9"]
-	ok(type(n248) == "table" and #n248 == 3, "2.4.8 notes has 3 bullets")
-	ok(tostring(n248[1]):find("arcane effects", 1, true) ~= nil, "2.4.8 bullet 1 names arcane effects")
-	ok(tostring(n248[2]):find("2 helpers in your group", 1, true) ~= nil, "2.4.8 bullet 2 names 2 helpers rule")
-	ok(tostring(n248[3]):find("Exit the game completely", 1, true) ~= nil, "2.4.8 bullet 3 warns to restart game")
-
-	ok(type(n249) == "table" and #n249 == 2, "2.4.9 notes has 2 bullets")
-	ok(tostring(n249[1]):find("disconnects", 1, true) ~= nil and tostring(n249[1]):find("small console's Open", 1, true) ~= nil,
-		"2.4.9 bullet 1 names disconnected crew and small console Open")
-	ok(tostring(n249[2]):find("Reduce motion now stops the arcane effects at once.", 1, true) ~= nil,
-		"2.4.9 bullet 2 names live Reduce motion")
 	T.clean(w)
 end)
 
@@ -82,14 +68,14 @@ test("guards2 b20 mixver 2: 2.4.9 crew driver finishes a 2.4.7 rider's ride afte
 	w:advance(2)
 	eq(d.W.Drive.customers[key(BOB)], nil, "new 2.4.8 rider is not accepted while crew is disconnected")
 
-	-- 2.4.7 rider still gets summoned, arrives, trades 50s and finishes cleanly
+	-- 2.4.7 rider still gets summoned, arrives, trades 1g and finishes cleanly
 	w:summon(d, TESTCHAR)
 	w:advance(1)
 	rOld:clickText("Accept summon")
 	w:advance(4)
 	ok(({ arrived = true, paying = true })[T.rideState(rOld)], "2.4.7 rider arrived") -- (or the trade is open already: Wuber opens it a second after they land)
 	w:openTrade(d, rOld)
-	w:tradeMoney(rOld, 5000)
+	w:tradeMoney(rOld, 10000)
 	w:tradeAccept(d)
 	w:tradeAccept(rOld)
 	w:advance(2)

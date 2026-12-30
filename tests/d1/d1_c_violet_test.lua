@@ -159,4 +159,11 @@ test("d1 c: no control of the theme uses goldDeep, magenta, amber or teal; gold 
 		for _ in tok:gmatch('"' .. word .. '"') do n = n + 1 end
 		eq(n, 0, "Theme/Tokens.lua never names \"" .. word .. "\" as a colour to draw")
 	end
+	-- (3.0.0, decided) two roles do start from amber: the words of VIG and the milder danger. A role is made readable for the theme and
+	-- has a table of its own, so amber itself is still drawn nowhere; and nothing else may start from it.
+	local from = {}
+	for roles in tok:gmatch("[%s{]amber = (%b{})") do from[#from + 1] = roles end
+	eq(table.concat(from, " "), '{ "vig", "danger1" }', "all that starts from amber")
+	local Th = theme()
+	for _, role in ipairs({ "vig", "danger1" }) do ok(Th.C[role] and Th.C[role] ~= Th.C.amber, role .. " has a colour of its own") end
 end)

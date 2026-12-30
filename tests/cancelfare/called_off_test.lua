@@ -1,0 +1,306 @@
+-- A rider calls the ride off while in the group (or during the cast) and the driver casts with a macro or the spell button, not with
+-- the big button. Who takes that summon still has their fare on the driver's list, once; who is not summoned, refuses, or comes another
+-- way owes nothing and is on no list. Real casts of the fake game; each with and without the game's own word on a summon
+-- (C_IncomingSummon). Loaded by tests/run.lua with its helper table T.
+local T = ...
+local test, eq, ok, H = T.test, T.eq, T.ok, T.H
+local ANITA, RIDER, KEY = T.ANITA, "Dana Miller", "dana miller"
+local ONE, TWO = "Hayley Clicks", "Farra Clicks"
+local FARE = 20000
+
+local function setup(word, o)
+	o = o or {}
+	local w = T.newWorld({ incomingSummon = word })
+	local d = T.driver(w, ANITA, { spot = "Orgrimmar" })
+	local r = T.rider(w, RIDER, { spot = "Ratchet" })
+	r.W.db.autoLeave = false -- (they stay in the group after the cancel, as with a Wuber before 2.9.31; tests/v2931/cancel_test.lua has the others)
+	w:addBot(ONE, { spot = "Orgrimmar", class = o.lock and "WARLOCK" or nil }) w:addBot(TWO, { spot = "Orgrimmar" })
+	T.settle(w)
+	T.goOnline(d, { price = FARE })
+	local DR = d.W.Drive
+	DR.SetOpt("autoTrade", false)
+	-- (the fake writes a cast into the driver's list when a summon lands on somebody who is not on it; the game does not)
+	local real = w.summon
+	w.summon = function(self, caster, ...)
+		d.W.Drive = nil
+		local good, err = pcall(real, self, caster, ...)
+		d.W.Drive = DR
+		if not good then error(err, 0) end
+	end
+	w:group({ ANITA, ONE, TWO })
+	w:advance(2)
+	ok(r.W.RequestRide("anita lift"), "asked")
+	w:advance(8)
+	local c = DR.Find(RIDER)
+	eq(c and c.state, "joined", "control: in the group, on the list")
+	eq(c.price, FARE, "control: the fare")
+	return w, d, r, DR, c
+end
+local function callOff(w, r)
+	ok(r.W.CancelRide(), "called off")
+	r.W.ClearRide()
+	w:advance(1)
+end
+-- the driver's own cast on the rider, up to the open portal
+local function cast(w, d)
+	local n = w.casts
+	d:setTarget(w:player(RIDER))
+	w:cast(d, w.ritualName)
+	eq(w.casts, n + 1, "control: a real cast")
+	w:advance(3)
+end
+local function clickers(w)
+	ok(w:clickPortal(ONE) and w:clickPortal(TWO), "control: both click")
+	w:advance(1.5)
+	ok(w:player(RIDER).pendingSummon, "control: the summon is up")
+end
+local function accept(w, r)
+	r.env.C_SummonInfo.ConfirmSummon()
+	w:advance(5)
+	eq(w:player(RIDER).zone, "Orgrimmar", "control: landed")
+end
+local function decline(w, r) r.env.C_SummonInfo.CancelSummon() w:advance(3) ok(not w:player(RIDER).pendingSummon, "control: refused") end
+local function nothing(DR, what)
+	eq(DR.customers[KEY], nil, what .. ": no row")
+	eq(#DR.LeftUnpaidList(), 0, what .. ": on no unpaid list")
+	eq(DR.leftEarly[KEY], nil, what .. ": no hold")
+	eq(DR.BlockEntry(KEY), nil, what .. ": not blocked")
+end
+local function leaves(w, DR, what)
+	w:leave(RIDER)
+	w:advance(20)
+	nothing(DR, what)
+end
+local function back(DR, fare)
+	local c = DR.customers[KEY]
+	eq(c and c.state, "arrived", "back on the list")
+	eq(DR.Due(c), fare or FARE, "with the fare it had")
+	return c
+end
+
+for _, word in ipairs({ true, false }) do
+	local tag = word and " (the game tells)" or " (the game does not tell)"
+
+	test("called off: summoned with the driver's own cast and taken: the row is back with the old fare, once" .. tag, function()
+		local w, d, r, DR = setup(word)
+		callOff(w, r)
+		nothing(DR, "called off")
+		DR.SetPrice(50000) -- (the fare they were told counts, not a later one)
+		cast(w, d) clickers(w)
+		eq(DR.customers[KEY], nil, "not before they take it")
+		accept(w, r)
+		local c = back(DR)
+		eq(c.caster, "anita lift", "cast here")
+		eq(DR.ignored[KEY], nil, "no stray any more")
+		ok(tostring(d.env.WuberDriveButton.title:GetText()):find("Dana", 1, true), "the button is at their fare")
+		-- they pay it: one ride, and nothing comes back after it
+		local rides, gold = DR.session.rides, d.player.money
+		w:openTrade(d.player, r.player)
+		w:typeTradeMoney(r.player, FARE / 10000, 0, 0)
+		w:tradeAccept(r.player)
+		w:tradeAccept(d.player)
+		w:advance(3)
+		eq(d.player.money, gold + FARE, "control: the gold came")
+		eq(DR.session.rides, rides + 1, "one ride")
+		eq(DR.Due(c), 0, "nothing open")
+		w:advance(20)
+		ok(DR.customers[KEY] == nil or DR.customers[KEY] == c, "no second row")
+		w:leave(RIDER)
+		w:advance(20)
+		eq(#DR.LeftUnpaidList(), 0, "paid and left: on no unpaid list")
+		eq(DR.BlockEntry(KEY), nil, "paid and left: not blocked")
+		T.clean(w)
+		w, d, r, DR = setup(word)
+		callOff(w, r) cast(w, d) clickers(w) accept(w, r)
+		back(DR)
+		DR.Do("DROP", RIDER)
+		w:advance(20)
+		eq(DR.customers[KEY], nil, "taken off by hand: it stays off")
+		T.clean(w)
+	end)
+
+	test("called off: who took the summon and leaves is a row for the driver, never blocked by itself" .. tag, function()
+		local w, d, r, DR = setup(word)
+		eq(DR.opts().autoBlock, true, "control: the driver blocks who does not pay")
+		callOff(w, r) cast(w, d) clickers(w) accept(w, r)
+		back(DR)
+		d = w:reload(d)
+		w:advance(10)
+		DR = d.W.Drive
+		back(DR)
+		w:leave(RIDER)
+		w:advance(20)
+		eq(DR.BlockEntry(KEY), nil, "not blocked")
+		local list = DR.LeftUnpaidList()
+		eq(#list, 1, "one row") eq(list[1].due, FARE, "the fare")
+		T.clean(w)
+	end)
+
+	test("called off and not summoned: nothing is owed, in the group and after leaving" .. tag, function()
+		local w, d, r, DR = setup(word)
+		callOff(w, r)
+		w:move(RIDER, "Orgrimmar") -- their own hearthstone
+		w:advance(10)
+		nothing(DR, "came by themselves")
+		leaves(w, DR, "left")
+		T.clean(w)
+	end)
+
+	test("called off and the summon refused: nothing is owed, also when they come another way later" .. tag, function()
+		local w, d, r, DR = setup(word)
+		callOff(w, r) cast(w, d) clickers(w) decline(w, r)
+		nothing(DR, "refused")
+		if word then w:move(RIDER, "Orgrimmar") w:advance(10) nothing(DR, "came another way") end
+		leaves(w, DR, "left")
+		T.clean(w)
+	end)
+
+	test("called off and the ritual dropped: coming another way owes nothing" .. tag, function()
+		local w, d, r, DR = setup(word)
+		callOff(w, r) cast(w, d)
+		w:cancelRitual()
+		w:advance(3)
+		w:move(RIDER, "Orgrimmar")
+		w:advance(10)
+		nothing(DR, "no summon went out")
+		T.clean(w)
+	end)
+
+	test("called off: a line they write does not cost the fare, and a new request takes the summon on its way" .. tag, function()
+		local w, d, r, DR = setup(word)
+		callOff(w, r)
+		DR.Lead(RIDER, "sorry again", "whisper")
+		eq((DR.customers[KEY] or {}).state, "lead", "control: only a line")
+		cast(w, d) clickers(w) accept(w, r)
+		back(DR)
+		T.clean(w)
+		w, d, r, DR = setup(word)
+		callOff(w, r) cast(w, d) clickers(w)
+		w:advance(20)
+		d.W.engine.onRequest({ id = "abcdef", buyer = RIDER, dest = "Orgrimmar", price = FARE, riderVer = r.W.VERSION })
+		w:advance(3)
+		eq((DR.customers[KEY] or {}).state, "waiting", "the new ride: a summon is on its way")
+		accept(w, r)
+		eq(back(DR).walked, nil, "summoned, not walked")
+		T.clean(w)
+	end)
+
+	test("called off during the cast: refused and gone within seconds: nothing is owed" .. tag, function()
+		local w, d, r, DR = setup(word)
+		cast(w, d)
+		eq(DR.customers[KEY].state, "summoning", "control: being summoned")
+		callOff(w, r) clickers(w) decline(w, r)
+		leaves(w, DR, "refused and left")
+		T.clean(w)
+	end)
+
+	test("called off during the cast: taken: the fare stays, as before" .. tag, function()
+		local w, d, r, DR = setup(word)
+		cast(w, d) callOff(w, r) clickers(w) accept(w, r)
+		back(DR)
+		T.clean(w)
+	end)
+
+	test("called off during the cast: when that summon's time is over they are not offered again" .. tag, function()
+		local w, d, r, DR = setup(word)
+		cast(w, d) callOff(w, r) clickers(w) decline(w, r)
+		w:advance(140)
+		nothing(DR, "over")
+		eq(DR.NextSummon(), nil, "nobody to summon")
+		T.clean(w)
+	end)
+end
+
+test("called off: where the game shows the box as still open, coming another way owes nothing", function()
+	local w, d, r, DR = setup(true)
+	callOff(w, r) cast(w, d) clickers(w)
+	w:advance(3)
+	w:move(RIDER, "Orgrimmar")
+	w:advance(150)
+	nothing(DR, "never taken")
+	T.clean(w)
+end)
+
+test("called off: another Warlock of the group casts, and the game says the rider took it: the row is back", function()
+	local w, d, r, DR = setup(true, { lock = true })
+	callOff(w, r)
+	w:player(ONE).shards = 5
+	w:botCast(ONE, RIDER)
+	w:advance(3)
+	ok(w:clickPortal(TWO) and w:clickPortal(d), "control: both click")
+	w:advance(1.5)
+	accept(w, r)
+	eq(back(DR).caster, "hayley clicks", "cast by them")
+	T.clean(w)
+end)
+
+test("called off by whisper only: refused and gone: nothing is owed and no hold; asking again is a ride again", function()
+	local w, d, r, DR, c = setup(true)
+	w:whisper(r, ANITA, "Sorry, I have to cancel - thanks anyway")
+	w:advance(1)
+	eq(DR.customers[KEY], c, "the row stays (the words alone take nobody off the list)")
+	cast(w, d) clickers(w) decline(w, r)
+	leaves(w, DR, "refused and left")
+	T.clean(w)
+	w, d, r, DR, c = setup(true)
+	w:whisper(r, ANITA, "Sorry, I have to cancel - thanks anyway")
+	w:advance(1)
+	w:whisper(r, ANITA, "summon please after all")
+	w:advance(1)
+	cast(w, d) clickers(w)
+	w:leave(RIDER)
+	w:advance(3)
+	eq(#DR.LeftUnpaidList(), 1, "gone with the summon up: listed, as before")
+	T.clean(w)
+end)
+
+test("called off: the crew's other window has the row back too, at the same fare, and blocks nobody", function()
+	local w = T.newWorld({ incomingSummon = true })
+	local BEA = T.BEA
+	local d = w:addClient(ANITA, { spot = "Orgrimmar", class = "WARLOCK", saved = { Wuber = { chars = { ["anita lift"] = {
+		wizard = true, captain = "", price = FARE, crew = { { name = BEA, role = "helper", app = true } } } } } } })
+	local b = w:addClient(BEA, { spot = "Orgrimmar", class = "MAGE", saved = { Wuber = { chars = { ["bea jones"] = {
+		wizard = true, captain = ANITA, price = 90000, crew = { { name = ANITA, role = "lock", app = true } } } } } } })
+	local r = T.rider(w, RIDER, { spot = "Ratchet" })
+	r.W.db.autoLeave = false -- (they stay in the group after the cancel, as with a Wuber before 2.9.31; tests/v2931/cancel_test.lua has the others)
+	w:addBot(ONE, { spot = "Orgrimmar" })
+	w:group({ ANITA, BEA, ONE })
+	T.settle(w)
+	T.goOnline(d, { price = FARE })
+	w:advance(5)
+	local DR, BD = d.W.Drive, b.W.Drive
+	DR.SetOpt("autoTrade", false)
+	ok(r.W.RequestRide("anita lift"), "asked")
+	w:advance(10)
+	eq((BD.customers[KEY] or {}).state, "joined", "control: on both lists")
+	callOff(w, r)
+	w:advance(3)
+	eq(BD.customers[KEY], nil, "control: off both lists")
+	cast(w, d)
+	ok(w:clickPortal(b) and w:clickPortal(ONE), "control: both click")
+	w:advance(1.5)
+	accept(w, r)
+	w:advance(5)
+	back(DR)
+	eq(back(BD).walked, nil, "summoned in the other window too")
+	w:leave(RIDER)
+	w:advance(30)
+	eq(DR.BlockEntry(KEY) or BD.BlockEntry(KEY), nil, "nobody is blocked")
+	eq(#DR.LeftUnpaidList(), 1, "the driver decides")
+	T.clean(w)
+end)
+
+test("called off: a rider whose summon box ran out did not call off: they stay on the list for another cast", function()
+	local w, d, r, DR, c = setup(true)
+	-- (a short box: at its end the game puts it away as its own Decline does. A clear no is over at once in 3.0.0: tests/nopay)
+	r.env.C_SummonInfo.GetSummonConfirmTimeLeft = function() return w:player(RIDER).pendingSummon and 1 or 0 end
+	cast(w, d) clickers(w)
+	decline(w, r)
+	for _ = 1, 130 do if r.W.RideActive() then w:advance(1) end end -- (the rider's app ends the ride by itself, and says so as a cancel does)
+	ok(not r.W.RideActive(), "control: the ride is over at the rider's")
+	w:advance(60)
+	eq(c.cancelled, nil, "not called off")
+	eq(DR.customers[KEY], c, "still on the list")
+	eq(c.state, "joined", "to be summoned again")
+	T.clean(w)
+end)

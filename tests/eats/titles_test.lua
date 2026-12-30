@@ -103,28 +103,42 @@ local function deliver(w, m, b)
 	return Em.TitleCount() > before
 end
 
-test("eats titles: a delivery counts once per buyer per day; the promotion toast shows once", function()
+test("eats titles: a delivery counts once per buyer per day; the promotion is said once, as a line in the open window", function()
 	local w, m, b = two()
 	if not has(m, "TitleCount") then ok(false, "Eats.TitleCount is there") T.clean(w) return end
-	local toasts = {}
-	local UI = m.W.UI
+	local UI, toasts = m.W.UI, 0
 	local real = UI.Toast
-	UI.Toast = function(text, ...) toasts[#toasts + 1] = text return real(text, ...) end
+	UI.Toast = function(text, ...)
+		for _, words in ipairs(TOASTS) do if text == words then toasts = toasts + 1 end end
+		return real(text, ...)
+	end
+	-- the line at the top of the open window, or nil
+	local function line()
+		UI.Toggle(true)
+		w:advance(3)
+		local f = UI.state.pop
+		local words = f and H.visible(f) and E.text(f.words) or nil
+		return words, f
+	end
 	eq(m.W.Eats.TitleCount(), 0, "none yet")
 	ok(deliver(w, m, b), "the first delivery counts")
 	eq(m.W.Eats.TitleRank(), 1, "Water Boy")
-	local n = 0
-	for _, t in ipairs(toasts) do if t == TOASTS[1] then n = n + 1 end end
-	eq(n, 1, "the promotion toast once")
+	eq(UI.state.pop, nil, "nothing over the game while the window is shut")
+	local said, f = line()
+	eq(said, TOASTS[1], "the promotion is said when the window opens")
+	m:clickOn(f)
+	w:advance(1)
+	ok(m.W.Mod("UI.Eats.Card").page:IsOpen(), "a click on it opens the Mage's page")
+	UI.Toggle(false)
+	eq(#(m.W.db.milestoneNews or {}), 0, "said: it does not wait any more")
 	ok(not deliver(w, m, b), "the same buyer again the same day: no count")
 	eq(m.W.Eats.TitleCount(), 1, "still 1")
-	-- the next day the same buyer counts again; a lost count back to rank 1 never toasts twice
+	-- the next day the same buyer counts again; a lost count back to rank 1 is never said twice
 	w:advance(86400)
 	m.W.Char().eatsTitle.n = 0
 	ok(deliver(w, m, b), "the next day it counts")
-	n = 0
-	for _, t in ipairs(toasts) do if t == TOASTS[1] then n = n + 1 end end
-	eq(n, 1, "still one toast for Water Boy")
+	eq(line(), nil, "nothing is said again for Water Boy")
+	eq(toasts, 0, "and never a toast")
 	T.clean(w)
 end)
 

@@ -28,7 +28,7 @@ end)
 test("locale german: the bounty note stays on one line of the rider's Home", function()
 	local W = german()
 	local note = W.UI.BOUNTY_NOTE
-	ok(note ~= "A bounty is a wish, not a payment. You still pay the driver's fare.", "control: the note is German")
+	ok(note ~= "Nothing is paid now. You pay when you land.", "control: the note is German")
 	local wide = W.Theme.MeasureText(note, "caption", "regular") * 1.08
 	ok(wide <= 324, ("the note is %.1f wide with its margin, the page has 324"):format(wide))
 end)

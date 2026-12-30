@@ -2,7 +2,7 @@
 -- Run 1 items 1, 2, 12.1, 12.2. Loaded by tests/run.lua with its helper table T.
 -- The page-stacking half overlaps tests/run1_a_pages.lua (201b); what is new here is the generic topmost check
 -- (tests/lib/topmost.lua: any visible frame drawn above the button's centre, taking the mouse or not) and the real
--- flows with a login tip or a coach mark up when Settings opens. Names start with "bs1".
+-- flows with a tip or a coach mark up when Settings opens. Names start with "bs1".
 local T = ...
 local H = T.H
 local test, eq, ok = T.test, T.eq, T.ok
@@ -115,7 +115,8 @@ test("bs1 c: unfold and fold on Settings (wide and narrow): one page, the chevro
 	topmost.assertTopmost(H, c, chevron(c), "the back chevron unfolded again")
 end)
 
-test("bs1 d: a login tip that is up when Settings opens (the cog): nothing of it covers the back chevron", function()
+-- (a known red until 3.0.0: the tip was a sheet over the cog, and the click on the cog only shut the tip. It stands beside the window now.)
+test("bs1 d: a tip that is up when Settings opens (the cog): nothing of it covers the back chevron", function()
 	local w = T.newWorld()
 	local c = T.rider(w, T.TESTCHAR, { saved = { Wuber = { coach = true } } })
 	T.settle(w)
@@ -131,12 +132,14 @@ test("bs1 d: a login tip that is up when Settings opens (the cog): nothing of it
 	eq(c:clickOn(chevron(c)), chevron(c), "the click lands on the chevron")
 end)
 
-test("bs1 e: the first-open coach mark that is up when Settings opens: nothing of it covers the back chevron", function()
+test("bs1 e: the guide's coach mark that is up when Settings opens: nothing of it covers the back chevron", function()
 	local w = T.newWorld()
 	local c = T.rider(w, T.TESTCHAR)
 	T.settle(w)
 	local UI = c.W.UI
 	UI.Toggle(true)
+	w:advance(3)
+	UI.ReplayCoach() -- (Help > Replay: since 3.0.0 the guide comes only when it is asked for)
 	for _ = 1, 400 do
 		if UI.state.coach and UI.state.coaching then break end
 		w:advance(0.05)

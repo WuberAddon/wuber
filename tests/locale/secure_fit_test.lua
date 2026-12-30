@@ -215,13 +215,13 @@ local function driverWorld(loc)
 end
 
 local REQUEST_LABELS = {
-	{ key = "Request summon" }, { key = "Driver went offline" }, { key = "You're already in %s." }, { key = "Can't request" },
+	{ key = "Summon me" }, { key = "Driver went offline" }, { key = "You're already in %s." }, { key = "Can't request" },
 	{ key = "That driver has gone offline" }, { key = "That's you!" }, { key = "That driver has paused for now" },
 	{ key = "You already have a ride under way" }, { key = "Leave your group first" }, { key = "The network is unavailable" },
 	{ key = "You're already there" },
-	{ key = "Request summon · %s", money = true, size = "heading", weight = "bold" },
-	{ key = "Request summon · %s (busy)", money = true, size = "heading", weight = "bold" },
-	{ key = "Request summon · %s (in combat: no whisper)", money = true, size = "body", weight = "bold" },
+	{ key = "Summon me · %s", money = true, size = "heading", weight = "bold" },
+	{ key = "Summon me · %s (busy)", money = true, size = "heading", weight = "bold" },
+	{ key = "Summon me · %s (in combat: no whisper)", money = true, size = "body", weight = "bold" },
 }
 local SHARE_LABELS = { { key = "Share" }, { key = "Share after combat" } }
 
@@ -273,7 +273,7 @@ local function driverBoxes(loc)
 	local v = d.W.Driver.ui.console
 	local out = {}
 	out[#out + 1] = boxOf("go (Drive tab Open)", d, v and v.open,
-		{ { key = "Open", ctx = "button" }, { key = "Close" }, { key = "Start" }, { key = "Stop" } })
+		{ { key = "Open", ctx = "button" }, { key = "Stop driving" }, { key = "Start" }, { key = "Stop" } })
 	out[#out + 1] = boxOf("advert (Drive tab)", d, v and v.advert,
 		{ { key = "Advertise" }, { key = "Advertise!" }, { key = "Advert %dm" }, { key = "In combat" }, { key = "No channel" } })
 	-- the shift card's "Post to party" (a share pill)
@@ -594,6 +594,7 @@ for _, loc in ipairs(LOCALES) do
 		r = T.rider(w, T.TESTCHAR)
 		T.settle(w)
 		r.W.db.heardSellers = true
+		r.W.db.coach = true -- (the first-open guide was read: its card lies over this button, and since 3.0.0 no invisible one lies under it)
 		w:addBot("Dan Seller", { class = "WARLOCK" })
 		r.W.UI.Toggle(true)
 		w:advance(2.5)

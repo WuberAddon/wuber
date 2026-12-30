@@ -1,5 +1,6 @@
 -- Wuber 2.4, words: Skip the bird, non-Warlock wizard step 1, Messages list. Loaded by tests/run.lua with its helper table T.
 local T = ...
+local said = assert(loadfile(T.dir .. "/v3_bird/said.lua"))() -- (3.0.0) all the words of the card, top to bottom, the fare last
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
 local NODES = {
@@ -64,8 +65,8 @@ test("v24 words: Skip the bird card shows two short lines, Book pill, and old se
 	w:advance(0.5)
 	local c = Mod.Card()
 	ok(c and H.visible(c), "the bird card shows")
-	ok(#r:findText("^Summon 30 sec%. Fly about") > 0, "line 1 shows Summon 30 sec. Fly about")
-	ok(#r:findText("Mia · Tarren Mill · 50s", nil, true) > 0, "line 2 shows Mia · Tarren Mill · 50s")
+	ok(#r:findText("^Summon 30 sec$") > 0 and #r:findText("^Fly about") > 0, "the first lines show Summon 30 sec, Fly about")
+	ok(#r:findText("^Mia · Tarren Mill$") > 0 and said(c):find("Mia · Tarren Mill · 50s", 1, true), "the next shows Mia · Tarren Mill and 50s")
 	ok(r:button("Book") ~= nil, "pill reads Book")
 	eq(#r:findText("really", nil, true), 0, "no visible text contains really")
 	eq(#r:findText("Skip the bird:", nil, true), 0, "no visible text contains Skip the bird:")
@@ -74,44 +75,41 @@ test("v24 words: Skip the bird card shows two short lines, Book pill, and old se
 	ok(oldMsg:find("Skip the bird:", 1, true) ~= nil, "Mod.Message keeps the old sentence")
 	local S = H.state
 	local gt = r.env.GameTooltip
-	S[c].scripts.OnEnter(c)
+	S[c.hit].scripts.OnEnter(c.hit)
 	ok(H.visible(gt), "card tooltip shows")
-	ok((c.tipBody or ""):find("A Wuber driver summons there faster than the flight. Click to book.", 1, true) ~= nil, "tooltip keeps lead paragraph")
-	ok((c.tipBody or ""):find(oldMsg, 1, true) ~= nil, "tooltip second paragraph is Mod.Message")
-	S[c].scripts.OnLeave(c)
+	ok((c.wuberShown.tip or ""):find("A Wuber driver summons there faster than the flight. Click to book.", 1, true) ~= nil, "tooltip keeps lead paragraph")
+	ok((c.wuberShown.tip or ""):find(oldMsg, 1, true) ~= nil, "tooltip second paragraph is Mod.Message")
+	S[c.hit].scripts.OnLeave(c.hit)
 	eq(#w.errors, 0, "no Lua errors")
 	T.clean(w)
 end)
 
 test("v24 words: Skip the bird card writes a 75 s summon wait as Summon about 1 min.", function()
 	local w, r, W = setupBird()
-	W.UI.SummonWait = function() return 75 end
+	W.SUMMON_SECS = 75
 	w:openTaxiMap(r, NODES)
 	w:advance(0.5)
-	ok(#r:findText("^Summon about 1 min%.") > 0, "line 1 starts Summon about 1 min.")
+	ok(#r:findText("^Summon about 1 min$") > 0, "line 1 starts Summon about 1 min.")
 	eq(#w.errors, 0, "no Lua errors")
 	T.clean(w)
 end)
 
-test("v24 words: non-Warlock wizard step 1 shows short wording; Warlock keeps its own", function()
+test("v24 words: the setup's words for another class are short; a Warlock has their own", function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR)
 	local d = T.driver(w, T.BOB)
 	T.settle(w)
 	openWizard(w, r)
-	ok(#r:findText("Who casts?", nil, true) > 0, "non-Warlock question")
-	ok(#r:findText("One Warlock casts. Two more click the portal.", nil, true) > 0, "non-Warlock sub line")
-	ok(#r:findText("Just me", nil, true) > 0, "card 1 title")
-	ok(#r:findText("A Warlock friend", nil, true) > 0, "card 2 title")
-	ok(#r:findText("You invite and take the gold.", nil, true) > 0, "card 2 second line")
-	ok(#r:findText("My other account", nil, true) > 0, "card 3 title")
-	ok(#r:findText("Each window says yes once.", nil, true) > 0, "card 3 second line")
-	eq(#r:findText("Who summons for you?", nil, true), 0, "old question gone")
-	ok(#r:findText("You need a Warlock to cast: pick one in the next step.", nil, true) > 0, "card 1 greyed reason shown")
-	eq(#r:findText("A Warlock friend in your group casts", nil, true), 0, "card 2 old second line gone")
-	eq(#r:findText("Your own Warlock in another window casts", nil, true), 0, "card 3 old second line gone")
+	ok(#r:findText("You need a Warlock", nil, true) > 0, "what is missing")
+	ok(#r:findText("Invite a Warlock to your group.", nil, true) > 0, "one line under it")
+	ok(#r:findText("Invite a friend", nil, true) > 0, "one button")
+	for _, old in ipairs({ "Who casts?", "One Warlock casts. Two more click the portal.", "Just me", "A Warlock friend", "My other account", "Who summons for you?",
+		"You need a Warlock to cast: pick one in the next step.", "Your own Warlock in another window casts" }) do
+		eq(#r:findText(old, nil, true), 0, "nothing to choose any more: " .. old)
+	end
 	openWizard(w, d)
-	ok(#d:findText("Who summons with you?", nil, true) > 0, "Warlock still sees Who summons with you?")
+	ok(#d:findText("You need 2 clickers", nil, true) > 0, "a Warlock: two who click")
+	eq(#d:findText("Who summons with you?", nil, true), 0, "and nothing to choose either")
 	eq(#w.errors, 0, "no Lua errors")
 	T.clean(w)
 end)
@@ -121,7 +119,7 @@ test("v24 words: Messages list shows titles and short whens without body text; t
 	local d = T.driver(w, T.BOB)
 	T.settle(w)
 	openMessages(w, d)
-	eq(#d:findText("Your whispers. Tap one to change it.", nil, true), 0, "intro line removed")
+	eq(#d:findText("Your whispers. Click one to change it.", nil, true), 0, "intro line removed")
 	local titles = {
 		"Greeting", "Price", "Offer", "You're next", "Welcome, please pay", "Thanks",
 		"Thanks for the tip", "Paid too little", "Already in a group", "Blocked",

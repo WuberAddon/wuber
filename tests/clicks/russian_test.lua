@@ -1,0 +1,3 @@
+-- Every invisible button in Russian (tests/lib/click_scenes.lua, C.languageTests). Scrolling in this language: scroll_strands_test.lua.
+local T = ...
+assert(loadfile(T.dir .. "/lib/click_scenes.lua"))(T).languageTests("Russian", "ruRU")

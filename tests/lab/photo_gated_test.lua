@@ -112,8 +112,9 @@ local function maintainerOpenMap(c, frozen)
 	local function apply()
 		local sw, sh = sc:GetWidth(), sc:GetHeight()
 		child:SetSize(sw * view.z, sh * view.z)
-		child:ClearAllPoints()
-		child:SetPoint("TOPLEFT", sc, "TOPLEFT", sw / 2 - view.u * sw * view.z, -(sh / 2 - view.v * sh * view.z))
+		-- (the canvas is the container's scroll child: the map is panned by the scroll offsets, an anchor on it moves nothing)
+		sc:SetHorizontalScroll(view.u * sw * view.z - sw / 2)
+		sc:SetVerticalScroll(view.v * sh * view.z - sh / 2)
 	end
 	o.apply = apply
 	local api = env.OpenMapAPI
@@ -343,7 +344,7 @@ test("lab gated: /lab tour bird with FlightMapFrame open: Mia summons to the lon
 	local before = dbText(c)
 	local shots = cameraOn(c, function()
 		local card = Bd.Card()
-		return { card = card and H.visible(card) and card.text.wuberText or nil, map = env.FlightMapFrame:IsShown() }
+		return { card = card and H.visible(card) and card.text.wuberText .. ". " .. card.against.wuberText or nil, map = env.FlightMapFrame:IsShown() }
 	end)
 	local res = runTour(c, w, "/lab tour bird")
 	local lines = logSince(c, n0)

@@ -19,7 +19,7 @@ local function visibleText(r, text)
 	return false
 end
 
-test("r33 p2: folded Confirm: an ordinary grey line wraps to two lines (caption is the floor), the row grows and the About block stays", function()
+test("r33 p2: folded Confirm: the grey line under a long place is whole, and what is about the driver stays", function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR, { screenW = 1365, screenH = 768 })
 	w:advance(15)
@@ -29,18 +29,14 @@ test("r33 p2: folded Confirm: an ordinary grey line wraps to two lines (caption 
 		team = 1, service = "Mia's Rides", heard = r.env.GetTime() }
 	W.UI.Show("confirm", "mia runner")
 	w:advance(2)
-	local fs
-	for _, t in ipairs(r:visibleTexts()) do
-		if t:find("Thunder Bluff", 1, true) and t:find("Bring", 1, true) then fs = find(r.env.UIParent, t) end
-	end
-	ok(fs, "the grey line is there")
-	-- (design 3) this line is already the smallest size (caption 11): there is nothing to shrink to, so a line wider than
-	-- the room wraps to a second line, every word kept, and the row grows by that line (it used to shrink to 9 and stay 70)
-	local H0 = fs:GetParent():GetHeight()
-	ok(fs.wuberWrapped, "two lines, nothing cut: " .. tostring(fs.wuberText) .. " at " .. tostring(fs.wuberPx))
-	ok(fs:IsTruncated() ~= true, "grey line is not truncated")
-	ok(H0 >= (fs:GetStringHeight() or 0) + 40 and H0 < (fs:GetStringHeight() or 0) + 80, "the row grew with the wrapped line: " .. tostring(H0))
-	ok(visibleText(r, "Bring friends to click the portal"), "the About block is kept: " .. table.concat(r:visibleTexts(), "; "))
+	-- (3.0.0) the place is in the title and the line stands in the page's column, as tall as its words
+	local s = W.UI.state.screens.confirm
+	ok(s.title:GetText():find("Thunder Bluff", 1, true) and s.sub:GetText():find("Bring 2 clickers", 1, true), "the place and the grey line are there")
+	for _, fs in ipairs({ s.title, s.sub }) do ok(fs:IsTruncated() ~= true, "whole: " .. fs:GetText()) end
+	local tip = s.card.wuberTip.text
+	tip = type(tip) == "function" and tip(s.card) or tip or ""
+	ok(#r:findText("Bring clickers", false, true) > 0 or tip:find("Bring clickers", 1, true), "who clicks is said, on the page or in the driver's tooltip: "
+		.. table.concat(r:visibleTexts(), "; "))
 	T.clean(w)
 end)
 
@@ -66,7 +62,7 @@ test("r33 p2: the dial at the folded width keeps (net 27s) on the summon side", 
 	T.clean(w)
 end)
 
-test("r33 p2: Home's own chip with an ordinary place and price wraps to two lines and grows", function()
+test("r33 p2: Home's own row with an ordinary place and price says both whole, and is as tall as its words", function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR, { screenW = 1365, screenH = 768 })
 	w:advance(15)
@@ -82,13 +78,13 @@ test("r33 p2: Home's own chip with an ordinary place and price wraps to two line
 	w:advance(3)
 	W.UI.Show("home")
 	w:advance(1.5)
-	local chip = W.UI.state.screens.home.ownChip
-	ok(H.visible(chip), "the chip is up")
-	-- (design 3) at the smallest size the line is still wider than the chip: it wraps to two lines and the chip grows
-	-- (it used to shrink to 10 and stay 28)
-	ok(chip.text.wuberWrapped, "two lines: " .. tostring(chip.text.wuberText))
-	ok(chip.text:IsTruncated() ~= true, "chip text not truncated")
-	local th = chip.text:GetStringHeight() or 0
-	ok(chip:GetHeight() >= th + 8 and chip:GetHeight() < th + 32, "the chip grew to hold two lines: " .. tostring(chip:GetHeight()) .. " for text " .. tostring(th))
+	local chip = W.UI.state.screens.home.parts.own -- (3.0.0: a row: a title, and the place, the price and how open you are under it)
+	ok(H.visible(chip), "the row is up")
+	eq(chip.sub:GetText(), "Orgrimmar · 50s · open", "the place, the price and the state")
+	for _, words in ipairs({ chip.title, chip.sub }) do
+		eq(H.truncation(words), nil, "whole: " .. tostring(words:GetText()))
+	end
+	local th = chip.title:GetStringHeight() + chip.sub:GetStringHeight()
+	ok(chip:GetHeight() >= th + 8 and chip:GetHeight() < th + 40, "the row holds its words: " .. tostring(chip:GetHeight()) .. " for text " .. tostring(th))
 	T.clean(w)
 end)

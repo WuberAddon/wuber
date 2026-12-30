@@ -2,21 +2,24 @@
 -- Purpose: Earnings log and stats (was Drive_Log.lua).
 -- API: W.Drive, DR.Log, DR.LogRide, DR.LogTeamRide, DR.LogRaid, DR.RaidCount, DR.LogAsk, DR.LogNet,
 --   DR.LogRivals, DR.Rivals, DR.LogTick, DR.ResetStats, DR.RestoreStats, DR.ResetEarnings, DR.Stats, DR.DayStart, DR.LogSince, DR.LogTotals, DR.Hours,
---   DR.BestHours, DR.TryHours, DR.BusySoon, DR.ServerDay, DR.Streak, DR.TonightRides, DR.IsBestNight, DR.EarningsRecords,
+--   DR.BestHours, DR.TryHours, DR.BusySoon, DR.DrivenSoFar, DR.ServerDay, DR.Streak, DR.TonightRides, DR.IsBestNight, DR.EarningsRecords,
 --   DR.WDAYS, DR.Heatmap, DR.RideCount, DR.RecentRides, DR.RidersHelped, DR.ShiftCheck, DR.ShiftSummary,
 --   DR.LogReport, DR.LogPrune, DR.SummonAvg (FEAT-01: the usual summon time of the last 20 whole rides; 2.6.0: the
 --   median, so one slow ride does not move it),
 --   DR.CountAuto, DR.CountWrong, DR.AutoRecord, DR.AutoRecordText,
 --   DR.CountRide (a full fare from a rider who left the group a moment ago: Drive.Queue's applyPaid),
+--   DR.LogGuildLanded (3.0.0: the 0g line of a guild ride known as one only after landing: Drive.Book),
 --   DR.LogRating, DR.RatingSummary, DR.MedalStats, DR.LogThankYou, DR.HearThank, DR.RecentThanks,
+--   DR.MoreGold (3.0.0: the lines that hold more gold for a ride another line began),
 --   DR.RidesEdits (2.8.2: how many rides lines were rewritten in place, for Core.Wrapped's memory)
 -- Internals: (none)
 -- Uses: (none)
--- Later: (none)
--- Events: listens Listen DRIVE_RAID_DONE, Listen DRIVE_PAID, Listen DRIVE_STATE, Listen DRIVE_PAID,
---   Listen DRIVE_STATE, Listen DRIVE_LOG, Listen DRIVE_STATE, Listen SETTINGS, login; fires DRIVE_LOG, DRIVE_EARNINGS_RESET
+-- Later: Drive.Book (DR.RideTimes)
+-- Events: listens Listen DRIVE_RAID_DONE, Listen DRIVE_PAID, Listen DRIVE_BACK, Listen DRIVE_STATE, Listen DRIVE_PAID,
+--   Listen DRIVE_STATE, Listen DRIVE_LOG, Listen DRIVE_STATE, Listen SETTINGS, login; fires DRIVE_LOG, DRIVE_EARNINGS_RESET,
+--   DRIVE_NEWS ("firstFare")
 -- Standalone: no
--- Test: tests/drive/log_test.lua
+-- Test: tests/round4.lua, tests/drive/guild_rides_test.lua, tests/v300/g2_button_money_test.lua
 -- From: Drive_Log.lua 1-754 (Wuber 2.2.1)
 --
 -- Wuber 2.0 · Drive_Log.lua (agent D): the driver's earnings log and stats.
@@ -67,6 +70,7 @@ local MINUTE = 60
 local THANKS_DAYS = 30
 local THANKS_WINDOW = 120
 local THANKS_MAX = 80
+local inSession = {} -- [key] = { at, copper }: what DR.session.copper has of a rider's gold (a payment marked by hand is not in it), for gold that goes back
 local recentPaid = {} -- [key] = now() of their last payment, for a thank-you within THANKS_WINDOW (older rows go at the next payment)
 
 local function now()
@@ -222,10 +226,15 @@ end
 
 -- (2.9.13) What a payment is to its rider's ride (the seventh field, above). c.paid has this payment in it already, and the
 -- row is not "paid" yet when it is the ride's first. A payment from somebody not on the list is no ride.
+-- (3.0.0) onHouse: nothing was owed for the ride, so gold on it is a present. A gift that is still held is none once the fare is paid
+-- in full (Drive.Book, DR.GiftPaid).
+local function onHouse(c)
+	return type(c) == "table" and (c.guildHouse or c.gifted and not (c.giftHeld and copperOf(c.paid) >= copperOf(c.price))) and true or false
+end
 local function rideMark(c, copper, price)
 	if type(c) ~= "table" or c.crewRide then return "0" end
 	if copperOf(c.paid) > copper or c.state == "paid" or c.state == "done" then return "0" end
-	return (copperOf(price) <= 0 or c.gifted or c.guildHouse or c.voucher) and "h" or "1"
+	return (copperOf(price) <= 0 or onHouse(c)) and "h" or "1"
 end
 
 local function marked(line, mark) return mark and (line .. "," .. mark) or line end
@@ -614,22 +623,48 @@ function DR.HearThank(text, sender)
 	return DR.LogThankYou(s, raw)
 end
 
+-- the ride rows that are counted already (countRide, below)
+local counted = setmetatable({}, { __mode = "k" })
+
 -- gold counted from a hand mark, per ride row, still to be covered by a later trade (HUNT-45)
 local handPaid = setmetatable({}, { __mode = "k" })
+
+-- This character's first fare: gold this window took in a trade, by a driver without a title yet. Kept for its card (DR.FirstFareNews,
+-- Drive.Rank). Before the ride is counted below: the medal of that ride waits behind the card, not in front of it.
+W.Listen("DRIVE_PAID", function(name, copper, _, _, mine, how)
+	copper = W.Num(copper) or 0
+	if not mine or how == "m" or copper <= 0 or DR.Role() ~= "driver" then return end -- (a clicker who takes the gold drives nobody)
+	local ch = W.Char()
+	if type(ch) ~= "table" or ch.firstFareSeen or type(ch.firstFare) == "table" then return end
+	if type(DR.RankInfo) == "function" and (W.Num(DR.RankInfo().rung) or 1) >= 2 then return end
+	ch.firstFare = { copper = copper, who = W.Str(name) or "Rider" }
+	W.Fire("DRIVE_NEWS", "firstFare")
+end)
 
 -- DRIVE_PAID: name, copper, tip, cashierKey, mine, how ("t" traded | "m" by hand), price
 -- (A keeps DR.session; D keeps the lifetime stats and the log lines)
 W.Listen("DRIVE_PAID", function(name, copper, tip, cashierKey, mine, how, price)
+	local payer, came = W.Key(name), copperOf(copper)
+	if payer and how ~= "m" and came > 0 then
+		local t, had = now(), inSession[payer]
+		for k, e in pairs(inSession) do if t - e.at > 3600 then inSession[k] = nil end end -- (nothing goes back after an hour)
+		inSession[payer] = { at = t, copper = came + (had and t - had.at <= 3600 and had.copper or 0) }
+	end
 	if locked() then return end
 	copper = copperOf(copper)
 	tip = copperOf(tip)
-	local c = findCustomer(name)
+	-- (3.0.0: whoever left a moment ago pays for the ride they left with, as Drive.Queue's applyPaid counts it)
+	local key, c = W.Key(name), findCustomer(name)
+	if DR.PaidRow then c = DR.PaidRow(c, key) end
+	local gone = not c and key and DR.recentLeft and DR.recentLeft[key]
+	if gone and GetTime() - gone.at <= DR.LEFT_KEEP then c = gone.c end
 	if price == nil and c then price = c.price end
 	local byHand = how == "m"
+	if c and not c.crewRide and not byHand and onHouse(c) then tip = copper end
 	local payee = c and DR.PayeeKey and DR.PayeeKey(c) or nil
 	local me = W.myKey or W.Key(W.Me())
 	-- marked paid for the summoner who got the gold (no Wuber there): their ride and their gold, not mine
-	local theirs = mine and byHand and payee and payee ~= me
+	local theirs = mine and byHand and payee and payee ~= me and not DR.FareOpen(c) -- (3.0.0: nobody saw who cast them: who marks it had it)
 	local st = stats()
 	if mine and st and not theirs then
 		local pk = W.Key(name)
@@ -658,6 +693,7 @@ W.Listen("DRIVE_PAID", function(name, copper, tip, cashierKey, mine, how, price)
 	end
 	local mark = rideMark(c, copper, price)
 	if theirs then
+		if c then counted[c] = true end -- (3.0.0) their ride: not one of mine when the row reaches "paid"
 		DR.LogTeamRide(copper > 0 and copper or copperOf(price), (c and c.name) or name, payee, payee, mark)
 	elseif mine and c and c.guildHouse and not byHand then
 		logGuildRide(c, copper) -- (2.8.2) a tip on a guild ride: the ride's one line, its gold raised
@@ -672,10 +708,39 @@ W.Listen("DRIVE_PAID", function(name, copper, tip, cashierKey, mine, how, price)
 	end
 end)
 
+-- DRIVE_BACK: key, copper, by (3.0.0): gold a rider paid before their ride went back to them in a trade. It is taken off their newest
+-- lines, mine or the crew's (a line without gold goes: there was no ride), and off this account's gold as far as it was here. When
+-- a crew mate handed it back (by), my own lines stay: that gold was not in them. The session loses only what it had counted.
+W.Listen("DRIVE_BACK", function(key, copper, by)
+	local l = log()
+	if locked() or not l then return end
+	local e = inSession[key]
+	local known = e and math.min(e.copper, copper) or 0
+	if e then e.copper = e.copper - known end
+	session().copper = math.max(0, session().copper - known)
+	for _, list in ipairs((by == nil or by == W.myKey) and { l.rides, l.team } or { l.team }) do
+		local mine = list == l.rides
+		for i = #list, math.max(1, #list - GUILD_LOOK), -1 do
+			local at, had, who, rest = tostring(list[i]):match("^(%d+),(%d+),([^,]*)(,.*)$")
+			local how = rest and mine and rest:match("^,[^,]*,([^,]*)")
+			if copper <= 0 or at and now() - tonumber(at) > 3600 then break end
+			if at and W.Key(who) == key and tonumber(had) > 0 and how ~= "g" and how ~= "m"
+				and not isBeforeEarningsReset(l.earningsReset, mine and "ridesN" or "teamN", i, tonumber(at)) then
+				local off = math.min(tonumber(had), copper)
+				copper = copper - off
+				if off < tonumber(had) then list[i] = at .. "," .. (tonumber(had) - off) .. "," .. who .. rest else table.remove(list, i) end
+				ridesEdits = ridesEdits + 1
+				local st = mine and stats()
+				if st then st.copper = math.max(0, st.copper - off) end
+			end
+		end
+	end
+	changed()
+end)
+
 -- a ride counts once, when its rider reaches "paid" (on the cashier's account for the lifetime),
 -- or, for a rider who left the group a moment ago and then paid in full (a row that never reaches
 -- "paid"), when Drive.Queue counts it in the session (DR.CountRide)
-local counted = setmetatable({}, { __mode = "k" })
 local function countRide(c)
 	if type(c) ~= "table" or counted[c] or c.crewRide or c.guildCounted or locked() then return end -- (2.8.2: counted when it landed)
 	counted[c] = true
@@ -697,11 +762,13 @@ local function countRide(c)
 end
 function DR.CountRide(c) countRide(c) end
 -- (2.8.2) a guild ride on the house is finished when its rider lands (summoned here, not walked): its 0g line
-W.Listen("DRIVE_STATE", function(c)
+local function guildLanded(c)
 	if type(c) ~= "table" or not c.guildHouse or c.guildLine or c.crewRide or locked() then return end
 	if c.state ~= "arrived" or c.walked or (tonumber(c.tries) or 0) <= 0 then return end
 	logGuildRide(c, 0)
-end)
+end
+DR.LogGuildLanded = guildLanded -- (3.0.0) Drive.Book: the rider was known as a guild member only after landing
+W.Listen("DRIVE_STATE", guildLanded)
 
 W.Listen("DRIVE_STATE", function(c, was)
 	if type(c) ~= "table" then return end
@@ -726,6 +793,7 @@ function DR.ResetStats()
 		for _, k in ipairs({ "rides", "copper", "tips" }) do if part[k] ~= 0 then removed.n = removed.n + 1 end end
 	end
 	s.rides, s.copper, s.tips = 0, 0, 0
+	removed.inSession, inSession = inSession, {}
 	changed()
 	return removed
 end
@@ -737,6 +805,10 @@ function DR.RestoreStats(removed)
 	for _, k in ipairs({ "rides", "copper", "tips" }) do
 		if st and type(removed.ever) == "table" then st[k] = st[k] + (tonumber(removed.ever[k]) or 0) end
 		if type(removed.session) == "table" then s[k] = s[k] + (tonumber(removed.session[k]) or 0) end
+	end
+	for k, e in pairs(removed.inSession or {}) do
+		local had = inSession[k]
+		inSession[k] = { at = math.max(e.at, had and had.at or 0), copper = e.copper + (had and had.copper or 0) }
 	end
 	changed()
 	return true
@@ -761,6 +833,7 @@ function DR.ResetEarnings()
 	end
 	if type(DR.session) == "table" then
 		DR.session.copper, DR.session.tips = 0, 0
+		inSession = {}
 	end
 	if type(DR.ResetCutGold) == "function" then
 		pcall(DR.ResetCutGold)
@@ -947,9 +1020,72 @@ local function sinceOf(days)
 end
 DR.LogSince = sinceOf
 
--- each ride line: at, copper, name, dest, how, price (price 0 when an old line has none).
+-- (3.0.0) The lines that hold more gold for a ride another line began (a fare paid in two trades, a tip in a second one, a trade
+-- after the ride was marked paid by hand), taken by this account or by the crew: { [the list] = { [line number] = { cover (copper
+-- the hand mark counted already), tip (what this gold is over the fare), gold (true: a line before it had gold) } } }. Only a line
+-- that says so itself ("0"), and only this long after that rider's last line: "0" is written for somebody not on the list as well.
+-- Worked out once, and again when a line came (a guild ride's line is raised in place: no such ride has a "0" line).
+local ONE_RIDE = 1800 -- payments this close together are one ride, as far as a line without the seventh field can tell
+local moreKept
+function DR.MoreGold()
+	local l = log()
+	if not l then return {} end
+	local rides, team = l.rides, l.team
+	local nr, nt = #rides, #team
+	local m = moreKept
+	if m and m.edits == ridesEdits and m.rides == rides and m.team == team and m.nr == nr and m.nt == nt and m.lr == rides[nr] and m.lt == team[nt] then return m.out end
+	local out = { [rides] = {}, [team] = {} }
+	local names, any = {}, false
+	for _, list in ipairs({ rides, team }) do
+		for i = 1, #list do
+			local line = tostring(list[i])
+			if line:sub(-2) == ",0" then
+				local who = line:match("^%d+,%d+,([^,]+),[^,]*,[^,]*,[^,]*,0$")
+				if who then names[who], any = {}, true end
+			end
+		end
+	end
+	if any then
+		for _, list in ipairs({ rides, team }) do
+			for i = 1, #list do
+				local at, copper, who, how, price, mark = tostring(list[i]):match("^(%d+),(%d+),([^,]*),[^,]*,?([^,]*),?([^,]*),?([^,]*)")
+				local of = who and names[who]
+				if of then
+					local mine = list == rides -- (a crew line names cashier and payee there)
+					of[#of + 1] = { list = list, i = i, seq = #of, at = tonumber(at), copper = tonumber(copper), hand = mine and how == "m",
+						price = mine and tonumber(price) or 0, more = mark == "0" }
+				end
+			end
+		end
+		for _, of in pairs(names) do
+			table.sort(of, function(a, b)
+				if a.at ~= b.at then return a.at < b.at end
+				if a.more ~= b.more then return b.more end
+				return a.seq < b.seq
+			end)
+			local last, got, hand, price
+			for _, x in ipairs(of) do
+				local goesOn = x.more and last ~= nil and x.at - last <= ONE_RIDE
+				if not goesOn then got, hand, price = 0, 0, 0 end
+				last, price = x.at, math.max(price, x.price)
+				local cover = x.hand and 0 or math.min(hand, x.copper)
+				hand = x.hand and hand + x.copper or hand - cover
+				local now = got + x.copper - cover
+				if goesOn then
+					out[x.list][x.i] = { cover = cover, gold = got > 0, tip = price > 0 and math.max(0, now - price) - math.max(0, got - price) or 0 }
+				end
+				got = now
+			end
+		end
+	end
+	moreKept = { edits = ridesEdits, rides = rides, team = team, nr = nr, nt = nt, lr = rides[nr], lt = team[nt], out = out }
+	return out
+end
+
+-- each ride line: at, copper, name, dest, how, price (price 0 when an old line has none), and what DR.MoreGold knows of it.
 -- When `reset` and `resetKey` are passed, lines predating the earnings reset report copper = 0.
 local function eachRide(list, since, fn, reset, resetKey)
+	local goOn = DR.MoreGold()[list] or {}
 	for idx, line in ipairs(list) do
 		local at, copper, rest = tostring(line):match("^(%d+),(%d+),(.*)$")
 		at = tonumber(at)
@@ -957,14 +1093,17 @@ local function eachRide(list, since, fn, reset, resetKey)
 			local parts = {}
 			for f in (rest .. ","):gmatch("([^,]*),") do parts[#parts + 1] = f end
 			local c = tonumber(copper) or 0
+			local more = goOn[idx]
+			if more then c = c - more.cover end
 			if resetKey and isBeforeEarningsReset(reset, resetKey, idx, at) then c = 0 end
-			fn(at, c, parts)
+			fn(at, c, parts, more)
 		end
 	end
 end
 
-local function tipOf(copper, parts)
-	if parts[3] == "g" then return copper end -- (2.8.2) a guild ride on the house: any gold on it is a tip
+local function tipOf(copper, parts, more)
+	if more then return math.min(copper, more.tip) end
+	if parts[3] == "g" or parts[5] == "h" then return copper end -- (2.8.2) a guild ride on the house, (3.0.0) any ride on it: gold is a tip
 	local price = tonumber(parts[4] or "")
 	if not price or price <= 0 then return 0 end
 	return math.max(0, copper - price)
@@ -977,13 +1116,13 @@ function DR.LogTotals(since, scope)
 	local t = { copper = 0, tips = 0, rides = 0, asks = 0, match = 0, open = 0, wreq = 0, wdec = 0, rivals = 0 }
 	if not l then return t end
 	since = tonumber(since) or 0
-	eachRide(l.rides, since, function(_, copper, parts)
-		t.copper, t.rides = t.copper + copper, t.rides + 1
-		t.tips = t.tips + tipOf(copper, parts)
+	eachRide(l.rides, since, function(_, copper, parts, more)
+		t.copper, t.rides = t.copper + copper, t.rides + (more and 0 or 1)
+		t.tips = t.tips + tipOf(copper, parts, more)
 	end, l.earningsReset, "ridesN")
 	if scope == "crew" then
-		eachRide(l.team, since, function(_, copper)
-			t.copper, t.rides = t.copper + copper, t.rides + 1
+		eachRide(l.team, since, function(_, copper, _, more)
+			t.copper, t.rides = t.copper + copper, t.rides + (more and 0 or 1)
 		end, l.earningsReset, "teamN")
 	end
 	for _, line in ipairs(l.asks) do
@@ -1005,6 +1144,29 @@ function DR.LogTotals(since, scope)
 	return t
 end
 
+-- (3.0.0) What the log knows of this account's driving so far: { rides (paid ones, the crew's too), days (with a paid ride), first (the
+-- first of them, "2026-11-20", or nil) }. Days are UTC. The log holds the last 10,000 rides.
+function DR.DrivenSoFar()
+	local out, l, seen, first = { rides = 0, days = 0 }, log(), {}, nil
+	if not l then return out end
+	local goOn = DR.MoreGold()
+	for _, list in ipairs({ l.rides, l.team }) do
+		for i, line in ipairs(list) do
+			local at = tonumber((tostring(line):match("^(%d+),")))
+			if at then
+				local day = math.floor(at / 86400)
+				if not seen[day] then seen[day], out.days = true, out.days + 1 end
+				if not first or at < first then first = at end
+				if not goOn[list][i] then out.rides = out.rides + 1 end
+			end
+		end
+	end
+	local s = stats()
+	out.rides = math.max(out.rides, s and tonumber(s.rides) or 0)
+	out.first = first and date("!%Y-%m-%d", first) or nil
+	return out
+end
+
 -- the hour (0..23) and the weekday (0 = Sunday) of a time, read from its hour key: the weekday of a calendar date is
 -- worked out (Sakamoto's rule, the Gregorian calendar), not asked of the client
 local MONTH_SHIFT = { 0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4 }
@@ -1024,9 +1186,9 @@ function DR.Hours(days, scope)
 	local l = log()
 	if not l then return out end
 	local since = sinceOf(days)
-	local function ride(at, copper)
+	local function ride(at, copper, _, more)
 		local b = out[hourOf(at)]
-		b.copper, b.rides = b.copper + copper, b.rides + 1
+		b.copper, b.rides = b.copper + copper, b.rides + (more and 0 or 1)
 	end
 	eachRide(l.rides, since, ride, l.earningsReset, "ridesN")
 	if scope == "crew" then eachRide(l.team, since, ride, l.earningsReset, "teamN") end
@@ -1063,9 +1225,9 @@ local function slots(days, scope)
 		end
 		return s
 	end
-	local function ride(at, copper)
+	local function ride(at, copper, _, more)
 		local s = slot(wdayOf(at), hourOf(at))
-		s.copper, s.rides = s.copper + copper, s.rides + 1
+		s.copper, s.rides = s.copper + copper, s.rides + (more and 0 or 1)
 	end
 	eachRide(l.rides, since, ride, l.earningsReset, "ridesN")
 	if scope == "crew" then eachRide(l.team, since, ride, l.earningsReset, "teamN") end
@@ -1230,8 +1392,8 @@ function DR.TonightRides(atSec)
 	end
 	local n = 0
 	local since = today * 86400
-	local function count(at, copper)
-		if copper > 0 and serverDayNum(at) == today then n = n + 1 end
+	local function count(at, copper, _, more)
+		if copper > 0 and not (more and more.gold) and serverDayNum(at) == today then n = n + 1 end
 	end
 	eachRide(l.rides, since, count)
 	eachRide(l.team, since, count)
@@ -1254,11 +1416,12 @@ function DR.RidersHelped()
 		return c.total, c.tonight
 	end
 	local total, tonight = 0, 0
+	local goOn = DR.MoreGold()[l.rides]
 	for i = 1, nr do
 		local line = l.rides[i]
 		local at, copper = tostring(line):match("^(%d+),(%d+),")
 		copper = tonumber(copper) or 0
-		if copper > 0 then
+		if copper > 0 and not (goOn[i] and goOn[i].gold) then
 			total = total + 1
 			if shiftStart then
 				at = tonumber(at)
@@ -1310,9 +1473,9 @@ function DR.EarningsRecords(scope)
 	local out = { copper = 0, rides = 0, bestCopper = 0, bestAt = nil }
 	if not l then return out end
 	local byDay = {}
-	local function add(at, copper)
+	local function add(at, copper, _, more)
 		out.copper = out.copper + copper
-		out.rides = out.rides + 1
+		out.rides = out.rides + (more and 0 or 1)
 		if copper > 0 then
 			local dk
 			if type(date) == "function" then
@@ -1410,15 +1573,13 @@ end
 -- ride with you"). Paid rides in the log (this window's and, with a crew, the crew's lines),
 -- by key; two payments of one ride (a short trade, then the rest) are one ride. The ride going
 -- on now is not counted: lines from after the rider joined this queue are left out.
-local rideIndex -- [key] = { sorted times }; rebuilt after the log changes
+-- (3.0.0) The times come from the customer book's index of the log (Drive.Book, DR.RideTimes), which reads the log again only when a line of
+-- it changed: a buyer's ask, a rating and the minute's tick fire DRIVE_LOG too.
 W.Listen("DRIVE_LOG", function()
-	rideIndex = nil
 	streakCache = nil
 	tonightCache = nil
 	helpedCache = nil
 end)
-
-local ONE_RIDE = 1800 -- payments this close together are one ride, as far as a line without the seventh field can tell
 
 -- The time of a log line with what its seventh field says in the fraction (one number a line: the log has 12,500), and
 -- whether such a line begins a ride. last: the time of the rider's line before it.
@@ -1431,28 +1592,6 @@ function DR.RideBegins(at, last)
 	return mark < 0.75
 end
 
-local function indexRides()
-	local l = log()
-	local idx = {}
-	if not l then return idx end
-	for _, list in ipairs({ l.rides, l.team }) do
-		for _, line in ipairs(list) do
-			local at, name, rest = tostring(line):match("^(%d+),%d+,([^,]*)(.*)$")
-			local k = name and name ~= "" and W.Key(name)
-			if k then
-				local t = idx[k]
-				if not t then
-					t = {}
-					idx[k] = t
-				end
-				t[#t + 1] = DR.RideAt(tonumber(at), rest:match("^,[^,]*,[^,]*,[^,]*,([^,]*)"))
-			end
-		end
-	end
-	for _, t in pairs(idx) do table.sort(t) end
-	return idx
-end
-
 -- lines from this log time on belong to the ride going on now (nil: the rider is not in the queue)
 local function rideCutoff(k)
 	local c = DR.customers and DR.customers[k]
@@ -1463,8 +1602,7 @@ end
 function DR.RideCount(name)
 	local k = type(name) == "string" and W.Key(name)
 	if not k then return 0 end
-	rideIndex = rideIndex or indexRides()
-	local times = rideIndex[k]
+	local times = DR.RideTimes(k)
 	if not times then return 0 end
 	local before = rideCutoff(k)
 	local n, last = 0, nil
@@ -1497,8 +1635,10 @@ function DR.RecentRides(name, limit)
 	end
 	local r = type(l.earningsReset) == "table" and l.earningsReset or nil
 	local rSig = r and (tostring(r.at or "") .. ":" .. tostring(r.ridesN or "") .. ":" .. tostring(r.teamN or "")) or ""
-	local keep = k .. "|" .. tostring(limit or 5) .. "|" .. tostring(before) .. "|" .. rSig
-	if recentKept[keep] then return recentKept[keep] end
+	-- (one answer for each rider: without a stamp `before` is another one every second)
+	local keep = k .. "|" .. tostring(limit or 5) .. "|" .. rSig
+	local had = recentKept[keep]
+	if had and had.before == before then return had.out end
 	local lines = {}
 	for _, list in ipairs({ l.rides, l.team }) do
 		local mine = list == l.rides -- "name,dest,how,price"; a team line has no how or price
@@ -1512,12 +1652,13 @@ function DR.RecentRides(name, limit)
 				for f in (rest .. ","):gmatch("([^,]*),") do p[#p + 1] = f end
 				local preReset = isBeforeEarningsReset(l.earningsReset, nKey, idx, at)
 				lines[#lines + 1] = { at = at, key = DR.RideAt(at, p[5]), seq = #lines, copper = preReset and 0 or (tonumber(copper) or 0), dest = p[2] or "",
-					how = (mine and not preReset) and p[3] or nil, price = (mine and not preReset) and tonumber(p[4] or "") or nil }
+					how = (mine and not preReset) and p[3] or nil, price = (mine and not preReset) and tonumber(p[4] or "") or nil,
+					house = mine and not preReset and (p[3] == "g" or p[5] == "h") }
 			end
 		end
 	end
 	table.sort(lines, function(a, b)
-		if a.at ~= b.at then return a.at < b.at end
+		if a.key ~= b.key then return a.key < b.key end -- (within one second: the line that begins the ride first)
 		return a.seq < b.seq
 	end)
 	local all, ride = {}, nil
@@ -1529,7 +1670,8 @@ function DR.RecentRides(name, limit)
 		ride.last = x.at
 		if ride.dest == "" then ride.dest = x.dest end
 		if x.price and x.price > 0 then ride.price = math.max(ride.price or 0, x.price) end
-		if x.how == "g" then ride.price = ride.price or 0 end -- (2.8.2) a guild ride: the fare is 0, all gold a tip
+		if x.house then ride.house = true end
+		if ride.house then ride.price = 0 end -- (2.8.2) a guild ride, (3.0.0) a gift: the fare is 0, all gold a tip
 		-- gold marked paid by hand, then traded, is the same gold (as the lifetime stats count it)
 		if x.how == "m" then
 			ride.hand, ride.paid = ride.hand + x.copper, ride.paid + x.copper
@@ -1547,7 +1689,7 @@ function DR.RecentRides(name, limit)
 		out.rides[#out.rides + 1] = { at = r.at, dest = r.dest, paid = r.paid, price = r.price, tip = tip }
 	end
 	if known > 0 then out.avgTip = math.floor(sum / known + 0.5) end
-	recentKept[keep] = out
+	recentKept[keep] = { before = before, out = out }
 	return out
 end
 
@@ -1626,20 +1768,22 @@ function DR.ShiftSummary()
 	if sh.pauseAt then paused = paused + math.max(0, stop - sh.pauseAt) end
 	out.open = math.max(0, stop - start - paused)
 	local byHour = {}
-	local function inShift(at) return at >= start and at <= stop end
-	eachRide(l.rides, start, function(at, copper, parts)
+	-- (3.0.0) the last riders still pay after closing: that gold is this shift's, as in Fair split (Drive.Cut, LATE_GOLD)
+	local last = sh.stop and stop + 900 or stop
+	local function inShift(at) return at >= start and at <= last end
+	eachRide(l.rides, start, function(at, copper, parts, more)
 		if inShift(at) then
-			out.rides, out.copper = out.rides + 1, out.copper + copper
-			out.tips = out.tips + tipOf(copper, parts)
+			out.rides, out.copper = out.rides + (more and 0 or 1), out.copper + copper
+			out.tips = out.tips + tipOf(copper, parts, more)
 			if copper > 0 then
 				local h = hourOf(at)
 				byHour[h] = (byHour[h] or 0) + copper
 			end
 		end
 	end, l.earningsReset, "ridesN")
-	eachRide(l.team, start, function(at, copper)
+	eachRide(l.team, start, function(at, copper, _, more)
 		if inShift(at) then
-			out.crewRides, out.crewCopper = out.crewRides + 1, out.crewCopper + copper
+			out.crewRides, out.crewCopper = out.crewRides + (more and 0 or 1), out.crewCopper + copper
 			if copper > 0 then
 				local h = hourOf(at)
 				byHour[h] = (byHour[h] or 0) + copper
@@ -1707,12 +1851,20 @@ local function openCount(open)
 end
 
 -- (2.6.4, step 06a) Driver medal stats read from the account's own log (nothing sent).
+local function noFacts()
+	return { paidRides = 0, hasShift = false, maxShift = 0, hasTip = false, fiveStars = false,
+		riders = 0, nightShift = false, farPost = false, places = 0, rushHour = false }
+end
+local function gaveFive(ratings)
+	for _, line in ipairs(ratings) do
+		local s = type(line) == "string" and tonumber(line:match("^[^,]+,([^,]+),"))
+		if s and s >= 5 then return true end
+	end
+	return false
+end
 local function medalStats()
 	local l = log()
-	if not l then
-		return { paidRides = 0, hasShift = false, maxShift = 0, hasTip = false, fiveStars = false,
-			riders = 0, nightShift = false, farPost = false, places = 0, rushHour = false }
-	end
+	if not l then return noFacts() end
 	local rides = type(l.rides) == "table" and l.rides or {}
 	local ratings = type(l.ratings) == "table" and l.ratings or {}
 	local sh = type(l.shift) == "table" and l.shift or nil
@@ -1728,16 +1880,16 @@ local function medalStats()
 		and (c.out.hasShift or c.openN == openCount(l.open)) then
 		return c.out
 	end
-	local out = { paidRides = 0, hasShift = false, maxShift = 0, hasTip = false, fiveStars = false,
-		riders = 0, nightShift = false, farPost = false, places = 0, rushHour = false }
+	local out = noFacts()
 	local shEnd = shStart and (shStop or now()) or nil
 	local shiftPaid, openHourPaid = 0, false
 	local riders, places, times = {}, {}, {}
-	eachRide(rides, 0, function(at, copper, parts)
+	eachRide(rides, 0, function(at, copper, parts, more)
 		if copper <= 0 then return end
+		if not out.hasTip and tipOf(copper, parts, more) > 0 then out.hasTip = true end
+		if more and more.gold then return end -- (its ride is counted)
 		out.paidRides = out.paidRides + 1
 		times[#times + 1] = at
-		if not out.hasTip and tipOf(copper, parts) > 0 then out.hasTip = true end
 		local rname = parts[1]
 		if rname and rname ~= "" and W.Key then
 			local rk = W.Key(rname)
@@ -1779,12 +1931,7 @@ local function medalStats()
 			if times[i + 2] - times[i] <= 1200 then out.rushHour = true break end
 		end
 	end
-	for _, line in ipairs(ratings) do
-		if type(line) == "string" then
-			local s = tonumber(line:match("^[^,]+,([^,]+),"))
-			if s and s >= 5 then out.fiveStars = true break end
-		end
-	end
+	out.fiveStars = gaveFive(ratings)
 	medalCache = {
 		l = l, ver = medalVer, ridesN = ridesN, lastRide = lastRide,
 		ratingsN = ratingsN, lastRating = lastRating,
@@ -1796,8 +1943,15 @@ end
 
 -- (2.9.0) the medal facts, with GLOW UP's highest tier ever (glowTop, 0..4: W.Char().glow.top, kept by Drive.Glow)
 -- read fresh on every call (the facts above are cached; the tier is not in the log)
-function DR.MedalStats()
-	local out = medalStats()
+-- (3.0.0) noRides: without what stands in the rides themselves, up to 10,000 lines read at every payment, once no medal needs them any more
+function DR.MedalStats(noRides)
+	local out
+	if noRides then
+		out = noFacts()
+		out.fiveStars = gaveFive(DR.Log().ratings)
+	else
+		out = medalStats()
+	end
 	local okC, c = pcall(W.Char)
 	local g = okC and type(c) == "table" and c.glow or nil
 	out.glowTop = type(g) == "table" and math.max(0, math.floor(tonumber(g.top) or 0)) or 0

@@ -25,7 +25,7 @@ local function setup(opts)
 			captain = "",
 			wizard = true,
 			crew = crew,
-			price = 5000,
+			price = 10000,
 			dest = SPOT,
 		},
 	}
@@ -57,7 +57,7 @@ test("you are open 1: open and listed shows green header with place and price, a
 	local hdr = v.openHeader
 	ok(hdr and hdr:IsShown(), "open header is shown on console")
 	ok(hasVisible(a, "YOU ARE OPEN"), "console shows YOU ARE OPEN")
-	ok(hasVisible(a, "YOU ARE OPEN in Undercity for 50s"), "console shows place and price")
+	ok(hasVisible(a, "YOU ARE OPEN in Undercity for 1g"), "console shows place and price")
 	ok(not hasVisible(a, "riders see you"), "no claim that riders see the driver: Wuber cannot know it")
 
 	local tr, tg, tb = hdr.title:GetTextColor()
@@ -84,34 +84,34 @@ test("you are open 1: open and listed shows green header with place and price, a
 	D.UpdateMini()
 	local m = W.UI.drive.mini
 	ok(m and m:IsShown() and m.openHeader and m.openHeader:IsShown(), "mini console shows open header")
-	eq(plain(m.openHeader.title:GetText()), "YOU ARE OPEN in Undercity for 50s", "mini header text")
+	eq(plain(m.openHeader.title:GetText()), "YOU ARE OPEN in Undercity for 1g", "mini header text")
 	eq(plain(m.openHeader.sub:GetText()), "1 rider asked for a ride in the last 10 minutes", "mini asking line text")
 
 	eq(#w.errors, 0, "no Lua errors")
 	T.clean(w)
 end)
 
-test("you are open 2: paused for crew shows red line with Invite my crew and Find clickers", function()
+test("you are open 2: paused for crew shows red line with Invite my crew and Crew", function()
 	local w, a, W, DR, D = setup({ group = { ANA, BEA }, open = true, waitCrew = true })
 	eq(DR.AutoPauseReason(), "crew", "paused for crew")
 	D.RefreshNow()
 	local v = D.ui.console
 	local hdr = v.openHeader
 	ok(hdr and hdr:IsShown(), "header is shown when paused for crew")
-	ok(hasVisible(a, "RIDERS CANNOT SEE YOU: crew not complete."), "red crew pause line shown")
-	local tr, tg, tb = hdr.title:GetTextColor()
-	ok(tr > tg and tr > tb, "crew pause title is red")
+	-- (3.0.0) the red card right over it says what is wrong: the line is not said again, its two buttons stand under that card
+	ok(v.reach and v.reach:IsShown(), "the red card is up")
+	ok(not hasVisible(a, "RIDERS CANNOT SEE YOU: crew not complete."), "not said a second time under it")
 	ok(hdr.invite and hdr.invite:IsShown(), "Invite my crew button is shown")
-	ok(hdr.find and hdr.find:IsShown(), "Find clickers button is shown")
+	ok(hdr.find and hdr.find:IsShown(), "Crew button is shown")
 	ok(not hdr.sub:IsShown(), "Heard by riders is hidden while paused for crew")
 
-	-- Clicking Find clickers switches to Clickers tab
-	local selectedTab
-	local origSelect = W.UI.SelectTab
-	W.UI.SelectTab = function(tab) selectedTab = tab end
+	-- Clicking Crew opens the Crew page (24 Dec: it looked for strangers on a board before)
+	local screen
+	local origShow = W.UI.ShowDrive
+	W.UI.ShowDrive = function(s) screen = s end
 	a:clickOn(hdr.find)
-	eq(selectedTab, "Clickers", "Find clickers selects Clickers tab")
-	W.UI.SelectTab = origSelect
+	eq(screen, "crew", "Crew opens the Crew page")
+	W.UI.ShowDrive = origShow
 
 	-- Clicking Invite my crew invokes InviteMissingCrew
 	local invited = false
@@ -132,7 +132,7 @@ test("you are open 2: paused for crew shows red line with Invite my crew and Fin
 	ok(m and m:IsShown() and m.openHeader and m.openHeader:IsShown(), "mini console shows crew pause header")
 	eq(plain(m.openHeader.title:GetText()), "RIDERS CANNOT SEE YOU: crew not complete.", "mini red text")
 	ok(m.openHeader.invite:IsShown(), "mini Invite my crew shown")
-	ok(m.openHeader.find:IsShown(), "mini Find clickers shown")
+	ok(m.openHeader.find:IsShown(), "mini Crew shown")
 
 	eq(#w.errors, 0, "no Lua errors")
 	T.clean(w)
@@ -147,7 +147,7 @@ test("you are open 3: crew on call shows busy line with Invite my crew", functio
 	ok(hdr and hdr:IsShown(), "header is shown when crew on call")
 	ok(hasVisible(a, "RIDERS SEE YOU AS BUSY: crew on call"), "on-call busy line shown")
 	ok(hdr.invite and hdr.invite:IsShown(), "Invite my crew button is shown")
-	ok(not hdr.find:IsShown(), "Find clickers button is hidden on call")
+	ok(not hdr.find:IsShown(), "Crew button is hidden on call")
 
 	-- Mini console also shows on-call header + Invite my crew
 	DR.Button.Floating = function() return true end
@@ -160,17 +160,20 @@ test("you are open 3: crew on call shows busy line with Invite my crew", functio
 	ok(m and m:IsShown() and m.openHeader and m.openHeader:IsShown(), "mini console shows on-call header")
 	eq(plain(m.openHeader.title:GetText()), "RIDERS SEE YOU AS BUSY: crew on call", "mini on-call text")
 	ok(m.openHeader.invite:IsShown(), "mini Invite my crew shown")
-	ok(not m.openHeader.find:IsShown(), "mini Find clickers hidden")
+	ok(not m.openHeader.find:IsShown(), "mini Crew hidden")
 
 	eq(#w.errors, 0, "no Lua errors")
 	T.clean(w)
 end)
 
-test("you are open 4: closed shows only You're closed with no second line and no open header", function()
+test("you are open 4: closed is said once, by the big button, with no second line and no open header", function()
 	local w, a, W, DR, D = setup({ group = { ANA, BEA, CAL }, open = false })
 	local v = D.ui.console
 	ok(not (v.openHeader and v.openHeader:IsShown()), "open header is hidden when closed")
-	ok(hasVisible(a, "You're closed"), "You're closed is shown")
+	local said = 0
+	for _, t in ipairs(a:visibleTexts()) do if plain(t) == "Closed" then said = said + 1 end end
+	eq(said, 1, "Closed is said once")
+	eq(plain(v.slot.title:GetText()), "Closed", "by the big button")
 	ok(not hasVisible(a, "Riders who ask show up here"), "no second line 'Riders who ask show up here' when closed")
 	ok(not v.empty.sub:IsShown(), "empty sub line is hidden when closed")
 
@@ -190,7 +193,7 @@ test("you are open 4: closed shows only You're closed with no second line and no
 	T.clean(w)
 end)
 
-test("you are open 5: mini console Find clickers opens main window and selects Clickers tab when main window is closed", function()
+test("you are open 5: mini console Crew opens main window on the Crew page when main window is closed", function()
 	local w, a, W, DR, D = setup({ group = { ANA, BEA }, open = true, waitCrew = true })
 	eq(DR.AutoPauseReason(), "crew", "paused for crew")
 	-- Close the main window so only the floating mini console is visible
@@ -206,12 +209,13 @@ test("you are open 5: mini console Find clickers opens main window and selects C
 	D.UpdateMini()
 	local m = W.UI.drive.mini
 	ok(m and m:IsShown() and m.openHeader and m.openHeader:IsShown(), "mini console shows crew pause header")
-	ok(m.openHeader.find and m.openHeader.find:IsShown(), "mini Find clickers is shown")
+	ok(m.openHeader.find and m.openHeader.find:IsShown(), "mini Crew is shown")
 
 	a:clickOn(m.openHeader.find)
 	w:advance(1)
-	ok(W.UI.IsShown(), "clicking Find clickers on mini console opens the main window")
-	eq(W.UI.state and W.UI.state.tab, "Clickers", "clicking Find clickers on mini console selects Clickers tab")
+	ok(W.UI.IsShown(), "clicking Crew on mini console opens the main window")
+	eq(W.UI.state and W.UI.state.tab, "Drive", "clicking Crew on mini console selects the Drive tab")
+	eq(D.CurrentScreen(), "crew", "and there the Crew page")
 
 	eq(#w.errors, 0, "no Lua errors")
 	T.clean(w)

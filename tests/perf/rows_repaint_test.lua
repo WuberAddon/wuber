@@ -1,10 +1,10 @@
 -- From the garage's search (2.7.0): a queue row's layout leaves a region that is already in place alone, and reads each
--- size and shown state once per paint (Wuber/UI/Driver/Rows.lua, layRow). What must not change: a row painted through
+-- size and shown state once per paint (Wuber/UI/Driver/Rows.lua, fitRow). What must not change: a row painted through
 -- many states lands every region exactly where a row painted once does. What must change: fewer game calls per repaint.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
-local PARTS = { "disc", "more", "right", "name", "what", "app", "owes", "coupon", "heard", "reply", "replyBtn", "station", "again", "getapp", "pass" }
+local PARTS = { "disc", "more", "right", "name", "what", "app", "coupon", "heard", "reply", "replyBtn", "station", "again", "getapp", "pass" }
 
 local function setup()
 	local w = T.newWorld()
@@ -20,6 +20,7 @@ local function setup()
 	parent:SetSize(400, 600)
 	parent:SetPoint("CENTER")
 	parent:Show()
+	w.W = W
 	return w, W.Driver, parent, flags
 end
 
@@ -63,12 +64,12 @@ local function look(r)
 	return table.concat(out, "\n")
 end
 
--- the twin forgets what it placed before every paint, so it re-anchors everything, as the code did before
-local function forget(r)
-	for _, key in ipairs(PARTS) do
-		if r[key] then r[key].laySide = nil end
-	end
-	r.whatPlaced, r.moreH = nil, r.more:GetHeight()
+-- the twin forgets what it drew and placed before every paint, so it does everything again
+local function forget(W, r)
+	W.Theme.Forget(r)
+	W.Theme.Forget(r.body)
+	r.laid.width = nil
+	for _, key in ipairs(PARTS) do if r[key] and key ~= "app" then r[key]:ClearAllPoints() end end -- (the app sign hangs on the disc)
 end
 
 test("perf rows: a row repainted through many states lands where a row that re-anchors everything does", function()
@@ -77,7 +78,7 @@ test("perf rows: a row repainted through many states lands where a row that re-a
 		local used, twin = newRow(D, parent, wdt, 0), newRow(D, parent, wdt, 0)
 		local function both(step, at, what)
 			paint(D, flags, used, step, at)
-			forget(twin)
+			forget(w.W, twin)
 			paint(D, flags, twin, step, at)
 			eq(look(used), look(twin), what)
 		end
@@ -137,24 +138,21 @@ test("perf rows: a repaint that changes nothing moves no region and makes far fe
 	T.clean(w)
 end)
 
--- the "owes" tag: beside the state words where it fits there whole, else first on the line under the name
-test("perf rows: the owes tag sits beside the name on a wide row and under it on a narrow one", function()
+-- what is owed: at the end of the name's line, or under everything where a long name leaves no room
+test("perf rows: what a rider owes ends the name's line on a wide row and stands under it on a narrow one", function()
 	local w, D, parent, flags = setup()
-	local step = STEPS[5] -- landed, has not paid
+	local step = { c = { name = "Avery Stone", state = "arrived", source = "whisper", price = 5000, paid = 0, at = 955 }, flat = true }
 	local function middle(x) return (x:GetTop() + x:GetBottom()) / 2 end
 
 	local wide = newRow(D, parent, 340, 0)
 	paint(D, flags, wide, step, 340)
-	ok(wide.owes and wide.owes:IsShown(), "wide: the tag shows")
-	eq(wide.owes:GetLeft() - wide.what:GetRight(), 6, "wide: right after the state words")
-	eq(middle(wide.owes), middle(wide.name), "wide: on the name's line")
-	ok(wide.owes:GetRight() <= wide.more:GetLeft(), "wide: clear of the Options button")
+	eq(wide.right:GetText(), "owes 50s", "wide: what is owed")
+	ok(math.abs(middle(wide.right) - middle(wide.name)) < 2, "wide: on the name's line")
+	ok(wide.right:GetLeft() >= wide.name:GetRight() and wide.right:GetRight() <= wide.more:GetLeft(), "wide: between the name and Options")
 
-	local narrow = newRow(D, parent, 260, 100)
-	paint(D, flags, narrow, step, 260)
-	ok(narrow.owes and narrow.owes:IsShown(), "narrow: the tag shows")
-	ok(middle(narrow.more) > middle(narrow), "narrow: the Options button is still on the name's line, so only the tag had no room")
-	eq(narrow.owes:GetLeft(), narrow.name:GetLeft(), "narrow: starts where the name does")
-	ok(narrow.owes:GetTop() <= narrow.name:GetBottom(), "narrow: on the line under the name")
+	local narrow = newRow(D, parent, 240, 100)
+	paint(D, flags, narrow, step, 240)
+	ok(narrow.right:GetTop() <= narrow.name:GetBottom(), "narrow: under the name")
+	ok(narrow.right:GetBottom() >= narrow:GetBottom(), "narrow: in the row")
 	T.clean(w)
 end)

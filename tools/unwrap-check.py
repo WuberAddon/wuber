@@ -12,7 +12,7 @@ branch writes as the plain string "x" again. Both sides unwrapped are the same f
 cannot see it, English tests pass, and a translated client reads English there (a merge that took an older copy of
 a file did exactly this). A text that is gone, or that moved into W.Lf / W.LC / W.Plural, is not a lost wrap. A wrap
 taken off on purpose (a text that is sent, saved or compared) says so on its line, in a comment holding the words
-"not through W.L".
+"not through W.L". Not lost either: a text in quotes in a comment, and L["x"] in a file that says "local L = W.L".
 
 Usage: python tools/unwrap-check.py [<repo or worktree>] [--base REF] [--strict] [--quiet] [--lost-only] [paths ...]
   --strict     exit 1 when any non-trivial edit is left (default: exit 0, report only)
@@ -37,6 +37,18 @@ WRAP = re.compile(r"""W\.L\[\s*("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')\s*\]"""
 ASKS = ("W.Lf(", "W.LC(", "W.Plural(", "not through W.L")
 
 
+# the same through a file's own short name for W.L ("local L = W.L"), and what says so
+SHORT = re.compile(r"""(?<![\w.:])L\[\s*("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')\s*\]""")
+OWN_L = re.compile(r"^\s*local L = W\.L\s*(?:--.*)?$", re.M)
+# a string, or a comment to the end of its line (a string may hold two dashes)
+WORDS = re.compile(r"""("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')|--[^\n]*""")
+
+
+def code(line):
+    """the line without its comment"""
+    return WORDS.sub(lambda m: m.group(1) or "", line)
+
+
 def unwrap(text):
     return WRAP.sub(lambda m: m.group(1), text)
 
@@ -45,16 +57,29 @@ def lost_wraps(old, new):
     """The keys the old text wraps more often than the new one while the new one holds more plain copies of the
     same string literal: [(literal, wraps lost)]. Lines that name W.Lf, W.LC, W.Plural or "not through W.L" are
     not counted as plain copies."""
-    was, now = collections.Counter(WRAP.findall(old)), collections.Counter(WRAP.findall(new))
+    def read(text):
+        """how often each text is asked for, and the lines of code with those calls and the comments taken out"""
+        own = OWN_L.search(text) is not None
+        asked, left = collections.Counter(), []
+        for line in text.splitlines():
+            skip, line = any(a in line for a in ASKS), code(line)
+            for wrap in (WRAP, SHORT) if own else (WRAP,):
+                asked.update(wrap.findall(line))
+                line = wrap.sub("", line)
+            if not skip:
+                left.append(line)
+        return asked, left
 
-    def plain(text, lit):
-        return sum(WRAP.sub("", line).count(lit) for line in text.splitlines() if not any(a in line for a in ASKS))
+    (was, old_left), (now, new_left) = read(old), read(new)
+
+    def plain(lines, lit):
+        return sum(line.count(lit) for line in lines)
 
     out = []
     for lit in was:
         gone = was[lit] - now[lit]
         if gone > 0:
-            more = plain(new, lit) - plain(old, lit)
+            more = plain(new_left, lit) - plain(old_left, lit)
             if more > 0:
                 out.append((lit, min(gone, more)))
     return out
@@ -90,6 +115,16 @@ def self_test():
         ('send(W.L["Open"])', 'send("Open") -- not through W.L: other addons read it', []),
         ('a(W.L["Open"])\nb("Open")', 'a("Open")\nb(W.L["Open"])', []),
         ("add(W.L['Open'])", "add('Open')", [("'Open'", 1)]),
+        # a comment is no text of the page; the lost wrap beside it is still one
+        ('add(W.L["Open"])', 'add(other) -- (it was "Open")', []),
+        ('add(W.L["Open"])', '-- "Open" is the button\nadd("Open")', [('"Open"', 1)]),
+        ('add(W.L["a -- b"])', 'add("a -- b")', [('"a -- b"', 1)]),
+        # the file's own short name for W.L; without that line, or beside it, a plain string is lost all the same
+        ('add(W.L["Open"])', 'local L = W.L\nadd(L["Open"])', []),
+        ('add(W.L["Open"])', 'add(L["Open"])', [('"Open"', 1)]),
+        ('add(W.L["Open"])', 'local L = names\nadd(L["Open"])', [('"Open"', 1)]),
+        ('add(W.L["Open"], W.L["Open"])', 'local L = W.L\nadd(L["Open"], "Open")', [('"Open"', 1)]),
+        ('local L = W.L\nadd(L["Open"])', 'local L = W.L\nadd("Open")', [('"Open"', 1)]),
     ]
     for old, new, want in lost_cases:
         got = lost_wraps(old, new)

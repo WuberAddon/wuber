@@ -1,5 +1,5 @@
--- Tests of 2.6.3 step 06b: "Skip the boat" / "Skip the zeppelin" dock card in UI.Bird
--- and dock coordinates in W.CROSSINGS (Wuber/Core/Places.lua).
+-- Tests of 2.6.3 step 06b: the crossings and their docks in W.CROSSINGS (Wuber/Core/Places.lua). (3.0.0) The card "Skip the boat" /
+-- "Skip the zeppelin" at a dock is gone: a driver across the water is on Ride home, and nothing comes up.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
@@ -57,153 +57,28 @@ test("skip_boat: W.CROSSINGS preserves first three fields and faction flags and 
 	T.clean(w)
 end)
 
-test("skip_boat: shows zeppelin card once per visit inside radius, hides on leave or 60s", function()
-	local w = T.newWorld()
-	local r = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar", faction = "Horde", screenW = 1365, screenH = 768 })
-	T.settle(w)
-	local W = r.W
-	local Mod = W.Mod("UI.Bird")
-
-	addDriver(r, "mia runner", { name = "Mia Runner", dest = "Undercity", price = 10000 })
-
-	-- Orgrimmar -> Undercity zeppelin tower spot (map 1411, 0.5082, 0.1354)
-	setPos(r, 1411, 0.5082, 0.1354, "Zeppelin Tower", "Durotar")
-	r:fire("ZONE_CHANGED")
-	w:advance(0.5)
-
-	local c = Mod.Card()
-	ok(c and H.visible(c), "zeppelin card shows inside radius with open driver to Undercity")
-	eq(c.text.wuberText, "Skip the zeppelin? Mia summons to Undercity · 1g.", "uses 263-D23 zeppelin wording")
-	eq(c.sub.wuberText, "", "sub line empty for 12-word budget")
-
-	-- leaves radius -> card goes away
-	setPos(r, 1411, 0.10, 0.10, "Zeppelin Tower", "Durotar")
-	w:advance(1.5)
-	ok(not H.visible(c), "card hides after leaving radius")
-
-	-- same subzone visit: does not re-show when walking back in
-	setPos(r, 1411, 0.5082, 0.1354, "Zeppelin Tower", "Durotar")
-	r:fire("ZONE_CHANGED")
-	w:advance(5.5)
-	ok(not H.visible(c), "once per visit: does not re-show in same subzone")
-
-	-- new subzone then back -> new visit, shows again and auto-hides after 60s
-	setPos(r, 1411, 0.50, 0.50, "Valley of Strength", "Orgrimmar")
-	r:fire("ZONE_CHANGED")
-	w:advance(0.5)
-	setPos(r, 1411, 0.5082, 0.1354, "Zeppelin Tower", "Durotar")
-	r:fire("ZONE_CHANGED")
-	w:advance(0.5)
-	ok(H.visible(c), "card shows again on new visit")
-
-	w:advance(60.5)
-	ok(not H.visible(c), "card hides after 60 seconds")
-	T.clean(w)
-end)
-
-test("skip_boat: shows boat card at Ratchet dock and opens Confirm on Book click", function()
-	local w = T.newWorld()
-	local r = T.rider(w, T.TESTCHAR, { spot = "Ratchet", faction = "Alliance", screenW = 1365, screenH = 768 })
-	T.settle(w)
-	local W = r.W
-	local Mod = W.Mod("UI.Bird")
-
-	addDriver(r, "bob stone", { name = "Bob Stone", dest = "Booty Bay", price = 5000 })
-
-	setPos(r, 1413, 0.6380, 0.3875, "Ratchet", "The Barrens")
-	r:fire("ZONE_CHANGED_INDOORS")
-	w:advance(0.5)
-
-	local c = Mod.Card()
-	ok(c and H.visible(c), "boat card shows at Ratchet dock")
-	eq(c.text.wuberText, "Skip the boat? Bob summons to Booty Bay · 50s.", "uses 263-D23 boat wording")
-
-	r:clickOn(c.open)
-	w:advance(0.5)
-	eq(W.UI.state.confirmKey, "bob stone", "clicking Book opens Confirm for Bob")
-	T.clean(w)
-end)
-
-test("skip_boat: silent outside radius, without matching driver, or for other faction", function()
-	local w = T.newWorld()
-	local r = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar", faction = "Alliance", screenW = 1365, screenH = 768 })
-	T.settle(w)
-	local W = r.W
-	local Mod = W.Mod("UI.Bird")
-
-	addDriver(r, "mia runner", { name = "Mia Runner", dest = "Darnassus", price = 10000 })
-
-	-- Alliance at Horde zeppelin tower -> silent
-	setPos(r, 1411, 0.5082, 0.1354, "Zeppelin Tower", "Durotar")
-	r:fire("ZONE_CHANGED")
-	w:advance(0.5)
-	ok(not (Mod.Card() and H.visible(Mod.Card())), "other faction crossing stays silent")
-
-	-- Alliance at Theramore outside radius -> silent
-	setPos(r, 1445, 0.20, 0.20, "Dustwallow Marsh", "Dustwallow Marsh")
-	r:fire("ZONE_CHANGED")
-	w:advance(0.5)
-	ok(not (Mod.Card() and H.visible(Mod.Card())), "outside dock radius stays silent")
-
-	-- Inside Theramore radius, but driver only goes to Darnassus (same continent, near side) -> silent
-	setPos(r, 1445, 0.7173, 0.5666, "Theramore Isle", "Dustwallow Marsh")
-	r:fire("ZONE_CHANGED")
-	w:advance(0.5)
-	ok(not (Mod.Card() and H.visible(Mod.Card())), "no open driver to far side stays silent")
-	T.clean(w)
-end)
-
-test("skip_boat: TAXIMAP_CLOSED restarts dock polling in the same subzone", function()
-	local w = T.newWorld()
-	local r = T.rider(w, T.TESTCHAR, { spot = "Ratchet", faction = "Alliance", screenW = 1365, screenH = 768 })
-	T.settle(w)
-	local W = r.W
-	local Mod = W.Mod("UI.Bird")
-
-	-- In Ratchet subzone, outside dock radius
-	setPos(r, 1413, 0.50, 0.50, "Ratchet", "The Barrens")
-	r:fire("ZONE_CHANGED")
-	w:advance(0.5)
-
-	-- Open and close the flight map while in the same subzone
-	if r.env.TaxiFrame then r.env.TaxiFrame:Show() end
-	r:fire("TAXIMAP_OPENED")
-	w:advance(0.5)
-	if r.env.TaxiFrame then r.env.TaxiFrame:Hide() end
-	r:fire("TAXIMAP_CLOSED")
-	w:advance(0.5)
-
-	-- Now a driver opens and the player walks onto the dock (same subzone, no ZONE_CHANGED)
-	addDriver(r, "bob stone", { name = "Bob Stone", dest = "Booty Bay", price = 5000 })
-	setPos(r, 1413, 0.6380, 0.3875, "Ratchet", "The Barrens")
-	w:advance(6.0)
-
-	local c = Mod.Card()
-	ok(c and H.visible(c), "dock card shows after opening and closing flight map in same subzone")
-	T.clean(w)
-end)
-
-test("skip_boat: pollDock stops when birdTip is false", function()
-	local w = T.newWorld()
-	local r = T.rider(w, T.TESTCHAR, { spot = "Ratchet", faction = "Alliance", screenW = 1365, screenH = 768 })
-	T.settle(w)
-	local W = r.W
-	local Mod = W.Mod("UI.Bird")
-
-	W.db.birdTip = false
-	addDriver(r, "bob stone", { name = "Bob Stone", dest = "Booty Bay", price = 5000 })
-	setPos(r, 1413, 0.6380, 0.3875, "Ratchet", "The Barrens")
-
-	local calls = 0
-	local origShowDock = Mod.ShowDock
-	Mod.ShowDock = function(...)
-		calls = calls + 1
-		return origShowDock(...)
+test("skip_boat: at a dock with an open driver across the water nothing comes up", function()
+	for _, dock in ipairs({ { "Orgrimmar", "Horde", 1411, 0.5082, 0.1354, "Zeppelin Tower", "Durotar", "Undercity" },
+		{ "Ratchet", "Alliance", 1413, 0.6380, 0.3875, "Ratchet", "The Barrens", "Booty Bay" } }) do
+		local w = T.newWorld()
+		local r = T.rider(w, T.TESTCHAR, { spot = dock[1], faction = dock[2], screenW = 1365, screenH = 768 })
+		T.settle(w)
+		local function onScreen()
+			local n = 0
+			for _, kid in ipairs({ r.env.UIParent:GetChildren() }) do if H.visible(kid) then n = n + 1 end end
+			return n
+		end
+		local before = onScreen()
+		addDriver(r, "mia runner", { name = "Mia Runner", dest = dock[8], price = 10000 })
+		setPos(r, dock[3], dock[4], dock[5], dock[6], dock[7])
+		r:fire("ZONE_CHANGED")
+		r:fire("ZONE_CHANGED_INDOORS")
+		for _ = 1, 12 do
+			w:advance(10)
+			eq(onScreen(), before, dock[6] .. ": nothing comes up")
+		end
+		eq(r.W.Mod("UI.Bird").Card(), nil, "no card was made")
+		eq(#w.errors, 0, table.concat(w.errors, "\n"))
+		T.clean(w)
 	end
-
-	r:fire("ZONE_CHANGED")
-	w:advance(20.0)
-
-	eq(calls, 0, "pollDock does not keep calling ShowDock when birdTip is false")
-	T.clean(w)
 end)

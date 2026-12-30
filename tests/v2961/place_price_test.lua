@@ -3,6 +3,7 @@
 -- books the price then shown. A rise that has been there to read, a lower price and a place the player has just picked book at
 -- the first click. (One driver's card: tests/v296/card_price_test.lua. The whole booking keeps the limit:
 -- tests/bugsnext/booking_price_cap_test.lua.) Clicks go through the topmost frame.
+-- (3.0.0: the lowest fare is 1g, so the fares here are twice those of 2.9.7.)
 -- Loaded by tests/run.lua with its helper table T; lua tests/run.lua "2961 place price"
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
@@ -13,12 +14,12 @@ local READ = 2.2 -- s: long enough to be read, and a little more
 
 local function plain(t) return (tostring(t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 
--- a rider with the page open and settled; drivers: { { name, place, copper }, ... } (default: Ana, 50s)
+-- a rider with the page open and settled; drivers: { { name, place, copper }, ... } (default: Ana, 1g)
 local function setup(home, drivers)
 	local w = T.newWorld()
 	local r = T.rider(w, TESTCHAR, { faction = "Horde" })
 	local c = { w = w, r = r, W = r.W, d = {}, toasts = {} }
-	for _, o in ipairs(drivers or { { ANA, PLACE, 5000 } }) do
+	for _, o in ipairs(drivers or { { ANA, PLACE, 10000 } }) do
 		c.d[o[1]] = T.driver(w, o[1], { spot = o[2], netOnly = true })
 		T.goOnline(c.d[o[1]], { price = o[3] })
 	end
@@ -74,7 +75,7 @@ for _, page in ipairs(PAGES) do
 
 		test("2961 place price: " .. name .. ": a price that has just risen on the button asks nobody, says so, and then books", function()
 			local c = setup(home)
-			ok(c.says():find("50s", 1, true), "setup: the button says 50s: " .. c.says())
+			ok(c.says():find("1g", 1, true), "setup: the button says 1g: " .. c.says())
 			fight[2](c)
 			c.now(ANA, 20000, "2g")
 			c.click()
@@ -101,12 +102,12 @@ for _, page in ipairs(PAGES) do
 		end)
 
 		test("2961 place price: " .. name .. ": a price that has just gone down books at the first click", function()
-			local c = setup(home, { { ANA, PLACE, 9000 } })
+			local c = setup(home, { { ANA, PLACE, 18000 } })
 			fight[2](c)
-			c.now(ANA, 6000, "60s")
+			c.now(ANA, 12000, "1g 20s")
 			c.click()
 			local n, most = c.asked()
-			eq(n, 1, "one request") eq(most, 6000, "at the lower price")
+			eq(n, 1, "one request") eq(most, 12000, "at the lower price")
 			T.clean(c.w)
 		end)
 	end
@@ -114,7 +115,7 @@ for _, page in ipairs(PAGES) do
 	test("2961 place price: " .. page[1] .. ": a price that goes up and down: a click never books more than what stayed to be read", function()
 		local c = setup(page[2])
 		for i = 1, 12 do
-			c.set(ANA, i % 2 == 1 and 90000 or 5000)
+			c.set(ANA, i % 2 == 1 and 90000 or 10000)
 			c.w:advance(0.5 + (i % 3) * 0.4)
 		end
 		c.set(ANA, 90000)
@@ -127,37 +128,37 @@ for _, page in ipairs(PAGES) do
 
 	test("2961 place price: " .. page[1] .. ": two rises one after the other: the first one counts once it was there to read, not the second", function()
 		local c = setup(page[2])
-		c.set(ANA, 6000)
+		c.set(ANA, 12000)
 		c.w:advance(READ)
 		c.set(ANA, 90000)
 		c.w:advance(0.4)
-		c.set(ANA, 6000)
+		c.set(ANA, 12000)
 		c.w:advance(0.3)
 		c.click()
 		local n, most = c.asked()
-		eq(n, 1, "one request") eq(most, 6000, "at the price that had stayed")
+		eq(n, 1, "one request") eq(most, 12000, "at the price that had stayed")
 		T.clean(c.w)
 	end)
 
 	test("2961 place price: " .. page[1] .. ": one of two drivers has just raised: the other, at the price shown before, is asked", function()
-		local c = setup(page[2], { { ANA, PLACE, 5000 }, { BEA, PLACE, 6000 } })
+		local c = setup(page[2], { { ANA, PLACE, 10000 }, { BEA, PLACE, 12000 } })
 		c.now(ANA, 20000, "2g")
 		c.click()
 		local n, most = c.asked()
-		eq(n, 1, "one request, with no word about a price") eq(most, 6000, "to the driver whose price was there before")
+		eq(n, 1, "one request, with no word about a price") eq(most, 12000, "to the driver whose price was there before")
 		eq(#c.toasts, 0, "no toast")
-		eq(c.W.Booking.State().maxCopper, 6000, "and the booking goes no higher")
+		eq(c.W.Booking.State().maxCopper, 12000, "and the booking goes no higher")
 		T.clean(c.w)
 	end)
 
 	test("2961 place price: " .. page[1] .. ": a driver who joins at a higher price is one of those asked once the button has said it a moment", function()
 		local c = setup(page[2])
 		c.d[BEA] = T.driver(c.w, BEA, { spot = PLACE, netOnly = true })
-		T.goOnline(c.d[BEA], { price = 9000 })
-		c.drawn("90s")
+		T.goOnline(c.d[BEA], { price = 18000 })
+		c.drawn("1g 80s")
 		c.w:advance(READ)
 		c.click()
-		eq(c.W.Booking.State().maxCopper, 9000, "the booking may ask both")
+		eq(c.W.Booking.State().maxCopper, 18000, "the booking may ask both")
 		T.clean(c.w)
 	end)
 
@@ -183,7 +184,7 @@ end
 test("2961 place price: back from a ride that was declined, a higher price is said before it is asked", function()
 	local c = setup(true)
 	c.click()
-	eq((c.asked()), 1, "setup: asked at 50s")
+	eq((c.asked()), 1, "setup: asked at 1g")
 	c.w:advance(1)
 	c.w:inject(ANA, c.W.Encode("N", c.W.ride.id, "busy"), "WHISPER", c.r)
 	c.w:advance(1)
@@ -207,7 +208,7 @@ test("2961 place price: back from a ride that was declined, a higher price is sa
 end)
 
 test("2961 place price: Where to?: a dearer place the player picks books at the first click", function()
-	local c = setup(true, { { ANA, PLACE, 5000 }, { BEA, OTHER, 9000 } })
+	local c = setup(true, { { ANA, PLACE, 10000 }, { BEA, OTHER, 18000 } })
 	local w = c.W.UI.state.screens.home.where
 	local from = c.button.place
 	local tile
@@ -215,25 +216,25 @@ test("2961 place price: Where to?: a dearer place the player picks books at the 
 	ok(tile, "setup: a tile for the other driver's place")
 	if from ~= PLACE then c.r:clickOn(tile) c.w:advance(3) for i = 1, 3 do if w.tiles[i].place == OTHER then tile = w.tiles[i] end end end
 	c.r:clickOn(tile)
-	c.drawn("90s")
+	c.drawn("1g 80s")
 	c.W.UI.SyncSecure()
 	c.click()
 	local n, most = c.asked()
-	eq(n, 1, "one request") eq(most, 9000, "at that place's price")
+	eq(n, 1, "one request") eq(most, 18000, "at that place's price")
 	eq(#c.toasts, 0, "no toast")
 	T.clean(c.w)
 end)
 
 test("2961 place price: a place's page opened from another one books at the first click", function()
-	local c = setup(false, { { ANA, PLACE, 5000 }, { BEA, OTHER, 9000 } })
+	local c = setup(false, { { ANA, PLACE, 10000 }, { BEA, OTHER, 18000 } })
 	c.W.UI.Show("place", OTHER)
 	c.W.UI.RefreshNow()
 	c.w:advance(0.4)
 	c.W.UI.state.animUntil = 0
 	c.W.UI.SyncSecure()
-	c.drawn("90s")
+	c.drawn("1g 80s")
 	c.click()
-	eq(select(2, c.asked()), 9000, "booked")
+	eq(select(2, c.asked()), 18000, "booked")
 	eq(#c.toasts, 0, "no toast")
 	T.clean(c.w)
 end)
@@ -244,7 +245,7 @@ test("2961 place price: Where to?: the only driver goes elsewhere: the button st
 	local d = c.W.drivers[c.W.Key(ANA)]
 	d.dest = OTHER
 	c.W.UI.RefreshNow()
-	eq(c.button.place, PLACE, "(2.9.12) the only driver goes elsewhere now, the button does not")
+	eq(c.button.place, PLACE, "the only driver goes elsewhere now, the button does not")
 	eq(c.button.grey, true, "nobody goes there")
 	c.W.UI.SyncSecure()
 	for _ = 1, 2 do
@@ -259,7 +260,7 @@ test("2961 place price: Where to?: the only driver goes elsewhere: the button st
 	T.clean(c.w)
 end)
 
-test("2961 place price: Where to?: the first driver to open is asked by the first click, but for one already on its way", function()
+test("2961 place price: Where to?: the first driver to open is asked by the first click", function()
 	local c = setup(true, {})
 	local w = c.W.UI.state.screens.home.where
 	local tile
@@ -270,19 +271,17 @@ test("2961 place price: Where to?: the first driver to open is asked by the firs
 	ok(c.button.place == "Undercity" and c.button.grey, "setup: picked, nobody goes there: " .. tostring(c.button.place))
 	c.d[ANA] = T.driver(c.w, ANA, { spot = "Undercity", netOnly = true })
 	c.w:advance(15)
-	c.d[ANA].W.Char().price = 9000
+	c.d[ANA].W.Char().price = 18000
 	c.d[ANA].W.SetDriving(true)
 	for _ = 1, 400 do
 		if c.button.sub:IsShown() then break end
 		c.w:advance(0.05)
 	end
-	c.drawn("90s")
+	c.drawn("1g 80s")
 	c.W.UI.SyncSecure()
+	c.w:advance(0.6) -- (3.0.0: the button said "Tell me when a driver opens" until now: half a second to read that it asks somebody)
 	c.click()
-	eq((c.asked()), 0, "(2.9.12) a click at once was meant for the words before: nobody is asked")
-	c.w:advance(0.7)
-	c.click()
-	eq((c.asked()), 1, "asked at the first click after that")
+	eq((c.asked()), 1, "asked at the first click")
 	eq(#c.toasts, 0, "no toast")
 	T.clean(c.w)
 end)

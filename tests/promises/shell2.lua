@@ -30,7 +30,7 @@ return function(Hunt)
 
 	local function inCombat(ctx) return ctx.me.player.combat == true end
 
-	-- cards a player closes before going on: the Report a bug sheet, What's new, Wrapped, Bird, login tip, coach, splash, world map
+	-- cards a player closes before going on: the Report a bug sheet, Wrapped, Bird, login tip, coach, splash, world map
 	local function closeCardsInTheWay(ctx)
 		local U = ctx.W.UI
 		local K = ctx:mod("UI.Kit")
@@ -64,18 +64,6 @@ return function(Hunt)
 					ctx:note("close the Skip the bird card")
 					changed = true
 				end
-			end
-			local nc = rawget(env, "WuberNewsCard")
-			if type(nc) == "table" and type(nc.IsShown) == "function" and nc:IsShown() == true then
-				local b = ctx.me:button("Got it")
-				if b and ctx:visible(b) then
-					ctx.me:clickOn(b)
-				else
-					nc:Hide()
-				end
-				ctx:advance(0.8)
-				ctx:note("click Got it on the What's new card")
-				changed = true
 			end
 			local tc = rawget(env, "WuberTipCard")
 			if type(tc) == "table" and type(tc.IsShown) == "function" and tc:IsShown() == true then
@@ -653,7 +641,7 @@ return function(Hunt)
 		-- the build may have left a toast or gate card up: let it go before the check starts
 		ctx:advance(secs or 12)
 		closeCardsInTheWay(ctx)
-		Hunt.closeCards(ctx) -- What's new or a tip card that came up late (held back by a fight, say) lies over the screen too
+		Hunt.closeCards(ctx) -- a tip card that came up late (held back by a fight, say) lies over the screen too
 	end
 
 	Hunt.promise{
@@ -836,7 +824,7 @@ return function(Hunt)
 			local UI = ctx.W.UI
 			ctx:advance(10)
 			closeCardsInTheWay(ctx)
-			for _, kind in ipairs({ "info", "found", "fav", "watch", "warn", "error", "portal", "advert", "nonpayer", "away", "offer", "raincheck", "update" }) do
+			for _, kind in ipairs({ "info", "found", "fav", "watch", "warn", "error", "portal", "advert", "nonpayer", "away", "offer", "update" }) do
 				local text = "Zed note of kind " .. kind
 				UI.Toast(text, kind)
 				ctx:advance(0.5)
@@ -1160,8 +1148,8 @@ return function(Hunt)
 	Hunt.promise{
 		id = "help.signal_bars_open_it",
 		area = "Help",
-		text = "Tapping the signal bars at the top of the phone opens How Wuber finds drivers (its tooltip says: Few drivers? Tap to see how Wuber finds them).",
-		source = "tooltip (Network: Few drivers? Tap to see how Wuber finds them); Phone.lua",
+		text = "Tapping the signal bars at the top of the phone opens How Wuber finds drivers (its tooltip says: Few drivers? Click to see how Wuber finds them).",
+		source = "tooltip (Network: Few drivers? Click to see how Wuber finds them); Phone.lua",
 		kind = "scenario",
 		when = HELP_WHEN,
 		check = function(ctx)
@@ -1172,7 +1160,7 @@ return function(Hunt)
 			ctx.me:clickOn(bars)
 			ctx:advance(1)
 			ctx:note("tap the signal bars")
-			if not helpUp(ctx) then ctx:fail("You tap the signal bars at the top of the phone (Few drivers? Tap to see how Wuber finds them) and the help page does not open.", onScreen(ctx)) end
+			if not helpUp(ctx) then ctx:fail("You tap the signal bars at the top of the phone (Few drivers? Click to see how Wuber finds them) and the help page does not open.", onScreen(ctx)) end
 		end,
 	}
 
@@ -1279,16 +1267,21 @@ return function(Hunt)
 	Hunt.promise{
 		id = "help.empty_help_not_hidden_by_tip",
 		area = "Help",
-		text = "With nobody online, the first-open tip card does not hide what to do about it: No drivers online, Ping drivers and Why? stay on Home.",
+		text = "With nobody online, a tip the player asked for (/wuber tips) does not hide what to do about it: No drivers online, Ping drivers and Why? are on Home once it is closed.",
 		source = "Help: If you see nobody (tap Ping drivers); Home empty state (Why?); inferred",
 		kind = "scenario",
-		keepCards = true, -- about the first-open tip card on Home: the build leaves it up as the player's login has it
+		keepCards = true, -- about the tip card on Home (3.0.0: it comes only when it is asked for)
 		needs = { net = "none", role = "rider" },
 		when = function(sit) return HELP_WHEN(sit) and is(sit, "coach", "done") and sit.tipsOn ~= "off" end,
 		check = function(ctx)
 			if inCombat(ctx) then ctx:na("in combat") end
 			ctx:advance(10)
 			local Tips = ctx:mod("UI.Tips")
+			if Tips and type(Tips.ShowNow) == "function" then
+				Tips.ShowNow()
+				ctx:note("ask for a tip")
+				ctx:advance(2)
+			end
 			local ok, c = pcall(Tips and Tips.Card or function() end)
 			if not (ok and type(c) == "table" and ctx:visible(c)) then ctx:na("no tip card is up") end
 			-- deliberate (Home.lua: the tip card holds the foot of the page): the empty state is judged once the tip is closed

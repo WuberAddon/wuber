@@ -41,7 +41,7 @@ local function crew(o)
 	ok(c[CAL].W.Drive.Selling() and c[KIM].W.Drive.Selling(), "setup: the clickers' windows are open")
 	local function marks()
 		local n = 0
-		for _, t in ipairs(said) do if t:find("is not marked as your own window", 1, true) then n = n + 1 end end
+		for _, t in ipairs(said) do if t:find("can't change your settings", 1, true) then n = n + 1 end end
 		return n
 	end
 	return w, A, c, marks
@@ -123,7 +123,7 @@ test("298 clicker asks: with public invites off the rider is listed and whispere
 			eq(state(A, DAN), "lead", tag .. "listed")
 			eq(invited(w, DAN), 0, tag .. "not invited")
 			eq(whispered(w, DAN), 1, tag .. "whispered back once")
-			eq(w:whispersTo(DAN, "reply")[1].text, A.ReplyText(SPOT), tag .. "the usual words")
+			eq(w:whispersTo(DAN, "reply")[1].text, A.ReplyText(SPOT, A.EffectivePrice()), tag .. "the usual words")
 			w:advance(15)
 			hears(c[KIM], DAN)
 			w:advance(4)
@@ -237,7 +237,6 @@ test("298 clicker asks: the driver's invites a minute hold, the others wait in t
 	local w, A, c = crew()
 	A.opts().inviteCap = 3
 	A.MaxGroup = function() return 40 end
-	A.opts().oneAtATime = false
 	A.InRaid = function() return true end
 	local names = {}
 	for i = 1, 5 do
@@ -279,7 +278,7 @@ test("298 clicker asks: the fare in the ask is not the driver's; a crew Warlock'
 	c[CAL].W.Drive.Send("ASK", DAN, "public", SPOT, 6000, SPOT)
 	w:advance(3)
 	eq(A.customers[key(DAN)].price, PRICE, "a listed rider: the driver's fare")
-	eq(w:whispersTo(DAN, "reply")[1].text, A.ReplyText(SPOT), "and the whisper names it")
+	eq(w:whispersTo(DAN, "reply")[1].text, A.ReplyText(SPOT, A.EffectivePrice()), "and the whisper names it")
 	T.clean(w)
 end)
 

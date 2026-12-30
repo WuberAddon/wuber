@@ -39,7 +39,7 @@ test("#233 every flagged function answers a secret: a rider asks a driver for a 
 	T.clean(w)
 end)
 
--- (2.9.23) The client may keep a text secret and still call it a string: comparing it is an error there. Here such a text is a plain one
+-- (3.0.0) The client may keep a text secret and still call it a string: comparing it is an error there. Here such a text is a plain one
 -- that issecretvalue calls secret, so a comparison before the question shows by what it does.
 local function hidden(c, text)
 	local real = c.env.issecretvalue
@@ -64,4 +64,22 @@ test("secret texts: the game's line \"removed from the group\", kept secret as i
 	r:fire("CHAT_MSG_SYSTEM", line)
 	eq(r.W.ride.removed, true, "said openly: removed")
 	eq(#w.errors, 0, "no error: " .. errors(w))
+end)
+
+test("secret texts: whose buffs changed, kept secret as in a fight, is not taken for me", function()
+	local w = T.newWorld()
+	local r = T.rider(w, T.BOB, { spot = "Orgrimmar" })
+	T.settle(w)
+	local Mage, looked = r.W.Mod("Eats.Mage"), 0
+	local real = Mage.eatingNow
+	Mage.eatingNow = function(...) looked = looked + 1 return real(...) end
+	local back = hidden(r, "player")
+	r:fire("UNIT_AURA", "player")
+	eq(looked, 0, "secret: not read")
+	back()
+	looked = 0
+	r:fire("UNIT_AURA", "player")
+	ok(looked > 0, "control: said openly it is me")
+	eq(#w.errors, 0, "no error: " .. errors(w))
+	T.clean(w)
 end)

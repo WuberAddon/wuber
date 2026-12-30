@@ -32,14 +32,9 @@ local function setup(longHour)
 	for _, b in ipairs(hm.cells) do
 		if b.wday == 2 and b.hour == 19 then
 			short = b
-			local orig = b.fill.SetColorTexture
-			b.fill.SetColorTexture = function(self, r, g, bl, al)
-				seen.c = { r, g, bl, al }
-				orig(self, r, g, bl, al)
-			end
 		end
 	end
-	a.W.Driver.PaintHeatmap(hm, 7, "me")
+	seen.c = { short.fill:GetVertexColor() }
 	return w, a, hm, short, seen
 end
 
@@ -49,7 +44,7 @@ test("r30 o: heatmap - a short hour that took gold stays at the faintest step be
 	ok(seen.c, "the short square was painted")
 	local want = { T2.RampRGB(1) }
 	for i = 1, 3 do ok(math.abs(seen.c[i] - want[i]) < 1e-6, "faintest step, channel " .. i .. ": " .. tostring(seen.c[i])) end
-	ok(hm.bestCell and hm.bestCell ~= short, "the 30-minute hour is still the brightest")
+	ok(hm.byId[hm.data.best or -1] and hm.byId[hm.data.best or -1] ~= short, "the 30-minute hour is still the brightest")
 	T.clean(w)
 end)
 
@@ -57,6 +52,6 @@ test("r30 o: heatmap - only short hours that took gold are the faintest step and
 	local w, a, hm, short, seen = setup(false)
 	local lo = { a.W.Theme.RampRGB(1) }
 	ok(seen.c and math.abs(seen.c[1] - lo[1]) < 1e-6, "the faintest step, not the raised colour")
-	eq(hm.bestCell, nil, "no brightest square")
+	eq(hm.byId[hm.data.best or -1], nil, "no brightest square")
 	T.clean(w)
 end)

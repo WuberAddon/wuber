@@ -427,10 +427,13 @@ screen({ id = "a_settings_asks", side = "settings",
 			local b = sa.bug
 			local t = b.text or ""
 			local miss = {}
-			if not t:find("\nCharacter: %u+ level %d+") then miss[#miss + 1] = "class and level"
+			if not (t:find("\nCharacter: %u+ level %d+") or t:find("\nMe: %u+ level %d+")) then miss[#miss + 1] = "class and level"
 			end
 			local cs = t:match("\nChanged settings:\n(.-)\n\n") or t:match("\nChanged settings:\n(.-)\n%S") or ""
-			if b.key and not cs:find("  " .. b.key .. " = " .. tostring(b.flipped), 1, true) then miss[#miss + 1] = "the changed setting " .. b.key end
+			local line = t:match("\nSettings that differ: ([^\n]*)") or "" -- (3.0.0)
+			if b.key and not cs:find("  " .. b.key .. " = " .. tostring(b.flipped), 1, true)
+				and not (" " .. line .. " "):find(" " .. b.key .. "=" .. (b.flipped == "true" and "yes" or b.flipped == "false" and "no" or "?") .. " ", 1, true)
+				and not (" " .. line .. " "):find(" " .. b.key .. "=" .. tostring(b.flipped) .. " ", 1, true) then miss[#miss + 1] = "the changed setting " .. b.key end
 			if not t:find("\nOther addons: %d+ loaded") then miss[#miss + 1] = "the other-addons line" end
 			if #miss == 0 then
 				out[#out + 1] = result("report a bug words", "pass", "the report has class and level, the changed settings and the other-addons line", "PR-78")
@@ -622,6 +625,7 @@ screen({ id = "a_driver_hits", side = "driver",
 			local s = type(dv) == "table" and (dv.menu or (type(dv.screens) == "table" and dv.screens.menu) or (type(dv.sheets) == "table" and dv.sheets.menu))
 			if type(s) ~= "table" or not fn(s, "pick") or type(s.reason) ~= "table" then dh.block = { none = true } return end
 			s.pick("block")
+			if type(s.menu) == "table" and tonumber(s.menu.blockFrom) then s.menu.blockFrom = 0 end -- (the card takes no answer in its first moment)
 			local eb = s.reason.edit
 			local b = { key = key }
 			pcall(eb.SetText, eb, REASON)
@@ -832,19 +836,27 @@ screen({ id = "a_rider_checks", side = "rider",
 			pcall(UI.UpdateTrips)
 			rc.trips = t
 		end)
-		-- PR-115: the celebration card, from another tab; its own OnClick
+		-- PR-115: a milestone's line at the top of the open window, from another tab; its own OnClick
 		guarded(rc, "pop", function()
 			local st = uiState(W)
 			if not st or not fn(UI, "Celebrate") or not fn(UI, "ShowNextPop") or not fn(UI, "SelectTab") then rc.pop = { none = true } return end
 			UI.SelectTab("Ride")
+			-- (the line waits while a rider is being summoned or a ride is on: the made-up ones of the pages before are none)
+			if type(W.Drive) == "table" and fn(W.Drive, "Busy") then P.shotStub(W.Drive, "Busy", function() return false end) end
+			P.shotStub(W, "ride", nil)
+			P.shotStub(W, "incoming", {})
+			local waiting = W.db.milestoneNews
+			W.db.milestoneNews = nil -- (the player's own news stays as it was)
 			local sinkPop, sinkCelebrate = UI.ShowNextPop, UI.Celebrate
 			local realPop, realCelebrate = originalOf(UI, "ShowNextPop"), originalOf(UI, "Celebrate")
 			UI.ShowNextPop, UI.Celebrate = realPop, realCelebrate
 			local okC, errC = pcall(realCelebrate, "firstride", { "firstride" })
 			local pop = st.pop
 			local p = { okC = okC, err = not okC and tostring(errC) or nil, shown = shown(pop) }
+			local Mo = modOf(W, "UI.Moments")
+			if not p.shown and Mo and fn(Mo, "Held") then p.held = tostring(Mo.Held("line")) end
 			if p.shown then
-				local click = script(pop, "OnClick")
+				local click = script(pop, "OnMouseUp") or script(pop, "OnClick")
 				if click then
 					local okK, errK = pcall(click, pop, "LeftButton", false)
 					p.clicked, p.errK = okK, not okK and tostring(errK) or nil
@@ -857,6 +869,7 @@ screen({ id = "a_rider_checks", side = "rider",
 			end
 			-- the tour's sinks are back exactly as they were
 			UI.ShowNextPop, UI.Celebrate = sinkPop, sinkCelebrate
+			W.db.milestoneNews = waiting
 			rc.pop = p
 		end)
 		-- PR-48: a scratch pin, each price: the tag is clear of the aura frame
@@ -920,7 +933,7 @@ screen({ id = "a_rider_checks", side = "rider",
 		if not bad("pop", "celebration card opens Trips", "PR-115") then
 			local p = rc.pop
 			if not p.okC then out[#out + 1] = result("celebration card opens Trips", "look", "the card could not be raised: " .. tostring(p.err), "PR-115")
-			elseif not p.shown then out[#out + 1] = result("celebration card opens Trips", "skip", "the card did not show (held for a ride or combat)", "PR-115")
+			elseif not p.shown then out[#out + 1] = result("celebration card opens Trips", "skip", "the card did not show (held: " .. tostring(p.held or "a ride or combat") .. ")", "PR-115")
 			elseif p.noClick then out[#out + 1] = result("celebration card opens Trips", "look", "the card has no click handler", "PR-115")
 			elseif p.clicked == false then out[#out + 1] = result("celebration card opens Trips", "look", "the card's click broke: " .. tostring(p.errK), "PR-115")
 			elseif p.tab == "Trips" and p.open then out[#out + 1] = result("celebration card opens Trips", "pass", "the card's own click opened Wuber on Trips (the click is made on its handler, not with a real mouse)", "PR-115")
@@ -1259,14 +1272,14 @@ local function variant(baseId, id, title, pre, extra)
 	end
 	return screen(s)
 end
--- a_settings_adv: Settings home in Advanced mode: the Report a bug card (its tooltip's words changed, #2884 round)
-variant("a_set_riding", "a_hidden_row", "Settings > Riding with one hidden driver: the Hidden drivers row and its Show all pill",
+-- a_settings_adv: Settings home in Advanced mode: the Bug report row (its tooltip's words changed, 3.0.0)
+variant("a_set_riding", "a_hidden_row", "Settings > Riding with one hidden driver: the Blocked drivers row and its Unblock all pill",
 	function(W) if type(W.db) == "table" then W.db.hidden = { ["demo-realm"] = true } end end)
 local advBase = tourScreen("settings")
 if advBase then
 	local s = {}
 	for k, v in pairs(advBase) do s[k] = v end
-	s.id, s.title, s.auto, s.covers = "a_settings_adv", "Settings home in Advanced mode: every card, the Report a bug card's tooltip", true, nil
+	s.id, s.title, s.auto, s.covers = "a_settings_adv", "Settings home in Advanced mode: every card, the Bug report row's tooltip", true, nil
 	s.run = function(W, view)
 		if type(W.db) == "table" then W.db.advanced = true end
 		return advBase.run(W, view)
@@ -1280,6 +1293,7 @@ screen({ id = "a_coach_2", side = "rider", maxWait = 6,
 		local UI = W.UI
 		if not (type(UI) == "table" and fn(UI, "CoachStep") and fn(UI, "ReplayCoach")) then return "no coach in this Wuber" end
 		P.homeBase(W, P.demoDrivers())
+		if type(W.Drive) == "table" then P.shotStub(W.Drive, "Busy", function() return false end) end -- (as a_replay_tips)
 		if type(W.db) == "table" then W.db.coach = false end
 		if fn(UI, "Show") then pcall(UI.Show, "home") end
 		pcall(UI.ReplayCoach)
@@ -1333,8 +1347,10 @@ screen({ id = "a_pulse_ring", side = "driver", maxWait = 16,
 		local r = runOf("console_open")(W)
 		if r ~= true then return r end
 		local DR = W.Drive
-		if type(DR) == "table" and fn(DR, "Sorted") then K.stub(DR, "Sorted", function() return {} end) end
+		if type(DR) == "table" and fn(DR, "Sorted") then P.shotStub(DR, "Sorted", function() return {} end) end
 		local D = W.Driver
+		-- (3.0.0: the first minutes of a shift have the waiting room's words there, a still portal; this is about the page after them)
+		if type(D) == "table" and fn(D, "StayLine") then P.shotStub(D, "StayLine", function() end) end
 		if type(D) == "table" and fn(D, "RefreshNow") then D.RefreshNow() end
 		return true
 	end,
@@ -1347,6 +1363,12 @@ screen({ id = "a_pulse_ring", side = "driver", maxWait = 16,
 		local t = clock()
 		if not d.t0 then d.t0 = t end
 		guarded(d, "err", function()
+			-- (3.0.0: a portal stands there now, no ring: it must be open and moving while you wait)
+			if type(pulse) == "table" and pulse.rings == nil and pulse.running ~= nil then
+				d.portal = { is = shown(v.empty.portal), runs = pulse.running == true, open = num(type(v.empty.portal) == "table" and v.empty.portal.open) }
+				if t - d.t0 >= 1 then d.none = true end
+				return
+			end
 			if type(pulse) ~= "table" or type(pulse.rings) ~= "table" or not pulse.rings[1] then d.none = true return end
 			d.rings = #pulse.rings
 			d.period = num(pulse.period)
@@ -1368,6 +1390,11 @@ screen({ id = "a_pulse_ring", side = "driver", maxWait = 16,
 		local d = data().ring
 		if not d then return "skip", "the console did not set up" end
 		if d.err then return "look", "the check itself broke: " .. tostring(d.err.broke) end
+		if d.portal then
+			if not d.portal.is then return "look", "version 3's console has no portal over Waiting for riders" end
+			if not d.portal.runs then return "look", "the portal over Waiting for riders stands still while you are open" end
+			return "pass", "version 3's portal is there and moves while you wait (the ring of 2.9 is gone)"
+		end
 		if d.none then return "skip", "no Waiting for riders ring on the console (UI.Driver ui.console.empty.pulse)" end
 		if (d.peak or 0) <= 0 then return "skip", "the ring never showed any alpha (Reduce motion on, or the console is not open)" end
 		local out = {}
@@ -1458,7 +1485,7 @@ local function watch(id, what, words, screens, on, steps)
 end
 watch("w259", "#259 World view: continent names", { "Eastern Kingdoms", "Kalimdor" }, { "worldmap", "worldmap_sea" }, "text")
 watch("w260", "#260 Drive queue rows and the floating bar", nil, { "console_open", "float_queued", "float_queued_member", "customers_queued" })
-watch("w261", "#261 Settings: Replay and Reset place buttons", { "Replay" }, { "a_set_window", "a_pos_reset" }, "text")
+watch("w261", "#261 Help: the Replay button", { "Replay" }, { "help" }, "text")
 watch("w262", "#262 Places sheet: Where I stand", { "Where I stand" }, { "sheet_places" }, "text")
 watch("w263", "#263 Home search: the Drivers to title", nil, { "home_search_long", "a_home_long", "home_search" })
 watch("w264", "#264 Earnings: the target value", { "/ hour" }, { "earnings" }, "text")
@@ -1466,22 +1493,21 @@ watch("w266", "#266 Settings: Always narrow", { "Always narrow" }, { "a_set_wind
 watch("w268", "#268 Bounty card: the Custom pick", { "Custom" }, { "home_bounty" }, "text")
 watch("w265", "#265 Help: the whispers lines", { "Whispers are the backup" }, { "help" }, "text")
 watch("w265b", "#265 Help: Wuber adds the [Wuber] tag", { "Wuber adds the [Wuber] tag" }, { "help" }, "text")
-watch("w267", "#267 Messages lines (no-click promise)", { "Messages lines" }, { "a_welcome", "help" }, "text")
+watch("w267", "#267 Wuber answers riders by itself, said at once", { "Wuber answers riders" }, { "help" }, "text")
 watch("w270", "#270 Group card sub line", nil, { "home_gf", "home_gf_busy", "gf_console_none" })
 watch("w272", "#272 queue owes words", nil, { "float_summon_held", "console_summon_long" })
 watch("w249", "#249 Group Finder note sheet", nil, { "sheet_gf_list" })
 watch("w255", "#255 Big Drive button clear of the phone's controls", nil, { "earnings", "customers", "crew", "messages" })
 watch("w248", "#248 Retire pill tooltip: type /reload", { "type /reload" }, { "a_retire_card" }, "tip")
-watch("wcoach", "Coach tip: Click a card to see the fare", { "Click a card to see the fare, then Request summon" }, { "a_coach_2" }, "text")
-watch("wcoachskip", "Coach: Skip tips tooltip", { "Settings > Riding > Tips > Replay" }, { "a_replay_tips" }, "tip")
-watch("wwizard", "Crew wizard: Send offers tooltip", { "Yes or No thanks" }, { "wizard_noanswer_long", "crew_noanswer_long", "wizard_summoner" }, "tip")
-watch("wbugcard", "Settings: Report a bug card's tooltip", { "player 1" }, { "a_settings_adv" }, "tip")
-watch("whidden", "Settings: Hidden drivers row tooltip", { "In Advanced mode, right-click" }, { "a_hidden_row" }, "tip")
+watch("wcoach", "Coach tip: Click a driver to see the price", { "Click a driver to see the price" }, { "a_coach_2" }, "text")
+watch("wcoachskip", "Coach: Skip tips tooltip", { "Settings > Help > Replay" }, { "a_replay_tips" }, "tip")
+watch("wwizard", "Crew setup: the one button's tooltip", { "Riders don't see you until your crew is complete." }, { "wizard_find_two_clickers", "wizard_notlock" }, "tip")
+watch("wbugcard", "Settings: the Bug report row's tooltip", { "Nothing is sent." }, { "a_settings_adv" }, "tip")
+watch("whidden", "Settings: Blocked drivers row tooltip", { "right-click a driver in the list" }, { "a_hidden_row" }, "tip")
 watch("wwhisper", "Settings: whisper Button tooltip", { "if your whispers do not go through" }, { "a_set_driving" }, "tip")
 watch("wscale", "Settings: big button size and Fit tooltips", { "small screens" }, { "a_set_driving", "settings_merged_big" }, "tip")
 watch("wkeep", "Settings: keep the big button tooltip", { "whether or not anyone is in your list" }, { "a_set_driving", "settings_merged_big" }, "tip")
-watch("whelpfoot", "Help footer: the Messages lines you switch on", { "Messages lines you switch on" }, { "help" }, "text")
-watch("wnews", "What's new 2.4.7: Lowest price I accept", { "Lowest price I accept" }, { "whatsnew_list" }, "text")
+watch("whelpfoot", "Help footer: what Wuber says by itself", { "Settings can turn both off" }, { "help" }, "text")
 watch("wtipbird", "Tip skip_the_bird: the card that says Summon ... Fly", { "the card that says" }, { "a_tip_skip_the_bird" }, "text")
 watch("wtipdrive", "Tip drive_setup: Set up driving", { "Set up driving" }, { "a_tip_drive_setup" }, "text")
 
@@ -1559,13 +1585,21 @@ do
 			-- 05a: For you row dismiss (x) hides suggestion for today
 			guarded(r, "forYou05a", function()
 				local oldFY = W.ForYou
-				local oldNS = W.db.nextStop
+				local oldNS = W.db.suggestions
+				local listed = W.drivers
+				-- (3.0.0: under the drivers' rows the suggestion is far down the page; with nobody listed it stands higher)
+				local hs3 = uiState(W) and uiState(W).screens and uiState(W).screens.home
+				if type(hs3) == "table" and type(hs3.parts) == "table" then W.drivers = {} end
+				-- (nothing is suggested to a driver who is open: an earlier page may have left one)
+				for _, n in ipairs({ "IsOpen", "Selling", "RaidOn", "RaidHere" }) do
+					if type(W.Drive) == "table" and fn(W.Drive, n) then P.shotStub(W.Drive, n, function() return false end) end
+				end
 				local ch = fn(W, "Char") and W.Char() or nil
 				local oldDis = ch and ch.forYouDismissed
 				local disCopy = {}
 				if type(oldDis) == "table" then for k, v in pairs(oldDis) do disCopy[k] = v end end
 				if ch then ch.forYouDismissed = {} end
-				W.db.nextStop = true
+				W.db.suggestions = true
 				W.ForYou = function()
 					return { { kind = "next", place = "Booty Bay", driver = { name = "Mia Runner", key = "mia runner", price = 5000, state = "open", dest = "Booty Bay" } } }
 				end
@@ -1573,18 +1607,22 @@ do
 				if fn(UI, "RefreshNow") then UI.RefreshNow() end
 				local hs = uiState(W) and uiState(W).screens and uiState(W).screens.home
 				local fy = hs and hs.forYou
-				local row1 = fy and fy.rows and fy.rows[1]
-				local beforeShown = row1 and shown(row1) or false
+				for _, f in ipairs(hs and hs.content and { hs.content:GetChildren() } or {}) do
+					if type(f.chips) == "table" and f.chips[1] and shown(f) then fy = f end -- (3.0.0: a block of the page)
+				end
+				local row1 = fy and (fy.chips and fy.chips[1] or fy.rows and fy.rows[1]) -- (3.0.0: the row is chips[1]; before it, rows[1])
+				local beforeShown = row1 and shown(fy) and shown(row1) or false
 				local clicked = false
 				if row1 and row1.close then
 					local oc = script(row1.close, "OnClick")
 					if oc then pcall(oc, row1.close, "LeftButton") clicked = true end
 				end
 				if fn(UI, "RefreshNow") then UI.RefreshNow() end
-				local afterShown = row1 and shown(row1) or false
+				local afterShown = row1 and shown(fy) and shown(row1) or false
 				local savedDis = ch and type(ch.forYouDismissed) == "table" and next(ch.forYouDismissed) ~= nil
 				W.ForYou = oldFY
-				W.db.nextStop = oldNS
+				W.db.suggestions = oldNS
+				W.drivers = listed
 				if ch then ch.forYouDismissed = oldDis and disCopy or nil end
 				if fn(UI, "RefreshNow") then UI.RefreshNow() end
 				r.forYou05a = { before = beforeShown, clicked = clicked, after = afterShown, saved = savedDis }
@@ -1599,6 +1637,8 @@ do
 				W.drivers = {}
 				W.db.advanced = true
 				W.db.heardSellers = true
+				-- (3.0.0: the hunt for drivers stands there only with somebody to tell, a guild or a party)
+				if type(UI.Share) == "table" and fn(UI.Share, "Hears") then P.shotStub(UI.Share, "Hears", function() return true end) end
 				if type(W.Heard) == "table" then
 					W.Heard.List = function()
 						return { { name = "Bob Seller", key = "bob seller", dest = "Orgrimmar", place = "Orgrimmar", price = 5000, text = "WTS summon to Orgrimmar 50s", at = clock() } }
@@ -1612,7 +1652,8 @@ do
 				local hs = uiState(W) and uiState(W).screens and uiState(W).screens.home
 				local texts = hs and hs.frame and visibleTexts(hs.frame) or {}
 				local hasSeen = hasText(texts, "Orgrimmar")
-				local sb = hs and hs.empty and hs.empty.seenBlock
+				local parts = hs and hs.parts or {} -- (3.0.0: the page's own blocks by name; before it, fields of hs.empty)
+				local sb = parts.seen or hs and hs.empty and hs.empty.seenBlock
 				local hasBell = sb and shown(sb) or false
 				local hasNotWuber = hasText(texts, "Not Wuber drivers") or hasText(texts, "Bob Seller")
 				-- 10a minimap hover check
@@ -1633,16 +1674,17 @@ do
 				-- 10c check: one main button ("Tell me when a driver opens"), More menu, and Warlock wanted block
 				local c10 = { present = false }
 				local em = hs and hs.empty
+				if parts.more and parts.more.link then em = { more = parts.more.link, moreMenu = parts.more.list, wanted = parts.recruit } end
 				if em and em.more then
 					c10.present = true
 					c10.mainBtn = hasText(texts, "Tell me when a driver opens")
-					c10.warlock = em.wanted and shown(em.wanted) and hasText(visibleTexts(em.wanted), "Warlock") or false
+					c10.warlock = em.wanted and shown(em.wanted) and (hasText(visibleTexts(em.wanted), "Warlock") or hasText(visibleTexts(em.wanted), W.L["Wuber is looking for drivers. Got a Warlock, or a friend with one?"])) or false
 					local oc = script(em.more, "OnClick")
 					if oc then
 						pcall(oc, em.more, "LeftButton")
 						if fn(UI, "RefreshNow") then UI.RefreshNow() end
 						local menuTexts = em.moreMenu and shown(em.moreMenu) and visibleTexts(em.moreMenu) or {}
-						c10.bounty = hasText(menuTexts, "Pin a bounty")
+						c10.bounty = hasText(menuTexts, "Ask for a summon")
 						c10.ping = hasText(menuTexts, "Ping drivers")
 						c10.why = hasText(menuTexts, "Why can't I see anyone?")
 						pcall(oc, em.more, "LeftButton")
@@ -1769,11 +1811,13 @@ do
 				end
 				if e.c10 and e.c10.present then
 					if e.c10.mainBtn and e.c10.bounty and e.c10.ping and e.c10.why and e.c10.warlock then
-						out[#out + 1] = result("10c Empty Ride one button & More menu", "pass", "proved empty Ride shows Tell me when a driver opens, More menu (Pin a bounty, Ping drivers, Why can't I see anyone?), and the Warlock block", "263-10c")
+						out[#out + 1] = result("10c Empty Ride one button & More menu", "pass", "proved empty Ride shows Tell me when a driver opens, More menu (Ask for a summon, Ping drivers, Why can't I see anyone?), and the Warlock block", "263-10c")
 					else
 						out[#out + 1] = result("10c Empty Ride one button & More menu", "look", ("main=%s bounty=%s ping=%s why=%s warlock=%s"):format(
 							tostring(e.c10.mainBtn), tostring(e.c10.bounty), tostring(e.c10.ping), tostring(e.c10.why), tostring(e.c10.warlock)), "263-10c")
 					end
+				else
+					out[#out + 1] = result("10c Empty Ride one button & More menu", "look", "the More button was not found on empty Ride", "263-10c")
 				end
 			end
 			local b3 = r.book03b
@@ -1857,8 +1901,12 @@ do
 					W.UI.ShowDrive("earnings")
 					local es = type(D.ui) == "table" and type(D.ui.subs) == "table" and D.ui.subs.earnings
 					if es then
-						allTime = es.allTime and shown(es.allTime) and textOf(es.allTime) or ""
+						local was = es.range
+						es.range = "all" -- (3.0.0: a choice of its own; the big number is the total)
+						if fn(D, "RefreshNow") then D.RefreshNow() end
+						allTime = es.hero and textOf(es.hero.figure) or ""
 						bestShift = es.bestShift and shown(es.bestShift) and textOf(es.bestShift) or ""
+						es.range = was
 					end
 					W.UI.ShowDrive("console")
 				end
@@ -1866,7 +1914,7 @@ do
 				local weeklyGold = false
 				local Wk = modOf(W, "UI.Weekly")
 				if Wk and fn(Wk, "Show") and fn(Wk, "Hide") then
-					local shownW = Wk.Show("this", { week = { rides = 0, saved = 0, medals = {}, summons = 2, riders = 2, gold = 25000 } }, true)
+					local shownW = Wk.Show("this", { week = { rides = 0, saved = 0, medals = {}, summons = 2, riders = 2, gold = 25000 } })
 					local wf = rawget(_G, "WuberWeeklyCard")
 					if shownW and wf and shown(wf) then
 						weeklyGold = hasText(visibleTexts(wf), "2g") or hasText(visibleTexts(wf), "50s")
@@ -2070,7 +2118,7 @@ do
 				else
 					out[#out + 1] = result("08b Driver day streak", "look", "streak line was: " .. tostring(sk.streakText), "263-08b")
 				end
-				if sk.allTime:find("All time:", 1, true) and sk.bestShift:find("Best shift:", 1, true) and sk.weeklyGold then
+				if sk.allTime:find("%dg") and sk.bestShift:find("Best shift:", 1, true) and sk.weeklyGold then
 					out[#out + 1] = result("08c Earnings & Weekly gold", "pass", "proved Earnings shows All time and Best shift, and Weekly card shows the week's gold", "263-08c")
 				else
 					out[#out + 1] = result("08c Earnings & Weekly gold", "look", ("allTime=%q bestShift=%q weeklyGold=%s"):format(tostring(sk.allTime), tostring(sk.bestShift), tostring(sk.weeklyGold)), "263-08c")
@@ -2143,17 +2191,22 @@ do
 			d.s263 = {}
 			local r = d.s263
 			local UI = W.UI
-			-- 11a: Settings > Riding > Tips > Replay starts 5 tips from step 1
+			-- 11a: Help > Replay starts 5 tips from step 1
 			guarded(r, "replay11a", function()
 				local oldCoach = W.db.coach
-				if fn(UI, "OpenSettings") then UI.OpenSettings("riding") end
+				if fn(UI, "OpenHelp") then UI.OpenHelp("settings") end
 				local st = settingsOf(W)
-				local btn = st and st.controls and st.controls.coach
+				local btn = st and type(st.help) == "table" and st.help.coach or nil
 				local started, step1 = false, false
 				if btn then
+					-- (3.0.0) the tips wait while a rider is being summoned: the pretend riders of the Lab's console step aside for this press
+					local DR = W.Drive
+					local riders = type(DR) == "table" and DR.customers
+					if type(riders) == "table" then DR.customers = {} end
 					local pressed = X.press(btn)
 					if pressed and fn(UI, "RefreshNow") then UI.RefreshNow() end
 					if pressed and fn(UI, "MaybeCoach") then UI.MaybeCoach() end
+					if type(riders) == "table" then DR.customers = riders end
 					local ui = uiState(W)
 					started = ui and ui.coaching == true and W.db.coach == false or false
 					step1 = started and (ui.coachStep == nil or ui.coachStep == 1) or false
@@ -2166,9 +2219,8 @@ do
 			-- 11c: Settings > Riding Simple vs Advanced (keeps saved values)
 			guarded(r, "riding11c", function()
 				local oldAdv = W.db.advanced
-				local oldGS, oldCB = W.db.groupShare, W.db.clickersBoard
+				local oldGS = W.db.groupShare
 				W.db.groupShare = false
-				W.db.clickersBoard = false
 				if fn(W, "SetAdvanced") then W.SetAdvanced(false) else W.db.advanced = false end
 				if fn(UI, "Show") then UI.Show("settings") end
 				if fn(UI, "OpenSettings") then UI.OpenSettings("riding") end
@@ -2178,17 +2230,14 @@ do
 				if fn(UI, "OpenSettings") then UI.OpenSettings("riding") end
 				local advTexts = win and visibleTexts(win) or {}
 				local gsKept = (W.db.groupShare == false)
-				local cbKept = (W.db.clickersBoard == false)
-				W.db.groupShare, W.db.clickersBoard = oldGS, oldCB
+				W.db.groupShare = oldGS
 				if fn(W, "SetAdvanced") then W.SetAdvanced(oldAdv) else W.db.advanced = oldAdv end
 				r.riding11c = {
 					simpleHideShare = not hasText(simpleTexts, "Share drivers with my guild and group"),
-					simpleHideBoard = not hasText(simpleTexts, "Show the Clickers board"),
-					simpleKeepHeard = hasText(simpleTexts, "Show sellers heard in chat"),
+					simpleHideHeard = not hasText(simpleTexts, "Show sellers heard in chat"),
 					simpleKeepEats = hasText(simpleTexts, "Wuber Eats"),
 					advShowShare = hasText(advTexts, "Share drivers with my guild and group"),
-					advShowBoard = hasText(advTexts, "Show the Clickers board"),
-					keptValues = gsKept and cbKept,
+					keptValues = gsKept,
 				}
 			end)
 			-- 15 & 17h: Settings > Driving has no Scroll hop rows; Settings & Help never mention VIG
@@ -2213,7 +2262,6 @@ do
 				local ch = fn(W, "Char") and W.Char() or nil
 				local oldWelc = ch and ch.welcomed
 				local oldWiz = ch and ch.wizard
-				local oldFD = ch and ch.frontDoor
 				local D, DR = W.Driver, W.Drive
 				local origCrew = DR and DR.Crew
 				local origHere = DR and DR.CrewHere
@@ -2231,7 +2279,7 @@ do
 				end
 				if D then D.CrewCount = function() return 0 end end
 				W.InGroup = function() return false end
-				if ch then ch.frontDoor, ch.welcomed = true, true end
+				if ch then ch.welcomed = true end
 				-- (12 Dec 2026) the window stays open and the second look leaves the Drive tab and comes back. Before, each look
 				-- opened the window and shut it and a last call opened it again: three opens and two closes in this one script,
 				-- after the Settings checks above. In the real game one open of the tour's window takes seconds, and the game
@@ -2241,14 +2289,14 @@ do
 					if again and fn(UI, "SelectTab") then UI.SelectTab("Ride") end
 					if fn(UI, "SelectTab") then UI.SelectTab("Drive") end
 					if D and fn(D, "RefreshNow") then D.RefreshNow() end
-					local modeOk = D and fn(D, "Mode") and D.Mode() == "welcome"
-					local cardOk = D and type(D.ui) == "table" and D.ui.welcome and shown(D.ui.welcome)
+					local modeOk = D and fn(D, "Mode") and D.Mode() == "setup"
+					local cardOk = D and type(D.ui) == "table" and D.ui.setup and shown(D.ui.setup)
 					return modeOk and cardOk
 				end
 				local first = checkOnce(false)
 				if ch then ch.wizard = true end
 				local second = checkOnce(true)
-				if ch then ch.welcomed, ch.wizard, ch.frontDoor = oldWelc, oldWiz, oldFD end
+				if ch then ch.welcomed, ch.wizard = oldWelc, oldWiz end
 				if DR then DR.Crew, DR.CrewHere, DR.IsOpen, DR.Sorted = origCrew, origHere, origOpen, origSorted end
 				if D then D.CrewCount = origCount end
 				W.InGroup = origInGroup
@@ -2267,7 +2315,7 @@ do
 			elseif rp.broke then
 				out[#out + 1] = result("11a Replay tips", "look", "check broke: " .. rp.broke, "263-11a")
 			elseif rp.hasBtn and rp.started and rp.step1 then
-				out[#out + 1] = result("11a Replay tips", "pass", "proved Settings > Riding > Tips > Replay starts the first-open tips from step 1", "263-11a")
+				out[#out + 1] = result("11a Replay tips", "pass", "proved Help > Replay starts the tips from step 1", "263-11a")
 			else
 				out[#out + 1] = result("11a Replay tips", "look", ("hasBtn=%s started=%s step1=%s"):format(tostring(rp.hasBtn), tostring(rp.started), tostring(rp.step1)), "263-11a")
 			end
@@ -2276,12 +2324,12 @@ do
 				out[#out + 1] = result("11c Riding Simple vs Advanced", "skip", "Riding settings check did not run", "263-11c")
 			elseif rd.broke then
 				out[#out + 1] = result("11c Riding Simple vs Advanced", "look", "check broke: " .. rd.broke, "263-11c")
-			elseif rd.simpleHideShare and rd.simpleHideBoard and rd.simpleKeepHeard and rd.simpleKeepEats and rd.advShowShare and rd.advShowBoard and rd.keptValues then
-				out[#out + 1] = result("11c Riding Simple vs Advanced", "pass", "proved Simple mode hides Share drivers and Clickers board while keeping Show sellers and Wuber Eats, and Advanced restores both with saved values", "263-11c")
+			elseif rd.simpleHideShare and rd.simpleHideHeard and rd.simpleKeepEats and rd.advShowShare and rd.keptValues then
+				out[#out + 1] = result("11c Riding Simple vs Advanced", "pass", "proved Simple mode hides Share drivers and Show sellers while keeping Wuber Eats, and Advanced restores them with saved values", "263-11c")
 			else
-				out[#out + 1] = result("11c Riding Simple vs Advanced", "look", ("hideShare=%s hideBoard=%s keepHeard=%s keepEats=%s advShare=%s advBoard=%s kept=%s"):format(
-					tostring(rd.simpleHideShare), tostring(rd.simpleHideBoard), tostring(rd.simpleKeepHeard), tostring(rd.simpleKeepEats),
-					tostring(rd.advShowShare), tostring(rd.advShowBoard), tostring(rd.keptValues)), "263-11c")
+				out[#out + 1] = result("11c Riding Simple vs Advanced", "look", ("hideShare=%s hideHeard=%s keepEats=%s advShare=%s kept=%s"):format(
+					tostring(rd.simpleHideShare), tostring(rd.simpleHideHeard), tostring(rd.simpleKeepEats),
+					tostring(rd.advShowShare), tostring(rd.keptValues)), "263-11c")
 			end
 			local d15 = r.drive15vig
 			if type(d15) ~= "table" then
@@ -2317,9 +2365,9 @@ do
 			return out
 		end })
 
-	-- a_264_checks: local-only 2.6.4 checks (04 pioneer wiring, 05a clickers tab, 06a driving trophy shelf, 07 realm type)
+	-- a_264_checks: local-only 2.6.4 checks (04 pioneer wiring, the Eats tab of 3.0.0, 06a driving trophy shelf, 07 realm type)
 	screen({ id = "a_264_checks", side = "settings",
-		title = "2.6.4 local checks: Realm type, Pioneer wiring, Clickers tab, Driving Trophy shelf",
+		title = "2.6.4 local checks: Realm type, Pioneer wiring, Eats tab, Driving Trophy shelf",
 		run = function(W)
 			return P.settings(W, function() return true end)
 		end,
@@ -2329,7 +2377,7 @@ do
 			local r = d.s264
 			local UI, DR = W.UI, W.Drive
 			-- (12 Dec 2026) the realm type is W.Ruleset() ("EU-PvE"; nothing while the game names no realm and the player has not
-			-- chosen one), and Settings > Window shows it on the "Realm type" row. Before, this asked W.RealmType, a name Wuber
+			-- chosen one), and Settings > Window shows it on the "Server type" row. Before, this asked W.RealmType, a name Wuber
 			-- never had, so the row could only say "check returned false".
 			guarded(r, "realm07", function()
 				if not (fn(W, "Ruleset") and fn(W, "SetRuleset") and fn(W, "RulesetChosen")) then
@@ -2344,22 +2392,22 @@ do
 				local row = st and st.realmTypeRow
 				local win = uiState(W) and uiState(W).win
 				local texts = win and visibleTexts(win) or {}
-				local label = hasText(texts, "Realm type") or hasText(texts, own(W, "Realm type"))
+				local label = hasText(texts, "Server type") or hasText(texts, own(W, "Server type"))
 				local unknown = hasText(texts, "Not known") or hasText(texts, own(W, "Not known"))
 				local why
 				if not wellFormed then
 					why = "W.Ruleset() gave " .. tostring(rs) .. ", not a region and a realm type"
 				elseif type(row) ~= "table" then
-					why = "Settings has no Realm type row (settings.realmTypeRow)"
+					why = "Settings has no Server type row (settings.realmTypeRow)"
 				elseif not label then
-					why = 'Settings > Window does not draw "Realm type"'
+					why = 'Settings > Window does not draw "Server type"'
 				elseif rs == nil and not unknown then
 					why = 'no realm type is known, yet the row does not say "Not known"'
 				elseif rs ~= nil and unknown then
 					why = "the realm type is " .. rs .. ', yet the row says "Not known"'
 				end
 				r.realm07 = { ok = why == nil, why = why, val = rs,
-					note = rs and ("Settings > Window shows the Realm type row for " .. rs) or 'Settings > Window shows the Realm type row, "Not known" (the game names no realm and none is chosen)' }
+					note = rs and ("Settings > Window shows the Server type row for " .. rs) or 'Settings > Window shows the Server type row, "Not known" (the game names no realm and none is chosen)' }
 			end)
 			guarded(r, "pioneer04", function()
 				local ri = DR and fn(DR, "RankInfo") and DR.RankInfo() or nil
@@ -2367,13 +2415,23 @@ do
 					ok = type(ri) == "table" and type(W.PIONEERS) == "table" and type(W.PIONEER_LEFT) == "number",
 				}
 			end)
-			guarded(r, "clickers05a", function()
+			-- (3.0.0) the bottom row is Ride, Trips, Drive, Eats; "Find clickers" has no tab, and asks nobody by itself
+			guarded(r, "eatsTab", function()
 				if fn(UI, "CloseSettings") then UI.CloseSettings(true) end
-				if fn(UI, "Show") then UI.Show("clickers") end
-				local win = uiState(W) and uiState(W).win
-				local texts = win and visibleTexts(win) or {}
+				local opened = fn(UI, "Show") and UI.Show("eats")
+				local names, ui = {}, uiState(W)
+				for _, tab in ipairs(ui and ui.tabs or {}) do if tab.button and shown(tab.button) then names[#names + 1] = tostring(tab.name) end end
+				local row, why = table.concat(names, " "), nil
+				local on = type(W.Eats) == "table" and fn(W.Eats, "IsOn") and W.Eats.IsOn() == true
+				if type(W.Clickers) == "table" and W.Clickers.Asking() then
+					why = "Wuber asks for clickers though nobody pressed the button"
+				elseif row ~= (on and "Ride Trips Drive Eats" or "Ride Trips Drive") then
+					why = "the bottom row is " .. row
+				elseif on and opened ~= true then
+					why = "the Eats tab did not open"
+				end
 				if fn(UI, "Show") then UI.Show("settings") end
-				r.clickers05a = { ok = #texts > 0 }
+				r.eatsTab = { ok = why == nil, why = why, note = "the bottom row is " .. row }
 			end)
 			-- (12 Dec 2026) the Trophy shelf is UI.OpenShelf (module UI.Rider.Shelf) over the Trips tab; 2.6.4 gave it the Driving
 			-- group. Before, this asked for a module "UI.Shelf", a name Wuber never had, so the row could only say false.
@@ -2432,16 +2490,16 @@ do
 			end
 			checkRow("realm07", "2.6.4 Realm type", "264-07")
 			checkRow("pioneer04", "2.6.4 Pioneer wiring", "264-04")
-			checkRow("clickers05a", "2.6.4 Clickers tab", "264-05a")
+			checkRow("eatsTab", "3.0.0 Eats tab", "300-eats")
 			checkRow("shelf06a", "2.6.4 Driving Trophy shelf", "264-06a")
 			return out
 		end })
 
 	-- a_265_checks: local-only, self-restoring 2.6.5 checks (02 Tonight's goal, 05a Closed-crew wishes,
 	-- 05b Riders looking, 09a Customers Block/Unblock, 09b /wuber improve, 09e Blocked list search & order,
-	-- #762 Early leaver surname rendering, #766 Summons-only ride coupon, 09h Tall window)
+	-- #762 Early leaver surname rendering, 09h Tall window)
 	screen({ id = "a_265_checks", side = "settings",
-		title = "2.6.5 local checks: Goal, Wishes, Riders looking, Block/Unblock, Improve, Blocked search, Surname, Coupon, Tall window",
+		title = "2.6.5 local checks: Goal, Wishes, Riders looking, Block/Unblock, Improve, Blocked search, Surname, Tall window",
 		run = function(W)
 			return P.settings(W, function() return true end)
 		end,
@@ -2579,36 +2637,6 @@ do
 				local c = DR.CleanName("Dan-CAMWOWEU4Realm7PvE") == "Dan"
 				r.surname762 = { ok = a and b and c }
 			end)
-			-- #766: Summons-only ride coupon round-trip (zero portal, cleaned up)
-			guarded(r, "coupon766", function()
-				if not (DR and fn(DR, "IssueCoupon") and fn(DR, "CouponDecide") and fn(DR, "CancelCoupon") and fn(DR, "CouponState")) then
-					r.coupon766 = { skip = "Drive coupon helpers not available" } return
-				end
-				local fakeName, fakeKey = "Lab Coupon Rider", "lab coupon rider"
-				local hadCoupons = type(W.db) == "table" and W.db.coupons ~= nil
-				local prevRec = hadCoupons and type(W.db.coupons.list) == "table" and W.db.coupons.list[fakeKey] or nil
-				local okAll = false
-				local okRun = pcall(function()
-					local issued, rec = DR.IssueCoupon(fakeName, "req-lab-1")
-					local avail = issued == true and type(rec) == "table" and DR.CouponState(fakeName) == "available"
-					local dSame = DR.CouponDecide(rec, { service = "summon", reqId = "req-lab-1" })
-					local sameSkip = type(dSame) == "table" and dSame.zeroDue == false
-					local dNext = DR.CouponDecide(rec, { service = "summon", reqId = "req-lab-2" })
-					local nextApply = type(dNext) == "table" and dNext.zeroDue == true and dNext.tag == "available"
-					local dPortal = DR.CouponDecide(rec, { service = "portal", reqId = "req-lab-2" })
-					local noPortal = type(dPortal) == "table" and dPortal.zeroDue == false
-					local cancelled = DR.CancelCoupon(fakeName) == true and DR.CouponState(fakeName) == nil
-					okAll = avail and sameSkip and nextApply and noPortal and cancelled
-				end)
-				if type(W.db) == "table" then
-					if not hadCoupons then
-						W.db.coupons = nil
-					elseif type(W.db.coupons) == "table" and type(W.db.coupons.list) == "table" then
-						W.db.coupons.list[fakeKey] = prevRec
-					end
-				end
-				r.coupon766 = { ok = okRun and okAll }
-			end)
 			-- 09h: Tall window height math, Settings > Window row, and normal -> tall -> normal restore
 			guarded(r, "tall09h", function()
 				if not (UI and fn(UI, "WantedHeight") and fn(UI, "ApplyHeight")) then
@@ -2675,7 +2703,6 @@ do
 			checkRow("improve09b", "2.6.5 /wuber improve", "265-09b")
 			checkRow("blocked09e", "2.6.5 Blocked list search & order", "265-09e")
 			checkRow("surname762", "2.6.5 Early leaver surname", "265-762")
-			checkRow("coupon766", "2.6.5 Summons-only ride coupon", "265-766")
 			checkRow("tall09h", "2.6.5 Tall window", "265-09h")
 			return out
 		end })

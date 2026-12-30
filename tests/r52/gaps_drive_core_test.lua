@@ -457,10 +457,10 @@ test("drive.core: alerts carry their kind (info by default); many changes make o
 	local al = firedOf(r, "DRIVE_ALERT")
 	local last = al[#al]
 	eq(last.args[1], "Low on Soul Shards") eq(last.args[2], "info", "the default kind") eq(last.args[3], nil)
-	DR.Alert("Raincheck owed", "raincheck", { rideId = "r1", name = DAN })
+	DR.Alert("Something owed", "warn", { rideId = "r1", name = DAN })
 	al = firedOf(r, "DRIVE_ALERT")
 	last = al[#al]
-	eq(last.args[2], "raincheck") eq(last.args[3] and last.args[3].rideId, "r1", "the data for the toast's click")
+	eq(last.args[2], "warn") eq(last.args[3] and last.args[3].rideId, "r1", "the data for the toast's click")
 	-- three changes in one frame: one DRIVE, a moment later
 	w:advance(2)
 	local before = #firedOf(r, "DRIVE")
@@ -611,7 +611,7 @@ test("drive.core: the old addon's kept settings reach a character that never imp
 	eq(fresh.W.Char().price, 77777, "a fresh seed: the old price")
 	eq(fresh.W.Char().service, "Giga Rides", "and the old service name")
 	eq(fresh.W.Char().rrChar, true, "imported once")
-	eq(done.W.Char().price, 5000, "a character that imported before keeps its own") -- Core.lua:1164
+	eq(done.W.Char().price, 10000, "a character that imported before keeps its own") -- Core.lua:1164
 	T.clean(w)
 end)
 

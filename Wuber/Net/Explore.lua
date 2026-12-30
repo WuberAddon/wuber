@@ -82,7 +82,7 @@ function EX.For(id)
 		if not seen[e.d.key] then far[#far + 1] = { d = e.d, yards = e.yards } end
 	end
 	if near[1] then
-		out.tier, out.drivers = 1, near
+		out.tier, out.drivers = 1, W.DriverList.QuietLast(near) -- (3.0.0: a very low fare leads nothing)
 	elseif far[1] then
 		out.tier, out.drivers = 2, far
 	end

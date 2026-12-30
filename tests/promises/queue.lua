@@ -150,7 +150,7 @@ return function(Hunt)
 
 	local function closeShop(ctx)
 		if DR(ctx).IsOpen() then
-			press(ctx, "^Close$")
+			press(ctx, "^Stop driving$")
 			confirmClose(ctx)
 			-- closing after a ride shows the shift card: the player taps its Nice button
 			local D = ctx.W.Driver
@@ -197,7 +197,7 @@ return function(Hunt)
 		source = "Settings tooltip (Invite riders who whisper me); console (Whisper word: summon)",
 		kind = "scenario",
 		needs = { role = "warlock", ride = "none" },
-		when = function(sit) return canDrive(sit) and (autoInviteOn(sit) and (sit.opt_oneAtATime or "default") ~= "on" and sit.group ~= "raid") end,
+		when = function(sit) return canDrive(sit) and (autoInviteOn(sit) and sit.group ~= "raid") end,
 		check = function(ctx)
 			need(ctx)
 			free(ctx, "Zed Quick")
@@ -236,7 +236,7 @@ return function(Hunt)
 		source = "the big button's own words on the Drive tab (the invite goes out as soon as there is room)",
 		kind = "scenario",
 		needs = { role = "warlock", ride = "none", opt_autoInvite = "off" },
-		when = function(sit) return canDrive(sit) and sit.group ~= "raid" and (sit.opt_oneAtATime or "default") ~= "on" end,
+		when = function(sit) return canDrive(sit) and sit.group ~= "raid" end,
 		check = function(ctx)
 			need(ctx)
 			free(ctx, "Zed Quick")
@@ -569,25 +569,6 @@ return function(Hunt)
 			ctx.me:click(b)
 			ctx:advance(2)
 			if #myWhispers(ctx, rider) <= before then ctx:fail("A rider has paid, you click the big button that says Thank, and they get no thanks whisper.", allText(ctx)) end
-		end,
-	}
-
-	Hunt.promise{
-		id = "queue.one_at_a_time",
-		area = "Queue",
-		text = "With 'One rider at a time' on, a second rider is not invited while the first is in your group.",
-		source = "Settings tooltip (One rider at a time: the next is invited when the last has paid)",
-		kind = "scenario",
-		needs = { role = "warlock", ride = "none", opt_oneAtATime = "on" },
-		when = function(sit) return canDrive(sit) and (sit.opt_autoInvite ~= "off") end,
-		check = function(ctx)
-			need(ctx)
-			free(ctx, "Zed Quick", "Amy Near")
-			openDrive(ctx)
-			strangerWhisper(ctx, "Zed Quick", "summon pls")
-			strangerWhisper(ctx, "Amy Near", "summon pls")
-			if not inGroup(ctx, "Zed Quick") then ctx:na("the first rider was not invited") end
-			if inGroup(ctx, "Amy Near") then ctx:fail("'One rider at a time' is on, one rider is in your group, and a second is invited as well.", allText(ctx)) end
 		end,
 	}
 

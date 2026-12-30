@@ -99,6 +99,7 @@ end)
 -- guard: coverage, fable-2411 draft adopted in r52
 test("drive.service: summoners: de-duplicated, only Warlocks count, Add is idempotent, Remove of a stranger is refused", function()
 	local w, d, DR = setup()
+	DR.SetOpt("chooseCaster", true) -- (3.0.0: off, the list rules nothing)
 	eq(DR.SetSummoners({ ANITA, "anita lift", ANITA }), true, "the runner picks")
 	eq(#DR.char().summoners, 1, "de-duplicated") -- Service.lua:232
 	eq(DR.char().runner, true, "marks this character a runner")
@@ -118,7 +119,10 @@ end)
 test("drive.service: MainCaster: \"\" is me (a Warlock), \"-\" is whoever clicks; chosen summoners come first", function()
 	local w, d, DR = setup()
 	DR.SetCaster("")
-	eq(DR.MainCaster(), AKEY, "me") -- Service.lua:353
+	eq(DR.MainCaster(), nil, "every Warlock summons: no main caster")
+	DR.SetOpt("chooseCaster", true)
+	DR.SetCaster("")
+	eq(DR.MainCaster(), AKEY, "chosen: me") -- Service.lua:353
 	DR.SetCaster("-")
 	eq(DR.MainCaster(), nil, "whoever clicks")
 	DR.SetCaster("")

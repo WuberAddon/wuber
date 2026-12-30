@@ -57,6 +57,8 @@ test("dec x2: a refused save of the greeting shows its red reason clear of Reset
 	w:advance(0.5)
 	ok(e.why:IsShown(), "the refusal text shows: " .. tostring(e.why:GetText()))
 	ok(tostring(e.why:GetText()):find("Not saved: it is 204 letters long: whispers are 190 at most", 1, true), "the reason is whole: " .. tostring(e.why:GetText()))
+	ok(a:onScreen(e.why), "and it is in sight")
+	s.scroll:ScrollTo(s.scroll.max, true) -- (3.0.0: the page stands where the reason is, the card further down)
 	local rw, rs, rr, ra = H.rect(e.why), H.rect(e.save), H.rect(e.reset), H.rect(e.auto)
 	ok(not overlaps(rw, rs) and not overlaps(rw, rr), "the red reason is clear of Reset and Save (why bottom " .. rw.b .. ", reset top " .. (rr.b + rr.h) .. ")")
 	ok(not overlaps(rw, ra), "the red reason is clear of the switch card (why bottom " .. rw.b .. ", card top " .. (ra.b + ra.h) .. ")")

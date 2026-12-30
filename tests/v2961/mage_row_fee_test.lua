@@ -24,7 +24,7 @@ local function list()
 	c.card.open(true)
 	w:advance(3)
 	local sh = c.card.shop
-	ok(E.text(sh.rows[1].label):find("50s", 1, true), "setup: the row says 50s: " .. E.text(sh.rows[1].label))
+	ok(E.row(sh.rows[1]):find("50s", 1, true), "setup: the row says 50s: " .. E.row(sh.rows[1]))
 	function c.pick()
 		b:clickOn(sh.rows[1])
 		if sh.total() == 0 then b:clickOn(sh.addWater) end

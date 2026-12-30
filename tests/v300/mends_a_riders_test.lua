@@ -1,0 +1,187 @@
+-- Riders of the waiting list and the group: one who loses the connection for a minute, one who declines the invite once, one who takes the
+-- request back, and a group that somebody else leads. Loaded by tests/run.lua with its helper table T.
+local T = ...
+local test, eq, ok = T.test, T.eq, T.ok
+local P = dofile(T.dir .. "/oldnew/lib.lua")(T)
+local KEY = P.key(P.RIDER)
+
+local function open(o)
+	local w = T.newWorld()
+	local d = P.driver(w, P.DRIVER, o)
+	T.settle(w)
+	P.open(w, d)
+	return w, d, d.W.Drive
+end
+-- a rider without Wuber asks and is in the group
+local function joined(w, d)
+	w:addBot(P.RIDER, { spot = "Undercity", class = "ROGUE", money = 500000 })
+	w:botWhisper(P.RIDER, d, "summon pls")
+	P.wait(w, 20, "in the group", function() return P.rowState(d, P.RIDER) == "joined" end)
+end
+local function away(w, secs)
+	local p = w:player(P.RIDER)
+	p.online = false
+	w:advance(secs)
+	p.online = true
+	w:rosterChanged(p.group)
+	w:advance(3)
+end
+
+test("v300 riders: back after a minute without a connection: still a rider, and the button summons them", function()
+	local w, d, DR = open()
+	joined(w, d)
+	local price = P.row(d, P.RIDER).price
+	DR.SetPrice(30000)
+	away(w, 75)
+	local c = P.row(d, P.RIDER)
+	eq(c and c.state, "joined", "on the list again")
+	eq(c.price, price, "with the fare they were told")
+	eq(DR.ignored[KEY], nil)
+	P.cast(w, d, P.RIDER)
+	eq(P.rowState(d, P.RIDER), "summoning")
+	T.clean(w)
+end)
+
+test("v300 riders: while they are gone the button still offers to remove them, and who left the group for good has no row", function()
+	local w, d, DR = open()
+	joined(w, d)
+	w:player(P.RIDER).online = false
+	w:advance(75)
+	eq(P.row(d, P.RIDER), nil, "off the list")
+	ok(tostring(DR.Plan().title):find("^Remove"), "offered: " .. tostring(DR.Plan().title))
+	w:leave(P.RIDER)
+	w:advance(3)
+	w:player(P.RIDER).online = true
+	w:advance(5)
+	eq(P.row(d, P.RIDER), nil)
+	T.clean(w)
+end)
+
+test("v300 riders: gold paid before the connection went is on the row again, once", function()
+	local w, d, DR = open()
+	joined(w, d)
+	DR.Do("PAID", P.RIDER, 4000)
+	eq(P.row(d, P.RIDER).paid, 4000, "control: a part is paid")
+	away(w, 75)
+	local c = P.row(d, P.RIDER)
+	eq(c and c.paid, 4000)
+	eq(DR.Due(c), 6000, "the rest is due")
+	eq(DR.EarlyPaid(KEY), 0, "and no second time in the book")
+	T.clean(w)
+end)
+
+test("v300 riders: the summon was sent, the connection went for a minute, and they land: the fare is due", function()
+	local w, d, DR = open()
+	joined(w, d)
+	w:player(P.RIDER).acceptsSummon = false
+	P.cast(w, d, P.RIDER)
+	P.portal(w, P.CLICK1, P.CLICK2)
+	P.wait(w, 20, "the summon is sent", function() return P.rowState(d, P.RIDER) == "waiting" end)
+	away(w, 65)
+	w:move(P.RIDER, P.SPOT)
+	w:advance(4)
+	eq(P.rowState(d, P.RIDER), "arrived")
+	eq(DR.Due(P.row(d, P.RIDER)), 10000)
+	T.clean(w)
+end)
+
+test("v300 riders: with Wuber too: the ride goes on for both sides", function()
+	local w, d = open()
+	local r = P.rider(w)
+	P.knows(w, r, P.DRIVER)
+	P.request(w, r, P.DRIVER)
+	P.reach(w, r, "ingroup")
+	local saved = w:logout(r)
+	w:advance(75)
+	r = w:addClient(P.RIDER, { saved = saved, spot = "Orgrimmar", class = "MAGE" })
+	w:rosterChanged(r.player.group)
+	w:advance(20)
+	eq(P.rowState(d, P.RIDER), "joined")
+	P.cast(w, d, P.RIDER)
+	P.portal(w, P.CLICK1, P.CLICK2)
+	P.reach(w, r, "portal")
+	T.clean(w)
+end)
+
+test("v300 riders: declined the invite once and asked again: invited; the second time it waits", function()
+	local w, d, DR = open()
+	local r = P.rider(w)
+	r.W.db.autoAccept = false
+	P.knows(w, r, P.DRIVER)
+	local function ask()
+		ok(r.W.RequestRide(P.key(P.DRIVER)), "asked")
+		w:advance(6)
+	end
+	ask()
+	ok(r.popups.PARTY_INVITE, "control: invited")
+	r.env.DeclineGroup()
+	w:advance(10)
+	eq(r.W.ride.state, "declined", "control")
+	local first = #w.invites
+	ask()
+	eq(#w.invites, first + 1, "invited again")
+	r.env.DeclineGroup()
+	w:advance(10)
+	local invites = #w.invites
+	ask()
+	eq(#w.invites, invites, "not a third time by itself")
+	T.clean(w)
+end)
+
+for _, words in ipairs({ "cancel my summon", "cancel please", "nvm", "no longer need summon", "got a summon already", "i dont need it anymore" }) do
+	test("v300 riders: on the waiting list and then '" .. words .. "': not invited, and asking again works", function()
+		local w, d, DR = open()
+		DR.SetOpt("autoInvite", false)
+		w:addBot(P.RIDER, { spot = "Orgrimmar", class = "ROGUE" })
+		w:botWhisper(P.RIDER, d, "summon pls")
+		w:advance(2)
+		eq(P.rowState(d, P.RIDER), "queued", "control")
+		w:botWhisper(P.RIDER, d, words)
+		w:advance(1)
+		eq(P.rowState(d, P.RIDER), "lead")
+		DR.SetOpt("autoInvite", true)
+		w:advance(20)
+		eq(w:player(P.RIDER).group, nil, "not invited")
+		w:botWhisper(P.RIDER, d, "summon pls")
+		w:advance(5)
+		ok(w:player(P.RIDER).group, "invited")
+		T.clean(w)
+	end)
+end
+
+test("v300 riders: other words on the waiting list change nothing", function()
+	local w, d, DR = open()
+	DR.SetOpt("autoInvite", false)
+	w:addBot(P.RIDER, { spot = "Orgrimmar", class = "ROGUE" })
+	w:botWhisper(P.RIDER, d, "summon pls")
+	w:advance(2)
+	for _, words in ipairs({ "1 sec", "no need to hurry", "dont need summon yet, 2 min", "ty", "still need summon", "how much?", "in combat" }) do
+		w:botWhisper(P.RIDER, d, words)
+		w:advance(1)
+		eq(P.rowState(d, P.RIDER), "queued", words)
+	end
+	T.clean(w)
+end)
+
+test("v300 riders: a clicker leads the group: the button and the status word do not say Open", function()
+	local w, d, DR = open()
+	local State = d.W.Mod("UI.Driver.State")
+	eq(DR.LedByOther(), nil, "control: I lead")
+	eq(State.Data({ view = "state" }, {}).key, "open", "control")
+	local g = w:player(P.DRIVER).group
+	g.leader = P.CLICK1
+	w:rosterChanged(g)
+	d:fire("PARTY_LEADER_CHANGED")
+	w:advance(5)
+	eq(DR.CanInvite(), false, "control: nobody can invite")
+	eq(DR.Plan().title, "Riders see you as paused")
+	ok(DR.Plan().sub:find("Cam", 1, true), "and who leads: " .. DR.Plan().sub)
+	eq(State.Data({ view = "state" }, {}).key, "paused")
+	ok(d.W.UI.DriveSummary():find("Paused", 1, true), d.W.UI.DriveSummary())
+	g.leader = P.DRIVER
+	w:rosterChanged(g)
+	d:fire("PARTY_LEADER_CHANGED")
+	w:advance(2)
+	eq(DR.Plan().title, "Open · waiting for riders")
+	T.clean(w)
+end)

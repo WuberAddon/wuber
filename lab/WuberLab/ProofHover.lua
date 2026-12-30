@@ -3,7 +3,7 @@
 -- Proves in the real client what the fake game already checked:
 --   1. a_proof_hover_raised    Settings > Drive row buttons (coach, drive.resetPos, drive.bellTest, drive.bellForget)
 --                              keep their "raised" fill after the mouse enters and leaves (through the topmost frame).
---   2. a_proof_hover_owncolour A pill whose screen gave its label its own colour ("Hide this driver" in the driver
+--   2. a_proof_hover_owncolour A pill whose screen gave its label its own colour ("Block driver" in the driver
 --                              card right-click menu, red) keeps that colour during and after hover.
 --
 -- Read-only: changes nothing, sends nothing, runs only out of combat, and puts every widget and setting back.
@@ -299,7 +299,6 @@ screen({
 
 		local savedScroll = st.scroll
 		local out = {}
-		local raisedRgb = W.T and type(W.T.RGB) == "function" and { W.T.RGB("raised") } or nil
 
 		for _, key in ipairs(SETTINGS_KEYS) do
 			local b = ctl[key]
@@ -325,8 +324,9 @@ screen({
 						local afterName = b.fill.colour
 						local afterRgb = fillRgb(b.fill)
 
-						local okName = (afterName == "raised")
-						local okRgb = (not raisedRgb) or rgbClose(afterRgb, raisedRgb)
+						-- (3.0.0: a button rests in the look's own button colour, so it is compared with itself, and never the card's)
+						local okName = afterName == beforeName and afterName ~= "card"
+						local okRgb = not (beforeRgb and afterRgb) or rgbClose(afterRgb, beforeRgb)
 						local changedDuring = (duringName ~= beforeName) or (beforeRgb and duringRgb and not rgbClose(beforeRgb, duringRgb))
 						if okName and okRgb and changedDuring then
 							out[#out + 1] = result(key .. " raised fill", "pass",
@@ -351,7 +351,7 @@ screen({
 })
 
 ---------------------------------------------------------------------------
--- 2. "Hide this driver" pill keeps its red ownColour during and after hover
+-- 2. "Block driver" pill keeps its red ownColour during and after hover
 ---------------------------------------------------------------------------
 
 local savedAdvanced = nil
@@ -364,7 +364,7 @@ local function findVisibleHidePill(W)
 		if found or type(f) ~= "table" or seen[f] then return end
 		seen[f] = true
 		if isTrue(f, "IsVisible") and type(f.label) == "table" and fn(f.label, "GetText") then
-			if str(callm(f.label, "GetText")) == "Hide this driver" then
+			if str(callm(f.label, "GetText")) == "Block driver" then
 				found = f
 				return
 			end
@@ -391,7 +391,7 @@ screen({
 	id = "a_proof_hover_owncolour",
 	side = "rider",
 	only = "unfolded",
-	title = "Proof hover: Hide this driver pill keeps its red ownColour during and after hover",
+	title = "Proof hover: Block driver pill keeps its red ownColour during and after hover",
 	need = function(W)
 		return tourScreen("home") ~= nil and type(W.db) == "table"
 	end,
@@ -419,29 +419,29 @@ screen({
 		if b and type(b.hide) == "function" then pcall(b.hide) end
 	end,
 	verify = function(W)
-		if inCombat() then return { result("Hide this driver ownColour", "skip", "in combat") } end
+		if inCombat() then return { result("Block driver ownColour", "skip", "in combat") } end
 		local card = findVisibleDriverCard(W)
-		if not card then return { result("Hide this driver ownColour", "look", "no visible driver card on Home") } end
+		if not card then return { result("Block driver ownColour", "look", "no visible driver card on Home") } end
 
 		local cardTop, cardWhy = topmostAt(W, card)
-		if not cardTop then return { result("Hide this driver ownColour", "look", "driver card not topmost: " .. tostring(cardWhy)) } end
+		if not cardTop then return { result("Block driver ownColour", "look", "driver card not topmost: " .. tostring(cardWhy)) } end
 		local onClick = script(cardTop, "OnClick")
-		if not onClick then return { result("Hide this driver ownColour", "look", "driver card topmost has no OnClick") } end
+		if not onClick then return { result("Block driver ownColour", "look", "driver card topmost has no OnClick") } end
 
 		pcall(onClick, cardTop, "RightButton")
 		local hidePill = findVisibleHidePill(W)
-		if not hidePill then return { result("Hide this driver ownColour", "look", "Hide this driver pill did not open") } end
+		if not hidePill then return { result("Block driver ownColour", "look", "Block driver pill did not open") } end
 
-		local redRgb = W.T and type(W.T.RGB) == "function" and { W.T.RGB("red") } or { 1, 0.36, 0.48, 1 }
+		local redRgb = type(W.Theme) == "table" and type(W.Theme.Look) == "function" and { W.Theme.RGB(W.Theme.Look("danger.text")) } or { 1, 0.36, 0.48, 1 }
 		local pillTop, pillWhy = topmostAt(W, hidePill)
 		local out
 		if not pillTop then
-			out = { result("Hide this driver ownColour", "look", "Hide this driver pill not topmost: " .. tostring(pillWhy)) }
+			out = { result("Block driver ownColour", "look", "Block driver pill not topmost: " .. tostring(pillWhy)) }
 		else
 			local enter = script(pillTop, "OnEnter")
 			local leave = script(pillTop, "OnLeave")
 			if not enter or not leave then
-				out = { result("Hide this driver ownColour", "look", "Hide this driver pill missing OnEnter/OnLeave") }
+				out = { result("Block driver ownColour", "look", "Block driver pill missing OnEnter/OnLeave") }
 			else
 				local beforeRgb = labelRgb(hidePill)
 				pcall(enter, pillTop)
@@ -453,10 +453,10 @@ screen({
 				local okDuring = rgbClose(duringRgb, redRgb)
 				local okAfter = rgbClose(afterRgb, redRgb)
 				if okBefore and okDuring and okAfter then
-					out = { result("Hide this driver ownColour", "pass",
+					out = { result("Block driver ownColour", "pass",
 						("before=%s during=%s after=%s"):format(rgbStr(beforeRgb), rgbStr(duringRgb), rgbStr(afterRgb))) }
 				else
-					out = { result("Hide this driver ownColour", "look",
+					out = { result("Block driver ownColour", "look",
 						("expected red%s; before=%s during=%s after=%s"):format(rgbStr(redRgb), rgbStr(beforeRgb), rgbStr(duringRgb), rgbStr(afterRgb))) }
 				end
 			end

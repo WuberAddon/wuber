@@ -36,7 +36,7 @@ end
 
 test("ui.rider.wrapped: contract (registered, deps, header, public names)", function()
 	local W, w, r, Mod = T.contract("UI.Rider.Wrapped", "tests/ui/rider/wrapped_test.lua", {
-		["Mod.Due"] = "function", ["Mod.Months"] = "function", ["Mod.Card"] = "function", ["Mod.Chip"] = "function",
+		["Mod.Due"] = "function", ["Mod.Months"] = "function", ["Mod.Data"] = "function", ["Mod.ChipData"] = "function",
 		["Mod.Open"] = "function", ["Mod.Close"] = "function", ["Mod.Next"] = "function", ["Mod.Prev"] = "function",
 		["Mod.Slides"] = "function", ["Mod.ShareText"] = "function", ["Mod.Story"] = "function",
 	})
@@ -97,7 +97,8 @@ test("ui.rider.wrapped: the story (slides, tap, 6 s, paused on hover, no scale) 
 	ok(H.visible(st), "the story shows")
 	eq(#st.slides, 5, "five slides (no driving that month)")
 	eq(st.index, 1, "the first slide")
-	eq(st.slide.big.wuberText, "5 summons", "rides")
+	-- (3.0.0) the number stands large, what it counts under it
+	eq(st.slide.big.wuberText .. " " .. st.slide.unit.wuberText, "5 summons", "rides")
 	w:advance(6.5)
 	eq(st.index, 2, "6 s: the next slide")
 	eq(st.slide.big.wuberText, "about 50 min", "time saved, an estimate")
@@ -112,7 +113,7 @@ test("ui.rider.wrapped: the story (slides, tap, 6 s, paused on hover, no scale) 
 	st.left:Click()
 	w:advance(0.1)
 	eq(st.index, 2, "tap left: back")
-	for _, f in ipairs({ st, st.slide }) do
+	for _, f in ipairs({ st, st.slide, st.slide.big.row, st.slide.unit.row }) do
 		local sc = H.state[f].scale
 		ok(sc == nil or sc == 1, "no scale")
 	end

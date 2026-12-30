@@ -386,12 +386,11 @@ test("breakit Drive.Net: a rival addon taking over the driving tells the player 
 end)
 
 -- gap drop:212:3:1, written by an automated writer
-test("breakit Drive.Net: a driver on a ride shows busy in the beacon riders see", function()
+test("breakit Drive.Net: a driver with a full group shows busy in the beacon riders see", function()
 	local w = T.newWorld()
 	local d = T.driver(w, T.ANITA, { spot = "Ratchet" })
 	T.settle(w)
-	d.W.Drive.SetOpt("takeNextRider", false) -- (off, one ride makes a driver busy)
-	d.W.Drive.Busy = function() return true end
+	d.W.Drive.FreeSeats = function() return 0 end -- stub: the group is full
 	T.goOnline(d, { price = 100000 })
 	w:advance(3)
 	local list = T.msgs(w, "D", T.ANITA)

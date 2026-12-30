@@ -53,7 +53,7 @@ test("pioneer lookup: 100 drivers on one ruleset, 20 miss lookups under 1 ms; sa
 
 	-- Founders remain separate
 	r.realm = T.H.FOUNDER_REALM
-	ok(W.IsCreator(T.ANITA), "founder check separate")
+	ok(W.IsFounder(T.ANITA), "founder check separate")
 
 	-- Edge branches: nil/non-string/unknown kind, in-place list swap, and nil W.PIONEERS
 	eq(W.PioneerKind(nil), nil, "nil name")

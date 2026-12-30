@@ -17,23 +17,33 @@ local function loadPromise(file, id)
 	error("promise not found: " .. tostring(id) .. " in " .. tostring(file))
 end
 
--- guard: the base already passes this (E3b-11a updated the promise to "My other characters"); it keeps F005 from coming back
-test("r49-f: F005 the crew wizard offers Just me, My friends help and My other characters (promise and repro)", function()
+-- guard: it keeps F005 from coming back: a promise that asks for words which the setup no longer shows. (3.0.0: there is nothing to choose
+-- any more: the setup is one page with one button.)
+test("r49-f: F005 the crew setup asks nothing and has one big button (promise and repro)", function()
 	local Hunt = dofile("tests/hunt/lib.lua")
 	local rc = Hunt.repro({
 		addon = "Wuber",
-		id = "wizard.warlock_three_choices--phone-drive_wizard--role-warlock",
-		promise = "wizard.warlock_three_choices",
+		id = "wizard.one_button--phone-drive_wizard--role-warlock",
+		promise = "wizard.one_button",
 		seed = 2145741390,
-		seen = "A Warlock opens the crew wizard and the choice My own other characters is missing.",
+		seen = "A Warlock opens the crew setup and has to choose.",
 		situation = { phone = "drive_wizard", role = "warlock" },
-		text = "The crew wizard asks a Warlock Who summons with you? and offers three choices: Just me, My friends help, and My other characters.",
+		text = "The crew setup asks a Warlock nothing: it says what is missing and has one big button for it, Invite a friend or Start.",
 	})
-	eq(rc, 0, "wizard.warlock_three_choices repro passes on the base code")
-	local p = loadPromise("tests/promises/driver2.lua", "wizard.warlock_three_choices")
-	ok(p.text:find("My other characters", 1, true), "the promise names the choice the wizard shows")
-	ok(not p.text:find("My own other characters", 1, true), "the promise no longer asks for the old words")
+	eq(rc, 0, "wizard.one_button repro passes on the base code")
+	local p = loadPromise("tests/promises/driver2.lua", "wizard.one_button")
+	ok(p.text:find("Invite a friend", 1, true), "the promise names the button the setup shows")
+	ok(not p.text:find("My other characters", 1, true), "the promise no longer asks for the old words")
 end)
+
+for id, sit in pairs({ ["wizard.start_opens"] = { phone = "drive_wizard", role = "warlock" }, ["wizard.back_loses_nothing"] = { phone = "drive_wizard", role = "warlock" },
+	["wizard.nonwarlock_needs_caster"] = { phone = "drive_wizard", role = "rider" }, ["wizard.friend_gets_one_card"] = { phone = "drive_wizard", role = "warlock" },
+	["wizard.lists_my_group"] = { phone = "drive_wizard", role = "warlock", group = "party" } }) do
+	test("r49-f: the crew setup keeps its promise " .. id, function()
+		local Hunt = dofile("tests/hunt/lib.lua")
+		eq(Hunt.repro({ addon = "Wuber", id = id, promise = id, seed = 2145741390, seen = "", situation = sit, text = "" }), 0)
+	end)
+end
 
 -- guard: the base already passes these (E3b-11c put the radar-corner and splash entries in the hunt's allow table)
 test("r49-f: F033, F037-F042 the layout promise passes where the hunt found the splash and the radar-corner boxes", function()
@@ -58,13 +68,13 @@ end)
 -- guard: the base already passes this; it pins the neighbouring path, a corner hit that is NOT the radar's stays reported
 test("r49-f: the hunt's radar-corner allowance covers only the Finding-your-driver confirm screen and only the radar frame", function()
 	local U = dofile("tests/hunt/lib/universal_util.lua")
-	local radar = { kind = "boxes", key = "Window.lua:730(Widgets.lua) Button over Confirm.lua:698 Frame", what = "Window.lua:730(Widgets.lua) Button", detail = "half over Confirm.lua:698 Frame" }
+	local radar = { kind = "boxes", key = "Window.lua:730(Widgets.lua) Button over Ride.lua:1800 Frame", what = "Window.lua:730(Widgets.lua) Button", detail = "half over Ride.lua:1800 Frame" }
 	ok(U.allowed("confirm/folded", radar) ~= nil, "the header button over the radar's corner is the meant overlap on confirm")
 	eq(U.allowed("home/folded", radar), nil, "the same hit on another screen is still a finding")
 	eq(U.allowed("trips/folded", radar), nil, "the same hit on Trips is still a finding")
 	eq(U.allowed("confirm/folded", { kind = "boxes", key = "Window.lua:730(Widgets.lua) Button over Trips.lua:99 Frame", what = "Window.lua:730(Widgets.lua) Button", detail = "half over Trips.lua:99 Frame" }), nil,
 		"a header button over any other frame on confirm is still a finding")
-	eq(U.allowed("confirm/folded", { kind = "windows", key = "Confirm.lua:698 Frame over WuberFrame", what = "Confirm.lua:698 Frame", detail = "over the window" }), nil,
+	eq(U.allowed("confirm/folded", { kind = "windows", key = "Ride.lua:1800 Frame over WuberFrame", what = "Ride.lua:1800 Frame", detail = "over the window" }), nil,
 		"another kind of hit on the radar frame is still a finding")
 end)
 

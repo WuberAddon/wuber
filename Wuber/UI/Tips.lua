@@ -1,81 +1,55 @@
 -- Module: UI.Tips
--- Purpose: Login tips: one short tip sheet inside the phone the first time Wuber opens after a login
---   (not after a /reload), the next unseen tip in order, each tip once, with Show me (the main button),
---   Next tip and Don't show again (a link). Texts and "Show me" targets live in UI.TipTexts.
--- API: Mod.SetOn, Mod.ShowNow, Mod.ShowAgain, Mod.IsOn, Mod.Hide, Mod.Card, Mod.Next, Mod.Eligible, Mod.Longest,
---   Mod.Layout, Mod.Spot, Mod.OFF_LINE, Mod.Why, Mod.NoteTabAsked, Mod.NoteDriveAsked
---   Card(): the frame WuberTipCard (the phone's primary pane, shown only while a tip is up). It holds .sheet (a T.Sheet:
---   the page behind dims, the card rises from the foot), .kicker ("Tip 4 of 14", a grey caption), .text, .show, .next,
---   .never, .close.
---   Why(): nil, or the line /wuber why prints for a hidden card ("Login tip: ..."); read-only.
+-- Purpose: Tips: one short tip on a card beside the window, only when the player asks for it (/wuber tips): the next
+--   unseen tip in order, with Show me (the main button) and Next tip. Texts and "Show me" targets live in UI.TipTexts.
+-- API: Mod.ShowNow, Mod.ShowAgain, Mod.NoTip, Mod.Hide, Mod.Card, Mod.Next, Mod.Eligible, Mod.Longest, Mod.Layout, Mod.Spot,
+--   Mod.Data, Mod.Acts, Mod.Kept (version 3: what the card shows, what its buttons do, what it shows it by), Mod.Texts, Mod.Gone
+--   Card(): the frame WuberTipCard (a UI.Float card; made when it is first asked for). It holds .step ("Tip 4 of 14"), .text (the first
+--   sentence), .line (the rest), .show, .next and .x.
 --   ShowAgain(): this session's last tip again (else the next one), on Home; the Help row and /wuber tips call it.
+--   NoTip(why): the words for a tip that could not show (ShowNow's second answer).
 --   Spot(frame, secs): a gold ring round a frame for about 3 s (Show me rings the tip's target).
--- Internals: tipList, usedDrive, pickNext, buildCard, showTip, maybeShow, goHome, hookWindow
--- Uses: UI.Kit
+-- Internals: tipList, usedDrive, pickNext, paint, present, showTip, showLine, gameHid, shownLater, goHome, hookWindow
+-- Uses: UI.Kit, UI.Coach (the face of the card, when it may show and where it may stand)
 -- Later: UI.TipTexts (list, Show), UI.Window (UI.Toggle, UI.SelectTab, UI.Show, UI.CloseSettings), Drive (DR.Role)
--- Events: listens On PLAYER_ENTERING_WORLD, On PLAYER_REGEN_DISABLED, Listen PAGE, Listen RIDE, login; fires SETTINGS (tipsOn)
+-- Events: listens On PLAYER_REGEN_DISABLED, Listen MAYOPEN_CLOSED, Listen PAGE, Listen RIDE, login; fires (none)
 -- Standalone: no
--- Test: tests/r25_a_tips.lua
+-- Test: tests/r25_a_tips.lua, tests/v3_cards/draw_test.lua
 -- From: new in Wuber 2.3.3
 --
--- When: the first open after a real login (PLAYER_ENTERING_WORLD's isReloadingUi; a client that
--- does not say is treated as a login, so at most once per session), and only when the first-open
--- coach marks were done before this login (W.db.coach). A login saves W.db.tipsPending until a tip
--- shows, so a /reload before the first open still gets it. Never in combat, never during a ride,
--- never while the coach marks show, only on Home in the Ride tab (the card sits at the bottom of
--- the primary pane; a sheet dims the page behind it, so Home does not give way to it).
--- The first open moves to Home for the tip when the phone opens on another tab (the Drive tab); a first
--- open on a Ride tab screen (a driver's booking screen from a map pin, a toast or Skip the bird) stays
--- there, and the tip waits for the next time Home shows.
+-- When: only on the player's own ask. No tip comes at a login or with the window (3.0). Never in combat, never during a ride or a
+-- summon, never while the guide shows, only on Home in the Ride tab. It stands beside the window; where there is no room it may lie over it,
+-- never over a button that asks, pays or summons.
 -- The tip that points at the World view is skipped while the window cannot show it (Always narrow, or
--- no room for the wide phone). Turning tips back on arms the next open. Show me opens the tip's screen and rings its target.
--- A tip counts as seen when it shows, unless the game then closes it (combat, a ride): that tip comes back (gameHid).
--- The common rules for opening by itself are UI.MayOpen("tip") (UI.Kit). Rider tips are for everyone; driver tips (tip.driver) only
--- for Warlocks and players who have used Drive. Saved per account: W.db.tipsOn, W.db.tipsSeen
--- ({ [id] = true }). The sheet rises and the page dims; nothing holding text is Scale-animated.
+-- no room for the wide phone). Show me opens the tip's screen and rings its target.
+-- A tip counts as seen when it shows, unless the game then closes it (combat, a ride): then it is the next one again (gameHid).
+-- Rider tips are for everyone; driver tips (tip.driver) only for Warlocks and players who have used Drive. Saved per account:
+-- W.db.tipsSeen ({ [id] = true }).
 
 local _, W = ...
-local Mod = W.Module("UI.Tips", { "UI.Kit" })
+local Mod = W.Module("UI.Tips", { "UI.Kit", "UI.Coach" })
+local CoachMod = W.Mod("UI.Coach")
+Mod.Divide = CoachMod.Divide
 local KitMod = W.Mod("UI.Kit")
 local S = KitMod.S
 local call = KitMod.call
 local inCombat = KitMod.inCombat
 local rideActive = KitMod.rideActive
-local safeScript = KitMod.safeScript
 local ui = KitMod.ui
-local WIN_W = KitMod.WIN_W
 local T = W.Theme
-local function wrapH(n, size) return n * T.DrawnSize(size) + (n - 1) * T.Spacing(size) end -- n wrapped lines, spacing between them
 local A = T.Animate
-local Try = T.Try
 local UI = W.UI
 
-local L = {
-	PAD = 16, TOP = 44, FOOT = 134, LINE_FOOT = 8, MAIN_Y = 88, NEXT_Y = 40, NEXT_H = 40,
-	STAY_OFF = 8, STAY_DONE = 4,
-	TEXT3 = 44, -- the text's height at three lines of "sub": 3 x 12 + 2 x 4 (Layout works it out from the font)
-}
--- the sheet's height follows its text (a long tip makes it taller; the text is never cut). cardH is the height now.
-local cardH = L.TOP + L.TEXT3 + 12 + L.FOOT
-local OFF_LINE = "Tips are off. Turn Login tips back on in Settings > Riding, or type /wuber tips."
+local STAY = 4 -- (seconds) how long the line without buttons stays
 local DONE_LINE = "That was the last tip. Type /wuber tips to see them again."
-Mod.OFF_LINE = OFF_LINE
 Mod.DONE_LINE = DONE_LINE
 
-local st = { up = false, armed = false, seenWorld = false, hooked = false, current = nil, last = nil, closeAt = 0,
-	fresh = false, hold = false, spot = 0 }
-local card
+local st = { up = false, hooked = false, current = nil, last = nil, closeAt = 0, spot = 0 }
 
 local function db() return W.db end
 
 -- UI.TipTexts loads after this file (group C's module): reached at run time only. The name is held in
 -- a local so a branch without it still passes tools/check.lua; the table may be empty until it loads.
 local function texts() return W.Mod("UI.TipTexts") end
-
-function Mod.IsOn()
-	local d = db()
-	return type(d) == "table" and d.tipsOn ~= false
-end
 
 local function seenSet()
 	local d = db()
@@ -159,11 +133,6 @@ local function pickNext()
 end
 Mod.Next = pickNext
 
-local function allSeen()
-	local tip = pickNext()
-	return tip == nil
-end
-
 -- the eligible tip with the longest text (the layout sweep shows it)
 function Mod.Longest()
 	local best
@@ -173,175 +142,168 @@ function Mod.Longest()
 	return best
 end
 
----------------------------------------------------------------------------
--- The card
----------------------------------------------------------------------------
+-- What the card shows by (Mod.Data): tip (an entry of UI.TipTexts), place and of ("Tip 4 of 14"), or say: "done" (that was the last
+-- tip), a line without buttons that goes by itself.
+Mod.Kept = {}
 
-local function setButtons(c, shown)
-	c.buttons = shown and true or false
-	for _, b in ipairs({ c.show, c.next, c.never }) do
-		if shown then b:Show() else b:Hide() end
+-- [data]
+
+local FIELDS = { "icon", "step", "title", "line", "main", "quiet" }
+
+-- Mod.Data(kept, out) -> out: icon, step (the small line above), title (the large one), line (the quiet one under it, when the tip has
+-- more than one sentence) and the buttons main and quiet.
+function Mod.Data(kept, out)
+	out = out or {}
+	for _, name in ipairs(FIELDS) do out[name] = nil end
+	if kept.say then
+		out.icon = "check"
+		out.title, out.line = Mod.Divide(W.L["That was the last tip. Type /wuber tips to see them again."])
+		return out
 	end
+	local tip = kept.tip
+	if not tip then return out end
+	local showTip, nextTip = W.L["Open the screen this tip is about."], W.L["Show the next tip now."]
+	out.icon = tip.icon or "star"
+	out.step = kept.place and kept.of and W.Lf("Tip %s of %s", kept.place, kept.of) or W.LC("hint", "Tip")
+	out.title, out.line = Mod.Divide(tip.text)
+	out.main = { label = W.L["Show me"], act = "show", arg = tip.id, style = "primary", tip = showTip }
+	out.quiet = { label = W.L["Next tip"], act = "next", arg = tip.id, style = "dark", tip = nextTip }
+	return out
 end
 
--- sizes and anchors for the sheet; returns its width and height
-function Mod.Layout(c)
-	c = c or card
-	if not c then return nil end
-	local textW = WIN_W - 2 * L.PAD
-	-- the text's lines at its width (T.Para's measure), so the height is known in this frame
-	local lines = T.ParaLines(S(c.text:GetText()) or "", "sub", "regular", textW)
-	local texth = wrapH(lines, "sub") -- (design 3) n lines of the text's own size and spacing
-	cardH = L.TOP + texth + 12 + (c.buttons == false and L.LINE_FOOT or L.FOOT)
-	local sh = c.sheet
-	sh:SetSheetHeight(cardH)
-	local card_ = sh.card
-	c.kicker:ClearAllPoints()
-	c.kicker:SetPoint("TOPLEFT", card_, "TOPLEFT", L.PAD, -20)
-	c.text:ClearAllPoints()
-	c.text:SetPoint("TOPLEFT", card_, "TOPLEFT", L.PAD, -L.TOP)
-	c.text:SetWidth(textW)
-	c.show:ClearAllPoints()
-	c.show:SetPoint("BOTTOMLEFT", card_, "BOTTOMLEFT", 16, L.MAIN_Y)
-	c.show:SetPoint("BOTTOMRIGHT", card_, "BOTTOMRIGHT", -16, L.MAIN_Y)
-	c.next:ClearAllPoints()
-	c.next:SetPoint("BOTTOMLEFT", card_, "BOTTOMLEFT", 16, L.NEXT_Y)
-	c.next:SetPoint("BOTTOMRIGHT", card_, "BOTTOMRIGHT", -16, L.NEXT_Y)
-	return WIN_W, cardH
+-- [acts]
+
+-- Nothing here asks for a ride, pays or posts: Show me opens a screen, no more. A button counts for the tip it was shown under.
+Mod.Acts = {}
+
+function Mod.Acts.show(id)
+	if not Mod.Kept.tip or Mod.Kept.tip.id ~= id then return true end
+	Mod.ShowMe()
+	return true
 end
 
--- (Design 2) the page behind the sheet dims, so Home no longer gives way to the card: this only says whether a
--- tip is up (Home's old give-way is gone; Up() keeps its name)
+-- (the second half of a double click does not use up the tip that has just come)
+local turned
+function Mod.Acts.next(id)
+	local at = GetTime()
+	if not Mod.Kept.tip or Mod.Kept.tip.id ~= id or (turned and at - turned < CoachMod.TWICE) then return true end
+	turned = at
+	Mod.NextTip()
+	return true
+end
+
+-- [draw]
+
+-- The face of these cards is UI.Coach's (Mod.Face): the tip's picture, "Tip 4 of 14", its first sentence large and the rest quiet; the
+-- gold Show me and Next tip beside it.
+local card, out
+
+local function make()
+	local c = UI.Float("WuberTipCard", { what = "tip", near = "window", width = CoachMod.CARD_W,
+		closeTip = W.L["Hide this tip. You won't see it again."],
+		onClose = function() Mod.Gone() end })
+	CoachMod.Face(c, { step = true, tallest = Mod.Texts })
+	CoachMod.Buttons(c, true)
+	c.show, c.next, c.close = c.main, c.quiet, c.x
+	return c
+end
+
+-- draws the card as it is to be now (made at its first time) -> the card
+local function paint()
+	card = card or make()
+	out = Mod.Data(Mod.Kept, out)
+	if not card.open then card.wide = CoachMod.Width() end
+	CoachMod.PaintFace(card, out, Mod)
+	card.column:Layout()
+	return card
+end
+
+-- [end]
+
+---------------------------------------------------------------------------
+-- The card: beside the window; it may lie over the window where there is no other place, but never over a button that asks, pays or
+-- summons (UI.Coach's Mod.Bring)
+---------------------------------------------------------------------------
+
+-- the words of every tip this player gets, divided as the card shows them
+function Mod.Texts()
+	local list = {}
+	for i, tip in ipairs(Mod.Eligible()) do list[i] = { Mod.Divide(tip.text) } end
+	return list
+end
+
+-- draws and lays out the card; returns its width and height
+function Mod.Layout()
+	local c = paint()
+	return c.wide, c.tall
+end
+
 local function reserve(on)
 	st.up = on and true or false
 end
--- true while a tip (or its off line) is up
+-- true while a tip (or its last line) is up
 function Mod.Up() return st.up == true end
 
--- UI.Show("drive") calls this just before it opens a shut window on the Drive tab (HR-1)
-function Mod.NoteDriveAsked()
-	st.driveAsked = not (ui.win and ui.win:IsShown())
-end
-
--- the player picked a tab by a click on something else (the celebration card's tap to Trips): the first-open move
--- to Home is dropped; the tip comes at the next open
-function Mod.NoteTabAsked()
-	st.fresh = false
-end
 Mod.Reserve = reserve
 
--- over the phone's primary pane (WIN_W wide even when unfolded): the sheet's host
-local function place(c)
-	local win = ui.win
-	if not (c and win) then return end
-	c:ClearAllPoints()
-	-- (design 2) the host is the page, from the top of the screen down to the tab bar: the sheet rests on the tab
-	-- bar and the tabs stay free (a tip never locks the way to Trips or Drive)
-	c:SetPoint("TOPLEFT", win, "TOPLEFT", 0, 0)
-	c:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", 0, UI.TabBottom())
-	c:SetWidth(WIN_W)
-	-- (run 1, item 2) the window's own strata, a level under Settings' panel (+40): never over its back chevron
-	c:SetFrameStrata(ui.strata or "HIGH")
-	c:SetFrameLevel(win:GetFrameLevel() + 20)
+-- the card has gone, however that came (UI.Float says so once)
+function Mod.Gone()
+	if card.trying then return end -- (it had no place: it was never seen)
+	st.current, st.closeAt = nil, 0
+	Mod.Kept.tip, Mod.Kept.say = nil, nil
+	reserve(false)
+	CoachMod.Escape(card, false)
 end
 
 local function hideCard(fade)
 	st.current, st.closeAt = nil, 0
-	if not card then return end
-	reserve(false)
-	if fade and card:IsShown() and card.sheet.open then
-		card.sheet:Close()
-	else
-		card.sheet:Close(true)
-		card:Hide()
-	end
+	if not (card and card.open) then return end
+	if fade then card:Close() else card:Hide() end
 end
 function Mod.Hide() hideCard(false) end
+function Mod.Card() return card or (ui.win and paint()) or nil end
 
-local function buildCard()
-	if card then return card end
-	if not ui.win then return nil end
-	local c = CreateFrame("Frame", "WuberTipCard", ui.win)
-	c:SetFrameStrata(ui.strata or "HIGH")
-	c:SetSize(WIN_W, KitMod.WinH())
-	local sh = T.Sheet(c, cardH, "")
-	c.sheet = sh
-	local cd = sh.card
-	cd.topPad = L.TOP
-	cd.layFoot()
-	-- (the words live on the sheet's body frame: the card's own regions would lie under its fill)
-	c.kicker = T.Text(sh.body, "caption", "muted", "LEFT", "regular")
-	c.text = T.Text(sh.body, "sub", "white", "LEFT", "regular")
-	Try(c.text, "SetWordWrap", true)
-	Try(c.text, "SetMaxLines", 0) -- the sheet grows for its text (Mod.Layout)
-	Try(c.text, "SetJustifyV", "TOP")
-	c.close = sh.close
-	c.show = sh:MainButton(W.L["Show me"], function() Mod.ShowMe() end, W.L["Open the screen this tip is about."])
-	c.never = sh:Link(W.L["Don't show again"], function() Mod.Never() end,
-		W.L["Turn login tips off. Settings > Riding > Tips turns them back on."])
-	c.next = T.Pill(cd, W.L["Next tip"], "dark", 200, L.NEXT_H)
-	c.next:SetHeight(L.NEXT_H)
-	T.Tip(c.next, W.L["Next tip"], W.L["Show the next tip now."])
-	sh.onClose = function() st.current, st.closeAt = nil, 0 reserve(false) end
-	-- the sheet's own drop ends hidden: the frame that carries the name goes with it
-	sh:HookScript("OnHide", function() c:Hide() end)
-	safeScript(c, "OnShow", function() reserve(true) end)
-	safeScript(c, "OnHide", function() reserve(false) end)
-	safeScript(c.close, "OnClick", function() hideCard(true) end)
-	safeScript(c.show, "OnClick", function() Mod.ShowMe() end)
-	safeScript(c.next, "OnClick", function() Mod.NextTip() end)
-	safeScript(c.never, "OnClick", function() Mod.Never() end)
-	T.Tip(c.close, W.L["Close"], W.L["Hide this tip. You won't see it again."])
-	-- the off line and the last-tip line close by themselves
-	safeScript(c, "OnUpdate", function()
-		if st.closeAt > 0 and (tonumber(call(GetTime)) or 0) >= st.closeAt then hideCard(true) end
-	end)
-	c.buttons = true
-	Mod.Layout(c)
-	c:Hide()
-	card = c
-	UI.OnBarSync(function() if card and card:IsShown() then place(card) end end)
-	return c
-end
-function Mod.Card() return card or buildCard() end
+local RULES = {
+	over = true, -- (the player asked for it)
+	why = function()
+		if not (ui.win and ui.win:IsShown()) then return "shut" end
+		return nil
+	end,
+	aside = function(why)
+		if why == "shut" then return hideCard(false) end
+		Mod.gameHid()
+	end,
+	-- the last-tip line closes by itself
+	look = function() if st.closeAt > 0 and (tonumber(call(GetTime)) or 0) >= st.closeAt then hideCard(true) end end,
+}
 
-local function present(c)
-	place(c)
-	if not (c:IsShown() and c.sheet.open) then
-		c.sheet:Open() -- (first: an Open ends a drop still running, which hides the frame that carries the name)
-		c:Show()
+local function present()
+	if not CoachMod.Bring(paint(), RULES) then
+		Mod.Kept.tip, Mod.Kept.say = nil, nil
+		return false
 	end
-end
-
--- shows this tip on the card and marks it seen
-local function showTip(tip, i, n)
-	local c = buildCard()
-	if not (c and tip) then return false end
-	seenSet()[tip.id] = true
-	local d = db()
-	if type(d) == "table" then d.tipsPending = nil end
-	st.current, st.last, st.closeAt = tip, tip, 0
-	st.shown = true
-	c.kicker:SetText(i and n and W.Lf("Tip %s of %s", i, n) or W.LC("hint", "Tip"))
-	c.text:SetText(tip.text)
-	setButtons(c, true)
-	Mod.Layout(c)
-	local tt = texts()
-	c.show:SetActive(type(tt) == "table" and type(tt.Show) == "function")
-	present(c)
+	reserve(true)
+	CoachMod.Escape(card, true)
 	return true
 end
 
--- a line on the card with no buttons (tips off, last tip), closing by itself
-local function showLine(kicker, text, stay)
-	local c = buildCard()
-	if not c then return false end
+-- shows this tip on the card and marks it seen; false: there is no place for it now
+local function showTip(tip, i, n)
+	if not (ui.win and tip) then return false end
+	local kept = Mod.Kept
+	kept.tip, kept.place, kept.of, kept.say = tip, i, n, nil
+	if not present() then return false end
+	seenSet()[tip.id] = true
+	st.current, st.last, st.closeAt = tip, tip, 0
+	return true
+end
+
+-- a line on the card with no buttons (that was the last tip), closing by itself
+local function showLine(say, stay)
+	if not ui.win then return false end
+	Mod.Kept.tip, Mod.Kept.say = nil, say
 	st.current = nil
-	c.kicker:SetText(kicker)
-	c.text:SetText(text)
-	setButtons(c, false)
-	Mod.Layout(c)
-	present(c)
+	if not present() then return false end
 	st.closeAt = (tonumber(call(GetTime)) or 0) + stay
 	return true
 end
@@ -354,27 +316,8 @@ end
 function Mod.Spot(target, secs)
 	local win = ui.win
 	if not (win and type(target) == "table" and type(target.IsVisible) == "function" and target:IsVisible()) then return false end
+	st.ring = CoachMod.Ring(st.ring, target)
 	local r = st.ring
-	if not r then
-		r = CreateFrame("Frame", nil, win)
-		r:EnableMouse(false)
-		r.edge = T.Outline(r, "glow", 2) -- (design 1) a flat thin outline, no glow
-		r.ag = r:CreateAnimationGroup()
-		r.ag:SetLooping("BOUNCE")
-		local a = r.ag:CreateAnimation("Alpha")
-		a:SetFromAlpha(1)
-		a:SetToAlpha(0.35)
-		a:SetDuration(0.5)
-		st.ring = r
-	end
-	r:SetFrameStrata(ui.strata or "HIGH") -- (run 1, item 2) the window's strata, never FULLSCREEN_DIALOG
-	r:ClearAllPoints()
-	r:SetPoint("TOPLEFT", target, "TOPLEFT", -4, 4)
-	r:SetPoint("BOTTOMRIGHT", target, "BOTTOMRIGHT", 4, -4)
-	r:SetFrameLevel((tonumber(call(target.GetFrameLevel, target)) or 0) + 10)
-	r:SetAlpha(1)
-	r:Show()
-	if not T.ReduceMotion() then r.ag:Play() end -- Reduce motion: the outline stands still, lit
 	st.ringTarget = target
 	st.spot = st.spot + 1
 	local token = st.spot
@@ -410,37 +353,12 @@ function Mod.NextTip()
 	local tip, i, n = pickNext()
 	if tip then return showTip(tip, i, n) end
 	st.last = nil
-	return showLine(W.L["TIPS"], W.L["That was the last tip. Type /wuber tips to see them again."], L.STAY_DONE) -- (DONE_LINE, drawn translated)
-end
-
-function Mod.Never()
-	Mod.SetOn(false)
-	return showLine(W.L["TIPS OFF"], W.L["Tips are off. Turn Login tips back on in Settings > Riding, or type /wuber tips."], L.STAY_OFF) -- (OFF_LINE, drawn translated)
+	return showLine("done", STAY)
 end
 
 ---------------------------------------------------------------------------
 -- Public
 ---------------------------------------------------------------------------
-
--- Turns login tips on or off. On, with every tip already seen: they start again from the first.
--- Off hides the card.
-function Mod.SetOn(on)
-	local d = db()
-	if type(d) ~= "table" then return end
-	on = on and true or false
-	d.tipsOn = on
-	if on then
-		if allSeen() then d.tipsSeen = {} end
-		-- the next open shows one (not this one, if the phone is open: Settings is in it)
-		st.armed, d.tipsPending = true, true
-		st.hold = ui.win and ui.win:IsShown() and true or false
-	else
-		d.tipsPending = nil
-		st.armed = false
-		hideCard(false)
-	end
-	W.Fire("SETTINGS", "tipsOn")
-end
 
 -- the window open with nothing on top (no splash, coach marks or Settings)
 local function windowReady()
@@ -454,19 +372,19 @@ local function homeReady()
 	return windowReady() and ui.tab == "Ride" and ui.screen == "home"
 end
 
--- the Ride tab's Home (ShowNow, and a first open on another tab)
-local function goHome(passive)
+-- the Ride tab's Home (ShowNow)
+local function goHome()
 	if ui.settingsOpen and type(UI.CloseSettings) == "function" then call(UI.CloseSettings, true) end
 	if ui.tab ~= "Ride" then call(UI.SelectTab, "Ride") end
-	if ui.screen ~= "home" then call(UI.Show, "home", nil, passive) end
+	if ui.screen ~= "home" then call(UI.Show, "home") end
 end
 
 -- /wuber tips (and the layout sweep): the next unseen tip now, opening the phone on Home.
 -- id: a given tip instead (the sweep shows Mod.Longest()). Returns true when the card shows,
--- else false and why ("ride", "combat", "coach", "none").
+-- else false and why ("ride", "combat", "coach", "none", "room").
 function Mod.ShowNow(id)
 	if inCombat() then return false, "combat" end
-	if rideActive() then return false, "ride" end
+	if CoachMod.Busy() then return false, "ride" end
 	if ui.coaching then return false, "coach" end
 	local tip, i, n
 	if id then
@@ -481,8 +399,6 @@ function Mod.ShowNow(id)
 		end
 	end
 	if not tip then return false, "none" end
-	st.armed = false
-	st.hold = false
 	if not (ui.win and ui.win:IsShown()) then call(UI.Toggle, true) end
 	goHome()
 	-- the first open's splash: the tip waits for it (PAGE)
@@ -490,7 +406,8 @@ function Mod.ShowNow(id)
 		st.waiting = { tip = tip, i = i, n = n }
 		return true
 	end
-	return showTip(tip, i, n)
+	if not showTip(tip, i, n) then return false, "room" end
+	return true
 end
 
 -- the Help row and /wuber tips: this session's last tip again (Show me hid it), else the next one;
@@ -505,156 +422,55 @@ function Mod.ShowAgain()
 	return Mod.ShowNow()
 end
 
----------------------------------------------------------------------------
--- When
----------------------------------------------------------------------------
-
-local function frontDoorUp()
-	local f = rawget(_G, "WuberFrontDoorCard")
-	return type(f) == "table" and type(f.IsShown) == "function" and f:IsShown() and true or false
+-- why no tip shows now (ShowNow's second answer), in words
+function Mod.NoTip(why)
+	local say = {
+		combat = W.L["No tip now: try again out of combat."],
+		ride = W.L["No tip now: try again after your ride."],
+		none = W.L["You have seen every tip."],
+	}
+	return say[why] or W.L["There is no room for a tip now."]
 end
 
-local function maybeShow()
+---------------------------------------------------------------------------
+-- What else moves it
+---------------------------------------------------------------------------
+
+-- the tip that waited for the first open's splash (ShowNow); and one whose page has gone goes with it
+local function shownLater()
 	if st.waiting and homeReady() then
 		local w = st.waiting
 		st.waiting = nil
-		showTip(w.tip, w.i, w.n)
+		if not CoachMod.Busy() then showTip(w.tip, w.i, w.n) end -- (a fight or a ride may have begun since)
 		return
 	end
 	if card and card:IsShown() and not homeReady() then hideCard(false) end
-	-- the first look after an open (the splash and coach marks done): the only time it moves screens
-	-- (only the first open's own look: Settings up, or any later look, cancels the move)
-	local first = st.fresh and windowReady()
-	if first then st.fresh = false end
-	if st.fresh and ui.settingsOpen then st.fresh = false end
-	-- the splash on another tab may end without a PAGE: look again shortly
-	if st.fresh and ui.splashing and ui.win and ui.win:IsShown() then W.After(0.5, maybeShow) end
-	if not st.armed or st.hold or not Mod.IsOn() then return end
-	local d = db()
-	if not (type(d) == "table" and d.coach == true) then return end
-	if rideActive() then return end
-	-- the common rules for opening by itself (UI.MayOpen: combat, a cinematic, just logged in, another card or the
-	-- guide up): the tip stays armed and looks again each second while the phone is open.
-	-- Also wait for the first-open front-door card (rank 5 < tip's rank 4 in UI.MayOpen) so the two never overlap.
-	if not UI.MayOpen("tip") or frontDoorUp() then
-		-- (the first open's move to Home is kept for the retry: a gate that is only shut for now, like the seconds
-		-- after login, must not use it up, or a first open on another tab never gets its tip)
-		if first then st.fresh = true end
-		if not st.retry and ui.win and ui.win:IsShown() then
-			st.retry = true
-			W.After(1, function() st.retry = false Mod.MaybeShow() end)
-		end
-		return
-	end
-	-- (from another tab only: a booking screen the player was sent to stays; the tip waits for Home)
-	-- (HR-1) unless the player asked for Drive itself (/wuber drive, the minimap's Drive click): it stays on Drive
-	-- and the tip comes at the next open
-	local asked = st.driveAsked
-	if first then st.driveAsked = false end
-	if first and not homeReady() and ui.tab ~= "Ride" and not asked then goHome(true) end
-	if not homeReady() then return end
-	st.armed = false
-	local tip, i, n = pickNext()
-	if tip then showTip(tip, i, n) elseif type(d) == "table" then d.tipsPending = nil end
-end
-Mod.MaybeShow = maybeShow
-
--- /wuber why: nil while the card shows or nothing hides it, else one line naming the first rule that
--- keeps it hidden (maybeShow's rules, with OnLogin's two reasons for not being armed first). Read-only.
-function Mod.Why()
-	if card and card:IsShown() then return nil end
-	if st.waiting then return nil end -- it shows once the splash has gone
-	if not Mod.IsOn() then return W.L["Login tip: off in Settings (Riding, Tips)."] end
-	local d = db()
-	if not (type(d) == "table" and d.coach == true) then return W.L["Login tip: waits until the first-open guide has run."] end
-	local list = Mod.Eligible()
-	local seen = type(d.tipsSeen) == "table" and d.tipsSeen or {}
-	local left = false
-	for _, tip in ipairs(list) do
-		if not seen[tip.id] then left = true break end
-	end
-	if #list > 0 and not left then return W.L["Login tip: you have seen every tip."] end
-	if not st.armed and st.reloaded and not st.shown then
-		return W.L["Login tip: one shows when you log in, not again after a /reload. /wuber tips shows one now."]
-	end
-	if not st.armed then return W.L["Login tip: already shown this login. /wuber tips shows it again."] end
-	if st.hold then return W.L["Login tip: shows the next time you open Wuber."] end
-	local okGate, gate = UI.MayOpen("tip")
-	if gate == "combat" then return W.L["Login tip: not in combat."] end
-	if gate == "cinematic" then return W.L["Login tip: not during a cinematic."] end
-	if rideActive() then return W.L["Login tip: not during a ride."] end
-	if not homeReady() then return W.L["Login tip: it shows on the Ride tab's first screen."] end
-	if gate == "login" then return W.L["Login tip: shows a few seconds after login."] end
-	if not okGate then return W.L["Login tip: waits for the card or guide on screen to close."] end
-	return nil
-end
-
-local function hookTabButtons()
-	-- a tab button click cancels the first-open move to Home: the player just chose a tab
-	for _, tab in ipairs(type(ui.tabs) == "table" and ui.tabs or {}) do
-		local b = tab.button
-		if b and not b.wuberLoginTipHooked and type(b.HookScript) == "function" then
-			b.wuberLoginTipHooked = true
-			b:HookScript("OnClick", function() st.fresh = false end)
-		end
-	end
 end
 
 local function hookWindow()
 	local win = ui.win
 	if st.hooked or not win or type(win.HookScript) ~= "function" then return end
 	st.hooked = true
-	win:HookScript("OnShow", function()
-		hookTabButtons()
-		st.fresh, st.hold = true, false
-		W.After(0.8, maybeShow)
-	end)
 	win:HookScript("OnHide", function()
-		st.waiting, st.fresh, st.driveAsked = nil, false, false
+		st.waiting = nil
 		unspot()
 		if card and card:IsShown() then hideCard(false) end
 	end)
-	hookTabButtons()
 end
 
-W.OnLogin(function()
-	-- the coach marks were done before this login (tips start from the next one)
-	st.armed = not W.freshInstall and type(W.db) == "table" and W.db.coach == true and W.db.tipsOn ~= false
-	hookWindow()
-end)
+W.OnLogin(hookWindow)
 
--- isReloadingUi true: a /reload, no tip (the first loading screen only; later ones are zone changes)
-W.On("PLAYER_ENTERING_WORLD", function(_, isReloadingUi)
-	if st.seenWorld then return end
-	st.seenWorld = true
-	local d = db()
-	if type(d) ~= "table" then return end
-	-- a /reload keeps a login's tip that never showed (tipsPending); a login saves it until one shows
-	if W.Plain(isReloadingUi) == true then
-		st.armed = st.armed and d.tipsPending == true
-		st.reloaded = true -- (why: not armed because of the /reload)
-	else
-		d.tipsPending = st.armed or nil
-	end
-end)
-
--- the game closes it (combat starts, a ride begins): hidden, and NOT seen: the tip is unmarked and armed again, so
--- the same tip comes back when the rules allow. Only the player's own click (Show me, Next tip, the x, Don't show
--- again, closing the phone or leaving Home) leaves it seen.
+-- the game closes it (combat starts, a ride begins): hidden, and NOT seen: it is the next tip again when the player asks for one. It does
+-- not come back by itself. Only the player's own click (Show me, Next tip, the x, closing the phone or leaving Home) leaves it seen.
 local function gameHid()
-	if not (card and card:IsShown()) then return end
+	if not (card and card.open) then return end
 	local tip = st.current
 	hideCard(false)
-	if not tip then return end
-	seenSet()[tip.id] = nil
-	st.armed = Mod.IsOn()
-	local d = db()
-	if type(d) == "table" and st.armed then d.tipsPending = true end
-	W.After(1, function() Mod.MaybeShow() end)
+	if tip then seenSet()[tip.id] = nil end
 end
 Mod.gameHid = gameHid
-W.On("PLAYER_REGEN_DISABLED", gameHid)
--- a cinematic closes it too (UI.GameClosed): not seen, and it comes back when UI.MayOpen says so
+W.On("PLAYER_REGEN_DISABLED", function() gameHid() end)
+-- a cinematic closes it too (UI.GameClosed)
 W.Listen("MAYOPEN_CLOSED", function(reason) if reason == "cinematic" then gameHid() end end)
 W.Listen("RIDE", function() if card and card:IsShown() and rideActive() then gameHid() end end)
 -- the ring goes with its target: leaving the screen must not leave it floating over the next one
@@ -667,7 +483,7 @@ W.Listen("PAGE", function()
 	-- (run 1, item 2) Settings (or any page) up: the card goes at once, no fade and no 0.3 s over its back chevron
 	if card and card:IsShown() and ui.settingsOpen then hideCard(false) end
 	-- (again once the old screen has gone: a screen that is still shown at the moment of the switch)
-	W.After(0.3, function() ringGone() maybeShow() end)
+	W.After(0.3, function() ringGone() shownLater() end)
 end)
 
-Mod.state = st -- tests read it (armed, current)
+Mod.state = st -- tests read it (current)

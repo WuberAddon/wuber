@@ -20,11 +20,11 @@ test("v292 pi UI.Moments: bounty served in combat still queues toast instead of 
 	c.env.InCombatLockdown = function() return true end
 	c.env.UnitAffectingCombat = function() return true end
 
-	W.Fire("BOUNTY", "mine", nil, "served", "Anita Lift")
+	W.Fire("BOUNTY", "mine", nil, "served", "Anita Lift", "Orgrimmar")
 
 	local found = false
 	for _, t in ipairs(toasts) do
-		if t.kind == "watch" and type(t.msg) == "string" and t.msg:find("Your bounty ended", 1, true) then
+		if t.kind == "watch" and type(t.msg) == "string" and t.msg:find("now summons to", 1, true) then
 			found = true
 		end
 	end

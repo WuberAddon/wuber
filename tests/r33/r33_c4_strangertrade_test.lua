@@ -30,8 +30,7 @@ end
 for _, price in ipairs({ 5000, 0 }) do
 	test("r33 c4: a stranger's trade gets the amber card at price " .. price, function()
 		local w, r = strangerOnRide(price)
-		local s = r.W.UI.state.screens.found
-		ok(T.H.visible(s.alert) and #r:findText("Sly isn't your driver", false, true) > 0, "the amber card: " .. texts(r))
+		ok(#r:findText("Sly isn't your driver", false, true) > 0, "the amber card: " .. texts(r))
 		T.clean(w)
 	end)
 end

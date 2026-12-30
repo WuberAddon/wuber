@@ -12,7 +12,7 @@ end
 local function has(p, s) return src(p):find(s, 1, true) ~= nil end
 
 test("words244 A1/A2: the public chat switch says riders, and its tooltip says it asks you once when you switch it on", function()
-	local s = "Wuber/UI/Settings/Rows.lua"
+	local s = "Wuber/UI/Settings/Pages.lua"
 	-- (localisation) the label is the same words, now a W.L key
 	ok(has(s, '"drive.autoPublic", W.L["Invite public chat riders"]'), "label")
 	ok(not has(s, '"drive.autoPublic", "Invite public chat buyers"'), "old label still there")
@@ -25,15 +25,15 @@ test("words244 A3: /wuber market line says riders", function()
 end)
 
 test("words244 A4: the chat-post tip says riders find you", function()
-	ok(has("Wuber/UI/Driver/Build.lua", "always starting [Wuber], so riders find you and get the addon."), "Build")
+	ok(has("Wuber/UI/Driver/State.lua", "always starting [Wuber], so riders find you and get the addon."), "State") -- (3.0.0: it moved there from Console.lua)
 end)
 
 test("words244 A5/A6: Earnings day and total views say riders asked", function()
 	local s = src("Wuber/UI/Driver/Earnings.lua")
 	ok(not s:find('"buyer", "buyers") .. " asked"', 1, true), "old plural still there")
 	ok(not s:find('"%d buyer asked"', 1, true) and not s:find('"%d buyers asked"', 1, true), "old words still there, as a key")
-	-- (localisation) the same words, now W.Plural's two whole keys: once in the day view (d.asks), once in the total view (tot.asks)
-	ok(s:find('W.Plural(N(d.asks) or 0, "%d rider asked", "%d riders asked")', 1, true), "riders asked in the day view")
+	-- (localisation) the same words, now W.Plural's two whole keys: once in the day view (a bar's tip), once in the total view (tot.asks)
+	ok(s:find('W.Plural(bar.asks, "%d rider asked", "%d riders asked")', 1, true), "riders asked in the day view")
 	ok(s:find('W.Plural(N(tot.asks) or 0, "%d rider asked", "%d riders asked")', 1, true), "riders asked in the total view")
 	local _, n = s:gsub('"%%d rider asked", "%%d riders asked"%)', "")
 	ok(n >= 2, "riders asked in day and total views: " .. n)
@@ -45,9 +45,9 @@ test("words244 A7: /wuber stats says riders seen", function()
 end)
 
 test("words244 A8: Do nothing tip says toast", function()
-	ok(has("Wuber/UI/Settings/Rows.lua", "the rider stays unblocked and you only get a toast."), "tip")
+	ok(has("Wuber/UI/Settings/Pages.lua", "the rider stays unblocked and you only get a toast."), "tip")
 end)
 
 test("words244 A9: raid alert says the crew captain left", function()
-	ok(has("Wuber/Drive/Raid.lua", "Raid summons stopped: the crew captain left the group."), "alert")
+	ok(has("Wuber/Drive/Raid.lua", "Raid summons stopped: the driver left the group."), "alert")
 end)

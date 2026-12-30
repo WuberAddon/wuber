@@ -1,4 +1,4 @@
--- (2.9.5, a player's report: "it feels like adware") Settings, Riding, "Only when I open it": nothing that offers something comes up
+-- (2.9.5, a player's report: "it feels like adware") Settings, Riding, "No pop-ups" ("Only when I open it" until 3.0): nothing that offers something comes up
 -- by itself. Rides, a place the player asked to be told about, new versions and an open driver's own notes still show.
 local T = ...
 local test, ok, eq = T.test, T.ok, T.eq
@@ -13,7 +13,7 @@ local function world(db)
 	return w, r, r.W, r.W.UI
 end
 
-local OFFERS = { "bird", "inflight", "news", "weekly", "wuberHour", "helperNudge", "getHelper", "mageTip", "eatsOffer" }
+local OFFERS = { "bird" } -- (3.0.0: the only offer card that is left; the others are gone)
 
 test("only when opened: off by default; on, every offer card is held with the reason quiet, off again they may come", function()
 	local w, r, W, UI = world()
@@ -31,9 +31,9 @@ test("only when opened: off by default; on, every offer card is held with the re
 	T.clean(w)
 end)
 
-test("only when opened: a ride, a payment, the crew, a raincheck and the window's own tips are never held by it", function()
+test("only when opened: a ride, a payment, the crew and the window's own tips are never held by it", function()
 	local w, r, W, UI = world({ onlyWhenOpened = true })
-	for _, what in ipairs({ "toastnow", "pay", "crew", "raincheck", "tip", "coach", "mini", "realmAsk" }) do
+	for _, what in ipairs({ "toastnow", "pay", "crew", "tip", "coach", "mini", "milestone", "rank" }) do
 		local may, why = UI.MayOpen(what)
 		ok(may and why ~= "quiet", what .. " may come: " .. tostring(why))
 	end

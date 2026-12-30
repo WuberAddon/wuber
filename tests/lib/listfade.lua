@@ -18,6 +18,8 @@ return function(H)
 	local S = H.state
 	local SLOP = 1.5
 	local DECOR = { "shadow", "glow", "halo", "shimmer", "spark" }
+	-- how much of the picture is empty at each edge (measured in the file; a few hundredths less, for its soft rim): the ring round a portal
+	local EMPTY = { runes_180 = 0.15, runes_362 = 0.15, runes_724 = 0.15 }
 	-- intended ellipses: { text pattern, why } (keep it short; prefer fs.wuberEllipsis on the label)
 	local ALLOW = {
 	}
@@ -82,7 +84,9 @@ return function(H)
 				local r = H.rect(obj)
 				if r and r.h > 0 and r.w > 0 then
 					-- what still shows of it: l, r, b, t, narrowed by each viewport in turn
-					local L, R, B, Tp = r.l, r.l + r.w, r.b, r.b + r.h
+					local file = type(S[obj].texture) == "string" and S[obj].texture:match("([^\\/]+)$")
+					local rim = r.h * (file and EMPTY[file] or 0)
+					local L, R, B, Tp = r.l + rim, r.l + r.w - rim, r.b + rim, r.b + r.h - rim
 					local hidden = false
 					for _, v in ipairs(clippers(obj)) do
 						if not H.visible(v) then hidden = true break end

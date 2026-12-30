@@ -15,12 +15,9 @@ local function steps(c, w, ids)
 end
 -- the page's totals line ("12 rides · 3g 20s · 4h open"), as the player reads it
 local function statsText(c)
-	local found
-	for _, wd in ipairs(c.widgets) do
-		local ok2, t = pcall(function() return wd.GetText and wd:IsShown() and wd:GetText() end)
-		if ok2 and type(t) == "string" and t:find("open$") and t:find("rides?") then found = t end
-	end
-	return found
+	local e = c.W.UI.drive.screens.earnings
+	local n = e and e.frame:IsVisible() and e.numbers.cells
+	return n and (n.rides.words:GetText() .. " · " .. n.gold.words:GetText() .. " · " .. n.open.words:GetText()) or nil
 end
 
 test("speed: opening Earnings again with nothing changed makes no widgets and allocates under its budget", function()

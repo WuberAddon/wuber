@@ -12,6 +12,7 @@ T.test("v292 pi FM.HomeSlot top clears st.tail when FM.State returns nil", funct
 		Left = function() return left end,
 		Safe = function(_, fn) return true, fn() end,
 		RowReason = function() return nil end,
+		Today = function() return nil end,
 	}
 
 	local s = FM.State()

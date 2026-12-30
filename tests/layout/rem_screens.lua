@@ -25,17 +25,9 @@ local function mod(w, name)
 	if ok and type(m) == "table" then return m end
 end
 
-local function upvalue(f, name)
-	if type(f) ~= "function" or not (debug and debug.getupvalue) then return nil end
-	for i = 1, 60 do
-		local n, v = debug.getupvalue(f, i)
-		if not n then return nil end
-		if n == name then return v end
-	end
-end
-
+-- (UI.Moments keeps the card it opened last there)
 local function rankCardFrame(w)
-	local f = w.UI and upvalue(w.UI.RankCard, "rankCard")
+	local f = w.UI and w.UI.state and w.UI.state.rankCard
 	if type(f) == "table" then return f end
 end
 
@@ -47,8 +39,16 @@ local function putBack(w)
 		if type(ch) == "table" then ch.rank = state.rank.old end
 		state.rank = nil
 	end
+	if state.fare then -- (left there, its line stood in the window of every later screen)
+		state.fare.ch.firstFare, state.fare.ch.firstFareSeen = state.fare.was, state.fare.seen
+		state.fare = nil
+	end
 	local f = rankCardFrame(w)
 	if f and f.IsShown and f:IsShown() and f.Close then pcall(f.Close, f, true) end
+	-- (3.0.0) and the line in the window that told of it
+	local M = mod(w, "UI.Moments")
+	if state.news and M and type(M.Acts) == "table" and type(M.Acts.dismiss) == "function" then pcall(M.Acts.dismiss, {}) end
+	state.news = nil
 	if state.guild then
 		rawset(state.guild.env, "IsInGuild", state.guild.was)
 		state.guild = nil
@@ -75,12 +75,9 @@ local function refresh(w)
 	if type(w.Driver) == "table" and type(w.Driver.RefreshNow) == "function" then pcall(w.Driver.RefreshNow) end
 end
 
--- earlier scenes leave their cards up (the What's new card is never hidden by the tour) and the driver shots before them
--- leave the big button and its mini list on the screen: the stage is cleared first. A rider scene is judged against the
+-- the driver shots before them leave the big button and its mini list on the screen: the stage is cleared first. A rider scene is judged against the
 -- phone alone: the big button is held away (its saved "shown" choice, put back by putBack) while the shot is up.
 local function clearStage(w, rider)
-	local WN = mod(w, "UI.WhatsNew")
-	if WN and type(WN.Hide) == "function" then pcall(WN.Hide) end
 	if not rider then return end
 	local okc, Cast = pcall(w.Mod, "Drive.Cast")
 	local b = okc and type(Cast) == "table" and type(Cast.btnDB) == "function" and Cast.btnDB() or nil
@@ -255,7 +252,7 @@ function X.install(L, W)
 			local cards = type(w.UI.state) == "table" and w.UI.state.cards
 			for _, key in ipairs({ "mia runner", "zebediah wolfeschlegelsteinhausen" }) do
 				local c = type(cards) == "table" and cards[key]
-				if not (c and c.rankChip and c.rankChip.IsShown and c.rankChip:IsShown()) then return "no rank chip on the row of " .. key end
+				if not (c and c.medal and c.medal.IsShown and c.medal:IsShown()) then return "no title medal on the row of " .. key end
 			end
 			return true
 		end })
@@ -268,7 +265,10 @@ function X.install(L, W)
 			rawset(env, "IsInGuild", function() return true end)
 			if not setSaved(w, { n = 10, seen = {} }) then return "no saved character" end
 			w.Fire("DRIVE_RANK", 10, 2, "Cabbie", true)
-			local f = rankCardFrame(w)
+			state.news = true
+			local M = mod(w, "UI.Moments")
+			if M then M.Acts.news() end -- (3.0.0: what a click on its line in the window does; the card does not come by itself)
+			local f = w.UI.state.rankCard
 			if not (f and f.IsShown and f:IsShown()) then return "the New title card did not show" end
 			if not (f.pill and f.pill.IsShown and f.pill:IsShown()) then return "the card has no Tell the guild pill (guild answer not seen)" end
 			return true
@@ -282,7 +282,10 @@ function X.install(L, W)
 			rawset(env, "IsInGuild", function() return true end)
 			if not setSaved(w, { n = 1, seen = {} }) then return "no saved character" end
 			local ch = w.Char and w.Char()
-			if type(ch) == "table" then ch.firstFare = { copper = 5000, who = "Dan" }; ch.firstFareSeen = nil end
+			if type(ch) == "table" then
+				if not state.fare then state.fare = { ch = ch, was = ch.firstFare, seen = ch.firstFareSeen } end
+				ch.firstFare = { copper = 5000, who = "Dan" }; ch.firstFareSeen = nil
+			end
 			local f = type(w.UI.FirstFareCard) == "function" and w.UI.FirstFareCard() or rankCardFrame(w)
 			if not (f and f.IsShown and f:IsShown()) then return "the First fare! card did not show" end
 			if not (f.pill and f.pill.IsShown and f.pill:IsShown()) then return "the card has no Tell the guild pill (guild answer not seen)" end

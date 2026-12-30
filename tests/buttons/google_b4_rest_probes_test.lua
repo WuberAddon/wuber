@@ -31,6 +31,7 @@ for _, row in ipairs(PROBES) do
 			local ctl = findControl(ctx, row.id, row.srcMatch)
 			ok(ctl ~= nil, "control found: " .. label .. " on " .. row.on)
 			local before = row.before and row.before(ctx, ctl, Lib) or {}
+			Lib.atPage(ctl)
 			ctx.c:clickOn(ctl.f)
 			ctx.w:advance(0.5)
 			row.check(ctx, before, ctl)

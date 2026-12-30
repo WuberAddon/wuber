@@ -10,16 +10,14 @@ test("r47 d5: AUD-176 Step 3 shows a Warlock ticked when she says Yes while it i
 	T.settle(w)
 	m.W.Drive.SetRunner(true)
 	T.openDrive(m)
-	m.W.Driver.ShowScreen("wizard") w:advance(1)
-	m:clickText("A Warlock friend") w:advance(0.5)
-	m:clickText("^Next$", { pattern = true }) w:advance(1)
-	m:clickText("^Send offers$", { pattern = true }) w:advance(3)
+	m.W.Drive.SetOpt("chooseCaster", true) -- (3.0.0: "Who summons?" is there only with it)
+	m.W.Drive.OfferCrew("Wanda Lock") w:advance(3)
 	ok(wd.W.Drive.pendingOffers and wd.W.Drive.pendingOffers[key("Mick Mage")], "control: Wanda got the crew card")
-	m:clickText("^Next$", { pattern = true }) w:advance(1) -- on to Step 3 before she answers
+	m.W.Driver.ShowScreen("wizard", 3) w:advance(1) -- on it before she answers
 	ok(#m:findText("Who summons%?") > 0, "control: Step 3 is open")
 	wd.W.Drive.AnswerOffer("Mick Mage", true) w:advance(4) -- she taps Yes
 	eq(table.concat(m.W.Drive.Summoners() or {}, ","), "wanda lock", "control: the engine made Wanda the summoner")
-	ok(#m:findText("main caster") > 0 and #m:findText("Tick at least one Warlock") == 0,
+	ok(#m:findText("summons first") > 0 and #m:findText("Tick at least one Warlock") == 0,
 		"Wanda is already the summoner but Step 3 shows her unticked and says 'Tick at least one Warlock': " .. T.list(m:visibleTexts()):sub(-330))
 	m:clickText("^Done$", { pattern = true }) w:advance(1)
 	eq(table.concat(m.W.Drive.Summoners() or {}, ","), "wanda lock", "Done on the stale Step 3 wiped the summoner")
@@ -31,6 +29,7 @@ test("r47 d5: AUD-176 a Warlock alone can still untick herself on Step 3 (the or
 	local a = w:addClient("Ada Lock", { spot = "Undercity", class = "WARLOCK", shards = 5 })
 	w:advance(15)
 	a.W.Char().wizard = true
+	a.W.Drive.SetOpt("chooseCaster", true)
 	T.openDrive(a)
 	a.W.UI.ShowDrive("wizard", 3)
 	w:advance(1)
@@ -62,6 +61,8 @@ test("r47 d5: AUD-176 the captain's own unsaved tick stays when a friend Warlock
 	c.W.Drive.OfferCrew("Fred Lock", "raid") w:advance(3) -- a raid pick summons, even beside a Warlock captain
 	ok(f.W.Drive.pendingOffers and f.W.Drive.pendingOffers[key("Cora Lock")], "control: Fred got the crew card")
 	c.W.Char().wizard = true
+	c.W.Drive.SetOpt("chooseCaster", true)
+	c.W.Char().summoners = {} -- (nothing saved yet)
 	c.W.UI.ShowDrive("wizard", 3) w:advance(1)
 	local wz = c.W.UI.drive.wizard
 	eq(wz.step, 3, "control: on Step 3")
@@ -72,9 +73,7 @@ test("r47 d5: AUD-176 the captain's own unsaved tick stays when a friend Warlock
 	eq(table.concat(wz.order, ","), c.W.myKey, "control: she ticked herself, not saved")
 	f.W.Drive.AnswerOffer("Cora Lock", true) w:advance(4)
 	eq(table.concat(wz.order, ","), c.W.myKey .. "," .. key("Fred Lock"), "both ticked, the captain first")
-	-- (the test harness does not clip the scrolled Step 3 page, so a click at Done would land on a bell pill
-	-- drawn below the scroll area: run the button's own click)
-	wz.next:GetScript("OnClick")()
+	c:clickOn(wz.next)
 	w:advance(1)
 	eq(table.concat(c.W.Drive.Summoners() or {}, ","), c.W.myKey .. "," .. key("Fred Lock"), "Done saved both")
 	T.clean(w)

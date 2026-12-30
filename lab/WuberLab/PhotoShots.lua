@@ -15,7 +15,7 @@
 --   L.PHOTO_SCREENS.
 -- (job 042) noChat: the chat frames out of the shot; check(W, view): a line for the tour log, at the shot;
 --   afterShot(W, more): after the shot (more: shots follow).
--- L.PhotoReset(W): before every screen and at the end: no tooltip, no raincheck card, no Wrapped
+-- L.PhotoReset(W): before every screen and at the end: no tooltip, no Wrapped
 -- story, the World view back to Here.
 -- Only Wuber's public names (W.*, W.UI.*, W.Driver.*, W.Drive.*, W.Mod) and table fields tests
 -- replace too; every demo value goes through K.stub (put back at the end) or into WuberDB (put back
@@ -155,7 +155,6 @@ local function openApp(W)
 	if not (fn(UI, "IsShown") and UI.IsShown()) then UI.Toggle(true) end
 	if fn(UI, "EndSplash") then pcall(UI.EndSplash) end
 	if fn(UI, "EndCoach") and type(UI.state) == "table" and UI.state.coaching then pcall(UI.EndCoach) end
-	if type(UI.state) == "table" then UI.state.frontDoorTried = true end
 	return true
 end
 
@@ -347,7 +346,11 @@ function L.PhotoReset(W)
 	local UI = type(W) == "table" and W.UI
 	if type(UI) ~= "table" then return end
 	local st = type(UI.state) == "table" and UI.state or {}
-	if type(st.rcOffer) == "table" and fn(st.rcOffer, "Hide") then st.rcOffer:Hide() end
+	-- (3.0.0) the login tip is a card of its own that stays till it is answered: it goes with its shot
+	local Tips = mod(W, "UI.Tips")
+	if Tips and fn(Tips, "Up") and Tips.Up() and fn(Tips, "Hide") then pcall(Tips.Hide) end
+	-- (one that had to step aside comes back by itself a second later, in a shot it is no part of: not during the tour)
+	if tour and Tips and type(Tips.state) == "table" then stub(Tips.state, "armed", false) end
 	local Wr = mod(W, "UI.Rider.Wrapped")
 	if Wr and fn(Wr, "Shown") and Wr.Shown() and fn(Wr, "Close") then pcall(Wr.Close) end
 	local Dec = mod(W, "UI.Driver.Decide")
@@ -450,7 +453,6 @@ end
 
 local function homeBase(W, drivers, mine)
 	if type(W.db) == "table" then W.db.coach, W.db.openMapHint, W.db.tipPct = true, true, 0 end
-	if type(W.UI) == "table" and type(W.UI.state) == "table" then W.UI.state.frontDoorTried = true end
 	riderHistory(W)
 	stub(W, "drivers", drivers or {})
 	stub(W, "incoming", {})
@@ -583,6 +585,7 @@ local function driverBase(W)
 	local DR, D, UI = W.Drive, W.Driver, W.UI
 	if type(DR) ~= "table" or type(D) ~= "table" then return "W.Drive / W.Driver are missing" end
 	if not fn(UI, "ShowDrive") then return "W.UI.ShowDrive is missing" end
+	D.settingUp = nil -- (3.0.0: this character's own setup page may have been up between two shots, and it stays up until it is left)
 	stub(W, "IsWarlock", function() return true end)
 	stub(W, "InGroup", function() return false end)
 	stub(DR, "Lock", function() return nil end)
@@ -628,7 +631,6 @@ local function driverBase(W)
 		if type(c) == "table" then c.wizard = true end
 	end
 	if type(W.db) == "table" then W.db.holdTip, W.db.coach = true, true end
-	if type(W.UI) == "table" and type(W.UI.state) == "table" then W.UI.state.frontDoorTried = true end
 	return true
 end
 
@@ -645,10 +647,31 @@ local function plan(DR, p)
 	if type(DR.Button) == "table" and fn(DR.Button, "Refresh") and not L.InCombat() then DR.Button.Refresh() end
 end
 
+-- (3.0.0) A driver's shot leaves its shift behind for the rest of the tour: open, with riders in it. Beside a rider's page the small
+-- console would stand with them, no driver would be suggested and no tip would come: for a rider's shot the shift is what it was before.
+-- For one of the Settings too: which shots came before it would decide whether the driving window stands beside it.
+local SHIFT = { "customers", "Sorted", "IsOpen", "SkipTarget", "DangerLevel", "Plan" }
+function L.PhotoRiderShot(W)
+	local t, DR = K.tour(), W.Drive
+	if not (t and t.shift) then return end
+	for _, key in ipairs(SHIFT) do
+		for _, s in ipairs(t.saved) do
+			if s[1] == DR and s[2] == key then
+				local v = s[3]
+				if type(v) == "function" or key == "customers" then shotStub(DR, key, v) end
+				break
+			end
+		end
+	end
+	if type(DR.Button) == "table" and fn(DR.Button, "Refresh") and not L.InCombat() then pcall(DR.Button.Refresh) end
+	if type(W.Driver) == "table" and fn(W.Driver, "SyncMini") then pcall(W.Driver.SyncMini) end
+end
+
 local function console(W, opts)
 	local DR, D, UI = W.Drive, W.Driver, W.UI
 	local base = driverBase(W)
 	if base ~= true then return base end
+	if K.tour() then K.tour().shift = true end
 	local cs = opts.queue or {}
 	local byKey = {}
 	for _, c in ipairs(cs) do byKey[c.key] = c end
@@ -733,9 +756,9 @@ local function earningsBase(W, mode)
 			end
 		end
 	end
-	if e and not empty then
-		e.range = "week"
-		if type(e.seg) == "table" and fn(e.seg, "SetValue") then e.seg:SetValue("week") end
+	if e then
+		e.range = empty and "today" or "week"
+		if type(e.seg) == "table" and fn(e.seg, "SetValue") then e.seg:SetValue(e.range) end
 	end
 	if e and type(e.update) == "function" then pcall(e.update) end
 	return true, e
@@ -868,33 +891,9 @@ local function wizardScreen(W)
 	return (type(w) == "table" and type(w.paint) == "function") and w or nil
 end
 
--- for this shot, the setup's enter also picks a step-one card (as a tap would), so Wuber's own first paint
--- shows it (a paint later, during the slide-in's alpha animation, would set alphas the game doesn't draw)
-local function pickOnEnter(W, choice)
-	local function wrap(w)
-		local enter = w.enter
-		if type(enter) ~= "function" then return end
-		shotStub(w, "enter", function(...)
-			enter(...)
-			if w.step == 1 then w.choice = choice end
-		end)
-	end
-	local w = wizardScreen(W)
-	if w then return wrap(w) end
-	local D = W.Driver
-	local maker = type(D) == "table" and type(D.screens) == "table" and D.screens.wizard
-	if type(maker) ~= "function" then return end
-	shotStub(D.screens, "wizard", function(...)
-		local s = maker(...)
-		if type(s) == "table" then wrap(s) end
-		return s
-	end)
-end
-
 -- the setup at a step (Wuber's own D.ShowScreen: enter, paint, slide in). Called from a shot's post, once the
 -- Drive tab's fade has settled (the setup's paint under it would set alphas the game doesn't draw).
-local function wizardAt(W, step, choice)
-	if choice then pickOnEnter(W, choice) end
+local function wizardAt(W, step)
 	if not W.UI.ShowDrive("wizard", step == 3 and 3 or nil) then return "no setup screen" end
 	if not wizardScreen(W) then return "no setup screen" end
 	return true
@@ -1415,22 +1414,6 @@ L.PHOTO_SCREENS = {
 		demoRide(W, "done", { unpaid = true })
 		return rider(W, "done")
 	end },
-	{ id = "raincheck", side = "rider", title = "A raincheck offered to the rider", run = function(W)
-		local R = W.Raincheck
-		if not (type(R) == "table" and fn(R, "Mine") and fn(W.UI, "RaincheckOffer")) then return "W.Raincheck.Mine / W.UI.RaincheckOffer are missing" end
-		homeBase(W, demoDrivers())
-		local t = epoch()
-		stub(R, "Mine", function()
-			return { { id = "labphotorc", state = "offered", driver = "Mia Runner", service = "Mia's Rides", cover = 5000, expires = t + 7 * 86400 } }
-		end)
-		local st = W.UI.state
-		if type(st) == "table" and type(st.rcSeen) == "table" then st.rcSeen.labphotorc = nil end
-		return rider(W, "home")
-	end,
-		post = function(W)
-			if not W.UI.RaincheckOffer() then return "no raincheck card" end
-			return true
-		end },
 	{ id = "trips", side = "rider", unfold = true, title = "Trips: level, milestones, habits", run = function(W) return L.PhotoTrips(W) end },
 	{ id = "wrapped", side = "rider", unfold = true, title = "Azeroth Wrapped: the story", run = function(W) return L.PhotoTrips(W) end,
 		post = function(W) return L.PhotoWrapped(W, false) end },
@@ -1442,16 +1425,16 @@ L.PHOTO_SCREENS = {
 		return openConsole(W)
 	end },
 	{ id = "button_summoning", side = "driver", unfold = true, title = "Big button: summoning", run = function(W)
-		return openConsole(W, { queue = summoningDan(W), plan = function(W) return { color = "wait", title = sayf(W, "Summoning %s", "Dan"), sub = "two clickers on the portal" } end })
+		return openConsole(W, { queue = summoningDan(W), plan = function(W) return { color = "wait", title = sayf(W, "Summoning %s", "Dan"), sub = say(W, "your crew clicks the portal") } end })
 	end },
 	{ id = "button_portal", side = "driver", unfold = true, title = "Big button: click the portal", run = function(W)
 		return openConsole(W, { queue = summoningDan(W, "vex ember"), plan = function(W) return { type = "macro", color = "alert", title = say(W, "CLICK THE PORTAL"), sub = sayf(W, "right-click the portal (%s is casting)", "Vex Ember") } end })
 	end },
 	{ id = "button_waiting", side = "driver", unfold = true, title = "Big button: waiting for the fare", run = function(W)
-		return openConsole(W, { plan = function(W) return { color = "wait", title = sayf(W, "Waiting for %s's %s", "Eve", gold(W, 5000, "50s")), sub = "Eve is here · waiting for the trade" } end })
+		return openConsole(W, { plan = function(W) return { color = "wait", title = sayf(W, "Waiting for %s's %s", "Eve", gold(W, 5000, "50s")), sub = say(W, "they open a trade with any of you and type the gold") } end })
 	end },
 	{ id = "console_closed", side = "driver", unfold = true, title = "Driver console: closed", run = function(W)
-		return console(W, { open = false, queue = {}, plan = function(W) return { color = "off", title = say(W, "Closed"), sub = "tap Open to take riders" } end })
+		return console(W, { open = false, queue = {}, plan = function(W) return { color = "off", title = say(W, "Closed"), sub = say(W, "Click here to start taking riders") } end })
 	end },
 	{ id = "menu_chat", side = "driver", title = "Row menu for a rider from chat: Send \"Get Wuber\"", run = function(W)
 		local D = W.Driver
@@ -1466,7 +1449,7 @@ L.PHOTO_SCREENS = {
 		if not fn(D, "ShowSheet") then return "W.Driver.ShowSheet is missing" end
 		local r = openConsole(W)
 		if r ~= true then return r end
-		if not D.ShowSheet("note", W.Drive.customers["dan rider"]) then return "no note sheet" end
+		if not D.ShowSheet("note", W.Drive.customers["dan rider"] or { name = "Dan Rider" }) then return "no note sheet" end
 		return true
 	end },
 	{ id = "row_marks", side = "driver", unfold = true, title = "Queue row with note and Gifted marks, and its tooltip", run = function(W)
@@ -1523,20 +1506,22 @@ L.PHOTO_SCREENS = {
 		if r ~= true then return r end
 		return driveScreen(W, "crew")
 	end },
-	-- (job 041) not a Warlock: the Drive tab's setup, a Warlock friend or your own Warlock (an alt) casts
-	{ id = "wizard_notlock", side = "driver", video = true, title = "Not a Warlock: the setup's first step, \"My own Warlock (multibox)\" picked",
+	-- (job 041) not a Warlock: the Drive tab's setup (3.0.0: one page), and the page that is there while the captain chooses who summons
+	{ id = "wizard_notlock", side = "driver", video = true, title = "Not a Warlock: the setup, one page and one button",
 		run = function(W)
-			local r = console(W, { open = false, queue = {}, plan = function(W) return { color = "off", title = say(W, "Closed"), sub = "tap Open to take riders" } end })
+			local r = console(W, { open = false, queue = {}, plan = function(W) return { color = "off", title = say(W, "Closed"), sub = say(W, "Click here to start taking riders") } end })
 			if r ~= true then return r end
 			notLock(W)
+			shotStub(W.Drive, "Crew", function() return {} end) -- (nobody helps yet: "You need a Warlock")
 			return true
 		end,
-		post = function(W) return wizardAt(W, 1, "multi") end },
+		post = function(W) return wizardAt(W, 1) end },
 	{ id = "wizard_summoner", side = "driver", video = true, title = "Not a Warlock: \"Who summons?\", two Warlocks of the crew ticked in order",
 		run = function(W)
-			local r = console(W, { open = false, queue = {}, plan = function(W) return { color = "off", title = say(W, "Closed"), sub = "tap Open to take riders" } end })
+			local r = console(W, { open = false, queue = {}, plan = function(W) return { color = "off", title = say(W, "Closed"), sub = say(W, "Click here to start taking riders") } end })
 			if r ~= true then return r end
 			notLock(W)
+			if fn(W.Drive, "ChoosesCaster") then shotStub(W.Drive, "ChoosesCaster", function() return true end) end
 			return true
 		end,
 		post = function(W) return wizardAt(W, 3) end },
@@ -1593,7 +1578,7 @@ L.PHOTO_SCREENS = {
 	{ id = "shift", side = "driver", title = "End-of-shift card: the fair split", run = function(W)
 		local D = W.Driver
 		if not fn(D, "ShowSheet") then return "W.Driver.ShowSheet is missing" end
-		local r = console(W, { open = false, queue = {}, plan = function(W) return { color = "off", title = say(W, "Closed"), sub = "tap Open to take riders" } end })
+		local r = console(W, { open = false, queue = {}, plan = function(W) return { color = "off", title = say(W, "Closed"), sub = say(W, "Click here to start taking riders") } end })
 		if r ~= true then return r end
 		-- (round 13, I11/I33) the demo shift as Wuber sums it from the demo log, and its fair split
 		local DR = W.Drive
@@ -1696,8 +1681,8 @@ L.PHOTO_SCREENS = {
 		if not W.UI.OpenHelp("settings") then return "the help page didn't open" end
 		return true
 	end },
-	-- Help's last part, "Something not working?" with its Report a bug pill (the page scrolled to its end)
-	{ id = "help_bug", side = "settings", unfold = true, title = "Help: Something not working? Report a bug (the page's end)", run = function(W)
+	-- Help's last part, "Got an idea?" with its Send feedback pill (the page scrolled to its end; Report a bug stood there until 3.0.0)
+	{ id = "help_bug", side = "settings", unfold = true, title = "Help: Got an idea? Send feedback (the page's end)", run = function(W)
 		local r = settings(W)
 		if r ~= true then return r end
 		if not fn(W.UI, "OpenHelp") then return "W.UI.OpenHelp is missing" end
@@ -1843,11 +1828,11 @@ L.PHOTO_GATED = {
 -- rows and its Pause / gauge / Close line. The words are Wuber's own (copied from Plan.lua, the demo
 -- names): the 20 Nov bug (a sub cut to one line, a shard gauge covered by the Resume pill) showed in
 -- exactly these, and no shot showed them. o: open (default true), paused, queue = "demo" | "none" |
--- "summoning", raid, cantpause (the "Warlocks pause" label), plan = { color, title, sub, type } or a function(W) returning one (the words are Wuber's, read at the shot).
+-- "summoning", raid, cantpause (nobody here may pause), plan = { color, title, sub, type } or a function(W) returning one (the words are Wuber's, read at the shot).
 L.PHOTO_FLOATS = {
-	{ "open", "Open, waiting for riders", { queue = "none", plan = function(W) return { title = say(W, "Open - waiting for riders"), sub = sayf(W, "%s to %s - whisper word: %s", gold(W, 5000, "50s"), "Undercity", "summon") } end } },
-	{ "paused", "Paused (the 20 Nov bug: Resume pill and the gauge)", { paused = true, queue = "none", plan = function(W) return { color = "wait", title = say(W, "Paused"), sub = say(W, "nobody new is invited: tap Resume") } end } },
-	{ "paused_queue", "Paused with a queue", { paused = true, plan = function(W) return { color = "wait", title = sayf(W, "Paused - %s waiting", 3), sub = say(W, "nobody new is invited: tap Resume") } end } },
+	{ "open", "Open, waiting for riders", { queue = "none", plan = function(W) return { title = say(W, "Open · waiting for riders"), sub = sayf(W, "%s to %s · whisper word: %s", gold(W, 5000, "50s"), "Undercity", "summon") } end } },
+	{ "paused", "Paused (the 20 Nov bug: Resume pill and the gauge)", { paused = true, queue = "none", plan = function(W) return { color = "wait", title = say(W, "Paused"), sub = say(W, "Click here to take riders again") } end } },
+	{ "paused_queue", "Paused with a queue", { paused = true, plan = function(W) return { color = "wait", title = sayf(W, "Paused · %s waiting", 3), sub = say(W, "Click here to take riders again") } end } },
 	{ "summon_sent", "Summon sent, waiting for them to accept", { queue = "summoning", plan = function(W) return { color = "wait", title = sayf(W, "Summon sent to %s", "Dan"), sub = say(W, "waiting for them to accept it") } end } },
 	{ "invited", "Invited, waiting for them to join", { plan = function(W) return { title = sayf(W, "Invited %s", "Dan"), sub = say(W, "waiting for them to join the group") } end } },
 	{ "arrived", "Arrived: waiting for the gold", { plan = function(W) return { color = "wait", title = sayf(W, "Waiting for %s's %s", "Eve", gold(W, 5000, "50s")), sub = say(W, "they open a trade with any of you and type the gold") } end } },
@@ -1863,14 +1848,14 @@ L.PHOTO_FLOATS = {
 	{ "crew_clicks", "Summoning: the crew clicks the portal", { queue = "summoning", plan = function(W) return { color = "wait", title = sayf(W, "Summoning %s", "Dan"), sub = say(W, "your crew clicks the portal") } end } },
 	{ "no_shards", "No Soul Shards", { shards = 0, plan = function(W) return { color = "wait", title = say(W, "No Soul Shards on this Warlock"), sub = sayf(W, "summon %s from another window", "Dan") } end } },
 	{ "lead", "Give lead", { plan = function(W) return { type = "macro", color = "go", title = sayf(W, "Give lead to %s", "Vex Ember"), sub = sayf(W, "click: makes %s the group leader, so riders get their invites", "Vex Ember") } end } },
-	{ "cantpause", "Open, a crew helper: Warlocks pause", { cantpause = true, helper = true, plan = function(W) return { title = say(W, "Open - waiting for riders"), sub = sayf(W, "%s to %s - whisper word: %s", gold(W, 5000, "50s"), "Undercity", "summon") } end } },
+	{ "cantpause", "A crew helper: wait here, Stop helping", { cantpause = true, helper = true, plan = function(W) return { title = say(W, "Wait here"), sub = say(W, "click the portal when it opens") } end } },
 	{ "combat", "Paused during combat", { plan = function(W) return { paused = true, color = "off", title = say(W, "Paused during combat"), sub = say(W, "the button works again after the fight") } end } },
-	{ "closed", "Closed with riders still listed: tap Open", { open = false, plan = function(W) return { color = "off", title = say(W, "Closed"), sub = say(W, "tap Open in Wuber's Drive tab"), below = say(W, "tap Open below") } end } },
+	{ "closed", "Closed with riders still listed: a click opens", { open = false, plan = function(W) return { color = "off", title = say(W, "Closed"), sub = say(W, "Click here to start taking riders") } end } },
 	{ "raid_summon", "Raid: summon, clickers, shards", { raid = true, plan = function(W) return summonPlan(W, "Dan", "click: calls the clickers, targets and casts", 12) end } },
-	{ "raid_paused", "Raid: paused", { raid = true, paused = true, plan = function(W) return { color = "wait", title = sayf(W, "Paused - %s waiting", 3), sub = say(W, "nobody is summoned: tap Resume") } end } },
+	{ "raid_paused", "Raid: paused", { raid = true, paused = true, plan = function(W) return { color = "wait", title = sayf(W, "Paused · %s waiting", 3), sub = say(W, "Click here to summon again") } end } },
 	{ "raid_wants", "Raid: raiders want a summon", { raid = true, plan = function(W) return { color = "wait", title = sayn(W, 3, "%d raider wants a summon", "%d raiders want a summon"), sub = say(W, "your summoners take them in turn") } end } },
 	{ "raid_idle", "Raid: nobody waiting", { raid = true, queue = "none", plan = function(W) return { title = say(W, "Raid summons - nobody waiting"), sub = say(W, "raiders say 123 in raid chat to ask") } end } },
-	{ "raid_stopped", "Raid: stopped (Start)", { raid = true, open = false, plan = function(W) return { color = "off", title = say(W, "Raid summons stopped"), sub = say(W, "tap Start in Wuber's Drive tab"), below = say(W, "tap Start below") } end } },
+	{ "raid_stopped", "Raid: stopped (Start)", { raid = true, open = false, plan = function(W) return { color = "off", title = say(W, "Raid summons stopped"), sub = say(W, "Click here to start raid summons") } end } },
 }
 
 local function floating(W, o)
@@ -1880,7 +1865,7 @@ local function floating(W, o)
 	local r = console(W, { open = o.open ~= false, queue = q, plan = o.plan })
 	if r ~= true then return r end
 	-- the demo agrees with the title: no shards means the gauge says 0; a crew helper is not a
-	-- Warlock (no shards of its own, the Warlocks' gauge, "Warlocks pause"). driverBase resets these next shot.
+	-- Warlock (3.0.0: only "Stop helping" and the way to the main window). driverBase resets these next shot.
 	if o.shards ~= nil then
 		stub(DR, "Shards", function() return o.shards end)
 		stub(DR, "Crew", function() return crewList(W, nil, o.shards) end)

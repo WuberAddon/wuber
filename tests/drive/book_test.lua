@@ -4,6 +4,7 @@
 -- windows (addon whispers to trusted crew only; anyone else is ignored).
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
+local P = dofile(T.dir .. "/lib/player.lua")(T) -- what the player sees and presses
 
 local ANA, BEA, CAL, DAN, EVE = "Ana Smith", "Bea Jones", "Cal Brown", "Dan Miller", "Eve Night"
 local SPOT = "Undercity"
@@ -90,7 +91,7 @@ test("drive.book: Get Wuber: the new default reaches a driver without words of t
 	end
 end)
 
-test("drive.book: notes, the Gifted stamp (once), facts from the log, the Customers list (search, latest ride first)", function()
+test("drive.book: notes, the date of the last gift, facts from the log, the Customers list (search, latest ride first)", function()
 	local w = H.NewWorld({})
 	local a = w:addClient(ANA, { spot = SPOT, class = "WARLOCK" })
 	w:advance(2)
@@ -110,11 +111,13 @@ test("drive.book: notes, the Gifted stamp (once), facts from the log, the Custom
 	ok(DR.SetNote(DAN, string.rep("x", 300)))
 	eq(#DR.BookEntry(DAN).note, 200, "200 bytes at most")
 	local okG, at = DR.SetGifted(DAN)
-	ok(okG, "gifted") ok(at and at >= t0, "stamped now")
+	ok(okG, "gifted") ok(at and at >= t0, "dated now")
+	w:advance(90)
 	local again, was = DR.SetGifted(DAN)
-	eq(again, false, "never twice") eq(was, at, "says when")
+	eq(again, true, "every gift counts") ok(was >= at + 90, "the new date") -- (3.0.0: it was the first one for ever)
+	at = was
 	ok(DR.SetNote(DAN, ""), "cleared")
-	eq(DR.BookEntry(DAN).note, nil, "no note") eq(DR.BookEntry(DAN).gift, at, "the stamp stays")
+	eq(DR.BookEntry(DAN).note, nil, "no note") eq(DR.BookEntry(DAN).gift, at, "the date stays")
 	DR.SetNote(CAL, "met in Org")
 	local list = DR.Customers()
 	eq(#list, 3, "Dan, Eve (rides) and Cal (a note)")
@@ -258,6 +261,7 @@ test("drive.book: (round 12) Get Wuber never goes to a rider Wuber knows has the
 	-- the chat-only rider still gets the offer, sent by the driver's click only, once
 	eq(DR.GetAppState(dan), "ok", "a chat rider without the app may be asked")
 	ok(DR.AskGetApp(dan), "picked for Dan")
+	DR.Button.Refresh() -- (its words first: a click does only what they say)
 	press(a)
 	w:advance(2)
 	for _ = 1, 3 do
@@ -298,13 +302,10 @@ test("drive.book: (round 12) e2e - a note saved in the Note sheet reaches my own
 	-- Ana's own window saves the note through the sheet, as Tester would
 	T.openDrive(ana)
 	w:advance(1)
-	local D = ana.W.Driver
-	D.ShowSheet("note", { name = ROCKS })
+	ok(ana.W.Driver.ShowSheet("note", { name = ROCKS }), "the Note sheet opens")
 	w:advance(1)
-	local sh = D.ui.sheets.note
-	ok(sh and sh.frame.open, "the Note sheet")
-	sh.field:SetText("Tips well, always Org")
-	ana:click(sh.save)
+	ana:type(P.box(ana) or error("the Note sheet has no box to type in"), "Tips well, always Org", false)
+	ana:clickOn(P.button(ana, "Save") or error("the Note sheet has no Save button: " .. P.words(ana)))
 	w:advance(20)
 	eq(ana.W.Drive.BookEntry(ROCKS).note, "Tips well, always Org", "saved on Ana")
 	-- Bea (marked "My own account" both ways) has it, in her Customers list too
@@ -409,13 +410,16 @@ test("drive.book: sync - an older note never wins, a record without a gift never
 	DR.SetGifted(DAN)
 	w:advance(10)
 	local rec = DR.BookEntry(DAN)
+	local was = rec.gift
 	-- an old record from Bea (a crew window): older note, no gift
 	ok(DR.BookHeard("BKR", key(BEA), BEA, { "BKR", "1", "99", DAN, tostring(rec.noteAt - 100), "", "", "1/1", "old" }))
 	eq(DR.BookEntry(DAN).note, "now", "the older note lost")
 	eq(DR.BookEntry(DAN).gift, rec.gift, "the gift stayed")
-	-- a later gift date never replaces the first one
+	-- the last gift counts: a later date is taken, an earlier one never
 	DR.BookHeard("BKR", key(BEA), BEA, { "BKR", "1", "100", DAN, "", tostring(rec.gift + 500), "", "1/1", "" })
-	eq(DR.BookEntry(DAN).gift, rec.gift, "the first stamp is kept")
+	eq(DR.BookEntry(DAN).gift, was + 500, "the later gift")
+	DR.BookHeard("BKR", key(BEA), BEA, { "BKR", "1", "101", DAN, "", tostring(was - 500), "", "1/1", "" })
+	eq(DR.BookEntry(DAN).gift, was + 500, "not the earlier one")
 	T.clean(w)
 end)
 

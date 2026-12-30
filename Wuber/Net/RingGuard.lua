@@ -32,11 +32,13 @@
 -- The limits, each at least twice what an honest client can send to one receiver in a minute (figures from the code):
 --   whisper  K.WHISPER_PER_MIN 56  honest 23: a driver's D pushes 12 (a changed beacon goes to a rider at most once per
 --            NETK.BEACON_GAP 5 s), a Q 2 (NETK.Q_GAP 45 s per driver), a flight price F 1 (NETK.FLY_GAP 60 s), an X 1,
---            a K 1 (NETK.GOSSIP_PEER_GAP 600 s), a bounty W 1 (Bounty SENDER_GAP 60 s), a Clickers offer H 1 (OFFER_GAP
---            60 s), the Eats position to the other party O or E 4 (EATS POSITION_EVERY 15 s)
+--            a K 1 (NETK.GOSSIP_PEER_GAP 600 s), a bounty W 1 (Bounty SENDER_GAP 60 s), an offer
+--            to click H 1 (Clickers OFFER_GAP 60 s), the Eats
+--            position to the other party O or E 4 (EATS POSITION_EVERY 15 s)
 --   channel  K.CHANNEL_PER_MIN 40  honest 20: a beacon D 12 (NETK.BEACON_GAP 5 s, the community copy goes by its own
---            channel), a Q 3 (NETK.PING_GAP 20 s), an X 1, a bounty W 1 (Bounty GAP 60 s), Clickers H 2 (GAP 60 s: an
---            ask and a verb), the Eats courier beacon E 1 (BEACON_EVERY 60 s)
+--            channel), a Q 3 (NETK.PING_GAP 20 s), an X 1, a bounty W 1 (Bounty GAP 60 s), Clickers H 2
+--            (GAP 60 s: an ask and a verb), the Eats
+--            courier beacon E 1 (BEACON_EVERY 60 s)
 -- These honest figures come from the constants in the code, added up as if one client did everything at its fastest
 -- at once; none of them was measured in the game.
 --   route    K.ROUTE_PER_MIN 6     honest 3: a Q and a K to the guild and to the group, each at most once per
@@ -82,7 +84,7 @@ local K = {
 Mod.K = K
 
 -- The kinds of a ride in progress. R request, A accept, N decline, C cancel, S stage, T rating, P queue place, B booked
--- elsewhere; and the kinds added by W.NetKind that belong to a ride: G portal tracker, V raincheck, L landed, Y summon
+-- elsewhere; and the kinds added by W.NetKind that belong to a ride: G portal tracker, V no summon here, L landed, Y summon
 -- accepted, J scroll hop. Everything else (D X Q K F M, W bounty, H, E, O ...) is a discovery kind.
 local RIDE_KINDS = { R = true, A = true, N = true, C = true, S = true, T = true, P = true, B = true,
 	G = true, V = true, L = true, Y = true, J = true, U = true }
@@ -227,7 +229,7 @@ function Mod.drop(key, kind, chan)
 	if type(key) ~= "string" or type(kind) ~= "string" then return false end
 	local t = now()
 	count.seen = count.seen + 1
-	if RIDE_KINDS[kind] then
+	if RIDE_KINDS[kind] and chan ~= "CHANNEL" then -- (3.0.0: a ride is spoken of in whispers; a word on the channel counts as every other there)
 		local e = touch(key, t)
 		if protected(key) then
 			local ceiling = K.RIDE_PER_MIN * K.PROTECTED_FACTOR

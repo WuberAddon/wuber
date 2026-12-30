@@ -505,22 +505,6 @@ test("a place in the driver's line stays when the driver is left out", function(
 		end
 	end)
 end)
-test("a raincheck already given can be used when its driver is left out", function()
-	justBefore(20, function(e, what)
-		local W = e.r.W
-		if what == "agree" then
-			W.db.rainchecks = { abcd1234 = { driverKey = W.Key(DRV), driver = DRV, addr = DRV, service = DRV, cover = 20000, expires = e.r.env.time() + 86400, state = "active",
-				rideId = "old1", at = e.r.env.time() - 600 } }
-			local id, cover = W.Raincheck.ForDriver(Eyes.row(e, DRV))
-			eq(id, "abcd1234", "setup: the rider holds a paid raincheck of this driver")
-			eq(cover, 20000, "setup: worth")
-		elseif what == "end" then
-			local ride, why = W.RequestRide(W.Key(DRV))
-			ok(ride, "the raincheck cannot be used: " .. tostring(why))
-			eq(ride.voucher, "abcd1234", "the request names it")
-		end
-	end)
-end)
 
 ---------------------------------------------------------------------------
 -- Every place that shows a driver says the same

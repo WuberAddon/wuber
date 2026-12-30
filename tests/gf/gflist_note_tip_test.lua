@@ -28,7 +28,11 @@ end
 test("gf note tip 1: hovering the big note shows the steps under the button's name", function()
 	local w, d, sh = sheet("Orgrimmar")
 	local WD = d.W.GroupFinder.DRAFT_WORDS
-	d:hoverOn(sh.note)
+	-- (3.0.0: the whole card has the tooltip, and lets clicks through. The fake game's mouse passes by such a frame, the real one does not)
+	local over
+	for _, k in ipairs({ sh.card:GetChildren() }) do if k.wuberTip then over = k end end
+	ok(over and over:IsVisible() and math.abs(over:GetWidth() - sh.card:GetWidth()) < 1 and math.abs(over:GetHeight() - sh.card:GetHeight()) < 1, "the tooltip's area is the card with the note")
+	over:GetScript("OnEnter")(over)
 	w:advance(0.5)
 	local card = d.env.WuberTip
 	ok(card and card:IsShown(), "a tip card is up over the note")

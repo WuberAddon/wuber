@@ -227,7 +227,7 @@
   if (bark) {
     var f = function (n) { return (bark.querySelector("[name=" + n + "]").value || "").trim(); };
     var build = function () {
-      var place = f("place") || "Orgrimmar", price = f("price") || "50s", word = f("word") || "summon";
+      var place = f("place") || "Orgrimmar", price = f("price") || "1g", word = f("word") || "summon";
       bark.querySelector("#bark-ad").textContent = "WTS summons to " + place + ", " + price + ". Whisper me \"" + word + " " + place.toLowerCase().split(" ")[0] + "\". Pay after you land. [Wuber]";
       bark.querySelector("#bark-reply").textContent = "Hi, summon to " + place + " is " + price + ". Accept my invite, then click the portal when it pops up. Pay in the trade window after you land.";
       bark.querySelector("#bark-macro").textContent = "/cast Ritual of Summoning\n/p Summoning %t to " + place + ". Clickers, please click the portal.";

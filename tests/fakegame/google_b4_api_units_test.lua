@@ -61,9 +61,9 @@ test("b4 api units: every row matches logged-in fake game presence and return sh
 	local shapes = {
 		AcceptGroup = function(fn) eq(fn(), nil, "AcceptGroup returns nil") end,
 		DeclineGroup = function(fn) eq(fn(), nil, "DeclineGroup returns nil") end,
-		["C_PartyInfo.UninviteUnit"] = function(fn) eq(type(fn), "function", "C_PartyInfo.UninviteUnit is function") end,
 		["C_PartyInfo.InviteUnit"] = function(fn) eq(type(fn), "function", "C_PartyInfo.InviteUnit is function") end,
 		["C_PartyInfo.LeaveParty"] = function(fn) eq(fn(), nil, "C_PartyInfo.LeaveParty returns nil") end,
+		["C_PartyInfo.UninviteUnit"] = function(fn) eq(type(fn), "function", "C_PartyInfo.UninviteUnit is function") end,
 		["C_PartyInfo.PromoteToLeader"] = function(fn) eq(fn("player"), nil, "C_PartyInfo.PromoteToLeader returns nil") end,
 		["C_Spell.GetSpellCooldown"] = function(fn)
 			local t = fn(698)

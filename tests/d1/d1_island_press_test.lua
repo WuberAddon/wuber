@@ -3,7 +3,7 @@
 -- This test fails on today's code (0 clicks) and passes with the one-line fix: T.Press(ph.island) after its OnClick in Phone.lua.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
-local CLICK = 856
+local CLICK = "Interface\\AddOns\\Wuber\\Media\\sound\\tap.ogg"
 
 local function clicks(c, from)
 	local n = 0

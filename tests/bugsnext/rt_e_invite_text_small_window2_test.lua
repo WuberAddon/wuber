@@ -35,7 +35,7 @@ local function notCut(wh)
 	local probe = assert(loadfile(H.root .. "/tests/layout/probe.lua"))(H)
 	for _, sc in ipairs(Fit.SIZES) do
 		local cfg = wh .. "@" .. tostring(sc) .. ",ui1"
-		local hits = probe(cfg, { "settings_invite" }, "^Rows%.lua:%d+", "cut")
+		local hits = probe(cfg, { "settings_invite" }, { "^Rows%.lua:%d+", "^Pages%.lua:%d+" }, "cut") -- (Pages: the Driving rows)
 		local said = {}
 		for _, h in ipairs(hits) do said[#said + 1] = h.shot .. " " .. tostring(h.what) end
 		eq(table.concat(said, "; "), "", cfg .. ": no line is cut short")

@@ -40,11 +40,6 @@ return function(Hunt)
 		end
 		local st = settingsUp(ctx)
 		if not st then ctx:cannot("/wuber help did not open Settings") end
-		local offer
-		pcall(function() offer = ui(ctx).rcOffer end)
-		if offer and offer.IsShown and offer:IsShown() then
-			ctx:na("the rain check offer card is up over Settings until the player answers it")
-		end
 		if section and type(ctx.W.UI.OpenSettings) == "function" then
 			ctx.W.UI.OpenSettings(section)
 			ctx:advance(1)
@@ -264,35 +259,32 @@ return function(Hunt)
 
 	Hunt.promise{
 		id = "b4settings.window_size_slider_and_reset", area = "Settings",
-		text = "Changing Window size in Settings > This window scales the window, and clicking Reset puts it back to its usual size with an Undo option.",
-		source = "Wuber/UI/Settings/Panel.lua:451,495 (Window size and Reset tooltips); docs/PLAYER-GUIDE.md (Undo button)",
+		text = "Picking a Size in Settings > Look and size scales the window, and clicking Reset puts it back to its usual size with an Undo option.",
+		source = "Wuber/UI/Settings/ThemePicker.lua (the rows Size and Reset); docs/PLAYER-GUIDE.md (Undo button)",
 		kind = "scenario",
 		when = function(sit) return is(sit, "combat", "no") end,
 		check = function(ctx)
 			if ctx.me.player.combat then ctx:na("in combat") end
 			local st = openSettings(ctx, "window")
-			local sl, rst = st.controls.scale, st.controls.resetPos
-			if not (sl and rst) then ctx:cannot("no Window size slider or Reset button") end
-			sl:SetValue(1.4)
-			local up = sl:GetScript("OnMouseUp")
-			if up then up(sl) end
+			local seg, rst = st.controls.sizeChoice, st.controls.resetPos
+			if not (seg and seg.buttons and rst) then ctx:cannot("no Size row or Reset button") end
+			local small
+			for _, b in ipairs(seg.buttons) do if b.value == "small" then small = b end end
+			press(ctx, small)
 			ctx:advance(0.4)
-			ctx:note("set Window size to 140%")
-			if math.abs((ctx.W.db.scale or 1) - 1.4) > 0.05 then
-				ctx:fail(("You set Window size to 140%% and the saved scale is %s."):format(tostring(ctx.W.db.scale)))
+			ctx:note("click Small")
+			if ctx.W.db.scale ~= ctx.W.UI.SIZES.small then
+				ctx:fail(("You pick Small and the saved scale is %s."):format(tostring(ctx.W.db.scale)))
 			end
 			press(ctx, rst)
 			ctx:advance(0.8)
-			ctx:note("click Reset beside Window size")
+			ctx:note("click Reset beside Size")
 			if ctx.W.db.scale ~= nil then
-				ctx:fail(("You click Reset beside Window size and the saved scale is still %s."):format(tostring(ctx.W.db.scale)))
+				ctx:fail(("You click Reset beside Size and the saved scale is still %s."):format(tostring(ctx.W.db.scale)))
 			end
-			local winScale = ui(ctx).win and ui(ctx).win:GetScale() or 1
-			if math.abs((sl.value or 0) - winScale) > 0.05 then
-				ctx:fail(("You click Reset beside Window size and the slider still reads %.2f while the window scale is %.2f."):format(tonumber(sl.value) or 0, tonumber(winScale) or 0))
-			end
+			if seg.value == "small" then ctx:fail("You click Reset beside Size and the row still reads Small.") end
 			if not (type(ctx.W.UI.UndoPending) == "function" and ctx.W.UI.UndoPending()) then
-				ctx:fail("You click Reset after changing Window size and no Undo option appears.")
+				ctx:fail("You click Reset after picking a Size and no Undo option appears.")
 			end
 		end,
 	}
@@ -334,38 +326,6 @@ return function(Hunt)
 			ctx:note("click Reset beside Wide pages")
 			if fw.value ~= "auto" then
 				ctx:fail(("You click Reset beside Wide pages and it stays on \"%s\" instead of Auto."):format(tostring(fw.value)))
-			end
-		end,
-	}
-
-	Hunt.promise{
-		id = "b4settings.help_show_a_tip", area = "Settings",
-		text = "Clicking Show a tip on the Help page shows a tip on the Ride tab (or tells you in chat why none can show right now).",
-		source = "Wuber/UI/Settings/Panel.lua:980 (Show a tip tooltip)",
-		kind = "scenario",
-		when = function(sit) return is(sit, "combat", "no") and is(sit, "ride", "none") end,
-		check = function(ctx)
-			if ctx.me.player.combat then ctx:na("in combat") end
-			local st = openSettings(ctx)
-			if not (ctx.W.UI.OpenHelp and ctx.W.UI.OpenHelp("settings")) then ctx:cannot("Help did not open") end
-			ctx:advance(0.8)
-			ctx:note("open Help")
-			if ctx.W.UI.ScrollHelp then
-				ctx.W.UI.ScrollHelp(-20)
-				ctx:advance(1.2)
-			end
-			local tipBtn = st.help and st.help.tip
-			if not (tipBtn and ctx:visible(tipBtn)) then ctx:cannot("no Show a tip button on Help") end
-			local chat0 = #(ctx.me.chatLines or {})
-			press(ctx, tipBtn)
-			ctx:advance(1.2)
-			ctx:note("click Show a tip")
-			local tipsMod = ctx:mod("UI.Tips")
-			local card = tipsMod and type(tipsMod.Card) == "function" and tipsMod.Card()
-			local tipShown = card and ctx:visible(card) == true
-			local printed = #(ctx.me.chatLines or {}) > chat0
-			if not tipShown and not printed then
-				ctx:fail("You click Show a tip on the Help page and neither a tip card nor a chat message appears.", onScreen(ctx))
 			end
 		end,
 	}
@@ -429,8 +389,8 @@ return function(Hunt)
 
 	Hunt.promise{
 		id = "b4settings.hidden_drivers_show_all", area = "Settings",
-		text = "When you have hidden a driver, Settings > Riding shows \"Hidden drivers\" with a \"Show all\" button that unhides them.",
-		source = "Wuber/UI/Settings/Panel.lua:197-208 (Hidden drivers tooltip)",
+		text = "When you have hidden a driver, Settings > Riding shows \"Blocked drivers\" with a \"Unblock all\" button that unhides them.",
+		source = "Wuber/UI/Settings/Panel.lua:197-208 (Blocked drivers tooltip)",
 		kind = "scenario",
 		when = function(sit) return is(sit, "combat", "no") end,
 		check = function(ctx)
@@ -442,13 +402,13 @@ return function(Hunt)
 			ctx.W.Fire("SETTINGS", "hidden")
 			local st = openSettings(ctx, "riding")
 			if not (st.hiddenRow and ctx:visible(st.hiddenRow)) then
-				ctx:fail("You have a hidden driver, open Settings > Riding, and the \"Hidden drivers\" Show all button is not shown.", onScreen(ctx))
+				ctx:fail("You have a hidden driver, open Settings > Riding, and the \"Blocked drivers\" Unblock all button is not shown.", onScreen(ctx))
 			end
 			press(ctx, st.hiddenRow)
 			ctx:advance(0.6)
-			ctx:note("click Show all under Hidden drivers")
+			ctx:note("click Unblock all under Blocked drivers")
 			if next(ctx.W.db.hidden or {}) ~= nil then
-				ctx:fail("You click Show all under Hidden drivers and the hidden driver is still hidden.")
+				ctx:fail("You click Unblock all under Blocked drivers and the hidden driver is still hidden.")
 			end
 		end,
 	}

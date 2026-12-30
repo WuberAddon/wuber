@@ -19,4 +19,6 @@
 tests/fixtures/test-times.txt merge=wuber-test-times
 tests/locale/fit_known.lua merge=wuber-fit-known
 tests/locale/fit_coverage.txt merge=wuber-fit-coverage
+# released versions for the /reload proof (tools/reload-pack.py): written by a tool, never read in a diff
+tests/fixtures/reload/*.pack text eol=lf -diff linguist-generated
 tests/tools/merge_drivers_data/*.tar.xz binary

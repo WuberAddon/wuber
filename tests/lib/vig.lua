@@ -9,6 +9,8 @@
 --                              game says "No player named", and the row of a driver whose whispers bounce goes, rightly.)
 --   V.hear(w, r, name, o)      r hears a D of that name; o: flag, held, ver, price, count, rs (false: no ruleset), chat, order
 --   V.prove(w, r, name, text, o)   r hears a VG of that name with this proof; o: stamp
+--   V.apart(seed, fn, ...)     fn(...) while Net.Vig draws its waits from a generator of its own: everything else then draws the same
+--                              numbers with marks and without, so two runs of one scene can be compared
 local dir = debug.getinfo(1, "S").source:sub(2):gsub("\\", "/"):match("^(.*)/lib/[^/]*$") or "tests"
 local P = dofile(dir .. "/lib/vig_proofs.lua")
 local V = { proof = P.proof }
@@ -73,6 +75,22 @@ function V.prove(w, r, name, text, o)
 	local W = r.W
 	w:inject(name, W.Encode("VG", "2", o and o.stamp or W.Mod("Net.Vig").stamp(text, W.Key(name)), text:sub(1, 60), text:sub(61, 120), text:sub(121)), "WHISPER", r)
 	w:advance(1)
+end
+
+function V.apart(seed, fn, ...)
+	local own, x = math.random, seed
+	math.random = function(a, b)
+		if debug.getinfo(2, "S").source:find("Net[/\\]Vig%.lua$") then
+			x = (x * 16807) % 2147483647
+			return x / 2147483647
+		end
+		if b then return own(a, b) elseif a then return own(a) end
+		return own()
+	end
+	local out = { pcall(fn, ...) }
+	math.random = own
+	if not out[1] then error(out[2], 0) end
+	return unpack(out, 2)
 end
 
 return V

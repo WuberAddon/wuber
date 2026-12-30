@@ -43,7 +43,7 @@ test("r30 fb clickguards: Paused: a row click does not invite, after Resume it d
 	eq(DR.ClickInvites(c), false, "no click invite while Paused")
 	rowClick(w, a, c)
 	eq(invitesTo(w, DAN), 0, "the console says Paused: nobody new is invited, yet the click invited Dan")
-	eq(DR.Plan().sub, "nobody new is invited: tap Resume", "the big button says Paused")
+	eq(DR.Plan().sub, "Click here to take riders again", "the big button says Paused")
 	DR.SetPaused(false)
 	w:advance(2)
 	eq(invitesTo(w, DAN), 0, "Resume alone does not invite with the switch off")

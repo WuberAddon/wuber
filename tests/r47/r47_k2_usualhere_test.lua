@@ -1,6 +1,9 @@
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 
+-- the usual ride's button (3.0.0: the gold button at the foot)
+local function offered(s) return H.visible(s.main) and s.main.mode == "usual" end
+
 local function home(spot)
 	local w = T.newWorld()
 	local d = T.driver(w, T.ANITA, { spot = "Undercity" })
@@ -27,12 +30,12 @@ end
 test("r47 k2: control, standing in Orgrimmar the usual Undercity driver is offered", function()
 	local w, r, W, s = home("Orgrimmar")
 	eq(W.AlreadyAt("Undercity"), nil, "not in Undercity")
-	ok(H.visible(s.usual), "the Your usual card shows: " .. T.list(r:visibleTexts()):sub(1, 200))
+	ok(offered(s), "Your usual is offered: " .. T.list(r:visibleTexts()):sub(1, 200))
 end)
 
 test("r47 k2: standing in Undercity, Home does not offer 'Your usual' ride to Undercity", function()
 	local w, r, W, s = home("Undercity")
 	ok(W.AlreadyAt("Undercity") ~= nil, "control: the rider is standing in Undercity")
-	ok(not H.visible(s.usual), "Home offers the gold usual card (" .. tostring(s.usual.title:GetText()) .. ") for the city the rider is standing in: " .. T.list(r:visibleTexts()):sub(1, 200))
+	ok(not offered(s), "Home offers the usual ride (" .. tostring(s.main.label:GetText()) .. ") for the city the rider is standing in: " .. T.list(r:visibleTexts()):sub(1, 200))
 	T.clean(w)
 end)

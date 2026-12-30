@@ -4,7 +4,7 @@ local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
 local HEADING = "Heard in chat"
-local NOTE = "Not Wuber drivers. Wuber only read what they wrote in public chat and can't check it."
+local NOTE = "Not Wuber drivers. Wuber can't check what they wrote in public chat."
 local SWITCH = "Show sellers heard in chat"
 
 local function has(r, needle)
@@ -76,7 +76,7 @@ test("heard 263: shown when no Wuber driver is open, hidden when a Wuber driver 
 	T.clean(w)
 end)
 
-test("heard 263: Settings switch is renamed and visible in Simple mode", function()
+test("heard 263: Settings switch is renamed; a row of Advanced mode (3.0.0)", function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR)
 	T.settle(w)
@@ -87,6 +87,9 @@ test("heard 263: Settings switch is renamed and visible in Simple mode", functio
 	r.W.UI.OpenSettings("riding")
 	w:advance(1)
 	ok(r.W.UI.settings.controls.heardSellers ~= nil, "heardSellers control exists")
+	ok(not has(r, SWITCH), "not in Simple")
+	r.W.SetAdvanced(true)
+	w:advance(1)
 	ok(has(r, SWITCH), "new label 'Show sellers heard in chat' is shown")
 	eq(has(r, "(preview)"), nil, "no '(preview)' suffix")
 	T.clean(w)

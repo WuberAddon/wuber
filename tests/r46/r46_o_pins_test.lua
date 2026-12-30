@@ -16,6 +16,19 @@ local function has(got, text)
 	return false
 end
 
+-- (3.0.0) the zone map stands beside the drivers in the wide window: no strip over them any more
+local function widen(w, r)
+	r.wide = true
+	r.W.UI.Fold.Apply()
+	if not r.W.UI.Fold.IsUnfolded() then r.W.UI.Fold.Toggle() end
+	w:advance(1)
+	r.W.Mod("UI.Rider.WorldMap").Show("here")
+	w:advance(1)
+	r.W.UI.RefreshNow()
+	w:advance(0.5)
+	return r.W.UI.state.screens.home.map
+end
+
 local function homeWith(state)
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR, { spot = "Tarren Mill" })
@@ -27,8 +40,8 @@ local function homeWith(state)
 		team = 3, queue = 0, service = "Mia's Rides", heard = r.env.GetTime(), mapID = mapID, x = 0.5, y = 0.5 }
 	W.UI.Toggle(true)
 	w:advance(3)
-	W.UI.RefreshNow()
-	w:advance(0.5)
+	if W.UI.state.coaching then W.UI.EndCoach() end -- (the first-open tips keep the window narrow)
+	widen(w, r)
 	return w, r, W
 end
 

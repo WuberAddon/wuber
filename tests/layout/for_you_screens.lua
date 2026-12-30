@@ -70,7 +70,9 @@ function X.install(L, W)
 		if opts.simple then
 			if not (s.where and s.where:IsVisible()) then return "Where to? view not visible" end
 		elseif opts.expectRow then
-			if not (s.forYou and s.forYou:IsVisible()) then return "Next stop row not visible" end
+			local row = s.forYou
+			for _, f in ipairs({ s.content:GetChildren() }) do if f.chips and f:IsVisible() then row = f end end -- (3.0.0: a block of the page)
+			if not (row and row:IsVisible()) then return "Next stop row not visible" end
 		end
 		return true
 	end

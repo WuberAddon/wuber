@@ -140,7 +140,7 @@ test("add rider: one click does exactly what the menu's choice does: state, pric
 	ok(a.wires:find("ADD~%d+~" .. EVE), "the crew hears ADD: " .. a.wires)
 	eq(a.dan, "joined", "Dan keeps his place")
 	ok(a.cast, "her summon came round")
-	ok(a.lines:find("50", 1, true), "she was told the price: " .. a.lines)
+	ok(a.lines:find("1g", 1, true), "she was told the price: " .. a.lines)
 	for k, v in pairs(b) do eq(a[k], v, "the same as the menu's choice: " .. k) end
 end)
 
@@ -249,6 +249,7 @@ test("add rider: the menu says Add rider for the friend, Invite for a lead; Not 
 	ok(W.Drive.helpers[key(EVE)], "and is never a rider")
 	W.Drive.Lead("Gus Oak", "any summons?", "whisper")
 	D.RefreshNow()
+	w:advance(0.5) -- (Gus stands where Eve stood: a click counts once his name could be read, not in the same moment)
 	a:clickOn(rowOf(a, "Gus Oak").more)
 	w:advance(1.5)
 	eq(items.invite.label:GetText(), "Invite", "a lead who is not in the group is still invited")
@@ -291,7 +292,7 @@ local function checkRow(r, what)
 		if n == "name" or n == "what" then o = { l = o.l, w = o.w, b = o.b + o.h / 2 - 1, h = 2 } end
 		ok(not overlap(B, o), what .. ": clear of " .. n)
 	end
-	ok(b:GetHeight() >= r.more:GetHeight() and b:GetHeight() >= 18, what .. ": as high as the other pills")
+	ok(b:GetHeight() >= 20, what .. ": as high as the other buttons a row can have")
 	ok(not b.label:IsTruncated(), what .. ": its words are whole")
 end
 

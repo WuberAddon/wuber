@@ -72,7 +72,7 @@ return function(Hunt)
 	---------------------------------------------------------------------------
 	promise{
 		id = "reply.one_whisper",
-		text = "Someone in Trade asks 'WTB summon to <your place>': you whisper them once, naming that place and the word to whisper back, and nobody is invited by that line.",
+		text = "Someone in Trade asks 'WTB summon to <your place>': you whisper them once, naming that place, what it costs them and the word to whisper back, and nobody is invited by that line.",
 		source = "AutoReply.lua header; replyswitch tooltip (Whisper me \"summon <place>\")",
 		check = function(ctx)
 			local DR, place = setup(ctx)
@@ -81,8 +81,8 @@ return function(Hunt)
 			ask(ctx, who, place)
 			local r = replies(ctx, who)
 			if #r ~= 1 then ctx:fail("A buyer asks for a summon to " .. place .. " in Trade and your driver whispers them " .. #r .. " times instead of once.") end
-			local want = DR.ReplyText(place)
-			if r[1].text ~= want then ctx:fail("The whisper to the buyer does not name your place and the word to answer with.", tostring(r[1].text)) end
+			local want = DR.ReplyText(place, DR.FareFor(who, place))
+			if r[1].text ~= want then ctx:fail("The whisper to the buyer does not name your place, your price and the word to answer with.", tostring(r[1].text)) end
 			if #ctx.w.invites ~= inv then ctx:fail("The public line alone got the buyer invited to your group.") end
 			local last = DR.LastReply and DR.LastReply()
 			if not (last and last.place == place and key(last.to) == key(who)) then ctx:fail("Wuber does not remember who it whispered last and for which place.") end
@@ -130,7 +130,7 @@ return function(Hunt)
 
 	promise{
 		id = "reply.never_when_busy",
-		text = "No auto-reply whisper while you are in combat, in an instance, in a raid or running a ride; the asker is not whispered later for that line either.",
+		text = "No auto-reply whisper while you are in combat, in an instance or running a ride; the asker is not whispered later for that line either.",
 		source = "AutoReply.lua header (hard rules)",
 		check = function(ctx)
 			local DR, place = setup(ctx)

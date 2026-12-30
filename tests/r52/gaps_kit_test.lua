@@ -2,7 +2,7 @@
 -- Final home: tests/ui/kit_test.lua; add it to the per-module list in tests/run.lua.
 -- Pins:
 --   the contract (W.UI, the window numbers, the helpers every rider screen uses)
---   UI.Duration's words at the minute and hour edges; UI.Ordinal's 11th/12th/13th; UI.SummonWait's 10..900 window
+--   UI.Duration's words at the minute and hour edges; UI.Ordinal's 11th/12th/13th; UI.SummonWait, the same for every driver
 --   UI.Driver cleans a heard driver (unknown state = paused, team 1..3, queue 0..40, no negative price, map x/y in 0..1,
 --   out-of-range average and rank dropped) and finds a driver by name as well as by key
 --   UI.Ride: no ride is nil; the summoner equal to the driver is dropped; a summon up while summoning is portalUp
@@ -18,7 +18,7 @@ test("ui.kit: contract (registered, deps, header, public names) and the window n
 	local W, w, r, Mod = T.contract("UI.Kit", "tests/ui/kit_test.lua", {
 		["W.UI"] = "table",
 		["UI.DEFAULT_SCALE"] = "number", ["UI.PHONE"] = "table", ["UI.LIST_PAD"] = "number", ["UI.state"] = "table",
-		["UI.Duration"] = "function", ["UI.SummonWait"] = "function", ["UI.Ordinal"] = "function", ["UI.FillSaved"] = "function",
+		["UI.Duration"] = "function", ["UI.SummonWait"] = "function", ["UI.Ordinal"] = "function",
 		["UI.Prominence"] = "function", ["UI.Drivers"] = "function", ["UI.Driver"] = "function", ["UI.Ride"] = "function",
 		["UI.HabitLine"] = "function", ["UI.MayOpen"] = "function",
 	})
@@ -45,7 +45,7 @@ test("ui.kit: UI.Duration at the minute and hour edges", function()
 end)
 
 -- guard: coverage, fable-2411 draft adopted in r52
-test("ui.kit: UI.Ordinal (11th, 12th, 13th, 111th) and UI.SummonWait's window", function()
+test("ui.kit: UI.Ordinal (11th, 12th, 13th, 111th) and UI.SummonWait, the same for every driver", function()
 	local w = T.newWorld()
 	local r = T.rider(w)
 	local O, UI = r.W.UI.Ordinal, r.W.UI
@@ -54,10 +54,7 @@ test("ui.kit: UI.Ordinal (11th, 12th, 13th, 111th) and UI.SummonWait's window", 
 	for n, s in pairs(want) do eq(O(n), s, "ordinal " .. n) end -- Kit.lua:150-158
 	local def = r.W.SUMMON_SECS or 30
 	eq(UI.SummonWait(nil), def, "no driver: the shared wait")
-	eq(UI.SummonWait({ avgSummon = 45.7 }), 45, "their own average, floored") -- Kit.lua:143-147
-	eq(UI.SummonWait({ avgSummon = 9 }), def, "under 10 s: not believed")
-	eq(UI.SummonWait({ avgSummon = 900 }), 900, "900 s: the edge")
-	eq(UI.SummonWait({ avgSummon = 901 }), def, "over 900 s: not believed")
+	for _, secs in ipairs({ 9, 45.7, 900, 901 }) do eq(UI.SummonWait({ avgSummon = secs }), def, secs .. " s sent: the shared wait") end
 	T.clean(w)
 end)
 
@@ -67,14 +64,14 @@ test("ui.kit: UI.Driver cleans what was heard and finds a driver by name too", f
 	local r = T.rider(w)
 	local W = r.W
 	W.drivers["xena yarrow"] = { name = "Xena Yarrow", key = "xena yarrow", state = "dancing", team = 7, queue = 99, price = -5,
-		avgSummon = 5, rank = 0, x = 500, y = 250 }
+		avgSummon = 45, rank = 0, x = 500, y = 250 }
 	local v = W.UI.Driver("xena yarrow")
 	ok(v, "a view")
 	eq(v.state, "paused", "an unknown state reads as paused") -- driverView, Kit.lua:200
 	eq(v.team, 3, "team clamped to 1..3")
 	eq(v.queue, 40, "queue clamped to 0..40")
 	eq(v.price, 0, "never a negative fare")
-	eq(v.avgSummon, nil, "an average under 10 s is dropped")
+	eq(v.avgSummon, nil, "the time a driver sends is not in the view (3.0.0)")
 	eq(v.rank, nil, "a rank of 0 is dropped")
 	eq(v.x, 0.5, "x in thousandths -> 0..1") eq(v.y, 0.25, "y")
 	eq(v.dest, "Unknown", "no place heard")

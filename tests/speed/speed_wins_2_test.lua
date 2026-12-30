@@ -12,7 +12,6 @@ local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 local Scenes = dofile(T.dir .. "/speed/scenes.lua")
 local allocKB = dofile(T.dir .. "/lib/alloc.lua")(H)
 
-local function N(v) return type(v) == "number" and v == v and v or nil end
 
 local function setup()
 	local w = T.newWorld()
@@ -94,9 +93,18 @@ test("speed: (wins 2) a snap list reads its rows again after every kind of layou
 			if l then (l.held and l.themeSet or l.SetText)(l, l.words or ("Row " .. i)) end
 		end
 	end
-	-- (the first readings: the values a redraw sets that the watch did not know yet)
-	for _ = 1, 2 do redraw() s:Snap() end
+	-- (the first readings: the values a redraw sets that the watch did not know yet; 3.0.0: the watching itself begins a frame after
+	-- the first)
 	local function reads() return s.rowReads or 0 end
+	redraw() s:Snap()
+	eq(reads(), 1, "the first time the rows are read, and only that")
+	local first = list(s:Stops())
+	w:advance(0.1)
+	eq(reads(), 2, "a frame later the list is watched")
+	eq(list(s:Stops()), first, "the stops were the right ones from the first frame on")
+	w:advance(5)
+	eq(reads(), 2, "and nothing more happens by itself")
+	redraw() s:Snap()
 	local function step(what, change, read)
 		change()
 		redraw()
@@ -251,27 +259,13 @@ test("speed: (wins 2) on a busy console every redraw's stops are the ones a fres
 	T.clean(w)
 end)
 
--- the Messages list's view as the old walk lifted it (before this change): the reference the new answer must equal
-local function oldLift(content, view)
-	local top = N(content:GetTop())
-	if not top or view <= 0 then return 0 end
-	local edge = view
-	local function walk(f)
-		for _, r in ipairs({ f:GetRegions() }) do
-			local tx = r:GetObjectType() == "FontString" and r:IsShown() and r:GetText()
-			local t, b = N(r:GetTop()), N(r:GetBottom())
-			if type(tx) == "string" and tx:match("%S") and t and b and top - t < edge - 0.5 and top - b > edge + 0.5 then
-				edge = top - t - 2
-			end
-		end
-		for _, ch in ipairs({ f:GetChildren() }) do if ch:IsShown() then walk(ch) end end
+-- (3.0.0) the rows a view's lower edge cuts in two: the old walk lifted the Messages list's view until there was none
+local function cutRows(s)
+	local clip, out = s.cards.scroll.clip, {}
+	for _, r in ipairs(s.rows) do
+		if r:GetTop() > clip:GetBottom() + 0.5 and r:GetBottom() < clip:GetBottom() - 0.5 then out[#out + 1] = r.id end
 	end
-	for _ = 1, 4 do
-		local was = edge
-		walk(content)
-		if edge == was then break end
-	end
-	return math.max(0, math.min(80, math.floor(view - edge + 0.5)))
+	return table.concat(out, ", ")
 end
 
 local function toMessages(H_, opts)
@@ -321,7 +315,7 @@ test("speed: (wins 2) the KB a screen allocates is the same under wrappers other
 end)
 
 for _, size in ipairs({ { 1920, 1080 }, { 1365, 768 }, { 1024, 640 } }) do
-	test("speed: (wins 2) the Messages list's view is lifted as the old walk lifted it (" .. size[1] .. "x" .. size[2] .. ")", function()
+	test("speed: (wins 2) the Messages list's view cuts no row, as the old walk had it (" .. size[1] .. "x" .. size[2] .. ")", function()
 		local w, c = Scenes.world(H, { drivers = 0, trips = 0 })
 		local W = c.W
 		W.UI.Toggle(true) w:advance(1)
@@ -329,14 +323,14 @@ for _, size in ipairs({ { 1920, 1080 }, { 1365, 768 }, { 1024, 640 } }) do
 		if W.UI.WindowWide then W.UI.WindowWide(false) end
 		W.Driver.ShowScreen("messages") w:advance(1)
 		local s = W.UI.drive.screens.messages
-		ok(s and s.content, "the Messages screen is up")
-		local full = (N(s.frame:GetHeight()) or 0) - 56
-		eq(s.lift or 0, oldLift(s.content, full), "the lift is the old walk's")
+		ok(s and s.cards, "the Messages screen is up")
+		local scroll = s.cards.scroll
+		ok(#scroll:Rows() == #s.rows and scroll.clip:GetHeight() > 100, "the list rests on its rows")
+		eq(cutRows(s), "", "no row is cut")
 		-- and after going into a message and back to the list
 		s.edit("price") w:advance(1)
 		s.list() w:advance(1)
-		full = (N(s.frame:GetHeight()) or 0) - 56
-		eq(s.lift or 0, oldLift(s.content, full), "after an edit and back: the lift is the old walk's")
+		eq(cutRows(s), "", "after an edit and back: no row is cut")
 		eq(#w.errors, 0, "no Lua errors: " .. table.concat(w.errors, "; "))
 		T.clean(w)
 	end)

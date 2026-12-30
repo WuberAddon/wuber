@@ -58,7 +58,7 @@ test("part-time raid card: shows after raid summons stop, opens for 15 minutes",
 	D.RefreshNow()
 	eq(DR.Mode(), "sell", "switched to sell mode")
 	eq(DR.IsOpen(), true, "opened to everyone")
-	eq(W.Char().shiftMinutes, 15, "shiftMinutes set to 15")
+	eq(W.Char().shiftMinutes, 0, "the chosen part-time clock stays as it was")
 	ok(not v.raidCard:IsShown(), "raidCard hidden after clicking Open")
 	ok(hasText(a, "Open for 15 more minutes"), "console counts down from 15")
 end)

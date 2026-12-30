@@ -17,6 +17,19 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 MIRROR = os.path.join(HERE, "split.yml")
 USES_RE = re.compile(r"(uses:\s*" + re.escape(HEAVY_USES) + r")@(\S+)")
 
+LONG_BRANCHES = os.path.join(os.path.dirname(HERE), "long-branches.txt")
+
+
+def long_branches(path=LONG_BRANCHES):
+    """The branches that collect pull requests before main (tools/long-branches.txt). Never main or a release branch, whatever
+    the file says; no file: none."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            names = [l.split("#", 1)[0].strip() for l in fh]
+    except OSError:
+        return []
+    return [n for n in names if n and n not in ("main", "master") and not n.startswith("release/")]
+
 
 def title(repo, run_id, attempt, sha):
     """The overflow run's name: how Wuber's run and the dispatcher find each other."""

@@ -1,55 +1,41 @@
 -- Module: Net.Clickers
--- Purpose: "Clickers wanted" (2.5.0): a Warlock whose crew is short asks for clickers (kind H over the channel); players
---   see those Warlocks on their own board (the Clickers tab) and can offer to click (kind H by whisper). The reverse
---   board, "Clickers available" (2.5.3): any player can say "I can click" (kind H over the channel), and Warlocks whose
---   crew is short see them with their zone. Never a driver: nothing here writes W.drivers, the rider's list, the map,
---   a count or a ride record.
--- API: W.Clickers (Built, BoardOn, CanAsk, Ask, Asking, List, Offer, Offered, Offers, DropOffer, Via, CanAvail,
---   Available, IsAvailable, AvailList, LIMITS)
+-- Purpose: a driver whose crew is short asks for clickers, and any player can say "I can click" (kind H, as 2.5 to 2.9 speak it: old and
+--   new versions find each other). Never a driver: nothing here writes W.drivers, the rider's list, the map, a count or a ride record.
+-- API: W.Clickers (Built, CanDrive, CanAsk, Ask, Asking, Missing, MinutesLeft, List, Offer, Offered, Offers, DropOffer, CanAvail,
+--   Available, IsAvailable, AvailLeft, AvailList, Holds, Here, LIMITS)
 -- Internals: CL, BUILD_ON, ask, avail, asks, avails, offers, offerHeard, offeredAt, lastSendAt, endPending,
---   availEnd, driver, askState, availState, place, splitWire, readSplit, due, sendAsk, flushEnd, sendEnd, finish,
+--   availEnd, driver, short, askState, availState, place, splitWire, readSplit, due, sendAsk, flushEnd, sendEnd, finish,
 --   finishAvail, trySend, trySendAvail, ignored, newBoard, put, dropRow, pruneRows, heardPlace, placeLabel, heardAsk, heardAvail, heard, tick
 -- Uses: Net.Base, Net.Transport
--- Later: Drive.Service, Drive.Queue, Drive.Net (DR.CrewShort, DR.CrewHere, DR.Busy, DR.NetBeacon at run time)
--- Events: listens SETTINGS, DRIVE_RITUAL (2.6.0, the Clicker medals); fires CLICKERS
+-- Later: Drive.Service, Drive.Queue, Drive.Net (DR.CrewShort, DR.CrewHere, DR.Busy, DR.NetBeacon at run time), Net.ChannelSlots (asks Holds)
+-- Events: listens login; fires CLICKERS
 -- Standalone: no
--- Test: tests/clickers/a_core_test.lua
+-- Test: tests/v3_find_clickers/core_test.lua
 -- From: new in Wuber 2.5.0
 --
--- The build switch BUILD_ON (below) turns the whole feature off for a hotfix: no message kind is registered (the
--- client drops an H as 2.4.9 does), no clock runs, the tab and the Crew page rows do not exist. On by default.
+-- The build switch BUILD_ON (below) turns the whole feature off for a hotfix: no message kind is registered, no clock runs, no button shows.
 --
 -- Kind H (a channel kind; an offer comes by whisper from the player who offers):
 --   ask   H~1~A~<place <=32>~<mapID>~<need 1-2>~<faction H|A>~<minutes left 1-30>~<split>   (channel, <= 60 bytes)
---         split (2.6.0, last field): the Warlock's suggested split, "e" (equal shares) or "c<0-100>" (casters share that
---         percent by casts, clickers the rest by clicks: Drive.Cut's rule). A 2.5.x client reads fields 1-6 only and
---         ignores it; a receiver cleans it (anything else is no split). Always "suggested": Wuber never moves gold.
+--         split (2.6.0, last field): the driver's suggested split, "e" (equal shares) or "c<0-100>" (Warlocks share that percent by
+--         summons, clickers the rest by clicks: Drive.Cut's rule). Always "suggested": Wuber never moves gold.
 --   end   H~1~E~<faction>                                                             (channel: the ask is over)
---   offer H~1~O~<faction>                                                             (whisper, clicker -> Warlock)
+--   offer H~1~O~<faction>                                                             (whisper, clicker -> driver)
 --   avail H~1~V~<place <=32>~<mapID>~<faction>                                         (channel: "I can click", 2.5.3)
 --   gone  H~1~W~<faction>                                                             (channel: no longer available)
--- (a 2.5.0-2.5.2 client reads the faction of an unknown verb from field 5, finds none and drops V and W unread)
--- Warlock: asks only while the Warlock is driving in sell mode, is the captain, the crew is short (DR.CrewShort), no
--- ride is going on, nothing is beaconed (DR.NetBeacon() nil) and the send queue is empty (W.QueueLength() 0), so an
--- H never replaces, reorders or delays a queued D. Sent on the tick, then every 5 minutes, at most 6 sends, never
--- more than one a minute. The ask ends when the crew is complete, driving goes off, the switch goes off or after 30
--- minutes; an end message follows when one ask went out. The ask is in memory only (a /reload ends it).
--- Board: W.Clickers.List() (session, 20 rows at most, a row goes 6 minutes after its last message, with the heard split), counted per
--- sender (the event's sender, never a name in the payload), at most one counted a minute; other faction, hidden and
--- blocked senders are dropped; nothing is kept while the board is off (setting clickersBoard, on unless false). The place shown is
--- one Wuber or the game knows (heardPlace), in the reader's language, else "Unknown".
--- Offer: W.Clickers.Offer(key) from a click: one whisper, at most one a minute per Warlock. The Warlock keeps at most
--- 10 offers while asking; adding one to the crew is the Warlock's own click on the Crew page (the usual crew offer).
--- (2.6.0) The Clicker medals: an offer that went out is remembered for W.CLICK_VIA_DAYS (W.db.clicker.via, at most
--- 20 Warlocks, saved so a /reload keeps it). A portal click counts (W.AddClick) only when this character really
--- clicked: its own HELP during a summon (Drive.Queue's DRIVE_RITUAL "h" with this character as the helper, once per
--- summon), in the crew of a Warlock it offered to: the caster or the captain. Nothing is sent for it.
---
--- Available (2.5.3): W.Clickers.Available(true) from a click, any class, not in a crew and not in a group with a
--- Warlock. The same limits as the ask (sent on the tick, then every 5 minutes, at most 6 sends, never more than one H
--- a minute, only into an empty queue, ends after 30 minutes); it ends on the switch, on joining a crew or a group with
--- a Warlock, and a W follows when one V went out. In memory only. W.Clickers.AvailList() is its own board with the
--- ask board's rules (per sender, 20 rows, 6 minutes, faction, hidden, blocked, the board setting), same zone first.
+-- The ask: only for the captain, in sell mode, while the crew is short, no ride is going on, nothing is beaconed (DR.NetBeacon() nil) and
+-- the send queue is empty (W.QueueLength() 0), so an H never replaces, reorders or delays anything of a summon. Sent on the tick, then
+-- every 5 minutes, at most 6 sends, never more than one a minute. It ends when enough clickers are here, with the switch, or after 30
+-- minutes; an end message follows when one ask went out. In memory only (a /reload ends it).
+-- What is heard (session, 20 rows at most each, a row goes 6 minutes after its last message) is counted per sender (the event's sender,
+-- never a name in the payload), at most one a minute; the other faction, hidden and blocked senders are dropped, also when they were
+-- hidden or blocked since. The place shown is one Wuber or the game knows (heardPlace), in the reader's language, else "Unknown".
+-- Offer: W.Clickers.Offer(key) from a click: one whisper, at most one a minute per driver. The driver keeps at most 10 offers while
+-- asking; inviting one is the driver's own click (UI.Driver.FindClickers).
+-- "I can click": W.Clickers.Available(true) from a click, any class, not in a crew and not in a group with a Warlock. The same limits as
+-- the ask; it ends with the switch, on joining a crew or a group with a Warlock, and a W follows when one V went out.
+-- (3.0.0) No tab and no setting: who presses neither button sends nothing. The channel is kept while one of the two is on (Holds), also
+-- with the window shut, as an open driver of 2.9 kept it.
 
 local _, W = ...
 local Mod = W.Module("Net.Clickers", { "Net.Base", "Net.Transport" })
@@ -93,13 +79,6 @@ local offerHeard = {}    -- Warlock: senderKey -> GetTime() of the last counted 
 
 function Clickers.Built() return BUILD_ON end
 
--- The board shows (the Clickers tab, rows kept): on unless the player switched it off.
-function Clickers.BoardOn()
-	if not BUILD_ON then return false end
-	local db = W.db
-	return not (type(db) == "table" and db.clickersBoard == false)
-end
-
 local function driver()
 	local DR = W.Drive
 	if type(DR) ~= "table" then return nil end
@@ -114,15 +93,30 @@ local function call(DR, name, ...)
 	return nil
 end
 
--- Why this Warlock may not ask now, or nil: "off" (feature or driving off, not sell mode), "class", "captain",
--- "crew" (the crew is complete), "ride" (a ride is going on), "listed" (a beacon goes out).
+-- (3.0.0) Whether this player can run summons: a Warlock who knows the spell, or any class with a Warlock in the crew.
+function Clickers.CanDrive()
+	local DR = driver()
+	if call(DR, "IsWarlock") == true then return call(DR, "CantSummon", myKey()) ~= true end
+	local locks = call(DR, "Role") == "driver" and call(DR, "Summoners")
+	return type(locks) == "table" and #locks > 0
+end
+
+-- How many clickers are still missing: who stands here and is taken along by the next click on "Start" is not (DR.HelpersToTake).
+local function short()
+	local DR = driver()
+	local here = call(DR, "HelpersToTake")
+	return (tonumber(DR and DR.CREW_NEED) or 3) - (tonumber(call(DR, "CrewHere")) or 1) - (type(here) == "table" and #here or 0)
+end
+
+-- Why this driver may not ask now, or nil: "off" (feature or driving off, not sell mode), "class", "captain",
+-- "crew" (enough clickers are here), "ride" (a ride is going on), "listed" (a beacon goes out).
 local function askState()
 	if not BUILD_ON then return "off" end
 	local DR = driver()
-	if not DR or not DR.on or call(DR, "Mode") ~= "sell" then return "off" end
-	if call(DR, "IsWarlock") ~= true then return "class" end
-	if call(DR, "IsCaptain") == false then return "captain" end
-	if call(DR, "CrewStops") ~= true and call(DR, "CrewOnCall") ~= true then return "crew" end -- (2.5.1) parked with the clickers offline: no ask; (2.6.2) on call: allowed
+	if not DR or not DR.on or call(DR, "Mode") ~= "sell" or call(DR, "Lock") then return "off" end
+	if not Clickers.CanDrive() then return "class" end
+	if call(DR, "IsCaptain") == false or call(DR, "WantedBy") then return "captain" end
+	if call(DR, "CrewStops") ~= true and call(DR, "CrewOnCall") ~= true or short() < 1 then return "crew" end -- (2.5.1) parked with the clickers offline: no ask; (2.6.2) on call: allowed
 	if call(DR, "Busy") == true then return "ride" end
 	if call(DR, "NetBeacon") ~= nil and call(DR, "CrewOnCall") ~= true then return "listed" end
 	return nil
@@ -137,6 +131,18 @@ end
 
 function Clickers.Asking() return ask ~= nil end
 
+function Clickers.Missing() return clamp(short(), 1, 2) end
+
+-- Minutes left of the ask or of "I can click" (1 to 30), nil: it is not on. How many are missing is what the ask says too.
+local function left(rec) return rec and clamp(math.ceil((rec.at + CL.LIFE - now()) / 60), 1, 30) or nil end
+function Clickers.MinutesLeft()
+	if ask then return left(ask), Clickers.Missing() end
+end
+function Clickers.AvailLeft() return left(avail) end
+
+-- Whether one of the two is on (Net.ChannelSlots: the channel is kept for it).
+function Clickers.Holds() return ask ~= nil or avail ~= nil end
+
 -- Why this player may not say "I can click" now, or nil: "off" (the feature), "asking" (asking for clickers),
 -- "driving" (open as a driver), "crew" (in someone's crew), "group" (in a group with a Warlock).
 local function availState()
@@ -149,7 +155,7 @@ local function availState()
 	if type(ch) == "table" and type(ch.captain) == "string" and ch.captain ~= "" then return "crew" end
 	local roster = call(DR, "Roster")
 	for _, m in ipairs(type(roster) == "table" and roster or {}) do
-		if m.class == "WARLOCK" then return "group" end
+		if m.class == "WARLOCK" and call(DR, "CantSummon", m.key) ~= true then return "group" end -- (one too low to summon needs nobody)
 	end
 	return nil
 end
@@ -202,6 +208,7 @@ Mod.readSplit = readSplit
 -- Whether a send of this kind (ask or avail record) is due now: the queue is empty, no H in the last minute, fewer
 -- than SENDS and EVERY seconds since the last one.
 local function due(rec)
+	if not W.OnNetwork() then return false end
 	if W.QueueLength() ~= 0 then return false end
 	local t = now()
 	if lastSendAt and t - lastSendAt < CL.GAP + 1 then return false end
@@ -213,9 +220,9 @@ local function sendAsk()
 	local fac = W.Faction()
 	if fac ~= "H" and fac ~= "A" then return false end
 	local DR = driver()
-	local need = clamp((tonumber(DR and DR.CREW_NEED) or 3) - (tonumber(call(DR, "CrewHere")) or 1), 1, 2)
+	local need = Clickers.Missing()
 	local name, mapID = place()
-	local mins = clamp(math.ceil((ask.at + CL.LIFE - now()) / 60), 1, 30)
+	local mins = left(ask)
 	if W.SendChannel("H", "A", name, mapID, need, fac, mins, splitWire(DR)) ~= true then return false end
 	lastSendAt = now()
 	return true
@@ -388,8 +395,12 @@ local function placeLabel(where)
 	return where == "" and W.L["Unknown"] or W.PlaceLabel(where)
 end
 
+-- Where this player stands, in their own language
+function Clickers.Here()
+	return placeLabel(heardPlace(place()) or "")
+end
+
 local function heardAsk(addr, name, key, f)
-	if not Clickers.BoardOn() then return end
 	if f[1] == "E" then
 		if dropRow(asks, key) then W.Fire("CLICKERS", "board") end
 		return
@@ -408,7 +419,6 @@ local function heardAsk(addr, name, key, f)
 end
 
 local function heardAvail(addr, name, key, f)
-	if not Clickers.BoardOn() then return end
 	if f[1] == "W" then
 		if dropRow(avails, key) then W.Fire("CLICKERS", "avail") end
 		return
@@ -459,10 +469,9 @@ end
 function Clickers.List()
 	pruneRows(asks)
 	local out, t = {}, now()
-	if not Clickers.BoardOn() then return out end
 	for key, r in pairs(asks.rows) do
 		local d = W.drivers and W.drivers[key]
-		if not (type(d) == "table" and d.state == "open") then
+		if not (type(d) == "table" and d.state == "open" and not d.told) and not ignored(key) then
 			local sp = r.split and { rule = r.split.rule, caster = r.split.caster } or nil
 			out[#out + 1] = { key = key, name = r.name, place = placeLabel(r.place), mapID = r.mapID, need = r.need,
 				age = math.max(0, t - r.at), offered = Clickers.Offered(key), split = sp }
@@ -484,7 +493,7 @@ end
 -- Offer to click for a Warlock on the board (a click): one whisper. Returns true, or false and why: "off", "gone"
 -- (not on the board), "wait" (offered in the last minute), "send".
 function Clickers.Offer(key)
-	if not Clickers.BoardOn() then return false, "off" end
+	if not BUILD_ON then return false, "off" end
 	local r = key and asks.rows[key]
 	if not r or r.untilAt <= now() then return false, "gone" end
 	if Clickers.Offered(key) then return false, "wait" end
@@ -492,7 +501,6 @@ function Clickers.Offer(key)
 	if fac ~= "H" and fac ~= "A" then return false, "send" end
 	if W.SendTo(r.addr, "H", "O", fac) ~= true then return false, "send" end
 	offeredAt[key] = now()
-	Mod.rememberVia(key)
 	W.Fire("CLICKERS", "board")
 	return true
 end
@@ -500,7 +508,7 @@ end
 -- The offers the asking Warlock heard, oldest first: copies { key, name, age }.
 function Clickers.Offers()
 	local out, t = {}, now()
-	for _, o in ipairs(offers) do out[#out + 1] = { key = o.key, name = o.name, age = math.max(0, t - o.at) } end
+	for _, o in ipairs(offers) do if not ignored(o.key) then out[#out + 1] = { key = o.key, name = o.name, age = math.max(0, t - o.at) } end end
 	return out
 end
 
@@ -509,13 +517,15 @@ end
 function Clickers.AvailList()
 	pruneRows(avails)
 	local out, t = {}, now()
-	if not Clickers.BoardOn() or not (ask or askState() == nil) then return out end
+	if not (ask or askState() == nil) then return out end
 	local myPlace, myMap = place()
 	myPlace = heardPlace(myPlace, myMap) or ""
 	for key, r in pairs(avails.rows) do
 		local here = (r.place ~= "" and r.place == myPlace) or (myMap ~= 0 and r.mapID == myMap)
-		out[#out + 1] = { key = key, name = r.name, place = placeLabel(r.place), mapID = r.mapID, age = math.max(0, t - r.at),
-			here = here and true or false }
+		if not ignored(key) then
+			out[#out + 1] = { key = key, name = r.name, place = placeLabel(r.place), mapID = r.mapID, age = math.max(0, t - r.at),
+				here = here and true or false }
+		end
 	end
 	table.sort(out, function(a, b)
 		if a.here ~= b.here then return a.here end
@@ -534,89 +544,6 @@ function Clickers.DropOffer(key)
 		end
 	end
 	return false
-end
-
----------------------------------------------------------------------------
--- (2.6.0) The Clicker medals: the Warlocks this character offered to click for, and its real portal clicks for them
----------------------------------------------------------------------------
-
-local VIA_MAX = 20
-
-local function stamp()
-	if type(time) ~= "function" then return nil end
-	local ok, v = pcall(time)
-	return ok and type(v) == "number" and v or nil
-end
-
--- W.db.clicker.via (made on the first offer), its out-of-date entries dropped
-local function viaList(make)
-	local db = W.db
-	if type(db) ~= "table" then return nil end
-	if type(db.clicker) ~= "table" then
-		if not make then return nil end
-		db.clicker = { n = 0, via = {} }
-	end
-	if type(db.clicker.via) ~= "table" then
-		if not make then return nil end
-		db.clicker.via = {}
-	end
-	return db.clicker.via
-end
-
-function Mod.rememberVia(key)
-	local t = stamp()
-	local via = key and t and viaList(true)
-	if not via then return end
-	via[key] = t
-	local keep = (tonumber(W.CLICK_VIA_DAYS) or 7) * 86400
-	local n, oldKey, oldAt = 0, nil, nil
-	for k, at in pairs(via) do
-		if type(at) ~= "number" or t - at > keep then
-			via[k] = nil
-		else
-			n = n + 1
-			if not oldAt or at < oldAt then oldKey, oldAt = k, at end
-		end
-	end
-	if n > VIA_MAX and oldKey then via[oldKey] = nil end
-end
-
--- Whether this character offered to click for that Warlock through the board within W.CLICK_VIA_DAYS.
-function Clickers.Via(key)
-	local via = key and viaList(false)
-	local at = via and via[key]
-	local t = stamp()
-	if type(at) ~= "number" or not t then return false end
-	return t - at <= (tonumber(W.CLICK_VIA_DAYS) or 7) * 86400
-end
-
-local seenClicks, seenClickOrder = {}, {}
-
-local function seenClick(id)
-	if id == nil then return false end
-	local k = tostring(id)
-	if seenClicks[k] then return true end
-	seenClicks[k] = true
-	seenClickOrder[#seenClickOrder + 1] = k
-	if #seenClickOrder > 200 then
-		local old = table.remove(seenClickOrder, 1)
-		seenClicks[old] = nil
-	end
-	return false
-end
-
--- DRIVE_RITUAL "h": a helper's click during a rider's summon. Counts every own portal click toward the total,
--- once per summon, and also toward the Clickers-board count when the caster or captain was offered to via the board.
-function Mod.clicked(_, phase, data)
-	if phase ~= "h" or type(data) ~= "table" then return false end
-	local me = myKey()
-	if not me or data.helper ~= me or data.caster == me then return false end
-	if seenClick(data.ride) then return false end
-	local DR = driver()
-	local captain = call(DR, "CaptainKey")
-	local onBoard = Clickers.Via(data.caster) or Clickers.Via(captain)
-	if type(W.AddClick) == "function" then W.Safe("clicker medal", W.AddClick, onBoard and true or false) end
-	return true
 end
 
 ---------------------------------------------------------------------------
@@ -660,12 +587,5 @@ if BUILD_ON then
 	W.OnLogin(function()
 		W.NetKind("H", { channel = true, whisperToo = true }, function(...) return Mod.heard(...) end)
 		W.Every(1, function() Mod.tick() end)
-	end)
-	W.Listen("DRIVE_RITUAL", function(...) Mod.clicked(...) end)
-	W.Listen("SETTINGS", function(key)
-		if key == "clickersBoard" and not Clickers.BoardOn() and (asks.count > 0 or avails.count > 0) then
-			asks, avails = newBoard(), newBoard()
-			W.Fire("CLICKERS", "board")
-		end
 	end)
 end

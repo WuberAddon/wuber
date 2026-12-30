@@ -101,14 +101,14 @@ test("para fit: a plain list row holding the Settings disclosure text is never c
 	eq(table.concat(cut, ", "), "", "group widths where the row is cut")
 end)
 
--- 2. property: the longest second lines of Settings plus the What's new text, across Fit.SIZES
+-- 2. property: the longest second lines of Settings plus the longest login tip, across Fit.SIZES
 local CONFIGS = {}
 for _, sh in ipairs({ 768, 1080 }) do
 	for _, sc in ipairs(Fit.SIZES) do
 		CONFIGS[#CONFIGS + 1] = { sh, sc }
 	end
 end
-test("para fit: the longest Settings lines and What's new are never cut at small drawn sizes", function()
+test("para fit: the longest Settings lines and the longest login tip are never cut at small drawn sizes", function()
 	local texts, have = {}, {}
 	for _, page in ipairs({ "driving", "riding" }) do
 		local w, c, st = settings(false)
@@ -124,9 +124,10 @@ test("para fit: the longest Settings lines and What's new are never cut at small
 	for i = #texts, 11, -1 do texts[i] = nil end
 	ok(#texts == 10, "ten second lines found on the Settings pages: " .. #texts)
 	local w, c, Th = rider()
-	local _, news = c.W.Mod("UI.WhatsNew").Longest()
-	ok(type(news) == "table", "the What's new text")
-	texts[#texts + 1] = table.concat(news, "\n\n")
+	local long = ""
+	for _, tip in ipairs(c.W.Mod("UI.TipTexts").list) do if #tip.text > #long then long = tip.text end end
+	ok(#long > 60, "the longest login tip")
+	texts[#texts + 1] = long
 	local bad, n = {}, 0
 	for _, cfg in ipairs(CONFIGS) do
 		withMetrics(cfg[1], function()

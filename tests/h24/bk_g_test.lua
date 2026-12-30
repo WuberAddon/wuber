@@ -20,16 +20,6 @@ local function ride(r, w, st)
 	w:advance(2)
 end
 
-local function raincheck(r, w)
-	r.W.Raincheck.Mine = function()
-		return { { id = "rc1", state = "offered", driver = "Anita Lift", cover = 5000,
-			expires = os.time({ year = 2026, month = 11, day = 19, hour = 12, min = 0, sec = 0 }) + 6 * 86400 } }
-	end
-	local f = r.W.UI.RaincheckOffer()
-	w:advance(1)
-	return f
-end
-
 local function catchers(f, x, y, out, seen)
 	out, seen = out or {}, seen or {}
 	if seen[f] then return out end
@@ -69,23 +59,6 @@ test("h24 bk g1: the dim below the header strip still takes the click and closes
 	T.clean(w)
 end)
 
--- guard: break-it, Wuber/Theme/Forms.lua:545 sh.catch:EnableMouse(true) -> false, same line, on the raincheck sheet
-test("h24 bk g2: the dim below the header strip still takes the click and closes the raincheck sheet", function()
-	local w, r, ui, UI = openWin()
-	local f = raincheck(r, w)
-	ok(f and f.dim, "the offer is up")
-	local x, y = dimPoint(f, ui, UI)
-	local hits = catchers(f, x, y)
-	ok(#hits >= 1, "something of the sheet takes the mouse on the dim below the header strip")
-	local c = hits[1]
-	local fn = c and c:GetScript("OnMouseDown")
-	ok(fn, "and it closes the sheet on a click")
-	if fn then fn(c) end
-	w:advance(1)
-	ok(not f.open, "the sheet is closed by the click on its dim")
-	T.clean(w)
-end)
-
 -- guard: break-it, Wuber/UI/Bug.lua:449 the OnUpdate line "if f.foot ~= sheetFoot() then place(f) layout(f) end" removed (a ride starts while the report is open: the tab bar goes, the sheet stays 56 above the foot)
 test("h24 bk g3: a ride that starts while Report a bug is open takes the sheet down to the phone's foot", function()
 	local w, r, ui, UI = openWin()
@@ -102,20 +75,6 @@ test("h24 bk g3: a ride that starts while Report a bug is open takes the sheet d
 	end
 	ok(UI.TabsHidden(), "the tab bar is away")
 	local cr, wr = H.rect(sh.card), H.rect(ui.win)
-	ok(math.abs(cr.b - wr.b) <= 0.6, ("the sheet rests on the foot (card bottom %.1f, window bottom %.1f)"):format(cr.b, wr.b))
-	T.clean(w)
-end)
-
--- guard: break-it, Wuber/UI/Moments.lua:405 the OnUpdate line "if f.foot ~= sheetFoot() then placeOffer(f) end" removed
-test("h24 bk g4: a ride that starts while the raincheck offer is open takes the sheet down to the phone's foot", function()
-	local w, r, ui, UI = openWin()
-	local f = raincheck(r, w)
-	ok(f and f.dim, "the offer is up")
-	ride(r, w, "summoning")
-	w:advance(1)
-	if not f.open then T.clean(w) return end
-	ok(UI.TabsHidden(), "the tab bar is away")
-	local cr, wr = H.rect(f.card), H.rect(ui.win)
 	ok(math.abs(cr.b - wr.b) <= 0.6, ("the sheet rests on the foot (card bottom %.1f, window bottom %.1f)"):format(cr.b, wr.b))
 	T.clean(w)
 end)

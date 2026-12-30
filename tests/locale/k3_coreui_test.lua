@@ -1,6 +1,6 @@
 -- Wave 3, coreui group: the words the core, theme, effects and window files keep from the moment they load (Stats' rider
 -- levels, driver ranks and milestones, the Theme names, the Pioneer and rider-level looks, the first-open coach, the tips,
--- the What's new notes, the secure-request refusals) are built through W.LWords, so a language that arrives AFTER the files
+-- the secure-request refusals) are built through W.LWords, so a language that arrives AFTER the files
 -- loaded (the saved test switch, read at ADDON_LOADED) shows in them, and going back shows English again.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
@@ -13,9 +13,8 @@ local KEYS = {
 	"First Ride", "Take your first ride.", "Weekend Warrior",
 	"Classic", "Night-sky violet and gold.", "Rose",
 	"Pioneer", "Pioneer: one of Wuber's first riders", "New rider",
-	"Where to?", "Type a place, like Undercity. Only drivers who match are listed.",
+	"Where to?", "Type where you want to go.",
 	"Fly or summon? Wuber shows what flying costs and how long, before you book.",
-	"What's new in Wuber 2.4", "Reduce motion now stops the arcane effects at once.",
 	"That driver has gone offline", "Ring", "Wide", "Narrow",
 }
 
@@ -44,7 +43,6 @@ end
 
 -- every table checked, as a list of { name, function returning the words }
 local function tables(W)
-	local WN = W.Mod("UI.WhatsNew")
 	local TT = W.Mod("UI.TipTexts")
 	local SEC = W.Mod("UI.Secure")
 	return {
@@ -57,11 +55,9 @@ local function tables(W)
 		{ "Theme.PIONEER and TIER", function() return { W.Theme.PIONEER.rider.word, W.Theme.PIONEER.rider.tip, W.Theme.TIER[0].name } end,
 			{ "Pioneer", "Pioneer: one of Wuber's first riders", "New rider" } },
 		{ "UI.COACH", function() return { W.UI.COACH[1].title, W.UI.COACH[1].text } end,
-			{ "Where to?", "Type a place, like Undercity. Only drivers who match are listed." } },
+			{ "Where to?", "Type where you want to go." } },
 		{ "UI.TipTexts.list", function() return { TT.list[1].text } end,
 			{ "Fly or summon? Wuber shows what flying costs and how long, before you book." } },
-		{ "UI.WhatsNew.NOTES", function() return { WN.NOTES["2.4.9"].title, WN.NOTES["2.4.9"][2] } end,
-			{ "What's new in Wuber 2.4", "Reduce motion now stops the arcane effects at once." } },
 		{ "UI.Secure.BLOCK_TEXT", function() return { SEC.BLOCK_TEXT.gone } end, { "That driver has gone offline" } },
 	}
 end
@@ -82,14 +78,14 @@ test("locale k3 coreui: words kept at load show German after the saved test swit
 	local W = c.W
 	eq(W.Locale.Code(), "deDE", "the saved test switch was read after the files loaded")
 	-- keep references to the tables as other files do
-	local tiers, ranks, milestones, themes, notes = W.TIERS, W.RANKS, W.MILESTONES, W.Theme.THEMES, W.Mod("UI.WhatsNew").NOTES
+	local tiers, ranks, milestones, themes = W.TIERS, W.RANKS, W.MILESTONES, W.Theme.THEMES
 	compare(W, true)
 	-- (the pack is let go when the switch is read off: hand it back for the switch on again)
 	local function pack(L) for _, key in ipairs(KEYS) do L[key] = MARK .. key end end
 	W.Locale.Command("off")
 	eq(W.Locale.Code(), "enUS", "back to English")
 	compare(W, false)
-	ok(tiers == W.TIERS and ranks == W.RANKS and milestones == W.MILESTONES and themes == W.Theme.THEMES and notes == W.Mod("UI.WhatsNew").NOTES,
+	ok(tiers == W.TIERS and ranks == W.RANKS and milestones == W.MILESTONES and themes == W.Theme.THEMES,
 		"the same tables as before: a reference kept at load sees the words")
 	W.Locale.Use("deDE", pack)
 	W.Locale.Use("enUS")

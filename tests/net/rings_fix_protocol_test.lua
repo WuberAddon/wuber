@@ -418,8 +418,12 @@ test("rings fix protocol: the simple 'Where to?' screen asks her home for every 
 	if W.UI.state.splashing then W.UI.EndSplash() end
 	W.UI.RefreshNow()
 	local ui = W.Mod("UI.Kit").ui
-	ok(ui.filter == nil and not ui.homeList and ui.wherePlace == SPOT, "the simple screen shows Ratchet picked, no filter")
+	-- (3.0.0) the button names the only town with a driver at once; the page keeps it as picked when it has stood there two seconds, to be read
+	local where = ui.screens.home.where
+	ok(ui.filter == nil and not ui.homeList and where and where.selectedPlace == SPOT, "the simple screen shows Ratchet picked, no filter")
 	w:advance(5)
+	W.UI.RefreshNow()
+	ok(ui.filter == nil and not ui.homeList and where.selectedPlace == SPOT and ui.wherePlace == SPOT, "and keeps it picked: " .. tostring(ui.wherePlace))
 	local q
 	for _, x in ipairs(qsFrom(w, r.player.name)) do
 		if x.to:lower() == LH:lower() and x.ask == "l" and not q then q = x end

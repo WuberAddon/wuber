@@ -103,8 +103,9 @@ end)
 
 test("298 close fares: who shares and who comes after, three fares at a time", function()
 	-- three fares and how many of them share; the rest after them, the cheapest first
+	-- (3.0.0: 1g 10s for one far below, not 50s: under 1g a fare is very low and last, tests/net/quiet_price_test.lua)
 	for i, c in ipairs({ { 10000, 15000, 20000, 2 }, { 20000, 25000, 30000, 3 }, { 20000, 30000, 50000, 2 }, { 50000, 60000, 70000, 2 },
-		{ 100000, 110000, 150000, 2 }, { 5000, 20000, 30000, 1 } }) do
+		{ 100000, 110000, 150000, 2 }, { 11000, 20000, 30000, 1 } }) do
 		local w, r = rider(140 + i)
 		sayAll(w, r, { { "Fare Aa", c[1] }, { "Fare Bb", c[2] }, { "Fare Cc", c[3] } })
 		local W, me, n, first = r.W, r.W.myKey, c[4], {}
@@ -121,8 +122,9 @@ test("298 close fares: who shares and who comes after, three fares at a time", f
 end)
 
 test("298 close fares: the edge to the copper: 1 gold above the cheapest's step, and never more than half as much again", function()
-	for i, c in ipairs({ { 20000, 30000 }, { 10000, 15000 }, { 60000, 70000 }, { 6700, 10500 }, { 5000, 7500 }, { 40000, 50000 },
-		{ 5100, 9000 }, { 9900, 15000 }, { 19800, 30000 }, { 20001, 32500 }, { 10001, 18750 } }) do
+	-- (3.0.0: fares under 1g share between themselves only, so no edge here has 1g inside it)
+	for i, c in ipairs({ { 20000, 30000 }, { 10000, 15000 }, { 60000, 70000 }, { 13000, 22500 }, { 5500, 9000 }, { 5000, 7500 }, { 40000, 50000 },
+		{ 5100, 9000 }, { 11000, 18750 }, { 19800, 30000 }, { 20001, 32500 }, { 10001, 18750 } }) do
 		local low, edge = c[1], c[2]
 		local w, r = rider(10 + i)
 		sayAll(w, r, { { "Low Aa", low }, { "Edge Aa", edge }, { "Over Aa", edge + 1 }, { "Over Bb", edge + 2 } })
@@ -172,18 +174,20 @@ test("298 close fares: riders ahead, riders waiting or a full group: never in wi
 	T.clean(w)
 end)
 
-test("298 close fares: a proven VIG is first also when dearer, a mark nobody has proven only shares", function()
+test("298 close fares: a VIG mark, proven or only claimed, changes nothing: a dearer one is last, a close one only shares", function()
 	local w, r = rider(50)
 	sayAll(w, r, { { "Two Aa", 20000 }, { "Claim Aa", 30000, { claim = true } }, { "Vig Lock", 45000, { vig = true } } })
-	local share = riders(r, 200, function(list) eq(list[1].name, "Vig Lock", "the VIG first") end)
-	ok(share["Vig Lock"] > 0.999, "for every rider")
-	local second = {}
-	riders(r, 300, function(list) second[list[2].name] = (second[list[2].name] or 0) + 1 / 300 end)
-	ok((second["Claim Aa"] or 0) > 0.38 and (second["Claim Aa"] or 0) < 0.62, "the claim neither helps nor harms: " .. tostring(second["Claim Aa"]))
+	local share = riders(r, 300, function(list) eq(list[3].name, "Vig Lock", "the dearer VIG last, for every rider") end)
+	ok((share["Claim Aa"] or 0) > 0.38 and (share["Claim Aa"] or 0) < 0.62, "the claim neither helps nor harms: " .. tostring(share["Claim Aa"]))
+	T.clean(w)
+	w, r = rider(51)
+	sayAll(w, r, { { "Two Aa", 20000 }, { "Vig Lock", 25000, { vig = true } } })
+	share = riders(r, 300)
+	ok((share["Vig Lock"] or 0) > 0.38 and (share["Vig Lock"] or 0) < 0.62, "a proven one close to the cheapest has an even share: " .. tostring(share["Vig Lock"]))
 	T.clean(w)
 end)
 
-test("298 close fares: a cheap VIG or a WUBER HOUR driver goes first and never sets the fare for the others", function()
+test("298 close fares: a WUBER HOUR driver goes first and never sets the fare for the others, nor does a VIG under the lowest fare, who is last", function()
 	for i, o in ipairs({ { vig = true }, { f = HOUR } }) do
 		local w, r = rider(55 + i)
 		if o.f then r.env.GetGameTime = function() return 16, 30 end end -- (WUBER HOUR runs)
@@ -191,8 +195,9 @@ test("298 close fares: a cheap VIG or a WUBER HOUR driver goes first and never s
 		if o.f then eq(row(r, "First Aa").wuberHour, true, "setup: wears the mark") end
 		local second = {}
 		riders(r, 300, function(list)
-			eq(list[1].name, "First Aa", "case " .. i .. ": first for everybody")
-			second[list[2].name] = (second[list[2].name] or 0) + 1 / 300
+			eq(list[o.f and 1 or 3].name, "First Aa", "case " .. i .. ": the same place for everybody")
+			local n = list[o.f and 2 or 1].name
+			second[n] = (second[n] or 0) + 1 / 300
 		end)
 		ok((second["Three Aa"] or 0) > 0.38 and (second["Two Aa"] or 0) > 0.38, "case " .. i .. ": the next ones share evenly")
 		T.clean(w)

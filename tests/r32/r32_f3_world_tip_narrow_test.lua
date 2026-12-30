@@ -5,8 +5,8 @@ local test, eq, ok = T.test, T.eq, T.ok
 -- "Tap World" tip; it comes back when the window is wide.
 local FAKE = {
 	{ id = "fly_or_summon", text = "Fly or summon? Wuber shows what flying costs and how long, before you book.", driver = false, screen = "home" },
-	{ id = "world_view", text = "Tap World to see every driver on the whole map, with flight routes and boats.", driver = false, screen = "world" },
-	{ id = "bounty", text = "No driver going your way? Pin a bounty and Warlocks see where riders want to go.", driver = false, screen = "bounty" },
+	{ id = "world_view", text = "Click World to see every driver on the whole map, with flight routes and boats.", driver = false, screen = "world" },
+	{ id = "bounty", text = "No driver going your way? Ask for a summon and Warlocks see where riders want to go.", driver = false, screen = "bounty" },
 }
 
 local function ids(Tips)

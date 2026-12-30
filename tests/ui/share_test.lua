@@ -5,6 +5,14 @@ local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
 local LINE = "Summoned to Undercity by Anita with Wuber - 9 min saved."
 
+-- (3.0.0) in a group the empty Ride page has a share button of its own, "Tell a Warlock": with a driver on the list it has none, so the
+-- pill of these tests is the only one there
+local function oneDriver(r)
+	local list = { { name = "Mia", key = "mia", short = "Mia", dest = "Undercity", price = 10000, state = "open", team = 3, service = "Mia's Rides",
+		heard = r.env.GetTime(), queue = 0 } }
+	r.W.UI.Drivers = function() return list end
+end
+
 -- a rider with the window open on Home and a share pill on the Ride tab, as Done's will be
 local function setup(opts)
 	opts = opts or {}
@@ -14,6 +22,7 @@ local function setup(opts)
 	T.settle(w)
 	local W = r.W
 	W.db.coach = true
+	oneDriver(r)
 	W.UI.Toggle(true)
 	w:advance(3)
 	local T_ = W.Theme
@@ -168,6 +177,7 @@ test("ui.share: the short form Register(pill, textFn, onShared): onShared runs o
 	T.settle(w)
 	local W = r.W
 	W.db.coach = true
+	oneDriver(r)
 	W.UI.Toggle(true)
 	w:advance(3)
 	local tab = W.UI.GetTab("Ride")
@@ -200,48 +210,5 @@ test("ui.share: the short form Register(pill, textFn, onShared): onShared runs o
 	ok(not r.env.WuberShareButton:IsShown(), "no overlay to click again")
 	eq(W.UI.Share.Macro(pill), nil, "no macro either")
 	eq(#calls, 1, "onShared not called again")
-	T.clean(w)
-end)
-
--- UI.Toasts lives in the window's files (owner A); its raincheck kind is for D's DR.Alert
--- raincheck alert (UI.Driver.Mini).
-test("ui.toasts: the raincheck kind is gold with the clock glyph, stays 10 s and runs its click", function()
-	local w = T.newWorld()
-	local r = T.rider(w)
-	T.settle(w)
-	local W = r.W
-	local TH = W.Theme
-	local clicked = 0
-	local t = W.UI.Toast("Ana asks for a raincheck", "raincheck", function() clicked = clicked + 1 end)
-	ok(type(t) == "table", "a toast")
-	eq(t.kind, "raincheck", "its kind")
-	ok(t.glyph:IsShown() and not t.mark:IsShown(), "a glyph, no mark")
-	eq(t.glyph:GetTextureFilePath(), TH.MEDIA .. "icons", "the clock glyph (atlas)")
-	local l, rr, tp, b = t.glyph:GetTexCoord()
-	local cc = TH.ATLAS.clock
-	ok(math.abs(l - cc[1]) < 1e-4 and math.abs(rr - cc[2]) < 1e-4 and math.abs(tp - cc[3]) < 1e-4 and math.abs(b - cc[4]) < 1e-4, "clock TexCoord")
-	local gr, gg, gb = TH.RGB("glow")
-	local ir, ig, ib = t.icon:GetVertexColor()
-	eq(("%.3f %.3f %.3f"):format(ir, ig, ib), ("%.3f %.3f %.3f"):format(gr, gg, gb), "a violet circle")
-	local kr, kg, kb = TH.RGB("ink")
-	local cr, cg, cb = t.glyph:GetVertexColor()
-	eq(("%.3f %.3f %.3f"):format(cr, cg, cb), ("%.3f %.3f %.3f"):format(kr, kg, kb), "ink glyph on violet")
-	-- not the info look (an unknown kind falls back to info)
-	local u = W.UI.Toast("Something else", "no-such-kind")
-	local ul, ur, ut, ub = u.glyph:GetTexCoord()
-	ok(not (math.abs(ul - cc[1]) < 1e-4 and math.abs(ur - cc[2]) < 1e-4 and math.abs(ut - cc[3]) < 1e-4 and math.abs(ub - cc[4]) < 1e-4), "an unknown kind is not the raincheck look")
-	-- the raincheck toast stays 10 s (a new toast replaces it, so show it again)
-	t = W.UI.Toast("Bea asks for a raincheck", "raincheck", function() clicked = clicked + 1 end)
-	w:advance(9)
-	ok(t:IsShown() and t.message == "Bea asks for a raincheck", "still there after 9 s")
-	r:click(t)
-	eq(clicked, 1, "its click ran")
-	t = W.UI.Toast("Cal asks for a raincheck", "raincheck", function() end)
-	w:advance(11)
-	ok(not t:IsShown(), "gone after 10 s")
-	-- not sticky: a lesser toast replaces it
-	t = W.UI.Toast("Dan asks for a raincheck", "raincheck")
-	local n = W.UI.Toast("Hello", "info")
-	ok(n and n.message == "Hello", "an info toast replaces it")
 	T.clean(w)
 end)

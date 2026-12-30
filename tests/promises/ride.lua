@@ -318,7 +318,7 @@ return function(Hunt)
 			if not phoneShown(ctx) then
 				ctx:fail("You arrive with a fare to pay (Wuber was closed) and Wuber does not open to show what to type.", seen(ctx))
 			end
-			if not has(ctx, "Type in trade window", true) then
+			if not has(ctx, "to pay now", true) then
 				ctx:fail("You arrive with a fare to pay and Wuber opens but not on the screen that says what to type.", seen(ctx))
 			end
 		end,
@@ -345,7 +345,7 @@ return function(Hunt)
 			if ctx.W.RideActive() then
 				ctx:fail("You click Cancel ride and Wuber still says your ride is on (" .. tostring(riderState(ctx)) .. ").", seen(ctx))
 			end
-			if has(ctx, "Accept summon", true) or has(ctx, "Type in trade window", true) then
+			if has(ctx, "Accept summon", true) or has(ctx, "to pay now", true) then
 				ctx:fail("You cancelled your ride and its Accept summon or pay card is still on screen.", seen(ctx))
 			end
 		end,
@@ -392,7 +392,7 @@ return function(Hunt)
 	promise{
 		id = "ride.sorry_try_another",
 		area = "Ride",
-		text = "When your request gets no answer, you see that Wuber heard nothing from the driver and a Try another driver button that takes you back to the list.",
+		text = "When your request gets no answer, you see that Wuber heard nothing from the driver and a button that takes you to the next best driver, or back to the list.",
 		source = "Done.lua Sorry screen (No answer from ...; Try another driver)",
 		kind = "scenario",
 		needs = { ride = "timedout" },
@@ -403,14 +403,17 @@ return function(Hunt)
 			if not has(ctx, "No answer from", true) then
 				ctx:fail("Your request gets no answer and Wuber does not say so.", seen(ctx))
 			end
-			if not hasExact(ctx, "Try another driver") then
-				ctx:fail("Your request gets no answer and the screen has no Try another driver button.", seen(ctx))
+			-- (another driver to the same place: their page. Nobody else: "Ask again", back to the list)
+			local other = hasExact(ctx, "Next best to the same place")
+			local button = other and "Try another driver" or "Ask again"
+			if not hasExact(ctx, button) then
+				ctx:fail("Your request gets no answer and the screen has no " .. button .. " button.", seen(ctx))
 			end
-			ctx.me:clickText("Try another driver")
-			ctx:note("click Try another driver")
+			ctx.me:clickText(button)
+			ctx:note("click " .. button)
 			ctx:advance(1.5)
-			if has(ctx, "Try another one", true) or not has(ctx, "Where to?", true) then
-				ctx:fail("You click Try another driver and you are not back at the list of drivers.", seen(ctx))
+			if hasExact(ctx, button) or not other and not has(ctx, "Where to?", true) then
+				ctx:fail("You click " .. button .. " and you are not on the next driver's page, or back at the list of drivers.", seen(ctx))
 			end
 		end,
 	}

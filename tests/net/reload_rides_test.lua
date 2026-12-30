@@ -438,7 +438,7 @@ test("net.rides: R3 never revives a timed-out ingroup ride or a wasGrouped ride"
 	w:advance(0.5)
 	if not r.W.InGroup() then r.env.AcceptGroup(); w:advance(1) end
 	eq(r.W.ride.state, "ingroup", "control: ride is ingroup")
-	w:logout(d) -- (2.9.29: the ten minutes count from when the driver was last heard or seen online in the group)
+	w:logout(d) -- (3.0.0: the ten minutes count from when the driver was last heard or seen online in the group)
 	w:advance(640)
 	eq(r.W.ride.state, "failed", "control: ingroup ride timed out to failed")
 	r:fire("GROUP_ROSTER_UPDATE")

@@ -85,45 +85,37 @@ test("time is gold: unread flight map, other continent, switches off and a missi
 	T.clean(w)
 end)
 
-test("time is gold: the place page says the flight, the ride, the saving, the worth and the verdict", function()
+test("time is gold: the place page says the flight, the ride and the saving, and nothing about what time is worth", function()
 	local w, r, W = world()
 	driver(W, "Zappi", DEST, 90000)
 	local s = showPlace(w, W)
 	local own = W.OwnWay(DEST)
 	ok(s.gold:IsShown(), "card shown")
 	ok(has(s.gold, "Saves at least "), all(s.gold))
-	ok(has(s.gold, "Worth at least "), "worth")
-	ok(has(s.gold, "At most "), "per minute")
-	ok(has(s.gold, "Costs more than the time it saves, at your rate"), "10g an hour against 9g")
-	ok(has(s.gold, 'Your time: 10g an hour to start with. Set "My time is worth" in Settings.'), "default rate")
+	for _, gone in ipairs({ "Worth", "worth", "At most ", "at your rate", "Your time", "My time" }) do
+		ok(not has(s.gold, gone) and not s.gold.tip:find(gone, 1, true), "(3.0.0) gone: " .. gone .. " / " .. all(s.gold) .. " / " .. s.gold.tip)
+	end
 	ok(has(s.gold, "Thunder Bluff") or s.gold.tip:find("Thunder Bluff", 1, true), "names the path it flies to")
 	ok(s.gold.tip:find("\"About\" times are worked out", 1, true), "says what was estimated")
 	T.clean(w)
 end)
 
-test("time is gold: the verdict follows the rate the player set, at 1g, 10g and 100g an hour", function()
+test("time is gold: what an older Wuber saved as the worth of time changes nothing", function()
 	local w, r, W = world()
 	local Mod = W.Mod("UI.Rider.Booking")
 	local info = Mod.DialInfo({ dest = DEST, price = 20000, queue = 0 }, 20000)
 	eq(info.own.state, "walk")
-	local seen = {}
-	for _, rate in ipairs({ 10000, 100000, 1000000 }) do
+	local said, knob, worth
+	for _, rate in ipairs({ 100000, 10000, 1000000 }) do
 		W.db.timeValue, W.db.timeValueSet = rate, true
-		local model = Mod.Gold(info, { place = true })
-		local value = W.TimeValue(info.timeSaved)
-		local want = value >= 20000 and "Worth it at your rate" or "Costs more than the time it saves, at your rate"
-		local found
-		for _, row in ipairs(model.rows) do if row.text == want then found = true end end
-		ok(found, "rate " .. rate .. " wants " .. want)
-		seen[want] = true
-		eq(model.rate, "Your time: " .. W.Money(rate) .. " an hour. Change it in Settings.")
+		local now = {}
+		for i, row in ipairs(Mod.Gold(info, { place = true }).rows) do now[i] = row.text end
+		now = table.concat(now, "|")
+		local at, value = Mod.Score(info), W.TimeValue(3600)
+		eq(value, 100000, "10g an hour")
+		said, knob, worth = said or now, knob or at, worth or value
+		eq(now, said) eq(at, knob, "the knob") eq(value, worth)
 	end
-	ok(seen["Worth it at your rate"] and seen["Costs more than the time it saves, at your rate"], "both verdicts seen")
-	-- the slider at its starting value, after the player moved it, is theirs
-	W.db.timeValue, W.db.timeValueSet = 100000, true
-	ok(Mod.RateLine():find("Change it in Settings", 1, true))
-	W.db.timeValueSet = nil
-	ok(Mod.RateLine():find("to start with", 1, true))
 	T.clean(w)
 end)
 
@@ -136,19 +128,19 @@ test("time is gold: the booking screen flies to the nearest path you have, never
 	ok(has(s.dial, "In all: at least "), "total")
 	ok(has(s.dial, "Saves at least "), "verdict")
 	ok(not has(s.frame, "Flying is") and not has(s.frame, "Summon is"), "no claim about flying there")
-	ok(s.gold:IsShown() and has(s.gold, "at your rate"), "card")
+	ok(not s.gold:IsShown() and not has(s.frame, "at your rate"), "(3.0.0) no second card: the dial says it all")
 	local tip = W.Mod("UI.Rider.Booking").OwnLines(s.dial.info)
 	ok(tip:find("On your own: fly to Thunder Bluff", 1, true), tip)
 	T.clean(w)
 end)
 
-test("time is gold: a flight path the character has keeps the dial and adds the verdict", function()
+test("time is gold: a flight path the character has keeps the dial and adds nothing", function()
 	local w, r, W = world()
 	driver(W, "Zappi", "Thunder Bluff", 20000)
 	local s = showDriver(w, W, "Zappi")
 	ok(s.dial:IsShown() and not has(s.dial, "On your own"), "today's dial")
-	ok(s.gold:IsShown() and has(s.gold, "at your rate"), "verdict")
-	ok(not has(s.gold, "at least"), "no floor claimed for an estimate")
+	ok(not s.gold:IsShown() and not has(s.frame, "at your rate"), "(3.0.0) no card under it")
+	ok(not has(s.dial, "at least"), "no floor claimed for an estimate")
 	T.clean(w)
 end)
 
@@ -157,9 +149,8 @@ test("time is gold: the place page keeps the payment line beside the card", func
 	driver(W, "Zappi", DEST, 20000)
 	local s = showPlace(w, W)
 	ok(s.gold:IsShown() and has(s.frame, "Pay by trade after you arrive"), "place page")
-	ok(has(s.gold, "At most "), "the gold per minute line is on screen: " .. all(s.gold))
 	s = showDriver(w, W, "Zappi")
-	ok(s.gold:IsShown() and has(s.frame, "Trade 2g after you arrive"), "booking: " .. all(s.frame))
+	ok(has(s.frame, "Pay 2g when you land"), "booking: " .. all(s.frame))
 	T.clean(w)
 end)
 
@@ -193,33 +184,29 @@ test("time is gold: Simple mode shows it on the place page only", function()
 	T.clean(w)
 end)
 
-test("time is gold: the rate line opens Settings at My time is worth, in Simple mode too", function()
+test("time is gold: no line on the card leads to a setting, in Simple mode neither", function()
 	for _, simple in ipairs({ false, true }) do
 		local w, r, W = world({ simple = simple })
 		driver(W, "Zappi", DEST, 20000)
 		local s = showPlace(w, W)
-		ok(s.gold.link:IsShown(), "link")
-		r:clickOn(s.gold.link)
-		w:advance(2)
-		local st = W.UI.settings
-		ok(W.UI.SettingsShown(), "Settings open")
-		ok(st.controls.timeValue.holder:IsVisible(), "the slider is on screen")
-		ok(st.worthRow ~= nil)
+		ok(s.gold:IsShown(), "control: the card")
+		eq(s.gold.link, nil)
+		eq((W.Mod("UI.Rider.Booking").Acts or {}).worth, nil)
 		T.clean(w)
 	end
 end)
 
-test("time is gold: moving the slider marks the number as the player's own", function()
+test("time is gold: Settings asks no worth of time; what an older Wuber saved stays as it is", function()
 	local w, r, W = world()
+	W.db.timeValue, W.db.timeValueSet = 250000, true
 	W.UI.Toggle(true)
-	W.UI.OpenSettings("worth")
+	W.UI.OpenSettings("riding")
 	w:advance(2)
-	eq(W.db.timeValueSet, nil)
-	local slider = W.UI.settings.controls.timeValue
-	slider:SetValue(250000)
-	w:advance(1)
-	eq(W.db.timeValue, 250000)
-	eq(W.db.timeValueSet, true)
+	eq(W.UI.settings.controls.timeValue, nil, "no slider")
+	W.UI.OpenSettings("sound")
+	w:advance(2)
+	eq(W.UI.settings.controls.timeValue, nil, "nor on the page where it was")
+	eq(W.db.timeValue, 250000) eq(W.db.timeValueSet, true)
 	T.clean(w)
 end)
 

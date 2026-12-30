@@ -93,9 +93,11 @@ test("v24 record: unfolded driver side pane hides the line at 0, shows it with t
 	openUnfoldedConsole(w, d)
 
 	eq(#d:findText("auto-invite", false, true), 0, "hidden while auto count is 0")
+	-- (3.0.0: the driver's own title stands under the takings; each line comes with the look's gap over it)
+	local usual, small = d.W.Theme.Look("gap.usual"), d.W.Theme.Look("gap.small")
 	local head0 = d:findText("Today's takings", false, true)[1]
-	local top0 = d:findText("Open a few hours", false, true)[1]
-	ok(head0 and top0, "today head and top window line visible")
+	local top0 = d:findText("Learner", false, true)[1]
+	ok(head0 and top0, "today head and the driver's title visible")
 	local gap0 = H.rect(head0).b - H.rect(top0).b
 
 	w:botWhisper(T.TESTCHAR, d, "summon pls")
@@ -108,10 +110,10 @@ test("v24 record: unfolded driver side pane hides the line at 0, shows it with t
 	ok(tip:find("Invites Wuber sent by itself after a clear request, and how many of them you marked as wrong.", 1, true), "tooltip text")
 
 	local head1 = d:findText("Today's takings", false, true)[1]
-	local top1 = d:findText("Open a few hours", false, true)[1]
+	local top1 = d:findText("Learner", false, true)[1]
 	local gap1 = H.rect(head1).b - H.rect(top1).b
 	local recH = H.rect(recFs:GetParent()).h
-	ok(recH >= 16 and math.abs((gap1 - gap0) - recH) < 1, "everything below moved down by the line height: " .. tostring(gap1 - gap0) .. " vs " .. tostring(recH))
+	ok(recH >= 16 and math.abs((gap1 - gap0) - recH - usual) < 1, "everything below moved down by the line height: " .. tostring(gap1 - gap0) .. " vs " .. tostring(recH))
 
 	-- also with the summons average line shown: record sits right under it and shifts below again
 	d.W.db.drive.summons = { { total = 40, cast = 10 }, { total = 45, cast = 12 }, { total = 50, cast = 11 } }
@@ -123,38 +125,46 @@ test("v24 record: unfolded driver side pane hides the line at 0, shows it with t
 	local rAvg, rRec = H.rect(avgFs), H.rect(recFs)
 	ok(rRec.b + rRec.h <= rAvg.b + 0.5, "record line sits under Your summons")
 	local head2 = d:findText("Today's takings", false, true)[1]
-	local top2 = d:findText("Open a few hours", false, true)[1]
+	local top2 = d:findText("Learner", false, true)[1]
 	local gap2 = H.rect(head2).b - H.rect(top2).b
 	local avgH = H.rect(avgFs:GetParent()).h
-	ok(avgH >= 16 and math.abs((gap2 - gap1) - avgH) < 1, "shifts down again when summons average also shows: " .. tostring(gap2 - gap1) .. " vs " .. tostring(avgH))
+	ok(avgH >= 16 and math.abs((gap2 - gap1) - avgH - small) < 1, "shifts down again when summons average also shows: " .. tostring(gap2 - gap1) .. " vs " .. tostring(avgH))
 	T.clean(w)
 end)
 
 test("v24 record 2.8.2: a record line longer than the side pane wraps whole into the lines its card grew by, and goes back to one", function()
-	local w = T.newWorld()
-	local d = T.driver(w, T.ANITA)
-	T.settle(w)
-	T.goOnline(d, { price = 5000 })
-	local DR = d.W.Drive
-	local long = "128 Auto-Einladungen heute, davon 37 als falsch markiert, 12 davon aus der Flüsterwarteschlange · 3 neu"
-	DR.AutoRecordText = function() return long end
-	openUnfoldedConsole(w, d)
-	local fs = d:findText("128 Auto-Einladungen", false, true)[1]
-	ok(fs and H.visible(fs), "the long record line shows")
-	local Th = d.W.Theme
-	local lineW = fs:GetParent():GetWidth()
-	local need = Th.MeasureText(long, "caption", "medium")
-	ok(need > lineW, "the line is wider than the pane (" .. need .. " vs " .. lineW .. ")")
-	local lines = Th.ParaLines(long, "caption", "medium", lineW)
-	ok(fs.wuberWrapped, "it wraps whole, not one cut line")
-	local hitH = fs:GetParent():GetHeight()
-	ok(hitH >= lines * 14 + 2 - 0.5, "the card gives it " .. lines .. " lines: " .. hitH)
-	DR.AutoRecordText = function() return "2 Auto-Einladungen · 1 falsch" end
-	d.W.Driver.RefreshNow()
-	w:advance(1)
-	fs = d:findText("2 Auto-Einladungen · 1 falsch", false, true)[1]
-	ok(fs and H.visible(fs), "the short line shows")
-	ok(not fs.wuberWrapped, "a short line is one line again")
-	eq(fs:GetParent():GetHeight(), 16, "and the card is back to one line's 16")
-	T.clean(w)
+	local was = H.textMetrics
+	H.textMetrics = dofile(H.root .. "/tools/preview/textlayout.lua") -- (the shipped fonts' widths: a line wraps as in the game)
+	local good, err = pcall(function()
+		local w = T.newWorld()
+		local d = T.driver(w, T.ANITA)
+		T.settle(w)
+		T.goOnline(d, { price = 5000 })
+		local DR = d.W.Drive
+		local long = "128 Auto-Einladungen heute, davon 37 als falsch markiert, 12 davon aus der Flüsterwarteschlange · 3 neu"
+		DR.AutoRecordText = function() return long end
+		openUnfoldedConsole(w, d)
+		local fs = d:findText("128 Auto-Einladungen", false, true)[1]
+		ok(fs and H.visible(fs), "the long record line shows")
+		local Th = d.W.Theme
+		local lineW = fs:GetWidth() -- (3.0.0: beside its glyph)
+		local need = Th.MeasureText(long, "sub", "medium")
+		ok(need > lineW, "the line is wider than the pane (" .. need .. " vs " .. lineW .. ")")
+		local lines = Th.ParaLines(long, "sub", "medium", lineW)
+		ok(lines >= 2 and (fs.wuberMaxLines or lines) >= lines, "it may wrap whole, not one cut line: " .. tostring(fs.wuberMaxLines) .. " for " .. lines)
+		ok(fs:GetNumLines() == lines and not fs:IsTruncated(), "and it does: " .. fs:GetNumLines() .. " of " .. lines)
+		local hitH = fs:GetParent():GetHeight()
+		ok(hitH >= lines * 14 + 2 - 0.5, "the card gives it " .. lines .. " lines: " .. hitH)
+		DR.AutoRecordText = function() return "2 Auto-Einladungen · 1 falsch" end
+		d.W.Driver.RefreshNow()
+		w:advance(1)
+		fs = d:findText("2 Auto-Einladungen · 1 falsch", false, true)[1]
+		ok(fs and H.visible(fs), "the short line shows")
+		eq(fs:GetNumLines(), 1, "a short line is one line again")
+		local oneH = fs:GetParent():GetHeight()
+		ok(oneH >= 16 and oneH <= 20, "and the card is back to one line's height: " .. oneH)
+		T.clean(w)
+	end)
+	H.textMetrics = was
+	if not good then error(err, 0) end
 end)

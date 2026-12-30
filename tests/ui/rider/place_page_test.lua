@@ -2,6 +2,7 @@
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local ANA, BEA = T.ANA, T.BEA
+local function said(part) return part:IsShown() and part.text:GetText() or "" end -- (the words the player sees in it)
 
 -- Helper: click a named global secure button via the client's topmost-frame click helper.
 local function clickGlobal(r, name)
@@ -46,35 +47,33 @@ test("ui.rider.place_page: bookMaxGold defaults to 10 on new and old saved files
 	T.clean(w)
 end)
 
-test("ui.rider.place_page: price limit slider on Riding page updates bookMaxGold and filters drivers", function()
+test("ui.rider.place_page: the most a place's button says is 10g, or the cheapest fare there when all ask more; a saved limit is not read", function()
 	local w = T.newWorld()
-	local r = T.rider(w)
+	local r = T.rider(w, nil, { money = 5000000 }) -- (enough for all: whom the purse can't pay is left out too)
 	local W = r.W
 	W.Booking.ON = true
-	makeDriver(w, ANA, "Booty Bay", 50000)
+	local d1 = makeDriver(w, ANA, "Booty Bay", 50000)
 	makeDriver(w, BEA, "Booty Bay", 150000)
 	T.settle(w)
-
-	W.UI.Show("settings")
-	local ctl = W.UI.settings and W.UI.settings.controls and W.UI.settings.controls.bookMaxGold
-	ok(ctl ~= nil, "bookMaxGold slider exists in Settings")
-	eq(ctl.value, 10, "slider starts at 10")
-	-- At 10g, only ANA (5g) is under limit; BEA (15g) is excluded
+	for _, saved in ipairs({ 1, 10, 20 }) do
+		W.db.bookMaxGold = saved
+		W.UI.Show("place", "Booty Bay")
+		W.UI.RefreshNow()
+		local label = W.UI.state.screens.confirm.request.label:GetText() or ""
+		ok(label:find("5g", 1, true) and not label:find("15g", 1, true), "5g, with " .. saved .. "g saved: " .. label)
+	end
+	d1.W.Drive.SetPrice(120000)
+	w:advance(6)
+	T.settle(w)
 	W.UI.Show("place", "Booty Bay")
 	W.UI.RefreshNow()
-	local scr = W.UI.state.screens.confirm
-	ok((scr.request.label:GetText() or ""):find("5g", 1, true) ~= nil, "at 10g limit, button shows highest under-limit price 5g (got: " .. tostring(scr.request.label:GetText()) .. ")")
-	-- Change slider to 15g: BEA (15g) is now included
-	ctl:SetValue(15)
-	w:advance(0.1)
-	eq(W.db.bookMaxGold, 15, "slider updated W.db.bookMaxGold to 15")
-	W.UI.RefreshNow()
-	ok((scr.request.label:GetText() or ""):find("15g", 1, true) ~= nil, "at 15g limit, button now shows 15g (got: " .. tostring(scr.request.label:GetText()) .. ")")
+	local label = W.UI.state.screens.confirm.request.label:GetText() or ""
+	ok(label:find("12g", 1, true) and not label:find("15g", 1, true), "all ask more: the cheapest of them, " .. label)
 	W.Booking.ON = false
 	T.clean(w)
 end)
 
-test("ui.rider.place_page: UI.Show('place') opens place page, Request clicks WuberRequestButton, under-limit message links to Settings", function()
+test("ui.rider.place_page: UI.Show('place') opens place page, Request clicks WuberRequestButton, and drivers over 10g are no dead end", function()
 	local w = T.newWorld()
 	local r = T.rider(w)
 	local W = r.W
@@ -93,13 +92,14 @@ test("ui.rider.place_page: UI.Show('place') opens place page, Request clicks Wub
 	ok((scr.request.label:GetText() or ""):find("up to 2g", 1, true) ~= nil, "button names highest real price under limit (up to 2g)")
 	W.UI.state.animUntil = 0
 	W.UI.SyncSecure()
+	w:advance(0.5) -- (3.0.0: Request takes no click in its first 0.4 s on the screen)
 	clickGlobal(r, "WuberRequestButton")
 	local bs = W.Booking.State()
 	eq(bs.active, true, "clicking WuberRequestButton started booking")
 	eq(bs.place, "Booty Bay", "started for Booty Bay")
 	eq(bs.maxCopper, 20000, "up to the 2g the button said")
 
-	-- Cancel and set limit to 1g when drivers are 12g/15g -> nobody under limit
+	-- Cancel; both drivers ask more than 10g (3.0.0: until then the page was a dead end that named a limit)
 	W.Booking.Cancel()
 	d1.W.Drive.SetPrice(120000)
 	d2.W.Drive.SetPrice(150000)
@@ -107,11 +107,10 @@ test("ui.rider.place_page: UI.Show('place') opens place page, Request clicks Wub
 	T.settle(w)
 	W.UI.Show("place", "Booty Bay")
 	W.UI.RefreshNow()
-	eq(scr.request.inactive, true, "request button inactive when no open driver under limit")
-	ok(scr.warn:IsShown() and (scr.warn:GetText() or ""):find("10g", 1, true) ~= nil, "warn names the 10g limit")
-	ok(scr.limitLink and scr.limitLink:IsShown(), "limit link to Settings is shown")
-	r:clickOn(scr.limitLink)
-	eq(W.UI.state.settingsOpen, true, "limit link opens Settings")
+	local label = scr.request.label:GetText() or ""
+	ok(label:find("12g", 1, true) or label:find("You need", 1, true), "the fare, or what is missing: " .. label)
+	ok(not scr.help:IsShown(), "nothing to set anywhere")
+	ok(#r:findText("limit", false, true) == 0, "and no word about a limit: " .. T.list(r:visibleTexts()):sub(1, 400))
 	W.Booking.ON = false
 	T.clean(w)
 end)
@@ -134,6 +133,7 @@ test("ui.rider.place_page: UI.ArmPlaceRequest works outside Confirm and on UIPar
 	eq(W.UI.IsShown(), false, "Wuber window is hidden")
 
 	W.UI.ArmPlaceRequest(ext, "Booty Bay")
+	w:advance(0.5) -- (3.0.0: Request takes no click in its first 0.4 s on the screen)
 	clickGlobal(r, "WuberRequestButton")
 	eq(W.Booking.State().active, true, "clicking WuberRequestButton over UIParent button starts booking")
 	eq(W.Booking.State().place, "Booty Bay", "started for Booty Bay")
@@ -180,7 +180,7 @@ test("ui.rider.place_page: Finding screen shows lines, 20s timer restarts, no So
 	eq(W.UI.state.screen, "finding", "no Sorry screen while W.Booking.State().active is true")
 	fscr.frameTick()
 	eq(fscr.left:GetText(), "19 s", "timer restarted at 20s BOOK_STEP for second driver")
-	ok((fscr.sub:GetText() or ""):find("no answer", 1, true) ~= nil, "Finding shows no answer for first driver")
+	ok(fscr.tries:IsVisible() and (fscr.tries:GetText() or ""):find("no answer", 1, true) ~= nil, "Finding shows no answer for first driver")
 
 	-- Late invite flag
 	eq(fscr.lateInvite:IsShown(), false, "late invite line hidden when false")
@@ -284,6 +284,7 @@ test("ui.rider.place_page: [proof 2] single-driver Confirm wins over armed UIPar
 	W.UI.SyncSecure()
 	local scr = W.UI.state.screens.confirm
 	eq(r.env.WuberRequestButton.pill, scr.request, "WuberRequestButton sits on Confirm's request pill, not armed UIParent button")
+	w:advance(0.5) -- (3.0.0: Request takes no click in its first 0.4 s on the screen)
 	clickGlobal(r, "WuberRequestButton")
 	eq(W.Booking.State().active, false, "single-driver Confirm click did not start Booking")
 	ok(W.ride ~= nil and W.ride.driverKey == beaKey, "single-driver Confirm click requested BEA")
@@ -320,7 +321,34 @@ test("ui.rider.place_page: [proof 3] blocked armed UIParent button outside Confi
 	W.UI.Toast = function(msg, ...) lastToast = msg; return origToast(msg, ...) end
 	clickGlobal(r, "WuberRequestButton")
 	W.UI.Toast = origToast
-	eq(lastToast, W.L["No open driver under your price limit"], "blocked armed button toasts placeBlock reason, not offline driver")
+	-- (3.0.0: a button that said no price asks nobody over 10g, and says what is in the way)
+	eq(W.Booking.State().active == true, false, "nobody is asked for 20g")
+	ok(lastToast == W.L["You don't have enough gold for this ride."] or lastToast == W.L["Their price has just changed."], "blocked armed button toasts placeBlock reason, not offline driver: " .. tostring(lastToast))
+	W.Booking.ON = false
+	T.clean(w)
+end)
+
+-- (3.0.0) The only driver went in the moment before the click: the warning spoke of a price limit the player never set.
+test("ui.rider.place_page: the only driver goes just before the click: told that it has just changed, and nobody is asked", function()
+	local w = T.newWorld()
+	local r = T.rider(w)
+	local W = r.W
+	W.Booking.ON = true
+	makeDriver(w, ANA, "Booty Bay", 10000)
+	T.settle(w)
+	W.UI.Show("place", "Booty Bay")
+	if W.UI.state.splashing then W.UI.EndSplash() end
+	W.UI.RefreshNow()
+	W.UI.state.animUntil = 0
+	W.UI.SyncSecure()
+	w:advance(0.5)
+	local toast, real
+	real, W.UI.Toast = W.UI.Toast, function(msg, ...) toast = msg return real(msg, ...) end
+	W.drivers = {}
+	clickGlobal(r, "WuberRequestButton")
+	W.UI.Toast = real
+	eq(toast, "That has just changed. Look again.")
+	eq(W.Booking.State().active == true, false, "nobody is asked")
 	W.Booking.ON = false
 	T.clean(w)
 end)
@@ -342,12 +370,12 @@ test("ui.rider.place_page: [proof 4] placeBlock uses W.SamePlace and skips hidde
 	if W.UI.state.splashing then W.UI.EndSplash() end
 	W.UI.RefreshNow()
 	local scr = W.UI.state.screens.confirm
-	ok((scr.warn:GetText() or ""):find("group", 1, true) ~= nil, "placeBlock matches Stormwind alias 'sw' and returns group warning")
+	ok(said(scr.stop):find("group", 1, true) ~= nil, "placeBlock matches Stormwind alias 'sw' and returns group warning")
 
 	-- Hide ANA: hidden driver must NOT trigger group warning
 	W.HideDriver(W.Key(ANA), true)
 	W.UI.RefreshNow()
-	ok(not (scr.warn:GetText() or ""):find("group", 1, true), "hidden driver does not trigger group warning")
+	ok(not said(scr.stop):find("group", 1, true), "hidden driver does not trigger group warning")
 	W.HideDriver(W.Key(ANA), false)
 	W.Booking.ON = false
 	T.clean(w)
@@ -369,13 +397,13 @@ test("ui.rider.place_page: [proof 5] Finding screen group warning does not overl
 	local other = w:addClient("OtherGuy", { spot = "Orgrimmar" })
 	w:group({ W.myName, "OtherGuy" })
 	-- Long localized text so 3 drivers wrap s.sub to 4 lines
-	local origAsk = W.L["Asking %s · no answer"]
-	W.L["Asking %s · no answer"] = "Frage %s · leider keine Antwort erhalten im Moment (Zeit abgelaufen, naechster Fahrer wird gefragt)"
+	local origAsk = W.L["%s · no answer"]
+	W.L["%s · no answer"] = "%s · leider keine Antwort erhalten im Moment (Zeit abgelaufen, naechster Fahrer wird gefragt)"
 	-- Advance past 2 drivers so findingLines wraps to 3+ lines
 	w:advance(21)
 	w:advance(21)
 	W.UI.RefreshNow()
-	W.L["Asking %s · no answer"] = origAsk
+	W.L["%s · no answer"] = origAsk
 	local fscr = W.UI.state.screens.finding
 	ok(fscr.group:IsShown(), "group warning is shown on Finding")
 	ok(fscr.group:GetTop() < fscr.left:GetBottom(), "group warning sits below s.left (top=" .. tostring(fscr.group:GetTop()) .. ", leftBottom=" .. tostring(fscr.left:GetBottom()) .. ")")

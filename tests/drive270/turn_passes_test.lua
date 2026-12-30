@@ -1,6 +1,7 @@
 -- One player's crew of three Warlocks, a window each: who may press the big button.
 -- The turn does not stay with a main caster the game says is dead, in a fight or logged out, and comes back when that is over;
 -- and the list of who summons reaches every window whole, however many request words the driver has.
+-- (3.0.0: a main caster and an order are there while "Choose who summons" is on.)
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
@@ -23,7 +24,7 @@ local function setup(opts)
 		for _, n in ipairs(LOCKS) do if n ~= me then crew[#crew + 1] = { name = n, role = "lock", app = true } end end
 		for _, n in ipairs({ BOB, CAM }) do crew[#crew + 1] = { name = n, role = "helper", app = false } end
 		c[i] = w:addClient(me, { spot = SPOT, class = "WARLOCK", shards = 10,
-			saved = { Wuber = { chars = { [key(me)] = { crew = crew, captain = me == captain and "" or captain, wizard = true } } } } })
+			saved = { Wuber = { drive = { opts = { chooseCaster = not opts.whoever } }, chars = { [key(me)] = { crew = crew, captain = me == captain and "" or captain, wizard = true } } } } })
 		if me == captain then c.cap = c[i] end
 	end
 	for _, n in ipairs({ BOB, CAM }) do w:addBot(n, { spot = SPOT, class = "MAGE" }) end
@@ -57,16 +58,16 @@ local HELD = {
 for _, h in ipairs(HELD) do
 	test(("turn: the main caster is %s, so the next Warlock has it at once"):format(h[1]), function()
 		local w, c = setup({ ticked = { BEA, ANA, CAL } })
-		eq(title(c[1]), "Bea Brightwater summons Dan", "before: the first of the list has the turn")
+		eq(title(c[1]), "Bea Brightwater's turn: Dan", "before: the first of the list has the turn")
 		eq(press(w, c[1]), 0, "and nobody else's key casts")
 		h[2](w, c[2])
 		w:advance(1)
 		eq(title(c[1]), "Summon Dan", "the second of the list may cast")
-		eq(title(c[3]), "Ana Brightwater summons Dan", "the third window knows whose turn it is")
+		eq(title(c[3]), "Ana Brightwater's turn: Dan", "the third window knows whose turn it is")
 		if h[3] then
 			h[3](w, c[2])
 			w:advance(1)
-			eq(title(c[1]), "Bea Brightwater summons Dan", "it is over: the turn is the main caster's again")
+			eq(title(c[1]), "Bea Brightwater's turn: Dan", "it is over: the turn is the main caster's again")
 			eq(title(c[2]), "Summon Dan", "in their own window too")
 			h[2](w, c[2])
 			w:advance(1)
@@ -83,7 +84,7 @@ test("turn: nobody can (all in a fight): the turn is not given away for good", f
 	for i = 1, 3 do eq(press(w, c[i]), 0, "no key casts in a fight") end
 	for i = 1, 3 do w:leaveCombat(c[i]) end
 	w:advance(1)
-	eq(title(c[1]) .. " | " .. title(c[2]) .. " | " .. title(c[3]), "Bea Brightwater summons Dan | Summon Dan | Bea Brightwater summons Dan", "as before the fight")
+	eq(title(c[1]) .. " | " .. title(c[2]) .. " | " .. title(c[3]), "Bea Brightwater's turn: Dan | Summon Dan | Bea Brightwater's turn: Dan", "as before the fight")
 end)
 
 -- lag: the game's own word about this player comes that much after its event (seconds)
@@ -115,7 +116,7 @@ test("turn: many request words never push a Warlock off the list of who summons"
 	local words = {}
 	for i = 1, 20 do words[i] = ("rideword%02dxyz"):format(i) end -- (20 words, 259 letters: more than one message holds)
 	local w, c = setup({ ticked = { ANA, BEA, CAL }, whoever = true, words = words })
-	for i = 2, 3 do eq(table.concat(c[i].W.Drive.crewSummoners or {}, ","), table.concat(LOCKS, ","), "window " .. i .. " heard all three names") end
+	for i = 2, 3 do eq(table.concat(c[i].W.Drive.crewSummoners or {}, ","), "", "window " .. i .. ": nobody is chosen, so no list is sent (with the choice on: v300/every_warlock_test)") end
 	for i = 1, 3 do eq(title(c[i]), "Summon Dan", "window " .. i .. " may cast") end
 	eq(press(w, c[3]), 1, "the third key casts")
 	local heard = c[3].W.Drive.opts().keywords

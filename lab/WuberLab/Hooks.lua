@@ -248,7 +248,7 @@ scanTruncated = function()
 	if not okShown or shown ~= true then return end
 	local visited = 0
 	local function walk(f, depth)
-		if depth > 14 or visited > 4000 then return end
+		if depth > 40 or visited > 8000 then return end
 		visited = visited + 1
 		local okv, vis = pcall(f.IsVisible, f)
 		if not okv or vis ~= true then return end
@@ -462,7 +462,7 @@ local function onFire(name, ...)
 		local v = W.db and key and W.db[key]
 		L.Log("fire", "SETTINGS " .. show(key) .. "=" .. (type(v) == "table" and "{table}" or show(v)))
 		L.Signal("setting", key)
-		if key == "timeValue" or key == "scale" then L.Signal("slider", key) end
+		if key == "glass" then L.Signal("slider", key) end
 		if key == "hidden" and type(W.db.hidden) == "table" and next(W.db.hidden) ~= nil then L.Signal("hidden", key) end
 	elseif name == "MILESTONE" then
 		local main, ids = ...

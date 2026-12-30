@@ -1,0 +1,5 @@
+# Old tests of Ride home and its map that went with their drawing code. tools/v3/README.md says how a line looks.
+tests/r52/gaps_ui_rider_homemap_test.lua  v3_home/map_test: the same cases on the new map; only the raincheck one went, that sheet opens over the list and the map stands beside it
+fewer tests/lab/auto_hand_test.lua  the case that undid the fix of the Pin a bounty pill: 3.0.0 has a row of the kit there, tests/v3_home/screen_test.lua looks at how the rows of More line up
+tests/layout/ride_home_room_screens.lua  two layout scenes, the map strip small and hidden: there is no strip over the drivers any more; tests/gallery/screens/home.lua shows the page with and without drivers
+fewer tests/ui/moments_test.lua  the case of the raincheck sheet over the map's location pill: that sheet opens over the list, and no map lies over the list any more

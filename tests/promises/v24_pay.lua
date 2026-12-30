@@ -245,7 +245,7 @@ return function(Hunt)
 	promise{
 		id = "payv.prepaid_recorded_not_asked",
 		text = "A rider who pays the fare by trade before the summon is recorded as paid once, and nothing is still due.",
-		source = "Drive/Trade.lua + Queue.lua (prepaid); Raincheck.lua (paid by trade before the rider arrived)",
+		source = "Drive/Trade.lua + Queue.lua (prepaid)",
 		check = function(ctx)
 			local d, b = setup(ctx)
 			local t = book(ctx, ctx.me, d)

@@ -5,7 +5,7 @@ local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
 local PAUSE = { "Pause", "Resume", "Warlocks pause" }
-local CLOSE = { "Close", "Open", "Stop", "Start" }
+local CLOSE = { "Stop driving", "Open", "Stop", "Start" }
 
 local function rect(f)
 	return { l = f:GetLeft(), r = f:GetRight(), t = f:GetTop(), b = f:GetBottom() }
@@ -47,7 +47,7 @@ test("mini console: the shard gauge never overlaps Pause or Close, and both labe
 						st.can = p ~= "Warlocks pause"
 						st.paused = p == "Resume"
 						st.raid = c == "Stop" or c == "Start"
-						st.open = c == "Close" or c == "Stop"
+						st.open = c == "Stop driving" or c == "Stop"
 						DR.Button.docked = folded and nil
 						-- repainted for each combination: without dirty the console keeps its last
 						-- paint for a second, so this loop checked one label pair only
@@ -76,9 +76,9 @@ test("mini console: the shard gauge never overlaps Pause or Close, and both labe
 							if m.pause.label:IsTruncated() and (width >= 340 or p ~= "Warlocks pause") then bad[#bad + 1] = tag .. ": Pause label cut" end
 							if m.close.label:IsTruncated() then bad[#bad + 1] = tag .. ": Close label cut" end
 							-- (design 3, fix wave Q1) the pills are equal where both labels fit in equal pills; a label too long
-							-- for that ("Warlocks pause"; "Resume" under the 240 floor) has the wider pill, so that the console
+							-- for that ("Warlocks pause"; "Resume" and "Stop driving" at the 240 floor) has the wider pill, so that the console
 							-- keeps the button's width. The gauge is always in the middle of the room between the pills
-							local long = p == "Warlocks pause" or (p == "Resume" and width < 340)
+							local long = p == "Warlocks pause" or ((p == "Resume" or c == "Stop driving") and width < 340)
 							if not long and math.abs(m.pause:GetWidth() - m.close:GetWidth()) > 0.5 then bad[#bad + 1] = tag .. ": pills unequal" end
 							local mid = (fr.l + fr.r) / 2
 							if math.abs(mid - (pr.r + cr.l) / 2) > 1 then bad[#bad + 1] = tag .. ": gauge off centre" end
@@ -132,7 +132,7 @@ test("mini console BRIEF20 B5: no Pause pill while Closed or Stopped, back when 
 	open = true
 	m = draw()
 	ok(m.pause:IsVisible(), "Open: the Pause pill is back")
-	eq(m.close.label:GetText(), "Close", "Close")
+	eq(m.close.label:GetText(), "Stop driving", "Stop driving")
 	open, raid = false, true
 	m = draw()
 	ok(not m.pause:IsShown(), "raid summons stopped: no Pause pill")
@@ -211,6 +211,11 @@ local function floatingWorld(opts)
 	return w, d, r, d.env.WuberDriveMini
 end
 
+-- (3.0.0) Skip and Gift ride never leave the bar, in Simple either: where they were hidden they are off now, and a click says why
+-- (the owner: "always in sight, never a dead button"; tests/v3_mini has the reasons). So "shown" below is on, "hidden" is off.
+local function on(b) return b:IsShown() and not b.inactive end
+local function off(b) return b:IsShown() and b.inactive == true end
+
 local function hoverTip(w, d, btn)
 	d:moveMouse(0, 0)
 	w:advance(0.2)
@@ -223,18 +228,18 @@ local function hoverTip(w, d, btn)
 	return table.concat(out, "\n")
 end
 
-test("mini skip/gift 2.9.2: hidden keeping room when empty, no-op when empty, T.ATLAS icons and tooltips name rider", function()
+test("mini skip/gift 2.9.2: off keeping their place when empty, no-op when empty, T.ATLAS icons and tooltips name rider", function()
 	local w, d, r, m = floatingWorld()
 	local DR, D = d.W.Drive, d.W.Driver
 	ok(m and m:IsShown(), "WuberDriveMini is shown")
 	ok(m.skip and m.gift, "both Skip and Gift icon buttons exist")
-	ok(not m.skip:IsShown() and not m.gift:IsShown(), "empty queue: both icon buttons hidden")
+	ok(off(m.skip) and off(m.gift), "empty queue: both icon buttons hidden")
 	ok(H.state[m.skip].secure ~= true and H.state[m.gift].secure ~= true, "both icon buttons are non-secure")
 	ok(not m.skip:IsProtected() and not m.gift:IsProtected(), "neither icon button is protected/secure")
 
-	-- Verify existing T.ATLAS icons ("close" and "gift") are used
+	-- The pictures are Wuber's own (3.0.0: Skip is "next track", two "chevron" and a bar, no more a cross: nothing is closed or deleted)
 	local Th = d.W.Theme
-	eq(m.skip.icon:GetTextureFilePath(), Th.MEDIA .. "icons", "Skip uses T.ATLAS icons sheet")
+	eq(m.skip.icon.parts[1]:GetTextureFilePath(), Th.MEDIA .. "chevron", "Skip: the arrow head")
 	eq(m.gift.icon:GetTextureFilePath(), Th.MEDIA .. "icons", "Gift uses T.ATLAS icons sheet")
 
 	-- Record empty-queue layout room before a rider arrives
@@ -250,8 +255,8 @@ test("mini skip/gift 2.9.2: hidden keeping room when empty, no-op when empty, T.
 	DR.GiftRide = function(...) giftCalls = giftCalls + 1 return origGift(...) end
 	eq(D.SkipClick(), nil, "empty queue: D.SkipClick returns nil without calling DR.Skip")
 	eq(D.GiftClick(), false, "empty queue: D.GiftClick returns false without calling DR.GiftRide")
-	local skipFn = m.skip:GetScript("OnClick") -- direct-click: button is hidden with an empty queue
-	local giftFn = m.gift:GetScript("OnClick") -- direct-click: button is hidden with an empty queue
+	local skipFn = m.skip:GetScript("OnClick") -- direct-click: nobody is there, the buttons are off
+	local giftFn = m.gift:GetScript("OnClick") -- direct-click: nobody is there, the buttons are off
 	skipFn(m.skip)
 	giftFn(m.gift)
 	eq(skipCalls, 0, "empty queue: Skip click does not call DR.Skip")
@@ -263,7 +268,7 @@ test("mini skip/gift 2.9.2: hidden keeping room when empty, no-op when empty, T.
 	w:advance(9)
 	m.dirty = true
 	D.UpdateMini()
-	ok(m.skip:IsShown() and m.gift:IsShown(), "with rider: both Skip and Gift icon buttons show")
+	ok(on(m.skip) and on(m.gift), "with rider: both Skip and Gift icon buttons show")
 	eq(m.main:GetWidth(), emptyMainW, "Main window width unchanged when buttons appear (room was kept)")
 	eq(m:GetWidth(), emptyMiniW, "driving bar width unchanged when buttons appear")
 	eq(m.main:GetRight(), emptyMainR, "Main window right edge unchanged when buttons appear")
@@ -280,7 +285,7 @@ test("mini skip/gift 2.9.2: hidden keeping room when empty, no-op when empty, T.
 	DR.SkipTarget = function() return nil end
 	m.dirty = true
 	D.UpdateMini()
-	ok(not m.skip:IsShown() and not m.gift:IsShown(), "no SkipTarget: both icons hidden")
+	ok(off(m.skip) and off(m.gift), "no SkipTarget: both icons hidden")
 	eq(m:GetWidth(), emptyMiniW, "bar width unchanged when icons hide with row still shown")
 	eq(m:GetHeight(), riderH, "bar height unchanged when icons hide with row still shown")
 	eq(m.main:GetWidth(), emptyMainW, "Main window width unchanged when icons hide with row still shown")
@@ -323,8 +328,8 @@ test("mini skip/gift 2.9.2: calls same console Skip/Gift functions for DR.SkipTa
 	eq(giftRideArg, target, "DR.GiftRide received exact DR.SkipTarget() rider")
 	eq(target.gifted, true, "rider ride is now gifted")
 	ok(DR.customers[target.key] == target, "Gift did not drop the rider")
-	ok(not m.gift:IsShown(), "Gift hides once already gifted (DR.CanGift false)")
-	ok(m.skip:IsShown(), "Skip stays shown while rider is still targeted")
+	ok(off(m.gift), "Gift hides once already gifted (DR.CanGift false)")
+	ok(on(m.skip), "Skip stays shown while rider is still targeted")
 	D.GiftClick, DR.GiftRide = origGiftClick, origGiftRide
 
 	-- Console D.PillClick delegates to the exact same shared D.GiftClick and D.SkipClick helpers
@@ -353,7 +358,7 @@ test("mini skip/gift 2.9.2: calls same console Skip/Gift functions for DR.SkipTa
 	eq(skipBlockArg, false, "plain click passes block=false")
 	eq(DR.customers[target.key], nil, "rider removed from queue")
 	eq(DR.BlockEntry(target.key), nil, "plain Skip did not block rider")
-	ok(not m.skip:IsShown() and not m.gift:IsShown(), "both buttons hide when queue becomes empty")
+	ok(off(m.skip) and off(m.gift), "both buttons hide when queue becomes empty")
 
 	-- Shift-click Skip blocks the rider (matching console)
 	local r2 = w:addClient("Sam Shift", { spot = "Orgrimmar", class = "ROGUE", money = 100000 })
@@ -385,7 +390,7 @@ test("mini skip/gift 2.9.2: calls same console Skip/Gift functions for DR.SkipTa
 	w:advance(0.5)
 	m.dirty = true
 	D.UpdateMini()
-	ok(m.skip:IsShown() and m.gift:IsShown(), "in combat: Skip and Gift stay shown matching console")
+	ok(on(m.skip) and on(m.gift), "in combat: Skip and Gift stay shown matching console")
 	d:clickOn(m.gift)
 	w:advance(0.5)
 	eq(t3.gifted, true, "in combat: Gift works matching console")
@@ -405,23 +410,21 @@ test("mini skip/gift 2.9.2: respects DR.CanGift (prepaid, gifted, crewRide, stat
 	local c = DR.SkipTarget()
 	ok(type(c) == "table", "front rider exists")
 
-	-- Simple mode: both hidden (matching console PillKind), Main window takes full width, direct clicks no-op
+	-- Simple mode: (3.0.0) the bar has both there too, and they work; the Drive console's pill is still Advanced only
 	d.W.db.advanced = false
 	d.W.Fire("SETTINGS", "advanced")
 	m.dirty = true
 	D.UpdateMini()
 	eq(D.PillKind(), nil, "Simple mode: Drive console PillKind stays nil")
-	ok(not m.skip:IsShown() and not m.gift:IsShown(), "Simple mode: driving bar hides Skip and Gift matching console")
+	ok(on(m.skip) and on(m.gift), "Simple mode: the driving bar has Skip and Gift")
 	local simpleMainW = m.main:GetWidth()
 	local simpleCalls = 0
 	local origS, origG = DR.Skip, DR.GiftRide
 	DR.Skip = function() simpleCalls = simpleCalls + 1 end
 	DR.GiftRide = function() simpleCalls = simpleCalls + 1 return true end
-	local sFn = m.skip:GetScript("OnClick") -- direct-click: button is hidden in Simple mode
-	local gFn = m.gift:GetScript("OnClick") -- direct-click: button is hidden in Simple mode
-	sFn(m.skip)
-	gFn(m.gift)
-	eq(simpleCalls, 0, "Simple mode: hidden icon click handlers do nothing")
+	d:clickOn(m.skip)
+	d:clickOn(m.gift)
+	eq(simpleCalls, 2, "Simple mode: a click on each reaches the engine")
 	DR.Skip, DR.GiftRide = origS, origG
 
 	-- Advanced mode: both show on driving bar, reserving their room
@@ -430,15 +433,15 @@ test("mini skip/gift 2.9.2: respects DR.CanGift (prepaid, gifted, crewRide, stat
 	m.dirty = true
 	D.UpdateMini()
 	ok(D.PillKind() ~= nil, "Advanced mode: Drive console PillKind active")
-	ok(m.skip:IsShown() and m.gift:IsShown(), "Advanced mode: driving bar shows Skip and Gift")
+	ok(on(m.skip) and on(m.gift), "Advanced mode: driving bar shows Skip and Gift")
 	local advMainW = m.main:GetWidth()
-	ok(simpleMainW > advMainW, "Simple mode uses full Main window width without blank icon void")
+	eq(simpleMainW, advMainW, "the bar is the same in both")
 
 	-- Prepaid -> DR.CanGift false -> Gift hidden, Skip shown, room kept
 	c.prepaid = true
 	m.dirty = true
 	D.UpdateMini()
-	ok(m.skip:IsShown() and not m.gift:IsShown(), "prepaid: Skip shown, Gift hidden")
+	ok(on(m.skip) and off(m.gift), "prepaid: Skip shown, Gift hidden")
 	eq(m.main:GetWidth(), advMainW, "prepaid: room kept when Gift hidden")
 	c.prepaid = nil
 
@@ -446,17 +449,21 @@ test("mini skip/gift 2.9.2: respects DR.CanGift (prepaid, gifted, crewRide, stat
 	c.crewRide = true
 	m.dirty = true
 	D.UpdateMini()
-	ok(m.skip:IsShown() and not m.gift:IsShown(), "crewRide: Skip shown, Gift hidden")
+	ok(on(m.skip) and off(m.gift), "crewRide: Skip shown, Gift hidden")
 	c.crewRide = nil
 
-	-- Already gifted while still targeted (including summoning/waiting) -> Gift hidden, Skip stays shown
+	-- Already gifted while still targeted -> Gift hidden, Skip stays shown; (3.0.0) not while their portal is up
 	local origState = c.state
-	c.state, c.gifted = "summoning", true
+	c.state, c.gifted = "waiting", true
 	local origTarget = DR.SkipTarget
-	DR.SkipTarget = function() return c, "summoning" end
+	DR.SkipTarget = function() return c, c.state end
 	m.dirty = true
 	D.UpdateMini()
-	ok(m.skip:IsShown() and not m.gift:IsShown(), "already gifted while summoning: Skip stays shown, Gift hidden")
+	ok(on(m.skip) and off(m.gift), "already gifted, the summon is sent: Skip stays shown, Gift hidden")
+	c.state = "summoning"
+	m.dirty = true
+	D.UpdateMini()
+	ok(off(m.skip) and off(m.gift), "already gifted while summoning: neither")
 	c.state, c.gifted = origState, nil
 
 	-- Lead / paid / done states -> DR.CanGift false -> Gift hidden, Skip shown
@@ -465,7 +472,7 @@ test("mini skip/gift 2.9.2: respects DR.CanGift (prepaid, gifted, crewRide, stat
 		c.wantsPrice = st == "lead" or nil
 		m.dirty = true
 		D.UpdateMini()
-		ok(m.skip:IsShown() and not m.gift:IsShown(), "state " .. st .. ": Skip shown, Gift hidden")
+		ok(on(m.skip) and off(m.gift), "state " .. st .. ": Skip shown, Gift hidden")
 	end
 	c.state, c.wantsPrice = origState, nil
 
@@ -473,7 +480,7 @@ test("mini skip/gift 2.9.2: respects DR.CanGift (prepaid, gifted, crewRide, stat
 	DR.customers[c.key] = nil
 	m.dirty = true
 	D.UpdateMini()
-	ok(m.skip:IsShown() and not m.gift:IsShown(), "unlisted customer: Skip shown, Gift hidden")
+	ok(on(m.skip) and off(m.gift), "unlisted customer: Skip shown, Gift hidden")
 	DR.customers[c.key] = c
 	DR.SkipTarget = origTarget
 
@@ -485,12 +492,13 @@ test("mini skip/gift 2.9.2: respects DR.CanGift (prepaid, gifted, crewRide, stat
 	DR.RaidDrop = function(name, why) raidDropped = name .. ":" .. tostring(why) end
 	m.dirty = true
 	D.UpdateMini()
-	ok(m.skip:IsShown(), "raid mode: Skip shown")
-	ok(not m.gift:IsShown(), "raid mode: Gift hidden")
+	ok(on(m.skip), "raid mode: Skip shown")
+	ok(off(m.gift), "raid mode: Gift hidden")
 	eq(m.main:GetWidth(), advMainW, "raid mode: room kept when Gift hidden")
 	local rtip = hoverTip(w, d, m.skip)
 	ok(rtip:find("Raidbob", 1, true) ~= nil, "raid mode: Skip tip names raider: " .. rtip)
 	ok(rtip:find("Shift-click", 1, true) == nil, "raid mode: Skip tip omits Shift-click block line")
+	w:advance(0.5) -- (another rider's button takes no click for half a second)
 	d:clickOn(m.skip)
 	w:advance(0.5)
 	eq(raidDropped, "Raidbob:skip", "raid mode: bar Skip calls DR.Skip -> DR.RaidDrop")
@@ -513,7 +521,7 @@ test("mini skip/gift 2.9.2: works across Small/Medium/Large + Reset place, skins
 		w:advance(0.5)
 		m.dirty = true
 		D.UpdateMini()
-		ok(m:IsShown() and m.skip:IsShown() and m.gift:IsShown(), sz .. ": bar and icons shown")
+		ok(m:IsShown() and on(m.skip) and on(m.gift), sz .. ": bar and icons shown")
 		ok(inside(rect(m.main), rect(m)) and inside(rect(m.skip), rect(m)) and inside(rect(m.gift), rect(m)),
 			sz .. ": Main, Skip, Gift inside bar")
 		ok(apart(rect(m.main), rect(m.skip)) and apart(rect(m.skip), rect(m.gift)), sz .. ": no overlap")
@@ -523,7 +531,7 @@ test("mini skip/gift 2.9.2: works across Small/Medium/Large + Reset place, skins
 	w:advance(0.5)
 	m.dirty = true
 	D.UpdateMini()
-	ok(m:IsShown() and m.skip:IsShown() and m.gift:IsShown(), "ResetPosition: bar and icons stay shown")
+	ok(m:IsShown() and on(m.skip) and on(m.gift), "ResetPosition: bar and icons stay shown")
 	ok(inside(rect(m.skip), rect(m)) and inside(rect(m.gift), rect(m)), "ResetPosition: icons inside bar")
 
 	-- Classic, Daylight, Contrast + all living skins track tokens cleanly
@@ -533,24 +541,29 @@ test("mini skip/gift 2.9.2: works across Small/Medium/Large + Reset place, skins
 		Th.SetTheme(id)
 		m.dirty = true
 		D.UpdateMini()
-		ok(m.skip:IsShown() and m.gift:IsShown(), "theme " .. id .. ": icons shown")
-		eq(m.skip.fill.colour, "raised", id .. ": skip fill uses raised token")
-		eq(m.gift.fill.colour, "raised", id .. ": gift fill uses raised token")
-		eq(m.skip.icon.wuberColor, "white", id .. ": skip icon tracks white token")
-		eq(m.gift.icon.wuberColor, "gold", id .. ": gift icon tracks gold token")
+		ok(on(m.skip) and on(m.gift), "theme " .. id .. ": icons shown")
+		-- (3.0.0) a second button of the look (T.Pill "dark") with its picture in the colour of its words, in place of two typed fills
+		for _, b in ipairs({ m.skip, m.gift }) do
+			eq(b.style, "dark", id .. ": the look's second button")
+			local r1, g1, b1 = b.label:GetTextColor()
+			local part = b.signs[b.signOf]
+			part = part.parts and part.parts[1] or part
+			local r2, g2, b2 = part:GetVertexColor()
+			ok(math.abs(r1 - r2) + math.abs(g1 - g2) + math.abs(b1 - b2) < 0.01, id .. ": the picture has the words' colour")
+		end
 	end
 	-- Daylight uses darker glyph ink than Classic for readable light-mode contrast
 	Th.SetTheme("daylight")
-	local dr1, dg1, db1 = m.skip.icon:GetVertexColor()
+	local dr1, dg1, db1 = m.skip.label:GetTextColor()
 	Th.SetTheme("classic")
-	local cr1, cg1, cb1 = m.skip.icon:GetVertexColor()
+	local cr1, cg1, cb1 = m.skip.label:GetTextColor()
 	ok((dr1 + dg1 + db1) < (cr1 + cg1 + cb1), "Daylight uses darker Skip glyph ink than Classic")
 
 	if Th.Skins and type(Th.Skins.SetColorblind) == "function" then
 		Th.Skins.SetColorblind(true)
 		m.dirty = true
 		D.UpdateMini()
-		ok(m.skip:IsShown() and m.gift:IsShown(), "colorblind flag on: icons shown")
+		ok(on(m.skip) and on(m.gift), "colorblind flag on: icons shown")
 		Th.Skins.SetColorblind(false)
 	end
 	d.W.db.reduceMotion = true
@@ -573,7 +586,7 @@ test("mini skip/gift 2.9.2: Main window and reserved icons fit cleanly in all 9 
 		w:advance(9)
 		m.dirty = true
 		D.UpdateMini()
-		ok(m:IsShown() and m.skip:IsShown() and m.gift:IsShown(), loc .. ": bar and icons shown")
+		ok(m:IsShown() and on(m.skip) and on(m.gift), loc .. ": bar and icons shown")
 		ok(not m.main.label:IsTruncated(), loc .. ": Main window fits at 240 floor")
 		ok(apart(rect(m.main), rect(m.skip)) and apart(rect(m.skip), rect(m.gift)), loc .. ": no overlap at 240 floor")
 		ok(inside(rect(m.skip), rect(m)) and inside(rect(m.gift), rect(m)), loc .. ": icons inside bar")

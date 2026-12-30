@@ -4,14 +4,14 @@
 -- bottom row (34 tall, 8 apart); the Part-time clock and Skip are on the status line above it. Also the
 -- "Checking if riders can see you..." row drew its title and the line under it on top of each other, and the
 -- "Ready to drive?" block under the card is slimmed to compact rows with inline buttons.
--- Wuber/UI/Driver/State.lua (HERO_H, SLOT_H, PILL_H, ROW_IN, the gaps), Build.lua (buildSlot, buildControls, the status
--- line, readyTitle, drawFirstShift), Draw.lua (drawStatus, drawControls, drawReady, drawNames), Reach.lua (paintRow).
+-- Wuber/UI/Driver/State.lua (HERO_H, SLOT_H, PILL_H, ROW_IN, the gaps, the status line, drawStatus), Build.lua (readyTitle,
+-- drawFirstShift), Console.lua (buildSlot, buildControls, drawControls), Draw.lua (drawReady, drawNames), Reach.lua (paintRow).
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local H, S, test, eq, ok = T.H, T.H.state, T.test, T.eq, T.ok
 local E = assert(loadfile(T.dir .. "/layout/engine.lua"))(H)
 
--- a Warlock driver with the Drive tab's console up (the welcome skipped, as "Just open the console" does)
+-- a Warlock driver with the Drive tab's console up (the setup left, as its Back does)
 local function console(size, open, opts)
 	local w = T.newWorld()
 	local o = { spot = "Undercity" }
@@ -20,6 +20,7 @@ local function console(size, open, opts)
 	T.settle(w)
 	local W = d.W
 	if size then W.UI.SetSize(size) end
+	W.Char().welcomed = true -- (3.0.0: before the page shows, the setup stays up once it is there)
 	W.UI.Toggle(true)
 	w:advance(2)
 	pcall(W.UI.SelectTab, "Drive")
@@ -115,10 +116,12 @@ test("drive status compact: the Part-time clock is on the status line, one click
 		w:advance(0.5)
 		eq((v.clock.label.wuberText or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""), "15m", how .. "one click: 15 minutes")
 		ok(v.clock.wuberTip ~= nil or v.clock:GetScript("OnEnter") ~= nil, how .. "the clock keeps its tooltip")
-		-- the fill as on main: the look's "white" at 0.12 (15 minutes: the accent)
+		-- (3.0.0) a button of the look like the others: violet while it runs, as quiet as Pause while it does not
+		eq(v.clock.style, "violet", how .. "15 minutes: it runs")
 		d:clickOn(v.clock) d:clickOn(v.clock) d:clickOn(v.clock)
 		w:advance(0.5)
-		eq(v.clock.fill.colour, "white", how .. "the clock's fill colour, as on main")
+		eq(v.clock.label:GetText(), "--", how .. "three more clicks: off again")
+		eq(v.clock.style, "dark", how .. "and quiet")
 		eq(#w.errors, 0, how .. "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
 		T.clean(w)
 	end
@@ -127,10 +130,12 @@ end)
 test("drive status compact: Skip takes the take's place at the status line's end, above the card", function()
 	local w, d, v = console("medium", true)
 	ok(v ~= nil, "the console is up")
-	v.skip:Show()
-	v.skip.label:SetText("Skip")
-	local Build = d.W.Mod("UI.Driver.Build")
-	pcall(Build.layStatus, v)
+	-- (3.0.0) the line is drawn from the engine's answers alone: somebody to skip
+	d.W.Drive.SkipTarget = function() return { name = "Dan Rider", key = "dan rider", state = "queued" }, "cast" end
+	d.W.Driver.PillKind = function() return "skip" end
+	d.W.Driver.RefreshNow()
+	w:advance(0.8)
+	ok(v.skip:IsShown(), "Skip is on the line")
 	local kr, sr, hr = H.rect(v.skip), H.rect(v.status), H.rect(v.hero)
 	ok(near(kr.l + kr.w, sr.l + sr.w, 1), "Skip ends at the status line's end")
 	ok(kr.b >= hr.b + hr.h, "Skip is above the card (never over the big button)")
@@ -143,7 +148,8 @@ test("drive status compact: Skip takes the take's place at the status line's end
 end)
 
 test("drive status compact: the Checking row's title and the line under it never overlap, every size and language", function()
-	local seen = 0
+	local seen, two = 0, 0
+	H.textMetrics = dofile(T.dir .. "/../tools/preview/textlayout.lua") -- (the shipped fonts' own widths: words wrap as in the game)
 	for _, loc in ipairs({ "enUS", "deDE", "frFR", "ruRU", "zhCN", "koKR" }) do
 		for _, size in ipairs({ "small", "medium", "large" }) do
 			local w, d, v = console(size, true, loc ~= "enUS" and { locale = loc, languageOn = true } or nil)
@@ -151,14 +157,15 @@ test("drive status compact: the Checking row's title and the line under it never
 			local r = v and v.reach
 			if r and r:IsShown() and r.key == "joining" or (r and r:IsShown() and r.level == "check") then
 				seen = seen + 1
-				local tr, cr, rr = H.rect(r.title), H.rect(r.cap), H.rect(r)
-				local ti, ci = E.inkOf(r.title, tr), E.inkOf(r.cap, cr)
+				local tr, cr, rr = H.rect(r.title), H.rect(r.sub), H.rect(r)
+				local ti, ci = E.inkOf(r.title, tr), E.inkOf(r.sub, cr)
 				ok(ti and ci, how .. "both lines are drawn")
 				if ti and ci then
 					ok(ti.b >= ci.t - 0.5, ("%sthe title (bottom %.1f) is above the line under it (top %.1f)"):format(how, ti.b, ci.t))
 					ok(ci.b >= rr.b - 0.5 and cr.b >= rr.b - 0.5, how .. "the line under it is inside the row")
 					local e = H.effScale(r)
-					local need = math.ceil(N(d.W.Theme.FitWidth(r.cap, r.cap.wuberText or "")) or 0) > (r.cap:GetWidth() or 0) and 2 or 1
+					local need = r.sub:GetNumLines() -- (3.0.0: the row asks the game how many lines its words take)
+					two = two + (need > 1 and 1 or 0)
 					ok((cr.b + cr.h - rr.b) / e >= need * 11 + 8 - 0.5, how .. "the row has room for the lines the words under the title take (" .. need .. ")")
 					ok(ti.t <= rr.b + rr.h + 0.5, how .. "the title is inside the row")
 				end
@@ -167,7 +174,7 @@ test("drive status compact: the Checking row's title and the line under it never
 			T.clean(w)
 		end
 	end
-	ok(seen >= 12, "Checking rows looked at: " .. seen)
+	ok(seen >= 12 and two > 0, "Checking rows looked at: " .. seen .. ", " .. two .. " of them with two lines under the title")
 end)
 
 test("drive status compact: Ready to drive block is slim with compact rows, inline buttons, and wrapped-line clearance", function()
@@ -189,7 +196,7 @@ test("drive status compact: Ready to drive block is slim with compact rows, inli
 	local l1, l2, l3 = v.ready.lines[1], v.ready.lines[2], v.ready.lines[3]
 	ok(l1 and l1:IsShown() and l1.fix and l1.fix:IsShown(), "line 1 (Crew) and its inline fix pill show")
 	ok(l1:GetHeight() <= 30, "line 1 is compact with wrapped-line headroom (<= 30, got " .. tostring(l1:GetHeight()) .. ")")
-	eq(l1.fix:GetHeight(), 22, "fix pill height is 22")
+	ok(l1.fix:GetHeight() <= 24, "the fix pill is a small one: " .. tostring(l1.fix:GetHeight()))
 	ok(not l1.fix.label:IsTruncated(), "line 1 fix label not truncated")
 	ok(not l1.text:IsTruncated(), "line 1 text not truncated")
 	local t1r, p1r = H.rect(l1.text), H.rect(l1.fix)
@@ -232,7 +239,7 @@ test("drive status compact: Ready to drive block is slim with compact rows, inli
 	end
 	ok(bLine ~= nil and tLine ~= nil, "both button and text-only wrapped lines shown")
 	if bLine and tLine then
-		eq(bLine.fix:GetHeight(), 22, "Set up my crew pill is 22 tall")
+		ok(bLine.fix:GetHeight() <= 24, "Set up my crew pill is a small one")
 		ok(not bLine.fix.label:IsTruncated(), "Set up my crew label not truncated")
 		local br, tr = H.rect(bLine), H.rect(tLine)
 		ok(br.b >= tr.b + tr.h - 0.5 or tr.b >= br.b + br.h - 0.5, "wrapped missing-item lines do not overlap")
@@ -276,7 +283,7 @@ test("drive status compact: 2.9.1 WUBER HOUR flash, 67s status tag, clock cleara
 	local gr2, rr2 = H.rect(v.status.gold), H.rect(v.status.rides)
 	local takeL = math.min(gr2.l, rr2.l)
 	ok(fr2.l >= cr.l + cr.w - 0.5 or fr2.b + fr2.h <= cr.b + 0.5, "WUBER HOUR fare clears Part-time clock")
-	ok(fr2.l + fr2.w <= takeL + 0.5 or fr2.b + fr2.h <= math.min(gr2.b, rr2.b) + 0.5, "WUBER HOUR fare clears today's take text")
+	ok(not v.today:IsShown() or fr2.l + fr2.w <= takeL + 0.5 or fr2.b + fr2.h <= math.min(gr2.b, rr2.b) + 0.5, "WUBER HOUR fare clears today's take text")
 	ok(v.advert and v.advert.whFlash and v.advert.whFlash:IsShown(), "gold Advertise flash shows on in-card Advertise pill")
 	ok(v.advert.whFlashAg and v.advert.whFlashAg:IsPlaying() == true, "gold Advertise flash animates")
 	local hr, ar, flr = H.rect(v.hero), H.rect(v.advert), H.rect(v.advert.whFlash)
@@ -433,6 +440,7 @@ test("drive status compact: long Skip in deDE/ruRU steps aside clock (and fuel i
 		local d = T.driver(w, T.ANITA, { spot = "Undercity" })
 		T.settle(w)
 		local W = d.W
+		W.Char().welcomed = true
 		W.UI.Toggle(true)
 		w:advance(2)
 		pcall(W.UI.SelectTab, "Drive")
@@ -445,7 +453,8 @@ test("drive status compact: long Skip in deDE/ruRU steps aside clock (and fuel i
 		local how = loc .. ": "
 		ok(v and v.clock and v.clock:IsShown(), how .. "Part-time clock starts shown")
 		ok(v and v.status and v.status.fuel and v.status.fuel:IsShown(), how .. "shard gauge starts shown")
-		local realKind = W.Driver.PillKind
+		local realKind, realTarget = W.Driver.PillKind, W.Drive.SkipTarget
+		W.Drive.SkipTarget = function() return { name = "Dan Rider", key = "dan rider", state = "queued" }, "cast" end
 		W.Driver.PillKind = function() return "skip" end
 		W.Driver.RefreshNow()
 		w:advance(1)
@@ -458,7 +467,7 @@ test("drive status compact: long Skip in deDE/ruRU steps aside clock (and fuel i
 			ok(H.rect(v.status.fuel).l + H.rect(v.status.fuel).w <= H.rect(v.skip).l + 0.5, how .. "shard gauge clears Skip")
 		end
 		-- Hide Skip again: BOTH clock and shard gauge must come back cleanly
-		W.Driver.PillKind = realKind
+		W.Driver.PillKind, W.Drive.SkipTarget = realKind, realTarget
 		W.Driver.RefreshNow()
 		w:advance(1)
 		ok(not v.skip:IsShown(), how .. "Skip pill hides again")

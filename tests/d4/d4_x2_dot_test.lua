@@ -1,4 +1,5 @@
--- Design round 4, group X2: the rider's "you" dot on the live ride page stands clear of the taller header bar.
+-- Design round 4, group X2: what stands at the top of the live ride page is clear of the header row. It was the rider's "you" dot on the
+-- strip of map; 3.0.0 has no map on this page, and the portal stands there.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
@@ -17,24 +18,23 @@ local function look(state, extra)
 	return w, r, r.W.UI.state.screens.found
 end
 
--- never half under the bar: either the whole dot is below its lower edge, or it is not shown
+-- never half under the header row: the portal, whole, under Back and the route
 local function whole(s, what)
-	local me = s.map.me
-	if me:IsShown() and me:GetAlpha() > 0.01 then
-		ok(me:GetTop() <= s.bar:GetBottom() + 0.01 or not s.bar:IsShown() and me:GetTop() <= s.bar:GetBottom() + 0.01, what .. ": the dot is not partly under the bar")
+	ok(H.visible(s.portal), what .. ": the portal shows")
+	ok(s.map == nil and s.hero == nil, what .. ": no strip of map and no dot behind it")
+	for name, part in pairs({ Back = s.back, ["the route"] = s.route, Share = s.share }) do
+		if H.visible(part) then ok(s.portal:GetTop() <= part:GetBottom() + 0.01, what .. ": the portal is not partly under " .. name) end
 	end
 end
 
-test("d4 x2: pay look: the dot shows, at least 4 under the header bar's lower edge", function()
+test("d4 x2: pay look: the portal shows, whole and under the header row", function()
 	local w, r, s = look("arrived")
-	eq(s.mode, "pay", "the pay look")
-	eq(s.map.me:GetAlpha(), 1, "the dot shows")
-	local gap = s.bar:GetBottom() - s.map.me:GetTop()
-	ok(gap >= 4, "clear of the bar by " .. tostring(gap))
+	ok(s.data.pay ~= nil, "the pay look")
+	whole(s, "arrived")
 	T.clean(w)
 end)
 
-test("d4 x2: the dot is never partly under the bar in any live state", function()
+test("d4 x2: the portal is never partly under the header row in any live state", function()
 	for _, st in ipairs({ "arrived", "paying", "portal", "summoning", "invited", "accepted" }) do
 		local w, r, s = look(st)
 		whole(s, st)
@@ -42,13 +42,14 @@ test("d4 x2: the dot is never partly under the bar in any live state", function(
 	end
 end)
 
--- (E1-03) on the live ride page with the portal picture up, the "you" dot is hidden (replaces the earlier keep-the-dot choice)
-test("d4 x2: live ride page hides the dot when the portal picture is up", function()
-	for _, st in ipairs({ "portal", "summoning", "invited", "accepted" }) do
+test("d4 x2: nor when the page is scrolled: it goes under the header's edge and is cut there, words and all", function()
+	for _, st in ipairs({ "portal", "arrived" }) do
 		local w, r, s = look(st)
-		local me, art = s.map.me, s.hero and s.hero.art
-		ok(art and art:IsShown(), st .. ": the portal picture is up")
-		ok(not (me:IsShown() and me:GetAlpha() > 0.01), st .. ": the dot is hidden")
+		local scroll = s.column.scroll
+		ok(scroll:DoesClipChildren(), st .. ": the page is cut at its edge")
+		ok(scroll:GetTop() <= s.back:GetTop(), st .. ": which starts under the top of the header row")
+		local low = math.min(s.back:GetBottom(), H.visible(s.route) and s.route:GetBottom() or 1e9)
+		ok(scroll:GetTop() <= low + 8.01, st .. ": and under its words")
 		T.clean(w)
 	end
 end)

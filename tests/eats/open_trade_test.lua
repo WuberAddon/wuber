@@ -153,9 +153,9 @@ test("eats open trade: a block hides the button again; in combat 'After combat'"
 	local h, con = handover(m)
 	if h and h.open then m:click(h.open) end -- direct-click: the console/card is built in a bare test holder (stacked copies at CENTER); the test pins the button's own OnClick
 	eq(s.n, 0, "nothing called in combat")
-	ok(con and E.says(con.handover, W.L["After combat"]), "After combat (on the console that was clicked)")
+	ok(con and E.says(con, W.L["After combat"]), "After combat (on the console that was clicked)")
 	w:leaveCombat(m)
-	ok(con and not E.says(con.handover, W.L["After combat"]), "the line goes when combat ends")
+	ok(con and not E.says(con, W.L["After combat"]), "the line goes when combat ends")
 	-- the game blocks it: hidden from then on
 	m.env.InitiateTrade = function() m:fire("ADDON_ACTION_BLOCKED", "Wuber", "InitiateTrade()") end
 	h = handover(m)

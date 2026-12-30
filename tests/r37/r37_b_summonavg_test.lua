@@ -1,7 +1,7 @@
 -- Round 37 b: FEAT-01, the average summon time (data and wire only; no words yet). A ready driver's
 -- completed rides keep { total = request -> arrival, cast = cast start -> arrival } (the last 20);
 -- DR.SummonAvg() is their mean once there are 3; the beacon D carries it as field 21; riders read
--- it into d.avgSummon and the Fly or summon card uses it as the wait.
+-- it into d.avgSummon. (3.0.0: no rider's screen says it or counts with it.)
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local ANITA, TESTCHAR, BOB = T.ANITA, T.TESTCHAR, T.BOB
@@ -232,7 +232,7 @@ test("r37 b: a rider reads field 21; older beacons and bad values give nil; a la
 	beacon(w, "Dee Nobody", "45")
 	ok(r.W.drivers[key], "control: heard")
 	eq(r.W.drivers[key].avgSummon, 45, "45 s heard")
-	eq(r.W.UI.Driver(key).avgSummon, 45, "and in the driver view")
+	eq(r.W.UI.Driver(key).avgSummon, nil, "and not in what the rider's screens are made of (3.0.0)")
 	beacon(w, "Dee Nobody", nil)
 	eq(r.W.drivers[key].avgSummon, nil, "a later beacon without field 21 clears it")
 	for _, bad in ipairs({ "0", "5", "9", "10", "13", "19", "901", "abc", "35x", "", " 35", "3.5e1", "-40" }) do
@@ -250,7 +250,7 @@ test("r37 b: a rider reads field 21; older beacons and bad values give nil; a la
 	T.clean(w)
 end)
 
-test("r37 b: the Fly or summon numbers use the driver's heard average, else W.SUMMON_SECS", function()
+test("r37 b: the Fly or summon numbers use W.SUMMON_SECS for every driver, whatever average they send", function()
 	local w = T.newWorld()
 	local r = T.rider(w, TESTCHAR)
 	T.settle(w)
@@ -262,18 +262,16 @@ test("r37 b: the Fly or summon numbers use the driver's heard average, else W.SU
 	eq(info.wait, W.SUMMON_SECS, "no average: the shared default")
 	eq(info.timeSaved, 600 - W.SUMMON_SECS)
 	info = Booking.DialInfo({ dest = "Ratchet", price = 5000, queue = 0, avgSummon = 75 }, 5000)
-	eq(info.wait, 75, "the driver's average")
+	eq(info.wait, W.SUMMON_SECS, "75 s sent: the shared one")
 	eq(info.waitKnown, true)
-	eq(info.timeSaved, 525, "600 - 75")
+	eq(info.timeSaved, 600 - W.SUMMON_SECS)
 	info = Booking.DialInfo({ dest = "Ratchet", price = 5000, queue = 0, avgSummon = 75 }, 5000, { wait = 200 })
 	eq(info.wait, 200, "a wait the caller knows (a busy driver's) wins")
-	info = Booking.DialInfo({ dest = "Ratchet", price = 5000, queue = 0, avgSummon = 3 }, 5000)
-	eq(info.wait, W.SUMMON_SECS, "an average outside 10..900 is no average")
-	-- through the network: a beacon with 75 makes the driver view carry it
+	-- through the network: a beacon with 75 is read, and the driver view does not carry it
 	beacon(w, "Dee Nobody", "75")
 	local v = W.UI.Driver("dee nobody")
 	info = Booking.DialInfo(v, 5000)
-	eq(info and info.wait, 75, "the heard driver's view")
+	eq(info and info.wait, W.SUMMON_SECS, "the heard driver's view")
 	W.TravelSaved = real
 	T.clean(w)
 end)
@@ -337,7 +335,7 @@ local function doneRide(w, d, r, name)
 	w:advance(3)
 	w:openTrade(d, r)
 	w:advance(0.5)
-	w:tradeMoney(r, 5000)
+	w:tradeMoney(r, 10000)
 	w:tradeAccept(d)
 	w:tradeAccept(r)
 	w:advance(1)
@@ -375,7 +373,7 @@ test("r37 b: two whole rides make the average; the rider hears it and the card u
 	local view = g.W.UI.Driver("anita lift")
 	view.queue = 0
 	local info = Booking.DialInfo(view, 5000)
-	eq(info and info.wait, avg, "the card's wait is Anita's average")
+	eq(info and info.wait, g.W.SUMMON_SECS, "the card's wait is the shared one")
 	g.W.TravelSaved = real
 	T.clean(w)
 end)

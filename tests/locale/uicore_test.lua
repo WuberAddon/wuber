@@ -16,8 +16,7 @@ local PACK = table.concat({
 	'L["Classic"] = "Klassisch"',
 	'L["just now"] = "gerade eben"',
 	'L["January"] = "Januar"',
-	'L["Tips are on."] = "Tipps sind an."',
-	'L["Tips are on. The next one shows when you open Wuber."] = "Tipps sind an. Der nächste kommt, wenn du Wuber öffnest."',
+	'L["No tip now: try again out of combat."] = "Jetzt kein Tipp: versuch es nach dem Kampf."',
 	'L["Pioneer"] = "Pionier"',
 	'L["Wide"] = "Breit"',
 	'L["What\'s new in Wuber 2.4"] = "Neu in Wuber 2.4"',
@@ -60,9 +59,10 @@ end)
 
 test("locale ui-core: a German client's /wuber tips answers in German (UI/Commands.lua)", function()
 	local W, w, c = client("deDE")
+	w:enterCombat(c) -- (3.0.0: it brings a tip, and says in the chat why none comes)
 	c:slash("/wuber tips")
-	ok(said(c, "Tipps sind an."), "German chat line: " .. table.concat(c.chatLines, " | "))
-	ok(not said(c, "Tips are on."), "no English line")
+	ok(said(c, "Jetzt kein Tipp: versuch es nach dem Kampf."), "German chat line: " .. table.concat(c.chatLines, " | "))
+	ok(not said(c, "No tip now"), "no English line")
 	T.clean(w)
 end)
 
@@ -74,16 +74,9 @@ test("locale ui-core: an English client reads the same English as before", funct
 	eq(W.TierName(0), "New rider", "no level yet")
 	eq(W.Theme.THEMES.classic.name, "Classic", "theme name")
 	eq(W.Ago(5), "just now", "a moment ago")
+	w:enterCombat(c)
 	c:slash("/wuber tips")
-	ok(said(c, "Tips are on."), "English chat line: " .. table.concat(c.chatLines, " | "))
-	T.clean(w)
-end)
-
-test("locale ui-core: a German client reads the 2.4.9 What's new card in German (UI/WhatsNew.lua)", function()
-	local W, w = client("deDE")
-	local card = W.Mod("UI.WhatsNew").NOTES["2.4.9"]
-	eq(card.title, "Neu in Wuber 2.4", "card title")
-	eq(card[2], "Weniger Bewegung stoppt die Arkan-Effekte sofort.", "card line")
+	ok(said(c, "No tip now: try again out of combat."), "English chat line: " .. table.concat(c.chatLines, " | "))
 	T.clean(w)
 end)
 
@@ -97,24 +90,25 @@ local function tabLabels(W, w)
 	return out
 end
 
-test("locale ui-core: a German client's tab bar reads Fahrt, Fahrten, Fahren and Klicker; the tabs keep their English ids (UI/Window.lua)", function()
+test("locale ui-core: a German client's tab bar reads Fahrt, Fahrten, Fahren and Eats; the tabs keep their English ids (UI/Window.lua)", function()
 	local W, w = client("deDE")
 	local labels = tabLabels(W, w)
 	eq(labels.Ride, "Fahrt", "Ride tab label")
 	eq(labels.Trips, "Fahrten", "Trips tab label")
 	eq(labels.Drive, "Fahren", "Drive tab label")
-	eq(labels.Clickers, "Klicker", "Clickers tab label")
+	eq(labels.Eats, "Eats", "the Eats tab: of Wuber Eats, a name")
+	eq(labels.Clickers, nil, "no Clickers tab")
 	W.UI.SelectTab("Trips")
 	eq(W.UI.state.tab, "Trips", "the tab is still chosen by its English id")
 	T.clean(w)
 end)
 
-test("locale ui-core: an English client's tab bar reads Ride, Trips, Drive and Clickers as before (UI/Window.lua)", function()
+test("locale ui-core: an English client's tab bar reads Ride, Trips, Drive and Eats (UI/Window.lua)", function()
 	local W, w = client(nil)
 	local labels = tabLabels(W, w)
 	eq(labels.Ride, "Ride", "Ride tab label")
 	eq(labels.Trips, "Trips", "Trips tab label")
 	eq(labels.Drive, "Drive", "Drive tab label")
-	eq(labels.Clickers, "Clickers", "Clickers tab label")
+	eq(labels.Eats, "Eats", "Eats tab label")
 	T.clean(w)
 end)

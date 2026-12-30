@@ -60,7 +60,11 @@ local function sh(cmd)
 	os.remove(path)
 	return out
 end
-local ROOT = sh("pwd"):gsub("%s+$", "")
+local _root
+local function root()
+	if not _root then _root = sh("pwd"):gsub("%s+$", "") end
+	return _root
+end
 local REAL_LUA = (os.getenv("WUBER_LUA") ~= "" and os.getenv("WUBER_LUA")) or (arg and arg[-1]) or "lua5.1"
 local function put(path, text)
 	local f = assert(io.open(path, "wb"))
@@ -70,7 +74,7 @@ local function put(path, text)
 end
 local function tree()
 	local d = tmpbase() .. "/wuber-prsmall-" .. os.time() .. "-" .. tostring({}):gsub("%W", "") .. "-" .. seq
-	sh('mkdir -p "' .. d .. '/Wuber" "' .. d .. '/tests/mutation" "' .. d .. '/tools" "' .. d .. '/docs" && cp "' .. ROOT .. '/tools/pr-checks.sh" "' .. ROOT .. '/tools/pr-scope.lua" "' .. d .. '/tools/"')
+	sh('mkdir -p "' .. d .. '/Wuber" "' .. d .. '/tests/mutation" "' .. d .. '/tools" "' .. d .. '/docs" && cp "' .. root() .. '/tools/pr-checks.sh" "' .. root() .. '/tools/pr-scope.lua" "' .. d .. '/tools/"')
 	put(d .. "/Wuber/a.lua", "return 1\n")
 	put(d .. "/docs/a.md", "a\n")
 	put(d .. "/tests/mutation/old_test.lua", "-- old\n")

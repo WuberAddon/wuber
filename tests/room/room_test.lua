@@ -12,6 +12,7 @@ local function makeDriver(opts)
 	local a = w:addClient(ANA, { spot = SPOT, class = "WARLOCK", shards = 10, saved = opts.saved })
 	w:advance(15)
 	local DR = a.W.Drive
+	DR.opts().kickNow = false -- (3.0.0) the choice "When full", which this file is about; the default is "At once": tests/v3_remove_now
 	if opts.maxGroup then DR.opts().maxGroup = opts.maxGroup end
 	ok(DR.SetOpen(true), "driver opened")
 	w:advance(3)
@@ -110,6 +111,7 @@ test("room: full group of finished riders accepts a new request, removes ONE on 
 	-- Click the real named secure button WuberDriveButton through the topmost-frame click helper
 	local btn = a.env.WuberDriveButton
 	ok(btn and H.visible(btn), "WuberDriveButton visible")
+	DR.Button.Refresh() -- (its words first: a click does only what they say)
 	a:clickOn(btn)
 	w:advance(2)
 	-- After Bob Two leaves and timer pumps, Fay Six is invited without raid prompt

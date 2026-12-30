@@ -256,7 +256,7 @@ test("counts 296: a count held back costs a driver nothing else: same place in t
 	r:clickText("Accept summon")
 	w:advance(4)
 	w:openTrade(d, r)
-	w:tradeMoney(r, 5000)
+	w:tradeMoney(r, r.W.ride.price) -- (version 3's lowest fare is 1g, not 50s)
 	w:tradeAccept(d)
 	w:tradeAccept(r)
 	w:advance(2)

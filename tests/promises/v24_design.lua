@@ -28,7 +28,7 @@ return function(Hunt)
 		if hit and inside(hit, obj) and pcall(ctx.me.clickOn, ctx.me, obj) then return end
 		ctx.me:click(obj)
 	end
-	-- first tap: close the cards that can sit over the screen on older saved data (What's new, the "simpler" note)
+	-- first tap: close the cards that can sit over the screen on older saved data (the "simpler" note)
 	local function clearCards(ctx)
 		for _ = 1, 3 do
 			local b = ctx.me:button("Got it") or ctx.me:button("Close") or ctx.me:button("Not now")
@@ -214,7 +214,7 @@ return function(Hunt)
 	promise{
 		id = "design.back_arrow_leads_somewhere",
 		text = "On a page opened from another (Settings and its sections, Help, Confirm, Earnings, Messages, Customers, Crew) the back arrow is there and pressing it changes the screen.",
-		source = "CHANGELOG 2.4.0: a page you open from another has a back arrow ... Set up driving has no Back button any more: the arrow at the top goes back.",
+		source = "CHANGELOG 2.4.0: a page you open from another has a back arrow ... (3.0.0: the crew setup too.)",
 		needs = { ride = "none", combat = "no" },
 		when = function(sit) return PAGES[sit.phone or "closed"] == true end,
 		check = function(ctx)
@@ -423,7 +423,7 @@ return function(Hunt)
 	promise{
 		id = "design.sheets_leave_nothing",
 		text = "Report a bug and the login tip open and close (x, a click beside them, Escape) and after closing and reopening the phone no sheet and no dim layer is left over the page.",
-		source = "CHANGELOG 2.4.0: 'One kind of sheet: it rises from the tab bar ... and the page behind dims. The raincheck offer, Report a bug and the login tip are sheets now.'",
+		source = "CHANGELOG 2.4.0: 'One kind of sheet: it rises from the tab bar ... and the page behind dims. ... Report a bug and the login tip are sheets now.'",
 		needs = { combat = "no", phone = "closed", ride = "none" },
 		check = function(ctx)
 			noFight(ctx)

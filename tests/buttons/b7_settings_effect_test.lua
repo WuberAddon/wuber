@@ -83,36 +83,42 @@ test("settings effect: theme changes window art", function()
 	local w, c, W = ctx.w, ctx.c, ctx.W
 	local st = openSection(ctx, "window", false)
 	local ctl = st.controls.theme
-	local win = W.UI.state.win
-	ok(win.slices.left:IsShown(), "classic theme: pre-baked winbg slice is shown")
+	-- (3.0.0) the window's art is its glass: the colour it has at the top (the 2.9 handset's pictures: themeswitcher)
+	local base = W.UI.state.phone.glass.base[5]
+	local function glass()
+		local at = T.H.state[base].gradient[3]
+		return ("%.2f %.2f %.2f"):format(at.r, at.g, at.b)
+	end
+	local classic = glass()
 
 	ok(clickSeg(c, ctl, "daylight"), "clicked daylight segment")
 	w:advance(0.4)
-	ok(not win.slices.left:IsShown(), "daylight theme: pre-baked winbg slice is hidden")
+	ok(glass() ~= classic, "daylight theme: another glass: " .. glass())
 
 	ok(clickSeg(c, ctl, "classic"), "clicked classic segment")
 	w:advance(0.4)
-	ok(win.slices.left:IsShown(), "classic theme restored: pre-baked winbg slice is shown")
+	eq(glass(), classic, "classic theme restored: its own glass again")
 	eq(#w.errors, 0, "no Lua errors")
 end)
 
-test("settings effect: scale changes window scale", function()
+test("settings effect: Size changes the window's scale", function()
 	local ctx = Lib.newWorld()
 	local w, c, W = ctx.w, ctx.c, ctx.W
 	local st = openSection(ctx, "window", false)
-	local ctl = st.controls.scale
+	local ctl = st.controls.sizeChoice
 	local win = W.UI.state.win
-	ok(closeTo(win:GetScale(), 1.0), "window starts at scale 1.0")
-
-	c:scrollIntoView(ctl)
-	c:clickOn(ctl)
-	ctl:SetValue(1.25)
-	w:advance(0.4)
-	ok(win:GetScale() > 1.05, "scale 1.25: window GetScale() increased (got " .. tostring(win:GetScale()) .. ")")
-
-	ctl:SetValue(1.0)
-	w:advance(0.4)
-	ok(closeTo(win:GetScale(), 1.0), "scale 1.0: window GetScale() restored to 1.0")
+	local function pick(value)
+		for _, b in ipairs(ctl.buttons) do
+			if b.value == value then c:scrollIntoView(b) c:clickOn(b) end
+		end
+		w:advance(0.4)
+	end
+	pick("small")
+	ok(closeTo(win:GetScale(), W.UI.SIZES.small), "Small (got " .. tostring(win:GetScale()) .. ")")
+	pick("medium")
+	ok(closeTo(win:GetScale(), W.UI.SIZES.medium), "Medium (got " .. tostring(win:GetScale()) .. ")")
+	pick("fit")
+	eq(W.db.scale, nil, "Fit my screen: no size of its own")
 	eq(#w.errors, 0, "no Lua errors")
 end)
 

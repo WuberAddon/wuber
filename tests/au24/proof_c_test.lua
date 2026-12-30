@@ -1,4 +1,4 @@
--- Proof tests of job 2620 (audit-241), area C: Rides, rainchecks, mail, trade, settings rows.
+-- Proof tests of job 2620 (audit-241), area C: Rides, mail, trade, settings rows.
 local T = ...
 local test = T.test
 -- r50 (job 2609): these bugs are fixed in 2.4.1; their proofs now run as normal tests
@@ -71,47 +71,6 @@ proof("AU24-13", "Bounty: a cancel still waiting for its minute is sent after a 
 	local got = copperOf(w, T.TESTCHAR)
 	assert(got[#got] == "0", "drivers never heard the cancel; sent copper: " .. table.concat(got, ","))
 	T.clean(w)
-end)
-
--- Anita takes Wuber's ride, Wuber pays the whole fare by a completed trade, then cancels before arriving
-local function paidFailedRide()
-	local w = T.newWorld()
-	local d = T.driver(w, T.ANITA, { netOnly = true })
-	local r = T.rider(w, T.TESTCHAR, { money = 100000 })
-	r.W.VERSION = "2.3.0"
-	T.settle(w)
-	T.goOnline(d)
-	local ride = r.W.RequestRide("anita lift")
-	w:advance(1)
-	assert(d.W.AcceptRequest(ride.id, 5), "accepted")
-	w:group({ T.ANITA, T.TESTCHAR })
-	w:advance(1)
-	w:move(T.ANITA, "Orgrimmar")
-	w:advance(1)
-	assert(w:openTrade(w:player(T.ANITA), w:player(T.TESTCHAR)), "a trade opens")
-	w:tradeMoney(w:player(T.TESTCHAR), ride.price)
-	w:tradeAccept(w:player(T.ANITA))
-	w:tradeAccept(w:player(T.TESTCHAR))
-	w:advance(6)
-	assert(r.W.CancelRide(), "the ride ends before arrival")
-	w:advance(1)
-	return w, d, r, ride
-end
-
-test("AU24-07: Raincheck: a driver's give reaches a rider whose paid ride failed, also after the rider left the failed-ride screen", function()
-	local w, d, r, ride = paidFailedRide()
-	-- control: the offer reaches a rider still on the failed ride
-	d.W.Raincheck.Give(ride.id, T.TESTCHAR, "Rc000001", d.env.time() + 7 * 86400, 5000, "Anita Lift")
-	w:advance(1)
-	assert(#r.W.Raincheck.Mine() == 1, "control broken: the offer did not arrive")
-	T.clean(w)
-	-- the same, but the rider pressed away (W.ClearRide: 'Try another driver') before the driver gave
-	local w2, d2, r2, ride2 = paidFailedRide()
-	r2.W.ClearRide()
-	d2.W.Raincheck.Give(ride2.id, T.TESTCHAR, "Rc000002", d2.env.time() + 7 * 86400, 5000, "Anita Lift")
-	w2:advance(1)
-	assert(#r2.W.Raincheck.Mine() == 1, "the offer never reached the rider: " .. #r2.W.Raincheck.Mine() .. " rainchecks held")
-	T.clean(w2)
 end)
 
 test("AU24-16: Settings: the tooltip of 'Do nothing' (riders who leave without paying) does not say the rider is blocked", function()

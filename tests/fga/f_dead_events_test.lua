@@ -39,6 +39,7 @@ local DOCUMENTED = {
 	CHAT_MSG_WHISPER = "ChatInfoDocumentation.lua:2594",
 	CHAT_MSG_WHISPER_INFORM = "ChatInfoDocumentation.lua:2622",
 	CHAT_MSG_YELL = "ChatInfoDocumentation.lua:2650",
+	CHAT_SERVER_RECONNECTED = "ChatInfoDocumentation.lua:2704",
 	CLUB_ADDED = "ClubDocumentation.lua:1239",
 	CLUB_INVITATION_ADDED_FOR_SELF = "ClubDocumentation.lua:1261",
 	CLUB_INVITATION_REMOVED_FOR_SELF = "ClubDocumentation.lua:1271",
@@ -267,19 +268,10 @@ end)
 
 -- Wuber/UI/Rider/Cards.lua:142-144: the right-click menu on a driver card closes on a press that is not on it.
 local function openCardMenu(r)
-	local CM = r.W.Mod("UI.Rider.Cards")
-	local parent = r.env.CreateFrame("Frame", nil, r.env.UIParent)
-	-- a card the player sees is placed, so its menu has a place too
-	parent:SetSize(300, 60)
-	parent:SetPoint("CENTER", r.env.UIParent, "CENTER", 0, 0)
-	local card = CM.buildCard(parent)
-	local d = { name = "Farra Way", key = "farra way", dest = "Ratchet", price = 5000, state = "open", team = 3,
-		service = "Farra's Rides", heard = r.env.GetTime() }
-	card.view = d
-	CM.fillCard(card, d)
+	local card = dofile(T.dir .. "/v3_drivers/row.lua")(r)
 	card:GetScript("OnClick")(card, "RightButton")
 	r.world:advance(0.6)
-	local fs = r:findText("Hide this driver")[1]
+	local fs = r:findText("Block driver")[1]
 	ok(fs and H.visible(fs), "control: the card menu is open")
 	local menu, p = nil, fs
 	while p do

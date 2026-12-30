@@ -9,7 +9,7 @@ local MAGE, BUYER = T.ANA, T.BEA
 test("eats sheet stale: stacks of a kind the Mage no longer offers are zeroed and not ordered unseen", function()
 	if not T.HAVE_UI then return end
 	local w = T.newWorld()
-	local b = T.rider(w, BUYER, { class = "WARRIOR", level = 37 })
+	local b = T.rider(w, BUYER, { class = "PRIEST", level = 37 })
 	T.settle(w)
 	local mapID = b.env.C_Map.GetBestMapForUnit("player")
 	-- 2.6.0 Mage beacon: 40 water, 40 food (no rank fields -> cannot make to order when bags hit 0)
@@ -19,8 +19,7 @@ test("eats sheet stale: stacks of a kind the Mage no longer offers are zeroed an
 	card.open(true)
 	w:advance(0.5)
 	ok(card.shop.rows[1] and T.H.visible(card.shop.rows[1]), "Mage row")
-	b:clickOn(card.shop.rows[1])
-	b:clickOn(card.shop.addWater)
+	b:clickOn(card.shop.rows[1]) -- (3.0.0: one stack of water is chosen)
 	b:clickOn(card.shop.addWater)
 	eq(card.shop.st.water, 2, "2 water stacks picked")
 	-- Mage runs out of water (0 water, 40 food)

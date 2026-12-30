@@ -28,7 +28,7 @@ L.STEPS = {
 		S("r_open", "Basics", "App opens", "Type /wuber or click the minimap button.", "app_open"),
 		S("r_check", "Basics", "Check my game runs", "Wuber > gear > Check my game.", "selftest_ui"),
 		S("r_tips", "Basics", "Tooltips show (3 different)", "Hover three buttons in Wuber.", { sig = "tip", test = function(n) return (tonumber(n) or 0) >= 3 end }),
-		S("r_slider", "Basics", "A slider works", "Settings: move 'My time is worth' or the window size.", "slider"),
+		S("r_slider", "Basics", "A slider works", "Settings, Look and size: move the Glass slider.", "slider"),
 		S("r_minimap", "Basics", "Minimap button works", "Click the minimap button (then drag it round the rim).", "minimap"),
 		S("r_booked", "Ride", "Booked a ride", "Pick the tester's team on Home, then Request.", real("ride_requesting")),
 		S("r_whisper", "Ride", "Visible WTB whisper sent", "The Request click whispers 'WTB summon to ...' - check chat.", "whisper_wtb"),
@@ -47,7 +47,7 @@ L.STEPS = {
 		S("r_combat", "Edge", "Request in combat", "Fight a mob, request; no whisper, request still goes.", "combat_request"),
 		S("r_mapctrl", "Edge", "Map: Ride here button", "Open the map, hover a town, click Ride here in the corner.", "map_button"),
 		S("r_mapbtn", "Edge", "Map: Ride here button", "Hover a town on the map, click 'Ride here'.", "map_button"),
-		S("r_hide", "Edge", "Hide a driver", "Card menu > Hide this driver (try a fake).", "hidden"),
+		S("r_hide", "Edge", "Hide a driver", "Card menu > Block driver (try a fake).", "hidden"),
 		S("r_fav", "Edge", "Favourite online toast", "Favourite Anita, she goes offline and on again.", "fav_toast"),
 		S("r_decline", "Edge", "Declined -> try another", "Fake drivers: book 'Mid' or 'Dear'.", "ride_declined"),
 		S("r_timeout", "Edge", "No answer -> timed out", "Fake drivers: book 'Spam' and wait 40 s.", "ride_timeout"),
@@ -95,7 +95,6 @@ L.STEPS = {
 -- (2.6.0 release check, 6 Dec 2026) the maintainer's 15-minute look before he ships 2.6.0: first in every role's list
 local R260 = {
 	S("v260_restart", "2.6.0 check", "Started from closed, no Lua errors", "Exit WoW fully and start it (new files: /reload is not enough). No error pop-ups at login."),
-	S("v260_whatsnew", "2.6.0 check", "What's new card shows the Wuber Eats line", "The card shows once at the first login on 2.6.0: three lines, line 2 is Wuber Eats."),
 	S("v260_chat1", "2.6.0 check", "Chat /1: General stays /1, Trade /2", "Go into a city and wait for Trade to join. No 'blocked from an action' pop-up. If blocked: Fail with a note."),
 	S("v260_shard", "2.6.0 check", "Drive strip: soul shard picture, then the number", "Drive tab: the still, glowing shard picture then the count; hover it: 'N soul shards'. The fare sits beside it, or on its own row when long."),
 	S("v260_rows", "2.6.0 check", "Drive console list scrolls a whole row at a time", "With a few riders queued: the mouse wheel moves one row; never half a row cut at the bottom."),

@@ -3,18 +3,18 @@
 -- FULLSCREEN_DIALOG, its "Closed" title, Open/Pause, "2 clickers to go") drew THROUGH and ON TOP of the card, which sat in the
 -- DIALOG strata with a 97% background, half on the phone and half off it. The layout scenes drew the card alone (the window
 -- and the button put away), so nothing judged it over the tab. These tests show it exactly as he saw it: Daylight UI on, the
--- Drive tab open behind it, the Open click; every page, the smallest and the largest screen, all ten languages.
+-- Drive tab open behind it, the Open click; the smallest and the largest screen, all ten languages.
 -- Promises: nothing of the Wuber window (or anything else) is drawn above the card where they meet, also after the window
 -- is clicked (it is toplevel: the game raises it); the card's background is fully opaque; the card lies wholly over the
 -- phone's screen or wholly beside the handset, never across its edge.
 -- lua tests/run.lua "setup over the drive tab"
 local T = ...
+local C = assert(loadfile(T.dir .. "/v3_decide/setup.lua"))(T)
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 local Daylight = dofile(T.dir .. "/lib/fakes_daylight.lua")
 
 local ANA = "Ana Smith"
 local NINE = { "deDE", "frFR", "esES", "esMX", "ptBR", "ruRU", "koKR", "zhCN", "zhTW" }
-local PAGES = { 0, "reply", "portals", "invite", "price", "leavers", "clickers-what", "clickers-where", "clickers-none", "window", "ready" }
 local SMALL, LARGE = { 1024, 768 }, { 3840, 2160 }
 
 local function key(name) return (name:lower():gsub("[%s%-]+", " ")) end
@@ -38,10 +38,10 @@ local function setup(o)
 	T.openDrive(a)
 	a.W.UI.ShowDrive("console")
 	w:advance(1)
-	T.clickGo(a)
+	a.W.Driver.ShowSetup("open") -- (3.0.0: the Open click itself brings no setup any more; an Open that waits for one is still in it)
 	w:advance(1)
 	local card = rawget(a.env, "WuberYouDecide")
-	ok(card ~= nil and H.visible(card), "the Open click showed the setup")
+	ok(card ~= nil and H.visible(card), "the setup shows")
 	return w, a, card
 end
 
@@ -98,16 +98,16 @@ local function judge(a, card, what)
 	ok(cr.l >= -0.5 and cr.b >= -0.5 and cr.r <= sw + 0.5 and cr.t <= sh + 0.5, what .. ": the card is on the screen (" .. str(cr) .. ")")
 end
 
--- every page the setup has, shown in turn (the page the Open click showed first)
-local function everyPage(w, a, card, what)
-	local M = a.W.Mod("UI.Driver.Decide")
-	judge(a, card, what .. " first page (from the Open click)")
-	for _, p in ipairs(PAGES) do
-		M.tourShow(p)
+-- as it came, and after an answer in every row
+local function everyRow(w, a, card, what)
+	judge(a, card, what .. " as it came")
+	for i, r in ipairs(card.rows) do
+		a:clickOn(r.seg.buttons[2])
 		w:advance(0.5)
-		ok(H.visible(card), what .. " page " .. tostring(p) .. " shows")
-		judge(a, card, what .. " page " .. tostring(p))
+		ok(H.visible(card), what .. " row " .. i .. ": it still shows")
+		judge(a, card, what .. " row " .. i)
 	end
+	eq(card.column.scroll.max, 0, what .. ": nothing to scroll")
 end
 
 test("setup over the drive tab: nothing of the open Drive tab is drawn over the card; its background is opaque; not across the phone's edge", function()
@@ -145,24 +145,24 @@ test("setup over the drive tab: nothing of the open Drive tab is drawn over the 
 	H.raiseFrame(win)
 	w:advance(0.5)
 	judge(a, card, "after the window is raised")
-	everyPage(w, a, card, "1920x1080")
+	everyRow(w, a, card, "1920x1080")
 	T.clean(w)
 end)
 
-test("setup over the drive tab: every page at the smallest and the largest screen", function()
+test("setup over the drive tab: at the smallest and the largest screen", function()
 	for _, sc in ipairs({ SMALL, LARGE }) do
 		local w, a, card = setup({ screen = sc })
-		everyPage(w, a, card, sc[1] .. "x" .. sc[2])
+		everyRow(w, a, card, sc[1] .. "x" .. sc[2])
 		T.clean(w)
 	end
 end)
 
-test("setup over the drive tab: every page in all nine languages, at the smallest and the largest screen", function()
+test("setup over the drive tab: in all nine languages, at the smallest and the largest screen", function() C.realWidths(function() -- (the fonts' own widths: a guess makes Russian and Korean far too long)
 	for _, loc in ipairs(NINE) do
 		for _, sc in ipairs({ SMALL, LARGE }) do
 			local w, a, card = setup({ locale = loc, screen = sc })
-			everyPage(w, a, card, loc .. " " .. sc[1] .. "x" .. sc[2])
+			everyRow(w, a, card, loc .. " " .. sc[1] .. "x" .. sc[2])
 			T.clean(w)
 		end
 	end
-end)
+end) end)

@@ -10,7 +10,8 @@ return function(Hunt)
 		if inCombat(ctx) then ctx:na("in combat") end
 		local UI = ctx.W.UI
 		if not (UI and UI.ShowDrive and D(ctx) and D(ctx).ShowScreen) then ctx:cannot("no UI.ShowDrive") end
-		if not kind and type(ctx.W.Advanced) == "function" and ctx.W.Advanced() ~= true then
+		-- (3.0.0: Simple has a page of its own, tests/v3_messages/easy_test.lua; what is promised here is Advanced's)
+		if type(ctx.W.Advanced) == "function" and ctx.W.Advanced() ~= true then
 			if type(ctx.W.SetAdvanced) == "function" then
 				ctx.W.SetAdvanced(true)
 			elseif ctx.W.db then
@@ -79,8 +80,8 @@ return function(Hunt)
 				ctx:fail("Messages list did not build all 17 template rows.", "rows=" .. tostring(#s.rows))
 			end
 			for _, r in ipairs(s.rows) do
-				if not r:IsShown() then
-					ctx:fail("A message row is hidden on the folded Messages list.", tostring(r.kind))
+				if not (r:IsShown() and s.cards:IsShown()) then
+					ctx:fail("A message row is hidden on the folded Messages list.", tostring(r.id))
 				end
 			end
 			if s.editor and s.editor:IsShown() then
@@ -137,7 +138,7 @@ return function(Hunt)
 			if s.editor and s.editor:IsShown() then
 				ctx:fail("Clicking Back in Advanced mode left the message editor open.", onScreen(ctx))
 			end
-			if not (s.rows[1] and s.rows[1]:IsShown()) then
+			if not (s.rows[1] and s.rows[1]:IsShown() and s.cards:IsShown()) then
 				ctx:fail("Clicking Back in Advanced mode did not return to the Messages list.", onScreen(ctx))
 			end
 		end,
@@ -321,7 +322,7 @@ return function(Hunt)
 			ctx:note("unfold Wuber on Messages")
 			ctx:advance(0.6)
 			if not s.isWide() then ctx:na("did not unfold") end
-			if not (s.rows[1] and s.rows[1]:IsShown()) then
+			if not (s.rows[1] and s.rows[1]:IsShown() and s.cards:IsShown()) then
 				ctx:fail("Unfolding on Messages did not keep the message list visible on the left.", onScreen(ctx))
 			end
 			if (s.editor.field:Text() or "") ~= draft then
@@ -345,7 +346,7 @@ return function(Hunt)
 			if not (s.empty and s.empty:IsShown()) then
 				ctx:fail("Empty state card is not shown when nobody is blocked.", onScreen(ctx))
 			end
-			if not (s.emptyNote and (s.emptyNote:GetText() or ""):find("Shift%-right%-click")) then
+			if not (s.empty.text and (s.empty.text:GetText() or ""):find("Shift%-right%-click")) then
 				ctx:fail("Blocked empty note does not explain how to block a rider.", onScreen(ctx))
 			end
 		end,
@@ -365,7 +366,7 @@ return function(Hunt)
 			if s.empty:IsShown() then
 				ctx:fail("Blocked screen still shows 'Nobody blocked' after blacklisting a rider.", onScreen(ctx))
 			end
-			local row = s.rows.get and s.rows.get(1)
+			local row = s.rows.list[1]
 			if not (row and row:IsShown() and row.btn and ctx:visible(row.btn)) then
 				ctx:na("Unblock button not visible on the blocked rider row")
 			end

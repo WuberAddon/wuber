@@ -54,13 +54,13 @@ test("r28 AUD-46: with two stations, 'summon from Ironforge to UC' is queued at 
 	T.clean(w)
 end)
 
-test("r28 AUD-46: with two stations, plain 'summon to org' goes to Orgrimmar and 'org pls' is unchanged", function()
+test("r28 AUD-46: with two stations, plain 'summon to org' goes to Orgrimmar and 'org pls' too", function()
 	local w, ana, DR = world()
 	local c1 = ask(w, ana, "Dan Miller", "summon to org")
 	local c2 = ask(w, ana, "Eve Long", "org pls")
 	ok(c1 and c1.state == "joined" and c1.station == "Orgrimmar", "'summon to org' is queued at Orgrimmar, got " .. st(c1))
-	-- 'org pls' names no summon: today it waits as a lead (this pins that it does not change)
-	eq(st(c2), "lead/nil", "'org pls' waits as a lead as before")
+	-- (3.0.0) a place the crew summons to and a "pls", whispered to a driver, is a request (tests/linetester/short_whispers_test.lua)
+	eq(st(c2), "joined/Orgrimmar", "'org pls' is queued at Orgrimmar")
 	T.clean(w)
 end)
 

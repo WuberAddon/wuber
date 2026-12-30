@@ -1,6 +1,7 @@
--- 2.9.6, the driver's whispers to a rider: "just open trade with any of us" is right while everybody of the crew takes fares (a
--- Warlock, the driver's own windows). As soon as somebody only clicks the portal, the message names who is paid: "me" when the
--- speaker is, else the summoner or the driver; in Wuber's own words and in a text the driver wrote from them, in every language.
+-- 2.9.6, the driver's whispers to a rider: they name who is paid: "me" when the speaker is, else the summoner or the driver, in every
+-- language. In a text the driver wrote, "any of us" is right while everybody of the crew takes fares (a Warlock, the driver's own
+-- windows); as soon as somebody only clicks the portal, the name goes in there too. (3.0.0: Wuber's own words name them in every crew,
+-- from the cast on; before it, while any Warlock may still summon, they name nobody: tests/v300/who_is_paid_test.lua)
 -- Loaded by tests/run.lua with its helper table T; lua tests/run.lua "296 whisper payee"
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
@@ -37,11 +38,11 @@ end
 local function row(caster) return { name = DAN, key = key(DAN), price = 5000, caster = caster and key(caster) or nil } end
 local CLICKER = { { BEA, "ROGUE" } }
 
-test("296 whisper payee: a driver alone, with a Warlock or with their own windows keeps any of us", function()
+test("296 whisper payee: a driver alone, with a Warlock or with their own windows says me, and keeps any of us in a text of their own", function()
 	for _, o in ipairs({ {}, { crew = { { DEE, "WARLOCK" } } }, { crew = { { BEA, "ROGUE" }, { CAL, "PRIEST" }, { DEE, "WARLOCK" } }, own = { BEA, CAL } } }) do
 		local w, _, DR = scene(o)
-		ok(DR.Text("greet", row(ANA)):find("; just open trade with any of us when you land.", 1, true), DR.Text("greet", row(ANA)))
-		eq(DR.Text("pay", row(ANA)), "Welcome to Undercity, Dan! Your ride was 50s - please open trade with any of us. Thank you!", "the same bytes")
+		ok(DR.Text("greet", row(ANA)):find("; please open a trade with me when you land.", 1, true), DR.Text("greet", row(ANA)))
+		eq(DR.Text("pay", row(ANA)), "Thanks for riding Ana Smith! Please open a trade with me and type 50s.", "who summoned them is paid")
 		ok(DR.SetTemplate("pay", "Hi {name}, trade any of us {price} or {payto}"), "saved")
 		eq(DR.Text("pay", row(ANA)), "Hi Dan, trade any of us 50s or me", "the driver's own words as written")
 		T.clean(w)
@@ -59,7 +60,9 @@ test("296 whisper payee: with somebody who only clicks, the driver's messages sa
 	-- the thanks after paying and the offer stay as they were
 	ok(DR.Text("thanks", row(ANA)):find("^Thank you, Dan! Enjoy"), DR.Text("thanks", row(ANA)))
 	ok(DR.Text("offer", row(ANA)):find("it's 50s. Accept the invite", 1, true), DR.Text("offer", row(ANA)))
-	-- marked as her own window: any of us again
+	-- marked as her own window: any of us stays in the driver's own text
+	ok(DR.SetTemplate("pay", "{name}, trade any of us"), "saved")
+	eq(DR.Text("pay", row(ANA)), "Dan, trade me", "while she only clicks")
 	DR.SetBookOwn(key(BEA), true)
 	ok(DR.Text("pay", row(ANA)):find(ANY, 1, true), DR.Text("pay", row(ANA)))
 	T.clean(w)

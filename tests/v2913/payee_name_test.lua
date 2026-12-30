@@ -1,6 +1,6 @@
 -- 2.9.13: whom a rider is told to pay. While whoever clicks first summons, nobody is named before the cast; the greeting goes with
 -- the cast and names the Warlock who casts. Breaks that cast off and another Warlock's goes through, their greeting, the rider's
--- window and the trade that opens name them. With a main caster, with turns and with a captain who does not cast: as before.
+-- window and the trade that opens name them. (3.0.0: every Warlock may, unless "Choose who summons" is on: choose.) With a main caster, with turns and with a captain who does not cast: as before.
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 local release = dofile(T.dir .. "/lib/release_dir.lua")(T)
@@ -11,7 +11,7 @@ local function key(name) return (name:lower():gsub("[%s%-]+", " ")) end
 local function first(name) return (name:match("^%S+")) end
 
 -- Ana leads (class: what she is), Bea and Cal are Warlocks; all three have Wuber. opts: list = who is ticked, in this order; caster ("-":
--- whoever clicks first); char = more of Ana's saved choices; old[name] = that window runs 2.9.12; plain[name] = no Wuber.
+-- whoever clicks first); choose = "Choose who summons" is on, turns = "Take turns"; old[name] = that window runs 2.9.12; plain[name] = no Wuber.
 local function crew(opts)
 	local w = H.NewWorld({})
 	local c, names = {}, { ANA, BEA, CAL }
@@ -27,10 +27,10 @@ local function crew(opts)
 			local char = { crew = list, captain = i == 1 and "" or ANA, wizard = true, price = 10000 }
 			if i == 1 then
 				char.summoners, char.caster = opts.list, opts.caster
-				for k, v in pairs(opts.char or {}) do char[k] = v end
 			end
 			c[me] = w:addClient(me, { spot = TOWN, class = i == 1 and opts.class or "WARLOCK", shards = 10,
-				addonDirs = old[me] and { Wuber = old[me] } or nil, saved = { Wuber = { chars = { [key(me)] = char } } } })
+				addonDirs = old[me] and { Wuber = old[me] } or nil, saved = { Wuber = {
+					drive = i == 1 and { opts = { chooseCaster = opts.choose == true, takeTurns = opts.turns == true } } or nil, chars = { [key(me)] = char } } } })
 		end
 	end
 	w:group(names)
@@ -147,7 +147,7 @@ test("payee name: whoever clicks first: Bea casts, and every whisper, the rider'
 	eq(w:player(DAN).money, 490000, "paid once")
 	onlyNames(w, BEA)
 	g = heard(w)
-	ok(g[#g].text:find("Thank you, Dan! Bea Jones got your 1g", 1, true), g[#g].text)
+	ok(g[#g].from == BEA and g[#g].text:find("Thank you, Dan!", 1, true), g[#g].text) -- (3.0.0: "Bea Jones got your 1g" only with chosen Warlocks)
 	T.clean(w)
 end)
 
@@ -165,11 +165,11 @@ test("payee name: Bea casts and nobody pays: the reminder is Bea's and names her
 end)
 
 test("payee name: a main caster and taking turns: the names as before", function()
-	for _, o in ipairs({ { list = { BEA, ANA, CAL } }, { list = { ANA, BEA, CAL }, char = { opts = { takeTurns = true } } } }) do
+	for _, o in ipairs({ { list = { BEA, ANA, CAL }, choose = true }, { list = { ANA, BEA, CAL }, choose = true, turns = true } }) do
 		local w, c = crew(o)
 		join(w, c)
 		local by = c[ANA].W.Drive.NextCaster(DAN) == key(BEA) and BEA or ANA
-		if not o.char then eq(by, BEA, "the first of the list is the main caster") end
+		if not o.turns then eq(by, BEA, "the first of the list is the main caster") end
 		local t = c[ANA].W.Drive.Text("offer", { name = DAN, key = key(DAN), price = 10000, state = "invited" })
 		ok(t:find("paid to " .. (by == ANA and "me" or by) .. " by trade", 1, true), t)
 		cast(w, c, by)
@@ -213,15 +213,16 @@ test("payee name: the same Warlock again after a broken cast does not greet twic
 	cast(w, c, BEA)
 	eq(#heard(w), 1, "greeted once")
 	T.clean(w)
-	-- nobody ticked: "just open trade with any of us"
-	w, c = crew({ caster = "-" })
+	-- the driver's own words, without {payto}
+	w, c = crew(WHO)
+	for _, x in pairs(c) do ok(x.W.Drive.SetTemplate("greet", "Coming, {name}! {price} when you land, please."), "saved") end
 	join(w, c)
 	cast(w, c, BEA)
 	breakOff(w, c, BEA)
 	cast(w, c, ANA)
 	local g = heard(w)
 	eq(#g, 1, "greeted once")
-	ok(g[1].text:find("just open trade with any of us when you land.", 1, true), g[1].text)
+	eq(g[1].text, "Coming, Dan! 1g when you land, please.")
 	T.clean(w)
 end)
 
@@ -254,21 +255,22 @@ test("payee name: Ana leads and may cast, Bea casts this rider: no greeting of A
 	T.clean(w)
 end)
 
-test("payee name: a greeting too long for the click that casts goes before it and names nobody; whoever casts then", function()
+test("payee name: a greeting too long for the click that casts comes after the cast, from the Warlock who casts (3.0.0)", function()
 	local w, c = crew(WHO)
 	join(w, c, LONG)
 	local DR = c[ANA].W.Drive
 	ok(DR.SetTemplate("greet", "{service} here: your summon to {dest} is on its way, stay where you are and accept it when the window pops up. It is {price} and you open a trade with {payto} when you land, no hurry."), "saved")
 	w:advance(2)
 	local p = DR.Plan()
-	ok(p.macrotext and not p.macrotext:find("/cast", 1, true), "setup: no room for the cast: " .. tostring(p.macrotext))
+	ok(p.macrotext and p.macrotext:find("/cast", 1, true) and not p.macrotext:find("/w ", 1, true), "the cast alone: " .. tostring(p.macrotext))
+	cast(w, c, ANA, LONG)
+	eq(#heard(w, LONG), 0, "nothing said before it")
 	press(c[ANA])
 	w:advance(1)
 	local g = heard(w, LONG)
-	eq(#g, 1, "greeted")
-	ok(g[1].text:find("open a trade with any of us when you land", 1, true), g[1].text)
-	cast(w, c, BEA, LONG)
-	eq(#heard(w, LONG), 1, "Bea's click casts: no greeting takes its place")
+	eq(#g, 1, "greeted by the next click")
+	eq(g[1].from, ANA)
+	ok(g[1].text:find("open a trade with me when you land", 1, true), g[1].text)
 	T.clean(w)
 end)
 
@@ -302,7 +304,7 @@ test("payee name: whispers by the chat box: the line that waits after Bea's clic
 end)
 
 test("payee name: Ana may cast and asks a Warlock without Wuber to summon: the greeting names that Warlock", function()
-	local w, c = crew({ list = { BEA, ANA, CAL }, caster = "-", plain = { [BEA] = true } })
+	local w, c = crew({ list = { BEA, ANA, CAL }, choose = true, plain = { [BEA] = true } })
 	join(w, c)
 	local p = c[ANA].W.Drive.Plan()
 	for line in tostring(p.macrotext):gmatch("[^\n]+") do
@@ -316,7 +318,7 @@ end)
 
 test("payee name: a captain who does not cast: named as before", function()
 	for _, class in ipairs({ "MAGE", "PRIEST" }) do
-		local w, c = crew({ class = class, list = { BEA, CAL } })
+		local w, c = crew({ class = class, list = { BEA, CAL }, choose = true })
 		join(w, c)
 		local t = c[ANA].W.Drive.Text("offer", { name = DAN, key = key(DAN), price = 10000, state = "invited" })
 		ok(t:find("paid to Bea Jones by trade", 1, true), t)

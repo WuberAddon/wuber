@@ -2,6 +2,7 @@
 -- The rider's countdown must keep running on a repeat of the SAME place, and restart only when the place changes.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
+local Old = dofile(T.dir .. "/lib/old_ways.lua")
 local test, eq, ok = T.test, T.eq, T.ok
 local function key(name) return (name:lower():gsub("[%s%-]+", " ")) end
 
@@ -12,7 +13,7 @@ local function queuedBob()
 	local bob = T.rider(w, T.BOB)
 	T.settle(w)
 	T.goOnline(d)
-	d.W.Drive.SetOpt("oneAtATime", true)
+	Old.oneRide(d)
 	w:advance(2)
 	T.requestVia(testchar, "anita lift")
 	w:advance(8)

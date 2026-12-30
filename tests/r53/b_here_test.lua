@@ -55,7 +55,7 @@ test("r53 B: a driver elsewhere gets no what-to-do line", function()
 	local w, r = setup({ spot = "Orgrimmar" }, { dest = "Undercity" })
 	open(w, r)
 	ok(not has(r, "where you are now"), "no line")
-	ok(has(r, "Request summon"), "the pill is the normal one")
+	ok(has(r, "Summon me"), "the pill is the normal one")
 	T.clean(w)
 end)
 

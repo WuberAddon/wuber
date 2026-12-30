@@ -242,7 +242,7 @@ test("crew link 2915: blocked by Wuber itself in an older version: the card come
 	for _, x in ipairs({ b, c }) do
 		local f = card(x)
 		ok(f, "a card at " .. x.player.name)
-		has(f.text:GetText(), "blocked list")
+		has(f.text:GetText(), "Yes unblocks them.")
 		has(f.text:GetText(), "invites are accepted for you")
 	end
 	yes(w, b, c)
@@ -316,7 +316,7 @@ test("crew link 2915: a /reload in the asked window, or in the asking one, loses
 	T.clean(w)
 end)
 
-for _, up in ipairs({ "WuberTipCard", "WuberRealmAskCard" }) do
+for _, up in ipairs({ "WuberTipCard" }) do
 	test("crew link 2915: another card of ours that is left open does not hold the question back (" .. up .. ")", function()
 		local w, a, b = windows()
 		local f = b.env.CreateFrame("Frame", up, b.env.UIParent)
@@ -412,18 +412,19 @@ test("crew link 2915: somebody on the list whose own window is in no crew, or an
 	T.clean(w)
 end)
 
-test("crew link 2915: the setup's Send offers asks them too", function()
+test("crew link 2915: the setup's one button asks them too", function()
 	local w, a, b, c = windows({ chars = {
 		[A] = { wizard = true, price = 10000, crew = { lock(B), lock(C) }, summoners = { A, B, C } } } })
 	w:advance(30)
 	a.W.UI.Toggle(true) w:advance(2)
 	a:clickText("Drive") w:advance(1)
 	a.W.Driver.ShowScreen("wizard") w:advance(2)
-	a:clickText("My other characters") w:advance(1)
-	a:clickText("Next") w:advance(2)
-	a:clickText("Send offers") w:advance(4)
+	a:clickText("Start") w:advance(4)
 	yes(w, b, c)
-	linked(a, b, c)
+	for _, x in ipairs({ b, c }) do -- (the two who click are on the list too: the same click took them)
+		eq(captain(x), A)
+		eq(a.W.Drive.NotLinked(key(x.player.name)), false)
+	end
 	T.clean(w)
 end)
 
@@ -447,10 +448,11 @@ test("crew link 2915: a window that says it is in my crew and never was, or that
 		db = { [A] = { drive = { mates = { [key(C)] = "out" } } } } })
 	w:advance(35)
 	eq(crewOf(a), "", "nobody gets in")
-	eq(captain(b), A, "and nobody is put out") eq(captain(c), A)
+	eq(captain(b), A, "and nobody is put out")
+	eq(captain(c), "", "but the one taken off the list, who is told (3.0.0)")
 	ask(w, a, B, C)
-	eq(card(b), nil, "their windows have said yes already") eq(card(c), nil)
-	w:advance(5)
+	eq(card(b), nil, "their window has said yes already")
+	yes(w, c)
 	linked(a, b, c)
 	-- (taken off the list while their window could not hear it)
 	b.W.Drive.LeaveCrew()
@@ -481,8 +483,13 @@ test("crew link 2915: two captains, only one lists the other: one window has the
 		w:advance(15)
 		w:join(w:player(A), w:player(RIDER))
 		w:advance(4)
+		-- (3.0.0) both may; whoever casts first has the rider, also where the other one does not list them
 		eq(a.W.Drive.Plan().title, "Summon Fay", "the leader's button")
-		eq(b.W.Drive.Plan().title, "Ana Smith summons Fay", "the other one's")
+		eq(b.W.Drive.Plan().title, "Summon Fay", "the other one's")
+		b.W.Drive.Button.Refresh()
+		b:clickOn(b.env.WuberDriveButton)
+		w:advance(2)
+		ok(a.W.Drive.Plan().title ~= "Summon Fay", "not the same rider twice: " .. tostring(a.W.Drive.Plan().title))
 		T.clean(w)
 	end
 end)
@@ -490,6 +497,7 @@ end)
 test("crew link 2915: one I added without Wuber keeps the turn: asked in chat, whatever their own window says", function()
 	local w, a = windows({ names = { A, B }, chars = {
 		[A] = { wizard = true, price = 10000, caster = B, summoners = { B, A }, crew = { { name = B, role = "lock", app = false } } } } })
+	a.W.Drive.SetOpt("chooseCaster", true) -- (3.0.0: an order counts only while the driver chooses who summons)
 	w:advance(30)
 	eq(a.W.Drive.CanCast(key(B)), true)
 	eq(select(2, a.W.Drive.MayCast()), key(B), "the driver's order holds")

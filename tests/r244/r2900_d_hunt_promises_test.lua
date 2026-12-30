@@ -65,7 +65,7 @@ test("r2900 d: careful.unsure_waits_as_lead: a click on a lead invites it, or qu
 	holds("careful.unsure_waits_as_lead")
 end)
 
--- guard: infra, failed before because the promise clicked the hint\'s x while it was scrolled out of the list
-test("r2900 d: home.openmap_hint_gone_for_good: closing the Get OpenMap hint hides it for good (the player scrolls the hint into view first)", function()
+-- (3.0.0: the line is gone, and with it the x that was scrolled out of the list)
+test("r2900 d: home.openmap_hint_gone_for_good: the Ride page has no Get OpenMap line, not after a /reload either", function()
 	holds("home.openmap_hint_gone_for_good")
 end)

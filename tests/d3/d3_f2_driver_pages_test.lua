@@ -10,24 +10,28 @@ local function world()
 	return w, a, a.W, a.W.Driver, a.W.Theme
 end
 
-test("d3 f2: Earnings' Today / 7 days / 30 days choice sizes its segments by their words, so '30 days' shows whole", function()
+test("d3 f2: Earnings' Today / 7 days / 30 days / All time choice sizes its segments by their words, so '30 days' shows whole", function()
 	local _, a, _, D, Th = world()
 	local s = D.screens.earnings(a.env.UIParent)
-	eq(#s.seg.buttons, 3, "three segments")
+	s.update()
+	eq(#s.seg.buttons, 4, "four segments")
 	local sum = 0
 	for _, b in ipairs(s.seg.buttons) do
 		local label = b.label:GetText()
 		local need = Th.MeasureText(label, "sub", "bold")
-		ok(b:GetWidth() >= need + 22, label .. ": " .. b:GetWidth() .. " wide, needs " .. need .. " and its padding")
+		ok(b:GetWidth() >= need + 18, label .. ": " .. b:GetWidth() .. " wide, needs " .. need .. " and its padding")
 		sum = sum + b:GetWidth()
 	end
 	ok(sum <= s.seg:GetWidth(), "and together they fit the choice")
 end)
 
 test("d3 f2: a place's name in the price and place sheet's results is never cut at 150", function()
-	local _, a, W, D, Th = world()
+	local w, a, W, D, Th = world()
 	local s = D.screens.sheet(a.env.UIParent)
+	s.enter() s.frame:Open()
+	w:advance(0.2) -- (the place is made one frame after the first opening)
 	W.SearchPlaces = function() return { "Feathermoon Stronghold" } end
+	s.mode = "choose" -- (only then a place is looked for)
 	s.results("fea")
 	local h = s.hits[1]
 	ok(h:IsShown(), "the result shows")
@@ -43,34 +47,43 @@ test("d3 f2: a Demand row keeps its detail line the row's full width, under the 
 	card:Update()
 	local row = card.rows[1]
 	ok(row, "a row")
-	local text = row.sub.wuberText
-	ok(row.sub:GetWidth() >= Th.MeasureText(text, "caption", "regular"), text .. " fits " .. row.sub:GetWidth())
-	local _, _, _, _, sy = row.sub:GetPoint(1)
+	local text = row.rest.wuberText
+	ok(text ~= "" and row.rest:GetWidth() >= Th.MeasureText(text, "caption", "regular"), text .. " fits " .. row.rest:GetWidth())
+	local _, _, _, _, sy = row.rest:GetPoint(1)
 	local _, _, _, _, by = row.serve:GetPoint(1)
 	ok(by - row.serve:GetHeight() >= sy, "the button ends (" .. by - row.serve:GetHeight() .. ") above where the detail line starts (" .. sy .. ")")
 end)
 
-test("d3 f2: the Crew 'my window' words have room for their 72 px", function()
-	local _, a, _, D, Th = world()
-	local r = a.env.CreateFrame("Frame", nil, a.env.UIParent)
-	r.name, r.sub = Th.Text(r, "body", "white", "LEFT", "bold"), Th.Text(r, "caption", "muted", "LEFT", "regular")
-	a.W.Drive.BookShareOn = function() return true end
-	D.CrewOwnMark(r, { key = "Bob-Realm", name = "Bob", app = true })
-	ok(r.ownLabel, "the label is there")
-	ok(r.ownLabel:GetWidth() >= Th.MeasureText("my window", "caption", "medium"), "it is " .. r.ownLabel:GetWidth() .. " wide")
+test("d3 f2: the Crew 'my window' words have room beside their switch", function()
+	local w, a, W, D, Th = world()
+	W.Drive.BookShareOn = function() return true end
+	W.Drive.char().crew = { { name = "Bea Jones", role = "lock", app = true } }
+	T.openDrive(a)
+	ok(D.ShowScreen("crew"), "the Crew page")
+	w:advance(2)
+	local row -- (3.0.0: the words have a line of their own under the member's row)
+	for _, r in ipairs(W.UI.drive.screens.crew.members.list) do if r.own and r.own:IsVisible() then row = r end end
+	ok(row and row.ownLabel:IsVisible() and row.ownLabel:GetText() == "This is my own character", "the label is there")
+	ok(row.ownLabel:GetWidth() >= Th.MeasureText("This is my own character", "sub", "regular"), "it is " .. row.ownLabel:GetWidth() .. " wide")
+	ok(row.ownLabel:GetRight() <= row.own:GetLeft(), "and clear of its switch")
+	T.clean(w)
 end)
 
 test("d3 f2: the Shift complete tiles keep their small label clear of the number, normal and squeezed", function()
-	local _, a, _, D = world()
-	local s = D.screens.shift(a.env.UIParent)
-	local t = s.tiles[3]
-	local function gap()
-		local _, _, _, _, ly = t.label:GetPoint(1)
-		local _, _, _, _, vy = t.value:GetPoint(1)
-		return ly - vy -- the number's top is this far under the label's top
+	local w, a, W, D = world()
+	T.openDrive(a)
+	-- (3.0.0: the number stands over its label. Alone there is room for two and two; a long split squeezes them into one line)
+	for _, n in ipairs({ 0, 8 }) do
+		local rows = {}
+		for i = 1, n do rows[i] = { key = "vex" .. i, name = "Vex" .. i, casts = 1, clicks = i, share = 1000 } end
+		D.lastShift = { rides = 9, copper = 48000, tips = 3000, open = 7200, bestHour = 21, bestCopper = 18000, at = n, cut = n > 0 and { rows = rows, rule = "clicks", pct = 40 } or nil }
+		D.ShowSheet("shift")
+		w:advance(1)
+		local s = W.UI.drive.screens.shift
+		eq(s.stats.small, n > 0, "control: " .. (n > 0 and "squeezed" or "normal"))
+		for _, t in ipairs(s.tiles) do
+			ok(t:IsShown() and t.value:GetBottom() >= t.label:GetTop() - 0.5, t.label:GetText() .. " stands clear under its number")
+		end
+		s.frame:Close(true)
 	end
-	ok(gap() >= 16, "normal: " .. gap() .. " px between the tops")
-	D.PaintSplit(s, s.frame)
-	s.compact = true
-	ok(gap() >= 16, "after layout: " .. gap())
 end)

@@ -1,5 +1,5 @@
--- Wuber Lab AutoHand.lua: Auto check rows for steps the tester did by hand in game (Window height Tall, the Pin a bounty
--- pill, a ride coupon on Customers, General /1 and Trade /2). Each row is shown two ways in the fake game: on the current Wuber
+-- Wuber Lab AutoHand.lua: Auto check rows for steps the tester did by hand in game (Window height Tall, the Ask for a summon
+-- pill, General /1 and Trade /2). Each row is shown two ways in the fake game: on the current Wuber
 -- it passes and leaves nothing sent and WuberDB as it was; on a Wuber copy with the fix undone (the client's opts.rewrite
 -- changes the source it loads) or a game that breaks the step, it says look. Skipped with one passing note without the Lab.
 local T = ...
@@ -13,8 +13,8 @@ if not H.exists(LAB_DIR .. "/AutoHand.lua") then
 end
 H.ADDONS.WuberLab = LAB_DIR
 
-local SCREENS = { "a_hand_tall", "a_hand_bounty", "a_hand_coupon", "a_hand_slots", "a_hand_free" }
-local STEPS = { "HAND-TALL", "HAND-BOUNTY", "HAND-COUPON", "HAND-SLOTS", "HAND-FREE-SLOTS" }
+local SCREENS = { "a_hand_tall", "a_hand_bounty", "a_hand_slots", "a_hand_free" }
+local STEPS = { "HAND-TALL", "HAND-BOUNTY", "HAND-SLOTS", "HAND-FREE-SLOTS" }
 
 local function serialize(v, out)
 	local ty = type(v)
@@ -112,6 +112,7 @@ test("lab auto hand: on the current Wuber every hand-step row passes, nothing is
 	eq(last.reason, nil, "the Auto check ended by itself")
 	eq(problems(last), "", "no check broke")
 	for _, step in ipairs(STEPS) do
+		-- (HAND-BOUNTY on 3.0.0: "Ask for a summon" is a row of the list More opens, and the Lab's row looks at that list)
 		eq((last.steps or {})[step], "pass", step .. " passes: " .. rows(last, step))
 	end
 	eq(sentBy(w, "Anita Lift") - was.sent, 0, "messages, whispers, chat lines or invites sent")
@@ -124,11 +125,6 @@ end)
 local BREAKS = {
 	{ "a_hand_tall", "HAND-TALL", "UI/Window.lua", 'if mode ~= "tall" then return KitMod.WIN_H, false end', "do return KitMod.WIN_H, false end",
 		"list view" },
-	{ "a_hand_bounty", "HAND-BOUNTY", "UI/Rider/Home.lua",
-		'self.icon:ClearAllPoints(); self.icon:SetPoint("RIGHT", self.label, "CENTER", -((room > 0 and math.min(words, room) or words) / 2 + 8), 0)',
-		'self.icon:ClearAllPoints(); self.icon:SetPoint("LEFT", self, "LEFT", 18, 0)', "away from the words" },
-	{ "a_hand_coupon", "HAND-COUPON", "Drive/Book.lua", 'or mail or coupon == "available") then return end', "or mail) then return end",
-		"did not show on Customers" },
 }
 for i, b in ipairs(BREAKS) do
 	local screenId, step, file, find, repl, words = b[1], b[2], b[3], b[4], b[5], b[6]

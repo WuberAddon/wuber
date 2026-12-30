@@ -57,13 +57,8 @@ test("mutation b5 ui rider pay: TradePartnerOK fallback checks partner key and r
 	T.clean(w)
 end)
 
--- guards Wuber/UI/Rider/Pay.lua:175 (drop statement: flight band size not set)
--- guards Wuber/UI/Rider/Pay.lua:176 (drop statement: flight band not anchored below tradePay)
--- guards Wuber/UI/Rider/Pay.lua:177 (drop statement: flight band background not created)
--- guards Wuber/UI/Rider/Pay.lua:179 (drop statement: flight band text not centered)
--- guards Wuber/UI/Rider/Pay.lua:180 (drop statement: flight band text width not set)
--- guards Wuber/UI/Rider/Pay.lua:184 (drop statement: flight band not shown when FlightLine returns text)
--- guards Wuber/UI/Rider/Pay.lua:186 (drop statement: flight band not hidden when FlightLine becomes nil)
+-- guards Wuber/UI/Rider/Pay.lua, drawStrip: the line about flying stands in the strip, whole and under what to type, and comes and
+-- goes with FlightLine
 test("mutation b5 ui rider pay: tradePay flight band lays out, shows, and hides with FlightLine", function()
 	local w = T.newWorld()
 	local c = T.rider(w, T.TESTCHAR)
@@ -88,41 +83,39 @@ test("mutation b5 ui rider pay: tradePay flight band lays out, shows, and hides 
 		driverKey = "dan driver",
 		payto = "Dan",
 	}
+	c.env.TradeFrame:SetSize(384, 512)
+	c.env.TradeFrame:ClearAllPoints()
+	c.env.TradeFrame:SetPoint("TOPLEFT", c.env.UIParent, "TOPLEFT", 16, -116)
 	c.env.TradeFrame:Show()
 	c:fire("TRADE_SHOW")
 	w:advance(0.3)
 
-	-- Find the tradePay pill anchored to TradeFrame and its .flight child
+	-- the strip hangs on the TradeFrame
 	local tf = c.env.TradeFrame
-	local tp
+	local strip
 	for _, ch in ipairs({ tf:GetChildren() }) do
-		if ch.flight then tp = ch break end
+		if ch.label and ch.overpay then strip = ch break end
 	end
-	ok(tp ~= nil, "tradePay pill with flight band created under TradeFrame")
-	local fb = tp.flight
-	eq(fb:GetWidth(), 330, "flight band width 330")
-	eq(fb:GetHeight(), 24, "flight band height 24")
-	local pt, rel, relPt, x, y = fb:GetPoint(1)
-	eq(pt, "TOP", "flight band anchored TOP")
-	eq(rel, tp, "flight band anchored to tradePay")
-	eq(relPt, "BOTTOM", "flight band anchored to BOTTOM of tradePay")
-	eq(y, -4, "flight band y offset -4")
-	ok(fb.bg ~= nil, "flight band background created")
-	local tpt, trel, trelPt = fb.text:GetPoint(1)
-	eq(tpt, "CENTER", "flight band text centered")
-	eq(trel, fb, "flight band text anchored to flight band")
-	eq(fb.text:GetWidth(), 318, "flight band text width 318")
-	eq(fb:IsShown(), true, "flight band shown when FlightLine returns text")
+	ok(strip ~= nil, "the strip was made under TradeFrame")
+	local fb = strip.flight
+	eq(fb:IsVisible(), true, "the line about flying shows when FlightLine returns text")
+	eq(fb.text:GetText(), flightText, "with its words")
+	ok(not fb.text:IsTruncated(), "whole")
+	ok(fb:GetTop() <= strip.label:GetBottom() + 0.5, "under what to type")
+	ok(fb:GetBottom() >= strip:GetBottom() - 0.5 and fb:GetLeft() >= strip:GetLeft() - 0.5 and fb:GetRight() <= strip:GetRight() + 0.5, "inside the strip")
+	ok(strip:GetTop() <= tf:GetBottom() + 0.5, "and the strip lies under the trade window, not on it")
+	local high = strip:GetHeight()
 
 	-- Now FlightLine becomes nil -> flight band hides
 	flightText = nil
 	W.Fire("RIDE")
-	eq(fb:IsShown(), false, "flight band hides when FlightLine becomes nil")
+	eq(fb:IsShown(), false, "the line hides when FlightLine becomes nil")
+	ok(strip:GetHeight() < high, "and the strip closes up")
 
 	-- FlightLine returns text again -> flight band shows again
 	flightText = "Saves 5 min vs flying"
 	W.Fire("RIDE")
-	eq(fb:IsShown(), true, "flight band shows again when FlightLine returns text")
+	eq(fb:IsShown(), true, "the line shows again when FlightLine returns text")
 
 	c.env.TradeFrame:Hide()
 	c:fire("TRADE_CLOSED")

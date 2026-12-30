@@ -63,15 +63,6 @@ return function(Hunt)
 	end
 
 	local function dismissPopups(ctx)
-		local nc = rawget(ctx.me.env, "WuberNewsCard")
-		if type(nc) == "table" and type(nc.IsShown) == "function" and nc:IsShown() == true then
-			local g = ctx.me:button("Got it")
-			if g and ctx:visible(g) then
-				ctx.me:clickOn(g)
-				ctx:advance(0.8)
-				ctx:note("click Got it on the What's new card")
-			end
-		end
 		local card = rawget(ctx.me.env, "WuberTipCard")
 		if card and ctx:visible(card) then
 			local dont = card.never or ctx.me:button("Don't show again")
@@ -286,7 +277,7 @@ return function(Hunt)
 	Hunt.promise{
 		id = "b4maps.world_bounty_coin_and_tip",
 		area = "Maps",
-		text = "When you pin a bounty for a place, the World view shows a coin there with a tooltip saying 'Your bounty.' and 'A bounty is a wish, not a payment.'.",
+		text = "When you pin a bounty for a place, the World view shows a coin there with a tooltip saying 'Your bounty.' and 'Nothing is paid now.'.",
 		source = "Wuber/UI/Rider/WorldMap.lua:1109-1149",
 		kind = "scenario",
 		needs = { fold = "unfolded" },
@@ -319,7 +310,7 @@ return function(Hunt)
 				ctx:fail(("You pinned a bounty for %s, and no coin for it appears on the World view."):format(mine.place), onScreen(ctx))
 			end
 			local _, body = tipOf(found)
-			if not body:find("Your bounty.", 1, true) or not body:find("A bounty is a wish, not a payment.", 1, true) then
+			if not body:find("You asked for it.", 1, true) or not body:find("Nothing is paid now.", 1, true) then
 				ctx:fail(("Your bounty coin tooltip is missing expected wording: %s"):format(body), onScreen(ctx))
 			end
 		end,

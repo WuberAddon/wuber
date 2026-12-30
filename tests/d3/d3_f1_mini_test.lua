@@ -40,8 +40,15 @@ test("d3 f1 mini: Pause and Resume are whole at their own size under the narrowe
 			ok(H.truncation(m.pause.label) == nil, "drawn whole: " .. tag)
 			eq(m.pause.label.wuberPx, a.W.Theme.SIZE.sub, "at the pill's own size, not shrunk: " .. tag)
 			ok(not m.close.label:IsTruncated(), "Close not cut: " .. tag)
-			-- (fix wave Q1) equal pills where both labels fit in them; "Resume" under the 240 floor has the wider pill
-			if not (p and width < 340) then ok(math.abs(m.pause:GetWidth() - m.close:GetWidth()) <= 0.5, "equal pills: " .. tag) end
+			-- (fix wave Q1) equal pills where both labels fit in them; under the 240 floor "Stop driving" (3.0.0) does not fit in half: there
+			-- each pill is as much wider than the other as its word is
+			local more = m.close:GetWidth() - m.pause:GetWidth()
+			if width == 340 then ok(math.abs(more) <= 0.5, "equal pills: " .. tag)
+			else
+				local function wide(b) return a.W.Theme.MeasureText(b.label:GetText(), "sub", b.label.wuberWeight) end
+				local words = wide(m.close) - wide(m.pause)
+				ok(math.abs(more - words) <= 2, "the same room beside both words: " .. tag .. ": " .. more .. " for " .. words)
+			end
 			ok(m.fuel:GetLeft() - m.pause:GetRight() >= 8 and m.close:GetLeft() - m.fuel:GetRight() >= 8, "8 clear each side of the gauge: " .. tag)
 			ok(m.pause:GetLeft() >= m:GetLeft() and m.close:GetRight() <= m:GetRight(), "inside the console: " .. tag)
 			if width == 340 then ok(math.abs(m:GetWidth() - 340) < 0.01, "under the real button the console keeps its width: " .. m:GetWidth()) end

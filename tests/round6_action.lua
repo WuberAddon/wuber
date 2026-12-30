@@ -118,8 +118,10 @@ test("r6 action: complete - the game's 'Trade complete' line counts with either 
 	-- an older client: UI_INFO_MESSAGE(message), while the trade window is still up
 	ana:fire("UI_INFO_MESSAGE", "Trade complete.")
 	w:advance(1)
-	eq(c.paid, 5000, "counted from the line alone")
+	eq(c.paid, 0, "not while the trade is still open")
 	w:tradeCancel(dan)
+	w:advance(1)
+	eq(c.paid, 5000, "counted from the line alone")
 	clean(w)
 end)
 

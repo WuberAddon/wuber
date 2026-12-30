@@ -41,6 +41,7 @@ local function hover(a, D)
 	r:Show()
 	D.PaintRow(r, a.W.Drive.customers["zed return"], a.env.time())
 	local tt = a.env.GameTooltip
+	if not r.again then return {}, r end -- (3.0.0: no ride before, no words)
 	local enter = r.again:GetScript("OnEnter")
 	ok(enter, "the ride count has a tooltip")
 	enter(r.again)
@@ -142,7 +143,7 @@ test("ride history: an empty log, or no rider, shows no tooltip and raises nothi
 	local lines, r = hover(a, D)
 	eq(#lines, 0, "no card: " .. table.concat(lines, "|"))
 	r.c = nil
-	r.again:GetScript("OnEnter")(r.again)
+	ok(not (r.again and r.again:IsShown()), "and no words on the row")
 	eq(a.W.Theme.TipOwner(), nil, "a row with no rider")
 	T.clean(w)
 end)
@@ -187,7 +188,7 @@ test("ride history: a real ride and trade show on the rider's next ride", functi
 	local d = T.driver(w, T.ANITA, { spot = "Orgrimmar" })
 	local rider = T.rider(w, T.TESTCHAR, { spot = "Ratchet", money = 200000 })
 	T.settle(w)
-	T.goOnline(d, { price = 5000 })
+	T.goOnline(d, { price = 10000 })
 	local DR, key = d.W.Drive, (T.TESTCHAR:lower():gsub("[%s%-]+", " "))
 	local ride = rider.W.RequestRide("anita lift")
 	ok(ride, "ride requested")
@@ -205,12 +206,12 @@ test("ride history: a real ride and trade show on the rider's next ride", functi
 	w:advance(1)
 	ok(w:openTrade(rider, d), "trade opened")
 	w:advance(0.5)
-	w:typeTradeMoney(rider.player, 0, 75, 0) -- 25s over the fare
+	w:typeTradeMoney(rider.player, 1, 25, 0) -- 25s over the fare
 	w:tradeAccept(rider.player)
 	w:advance(0.3)
 	w:tradeAccept(d.player)
 	w:advance(2)
-	eq(DR.Stats().copper, 7500, "the trade is in the log")
+	eq(DR.Stats().copper, 12500, "the trade is in the log")
 
 	-- the ride is over: they leave the group and the row goes, then they ask again
 	rider.env.C_PartyInfo.LeaveParty()
@@ -232,7 +233,7 @@ test("ride history: a real ride and trade show on the rider's next ride", functi
 	end
 	text = table.concat(text, "\n")
 	ok(text:find("Recent rides (1 of 1)", 1, true), text)
-	ok(text:find(" · Org · 75s (25s Tip)", 1, true), "the place and the amount: " .. text)
+	ok(text:find(" · Org · 1g 25s (25s Tip)", 1, true), "the place and the amount: " .. text)
 	ok(text:find("Average tip: 25s", 1, true), text)
 	T.clean(w)
 end)

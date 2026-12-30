@@ -134,13 +134,13 @@ test("blocked origin: the report lists the crumbs and tags a guessed origin; wit
 	r.env.debugstack = function() return EVENT_STACK end
 	r:fire("ADDON_ACTION_BLOCKED", "Wuber", "UNKNOWN()")
 	local text = r.W.UI.Bug.Report("x")
-	ok(text:find("Wuber calls the game may refuse (last 5):", 1, true), "the section: " .. text)
-	ok(text:find("(the last Wuber call before it)", 1, true), "the guess is tagged")
+	ok(text:find("\nWuber's calls it may refuse: invite from ", 1, true), "the section: " .. text)
+	ok(text:find("(a guess: the last Wuber call before it)", 1, true), "the guess is tagged")
 	local w2, r2 = client()
 	r2.env.debugstack = function() return EVENT_STACK end
 	r2:fire("ADDON_ACTION_BLOCKED", "Wuber", "UNKNOWN()")
 	local t2 = r2.W.UI.Bug.Report("x")
-	ok(t2:find("Wuber calls the game may refuse (last 5):", 1, true) and t2:find("none recorded", 1, true), "none recorded: " .. t2)
+	ok(t2:find("\nWuber's calls it may refuse: none recorded", 1, true), "none recorded: " .. t2)
 	ok(not t2:find("the last Wuber call before it", 1, true), "no guess without a crumb")
 end)
 

@@ -28,6 +28,8 @@ return function(Hunt)
 		end
 		return nil
 	end
+	-- (3.0.0) the same over all that is on screen: a slide's large number and what it counts are two texts
+	local function said(ctx, pat) return table.concat(plain(ctx), " "):match(pat) end
 	-- the rider's ordinary day: a rider, no ride, no fight, not the very first run
 	local function riderDay(sit)
 		return is(sit, "role", "rider") and is(sit, "ride", "none") and is(sit, "combat", "no") and sit.session ~= "first"
@@ -121,14 +123,6 @@ return function(Hunt)
 					ctx:note("close the Skip the bird card")
 					changed = true
 				end
-			end
-			local nc = rawget(env, "WuberNewsCard")
-			if type(nc) == "table" and type(nc.IsShown) == "function" and nc:IsShown() == true then
-				local b = ctx.me:button("Got it")
-				if b and ctx:visible(b) then ctx.me:clickOn(b) else nc:Hide() end
-				ctx:advance(0.5)
-				ctx:note("close the What's new card")
-				changed = true
 			end
 			local tc = rawget(env, "WuberTipCard")
 			if type(tc) == "table" and type(tc.IsShown) == "function" and tc:IsShown() == true then
@@ -312,7 +306,7 @@ return function(Hunt)
 			local c, d = firstDriver(ctx)
 			heart(ctx, key(d.name), d.name)
 			UIof(ctx).HideDriver(key(d.name), d.name)
-			ctx:note("right-click " .. d.name .. " and Hide this driver")
+			ctx:note("right-click " .. d.name .. " and Block driver")
 			ctx:advance(1)
 			closes(ctx, c, d.name)
 			clearGateCards(ctx)
@@ -769,6 +763,19 @@ return function(Hunt)
 		if not w.Shown() then ctx:cannot("the story did not play") end
 		return w, w.Story()
 	end
+	-- the words on the story itself (3.0.0: Trips, under it, tells some of the same facts)
+	local function told(ctx, st)
+		local out = {}
+		local function walk(f)
+			for _, r in ipairs({ f:GetRegions() }) do
+				local t = type(r.GetText) == "function" and ctx:visible(r) and r:GetText()
+				if t then out[#out + 1] = (t:gsub("|T.-|t", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+			end
+			for _, ch in ipairs({ f:GetChildren() }) do walk(ch) end
+		end
+		walk(st)
+		return table.concat(out, " ")
+	end
 	local WRAP_WHEN = function(sit) return is(sit, "role", "rider") and is(sit, "combat", "no") and sit.session ~= "first" and is(sit, "ride", "none") end
 
 	Hunt.promise{
@@ -859,16 +866,17 @@ return function(Hunt)
 			atTrips(ctx)
 			local w, st = openStory(ctx)
 			for _ = 1, #st.slides - 1 do
-				if has(ctx, "Behind the portal") then break end
+				if told(ctx, st):find("Behind the portal", 1, true) then break end
 				w.Next() ctx:advance(0.8)
 			end
-			if not has(ctx, "Behind the portal") then
+			local words = told(ctx, st)
+			if not words:find("Behind the portal", 1, true) then
 				ctx:fail("You gave two rides as a driver last month and your Wrapped has no Behind the portal slide.", onScreen(ctx))
 			end
-			if not has(ctx, "2 rides given") then
+			if not words:find("%f[%d]2 rides given") then
 				ctx:fail("You gave two rides as a driver last month and the Behind the portal slide does not say 2 rides given.", onScreen(ctx))
 			end
-			if not has(ctx, "5g") then
+			if not words:find("%f[%d]5g") then
 				ctx:fail("You took 3g and 2g driving last month and the Behind the portal slide does not say 5g taken.", onScreen(ctx))
 			end
 		end,
@@ -888,11 +896,8 @@ return function(Hunt)
 			atTrips(ctx)
 			local w, st = openStory(ctx)
 			for _ = 1, #st.slides do
-				for _, t in ipairs(plain(ctx)) do
-					if t:find("%f[%d]1 places") or t:find("%f[%d]1 summons") or t:find("%f[%d]1 rides") then
-						ctx:fail("Your Wrapped says '" .. t .. "' for a single place.", onScreen(ctx))
-					end
-				end
+				local t = said(ctx, "%f[%d]1 places") or said(ctx, "%f[%d]1 summons") or said(ctx, "%f[%d]1 rides")
+				if t then ctx:fail("Your Wrapped says '" .. t .. "' for a single place.", onScreen(ctx)) end
 				w.Next() ctx:advance(0.8)
 			end
 		end,
@@ -934,7 +939,7 @@ return function(Hunt)
 		id = "wrapped.tap_halves_with_the_mouse",
 		area = "Wrapped",
 		text = "Clicking the right half of your Wrapped story goes to the next slide and clicking the left half goes back.",
-		source = "Wrapped header and tooltip (Tap the left or right half to move through your month)",
+		source = "Wrapped header and tooltip (Click the left or right half to move through your month)",
 		kind = "scenario",
 		needs = { day = "next_month" },
 		when = WRAP_WHEN,
@@ -1100,7 +1105,7 @@ return function(Hunt)
 		id = "wish.chip_counts_down",
 		area = "Wish",
 		text = "Your bounty's chip on Home says how many minutes are left, and the number goes down as time passes.",
-		source = "Home chip (Your bounty: 60s for Gadgetzan / 24 min); Net.Bounty header (30 minutes)",
+		source = "Home chip (You asked for Gadgetzan / 24 min); Net.Bounty header (30 minutes)",
 		kind = "scenario",
 		when = WISH_WHEN,
 		check = function(ctx)
@@ -1110,12 +1115,12 @@ return function(Hunt)
 			clearGateCards(ctx)
 			pin(ctx, T1, 8000)
 			local function left()
-				if not (has(ctx, "Your bounty:", true) and has(ctx, "for " .. T1, true)) then return nil end
+				if not (has(ctx, "You asked for " .. T1, true)) then return nil end
 				local s = ctx:mod("UI.Window")
 				local home = s and s.screens and s.screens.home
-				local sub = home and home.bountyChip and home.bountyChip.row and home.bountyChip.row.sub
+				local sub = home and home.parts.bounty and home.parts.bounty.sub
 				if sub and ctx:visible(sub) then
-					local m = tostring(sub:GetText() or ""):match("^(%d+) min$")
+					local m = tostring(sub:GetText() or ""):match("(%d+) min")
 					if m then return tonumber(m) end
 				end
 				local t = has(ctx, "^%d+ min$", false)
@@ -1145,7 +1150,7 @@ return function(Hunt)
 			atHome(ctx)
 			pin(ctx, T1, 8000)
 			ctx:advance(1850)
-			if ctx.W.Bounty.Mine() or has(ctx, "Your bounty: .- for " .. T1, false) then
+			if ctx.W.Bounty.Mine() or has(ctx, "You asked for " .. T1, false) then
 				ctx:fail(N("Thirty-one minutes after you pinned a bounty it is still yours: its chip is still up."), onScreen(ctx))
 			end
 			if demandOf(ctx, c, T1) then
@@ -1175,7 +1180,7 @@ return function(Hunt)
 			if not (mine and mine.place == T2) then
 				ctx:fail(N("You pin Ironforge and then Darnassus and your bounty is not for Darnassus."), onScreen(ctx))
 			end
-			if has(ctx, "Your bounty: .- for " .. T1, false) then ctx:fail(N("You pin Ironforge and then Darnassus and Home still shows the Ironforge bounty."), onScreen(ctx)) end
+			if has(ctx, "You asked for " .. T1, false) then ctx:fail(N("You pin Ironforge and then Darnassus and Home still shows the Ironforge bounty."), onScreen(ctx)) end
 			if not demandOf(ctx, c, T2) then
 				ctx:fail(N("You replace your bounty with one for Darnassus and the drivers never see Darnassus wanted."), "no demand for Darnassus")
 			end
@@ -1228,7 +1233,7 @@ return function(Hunt)
 			clearGateCards(ctx)
 			pin(ctx, T1, 8000)
 			local _, name = driverOpens(ctx, T1, 9000)
-			local t = waitToast(ctx, "Your bounty ended", 16)
+			local t = waitToast(ctx, "now summons to", 16)
 			if not t then
 				ctx:fail(N("You pin a bounty for Ironforge, %s opens there, and Wuber does not tell you your bounty ended."):format(name), onScreen(ctx))
 			end
@@ -1463,12 +1468,12 @@ return function(Hunt)
 			end
 			openConfirm(ctx, d)
 			if not has(ctx, "Danger at the landing spot", true) then ctx:na("no hot-drop warning is up") end
-			local ok = pcall(ctx.me.clickText, ctx.me, "^Request summon", { pattern = true })
-			if not ok then ctx:fail("A hot-drop warning is up on the booking screen and there is no Request summon button.", onScreen(ctx)) end
-			ctx:note("click Request summon")
+			local ok = pcall(ctx.me.clickText, ctx.me, "^Summon me", { pattern = true })
+			if not ok then ctx:fail("A hot-drop warning is up on the booking screen and there is no Summon me button.", onScreen(ctx)) end
+			ctx:note("click Summon me")
 			ctx:advance(4)
 			if not (ctx.W.ride and ctx.W.ride.driverKey == key(d.name)) then
-				ctx:fail(("You click Request summon with a hot-drop warning up and no ride with %s starts."):format(d.name), onScreen(ctx))
+				ctx:fail(("You click Summon me with a hot-drop warning up and no ride with %s starts."):format(d.name), onScreen(ctx))
 			end
 		end,
 	}

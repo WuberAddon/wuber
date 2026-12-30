@@ -122,10 +122,10 @@ return function(Hunt)
 			if not shown(ctx) then ctx:cannot("the phone would not open") end
 			local before = rideOn(ctx)
 			local ride0 = ctx.W.ride and ctx.W.ride.state
-			-- a card standing over the page (the login tip, the What's new card) takes the first Escape ALONE and the window stays
+			-- a card standing over the page (the login tip) takes the first Escape ALONE and the window stays
 			-- (Forms.lua escTake, job 2767: the first Escape closes the sheet, the next the window): the player presses Escape again
 			local function cardUp()
-				for _, n in ipairs({ "WuberTipCard", "WuberNewsCard" }) do
+				for _, n in ipairs({ "WuberTipCard" }) do
 					local c = rawget(ctx.me.env, n)
 					if type(c) == "table" and ctx:visible(c) then return true end
 				end
@@ -572,7 +572,7 @@ return function(Hunt)
 	Hunt.promise{
 		id = "phone.bug_report_hides_names",
 		area = "Phone",
-		text = "The bug report is a ready text to copy: your own name shows as me and another player's name as player 1, and nothing is sent.",
+		text = "The bug report is a ready text to copy: your own name shows as me and another player's name as a label such as driver1, and nothing is sent.",
 		source = "Settings > Report a bug (\"Other players' names are left out and nothing is sent\"); CHANGELOG 2.3.2", kind = "scenario",
 		needs = { phone = "closed" },
 		when = function(sit) return is(sit, "combat", "no") end,
@@ -585,23 +585,25 @@ return function(Hunt)
 				local p = ctx.peers and ctx.peers[key]
 				if type(p) == "table" and p.player and p.player.name and holds(ctx, p.player.name) then peerName = p.player.name break end
 			end
+			local log = ctx.W.errorLog
+			if type(log) ~= "table" then ctx:cannot("no error log") end
+			local n = #log + 1
+			log[n] = { at = 0, where = "hunt", text = "I am " .. ctx.name .. (peerName and (" and " .. peerName .. " saw it") or " and it broke"), n = 1 }
 			slash(ctx, "/wuber bug", 1.5)
+			if log[n] and log[n].where == "hunt" then table.remove(log, n) end -- (it was put there by this check)
 			local f = U.Bug.frame
-			if not (f and f.note and f.copy) then ctx:cannot("the report window has no boxes") end
-			local note = "I am " .. ctx.name .. (peerName and (" and " .. peerName .. " saw it") or " and it broke")
-			ctx.me:type(f.note.edit, note, false)
-			ctx:advance(0.6)
-			ctx:note("type a note with names in it (" .. ctx.name .. (peerName and (", " .. peerName) or "") .. ")")
+			if not (f and f.copy) then ctx:cannot("the report window has no box") end
+			ctx:note("an error with names in it (" .. ctx.name .. (peerName and (", " .. peerName) or "") .. ")")
 			local report = f.copy.edit:GetText() or ""
 			if report == "" then ctx:fail("You type /wuber bug and the report box is empty.") end
 			if report:find(ctx.name, 1, true) then
-				ctx:fail("You type your own name into the bug report note and your name is in the report you would copy.", report:sub(1, 300))
+				ctx:fail("An error has your own name and your name is in the report you would copy.", report:sub(1, 300))
 			end
 			if peerName and report:find(peerName, 1, true) then
-				ctx:fail("You type another player's name into the bug report note and their name is in the report you would copy.", report:sub(1, 300))
+				ctx:fail("An error has another player's name and their name is in the report you would copy.", report:sub(1, 300))
 			end
-			if not report:find(" me ", 1, true) and not report:find("me ", 1, true) then
-				ctx:fail("Your own name in the bug report note is not changed to me.", report:sub(1, 300))
+			if not report:find("I am me and ", 1, true) then
+				ctx:fail("Your own name in an error is not changed to me.", report:sub(1, 600))
 			end
 		end,
 	}
@@ -609,7 +611,7 @@ return function(Hunt)
 	Hunt.promise{
 		id = "phone.bug_report_fresh",
 		area = "Phone",
-		text = "Each time you open the bug report the note starts empty and the report is made again from now.",
+		text = "Each time you open the bug report it is made again from now.",
 		source = "Bug.lua header; Help (Report a bug)", kind = "scenario",
 		needs = { phone = "closed" },
 		when = function(sit) return is(sit, "combat", "no") end,
@@ -619,19 +621,19 @@ return function(Hunt)
 			if not (U.Bug and U.Bug.Open) then ctx:cannot("no bug report in this Wuber") end
 			slash(ctx, "/wuber bug", 1.5)
 			local f = U.Bug.frame
-			if not (f and f.note) then ctx:cannot("the report window has no note box") end
-			ctx.me:type(f.note.edit, "first words", false)
-			ctx:advance(0.5)
+			if not (f and f.copy) then ctx:cannot("the report window has no box") end
+			local log = ctx.W.errorLog
+			if type(log) ~= "table" then ctx:cannot("no error log") end
 			U.Bug.Close()
 			ctx:advance(0.8)
 			if shown(ctx) then ctx.me:pressEscape() ctx:advance(0.8) end
+			local n = #log + 1
+			log[n] = { at = 0, where = "hunt", text = "something newer", n = 1 }
 			slash(ctx, "/wuber bug", 1.5)
+			if log[n] and log[n].where == "hunt" then table.remove(log, n) end -- (it was put there by this check)
 			f = U.Bug.frame
-			if (f.note.edit:GetText() or "") ~= "" then
-				ctx:fail("You type a note in the bug report, close it, open it again and your old note is still there.", f.note.edit:GetText())
-			end
-			if (f.copy.edit:GetText() or ""):find("first words", 1, true) then
-				ctx:fail("You close the bug report and open it again and the report still holds your old note.")
+			if not (f.copy.edit:GetText() or ""):find("something newer", 1, true) then
+				ctx:fail("You close the bug report and open it again and the report is the old one.")
 			end
 		end,
 	}

@@ -156,7 +156,7 @@ test("Theme.Widgets BRIEF18: tooltips stay on the screen (the side flips near an
 	T.clean(w)
 end)
 
--- the mouse wheel over a slider (Largest group, Casters' part) changed it while the author was
+-- the mouse wheel over a slider (Largest group, Warlocks' part) changed it while the author was
 -- scrolling the Settings page. The rule: a slider takes the wheel only after it was clicked, until the
 -- mouse leaves it; until then the wheel goes to the page under it. wheelAt sends a wheel turn the way
 -- the game does: to the topmost shown frame under the point that takes the wheel.

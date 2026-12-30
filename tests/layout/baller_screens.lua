@@ -44,7 +44,7 @@ function X.install(L, W)
 		side = "rider",
 		noWin = true,
 		wait = 0.6,
-		title = "Over your own head: the VIG gold crown, your Pioneer emblem and the BALLER Gold Aviator Shades, stacked, none covering another",
+		title = "Over your own head: your Pioneer emblem and the BALLER Gold Aviator Shades, stacked, neither covering the other, and no crown for a VIG",
 		run = function(w)
 			keep(w)
 			if w.UI and w.UI.state and w.UI.state.win and w.UI.state.win.Hide then w.UI.state.win:Hide() end
@@ -64,13 +64,11 @@ function X.install(L, W)
 			local crown = w.Plates.SelfCrown()
 			local e = type(w.Emblem) == "table" and w.Emblem.SelfHolder and w.Emblem.SelfHolder() or nil
 			local shades = w.Plates.BallerSelf()
-			if not (crown and crown:IsShown()) then return "the crown does not show" end
+			if crown and crown:IsShown() then return "a VIG has no crown over the head (3.0.0)" end
+			if not (e and e:IsShown()) then return "the emblem does not show" end
 			if not (shades and shades:IsShown()) then return "the shades do not show" end
-			local crownTop = top(crown, 46)
-			local eTop, eUp = top(e, e and tonumber(e.stackSize) or 0)
+			local eTop = top(e, e and tonumber(e.stackSize) or 0)
 			local _, sUp = top(shades, 44)
-			if eUp and eUp < crownTop then return ("the emblem (%s) overlaps the crown (top %s)"):format(eUp, crownTop) end
-			if sUp < crownTop then return ("the shades (%s) overlap the crown (top %s)"):format(sUp, crownTop) end
 			if eTop and sUp < eTop then return ("the shades (%s) overlap the emblem (top %s)"):format(sUp, eTop) end
 			return true
 		end,

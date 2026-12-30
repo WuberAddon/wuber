@@ -1,12 +1,12 @@
 -- Module: Drive.Ready
 -- Purpose: Guild, blocklist, ready-to-drive checks (DR.Readiness), provider hand-off, the once-a-second
 --   DR.Tick.
--- API: DR.NONPAY_REASON, DR.BlockEntry, DR.Blacklist, DR.Unblacklist, DR.BlockedList, DR.LeftEarlyList,
+-- API: DR.WasCrew, DR.WasMine, DR.NONPAY_REASON, DR.DriverDecides, DR.OwesNothing (3.0.0), DR.BlockEntry, DR.Blacklist, DR.Unblacklist, DR.BlockedList, DR.LeftEarlyList,
 --   DR.BlockLeftEarly, DR.DismissLeftEarly (a rider who left before the summon: the Block row), DR.NonPayer,
 --   DR.Refuse, DR.BlockedAskToast, DR.Readiness, DR.Ready, DR.FirstShiftTicks, DR.Tick
 -- Internals: (none)
 -- Uses: Drive.Service
--- Later: Drive.Danger, Drive.Cut, Drive.Raincheck (DR.DangerTick, DR.CutTick, DR.RaincheckTick from DR.Tick),
+-- Later: Drive.Danger, Drive.Cut, (DR.DangerTick, DR.CutTick from DR.Tick),
 --   Drive.Mail (DR.MailOwes from DR.NonPayer: the rider is listed as owing and may be told "you can still pay by mail"),
 --   Drive.Net (DR.TakesFare), Drive.Queue (DR.leftUnpaid: the "Left after the summon" row DR.NonPayer adds)
 -- Events: listens Listen PROVIDER, Listen DRIVE_STATE; fires DRIVE_BLOCKED, SETTINGS
@@ -56,13 +56,27 @@ function DR.BlockEntry(key)
 end
 
 -- (2.9.15) Who was ever in a crew of this account (W.db.drive.mates): the player's own other characters above all. Wuber never puts
--- one of them on the block list by itself. "mine": on my own list; "seen": in a crew I joined; "out": I took them off my list.
-function DR.WasCrew(key, add)
+-- one of them on the block list by itself. "mine": on my own list; "seen": in a crew I joined; "out": I took them off my list; "left": they left it.
+-- (3.0.0) W.db.drive.matesOf: on whose list, of the characters of this account; what one of them had is no crew of another one.
+function DR.WasCrew(key, add, char)
 	local d = key and DR.db
-	if not d then return false end
+	if not d or type(d.mates) ~= "table" and not add then return false end
 	if type(d.mates) ~= "table" then d.mates = {} end
 	if add and not (add == "seen" and d.mates[key]) then d.mates[key] = add end
+	if add == "mine" then
+		if type(d.matesOf) ~= "table" then d.matesOf = {} end
+		if type(d.matesOf[key]) ~= "table" then d.matesOf[key] = {} end
+		d.matesOf[key][char or W.myKey or ""] = true
+	end
 	return d.mates[key] or false
+end
+
+-- Whether they were on this character's own list, not taken off it and not gone by themselves. (Saved before 3.0.0, and on no list now:
+-- nobody knows whose, and it counts.)
+function DR.WasMine(key)
+	if DR.WasCrew(key) ~= "mine" then return false end
+	local of = type(DR.db.matesOf) == "table" and DR.db.matesOf[key]
+	return type(of) ~= "table" or of[W.myKey] == true
 end
 
 local function forNotPaying(reason) return type(reason) == "string" and reason:find(DR.NONPAY_REASON, 1, true) ~= nil end
@@ -79,16 +93,17 @@ function DR.BlockedSaidNo(key)
 	if type(e) == "table" and not DR.WasCrew(key) then e.no = true end
 end
 
-W.OnLogin(function() -- (the crews saved before 2.9.15; one the player took off a list stays "out")
-	local function keep(name, how)
+W.OnLogin(function() -- (the crews saved before 2.9.15; one the player took off a list stays "out", one who left "left")
+	local function keep(name, how, char)
 		local k = W.Key(name)
-		if DR.WasCrew(k) ~= "out" then DR.WasCrew(k, how) end
+		local was = DR.WasCrew(k)
+		if was ~= "out" and was ~= "left" then DR.WasCrew(k, how, char) end
 	end
-	for _, c in pairs(type(W.db) == "table" and type(W.db.chars) == "table" and W.db.chars or {}) do
+	for char, c in pairs(type(W.db) == "table" and type(W.db.chars) == "table" and W.db.chars or {}) do
 		if type(c) == "table" then
 			if type(c.captain) == "string" and c.captain ~= "" then keep(c.captain, "seen") end
 			for _, m in ipairs(type(c.crew) == "table" and c.crew or {}) do
-				if type(m) == "table" and type(m.name) == "string" then keep(m.name, c.captain == "" and "mine" or "seen") end
+				if type(m) == "table" and type(m.name) == "string" then keep(m.name, c.captain == "" and "mine" or "seen", char) end
 			end
 		end
 	end
@@ -99,7 +114,7 @@ end)
 function DR.Blacklist(name, reason, remote, at, auto, clicked)
 	local key = W.Key(name)
 	if not key or DR.IsCrewKey(key) or not DR.db then return nil end
-	if (auto or remote) and not clicked and forNotPaying(reason) and DR.WasCrew(key) then return nil end
+	if (auto or remote) and not clicked and forNotPaying(reason) and DR.WasCrew(key) then W.Log("blocked.not-added", "was-in-my-crew", key) return nil end
 	local c = DR.customers[key]
 	if c then key = c.key end
 	local had = DR.BlockEntry(key)
@@ -110,24 +125,28 @@ function DR.Blacklist(name, reason, remote, at, auto, clicked)
 		if DR.units[key] then DR.ignored[key] = true end
 		DR.Remove(c, "blocked")
 	end
+	if not had then W.Log("blocked.added", auto and "left-without-paying" or remote and "crew-window" or "my-click", key) end
 	if not remote then DR.Send("BLK", key, reason, DR.db.blocklist[key].at) end
 	if not had then W.Fire("DRIVE_BLOCKED", (c and c.name) or name, reason, auto == true, remote == true) end
 	DR.Changed()
 	return key, not had
 end
 
--- Unblocks a player (a first name unblocks every blocked name that starts with it).
+-- Unblocks a player. Somebody of exactly that name goes alone: "Mia" is a whole name too, and does not take "Mia Runner" along. A name
+-- nobody on the list has is a first name typed into the command: every blocked name that starts with it. remote: a crew window said,
+-- it names one.
 function DR.Unblacklist(name, remote)
 	local key = W.Key(name)
 	if not key or not DR.db then return 0 end
-	local n = 0
+	local n, one = 0, remote or DR.db.blocklist[key] ~= nil
 	for k in pairs(DR.db.blocklist) do
-		if k == key or k:match("^(%S+)") == key then
+		if k == key or not one and k:match("^(%S+)") == key then
 			DR.db.blocklist[k] = nil
 			DR.refusals[k] = nil
 			askedToastAt[k] = nil
 			if DR.scrollAbuse then DR.scrollAbuse[k] = nil end
 			n = n + 1
+			W.Log("blocked.taken-off", remote and "crew-window" or "my-click", k)
 			if not remote then DR.Send("UBL", k) end
 		end
 	end
@@ -272,22 +291,36 @@ W.Listen("DRIVE_STATE", function(c)
 	if type(c) == "table" and c.state == "arrived" and DR.db then aboutAt[c] = othersAbout() end
 end)
 
+-- (3.0.0) Whether a rider who left owing is the driver's to decide on (a row, no block by itself): they were of the crew, or somebody who
+-- only clicks was about. Second: who that is.
+function DR.DriverDecides(c)
+	local others = othersAbout() or aboutAt[c]
+	return DR.WasCrew(c.key) or others ~= nil, others -- (2.9.15: one of the crew)
+end
+
 -- A rider who was summoned and left with money owed. Never blocked when the payee has no
 -- Wuber (nobody could watch them pay): the runner is told instead. Nor when somebody who only clicks was about
 -- (othersAbout): the rider may have paid them, so the driver gets the "Left after the summon" row (Block / Dismiss) and
 -- decides. Blocked or not, the rider can still pay by mail (Drive.Mail): they go on its list, and the driver's next click
--- may tell them how.
+-- may tell them how. (3.0.0) The driver decides as well about a member of their guild while guild rides are on the house (c.spared).
 function DR.NonPayer(c)
 	local due = DR.Due(c)
 	if due <= 0 then return end
 	if DR.MailOwes then DR.MailOwes(c, due) end
-	local mate = DR.WasCrew(c.key) -- (2.9.15: not blocked by itself, the driver decides on the row)
+	local decides, others = DR.DriverDecides(c)
+	decides = decides or c.spared == true
 	local blind = c.payeeBlind or (c.caster and not DR.SummonerHasApp(c.caster))
-	local others = not blind and (othersAbout() or aboutAt[c]) or nil
-	if o().autoBlock and not blind and not others and not mate then
-		DR.Blacklist(c.name, DR.NONPAY_REASON .. " (" .. W.Money(due) .. ")", false, nil, true)
+	if blind then others = nil end
+	c.heldAgainst = {} -- (what DR.OwesNothing takes back)
+	if o().autoBlock and not blind and not decides then
+		local key, new = DR.Blacklist(c.name, DR.NONPAY_REASON .. " (" .. W.Money(due) .. ")", false, nil, true)
+		if new then
+			c.heldAgainst.reason = DR.BlockEntry(key).reason
+			-- (3.0.0) in this driver's own chat window alone: the red toast has gone by the time they look for it
+			W.Print(W.Lf("%s left without paying %s. Undo the block on the Drive tab.", W.ShowName(c.name, "rider", "as"), W.Money(due)))
+		end
 	else
-		if o().autoBlock and not blind and (others or mate) and c.key and DR.leftUnpaid and not DR.BlockEntry(c.key) then
+		if o().autoBlock and not blind and decides and c.key and DR.leftUnpaid and not DR.BlockEntry(c.key) then
 			DR.leftUnpaid[c.key] = { key = c.key, name = c.name, due = due, at = GetTime(), c = c }
 			DR.Changed()
 		end
@@ -295,6 +328,20 @@ function DR.NonPayer(c)
 			or (others and #others == 1 and (" " .. W.Lf("Ask %s if they paid.", DR.WhoShown(others[1])))) or ""
 		DR.Alert(W.Lf("%s left without paying %s.", W.ShowName(c.name, "rider"), W.Money(due)) .. ask, "nonpayer")
 	end
+end
+
+-- (3.0.0) The ride c that its rider left with costs nothing after all: a guild ride on the house, and the game named them in the guild
+-- only after they had left. What Wuber noted against them for it by itself goes again: the decision it waits with, the "left after the
+-- summon" row, the mail record and its whisper, and the block. A block by the driver's own hand, or for another reason, stays.
+function DR.OwesNothing(c)
+	local k, held = c.key, c.heldAgainst
+	W.Log("pay.owing", "a-guild-ride-on-the-house-after-all", k)
+	c.heldAgainst = nil
+	for _, list in ipairs({ DR.owing, DR.leftUnpaid }) do if list[k] and list[k].c == c then list[k] = nil end end
+	if held and DR.MailForgive then DR.MailForgive(k, c.mailDue) end
+	local e = held and held.reason and DR.BlockEntry(k)
+	if e and not e.hand and e.reason == held.reason then DR.Unblacklist(k) end
+	DR.Changed()
 end
 
 -- A blocked player who asks again is told why not, once in ten minutes.
@@ -337,29 +384,42 @@ local function showWizard()
 	if UI and UI.ShowDrive then UI.ShowDrive("wizard") end
 end
 
--- { { ok = true|false|nil (information), text, fix = { label, run } } }
+-- { { ok = true|false|nil (information), text, fix = { label, run }, about = "crew" (it says that crew is missing) } }
 function DR.Readiness()
 	local out = {}
-	local function add(ok, text, fix, fixes) out[#out + 1] = { ok = ok, text = text, fix = fix, fixes = fixes } end
+	local function add(ok, text, fix, fixes, about) out[#out + 1] = { ok = ok, text = text, fix = fix, fixes = fixes, about = about } end
 	local ch = DR.char()
 	local lock = DR.Lock()
 	if lock == "rr" then add(false, W.L["Your old summoning addon is still on: it drives until you switch it off."]) end
 	if lock == "provider" then add(false, W.L["Another addon drives for Wuber now."]) end
+	if DR.WantedBy() then return out end -- (3.0.0) another driver's clicker: nothing here is theirs to put right
 	local runner = DR.Role() == "driver" and ch.captain == ""
+	-- (3.0.0) a Warlock in the crew of somebody who is not here, perhaps from another evening, and with nobody of that crew: whose it is, and
+	-- the way out of it. Who only clicks waits for their captain: for them one stray click would be the end of it (the Crew page asks twice)
+	local away = DR.IsWarlock() and ch.captain ~= "" and W.Key(ch.captain) or nil
+	if away and (DR.units[away] or DR.CrewHere() > 1) then away = nil end
+	if away then
+		add(false, W.Lf("You're in %s's crew", W.ShowName(ch.captain, "driver", "full")), { label = W.L["Leave this crew"],
+			tip = W.L["You stop helping this driver."], run = function()
+				if DR.CaptainKey() == away and not DR.IsCaptain() then DR.LeaveCrew() end
+			end })
+	end
 	if not DR.IsWarlock() and not runner then
 		add(ch.captain ~= "", ch.captain ~= "" and W.Lf("In %s's crew: you click the portal.", W.ShowName(ch.captain, "driver", "full"))
 			or W.L["Set up driving to run a summoning service with a Warlock friend."])
 		local _, to = DR.LeadTarget()
 		if to then
-			add(false, W.L["You lead the group: only the leader can invite riders."],
-				{ W.Lf("Make %s leader", W.ShowName(to, "driver", "full")), function() DR.HandLead(true) end })
+			local who = W.ShowName(to, "driver", "full")
+			add(false, W.Lf("Make %s the leader: only the leader can invite.", who), { W.Lf("Make %s leader", who), function() DR.HandLead(true) end })
 		end
 		return out
 	end
 
 	-- who summons: a runner who is no Warlock must pick a Warlock
 	local chosen = DR.Summoners()
-	if runner and not DR.IsWarlock() and #chosen == 0 then
+	if runner and not DR.IsWarlock() and #chosen == 0 and DR.Mode() ~= "raid" and not DR.ChoosesCaster() then
+		add(false, W.L["You need a Warlock"], { W.L["Add"], showWizard })
+	elseif runner and not DR.IsWarlock() and #chosen == 0 then
 		add(false, W.L["Choose who summons"], { W.L["Choose"], function()
 			local UI = W.UI
 			if UI and UI.ShowDrive then UI.ShowDrive("wizard", 3) end
@@ -402,35 +462,42 @@ function DR.Readiness()
 		if DR.Mode() ~= "raid" then
 			add(false, W.L["Crew not set up yet: who summons with you?"], { W.L["Set up my crew"], showWizard })
 		end
-	elseif members == 0 then
+	elseif members == 0 or away then
 		-- (2.4.8) no "Driving alone" any more: Open needs the crew (the line below)
 	else
-		add(here >= members, here >= members and W.Lf("Crew: all %s in your group.", members)
-			or W.Lf("Crew: %s of %s in your group - invite them.", here, members), here < members and { W.L["Crew"], function()
-				local UI = W.UI
-				if UI and UI.ShowDrive then UI.ShowDrive("crew") end
-			end } or nil)
+		-- (3.0.0) no "invite them" while somebody who could click stands here: the line below names them and has the button
+		-- (3.0.0) two clickers beside the Warlock are enough: who else is saved in the crew and not here, or not heard, is no fault then
+		local enough = runner and DR.Mode() ~= "raid" and DR.CrewHere() >= DR.CREW_NEED
+		local function whole(ok) if not ok and enough then return nil end return ok end
+		if here >= members or not DR.CrewGuests() then
+			add(whole(here >= members), here >= members and W.Lf("Crew: all %s in your group.", members)
+				or W.Lf("Crew: %s of %s in your group - invite them.", here, members), here < members and { W.L["Crew"], function()
+					local UI = W.UI
+					if UI and UI.ShowDrive then UI.ShowDrive("crew") end
+				end } or nil, nil, "crew")
+		end
 		local apps = 0
 		for i = 2, #crew do if crew[i].app and crew[i].here then apps = apps + 1 end end
 		if apps > 0 then
-			add(heard >= apps, heard >= apps and W.L["Hearing Wuber from all of them."]
-				or W.Lf("Heard Wuber from %s of %s: is it on there?", heard, apps))
+			add(whole(heard >= apps), heard >= apps and W.L["Hearing Wuber from all of them."]
+				or W.Lf("%s of %s have Wuber on", heard, apps))
 		end
 	end
 
 	-- (2.4.8) Open needs 2 others in the group to click the portal (sell mode, the runner)
 	if runner and DR.Mode() ~= "raid" and DR.CrewShort() then
 		local need = math.max(1, (DR.CREW_NEED or 3) - DR.CrewHere())
-		local line = DR.CrewParkedLine() or DR.CrewWaitLine() or W.Plural(need, "%d clicker to go", "%d clickers to go")
+		local guests = DR.CrewGuests()
+		local line = DR.CrewParkedLine() or DR.CrewWaitLine() or guests and guests.line or W.Plural(need, "%d clicker to go", "%d clickers to go")
 		local btns = DR.CrewRefusalButtons and DR.CrewRefusalButtons() or nil
 		add(false, line, btns and btns[1] or { W.L["Crew"], function()
 			local UI = W.UI
 			if UI and UI.ShowDrive then UI.ShowDrive("crew") end
-		end }, btns)
+		end }, btns, "crew")
 	end
 
 	-- the spell and the shards (a Warlock who summons)
-	local summons = DR.IsWarlock() and #chosen == 0
+	local summons = DR.IsWarlock() and not DR.OnlyClicks() and #chosen == 0
 	for _, k in ipairs(chosen) do if k == myKey() then summons = true end end
 	if summons then
 		local spell, known, early = DR.Ritual()
@@ -452,7 +519,7 @@ function DR.Readiness()
 		for _, st in ipairs(stations) do
 			local item = st.place
 			if not st.open then item = W.Lf("%s (off)", item) end
-			if not st.ready then item = W.Lf("%s - riders bring a friend", item) end
+			if not st.ready then item = W.Lf("%s - riders bring a clicker", item) end
 			parts[#parts + 1] = item
 		end
 		add(nil, W.Lf("Stations: %s.", table.concat(parts, ", ")))
@@ -460,20 +527,28 @@ function DR.Readiness()
 
 	-- who casts
 	local order = DR.CastOrder()
-	if #order > 1 and DR.IsWarlock() then
+	if #order > 1 and DR.IsWarlock() and DR.Mode() ~= "raid" and not DR.ChoosesCaster() then
+		-- (3.0.0) every Warlock summons: a word only while none of them can
+		local any = false
+		for _, k in ipairs(order) do any = any or DR.CanCast(k) == true end
+		if not any then
+			local _, why = DR.CanCast(order[1])
+			add(false, W.Lf("Nobody can summon now (%s %s).", DR.WhoShown(order[1]), tostring(why)))
+		end
+	elseif #order > 1 and DR.IsWarlock() then
 		local main = DR.MainCaster()
 		if main then
 			local _, turn = DR.MayCast()
 			local okMain, why = DR.CanCast(main)
 			if okMain then
-				add(true, W.Lf("Main caster: %s. The others click the portal.", DR.WhoShown(main)))
+				add(true, W.Lf("%s summons first. The others help.", DR.WhoShown(main)))
 			elseif turn and DR.CanCast(turn) then
 				add(true, W.Lf("%s %s: %s summons instead.", DR.WhoShown(main), why, DR.WhoShown(turn)))
 			else
 				add(false, W.Lf("Nobody can summon now (%s %s).", DR.WhoShown(main), tostring(why)))
 			end
 		else
-			add(nil, W.L["Whoever clicks casts."], { W.L["Me as caster"], function() DR.SetCaster(W.myName or "") end })
+			add(nil, W.L["Whoever clicks first summons."], { W.L["I summon"], function() DR.SetCaster(W.myName or "") end })
 		end
 	end
 
@@ -548,6 +623,7 @@ W.Listen("PROVIDER", function(provider)
 	if type(provider) ~= "table" and type(W.provider) ~= "table" then return end
 	if DR.char().drive and DR.Role() == "driver" and DR.on then
 		DR.char().drive = false
+		W.Log("drive.closed", "another-addon-drives")
 		DR.SendConfig()
 		W.Fire("SETTINGS", "drive")
 		if not DR.providerTold then
@@ -603,10 +679,9 @@ function DR.Tick()
 	-- DR.LeadFix)
 	call("CastWatch", now)
 	call("LogTick")
-	-- 2.3.0: PvP danger, the cut ledger's shift, the raincheck book's clocks
+	-- 2.3.0: PvP danger, the cut ledger's shift
 	call("DangerTick", now)
 	call("CutTick", now)
-	call("RaincheckTick", now)
 	-- round 9: the customer book's sync to my own crew windows (Drive.Book)
 	call("BookTick", now)
 	-- 2.6.1: expire stale ScrollHop abuse entries
@@ -619,6 +694,7 @@ function DR.Tick()
 	if DR.Mode() == "raid" and (DR.RaidOn() or DR.IsOpen()) then
 		-- raid summons: no invites, adverts, trades or riders' clocks
 		call("RaidTick", now)
+		if DR.QueueTick then DR.QueueTick(now, true) end -- (3.0.0) a rider on the way when the raid began still lands
 		call("PumpChat")
 		DR.Changed()
 		return
@@ -631,6 +707,7 @@ function DR.Tick()
 	local pulsing = type(DR.button) == "table" and DR.button.pulse and DR.button.pulse:IsPlaying() == true
 	local crewNews = crewMoved(now)
 	if not DR.Selling() then
+		if DR.QueueTick then DR.QueueTick(now, true) end -- (3.0.0) a rider on the way when I closed still lands
 		-- closed: the console only needs the odd redraw, and one at once when the crew goes silent or its shards change
 		if stateChanged or pulsing or crewNews or now - (DR.lastIdleDraw or -100) >= 30 then
 			DR.lastIdleDraw = now

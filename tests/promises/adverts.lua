@@ -150,7 +150,7 @@ return function(Hunt)
 
 	local function closeShop(ctx)
 		if DR(ctx).IsOpen() then
-			press(ctx, "^Close$")
+			press(ctx, "^Stop driving$")
 			confirmClose(ctx)
 			-- closing after a ride shows the shift card: the player taps its Nice button
 			local D = ctx.W.Driver
@@ -416,7 +416,8 @@ return function(Hunt)
 			local mine = longLine()
 			ctx.me:type(box, mine, false)
 			ctx:advance(0.5)
-			if not press(ctx, "^Save$") then ctx:fail("You write your advert line and there is no Save button.", allText(ctx)) end
+			-- (Simple saves by itself and says Done)
+			if not press(ctx, ctx.W.Advanced() and "^Save$" or "^Done$") then ctx:fail("You write your advert line and there is no Save button.", allText(ctx)) end
 			local saved = ctx.W.db.drive.templates and ctx.W.db.drive.templates.advert
 			if saved ~= mine then ctx:na("Messages did not keep the line as written (" .. tostring(saved) .. ")") end
 			ctx.W.UI.ShowDrive("console")

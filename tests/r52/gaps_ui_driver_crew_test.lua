@@ -13,6 +13,7 @@ local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 local function key(name) return (name:lower():gsub("[%s%-]+", " ")) end -- same as W.Key for these names (checked below)
 local function screen(c) return c.W.Mod("UI.Driver.Screens").st.screens.crew end
 local function shown(f) return f ~= nil and f:IsShown() and true or false end
+local function casters(s) return shown(s.split) and s.split.slider ~= nil and shown(s.split.slider.holder) end -- the casters' part
 
 -- every toast a window shows (as tests/au24/proof_g_test.lua does)
 local function toasts(c)
@@ -77,7 +78,7 @@ test("ui.driver.crew: contract (registered, deps = Screens + Wizard, header, D.s
 end)
 
 -- guard: coverage, fable-2411 draft adopted in r52
-test("ui.driver.crew: a member card says what matters (captain, no Wuber, not heard, not in group, shards); never me", function()
+test("ui.driver.crew: a member card says what matters (captain, clicks by hand, no Wuber, not heard, not in group, shards); never me", function()
 	local w, a, W = stubbed({
 		{ name = "Dru Oak", key = "dru oak", role = "helper", app = false, captain = true, here = true },
 		{ name = "Fay Moss", key = "fay moss", role = "lock", app = true, here = true, shards = 1 },
@@ -88,11 +89,12 @@ test("ui.driver.crew: a member card says what matters (captain, no Wuber, not he
 	local s = screen(a)
 	ok(s, "the Crew screen was built")
 	local rows = s.members.list
-	eq(rows[1].sub:GetText(), "captain \194\183 no Wuber", "a captain without Wuber: the role words go") -- Crew.lua: #bits > 1
+	eq(rows[1].sub:GetText(), "driver \194\183 clicks by hand", "a clicker who can't be heard: the role words go") -- Crew.lua: #bits > 1
 	eq(rows[2].sub:GetText(), "1 shard", "a Warlock's shards (plural of 1)")
 	eq(rows[3].sub:GetText(), "Clicks the portal", "no news: the role words stay (Wizard.lua ROLE_TEXT)")
-	eq(rows[4].sub:GetText(), "not heard lately \194\183 not in your group", "a silent Warlock out of the group")
-	eq(rows[5].sub:GetText(), "no Wuber", "no Wuber wins over not heard lately") -- Crew.lua: elseif m.silent
+	-- (3.0.0) two parts that do not fit beside each other stand on two lines, and the dot between them goes
+	eq((rows[4].sub:GetText():gsub("\n", " \194\183 ")), "not heard lately \194\183 not in your group", "a silent Warlock out of the group")
+	eq(rows[5].sub:GetText(), "no Wuber", "a Warlock: no Wuber wins over not heard lately") -- Crew.lua: elseif m.silent
 	for i = 1, 5 do
 		ok(rows[i].person and rows[i].person.key ~= W.myKey, "row " .. i .. " is not me")
 	end
@@ -104,7 +106,7 @@ end)
 test("ui.driver.crew: the captain's screen adds and runs the setup; the member's screen only leaves", function()
 	local w, ana, bea = crew()
 	local sa, sb = screen(ana), screen(bea)
-	eq(sa.intro:GetText(), "Warlocks cast and click; others click the portal. Each says yes once.", "the captain's intro")
+	ok(not shown(sa.intro), "the captain has no intro: the rows say what is missing")
 	ok(shown(sa.adder), "the captain can add by name")
 	ok(shown(sa.wizard), "the captain can run the setup again")
 	ok(not shown(sa.leave), "a captain has no Leave")
@@ -116,7 +118,7 @@ test("ui.driver.crew: the captain's screen adds and runs the setup; the member's
 	eq(sb.leave.label:GetText(), "Leave this crew", "the Leave label")
 	ok(not shown(sb.adder), "a member adds nobody")
 	ok(not shown(sb.wizard), "a member has no setup")
-	ok(not shown(sb.cutRuleRow), "a member has no Fair split")
+	ok(not shown(sb.split), "a member has no Fair split")
 	T.clean(w)
 end)
 
@@ -168,24 +170,24 @@ test("ui.driver.crew: Fair split shows only with Advanced on; the caster's part 
 	W.Fire("SETTINGS", "advanced")
 	w:advance(0.5)
 	local s = screen(a)
-	ok(not shown(s.cutRuleRow), "Advanced off: no Fair split")
-	ok(not shown(s.splitHead), "no heading either")
+	ok(not shown(s.split), "Advanced off: no Fair split")
+	ok(not shown(s.splitHead.title), "no heading either")
 	W.db.advanced = true -- (Core/Base.lua W.Advanced)
 	W.Fire("SETTINGS", "advanced")
 	w:advance(0.5)
-	ok(shown(s.cutRuleRow), "Advanced on: the rule")
-	ok(shown(s.cutCasterRow), "By clicks (the default): the caster's part")
-	eq(s.cutSeg.value, "clicks", "By clicks is chosen")
+	ok(shown(s.split), "Advanced on: the rule")
+	ok(casters(s), "By clicks (the default): the caster's part")
+	eq(s.split.seg.value, "clicks", "By clicks is chosen")
 	W.Drive.opts().cutRule = "equal"
 	W.Fire("SETTINGS", "drive.cutRule")
 	w:advance(0.5)
-	ok(shown(s.cutRuleRow), "still the rule")
-	ok(not shown(s.cutCasterRow), "Equal: no caster's part")
-	eq(s.cutSeg.value, "equal", "Equal is chosen")
+	ok(shown(s.split), "still the rule")
+	ok(not casters(s), "Equal: no caster's part")
+	eq(s.split.seg.value, "equal", "Equal is chosen")
 	W.Drive.opts().cutRule = "bogus"
 	W.Fire("SETTINGS", "drive.cutRule")
 	w:advance(0.5)
-	eq(s.cutSeg.value, "clicks", "an unknown rule reads as By clicks")
-	ok(shown(s.cutCasterRow), "with the caster's part")
+	eq(s.split.seg.value, "clicks", "an unknown rule reads as By clicks")
+	ok(casters(s), "with the caster's part")
 	T.clean(w)
 end)

@@ -12,7 +12,7 @@
 --   Listen DRIVE, Listen BLOCKED, Listen DRIVE_CREW, On CHAT_MSG_SYSTEM, On CHAT_MSG_ADDON, login, Listen DRIVE_GLOW;
 --   fires SETTINGS
 -- Standalone: no
--- Test: tests/drive/bell_test.lua
+-- Test: tests/v2961/alert_character_test.lua, tests/v2961/alert_question_test.lua
 -- From: Drive_Bell.lua 1-717 (Wuber 2.2.1)
 --
 -- Wuber 2.0 · Drive_Bell.lua (agent D): the alert character.
@@ -142,6 +142,13 @@ local function canSend()
 end
 DR.BellCanSend = canSend
 
+-- (3.0.0) An alert that goes nowhere, for the log: only where an alert character is set.
+local function dropped(n)
+	if not bellName() then return end
+	W.LogState("bell.dropped", W.IsBlocked("bell") and "game-refuses-its-whispers" or W.IsBlocked("comm") and "game-refuses-crew-messages"
+		or awayAt and GetTime() - awayAt < AWAY and "alert-character-is-offline" or "nobody-to-ring", nil, n)
+end
+
 -- On duty: open, or anybody on the list.
 function DR.BellActive()
 	if locked() then return false end
@@ -163,6 +170,7 @@ end
 pump = function()
 	if #queue == 0 then return end
 	if not canSend() then
+		dropped(#queue)
 		queue = {}
 		return
 	end
@@ -260,14 +268,21 @@ end
 local function sendHello()
 	if not canSend() then return false end
 	helloAt = GetTime()
-	push(table.concat({ "BH", "1", service(), table.concat(crewKeys(), ","), clean(leadName(), 24), clean(W.WireVersion(), 12) }, "~"), true)
+	-- (3.0.0) as many of the crew as fit: the leader's name and the version stand behind them
+	local head, tail, keys = "BH~1~" .. service() .. "~", "~" .. clean(leadName(), 24) .. "~" .. clean(W.WireVersion(), 12), crewKeys()
+	local crew = table.concat(keys, ",")
+	while #keys > 1 and #head + #crew + #tail > 250 do
+		keys[#keys] = nil
+		crew = table.concat(keys, ",")
+	end
+	push(head .. crew .. tail, true)
 	return true
 end
 DR.BellHello = sendHello
 
 -- One alert to the alert character. `force`: even while closed with nobody listed (Test).
 function DR.Ring(text, force)
-	if not canSend() then return false end
+	if not canSend() then dropped(1) return false end
 	if not force and not DR.BellActive() then return false end
 	text = clean(text, 200)
 	if text == "" then return false end
@@ -330,14 +345,14 @@ local function ringsForCast()
 	if type(order) ~= "table" then return true end
 	local can = {}
 	for _, key in ipairs(order) do
-		if call(DR.CanCast, key) == true then can[#can + 1] = key end
+		if call(DR.CanCast, key) == true and call(DR.IsPlainSummoner, key) ~= true then can[#can + 1] = key end
 	end
 	if #can == 0 then return true end
 	return first(can) == myKey()
 end
 
 ---------------------------------------------------------------------------
--- Crew side: what rings
+-- Crew side: what rings, in this window's language (3.0.0; the alert character shows the line as it comes)
 ---------------------------------------------------------------------------
 
 -- A rider's whisper, in the window it reached (looked at after the queue listed them). (2.9.9) The banner is up for a minute, so
@@ -362,7 +377,7 @@ W.On("CHAT_MSG_WHISPER", function(text, sender)
 		if call(DR.BlockEntry, key) then return end
 		local isLead = c.state == "lead"
 		if not wordsMayRing(key, isLead) then return end
-		local line = me() .. ": whisper from " .. (c.name or sender)
+		local line = me() .. ": " .. W.Lf("whisper from %s", c.name or sender)
 		if not isLead or call(DR.Classify, text) ~= "other" then line = line .. ": " .. clean(text, 40) end
 		if not DR.Ring(line) then return end
 		wordsAt[key] = GetTime()
@@ -375,13 +390,13 @@ W.Listen("DRIVE_STATE", function(c, was)
 	if type(c) ~= "table" or locked() then return end
 	safe(function()
 		if c.state == "invited" and was ~= "invited" and c.source == "public" and call(DR.IsLeader) == true then
-			DR.Ring(me() .. " invited " .. tostring(c.name) .. " from public chat: " .. clean(c.msg or "", 40))
+			DR.Ring(me() .. ": " .. W.Lf("Invited %s", tostring(c.name)) .. ": " .. clean(c.msg or "", 40))
 		end
 		if c.source == "wuber" and not rungWuber[c] and (was == nil or was == "lead") then
 			rungWuber[c] = true
 			local netDriver = DR.NetDriver and call(DR.NetDriver)
 			if netDriver == nil then netDriver = call(DR.IsLeader) ~= false end
-			if netDriver then DR.Ring(me() .. ": Wuber ride request from " .. tostring(c.name)) end
+			if netDriver then DR.Ring(me() .. ": " .. W.Lf("%s asked for a summon", tostring(c.name))) end
 		end
 	end)
 end)
@@ -389,23 +404,18 @@ end)
 -- DRIVE_PAID: name, copper, tip, cashierKey, mine, how ("t" traded | "m" by hand), price
 W.Listen("DRIVE_PAID", function(name, copper, tip, cashierKey, mine, how)
 	if not mine or how == "m" or locked() then return end
-	safe(function() DR.Ring(me() .. ": " .. tostring(name) .. " paid " .. W.Money(tonumber(copper) or 0)) end)
+	safe(function() DR.Ring(me() .. ": " .. W.Lf("%s paid %s.", tostring(name), W.Money(tonumber(copper) or 0))) end)
 end)
 
 W.Listen("DRIVE_BALLER", function(name, tip, c, line)
 	if locked() then return end
-	safe(function() DR.Ring(me() .. ": " .. (W.Str(line) or (tostring(name) .. " went BALLER: +5g"))) end)
+	safe(function() DR.Ring(me() .. ": " .. (W.Str(line) or W.Lf("%s went BALLER: +5g", tostring(name)))) end)
 end)
 
 -- (2.9.0) GLOW UP: a quiet line on this window's chat for what the moment (FX.OnGlow's kicker and toast) does not say:
 -- a tipped ride that keeps the tier (the progress line), a SUPERNOVA burn-out (bars never fade below it). No toast, no
 -- sound, no warning colour, and never rung to the alert character (its banner plays the alert sound). Nothing while
 -- "Show my GLOW UP" is off. DR.GlowBellLine(tier, wasTier, why) -> the line or nil (a tier-up is the moment's).
-local function glowName(tier)
-	local name = type(DR.GlowName) == "function" and W.Str((call(DR.GlowName, tier))) or nil
-	name = name or (W.GLOW and W.GLOW.NAMES and W.GLOW.NAMES[tier])
-	return name and W.L[name] or nil
-end
 function DR.GlowBellLine(tier, wasTier, why)
 	if type(W.db) ~= "table" or W.db.glowMine == false then return nil end
 	tier, wasTier = tonumber(tier) or 0, tonumber(wasTier) or 0
@@ -469,7 +479,7 @@ W.Listen("DRIVE", function() if not locked() then safe(planRing) end end)
 -- A call the game refused (not the bell's own).
 W.Listen("BLOCKED", function(cap)
 	if not cap or cap == "bell" or locked() then return end
-	safe(function() DR.Ring(me() .. ": the game blocked " .. tostring(cap) .. " - see chat", true) end)
+	safe(function() DR.Ring(me() .. ": " .. W.Lf("the game blocked %s.", tostring(cap)), true) end)
 end)
 
 -- The crew changed: the alert character hears it with the next alert (or at once).
@@ -559,11 +569,11 @@ end
 -- What a hello says: { svc, keys, lead }, or nil when it does not name its own sender.
 local function readHello(key, p)
 	local svc = clean(p[3] or "", 30)
-	local keys, matches = {}, false
+	local keys, seen, matches = {}, {}, false
 	for part in tostring(p[4] or ""):gmatch("[^,]+") do
 		local k = W.Key(part)
-		if k and #keys < 6 then
-			keys[#keys + 1] = k
+		if k and not seen[k] and #keys < 6 then
+			keys[#keys + 1], seen[k] = k, true
 			if key == k then matches = true end
 		end
 	end
@@ -596,7 +606,7 @@ local function learn(key, hello)
 	if #added > 0 then
 		local names, svc = {}, hello.svc
 		for _, k in ipairs(b.team) do
-			local pretty = (k:gsub("(%a)(%a*)", function(x, y) return x:upper() .. y end))
+			local pretty = (k:gsub("([^%s%-])([^%s%-]*)", function(x, y) return x:upper() .. y end))
 			names[#names + 1] = W.ShowName(pretty, "driver", "full")
 			svc = W.ShowService(svc, pretty, "driver") -- (a crew without a service name says a character's name here)
 		end
@@ -655,7 +665,8 @@ local function showQuestion(q)
 			button1 = W.L["Yes"], button2 = W.L["No"],
 			OnAccept = function() W.Safe("alert character", answer, q, true) end,
 			OnCancel = function(_, _, why)
-				if why == "override" then W.Safe("alert character", answer, q) else W.Safe("alert character", answer, q, false) end
+				-- (the game also comes here when it cannot show the question: in a cinematic, or with all its popups in use)
+				if why == "clicked" then W.Safe("alert character", answer, q, false) else W.Safe("alert character", answer, q) end
 			end,
 			timeout = 0, whileDead = 1, noCancelOnReuse = 1, preferredIndex = 3, -- (no hideOnEscape: the game would count Escape as No)
 		}

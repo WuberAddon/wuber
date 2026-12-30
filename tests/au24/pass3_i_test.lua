@@ -33,9 +33,9 @@ proof("AU24-33", "every stop of the Custom tip picker has a tooltip", function()
 	w:advance(1)
 	ok(s.pick:IsShown(), "the picker opens")
 	local bare = 0
-	for _, b in ipairs(s.pick.keys) do
+	for _, b in ipairs(s.tipStops) do
 		if b:IsShown() and not b.wuberTip then bare = bare + 1 end
 	end
-	ok(bare == 0, bare .. " of " .. #s.pick.keys .. " picker stops show no tooltip")
+	ok(bare == 0 and #s.tipStops >= 10, bare .. " of " .. #s.tipStops .. " picker stops show no tooltip")
 	T.clean(w)
 end)

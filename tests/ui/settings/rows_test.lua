@@ -88,14 +88,16 @@ test("ui.settings.rows r13 I7: no row's name or line runs under its button or sw
 	T.clean(w)
 end)
 
-test("ui.settings.rows 2.3.2 S7: a one-line toggle card is as tall as its neighbour (wrapped at its final width)", function()
+test("ui.settings.rows 2.3.2 S7: a toggle row is as tall as its own lines (wrapped at its final width)", function()
 	local w = T.newWorld()
 	local c = T.rider(w)
 	T.settle(w)
 	local st = open(c, w, "map")
 	local a, b = st.controls.mapPins.row, st.controls.minimap.row
 	ok(a and b, "rows")
-	eq(a:GetHeight(), b:GetHeight(), "same height")
+	-- (3.0.0) the first has no second line any more: a row of one line and one of two, each at its own height
+	eq(a:GetHeight(), 44, "one line")
+	eq(b:GetHeight(), 56, "with its second line")
 	T.clean(w)
 end)
 
@@ -202,12 +204,12 @@ test("ui.settings.rows: BRIEF22 T1 the footer does not call Wuber free", functio
 	T.settle(w)
 	local txt = d.W.Mod("UI.Settings.Rows").aboutText()
 	ok(not txt:lower():find("free", 1, true), "no 'free' in the footer: " .. txt)
-	ok(txt:find("summons on demand", 1, true) and txt:find("no website, no server", 1, true), "still says what it is: " .. txt)
+	ok(txt:find("summons on demand", 1, true) and txt:find("wuber.io", 1, true), "still says what it is: " .. txt)
 	T.clean(w)
 end)
 
 -- (E1-05) Real-game text widths can run +4.2% wider than Theme/Tokens.lua's table;
--- Driving's "One at a time" slider label and "Block and tell them" / "Block quietly"
+-- Driving's "40 people" slider label and "Block and tell them" / "Block quietly"
 -- segmented buttons must have enough room even at +5% text width.
 test("ui.settings.rows: E1-05 Driving labels fit even with +5% real-game text width", function()
 	local w = T.newWorld()
@@ -219,9 +221,9 @@ test("ui.settings.rows: E1-05 Driving labels fit even with +5% real-game text wi
 
 	local sl = st.controls["drive.maxGroup"]
 	ok(sl, "drive.maxGroup slider")
-	sl:Set(1)
+	sl:Set(40)
 	local slText = sl.label:GetText()
-	eq(slText, "One at a time", "slider value 1 shows One at a time")
+	eq(slText, "40 people", "slider value 40 shows 40 people")
 	local slNeed = Measure(slText, sl.label.wuberPx or "sub", sl.label.wuberWeight or "bold") * 1.05
 	local slHave = sl.label:GetWidth()
 	if slHave < slNeed then
@@ -294,11 +296,20 @@ test("ui.settings.rows: 2.6.2 08b stacked T.Segmented switches bg out of capsule
 	local Theme = d.W.Theme
 	local parent = d.env.CreateFrame("Frame", nil, d.env.UIParent)
 	parent:SetSize(400, 400)
-	local s = Theme.Segmented(parent, {
-		{ value = "a", label = "First very long option" },
-		{ value = "b", label = "Second very long option" },
-		{ value = "c", label = "Third very long option" },
-	}, "a", nil, 120, 30, { byLabel = true, stackIfTight = true })
+	local function stacked()
+		return Theme.Segmented(parent, {
+			{ value = "a", label = "First very long option" },
+			{ value = "b", label = "Second very long option" },
+			{ value = "c", label = "Third very long option" },
+		}, "a", nil, 120, 30, { byLabel = true, stackIfTight = true })
+	end
+	-- (3.0.0) with the new pictures it is one shape: its corner is a small one, not half its height
+	local new = stacked()
+	ok(new:GetHeight() > Theme.CORNER.round and new.bg.capsule == false, "the new pictures: no capsule either")
+	ok(new.bg.rect.parts.TL:IsShown() and new.bg.rect.parts.TL:GetWidth() <= Theme.CORNER.round / 2, "a corner of " .. new.bg.rect.parts.TL:GetWidth())
+	new:Hide()
+	Theme.PICTURES = 0 -- (and the older ones, until the restart that brings the new)
+	local s = stacked()
 	ok(s:GetHeight() > Theme.CORNER.round, "expected stacked height > " .. tostring(Theme.CORNER.round) .. ", got " .. tostring(s:GetHeight()))
 	eq(s.bg.capsule, false, "s.bg should leave capsule mode when stacked above CORNER.round")
 	ok(s.bg.rect ~= nil, "s.bg.rect (NineSlice) should be created")
@@ -307,8 +318,7 @@ test("ui.settings.rows: 2.6.2 08b stacked T.Segmented switches bg out of capsule
 	T.clean(w)
 end)
 
--- (2.6.3 11c) Simple Settings > Riding: "Share drivers with my guild and group" (groupShare) and
--- "Show the Clickers board" (clickersBoard) move to Advanced; "Show sellers heard in chat" (heardSellers)
+-- (2.6.3 11c) Simple Settings > Riding: "Share drivers with my guild and group" (groupShare) moves to Advanced; "Show sellers heard in chat" (heardSellers)
 -- and "Wuber Eats: on/off" (eatsOff) stay in Simple. Saved values are preserved.
 local function openRidingMode(c, w, adv)
 	c.W.db.coach = true
@@ -328,31 +338,28 @@ local function findSettingMatch(W, query, label)
 	return nil
 end
 
-test("11c simple settings riding: Simple hides groupShare and clickersBoard while keeping heardSellers and eatsOff; Advanced shows all in order", function()
+test("11c simple settings riding: Simple hides groupShare and heardSellers while keeping flightOffers and eatsOff; Advanced shows all in order", function()
 	local w = T.newWorld()
 	local r = T.rider(w)
 	T.settle(w)
 
 	local st = openRidingMode(r, w, false)
 	ok(not H.visible(st.controls.groupShare), "Simple: Share drivers is hidden")
-	ok(not H.visible(st.controls.clickersBoard), "Simple: Show the Clickers board is hidden")
-	ok(H.visible(st.controls.heardSellers), "Simple: Show sellers heard in chat stays visible")
+	ok(not H.visible(st.controls.heardSellers), "Simple: Show sellers heard in chat is hidden (3.0.0)")
 	ok(H.visible(st.controls.eatsOff), "Simple: Wuber Eats: on/off stays visible")
-	ok(H.visible(st.controls.suggestions), "Simple: Suggestions stays visible")
-	ok(H.visible(st.controls.bookMaxGold), "Simple: Most I'll pay slider stays visible")
+	ok(H.visible(st.controls.flightOffers), "Simple: Flight offers stays visible")
+	eq(st.controls.bookMaxGold, nil, "3.0.0: no limit to set: every place says its price")
 
 	st = openRidingMode(r, w, true)
 	ok(H.visible(st.controls.groupShare), "Advanced: Share drivers is shown")
-	ok(H.visible(st.controls.clickersBoard), "Advanced: Show the Clickers board is shown")
+	eq(st.controls.clickersBoard, nil, "no switch for a board of clickers (24 Dec)")
 	ok(H.visible(st.controls.heardSellers), "Advanced: Show sellers heard in chat is shown")
 	ok(H.visible(st.controls.eatsOff), "Advanced: Wuber Eats: on/off is shown")
 
 	local gsRow = st.controls.groupShare.row or st.controls.groupShare:GetParent()
-	local cbRow = st.controls.clickersBoard.row or st.controls.clickersBoard:GetParent()
 	local aaRow = st.controls.autoAccept.row or st.controls.autoAccept:GetParent()
-	ok(gsRow and cbRow and aaRow, "Advanced Riding rows exist")
-	ok(gsRow:GetTop() > cbRow:GetTop(), "Advanced: Share drivers appears above Show the Clickers board")
-	ok(cbRow:GetTop() > aaRow:GetTop(), "Advanced: Show the Clickers board appears above Auto-accept")
+	ok(gsRow and aaRow, "Advanced Riding rows exist")
+	ok(gsRow:GetTop() > aaRow:GetTop(), "Advanced: Share drivers appears above Auto-accept")
 
 	eq(#w.errors, 0, "no Lua errors: " .. table.concat(w.errors, "; "))
 	T.clean(w)
@@ -367,11 +374,11 @@ test("ui.settings.rows: every DR.COMMAND_TOGGLES driver switch is in Settings an
 	local st = open(d, w, "driving")
 	local expected = {
 		{ key = "watchPublic", label = "Listing people who ask for a summon in public chat" },
-		{ key = "awayGuard", label = "Pausing you when you are away" },
+		{ key = "awayGuard", label = "Pause me when a rider has waited 4 minutes" },
 		{ key = "autoAccept", label = "Accepting your crew's invites" },
 		{ key = "autoTrade", label = "Opening the trade for a rider who landed" },
-		{ key = "remindPay", label = "Reminding riders who haven't paid" },
-		{ key = "needShards", label = "Only casting with a Soul Shard" },
+		{ key = "remindPay", label = "Reminding riders who haven't paid", quiet = true },
+		{ key = "needShards", label = "Only casting with a Soul Shard", quiet = true },
 		{ key = "raidsum", label = "Whispering raiders when their summon starts" },
 		{ key = "raidclick", label = "Asking the raid to click the portal" },
 		{ key = "watchBounty", label = "Showing what riders want" },
@@ -379,6 +386,15 @@ test("ui.settings.rows: every DR.COMMAND_TOGGLES driver switch is in Settings an
 	}
 	for _, item in ipairs(expected) do
 		local ctl = st.controls["drive." .. item.key]
+		if item.quiet then -- (3.0.0: what Wuber does anyway: its row stands for whoever switched it off)
+			ok(ctl == nil or not H.visible(ctl), "drive." .. item.key .. ": no row while it is on")
+			W.Drive.SetOpt(item.key, false)
+			w:advance(1)
+			ctl = st.controls["drive." .. item.key]
+			ok(ctl and H.visible(ctl), "drive." .. item.key .. ": off, its row stands")
+			eq(ctl.on, false)
+			W.Drive.SetOpt(item.key, true)
+		end
 		ok(ctl ~= nil, "drive." .. item.key .. ": switch exists in Settings")
 		if ctl then
 			local row = ctl.row or ctl:GetParent()
@@ -394,7 +410,7 @@ test("ui.settings.rows: every DR.COMMAND_TOGGLES driver switch is in Settings an
 	T.clean(w)
 end)
 
-test("11c simple settings riding: saved OFF and ON values for groupShare and clickersBoard are preserved across Simple and Advanced", function()
+test("11c simple settings riding: saved OFF and ON values for groupShare are preserved, and the board's of 2.9 is no matter across Simple and Advanced", function()
 	local w = T.newWorld()
 	local rOff = w:addClient("Off Rider", { spot = "Orgrimmar", class = "MAGE",
 		saved = { Wuber = { advanced = false, groupShare = false, clickersBoard = false } } })
@@ -403,18 +419,12 @@ test("11c simple settings riding: saved OFF and ON values for groupShare and cli
 	T.settle(w)
 
 	eq(rOff.W.db.groupShare, false, "OFF saved: groupShare stays false in Simple")
-	eq(rOff.W.db.clickersBoard, false, "OFF saved: clickersBoard stays false in Simple")
-	eq(rOff.W.Clickers.BoardOn(), false, "OFF saved: Clickers.BoardOn() stays false")
 	local stOff = openRidingMode(rOff, w, true)
 	eq(stOff.controls.groupShare.on, false, "OFF saved: groupShare switch is off in Advanced")
-	eq(stOff.controls.clickersBoard.on, false, "OFF saved: clickersBoard switch is off in Advanced")
 
 	eq(rOn.W.db.groupShare, true, "ON saved: groupShare stays true in Simple")
-	eq(rOn.W.db.clickersBoard, true, "ON saved: clickersBoard stays true in Simple")
-	eq(rOn.W.Clickers.BoardOn(), true, "ON saved: Clickers.BoardOn() stays true")
 	local stOn = openRidingMode(rOn, w, true)
 	eq(stOn.controls.groupShare.on, true, "ON saved: groupShare switch is on in Advanced")
-	eq(stOn.controls.clickersBoard.on, true, "ON saved: clickersBoard switch is on in Advanced")
 
 	eq(#w.errors, 0, "no Lua errors: " .. table.concat(w.errors, "; "))
 	T.clean(w)
@@ -429,11 +439,11 @@ test("ui.settings.rows: every DR.COMMAND_TOGGLES driver switch is in Settings an
 	local st = open(d, w, "driving")
 	local expected = {
 		{ key = "watchPublic", label = "Listing people who ask for a summon in public chat" },
-		{ key = "awayGuard", label = "Pausing you when you are away" },
+		{ key = "awayGuard", label = "Pause me when a rider has waited 4 minutes" },
 		{ key = "autoAccept", label = "Accepting your crew's invites" },
 		{ key = "autoTrade", label = "Opening the trade for a rider who landed" },
-		{ key = "remindPay", label = "Reminding riders who haven't paid" },
-		{ key = "needShards", label = "Only casting with a Soul Shard" },
+		{ key = "remindPay", label = "Reminding riders who haven't paid", quiet = true },
+		{ key = "needShards", label = "Only casting with a Soul Shard", quiet = true },
 		{ key = "raidsum", label = "Whispering raiders when their summon starts" },
 		{ key = "raidclick", label = "Asking the raid to click the portal" },
 		{ key = "watchBounty", label = "Showing what riders want" },
@@ -441,6 +451,15 @@ test("ui.settings.rows: every DR.COMMAND_TOGGLES driver switch is in Settings an
 	}
 	for _, item in ipairs(expected) do
 		local ctl = st.controls["drive." .. item.key]
+		if item.quiet then -- (3.0.0: what Wuber does anyway: its row stands for whoever switched it off)
+			ok(ctl == nil or not H.visible(ctl), "drive." .. item.key .. ": no row while it is on")
+			W.Drive.SetOpt(item.key, false)
+			w:advance(1)
+			ctl = st.controls["drive." .. item.key]
+			ok(ctl and H.visible(ctl), "drive." .. item.key .. ": off, its row stands")
+			eq(ctl.on, false)
+			W.Drive.SetOpt(item.key, true)
+		end
 		ok(ctl ~= nil, "drive." .. item.key .. ": switch exists in Settings")
 		if ctl then
 			local row = ctl.row or ctl:GetParent()
@@ -463,19 +482,16 @@ test("11c simple settings riding: Settings search flags moved rows as Advanced i
 
 	openRidingMode(r, w, false)
 	local mShareS = findSettingMatch(r.W, "Share drivers", "Share drivers with my guild and group")
-	local mClickS = findSettingMatch(r.W, "Clickers board", "Show the Clickers board")
+	eq(findSettingMatch(r.W, "Clickers board", "Show the Clickers tab"), nil, "the board of 2.9 is not found")
 	local mHeardS = findSettingMatch(r.W, "sellers heard", "Show sellers heard in chat")
 	local mEatsS = findSettingMatch(r.W, "Wuber Eats", "Wuber Eats: on/off")
 	ok(mShareS and mShareS.key == "riding" and mShareS.adv == true, "Simple search: Share drivers found under riding with adv=true")
-	ok(mClickS and mClickS.key == "riding" and mClickS.adv == true, "Simple search: Clickers board found under riding with adv=true")
-	ok(mHeardS and mHeardS.key == "riding" and mHeardS.adv == false, "Simple search: heardSellers stays adv=false")
+	ok(mHeardS and mHeardS.key == "riding" and mHeardS.adv == true, "Simple search: heardSellers found under riding with adv=true (3.0.0)")
 	ok(mEatsS and mEatsS.key == "riding" and mEatsS.adv == false, "Simple search: Wuber Eats stays adv=false")
 
 	openRidingMode(r, w, true)
 	local mShareA = findSettingMatch(r.W, "Share drivers", "Share drivers with my guild and group")
-	local mClickA = findSettingMatch(r.W, "Clickers board", "Show the Clickers board")
 	ok(mShareA and mShareA.key == "riding" and mShareA.adv == false, "Advanced search: Share drivers has adv=false")
-	ok(mClickA and mClickA.key == "riding" and mClickA.adv == false, "Advanced search: Clickers board has adv=false")
 
 	eq(#w.errors, 0, "no Lua errors: " .. table.concat(w.errors, "; "))
 	T.clean(w)
@@ -490,11 +506,11 @@ test("ui.settings.rows: every DR.COMMAND_TOGGLES driver switch is in Settings an
 	local st = open(d, w, "driving")
 	local expected = {
 		{ key = "watchPublic", label = "Listing people who ask for a summon in public chat" },
-		{ key = "awayGuard", label = "Pausing you when you are away" },
+		{ key = "awayGuard", label = "Pause me when a rider has waited 4 minutes" },
 		{ key = "autoAccept", label = "Accepting your crew's invites" },
 		{ key = "autoTrade", label = "Opening the trade for a rider who landed" },
-		{ key = "remindPay", label = "Reminding riders who haven't paid" },
-		{ key = "needShards", label = "Only casting with a Soul Shard" },
+		{ key = "remindPay", label = "Reminding riders who haven't paid", quiet = true },
+		{ key = "needShards", label = "Only casting with a Soul Shard", quiet = true },
 		{ key = "raidsum", label = "Whispering raiders when their summon starts" },
 		{ key = "raidclick", label = "Asking the raid to click the portal" },
 		{ key = "watchBounty", label = "Showing what riders want" },
@@ -502,6 +518,15 @@ test("ui.settings.rows: every DR.COMMAND_TOGGLES driver switch is in Settings an
 	}
 	for _, item in ipairs(expected) do
 		local ctl = st.controls["drive." .. item.key]
+		if item.quiet then -- (3.0.0: what Wuber does anyway: its row stands for whoever switched it off)
+			ok(ctl == nil or not H.visible(ctl), "drive." .. item.key .. ": no row while it is on")
+			W.Drive.SetOpt(item.key, false)
+			w:advance(1)
+			ctl = st.controls["drive." .. item.key]
+			ok(ctl and H.visible(ctl), "drive." .. item.key .. ": off, its row stands")
+			eq(ctl.on, false)
+			W.Drive.SetOpt(item.key, true)
+		end
 		ok(ctl ~= nil, "drive." .. item.key .. ": switch exists in Settings")
 		if ctl then
 			local row = ctl.row or ctl:GetParent()

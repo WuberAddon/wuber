@@ -123,7 +123,7 @@ test("r7 driver: earnings with nothing logged: the note shows over the squares, 
 	H.runScript(cell, "OnClick", "LeftButton")
 	w:advance(1)
 	ok(hm.sel:IsShown() and hm.sel:GetFrameLevel() > cell:GetFrameLevel(), "the tapped square's frame is above the squares")
-	ok(hm.pill:IsShown() and hm.info:GetText():find("Fri 20:00", 1, true), "its numbers: " .. tostring(hm.info:GetText()))
+	ok(H.visible(hm.info) and hm.info:GetText():find("Fri 20:00", 1, true), "its numbers: " .. tostring(hm.info:GetText()))
 	-- now nothing is logged
 	DR.Heatmap = function() return nil end
 	e.update()
@@ -131,7 +131,7 @@ test("r7 driver: earnings with nothing logged: the note shows over the squares, 
 	ok(H.visible(hm.empty), "the note shows")
 	ok(hm.empty:GetFrameLevel() > hm.cells[1]:GetFrameLevel(), "above the squares (not hidden under them)")
 	ok(not hm.sel:IsShown(), "no tapped square")
-	ok(not hm.pill:IsShown(), "no numbers pill")
+	ok(not (H.visible(hm.info) and tostring(hm.info:GetText()):find("Fri 20:00", 1, true)), "no numbers of a square")
 	eq(e.per:GetText(), "0g", "no number yet")
 	clean(w)
 end)

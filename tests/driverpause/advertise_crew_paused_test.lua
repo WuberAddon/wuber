@@ -32,8 +32,10 @@ end
 local function tipText(b)
 	local tip = b.wuberTip
 	if not tip then return nil end
-	if type(tip.text) == "function" then return tip.text() end
-	return tip.text
+	local text = tip.text
+	if type(text) == "function" then text = text(b) end
+	if type(text) == "table" then text = type(text[1]) == "table" and text[1][1] or text[1] end -- (3.0.0: why it is off comes first, alone or over the rest)
+	return text
 end
 
 -- no Refresh here: the pill must follow the crew state by itself (the roster change redraws the console)

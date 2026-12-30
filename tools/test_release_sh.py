@@ -18,6 +18,8 @@ BASH = shutil.which("bash")
 VER = "2.5.3"
 REAL_KEY, TEST_KEY = "c" * 255 + "1", "d" * 255 + "1"  # (stand-ins for the public numbers in Core/Proof.lua)
 
+PIONEERS = "-- BEGIN PIONEERS (tools/pioneer-list.py)\nW.PIONEER_LEFT = %d\nW.PIONEER_LIST = {\n%s}\n-- END PIONEERS\n"
+
 FAKE_GH = r'''
 import json, os, subprocess, sys, tempfile
 state_path = os.environ["FAKEGH_STATE"]
@@ -124,13 +126,14 @@ class Release(unittest.TestCase):
         self.wt = w = os.path.join(t, "work")
         os.makedirs(w)
         git(w, "init", "-q", "-b", "main")
-        for rel in ("tools/release.sh", "tools/release-body.py", "tools/release-text-check.py", "tools/release-text-rules.txt", "tools/release-holds.py", "tools/vig-issue.py", "scrub-check.py"):
+        for rel in ("tools/release.sh", "tools/release-body.py", "tools/release-text-check.py", "tools/release-text-rules.txt", "tools/release-holds.py", "tools/vig-issue.py", "tools/pioneer-list.py", "scrub-check.py"):
             os.makedirs(os.path.dirname(os.path.join(w, rel)) or w, exist_ok=True)
             shutil.copy(os.path.join(ROOT, rel), os.path.join(w, rel))
         put(os.path.join(w, "Wuber/Wuber.toc"), "## Interface: 16001\n## Version: 2.5.2\n")
         put(os.path.join(w, "Wuber/Core/Base.lua"), 'local W = {}\nW.VERSION = "2.5.2"\nreturn W\n')
         put(os.path.join(w, "Wuber/Core/Proof.lua"), 'local Mod = {}\nMod.PUBLIC = "%s"\n' % REAL_KEY)
         put(os.path.join(w, "tests/fixtures/vig-proofs.txt"), "public\t%s\n" % TEST_KEY)
+        put(os.path.join(w, "Wuber/Core/PioneerList.lua"), PIONEERS % (1000, ""))
         put(os.path.join(w, ".gitignore"), "tests/out/\n")
         git(w, "add", "-A")
         git(w, "commit", "-qm", "base")
@@ -152,7 +155,7 @@ class Release(unittest.TestCase):
         self.gate_sha = os.path.join(t, "gate-sha.txt").replace("\\", "/")
         self.state = os.path.join(t, "gh.json")
         self.env = dict(os.environ, RELEASE_GH=os.path.join(t, "fakegh.sh").replace("\\", "/"), RELEASE_ZIP='"%s" "%s"' % (py, os.path.join(t, "fakezip.py").replace("\\", "/")),
-                        RELEASE_POLL="1", RELEASE_START_WAIT="2", FAKEGH_STATE=self.state, FAKEGH_ORIGIN=self.origin, PYTHON=py,
+                        RELEASE_PIONEERS="echo pioneer-list: fake; exit 3", RELEASE_POLL="1", RELEASE_START_WAIT="2", FAKEGH_STATE=self.state, FAKEGH_ORIGIN=self.origin, PYTHON=py,
                         RELEASE_GATE='git rev-parse HEAD > "%s"; echo "pr-checks: PASS (full gate)"; echo "pr-checks: mode=full check=ok suite=9/0 => PASS"' % self.gate_sha)
         self.holds = os.path.join(t, "reviews")
         os.makedirs(self.holds)
@@ -250,6 +253,28 @@ class Release(unittest.TestCase):
         self.assertIn("commit=" + head, tested)
         self.assertIn("release: READY " + VER, out)
         self.assertEqual(git(self.wt, "--git-dir", self.origin, "tag"), "", "prepare never tags")
+
+    def pioneers(self, *rows):
+        src = os.path.join(self.tmp, "pioneers.json").replace("\\", "/")
+        put(src, json.dumps({"v": 1, "pioneers": [{"no": n, "name": name, "realm": "EU-PvE"} for n, name in rows]}))
+        return '"%s" tools/pioneer-list.py --from "%s"' % (sys.executable.replace("\\", "/"), src)
+
+    def test_the_pioneer_list_of_today_is_a_commit_before_the_version(self):
+        code, out = self.run_release(RELEASE_PIONEERS=self.pioneers((1, "Rowan Vale")))
+        self.assertEqual(code, 0, out)
+        self.assertEqual(git(self.wt, "log", "-2", "--format=%s"), "Release %s: set the version\nThe Pioneer Drivers of today" % VER)
+        self.assertEqual(git(self.wt, "show", "--format=", "--name-only", "HEAD~1"), "Wuber/Core/PioneerList.lua")
+        self.assertEqual(read(os.path.join(self.wt, "Wuber/Core/PioneerList.lua")), PIONEERS % (999, '\t["EU-PvE"] = "1=rowan vale,",\n'))
+        self.assertIn("release: pioneer-list: new, look at the name: EU-PvE rowan vale", out)
+
+    def test_a_bad_or_missing_pioneer_answer_never_stops_a_release(self):
+        path = os.path.join(self.wt, "Wuber/Core/PioneerList.lua")
+        crash = "echo half > Wuber/Core/PioneerList.lua; exit 1"
+        for how in (self.pioneers((1, 'Rowan"Vale')), '"%s" tools/pioneer-list.py --url http://127.0.0.1:9/' % sys.executable.replace("\\", "/"), crash):
+            code, out = self.run_release(RELEASE_PIONEERS=how)
+            self.assertEqual(code, 0, out)
+            self.assertEqual(read(path), PIONEERS % (1000, ""))
+            self.assertIn("carries the Pioneer list of the last one", out)
 
     def test_a_second_prepare_reuses_the_pull_request_and_makes_no_second_bump(self):
         self.assertEqual(self.run_release()[0], 0)

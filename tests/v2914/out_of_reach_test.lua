@@ -200,6 +200,28 @@ test("out of reach 2914: a driver whose line drops again and again is back withi
 	end
 end)
 
+-- (Their word was kept until its question was due, and by then they were off again: that bounce is no sign that nothing gets to them.)
+test("out of reach 2914: a driver who is on for 25 s and off for 20 s, over and over, is not taken for one out of reach", function()
+	for _, c in ipairs({ { 25, 20 }, { 15, 20 }, { 20, 26 } }) do
+		local w, r = rider("EU-RPPvP")
+		local n, gone, longest = NEAR[1], 0, 0
+		local p = w:addBot(n, { faction = "Alliance" })
+		say(w, r, n) w:advance(5)
+		for time = 1, 16 do
+			p.online = false
+			if time == 1 then r.W.SendTo(n, "Q", "1") end
+			for s = 1, c[1] + c[2] do
+				if s == c[2] + 1 then p.online = true say(w, r, n) end
+				w:advance(1)
+				gone = row(r, n) and 0 or gone + 1
+				longest = math.max(longest, gone)
+			end
+		end
+		ok(longest <= 90, "on " .. c[1] .. " s, off " .. c[2] .. " s: off the list for " .. longest .. " s at a time")
+		T.clean(w)
+	end
+end)
+
 test("out of reach 2914: a favourite nothing vouches for keeps their place until the question is answered, and is asked before the others", function()
 	local w, r = rider("EU-RPPvP")
 	local fb = r.W.fallback
@@ -223,9 +245,17 @@ test("out of reach 2914: a favourite nothing vouches for keeps their place until
 	w:advance(3)
 	eq(questions(w, "Near Dd"), 1, "the favourite is asked first")
 	for _, n in ipairs(NEAR) do eq(questions(w, n), 0, n .. " waits") end
+	local function order()
+		local out = {}
+		for i, d in ipairs(r.W.DriverList.Sorted("best")) do out[i] = d.key end
+		return table.concat(out, ",")
+	end
+	local before = order()
 	r.W.VigProven = function(who) return r.W.Key(who) == r.W.Key(NEAR[3]) end
-	eq(r.W.Unchecked(r.W.Key(NEAR[3])), false, "a VIG with a proven code keeps their place too")
-	eq(offered(r).key, r.W.Key(NEAR[3]), "and that is the first")
+	eq(r.W.IsVig(r.W.Key(NEAR[3])), true, "setup: a proven VIG")
+	eq(r.W.Unchecked(r.W.Key(NEAR[3])), true, "a VIG with a proven code waits like everybody (3.0.0)")
+	eq(order(), before, "and is where they stood without it")
+	eq(offered(r).key, r.W.Key("Near Dd"), "and the favourite is still the first (3.0.0: a mark is no turn)")
 	T.clean(w)
 end)
 
@@ -329,6 +359,41 @@ test("out of reach 2914: the screen says that the driver can't be reached, not t
 		eq(ride.state, "declined", "setup: the ride is over")
 		eq(#r:findText("They can't be reached from here right now.", nil, true) > 0, not there, "out of reach")
 		eq(#r:findText("They've just closed for now.", nil, true) > 0, there, "closed")
+		T.clean(w)
+	end
+end)
+
+-- (The ride comes back by their late yes, or because the rider is in their group by now.)
+test("out of reach 2914: a ride that goes on after the bounce and ends with a real no says that they closed", function()
+	for _, how in ipairs({ "yes", "group" }) do
+		local w, r = rider("EU-PvE")
+		local n = NEAR[1]
+		local p = w:addBot(n, { faction = "Alliance" })
+		say(w, r, n, { type = "EU-PvE", server = OTHER })
+		w:advance(5)
+		p.online = false
+		r.W.UI.Toggle(true)
+		local ride = r.W.RequestRide(r.W.Key(n))
+		ok(ride, "setup: asked")
+		w:advance(5)
+		eq(ride.state, "declined", "setup: no such player")
+		eq(ride.unreached, true, "setup: out of reach")
+		p.online = true
+		if how == "yes" then
+			w:inject(n, r.W.Encode("A", ride.id), "WHISPER", r)
+		else
+			w:group({ n, T.TESTCHAR })
+		end
+		w:advance(2)
+		eq(ride.state, how == "yes" and "accepted" or "ingroup", "setup: the ride goes on, by " .. how)
+		eq(ride.unreached, nil, "they were reached")
+		if how == "yes" then
+			w:inject(n, r.W.Encode("N", ride.id, "closed"), "WHISPER", r)
+			w:advance(5)
+			eq(ride.state, "declined", "setup: a real no")
+			ok(#r:findText("They've just closed for now.", nil, true) > 0, "closed")
+			eq(#r:findText("They can't be reached from here right now.", nil, true), 0, "and not out of reach")
+		end
 		T.clean(w)
 	end
 end)

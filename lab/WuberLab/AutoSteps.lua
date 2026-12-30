@@ -10,8 +10,8 @@
 --
 -- The only clicks (X.press: the button's own insecure OnClick, never a secure button), all local to this
 -- window and all put back by the tour's WuberDB snapshot at the end:
---   Settings > This window: Wide pages "Always narrow", "Wide or narrow, per page" Reset, Window position Reset,
---   Replay tips; Settings > Driving: the Share notes switch (off, then on again); the setup's "My friends help" card.
+--   Settings > Look and size: Wide pages "Always narrow", "Wide or narrow, per page" Reset, Window position Reset,
+--   Help > Replay; Settings > Driving: the Share notes switch (off, then on again); the setup's "My friends help" card.
 -- Nothing here opens the driver, invites, whispers, advertises, trades, summons or sends a report.
 
 local _, L = ...
@@ -58,7 +58,7 @@ local function data()
 	return t.autoData
 end
 local function closed(W)
-	return P.console(W, { open = false, queue = {}, plan = function(W) return { color = "off", title = P.say(W, "Closed"), sub = "tap Open to take riders" } end })
+	return P.console(W, { open = false, queue = {}, plan = function(W) return { color = "off", title = P.say(W, "Closed"), sub = P.say(W, "Click here to start taking riders") } end })
 end
 local function children(f)
 	local out = {}
@@ -74,7 +74,7 @@ local function textOf(fs)
 	return ok and str(t) or nil
 end
 
--- before every screen and at the end (with the tour's own reset): the first-open tips the Replay tips check started
+-- before every screen and at the end (with the tour's own reset): the guide the Replay check started
 do
 	local base = L.PhotoReset
 	L.PhotoReset = function(W)
@@ -111,7 +111,7 @@ C["wuber_test"] = { cut = { "REV-r27-1" } }
 -- Settings: every section, every row (the check scrolls each from top to bottom)
 ---------------------------------------------------------------------------
 
-for _, sec in ipairs({ { "riding", "Riding" }, { "driving", "Driving" }, { "map", "Map" }, { "sound", "Sound and effects" }, { "window", "This window" } }) do
+for _, sec in ipairs({ { "riding", "Riding" }, { "driving", "Driving" }, { "map", "Map" }, { "sound", "Sound and effects" }, { "window", "Look and size" } }) do
 	screen({ id = "a_set_" .. sec[1], side = "settings", unfold = true,
 		title = "Settings: " .. sec[2] .. ", every row (looked at from top to bottom)",
 		run = function(W)
@@ -197,13 +197,13 @@ screen({ id = "a_checkgame", side = "settings", only = "unfolded", ready = ready
 		return out
 	end })
 
--- (AUD-172) Settings home: the Window card's "Size N%" is the Window size slider's number
-screen({ id = "a_size", side = "settings", title = "Settings home: the Window card's size is the slider's",
+-- (AUD-172) Settings home: the Window card's "Size N%" is the window's own scale (3.0.0: no slider any more)
+screen({ id = "a_size", side = "settings", title = "Settings home: the Window card's size is the window's",
 	covers = { folded = { verify = { "AUD-172" } } },
 	run = function(W) return P.settings(W) end,
 	verify = function(W)
 		local card = X.find(X.scan(W), "Size %d+%%")
-		-- the Window card is in the "This window" section, below the fold of the home list: scroll that list (a T.Scroll) down, read it, put it back
+		-- the Window card is in the "Look and size" section, below the fold of the home list: scroll that list (a T.Scroll) down, read it, put it back
 		local st = settingsOf(W)
 		local home = st and type(st.find) == "table" and st.find.home
 		if not card and type(home) == "table" and fn(home, "ScrollTo") then
@@ -218,22 +218,22 @@ screen({ id = "a_size", side = "settings", title = "Settings home: the Window ca
 			pcall(home.ScrollTo, home, at, true)
 		end
 		if not card then return "look", 'no "Size N%" card on Settings home (looked from the top to the bottom of the list)' end
-		local sl = control(W, "scale")
-		local v = type(sl) == "table" and num(sl.value)
-		if not v then return "skip", "the Window size slider has no value to read" end
+		local win = type(W.UI) == "table" and type(W.UI.state) == "table" and W.UI.state.win
+		local v = win and fn(win, "GetScale") and num(win:GetScale())
+		if not v then return "skip", "the window has no scale to read" end
 		local want = math.floor(v * 100 + 0.5)
 		local got = tonumber(card.text:match("Size (%d+)%%"))
-		if got ~= want then return "look", ('the card says "Size %s%%", the slider is at %d%%'):format(tostring(got), want) end
+		if got ~= want then return "look", ('the card says "Size %s%%", the window is at %d%%'):format(tostring(got), want) end
 		return "pass", ("both say %d%%"):format(want)
 	end })
 
 -- (HUNT-72) Wide pages: Always narrow, then Reset: the toast, the pill back on Auto, the page wide again
 screen({ id = "a_wide_reset", side = "settings", only = "unfolded", maxWait = 2,
-	title = "Settings > This window: Always narrow, then Reset (every page back to Auto)",
+	title = "Settings > Look and size: Always narrow, then Reset (every page back to Auto)",
 	covers = { unfolded = { verify = { "HUNT-72" } } },
 	run = function(W)
 		return P.settings(W, function(UI)
-			if not UI.OpenSettings("window") then return "This window didn't open" end
+			if not UI.OpenSettings("window") then return "Look and size didn't open" end
 			return true
 		end)
 	end,
@@ -266,29 +266,32 @@ screen({ id = "a_wide_reset", side = "settings", only = "unfolded", maxWait = 2,
 		return "pass", "toast, pill on Auto, page wide again"
 	end })
 
--- (HUNT-42) Replay tips on a wide screen: the first-open tips show on one narrow pane
+-- (HUNT-42) Help > Replay on a wide screen: the guide's tips show on one narrow pane
 screen({ id = "a_replay_tips", side = "settings", only = "unfolded", maxWait = 1.5,
-	title = "Settings > This window: Replay tips (the tips show on the narrow window)",
+	title = "Help > Replay: the guide (its tips show on the narrow window)",
 	covers = { unfolded = { verify = { "HUNT-42" } } },
 	run = function(W)
 		P.homeBase(W, P.demoDrivers())
+		-- (3.0.0) the guide waits while a rider is being summoned; an earlier page's made-up riders are none
+		if type(W.Drive) == "table" then P.shotStub(W.Drive, "Busy", function() return false end) end
 		return P.settings(W, function(UI)
-			if not UI.OpenSettings("window") then return "This window didn't open" end
+			if not UI.OpenHelp("settings") then return "Help didn't open" end
 			return true
 		end)
 	end,
 	post = function(W)
-		local b = control(W, "coach")
-		if type(b) ~= "table" then return "no Replay tips button" end
+		local help = type(W.UI.settings) == "table" and W.UI.settings.help
+		local b = type(help) == "table" and help.coach
+		if type(b) ~= "table" then return "no Replay button in Help" end
 		local d = data()
 		d.coachOk, d.coachWhy = X.press(b)
 		return true
 	end,
 	verify = function(W)
 		local d = data()
-		if not d.coachOk then return "look", "Replay tips: " .. tostring(d.coachWhy) end
+		if not d.coachOk then return "look", "Help, Replay: " .. tostring(d.coachWhy) end
 		local ui, F = W.UI.state, W.UI.Fold
-		if not (type(ui) == "table" and ui.coaching) then return "look", "the first-open tips did not start" end
+		if not (type(ui) == "table" and ui.coaching) then return "look", "the guide did not start" end
 		if fn(F, "IsUnfolded") and F.IsUnfolded() then return "look", "the tips show on the wide (two pane) window" end
 		return "pass", "the tips started, on the narrow window"
 	end })
@@ -317,7 +320,7 @@ screen({ id = "a_raised", side = "settings", ready = readyOf("settings_summoner"
 -- (step 14: HUNT-19, HUNT-29, HUNT-41, HUNT-43) four tooltips: their words, nothing cut
 local TIP_WORDS = {
 	{ key = "fx", words = "Only the minimap button still pulses", step = "HUNT-19", name = "Effects" },
-	{ key = "drive.shareNotes", words = "Off: they stay on this account.", step = "HUNT-29", name = "Share notes with my own accounts" },
+	{ key = "drive.shareNotes", words = "Off: they stay on this account.", or3 = "Sharing notes with your own accounts", step = "HUNT-29", name = "Share notes with my own accounts" },
 	{ key = "drive.adEvery", words = "The Advertise button turns violet and rings", step = "HUNT-41", name = "Advert reminder" },
 	{ key = "advertOnline", words = "posts one advert line in public chat", step = "HUNT-43", name = "Post an advert when I go online" },
 }
@@ -344,7 +347,8 @@ screen({ id = "a_tip_words", side = "settings", title = "Settings: four tooltips
 						local text, problems = X.tip(f)
 						if text then
 							seen[#seen + 1] = X.short(text, 60)
-							if text:find(w.words, 1, true) then found, bad = true, problems end
+							-- (3.0.0: this switch's row says it all; its tooltip is the name of the setting)
+						if text:find(w.words, 1, true) or w.or3 and text:find(w.or3, 1, true) then found, bad = true, problems end
 						end
 					end
 				end
@@ -376,7 +380,7 @@ screen({ id = "a_share_notes", side = "driver", title = "Share notes switched of
 		local was = t.on
 		local function offered()
 			P.driveRefresh(W)
-			return X.find(X.scan(W), "my account", true) ~= nil
+			return X.find(X.scan(W), "my account", true) ~= nil or X.find(X.scan(W), "This is my own character", true) ~= nil
 		end
 		if not t.on then X.press(t) end
 		local on1 = offered()
@@ -387,6 +391,8 @@ screen({ id = "a_share_notes", side = "driver", title = "Share notes switched of
 		if t.on ~= was then X.press(t) end
 		P.driveRefresh(W)
 		if not on1 then return "skip", 'with the switch on, the demo crew shows no "my account" here' end
+		-- (2.9.6 on: the mark also says whose settings this window follows, so it stays on the card with the sharing off)
+		if off and X.find(X.scan(W), "This is my own character", true) then return "pass", '"This is my own character" is on the card with the switch on, off and on again' end
 		if off then return "look", 'with the switch off, Crew still offers "my account"' end
 		if not on2 then return "look", 'switched on again, "my account" did not come back' end
 		return "pass", "gone when off, back when on"
@@ -409,7 +415,7 @@ screen({ id = "a_blocked_empty", side = "driver", title = "Drive > Blocked, empt
 	end,
 	verify = function(W)
 		-- (finding 29) the note is one Wuber sentence: looked up as W.L of its key (the client's language), else the English words
-		local NOTE = "Shift-right-click a rider to block them. Riders who leave without paying are not blocked by themselves: that switch is off in Settings."
+		local NOTE = "Type a name above and click Block. Riders who leave without paying are not blocked by themselves: that switch is off in Settings."
 		local own = P.say and P.say(W, NOTE) or NOTE
 		if own ~= NOTE then
 			local mine = X.find(X.scan(W), own, true)
@@ -421,7 +427,7 @@ screen({ id = "a_blocked_empty", side = "driver", title = "Drive > Blocked, empt
 		local note = X.find(X.scan(W), "that switch is off in Settings", true)
 		if not note then return "look", 'the note "...that switch is off in Settings." is not on screen' end
 		if fn(note.obj, "IsTruncated") and note.obj:IsTruncated() == true then return "look", "the note is cut" end
-		if not note.text:find("Shift%-right%-click a rider to block them") then return "look", "the note reads: " .. X.short(note.text, 120) end
+		if not note.text:find("Type a name above and click Block", 1, true) then return "look", "the note reads: " .. X.short(note.text, 120) end
 		return "pass", "the whole note shows"
 	end })
 
@@ -456,10 +462,10 @@ screen({ id = "a_openmap_words", side = "settings", title = "Settings > Map: the
 		local UI, st = W.UI, settingsOf(W)
 		if fn(UI, "HasOpenMap") and UI.HasOpenMap() then return "skip", "OpenMap is switched on for this character: the step is for OpenMap off" end
 		local row = st and st.mapRow
-		local text = type(row) == "table" and textOf(row.desc)
-		if not text then return "look", "no Drivers on the world map row" end
-		if text ~= "Pins with prices. Best with the OpenMap addon." then return "look", 'it reads "' .. text .. '"' end
-		return "pass", text
+		if type(row) ~= "table" then return "look", "no Drivers on the world map row" end
+		local text = X.tip(row) -- (3.0.0: said in the row's tip, no longer under its name)
+		if not (text and text:find("Best with OpenMap: not installed", 1, true)) then return "look", 'its tip reads "' .. tostring(text) .. '"' end
+		return "pass", "Best with OpenMap: not installed"
 	end })
 
 -- (AUD-228) Key for the big button: Set reads "Press...", Clear puts "Set" back, and so does closing Settings.
@@ -546,7 +552,7 @@ screen({ id = "a_checkgame_driver", side = "settings", ready = readyOf("wuber_te
 ---------------------------------------------------------------------------
 
 -- (AUD-153) Trips: a long Spent amount is whole, in the chips' own letter size
-screen({ id = "a_trips_spent", side = "rider", title = "Trips: the Spent chip with a long amount (12g 34s 50c)",
+screen({ id = "a_trips_spent", side = "rider", title = "Trips: what you spent, a long amount (12g 34s 50c)",
 	covers = { folded = { verify = { "AUD-153" } } },
 	run = function(W)
 		local r = L.PhotoTrips(W)
@@ -564,23 +570,31 @@ screen({ id = "a_trips_spent", side = "rider", title = "Trips: the Spent chip wi
 	end,
 	verify = function(W)
 		local d = data().spent
-		local S = X.scan(W)
-		local chip = X.find(S, "Spent %d+g %d+s %d+c")
-		local other = X.find(S, "^Go%-to") or X.find(S, "streak")
-		local size, size2
-		if chip and fn(chip.obj, "GetFont") then size = num(select(2, chip.obj:GetFont())) end
-		if other and fn(other.obj, "GetFont") then size2 = num(select(2, other.obj:GetFont())) end
-		local isCut = chip and fn(chip.obj, "IsTruncated") and chip.obj:IsTruncated() == true
+		-- (3.0.0) each habit is a column: its value over what it is. The sum is rounded there and whole in the tooltip.
+		local tr = type(W.UI) == "table" and W.UI.trips
+		local spent, other
+		for _, h in ipairs(type(tr) == "table" and type(tr.habits) == "table" and tr.habits or {}) do
+			if h.habit == "spent" then spent = h elseif h:IsVisible() then other = other or h end
+		end
+		local shown = spent and spent:IsVisible() and X.plain(spent.value:GetText() or "") or nil
+		local tip = shown and type(spent.wuberShown) == "table" and X.plain(tostring(spent.wuberShown.tip)) or ""
+		local size, size2, isCut
+		if shown then
+			size, isCut = num(select(2, spent.value:GetFont())), spent.value:IsTruncated() == true or spent.label:IsTruncated() == true
+			if other then size2 = num(select(2, other.value:GetFont())) end
+		end
 		-- the demo rides as they were
 		if d then
 			d.ride.price = d.price
 			if fn(W, "RebuildTotals") then pcall(W.RebuildTotals) end
 			data().spent = nil
 		end
-		if not chip then return "look", 'no "Spent 12g 34s 50c" chip on Trips' end
-		if isCut then return "look", 'the chip is cut: "' .. chip.text .. '"' end
-		if size and size2 and size < size2 - 0.01 then return "look", ("the chip's letters are smaller (%.1f) than the other chips' (%.1f)"):format(size, size2) end
-		return "pass", '"' .. chip.text .. '" whole' .. ((size and size2) and ", the same letter size as the other chips" or "")
+		if not shown then return "look", 'no "Spent on summons" on Trips' end
+		if isCut then return "look", 'it is cut: "' .. shown .. '"' end
+		if not shown:find("12g 35s", 1, true) then return "look", 'it says "' .. shown .. '", not 12g 35s' end
+		if not tip:find("12g 34s 50c", 1, true) then return "look", 'its tooltip says "' .. tip .. '", not 12g 34s 50c' end
+		if size and size2 and size < size2 - 0.01 then return "look", ("its letters are smaller (%.1f) than the other habits' (%.1f)"):format(size, size2) end
+		return "pass", '"' .. shown .. '" whole, 12g 34s 50c in its tooltip' .. ((size and size2) and ", the same letter size as the other habits" or "")
 	end })
 
 
@@ -700,42 +714,42 @@ screen({ id = "a_msg_callsum", side = "driver", unfold = true, title = "Messages
 		return "pass", '"' .. X.short(text, 80) .. '"'
 	end })
 
--- (AUD-200) the setup's first step: "My friends help" clicked keeps its lighter look after the mouse leaves
-screen({ id = "a_wizard_friends", side = "driver", title = "Drive setup, step 1: My friends help stays picked after the mouse leaves",
-	covers = { folded = { verify = { "AUD-200" } } },
-	run = function(W) return closed(W) end,
-	post = function(W)
-		local r = P.wizardAt(W, 1)
+-- (AUD-200) a picked card keeps its colour after the mouse leaves (3.0.0: the wide window's list of messages has such cards; the setup's
+-- three choices are gone)
+screen({ id = "a_wizard_friends", side = "driver", only = "unfolded", title = "Messages, wide window: the picked message stays picked after the mouse leaves",
+	covers = { unfolded = { verify = { "AUD-200" } } },
+	run = function(W)
+		local r = closed(W)
 		if r ~= true then return r end
-		local w = P.wizardScreen(W)
+		return W.UI.ShowDrive("messages") and true or "no Messages page" -- (before the window is made wide: the list knows its room when it is pressed)
+	end,
+	post = function(W)
+		local ui = type(W.Driver) == "table" and W.Driver.ui
+		local s = type(ui) == "table" and type(ui.subs) == "table" and ui.subs.messages
 		local d = data()
-		d.card = nil
-		for _, b in ipairs(type(w.choices) == "table" and w.choices or {}) do
-			if b.id == "friends" then d.card = b end
-		end
+		d.card = type(s) == "table" and type(s.rows) == "table" and s.rows[2] or nil
 		if d.card then
 			d.cardOk, d.cardWhy = X.press(d.card)
 			X.hover(d.card)
 		end
 		return true
 	end,
-	verify = function(W)
+	verify = function()
 		local d = data()
-		local b, w = d.card, P.wizardScreen(W)
-		if not b then return "skip", "no My friends help card on this character's setup" end
+		local b = d.card
+		if not b then return "skip", "no second message in the list" end
 		if not d.cardOk then return "look", "the card: " .. tostring(d.cardWhy) end
+		local f = type(b.wuberSurface) == "table" and b.wuberSurface
 		local bad = {}
-		if w and w.choice ~= "friends" then bad[#bad + 1] = "it is not the picked card" end
-		-- the picked card uses the "glow" look (a violet fill and a tick; the edge draws nothing): read the colour, never the edge's methods
-		if type(b.bg) == "table" and type(b.bg.colour) ~= "function" and b.bg.colour ~= "glow" then bad[#bad + 1] = "its background is " .. tostring(b.bg.colour) .. ", not the glow look" end
-		if type(b.tick) == "table" and fn(b.tick, "IsShown") and not b.tick:IsShown() then bad[#bad + 1] = "its tick is not shown" end
+		if not b.picked then bad[#bad + 1] = "it is not the picked card" end
+		if not f or f.kind ~= "picked" then bad[#bad + 1] = "it is drawn as the " .. tostring(f and f.kind) .. " card, not the picked one" end
 		if #bad > 0 then return "look", table.concat(bad, "; ") end
-		return "pass", "picked, glow fill and tick after the mouse left"
+		return "pass", "picked, and drawn so after the mouse left"
 	end })
 
--- (HUNT-23, AUD-149) a character not set up as a driver: Drive's first screen, the grey "Just open the console",
+-- (HUNT-23, AUD-149) a character not set up as a driver: Drive's first page (3.0.0: the setup), whose quiet way back stays quiet,
 -- and the gear opens Settings with the Driving section
-screen({ id = "a_welcome", side = "driver", title = "Drive's first screen for a character not set up: the grey skip button, and the gear shows Driving",
+screen({ id = "a_welcome", side = "driver", title = "Drive's first page for a character not set up: the quiet way back, and the gear shows Driving",
 	covers = { folded = { verify = { "HUNT-23", "AUD-149" } } },
 	steps = { "HUNT-23", "AUD-149" },
 	run = function(W)
@@ -751,19 +765,17 @@ screen({ id = "a_welcome", side = "driver", title = "Drive's first screen for a 
 		return true
 	end,
 	post = function(W)
-		local D = W.Driver
-		local v = type(D.ui) == "table" and D.ui.welcome
+		local v = P.wizardScreen(W)
 		local d = data()
 		d.welcome = nil
-		if type(v) ~= "table" or type(v.skip) ~= "table" or not (fn(v, "IsVisible") and v:IsVisible()) then return true end
-		local function colour()
-			local r, g, b = v.skip.label:GetTextColor()
+		if type(v) ~= "table" or type(v.back) ~= "table" or not (fn(v.back, "IsVisible") and v.back:IsVisible()) then return true end
+		local function colour() -- (a round button with an arrow: its disc)
+			local r, g, b = v.back.bg:GetVertexColor()
 			return ("%.2f %.2f %.2f"):format(num(r) or 0, num(g) or 0, num(b) or 0)
 		end
 		local k = { before = colour() }
-		X.hover(v.skip)
+		X.hover(v.back)
 		k.after = colour()
-		k.words = textOf(v.skip.label)
 		-- the gear, on the Drive tab
 		local ui = W.UI.state
 		k.gearOk, k.gearWhy = X.press(type(ui) == "table" and ui.gear or nil)
@@ -774,10 +786,10 @@ screen({ id = "a_welcome", side = "driver", title = "Drive's first screen for a 
 		local k = data().welcome
 		local c = fn(W, "Char") and W.Char()
 		if type(c) == "table" then c.wizard = true end -- (the next screens are a set-up driver's again)
-		if not k then return "skip", "Drive's first screen did not show in this state" end
+		if not k then return "skip", "the setup did not show in this state (Simple mode has no way back on it)" end
 		local out = {}
-		out[#out + 1] = { name = '"' .. tostring(k.words) .. '" stays grey', steps = { "AUD-149" }, status = k.before == k.after and "pass" or "look",
-			detail = k.before == k.after and "the same grey before and after the mouse" or ("its colour went from " .. k.before .. " to " .. k.after) }
+		out[#out + 1] = { name = "the way back keeps its colour", steps = { "AUD-149" }, status = k.before == k.after and "pass" or "look",
+			detail = k.before == k.after and "the same colour before and after the mouse" or ("its colour went from " .. k.before .. " to " .. k.after) }
 		local st = settingsOf(W)
 		local shown = st and type(st.drive) == "table" and fn(st.drive, "IsShown") and st.drive:IsShown()
 		local open = type(W.UI.state) == "table" and W.UI.state.settingsOpen
@@ -816,11 +828,11 @@ screen({ id = "a_crew_justyou", side = "driver", title = "Crew for a character w
 ---------------------------------------------------------------------------
 
 -- (HUNT-59, the out-of-combat half) Window position > Reset: the saved place is forgotten and Wuber says so
-screen({ id = "a_pos_reset", side = "settings", title = "Settings > This window: Window position Reset",
+screen({ id = "a_pos_reset", side = "settings", title = "Settings > Look and size: Window position Reset",
 	covers = { folded = { verify = { "HUNT-59" } } },
 	run = function(W)
 		return P.settings(W, function(UI)
-			if not UI.OpenSettings("window") then return "This window didn't open" end
+			if not UI.OpenSettings("window") then return "Look and size didn't open" end
 			return true
 		end)
 	end,
@@ -837,8 +849,6 @@ screen({ id = "a_pos_reset", side = "settings", title = "Settings > This window:
 		if scale ~= nil and W.db.scale ~= scale then
 			W.db.scale = scale
 			if fn(W.UI, "ApplyScale") then pcall(W.UI.ApplyScale) end
-			local sl = control(W, "scale")
-			if type(sl) == "table" and type(sl.Set) == "function" then pcall(sl.Set, sl, scale) end
 		end
 		return true
 	end,
@@ -851,7 +861,7 @@ screen({ id = "a_pos_reset", side = "settings", title = "Settings > This window:
 		return "pass", "the saved place is forgotten and Wuber says the window is back"
 	end })
 
--- (2.6.3 11a) Fresh install: emptying saved data in memory, W.InitDB and UI.MaybeCoach show no coach tip
+-- (2.6.3 11a) Fresh install: emptying saved data in memory, W.InitDB and UI.MaybeCoach show no tip of the guide
 screen({ id = "a_no_first_tips", side = "home", title = "Fresh install: no first-open coach tips",
 	run = function(W)
 		P.homeBase(W, P.demoDrivers())

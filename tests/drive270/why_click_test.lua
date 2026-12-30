@@ -1,8 +1,9 @@
--- Two Warlocks in one crew and "Take the next rider while one is on the way" on (for the crew, or on this window only): a Warlock
--- who is told CLICK THE PORTAL all the same reads why, in one short reason after the click itself; /wuber debug says the same
--- with the number of crew clickers counted here. For everybody else the button reads as before.
+-- Two Warlocks in one crew: a Warlock who is told CLICK THE PORTAL instead of taking the next rider reads why, in one short reason
+-- after the click itself; /wuber debug says the same with the number of crew clickers counted here. In the crew of a driver with an
+-- older Wuber who has the next rider off, only /wuber debug tells: the button reads as before (3.0.0: nobody can change it here).
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
+local Old = dofile(T.dir .. "/lib/old_ways.lua")
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 
 local ANA, BEA = "Ana Smith", "Bea Jones"
@@ -13,7 +14,7 @@ local CLICK = "right-click the portal (Ana is casting)"
 
 local function key(name) return (name:lower():gsub("[%s%-]+", " ")) end
 
--- Ana drives, Bea is the second Warlock, Bob and Cam stand there. opts: on (Ana's switch), own (Bea's own switch), crew (the clickers
+-- Ana drives, Bea is the second Warlock, Bob and Cam stand there. opts: off (Ana has an older Wuber with it off), crew (the clickers
 -- who are in the crew; default both), summoners (Ana's saved list), caster, shards (Bea's), version (Ana's window says so), before(w, ana, bea)
 local function portalUp(opts)
 	local w = H.NewWorld({ locale = opts.locale })
@@ -35,8 +36,7 @@ local function portalUp(opts)
 	w:group({ ANA, BEA, BOB, CAM, DAN, EVE })
 	w:advance(1)
 	ana.W.Drive.SetOpen(true)
-	ana.W.Drive.SetOpt("takeNextRider", opts.on == true)
-	if opts.own then bea.W.Drive.SetOpt("takeNextRider", true) end
+	if opts.off then Old.switch(ana, false) end
 	w:advance(3)
 	for _, n in ipairs({ DAN, EVE }) do ana.W.Drive.Do("ADD", n) w:advance(0.5) end
 	w:advance(6)
@@ -62,7 +62,7 @@ local function debugSays(c, count, why)
 end
 
 test("why click: only one clicker is in the crew, the other is only in the group", function()
-	local w, _, bea = portalUp({ on = true, crew = { BOB } })
+	local w, _, bea = portalUp({ crew = { BOB } })
 	reads(bea, "only 1 clicker from your crew is here, two are needed")
 	debugSays(bea, 1, "only 1 clicker from your crew is here, two are needed")
 	w:move(BOB, FAR)
@@ -72,11 +72,11 @@ test("why click: only one clicker is in the crew, the other is only in the group
 	T.clean(w)
 end)
 
-test("why click: her own switch is on, the crew leader's is off; switched on by the leader: the next rider", function()
-	local w, ana, bea = portalUp({ own = true })
-	reads(bea, "your crew leader has the setting off")
-	debugSays(bea, 2, "your crew leader has the setting off")
-	ana.W.Drive.SetOpt("takeNextRider", true)
+test("why click: the crew leader has an older Wuber and it off there: the button claims nothing; switched on by the leader: the next rider", function()
+	local w, ana, bea = portalUp({ off = true })
+	reads(bea, nil)
+	debugSays(bea, 2, "the crew leader has an older Wuber that takes one rider after the other")
+	Old.switch(ana, true)
 	w:advance(2)
 	eq(bea.W.Drive.Plan().title, "Summon Eve")
 	debugSays(bea, 2, "nothing stands in the way")
@@ -84,16 +84,16 @@ test("why click: her own switch is on, the crew leader's is off; switched on by 
 end)
 
 test("why click: the crew leader's Wuber is older than the setting (only when its version was heard)", function()
-	local w, _, bea = portalUp({ own = true, version = "2.7.4" })
-	reads(bea, "Ana's Wuber is older than 2.7.5")
+	local w, _, bea = portalUp({ off = true, version = "2.7.4" })
+	reads(bea, nil)
 	debugSays(bea, 2, "the crew leader's Wuber is older than 2.7.5")
 	bea.W.Drive.peers[key(ANA)].version = "?"
-	reads(bea, "your crew leader has the setting off", "the version is not known: not said")
+	debugSays(bea, 2, "the crew leader has an older Wuber that takes one rider after the other")
 	T.clean(w)
 end)
 
 test("why click: nothing heard of the crew leader's settings yet: nothing is claimed on the button, /wuber debug says so", function()
-	local w, _, bea = portalUp({ own = true })
+	local w, _, bea = portalUp({ off = true })
 	bea.W.Drive.ClearTakeNext()
 	reads(bea, nil)
 	debugSays(bea, 2, "the crew leader's settings were not heard yet")
@@ -102,7 +102,8 @@ end)
 
 test("why click: she is not ticked to summon", function()
 	local why = 'you are not ticked under "Who summons?"'
-	local w, ana, bea = portalUp({ on = true, summoners = { ANA } })
+	-- (3.0.0: the ticks rule only with "Choose who summons" on)
+	local w, ana, bea = portalUp({ before = function(w, a) a.W.Drive.SetOpt("chooseCaster", true) a.W.Drive.SetSummoners({ key(ANA) }) w:advance(3) end })
 	reads(bea, why)
 	debugSays(bea, 2, why)
 	ana.W.Drive.AddSummoner(BEA)
@@ -112,7 +113,7 @@ test("why click: she is not ticked to summon", function()
 end)
 
 test("why click: no Soul Shards, then shards but the summon on cooldown", function()
-	local w, _, bea = portalUp({ on = true, shards = 0 })
+	local w, _, bea = portalUp({ shards = 0 })
 	reads(bea, "no Soul Shards on this Warlock")
 	debugSays(bea, 2, "no Soul Shards on this Warlock")
 	bea.player.shards = 5
@@ -126,28 +127,28 @@ test("why click: no Soul Shards, then shards but the summon on cooldown", functi
 end)
 
 test("why click: the one the driver can change first: too few clickers before an empty bag", function()
-	local w, _, bea = portalUp({ on = true, shards = 0, crew = { BOB } })
+	local w, _, bea = portalUp({ shards = 0, crew = { BOB } })
 	reads(bea, "only 1 clicker from your crew is here, two are needed")
 	T.clean(w)
 end)
 
-test("why click: the setting off everywhere: the line is as it was, word for word; /wuber debug has the count and no reason", function()
-	local w, _, bea = portalUp({ crew = { BOB } })
+test("why click: off with the crew leader and too few clickers: the line is as it was, word for word; /wuber debug has the count", function()
+	local w, _, bea = portalUp({ off = true, crew = { BOB } })
 	reads(bea, nil)
-	debugSays(bea, 1, "the setting is off here")
+	debugSays(bea, 1, "the crew leader has an older Wuber that takes one rider after the other")
 	T.clean(w)
 end)
 
-test("why click: the leader has it off and this Warlock never touched their own switch: the default asks nothing", function()
-	local w, _, bea = portalUp({})
-	eq(bea.W.Drive.Opt("takeNextRider"), true, "on by default")
-	reads(bea, nil)
-	debugSays(bea, 2, "the setting is off here")
-	T.clean(w)
+test("why click: a saved switch of an older Wuber on this window changes nothing: on or off, the button claims nothing", function()
+	for _, v in ipairs({ true, false }) do
+		local w, _, bea = portalUp({ off = true, before = function(_, _, b) b.W.Drive.opts().takeNextRider = v end })
+		reads(bea, nil)
+		T.clean(w)
+	end
 end)
 
 test("why click: a whisper that is due keeps its place in the line: the reason is left to /wuber debug", function()
-	local w, _, bea = portalUp({ on = true, crew = { BOB } })
+	local w, _, bea = portalUp({ crew = { BOB } })
 	local DR = bea.W.Drive
 	DR.Pending = function() return { { c = DR.customers[key(EVE)], kind = "price" } } end -- stub: a price whisper due right now
 	local sub = DR.Plan().sub
@@ -157,10 +158,10 @@ test("why click: a whisper that is due keeps its place in the line: the reason i
 end)
 
 test("why click: stream mode hides the crew leader's name", function()
-	local w, _, bea = portalUp({ own = true, version = "2.7.4" })
+	local w, _, bea = portalUp({ crew = { BOB } })
 	bea.W.StreamOn = function() return true end -- stub: streaming names hidden
 	local sub = bea.W.Drive.Plan().sub
-	ok(sub:find("Wuber is older than 2.7.5", 1, true), sub)
+	ok(sub:find("only 1 clicker from your crew is here", 1, true), sub)
 	ok(not sub:find("Ana", 1, true), sub)
 	T.clean(w)
 end)
@@ -169,7 +170,6 @@ test("why click: /wuber debug on a Warlock alone: no reason, no error", function
 	local w = H.NewWorld({})
 	local c = w:addClient(ANA, { spot = SPOT, class = "WARLOCK", shards = 3 })
 	w:advance(2)
-	c.W.Drive.SetOpt("takeNextRider", true)
 	debugSays(c, 0, "no other Warlock in your crew")
 	T.clean(w)
 end)
@@ -207,7 +207,7 @@ for _, loc in ipairs({ "enUS", "deDE", "frFR", "esES", "esMX", "ptBR", "ruRU", "
 		local bad, seen = {}, {}
 		local function look(where)
 			for _, id in ipairs(DR.WHY_IDS) do
-				local why = DR.PortalWhyLine(id, LONG)
+				local why = DR.PortalWhyLine(id)
 				ok(type(why) == "string" and why ~= "", id .. " has words")
 				seen[why] = true
 				local sub = click .. " · " .. why
@@ -231,8 +231,8 @@ for _, loc in ipairs({ "enUS", "deDE", "frFR", "esES", "esMX", "ptBR", "ruRU", "
 		eq(n, #DR.WHY_IDS, "each reason has its own words")
 		if loc ~= "enUS" then
 			for _, id in ipairs(DR.WHY_IDS) do
-				local t = DR.PortalWhyLine(id, LONG)
-				for _, en in ipairs({ "your crew", "you are not", "older than", "Soul Shards", "on cooldown" }) do
+				local t = DR.PortalWhyLine(id)
+				for _, en in ipairs({ "your crew", "you are not", "Soul Shards", "on cooldown" }) do
 					ok(not t:find(en, 1, true), "translated: " .. t)
 				end
 			end

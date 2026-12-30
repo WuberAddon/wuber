@@ -31,7 +31,7 @@ end
 -- a rider who has heard these drivers: list of { name, price or o }, in this order
 local function rider(list)
 	local w = T.newWorld()
-	local r = T.rider(w, ME)
+	local r = T.rider(w, ME, { money = 5000000 })
 	T.settle(w)
 	for _, e in ipairs(list) do hear(w, r, e[1], e[2]) end
 	w:advance(1)
@@ -103,7 +103,9 @@ band("2g, 2g50 and 3g share, 5g after them", { 2 * G, 2.5 * G, 3 * G, 5 * G }, 3
 band("1g and 1g50 share, 2g after", { G, 1.5 * G, 2 * G }, 2)
 band("5g and 6g share, 7g after", { 5 * G, 6 * G, 7 * G }, 2)
 band("10g and 11g share, 15g after", { 10 * G, 11 * G, 15 * G }, 2)
-band("50s with 2g and 3g: 50s always first, then the cheaper", { 0.5 * G, 2 * G, 3 * G }, 1)
+-- (3.0.0: a very low fare, under 1g or under half of what is usual there, is last and sets no fare for the rest: tests/net/quiet_price_test.lua)
+band("50s with 2g and 3g: those two share, 50s after them", { 2 * G, 3 * G, 0.5 * G }, 2)
+band("1g10s with 2g and 3g: 1g10s always first, then the cheaper", { 1.1 * G, 2 * G, 3 * G }, 1)
 band("edge of 150 %: 1g50 shares with 1g, a copper more does not", { G, 1.5 * G, 1.5 * G + 1 }, 2)
 band("edge of 1 gold: 5g shares with 4g, a copper more does not", { 4 * G, 5 * G, 5 * G + 1 }, 2)
 band("edge where both meet: 3g shares with 2g, a copper more does not", { 2 * G, 3 * G, 3 * G + 1 }, 2)
@@ -113,7 +115,8 @@ band("1g75s is a step: 2g62s50c shares, a copper more does not", { 17500, 26250,
 band("2g and a copper counts as 2g25s: 3g25s shares, a copper more does not", { 20001, 32500, 32501 }, 2)
 band("51s counts as 60s: 90s shares, a copper more does not", { 5100, 9000, 9001 }, 2)
 band("50s is a step: 75s shares, a copper more does not", { 5000, 7500, 7501 }, 2)
-band("91s counts as 1g: 1g50s shares, a copper more does not", { 9100, 15000, 15001 }, 2)
+band("91s does not count as 1g: 1g50s and a copper more share, 91s after them", { 15000, 15001, 9100 }, 2)
+band("1g and a copper counts as 1g25s: 1g87s50c shares, a copper more does not", { 10001, 18750, 18751 }, 2)
 band("measured from the cheapest, no chain: 2g and 3g share, 4g and 5g after", { 2 * G, 3 * G, 4 * G, 5 * G }, 2)
 band("one driver only", { 3 * G }, 1)
 
@@ -236,12 +239,19 @@ end)
 -- As before
 ---------------------------------------------------------------------------
 
-test("close prices: a VIG with a proof is first, also when dearer than the band", function()
+test("close prices: a VIG with a proof is no exception: last when dearer than the band, one of the others within it", function()
 	local w, r = rider({ { "Near Ax", 2 * G }, { "Near Bx", 2 * G }, { "Marked Cx", 5 * G } })
 	V.mark(r.W, "Marked Cx")
 	for i = 1, 40 do
 		as(r, i)
-		eq(offered(r), "Marked Cx," .. table.concat(byRank(r, { "Near Ax", "Near Bx" }), ","), "rider " .. i)
+		eq(offered(r), table.concat(byRank(r, { "Near Ax", "Near Bx" }), ",") .. ",Marked Cx", "rider " .. i)
+	end
+	T.clean(w)
+	w, r = rider({ { "Near Ax", 2 * G }, { "Near Bx", 2 * G }, { "Marked Cx", 2 * G } })
+	V.mark(r.W, "Marked Cx")
+	for i = 1, 40 do
+		as(r, i)
+		eq(offered(r), table.concat(byRank(r, { "Near Ax", "Near Bx", "Marked Cx" }), ","), "at one price, rider " .. i)
 	end
 	T.clean(w)
 end)

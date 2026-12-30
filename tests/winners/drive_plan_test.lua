@@ -11,7 +11,7 @@ test('breakit Drive.Plan: a driver who accepted a full trade is told to wait for
 	w:addBot(T.ANA, { spot = 'Ratchet' })
 	w:addBot(T.BEA, { spot = 'Ratchet' })
 	T.settle(w)
-	T.goOnline(d, { price = 5000 })
+	T.goOnline(d, { price = 10000 })
 	w:advance(1)
 	w:addBot(T.TESTCHAR)
 	w:botWhisper(T.TESTCHAR, d, 'summon pls')
@@ -26,7 +26,7 @@ test('breakit Drive.Plan: a driver who accepted a full trade is told to wait for
 	w:advance(3.5)
 	w:advance(9)
 	ok(d.W.Drive.trade ~= nil, 'the trade with Wuber is open')
-	w:tradeMoney(w:player(T.TESTCHAR), 5000)
+	w:tradeMoney(w:player(T.TESTCHAR), 10000)
 	w:advance(0.3)
 	w:tradeAccept(d)
 	w:advance(0.3)
@@ -53,6 +53,7 @@ test('breakit Drive.Plan: a test-mode raid cast does not promise the group a cli
 	w:advance(0.5)
 	local b = d.env.WuberDriveButton
 	ok(b and T.H.visible(b), 'the driver big button is up')
+	DR.Button.Refresh() -- (its words first: a click does only what they say)
 	d:click(b)
 	w:advance(0.2)
 	ok(#d:findText('calls the clickers') == 0, 'the button does not promise to call the clickers for a pretend cast')
@@ -251,8 +252,8 @@ test("breakit Drive.Plan: a Warlock with no shards says so before naming the wai
     rows[1] = { key = "dan miller", name = "Dan Miller", state = "queued", order = 1, tries = 1, fails = 0, endAt = d.W.Now() }
     T.openDrive(d)
     w:advance(1)
-    eq(DR.Plan().title, "No Soul Shards on this Warlock", "the big button warns about missing shards")
-    ok(#d:findText("No Soul Shards on this Warlock") > 0, "the missing-shards warning is shown on the button")
+    eq(DR.Plan().title, "You need a Soul Shard", "the big button warns about missing shards")
+    ok(#d:findText("You need a Soul Shard") > 0, "the missing-shards warning is shown on the button")
     DR.Mode, DR.IsOpen, DR.IsPaused, DR.RaidQueue, DR.Shards, DR.opts = oldMode, oldOpen, oldPaused, oldQueue, oldShards, oldOpts
     d.W.opts = oldWOpts
     T.clean(w)
@@ -410,6 +411,7 @@ test('breakit Drive.Plan: one click leaves the other finished riders in the grou
 	T.settle(w)
 	w:group({ T.ANITA, 'Cal Helper', T.TESTCHAR, T.BOB, T.ANA })
 	w:advance(1)
+	d.W.Drive.opts().kickNow = false -- ("When full"; since 3.0.0 it is "At once" by default)
 	d.W.Drive.SetOpen(true)
 	w:advance(1)
 	d:fire('GROUP_ROSTER_UPDATE')
@@ -422,6 +424,7 @@ test('breakit Drive.Plan: one click leaves the other finished riders in the grou
 	DR.Create('Eve Waiting', 'queued', 'whisper')
 	local btn = d.env.WuberDriveButton
 	ok(btn and T.H.visible(btn), 'the big button is shown')
+	d.W.Drive.Button.Refresh() -- (its words first: a click does only what they say)
 	d:clickOn(btn)
 	local left = 0
 	for _, n in ipairs({ T.TESTCHAR, T.BOB, T.ANA }) do

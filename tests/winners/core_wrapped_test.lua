@@ -24,7 +24,7 @@ test("breakit Core.Wrapped: Wrapped still shows rides when the driver has no ear
 	w:advance(1)
 	W.UI.SelectTab("Trips")
 	w:advance(1)
-	W.UI.trips.wrapCard:Click()
+	W.Mod("UI.Rider.Wrapped").Open(2026, 10)
 	w:advance(1)
 	if #r:findText("BEHIND THE PORTAL") > 0 then
 		r:clickText("BEHIND THE PORTAL")

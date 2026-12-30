@@ -155,28 +155,6 @@ return function(Hunt)
 	}
 
 	Hunt.promise{
-		id = "b11confirm.raincheck_toggle_shows_when_driver_has_raincheck",
-		area = "RiderConfirm",
-		text = "Confirm shows the Use raincheck toggle when the driver has a held raincheck.",
-		source = "Wuber/UI/Rider/Confirm.lua:91-110,330-370",
-		kind = "scenario",
-		needs = { phone = "closed" },
-		when = function(sit) return sit.combat ~= "before" end,
-		check = function(ctx)
-			local R = ctx.W.Raincheck
-			if not R then ctx:na("no W.Raincheck") end
-			local origFor = R.ForDriver
-			R.ForDriver = function() return "rc-1", 5000 end
-			openConfirm(ctx)
-			local txt = onScreen(ctx)
-			R.ForDriver = origFor
-			if not txt:find("Use raincheck", 1, true) then
-				ctx:fail("Confirm did not show raincheck toggle when ForDriver returned a raincheck.", txt)
-			end
-		end,
-	}
-
-	Hunt.promise{
 		id = "b11confirm.finding_shows_driver_and_cancel_button",
 		area = "RiderConfirm",
 		text = "Finding screen shows the requested driver, destination, and Cancel button.",

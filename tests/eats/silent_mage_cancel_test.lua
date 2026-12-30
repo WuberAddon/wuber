@@ -47,16 +47,18 @@ test("eats silent cancel: active accepted Mage still enforces 30s cancel wait", 
 	T.clean(w)
 end)
 
-test("eats silent cancel: waiting order (not accepted) still enforces 30s cancel wait", function()
+-- (3.0.0: it held up every Mage; the next one can be asked at once now, tests/v3_slots_eats/pick_test.lua)
+test("eats silent cancel: waiting order (not accepted) still enforces 30s cancel wait for the same Mage, not for the next one", function()
 	local w, _, _, b = setupTwoMages()
 	local Eb = b.W.Eats
 	local id = Eb.PlaceOrder(b.W.Key(MAGE1), ROWS)
 	ok(type(id) == "string", "order placed")
 	w:advance(1)
 	ok(Eb.CancelOrder(id), "buyer cancelled waiting order")
-	local no, why = Eb.PlaceOrder(b.W.Key(MAGE2), ROWS)
+	local no, why = Eb.PlaceOrder(b.W.Key(MAGE1), ROWS)
 	eq(no, nil, "waiting order cancel still enforces wait")
 	eq(why, "wait", "why is wait")
+	ok(type((Eb.PlaceOrder(b.W.Key(MAGE2), ROWS))) == "string", "the next Mage can be asked")
 	T.clean(w)
 end)
 

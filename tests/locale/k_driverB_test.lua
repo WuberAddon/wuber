@@ -10,9 +10,9 @@ local KEYS = {
 	"Note: %s", "Gifted on %s: you gave them a ride as a gift.", "%d customer", "%d customers", "%d ride", "%d rides",
 	"last %s", "%d ride with you", "%d rides with you", "Gifted %s",
 	-- Earnings
-	"%d cast", "%d casts", "%d click", "%d clicks",
-	"Nobody clicked, so casters share it all by casts, in whole silver; any silver left goes to the runner.",
-	"Nobody cast, so clickers share it all by clicks, in whole silver; any silver left goes to the runner.",
+	"%d summon", "%d summons", "%d click", "%d clicks",
+	"Nobody clicked: the Warlocks share it all by summons. Silver left over goes to the driver.",
+	"Nobody summoned: the clickers share it all by clicks. Silver left over goes to the driver.",
 	"%s open",
 	-- Messages
 	"Sent %s.", "sent %s.", "%d player", "%d players", "%s can ride with you again",
@@ -52,22 +52,22 @@ test("locale k driverB: the split card's casts and clicks, and its rule, read Ge
 	local w = T.newWorld()
 	local d = client(w, true)
 	local D = d.W.Driver
-	eq(D.CutWords(2, 1), "[de] 2 casts · [de] 1 click", "casts and clicks, German")
+	eq(D.CutWords(2, 1), "[de] 2 summons · [de] 1 click", "casts and clicks, German")
 	eq(D.CutWords(0, 5), "[de] 5 clicks", "only clicks, German")
 	eq(D.CutRuleText("clicks", 40, { { casts = 2, clicks = 0 } }),
-		"[de] Nobody clicked, so casters share it all by casts, in whole silver; any silver left goes to the runner.", "nobody clicked, German")
+		"[de] Nobody clicked: the Warlocks share it all by summons. Silver left over goes to the driver.", "nobody clicked, German")
 	eq(D.CutRuleText("clicks", 40, { { casts = 0, clicks = 2 } }),
-		"[de] Nobody cast, so clickers share it all by clicks, in whole silver; any silver left goes to the runner.", "nobody cast, German")
+		"[de] Nobody summoned: the clickers share it all by clicks. Silver left over goes to the driver.", "nobody cast, German")
 	T.clean(w)
 	local w2 = T.newWorld()
 	local e = client(w2, false)
 	local E = e.W.Driver
-	eq(E.CutWords(2, 1), "2 casts · 1 click", "casts and clicks, English")
-	eq(E.CutWords(1, 0), "1 cast", "one cast, English")
+	eq(E.CutWords(2, 1), "2 summons · 1 click", "casts and clicks, English")
+	eq(E.CutWords(1, 0), "1 summon", "one cast, English")
 	eq(E.CutRuleText("clicks", 40, { { casts = 2, clicks = 0 } }),
-		"Nobody clicked, so casters share it all by casts, in whole silver; any silver left goes to the runner.", "nobody clicked, English")
+		"Nobody clicked: the Warlocks share it all by summons. Silver left over goes to the driver.", "nobody clicked, English")
 	eq(E.CutRuleText("clicks", 40, { { casts = 0, clicks = 2 } }),
-		"Nobody cast, so clickers share it all by clicks, in whole silver; any silver left goes to the runner.", "nobody cast, English")
+		"Nobody summoned: the clickers share it all by clicks. Silver left over goes to the driver.", "nobody cast, English")
 	T.clean(w2)
 end)
 
@@ -166,19 +166,30 @@ test("locale k driverB: a message's editor says when it is sent in the client's 
 	T.clean(w2)
 end)
 
+-- (3.0.0: the sheet says it when a lower price is typed, and as the reason why - rests at the lowest one)
+local function lowFare(w, c)
+	T.openDrive(c)
+	c.W.Driver.ShowSheet("sheet")
+	w:advance(1)
+	local s = c.W.UI.drive.screens.sheet
+	c:type(s.price.edit, "1g", false)
+	w:advance(0.5)
+	local why = s.less.why
+	c:type(s.price.edit, "50s", false)
+	w:advance(0.5)
+	return tostring(why)
+end
 test("locale k driverB: the price sheet names the lowest fare in the client's language", function()
 	local w = T.newWorld()
 	local d = client(w, true)
-	T.openDrive(d)
-	d.W.Driver.ShowSheet("sheet")
-	w:advance(1)
+	local why = lowFare(w, d)
+	ok(why:find("[de] Wuber's lowest fare is ", 1, true), "why - rests (" .. why .. ")")
 	ok(shows(d, "[de] Wuber's lowest fare is "), "the line (" .. seen(d) .. ")")
 	T.clean(w)
 	local w2 = T.newWorld()
 	local e = client(w2, false)
-	T.openDrive(e)
-	e.W.Driver.ShowSheet("sheet")
-	w2:advance(1)
+	why = lowFare(w2, e)
+	ok(why:find("^Wuber's lowest fare is "), "why - rests, English (" .. why .. ")")
 	ok(shows(e, "Wuber's lowest fare is "), "English line (" .. seen(e) .. ")")
 	eq(#e:findText("[de]", false, true), 0, "no made-up German in English")
 	T.clean(w2)

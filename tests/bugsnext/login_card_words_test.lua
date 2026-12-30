@@ -1,7 +1,7 @@
--- (2.9.1, Part A) Blank button text at login on What's new and other login cards.
+-- (2.9.1, Part A) Blank button text at login on login cards.
 -- Combined proof covering every root cause found across the 2.9.1 Part A investigation:
 --   1. Two-sided unmeasured frames (GetWidth() == 0, GetLeft() == nil) before card placement:
---      Box.fit/T.Fit fitted "Read more" into a 1-unit room (floor size 11, wrap on), then a later
+--      Box.fit/T.Fit fitted the button's words into a 1-unit room (floor size 11, wrap on), then a later
 --      fit set the font back to 14 without rewriting text, leaving an empty layout in real WoW.
 --   2. Unlaid-out T.SheetCard / T.Sheet (width 0 while hidden) collapsed T.MainButton's box.min
 --      and wuberRoom, had no OnSizeChanged refit, never called T.RefreshTextUnder on Open(), and
@@ -11,7 +11,7 @@
 --      on 2.9.1's deferred-window login.
 --   4. T.SetFont()'s GameFontNormal fallback reset dark "ink" text on T.MainButton to yellow
 --      (1.0, 0.82, 0.0) after pillPaint, ruining contrast on the gold primary fill.
---   5. Full sweep of What's new (small + expanded), Weekly recap, Login tip, and Helper nudge
+--   5. Full sweep of the Weekly recap, the tip and the guide (3.0.0: all three open only by the player's click)
 --      across classic, daylight, and all 9 living skins (incl. arcane_plasma, daylight_deluxe),
 --      plus glass/theme/colorblind toggles, draw order, and 2.8.0 "Not now" hidden design.
 -- Loaded automatically by tests/run.lua (auto-discovered folder tests/bugsnext/).
@@ -24,6 +24,8 @@ local LOOKS = {
 	"arcane_plasma", "fel_fire", "liquid_gold", "molten", "frost",
 	"shadow", "daylight_deluxe", "midnight_neon", "colorblind_safe",
 }
+-- a made-up week for the card
+local WEEK = { week = { rides = 12, saved = 5400, spent = 20000, topDriver = "Anita Lift", topCount = 3, medals = { "first" }, summons = 0, riders = 0, earned = 0, about = true }, rank = {} }
 local MIN_CONTRAST = 4.5
 local LAYER = { BACKGROUND = 1, BORDER = 2, ARTWORK = 3, OVERLAY = 4, HIGHLIGHT = 5 }
 
@@ -138,22 +140,24 @@ local function emptyOnScreen(client, bad, what)
 	end
 end
 
-test("login card words (2.9.1): What's new card main button keeps its words at login in every look (no 0-wide empty layout, even mid-fade)", function()
+test("login card words (2.9.1): the weekly recap card's main button keeps its words at login in every look (no 0-wide empty layout, even mid-fade)", function()
 	local bad, seen = {}, 0
 	asTheGame(function()
 		for _, look in ipairs(LOOKS) do
 			local w = T.newWorld()
 			local r = T.rider(w, T.TESTCHAR, {
 				spot = "Thunder Bluff", screenW = 1920, screenH = 1080,
-				saved = { Wuber = { coach = true, newsSeen = "2.9.0", theme = look, glass = 20 } },
+				saved = { Wuber = { coach = true, theme = look, glass = 20 } },
 			})
 			T.settle(w)
 			-- Stop right after login delay (3s) + 1 frame, BEFORE the 0.16s fade finishes, to prove
 			-- Box.fit waited instead of shrinking to 11px and leaving drawnEmpty before RefreshTextUnder runs.
-			w:advance(3.05)
+			w:advance(3)
+			ok(r.W.Mod("UI.Weekly").Show("last", WEEK), look .. ": the weekly recap opens")
+			w:advance(0.05)
 			local W = r.W
 			local Th = W.Theme
-			local Mod = W.Mod("UI.WhatsNew")
+			local Mod = W.Mod("UI.Weekly")
 			local card = Mod.Card()
 			if H.visible(card) then
 				if drawnEmpty(card.got.label) then
@@ -162,15 +166,12 @@ test("login card words (2.9.1): What's new card main button keeps its words at l
 				w:advance(12)
 				seen = seen + 1
 				eq(Th.activeTheme, look, look .. ": look applied at login")
-				eq(Mod.Pending(), Mod.Version(), look .. ": card is current version")
 				local panelRGB = { Th.RGB("panel") }
-				checkButton(W, card.got, pillFillRGB(card.got, panelRGB), look .. " news small", bad, "Read more", true)
-				-- (2.8.0) Small card keeps x and hides "Not now" by design
+				checkButton(W, card.got, pillFillRGB(card.got, panelRGB), look .. " weekly small", bad, "Got it", true)
 				ok(H.visible(card.close), look .. ": x button shown")
-				ok(not H.visible(card.notNow), look .. ": Not now stays hidden on small card (2.8.0)")
 				emptyOnScreen(S[r.env.UIParent].client, bad, look)
 			else
-				bad[#bad + 1] = look .. ": What's new card did not show (" .. tostring(Mod.Why()) .. ")"
+				bad[#bad + 1] = look .. ": the weekly recap card did not show"
 			end
 			eq(#w.errors, 0, look .. ": Lua errors (" .. table.concat(w.errors, "; ") .. ")")
 			T.clean(w)
@@ -180,80 +181,54 @@ test("login card words (2.9.1): What's new card main button keeps its words at l
 	eq(#bad, 0, #bad .. " problems -- " .. table.concat(bad, "; "))
 end)
 
-test("login card words (2.9.1): Weekly, Login tip, and Helper nudge cards keep readable button labels across all looks and toggles", function()
-	local demoWeek = {
-		week = {
-			rides = 12, saved = 5400, spent = 20000, topDriver = "Anita Lift", topCount = 3,
-			medals = { "first" }, summons = 0, riders = 0, earned = 0, about = true,
-		},
-		rank = {},
-	}
+test("login card words (2.9.1): Weekly, tip and guide cards keep readable button labels across all looks and toggles", function()
 	local bad = {}
 	asTheGame(function()
 		for _, look in ipairs(LOOKS) do
 			local w = T.newWorld({ realm = H.FOUNDER_REALM })
 			local r = T.rider(w, T.TESTCHAR, {
 				spot = "Thunder Bluff", screenW = 1920, screenH = 1080,
-				saved = { Wuber = { coach = true, newsSeen = "2.9.0", theme = look, glass = 20, tipsOn = true } },
+				saved = { Wuber = { coach = true, theme = look, glass = 20 } },
 			})
 			local W = r.W
 			local Th = W.Theme
 			local panelRGB = { Th.RGB("panel") }
 
-			-- 1. What's new expanded
-			local WN = W.Mod("UI.WhatsNew")
-			w:advance(5)
-			local news = WN.Card()
-			ok(news and H.visible(news), look .. ": What's new opens")
-			WN.Expand()
-			w:advance(0.5)
-			checkButton(W, news.got, pillFillRGB(news.got, panelRGB), look .. " news expanded", bad, "Got it", true)
-			WN.Hide()
-			w:advance(0.5)
+			w:advance(5.5)
 
-			-- 2. Weekly recap (built and placed in one go under real-game 0-width rule)
+			-- 1. Weekly recap (built and placed in one go under real-game 0-width rule)
 			local WK = W.Mod("UI.Weekly")
-			ok(WK.Show("last", demoWeek, false), look .. ": Weekly opens")
+			ok(WK.Show("last", WEEK), look .. ": Weekly opens")
 			w:advance(0.5)
 			local week = WK.Card()
-			checkButton(W, week.got, pillFillRGB(week.got, panelRGB), look .. " weekly main", bad, "See my week", true)
-			checkButton(W, week.notNow, panelRGB, look .. " weekly notNow", bad, "Not now", true)
+			checkButton(W, week.got, pillFillRGB(week.got, panelRGB), look .. " weekly main", bad, "Got it", true)
 			emptyOnScreen(S[r.env.UIParent].client, bad, look .. " weekly")
 			WK.Hide()
 			w:advance(0.5)
 
-			-- 3. Login tip card (inside phone)
+			-- 2. the tip card
 			W.UI.Toggle(true)
 			w:advance(1)
 			local Tips = W.Mod("UI.Tips")
+			Tips.ShowNow()
+			w:advance(0.5)
 			local tipCard = Tips.Card()
-			if not (tipCard and H.visible(tipCard)) then
-				Tips.ShowNow()
-				w:advance(0.5)
-				tipCard = Tips.Card()
-			end
 			ok(tipCard and H.visible(tipCard), look .. ": Tip card opens")
 			checkButton(W, tipCard.show, pillFillRGB(tipCard.show, panelRGB), look .. " tip show", bad)
 			checkButton(W, tipCard.next, pillFillRGB(tipCard.next, panelRGB), look .. " tip next", bad)
-			checkButton(W, tipCard.never, panelRGB, look .. " tip never", bad)
 			Tips.Hide()
-			W.UI.Toggle(false)
 			w:advance(0.5)
 
-			-- 4. Helper nudge card
-			local Bird = W.Mod("UI.Bird")
-			w:advance(65)
-			if Bird.ShowHelperNudge() then
-				w:advance(0.5)
-				local hc = Bird.HelperCard()
-				ok(hc and H.visible(hc), look .. ": Helper card opens")
-				local hcBG = { 0.09, 0.08, 0.17, 1 }
-				checkButton(W, hc.primary, pillFillRGB(hc.primary, hcBG), look .. " helper primary", bad)
-				checkButton(W, hc.notNow, pillFillRGB(hc.notNow, hcBG), look .. " helper notNow", bad)
-				checkButton(W, hc.never, hcBG, look .. " helper never", bad)
-				Bird.HideHelperNudge()
-				w:advance(0.5)
-			end
+			-- 3. the guide
+			W.UI.ReplayCoach()
+			w:advance(3)
+			local guide = W.UI.state.coach
+			ok(guide and H.visible(guide), look .. ": the guide opens")
+			checkButton(W, guide.next, pillFillRGB(guide.next, panelRGB), look .. " guide next", bad, "Next")
+			checkButton(W, guide.skip, pillFillRGB(guide.skip, panelRGB), look .. " guide skip", bad, "Skip tips")
+			W.UI.EndCoach()
+			W.UI.Toggle(false)
+			w:advance(0.5)
 			eq(#w.errors, 0, look .. ": Lua errors (" .. table.concat(w.errors, "; ") .. ")")
 			T.clean(w)
 		end
@@ -264,7 +239,7 @@ end)
 test("login card words (2.9.1): unlaid-out SheetCard, post-fade RefreshTextUnder (skip on abort), idle watch stability, OnSizeChanged, draw order, and toggles", function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR, {
-		saved = { Wuber = { coach = true, newsSeen = "2.9.0", theme = "arcane_plasma", glass = 20 } },
+		saved = { Wuber = { coach = true, theme = "arcane_plasma", glass = 20 } },
 	})
 	local W = r.W
 	local Th = W.Theme
@@ -305,11 +280,13 @@ test("login card words (2.9.1): unlaid-out SheetCard, post-fade RefreshTextUnder
 		return f
 	end
 
-	local WN = W.Mod("UI.WhatsNew")
-	w:advance(5)
+	local WK = W.Mod("UI.Weekly")
+	w:advance(4)
+	ok(WK.Show("last", WEEK), "the weekly recap card opens")
+	w:advance(1)
 	hiddenZero = false
-	local card = WN.Card()
-	ok(card and H.visible(card), "What's new card opens")
+	local card = WK.Card()
+	ok(card and H.visible(card), "and stands")
 	local btn = card.got
 	local fs = btn.label
 	ok(fs.wuberBox and fs.wuberBox.min and fs.wuberBox.min > 100,
@@ -321,20 +298,22 @@ test("login card words (2.9.1): unlaid-out SheetCard, post-fade RefreshTextUnder
 
 	local hitOpen = false
 	for _, fr in ipairs(refreshed) do
-		if fr == card.sheet or fr == card.sheet.card or fr == card then hitOpen = true end
+		if fr == card or fr == card.card then hitOpen = true end
 	end
-	ok(hitOpen, "SheetCard:Open() refreshes text under card once fade completes")
+	ok(hitOpen, "the card refreshes the text in it once its fade completes")
 
 	-- Aborting Open() via Close() mid-fade must NOT fire RefreshTextUnder
-	local countBefore = #refreshed
-	card.sheet:Close(true)
-	card:Show()
-	card.sheet:Open()
-	card.sheet:Close(true)
-	eq(#refreshed, countBefore, "aborted SheetCard:Open() does not call RefreshTextUnder")
-	card:Show()
-	card.sheet:Open()
+	-- (3.0.0: the weekly recap is no T.SheetCard any more; the cards that still are keep this)
+	local other = Th.SheetCard(r.env.UIParent, 300, 200, "Another card")
+	other:SetPoint("BOTTOMLEFT", r.env.UIParent, "BOTTOMLEFT", 0, 0)
+	other:Open()
 	w:advance(0.5)
+	local countBefore = #refreshed
+	other:Close(true)
+	other:Show()
+	other:Open()
+	other:Close(true)
+	eq(#refreshed, countBefore, "aborted SheetCard:Open() does not call RefreshTextUnder")
 
 	-- Idle 0.25s watch ticks must not thrash ClearAllPoints on card.got
 	local clears = 0
@@ -348,8 +327,8 @@ test("login card words (2.9.1): unlaid-out SheetCard, post-fade RefreshTextUnder
 	btn.ClearAllPoints = origClear
 
 	-- Draw order and glass safety
-	ok((tonumber(btn:GetFrameLevel()) or 0) >= (tonumber(card.sheet.card:GetFrameLevel()) or 0),
-		"btn frame level >= sheet.card level")
+	ok((tonumber(btn:GetFrameLevel()) or 0) >= (tonumber(card.card:GetFrameLevel()) or 0),
+		"btn frame level >= the card's own")
 	local lblLayer = fs:GetDrawLayer()
 	local fillLayer = "BACKGROUND"
 	if btn.fill and btn.fill.rect and btn.fill.rect.parts then
@@ -357,13 +336,13 @@ test("login card words (2.9.1): unlaid-out SheetCard, post-fade RefreshTextUnder
 	end
 	ok((LAYER[lblLayer] or 0) > (LAYER[fillLayer] or 0), "label layer above pill fill")
 	ok(not (btn.fill and btn.fill.glass), "btn.fill not glass")
-	ok(not (card.sheet.card.bg and card.sheet.card.bg.glass), "sheet.card.bg not glass")
+	ok(not (card.card.bg and card.card.bg.glass), "the card's fill is not glass")
 
 	-- Live toggles: RefreshText, Glass, Theme, Colorblind, main window Show
 	local bad = {}
 	local function checkNow(step)
 		local pRGB = { Th.RGB("panel") }
-		checkButton(W, btn, pillFillRGB(btn, pRGB), step, bad, "Read more")
+		checkButton(W, btn, pillFillRGB(btn, pRGB), step, bad, "Got it")
 	end
 	Th.RefreshText() checkNow("RefreshText")
 	Th.RefreshTextUnder(card) checkNow("RefreshTextUnder")
@@ -405,7 +384,7 @@ test("login card words (2.9.1): cold-start WatchFont warms all Inter weights and
 	w2.fontReadyAt = w2.time + 6
 	local warmed = {}
 	local r2 = T.rider(w2, T.TESTCHAR, {
-		saved = { Wuber = { coach = true, newsSeen = "2.9.0", theme = "arcane_plasma", glass = 20 } },
+		saved = { Wuber = { coach = true, theme = "arcane_plasma", glass = 20 } },
 		prepare = function(env)
 			local origCF = env.CreateFrame
 			env.CreateFrame = function(...)
@@ -434,9 +413,11 @@ test("login card words (2.9.1): cold-start WatchFont warms all Inter weights and
 	})
 	local fired = 0
 	r2.W.Listen("FONT_READY", function() fired = fired + 1 end)
-	w2:advance(4)
-	local card2 = r2.W.Mod("UI.WhatsNew").Card()
-	ok(card2 and H.visible(card2), "cold start: What's new card opens while font is still loading")
+	w2:advance(3)
+	ok(r2.W.Mod("UI.Weekly").Show("last", WEEK), "cold start: the card opens")
+	w2:advance(1)
+	local card2 = r2.W.Mod("UI.Weekly").Card()
+	ok(card2 and H.visible(card2), "cold start: the card stands while font is still loading")
 	ok(warmed[r2.W.Theme.FONTS.regular], "WatchFont warms Inter-Regular at login")
 	ok(warmed[r2.W.Theme.FONTS.medium], "WatchFont warms Inter-Medium at login")
 	ok(warmed[r2.W.Theme.FONTS.bold], "WatchFont warms Inter-Bold at login")
@@ -449,7 +430,7 @@ test("login card words (2.9.1): cold-start WatchFont warms all Inter weights and
 	local w3 = T.newWorld()
 	w3.fontReadyAt = w3.time + 5
 	local r3 = T.rider(w3, T.TESTCHAR, {
-		saved = { Wuber = { coach = true, newsSeen = "2.9.0", theme = "arcane_plasma", glass = 20 } },
+		saved = { Wuber = { coach = true, theme = "arcane_plasma", glass = 20 } },
 		prepare = function(env)
 			local origCF = env.CreateFrame
 			env.CreateFrame = function(...)
@@ -480,7 +461,7 @@ end)
 test("login card words (2.9.1): T.SetFont GameFontNormal fallback preserves MainButton ink colour without poisoning ownColour", function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR, {
-		saved = { Wuber = { coach = true, newsSeen = "2.9.0", theme = "arcane_plasma", glass = 20 } },
+		saved = { Wuber = { coach = true, theme = "arcane_plasma", glass = 20 } },
 	})
 	local W = r.W
 	local Th = W.Theme

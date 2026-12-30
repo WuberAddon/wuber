@@ -68,13 +68,16 @@ test("guard270: Blocked list orders entries newest first and filters by name", f
 	eq(hit[1].key, "charlie", "search returns the matching blocked player")
 
 	-- Verify Blocked screen search box uses BlockedList with the query
+	d.W.db.coach, d.W.db.sizeAsked, d.W.Char().wizard = true, true, true
 	T.openDrive(d)
 	d.W.UI.ShowDrive("blocked")
+	w:advance(1)
 	local bl = driverSt(d).screens.blocked
 	ok(bl and bl.search, "Blocked screen has a search box")
 	bl.search.edit:SetText("bra")
 	bl.update()
-	eq(bl.rows.get(1).entry and bl.rows.get(1).entry.key, "bravo", "Blocked screen shows the matching entry")
+	eq(#bl.rows.list, 1, "one player is left")
+	ok(bl.rows.list[1] == bl.rows:Row("bravo"), "Blocked screen shows the matching entry")
 	T.clean(w)
 end)
 

@@ -79,7 +79,7 @@ local count = T.count
 local newWorld, clean = T.newWorld, T.clean
 local ANA, BEA, CAL = "Ana Smith", "Bea Jones", "Cal Brown"
 local SPOT = "Undercity"
-local FARE = 5000
+local FARE = 10000
 
 ---------------------------------------------------------------------------
 -- Helpers
@@ -184,6 +184,7 @@ end
 -- A paid rider (Dan) in the leader's group; whispers go through the chat box (the leader's setting)
 local function paidRider(box)
 	local w, ana, bea, cal = team()
+	DRof(ana).opts().kickNow = false -- ("When full")
 	if box then DRof(ana).opts().whisperMode = "box" end
 	ask(w, ana, "Dan Miller")
 	summon(w, ana, bea, cal)

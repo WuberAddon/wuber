@@ -50,6 +50,7 @@ test("garage270 driver state: no clock or combat question that cannot matter; th
 	calls.clock = 0
 	for _ = 1, 10 do
 		D.TenMoreInfo()
+		D.TenMoreTick()
 		eq(D.CheckPraise(), nil, "no milestone, no praise")
 		eq(D.PraiseLine(), nil, "no praise line")
 	end
@@ -62,6 +63,8 @@ test("garage270 driver state: no clock or combat question that cannot matter; th
 	w:advance(5)
 	eq(D.TenMoreInfo().left, first.left - 5, "five seconds less")
 	eq(D.TenMoreInfo(getTime() + 100000).mode, "done", "over: done")
+	eq(D.TenMoreInfo().mode, "counting", "asking for later ends nothing")
+	D.TenMoreTick(getTime() + 100000)
 	eq(D.TenMoreInfo().mode, "done", "stays done")
 	D.ClearTenMore()
 

@@ -568,7 +568,7 @@ class SiteTemplateAndAssets(unittest.TestCase):
         self.assertRegex(form, r'<button\b[^>]*id="bug-send"[^>]*\bdisabled\b')
         self.assertIn('id="bug-error" class="bug-error" role="alert"', form)
         # the one other way stands outside the form, so it is there before and after sending
-        self.assertIn('href="{{discord}}"', page[page.index('id="bug-done"'):])
+        self.assertIn('href="{{github}}/issues"', page[page.index('id="bug-done"'):])
 
     def test_bug_script_and_page_match_the_service(self):
         js = bs.read(os.path.join(bs.SITE, "assets", "bug.js"))
@@ -589,6 +589,37 @@ class SiteTemplateAndAssets(unittest.TestCase):
         for words in ("Only we can read it", "delete it after 60 days", "private Discord channel", "never kept with a report"):
             self.assertIn(words, part)
         self.assertIn("privacy/#bug", bs.read(os.path.join(bs.SITE, "pages", "bug.html")))
+
+    def test_pioneer_page_asks_for_the_claim_only_and_says_the_name_is_public(self):
+        page = bs.read(os.path.join(bs.SITE, "pages", "pioneer.html"))
+        form = re.search(r'<form\s+id="pio-form"[^>]*>.*?</form>', page, re.S).group(0)
+        self.assertEqual(re.findall(r'<(?:input|select|textarea)\b[^>]*\bid="([^"]+)"', form), ["pio-claim"])
+        self.assertNotRegex(form, r"<(?:input|select)\b|\baction=")
+        self.assertIn('<label for="pio-claim">', form)
+        self.assertRegex(form, r'<button\b[^>]*id="pio-send"[^>]*\bdisabled\b')
+        # said before the button, not after it
+        self.assertLess(form.index("will be on Wuber's public Pioneer list"), form.index('id="pio-send"'))
+        self.assertNotRegex(page, r"(?i)discord|e-mail")
+
+    def test_pioneer_script_matches_the_service_and_the_addon(self):
+        js = bs.read(os.path.join(bs.SITE, "assets", "pioneer.js"))
+        base = bs.read(os.path.join(bs.SITE, "templates", "base.html"))
+        host = re.search(r'ENDPOINT = "(https://[^/"]+)/v1/pioneer"', js).group(1)
+        self.assertRegex(base, r"connect-src [^;]*" + re.escape(host))
+        self.assertIn("MAX_CLAIM = 1000;", js)  # service: MAX_CLAIM_CHARS
+        self.assertNotRegex(js, r"innerHTML|insertAdjacentHTML|document\.write|localStorage|cookie")
+        self.assertIn("\"You're Pioneer #\" + data.no", js)
+        known = re.search(r"KNOWN = /\^\\s\*(Wuber Pioneer claim )", js).group(1)
+        root = os.path.dirname(bs.SITE)
+        self.assertIn('"' + known + '1"', bs.read(os.path.join(root, "Wuber", "Drive", "Rank.lua")))
+        self.assertIn('Bug.CLAIM_PAGE = "wuber.io/pioneer"', bs.read(os.path.join(root, "Wuber", "UI", "Bug.lua")))
+
+    def test_privacy_page_says_what_happens_to_a_pioneer_claim(self):
+        page = bs.read(os.path.join(bs.SITE, "pages", "privacy.html"))
+        part = page[page.index('<h2 id="pioneer">'):page.index('<h2 id="website">')]
+        for words in ("name, realm type and Pioneer number are then public", "confirmed summons", "first driving day", "never kept with your claim", "off the list"):
+            self.assertIn(words, part)
+        self.assertIn("privacy/#pioneer", bs.read(os.path.join(bs.SITE, "pages", "pioneer.html")))
 
     def test_jsonld_escapes_closing_tag_sequence(self):
         cfg = json.loads(bs.read(os.path.join(bs.SITE, "site.json")))

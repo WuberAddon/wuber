@@ -114,7 +114,7 @@ test("all for one: a looking rider asks one driver at a time, a different one ea
 	local ds = {}
 	for i = 1, 4 do ds[i] = tDriver(w, dname(i), { netOnly = true }) end
 	T.settle(w)
-	for i = 1, 4 do T.goOnline(ds[i], { price = 6000 + i * 100 }) end
+	for i = 1, 4 do T.goOnline(ds[i], { price = 16000 + i * 100 }) end
 	w:advance(30) -- (the drivers hear each other: every driver holds the other three first-hand)
 	local r = tRider(w, { dname(1) })
 	local RR = r.W.Mod("Net.RingRider")
@@ -392,8 +392,10 @@ test("all for one: one table behaves as before: its 12 rows, no more", function(
 	T.clean(w)
 end)
 
-test("all for one: a row two tables carry is merged once; a fourth table and rows past 36 are ignored", function()
+test("all for one: a row two tables carry is merged once; a fifth table and rows past 48 are ignored", function()
 	local w, r = asked(27)
+	r.W.Mod("Net.Base").NETK.REACH_GATE = false -- (2.9.15: every row at once, no question first: at most 40 go out)
+	r.W.Mod("Net.RingTrust").K.TOLD_PER_SENDER = 60
 	r.W.Mod("Net.RingRider").K.TOLD_PER_TELLER = 60 -- (only to see every row read: one teller's word alone lists 12, the test above)
 	zFrom(w, r, "Lig Teller", table_(1, 12))
 	zFrom(w, r, "Lig Teller", table_(7, 18))
@@ -401,24 +403,29 @@ test("all for one: a row two tables carry is merged once; a fourth table and row
 	w:advance(1)
 	eq(toldListed(r, 30), 30, "30 different rows")
 	eq(answerOf(r).rows, 30, "the six repeated rows counted once")
-	zFrom(w, r, "Lig Teller", table_(31, 42))
+	zFrom(w, r, "Lig Teller", table_(31, 42)) -- (3.0.0: a driver may send four)
 	w:advance(1)
-	eq(toldListed(r, 42), 30, "a fourth table is ignored")
-	eq(answerOf(r).rows, 30, "and not counted")
+	eq(toldListed(r, 42), 42, "the fourth table is read")
+	zFrom(w, r, "Lig Teller", table_(43, 48))
+	w:advance(1)
+	for i = 43, 48 do ok(not listed(r, "Ta" .. alpha(i) .. " Told"), "a fifth table is ignored") end
+	eq(answerOf(r).rows, 42, "and not counted")
 	T.clean(w)
 end)
 
-test("all for one: at most 36 rows are read for one question, however many the tables hold", function()
+test("all for one: at most 48 rows are read for one question, however many the tables hold", function()
 	local w, r = asked(27)
 	local K = r.W.Mod("Net.RingRider").K
-	K.TABLES = 5 -- (only to reach the row cap: a Z holds 12 rows, so three never pass it)
+	K.TABLES = 6 -- (only to reach the row cap: a Z holds 12 rows, so four never pass it)
+	r.W.Mod("Net.Base").NETK.REACH_GATE = false
+	r.W.Mod("Net.RingTrust").K.TOLD_PER_SENDER = 60
 	K.TOLD_PER_TELLER = 60 -- (only to see every row read: one teller's word alone lists 12)
-	for i = 0, 3 do zFrom(w, r, "Lig Teller", table_(i * 12 + 1, i * 12 + 12)) end
+	for i = 0, 4 do zFrom(w, r, "Lig Teller", table_(i * 12 + 1, i * 12 + 12)) end
 	w:advance(1)
-	eq(toldListed(r, 48), 36, "36 rows")
+	eq(toldListed(r, 60), 48, "48 rows")
 	local a, n = answerOf(r), 0
 	for _ in pairs(a.seen) do n = n + 1 end
-	eq(n, 36, "what it remembers of one answer is bounded")
+	eq(n, 48, "what it remembers of one answer is bounded")
 	T.clean(w)
 end)
 
@@ -535,7 +542,7 @@ test("all for one: one driver, her first answer lost: she is listed within 60 s 
 	local w = T.newWorld({ seed = 31 })
 	local d = tDriver(w, dname(1), { netOnly = true })
 	T.settle(w)
-	T.goOnline(d, { price = 6100 })
+	T.goOnline(d, { price = 16100 })
 	local r = tRider(w, { dname(1) })
 	w:advance(30)
 	local lost = loseNext(w, dname(1), TESTCHAR, ANSWERS, 1)
@@ -557,8 +564,8 @@ test("all for one: two drivers, each loses her first answer: both listed within 
 	local w = T.newWorld({ seed = 32 })
 	local d1, d2 = tDriver(w, dname(1), { netOnly = true }), tDriver(w, dname(2), { netOnly = true })
 	T.settle(w)
-	T.goOnline(d1, { price = 6100 })
-	T.goOnline(d2, { price = 6200 })
+	T.goOnline(d1, { price = 16100 })
+	T.goOnline(d2, { price = 16200 })
 	w:advance(30)
 	local r = tRider(w, { dname(1), dname(2) })
 	local l1 = loseNext(w, dname(1), TESTCHAR, ANSWERS, 1)
@@ -594,7 +601,7 @@ test("all for one: one driver, her chat locked for 50 s as the rider looks: list
 	local w = T.newWorld({ seed = 35 })
 	local d = tDriver(w, dname(1), { netOnly = true })
 	T.settle(w)
-	T.goOnline(d, { price = 6100 })
+	T.goOnline(d, { price = 16100 })
 	local r = tRider(w, { dname(1) })
 	w:advance(30)
 	local lost, endAt = lockFor(w, dname(1), 50)
@@ -618,7 +625,7 @@ test("all for one: one driver who answers the 2.6.4 way (no packed list, no tabl
 	local d = R.driver(w, dname(1), { rewrite = R.onLists, spot = SPOT, netOnly = true })
 	if d.W.RINGS_ON then d.W.Mod("Net.RingList").K.TURN_ON = false end
 	T.settle(w)
-	T.goOnline(d, { price = 6100 })
+	T.goOnline(d, { price = 16100 })
 	local r = tRider(w, { dname(1) })
 	w:advance(30)
 	local lost = loseNext(w, dname(1), TESTCHAR, ANSWERS, 1)
@@ -639,7 +646,7 @@ test("all for one: the rider lists her only driver, then two answers in a row ar
 	local w = T.newWorld({ seed = 33 })
 	local d = tDriver(w, dname(1), { netOnly = true })
 	T.settle(w)
-	T.goOnline(d, { price = 6100 })
+	T.goOnline(d, { price = 16100 })
 	local r = tRider(w, { dname(1) })
 	w:advance(30)
 	r.W.UI.Toggle(true)
@@ -686,7 +693,7 @@ test("all for one T1 (red team, variant 5): a 2.6.4 driver whose D was lost is a
 	local d = R.driver(w, dname(1), { rewrite = R.onLists, spot = SPOT, netOnly = true })
 	if d.W.RINGS_ON then d.W.Mod("Net.RingList").K.TURN_ON = false end
 	T.settle(w)
-	T.goOnline(d, { price = 6100 })
+	T.goOnline(d, { price = 16100 })
 	w:advance(10)
 	local r = tRider(w, { dname(1) })
 	w:advance(20)
@@ -713,13 +720,13 @@ test("all for one T2: with turns on, a rider who lists one driver still walks th
 	local lone = tDriver(w, "Bee Starter", { netOnly = true })
 	w:splitChannel(lone, "alone") -- (nobody hears her on a channel: only a question to her finds her)
 	T.settle(w)
-	T.goOnline(d1, { price = 6100 })
+	T.goOnline(d1, { price = 16100 })
 	w:advance(10)
 	local r = tRider(w, { dname(1) })
 	w:advance(20)
 	r.W.UI.Toggle(true)
 	w:advance(30)
-	T.goOnline(lone, { price = 6300 })
+	T.goOnline(lone, { price = 16300 })
 	w:advance(5)
 	ok(listed(r, dname(1)), "she lists her own driver")
 	ok(not listed(r, "Bee Starter"), "and not the one nobody knows")
@@ -759,7 +766,7 @@ test("all for one: a driver only one other driver hears is listed from that tabl
 	local ds = {}
 	for i = 1, 4 do ds[i] = tDriver(w, dname(i), { netOnly = true }) end
 	T.settle(w)
-	for i = 1, 4 do T.goOnline(ds[i], { price = 6000 + i * 100 }) end
+	for i = 1, 4 do T.goOnline(ds[i], { price = 16000 + i * 100 }) end
 	w:advance(30)
 	local E = "Eve Onlyone"
 	w:addBot(E, { spot = SPOT })
@@ -896,6 +903,91 @@ test("spec A4 (2.6.6): no second D while the last one is on its way; after 5 s a
 	a = kindsTo(w, me, "Twice Asker", mark)
 	eq(a.D, 0, "no second copy within 5 s (" .. a.D .. ")")
 	T.clean(w)
+end)
+
+-- (3.0.0) On a crowded evening a driver everybody asks gets more questions than whispers can leave. A table question that had waited 6 s
+-- went before everything, also when its asker had the driver's row long ago: some of those who knew them from others alone, and had
+-- asked for the row itself, heard nothing for a minute. Any driver has a table; this driver's own word comes from nobody else.
+test("all for one: a driver asked by more than can be answered sends the D to who lacks it before the table to who holds it", function()
+	local w = T.newWorld({ seed = 41 })
+	local d1 = tDriver(w, dname(1), { netOnly = true })
+	local d2 = tDriver(w, dname(2), { netOnly = true })
+	T.settle(w)
+	T.goOnline(d1) T.goOnline(d2)
+	w:advance(30)
+	local ver, me = d1.W.VERSION, dname(1)
+	local plain = d1.W.Encode("Q", "0", "", "", "", "", "", ver)
+	local qh = d1.W.Encode("Q", "0", "", "", "", "l", "", ver, "", "", "1") -- (field 10: she holds my row)
+	local function name(i, last) return "A" .. string.char(97 + math.floor(i / 26)) .. string.char(97 + i % 26) .. " " .. last end
+	for i = 0, 59 do w:addBot(name(i, "Holder"), { spot = "Orgrimmar" }) end
+	for i = 0, 7 do w:addBot(name(i, "Newcomer"), { spot = "Orgrimmar" }) end
+	local mark, at = #w.addonLog, {}
+	for s = 0, 79 do -- (two table questions a second, and from the 20th second on a newcomer every five)
+		w:inject(name((2 * s) % 60, "Holder"), qh, "WHISPER", d1)
+		w:inject(name((2 * s + 1) % 60, "Holder"), qh, "WHISPER", d1)
+		local k = (s - 20) / 5
+		if k >= 0 and k < 8 and k % 1 == 0 then
+			at[k] = w.time
+			w:inject(name(k, "Newcomer"), plain, "WHISPER", d1)
+		end
+		w:advance(1)
+	end
+	local held = 0
+	for i = mark + 1, #w.addonLog do
+		local e = w.addonLog[i]
+		if e.from == me and e.chatType == "WHISPER" and e.result == 0 and e.target:find("Holder", 1, true) then held = held + 1 end
+	end
+	ok(held >= 60, "all the turns left over go to the others: " .. held .. " in 80 s")
+	for k = 0, 7 do
+		local got
+		for i = mark + 1, #w.addonLog do
+			local e = w.addonLog[i]
+			if e.from == me and e.target == name(k, "Newcomer") and e.result == 0 and e.text:find("^D~") then got = got or e.at end
+		end
+		-- (a second or two; behind a table whose turn it was, NETK.TURN_HELD, up to eight)
+		ok(got and got - at[k] <= 8, "newcomer " .. k .. " has my row after " .. tostring(got and got - at[k]) .. " s")
+	end
+	T.clean(w)
+end)
+
+-- (3.0.0) The rider who holds that row may know nobody else: behind the first questions for good, with one of those a second, their table
+-- question ran out after 20 s every time, and they went on seeing one driver.
+test("all for one: a driver kept busy by first questions still sends the table to a rider who holds the row, before the question runs out", function()
+	for _, rate in ipairs({ 1, 1.5 }) do
+		local w = T.newWorld({ seed = 43 })
+		local d1 = tDriver(w, dname(1), { netOnly = true })
+		local d2 = tDriver(w, dname(2), { netOnly = true })
+		T.settle(w)
+		T.goOnline(d1) T.goOnline(d2)
+		w:advance(30)
+		local ver, me = d1.W.VERSION, dname(1)
+		local plain = d1.W.Encode("Q", "0", "", "", "", "", "", ver)
+		local qh = d1.W.Encode("Q", "0", "", "", "", "l", "", ver, "", "", "1") -- (field 10: she holds my row)
+		local function name(i) return "A" .. string.char(97 + math.floor(i / 26)) .. string.char(97 + i % 26) .. " Newcomer" end
+		for i = 0, 240 * rate do w:addBot(name(i), { spot = "Orgrimmar" }) end
+		w:addBot("One Holder", { spot = "Orgrimmar" })
+		local k, at, mark = 0, {}, #w.addonLog
+		for s = 0, 239 do
+			while k < rate * s do w:inject(name(k), plain, "WHISPER", d1) k = k + 1 end
+			if s % 60 == 30 then at[#at + 1] = w.time w:inject("One Holder", qh, "WHISPER", d1) end
+			w:advance(1)
+		end
+		local first = 0
+		for n, t in ipairs(at) do
+			local got
+			for i = mark + 1, #w.addonLog do
+				local e = w.addonLog[i]
+				if e.from == me and e.result == 0 and e.target == "One Holder" and e.at >= t and e.text:find("^Z~") then got = got or e.at - t end
+			end
+			ok(got and got <= 20, rate .. " a second, question " .. n .. ": the table after " .. tostring(got) .. " s")
+		end
+		for i = mark + 1, #w.addonLog do
+			local e = w.addonLog[i]
+			if e.from == me and e.result == 0 and e.chatType == "WHISPER" and e.target:find("Newcomer", 1, true) then first = first + 1 end
+		end
+		ok(first >= 200, rate .. " a second: and the newcomers have the rest: " .. first .. " in 240 s")
+		T.clean(w)
+	end
 end)
 
 test("all for one: a table discarded under load or refused does not start the gap between answers; the next question is answered", function()
@@ -1180,7 +1272,7 @@ test("all for one: the only driver, never listed yet, loses her first two answer
 	local w = T.newWorld({ seed = 40 })
 	local d = tDriver(w, dname(1), { netOnly = true })
 	T.settle(w)
-	T.goOnline(d, { price = 6100 })
+	T.goOnline(d, { price = 16100 })
 	local r = tRider(w, { dname(1) })
 	w:advance(30)
 	local lost = loseNext(w, dname(1), TESTCHAR, ANSWERS, 2)
@@ -1308,7 +1400,7 @@ test("spec A6: three drivers, every whisper shuffled (seeds 1 to 12): the rider 
 		local ds = {}
 		for i = 1, 3 do ds[i] = tDriver(w, dname(i), { netOnly = true }) end
 		T.settle(w)
-		for i = 1, 3 do T.goOnline(ds[i], { price = 6000 + i * 100 }) end
+		for i = 1, 3 do T.goOnline(ds[i], { price = 16000 + i * 100 }) end
 		w:advance(30)
 		local r = tRider(w, { dname(1) })
 		w:reorderWhispers(seed, 2)
@@ -1316,7 +1408,7 @@ test("spec A6: three drivers, every whisper shuffled (seeds 1 to 12): the rider 
 		w:advance(60)
 		for i = 1, 3 do
 			local d = listed(r, dname(i))
-			if not (d and d.price == 6000 + i * 100) then bad[#bad + 1] = "seed " .. seed .. ": " .. dname(i) .. " " .. (d and tostring(d.price) or "not listed") end
+			if not (d and d.price == 16000 + i * 100) then bad[#bad + 1] = "seed " .. seed .. ": " .. dname(i) .. " " .. (d and tostring(d.price) or "not listed") end
 		end
 		T.goOffline(ds[3])
 		w:advance(90)

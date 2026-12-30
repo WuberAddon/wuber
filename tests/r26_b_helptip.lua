@@ -1,4 +1,4 @@
--- Round 26 B: Help's "Show a tip" row calls UI.Tips.ShowAgain (else ShowNow); it has a tooltip.
+-- Round 26 B: /wuber tips calls UI.Tips.ShowAgain; Help's Replay starts the guide.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
@@ -9,33 +9,47 @@ local function open()
 	return w, r, r.W
 end
 
-test("r26 B: Help has a Show a tip row that calls UI.Tips.ShowAgain once", function()
+test("r26 B: Help has no Show a tip row (3.0.0): /wuber tips calls UI.Tips.ShowAgain once", function()
 	local w, r, W = open()
 	local n, s = 0, 0
 	local m = W.Mod("UI.Tips")
-	m.ShowAgain = function() n = n + 1 end
+	m.ShowAgain = function() n = n + 1 return true end
 	m.ShowNow = function() s = s + 1 end
 	W.UI.OpenHelp("settings")
 	w:advance(1)
-	local btn = W.UI.settings.help.tip
-	ok(btn, "the row's button exists")
-	ok(btn:GetScript("OnEnter"), "the button has a tooltip (T.Tip hooks OnEnter)")
-	W.UI.settings.help.tip:GetScript("OnClick")(btn)
+	eq(W.UI.settings.help.tip, nil, "no such button")
+	eq(#r:findText("Show a tip", false, true), 0, "nor the words")
+	r.env.SlashCmdList.WUBER("tips")
 	eq(n, 1, "ShowAgain called once"); eq(s, 0, "ShowNow not used")
 end)
 
-test("r26 B: without ShowAgain the row falls back to ShowNow, and to nothing without UI.Tips", function()
+test("r26 B: a tip that cannot come is said in chat", function()
 	local w, r, W = open()
-	local s = 0
 	local m = W.Mod("UI.Tips")
-	m.ShowAgain = nil
-	m.ShowNow = function() s = s + 1 end
+	m.ShowAgain = function() return false, "combat" end
+	local said = #r.chatLines
+	r.env.SlashCmdList.WUBER("tips")
+	eq(#r.chatLines, said + 1, "one line")
+	ok(r.chatLines[#r.chatLines]:find("No tip now: try again out of combat.", 1, true), tostring(r.chatLines[#r.chatLines]))
+end)
+
+test("r26 B: Help's Replay shuts Settings and starts the guide on Ride's Home, also for a player who has read it", function()
+	local w, r, W = open()
+	W.db.coach = true
+	W.UI.Toggle(true)
+	w:advance(3)
+	ok(not W.UI.state.coaching, "it does not come by itself")
 	W.UI.OpenHelp("settings")
 	w:advance(1)
-	local btn = W.UI.settings.help.tip
-	btn:GetScript("OnClick")(btn)
-	eq(s, 1)
-	m.ShowNow = nil
-	btn:GetScript("OnClick")(btn)
-	eq(s, 1)
+	local btn = W.UI.settings.help.coach
+	ok(btn and btn:GetScript("OnEnter"), "the button, with a tooltip")
+	r:scrollIntoView(btn)
+	w:advance(1)
+	r:clickOn(btn)
+	w:advance(3)
+	local ui = W.UI.state
+	ok(not ui.settingsOpen, "Settings is shut")
+	eq(ui.tab, "Ride") eq(ui.screen, "home")
+	ok(ui.coach and ui.coach:IsVisible(), "the guide shows")
+	ok(#r:findText("Tip 1 of 5") > 0, "from the first tip")
 end)

@@ -24,7 +24,6 @@ local NON_UI_QUOTES = {
 -- Quoted examples of dynamically formatted Wuber strings -> the literal shipped fragment(s) that build them.
 local DYNAMIC_FRAGMENTS = {
 	["Ride again · <place> · <price>"] = { "Ride again · " },
-	["Usually about 45 sec"] = { "Usually " },
 	["n of m"] = { " of " },
 	["continues by boat"] = { "continues by " },
 	["continues by zeppelin"] = { "continues by " },

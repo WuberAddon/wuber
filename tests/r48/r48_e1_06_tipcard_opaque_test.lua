@@ -7,6 +7,8 @@ test("e1-06: first-open tip card (Tip 1 of 5) background fill is fully opaque (a
 	w:advance(15)
 	r.W.UI.Toggle(true)
 	w:advance(3)
+	r.W.UI.ReplayCoach() -- (3.0.0: the guide comes when it is asked for)
+	w:advance(3)
 	ok(#r:findText("Tip 1 of 5") > 0, "Tip 1 of 5 is shown")
 	local c = r.W.UI.state.coach
 	ok(c and c.card and c.card.bg and c.card.bg.parts, "coach card and bg parts exist")

@@ -111,7 +111,8 @@ test("r9 c: C2 the shift card opens with Post to party beside Nice and the share
 	ok(s and s.frame.open, "the shift card opened")
 	local p = s.split
 	ok(p and p.post:IsShown(), "Post to party shows at once")
-	eq(s.done:GetWidth(), 156, "Nice makes room for it (never under it)")
+	local nice = s.done:GetWidth()
+	ok(nice >= 120 and nice <= s.frame.card:GetWidth() - p.post:GetWidth() - 32, "Nice makes room for it (never under it): " .. nice)
 	-- (#16) the share button may not sit below the window while the card rises (the pill is under the window's foot
 	-- then): it docks over the pill as soon as the pill lies inside the window, so it is checked after the rise (0.32 s)
 	w:advance(0.4)
@@ -122,7 +123,7 @@ test("r9 c: C2 the shift card opens with Post to party beside Nice and the share
 	-- a second later, nothing moved: the pill and Nice never overlap
 	w:advance(1.1)
 	ok(p.post:IsShown(), "still there")
-	eq(s.done:GetWidth(), 156, "Nice still beside it")
+	eq(s.done:GetWidth(), nice, "Nice still beside it")
 	local dr = H.rect(s.done)
 	pr = H.rect(p.post)
 	ok(pr.l + pr.w <= dr.l + 0.5 or dr.l + dr.w <= pr.l + 0.5, "Post to party and Nice side by side")
@@ -136,7 +137,7 @@ end)
 
 local function plain(s) return ((s or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 
-test("r9 c: S4 the closed card in the Drive tab says Tap Open below; floating over its console, tap Open below", function()
+test("r9 c: S4 the closed card in the Drive tab says Click here, docked and floating", function()
 	local w = T.newWorld()
 	local a = T.driver(w, T.ANITA, { spot = SPOT })
 	w:advance(15)
@@ -150,7 +151,7 @@ test("r9 c: S4 the closed card in the Drive tab says Tap Open below; floating ov
 	local b = DR.button
 	ok(b, "the big button")
 	eq(plain(b.title.wuberText), "Closed", "closed")
-	eq(plain(b.sub.wuberText), "Click Open below to start taking riders", "docked: no 'in Wuber's Drive tab'")
+	eq(plain(b.sub.wuberText), "Click here to start taking riders", "docked")
 	local v = W.Driver.ui.console
 	ok(v.empty and v.empty:IsShown(), "the Riders card")
 	ok(not v.empty.sub.wuberText:find("Open", 1, true), "the Riders card doesn't repeat it: " .. v.empty.sub.wuberText)
@@ -160,15 +161,14 @@ test("r9 c: S4 the closed card in the Drive tab says Tap Open below; floating ov
 	W.Driver.RefreshNow()
 	w:advance(1)
 	eq(plain(b.title.wuberText), "Raid summons stopped", "raid")
-	eq(plain(b.sub.wuberText), "Click Start below to begin raid summons", "docked: Start below")
-	-- the floating button (Wuber's window closed): its console with the Open pill is right
-	-- under it, so "tap Open below"; the button alone (B.Solo) names the Drive tab (tests/drive/button_test.lua)
+	eq(plain(b.sub.wuberText), select(2, DR.CanRunRaid()), "alone: why Start is refused")
+	-- the floating button (Wuber's window closed): the same words, for the button itself opens
 	W.Drive.SetMode("sell")
 	W.UI.Toggle(false)
 	w:advance(2)
 	DR.Changed()
 	w:advance(2)
-	eq(plain(b.sub.wuberText), "click Open below", "floating")
+	eq(plain(b.sub.wuberText), "Click here to start taking riders", "floating")
 	T.clean(w)
 end)
 
@@ -226,13 +226,15 @@ test("r9 c: S2 Earnings with nothing earned says 0 gold (coin icon), never free;
 	W.Driver.ShowScreen("earnings")
 	w:advance(2)
 	local s = W.UI.drive.screens.earnings
-	local line = s.stats.wuberText
-	ok(not line:lower():find("free", 1, true), "never free: " .. line)
+	local gold = s.numbers.cells.gold.words -- (3.0.0: a cell of its own among the page's numbers)
+	ok(gold:IsVisible(), "it is on the page")
+	local line = gold.wuberText
+	ok(not table.concat(a:visibleTexts(), " | "):lower():find("free", 1, true), "never free: " .. line)
 	ok(line:find("0g", 1, true) and not line:find("|T", 1, true), "0g, no coin: " .. line)
 	-- some earned: letters (design 1 H)
 	DR.LogTotals = function() return { rides = 2, copper = 52500, tips = 0, open = 30, asks = 3 } end
 	s.update()
-	line = s.stats.wuberText
+	line = gold.wuberText
 	ok(line:find("5g 25s", 1, true) and not line:find("|T", 1, true), line)
 	T.clean(w)
 end)
@@ -313,7 +315,7 @@ test("r9 c: S7 raid folded: Ready to summon?, one picker, You · 10 shards, no '
 	W.Driver.RaidSummoners = function() return { { key = W.myKey, name = T.ANITA, role = "lock", shards = 10, app = true } } end
 	D.RefreshNow()
 	w:advance(1)
-	ok(hasText(a, "· 10 shards"), "You · 10 shards: " .. table.concat(vis(a), " | "))
+	ok(hasText(a, "10 shards"), "You, 10 shards: " .. table.concat(vis(a), " | "))
 	-- raid summons running: the checklist goes (unless it can't run: see "r9 c review")
 	DR.IsOpen = function() return true end
 	DR.CanRunRaid = function() return true end
@@ -357,13 +359,13 @@ test("r9 c: S10 console unfolded: 'nobody here' once (the side pane), crew cards
 	ok(v.empty:IsShown(), "the left has the one empty Riders card (r18)")
 	ok(v.qhead:IsShown(), "and its heading")
 	ok(not hasText(a, "Queue (0)"), "no second queue on the right")
-	eq(countText(a, "You're closed"), 1, "says it once, with the state: " .. table.concat(vis(a), " | "))
+	eq(countText(a, "Closed"), 1, "says it once, with the state: " .. table.concat(vis(a), " | "))
 	eq(countText(a, "Nobody waiting"), 0, "no second 'nobody'")
 	-- the crew card: the side pane's full width
 	local you
 	for _, fs in ipairs(a:findText("You", false, true)) do
 		local p = fs:GetParent()
-		if p and p.cut and p:IsVisible() then you = p end
+		if p and p.star and p:IsVisible() then you = p end
 	end
 	ok(you, "the You card")
 	ok(you and you:GetWidth() >= 320, "full width: " .. tostring(you and you:GetWidth()))
@@ -567,7 +569,8 @@ test("r9 c review: a click by the fare's arrow opens the price sheet (the fare i
 	local v = W.Driver.ui.console
 	local fl, fr = v.fare:GetLeft(), v.fare:GetRight()
 	local fb, ft = v.fare:GetBottom(), v.fare:GetTop()
-	ok(fr > v.today:GetLeft(), "the fare's room reaches under the take's frame (that is the case here)")
+	-- (3.0.0) the fare's room no longer reaches under the take's frame: they stand side by side, and the arrow is the fare's
+	ok(not v.today:IsShown() or fr <= v.today:GetLeft() + 0.5, "the fare ends where the take begins")
 	local sc = v.fare:GetEffectiveScale() -- (GetLeft and the rest are in the fare's own scale; the mouse is in screen pixels)
 	local f = a:frameAt((fr - 2) * sc, (fb + ft) / 2 * sc)
 	ok(f == v.fare, "by the arrow: the fare takes the click, not the take (" .. tostring(f and f:GetName()) .. ")")

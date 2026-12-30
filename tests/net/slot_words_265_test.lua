@@ -93,7 +93,7 @@ test("channel slots 265: with 2 free the tip comes once after the login settles,
 	T.clean(again)
 end)
 
-test("channel slots 265: no tip with 3 or more free, with tips off, or without a channel list", function()
+test("channel slots 265: no tip with 3 or more free, or without a channel list", function()
 	for _, case in ipairs({ { 17, 3 }, { 16, 4 } }) do
 		local w, r = world(case[1])
 		w:advance(200)
@@ -103,13 +103,29 @@ test("channel slots 265: no tip with 3 or more free, with tips off, or without a
 		T.clean(w)
 	end
 	local w, r = world(18)
-	r.W.db.tipsOn = false
-	w:advance(200)
-	eq(tips(r, "Wuber works best"), 0, "tips off")
 	r.env.GetChannelList = function() error("no list") end
+	w:advance(200)
+	eq(tips(r, "Wuber works best"), 0, "no list: no tip")
 	eq(r.W.FreeChannelSlots(), nil, "no list: no count")
 	ok(row(r, 2) == nil and row(r, 3) == nil, "no list: no row")
 	T.clean(w)
+end)
+
+-- 2.9.10 wrote "tips off" for everyone, and version 3 has no switch for it: the line is for them too, once
+test("channel slots 300: a player from 2.9.10 gets the line, once, in chat and as nothing else", function()
+	for _, case in ipairs({ { nil, 1 }, { true, 0 } }) do -- (told before the update or not)
+		local saved = { Wuber = { coach = true, popupsOff = true, tipsOn = false, weeklyRecap = false, newsCard = false, midFlight = false, mageTip = false, eatsOffers = false } }
+		local w = T.newWorld()
+		local r = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar", channels = 18, saved = saved })
+		eq(r.W.db.tipsOn, false, "as 2.9.10 left it")
+		r.W.Char().slotTipShown = case[1]
+		w:advance(200)
+		eq(tips(r, "Wuber works best"), case[2], case[1] and "told already" or "the line")
+		eq(r.env.WuberTipCard, nil, "no card")
+		w:advance(600)
+		eq(tips(r, "Wuber works best"), case[2], "never twice")
+		T.clean(w)
+	end
 end)
 
 test("channel slots 265: never in a fight: the tip waits for the fight to end", function()

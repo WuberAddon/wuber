@@ -148,7 +148,7 @@ test("r5 engine: scenario 1 - a Mage runner: role, open, the network driver, 'Su
 	eq(DRof(pia).Role(), "helper")
 	eq(DB.Role(), "driver")
 	eq(list(DM.Summoners()), key(BEA), "Bea summons")
-	eq(list(DB.Summoners()), key(BEA), "Bea's window knows (SVC)")
+	eq(DB.MayCast(), true, "Bea's own window casts")
 	ok(DM.SetOpen(true), "the Mage opens")
 	w:advance(3)
 	ok(DM.NetDriver(), "the Mage's window is on the network")
@@ -257,12 +257,16 @@ test("r5 engine: scenario 3 - a non-Warlock runner with nobody to summon: red, n
 	eq(DM.Role(), nil, "a Mage who never set up driving")
 	DM.SetRunner(true)
 	eq(DM.Role(), "driver", "set up as a runner")
-	local red
-	for _, line in ipairs(DM.Readiness()) do
-		if line.ok == false and line.text == "Choose who summons" then red = line end
+	-- (3.0.0: with the choice off the way out is a Warlock for the crew)
+	for text, on in pairs({ ["You need a Warlock"] = false, ["Choose who summons"] = true }) do
+		DM.SetOpt("chooseCaster", on)
+		local red
+		for _, line in ipairs(DM.Readiness()) do
+			if line.ok == false and line.text == text then red = line end
+		end
+		ok(red, "Readiness: " .. text)
+		ok(red.fix and red.fix[1] == (on and "Choose" or "Add"), "with a fix")
 	end
-	ok(red, "Readiness: Choose who summons")
-	ok(red.fix and red.fix[1] == "Choose", "with a fix")
 	ok(not DM.Ready())
 	local okOpen, why = DM.SetOpen(true)
 	eq(okOpen, false)
@@ -412,7 +416,7 @@ test("r5 engine: stations - one switched off is not offered; a Wuber request for
 	settle(w)
 	ok(dan.W.drivers[key(ANA)], "the rider lists Ana")
 	local DR = c.ana.W.Drive
-	DR.ENGINE.onRequest({ id = "r1", buyer = "Dan Miller", dest = "Orgrimmar", price = 5000 })
+	DR.ENGINE.onRequest({ id = "r1", buyer = "Dan Miller", dest = "Orgrimmar", price = 10000 })
 	w:advance(3)
 	eq(customer(c.ana, "Dan Miller") and customer(c.ana, "Dan Miller").station, "Orgrimmar")
 	clean(w)
@@ -445,7 +449,7 @@ test("r5 engine: scenario 5 - 8 crew windows in a raid for 10 minutes: no window
 	local t0 = w.time
 	for minute = 1, 10 do
 		w:botWhisper("Rider R" .. string.char(96 + (minute % 6) + 1), cs[1], "summon to org pls")
-		if minute == 3 then DRof(cs[1]).SetPrice(6000) end
+		if minute == 3 then DRof(cs[1]).SetPrice(11000) end
 		if minute == 5 then DRof(cs[2]).SetPaused(true) end
 		if minute == 6 then DRof(cs[1]).SetPaused(false) end
 		w:advance(60)
@@ -556,7 +560,9 @@ test("r5 engine: scenario 6 - raid summons: a Druid assist runs it, two summoner
 	DD.RaidTop("Raider Rf")
 	w:advance(1)
 	eq(DC.RaidQueue()[1].key, key("Raider Rf"), "moved to top")
-	-- claims: Cal claims Rf; the runner claims Ra for Bea; never the same raider
+	-- claims: Cal claims Rf; the runner claims Ra for Bea; never the same raider. Said by hand: Cal's window would take back one of its
+	-- own with no real cast (tests/v300/reload_in_raid_test.lua)
+	DC.CastWatch = function() end
 	local nextC = DC.RaidNext()
 	ok(nextC, "Cal has a raider to summon")
 	DC.Do("CAST", nextC.name)

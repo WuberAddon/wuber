@@ -8,6 +8,7 @@
 -- Helpers: tests/lib/rings.lua.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
+local P = dofile(T.dir .. "/lib/player.lua")(T) -- what the player sees and presses
 local R = dofile(T.dir .. "/lib/rings.lua")(T)
 
 local ANITA, BOB, TESTCHAR = T.ANITA, T.BOB, T.TESTCHAR
@@ -69,7 +70,7 @@ local function sceneRide(w, co)
 	w:advance(3)
 	states[#states + 1] = r.W.ride and r.W.ride.state
 	if w:openTrade(r, d) then
-		w:tradeMoney(r, 5000)
+		w:tradeMoney(r, 10000)
 		w:tradeAccept(r)
 		w:tradeAccept(d)
 	end
@@ -111,8 +112,8 @@ local function sceneReaders(w, co)
 	w:advance(20)
 	local open = r.W.DriverList.OpenFor(d.W.Me and d.W.Dest and d.W.Dest() or "Ratchet", 1000000)
 	local api = r.env.WuberAPI and r.env.WuberAPI.Drivers and r.env.WuberAPI.Drivers() or {}
-	local pin, why = r.W.Bounty.Pin("Ratchet", 5000)
-	local pin2, why2 = r.W.Bounty.Pin("Orgrimmar", 5000)
+	local pin, why = r.W.Bounty.Pin("Ratchet", 10000)
+	local pin2, why2 = r.W.Bounty.Pin("Orgrimmar", 10000)
 	local watch = r.W.ToggleWatch("Ratchet")
 	local plan = r.W.Booking.Plan("Ratchet", 1000000)
 	w:advance(30)
@@ -582,22 +583,25 @@ local function simpleHome(w, c)
 	W.UI.Show("home")
 	if W.UI.state.splashing then W.UI.EndSplash() end
 	W.UI.RefreshNow()
-	return W.UI.state.screens.home
+end
+
+-- does "Where to?" offer this place as one with an open driver?
+local function served(c, place)
+	for _, t in ipairs(c.W.UI.RiderPlaces().tiles or {}) do if t.place == place and t.served then return true end end
+	return false
 end
 
 test("rings simple mode: a told row alone is not offered as 'Summon me', and the booking agrees", function()
 	local w = T.newWorld()
 	local r = R.rider(w, TESTCHAR, { rewrite = R.onAll })
 	T.settle(w)
+	w:advance(12) -- (3.0.0: until Wuber has listened the page says "Searching...")
 	row(r, "Told Driver", true)
-	local home = simpleHome(w, r)
-	ok(home.where and home.where:IsShown(), "Simple mode shows Where to?")
-	eq(home.where.count:GetText(), "No driver is open right now.", "a told row is not counted as an open driver")
-	for i = 1, 3 do
-		local t = home.where.tiles[i]
-		ok(not (t:IsShown() and t.place == PLACE and not t.grey), "no tile offers " .. PLACE .. " as served")
-	end
-	ok(home.where.go.grey ~= false and home.where.go.title:GetText() ~= "Summon me", "no 'Summon me' for a told row: " .. tostring(home.where.go.title:GetText()))
+	simpleHome(w, r)
+	eq(r.W.UI.RiderPlaces().open, 0, "Simple mode shows Where to?, and a told row is not counted as an open driver")
+	ok(P.says(r, "No driver is open right now."), "and it says so: " .. P.words(r))
+	ok(not served(r, PLACE), "no tile offers " .. PLACE .. " as served")
+	eq(P.button(r, "Summon me"), nil, "no 'Summon me' for a told row")
 	eq(#r.W.Booking.Plan(PLACE, 100000).drivers, 0, "the booking finds nobody either")
 	T.clean(w)
 end)
@@ -610,12 +614,11 @@ test("rings simple mode: a first-hand row is offered as 'Summon me' and the book
 	row(r, "Told Driver", true)
 	r.W.db.bookMaxGold = 10
 	r.W.UI.wherePlace = PLACE
-	local home = simpleHome(w, r)
-	eq(home.where.count:GetText(), "1 driver open right now", "only the first-hand row is counted")
-	local served
-	for i = 1, 3 do if home.where.tiles[i]:IsShown() and home.where.tiles[i].place == PLACE then served = home.where.tiles[i] end end
-	ok(served and not served.grey, "the place is a served tile")
-	eq(home.where.go.title:GetText(), "Summon me", "the button offers a summon")
+	simpleHome(w, r)
+	eq(r.W.UI.RiderPlaces().open, 1, "only the first-hand row is counted")
+	ok(P.says(r, "1 driver open right now"), "and it says so: " .. P.words(r))
+	ok(served(r, PLACE), "the place is a served tile")
+	ok(P.button(r, "Summon me"), "the button offers a summon")
 	local plan = r.W.Booking.Plan(PLACE, 100000)
 	eq(#plan.drivers, 1, "the booking finds one driver")
 	eq(plan.drivers[1].key, d.key, "and it is the first-hand one")
@@ -627,8 +630,8 @@ test("rings simple mode: with the switches off a told row is counted as today", 
 	local r = R.rider(w, TESTCHAR, { rewrite = R.off })
 	T.settle(w)
 	row(r, "Told Driver", true)
-	local home = simpleHome(w, r)
-	eq(home.where.count:GetText(), "1 driver open right now", "off = today's count")
+	simpleHome(w, r)
+	ok(P.says(r, "1 driver open right now"), "off = today's count: " .. P.words(r))
 	T.clean(w)
 end)
 

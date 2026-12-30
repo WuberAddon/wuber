@@ -31,7 +31,7 @@ function X.install(L, W)
 		w.db.coach = true
 		local okc, Coach = pcall(w.Mod, "UI.Coach")
 		if okc and type(Coach) == "table" and type(Coach.stopCoachForNow) == "function" then Coach.stopCoachForNow() end
-		for _, name in ipairs({ "UI.WhatsNew", "UI.InFlight", "UI.Weekly" }) do
+		for _, name in ipairs({ "UI.InFlight", "UI.Weekly" }) do
 			local okm, M = pcall(w.Mod, name)
 			if okm and type(M) == "table" and type(M.Hide) == "function" then pcall(M.Hide) end
 		end

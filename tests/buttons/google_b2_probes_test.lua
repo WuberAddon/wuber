@@ -1,5 +1,5 @@
 -- tests/buttons/google_b2_probes_test.lua: probes for clicks whose effect cannot be seen in the snapshot table alone
--- (HighlightText on Bug Select all, Slider click->wheel->db, T.Switch toggle->db, Earnings range on empty log).
+-- (HighlightText on a click in the bug report's box, Slider click->wheel->db, T.Switch toggle->db, Earnings range on empty log).
 local T = ...
 local Lib = assert(loadfile(T.dir .. "/buttons/lib.lua"))(T)
 
@@ -15,7 +15,7 @@ local function findControl(ctx, id)
 	end
 end
 
-T.test("buttons probe: Bug Select all calls HighlightText on the report EditBox", function()
+T.test("buttons probe: a click in the bug report's box selects all of it", function()
 	for _, sid in ipairs({ "bug_window", "sheet_fm_unknown" }) do
 		local ctx = Lib.newWorld()
 		local s = findScreen(ctx, sid)
@@ -41,25 +41,23 @@ T.test("buttons probe: Bug Select all calls HighlightText on the report EditBox"
 			highlighted = true
 			return orig(self, ...)
 		end
-		local btn = findControl(ctx, "Select all <Button> @Bug.lua")
-		T.ok(btn ~= nil, "Select all button found on " .. sid)
-		ctx.c:clickOn(btn.f)
-		T.ok(highlighted, "HighlightText called after clicking Select all on " .. sid)
+		ctx.c:clickOn(copyEdit)
+		T.ok(highlighted, "HighlightText called after a click in the box on " .. sid)
 	end
 end)
 
 T.test("buttons probe: Slider click enables wheelOn and wheel updates saved db", function()
 	local ctx = Lib.newWorld()
-	local s = findScreen(ctx, "settings_undo")
-	T.ok(s and Lib.show(ctx, s), "settings_undo screen shown")
-	local sl = findControl(ctx, "[circle] <Slider> @Panel.lua")
-	T.ok(sl ~= nil, "Window size slider found")
-	local before = ctx.W.db.scale
+	local s = findScreen(ctx, "settings_living_glass")
+	T.ok(s and Lib.show(ctx, s), "settings_living_glass screen shown")
+	local sl = findControl(ctx, "[circle] <Slider> @ThemePicker.lua")
+	T.ok(sl ~= nil, "Glass slider found")
+	local before = ctx.W.Theme.GlassSetting()
 	ctx.c:clickOn(sl.f)
 	T.ok(sl.f.wheelOn == true, "clickOn enables wheelOn on slider")
 	ctx.c:wheelOn(sl.f, 1)
 	ctx.w:advance(0.5)
-	T.ok(ctx.W.db.scale ~= before, "wheelOn after click updates W.db.scale")
+	T.ok(ctx.W.Theme.GlassSetting() ~= before, "wheelOn after click updates the glass")
 
 	local ctx2 = Lib.newWorld()
 	local s2 = findScreen(ctx2, "earnings_heatmap")
@@ -109,5 +107,11 @@ T.test("buttons probe: simple_earnings 7 days and 30 days update earnings range"
 	local b30 = findControl(ctx, "30 days <Button> @Earnings.lua")
 	T.ok(b30 ~= nil, "30 days button found")
 	ctx.c:clickOn(b30.f)
+	ctx.w:advance(0.5) -- (3.0.0: the page is drawn again with the next frame)
 	T.ok(es.range == "month", "30 days sets range to month")
+	local all = findControl(ctx, "All time <Button> @Earnings.lua")
+	T.ok(all ~= nil, "All time button found")
+	ctx.c:clickOn(all.f)
+	ctx.w:advance(0.5)
+	T.ok(es.range == "all", "All time sets range to all")
 end)

@@ -46,7 +46,7 @@ test("r32 k3: a missing newer driver part is named", function()
 	local r = T.rider(w, T.TESTCHAR)
 	T.settle(w)
 	local W = r.W
-	for _, fn in ipairs({ "RaincheckTick", "BookTick", "CutTick", "DangerTick", "KitchenSend", "RaidTick", "CastWatch", "Readiness" }) do
+	for _, fn in ipairs({ "BookTick", "CutTick", "DangerTick", "KitchenSend", "RaidTick", "CastWatch", "Readiness" }) do
 		local keep = W.Drive[fn]
 		ok(type(keep) == "function", "Drive." .. fn .. " is loaded")
 		W.Drive[fn] = nil

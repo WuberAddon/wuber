@@ -64,21 +64,6 @@ function Runs.play(H, M)
 		out.errors = #w.errors
 	end
 
-	-- (2.9.0) the size card's one show ("How big should Wuber be?", once per account): built, laid out and placed in one go
-	do
-		local w, c = Scenes.world(H, {})
-		local W = c.W
-		W.UI.Toggle(true)
-		w:advance(3)
-		local sess = M.open(c)
-		W.db.sizeAsked = nil
-		sess:run("the size card (the call)", function() W.UI.MaybeSize() end)
-		w:advance(2)
-		add("size_card", "the size card's first show (once per account)", worst(sess))
-		sess:close()
-		out.errors = (out.errors or 0) + #w.errors
-	end
-
 	-- a driver: 20 whispers in one frame, 50 public lines in one frame, 5 toasts, a place clear of 29 action bars
 	do
 		local w, c = Scenes.world(H, {})
@@ -126,7 +111,8 @@ Runs.BUDGET = {
 	ride1 = { ops = 1250000, api = 3000, new = 20 },
 	trips2 = { ops = 800000, api = 3000, new = 20 },
 	trips_refresh = { ops = 750000, api = 3000, new = 20 },
-	drive1 = { ops = 400000, api = 3500, new = 100 },
+	-- api was 3500: 3541 with the page's new cards, which ask where each of their parts stands (version 3, to be set again when the Drive page and the sheets are joined)
+	drive1 = { ops = 400000, api = 3600, new = 100 },
 	ride2 = { ops = 1250000, api = 3000, new = 20 },
 	drive2 = { ops = 300000, api = 2000, new = 20 },
 	earn1 = { ops = 1100000, api = 25000, new = 1250 },
@@ -134,17 +120,25 @@ Runs.BUDGET = {
 	earn2 = { ops = 350000, api = 2500, new = 20 },
 	earn_back2 = { ops = 150000, api = 1500, new = 20 },
 	cust1 = { ops = 150000, api = 2500, new = 100 },
-	cust_back = { ops = 200000, api = 1500, new = 20 },
+	-- (3.0.0, ops was 200000: the driver's own tick (Drive.Ready -> DR.Changed, 214000 to 223000 and unchanged) now falls into this second; it
+	-- fell into others before, idle_closed among them)
+	cust_back = { ops = 235000, api = 1500, new = 20 },
 	crew1 = { ops = 300000, api = 4500, new = 250 },
 	crew_back = { ops = 150000, api = 1500, new = 20 },
-	demand1 = { ops = 200000, api = 1500, new = 20 },
+	-- new was 20, then 30: 36, the page has the new head with its way back, and its sheet is made of more pictures (version 3; opened by
+	-- hand, once a login)
+	demand1 = { ops = 200000, api = 1500, new = 40 },
 	demand_back = { ops = 150000, api = 1500, new = 20 },
 	msgs1 = { ops = 600000, api = 10000, new = 600 },
 	msgs_back = { ops = 150000, api = 1500, new = 20 },
-	sheet1 = { ops = 200000, api = 3000, new = 200 },
+	-- (version 3: 192000 to 205000, 2738 and 127. The box to search a place with its three buttons, and "Also called", are made when the
+	-- driver first chooses a place)
+	sheet1 = { ops = 210000, api = 3000, new = 150 },
+	-- (with that sheet still open over the console: 132000. What other drivers ask is counted again every two seconds, not at each redraw)
 	drive_refresh = { ops = 150000, api = 1500, new = 20 },
 	ride3 = { ops = 1000000, api = 2000, new = 20 },
-	settings1 = { ops = 400000, api = 2500, new = 50 },
+	-- (version 3: 2873 widget calls. The rows get their width once, as the page opens, not again a moment later)
+	settings1 = { ops = 400000, api = 3000, new = 50 },
 	settings_back1 = { ops = 1000000, api = 2000, new = 20 },
 	settings2 = { ops = 200000, api = 2000, new = 20 },
 	settings_refresh = { ops = 550000, api = 1500, new = 20 },
@@ -159,15 +153,17 @@ Runs.BUDGET = {
 	fold = { ops = 1000000, api = 2000, new = 20 },
 	idle_open = { ops = 1000000, api = 2000, new = 20 },
 	close2 = { ops = 1050000, api = 12000, new = 20 },
-	idle_closed = { ops = 600000, api = 500, new = 20 },
+	-- new was 20: 21, the helper card comes up by itself here and the edges and the light of its two buttons are made one frame after
+	-- it is seen (version 3, to be set again when the Drive page and the sheets are joined). Then 23: that card's buttons have the
+	-- approved size, 44 high and not 24, and the light on so tall a main button has a left and a right side
+	idle_closed = { ops = 600000, api = 500, new = 23 },
 	whisper = { ops = 450000, api = 500, new = 50 },
-	-- (2.9.21) ops 1200000 -> 1250000: no more work, 2.9.20 and 2.9.21 cost the same (1146000 to 1155000 alone), but 1202200 was counted
-	-- once in a hosted shard, after other tests
-	whisper_after = { ops = 1250000, api = 20000, new = 1650 },
+	-- (3.0.0) ops was 1200000: 1122000 before every row had its button to give the ride away (94346c6, three parts a row, twenty rows drawn in
+	-- one go), 1184000 to 1223000 with it, another count from run to run
+	whisper_after = { ops = 1300000, api = 20000, new = 1650 },
 	chat_line = { ops = 400000, api = 500, new = 20 },
 	toasts = { ops = 100000, api = 1500, new = 150 },
 	hud_search = { ops = 100000, api = 500, new = 20 },
-	size_card = { ops = 150000, api = 2500, new = 130 }, -- (2.9.0) cost 103100, 1642, 86 when written
 }
 
 -- No single run of any path, old or new, may cost more than this (M.cost). The costliest today is the login (about 62,000:

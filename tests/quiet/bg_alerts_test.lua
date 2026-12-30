@@ -35,7 +35,7 @@ end
 -- a settled rider; bg: the setting's value
 local function rider(bg)
 	local w, c = L.settled()
-	L.noNews(w, c)
+	w:advance(1)
 	c.W.db.bgAlerts = bg or nil
 	w:advance(5)
 	return w, c

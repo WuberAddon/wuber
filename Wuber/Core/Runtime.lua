@@ -4,13 +4,13 @@
 --   InitDB, PLAYER_LOGIN -> W.CheckModules, then the login functions).
 -- API: W.Print, W.Error, W.Safe, W.errorLog, W.eventLog, W.debugLog, W.Debug, W.After, W.Every, W.Now, W.frame, W.On, W.Listen,
 --   W.Fire, W.Sep, W.IsRealmTail, W.SplitName, W.Key, W.Tell, W.Short, W.Full, W.StreamOn, W.ShowName, W.ShowService, W.streamAlias, W.UnitName, W.Me, W.Int, W.Split,
---   W.Money, W.MoneyIcons, W.ParseMoney, W.NoCodes, W.Clean, W.Ago, W.SOUND, W.Sound, W.QuietWhy, W.InBattleground, W.NewsHeldInside, W.InCombat, W.InGroup, W.AfterCombat,
---   W.InInstance, W.Restricted, W.blocked, W.blockedAt, W.crumbs, W.Crumb, W.Build, W.IsBlocked, W.IsProven, W.Try, W.RetryBlocked, W.OnLogin, W.GamepadUI
+--   W.Money, W.MoneyIcons, W.ParseMoney, W.NoCodes, W.Clean, W.Ago, W.SOUND, W.SOUND_ELSE, W.Sound, W.QuietWhy, W.InBattleground, W.NewsHeldInside, W.InCombat, W.InGroup, W.AfterCombat,
+--   W.InInstance, W.Restricted, W.blocked, W.blockedAt, W.crumbs, W.Log (none until Core.Log is loaded), W.Crumb, W.Build, W.IsBlocked, W.IsProven, W.Try, W.RetryBlocked, W.OnLogin, W.GamepadUI
 -- Internals: (none)
 -- Uses: (none)
--- Later: Core.Perf
+-- Later: Core.Perf, Core.Log (W.Log, W.LogState, W.LogPlace, W.LogRefused)
 -- Events: listens On PLAYER_REGEN_ENABLED, On ADDON_ACTION_BLOCKED, On ADDON_ACTION_FORBIDDEN, On
---   ADDON_LOADED, On PLAYER_LEAVING_WORLD, On PLAYER_ENTERING_WORLD, On PLAYER_LOGIN; fires BLOCKED
+--   ADDON_LOADED, On PLAYER_LEAVING_WORLD, On PLAYER_ENTERING_WORLD, On PLAYER_LOGIN, On PLAYER_LOGOUT; fires BLOCKED
 -- Standalone: no
 -- Test: tests/core/runtime_test.lua
 -- From: Core.lua 530-984 (Wuber 2.2.1 + restructure step 0's W.CheckModules line)
@@ -34,6 +34,11 @@ function W.Print(...)
 	end
 end
 
+-- (3.0.0) The one log behind "Bug report" is Core.Log. Until it is loaded (and after a /reload with the old file list) its calls do nothing.
+W.Log, W.LogState = function() end, function() end
+function W.LogPlace() return nil end
+function W.LogRefused() end
+
 local seenErrors, errorCount = {}, 0
 -- (2.3.2, R3) the last 10 errors, for /wuber bug (UI.Bug): { at, where, text, n }, oldest
 -- first; the same error again only counts (n) and moves its time. Session only, never sent.
@@ -52,6 +57,10 @@ function W.Error(where, err)
 	err = tostring(err)
 	W.lastError = tostring(where) .. ": " .. err
 	remember(W.errorLog, 10, sameError, { at = type(GetTime) == "function" and GetTime() or 0, where = tostring(where), text = err, n = 1 })
+	local file, rest = err:match("([%w_]+[/\\][%w_/\\%.]*%.lua:%d+): ?(.*)$")
+	file = file and file:gsub("\\", "/")
+	if file and not file:find("Wuber/", 1, true) and not file:find("AddOns/", 1, true) then file = file:match("[^/]+$") end -- (a folder of this PC)
+	W.Log("error", (file or tostring(where)):gsub("^.*Wuber/", ""), nil, rest or err)
 	if seenErrors[err] or errorCount >= 5 then return end
 	seenErrors[err] = true
 	errorCount = errorCount + 1
@@ -170,6 +179,8 @@ local listeners = {}
 -- W.eventLog { at, name, n }, oldest first; a run of the same name only counts (n).
 W.eventLog = W.eventLog or {}
 local function sameEvent(a, b) return a.name == b.name end
+-- (3.0) What a clock says again at every tick is no news: kept in the log, it would push out what happened.
+local TICKS = { WUBER_HOUR_DUE = true }
 function W.Listen(name, fn)
 	listeners[name] = listeners[name] or {}
 	table.insert(listeners[name], fn)
@@ -177,12 +188,14 @@ end
 
 function W.Fire(name, ...)
 	-- a repeat only counts: no new table (no garbage per event)
-	local log, key, at = W.eventLog, tostring(name), type(GetTime) == "function" and GetTime() or 0
-	local last = log[#log]
-	if last and last.name == key then
-		last.n, last.at = (last.n or 1) + 1, at
-	else
-		remember(log, 20, sameEvent, { at = at, name = key, n = 1 })
+	if not TICKS[name] then
+		local log, key, at = W.eventLog, tostring(name), type(GetTime) == "function" and GetTime() or 0
+		local last = log[#log]
+		if last and last.name == key then
+			last.n, last.at = (last.n or 1) + 1, at
+		else
+			remember(log, 20, sameEvent, { at = at, name = key, n = 1 })
+		end
 	end
 	local list = listeners[name]
 	if not list then return end
@@ -306,7 +319,7 @@ end
 -- nothing sent, saved, matched or whispered ever goes through it (those keep the real name). Off (the default) it is
 -- W.Short(name) (first name), W.Full(name) with form "full" (crew, who share first names) or the name as given with form "as". On (W.db.streamHide) every
 -- player but me shows as "Rider 1", "Driver 2", ...: one number per player for the whole session, counted per role, and
--- the role a player is first drawn in stays theirs. role: "rider", "driver", "seller" (heard in public chat, never a driver), "clicker" (the Clickers tab) or "mage" (Wuber Eats); none = a rider.
+-- the role a player is first drawn in stays theirs. role: "rider", "driver", "seller" (heard in public chat, never a driver), "clicker" (UI.Driver.FindClickers) or "mage" (Wuber Eats); none = a rider.
 -- A text that is no name ("", "?", a placeholder like "your driver" the caller leaves alone) is returned as it is.
 local STREAM_ALIAS_CAP = 2000
 local streamOrder, streamHead, streamSize = {}, 1, 0
@@ -375,25 +388,52 @@ local function swapWord(text, word, alias)
 	out[#out + 1] = text:sub(at)
 	return table.concat(out)
 end
+-- (3.0.0) What older copies kept of a character's name (W.PlainName), in a ride or trip saved before: "Jrgen" of Jürgen, the word "Driver" of
+-- a Cyrillic, Korean or Chinese one. Whether service is that and no more. A name in plain letters never is: "Driver" is then what the driver
+-- typed. (What is left of a name is kept: this runs for each driver at each redraw.)
+local PLAIN_ONLY = "[^%w '%-]"
+local leftOf, leftCount = {}, 0
+local function onlyLeft(service, name)
+	if not name:find(PLAIN_ONLY) then return false end
+	local full = W.Full(name)
+	local left = leftOf[name]
+	if not left or left.full ~= full then
+		left = { full = full }
+		-- (without its realm as the driver sends it, with it as heard; cleaned once more by who hears it, which cuts a long one shorter)
+		for _, n in ipairs(full:find(PLAIN_ONLY) and { full, name } or {}) do
+			local once = W.PlainName(n)
+			left[once] = true
+			left[W.Clean(once, 24):gsub(" $", "")] = true
+		end
+		if leftCount >= 200 then leftOf, leftCount = {}, 0 end
+		leftOf[name], leftCount = left, leftCount + 1
+	end
+	return left[service] == true
+end
+-- -> the words to draw; and, only where the character's name stands for what cleaning left of it, the words that stood there until 3.0.0
+-- (the search on Ride home goes on finding the driver by them)
 function W.ShowService(service, name, role)
 	if type(service) ~= "string" or service == "" or type(name) ~= "string" or not W.StreamOn() then
 		if type(service) == "string" and service ~= "" then
-			-- (2.9.13) a title that is their name, in letters the font of Wuber's text lacks: the plain word, never empty boxes
-			if service == name and service:find("[\196-\255]") and W.Locale and not W.Locale.CanDraw(service) then return W.PlainName(service) end
+			if type(name) == "string" and onlyLeft(service, name) then return W.ShowName(name, role or "driver", "as"), service end
 			return service
 		end
 		if type(name) ~= "string" then return service end
 		return W.ShowName(name, role or "driver", "as")
 	end
 	local alias = W.ShowName(name, role or "driver", "as")
-	if alias == name then return service end -- my own name, or a name left as it is
+	if alias == name then return onlyLeft(service, name) and name or service end -- my own name, or a name left as it is
 	if W.Key(service) == W.Key(name) then return alias end
 	-- one mark per hit, the alias put in last: a first name that is also a word of the alias ("Driver") is never
 	-- matched again inside "Driver 1"
 	local full, short = W.Full(name), W.Short(name)
 	local out = swapWord(service, full, "\0")
 	if short ~= full then out = swapWord(out, short, "\0") end
-	return (out:gsub("%z", function() return alias end))
+	out = out:gsub("%z", function() return alias end)
+	if onlyLeft(service, name) then return alias, out end
+	-- (3.0.0) their name in other letters or capitals ("JÜRGEN's Rides"): the alias alone
+	if (service .. name):find("[\128-\255]") and W.HasLook(out, short) then return alias end
+	return out
 end
 
 -- A unit's full name. Forever: the player's own UnitName carries both parts in its first
@@ -437,6 +477,13 @@ function W.Split(text)
 	if type(text) ~= "string" then return out end
 	for field in (text .. "~"):gmatch("(.-)~") do out[#out + 1] = field end
 	return out
+end
+
+-- (3.0.0) W.Money for what a player reads on a screen: nothing to pay is "free" in their own language. W.Money itself also
+-- goes into chat lines, which stay English.
+function W.MoneyShown(copper)
+	if (tonumber(copper) or 0) < 0.5 then return W.LC("price", "free") end
+	return W.Money(copper)
 end
 
 -- 52500 -> "5g 25s"; 5000 -> "50s"
@@ -534,21 +581,37 @@ end
 -- Sounds
 ---------------------------------------------------------------------------
 
--- open/close: the bag sounds; found: the ready check; alert (the summon is up): the raid
--- warning; click: a button; coin/tip/fare1..fare8: driver fare chime and rising run ladder;
--- lead: new chat request chime (falls back to ping if the client refuses it);
--- trade: customer payment ready on the big button (falls back to 891 MONEY_FRAME_OPEN if refused);
--- invite: new customer joined the raid while driving.
+-- What plays for each name: a file of Wuber's own (Media/sound, 3.0.0), or the number of a sound of the game's.
+-- request: a rider asks this driver; yes: the driver said yes; ready: the summon is up; coin/tip: a fare paid; click: a button; wrong:
+-- something did not work; meal: the food is on its way; served: it is here; baller: BALLER MODE; hour: WUBER HOUR begins; lead: somebody in
+-- chat may want a ride; trade: the gold is in the trade window; milestone: a ride milestone. (GLOW UP's three: FX.Moments.)
+-- Of the game's: open/close the bag sounds; found the ready check; alert (the driver's alerts) the raid warning; ping; invite: somebody
+-- joined the raid while driving; fare1..fare8: the rising run of fares.
+local OWN = "Interface\\AddOns\\Wuber\\Media\\sound\\"
 W.SOUND = {
-	open = 850, close = 851, ping = 3175, found = 8960, alert = 8959, click = 856,
-	coin = 120, tip = 888, lead = 278769, trade = 39516,
+	request = OWN .. "ride_request.ogg", yes = OWN .. "driver_yes.ogg", ready = OWN .. "summon_ready.ogg", coin = OWN .. "paid.ogg", tip = OWN .. "paid.ogg",
+	click = OWN .. "tap.ogg", wrong = OWN .. "error.ogg", meal = OWN .. "food_on_way.ogg", served = OWN .. "food_arrived.ogg",
+	baller = OWN .. "baller_mode.ogg", hour = OWN .. "wuber_hour.ogg", lead = OWN .. "chat_lead.ogg", trade = OWN .. "payment_ready.ogg",
+	milestone = OWN .. "milestone.ogg",
+	open = 850, close = 851, ping = 3175, found = 8960, alert = 8959,
 	invite = (rawget(_G, "SOUNDKIT") or {}).IG_PLAYER_INVITE or 880,
 	fare1 = 856, fare2 = 841, fare3 = 850, fare4 = 851, fare5 = 3175, fare6 = 5274, fare7 = 8960, fare8 = 8959,
 }
+-- What plays instead when the game will not play the file (it only knows the files that were there when it started): the first that does
+W.SOUND_ELSE = { request = { 8960 }, yes = { 8960 }, ready = { 8959 }, coin = { 120 }, tip = { 888 }, click = { 856 }, meal = { 8960 }, served = { 8960 },
+	wrong = { 847 }, baller = { 888 }, hour = { 8959 }, lead = { 278769, 3175 }, trade = { 39516, 891 }, milestone = { 888 } }
 
+-- true when the game plays it (a file's own channel is the one a number has: the effects)
 local function playOne(id, master)
-	if master then return pcall(PlaySound, id, "Master") end
-	return pcall(PlaySound, id)
+	local ok, plays
+	if type(id) == "string" then
+		ok, plays = pcall(rawget(_G, "PlaySoundFile"), id, master and "Master" or "SFX")
+	elseif master then
+		ok, plays = pcall(PlaySound, id, "Master")
+	else
+		ok, plays = pcall(PlaySound, id)
+	end
+	return ok and plays and true or false
 end
 
 -- The quiet rules: the one answer to "may news come now?", for sounds (W.Sound's second argument) and for pop-ups
@@ -581,15 +644,10 @@ end
 function W.Sound(which, news)
 	if not (W.db and W.db.sound and PlaySound) then return end
 	if news and W.QuietWhy() then return end
-	local id = W.SOUND[which] or which
 	local master = W.db.soundMaster == true
-	local ok, willPlay = playOne(id, master)
-	if not ok or not willPlay then
-		if which == "lead" then
-			playOne(W.SOUND.ping, master)
-		elseif which == "trade" then
-			playOne(891, master)
-		end
+	if playOne(W.SOUND[which] or which, master) then return end
+	for _, id in ipairs(W.SOUND_ELSE[which] or {}) do
+		if playOne(id, master) then return end
 	end
 end
 
@@ -620,6 +678,7 @@ function W.AfterCombat(fn)
 		return
 	end
 	afterCombat[#afterCombat + 1] = fn
+	W.Log("game.fight", "holds-a-change")
 end
 W.On("PLAYER_REGEN_ENABLED", function()
 	local list = afterCombat
@@ -680,11 +739,12 @@ W.blocked = {}
 -- cap names: "accept" (AcceptGroup), "trade" (AcceptTrade / SetTradeMoney), "leave" (LeaveParty);
 -- 2.0's driver engine adds "invite" (InviteUnit), "chat" (SendChatMessage), "comm" (the
 -- crew's addon messages), "bell" (the alert character's whispers) and "trade-open"
--- (InitiateTrade); "trade-close" (CloseTrade, 2.7.0: a gifted ride's trade).
+-- (InitiateTrade); "trade-close" (CloseTrade, 2.7.0: a gifted ride's trade); "trade-item" and "trade-item-click" (3.0.0, Eats.Handover:
+-- a stack from the bags into the trade window, by itself and inside the Mage's click).
 local CAP_OF = { { "AcceptGroup", "accept" }, { "DeclineGroup", "decline" }, { "AcceptTrade", "trade" }, { "SetTradeMoney", "trade" },
 	{ "LeaveParty", "leave" }, { "InitiateTrade", "trade-open" }, { "CloseTrade", "trade-close" }, { "InviteUnit", "invite" },
-	{ "SendChatMessage", "chat" } }
-local QUIET = { accept = true, decline = true, leave = true }
+	{ "SendChatMessage", "chat" }, { "PickupContainerItem", "trade-item" }, { "ClickTradeButton", "trade-item" } }
+local QUIET = { accept = true, decline = true, leave = true, ["trade-item"] = true }
 local guard, lastTry = nil, nil
 local saidBlocked = {} -- session only: the blocked-action messages already printed
 
@@ -743,12 +803,17 @@ end
 
 -- the everyday capabilities whose clean W.Try is not remembered in WuberDB.provenBuild: nothing asks W.IsProven about
 -- them, and a chat line, whisper, invite or summon accept must change no saved setting
-local NOT_PROVEN = { accept = true, bell = true, chat = true, comm = true, decline = true, invite = true, leave = true, promote = true }
+local NOT_PROVEN = { accept = true, bell = true, chat = true, comm = true, decline = true, invite = true, leave = true, promote = true,
+	["trade-item"] = true, ["trade-item-click"] = true }
 
 -- Runs fn(...) under the name `cap`. Returns true and fn's first result, or false (refused
 -- before, refused now, or an error).
 function W.Try(cap, fn, ...)
-	if type(fn) ~= "function" or W.IsBlocked(cap) then return false end
+	if type(fn) ~= "function" then return false end
+	if W.IsBlocked(cap) then
+		W.Log("refused.skipped", cap)
+		return false
+	end
 	W.Crumb(cap)
 	local g = { cap = cap }
 	guard = g
@@ -760,7 +825,10 @@ function W.Try(cap, fn, ...)
 		block(cap, g.blocked)
 		return false
 	end
-	if not ok then return false end
+	if not ok then
+		W.Log("call.error", cap, nil, result)
+		return false
+	end
 	-- (Wuber Eats, design U6) a call that returned with no block is proven on this build: W.IsProven(cap)
 	local db = W.db
 	if not NOT_PROVEN[cap] and type(db) == "table" then
@@ -882,6 +950,7 @@ local function onBlocked(addon, func)
 		if not cap and lastTry and lastTry.cap ~= "comm" and W.Now() - lastTry.at < 0.5 and func:find("UNKNOWN", 1, true) then cap, guess = lastTry.cap, true end
 		if cap then block(cap, func, guess) end
 	end
+	W.LogRefused(cap, func, guess and "a-guess" or guard and "while-it-ran" or cap and "named" or "not-ours-to-tell")
 	if W.blocked[func] then return end
 	W.blocked[func] = true
 	if cap and QUIET[cap] then return end
@@ -933,23 +1002,30 @@ local function pruneOldBuilds(db)
 	-- (2.9.15) what older versions kept may be a wrong guess, and no message ever said what it switched off: forgotten once. All but
 	-- "trade", which the game is known to forbid (trying it again would only bring its warning up again)
 	if db.blockedSure ~= true and type(db.blockedBuild) == "table" then
+		local mine = db.blockedBuild[cur]
+		for cap in pairs(type(mine) == "table" and mine or {}) do if cap ~= "trade" then W.Log("refused.cleared", "by-the-update-of-wuber", nil, cap) end end
 		for b, caps in pairs(db.blockedBuild) do db.blockedBuild[b] = type(caps) == "table" and caps.trade and { trade = true } or nil end
 		db.blockedSure = true
 	end
 	for _, caps in pairs(type(db.blockedBuild) == "table" and db.blockedBuild or {}) do
 		if type(caps) == "table" then caps.comm = nil end -- (never saved now: from an older version the player went back to)
 	end
+	if cur == "?" then return end -- (the game did not name its build: what was learnt stays)
 	pruneBuildTable(db.blockedBuild, cur)
 	pruneBuildTable(db.provenBuild, cur)
 end
 
+-- the saved choice of English and the language gate's saved test switch (Core/Locale.lua): the game hands saved settings over only
+-- now. (3.0.0) Before W.InitDB, which saves the first thank-you line in the language that shows.
+local function savedLanguage()
+	if type(W.Locale) == "table" and type(W.Locale.Saved) == "function" then W.Safe("locale", W.Locale.Saved, rawget(_G, "WuberDB")) end
+end
+
 W.On("ADDON_LOADED", function(name)
 	if W.Plain(name) ~= ADDON then return end
+	savedLanguage()
 	W.InitDB()
 	pruneOldBuilds(W.db)
-	-- the saved choice of English and the language gate's saved test switch (Core/Locale.lua): the game hands saved
-	-- settings over only now
-	if type(W.Locale) == "table" and type(W.Locale.Saved) == "function" then W.Safe("locale", W.Locale.Saved, W.db) end
 end)
 
 local function learnName()
@@ -970,8 +1046,24 @@ W.On("PLAYER_ENTERING_WORLD", function()
 	W.Safe("char facts", W.SaveCharFacts)
 end)
 
+-- (3.0.0) "Not a number" and "without end" may not be read back by the game (not tried there), and one such value could cost the
+-- whole saved file: every setting, customer and trip. They are taken out before the game saves; what they stood for is asked anew.
+local function readable(t, seen)
+	if seen[t] then return end
+	seen[t] = true
+	for k, v in pairs(t) do
+		if type(v) == "table" then readable(v, seen)
+		elseif type(v) == "number" then
+			local n = W.Num(v)
+			if not n or n == math.huge or n == -math.huge then t[k] = nil end
+		end
+		if k == math.huge or k == -math.huge then t[k] = nil end
+	end
+end
+
 W.On("PLAYER_LOGIN", function()
 	if not W.db then
+		savedLanguage()
 		W.InitDB()
 		pruneOldBuilds(W.db)
 	end
@@ -982,4 +1074,6 @@ W.On("PLAYER_LOGIN", function()
 		if not ok then W.Error("login", err) end
 	end
 	W.loggedIn = true
+	-- (asked for last: after all that the others save at logout)
+	W.On("PLAYER_LOGOUT", function() W.Safe("saved file", readable, type(WuberDB) == "table" and WuberDB or {}, {}) end)
 end)

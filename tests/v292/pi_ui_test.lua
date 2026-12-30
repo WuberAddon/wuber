@@ -18,7 +18,6 @@ local files = {
 	"ui_rider_done_test.lua",
 	"ui_rider_listbar_test.lua",
 	"ui_rider_searoute_test.lua",
-	"ui_whatsnew_test.lua",
 	"ui_window_test.lua",
 }
 for _, name in ipairs(files) do

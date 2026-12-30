@@ -126,7 +126,7 @@ test("xmas hat: overrides crown, VIG, badge, Pioneer emblem, GLOW UP; keeps BALL
 	DW.IsVig = function(k) return k == rKey end
 	local rs = (type(DW.Ruleset) == "function" and DW.Ruleset()) or "EU-PvE"
 	DW.PIONEERS = { riders = { [rs] = { TESTCHAR } }, drivers = {} }
-	DW.PioneerKind = function(k) return k == rKey and "rider" or nil end
+	DW.PioneerKind = function(k) return k == rKey and "rider" or k == (DW.myKey or DW.Key(BOB)) and "driver" or nil end
 	DW.BallerMark(TESTCHAR, "2")
 	-- Make driver herself a VIG + BALLER + GLOW UP tier 2
 	local myKey = DW.myKey or DW.Key(BOB)
@@ -148,15 +148,18 @@ test("xmas hat: overrides crown, VIG, badge, Pioneer emblem, GLOW UP; keeps BALL
 	DP.BallerSweep()
 	DP.GlowSweep()
 	DP.XmasSweep()
+	DW.Emblem.Sweep()
 	RP.Refresh()
 	RP.GlowSweep()
 	RP.XmasSweep()
 
-	ok(markOn(driver, TESTCHAR) ~= nil, "normal VIG crown shows on 23 Dec")
+	ok(markOn(driver, TESTCHAR) ~= nil, "their usual mark shows on 23 Dec")
 	ok(shadesOn(driver, TESTCHAR) ~= nil, "BALLER shades show on 23 Dec")
 	ok(hatOn(driver, TESTCHAR) == nil, "no Santa hat on 23 Dec")
-	ok(DP.SelfCrown() and DP.SelfCrown():IsShown(), "self crown shows on 23 Dec")
+	eq(DP.SelfCrown(), nil, "a VIG has no crown over their own head (3.0.0)")
 	ok(DP.GlowSelf() ~= nil, "self GLOW UP shows on 23 Dec")
+	local function selfEmblem() local h = DW.Emblem.SelfHolder() return h ~= nil and h:IsShown() == true end
+	ok(selfEmblem(), "self emblem shows on 23 Dec")
 	ok(RP.GlowCount() >= 1, "driver GLOW UP shows on rider screen on 23 Dec")
 
 	-- Switch to 24 Dec: Santa hat takes over!
@@ -167,7 +170,7 @@ test("xmas hat: overrides crown, VIG, badge, Pioneer emblem, GLOW UP; keeps BALL
 	w:advance(0.5)
 
 	-- Other Wuber player (TESTCHAR): crown & Pioneer suppressed, BALLER shades KEPT, Santa hat ABOVE shades
-	eq(markOn(driver, TESTCHAR), nil, "VIG crown suppressed on 24 Dec")
+	eq(markOn(driver, TESTCHAR), nil, "their usual mark is suppressed on 24 Dec")
 	eq(DW.Emblem.Kind(rKey), nil, "Pioneer emblem suppressed on 24 Dec")
 	local sh = shadesOn(driver, TESTCHAR)
 	local ht = hatOn(driver, TESTCHAR)
@@ -178,9 +181,11 @@ test("xmas hat: overrides crown, VIG, badge, Pioneer emblem, GLOW UP; keeps BALL
 	-- Non-Wuber stranger gets NO Santa hat
 	eq(hatOn(driver, "Stranger"), nil, "non-Wuber player does not get Santa hat")
 
-	-- Driver's own head: no hat (the game gives it no plate), so crown, GLOW UP and BALLER shades stay
-	ok(DP.SelfCrown() and DP.SelfCrown():IsShown(), "self crown stays on 24 Dec")
+	-- Driver's own head: no hat (the game gives it no plate), so crown, GLOW UP, emblem and BALLER shades stay
+	eq(DP.SelfCrown(), nil, "nor on 24 Dec")
 	ok(DP.GlowSelf() ~= nil, "self GLOW UP stays on 24 Dec")
+	DW.Emblem.Sweep()
+	ok(selfEmblem(), "self emblem stays on 24 Dec")
 	local selfSh = DP.BallerSelf()
 	ok(selfSh and selfSh:IsShown(), "self BALLER shades kept on 24 Dec")
 	eq(looseHat(driver), nil, "no hat that stands on the screen by itself")
@@ -194,8 +199,8 @@ test("xmas hat: overrides crown, VIG, badge, Pioneer emblem, GLOW UP; keeps BALL
 	DW.Fire("SETTINGS", "xmasHat")
 	w:advance(0.5)
 	eq(hatOn(driver, TESTCHAR), nil, "setting off hides plate Santa hat")
-	ok(markOn(driver, TESTCHAR) ~= nil, "setting off restores VIG crown")
-	ok(DP.SelfCrown() and DP.SelfCrown():IsShown(), "setting off restores self crown")
+	ok(markOn(driver, TESTCHAR) ~= nil, "setting off restores their usual mark")
+	eq(DP.SelfCrown(), nil, "nor with the setting off")
 	ok(DP.GlowSelf() ~= nil, "setting off restores self GLOW UP")
 
 	-- Restore
@@ -268,3 +273,4 @@ test("xmas hat: /wuber xmas (on/off/toggle), Settings toggle, and combat safety"
 	eq(#w.errors, 0, "no Lua errors: " .. table.concat(w.errors, "; "))
 	T.clean(w)
 end)
+

@@ -31,10 +31,21 @@ end
 
 local function near(a, b, eps) return math.abs(a - b) <= (eps or 1e-6) end
 
+-- (3.0.0) the art is drawn in pieces: where the whole art's upper left corner lies in the pane by one piece, and its scale
+local function originOf(wm, art, t)
+	local i
+	for q, f in ipairs(art.files) do if f == t:GetTexture() then i = q end end
+	ok(i, "a piece of this continent's art: " .. tostring(t:GetTexture()))
+	local l, r_, top, bottom = t:GetTexCoord()
+	local kx, ky = t:GetWidth() / ((r_ - l) * art.tw), t:GetHeight() / ((bottom - top) * art.th)
+	local col, row = (i - 1) % art.cols, math.floor((i - 1) / art.cols)
+	return t:GetLeft() - wm.view:GetLeft() - (col + l) * art.tw * kx, wm.view:GetTop() - t:GetTop() - (row + top) * art.th * ky, kx, ky
+end
+
 -- every node of both continents lands inside its crop, at the same art spot the projection says
 local function checkExact(W, Mod, wm, what)
 	local V = Mod.cache.views
-	local bad, n = {}, 0
+	local bad, n, origin = {}, 0, {}
 	for _, m in pairs(W.TAXI.nodes) do
 		local L = V[m[2]]
 		if L then
@@ -49,15 +60,22 @@ local function checkExact(W, Mod, wm, what)
 			local ru = L.u0 + (x - bx) / bw * (L.u1 - L.u0)
 			local rv = L.v0 + (y - by) / bh * (L.v1 - L.v0)
 			if not (near(ru, u) and near(rv, v)) then bad[#bad + 1] = m[1] .. " moved on the land" end
-			-- the art under it: tile 1's corner plus u * layer width at the tiles' scale
+			-- the art under it: every shown piece says the same corner, and that plus u * layer width is the spot
 			local box, art = wm.boxes[m[2]], L.art
 			if art then
-				local t = box.tiles[1]
 				local k = bw / ((L.u1 - L.u0) * art.lw)
-				local sx = wm.view:GetLeft() + x
-				local sy = wm.view:GetTop() - y
-				if not (near((sx - t:GetLeft()) / k, u * art.lw, 1e-3) and near((t:GetTop() - sy) / k, v * art.lh, 1e-3)) then
-					bad[#bad + 1] = m[1] .. " off its art"
+				local o = origin[m[2]]
+				if not o then
+					o = {}
+					origin[m[2]] = o
+					for _, t in ipairs(box.tiles) do if t:IsShown() then o[#o + 1] = { originOf(wm, art, t) } end end
+					ok(#o > 0, "pieces shown on " .. m[2])
+				end
+				for _, c in ipairs(o) do
+					if not (near(c[3], k, 1e-6) and near(c[4], k, 1e-6) and near((x - c[1]) / k, u * art.lw, 1e-3) and near((y - c[2]) / k, v * art.lh, 1e-3)) then
+						bad[#bad + 1] = m[1] .. " off its art"
+						break
+					end
 				end
 				if not near(bh / ((L.v1 - L.v0) * art.lh), k, 1e-6) then bad[#bad + 1] = "box " .. m[2] .. " stretched" end
 			end
@@ -134,11 +152,14 @@ test("r25 d: M1 - the sea is cut out: crops are the land's own shape, pushed WM.
 		ok(L.u0 >= math.min(0, u0) and L.u1 <= math.max(1, u1) and L.v0 >= math.min(0, v0) and L.v1 <= math.max(1, v1), WM.BOX[cont].name .. ": inside the art")
 		local bx, by, bw, bh = Mod.Box(cont)
 		ok(near(bw / bh, L.aspect, 1e-9), WM.BOX[cont].name .. ": the box has the land's aspect")
-		-- the clip frame is where the box says
-		local clip = Mod.cache.maps[holder].boxes[cont].clip
-		local view = Mod.cache.maps[holder].view
-		ok(near(clip:GetLeft() - view:GetLeft(), bx, 1e-6) and near(view:GetTop() - clip:GetTop(), by, 1e-6)
-			and near(clip:GetWidth(), bw, 1e-6), WM.BOX[cont].name .. ": its clip frame")
+		-- (3.0.0) the art covers the box and stands inside the card
+		local wm = Mod.cache.maps[holder]
+		local card, view, l, r_, t_, b = wm.card, wm.view, 1e9, -1e9, -1e9, 1e9
+		for _, t in ipairs(wm.boxes[cont].tiles) do
+			if t:IsShown() then l, r_, t_, b = math.min(l, t:GetLeft()), math.max(r_, t:GetRight()), math.max(t_, t:GetTop()), math.min(b, t:GetBottom()) end
+		end
+		ok(l >= card:GetLeft() - 0.01 and r_ <= card:GetRight() + 0.01 and t_ <= card:GetTop() + 0.01 and b >= card:GetBottom() - 0.01, WM.BOX[cont].name .. ": its art inside the card")
+		ok(l - view:GetLeft() <= math.max(bx, WM.AREA.x + 1) + 0.01 and view:GetTop() - t_ <= by + 0.01 and view:GetTop() - b >= by + bh - 0.01, WM.BOX[cont].name .. ": its art covers the box")
 	end
 	clean(w)
 end)
@@ -167,11 +188,12 @@ test("r25 d: M1 - CutEdge: each box's inner edge at the cut, its y range, pointi
 end)
 
 local function lum(t)
-	local r_, g, b = t:GetVertexColor()
-	return (r_ or 0) + (g or 0) + (b or 0)
+	local g = T.S[t].gradient
+	local c = g and g[2]
+	return (c[1] or c.r) + (c[2] or c.g) + (c[3] or c.b)
 end
 
-test("r25 d: M1 - where you are: your continent is brighter, named in violet, at the same scale as the other", function()
+test("r25 d: M1 - where you are: your continent is brighter, its name too, at the same scale as the other", function()
 	for _, case in ipairs({ { "Orgrimmar", "Horde", 1, 0 }, { "Stormwind", "Alliance", 0, 1 } }) do
 		local w, r, W, Mod, holder = setup({ spot = case[1], faction = case[2] })
 		Mod.Build(holder)
@@ -181,9 +203,10 @@ test("r25 d: M1 - where you are: your continent is brighter, named in violet, at
 		eq(Mod.cache.focus, me, case[1] .. ": the focus continent")
 		ok(V[me].focus and not V[other].focus, "flagged")
 		ok(lum(wm.boxes[me].tiles[1]) > lum(wm.boxes[other].tiles[1]), "your continent's art is brighter")
-		local gr, gg, gb = W.Theme.RGB("accent")
+		-- (3.0.0) by its strength, not by a colour: violet is what you can press, gold is for prices
+		local gr, gg, gb = W.Theme.RGB("white")
 		local lr, lg, lb = wm.boxes[me].label:GetTextColor()
-		ok(near(lr, gr) and near(lg, gg) and near(lb, gb), "its name in violet (design round 4: gold is for prices)")
+		ok(near(lr, gr) and near(lg, gg) and near(lb, gb), "its name in the brightest ink")
 		local mr = wm.boxes[other].label:GetTextColor()
 		ok(not near(mr, gr), "the other's name muted")
 		-- (round 26: no larger share for yours) one scale: the same pixels per yard on both continents
@@ -240,13 +263,14 @@ test("r25 d: M1 - bigger pins; price tags never overlap a pin, another tag or a 
 		end
 		for cont, box in pairs(wm.boxes) do
 			local l = box.label
-			local lr = { l:GetLeft(), l:GetBottom(), l:GetLeft() + math.min(box.clip:GetWidth() - 8, 120), l:GetTop() }
+			local lr = { l:GetLeft(), l:GetBottom(), l:GetRight(), l:GetTop() }
 			ok(not over(a.r, lr), "tag " .. i .. " clear of " .. Mod.WM.BOX[cont].name)
 		end
 		local inside = false
-		for _, box in pairs(wm.boxes) do
-			local c = R(box.clip)
-			if a.r[1] >= c[1] - 0.5 and a.r[3] <= c[3] + 0.5 then inside = true end
+		for cont in pairs(wm.boxes) do
+			local bx, _, bw = Mod.Box(cont)
+			bx = bx + wm.view:GetLeft()
+			if a.r[1] >= bx - 0.5 and a.r[3] <= bx + bw + 0.5 then inside = true end
 		end
 		ok(inside, "tag " .. i .. " inside a continent")
 	end

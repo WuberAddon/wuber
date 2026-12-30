@@ -1,7 +1,7 @@
 -- Wuber Lab (developer only, never ship): AutoLayout.lua, the first half of the Auto check's rows for the screens the layout
 -- check (tools/layout-check.lua) draws that the photo tour and AutoSteps*.lua did not: the extra tour screens of
 -- tests/layout/extra_screens.lua (tipcard ... inflight) and of f3_e, dec_q, d4_h and d4_c _screens.lua. AutoLayout2.lua has the
--- rest (sheet_states, f3_j, dec_n, dec_r, rem, d4_d, and pay_part last). Same ids, sides, views and titles as the layout check's,
+-- rest (sheet_states, dec_n, dec_r, rem, d4_d, and pay_part last). Same ids, sides, views and titles as the layout check's,
 -- and the same run / post / ready / wait / maxWait logic, so a screen has one look in both checks. lab/AUTO-COVERAGE.md has the table;
 -- tests/lessons/l26_lab_auto_coverage_test.lua keeps the two lists in step.
 --
@@ -76,7 +76,6 @@ do
 	local function allow(kind, screen, text, reason) ALLOW[#ALLOW + 1] = { kind = kind, screen = screen, text = text, reason = reason } end
 	allow("cut", "^tip_whole", '^"Aaaaaaaaaaaaaaa%-Bbbbbbbbbbbbbbbbbbb"', "the scene gives one rider a name too long for its place on purpose, to show the hover tip carrying the name whole")
 	allow("under", "^finding_grouped", "route", "Waiting for the driver: the route header sits at the radar's top left corner on purpose")
-	allow("under", "^confirm_dial_low", "destPin", "Confirm, the destination far to the top right of the map strip: the destination pin is part of the map the window's buttons lie on")
 	allow("under", "^raid", 'half under .-"%+%d+ more below"', "the raid page's scroll hint pill sits over the list's bottom edge on purpose (Raid.lua updateCue); the rows it covers are faded, the texts just past the view edge only touch it by a few pixels")
 	-- (worldmap_sea: tests/layout/allow.lua allows price tags beside pins, cut pin counts at the map edge and a tag over its
 	-- own pin. No allow here yet: in the fake game the row reports none of them, and an allow for the whole row would hide
@@ -148,9 +147,6 @@ MANUAL.wuberhour_pay = "The layout check injects a synthetic arrived WUBER HOUR 
 MANUAL.drive_wuberhour_card = "The layout check sets realm time to 16:15 to check the Drive tab's 4:15 WUBER HOUR Join today / Not today card at any hour of the day. "
 	.. "The real game only shows this card between 16:15 and 17:19 realm time when the driver has not enabled every-day WUBER HOUR. "
 	.. "In the real game the Auto check's a291_hour_console row (Auto291.lua) covers it: realm clock faked to 16:16, every day off."
-MANUAL.wuberhour_popup = "The layout check sets realm time to 16:15 to check the standalone 4:15 WUBER HOUR pop-up card at any hour of the day. "
-	.. "The real game only shows this pop-up between 16:15 and 17:19 realm time for a ready Warlock who has not enabled every-day WUBER HOUR. "
-	.. "In the real game the Auto check's a291_hour_popup row (Auto291.lua) covers it: realm clock faked to 16:16, every day off."
 MANUAL.mini_sg_empty_small = "The layout check stages the floating driving bar at Small size under the Arcane Plasma living skin with an empty queue to verify the Skip and Gift icon slots stay hidden while keeping their room. "
 	.. "Stays a hand step: switch to Arcane Plasma and Small driving bar with an empty queue and verify Main window keeps its width."
 MANUAL.mini_sg_rider_small = "The layout check stages the floating driving bar at Small size under the Arcane Plasma living skin with a synthetic queued rider to verify both Skip and Gift icon buttons fit cleanly. "
@@ -172,95 +168,26 @@ L.AutoLayoutKit = { NO_UNFOLD = NO_UNFOLD, screen = screen, tourScreen = tourScr
 
 local function homeWith(W)
 	W.db.coach = true
-	local Coach = mod(W, "UI.Coach") -- the first-open marks may be up already; tips start once they are done
+	local Coach = mod(W, "UI.Coach") -- (a page before this one may have started the guide)
 	if Coach and type(Coach.stopCoachForNow) == "function" then Coach.stopCoachForNow() end
-	if Coach and type(Coach.stopFrontDoorForNow) == "function" then Coach.stopFrontDoorForNow() end
-	if W.UI and type(W.UI.state) == "table" then W.UI.state.frontDoorTried = true end
 	W.UI.Show("home")
 	return true
 end
 
+-- Ride home for a shot that is judged alone: the big button and the small console of the driver shots before it step aside
+-- (the button's own saved choice, for this shot only). A tip or a map beside the window has no room next to them.
+local function homeAlone(w)
+	local Cast, DR, D = mod(w, "Drive.Cast"), w.Drive, w.Driver
+	local kept = Cast and type(Cast.btnDB) == "function" and Cast.btnDB()
+	if type(kept) == "table" then shotStub(kept, "shown", false) end
+	local ok = homeWith(w) -- (first: in the Drive tab's own place the button always shows)
+	if type(DR) == "table" and type(DR.Button) == "table" and type(DR.Button.Refresh) == "function" then DR.Button.Refresh() end
+	if type(D) == "table" and type(D.SyncMini) == "function" then D.SyncMini() end
+	return ok
+end
+
 local function refreshUI(w)
 	if type(w.UI.RefreshNow) == "function" then w.UI.RefreshNow() end
-end
-
--- (round 37, REV-r37-2) what the booking card's map strip draws for the route, in the strip's own units (x right, y down
--- from its top): the sheet's top (s.cardTop), the route header's box, the destination pin's, the you dot's, the driver
--- pins' and the route's two ends (ends: { from = {x, y}, to = {x, y} } as fractions, from W.Map.RouteOnPanel's calls)
-local function shown(f) return f and f.IsVisible and f:IsVisible() end
-local function stripBox(m, f)
-	if not (shown(m) and shown(f)) then return nil end
-	local me, fe = m:GetEffectiveScale(), f:GetEffectiveScale()
-	local ml, mt, fl, ft = m:GetLeft(), m:GetTop(), f:GetLeft(), f:GetTop()
-	if not (ml and mt and fl and ft) then return nil end
-	local l, t = (fl * fe - ml * me) / me, (mt * me - ft * fe) / me
-	local w, h = f:GetWidth() * fe / me, f:GetHeight() * fe / me
-	return { l = l, r = l + w, t = t, b = t + h }
-end
-local function stripBoxes(s, ends)
-	local m = s.map
-	local out = { cardTop = s.cardTop, header = stripBox(m, s.route), pin = stripBox(m, m.destPin), you = stripBox(m, m.me), drivers = {} }
-	for _, p in ipairs(m.pins or {}) do
-		local b = stripBox(m, p)
-		if b then out.drivers[#out.drivers + 1] = b end
-	end
-	if ends and ends.from and ends.to then
-		local w, h = m.mapW or m:GetWidth(), m.mapH or m:GetHeight()
-		out.from = { x = ends.from[1] * w, y = ends.from[2] * h }
-		out.to = { x = ends.to[1] * w, y = ends.to[2] * h }
-	end
-	return out
-end
-local function fmtBox(b) return b and string.format("x %d..%d y %d..%d", math.floor(b.l + 0.5), math.floor(b.r + 0.5), math.floor(b.t + 0.5), math.floor(b.b + 0.5)) or "none" end
-local function stripText(o)
-	local t = { "sheet top " .. tostring(o.cardTop), "header " .. fmtBox(o.header), "pin " .. fmtBox(o.pin), "you " .. fmtBox(o.you) }
-	for i, d in ipairs(o.drivers) do t[#t + 1] = "driver pin " .. i .. " " .. fmtBox(d) end
-	if o.from then t[#t + 1] = string.format("route (%d,%d) to (%d,%d)", math.floor(o.from.x + 0.5), math.floor(o.from.y + 0.5), math.floor(o.to.x + 0.5), math.floor(o.to.y + 0.5)) end
-	return table.concat(t, "; ")
-end
--- the problems: anything of the route under the sheet (y below its top) or in the header's box (1 px of rounding)
-local function stripProblems(o)
-	local bad, top, hd = {}, o.cardTop or 168, o.header
-	local function inHeader(b) return hd and b.l < hd.r - 1 and b.r > hd.l + 1 and b.t < hd.b - 1 and b.b > hd.t + 1 end
-	local function point(name, p)
-		if not p then return end
-		if p.y > top + 1 then bad[#bad + 1] = name .. " at y " .. math.floor(p.y + 0.5) .. " is under the sheet (top " .. top .. ")" end
-		if hd and p.x > hd.l + 1 and p.x < hd.r - 1 and p.y > hd.t + 1 and p.y < hd.b - 1 then bad[#bad + 1] = name .. " is in the route header" end
-	end
-	local function box(name, b)
-		if not b then return end
-		if b.b > top + 1 then bad[#bad + 1] = name .. " (" .. fmtBox(b) .. ") goes under the sheet (top " .. top .. ")" end
-		if inHeader(b) then bad[#bad + 1] = name .. " (" .. fmtBox(b) .. ") is in the route header (" .. fmtBox(hd) .. ")" end
-	end
-	box("the destination pin", o.pin)
-	box("the you dot", o.you)
-	for i, d in ipairs(o.drivers) do if inHeader(d) then bad[#bad + 1] = "driver pin " .. i .. " is in the route header" end end
-	point("the route's start", o.from)
-	point("the route's end", o.to)
-	return bad
-end
-
--- the strip drawn again with the route's ends recorded (W.Map.RouteOnPanel is put back at once): true, or the problems.
--- Folded only: unfolded the map is docked beside the sheet (nothing covers it)
-local function stripCheck(w, s, what)
-	if not (s and s.map) then return what .. ": no booking card" end
-	if s.wide then return true end
-	local Map, ends = w.Map, nil
-	local route = type(Map) == "table" and Map.RouteOnPanel
-	if type(route) == "function" and s.map:IsVisible() then
-		local HM = mod(w, "UI.Rider.HomeMap")
-		Map.RouteOnPanel = function(m, a, b, o)
-			if m == s.map and a then ends = { from = a, to = b } end
-			return route(m, a, b, o)
-		end
-		local ok = HM and pcall(HM.updateMap, s.map, w.UI.Drivers())
-		Map.RouteOnPanel = route
-		if not ok then return what .. ": the map strip could not be drawn" end
-	end
-	local o = stripBoxes(s, ends)
-	local bad = stripProblems(o)
-	if #bad > 0 then return what .. ": " .. table.concat(bad, "; ") .. " [" .. stripText(o) .. "]" end
-	return true
 end
 
 local function confirmSide(w)
@@ -277,7 +204,10 @@ screen({ id = "tipcard", side = "rider", unfold = true,
 	title = "Login tip card: the longest tip, in the phone",
 	need = gate("login tips (UI.Tips)", function(W) local T = mod(W, "UI.Tips") return T and type(T.ShowNow) == "function" end),
 	run = function(w)
-		homeWith(w)
+		homeAlone(w)
+		-- (the card waits while a rider is being summoned; the made-up riders of the driver pages before it are none)
+		if type(w.Drive) == "table" and type(w.Drive.Busy) == "function" then shotStub(w.Drive, "Busy", function() return false end) end
+		shotStub(w, "incoming", {})
 		local Tips = mod(w, "UI.Tips")
 		local TT = mod(w, "UI.TipTexts")
 		local id
@@ -307,7 +237,7 @@ screen({ id = "worldmap_sea", side = "rider", only = "unfolded",
 		local WM = mod(W, "UI.Rider.WorldMap")
 		return WM and type(WM.Show) == "function" and mod(W, "UI.Rider.SeaRoute")
 	end),
-	run = function(w) return homeWith(w) end,
+	run = homeAlone,
 	post = function(w)
 		local WM = mod(w, "UI.Rider.WorldMap")
 		-- a Horde crossing (Orgrimmar to Undercity: flight, then the zeppelin) so the cut-edge arrow is drawn
@@ -318,18 +248,18 @@ screen({ id = "worldmap_sea", side = "rider", only = "unfolded",
 		return true
 	end })
 
--- the Confirm screen's dial with a driver's own average as the wait: the tour's confirm shot, then Bob's beacon (to Ratchet)
--- carries 900 s (and 59 s) and he is ready (queue 0), so the dial shows it
+-- the Confirm screen's dial with a long and a short wait: the tour's confirm shot, then a summon takes 900 s (and 59 s) and
+-- Bob (to Ratchet) is ready (queue 0), so the dial shows it
 for _, secs in ipairs({ 900, 59 }) do
 	screen({ id = "confirm_avg" .. secs, side = "rider", unfold = true,
-		title = "Confirm: the Fly or summon dial with the driver's average summon of " .. secs .. " s",
+		title = "Confirm: the Fly or summon dial with a summon of " .. secs .. " s",
 		need = gate("booking card (UI.Rider.Booking, the tour's confirm)", function(W) return mod(W, "UI.Rider.Booking") and haveTour("confirm") end),
 		run = function(w)
 			local r = runOf("confirm")(w)
 			if r ~= true then return r end
 			local d = type(w.drivers) == "table" and w.drivers["bob stone"]
 			if not d then return "the tour has no Bob Stone" end
-			shotStub(d, "avgSummon", secs) -- this shot only: Bob is as before for the screens after it
+			shotStub(w, "SUMMON_SECS", secs) -- this shot only: as before for the screens after it
 			shotStub(d, "queue", 0)
 			shotStub(d, "state", "open")
 			-- the tour's spot has no flight time there (the dial stays hidden): 25 min, as a long flight
@@ -363,9 +293,9 @@ for _, secs in ipairs({ 45, 900 }) do
 		end })
 end
 
--- the usual summon said: on the rider's list (the tour's home shot, the open drivers sending 59 s and 900 s, nobody waiting)
+-- the usual summon is not said: on the rider's list (the tour's home shot, the open drivers sending 59 s and 900 s, nobody waiting)
 screen({ id = "home_usual", side = "rider", unfold = true,
-	title = "Rider home: open drivers' cards say Usually about 59 sec and Usually about 15 min",
+	title = "Rider home: open drivers who send their usual time (59 s, 15 min): their cards do not say it",
 	need = gate("driver cards (UI.Rider.Cards, the tour's home)", function(W) return mod(W, "UI.Rider.Cards") and haveTour("home") end),
 	run = function(w)
 		local r = runOf("home")(w)
@@ -387,7 +317,7 @@ screen({ id = "home_usual", side = "rider", unfold = true,
 -- the longest place (Feathermoon Stronghold), with two friends to bring, or with a 12-letter Warlock who summons
 for _, v in ipairs({ { "confirm_usual_long", 1, nil }, { "confirm_usual_summoner", 2, "Bartholomewx" } }) do
 	screen({ id = v[1], side = "rider", unfold = true,
-		title = "Confirm: the longest place and usually about 59 sec at the end of the grey line" .. (v[3] and ", a Warlock who summons" or ""),
+		title = "Confirm: the longest place, a driver who sends their usual time" .. (v[3] and ", a Warlock who summons" or ""),
 		need = gate("booking card (UI.Rider.Confirm, the tour's confirm)", function(W) return mod(W, "UI.Rider.Confirm") and haveTour("confirm") end),
 		run = function(w)
 			local r = runOf("confirm")(w)
@@ -407,7 +337,7 @@ for _, v in ipairs({ { "confirm_usual_long", 1, nil }, { "confirm_usual_summoner
 end
 
 -- (REV-r37-1) the tour's own Confirm shot (Mia Runner, to Undercity) with a flight time there known, the usual case in the game:
--- the dial shows, the sheet moves up and the route header sits on the map strip by the pin
+-- the dial shows (3.0.0: the narrow page has no map strip any more)
 screen({ id = "confirm_dial", side = "rider", unfold = true,
 	title = "Confirm: the booking card with the Fly or summon dial showing",
 	need = gate("booking card (UI.Rider.Confirm, the tour's confirm)", function(W) return mod(W, "UI.Rider.Confirm") and haveTour("confirm") end),
@@ -420,32 +350,7 @@ screen({ id = "confirm_dial", side = "rider", unfold = true,
 		local s = confirmSide(w)
 		if not (s and s.dial and s.dial:IsShown()) then return "the Fly or summon dial is not showing" end
 		return true
-	end,
-	-- (REV-r37-2) once the page has settled, folded: the strip's route above the sheet and out of the header
-	post = function(w) return stripCheck(w, confirmSide(w), "confirm_dial") end })
--- (REV-r37-2) the same with the destination low on the strip (x 0.5, y 0.99 of the rider's map): the sheet is lifted for the dial,
--- and the pin, the route and the you dot keep above it and out of the route header
-screen({ id = "confirm_dial_low", side = "rider", unfold = true,
-	title = "Confirm: the dial showing and the destination low on the map strip",
-	need = gate("booking card (UI.Rider.Confirm, the tour's confirm)", function(W) return mod(W, "UI.Rider.Confirm") and haveTour("confirm") end),
-	run = function(w)
-		local r = runOf("confirm")(w)
-		if r ~= true then return r end
-		if shotStub(w, "TravelSaved", function() return 1500, "same continent", true end) == false then return "no shot stub (L.PhotoKit)" end
-		w.UI.Show("confirm", "mia runner")
-		if w.UI.RefreshNow then w.UI.RefreshNow() end
-		local s = confirmSide(w)
-		local mapID = s and s.map and s.map.artFor
-		if not mapID then return "the map strip has no map" end
-		shotStub(w, "ExactPlace", function(name)
-			if name == "Undercity" then return { name = "Undercity", mapID = mapID, x = 0.5, y = 0.99 } end
-		end)
-		if w.UI.RefreshNow then w.UI.RefreshNow() end
-		if not (s.dial and s.dial:IsShown()) then return "the Fly or summon dial is not showing" end
-		return true
-	end,
-	post = function(w) return stripCheck(w, confirmSide(w), "confirm_dial_low") end })
-
+	end })
 -- (round 32, k4) the Waiting-for-the-driver screen with a rider in another group: the "You're in a group. Leave it so <driver>
 -- can invite you." line and its Leave button. The ride and the group answers are shot stubs here (the layout check leaves them in
 -- for the rest of its tour), put back before the next screen
@@ -492,6 +397,10 @@ screen({ id = "blocked_full", side = "driver", unfold = true, declares = NO_UNFO
 		w.Drive.Crew = function() return {} end
 		local okN, why = pcall(w.Drive.NonPayer, { name = "Dan Rider", key = "dan rider", state = "arrived", price = 5000, paid = 0, at = 0, tries = 1, caster = w.myKey })
 		w.Drive.Crew = keep
+		-- (3.0.0) the made-up rider is owed no whisper on how to pay by mail: the big button kept offering it for ten minutes after the test
+		local owing = {}
+		if type(w.Drive.MailOwed) == "function" then pcall(w.Drive.MailOwed, owing) end
+		for _, e in ipairs(owing) do if type(e.c) == "table" and e.c.key == "dan rider" then pcall(w.Drive.MailSent, e.c) end end
 		if not okN then return "the rider who left owing: " .. tostring(why) end
 		if not w.Drive.BlockEntry("dan rider") then return "the rider who left owing is not blocked" end
 		w.Driver.ShowScreen("blocked")
@@ -528,8 +437,8 @@ screen({ id = "settings_check_long", side = "settings", unfold = true,
 		return true
 	end })
 
--- (Regulars follow-up) the search "smaller payment": the tour's "price" search list is cut at the screen's height, and the Regulars
--- rows push "Count a smaller payment as paid" off it; this screen shows that row
+-- the search "smaller payment": the tour's "price" search list is cut at the screen's height, and
+-- "Count a smaller payment as paid" may stand below it; this screen shows that row
 screen({ id = "settings_search_pay", side = "settings", unfold = true,
 	title = "Settings search: \"smaller payment\"",
 	need = gate("the tour's settings", function() return haveTour("settings") end),
@@ -561,10 +470,10 @@ screen({ id = "confirm_dial_zeppelin", side = "rider", unfold = true,
 	run = function(w)
 		local r = runOf("confirm")(w)
 		if r ~= true then return r end
-		-- worked out from the flight paths (about), free, and time worth little: the zeppelin wins
+		-- worked out from the flight paths (about), free, and a dear summon: the zeppelin wins
 		if shotStub(w, "TravelSaved", function() return 1500, "by zeppelin", false end) == false then return "no shot stub (L.PhotoKit)" end
 		shotStub(w.UI, "FlightCostTo", function() return 0 end)
-		shotStub(w.db, "timeValue", 1)
+		if type(w.drivers["mia runner"]) == "table" then shotStub(w.drivers["mia runner"], "price", 60000) end
 		w.UI.Show("confirm", "mia runner")
 		if w.UI.RefreshNow then w.UI.RefreshNow() end
 		local s = confirmSide(w)
@@ -613,14 +522,14 @@ local function noAnswer(w)
 	local key = "wolfgangbert"
 	shotStub(DR, "Crew", function() return {} end)
 	shotStub(DR, "Roster", function() return { { name = "Wolfgangbert", key = key, class = "WARLOCK" } } end)
-	shotStub(DR, "offers", { [key] = { name = "Wolfgangbert", at = 0, state = "noapp" } })
+	shotStub(DR, "offers", { [key] = { name = "Wolfgangbert", at = type(GetTime) == "function" and GetTime() or 0, state = "noapp" } })
 	return true
 end
-local function rowCheck(rows, want)
+local function rowCheck(w, rows, want)
 	for _, r in ipairs(rows or {}) do
 		if type(r) == "table" and r.sub and r.IsShown and r:IsShown() and r.person then
 			local txt = r.sub:GetText() or ""
-			if txt ~= "No answer? Press Add anyway." then return "the row says: " .. txt end
+			if txt ~= w.Lf("No answer? Press %s.", w.L["Add anyway"]) then return "the row says: " .. txt end
 			if not (r.btn and r.btn:IsShown()) then return "no Add anyway button on the row" end
 			-- whole, inside the row and clear of the button (the frame edges, in screen units)
 			local sb, rb, sr, bl = r.sub:GetBottom(), r:GetBottom(), r.sub:GetRight(), r.btn:GetLeft()
@@ -636,7 +545,7 @@ local function rowCheck(rows, want)
 	return "no " .. want .. " row is showing"
 end
 screen({ id = "wizard_noanswer_long", side = "driver",
-	title = "Setup step 2: a 12-letter name with \"No answer\" and the Add anyway button",
+	title = "The setup: a 12-letter name with \"No answer\" and the Add anyway button",
 	need = gate("the tour's wizard_summoner", function() return haveTour("wizard_summoner") end),
 	run = function(w)
 		local r = runOf("wizard_summoner")(w)
@@ -648,24 +557,78 @@ screen({ id = "wizard_noanswer_long", side = "driver",
 		local ui = type(w.Driver) == "table" and w.Driver.ui
 		local s = type(ui) == "table" and type(ui.subs) == "table" and ui.subs.wizard
 		if not (type(s) == "table" and type(s.paint) == "function") then return "no setup screen" end
-		s.choice, s.step = "friends", 2
+		s.step = 1
 		s.paint()
-		return rowCheck(s.people and s.people.list, "setup")
+		return rowCheck(w, s.people and s.people.list, "setup")
 	end })
 screen({ id = "wizard_find_two_clickers", side = "driver",
-	title = "Setup step 2: Just me opens Find two clickers",
+	title = "The setup with nobody in the group: Invite a friend",
 	need = gate("the tour's wizard_summoner", function() return haveTour("wizard_summoner") end),
 	run = function(w)
 		local r = runOf("wizard_summoner")(w)
 		if r ~= true then return r end
+		shotStub(w, "IsWarlock", function() return true end) -- (a Warlock on their own)
+		shotStub(w.Drive, "IsWarlock", function() return true end)
+		shotStub(w.Drive, "Crew", function() return {} end)
 		if not w.UI.ShowDrive("wizard") then return "no setup screen" end
 		local ui = type(w.Driver) == "table" and w.Driver.ui
 		local s = type(ui) == "table" and type(ui.subs) == "table" and ui.subs.wizard
 		if not (type(s) == "table" and type(s.paint) == "function") then return "no setup screen" end
-		s.choice, s.step = "solo", 2
+		s.step = 1
 		s.paint()
 		return true
 	end })
+-- (3.0.0) tests/v3_crew/tour.lua: Find clickers. Nothing is sent: Net.Clickers only says what these rows are about.
+do
+	local function const(v) return function() return v end end
+	local function asking(w, on)
+		local cl, dr = w.Clickers, w.Drive
+		if shotStub(cl, "Ask", function(want) on = want ~= false return true end) == false then return "no shot stub (L.PhotoKit)" end
+		shotStub(cl, "Asking", function() return on end)
+		shotStub(cl, "MinutesLeft", function() if on then return 25, 2 end end)
+		shotStub(cl, "CanAsk", const(true))
+		shotStub(cl, "Missing", const(2))
+		shotStub(cl, "Here", const("Undercity"))
+		shotStub(cl, "Offers", const({}))
+		shotStub(cl, "AvailList", const({ { key = "bea jones", name = "Bea Jones", place = "Undercity", mapID = 0, age = 40, here = true },
+			{ key = "cal reed", name = "Cal Reed", place = "Undercity", mapID = 0, age = 90, here = true },
+			{ key = "dan moor", name = "Dan Moor", place = "Orgrimmar", mapID = 0, age = 20, here = false } }))
+		shotStub(w, "IsWarlock", const(true)) -- (a Warlock on their own)
+		shotStub(dr, "IsWarlock", const(true))
+		shotStub(dr, "Crew", const({}))
+		shotStub(dr, "IsCaptain", const(true))
+		shotStub(dr, "Mode", const("sell"))
+		shotStub(dr, "CrewHere", const(1))
+		shotStub(dr, "InviteClicker", const(true))
+		return true
+	end
+	local function row(id, title, page) screen({ id = id, side = "driver", title = title,
+		need = gate("the tour's wizard_summoner, and Find clickers (Net.Clickers)", function(W)
+			return haveTour("wizard_summoner") and type(W.Clickers) == "table" and type(W.Clickers.MinutesLeft) == "function"
+				and W.Mod("UI.Driver.FindClickers").page ~= nil
+		end),
+		run = function(w)
+			local r = runOf("wizard_summoner")(w)
+			if r ~= true then return r end
+			r = asking(w, page == "find")
+			if r ~= true then return r end
+			if page == "crew" then shotStub(w, "Advanced", const(false)) end
+			w.Mod("UI.Driver.FindClickers").page.invited = {}
+			if page ~= "wizard" then
+				if not w.Driver.ShowScreen(page) then return "no page" end
+				w.Driver.Refresh(true)
+				return true
+			end
+			if not w.UI.ShowDrive("wizard") then return "no setup screen" end
+			local v = w.Mod("UI.Driver.Wizard").view
+			v.step = 1
+			v.paint()
+			return v.can:IsShown() and true or "no button Find clickers"
+		end }) end
+	row("crew_find", "Your crew while clickers are missing: Find clickers", "crew")
+	row("wizard_find_clickers", "The setup of a Warlock on their own: Find clickers under Invite a friend", "wizard")
+	row("find_clickers", "Find clickers: Wuber is asking, three can click", "find")
+end
 screen({ id = "console_crew_short", side = "driver",
 	title = "Ready card: 1 clicker to go",
 	need = gate("the tour's wizard_summoner", function() return haveTour("wizard_summoner") end),
@@ -716,7 +679,7 @@ screen({ id = "crew_noanswer_long", side = "driver",
 				for _, r in ipairs(s[key].list) do rows[#rows + 1] = r end
 			end
 		end
-		return rowCheck(rows, "crew")
+		return rowCheck(w, rows, "crew")
 	end })
 
 -- (AUD-168) busy driver cards with the longest sub line ("To Feathermoon Stronghold · Summoned by Bartholomewx") beside the amber
@@ -790,99 +753,13 @@ screen({ id = "home_search_long", side = "rider", unfold = true,
 		return true
 	end })
 
--- Wuber 2.4, part 6: mid-flight offer card with 6 min left to the longest flight point and 123g 45s 67c.
--- (the flight map's own point names when it is open, else the longest place Wuber knows: the Lab never opens the flight map)
-do
-	local saved = {}
-	local function stub(tbl, key, val)
-		if saved[tbl] == nil then saved[tbl] = {} end
-		if saved[tbl][key] == nil then saved[tbl][key] = { had = tbl[key] ~= nil, val = tbl[key] } end
-		return shotStub(tbl, key, val)
-	end
-	local function restoreAll()
-		for tbl, keys in pairs(saved) do
-			for key, rec in pairs(keys) do tbl[key] = rec.had and rec.val or nil end
-		end
-		saved = {}
-	end
-	-- Wuber's own check of the offer card with W.OnTaxi said to be false (hides it) or true, put back at once
-	local function withOnTaxi(w, IF, value)
-		local orig = w.OnTaxi
-		w.OnTaxi = function() return value end
-		local ok, err = pcall(function()
-			IF.Hide()
-			IF.Check()
-		end)
-		w.OnTaxi = orig
-		if not ok then error(err, 0) end
-	end
-	local function hideOffer(w)
-		restoreAll()
-		local IF = mod(w, "UI.InFlight")
-		if IF then pcall(withOnTaxi, w, IF, false) end
-	end
-	screen({ id = "inflight", side = "rider", unfold = true,
-		title = "Mid-flight offer: card with longest place name and longest price text",
-		need = gate("mid-flight offer (UI.InFlight)", function(W)
-			local IF = mod(W, "UI.InFlight")
-			return IF and type(IF.Check) == "function" and type(IF.Hide) == "function"
-		end),
-		run = function(w)
-			saved = {}
-			local IF = mod(w, "UI.InFlight")
-			homeWith(w)
-			local bestPlace
-			local okN, numNodes = pcall(function() return type(NumTaxiNodes) == "function" and NumTaxiNodes() or 0 end)
-			if not okN or type(numNodes) ~= "number" then numNodes = 0 end
-			for i = 1, numNodes do
-				local okT, raw = pcall(TaxiNodeName, i)
-				if okT and type(raw) == "string" and raw ~= "" then
-					local place = (type(w.FLY) == "table" and type(w.FLY.NodePlace) == "function" and w.FLY.NodePlace(raw))
-						or raw:match("^([^,]+)") or raw
-					place = place:match("^%s*(.-)%s*$")
-					if place ~= "" and (not bestPlace or #place > #bestPlace) then bestPlace = place end
-				end
-			end
-			bestPlace = bestPlace or "Feathermoon Stronghold" -- (no flight map open: the longest place Wuber knows)
-			undo(function() hideOffer(w) end)
-			pcall(withOnTaxi, w, IF, false)
-			if stub(w, "OnTaxi", function() return true end) == false then
-				restoreAll()
-				return "no shot stub (L.PhotoKit)"
-			end
-			stub(w, "FlightLeft", function() return 372, bestPlace end)
-			local now = K.now()
-			stub(w.UI, "Drivers", function()
-				return { {
-					name = "Wolfgangbert", short = "Wolfgangbert", key = "inflight demo", dest = bestPlace, price = 1234567,
-					state = "open", queue = 0, team = 3, service = "Wolfgangbert's Rides", heard = now,
-				} }
-			end)
-			if w.ride ~= nil then stub(w, "ride", nil) end
-			if type(w.db) == "table" then
-				if w.db.flightOffers == false then stub(w.db, "flightOffers", true) end
-				if w.db.midFlight == false then stub(w.db, "midFlight", true) end
-			end
-			local shownOk = IF.Check()
-			if not shownOk then
-				local why = type(IF.Why) == "function" and IF.Why() or "unknown"
-				hideOffer(w)
-				-- with no room beside Wuber's window the card rightly waits: the shot is the phone alone
-				if tostring(why):find("no room beside", 1, true) then return true end
-				return "the mid-flight offer card did not show: " .. tostring(why)
-			end
-			return true
-		end,
-		hide = function() hideOffer(L.W()) end })
-end
-
 ---------------------------------------------------------------------------
 -- tests/layout/f3_e_screens.lua: the game's word on a rider's summon (console_summon_long, console_summon_seen, float_summon_held,
 -- and #394's console_summon_mana, _clickers, _moving, _mounted, _dead)
 ---------------------------------------------------------------------------
 
 do
-	local TITLE = "Wolfgangbert has a summon waiting"
+	local TITLE = "%s has a summon waiting" -- (drawn in the client's own words)
 	local SUB = "no second summon while it is up: it would waste a Soul Shard"
 	local function haveSummonWord(W)
 		local DR, D = W.Drive, W.Driver
@@ -902,14 +779,15 @@ do
 				if type(c) == "table" and c.state == "joined" then c.name = "Wolfgangbert Rider" end
 			end
 		end
-		shotStub(dr, "Plan", function() return { marks = {}, color = "wait", title = TITLE, sub = SUB } end)
+		local line = w.Lf(TITLE, "Wolfgangbert")
+		shotStub(dr, "Plan", function() return { marks = {}, color = "wait", title = line, sub = w.L[SUB] } end)
 		if type(dr.Button) == "table" and type(dr.Button.Refresh) == "function" then dr.Button.Refresh() end
 		local d = w.Driver
 		if type(d.RefreshNow) == "function" then d.RefreshNow() elseif type(d.Refresh) == "function" then d.Refresh(true) end
 		-- the scene checks itself: the button shows the guard's line (a shot of something else would prove nothing)
 		local b = dr.button
 		local title = type(b) == "table" and type(b.title) == "table" and b.title:GetText() or nil
-		if title ~= TITLE then return "the big button does not show the guard's line: " .. tostring(title) end
+		if title ~= line then return "the big button does not show the guard's line: " .. tostring(title) end
 		return true
 	end
 	-- a console row that shows the declined words (whole or a shorter form), or nil
@@ -965,9 +843,6 @@ do
 			title = "Floating button + console: a rider has a summon waiting; a row that declined",
 			need = gate("the game's summon word (Drive.SummonSeen, Drive.SummonHeld, the tour's float_summon_sent)", function(W) return haveSummonWord(W) and haveTour("float_summon_sent") end),
 			run = function(w)
-				-- the mid-flight card (an earlier scene's) can be left up; it is no part of this shot
-				local IF = mod(w, "UI.InFlight")
-				if IF and type(IF.Hide) == "function" then pcall(IF.Hide) end
 				local r = runOf("float_summon_sent")(w)
 				if r ~= true then return r end
 				return dress(w, false)
@@ -1144,13 +1019,16 @@ do
 		if settled and ui.tabbar:IsShown() and (ui.tabbar:GetAlpha() or 1) > 0.01 and ui.barP ~= 1 then return "the tab bar still shows" end
 		if not (s.back and s.back:IsVisible()) then return "the ride page has no back chevron" end
 		-- (2.6.0 look) the pay look's status bar sits in the pay card under the tip row, not at the foot
-		if settled and s.mode == "pay" then
+		if settled and s.mode == "pay" then -- (2.9)
 			if not (s.pay:IsVisible() and s.action:GetBottom() >= s.pay:GetBottom() and s.action:GetTop() <= s.pay:GetTop()) then
 				return "the status bar is not in the pay card"
 			end
 		elseif settled then
-			local foot = s.action:GetBottom() - ui.win:GetBottom()
-			if math.abs(foot - w.Theme.MAIN.foot) > 1 then return "the main button is not at the phone's foot: " .. tostring(foot) end
+			-- (3.0.0: after the landing BALLER MODE is the lowest; a stranger's trade hides it and keeps its place)
+			local low = s.ballerBtn and s.ballerBtn:IsVisible() and s.ballerBtn or s.under and s.under:IsVisible() and s.under or s.action
+			local foot = low:GetBottom() - ui.win:GetBottom()
+			local pad = s.column and w.Theme.Look and w.Theme.Look("pad.page") or w.Theme.MAIN.foot -- (3.0.0: as far from the edge as the look says)
+			if math.abs(foot - pad) > 1 then return "the main button is not at the phone's foot: " .. tostring(foot) end
 		end
 		return true
 	end

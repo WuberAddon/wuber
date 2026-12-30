@@ -1,7 +1,7 @@
 -- p242 r2 group A (H24-07, the author said yes for 2.4.2): Help unfolded used the folded 360-wide page on the left and
 -- left the right of the unfolded pane empty. Promise swept: unfolded, the Help page's title, cards, text, address box and
 -- end rows use the whole unfolded pane (the same 16 margins as folded), the text wraps again to the new width (nothing
--- cut: each paragraph's height fits its lines), the scroll reaches the "Report a bug" row and the footer, folded Help is
+-- cut: each paragraph's height fits its lines), the scroll reaches the "Send feedback" row and the footer, folded Help is
 -- unchanged, and folding or unfolding with Help open lays it out both ways. Words are never shortened.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
@@ -13,6 +13,7 @@ local function setup(wide)
 	T.settle(w)
 	w:advance(5)
 	c.W.db.coach = true
+	c.env.WuberHelperData = {} -- (the Wuber Helper runs: Help has its row "Got an idea?")
 	local UI = c.W.UI
 	UI.Toggle(true)
 	w:advance(3)
@@ -30,7 +31,7 @@ local function fit(UI, label, paneW)
 	for i, card in ipairs(st.cards) do
 		eq(card:GetWidth(), want, label .. ": card " .. i .. " is the pane less the margins")
 	end
-	eq(st.bugRow:GetWidth(), want, label .. ": the Report a bug row is the pane less the margins")
+	eq(st.feedbackRow:GetWidth(), want, label .. ": the Send feedback row is the pane less the margins")
 	-- every paragraph runs to the new margin and its height holds its lines
 	local widest = 0
 	for _, e in ipairs(st.texts) do
@@ -39,12 +40,12 @@ local function fit(UI, label, paneW)
 		ok(e.h >= e.lines * e.px, label .. ": height holds the lines: " .. e.text:sub(1, 24))
 	end
 	ok(widest >= want - 140, label .. ": text uses the width (widest room " .. widest .. ")")
-	-- the scroll reaches the end: the page height less the view is the scroll range, and the Report a bug row ends inside it
+	-- the scroll reaches the end: the page height less the view is the scroll range, and the Send feedback row ends inside it
 	local clipH = st.clip:GetHeight()
 	eq(st.scrollMax, math.max(0, st.height - clipH), label .. ": the scroll range follows the page")
-	local _, _, _, _, oy = st.bugRow:GetPoint(1)
-	ok(-oy + st.bugRow:GetHeight() <= st.height, label .. ": the Report a bug row is inside the page")
-	ok(st.bug:IsVisible(), label .. ": Report a bug shows")
+	local _, _, _, _, oy = st.feedbackRow:GetPoint(1)
+	ok(-oy + st.feedbackRow:GetHeight() <= st.height, label .. ": the Send feedback row is inside the page")
+	ok(st.feedback:IsVisible(), label .. ": Send feedback shows")
 end
 
 test("p242 r2a: H24-07: unfolded Help uses the whole unfolded pane, wraps again, scrolls to the end", function()
@@ -90,7 +91,7 @@ test("p242 r2a: the footer shows in both widths", function()
 		local w, c, UI = setup(wide)
 		UI.OpenHelp("settings")
 		w:advance(2)
-		ok(#c:findText("never sends anything in chat without your click", false, true) > 0, "footer shown, wide=" .. tostring(wide))
+		ok(#c:findText("Wuber answers riders and thanks your driver for you", false, true) > 0, "footer shown, wide=" .. tostring(wide))
 		T.clean(w)
 	end
 end)

@@ -87,7 +87,10 @@ test("r50 c H24-11: a rider known only from the rank count is hidden in the repo
 	local W = r.W
 	local c = W.Char()
 	c.rank = { n = 1, seen = { Zandrilla = 99999 } }
-	local text = W.UI.Bug.Report("Zandrilla whispered me")
+	W.Error("test", "Zandrilla whispered me")
+	W.lastError = nil
+	local text = W.UI.Bug.Report()
+	ok(text:find("whispered me", 1, true), "control: the line is there")
 	ok(not text:find("Zandrilla", 1, true), "the rank-only name is in the report")
 	T.clean(w)
 end)
@@ -100,7 +103,9 @@ test("r50 c H24-11 guard: a favourite's name is still hidden and the note's othe
 	local W = r.W
 	W.db.favs = W.db.favs or {}
 	W.db.favs["Quinnary-Argent"] = true
-	local text = W.UI.Bug.Report("Quinnary-Argent failed my request")
+	W.Error("test", "Quinnary-Argent failed my request")
+	W.lastError = nil
+	local text = W.UI.Bug.Report()
 	ok(not text:find("Quinnary", 1, true), "the favourite's name is in the report")
 	ok(text:find("failed my request", 1, true), "the note's words stay")
 	T.clean(w)

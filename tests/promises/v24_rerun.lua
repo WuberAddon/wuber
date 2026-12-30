@@ -37,9 +37,9 @@ return function(Hunt)
 	end
 	local function noCombat(ctx) if ctx.me.player.combat then ctx:na("in combat") end end
 	local function closeNotes(ctx)
-		-- the What's new card / simpler note can take the first tap (older saved data): close what is over the page
+		-- the simpler note can take the first tap (older saved data): close what is over the page
 		for _, pat in ipairs({ "^Got it$", "^Close$", "^Skip$" }) do
-			if find(ctx, "What's new") or find(ctx, "simpler now") then press(ctx, pat, { wait = 0.5 }) end
+			if find(ctx, "simpler now") then press(ctx, pat, { wait = 0.5 }) end
 		end
 	end
 

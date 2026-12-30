@@ -18,7 +18,8 @@ test("sound master: fresh saved data defaults soundMaster=false and leadSound=tr
 	eq(W.DEFAULTS.leadSound, true, "W.DEFAULTS.leadSound is true")
 	eq(W.db.soundMaster, false, "fresh W.db.soundMaster is false")
 	eq(W.db.leadSound, true, "fresh W.db.leadSound is true")
-	eq(W.SOUND.lead, 278769, "W.SOUND.lead is 278769")
+	ok(W.SOUND.lead:find("chat_lead.ogg", 1, true), "the ping is Wuber's own sound (3.0.0)")
+	eq(W.SOUND_ELSE.lead[1], 278769, "and the game's 278769 where the file will not play")
 	T.clean(w)
 end)
 
@@ -34,7 +35,7 @@ test("sound master: soundMaster true sends Master channel for names and bare ids
 		W.Sound(which)
 		eq(#c.sounds, n0 + 1, "soundMaster=false plays " .. tostring(which))
 		eq(c.sounds[n0 + 1], W.SOUND[which] or which, "recorded id matches " .. tostring(which))
-		eq(c.soundChannels and c.soundChannels[n0 + 1], nil, "soundMaster=false passes no channel for " .. tostring(which))
+		eq(c.soundChannels[n0 + 1], type(W.SOUND[which]) == "string" and "SFX" or nil, "soundMaster=false: the effects' channel for " .. tostring(which))
 	end
 
 	-- Guard: soundMaster missing (nil) -> no channel argument
@@ -43,7 +44,7 @@ test("sound master: soundMaster true sends Master channel for names and bare ids
 		local n0 = #c.sounds
 		W.Sound(which)
 		eq(#c.sounds, n0 + 1, "soundMaster=nil plays " .. tostring(which))
-		eq(c.soundChannels and c.soundChannels[n0 + 1], nil, "soundMaster=nil passes no channel for " .. tostring(which))
+		eq(c.soundChannels[n0 + 1], type(W.SOUND[which]) == "string" and "SFX" or nil, "soundMaster=nil: the effects' channel for " .. tostring(which))
 	end
 
 	-- soundMaster true -> every call passes "Master"
@@ -76,14 +77,23 @@ test("sound master: lead plays 278769 when playable and falls back to ping when 
 	local w, c = newClient()
 	local W = c.W
 	W.db.sound = true
+	local playFile = c.env.PlaySoundFile
 
 	for _, master in ipairs({ false, true }) do
 		local wantChan = master and "Master" or nil
 		local tag = master and "master=true" or "master=false"
 		W.db.soundMaster = master
 
-		-- Playable: only 278769
+		-- Wuber's own file plays: nothing else
 		c.noSound = {}
+		local own = #c.sounds
+		W.Sound("lead")
+		eq(#c.sounds, own + 1, tag .. " the file plays once")
+		eq(c.sounds[own + 1], W.SOUND.lead, tag .. " it is the file")
+		eq(c.soundChannels[own + 1], master and "Master" or "SFX", tag .. " its channel")
+
+		-- (from here on the game refuses the file)
+		c.env.PlaySoundFile = function() return false end
 		local n0 = #c.sounds
 		W.Sound("lead")
 		eq(#c.sounds, n0 + 1, tag .. " playable lead plays once")
@@ -120,6 +130,7 @@ test("sound master: lead plays 278769 when playable and falls back to ping when 
 		eq(#c.sounds, n3 + 1, tag .. " erroring lead falls back to ping")
 		eq(c.sounds[n3 + 1], W.SOUND.ping, tag .. " erroring lead fallback is ping")
 		eq(c.soundChannels and c.soundChannels[n3 + 1], wantChan, tag .. " erroring lead fallback channel")
+		c.env.PlaySoundFile = playFile
 	end
 
 	T.clean(w)

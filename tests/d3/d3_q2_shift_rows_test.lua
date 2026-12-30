@@ -6,7 +6,7 @@ local test, eq, ok = T.test, T.eq, T.ok
 local ROOM = tonumber(os.getenv("Q2ROOM") or "") or 444
 local function plain(s) return (tostring(s or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 
-test("d3 q2: the Shift complete sheet with three helpers shows three rows, no '+1 more', and Fair split sits 12 under the tiles", function()
+test("d3 q2: the Shift complete sheet with three helpers shows three rows, no '+1 more', and Fair split stands clear under the tiles", function()
 	local w = T.newWorld()
 	local a = T.driver(w, T.ANITA, { spot = "Undercity" })
 	w:advance(15)
@@ -19,7 +19,7 @@ test("d3 q2: the Shift complete sheet with three helpers shows three rows, no '+
 	D.lastShift = { rides = 9, copper = 48000, tips = 3000, open = 7200, crewRides = 2, crewCopper = 10000, at = 1,
 		cut = { rows = rows, rule = "clicks", pct = 40 } }
 	-- the folded phone: the card may reach 444 units up from the root's bottom edge (the status strip's bottom less 10)
-	W.UI.EnsureTab("Drive")
+	T.openDrive(a)
 	local sb, root = D.ui.console.statusBox, D.ui.root
 	sb.GetBottom = function() return ROOM + 10 end
 	root.GetBottom = function() return 0 end
@@ -30,13 +30,10 @@ test("d3 q2: the Shift complete sheet with three helpers shows three rows, no '+
 	for _, l in ipairs(s.split.lines) do if l.name:IsShown() then shown = shown + 1 end end
 	eq(shown, 3, "three rows")
 	ok(not plain(s.split.rule.wuberText):find("more in Earnings", 1, true), "no '+N more': " .. plain(s.split.rule.wuberText))
-	-- the heading is 12 under the lowest tile that shows
-	local low = 0
-	for _, t in ipairs(s.tiles) do
-		if t:IsShown() then local _, _, _, _, y = t:GetPoint(1); low = math.max(low, -y + t:GetHeight()) end
-	end
-	local _, _, _, _, hy = s.split.head:GetPoint(1)
-	eq(-hy - low, 12, "Fair split is 12 under the tiles")
+	-- all three are in sight without scrolling, and the heading is clear of the tiles
+	local scroll = s.frame.column.scroll
+	ok(s.split.lines[3]:GetBottom() >= scroll:GetBottom() - 0.5, "the third row is in sight")
+	for _, t in ipairs(s.tiles) do ok(not t:IsShown() or s.split.head:GetTop() <= t:GetBottom() - 8, "Fair split is clear of " .. t.label:GetText()) end
 	s.frame:Close(true)
 	T.clean(w)
 end)

@@ -115,7 +115,7 @@ test("dec q: a rider who walks out owing is on the mail list; \"you can still pa
 	ok(DR.BlockEntry("dan miller"), "blocked as before")
 	local rec = DR.MailRecord(DAN)
 	ok(rec, "on the mail list")
-	eq(rec.due, 5000, "what he owes")
+	eq(rec.due, 10000, "what he owes")
 	eq(rec.payto, ANA, "who he was summoned by, the whole name")
 	eq(DR.MailNote(DAN), nil, "no note without a mail")
 	-- the whisper is owed, not sent
@@ -124,12 +124,12 @@ test("dec q: a rider who walks out owing is on the mail list; \"you can still pa
 		if p.kind == "mailpay" then owedKind = p end
 	end
 	ok(owedKind, "one of the whispers this window owes")
-	eq(DR.Text("mailpay", owedKind.c), "You can still pay by mail, Dan: send 50s to Ana Smith by mail, subject Wuber.", "the line")
+	eq(DR.Text("mailpay", owedKind.c), "You can still pay by mail, Dan: send 1g to Ana Smith by mail, subject Wuber.", "the line")
 	eq(mailWhispers(w), 0, "nothing is whispered by itself")
 	w:advance(20)
 	eq(mailWhispers(w), 0, "nor later, without a click")
 	local p = DR.Plan()
-	ok(p.macrotext and p.macrotext:find("/w Dan-Miller You can still pay by mail, Dan: send 50s to Ana Smith by mail, subject Wuber.", 1, true),
+	ok(p.macrotext and p.macrotext:find("/w Dan-Miller You can still pay by mail, Dan: send 1g to Ana Smith by mail, subject Wuber.", 1, true),
 		"the big button's click carries it: " .. tostring(p.macrotext))
 	ok(tostring(p.say):find("how to pay by mail", 1, true), "the button says what the click does: " .. tostring(p.say))
 	press(ana)
@@ -150,12 +150,12 @@ test("dec q: a mail with money from a rider who left owing adds a note and an al
 	local DR = ana.W.Drive
 	local rides, copper = DR.session.rides, DR.session.copper
 	local paidBefore, alertsBefore = fired(ana, "DRIVE_PAID"), fired(ana, "DRIVE_ALERT")
-	w:mail(ana, { sender = DAN, money = 5000, subject = "Wuber" })
+	w:mail(ana, { sender = DAN, money = 10000, subject = "Wuber" })
 	w:advance(2)
 	eq(DR.MailNote(DAN), nil, "a mail is only seen at an open mailbox")
 	w:openMailbox(ana)
 	w:advance(1)
-	local want = "Mail seen: 50s from Dan, " .. day(ana) .. "."
+	local want = "Mail seen: 1g from Dan, " .. day(ana) .. "."
 	eq(DR.MailNote(DAN), want, "the note")
 	local n, args = fired(ana, "DRIVE_ALERT")
 	eq(n, alertsBefore + 1, "the driver is told once")
@@ -169,7 +169,7 @@ test("dec q: a mail with money from a rider who left owing adds a note and an al
 	eq(DR.session.rides, rides, "no ride counted")
 	eq(DR.session.copper, copper, "no money counted")
 	ok(DR.BlockEntry("dan miller"), "still blocked: the driver decides")
-	eq(DR.MailRecord(DAN).due, 5000, "still owing on the list")
+	eq(DR.MailRecord(DAN).due, 10000, "still owing on the list")
 	ok(not want:lower():find("paid", 1, true), "the note never says paid")
 	-- the customer book lists him for the note alone, and his row would show it
 	local found
@@ -238,15 +238,15 @@ test("dec q: a rider who does not owe gets no note; one still on a row who owes 
 	local owes = DR.customers["dan miller"]
 	ok(owes, "Dan has a row")
 	eq(owes.state, "arrived", "he is here and has not paid")
-	eq(DR.Due(owes), 5000, "the fare is due")
+	eq(DR.Due(owes), 10000, "the fare is due")
 	local paidBefore = fired(ana, "DRIVE_PAID")
-	w:mail(ana, { sender = DAN, money = 5000, subject = "Wuber" })
+	w:mail(ana, { sender = DAN, money = 10000, subject = "Wuber" })
 	w:mail(ana, { sender = BEA, money = 70000, subject = "a gift" }) -- somebody who owes nothing
 	w:openMailbox(ana)
 	w:advance(1)
 	eq(DR.MailNote(BEA), nil, "somebody who owes nothing: their mail is their own business")
 	eq(DR.MailRecord(BEA), nil)
-	local want = "Mail seen: 50s from Dan, " .. day(ana) .. "."
+	local want = "Mail seen: 1g from Dan, " .. day(ana) .. "."
 	eq(DR.MailNote(DAN), want, "the rider who owes")
 	local lines = {}
 	ana.W.Driver.CustomerTip(owes, lines)
@@ -255,7 +255,7 @@ test("dec q: a rider who does not owe gets no note; one still on a row who owes 
 	w:advance(5)
 	eq(owes.state, "arrived", "the row is still unpaid")
 	eq(owes.paid or 0, 0, "nothing was counted as paid")
-	eq(DR.Due(owes), 5000, "the fare is still due")
+	eq(DR.Due(owes), 10000, "the fare is still due")
 	eq(fired(ana, "DRIVE_PAID"), paidBefore, "no payment was recorded")
 	-- the driver's own click settles it, by hand (so no raincheck, as before)
 	DR.MarkPaid(owes)

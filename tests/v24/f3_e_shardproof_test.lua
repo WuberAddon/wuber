@@ -21,7 +21,7 @@ local function setup(worldOpts)
 	w:advance(1)
 	local DR = lock.W.Drive
 	DR.SetOpen(true)
-	DR.SetOpt("takeNextRider", false) -- (on, the END fact is said twice on purpose)
+	DR.TakesNext = function() return false end -- stub: (else the END fact is said twice on purpose)
 	w:advance(2)
 	w:addBot("Dan Moss", { spot = "Orgrimmar", acceptsSummon = false })
 	w:botWhisper("Dan Moss", lock, "summon pls")

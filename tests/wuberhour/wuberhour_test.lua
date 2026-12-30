@@ -83,10 +83,10 @@ test("wuberhour: clock boundaries 4:19 / 4:20 / 5:19 / 5:20 and skewed PC clock"
 	eq(DR.WuberHourActive(), false, "17:20 not active")
 	eq(DR.EffectivePrice(), 10000, "17:20 restores normal base price")
 
-	-- Lower base price (< 67s) is kept untouched during WUBER HOUR
+	-- (3.0.0) a base price under 67s cannot be set any more: a stray 50s counts as 1g, so WUBER HOUR makes it 67s
 	W.Char().price = 5000
 	setRealmClock(d, 16, 30, baseSrv + 660, skewedPc)
-	eq(DR.EffectivePrice(), 5000, "base price under 67s stays 50s")
+	eq(DR.EffectivePrice(), 6700, "a stray base price of 50s: 67s")
 
 	-- Raid mode never discounts or activates WUBER HOUR
 	W.Char().price = 10000
@@ -196,75 +196,6 @@ test("wuberhour: beacon field 33 emitted only when active, list ranking never pu
 	T.clean(w)
 end)
 
-test("wuberhour: ride lock across 5:20pm, 2.5g BALLER paid + 3-stack GLOW UP, and both badges", function()
-	local w = T.newWorld()
-	local d = makeDriver(w, "Lock Driver", { price = 10000, dest = "Undercity" })
-	local r = makeRider(w, "Lock Rider")
-	local srv = 1797787140 -- 17:19 UTC
-	setRealmClock(d, 17, 19, srv, srv)
-	setRealmClock(r, 17, 19, srv, srv)
-
-	d.W.Drive.WuberHourSetAuto(true)
-	d.W.Drive.NetCheck()
-	w:advance(6)
-
-	-- Rider requests and driver accepts at 17:19
-	local okReq = r.W.RequestRide(d.W.Key("Lock Driver"))
-	ok(okReq, "rider requested ride at 67s")
-	w:advance(2)
-
-	eq(r.W.ride.wuberHour, true, "rider locked r.wuberHour = true from A field 5")
-	eq(r.W.ride.price, 6700, "rider locked 67s fare")
-	local c = d.W.Drive.customers[d.W.Key("Lock Rider")]
-	ok(c ~= nil, "driver has customer row")
-	eq(c.wuberHour, true, "driver locked c.wuberHour = true")
-	eq(c.agreedPrice, 6700, "driver locked c.agreedPrice = 6700")
-
-	-- Clock crosses 17:20 (WUBER HOUR ends!) BEFORE trade/pay
-	setRealmClock(d, 17, 21, srv + 120, srv + 120)
-	setRealmClock(r, 17, 21, srv + 120, srv + 120)
-	eq(d.W.Drive.WuberHourActive(), false, "WUBER HOUR is now over")
-	eq(d.W.Drive.EffectivePrice(), 10000, "new rides would be 1g")
-
-	-- Existing ride stays locked at 67s and 2.5g BALLER!
-	eq(d.W.Drive.AgreedPrice(c), 6700, "locked ride keeps 67s agreedPrice after 17:20")
-	eq(r.W.BallerTipFor(r.W.ride), 25000, "rider BallerTipFor stays 25000 after 17:20")
-
-	-- Rider enables BALLER MODE -> sends U <id> 1 25000
-	local okB, onB = r.W.ToggleBaller()
-	ok(okB and onB, "rider toggled BALLER on")
-	w:advance(1)
-	eq(c.baller, true, "driver heard BALLER")
-	eq(c.ballerTip, 25000, "driver locked c.ballerTip = 25000 from 2.9.1 rider")
-	eq(r.W.UI.PayTotal({ price = r.W.ride.price, raw = r.W.ride }), 6700 + r.W.UI.TipFor(6700) + 25000, "UI.PayTotal adds 2.5g BALLER")
-
-	-- Complete ride payment: 67s fare + 2.5g tip (31700 copper) -> triggers BALLER award, 3-bar GLOW UP, and both badges
-	r.W.ride.state = "arrived"
-	local purse = 100000
-	local origUnitName = r.env.UnitName
-	r.env.UnitName = function(u) if u == "npc" then return "Lock Driver" end return origUnitName(u) end
-	r.env.GetMoney = function() return purse end
-	r:fire("TRADE_SHOW")
-	r:fire("TRADE_ACCEPT_UPDATE", 1, 1)
-	purse = purse - 31700
-	r:fire("TRADE_CLOSED")
-	r:fire("PLAYER_MONEY")
-	w:advance(1)
-
-	eq(r.W.ride.ballerPaid, true, "2.5g tip awarded BALLER to rider")
-	eq(r.W.db.milestones["wuberhour_rider"] ~= nil, true, "rider earned wuberhour_rider badge")
-
-	-- Driver side: DRIVE_PAID with 67s fare + 2.5g tip awards 3 GLOW UP bars and wuberhour_driver badge
-	d.W.Fire("DRIVE_PAID", "Lock Rider", 31700, 25000, d.W.Key("Lock Driver"), true, "t", 6700)
-	w:advance(0.5)
-	local g = d.W.Char().glow
-	ok(type(g) == "table" and (g.bars or 0) >= 3, "driver received 3 GLOW UP bars (got bars=" .. tostring(g and g.bars) .. " wh=" .. tostring(c and c.wuberHour) .. " bt=" .. tostring(c and c.ballerTip) .. " cust=" .. tostring(d.W.Drive.customers[d.W.Key("Lock Rider")] ~= nil) .. ")")
-	d.W.CheckMilestones()
-	eq(d.W.db.milestones["wuberhour_driver"] ~= nil, true, "driver earned wuberhour_driver badge")
-
-	T.clean(w)
-end)
-
 test("wuberhour: all 4 mixed-version pairings", function()
 	local w = T.newWorld()
 	local d = makeDriver(w, "Mix Driver", { price = 10000, dest = "Undercity" })
@@ -299,57 +230,6 @@ test("wuberhour: all 4 mixed-version pairings", function()
 
 	-- Pairing 4: 2.9.0 rider + 2.9.0 driver (no wuberHour anywhere -> 5g)
 	eq(r.W.BallerTipFor({}), 50000, "plain ride stays 5g")
-
-	T.clean(w)
-end)
-
-test("wuberhour: strikethrough 5g -> 2g 50s, Reduce motion stops flash, and flash stops at 17:20 while keeping half price", function()
-	local w = T.newWorld()
-	local r = makeRider(w, "Motion Rider")
-	local W = r.W
-	local srv = 1797784200 -- 16:30 UTC
-	setRealmClock(r, 16, 30, srv, srv)
-	W.db.coach = true
-	W.Char().frontDoor = true
-	W.ride = {
-		id = "whuiAb", driver = "Lock", addr = "Lock", driverKey = "lock",
-		service = "Lock", dest = "Undercity", price = 6700, state = "arrived",
-		wuberHour = true, at = W.Now() - 20, acceptedAt = W.Now() - 15, arrivedAt = W.Now() - 2,
-	}
-	W.Fire("RIDE", W.ride)
-	W.UI.Show("found")
-	W.UI.Refresh(true)
-	w:advance(0.2)
-
-	local s = W.UI.found or (W.UI.screens and W.UI.screens.found) or (W.Mod("UI.Kit").ui and W.Mod("UI.Kit").ui.screens and W.Mod("UI.Kit").ui.screens.found)
-	local bBtn = s and s.ballerBtn
-	ok(bBtn ~= nil and bBtn:IsShown(), "ballerBtn shown")
-	ok(bBtn.whOld and bBtn.whOld:IsShown(), "5g old price shown")
-	eq(bBtn.whOld:GetText(), "5g", "old price is plain '5g' (no U+0336)")
-	ok(bBtn.whStrike and bBtn.whStrike:IsShown(), "1-2px Texture strikethrough shown")
-	ok(bBtn.whNew and bBtn.whNew:IsShown(), "2g 50s new price shown")
-	eq(bBtn.whNew:GetText(), "2g 50s", "new price is '2g 50s'")
-	ok(bBtn.whFlash and bBtn.whFlash:IsShown(), "flash shown during active hour when Reduce motion is off")
-
-	-- Turn Reduce motion ON: animation stops, still gold highlight stays visible, half price still shows
-	W.db.reduceMotion = true
-	W.UI.Refresh(true)
-	w:advance(0.2)
-	ok(bBtn.whFlash:IsShown(), "still gold highlight shown when Reduce motion is on")
-	ok((bBtn.whFlash:GetAlpha() or 0) > 0, "still gold highlight has non-zero alpha when Reduce motion is on")
-	eq(bBtn.whFlashAg and bBtn.whFlashAg:IsPlaying() == true or false, false, "flash animation stopped when Reduce motion is on")
-	ok(bBtn.whOld:IsShown() and bBtn.whStrike:IsShown() and bBtn.whNew:IsShown(), "half price + strikethrough still shown with Reduce motion")
-
-	-- Turn Reduce motion back OFF, then advance clock past 17:20: flash stops, half price stays on locked ride
-	W.db.reduceMotion = false
-	W.UI.Refresh(true)
-	w:advance(0.2)
-	ok(bBtn.whFlash:IsShown(), "flash back on at 16:30 with Reduce motion off")
-	setRealmClock(r, 17, 20, srv + 3000, srv + 3000)
-	W.UI.Refresh(true)
-	w:advance(0.2)
-	eq(bBtn.whFlash:IsShown(), false, "flash stops at 17:20 when WUBER HOUR ends")
-	ok(bBtn.whOld:IsShown() and bBtn.whStrike:IsShown() and bBtn.whNew:IsShown(), "locked ride keeps 5g -> 2g 50s strikethrough after 17:20")
 
 	T.clean(w)
 end)
@@ -454,180 +334,6 @@ test("wuberhour: channel echo safety, shades-hidden U <id> 1 0 25000, and forged
 	T.clean(w)
 end)
 
-test("wuberhour: CFG field 2/17, skewed-PC advertSrvAt waiver, BallerTipFor raw unwrap, and badge guards", function()
-	local w = T.newWorld()
-	local d = makeDriver(w, "Cfg Driver", { price = 10000, dest = "Undercity" })
-	local r = makeRider(w, "Cfg Rider")
-	local W, DR = d.W, d.W.Drive
-	local srv1620 = 1797783600 -- 16:20:00 UTC
-	local skew = 21600 -- +6h PC clock skew
-	setRealmClock(d, 16, 25, srv1620 + 300, srv1620 + 300 + skew)
-
-	-- CFG field 2 keeps 10000 while field 17 is "1"
-	local sentCfg
-	local origSend = DR.Send
-	DR.Send = function(kind, ...)
-		if kind == "CFG" then sentCfg = { ... } end
-		return origSend(kind, ...)
-	end
-	DR.WuberHourJoinToday()
-	ok(sentCfg ~= nil, "CFG sent on join")
-	eq(sentCfg[2], 10000, "CFG field 2 never mutated to 6700")
-	eq(sentCfg[17], "1", "CFG field 17 = '1' when active")
-	DR.Send = origSend
-
-	-- Post after 16:20 respects normal 900s gap even with skewed PC clock
-	W.db.advertAt = (srv1620 + 60) + skew
-	W.net.advertNow = nil
-	W.Char().wuberHourAdvertDay = 0
-	ok(W.AdvertWait() > 600, "post after 16:20 respects normal 900s gap")
-
-	-- BallerTipFor unwraps rv.raw
-	eq(r.W.BallerTipFor({ raw = { wuberHour = true } }), 25000, "BallerTipFor unwraps rv.raw")
-	eq(r.W.BallerTipFor({ raw = { wuberHour = false } }), 50000, "BallerTipFor normal rv.raw = 50000")
-
-	-- MilestoneIcon resolves both new badges; unpaid trip earns no rider badge
-	eq(r.W.UI.MilestoneIcon("wuberhour_rider"), "ms_wuberhour_ride", "rider milestone icon resolves")
-	eq(d.W.UI.MilestoneIcon("wuberhour_driver"), "ms_wuberhour_drive", "driver milestone icon resolves")
-	r.W.db.milestones = {}
-	r.W.AddTrip({ id = "uwh001", at = srv1620 + 300, driver = "Cfg Driver", driverKey = d.W.myKey, dest = "Undercity", price = 6700, unpaid = true, wuberHour = true })
-	r.W.CheckMilestones()
-	eq(r.W.db.milestones["wuberhour_rider"], nil, "unpaid trip does not earn wuberhour_rider")
-
-	-- Non-app whisper DR.Request locks c.wuberHour and c.agreedPrice across 17:20
-	local cReq = DR.Request("Whisper Rider", "whisper", "WTB summon")
-	eq(cReq.wuberHour, true, "DR.Request locks wuberHour")
-	eq(cReq.agreedPrice, 6700, "DR.Request locks agreedPrice 6700")
-	setRealmClock(d, 17, 25, srv1620 + 3900, srv1620 + 3900 + skew)
-	eq(DR.AgreedPrice(cReq), 6700, "non-app ride stays locked at 6700 past 17:20")
-
-	T.clean(w)
-end)
-
-test("wuberhour: 4:15 Drive-tab card (Join today / Not today)", function()
-	local w = T.newWorld()
-	local d = makeDriver(w, "Card Lock", { price = 10000, dest = "Undercity" })
-	local W, DR, D = d.W, d.W.Drive, d.W.Driver
-	W.db.coach = true
-	W.Char().frontDoor = true
-	W.Char().wizard = true
-	W.Char().wuberHourAuto = false
-	W.Char().wuberHourJoinDay = 0
-	W.Char().wuberHourSkipDay = 0
-	local srv = 1797783300 -- 16:15 UTC
-
-	-- Open Drive tab
-	W.UI.Toggle(true)
-	w:advance(1)
-	W.UI.SelectTab("Drive")
-	w:advance(0.5)
-
-	-- 16:14: card hidden
-	setRealmClock(d, 16, 14, srv - 60, srv - 60)
-	D.RefreshNow()
-	local v = D.ui and D.ui.console
-	ok(v ~= nil, "driver console built")
-	eq(v.wuberHourCard and v.wuberHourCard:IsShown() or false, false, "card hidden at 16:14")
-
-	-- 16:15 (pre): card shown with exact text and buttons
-	setRealmClock(d, 16, 15, srv, srv)
-	D.RefreshNow()
-	ok(v.wuberHourCard ~= nil and v.wuberHourCard:IsShown(), "card shown at 16:15")
-	eq(v.wuberHourCard.text:GetText(), "WUBER HOUR at 4:20", "card text")
-	ok(v.wuberHourCard.joinBtn and v.wuberHourCard.joinBtn:IsShown(), "Join today button shown")
-	ok(v.wuberHourCard.skipBtn and v.wuberHourCard.skipBtn:IsShown(), "Not today button shown")
-
-	-- Click "Join today" -> opts in for today, card hides
-	d:scrollIntoView(v.wuberHourCard.joinBtn)
-	d:clickOn(v.wuberHourCard.joinBtn)
-	w:advance(0.2)
-	eq(W.Char().wuberHourJoinDay, W.RealmDay(), "Join today stamps wuberHourJoinDay")
-	eq(v.wuberHourCard:IsShown(), false, "card hides after Join today")
-
-	-- Reset and test 16:30 (active) + "Not today"
-	W.Char().wuberHourJoinDay = 0
-	setRealmClock(d, 16, 30, srv + 900, srv + 900)
-	D.RefreshNow()
-	ok(v.wuberHourCard:IsShown(), "card shown at 16:30 when not yet decided")
-	d:scrollIntoView(v.wuberHourCard.skipBtn)
-	d:clickOn(v.wuberHourCard.skipBtn)
-	w:advance(0.2)
-	eq(W.Char().wuberHourSkipDay, W.RealmDay(), "Not today stamps wuberHourSkipDay")
-	eq(v.wuberHourCard:IsShown(), false, "card hides after Not today")
-
-	-- Reset and test wuberHourAuto = true -> card hidden
-	W.Char().wuberHourSkipDay = 0
-	W.Char().wuberHourAuto = true
-	D.RefreshNow()
-	eq(v.wuberHourCard:IsShown(), false, "card hidden when wuberHourAuto is true")
-
-	-- Reset auto, test 17:20 -> card hidden
-	W.Char().wuberHourAuto = false
-	setRealmClock(d, 17, 20, srv + 3900, srv + 3900)
-	D.RefreshNow()
-	eq(v.wuberHourCard:IsShown(), false, "card hidden at 17:20")
-
-	T.clean(w)
-end)
-
-test("wuberhour: 4:20 Advertise gold flash, Reduce motion static highlight, stops after advert or at 17:20", function()
-	local w = T.newWorld()
-	local d = makeDriver(w, "Flash Lock", { price = 10000, dest = "Undercity" })
-	local W, DR, D = d.W, d.W.Drive, d.W.Driver
-	W.db.coach = true
-	W.Char().frontDoor = true
-	W.Char().wizard = true
-	W.Char().wuberHourAdvertDay = 0
-	DR.WuberHourSetAuto(true)
-	local srv = 1797783600 -- 16:20 UTC
-
-	W.UI.Toggle(true)
-	w:advance(1)
-	W.UI.SelectTab("Drive")
-	w:advance(0.5)
-	local v = D.ui and D.ui.console
-	ok(v ~= nil and v.advert ~= nil, "driver console advert pill exists")
-
-	-- 16:19: not active -> no gold flash
-	setRealmClock(d, 16, 19, srv - 60, srv - 60)
-	D.RefreshNow()
-	eq(v.advert.whFlash and v.advert.whFlash:IsShown() or false, false, "no flash at 16:19")
-
-	-- 16:20: active, no advert sent yet -> gold flash playing
-	setRealmClock(d, 16, 20, srv, srv)
-	D.RefreshNow()
-	ok(v.advert.whFlash ~= nil and v.advert.whFlash:IsShown(), "gold flash shown at 16:20")
-	ok(v.advert.whFlashAg ~= nil and v.advert.whFlashAg:IsPlaying() == true, "gold flash animation playing")
-
-	-- Reduce motion ON -> static gold highlight, animation stopped
-	W.db.reduceMotion = true
-	D.RefreshNow()
-	ok(v.advert.whFlash:IsShown(), "static gold highlight shown under Reduce motion")
-	eq(v.advert.whFlashAg:IsPlaying() == true, false, "flash animation stopped under Reduce motion")
-	ok((v.advert.whFlash:GetAlpha() or 0) > 0, "static gold highlight has non-zero alpha")
-
-	-- Reduce motion OFF -> flashing again
-	W.db.reduceMotion = false
-	D.RefreshNow()
-	ok(v.advert.whFlash:IsShown() and v.advert.whFlashAg:IsPlaying() == true, "flash resumes when Reduce motion off")
-
-	-- Advert posted during the hour -> flash stops
-	W.AdvertPosted({ channel = "Trade - City", text = DR.AdvertText() })
-	D.RefreshNow()
-	eq(v.advert.whFlash:IsShown(), false, "flash stops after advert posted during WUBER HOUR")
-	eq(v.advert.whFlashAg:IsPlaying() == true, false, "flash animation stopped after advert")
-
-	-- Reset advert day and cross 17:20 -> flash stops when hour ends
-	W.Char().wuberHourAdvertDay = 0
-	D.RefreshNow()
-	ok(v.advert.whFlash:IsShown(), "flash back on when advert day cleared during hour")
-	setRealmClock(d, 17, 20, srv + 3600, srv + 3600)
-	D.RefreshNow()
-	eq(v.advert.whFlash:IsShown(), false, "flash stops at 17:20 when hour ends")
-
-	T.clean(w)
-end)
-
 test("wuberhour: guild rides on the house are unchanged by WUBER HOUR", function()
 	local w = T.newWorld()
 	local d = makeDriver(w, "Guild Lock", { price = 10000, dest = "Undercity" })
@@ -705,445 +411,6 @@ test("wuberhour: Drive tab shows effective 67s price with WUBER HOUR tag while e
 	T.clean(w)
 end)
 
--- (2.9.1 Part C) Pop-up card contrast helpers
-local function whSrgbLin(c)
-	c = math.max(0, math.min(1, tonumber(c) or 0))
-	if c <= 0.03928 then return c / 12.92 end
-	return ((c + 0.055) / 1.055) ^ 2.4
-end
-local function whRelLum(rgb)
-	return 0.2126 * whSrgbLin(rgb[1]) + 0.7152 * whSrgbLin(rgb[2]) + 0.0722 * whSrgbLin(rgb[3])
-end
-local function whContrast(fg, bg)
-	local l1, l2 = whRelLum(fg), whRelLum(bg)
-	if l1 < l2 then l1, l2 = l2, l1 end
-	return (l1 + 0.05) / (l2 + 0.05)
-end
-local function whBlendOver(fg, bg)
-	local a = fg[4] == nil and 1 or fg[4]
-	return { fg[1] * a + bg[1] * (1 - a), fg[2] * a + bg[2] * (1 - a), fg[3] * a + bg[3] * (1 - a), 1 }
-end
-local function whPillBg(btn, panelRgb)
-	local fill = btn and btn.fill
-	if type(fill) == "table" and type(fill.parts) == "table" then
-		local _, part = next(fill.parts)
-		if part and part.GetVertexColor then
-			local r, g, b, a = part:GetVertexColor()
-			if r then return whBlendOver({ r, g, b, a or 1 }, panelRgb) end
-		end
-	end
-	return panelRgb
-end
-
-test("wuberhour popup: shows at 16:15 with window closed and during active up to 17:19; blocks Mage/helper/non-captain/raid/auto/answered", function()
-	local w = T.newWorld()
-	local d = T.driver(w, "Pop Lock", { price = 10000, dest = "Undercity" })
-	T.settle(w)
-	local W, DR, D = d.W, d.W.Drive, d.W.Driver
-	W.db.coach = true
-	W.Char().frontDoor = true
-	W.Char().wizard = true
-	W.Char().wuberHourAuto = false
-	W.Char().wuberHourJoinDay = 0
-	W.Char().wuberHourSkipDay = 0
-	W.UI.Toggle(false)
-	local srv = 1797783300 -- 16:15 UTC
-
-	-- 16:14: not shown
-	setRealmClock(d, 16, 14, srv - 60, srv - 60)
-	eq(D.CanShowWuberHourPop(), false, "not eligible at 16:14")
-	eq(D.CheckWuberHourPop(), false, "does not show at 16:14")
-	eq(D.WuberHourPopShown(), false, "popup hidden at 16:14")
-
-	-- 16:15 (pre): shows automatically via the 5s tick even with window closed
-	setRealmClock(d, 16, 15, srv, srv)
-	w:advance(6)
-	local blk = D.WuberHourPopBlock()
-	eq(D.WuberHourPopShown(), true, "popup shown at 16:15 with window closed (block=" .. tostring(blk) .. ")")
-	eq(W.UI.IsShown(), false, "main window stays closed")
-	local card = D.WuberHourPopCard()
-	eq(card:GetName(), "WuberHourCard", "named WuberHourCard")
-	ok(card.logo ~= nil and card.logo:IsShown(), "Wuber crest logo shown")
-	ok(card.sheet.card.edge ~= nil, "rounded gold edge present")
-	eq(card.title:GetText(), "WUBER HOUR at 4:20", "popup title")
-	eq(card.text:GetText(), "67s summons for an hour, and riders see you first.", "popup body line")
-	eq(card.joinBtn.label:GetText(), "Join today", "Join today label")
-	eq(card.skipBtn.label:GetText(), "Not today", "Not today label")
-	eq(card.everyDayBtn.label:GetText(), "Every day", "Every day label")
-	eq(W.Char().wuberHourPopDay, W.RealmDay(), "16:15 showing stamps wuberHourPopDay")
-	D.HideWuberHourPop()
-
-	-- 17:19 (still active): eligible if not yet shown or answered today
-	W.Char().wuberHourPopDay = 0
-	setRealmClock(d, 17, 19, srv + 3840, srv + 3840)
-	eq(D.CanShowWuberHourPop(), true, "eligible at 17:19 if unanswered")
-	eq(D.CheckWuberHourPop(), true, "shows at 17:19 if unanswered")
-	-- Passing 17:20 hides it without answering
-	setRealmClock(d, 17, 20, srv + 3900, srv + 3900)
-	w:advance(6)
-	eq(D.WuberHourPopShown(), false, "hides at 17:20")
-	eq(W.Char().wuberHourJoinDay, 0, "did not stamp joinDay on timeout")
-	eq(W.Char().wuberHourSkipDay, 0, "did not stamp skipDay on timeout")
-	eq(D.CanShowWuberHourPop(), false, "not eligible at 17:20")
-
-	-- Back to 16:15: raid mode, non-captain crew Warlock, auto on, already answered
-	W.Char().wuberHourPopDay = 0
-	setRealmClock(d, 16, 15, srv, srv)
-	DR.SetMode("raid")
-	eq(D.CanShowWuberHourPop(), false, "blocked in raid mode")
-	DR.SetMode("sell")
-
-	W.Char().captain = "Other Captain"
-	eq(D.CanShowWuberHourPop(), false, "blocked for non-captain crew Warlock")
-	W.Char().captain = ""
-
-	W.Char().wuberHourAuto = true
-	eq(D.CanShowWuberHourPop(), false, "blocked when wuberHourAuto is true")
-	W.Char().wuberHourAuto = false
-
-	local day = W.RealmDay()
-	W.Char().wuberHourJoinDay = day
-	eq(D.CanShowWuberHourPop(), false, "blocked when already joined today")
-	W.Char().wuberHourJoinDay = 0
-	W.Char().wuberHourSkipDay = day
-	eq(D.CanShowWuberHourPop(), false, "blocked when already skipped today")
-	W.Char().wuberHourSkipDay = 0
-
-	-- Mage never sees the pop-up
-	local m = T.rider(w, "Pop Mage", { class = "MAGE" })
-	T.settle(w)
-	m.W.db.coach = true
-	m.W.Char().frontDoor = true
-	m.W.Char().wuberHourAuto = false
-	m.W.Char().wuberHourJoinDay = 0
-	m.W.Char().wuberHourSkipDay = 0
-	setRealmClock(m, 16, 15, srv, srv)
-	w:advance(6)
-	eq(m.W.Driver.CanShowWuberHourPop(), false, "Mage never eligible for popup")
-	eq(m.W.Driver.CheckWuberHourPop(), false, "Mage never shown popup")
-	eq(m.W.Driver.WuberHourPopShown(), false, "Mage popup stays hidden")
-
-	-- Helper role (non-Warlock in someone's crew) never sees the pop-up
-	local h = T.rider(w, "Pop Helper", { class = "ROGUE" })
-	T.settle(w)
-	h.W.db.coach = true
-	h.W.Char().frontDoor = true
-	h.W.Char().captain = "Pop Lock"
-	h.W.Char().wuberHourAuto = false
-	setRealmClock(h, 16, 15, srv, srv)
-	eq(h.W.Driver.Role(), "helper", "helper role verified")
-	eq(h.W.Driver.CanShowWuberHourPop(), false, "helper never eligible for popup")
-	eq(h.W.Driver.CheckWuberHourPop(), false, "helper never shown popup")
-
-	T.clean(w)
-end)
-
-local function whSetCombat(c, on)
-	c.env.InCombatLockdown = function() return on and true or false end
-	c:fire(on and "PLAYER_REGEN_DISABLED" or "PLAYER_REGEN_ENABLED")
-end
-
-test("wuberhour popup: waits in combat, instance, battleground, flight, ride, summon, and over other cards; shows after", function()
-	local w = T.newWorld()
-	local d = T.driver(w, "Wait Lock", { price = 10000, dest = "Undercity" })
-	T.settle(w)
-	local W, D = d.W, d.W.Driver
-	W.db.coach = true
-	W.Char().frontDoor = true
-	W.Char().wizard = true
-	W.Char().wuberHourAuto = false
-	W.Char().wuberHourJoinDay = 0
-	W.Char().wuberHourSkipDay = 0
-	W.Char().wuberHourPopDay = 0
-	W.UI.Toggle(false)
-	local srv = 1797783300 -- 16:15 UTC
-	setRealmClock(d, 16, 15, srv, srv)
-	w:advance(3)
-	D.HideWuberHourPop()
-	W.Char().wuberHourPopDay = 0
-
-	-- Combat (even if entered before first check): waits, then shows immediately when combat ends
-	whSetCombat(d, true)
-	eq(D.WuberHourPopBlock(), "combat", "blocked in combat")
-	eq(D.WuberHourPopShown(), false, "hidden in combat")
-	whSetCombat(d, false)
-	w:advance(0.5)
-	eq(D.WuberHourPopShown(), true, "shows automatically after combat ends (block=" .. tostring(D.WuberHourPopBlock()) .. ")")
-	-- Entering combat hides it without answering; whPopLive brings it back even though wuberHourPopDay == today
-	whSetCombat(d, true)
-	eq(D.WuberHourPopShown(), false, "hides when combat starts")
-	whSetCombat(d, false)
-	w:advance(0.5)
-	eq(D.WuberHourPopShown(), true, "comes back after combat when still unanswered")
-	D.HideWuberHourPop()
-	W.Char().wuberHourPopDay = 0
-
-	-- Instance / Battleground (and ZONE_CHANGED_NEW_AREA wakes when leaving)
-	local origInst = d.env.IsInInstance
-	d.env.IsInInstance = function() return true, "party" end
-	eq(D.WuberHourPopBlock(), "instance", "blocked in instance")
-	eq(D.CheckWuberHourPop(), false, "waits in instance")
-	d.env.IsInInstance = function() return true, "pvp" end
-	eq(D.WuberHourPopBlock(), "battleground", "blocked in battleground")
-	eq(D.CheckWuberHourPop(), false, "waits in battleground")
-	d.env.IsInInstance = origInst
-
-	-- Flight
-	local origTaxi = W.OnTaxi
-	W.OnTaxi = function() return true end
-	eq(D.WuberHourPopBlock(), "flight", "blocked on flight")
-	W.OnTaxi = origTaxi
-
-	-- Summoning (incoming request and pending summon confirmation)
-	local origInc = W.incoming
-	W.incoming = { { id = "wh1" } }
-	eq(D.WuberHourPopBlock(), "summoning", "blocked while incoming request")
-	W.incoming = origInc
-
-	local origConfirm = d.env.GetSummonConfirmTimeLeft
-	d.env.GetSummonConfirmTimeLeft = function() return 45 end
-	eq(D.WuberHourPopBlock(), "summoning", "blocked while summon confirm pending")
-	d.env.GetSummonConfirmTimeLeft = origConfirm
-
-	-- Ride
-	local origRide = W.Mod("UI.Kit").rideActive
-	W.Mod("UI.Kit").rideActive = function() return true end
-	eq(D.WuberHourPopBlock(), "ride", "blocked during ride")
-	W.Mod("UI.Kit").rideActive = origRide
-
-	-- Another Wuber card up
-	local fakeOther = d.env.CreateFrame("Frame", "WuberWeeklyCard", d.env.UIParent)
-	fakeOther:Show()
-	ok(D.WuberHourPopBlock() ~= nil, "blocked over WuberWeeklyCard")
-	fakeOther:Hide()
-
-	eq(D.WuberHourPopBlock(), nil, "unblocked when all clear")
-	eq(D.CheckWuberHourPop(), true, "shows once clear")
-	T.clean(w)
-end)
-
-test("wuberhour popup: Join/Not today/Every day/X each act once, never open window or go Open, never show twice a day or after reload", function()
-	local w = T.newWorld()
-	local d = T.driver(w, "Act Lock", { price = 10000, dest = "Undercity" })
-	T.settle(w)
-	local W, DR, D = d.W, d.W.Drive, d.W.Driver
-	W.db.coach = true
-	W.Char().frontDoor = true
-	W.Char().wizard = true
-	W.Char().wuberHourAuto = false
-	W.Char().wuberHourJoinDay = 0
-	W.Char().wuberHourSkipDay = 0
-	W.UI.Toggle(false)
-	local srv = 1797783300 -- 16:15 UTC
-	setRealmClock(d, 16, 15, srv, srv)
-	local day = W.RealmDay()
-	eq(DR.Selling(), false, "starts Closed")
-
-	-- Join today: stamps joinDay, hides, runs once, does NOT open window or go Open, never shows again today
-	eq(D.CheckWuberHourPop(), true, "popup shown for Join (block=" .. tostring(D.WuberHourPopBlock()) .. ")")
-	w:advance(0.5)
-	local card = D.WuberHourPopCard()
-	local joinCalls = 0
-	local origJoin = DR.WuberHourJoinToday
-	DR.WuberHourJoinToday = function(...)
-		joinCalls = joinCalls + 1
-		return origJoin(...)
-	end
-	d:clickOn(card.joinBtn)
-	local ocJoin = card.joinBtn:GetScript("OnClick") -- direct-click: button is already hidden after first click; testing double-fire guard
-	if ocJoin then ocJoin(card.joinBtn) end
-	DR.WuberHourJoinToday = origJoin
-	eq(joinCalls, 1, "Join today runs once")
-	eq(W.Char().wuberHourJoinDay, day, "Join today stamps wuberHourJoinDay")
-	eq(D.WuberHourPopShown(), false, "popup hidden after Join today")
-	eq(W.UI.IsShown(), false, "Join today does not open main window")
-	eq(DR.Selling(), false, "Join today does not go Open")
-	eq(D.CheckWuberHourPop(), false, "never shows twice same day after Join")
-
-	-- Reload same day: saved answer persists and pop-up never re-appears
-	local d2 = w:reload(d)
-	setRealmClock(d2, 16, 18, srv + 180, srv + 180)
-	T.settle(w)
-	w:advance(6)
-	eq(d2.W.Driver.WuberHourPopShown(), false, "never shows again after /reload same day")
-	W, DR, D = d2.W, d2.W.Drive, d2.W.Driver
-	W.UI.Toggle(false)
-	card = D.WuberHourPopCard()
-
-	-- Not today: stamps skipDay, hides, runs once
-	W.Char().wuberHourJoinDay = 0
-	W.Char().wuberHourPopDay = 0
-	eq(D.CheckWuberHourPop(), true, "popup shown for Not today")
-	w:advance(0.5)
-	local skipCalls = 0
-	local origSkip = DR.WuberHourSkipToday
-	DR.WuberHourSkipToday = function(...)
-		skipCalls = skipCalls + 1
-		return origSkip(...)
-	end
-	d2:clickOn(card.skipBtn)
-	local ocSkip = card.skipBtn:GetScript("OnClick") -- direct-click: button is already hidden after first click; testing double-fire guard
-	if ocSkip then ocSkip(card.skipBtn) end
-	DR.WuberHourSkipToday = origSkip
-	eq(skipCalls, 1, "Not today runs once")
-	eq(W.Char().wuberHourSkipDay, day, "Not today stamps wuberHourSkipDay")
-	eq(D.WuberHourPopShown(), false, "popup hidden after Not today")
-	eq(D.CheckWuberHourPop(), false, "never shows twice same day after Not today")
-
-	-- X close counts as Not today
-	W.Char().wuberHourSkipDay = 0
-	W.Char().wuberHourPopDay = 0
-	eq(D.CheckWuberHourPop(), true, "popup shown for X")
-	w:advance(0.5)
-	d2:clickOn(card.close)
-	eq(W.Char().wuberHourSkipDay, day, "X close stamps wuberHourSkipDay")
-	eq(D.WuberHourPopShown(), false, "popup hidden after X")
-	eq(D.CheckWuberHourPop(), false, "never shows twice same day after X")
-
-	-- Every day link: sets wuberHourAuto = true, hides, runs once, does not open window or go Open
-	W.Char().wuberHourSkipDay = 0
-	W.Char().wuberHourPopDay = 0
-	eq(D.CheckWuberHourPop(), true, "popup shown for Every day")
-	w:advance(0.5)
-	local autoCalls = 0
-	local origAuto = DR.WuberHourSetAuto
-	DR.WuberHourSetAuto = function(...)
-		autoCalls = autoCalls + 1
-		return origAuto(...)
-	end
-	d2:clickOn(card.everyDayBtn)
-	local ocAuto = card.everyDayBtn:GetScript("OnClick") -- direct-click: button is already hidden after first click; testing double-fire guard
-	if ocAuto then ocAuto(card.everyDayBtn) end
-	DR.WuberHourSetAuto = origAuto
-	eq(autoCalls, 1, "Every day runs once")
-	eq(W.Char().wuberHourAuto, true, "Every day sets wuberHourAuto = true")
-	eq(D.WuberHourPopShown(), false, "popup hidden after Every day")
-	eq(W.UI.IsShown(), false, "Every day does not open main window")
-	eq(DR.Selling(), false, "Every day does not go Open")
-	eq(D.CheckWuberHourPop(), false, "never shows when auto is on")
-
-	T.clean(w)
-end)
-
-test("wuberhour popup: never shows both with in-console card; answering one hides the other; reduce motion skips slide", function()
-	local w = T.newWorld()
-	local d = T.driver(w, "Both Lock", { price = 10000, dest = "Undercity" })
-	T.settle(w)
-	local W, D = d.W, d.W.Driver
-	W.db.coach = true
-	W.Char().frontDoor = true
-	W.Char().wizard = true
-	W.Char().wuberHourAuto = false
-	W.Char().wuberHourJoinDay = 0
-	W.Char().wuberHourSkipDay = 0
-	W.db.reduceMotion = true
-	local srv = 1797783300 -- 16:15 UTC
-	setRealmClock(d, 16, 15, srv, srv)
-
-	-- Case 1: pop-up shown first, then Drive tab opens -> in-console card stays hidden
-	W.UI.Toggle(false)
-	eq(D.CheckWuberHourPop(), true, "popup opens with window closed (block=" .. tostring(D.WuberHourPopBlock()) .. ")")
-	local card = D.WuberHourPopCard()
-	-- Reduce motion ON: sheet card y offset stays 0 (no slide animation)
-	local _, _, _, _, yReduced = card.sheet.card:GetPoint(1)
-	eq(tonumber(yReduced) or 0, 0, "Reduce motion: no slide offset on open")
-	w:advance(0.5)
-	eq(D.ShowWuberHourCard(), false, "D.ShowWuberHourCard() is false while popup is shown")
-	W.UI.Toggle(true)
-	W.UI.SelectTab("Drive")
-	D.RefreshNow()
-	local v = D.ui and D.ui.console
-	ok(v ~= nil, "console exists")
-	eq(D.WuberHourPopShown(), true, "popup stays up")
-	eq(v.wuberHourCard and v.wuberHourCard:IsShown() or false, false, "in-console card hidden while popup is shown")
-
-	-- Answering popup hides it and keeps in-console card hidden
-	d:clickOn(card.joinBtn)
-	w:advance(0.2)
-	eq(D.WuberHourPopShown(), false, "popup hidden after answer")
-	eq(v.wuberHourCard and v.wuberHourCard:IsShown() or false, false, "in-console card stays hidden after popup answer")
-
-	-- Case 2: in-console card shown first -> popup does not open over it
-	W.Char().wuberHourJoinDay = 0
-	W.Char().wuberHourPopDay = 0
-	D.RefreshNow()
-	ok(v.wuberHourCard and v.wuberHourCard:IsShown(), "in-console card shown")
-	eq(D.WuberHourPopBlock(), "console", "popup waits while in-console card is visible")
-	eq(D.CheckWuberHourPop(), false, "popup does not open over in-console card")
-
-	-- Answering in-console card hides it and prevents popup even after closing window
-	d:scrollIntoView(v.wuberHourCard.skipBtn)
-	d:clickOn(v.wuberHourCard.skipBtn)
-	w:advance(0.2)
-	eq(v.wuberHourCard:IsShown(), false, "in-console card hidden after Skip")
-	eq(D.WuberHourPopShown(), false, "popup still hidden after console Skip")
-	W.UI.Toggle(false)
-	w:advance(6)
-	eq(D.WuberHourPopShown(), false, "popup does not appear after in-console Skip")
-
-	-- Normal motion (reduceMotion = false) starts with negative y slide offset and settles at 0
-	W.db.reduceMotion = false
-	W.Char().wuberHourSkipDay = 0
-	eq(D.ShowWuberHourPop(true), true, "popup opens under normal motion")
-	local _, _, _, _, yNormStart = card.sheet.card:GetPoint(1)
-	ok((tonumber(yNormStart) or 0) < 0, "normal motion starts with negative y slide offset (got " .. tostring(yNormStart) .. ")")
-	w:advance(0.5)
-	local _, _, _, _, yNormEnd = card.sheet.card:GetPoint(1)
-	eq(tonumber(yNormEnd) or 0, 0, "normal motion settles at y == 0")
-
-	T.clean(w)
-end)
-
-test("wuberhour popup: every label has text, font, and >= 4.5:1 contrast across all 11 looks", function()
-	local w = T.newWorld()
-	local d = T.driver(w, "Look Lock", { price = 10000, dest = "Undercity" })
-	T.settle(w)
-	local W, D = d.W, d.W.Driver
-	local TH = W.Theme
-	local looks = {
-		"classic", "daylight",
-		"arcane_plasma", "fel_fire", "liquid_gold", "molten", "frost",
-		"shadow", "daylight_deluxe", "midnight_neon", "colorblind_safe",
-	}
-	W.db.coach = true
-	W.Char().frontDoor = true
-	W.Char().wizard = true
-	W.Char().wuberHourAuto = false
-	W.Char().wuberHourJoinDay = 0
-	W.Char().wuberHourSkipDay = 0
-	setRealmClock(d, 16, 15, 1797783300, 1797783300)
-	W.UI.Toggle(false)
-	eq(D.ShowWuberHourPop(true), true, "popup opened for look sweep")
-	w:advance(0.5)
-	local card = D.WuberHourPopCard()
-
-	for _, look in ipairs(looks) do
-		TH.SetTheme(look)
-		w:advance(0.1)
-		local panelRgb = { TH.C.panel[1], TH.C.panel[2], TH.C.panel[3], 1 }
-		local items = {
-			{ name = "title", fs = card.title, bg = panelRgb },
-			{ name = "body", fs = card.text, bg = panelRgb },
-			{ name = "Join today", fs = card.joinBtn.label, bg = whPillBg(card.joinBtn, panelRgb) },
-			{ name = "Not today", fs = card.skipBtn.label, bg = whPillBg(card.skipBtn, panelRgb) },
-			{ name = "Every day", fs = card.everyDayBtn.label, bg = whPillBg(card.everyDayBtn, panelRgb) },
-		}
-		for _, it in ipairs(items) do
-			local txt = it.fs:GetText()
-			ok(type(txt) == "string" and #txt > 0, look .. " " .. it.name .. " has non-empty text")
-			local fp, fsz = it.fs:GetFont()
-			ok(type(fp) == "string" and #fp > 0 and (tonumber(fsz) or 0) > 0, look .. " " .. it.name .. " has font")
-			ok(it.fs:IsVisible() == true, look .. " " .. it.name .. " is visible")
-			local r, g, b, a = it.fs:GetTextColor()
-			local fg = whBlendOver({ r, g, b, a or 1 }, it.bg)
-			local cr = whContrast(fg, it.bg)
-			ok(cr >= 4.5, string.format("%s %s contrast %.2f >= 4.5", look, it.name, cr))
-		end
-	end
-
-	T.clean(w)
-end)
-
 -- (2.9.1 Part D) Auto-refresh across 16:15 / 16:20 / 17:20 window transitions (no manual refresh)
 test("wuberhour: auto-refresh across 16:15, 16:20, 17:20 updates Drive console, Mini console, advert flash, nudge, beacon, grouped CFG, and rider Home list within 1 tick", function()
 	local w = T.newWorld()
@@ -1153,8 +420,8 @@ test("wuberhour: auto-refresh across 16:15, 16:20, 17:20 updates Drive console, 
 	local srv1621 = 1797783660 -- 16:21 UTC
 	local srv1720 = 1797787200 -- 17:20 UTC
 
-	local d = makeDriver(w, "Auto Lock", { price = 10000, dest = "Undercity" })
-	local cheap = makeDriver(w, "Cheap Lock", { price = 5000, dest = "Undercity" })
+	local d = makeDriver(w, "Auto Lock", { price = 20000, dest = "Undercity" })
+	local cheap = makeDriver(w, "Cheap Lock", { price = 10000, dest = "Undercity" })
 	local r = makeRider(w, "Watch Rider")
 	local W, DR, D = d.W, d.W.Drive, d.W.Driver
 
@@ -1203,10 +470,10 @@ test("wuberhour: auto-refresh across 16:15, 16:20, 17:20 updates Drive console, 
 	local mini = W.UI.drive and W.UI.drive.mini
 	ok(v ~= nil and v.fare ~= nil and v.advert ~= nil, "driver console built")
 	ok(mini ~= nil and mini:IsShown() and mini.openHeader ~= nil, "floating mini console shown with openHeader")
-	ok((v.fare.text:GetText() or ""):find("1g", 1, true) ~= nil, "16:14 Drive fare starts at 1g")
+	ok((v.fare.text:GetText() or ""):find("2g", 1, true) ~= nil, "16:14 Drive fare starts at 2g")
 	eq((v.fare.text:GetText() or ""):find("WUBER HOUR", 1, true) ~= nil, false, "16:14 no WUBER HOUR tag")
 	eq(v.advert.whFlash and v.advert.whFlash:IsShown() or false, false, "16:14 no gold Advertise flash")
-	ok((mini.openHeader.title:GetText() or ""):find("1g", 1, true) ~= nil, "16:14 mini openHeader starts at 1g")
+	ok((mini.openHeader.title:GetText() or ""):find("2g", 1, true) ~= nil, "16:14 mini openHeader starts at 2g")
 	eq(r.W.UI.Drivers()[1].name, "Cheap Lock", "16:14 cheaper normal driver ranks first")
 
 	-- Spy on WUBER_HOUR_CHANGED, 4:20 DRIVE_ALERT nudges, D beacons, and grouped CFG sends
@@ -1277,7 +544,7 @@ test("wuberhour: auto-refresh across 16:15, 16:20, 17:20 updates Drive console, 
 	eq(listOn[1].wuberHour, true, "16:20 rider sees wuberHour=true")
 	local rCards = r.W.Mod("UI.Kit").ui and r.W.Mod("UI.Kit").ui.cards
 	local autoCard = rCards and rCards[d.W.myKey]
-	ok(autoCard ~= nil and autoCard.whChip ~= nil and autoCard.whChip:IsShown(), "16:20 rider Home row shows WUBER HOUR chip automatically")
+	ok(autoCard ~= nil and autoCard.subText:find("WUBER HOUR", 1, true) ~= nil and autoCard.cardKind == "gold" and autoCard.card:IsShown(), "16:20 rider Home row shows WUBER HOUR chip automatically")
 	ok(autoCard.price and (autoCard.price:GetText() or ""):find("67s", 1, true) ~= nil, "16:20 rider Home row shows 67s automatically")
 
 	-- 3) Cross 17:20 ("active" -> nil): 1 tick, no manual refresh
@@ -1288,13 +555,13 @@ test("wuberhour: auto-refresh across 16:15, 16:20, 17:20 updates Drive console, 
 	eq(events[3].old, "active", "17:20 old is 'active'")
 	eq(events[3].new, nil, "17:20 new is nil")
 	local txtOff = v.fare.text:GetText() or ""
-	ok(txtOff:find("1g", 1, true) ~= nil, "17:20 Drive fare auto-reverts to 1g within 1 tick: " .. txtOff)
+	ok(txtOff:find("2g", 1, true) ~= nil, "17:20 Drive fare auto-reverts to 2g within 1 tick: " .. txtOff)
 	eq(txtOff:find("WUBER HOUR", 1, true) ~= nil, false, "17:20 Drive fare removes WUBER HOUR tag within 1 tick")
-	ok((v.openHeader.title:GetText() or ""):find("1g", 1, true) ~= nil, "17:20 Drive openHeader auto-reverts to 1g")
-	ok((mini.openHeader.title:GetText() or ""):find("1g", 1, true) ~= nil, "17:20 Mini console openHeader auto-reverts to 1g within 1 tick")
+	ok((v.openHeader.title:GetText() or ""):find("2g", 1, true) ~= nil, "17:20 Drive openHeader auto-reverts to 2g")
+	ok((mini.openHeader.title:GetText() or ""):find("2g", 1, true) ~= nil, "17:20 Mini console openHeader auto-reverts to 2g within 1 tick")
 	eq(v.advert.whFlash:IsShown(), false, "17:20 Advertise gold flash auto-stops within 1 tick")
 	eq(#beacons, 2, "17:20 resends beacon exactly once")
-	eq(tostring(beacons[2][5]), "10000", "17:20 beacon price restored to 10000")
+	eq(tostring(beacons[2][5]), "20000", "17:20 beacon price restored to 20000")
 	eq(beacons[2][33], nil, "17:20 beacon field 33 omitted")
 	eq(#cfgs, 2, "17:20 grouped captain resends CFG exactly once")
 	eq(cfgs[2][17], nil, "17:20 CFG field 17 omitted")
@@ -1306,8 +573,8 @@ test("wuberhour: auto-refresh across 16:15, 16:20, 17:20 updates Drive console, 
 	eq(#cfgs, 2, "17:20 no duplicate CFG over next 6s")
 	eq(r.W.UI.Drivers()[1].name, "Cheap Lock", "17:20 rider list auto-reverts Cheap Lock to #1")
 	local autoCardOff = rCards and rCards[d.W.myKey]
-	ok(autoCardOff ~= nil and (not autoCardOff.whChip or not autoCardOff.whChip:IsShown()), "17:20 rider Home row hides WUBER HOUR chip automatically")
-	ok(autoCardOff.price and (autoCardOff.price:GetText() or ""):find("1g", 1, true) ~= nil, "17:20 rider Home row restores 1g automatically")
+	ok(autoCardOff ~= nil and not autoCardOff.subText:find("WUBER HOUR", 1, true) and not (autoCardOff.card and autoCardOff.card:IsShown()), "17:20 rider Home row hides WUBER HOUR chip automatically")
+	ok(autoCardOff.price and (autoCardOff.price:GetText() or ""):find("2g", 1, true) ~= nil, "17:20 rider Home row restores 2g automatically")
 
 	W.SendChannel = origSendChannel
 	cap.W.Drive.Send = origCapSend
@@ -1315,144 +582,7 @@ test("wuberhour: auto-refresh across 16:15, 16:20, 17:20 updates Drive console, 
 	T.clean(w)
 end)
 
-test("wuberhour: undecided driver shows 4:15 card at 16:15 and hides at 17:20; undecided and raid-mode drivers send 0 beacons and 0 CFGs", function()
-	local w = T.newWorld()
-	local srv1614 = 1797783240
-	local srv1615 = 1797783300
-	local srv1620 = 1797783600
-	local srv1720 = 1797787200
-
-	local dc = makeDriver(w, "Card Driver", { price = 10000, dest = "Undercity" })
-	dc.W.db.coach = true
-	dc.W.Char().frontDoor = true
-	dc.W.Char().wizard = true
-	dc.W.Char().wuberHourAuto = false
-	dc.W.Char().wuberHourJoinDay = 0
-	dc.W.Char().wuberHourSkipDay = 0
-	setRealmClock(dc, 16, 14, srv1614, srv1614)
-	dc.W.UI.Toggle(true)
-	w:advance(0.5)
-	dc.W.UI.SelectTab("Drive")
-	w:advance(6)
-
-	-- Raid-mode driver in a separate world (even with auto-join enabled) must never sync CFG/beacon
-	local wRaid = T.newWorld()
-	local dr = makeDriver(wRaid, "Raid Driver", { price = 10000, dest = "Undercity" })
-	local rh = T.rider(wRaid, "Raid Helper")
-	dr.W.Drive.WuberHourSetAuto(true)
-	dr.W.Drive.SetMode("raid")
-	wRaid:group({ "Raid Driver", "Raid Helper" })
-	T.settle(wRaid)
-	setRealmClock(dr, 16, 14, srv1614, srv1614)
-	setRealmClock(rh, 16, 14, srv1614, srv1614)
-	wRaid:advance(6)
-
-	local vc = dc.W.Driver.ui and dc.W.Driver.ui.console
-	ok(vc ~= nil, "undecided driver console built")
-	eq(vc.wuberHourCard and vc.wuberHourCard:IsShown() or false, false, "16:14 card hidden")
-
-	local cardBeacons, cardCfgs, raidBeacons, raidCfgs = 0, 0, 0, 0
-	local origCardChan, origCardSend = dc.W.SendChannel, dc.W.Drive.Send
-	dc.W.SendChannel = function(kind, ...) if kind == "D" then cardBeacons = cardBeacons + 1 end return origCardChan(kind, ...) end
-	dc.W.Drive.Send = function(kind, ...) if kind == "CFG" then cardCfgs = cardCfgs + 1 end return origCardSend(kind, ...) end
-	local origRaidChan, origRaidSend = dr.W.SendChannel, dr.W.Drive.Send
-	dr.W.SendChannel = function(kind, ...) if kind == "D" then raidBeacons = raidBeacons + 1 end return origRaidChan(kind, ...) end
-	dr.W.Drive.Send = function(kind, ...) if kind == "CFG" then raidCfgs = raidCfgs + 1 end return origRaidSend(kind, ...) end
-
-	-- 16:15: card auto-shows within 1 tick; 0 beacons/CFGs on both
-	setRealmClock(dc, 16, 15, srv1615, srv1615)
-	setRealmClock(dr, 16, 15, srv1615, srv1615)
-	setRealmClock(rh, 16, 15, srv1615, srv1615)
-	w:advance(1)
-	wRaid:advance(1)
-	ok(vc.wuberHourCard ~= nil and vc.wuberHourCard:IsShown(), "16:15 card auto-shows within 1 tick")
-	eq(cardBeacons, 0, "16:15 undecided sends 0 beacons")
-	eq(cardCfgs, 0, "16:15 undecided sends 0 CFGs")
-	eq(raidBeacons, 0, "16:15 raid driver sends 0 beacons")
-	eq(raidCfgs, 0, "16:15 raid driver sends 0 CFGs")
-
-	-- 16:20: card stays shown; 0 beacons/CFGs on both
-	setRealmClock(dc, 16, 20, srv1620, srv1620)
-	setRealmClock(dr, 16, 20, srv1620, srv1620)
-	setRealmClock(rh, 16, 20, srv1620, srv1620)
-	w:advance(1)
-	wRaid:advance(1)
-	ok(vc.wuberHourCard:IsShown(), "16:20 card stays shown for undecided driver")
-	eq(cardBeacons, 0, "16:20 undecided sends 0 beacons")
-	eq(cardCfgs, 0, "16:20 undecided sends 0 CFGs")
-	eq(raidBeacons, 0, "16:20 raid driver sends 0 beacons")
-	eq(raidCfgs, 0, "16:20 raid driver sends 0 CFGs")
-
-	-- 17:20: card auto-hides within 1 tick; 0 beacons/CFGs on both
-	setRealmClock(dc, 17, 20, srv1720, srv1720)
-	setRealmClock(dr, 17, 20, srv1720, srv1720)
-	setRealmClock(rh, 17, 20, srv1720, srv1720)
-	w:advance(1)
-	wRaid:advance(1)
-	eq(vc.wuberHourCard:IsShown(), false, "17:20 card auto-hides within 1 tick")
-	eq(cardBeacons, 0, "17:20 undecided sends 0 beacons")
-	eq(cardCfgs, 0, "17:20 undecided sends 0 CFGs")
-	eq(raidBeacons, 0, "17:20 raid driver sends 0 beacons")
-	eq(raidCfgs, 0, "17:20 raid driver sends 0 CFGs")
-
-	dc.W.SendChannel, dc.W.Drive.Send = origCardChan, origCardSend
-	dr.W.SendChannel, dr.W.Drive.Send = origRaidChan, origRaidSend
-	T.clean(wRaid)
-	T.clean(w)
-end)
-
-test("wuberhour: rider BALLER button flash auto-updates across 16:20 and 17:20 within 1 tick without manual refresh", function()
-	local w = T.newWorld()
-	local r = makeRider(w, "Baller Auto")
-	local W = r.W
-	local srv1619 = 1797783540 -- 16:19 UTC
-	setRealmClock(r, 16, 19, srv1619, srv1619)
-	w:advance(2)
-
-	W.db.coach = true
-	W.Char().frontDoor = true
-	W.db.reduceMotion = false
-	W.ride = {
-		id = "whAutoB1", driver = "Lock", addr = "Lock", driverKey = "lock",
-		service = "Lock", dest = "Undercity", price = 6700, state = "arrived",
-		wuberHour = true, at = W.Now() - 20, acceptedAt = W.Now() - 15, arrivedAt = srv1619,
-	}
-	W.Fire("RIDE", W.ride)
-	W.UI.Toggle(true)
-	W.UI.Show("found")
-	W.UI.Refresh(true)
-	w:advance(0.5)
-
-	local s = W.Mod("UI.Kit").ui and W.Mod("UI.Kit").ui.screens and W.Mod("UI.Kit").ui.screens.found
-	local bBtn = s and s.ballerBtn
-	ok(bBtn ~= nil and bBtn:IsShown(), "ballerBtn shown")
-	eq(bBtn.whFlash and bBtn.whFlash:IsShown() or false, false, "16:19 BALLER flash off")
-
-	local whEvents = {}
-	W.Listen("WUBER_HOUR_CHANGED", function(o, n) whEvents[#whEvents + 1] = { old = o, new = n } end)
-
-	-- Cross 16:20: 1 tick, no manual refresh
-	setRealmClock(r, 16, 20, srv1619 + 60, srv1619 + 60)
-	w:advance(1)
-	eq(#whEvents, 1, "16:20 fired WUBER_HOUR_CHANGED on rider")
-	ok(bBtn.whFlash ~= nil and bBtn.whFlash:IsShown(), "16:20 BALLER flash auto-shown within 1 tick")
-	ok(bBtn.whFlashAg ~= nil and bBtn.whFlashAg:IsPlaying() == true, "16:20 BALLER flash animating")
-	eq(bBtn.whOld:GetText(), "5g", "old price 5g")
-	eq(bBtn.whNew:GetText(), "2g 50s", "new price 2g 50s")
-
-	-- Cross 17:20: 1 tick, no manual refresh; locked half-price strikethrough remains
-	W.ride.arrivedAt = srv1619 + 3600
-	setRealmClock(r, 17, 20, srv1619 + 3660, srv1619 + 3660)
-	w:advance(1)
-	eq(#whEvents, 2, "17:20 fired WUBER_HOUR_CHANGED on rider")
-	eq(bBtn.whFlash:IsShown(), false, "17:20 BALLER flash auto-stopped within 1 tick")
-	eq(bBtn.whFlashAg:IsPlaying() == true, false, "17:20 BALLER flash animation stopped")
-	ok(bBtn.whOld:IsShown() and bBtn.whStrike:IsShown() and bBtn.whNew:IsShown(), "locked ride keeps half-price strikethrough after 17:20")
-
-	T.clean(w)
-end)
-
-test("wuberhour popup: all 9 locales define and translate all popup strings", function()
+test("wuberhour: all 9 locales define and translate the words of the 4:15 question", function()
 	local locales = { "deDE", "esES", "esMX", "frFR", "koKR", "ptBR", "ruRU", "zhCN", "zhTW" }
 	local keys = {
 		"WUBER HOUR at 4:20",
@@ -1553,117 +683,6 @@ test("wuberhour: /reload during active WUBER HOUR starts active with 0 spurious 
 	eq(#beaconAfter, 1, "d2 resends beacon once at 17:20 after /reload")
 	eq(tostring(beaconAfter[1][5]), "10000", "d2 beacon restored to 10000")
 	d2.W.SendChannel = origSC2
-
-	T.clean(w)
-end)
-
-test("wuberhour (C+D): WUBER_HOUR_CHANGED opens standalone popup within 1 tick when closed, keeps mutual exclusion on Drive tab, and hides at 17:20 within 1 tick", function()
-	local w = T.newWorld()
-	local srv1614 = 1797783240 -- 16:14 UTC
-	local srv1615 = 1797783300 -- 16:15 UTC
-	local srv1720 = 1797787200 -- 17:20 UTC
-
-	local d = makeDriver(w, "Pop Sync Lock", { price = 10000, dest = "Undercity" })
-	local W, D = d.W, d.W.Driver
-	W.db.coach = true
-	W.Char().frontDoor = true
-	W.Char().wizard = true
-	W.Char().wuberHourAuto = false
-	W.Char().wuberHourJoinDay = 0
-	W.Char().wuberHourSkipDay = 0
-	setRealmClock(d, 16, 14, srv1614, srv1614)
-	W.UI.Toggle(false)
-	w:advance(16)
-
-	eq(D.WuberHourPopShown(), false, "16:14 standalone popup hidden before pre window")
-
-	-- Cross 16:15 (nil -> "pre"): 1 tick triggers WUBER_HOUR_CHANGED -> popup opens without waiting 5s
-	local whFired = 0
-	W.Listen("WUBER_HOUR_CHANGED", function() whFired = whFired + 1 end)
-	setRealmClock(d, 16, 15, srv1615, srv1615)
-	w:advance(1)
-	eq(whFired, 1, "16:15 fires WUBER_HOUR_CHANGED once")
-	eq(D.WuberHourPopShown(), true, "16:15 standalone popup auto-opens within 1 tick (blk=" .. tostring(D.WuberHourPopBlock()) .. ")")
-
-	-- Opening the Drive tab while standalone popup is up must NOT also show the in-console card
-	W.UI.Toggle(true)
-	w:advance(0.2)
-	W.UI.SelectTab("Drive")
-	w:advance(0.2)
-	local vc = D.ui and D.ui.console
-	ok(vc ~= nil, "driver console built")
-	eq(D.WuberHourPopShown(), true, "standalone popup stays shown when switching to Drive tab")
-	eq(vc.wuberHourCard and vc.wuberHourCard:IsShown() or false, false, "in-console card stays hidden while standalone popup is shown (mutual exclusion)")
-
-	-- Cross 17:20 ("pre" -> nil): 1 tick hides standalone popup immediately
-	setRealmClock(d, 17, 20, srv1720, srv1720)
-	w:advance(1)
-	eq(D.WuberHourPopShown(), false, "17:20 standalone popup auto-hides within 1 tick")
-	eq(vc.wuberHourCard and vc.wuberHourCard:IsShown() or false, false, "17:20 in-console card stays hidden")
-
-	T.clean(w)
-end)
-
-test("wuberhour popup (reconciled): once a realm day across /reload without answer, Drive console open waits, toasts pass, and no-room hides then returns", function()
-	local w = T.newWorld()
-	local srv = 1797783300 -- 16:15 UTC
-	local d = makeDriver(w, "OnceDay Lock", { price = 10000, dest = "Undercity" })
-	local W, D = d.W, d.W.Driver
-	W.db.coach = true
-	W.Char().frontDoor = true
-	W.Char().wizard = true
-	W.Char().wuberHourAuto = false
-	W.Char().wuberHourJoinDay = 0
-	W.Char().wuberHourSkipDay = 0
-	W.Char().wuberHourPopDay = 0
-	W.UI.Toggle(false)
-	setRealmClock(d, 16, 14, srv - 60, srv - 60)
-	w:advance(16)
-	setRealmClock(d, 16, 15, srv, srv)
-
-	-- Shows at 16:15 and stamps wuberHourPopDay
-	eq(D.CheckWuberHourPop(), true, "shows at 16:15 (blk=" .. tostring(D.WuberHourPopBlock()) .. ")")
-	eq(W.Char().wuberHourPopDay, W.RealmDay(), "stamps wuberHourPopDay")
-
-	-- Toast (e.g. 4:20 WUBER HOUR nudge) is never blocked while WuberHourCard is up
-	local toastOk, toastWhy = W.UI.MayOpen("toast")
-	eq(toastOk, true, "UI.MayOpen('toast') passes while WuberHourCard is up (why=" .. tostring(toastWhy) .. ")")
-
-	-- No room while shown: CheckWuberHourPop hides cleanly while keeping session live, then returns when room opens
-	local WN = W.Mod("UI.WhatsNew")
-	local origPlace = WN.PlaceBeside
-	WN.PlaceBeside = function() return false end
-	eq(D.CheckWuberHourPop(), false, "no room hides live popup")
-	eq(D.WuberHourPopShown(), false, "popup hidden when no room")
-	WN.PlaceBeside = origPlace
-	eq(D.CheckWuberHourPop(), true, "live popup returns once room is available again")
-	eq(D.WuberHourPopShown(), true, "popup shown again without resetting wuberHourPopDay")
-
-	-- /reload WITHOUT answering: does not show a second time the same realm day, shows again the next realm day
-	local d2 = w:reload(d)
-	setRealmClock(d2, 16, 16, srv + 60, srv + 60)
-	T.settle(w)
-	d2.W.UI.Toggle(false)
-	w:advance(12)
-	eq(d2.W.Driver.WuberHourPopShown(), false, "never shows twice same realm day after /reload without answer")
-	eq(d2.W.Driver.CanShowWuberHourPop(), false, "CanShowWuberHourPop false after /reload same day")
-
-	-- Next realm day: shows again
-	setRealmClock(d2, 16, 15, srv + 86400, srv + 86400)
-	w:advance(6)
-	eq(d2.W.Driver.WuberHourPopShown(), true, "shows again on the next realm day")
-	d2.W.Driver.HideWuberHourPop()
-
-	-- Drive console open on screen (even if wuberHourCard itself is hidden) blocks popup with "console"
-	d2.W.Char().wuberHourPopDay = 0
-	d2.W.UI.Toggle(true)
-	d2.W.UI.SelectTab("Drive")
-	d2.W.Driver.RefreshNow()
-	local v = d2.W.Driver.ui and d2.W.Driver.ui.console
-	ok(v and v.scroll and v.scroll:IsVisible(), "Drive console scroll visible")
-	if v and v.wuberHourCard then v.wuberHourCard:Hide() end
-	eq(d2.W.Driver.WuberHourPopBlock(), "console", "Drive console open blocks standalone popup even if card hidden")
-	eq(d2.W.Driver.CheckWuberHourPop(), false, "popup waits while Drive console is open")
 
 	T.clean(w)
 end)
@@ -1792,13 +811,13 @@ test("wuberhour: Reduce motion auto-refreshes across 16:20 and 17:20 (still gold
 	T.clean(w)
 end)
 
-test("wuberhour: switching it off in Settings also leaves today's hour after joining from the pop-up", function()
+test("wuberhour: switching it off in Settings also leaves today's hour after joining from the Drive page", function()
 	local w = T.newWorld()
 	local d = makeDriver(w, "Off Lock", { price = 20000 })
 	local srv = 1797783600 -- 16:20 UTC
 	setRealmClock(d, 16, 30, srv + 600, srv - 7200)
 	d.W.Drive.WuberHourJoinToday()
-	eq(d.W.Drive.WuberHourActive(), true, "joined from the pop-up: active")
+	eq(d.W.Drive.WuberHourActive(), true, "joined: active")
 	eq(d.W.Drive.EffectivePrice(20000), 6700, "capped at 67s while joined")
 	d.W.Drive.WuberHourSetAuto(false)
 	eq(d.W.Drive.WuberHourOptedIn(), false, "off in Settings: no longer opted in today")

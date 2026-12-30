@@ -26,7 +26,7 @@ test("fga f2: a click during the first-open splash ends it on the press and the 
 	r.W.UI.Toggle(true)
 	w:advance(1) -- the splash lasts 1.2 s
 	ok(#r:findText("Summons, on demand", false, true) > 0, "control: the splash is up")
-	r:click(button(r, "Request a summon"))
+	r:click(button(r, "Summon me"))
 	eq(asked.n, 1, "the button under the splash still takes the click (the press ended the splash, the release clicked)")
 	w:advance(0.5)
 	eq(#r:findText("Summons, on demand", false, true), 0, "the splash is gone")
@@ -39,7 +39,7 @@ test("fga f2: control: a world without mouse events keeps the splash until its o
 	local r, asked = raidRider(w)
 	r.W.UI.Toggle(true)
 	w:advance(1)
-	r:click(button(r, "Request a summon"))
+	r:click(button(r, "Summon me"))
 	eq(asked.n, 1, "the click lands")
 	ok(#r:findText("Summons, on demand", false, true) > 0, "no GLOBAL_MOUSE_DOWN: the splash is still up")
 	w:advance(1)
@@ -47,7 +47,7 @@ test("fga f2: control: a world without mouse events keeps the splash until its o
 	T.clean(w)
 end)
 
-test("fga f2: the first-open guide comes 0.6 s after a click ends the splash and sits over Home", function()
+test("fga f2: no guide comes after a click ends the splash; asked for, it stands there", function()
 	local w = T.newWorld()
 	local d = T.driver(w, T.ANITA)
 	local r = T.rider(w, T.TESTCHAR, { simple = true, spot = "Orgrimmar", saved = { Wuber = { coach = false } } })
@@ -57,8 +57,11 @@ test("fga f2: the first-open guide comes 0.6 s after a click ends the splash and
 	r.W.UI.Toggle(true)
 	w:advance(1)
 	r:click(r.env.WuberFrame)
-	w:advance(0.7)
-	ok(#r:findText("Tip 1 of 4", false, true) > 0, "the guide is up (by design: it takes the clicks over Home until Got it or Skip tips)")
+	w:advance(3)
+	eq(#r:findText("Tip 1 of", false, true), 0, "no guide by itself (3.0.0): Home takes the clicks at once")
+	r.W.UI.ReplayCoach()
+	w:advance(3)
+	ok(#r:findText("Tip 1 of 5", false, true) > 0, "the guide is up when the player asks for it")
 	T.clean(w)
 end)
 
@@ -79,7 +82,7 @@ test("fga f2: the card menu: a press on its own button keeps it for the click; a
 	ok(card ~= nil, "control: Anita's card is listed")
 	r:click(card, "RightButton")
 	w:advance(0.6)
-	local hide = r:findText("Hide this driver", false, true)[1]
+	local hide = r:findText("Block driver", false, true)[1]
 	ok(hide and H.visible(hide), "a right click opens the card menu (the press came before the menu was up)")
 	r:click(r.W.UI.state.top or r.env.WuberFrame)
 	ok(not H.visible(hide), "a press outside the menu closes it")

@@ -37,8 +37,8 @@ test("ui.rider.where_to: Simple mode opens on Where to? with switch on; Advanced
 	eq(W.Booking.ON, true, "W.Booking.ON is true in 03b")
 	local home = openSimpleHome(w, r)
 	ok(home.where and home.where:IsShown(), "Simple mode with switch on opens on Where to?")
-	ok(not home.search:IsShown(), "search box is hidden on Where to?")
-	ok(not home.chips:IsShown(), "filter chips are hidden on Where to?")
+	ok(not home.search:IsVisible(), "search box is hidden on Where to?")
+	ok(not home.chips:IsVisible(), "filter chips are hidden on Where to?")
 
 	-- Advanced mode shows today's list
 	W.SetAdvanced(true)
@@ -56,7 +56,7 @@ test("ui.rider.where_to: Simple mode opens on Where to? with switch on; Advanced
 	T.clean(w)
 end)
 
-test("ui.rider.where_to: tile order (usual, served by open drivers, faction capitals, max 3 + Somewhere else, no duplicates, grey under limit)", function()
+test("ui.rider.where_to: tile order (usual, served by open drivers, faction capitals, max 3 + Somewhere else, no duplicates)", function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR, { faction = "Horde" })
 	local W = r.W
@@ -67,8 +67,8 @@ test("ui.rider.where_to: tile order (usual, served by open drivers, faction capi
 	local c = T.driver(w, T.CAL, { spot = "Ratchet", netOnly = true }); T.goOnline(c, { price = 15000 })
 	local d = T.driver(w, T.DAN, { spot = "Gadgetzan", netOnly = true }); T.goOnline(d, { price = 150000 })
 	T.settle(w)
-	W.db.bookMaxGold = 10
-	W.Usual = function() return { dest = "Undercity", driverKey = "old" } end
+	W.db.bookMaxGold = 1 -- (3.0.0: saved by an older Wuber, and read no more)
+	W.Usual = function() return { dest = "Undercity", driverKey = "old", count = 3 } end
 
 	local home = openSimpleHome(w, r)
 	local tiles = home.where.tiles
@@ -79,7 +79,8 @@ test("ui.rider.where_to: tile order (usual, served by open drivers, faction capi
 	eq(tiles[2].place, "Booty Bay", "tile 2 is most-served open place (2 drivers)")
 	ok(tiles[2].grey == false, "served place is not grey")
 	ok((tiles[2].sub:GetText() or ""):find("from 1g", 1, true) ~= nil, "tile 2 shows lowest price from 1g")
-	eq(tiles[3].place, "Ratchet", "tile 3 is next served place (1 driver)")
+	eq(tiles[3].place, "Gadgetzan", "tile 3 is next served place (1 driver)")
+	ok(tiles[3].grey == false and (tiles[3].sub:GetText() or ""):find("from 15g", 1, true) ~= nil, "(3.0.0) a dear one too: it says its fare")
 	eq(tiles[4].somewhere, true, "tile 4 is Somewhere else")
 	eq(tiles[4].title:GetText(), "Somewhere else", "tile 4 title")
 	eq(tiles[4].sub:GetText(), "search", "tile 4 sub")
@@ -108,13 +109,20 @@ test("ui.rider.where_to: Summon me clicks WuberRequestButton -> W.Booking.Start 
 
 	local home = openSimpleHome(w, r)
 	local wh = home.where
-	-- First tile (Booty Bay) selected by default, price 1g..3g -> up to 3g
-	eq(wh.selectedPlace, "Booty Bay", "first tile selected on open")
+	-- (3.0.0) No tile is selected on open; the button asks for the choice and books nothing
+	eq(wh.selectedPlace, nil, "no tile selected on open")
+	eq(wh.go.title:GetText(), "Choose a place")
+	r:clickOn(wh.go)
+	eq(W.Booking.State().active == true, false, "nothing is booked by it")
+	-- First tile (Booty Bay): price 1g..3g -> up to 3g
+	r:clickOn(wh.tiles[1])
+	W.UI.RefreshNow()
+	eq(wh.selectedPlace, "Booty Bay", "tapping tile 1 selects Booty Bay")
 	eq(wh.go.title:GetText(), "Summon me", "gold button reads Summon me")
 	ok((wh.go.sub:GetText() or ""):find("to Booty Bay", 1, true) ~= nil, "second line names Booty Bay")
 	ok((wh.go.sub:GetText() or ""):find("up to 3g", 1, true) ~= nil, "second line shows up to 3g")
 	eq(wh.pay1:GetText(), "Wuber picks the best open driver.", "pay line 1")
-	ok((wh.pay2:GetText() or ""):find("Pay up to 3g by trade when you land. Nothing up front.", 1, true) ~= nil, "pay line 2")
+	ok((wh.pay2:GetText() or ""):find("Pay up to 3g when you land", 1, true) ~= nil, "pay line 2")
 
 	-- Select second tile (Ratchet): single price 2g
 	r:clickOn(wh.tiles[2])
@@ -127,6 +135,7 @@ test("ui.rider.where_to: Summon me clicks WuberRequestButton -> W.Booking.Start 
 	-- Click the REAL named secure button WuberRequestButton
 	W.UI.state.animUntil = 0
 	W.UI.SyncSecure()
+	w:advance(0.5) -- (3.0.0: Request takes no click in its first 0.4 s on the screen)
 	clickGlobal(r, "WuberRequestButton")
 	W.UI.RefreshNow()
 	local bs = W.Booking.State()
@@ -184,7 +193,7 @@ test("ui.rider.where_to: See all drivers, Back, Somewhere else focus, Ride here,
 	ok(not home.where:IsShown(), "Show('book', place) shows filtered list")
 	eq(home.search.edit:GetText(), "Booty Bay", "search box filled with place")
 
-	-- nonet: Where to? still shows, Summon me opens today's list filtered to that place
+	-- nonet: Where to? still shows; its button says that it opens the whole list (3.0.0), and why nobody can be asked
 	r:clickOn(home.back)
 	W.UI.RefreshNow()
 	ok(home.where:IsShown(), "back on Where to?")
@@ -193,10 +202,12 @@ test("ui.rider.where_to: See all drivers, Back, Somewhere else focus, Ride here,
 	W.UI.SyncSecure()
 	eq(W.UI.state.armedPlace, nil, "WuberRequestButton is disarmed when cantSend is true")
 	ok(home.where:IsShown(), "Where to? still shows when cantSend is true")
+	eq(home.where.go.title:GetText(), "See all drivers", "no Summon me while nobody can be asked")
+	ok((home.where.pay1:GetText() or ""):find("Wuber can't send messages right now.", 1, true), "and the page says why")
 	r:clickOn(home.where.go)
 	W.UI.RefreshNow()
-	ok(not home.where:IsShown(), "Summon me with cantSend opens today's list")
-	eq(home.search.edit:GetText(), "Booty Bay", "filtered to the selected tile's place")
+	ok(not home.where:IsShown(), "See all drivers with cantSend opens today's list")
+	eq(home.search.edit:GetText(), "", "all of it")
 	W.net.cantSend = false
 	T.clean(w)
 end)
@@ -224,6 +235,8 @@ test("ui.rider.where_to: open driver count pluralization for n = 0, 1, 2, 5, 21"
 	local r = T.rider(w)
 	local W = r.W
 	W.Booking.ON = true
+	T.settle(w)
+	w:advance(12) -- (3.0.0: until Wuber has listened it says "Searching...")
 	local home = openSimpleHome(w, r)
 	local list = {}
 	W.UI.Drivers = function() return list end
@@ -234,7 +247,7 @@ test("ui.rider.where_to: open driver count pluralization for n = 0, 1, 2, 5, 21"
 	local function setN(n)
 		list = {}
 		for i = 1, n do
-			list[i] = { key = "d" .. i, name = "D" .. i, dest = "Orgrimmar", price = 10000, state = "open", team = 3 }
+			list[i] = { key = "d" .. i, name = "D" .. i, dest = "Undercity", price = 10000, state = "open", team = 3 }
 		end
 		W.UI.RefreshNow()
 	end
@@ -266,34 +279,42 @@ test("ui.rider.where_to: excludes self, non-blank price & real block toast out o
 	eq(wh.tiles[1].grey, true, "self-only driver does not light up a tile")
 	W.UI.Drivers = origDrivers
 	W.UI.RefreshNow()
+	w:advance(1.5) -- (a tap on a tile that has only just changed counts for what stood there)
 	r:clickOn(wh.tiles[1])
 	W.UI.RefreshNow()
-	w:advance(0.7) -- (2.9.12: the button has just become a request by itself)
 
-	-- 2. In another group: tile stays priced (non-blank priceText) and clicking Summon me out of combat toasts Leave your group first
+	-- 2. In another group: the tile stays priced, and (3.0.0) the big button is the one that helps, Leave group: it asks nobody
 	local origInGroup = W.InGroup
 	W.InGroup = function() return true end
 	W.UI.RefreshNow()
 	W.UI.state.animUntil = 0
 	W.UI.SyncSecure()
 	eq(wh.selectedPlace, "Booty Bay", "Booty Bay selected")
-	eq(wh.go.sub:IsShown(), true, "Summon me sub line shown")
-	ok((wh.go.sub:GetText() or ""):find("1g", 1, true) ~= nil, "in-group Summon me sub still shows price: " .. tostring(wh.go.sub:GetText()))
-	ok((wh.pay2:GetText() or ""):find("Pay 1g by trade", 1, true) ~= nil, "in-group pay2 still shows price: " .. tostring(wh.pay2:GetText()))
+	eq(wh.tiles[1].sub:GetText(), "from 1g", "the tile still shows the price")
+	eq(wh.go.title:GetText(), "Leave group") eq(wh.go.style, "primary")
+	ok(#r:findText("Leave it so the driver can invite you", nil, true) > 0 and not H.visible(wh.help), "why, and no second button for it: " .. T.list(r:visibleTexts()):sub(1, 400))
+	local left = 0
+	local origLeave = W.Mod("UI.Rider.Confirm").Acts.leaveGroup
+	W.Mod("UI.Rider.Confirm").Acts.leaveGroup = function() left = left + 1 return true end
 	local toasts = {}
 	local origToast = W.UI.Toast
 	W.UI.Toast = function(msg, kind) toasts[#toasts + 1] = { msg = msg, kind = kind }; return origToast(msg, kind) end
+	w:advance(0.5) -- (3.0.0: Request takes no click in its first 0.4 s on the screen)
 	r:clickOn(wh.go)
-	eq(toasts[#toasts] and toasts[#toasts].msg, "Leave your group first", "in-group out-of-combat click toasts group block")
+	eq(left, 1, "one click leaves the group")
+	eq(W.ride, nil, "and asks nobody")
+	W.Mod("UI.Rider.Confirm").Acts.leaveGroup = origLeave
 	W.InGroup = origInGroup
 
-	-- 3. Already at place: clicking Summon me out of combat toasts You're already there
+	-- 3. Just arrived at the place, the page not drawn anew yet: clicking Summon me out of combat toasts You're already there
 	local origAlreadyAt = W.AlreadyAt
-	W.AlreadyAt = function(p) return p == "Booty Bay" end
 	W.UI.RefreshNow()
 	W.UI.SyncSecure()
+	W.AlreadyAt = function(p) return p == "Booty Bay" and p or nil end
 	r:clickOn(wh.go)
 	eq(toasts[#toasts] and toasts[#toasts].msg, "You're already there", "already-at-place out-of-combat click toasts here block")
+	W.UI.RefreshNow()
+	ok(wh.selectedPlace ~= "Booty Bay", "(3.0.0) and drawn anew the place is no choice any more")
 	W.AlreadyAt = origAlreadyAt
 	W.UI.Toast = origToast
 

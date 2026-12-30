@@ -22,38 +22,40 @@ local function keys(group)
 	return table.concat(list, " ")
 end
 
-test("d2 a: the Settings home is four groups of rows: Advanced mode, sections, the most used switches, this window and help", function()
+test("d2 a: the Settings home is four groups of rows: sections, the most used switches, this window and help, Advanced mode", function()
 	local w, c, st = open(true)
 	local f = st.find
 	ok(type(f.groups) == "table" and #f.groups == 4, "four groups")
-	eq(keys(f.groups[1]), "advanced", "group 1: the Advanced mode switch")
-	eq(keys(f.groups[2]), "riding driving map sound", "group 2: the section rows")
-	eq(keys(f.groups[3]), "autoAccept mapPins sound", "group 3: the most used switches (autoAccept shows in Advanced)")
-	eq(keys(f.groups[4]), "window help bug", "group 4: this window, help, the bug report")
+	eq(keys(f.groups[1]), "riding driving map sound", "group 1: the section rows")
+	eq(keys(f.groups[2]), "autoAccept sound", "group 2: the most used switches (autoAccept shows in Advanced)")
+	eq(keys(f.groups[3]), "window help", "group 3: this window, help")
+	eq(keys(f.top), "bug", "over all four (3.0.0): Bug report, by itself")
+	ok(f.top:GetBottom() > f.groups[1]:GetTop(), "the first thing on the page")
+	eq(keys(f.groups[4]), "advanced", "group 4: the Advanced mode switch, last (3.0.0)")
 	for _, b in ipairs(f.cards) do
 		eq(b:GetParent(), b.group, b.key .. ": a row in a group's card, no card of its own")
 		ok(b.bg == nil, b.key .. ": no card fill of its own")
 		ok(b.icon and b.disc and b.chevron, b.key .. ": icon disc and chevron")
 		ok(b.sub:GetText() ~= "", b.key .. ": what it is set to")
 	end
-	-- 12 between the groups, in order
+	-- 16 between the groups (3.0.0: was 12), in order
 	for i = 2, 4 do
-		ok(math.abs(f.groups[i - 1]:GetBottom() - f.groups[i]:GetTop() - 12) < 0.01, "12 between group " .. (i - 1) .. " and " .. i)
+		ok(math.abs(f.groups[i - 1]:GetBottom() - f.groups[i]:GetTop() - 16) < 0.01, "16 between group " .. (i - 1) .. " and " .. i)
 	end
 	ok(f.ver:IsShown() and f.ver:GetText():find("Wuber", 1, true), "the version line stays")
 	T.clean(w)
 	-- a rider has no Driving row, and the row takes no room
 	local w2, _, st2 = open(false)
-	eq(keys(st2.find.groups[2]), "riding map sound", "no Driving row for a rider")
-	eq(st2.find.groups[2]:GetHeight(), 3 * 56, "three rows of 56")
+	eq(keys(st2.find.groups[1]), "riding map sound", "no Driving row for a rider")
+	eq(st2.find.groups[1]:GetHeight(), 3 * 56, "three rows of 56")
 	T.clean(w2)
 end)
 
 test("d2 a: the home's switches are the SAME settings as on their pages: same title, same tooltip, both in step", function()
 	local w, c, st = open(false)
 	local f = st.find
-	eq(#f.quick, 4, "Advanced mode and the three most used switches")
-	local dbKey = { autoAccept = "autoAccept", mapPins = "mapPins", sound = "sound" }
+	eq(#f.quick, 3, "Advanced mode and the two most used switches")
+	local dbKey = { autoAccept = "autoAccept", sound = "sound" }
 	for _, r in ipairs(f.quick) do
 		if r.key == "advanced" then
 			local page = st.controls.advanced
@@ -101,15 +103,15 @@ test("d2 a: every Settings page is groups of rows; headings are quiet, sentence 
 	ok(math.abs(t.row.group:GetRight() - t:GetRight() - 12) < 0.01, "the switch sits 12 from the card's right edge")
 	-- headings
 	local seen = {}
-	local muted = c.W.Theme.C.muted
+	local white = c.W.Theme.C.white
 	for _, h in ipairs(st.headings) do
 		local words = h:GetText()
 		seen[words] = true
 		ok(not words:find("^Driving"), "no heading says the page's name again: " .. words)
-		ok(words ~= "Riding" and words ~= "Map" and words ~= "This window", "no heading that is only the page's name: " .. words)
+		ok(words ~= "Riding" and words ~= "Map" and words ~= "Look and size", "no heading that is only the page's name: " .. words)
 		ok(words:sub(1, 1) == words:sub(1, 1):upper() and words ~= words:upper(), "sentence case: " .. words)
 		local r, g, b = h:GetTextColor()
-		ok(math.abs(r - muted[1]) < 0.01 and math.abs(g - muted[2]) < 0.01 and math.abs(b - muted[3]) < 0.01, "grey: " .. words)
+		ok(math.abs(r - white[1]) < 0.01 and math.abs(g - white[2]) < 0.01 and math.abs(b - white[3]) < 0.01, "in the colour of a heading (3.0.0): " .. words)
 	end
 	-- (the Settings diet) "Most used" and "Your card" are no longer drawn; the others only lose the page's name
 	ok(not seen["Most used"] and not seen["Your card"], "no Most used, no Your card")

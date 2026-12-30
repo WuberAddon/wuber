@@ -743,7 +743,7 @@ local function scanLabels()
 	local res = { blank = {}, cut = {}, texts = 0 }
 	local seen, visited = {}, 0
 	local function walk(f, depth)
-		if type(f) ~= "table" or seen[f] or depth > 14 or visited > 4000 then return end
+		if type(f) ~= "table" or seen[f] or depth > 40 or visited > 8000 then return end
 		seen[f] = true
 		visited = visited + 1
 		if m(f, "IsForbidden") == true or m(f, "IsShown") ~= true then return end

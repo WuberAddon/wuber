@@ -10,29 +10,31 @@ end
 local function near(a, b) return math.abs(a[1] - b[1]) < 0.02 and math.abs(a[2] - b[2]) < 0.02 and math.abs(a[3] - b[3]) < 0.02 end
 local function textIs(d, fs, token) local r, g, b = fs:GetTextColor() return near({ r, g, b }, rgbOf(d, token)) end
 
-test("d1 e: a chosen set-up wizard option is a violet fill with ink words", function()
+-- (3.0.0: the set-up has nothing to choose any more; the message picked in the wide window's list is the same violet card)
+test("d1 e: the picked message in the wide window's list is the violet card, its words as easy to read as the others'", function()
 	local w = T.newWorld()
 	local d = T.driver(w, T.ANITA, { spot = "Ratchet" })
 	T.settle(w)
 	T.openDrive(d)
-	d.W.Driver.ShowScreen("wizard") w:advance(1)
-	local sc = d.W.Driver.ui.subs.wizard
-	d:clickText("My friends help") w:advance(0.5)
-	local on, off
-	for _, c in ipairs(sc.choices) do if c.id == sc.choice then on = c else off = off or c end end
-	ok(on and off, "control: one choice is picked, another is not")
-	eq(on.bg.colour, "glow", "the picked option's fill is the violet token")
-	ok(textIs(d, on.label, "ink"), "its title is ink")
-	ok(textIs(d, on.sub2, "ink"), "its words are ink")
-	ok(textIs(d, off.label, "white"), "an unpicked title stays white")
-	eq(off.bg.colour, "card", "an unpicked option stays a card")
+	d.wide, d.W.db.fold = true, nil -- (the wide window: list and editor side by side)
+	d.W.UI.Fold.Apply() w:advance(1)
+	d.W.Driver.ShowScreen("messages") w:advance(1)
+	local sc = d.W.Driver.ui.subs.messages
+	local on, off = sc.rows[2], sc.rows[1]
+	d:clickOn(on) w:advance(0.5)
+	eq(on.picked, true, "control: one message is picked") eq(off.picked, false, "another is not")
+	eq(on.wuberSurface.kind, "picked", "the picked one is the look's violet card") ok(on.wuberSurface.fill.parts.TL:IsShown())
+	ok(textIs(d, on.title, "white"), "its title is in the words' own colour, which is made to read on it")
+	ok(textIs(d, off.title, "white"), "an unpicked title stays white")
+	ok(not (off.wuberSurface and off.wuberSurface.fill.parts.TL:IsShown()), "an unpicked one has no fill")
 	on:GetScript("OnEnter")(on)
 	on:GetScript("OnLeave")(on)
-	eq(on.bg.colour, "glow", "hover on and off keeps the violet fill")
+	eq(on.wuberSurface.kind, "picked", "hover on and off keeps the violet fill") ok(on.wuberSurface.fill.parts.TL:IsShown())
 	T.clean(w)
 end)
 
-test("d1 e: Where I stand (the chosen summon-to part) is violet with ink words", function()
+-- (3.0.0: no longer a two-way switch with a chosen part: the place is said by its name, with a pin before it)
+test("d1 e: Where I stand (the place riders are summoned to) has a violet pin, never gold or amber", function()
 	local w = T.newWorld()
 	local d = T.driver(w, T.ANITA, { spot = "Ratchet" })
 	T.settle(w)
@@ -40,12 +42,13 @@ test("d1 e: Where I stand (the chosen summon-to part) is violet with ink words",
 	d.W.Driver.ShowSheet("sheet") w:advance(1)
 	local fs = d:findText("Where I stand")[1]
 	ok(fs, "the set-up sheet shows Where I stand")
-	ok(textIs(d, fs, "ink"), "the chosen part's words are ink")
-	local seg = d.W.Driver.ui.sheets.sheet and d.W.Driver.ui.sheets.sheet.where
-	ok(seg, "control: the sheet keeps its summon-to control")
-	for _, b in ipairs(seg.buttons) do
-		if b.value == seg.value then eq(b.chosen.colour, "glow", "the chosen part's fill is the violet token") end
-	end
+	ok(textIs(d, fs, "quiet"), "its words are quiet")
+	local s = d.W.Driver.ui.sheets.sheet
+	ok(s and s.where, "control: the sheet keeps its summon-to control")
+	ok(textIs(d, s.spot, "white"), "the place's name is plain")
+	local pr, pg, pb = s.pin:GetVertexColor()
+	local r, g, b = (d.W.Theme or d.W.T).RGB("accent")
+	ok(math.abs(pr - r) < 0.01 and math.abs(pg - g) < 0.01 and math.abs(pb - b) < 0.01, "the pin is the violet token")
 	T.clean(w)
 end)
 
@@ -58,11 +61,13 @@ test("d1 e: the queue's states and a returning rider's chip are not gold or ambe
 	ok(D.STATE.arrived ~= "amber", "arrived is not amber")
 	local UI = d.W.Theme or d.W.T or d.W.UI.T
 	local parent = d.env.CreateFrame("Frame", nil, d.env.UIParent)
-	local r = { again = UI.Chip(parent, "", "white") }
+	local r = D.Row(parent, 340)
 	D.RideCount = function() return 2 end
-	D.PaintAgain(r, { name = "Mia Tester" })
-	ok(r.again.colour ~= "gold" and r.again.colour ~= "amber", "the '3rd ride with you' chip is not amber or gold, got " .. tostring(r.again.colour))
-	eq(r.again.colour, "muted", "it is a grey fact")
+	D.PaintRow(r, { name = "Mia Tester", key = "mia tester", state = "joined", source = "whisper", at = 0 }, 10)
+	ok((r.again.label:GetText() or ""):find("3rd ride with you", 1, true), "it says so")
+	local cr, cg, cb = r.again.label:GetTextColor()
+	local qr, qg, qb = UI.RGB("quiet")
+	ok(math.abs(cr - qr) < 0.01 and math.abs(cg - qg) < 0.01 and math.abs(cb - qb) < 0.01, "in the quiet words' colour")
 	T.clean(w)
 end)
 
@@ -75,6 +80,6 @@ test("d1 e: today's take stays gold (money)", function()
 	local st = d.W.Driver.ui.console.status
 	local gold = st and st.gold
 	ok(gold, "control: the console's status line has its money text")
-	ok(textIs(d, gold, "gold"), "the money line is gold")
+	ok(textIs(d, gold, "fare"), "the money line is gold") -- (3.0.0: the gold that is also read on Daylight's window)
 	T.clean(w)
 end)

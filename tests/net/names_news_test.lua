@@ -9,7 +9,7 @@
 --      asker "No player named"); with none heard that lately, no directory names;
 --   5. one age for everybody: an open driver asks a "seen N minutes ago" name like any rider, only while N is under 10;
 --   6. a rider on the released 2.6.3, deaf to the channel, still learns every open driver from the founder's driver and keeps
---      them listed without a gap, and learns a driver who comes on later. Needs the v2.6.3 tag: a clone without it prints SKIP.
+--      them listed without a gap, and learns a driver who comes on later. Needs the v2.6.3 tag: a clone without it fetches it.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
@@ -162,11 +162,7 @@ end)
 test("names for peers: a rider on 2.6.3 learns every open driver from a founder's driver, keeps them listed, and learns a later one", function()
 	local Swarm = dofile(T.dir .. "/lib/swarm.lua")(H)
 	local RL = dofile(T.dir .. "/lib/real_load.lua")(H, Swarm)
-	local old, why = RL.release(T.dir .. "/..", "v2.6.3")
-	if not old then
-		print("SKIP names for peers, the 2.6.3 rider: " .. tostring(why))
-		return
-	end
+	local old = RL.release(T.dir .. "/..", "v2.6.3", true)
 	local w = T.newWorld({ realm = H.FOUNDER_REALM })
 	local anita = T.driver(w, ANITA, { spot = "Ratchet" })
 	local bob = T.driver(w, "Bob Stone", { spot = "Gadgetzan" })

@@ -3,6 +3,7 @@
 -- Loaded by tests/run.lua with its helper table T (tests/driverlist/ is found by name, no line needed there).
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
+local named = dofile(T.dir .. "/v3_home/named.lua") -- (what the parts of the list are called, before and after the new list is joined)
 local TESTCHAR = T.TESTCHAR
 
 local BASE = { "D", "1", "Ratchet", "1413", "500", "500", "5000", "Svc", "open", "1", "4", "", "2.3.4-dev", "", "0", "1", "", "1" }
@@ -12,8 +13,9 @@ local function beacon(w, name, o)
 	local f = {}
 	for i, v in ipairs(BASE) do f[i] = v end
 	f[3] = o.dest or f[3]
-	f[7] = tostring(o.price or 5000)
+	f[7] = tostring((o.price or 5000) * 2) -- (twice the number in the scenes: under 1g the row would be a quiet one)
 	f[9] = o.state or "open"
+	f[10] = tostring(o.team or f[10])
 	f[11] = tostring(o.seats or 4)
 	f[15] = tostring(o.queue or 0)
 	f[18] = o.starter or "1"
@@ -50,7 +52,7 @@ local function texts(r) return T.list(r:visibleTexts()):sub(1, 400) end
 local function order(r)
 	local rows = {}
 	for key, c in pairs(r.W.UI.state.cards) do
-		if c.IsShown and c:IsShown() and not c.off then rows[#rows + 1] = { key = key, y = c.targetY or 0 } end
+		if c.IsShown and c:IsShown() then rows[#rows + 1] = { key = key, y = c:GetTop() or 0 } end
 	end
 	table.sort(rows, function(a, b) if a.y ~= b.y then return a.y > b.y end return a.key < b.key end)
 	local out = {}
@@ -84,14 +86,14 @@ for _, n in ipairs({ 0, 1, 12 }) do
 			r.W.UI.Refresh(true)
 			w:advance(2)
 			eq(Fold.IsUnfolded(), wide, "control: the window is " .. (wide and "unfolded" or "folded"))
-			local s = r.W.UI.state.screens.home
+			local s = named(r.W)
 			if n == 0 then
 				ok(not has(r, "Sort:"), "no drivers: no bar, the empty state as before: " .. texts(r))
 				ok(has(r, "Tell me when a driver opens") and has(r, "More"), "the empty state has main button and More")
 			else
-				ok(has(r, "Sort: Price"), "the Sort chip shows: " .. texts(r))
+				ok(has(r, "Sort: Best"), "the Sort chip shows: " .. texts(r))
 				ok(has(r, "Open now"), "the Open now chip shows")
-				ok(has(r, "Drivers set their own price and note. Wuber can't check them."), "the grey line shows")
+				ok(has(r, "Drivers set their own price and note."), "the grey line shows")
 				ok(H.visible(s.listBar), "the bar frame is up")
 			end
 			eq(#w.errors, 0, "no Lua errors: " .. table.concat(w.errors, "; "))
@@ -109,6 +111,7 @@ test("driver list B: the Sort chip switches Price and Ready now, reorders and is
 	beacon(w, "Open Cheap", { price = 6000 })
 	beacon(w, "Busy Long", { price = 5000, state = "busy", queue = 5 })
 	beacon(w, "Busy Short", { price = 9000, state = "busy", queue = 1 })
+	r.W.Mod("UI.Rider.ListBar").SetOrder("price")
 	showHome(w, r)
 	local price = order(r)
 	eq(price, "open cheap,open dear,busy long,busy short,paused cheap", "Price order is as today")
@@ -185,10 +188,10 @@ local NOTE = "Free for guildies"
 test("driver list B: a note shows on the row, in its tip and on Confirm", function()
 	local w = T.newWorld()
 	local r = rider(w)
-	beacon(w, "Noted Driver", { note = NOTE })
+	beacon(w, "Noted Driver", { note = NOTE, starter = "3", team = 3 })
 	beacon(w, "Plain Driver", { price = 6000 })
 	showHome(w, r)
-	ok(has(r, "To Ratchet · " .. NOTE), "the second line of the row carries the note: " .. texts(r))
+	ok(r.W.UI.state.cards["noted driver"].subText:find("Ratchet · " .. NOTE, 1, true), "the second line of the row carries the note: " .. r.W.UI.state.cards["noted driver"].subText)
 	local c = r.W.UI.state.cards["noted driver"]
 	ok(c and H.visible(c), "control: the row")
 	eq(H.truncation(c.sub), nil, "the note is not cut")
@@ -203,7 +206,7 @@ test("driver list B: a note shows on the row, in its tip and on Confirm", functi
 	T.clean(w)
 end)
 
-test("driver list B: a long note wraps, the row grows and nothing is cut", function()
+test("driver list B: a long note is on the row whole or not at all, and always in the tooltip and on Confirm", function()
 	local w = T.newWorld()
 	local r = rider(w)
 	local long = "Free summons for guild and pals!" -- 32 bytes
@@ -212,9 +215,13 @@ test("driver list B: a long note wraps, the row grows and nothing is cut", funct
 	showHome(w, r)
 	local c = r.W.UI.state.cards["noted driver"]
 	local p = r.W.UI.state.cards["plain driver"]
-	ok(has(r, long), "the whole note is on the row: " .. texts(r))
+	-- (3.0.0) rows are short: as many drivers as possible stand in view, so a note never costs a line
+	ok(c.subText:find(long, 1, true) or not c.subText:find("Free", 1, true), "never half of it: " .. c.subText)
+	ok(c.tip():find(long, 1, true), "the tooltip has it")
 	eq(H.truncation(c.sub), nil, "not cut")
-	ok((c:GetHeight() or 0) >= (p:GetHeight() or 0), "the row is at least as tall as a plain one")
+	ok(not (c.more and c.more:IsShown()), "no line for it")
+	eq(p:GetHeight(), 34, "a plain row")
+	eq(c:GetHeight(), 34, "the row is as tall as a plain one")
 	T.openConfirm(r, "noted driver")
 	local fs = r:findText(long, false, true)[1]
 	ok(fs, "Confirm shows it whole")
@@ -225,13 +232,14 @@ end)
 test("driver list B: with Show drivers' notes off, or a hidden driver, no note shows", function()
 	local w = T.newWorld()
 	local r = rider(w)
-	beacon(w, "Noted Driver", { note = NOTE })
+	beacon(w, "Noted Driver", { note = NOTE, team = 3 })
 	showHome(w, r)
-	ok(has(r, NOTE), "control: shown")
+	local function says() local one = r.W.UI.state.cards["noted driver"] return one and one.subText:find(NOTE, 1, true) ~= nil end
+	ok(says(), "control: shown: " .. r.W.UI.state.cards["noted driver"].subText)
 	r.W.db.showDriverNotes = false
 	r.W.UI.Refresh(true)
 	w:advance(1)
-	ok(not has(r, NOTE), "off: not on the row: " .. texts(r))
+	ok(not says() and not has(r, NOTE), "off: not on the row: " .. texts(r))
 	local c = r.W.UI.state.cards["noted driver"]
 	r:hoverOn(c)
 	ok(not (r.env.GameTooltipTextLeft2:GetText() or ""):find(NOTE, 1, true), "off: not in the tip")
@@ -318,7 +326,7 @@ test("driver list B: requesting from a row goes through Confirm and the existing
 	local r = rider(w)
 	showHome(w, r)
 	local before = #w:messages(nil, TESTCHAR)
-	r:clickText("Sort: Price")
+	r:clickText("Sort: Best")
 	w:advance(1)
 	r:clickText("Open now")
 	w:advance(1)
@@ -357,30 +365,27 @@ test("driver list B: Sort, Open now, Show and a recent place each take their own
 	beacon(w, "Open One", { dest = "Ratchet" })
 	beacon(w, "Busy One", { dest = "Ratchet", state = "busy", queue = 1 })
 	showHome(w, r)
-	local s = r.W.UI.state.screens.home
-	-- (2.8.1) Ride home has more room: the sheet is held where 2.8.0's list began (170 + 128), so the foot is under the fold
-	-- of this short window as before (the handle's snap flag keeps Home's refresh from placing it back)
-	if s.grab then s.grab.snapping = true end
-	s.sheet:ClearAllPoints()
-	s.sheet:SetPoint("TOPLEFT", s.frame, "TOPLEFT", 0, -(298 - r.W.Mod("UI.Kit").LIST_TOP))
-	s.sheet:SetPoint("BOTTOMRIGHT", s.frame, "BOTTOMRIGHT", 0, 0)
-	r.W.UI.Refresh(true)
-	w:advance(1)
+	local s = named(r.W)
 	takesItsClick(r, s.listBar.sort, "the Sort chip")
 	takesItsClick(r, s.listBar.free, "the Open now chip")
 	r:clickText("Open now")
 	w:advance(1)
+	named(r.W)
 	takesItsClick(r, s.listFoot.show, "the Show button")
-	-- the chip is under the fold of a short window: the player scrolls the list to its end
+	takesItsClick(r, s.listFoot.places[1], "the recent place chip")
+	-- (3.0.0: the list has the whole page: more drivers put its foot under the fold) the player scrolls the list to its end
+	for _, n in ipairs({ "Two", "Three", "Four", "Five", "Six", "Seven", "Eight" }) do beacon(w, "Open " .. n, { dest = "Ratchet" }) end
+	r.W.UI.Refresh(true)
+	w:advance(1)
 	local st = r.W.UI.state
 	ok((st.scrollMax or 0) > 0, "control: the list scrolls")
-	r:wheelOn(s.clip, -1)
+	for _ = 1, 8 do r:wheelOn(s.clip, -1) w:advance(0.5) end
 	w:advance(2)
 	ok((st.scroll or 0) > 0, "control: the list moved")
 	r.W.UI.Refresh(true)
 	w:advance(1)
 	ok((st.scrollTarget or 0) > 0, "a refresh keeps the rider's place in the list (the foot counts in the scroll range)")
-	takesItsClick(r, s.listFoot.places[1], "the recent place chip")
+	takesItsClick(r, s.listFoot.show, "the Show button at the list's end")
 	eq(#w.errors, 0, "no Lua errors: " .. table.concat(w.errors, "; "))
 	T.clean(w)
 end)

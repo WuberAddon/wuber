@@ -51,10 +51,10 @@ test("ui.driver.build: I20 the console footer has no Settings (the top bar's gea
 		eq(count(a, "Settings"), 0, what .. ": no 'Settings' label on the page")
 		local names = {}
 		for _, l in ipairs(v.links) do names[#names + 1] = l.what end
-		eq(table.concat(names, " "), "places crew messages advert blocked earnings customers", what .. ": the seven links (My advert line shows in Simple only)")
+		eq(table.concat(names, " "), "places crew messages blocked earnings customers", what .. ": the six links")
 		for _, l in ipairs(v.links) do
 			ok(l:GetWidth() >= 68, what .. ": " .. l.what .. " is " .. l:GetWidth() .. " wide")
-			if l.what ~= "advert" then ok(l:IsVisible(), what .. ": " .. l.what .. " shows") end
+			ok(l:IsVisible(), what .. ": " .. l.what .. " shows")
 		end
 		T.clean(w)
 	end
@@ -116,22 +116,24 @@ test("ui.driver.build: E1-12 status strip gold and fare pill stay clear in folde
 	local v = W.Driver.ui.console
 	local s = v.status
 	ok(v.fare:IsShown(), "fare pill is shown")
-	ok(v.fare:GetRight() <= s.gold:GetLeft(), ("fare right (%.1f) <= gold left (%.1f)"):format(v.fare:GetRight(), s.gold:GetLeft()))
-	ok(v.fare:GetRight() <= s.rides:GetLeft(), ("fare right (%.1f) <= rides left (%.1f)"):format(v.fare:GetRight(), s.rides:GetLeft()))
+	-- (3.0.0) beside so long a fare the day's take leaves the line, whole (it stands in Earnings and in the side pane): one row, nothing on top of another
+	eq(s.gold:IsShown(), s.rides:IsShown(), "the take's gold and its rides come and go together")
+	for _, p in ipairs({ { s.gold, "gold" }, { s.rides, "rides" } }) do
+		if p[1]:IsShown() then ok(v.fare:GetRight() <= p[1]:GetLeft(), ("fare right (%.1f) <= %s left (%.1f)"):format(v.fare:GetRight(), p[2], p[1]:GetLeft())) end
+	end
+	ok(v.fare:GetRight() <= s:GetRight() + 0.5 and v.fare:GetTop() <= s:GetTop() + 0.5 and v.fare:GetBottom() >= s:GetBottom() - 0.5, "the fare is on the line, inside it")
 	ok(not v.fare.text:IsTruncated(), "fare text is not truncated")
 	ok(not s.gold:IsTruncated(), "gold text is not truncated")
 	ok(not s.rides:IsTruncated(), "rides text is not truncated")
-	if s.stacked then
-		ok(s.gold:GetBottom() >= s.rides:GetTop(), ("stacked gold bottom (%.1f) >= rides top (%.1f)"):format(s.gold:GetBottom(), s.rides:GetTop()))
-	end
-	-- switching to a short take unstacks back to side-by-side
+	-- a short take beside a short fare: both on the line, side by side
 	-- (2.9.1) the Part-time clock is on this line now and takes its room: beside the long Thunder Bluff fare the short take
 	-- may stay stacked, so the fare is a shorter one here
 	copper = 5000
 	W.Drive.Dest = function() return "Orgrimmar" end
 	W.Driver.RefreshNow()
 	w:advance(1)
-	ok(not s.stacked, "short take unstacks")
+	ok(s.gold:IsShown() and s.rides:IsShown(), "the short take is back")
+	ok(v.fare:GetRight() <= s.gold:GetLeft(), ("fare right (%.1f) <= gold left (%.1f)"):format(v.fare:GetRight(), s.gold:GetLeft()))
 	ok(s.gold:GetRight() <= s.rides:GetLeft(), ("unstaked gold right (%.1f) <= rides left (%.1f)"):format(s.gold:GetRight(), s.rides:GetLeft()))
 	T.clean(w)
 end)
@@ -150,9 +152,9 @@ test("ui.driver.build: E3b-03 Close tooltip does not promise riders their summon
 	local v = W.Driver.ui.console
 	local tip = v.open.wuberTip
 	ok(tip, "Open/Close button has a tooltip")
-	local title = type(tip.title) == "function" and tip.title() or tip.title
-	local body = type(tip.text) == "function" and tip.text() or tip.text
-	eq(title, "Close", "tooltip title is Close")
+	local title = type(tip.title) == "function" and tip.title(v.open) or tip.title -- (3.0.0: a button's tooltip is asked with the button)
+	local body = type(tip.text) == "function" and tip.text(v.open) or tip.text
+	eq(title, "Stop driving", "the tooltip starts with the button's word")
 	ok(body:find("Stop taking riders.", 1, true), "keeps 'Stop taking riders.': " .. tostring(body))
 	ok(body:find("If riders are still with you, Wuber asks first.", 1, true), "says Wuber asks first: " .. tostring(body))
 	ok(body:lower():find("you vanish from the map.", 1, true), "keeps 'you vanish from the map.': " .. tostring(body))
@@ -169,6 +171,8 @@ end)
 ---------------------------------------------------------------------------
 
 test("ui.driver.build 2.8.2: the German hold-a-name tip wraps whole onto two lines and the first rider row starts under it", function()
+	local old = T.H.textMetrics
+	T.H.textMetrics = dofile("tools/preview/textlayout.lua") -- (words wrap as in the game)
 	local H = T.H
 	local w = T.newWorld()
 	local c = w:addClient(T.ANITA, { spot = "Undercity", class = "WARLOCK", money = 100000, shards = 12,
@@ -191,7 +195,7 @@ test("ui.driver.build 2.8.2: the German hold-a-name tip wraps whole onto two lin
 	W.Driver.RefreshNow()
 	local v = W.Driver.ui.console
 	local tip = v.coach
-	local german = "Tipp: Halte einen Namen gedrückt (oder tippe auf seine Schaltfläche Optionen) für mehr."
+	local german = "Tipp: Halte einen Namen gedrückt (oder klicke auf seinen Knopf Optionen) für mehr."
 	eq(tip.wuberText, german, "the German tip")
 	ok(tip:IsVisible(), "the tip shows (db.holdTip unset)")
 	local need = W.Theme.MeasureText(german, tip.wuberPx, tip.wuberWeight)
@@ -201,12 +205,11 @@ test("ui.driver.build 2.8.2: the German hold-a-name tip wraps whole onto two lin
 	ok(not tip:IsTruncated(), "the game does not cut the tip")
 	local row = v.rows[1]
 	ok(row and row:IsShown(), "the first rider row shows")
-	-- (the fake game draws a label one line tall: the second line ends one more line below it)
 	local tr, rr = H.rect(tip), H.rect(row)
-	local sc = H.effScale(tip)
-	local tipBottom = tr.b + tr.h - 2 * tip.wuberPx * 1.2 * sc
+	local tipBottom = tr.b
 	local rowTop = rr.b + rr.h
 	ok(rowTop <= tipBottom + 0.5, "the first row's top (" .. rowTop .. ") is below the tip's second line (" .. tipBottom .. ")")
 	eq(#w.errors, 0, "no Lua errors")
+	T.H.textMetrics = old
 	T.clean(w)
 end)

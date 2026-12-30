@@ -1,5 +1,6 @@
--- Item 4: Drivers: "Take the next rider while one is on the way"
+-- Item 4: a driver takes the next rider while one is on the way (3.0.0: always; only an older Wuber can have it off)
 local T = ...
+local Old = dofile(T.dir .. "/lib/old_ways.lua")
 local test, eq, ok = T.test, T.eq, T.ok
 
 local ANA, BEA, CAL, DAN, EVE = "Ana Smith", "Bea Jones", "Cal Stone", "Dan Reed", "Eve Moss"
@@ -25,10 +26,9 @@ local function setupWorld()
 	return w, a, b, c, d, e, h1, h2, a.W.Drive
 end
 
-test("takeNextRider OFF: byte-for-byte today behaviour (busy on 1st rider, no D field 28)", function()
+test("takeNextRider: a driver with an older Wuber who has it off: busy on the 1st rider, no D field 28, and the rider reads it so", function()
 	local w, a, b, _, _, _, _, _, DR = setupWorld()
-	DR.SetOpt("takeNextRider", false)
-	eq(DR.Opt("takeNextRider"), false, "switched off")
+	Old.switch(a, false)
 
 	local b0 = DR.NetBeacon()
 	eq(b0.state, "open", "driver starts open")
@@ -58,10 +58,9 @@ test("takeNextRider OFF: byte-for-byte today behaviour (busy on 1st rider, no D 
 	T.clean(w)
 end)
 
-test("takeNextRider ON: 2 riders book back to back, both invited, big button summons 2nd right after 1st ritual", function()
+test("takeNextRider: 2 riders book back to back, both invited, big button summons 2nd right after 1st ritual", function()
 	local w, a, b, c, d, _, _, _, DR = setupWorld()
-	a.W.Drive.SetOpt("takeNextRider", true)
-	eq(DR.Opt("takeNextRider"), true, "takeNextRider enabled")
+	eq(DR.TakesNext(), true)
 
 	-- Rider 1 books and joins
 	local ride1 = b.W.RequestRide("ana smith")
@@ -119,9 +118,8 @@ test("takeNextRider ON: 2 riders book back to back, both invited, big button sum
 	T.clean(w)
 end)
 
-test("takeNextRider ON: full group shows busy even with 1 ahead", function()
+test("takeNextRider: full group shows busy even with 1 ahead", function()
 	local w, a, b, _, _, _, _, _, DR = setupWorld()
-	a.W.Drive.SetOpt("takeNextRider", true)
 	-- Driver + 2 helpers = 3 in group; maxGroup = 4 means 1 free seat before Rider 1 joins
 	a.W.Drive.SetOpt("maxGroup", 4)
 	w:advance(1)
@@ -139,9 +137,8 @@ test("takeNextRider ON: full group shows busy even with 1 ahead", function()
 	T.clean(w)
 end)
 
-test("takeNextRider ON: queued rider who leaves is dropped cleanly", function()
+test("takeNextRider: queued rider who leaves is dropped cleanly", function()
 	local w, a, b, c, d, _, _, _, DR = setupWorld()
-	a.W.Drive.SetOpt("takeNextRider", true)
 	a.W.Drive.SetOpt("autoInvite", false) -- keep riders queued
 
 	b.W.RequestRide("ana smith")

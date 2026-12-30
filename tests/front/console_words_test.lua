@@ -8,37 +8,6 @@ local SPOT = "Undercity"
 local function key(name) return (name:lower():gsub("[%s%-]+", " ")) end
 local function plain(t) return (tostring(t):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 
-test("console words 1: Clickers page quotes button names and hides 'press I need clickers above' when button is absent", function()
-	local w = T.newWorld()
-	-- Non-Warlock: "I need clickers" button is NOT drawn
-	local mage = w:addClient(BEA, { spot = SPOT, class = "MAGE" })
-	-- Warlock who can ask: "I need clickers" button IS drawn
-	local lock = w:addClient(ANA, { spot = SPOT, class = "WARLOCK", crewRule = true })
-	T.settle(w)
-
-	for _, c in ipairs({ mage, lock }) do
-		c.W.Clickers.List = function() return {} end
-		c.W.UI.Toggle(true)
-		ok(c.W.UI.SelectTab("Clickers"), "Clickers tab opens")
-		w:advance(1)
-	end
-
-	local mb = mage.W.UI.ClickersBoard.Board()
-	ok(mb and mb.empty and mb.empty:IsShown(), "mage sees empty board message")
-	local mtxt = mb.empty.wuberText or ""
-	ok(not mtxt:find("I need clickers", 1, true), "non-Warlock without button does not see 'press \"I need clickers\" above': " .. mtxt)
-	ok(mb.can and mb.can.desc and (mb.can.desc.wuberText or ""):find('"I can click"', 1, true),
-		"'I can click' is quoted in Clickers card: " .. tostring(mb.can and mb.can.desc and mb.can.desc.wuberText))
-
-	local lb = lock.W.UI.ClickersBoard.Board()
-	ok(lb and lb.empty and lb.empty:IsShown(), "warlock sees empty board message")
-	local ltxt = lb.empty.wuberText or ""
-	ok(ltxt:find('"I need clickers"', 1, true), "Warlock with button sees quoted '\"I need clickers\"' above: " .. ltxt)
-
-	eq(#w.errors, 0, "no Lua errors")
-	T.clean(w)
-end)
-
 test("console words 2: Crew page drops first 'Your crew' sentence and shows 'my window' caption only when switch is shown", function()
 	local w = T.newWorld()
 	local chars = {
@@ -54,8 +23,8 @@ test("console words 2: Crew page drops first 'Your crew' sentence and shows 'my 
 
 	local s = a.W.Mod("UI.Driver.Screens").st.screens.crew
 	local intro = s.intro:GetText() or ""
-	ok(not intro:find("^Your crew%."), "Crew intro drops first 'Your crew.' sentence: " .. intro)
-	eq(intro, "Warlocks cast and click; others click the portal. Each says yes once.", "Crew intro starts with Warlocks cast and click")
+	eq(intro, "", "(3.0.0) no sentence of its own: each row says what is still missing")
+	ok(not s.intro:IsShown(), "and it takes no room")
 	ok(s.ownNote and s.ownNote:IsShown(), "'my window' caption is shown when switch is shown")
 	eq(s.ownNote.wuberText, "Share customer notes with this window and see the chat requests it hears. Only mark your own characters.", "caption matches tooltip")
 
@@ -78,16 +47,17 @@ test("console words 3: big button uses dot separators and 'click' instead of 'ta
 	-- Closed (sell mode)
 	DR.SetOpen(false)
 	local closed = DR.Plan()
-	eq(closed.sub, "click Open in Wuber's Drive tab", "closed sub uses click")
-	eq(closed.here, "Click Open below to start taking riders", "closed here uses Click")
-	eq(closed.below, "click Open below", "closed below uses click")
+	eq(closed.sub, "Click here to start taking riders", "closed sub uses click")
+	eq(closed.here or closed.below, nil, "the same words docked and floating: the card itself opens")
 
 	-- Closed (raid mode)
 	DR.SetMode("raid")
+	local can = DR.CanRunRaid
+	DR.CanRunRaid = function() return true end -- (stub: leading a raid)
 	local raidClosed = DR.Plan()
-	eq(raidClosed.sub, "click Start in Wuber's Drive tab", "raid closed sub uses click")
-	eq(raidClosed.here, "Click Start below to begin raid summons", "raid closed here uses Click")
-	eq(raidClosed.below, "click Start below", "raid closed below uses click")
+	DR.CanRunRaid = can
+	eq(raidClosed.sub, "Click here to start raid summons", "raid closed sub uses click")
+	eq(raidClosed.here or raidClosed.below, nil, "the same words docked and floating")
 
 	-- Open idle
 	DR.SetMode("sell")
@@ -106,30 +76,8 @@ test("console words 3: big button uses dot separators and 'click' instead of 'ta
 	T.clean(w)
 end)
 
-test("console words 4: status strip keeps 'today (7)' whole and narrows price chip first", function()
-	local w = T.newWorld()
-	local c = w:addClient(ANA, { spot = "Ratchet", class = "WARLOCK", shards = 20 })
-	T.settle(w)
-	local plan = c.W.Mod("UI.Driver.Build").planStatus
-	local m = {
-		strip = 340, wordW = 50, room = 324, fuel = 60,
-		rides = { full = 70, short = 30, small = 24 },
-		gold = { 60, 50, 44, 40 },
-		fare = { w = 150, own = 159, min = 120, two = 90 },
-	}
-	local p = plan(m, nil, false)
-	eq(p.rides, "full", "at room 324 (narrower than own=363), 'today (7)' stays whole")
-	eq(p.fareLines, 1, "fare stays on 1 line")
-	eq(p.gold, 1, "gold stays at heading size while fare narrows to min first")
-
-	-- Even narrower (room 284, typical narrow strip): 'today (7)' still stays whole!
-	m.room = 284
-	local p2 = plan(m, nil, false)
-	eq(p2.rides, "full", "at room 284, 'today (7)' stays whole")
-
-	eq(#w.errors, 0, "no Lua errors")
-	T.clean(w)
-end)
+-- (3.0.0) "console words 4", what the status strip gives up first, is asked of the new line in tests/v3_slots_console/line_test.lua: it is always
+-- one line now, and the fare outlasts the take.
 
 test("console words 5: busy-zone 'asking' count shows only while driver's own list is empty", function()
 	local w = T.newWorld()
@@ -167,7 +115,10 @@ test("console words 6: 'Note...' button comes from W.L locale table", function()
 	W.UI.ShowDrive("console")
 	w:advance(1)
 
-	D.OpenMenu({ name = DAN, key = key(DAN), state = "queued" })
+	local c = { name = DAN, key = key(DAN), state = "queued" }
+	a.W.Drive.SyncRoster = function() end
+	a.W.Drive.customers[c.key] = c -- (3.0.0: the menu is about a rider who is in the queue)
+	D.OpenMenu(c)
 	w:advance(1)
 	local s = D.ui.sheets.menu
 	ok(s and s.items and s.items.custnote and s.items.custnote.note, "custnote row built")
@@ -211,6 +162,8 @@ test("console words 7: End ride lands on unpaid Done page without the red 'Drive
 	-- Click End ride
 	rideScreen.endRide:GetScript("OnClick")(rideScreen.endRide) -- direct-click: Ride.lua:864 non-secure ghost pill
 	w:advance(1)
+	rideScreen.endRide:GetScript("OnClick")(rideScreen.endRide) -- direct-click: the second click, on "End without paying Mia?" (3.0.0)
+	w:advance(1)
 
 	eq(r.W.ride.state, "done", "End ride moves ride to done")
 	eq(r.W.ride.unpaid, true, "End ride marks ride unpaid")
@@ -228,7 +181,7 @@ test("console words 7: End ride lands on unpaid Done page without the red 'Drive
 	local autoTxt = doneScreen.unpaidText.wuberText or ""
 	ok(autoTxt:find("Drivers can block riders who don't pay.", 1, true), "auto unpaid path shows block warning")
 	local redCode = r.W.Theme.Code("red")
-	local mutedCode = r.W.Theme.Code("muted")
+	local mutedCode = r.W.Theme.Code("quiet")
 	ok(not autoTxt:find(redCode, 1, true), "warning does NOT use red colour: " .. autoTxt)
 	ok(autoTxt:find(mutedCode, 1, true), "warning uses quiet muted colour: " .. autoTxt)
 

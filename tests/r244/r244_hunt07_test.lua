@@ -59,10 +59,10 @@ local function controls(env)
 	return out
 end
 
-local function openOn(w, W, screen)
+local function openOn(w, W, screen, wait)
 	W.Driver.SetOnline(true)
 	W.UI.Toggle(true)
-	w:advance(1)
+	w:advance(wait or 1)
 	W.UI.SelectTab("Drive")
 	w:advance(0.5)
 	W.Driver.ShowScreen(screen)
@@ -93,14 +93,17 @@ local function bestPossible(ctl, sw, sh, bw, bh)
 end
 
 local LOG = {}
-local function checkOne(label, size, sc, screen)
+local function checkOne(label, size, sc, screen, wait)
 	local w, d, W = sized(size, sc)
 	local env = d.env
-	openOn(w, W, screen)
+	if screen == "earnings" then -- the Me | Crew switch stands there only with crew mates
+		W.Drive.Crew = function() return { { name = d.player.name, key = W.myKey, me = true }, { name = "Bea Jones", key = "bea jones" } } end
+	end
+	openOn(w, W, screen, wait)
 	if not (W.UI.Fold.IsUnfolded() and W.Drive.Button.Floating()) then T.clean(w) return 0 end -- not the case under test
 	if screen == "earnings" then
 		local s = W.Mod("UI.Driver.Screens").st.screens.earnings
-		if s and s.who then s.who:Show() end -- the switch shows only with crew mates
+		ok(s and s.who and s.who:IsVisible(), "control: the switch shows")
 	end
 	local b = rectK(env, env.WuberDriveButton)
 	local ctl = controls(env)
@@ -137,4 +140,8 @@ test("r244 hunt07: the floating big button never lies over a clickable control o
 	end
 	ok(total > 0, "control: some phone controls were checked (" .. total .. ")")
 	if os.getenv("HUNT07_LOG") then print(table.concat(LOG, "\n")) end
+end)
+
+test("r244 hunt07: nor when the phone was open on Ride home for a while before (the page changes, its box does not)", function()
+	for _, screen in ipairs({ "messages", "earnings" }) do ok(checkOne(SIZES[2][1], SIZES[2][2], UISCALE[2], screen, 8) > 0, "control: controls were checked") end
 end)

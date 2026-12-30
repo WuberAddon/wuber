@@ -26,7 +26,8 @@ local function grabs(f, seen, out)
 	for _, r in ipairs({ f:GetRegions() }) do
 		if r.GetTextureFilePath then
 			local p = r:GetTextureFilePath()
-			if type(p) == "string" and p:find("pill", 1, true) and r:IsShown() then out[#out + 1] = r end
+			local pill = type(p) == "string" and (p:find("pill", 1, true) or p:find("v3\\corner", 1, true) and f.wuberPill) -- (3.0.0: the new pictures)
+			if pill and r:IsShown() then out[#out + 1] = r end
 		end
 	end
 	for _, c in ipairs({ f:GetChildren() }) do grabs(c, seen, out) end
@@ -128,36 +129,7 @@ test("d2 d: T.SheetCard has all four corners 14, no dim, rises 12 with a fade an
 	T.clean(w)
 end)
 
-local function riderWith(mine)
-	local w = T.newWorld()
-	local c = T.rider(w, T.TESTCHAR, { screenW = 1920, screenH = 1080 })
-	w:advance(15)
-	c.W.Raincheck.Mine = function() return mine(c) end
-	return w, c
-end
-local function offer(c) return { { id = "rcD2", state = "offered", driver = "Anita Lift", cover = 5000, expires = c.env.time() + 6 * 86400 } } end
-
-test("d2 d: the raincheck offer is a sheet in the phone: Raincheck, Accept as the main button, No thanks as a link", function()
-	local w, c = riderWith(offer)
-	local UI = c.W.UI
-	UI.Toggle(true)
-	w:advance(3)
-	local f = UI.RaincheckOffer()
-	w:advance(1)
-	ok(f and T.H.visible(f), "the sheet shows")
-	eq(f.title:GetText(), "Raincheck", "title in sentence case")
-	ok(#c:findText("Anita offers a raincheck", nil, true) > 0, "today's words stay")
-	ok(f.card.bg and not f.card.edge, "a flat card, no gold outline")
-	eq(f.yes.style or "primary", "primary", "Accept is the main button")
-	eq(f.yes.label:GetText(), "Accept")
-	eq(f.no.label:GetText(), "No thanks")
-	ok(f.no.fill and f.no ~= f.yes, "No thanks is its own control (a link)")
-	local fr, wr, tb = T.H.rect(f.card), T.H.rect(UI.state.win), T.H.rect(UI.state.tabbar)
-	ok(math.abs(fr.w - wr.w) <= Fit.SLOP and math.abs(fr.b - (tb.b + tb.h)) <= Fit.SLOP, "full width, resting on the tab bar")
-	T.clean(w)
-end)
-
-test("d2 d: Report a bug is a full-height sheet inside the phone with Select all as its main button", function()
+test("d2 d: Bug report is a full-height sheet inside the phone, its text selected", function()
 	local w = T.newWorld()
 	local r = T.rider(w)
 	T.settle(w)
@@ -172,8 +144,8 @@ test("d2 d: Report a bug is a full-height sheet inside the phone with Select all
 	ok(E.inside(toBox(fr), toBox(wr), E.K.SLOP), "inside the phone, not hanging over its edges")
 	local scale = UI.state.win:GetEffectiveScale()
 	ok(fr.h >= (wr.h - UI.HEAD_H * scale - tb.h) - 2, "full height: from under the header zone to the tab bar")
-	eq(f.title:GetText(), "Report a bug")
-	eq(f.select.label:GetText(), "Select all", "the main button")
+	eq(f.title:GetText(), "Bug report")
+	ok(f.copy.edit:HasFocus(), "(3.0.0) nothing to press before Ctrl+C: the text has the keyboard")
 	r:click(f.close)
 	ok(not UI.Bug.Shown(), "the x closes it")
 	w:advance(1)
@@ -183,41 +155,6 @@ end)
 
 -- (design 2, TE) a sheet inside the phone rises from the top edge of the tab bar and leaves the header zone free
 local function top(r) return r.b + r.h end
-
-test("d2 d TE: the raincheck offer's sheet rests on the tab bar (card, dim) and the tabs stay in sight", function()
-	local w, c = riderWith(offer)
-	local UI = c.W.UI
-	UI.Toggle(true)
-	w:advance(3)
-	local f = UI.RaincheckOffer()
-	w:advance(1)
-	ok(f and T.H.visible(f), "the sheet shows")
-	local tb = T.H.rect(UI.state.tabbar)
-	local cd, dim = T.H.rect(f.card), T.H.rect(f.dim)
-	ok(math.abs(cd.b - top(tb)) < 1, "the card's foot is the tab bar's top edge: " .. cd.b .. " vs " .. top(tb))
-	ok(math.abs(dim.b - top(tb)) < 1, "the dim ends at the tab bar too")
-	local yes, no = T.H.rect(f.yes), T.H.rect(f.no)
-	ok(yes.b >= top(tb) and no.b >= top(tb), "Accept and No thanks are above the tab bar")
-	T.clean(w)
-end)
-
-test("d2 d TE: a tab click closes the raincheck offer as its x would, nothing breaks", function()
-	local w, c = riderWith(offer)
-	local UI = c.W.UI
-	UI.Toggle(true)
-	w:advance(3)
-	local f = UI.RaincheckOffer()
-	w:advance(1)
-	ok(f.open, "control: open")
-	local tab
-	for _, t in ipairs(UI.state.tabs) do if t.name ~= UI.state.tab then tab = t break end end
-	ok(tab, "control: a tab to go to")
-	c:click(tab.button)
-	w:advance(1)
-	eq(UI.state.tab, tab.name, "the tab changed")
-	ok(not f.open and not f:IsShown(), "the sheet closed")
-	T.clean(w)
-end)
 
 test("d2 d TE: Report a bug starts under the header zone, rests on the tab bar, and its x is clear of the window's x", function()
 	local w = T.newWorld()
@@ -235,9 +172,9 @@ test("d2 d TE: Report a bug starts under the header zone, rests on the tab bar, 
 	local x, wx = T.H.rect(f.close), T.H.rect(UI.state.close)
 	local apart = x.l + x.w <= wx.l or wx.l + wx.w <= x.l or top(x) <= wx.b or top(wx) <= x.b
 	ok(apart, "the sheet's x does not sit on the window's x")
-	ok(f.select and T.H.visible(f.select), "Select all shows")
-	local sr = T.H.rect(f.select)
-	ok(sr.b >= top(tb), "Select all is above the tab bar")
+	ok(f.copy and T.H.visible(f.copy), "the box with the text shows")
+	local sr = T.H.rect(f.copy)
+	ok(sr.b >= top(tb), "it is above the tab bar")
 	T.clean(w)
 end)
 
@@ -291,18 +228,13 @@ local function clearOfHeader(f, UI, label)
 	end
 end
 
-test("d2 d TE: raincheck and Report a bug sheets stop under the header zone so header buttons stay clickable", function()
-	local w, c = riderWith(offer)
+test("d2 d TE: the Report a bug sheet stops under the header zone so header buttons stay clickable", function()
+	local w = T.newWorld()
+	local c = T.rider(w, T.TESTCHAR, { screenW = 1920, screenH = 1080 })
+	w:advance(15)
 	local UI = c.W.UI
 	UI.Toggle(true)
 	w:advance(3)
-	local rc = UI.RaincheckOffer()
-	w:advance(1)
-	ok(rc and T.H.visible(rc), "control: raincheck open")
-	clearOfHeader(rc, UI, "raincheck")
-	c:click(rc.close)
-	w:advance(1)
-
 	UI.Bug.Open()
 	w:advance(1)
 	ok(UI.Bug.Shown(), "control: Report a bug open")

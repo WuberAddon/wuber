@@ -2,6 +2,7 @@
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
+local P = dofile(T.dir .. "/lib/player.lua")(T) -- what the player sees and presses
 local ANITA, TESTCHAR = T.ANITA, T.TESTCHAR
 local AKEY = "anita lift"
 
@@ -74,7 +75,7 @@ local function setupShareDriver()
 	}
 	W.Driver.ShowSheet("shift")
 	w:advance(1)
-	local pill = W.UI.drive.screens.shift.split.post
+	local pill = P.slot(d, "WuberShareButton")
 	return w, d, pill
 end
 
@@ -82,12 +83,12 @@ end
 test("mutation b4 secure: clicking Cancel in combat shows no-whisper toast", function()
 	local w, r = setupRider()
 	T.openConfirm(r, AKEY)
-	local reqPill = r.W.UI.state.screens.confirm.request
+	local reqPill = P.request(r)
 	r:clickOn(reqPill)
 	w:advance(0.5)
 	ok(r.W.ride, "ride booked")
-	local cancelPill = r.W.UI.state.screens.found and r.W.UI.state.screens.found.cancel
-	ok(cancelPill and H.visible(cancelPill), "Cancel pill is visible")
+	local cancelPill = P.cancel(r)
+	ok( H.visible(cancelPill), "Cancel pill is visible")
 	ok(r.env.WuberCancelButton and H.visible(r.env.WuberCancelButton), "Cancel overlay is over pill")
 	local said = captureToasts(r)
 	fightLocked(r)
@@ -134,7 +135,7 @@ end)
 test("mutation b4 secure: RequestRide returning nil with no reason does not show error toast", function()
 	local w, r = setupRider()
 	T.openConfirm(r, AKEY)
-	local pill = r.W.UI.state.screens.confirm.request
+	local pill = P.request(r)
 	ok(pill and H.visible(pill), "Request pill is visible")
 	local said = captureToasts(r)
 	local origReq = r.W.RequestRide
@@ -150,7 +151,7 @@ end)
 test("mutation b4 secure: clicking Request clears manual confirm screen back to home", function()
 	local w, r = setupRider()
 	T.openConfirm(r, AKEY)
-	local pill = r.W.UI.state.screens.confirm.request
+	local pill = P.request(r)
 	eq(r.W.UI.state.manual, "confirm", "manual screen starts on confirm")
 	r:clickOn(pill)
 	eq(r.W.UI.state.manual, "home", "manual screen resets to home after Request click")
@@ -161,7 +162,7 @@ end)
 test("mutation b4 secure: clicking Request immediately refreshes UI with force", function()
 	local w, r = setupRider()
 	T.openConfirm(r, AKEY)
-	local pill = r.W.UI.state.screens.confirm.request
+	local pill = P.request(r)
 	ok(H.visible(r.env.WuberRequestButton), "Request overlay is visible before click")
 	local UI = r.W.UI
 	local origRefresh, origReq = UI.Refresh, r.W.RequestRide
@@ -181,7 +182,7 @@ end)
 test("mutation b4 secure: clicking Request in combat immediately refreshes UI with force", function()
 	local w, r = setupRider()
 	T.openConfirm(r, AKEY)
-	local pill = r.W.UI.state.screens.confirm.request
+	local pill = P.request(r)
 	local UI = r.W.UI
 	local origRefresh, origReq, origToast = UI.Refresh, r.W.RequestRide, UI.Toast
 	local sawForce = false

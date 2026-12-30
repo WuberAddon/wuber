@@ -33,6 +33,23 @@ return function(T)
 	function L.text(c) return table.concat(c:visibleTexts(), "\n") end
 	function L.sees(c, part) return L.text(c):find(part, 1, true) ~= nil end
 
+	-- the words of the tooltip of the row that says this (a creature's name, a place), as the player's mouse brings it up
+	function L.tip(w, c, words)
+		local shown
+		for _, obj in ipairs(c.widgets) do
+			if obj.GetText and obj:GetText() == words and obj:IsVisible() and c:topAt(obj) then shown = obj end
+		end
+		assert(shown, "not on screen: " .. words)
+		local f = c:hoverOn(shown)
+		while f and not f.wuberTip do f = f:GetParent() end
+		assert(f, "no tooltip at " .. words)
+		local tip = f.wuberTip
+		local function say(v) if type(v) == "function" then return v(f) end return v end
+		local out = tostring(say(tip.title)) .. "\n" .. tostring(say(tip.text))
+		c:moveMouse(1, 1)
+		return out
+	end
+
 	function L.centre(region)
 		local r = H.rect(region)
 		return r.l + r.w / 2, r.b + r.h / 2

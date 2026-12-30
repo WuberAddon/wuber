@@ -60,9 +60,12 @@ test("fr.k2: HUNT-133 the short dial's small line starts under the verdict, not 
 	local w = T.newWorld()
 	local r = T.rider(w)
 	local Mod = r.W.Mod("UI.Rider.Booking")
-	local info = { timeSaved = 180, fare = 5000, flightCost = 2500, flySecs = 240, wait = 30, waitKnown = true, rate = 1,
+	local cheaper = { timeSaved = 180, fare = 5000, flightCost = 2500, flySecs = 240, wait = 30, waitKnown = true, rate = 1,
 		line = "Summon is 3 min faster \194\183 Net 25s vs flying" }
-	for _, hh in ipairs({ 62, 88, 96 }) do
+	-- (3.0.0) on the short card only a line that says something new: "Summon wins by ..." and what it costs more
+	local wins = { timeSaved = 570, fare = 5000, flySecs = 600, wait = 30, waitKnown = true, line = "Net 27s vs flying" }
+	for _, case in ipairs({ { 88, wins }, { 96, wins }, { 96, cheaper } }) do
+		local hh, info = case[1], case[2]
 		local dial = Mod.Dial(r.env.UIParent, 232, hh)
 		dial:SetPoint("TOPLEFT", r.env.UIParent, "TOPLEFT", 10, -10)
 		dial:SetSize(232, hh)

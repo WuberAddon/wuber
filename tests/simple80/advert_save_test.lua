@@ -1,4 +1,4 @@
--- #80: in Simple mode the "My advert line" page is the only message page; Save leaves it like Back does.
+-- #80: opened on "My advert line", Simple shows no other message: Done leaves it like Back does (3.0.0: the list has its own way in).
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 
@@ -17,8 +17,7 @@ local function open(adv, unfold)
 end
 
 local function anyRowShown(s)
-	for _, r in ipairs(s.rows) do if r:IsShown() then return true end end
-	return false
+	return H.visible(s.cards) -- (3.0.0: the list is hidden as a whole)
 end
 
 test("#80 Simple, folded: Save on the advert line leaves the screen and lists no other message", function()

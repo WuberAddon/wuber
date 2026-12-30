@@ -6,7 +6,6 @@ local test, ok = T.test, T.ok
 
 local REQUIRED_PILLS = {
 	"https://wuber.io/",
-	"https://discord.gg/FH6d3977nS",
 	"https://www.youtube.com/@WuberAddon/live",
 	"https://github.com/WuberAddon/wuber",
 	"https://ko-fi.com/wuber",
@@ -138,6 +137,11 @@ test("curseforge page sync: headings and links match docs/curseforge-page.md", f
 		if not htmlLinks[url] then missingPills[#missingPills + 1] = url end
 	end
 	ok(#missingPills == 0, "all required link pills present: " .. table.concat(missingPills, ", "))
+
+	-- 4. Neither page links to a Discord server.
+	for name, text in pairs({ ["docs/curseforge-page.md"] = md, ["release/curseforge-page.html"] = html }) do
+		ok(not text:lower():find("discord", 1, true), name .. " does not name or link a Discord server")
+	end
 end)
 
 test("curseforge page sync: CurseForge-safe HTML and players-only text", function()

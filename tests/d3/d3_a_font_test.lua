@@ -221,9 +221,14 @@ test("d3 a: every character that isn't plain ASCII in Wuber's code is in all thr
 	ok(files > 80, "read the addon's files, got " .. files)
 	ok(found[0xB7], "control: the middle dot is found")
 	for _, rel in ipairs(marked) do
-		-- (2.9.6: and for the old words "any of us" that Drive/Chat.lua looks for in a driver's own text, to put a name in their place)
+		-- (Coach: the full stops a sentence is cut at; the words themselves are the language file's. 2.9.6: and the old words "any of
+		-- us" that Drive/Chat.lua looks for in a driver's own text, to put a name in their place. 3.0.0: and the words
+		-- Drive/Careful.lua looks for in a rider's whisper)
 		rel = rel:gsub("\\", "/")
-		ok(rel == "Net/Outreach.lua" or rel == "Drive/Chat.lua", "the mark (matched, never drawn) is only for the channel names of Net/Outreach.lua and the old words of Drive/Chat.lua, found in " .. rel)
+		ok(rel == "Net/Outreach.lua" or rel == "UI/Coach.lua" or rel == "Drive/Chat.lua"
+			or rel == "Drive/Careful.lua" or rel == "UI/Rider/Pay.lua",
+			"the mark (matched, never drawn) is only for the channel names of Net/Outreach.lua, the full stops of UI/Coach.lua, the old words of Drive/Chat.lua and the whispered ones of Drive/Careful.lua and the marks a Chinese line breaks after in UI/Rider/Pay.lua, found in " .. rel)
+
 	end
 	for cp, rel in pairs(found) do
 		for weight, name in pairs(WEIGHTS) do

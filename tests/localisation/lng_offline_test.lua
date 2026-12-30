@@ -4,11 +4,11 @@
 -- One world per language: the Lab's photo tour of the six screens the questions look at (home_search, console_open, crew,
 -- wizard_notlock, messages, messages_edit, folded and unfolded), then Settings' "Show Wuber in English" row, then the English
 -- switch and back (a saved choice, a log-out and a log-in as a /reload does).
---   LNG-1  the list bar "Sort: Price" is in the language, whole       LNG-8   "Reset to default" whole inside its button
+--   LNG-1  the list bar "Sort: Best" is  in the language, whole       LNG-8   "Reset to default" whole inside its button
 --   LNG-2  the "Tell me ..." line is whole                             LNG-9   Settings' "Show Wuber in English" row whole
 --   LNG-3  a zone name is the client's own (tests/lib/locales data)    LNG-10  after the English switch Wuber reads English
 --   LNG-4  the Drive tabs are whole with a gap between their words     LNG-11  after switching back it reads the language again
---   LNG-5  the setup's first card offers "Just me"                     LNG-12  "Run the setup again" whole inside its button
+--   LNG-5  the setup says "You need a Warlock" (no Warlock)           LNG-12  "Run the setup again" whole inside its button
 --   LNG-6  the Skip pill: word inside the pill, pill inside the card   LNG-13  the Crew title is drawn, no empty boxes
 --   LNG-7  "Greeting" on Messages is drawn whole
 -- A question is answered the way the Lab answers it in the game (text in the language, not the English key / not cut / inside its
@@ -64,14 +64,14 @@ local CANNOT = {
 }
 
 ---------------------------------------------------------------------------
--- The world: one client per language, the Lab's tour of the six screens, then the rest
+-- The world: one client per language, the Lab's tour of the seven screens, then the rest
 ---------------------------------------------------------------------------
 
 local E = assert(loadfile(root .. "/tests/layout/engine.lua"))(H)
 -- E.scan sees only widgets tagged with the addon that made them: tests/layout/run.lua installs the tagger when it loads, but this
 -- file must not depend on another test file having loaded first (it ran alone in a gate shard and found nothing on screen)
 E.tag({ Wuber = H.ADDONS.Wuber, WuberLab = H.ADDONS.WuberLab })
-local SCREENS = { "home_search", "console_open", "crew", "wizard_notlock", "messages", "messages_edit" }
+local SCREENS = { "home_search", "home_empty", "console_open", "crew", "wizard_notlock", "messages", "messages_edit" }
 local SLOP = 1
 local SKIP_LANG = os.getenv("WUBER_LNG_ONLY") -- (debugging) one language
 
@@ -131,16 +131,10 @@ local function parentBox(t) return t.parent end
 local Q = {}
 Q.home_search = function(W, snap)
 	local out = {}
-	out["LNG-1"] = (whole(W, snap, "Sort: Price"))
-	local tell
-	for _, key in ipairs({ "Tell me when a driver comes online", "Tell me when one opens", "Tell me" }) do
-		local r, t = whole(W, snap, key)
-		if t then tell = r break end
-		tell = tell or r
-	end
-	out["LNG-2"] = tell
+	out["LNG-1"] = (whole(W, snap, "Sort: Best"))
 	return out
 end
+Q.home_empty = function(W, snap) return { ["LNG-2"] = (whole(W, snap, "Tell me when a driver opens")) } end -- (3.0.0: a searched place with an open driver has no bell)
 Q.console_open = function(W, snap)
 	local out = {}
 	local a, ta = whole(W, snap, "Sell summons")
@@ -169,7 +163,7 @@ Q.crew = function(W, snap)
 	out["LNG-12"] = (whole(W, snap, "Run the setup again", parentBox))
 	return out
 end
-Q.wizard_notlock = function(W, snap) return { ["LNG-5"] = (whole(W, snap, "Just me")) } end
+Q.wizard_notlock = function(W, snap) return { ["LNG-5"] = (whole(W, snap, "You need a Warlock")) } end
 Q.messages = function(W, snap) return { ["LNG-7"] = (whole(W, snap, "Greeting")) } end
 Q.messages_edit = function(W, snap) return { ["LNG-8"] = (whole(W, snap, "Reset to default", parentBox)) } end
 
@@ -398,16 +392,16 @@ test("language round offline: planted faults are caught (untranslated, too long,
 		return { text = text, ink = ink or { l = 0, r = 40, b = 0, t = 14 }, box = { l = 0, r = 60, b = 0, t = 14 }, cut = false, lines = 1, font = font, parent = parent }
 	end
 	-- an untranslated string: the key itself on a German client
-	local r = whole(W, { t("Sort: Price") }, "Sort: Price")
+	local r = whole(W, { t("Sort: Best") }, "Sort: Best")
 	eq(r.status, "look", "English left on a German client")
 	-- too long for its pill (the German Skip pill)
 	W.L = setmetatable({ Skip = "Überspringen" }, { __index = function(_, k) return k end })
 	local r2 = whole(W, { t("Überspringen", { l = -10, r = 75, b = 0, t = 14 }, nil, { l = 0, r = 58, b = 0, t = 20 }) }, "Skip", parentBox)
 	eq(r2.status, "look", "a word wider than its pill")
-	-- tofu: a Hangul syllable outside KS X 1001 on the Korean font, and a letter cut in two on ARIALN
-	W.L = setmetatable({ ["Your crew"] = LF.chr(0xBDC1) }, { __index = function(_, k) return k end })
-	local r3 = whole(W, { t(LF.chr(0xBDC1), nil, "Fonts\\2002.TTF") }, "Your crew")
-	eq(r3.status, "look", "a Hangul syllable the font lacks")
+	-- tofu: a Chinese character on the Korean font, and a letter cut in two on ARIALN
+	W.L = setmetatable({ ["Your crew"] = LF.chr(0x56FD) }, { __index = function(_, k) return k end })
+	local r3 = whole(W, { t(LF.chr(0x56FD), nil, "Fonts\\2002.TTF") }, "Your crew")
+	eq(r3.status, "look", "a character the font lacks")
 	W.L = setmetatable({ Greeting = "\208\159\208" }, { __index = function(_, k) return k end })
 	local r4 = whole(W, { t("\208\159\208", nil, "Fonts\\ARIALN.TTF") }, "Greeting")
 	eq(r4.status, "look", "half a Cyrillic letter")

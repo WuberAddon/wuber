@@ -1,5 +1,5 @@
--- The Clickers tab's glyph: a plain white glyph drawn by tools/make_media.py like Ride, Trips and Drive (the maintainer:
--- the portal art stood out in the tab bar). The byte-for-byte rebuild of Media/click.tga is tools/test_make_media_click.py.
+-- The tabs' glyphs: Ride, Trips and Drive are plain white glyphs drawn by tools/make_media.py; Eats (3.0.0, where Clickers was) has the
+-- painted "Wuber Eats" sign in its own colours, and no word under it. "click", the glyph of a portal click, is drawn with the others. The byte-for-byte rebuild of Media/click.tga is tools/test_make_media_click.py.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
@@ -26,7 +26,7 @@ local function readFile(rel)
 	return s
 end
 
-test("ui.window: the Clickers tab shows the plain click glyph, not the portal art", function()
+test("ui.window: the Eats tab shows the painted sign and no word, the others their white glyphs", function()
 	local w = T.newWorld()
 	local c = T.driver(w)
 	T.settle(w)
@@ -34,7 +34,8 @@ test("ui.window: the Clickers tab shows the plain click glyph, not the portal ar
 	local ui = c.W.UI.state
 	local glyphs = {}
 	for _, tab in ipairs(ui.tabs) do glyphs[tab.name] = texName(tab.button.glyph, c.W.Theme.ATLAS) end
-	eq(glyphs.Clickers, "click", "the Clickers tab glyph")
+	eq(glyphs.Eats, "eats_sign", "the Eats tab glyph")
+	for _, tab in ipairs(ui.tabs) do eq(tab.button.label:IsShown(), tab.name ~= "Eats", tab.name .. ": a word under the glyph") end
 	eq(glyphs.Ride, "ride", "the Ride tab glyph")
 	eq(glyphs.Trips, "clock", "the Trips tab glyph")
 	eq(glyphs.Drive, "wheel", "the Drive tab glyph")
@@ -49,8 +50,7 @@ test("ui.window: every tab glyph is a white glyph from tools/make_media.py, and 
 	end
 	ok(src:find('("click", click_glyph)', 1, true), "click is drawn by click_glyph")
 	local win = readFile("Wuber/UI/Window.lua")
-	ok(win:find('["Clickers"] = "click"', 1, true), "TAB_GLYPH gives Clickers the click glyph")
-	ok(not win:find('["Clickers"] = "portal"', 1, true), "not the portal art")
+	ok(win:find('["Eats"] = "eats_sign"', 1, true), "TAB_GLYPH gives Eats the sign")
 	local head = readFile("Wuber/Media/icons.tga")
 	ok(head, "Wuber/Media/icons.tga exists")
 	if head then

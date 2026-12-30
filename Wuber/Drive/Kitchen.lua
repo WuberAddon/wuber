@@ -6,7 +6,7 @@
 -- Uses: (none)
 -- Later: (none)
 -- Events: listens Listen DRIVE_RITUAL, Listen DRIVE_STATE, Listen SETTINGS; fires (none). Also sends the joining app
---   rider's ST (DR.SendState: ride id, flag v) to the crew windows, once per ride (2.3.0 riders only)
+--   rider's ST (DR.SendState: ride id) to the crew windows, once per ride (2.3.0 riders only)
 -- Standalone: no
 -- Test: tests/drive/kitchen_test.lua
 -- From: new in Wuber 2.3.0
@@ -100,7 +100,7 @@ function DR.KitchenSend(c, phase, data)
 	data = data or {}
 	local level = tonumber((call("DangerLevel"))) or 0
 	local args = {
-		ride = c.wuberRide, buyer = c.wuberBuyer, phase = phase,
+		ride = c.wuberRide, buyer = c.wuberBuyer, phase = phase, row = c,
 		tapped = (phase == "h" or phase == "c" or phase == "s") and helpers(c) or 0,
 		need = DR.CLICKERS, caster = W.Short(nameOf(data.caster or c.caster)) or "", danger = math.max(0, math.min(2, level)),
 	}
@@ -127,7 +127,9 @@ function DR.KitchenSend(c, phase, data)
 	if not r.timer then
 		local function flush()
 			local h = r.held
-			if not h or h.sig == r.sig or r.n >= MAX then
+			local row = h and h.row -- (3.0.0: a summon that is over is no news: they landed, or are off the list)
+			local over = row and (row.wuberRide ~= h.ride or row.key and DR.customers[row.key] ~= row or DR.Rank(row.state) >= DR.Rank("arrived"))
+			if not h or over or h.sig == r.sig or r.n >= MAX then
 				r.timer, r.held = nil, nil
 				return
 			end
@@ -165,7 +167,7 @@ local function crewHere()
 end
 
 -- In the group and waiting for the summon: "In the queue" becomes the live look's first step; the
--- crew windows learn the ride id (the passphrase) and a fare a raincheck lowered, once per ride.
+-- crew windows learn the ride id (the passphrase), once per ride.
 W.Listen("DRIVE_STATE", function(c, was)
 	if type(c) ~= "table" or not c.wuberRide then return end
 	if c.state == "joined" and (was == "invited" or was == "queued" or was == "lead" or was == nil) then

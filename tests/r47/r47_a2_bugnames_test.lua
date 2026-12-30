@@ -12,9 +12,10 @@ test("r47 a2: a party member still loading ('Unknown') does not turn the word un
 	eq(r.env.UnitName("party1"), "Unknown", "the game answers Unknown for the loading member")
 	r.W.lastError = nil
 	r.W.Error("RIDE", "second unknown error")
-	local t2 = r.W.UI.Bug.Report("it says unknown")
+	r.W.Error("RIDE", "it says unknown")
+	local t2 = r.W.UI.Bug.Report()
 	ok(has(t2, "second unknown error") and has(t2, "it says unknown"),
-		"the player's own words 'unknown' must stay:\n" .. t2)
+		"the word 'unknown' must stay:\n" .. t2)
 	r.W.lastError = nil
 	T.clean(w)
 end)

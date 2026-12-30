@@ -115,7 +115,7 @@ test("language gate: a German client that saved Show Wuber in English reads Engl
 	-- tables of words filled while the files loaded (in German) were filled again in English (W.LWords)
 	local Rows = W.Mod("UI.Settings.Rows")
 	eq(Rows.KEYWORDS["Check my game"], "test diagnose problems broken", "the search words table")
-	eq(Rows.NOTES.replyNote, "Wuber won't whisper the same person twice in an hour, and never in combat, in a raid, in an instance or during a ride.", "the notes table")
+	eq(Rows.NOTES.replyNote, "Wuber won't whisper the same person twice in an hour, and never in combat, in an instance or during a ride.", "the notes table")
 	eq(Rows.LISTWORDS.noteName, "Note for riders", "the driver list words")
 	T.clean(w)
 end)

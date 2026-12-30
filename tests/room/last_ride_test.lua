@@ -1,4 +1,4 @@
--- Proof tests for 2.6.2 step 03b: Last ride switch and unified Close word in raid mode.
+-- Proof tests for 2.6.2 step 03b: Last ride switch and the word that ends a shift, selling and raid.
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 
@@ -18,10 +18,10 @@ local function makeDriver(opts)
 	return w, a, DR
 end
 
-local function addGroupBots(w, a, names)
+local function addGroupBots(w, a, names, away) -- (away: one who still waits for the summon in another town)
 	local groupNames = { a.player.name }
 	for _, n in ipairs(names) do
-		w:addBot(n, { spot = SPOT })
+		w:addBot(n, { spot = n == away and "Orgrimmar" or SPOT })
 		groupNames[#groupNames + 1] = n
 	end
 	w:group(groupNames)
@@ -45,7 +45,7 @@ end
 test("last ride: Close dialog has Last ride, Cancel, Yes; each button works and finished riders are ignored", function()
 	local w, a, DR = makeDriver()
 	local D = a.W.Driver
-	addGroupBots(w, a, { "Bob Two", "Cal Three" })
+	addGroupBots(w, a, { "Bob Two", "Cal Three" }, "Bob Two")
 	addRider(DR, "Bob Two", "joined", { order = 1 })
 	-- Paid rider still in group (not gone) must NOT count as unfinished
 	addRider(DR, "Cal Three", "paid", { order = 2, paidAt = a.W.Now() - 5, gone = false })
@@ -55,7 +55,7 @@ test("last ride: Close dialog has Last ride, Cancel, Yes; each button works and 
 	local dlg = a.env.StaticPopupDialogs and a.env.StaticPopupDialogs.WUBER_CLOSE_RIDERS
 	local shown = a.env.StaticPopup_FindVisible and a.env.StaticPopup_FindVisible("WUBER_CLOSE_RIDERS")
 	ok(dlg and shown, "Close popup shown for 1 unfinished rider")
-	eq(dlg and dlg.text, "1 rider is still with you. Close anyway?", "only unfinished rider counted")
+	eq(dlg and dlg.text, "1 rider is still with you. Stop anyway?", "only unfinished rider counted")
 	eq(dlg and dlg.button1, "Last ride", "button1 is Last ride")
 	eq(dlg and dlg.button2, "Cancel", "button2 is Cancel")
 	eq(dlg and dlg.button3, "Yes", "button3 is Yes")
@@ -131,7 +131,7 @@ test("last ride: refuses whisper, public, relay, and app request (declined busy)
 		declinedReason = reason
 		return origDecline(id, reason, buyer)
 	end
-	r:clickText("^Request", { pattern = true })
+	r:clickText("^Summon me", { pattern = true })
 	w:advance(3)
 	eq(declinedReason, "busy", "app request declined as busy")
 	eq(DR.customers[key(T.TESTCHAR)], nil, "app rider not queued")
@@ -147,6 +147,7 @@ end)
 
 test("last ride: closes itself with Shift complete when last unfinished rider finishes; /reload keeps it up to 2h", function()
 	local w, a, DR = makeDriver()
+	DR.opts().kickNow = false -- ("When full": who is thanked stays in the group; with the default they leave first: tests/v3_remove_now)
 	addGroupBots(w, a, { "Paid One", "Arrived Two" })
 	-- Paid rider already in group, plus one arrived (unpaid) rider
 	local paidR = addRider(DR, "Paid One", "paid", { order = 1, paidAt = a.W.Now() - 10, gone = false })
@@ -210,7 +211,7 @@ test("last ride: Draw status strip shows 'Last ride: N riders to go'", function(
 	T.clean(w)
 end)
 
-test("last ride: raid mode big button reads same word as selling mode (Close) in nine languages", function()
+test("last ride: the button under the big one reads Stop driving in selling mode and Stop in raid mode, in nine languages", function()
 	local locales = { "enUS", "deDE", "frFR", "esES", "esMX", "ptBR", "ruRU", "koKR", "zhCN", "zhTW" }
 	for _, loc in ipairs(locales) do
 		local w = T.newWorld()
@@ -218,7 +219,7 @@ test("last ride: raid mode big button reads same word as selling mode (Close) in
 		w:advance(15)
 		local W, DR = a.W, a.W.Drive
 		W.Char().wizard = true
-		local closeWord = W.L["Close"]
+		local closeWord, stopWord = W.L["Stop driving"], W.L["Stop"] -- (3.0.0: as on the small driver window)
 		-- Selling mode open
 		DR.SetMode("sell")
 		DR.SetOpen(true)
@@ -228,7 +229,7 @@ test("last ride: raid mode big button reads same word as selling mode (Close) in
 		W.Driver.RefreshNow()
 		local v = a.W.Driver.ui and a.W.Driver.ui.console
 		local sellLabel = v and v.open and v.open.label and v.open.label:GetText()
-		eq(sellLabel, closeWord, loc .. " sell mode button reads Close")
+		eq(sellLabel, closeWord, loc .. " sell mode button reads Stop driving")
 
 		-- Raid mode open
 		DR.SetOpen(false)
@@ -241,7 +242,7 @@ test("last ride: raid mode big button reads same word as selling mode (Close) in
 		W.Driver.RefreshNow()
 		w:advance(1)
 		local raidLabel = v and v.open and v.open.label and v.open.label:GetText()
-		eq(raidLabel, closeWord, loc .. " raid mode button reads Close (same as sell)")
+		eq(raidLabel, stopWord, loc .. " raid mode button reads Stop")
 		T.clean(w)
 	end
 end)

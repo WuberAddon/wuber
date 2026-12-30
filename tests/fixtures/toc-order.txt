@@ -11,12 +11,13 @@ Locales\zhCN.lua
 Locales\zhTW.lua
 Core\Locale.lua
 Core\Base.lua
+Core\PioneerList.lua
 Core\Stats.lua
 Core\Runtime.lua
+Core\Log.lua
 Core\Proof.lua
 Core\Perf.lua
 Core\Words.lua
-Core\PlaceNames.lua
 Core\Places.lua
 Core\Flights.lua
 Core\FlightPaths.lua
@@ -52,7 +53,6 @@ Net\RingList.lua
 Net\RingTrust.lua
 Net\GroupRoute.lua
 Net\Portal.lua
-Net\Raincheck.lua
 Net\Bounty.lua
 Net\Provider.lua
 Net\GroupFinder.lua
@@ -65,7 +65,9 @@ Net\ChannelScale.lua
 Net\ChannelSpread.lua
 Net\Slots.lua
 Net\Explore.lua
+Net\Call.lua
 Theme\Tokens.lua
+Theme\Pictures.lua
 Theme\Skins\Registry.lua
 Theme\Skins\ArcanePlasma.lua
 Theme\Skins\FelFire.lua
@@ -104,6 +106,7 @@ UI\Rider\Pay.lua
 UI\Rider\Ride.lua
 UI\Rider\Done.lua
 UI\Moments.lua
+UI\Gift.lua
 UI\Coach.lua
 UI\QuickSetup.lua
 UI\TipTexts.lua
@@ -125,7 +128,6 @@ UI\Bird.lua
 UI\FlightPins.lua
 UI\InFlight.lua
 UI\Tips.lua
-UI\WhatsNew.lua
 UI\Weekly.lua
 UI\Map\Base.lua
 UI\Map\Pins.lua
@@ -154,7 +156,6 @@ Drive\Bell.lua
 Drive\Danger.lua
 Drive\Kitchen.lua
 Drive\Cut.lua
-Drive\Raincheck.lua
 Drive\Rank.lua
 Drive\Glow.lua
 Drive\Book.lua
@@ -172,6 +173,8 @@ UI\Driver\Console.lua
 UI\Driver\Screens.lua
 UI\Driver\Wizard.lua
 UI\Driver\Crew.lua
+UI\Driver\FindClickers.lua
+UI\Driver\ICanClick.lua
 UI\Driver\Messages.lua
 UI\Driver\Earnings.lua
 UI\Driver\Demand.lua
@@ -180,9 +183,10 @@ UI\Driver\Customers.lua
 UI\Driver\Mini.lua
 UI\Driver\Decide.lua
 UI\Clickers.lua
+UI\Overpay.lua
 FX\Nameplates.lua
 FX\Emblem.lua
-UI\BagMarks.lua
+UI\BugText.lua
 UI\Bug.lua
 UI\Commands.lua
 Eats\Core.lua

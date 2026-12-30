@@ -11,11 +11,29 @@ return {
 -- (design 2, C; 2.9.0 polish, the clean bar) the chosen tab has a violet glyph and a violet bold word, the others are
 -- grey; no pill and no per-tab boxes. Only colours and the word's weight change, never an alpha or a texture shown
 -- or hidden (in the game a texture keeps the alpha it had when the tab changed while the window was shut), on
--- every change, theme switch and at open.
+-- every change, theme switch and at open. (3.0.0) On glass the chosen tab lies on a soft fill of its own (tabbar.pick) and its
+-- glyph and word are at full strength; the others are the quiet words of the glass.
 local function paintTab(b)
 	local active = b.tabName == ui.tab
 	local c = active and "accent" or ((b.hover or b.wuberPressed) and "white" or "offText")
-	b.glyph:SetVertexColor(T.RGB(c))
+	if b.pick then
+		if active then b.pick:SetColor(T.Look("tabbar.pick")) end
+		local bend = math.min(T.Look("picked.radius"), HEAD.bar / 2 - 5) -- (the corner of what is chosen, in this look)
+		if b.pickBend ~= bend then
+			b.pickBend = bend
+			for _, k in ipairs({ "TL", "TR", "BL", "BR" }) do b.pick.parts[k]:SetSize(bend, bend) end
+		end
+		if b.picked ~= active then
+			b.picked = active
+			b.pick:SetShown(active)
+		end
+		c = (active or c == "white") and "white" or "quiet"
+	end
+	if b.picture then
+		b.glyph:SetAlpha(b.wuberPressed and 0.75 or 1)
+		return
+	end
+	if b.tabName ~= "Eats" then b.glyph:SetVertexColor(T.RGB(c)) end -- (the courier's head has colours of its own)
 	b.label:SetTextColor(T.RGB(c))
 	local weight = active and "bold" or "medium"
 	if b.wuberTabWeight ~= weight and type(T.SetFont) == "function" then
@@ -35,13 +53,25 @@ end]],
 local function tabButton(name)
 	local b = CreateFrame("Button", nil, ui.tabbar)
 	b:SetSize(WIN_W / 3, HEAD.bar)
-	b:SetPoint("BOTTOMLEFT", ui.tabbar, "BOTTOMLEFT", 0, 0)
+	b:SetPoint("BOTTOMLEFT", ui.tabbar, "BOTTOM", -WIN_W / 2, 0) -- (layoutTabs gives each one that shows its place)
 	b:RegisterForClicks("LeftButtonUp")
 	b.tabName = name
-	b.glyph = T.Icon(b, TAB_GLYPH[name] or "circle", HEAD.glyph, "offText", "ARTWORK")
-	b.glyph:SetPoint("TOP", b, "TOP", 0, -8)
+	if ui.phone and ui.phone.glass then
+		b.pick = T.NineSlice(b, "rounded", 14, 0.25, "BACKGROUND", 0, -5, nil, true) -- (its corner: paintTab)
+	end
+	local picture = T.HasArt() and TAB_PICTURE[name] or nil -- (until the restart after the update the sign is not there: the head and the word)
+	b.picture = picture ~= nil
+	b.glyph = T.Icon(b, name == "Eats" and not picture and "eats_head_flat" or TAB_GLYPH[name] or "circle", HEAD.glyph, "offText", "ARTWORK")
+	if name == "Eats" then b.glyph:SetVertexColor(1, 1, 1) end
+	if picture then
+		b.glyph:SetSize(picture[1], picture[2])
+		b.glyph:SetPoint("CENTER", b, "CENTER")
+	else
+		b.glyph:SetPoint("TOP", b, "TOP", 0, -8)
+	end
 	b.label = T.Text(b, "caption", "offText", "CENTER", "medium")
 	b.label:SetPoint("BOTTOM", b, "BOTTOM", 0, 8)
+	setShown(b.label, not picture)
 	b.label:SetText(tabWord(name)) -- (the name stays the tab's English id; only the drawn label is in the client's language)
 	safeScript(b, "OnEnter", function(self) self.hover = true end)
 	safeScript(b, "OnLeave", function(self) self.hover = nil end)
@@ -59,8 +89,8 @@ local function tabButton(name)
 	return b
 end
 
--- each shown tab shares the folded width evenly, from the left: in the wide window the tabs
--- stay in the left pane
+-- each shown tab shares the folded width evenly. (3.0.0) They stand in the middle of the bar, over the home strip and under the
+-- island: in the wide window half a phone's width from either side
 local function layoutTabs()
 	local shown = {}
 	for _, tab in ipairs(ui.tabs) do
@@ -68,10 +98,11 @@ local function layoutTabs()
 		setShown(tab.button, show)
 		if show then shown[#shown + 1] = tab end
 	end
+	ui.eatsTab = tabShown("Eats")
 	local w = WIN_W / math.max(1, #shown)
 	for i, tab in ipairs(shown) do
 		tab.button:ClearAllPoints()
-		tab.button:SetPoint("BOTTOMLEFT", ui.tabbar, "BOTTOMLEFT", (i - 1) * w, 0)
+		tab.button:SetPoint("BOTTOMLEFT", ui.tabbar, "BOTTOM", (i - 1) * w - WIN_W / 2, 0)
 		tab.button:SetWidth(w)
 	end
 	paintTabs()
@@ -112,6 +143,7 @@ end]] },
 	safeScript(win, "OnShow", function()
 		if not ui.winBuilt then buildWindow() end
 		-- (2.3.2 C1) the first-show text refresh used to be a HookScript, which this SetScript dropped
+		opening = true
 		pcall(onShowRefresh)
 		pcall(syncTabs)
 		pcall(paintTabs) -- the lit tab at open, whatever changed while shut
@@ -123,6 +155,7 @@ end]] },
 	safeScript(win, "OnShow", function()
 		if not ui.winBuilt then buildWindow() end
 		-- (2.3.2 C1) the first-show text refresh used to be a HookScript, which this SetScript dropped
+		opening = true
 		pcall(onShowRefresh)
 		pcall(syncTabs)
 		ui.dirty = true
@@ -159,18 +192,20 @@ local function segPaint(s)
 		b.label:SetTextColor(T.RGB(on and litText(lit, s.onText or st.text) or (b.hover and "white" or "muted")))
 	end
 end
-
--- T.Segmented(parent, choices, value, onChange, width, height, opts): opts.byLabel = true sizes the segments by
--- their labels (each one's text plus its pill padding, the spare width shared evenly) instead of equal widths,
--- so a long label is not cut beside short ones; opts.pad overrides the horizontal padding per side (default ph/2).
-function T.Segmented(parent, choices, value, onChange, width, height, opts)
-	height = height or 30
-	local s = CreateFrame("Frame", nil, parent)]],
+]],
 		old = [[
 end
 
 -- T.Segmented(parent, choices, value, onChange(value), width, height): a pill split into
 -- choices ({ { value =, label =, tip = } }); the chosen one is gold. s:SetValue(v).
+]] },
+	{ commit = "28a70b8", file = "Theme/Widgets.lua", hunk = "@@ -537,7 +537,27 @@ (the function's first lines; since 3.0.0 s:Fit stands between them and the paint)",
+		why = "BRIEF20 B1: T.Segmented before its fix (the chosen part lit by flipping its fill between ghost, alpha 0, and an opaque style)",
+		fixed = [[
+function T.Segmented(parent, choices, value, onChange, width, height, opts)
+	height = height or 30
+	local s = CreateFrame("Frame", nil, parent)]],
+		old = [[
 function T.Segmented(parent, choices, value, onChange, width, height)
 	height = height or 30
 	local s = CreateFrame("Frame", nil, parent)]] },
@@ -181,14 +216,26 @@ function T.Segmented(parent, choices, value, onChange, width, height)
 		end)
 		if ch.tip then T.Tip(b, ch.label, ch.tip) end
 		b.fill:SetShown(false)
-		b.chosen = T.PillFill(b, "accent", height - 4, "BACKGROUND", 0)
-		b.chosen:SetShown(false)
+		b.chosen = T.PillFill(b, "accent", height - 4, "BACKGROUND", 0, nil, true)
+		b.chosen.outer = s.bg
+		b.chosen:SetHeight(b:GetHeight())
 		for _, ev in ipairs({ "OnEnter", "OnLeave", "OnMouseDown", "OnMouseUp" }) do
 			b:HookScript(ev, function() pcall(segPaint, s) end)
 		end
 		s.buttons[i] = b
 	end
 	s.onStyle = "chosen"
+	if type(opts) == "table" and opts.quiet then
+		local function paintQuiet(bg) bg:SetColor(T.GlassWindow() and T.Look("track.solid") or "panel") end
+		paintQuiet(s.bg)
+		T.OnTheme(s.bg, paintQuiet)
+		s.onStyle = "violet"
+	end
+	s.partH, s.sidePad, s.fitted, s.Fit = ph, sidePad, {}, segFit
+	function s.Stands(self) -- (only in a T.Column's row: what it asks for, and one label under the other)
+		self.flowNeed = function() return (segNeed(self)) end
+		self.flowMin = function() return (select(2, segNeed(self))) end
+	end
 	function s.Paint(self) segPaint(self) end
 	function s.SetValue(self, v)
 		self.value = v
@@ -205,6 +252,7 @@ function T.Segmented(parent, choices, value, onChange, width, height)
 		if ch.tip then T.Tip(b, ch.label, ch.tip) end
 		s.buttons[i] = b
 	end
+	function s.Fit(self) return self:GetHeight() end -- (not in the old code: today's pages ask each control for its height)
 	function s.SetValue(self, v)
 		self.value = v
 		for _, b in ipairs(self.buttons) do
@@ -214,7 +262,7 @@ function T.Segmented(parent, choices, value, onChange, width, height)
 	end
 	s:SetValue(value)
 	return s]] },
-	{ commit = "28a70b8", file = "UI/Driver/Build.lua", hunk = "@@ -556,29 +556,12 @@",
+	{ commit = "28a70b8", file = "UI/Driver/State.lua", hunk = "@@ -556,29 +556,12 @@ (of UI/Driver/Build.lua)",
 		why = "BRIEF20 B1: D.CalmSegmented before its fix (the calm look painted on the same fill)",
 		fixed = [[
 
@@ -259,71 +307,34 @@ function D.CalmSegmented(seg)
 	seg:SetValue(seg.value)
 	return seg
 end]] },
-	{ commit = "441fcf8", file = "UI/Driver/Earnings.lua", hunk = "@@ -448,12 +488,14 @@",
+	{ commit = "441fcf8", file = "UI/Driver/Earnings.lua", hunk = "@@ -448,12 +488,14 @@ (3.0.0: the calm look put on today's choice, as the old page had it)",
 		why = "BRIEF19 F5: the Earnings period pills before their fix (no steady lit pills; s.update does not set the choice from the range)",
 		fixed = [[
-	}, "today", function(v) s.range = v s.update() end, segW, 26, { byLabel = true })
-	s.seg:SetPoint("TOPLEFT", dash, "TOPLEFT", 12, -12)
-	if D.CalmSegmented then D.CalmSegmented(s.seg) end
-	steady(s.seg)
-	s.who = T.Segmented(dash, {
-		{ value = "me", label = W.L["Me"], tip = W.L["Rides this character's window was paid for."] },
-		{ value = "crew", label = W.L["Crew"], tip = W.L["Every ride your crew took, whoever was paid."] },
-	}, "me", function(v) s.scope = v s.update() end, whoW, 30) -- (2.3.2, S4) 116 clipped "Crew" to "Cre..."
-	s.who:SetPoint("TOPRIGHT", dash, "TOPRIGHT", -14, -54)
-	if D.CalmSegmented then D.CalmSegmented(s.who) end
-	steady(s.who)
-	s.per = T.Text(dash, "hero", "gold", "LEFT", "bold")
-	s.per:SetPoint("TOPLEFT", dash, "TOPLEFT", 14, -48)
-	s.per:SetWidth(160)]],
+			self.seg = T.Segmented(self, choices, value, function(v) UI.Act(Mod, act, v) end, INNER, ROOM.segment, { pad = 8 })]],
 		old = [[
-	}, "today", function(v) s.range = v s.update() end, 196, 26)
-	s.seg:SetPoint("TOPLEFT", dash, "TOPLEFT", 12, -12)
-	if D.CalmSegmented then D.CalmSegmented(s.seg) end
-	s.who = T.Segmented(dash, {
-		{ value = "me", label = W.L["Me"], tip = W.L["Rides this character's window was paid for."] },
-		{ value = "crew", label = W.L["Crew"], tip = W.L["Every ride your crew took, whoever was paid."] },
-	}, "me", function(v) s.scope = v s.update() end, 144, 30) -- (2.3.2, S4) 116 clipped "Crew" to "Cre..."
-	s.who:SetPoint("TOPRIGHT", dash, "TOPRIGHT", -14, -54)
-	if D.CalmSegmented then D.CalmSegmented(s.who) end
-	s.per = T.Text(dash, 40, "gold", "LEFT", "bold")
-	s.per:SetPoint("TOPLEFT", dash, "TOPLEFT", 14, -48)
-	s.per:SetWidth(160)]] },
-	{ commit = "441fcf8", file = "UI/Driver/Earnings.lua", hunk = "@@ -524,11 +585,16 @@",
+			self.seg = T.Segmented(self, choices, value, function(v) UI.Act(Mod, act, v) end, INNER, ROOM.segment, { pad = 8 })
+			D.CalmSegmented(self.seg)]] },
+	{ commit = "441fcf8", file = "UI/Driver/Earnings.lua", hunk = "@@ -524,11 +585,16 @@ (3.0.0: the same line in today's page)",
 		why = "BRIEF19 F5: the Earnings period pills before their fix (no steady lit pills; s.update does not set the choice from the range)",
 		fixed = [[
-	s.update = function()
-		s.side = s.side or eside
-		local isAdv = adv()
-		-- the totals' period is s.range; the lit pill follows it in every path (a tap, the
-		-- photo tour setting it, a fold, a tab coming back)
-		if not RANGES[s.range] then s.range = "today" end
-		if s.seg.value ~= s.range then s.seg:SetValue(s.range) else s.seg:Paint() end
-		local days = RANGES[s.range][1]
-		local crewN = 0
-		local crew = dr("Crew")
-		if type(crew) == "table" then for _, m in ipairs(crew) do if not m.me then crewN = crewN + 1 end end end
-		setShown(s.who, isAdv and crewN > 0)
-		if s.who.value ~= s.scope then s.who:SetValue(s.scope) else s.who:Paint() end
-		local scope = crewN > 0 and s.scope or "me"
-		local tot = dr("LogTotals", since(s.range), scope)
-		tot = type(tot) == "table" and tot or {}]],
+		if self.seg.value ~= value then self.seg:SetValue(value) end]],
 		old = [[
-	s.update = function()
-		s.side = s.side or eside
-		local isAdv = adv()
-		local days = RANGES[s.range][1]
-		local crewN = 0
-		local crew = dr("Crew")
-		if type(crew) == "table" then for _, m in ipairs(crew) do if not m.me then crewN = crewN + 1 end end end
-		setShown(s.who, crewN > 0)
-		local scope = crewN > 0 and s.scope or "me"
-		local tot = dr("LogTotals", since(s.range), scope)
-		tot = type(tot) == "table" and tot or {}]] },
+]] },
 	{ commit = "441fcf8", file = "UI/Driver/Console.lua", hunk = "design 2 N (b7767b0): the line A.SlideIn was before",
 		why = "BRIEF19 F5: the game's bug needed an Alpha animation on the screen while its pill was set; design 2 N replaced the screen's A.SlideIn by a page push that moves by SetPoint, so the replay puts that one call back",
 		fixed = [[
 	if was == name and scr.frame:IsShown() then scr.frame:Show() else pageMove(scr.frame, under, true) end]],
 		old = [[
 	A.SlideIn(scr.frame, 40, 0.24)]] },
+	{ commit = "after a fade", file = "Theme/Tokens.lua", hunk = "3.0.0: T.AfterFade",
+		why = "since 3.0.0 what was painted while its page faded in is painted once more after the fade, which mends both bugs by itself: the old code had nothing of the kind",
+		fixed = [[
+	function T.AfterFade(frame, key, fn)
+		local w = waits[key]
+]],
+		old = [[
+	function T.AfterFade(frame, key, fn)
+		if fn then return end
+		local w = waits[key]
+]] },
 }

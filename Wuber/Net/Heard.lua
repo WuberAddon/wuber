@@ -177,7 +177,7 @@ end
 
 -- The whisper a click may send for this seller: its words and the name to whisper, or nil and why ("gone", "gap", "cap", "off").
 -- Nothing is booked here: the click's PostClick calls Heard.Whispered.
-function Heard.Whisper(key)
+local function words(key)
 	if not Heard.On() then return nil, "off" end
 	prune()
 	local row
@@ -194,10 +194,16 @@ function Heard.Whisper(key)
 	if row.price then line = line .. " for " .. W.Money(row.price) end
 	return line, to
 end
+function Heard.Whisper(key)
+	local line, to = words(key)
+	W.LogState("seller.whisper", line and "ready-for-a-click" or "not-now-" .. tostring(to), key, nil, "seller")
+	return line, to
+end
 
 -- The click's whisper went: book it (one per seller per HEARD_WHISPER_GAP, three in a minute).
 function Heard.Whispered(key)
 	local t = now()
+	W.Log("seller.whisper", "sent-by-my-click", key)
 	whispered[key] = t
 	for _, r in ipairs(rows) do
 		if r.key == key then asked[key] = { key = key, name = r.name, place = r.place, at = t } end
@@ -255,11 +261,17 @@ local function invited(inviter)
 	local at = key and waiting[key]
 	if not at then return end
 	if W.db.acceptSeller ~= true or now() - at > NETK.HEARD_INVITE_FOR or W.HiddenByMe(key) then
+		W.Log("seller.invite", W.db.acceptSeller ~= true and "accepting-by-itself-is-off" or W.HiddenByMe(key) and "on-my-hidden-list" or "came-too-late", key)
 		waiting[key] = nil
 		return
 	end
-	if W.RideActive() or W.Booking.State().active or W.InCombat() or W.InInstance() or driving() then return end
-	if RidesMod.acceptInvite() then waiting[key] = nil end
+	if W.RideActive() or W.Booking.State().active or W.InCombat() or W.InInstance() or driving() then
+		W.Log("seller.invite", W.InCombat() and "in-a-fight" or W.InInstance() and "in-an-instance" or driving() and "i-am-driving" or "a-ride-is-on", key)
+		return
+	end
+	local ok = RidesMod.acceptInvite()
+	W.Log("seller.invite", ok and "accepted-by-itself" or "could-not-accept", key)
+	if ok then waiting[key] = nil end
 end
 
 -- A whisper went with the setting on: this seller's next invite is accepted.
@@ -342,7 +354,7 @@ end
 
 -- The player said yes to the box (Wuber's button or the game's own: both call ConfirmSummon).
 local function accepted()
-	if RidesMod.tookBox then RidesMod.tookBox() end -- (2.9.31) the ride's own summon
+	if RidesMod.tookBox then RidesMod.tookBox() end -- (3.0.0) the ride's own summon
 	if not box or box.accepted then return end
 	box.accepted = now()
 	W.After(2, landed)

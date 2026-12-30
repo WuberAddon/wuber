@@ -20,6 +20,7 @@ local LAYER = { BACKGROUND = 1, BORDER = 2, ARTWORK = 3, OVERLAY = 4, HIGHLIGHT 
 local function open(opts)
 	local w = T.newWorld()
 	local c = T.rider(w, T.TESTCHAR, { screenW = 1920, screenH = 1080 })
+	c.W.Theme.PICTURES = nil -- the 2.9 handset (a /reload straight after the update); the glass: tests/v3_shell
 	T.settle(w)
 	local W = c.W
 	W.db.reduceMotion = false
@@ -304,20 +305,30 @@ test("living phone: bottom tab bar is one solid strip with equal-width tabs, no 
 	T.clean(w)
 end)
 
-test("living phone: top header art has top/bottom fade scrims and Drive welcome text stays wrapped & aligned", function()
-	local W, w = open()
+test("living phone: header art has top/bottom fade scrims, and Drive's welcome, which has none, keeps its text wrapped & aligned", function()
+	local W, w, c = open()
 	local win = W.UI.state.win
 	local wr = H.rect(win)
+	-- (3.0.0) no page has painted header art any more; what a page of a feature would get is looked at on a head of the test's own
+	local head = c.env.CreateFrame("Frame", nil, win)
+	head:SetPoint("TOPLEFT", win, "TOPLEFT", 0, 0)
+	head:SetSize(300, 200)
+	W.FX.Motion.ArtSpot("test_head", head, { band = "top", pockets = 2, gap = 14 })
 	look(W, w, "arcane_plasma")
 	-- Check header art spots have fade scrims
 	local checked = 0
 	for _, sp in ipairs(W.FX.Motion.artSpots or {}) do
-		if sp.name == "home_map" or sp.name == "drive_head" then
+		-- (3.0.0: Ride home has no header art any more, but a light in its corner: tests/v3_home/behind_test.lua)
+		ok(sp.name ~= "home_map", "Ride home has no header art; if it comes back, its scrims are looked at here")
+		-- (3.0.0: nor has Drive's welcome: its logo stands too high for any, and an empty place was looked through twice a second)
+		ok(sp.name ~= "drive_head", "Drive's welcome has no header art; if it comes back, it needs 42 units over the logo")
+		if sp.name == "test_head" then
 			ok(sp.fadeTop ~= nil and sp.fadeBot ~= nil, sp.name .. ": has top & bottom fade scrims")
+			ok(sp.fadeTop:IsShown() and sp.fadeBot:IsShown(), sp.name .. ": and shows them")
 			checked = checked + 1
 		end
 	end
-	ok(checked >= 2, "checked header spots (" .. checked .. ")")
+	eq(checked, 1, "a header's art was looked at")
 	-- Check Drive welcome layout
 	pcall(W.UI.SelectTab, "Drive")
 	w:advance(0.5)

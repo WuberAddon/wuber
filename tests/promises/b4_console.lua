@@ -91,7 +91,7 @@ return function(Hunt)
 
 	local function closeShop(ctx)
 		if DR(ctx).IsOpen() then
-			press(ctx, "^Close$")
+			press(ctx, "^Stop driving$")
 			confirmClose(ctx)
 			local drv = D(ctx)
 			if drv and drv.SheetOpen and drv.SheetOpen() and has(ctx, "^Nice$") then press(ctx, "^Nice$") end
@@ -169,7 +169,7 @@ return function(Hunt)
 	Hunt.promise{
 		id = "b4console.closed_empty_state",
 		area = "DriverConsole",
-		text = "When you are closed with no riders in your queue, the console says You're closed with no second line.",
+		text = "When you are closed with no riders in your queue, the console says Closed once, on the big button.",
 		source = "Wuber/UI/Driver/Draw.lua:1094-1097",
 		kind = "scenario",
 		needs = { role = "warlock", ride = "none" },
@@ -180,8 +180,8 @@ return function(Hunt)
 			closeShop(ctx)
 			clearQueue(ctx)
 			if #DR(ctx).Sorted() > 0 then ctx:na("riders still in queue") end
-			if not has(ctx, "You're closed") then
-				ctx:fail("You are closed with an empty queue and the console does not say You're closed.", allText(ctx))
+			if not has(ctx, "^Closed$") then
+				ctx:fail("You are closed with an empty queue and the console does not say Closed.", allText(ctx))
 			end
 			if has(ctx, "Riders who ask show up here") then
 				ctx:fail("You are closed with an empty queue and the console still shows Riders who ask show up here.", allText(ctx))
@@ -192,7 +192,7 @@ return function(Hunt)
 	Hunt.promise{
 		id = "b4console.paused_empty_state",
 		area = "DriverConsole",
-		text = "When you are paused with no riders in your queue, the console says Paused and No new invites until you resume.",
+		text = "When you are paused with no riders in your queue, the console says Paused and what to do about it.",
 		source = "Wuber/UI/Driver/Draw.lua:554-556",
 		kind = "scenario",
 		needs = { role = "warlock", ride = "none" },
@@ -209,8 +209,8 @@ return function(Hunt)
 			if not has(ctx, "^Paused$") then
 				ctx:fail("You are paused with an empty queue and the console does not say Paused.", allText(ctx))
 			end
-			if not has(ctx, "No new invites until you resume") then
-				ctx:fail("You are paused with an empty queue and the console does not say No new invites until you resume.", allText(ctx))
+			if not has(ctx, "Click here to take riders again") then
+				ctx:fail("You are paused with an empty queue and the console does not say that nobody new is invited until you resume.", allText(ctx))
 			end
 		end,
 	}
@@ -422,7 +422,7 @@ return function(Hunt)
 	Hunt.promise{
 		id = "b4console.row_invite_to_wuber_toggles",
 		area = "DriverConsole",
-		text = "In Advanced mode, tapping Invite to Wuber on a chat rider's row queues the whisper for your next big-button click, and tapping again cancels it.",
+		text = "In Advanced mode, a Get Wuber message that waits for your next big-button click shows on the rider's row, and tapping it there cancels it.",
 		source = "Wuber/UI/Driver/Rows.lua:651-675",
 		kind = "scenario",
 		needs = { role = "warlock", ride = "none" },
@@ -440,19 +440,15 @@ return function(Hunt)
 			strangerWhisper(ctx, "Zed Chat", "summon pls")
 			local r = rowFrameOf(ctx, "Zed Chat")
 			if not r then ctx:na("rider row not shown") end
-			if not (r.getapp and r.getapp:IsShown()) then ctx:na("Invite to Wuber pill not offered on this row") end
+			if DR(ctx).GetAppState(r.c, true) ~= "ok" then ctx:na("Invite to Wuber not offered for this rider") end
+			ctx.W.UI.Act(ctx.W.Mod("UI.Driver.Rows"), "invite", r.c.key) -- (what Options does)
+			ctx:advance(0.5)
+			r = rowFrameOf(ctx, "Zed Chat")
+			if not (r and r.getapp and r.getapp:IsShown()) then ctx:fail("You ask for Invite to Wuber in Options and the rider's row does not show Next click sends.") end
 			ctx.me:scrollIntoView(r.getapp)
 			ctx:advance(0.2)
 			if not ctx.me:onScreen(r.getapp) or ctx.me:topAt(r.getapp) ~= r.getapp then
-				ctx:na("the Invite to Wuber pill is outside the reachable list view")
-			end
-			ctx.me:clickOn(r.getapp)
-			ctx:advance(0.5)
-			if DR(ctx).GetAppState(r.c, true) ~= "queued" then
-				ctx:fail("You tap Invite to Wuber on a chat rider's row and it is not queued for your next big-button click.")
-			end
-			if not (r.getapp.label and r.getapp.label:GetText() == "Next click sends") then
-				ctx:fail("You tap Invite to Wuber and the pill does not change to Next click sends.")
+				ctx:na("the Next click sends pill is outside the reachable list view")
 			end
 			ctx.me:clickOn(r.getapp)
 			ctx:advance(0.5)

@@ -1,5 +1,6 @@
 -- Gate for docs/MODULE-GUIDE.md: every .lua file loaded by Wuber/Wuber.toc
--- must have an entry in docs/MODULE-GUIDE.md, and every Wuber/*.lua entry
+-- must have an entry in docs/MODULE-GUIDE.md (a feature's files need none: its declaration is its
+-- documentation, tools/features.lua), and every Wuber/*.lua entry
 -- named in docs/MODULE-GUIDE.md must exist in Wuber/Wuber.toc and on disk.
 local T = ...
 local test, ok = T.test, T.ok
@@ -25,7 +26,7 @@ test("docs/MODULE-GUIDE.md: matches Wuber/Wuber.toc", function()
 		local trimmed = line:match("^%s*(.-)%s*$")
 		if trimmed ~= "" and trimmed:sub(1, 1) ~= "#" then
 			local rel = "Wuber/" .. trimmed:gsub("\\", "/")
-			if rel:match("%.lua$") then
+			if rel:match("%.lua$") and not rel:match("^Wuber/Features/") then
 				tocList[#tocList + 1] = rel
 				tocSet[rel] = true
 			end

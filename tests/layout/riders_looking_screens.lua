@@ -67,9 +67,8 @@ function X.install(L, W)
 		if w.UI and w.UI.Toggle and w.UI.IsShown and w.UI.IsShown() then w.UI.Toggle(false) end
 		if w.UI and w.UI.state then
 			if w.UI.state.win and w.UI.state.win.Hide then w.UI.state.win:Hide() end
-			if w.UI.state.phone and w.UI.state.phone.Hide then w.UI.state.phone:Hide() end
 		end
-		for _, name in ipairs({ "WuberDriveButton", "WuberDriveMini", "WuberDriveFrame", "WuberInFlight", "WuberNewsCard", "WuberCrewOffer", "WuberBell" }) do
+		for _, name in ipairs({ "WuberDriveButton", "WuberDriveMini", "WuberDriveFrame", "WuberCrewOffer", "WuberBell" }) do
 			local f = env[name]
 			if type(f) == "table" and type(f.Hide) == "function" then f:Hide() end
 		end

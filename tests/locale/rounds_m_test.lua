@@ -57,7 +57,7 @@ local function rowsProbe(loc, wide)
 	local out = {}
 	for _, r in ipairs(s.rows) do
 		local t = r.title
-		out[#out + 1] = { kind = r.kind, text = plain(t:GetText()), width = t:GetWidth(), cut = H.truncation(t),
+		out[#out + 1] = { kind = r.id, text = plain(t:GetText()), width = t:GetWidth(), cut = H.truncation(t),
 			need = d.W.Theme.TextWidth(t), row = r }
 	end
 	T.clean(w)
@@ -112,7 +112,7 @@ test("locale rounds m: Reset to default holds its words on one line, folded and 
 			if r.px ~= r.base then bad[#bad + 1] = tag .. ": shrunk to " .. tostring(r.px) end
 			if r.w > (wide and 324 or 340) then bad[#bad + 1] = tag .. ": wider than the editor (" .. r.w .. ")" end
 			if not loc then
-				eq(r.w, 150, tag .. ": the pill's width, as before")
+				ok(r.w >= 150, tag .. ": the pill's width, no less than before (3.0.0: as wide as Save)")
 				eq(r.h, 34, tag .. ": the pill's height, as before")
 			end
 		end
@@ -138,8 +138,8 @@ test("locale rounds m: the folded message editor's header shows the whole name; 
 			if cut and loc == "ruRU" and cut.need / 2 <= cut.room * math.max(1, tonumber(cut.max) or 1) then cut = nil end
 			if cut then bad[#bad + 1] = ("%s: '%s' is cut (needs %s, room %s)"):format(tag, plain(t:GetText()), tostring(cut.need), tostring(cut.room)) end
 			if not loc then
-				eq(t.wuberLines, nil, tag .. ": English titles keep one line, as before")
-				eq(t:GetWidth(), 196, tag .. ": the title's width, as before")
+				ok(d.W.Theme.TextWidth(t) <= t:GetWidth(), tag .. ": English titles keep one line, as before")
+				ok(t:GetWidth() >= 196, tag .. ": the title's width, no less than before")
 			end
 		end
 		s.list()
@@ -190,7 +190,8 @@ test("locale rounds m: the console's Skip pill is as wide as its word and stays 
 end)
 
 ---------------------------------------------------------------------------
--- 5. the setup's step dots: none under the window's x (an edge of one peeked out beside it, in every language)
+-- 5. the setup's top (3.0.0: no steps, so no step dots: the portal, the clickers' dots under it, the headline): nothing under the window's x
+--    (an edge of a dot peeked out beside it, in every language), nor on the title
 ---------------------------------------------------------------------------
 
 local function overlaps(a, b)
@@ -210,44 +211,43 @@ local function dotsProbe(loc, step, wide)
 	W.db.fold = (not wide) and { v = 1, pages = {}, narrow = true } or nil
 	W.UI.Fold.Apply()
 	w:advance(1)
+	if step == 3 then W.Drive.SetOpt("chooseCaster", true) end -- ("Who summons?" is there only with it)
 	W.UI.ShowDrive("wizard", step == 3 and 3 or nil)
 	w:advance(2)
 	local wz = W.Driver.ui.subs.wizard
 	ok(wz and H.visible(wz.frame), "the setup shows")
 	local ui = W.Mod("UI.Kit").ui
-	local out = { hits = {}, dots = {} }
-	for i, dot in ipairs(wz.dots) do
-		local dr = H.rect(dot)
-		out.dots[i] = dr
-		for name, b in pairs({ x = ui.close, cog = ui.gear, fold = ui.phone and ui.phone.fold, back = wz.back }) do
-			if b and H.visible(b) and overlaps(dr, H.rect(b)) then out.hits[#out.hits + 1] = ("dot %d under the %s"):format(i, name) end
+	eq(wz.step, step, "the page asked for")
+	local out = { hits = {}, seen = 0 }
+	local portal = wz.hero.portal
+	for name, part in pairs({ portal = portal, dots = portal.dotRow, headline = wz.head }) do
+		local dr = H.rect(part)
+		ok(H.visible(part) and dr, name .. " shows")
+		out.seen = out.seen + 1
+		for what, b in pairs({ x = ui.close, cog = ui.gear, fold = ui.phone and ui.phone.fold, back = wz.back }) do
+			if b and H.visible(b) and overlaps(dr, H.rect(b)) then out.hits[#out.hits + 1] = ("the %s under the %s"):format(name, what) end
 		end
-		local tr = H.rect(wz.title)
-		if overlaps(dr, tr) and plain(wz.title:GetText()) ~= "" then
-			-- (2.9.0) H.rect is in screen pixels and the measure in the window's own units: the words' width is the measure
-			-- times the title's effective scale (unscaled it was too small at the old default 1.15, which hid the Spanish
-			-- title under dot 1, and too large under 1.0)
-			local need = W.Theme.MeasureText(wz.title:GetText(), wz.title.wuberPx or 17, wz.title.wuberWeight) * (wz.title:GetEffectiveScale() or 1)
-			if tr.l + need > dr.l then out.hits[#out.hits + 1] = ("dot %d over the title"):format(i) end
-		end
+		-- (version 3: they stand under the title, clear of the font's whole box: the tail of a Russian letter reaches its foot)
+		if H.visible(wz.title) and plain(wz.title:GetText()) ~= "" and overlaps(dr, H.rect(wz.title)) then out.hits[#out.hits + 1] = ("the %s over the title"):format(name) end
 		local fr = H.rect(wz.frame)
-		if dr.l < fr.l or dr.l + dr.w > fr.l + fr.w then out.hits[#out.hits + 1] = ("dot %d outside the page"):format(i) end
+		if dr.l < fr.l or dr.l + dr.w > fr.l + fr.w then out.hits[#out.hits + 1] = ("the %s outside the page"):format(name) end
 	end
 	T.clean(w)
 	return out
 end
 
-test("locale rounds m: the setup's step dots stay clear of the window's x and the title, folded and unfolded", function()
+test("locale rounds m: the setup's portal, its dots and its headline stay clear of the window's x and the title, folded and unfolded", function()
 	local bad = {}
 	for _, loc in ipairs({ false, "deDE", "ruRU", "frFR", "esES", "ptBR" }) do
 		for _, step in ipairs({ 1, 3 }) do
 			for _, wide in ipairs({ false, true }) do
 				local r = dotsProbe(loc or nil, step, wide)
+				eq(r.seen, 3, "looked at the portal, its dots and the headline")
 				for _, h in ipairs(r.hits) do bad[#bad + 1] = ("%s step %d %s: %s"):format(loc or "enUS", step, wide and "unfolded" or "folded", h) end
 			end
 		end
 	end
-	eq(#bad, 0, "dots:\n  " .. table.concat(bad, "\n  "))
+	eq(#bad, 0, "the setup's top:\n  " .. table.concat(bad, "\n  "))
 end)
 
 ---------------------------------------------------------------------------
@@ -270,8 +270,9 @@ local function coachProbe(loc)
 		W.UI.CoachStep(i)
 		w:advance(0.5)
 		if b:IsShown() then
-			for _, name in ipairs({ "skip", "next" }) do
+			for _, name in ipairs({ "next", "skip" }) do
 				local p = b[name]
+				if not H.visible(p) then break end -- (nothing is left to skip on the last tip)
 				local lab = p.label
 				-- Russian has no Inter: the game's width, which the fake reads by bytes (two a Cyrillic letter), so half of it
 				local need = (loc == "ruRU") and lab:GetStringWidth() / 2 or W.Theme.MeasureText(lab:GetText(), lab.wuberBase, lab.wuberWeight)
@@ -281,18 +282,23 @@ local function coachProbe(loc)
 					inside = pr.l >= br.l and pr.l + pr.w <= br.l + br.w }
 			end
 			local sr, nr = H.rect(b.skip), H.rect(b.next)
-			if sr.l + sr.w > nr.l + 0.5 then out.pills[#out.pills + 1] = { tip = i, name = "skip", overlap = true, text = "", w = 0, h = 0, room = 1, need = 0 } end
+			if H.visible(b.skip) and sr.l < nr.l + nr.w - 0.5 and nr.l < sr.l + sr.w - 0.5 and sr.b < nr.b + nr.h - 0.5 and nr.b < sr.b + sr.h - 0.5 then out.pills[#out.pills + 1] = { tip = i, name = "skip", overlap = true, text = "", w = 0, h = 0, room = 1, need = 0 } end
 		end
 	end
 	T.clean(w)
 	return out
 end
 
-test("locale rounds m: the guide card's Skip tips and Next hold their words in six languages; English keeps 90 and 84 px", function()
+test("locale rounds m: the guide card's Skip tips and Next hold their words in six languages; in English they keep their widths from tip to tip", function()
+	local first = {}
 	for _, p in ipairs(coachProbe(nil).pills) do
-		eq(p.w, p.name == "skip" and 90 or 84, "English tip " .. p.tip .. ": the " .. p.name .. " pill's width, as before")
-		eq(p.h, 28, "English: the pill's height, as before")
+		if p.text ~= "Got it" then -- (3.0.0: the last tip has that one button)
+			first[p.name] = first[p.name] or p
+			eq(p.w, first[p.name].w, "English tip " .. p.tip .. ": the " .. p.name .. " pill's width, as on tip 1")
+			eq(p.h, first[p.name].h, "English: the pill's height, as on tip 1")
+		end
 	end
+	ok(first.skip and first.next, "both pills were read")
 	local bad = {}
 	for _, loc in ipairs(LOCALES) do
 		for _, p in ipairs(coachProbe(loc).pills) do

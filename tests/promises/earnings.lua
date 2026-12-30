@@ -1,11 +1,11 @@
 -- Promises about the driver's MONEY: the Earnings screen, the earnings log, the end-of-shift card, the stats.
 -- (owner crewearn). Written from what a driver is told: Earnings tooltips ("Gold earned divided by the hours you
 -- were open", "Sets the ride and gold counters back to zero (click twice). The hour-by-hour log stays for the
--- heatmap", "Every ride your crew took, whoever was paid", "Rainchecks: given n . used n"), the Shift complete card,
+-- heatmap", "Every ride your crew took, whoever was paid"), the Shift complete card,
 -- CHANGELOG 2.3.x, and "every amount of gold shown must equal what the log holds".
 return function(Hunt)
 
--- helpers shared by this crew's files (each file has its own copy: a file owner edits only its own)
+-- clickers shared by this crew's files (each file has its own copy: a file owner edits only its own)
 local function key(n) return (tostring(n):lower():gsub("[%s%-]+", " ")) end
 local function strip(t) return (tostring(t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h(.-)|h", "%1")) end
 -- money written with the game's coin icons or as 1g 2s 3c: every amount in a text, in copper
@@ -237,11 +237,6 @@ end
 			local sess0 = statsLine(ctx, "This session")
 			local ever0 = statsLine(ctx, "Ever, on this account")
 			if not sess0 or sess0 < 1 then ctx:na("no ride counted this session") end
-			-- (job 146: a player closes the "What's new in Wuber 2.4" card first; it can lie over the button and take the click)
-			if find(ctx, "What's new in Wuber") then
-				pcall(function() ctx.me:clickText("Got it") end)
-				ctx:advance(0.5)
-			end
 			-- (job 146: the button is at the bottom of the page, under the tab bar until a player scrolls down; the wheel is ScrollTo)
 			do
 				local Sc = ctx:mod("UI.Driver.Screens")
@@ -317,22 +312,6 @@ end
 	}
 
 	Hunt.promise{
-		id = "earnings.raincheck_given",
-		area = "Earnings",
-		text = "A rain check you gave shows on Earnings as Rainchecks: given 1.",
-		source = "tooltip (Rainchecks); SPEC7 5.8",
-		kind = "scenario",
-		needs = { phone = "drive_earnings", ride = "raincheck" },
-		when = function(sit) return sit.role == "warlock" end,
-		check = function(ctx)
-			onEarnings(ctx)
-			if not find(ctx, "^Rainchecks: given 1") then
-				ctx:fail("You gave a rider a rain check (they took it) and Earnings does not say Rainchecks: given 1.")
-			end
-		end,
-	}
-
-	Hunt.promise{
 		id = "earnings.open_minutes",
 		area = "Earnings",
 		text = "While you are open and not paused, Earnings counts the minutes you were open.",
@@ -375,7 +354,7 @@ end
 			local l = logOf(ctx)
 			local sh = l and l.shift
 			if not (sh and sh.start) then ctx:cannot("no shift") end
-			local ok = pcall(ctx.me.clickText, ctx.me, "^Close$", { pattern = true })
+			local ok = pcall(ctx.me.clickText, ctx.me, "^Stop driving$", { pattern = true })
 			if not ok then ctx:cannot("no Close button on the console") end
 			ctx:advance(1)
 			ctx:note("click Close")

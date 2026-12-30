@@ -6,7 +6,7 @@
 -- and the PvP chip ("Riders booking you see a warning ... It clears after 5 quiet minutes").
 return function(Hunt)
 
--- helpers shared by this crew's files (each file has its own copy: a file owner edits only its own)
+-- clickers shared by this crew's files (each file has its own copy: a file owner edits only its own)
 local function key(n) return (tostring(n):lower():gsub("[%s%-]+", " ")) end
 local function strip(t) return (tostring(t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h(.-)|h", "%1")) end
 -- money written with the game's coin icons or as 1g 2s 3c: every amount in a text, in copper
@@ -46,7 +46,7 @@ local function answerClose(ctx)
 	end
 	return false
 end
--- (2.4, FAB-02) Close with riders still listed first asks "N riders are still with you. Close anyway?": the player
+-- (2.4, FAB-02) Close with riders still listed first asks "N riders are still with you. Stop anyway?": the player
 -- answers Yes, then the shop closes. A Close that skips the question while riders are listed is still a fault.
 local function closeAnswering(ctx, act)
 	local W, env = ctx.W, ctx.me.env
@@ -62,7 +62,7 @@ local function closeAnswering(ctx, act)
 	local dlg = env.StaticPopupDialogs and env.StaticPopupDialogs.WUBER_CLOSE_RIDERS
 	local shown = env.StaticPopup_FindVisible and env.StaticPopup_FindVisible("WUBER_CLOSE_RIDERS")
 	if shown and dlg then
-		local want = (n == 1) and "1 rider is still with you. Close anyway?" or (n .. " riders are still with you. Close anyway?")
+		local want = (n == 1) and "1 rider is still with you. Stop anyway?" or (n .. " riders are still with you. Stop anyway?")
 		if dlg.text ~= want then
 			ctx:fail("You tap Close with " .. n .. " rider(s) listed and the question about closing does not give the real count.", tostring(dlg.text) .. " (wanted: " .. want .. ")")
 		end
@@ -71,7 +71,7 @@ local function closeAnswering(ctx, act)
 		ctx:note("answer Yes to " .. want)
 		ctx:advance(1)
 	elseif asks then
-		ctx:fail("You tap Close with " .. n .. " rider(s) listed and Wuber does not ask 'Close anyway?' first.")
+		ctx:fail("You tap Close with " .. n .. " rider(s) listed and Wuber does not ask 'Stop anyway?' first.")
 	end
 end
 local function say(ctx, fmt, ...) ctx:fail((select("#", ...) > 0 and fmt:format(...) or fmt)) end
@@ -293,7 +293,7 @@ end
 		id = "crew.nonwarlock_never_casts",
 		area = "Crew",
 		text = "If you run the service on a class that cannot summon, your big button never offers to cast; your Warlock friend's does.",
-		source = "Drive.Cast header (A helper who is not a Warlock never gets a cast step); wizard (You need a Warlock to cast)",
+		source = "Drive.Cast header (A helper who is not a Warlock never gets a cast step); the setup (You need a Warlock)",
 		kind = "scenario",
 		needs = { ride = "arrived" },
 		when = function(sit) return sit.role == "friend" or sit.role == "crew" end,
@@ -421,7 +421,7 @@ end
 		id = "cut.default_forty",
 		area = "Cut",
 		text = "By default the Warlock who cast shares 40 percent of the takings and the clickers share the rest.",
-		source = "tooltip (Casters share 40% by casts, clickers 60% by clicks, in whole silver); Settings > Driving",
+		source = "tooltip (Warlocks share 40% by summons, clickers 60% by clicks); Settings > Driving",
 		kind = "scenario",
 		needs = { ride = "paid" },
 		when = function(sit) return (sit.role == "warlock" or sit.role == "friend" or sit.role == "crew") and sit.opt_cutRule ~= "equal" end,
@@ -517,7 +517,7 @@ end
 			local before = {}
 			for _, r in ipairs(rows) do before[#before + 1] = ("%s:%d"):format(key(r.name), r.share) end
 			table.sort(before)
-			local ok = pcall(ctx.me.clickText, ctx.me, "^Close$", { pattern = true })
+			local ok = pcall(ctx.me.clickText, ctx.me, "^Stop driving$", { pattern = true })
 			if not ok then ctx:cannot("no Close button") end
 			ctx:advance(1)
 			answerClose(ctx)
@@ -743,10 +743,10 @@ end
 		source = "tooltip (Danger nearby: Your crew fought enemy players ... Riders booking you see a warning)",
 		kind = "scenario",
 		needs = { phone = "drive", role = "warlock", enemies = "fought" },
-		-- (job 2680) not after a rain check: that dial closes and reopens the shop after the fight, and closing forgets it by design
-		when = function(sit) return sit.ride ~= "raincheck" end,
+		-- (job 2680) not after a paid ride that was given up: that dial closes and reopens the shop after the fight, and closing forgets it by design
+		when = function(sit) return sit.ride ~= "unserved" end,
 		check = function(ctx)
-			if ctx.sit.ride == "raincheck" then ctx:na("the rain check closed and reopened the shop after the fight") end
+			if ctx.sit.ride == "unserved" then ctx:na("the driver closed and reopened the shop after the fight") end
 			ctx:advance(6)
 			if not pvpChip(ctx) then
 				ctx:fail("You fought a flagged enemy player at your summon spot a few seconds ago and the console shows no Danger nearby warning.")

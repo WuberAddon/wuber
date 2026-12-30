@@ -42,8 +42,10 @@ local function redraw(a)
 	a.world:advance(1)
 end
 
--- the switch in Settings > Driving (Advanced), clicked as the player does; returns the switch
+-- the choice made in the setup ("Your clickers log off for dinner."): since 3.0.0 that is where it is made, and the switch in Settings > Driving
+-- (Advanced) stands for who has it on. Returns the switch
 local function clickSetting(w, a)
+	a.W.Drive.SetOpt("clickersOffline", true)
 	a.W.SetAdvanced(true)
 	if not (a.W.UI.state and a.W.UI.state.win and a.W.UI.state.win:IsShown()) then
 		a.W.UI.Toggle(true)
@@ -55,8 +57,6 @@ local function clickSetting(w, a)
 	ok(sw ~= nil, "the setting is in the Driving settings")
 	if not sw then return nil end
 	a:scrollIntoView(sw)
-	a:clickOn(sw)
-	w:advance(0.6)
 	return sw
 end
 
@@ -71,18 +71,26 @@ local function cast(plan)
 	return type(plan.macrotext) == "string" and plan.macrotext:find("/cast", 1, true) ~= nil
 end
 
-test("clickers offline 1: the setting is off by default, named plainly, and a click turns it on and off", function()
+test("clickers offline 1: the setting is off by default, named plainly, and a click turns it off and on", function()
 	local w, a, DR = setup()
 	eq(DR.Opt("clickersOffline"), false, "off by default")
+	for _, g in ipairs(a.W.Mod("UI.Settings.Pages").Data("drivingAdv").groups) do
+		for _, r in ipairs(g.rows) do
+			if r.id == "drive.clickersOffline" then eq(r.hidden, true, "and no row for who never turned it on") end
+		end
+	end
 	local sw = clickSetting(w, a)
 	if sw then
 		local row = sw.row or sw:GetParent()
 		eq(row.label:GetText(), LABEL, "the row's words")
-		eq(DR.Opt("clickersOffline"), true, "the click turned it on")
 		eq(sw.on, true, "the switch shows on")
 		a:clickOn(sw)
 		w:advance(0.6)
-		eq(DR.Opt("clickersOffline"), false, "a second click turns it off")
+		eq(DR.Opt("clickersOffline"), false, "the click turned it off")
+		ok(H.visible(sw), "the row stays while Settings is open, so that it can be taken back")
+		a:clickOn(sw)
+		w:advance(0.6)
+		eq(DR.Opt("clickersOffline"), true, "a second click turns it on again")
 	end
 	eq(#w.errors, 0, "no Lua errors")
 	T.clean(w)

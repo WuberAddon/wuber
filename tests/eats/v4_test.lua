@@ -136,7 +136,7 @@ test("eats v4 buyer: the Ride home card shows the gnome, Wuber Eats, the line, t
 	ok(texture(card, "media/eats_gnome") ~= nil, "the gnome picture")
 	ok(says(card, "Wuber Eats") ~= nil, "Wuber Eats")
 	ok(says(card, "A Mage can bring you food and water.") ~= nil, "the line")
-	ok(says(card, "1 Mage delivering") ~= nil, "the count")
+	ok(H.visible(card.heroCount) and E.text(card.heroCount):find(MAGE, 1, true), "the one Mage there is, by name (3.0.0)")
 	ok(says(card, "Thirsty? A Mage can bring it.") == nil, "not the old title")
 	local ow, of = button(card, "Order water"), button(card, "Order food")
 	ok(ow ~= nil and of ~= nil, "Order water and Order food")
@@ -153,7 +153,7 @@ test("eats v4 buyer: only the kinds a Mage brings get a button", function()
 	T.clean(w)
 end)
 
-test("eats v4 buyer: Order water opens the order screen on the best Mage with one stack of water, the rest behind More", function()
+test("eats v4 buyer: Order water with three Mages opens their names, a name the order screen with one stack of water, the rest behind More", function()
 	local w, ms, b, card = buyerWorld({ mages = 3, spells = SPELLS60, waterId = 8079, foodId = 8076 })
 	local ow = button(card, "Order water")
 	ok(ow ~= nil, "Order water")
@@ -161,6 +161,10 @@ test("eats v4 buyer: Order water opens the order screen on the best Mage with on
 	b:clickOn(ow)
 	w:advance(0.2)
 	local sh = card.shop
+	-- (3.0.0: with several Mages the player chooses; before, the best one was picked and the others hid behind More)
+	ok(sh and sh.st.mode == "list" and H.visible(sh.rows[3]), "all three Mages by name")
+	b:clickOn(sh.rows[1])
+	w:advance(0.2)
 	ok(sh and sh.st.mode == "sheet", "the order screen")
 	eq(sh and sh.st.water, 1, "one stack of water")
 	eq(sh and sh.st.food, 0, "no food")
@@ -170,8 +174,8 @@ test("eats v4 buyer: Order water opens the order screen on the best Mage with on
 	eq(order and order.style, "primary", "Order is the gold main button")
 	ok(button(card, "Stronger") == nil and button(card, "Weaker") == nil, "Stronger / Weaker wait behind More")
 	ok(says(card, "Up to 6 stacks (one trade)") == nil, "no cap line below the cap")
-	ok(sh.rows[1] == nil or not H.visible(sh.rows[1]), "no Mage list")
-	ok(button(card, "Change Mage") == nil, "Change Mage waits behind More")
+	ok(not H.visible(sh.rows[1]), "the list gives way")
+	ok(button(card, "Change Mage") ~= nil, "Change Mage is there without More (three Mages)") -- (3.0.0: a player did not find it under More)
 	local more = button(card, "More")
 	ok(more ~= nil, "More shows")
 	if more then
@@ -179,13 +183,13 @@ test("eats v4 buyer: Order water opens the order screen on the best Mage with on
 		w:advance(0.2)
 		ok(button(card, "Stronger") ~= nil and button(card, "Weaker") ~= nil, "More shows Stronger / Weaker")
 		local cm = button(card, "Change Mage")
-		ok(cm ~= nil, "More shows Change Mage (three Mages)")
+		ok(cm ~= nil, "and still with More open")
 		if cm then
 			b:clickOn(cm)
 			w:advance(0.2)
 			eq(sh.st.mode, "list", "Change Mage opens the list")
 			ok(sh.rows[3] and H.visible(sh.rows[3]), "all three Mages listed")
-			ok(not E.text(sh.rows[1].label):find("Intern", 1, true), "a row is name, zone and fee (the title is on the order screen)")
+			ok(not E.row(sh.rows[1]):find("Intern", 1, true), "a row is name, zone and fee (the title is on the order screen)")
 		end
 	end
 	T.clean(w)
@@ -203,7 +207,7 @@ test("eats v4 buyer: the cap line shows only when + stops at 6 stacks", function
 	T.clean(w)
 end)
 
-test("eats v4 buyer: Back at the top of the order screen goes back to the card", function()
+test("eats v4 buyer: Back at the top of the order screen goes to the list of Mages, and from there to the card", function()
 	local w, ms, b, card = buyerWorld()
 	b:clickOn(button(card, "Order food"))
 	w:advance(0.2)
@@ -214,16 +218,19 @@ test("eats v4 buyer: Back at the top of the order screen goes back to the card",
 		ok(top(back) > top(card.shop.order), "Back is at the top, above Order")
 		b:clickOn(back)
 		w:advance(0.2)
+		ok(button(card, "Order water") == nil and H.visible(card.shop.rows[1]), "the list, also with one Mage (3.0.0)")
+		b:clickOn(back)
+		w:advance(0.2)
 		ok(button(card, "Order water") ~= nil, "the card again")
 	end
 	T.clean(w)
 end)
 
-test("eats v4 buyer: on the way, I got it is the gold main button; after the delivery the stars and Order again, tags behind More", function()
+test("eats v4 buyer: on the way, I got it is the gold main button; after the delivery Order again, and no stars, tags or More", function()
 	local w, ms, b, card = buyerWorld()
 	local m = ms[1]
 	b:clickOn(button(card, "Order water"))
-	w:advance(0.2)
+	w:advance(0.5) -- (3.0.0: sooner it is the second press of a double-click)
 	b:clickOn(card.shop.order)
 	w:advance(1)
 	local o = b.W.Eats.MyOrder()
@@ -238,17 +245,10 @@ test("eats v4 buyer: on the way, I got it is the gold main button; after the del
 	E.trade(w, m, b, { { 5350, 20 } })
 	w:advance(1)
 	b.W.Eats.RefreshCard()
-	local again = button(card, "Order again")
+	local again = button(card, "Order again \194\183 " .. b.W.Money(m.W.Eats.Fee())) -- (3.0.0: it says its price, as Order does)
 	eq(again and again.style, "primary", "Order again is gold")
-	ok(says(card, "Tap a star") == nil, "no 'Tap a star' line")
-	ok(button(card, "Quick delivery") == nil, "the tags wait behind More")
-	local more = button(card, "More")
-	ok(more ~= nil, "More")
-	if more then
-		b:clickOn(more)
-		w:advance(0.2)
-		ok(button(card, "Quick delivery") ~= nil, "More shows the tags")
-	end
+	for _, words in ipairs({ "Rate your delivery", "Tap a star" }) do ok(says(card, words) == nil, "nobody is asked to rate: " .. words) end
+	ok(button(card, "More") == nil and button(card, "Quick delivery") == nil, "no More and no tags")
 	T.clean(w)
 end)
 
@@ -337,66 +337,5 @@ test("eats v4 mage: an order comes in on top, Accept (gold) and Decline side by 
 		local slot = con and con.offer and con.offer.wuberOffers and con.offer.wuberOffers[1]
 		ok(slot and not H.visible(slot.again) and not H.visible(slot.hand), "the sheet only after Can't reach them")
 	end
-	T.clean(w)
-end)
-
----------------------------------------------------------------------------
--- The cards that come by themselves
----------------------------------------------------------------------------
-
-test("eats v4 cards: the food and water cards say Order food / Order water; the Mage tip carries Wuber Eats", function()
-	local w = T.newWorld()
-	local m = E.mage(w, MAGE)
-	local b = T.rider(w, BUYER, { class = "WARRIOR" })
-	if b.W.db then b.W.db.helperNudgeOff = true end
-	if m.W.db then m.W.db.helperNudgeOff = true end
-	local d = b.W.Char()
-	d.eatsOffer = d.eatsOffer or {}
-	d.eatsOffer.bought = true
-	T.settle(w)
-	m:setBag(5350, 40)
-	m:setBag(5349, 20)
-	m.W.Eats.SignUp()
-	m.W.Eats.SetDelivering(true)
-	w:advance(10)
-	local Off = b.W.Mod("UI.Eats.Offer")
-	local kinds = Off.Kinds and Off.Kinds("eat")
-	ok(Off.Try("eat", true), "the card shows")
-	local c = Off.Card()
-	local want = (kinds and kinds.food and kinds.water) and "Order" or (kinds and kinds.food and "Order food" or "Order water")
-	ok(c and button(c, want) ~= nil, "the Order button says " .. want)
-	T.clean(w)
-	-- the Mage tip
-	local w2 = T.newWorld()
-	local m2 = E.mage(w2, MAGE, { level = 60, spells = { 5504 } })
-	if m2.W.db then m2.W.db.helperNudgeOff = true end
-	T.settle(w2)
-	w2:advance(130)
-	local B = m2.W.Mod("UI.Bird")
-	local tip = B.MageTipCard and B.MageTipCard()
-	ok(tip and H.visible(tip), "the Mage tip shows")
-	ok(tip and says(tip, "Wuber Eats") ~= nil, "the Mage tip says Wuber Eats")
-	ok(tip and texture(tip, "media/eats_head") ~= nil, "with the gnome head")
-	T.clean(w2)
-end)
-
-test("eats v4 cards: the Wuber Eats is here card says A Mage can bring you food and water. with the gnome picture", function()
-	local w = T.newWorld()
-	local m = E.mage(w, MAGE)
-	local b = T.rider(w, BUYER, { class = "WARRIOR" })
-	if b.W.db then b.W.db.helperNudgeOff = true end
-	T.settle(w)
-	w:advance(70)
-	m:setBag(5350, 40)
-	m.W.Eats.SignUp()
-	m.W.Eats.SetDelivering(true)
-	w:advance(10)
-	local Off = b.W.Mod("UI.Eats.Offer")
-	Off.Try("hello", true) -- (it may have come by itself already: the first time a Mage is open)
-	local c = Off.Card()
-	ok(c and H.visible(c), "the hello card shows")
-	ok(c and says(c, "A Mage can bring you food and water.") ~= nil, "its title")
-	ok(c and says(c, "Wuber Eats: a Mage delivers food and water to you.") == nil, "not the old title")
-	ok(c and texture(c, "media/eats_pic_here") ~= nil, "the Wuber Eats is here picture")
 	T.clean(w)
 end)

@@ -100,7 +100,7 @@ test("perf: times W.On and timers, report prints and returns <= 600 chars", func
 	T.clean(w)
 end)
 
-test("perf: bug report includes perf block only when on, and trims it under cap", function()
+test("perf: bug report includes perf block only when on, at its end and never longer than 4000", function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR)
 	T.settle(w)
@@ -119,15 +119,11 @@ test("perf: bug report includes perf block only when on, and trims it under cap"
 	ok(has(onRep, "Perf ("), "perf block included when probe is on")
 	ok(has(onRep, "ZONE_CHANGED"), "perf block includes recorded handler")
 
-	-- Push the bug report over CAP (3000 chars) so CUT_ORDER trims perf lines
-	for i = 1, 30 do
-		W.Error("perf_fill_" .. i, string.rep("x", 120))
-		W.Fire("PERF_FILL_EV_" .. i)
-	end
-	local bigNote = string.rep("word ", 520)
-	local capped = UI.Bug.Report(bigNote)
-	ok(has(capped, "Trimmed to fit:"), "bug cap trimmed lines")
-	ok(has(capped, "perf probe"), "perf probe line kind trimmed by bug cap:\n" .. capped:sub(-200))
+	-- a very long probe leaves the report its head: it stands after the log, and it is cut
+	W.Perf.Report = function() return "Perf (long)\n" .. string.rep("x ", 9000) end
+	local long = UI.Bug.Report()
+	ok(long:find("\nLog (", 1, true) < long:find("Perf (long)", 1, true), "after the log")
+	ok(select(2, long:gsub("x ", "")) <= 2000, "cut")
 	W.lastError = nil
 	T.clean(w)
 end)

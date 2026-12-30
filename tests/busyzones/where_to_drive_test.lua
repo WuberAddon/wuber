@@ -57,7 +57,7 @@ for _, simple in ipairs({ true, false }) do
 		local txt = page(w, d)
 		ok(has(txt, NOBODY), "two riders for one place: " .. txt)
 		if simple then
-			ok(has(txt, "2 riders want Gadgetzan · newest 3 min ago"), "place, riders, how recent: " .. txt)
+			ok(has(txt, "2 riders want Gadgetzan") and has(txt, "newest 3 min ago"), "place, riders, how recent: " .. txt)
 		else
 			ok(has(txt, "2 riders want Gadgetzan"), "the bounty line names the place: " .. txt)
 			ok(has(txt, "newest 3 min ago"), "under it only how recent, the place is not said twice: " .. txt)
@@ -72,7 +72,7 @@ test("where to drive now: asks count without a bounty; the tip says what Wuber k
 	ask(w, d, R2, "Everlook")
 	w:advance(1)
 	local txt = page(w, d)
-	ok(has(txt, "2 riders want Everlook · newest just now"), txt)
+	ok(has(txt, "2 riders want Everlook") and has(txt, "newest just now"), txt)
 	ok(not txt:find("asked for a summon in the last", 1, true), "in the busy-zone hint's place, never both")
 	local v = d.W.Driver.ui.console
 	d:clickOn(v.where.text)
@@ -118,6 +118,6 @@ test("where to drive now: unfolded, a place the Wanted nearby card has is not sa
 	d.W.bounties = {}
 	ask(w, d, R1, "Everlook") ask(w, d, R2, "Everlook")
 	txt = page(w, d)
-	ok(txt:find("2 riders want Everlook · newest ", 1, true) and has(txt, NOBODY), "asks only: the line: " .. txt)
+	ok(txt:find("2 riders want Everlook\nnewest ", 1, true) and has(txt, NOBODY), "asks only: the line: " .. txt)
 	T.clean(w)
 end)

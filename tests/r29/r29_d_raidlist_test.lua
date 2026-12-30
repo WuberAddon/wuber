@@ -53,15 +53,15 @@ test("a raider who has landed is no longer shown as on the summon list on their 
 	T.clean(w)
 end)
 
-test("a summoner in the runner's crew is not offered Request a summon on her own Ride tab", function()
+test("a summoner in the runner's crew is not offered Summon me on her own Ride tab", function()
 	local w, dru, cal = raid20()
 	local DD, DC = startRun(w, dru, cal)
 	w:advance(15)
 	ok(DC.RaidOn(), "control: Cal is one of the runner's summoners")
 	cal.W.UI.Toggle(true) w:advance(2.5)
 	local shown = T.list(cal:visibleTexts())
-	ok(#cal:findText("Request a summon") == 0,
-		"Cal is the runner's own summoner but her Ride tab offers 'Request a summon' (screen: " .. shown:sub(1, 160) .. ")")
+	ok(#cal:findText("Summon me") == 0,
+		"Cal is the runner's own summoner but her Ride tab offers 'Summon me' (screen: " .. shown:sub(1, 160) .. ")")
 	T.clean(w)
 end)
 

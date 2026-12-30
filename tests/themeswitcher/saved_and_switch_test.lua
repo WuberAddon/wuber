@@ -45,6 +45,7 @@ end)
 test("themeswitcher: live switching recolours existing widgets and backdrops without /reload", function()
 	local w = T.newWorld()
 	local c = T.rider(w, T.ANA)
+	c.W.Theme.PICTURES = nil -- the 2.9 handset (a /reload straight after the update); the glass: tests/v3_shell
 	T.settle(w)
 	local Th = c.W.Theme
 	local env = c.env
@@ -72,7 +73,7 @@ test("themeswitcher: live switching recolours existing widgets and backdrops wit
 	local cr, cg, cb = custom:GetTextColor()
 	ok(near(cr, 0.12) and near(cg, 0.77) and near(cb, 0.33), "literal custom RGB colour is preserved")
 	local pr, pg, pb = pill.label:GetTextColor()
-	ok(sameRGB(pr, pg, pb, Th.THEMES.daylight.c.ink), "T.Pill primary label recoloured to daylight ink")
+	ok(sameRGB(pr, pg, pb, Th.Look("primary.dayText")), "T.Pill primary label recoloured to the dark words of a light theme's gold button (3.0.0: one gold everywhere)")
 	local fr, fg, fb = field.hint:GetTextColor()
 	ok(sameRGB(fr, fg, fb, Th.THEMES.daylight.c.off), "T.Field placeholder text recoloured to daylight off")
 	local wr, wg, wb = field.bg.parts[1]:GetVertexColor()
@@ -103,11 +104,10 @@ test("themeswitcher: clicking each theme choice in Settings via Client:clickOn s
 	ok(type(ctl) == "table" and type(ctl.buttons) == "table", "theme control exists in Settings")
 	eq(#ctl.buttons, #c.W.Theme.THEME_ORDER, "one button per theme")
 
-	-- Row tooltip documents non-live-recoloured elements
+	-- (3.0.0: short words; not how the art is made)
 	ok(st.themeRow and st.themeRow.wuberTip, "Theme row has a tooltip")
 	local tipBody = tostring(st.themeRow.wuberTip.text or st.themeRow.wuberTip[2] or "")
-	ok(tipBody:find("bezel", 1, true) and tipBody:find("floating driver button", 1, true),
-		"Theme tooltip notes pre-baked bezel art and floating driver button")
+	eq(tipBody, "Changes the colours of the Wuber window at once.", "what it does")
 
 	-- Search finds Theme row
 	local Find = c.W.Mod("UI.Settings.Find")
@@ -130,7 +130,7 @@ test("themeswitcher: clicking each theme choice in Settings via Client:clickOn s
 		eq(c.W.db.theme, id, id .. ": saved to WuberDB.theme after clickOn")
 		eq(c.W.Theme.activeTheme, id, id .. ": activeTheme updated after clickOn")
 		eq(ctl.value, id, id .. ": control value updated")
-		ok(btn.selected == true and btn.ring.parts[1]:IsShown(), id .. ": clicked button marked chosen")
+		ok(btn.on == true and btn.ring.parts.TL:IsShown(), id .. ": clicked button marked chosen")
 		-- No text cut on any theme button
 		for _, other in ipairs(ctl.buttons) do
 			ok(other.label:IsTruncated() ~= true, id .. ": button label not truncated: " .. tostring(other.label:GetText()))

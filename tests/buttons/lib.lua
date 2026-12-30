@@ -36,6 +36,7 @@ function Lib.newWorld()
 	if chat then chat:ClearAllPoints() chat:SetPoint("BOTTOMLEFT", c.env.UIParent, "BOTTOMLEFT", 32, 95) chat:SetSize(430, 120) end
 	w:advance(15)
 	local W, L = c.W, c.ns.WuberLab
+	c.env.WuberHelperData = {} -- (the Wuber Helper runs: Help has its row "Got an idea?")
 	W.Mod("UI.Window").buildWindow()
 	local _ = W.UI.state.screens.confirm, W.UI.state.screens.finding, W.UI.state.screens.found, W.UI.state.screens.done, W.UI.state.screens.sorry
 	W.db.rides[#W.db.rides + 1] = { dest = "Ratchet", driver = "Real Driver", price = 5000, at = 1700000000, stars = 4 }
@@ -44,13 +45,10 @@ function Lib.newWorld()
 	W.db.fx = W.db.fx or "full"
 	W.db.scale = CFG.scale
 	if W.Char then W.Char().frontDoor = true end
-	W.db.helperNudgeAt = c.env.time() -- (no 60 s login helper nudge popping up mid-tour over unrelated shots)
-	W.db.sizeAsked = true -- (2.9.0) nor the size card (its own scenes, size_*, show it)
-	-- (2.8.2) the realm type question (UI.Bird): this world names no realm type, so it would come once the window opens 60 s
-	-- after login and stay over every later screen: asked once and closed, as a player who said Not now (this world has
-	-- no server id, so only the session's "asked" holds it back)
-	local Bd = W.Mod("UI.Bird")
-	if type(Bd) == "table" and type(Bd.TryRealmAsk) == "function" and Bd.TryRealmAsk(true) then Bd.HideRealmAsk(true) end
+	-- (2.8.2) the realm type question (UI.InFlight): this world names no realm type, so its row would stand on Ride home from 60 s after
+	-- login on, in every screen of it. Not now, as a player says it; its clicks are in tests/ruleset
+	local Kept = W.Mod("UI.InFlight")
+	if type(Kept) == "table" and type(Kept.Acts) == "table" and type(Kept.Acts.later) == "function" then Kept.Acts.later() end
 	pcall(W.UI.ApplyScale)
 	local X
 	local ch = loadfile(root .. "/tests/layout/extra_screens.lua")
@@ -98,6 +96,8 @@ Lib.CARRY = { finding_grouped = true }
 function Lib.part(ctx, k, n)
 	local all, mine = Lib.screens(ctx), {}
 	local lo, hi = math.floor((k - 1) * #all / n) + 1, math.floor(k * #all / n)
+	-- (every photo hides the line about OpenMap, L.PhotoKit; a part that starts with a screen of another kind would still have it)
+	if lo > 1 and ctx.W.db then ctx.W.db.openMapHint = true end
 	local from
 	for i = 1, lo - 1 do if Lib.CARRY[all[i].id] then from = from or i end end
 	if from then for i = from, lo - 1 do Lib.show(ctx, all[i]) end end
@@ -140,9 +140,19 @@ local function chain(f) local out = {} while f do out[#out + 1] = f f = S[f] and
 local function isUnder(f, anc) while f do if f == anc then return true end f = S[f] and S[f].parent end return false end
 Lib.isUnder = isUnder
 
+-- (3.0.0) every corner and line of the new pictures is cut from one sheet: a control drawn with it keeps the name of the shape it is
+-- (a pill, a card, a line), so its row in effects.lua is the same with the new pictures and with the older ones
+local function pictureOf(f, path)
+	path = path:gsub("\\", "/")
+	if path:find("/v3/corner$") then return f.wuberPill and "pill" or "rounded" end
+	if path:find("/v3/edge$") or path:find("/v3/edge_thick$") then return "rounded_edge" end
+	return path:match("([^/]+)$")
+end
+
 -- the text a control shows (its own, a font string of it or of its children), else its texture's file name
 local function labelOf(f, depth)
 	depth = depth or 0
+	if f.picture == true and type(f.tabName) == "string" then return f.tabName end -- (3.0.0: a tab whose painted sign says its name)
 	if f.GetText then local ok, t = pcall(f.GetText, f) if ok and type(t) == "string" and norm(t) ~= "" then return norm(t) end end
 	local tex
 	for _, r in ipairs({ f:GetRegions() }) do
@@ -152,13 +162,19 @@ local function labelOf(f, depth)
 			if t ~= "" then return t end
 		elseif ot == "Texture" and not tex then
 			local ok, p = pcall(r.GetTextureFilePath, r)
-			if ok and type(p) == "string" and p ~= "" then tex = p:gsub("\\", "/"):match("([^/]+)$") end
+			if ok and type(p) == "string" and p ~= "" then tex = pictureOf(f, p) end
 		end
 	end
 	if depth < 3 then
 		for _, ch in ipairs({ f:GetChildren() }) do
 			if ch:IsVisible() then local t = labelOf(ch, depth + 1) if t and not t:match("^%[") then return t end end
 		end
+	end
+	-- (3.0.0) the signal bars: one name, drawn from the sheet of signs on the glass or from a picture of their own on the 2.9 handset
+	if tex == "glyph" then
+		local W = S[f].client and S[f].client.W
+		local ph = W and W.UI and W.UI.state and W.UI.state.phone
+		if ph and ph.signal == f then tex = "signal" end
 	end
 	return tex and ("[" .. tex .. "]") or nil
 end
@@ -170,14 +186,19 @@ local function owns(f) local sc = S[f].scripts or {} return sc.OnClick or sc.OnM
 local controlsHere
 function Lib.controls(ctx)
 	local list = controlsHere(ctx)
-	-- (whole rows) a list that rests on whole rows shows only the rows that fit: the controls further down are reached by scrolling it a
-	-- row at a time, as a player does. Each control of such a list remembers its list and the offset it shows at (ctl.list, ctl.page);
+	-- a page shows only what fits: the controls further down are reached by scrolling it (a list that rests on whole rows a row at a
+	-- time), as a player does. Each control of such a list remembers its list and the offset it shows at (ctl.list, ctl.page);
 	-- judgeTaker and click put the list there first. The list is left where it was.
 	local have = {}
 	for _, ctl in ipairs(list) do have[ctl.f] = true end
 	for _, f in ipairs(ctx.c.frames) do
 		if S[f].kind == "frame" and rawget(f, "Stops") and f:IsVisible() then
 			local stops = f:Stops()
+			if not stops and (tonumber(f.max) or 0) > 1 then -- (3.0.0) a page that rests anywhere: by what it shows at once, less a row
+				stops = {}
+				for y = 0, f.max, math.max(60, f:GetHeight() - 60) do stops[#stops + 1] = y end
+				if stops[#stops] < f.max then stops[#stops + 1] = f.max end
+			end
 			if stops and #stops > 1 then
 				local home = f.offset
 				for _, ctl in ipairs(list) do if isUnder(ctl.f, f.content) then ctl.list, ctl.page = f, home end end
@@ -226,6 +247,8 @@ function controlsHere(ctx)
 					if not clipped and cx >= 0 and cx <= ctx.screenW and cy >= 0 and cy <= ctx.screenH then
 						local label = labelOf(f)
 						local file = tostring(s.lcSrc or "?"):match("^([^:(]+)") or "?"
+						-- (3.0.0) the way back of every page made with UI.Page, apart from the window's own cog and x
+						if file == "Window.lua" and rawget(f, "wuberBackArrow") then label = "[back]" end
 						local id = label or ("(no label) " .. file)
 						id = id .. " <" .. ot .. "> @" .. file
 						perSite[id .. tostring(s.lcSrc)] = (perSite[id .. tostring(s.lcSrc)] or 0) + 1
@@ -257,14 +280,16 @@ function Lib.describe(f)
 end
 
 -- what is visible now: the screen's texts, which frames are shown, check states, edit texts; for "did something change"
-function Lib.signature(ctx)
+-- (counting: with the waiting times that count by themselves, "0:10": the queue under a page pushed over it, on the older handset. A click
+-- is not what makes them count, but the walk still puts the screen back after one)
+function Lib.signature(ctx, counting)
 	local c = ctx.c
 	local parts, shown = {}, 0
 	-- the header's clock runs with the world, not with a click: a click whose one second crosses a minute is no change
 	local state = ctx.W and ctx.W.UI and ctx.W.UI.state
 	local header = state and state.phone and state.phone.clock
 	local clock = header and header:GetText()
-	for _, t in ipairs(c:visibleTexts()) do parts[#parts + 1] = (t == clock) and "clock" or t end
+	for _, t in ipairs(c:visibleTexts()) do parts[#parts + 1] = (t == clock or not counting and t:find("^%d+:%d%d$")) and "clock" or t end
 	local ids = {}
 	for i, f in ipairs(c.frames) do
 		local s = S[f]
@@ -290,11 +315,27 @@ local function sentCounts(w)
 		["blocked chat line"] = n(w.blocked), ["failed whisper"] = w.failedWhispers or 0, ["typed chat line"] = n(w.typedLines), ["open trade"] = trades }
 end
 
+-- what differs between two signatures, in a line: the words that came and went, else that frames did (for the messages below: whoever writes a
+-- row reads there what the click did)
+local function differs(a, b)
+	local function words(sig)
+		local n = {}
+		for t in (sig:match("^[^\2]*") .. "\1"):gmatch("([^\1]*)\1") do if t ~= "" then n[t] = (n[t] or 0) + 1 end end
+		return n
+	end
+	local was, is, out = words(a), words(b), {}
+	for t, n in pairs(is) do if n > (was[t] or 0) then out[#out + 1] = "+ " .. t end end
+	for t, n in pairs(was) do if n > (is[t] or 0) then out[#out + 1] = "- " .. t end end
+	table.sort(out)
+	if #out == 0 then return "other frames, the same words" end
+	return table.concat(out, " | ", 1, math.min(#out, 5)):sub(1, 300)
+end
+
 -- one real click on the control (never a protected one: the walk skips those). Records what the fake saw sent.
 function Lib.click(ctx, ctl)
 	atPage(ctl)
 	local w, c = ctx.w, ctx.c
-	local before = { sig = Lib.signature(ctx), viol = #w.errors + #(w.violations or {}), sent = sentCounts(w) }
+	local before = { sig = Lib.signature(ctx), all = Lib.signature(ctx, true), viol = #w.errors + #(w.violations or {}), sent = sentCounts(w) }
 	local t = c:clickOn(ctl.f)
 	ctx.clicked[#ctx.clicked + 1] = ctl.id
 	-- what the click itself sent, read before time passes: the world's own timers (heartbeats, toasts) send things too
@@ -302,21 +343,22 @@ function Lib.click(ctx, ctl)
 	for k, v in pairs(sentCounts(w)) do if v > before.sent[k] then sends[#sends + 1] = k end end
 	w:advance(1)
 	table.sort(sends)
-	return { taker = t, changed = Lib.signature(ctx) ~= before.sig, errors = #w.errors + #(w.violations or {}) - before.viol, sends = sends,
+	local after = Lib.signature(ctx)
+	return { taker = t, changed = after ~= before.sig, how = after ~= before.sig and differs(before.sig, after) or nil, moved = Lib.signature(ctx, true) ~= before.all, errors = #w.errors + #(w.violations or {}) - before.viol, sends = sends,
 		text = table.concat(c:visibleTexts(), " | ") }
 end
 
 -- which group (page set) a screen belongs to; one test file per group so the shards spread the work
 local GROUPS = {
-	rider1 = { "home", "chat_home", "worldmap" }, rider2 = { "confirm", "portal", "tracker", "pass_rider", "pay", "stranger", "done_", "raincheck", "d4c_" },
-	driver1 = { "console", "button_", "menu_chat", "note", "row_marks", "pass_driver", "wizard" },
-	driver2 = { "customers", "crew", "crew_notlinked" }, driver3 = { "demand", "pvp", "raid", "shift", "messages" },
+	rider1 = { "home", "chat_home", "worldmap" }, rider2 = { "confirm", "portal", "tracker", "pass_rider", "pay", "stranger", "done_", "d4c_" },
+	driver1 = { "console", "button_", "menu_chat", "note", "row_marks", "pass_driver", "wizard", "find_clickers" },
+	driver2 = { "customers", "crew", "crew_notlinked", "crew_silent", "crew_find" }, driver3 = { "demand", "pvp", "raid", "shift", "messages" },
 	earnings = { "earnings" }, earnings2 = { "earnings_tips" }, earnings3 = { "earnings_heatmap" }, earnings4 = { "earnings_empty" },
 	rider4 = { "rank_row", "rank_card", "rank_own", "tip_edge", "tip_long", "tip_whole", "tip_chip" },
 	rider5 = { "sheet_places", "sheet_fm_unknown", "sheet_done", "sheet_home_online" },
-	rider6 = { "inflight", "pay_part", "finding_grouped", "blocked_off", "blocked_full", "crew_noanswer_long" },
+	rider6 = { "pay_part", "finding_grouped", "blocked_off", "blocked_full", "crew_noanswer_long" },
 	settings1 = { "settings", "settings_driving", "settings_search", "settings_search_pay", "settings_nomatch" },
-	simple = { "simple_" }, settings3 = { "settings_" }, settings2 = { "settings_opened", "settings_invite", "help", "help_", "wuber_test", "bug_window", "feedback_sheet", "improve_sheet", "netreport_sheet" }, floats = { "float_", "chat_float" },
+	simple = { "simple_" }, settings3 = { "settings_" }, settings2 = { "settings_opened", "settings_invite", "help", "help_", "wuber_test", "bug_window", "feedback_sheet" }, floats = { "float_", "chat_float" },
 }
 Lib.GROUP_NAMES = { "rider1", "rider2", "rider3", "rider4", "driver1", "driver2", "driver3", "earnings", "earnings2", "earnings3", "earnings4", "rider5", "rider6", "settings1", "settings2", "settings3", "simple", "floats" }
 function Lib.groupOf(id)
@@ -339,12 +381,13 @@ Lib.plainKey = plainKey
 -- (once per id, in the first screen it shows) clicked the real way. mode "record" returns what a click did, for writing the table.
 -- Returns { seen = { [id] = { screen, order } }, misses = {...}, clicks = { [id] = result }, errors = {...}, screens = n }
 -- the header, tab bar and minimap controls are the same on every screen: they are clicked on rider1's home only (the other groups'
--- rows say elsewhere = "rider1"), which keeps each group's walk short
-local function isChrome(id) local f = id:match("@(%a+)%.lua$") return f == "Phone" or f == "Window" or f == "Minimap" end
+-- rows say elsewhere = "rider1"), which keeps each group's walk short. (3.0.0: a pushed page's way back is made in UI/Window.lua too,
+-- and is each page's own)
+local function isChrome(id) local f = id:match("@(%a+)%.lua$") return (f == "Phone" or f == "Window" or f == "Minimap") and not id:find("^%[back%]") end
 Lib.isChrome = isChrome
 function Lib.pass(group, skipIds)
 	local ctx = Lib.newWorld()
-	local R = { seen = {}, order = {}, misses = {}, covered = {}, protected = {}, clicks = {}, errors = {}, screens = 0, skippedScreens = {}, clicked = ctx.clicked }
+	local R = { seen = {}, order = {}, misses = {}, covered = {}, over = {}, protected = {}, clicks = {}, errors = {}, screens = 0, skippedScreens = {}, clicked = ctx.clicked }
 	local Eff = dofile(T.dir .. "/buttons/effects.lua")
 	local rows = Eff.rowsFor(group)
 	for _, s in ipairs(Lib.screens(ctx)) do
@@ -362,7 +405,7 @@ function Lib.pass(group, skipIds)
 						-- a frame plainly above it is a sheet or dialog drawn over it (the layout checker's covered kind owns those)
 						local cls = (taker and (plainKey(taker) <= plainKey(ctl.f) or isUnder(ctl.f, taker))) and "lost" or "covered"
 						local line = ("%s: %s: %s took the click: %s"):format(s.id, ctl.id, cls == "lost" and "a frame BELOW it" or "a frame above it", Lib.describe(taker))
-						if cls == "lost" then R.misses[#R.misses + 1] = line else R.covered[#R.covered + 1] = line end
+						if cls == "lost" then R.misses[#R.misses + 1] = line else R.covered[#R.covered + 1] = line end R.over[ctl.id] = line
 					elseif not R.clicks[ctl.id] then
 						local row = rows[ctl.id]
 						if not ctl.protected and (group == "rider1" or not isChrome(ctl.id)) and not (row and row.skip) and not (skipIds and skipIds[ctl.id]) then -- (a protected button is never clicked: what it IS decides, not its label)
@@ -377,10 +420,11 @@ function Lib.pass(group, skipIds)
 					for _, ctl in ipairs(Lib.controls(ctx)) do if ctl.id == id then fresh = ctl break end end
 					if fresh and not fresh.protected and (Lib.judgeTaker(ctx, fresh)) then
 						local okc, res = pcall(Lib.click, ctx, fresh)
-						if okc then res.screen = s.id R.clicks[id] = res dirty = res.changed else dirty = true R.errors[#R.errors + 1] = s.id .. ": " .. id .. ": " .. tostring(res) R.clicks[id] = { screen = s.id, error = true } end
+						if okc then res.screen = s.id R.clicks[id] = res dirty = res.moved else dirty = true R.errors[#R.errors + 1] = s.id .. ": " .. id .. ": " .. tostring(res) R.clicks[id] = { screen = s.id, error = true } end
 					end
 				end
-				if dirty and (s.id:find("^home") or s.id:find("^simple_home")) then ctx.w:advance(6) end
+				-- (the toast of the last click goes before the next page is looked at)
+				if dirty and (s.id:find("^home") or s.id:find("^simple_home") or s.id == "sheet_falselead_menu") then ctx.w:advance(6) end
 			end
 		end
 	end
@@ -409,10 +453,10 @@ function Lib.groupTests(T, group)
 			elseif row.elsewhere then
 				T.ok(Lib.isChrome(id), id .. ": only header, tab bar and minimap controls may say elsewhere")
 			elseif r.seen[id] then
-				if not c then bad[#bad + 1] = id .. ": never clicked (the click did not reach it, see the first test) on " .. r.seen[id]
+				if not c then bad[#bad + 1] = id .. ": never clicked (the click did not reach it, see the first test) on " .. r.seen[id] .. (r.over[id] and ": " .. r.over[id] or "")
 				elseif c.error or c.errors > 0 then bad[#bad + 1] = id .. ": the click raised a Lua error or the game flagged it (a violation)"
 				elseif row.expect == "changed" and not c.changed then bad[#bad + 1] = id .. ": nothing visible changed on " .. c.screen
-				elseif row.expect == "same" and c.changed then bad[#bad + 1] = id .. ": the row says nothing visible changes, but something did on " .. c.screen end
+				elseif row.expect == "same" and c.changed then bad[#bad + 1] = id .. ": the row says nothing visible changes, but something did on " .. c.screen .. ": " .. tostring(c.how) end
 			end
 		end
 		for _, e in ipairs(r.errors) do bad[#bad + 1] = e end
@@ -422,7 +466,12 @@ function Lib.groupTests(T, group)
 	T.test("buttons " .. group .. ": every visible control has a row in the effects table and every row has its control", function()
 		local r = walk()
 		local missing, stale = {}, {}
-		for _, id in ipairs(r.order) do if not rows[id] then missing[#missing + 1] = id .. " (on " .. r.seen[id] .. ")" end end
+		-- (what the click did, for whoever writes the row)
+		local function did(c)
+			if not c then return ": not clicked" end
+			return (c.changed and ": changed: " .. tostring(c.how) or ": the same") .. (c.sends and #c.sends > 0 and "; sends " .. table.concat(c.sends, ", ") or "") .. " on " .. tostring(c.screen)
+		end
+		for _, id in ipairs(r.order) do if not rows[id] then missing[#missing + 1] = id .. " (on " .. r.seen[id] .. ")" .. did(r.clicks[id]) end end
 		for id in pairs(rows) do if not r.seen[id] then stale[#stale + 1] = id end end
 		table.sort(stale)
 		T.ok(#missing == 0, #missing .. " visible control(s) with no row in tests/buttons/effects.lua (" .. group .. "):\n  " .. join(missing))

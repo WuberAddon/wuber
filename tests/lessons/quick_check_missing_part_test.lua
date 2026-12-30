@@ -44,7 +44,11 @@ local function sh(cmd)
 	return out
 end
 
-local ROOT = sh("pwd"):gsub("%s+$", "")
+local _root
+local function root()
+	if not _root then _root = sh("pwd"):gsub("%s+$", "") end
+	return _root
+end
 
 local function put(path, text)
 	local f = assert(io.open(path, "wb"))
@@ -55,7 +59,7 @@ end
 local function makeRepo(tag)
 	local d = (os.getenv("TEMP") or os.getenv("TMPDIR") or "/tmp"):gsub("\\", "/") .. "/wuber-qc-repo-" .. tag .. "-" .. os.time()
 	sh('rm -rf "' .. d .. '" && mkdir -p "' .. d .. '/tools" "' .. d .. '/tests/r56"')
-	sh('cp "' .. ROOT .. '/tools/quick-check.sh" "' .. d .. '/tools/quick-check.sh"')
+	sh('cp "' .. root() .. '/tools/quick-check.sh" "' .. d .. '/tools/quick-check.sh"')
 	put(d .. "/tests/run.lua", "local NOT_AUTO = { tools = true }\n")
 	put(d .. "/tests/r56/present_test.lua", "-- existing test\n")
 	put(d .. "/tests/r56/deleted_test.lua", "-- will be deleted\n")

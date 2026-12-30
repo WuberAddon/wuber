@@ -1,4 +1,4 @@
--- Group A proofs (job 415): the sheets (Report a bug, raincheck) and T.Sheet's dim. Temporary ids H24-06.. (the lead renumbers).
+-- Group A proofs (job 415): the sheets (Report a bug) and T.Sheet's dim. Temporary ids H24-06.. (the lead renumbers).
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
@@ -114,16 +114,14 @@ proof("H24-06", "the dim of a sheet stays inside the window's rounded corners (R
 	T.clean(w)
 end)
 
-proof("H24-06", "the dim of a sheet stays inside the window's rounded corners (raincheck on the live ride page, all four corners)", function()
+proof("H24-06", "the dim of a sheet stays inside the window's rounded corners (Report a bug on the live ride page, all four corners)", function()
 	local w, r, ui, UI = open()
 	ride(r, w, "summoning")
 	ok(UI.TabsHidden(), "the tab bar is away")
-	r.W.Raincheck.Mine = function()
-		return { { id = "h24a", state = "offered", driver = "Anita Lift", cover = 5000, expires = os.time() + 6 * 86400 } }
-	end
-	local f = UI.RaincheckOffer()
+	ok(UI.Bug.Open(), "the report opens")
 	w:advance(1)
-	ok(f and f.dim, "the offer is the sheet inside the window")
+	local f = UI.Bug.frame
+	ok(f and f.dim, "the report is the sheet inside the window")
 	local b = bleed(ui, f)
 	eq(#b, 0, "the dim's square corners lie on clear window art, so dark corners show outside the phone: " .. table.concat(b, ", "))
 	T.clean(w)

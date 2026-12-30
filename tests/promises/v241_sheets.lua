@@ -117,17 +117,23 @@ return function(Hunt)
 
 	promise{
 		id = "v241.sheets.words_whole_after_fold",
-		text = "The words at the top of Report a bug are never cut with '...' and the first box starts under them, whichever width the window has; folding or unfolding the window under the sheet keeps that.",
+		text = "The words at the top of Bug report are never cut with '...' and the box starts under them, whichever width the window has; folding or unfolding the window under the sheet keeps that.",
 		source = "r49 B (the words take what their lines need)",
 		check = function(ctx)
 			local UI = openWindow(ctx)
 			local f = openBug(ctx, UI)
 			local H = ctx.H
 			local function whole(what)
-				local tr = H.truncation(f.how, true)
-				if tr then ctx:fail("The words on Report a bug are cut short with dots (" .. what .. ").", tr.lines .. " lines, room for " .. tostring(tr.max)) end
-				local hr, lr = H.rect(f.how), H.rect(f.noteLbl)
-				if lr.b + lr.h > hr.b + 0.5 then ctx:fail("On Report a bug the 'What happened?' label starts inside the words (" .. what .. ").") end
+				local last
+				for _, k in ipairs({ "step1", "step2" }) do
+					local tr = H.truncation(f[k], true)
+					if tr then ctx:fail("The words on Bug report are cut short with dots (" .. what .. ").", tr.lines .. " lines, room for " .. tostring(tr.max)) end
+					local r = H.rect(f[k])
+					if last and r.b + r.h > last.b + 0.5 then ctx:fail("On Bug report two lines stand in each other (" .. what .. ").", k) end
+					last = r
+				end
+				local box = H.rect(f.copy)
+				if box.b + box.h > last.b + 0.5 then ctx:fail("On Bug report the box starts inside the words (" .. what .. ").") end
 			end
 			whole("at first")
 			local ui = UI.state

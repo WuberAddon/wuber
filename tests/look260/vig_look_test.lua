@@ -260,7 +260,7 @@ test("vig nameplates: priority, over head, own crown, and tooltip lines", functi
 	T.settle(w)
 	local W, P = r.W, r.W.Plates
 
-	-- Priority: founder > pioneer > vig > badge
+	-- Priority: founder > pioneer > badge; (3.0.0) a VIG has no crown over the head
 	local realPio = W.PIONEERS
 	W.PIONEERS = { riders = { ["EU-PvE"] = { "Pio Vig" } }, drivers = {} }
 	V.mark(W, "anita lift")
@@ -270,7 +270,9 @@ test("vig nameplates: priority, over head, own crown, and tooltip lines", functi
 
 	eq(P.LookFor("anita lift"), "crown", "founder+VIG -> crown")
 	eq(P.LookFor("pio vig"), "pioneer", "pioneer+VIG -> pioneer")
-	eq(P.LookFor("plain vig"), "vig", "VIG with badge -> vig")
+	eq(P.LookFor("plain vig"), "badge", "VIG with badge -> the badge they chose")
+	V.mark(W, "bare vig")
+	eq(P.LookFor("bare vig"), nil, "VIG with nothing else -> nothing")
 
 	-- Tooltip lines: 3 cases
 	local tNonDrv, cr, cg, cb = P.TooltipLine("pio vig")
@@ -284,34 +286,42 @@ test("vig nameplates: priority, over head, own crown, and tooltip lines", functi
 	-- Own crown after unlock
 	eq(P.SelfCrown(), nil, "no self crown before unlock")
 	ok(V.unlock(W))
+	w:advance(6)
+	eq(P.SelfCrown(), nil, "none after it either")
+	local realCreator = W.IsCreator
+	W.IsCreator = function(k) return k == W.myKey end
+	P.EnsureSelf()
 	local sc = P.SelfCrown()
-	ok(sc and sc:IsShown(), "own gold crown shows after unlock")
-	ok(S[sc.tex].texture:lower():find("fx\\crown_gold", 1, true), "own crown uses crown_gold")
-	ok(sc.wuberTip and sc.wuberTip.title == "VIG" and sc.wuberTip.text == "Very Important Geezer", "own crown tooltip")
+	ok(sc and sc:IsShown(), "the founder's own crown shows, a VIG too or not")
+	ok(not S[sc.tex].texture:lower():find("crown_gold", 1, true), "and it is the founder's, not the gold one")
+	eq(sc.wuberTip, nil, "own crown has no tooltip (3.0: it lets the mouse through)")
+	W.IsCreator = realCreator
+	P.EnsureSelf()
+	eq(sc:IsShown(), false, "gone again with the founder")
 
 	W.PIONEERS = realPio
 	T.clean(w)
 end)
 
-test("vig driver list row: badge, gold marks, reuse, and VIG lists first without changing prominence", function()
+test("vig driver list row: badge, gold marks, reuse, and a VIG in the usual order and prominence", function()
 	local w = T.newWorld()
 	local r = T.rider(w, "List Rider")
 	T.settle(w)
 	local W, UI = r.W, r.W.UI
 
-	-- Two drivers at same price: VIG lists first (the maintainer, 18 Dec 2026); price, trust, counts and prominence unchanged
-	W.drivers["alpha lock"] = { key = "alpha lock", name = "Alpha Lock", dest = "Undercity", price = 5000, state = "open", team = 3, badge = "star", rank = 25, heard = r.env.GetTime() }
-	W.drivers["beta lock"] = { key = "beta lock", name = "Beta Lock", dest = "Undercity", price = 5000, state = "open", team = 3, badge = "star", rank = 25, heard = r.env.GetTime() }
+	-- Two drivers at same price: (3.0.0) the mark changes no order; price, trust, counts and prominence unchanged
+	W.drivers["alpha lock"] = { key = "alpha lock", name = "Alpha Lock", dest = "Undercity", price = 10000, state = "open", team = 3, badge = "star", rank = 25, heard = r.env.GetTime() }
+	W.drivers["beta lock"] = { key = "beta lock", name = "Beta Lock", dest = "Undercity", price = 10000, state = "open", team = 3, badge = "star", rank = 25, heard = r.env.GetTime() }
 	local before = UI.Drivers()
 	eq(before[1].key, "alpha lock"); eq(before[2].key, "beta lock")
 	local gBefore = UI.Prominence(before[2], before)
 
 	V.mark(W, "beta lock")
 	local after = UI.Drivers()
-	eq(after[1].key, "beta lock", "VIG lists first at same price")
-	eq(after[2].key, "alpha lock")
-	eq(after[1].vig, true, "driverView carries vig = true")
-	eq(UI.Prominence(after[1], after), gBefore, "VIG does not change prominence")
+	eq(after[1].key, "alpha lock", "the VIG stays second at the same price")
+	eq(after[2].key, "beta lock")
+	eq(after[2].vig, true, "driverView carries vig = true")
+	eq(UI.Prominence(after[2], after), gBefore, "VIG does not change prominence")
 
 	UI.Show("home")
 	w:advance(0.2)
@@ -348,37 +358,31 @@ test("vig world map pin: portal_gold, corner badge, crown, reuse, founder unchan
 	T.clean(w)
 end)
 
-test("vig milestone pop: gold burst and gold tile for VIG, usual for non-VIG and founder", function()
+test("vig milestone: a gold tile on its line in the open window for VIG, the usual one for everybody else", function()
 	local w = T.newWorld()
 	local r = T.rider(w, "Rita Rider")
 	T.settle(w)
 	local W, UI = r.W, r.W.UI
 	ok(V.unlock(W))
 	w:advance(15) -- let login delay and celebration finish
-
-	local played = {}
-	local origPlay = W.FX.Play
-	W.FX.Play = function(name, ...)
-		played[#played + 1] = name
-		return origPlay(name, ...)
+	UI.Toggle(true)
+	w:advance(2)
+	-- (3.0.0) the milestone's line: its picture
+	local function tile(id, words)
+		UI.Celebrate(id)
+		w:advance(2)
+		local line = UI.state.pop
+		ok(line and T.H.visible(line), id .. ": its line shows")
+		ok(line.words:GetText():find(words, 1, true), id .. ": " .. tostring(line.words:GetText()))
+		local art = S[line.pic.tile].texture:lower()
+		r:clickOn(line.x)
+		w:advance(2)
+		return art
 	end
-	UI.Celebrate("first_ride")
-	eq(played[#played], "milestone_gold", "VIG pop plays milestone_gold")
-	ok(S[UI.state.pop.tile].texture:lower():find("fx\\marks_gold", 1, true), "VIG pop tile uses marks_gold")
-	UI.state.pop:Hide()
-
-	-- Level-up pop: plays milestone_gold and keeps its medal (not marks_gold)
-	UI.Celebrate("tier1")
-	eq(played[#played], "milestone_gold", "VIG level-up plays milestone_gold")
-	ok(not S[UI.state.pop.tile].texture:lower():find("marks_gold", 1, true), "VIG level-up keeps level medal")
-	UI.state.pop:Hide()
-
-	-- Non-VIG pop after VIG: usual tile and burst
+	ok(tile("first", "unlocked!"):find("fx\\marks_gold", 1, true), "VIG: the gold tile")
+	ok(not tile("tier1", "rider!"):find("marks_gold", 1, true), "VIG: a level keeps its medal")
 	V.take(W)
-	UI.Celebrate("first_ride")
-	eq(played[#played], "milestone", "non-VIG pop plays milestone")
-	ok(not S[UI.state.pop.tile].texture:lower():find("marks_gold", 1, true), "non-VIG pop tile restored")
-	W.FX.Play = origPlay
+	ok(not tile("first", "unlocked!"):find("marks_gold", 1, true), "without VIG: the usual tile")
 	T.clean(w)
 end)
 
@@ -513,7 +517,7 @@ test("vig gold portal: end-to-end VIG summon is gold on any ruleset, FounderSumm
 	eq(r.W.db.vigSeen, true, "celebration plays after PLAYER_ENTERING_WORLD when vig saved and unseen")
 	w:advance(4.0)
 
-	-- Words check: no help/settings/WhatsNew text mentions vig
+	-- Words check: no help/settings text mentions vig
 	if r.W.UI and r.W.UI.Settings and type(r.W.UI.Settings.Find) == "function" then
 		local hits = r.W.UI.Settings.Find("vig")
 		eq(#hits, 0, "Settings search has no VIG entry")
@@ -521,98 +525,57 @@ test("vig gold portal: end-to-end VIG summon is gold on any ruleset, FounderSumm
 	T.clean(w)
 end)
 
-test("vig celebration: placeSelf 0.2s ticker does not flash selfCrown during celebration", function()
-	local w = T.newWorld()
-	local r = T.rider(w, "Rita Rider")
-	T.settle(w)
-	local W = r.W
-	ok(V.unlock(W))
-	local sc = W.Plates.SelfCrown()
-	ok(sc ~= nil, "selfCrown exists after out-of-combat unlock")
-	eq(sc:GetAlpha(), 0, "selfCrown starts at alpha 0 during celebration")
-
-	-- Spy on SetAlpha to catch any 0.2s placeSelf tick resetting alpha to 1 before t = 3.10
-	local maxBefore = 0
-	local origSetAlpha = sc.SetAlpha
-	sc.SetAlpha = function(self, a, ...)
-		if a and a > maxBefore then maxBefore = a end
-		return origSetAlpha(self, a, ...)
+test("vig celebration: nothing over a VIG's own head during it or after, and the founder's crown never flickers", function()
+	for _, name in ipairs({ "Rita Rider", "Anita Lift" }) do
+		local founder = name == "Anita Lift"
+		local w = T.newWorld()
+		local r = T.rider(w, name)
+		T.settle(w)
+		local W = r.W
+		local low = 1
+		local sc = W.Plates.SelfCrown()
+		eq(sc ~= nil, founder, name .. ": a crown before the code")
+		if sc then
+			local set = sc.SetAlpha
+			sc.SetAlpha = function(self, a, ...) if a and a < low then low = a end return set(self, a, ...) end
+		end
+		ok(V.unlock(W))
+		eq(W.FX.Stats().playing, 1, name .. ": the celebration plays")
+		for i = 1, 24 do -- (6 s: the whole of it)
+			w:advance(0.25)
+			eq(W.Plates.SelfCrown() ~= nil and W.Plates.SelfCrown():IsShown(), founder, name .. ": a crown over the head at tick " .. i)
+		end
+		eq(low, 1, name .. ": never dimmed")
+		eq(W.FX.Stats().playing, 0, name .. ": the celebration is over")
+		T.clean(w)
 	end
-
-	-- Advance through several 0.2s placeSelf ticks before t = 3.10: alpha must NEVER be set > 0
-	for i = 1, 10 do
-		w:advance(0.25)
-		eq(sc:GetAlpha(), 0, "selfCrown stays alpha 0 at tick " .. i)
-	end
-	eq(maxBefore, 0, "placeSelf never flashed selfCrown alpha above 0 before t = 3.10")
-
-	-- Advance into the 3.10..3.40 fade-in window (currently at t = 2.50, +0.70 -> t = 3.20):
-	-- placeSelf must also not jump alpha to 1 during fade-in
-	local maxDuringFade = 0
-	sc.SetAlpha = function(self, a, ...)
-		if a and a > maxDuringFade then maxDuringFade = a end
-		return origSetAlpha(self, a, ...)
-	end
-	w:advance(0.70)
-	local midAlpha = sc:GetAlpha()
-	ok(midAlpha > 0 and midAlpha < 1, "selfCrown fades in smoothly around t = 3.20, got " .. tostring(midAlpha))
-	ok(maxDuringFade < 1, "placeSelf never jumped selfCrown alpha to 1 during fade-in, got " .. tostring(maxDuringFade))
-
-	-- Advance past 3.60: celebration ends and selfCrown is at full alpha 1
-	sc.SetAlpha = origSetAlpha
-	w:advance(0.60)
-	eq(sc:GetAlpha(), 1, "selfCrown reaches alpha 1 after celebration ends")
-	T.clean(w)
 end)
 
-test("vig combat unlock: combat interrupting post-combat celebration before 3.10 still ensures selfCrown", function()
-	local w = T.newWorld()
-	local r = T.rider(w, "Rita Rider")
-	T.settle(w)
-	local W = r.W
-
-	-- Unlock in combat: EnsureSelf is skipped while in combat
-	r.player.combat = true
-	ok(V.unlock(W))
-	eq(W.VigFlag(), "1", "vig saved in combat")
-	eq(W.Plates.SelfCrown(), nil, "no selfCrown created while in combat")
-
-	-- Combat ends -> queued celebration starts (full mode), sets vigSeen = true
-	r.player.combat = false
-	r:fire("PLAYER_REGEN_ENABLED")
-	w:advance(0.5)
-	eq(W.db.vigSeen, true, "post-combat celebration started")
-
-	-- Combat resumes BEFORE t = 3.10 -> stopVigCard() aborts celebration
-	r.player.combat = true
-	r:fire("PLAYER_REGEN_DISABLED")
-	eq(W.FX.Stats().playing, 0, "combat stops celebration")
-
-	-- Combat ends again -> selfCrown MUST exist, be shown, and have alpha 1
-	r.player.combat = false
-	r:fire("PLAYER_REGEN_ENABLED")
-	w:advance(0.3)
-	local sc = W.Plates.SelfCrown()
-	ok(sc ~= nil, "selfCrown exists after combat ends following aborted celebration")
-	ok(sc and sc:IsShown(), "selfCrown is shown")
-	eq(sc and sc:GetAlpha(), 1, "selfCrown has alpha 1 after aborted celebration")
-
-	-- Also: unlock in combat when vigSeen is already true still creates selfCrown after combat
-	local w2 = T.newWorld()
-	local r2 = T.rider(w2, "Bob Rider")
-	T.settle(w2)
-	r2.W.db.vigSeen = true
-	r2.player.combat = true
-	ok(V.unlock(r2.W))
-	eq(r2.W.Plates.SelfCrown(), nil, "no selfCrown created in combat even when vigSeen is true")
-	r2.player.combat = false
-	r2:fire("PLAYER_REGEN_ENABLED")
-	w2:advance(0.1)
-	local sc2 = r2.W.Plates.SelfCrown()
-	ok(sc2 ~= nil and sc2:IsShown(), "selfCrown created when combat ends even if vigSeen was already true")
-	eq(sc2 and sc2:GetAlpha(), 1, "selfCrown alpha is 1")
-	T.clean(w2)
-	T.clean(w)
+test("vig combat unlock: combat that interrupts the celebration leaves the founder's crown as it was and gives a VIG none", function()
+	for _, name in ipairs({ "Rita Rider", "Anita Lift" }) do
+		local founder = name == "Anita Lift"
+		local w = T.newWorld()
+		local r = T.rider(w, name)
+		T.settle(w)
+		local W = r.W
+		r.player.combat = true
+		ok(V.unlock(W))
+		eq(W.VigFlag(), "1", "vig saved in combat")
+		r.player.combat = false
+		r:fire("PLAYER_REGEN_ENABLED")
+		w:advance(0.5)
+		eq(W.db.vigSeen, true, "post-combat celebration started")
+		r.player.combat = true
+		r:fire("PLAYER_REGEN_DISABLED")
+		eq(W.FX.Stats().playing, 0, "combat stops celebration")
+		r.player.combat = false
+		r:fire("PLAYER_REGEN_ENABLED")
+		w:advance(0.3)
+		local sc = W.Plates.SelfCrown()
+		eq(sc ~= nil and sc:IsShown(), founder, name .. ": a crown after it")
+		if sc then eq(sc:GetAlpha(), 1, "at full strength") end
+		T.clean(w)
+	end
 end)
 
 test("vig celebration: kicker and title have explicit box width for --collect-labels and StopVig hides cleanly", function()

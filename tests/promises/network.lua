@@ -68,7 +68,7 @@ return function(Hunt)
 		return false
 	end
 
-	-- (2.4) the What's new card can sit over Home: a player taps Got it, then taps the driver's card (again if nothing opened)
+	-- (2.4) a card can sit over Home: a player taps Got it, then taps the driver's card (again if nothing opened)
 	local function dismissTipCard(ctx)
 		local Tips = ctx:mod("UI.Tips")
 		if Tips and type(Tips.Card) == "function" then
@@ -330,9 +330,9 @@ return function(Hunt)
 			local card = ctx.W.UI.state and ctx.W.UI.state.cards and ctx.W.UI.state.cards[key(d.name)]
 			if not card then ctx:cannot("no card object to click") end
 			tapCard(ctx, card, d.name)
-			local okr = pcall(ctx.me.clickText, ctx.me, "^Request summon", { pattern = true })
+			local okr = pcall(ctx.me.clickText, ctx.me, "^Summon me", { pattern = true })
 			if not okr then
-				ctx:fail(("You tap %s's card (he is on the first Wuber) and the booking screen has no Request summon button."):format(d.name), listText(ctx))
+				ctx:fail(("You tap %s's card (he is on the first Wuber) and the booking screen has no Summon me button."):format(d.name), listText(ctx))
 			end
 			ctx:advance(3)
 			local got
@@ -508,12 +508,12 @@ return function(Hunt)
 		check = function(ctx)
 			if ctx.W.OnFounderRuleset and not ctx.W.OnFounderRuleset() then ctx:na("not on the founders' ruleset") end
 			local d, name = newDriver(ctx, { name = "Anita Lift", spot = "Orgrimmar" })
-			d.W.Char().price = 5000
+			d.W.Char().price = 10000
 			goOnline(ctx, d, name)
 			if not waitFor(ctx, function() return heard(ctx, name) end, 20) then ctx:cannot("her beacon never reached me") end
 			-- another driver at the same price whose name comes before hers
 			local d2, n2 = newDriver(ctx, { name = "Abe Cross", spot = "Orgrimmar" })
-			d2.W.Char().price = 5000
+			d2.W.Char().price = 10000
 			goOnline(ctx, d2, n2)
 			if not waitFor(ctx, function() return heard(ctx, n2) end, 20) then ctx:cannot("his beacon never reached me") end
 			ctx:advance(3)
@@ -521,7 +521,7 @@ return function(Hunt)
 			local order = {}
 			for _, t in ipairs(ctx:texts()) do
 				local e = ctx.W.drivers[key(t)]
-				if e and e.price == 5000 then order[#order + 1] = key(e.name) end
+				if e and e.price == 10000 then order[#order + 1] = key(e.name) end
 			end
 			local ia, ib
 			for i, k in ipairs(order) do
@@ -544,7 +544,7 @@ return function(Hunt)
 		needs = { role = "rider" },
 		check = function(ctx)
 			local W = ctx.W
-			if type(W.IsCreator) ~= "function" then ctx:cannot("no W.IsCreator") end
+			if type(W.IsFounder) ~= "function" then ctx:cannot("no W.IsFounder") end
 			-- I play on a PvP realm of another region: nobody there is a founder
 			local oldRealm = ctx.me.realm
 			ctx.me.realm = "CAMWOW US2 Realm 1 PvP"
@@ -557,7 +557,7 @@ return function(Hunt)
 			ctx:advance(15)
 			local e = W.drivers[key(name)]
 			if not e then ctx.me.realm = oldRealm ctx:cannot("her beacon never reached me") end
-			local crowned = e.creator == true or W.IsCreator(name) == true
+			local crowned = e.creator == true or W.IsFounder(name) == true
 			ctx.me.realm = oldRealm
 			if crowned then
 				ctx:fail("You play on a PvP realm of another region and a player called Anita Lift is shown as a Wuber founder.", listText(ctx))
@@ -688,11 +688,11 @@ return function(Hunt)
 			local card = ctx.W.UI.state and ctx.W.UI.state.cards and ctx.W.UI.state.cards[key(nm)]
 			if not card then ctx:na("his card is not on screen") end
 			tapCard(ctx, card, nm)
-			local okr = pcall(ctx.me.clickText, ctx.me, "^Request summon", { pattern = true })
-			if not okr then ctx:fail("You tap a driver's card who uses another driver addon and the booking screen has no Request summon button.", listText(ctx)) end
+			local okr = pcall(ctx.me.clickText, ctx.me, "^Summon me", { pattern = true })
+			if not okr then ctx:fail("You tap a driver's card who uses another driver addon and the booking screen has no Summon me button.", listText(ctx)) end
 			ctx:advance(5)
 			if #requests == 0 then
-				ctx:fail("You click Request summon on a driver who uses another driver addon and that addon never hears of it.", listText(ctx))
+				ctx:fail("You click Summon me on a driver who uses another driver addon and that addon never hears of it.", listText(ctx))
 			end
 		end,
 	}
@@ -833,7 +833,7 @@ return function(Hunt)
 		text = "A driver who uses another driver addon and says he has seats is not shown to you as 'Group full'.",
 		-- (judge4, F016: the first wording, "says nothing about seats", was the hunt's own inference. SPEC.md:287 says "seats = free group
 		-- slots only (0 = Full)" and Net/Beacons.lua defaults a missing seats to 0, so a beacon with no seats reads as Full by design.
-		-- SPEC.md:85 says the opposite: "seats: 0 if the rider must bring 2 helpers". The two lines contradict each other.)
+		-- SPEC.md:85 says the opposite: "seats: 0 if the rider must bring 2 clickers". The two lines contradict each other.)
 		source = "WuberAPI beacon seats (SPEC.md:287: seats = free group slots; 0 = Full)",
 		kind = "scenario",
 		needs = { role = "rider" },

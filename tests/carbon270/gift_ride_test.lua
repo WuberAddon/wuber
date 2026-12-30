@@ -24,7 +24,14 @@ local function scene()
 		toasts[#toasts + 1] = tostring(text)
 		return toast(text, ...)
 	end
-	return { w = w, d = d, r = r, DR = DR, c = c, toasts = toasts }
+	local s = { w = w, d = d, r = r, DR = DR, c = c, toasts = toasts }
+	local G = r.W.Mod("UI.Gift")
+	local play = G.Play
+	G.Play = function(ride, ...)
+		s.moment = G.Data(ride).who
+		return play(ride, ...)
+	end
+	return s
 end
 
 local function summoning(s)
@@ -43,7 +50,7 @@ local function told(s)
 	for _, t in ipairs(s.toasts) do
 		if t == "Ana gifted you this ride!" then return true end
 	end
-	return false
+	return s.moment == "Ana gave you this ride" -- (3.0.0) the gift's own moment (UI.Gift) says it
 end
 
 local function payWhispers(s)
@@ -106,8 +113,9 @@ test("gift ride: the big button's Skip reads Gift ride once the ride is under wa
 	eq(s.c.gifted, true, "the driving bar's Gift click gifts")
 	ok(DR.customers[key(RIDER)] == s.c, "and drops nobody")
 	eq(Dr.PillKind(), nil, "nothing left to gift or skip")
-	ok(not mini().gift:IsShown(), "so the driving bar's Gift icon goes")
-	ok(not mini().skip:IsShown(), "and Skip goes when nothing is targeted")
+	-- (3.0.0) both stay on the bar at all times (the owner: "always in sight"): what can't be used is off, and says why
+	ok(mini().gift:IsShown() and mini().gift.inactive, "so the driving bar's Gift ride is off")
+	ok(mini().skip:IsShown() and not mini().skip.inactive, "and Skip can take them off the list: nothing is owed")
 	T.clean(w)
 end)
 

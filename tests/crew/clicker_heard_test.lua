@@ -56,6 +56,7 @@ local function makeRow(a)
 	local parent = a.env.CreateFrame("Frame", nil, a.env.UIParent)
 	parent:SetSize(340, 120)
 	parent:SetPoint("CENTER")
+	parent:SetFrameStrata("FULLSCREEN_DIALOG") -- (over the small console, which may stand at the same place)
 	parent:Show()
 	local r = D.Row(parent, 340)
 	r:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
@@ -168,10 +169,17 @@ test("14c: information only — unclear HRD sends nothing, invites nobody, does 
 	LDR.Request = function(...) reqCalls = reqCalls + 1; return origReq(...) end
 	LDR.LogAsk = function(...) logCalls = logCalls + 1; return origLog(...) end
 
+	local function dumpAllButLog(db) -- (3.0.0: the log of the bug report has a row for each message; everything else has to stay as it was)
+		local log = db.log
+		db.log = nil
+		local s = dumpVal(db)
+		db.log = log
+		return s
+	end
 	local function dumpDbNoShiftSeen(db)
 		local saved = db.drive and db.drive.log and db.drive.log.shift and db.drive.log.shift.seen
 		if saved then db.drive.log.shift.seen = 0 end
-		local s = dumpVal(db)
+		local s = dumpAllButLog(db)
 		if saved then db.drive.log.shift.seen = saved end
 		return s
 	end
@@ -205,13 +213,13 @@ test("14c: information only — unclear HRD sends nothing, invites nobody, does 
 	end
 	eq(dumpDbNoShiftSeen(leader.env.WuberDB), leaderDbBefore, "leader WuberDB unchanged by HRD")
 	-- Direct DR.Forward and DR.Heard calls with zero clock advance: WuberDB is strictly byte-identical on both windows
-	local exactLeaderBefore = dumpVal(leader.env.WuberDB)
+	local exactLeaderBefore = dumpAllButLog(leader.env.WuberDB)
 	ok(LDR.Heard(clicker.W.myKey, "Info Exact", "l", "anyone doing summons to Orgrimmar?"), "direct Heard ok")
-	eq(dumpVal(leader.env.WuberDB), exactLeaderBefore, "direct DR.Heard leaves leader WuberDB byte-identical")
+	eq(dumpAllButLog(leader.env.WuberDB), exactLeaderBefore, "direct DR.Heard leaves leader WuberDB byte-identical")
 	w:advance(6)
-	local exactClickerBefore = dumpVal(clicker.env.WuberDB)
+	local exactClickerBefore = dumpAllButLog(clicker.env.WuberDB)
 	ok(clicker.W.Drive.Forward("Info Exact 2", "anyone doing summons to Orgrimmar?", "lead", nil), "direct Forward ok")
-	eq(dumpVal(clicker.env.WuberDB), exactClickerBefore, "direct DR.Forward leaves clicker WuberDB byte-identical")
+	eq(dumpAllButLog(clicker.env.WuberDB), exactClickerBefore, "direct DR.Forward leaves clicker WuberDB byte-identical")
 
 	eq(#w.errors, 0, "no Lua errors")
 	T.clean(w)
@@ -513,7 +521,7 @@ test("14c: Reply button (14b) becomes live again after HRD once 10s have passed"
 	local row = makeRow(leader)
 	leader.W.Driver.PaintRow(row, c, leader.W.Now())
 	ok(row.replyBtn and row.replyBtn:IsShown(), "Reply button shown")
-	eq(row.replyBtn.live, true, "Reply button is live")
+	ok(not row.replyBtn.inactive, "Reply button is live")
 	leader:clickOn(row.replyBtn)
 	w:advance(1)
 	eq(#w:whispersTo("Again Rider"), 2, "fake game accepted Reply click's whisper")

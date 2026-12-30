@@ -29,19 +29,6 @@ test("h24 bk c: the Earnings scroll area stays under its title whichever way the
 	T.clean(w)
 end)
 
--- guard: break-it, Screens.lua:173 the 'if big then return end' dropped: small words at the right would drag the big title back beside the chevron
-test("h24 bk c: small words set on a big-title screen do not move its title", function()
-	local w, a, W, s = earnings()
-	local _, _, _, x0, y0 = s.title:GetPoint(1)
-	s.right:SetText("3 things")
-	local p, _, _, x1, y1 = s.title:GetPoint(1)
-	eq(p, "TOPLEFT", "still hangs from its top left")
-	eq(y1, y0, "the title did not move")
-	eq(x1, x0, "the title did not move sideways")
-	T.clean(w)
-end)
-
-
 local function shiftCard()
 	local w = T.newWorld()
 	local a = T.driver(w, T.ANITA, { spot = "Orgrimmar" })

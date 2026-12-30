@@ -1,6 +1,6 @@
 -- The Lab's check of the "time is gold" lines (2.7.0): lab/WuberLab/Auto270.lua, screen a270_time_gold. It reads Wuber's
 -- own place page and booking screen with the flight paths the character really has (or made-up ones, put back), a made-up
--- driver (put back) and the three rates of "My time is worth". Nothing is sent. A part this Wuber lacks is "skip".
+-- driver (put back) and three saved numbers of the old "My time is worth", which change nothing. Nothing is sent. A part this Wuber lacks is "skip".
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 local newWorld, settle, clean = T.newWorld, T.settle, T.clean
@@ -138,12 +138,17 @@ test("lab timegold270: a Wuber that flies to a path the character lacks fails th
 	clean(w)
 end)
 
-test("lab timegold270: a rate line that does not follow the player's rate fails the check", function()
+test("lab timegold270: a card that changes with what an older Wuber saved as the worth of time fails the check", function()
 	local w, c, L = setup(true)
 	local W = c.W
 	local Booking = W.Mod("UI.Rider.Booking")
-	-- stub: the real RateLine says the player's own rate; here it ignores the setting, which is the fault the check must catch
-	Booking.RateLine = function() return "Your time: 10g an hour to start with." end
+	local real = Booking.Gold
+	-- stub: the real card never reads the saved number; here one line of it does, which is the fault the check must catch
+	Booking.Gold = function(...)
+		local model = real(...)
+		if model then model.rows[#model.rows + 1] = { text = "An hour: " .. tostring(W.db.timeValue), style = "muted" } end
+		return model
+	end
 	runIt(w, L)
 	local r = look(c)
 	eq(r.time_gold_rates and r.time_gold_rates.status, "fail", tostring(r.time_gold_rates and r.time_gold_rates.value))

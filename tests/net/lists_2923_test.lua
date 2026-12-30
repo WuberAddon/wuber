@@ -1,4 +1,4 @@
--- 2.9.23: riders keep an open driver on the list until that driver says otherwise. A channel names a player without their server, so
+-- 3.0.0: riders keep an open driver on the list until that driver says otherwise. A channel names a player without their server, so
 -- another server's player of the same name is heard there too; what they say of themselves is not the listed driver's word. A table
 -- that calls a driver closed has them asked, and the first question on the channel goes though one driver was heard before it.
 -- Loaded by tests/run.lua with its helper table T.
@@ -54,7 +54,7 @@ end
 -- One driver and two riders who list them; say(text): the player of the same name on another server, on the channel.
 local function scene(seed)
 	local w = world(seed)
-	local d = addDriver(w, "Anor Hill", 9600)
+	local d = addDriver(w, "Anor Hill", 19600) -- (version 3 sells from 1g; the older drivers here, whose words are written out, below it)
 	w:advance(20)
 	open(w, { d })
 	local rs = { addRider(w, "Rida Way"), addRider(w, "Ridb Way") }
@@ -65,7 +65,7 @@ local function scene(seed)
 	function v.say(text) w:inject("Anor Hill-" .. THERE, text, "CHANNEL", nil, nil, chan(d).Name(1)) end
 	function v.listed()
 		local n = 0
-		for _, r in ipairs(rs) do local e = r.W.drivers[key(d)] if e and e.state == "open" and not e.told and e.price == 9600 then n = n + 1 end end
+		for _, r in ipairs(rs) do local e = r.W.drivers[key(d)] if e and e.state == "open" and not e.told and e.price == 19600 then n = n + 1 end end
 		return n
 	end
 	eq(v.listed(), 2, "setup: both riders list the driver")
@@ -74,7 +74,7 @@ local function scene(seed)
 end
 local OTHER = { faction = { [10] = "A" }, ["realm type"] = { [29] = "B" }, ["fare too low"] = { [5] = "1" } }
 
-test("lists 2923: a player of the same name on another server, of the other faction or realm type, takes no driver off the list", function()
+test("lists 300: a player of the same name on another server, of the other faction or realm type, takes no driver off the list", function()
 	for what, fields in pairs(OTHER) do
 		local v = scene(2)
 		local low = 2
@@ -87,7 +87,7 @@ test("lists 2923: a player of the same name on another server, of the other fact
 	end
 end)
 
-test("lists 2923: heard before the driver, that player keeps the driver off the list no longer than the driver's own next word", function()
+test("lists 300: heard before the driver, that player keeps the driver off the list no longer than the driver's own next word", function()
 	for what, fields in pairs(OTHER) do
 		local v = scene(3)
 		local r = v.rs[1]
@@ -106,7 +106,7 @@ test("lists 2923: heard before the driver, that player keeps the driver off the 
 	end
 end)
 
-test("lists 2923: a driver whose own word named another type or faction stays out until a word of theirs names mine", function()
+test("lists 300: a driver whose own word named another type or faction stays out until a word of theirs names mine", function()
 	local w = world(1)
 	local r = addRider(w, "Rida Way")
 	w:advance(5)
@@ -128,7 +128,7 @@ test("lists 2923: a driver whose own word named another type or faction stays ou
 	T.clean(w)
 end)
 
-test("lists 2923: an open driver whose namesake on another server closes is listed again within ten seconds, every time", function()
+test("lists 300: an open driver whose namesake on another server closes is listed again within ten seconds, every time", function()
 	for _, what in ipairs({ "closes", "closes, numbered ahead", "is paused", "is busy" }) do
 		local v = scene(4)
 		local ahead = what == "closes, numbered ahead" and 110 or 1
@@ -148,7 +148,7 @@ test("lists 2923: an open driver whose namesake on another server closes is list
 	end
 end)
 
-test("lists 2923: the driver's own beacon is said again once in half a minute at most, never for a namesake who is open, nor after closing", function()
+test("lists 300: the driver's own beacon is said again once in half a minute at most, never for a namesake who is open, nor after closing", function()
 	local v = scene(5)
 	local from = v.w.time
 	local usual = fromMe(v.w, "Anor Hill", from - 120, "D")
@@ -169,7 +169,7 @@ test("lists 2923: the driver's own beacon is said again once in half a minute at
 	T.clean(v.w)
 end)
 
-test("lists 2923: a driver's own beacons coming back are the driver's own, late and after a /reload too", function()
+test("lists 300: a driver's own beacons coming back are the driver's own, late and after a /reload too", function()
 	local v = scene(6)
 	local text
 	for _, e in ipairs(v.w.addonLog) do if e.from == "Anor Hill" and e.chatType == "CHANNEL" and tostring(e.text):match("^D~") then text = e.text end end
@@ -186,7 +186,7 @@ test("lists 2923: a driver's own beacons coming back are the driver's own, late 
 	T.clean(v.w)
 end)
 
-test("lists 2923: one driver heard just before the first question: the rider asks all the same, and lists the others within 15 s", function()
+test("lists 300: one driver heard just before the first question: the rider asks all the same, and lists the others within 15 s", function()
 	for _, one in ipairs({ true, false }) do for seed = 1, 2 do
 		local w = world(seed)
 		local ds = {}
@@ -248,7 +248,7 @@ local function tables(names)
 	return v
 end
 
-test("lists 2923: a driver one table calls closed is asked, and stays as heard while the answer is on its way; without one the row goes", function()
+test("lists 300: a driver one table calls closed is asked, and stays as heard while the answer is on its way; without one the row goes", function()
 	local v = tables({ "Anor Hill", "Belka Hill" })
 	v.hear("Tell Hill") v.hear("Anor Hill") v.hear("Belka Hill")
 	v.tell("Tell Hill", "Anor Hill", "g")
@@ -275,7 +275,7 @@ test("lists 2923: a driver one table calls closed is asked, and stays as heard w
 	T.clean(v.w)
 end)
 
-test("lists 2923: a driver two tables name stays shown when a third calls them closed, and is asked", function()
+test("lists 300: a driver two tables name stays shown when a third calls them closed, and is asked", function()
 	local v = tables({ "Anor Hill", "Second Hill", "Third Hill" })
 	v.hear("Tell Hill") v.hear("Second Hill") v.hear("Third Hill")
 	v.tell("Tell Hill", "Anor Hill", "o")

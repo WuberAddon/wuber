@@ -15,10 +15,12 @@ test("v292 pi Bug.Report anonymises names from db.chars, blocklist, and oops.pla
 	W.Drive.db.oops.players = W.Drive.db.oops.players or {}
 	W.Drive.db.oops.players["Oopsie"] = true
 
-	local text = W.UI.Bug.Report("Altbob saw Anita and Oopsie")
+	W.Error("test", "Altbob saw Anita and Oopsie")
+	W.lastError = nil
+	local text = W.UI.Bug.Report()
 	T.ok(not text:find("Altbob", 1, true), "alt name from db.chars should be anonymised")
 	T.ok(not text:find("Anita", 1, true), "blocked player name should be anonymised")
 	T.ok(not text:find("Oopsie", 1, true), "oops player name should be anonymised")
-	T.ok(text:find("player 1", 1, true), "replaced names should become player N")
+	T.ok(text:find("player1 saw player2 and player3", 1, true), "replaced names should become labels: " .. text)
 	T.clean(w)
 end)

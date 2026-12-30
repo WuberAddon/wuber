@@ -1,9 +1,8 @@
 -- (2.6.0) The Trophy shelf and the new milestones.
 -- Milestones (Core/Stats.lua W.MILESTONES): ride streaks (rides on 3 and on 7 local days in a row, the longest run so
 -- far), the first ride to a capital city, a town and a dungeon or raid (the place table's kind for every place the
--- lifetime totals hold), and the Clicker medals: 1, 10 and 50 portal clicks for Warlocks this player offered to click for
--- through the Clickers board (Net.Clickers: only this character's own HELP during a summon, DRIVE_RITUAL "h" with it
--- as the helper, for a crew whose caster or captain it offered to). Saved stats from before load unchanged; the first
+-- lifetime totals hold), and the Clicker medals: 1, 10 and 50 portal clicks of this player's own for another Warlock (only
+-- this character's own HELP during a summon, DRIVE_RITUAL "h" with it as the helper; 24 Dec: for every crew). Saved stats from before load unchanged; the first
 -- load marks what old trips already earned silently (W.InitDB, db.milestonesFor), so an update fires no MILESTONE.
 -- The shelf (UI/Rider/Shelf.lua): the trophy button on the Milestones card of the Trips tab opens one page with every
 -- milestone, driver title and rider level, grouped, earned in colour, the rest grey with a how-to line under each.
@@ -88,57 +87,30 @@ test("trophy shelf 2: the first ride to a capital city, a town and a dungeon; a 
 	T.clean(w)
 end)
 
--- A Warlock ANA whose crew is short asks for clickers; DAN (a Mage with Wuber) sees her on the board.
-local function boardWorld()
-	local crew = { { name = BEA, role = "helper", app = false }, { name = CAL, role = "helper", app = false } }
-	local w = T.newWorld()
-	local a = w:addClient(ANA, { spot = "Undercity", class = "WARLOCK", saved = { Wuber = { chars = { [key(ANA)] = { captain = "", wizard = true, crew = crew } } } } })
-	a.crewRule = true
-	local d = w:addClient(DAN, { spot = "Orgrimmar", class = "MAGE" })
-	for _, n in ipairs({ BEA, CAL }) do w:addBot(n, { spot = "Undercity", class = "MAGE" }) end
-	T.settle(w)
-	w:group({ ANA, BEA })
-	w:advance(2)
-	return w, a, d
-end
-
 -- what Drive.Queue fires in a crew window when a helper's HELP is believed during a rider's summon
 local function help(c, helper, caster)
 	c.W.Fire("DRIVE_RITUAL", "Rider One", "h", { mine = helper == key(DAN), helper = helper, caster = caster, key = "rider one" })
 end
 
-test("trophy shelf 3: Clicker medals count only this player's own portal clicks for a Warlock offered to on the board", function()
-	local w, a, d = boardWorld()
+test("trophy shelf 3: Clicker medals count this player's own portal clicks, once for each summon, and nobody else's", function()
+	local w = T.newWorld()
+	local d = w:addClient(DAN, { spot = "Orgrimmar", class = "MAGE" })
+	T.settle(w)
 	local W = d.W
 	W.db.milestones = {}
-	-- before any offer: a click counts nothing (no board, no medal)
-	help(d, key(DAN), key(ANA))
-	eq(W.Stats().clicks, 0, "no offer yet: not a board click")
-	eq(a.W.Clickers.Ask(true), true, "Ana asks for clickers")
-	w:advance(2)
-	eq(#W.Clickers.List(), 1, "Dan sees her on the board")
+	local n = 0
+	local function click() n = n + 1 W.Fire("DRIVE_RITUAL", "Rider " .. n, "h", { mine = true, helper = key(DAN), caster = key(ANA), key = "rider " .. n, ride = "r" .. n }) end
 	local sentBefore = #w:messages(nil, DAN)
-	eq(W.Clickers.Offer(key(ANA)), true, "Dan offers (one whisper, as before)")
-	w:advance(1)
-	eq(#w:messages(nil, DAN) - sentBefore, 1, "the offer is the only message")
-	ok(W.Clickers.Via(key(ANA)), "the offer is remembered")
-	ok(type(W.db.clicker) == "table" and type(W.db.clicker.via[key(ANA)]) == "number", "saved (a /reload keeps it)")
-	-- another helper's click, a cast, and a click for a Warlock never offered to: nothing
+	-- another clicker's click, and a cast: nothing
 	help(d, key(BEA), key(ANA))
 	W.Fire("DRIVE_RITUAL", "Rider One", "s", { helper = key(DAN), caster = key(ANA) })
-	help(d, key(DAN), "zed caster")
-	eq(W.Stats().clicks, 0, "only Dan's own click for Ana's crew counts")
-	-- Dan's own click on Ana's portal: one
-	help(d, key(DAN), key(ANA))
+	eq(W.Stats().clicks, 0, "only Dan's own click counts")
+	click()
 	eq(W.Stats().clicks, 1, "one real click")
 	ok(earned(d, "click1"), "First Click")
-	for _ = 2, 10 do help(d, key(DAN), key(ANA)) end
+	for _ = 2, 10 do click() end
 	ok(earned(d, "click10") and not earned(d, "click50"), "10 Clicks, not yet 50")
-	-- an offer older than W.CLICK_VIA_DAYS no longer counts
-	W.db.clicker.via[key(ANA)] = W.db.clicker.via[key(ANA)] - (W.CLICK_VIA_DAYS + 1) * 86400
-	help(d, key(DAN), key(ANA))
-	eq(W.Stats().clicks, 10, "an old offer: not a board click any more")
-	eq(#w:messages(nil, DAN) - sentBefore, 1, "counting the clicks sent nothing")
+	eq(#w:messages(nil, DAN) - sentBefore, 0, "counting the clicks sent nothing")
 	eq(#w.errors, 0, "no Lua errors")
 	T.clean(w)
 end)
@@ -171,8 +143,7 @@ test("trophy shelf 4: saved stats from before load unchanged; what old trips ear
 	r.W.UI.Show("trips")
 	w:advance(3)
 	eq(r.events, 0, "no MILESTONE: no flood of cards or toasts after the update")
-	local Moments = r.W.Mod("UI.Moments")
-	eq(Moments and Moments.popCount and Moments.popCount() or 0, 0, "no milestone card waiting")
+	eq(#(r.W.db.milestoneNews or {}), 0, "no milestone waiting to be said")
 	eq(#w.errors, 0, "no Lua errors")
 	T.clean(w)
 end)
@@ -200,11 +171,9 @@ test("trophy shelf 5 (probe): the trophy button on the Milestones card opens the
 	local b = tr.shelfBtn
 	ok(b ~= nil, "the button")
 	if not b then T.clean(w) return end
-	-- the card scrolled up to the top of the view (the button hides with the Milestones heading while the heading
-	-- lies in the "Scroll for more" band at the bottom, the heading's own rule)
-	tr.scrollTarget = math.max(0, math.min(tr.scrollMax or 0, (tr.gridTop or 0) - 70))
+	r:scrollIntoView(b)
 	w:advance(1)
-	ok(H.visible(b), "shown on the Milestones card (heading shown: " .. tostring(tr.mHead:IsShown()) .. ", scroll " .. tostring(tr.scroll) .. "/" .. tostring(tr.scrollMax) .. ")")
+	ok(H.visible(b), "shown beside the Milestones heading")
 	local tl, tr2, tt, tb = b.glyph:GetTexCoord()
 	local tc = r.W.Theme.ATLAS.trophy
 	ok(texName(b.glyph):find("icons", 1, true)
@@ -271,10 +240,10 @@ test("trophy shelf 6: every milestone, driver title and rider level, grouped; ea
 		local row = byId[id]
 		ok(row and not row.earned, id .. " not earned")
 		if row then
-			eq(row.name.wuberColor, "muted", id .. ": the name grey")
+			eq(row.name.wuberColor, "quiet", id .. ": the name grey")
 			ok((row.how.wuberText or "") ~= "", id .. ": a how-to line")
 			ok(H.visible(row.how) or row.how:IsShown(), id .. ": the how-to line shows")
-			if row.item.kind == "milestone" then
+			if row.item.icon then
 				local l, rr, t, b = row.tile:GetTexCoord()
 				local lc = r.W.Theme.ATLAS.ms_tile_lock
 				ok(texName(row.tile):find("icons", 1, true)
@@ -285,7 +254,7 @@ test("trophy shelf 6: every milestone, driver title and rider level, grouped; ea
 			end
 		end
 	end
-	eq(byId.click50.how.wuberText, "Click 50 portals for Warlocks you found on the Clickers board.", "the Clicker how-to")
+	eq(byId.click50.how.wuberText, "Click 50 summoning portals.", "the Clicker how-to")
 	eq(byId.title2.how.wuberText, "Reach 10 verified summons as a driver.", "a driver title's how-to")
 	eq(byId.title1.how.wuberText, "Get your first verified summon as a driver.", "Learner's how-to")
 	ok(texName(byId.title2.tile):find("title_emblems", 1, true), "a title is its medal from the title sheet")

@@ -90,6 +90,9 @@ local function mage(opts)
 	local con
 	if type(Em) == "table" and type(Em.SignUp) == "function" then
 		Em.SignUp()
+		-- (3.0.0: a Mage who does not deliver has no advert)
+		m:setBag(5350, 40)
+		Em.SetDelivering(true)
 		local holder = m.env.CreateFrame("Frame", nil, m.env.UIParent)
 		holder:SetSize(340, 700)
 		holder:SetPoint("CENTER")

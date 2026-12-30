@@ -64,7 +64,7 @@ return function(Hunt)
 				if why and why:find("no room", 1, true) then ctx:na("no room beside Wuber window") end
 				ctx:fail("Mid-flight offer card did not show on a 200s flight with an open driver.", "why=" .. tostring(why) .. " | " .. onScreen(ctx))
 			end
-			local l1 = c.line1:GetText() or ""
+			local l1 = c.line:GetText() or ""
 			local btn = c.book.label:GetText() or ""
 			if not l1:find("min left", 1, true) or not btn:find("Book", 1, true) or not c.never:IsShown() then
 				ctx:fail("Mid-flight offer card is missing time left, Book button, or Don't show link.", l1 .. " | " .. btn)
@@ -231,7 +231,7 @@ return function(Hunt)
 			ctx:note("driver closes shop")
 			ctx:advance(1.5)
 			if c:IsShown() then
-				ctx:fail("Mid-flight card stayed shown after the driver closed shop.", "")
+				ctx:fail("Mid-flight card stayed shown after the driver closed shop (it names " .. tostring(M.Driver()) .. ").", "")
 			end
 			seedDriver(ctx, "bob-realm", "Bob-Realm", "Tarren Mill", 4000, 3)
 			ctx:note("second driver opens shop")
@@ -305,12 +305,12 @@ return function(Hunt)
 			local M = startFlight(ctx, 200, "Tarren Mill")
 			local c = M.Card()
 			if not (c and c:IsShown()) then ctx:na("card not shown") end
-			local beforeLabel = c.book.label:GetText() or ""
+			local beforeLabel = c.fare:GetText() or ""
 			ctx.W.drivers["mia-realm"].price = 8000
 			M.Refresh()
-			local afterLabel = c.book.label:GetText() or ""
+			local afterLabel = c.fare:GetText() or ""
 			if beforeLabel == afterLabel then
-				ctx:fail("Mod.Refresh did not update the Book button price when driver price changed.", afterLabel)
+				ctx:fail("Mod.Refresh did not update the price when driver price changed.", afterLabel)
 			end
 		end,
 	}

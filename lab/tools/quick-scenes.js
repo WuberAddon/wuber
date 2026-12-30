@@ -53,7 +53,6 @@ const RULES = [
   { match: /^Wuber\/UI\/Minimap/, scenes: ['a_minimap_tip'] },
   { match: /^Wuber\/UI\/Bird/, scenes: ['a_bird_card'] },
   { match: /^Wuber\/UI\/Bug/, scenes: ['bug_window'] },
-  { match: /^Wuber\/UI\/WhatsNew/, scenes: ['whatsnew'] },
   { match: /^Wuber\/UI\/Coach/, scenes: ['a_coach_2'] },
   { match: /^Wuber\/UI\/Map\//, scenes: ['worldmap'] },
   { match: /^Wuber\/UI\/Eats\//, scenes: ['home_eats_order'] },

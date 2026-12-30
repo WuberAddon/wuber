@@ -62,44 +62,9 @@ local function anyChosenPin(child)
 	end
 end
 
-test("v24 inflightmap: while the card shows, the offered driver's pin is chosen, and after clicking x no pin is chosen", function()
+test("v24 inflightmap: in the air no pin is chosen by itself; Show on map chooses one", function()
 	local w, r = setupRider(240)
 	local W = r.W
-	local Mod = W.Mod("UI.InFlight")
-	setDriver(r, "mia runner", "Mia Runner", "Tarren Mill", 5000)
-
-	w:openTaxiMap(r, UC_TM)
-	w:fly(r, 2, 240, "Tarren Mill")
-	w:advance(3)
-
-	local c = Mod.Card()
-	ok(c and H.visible(c), "WuberInFlight card is visible")
-
-	local p = placeOf(r, "Tarren Mill")
-	ok(p and p.mapID, "Tarren Mill has a mapID")
-	r.env.WorldMapFrame:SetMapID(p.mapID)
-	r.env.WorldMapFrame:Show()
-	w:advance(0.1)
-
-	local child = r.env.WorldMapFrame.ScrollContainer.Child
-	local pin = findPin(child, "mia runner")
-	ok(pin, "offered driver's pin is showing on the world map")
-	eq(pin.chosen, true, "offered driver's pin is chosen while the card shows")
-
-	r:clickOn(c.x)
-	w:advance(0.5)
-	ok(not H.visible(c), "x hides the card")
-	eq(anyChosenPin(child), nil, "no pin is chosen after closing the card")
-
-	w:advance(245)
-	eq(#w.errors, 0, table.concat(w.errors, "\n"))
-	T.clean(w)
-end)
-
-test("v24 inflightmap: open map repaints when the card shows, and an explicit map choice wins over the card", function()
-	local w, r = setupRider(240)
-	local W = r.W
-	local Mod = W.Mod("UI.InFlight")
 	setDriver(r, "mia runner", "Mia Runner", "Tarren Mill", 5000)
 	setDriver(r, "bob stone", "Bob Stone", "Tarren Mill", 6000)
 
@@ -108,26 +73,21 @@ test("v24 inflightmap: open map repaints when the card shows, and an explicit ma
 	r.env.WorldMapFrame:SetMapID(p.mapID)
 	r.env.WorldMapFrame:Show()
 	w:advance(0.1)
-
 	local child = r.env.WorldMapFrame.ScrollContainer.Child
 	eq(anyChosenPin(child), nil, "no pin is chosen before flying")
 
 	w:openTaxiMap(r, UC_TM)
 	w:fly(r, 2, 240, "Tarren Mill")
 	w:advance(3)
-
-	local c = Mod.Card()
-	ok(c and H.visible(c), "WuberInFlight card is visible")
 	local miaPin = findPin(child, "mia runner")
 	local bobPin = findPin(child, "bob stone")
 	ok(miaPin and bobPin, "both driver pins are visible on the map")
-	eq(miaPin.chosen, true, "open map repaints and marks the offered driver's pin as chosen")
-	eq(bobPin.chosen, false, "the other driver's pin is not chosen")
+	eq(anyChosenPin(child), nil, "nor in the air (3.0.0: nobody is offered there)")
 
-	ok(W.Map.ShowDriver("bob stone"), "ShowDriver chooses Bob explicitly")
+	ok(W.Map.ShowDriver("bob stone"), "ShowDriver chooses Bob")
 	w:advance(0.1)
-	eq(bobPin.chosen, true, "explicit map choice wins over the card's driver")
-	eq(miaPin.chosen, false, "card's driver is no longer chosen when another driver is focused")
+	eq(bobPin.chosen, true, "their pin is the chosen one")
+	eq(miaPin.chosen, false, "and nobody else's")
 
 	w:advance(245)
 	eq(#w.errors, 0, table.concat(w.errors, "\n"))

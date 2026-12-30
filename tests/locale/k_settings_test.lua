@@ -12,7 +12,7 @@ local test, eq, ok = T.test, T.eq, T.ok
 local KEYS = {
 	"on", "off", "auto", "none", "full",
 	-- Rows
-	"Wuber %s · summons on demand · no website, no server.\n/wuber opens this app.",
+	"Wuber %s · summons on demand · wuber.io\n/wuber opens this app.",
 	"All %d checks passed. Your game runs Wuber fully.", "%d passed, %d not working (Wuber works around them)",
 	"%d setting reset.", "%d settings reset.",
 	"Show sellers heard in chat", "Settings", "Riding",
@@ -21,7 +21,7 @@ local KEYS = {
 	-- Pages
 	"%dg / hour", "Drivers: %s", "Riders: %s",
 	-- Panel
-	"%d driver is hidden.", "%d drivers are hidden.",
+	"%d driver is blocked.", "%d drivers are blocked.",
 }
 local WORDS = {
 	["heard chat sellers selling summon trade public warlock list whisper"] = "gehoert kanal verkaeufer",
@@ -70,29 +70,28 @@ test("locale k settings: the home's lines and the footer read the client's langu
 	eq(Find.summary("map"), "[de] Map pins [de] on · minimap [de] on", "Map pins and minimap, with the on/off words")
 	local pct = Find.summary("window"):match("^%[de%] Size (%d+)%%")
 	ok(pct ~= nil, "the window line reads [de] Size N% (" .. Find.summary("window") .. ")")
-	eq(Rows.aboutText(), "[de] Wuber " .. tostring(r.W.VERSION or "") .. " · summons on demand · no website, no server.\n/wuber opens this app.",
+	eq(Rows.aboutText(), "[de] Wuber " .. tostring(r.W.VERSION or "") .. " · summons on demand · wuber.io\n/wuber opens this app.",
 		"the footer is one sentence with the version filled in")
 	T.clean(w)
 end)
 
-test("locale k settings: counts and plurals read the client's language (reset toast, hidden drivers, gold per hour)", function()
+test("locale k settings: counts and plurals read the client's language (reset toast, hidden drivers)", function()
 	local w = T.newWorld()
 	local r = germanRider(w)
 	local st, Rows, Find, Pages = openSettings(r, w)
 	Rows.resetDone(2, function() end, "same")
 	w:advance(1)
 	ok(shows(r, "[de] 2 settings reset."), "the reset toast is the plural key (" .. table.concat(r:visibleTexts(), " | ") .. ")")
-	eq(Pages.timeFormat(25000), "[de] 3g / hour", "the time slider's value")
 	r.W.PioneerNames = function() return { drivers = { "Ann", "Bob" }, riders = { "Cy" } } end
 	local credits = Pages.creditsText()
 	ok(credits and credits:find("[de] Drivers: Ann, Bob", 1, true) and credits:find("[de] Riders: Cy", 1, true), "the credits lines")
 	r.W.db.hidden = { a = true, b = true }
 	r.W.UI.UpdateSettings()
 	local parent = st.hiddenRow:GetParent()
-	eq(parent.desc:GetText(), "[de] 2 drivers are hidden.", "the hidden drivers' line (plural)")
+	eq(parent.desc:GetText(), "[de] 2 drivers are blocked.", "the hidden drivers' line (plural)")
 	r.W.db.hidden = { a = true }
 	r.W.UI.UpdateSettings()
-	eq(parent.desc:GetText(), "[de] 1 driver is hidden.", "the hidden drivers' line (one)")
+	eq(parent.desc:GetText(), "[de] 1 driver is blocked.", "the hidden drivers' line (one)")
 	T.clean(w)
 end)
 
@@ -126,21 +125,20 @@ test("locale k settings: an English client reads the same English words on the s
 	ok(shows(r, "Settings") and shows(r, "Riding"), "title and section")
 	eq(Find.summary("map"), "Map pins on · minimap on", "Map pins and minimap")
 	ok(Find.summary("window"):find("^Size %d+%%$") or Find.summary("window"):find("^Size %d+%% · wide pages "), "the window line")
-	eq(Rows.aboutText(), "Wuber " .. tostring(r.W.VERSION or "") .. " · summons on demand · no website, no server.\n/wuber opens this app.", "the footer")
+	eq(Rows.aboutText(), "Wuber " .. tostring(r.W.VERSION or "") .. " · summons on demand · wuber.io\n/wuber opens this app.", "the footer")
 	Rows.resetDone(2, function() end, "same")
 	Rows.resetDone(1, function() end, "same")
 	w:advance(1)
 	ok(shows(r, "1 setting reset.") or shows(r, "2 settings reset."), "the reset toast")
-	eq(Pages.timeFormat(25000), "3g / hour", "the time slider's value")
 	r.W.PioneerNames = function() return { drivers = { "Ann", "Bob" }, riders = { "Cy" } } end
 	local credits = Pages.creditsText()
 	ok(credits:find("Drivers: Ann, Bob", 1, true) and credits:find("Riders: Cy", 1, true), "the credits lines")
 	r.W.db.hidden = { a = true, b = true }
 	r.W.UI.UpdateSettings()
-	eq(st.hiddenRow:GetParent().desc:GetText(), "2 drivers are hidden.", "hidden drivers (plural)")
+	eq(st.hiddenRow:GetParent().desc:GetText(), "2 drivers are blocked.", "hidden drivers (plural)")
 	r.W.db.hidden = { a = true }
 	r.W.UI.UpdateSettings()
-	eq(st.hiddenRow:GetParent().desc:GetText(), "1 driver is hidden.", "hidden drivers (one)")
+	eq(st.hiddenRow:GetParent().desc:GetText(), "1 driver is blocked.", "hidden drivers (one)")
 	eq(Find.why({ "price" }), "matches: price", "the grey line under a match")
 	ok(#Find.match("sellers") >= 1, "an English word still finds the row")
 	Rows.runCheck()

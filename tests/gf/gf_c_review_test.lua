@@ -2,7 +2,7 @@
 -- Secret values in mixed cases, the results call inside pcall, the rider's own listing, Delist only on clicks, nothing sent
 -- and nothing hooked by the Group Finder parts, Home's frames built lazily, the category cached, no literal player text.
 local T = ...
-local test, eq, ok = T.test, T.eq, T.ok
+local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 local gfOn = dofile(T.dir .. "/lib/group_finder_on.lua")
 
 local NOTE = "Wuber summons to Ashenvale"
@@ -297,9 +297,7 @@ test("gf c6.1: setting off: Home has no Group Finder frames at all", function()
 	local s = home(w, r)
 	r.W.UI.Refresh(true)
 	w:advance(2)
-	eq(s.gfRows, nil, "gfRows")
-	eq(s.gfSearch, nil, "gfSearch")
-	eq(s.gfExtra, nil, "gfExtra")
+	eq(s.parts.group, nil, "no Group Finder part is built")
 	T.clean(w)
 end)
 
@@ -309,7 +307,7 @@ test("gf c6.2: setting turned on: the frames appear and the search button shows;
 	r.W.db.groupFinder = true
 	r.W.Fire("SETTINGS", "groupFinder")
 	w:advance(2)
-	ok(s.gfRows and s.gfSearch and s.gfExtra, "the frames are built")
+	ok(H.visible(s.parts.group), "the part is built and shows")
 	local seen = false
 	for _, t in ipairs(r:visibleTexts()) do if t == SEARCH then seen = true end end
 	ok(seen, "the search button shows")

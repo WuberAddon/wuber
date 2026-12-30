@@ -1,11 +1,11 @@
--- Design round 4, group A: the Ride screen's portal is ONE still picture (Media/portal_still.tga) that the game turns in
--- place: one full turn every 8 s, anticlockwise; Reduce motion stops it; a founder's summon is the same picture in gold.
+-- Design round 4, group A: the Ride screen's portal turns in place, anticlockwise; Reduce motion and Effects off stop it; a founder's
+-- summon is the same picture in gold. (3.0.0: W.FX.Portal draws it, tests/v3_foundation/portal_test.lua; here it is asked on the page.)
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
 local TWO_PI = 2 * math.pi
-local STILL = "portal_still"
+local STILL = "portal_still" -- (what the page draws until the game was restarted: the new pictures are not there yet)
 
 local function stateOf(opts)
 	opts = opts or {}
@@ -24,92 +24,79 @@ local function stateOf(opts)
 end
 
 local function turned(tex) return (tex:GetRotation() or 0) % TWO_PI end
-local function near(a, b) return math.abs(((a - b + math.pi) % TWO_PI) - math.pi) < 0.05 end
 
-test("d4 a: the Ride screen's portal is the still file, not the flipbook", function()
+
+test("d4 a: the Ride screen's portal is Wuber's own portal, no flipbook", function()
 	local w, r, s = stateOf()
-	local hero = s.hero
-	ok(hero.art and tostring(hero.art:GetTextureFilePath()):find(STILL, 1, true), "the portal picture is " .. STILL .. ", got " .. tostring(hero.art and hero.art:GetTextureFilePath()))
-	ok(hero.art:IsShown(), "the still is shown")
-	ok(hero.book == nil and hero.bookGold == nil, "no flipbook on the ride screen's portal")
-	eq(hero.art:GetBlendMode(), "BLEND", "the normal blend (the black is transparent in the file)")
+	ok(T.H.visible(s.portal) and s.portal.swirl and s.portal.swirl:IsShown(), "it shows")
+	eq(s.portal:GetWidth(), s.portal:GetHeight(), "as wide as it is high")
+	local still = s.portal.swirl:GetTextureFilePath()
+	local u = { s.portal.swirl:GetTexCoord() }
+	w:advance(1)
+	eq(s.portal.swirl:GetTextureFilePath(), still, "one picture")
+	eq(table.concat({ s.portal.swirl:GetTexCoord() }, " "), table.concat(u, " "), "and no pages of a flipbook")
 	T.clean(w)
 end)
 
-test("d4 a: the portal turns anticlockwise, one turn in 8 s, never jumping back", function()
+test("d4 a: the portal turns anticlockwise and never jumps back", function()
 	local w, r, s = stateOf()
-	local art = s.hero.art
-	w:advance(0.1)
-	local t0 = r.env.GetTime()
-	local a0 = turned(art)
+	local art = s.portal.swirl
 	-- the game draws a positive SetRotation anticlockwise: the angle only grows
-	local prev, jump = a0, false
-	local function at(dt)
-		w:advance(dt)
-		return turned(art)
-	end
-	local a2 = at(2)
-	ok(near(a2 - a0, TWO_PI / 4), "after 2 s: a quarter turn, got " .. (a2 - a0))
-	local a4 = at(2)
-	ok(near(a4 - a0, TWO_PI / 2), "after 4 s: a half turn, got " .. (a4 - a0))
-	local a8 = at(4)
-	ok(near(a8, a0), "after 8 s: back at the start")
-	-- walk across the full-turn mark in small steps: each step turns forward by about the same, never back
-	for i = 1, 40 do
+	local all = 0
+	for i = 1, 80 do
 		local before = turned(art)
 		w:advance(0.25)
 		local d = (turned(art) - before) % TWO_PI
-		ok(d > 0.1 and d < 0.3, "step " .. i .. ": turns forward about 0.2 rad, got " .. d)
-		if d <= 0.1 or d >= 0.3 then jump = true break end
+		ok(d > 0 and d < 1, "step " .. i .. ": turns forward a little, got " .. d)
+		all = all + d
 	end
-	ok(not jump, "no jump at the full turn")
+	ok(all > TWO_PI, "control: it went over the full turn")
 	T.clean(w)
 end)
 
-test("d4 a: Reduce motion stops the turn (upright) and it turns again when the switch goes off", function()
+test("d4 a: Reduce motion stops the turn and it turns again when the switch goes off", function()
 	local w, r, s = stateOf()
-	local art = s.hero.art
-	w:advance(1.5)
-	ok(math.abs(art:GetRotation()) > 0.01, "control: it turns")
-	r.W.db.reduceMotion = true
-	w:advance(0.5)
-	eq(art:GetRotation(), 0, "upright with Reduce motion on")
-	w:advance(3)
-	eq(art:GetRotation(), 0, "and it stays upright")
-	r.W.db.reduceMotion = false
-	w:advance(0.5)
+	local art = s.portal.swirl
+	local a = art:GetRotation()
 	w:advance(1)
-	ok(math.abs(art:GetRotation()) > 0.01, "turning again when the switch is off")
+	ok(math.abs(art:GetRotation() - a) > 0.01, "control: it turns")
+	r.W.db.reduceMotion = true
+	w:advance(1.5)
+	a = art:GetRotation()
+	w:advance(3)
+	eq(art:GetRotation(), a, "it stands still with Reduce motion on")
+	ok(T.H.visible(s.portal), "and is still there")
+	r.W.db.reduceMotion = false
+	w:advance(2)
+	a = art:GetRotation()
+	w:advance(1)
+	ok(math.abs(art:GetRotation() - a) > 0.01, "turning again when the switch is off")
 	T.clean(w)
 end)
 
 test("d4 a: effects off stops the turn the same way", function()
 	local w, r, s = stateOf()
-	local art = s.hero.art
-	w:advance(1.5)
+	local art = s.portal.swirl
 	r.W.db.fx = "off"
-	w:advance(0.5)
-	eq(art:GetRotation(), 0, "upright with effects off")
+	w:advance(1.5)
+	local a = art:GetRotation()
 	w:advance(2)
-	eq(art:GetRotation(), 0, "and it stays upright")
+	eq(art:GetRotation(), a, "it stands still with effects off")
+	ok(T.H.visible(s.portal), "and is still there")
 	T.clean(w)
 end)
 
-test("d4 a: a founder's summon is the same still, desaturated and gold", function()
+test("d4 a: a founder's summon is the same portal in gold", function()
 	local w, r, s = stateOf()
-	local art = s.hero.art
-	local R, G, B = r.W.Theme.RGB("white")
-	local v = art.GetVertexColor and { art:GetVertexColor() } or {}
-	ok(math.abs((v[1] or 0) - R) < 0.01 and math.abs((v[3] or 0) - B) < 0.01, "violet ride: the picture's own colours")
-	ok(not art:IsDesaturated(), "violet ride: not desaturated")
+	eq(s.portal.role, "accent", "a ride: the theme's colour")
+	local file = s.portal.swirl:GetTextureFilePath()
+	local v = { s.portal.swirl:GetVertexColor() }
 	T.clean(w)
 	local w2, r2, s2 = stateOf({ setup = function(rr) rr.W.FounderSummon = function() return true end end })
-	local a2 = s2.hero.art
-	ok(tostring(a2:GetTextureFilePath()):find(STILL, 1, true), "founder: the same file")
-	ok(a2:IsDesaturated(), "founder: desaturated")
-	local gr, gg, gb = r2.W.Theme.RGB("gold")
-	local c = { a2:GetVertexColor() }
-	ok(math.abs(c[1] - gr) < 0.01 and math.abs(c[2] - gg) < 0.01 and math.abs(c[3] - gb) < 0.01, "founder: the gold token as vertex colour")
+	eq(s2.portal.swirl:GetTextureFilePath(), file, "founder: the same picture")
+	eq(s2.portal.role, "founder", "founder: in gold")
+	local c = { s2.portal.swirl:GetVertexColor() }
+	ok(c[1] > c[3] and math.abs(c[1] - v[1]) + math.abs(c[2] - v[2]) + math.abs(c[3] - v[3]) > 0.2, "founder: really drawn so")
 	T.clean(w2)
 end)
 

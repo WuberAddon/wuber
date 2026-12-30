@@ -51,10 +51,11 @@ end)
 -- (2.9.5) A driver at Light's Hope Chapel on a client that is not English: the area and zone names are no names Wuber
 -- knows, so only the position can say where they stand. The old map pin was 520 yards off on this client's map.
 local HORDE_MASTER, ALLIANCE_MASTER = 68, 67
-local function french(env, W, id, dx, dy, x, y)
+-- (3.0.0: the chapel's own French name is known too, so what the position alone says is asked with no subzone text)
+local function french(env, W, id, dx, dy, x, y, sub)
 	local n = W.TAXI.nodes[id]
 	local info = env.C_Map.GetMapInfo
-	env.GetSubZoneText = function() return "Chapelle de l'Espoir de Lumi\195\168re" end
+	env.GetSubZoneText = function() return sub or "" end
 	env.GetRealZoneText = function() return "Maleterres de l'est" end
 	env.GetZoneText = env.GetRealZoneText
 	env.C_Map.GetBestMapForUnit = function() return 1423 end
@@ -73,6 +74,8 @@ test("Core.Places: Light's Hope Chapel is known on a French client, by its map p
 	eq((c.W.DestHere()), "Light's Hope Chapel", "the pin is where the chapel is on this client's map")
 	french(c.env, c.W, HORDE_MASTER, 5000, 5000, 0.810, 0.590)
 	ok(c.W.DestHere() ~= "Light's Hope Chapel", "and no longer 520 yards away")
+	french(c.env, c.W, HORDE_MASTER, 5000, 5000, 0.5, 0.5, "Chapelle de l'Espoir de Lumi\195\168re")
+	eq((c.W.DestHere()), "Light's Hope Chapel", "and by the name the game gives it there")
 	T.clean(w)
 end)
 

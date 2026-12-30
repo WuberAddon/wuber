@@ -184,6 +184,14 @@ return function(H)
 				local orig = CM[fn]
 				if type(orig) == "function" then CM[fn] = function(...) return info(orig(...)) end end
 			end
+			local area = CM.GetAreaInfo
+			if type(area) == "function" then
+				CM.GetAreaInfo = function(...)
+					local v = area(...)
+					if type(v) == "string" then return L.place(loc, v, "sub") end
+					return v
+				end
+			end
 			local kids = CM.GetMapChildrenInfo
 			if type(kids) == "function" then
 				CM.GetMapChildrenInfo = function(...)

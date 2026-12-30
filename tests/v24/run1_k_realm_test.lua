@@ -30,7 +30,7 @@ test("run1 k: no GetRealmName, UnitFullName names the EU PvE realm: the ruleset 
 	w:group({ T.ANITA, T.TESTCHAR })
 	eq(r.env.GetRealmName(), nil, "the game names no realm")
 	eq(r.W.Ruleset(), "EU-PvE", "from the full name")
-	eq(r.W.IsCreator(T.ANITA), true, "crowned")
+	eq(r.W.IsFounder(T.ANITA), true, "crowned")
 	eq(r.W.FounderSummon({ id = "AbCdEf", driverKey = T.ANITA:lower(), driver = T.ANITA, state = "portal" }), true, "gold")
 	eq(r.W.SeedList()[1], T.ANITA, "the founders first")
 	T.clean(w)

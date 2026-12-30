@@ -60,7 +60,7 @@ test("crew shift: one Warlock with the setting on: the counts answer for a lone 
 	eq(fact(s, 1, "two"), 0)
 end)
 
-test("crew shift: one Warlock, the setting off: no new message, no count", function()
+test("crew shift: one Warlock, an older Wuber without the next rider: no new message, no count", function()
 	local s = Shift.run({ seed = 1, game = "both", locks = 1, next = false, faults = false })
 	eq(Shift.problemText(s), "", Shift.line(s))
 	for _, e in ipairs(s.w.addonLog) do ok(not (e.prefix == "WUBERT" and (e.text:find("^CU~") or e.text:find("~r$"))), e.text) end

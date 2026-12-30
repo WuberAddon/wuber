@@ -182,20 +182,14 @@ test("d4 c: the ride page uses the room: its main button stands where the bar's 
 		ok(near(body:GetHeight(), winH), st .. ": the ride page has the whole screen: " .. body:GetHeight())
 		ok(near(body:GetBottom(), win:GetBottom()), st .. ": down to the phone's foot")
 		ok(H.visible(s.action), st .. ": the main button shows")
-		if s.mode == "pay" then
-			-- (2.6.0 look) when you pay the status pill sits in the pay card under the tip row, End ride just under the card
-			local a, pc = s.action, s.pay
-			ok(H.visible(pc) and a:GetBottom() >= pc:GetBottom() - Fit.SLOP and a:GetTop() <= pc:GetTop() + Fit.SLOP, st .. ": the status pill is in the pay card")
-			ok(a:GetTop() <= s.tipKeys[1]:GetBottom() + Fit.SLOP, st .. ": under the tip row")
-		else
-			ok(near(s.action:GetBottom() - win:GetBottom(), Th.MAIN.foot), st .. ": the main button's foot is " .. Th.MAIN.foot .. " above the phone's foot: "
-				.. (s.action:GetBottom() - win:GetBottom()))
-		end
+		-- (3.0.0: the page's pinned foot, in every state, as far from the phone's foot as the look says; after the landing BALLER MODE is the lowest)
+		local low = H.visible(s.ballerBtn) and s.ballerBtn or s.action
+		ok(near(low:GetBottom() - win:GetBottom(), Th.Look("pad.page")), st .. ": the page's foot is " .. Th.Look("pad.page") .. " above the phone's foot: "
+			.. (low:GetBottom() - win:GetBottom()))
 		for _, link in ipairs({ s.cancel, s.endRide }) do
-			if s.mode == "pay" then break end -- (2.6.0 look) End ride follows the pay card, not the foot
 			if H.visible(link) then
 				ok(link:GetBottom() >= s.action:GetBottom() + s.action:GetHeight() + 4, st .. ": the link is above the main button")
-				ok(link:GetBottom() - win:GetBottom() < s.action:GetHeight() + Th.MAIN.foot + 40, st .. ": and came down with it")
+				ok(link:GetBottom() - s.action:GetBottom() < s.action:GetHeight() + 40, st .. ": and came down with it")
 			end
 		end
 	end
@@ -210,7 +204,7 @@ end)
 -- one run of "a ride, then (maybe) Back": the ride as text, the count of addon messages and of whispers
 local function backRun(click)
 	local w, r, ui, UI = open()
-	ride(r, w, { state = "ingroup" })
+	ride(r, w, { state = "ingroup", heardAt = r.env.GetTime() }) -- (their driver has answered: a request nobody answers goes out once more)
 	local s = ui.screens.found
 	local before = dump(r.W.ride)
 	local n0, w0 = #w.addonLog, #w.whispers
@@ -229,8 +223,10 @@ test("d4 c: the ride page has the pushed pages' back chevron; Back shows Home wi
 	ok(s.back ~= nil, "the ride page has a back chevron")
 	local like = ui.screens.confirm.back
 	eq(s.back:GetWidth(), like:GetWidth(), "as large as Confirm's")
-	eq(s.back.wuberTip and s.back.wuberTip.title, like.wuberTip.title, "the same tooltip title")
-	eq(s.back.wuberTip and s.back.wuberTip.text, like.wuberTip.text, "the same tooltip words")
+	local function say(b, what) local v = b.wuberTip and b.wuberTip[what] if type(v) == "function" then v = v(b) end return v end
+	local offer = r.W.Mod("UI.Rider.Confirm").Data({ view = "driver", key = "nobody" }).back -- (what Confirm gives its own at each redraw)
+	eq(say(s.back, "title"), offer.tipTitle, "the same tooltip title")
+	eq(say(s.back, "text"), offer.tip, "the same tooltip words")
 	eq(got.now.screen, "home", "Back: Home")
 	eq(got.now.ride, got.before, "the click changed nothing in the ride")
 	eq(got.now.msgs, 0, "the click sent no addon message")
@@ -241,7 +237,7 @@ test("d4 c: the ride page has the pushed pages' back chevron; Back shows Home wi
 	eq(got.whispers, plain.whispers, "as many whispers as with no click")
 	eq(ui.screen, "home", "still on Home")
 	ok(H.visible(ui.tabbar) and not UI.TabsHidden(), "with the tabs")
-	ok(ui.phone.island:IsMouseEnabled() and ui.phone.island:GetWidth() > 92, "the pill is alive: the way back in")
+	ok(ui.phone.island:IsMouseEnabled() and ui.phone.island.words:IsShown(), "the pill is alive: the way back in")
 	-- the router lets the rider go anywhere while the ride runs
 	for _, name in ipairs({ "Trips", "Drive", "Ride" }) do
 		r:clickOn(tabOf(ui, name))
@@ -283,18 +279,13 @@ test("d4 c: the chevron stands at the top left, clear of the route, the title, t
 				ok(apart, st .. ": the " .. name .. " keeps clear of the chevron (" .. o.l .. " against " .. (b.l + b.w) .. ")")
 			end
 		end
-		if s.mode == "live" then
-			-- the route has the row under the chevron to itself, from the page's left edge: the chevron costs it nothing
-			local o = H.rect(s.route)
-			ok(H.visible(s.route) and o.b + o.h <= b.b + Fit.SLOP, st .. ": the route is on the row under the chevron")
-			ok(E.inside(toBox(o), toBox(win), E.K.SLOP), st .. ": route inside the window")
-			ok(o.b >= H.rect(s.bar).b - Fit.SLOP, st .. ": inside the dark bar")
-		end
+		-- (3.0.0: Back, the route and the x stand in one row)
+		if H.visible(s.route) then ok(E.inside(toBox(H.rect(s.route)), toBox(win), E.K.SLOP), st .. ": route inside the window") end
 	end
 	T.clean(w)
 end)
 
-test("d4 c: the level chip keeps both its words beside the chevron, and a long route is whole under it", function()
+test("d4 c: the level chip keeps both its words clear of the chevron, and a long route is whole", function()
 	local w, r, ui, UI = open()
 	local s = ui.screens.found
 	r.W.Tier = function() return 2 end
@@ -309,7 +300,7 @@ test("d4 c: the level chip keeps both its words beside the chevron, and a long r
 	local text = table.concat(words, " ")
 	ok(text:find("rider", 1, true) ~= nil, "it says the level and 'rider', not the short form: " .. text)
 	local c, b, x, o = H.rect(s.tier), H.rect(s.back), H.rect(ui.close), H.rect(s.route)
-	ok(c.l >= b.l + b.w and c.l + c.w <= x.l, "between the chevron and the x")
+	ok(c.b + c.h <= b.b + 0.5 or c.l >= b.l + b.w and c.l + c.w <= x.l, "clear of the chevron and the x")
 	local win = H.rect(ui.win)
 	ok(E.inside(toBox(o), toBox(win), E.K.SLOP), "the route stays inside the page")
 	for _, reg in ipairs({ s.route:GetRegions() }) do
@@ -431,11 +422,16 @@ test("d4 c: the layout sweep has the two scenes: the ride with the tabs hidden, 
 	if f then f:close() end
 	ok(text:find('"d4c_ride_tabs"', 1, true), "the scene d4c_ride_tabs")
 	ok(text:find('"d4c_home_ride"', 1, true), "the scene d4c_home_ride")
-	local x = io.open("tests/layout/extra_screens.lua", "r")
-	local xt = x and x:read("*a") or ""
-	if x then x:close() end
-	ok(xt:find("d4_c_screens.lua", 1, true), "installed by tests/layout/extra_screens.lua")
+	local named
+	for _, e in ipairs(dofile(T.dir .. "/layout/extra_screens.lua").entries()) do named = named or e.file == "d4_c_screens.lua" end
+	ok(named, "a part's tour.lua names the file")
 end)
+
+-- (3.0.0) the cards of the first days stand beside the window: over no part of it, whole on the screen
+local function besideWindow(H, r, card)
+	local a, b, s = H.rect(card), H.rect(r.env.WuberFrame), H.rect(r.env.UIParent)
+	return (a.l >= b.l + b.w - 0.5 or a.l + a.w <= b.l + 0.5) and a.l >= s.l - 0.5 and a.l + a.w <= s.l + s.w + 0.5 and a.b >= s.b - 0.5 and a.b + a.h <= s.b + s.h + 0.5
+end
 
 test("d4 c e3b-09: sheets and cards rest on the phone's foot when the tab bar is hidden, and on the tab bar when visible", function()
 	local w = T.newWorld()
@@ -444,10 +440,9 @@ test("d4 c e3b-09: sheets and cards rest on the phone's foot when the tab bar is
 	local W = r.W
 	local UI, ui = W.UI, W.UI.state
 	local Tips = W.Mod("UI.Tips")
-	local rcOffer = { id = "rc-e3b09", state = "offered", driver = "Anita Lift", cover = 5000,
-		expires = os.time({ year = 2026, month = 11, day = 28, hour = 12, min = 0, sec = 0 }) }
-	W.Raincheck.Mine = function() return { rcOffer } end
 	UI.Toggle(true)
+	w:advance(3)
+	UI.ReplayCoach() -- (Help > Replay: since 3.0.0 the guide comes only when it is asked for)
 	for _ = 1, 400 do
 		if ui.coach and ui.coaching then break end
 		w:advance(0.05)
@@ -457,10 +452,10 @@ test("d4 c e3b-09: sheets and cards rest on the phone's foot when the tab bar is
 	local wb = win:GetBottom()
 	local tabH = UI.TABBAR_H or 56
 
-	-- 1. Tabs visible (Home): Coach, Tips, Moments, Bug all rest on the tab bar
+	-- 1. Tabs visible (Home): the bug report rests on the tab bar; (3.0.0) the guide and the tip stand beside the window
 	ok(not UI.TabsHidden(), "Home: tabs are visible")
 	ok(ui.coach and H.visible(ui.coach), "Coach bubble is shown on Home")
-	ok(near(ui.coach:GetBottom(), wb + tabH + 8), "Coach rests 8 above the tab bar when tabs are visible")
+	ok(besideWindow(H, r, ui.coach), "the guide stands beside the window")
 	UI.EndCoach()
 	w:advance(1)
 
@@ -468,14 +463,7 @@ test("d4 c e3b-09: sheets and cards rest on the phone's foot when the tab bar is
 	w:advance(1)
 	local tipCard = r.env.WuberTipCard
 	ok(tipCard and H.visible(tipCard), "Tips card is visible on Home")
-	ok(near(tipCard:GetBottom(), wb + tabH), "Tips rests on the tab bar when tabs are visible")
-
-	local rc = UI.RaincheckOffer()
-	w:advance(1)
-	ok(rc and H.visible(rc), "Raincheck sheet opens on Home")
-	ok(near(rc:GetParent():GetBottom(), wb + tabH), "Raincheck rests on the tab bar when tabs are visible")
-	rc:Close(true)
-	w:advance(1)
+	ok(besideWindow(H, r, tipCard), "the tip stands beside the window")
 
 	ok(UI.Bug.Open(), "Bug opens on Home")
 	w:advance(1)
@@ -483,17 +471,17 @@ test("d4 c e3b-09: sheets and cards rest on the phone's foot when the tab bar is
 	UI.Bug.Close()
 	w:advance(1)
 
-	-- Tips re-anchors when switching between Home (tabs visible) and live ride (tabs hidden)
+	-- the tip does not move when switching between Home (tabs visible) and live ride (tabs hidden)
 	ok(Tips.ShowNow(), "Tips opens again on Home")
 	w:advance(1)
 	ok(H.visible(tipCard), "Tips card visible on Home")
-	ok(near(tipCard:GetBottom(), wb + tabH), "Tips rests on tab bar before ride")
+	ok(besideWindow(H, r, tipCard), "beside the window before the ride")
 	r.W.ride = { id = "d4c", driver = "Bea Jones", driverKey = "bea jones", dest = "Undercity", price = 5000, state = "accepted",
 		at = r.env.GetTime(), service = "Bea's Rides" }
 	UI.RefreshNow()
 	ok(UI.TabsHidden(), "on live ride page: tabs hidden")
 	ok(H.visible(tipCard), "Tips card still visible")
-	ok(near(tipCard:GetBottom(), wb), "Tips re-anchors to phone foot when tabs hide")
+	ok(besideWindow(H, r, tipCard), "and beside the window when the tabs hide")
 	-- the page slides in; the player presses the arrow once it has landed (the tip closes by itself within a moment of the live ride showing, before the arrow lands)
 	local back = ui.screens.found.back
 	for _ = 1, 40 do
@@ -528,29 +516,14 @@ test("d4 c e3b-09: sheets and cards rest on the phone's foot when the tab bar is
 	UI.Bug.Close()
 	w:advance(1)
 
-	-- Moments (Raincheck) on live ride page, and switching to Settings and back
-	ui.rcSeen = {}
-	rc = UI.RaincheckOffer()
-	w:advance(1)
-	ok(rc and H.visible(rc), "Raincheck opens on live ride page")
-	ok(near(rc:GetParent():GetBottom(), wb), "Raincheck rests on phone foot when tabs are hidden")
-	UI.OpenSettings()
-	w:advance(1)
-	ok(near(rc:GetParent():GetBottom(), wb + tabH), "Raincheck re-anchors to tab bar when Settings opens")
-	UI.CloseSettings()
-	w:advance(1)
-	ok(near(rc:GetParent():GetBottom(), wb), "Raincheck re-anchors to phone foot when Settings closes")
-	rc:Close(true)
-	w:advance(1)
-
-	-- Coach while tabs are hidden (point tip 5 at the top-right close button so the bubble sits at the bottom)
+	-- Coach while tabs are hidden (point tip 5 at the top-right close button a target that shows on every page)
 	local origTarget = UI.COACH[5].target
 	UI.COACH[5].target = function() return ui.close end
 	ui.coaching = true
 	UI.CoachStep(5)
 	UI.COACH[5].target = origTarget
 	ok(ui.coach and ui.coach:IsShown(), "Coach bubble shown")
-	ok(near(ui.coach:GetBottom(), wb + 8), "Coach rests 8 above phone foot when tabs are hidden")
+	ok(besideWindow(H, r, ui.coach), "the guide stands beside the window when tabs are hidden")
 
 	eq(#w.errors, 0, "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
 	T.clean(w)

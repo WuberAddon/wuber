@@ -127,7 +127,13 @@ test("one_place_a1: non-PLACES map name with optional 'the' prefix keeps chosen 
 	eq(DR.NetBeacon().dest, "Quiet Meadow", "map name match with optional 'the' keeps chosen place")
 	DR.SetDest("Other Place")
 	w:advance(2)
-	eq(DR.NetBeacon().dest, "Meadow Inn", "different non-PLACES name falls back to standing place")
+	-- (3.0.0) this map is Durotar's by its number, whatever its zone is called in the client's language: that is the standing place
+	eq(DR.NetBeacon().dest, "Durotar", "different non-PLACES name falls back to standing place")
+	-- on a map Wuber does not know, the name the game gives is all there is
+	w:placePlayer(w:player(ANA), { mapID = 9411, x = 0.5, y = 0.5, zone = "Meadow Inn", sub = "Meadow Inn" })
+	DR.SetDest("Somewhere Else")
+	w:advance(2)
+	eq(DR.NetBeacon().dest, "Meadow Inn", "and to its name where the map is not known")
 	a.env.C_Map.GetMapInfo = origGetMapInfo
 	a.env.GetZoneText, a.env.GetRealZoneText, a.env.GetSubZoneText = origZone, origReal, origSub
 	T.clean(w)

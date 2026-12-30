@@ -140,27 +140,27 @@ return function(Hunt)
 	-- Barrens border): a driver moved to a flight master is refused every request ("here"). Not a bug, not a state
 	-- a ride can be built in: skipped before the build.
 	-- (a driver is moved to Undercity or Thunder Bluff, never to Orgrimmar where the riders stand). What still cannot
-	-- be built is skipped before the build, at once: a rain check's trade, and a friend's group with a rider far away.
+	-- be built is skipped before the build, at once: a trade before the summon, and a friend's group with a rider far away.
 	local function driverRole(ctx) local r = (ctx.sit or {}).role return r ~= nil and r ~= "rider" end
 	local function checkDriver(ctx, far)
 		local sit = ctx.sit or {}
-		-- (a rain check's trade needs the driver and the rider in one place: a driver is built there and walks to his
-		-- place afterwards, ctx.facts.latePlace, which ride.lua calls when the rain check is done)
+		-- (a trade before the summon needs the driver and the rider in one place: a driver is built there and walks to his
+		-- place afterwards, ctx.facts.latePlace, which ride.lua calls when that ride is done)
 		-- every ride that needs the group: a friend's rider cannot join a friend on the other continent
-		local needsGroup = { invited = true, summoning = true, arrived = true, paid = true, ended = true, timedout = true, raincheck = true }
+		local needsGroup = { invited = true, summoning = true, arrived = true, paid = true, ended = true, timedout = true, unserved = true }
 		if far and sit.role == "friend" and needsGroup[sit.ride or "none"] then
 			ctx:cannot("place: the friend's rider cannot join the group of a friend on the other continent")
 		end
 		-- a crew helper clicks the caster's portal: not from the other continent (Cast.lua counts a click only at the caster's station)
-		local needsClick = { summoning = true, arrived = true, paid = true, ended = true, raincheck = true }
+		local needsClick = { summoning = true, arrived = true, paid = true, ended = true, unserved = true }
 		if far and sit.role == "crew" and needsClick[sit.ride or "none"] then
 			ctx:cannot("place: a crew helper cannot click the portal from the other continent")
 		end
 	end
-	-- a driver with a rain check is built where the customer is and moves to his place afterwards: fn runs then
+	-- a driver whose rider paid and gave up is built where the customer is and moves to his place afterwards: fn runs then
 	local function lateWanted(ctx)
 		local s = ctx.sit or {}
-		return driverRole(ctx) and s.ride == "raincheck"
+		return driverRole(ctx) and s.ride == "unserved"
 	end
 	local function later(ctx, fn)
 		local f = ctx.facts
@@ -306,7 +306,7 @@ return function(Hunt)
 	-- Group
 	---------------------------------------------------------------------------
 	-- every ride state but none (ride.lua): a rider already in a group is refused ("group") and cannot be invited
-	local RIDES = { "requested", "invited", "summoning", "arrived", "paid", "ended", "timedout", "raincheck" }
+	local RIDES = { "requested", "invited", "summoning", "arrived", "paid", "ended", "timedout", "unserved" }
 	local MATES = { "Alder Mate", "Birch Mate", "Cedar Mate", "Dune Mate", "Elm Mate", "Fir Mate", "Gorse Mate", "Holly Mate", "Ivy Mate" }
 	local function here(ctx, p)
 		local me = ctx.me.player

@@ -29,7 +29,9 @@ test("r47 i3: the Wrapped chip's clickable button covers its whole tag", functio
 	local w, r, W, M = setup(function(W)
 		for i = 1, 5 do W.db.rides[i] = { at = at(2026, 10, i), dest = "Ratchet", driver = "Mia Runner", driverKey = "mia runner", price = 5000, saved = 600 } end
 	end)
-	local c = M.Chip(r.env.UIParent)
+	-- (3.0.0) the chip is a block of the Trips page
+	W.UI.BlockArg("trips", {})
+	local c = W.UI.BlockPart("trips", "wrapped_chip", r.env.UIParent)
 	c:SetPoint("CENTER", r.env.UIParent, "CENTER", 0, 0); c:Show(); w:advance(1)
 	local br, tr = H.rect(c), H.rect(c.tag)
 	ok(math.abs((br.l + br.w) - (tr.l + tr.w)) < 0.5, "control: the tag and the button share their right edge")

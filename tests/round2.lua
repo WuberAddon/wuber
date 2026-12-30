@@ -249,6 +249,16 @@ test("TOC order: SPEC3's list (Core ... Map, Drive_*, Driver, UI_Drive, Nameplat
 		if line ~= "" and not line:match("^#") then want[#want + 1] = (line:gsub("\\", "/")) end
 	end
 	ok(#want > 20, "tests/fixtures/toc-order.txt")
+	-- (the features load after everything else; which and in what order is tools/features.lua's, held by tools/check.lua)
+	local features = false
+	for i = #files, 1, -1 do
+		if files[i]:find("^Features/") then
+			ok(i == #files, files[i] .. ": the features load last")
+			table.remove(files, i)
+			features = true
+		end
+	end
+	ok(features, "the TOC lists the features")
 	eq(table.concat(files, ","), table.concat(want, ","), "TOC order")
 	local toc = readFile(WDIR .. "/Wuber.toc")
 	-- (the test's name keeps "2.2.1": the behaviour transcript keys on test names)
@@ -472,7 +482,7 @@ test("old peers: a round-one rider (installed 1.0 code) rides with a round-two d
 	if ids[1] then d.W.Char().badge = ids[1] end
 	goOnline(d)
 	ok(r.W.drivers["anita lift"], "the old rider sees the new driver (extra fields ignored)")
-	eq(r.W.drivers["anita lift"].price, 5000)
+	eq(r.W.drivers["anita lift"].price, 10000)
 	local ride = r.W.RequestRide("anita lift")
 	ok(ride, "requested")
 	w:advance(1)
@@ -646,14 +656,14 @@ test("creator: only W.CREATOR names, never claimable; W.Prominence and the tie-b
 	local w = newWorld({ realm = T.H.FOUNDER_REALM })
 	local r = rider(w)
 	settle(w)
-	ok(r.W.IsCreator("Anita Lift") and r.W.IsCreator("Wuber Rocks") and not r.W.IsCreator("Wuber TestCharacter"), "W.IsCreator")
+	ok(r.W.IsFounder("Anita Lift") and r.W.IsFounder("Wuber Rocks") and not r.W.IsFounder("Wuber TestCharacter"), "W.IsFounder")
 	local prom = need(r.W.Prominence, "W.Prominence")
 	for _, n in ipairs({ "Aaron Ash", ANITA, BOB, "Cal Brown", "Evil Guy" }) do w:addBot(n) end
-	w:inject("Aaron Ash", D({ price = 5000, service = "Anita Lift" }), "CHANNEL")
-	w:inject(ANITA, D({ price = 5000, service = "Wuber" }), "CHANNEL")
-	w:inject(BOB, D({ price = 9000 }), "CHANNEL")
-	w:inject("Cal Brown", D({ price = 6000, state = "busy" }), "CHANNEL")
-	w:inject("Evil Guy", D({ price = 5000, badge = "crown", service = "Anita Lift" }), "CHANNEL")
+	w:inject("Aaron Ash", D({ price = 15000, service = "Anita Lift" }), "CHANNEL")
+	w:inject(ANITA, D({ price = 15000, service = "Wuber" }), "CHANNEL")
+	w:inject(BOB, D({ price = 19000 }), "CHANNEL")
+	w:inject("Cal Brown", D({ price = 16000, state = "busy" }), "CHANNEL")
+	w:inject("Evil Guy", D({ price = 15000, badge = "crown", service = "Anita Lift" }), "CHANNEL")
 	w:advance(1)
 	local function P(k) local g, c = prom(r.W.drivers[k]) return g, c end
 	local ga, ca = P("anita lift")
@@ -710,7 +720,7 @@ test("W.TravelSaved: same continent (flight model), cross-continent (zeppelin), 
 	clean(w)
 end)
 
-test("W.TimeValue: 10g an hour by default (W.db.timeValue), and the setting changes it", function()
+test("W.TimeValue: 10g an hour for everybody; a price an older version saved changes nothing", function()
 	local w = newWorld()
 	local r = rider(w)
 	settle(w)
@@ -719,7 +729,8 @@ test("W.TimeValue: 10g an hour by default (W.db.timeValue), and the setting chan
 	eq(TV(3600), 100000)
 	ok(math.abs(TV(840) - 23333) <= 100, "14 min = about 2g 33s: " .. TV(840))
 	r.W.db.timeValue = 500000
-	eq(TV(3600), 500000, "the setting is used")
+	eq(TV(3600), 100000, "3.0.0: no setting for it")
+	eq(r.W.db.timeValue, 500000, "what was saved stays saved")
 	clean(w)
 end)
 
@@ -745,7 +756,7 @@ test("travel saved is worked out at request time and kept with the ride and the 
 	r:clickText("Accept summon")
 	w:advance(3)
 	w:openTrade(d, r)
-	w:tradeMoney(r, 5000)
+	w:tradeMoney(r, 10000)
 	w:tradeAccept(d)
 	w:tradeAccept(r)
 	w:advance(2)
@@ -967,10 +978,10 @@ test("W.Usual: the most frequent driver and dest; Home's \"Your usual\" only whi
 		-- (word rule) no "Your usual ... nobody's there" line while nobody is listed: the empty screen's own controls say it
 		eq(#findCI(r, "Your usual: Ratchet"), 0, "no usual note while nobody is listed (" .. texts(r) .. ")")
 		ok(#findCI(r, "Tell me when a driver opens") > 0, "the main bell button shows (" .. texts(r) .. ")")
-		do -- "More" sits under "Tell me when a driver opens"
+		do -- (3.0.0) "Tell me when a driver opens" is the page's main button, at its foot: "More" stands clear of it, over it
 			local wbtn = findCI(r, "Tell me when a driver opens")[1]
 			local more = findCI(r, "More")[1]
-			ok(wbtn and more and more:GetTop() <= wbtn:GetBottom(), "More is under Tell me when a driver opens")
+			ok(wbtn and more and more:GetBottom() >= wbtn:GetTop(), "More stands over Tell me when a driver opens, clear of it")
 		end
 		goOnline(d)
 		r.W.UI.Show("home")
@@ -1529,7 +1540,7 @@ test("nameplates: \"Crowns and badges over heads\" off hides them (W.db.plates);
 end)
 
 for _, style in ipairs({ "processor", "legacy" }) do
-	test("tooltip lines: \"Wuber founder\" and \"Wuber driver · 50s to ...\" (" .. style .. ")", function()
+	test("tooltip lines: \"Wuber founder\" and \"Wuber driver · 1g to ...\" (" .. style .. ")", function()
 		local w = newWorld({ tooltipStyle = style, realm = T.H.FOUNDER_REALM })
 		w:addBot(ANITA, { spot = "Orgrimmar" })
 		local d = driver(w, BOB, { spot = "Ratchet" })
@@ -1541,7 +1552,7 @@ for _, style in ipairs({ "processor", "legacy" }) do
 		local function has(lines, pat) for _, l in ipairs(lines) do if l:find(pat) then return l end end end
 		ok(has(r:hover(ANITA), "Wuber founder"), "founder line: " .. list(r:hover(ANITA)))
 		local l = has(r:hover(BOB), "Wuber driver")
-		ok(l and l:find("50s") and l:find("Ratchet"), "driver line: " .. tostring(l))
+		ok(l and l:find("1g") and l:find("Ratchet"), "driver line: " .. tostring(l))
 		eq(has(r:hover("Zed Ox"), "Wuber"), nil, "nothing for others")
 		-- other tooltips and combat
 		r.mouseoverPlayer = w:player(ANITA)
@@ -1639,7 +1650,8 @@ local function control(c, label, kind)
 			if isKind and kind then isKind = (kind == "Slider") == (s.otype == "Slider") end
 			if isKind and H.visible(d) and not s.secure then
 				local _, y = d:GetCenter()
-				if y and math.abs(y - ly) < 40 and (not bestD or math.abs(y - ly) < bestD) then best, bestD = d, math.abs(y - ly) end
+				-- (3.0.0) a price's slider lies under the large number, further from its label than a switch
+				if y and math.abs(y - ly) < (kind == "Slider" and 90 or 40) and (not bestD or math.abs(y - ly) < bestD) then best, bestD = d, math.abs(y - ly) end
 			end
 		end
 		if best then break end
@@ -1683,17 +1695,17 @@ test("Settings: Check my game runs W.SelfTest in a panel; Hidden drivers: show a
 	r:click(control(r, "Check my game"))
 	w:advance(1)
 	ok(#r:findText("[Ww]orks") + #r:findText("OK") + #r:findText("✓") + #r:findText("[Pp]roblem") > 0 or #r.W.SelfTest() > 0, "results shown (" .. texts(r) .. ")")
-	-- (2.6.0) the Riding page is one row longer (Weekly recap): its last row, Hidden drivers, is no longer brought into view by
+	-- (2.6.0) the Riding page is one row longer (Weekly recap): its last row, Blocked drivers, is no longer brought into view by
 	-- opening the sections in turn. It is reached the way Settings search does (Panel.openResult: its section, scrolled to it).
 	do
 		local Find, P = r.W.Mod("UI.Settings.Find"), r.W.Mod("UI.Settings.Panel")
 		local hit
-		for _, m in ipairs(Find.match("Hidden drivers")) do if m.label == "Hidden drivers" then hit = m end end
-		ok(hit ~= nil, "search finds Hidden drivers")
+		for _, m in ipairs(Find.match("Blocked drivers")) do if m.label == "Blocked drivers" then hit = m end end
+		ok(hit ~= nil, "search finds Blocked drivers")
 		if hit then P.openResult(hit) end
 		w:advance(1)
 	end
-	r:click(control(r, "^Show all"))
+	r:click(control(r, "^Unblock all"))
 	w:advance(1)
 	eq(next(r.W.db.hidden), nil, "W.db.hidden cleared")
 	clean(w)
@@ -1729,19 +1741,15 @@ test("Settings: every toggle and slider changes what it says", function()
 	r:clickOn(r.W.UI.settings.controls.fx.buttons[3])
 	w:advance(0.5)
 	eq(r.W.db.fx, "off", "effects off")
-	-- my time is worth (slider)
-	local s = control(r, "[Tt]ime is worth", "Slider")
-	local lo, hi = s:GetMinMaxValues()
-	s:SetValue(hi)
+	-- the window's size (3.0.0: by name; the slider is gone)
+	r.W.UI.OpenSettings("window")
 	w:advance(0.5)
-	ok(r.W.db.timeValue > 100000, "time value raised: " .. r.W.db.timeValue)
-	-- window size (slider)
 	local scale0 = H.effScale(r.env.WuberFrame)
-	local ws = control(r, "[Ww]indow size", "Slider")
-	local lo = ws:GetMinMaxValues()
-	ws:SetValue(lo)
+	local small = r.W.UI.settings.controls.sizeChoice.buttons[1]
+	r:scrollIntoView(small)
+	r:clickOn(small)
 	w:advance(0.5)
-	eq(r.W.db.scale, lo, "the Window size slider wrote the scale")
+	eq(r.W.db.scale, r.W.UI.SIZES.small, "Small wrote the scale")
 	ok(H.effScale(r.env.WuberFrame) < scale0, "window smaller: " .. scale0 .. " -> " .. H.effScale(r.env.WuberFrame))
 	ok(fired(r, "SETTINGS") - fired0 >= 6, "SETTINGS fired for each change")
 	-- behaviour: no sound on a toast, no pins
@@ -1809,29 +1817,22 @@ test("Trips tab (Ride · Trips · Drive): level and progress, stats tiles, miles
 	r:clickText("Trips")
 	w:advance(1.5)
 	ok(#findCI(r, "Bronze") > 0, "level Bronze (4 rides) (" .. texts(r) .. ")")
-	-- r50 H24-01: the first medal row hides under the cue at scroll 0, so scroll a little first
-	do
-		local tv = r.W.Mod("UI.Rider.Trips").view()
-		local y = math.min(100, tv.scrollMax or 0)
-		tv.scroll, tv.scrollTarget = y, y
-		tv.content:ClearAllPoints()
-		tv.content:SetPoint("TOPLEFT", tv.clip, "TOPLEFT", 0, y)
-		r.W.Mod("UI.Rider.Trips").trimCells()
-	end
-	ok(#r:findText("First Ride") > 0, "milestones grid")
+	-- (3.0.0) the page shows the newest medals and the next ones to earn; all of them stand on the trophy shelf, which the page opens
+	for _, name in ipairs({ "First Town", "First City", "Three in a Row", "Weekend Warrior", "5 Rides", "10 Rides" }) do ok(#r:findText(name) > 0, "milestones grid: " .. name) end
+	ok(#r:findText("5 of 35") > 0, "milestones counted")
 	ok(#r:findText("^4$") + #r:findText("4 rides") > 0, "rides tile")
 	-- locked milestones say how to earn them
 	local tipped = false
-	-- the folded page leaves out a milestone row its view would slice: walk the page top to end
-	-- (DS24-01: the end is now the real end, so the milestones are seen on the way, not only at the end)
+	local shelf = r.W.UI.OpenShelf()
+	w:advance(1)
+	ok(shelf and shelf:IsVisible(), "the trophy shelf is open")
+	ok(#r:findText("First Ride") > 0, "the first medal of all is on the shelf (" .. texts(r) .. ")")
+	-- (walk the shelf top to end)
 	do
-		local TM = r.W.Mod("UI.Rider.Trips")
-		local tv = TM.view()
-		local top = tv.scrollMax or 0
-		for y = 0, top + 60, 60 do
-			local at = math.min(y, top)
-			tv.scroll, tv.scrollTarget = at, at
-			TM.trimCells()
+		local view = shelf.scroll
+		for y = 0, view.max + 60, 60 do
+			view:ScrollTo(y, true)
+			w:advance(0.1)
 			for _, f in ipairs(descendants(r.env.WuberFrame)) do
 				if not tipped and S[f].kind == "frame" and H.visible(f) and S[f].scripts.OnEnter then
 					S[r.env.GameTooltip].tipLines = {}
@@ -1846,12 +1847,15 @@ test("Trips tab (Ride · Trips · Drive): level and progress, stats tiles, miles
 	clean(w)
 end)
 
-test("coach marks: three tips on the first open, skippable, never again, never during a ride", function()
+test("coach marks: the tips come when asked for, skippable, never by themselves, never during a ride", function()
 	local w = newWorld()
 	local r = rider(w)
 	settle(w)
 	needUI(r)
 	r.W.UI.Toggle(true)
+	w:advance(3)
+	ok(not r:button("Skip", { pattern = true }), "not by themselves (3.0.0)")
+	r.W.UI.ReplayCoach()
 	w:advance(3)
 	local skip = r:button("Skip", { pattern = true }) or r:button("Got it", { pattern = true })
 	ok(skip, "coach marks with Skip (" .. texts(r) .. ")")
@@ -1874,11 +1878,14 @@ test("coach marks: three tips on the first open, skippable, never again, never d
 	r2.W.UI.Toggle(true)
 	w2:advance(3)
 	ok(not r2:button("Skip", { pattern = true }), "no coach marks during a ride")
+	r2.W.UI.ReplayCoach()
+	w2:advance(3)
+	ok(not r2:button("Skip", { pattern = true }), "nor when asked for during a ride")
 	clean(w)
 	clean(w2)
 end)
 
-test("Confirm: the savings pill \"N min faster\"; \"worth about\" only when it beats the fare (02 v3)", function()
+test("Confirm: the time saved is said, and never what it is worth, whatever price of the time an older version saved", function()
 	local w = newWorld()
 	local d = driver(w)
 	local r = rider(w, TESTCHAR, { spot = "Undercity" })
@@ -1886,17 +1893,17 @@ test("Confirm: the savings pill \"N min faster\"; \"worth about\" only when it b
 	goOnline(d)
 	openConfirm(r, "anita lift")
 	ok(#r:findText("Summon wins by") > 0, "time saved (" .. texts(r) .. ")")
-	r.W.FlightCost = function() return nil end -- no flight cost: what the time is worth goes in the pill itself
-	r.W.db.timeValue = 10000 -- 1g/h: worth less than the 50s fare
-	r.W.UI.Show("confirm", "anita lift")
-	w:advance(1)
-	eq(#findCI(r, "worth about"), 0, "no \"worth\" below the fare")
-	r.W.db.timeValue = 1000000
-	r.W.UI.Show("confirm", "anita lift")
-	w:advance(1)
-	ok(#findCI(r, "worth about") > 0, "\"worth about\" above the fare (" .. texts(r) .. ")")
-	-- (design 1 H) next to "N min faster" the amount is letters, never a coin icon
-	ok(#r:findText("worth about |cff%x%x%x%x%x%x%d+g[ %d]*s?|r of your time") > 0 and #r:findText("|T", 1, true) == 0, "the amount in letters (" .. texts(r) .. ")")
+	r.W.FlightCost = function() return nil end -- no flight cost: where 2.9 said what the time is worth
+	for _, rate in ipairs({ 10000, 1000000 }) do -- 1g/h: worth less than the 50s fare; 100g/h: more
+		r.W.db.timeValue = rate
+		r.W.UI.Show("home")
+		w:advance(1)
+		openConfirm(r, "anita lift")
+		ok(#r:findText("Summon wins by") > 0, rate .. ": time saved (" .. texts(r) .. ")")
+		eq(#findCI(r, "worth"), 0, rate .. ": nothing about its worth (" .. texts(r) .. ")")
+		eq(#findCI(r, "of your time"), 0, rate .. ": nor of the player's time")
+		eq(#r:findText("|T", 1, true), 0, rate .. ": amounts in letters, never a coin icon")
+	end
 	clean(w)
 end)
 
@@ -1939,7 +1946,7 @@ test("a favourite's toast, clicked, opens Confirm for that driver", function()
 	ok(hit, "the toast")
 	r:clickOn(hit)
 	w:advance(1.5)
-	ok(#r:findText("^Request") > 0, "Confirm for Anita (" .. texts(r) .. ")")
+	ok(#r:findText("^Summon me") > 0, "Confirm for Anita (" .. texts(r) .. ")")
 	clean(w)
 end)
 
@@ -2086,7 +2093,7 @@ test("badge picker (Settings, Driving): the chosen badge is beaconed", function(
 				H.runScript(f, "OnEnter")
 				local tl = S[d.env.GameTooltip].tipLines or {}
 				H.runScript(f, "OnLeave")
-				if tl[1] and tl[1]:find(name, 1, true) then d:click(f) picked = true end
+				if tl[1] and tl[1]:find(name, 1, true) then d:scrollIntoView(f) d:click(f) picked = true end
 			end
 		end
 		ok(picked, "a badge button for " .. name)
@@ -2194,7 +2201,7 @@ test("auto-leave: after a paid ride the rider leaves the driver's group (waits f
 	settle(w)
 	rideToArrived(w, d, r)
 	w:openTrade(d, r)
-	w:tradeMoney(r, 5000)
+	w:tradeMoney(r, 10000)
 	w:tradeAccept(d)
 	w:tradeAccept(r)
 	w:advance(1)
@@ -2217,7 +2224,7 @@ test("auto-leave: not when the rider was in that group before the ride", functio
 	w:advance(1)
 	rideToArrived(w, d, r)
 	w:openTrade(d, r)
-	w:tradeMoney(r, 5000)
+	w:tradeMoney(r, 10000)
 	w:tradeAccept(d)
 	w:tradeAccept(r)
 	w:advance(6)
@@ -2239,23 +2246,24 @@ test("pay (W.PayFare): Forever forbids addons gold in trades, so it says what to
 	okp, line = r.W.PayFare()
 	w.hardware = nil
 	ok(okp, "guided: " .. tostring(line))
-	ok(tostring(line):find("50 in silver", 1, true), "says exactly what to type: " .. tostring(line))
+	ok(tostring(line):find("1 in gold", 1, true), "says exactly what to type: " .. tostring(line))
 	local t = w:player(TESTCHAR).trade
 	eq(t.money[TESTCHAR], 0, "nothing put in the trade by the addon")
 	-- the rider types it and clicks Trade
-	t.money[TESTCHAR] = 5000
+	t.money[TESTCHAR] = 10000
 	w:tradeAccept(r)
 	w:tradeAccept(d)
 	w:advance(2)
 	eq(rideState(r), "done")
-	eq(w:player(TESTCHAR).money, 95000)
+	eq(w:player(TESTCHAR).money, 90000)
 	clean(w)
-	-- not enough gold
+	-- not enough gold (3.0.0: any more, for without it nobody is asked)
 	local w2 = newWorld()
 	local d2 = driver(w2)
-	local r2 = rider(w2, TESTCHAR, { money = 3000 })
+	local r2 = rider(w2, TESTCHAR)
 	settle(w2)
 	rideToArrived(w2, d2, r2)
+	w2:player(TESTCHAR).money = 3000
 	w2:openTrade(d2, r2)
 	w2:advance(0.5)
 	w2.hardware = r2
@@ -2376,7 +2384,7 @@ test("a queue change alone does not beat the 5 s beacon coalesce", function()
 	for i = 1, 4 do
 		local n = "Queue Guy" .. string.char(96 + i)
 		w:addBot(n)
-		w:inject(n, "R~1~ABCDE" .. string.char(64 + i) .. "~Ratchet~5000", "WHISPER", d)
+		w:inject(n, "R~1~ABCDE" .. string.char(64 + i) .. "~Ratchet~10000", "WHISPER", d)
 		w:advance(0.5)
 	end
 	w:advance(3)

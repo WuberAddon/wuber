@@ -1,0 +1,243 @@
+-- tests/v3_slots_eats/pick_test.lua: which Mage and which goods the buyer's pages put first, and when no order can go out: the button says why
+-- and comes back by itself. Run through tests/run.lua.
+local T = ...
+local test, eq, ok = T.test, T.eq, T.ok
+local X = dofile(T.dir .. "/v3_slots_eats/setup.lua")(T)
+local ORDER, WAIT, INSIDE = "Order \194\183", "Wait ", "Paused: in an instance"
+local UC = { mapID = 1458, x = 0.5, y = 0.5, zone = "Undercity", sub = "" }
+
+-- the names of the list from the top down
+local function names(S)
+	local out = {}
+	for _, n in ipairs({ "Ana", "Cal" }) do
+		local b = X.buttons(S.b, n)[1]
+		if b then out[#out + 1] = { n, b.top } end
+	end
+	table.sort(out, function(a, b) return a[2] > b[2] end)
+	return (out[1] and out[1][1] or "-") .. ", " .. (out[2] and out[2][1] or "-")
+end
+
+test("v3 slots eats pick: a class without mana starts with food, one with mana with water; a Mage without food still brings water", function()
+	local MOST = { WARRIOR = "food", ROGUE = "food", PRIEST = "water", HUNTER = "water" }
+	for class, kind in pairs(MOST) do
+		local S = X.scene({ fee = 5000, buyer = { class = class, money = 5000000 } })
+		X.press(S, S.b, "Order")
+		S.w:advance(1)
+		X.press(S, S.b, ORDER)
+		local o = S.b.W.Eats.MyOrder()
+		eq(#o.rows, 1, class .. ": one kind")
+		eq(S.b.W.Eats.IsConjured(o.rows[1].item), kind, class)
+		eq(o.rows[1].stacks, 1, class .. ": one stack")
+		X.done(S)
+	end
+	local S = X.scene({ fee = 5000, deliver = false })
+	S.m:setBag(X.WATER, 60)
+	X.deliver(S, S.m, 5000, 60, 0)
+	X.open(S, S.b)
+	if X.button(S.b, "Order") and not X.button(S.b, ORDER) then X.press(S, S.b, "Order") end
+	S.w:advance(1)
+	X.press(S, S.b, ORDER)
+	eq(S.b.W.Eats.IsConjured(S.b.W.Eats.MyOrder().rows[1].item), "water", "a Warrior, and no food to have")
+	X.done(S)
+end)
+
+test("v3 slots eats pick: the list is sorted anew each time it is opened, and keeps its places while it is open", function()
+	local S = X.scene({ fee = 5000, two = { fee = 5000, spot = "Undercity" } })
+	eq(names(S), "Ana, Cal", "in Orgrimmar the Mage of Orgrimmar comes first")
+	S.w:move(X.BUYER, UC)
+	S.w:advance(70)
+	eq(names(S), "Ana, Cal", "while the list is open no name moves")
+	S.b.W.UI.Toggle()
+	S.w:advance(1.5)
+	S.b.W.UI.Toggle()
+	S.w:advance(1)
+	X.open(S, S.b)
+	eq(names(S), "Cal, Ana", "opened again in Undercity")
+	S.w:move(X.BUYER, { mapID = 1454, x = 0.5, y = 0.5, zone = "Orgrimmar", sub = "" })
+	S.w:advance(2)
+	X.ride(S, S.b)
+	for _, t in ipairs(S.b.W.UI.state.tabs) do if t.name == "Eats" then S.b:clickOn(t.button) end end
+	S.w:advance(1)
+	eq(names(S), "Ana, Cal", "another tab and back")
+	X.done(S)
+end)
+
+test("v3 slots eats pick: the Mage in the buyer's zone comes before one far away with stronger water", function()
+	local S = X.scene({ fee = 5000, deliver = false, two = { fee = 20000, spot = "Undercity" } })
+	S.m2:setBag(8079, 40)
+	X.deliver(S, S.m, 5000)
+	S.w:advance(65)
+	X.ride(S, S.b)
+	X.open(S, S.b)
+	local list = S.b.W.Mod("UI.Eats.Shop").listed()
+	ok(#list == 2 and (list[2].maxWater or 0) >= (list[1].maxWater or 0), "control: two Mages")
+	eq(names(S), "Ana, Cal", "the one here first")
+	X.press(S, S.b, "Order", 1)
+	ok(X.says(S.b, "Ana") and X.says(S.b, "In your zone"), "and the first button opens her page: " .. X.words(S.b))
+	X.done(S)
+end)
+
+test("v3 slots eats pick: one Mage delivers: her button is the page's gold one; with two there is no gold one", function()
+	local S = X.scene({ fee = 5000 })
+	eq(X.button(S.b, "Order").style, "primary", "one Mage")
+	X.done(S)
+	S = X.scene({ fee = 5000, two = { fee = 5000 } })
+	for _, b in ipairs(X.buttons(S.b, "Order")) do eq(b.f.style, "dark", "two Mages") end
+	X.done(S)
+end)
+
+test("v3 slots eats pick: an order nobody had answered is taken back: the next Mage can be asked at once", function()
+	local S = X.scene({ fee = 5000, two = { fee = 5000 } })
+	X.order(S)
+	S.w:advance(20)
+	X.press(S, S.b, "Cancel")
+	X.press(S, S.b, "Try the next Mage")
+	S.w:advance(1)
+	ok(X.says(S.b, "Cal"), "control: the other Mage's page: " .. X.words(S.b))
+	X.press(S, S.b, ORDER)
+	eq(X.state(S.b), "waiting", "it goes out: " .. X.words(S.b))
+	eq(S.b.W.Eats.MyOrder().mageName:match("^%a+"), "Cal", "to her")
+	eq(#X.sent(S, S.b, "o"), 2, "two orders in all")
+	X.done(S)
+end)
+
+-- Ana's order is taken back a moment ago and the next Mage's page (Cal) is up; Dora delivers too
+local function three()
+	local S = X.scene({ fee = 4000, two = { fee = 5000 } })
+	S.m3 = X.E.mage(S.w, "Dora Lane", {})
+	T.settle(S.w)
+	X.deliver(S, S.m3, 6000) -- (the lower fee comes first in the list: Ana, Cal, Dora)
+	S.w:advance(65)
+	X.order(S)
+	X.press(S, S.b, "Cancel")
+	X.press(S, S.b, "Try the next Mage")
+	S.w:advance(1)
+	ok(X.says(S.b, "Cal") and X.button(S.b, ORDER), "control: Cal's page: " .. X.words(S.b))
+	return S
+end
+local function asked(S) return (tostring(S.b.W.Eats.MyOrder().mageName):match("^%a+")) end
+
+test("v3 slots eats pick: an order that reached nobody passes over the Mage who was just cancelled, to one who is free and not dearer", function()
+	local S = three()
+	X.press(S, S.b, "Change Mage")
+	X.press(S, S.b, "Dora") -- (60s: the fee the buyer has read)
+	S.w:logout(S.m3)
+	X.press(S, S.b, ORDER)
+	S.w:advance(3)
+	eq(X.state(S.b), "waiting", "it goes on by itself: " .. X.words(S.b))
+	eq(asked(S), "Cal", "to the one who is free, not to Ana")
+	eq(#S.m.W.Eats.Offers(), 0, "Ana is not asked again")
+	eq(#S.m2.W.Eats.Offers(), 1, "Cal is asked once")
+	X.done(S)
+end)
+
+test("v3 slots eats pick: \"Try the next Mage\" leads to a Mage who can be asked now; only when there is none, to the one with the wait", function()
+	local S = three()
+	X.press(S, S.b, ORDER)
+	S.w:advance(1)
+	X.press(S, S.m2, "Decline")
+	S.w:advance(2)
+	X.press(S, S.b, "Try the next Mage")
+	S.w:advance(1)
+	ok(X.says(S.b, "Dora") and not X.button(S.b, WAIT), "Dora's page, no wait: " .. X.words(S.b))
+	X.press(S, S.b, ORDER)
+	eq(asked(S), "Dora", "and the order goes out")
+	X.done(S)
+	-- two Mages: the second one declines, the first is the only other one
+	S = X.scene({ fee = 5000, two = { fee = 5000 } })
+	X.order(S)
+	X.press(S, S.b, "Cancel")
+	X.press(S, S.b, "Try the next Mage")
+	S.w:advance(1)
+	X.press(S, S.b, ORDER)
+	S.w:advance(1)
+	X.press(S, S.m2, "Decline")
+	S.w:advance(2)
+	X.press(S, S.b, "Try the next Mage")
+	S.w:advance(1)
+	ok(X.says(S.b, "Ana") and X.button(S.b, WAIT), "her page, with the seconds: " .. X.words(S.b))
+	X.done(S)
+end)
+
+test("v3 slots eats pick: the same Mage again after a cancel: Order is grey, counts the seconds down and comes back by itself", function()
+	for _, answered in ipairs({ false, true }) do
+		local S = X.scene({ fee = 5000 })
+		if answered then X.accepted(S) else X.order(S) end
+		X.press(S, S.b, "Cancel")
+		X.press(S, S.b, "Back") -- (nobody else delivers: the list with her name)
+		X.press(S, S.b, "Ana")
+		local b, said = X.button(S.b, WAIT)
+		ok(b and b.inactive, "a grey button says why: " .. X.words(S.b))
+		ok(not X.button(S.b, ORDER), "and there is no other")
+		local n = tonumber(said:match("%d+"))
+		ok(n and n > 20 and n <= 30, "seconds: " .. said)
+		X.press(S, S.b, WAIT)
+		eq(#X.sent(S, S.b, "o"), 1, "a press sends nothing")
+		S.w:advance(9.5)
+		local _, later = X.button(S.b, WAIT)
+		eq(tonumber(later:match("%d+")), n - 10, "ten seconds later: " .. later)
+		S.w:advance(n - 9)
+		ok(not X.says(S.b, WAIT), "the time is over: " .. X.words(S.b))
+		X.press(S, S.b, ORDER)
+		eq(#X.sent(S, S.b, "o"), 2, "and Order orders")
+		X.done(S)
+	end
+end)
+
+test("v3 slots eats pick: an accepted order that was taken back holds up an order to anybody", function()
+	local S = X.scene({ fee = 5000, two = { fee = 5000 } })
+	X.accepted(S)
+	X.press(S, S.b, "Cancel")
+	local E = S.b.W.Eats
+	local id, why, left = E.PlaceOrder(S.b.W.Key(X.MAGE2), { { item = "w", stacks = 1 } })
+	eq(id, nil, "not yet")
+	eq(why, "wait", "why")
+	ok(left > 20 and left <= 30, "how long: " .. tostring(left))
+	X.done(S)
+end)
+
+test("v3 slots eats pick: inside a dungeon nothing can be ordered, the button says so, and outside it can", function()
+	local S = X.scene({ fee = 5000 })
+	X.sheet(S)
+	local inside, real = true, S.b.env.IsInInstance
+	S.b.env.IsInInstance = function() if inside then return true, "party" end return real() end
+	S.b.W.UI.Refresh(true)
+	S.w:advance(1)
+	local b = X.button(S.b, INSIDE)
+	ok(b and b.inactive and not X.button(S.b, ORDER), "grey, with the reason: " .. X.words(S.b))
+	local id, why = S.b.W.Eats.PlaceOrder(S.b.W.Key(X.MAGE), { { item = "w", stacks = 1 } })
+	eq(id, nil, "nothing goes out")
+	eq(why, "instance", "why")
+	eq(#X.sent(S, S.b, "o"), 0, "no message")
+	inside = false
+	S.b:fire("PLAYER_ENTERING_WORLD", false, false)
+	S.w:advance(1)
+	X.press(S, S.b, ORDER)
+	eq(X.state(S.b), "waiting", "outside: " .. X.words(S.b))
+	X.done(S)
+end)
+
+test("v3 slots eats pick: \"Order again\" pressed inside a dungeon: the line that says why goes when the player is out", function()
+	local S = X.scene({ fee = 5000 })
+	X.accepted(S)
+	X.trade(S, nil, 5000)
+	X.both(S)
+	S.w:advance(8)
+	local inside, real = true, S.b.env.IsInInstance
+	S.b.env.IsInInstance = function() if inside then return true, "party" end return real() end
+	S.b:fire("PLAYER_ENTERING_WORLD", false, false)
+	S.w:advance(1)
+	X.press(S, S.b, "Order again")
+	ok(X.says(S.b, INSIDE), "control: it says why: " .. X.words(S.b))
+	eq(#X.sent(S, S.b, "o"), 1, "nothing goes out")
+	S.b:fire("PLAYER_ENTERING_WORLD", false, false)
+	S.w:advance(1)
+	ok(X.says(S.b, INSIDE), "another loading screen, still inside: it stays")
+	inside = false
+	S.b:fire("PLAYER_ENTERING_WORLD", false, false)
+	S.w:advance(1)
+	ok(not X.says(S.b, INSIDE), "outside it is gone: " .. X.words(S.b))
+	X.press(S, S.b, "Order again")
+	eq(#X.sent(S, S.b, "o"), 2, "and the next press orders")
+	X.done(S)
+end)

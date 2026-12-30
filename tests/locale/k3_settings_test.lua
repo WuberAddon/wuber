@@ -47,6 +47,9 @@ end
 local function openSettings(r, w)
 	r.W.UI.Toggle(true)
 	w:advance(3)
+	r.W.IsWarlock = function() return true end
+	r.W.UI.OpenSettings("driving") -- (3.0.0: its rows are made the first time a driver asks for them)
+	w:advance(1)
 	r.W.UI.OpenSettings()
 	w:advance(1)
 	return r.W.UI.settings, r.W.Mod("UI.Settings.Rows"), r.W.Mod("UI.Settings.Find"), r.W.Mod("UI.Settings.Pages")
@@ -64,13 +67,13 @@ end
 
 local ENGLISH = {
 	listNote = "Note for riders", why = "it has a long number in it",
-	notes = "Wuber won't whisper the same person twice in an hour, and never in combat, in a raid, in an instance or during a ride.",
+	notes = "Wuber won't whisper the same person twice in an hour, and never in combat, in an instance or during a ride.",
 	sending = "What Wuber sends",
 	kw = "privacy limits limit hidden messages message whispers sending sent spam rate how many often chat addon thank thanks",
 	helpTitle = "How Wuber finds drivers",
-	help1 = "Wuber is a radio network. Drivers call out; every Wuber on your realm hears them.",
-	helpFoot = "Nothing here is shared outside the game, and Wuber never sends anything in chat without your click, except the short auto-reply to riders who ask in public and the Messages lines you switch on (Settings can turn the auto-reply off).",
-	section = "Riding", sectionTip = "Size, wide pages, position, tips, updates and Check my game.", hint = "Search settings",
+	help1 = "Nobody there? Click Ping drivers, or Tell me when a driver opens.",
+	helpFoot = "Wuber answers riders and thanks your driver for you. Settings can turn both off.",
+	section = "Riding", sectionTip = "Look, size and Check my game.", hint = "Search settings",
 }
 
 local function expect(got, german, what)
@@ -136,17 +139,17 @@ test("locale k3 settings: sentences, plurals and the keys with two meanings are 
 	eq(Find.summary("driving"), "[de] Badge: [de] none · advert [de] advert: on", "Find: driving line")
 	r.W.Theme.FxLevel = function() return "off" end
 	eq(Find.summary("sound"), "[de] Sound [de] on · effects [de] effects level: off · badges [de] badges: on", "Find: the effects level 'off' has its own key")
+	local advanced = r.W.Advanced
 	r.W.Advanced = function() return true end
 	r.W.db.fold = { narrow = true }
 	ok(Find.summary("window"):find("^%[de%] Size %d+%% · wide pages %[de%] wide pages: off$"), "Find: wide pages 'off' has its own key (" .. Find.summary("window") .. ")")
-	r.W.Advanced = nil
+	r.W.Advanced = advanced
 	-- Rows: the reset toast (plural), the About line
 	Rows.resetDone(2, function() end, "same")
 	w:advance(1)
 	ok(#r:findText("[de] 2 settings reset.", false, true) > 0, "Rows: the reset toast (plural)")
-	eq(Rows.aboutText(), "[de] Wuber " .. tostring(r.W.VERSION or "") .. " · summons on demand · no website, no server.\n/wuber opens this app.", "Rows: the footer")
+	eq(Rows.aboutText(), "[de] Wuber " .. tostring(r.W.VERSION or "") .. " · summons on demand · wuber.io\n/wuber opens this app.", "Rows: the footer")
 	-- Pages
-	eq(Pages.timeFormat(25000), "[de] 3g / hour", "Pages: gold an hour")
 	r.W.PioneerNames = function() return { drivers = { "Ann", "Bob" }, riders = { "Cy" } } end
 	local credits = Pages.creditsText()
 	ok(credits and credits:find("[de] Drivers: Ann, Bob", 1, true) and credits:find("[de] Riders: Cy", 1, true), "Pages: credits")
@@ -154,11 +157,11 @@ test("locale k3 settings: sentences, plurals and the keys with two meanings are 
 	r.W.db.hidden = { a = true, b = true }
 	Rows.btn().key = "F5"
 	r.W.UI.UpdateSettings()
-	eq(st.hiddenRow:GetParent().desc:GetText(), "[de] 2 drivers are hidden.", "Panel: hidden drivers (plural)")
+	eq(st.hiddenRow:GetParent().desc:GetText(), "[de] 2 drivers are blocked.", "Panel: hidden drivers (plural)")
 	eq(st.keyRow.desc:GetText(), "[de] key: On F5", "Panel: the key of the big button has its own key")
 	r.W.db.hidden = { a = true }
 	r.W.UI.UpdateSettings()
-	eq(st.hiddenRow:GetParent().desc:GetText(), "[de] 1 driver is hidden.", "Panel: hidden drivers (one)")
+	eq(st.hiddenRow:GetParent().desc:GetText(), "[de] 1 driver is blocked.", "Panel: hidden drivers (one)")
 	T.clean(w)
 end)
 
@@ -173,14 +176,14 @@ test("locale k3 settings: an English client reads the old English (summary lines
 	eq(Find.summary("driving"), "Badge: none · advert on", "driving line")
 	r.W.Theme.FxLevel = function() return "off" end
 	eq(Find.summary("sound"), "Sound on · effects off · badges on", "sound line")
+	local advanced = r.W.Advanced
 	r.W.Advanced = function() return true end
 	r.W.db.fold = { narrow = true }
 	ok(Find.summary("window"):find("^Size %d+%% · wide pages off$"), "window line (" .. Find.summary("window") .. ")")
-	r.W.Advanced = nil
+	r.W.Advanced = advanced
 	Rows.resetDone(2, function() end, "same")
 	w:advance(1)
 	ok(#r:findText("2 settings reset.", false, true) > 0, "reset toast")
-	eq(Pages.timeFormat(25000), "3g / hour", "gold an hour")
 	Rows.btn().key = "F5"
 	r.W.UI.UpdateSettings()
 	eq(st.keyRow.desc:GetText(), "On F5", "the key row")

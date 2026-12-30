@@ -72,24 +72,27 @@ function X.install(L, W)
 				wait = fbase.wait,
 				maxWait = fbase.maxWait,
 				ready = fbase.ready,
-				post = fbase.post,
+				post = function(w)
+					local r = fbase.post(w)
+					if r ~= true then return r end
+					-- (looked at where the big button floats: while the window has only just gone it still stands beside it, where a large size
+					-- can leave no room for this line)
+					w.Drive.Button.Place()
+					local m = w.Driver and w.Mod("UI.Driver.Screens").st.mini
+					if m then m.dirty = true end
+					w.Driver.UpdateMini()
+					return m and m.reply and m.reply:IsShown() and true or "mini reply chip not shown"
+				end,
 				run = function(w)
 					local r = fbase.run(w)
 					if r ~= true then return r end
-					local dr, d = w.Drive, w.Driver
+					local dr = w.Drive
 					local opts = dr.opts and dr.opts() or {}
 					if shotStub(w.db, "advanced", true) == false then return "no shot stub" end
 					shotStub(opts, "autoReply", on)
 					shotStub(opts, "autoInvite", true)
 					shotStub(opts, "watchPublic", not blocked)
 					shotStub(opts, "whisperMode", "auto")
-					local scr = w.Mod and w.Mod("UI.Driver.Screens")
-					local m = scr and scr.st and scr.st.mini
-					if m then m.dirty = true end
-					if type(d.UpdateMini) == "function" then d.UpdateMini() end
-					if not (m and m.reply and m.reply:IsShown()) then
-						return "mini reply chip not shown"
-					end
 					return true
 				end,
 			})

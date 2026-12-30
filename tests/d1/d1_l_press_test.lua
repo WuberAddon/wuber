@@ -2,7 +2,7 @@
 -- and the one soft click on mouse down; no click handler adds a second; A.Tap scales nothing.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
-local CLICK = 856
+local CLICK = "Interface\\AddOns\\Wuber\\Media\\sound\\tap.ogg"
 
 local function clicks(c, from)
 	local n = 0
@@ -15,6 +15,7 @@ local function colourOf(fill)
 	local tex = fill
 	if type(fill.parts) == "table" then
 		local _, t = next(fill.parts)
+		if not t then return { unpack(fill.colour) } end -- (a row's clear fill: nothing is drawn before it first has a colour)
 		tex = t
 	end
 	local r, g, b, a = tex:GetVertexColor()
@@ -314,6 +315,7 @@ local function textOf(f)
 	return s
 end
 local function off(f)
+	if f.wuberDrawn and f.controls and f.onClick == nil and f.onHold == nil then return true end -- (3.0.0) a T.ItemRow with nothing to click: it only has a tip
 	if f.inactive or f.disabled then return true end
 	return f.IsEnabled and f:IsEnabled() == false
 end

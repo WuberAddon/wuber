@@ -349,21 +349,37 @@ local W_SINKS = { "SendChannel", "SendTo", "SendRoute", "SendBeacon", "Ping", "I
 	"CheckMilestones", "CommunityCheck", "CheckChannel", "SetDriving", "RiderBooked",
 	-- (a whisper round picks the tour's demo drivers and sends its questions a step apart: one started near the end of the tour
 	-- sent its later ones after W.SendTo was put back, a real whisper to a made-up name; tests/lab/tour_round_test.lua)
-	"WhisperRound" }
+	"WhisperRound",
+	-- (3.0.0) a message on one named channel of Wuber's (Net.Channels' tests, Net.ChannelSpread's questions)
+	"SendChannelOn",
+	-- (3.0.0) a driver's page opened: "what does flying there cost?" goes to that driver past W.SendTo, straight into the queue, so
+	-- a made-up driver was whispered to when the tour gave the queue back (tests/lab/tour_late_sends_test.lua)
+	"AskFlight" }
 local DR_SINKS = { "Send", "Whisper", "Ring", "BellAlert", "Tick", "QueueTick", "RaidTick", "OwingTick", "OfferTick", "PumpInvites",
 	"PumpChat", "PumpTrade", "Invite", "HandLead", "LeadFix", "SyncNow", "SyncOut", "SyncStates", "Hello", "SendConfig",
 	"SendService", "SendBlocklist", "SendCrew", "OfferCrew", "AnswerOffer", "CheckAdvert", "MarkAdvert", "RaidAsk", "RaidCancel",
 	"MarkPaid", "LogRide", "LogTeamRide", "LogRaid", "LogAsk", "LogNet", "LogRivals", "SetOpen", "SetPaused", "OpenBox", "Alert",
-	"Request", "Lead", "Apply", "SyncRoster", "Do", "StartTeam", "ShardsChanged" }
+	"Request", "Lead", "Apply", "SyncRoster", "Do", "StartTeam", "ShardsChanged",
+	-- (3.0.0) the other ways to a player: a second invite, the crew's whispers and lists, the lines in chat
+	"InviteAgain", "InviteMissingCrew", "CrewWhisper", "SendBulk", "TryLine", "TryReply", "ManualReply" }
 -- (2.8.3) Wuber Eats' "any Mages?" ask: the tour opens Ride home and the order screen, each an opening of Wuber Eats. With
 -- W.SendChannel dropped the ask found no channel and tried again every 2 s, and a try after the tour had put W.SendChannel
 -- back went out for real (hosted l26 lab auto coverage, parts 1, 3 and 4: "E~1~e1~a~H"; tests/lab/tour_eats_ask_test.lua)
 local EATS_SINKS = { "AskMages", "SendAsk" }
+-- (3.0.0) A call the game answers for a player (W.Try's names: an invite, a yes to one, a trade, a chat line, leaving a group):
+-- never made by the tour. "comm" is not here: it is the crew's own queue, held as a whole (DR_HOLD), and a refusal would lose
+-- a real message that waits in it.
+local NO_TRY = { accept = true, decline = true, leave = true, invite = true, promote = true, chat = true, bell = true, trade = true,
+	["trade-open"] = true, ["trade-close"] = true }
+-- (3.0.0) No channel is joined because the tour has opened Wuber's window: a rider's open window looks for drivers on more of
+-- Wuber's channels (Net.ChannelSpread), and every such join is a real one. Their ticks go on after the tour.
+local CHANNEL_SINKS = { { "Net.ChannelSpread", "tick" }, { "Net.ChannelSlots", "tick" } }
+local CHANNEL_HOLD = { "Net.Base", "holdGameNumbers" } -- (answers "not now" to every other join)
 -- held while the tour runs (real messages already queued go after it)
 local W_HOLD = { "FlushQueue" }
 local DR_HOLD = { "FlushComm" }
 -- no toasts or celebration cards over the shots
-local UI_SINKS = { "Toast", "Celebrate", "ShowNextPop", "MaybeSize" } -- (2.9.0) MaybeSize: the size card (a scene shows it itself)
+local UI_SINKS = { "Toast", "Celebrate", "ShowNextPop" }
 
 -- game events Wuber does not hear while the tour runs
 -- (review) and a real trade or summon: Wuber holds demo data while the tour runs, so it must not see
@@ -398,25 +414,86 @@ local function ownReal(event, ...)
 	return true
 end
 
+-- (3.0.0) What the tour starts and the game runs later. A timer born in the tour (W.After, W.Every) can come due after its end,
+-- with every sender back: such a one has sent a real message for made-up people twice (WhisperRound, AskMages above). So each
+-- function that Wuber hands to a timer in a tour is remembered as the tour's own: run within LATE seconds after the end it finds
+-- the senders shut for as long as it runs, and so do the timers it starts itself. A timer from before the tour is never touched.
+L.PHOTO_LATE = 90
+local muffling = false
+local function handlesOf(W)
+	local out = {}
+	local function loaded(name) return fn(W, "Mod") and type(W.modules) == "table" and W.modules[name] and W.Mod(name) or nil end
+	local function all(tbl, names)
+		if type(tbl) ~= "table" then return end
+		for _, n in ipairs(names) do if fn(tbl, n) then out[#out + 1] = { tbl, n, sink } end end
+	end
+	all(W, W_SINKS)
+	all(W.Drive, DR_SINKS)
+	all(W.Eats, EATS_SINKS)
+	if fn(W, "Try") then
+		local try = W.Try
+		out[#out + 1] = { W, "Try", function(cap, ...)
+			if NO_TRY[cap] then return false end
+			return try(cap, ...)
+		end }
+	end
+	for _, c in ipairs(CHANNEL_SINKS) do
+		local mod = loaded(c[1])
+		if fn(mod, c[2]) then out[#out + 1] = { mod, c[2], sink } end
+	end
+	local base = loaded(CHANNEL_HOLD[1])
+	if fn(base, CHANNEL_HOLD[2]) then out[#out + 1] = { base, CHANNEL_HOLD[2], function() return true end } end
+	return out
+end
+
+local function own(late, W, f)
+	if type(f) ~= "function" then return f end
+	return function(...)
+		if not late.till or muffling or now() > late.till then return f(...) end
+		local kept = {}
+		for _, h in ipairs(handlesOf(W)) do
+			kept[#kept + 1] = { h[1], h[2], h[1][h[2]], h[3] }
+			h[1][h[2]] = h[3]
+		end
+		for _, name in ipairs({ "After", "Every" }) do
+			local start = W[name]
+			if type(start) == "function" then
+				local mine = function(delay, g) return start(delay, own(late, W, g)) end
+				kept[#kept + 1] = { W, name, start, mine }
+				W[name] = mine
+			end
+		end
+		muffling = true
+		local ok, err = pcall(f, ...)
+		muffling = false
+		for i = #kept, 1, -1 do
+			local k = kept[i]
+			if k[1][k[2]] == k[4] then k[1][k[2]] = k[3] end
+		end
+		late.n = (late.n or 0) + 1
+		if not ok then error(err, 0) end -- (Wuber's own timer reports it, as always)
+	end
+end
+
 local function quiet(W)
 	local DR = W.Drive
-	for _, n in ipairs(W_SINKS) do if fn(W, n) then stub(W, n, sink) end end
-	for _, n in ipairs(W_HOLD) do if fn(W, n) then stub(W, n, sink) end end
-	if type(W.Eats) == "table" then
-		for _, n in ipairs(EATS_SINKS) do if fn(W.Eats, n) then stub(W.Eats, n, sink) end end
+	local late = {}
+	tour.late = late
+	for _, name in ipairs({ "After", "Every" }) do
+		local start = W[name]
+		if type(start) == "function" then stub(W, name, function(delay, f) return start(delay, own(late, W, f)) end) end
 	end
+	for _, h in ipairs(handlesOf(W)) do stub(h[1], h[2], h[3]) end
+	for _, n in ipairs(W_HOLD) do if fn(W, n) then stub(W, n, sink) end end
 	if type(DR) == "table" then
-		for _, n in ipairs(DR_SINKS) do if fn(DR, n) then stub(DR, n, sink) end end
 		for _, n in ipairs(DR_HOLD) do if fn(DR, n) then stub(DR, n, sink) end end
 	end
 	if type(W.UI) == "table" then
 		for _, n in ipairs(UI_SINKS) do if fn(W.UI, n) then stub(W.UI, n, function() end) end end
 	end
-	-- (2.9.0) the size card up from before the tour goes away for it (UI.MaybeSize, sunk above, brings it back after)
-	local coach = fn(W, "Mod") and W.Mod("UI.Coach") or nil
-	if type(coach) == "table" and fn(coach, "hideSize") then pcall(coach.hideSize, false) end
 	local bird = fn(W, "Mod") and W.Mod("UI.Bird") or nil
-	if type(bird) == "table" and fn(bird, "ShowHelperNudge") then stub(bird, "ShowHelperNudge", function() return true end) end
+	-- (3.0.0) the row with the server type question on Ride home: not in a tour's pictures
+	if type(bird) == "table" and fn(bird, "RealmAskWhy") then stub(bird, "RealmAskWhy", function() return "tour" end) end
 	if type(W.net) == "table" then stub(W.net, "rejoined", true) end
 	-- incoming: Wuber's one event frame skips chat, addon messages, invites and summons
 	local f = W.frame
@@ -635,6 +712,10 @@ local function calm(W, view)
 	local st = W.UI.state
 	if type(st) == "table" and num(st.animUntil) and st.animUntil > now() then return false, "an animation" end
 	if fn(win, "GetAlpha") and (num(win:GetAlpha()) or 1) < 0.99 then return false, "the window's fade" end
+	-- (3.0.0) Trips' time saved slows down as it counts up: near its end two looks read the same number, and it is not the last one
+	local hero = type(W.UI.trips) == "table" and W.UI.trips.hero
+	if type(hero) == "table" and num(hero.counting) and hero.big and fn(W.UI, "TripsHM") and fn(hero, "IsVisible") and hero:IsVisible()
+		and hero.big:GetText() ~= W.UI.TripsHM(hero.counting) then return false, "a number still counting" end
 	return true
 end
 L.PhotoCalm = calm
@@ -859,6 +940,7 @@ local function step(myGen, i)
 	end
 	if e.twin and tour.failed[s.id] then return skip("its folded shot was skipped") end
 	if L.PhotoReset then pcall(L.PhotoReset, W) end
+	if (s.side == "rider" or s.side == "settings") and L.PhotoRiderShot then pcall(L.PhotoRiderShot, W) end
 	pcall(centre, W)
 	pcall(foldFor, W, e.view)
 	local ok, res = pcall(s.run, W, e.view)
@@ -1034,6 +1116,7 @@ finish = function(reason)
 	pcall(unquiet, W)
 	savedHook = nil
 	unstubAll()
+	if t.late then t.late.till = now() + L.PHOTO_LATE end -- (what the tour's own timers still do is not sent)
 	local okDb, errDb = pcall(function()
 		restore(t.db)
 		if rawget(_G, "WuberDB") ~= t.db.ref then _G.WuberDB = t.db.ref end

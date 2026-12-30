@@ -10,12 +10,21 @@
 --     hardware event of that client was under way (w.hardware), and the time of each client's last hardware event.
 --   * the small readers the promises share: visible Wuber widgets, button labels, money strings, the screen's name.
 -- Nothing here changes addon behaviour; the only writes are to the harness objects (instance fields on w and the clients).
+--
+-- The watch is on from the moment somebody asks for this file (H.huntWatch), and tests/run.lua turns it off before every test: it
+-- notes every message of a world for as long as the world lives, so a test after the hunt in the same process paid for a log that
+-- nobody reads (about 550 KB over the six hours of tests/speed/longrun_mem_driver_test.lua, which then broke its 1 MB).
 local U = {}
-if rawget(_G, "__HUNT_UNIVERSAL_UTIL") then return rawget(_G, "__HUNT_UNIVERSAL_UTIL") end
+if rawget(_G, "__HUNT_UNIVERSAL_UTIL") then
+	U = rawget(_G, "__HUNT_UNIVERSAL_UTIL")
+	U.H.huntWatch = true
+	return U
+end
 rawset(_G, "__HUNT_UNIVERSAL_UTIL", U)
 
 package.path = "tests/?.lua;" .. package.path
 local H = require("harness")
+H.huntWatch = true
 U.H, U.S = H, H.state
 local S = H.state
 
@@ -37,8 +46,8 @@ U.HUNT_ALLOW = {
 	-- the big Drive BUTTON (not its console list) lifted above the opened-out phone when no clear place is left beside it:
 	-- the documented fallback (Drive/Button.lua 340-344, 434-440). The console list over the phone stays reported (HUNT-92).
 	{ kind = "windows", key = "^WuberDriveButton over WuberFrame$", reason = "no clear place beside the opened-out phone: the big button goes above it (Drive/Button.lua, BRIEF18)" },
-	-- Finding your driver: the route pill sits over the radar's top left corner on purpose (Rider/Confirm.lua:641, "the route header")
-	{ kind = "boxes", key = "^Booking%.lua:%d+.- over Confirm%.lua:%d+", reason = "Finding your driver: the route pill lies over the radar's corner on purpose (Confirm.lua:641)" },
+	-- Finding your driver: the route pill sits over the radar's top left corner on purpose (Rider/Ride.lua buildFinding, "the route header")
+	{ kind = "boxes", screen = "^confirm", key = "^Booking%.lua:%d+.- over Ride%.lua:%d+ Frame", reason = "Finding your driver: the route pill lies over the radar's corner on purpose (Ride.lua buildFinding)" },
 	-- a route pill's words sit under its opaque pill, which hides the map pin they seem to straddle (the pill over the pin is allowed in allow.lua)
 	{ kind = "straddle", key = "^Booking%.lua:%d+.- straddles HomeMap%.lua:%d+", reason = "the route pill is opaque and lies over the map strip on purpose: only a pin's edge peeks out" },
 	-- the ride screen's big title ("Time to pay", "You've arrived") is drawn over the map strip on purpose (Rider/Ride.lua:261-278)
@@ -51,7 +60,6 @@ U.HUNT_ALLOW = {
 	-- /wuber bug is a window of its own (DIALOG): the other order of the pair allow.lua lets sit over the phone
 	-- (2.4 judge rulings, universal.layout) each entry below is one frame, one kind of hit, one state
 	{ kind = "windows", key = "^WuberFrame over WuberFlightPins$", reason = "WuberFlightPins is a holder of price tags lying on the game's own flight map (FlightPins.lua:141): the phone over the game's map covers tags, the world under a window" },
-	{ kind = "windows", key = "^WuberNewsCard over WuberFlightPins$", reason = "WuberFlightPins is a holder of price tags lying on the game's own flight map (FlightPins.lua:141): the What's new card over the game's map covers tags, the world under a window" },
 	-- (2.4.2 merge) hunt's "Report a bug over the Ride page's button" allowance (job 097) is left out: it masks E3b-01, a real
 	-- regression the guard tests/v24/e3b11c_layout_allow_test.lua keeps failing
 	{ kind = "boxes", key = "^Confirm%.lua:648", detail = "half over Confirm%.lua:697", reason = "Finding your driver: the level chip lies at the corner of the radar's empty square holder (Confirm.lua:697); the rings are round and do not reach it" },
@@ -69,11 +77,11 @@ U.HUNT_ALLOW = {
 	{ kind = "windows", key = " over WuberBug$", reason = "the /wuber bug window is a window of its own; the phone's or the button's top layers lie over it (the other order of an allowed pair)" },
 	-- F033: the splash screen (Phone.lua:51-69) covers the whole window on purpose while it plays
 	{ kind = "chrome", key = "^Phone%.lua:%d+ Frame", what = "Summons, on demand", reason = "the splash screen covers the whole window on purpose while it plays (Phone.lua:51-69)" },
-	-- F037-F042, F049: Finding your driver (Confirm.lua:698 radar) shares Fold.Page() == "confirm", so allow.lua's ^finding rules do not match in the hunt
-	{ kind = "boxes", screen = "^confirm", key = "^Confirm%.lua:%d+%(Widgets%.lua%) Frame over Confirm%.lua:%d+ Frame", reason = "Waiting for the driver: the rider level chip sits at the top right corner of the radar's square holder on purpose (allow.lua:27)" },
-	{ kind = "boxes", screen = "^confirm", key = "^Window%.lua:%d+%(Widgets%.lua%) Button over Confirm%.lua:%d+ Frame", reason = "Waiting for the driver: the window's round buttons lie over the top right corner of the radar's square holder on purpose (allow.lua:37)" },
-	{ kind = "boxes", screen = "^confirm", key = "^Phone%.lua:%d+ Button over Confirm%.lua:%d+ Frame", reason = "Waiting for the driver: the window's fold button lies over the top right corner of the radar's square holder on purpose (allow.lua:37)" },
-	{ kind = "chrome", screen = "^confirm", key = "^Confirm%.lua:%d+ Frame", reason = "Waiting for the driver: the radar's square holder lies under the header's corner on purpose (allow.lua:38)" },
+	-- F037-F042, F049: Finding your driver (Ride.lua buildFinding: the radar) shares Fold.Page() == "confirm", so allow.lua's ^finding rules do not match in the hunt
+	{ kind = "boxes", screen = "^confirm", key = "^Booking%.lua:%d+%(Widgets%.lua%) Frame over Ride%.lua:%d+ Frame", reason = "Waiting for the driver: the rider level chip sits at the top right corner of the radar's square holder on purpose (allow.lua:27)" },
+	{ kind = "boxes", screen = "^confirm", key = "^Window%.lua:%d+%(Widgets%.lua%) Button over Ride%.lua:%d+ Frame", reason = "Waiting for the driver: the window's round buttons lie over the top right corner of the radar's square holder on purpose (allow.lua:37)" },
+	{ kind = "boxes", screen = "^confirm", key = "^Phone%.lua:%d+ Button over Ride%.lua:%d+ Frame", reason = "Waiting for the driver: the window's fold button lies over the top right corner of the radar's square holder on purpose (allow.lua:37)" },
+	{ kind = "chrome", screen = "^confirm", key = "^Ride%.lua:%d+ Frame", reason = "Waiting for the driver: the radar's square holder lies under the header's corner on purpose (allow.lua:38)" },
 }
 
 -- Rounding of what the layout engine scanned. tests/layout/engine.lua drops a box that lies whole under another only with a slop
@@ -141,9 +149,22 @@ function U.sides(h)
 	return nil
 end
 
+-- the card in UI/InFlight.lua that stands over the game for a while, by its frame: the Helper's address to copy.
+-- obj: a piece of a card, never the card's own frame
+local SELF_CARDS = { WuberHelperCopyBox = true }
+function U.onSelfCard(obj)
+	local p = S[obj].parent
+	while p do
+		if SELF_CARDS[S[p].name or ""] then return true end
+		p = S[p].parent
+	end
+	return false
+end
+
 -- the files of Wuber/FX (read from the TOC once): effects that play over the window for a moment
+-- c: the client whose piece has this name (E.nameOf)
 local fxFiles
-function U.fxOwned(name)
+function U.fxOwned(name, c)
 	if not fxFiles then
 		fxFiles = {}
 		local f = io.open(tostring(H.ADDONS.Wuber) .. "/Wuber.toc", "r")
@@ -160,7 +181,12 @@ function U.fxOwned(name)
 	end
 	-- toasts and the bird card are the same kind of thing: a card that shows over the window for a few seconds (the bird card
 	-- fades in 0.2 s, stays 6 s, fades out: UI/Bird.lua header)
-	return name:find("^Toasts%.lua:") ~= nil or name:find("^Bird%.lua:") ~= nil
+	if name:find("^Toasts%.lua:") or name:find("^Bird%.lua:") then return true end
+	if not name:find("^InFlight%.lua:") then return false end
+	for _, o in ipairs(c.widgets) do
+		if S[o].shown and U.onSelfCard(o) and E.nameOf(o) == name then return true end
+	end
+	return false
 end
 
 -- the first-open coach card and the tip card with their ring (UI/Coach.lua, UI/Tips.lua): meant to lie over what they explain
@@ -390,6 +416,7 @@ function U.install()
 		U.wrapped = true
 		local NewWorld = H.NewWorld
 		H.NewWorld = function(...)
+			if not H.huntWatch then return NewWorld(...) end -- not a world of the hunt
 			U.install() -- the tagger is (re)installed before this world creates a client
 			return watchWorld(NewWorld(...))
 		end

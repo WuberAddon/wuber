@@ -1,4 +1,4 @@
--- Layout scene of Group Finder group D: nobody online, a usual place (Pin a bounty), the tallest Group Finder card (search row
+-- Layout scene of Group Finder group D: nobody online, a usual place (Ask for a summon), the tallest Group Finder card (search row
 -- with its reason, the 999 count line): the card goes under the stack, the bounty stays in the page. Installed by
 -- tests/layout/extra_screens.lua at its end, so it works alone (--screen home_gf_empty_tall) and in a whole sweep.
 local X = {}
@@ -41,7 +41,7 @@ function X.install(L, W)
 		L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = e
 		added[#added + 1] = id
 	end
-	scene("home_gf_empty_tall", "home_empty", "Rider home, nobody online, usual place: the tallest Group Finder card goes under the stack, Pin a bounty stays in the page", { count = 999, pending = true, usual = "Ironforge" })
+	scene("home_gf_empty_tall", "home_empty", "Rider home, nobody online, usual place: the tallest Group Finder card goes under the stack, Ask for a summon stays in the page", { count = 999, pending = true, usual = "Ironforge" })
 	return added
 end
 

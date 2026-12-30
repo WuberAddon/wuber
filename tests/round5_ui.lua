@@ -74,6 +74,8 @@ test("r5 ui: scenario 7: the rider is told to pay Bea (the summoner), on the Fou
 	ok(not has(r, "Trade Mia", true), "not 'Trade Mia'")
 	-- the trade opens: the gold strip under it names the payee and says what to type
 	r.W.ride.state = "paying"
+	do local real, who = r.env.UnitName, r.W.ride.payee -- (the game knows who the trade is with)
+		r.env.UnitName = function(u, ...) if tostring(u):lower() == "npc" then return who end return real(u, ...) end end
 	H.state[r.env.TradeFrame].shown = true
 	r.W.tradeOpen = true
 	r.W.Fire("RIDE")
@@ -107,7 +109,7 @@ test("r5 ui: scenario 7: the driver card on Home says who summons (the beacon's 
 	clean(w)
 end)
 
-test("r5 ui: scenario 7: the Ride tab shows Request a summon while my raid runs raid summons", function()
+test("r5 ui: scenario 7: the Ride tab shows Summon me while my raid runs raid summons", function()
 	local w = newWorld()
 	local r = T.rider(w, T.TESTCHAR)
 	w:advance(15)
@@ -116,18 +118,18 @@ test("r5 ui: scenario 7: the Ride tab shows Request a summon while my raid runs 
 	local asked = 0
 	local here = nil
 	DR.RaidHere = function() return here end
-	DR.RaidAsk = function() asked = asked + 1 here.queued, here.position = true, 2 return true end
+	DR.RaidAsk = function() asked = asked + 1 here.queued, here.position = true, 2 r.W.Fire("DRIVE_RAID") return true end
 	DR.RaidCancel = function() here.queued = false end
 	r.W.UI.Show("home")
 	w:advance(3)
-	ok(not has(r, "Request a summon", true), "no raid: no button")
+	ok(not has(r, "Summon me", true), "no raid: no button")
 	here = { runner = "Dru Lead", summoners = { BEA }, place = "Orgrimmar" }
 	r.W.Fire("DRIVE_RAID")
 	r.W.UI.Refresh(true)
 	w:advance(1)
-	ok(has(r, "Request a summon", true), "the button: " .. texts(r))
+	ok(has(r, "Summon me", true), "the button: " .. texts(r))
 	-- asking is the screen's one main button at the foot (the raid card has no gold button of its own)
-	r:click(r:clickable(r:findText("Request a summon", false, true)[1]))
+	r:click(r:clickable(r:findText("Summon me", false, true)[1]))
 	w:advance(1)
 	eq(asked, 1, "DR.RaidAsk once")
 	ok(has(r, "You're on the summon list", true) and has(r, "2nd in line", true), "queued: " .. texts(r))
@@ -141,42 +143,44 @@ end)
 -- Scenario 3 (UI): a non-Warlock runner with no summoner
 ---------------------------------------------------------------------------
 
-test("r5 ui: scenario 3: a Mage runs the service: welcome, wizard (Just me off), Readiness red, not open", function()
+test("r5 ui: scenario 3: a Mage without a Warlock: one page says what is missing, its button fills in /invite, and nothing opens", function()
 	local w = newWorld()
 	local m = T.rider(w, MIA, { class = "MAGE" })
 	w:advance(15)
 	openTab(m)
-	ok(has(m, "Run a summoning service", true), "welcome: " .. texts(m))
+	ok(has(m, "You need a Warlock", true), "the page: " .. texts(m))
 	ok(not has(m, "Only Warlocks", true), "no 'Only Warlocks can drive'")
-	m:clickText("Set up driving")
-	w:advance(1)
 	local wz = m.W.UI.drive.wizard
-	ok(wz and wz.step == 1, "wizard step 1")
-	ok(has(m, "A Warlock friend", true) and has(m, "My other account", true), "non-Warlock choices (word rule): " .. texts(m))
-	m:clickOn(wz.choices[1]) -- Just me: off
-	w:advance(0.5)
-	eq(wz.choice, nil, "Just me can't be picked")
-	m:clickText("A Warlock friend")
-	m:clickOn(wz.next)
+	ok(wz and wz.step == 1 and wz.main:IsVisible(), "with its one button")
+	eq(m.W.Drive.SetOpen(true), false, "not open without somebody who summons")
+	m:clickText("Invite a friend")
 	w:advance(1)
-	eq(wz.step, 2, "pick your crew")
-	m:clickOn(wz.skip) -- Skip for now (a link now, Design 2)
+	eq(m.chatBox, "/invite ", "the player types who")
+	ok(m.W.Drive.IsOpen() ~= true, "still not open on the network")
+	eq(#T.msgs(w, "D", MIA), 0, "no beacon")
+	clean(w)
+end)
+
+test("r5 ui: scenario 3: a Mage with a crew that has no Warlock: the Ready card says it, and Open is refused", function()
+	local w = newWorld()
+	local m = T.rider(w, MIA, { class = "MAGE" })
+	w:addBot("Wim Mage", { spot = "Undercity", class = "MAGE" })
+	w:addBot("Zoe Mage", { spot = "Undercity", class = "MAGE" })
+	w:advance(15)
+	w:group({ MIA, "Wim Mage", "Zoe Mage" })
+	m.W.Drive.SetRunner(true)
+	for _, n in ipairs({ "Wim Mage", "Zoe Mage" }) do m.W.Drive.AddPlainHelper(n) end
+	m.W.Char().wizard = true
+	m.W.SetAdvanced(true)
+	openTab(m)
 	w:advance(1)
-	eq(wz.step, 3, "who summons")
-	ok(has(m, "Who summons?", true), "step 3 title: " .. texts(m))
-	ok(has(m, "No Warlock in your crew yet", true), "says nobody can cast: " .. texts(m))
-	m:clickOn(wz.next) -- Done
-	w:advance(1.5)
-	eq(m.W.Drive.Role(), "driver", "a runner now")
+	eq(m.W.Drive.Role(), "driver", "a runner")
 	eq(m.W.Driver.ui.mode, "console", "the console")
-	local ready = m.W.Driver.ui.console.ready
-	ok(ready:IsShown(), "the Ready card")
-	ok(has(m, "Choose who summons", true), "red line: " .. texts(m))
-	ok(m.W.Drive.IsOpen() ~= true, "not open")
-	-- Open is refused while nobody can cast
+	ok(m.W.Driver.ui.console.ready:IsShown(), "the Ready card")
+	ok(has(m, "You need a Warlock", true), "red line: " .. texts(m))
 	m:clickOn(m.W.Driver.ui.console.open)
 	w:advance(3)
-	ok(m.W.Drive.IsOpen() ~= true, "still not open on the network")
+	ok(m.W.Drive.IsOpen() ~= true, "not open on the network")
 	eq(#T.msgs(w, "D", MIA), 0, "no beacon")
 	clean(w)
 end)
@@ -187,6 +191,8 @@ test("r5 ui: wizard step 3 orders the summoners (ticks and arrows) and saves the
 	w:advance(15)
 	local DR = a.W.Drive
 	a.W.Char().wizard = true
+	DR.SetOpt("chooseCaster", true) -- (3.0.0: the page is there only with "Choose who summons" on)
+	a.W.Char().summoners = {}
 	-- the crew: two Warlocks (one without Wuber)
 	local ch = a.W.Char()
 	ch.crew = { { name = BEA, role = "lock", app = true }, { name = "Cal Brown", role = "lock", app = false } }
@@ -214,7 +220,7 @@ test("r5 ui: wizard step 3 orders the summoners (ticks and arrows) and saves the
 	a:clickOn(bea.up)
 	w:advance(0.5)
 	eq(saved[1], key(BEA), "Bea casts first")
-	ok(has(a, "main caster", true), texts(a))
+	ok(has(a, "summons first", true), texts(a))
 	ok(has(a, "no Wuber", true), "the no-Wuber Warlock is marked: " .. texts(a))
 	clean(w)
 end)
@@ -266,7 +272,9 @@ test("r5 ui: scenario 6: the Sell / Raid header switches to the raid console (St
 	eq(st.mode, "raid", "DR.SetMode('raid')")
 	ok(has(d, "Start", true), "Start pill: " .. texts(d))
 	ok(not v.advert:IsShown(), "no Advertise in raid mode")
-	ok(has(d, "Summoned tonight: 14", true) and has(d, "summoned tonight", true), "tonight: " .. texts(d))
+	-- (3.0.0) on the page in full, and short on the status line, which is always one line
+	ok(has(d, "Summoned tonight: 14", true), "tonight: " .. texts(d))
+	ok(v.status.gold:IsVisible() and v.status.gold:GetText() == "14" and v.status.rides:GetText() == "today", "and on the line: " .. texts(d))
 	ok(has(d, "no Wuber", true), "the summoner strip marks Cal: " .. texts(d))
 	ok(has(d, "summoning (Bea)", true), "a claimed raider: " .. texts(d))
 	ok(has(d, "Not here (2)", true), "Not here: " .. texts(d))
@@ -369,9 +377,9 @@ test("r5 ui: two stations: filter chips and station chips on the queue, the Stat
 	-- the Crew screen's Stations card, with the switch
 	a.W.UI.ShowDrive("crew")
 	w:advance(1)
-	ok(has(a, "Stations", true) and has(a, "riders bring a friend", true), texts(a))
-	local card = a.W.UI.drive.screens.crew.stCard
-	a:clickOn(card.rows.list[2].toggle)
+	ok(has(a, "Stations", true) and has(a, "riders bring a clicker", true), texts(a))
+	local card = a.W.UI.drive.screens.crew.stations
+	a:clickOn(card:Row("Orgrimmar").toggle)
 	eq(off.Orgrimmar, true, "Orgrimmar switched off")
 	clean(w)
 end)
@@ -399,16 +407,18 @@ end)
 ---------------------------------------------------------------------------
 
 test("r5 ui: Done, unpaid: no victory tick (a quiet grey coin), and the note wraps whole", function()
+	-- (the letters as wide as the game draws them, and its lines: the runner puts the plain ones back before the next test)
+	H.textMetrics = dofile(H.root .. "/tools/preview/textlayout.lua")
 	local w, r = riderWithRide("done", { unpaid = true })
 	r.W.UI.Show("done")
 	w:advance(3)
 	local s = r.W.UI.state.screens.done
 	ok(has(r, "Ride ended", true), texts(r))
-	local tex = H.state[s.mark].texture or ""
-	local l, rr, t, b = s.mark:GetTexCoord()
+	local tex = H.state[s.hero.glyph].texture or ""
+	local l, rr, t, b = s.hero.glyph:GetTexCoord()
 	local c = r.W.Theme.ATLAS.coin
 	ok(tostring(tex):find("icons") and math.abs(l - c[1]) < 1e-4 and math.abs(rr - c[2]) < 1e-4 and math.abs(t - c[3]) < 1e-4 and math.abs(b - c[4]) < 1e-4, "the coin, not the check: " .. tostring(tex))
-	local cr, cg, cb = s.circle:GetVertexColor()
+	local cr, cg, cb = s.hero.disc:GetVertexColor()
 	local ar, ag, ab = r.W.Theme.RGB("accent")
 	ok(not (math.abs(cr - ar) < 0.01 and math.abs(cg - ag) < 0.01 and math.abs(cb - ab) < 0.01), "not the violet victory disc")
 	-- the whole sentence, wrapped (a paragraph tall enough for its lines)
@@ -416,29 +426,32 @@ test("r5 ui: Done, unpaid: no victory tick (a quiet grey coin), and the note wra
 	ok(tostring(H.state[sub].text):find("Not paid, so no level progress.", 1, true) == 1,
 		"the note: " .. tostring(H.state[sub].text))
 	ok(has(r, "Drivers can block riders who don't pay.", true), "and what leaving unpaid risks: " .. texts(r))
-	ok((sub.paraLines or 1) >= 2, "wraps onto two lines: " .. tostring(sub.paraLines))
-	ok(sub:GetHeight() >= (sub.paraLines or 2) * 13, "tall enough: " .. tostring(sub:GetHeight()))
+	-- (3.0.0: an ordinary text of its card, which breaks it at the card's width and grows with it)
+	local lines = sub:GetNumLines()
+	ok(sub:GetWidth() <= s.unpaidCard:GetWidth() + 0.5 and lines >= 2, "wraps onto two lines: " .. lines)
+	ok(sub:GetHeight() >= 2 * 13 and s.unpaidCard:GetHeight() >= sub:GetHeight(), "tall enough: " .. tostring(sub:GetHeight()))
+	ok(not sub:IsTruncated(), "nothing is cut")
 	-- and a paid ride still gets the tick
 	r.W.ride.unpaid = nil
 	r.W.Fire("RIDE")
 	r.W.UI.Refresh(true)
 	w:advance(1)
-	local cl, cr2, ct, cb2 = s.mark:GetTexCoord()
+	local cl, cr2, ct, cb2 = s.hero.glyph:GetTexCoord()
 	local cc = r.W.Theme.ATLAS.check
-	ok(tostring(H.state[s.mark].texture or ""):find("icons")
+	ok(tostring(H.state[s.hero.glyph].texture or ""):find("icons")
 		and math.abs(cl - cc[1]) < 1e-4 and math.abs(cr2 - cc[2]) < 1e-4 and math.abs(ct - cc[3]) < 1e-4 and math.abs(cb2 - cc[4]) < 1e-4, "paid: the check")
 	clean(w)
 end)
 
-test("r5 ui: Confirm, one sheet: 'Request summon · 50s' is still the secure button, and one click requests", function()
+test("r5 ui: Confirm, one sheet: 'Summon me · 1g' is still the secure button, and one click requests", function()
 	local w = newWorld()
 	local d = T.driver(w)
 	local r = T.rider(w, T.TESTCHAR, { screenW = 1365, screenH = 768 })
 	w:advance(15)
 	T.goOnline(d)
 	T.openConfirm(r, "anita lift")
-	ok(has(r, "Request summon · 50s", true), "the big button: " .. texts(r))
-	ok(has(r, "Trade 50s after you arrive", true), "how you pay: " .. texts(r))
+	ok(has(r, "Summon me · 1g", true), "the big button: " .. texts(r))
+	ok(has(r, "Pay 1g when you land", true), "how you pay: " .. texts(r))
 	local pill = r.W.UI.state.screens.confirm.request
 	local b = r.env.WuberRequestButton
 	ok(H.visible(b), "the secure button is over it")
@@ -457,7 +470,7 @@ local function tipKeyFor(s, label)
 	for _, b in ipairs(s.tipKeys) do
 		if b:IsShown() and b.top.wuberText == label then return b end
 	end
-	for _, b in ipairs(s.pick.keys) do
+	for _, b in ipairs(s.tipStops) do
 		if b:IsVisible() and b.top.wuberText == label then return b end
 	end
 end
@@ -473,23 +486,25 @@ test("r5 ui: tip buttons: 10% on 50s = 55s (rounded up to whole silver), every p
 	UI.Show("found")
 	w:advance(3)
 	local s = UI.state.screens.found
-	ok(H.visible(s.pay), "the pay card once arrived: " .. texts(r))
-	ok(has(r, "Type in trade window", true), texts(r))
+	ok(H.visible(s.card.big), "what to pay once arrived: " .. texts(r))
+	ok(has(r, "to pay now", true), texts(r))
 	for _, label in ipairs({ "No tip", "10%", "20%", "Custom" }) do
 		ok(tipKeyFor(s, label), "the " .. label .. " button: " .. texts(r))
 	end
-	ok(has(r, "(+5s)", true) and has(r, "(+10s)", true), "what each adds: " .. texts(r))
+	ok(has(r, "^%+5s$") and has(r, "^%+10s$"), "what each adds: " .. texts(r))
 	ok(tipKeyFor(s, "No tip").on, "No tip chosen")
-	eq(H.state[s.pay.big].text, "50s", "the fare alone")
+	eq(s.card.big:GetText(), "50s", "the fare alone")
 	-- 10%: type 55s
 	r:clickOn(tipKeyFor(s, "10%"))
 	w:advance(1)
 	eq(r.W.db.tipPct, 10, "remembered for the account")
 	ok(tipKeyFor(s, "10%").on and not tipKeyFor(s, "No tip").on, "10% lit, No tip not")
-	eq(H.state[s.pay.big].text, "55s", "the big number")
+	eq(s.card.big:GetText(), "55s", "the big number")
 	ok(has(r, "50s fare + 5s tip · Pay Bea", true), "the fare and tip: " .. texts(r))
 	-- the trade opens: the button and the strip under the trade window say the same total
 	r.W.ride.state = "paying"
+	do local real, who = r.env.UnitName, r.W.ride.payee -- (the game knows who the trade is with)
+		r.env.UnitName = function(u, ...) if tostring(u):lower() == "npc" then return who end return real(u, ...) end end
 	H.state[r.env.TradeFrame].shown = true
 	r.W.tradeOpen = true
 	r.W.Fire("RIDE")
@@ -520,21 +535,22 @@ test("r5 ui: tip buttons: Custom opens the stops 0-100%; a stop is chosen, remem
 	for _, label in ipairs({ "None", "10%", "15%", "25%", "50%", "75%", "100%" }) do
 		ok(has(r, "^" .. label:gsub("%%", "%%%%") .. "$"), "the " .. label .. " stop: " .. texts(r))
 	end
-	-- each stop sits inside the pay card (nothing cut off)
-	local card = H.rect(s.pay)
-	for _, b in ipairs(s.pick.keys) do
+	-- each stop sits inside the page, over its foot (nothing cut off)
+	local card = H.rect(s.column.scroll)
+	eq(#s.tipStops, 10, "all ten stops")
+	for _, b in ipairs(s.tipStops) do
 		local k = H.rect(b)
-		ok(k.l >= card.l - 0.5 and k.l + k.w <= card.l + card.w + 0.5 and k.b >= card.b - 0.5, "stop inside the card: " .. tostring(b.pct))
+		ok(k.l >= card.l - 0.5 and k.l + k.w <= card.l + card.w + 0.5 and k.b >= card.b - 0.5, "stop inside the page: " .. tostring(b.pct))
 	end
 	-- 25% of 50s = 12.5s -> 13s: type 63s
 	local stop
-	for _, b in ipairs(s.pick.keys) do if b.pct == 25 then stop = b end end
+	for _, b in ipairs(s.tipStops) do if b.pct == 25 then stop = b end end
 	r:clickOn(stop)
 	w:advance(1)
 	eq(r.W.db.tipPct, 25, "remembered")
 	ok(not H.visible(s.pick), "the stops close")
-	eq(H.state[s.pay.big].text, "63s", "50s + 13s")
-	ok(has(r, "^25%%$") and has(r, "(+13s)", true), "the Custom button shows the choice: " .. texts(r))
+	eq(s.card.big:GetText(), "63s", "50s + 13s")
+	ok(has(r, "^25%%$") and has(r, "^%+13s$"), "the Custom button shows the choice: " .. texts(r))
 	ok(tipKeyFor(s, "25%").on, "and is lit")
 	ok(has(r, "Waiting for Bea to trade", true), "still waiting for the trade: " .. texts(r))
 	-- not a stop: refused, the choice stays
@@ -544,7 +560,7 @@ test("r5 ui: tip buttons: Custom opens the stops 0-100%; a stop is chosen, remem
 	r:clickOn(tipKeyFor(s, "No tip"))
 	w:advance(1)
 	eq(r.W.db.tipPct, 0)
-	eq(H.state[s.pay.big].text, "50s")
+	eq(s.card.big:GetText(), "50s")
 	ok(tipKeyFor(s, "Custom") and not tipKeyFor(s, "Custom").on, "Custom unlit")
 	clean(w)
 end)

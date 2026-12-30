@@ -171,7 +171,7 @@ return function(Hunt)
 			if b and ctx:visible(b) then
 				ctx.me:clickOn(b)
 				ctx:advance(0.6)
-				ctx:note("close the What's new card")
+				ctx:note("close the card in the way")
 			else
 				break
 			end
@@ -357,39 +357,11 @@ return function(Hunt)
 		end,
 	}
 
-	-- 4. Raincheck toggle updates payment note on Confirm
-	Hunt.promise{
-		id = "b4booking.raincheck_toggle_updates_pay",
-		area = "Booking",
-		text = "Switching Use raincheck off on the booking screen changes the payment note back to paying the full fare by trade.",
-		source = "Wuber/UI/Rider/Confirm.lua:343-353,571-618 (rc.toggle updates Raincheck.Use and s.note)",
-		kind = "scenario",
-		needs = { ride = "raincheck" },
-		when = function(sit) return is(sit, "role", "rider") and is(sit, "combat", "no") and is(sit, "net", { one = true, many = true }) end,
-		check = function(ctx)
-			openHome(ctx)
-			local d = firstDriver(ctx)
-			local s = tapDriver(ctx, d)
-			if not (s.rc and ctx:visible(s.rc) and s.rc.toggle and ctx:visible(s.rc.toggle)) then
-				ctx:na("no raincheck row on Confirm")
-			end
-			if not has(ctx, "Raincheck covers") then
-				ctx:fail("You have a raincheck for this driver, and the booking screen does not say what it covers.", joined(ctx))
-			end
-			ctx.me:clickOn(s.rc.toggle)
-			ctx:advance(0.6)
-			ctx:note("toggle Use raincheck off")
-			if not has(ctx, "Trade ") then
-				ctx:fail("You switch Use raincheck off on the booking screen and the payment note does not switch back to 'Trade ... after you arrive'.", joined(ctx))
-			end
-		end,
-	}
-
 	-- 5. In combat on Confirm labels Request and clicking still sends request
 	Hunt.promise{
 		id = "b4booking.in_combat_request_no_whisper",
 		area = "Booking",
-		text = "Entering combat on the booking screen labels Request summon with '(in combat: no whisper)' and clicking it still sends the request.",
+		text = "Entering combat on the booking screen labels Summon me with '(in combat: no whisper)' and clicking it still sends the request.",
 		source = "Wuber/UI/Rider/Confirm.lua:369-380,627-632 (inCombat -> '(in combat: no whisper)' and W.RequestRide)",
 		kind = "scenario",
 		when = function(sit) return riderOnly(sit) and LIST_NETS[sit.net or "one"] and is(sit, "group", "solo") end,
@@ -403,14 +375,14 @@ return function(Hunt)
 			ctx:advance(0.5)
 			ctx:note("enter combat on Confirm")
 			if not has(ctx, "(in combat: no whisper)") then
-				ctx:fail("You enter combat on the booking screen and Request summon does not say '(in combat: no whisper)'.", joined(ctx))
+				ctx:fail("You enter combat on the booking screen and Summon me does not say '(in combat: no whisper)'.", joined(ctx))
 			end
 			ctx.me:clickOn(s.request)
 			ctx:advance(1.5)
-			ctx:note("click Request summon in combat")
+			ctx:note("click Summon me in combat")
 			ctx.w:leaveCombat(ctx.me)
 			if not ctx.W.ride then
-				ctx:fail("You click Request summon in combat and no ride request is started.", joined(ctx))
+				ctx:fail("You click Summon me in combat and no ride request is started.", joined(ctx))
 			end
 		end,
 	}
@@ -596,41 +568,4 @@ return function(Hunt)
 		end,
 	}
 
-	-- 13. Sorry screen offers 'Ask for a raincheck' when a paid ride failed
-	Hunt.promise{
-		id = "b4booking.sorry_ask_raincheck_when_paid_failed",
-		area = "Booking",
-		text = "If a ride fails after you already paid, the Sorry screen offers 'Ask for a raincheck' and clicking it asks the driver.",
-		source = "Wuber/UI/Rider/Done.lua:43-78,482-483 (UI.RaincheckAskable -> s.ask)",
-		kind = "scenario",
-		needs = { ride = "summoning" },
-		when = function(sit) return is(sit, "role", "rider") and is(sit, "combat", "no") and is(sit, "net", { one = true, many = true }) end,
-		check = function(ctx)
-			if ctx.me.player.combat then ctx:na("in combat") end
-			openRideTab(ctx)
-			local rv = ctx.W.ride
-			if not rv then ctx:na("no active ride") end
-			local nowT = ctx.me.env.time and ctx.me.env.time() or 1000
-			rv.paid = rv.price or 5000
-			rv.paidAt = nowT
-			rv.endedAt = nowT
-			rv.arrived = false
-			rv.arrivedAt = nil
-			rv.state = "failed"
-			ctx.W.UI.Refresh(true)
-			ctx:advance(0.6)
-			ctx:note("paid ride fails before arrival")
-			if kit(ctx).screen ~= "sorry" then ctx:na("not on Sorry screen (" .. tostring(kit(ctx).screen) .. ")") end
-			local s = screens(ctx).sorry
-			if not (s and s.ask and ctx:visible(s.ask)) then
-				ctx:fail("A paid ride failed before arrival and the Sorry screen does not show 'Ask for a raincheck'.", joined(ctx))
-			end
-			ctx.me:clickOn(s.ask)
-			ctx:advance(0.8)
-			ctx:note("click Ask for a raincheck")
-			if ctx:visible(s.ask) then
-				ctx:fail("You clicked 'Ask for a raincheck' on the Sorry screen and the button stayed visible.", joined(ctx))
-			end
-		end,
-	}
 end

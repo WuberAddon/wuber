@@ -63,7 +63,8 @@ return function(Hunt)
 	local SKIP = { advanced = true, simpleNote = true }
 	-- clocks and heartbeats the addon keeps current by itself (a shift's last-seen stamp) are not settings
 	-- a ride's savedAt is the clock stamp of its last save (it moves every few seconds while a ride is on)
-	local function volatile(path) return path:find("%.log%.shift") or path:find("%.seen$") or path:find("%.lastSeen") or path:find("%.savedAt$") or path:find("^db%.peers%.[^.]+%.at$") or path:find("^db%.seenDrivers%.[^.]+%.at$") end
+	-- (3.0.0: db.log is the bug report's own diary: a /reload is a line in it)
+	local function volatile(path) return path:find("^db%.log%.") or path:find("%.log%.shift") or path:find("%.seen$") or path:find("%.lastSeen") or path:find("%.savedAt$") or path:find("^db%.peers%.[^.]+%.at$") or path:find("^db%.seenDrivers%.[^.]+%.at$") end
 	local function ser(v, path, out, depth)
 		if depth > 8 then return end
 		if type(v) == "table" then
@@ -324,45 +325,24 @@ return function(Hunt)
 
 	promise{
 		id = "simple.drive_tab_who",
-		text = "In Simple the Drive tab shows to a Warlock, to anyone in a crew, and to anyone with a crew offer waiting; a plain rider does not see it until an offer comes, and it goes again when the offer is gone.",
-		source = "CHANGELOG 2.4.0 (The Drive tab shows to Warlocks, to anyone in a crew and to anyone with a crew offer waiting)",
+		text = "The Drive tab is there for every class, in Simple and in Advanced, in a crew or not, before and after a /reload.",
+		source = "CHANGELOG 3.0.0 (the Drive tab is always there); it was CHANGELOG 2.4.0 (only for Warlocks, crews and crew offers)",
 		check = function(ctx)
-			openWin(ctx)
-			local function tabShown()
+			local function look(when)
+				openWin(ctx)
+				local bar, found = ctx.W.UI.state.tabbar, false
+				if bar and not ctx:visible(bar) then ctx:na("the tab bar is out of sight during a ride (design 4)") end
 				for _, tab in ipairs(ctx.W.UI.state.tabs or {}) do
-					if tab.name == "Drive" then return tab.button:IsVisible() and true or false end
+					if tab.name == "Drive" then
+						found = true
+						if not tab.button:IsVisible() then ctx:fail("The Drive tab is not in the bar " .. when .. ".") end
+					end
 				end
-				return nil
+				if not found then ctx:cannot("no Drive tab button found") end
 			end
-			local sh = tabShown()
-			if sh == nil then ctx:cannot("no Drive tab button found") end
-			local bar = ctx.W.UI.state.tabbar
-			if bar and not ctx:visible(bar) then ctx:na("the tab bar is out of sight during a ride (design 4)") end
-			local DR = ctx.W.Drive
-			local role = DR.Role and DR.Role() or "none"
-			local lock = ctx.W.IsWarlock and ctx.W.IsWarlock()
-			local want = (lock == true) or (role and role ~= "none")
-			if want and not sh then ctx:fail("You are a Warlock or in a crew and Simple mode hides the Drive tab.", "role " .. tostring(role)) end
-			if not want and sh then
-				if DR.pendingOffers and next(DR.pendingOffers) ~= nil then ctx:na("an offer is already waiting") end
-				ctx:fail("You are a plain rider with no crew offer and Simple mode shows a Drive tab.")
-			end
-			if not want then
-				local offer = { captain = "Cap Tain", key = "cap tain", name = "Cap Tain", cut = 25, at = ctx.me.env.GetTime(), expires = ctx.me.env.GetTime() + 120 }
-				DR.pendingOffers = DR.pendingOffers or {}
-				DR.pendingOffers["cap tain"] = offer
-				ctx.W.Fire("DRIVE_OFFER", "cap tain", offer)
-				ctx:advance(1)
-				if not tabShown() then ctx:fail("A captain's crew offer is waiting for you and the Drive tab does not show.") end
-				DR.pendingOffers["cap tain"] = nil
-				ctx.W.Fire("DRIVE_OFFER", "cap tain")
-				ctx:advance(1)
-				if tabShown() then ctx:fail("The crew offer is gone and the Drive tab stays.") end
-			end
+			look("at login")
 			ctx:reload() ctx:advance(2)
-			openWin(ctx)
-			local sh2 = tabShown()
-			if (sh2 and true or false) ~= want then ctx:fail("After a /reload the Drive tab is shown or hidden differently for the same player.", tostring(sh2)) end
+			look("after a /reload")
 		end,
 	}
 

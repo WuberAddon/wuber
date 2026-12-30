@@ -32,13 +32,6 @@ function L.playerMap(w, c, on)
 	if on then w:openMap(c) else wm:Hide() end
 end
 
--- the What's new card of a first login is put away (it holds every background toast back, by design)
-function L.noNews(w, c)
-	local n = rawget(c.env, "WuberNewsCard")
-	if n and n:IsShown() then n:Hide() end
-	w:advance(1)
-end
-
 function L.up(f) return f and H.visible(f) and true or false end
 function L.pop(c) return L.up(c.W.UI.state.pop) end
 
@@ -47,15 +40,6 @@ function L.rankDue(c, rung)
 	local ch = c.W.Char()
 	ch.rank = { n = 25, seen = {}, cardRung = rung or 2 }
 	return ch.rank
-end
-
--- a raincheck offer from a driver, as W.Raincheck.Mine lists it
-function L.offerRaincheck(c)
-	c.W.Raincheck = c.W.Raincheck or {}
-	c.W.Raincheck.Mine = function()
-		return { { id = "Rc0001", state = "offered", driver = "Mia Runner", cover = 5000, expires = 0 } }
-	end
-	c.W.Fire("RAINCHECK", "offer", "Rc0001")
 end
 
 return L

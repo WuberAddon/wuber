@@ -53,8 +53,12 @@ end
 -- guard: coverage, fable-2411 draft adopted in r52
 test("ui.map.pins: contract (registered, deps, header, public names)", function()
 	local W, w, r, Mod = T.contract("UI.Map.Pins", "tests/ui/map/pins_test.lua", {
-		["Mod.AURA"] = "table",
-		["Mod.Aura"] = "function",
+		["Mod.Ring"] = "function",
+		["Mod.PriceTag"] = "function",
+		["Mod.Data"] = "function",
+		["Mod.Tip"] = "function",
+		["Mod.Acts"] = "table",
+		["Mod.Draw"] = "function",
 		["Mod.CanvasMetrics"] = "function",
 		["Mod.NewPin"] = "function",
 		["Mod.Paint"] = "function",
@@ -119,6 +123,7 @@ end)
 test("ui.map.pins: SetLevels stacks a pin's parts in order (aura under body under decorations under heart under tag)", function()
 	local w, r, W, Mod, parent = standalone()
 	local pin = Mod.NewPin(parent)
+	Mod.Paint(pin, entry(), true, 0, false) -- (chosen: only then it has a price tag)
 	Mod.SetLevels(pin, 100)
 	eq(pin:GetFrameLevel(), 100, "pin") -- Pins.lua SetLevels
 	eq(pin.aura:GetFrameLevel(), 100, "glow")
@@ -142,10 +147,12 @@ test("ui.map.pins: Paint shows an open driver's ring, not a busy or paused one's
 	Mod.Paint(pin, entry(), false, 0, false)
 	ok(pin.auraRing.frame:IsShown(), "open: the aura ring shows") -- Paint: state == "open"
 	ok(not pin.pulsing, "an ordinary open driver does not pulse")
-	ok(not pin.tag:IsShown() and not pin.halo:IsShown(), "no tag, no halo when not chosen")
+	ok(not (pin.tag and pin.tag:IsShown()) and not pin.halo:IsShown(), "no tag, no halo when not chosen")
 	ok(not pin.aura:IsShown(), "no glow at glow 0")
 	Mod.Paint(pin, entry({ state = "busy" }), false, 0.5, false)
 	ok(not pin.auraRing.frame:IsShown(), "busy: ring gone")
+	ok(not pin.aura:IsShown(), "and no glow: only a driver who is open glows")
+	Mod.Paint(pin, entry(), false, 0.5, false)
 	ok(pin.aura:IsShown(), "glow above 0 shows the glow")
 	Mod.Paint(pin, entry({ state = "paused" }), false, 0, false)
 	ok(not pin.auraRing.frame:IsShown(), "paused: ring gone")
@@ -156,7 +163,7 @@ test("ui.map.pins: Paint shows an open driver's ring, not a busy or paused one's
 	ok(pin.tag:IsShown(), "chosen: the price tag")
 	local price = W.Money(5000)
 	eq(pin.tagText:GetText(), price, "the tag says the fare")
-	near(pin.tag:GetWidth(), math.max(36, #price * 6 + 18), "tag width follows the text") -- Paint
+	ok(pin.tag:GetWidth() >= pin.tagText:GetStringWidth() + 16, "tag width follows the text") -- Paint
 	Mod.Paint(pin, entry({ state = "busy" }), true, 0, false)
 	ok(not pin.pulsing, "chosen but busy: no pulse (StopPulse)")
 	ok(pin.tag:IsShown(), "chosen but busy: still has its tag")
@@ -214,7 +221,7 @@ test("ui.map.pins: the aura ring falls back to the pin size, starts, stops, and 
 	local w, r, W, Mod, parent = standalone()
 	local PIN = W.Mod("UI.Map.Base").PIN
 	local host = r.env.CreateFrame("Frame", nil, parent)
-	local aura = Mod.Aura(host, 40)
+	local aura = Mod.Ring(host, 40)
 	eq(aura.size, 40, "the size asked for")
 	aura:SetSize(0)
 	eq(aura.size, PIN, "zero: the pin size") -- Pins.lua ApplyAuraSizes
@@ -231,10 +238,10 @@ test("ui.map.pins: the aura ring falls back to the pin size, starts, stops, and 
 	aura:Start()
 	host:Hide()
 	eq(aura.wantTurn, false, "the host hid: it stops") -- Aura: host HookScript OnHide
-	aura:SetGold(true)
+	aura:SetTone("gold")
 	eq(aura.gold, true, "gold")
-	aura:SetGold(nil)
-	eq(aura.gold, false, "back to the three colours")
+	aura:SetTone("open")
+	eq(aura.gold, false, "back to the theme's colour")
 	aura:Hide()
 	ok(not aura.frame:IsShown(), "hidden")
 	T.clean(w)
@@ -251,29 +258,32 @@ test("ui.map.pins: an online driver's pin grows under the cursor, tells the driv
 	local before = pin:GetScale()
 	pin:GetScript("OnEnter")(pin)
 	near(pin:GetScale(), before * 1.15, "hover: x 1.15")
-	ok(#r:findText("Click to request", false, true) > 0, "the tip says Click to request") -- Pins.lua Tooltip
 	ok(#r:findText("To " .. tostring(bob.dest), false, true) > 0, "and where Bob goes")
 	local team = W.Num(bob.team) or 1
-	local want = team >= 3 and "No clickers needed" or ("Bring " .. (3 - math.max(1, math.floor(team))) .. ((3 - math.max(1, math.floor(team))) == 1 and " clicker" or " clickers"))
-	ok(#r:findText(want, false, true) > 0, "the helpers line: " .. want)
+	local need = 3 - math.max(1, math.floor(team))
+	if need > 0 then
+		local want = "Bring " .. need .. (need == 1 and " clicker" or " clickers")
+		ok(#r:findText(want, false, true) > 0, "the clickers line: " .. want)
+	else
+		ok(#r:findText("Bring ", false, true) == 0 and #r:findText("clickers", false, true) == 0, "nobody needed: nothing said")
+		ok(#r:findText("Click to request", false, true) > 0, "the tip says Click to request") -- Pins.lua Tip (3.0.0: one more line at the most)
+	end
 	pin:GetScript("OnLeave")(pin)
 	near(pin:GetScale(), before, "leave: back to size")
 	w:advance(1)
 	eq(#r:findText("Click to request", false, true), 0, "the tip is gone")
+	ok(not r.env.WuberTip:IsShown(), "and its card")
 	T.clean(w)
 end)
 
 -- guard: coverage, fable-2411 draft adopted in r52
-test("ui.map.pins: a favourite driver's pin shows the heart and says so in the tip; the heart goes when the favourite does", function()
+test("ui.map.pins: a favourite driver's pin shows the heart, and the heart goes when the favourite does", function()
 	local w, r, pin = bobMap()
 	local W = r.W
 	ok(not pin.heart:IsShown(), "control: no heart yet")
 	eq(W.ToggleFav("bob stone"), true, "Bob is a favourite")
 	w:advance(0.5)
 	ok(pin.heart:IsShown(), "heart on the pin") -- Paint: IsFav(d.key)
-	pin:GetScript("OnEnter")(pin)
-	ok(#r:findText("One of your favourites", false, true) > 0, "the tip says so")
-	pin:GetScript("OnLeave")(pin)
 	eq(W.ToggleFav("bob stone"), false, "not a favourite any more")
 	w:advance(0.5)
 	ok(not pin.heart:IsShown(), "heart gone")
@@ -287,7 +297,7 @@ test("ui.map.pins: clicking an open driver's pin opens Confirm on that driver", 
 	r:clickOn(pin)
 	w:advance(3) -- the first open plays a splash (tests/run.lua openConfirm)
 	ok(windowShown(r), "Wuber opened")
-	ok(#r:findText("^Request") > 0, "on the Confirm screen (its Request pill)") -- run.lua clickRequest
+	ok(#r:findText("^Summon me") > 0, "on the Confirm screen (its Request pill)") -- run.lua clickRequest
 	T.clean(w)
 end)
 
@@ -299,7 +309,6 @@ test("ui.map.pins: a paused driver's pin says Paused and cannot be requested: th
 	W.Map.Refresh()
 	pin:GetScript("OnEnter")(pin)
 	ok(#r:findText("Paused", false, true) > 0, "the tip says Paused") -- Tooltip: d.state == "paused"
-	ok(#r:findText("Can't take requests now", false, true) > 0, "and why a click does nothing")
 	eq(#r:findText("Click to request", false, true), 0, "no invitation to click")
 	pin:GetScript("OnLeave")(pin)
 	r:clickOn(pin)

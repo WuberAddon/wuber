@@ -1,0 +1,150 @@
+-- Cases taken out of tests/round8_d.lua when version 3 was split up: they look at the screens of the part "earnings" and nothing else,
+-- so that part may change them with its screen. A case for a bug players had goes only when a new test catches the same bug.
+local T = ...
+local H, test, eq, ok = T.H, T.test, T.eq, T.ok
+local Fit = dofile(T.dir .. "/lib/fit.lua")
+local newWorld, clean = Fit.freshWorld, T.clean
+local FARRA, HAYLEY = "Farra Lock", "Hayley Lock"
+
+local function key(n) return n:lower() end
+
+-- a driver with the console open; o.queue = the customers, o.shards = my shards (nil: unknown)
+local function console(o)
+	o = o or {}
+	local w = newWorld()
+	local a = T.driver(w, T.ANITA, { spot = "Undercity" })
+	w:advance(15)
+	local W, DR = a.W, a.W.Drive
+	local cs = o.queue or {}
+	DR.Sorted = function() return cs end
+	DR.customers = {}
+	for _, c in ipairs(cs) do DR.customers[c.key] = c end
+	DR.IsOpen = function() return o.closed ~= true end
+	DR.Shards = function() return o.shards end
+	if o.crew then DR.Crew = function() return o.crew end end
+	if o.prepare then o.prepare(a, W, DR) end
+	-- (2.3) the harness screen is 1920 wide: the console unfolds by itself unless told not to
+	if o.wide then
+		a.wide = true -- the harness keeps old tests folded unless they opt in
+		W.db.coach = true
+		W.UI.WindowWide(true)
+	elseif W.UI and W.UI.WindowWide then
+		W.UI.WindowWide(false)
+	end
+	T.openDrive(a)
+	if W.UI and W.UI.ShowDrive then W.UI.ShowDrive("console") end
+	w:advance(2)
+	W.Driver.RefreshNow()
+	w:advance(1)
+	return w, a, W, DR
+end
+
+local function texts(c) return table.concat(c:visibleTexts(), " | ") end
+
+---------------------------------------------------------------------------
+-- 5.5 cut: casts and clicks, the fair split, "Post to party"
+---------------------------------------------------------------------------
+
+local CUT = {
+	{ name = T.ANITA, key = key(T.ANITA), casts = 5, clicks = 0, share = 21000 },
+	{ name = FARRA, key = key(FARRA), casts = 0, clicks = 9, share = 14000 },
+	{ name = HAYLEY, key = key(HAYLEY), casts = 0, clicks = 8, share = 13000 },
+}
+
+local function crewOf()
+	return {
+		{ name = T.ANITA, key = key(T.ANITA), role = "lock", me = true },
+		{ name = FARRA, key = key(FARRA), role = "lock", shards = 9 },
+		{ name = HAYLEY, key = key(HAYLEY), role = "helper" },
+	}
+end
+
+test("r8 driver: earnings - (2.3.2, S4) the headline gold-per-hour figure is never cut and stays clear of the choices over it", function()
+	local w, a, W, DR = console({ shards = 12, crew = crewOf() })
+	local D = W.Driver
+	D.ShowScreen("earnings")
+	w:advance(1)
+	local s = W.UI.drive.screens.earnings
+	for _, per in ipairs({ 9999, 99999, 12340000, 123450000 }) do
+		DR.LogTotals = function() return { copper = per, tips = 0, rides = 3, asks = 0, match = 0, open = 60, wreq = 0, wdec = 0, rivals = 0 } end
+		s.update()
+		local what = s.per.wuberText .. " (" .. per .. "c/h)"
+		ok(not T.H.truncation(s.per), what .. " is not cut short")
+		local need = W.Theme.MeasureText(s.per.wuberText, s.per.wuberPx or 40, "bold")
+		ok(need <= s.per:GetWidth(), what .. " needs " .. need .. ", the label has " .. s.per:GetWidth())
+		ok(s.per:GetTop() <= math.min(s.seg:GetBottom(), s.who:IsShown() and s.who:GetBottom() or 1e9) + 0.5, what .. " runs under a choice")
+	end
+	clean(w)
+end)
+
+test("r8 driver: fold - Earnings unfolded: numbers left, the heatmap and the shift's split right", function()
+	local w, a, W, DR = console({ wide = true, crew = crewOf(), prepare = function(_, W2, DR2)
+		DR2.Cut = function() return CUT, "clicks" end
+	end })
+	local D, UI = W.Driver, W.UI
+	D.ShowScreen("earnings")
+	w:advance(1)
+	eq(UI.Fold.Page(), "earnings", "the earnings page")
+	ok(UI.Fold.IsUnfolded(), "unfolded")
+	local s = W.UI.drive.screens.earnings
+	ok(s.side, "its side pane")
+	ok(T.H.visible(s.heat) and s.heat.wuberIn == s.side, "the heatmap is on the right")
+	eq(s.heat:GetWidth(), 324, "324 wide (18 px padding)")
+	local pane = UI.Fold.Pane()
+	eq(math.floor(s.heat:GetLeft() - pane:GetLeft() + 0.5), 18, "18 from the pane's left")
+	ok(T.H.visible(s.cut) and s.cut.wuberIn == s.side, "the shift's split on the right (any view)")
+	ok(math.abs(pane:GetRight() - s.cut:GetRight() - 18) < 0.5, "18 from the pane's right")
+	ok(W.Theme.GlassWindow() and not s.frame.bgMid, "the glass lies behind both panes: the page has no background of its own, so no divider")
+	UI.Fold.Toggle()
+	w:advance(1)
+	s.update()
+	ok(T.H.visible(s.heat) and s.heat.wuberIn == s.column, "folded: the heatmap is back under the numbers")
+	-- (2.3.2, S4) folded, the Me view shows the fair split too (in the one column, not the side pane)
+	ok(s.cut:IsShown() and s.cut.wuberIn == s.column, "folded, Me view: the fair split card, in the column")
+	clean(w)
+end)
+
+---------------------------------------------------------------------------
+-- SPEC7 8.2: two-client scenarios over the real wire (the driver's screens only)
+---------------------------------------------------------------------------
+
+local ANA, BEA, CAL = "Ana Smith", "Bea Jones", "Cal Brown"
+local SPOT = "Undercity"
+
+local function crewSaved(me, names, captain)
+	local crew = {}
+	for _, n in ipairs(names) do
+		if n ~= me then crew[#crew + 1] = { name = n, role = "lock", app = true } end
+	end
+	return { chars = { [key(me)] = { crew = crew, captain = (me == captain) and "" or captain, wizard = true } } }
+end
+
+-- a three-window crew (open, Ana captain) with their own Soul Shards, and a 2.3.0 rider at Orgrimmar
+local function crewWorld(shards)
+	local w = H.NewWorld({})
+	local names = { ANA, BEA, CAL }
+	local cs = {}
+	for i, name in ipairs(names) do
+		cs[i] = w:addClient(name, { spot = SPOT, class = "WARLOCK", shards = shards[i],
+			saved = { Wuber = crewSaved(name, names, ANA) } })
+	end
+	local r = w:addClient(T.TESTCHAR, { spot = "Orgrimmar", class = "MAGE", money = 1000000 })
+	r.W.VERSION = "2.3.0"
+	w:group(names)
+	w:advance(15)
+	cs[1].W.Drive.SetOpen(true)
+	w:advance(8)
+	return w, cs[1], cs[2], cs[3], r
+end
+
+-- the Drive tab open on this window, folded unless wide
+local function openConsole(c, wide)
+	if wide then
+		c.wide = true
+		c.W.db.coach = true
+	end
+	c.W.UI.WindowWide(wide == true)
+	T.openDrive(c)
+	c.world:advance(2)
+	c.W.Driver.RefreshNow()
+end

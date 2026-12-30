@@ -134,8 +134,9 @@ test("eats find buyer: no auto-invite in raid, full party, non-leader, already g
 		{ "full party", function(w) local g = w:group({ MAGE, THIRD }) for i = 1, 3 do g.members[#g.members + 1] = "Nobody" .. i end end, "group" },
 		{ "not leader", function(w) w:group({ THIRD, MAGE }) end, "group" },
 		{ "buyer already in group", function(w) w:group({ MAGE, BUYER }) end, "grouped" },
-		{ "instance", function(w, m) m.player.instance = "party" end, "instance" },
-		{ "battleground", function(w, m) m.player.instance = "pvp" end, "instance" },
+		-- (late: the Mage goes inside with the order already waiting; inside, nobody is offered the Mage: audit_295_test)
+		{ "instance", function(w, m) m.player.instance = "party" end, "instance", late = true },
+		{ "battleground", function(w, m) m.player.instance = "pvp" end, "instance", late = true },
 		{ "setting off", function(w, m) m.W.Eats.SetInviteOn(false) end, nil },
 		{ "blocked", function(w, m)
 			local db = m.W.db
@@ -152,8 +153,9 @@ test("eats find buyer: no auto-invite in raid, full party, non-leader, already g
 	for _, case in ipairs(cases) do
 		local w, m, b = two({ third = true })
 		if not has(m, "InviteBuyer") then ok(false, "Eats.InviteBuyer is there") T.clean(w) return end
-		local undo = case[2] and case[2](w, m) or nil
+		local undo = case[2] and not case.late and case[2](w, m) or nil
 		local id = order(w, m, b)
+		if case.late then undo = case[2](w, m) end
 		local before = invitesFrom(w, MAGE)
 		if case[1] == "decline" then m.W.Eats.DeclineOrder(id) else m.W.Eats.AcceptOrder(id) end
 		w:advance(3)
@@ -561,7 +563,7 @@ test("eats find buyer: Invite <buyer> pill & More toggle on Mage console; combat
 	m:clickOn(h.invite)
 	w:advance(1)
 	eq(invitesFrom(w, MAGE), 0, "Invite <buyer> refused in combat")
-	ok(E.says(con.handover, m.W.L["After combat"]), "shows After combat")
+	ok(E.says(con, m.W.L["After combat"]), "shows After combat")
 	w:leaveCombat(m)
 	w:advance(1)
 	m:clickOn(h.invite)
@@ -608,7 +610,7 @@ test("eats find buyer: Target <buyer> clicks real WuberEatsTargetButton, refuses
 	w:advance(1)
 	eq(combatHit, h.target, "combat click lands on pill when overlay is hidden")
 	eq(m.player.target, nil, "did not target in combat")
-	ok(E.says(con.handover, m.W.L["After combat"]), "combat click on Target shows After combat")
+	ok(E.says(con, m.W.L["After combat"]), "combat click on Target shows After combat")
 	eq(#w.violations, 0, "zero combat violations")
 	w:leaveCombat(m)
 	w:advance(1)
@@ -621,7 +623,7 @@ test("eats find buyer: Target <buyer> clicks real WuberEatsTargetButton, refuses
 	eq(hit, btn, "click hit real WuberEatsTargetButton, not the pill under it")
 	eq(m.player.target and m.player.target.name, BUYER, "buyer is now targeted")
 	eq(S[btn].attrs.macrotext, "", "macrotext emptied after click")
-	E.console(m)
+	Em.RefreshConsole()
 	ok(not H.visible(h.target), "Target <buyer> hides once buyer is targeted")
 	eq(Em.TargetPill(), nil, "no overlay target once targeted")
 
@@ -649,7 +651,7 @@ test("eats find buyer: Target <buyer> clicks real WuberEatsTargetButton, refuses
 	w:advance(1)
 	eq(lockHit, btn, "lockdown click hit real WuberEatsTargetButton")
 	eq(m.player.target, nil, "lockdown click did not target buyer")
-	ok(E.says(con.handover, m.W.L["After combat"]), "lockdown click on WuberEatsTargetButton shows After combat")
+	ok(E.says(con, m.W.L["After combat"]), "lockdown click on WuberEatsTargetButton shows After combat")
 	m.player.combat = false
 	m:fire("PLAYER_REGEN_ENABLED")
 	w:advance(1)
@@ -671,7 +673,8 @@ test("eats find buyer: Target <buyer> clicks real WuberEatsTargetButton, refuses
 		Em.TargetMacro = function() return "/target " .. bad end
 		Em.TargetClicked = function(a) sawArmed = a end
 		m:clickOn(btn)
-		eq(sawArmed, false, "WuberEatsTargetButton refused injected macro: " .. string.format("%q", bad))
+		ok(sawArmed ~= true, "WuberEatsTargetButton refused injected macro: " .. string.format("%q", bad))
+		eq(m.player.target, nil, "and nobody was targeted")
 		eq(S[btn].attrs.macrotext, "", "WuberEatsTargetButton left macrotext empty: " .. string.format("%q", bad))
 		Em.TargetMacro = realMacro
 		Em.TargetClicked = realClicked

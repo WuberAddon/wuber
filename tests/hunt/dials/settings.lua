@@ -65,7 +65,7 @@ return function(Hunt)
 	dial("db", "autoLeave", "Leave the driver's group after I pay (Settings > Riding)", ONOFF)
 	dial("db", "tipsOn", "Login tips (Settings > Riding; /wuber tips on|off)", ONOFF)
 	dial("db", "birdTip", "Flight offers (Settings > Riding)", ONOFF)
-	dial("db", "timeValue", "My time is worth (copper an hour; slider 1g to 100g)",
+	dial("db", "timeValue", "the price of the player's time, as 2.9 and older saved it (copper an hour; 3.0.0: no row for it)",
 		{ { "low", 10000 }, { "high", 1000000 } })
 	-- Map and heads
 	dial("db", "mapPins", "Drivers on the world map (Settings > Map; /wuber map)", ONOFF)
@@ -84,7 +84,6 @@ return function(Hunt)
 	dial("opt", "autoInvite", "Invite riders who whisper me", ONOFF)
 	dial("opt", "autoPublic", "Invite public chat riders (off unless chosen through the warning)", ONOFF, public)
 	dial("opt", "watchPublic", "Watch public chat for buyers", ONOFF)
-	dial("opt", "oneAtATime", "One rider at a time", ONOFF)
 	dial("opt", "autoAccept", "the driver's auto-accept option (Drive/Core.lua opts.autoAccept)", ONOFF)
 	dial("opt", "autoTrade", "Open the trade when they land", ONOFF)
 	dial("opt", "acceptUnder", "Count a smaller payment as paid", ONOFF)
@@ -137,9 +136,6 @@ return function(Hunt)
 		{ "advertOnline", "opt_adEvery" },
 		{ "advertOnline", "opt_autoPublic" },
 		{ "opt_autoInvite", "opt_autoPublic" }, -- whispers vs public chat
-		{ "opt_oneAtATime", "opt_autoInvite" },
-		{ "opt_oneAtATime", "opt_autoPublic" },
-		{ "opt_oneAtATime", "opt_autoTrade" },
 		{ "opt_autoPublic", "opt_watchPublic" },
 		{ "opt_autoBlock", "opt_tellBlocked" },
 		{ "opt_whisperMode", "opt_autoInvite" },

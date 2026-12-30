@@ -106,60 +106,6 @@ test("2.9.6 said names: the summon's line names the caster or the driver", funct
 	T.clean(w)
 end)
 
-local function askAt(place, map) return "H~1~A~" .. place .. "~" .. map .. "~1~H~30" end
-
-test("2.9.6 clickers: the board shows places, in the reader's language, and Unknown for the rest", function()
-	local w = T.newWorld()
-	local r = T.rider(w, TESTCHAR)
-	T.settle(w)
-	local live = r.W.CHANNEL
-	w:inject("Kim Known", askAt("Ratchet", 0), "CHANNEL", nil, nil, live)
-	w:inject("Zoe Zone", askAt("Das Brachland", 1413), "CHANNEL", nil, nil, live)
-	w:inject("Rus Zone", askAt("Степи", 1413), "CHANNEL", nil, nil, live)
-	w:inject("Una Unknown", askAt(NOTE, 0), "CHANNEL", nil, nil, live)
-	w:inject("Una Nomap", askAt(NOTE, 987654), "CHANNEL", nil, nil, live)
-	w:inject("Una Withmap", askAt(NOTE, 1454), "CHANNEL", nil, nil, live)
-	w:inject("Nil Place", askAt("", 1413), "CHANNEL", nil, nil, live)
-	w:advance(2)
-	local at = {}
-	for _, row in ipairs(r.W.Clickers.List()) do at[row.key] = row.place end
-	eq(at["kim known"], "Ratchet", "a place Wuber knows")
-	eq(at["zoe zone"], "The Barrens", "a zone's name in another language: the map says which")
-	eq(at["rus zone"], "The Barrens", "in Cyrillic too")
-	eq(at["una unknown"], "Unknown", "no place and no map: no guess")
-	eq(at["una nomap"], "Unknown", "a map the game does not have: no guess")
-	eq(at["una withmap"], "Orgrimmar", "the map the message names, never its words")
-	eq(at["nil place"], nil, "an ask that names no place is dropped, as before")
-	r.W.UI.Show("home")
-	ok(r.W.UI.SelectTab("Clickers"), "the Clickers tab opens")
-	w:advance(2)
-	ok(drawn(r, "ratchet"), "the board is drawn")
-	ok(drawn(r, "unknown"), "with the row whose place is not known")
-	eq(drawn(r, "example"), nil, "drawn on the board")
-	T.clean(w)
-end)
-
-test("2.9.6 clickers: somebody who can click, in the Warlock's own zone, still stands first", function()
-	local w = T.newWorld()
-	local a = w:addClient("Ana Smith", { spot = "Undercity", class = "WARLOCK", saved = { Wuber = { chars = { ["ana smith"] = { captain = "", wizard = true,
-		crew = { { name = "Bea Jones", role = "helper", app = false } } } } } } })
-	a.crewRule = true
-	T.settle(w)
-	local live = a.W.CHANNEL
-	a.W.Clickers.Ask(true)
-	w:inject("Fay Far", "H~1~V~" .. NOTE .. "~0~H", "CHANNEL", nil, nil, live)
-	w:inject("Nia Near", "H~1~V~Unterstadt~1458~H", "CHANNEL", nil, nil, live)
-	w:inject("Tia Text", "H~1~V~Undercity~0~H", "CHANNEL", nil, nil, live)
-	w:advance(1)
-	local list = a.W.Clickers.AvailList()
-	eq(#list, 3, "three can click")
-	eq(list[1].key .. "," .. list[2].key, "nia near,tia text", "the same zone first, by map or by name")
-	eq(list[1].place, "Undercity", "shown in the reader's language")
-	eq(list[3].place, "Unknown", "no place: Unknown")
-	eq(list[3].here, false, "not known is not here")
-	T.clean(w)
-end)
-
 test("2.9.6 passed-on names: one player's lists leave room for the names of others", function()
 	local w = T.newWorld({ seed = 5 })
 	local r = T.rider(w, TESTCHAR)

@@ -7,6 +7,7 @@
 --    countdown ends the line says only where they are, with no clock.
 -- Before the fix tests 1 and 2 failed. The driver's "YOU ARE OPEN" header words are in tests/front/you_are_open_test.lua.
 local T = ...
+local Old = dofile(T.dir .. "/lib/old_ways.lua")
 local test, eq, ok = T.test, T.eq, T.ok
 
 test("status truth 1: a busy driver with no known queue says Busy, with no invented wait", function()
@@ -35,7 +36,7 @@ test("status truth 2: a countdown that ran out a minute ago no longer says any m
 	local bob = T.rider(w, T.BOB)
 	T.settle(w)
 	T.goOnline(d)
-	d.W.Drive.SetOpt("oneAtATime", true)
+	Old.oneRide(d)
 	w:advance(2)
 	T.requestVia(first, "anita lift")
 	w:advance(8)
@@ -43,16 +44,18 @@ test("status truth 2: a countdown that ran out a minute ago no longer says any m
 	w:advance(6)
 	local r = bob.W.ride
 	ok(r and r.state == "accepted" and r.position == 1 and r.etaAt, "setup: Bob is next in the line with a countdown")
+	-- (a 3.0.0 driver counts the rider they are summoning too, for a 3.0.0 rider: Drive/Net.lua)
+	local place = d.W.VerAtLeast(bob.W.VERSION, "3.0.0") and "You're 2nd in line" or "You're next"
 	bob.W.UI.Toggle(true)
 	w:advance(1)
-	ok(shows(bob, "You're next"), "setup: Bob's screen shows his place")
+	ok(shows(bob, place), "setup: Bob's screen shows his place")
 	local left = r.etaAt - w.time
 	w:advance(math.max(0, left) + 5)
 	ok(shows(bob, "any moment now"), "just after the countdown ends: any moment now")
 	w:advance(90)
 	r = bob.W.ride
 	eq(r and r.position, 1, "setup: the driver still says Bob is next")
-	ok(shows(bob, "You're next"), "his place is still shown")
+	ok(shows(bob, place), "his place is still shown")
 	ok(not shows(bob, "any moment now"), "no any moment now a minute and a half after the countdown ran out")
 	ok(not shows(bob, "0:00"), "no clock stuck at 0:00")
 	eq(#w.errors, 0, "no Lua errors")

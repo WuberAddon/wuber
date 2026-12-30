@@ -471,6 +471,7 @@ local function stepLayer(layer, dt)
 							hideParticle(p)
 						else
 							spawnAmbient(layer, p, false) -- counted once, below
+							a = 0 -- (a new one: it comes up from nothing, not with the strength of the one that left)
 						end
 					end
 				end
@@ -545,7 +546,7 @@ local function refreshLayer(layer)
 	layer.visible = (vis == true)
 	local target = layerTargetCount(layer)
 	layer.cb = isColorblind()
-	if not layer.visible or (target == 0 and layer.burstCount == 0) then
+	if not layer.visible or isStill() or (target == 0 and layer.burstCount == 0) then -- (still: a burst on its way goes as well)
 		hideLayerParticles(layer)
 		layer.burstCount = 0
 	else

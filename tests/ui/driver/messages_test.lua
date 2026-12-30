@@ -80,7 +80,7 @@ test("ui.driver.messages 2.3.2 S5: the tip preview is never below the fare; Gree
 	local gt = d.env.GameTooltip
 	local function row(kind)
 		for _, r in ipairs(s.rows) do
-			if r.kind == kind then
+			if r.id == kind then
 				H.state[r].scripts.OnEnter(r)
 				local all = table.concat(H.state[gt].tipLines or {}, "\n")
 				H.state[r].scripts.OnLeave(r)
@@ -181,7 +181,7 @@ test("ui.driver.messages BRIEF22 L2: narrow Messages, no card's text is sliced b
 	W.Driver.ShowScreen("messages")
 	w:advance(1)
 	local s = UI.drive.screens.messages
-	local sc = s.scroll
+	local sc = s.cards.scroll -- (3.0.0: the list scrolls by itself, on whole rows; its clip is the edge a player sees)
 	-- the phone at several heights (the view's height decides which card the edge would cut)
 	for _, cut in ipairs({ 0, 30, 60, 90, 130 }) do
 		s.frame:ClearAllPoints()
@@ -190,17 +190,20 @@ test("ui.driver.messages BRIEF22 L2: narrow Messages, no card's text is sliced b
 		s.list()
 		w:advance(0.5)
 		sc:ScrollTo(0, true)
-		local bad = slicedAtBottom(sc, s.content)
+		local bad = slicedAtBottom(sc.clip, sc.content)
 		ok(#bad == 0, "phone " .. cut .. " shorter: nothing sliced at the bottom: " .. table.concat(bad, ", "))
 		ok((sc.max or 0) > 0, "phone " .. cut .. " shorter: the list still scrolls to the rest")
-		ok(sc:GetHeight() >= s.frame:GetHeight() - 56 - 70, "phone " .. cut .. " shorter: the view gives up at most a card's height")
+		ok(sc.clip:GetHeight() >= s.frame:GetHeight() - 56 - 70, "phone " .. cut .. " shorter: the view gives up at most a card's height")
 	end
 	-- the editor (folded): the whole page again
 	s.frame:SetAllPoints(s.frame:GetParent())
 	s.edit("greet")
 	w:advance(0.5)
 	-- (Design 2) the editor keeps the room for its main button (Save) and the Reset link under the view: 12 + 46 + 6 + 34 + 6
-	eq(math.floor(sc:GetBottom() + 0.5), math.floor(s.frame:GetBottom() + 6 + 104 + 0.5), "the editor: the view goes down to the room above Save and Reset")
+	ok(H.visible(s.editor.save) and H.visible(s.editor.reset), "the editor: Save and Reset show")
+	ok(s.scroll:GetBottom() >= s.editor.reset:GetTop() - 0.5, "the editor: the view ends over Reset, which stands over Save")
+	ok(s.editor.reset:GetBottom() >= s.editor.save:GetTop() - 0.5, "Save is the lowest")
+	ok(s.scroll:GetBottom() - s.editor.reset:GetTop() < 20, "and the view goes down to them")
 	T.clean(w)
 end)
 
@@ -336,7 +339,7 @@ test("ui.driver.messages: (#748) Blocked list search filters by player name, ign
 
 	-- Empty list with empty search: search field exists, Nobody blocked card shows
 	ok(s.search and H.visible(s.search), "search field is visible on empty Blocked screen")
-	eq(plainText(s.search.hint and s.search.hint:GetText()), W.L["Search by name"], "reuses Customers search placeholder")
+	eq(plainText(s.search.hint and s.search.hint:GetText()), W.L["Type a name"], "the box looks for a name, and takes one for the list")
 	ok(s.empty and s.empty:IsShown(), "Nobody blocked card shows when nobody is blocked and search is empty")
 	ok(not (s.noMatch and s.noMatch:IsShown()), "Nobody by that name is hidden when search is empty")
 
@@ -347,7 +350,7 @@ test("ui.driver.messages: (#748) Blocked list search filters by player name, ign
 	d.W.Driver.RefreshNow()
 	w:advance(0.5)
 
-	eq(plainText(s.right:GetText()), "3 players", "unfiltered header count")
+	eq(plainText(s.small:GetText()), "3 players", "unfiltered header count")
 	ok(not s.empty:IsShown(), "empty card hidden when players are blocked")
 	eq(plainText(s.rows.list[1].name:GetText()), "Dana Stone", "newest (12 Dec) first")
 	eq(plainText(s.rows.list[2].name:GetText()), "Eve Rider", "middle (11 Dec) second")
@@ -356,7 +359,7 @@ test("ui.driver.messages: (#748) Blocked list search filters by player name, ign
 	-- Filter by player name (case-insensitive, trimmed): matches Dana Stone and Dan Miller, NOT Eve Rider
 	d:type(s.search.edit, "  DAN ", false)
 	w:advance(0.2)
-	eq(plainText(s.right:GetText()), "2 players", "filtered header count")
+	eq(plainText(s.small:GetText()), "2 players", "filtered header count")
 	ok(s.rows.list[1]:IsShown() and s.rows.list[2]:IsShown(), "two matching rows shown")
 	ok(not (s.rows.list[3] and s.rows.list[3]:IsShown()), "non-matching row hidden even though reason mentions dan")
 	eq(plainText(s.rows.list[1].name:GetText()), "Dana Stone", "filtered row 1 newest first")
@@ -370,14 +373,14 @@ test("ui.driver.messages: (#748) Blocked list search filters by player name, ign
 	eq(DR.BlockEntry("dana stone"), nil, "Dana Stone unblocked")
 	ok(DR.BlockEntry("dan miller") ~= nil and DR.BlockEntry("eve rider") ~= nil, "other blocked players remain")
 	eq(s.search:Text(), "  DAN ", "search text preserved across Unblock")
-	eq(plainText(s.right:GetText()), "1 player", "filtered header updates to 1 player")
+	eq(plainText(s.small:GetText()), "1 player", "filtered header updates to 1 player")
 	eq(plainText(s.rows.list[1].name:GetText()), "Dan Miller", "remaining match stays visible")
 	ok(not (s.rows.list[2] and s.rows.list[2]:IsShown()), "second row hidden after unblock")
 
 	-- Search matching nobody while players are still blocked -> shows 'Nobody by that name.', NOT 'Nobody blocked'
 	d:type(s.search.edit, "zzz", false)
 	w:advance(0.2)
-	eq(plainText(s.right:GetText()), "", "header count blank when 0 matches")
+	eq(plainText(s.small:GetText()):match("%S"), nil, "header count blank when 0 matches")
 	ok(not (s.rows.list[1] and s.rows.list[1]:IsShown()), "no rows shown for 0-match query")
 	ok(not s.empty:IsShown(), "Nobody blocked card stays hidden when filter has 0 matches")
 	ok(s.noMatch and s.noMatch:IsShown(), "Nobody by that name paragraph is shown")
@@ -386,16 +389,16 @@ test("ui.driver.messages: (#748) Blocked list search filters by player name, ign
 	-- Clear search -> remaining 2 blocked players appear again
 	d:type(s.search.edit, "", false)
 	w:advance(0.2)
-	eq(plainText(s.right:GetText()), "2 players", "clearing search restores remaining 2 players")
+	eq(plainText(s.small:GetText()), "2 players", "clearing search restores remaining 2 players")
 	ok(not (s.noMatch and s.noMatch:IsShown()), "Nobody by that name hides when search is cleared")
 	eq(plainText(s.rows.list[1].name:GetText()), "Eve Rider", "11 Dec before 10 Dec")
 	eq(plainText(s.rows.list[2].name:GetText()), "Dan Miller", "10 Dec second")
 
 	-- Unblock remaining two -> Nobody blocked card comes back
 	d:clickOn(s.rows.list[1].btn)
-	w:advance(0.3)
+	w:advance(0.6) -- (3.0.0: for half a second the next row, now under the mouse, takes no click)
 	d:clickOn(s.rows.list[1].btn)
-	w:advance(0.3)
+	w:advance(0.6)
 	ok(s.empty:IsShown(), "Nobody blocked card returns once all blocked players are removed")
 	ok(not (s.noMatch and s.noMatch:IsShown()), "Nobody by that name stays hidden when list is empty and unfiltered")
 
@@ -414,24 +417,30 @@ test("ui.driver.messages: (#748) Blocked list caps drawn rows at 100 with search
 	d.W.Driver.RefreshNow()
 	w:advance(0.5)
 
-	eq(plainText(s.right:GetText()), "105 players", "header shows total matching count 105")
-	eq(s.rowsShown, 100, "at most 100 rows drawn")
-	ok(s.more and s.more:IsShown(), "more line is shown past 100 entries")
-	eq(plainText(s.more:GetText()), W.Lf("%d more: search by name", 5), "more line reuses Customers key")
-	ok(s.cue and s.cue:IsShown(), "Scroll for N more cue is shown on a long list")
-	ok((plainText(s.cue.label:GetText()):find("Scroll for ", 1, true)) ~= nil, "cue text says Scroll for N more")
+	eq(plainText(s.small:GetText()), "105 players", "header shows total matching count 105")
+	-- (3.0.0: one line under the list, T.List's: how many are further down, and at the end what to do about the rest)
+	local line, scroll = s.rows.line, s.rows.scroll
+	eq(#s.rows.list, 100, "at most 100 rows drawn")
+	ok(H.visible(line), "Scroll for N more cue is shown on a long list")
+	ok((plainText(line:GetText()):find("Scroll for ", 1, true)) ~= nil, "cue text says Scroll for N more")
 
-	-- Rows hidden under the bottom cue must have alpha 0 AND disabled Unblock mouse so clicks never hit an invisible Unblock pill
+	-- clicks never hit an invisible Unblock pill: no row lies under the line, none is half in sight
 	local cutRow = s.rows.list[100]
-	ok(cutRow and cutRow.cutAlpha == 0, "off-bottom row has cutAlpha 0")
-	eq(cutRow.btn:IsMouseEnabled(), false, "hidden row's Unblock button disables mouse under the scroll cue")
+	for i, r in ipairs(s.rows.list) do
+		local under = r:GetBottom() < scroll.clip:GetBottom() - 0.5
+		if under then ok(d:topAt(r.btn) ~= r.btn, "row " .. i .. " is under the edge: its Unblock is out of reach") end
+		ok(under or r:GetBottom() >= line:GetTop() - 0.5, "row " .. i .. " is clear of the line")
+	end
+	ok(d:topAt(cutRow.btn) ~= cutRow.btn, "the last row's Unblock button can't be clicked yet")
 
-	-- Scrolling to the bottom hides the cue and re-enables the last row's Unblock button
-	s.scroll:ScrollTo(s.scroll.max or 9999, true)
+	-- at the bottom the last row is whole and works, and the line says how to find the rest
+	scroll:ScrollTo(scroll.max or 9999, true)
 	w:advance(0.5)
-	ok(not s.cue:IsShown(), "scroll cue hides at the bottom of the list")
-	eq(cutRow.cutAlpha, 1, "last row becomes visible at the bottom")
-	eq(cutRow.btn:IsMouseEnabled(), true, "last row's Unblock button re-enables mouse at the bottom")
+	eq(plainText(line:GetText()), W.Lf("%d more: search by name", 5), "more line reuses Customers key")
+	ok(H.visible(cutRow.btn) and cutRow:GetBottom() >= scroll.clip:GetBottom() - 0.5, "last row becomes visible at the bottom")
+	d:clickOn(cutRow.btn)
+	w:advance(0.5)
+	eq(plainText(s.small:GetText()), "104 players", "and its Unblock button works")
 	T.clean(w)
 
 	-- 2. Layout check with shipped font metrics across enUS, deDE, ruRU, zhCN on a long list + search + empty search match
@@ -478,12 +487,12 @@ test("ui.driver.messages: (#748) Blocked list caps drawn rows at 100 with search
 			eq(#bad, 0, tag .. " (" .. stateName .. ") layout problems: " .. table.concat(bad, "; "))
 		end
 
-		ok(sl.cue and sl.cue:IsShown(), tag .. ": long list shows scroll cue")
+		ok(H.visible(sl.rows.line), tag .. ": long list shows scroll cue")
 		checkNoLayoutHits("long list")
 
 		dl:type(sl.search.edit, "Wolf", false)
 		wl:advance(0.5)
-		eq(sl.rowsShown, 1, tag .. ": Wolf search matches 1 row")
+		eq(#sl.rows.list, 1, tag .. ": Wolf search matches 1 row")
 		checkNoLayoutHits("search match")
 
 		dl:type(sl.search.edit, "zzzz", false)

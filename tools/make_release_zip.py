@@ -42,6 +42,10 @@ import sys
 import tempfile
 import zipfile
 
+# What goes into the zip: the addon without its features' own tests (Wuber/Features/<Name>/tests, docs/FEATURES.md). Left out
+# here and not with export-ignore in .gitattributes: that would hide them from the scrub checks too, which read a git archive.
+SHIPPED = ("Wuber", ":(exclude,glob)Wuber/Features/*/tests/**")
+
 # Personal words are NOT kept in this file: they come from the optional file named by the environment variable
 # WUBER_PERSONAL_WORDS (one word per line; blank lines and # lines are ignored). Without that file only the
 # generic checks run (e-mail addresses, drive-letter paths, Users folders). Whole words, case-insensitive.
@@ -132,7 +136,7 @@ def stamped_archive(ref, version):
             git("update-index", "--cacheinfo", "%s,%s,%s" % (mode, new, path), env=env)
         tree = git("write-tree", env=env).decode().strip()
     # a tree has no date or commit: give it the commit's, as git archive <commit> does
-    data = git("archive", "--format=zip", "--mtime=@" + ctime, tree, "Wuber")
+    data = git("archive", "--format=zip", "--mtime=@" + ctime, tree, *SHIPPED)
     eocd = data.rfind(b"PK\x05\x06")
     if eocd < 0 or eocd + 22 != len(data):
         fail("git archive made a zip without a plain end record")
@@ -303,7 +307,7 @@ def main():
     if version is not None and not check_only:
         data = stamped_archive(ref, version)
     else:
-        data = git("archive", "--format=zip", ref, "Wuber")
+        data = git("archive", "--format=zip", ref, *SHIPPED)
     z = zipfile.ZipFile(io.BytesIO(data))
     refuse(scan_zip(z) + scan_extras(checkout_roots(), want, changelog, cf_dir))
     if check_only:

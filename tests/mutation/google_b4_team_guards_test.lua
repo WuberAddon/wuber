@@ -322,12 +322,12 @@ test("mutation b4 team: accepting a new captain restores own config before snaps
 	T.settle(w)
 	local DR = d.W.Drive
 	DR.char().captain = CAP
-	DR.char().price = 7000
+	DR.char().price = 17000
 	DR.KeepOwnConfig()
 	DR.char().price = 9999
 	DR.pendingOffers[d.W.Key(BOB)] = { name = BOB, at = d.env.GetTime() }
 	ok(DR.AnswerOffer(BOB, true), "accepted new captain")
-	eq(DR.char().price, 7000, "own price was restored rather than overwritten by old captain's price")
+	eq(DR.char().price, 17000, "own price was restored rather than overwritten by old captain's price")
 	T.clean(w)
 end)
 

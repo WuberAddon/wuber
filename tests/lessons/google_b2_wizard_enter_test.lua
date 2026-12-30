@@ -1,10 +1,10 @@
--- Regression test for Big Batch 2 W1: Enter in the crew wizard's "Add by name" field.
+-- Regression test for Big Batch 2 W1: Enter in the crew's "Add by name" field (3.0.0: on the Crew page; the setup has no box to type in).
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
 local function has(c, text) return #c:findText(text, false, true) > 0 end
 
-local function openStep2(opts)
+local function openCrew(opts)
 	opts = opts or {}
 	local w = T.newWorld()
 	local d = T.driver(w, T.ANITA, { spot = "Ratchet" })
@@ -14,26 +14,26 @@ local function openStep2(opts)
 	T.settle(w)
 	T.openDrive(d)
 	local W = d.W
-	W.Driver.ShowScreen("wizard") w:advance(1)
-	d:clickText("My friends help") w:advance(0.5)
-	d:clickText("^Next$", { pattern = true }) w:advance(1)
-	return w, d, W, W.Driver.ui.subs.wizard, W.Drive
+	W.Driver.ShowScreen("crew") w:advance(1)
+	local page = W.Driver.ui.subs.crew
+	page.column:Reveal(page.adder) w:advance(1)
+	return w, d, W, page, W.Drive
 end
 
-test("lessons b2: Enter in the crew wizard's Add by name box adds the name", function()
-	local w, d, W, wz, DR = openStep2({ target = "Wanda" })
+test("lessons b2: Enter in the Add by name box adds the name", function()
+	local w, d, W, wz, DR = openCrew({ target = "Wanda" })
 	local edit = wz.adder.field.edit
 	d:type(edit, "Wanda", false)
 	edit:GetScript("OnEnterPressed")(edit)
 	w:advance(0.5)
 	eq(wz.adder.field:Text(), "", "the field empties after Enter")
 	ok(DR.offers[W.Key("Wanda")] ~= nil, "Enter sends the same crew offer as the Add pill")
-	ok(wz.sent == true, "wizard marks the offer as sent")
+	ok(has(d, "Waiting"), "and she stands on the page, waiting")
 	T.clean(w)
 end)
 
 test("lessons b2: Enter in Add by name refuses an empty field and an invalid name", function()
-	local w, d, W, wz, DR = openStep2()
+	local w, d, W, wz, DR = openCrew()
 	local edit = wz.adder.field.edit
 	edit:GetScript("OnEnterPressed")(edit)
 	w:advance(0.3)

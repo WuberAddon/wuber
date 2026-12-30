@@ -50,7 +50,7 @@ for _, row in ipairs(PROBES) do
 			local pass, msg = row.check(ctx, before)
 			ok(pass == true, label .. " (" .. row.on .. "): " .. (msg or row.does))
 			eq(#ctx.w.errors - err0, 0, label .. ": no Lua errors")
-			eq(sentCount(ctx.w) - sent0, 0, label .. ": no network/chat sends")
+			eq(sentCount(ctx.w) - sent0, row.sends or 0, label .. ": no network/chat sends but its own")
 		end)
 	end
 end

@@ -22,7 +22,7 @@ end
 function X.tip(f)
 	local t = f and f.wuberTip
 	if not t then return nil end
-	local function v(x) if type(x) == "function" then local ok, s = pcall(x) return ok and s or nil end return x end
+	local function v(x) if type(x) == "function" then local ok, s = pcall(x, f) return ok and s or nil end return x end -- (as T.Tip asks: with the frame)
 	local s = X.strip((v(t.title) or "") .. " " .. (v(t.text) or ""))
 	return s:match("%S") and s or nil
 end

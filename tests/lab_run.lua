@@ -111,11 +111,11 @@ test("lab run: every check is well formed; the order keeps scenes whole, swaps w
 	for _, ch in ipairs(L.RUN_CHECKS) do if ch.kind == "look" then looks = looks + 1 end end
 	ok(looks <= 2, "look checks: " .. looks)
 	-- a full run: every scene that isn't "only"
-	-- (the 2.3 probes and the raincheck, Probes.lua, fill the next run: the classic run is checked without them)
+	-- (the 2.3 probes, Probes.lua, fill the next run: the classic run is checked without them)
 	local ids = {}
 	for _, id in ipairs(L.RunWanted({ all = true, online = function() return true end })) do
 		local sc = L.RUN_BY_ID[id].scene
-		if sc ~= "probes8" and sc ~= "rain8" and not sc:find("^fix9") then ids[#ids + 1] = id end
+		if sc ~= "probes8" and not sc:find("^fix9") then ids[#ids + 1] = id end
 	end
 	local order, secs, later = L.RunOrder(ids, { start = "driver" })
 	eq(#later, 0, "everything fits: " .. list(later))
@@ -123,7 +123,7 @@ test("lab run: every check is well formed; the order keeps scenes whole, swaps w
 	local pos = {}
 	for i, id in ipairs(order) do pos[id] = i end
 	for _, s in ipairs(L.RUN_SCENES) do
-		if not s.only and s.linked and s.id ~= "rain8" and not s.id:find("^fix9") then
+		if not s.only and s.linked and not s.id:find("^fix9") then
 			for i = 2, #s.checks do
 				eq(pos[s.checks[i].id], pos[s.checks[i - 1].id] + 1, "scene " .. s.id .. " stays whole and in order at " .. s.checks[i].id)
 			end
@@ -482,7 +482,18 @@ test("lab pretend: one window steps through the driver's screens; nothing is sen
 	local listener = w:addClient("Dan Plain", { spot = "Orgrimmar", class = "MAGE", money = 100000, allowMissing = not HAVE_UI })
 	local an = pretendDriver(w)
 	local L = labOf(an)
-	-- WuberDB just before the pretend ride begins and just after it ends
+	-- WuberDB just before the pretend ride begins and just after it ends (its log: row by row, without how often the same row came:
+	-- the big button says "waiting for riders" once more)
+	local dbText = function(c)
+		local db, rows = c.env.WuberDB, {}
+		local mine = db.log.chars[c.W.myKey]
+		for i = 0, mine.n - 1 do rows[#rows + 1] = table.concat({ tostring(mine.live[i * 7 + 1]), tostring(mine.live[i * 7 + 2]), tostring(mine.live[i * 7 + 3]), tostring(mine.live[i * 7 + 4]), tostring(mine.live[i * 7 + 5]) }, " ") end
+		local log = db.log
+		db.log = nil
+		local text = dbText(c)
+		db.log = log
+		return text .. "\n" .. table.concat(rows, "\n")
+	end
 	local before, after
 	local origBegin, origEnd = L.PretendBegin, L.PretendEnd
 	L.PretendBegin = function(...)
@@ -650,7 +661,7 @@ test("lab run: a whole test run on four windows in test mode marks itself: the r
 	local res = db(an).results or {}
 	db(an).results = res
 	for _, ch in ipairs(La.RUN_CHECKS) do
-		if ch.scene == "probes8" or ch.scene == "rain8" or tostring(ch.scene):find("^fix9") then res[ch.id] = { r = "pass", ver = La.RunWuberVersion() } end
+		if ch.scene == "probes8" or tostring(ch.scene):find("^fix9") then res[ch.id] = { r = "pass", ver = La.RunWuberVersion() } end
 	end
 	ok(La.RunStart(), "Start test run")
 	w:advance(5)
@@ -672,7 +683,7 @@ test("lab run: a whole test run on four windows in test mode marks itself: the r
 	play(w, runCs, "ride_confirm", function() r.W.UI.Show("confirm", lkey(ANITA)) end)
 	play(w, runCs, "ride_request", function()
 		w:advance(2.5)
-		if #r:findText("^Request") > 0 then r:clickText("^Request", { pattern = true }) else r:clickOn(r.env.WuberRequestButton) end
+		if #r:findText("^Summon me") > 0 then r:clickText("^Summon me", { pattern = true }) else r:clickOn(r.env.WuberRequestButton) end
 	end)
 	play(w, runCs, "ride_taken")
 	play(w, runCs, "ride_invited")
@@ -732,7 +743,7 @@ test("lab run: a whole test run on four windows in test mode marks itself: the r
 		w:move(ROCKS, "Orgrimmar")
 		r:fire("PLAYER_STARTED_MOVING")
 	end)
-	play(w, runCs, "raid_tap", function() ok(r.W.Drive.RaidAsk(), "Request a summon") end)
+	play(w, runCs, "raid_tap", function() ok(r.W.Drive.RaidAsk(), "Summon me") end)
 	play(w, runCs, "raid_nvm", function() w:groupSay(ROCKS, "nvm") end)
 	play(w, runCs, "raid_ask", function() w:groupSay(ROCKS, "123") end)
 	play(w, runCs, "raid_button")
@@ -946,22 +957,20 @@ test("lab run: login self-test: a failed 'Network channel joined' runs the self-
 end)
 
 local PROBE_IDS = { "pb_fold", "pb_worldmap", "pb_flight", "pb_flycal", "pb_taxinode", "pb_bird", "pb_summoner", "pb_gold",
-	"pb_violet", "pb_share_party", "pb_share_raid", "pb_share_combat", "rc_open", "rc_book", "rc_join", "rc_pay", "rc_close", "rc_ask",
-	"rc_give", "rc_accept", "rc_reopen", "rc_rebook", "rc_end" }
+	"pb_violet", "pb_share_party", "pb_share_raid", "pb_share_combat" }
 
 if not H.exists(LAB_DIR .. "/Probes.lua") then
 	test("lab probes: this Wuber Lab has no Probes.lua (2.3 probes) - skipped", function() end)
 else
 
-test("lab probes (2.3): every probe is in Start test run, after the ride; the raincheck is one scene; they fill the next run", function()
+test("lab probes (2.3): every probe is in Start test run, after the ride; they fill the next run", function()
 	local w = newWorld()
 	local c = w:addClient(ANITA, { spot = "Undercity", class = "WARLOCK", addons = { "Wuber", "WuberLab" }, allowMissing = not HAVE_UI })
 	local L = labOf(c)
 	for _, id in ipairs(PROBE_IDS) do ok(L.RUN_BY_ID[id], "probe " .. id) end
 	eq(L.RUN_BY_ID.pb_pvp, nil, "no PvP probe (round 17, D1: the zone's PvP type is not read)")
-	local P, Rn = L.RUN_SCENE_BY_ID.probes8, L.RUN_SCENE_BY_ID.rain8
+	local P = L.RUN_SCENE_BY_ID.probes8
 	ok(P and P.linked == false and P.after == "ride" and not P.only, "probes8: loose, after the ride, in Start test run")
-	ok(Rn and Rn.linked and Rn.after == "ride" and not Rn.only, "rain8: whole, after the ride")
 	for _, ch in ipairs(L.RUN_CHECKS) do
 		if ch.ask then eq(ch.judge, ch.who, ch.id .. ": a Yes/No is judged where the tester answers") end
 	end
@@ -974,20 +983,19 @@ test("lab probes (2.3): every probe is in Start test run, after the ride; the ra
 	for i, id in ipairs(order) do pos[id] = i end
 	for _, id in ipairs(PROBE_IDS) do ok(pos[id] and pos[id] > pos.ride_earnings, id .. " after the ride") end
 	eq(order[#order], "photo_tour", "the photo tour still ends it")
-	for i = 2, #Rn.checks do eq(pos[Rn.checks[i].id], pos[Rn.checks[i - 1].id] + 1, "the raincheck stays whole at " .. Rn.checks[i].id) end
 	-- one run's budget: the ride and the raid first; what doesn't fit is a probe, for the next run
 	local _, secs, later = L.RunOrder(ids, { start = "driver" })
 	ok(secs <= L.RUN_BUDGET, "within the budget: " .. secs)
 	ok(#later > 0, "some probes wait for the next run")
 	for _, id in ipairs(later) do
 		local sc = L.RUN_BY_ID[id].scene
-		ok(sc == "probes8" or sc == "rain8", id .. " left for later is a probe")
+		ok(sc == "probes8", id .. " left for later is a probe")
 	end
 	-- once the ride and the raid have passed, the next run is the probes (and the tour)
 	local probesOnly = {}
 	for _, id in ipairs(ids) do
 		local sc = L.RUN_BY_ID[id].scene
-		if sc == "probes8" or sc == "rain8" or sc == "end" then probesOnly[#probesOnly + 1] = id end
+		if sc == "probes8" or sc == "end" then probesOnly[#probesOnly + 1] = id end
 	end
 	local o2, s2 = L.RunOrder(probesOnly, { start = "driver" })
 	ok(#o2 > 10 and s2 <= L.RUN_BUDGET, "a probes run: " .. #o2 .. " steps, " .. s2 .. " s")
@@ -1199,11 +1207,20 @@ test("lab probes: the share macro (/p in a party, /ra in a raid, nothing in comb
 	local L, W = labOf(r), r.W
 	W.UI.Toggle(true)
 	w:advance(3)
+	W.Char().frontDoor = true
+	W.UI.EndCoach() -- (the first-open cards were read: they lie over this button, and since 3.0.0 no invisible one lies under them)
 	local tab = W.UI.GetTab("Ride")
 	local pill = W.Theme.Pill(tab, "Share", "dark", 140, 40)
 	pill:SetPoint("BOTTOM", tab, "BOTTOM", 0, 20)
 	pill:SetFrameLevel(tab:GetFrameLevel() + 50)
 	W.UI.Share.Register(pill, function() return "Summoned to Orgrimmar by Anita with Wuber" end, { label = "Share" })
+	-- (3.0.0: Ride home with nobody online has a button of its own that posts a line, so the mouse goes to this one first)
+	local function press()
+		local at = H.rect(pill)
+		r:moveMouse(at.l + at.w / 2, at.b + at.h / 2)
+		w:advance(0.5)
+		r:clickOn(pill)
+	end
 	onlyChecks(L, "zs", { "pb_share_party", "pb_share_raid", "pb_share_combat" })
 	ok(L.RunStart({ scene = "zs" }))
 	w:advance(1)
@@ -1212,7 +1229,7 @@ test("lab probes: the share macro (/p in a party, /ra in a raid, nothing in comb
 	w:advance(1.5)
 	W.UI.RefreshNow()
 	w:advance(1)
-	r:click(r.env.WuberShareButton)
+	press()
 	w:advance(1)
 	local rec = result(r, "zs_pb_share_party")
 	eq(rec and rec.r, "pass", rec and rec.why)
@@ -1224,7 +1241,7 @@ test("lab probes: the share macro (/p in a party, /ra in a raid, nothing in comb
 	w:advance(1.5)
 	W.UI.RefreshNow()
 	w:advance(1)
-	r:click(r.env.WuberShareButton)
+	press()
 	w:advance(1)
 	rec = result(r, "zs_pb_share_raid")
 	eq(rec and rec.r, "pass", rec and rec.why)
@@ -1287,27 +1304,6 @@ test("lab probes: the Fold on Anita's window: a width tween both ways, never a s
 	eq(result(an, "zfo_pb_fold") and result(an, "zfo_pb_fold").r, "fail")
 	ok(result(an, "zfo_pb_fold").why:find("^the window's scale changed"), result(an, "zfo_pb_fold").why)
 	ok(#find(an, "laberr") == 0, "no lab faults: " .. list(find(an, "laberr"), "\n"))
-	clean(w)
-end)
-
-test("lab probes: the raincheck scene's judges hear Wuber's RAINCHECK events: ask, offer, kept, taken (or refused: a fail)", function()
-	local w = newWorld()
-	local r = A.labRider(w, { spot = "Orgrimmar" })
-	settle(w)
-	local L, W = labOf(r), r.W
-	onlyChecks(L, "zr", { "rc_ask", "rc_give", "rc_accept", "rc_rebook" }, "rider")
-	ok(L.RunStart({ scene = "zr" }))
-	eq(prompt(r).big:GetText(), "Wuber Rocks: on the Done screen tap Ask for a raincheck")
-	W.Fire("RAINCHECK", "ask", "zz-ride", "wuber rocks", "Wuber Rocks")
-	eq(result(r, "zr_rc_ask") and result(r, "zr_rc_ask").why, "Anita's Wuber heard the ask")
-	W.Fire("RAINCHECK", "offer", "Rc0000L1")
-	eq(result(r, "zr_rc_give") and result(r, "zr_rc_give").why, "offered (Rc0000L1)")
-	W.Fire("RAINCHECK", "active", "Rc0000L1")
-	eq(result(r, "zr_rc_accept") and result(r, "zr_rc_accept").why, "kept (Rc0000L1)")
-	W.Fire("RAINCHECK", "refused", "Rc0000L1")
-	eq(result(r, "zr_rc_rebook") and result(r, "zr_rc_rebook").r, "fail")
-	eq(result(r, "zr_rc_rebook").why, "Anita's Wuber refused the raincheck: the normal fare")
-	ok(#find(r, "laberr") == 0, "no lab faults: " .. list(find(r, "laberr"), "\n"))
 	clean(w)
 end)
 
@@ -1453,7 +1449,7 @@ test("lab fix9: Get Wuber queued, then out on the next big-button click only; a 
 	eq(rec9(an, "zb_f9_note").why, "note saved: 'tips well, Orgrimmar'")
 	ok(DR.SetGifted(ROCKS))
 	w:advance(1)
-	ok(rec9(an, "zb_f9_gift").why:find("^stamped gifted "), rec9(an, "zb_f9_gift").why)
+	ok(rec9(an, "zb_f9_gift").why:find("^gifted "), rec9(an, "zb_f9_gift").why)
 	eq(step(an), "zb_f9_marks")
 	if HAVE_UI then
 		T.openDrive(an)
@@ -1547,7 +1543,11 @@ test("lab fix9: Settings search (volume, price, passphrase), a match opens highl
 	ok(v.why:find("Sounds", 1, true), v.why)
 	an:type(st.find.box.edit, "price", false)
 	w:advance(1)
-	ok(rec9(an, "zs_f9_find_price").why:find("My time is worth", 1, true), rec9(an, "zs_f9_find_price").why)
+	local cost = rec9(an, "zs_f9_find_price")
+	eq(cost and cost.r, "pass", cost and cost.why)
+	local worth
+	for _, m in ipairs(st.find.list) do worth = worth or m.label == "WUBER HOUR" end
+	ok(worth, "WUBER HOUR is among the matches: " .. cost.why)
 	an:type(st.find.box.edit, "passphrase", false)
 	w:advance(1)
 	local pr = rec9(an, "zs_f9_find_pass")

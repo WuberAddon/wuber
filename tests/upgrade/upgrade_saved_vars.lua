@@ -21,9 +21,9 @@ local function copy(v)
 	return out
 end
 
--- every path where two saved tables differ (empty = identical). Left out: findLog, tipsPending, and the session clock
+-- every path where two saved tables differ (empty = identical). Left out: findLog, log (3.0: both write each login down), tipsPending, and the session clock
 -- WuberDB.keepFreeSince (Net/Base.lua: the game's time at logout, for a /reload only; a fresh login throws it away)
-local SKIP = { findLog = true, tipsPending = true, keepFreeSince = true }
+local SKIP = { findLog = true, log = true, tipsPending = true, keepFreeSince = true }
 local function diff(a, b, path, out)
 	out = out or {}
 	if type(a) ~= "table" or type(b) ~= "table" then
@@ -89,7 +89,7 @@ test("upgrade: Wuber 2.2 rider data keeps every setting the player had, and fill
 	eq(s.tipsSeen.welcome, true, "tip already seen")
 	eq(#s.rides, 3, "all three saved trips")
 	eq(s.rides[2].dest, "Thunder Bluff", "trip history intact")
-	eq(s.chars["wuber testcharacter"].price, 7500, "driver price of the character")
+	eq(s.chars["wuber testcharacter"].price, 10000, "driver price of the character: 75s, raised to the lowest fare of 3.0, 1g")
 	eq(s.chars["wuber testcharacter"].service, "Riderone Rides", "service name of the character")
 	eq(s.chars["wuber testcharacter"].dest, "Undercity", "driver place of the character")
 	eq(s.chars["wuber testcharacter"].paused, true, "paused of the character")
@@ -116,7 +116,7 @@ test("upgrade: Wuber 2.2 rider data keeps every setting the player had, and fill
 	eq(s.totals.spent, 8000, "lifetime spent")
 	eq(s.drive.opts.autoReply, true, "new driver option autoReply defaults on")
 	eq(s.drive.opts.raidsum, true, "new driver option raidsum defaults on")
-	eq(s.drive.opts.inviteCap, 8, "new driver option inviteCap defaults")
+	eq(s.drive.opts.inviteCap, 12, "new driver option inviteCap defaults")
 	eq(type(s.drive.button), "table", "driver button block created")
 	eq(old.advanced, nil, "(fixture really lacks the new field)")
 end)

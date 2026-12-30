@@ -182,6 +182,40 @@ test("told 2915: nobody stays off the list for want of a question: listed after 
 	T.clean(w)
 end)
 
+test("told 2915: a name that bounced is not listed again for want of a question, nor because most others can be reached: only a whisper that got there lists it", function()
+	local w, r = rider({ wait = 70 })
+	local fb = r.W.fallback
+	local near, back = names("Near", 5), "Far Aax"
+	for _, x in ipairs(near) do w:addBot(x, { spot = SPOT }) end
+	say(w, r, TELLER, { back })
+	w:advance(5)
+	eq(row(r, back), nil, "setup: bounced")
+	w:advance(400) -- (long enough for a new question)
+	local function fill() for i = 1, 40 do fb.toldSent[i] = r.env.GetTime() end end
+	fill()
+	say(w, r, TELLER, { back })
+	local stood = 0
+	for _ = 1, 45 do fill() w:advance(1) if row(r, back) then stood = stood + 1 end end
+	eq(stood, 0, "seconds in the list while no question found room")
+	for i = #fb.toldSent, 1, -1 do fb.toldSent[i] = nil end
+	w:advance(5)
+	say(w, r, TELLER, near)
+	w:advance(8)
+	eq(listed(r, near), 5, "setup: five whispers got there, one bounced")
+	w:advance(1900)
+	say(w, r, TELLER, near)
+	w:advance(8)
+	say(w, r, TELLER, { back })
+	eq(watch(w, r, { back }, 20), 0, "nor while whispers get to most of them")
+	w:advance(3700) -- (after the third bounce an hour, NETK.OFFLINE_AGAIN)
+	w:addBot(back, { spot = SPOT })
+	w:addBot("Tom Teller", { spot = SPOT }) -- (another one: the first gave a name out of reach again and again)
+	say(w, r, "Tom Teller", { back })
+	w:advance(6)
+	ok(row(r, back), "back in the game: the whisper got there, and the driver is listed")
+	T.clean(w)
+end)
+
 test("told 2915: a player who cannot whisper at all, or stops being able to, sees them at once", function()
 	local w, r = rider()
 	r.W.net.cantSend = true
@@ -202,12 +236,13 @@ test("told 2915: a player who cannot whisper at all, or stops being able to, see
 	T.clean(w)
 end)
 
-test("told 2915: an open driver has no such rows, and nobody is asked for them", function()
+test("told 2915: an open driver whose window is closed has no such rows, and nobody is asked for them", function()
 	local w, r = rider({ wait = 70 })
 	for i = 1, 40 do r.W.fallback.toldSent[i] = r.env.GetTime() end
 	say(w, r, TELLER, { "Far Aax" })
 	w:advance(2)
 	r.W.SetLocalDriver(function() return { dest = SPOT, mapID = 1413, x = 0.5, y = 0.5, price = 9000, service = r.W.Me(), state = "open", team = 3, seats = 4 } end)
+	if r.W.Mod("Net.RingRider").looks() then r.W.UI.Toggle(false) end -- (3.0.0: with it shown they are asked for as by a rider: tests/v300/driver_sees_list_test.lua)
 	for i = 1, 40 do r.W.fallback.toldSent[i] = nil end
 	w:advance(45)
 	eq(questions(w, "Far Aax"), 0, "not asked")
@@ -240,10 +275,7 @@ test("told 2915: an empty list says that Wuber is searching, never that nobody i
 	local sent = r.W.fallback.toldSent
 	r.W.Mod("Net.RingRider").want(SPOT)
 	local home = r.W.UI.state.screens.home
-	local function texts()
-		local where = home.where and H.visible(home.where) and home.where.count:GetText() or nil
-		return where or home.empty.title:GetText()
-	end
+	local function texts() return home.data and home.data.empty and home.data.empty.title end -- (3.0.0: the words the page draws)
 	r.W.UI.Refresh(true) w:advance(1)
 	ok(texts() ~= "Searching...", "setup: nobody is asked: " .. tostring(texts()))
 	-- (the teller tells and closes: nobody is left in the list; the questions wait for room)
@@ -351,15 +383,16 @@ end)
 
 -- (2.9.21) A rider with a saved list: the questions to those of earlier days, one a second, went first, so the rows of the tables that
 -- came in the first two seconds stood in the list after 10 s. Nobody is asked more often for it.
--- (2.9.23) The rider's own question to everybody on the channel takes the first of those seconds (Net.ChannelSlots firstFew): 7 s.
-test("told 2921: the first drivers I am told of are asked ahead of those of other days, so all of them are listed 7 s after the word", function()
-	local w, r = rider({ soon = 5, wait = 2, days = 14, teller = false })
+test("told 2921: the first drivers I am told of are asked ahead of those of other days, so all of them are listed 6 s after the word", function()
+	-- (3.0.0: a rider asks everybody on the channel a second sooner than 2.9.21, and that question takes a turn of its own: it is out before
+	-- the word comes)
+	local w, r = rider({ soon = 5, wait = 3, days = 14, teller = false })
 	local near, old = names("Near", 12), names("Olden", 14)
 	for _, x in ipairs(near) do w:addBot(x, { spot = SPOT }) end
 	ok(asked(w, old) >= 2, "setup: those of other days are being asked: " .. asked(w, old))
 	tellAll(w, r, near)
-	w:advance(7.2)
-	ok(listed(r, near) >= 11, "listed 7 s after the word: " .. listed(r, near) .. " of 12")
+	w:advance(6.2)
+	ok(listed(r, near) >= 11, "listed 6 s after the word: " .. listed(r, near) .. " of 12")
 	-- (only the first few go ahead: the others are asked as well, and nobody twice)
 	w:advance(20)
 	ok(asked(w, old) >= 12, "those of other days are asked all the same: " .. asked(w, old))

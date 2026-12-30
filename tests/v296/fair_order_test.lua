@@ -217,15 +217,16 @@ end)
 -- Accepted, and then no invite
 ---------------------------------------------------------------------------
 
+-- (three times 2.9.6's fares: under 1g a driver with riders waiting goes after one who is free: tests/net/quiet_price_test.lua)
 local function waiting(seed, minutes, o)
 	o = o or {}
 	local w, r = rider(seed)
-	local function all() say(w, r, "Slow Aa", { price = 5000, state = o.state }) say(w, r, "Open Dd", { price = 9000 }) end
-	say(w, r, "Slow Aa", { price = 5000 })
-	say(w, r, "Open Dd", { price = 9000 })
+	local function all() say(w, r, "Slow Aa", { price = 15000, state = o.state }) say(w, r, "Open Dd", { price = 27000 }) end
+	say(w, r, "Slow Aa", { price = 15000 })
+	say(w, r, "Open Dd", { price = 27000 })
 	r.W.RequestRide(r.W.Key("Slow Aa"))
 	w:advance(1)
-	answer(w, r, "A", "5000", "Slow Aa", "Slow Aa")
+	answer(w, r, "A", "15000", "Slow Aa", "Slow Aa")
 	w:advance(1)
 	if o.place then answer(w, r, "P", tostring(o.place), "60") end
 	for i = 1, minutes do
@@ -264,8 +265,8 @@ test("fair order: a place in line, or a driver who says busy: back with the next
 		local w, r = waiting(12 + i, 4, o)
 		eq(r.W.CancelRide(), true, "cancelled")
 		w:advance(61)
-		say(w, r, "Slow Aa", { price = 5000 })
-		say(w, r, "Open Dd", { price = 9000 })
+		say(w, r, "Slow Aa", { price = 15000 })
+		say(w, r, "Open Dd", { price = 27000 })
 		eq(plan(r), "Slow Aa,Open Dd", "case " .. i)
 		T.clean(w)
 	end
@@ -294,16 +295,17 @@ end)
 
 test("fair order: best goes by the price; what a driver says in their own favour does not count, who waits does", function()
 	local w, r = rider(16)
+	-- (three times 2.9.6's fares: version 3's lowest is 1g, and a very low one goes after the others: tests/net/quiet_price_test.lua)
 	say(w, r, "Dear Aa", { price = 90000, team = 3, avg = 10, count = 9000 })
-	for i, price in ipairs({ 5000, 8000, 13000, 24000 }) do say(w, r, "Fair " .. string.char(64 + i) .. "x", { price = price, team = 2, avg = 40 + 40 * i }) end
+	for i, price in ipairs({ 15000, 23000, 26000, 29000 }) do say(w, r, "Fair " .. string.char(64 + i) .. "x", { price = price, team = 2, avg = 40 + 40 * i }) end
 	local names = {}
 	for i, d in ipairs(r.W.DriverList.OpenFor(SPOT)) do names[i] = d.name end
 	eq(table.concat(names, ","), "Fair Ax,Fair Bx,Fair Cx,Fair Dx,Dear Aa", "the cheapest first")
-	-- (2.9.8) a silver dearer counts as the same fare: the rider's own steady number decides, never a claim
-	say(w, r, "Next Aa", { price = 5100 })
+	-- (2.9.8) three silver dearer counts as the same fare: the rider's own steady number decides, never a claim
+	say(w, r, "Next Aa", { price = 15300 })
 	local before = plan(r)
 	ok(before == "Fair Ax,Next Aa,Fair Bx" or before == "Next Aa,Fair Ax,Fair Bx", "the two share, the dearer one after them: " .. before)
-	say(w, r, "Next Aa", { price = 5100, team = 3, avg = 10, count = 9000 })
+	say(w, r, "Next Aa", { price = 15300, team = 3, avg = 10, count = 9000 })
 	eq(plan(r), before, "every claim there is: the same order")
 	T.clean(w)
 	w, r = rider(16)

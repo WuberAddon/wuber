@@ -2,7 +2,7 @@ local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 local ANITA = T.ANITA or "Anita Lift"
 
--- a client with room for two panes, the first-open tips not yet done
+-- a client with room for two panes, the first-open tips asked for (Help's Replay; 3.0.0: they never come by themselves)
 local function firstOpen()
 	local w = T.newWorld()
 	local c = w:addClient(ANITA, { spot = "Undercity", class = "WARLOCK", allowMissing = true })
@@ -10,6 +10,9 @@ local function firstOpen()
 	T.settle(w)
 	c.W.db.coach = false
 	c.W.UI.Toggle(true)
+	w:advance(3)
+	eq(c.W.UI.state.coaching or false, false, "not by themselves")
+	c.W.UI.ReplayCoach()
 	return w, c
 end
 

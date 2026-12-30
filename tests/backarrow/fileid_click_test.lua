@@ -39,7 +39,8 @@ test("#202 the fake game answers GetTexture with a file id and GetTextureFilePat
 	local arrow = backs(a)[1]
 	ok(arrow ~= nil, "control: the back arrow is flagged wuberBackArrow")
 	eq(type(arrow.glyph:GetTexture()), "number", "GetTexture is a file id")
-	eq(arrow.glyph:GetTextureFilePath():sub(-4), "back", "GetTextureFilePath is the path")
+	-- (3.0.0: with the new pictures the arrow is cut from the sheet of signs; without them it is a file of its own)
+	eq(arrow.glyph:GetTextureFilePath():match("([^\\/]+)$"), W.Theme.HasArt() and "glyph" or "back", "GetTextureFilePath is the path")
 	T.clean(w)
 end)
 

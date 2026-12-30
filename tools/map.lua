@@ -111,6 +111,15 @@ function M.build(root)
 	end
 	add(("| total | %d | %d |"):format(#mods, total))
 	add("")
+	-- the features (docs/FEATURES.md): each one's own declaration
+	local FE = loadfile(root .. "/tools/features.lua")
+	if FE then
+		FE = FE("--lib")
+		add("### Features")
+		add("")
+		for _, l in ipairs(FE.docs(FE.scan(root))) do add(l) end
+		add("")
+	end
 	add("### Modules in load order")
 	add("")
 	add("Per module: Uses = hard dependencies (declared in `W.Module`, must load earlier); Later = modules it calls")

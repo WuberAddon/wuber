@@ -3,7 +3,8 @@
 -- E.tag(dirs)            tags every widget made from now on with the addon whose code made it (Wuber / WuberLab)
 -- E.scan(c, shot)        the drawn Wuber regions of client c now: texts, solid boxes, controls, clip views
 -- E.check(c, shot)       the layout problems on screen now: a list of { kind, what, detail, key } (then the scan, and the
---                        number of words showing: the word rule, E.countWords, tests/layout/words.lua)
+--                        number of words showing: the word rule, E.countWords, tests/layout/words.lua); a problem of a text
+--                        also has the whole text (h.text) and, for two texts, the other one (h.other)
 -- E.tooltip(c)           the game tooltip's box as the game would draw it (owner + anchor + its lines), or nil
 -- Deterministic: no AI, no pictures. Screen units are UIParent's (H.rect). A problem's key is the same
 -- from run to run (screen-independent), so the allow-list (tests/layout/allow.lua) can name it.
@@ -71,6 +72,9 @@ function E.tag(dirs)
 		-- the first Wuber code on the stack makes it Wuber's; it is named by the first caller outside the
 		-- shared widget kit (Theme/, FX/Effects), e.g. "Trips.lua:211" rather than "Widgets.lua:635"
 		local s = S[obj]
+		-- a tagger under this one (for other folders: with the Lab or without it) has named it already: naming it again would write
+		-- the maker twice, and no key of the allow lists would know the widget
+		if s.lcTag then return obj end
 		for level = 2, 40 do
 			local info = debug.getinfo(level, "Sl")
 			if not info then break end
@@ -186,17 +190,17 @@ end
 -- the nearest ancestors that clip their children (scroll views): their common box, or nil
 local function clipOf(obj)
 	local box
-	local p = S[obj].parent
+	local under, p = obj, S[obj].parent
 	while p do
 		local s = S[p]
-		if s.clips or s.otype == "ScrollFrame" then
+		if H.cutsOff(p, under) then
 			local r = H.rect(p)
 			if r then
 				if not box then box = { l = r.l, b = r.b, r = r.l + r.w, t = r.b + r.h, frame = p }
 				else box = { l = math.max(box.l, r.l), b = math.max(box.b, r.b), r = math.min(box.r, r.l + r.w), t = math.min(box.t, r.b + r.h), frame = box.frame } end
 			end
 		end
-		p = s.parent
+		under, p = p, s.parent
 	end
 	return box
 end
@@ -280,6 +284,8 @@ function E.scan(c)
 			local tag = tagOf(obj)
 			if tag == "Wuber" and H.visible(obj) and not worldly(obj) then
 				local a = effAlpha(obj)
+				-- (a text in a see-through colour is as invisible as one at alpha 0)
+				if ot == "FontString" and s.textColor then a = a * (tonumber(s.textColor[4]) or 1) end
 				if a >= K.ALPHA then
 					local r = H.rect(obj)
 					if r and r.w > 0.5 and r.h > 0.5 then
@@ -735,12 +741,29 @@ function E.check(c, opts)
 			local k1, k2 = E.nameOf(a.obj), E.nameOf(b.obj)
 			if k2 < k1 then k1, k2 = k2, k1 end
 			add(out, "overlap", n1, ("overlaps %s (%.0f x %.0f)"):format(n2, w, h), k1 .. " x " .. k2)
+			out[#out].other = n2 == textName(b) and b.text or a.text
 		end
 	end)
 	local sheetsUp = E.sheets(c, opts.chrome or E.chromeOf(c))
+	-- (3.0.0) a sheet's card on the glass window: the dim behind it stops a corner's height above the window's foot, and the card covers
+	-- that last piece (T.Sheet). The card, and what lies wholly on it, may stand out at the dim's foot, at no other side.
+	local boxOf = {}
+	for _, b in ipairs(boxes) do boxOf[b.frame] = b end
+	local function cardOnDim(a, b)
+		local sh = S[a.frame].parent
+		if not (sh and rawget(sh, "dim") == a.frame) then
+			a, b = b, a
+			sh = S[a.frame].parent
+			if not (sh and rawget(sh, "dim") == a.frame) then return false end
+		end
+		local card = rawget(sh, "card")
+		local on = card and boxOf[card]
+		if not on or (card ~= b.frame and not (isAncestor(card, b.frame) and inside(b.vis, on.vis))) then return false end
+		return b.vis.l >= a.vis.l - K.SLOP and b.vis.r <= a.vis.r + K.SLOP and b.vis.t <= a.vis.t + K.SLOP
+	end
 	-- box on box: a pill, card or bar half over another (neither inside the other, neither the other's ancestor)
 	pairsOf(boxes, "vis", function(a, b)
-		if isAncestor(a.frame, b.frame) or isAncestor(b.frame, a.frame) then return end
+		if isAncestor(a.frame, b.frame) or isAncestor(b.frame, a.frame) or cardOnDim(a, b) then return end
 		if tipRoot and a.root ~= b.root and (a.root == tipRoot or b.root == tipRoot) then return end
 		local w, h = inter(a.vis, b.vis)
 		-- (job 2525, E) a page box under a modal sheet's dim (wholly or partly covered by the sheet) is covered on purpose:
@@ -774,20 +797,27 @@ function E.check(c, opts)
 		if side and n > K.EDGE and not boxOf[ctl.frame] then add(out, "offscreen", E.nameOf(ctl.frame), ("off the screen (%s by %.0f)"):format(SIDE[side], n), E.nameOf(ctl.frame) .. " off screen") end
 	end
 	-- a scroll cue under an empty view: the rows it says are below never drew (a text, or a drawn card or square
-	-- such as the heatmap's, right above it is a row that drew: BRIEF22 L1)
+	-- such as the heatmap's, right above it is a row that drew: BRIEF22 L1). (3.0.0) A text anywhere across the view counts, a heading
+	-- at its left edge too; the view reaches as far to both sides of the cue as its parent does on the nearer one (a wide page's other
+	-- pane is another view). The space is counted in the window's own units, not the screen's.
 	for _, t in ipairs(shown) do
 		if t.text:match("^Scroll for") or t.text:match("more below") then
 			local top = nil
+			local p, mid = H.rect(S[t.obj].parent), (t.rect.l + t.rect.r) / 2
+			local half = math.max((t.rect.r - t.rect.l) / 2, p and math.min(mid - p.l, p.l + p.w - mid) or 0)
+			local size = (H.effScale(t.obj) or 1) / (H.effScale(c.env.UIParent) or 1)
 			for _, list in ipairs({ shown, boxes }) do
 				for _, u in ipairs(list) do
 					if u ~= t and u.root == t.root and u.vis.b >= t.vis.t - 0.5 then
-						local w = math.min(u.vis.r, t.rect.r) - math.max(u.vis.l, t.rect.l)
+						local reach = list == shown and half or (t.rect.r - t.rect.l) / 2
+						local w = math.min(u.vis.r, mid + reach) - math.max(u.vis.l, mid - reach)
 						if w > 0 and (not top or u.vis.b < top) then top = u.vis.b end
 					end
 				end
 			end
-			if top and top - t.vis.t > K.CUE_GAP then
-				add(out, "emptycue", textName(t), ("%.0f units of blank space above the cue: the rows it points at are missing"):format(top - t.vis.t), E.nameOf(t.obj) .. " empty")
+			local gap = top and (top - t.vis.t) / size
+			if gap and gap > K.CUE_GAP then
+				add(out, "emptycue", textName(t), ("%.0f units of blank space above the cue: the rows it points at are missing"):format(gap), E.nameOf(t.obj) .. " empty")
 			end
 		end
 	end
@@ -848,8 +878,12 @@ function E.check(c, opts)
 		if t.obj ~= clock and t.obj ~= badgeCount then words = words + E.countWords(t.text) end
 		-- the type rule (tests/layout/type.lua): the font each shown text is drawn in
 		local f = S[t.obj].font
-		fonts[#fonts + 1] = { text = t.text, path = f and f.path, size = f and f.size }
+		fonts[#fonts + 1] = { text = t.text, path = f and f.path, size = f and f.size, obj = t.obj }
 	end
+	-- the whole text of a problem's words (its name has the first letters only): what an exception is tied to (tests/gallery/words.lua)
+	local whole = {}
+	for _, t in ipairs(texts) do whole[textName(t)] = t.text end
+	for _, h in ipairs(out) do h.text = whole[h.what] end
 	return out, sc, words, fonts
 end
 
@@ -988,5 +1022,8 @@ function E.world(c)
 	local okr, hits = pcall(E.worldRule, WM, { w = view:GetWidth(), h = view:GetHeight() })
 	return okr and hits or {}
 end
+
+-- for the gallery (tests/gallery/scene.lua) and the inside rule (tests/layout/inside.lua): the engine's own order and scroll views
+E.zOf, E.clipOf, E.rootOf, E.texAlpha = zOf, clipOf, rootOf, texAlpha
 
 return E

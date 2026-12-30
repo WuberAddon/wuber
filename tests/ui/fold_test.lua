@@ -237,7 +237,7 @@ test("ui.fold 3: too small: never unfolds, the button is dimmed with its tip; a 
 	ok(b:IsVisible(), "the button stays visible")
 	eq(b:GetAlpha(), 0.7, "dimmed") -- (2.9.0) 0.7, not 0.4: its word keeps 4.5:1 (tests/theme/living_contrast_test.lua)
 	local tip = tipOf(r, b)
-	ok(tip:find("Not enough room to unfold. Make the game window wider or Wuber smaller (Settings > Window size).", 1, true), "tip: " .. tip)
+	ok(tip:find("Not enough room to unfold. Make the game window wider or Wuber smaller (Settings > Look and size).", 1, true), "tip: " .. tip)
 	r:click(b) w:advance(1)
 	eq(win(r):GetWidth(), 360, "clicking does nothing")
 	eq(W.db.fold, nil, "nothing saved")
@@ -377,14 +377,14 @@ test("ui.fold 6: near the right edge it slides left while it widens; folding put
 	UI.Fold.Toggle()
 	w:advance(1)
 	eq(wf:GetWidth(), 360, "folded")
-	eq(wf:GetLeft(), 1400, "(2.9.19) back where it stood")
+	eq(wf:GetLeft(), 1400, "(3.0.0) back where it stood")
 	eq(table.concat(W.db.pos, " "), "TOPLEFT TOPLEFT 1400 -100", "and so is the saved place")
 	ok(req:IsVisible(), "Request overlay back")
 	ok(math.abs((req:GetLeft() - x0) - (1400 - left) * s) < 0.1, "the overlay went with its pill: " .. before .. " -> " .. rect(req))
 	T.clean(w)
 end)
 
--- (2.9.19) A player at the right edge: Settings unfolded the window and slid it left, and shutting it narrowed the window from the
+-- (3.0.0) A player at the right edge: Settings unfolded the window and slid it left, and shutting it narrowed the window from the
 -- right, so that it ended further towards the middle.
 do
 	-- where the window stands: left and top in the screen's units
@@ -454,11 +454,11 @@ do
 			settings(w, r, true)
 			local wf = win(r)
 			local l = wf:GetLeft()
-			local head = UI.state.top
-			H.state[head].scripts.OnDragStart(head)
+			UI.state.moving = true
+			W.Fire("WINDOW_DRAG", true)
 			wf:ClearAllPoints()
 			wf:SetPoint("TOPLEFT", r.env.UIParent, "TOPLEFT", l - far, -100)
-			H.state[head].scripts.OnDragStop(head)
+			W.Mod("UI.Window").endDrag()
 			w:advance(1)
 			local x, y = at(r)
 			settings(w, r, false)
@@ -494,19 +494,14 @@ do
 
 	test("ui.fold 15: another size picked while it is wide, a fight and a /reload in between", function()
 		local w, r, W, UI = scene({ "TOPLEFT", "TOPLEFT", 1480, -100 })
-		-- (the place is kept in the window's own units: at another size it is where a window that was never wide would stand)
-		UI.SetSize("small")
-		w:advance(1)
 		local x, y = at(r)
-		UI.SetSize("fit")
-		w:advance(1)
+		local top = y -- (the screen's own units: the corner stays, whatever the size)
 		settings(w, r, true)
 		UI.SetSize("small")
 		w:advance(1)
 		settings(w, r, false)
-		same(r, x, y, "smaller: where it stands at that size")
-		eq(table.concat(W.db.pos, " "), "TOPLEFT TOPLEFT 1480 -100", "smaller: the saved place")
-		agrees(r, x, y, "smaller")
+		same(r, x, top, "smaller: the same corner")
+		agrees(r, x, top, "smaller")
 		UI.SetSize("fit")
 		w:advance(1)
 		x, y = at(r)
@@ -558,6 +553,7 @@ end)
 test("ui.fold 8: the 3-slice background draws as the one texture did; tab bodies, island, toasts stay put", function()
 	local w = T.newWorld()
 	local r = T.rider(w)
+	r.W.Theme.PICTURES = nil -- the 2.9 handset (a /reload straight after the update); the glass: tests/v3_shell
 	local W, UI, log, fl = open(w, r, { noPages = true, wide = false })
 	local wf = win(r)
 	eq(wf:GetWidth(), 360, "folded first (no room yet)")

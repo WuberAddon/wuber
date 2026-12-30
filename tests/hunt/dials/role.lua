@@ -1,10 +1,10 @@
 -- The hunt's ROLE dial (owner RIDE): who the player is when the check starts.
 --   rider    (default) not a Warlock: books rides, never drives
---   warlock  a Warlock driver, on his own ("Just me" on the welcome), open for business
+--   warlock  a Warlock driver, on his own (his crew is not here), open for business
 --   friend   any class that runs the service with a Warlock friend who summons (the wizard's "A Warlock
 --            friend", Drive.Core's runner: DR.Role() "driver", DR.IsRunner()); the friend is a second
 --            window (ctx.peers.summoner) in my crew and my group, the shop is open
---   crew     a Priest in a Warlock driver's crew (the wizard's "My friends help"; DR.Role() "helper"): the
+--   crew     a Priest in a Warlock driver's crew (taken along with the setup's button; DR.Role() "helper"): the
 --            captain is a second window (ctx.peers.captain = ctx.peers.driver), his shop is open, we are grouped.
 --            With a Warlock's saved data (the author's alts) I am a Warlock member instead (DR.Role() "driver",
 --            captain set), and the captain is the one my saved data names when it names one
@@ -145,7 +145,7 @@ Hunt.dial{
 			apply = function(ctx)
 				local me, friend = ctx.me, client(ctx, ctx.facts.summonerName)
 				ctx.peers.summoner = friend
-				-- the wizard: "A Warlock friend", Add by name, the friend's Yes, then the summoner order
+				-- the setup: the Warlock friend is asked by name and says Yes
 				joinCrew(ctx, me, friend)
 				me.W.Drive.SetSummoners({ key(friend.player.name) })
 				me.W.Char().wizard = true
@@ -193,7 +193,7 @@ Hunt.dial{
 			apply = function(ctx)
 				local cap = client(ctx, ctx.facts.captainName)
 				ctx.peers.captain, ctx.peers.driver = cap, cap
-				cap.W.Char().wizard = true -- the captain's wizard: "My friends help"
+				cap.W.Char().wizard = true -- (the captain's setup is done)
 				joinCrew(ctx, cap, ctx.me)
 				ctx.w:group({ cap.player.name, ctx.name }) -- the captain leads
 				open(ctx, cap)

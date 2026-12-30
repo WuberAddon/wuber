@@ -1,6 +1,6 @@
 -- (2.5.2) "Keep driving with clickers offline" (2.5.1, a power-user setting): a rider whose summon waits because the
 -- driver's clickers are offline is told why, in one plain line on the ride screen, with no time promised:
---   "<driver> is relogging a clicker, so there is a short wait. Your summon starts when they're ready."
+--   "<driver> needs a moment. Your summon starts when they're ready."
 -- Honest: shown only while the driver really holds the summon for an offline clicker in the group (Drive.Kitchen's G
 -- phase w), gone once they are back (the summon is then the next click) or when the wait is no longer a relog (a
 -- clicker who left the group). Before the line existed tests 1 and 2 failed (the rider saw only "You're next · any
@@ -10,7 +10,7 @@ local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
 local ANA, BEA, CAL = "Ana Smith", "Bea Jones", "Cal Brown"
 local SPOT = "Undercity"
-local LINE = "Ana is relogging a clicker, so there is a short wait. Your summon starts when they're ready."
+local LINE = "Ana needs a moment. Your summon starts when they're ready."
 
 local function key(name) return (name:lower():gsub("[%s%-]+", " ")) end
 
@@ -28,13 +28,14 @@ end
 
 local function hasText(c, want)
 	for t in pairs(H.drawnTextSet(c)) do
-		if type(t) == "string" and t:find(want, 1, true) then return true end
+		if type(t) == "string" and t:gsub("\n", " "):find(want, 1, true) then return true end
 	end
 	return false
 end
 
 -- the setting switched on with a click in Settings > Driving (Advanced), then Open clicked
 local function openWithSetting(w, a, DR)
+	DR.SetOpt("clickersOffline", true) -- (as the setup's answer does; 3.0.0: the switch stands for who has it on)
 	a.W.SetAdvanced(true)
 	if not (a.W.UI.state and a.W.UI.state.win and a.W.UI.state.win:IsShown()) then
 		a.W.UI.Toggle(true)
@@ -44,12 +45,7 @@ local function openWithSetting(w, a, DR)
 	w:advance(1)
 	local sw = a.W.UI.settings.controls["drive.clickersOffline"]
 	ok(sw ~= nil, "the setting is in the Driving settings")
-	if sw then
-		a:scrollIntoView(sw)
-		a:clickOn(sw)
-		w:advance(0.6)
-	end
-	eq(DR.Opt("clickersOffline"), true, "the click turned the setting on")
+	eq(sw and sw.on, true, "and shows on")
 	T.openDrive(a)
 	T.clickGo(a)
 	w:advance(2)
@@ -86,7 +82,7 @@ test("rider wait line 1: a clicker is offline when the rider joins: the rider's 
 	offline(w, g, CAL, true)
 	ok(DR.CrewParked(), "parked: Cal is offline in the group")
 	local r = riderJoins(w, a, DR)
-	ok(hasText(r, LINE), "the rider's screen says Ana is relogging a clicker")
+	ok(hasText(r, LINE), "the rider's screen says Ana needs a moment")
 	ok(not hasText(r, "any moment now"), "no 'any moment now' while the summon waits")
 	w:advance(30)
 	ok(hasText(r, LINE), "still said while Cal is offline")

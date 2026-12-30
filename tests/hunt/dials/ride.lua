@@ -18,13 +18,13 @@
 --   ended      paid, thanked and out of the group a few seconds ago (rider: "done"; a driver: off the queue)
 --   timedout   rider: the request got no answer (its R and the resend lost, no chat line): "timeout" after 40 s;
 --              a driver: the rider never took the invite: the rider's ride "failed" after 60 s and left my queue
---   raincheck  a rain check is owed: the rider paid by trade before the summon, the driver closed, the rider
---              cancelled, asked, the driver gave one and the rider took it; the driver is open again (V ask/give/ok)
+--   unserved   the rider paid by trade before the summon, the driver closed, the rider cancelled and left; the driver is
+--              open again
 -- Every step is what a player does: the Request click (W.RequestRide and the button's chat whisper), the invite box,
 -- the big summon button (WuberDriveButton), two portal clicks (bots stand in for the friends who click), the summon
 -- box (W.AcceptSummon on a hardware click), the trade (the rider types the money; both accept), the thank click.
 -- Facts: rideState (the addon's name: the rider's W.ride.state, or the customer's state on MY window, nil when off
--- it), riderState, rideId, price (copper), driverName, riderName, payee, paid (copper), raincheckId, raincheckCover,
+-- it), riderState, rideId, price (copper), driverName, riderName, payee, paid (copper),
 -- autoAccept (the rider's own switch).
 return function(Hunt)
 
@@ -328,9 +328,9 @@ local function timedOut(ctx)
 	facts(ctx, t)
 end
 
-local function raincheck(ctx)
+local function unserved(ctx)
 	local t = team(ctx)
-	must(ctx, not t.old, "the round-one Wuber has no rainchecks")
+	must(ctx, not t.old, "the round-one Wuber keeps no such ride")
 	local w = ctx.w
 	local home = t.rider.player
 	local back = home.mapID and { mapID = home.mapID, x = home.x, y = home.y, zone = home.zone, sub = home.subZone }
@@ -352,17 +352,7 @@ local function raincheck(ctx)
 	ctx:advance(2)
 	if t.rider.W.RideActive() then t.rider.W.CancelRide() end
 	must(ctx, waitFor(ctx, function() return not t.rider.W.RideActive() end, 5), "the ride never ended")
-	must(ctx, waitFor(ctx, function() return DR.RaincheckEligible(ride.id) == true end, 5), "the driver's book says no raincheck: "
-		.. tostring((select(2, DR.RaincheckEligible(ride.id)))))
-	local okA, whyA = t.rider.W.Raincheck.CanAsk(ride.id)
-	must(ctx, okA, "the rider may not ask: " .. tostring(whyA))
-	must(ctx, t.rider.W.Raincheck.Ask(ride.id), "the ask was not sent")
 	ctx:advance(1)
-	local okG, id = DR.GiveRaincheck(ride.id) -- the driver's Give click
-	must(ctx, okG, "the driver could not give one: " .. tostring(id))
-	must(ctx, waitFor(ctx, function() local m = t.rider.W.Raincheck.Mine()[1] return m and m.id == id end, 5), "the offer never reached the rider")
-	must(ctx, t.rider.W.Raincheck.Accept(id), "the rider could not take it")
-	must(ctx, waitFor(ctx, function() local b = t.shop.W.db.drive.iou return b and b[id] and b[id].state == "active" end, 5), "the book never made it active")
 	-- the rider leaves the group and clicks Done; walks home; the driver opens again
 	w:leave(t.riderName)
 	t.rider.W.ClearRide()
@@ -372,8 +362,7 @@ local function raincheck(ctx)
 	facts(ctx, t)
 	-- the place dial (phase 60) left a driver where the trade was made; now he walks to his place (world.lua)
 	if ctx.facts.latePlace then ctx.facts.latePlace() end
-	local m = t.rider.W.Raincheck.Mine()[1]
-	ctx.facts.raincheckId, ctx.facts.raincheckCover, ctx.facts.price = id, m and m.cover, fare
+	ctx.facts.price = fare
 end
 
 -- the customer for a driver (world hook): a Mage with gold at Orgrimmar (or at the border, to pay first)
@@ -461,7 +450,7 @@ Hunt.dial{
 		value("paid", "the rider has just paid the fare by trade", function(ctx) upTo(ctx, "paid") end),
 		value("ended", "paid, thanked and out of the group a few seconds ago", function(ctx) upTo(ctx, "ended") end),
 		value("timedout", "the request (rider) or the invite (driver) got no answer and ran out", timedOut),
-		value("raincheck", "a rain check is owed to the rider; the driver is open again", raincheck, BORDER),
+		value("unserved", "the rider paid and gave up before the summon; the driver is open again", unserved, BORDER),
 	},
 }
 

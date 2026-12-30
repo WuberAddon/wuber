@@ -1,8 +1,7 @@
 -- Hunt dial file (tests/hunt/README.md): the date. Owner: WORLD.
 -- What Wuber keys on the date, found by reading the code: the rider's Wrapped card (due in the first 10 days of a
 -- month for the month before, Core/Wrapped.lua, UI/Rider/Wrapped.lua: date("*t")), the driver's earnings by hour,
--- weekday and day (Drive/Log.lua, UI/Driver/Earnings.lua), the day key of rain checks and their expiry
--- (Drive/Raincheck.lua), the gifted stamp per customer (Drive/Book.lua), shared flight prices older than 90 days
+-- weekday and day (Drive/Log.lua, UI/Driver/Earnings.lua), the gifted stamp per customer (Drive/Book.lua), shared flight prices older than 90 days
 -- (Core/Flights.lua), the phone's own clock, and every "at" stamp in the saved data.
 -- The date is the fake clock: time() = H.EPOCH + world time, and H.EPOCH is 17 Nov 2026 19:00 local time. A situation
 -- moves the world clock forward BEFORE any client exists, so the saved data (whoever wrote it) is older by that much:
@@ -44,7 +43,7 @@ return function(Hunt)
 			value("next_month", "2 Dec 10:00: a new month; last month's Wrapped is due (first 10 days)", 2026, 12, 2, 10, 0),
 			value("month_end_soon", "30 Nov 23:58: the month ends two minutes into the session", 2026, 11, 30, 23, 58),
 			value("year_end_soon", "31 Dec 23:58: the year ends two minutes into the session", 2026, 12, 31, 23, 58),
-			value("long_away", "20 Feb 2027, 95 days on: shared prices (90 days) and old rain checks have expired", 2027, 2, 20, 12, 0),
+			value("long_away", "20 Feb 2027, 95 days on: shared prices (90 days) have expired", 2027, 2, 20, 12, 0),
 		},
 	}
 end

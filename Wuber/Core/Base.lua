@@ -2,10 +2,10 @@
 -- Purpose: identity and constants (W.VERSION, PREFIX, CHANNEL, CREATOR), rulesets and seed drivers (the
 --   W.SEEDS block tools/build-seeds.js rewrites), secret-value guards (W.Plain/Str/Num), saved-settings
 --   defaults and W.InitDB / W.Char.
--- API: W.ADDON, Wuber, W.VERSION, W.PREFIX, W.CHANNEL, W.PROTO, W.CREATOR, W.IsCreator, W.IsVig, W.VigGold,
---   W.CheckVigCode, W.VigSpelling, W.VigProof, W.UnlockVig, W.VigFlag, W.VIG_REVOKED, W.MIN_PRICE,
---   W.SCROLL_HOP_ON, W.FOUNDER_RULESET, W.SERVER_TYPES, W.RulesetOf, W.Ruleset, W.NamedRuleset, W.ServerId, W.SetRuleset, W.RulesetChosen, W.RulesetSource, W.RulesetKnown, W.RulesetDoubt, W.RulesetSure, W.OnFounderRuleset, W.SaveCharFacts, W.SEEDS, W.SEED_FOUNDERS, W.SeedList,
---   W.IsSeed, W.PIONEERS, W.PIONEER_NO, W.PIONEER_PLACES, W.PIONEER_LEFT, W.PioneerKind, W.PioneerNo, W.IsPioneer, W.PioneerNames, W.Plain, W.Str, W.Num, W.DEFAULTS,
+-- API: W.ADDON, Wuber, W.VERSION, W.PREFIX, W.CHANNEL, W.PROTO, W.CREATOR, W.IsCreator, W.IsFounder, W.IsVig, W.VigGold,
+--   W.CheckVigCode, W.VigSpelling, W.VigProof, W.UnlockVig, W.VigFlag, W.VIG_REVOKED, W.MIN_PRICE, W.MIN_PRICE_HEARD,
+--   W.SCROLL_HOP_ON, W.MANY_DRIVERS_ON, W.FOUNDER_RULESET, W.SERVER_TYPES, W.RulesetOf, W.Ruleset, W.NamedRuleset, W.ServerId, W.SetRuleset, W.RulesetChosen, W.RulesetSource, W.RulesetKnown, W.RulesetDoubt, W.RulesetSure, W.OnFounderRuleset, W.SaveCharFacts, W.SEEDS, W.SEED_FOUNDERS, W.SeedList,
+--   W.IsSeed, W.PIONEERS, W.PIONEER_NO, W.PIONEER_PLACES, W.PIONEER_LEFT, W.PioneerKind, W.PioneerNo, W.IsPioneer, W.AnyPioneers, W.PioneerNames, W.Plain, W.Str, W.Num, W.DEFAULTS,
 --   W.CHAR_DEFAULTS, W.InitDB, W.Char, W.Advanced, W.SetAdvanced, W.XMAS_HAT_TEX, W.IsXmasDay, W.XmasPreview, W.SetXmasPreview, W.XmasHatOn,
 --   W.BALLER_HOUR_TIP, W.WUBER_HOUR_PRICE, W.BallerTipFor, W.RealmClock, W.RealmDay, W.WuberHourWindow, W.WuberHourHeard, W.CheckWuberHour
 -- Internals: (none)
@@ -54,7 +54,7 @@ Wuber = W -- the one global (also read by tests and by /dump)
 -- Internal builds say "a.b.c-dev" (PLAN-2.3.2 release rule): the update notice's strict a.b.c
 -- parse ignores it, every version gate (W.VerAtLeast) reads it as a.b.c. Only the CurseForge build
 -- says the plain number.
-W.VERSION = "2.9.31"
+W.VERSION = "3.0.0"
 -- A TEST install (the build the maintainer looks at in the game before it is published) is marked by one toc line,
 -- "## X-Wuber-Test-Build: 1", that tools/test-build.py writes into the installed Wuber.toc only; the published zip
 -- never has it (tools/make_release_zip.py refuses one that does). W.VERSION stays the plain number, because Leylines
@@ -90,12 +90,14 @@ end
 W.PREFIX = "WUBER"      -- addon message prefix (registered at login)
 W.CHANNEL = "WuberNet"  -- the hidden chat channel the network runs on
 W.PROTO = 1             -- protocol version carried in every message
--- The founder's characters (keys as W.Key): crowned, brightest glow. Checked locally against
+-- The founder's characters (keys as W.Key), for the network alone (who is asked first, whose word on a new version counts, whose
+-- name nobody else may wear): W.IsFounder. (3.0.0) They look like every other driver: W.IsCreator, which the screens ask, is
+-- always false. Checked locally against
 -- the names the game reports, so nobody can claim it over the network. Another player's name
 -- only counts on the founders' ruleset (review 2.2 #12: anywhere else those names may be
 -- anyone's); the player's own character always does.
 W.CREATOR = { ["anita lift"] = true, ["farra way"] = true, ["hayley cab"] = true, ["wuber rocks"] = true }
-function W.IsCreator(nameOrKey)
+function W.IsFounder(nameOrKey)
 	local k = W.Key and W.Key(nameOrKey)
 	if k == nil or W.CREATOR[k] ~= true then return false end
 	local me = W.myKey
@@ -103,7 +105,8 @@ function W.IsCreator(nameOrKey)
 	if k == me then return true end
 	return type(W.OnFounderRuleset) == "function" and W.OnFounderRuleset() == true
 end
--- VIG: a gold look and the first place in a place's list (the maintainer, 18 Dec 2026); never price, trust or counts.
+function W.IsCreator() return false end
+-- VIG: a gold look and nothing else (3.0.0); never the order of drivers, price, trust or counts.
 -- Since 2.9.6 the mark is a proof made for one character of one world (W.ProofCheck, Core.Proof). Each character keeps its own
 -- in db.vigProofs; db.vig, the old account-wide unlock, means nothing here. What others claim: Net.Vig.
 W.VIG_REVOKED = {} -- numbers of proofs that no longer count
@@ -147,10 +150,15 @@ function W.VigProof()
 end
 
 function W.IsVig(nameOrKey)
+	-- (asked for every row of every list: most players have no proof of their own, so the usual no costs next to nothing)
+	local all = type(W.db) == "table" and W.db.vigProofs
+	local mine = type(all) == "table" and next(all) ~= nil
+	local proven = type(W.VigProven) == "function" and W.VigProven(nameOrKey) == true
+	if not (mine or proven) then return false end
 	local k = W.Key and W.Key(nameOrKey)
 	if k == nil then return false end
 	if k == me() then return W.VigProof() ~= nil end
-	return type(W.VigProven) == "function" and W.VigProven(nameOrKey) == true
+	return proven
 end
 function W.VigGold(nameOrKey)
 	return W.IsVig(nameOrKey) and not W.IsCreator(nameOrKey)
@@ -181,10 +189,14 @@ function W.UnlockVig(code)
 	if W.FX and type(W.FX.OnVig) == "function" then pcall(W.FX.OnVig) end
 	return true
 end
-W.MIN_PRICE = 5000      -- 50s: the lowest fare on the network (drivers' time is worth it).
-                        -- Riders never see a driver beaconing less; drivers can't set less.
+-- (3.0.0) What a player may SET and what is still HEARD from others are two numbers. An older Wuber lets its driver ask 50s
+-- and its rider offer 50s, WUBER HOUR is 67s and a regular's own price may be under 1g: these are listed, booked and paid as said.
+W.MIN_PRICE = 10000     -- 1g: the lowest fare a driver can set and a rider can offer (WUBER HOUR: W.WUBER_HOUR_PRICE)
+W.MIN_PRICE_HEARD = 5000 -- 50s: the lowest fare that counts in a message, a request, an agreed ride or a saved one; a driver
+                        -- beaconing less is not shown to riders at all. No player's own setting is held to this one.
 W.TIMEGOLD_ON = true     -- 2.7.0: "time is gold" (W.OwnWay): fly-or-summon from the flight paths this character has; false = the old lines
 W.SCROLL_HOP_ON = false -- 2.6.1: Scroll of Liminal Passage hop route switch (anti-abuse protection is on by default)
+W.MANY_DRIVERS_ON = true -- 3.0.0: the driver list with short rows for many drivers (the rider's list reads it; false = the full cards)
 W.RINGS_ON = true       -- 2.6.4: first-hand rings (Net.Rings and the Ring* files); a developer switch, no setting, no command, no saved value
 W.RINGS_LISTS_ON = true  -- 2.6.4: the list message M and the new Q fields (Net.RingList); needs W.RINGS_ON, same kind of switch
 
@@ -199,8 +211,8 @@ W.FOUNDER_RULESET = "EU-PvE"
 -- Server ids of the EU-PvE characters, as the middle part of a player GUID "Player-<id>-<hex>". Build 71037 names
 -- no realm at all (GetRealmName "", UnitFullName no realm: the in-game realm census, recorded fact realm.name.empty71037), so W.Ruleset
 -- falls back on this, only then. Evidence: the founders' own characters' GUIDs in the author's saved data show 6939
--- (Farra Way, Hayley Cab), 6941 (Wuber Rocks), 6947 (Anita Lift); chat on the same ruleset (not the hidden
--- channel, which carries players of others too) also shows 6841, 6855, 6937, 6945, 6949.
+-- (Farra Way, Hayley Cab), 6941 (Wuber Rocks), 6947 (Anita Lift); chat on the same ruleset (channels never cross
+-- rulesets) also shows 6841, 6855, 6937, 6945, 6949.
 W.FOUNDER_SERVERS = { [6841] = true, [6855] = true, [6937] = true, [6939] = true, [6941] = true, [6945] = true,
 	[6947] = true, [6949] = true }
 -- (2.9.24) The servers whose realm type 3 or more installs of the Wuber Helper agree on (its list of 26 December 2026): the player
@@ -370,7 +382,7 @@ end
 -- With no realm named: the player's choice for this server, then the founders' server list (2.7.1 could save another
 -- character's type for a server), then what is known of this server, then this character's memory (never one made on
 -- another server), then a guess (guessRuleset). Returns the ruleset and where it came from: "named", "chosen",
--- "founders", "servers" (W.SERVER_TYPES), "memory" (known: W.RulesetKnown), or a guess's source.
+-- "founders", "memory" (known: W.RulesetKnown), or a guess's source.
 local function resolveRuleset()
 	local rs, r, n = namedRuleset()
 	local db, me = W.db, W.myKey
@@ -431,7 +443,7 @@ function W.Ruleset()
 	return (resolveRuleset())
 end
 
--- 2.8.2: where W.Ruleset() came from ("named", "chosen", "founders", "servers", "memory"; a guess: "helper", "peers",
+-- 2.8.2: where W.Ruleset() came from ("named", "chosen", "founders", "memory"; a guess: "helper", "peers",
 -- "helperlist"; nil: not known).
 function W.RulesetSource()
 	local _, from = resolveRuleset()
@@ -607,7 +619,7 @@ end
 ---------------------------------------------------------------------------
 -- Pioneers: Wuber's first riders and drivers (cosmetic badges and the credits)
 ---------------------------------------------------------------------------
--- Shipped by hand, per ruleset like W.SEEDS: { ["EU-PvE"] = { "Name-Realm" or "First Surname", ... } }.
+-- By hand, per ruleset like W.SEEDS (the claimed places are in W.PIONEER_LIST, below): { ["EU-PvE"] = { "Name-Realm" or "First Surname", ... } }.
 -- Unforgeable: a badge comes ONLY from these lists, never from a network field, saved data or
 -- another player's claim. A name only counts on this client's ruleset's list (anywhere else it
 -- may be someone else's), the player's own character too; only when the realm names no ruleset
@@ -616,13 +628,55 @@ end
 W.PIONEERS = { riders = {}, drivers = {} }
 W.PIONEER_NO = {}
 
-W.PIONEER_PLACES = 100
-W.PIONEER_LEFT = 100
+W.PIONEER_PLACES = 1000
+W.PIONEER_LEFT = 1000 -- (as this version came out: Core/PioneerList.lua says the number)
+
+-- (3.0.0) The Pioneer Drivers with their numbers, up to 1,000: W.PIONEER_LIST = { ["EU-PvE"] = "1=rowan vale,2=mira stone," }, written at
+-- a release (tools/pioneer-list.py, Core/PioneerList.lua). One text for each realm type, searched as it is: no table of names is ever
+-- built from it, and nothing is read before somebody asks for a name.
+local function packedText(rs)
+	local L = W.PIONEER_LIST
+	if type(L) ~= "table" then return nil end
+	if rs then return type(L[rs]) == "string" and L[rs] ~= "" and L[rs] or nil end
+	local all = {}
+	for _, text in pairs(L) do if type(text) == "string" then all[#all + 1] = text end end
+	local text = table.concat(all)
+	return text ~= "" and text or nil
+end
+-- the number of a key in it, or nil. What was found is kept, for 400 names at most.
+local function packedNo(c, k)
+	if not c.text then return nil end
+	local no = c.found[k]
+	if no == nil then
+		local at = c.text:find("=" .. k .. ",", 1, true)
+		no = at and tonumber(c.text:sub(math.max(1, at - 4), at - 1):match("%d+$")) or false
+		if c.nFound >= 400 then c.found, c.nFound = {}, 0 end
+		c.found[k], c.nFound = no, c.nFound + 1
+	end
+	return no or nil
+end
+
+-- Whether any list names anyone at all.
+function W.AnyPioneers()
+	local P = W.PIONEERS
+	for i = 1, 2 do
+		local part = type(P) == "table" and (i == 1 and P.riders or i == 2 and P.drivers) or nil
+		if type(part) == "table" then
+			for _, names in pairs(part) do
+				if type(names) == "table" and #names > 0 then return true end
+			end
+		end
+	end
+	for _, text in pairs(type(P) == "table" and type(W.PIONEER_LIST) == "table" and W.PIONEER_LIST or {}) do
+		if type(text) == "string" and text ~= "" then return true end
+	end
+	return false
+end
 
 local function pioneerCache()
 	local P = W.PIONEERS
 	if type(P) ~= "table" then return nil end
-	local N = W.PIONEER_NO
+	local N, L = W.PIONEER_NO, W.PIONEER_LIST
 	local rs = W.Ruleset()
 	local dList = type(P.drivers) == "table" and P.drivers or nil
 	local rList = type(P.riders) == "table" and P.riders or nil
@@ -630,7 +684,7 @@ local function pioneerCache()
 	local rRs = rs and rList and rList[rs] or nil
 	local nRs = rs and type(N) == "table" and N[rs] or nil
 	local c = pCache
-	if c and c.p == P and c.n == N and c.rs == rs and c.dList == dList and c.rList == rList and c.dRs == dRs and c.rRs == rRs and c.nRs == nRs then
+	if c and c.p == P and c.n == N and c.rs == rs and c.dList == dList and c.rList == rList and c.dRs == dRs and c.rRs == rRs and c.nRs == nRs and c.L == L then
 		return c
 	end
 	local drivers, riders, nos, empty = {}, {}, {}, true
@@ -673,7 +727,9 @@ local function pioneerCache()
 			for _, tbl in pairs(N) do addNo(tbl) end
 		end
 	end
-	c = { p = P, n = N, rs = rs, dList = dList, rList = rList, dRs = dRs, rRs = rRs, nRs = nRs, drivers = drivers, riders = riders, nos = nos, empty = empty }
+	local text = packedText(rs)
+	if text then empty = false end
+	c = { L = L, text = text, found = {}, nFound = 0, p = P, n = N, rs = rs, dList = dList, rList = rList, dRs = dRs, rRs = rRs, nRs = nRs, drivers = drivers, riders = riders, nos = nos, empty = empty }
 	pCache = c
 	return c
 end
@@ -688,7 +744,7 @@ function W.PioneerNo(nameOrKey)
 		local me = W.myKey or (W.UnitName and W.Key(W.UnitName("player")))
 		if k ~= me then return nil end
 	end
-	if not c.drivers[k] then return nil end
+	if not c.drivers[k] then return packedNo(c, k) end
 	return c.nos[k]
 end
 
@@ -702,7 +758,7 @@ function W.PioneerKind(nameOrKey)
 		local me = W.myKey or (W.UnitName and W.Key(W.UnitName("player")))
 		if k ~= me then return nil end
 	end
-	if c.drivers[k] then return "driver" end
+	if c.drivers[k] or packedNo(c, k) then return "driver" end
 	if c.riders[k] then return "rider" end
 	return nil
 end
@@ -720,7 +776,7 @@ function W.IsPioneer(nameOrKey, kind)
 		local me = W.myKey or (W.UnitName and W.Key(W.UnitName("player")))
 		if k ~= me then return false end
 	end
-	if kind == "driver" then return c.drivers[k] == true end
+	if kind == "driver" then return c.drivers[k] == true or packedNo(c, k) ~= nil end
 	return c.riders[k] == true
 end
 
@@ -732,6 +788,15 @@ function W.PioneerNames()
 	local rs = W.Ruleset()
 	if type(P) ~= "table" or rs == nil then return out end
 	local seen, keys = {}, {}
+	-- (the packed names are keys: their first letter is written large again)
+	for k in (packedText(rs) or ""):gmatch("=([^,]+),") do
+		local s = W.Short(k):gsub("^%l", string.upper)
+		keys[k] = true
+		if not seen["drivers|" .. s:lower()] then
+			seen["drivers|" .. s:lower()] = true
+			out.drivers[#out.drivers + 1] = s
+		end
+	end
 	for _, kind in ipairs({ "drivers", "riders" }) do
 		local names = type(P[kind]) == "table" and P[kind][rs]
 		if type(names) == "table" then
@@ -817,14 +882,15 @@ W.DEFAULTS = {
 	glowOthers = true,      -- (2.9.0) "Show GLOW UP on other players": the lights over other drivers' heads
 	xmasHat = true,         -- (2.9.0) "Christmas hat": Santa hat over Wuber players' heads on 24 & 25 Dec
 	timeValue = 100000,     -- "My time is worth": copper per hour (10g/h; slider 1g..100g)
-	bookMaxGold = 10,       -- "Most I'll pay for a one-tap ride": gold (1g..20g, default 10g)
+	bookMaxGold = 10,       -- "Most I'll pay for a one-click ride": gold (1g..20g, default 10g)
 	favs = {},              -- favourite drivers: favs[driverKey] = true (W.ToggleFav)
 	watch = {},             -- "tell me when a driver to X comes online": watch[destKey] = true
 	hidden = {},            -- hidden drivers: hidden[driverKey] = true (W.HideDriver)
 	milestones = {},        -- earned milestones: milestones[id] = time() (0 when backfilled) (W.CheckMilestones)
 	milestonesFor = nil,    -- (2.6.0) "2.6.0" once the milestones old trips earned were marked silently (W.InitDB)
 	milestonesRepaired = nil, -- (2.6.1) "2.6.1" once 2.6.0 login-stamped medals were repaired (W.InitDB)
-	clicker = nil,          -- (2.6.0) { n = portal clicks, via = { [warlockKey] = time() } }: the Clicker medals (W.AddClick)
+	clicker = nil,          -- (2.6.0) { all = portal clicks }: the Clicker medals (W.AddClick)
+	clickMedalsFor = nil,   -- (3.0.0) "3.0.0" once the Clicker medals of clicks made before were marked silently (W.InitDB)
 	toastAt = {},           -- toast rate limits: toastAt[what] = time() of the last one
 	coach = false,          -- true once the first-open coach marks were seen or skipped
 	autoAccept = true,      -- accept the booked driver's group invite for you (W.Try "accept")
@@ -842,7 +908,7 @@ W.DEFAULTS = {
 	serverRulesetHeard = {}, -- 2.8.2: [serverId] = ruleset 3 or more other Wuber players on that server said (a guess: Net.Beacons)
 	realmAsked = {},        -- 2.8.2: [serverId] = true once UI.Bird's realm type question was shown there (asked once per server)
 	openMapHint = false,    -- true once Home showed the "Get OpenMap" hint (shown once, never with OpenMap)
-	tipsOn = true,          -- login tips (UI.Tips): one tip card on the first open after a login
+	tipsOn = true,          -- no switch since 3.0.0, and nothing reads it; kept for a player who goes back to an older version
 	tipsSeen = {},          -- the login tips already shown: tipsSeen[id] = true
 	reduceMotion = false,   -- "Reduce motion": pages and sheets fade in place, nothing travels (T.ReduceMotion)
 	advanced = nil,         -- Simple or Advanced (W.Advanced): W.InitDB makes it false the first time; never filled from here
@@ -853,12 +919,11 @@ W.DEFAULTS = {
 	groupFinder = false,    -- the Group Finder preview (draft, Net.GroupFinder): off by default; on, Wuber may search and delist from clicks
 	simpleNote = nil,       -- true while a player whose saved data is older than Simple mode has not been told yet
 	showNotes = true,       -- "Show my notes on players" (Net.Notes): marks and lines from the player's own private notes; they never leave the PC
-	suggestions = true,     -- "Suggestions" (UI.Rider.Home / Cards): "For you" suggestions on Ride home
+	suggestions = true,     -- "Suggestions" (UI.Rider.Home / Cards): the ride to the next stop on Ride home
 	mageTip = true,         -- (2.7.7) "Mage tip" (UI.Bird, under Wuber Eats in Settings): the card that tells a Mage they can deliver with Wuber Eats
 	helperCardLaterAt = nil, -- "Get Wuber Helper" card (UI.Bird): time() when "Not now" was clicked (3 days)
 	helperCardOff = false,  -- "Get Wuber Helper" card (UI.Bird): true once "Don't show again" was clicked
-	onlyWhenOpened = false, -- (2.9.5) "Only when I open it": no offer, tip or news card comes up by itself (UI.MayOpen, UI.Toast)
-	nextStop = true,        -- "Next stop rides" (UI.Bird): the self-appearing "Next stop" card; its own switch, not under Suggestions or Flight offers
+	onlyWhenOpened = false, -- (2.9.5) "No pop-ups": nothing but a ride, a payment or a warning comes up by itself (UI.MayOpen, UI.Toast)
 	askRemoved = true,      -- "Ask to keep a note when I am removed after a summon" (Warlocks only; a later step)
 	streamMark = false,     -- (2.7.2) "Streaming: login cover marker": a tiny block drawn while in the world, for the Streamer Kit's login cover (UI.StreamMark); off by default
 	streamHide = false,     -- (2.7.1) "Streaming: hide names": Wuber's own windows show other players as "Rider 1" / "Driver 2" (W.ShowName); display only, off by default
@@ -1045,7 +1110,7 @@ W.GLOW = {
 -- put it online by itself).
 W.CHAR_DEFAULTS = {
 	drive = false,          -- online as a driver
-	price = 5000,           -- copper
+	price = 10000,          -- copper (W.MIN_PRICE)
 	service = "",           -- the name riders see; "" = the character's name
 	team = 1,               -- Warlocks summoning together (1..3); riders bring 3 - team helpers
 	badge = "",             -- the driver's badge (an id from W.BADGES), beaconed; "" none
@@ -1069,7 +1134,6 @@ W.CHAR_DEFAULTS = {
 	raidCardDay = "",       -- 2.6.3 raid end card: server day ("%Y%m%d") the card last showed
 	forYouDismissed = {},   -- 2.6.3 05a: { ["kind:place"] = "YYYYMMDD" } hidden until next server day
 	pioneerRaceHidden = false, -- 2.6.4 04a: true once the driver clicks close on the Pioneer race line
-	ownServiceNudged = false, -- 2.6.4 05e: true once the 25-click Warlock nudge was shown and closed/accepted
 	helperSummons = 0,        -- "Get Wuber Helper" card (UI.Bird): completed summons on this character as a driver
 	wuberHourAuto = false,    -- 2.9.1 WUBER HOUR: auto-join every day (Settings > Driving)
 	wuberHourJoinDay = 0,     -- 2.9.1 WUBER HOUR: realmDay joined for today
@@ -1105,7 +1169,7 @@ end
 -- (2.6.1) One-time repair for profiles that ran 2.6.0's catch-up (which stamped old medals with the login clock):
 -- a medal's date becomes 0 (earned, date unknown) when no saved paid ride ended shortly before it. Clicker medals
 -- (earned by portal clicks, not rides) and medals older than the 100-ride history cap are left untouched.
-local CLICK_MEDALS = { click1 = true, click10 = true, click50 = true }
+local CLICK_MEDALS = { click1 = 1, click10 = 10, click50 = 50 }
 local function repairMilestoneStamps(db)
 	local rides = type(db.rides) == "table" and db.rides or {}
 	local capped, oldestAt = #rides >= 100, nil
@@ -1133,24 +1197,10 @@ local function repairMilestoneStamps(db)
 	end
 end
 
--- (2.9.10) Wuber's own cards no longer come up by themselves. Those with a switch in Settings: the switch is off from this version on
--- (once; a player who puts it on again has the card back). Those without one: UI.Gone (UI.Kit). Rides, payments, the crew, the realm
--- type question, the flight map's card, a new player's first guide and what the player asked to be told about come as before.
-W.NO_POPUPS = true
-local POPUP_SWITCHES = { "tipsOn", "weeklyRecap", "newsCard", "midFlight", "mageTip", "eatsOffers" }
-local function quietPopups(db)
-	if not W.NO_POPUPS then return end
-	for _, k in ipairs(POPUP_SWITCHES) do
-		W.DEFAULTS[k] = false -- ("Reset" in Settings keeps it off too)
-		if db.popupsOff ~= true then db[k] = false end
-	end
-	db.popupsOff = true
-end
 function W.InitDB()
 	if type(WuberDB) ~= "table" then WuberDB = {} end
 	local db = WuberDB
 	local had = next(db) ~= nil -- saved data from before this load
-	quietPopups(db)
 	fill(db, W.DEFAULTS)
 	for _, k in ipairs({ "chars", "rides", "favs", "watch", "hidden", "milestones", "toastAt", "blockedBuild", "directory", "tipsSeen", "feedback", "serverRuleset", "serverRulesetChosen", "serverRulesetHeard", "realmAsked", "vigProofs" }) do
 		if type(db[k]) ~= "table" then db[k] = {} end
@@ -1170,6 +1220,8 @@ function W.InitDB()
 	else
 		W.freshInstall = false
 	end
+	-- (3.0.0) one switch for the suggestions: "Next stop rides", which 2.9 had beside it, was off: they stay off
+	if db.nextStop == false then db.suggestions, db.nextStop = false, true end
 	if type(db.coach) ~= "boolean" then db.coach = false end
 	if type(db.tipsOn) ~= "boolean" then db.tipsOn = true end
 	if type(db.autoAccept) ~= "boolean" then db.autoAccept = true end
@@ -1192,6 +1244,7 @@ function W.InitDB()
 	if not gl or gl ~= gl then gl = 20 end
 	db.glass = math.max(0, math.min(40, math.floor(gl + 0.5)))
 	W.db = db
+	if W.ListMedals then W.ListMedals() end
 	-- first load with this version: lifetime totals from the saved trips, and the
 	-- milestones those trips already earned, marked without any celebration
 	if not db.progressReady then
@@ -1205,13 +1258,20 @@ function W.InitDB()
 		if db.totalsOld == nil then db.totalsOld = db.totals end -- kept so the owner can restore the old counts in one line
 		W.RebuildTotals()
 	end
-	-- (2.6.0) the first load with the streak, place and clicker milestones: the ones old trips already earned are
+	-- (2.6.0) the first load with the streak and place milestones: the ones old trips already earned are
 	-- marked once, silently (no card, no toast, no sound), so an update never brings a flood of celebrations; a
 	-- milestone earned after this is celebrated as usual. Nothing else in the saved data changes.
 	local had260 = db.milestonesFor == "2.6.0"
 	if not had260 then
 		db.milestonesFor = "2.6.0"
 		if W.CheckMilestones then W.CheckMilestones(true) end
+	end
+	-- (3.0.0) these medals count every portal click now: the ones already reached are marked without any celebration
+	if db.clickMedalsFor ~= "3.0.0" then
+		db.clickMedalsFor = "3.0.0"
+		for id, need in pairs(CLICK_MEDALS) do
+			if W.ClickTotal and W.ClickTotal() >= need and not db.milestones[id] then db.milestones[id] = 0 end
+		end
 	end
 	if db.milestonesRepaired ~= "2.6.1" then
 		if had260 then repairMilestoneStamps(db) end
@@ -1242,6 +1302,40 @@ function W.SetAdvanced(on)
 	if W.Fire then W.Fire("SETTINGS", "advanced") end
 end
 
+-- (3.0.0) A driver who typed the old fare as a number into their own advert or price whisper ("only 50s") would go on telling riders that
+-- one: there it becomes {price}. Only that very amount, as W.Money writes it, standing alone: never the "50s" of "150s", "1g 50s" or "1 gold 50s".
+local function priceInWords(was)
+	local drive = type(W.db) == "table" and W.db.drive
+	local own = type(drive) == "table" and drive.templates
+	if type(own) ~= "table" then return end
+	for _, kind in ipairs({ "advert", "price" }) do
+		local text = own[kind]
+		if type(text) == "string" then
+			own[kind] = text:gsub("()%f[%w]" .. W.Money(was) .. "%f[%W]()", function(from, to)
+				local before = text:sub(1, from - 1)
+				if before:find("%d%s*g%s*$") or before:find("%d%s*gold%s*$") or before:find("%d[.,]$") or text:find("^%s*%d+c%f[%W]", to) then return nil end
+				return "{price}"
+			end)
+		end
+	end
+end
+
+-- (3.0.0) Once for each character: a fare saved under today's lowest (W.MIN_PRICE) becomes the lowest. While the character
+-- clicks for a captain the price in use is the captain's (who may have an older Wuber): the character's own one, kept aside,
+-- is raised. c.priceRaised: still to be told, by the driver engine when this character opens (DR.TellPriceRaised).
+local function raisePrice(c)
+	c.priceFloor = W.MIN_PRICE
+	local own = c
+	if type(c.captain) == "string" and c.captain ~= "" then own = type(c.crewOwn) == "table" and c.crewOwn or nil end
+	local price = own and tonumber(own.price)
+	if price and price < W.MIN_PRICE then
+		own.price, c.priceRaised = W.MIN_PRICE, true
+		priceInWords(price)
+	end
+	local least = tonumber(c.lowestPrice) -- (the lowest offer this driver takes: nil or 0 is off)
+	if least and least > 0 and least < W.MIN_PRICE then c.lowestPrice = W.MIN_PRICE end
+end
+
 -- This character's driver settings (W.CHAR_DEFAULTS), created on first use.
 function W.Char()
 	local db = W.db or W.InitDB()
@@ -1264,5 +1358,6 @@ function W.Char()
 		db.chars[key] = c
 	end
 	fill(c, W.CHAR_DEFAULTS)
+	if c.priceFloor ~= W.MIN_PRICE then raisePrice(c) end
 	return c
 end

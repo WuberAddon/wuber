@@ -69,8 +69,7 @@ function X.install(L, W)
 			side = "driver",
 			title = "Shift complete card: New best night!",
 			run = function(w)
-				local d = w.Driver
-				if shotStub(d, "ShiftBestNight", function() return true end) == false then return "no shot stub (L.PhotoKit)" end
+				if shotStub(w.Drive, "IsBestNight", function() return true end) == false then return "no shot stub (L.PhotoKit)" end
 				local r = shiftBase.run(w)
 				if r ~= true then return r end
 				return true

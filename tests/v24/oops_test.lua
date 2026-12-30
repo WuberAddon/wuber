@@ -24,6 +24,7 @@ end
 local function press(c)
 	local b = c.env.WuberDriveButton
 	ok(b and H.visible(b), c.player.name .. ": the big button")
+	c.W.Drive.Button.Refresh() -- (its words first: a click does only what they say)
 	return c:click(b)
 end
 
@@ -75,7 +76,7 @@ test("v24 oops: CanOops is true for auto-invited rows and false for manual adds,
 	eq(DR.Oops(eve), false, "Oops returns false for clicked lead")
 
 	-- Wuber app request line -> not marked auto -> CanOops is false
-	w:botWhisper(GIL, a, "WTB summon to Orgrimmar for 50s")
+	w:botWhisper(GIL, a, "WTB summon to Orgrimmar for 1g")
 	w:advance(3)
 	local gil = DR.customers[key(GIL)]
 	eq(DR.CanOops(gil), false, "CanOops false for Wuber app request line")
@@ -263,7 +264,7 @@ test("v24 oops: learning turns the same player and the same words into leads, le
 
 	-- Wuber app whisper from a learned player still invites end to end
 	eq(DR.Oops({ key = key(GIL), name = GIL, state = "queued", auto = "whisper", autoMsg = "inv pls" }), true, "learn Gil")
-	w:botWhisper(GIL, a, "WTB summon to Orgrimmar for 50s")
+	w:botWhisper(GIL, a, "WTB summon to Orgrimmar for 1g")
 	w:advance(3)
 	eq(invitesTo(w, GIL), 1, "Wuber app whisper line still invites a learned player")
 	T.clean(w)

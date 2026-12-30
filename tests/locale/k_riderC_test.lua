@@ -128,7 +128,8 @@ test("locale k riderC: ride toasts read the client's sentences, English unchange
 		local got = {}
 		W.UI.Toast = function(text) got[#got + 1] = text end
 		for _, st in ipairs({ "declined", "timeout", "arrived" }) do
-			W.ride = { id = "r9" .. st, driver = "Mia Runner", driverKey = "mia runner", dest = "Undercity", price = 5000, state = st, at = r.env.GetTime() }
+			W.ride = { id = "r9" .. st, driver = "Mia Runner", driverKey = "mia runner", dest = "Undercity", price = 5000, state = st, at = r.env.GetTime(),
+				paid = true } -- (3.0.0: with the fare still due the trade's own words follow in place of "You've arrived")
 			W.Fire("RIDE")
 		end
 		return table.concat(got, "|")

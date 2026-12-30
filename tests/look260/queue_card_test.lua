@@ -5,6 +5,7 @@
 -- Loaded by tests/run.lua with its helper table T (tests/look260/ is found by the folder sweep).
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
+local P = assert(loadfile("tests/v3_consolebody/page.lua"))(T)
 
 local function plain(t) return (tostring(t):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 
@@ -86,7 +87,7 @@ test("look260.queue card: three riders sit in one card, touching, with two divid
 	end
 	eq(lines, 2, "two dividers between three rows")
 	for i, r in ipairs(rows) do
-		ok(not sliceShown(r.bg), "row " .. i .. " draws no card of its own at rest")
+		ok(not (r.bg and sliceShown(r.bg)) and not (r.surface and sliceShown(r.surface.fill)), "row " .. i .. " draws no card of its own at rest") -- (3.0.0: made when it is first needed)
 		ok(r:GetFrameLevel() > card:GetFrameLevel(), "row " .. i .. " lies over the card")
 	end
 	T.clean(w)
@@ -114,10 +115,12 @@ test("look260.queue card: a click at a row's centre hits that row; the hover fil
 	T.clean(w)
 end)
 
--- the console redrawn with its page's view this high (the scroll's own height, as the drawing reads it)
-local function withView(W, v, h)
+-- the console redrawn with its page's view this high (the scroll's own height, as the drawing reads it). most: how much may stay empty
+-- under the last whole row
+local function withView(W, v, h, most)
 	v.scroll.GetHeight = function() return h end
 	W.Driver.RefreshNow()
+	return P.ends(v, h, most, "view " .. h) -- what is drawn of it: the list ends on a whole row (Theme.Forms, Snap)
 end
 
 -- a region's top and bottom as offsets down the scrolled page (content units)
@@ -134,7 +137,7 @@ test("look260.queue card: the Your business heading is never cut by the page's b
 	local t0 = span(v, head)
 	local real = v.scroll.GetHeight
 	for h = math.floor(t0) - 30, math.floor(t0) + 40 do
-		withView(W, v, h)
+		h = withView(W, v, h, h / 2) -- (the card under the heading goes over whole while it is no taller than half the view)
 		local top, bottom = span(v, head)
 		ok(not (top < h - 0.5 and bottom > h + 0.5), ("view %d: the heading (%.1f to %.1f) is not cut by the bottom edge"):format(h, top, bottom))
 	end
@@ -149,7 +152,7 @@ test("look260.queue card: a rider row is never cut by the page's bottom edge, wi
 	local t0 = span(v, rows[2])
 	local real = v.scroll.GetHeight
 	for h = math.floor(t0) - 10, math.floor(t0) + 120, 2 do
-		withView(W, v, h)
+		h = withView(W, v, h, 90)
 		for i, r in ipairs(shownRows(v)) do
 			if i > 1 then -- (the first row is always where it falls)
 				local top, bottom = span(v, r)

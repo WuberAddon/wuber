@@ -679,8 +679,7 @@ function Ctx:login(extra)
 	local o = copy(self.clientOpts)
 	for k, v in pairs(extra or {}) do o[k] = v end
 	o.saved = plain(self.saved) or {}
-	-- the quiet start (Hunt.quietStart): a player who has already seen this version's What's new card, so the card does
-	-- not sit over the screen the promise is about. Not on a first run (no saved data at all) and not for a promise about the card.
+	-- a player who updated has this value of an older Wuber saved (nothing reads it any more); not on a first run (no saved data at all)
 	if not self.keepCards and not self.facts.firstRun then
 		o.saved.newsSeen = Hunt.version()
 	end
@@ -791,15 +790,15 @@ local savedTextMetrics, haveSavedTM
 
 -- builds a full situation (throws the ctx signals or errors; runCase sorts them out). extraPre: a promise's
 -- own pre (after every dial's)
--- keepCards: the promise is about the What's new card or the tip card (Hunt.keepsCards), so the build leaves them as a player's
--- situation would have them; any other promise starts from a quiet screen: the card marked seen at login (Ctx:login) and a
+-- keepCards: the promise is about the tip card (Hunt.keepsCards), so the build leaves them as a player's
+-- situation would have them; any other promise starts from a quiet screen: a
 -- tip card that came up is closed with its cross, as a player does before looking at anything else
-Hunt.CARD_AREAS = { WhatsNew = true, Tips = true, Coach = true }
+Hunt.CARD_AREAS = { Tips = true, Coach = true }
 function Hunt.keepsCards(p)
 	return p and (p.keepCards == true or Hunt.CARD_AREAS[p.area] == true) or false
 end
 
--- closes what a player closes before going on (cards of ours lying over the screen): the tip card, the What's new card, the
+-- closes what a player closes before going on (cards of ours lying over the screen): the tip card, the
 -- Report a bug sheet (only withBug: a promise that opened it keeps it). Returns true when it closed something.
 function Hunt.closeCards(ctx, withBug)
 	local closed = false
@@ -815,14 +814,6 @@ function Hunt.closeCards(ctx, withBug)
 		local x = tip.close
 		if x and ctx:visible(x) then pcall(function() ctx.me:clickOn(x) end) end
 		if tip:IsShown() then pcall(function() local T = ctx:mod("UI.Tips") if T and T.Hide then T.Hide() end end) end
-		ctx:advance(0.4)
-		closed = true
-	end
-	local news = env and rawget(env, "WuberNewsCard")
-	if news and news.IsShown and news:IsShown() then
-		local x = news.close -- (2.8.0) the small update card closes by its x (no Not now)
-		if x and ctx:visible(x) then pcall(function() ctx.me:clickOn(x) end) end
-		if news:IsShown() then pcall(function() local N = ctx:mod("UI.WhatsNew") if N and N.Hide then N.Hide() end end) end
 		ctx:advance(0.4)
 		closed = true
 	end

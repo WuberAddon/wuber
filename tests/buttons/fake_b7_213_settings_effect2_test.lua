@@ -1,6 +1,5 @@
 -- Issue 213 (fake game audit, settings): Settings rows whose only probe checked the saved value, given a probe of their
 -- EFFECT, each clicked through the topmost frame (Client:scrollIntoView + Client:clickOn, never OnClick by hand):
---   clickersBoard (2.5.0) "Show the Clickers board": the Clickers tab leaves the bar and the board keeps no row
 --   showEnglish (2.5.0)   "Show Wuber in English": after a /reload a German client shows English, and German again
 --   starter               "List me in Wuber's starter list": another Wuber hears the driver as unlisted, then listed
 --   drive.acceptUnder     "Count a smaller payment as paid": a payment under the price counts as paid only when on
@@ -32,49 +31,6 @@ local function click(c, w, ctl, what)
 	c:clickOn(ctl)
 	w:advance(0.5)
 end
-
----------------------------------------------------------------------------
--- clickersBoard
----------------------------------------------------------------------------
-
--- the Clickers tab's button, shown or not
-local function clickersTabShown(c)
-	local ui = c.W.Mod("UI.Kit").ui
-	for _, tab in ipairs(ui.tabs or {}) do
-		if tab.name == "Clickers" then return tab.button:IsShown() == true end
-	end
-	return false
-end
-
-test("fake b7 213 settings effect: Show the Clickers board off takes the tab away and drops the board's rows; on brings the tab back", function()
-	local ANA, BEA, CAL, DAN = "Ana Smith", "Bea Jones", "Cal Brown", "Dan Clicker"
-	local w = T.newWorld()
-	local crew = { { name = BEA, role = "helper", app = false }, { name = CAL, role = "helper", app = false } }
-	local a = w:addClient(ANA, { spot = "Undercity", class = "WARLOCK",
-		saved = { Wuber = { chars = { [key(ANA)] = { captain = "", wizard = true, crew = crew } } } } })
-	a.crewRule = true
-	local d = w:addClient(DAN, { spot = "Orgrimmar", class = "MAGE" })
-	for _, n in ipairs({ BEA, CAL }) do w:addBot(n, { spot = "Undercity", class = "MAGE" }) end
-	T.settle(w)
-	w:group({ ANA, BEA })
-	w:advance(2)
-	a.W.Clickers.Ask(true)
-	w:advance(2)
-	eq(#d.W.Clickers.List(), 1, "control: the asking Warlock is on Dan's board")
-	local st = openSection(d, w, "riding", true)
-	ok(clickersTabShown(d), "control: the Clickers tab shows (on by default)")
-	local sw = st.controls.clickersBoard
-	eq(sw and sw.on, true, "control: the switch starts on")
-	click(d, w, sw, "clickersBoard off")
-	eq(sw.on, false, "the switch is off")
-	ok(not clickersTabShown(d), "off: the Clickers tab is gone from the bar")
-	eq(#d.W.Clickers.List(), 0, "off: the board keeps no row")
-	click(d, w, sw, "clickersBoard on")
-	eq(sw.on, true, "the switch is on again")
-	ok(clickersTabShown(d), "on: the Clickers tab is back")
-	eq(#w.errors, 0, "no Lua errors: " .. table.concat(w.errors, "; "))
-	T.clean(w)
-end)
 
 ---------------------------------------------------------------------------
 -- showEnglish

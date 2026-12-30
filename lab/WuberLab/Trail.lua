@@ -687,7 +687,7 @@ local newGen = 0
 local function ensureEvents()
 	if TR.events then return end
 	TR.events = true
-	-- a control made after the last walk (Confirm's Request summon, the finding / found / done screens, sheets) is
+	-- a control made after the last walk (Confirm's Summon me, the finding / found / done screens, sheets) is
 	-- hooked a moment after CreateFrame, so even a click right after it opens is heard
 	if type(hooksecurefunc) == "function" then
 		pcall(hooksecurefunc, "CreateFrame", function()

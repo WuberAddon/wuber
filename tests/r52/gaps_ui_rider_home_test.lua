@@ -1,15 +1,16 @@
 -- Tests of UI.Rider.Home. Adopted in r52 from the fable-2411 draft (job 2694); loaded by tests/run.lua with its helper table T.
 -- Pins: UI.PinBounty / UI.CancelBounty / UI.BountyMine / UI.BountyPlace (what is refused, which toast says what).
 -- Pins: UI.ToggleWatch / UI.IsWatching (the bell's saved state, its toasts, the odd-answer fallback).
--- Pins: the raid card (title and line per state, Request a summon as the main button, ask / cancel toasts).
+-- Pins: the raid card (title and line per state, Summon me as the main button, ask / cancel toasts).
 -- Pins: Your usual (not offered for a paused or re-routed driver, re-checked at click time) and Mod.WhyUsual's words.
 -- Pins: Mod.WhyBounty's words (why no bounty is offered), Mod.usualHours' evidence rules (5 sightings, 3 days, 3 hours).
 -- Pins: the empty state's sub line (usual hours, last driver seen, plain line), the Ping button's failure toasts and cooldown.
--- Pins: UI.FillPlaceChips order (most drivers first, paused half, Unknown left out) and that a chip filters and All clears.
+-- Pins: the place chips' order (most drivers first, paused half, Unknown left out) and that a chip filters and All clears.
 -- Why it matters to a player: Home is the first screen a rider sees. If these broke they could pin a bounty that silently does
 -- nothing, be offered "Ride again" with a driver who has gone, see "nobody's there" while someone is, or tap a chip and see no filter.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
+local parts = assert(loadfile(H.root .. "/tests/v3_home/parts.lua"))(H) -- (3.0.0: the parts by their old names)
 
 local function drv(env, name, dest, price, extra)
 	local d = { name = name, key = name:lower(), short = name, dest = dest, price = price, state = "open", team = 3,
@@ -54,19 +55,19 @@ end
 
 -- guard: coverage, fable-2411 draft adopted in r52
 test("ui.rider.home: contract (registered, deps, header, public names)", function()
-	local W, w, r, Mod = T.contract("UI.Rider.Home", "tests/ui/rider/home_test.lua", {
-		["UI.IsWatching"] = "function", ["UI.ToggleWatch"] = "function", ["UI.RaidHere"] = "function", ["UI.BuildRaidCard"] = "function",
-		["UI.FillPlaceChips"] = "function", ["UI.LayoutCards"] = "function", ["UI.BountyMine"] = "function", ["UI.BountyPlace"] = "function",
+	local W, w, r, Mod = T.contract("UI.Rider.Home", "tests/v3_home/data_test.lua", {
+		["UI.IsWatching"] = "function", ["UI.ToggleWatch"] = "function", ["UI.RaidHere"] = "function",
+		["UI.BountyMine"] = "function", ["UI.BountyPlace"] = "function",
 		["UI.PinBounty"] = "function", ["UI.CancelBounty"] = "function", ["UI.BOUNTY_PICKS"] = "table", ["UI.BOUNTY_NOTE"] = "string",
 		["Mod.WhyUsual"] = "function", ["Mod.WhyBounty"] = "function", ["Mod.buildHome"] = "function", ["Mod.homeFrame"] = "function",
 		["Mod.foldLayout"] = "function", ["Mod.usualHours"] = "function", ["Mod.usualPlace"] = "function",
 	})
 	local UI = W.UI
-	eq(UI.BOUNTY_PICKS[1], 5000, "first quick pick: 50s") -- Home.lua:278
-	eq(UI.BOUNTY_PICKS[2], 7500, "second: 75s")
-	eq(UI.BOUNTY_PICKS[3], 10000, "third: 1g")
+	eq(UI.BOUNTY_PICKS[1], 10000, "first quick pick: 1g") -- Home.lua:278
+	eq(UI.BOUNTY_PICKS[2], 15000, "second: 1g 50s")
+	eq(UI.BOUNTY_PICKS[3], 20000, "third: 2g")
 	eq(#UI.BOUNTY_PICKS, 3, "three picks, then Custom")
-	eq(UI.BOUNTY_NOTE, "A bounty is a wish, not a payment. You still pay the driver's fare.", "the note under every bounty") -- Home.lua:279
+	eq(UI.BOUNTY_NOTE, "Nothing is paid now. You pay when you land.", "the note under every bounty") -- Home.lua:279
 	T.clean(w)
 end)
 
@@ -74,7 +75,6 @@ end)
 test("ui.rider.home: PinBounty refuses nonsense, hands place and price to the bounty wire, and says why a pin failed", function()
 	local w, c = world(nil, nil)
 	local W, UI = c.W, c.W.UI
-	local Kit = W.Mod("UI.Kit")
 	local got, pins = toasts(UI), {}
 	local result, why = true, nil
 	W.Bounty = bounty(nil)
@@ -88,12 +88,11 @@ test("ui.rider.home: PinBounty refuses nonsense, hands place and price to the bo
 	eq(UI.PinBounty("Gadgetzan", 7500), true, "a good pin")
 	eq(pins[1][1], "Gadgetzan", "the place")
 	eq(pins[1][2], 7500, "the price in copper")
-	eq(got[1][1], "Bounty pinned: drivers see you want Gadgetzan", "the toast") -- Home.lua:320
+	eq(got[1][1], "Drivers see you want Gadgetzan", "the toast") -- Home.lua:320
 	eq(got[1][2], "watch", "its kind")
-	eq(Kit.ui.bountyPlace, "Gadgetzan", "Home remembers the pinned place")
 	result = false
 	for _, row in ipairs({ { "served", "Someone summons there now: book them" }, { "ride", "Not during a ride" },
-		{ "place", "Pick a town or city" }, { "nonsense", "Couldn't pin a bounty right now" } }) do
+		{ "place", "Pick a town or city" }, { "nonsense", "Couldn't ask right now" } }) do
 		why = row[1]
 		eq(UI.PinBounty("Gadgetzan", 5000), false, "refused: " .. row[1])
 		eq(got[#got][1], row[2], "toast for " .. row[1]) -- Home.lua:322
@@ -101,29 +100,24 @@ test("ui.rider.home: PinBounty refuses nonsense, hands place and price to the bo
 	end
 	why = nil
 	UI.PinBounty("Gadgetzan", 5000)
-	eq(got[#got][1], "Couldn't pin a bounty right now", "no reason given")
+	eq(got[#got][1], "Couldn't ask right now", "no reason given")
 	W.Bounty.Pin = nil
 	eq(UI.PinBounty("Gadgetzan", 5000), false, "no Pin on the wire: false, no error")
 	T.clean(w)
 end)
 
 -- guard: coverage, fable-2411 draft adopted in r52
-test("ui.rider.home: CancelBounty clears the remembered place, thanks only when the wire took it down", function()
+test("ui.rider.home: CancelBounty thanks only when the wire took it down", function()
 	local w, c = world(nil, nil)
 	local W, UI = c.W, c.W.UI
-	local Kit = W.Mod("UI.Kit")
 	local got = toasts(UI)
 	W.Bounty = bounty(nil, true, nil, true)
-	Kit.ui.bountyPlace = "Gadgetzan"
 	eq(UI.CancelBounty(), true, "taken down") -- Home.lua:329
-	eq(got[1][1], "Bounty taken down", "toast")
+	eq(got[1][1], "Drivers don't see it any more", "toast")
 	eq(got[1][2], "info", "kind")
-	eq(Kit.ui.bountyPlace, nil, "forgotten")
 	W.Bounty = bounty(nil, true, nil, false)
-	Kit.ui.bountyPlace = "Gadgetzan"
 	eq(UI.CancelBounty(), false, "the wire said no")
 	eq(#got, 1, "no second toast")
-	eq(Kit.ui.bountyPlace, nil, "the place is dropped either way")
 	W.Bounty.Cancel = nil
 	eq(UI.CancelBounty(), false, "no Cancel on the wire: false, no error")
 	T.clean(w)
@@ -202,7 +196,7 @@ test("ui.rider.home: the bell: ToggleWatch flips IsWatching, tells the rider, an
 end)
 
 -- guard: coverage, fable-2411 draft adopted in r52
-test("ui.rider.home: the raid card: its words per state, Request a summon is the main button, ask and cancel toast", function()
+test("ui.rider.home: the raid card: its words per state, Summon me is the main button, ask and cancel toast", function()
 	local w, c, home = world(nil, nil)
 	local W, UI = c.W, c.W.UI
 	local Kit = W.Mod("UI.Kit")
@@ -211,18 +205,20 @@ test("ui.rider.home: the raid card: its words per state, Request a summon is the
 	W.Drive.RaidHere = function() return info end
 	UI.Refresh(true)
 	w:advance(1)
-	local rc = home.raidCard
+	local rc = home.parts.raid -- (3.0.0: a row; its button is there while the player is on the list)
+	local e = parts(c.env)(home)
+	local function cancel() return rc.controls[1].on and rc.controls[1].frame or nil end
 	ok(H.visible(rc), "the raid card is up")
-	ok(not H.visible(home.empty), "and the empty screen gives way (Home.lua:1099)")
+	ok(not H.visible(e.page), "and the empty screen gives way (Home.lua:1099)")
 	eq(rc.title:GetText(), "Get summoned to Ratchet", "title") -- Home.lua:252
-	eq(rc.sub:GetText(), W.Short("Ana Smith") .. " runs summons · 2 Warlocks", "who runs it") -- Home.lua:255
-	ok(not H.visible(rc.go), "no Cancel while not queued")
-	ok(H.visible(home.main) and home.main.label:GetText() == "Request a summon", "the one main button")
+	eq(rc.sub:GetText(), W.Short("Ana Smith") .. " runs summons · 2 Warlocks\nYour raid · summons at no charge", "who runs it") -- Home.lua:255
+	eq(cancel(), nil, "no Cancel while not queued")
+	ok(H.visible(home.main) and home.main.label:GetText() == "Summon me to Ratchet", "the one main button names the place")
 	info.place, info.summoners = nil, { "a" }
 	UI.Refresh(true)
 	w:advance(1)
 	eq(rc.title:GetText(), "Get summoned to the raid", "no place named")
-	eq(rc.sub:GetText(), W.Short("Ana Smith") .. " runs summons · 1 Warlock", "one Warlock, singular")
+	eq(rc.sub:GetText(), W.Short("Ana Smith") .. " runs summons · 1 Warlock\nYour raid · summons at no charge", "one Warlock, singular")
 	local asks, cancels = 0, 0
 	local askResult, askWhy = true, nil
 	W.Drive.RaidAsk = function() asks = asks + 1 return askResult, askWhy end
@@ -232,6 +228,7 @@ test("ui.rider.home: the raid card: its words per state, Request a summon is the
 	eq(got[#got][1], "Asked " .. W.Short("Ana Smith") .. "'s Warlocks for a summon", "toast") -- Home.lua:217
 	eq(got[#got][2], "found", "kind")
 	askResult, askWhy = false, "full"
+	w:advance(1.1) -- (3.0.0: a second press within a second is the first one's double-click)
 	home.main:Click()
 	eq(got[#got][1], "full", "the refusal's own reason")
 	eq(got[#got][2], "warn", "a warning")
@@ -240,11 +237,12 @@ test("ui.rider.home: the raid card: its words per state, Request a summon is the
 	eq(got[#got][1], "Couldn't ask right now", "no reason given")
 	-- queued: a Cancel pill on the card, no main button
 	info.queued, info.position = true, 1
+	W.Fire("DRIVE_RAID") -- (as Drive/Raid.lua says it when the runner's answer comes)
 	UI.Refresh(true)
 	w:advance(1)
 	eq(rc.title:GetText(), "You're on the summon list", "queued title")
 	eq(rc.sub:GetText(), "You're next", "first in line")
-	ok(H.visible(rc.go) and rc.go.label:GetText() == "Cancel request", "Cancel request shows")
+	ok(cancel() and H.visible(cancel()) and cancel().label:GetText() == "Cancel request", "Cancel request shows")
 	ok(not H.visible(home.main), "no main button while queued (Home.lua:1076)")
 	info.position = 3
 	UI.Refresh(true)
@@ -253,12 +251,12 @@ test("ui.rider.home: the raid card: its words per state, Request a summon is the
 	info.position = nil
 	UI.Refresh(true)
 	w:advance(1)
-	eq(rc.sub:GetText(), "Accept when it pops", "no position known")
+	eq(rc.sub:GetText(), "Click Accept when it opens", "no position known")
 	info.state = "summoning"
 	UI.Refresh(true)
 	w:advance(1)
 	eq(rc.title:GetText(), "Your summon is coming", "the Warlock has started")
-	rc.go:Click()
+	cancel():Click()
 	eq(cancels, 1, "Cancel request leaves the list")
 	eq(got[#got][1], "You're off the summon list", "toast")
 	eq(got[#got][2], "info", "kind")
@@ -276,14 +274,17 @@ test("ui.rider.home: Your usual is not offered for a paused or re-routed driver,
 		return { drv(env, "Anita", "Undercity", 5000, { service = "Anita's Portals" }), drv(env, "Mia", "Thunder Bluff", 7500) }
 	end, { dest = "Undercity", driverKey = "anita" })
 	local UI = c.W.UI
-	ok(H.visible(home.usual) and home.usual.key == "anita", "control: the usual card is up for Anita")
-	eq(home.usual.title:GetText(), "Undercity", "the place")
-	eq(home.usual.sub:GetText(), "with Anita's Portals", "the driver's service") -- Home.lua:1055
+	-- (3.0.0: it is the gold button: the place and the price on it, whose ride it is in its tooltip)
+	local function offered() return H.visible(home.main) and home.main.mode == "usual" and home.data.usual.key or nil end
+	local function tip() return home.data.main.tip end
+	eq(offered(), "anita", "control: the usual ride is offered with Anita")
+	eq(home.main.label:GetText(), "Ride again · Undercity · 50s", "the place and the price")
+	ok(tip():find("with Anita's Portals\n", 1, true), "the driver's service: " .. tip())
 	-- she is busy: still offered, and the card says so
 	list[1].state = "busy"
 	UI.Refresh(true)
 	w:advance(1)
-	eq(home.usual.sub:GetText(), "with Anita's Portals · busy", "busy is said")
+	ok(tip():find("with Anita's Portals · busy", 1, true), "busy is said: " .. tip())
 	-- she pauses between the last refresh and the click: the click does not open a booking for her
 	local shown = {}
 	local real = UI.Show
@@ -291,18 +292,19 @@ test("ui.rider.home: Your usual is not offered for a paused or re-routed driver,
 	list[1].state = "paused"
 	home.main:Click()
 	eq(#shown, 0, "no booking opened for a paused driver") -- Home.lua:152
-	eq(home.usual.key, nil, "the card forgot her")
-	ok(not H.visible(home.usual), "and is hidden")
+	w:advance(0.1)
+	eq(offered(), nil, "she is not offered any more")
+	eq(home.data.usual, nil, "and forgotten")
 	-- she is back but now serves Orgrimmar: the usual place is not offered while she summons elsewhere
 	list[1].state, list[1].dest = "open", "Orgrimmar"
 	UI.Refresh(true)
 	w:advance(1)
-	ok(not H.visible(home.usual), "re-routed driver: no card (Home.lua:145)")
+	eq(offered(), nil, "re-routed driver: not offered (Home.lua:145)")
 	-- back on route: the card returns and the click books her
 	list[1].dest = "Undercity"
 	UI.Refresh(true)
 	w:advance(1)
-	ok(H.visible(home.usual), "back on the usual route")
+	eq(offered(), "anita", "back on the usual route")
 	home.main:Click()
 	eq(shown[1], "anita", "the click opens the booking for Anita")
 	UI.Show = real
@@ -312,7 +314,7 @@ end)
 -- guard: coverage, fable-2411 draft adopted in r52
 test("ui.rider.home: WhyUsual says why Your usual is not on Home, in the order the screen checks", function()
 	local Home
-	local usualIs = { dest = "Undercity", driverKey = "anita", driver = "Anita" }
+	local usualIs = { dest = "Undercity", driverKey = "anita", driver = "Anita", count = 3 }
 	local w, c, home, list = world(function(env) return { drv(env, "Anita", "Undercity", 5000) } end, usualIs)
 	local W, UI = c.W, c.W.UI
 	Home = W.Mod("UI.Rider.Home")
@@ -359,42 +361,42 @@ test("ui.rider.home: WhyBounty says why no bounty is offered (driving switch, se
 	-- the usual place, drivers online
 	W.Usual = function() return { dest = "Undercity" } end
 	list[1] = drv(c.env, "Bob", "Ratchet", 5000)
-	eq(Home.WhyBounty(), "Bounty offers: drivers are online right now.", "drivers online, usual place") -- Home.lua:1484
+	eq(Home.WhyBounty(), "Ask for a summon: drivers are online right now.", "drivers online, usual place") -- Home.lua:1484
 	table.remove(list, 1)
 	-- the raid runs summons
 	W.Drive.RaidHere = function() return { runner = "Ana" } end
-	eq(Home.WhyBounty(), "Bounty offers: not while your raid runs summons.", "raid") -- Home.lua:1486
+	eq(Home.WhyBounty(), "Ask for a summon: not while your raid runs summons.", "raid") -- Home.lua:1486
 	W.Drive.RaidHere = function() return nil end
 	-- the usual place, nothing in the way, the bounty is already pinned
 	mine = { place = "Gadgetzan", copper = 5000 }
-	eq(Home.WhyBounty(), "Bounty offers: you already have one pinned.", "pinned") -- Home.lua:1494
+	eq(Home.WhyBounty(), "Ask for a summon: you already did.", "pinned") -- Home.lua:1494
 	mine = nil
 	-- you are an open driver yourself
 	local realBeacon = W.DriverBeacon
 	W.DriverBeacon = function() return { state = "open", dest = "Undercity", price = 5000 } end
-	eq(Home.WhyBounty(), "Bounty offers: you are an open driver.", "own beacon") -- Home.lua:1496
+	eq(Home.WhyBounty(), "Ask for a summon: you are an open driver.", "own beacon") -- Home.lua:1496
 	W.DriverBeacon = realBeacon
 	-- standing in the usual place
 	W.AlreadyAt = function() return "Undercity" end
-	eq(Home.WhyBounty(), "Bounty offers: you are already there.", "already there (usual)") -- Home.lua:1493
+	eq(Home.WhyBounty(), "Ask for a summon: you are already there.", "already there (usual)") -- Home.lua:1493
 	W.AlreadyAt = function() return nil end
 	-- a searched place
 	UI.SetSearch("Gadgetzan")
 	eq(Home.WhyBounty(), nil, "a town nobody serves: the offer is due") -- Home.lua:1490
 	W.AlreadyAt = function() return "Gadgetzan" end
-	eq(Home.WhyBounty(), "Bounty offers: you are already there.", "already there (searched)")
+	eq(Home.WhyBounty(), "Ask for a summon: you are already there.", "already there (searched)")
 	W.AlreadyAt = function() return nil end
 	exact = { name = "Gadgetzan", kind = "zone" }
-	eq(Home.WhyBounty(), "Bounty offers: only for a town or city.", "a zone") -- Home.lua:1489
+	eq(Home.WhyBounty(), "Ask for a summon: only for a town or city.", "a zone") -- Home.lua:1489
 	exact = { name = "Gadgetzan", kind = "town" }
 	list[1] = drv(c.env, "Cal", "Gadgetzan", 5000)
-	eq(Home.WhyBounty(), "Bounty offers: a driver already serves that place.", "served") -- Home.lua:1484
+	eq(Home.WhyBounty(), "Ask for a summon: a driver already serves that place.", "served") -- Home.lua:1484
 	-- the driving switch beats all of it
 	W.Drive.IsOpen = function() return true end
 	W.db.drive = W.db.drive or {}
 	W.db.drive.opts = W.db.drive.opts or {}
 	W.db.drive.opts.watchBounty = false
-	eq(Home.WhyBounty(), "Bounties (driving): off in Settings.", "the console's switch") -- Home.lua:1474
+	eq(Home.WhyBounty(), "What riders want: off in Settings.", "the console's switch") -- Home.lua:1474
 	T.clean(w)
 end)
 
@@ -440,57 +442,58 @@ end)
 test("ui.rider.home: the empty screen's line: usual hours, else the last driver seen, else the plain line", function()
 	local w, c, home = world(nil, nil)
 	local W, UI = c.W, c.W.UI
-	local Kit = W.Mod("UI.Kit")
 	local base = c.env.time()
-	local e = home.empty
+	local e = parts(c.env)(home)
 	W.db.rides, W.db.seenDrivers = {}, nil
 	UI.Refresh(true)
 	w:advance(1)
-	eq(e.sub:GetText(), "Drivers show up here the moment they go online. Fares from " .. Kit.money(W.MIN_PRICE or 5000) .. ".", "the plain line") -- Home.lua:1213
-	ok(not H.visible(e.subHit), "no tip target on the plain line")
+	eq(e.line:GetText(), "Drivers show up here the moment they go online.", "the plain line")
+	eq(e.page.words.shown.tip, nil, "no tip on the plain line")
 	W.db.seenDrivers = { a = { at = base - 3 * 86400 - 100 } }
 	UI.Refresh(true)
 	w:advance(1)
-	eq(e.sub:GetText(), "Last driver seen 3 days ago. Drivers appear here as soon as they open.", "the last driver heard") -- Home.lua:549
+	eq(e.line:GetText(), "Last driver seen 3 days ago. Drivers appear here as soon as they open.", "the last driver heard") -- Home.lua:549
 	W.db.seenDrivers = { a = { at = base - 1 * 86400 - 100 } }
 	UI.Refresh(true)
 	w:advance(1)
-	ok(e.sub:GetText():find("Last driver seen yesterday.", 1, true), "a day and a bit: yesterday, said in words")
+	ok(e.line:GetText():find("Last driver seen yesterday.", 1, true), "a day and a bit: yesterday, said in words")
 	W.db.rides, W.db.seenDrivers = {}, nil
 	for i = 1, 5 do W.db.rides[i] = { at = at(base, i, 19) } end
 	UI.Refresh(true)
 	w:advance(1)
-	eq(e.sub:GetText(), "Usually here 7-8pm", "real hours beat the last-seen line") -- Home.lua:1209
-	ok(H.visible(e.subHit), "its tip target shows")
-	eq(e.subTipTitle, "Usually here 7-8pm", "tip title")
-	eq(e.subTipBody, "You've mostly seen drivers around 7-8pm (local time). They appear here as soon as they open.", "tip body, says local time") -- Home.lua:1259
+	eq(e.line:GetText(), "Usually here 7-8pm", "real hours beat the last-seen line") -- Home.lua:1209
+	ok(H.visible(e.page.words) and e.page.words:IsMouseEnabled(), "its tip target shows")
+	eq(e.page.words.shown.tipTitle, "Usually here 7-8pm", "tip title")
+	eq(e.page.words.shown.tip, "You've mostly seen drivers around 7-8pm (local time). They appear here as soon as they open.", "tip body, says local time") -- Home.lua:1259
 	T.clean(w)
 end)
 
 -- guard: coverage, fable-2411 draft adopted in r52
 test("ui.rider.home: place chips list where drivers go (most first, paused half, Unknown left out); a chip filters and All clears", function()
 	local w, c, home, list = world(function(env)
-		return { drv(env, "Ana", "Undercity", 5000), drv(env, "Bea", "Undercity", 5000), drv(env, "Cal", "Ratchet", 5000),
-			drv(env, "Dan", "Ratchet", 5000, { state = "paused" }), drv(env, "Eve", "Booty Bay", 5000), drv(env, "Fay", "Unknown", 5000) }
+		return { drv(env, "Ana", "Undercity", 10000), drv(env, "Bea", "Undercity", 10000), drv(env, "Cal", "Ratchet", 10000),
+			drv(env, "Dan", "Ratchet", 10000, { state = "paused" }), drv(env, "Eve", "Booty Bay", 10000), drv(env, "Fay", "Unknown", 10000) }
 	end, nil)
-	local UI = c.W.UI
-	local row = home.chips
-	ok(H.visible(row), "the chips show with drivers listed")
-	eq(#row.list, 4, "All and three places; Unknown is no place") -- Home.lua:706
-	eq(row.list[1].place, nil, "All first")
-	eq(row.list[2].place, "Undercity", "two open drivers")
-	eq(row.list[3].place, "Ratchet", "one open and one paused is 1.5") -- Home.lua:708
-	eq(row.list[4].place, "Booty Bay", "one")
-	-- equal weight: alphabetical; spare chips are hidden
-	UI.FillPlaceChips(home, { drv(c.env, "Cal", "Ratchet", 5000), drv(c.env, "Eve", "Booty Bay", 5000) })
-	eq(row.list[2].place, "Booty Bay", "a tie goes alphabetical")
-	eq(row.list[3].place, "Ratchet", "then Ratchet")
-	ok(not row.list[4]:IsShown(), "the spare chip is hidden")
-	UI.FillPlaceChips(home, {})
-	ok(not row:IsShown(), "no drivers: no chip row") -- Home.lua:776
-	-- a chip filters like a search; All clears it
+	local W, UI = c.W, c.W.UI
+	for _, d in ipairs(list) do W.drivers[d.key] = d end -- (the chips count the network's own list)
+	W.Fire("DRIVERS")
 	UI.Refresh(true)
 	w:advance(1)
+	local row = home.chips
+	ok(H.visible(row), "the chips show with drivers listed")
+	eq(#row.items, 4, "All and three places; Unknown is no place")
+	eq(row.items[1].place, nil, "All first")
+	eq(row.items[2].place, "Undercity", "two open drivers")
+	eq(row.items[3].place, "Ratchet", "one open and one paused is 1.5")
+	eq(row.items[4].place, "Booty Bay", "one")
+	-- equal weight: alphabetical
+	local List = W.Mod("UI.Rider.ListBar")
+	local tie = List.Chips(nil, { drv(c.env, "Cal", "Ratchet", 10000), drv(c.env, "Eve", "Booty Bay", 10000) })
+	eq(#tie, 3, "All and two places")
+	eq(tie[2].place, "Booty Bay", "a tie goes alphabetical")
+	eq(tie[3].place, "Ratchet", "then Ratchet")
+	eq(#List.Chips(nil, {}), 1, "no drivers: All by itself, and a row of one is not shown")
+	-- a chip filters like a search; All clears it
 	c:click(row.list[2])
 	w:advance(1)
 	eq(home.header:GetText(), "Drivers to Undercity", "the chip searched Undercity") -- Home.lua:971
@@ -504,7 +507,10 @@ end)
 test("ui.rider.home: Ping drivers: failures toast their reason, a wait says how long, a success starts the 20 s cooldown", function()
 	local w, c, home = world(nil, nil)
 	local W, UI = c.W, c.W.UI
-	local e = home.empty
+	-- (3.0.0: its row stands under More)
+	c:clickOn(home.parts.more.link)
+	w:advance(1)
+	local e = parts(c.env)(home)
 	local got = toasts(UI)
 	-- (2.6.5: "offline" from W.Ping toasts the network line only when this client truly can't whisper, out of the channel
 	-- and unable to send addon messages; a client that can still whisper gets "Can't ping right now" below)
@@ -525,7 +531,7 @@ test("ui.rider.home: Ping drivers: failures toast their reason, a wait says how 
 	w:advance(1)
 	eq(got[#got][1], "You can ping again in 12 s", "the wait the wire named") -- Home.lua:645
 	eq(got[#got][2], "info", "not alarming")
-	eq(e.ping.label:GetText(), "Ping again in 12 s", "the button counts it down") -- Home.lua:1267
+	eq(e.ping.title:GetText(), "Ping again in 12 s", "the button counts it down") -- Home.lua:1267
 	T.clean(w)
 end)
 
@@ -533,7 +539,10 @@ end)
 test("ui.rider.home: Ping drivers: a success thanks once, the button waits, and a second tap is ignored until the cooldown ends", function()
 	local w, c, home = world(nil, nil)
 	local W, UI = c.W, c.W.UI
-	local e = home.empty
+	-- (3.0.0: its row stands under More)
+	c:clickOn(home.parts.more.link)
+	w:advance(1)
+	local e = parts(c.env)(home)
 	local got = toasts(UI)
 	local pings, why = 0, nil
 	W.Ping = function() pings = pings + 1 return true, why end
@@ -541,13 +550,13 @@ test("ui.rider.home: Ping drivers: a success thanks once, the button waits, and 
 	w:advance(1)
 	eq(pings, 1, "pinged")
 	eq(got[#got][1], "Asked every driver to check in", "toast") -- Home.lua:638
-	eq(e.ping.label:GetText(), "Ping again in 20 s", "cooldown starts at 20 s")
+	eq(e.ping.title:GetText(), "Ping again in 20 s", "cooldown starts at 20 s")
 	e.ping:Click()
 	w:advance(1)
 	eq(pings, 1, "a tap during the cooldown does nothing") -- Home.lua:628
 	w:advance(21)
 	UI.Refresh(true)
-	eq(e.ping.label:GetText(), "Ping drivers", "back to normal after 20 s")
+	eq(e.ping.title:GetText(), "Ping drivers", "back to normal after 20 s")
 	why = "recent"
 	e.ping:Click()
 	w:advance(1)
@@ -557,32 +566,41 @@ test("ui.rider.home: Ping drivers: a success thanks once, the button waits, and 
 end)
 
 -- guard: coverage, fable-2411 draft adopted in r52
-test("ui.rider.home: the list scrolls smoothly toward its target, the wheel moves 64 a notch and never past either end", function()
-	local w, c, home = world(nil, nil)
-	local Home = c.W.Mod("UI.Rider.Home")
+test("ui.rider.home: the list scrolls smoothly toward its target, the wheel moves it and never past either end", function()
+	local w, c, home = world(function(env)
+		local out = {}
+		for i = 1, 20 do out[i] = drv(env, "Driver" .. string.char(96 + i), "Undercity", 5000 + i) end
+		return out
+	end, nil)
 	local ui = c.W.Mod("UI.Kit").ui
-	ui.scroll, ui.scrollTarget = 0, 100
-	Home.homeFrame(home, 0.01)
-	ok(math.abs(ui.scroll - 14) < 0.001, "a frame of 0.01 s covers 14 x 0.01 of the gap: " .. tostring(ui.scroll)) -- Home.lua:1394
-	Home.homeFrame(home, 1)
-	eq(ui.scroll, 100, "a long frame lands exactly on the target")
-	ui.scroll, ui.scrollTarget = 99.8, 100
-	Home.homeFrame(home, 0.001)
-	eq(ui.scroll, 100, "within half a pixel it snaps") -- Home.lua:1397
-	local wheel = home.clip:GetScript("OnMouseWheel")
-	ok(wheel, "the list takes the mouse wheel")
-	ui.scrollMax, ui.scrollTarget = 200, 0
-	wheel(home.clip, 1)
-	eq(ui.scrollTarget, 0, "up at the top stays at the top") -- Home.lua:866
-	wheel(home.clip, -1)
-	eq(ui.scrollTarget, 64, "one notch down")
-	wheel(home.clip, -1) wheel(home.clip, -1)
-	eq(ui.scrollTarget, 192, "three notches")
-	wheel(home.clip, -1)
-	eq(ui.scrollTarget, 200, "never past the end of the list")
-	wheel(home.clip, 1)
-	eq(ui.scrollTarget, 136, "one notch back up")
-	wheel(home.clip, nil)
-	eq(ui.scrollTarget, 136, "no delta: no move")
+	local max = home.clip.max
+	ok(max > 300, "control: the list is longer than its page: " .. tostring(max))
+	w.frameStep = 1 / 60 -- (as many pictures a second as a game draws)
+	ui.scrollTarget = 100
+	local between, last, back = 0, 0, false
+	for _ = 1, 40 do
+		w:advance(0.05)
+		if ui.scroll > 0 and ui.scroll < 100 then between = between + 1 end
+		if ui.scroll < last then back = true end
+		last = ui.scroll
+	end
+	ok(between >= 2 and not back, "on the way it is seen between the two, and never goes back: " .. between)
+	eq(ui.scroll, 100, "and it lands exactly on the target")
+	eq(home.clip.offset, 100, "as the page itself says")
+	ui.scrollTarget = 0
+	w:advance(1)
+	local rc = H.rect(home.clip)
+	local x, y = rc.l + rc.w / 2, rc.b + rc.h / 2
+	local function wheel(delta, n)
+		for _ = 1, n or 1 do c:wheel(x, y, delta) end
+		w:advance(1)
+		return ui.scroll
+	end
+	eq(wheel(1), 0, "up at the top stays at the top")
+	local notch = wheel(-1)
+	ok(notch >= 32 and notch <= 120, "one notch down moves about a row: " .. notch)
+	ok(math.abs(wheel(-1, 2) - 3 * notch) < 1, "three notches")
+	eq(wheel(-1, 40), max, "never past the end of the list")
+	ok(math.abs(wheel(1) - (max - notch)) < 1, "one notch back up")
 	T.clean(w)
 end)

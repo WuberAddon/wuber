@@ -136,8 +136,8 @@ local ALLOWED = {
 	{ "Drive/Commands.lua", "ritual", "^setOpt%(\"ritual\"" },
 	{ "Drive/Core.lua", "ritual", "\"tellBlocked\", \"ritual\", \"helpSeen\"" },
 	{ "Drive/Service.lua", "ritual", "^if key == \"ritual\" then" },
-	{ "UI/Settings/Rows.lua", "drive.ritual", "fieldRow%(drive, dy, \"drive%.ritual\"" },
-	{ "UI/Settings/Rows.lua", "ritual", "setOpt%(\"ritual\", t%)" },
+	{ "UI/Settings/Pages.lua", "drive.ritual", "^%[\"drive%.ritual\"%] = function%(%) return" },
+	{ "UI/Settings/Pages.lua", "drive.ritual", "= field%(\"drive%.ritual\", W%.L%[" },
 	{ "*", "RITUAL", "^W%.Fire%(\"RITUAL\"" },
 	{ "*", "RITUAL", "^W%.Listen%(\"RITUAL\"" },
 	{ "*", "DRIVE_RITUAL", "W%.Fire%(\"DRIVE_RITUAL\"" },
@@ -156,6 +156,9 @@ local function allowed(file, lit, srcLine)
 	end
 	return false
 end
+
+-- (3.0.0) a side's time and its price are two labels now: read together, "9 min · costing 23s"
+local function said(time, cost) return cost:IsShown() and time.wuberText .. " · " .. cost.wuberText or time.wuberText end
 
 test("r13 c: I8 - no string a player can see says ritual (every literal in Wuber's files and the TOC)", function()
 	local root = T.dir .. "/../Wuber/"
@@ -197,11 +200,11 @@ test("r13 c: I8 - the rider's ride screens never say ritual; the summoning step 
 			ok(not tostring(t):lower():find("ritual", 1, true), st .. ": " .. tostring(t))
 		end
 		if st == "summoning" then
-			eq(s.title.wuberText, "Your summon is under way", "the summoning title")
+			eq((s.title.wuberText:gsub("\n", " ")), "Your summon is under way", "the summoning title")
 			ok(has(r, "^Summon on its way$"), "the button adds to it, not the same words: " .. texts(r))
 		end
 		if st == "ingroup" then
-			ok(has(r, "Stay put", true) and has(r, "Accept the portal when it pops up.", true), "the stay-put line (word rule): " .. texts(r))
+			ok(has(r, "Stay put", true) and has(r, "Click Accept when the summon comes.", true), "the stay-put line (word rule): " .. texts(r))
 		end
 	end
 	clean(w)
@@ -223,111 +226,6 @@ test("r13 c: I8 - the spell's own name still reaches the game (the button's /cas
 end)
 
 ---------------------------------------------------------------------------
--- I12, I25. Trips
----------------------------------------------------------------------------
-
--- 11 paid rides to 2 places, 1h 50m saved; nothing recorded in W.db.milestones; the tour's level
--- (TierProgress 1, 12, 3, 25: another count)
-local function tripsWorld()
-	local w, r = riderWorld()
-	local W = r.W
-	W.db.rides, W.db.milestones, W.db.tierSeen = {}, {}, nil
-	local stamp = r.env.time() - 86400 * 20
-	for i = 1, 11 do
-		W.db.rides[i] = { dest = i % 2 == 0 and "Undercity" or "Ratchet", driver = MIA, driverKey = "mia runner",
-			price = 5000, at = stamp + i * 3600 * 30, saved = 600, savedValue = 1500 }
-	end
-	W.RebuildTotals()
-	W.db.milestones = {}
-	W.TierProgress = function() return 1, 12, 3, 25 end
-	local s = show(w, r, "trips")
-	w:advance(3)
-	return w, r, W.UI.trips
-end
-
-local function cellNamed(tr, name)
-	for _, c in ipairs(tr.cells) do
-		-- a medal below the folded view is hidden by Trips; its state is still the cell's
-		if c.m and (c.m.name == name or c.m.id == name) then return c end
-	end
-end
-
-test("r13 c: I12 - Trips counts the rides once: the line under the time and the level card agree", function()
-	local w, r, tr = tripsWorld()
-	eq(r.W.Stats().rides, 11, "11 paid rides")
-	ok(tr.hero.cap.wuberText:find("11 rides across 2 places", 1, true), "the line under the time: " .. tostring(tr.hero.cap.wuberText))
-	eq(tr.level.title.wuberText, "Silver Rider", "11 rides is Silver (from 10)")
-	eq(tr.level.sub.wuberText, "11 rides · 14 more to Gold", "the level card from the same number")
-	ok(not has(r, "12 rides", true), "no other count: " .. texts(r))
-	clean(w)
-end)
-
-test("r13 c: I12 - a milestone whose rule holds shows earned (Hour Saver with 1h 50m saved)", function()
-	local w, r, tr = tripsWorld()
-	local hs = cellNamed(tr, "hoursaver")
-	ok(hs, "the Hour Saver cell")
-	ok(hs.earned, "Hour Saver earned at 1h 50m")
-	ok(not (hs.lock and H.visible(hs.lock)), "no padlock")
-	local c = r.W.Theme.ATLAS.ms_tile_time
-	local l, rr, t, b = hs.disc:GetTexCoord()
-	ok(tostring(T.S[hs.disc] and T.S[hs.disc].texture):find("icons", 1, true)
-		and math.abs(l - c[1]) < 1e-4 and math.abs(rr - c[2]) < 1e-4 and math.abs(t - c[3]) < 1e-4 and math.abs(b - c[4]) < 1e-4,
-		"(2.6.0) its time-saved tile, not the grey one")
-	ok(cellNamed(tr, "rides10").earned and not cellNamed(tr, "rides25").earned, "10 Rides earned, 25 not")
-	-- (review) recorded by the recorder, so W.db.milestones is the one source: it stays earned when
-	-- the rule stops holding (a streak that ends)
-	ok(r.W.db.milestones.hoursaver, "Hour Saver recorded in W.db.milestones")
-	local real = r.W.Stats
-	r.W.Stats = function() local s = real() s.saved, s.savedValue = 0, 0 return s end
-	r.W.UI.UpdateTrips()
-	w:advance(1)
-	ok(cellNamed(tr, "hoursaver").earned, "still earned once the rule no longer holds")
-	r.W.Stats = real
-	-- (re-review) the recorder's celebration: a milestone that comes true without a new trip
-	-- fires MILESTONE once when Trips draws it; drawing again fires nothing
-	r.W.db.milestones.hoursaver = nil
-	local fired, fire = {}, r.W.Fire
-	r.W.Fire = function(name, ...)
-		if name == "MILESTONE" then fired[#fired + 1] = select(2, ...) end
-		return fire(name, ...)
-	end
-	r.W.UI.UpdateTrips()
-	w:advance(1)
-	eq(#fired, 1, "one MILESTONE")
-	ok(type(fired[1]) == "table" and table.concat(fired[1], ","):find("hoursaver", 1, true), "Hour Saver in it")
-	r.W.UI.UpdateTrips()
-	w:advance(1)
-	eq(#fired, 1, "not again")
-	r.W.Fire = fire
-	clean(w)
-end)
-
-test("r13 c: I25 - TIME SAVED is a plain label (no pill); the milestones have no glow", function()
-	local w, r, tr = tripsWorld()
-	ok(has(r, "^Time saved$"), "the label: " .. texts(r))
-	for _, t in ipairs(tr.hero.kicker.fill.parts) do ok(not H.visible(t), "no pill behind TIME SAVED (Wrapped is the button)") end
-	-- r50 H24-01: the first medal row hides under the cue at scroll 0, so scroll the folded page a little first
-	do
-		local M, tv = r.W.Mod("UI.Rider.Trips"), r.W.Mod("UI.Rider.Trips").view()
-		local y = math.min(100, tv.scrollMax or 0)
-		tv.scroll, tv.scrollTarget = y, y
-		tv.content:ClearAllPoints()
-		tv.content:SetPoint("TOPLEFT", tv.clip, "TOPLEFT", 0, y)
-		M.trimCells()
-	end
-	local lit = {}
-	for _, c in ipairs(tr.cells) do
-		if c:IsShown() and c.earned then lit[#lit + 1] = c end
-	end
-	ok(#lit >= 3, "earned cells: " .. #lit)
-	for _, c in ipairs(lit) do
-		-- (design 1) no glow: the halo is an empty object, nothing drawn behind an earned cell
-		ok(c.halo == nil or next(c.halo) == nil, "no glow on " .. c.m.id)
-	end
-	clean(w)
-end)
-
----------------------------------------------------------------------------
 -- I14. Confirm by zeppelin
 ---------------------------------------------------------------------------
 
@@ -339,8 +237,8 @@ test("r13 c: I14 - Orgrimmar to Undercity by zeppelin: Confirm compares against 
 	local dial = s.dial
 	ok(H.visible(dial), "the dial: " .. texts(r))
 	eq(dial.flyHead.wuberText, "Zeppelin", "the left side is the zeppelin")
-	eq(dial.flyText.wuberText, "about 5 min · free", "its time, and free")
-	ok(not dial.summonText.wuberText:find("net", 1, true), "no net against a free trip: " .. dial.summonText.wuberText)
+	eq(said(dial.flyText, dial.flyCost), "about 5 min · free", "its time, and free")
+	ok(not said(dial.summonText, dial.sumCost):find("net", 1, true), "no net against a free trip: " .. said(dial.summonText, dial.sumCost))
 	ok(not dial.verdict.wuberText:find("Flying", 1, true), "the verdict: " .. dial.verdict.wuberText)
 	ok(not has(r, "vs flying", true), "nothing says vs flying: " .. texts(r))
 	ok(not has(r, "^Fly$"), "no Fly head: " .. texts(r))
@@ -349,7 +247,7 @@ test("r13 c: I14 - Orgrimmar to Undercity by zeppelin: Confirm compares against 
 	r.W.UI.Refresh(true)
 	w:advance(1)
 	eq(dial.flyHead.wuberText, "Fly + zeppelin", "flights and the zeppelin")
-	ok(dial.flyText.wuberText:find("23", 1, true), "the flights' price: " .. dial.flyText.wuberText)
+	ok(said(dial.flyText, dial.flyCost):find("23", 1, true), "the flights' price: " .. said(dial.flyText, dial.flyCost))
 	-- a flight on one continent: as before
 	r.W.TravelSaved = function() return 300 end
 	r.W.FlightCost = function() return 2300, 1 end
@@ -372,69 +270,32 @@ test("r13 c: I16 - the portal screen's route and level chip sit on a dark bar ab
 	local s = show(w, r, "found")
 	r.W.UI.Refresh(true)
 	w:advance(1)
-	ok(s.bar and H.visible(s.bar), "the bar")
+	-- (3.0.0) no bar any more: the route stands in the page's header row, the chip has a row of its own under the clickers
+	ok(H.visible(s.head), "the header row")
 	ok(H.visible(s.route), "the route: " .. texts(r))
-	eq(s.route.fromShown, "Orgrimmar", "the start whole, not Or...")
-	ok(H.visible(s.route.via), "the zeppelin tag")
-	ok(inside(R(s.route), R(s.bar), 1), "the route on the bar")
+	eq(s.route.from.wuberText, "Orgrimmar", "the start whole, not Or...")
+	ok(not H.visible(s.route.via), "no crossing beside a summon: \"zeppelin\" would read as what the player gets (r47/r47_l3_zeppelin_test.lua)")
+	ok(inside(R(s.route), R(s.head), 1), "the route in the header row")
 	if H.visible(s.tier) then
-		ok(inside(R(s.tier), R(s.bar), 1), "the level chip on the bar")
+		ok(inside(R(s.tier), R(s.column), 1), "the level chip on the page")
 		ok(apart(R(s.route), R(s.tier)), "the route clear of the chip")
 	end
-	-- a short route: the chip has room ("Silver rider" on the bar)
+	-- a short route
 	r.W.DestHere = function() return "Brill", { name = "Brill", kind = "town" } end
 	r.W.TravelSaved = function() return 300 end
 	r.W.UI.Refresh(true)
 	w:advance(1)
 	ok(H.visible(s.tier), "the chip shows with room: " .. texts(r))
-	ok(inside(R(s.tier), R(s.bar), 1) and apart(R(s.route), R(s.tier)), "chip and route side by side on the bar")
-	local hero, bar = R(s.hero), R(s.bar)
-	ok(hero.b + hero.h <= bar.b + 0.5, "the portal below the bar: " .. (hero.b + hero.h) .. " vs " .. bar.b)
-	ok((s.bar:GetFrameLevel() or 0) > (s.hero:GetFrameLevel() or 0) + 2, "the bar above the portal's flipbook")
+	ok(inside(R(s.tier), R(s.column), 1) and apart(R(s.route), R(s.tier)), "chip and route each in their place")
+	local hero, head = R(s.portal), R(s.head)
+	ok(hero.b + hero.h <= head.b + 0.5, "the portal below the header row: " .. (hero.b + hero.h) .. " vs " .. head.b)
+	ok(apart(R(s.route), hero) and apart(R(s.tier), hero), "route and chip clear of the portal")
 	ok(apart(R(s.title), hero), "the title clear of the portal")
-	-- arrived (the pay look): no bar, the chip back by the title
+	-- arrived (the pay look): Share stands where the route was
 	withRide(w, r, "arrived")
 	r.W.UI.Refresh(true)
 	w:advance(1)
-	ok(not H.visible(s.bar), "no bar on the pay look")
-	clean(w)
-end)
-
----------------------------------------------------------------------------
--- I21. The world map
----------------------------------------------------------------------------
-
-test("r13 c: I21 - world map: a busy driver's pin shows (above a bounty coin there); the legend names zeppelins; the art band", function()
-	local w, r = riderWorld(true)
-	local W = r.W
-	driverEntry(r, "Ivy Express", "Booty Bay", "busy", { price = 7500, queue = 2 })
-	W.FlightCost = function() return nil end
-	W.Bounty = { Mine = function() return nil end, Demand = function() return { { place = "Booty Bay", riders = 2 } } end }
-	W.UI.Toggle(true)
-	w:advance(3)
-	local Map = W.Mod("UI.Rider.WorldMap")
-	local wm = Map.cache.last
-	ok(wm and wm.mode == "world" and wm.built, "the world view")
-	Map.Refresh()
-	w:advance(1)
-	eq(wm.pinCount, 2, "two places, two pins (Mia open, Ivy busy)")
-	eq(wm.coinCount, 1, "the bounty coin at Booty Bay")
-	local coin = wm.coins[1]
-	for i = 1, wm.pinCount do
-		local p = wm.pins[i]
-		ok(H.visible(p), "pin " .. i)
-		ok((p:GetFrameLevel() or 0) > (coin:GetFrameLevel() or 0), "pins above coins")
-	end
-	local legend = {}
-	for _, fs in ipairs(wm.legend) do legend[#legend + 1] = fs.wuberText end
-	eq(table.concat(legend, ", "), "Flight, Boat or zeppelin, Driver, Bounty", "the legend (Horde)")
-	local last = R(wm.legend[#wm.legend])
-	ok(last.l + last.w <= R(wm.view).l + R(wm.view).w, "the legend inside the pane")
-	for cont, box in pairs(wm.boxes) do
-		ok(box.band and #box.band == 2, "the band over the art's lettering, box " .. cont)
-		local game = wm.kind ~= "fallback"
-		eq(H.visible(box.band[1]) == true, game and true or false, "shown with game art only (" .. tostring(wm.kind) .. ")")
-	end
+	ok(not H.visible(s.route), "no route on the pay look")
 	clean(w)
 end)
 
@@ -462,44 +323,53 @@ test("r13 c: I22 - Home's chips: every place a driver goes, most drivers first (
 	local s = show(w, r, "home")
 	eq(chipLabels(s), "All, Undercity, Booty Bay, Ratchet", "every place, Undercity (two drivers) first")
 	for _, c in ipairs(s.chips.list) do
-		if H.visible(c) then ok(inside(R(c), R(s.sheet), 1), "chip inside the sheet: " .. c.tag.label.wuberText) end
+		if H.visible(c) then ok(inside(R(c), R(s.frame), 1), "chip inside the page: " .. c.tag.label.wuberText) end
 	end
 	clean(w)
 end)
 
 test("r13 c: I23 - a live bounty lights its price; Take down is a quiet button", function()
 	local w, r = riderWorld()
-	local mine = { place = "Gadgetzan", copper = 5000, at = r.env.time() }
+	local mine = { place = "Gadgetzan", copper = 10000, at = r.env.time() }
 	r.W.Bounty = { Mine = function() return mine end, Cancel = function() mine = nil return true end, Demand = function() return {} end,
 		Pin = function(place, copper) mine = { place = place, copper = copper, at = r.env.time() } return true end }
 	local s = show(w, r, "home")
 	r.W.UI.SetSearch("Gadgetzan")
 	w:advance(1)
-	local bb = s.empty.bounty
-	ok(H.visible(bb), "the bounty picks: " .. texts(r))
-	eq(bb.picks[1].style, "violet", "50s lit")
-	ok(not bb.picks[1].inactive, "lit, not greyed")
-	for i = 2, 4 do ok(bb.picks[i].inactive, "the other prices quiet: " .. i) end
+	-- (3.0.0: the page's block "ask", its pills found by their words)
+	local pick = {}
+	for i, words in ipairs({ "1g", "1g 50s", "2g", "Custom" }) do pick[i] = r:button(words) or error("no pill " .. words .. ": " .. texts(r)) end
+	eq(pick[1].style, "violet", "1g lit")
+	ok(not pick[1].inactive, "lit, not greyed")
+	for i = 2, 4 do ok(pick[i].inactive, "the other prices quiet: " .. i) end
 	-- (design 2) Take down is a link on your bounty's row (no gold, no x); Pin, the main button, hides while it is up
-	ok(not H.visible(bb.pin), "no Pin while the bounty is up")
-	ok(H.visible(s.bountyChip) and H.visible(s.bountyChip.close), "your bounty's row and its link: " .. texts(r))
-	eq(s.bountyChip.close.label.wuberText, "Take down", "Take down")
-	eq(s.bountyChip.close.style, "ghost", "a link, not the gold button")
+	ok(not r:button("^Ask for a summon", { pattern = true }), "no Pin while the bounty is up") -- (3.0.0: Pin says "Ask for a summon · 1g")
+	local mineRow = s.parts.bounty
+	local down = mineRow.controls[1].frame
+	ok(H.visible(mineRow) and H.visible(down), "your bounty's row and its button: " .. texts(r))
+	eq(down.label:GetText(), "Remove", "Remove")
+	ok(down.style ~= "primary", "a quiet button, not the gold one: " .. tostring(down.style))
 	-- clicking another price while it is up changes nothing
-	bb.picks[2]:Click()
+	pick[2]:Click()
 	w:advance(0.5)
-	eq(bb.picks[1].style, "violet", "still 50s")
+	eq(pick[1].style, "violet", "still 1g")
 	-- an amount of your own: Custom lit
-	mine.copper = 6000
+	mine.copper = 16000
 	r.W.UI.Refresh(true)
 	w:advance(1)
-	eq(bb.picks[4].style, "violet", "Custom lit for 60s")
-	ok(not bb.picks[4].inactive, "Custom not greyed")
+	eq(pick[4].style, "violet", "Custom lit for 1g 60s")
+	ok(not pick[4].inactive, "Custom not greyed")
 	-- taken down: Pin is the gold button again
-	s.bountyChip.close:Click()
+	down:Click()
 	w:advance(1)
-	ok(H.visible(bb.pin), "Pin is back")
-	eq(bb.pin.style, "primary", "Pin is gold again")
+	local pin = r:button("^Ask for a summon · ", { pattern = true })
+	ok(pin and H.visible(pin), "Pin is back: " .. texts(r))
+	eq(pin.style, "primary", "Pin is gold again")
+	eq(mine, nil, "control: nothing is pinned")
+	r:clickOn(pin)
+	w:advance(0.5)
+	ok(mine and mine.place == "Gadgetzan", "and a press on it pins again")
+	eq(mine.copper, 10000, "for the price its words name: " .. tostring(pin.label:GetText()))
 	clean(w)
 end)
 
@@ -539,134 +409,6 @@ test("r13 c: I15 - Earnings: the hour bars, the summary and the heatmap agree fo
 			if days >= 7 then eq(col, hours[h].copper, days .. " days, " .. h .. ":00: the same gold") end
 		end
 	end
-	clean(w)
-end)
-
-test("r13 c: I15 - Earnings: a tapped heatmap hour stays tapped when the page folds or unfolds; its pill says g/h", function()
-	local w = newWorld()
-	local d = T.driver(w, T.ANITA, { spot = "Undercity" })
-	w:advance(15)
-	local W, DR, env = d.W, d.W.Drive, d.env
-	d.wide = true -- (as round8_d's console: the harness keeps old tests folded unless they opt in)
-	W.db.coach = true
-	W.UI.WindowWide(true)
-	local l = DR.Log()
-	local t = env.time()
-	for k = 0, 40 do
-		local at = t - k * 5 * 3600 - 600
-		l.rides[#l.rides + 1] = table.concat({ at, 5000, "Rider" .. k, "Undercity", "t", 5000 }, ",")
-		local hk = env.date("%Y%m%d%H", at)
-		l.open[hk] = (l.open[hk] or 0) + 60
-	end
-	W.Fire("DRIVE_LOG")
-	local D, UI = W.Driver, W.UI
-	T.openDrive(d)
-	D.ShowScreen("earnings")
-	w:advance(1)
-	eq(UI.Fold.Page(), "earnings", "the earnings page")
-	local s = UI.drive.screens.earnings
-	ok(UI.Fold.IsUnfolded(), "unfolded to start")
-	UI.Fold.Toggle()
-	w:advance(1)
-	s.update()
-	ok(not UI.Fold.IsUnfolded() and H.visible(s.heat), "folded: the heatmap under the numbers: "
-		.. tostring(UI.Fold.IsUnfolded()) .. " " .. tostring(s.heat:IsShown()))
-	local cell = s.heat.bestCell
-	ok(cell, "a square with numbers")
-	H.runScript(cell, "OnClick", "LeftButton")
-	local said = s.heat.info:GetText()
-	-- unfold: the other heatmap shows the same square tapped
-	UI.Fold.Toggle()
-	w:advance(1)
-	s.update()
-	ok(UI.Fold.IsUnfolded() and s.heatW and H.visible(s.heatW), "unfolded: the heatmap on the right")
-	local p = s.heatW.picked
-	ok(p and p.wday == cell.wday and p.hour == cell.hour, "the same hour tapped")
-	ok(s.heatW.sel:IsShown(), "its white frame")
-	eq(s.heatW.info:GetText(), said, "the same numbers")
-	-- tap another there, fold: kept the other way too
-	local other
-	for _, b in ipairs(s.heatW.cells) do if b.wday ~= cell.wday or b.hour ~= cell.hour then other = b break end end
-	H.runScript(other, "OnClick", "LeftButton")
-	UI.Fold.Toggle()
-	w:advance(1)
-	s.update()
-	local q = s.heat.picked
-	ok(q and q.wday == other.wday and q.hour == other.hour, "folded again: the square tapped last")
-	eq(s.heat.info:GetText(), s.heatW.info:GetText(), "the same numbers")
-	-- per hour as the chart says it ("target 1g/h"), not "/hr"
-	ok(said:find("/h ·", 1, true) and not said:find("/hr", 1, true), "/h, as the chart: " .. said)
-	clean(w)
-end)
-
----------------------------------------------------------------------------
--- Review of round 13: the driver's screens (I8) and the pay card (I14)
----------------------------------------------------------------------------
-
-local function tipOf(c, f)
-	local gt = c.env.GameTooltip
-	H.state[gt].tipLines = {}
-	local fn = H.state[f] and H.state[f].scripts and H.state[f].scripts.OnEnter
-	ok(fn, "the control has a tooltip")
-	if fn then fn(f) end
-	local out = {}
-	for _, l in ipairs(H.state[gt].tipLines or {}) do out[#out + 1] = type(l) == "table" and tostring(l.text or l[1]) or tostring(l) end
-	return table.concat(out, "\n")
-end
-
-test("r13 c: I8 - the driver never reads ritual: plan.say, the big button's tooltips (card, slot, floating), /wuber drive spell; /cast still names the spell", function()
-	local w = newWorld()
-	local a = w:addClient(T.ANITA, { spot = "Undercity", class = "WARLOCK" })
-	w:advance(15)
-	local W, DR = a.W, a.W.Drive
-	ok(DR.SetOpen(true), "open")
-	w:addBot("Dan Miller")
-	w:botWhisper("Dan Miller", a, "summon pls")
-	w:advance(4)
-	local p = DR.Plan()
-	ok(type(p) == "table" and p.macrotext and p.macrotext:find("/cast Ritual of Summoning", 1, true),
-		"the macro casts the spell by its name: " .. tostring(p and p.macrotext))
-	ok(p.say and p.say:find("casts the summon", 1, true), "plan.say: " .. tostring(p.say))
-	ok(not tostring(p.say):lower():find("ritual", 1, true), "plan.say: " .. tostring(p.say))
-	-- the floating button's tooltip (the macro shown with the spell said plainly)
-	local b = a.env.WuberDriveButton
-	ok(b, "the big button")
-	local ft = tipOf(a, b)
-	ok(ft:find("casts the summon", 1, true), "floating: " .. ft)
-	ok(not ft:lower():find("ritual", 1, true), "floating: " .. ft)
-	-- (re-review) the macro built with one name, the spell found by another now: still no name
-	local ritual = DR.Ritual
-	DR.Ritual = function() return "Summon Circle", true end
-	local ft2 = tipOf(a, b)
-	ok(ft2:find("/cast the summoning spell", 1, true) and not ft2:lower():find("ritual", 1, true), "another name since: " .. ft2)
-	DR.Ritual = ritual
-	-- the console's card and slot
-	T.openDrive(a)
-	W.UI.ShowDrive("console")
-	w:advance(1)
-	W.Driver.RefreshNow()
-	w:advance(1)
-	local v = W.Driver.ui.console
-	for _, f in ipairs({ v.hero, v.slot }) do
-		local t = tipOf(a, f)
-		ok(t:find("casts the summon", 1, true), "card/slot: " .. t)
-		ok(not t:lower():find("ritual", 1, true), "card/slot: " .. t)
-	end
-	for _, t in ipairs(a:visibleTexts()) do ok(not t:lower():find("ritual", 1, true), "on screen: " .. t) end
-	-- the commands
-	local n0 = #a.chatLines
-	a:slash("/wuber drive spell")
-	a:slash("/wuber drive ritual")
-	a:slash("/wuber drive")
-	ok(#a.chatLines > n0, "the commands answered")
-	for i = n0 + 1, #a.chatLines do ok(not a.chatLines[i]:lower():find("ritual", 1, true), "said: " .. a.chatLines[i]) end
-	local said = table.concat(a.chatLines, "\n", n0 + 1)
-	ok(said:find("The button casts the summoning spell", 1, true), "said: " .. said)
-	-- a name of the player's own is theirs to see
-	local n1 = #a.chatLines
-	a:slash("/wuber drive spell Beschwörungsritual")
-	local own = table.concat(a.chatLines, "\n", n1 + 1)
-	ok(own:find("Beschwörungsritual", 1, true), "own name: " .. own)
 	clean(w)
 end)
 

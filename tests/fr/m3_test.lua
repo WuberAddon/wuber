@@ -1,5 +1,5 @@
--- Fix round 2.4, group m3: HR-1 (/wuber drive and the minimap's Drive click stay on Drive, the login tip waits for the
--- next open), HUNT-141 (Show me points at something visible), HUNT-144 (Advanced on and off keeps the saved place).
+-- Fix round 2.4, group m3: HR-1 (/wuber drive and the minimap's Drive click stay on Drive; 3.0.0: no tip comes with the window, so
+-- every tab stays), HUNT-141 (Show me points at something visible), HUNT-144 (Advanced on and off keeps the saved place).
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
@@ -13,7 +13,7 @@ end
 
 local function up(card) return card and H.visible(card) and card or nil end
 
-test("fr m3 HR-1: the minimap's Drive click stays on Drive; the login tip comes at the next open", function()
+test("fr m3 HR-1: the minimap's Drive click stays on Drive, and so does the next open; no tip comes", function()
 	local w = T.newWorld()
 	local c, W = login(w)
 	local Mod = W.Mod("UI.Tips")
@@ -22,13 +22,12 @@ test("fr m3 HR-1: the minimap's Drive click stays on Drive; the login tip comes 
 	w:advance(6)
 	eq(ui.tab, "Drive", "it stays on Drive")
 	ok(not up(Mod.Card()), "no tip card over Drive")
-	eq(Mod.state.armed, true, "the tip still waits")
 	W.UI.Toggle(false)
 	w:advance(3)
 	W.UI.Toggle(true)
 	w:advance(6)
-	ok(up(Mod.Card()), "the tip shows at the next open")
-	eq(ui.tab, "Ride", "on Ride, as before")
+	ok(not up(Mod.Card()), "nor at the next open")
+	eq(ui.tab, "Drive", "which is on Drive too")
 	T.clean(w)
 end)
 
@@ -44,7 +43,7 @@ test("fr m3 HR-1: /wuber drive stays on Drive too", function()
 	T.clean(w)
 end)
 
-test("fr m3 HR-1: another first open on the Drive tab keeps today's way (to Ride, with the tip)", function()
+test("fr m3 HR-1: a first open on the Drive tab, shut and opened again, is still on Drive", function()
 	local w = T.newWorld()
 	local c, W = login(w)
 	local Mod = W.Mod("UI.Tips")
@@ -55,8 +54,8 @@ test("fr m3 HR-1: another first open on the Drive tab keeps today's way (to Ride
 	w:advance(3)
 	W.UI.Toggle(true)
 	w:advance(6)
-	eq(ui.tab, "Ride", "moved to Ride")
-	ok(up(Mod.Card()), "tip shows")
+	eq(ui.tab, "Drive", "still on Drive")
+	ok(not up(Mod.Card()), "no tip")
 	T.clean(w)
 end)
 
@@ -76,7 +75,6 @@ test("fr m3 HR-1: first open on Drive then tapping Trips stays on Trips without 
 	w:advance(3)
 	eq(ui.tab, "Trips", "stays on Trips")
 	ok(not up(Mod.Card()), "no tip card over Trips")
-	eq(Mod.state.armed, true, "the tip still waits")
 	T.clean(w)
 end)
 

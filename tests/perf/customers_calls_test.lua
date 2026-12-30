@@ -18,6 +18,8 @@ local function setup(rows)
 	d.W.UI.ShowDrive("customers")
 	d.W.Driver.Refresh(true)
 	local st = d.W.Mod("UI.Driver.Screens").st
+	w:advance(1) -- (the rows beyond the first screen of them are made in the next frames)
+	st.screens.customers.theme = d.W.Theme
 	return w, d, st.screens.customers
 end
 
@@ -54,20 +56,26 @@ local function measure(s, w, what, fn)
 	return n.all, n
 end
 
--- the screen forgets what it remembered of the last paint: every row, the new-name card, the cue
+-- the screen forgets what it remembered of the last paint: every row, the list
 local function forget(s)
+	local T2 = s.theme
 	for _, row in ipairs(s.pool.list) do
-		row.look, row.placed, row.top, row.h = nil, nil, nil, nil
-		row.bg.colour = nil
+		T2.Forget(row)
+		row.high, row.broken = nil, nil
 	end
-	s.cueOn, s.cueText, s.cueLevel, s.newOn, s.emptyOn, s.moreOn = nil, nil, nil, nil, nil, nil
-	if s.newCard then s.newCard.atY = nil end
+	for _, part in ipairs({ s, s.seen, s.none }) do T2.Forget(part) end
+	s.mark = nil
 end
 
+local function litOn(row)
+	for _, part in pairs(row.lit.parts) do if part:IsShown() then return true end end
+	return false
+end
+local function words(fs) return fs:IsVisible() and fs:GetText() or nil end
 local function seeShown(s)
 	local out = { CC.look(objects(s)) }
 	for i, row in ipairs(s.pool.list) do out[#out + 1] = ("row%d shown=%s top=%s"):format(i, tostring(row:IsShown()), tostring(row:GetTop() and row:GetTop() - s.frame:GetTop())) end
-	out[#out + 1] = "cue " .. tostring(s.cue:IsShown()) .. " new " .. tostring(s.newCard:IsShown()) .. " empty " .. tostring(s.empty:IsShown()) .. " more " .. tostring(s.more:IsShown())
+	out[#out + 1] = "line " .. tostring(words(s.cue)) .. " empty " .. tostring(words(s.empty))
 	return table.concat(out, "\n")
 end
 
@@ -82,11 +90,14 @@ test("perf customers: a refresh that changes nothing makes almost no game calls,
 	local kb = alloc(function() for _ = 1, 10 do s.update() end end) / 10
 	print(("perf customers: KB per refresh %.1f"):format(kb))
 	ok(kb < 40, "KB per refresh: " .. kb)
-	local cue = s.cueTick:GetScript("OnUpdate")
-	local tick = measure(s, w, "cue tick", function() s.cueTick.wait = 0 cue(s.cueTick, 1) end)
-	ok(tick <= 2, "calls in a cue tick: " .. tick)
+	-- (3.0.0: the words under the list are the shared list's: written when it moves or changes, no ticker)
+	local tick = measure(s, w, "a second in which nothing happens", function() w:advance(1) end)
+	ok(tick <= 2, "calls in a second of a list at rest: " .. tick)
 	-- one row's note changes: only that row is written
-	d.W.Drive.SetNote("Rider2", "a new note")
+	d.W.Drive.SetNote("Rider2", "a new note") -- (3.0.0: its first note is one more line: the row grows and those under it move)
+	local grew = measure(s, w, "one row grew", function() s.update() end)
+	ok(grew < 200, "calls when one row grew: " .. grew)
+	d.W.Drive.SetNote("Rider2", "a next note")
 	local one = measure(s, w, "one row changed", function() s.update() end)
 	ok(one < 60, "calls when one row changed: " .. one)
 	T.clean(w)
@@ -123,30 +134,34 @@ test("perf customers: the screen after a change of data and back looks like a sc
 	check(s, "another")
 	typeIn("")
 	check(s, "back to the list")
-	DR.IssueCoupon("Rider5")
-	s.update() check(s, "a coupon on one rider")
 	local key = d.W.Key("Rider6")
 	DR.db.blocklist = DR.db.blocklist or {}
 	DR.db.blocklist[key] = { name = "Rider6", reason = "blocked by hand", at = 1700000100 }
 	s.update() check(s, "a rider blocked")
 	DR.db.blocklist[key] = nil
 	s.update() check(s, "and not blocked again")
-	-- a hover or a press leaves the fill in another colour: the refresh puts it right
+	-- a hover or a press lights the row; when the mouse has left it nothing of that is there
 	local row = s.pool.list[3]
-	row.bg:SetColor("hover")
+	row:GetScript("OnEnter")(row)
+	ok(row.lit and litOn(row), "lit under the mouse")
 	s.update()
-	eq(row.bg.colour, "card", "a hovered row's fill is put right by the refresh")
+	row:GetScript("OnLeave")(row)
+	ok(not litOn(row), "a hovered row is put right when the mouse leaves")
 	check(s, "after a hover")
 	-- the client's own font (no Inter): the rows are measured again
 	local was = d.W.Theme.poppins
 	d.W.Theme.poppins = false
+	forget(s)
 	s.update() check(s, "the client's own font")
 	d.W.Theme.poppins = was
+	forget(s)
 	s.update() check(s, "Inter again")
-	-- the labels written from somewhere else are written right again
-	s.pool.list[4].sub:SetText("somebody else wrote this")
+	-- a row that serves another customer now keeps nothing of the one before
+	DR.SetNote("Rider4", "words that only this one has")
 	s.update()
-	check(s, "a label written from outside")
+	DR.LogRide(20000, "Rider4", "t", 20000)
+	s.update()
+	check(s, "a row that went to the top")
 	-- more rows than the list draws: the "more" line
 	for i = 21, 105 do DR.LogRide(10000 + i, "Rider" .. i, "t", 10000) end
 	s.update() check(s, "more rows than the list draws")

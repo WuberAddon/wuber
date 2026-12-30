@@ -54,32 +54,27 @@ end
 -- 1. the chip in the rider's list
 ---------------------------------------------------------------------------
 
-test("v24 ranks ui: a driver with 73 summons has the chip Black Cab · 73 with its tooltip; count 0 or an old Wuber has none", function()
+test("v24 ranks ui: a driver with 73 summons has the Black Cab medal, and 73 in the tooltip; count 0 or an old Wuber has none", function()
 	local w, d, r = world(73)
 	local c = card(r)
-	ok(c and c.rankChip, "the row has a chip")
-	ok(c.rankChip:IsShown() and H.visible(c.rankChip), "it shows")
-	eq(c.rankChip.label:GetText(), "Black Cab · 73", "its words")
-	local tip = c.rankChip.wuberTip
-	ok(tip, "a tooltip")
-	eq(resolve(tip.title, c.rankChip), "Black Cab", "its title")
-	eq(resolve(tip.text, c.rankChip), TIP_BODY, "its words")
-	eq(c.rankChip.colour, "muted", "the plain grey style, never gold")
+	ok(c and c.medal and H.visible(c.medal), "the row has the title's medal")
+	ok(c.tip():find("Black Cab: " .. TIP_BODY, 1, true), "its tooltip has the title, the count and what counts: " .. c.tip())
+	eq(c.title.wuberColor, "white", "the name is plain, not gold")
 	T.clean(w)
 	-- count 0: the beacon has no field, no chip
 	local w0, d0, r0 = world(nil)
 	local c0 = card(r0)
 	ok(c0, "a row")
-	ok(not (c0.rankChip and c0.rankChip:IsShown()), "no chip at 0")
+	ok(not (c0.medal and c0.medal:IsShown()), "no chip at 0")
 	T.clean(w0)
 	-- an older Wuber that sends no field: the driver has no rank, the chip goes if it was there
 	local w1, d1, r1 = world(5)
 	local c1 = card(r1)
-	ok(c1 and c1.rankChip and c1.rankChip:IsShown(), "the chip at 5")
+	ok(c1 and c1.medal and c1.medal:IsShown(), "the chip at 5")
 	r1.W.drivers[KEY].rank = nil
 	r1.W.UI.Refresh(true)
 	w1:advance(1)
-	ok(not (c1.rankChip and c1.rankChip:IsShown()), "the old driver (no field): no chip")
+	ok(not (c1.medal and c1.medal:IsShown()), "the old driver (no field): no chip")
 	T.clean(w1)
 end)
 
@@ -123,22 +118,25 @@ test("v24 ranks ui: the chip never overlaps the price or the heart, with a long 
 	local cards = c.W.UI.state.cards
 	for _, name in ipairs({ "mia", "zebediah wolfeschlegelsteinhausen", "anita", "anitb" }) do
 		local row = cards[name]
-		ok(row and row.rankChip and H.visible(row.rankChip), name .. ": the chip shows")
-		local C, P, Hh = H.rect(row.rankChip), H.rect(row.price), H.rect(row.heart)
+		ok(row and row.medal and H.visible(row.medal), name .. ": the chip shows")
+		local C, P, Hh = H.rect(row.medal), H.rect(row.price), H.rect(row.heart)
 		apart(C, P, name .. ": not over the price")
 		apart(C, Hh, name .. ": not over the heart")
 		local R = H.rect(row)
 		ok(C.l >= R.l - 0.5 and C.l + C.w <= R.l + R.w + 0.5 and C.b >= R.b - 0.5 and C.b + C.h <= R.b + R.h + 0.5, name .. ": inside its row")
-		if row.royal and row.royal.chip and H.visible(row.royal.chip) then
-			apart(C, H.rect(row.royal.chip), name .. ": not over the Founder badge")
+		if row.tag and H.visible(row.tag) then
+			apart(C, H.rect(row.tag), name .. ": not over the Founder badge")
 		end
-		apart(C, H.rect(row.title), name .. ": not over the name")
+		local Ti = H.rect(row.title)
+		Ti.w = math.min(Ti.w, row.title:GetStringWidth())
+		apart(C, Ti, name .. ": not over the name")
 		if row.sub and H.visible(row.sub) then
 			local sb = H.rect(row.sub)
-			ok(sb.l >= C.l + C.w - 0.5 or sb.b + sb.h <= C.b + 0.5 or sb.b >= C.b + C.h - 0.5, name .. ": the second line does not run under the chip")
+			-- (3.0.0) or it ends before the chip: beside a long name the signs stand behind the place
+			ok(sb.l >= C.l + C.w - 0.5 or sb.l + sb.w <= C.l + 0.5 or sb.b + sb.h <= C.b + 0.5 or sb.b >= C.b + C.h - 0.5, name .. ": the second line does not run under the chip")
 		end
 	end
-	ok(not (cards.plain.rankChip and cards.plain.rankChip:IsShown()), "a driver with no rank: no chip")
+	ok(not (cards.plain.medal and cards.plain.medal:IsShown()), "a driver with no rank: no chip")
 	T.clean(w)
 end)
 
@@ -158,12 +156,11 @@ local function pinTip(c, key)
 	return out
 end
 
-test("v24 ranks ui: the pin's tooltip has the line Black Cab · 73; none without a rank", function()
+test("v24 ranks ui: the pin's tooltip says nothing of a rank, with or without one", function()
 	local w, d, r = world(73)
 	local lines = pinTip(r, KEY)
-	local at
-	for i, l in ipairs(lines) do if l == "Black Cab · 73" then at = i end end
-	ok(at, "the line is there: " .. table.concat(lines, " / "))
+	-- (3.0.0) four lines at the most: the medal stands on the pin, the count on the driver's page
+	ok(#lines > 1 and #lines <= 4 and not table.concat(lines, " / "):find("Black Cab", 1, true), "no rank line: " .. table.concat(lines, " / "))
 	T.clean(w)
 	local w0, d0, r0 = world(nil)
 	for _, l in ipairs(pinTip(r0, KEY)) do ok(not l:find("·", 1, true) or l:find("driver", 1, true) or l:find("To ", 1, true), "no rank line at 0: " .. l) end
@@ -218,10 +215,16 @@ local function console(n)
 	return w, a, W
 end
 
+-- (3.0.0) the title on a line of its own, the summons and the way to the next title under it. Returns both, the lower one first
 local function ownLine(a, W, text)
-	local t = textRegion(a, text)
-	ok(t, "the line reads " .. text .. " (seen: " .. table.concat(a:visibleTexts(), " | ") .. ")")
-	return t
+	local title, rest = text:match("^(.-) · (.+)$")
+	local t, over = textRegion(a, (rest:gsub(" · ", "\n"))), nil -- (the way to the next title on a line of its own, so that no title is parted)
+	for _, r in ipairs(t and { t:GetParent():GetRegions() } or {}) do
+		if r.GetText and r:GetText() == title and H.visible(r) then over = r end
+	end
+	ok(t and over, "the card reads " .. text .. " (seen: " .. table.concat(a:visibleTexts(), " | ") .. ")")
+	ok(over:GetBottom() >= t:GetTop() - 0.5 and not H.truncation(over) and not H.truncation(t), "the title over the count, both whole")
+	return t, over
 end
 
 test("v24 ranks ui: the driver's own line on the wide Drive page, with its words at 73, 1, 1000 and 99999", function()
@@ -232,7 +235,7 @@ test("v24 ranks ui: the driver's own line on the wide Drive page, with its words
 		{ 99999, "Literally Uber · 99999 summons" },
 	}) do
 		local w, a, W = console(case[1])
-		local t = ownLine(a, W, case[2])
+		local t, title = ownLine(a, W, case[2])
 		-- the card: the frame with the tip "Your title"
 		local card
 		for _, f in ipairs(a.frames) do
@@ -242,8 +245,11 @@ test("v24 ranks ui: the driver's own line on the wide Drive page, with its words
 		end
 		ok(card, case[1] .. ": the card with its tooltip")
 		if card then
-			local C, Tr = H.rect(card), H.rect(t)
-			ok(Tr.l >= C.l - 0.5 and Tr.l + Tr.w <= C.l + C.w + 0.5 and Tr.b >= C.b - 0.5 and Tr.b + Tr.h <= C.b + C.h + 0.5, case[1] .. ": the line is inside its card")
+			local C = H.rect(card)
+			for _, line in ipairs({ t, title }) do
+				local Tr = H.rect(line)
+				ok(Tr.l >= C.l - 0.5 and Tr.l + Tr.w <= C.l + C.w + 0.5 and Tr.b >= C.b - 0.5 and Tr.b + Tr.h <= C.b + C.h + 0.5, case[1] .. ": the line is inside its card")
+			end
 			local body = resolve(card.wuberTip.text, card)
 			ok(body:find("Verified summons count once a rider who asked through Wuber arrives by your summon", 1, true), case[1] .. ": the tip's words")
 			if case[1] == 99999 then
@@ -255,7 +261,7 @@ test("v24 ranks ui: the driver's own line on the wide Drive page, with its words
 			local today = textRegion(a, "Today's takings", true)
 			for _, obj in ipairs(a.widgets) do
 				local s = S[obj]
-				if s.otype == "FontString" and s.text and s.text ~= "" and H.visible(obj) and obj ~= t then
+				if s.otype == "FontString" and s.text and s.text ~= "" and H.visible(obj) and obj ~= t and obj ~= title then
 					local R = H.rect(obj)
 					if R and R.l >= C.l - 0.5 and R.l + R.w <= C.l + C.w + 0.5 and R.b + R.h > C.b + 0.5 and R.b < C.b + C.h - 0.5 then
 						ok(false, case[1] .. ": a text over the card: " .. s.text)
@@ -295,6 +301,10 @@ local function completeRide(w, d, r, riderName)
 	w:advance(1)
 	w:move(riderName, "Ratchet")
 	w:advance(4)
+	-- (3.0.0) no card comes while the Warlock's own ritual still runs: it ends once the summon is out
+	ok(not d.W.FX.MomentHeld() or not textRegion(d, "New title"), "no card over a running ritual")
+	w:cancelRitual(d.player.name)
+	w:advance(2)
 end
 
 -- a driver with the count n, the window closed, a guild (or none), the Drive nowhere in particular
@@ -328,6 +338,23 @@ local function publicPosts(w)
 	return n
 end
 
+-- (3.0.0) the open window says it in a line, one at a time; a click on the title's line brings the card
+local function openCard(w, d)
+	ok(not textRegion(d, "New title"), "no card by itself")
+	if not d.W.UI.IsShown() then d.W.UI.Toggle(true) end
+	w:advance(3)
+	local line = d.W.UI.state.pop
+	for _ = 1, 4 do
+		if not (line and H.visible(line)) or line.arg.view == "title" then break end
+		d:clickOn(line.x)
+		w:advance(1)
+		line = d.W.UI.state.pop
+	end
+	ok(line and H.visible(line) and line.arg.view == "title", "the window says it (seen: " .. cardTexts(d) .. ")")
+	d:clickOn(line)
+	w:advance(1)
+end
+
 local function pillOf(d)
 	local p = textRegion(d, "Tell the guild")
 	return p
@@ -344,12 +371,17 @@ test("v24 ranks ui: the tenth summon shows the New title card with its words, on
 	local w, d, r = driver(9, "Night Watch")
 	completeRide(w, d, r, T.TESTCHAR)
 	eq(d.W.Drive.RankCount(), 10, "the tenth summon counted")
+	openCard(w, d)
 	shownTexts(d, "New title", "Cabbie", "10 verified summons", "Tell the guild")
 	local rank = d.W.Char().rank
 	eq(rank.cardRung, 2, "cardRung saved")
 	eq(rank.cardSeen, 2, "cardSeen saved")
 	local d2 = w:reload(d) or d
 	w:advance(5)
+	if not d2.W.UI.IsShown() then d2.W.UI.Toggle(true) end
+	w:advance(5)
+	local again = d2.W.UI.state.pop
+	ok(not (again and H.visible(again) and again.arg.view == "title"), "nor does the window say it again")
 	ok(not textRegion(d2, "New title"), "after a reload the card does not show again")
 	eq(d2.W.Char().rank.cardSeen, 2, "still seen")
 	T.clean(w)
@@ -359,6 +391,7 @@ test("v24 ranks ui: the card by the event alone (no guild, no group): it shows w
 	local w, d = driver(10)
 	d.W.Fire("DRIVE_RANK", 10, 2, "Cabbie", true)
 	w:advance(1)
+	openCard(w, d)
 	shownTexts(d, "New title", "Cabbie", "10 verified summons")
 	ok(not pillOf(d), "no pill: not in a guild or a group")
 	-- a changed count with no new rung makes no card
@@ -372,6 +405,7 @@ local function cardUp(n, rung, title, guild)
 	local w, d, r = driver(n, guild)
 	d.W.Fire("DRIVE_RANK", n, rung, title, true)
 	w:advance(1)
+	openCard(w, d)
 	return w, d, r
 end
 
@@ -423,6 +457,7 @@ test("v24 ranks ui: a rung already bragged about shows the card without the pill
 	d.W.Char().rank.bragRung = 2
 	d.W.Fire("DRIVE_RANK", 10, 2, "Cabbie", true)
 	w:advance(1)
+	openCard(w, d)
 	shownTexts(d, "New title", "Cabbie")
 	ok(not pillOf(d), "no pill")
 	ok(not d.env.WuberShareButton:IsVisible(), "no overlay")
@@ -435,6 +470,7 @@ test("v24 ranks ui: not in a guild but in a party, the pill posts the line to th
 	w:advance(1.5)
 	d.W.Fire("DRIVE_RANK", 10, 2, "Cabbie", true)
 	w:advance(1)
+	openCard(w, d)
 	ok(pillOf(d), "the pill shows in a party")
 	d:clickOn(pillOf(d))
 	eq(#posts(w), 0, "nothing to a guild")
@@ -463,7 +499,9 @@ test("v24 ranks ui: in combat nothing is posted and the secure button is not sho
 	local during = snap()
 	ok(not b:IsShown(), "the overlay was put away as the fight began")
 	eq(d.W.UI.Share.State(pill), "combat", "the pill's state is combat")
-	ok(textRegion(d, "Share after combat"), "it reads Share after combat: " .. cardTexts(d))
+	-- (3.0.0) the whole card steps aside in a fight, not counted as seen, and comes again after it
+	ok(not textRegion(d, "New title") and not pillOf(d), "the card is away: " .. cardTexts(d))
+	eq(d.W.Char().rank.cardSeen or 0, 0, "and not counted as seen")
 	eq(b:GetAttribute("macrotext"), "", "no macro armed")
 	-- nothing changes in the fight: a refresh, the sync and a new title do not show, hide or move it
 	d.W.UI.Refresh(true)
@@ -475,6 +513,8 @@ test("v24 ranks ui: in combat nothing is posted and the secure button is not sho
 	eq(d.W.Char().rank.bragRung or 0, 0, "and nothing is saved as bragged")
 	w:leaveCombat(d)
 	w:advance(1.5)
+	openCard(w, d)
+	shownTexts(d, "New title", "Black Cab")
 	ok(pillOf(d), "the pill is back after the fight")
 	ok(b:IsVisible(), "and its overlay is back over it")
 	eq(sharePill(d) and d.W.UI.Share.State(pill), "ok", "the pill's state is ok again")
@@ -493,6 +533,7 @@ test("v24 ranks ui: in combat nothing is posted and the secure button is not sho
 	eq(d2.W.Char().rank.cardSeen or 0, 0, "not seen yet")
 	w2:leaveCombat(d2)
 	w2:advance(5)
+	openCard(w2, d2)
 	shownTexts(d2, "New title", "Cabbie")
 	eq(d2.W.Char().rank.cardSeen, 2, "seen once it shows")
 	eq(#posts(w2), 0, "still nothing posted")
@@ -519,6 +560,8 @@ test("v24 ranks ui: a share pill registered without opts.guild still posts to th
 	w:advance(1.5)
 	W.UI.RefreshNow()
 	eq(W.UI.Share.Macro(pill), "/p " .. LINE, "the party macro, not /g")
+	r:hoverOn(pill) -- (3.0.0: the page has a share button of its own; the overlay goes to the one the player points at)
+	w:advance(0.1)
 	r:click(r.env.WuberShareButton)
 	eq(#(w.groupPosts or {}), 1, "one party post")
 	eq(w.groupPosts[1].text, LINE, "the line")

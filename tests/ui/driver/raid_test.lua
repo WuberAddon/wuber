@@ -173,7 +173,7 @@ test("ui.driver.raid: E1-13 narrow empty card wraps sub text without cutting or 
 	local v = W.Driver.ui.console
 	local R = v.raid
 	ok(H.visible(R.empty), "empty card shows when nobody is waiting")
-	eq(R.empty.sub.wuberText, "Raiders type 123 in raid chat, or tap Request a summon", "full sub text kept")
+	eq(R.empty.sub.wuberText, "Raiders type 123 in raid chat, or click Summon me", "full sub text kept")
 	ok(not R.empty.sub:IsTruncated(), "sub text is not truncated")
 	ok(R.empty.sub:GetBottom() >= R.empty:GetBottom() - 1, "wrapped sub text stays inside empty card")
 	ok(R.empty:GetBottom() >= R.nhHead:GetTop(), "empty card does not overlap Not here header")

@@ -66,6 +66,27 @@ test("theme.anim: Reduce motion is read from the saved setting at every call (tr
 end)
 
 -- guard: coverage, fable-2411 draft adopted in r52
+test("theme.anim: T.HasText finds a label anywhere under the frame, not one beside it; a part that cannot be read counts as text", function()
+	local w, r, Th, clip, new, old = stage()
+	local deep = new
+	for _ = 1, 3 do
+		deep:CreateTexture()
+		deep = r.env.CreateFrame("Frame", nil, deep)
+	end
+	Th.Text(old, "body", "white")
+	eq(Th.HasText(new), false, "nothing but pictures")
+	eq(Th.HasText(old), true, "its own label")
+	eq(Th.HasText(nil), false, "no frame")
+	w:advance(6) -- (an answer is kept for 5 s)
+	Th.Text(deep, "body", "white")
+	eq(Th.HasText(new), true, "a label three frames down")
+	eq(Th.HasText(clip), true, "and from further up")
+	local odd = r.env.CreateFrame("Frame", nil, clip)
+	odd.GetRegions = function() error("not allowed") end
+	eq(Th.HasText(odd), true, "a frame with text never scales, so the safe answer")
+	T.clean(w)
+end)
+
 test("theme.anim: T.Glide runs apply 0 -> 1 and onDone once; 0 s ends at once; nil input does nothing", function()
 	local w, r, Th = stage()
 	local ks, done = {}, 0

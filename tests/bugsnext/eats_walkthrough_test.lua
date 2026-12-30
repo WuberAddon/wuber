@@ -42,6 +42,7 @@ test("eats walkthrough: #1039b Order again shows a note when sending fails", fun
 	w:advance(0.1)
 	local strip = card.shop.holder.wuberStrip
 	ok(strip and strip.again:IsShown(), "Order again is shown after delivery")
+	w:advance(0.6) -- (it came by itself: no click counts before it can be read)
 	-- stub: W.SendTo returns false when the outbox refuses or SendAddonMessage fails (fake game always succeeds otherwise)
 	b.W.SendTo = function() return false end
 	b:clickOn(strip.again)
@@ -62,11 +63,11 @@ test("eats walkthrough: #1040 After combat note clears when combat ends on Shop 
 	b:clickOn(sh.order)
 	eq(E.text(sh.note), b.W.L["After combat"], "Shop shows After combat during combat")
 	b:clickOn(card.back) -- (2.8.0, the V4 design: the card's own Back; no hidden tap)
-	eq(E.text(card.noteLine), b.W.L["After combat"], "Card shows After combat during combat")
+	eq(E.text(card.back.label), b.W.L["After combat"], "the card's button says After combat during combat")
 	w:leaveCombat(b)
 	w:advance(0.2)
 	ok(not sh.note:IsShown() or E.text(sh.note) == "", "Shop clears After combat when combat ends")
-	ok(not card.noteLine:IsShown() or E.text(card.noteLine) == "", "Card clears After combat when combat ends")
+	eq(E.text(card.back.label), b.W.L["Back"], "and is itself again when combat ends")
 	-- Mage offer holder combat note also clears on PLAYER_REGEN_ENABLED
 	w:enterCombat(m)
 	local cardM = E.card(m, 340)
@@ -79,10 +80,10 @@ test("eats walkthrough: #1040 After combat note clears when combat ends on Shop 
 	local slot = con.offer and con.offer.wuberOffers and con.offer.wuberOffers[1]
 	ok(slot and slot.accept:IsShown(), "Mage sees Accept button")
 	m:clickOn(slot.accept)
-	eq(E.text(con.offer.wuberNoteLine), m.W.L["After combat"], "Mage offer shows After combat during combat")
+	eq(E.text(con.note), m.W.L["After combat"], "Mage offer shows After combat during combat")
 	w:leaveCombat(m)
 	w:advance(0.2)
-	ok(not con.offer.wuberNoteLine:IsShown() or E.text(con.offer.wuberNoteLine) == "", "Mage offer clears After combat when combat ends")
+	ok(not con.note:IsShown() or E.text(con.note) == "", "Mage offer clears After combat when combat ends")
 	T.clean(w)
 end)
 
@@ -169,7 +170,7 @@ test("eats walkthrough: #1043 Mage console shows all accepted orders even with 3
 	local slots = con.offer and con.offer.wuberOffers or {}
 	local shownAccepted = 0
 	for _, slot in ipairs(slots) do
-		if slot.order and slot.order.state == "accepted" and slot.reach and slot.reach:IsShown() then
+		if slot.order and not slot.order.waiting and slot.reach and slot.reach:IsShown() then
 			shownAccepted = shownAccepted + 1
 		end
 	end
@@ -207,7 +208,7 @@ test("eats walkthrough: #1041 two buyers: A cancels, B stays live without unname
 
 	-- Delivering B's order clears any cancel notice
 	local cardB = E.card(b, 340)
-	w:advance(0.1)
+	w:advance(0.6) -- (I got it has just come: no click counts before it can be read)
 	b:clickOn(cardB.shop.holder.wuberStrip.got)
 	w:advance(1)
 	ok(not E.says(con, m.W.L["The buyer cancelled the order"]), "no cancel line after B's order is delivered")

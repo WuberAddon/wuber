@@ -342,16 +342,17 @@ local function names(list)
 	return table.concat(out, ",")
 end
 
+-- (from here on fares of 1g and more, as version 3's drivers ask: a very low one has rules of its own, tests/net/quiet_price_test.lua)
 test("own word 296 order: a driver known only from others' tables stands below every open one heard first-hand, in every order", function()
 	local w = T.newWorld({ seed = 14, realm = T.H.FOUNDER_REALM })
 	local r = T.rider(w, ME)
 	T.settle(w)
-	put(r, "Ann Own", SPOT, 9000)
-	put(r, "Ben Own", SPOT, 8000)
-	put(r, "Cat Own", SPOT, 5500, { state = "busy" })
-	put(r, "Tod Told", SPOT, 5000, { told = true, avg = 10, rank = 900 })
-	put(r, "Una Told", SPOT, 5100, { told = true })
-	put(r, T.ANITA, SPOT, 5200, { told = true, creator = true })
+	put(r, "Ann Own", SPOT, 19000)
+	put(r, "Ben Own", SPOT, 18000)
+	put(r, "Cat Own", SPOT, 15500, { state = "busy" })
+	put(r, "Tod Told", SPOT, 15000, { told = true, avg = 10, rank = 900 })
+	put(r, "Una Told", SPOT, 15100, { told = true })
+	put(r, T.ANITA, SPOT, 15200, { told = true, creator = true })
 	for _, o in ipairs({ "price", "ready", "best" }) do
 		local list = r.W.DriverList.Sorted(o)
 		local at = {}
@@ -377,10 +378,10 @@ test("own word 296 order: with told rows alone the order, the glow and the price
 	T.settle(w)
 	local function fill(told)
 		for k in pairs(r.W.drivers) do r.W.drivers[k] = nil end
-		put(r, "Ann One", SPOT, 9000, { told = told })
-		put(r, "Ben Two", SPOT, 5000, { told = told })
-		put(r, "Cat Three", SPOT, 4000 + 1500, { told = told, state = "busy" })
-		put(r, "Dan Four", "Orgrimmar", 7000, { told = told })
+		put(r, "Ann One", SPOT, 19000, { told = told })
+		put(r, "Ben Two", SPOT, 15000, { told = told })
+		put(r, "Cat Three", SPOT, 14000 + 1500, { told = told, state = "busy" })
+		put(r, "Dan Four", "Orgrimmar", 17000, { told = told })
 		local out = {}
 		for _, o in ipairs({ "price", "ready", "best" }) do out[#out + 1] = names(r.W.DriverList.Sorted(o)) end
 		out[#out + 1] = names(r.W.UI.Drivers())

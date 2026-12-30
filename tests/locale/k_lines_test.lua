@@ -19,6 +19,9 @@ local PACK = {
 	["Summon coming from {caster} - accept it when it pops"] = "[de] Beschwoerung von {caster} - bitte annehmen",
 	["{service}: summoning you to {dest} now - please accept the summon! The ride is {price}; just open trade with any of us when you land."] =
 		"[de] {service}: Beschwoerung nach {dest}, bitte annehmen! Preis {price}.",
+	-- (3.0.0: the greeting names who is paid as soon as that is known: a driver alone is)
+	["{service}: summoning you to {dest} now - please accept the summon! The ride is {price}; please open a trade with {payto} when you land."] =
+		"[de] {service}: Beschwoerung nach {dest}, bitte annehmen! Preis {price}, Handel mit {payto}.",
 	["{service}: we summon to {places}. Where would you like to go? Whisper me the place."] = "[de] {service}: wir beschwoeren nach {places}. Wohin?",
 	["any of us"] = "[de] einem von uns",
 	["pay to: me"] = "[de] mir",
@@ -138,13 +141,13 @@ test("locale k lines: a translation too long for a whisper, or one that lost a {
 	a.W.L[key] = "[de] {name} {dest}"
 	eq(DR.Text("next", DAN), "You're next, Dan. I'll invite you as soon as there is room.", "a {place} the English has not: English")
 	-- the English line of a too long translation carries English values too
-	local greet = "{service}: summoning you to {dest} now - please accept the summon! The ride is {price}; just open trade with any of us when you land."
+	local greet = "{service}: summoning you to {dest} now - please accept the summon! The ride is {price}; please open a trade with {payto} when you land."
 	local en
 	DR.opts().writeEnglish = true
 	en = DR.Text("greet", DAN)
 	DR.opts().writeEnglish = nil
 	ok(DR.Text("greet", DAN):find("^%[de%] "), "the greeting in German: " .. DR.Text("greet", DAN))
-	a.W.L[greet] = "{service} {dest} {price} " .. string.rep("\208\150", 100)
+	a.W.L[greet] = "{service} {dest} {price} {payto} " .. string.rep("\208\150", 100)
 	eq(DR.Text("greet", DAN), en, "too long: the same bytes as with the English switch")
 	T.clean(w)
 end)
@@ -276,7 +279,7 @@ test("locale k lines: the greeting sent by itself goes out in German, in English
 	ok(de:find("^%[de%] .+: Beschwoerung nach Undercity, bitte annehmen! Preis "), "the German greeting was sent: " .. de)
 	local en = greeted(false)
 	ok(en:find(": summoning you to Undercity now - please accept the summon! The ride is ", 1, true), "the English greeting: " .. en)
-	ok(en:find("; just open trade with any of us when you land.", 1, true), "the English greeting's end: " .. en)
+	ok(en:find("; please open a trade with me when you land.", 1, true), "the English greeting's end: " .. en)
 	eq(greeted(true, true), en, "a German client with the switch on sends the English client's bytes")
 end)
 

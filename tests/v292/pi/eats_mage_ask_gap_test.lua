@@ -27,6 +27,7 @@ test("v292 pi Eats.Mage: heardAsk does not consume answer gap when beacon send f
 	ok(Em.SignUp(), "mage signs up")
 	ok(Em.SetDelivering(true), "mage starts delivering")
 	eq(attempts, 1, "initial beacon sent")
+	w:advance(Em.EATS.ASK_ANSWER_GAP + 1) -- (3.0.0: the gap counts from her last word on the channel, whatever it was for)
 
 	local mod = m.W.Mod("Eats.Mage")
 	local ask = { faction = m.W.Faction() }

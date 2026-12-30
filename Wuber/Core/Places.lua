@@ -3,26 +3,27 @@
 --   positions and travel time saved.
 -- API: W.PLACES, W.CleanDest, W.NormPlace, W.ExactPlace, W.FindPlace, W.SearchPlaces, W.PlaceAt,
 --   W.MyPosition, W.DestHere, W.SamePlace, W.ZoneHere, W.SPAM_WORDS, W.SpamReason, W.SentenceSpam,
---   W.CleanService, W.PlainName, W.PlaceLabel, W.PlaceTyped, W.PlaceBox,
+--   W.CleanService, W.PlainName, W.ServiceWire, W.SameLook, W.HasLook, W.PlaceLabel,
 --   W.PlaceFromWords, W.PlaceForMe, W.InZone, W.GoesTo, W.EditDistance, W.TyposAllowed,
 --   W.ValidDest, W.WorldPos, W.PlaceWorld, W.CROSSINGS, W.SUMMON_SECS, W.TravelSaved, W.TimeValue,
 --   W.PLACES_WIRE_MAX, W.PlaceSide, W.PlaceUsable, W.PlaceWire, W.PlaceWireText, W.PlaceMatch, W.PlaceFromWire, W.PlaceFromBeacon, W.TownNear,
---   W.FlightMasterPlace, W.OwnWay, W.DoorAt, W.HereIs, W.YardsApart, W.YardsTo, W.FarFrom
--- Internals: call, known, exact, namesOf, ZONE_WORDS, SIDE_OF, F, N, ZONE_OF, OLD_ZONE, DOORS, TOWN_YARDS, nodeWorld, nearTown, nearOlderTown, doorHere, readHere
--- Uses: Core.Words (W.Words, the blocked-word lists), Core.PlaceNames (W.PlaceNames, the names in other languages; nil until the game is restarted once)
+--   W.FlightMasterPlace, W.OwnWay, W.DoorAt, W.HereIs, W.YardsApart, W.YardsTo, W.FarFrom, W.PlaceNamed, W.PlaceOfMap, W.PlaceBefore, W.ZoneSaid, W.INSTANCE_PLACE,
+--   W.NICKS, W.PlaceWords (3.0.0: a text's words, lower case, the letters of every language kept); Mod.nickList (Drive.Places)
+-- Internals: call, exact, english, latin, otherWords, among, ownNames, instanceHere, zoneAt, typedWhole, WINGS, MAP_PLACE, AREAS, LATIN, ZONE_WORDS, SIDE_OF, F, N,
+--   DOORS, SECOND, secondDoor, TOWN_YARDS, nodeWorld, nearTown, nearOlderTown, zoneWords, doorHere, readHere
+-- Uses: Core.Words (W.Words, the blocked-word lists)
 -- Later: (none)
 -- Events: listens (none); fires (none)
 -- Standalone: no
--- Test: tests/core/places_test.lua, tests/core/place_words_test.lua
+-- Test: tests/core/places_test.lua, tests/core/place_words_test.lua, tests/localisation/place_*_test.lua (every place in every language)
 -- From: Places.lua 1-547 (Wuber 2.2.1)
 --
 -- Places: the summon spots riders ask for. Each has the map it sits on (uiMapID) and where
 -- on that map (x, y from 0 to 1), so a pin can be placed, plus the names riders type.
 --
 --   W.PLACES               the list (see the fields below)
---   W.PlaceLabel(name)     the text to SHOW for a place (a name or a W.PLACES entry), in the language Wuber shows
---                          (W.Locale.Code, the game's own): W.PlaceNames, else the client's own map name for a city or zone, else the
---                          English name given. Display only.
+--   W.PlaceLabel(name)     the text to SHOW for a place (a name or a W.PLACES entry): the client's own map name for a
+--                          city or zone when Wuber shows a language, else the English name given. Display only.
 --   W.NormPlace(text)      "Light's Hope" -> "lights hope"
 --   W.FindPlace(text)      a place from what a rider typed ("uc", "org", "booty"), or nil
 --   W.SearchPlaces(text)   every place that starts with / contains what was typed
@@ -31,6 +32,8 @@
 --   W.PlaceAt(mapID, x, y, old) the place at a map position, or nil (old: only the places with a map pin)
 --   W.DestHere()           where the player stands: its name, and the place if it is one
 --   W.ValidDest(dest, mapID, x, y)  a driver's dest as riders may see it (anti-spam)
+--   W.PlaceNamed(text)     the one known place a longer text names, in any language ("Stratholme - Main Gate"), or nil
+--   W.PlaceOfMap(mapID, x, y)  the name of the city or zone a map is or lies in, or nil
 --   W.SPAM_WORDS, W.CleanService(text, fallbackName)  a driver's service name (anti-spam)
 --   W.WorldPos(mapID, x, y) continent and world position of a map point (guarded)
 --   W.TravelSaved(dest)    flying time a summon saves from here; W.TimeValue(seconds)
@@ -53,8 +56,6 @@ local _, W = ...
 local Mod = W.Module("Core.Places", { "Core.Words" })
 
 local str, num = W.Str, W.Num
--- (a /reload before the game knows the new file: every place keeps its English name)
-local NAMES = W.PlaceNames or { LANGUAGES = {}, MAPS = {}, Of = function() end, Every = function() return {} end }
 
 -- One entry per place:
 --   name   how the place is written
@@ -63,7 +64,6 @@ local NAMES = W.PlaceNames or { LANGUAGES = {}, MAPS = {}, Of = function() end, 
 --   kind   "city" (the whole map is the city), "town", "dungeon" or "zone"
 --   zone   the zone it is in (towns and dungeons)
 --   names  other names riders type (lower case, no apostrophes)
---   others its names in other languages as they are typed (filled in below from W.PlaceNames)
 local function P(kind, name, mapID, x, y, zone, names, short)
 	return { name = name, mapID = mapID, x = x, y = y, kind = kind, zone = zone, names = names or {}, short = short }
 end
@@ -119,7 +119,8 @@ W.PLACES = {
 	P("dungeon", "Razorfen Kraul", 1413, 0.420, 0.900, "The Barrens", { "rfk" }),
 	P("dungeon", "Razorfen Downs", 1413, 0.490, 0.940, "The Barrens", { "rfd" }),
 	P("dungeon", "Wailing Caverns", 1413, 0.460, 0.360, "The Barrens", { "wc" }),
-	P("dungeon", "Stratholme", 1423, 0.310, 0.150, "Eastern Plaguelands", { "strat", "strath" }),
+	-- (3.0.0) its main gate: the old pin (0.310, 0.150) was 230 yards off (three sources and drivers there). The service gate: SECOND
+	P("dungeon", "Stratholme", 1423, 0.266, 0.105, "Eastern Plaguelands", { "strat", "strath" }),
 	P("dungeon", "Scholomance", 1422, 0.690, 0.730, "Western Plaguelands", { "scholo" }),
 	P("dungeon", "Uldaman", 1418, 0.440, 0.120, "Badlands", { "ulda", "uld" }),
 	P("dungeon", "Sunken Temple", 1435, 0.700, 0.540, "Swamp of Sorrows", { "st", "temple of atalhakkar" }),
@@ -157,9 +158,8 @@ W.PLACES = {
 	P("zone", "The Hinterlands", 1425, 0.5, 0.5, nil, { "hinterlands" }),
 	P("zone", "Tirisfal Glades", 1420, 0.5, 0.5, nil, { "tirisfal" }),
 	P("zone", "Silverpine Forest", 1421, 0.5, 0.5, nil, { "silverpine" }),
-	-- Mount Hyjal (the game's own name; flight points "Summit of Eternity" and "Tainted Foothills" are in it).
-	-- (2.9.30: with its map, 2482 in this client's UiMap table, so it is found in every language, not by its English name alone)
-	P("zone", "Mount Hyjal", 2482, 0.5, 0.5, nil, { "hyjal", "mt hyjal", "hyjal summit" }),
+	-- (3.0.0: with its map, 2482 in this client's UiMap table and in drivers' own messages, so it has its name in every language)
+	P("zone", "Mount Hyjal", 2482, 0.5, 0.5, nil, { "hyjal", "mt hyjal" }),
 }
 
 -- (2.7.0) How many places a 2.6.5 copy knows: the first 79 above, in this order (frozen: tests/net/rest_265_test.lua; their
@@ -254,7 +254,7 @@ local function N(kind, name, mapID, x, y, zone, names, r, wire)
 end
 N("dungeon", "City of Dalaran", 1416, 0.088, 0.596, "Alterac Mountains", { "dalaran", "dala", "dalaran city" }, 250).also = "Silverpine Forest"
 N("dungeon", "Alcaz Prison", 1445, 0.754, 0.139, "Dustwallow Marsh", { "alcaz", "alcaz island" }, 150)
-N("dungeon", "Blackmaw Hold", 1447, 0.386, 0.332, "Azshara", { "blackmaw" }, 150)
+N("dungeon", "Blackmaw Hold", 1447, 0.386, 0.332, "Azshara", { "blackmaw" }, 200) -- (its cave's mouth; the door inside is 375 yards on)
 N("dungeon", "Excavation Site: Wetlands", 1437, 0.507, 0.611, "Wetlands", { "excavation site" }, 200)
 N("dungeon", "Krol'dok Stronghold", 2548, 0.375, 0.382, "The Riverglades", { "kroldok", "krol dok" }, 150)
 N("dungeon", "Ruins of Lordaeron", 1420, 0.632, 0.675, "Tirisfal Glades", { "lordaeron" }, 40, "Undercity").under = 1458
@@ -265,28 +265,29 @@ N("dungeon", "Ragefire Chasm", 1454, 0.526, 0.490, "Orgrimmar", { "rfc", "ragefi
 N("dungeon", "Stormwind Stockade", 1453, 0.508, 0.670, "Stormwind", { "stocks", "stockade", "stockades", "stormwind stockades" }, 25)
 N("dungeon", "The Deadmines", 1436, 0.419, 0.728, "Westfall", { "vc", "deadmine", "dead mines" }, 200)
 N("town", "Valanaar", 2521, 0.622, 0.726, "Zephras Isle", {}, 250)
-local ZONE_OF = {} -- [uiMapID] = the zone's name (W.PlaceFromBeacon)
 for _, z in ipairs({ { "Alterac Mountains", 1416, "alterac" }, { "Loch Modan", 1432 }, { "Duskwood", 1431 }, { "Westfall", 1436 },
 	{ "Redridge Mountains", 1433, "redridge" }, { "Wetlands", 1437 }, { "Deadwind Pass", 1430, "deadwind" },
 	{ "The Riverglades", 2548 }, { "Shen'dralas", 2652, "shen dralas" }, { "Durotar", 1411 }, { "Mulgore", 1412 },
 	{ "Dun Morogh", 1426 }, { "Elwynn Forest", 1429, "elwynn" }, { "Teldrassil", 1438 }, { "Darkshore", 1439 },
 	{ "Zephras Isle", 2521, "zephras" } }) do
 	N("zone", z[1], z[2], 0.5, 0.5, nil, { z[3] })
-	ZONE_OF[z[2]] = z[1]
 end
--- (2.9.30) the zones of the first list too: a client in another language read them as "Unknown" away from their towns
-local OLD_ZONE = {}
-for _, p in ipairs(W.PLACES) do
-	if p.kind == "zone" and p.mapID and not ZONE_OF[p.mapID] then OLD_ZONE[p.mapID] = p.name end
-end
+-- (3.0.0) The two raids of December. Mount Hyjal's map is in two sources; the raids' ways in are in one (OpenMap's table), and a second
+-- one names the same zones. The Barrow Deeps have a door in each of two zones, so each is a place of its own (an older copy is told that
+-- zone): who asks for the raid is served at both (main: W.GoesTo, W.InZone). A third way is inside Blackmaw Hold.
+N("dungeon", "The Barrow Deeps", 2482, 0.689, 0.625, "Mount Hyjal", { "barrow deeps" }, 200)
+N("dungeon", "Barrow Deeps: Winterspring", 1452, 0.498, 0.472, "Winterspring", {}, 200).main = "The Barrow Deeps"
+N("dungeon", "Hyjal Summit", 2482, 0.898, 0.327, "Mount Hyjal", {}, 200)
+for i = #W.PLACES - 2, #W.PLACES do W.PLACES[i].since = "3.0.0" end
 
 -- The entrances by the map a player there is on: DOORS[uiMapID] = { { place, x, y, yards across the map }, ... } (a zone map
 -- is two thirds as high as it is wide). Two entrances are read on a second map too: Dalaran's on Silverpine Forest's, the
--- Ruins of Lordaeron on the Undercity's.
+-- Ruins of Lordaeron on the Undercity's. (3.0.0) Two more have a second spot: Blackmaw Hold's door deep in its cave, and the Stockade's
+-- as another source has it.
 local DOORS = {}
 do
 	local WIDE = { [1416] = 2800, [1421] = 4200, [1445] = 5250, [1447] = 5071, [1437] = 4135, [2548] = 4850, [1420] = 4519, [1458] = 959,
-		[1434] = 6381, [1455] = 791, [1449] = 3700, [1454] = 1403, [1453] = 1738, [1436] = 3500, [2521] = 5562 }
+		[1434] = 6381, [1455] = 791, [1449] = 3700, [1454] = 1403, [1453] = 1738, [1436] = 3500, [2521] = 5562, [2482] = 3473, [1452] = 7100 }
 	local function door(p, map, x, y)
 		DOORS[map] = DOORS[map] or {}
 		table.insert(DOORS[map], { p, x, y, WIDE[map] })
@@ -294,8 +295,34 @@ do
 	for _, p in ipairs(W.PLACES) do
 		if p.r then door(p, p.mapID, p.x, p.y) end
 		if p.name == "City of Dalaran" then door(p, 1421, 0.694, 0.457) end
+		if p.name == "Blackmaw Hold" then door(p, 1447, 0.350, 0.235) end
+		if p.name == "Stormwind Stockade" then door(p, 1453, 0.524, 0.700) end
 		if p.under then door(p, p.under, 0.725, 0.115) end
 	end
+end
+
+-- (3.0.0) Ways into a dungeon far from its pin above: { place, x, y, yards across the map, yards around it }. Two sources or more
+-- each: the installed dungeon guides, Questie's data, the game's own door objects, and where drivers have stood. A driver that near
+-- to one is at that dungeon (W.PlaceAt). They are no pins: the maps show the place at its own.
+local SECOND = {
+	-- the service gate. Older guides write it 47.9 / 23.8: that is this same door on the smaller map of the older game
+	[1423] = { { "Stratholme", 0.416, 0.165, 4302, 250 } },
+	[1444] = { { "Dire Maul", 0.648, 0.301, 6950, 250 }, { "Dire Maul", 0.603, 0.301, 6950, 250 }, { "Dire Maul", 0.626, 0.249, 6950, 250 } }, -- east, west, north
+	[1418] = { { "Uldaman", 0.665, 0.440, 2487, 150 }, { "Uldaman", 0.352, 0.110, 2487, 150 } }, -- the back door (two sources 65 yards apart), and west of the front
+	-- the south way in, and the doors inside the mountain; the game puts those on Searing Gorge's map as well (Blackchar Cave is next to one)
+	[1428] = { { "Blackrock Mountain", 0.294, 0.383, 2929, 250 }, { "Blackrock Mountain", 0.284, 0.173, 2929, 150 }, { "Blackrock Mountain", 0.223, 0.076, 2929, 150 } },
+	[1427] = { { "Blackrock Mountain", 0.348, 0.853, 2231, 160 }, { "Blackrock Mountain", 0.321, 0.947, 2231, 160 }, { "Blackrock Mountain", 0.268, 0.726, 2231, 80 },
+		{ "Blackrock Mountain", 0.408, 0.956, 2231, 160 } },
+}
+local function secondDoor(mapID, x, y)
+	local doors = mapID and SECOND[mapID]
+	if not (doors and num(x) and num(y)) then return nil end
+	for i = 1, #doors do
+		local d = doors[i]
+		local dx, dy = (x - d[2]) * d[4], (y - d[3]) * d[4] * 2 / 3
+		if dx * dx + dy * dy <= d[5] * d[5] then return d[1] end
+	end
+	return nil
 end
 
 function W.DoorAt(mapID, x, y, more)
@@ -333,40 +360,6 @@ function W.NormPlace(text)
 	return s
 end
 
--- Lower case that knows the accented Latin capitals and the Cyrillic ones (string.lower only surely knows ASCII).
-local function lowerWords(s)
-	s = s:lower()
-	s = s:gsub("\195([\128-\158])", function(c)
-		local n = c:byte()
-		return n ~= 151 and ("\195" .. string.char(n + 32)) or nil
-	end)
-	s = s:gsub("\208([\129\144-\175])", function(c)
-		local n = c:byte()
-		if n == 129 then return string.char(209, 145) end -- (built here: matched, never drawn)
-		if n <= 159 then return "\208" .. string.char(n + 32) end
-		return "\209" .. string.char(n - 32)
-	end)
-	return s
-end
-
--- W.NormPlace for every language: letters outside ASCII are kept as typed, ASCII punctuation is a space.
-local function wordsOf(text)
-	local s = str(text)
-	if not s then return "" end
-	s = lowerWords(s):gsub("['`]", ""):gsub("\226\128\153", "")
-	s = s:gsub("[%z\1-\47\58-\64\91-\96\123-\127]+", " "):gsub("^ +", ""):gsub(" +$", "")
-	return s
-end
-
--- wordsOf without the accents players leave out ("Bahía del Botín" -> "bahia del botin"): the Latin letters of \195 only.
-local PLAIN_OF = { ["\160"] = "a", ["\161"] = "a", ["\162"] = "a", ["\163"] = "a", ["\164"] = "a", ["\167"] = "c", ["\168"] = "e",
-	["\169"] = "e", ["\170"] = "e", ["\171"] = "e", ["\173"] = "i", ["\174"] = "i", ["\175"] = "i", ["\177"] = "n", ["\179"] = "o",
-	["\180"] = "o", ["\181"] = "o", ["\182"] = "o", ["\186"] = "u", ["\187"] = "u", ["\188"] = "u" }
-local function plainWords(text)
-	return (wordsOf(text):gsub("\195([\128-\191])", PLAIN_OF))
-end
-Mod.plainWords = plainWords
-
 -- Every name (normalised) -> its place. The first place to claim a name keeps it.
 local byName = {}
 for _, p in ipairs(W.PLACES) do
@@ -379,87 +372,46 @@ for _, p in ipairs(W.PLACES) do
 	end
 end
 
--- the first word of a translated map name that a player leaves out ("Les Tarides" -> "tarides")
-local ARTICLES = { the = true, der = true, die = true, das = true, le = true, la = true, les = true, el = true,
-	los = true, las = true, o = true, os = true, as = true }
-
--- Names in other languages (W.PlaceNames.Every) as players type them: lower case, with the accents and without, and without
--- a first article ("El Cruce": "cruce").
-local function asTyped(names)
-	local out, seen = {}, {}
-	local function add(text)
-		if seen[text] then return end
-		seen[text] = true
-		out[#out + 1] = text
-		local first, rest = text:match("^(%S+) (.+)$")
-		if first and ARTICLES[first] then add(rest) end
-	end
-	for _, own in ipairs(names) do
-		add(wordsOf(own))
-		add(plainWords(own))
-	end
-	return out
-end
-for _, p in ipairs(W.PLACES) do p.others = asTyped(NAMES.Every(p.name)) end
-
--- What a player types to FIND a place is in the language the names are shown in, and in no other: the names of p in it (as
--- typed) and, second, the short ones every player uses whatever the language ("uc", three letters at most: whole only).
--- nil when that language is English or has no names here: then the English names and nicknames are the player's. What other
--- players wrote is read in every language instead (exact, W.ValidDest, DR.AskedPlaces).
-local ownNames, ownCode = {}, nil
-local function namesOf(p)
-	local code = W.Locale and W.Locale.Code and W.Locale.Code() or "enUS"
-	if code ~= ownCode then ownNames, ownCode = {}, code end
-	local kept = ownNames[p]
-	if not kept then
-		kept = { asTyped(NAMES.Every(p.name, code)), {} }
-		for _, n in ipairs(p.names) do
-			if #n <= 3 then kept[2][#kept[2] + 1] = n end
-		end
-		ownNames[p] = kept
-	end
-	if #kept[1] == 0 then return nil end
-	return kept[1], kept[2]
-end
-
--- The text a search box holds for a place that was chosen from a list, not typed: its name as this player would type it.
-function W.PlaceBox(name)
-	return type(name) == "string" and NAMES.Of(name, W.Locale and W.Locale.Code and W.Locale.Code()) or name
-end
-
--- A name in any language of W.PlaceNames, whole (capitals and accents do not matter) -> the English one, or nil. The index
--- also has each name as a copy of Wuber that does not know it sends it (W.CleanDest drops the accented letters: "Baha del
--- Botn"), where that is no name of another place. Made at the first question.
-local anyLanguage
-local function inEnglishAny(text)
-	if not anyLanguage then
-		anyLanguage = {}
-		local function add(name, text)
-			local key = plainWords(text)
-			if #key >= 4 and not anyLanguage[key] then anyLanguage[key] = name end
-		end
-		for _, p in ipairs(W.PLACES) do
-			for _, own in ipairs(p.others) do add(p.name, own) end
-		end
-		for _, name in pairs(NAMES.MAPS) do
-			for _, own in ipairs(NAMES.Every(name)) do add(name, own) end
-		end
-		for _, node in pairs(W.TAXI and W.TAXI.nodes or {}) do
-			for _, own in ipairs(NAMES.Every(node[1])) do add(node[1], own) end
-		end
-		for _, p in ipairs(W.PLACES) do
-			for _, own in ipairs(NAMES.Every(p.name)) do add(p.name, W.CleanDest(own)) end
+-- (3.0.0) What else players call the places, from the word lists of the group finder addons: words that are a place only as a whole, never
+-- a typo of one, and by their first letters only where no older name begins so (the names in W.PLACES are read all these ways).
+-- W.NICKS[word] = { word, place, nick = how }; Mod.nickList: the same in order, for "Where to?", which takes them all. How a chat line
+-- (Drive.Places) reads one:
+--   any    wherever it stands
+--   near   other words too: only after "to", or next to the word summon in a line that names no other place
+--   to     everyday words: only after "to"
+--   ask    a second place for a word that has one: "Where to?" lists the drivers to both, a chat line is never sure
+--   box    never in chat
+W.NICKS, Mod.nickList = {}, {}
+for _, l in ipairs({ { "any", [[
+lorda=Ruins of Lordaeron;thanes=The Hall of Thanes;wailing,hdw=Wailing Caverns;van cleef,vancleef,todesminen,mortemines=The Deadmines;
+bsf,schattenfang,ombrecroc=Shadowfang Keep;bft,tsg,brassenoire=Blackfathom Deeps;rfa,ragefeu=Ragefire Chasm;
+excavation=Excavation Site: Wetlands;kraul=Razorfen Kraul;monastery,smgy,smlib,smarm,smcath,smc,sma,smg,sml=Scarlet Monastery;tdc,drowned city=The Drowned City;
+krol=Krol'dok Stronghold;farrak,zulfa=Zul'Farrak;princess run=Maraudon;sunken,atal=Sunken Temple;
+brs,jed,molten,arena run,brt=Blackrock Mountain;dmt=Dire Maul;bmh=Blackmaw Hold;shapers=The Shaper's Terrace;
+service entrance,service gate,baron run=Stratholme;sholo=Scholomance;gurub=Zul'Gurub;naxx,naxxramas,nax=Eastern Plaguelands;
+razor hill,razorhill,senjin village,senjin=Durotar;bloodhoof village,bloodhoof=Mulgore;kharanos=Dun Morogh;goldshire=Elwynn Forest;
+dolanaar=Teldrassil;dark portal,the dark portal=Blasted Lands;deso=Desolace;sili=Silithus;tana=Tanaris;tiris=Tirisfal Glades;
+darna=Darnassus;wspring=Winterspring;1kn=Thousand Needles]] }, { "near", [[
+rol=Ruins of Lordaeron;mines=The Deadmines;es=Excavation Site: Wetlands;dal=City of Dalaran;gno=Gnomeregan;kral=Razorfen Kraul;
+downs=Razorfen Downs;cath,cathedral,library,lib,armory,armoury,herod,kloster=Scarlet Monastery;verlies=Stormwind Stockade;
+drowned,dc=The Drowned City;ks=Krol'dok Stronghold;ap=Alcaz Prison;temple,tempel=Sunken Temple;rend,emperor,emp=Blackrock Mountain;
+tribute,tribut=Dire Maul;ud,baron=Stratholme;barrow,bd=The Barrow Deeps;hs=Hyjal Summit;mg=Nighthaven;lh=Light's Hope Chapel;
+hb=Hillsbrad Foothills;brill=Tirisfal Glades]] }, { "to", [[
+hot=The Hall of Thanes;live,undead=Stratholme;terrace=The Shaper's Terrace]] }, { "ask", [[
+dm=The Deadmines]] }, { "box", [[
+sunken city=Sunken Temple;sunken city=The Drowned City;main gate,living=Stratholme;gnome=Gnomeregan;gy,graveyard,arm=Scarlet Monastery;
+fathom=Blackfathom Deeps;jail=Blackrock Mountain]] } }) do
+	for words, name in l[2]:gmatch("([^=;\n]+)=([^;\n]+)") do
+		for word in words:gmatch("[^,]+") do
+			local e = { word, byName[W.NormPlace(name)], nick = l[1] }
+			W.NICKS[word], Mod.nickList[#Mod.nickList + 1] = W.NICKS[word] or e, e
 		end
 	end
-	return str(text) and anyLanguage[plainWords(text)] or nil
 end
 
--- The text to SHOW for a place, in the language Wuber shows (W.Locale.Code: the game's own, or English while the player has
--- "Show Wuber in English" on). Given a place name (or a W.PLACES entry, or a zone's name as this client says it): Blizzard's name in
--- that language where Core/PlaceNames.lua has it (every place, in Spanish); for a city or zone with a map, when it is the
--- client's language, the client's own map name; otherwise exactly what was given (nil stays nil). The English name stays
--- the identity everywhere it is sent, saved, compared or looked up: use this only at a draw call (the rules:
--- docs/localisation/PLACE-NAMES.md).
+-- The text to SHOW for a place. Given a place name (or a W.PLACES entry): for a city or zone with a map, on a client whose
+-- language Wuber shows, the client's own map name; otherwise exactly what was given (nil stays nil). The English name
+-- stays the identity everywhere it is sent, saved, compared or looked up: use this only at a draw call.
 local shownByName = {}
 for _, p in ipairs(W.PLACES) do
 	if (p.kind == "city" or p.kind == "zone") and p.mapID and not shownByName[p.name] then shownByName[p.name] = p end
@@ -468,69 +420,387 @@ end
 -- "Winterspring" for Winterquell): Wuber's own word for it, when the language file has one. Only used when the
 -- client's name is the English one unchanged, so a client that names it itself always wins.
 local ZONE_WORDS = W.LWords(function() return { Winterspring = W.LC("zone", "Winterspring") } end)
-
--- this client's name of a map -> the English one, for the maps it names in its own way ("Vallefresno", "Stormwind City"):
--- a zone's text comes from the game in the client's language. Read once the game answers.
-local englishOf
-local function inEnglish(text)
-	if not englishOf then
-		if not (C_Map and C_Map.GetMapInfo) then return nil end
-		local out, answered = {}, false
-		local function add(mapID, name)
-			local ok, info = pcall(C_Map.GetMapInfo, mapID)
-			local own = ok and type(info) == "table" and str(info.name) or nil
-			if own then answered = true end
-			if own and own ~= name and not out[own] then out[own] = name end
-		end
-		for _, p in pairs(shownByName) do add(p.mapID, p.name) end
-		for mapID, name in pairs(NAMES.MAPS) do add(mapID, name) end
-		if not answered then return nil end
-		englishOf = out
-	end
-	return englishOf[text]
-end
-
 function W.PlaceLabel(place)
 	local given = place
 	if type(place) == "table" then given = place.name end
 	if type(given) ~= "string" then return place end
 	local loc = W.Locale
-	if not (loc and loc.Code) then return given end
-	local code, client = loc.Code(), loc.Client()
-	if code == "enUS" and client == "enUS" then return given end
-	local name = shownByName[given] and given or inEnglish(given) or inEnglishAny(given) or given
-	if code == "enUS" then return name end
-	local own = NAMES.Of(name, code)
-	if own then return own end
-	local p = shownByName[name]
-	if code ~= client or not p or not (C_Map and C_Map.GetMapInfo) then return name end
+	if not (loc and loc.Active and loc.Active()) then return given end
+	local p = shownByName[given]
+	if not p or not (C_Map and C_Map.GetMapInfo) then return given end
 	local okc, info = pcall(C_Map.GetMapInfo, p.mapID)
 	if okc and type(info) == "table" and type(info.name) == "string" and info.name ~= "" then
-		if info.name == name and ZONE_WORDS[name] and ZONE_WORDS[name] ~= name then return ZONE_WORDS[name] end
+		if info.name == given and ZONE_WORDS[given] and ZONE_WORDS[given] ~= given then return ZONE_WORDS[given] end
 		return info.name
 	end
-	return name
+	return given
 end
 
--- The place an English name or a nickname belongs to exactly ("the" in front or not), or nil.
-local function known(text)
-	local n = W.NormPlace(text)
+local function call(fn, ...)
+	if type(fn) ~= "function" then return nil end
+	local ok, a, b, c = pcall(fn, ...)
+	if not ok then return nil end
+	return a, b, c
+end
+
+-- (3.0.0) Every client names the places in its own language, and a driver's text may come from any of them. The English name in
+-- W.PLACES stays the one identity; a name in another language is told here, by four things:
+--   W.INSTANCE_PLACE  the inside of a dungeon: its number, too.
+--   MAP_PLACE   the map: [uiMapID] = the city or zone that map is. The same number in every language.
+--   AREAS       the game's own area numbers of a place (AreaTable: C_Map.GetAreaInfo gives the name this client uses, as its zone and
+--               subzone texts do). Only a client in another language asks, once (ownNames). Only areas whose English name is one of
+--               that place's names above (Blackmaw Hold's, 1216, was "Timbermaw Hold" in the older game: left out).
+--   LATIN       what the drivers of other languages send: the game's German, French, Spanish and Portuguese names of the cities, zones,
+--               dungeons and towns, both spellings where a language has two, as they arrive here: W.NormPlace(W.CleanDest(name)), without
+--               the article; and four of the later game that players type (Ratschet, Cabestan, Beutebucht, Wegekreuz). (Russian,
+--               Korean and Chinese names have no letter that travels.) tests/localisation/place_grid_test.lua holds them against
+--               tests/lib/locales.
+local MAP_PLACE = {}
+for _, p in ipairs(W.PLACES) do
+	if (p.kind == "city" or p.kind == "zone") and p.mapID then MAP_PLACE[p.mapID] = p end
+end
+MAP_PLACE[1450] = byName["nighthaven"] -- (Moonglade: one of its names, as in English)
+MAP_PLACE[2665] = byName["zephras isle"] -- (the island has two maps)
+
+local AREAS = [[
+Undercity 1497;Orgrimmar 1637;Thunder Bluff 1638;Stormwind 1519;Ironforge 1537;Darnassus 1657;Ratchet 392;Crossroads 380;
+Gadgetzan 976;Everlook 2255;Cenarion Hold 3425;Camp Mojache 1099;Feathermoon Stronghold 1116;Brackenwall Village 496;Theramore 513;
+Splintertree Post 431;Sun Rock Retreat 460;Shadowprey Village 2408;Freewind Post 484;Marshal's Refuge 541;Nighthaven 2361 493;
+Valormok 1237;Auberdine 442;Booty Bay 35;Grom'gol 117;Tarren Mill 272;Southshore 271;Light's Hope Chapel 2268;Kargath 340;Stonard 75;
+Hammerfall 321;Revantusk Village 3317;Thorium Point 1446;Menethil Harbor 150;Blackrock Mountain 25 254 1445 1584 1583 2717 2677;
+Zul'Farrak 978 1176;Dire Maul 2557 2577;Maraudon 2100;Scarlet Monastery 796;Razorfen Kraul 491 1717;Razorfen Downs 722 1316;
+Wailing Caverns 718;Stratholme 2017 2279 5916 5917;Scholomance 2057;Uldaman 1337 1517;Sunken Temple 1477 1417;Shadowfang Keep 209 236;
+Gnomeregan 721 133;Blackfathom Deeps 719 2797;Zul'Gurub 1977;Onyxia's Lair 2159;Ahn'Qiraj 3428 3429 3454;The Barrens 17;Tanaris 440;
+Winterspring 618;Silithus 1377;Feralas 357;Desolace 405;Dustwallow Marsh 15;Thousand Needles 400;Stonetalon Mountains 406;Ashenvale 331;
+Un'Goro Crater 490;Felwood 361;Azshara 16;Stranglethorn Vale 33;Hillsbrad Foothills 267;Eastern Plaguelands 139;Western Plaguelands 28;
+Burning Steppes 46;Searing Gorge 51;Badlands 3;Swamp of Sorrows 8;Blasted Lands 4;Arathi Highlands 45;The Hinterlands 47;
+Tirisfal Glades 85;Silverpine Forest 130;Mount Hyjal 616;Sentinel Hill 108;Lakeshire 69;Thelsamar 144;The Sepulcher 228;Darkshire 42;
+Refuge Pointe 320;Aerie Peak 348;Nethergarde Keep 1438;Chillwind Camp 3197;Flame Crest 251;Morgan's Vigil 2418;Rog'mar 16743;
+Powderfuse Port 16727;Farholde Keep 16724;Rut'theran Village 702;Astranaar 415;Thalanaar 489;Stonetalon Peak 467;Nijel's Point 608;
+Bloodvenom Post 1997;Zoram'gar Outpost 2897;Talrendis Point 3137;Talonbranch Glade 1998;Camp Taurajo 378;Summit of Eternity 16849;
+Tainted Foothills 16853;City of Dalaran 16544;Alcaz Prison 2079;Excavation Site: Wetlands 16732;
+Ruins of Lordaeron 16611 153;The Hall of Thanes 16919;Ragefire Chasm 2437;Stormwind Stockade 717;The Deadmines 1581;Valanaar 16638;
+Alterac Mountains 36;Loch Modan 38;Duskwood 10;Westfall 40;Redridge Mountains 44;Wetlands 11;Deadwind Pass 41;The Riverglades 16591;
+Shen'dralas 16651;Durotar 14;Mulgore 215;Dun Morogh 1;Elwynn Forest 12;Teldrassil 141;Darkshore 148;Zephras Isle 16593]]
+
+-- The game's own number of each dungeon's inside (its map id), the same in every language: where a player is in one, no text is
+-- needed (instanceHere), and the game names it by that number (GetRealZoneText(id)): the maps' dungeon card and ownNames ask so.
+W.INSTANCE_PLACE = {
+	[33] = "Shadowfang Keep", [43] = "Wailing Caverns", [47] = "Razorfen Kraul", [48] = "Blackfathom Deeps",
+	[70] = "Uldaman", [90] = "Gnomeregan", [109] = "Sunken Temple", [129] = "Razorfen Downs",
+	[189] = "Scarlet Monastery", [209] = "Zul'Farrak", [229] = "Blackrock Mountain", [230] = "Blackrock Mountain",
+	[249] = "Onyxia's Lair", [289] = "Scholomance", [309] = "Zul'Gurub", [329] = "Stratholme", [349] = "Maraudon",
+	[409] = "Blackrock Mountain", [429] = "Dire Maul", [469] = "Blackrock Mountain", [509] = "Ahn'Qiraj", [531] = "Ahn'Qiraj",
+	-- (2.9.9)
+	[34] = "Stormwind Stockade", [36] = "The Deadmines", [389] = "Ragefire Chasm", [2959] = "City of Dalaran",
+	[2970] = "The Drowned City", [2974] = "Blackmaw Hold", [2994] = "Alcaz Prison", [2998] = "Excavation Site: Wetlands",
+	[2999] = "Ruins of Lordaeron", [3001] = "The Shaper's Terrace", [3039] = "Krol'dok Stronghold", [3065] = "The Hall of Thanes",
+	[2981] = "Hyjal Summit", [3052] = "The Barrow Deeps", -- (3.0.0)
+}
+local function instanceId()
+	if type(GetInstanceInfo) ~= "function" then return nil end
+	local good, _, _, _, _, _, _, _, id = pcall(GetInstanceInfo)
+	return good and num(id) or nil
+end
+local function instanceHere()
+	local id = instanceId()
+	local name = id and W.INSTANCE_PLACE[id]
+	return name and byName[W.NormPlace(name)] or nil
+end
+
+local LATIN = [[
+|entraas|cidade baixa|unterstadt|fossoyeuse|=Undercity
+|cima del trueno|penhasco do trovo|donnerfels|pitons du tonnerre|=Thunder Bluff
+|cit de stormwind|ciudad de ventormenta|ventobravo|sturmwind|hurlevent|=Stormwind
+|forjaz|altaforja|eisenschmiede|forgefer|=Ironforge
+|reflet de lune|claro de la luna|clareira da lua|mondlichtung|=Nighthaven
+|mont blackrock|montaa roca negra|montanha rocha negra|schwarzfels|mont rochenoire|blackrocktiefen|profondeurs de blackrock|=Blackrock Mountain
+|profundidades de roca negra|abismo rocha negra|schwarzfelstiefen|profondeurs de rochenoire|blackrockspitze|pic blackrock|cumbre de roca negra|=Blackrock Mountain
+|pico da rocha negra|schwarzfelsspitze|pic rochenoire|untere blackrockspitze|bas du pic blackrock|cumbre de roca negra inferior|=Blackrock Mountain
+|pico da rocha negra inferior|untere schwarzfelsspitze|bas du pic rochenoire|obere blackrockspitze|sommet du pic blackrock|=Blackrock Mountain
+|cumbre de roca negra superior|pico da rocha negra superior|obere schwarzfelsspitze|sommet du pic rochenoire|geschmolzener kern|cur du magma|=Blackrock Mountain
+|ncleo de magma|ncleo derretido|pechschwingenhort|repaire de laile noire|guarida alanegra|guarida de alanegra|covil asa negra|=Blackrock Mountain
+|dsterbruch|hache tripes|masacre|gldio cruel|=Dire Maul
+|scharlachrote kloster|monastre carlate|monasterio escarlata|monastrio escarlate|scharlachrotes kloster|=Scarlet Monastery
+|kral von razorfen|kraal de tranchebauge|horado rajacieno|urzal dos tuscos|kral der klingenhauer|=Razorfen Kraul
+|hgel von razorfen|souilles de tranchebauge|zahrda rajacieno|urzal dos mortos|hgel der klingenhauer|=Razorfen Downs
+|hhlen des wehklagens|cavernes des lamentations|cuevas de los lamentos|caverna ululante|=Wailing Caverns
+|scolomntia|=Scholomance
+|versunkener tempel|temple englouti|templo sumergido|templo submerso|tempel von atalhakkar|temple datalhakkar|templo de atalhakkar|=Sunken Temple
+|burg shadowfang|donjon dombrecroc|castillo de colmillo oscuro|bastilha da presa negra|burg schattenfang|=Shadowfang Keep
+|blackfathom tiefe|profondeurs de brassenoire|cavernas de brazanegra|profundezas negras|tiefschwarze grotte|=Blackfathom Deeps
+|onyxias hort|repaire donyxia|guarida de onyxia|covil da onyxia|covil de onyxia|=Onyxia's Lair
+|ruinen von ahnqiraj|ruines dahnqiraj|ruinas de ahnqiraj|runas de ahnqiraj|tempel von ahnqiraj|temple dahnqiraj|templo de ahnqiraj|=Ahn'Qiraj
+|brachland|tarides|baldos|sertes|=The Barrens
+|berceau de lhiver|cuna del invierno|hibrnia|winterquell|=Winterspring
+|fralas|=Feralas
+|dsolace|desolao|=Desolace
+|marschen von dustwallow|marcage dprefange|marjal revolcafango|pntano vadeoso|dstermarschen|=Dustwallow Marsh
+|tausend nadeln|mille pointes|mil agujas|mil agulhas|=Thousand Needles
+|steinkrallengebirge|serres rocheuses|sierra espoln|cordilheira das torres de pedra|=Stonetalon Mountains
+|vallefresno|vale gris|eschental|orneval|=Ashenvale
+|ungoro krater|cratre dungoro|crter de ungoro|cratera ungoro|krater von ungoro|=Un'Goro Crater
+|teufelswald|gangrebois|frondavil|selva maleva|=Felwood
+|schlingendorntal|valle de strangleronce|vega de tuercespina|selva do espinhao|=Stranglethorn Vale
+|vorgebirge von hillsbrad|contreforts dhillsbrad|laderas de trabalomas|contraforte de eira dos montes|vorgebirge des hgellands|=Hillsbrad Foothills
+|contreforts de hautebrande|=Hillsbrad Foothills
+|stliche pestlnder|maleterres de lest|tierras de la peste del este|terras pestilentas orientais|=Eastern Plaguelands
+|westliche pestlnder|maleterres de louest|tierras de la peste del oeste|terras pestilentas ocidentais|=Western Plaguelands
+|brennende steppe|steppes ardentes|estepas ardientes|estepes ardentes|=Burning Steppes
+|sengende schlucht|gorge des vents brlants|garganta de fuego|garganta abrasadora|=Searing Gorge
+|dland|terres ingrates|tierras inhspitas|ermos|=Badlands
+|smpfe des elends|marais des chagrins|pantano de las penas|pntano das mgoas|=Swamp of Sorrows
+|verwstete lande|terres foudroyes|tierras devastadas|barreira do inferno|=Blasted Lands
+|arathihochland|hautes terres darathi|tierras altas de arathi|planalto arathi|=Arathi Highlands
+|hinterland|tierras del interior|terras agrestes|=The Hinterlands
+|clairires de tirisfal|claros de tirisfal|clareiras de tirisfal|=Tirisfal Glades
+|silberwald|fort des pins argents|bosque de argnteos|floresta de pinhaprata|=Silverpine Forest
+|mont hyjal|monte hyjal|=Mount Hyjal
+|cit de dalaran|ciudad de dalaran|=City of Dalaran
+|ausgrabungssttte sumpfland|excavations les paluns|excavacin los humedales|sitio de excavacin los humedales|stio de escavao pantanal|=Excavation Site: Wetlands
+|ruinen von lordaeron|ruines de lordaeron|ruinas de lordaeron|runas de lordaeron|=Ruins of Lordaeron
+|halle der thanen|salle des thanes|saln de los feudales|saln de seores feudales|salo dos thanes|=The Hall of Thanes
+|ragefireabgrund|gouffre de ragefeu|sima gnea|cavernas gneas|flammenschlund|=Ragefire Chasm
+|das verlies|la prison|las mazmorras|o crcere|verlies von stormwind|prison de stormwind|mazmorras de ventormenta|crcere de ventobravo|=Stormwind Stockade
+|todesminen|mortemines|minas de la muerte|minas mortas|=The Deadmines
+|alteracgebirge|montagnes dalterac|montaas de alterac|montanhas de alterac|=Alterac Mountains
+|dmmerwald|bois de la pnombre|bosque del ocaso|floresta do crepsculo|=Duskwood
+|marche de louest|pramos de poniente|cerro oeste|=Westfall
+|rotkammgebirge|carmines|montaas crestagrana|montanhas cristarrubra|=Redridge Mountains
+|sumpfland|paluns|humedales|pantanal|=Wetlands
+|gebirgspass der totenwinde|dfil de deuillevent|paso de la muerte|trilha do vento morto|=Deadwind Pass
+|flusslande|rives claires|clarofluvial|claros del ro|sendas do rio|=The Riverglades
+|wald von elwynn|fort delwynn|bosque de elwynn|floresta de elwynn|=Elwynn Forest
+|dunkelkste|sombrivage|costa oscura|costa negra|=Darkshore
+|insel zephras|de zphras|isla de zephras|isla zephras|ilha de zefras|=Zephras Isle
+|ratschet|cabestan|trinquete|vila catraca|=Ratchet
+|wegekreuz|croise|cruce|a encruzilhada|=Crossroads
+|geringontzan|=Gadgetzan
+|long guet|vista eterna|visteterna|=Everlook
+|burg cenarius|fort cnarien|fuerte cenarion|forte cenariano|=Cenarion Hold
+|campamento mojache|aldeia mojache|=Camp Mojache
+|festung feathermoon|bastion de feathermoon|bastin plumaluna|domnio de plumaluna|=Feathermoon Stronghold
+|brackenwall|mur de fougres|poblado murohelecho|aldeia muralha verde|=Brackenwall Village
+|isla theramore|ilha theramore|=Theramore
+|splintertreeposten|poste de bois bris|puesto del hachazo|posto machadada|=Splintertree Post
+|sonnenfels|retraite de roche soleil|refugio roca del sol|retiro rocha do sol|=Sun Rock Retreat
+|shadowprey|proie de lombre|aldea cazasombras|aldeia pescassombra|=Shadowprey Village
+|freiwindposten|poste de librevent|poblado viento libre|aldeia vento livre|=Freewind Post
+|marshals zuflucht|refuge des marshal|refugio de marshal|refgio do marshal|=Marshal's Refuge
+|havrenuit|amparo de la noche|refgio noturno|=Nighthaven
+|beutebucht|baie du butin|baha del botn|angra do butim|=Booty Bay
+|campamento gromgol|acampamento gromgol|=Grom'gol
+|tarrens mhle|moulin de tarren|molino tarren|serraria tarren|=Tarren Mill
+|costasur|costa sul|=Southshore
+|kapelle des hoffnungsvollen lich|chapelle de lespoir de lumire|capilla de la esperanza de la lu|capela esperana da luz|=Light's Hope Chapel
+|karrath|=Kargath
+|pierrche|rocal|pedregal|=Stonard
+|trpas dorgrim|sentencia|runa do martelo|=Hammerfall
+|revantusk|village des revantusk|poblado saadiente|aldeia revatusco|=Revantusk Village
+|thoriumspitze|halte du thorium|puesto del torio|posto de trio|=Thorium Point
+|hafen von menethil|port de menethil|puerto de menethil|porto de menethil|=Menethil Harbor
+|spherkuppe|colline des sentinelles|colina del centinela|morro da sentinela|=Sentinel Hill
+|seenhain|comt du lac|villa del lago|vila plcida|=Lakeshire
+|grabmal|spulcre|sepulcro|=The Sepulcher
+|dunkelhain|villa oscura|vila sombria|=Darkshire
+|zuflucht|refuge de lornire|refugio de la zaga|ponta do refgio|=Refuge Pointe
+|nid de laigle|pico nidal|ninho da guia|=Aerie Peak
+|burg nethergarde|rempart du nant|castillo de nethergarde|bastilha de etergarde|=Nethergarde Keep
+|chillwind lager|camp du norot|campamento del orvallo|acampamento ventogelante|=Chillwind Camp
+|flammenkamm|corniches des flammes|peasco llamarada|monte candente|=Flame Crest
+|morgans wacht|veille de morgan|vigilia de morgan|vigia de morgan|=Morgan's Vigil
+|burg farholde|donjon de fort lointain|castillo de farholde|fortaleza de farholde|bastilha de ermoforte|=Farholde Keep
+|ruttheran|aldea ruttheran|vila de ruttheran|=Rut'theran Village
+|steinkrallengipfel|pic des serres rocheuses|cima del espoln|morro das torres de pedra|=Stonetalon Peak
+|nijelspitze|combe de nijel|punta de nijel|posto do nijel|=Nijel's Point
+|blutgiftposten|poste de la vnneuse|puesto del veneno|posto peonha|=Bloodvenom Post
+|zoramgar auenposten|avant poste de zoramgar|avanzada de zoramgar|assentamento zoramgar|=Zoram'gar Outpost
+|talrendisspitze|halte de talrendis|punta talrendis|campo talrendis|=Talrendis Point
+|nachtlaublichtung|clairire de griffebranche|claro ramaespoln|clareira da galhaa|=Talonbranch Glade
+|campamento taurajo|acampamento taurajo|=Camp Taurajo
+|gipfel der ewigkeit|sommet dternit|cima de la eternidad|pico da eternidade|=Summit of Eternity
+|besudeltes vorgebirge|contreforts souills|laderas mculas|laderas maculadas|contraforte maculado|=Tainted Foothills
+]]
+
+local lowerWords, wordsOf -- (below: this client's own letters kept)
+-- the first word of a translated map name that a player leaves out ("Les Tarides" -> "tarides")
+local ARTICLES = { the = true, der = true, die = true, das = true, le = true, la = true, les = true, el = true,
+	los = true, las = true, o = true, os = true, as = true }
+local function noArticle(n)
+	local first, rest = n:match("^(%S+) (.+)$")
+	return first and ARTICLES[first] and rest or nil
+end
+
+-- The names this client itself has for the places, when it plays in another language than English: [name] = the place, and the same
+-- as a list { name, place }. nil on an English client, and until the game answers.
+local ownNames
+do
+	local names, list, lang
+	function ownNames()
+		local code = str(call(GetLocale)) or "enUS"
+		if code == "enUS" or code == "enGB" then return nil end
+		if names and lang == code then return names, list end
+		local CM = C_Map
+		if type(CM) ~= "table" then return nil end
+		local t, l = {}, {}
+		local function add(text, p)
+			local n = wordsOf(text)
+			while n and n ~= "" do
+				if not t[n] then t[n] = p l[#l + 1] = { n, p } end
+				n = noArticle(n)
+			end
+		end
+		for name, ids in AREAS:gmatch("([^;%d\n]+) ([%d ]+)") do
+			for id in ids:gmatch("%d+") do add(W.Plain(call(CM.GetAreaInfo, tonumber(id))), byName[W.NormPlace(name)]) end
+		end
+		for id, p in pairs(MAP_PLACE) do
+			local info = W.Plain(call(CM.GetMapInfo, id))
+			add(type(info) == "table" and info.name or nil, p)
+		end
+		-- (a game that answers only where the player stands says "here" to every number; inside that very dungeon it is its name)
+		local here, inside = W.Plain(call(GetRealZoneText)), instanceId()
+		for id, name in pairs(W.INSTANCE_PLACE) do
+			local zone = W.Plain(call(GetRealZoneText, id))
+			if zone ~= here or id == inside then add(zone, byName[W.NormPlace(name)]) end
+		end
+		if #l == 0 then return nil end
+		names, list, lang = t, l, code
+		return names, list
+	end
+end
+
+local function english(n)
 	if n == "" then return nil end
 	return byName[n] or byName[(n:gsub("^the ", ""))] or byName["the " .. n]
 end
--- The same for a name in any language (W.PlaceNames): whatever language a place is written in, it is the one place.
+local function latin(n)
+	local at = n ~= "" and LATIN:find("|" .. n .. "|", 1, true)
+	return at and byName[W.NormPlace(LATIN:match("=([^\n]+)", at))] or nil
+end
+
+-- A name in another language: this client's own, else one of LATIN's. What it was is kept (a driver says the same text for hours).
+local kept, keptN, keptOwn = {}, 0, nil
+local function keep(t, text, p)
+	if keptN >= 200 then for k in pairs(kept) do kept[k] = nil end keptN = 0 end
+	if not kept[text] then kept[text], keptN = {}, keptN + 1 end
+	kept[text][t] = p or false
+	return p
+end
+local function otherWords(text)
+	local own = ownNames()
+	if own ~= keptOwn then kept, keptN, keptOwn = {}, 0, own end
+	local k = kept[text]
+	if k and k.name ~= nil then return k.name or nil end
+	local p = own and own[wordsOf(text)]
+	if not p then
+		local n = W.NormPlace(W.CleanDest(text))
+		p = latin(n)
+		local rest = not p and noArticle(n)
+		if rest then p = english(rest) or latin(rest) end -- ("Der Blackrock")
+	end
+	return keep("name", text, p)
+end
+
+-- The place a name belongs to exactly (any of its names, "the" in front or not; 3.0.0: in any language of the game), or nil.
 local function exact(text)
-	local p = known(text)
-	if p then return p end
-	local name = inEnglishAny(text)
-	return name and known(name) or nil
+	text = str(text)
+	if not text or text == "" then return nil end
+	return english(W.NormPlace(text)) or otherWords(text)
 end
 W.ExactPlace = exact
+
+-- (3.0.0) The one known place a text names: exactly, or among other words ("Stratholme - Main Gate", "Strat UD", "Loch
+-- Modan-Thelsamar", a zone said in two languages at once and cut at 32 bytes). A place goes before the zone it is in. nil: it names
+-- none, or more than one. Always one of W.PLACES, so nothing a driver writes is shown for it.
+local function among(text)
+	local own, words, used, found = ownNames(), {}, {}, {}
+	for w in wordsOf(text):gmatch("%S+") do words[#words + 1] = w end
+	for size = math.min(#words, 7), 1, -1 do
+		for i = 1, #words - size + 1 do
+			local free = true
+			for j = i, i + size - 1 do free = free and not used[j] end
+			local run = free and table.concat(words, " ", i, i + size - 1) or ""
+			local p = #run >= 3 and (english(run) or own and own[run]) or nil
+			if not p and #run >= 3 then
+				-- (3.0.0) as LATIN keeps them, without the letters outside ASCII; a word that is nothing without them is not passed over
+				local n = W.NormPlace(W.CleanDest(run))
+				p = #n >= 3 and select(2, n:gsub("%S+", "")) == size and latin(n) or nil
+				if p and size == 1 and p.kind == "town" then p = nil end -- (one word of another language among others can be any word)
+			end
+			if p then
+				for j = i, i + size - 1 do used[j] = true end
+				found[#found + 1] = p
+			end
+		end
+	end
+	if #found == 0 and #text >= 30 then -- (cut on the way: its last words are the start of a name)
+		for i = 1, #words do
+			local run = table.concat(words, " ", i)
+			for _, p in ipairs(W.PLACES) do
+				if #run >= 6 and W.NormPlace(p.name):sub(1, #run) == run then found[#found + 1] = p end
+			end
+			if #found > 0 then break end
+		end
+	end
+	local one
+	for _, p in ipairs(found) do
+		local around = false
+		for _, q in ipairs(found) do around = around or q ~= p and (q.zone == p.name or q.wire == p.name) end
+		if not around then
+			if one and one ~= p then return nil end
+			one = p
+		end
+	end
+	return one
+end
+function W.PlaceNamed(text)
+	text = str(text)
+	if not text or text == "" then return nil end
+	local p = exact(text)
+	if p then return p end
+	local k = kept[text] -- (exact has just made it)
+	if k and k.words ~= nil then return k.words or nil end
+	return keep("words", text, among(text))
+end
+
+-- The city or zone a map is, or lies in: a cave's or a dungeon's own map is in its zone's, and a point (x, y) of a continent's map in
+-- the zone there. nil: none that Wuber knows.
+local function zoneAt(mapID, x, y)
+	mapID = num(mapID)
+	if not mapID or MAP_PLACE[mapID] or type(C_Map) ~= "table" then return mapID and MAP_PLACE[mapID] or nil end
+	local info = W.Plain(call(C_Map.GetMapInfo, mapID))
+	local kind = type(info) == "table" and num(info.mapType)
+	local up = kind and kind >= 4 and num(info.parentMapID) -- (Enum.UIMapType: 4 a dungeon's map, 5 a cave's)
+	if up and MAP_PLACE[up] then return MAP_PLACE[up] end
+	info = num(x) and num(y) and W.Plain(call(C_Map.GetMapInfoAtPosition, mapID, x, y))
+	local at = type(info) == "table" and num(info.mapID)
+	return at and MAP_PLACE[at] or nil
+end
+function W.PlaceOfMap(mapID, x, y)
+	local p = zoneAt(mapID, x, y)
+	return p and p.name or nil
+end
+
+-- (3.0.0) The place a typed text is, whole: by its name in any language, by one of W.NICKS, or by a dungeon's name with one of its
+-- wings or doors ("strat ud", "Dire Maul East", "sm library run").
+local WINGS = {}
+for w in ("main service gate entrance entry front back door side live living ud undead baron east west north south library lib cathedral cath armory armoury arm graveyard gy princess orange purple tribute run dungeon raid instance"):gmatch("%a+") do WINGS[w] = true end
+local function typedWhole(text)
+	local n = W.NormPlace(text)
+	local p = exact(text) or W.NICKS[n] and W.NICKS[n][2]
+	if p then return p end
+	local rest, words = {}, 0
+	for w in n:gmatch("%S+") do
+		words = words + 1
+		if not WINGS[w] then rest[#rest + 1] = w end
+	end
+	return #rest > 0 and #rest < words and exact(table.concat(rest, " ")) or nil
+end
 
 -- The place a rider means: an exact name first ("uc", "Booty Bay"), then the first place
 -- with a name that starts with what was typed (three letters or more: "gadg"). nil if none.
 function W.FindPlace(text)
-	local hit = exact(text)
+	local hit = typedWhole(text)
 	if hit then return hit end
 	local n = W.NormPlace(text)
 	if #n < 3 then return nil end
@@ -546,22 +816,14 @@ function W.FindPlace(text)
 end
 
 -- Places for a search box: the exact match first, then names that start with the text,
--- then names that contain it. At most `max` (default 8). Empty text: an empty list. The names are those of the player's own
--- language (namesOf), else the English ones and the one shown (W.PlaceLabel), with or without its accents.
+-- then names that contain it. At most `max` (default 8). Empty text: an empty list.
 -- (2.7.0) Only places for side (default: this character's faction; W.PlaceUsable): never another faction's own town.
 function W.SearchPlaces(text, max, side)
 	max = num(max) or 8
 	local out, seen = {}, {}
-	local n = W.NormPlace(text)
-	local typed = plainWords(text)
-	if n == "" and typed == "" then return out end
-	local whole
-	for _, p in ipairs(W.PLACES) do
-		local own, short = namesOf(p)
-		if not own then whole = known(text) break end
-		for _, a in ipairs(own) do if a == typed then whole = p end end
-		for _, a in ipairs(short) do if a == typed then whole = whole or p end end
-	end
+	local n, own = W.NormPlace(text), wordsOf(text)
+	if own == "" then return out end
+	local whole = typedWhole(text)
 	local theirs = whole and not W.PlaceUsable(whole, side) -- (2.9.9: "Stormwind" typed by a Horde character is not the Stockade)
 	local function add(p)
 		if p and not seen[p] and #out < max and W.PlaceUsable(p, side) and not (theirs and p.r) then
@@ -570,23 +832,19 @@ function W.SearchPlaces(text, max, side)
 		end
 	end
 	add(whole)
+	for _, e in ipairs(Mod.nickList) do if e[1] == n then add(e[2]) end end
+	local _, mine = ownNames() -- (3.0.0: the names this client has for the places, in its own language and letters)
 	for pass = 1, 2 do
-		for _, p in ipairs(W.PLACES) do
-			local names, shown = namesOf(p), nil
-			local words = typed
-			if not names then
-				names, words = { W.NormPlace(p.name) }, n
-				for _, a in ipairs(p.names) do names[#names + 1] = a end
-				local label = W.PlaceLabel(p.name)
-				if label ~= p.name then
-					shown = plainWords(label)
-					names[#names + 1] = shown
-				end
-			end
+		for i = 1, mine and #mine or 0 do
+			local at = mine[i][1]:find(own, 1, true)
+			if (pass == 1 and at == 1) or (pass == 2 and at) then add(mine[i][2]) end
+		end
+		for _, p in ipairs(n ~= "" and W.PLACES or {}) do
+			local names = { W.NormPlace(p.name) }
+			for _, a in ipairs(p.names) do names[#names + 1] = a end
 			for _, a in ipairs(names) do
-				local look = a == shown and typed or words
-				local at = look ~= "" and a:find(look, 1, true)
-				if at and (pass == 2 or at == 1) then
+				local at = a:find(n, 1, true)
+				if (pass == 1 and at == 1) or (pass == 2 and at) then
 					add(p)
 					break
 				end
@@ -594,13 +852,6 @@ function W.SearchPlaces(text, max, side)
 		end
 	end
 	return out
-end
-
-local function call(fn, ...)
-	if type(fn) ~= "function" then return nil end
-	local ok, a, b, c = pcall(fn, ...)
-	if not ok then return nil end
-	return a, b, c
 end
 
 ---------------------------------------------------------------------------
@@ -635,10 +886,11 @@ local function maskOf(b)
 	local m = MASK[b]
 	if m then return m end
 	m = 0
+	local bit, bit2 = BIT, BIT2
 	for j = 1, #b do
 		local c = b:byte(j)
-		local p = BIT[c]
-		if p and m % BIT2[c] < p then m = m + p end
+		local p = bit[c]
+		if p and m % bit2[c] < p then m = m + p end
 	end
 	if MASK_N >= 1024 then MASK, MASK_N = {}, 0 end -- (names are fixed: this only turns over for spellings made up on the spot)
 	MASK[b], MASK_N = m, MASK_N + 1
@@ -647,11 +899,11 @@ end
 local LETTERS = {}
 for c = 0, 255 do LETTERS[c] = 0 end -- every letter has its slot from the start: counting and clearing never grows or shrinks the table
 local function farApart(a, b, limit)
-	local m, out = maskOf(b), 0
+	local m, out, bit, bit2 = MASK[b] or maskOf(b), 0, BIT, BIT2
 	for i = 1, #a do
 		local c = a:byte(i)
-		local p = BIT[c]
-		if p and m % BIT2[c] < p then
+		local p = bit[c]
+		if p and m % bit2[c] < p then
 			out = out + 1
 			if out > limit then return true end
 		end
@@ -671,7 +923,7 @@ local function farApart(a, b, limit)
 end
 local function distance(a, b, limit)
 	local la, lb = #a, #b
-	if math.abs(la - lb) > limit then return limit + 1 end
+	if la - lb > limit or lb - la > limit then return limit + 1 end
 	if farApart(a, b, limit) then return limit + 1 end
 	local prev2, prev, cur = ROWS[3], ROWS[1], ROWS[2]
 	for j = 0, lb do prev[j] = j end
@@ -712,42 +964,52 @@ function W.PlaceForMe(p)
 	return p.side == nil or p.side == "B" or (mine ~= "H" and mine ~= "A") or p.side == mine
 end
 
--- Whether destination `dest` is a town or dungeon inside zone `zone` (both names as written in W.PLACES).
+-- Whether destination `dest` is a town or dungeon inside zone `zone` (both names as written in W.PLACES), or another door of it.
 function W.InZone(dest, zone)
 	local p = exact(dest)
-	return p ~= nil and p.zone ~= nil and (p.zone == zone or p.r ~= nil and p.wire == zone)
+	return p ~= nil and p.zone ~= nil and (p.zone == zone or p.r ~= nil and p.wire == zone or p.main ~= nil and p.main == zone)
 end
 
 -- Whether a driver whose place is `dest` serves riders who ask for `place`: the same place, or (2.9.9) the driver stands at a
 -- new entrance and `place` is what an older copy calls that spot. Ragefire Chasm's door is in Orgrimmar: whoever asks for
--- Orgrimmar is still served there. Never the other way round.
+-- Orgrimmar is still served there. Never the other way round. (3.0.0) And a door in another zone (main) is the raid itself.
 function W.GoesTo(dest, place)
 	if W.SamePlace(dest, place) then return true end
 	local p = exact(dest)
-	return p ~= nil and p.r ~= nil and W.SamePlace(p.wire, place)
+	return p ~= nil and p.r ~= nil and (W.SamePlace(p.wire, place) or p.main ~= nil and W.SamePlace(p.main, place))
 end
 
--- What a player typed for a place, as it is saved and sent: the English name when the text is, whole, a name of a place in
--- any language (W.PlaceNames; capitals and accents do not matter: "entranas" is Undercity) or the one shown (W.PlaceLabel:
--- a client's own map name), else the text as it is.
-function W.PlaceTyped(text)
-	if type(text) ~= "string" or known(text) then return text end
-	local p = exact(text)
-	if p then return p.name end
-	local typed = plainWords(text)
-	if typed == "" then return text end
-	for _, p in ipairs(W.PLACES) do
-		local label = W.PlaceLabel(p.name)
-		if label ~= p.name and plainWords(label) == typed then return p.name end
-	end
-	return text
+-- Lower case that knows the accented Latin capitals and the Cyrillic ones (string.lower only surely knows ASCII).
+function lowerWords(s)
+	s = s:lower()
+	s = s:gsub("\195([\128-\158])", function(c)
+		local n = c:byte()
+		return n ~= 151 and ("\195" .. string.char(n + 32)) or nil
+	end)
+	s = s:gsub("\208([\129\144-\175])", function(c)
+		local n = c:byte()
+		if n == 129 then return string.char(209, 145) end -- (built here: matched, never drawn)
+		if n <= 159 then return "\208" .. string.char(n + 32) end
+		return "\209" .. string.char(n - 32)
+	end)
+	return s
 end
+
+-- W.NormPlace for every language: letters outside ASCII are kept as typed, ASCII punctuation is a space.
+function wordsOf(text)
+	local s = str(text)
+	if not s then return "" end
+	s = lowerWords(s):gsub("['`]", ""):gsub("\226\128\153", "")
+	s = s:gsub("[%z\1-\47\58-\64\91-\96\123-\127]+", " "):gsub("^ +", ""):gsub(" +$", "")
+	return s
+end
+W.PlaceWords = wordsOf
 
 local LEAD_INS = { hey = true, wuber = true, please = true, take = true, me = true, to = true, summon = true,
 	port = true, go = true, i = true, want = true, need = true, a = true, ride = true }
--- Every name a player may type, as { name, place, whole }: the names in the player's own language where W.PlaceNames has them
--- (whole: a short one, never by its first letters); else the English names and nicknames, then the names the game itself
--- gives the cities and zones in its own language, and the ones Wuber shows. Kept while the language stays and the game has
+
+-- Every name of every place as { name, place }: the English names and nicknames, then the names the game itself gives
+-- the cities and zones in its own language, and the ones Wuber shows. Kept while the language stays and the game has
 -- answered.
 local nameList, nameCode
 
@@ -755,30 +1017,25 @@ local function placeNames()
 	local code = W.Locale and W.Locale.Code and W.Locale.Code() or ""
 	if nameList and nameCode == code then return nameList end
 	local list, answered = {}, false
-	local function add(text, p, whole)
+	local function add(text, p)
 		local n = wordsOf(text)
 		if n == "" then return end
-		list[#list + 1] = { n, p, whole }
+		list[#list + 1] = { n, p }
 		local first, rest = n:match("^(%S+) (.+)$")
 		if first and ARTICLES[first] then list[#list + 1] = { rest, p } end
 	end
+	for _, p in ipairs(W.PLACES) do add(p.name, p) end
 	for _, p in ipairs(W.PLACES) do
-		local own, short = namesOf(p)
-		if own then
-			answered = true
-			for _, n in ipairs(own) do add(n, p) end
-			for _, n in ipairs(short) do add(n, p, true) end
-		else
-			add(p.name, p)
-		end
+		for _, n in ipairs(p.names) do add(n, p) end
+	end
+	local _, mine = ownNames() -- (3.0.0: towns and dungeons too, not only the cities and zones)
+	for i = 1, mine and #mine or 0 do list[#list + 1] = mine[i] end
+	for _, e in ipairs(Mod.nickList) do list[#list + 1] = e end
+	for _, p in ipairs(W.PLACES) do -- (what only the chat reader knew: Drive.Places)
+		for _, a in ipairs(p.aliases or {}) do if not byName[a] then list[#list + 1] = { a, p, nick = "any" } end end
 	end
 	for _, p in ipairs(W.PLACES) do
-		if not namesOf(p) then
-			for _, n in ipairs(p.names) do add(n, p) end
-		end
-	end
-	for _, p in ipairs(W.PLACES) do
-		if (p.kind == "city" or p.kind == "zone") and p.mapID and not namesOf(p) then
+		if (p.kind == "city" or p.kind == "zone") and p.mapID then
 			local info = C_Map and C_Map.GetMapInfo and W.Plain(call(C_Map.GetMapInfo, p.mapID))
 			if type(info) == "table" and str(info.name) then
 				answered = true
@@ -813,9 +1070,9 @@ local function namesOtherSide(run, list)
 	return false
 end
 
--- A name that came with 2.9.9: a new place's, or a raid's full name under its older place.
+-- A name that came with 2.9.9 or later: a new place's, a raid's full name under its older place, a nickname (W.NICKS).
 local RAIDS = { ["blackwing lair"] = true, ["ruins of ahnqiraj"] = true, ["temple of ahnqiraj"] = true, ["ahnqiraj temple"] = true }
-local function newName(e) return e[2].since == "2.9.9" or RAIDS[e[1]] == true end
+local function newName(e) return e.nick or e[2].r ~= nil or e[2].kind == "zone" and e[2].since ~= nil or RAIDS[e[1]] == true end
 
 -- The places a run of words names: by a whole name, else by its first letters (three; two in Chinese or Korean).
 -- (2.9.9) First letters an older name begins with stay that place's: "storm" is Stormwind, never a choice between it and the
@@ -829,15 +1086,16 @@ local function namedBy(run, list, out)
 			found = true
 		end
 	end
-	if found or ARTICLES[run] or run == "for" then return end -- ("ratchet for 5g": "for" is not the start of Forjaz)
+	out.whole = out.whole or found
+	if found or run == "the" then return end
 	local wide = run:byte(1) >= 227
 	if chars(run) < (wide and 2 or 3) or namesOtherSide(run, list) then return end
 	local older = run == "city" or not wide and chars(run) < 4
 	for _, e in ipairs(list) do
-		if not e[3] and not newName(e) and e[1]:sub(1, #run) == run and W.PlaceForMe(e[2]) then older = true break end
+		if not newName(e) and e[1]:sub(1, #run) == run and W.PlaceForMe(e[2]) then older = true break end
 	end
 	for _, e in ipairs(list) do
-		if not e[3] and e[1]:sub(1, #run) == run and W.PlaceForMe(e[2]) and not (older and newName(e)) then addOnce(out, e[2]) end
+		if e[1]:sub(1, #run) == run and W.PlaceForMe(e[2]) and not (older and newName(e)) then addOnce(out, e[2]) end
 	end
 end
 
@@ -846,7 +1104,7 @@ local function typoOf(run, list, out, best)
 	if run:find("[\128-\255]") then return best end
 	for _, e in ipairs(list) do
 		local name, p = e[1], e[2]
-		local limit = W.TyposAllowed(#name)
+		local limit = e.nick and 0 or W.TyposAllowed(#name)
 		if limit > 0 and W.PlaceForMe(p) then
 			local d = distance(run, name, limit)
 			if d <= limit then
@@ -862,11 +1120,12 @@ local function typoOf(run, list, out, best)
 end
 
 -- The place a typed line means, for this character's side. Returns the place; or nil and the places that fit equally
--- well (none: nothing fits), and always, third, the line without its lead-in words ("take me to").
+-- well (none: nothing fits; choices.whole: the words are a whole name of each, as "dm" is), and always, third, the line without its
+-- lead-in words ("take me to").
 -- whole: match the whole line only (the search box, where a driver's name may be typed).
-local function fromWords(text, whole)
+function W.PlaceFromWords(text, whole)
 	local words = {}
-	for w in text:gmatch("%S+") do words[#words + 1] = w end
+	for w in wordsOf(text):gmatch("%S+") do words[#words + 1] = w end
 	while not whole and words[1] and LEAD_INS[words[1]] do table.remove(words, 1) end
 	local line, n = table.concat(words, " "), #words
 	if n == 0 then return nil, {}, line end
@@ -877,9 +1136,14 @@ local function fromWords(text, whole)
 		local out = {}
 		for i = 1, n - size + 1 do namedBy(table.concat(words, " ", i, i + size - 1), list, out) end
 		if #out == 1 then return out[1], out, line end
+		if #out == 2 and out.whole and (num(call(UnitLevel, "player")) or 60) < 45 then out[1], out[2] = out[2], out[1] end -- (the one of their level first)
 		if #out > 1 then return nil, out, line end
 		-- (2.7.0) the whole line is exactly the other faction's own town: nothing fits, never a zone that shares a word
 		if size == n and namesOtherSide(line, list) then return nil, {}, line end
+		if size == n then -- (3.0.0)
+			local p = typedWhole(line)
+			if p and W.PlaceForMe(p) then return p, { p }, line end
+		end
 	end
 	-- then one typo pass
 	for size = n, shortest, -1 do
@@ -889,13 +1153,6 @@ local function fromWords(text, whole)
 		if #out > 1 then return nil, out, line end
 	end
 	return nil, {}, line
-end
-function W.PlaceFromWords(text, whole)
-	local typed, plain = wordsOf(text), plainWords(text)
-	local place, choices, line = fromWords(typed, whole)
-	-- only some of the accents typed ("Bahia del Botín"): the name without any
-	if not place and #choices == 0 and plain ~= typed and W.PlaceBox("Undercity") ~= "Undercity" then place, choices = fromWords(plain, whole) end
-	return place, choices, line
 end
 
 ---------------------------------------------------------------------------
@@ -909,7 +1166,7 @@ local NEAR = 0.08
 -- returned (a whole zone is not a summon spot). A 2.7.0 town counts by the same distance on its zone's map (p.at), never
 -- one of the other faction. old = true: the places with a map pin only, as before 2.7.6 (what a driver's own spot and a
 -- heard beacon are named by: those find a new town by yards, nearTown, on both sides of the wire). A 2.9.9 entrance
--- (W.DoorAt) only where nothing else is.
+-- (W.DoorAt) within its own yards, but in a city it is the city. (3.0.0) The second ways into the older dungeons too (SECOND), except for old = "before".
 local nearTown
 function W.PlaceAt(mapID, x, y, old)
 	mapID, x, y = num(mapID), num(x), num(y)
@@ -928,8 +1185,12 @@ function W.PlaceAt(mapID, x, y, old)
 			if d <= NEAR and (not bestD or d < bestD) and W.PlaceUsable(p) then best, bestD = p, d end
 		end
 	end
-	if best or old then return best end
-	best = W.DoorAt(mapID, x, y)
+	if not best and old ~= "before" then
+		best = secondDoor(mapID, x, y) -- (3.0.0)
+		best = best and exact(best)
+	end
+	if old then return best end
+	best = W.DoorAt(mapID, x, y) or best -- (3.0.0: its own yards before a town 110 yards off: the Shaper's Terrace, Marshal's Refuge)
 	if best then return best end
 	-- a new town whose zone map is not known (no p.at): its flight master's world position says
 	local cont, wx, wy = W.WorldPos(mapID, x, y)
@@ -1043,20 +1304,27 @@ end
 -- what it showed before); a town whose zone is not known here goes as the zone the player stands in when here is true (a
 -- driver's own beacon: what 2.6.5 sends), else "Unknown". name may be a W.PLACES entry. (2.9.9) From a driver standing at
 -- a new entrance goes exactly what 2.9.6 reads there (readHere), so for older copies nothing changes at all.
+-- (3.0.0) This client's own words for the zone are sent only where 2.9.6 could read them (it holds them against its own map's
+-- name): letters outside a to z are lost on the way, and "Dmmerwald" is no name in any language. Else the zone goes in English.
 local doorHere, readHere
+local function zoneWords()
+	local z = str(call(GetRealZoneText)) or str(call(GetZoneText))
+	if z and (z:find("[\128-\255]") or #z > 32) then return nil end
+	z = z and W.CleanDest(z) or ""
+	return z ~= "" and z or nil
+end
 function W.PlaceWire(name, here)
 	local p = name
 	if type(p) ~= "table" then p = exact(name) end
 	if type(p) ~= "table" or not p.since then return name end
-	if here and p.since == "2.9.9" then
+	if here and p.since ~= "2.7.0" then
 		local z -- (a zone by its text in this client's language: 2.9.6 checks it against the map's own name)
 		if p.r and doorHere() == p then
 			local name, at = readHere()
 			if not (at and at.kind == "zone" and at.since) then return name end
-			z = W.ZoneHere()
-		elseif p.kind == "zone" then
-			z = W.ZoneHere()
-			if (W.DestHere()) ~= p.name then z = nil end
+			z = zoneWords()
+		elseif p.kind == "zone" and (W.DestHere()) == p.name then
+			z = zoneWords()
 		end
 		if z then return z end
 	end
@@ -1097,14 +1365,20 @@ end
 -- "The Barrens" stays "The Barrens".
 -- (2.9.9) The same at a new entrance (W.DoorAt), from what an older copy reads there. "Undercity" said on the Undercity's
 -- own map is the city below the Ruins of Lordaeron: a 2.9.9 driver up there sends Tirisfal Glades' map (Net.Beacons).
--- A 2.9.9 zone named in a language other than English (W.ValidDest: its map's name here, or "Unknown") is told by its map.
+-- (3.0.0) What no text told (W.ValidDest: "Unknown") the map does: the city or zone it is. And a zone said at a second way into a
+-- dungeon of that zone (SECOND) is the dungeon: an older copy knows only the pin of the first.
 function W.PlaceFromBeacon(dest, mapID, x, y, side)
 	local p = exact(dest or "")
 	local door = W.DoorAt(mapID, x, y)
 	if door and door.under ~= mapID and (not p or p.name == door.wire or p.name == door.zone or p.name == door.also) then return door.name end
 	if p and p.kind ~= "zone" then return dest end
-	local zone = not p and mapID and (ZONE_OF[mapID] or (dest == nil or dest == "" or dest == "Unknown") and OLD_ZONE[mapID]) -- (a driver's own words stay)
-	if zone then dest, p = zone, exact(zone) end
+	local zone, told = zoneAt(mapID, x, y), p
+	if not p and zone then
+		if zone.kind ~= "zone" then return zone.name end
+		dest, p = zone.name, zone
+	end
+	local second = p and p == zone and secondDoor(mapID, x, y)
+	if second then return second end
 	local cont, wx, wy = W.WorldPos(mapID, x, y)
 	if not cont then return dest end
 	if side == nil and type(W.Faction) == "function" then
@@ -1113,7 +1387,7 @@ function W.PlaceFromBeacon(dest, mapID, x, y, side)
 	end
 	local town = nearTown(cont, wx, wy, side)
 	if not town then return dest end
-	if p and town.wire and W.NormPlace(town.wire) ~= W.NormPlace(p.name) then return dest end
+	if told and town.wire and W.NormPlace(town.wire) ~= W.NormPlace(told.name) then return dest end
 	return town.name
 end
 
@@ -1158,6 +1432,19 @@ function W.MyPosition()
 end
 local myPosition = W.MyPosition
 
+-- The same spot in the world's yards (W.WorldPos: the answer hangs on these three numbers alone). The last one is kept: a driver
+-- who waits stands still, and is asked where a hundred times a minute.
+local lastSpot = {}
+local function worldOf(mapID, x, y)
+	local l = lastSpot
+	if not (mapID and x and y) then return nil end
+	local game = type(C_Map) == "table" and C_Map.GetWorldPosFromMapPos or nil -- (who answers: another one is asked anew)
+	if l.cont and l.mapID == mapID and l.x == x and l.y == y and l.by == W.WorldPos and l.game == game then return l.cont, l.wx, l.wy end
+	local cont, wx, wy = W.WorldPos(mapID, x, y)
+	l.cont, l.wx, l.wy, l.mapID, l.x, l.y, l.by, l.game = cont, wx, wy, mapID, x, y, W.WorldPos, game
+	return cont, wx, wy
+end
+
 -- (2.9.9) The new place whose entrance the player stands at, or nil. Only on a map that has one is the position read, and once a
 -- frame there: every chat line asks, several times.
 local doorSpot, doorMap, doorTime
@@ -1191,15 +1478,21 @@ function W.DestHere()
 	return readHere()
 end
 
-function readHere()
+-- before = true (W.PlaceBefore): as 2.9.9 read it, with English texts, no second door, and a zone in this client's words.
+function readHere(before)
+	local function said(text) if before then return english(W.NormPlace(text)) end return exact(text) end
+	local pins = before and "before" or true
+	local p = not before and instanceHere() -- (3.0.0)
+	if p then return p.name, p end
 	local sub = str(call(GetSubZoneText))
-	local p = sub and exact(sub)
+	p = sub and said(sub) -- (3.0.0: in this client's own language too)
 	-- (a 2.9.9 place never by its subzone: "Ruins of Lordaeron" is the whole courtyard, and riders go by the position)
 	if p and p.kind ~= "zone" and not p.r then return p.name, p end
 	local mapID, x, y
+	local known = false -- x and y are read already
 	if W.MyPosition ~= myPosition then
 		mapID, x, y = W.MyPosition()
-		p = W.PlaceAt(mapID, x, y, true)
+		p = W.PlaceAt(mapID, x, y, pins)
 		if p then return p.name, p end
 	else
 		local CM = C_Map
@@ -1213,7 +1506,8 @@ function readHere()
 				local ok = px ~= nil
 				if not ok then ok, px, py = pcall(getXY, pos) end
 				if ok then
-					p = W.PlaceAt(mapID, num(px), num(py), true)
+					x, y, known = num(px), num(py), true
+					p = W.PlaceAt(mapID, x, y, pins)
 					if p then return p.name, p end
 				end
 			end
@@ -1221,22 +1515,20 @@ function readHere()
 	end
 	-- (2.7.0) a flight master's town (no map pin): the player's world position near its flight master, any language
 	do
-		local m, mx, my = W.MyPosition()
-		local wc, wx, wy = W.WorldPos(m, mx, my)
+		local m, mx, my = mapID, x, y
+		if not known then m, mx, my = W.MyPosition() end
+		local wc, wx, wy = worldOf(m, mx, my)
 		local oks, s = pcall(W.Faction) -- (never another faction's own town; no faction known: any)
 		local side = oks and (s == "H" or s == "A") and s or nil
 		local town = wc and (nearTown(wc, wx, wy, side) or nearOlderTown(wc, wx, wy, side)) or nil
 		if town then return town.name, town end
 	end
 	local zone = str(call(GetRealZoneText)) or str(call(GetZoneText))
+	-- (3.0.0) in any language of the game; a text no place has ("Caverns of Time") is told by the map, and never by its letters
+	p = zone and (said(zone) or not before and W.PlaceNamed(zone)) or zoneAt(mapID) -- ("Stratholme - Service Entrance", inside)
+	if p and before and not p.since and not (zone and said(zone)) then p = nil end -- (2.9.9 told only its own new zones by the map)
+	if p then return p.name, p end
 	if zone then
-		p = exact(zone)
-		local own = mapID and (ZONE_OF[mapID] or OLD_ZONE[mapID])
-		if not p and own then -- (2.9.9) the zone in this client's language, on its own map
-			local info = W.Plain(call(C_Map.GetMapInfo, mapID))
-			if type(info) == "table" and str(info.name) == zone then p = exact(own) end
-		end
-		if p then return p.name, p end
 		local clean = W.CleanDest(zone)
 		if clean ~= "" then return clean, nil end
 	end
@@ -1247,6 +1539,23 @@ function readHere()
 		if name and name ~= "" then return name, nil end
 	end
 	return "Unknown", nil
+end
+
+-- (3.0.0) What a copy of 2.9.9 says where the player stands, for a crew window that old: it holds a mate's place against its own
+-- words for the spot, and one place under two names would be two stations to it. older: the crew has a copy before 2.9.9 as well.
+function W.PlaceBefore(older)
+	local door = doorHere()
+	if door and not older and door.since ~= "3.0.0" then return door.name end -- (a door it does not know: as it reads the ground there)
+	local name, at = readHere(true)
+	if not (older and at and at.since) then return name end
+	local zone = at.kind == "zone" and W.CleanDest(str(call(GetRealZoneText)) or str(call(GetZoneText)) or "") or ""
+	return zone ~= "" and zone or W.PlaceWire(at, true)
+end
+
+-- (3.0.0) Whether a text is the game's own word for the zone the player is in: a driver who typed a zone Wuber has no place for stands there.
+function W.ZoneSaid(text)
+	local n = W.NormPlace(text)
+	return n ~= "" and n == W.NormPlace(str(call(GetRealZoneText)) or "")
 end
 
 -- Whether two destination names mean the same place ("UC" and "Undercity").
@@ -1266,12 +1575,13 @@ function W.HereIs(dest)
 	local p, at = exact(dest), exact(here)
 	if p and p.r and W.MyPosition then
 		local mapID, x, y = W.MyPosition()
-		if W.DoorAt(mapID, x, y, 40) == p then return true end
+		local door = W.DoorAt(mapID, x, y, 40)
+		if door and (door == p or door.main and W.SamePlace(door.main, dest)) then return true end -- (one spot, two names)
 	end
 	return at ~= nil and at.r ~= nil and W.SamePlace((readHere()), dest)
 end
 
--- (2.9.31) The yards between two spots of one map (0..1 each), or nil when the game can't say. 0, 0 is the game's own "not known".
+-- (3.0.0) The yards between two spots of one map (0..1 each), or nil when the game can't say. 0, 0 is the game's own "not known".
 function W.YardsApart(mapID, x, y, x2, y2)
 	x, y, x2, y2 = num(x), num(y), num(x2), num(y2)
 	if not (x and y and x2 and y2) or (x == 0 and y == 0) or (x2 == 0 and y2 == 0) then return nil end
@@ -1297,12 +1607,131 @@ function W.FarFrom(mapID, x, y)
 	return yards ~= nil and yards > W.TOWN_YARDS
 end
 
--- The zone the player is in ("The Barrens"), for the trip history. Never nil.
+-- The zone the player is in ("The Barrens"), for the trip history. Never nil. (3.0.0: on a client in another language the
+-- English name too, as every place is kept; the screens say it in the player's own, W.PlaceLabel.)
 function W.ZoneHere()
 	local zone = str(call(GetRealZoneText)) or str(call(GetZoneText))
-	zone = zone and W.CleanDest(zone)
-	if zone and zone ~= "" then return zone end
+	local clean = zone and W.CleanDest(zone) or ""
+	local p = zone and (ownNames() or not english(W.NormPlace(clean))) and exact(zone)
+	if p then return p.name end
+	if clean ~= "" and not zone:find("[\128-\255]") then return clean end
 	return (W.DestHere())
+end
+
+---------------------------------------------------------------------------
+-- (3.0.0) The letters of a name: which a driver may type, and what each looks like
+---------------------------------------------------------------------------
+
+-- A plain letter for each letter with marks and each Greek or Cyrillic one: what it looks like (Cyrillic "H" is "h", "P" is "p"), else
+-- what it sounds like. { the first code point, one for each from there on } (a space: no letter). The spam check and the comparing of
+-- names go by these; what is drawn and sent keeps its own letters.
+local LOOKS = {
+	{ 0xC0, "aaaaaaaceeeeiiiidnooooo ouuuuypsaaaaaaaceeeeiiiidnooooo ouuuuypyaaaaaaccccccccddddeeeeeeeeeegggggggghhhhiiiiiiiiiiiijjkkkllllllllllnnnnnnnnnoooooooorrrrrrssssssssttttttuuuuuuuuuuuuwwyyyzzzzzzs" },
+	{ 0x218, "sstt" },
+	{ 0x386, "a ehi o yoiabraezhoikamneonp etyoxyoiyaeniuabydeznoikluveonpcotuoxywiuouw" },
+	{ 0x401, "ehresiijlhhknyuabbrdexznnklmhonpctyfxuywwbbbeorabbrdexzuuklmhonpctyfxuywwbbbeoreehresiijlhhkuyu" },
+	{ 0x490, "rr" },
+	{ 0x1EA0, "aaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeeeeeeeeeeiiiioooooooooooooooooooooooouuuuuuuuuuuuuuyyyyyyyy" },
+}
+local LOOKS_TWO = { [0xC6] = "ae", [0xE6] = "ae", [0xDF] = "ss", [0x132] = "ij", [0x133] = "ij", [0x152] = "oe", [0x153] = "oe" }
+-- Chinese and Japanese signs that pass for a plain letter
+local LOOKS_FAR = { [0x4E01] = "t", [0x4E28] = "l", [0x53E3] = "o", [0x56D7] = "o", [0x5DE5] = "i", [0x30A8] = "i", [0x30ED] = "o" }
+local function look(code)
+	if LOOKS_TWO[code] then return LOOKS_TWO[code] end
+	for i = 1, #LOOKS do
+		local from, all = LOOKS[i][1], LOOKS[i][2]
+		if code >= from and code < from + #all then
+			local ch = all:sub(code - from + 1, code - from + 1)
+			return ch ~= " " and ch or nil
+		end
+	end
+end
+-- the small letter of a Greek or Cyrillic capital (the others look the same to look())
+local function small(code)
+	if code >= 0x410 and code <= 0x42F or code >= 0x391 and code <= 0x3AB then return code + 32 end
+	if code >= 0x400 and code <= 0x40F then return code + 80 end
+	if code >= 0x386 and code <= 0x38F then return code == 0x386 and 0x3AC or code <= 0x38A and code + 37 or code == 0x38C and 0x3CC or code + 63 end
+	return code
+end
+-- Chinese characters, Korean syllables, kana (without the sound marks and dots between them)
+local function farLetter(code)
+	return code >= 0x4E00 and code <= 0x9FA5 or code >= 0xAC00 and code <= 0xD7A3 or code >= 0x3041 and code <= 0x3093
+		or code >= 0x30A1 and code <= 0x30F6 or code == 0x30FC
+end
+
+-- The text with fn(letter, code point) for each whole UTF-8 letter (nil: left out). Half and overlong ones go.
+local function eachLetter(text, fn)
+	local out, i = {}, 1
+	while i <= #text do
+		local a, b, c, d = text:byte(i, i + 3)
+		local n = a < 128 and 1 or a >= 194 and a < 224 and 2 or a >= 224 and a < 240 and 3 or a >= 240 and a < 245 and 4 or 0
+		local ch = text:sub(i, i + n - 1)
+		local code
+		if n == 1 then code = a
+		elseif n > 1 and #ch == n and ch:find("^.[\128-\191]+$") then
+			code = n == 2 and (a - 192) * 64 + b - 128 or n == 3 and (a - 224) * 4096 + (b - 128) * 64 + c - 128
+				or (a - 240) * 262144 + (b - 128) * 4096 + (c - 128) * 64 + d - 128
+			if n == 3 and code < 0x800 or n == 4 and code < 0x10000 then code = nil end
+		end
+		if code then out[#out + 1] = fn(ch, code) end
+		i = i + (code and n or 1)
+	end
+	return table.concat(out)
+end
+
+-- a letter that can be seen: no control character, nothing invisible, nothing that turns the direction of a line
+local function seen(ch, code)
+	if code < 32 or code >= 0x7F and code < 0xA0 or code == 0xAD or code == 0x61C or code >= 0x2000 and code <= 0x206F or code == 0x3164
+		or code >= 0xD800 and code <= 0xF8FF or code >= 0xFE00 and code <= 0xFE0F or code == 0xFEFF then return nil end
+	return ch
+end
+-- what a typed service name may have: letters of any script the game's fonts have, digits, spaces, ' and -
+local function typed(ch, code)
+	if code < 128 then return ch:find("[%w '%-]") and ch or nil end
+	if code == 0xA0 or code == 0x3000 then return " " end
+	return (look(code) or farLetter(code)) and ch or nil
+end
+local function asDrawn(ch, code)
+	if code < 128 then return ch:lower() end
+	return look(code) or LOOKS_FAR[code] or ch
+end
+local function asSmall(_, code)
+	if code < 128 then return string.char(code):lower() end
+	code = small(code)
+	return look(code) or LOOKS_FAR[code] or ""
+end
+
+-- Whether two names pass for the same: the letters by what they look like ("Aнita" with a Cyrillic H-shape, "Björn" and "Bjorn", l, I and 1,
+-- o and 0, rn and m), as they stand and as small letters; spaces, ' and - count for nothing.
+local looked, lookedN = {}, 0
+local function lookOf(name)
+	local hit = looked[name]
+	if not hit then
+		hit = {}
+		for i, fn in ipairs({ asDrawn, function(ch, code) return code >= 128 and farLetter(code) and not LOOKS_FAR[code] and ch or asSmall(ch, code) end }) do
+			hit[i] = eachLetter(name, fn):gsub("[^%w\128-\255]", ""):gsub("0", "o"):gsub("[1i]", "l"):gsub("rn", "m"):gsub("vv", "w")
+		end
+		if lookedN >= 1000 then looked, lookedN = {}, 0 end
+		looked[name], lookedN = hit, lookedN + 1
+	end
+	return hit
+end
+-- title: as W.CleanService gives it. One of 24 bytes or more may be cut: then the beginning of the name is enough.
+function W.SameLook(title, name)
+	if type(title) ~= "string" or type(name) ~= "string" then return false end
+	local cut, a, b = #title >= 24, lookOf(title), lookOf(name)
+	if a[1] == "" then return false end
+	for i = 1, 2 do
+		for j = 1, 2 do
+			if a[i] == b[j] or cut and a[i] ~= "" and b[j]:sub(1, #a[i]) == a[i] then return true end
+		end
+	end
+	return false
+end
+-- ... and whether a text has a name in it, so
+function W.HasLook(text, name)
+	text, name = lookOf(text), lookOf(name)
+	return #name[1] >= 3 and (text[1]:find(name[1], 1, true) or text[2]:find(name[2], 1, true)) ~= nil
 end
 
 ---------------------------------------------------------------------------
@@ -1348,7 +1777,8 @@ local function spamReason(text, sentence, own)
 	if type(WD) ~= "table" or type(WD.BLOCKED) ~= "table" or type(WD.ANYWHERE) ~= "table" or type(WD.ALLOWED_PLACES) ~= "table" then return "word" end
 	local raw = W.Plain(text)
 	if raw == nil or raw == "" then return nil end
-	local low = tostring(raw):lower()
+	-- (3.0.0) a service name by what its letters look like: "g\195\182ld" and one with a Cyrillic o are "gold"
+	local low = sentence and tostring(raw):lower() or eachLetter(tostring(raw), asDrawn)
 	for _, w in ipairs(W.Words.ANYWHERE) do
 		if low:find(w, 1, true) then return "link" end
 	end
@@ -1379,7 +1809,7 @@ local function spamReason(text, sentence, own)
 	end
 	for token in low:gmatch("[^%s'%-]+") do
 		if isSpamWord(set, token) then return "word" end
-		if #token == 1 then singles = singles + 1 end
+		if sentence and #token == 1 then singles = singles + 1 end
 		if #token <= 2 then
 			run, runCount = run .. token, runCount + 1
 		elseif endRun() then
@@ -1387,6 +1817,10 @@ local function spamReason(text, sentence, own)
 		end
 	end
 	if endRun() then return "word" end
+	if not sentence then
+		-- (plain letters that stand alone; short words of one Cyrillic letter are words)
+		for word in tostring(raw):gsub("[^%w\128-\255]", " "):gmatch("%S+") do if #word == 1 then singles = singles + 1 end end
+	end
 	if singles >= 2 then return "letters" end
 	local joined = low:gsub("[%s'%-]", "")
 	if isSpamWord(set, joined) then return "word" end
@@ -1398,7 +1832,14 @@ end
 -- saved" or "a summon to Booty Bay" has short words on purpose. The names a sentence carries
 -- (driver, service, place) still go through the word list; "Goldshire" and "Marigold" pass.
 function W.SpamReason(text)
-	return spamReason(text, false)
+	local why = spamReason(text, false)
+	if why then return why end
+	-- (3.0.0) and what is left of it to show; "letters" too for scripts that no one font of the game has together
+	local raw = W.Clean(W.Plain(text) or "", 96)
+	local s = eachLetter(raw, typed)
+	if s ~= raw then why = spamReason(s, false) end
+	if not why and s:find("[\128-\255]") and not W.Locale.OneFont(s) then why = "letters" end
+	return why
 end
 
 -- own = true: the driver's OWN advert line or message (W.Words.ALLOWED_OWN words, "WTS", pass there).
@@ -1408,94 +1849,89 @@ function W.SentenceSpam(text, own)
 	return why
 end
 
--- (2.9.13) What a D says for a driver who set no service name: the plain English letters of the character's name ("Bjrn" of Björn),
--- "Driver" when none are left. Every release sends it so and shows no more than that, so it stays so on the wire (Net.Beacons);
--- who hears it gets the whole name back, which they know from the game (W.CleanService).
-function W.PlainName(service)
-	if type(service) ~= "string" or not service:find("[\128-\255]") then return service end
-	local s = W.CleanDest(service)
+-- What is left of a character's name in plain English letters ("Bjrn" of Björn), "Driver" when none are: until 3.0.0 a driver
+-- who set no service name was shown by that, and older copies still show it.
+function W.PlainName(name)
+	if type(name) ~= "string" or not name:find("[\128-\255]") then return name end
+	local s = W.CleanDest(name)
 	return s ~= "" and s or "Driver"
-end
-
--- The whole UTF-8 letters of a text: half ones, control characters and what is invisible or turns the direction of a line go.
-local function wholeLetters(text)
-	local out, i = {}, 1
-	while i <= #text do
-		local a, b, c, d = text:byte(i, i + 3)
-		local n = a < 128 and 1 or a >= 194 and a < 224 and 2 or a >= 224 and a < 240 and 3 or a >= 240 and a < 245 and 4 or 0
-		local ch = text:sub(i, i + n - 1)
-		local code = -1
-		if n == 1 then code = a
-		elseif n > 1 and #ch == n and ch:find("^.[\128-\191]+$") then
-			code = n == 2 and (a - 192) * 64 + b - 128 or n == 3 and (a - 224) * 4096 + (b - 128) * 64 + c - 128
-				or (a - 240) * 262144 + (b - 128) * 4096 + (c - 128) * 64 + d - 128
-			if n == 3 and code < 0x800 or n == 4 and code < 0x10000 then code = -1 end
-		end
-		if code >= 32 and not (code >= 0x7F and code < 0xA0) and code ~= 0xAD and code ~= 0x61C and not (code >= 0x2000 and code <= 0x206F)
-			and code ~= 0x3164 and not (code >= 0xD800 and code <= 0xF8FF) and not (code >= 0xFE00 and code <= 0xFE0F) and code ~= 0xFEFF then
-			out[#out + 1] = ch
-		end
-		i = i + (code >= 0 and n or 1)
-	end
-	return table.concat(out)
 end
 
 -- A character's own name as the title of their row: whole, in whatever letters it is written (one in plain letters as before)
 local function ownName(name)
 	name = str(name) or ""
 	if name:find("[\128-\255]") then
-		local s = wholeLetters(W.CleanName and W.CleanName(name) or W.Clean(name, 60))
+		local s = eachLetter(W.CleanName and W.CleanName(name) or W.Clean(name, 60), seen)
 		if s:find("[%w\128-\255]") then return s end
 	end
 	local s = W.CleanDest(name)
 	return s ~= "" and s or "Driver"
 end
 
--- A driver's service name as riders may see it: letters, digits, spaces, ' and -, at most
--- 24 characters; a spammy one (W.SpamReason) or an empty one becomes `fallbackName` (the
--- driver's full name, 2.9.13: whole, also when `text` is what W.PlainName leaves of it). Returns the name, and the reason
--- when it was refused.
+-- What a message says for my service name: a typed one as it is; my character's name, when I set none, as every release sends it
+-- (W.PlainName: byte for byte the same; who hears it knows the whole name from the game and shows that, W.CleanService).
+function W.ServiceWire(service)
+	if type(service) ~= "string" or not service:find("[\128-\255]") then return service end
+	local mine = ownName(W.Me())
+	if service == mine or service == W.Clean(mine, 32):gsub(" $", "") then return W.PlainName(mine) end
+	return service
+end
+
+-- A driver's service name as riders may see it: letters (3.0.0: of every script the game's fonts have), digits, spaces, ' and -, at
+-- most 24 of them and 32 bytes; a spammy one (W.SpamReason) or an empty one becomes `fallbackName` (the driver's full name: whole,
+-- also when `text` is what W.PlainName leaves of it). Returns the name, and the reason when it was refused.
 function W.CleanService(text, fallbackName)
 	local raw = W.Clean(W.Plain(text) or "", 96)
 	local why = W.SpamReason(raw)
-	local s = raw:gsub("[^%w '%-]", ""):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
-	s = W.Clean(s, 24):gsub(" $", "")
+	local s = eachLetter(raw, typed):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
+	local n, whole = 0, s
+	s = W.Clean(s, 32):gsub("[%z\1-\127\194-\244][\128-\191]*", function()
+		n = n + 1
+		return n > 24 and "" or nil
+	end):gsub(" $", "")
 	if why or s == "" then return ownName(fallbackName), why end
 	if fallbackName then
 		local sent = W.PlainName(fallbackName)
 		if s == sent or #sent > 24 and s == W.Clean(sent, 24):gsub(" $", "") then return ownName(fallbackName), nil end
 	end
+	-- (3.0.0) the cut may end in the middle of a word: what is shown is checked too
+	if s ~= whole and W.SpamReason(s) == "word" then return ownName(fallbackName), "word" end
 	return s, nil
 end
 
--- A driver's destination as riders may see it: a known place (any of its names, compared
--- through W.NormPlace) shows as that place's name; the name of the driver's own map
--- (C_Map.GetMapInfo(mapID).name) shows as itself; anything else shows as the place at the
--- driver's position (W.PlaceAt), or "Unknown". Never free text.
+-- A driver's destination as riders may see it: never free text, always a place Wuber knows (or this client's own name for a map
+-- that is none). In this order: the text is a place's English name or nickname; the place at the driver's position (W.PlaceAt)
+-- when the text is a zone or nothing known; the place it names in another language (exact); this client's own name for the
+-- driver's map; a known place among the text's words (W.PlaceNamed), on that map only; the city or zone the map is; "Unknown".
 -- Returns the name to show, and whether the text passed (so it may be whispered as is).
 function W.ValidDest(dest, mapID, x, y)
 	local d = W.CleanDest(dest)
-	if d ~= "" then
-		local p = exact(d)
-		if p then return p.name, true end
-	end
+	local p = d ~= "" and english(W.NormPlace(d)) or nil
+	if p then return p.name, true end
+	p = d ~= "" and exact(d) or nil
 	mapID = num(mapID)
-	if mapID and mapID > 0 then
-		if d ~= "" and type(C_Map) == "table" then
-			local info = W.Plain(call(C_Map.GetMapInfo, mapID))
-			local name = type(info) == "table" and str(info.name) or nil
-			if name then
-				local n, nd = W.NormPlace(name), W.NormPlace(d)
-				if n ~= "" and (n == nd or n == "the " .. nd or nd == "the " .. n) then
-					local clean = W.CleanDest(name)
-					if clean ~= "" then return clean, true end
-				end
-			end
-		end
-		local p = W.PlaceAt(mapID, x, y, true)
-		if p then return p.name, false end
+	if not (mapID and mapID > 0) then
+		p = p or W.PlaceNamed(d)
+		return p and p.name or "Unknown", p ~= nil and exact(d) == p
 	end
-	return "Unknown", false
+	if not p or p.kind == "zone" then
+		local at = W.PlaceAt(mapID, x, y, true)
+		if at and (not p or at.zone == p.name) then return at.name, p ~= nil end
+	end
+	if p then return p.name, true end
+	local here = zoneAt(mapID, x, y)
+	if d ~= "" and not here and type(C_Map) == "table" then
+		local info = W.Plain(call(C_Map.GetMapInfo, mapID))
+		local name = type(info) == "table" and str(info.name) or nil
+		local n, nd = W.NormPlace(name), W.NormPlace(d)
+		if n ~= "" and (n == nd or n == "the " .. nd or nd == "the " .. n) then
+			local clean = W.CleanDest(name)
+			if clean ~= "" then return clean, true end
+		end
+	end
+	p = W.PlaceNamed(d)
+	if p and (not here or p == here or p.zone == here.name or p.wire == here.name or here.zone == p.name) then return p.name, false end
+	return here and here.name or "Unknown", false
 end
 
 ---------------------------------------------------------------------------
@@ -1661,13 +2097,12 @@ function W.TravelSaved(dest)
 	return math.floor(math.min(seconds, 2400) + 0.5), how
 end
 
--- Seconds of the player's time in copper, at "My time is worth" (W.db.timeValue, copper an
--- hour; 10g/h by default). Rounded to whole silver from 1g up.
+-- Seconds of the player's time in copper, at 10g an hour (3.0.0: the same for everybody, no setting). Rounded to
+-- whole silver from 1g up.
 function W.TimeValue(seconds)
 	seconds = num(seconds)
 	if not seconds or seconds <= 0 then return 0 end
-	local rate = num(W.db and W.db.timeValue) or 100000
-	local v = seconds * rate / 3600
+	local v = seconds * 100000 / 3600
 	if v >= 10000 then return math.floor(v / 100 + 0.5) * 100 end
 	return math.floor(v + 0.5)
 end
@@ -1695,7 +2130,7 @@ local function nearestKnown(nodes, side, cont, x, y)
 	return id, best
 end
 
--- The destination's own flight points this side can use, else the one nearest to it.
+-- The destination's own flight points this side can use, else the nearest to it that a flight goes to.
 local function goals(data, side, place, cont, x, y)
 	local function mine(n) return type(n) == "table" and type(n[5]) == "string" and n[5]:find(side, 1, true) ~= nil end
 	local out = {}
@@ -1705,7 +2140,7 @@ local function goals(data, side, place, cont, x, y)
 	if out[1] then return out, true end
 	local best, pick
 	for id, n in pairs(data.nodes) do
-		if mine(n) and n[2] == cont then
+		if mine(n) and n[2] == cont and W.FLY.Linked(id, side) then
 			local dx, dy = x - n[3], y - n[4]
 			local d = dx * dx + dy * dy
 			if not best or d < best or (d == best and id < pick) then best, pick = d, id end

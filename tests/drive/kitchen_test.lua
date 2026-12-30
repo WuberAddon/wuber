@@ -39,7 +39,7 @@ local function rideScene(opts)
 			return true
 		end
 	end
-	-- R field 6 (Net.Raincheck/Requests hand it to the engine as ride.version)
+	-- R field 6 (Net.Requests hands it to the engine as ride.version)
 	local engine = cs[1].W.Drive.ENGINE
 	local onRequest = engine.onRequest
 	engine.onRequest = function(x)
@@ -84,7 +84,7 @@ end)
 test("drive.kitchen: the phases in order from the facts; only the network driver's window sends G", function()
 	local w, ana, bea, cal, r, sent, c = rideScene()
 	eq(c.state, "joined", "the rider joined")
-	ana.W.Drive.SetOpt("takeNextRider", false) -- (the facts are said by hand: with it on, a CAST with no real cast is taken back)
+	ana.W.Drive.CastWatch = function() end -- stub: (the facts are said by hand: a CAST with no real cast would be taken back)
 	eq(phases(sent[ana]), "q", "in the group: q")
 	local q = sent[ana][1]
 	eq(q[1], c.wuberRide, "ride id") eq(q[2], c.wuberBuyer, "the buyer") eq(q[4], 0, "tapped") eq(q[5], 2, "need")

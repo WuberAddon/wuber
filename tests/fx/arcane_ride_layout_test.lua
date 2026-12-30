@@ -1,7 +1,6 @@
--- The arcane fx on the rider's ride page lie clear of the page: the summoning circle, the rift, the hourglass, the
--- portal key (the step-bar tether left in 2.6.0) are each wholly inside or wholly clear of every other box (no "half over" from the
--- layout checker), never over the dark header bar or the route chip on it, and the rift plays only when the portal
--- opens while the page watches (not again on a page built at the portal, as after a /reload).
+-- The moving picture on the rider's ride page lies clear of the page: the portal (3.0.0; it was a circle, a rift, an hourglass and a key)
+-- is wholly inside or wholly clear of every other box (no "half over" from the layout checker), never over the header row, and it opens
+-- while the page watches, but is simply open on a page built at the portal, as after a /reload.
 -- Judged with the layout checker's own engine (tests/layout/engine.lua), at the hosted sweep's 1920x1080.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
@@ -36,9 +35,6 @@ local function fxProblems(c)
 	return bad
 end
 
--- the pieces each state shows (no tether since 2.6.0)
-local WANT = { accepted = { "glass" }, ingroup = { "glass" }, summoning = { "circle" }, portal = { "circle", "key" } }
-
 for _, state in ipairs({ "accepted", "ingroup", "summoning", "portal" }) do
 	test("fx.arcane ride page (" .. state .. "): no fx frame half over another box", function()
 		local w, c, untag = setup()
@@ -47,29 +43,30 @@ for _, state in ipairs({ "accepted", "ingroup", "summoning", "portal" }) do
 		untag()
 		local s = c.W.UI.state.screens.found
 		ok(s and H.visible(s.frame), "the ride page shows")
-		local want = WANT[state]
-		for _, k in ipairs(want) do ok(s[k] and H.visible(s[k]), state .. ": the " .. k .. " shows (mode " .. tostring(c.W.FX.Mode()) .. ")") end
+		ok(s.portal and H.visible(s.portal), state .. ": the portal shows (mode " .. tostring(c.W.FX.Mode()) .. ")")
 		local bad = fxProblems(c)
 		eq(#bad, 0, "fx frames half over the page:\n  " .. table.concat(bad, "\n  "))
 		T.clean(w)
 	end)
 end
 
-test("fx.arcane ride page: the rift tears open when the portal opens on the page, not on a page built at the portal", function()
+test("fx.arcane ride page: the portal opens on the page that watches, and is open at once on a page built at the portal", function()
 	local w, c, untag = setup()
 	untag()
 	ride(w, c, "ingroup")
-	local s = c.W.UI.state.screens.found
-	local p0 = c.W.FX.Stats().playing
-	ride(w, c, "portal", 0.2) -- (the rift is a 1.6 s one-shot)
-	eq(s.riftFor, "fxride", "the rift is marked for this ride")
-	ok(c.W.FX.Stats().playing > p0, "the rift plays as the portal opens (mode " .. tostring(c.W.FX.Mode()) .. ", playing " .. tostring(p0) .. " -> " .. tostring(c.W.FX.Stats().playing) .. ")")
+	local p = c.W.UI.state.screens.found.portal
+	local shut = p.swirl:GetWidth()
+	ride(w, c, "portal", 0.1)
+	local soon = p.swirl:GetWidth()
+	w:advance(3)
+	local open = p.swirl:GetWidth()
+	ok(open > shut + 20, "it is wider once it is open: " .. shut .. " -> " .. open)
+	ok(soon < open - 5, "and gets there step by step (mode " .. tostring(c.W.FX.Mode()) .. ", after a tenth of a second " .. soon .. ")")
 	T.clean(w)
 	local w2, c2, untag2 = setup()
 	untag2()
-	ride(w2, c2, "portal", 0.2) -- the first thing the page sees is the open portal (a /reload)
-	local s2 = c2.W.UI.state.screens.found
-	eq(s2.riftFor, nil, "no rift on a page that opens at the portal")
-	eq(c2.W.FX.Stats().playing, 0, "nothing plays on a page that opens at the portal")
+	ride(w2, c2, "portal", 3) -- the first thing the page sees is the open portal (a /reload)
+	local p2 = c2.W.UI.state.screens.found.portal
+	ok(math.abs(p2.swirl:GetWidth() - open) < 6, "a page that opens at the portal shows it open: " .. p2.swirl:GetWidth())
 	T.clean(w2)
 end)

@@ -2,9 +2,9 @@
 -- Purpose: A second way for riders and drivers to meet when the first channel names do not work (2.9.9): the game asks for a
 --   password, takes no join, or brings nothing back. The names of the walk (Net.Channels, Net.ChannelSlots) stay as they are
 --   and come first; beside them there are hundreds of "stops" (WuberStopH17):
---   * A driver whose own walk met a name that is locked, refused or silent holds up to K.POSTS stops, drawn by chance. Also one
---     who has been open K.IDLE_AFTER s without a paid ride, K.POSTS_IDLE of them: a name that works for the driver may
---     not work for a new rider.
+--   * An open driver holds K.POSTS_OPEN stops, drawn by chance, for her whole shift (3.0.0): a name that works for the driver may
+--     not work for a new rider, and only the rider can see that. One whose own walk met a name that is locked, refused or silent
+--     holds up to K.POSTS. A /reload keeps them (leftovers).
 --   * A rider who lists nobody looks at stops, one after another, up to K.AT_ONCE at a time: join, one question, K.ANSWER s,
 --     leave. One who lists drivers and still has no ride after K.ROUND_AFTER s looks at K.ROUND of them, once in
 --     K.ROUND_REST s, while her window is open (K.ROUND_ASKED the first time, if she asked for a ride and nobody accepted).
@@ -23,10 +23,11 @@
 -- Internals: S (this session's state), held (the stops this client is in or joining), draw, join, ask, leave, judge, needPosts,
 --   lookPace, step
 -- Uses: Net.Base (now, fb, NETK, holdGameNumbers, leaveOurs, myKey), Net.Channels, Net.ChannelSlots
--- Later: Net.Beacons (qArgs, heardWhisperPing), Net.Rides (W.LetDown), Net.Transport (W.SendChannelOn, W.SendTo), Net.Discovery (capLeft)
--- Events: On PLAYER_ENTERING_WORLD, Listen RIDE, Listen DRIVE_PAID, Listen DRIVE_RAID_DONE, login; fires (none)
+-- Later: Net.Beacons (qArgs, heardWhisperPing), Net.Rides (W.LetDown), Net.Transport (W.SendChannelOn, W.SendTo), Net.Discovery (capLeft),
+--   Net.Vig (askedAt)
+-- Events: On PLAYER_ENTERING_WORLD, Listen RIDE, login; fires (none)
 -- Standalone: no
--- Test: tests/v297/spread_test.lua (and spread_mend_test, spread_late_test, spread_share_test, spread_used_test)
+-- Test: tests/v297/spread_test.lua (and spread_mend_test, spread_late_test, spread_share_test, spread_used_test, spread_open_test)
 -- From: new in 2.9.9
 
 local _, W = ...
@@ -42,8 +43,7 @@ local K = {
 	DAYS = 25,           -- the numbers of this many days differ
 	DAY_FROM = 32400,    -- s after midnight UTC at which the day changes (09:00: a quiet hour in Europe and in America)
 	POSTS = 6,           -- stops a driver holds while the first names do not work for them
-	POSTS_IDLE = 3,      -- ... and when only K.IDLE_AFTER is the reason
-	IDLE_AFTER = 1200,   -- s open without a paid ride
+	POSTS_OPEN = 3,      -- stops every other open driver holds, from the start of the shift
 	-- { joins of this kind so far, s to the next }: the first line that is not over yet counts; from the start after K.CALM s
 	POST_GAP = { { 30, 3 }, { 60, 10 }, { 1e18, 30 } },
 	PROVE_FIRST = 45,    -- s after a stop's first echo a driver asks there again ...
@@ -133,8 +133,8 @@ local function fresh()
 		restUntil = -1e9, rest = K.REST, slow = 1, noJoins = 0, takes = 0,
 		lastJoin = -1e9, loadAt = -1e9, paused = false,
 		quietUntil = -1e9,  -- the game held a question back: none on any stop before this
-		openAt = nil,       -- a driver: since when open; paidAt: the last paid ride
-		paidAt = -1e9, troubleAt = -1e9, meets = 0, meetAt = -1e9,
+		openAt = nil,       -- a driver: since when open
+		troubleAt = -1e9, meets = 0, meetAt = -1e9,
 		uiAt = nil,         -- a rider: since when the window is open
 		noneAt = nil,       -- ... and lists nobody
 		listAt = nil,       -- ... or somebody
@@ -281,10 +281,7 @@ end
 local function needPosts(t)
 	if not S.openAt then return 0 end
 	if driverTrouble(t) then S.troubleAt = t end
-	if t - S.troubleAt < K.TROUBLE_KEEP then return K.POSTS end
-	local from = math.max(S.openAt, S.paidAt)
-	if t - from >= K.IDLE_AFTER then return K.POSTS_IDLE end
-	return 0
+	return t - S.troubleAt < K.TROUBLE_KEEP and K.POSTS or K.POSTS_OPEN
 end
 
 local function listsAnyone()
@@ -374,12 +371,13 @@ local function join(post, ring)
 	return true
 end
 
-local function leave(e, l)
+-- why: for the log; most are the end of a short look
+local function leave(e, l, why)
 	local t = now()
 	if e.leaveAt and t - e.leaveAt < K.STUCK then return end
 	e.leaveAt, S.leftAt = t, t
 	S.sweepAt = S.sweepAt or t + 30 -- (a join may still come in, late)
-	if BaseMod.leaveOurs(e.name) then S.stats.leaves = S.stats.leaves + 1 end
+	if BaseMod.leaveOurs(e.name, why or "a-short-look-is-over") then S.stats.leaves = S.stats.leaves + 1 end
 	if not (listed())[l] then S.held[l] = nil end
 end
 
@@ -388,7 +386,7 @@ local function failed(e, l, why)
 	S.bad[l] = now() + K.BAD_KEEP
 	S.stats[why] = S.stats[why] + 1
 	judge(false, nil, e.good and e.ring == S.ring)
-	leave(e, l)
+	leave(e, l, why == "silent" and "my-messages-did-not-come-back" or why == "locked" and "somebody-locked-it" or "the-game-does-not-let-me-in")
 end
 
 local DIGITS = "0123456789abcdefghijklmnopqrstuvwxyz"
@@ -524,7 +522,7 @@ local function dropAll()
 end
 
 -- The drivers met on a stop: not known before, their own whisper came after a question of ours there, and nobody asked them by
--- whisper.
+-- whisper. (A D that came for a question for their VIG proof changes neither of these: Net.Beacons heardBeacon.)
 local function noteMet(t)
 	if next(S.ids) == nil then return end
 	local from, asked = t, BaseMod.fb.qAt
@@ -538,13 +536,16 @@ local function noteMet(t)
 	end
 end
 
--- (a /reload, or a client that ended in the middle: a stop still in the game's list that nobody holds is left)
+-- (a /reload, or a client that ended in the middle: a stop still in the game's list that nobody holds is left. 3.0.0: an open
+-- driver who is in one of today's keeps it as hers, up to K.POSTS_OPEN: no leave and no new join for a /reload)
 local function leftovers(list)
 	S.sweepAt = now() - (S.leftAt or -1e9) < 30 and now() + 30 or nil
 	for l in pairs(list) do
 		if not S.held[l] and Mod.isName(l) then
-			S.held[l] = { name = l, place = 0, day = -1, joinAt = now(), inAt = now() }
-			leave(S.held[l], l)
+			local i, t = Mod.placeOf(l), now()
+			local hers = driving() and lower(Mod.Name(i)) == l and (S.bad[l] or -1e9) < t and count(true) < K.POSTS_OPEN and isIn(l)
+			S.held[l] = { name = l, place = hers and i or 0, day = hers and Mod.day() or -1, post = hers or nil, joinAt = t, inAt = t }
+			if not hers then leave(S.held[l], l, "left-over-from-before") end -- (one kept is asked once, as a new stop is)
 		end
 	end
 end
@@ -588,11 +589,11 @@ function Mod.tick()
 	for l, e in pairs(S.held) do
 		if e.post and not e.leaveAt then
 			if e.day ~= day then
-				if posts >= want or t - (S.dayAt or t) >= 120 then leave(e, l) end -- (yesterday's number: once today's are held)
+				if posts >= want or t - (S.dayAt or t) >= 120 then leave(e, l, "the-names-of-a-new-day") end -- (yesterday's number: once today's are held)
 				S.dayAt = S.dayAt or t
 			elseif posts > want then
 				posts = posts - 1
-				leave(e, l)
+				leave(e, l, "fewer-names-are-needed")
 			end
 		end
 	end
@@ -601,7 +602,7 @@ function Mod.tick()
 	-- (the player joined channels of their own meanwhile: a stop gives its place back)
 	local _, n = listed()
 	if n > (ChanMod.limit and ChanMod.limit() or 18) + 2 - K.FREE then
-		for l, e in pairs(S.held) do if not e.leaveAt then leave(e, l) break end end
+		for l, e in pairs(S.held) do if not e.leaveAt then leave(e, l, "the-player-needs-the-room") break end end
 	end
 	for l, e in pairs(S.held) do step(e, l, t, list) end
 	noteMet(t)
@@ -613,7 +614,7 @@ function Mod.tick()
 		elseif want == K.POSTS and firstHand() < K.MEET then
 			if since >= lineOf(K.MEET_GAP, S.meets) and count(false) < 1 and join(false, S.ring) then S.meets = S.meets + 1 end
 		end
-	elseif pace and since >= pace and (S.roundLeft > 0 and next(S.held) == nil or S.roundLeft == 0 and count(false) < K.AT_ONCE) then
+	elseif pace and since >= pace and (S.roundLeft > 0 and count(false) == 0 or S.roundLeft == 0 and count(false) < K.AT_ONCE) then
 		local mix = lineOf(S.ring == 1 and K.MIX or K.MIX_WIDE, S.looks)
 		if join(false, S.ring + mix[S.looks % #mix + 1]) then
 			S.looks = S.looks + 1
@@ -636,6 +637,7 @@ function Mod.heard(kind, addr, key, f, chanName, localID)
 	local ver = id and type(f[7]) == "string" and W.Clean(f[7], 12) or ""
 	local B = W.Mod("Net.Beacons")
 	if ver == "" or key == BaseMod.myKey() or type(B.heardWhisperPing) ~= "function" then return true end
+	if select(2, B.claimType(f[9])) then return true end -- (3.0.0: of another realm type: no whisper gets there)
 	local t, last, d = now(), S.answered[key] or -1e9, W.drivers[key]
 	if t - last < (type(d) == "table" and not d.told and K.SAME_DRIVER or K.SAME_RIDER) then return true end
 	-- (they asked me by whisper lately, after my last answer here, which is on that record too: they know me, and get my word there)
@@ -730,7 +732,7 @@ end
 -- riders on the name do (each asked once when they came, so the questions heard lately say how many there are).
 function Mod.asked(addr, key, f)
 	if not Mod.on() or driving() or type(key) ~= "string" or S.passing[key] then return end
-	if type(f) ~= "table" or type(f[8]) ~= "string" or not f[8]:match("^%w%w%w%w$") then return end
+	if type(f) ~= "table" or type(f[8]) ~= "string" or not f[8]:match("^%w%w%w%w$") or select(2, W.Mod("Net.Beacons").claimType(f[9])) then return end
 	local fb, NETK, D, t = BaseMod.fb, BaseMod.NETK, W.Mod("Net.Discovery"), now()
 	if not S.askers[key] then S.nAskers = S.nAskers + 1 end
 	if S.nAskers > 300 then S.askers, S.nAskers = {}, 1 end
@@ -743,12 +745,12 @@ function Mod.asked(addr, key, f)
 	S.passing[key] = true
 	W.After(K.PASS_MIN + chance() * (K.PASS_MAX - K.PASS_MIN), function()
 		S.passing[key] = nil
-		local names, t2 = {}, now()
+		local names, size, t2 = {}, 1 + 1 + #tostring(W.PROTO), now()
 		for k, at in pairs(S.met) do
 			local d = W.drivers[k]
 			if t2 - at < K.PASS_KEEP and k ~= key and type(d) == "table" and not d.told and d.state ~= "paused" and d.via ~= "CHANNEL"
-				and not W.IsHidden(k) and #names < NETK.GOSSIP_NAMES then
-				names[#names + 1] = d.name
+				and not W.IsHidden(k) and #names < NETK.GOSSIP_NAMES and size + 1 + #d.name <= NETK.MAX_BYTES then -- (a name cut short is nobody's)
+				names[#names + 1], size = d.name, size + 1 + #d.name
 			end
 		end
 		if #names == 0 or D.capLeft(fb.kSent, t2, NETK.GOSSIP_CAP) <= 0 then return end
@@ -771,6 +773,4 @@ function Mod.reset() S = fresh() end -- (tests)
 
 W.On("PLAYER_ENTERING_WORLD", function() S.loadAt = now() end)
 W.Listen("RIDE", function(r) if type(r) == "table" then S.rideAt = r.acceptedAt and -1e9 or now() end end)
-W.Listen("DRIVE_PAID", function() S.paidAt = now() end)
-W.Listen("DRIVE_RAID_DONE", function() S.paidAt = now() end)
 W.OnLogin(function() W.Every(1, function() W.Safe("channel spread", Mod.tick) end) end)

@@ -12,7 +12,7 @@
 -- Returns install(L, W): adds the screens, returns the ids it added.
 local X = {}
 
-X.TITLE = "Wolfgangbert has a summon waiting"
+X.TITLE = "%s has a summon waiting" -- (drawn in the client's own words)
 X.SUB = "no second summon while it is up: it would waste a Soul Shard"
 
 -- (#394) { the scene's ending, the button's words, their number }
@@ -61,14 +61,15 @@ function X.install(L, W)
 				if type(c) == "table" and c.state == "joined" then c.name = "Wolfgangbert Rider" end
 			end
 		end
-		shotStub(dr, "Plan", function() return { marks = {}, color = "wait", title = X.TITLE, sub = X.SUB } end)
+		local line = w.Lf(X.TITLE, "Wolfgangbert")
+		shotStub(dr, "Plan", function() return { marks = {}, color = "wait", title = line, sub = w.L[X.SUB] } end)
 		if type(dr.Button) == "table" and type(dr.Button.Refresh) == "function" then dr.Button.Refresh() end
 		local d = w.Driver
 		if type(d.RefreshNow) == "function" then d.RefreshNow() elseif type(d.Refresh) == "function" then d.Refresh(true) end
 		-- the scene checks itself: the button shows the guard's line (a shot of something else would prove nothing)
 		local b = dr.button
 		local title = type(b) == "table" and type(b.title) == "table" and b.title:GetText() or nil
-		if title ~= X.TITLE then return "the big button does not show the guard's line: " .. tostring(title) end
+		if title ~= line then return "the big button does not show the guard's line: " .. tostring(title) end
 		return true
 	end
 	-- a console row that shows the declined words (whole or a shorter form), or nil

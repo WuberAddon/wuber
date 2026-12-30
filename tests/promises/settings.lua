@@ -46,10 +46,6 @@ return function(Hunt)
 		end
 		local st = settingsUp(ctx)
 		if not st then ctx:cannot("/wuber help did not open Settings") end
-		-- the rain check offer is a deliberate modal sheet (UI/Moments.lua buildOffer, FULLSCREEN_DIALOG) over the window until it is answered
-		local offer
-		pcall(function() offer = ui(ctx).rcOffer end)
-		if offer and offer.IsShown and offer:IsShown() then ctx:na("the rain check offer card is up over Settings until the player answers it") end
 		if section and type(ctx.W.UI.OpenSettings) == "function" then
 			ctx.W.UI.OpenSettings(section)
 			ctx:advance(1)
@@ -107,7 +103,7 @@ return function(Hunt)
 			if type(t) == "table" and type(t.get) == "function" and t.row and not t.holder and key ~= "drive.autoPublic" and want(key) then
 				-- a switch that says it follows someone else's setting (a crew window's "Show ride passphrase" follows the captain) is not clicked
 				local okd, desc = pcall(function() return t.row.desc:GetText() end)
-				local follows = okd and type(desc) == "string" and desc:find("Follows your captain", 1, true)
+				local follows = okd and type(desc) == "string" and desc:find("Follows your driver", 1, true)
 				if ctx:visible(t) and not follows then list[#list + 1] = { key = key, t = t, label = labelOf(t) or key } end
 			end
 		end

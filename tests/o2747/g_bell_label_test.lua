@@ -2,7 +2,7 @@ local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 -- i6a (b) Lab Auto check 24 Nov: "Tell me when one opens" cut on the Home search page (the game drew "Tell me when one o...").
 -- Promise: the words on the bell button are never cut in the game. Wuber's own fit asks the game (IsTruncated) and shrinks the
--- words; the bell's label is re-anchored narrower after the pill fitted it (Home.lua:842-845) and is not fitted again.
+-- words; the bell's label is re-anchored narrower after the pill fitted it and was not fitted again (until 3.0.0).
 -- The fake draws text 6 per cent wider than the table (H.GAME_TEXT_MARGIN); the author's game drew this one wider still, so the
 -- test lets the fake do the same and asks whether the label is cut.
 local function bellWorld(margin)
@@ -12,7 +12,7 @@ local function bellWorld(margin)
 	local c = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar" })
 	T.settle(w)
 	local UI = c.W.UI
-	local list = { { name = "Cal", key = "cal", short = "Cal", dest = "Undercity", price = 5000, state = "open", team = 3,
+	local list = { { name = "Cal", key = "cal", short = "Cal", dest = "Undercity", price = 5000, state = "busy", team = 3, -- (24 Dec: the bell is there while nobody is open)
 		service = "Cal's Rides", heard = c.env.GetTime(), queue = 0 } }
 	UI.Drivers = function() return list end
 	UI.Driver = function(key) return list[1] and list[1].key == key and list[1] or nil end
@@ -22,7 +22,7 @@ local function bellWorld(margin)
 	w:advance(1)
 	UI.Refresh(true)
 	w:advance(2)
-	local bell = UI.state.screens.home.bell
+	local bell = UI.state.screens.home.parts.bell -- (3.0.0: the page's own block; its words are a T.Pill's)
 	return w, bell, old
 end
 local function restore(old) H.GAME_TEXT_MARGIN = old end

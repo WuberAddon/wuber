@@ -6,7 +6,7 @@ local L = assert(loadfile(T.dir .. "/mayopen/lib.lua"))(T)
 
 test("mayopen e: P10 a background toast is held through a cinematic and a ride toast is not", function()
 	local w, c = L.settled()
-	L.noNews(w, c)
+	w:advance(1)
 	local UI = c.W.UI
 	L.cinematic(c, true)
 	UI.Toast("Mia is online · 5g to Undercity", "fav")
@@ -20,7 +20,7 @@ end)
 
 test("mayopen e: P10b a ride toast shows at once with the world map open, a background toast waits for the map", function()
 	local w, c = L.settled()
-	L.noNews(w, c)
+	w:advance(1)
 	local UI = c.W.UI
 	L.playerMap(w, c, true)
 	UI.Toast("Accept the summon", "summon")
@@ -38,7 +38,7 @@ end)
 
 test("mayopen e: P10c a favourite toast that comes in a fight is kept and shows after it", function()
 	local w, c = L.settled()
-	L.noNews(w, c)
+	w:advance(1)
 	local UI = c.W.UI
 	w:enterCombat(c)
 	UI.Toast("Mia is online · 5g to Undercity", "fav")
@@ -52,7 +52,7 @@ end)
 
 test("mayopen e: P11 a toast of the kind update waits for the map", function()
 	local w, c = L.settled()
-	L.noNews(w, c)
+	w:advance(1)
 	local UI = c.W.UI
 	L.playerMap(w, c, true)
 	local t = UI.Toast("Wuber 9.9.9 is out. Get it on CurseForge.", "update")

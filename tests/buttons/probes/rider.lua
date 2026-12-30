@@ -1,5 +1,5 @@
 -- tests/buttons/probes/rider.lua: one probe row per control returned by Lib.controls on
--- home, home_search, home_empty, home_bounty, confirm, worldmap, done_paid, done_unpaid, raincheck.
+-- home, home_search, home_empty, home_bounty, confirm, worldmap, done_paid, done_unpaid.
 -- (anchors) srcMatch names a control's source line by its statement text (tests/lib/srctext.lua), never a line number
 local S = dofile((debug.getinfo(1, "S").source:gsub("^@", ""):gsub("buttons[/\\]probes[/\\][%w_]+%.lua$", "")) .. "lib/srctext.lua")
 local function ok(cond, msg)
@@ -96,18 +96,10 @@ return {
 	{
 		id = "More <Button> @Home.lua",
 		on = "home",
-		does = "Clicking More opens the More menu with Pin a bounty, Ping drivers and Why can't I see anyone?.",
+		does = "Clicking More opens the More menu with Ask for a summon, Ping drivers and Why can't I see anyone?.",
 		check = function(ctx)
-			local empty = ctx.ctl.f:GetParent()
-			ok(empty and empty.moreMenu and empty.moreMenu:IsShown(), "More menu opened")
-		end,
-	},
-	{
-		id = "Drive with Wuber <Button> @Home.lua",
-		on = "home",
-		does = "Clicking Drive with Wuber switches to the Drive tab.",
-		check = function(ctx)
-			eq(ctx.W.UI.state.tab, "Drive", "switched to Drive tab")
+			local list = ctx.W.UI.state.screens.home.parts.more.list
+			for _, id in ipairs({ "pin", "ping", "why" }) do ok(list:Row(id) and list:Row(id):IsVisible(), "More menu opened: " .. id) end
 		end,
 	},
 	{
@@ -127,11 +119,11 @@ return {
 		end,
 	},
 	{
-		id = "Clickers <Button> @Window.lua",
+		id = "Eats <Button> @Window.lua",
 		on = "home",
-		does = "Clicking the Clickers tab (2.5.0, on by default) switches to the Clickers board.",
+		does = "Clicking the Eats tab (3.0.0) switches to Wuber Eats.",
 		check = function(ctx)
-			eq(ctx.W.UI.state.tab, "Clickers", "switched to Clickers tab")
+			eq(ctx.W.UI.state.tab, "Eats", "switched to Eats tab")
 		end,
 	},
 	{
@@ -162,7 +154,7 @@ return {
 		end,
 	},
 	{
-		id = "All <Button> @Home.lua",
+		id = "All <Button> @ListBar.lua",
 		on = "home_search",
 		does = "Clicking the All chip clears the active destination filter.",
 		check = function(ctx)
@@ -171,7 +163,7 @@ return {
 		end,
 	},
 	{
-		id = "Undercity <Button> @Home.lua",
+		id = "Undercity <Button> @ListBar.lua",
 		on = "home_search",
 		does = "Clicking the Undercity chip sets the destination filter to Undercity.",
 		setup = function(ctx)
@@ -202,48 +194,49 @@ return {
 		end,
 	},
 	{
-		id = "50s <Button> @Home.lua",
+		id = "1g 50s <Button> @Confirm.lua",
 		on = "home_bounty",
-		does = "Clicking 50s selects 5000 copper as the bounty amount.",
+		does = "Clicking 1g 50s selects 15000 copper as the bounty amount.",
 		check = function(ctx)
-			local bb = ctx.ctl.f:GetParent()
-			eq(bb.copper, 5000, "bounty amount set to 50s (5000c)")
+			eq(ctx.ctl.f.style, "violet", "1g 50s is the amount picked")
+			ok(ctx.c:button("Ask for a summon · 1g 50s"), "the button that sends the wish says 1g 50s")
 		end,
 	},
 	{
-		id = "75s <Button> @Home.lua",
+		id = "2g <Button> @Confirm.lua",
 		on = "home_bounty",
-		does = "Clicking 75s selects 7500 copper as the bounty amount.",
+		does = "Clicking 2g selects 20000 copper as the bounty amount.",
 		check = function(ctx)
-			local bb = ctx.ctl.f:GetParent()
-			eq(bb.copper, 7500, "bounty amount set to 75s (7500c)")
+			eq(ctx.ctl.f.style, "violet", "2g is the amount picked")
+			ok(ctx.c:button("Ask for a summon · 2g"), "the button that sends the wish says 2g")
 		end,
 	},
 	{
-		id = "1g <Button> @Home.lua",
+		id = "1g <Button> @Confirm.lua",
 		on = "home_bounty",
 		does = "Clicking 1g selects 10000 copper as the bounty amount.",
 		check = function(ctx)
-			local bb = ctx.ctl.f:GetParent()
-			eq(bb.copper, 10000, "bounty amount set to 1g (10000c)")
+			eq(ctx.ctl.f.style, "violet", "1g is the amount picked")
+			ok(ctx.c:button("Ask for a summon · 1g"), "the button that sends the wish says 1g")
 		end,
 	},
 	{
-		id = "Custom <Button> @Home.lua",
+		id = "Custom <Button> @Confirm.lua",
 		on = "home_bounty",
 		does = "Clicking Custom reveals the custom bounty amount input.",
 		check = function(ctx)
-			local bb = ctx.ctl.f:GetParent()
-			eq(bb.custom:IsShown(), true, "custom bounty input shown")
+			eq(ctx.ctl.f.style, "violet", "Custom is picked")
+			local first = ctx.c:button("1g")
+			ok(first and first.style ~= "violet", "and 1g no longer (the box itself: tests/v3_slots_request/ask_test.lua)")
 		end,
 	},
 	{
-		id = "Pin 50s <Button> @Home.lua",
+		id = "Ask for a summon · 1g <Button> @Confirm.lua",
 		on = "home_bounty",
 		skip = "broadcasts a bounty to other players (and covered by toast in home_bounty)",
 	},
 	{
-		id = "Gadgetzan <Button> @Home.lua",
+		id = "Gadgetzan <Button> @ListBar.lua",
 		on = "home_bounty",
 		does = "Clicking the Gadgetzan chip keeps the destination filter on Gadgetzan.",
 		check = function(ctx)
@@ -254,7 +247,7 @@ return {
 
 	-- confirm controls
 	{
-		id = "[circle] <Button> @Confirm.lua",
+		id = "[circle] <Button> @Ride.lua",
 		on = "confirm",
 		does = "Clicking the Confirm back button returns to the home screen.",
 		check = function(ctx)
@@ -262,26 +255,20 @@ return {
 		end,
 	},
 	{
-		id = "Driver went offline <Button> @Confirm.lua",
+		id = "See all drivers <Button> @Confirm.lua",
 		on = "confirm",
-		does = "Clicking the disabled Driver went offline button leaves Confirm open.",
+		does = "The page of a driver who has gone: clicking See all drivers opens the list of drivers.",
 		check = function(ctx)
-			eq(ctx.ctl.f.inactive, true, "offline button is disabled")
-			eq(ctx.W.UI.state.screen, "confirm", "stayed on confirm screen")
+			ok(not ctx.ctl.f.inactive, "the button is on")
+			eq(ctx.W.UI.state.screen, "home", "back on Ride home")
 		end,
 	},
 	{
-		id = "(no label) Home.lua <Button> @Home.lua", -- (2.8.1) the map handle at the top of Home's sheet
-		on = "home",
-		does = "Clicking the handle at the top of the drivers' sheet hides the map (the sheet slides up); the choice is saved (W.db.homeMapHidden).",
+		id = "Tell me when a driver opens <Button> @Confirm.lua", -- (effects.lua has it with the alert on: "We'll tell you when one's online")
+		on = "where_to_empty",
+		does = "\"Where to?\" with nobody open: clicking the big button puts the alert for any driver on.",
 		check = function(ctx)
-			local W = ctx.W
-			eq(W.db.homeMapHidden, true, "the handle's click hid the map (saved)")
-			W.db.homeMapHidden = nil -- put back: the next refresh slides nothing, it places the sheet under the map again
-			local m = W.Mod("UI.Rider.Home")
-			local s = W.UI.state.screens and W.UI.state.screens.home
-			if s and s.grab then s.grab:SetScript("OnUpdate", nil) s.grab.snapping = nil end
-			if m and m.SyncSheet then m.SyncSheet(s) end
+			ok((ctx.W.db.watch or {})[ctx.W.WATCH_ANY] ~= nil, "the alert for any driver is saved")
 		end,
 	},
 	{

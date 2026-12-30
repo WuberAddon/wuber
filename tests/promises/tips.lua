@@ -90,71 +90,32 @@ return function(Hunt)
 
 	local TAB = { Ride = "Home", Drive = "the Drive tab", Trips = "the Trips tab" }
 
+	-- (3.0.0) no tip comes by itself any more
 	Hunt.promise{
 		id = "tips.first_open",
 		area = "Tips",
-		text = "The first time you open Wuber after logging in, you see one tip card, whatever tab the phone opens on — except when opened directly on Drive (/wuber drive or minimap Drive click), where it stays on Drive and shows the tip at the next open (HR-1).",
-		source = "BRIEF25 T1; round 26 item 1 (Settings > Riding > Login tips); HR-1 (UI/Tips.lua:533)",
+		text = "The first time you open Wuber after logging in, no tip card comes up, whatever tab the phone opens on; opened directly on Drive (/wuber drive or minimap Drive click) it stays on Drive (HR-1). A tip comes when you ask for one (Help, Show a tip).",
+		source = "3.0.0: no pop-ups; HR-1 (UI/Tips.lua)",
 		kind = "scenario",
-		when = function(sit) return base(sit) and sit.tipsOn ~= "off" and is(sit, "phone", OPENS) end,
+		when = function(sit) return base(sit) and is(sit, "phone", OPENS) end,
 		check = function(ctx)
 			local Tips = tipsMod(ctx)
-			conditions(ctx, true)
-			local okn, nextTip = pcall(Tips.Next)
-			if okn and nextTip == nil then ctx:na("every tip this player gets has been seen") end
-			local how = "the phone dial opened it"
-			if not phoneShown(ctx) then
-				open(ctx)
-				how = "the check opened it"
-			end
-			ctx:advance(0.1)
-			local tab = ui(ctx).tab
-			if ctx.sit and ctx.sit.phone == "drive_direct" then
+			conditions(ctx, false)
+			local direct = ctx.sit and ctx.sit.phone == "drive_direct"
+			for time = 1, 2 do
+				if not phoneShown(ctx) then open(ctx) end
+				local tab = ui(ctx).tab
 				ctx:advance(1)
-				if ui(ctx).tab ~= "Drive" then
-					ctx:fail("You opened Wuber directly on Drive and it did not stay on the Drive tab.",
-						"now on tab " .. tostring(ui(ctx).tab) .. "; " .. onScreen(ctx))
+				if direct and time == 1 and ui(ctx).tab ~= "Drive" then
+					ctx:fail("You opened Wuber directly on Drive and it did not stay on the Drive tab.", "now on tab " .. tostring(ui(ctx).tab) .. "; " .. onScreen(ctx))
 				end
-				if tipUp(ctx, Tips) then
-					ctx:fail("You opened Wuber directly on Drive and a tip card showed over Drive.", onScreen(ctx))
+				if waitTip(ctx, Tips, 8) then
+					ctx:fail(("You open Wuber (on %s) and a tip card comes up that you did not ask for."):format(TAB[tab] or tostring(tab)), onScreen(ctx))
 				end
 				ctx.W.UI.Toggle(false)
 				ctx:note("close the phone")
 				ctx:advance(1)
-				open(ctx)
-				ctx:advance(0.1)
-				if waitTip(ctx, Tips, 8) then return end
-				ctx:fail("You opened Wuber directly on Drive, then closed and opened it again, and no tip card shows.",
-					"now on tab " .. tostring(ui(ctx).tab) .. ", screen " .. tostring(ui(ctx).screen) .. "; " .. onScreen(ctx))
 			end
-			if waitTip(ctx, Tips, 8) then return end
-			-- (2.4) UI.MayOpen runs one card at a time and the Skip the bird card / mid-flight offer stand before the tip:
-			-- the tip waits. A player dismisses that card (its x), and then the tip must come.
-			do
-				local function up(f) return type(f) == "table" and type(f.IsShown) == "function" and f:IsShown() == true end
-				local Bird = ctx:mod("UI.Bird")
-				local bird = Bird and type(Bird.Card) == "function" and Bird.Card() or nil
-				if up(ctx.me.env.WuberInFlight) then ctx:na("the mid-flight offer is up first; the tip waits for it (UI.MayOpen)") end
-				if up(bird) then
-					local b = bird.x
-					if not (b and ctx:visible(b)) then ctx:cannot("the Skip the bird card is up and has no x to tap") end
-					ctx.me:click(b)
-					ctx:note("dismiss the Skip the bird card (its x): it stands before the tip")
-					ctx:advance(0.5)
-					if waitTip(ctx, Tips, 8) then return end
-				end
-				-- (job 2680) 2.4.1: the What's new pop-up (See what's new / Not now) stands before the tip as well (UI.MayOpen); a player taps Not now, then the tip must come
-				local nn = ctx.me:button("Not now")
-				if nn and ctx:visible(nn) then
-					ctx.me:click(nn)
-					ctx:note("tap Not now on the What's new card: it stands before the tip")
-					ctx:advance(0.5)
-					if waitTip(ctx, Tips, 8) then return end
-				end
-			end
-			ctx:fail(("You log in%s, open Wuber for the first time (it opens on %s) and no tip card shows."):format(
-				ctx.facts.reloaded and " and /reload" or "", TAB[tab] or tostring(tab)),
-				how .. "; now on tab " .. tostring(ui(ctx).tab) .. ", screen " .. tostring(ui(ctx).screen) .. "; " .. onScreen(ctx))
 		end,
 	}
 
@@ -298,7 +259,7 @@ return function(Hunt)
 		end,
 	}
 	---------------------------------------------------------------------------
-	-- SHELL additions: the coach marks, "Show a tip" in Help, /wuber tips, Show me targets, never in a ride or a fight,
+	-- SHELL additions: the coach marks, /wuber tips, Show me targets, never in a ride or a fight,
 	-- each tip once.
 	---------------------------------------------------------------------------
 	local function pressAt(ctx, obj)
@@ -329,7 +290,7 @@ return function(Hunt)
 				for _, t in ipairs(ctx:texts()) do if t == "Where to?" and ui(ctx).coach and ctx:visible(ui(ctx).coach) then coachSeen = true end end
 				if coachSeen then break end
 			end
-			-- (job 2680) the Skip the bird card (a flight map open) or the What's new pop-up stands before the coach (UI.MayOpen, 2.4);
+			-- (job 2680) the Skip the bird card (a flight map open) or another card stands before the coach (UI.MayOpen, 2.4);
 			-- a player closes it and the first-open tips must come
 			if not coachSeen then
 				local function up(f) return type(f) == "table" and type(f.IsShown) == "function" and f:IsShown() == true end
@@ -359,33 +320,22 @@ return function(Hunt)
 	Hunt.promise{
 		id = "tips.help_show_a_tip",
 		area = "Tips",
-		text = "Settings > Help > Show a tip shows a tip card on the Ride tab.",
-		source = "Help page (\"Show a tip: A short hint on the Ride tab\"); round 26", kind = "scenario",
+		text = "/wuber tips shows a tip card on the Ride tab.",
+		source = "round 26 (Help's Show a tip; 3.0.0: /wuber tips only)", kind = "scenario",
 		when = function(sit) return base(sit) end,
 		check = function(ctx)
 			local Tips = tipsMod(ctx)
 			conditions(ctx, false)
-			ctx.me:slash("/wuber help")
-			ctx:advance(2.5)
-			ctx:note("/wuber help")
-			-- Help is a card in the settings home (folded) or a row (unfolded): open it by its words
-			-- (unfolded the row reads "Help: finding drivers", in a folded window the card reads "Help: how Wuber finds drivers")
-			local okh = pcall(ctx.me.clickText, ctx.me, "Help: finding drivers")
-			if not okh then okh = pcall(ctx.me.clickText, ctx.me, "Help: how Wuber finds drivers") end
-			ctx:advance(1)
-			ctx:note("open Help")
-			if not okh then ctx:cannot("no Help row on screen") end
-			local okt = pcall(ctx.me.clickText, ctx.me, "Show a tip")
-			if not okt then ctx:cannot("no Show a tip row in Help") end
-			ctx:note("click Show a tip")
+			ctx.me:slash("/wuber tips")
+			ctx:note("/wuber tips")
 			local card = waitTip(ctx, Tips, 4)
 			if not card then
 				local okn, nextTip = pcall(Tips.Next)
 				if okn and nextTip == nil and not (ctx.W.db.tipsSeen == nil) then ctx:na("every tip has been seen") end
-				ctx:fail("You press Show a tip in Help and no tip card shows.", "tab " .. tostring(ui(ctx).tab) .. "; " .. onScreen(ctx))
+				ctx:fail("You type /wuber tips and no tip card shows.", "tab " .. tostring(ui(ctx).tab) .. "; " .. onScreen(ctx))
 			end
 			if ui(ctx).tab ~= "Ride" then
-				ctx:fail("You press Show a tip in Help and the tip does not show on the Ride tab.", "tab " .. tostring(ui(ctx).tab))
+				ctx:fail("You type /wuber tips and the tip does not show on the Ride tab.", "tab " .. tostring(ui(ctx).tab))
 			end
 		end,
 	}

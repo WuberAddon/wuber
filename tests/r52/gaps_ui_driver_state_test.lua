@@ -30,7 +30,7 @@ end
 
 -- guard: coverage, fable-2411 draft adopted in r52
 test("UI.Driver.State: contract (registered, deps, header, public names)", function()
-	local W, w, r, Mod = T.contract("UI.Driver.State", "tests/ui/driver/state_test.lua", {
+	local W, w, r, Mod = T.contract("UI.Driver.State", "tests/v3_slots_console/, tests/ui/driver/state_test.lua", {
 		["D.screens"] = "table", ["D.kit"] = "table", ["D.FOLD"] = "table", ["D.wide"] = "table", ["D.OPEN_WHY"] = "table",
 		["D.Wide"] = "function", ["D.CrewCount"] = "function", ["D.Fix"] = "function", ["D.Today"] = "function",
 		["D.Stations"] = "function", ["D.StationReady"] = "function", ["D.PayeeName"] = "function", ["D.Role"] = "function",
@@ -46,7 +46,7 @@ end)
 
 -- guard: coverage, fable-2411 draft adopted in r52
 test("ui.driver.state: the plain-words helpers: crew shards, fixes, stations, advert reasons, plurals", function()
-	local W, w, r, Mod = T.contract("UI.Driver.State", "tests/ui/driver/state_test.lua", {})
+	local W, w, r, Mod = T.contract("UI.Driver.State", "tests/v3_slots_console/, tests/ui/driver/state_test.lua", {})
 	local D = W.Driver
 	-- the crew header's count: Warlocks with Wuber and a known count only (round 13, I10)
 	eq(D.CrewShards(nil), nil) eq(D.CrewShards({}), nil, "none known: nil, not 0")
@@ -74,7 +74,7 @@ test("ui.driver.state: the plain-words helpers: crew shards, fixes, stations, ad
 	eq(D.AdvertWhy("digits"), "Your advert line was refused by the spam check. Change it in Messages.")
 	eq(D.AdvertWhy("combat"), "Not in combat") eq(D.AdvertWhy("channel"), "Join Trade or General first")
 	eq(D.AdvertWhy("text"), "Couldn't make the advert") eq(D.AdvertWhy(nil), "Couldn't post the advert")
-	eq(D.OPEN_WHY.summoner, "Choose who summons first: a Warlock has to cast")
+	eq(D.OPEN_WHY.summoner, "You need a Warlock")
 	eq(D.OPEN_WHY.rr, "Your old summoning addon is still on")
 	-- (localisation) the same words, from W.Plural's two whole keys: no helper glues an English "s" any more
 	eq(Mod.plural, nil) eq(D.kit.plural, nil)
@@ -84,10 +84,10 @@ test("ui.driver.state: the plain-words helpers: crew shards, fixes, stations, ad
 end)
 
 -- guard: coverage, fable-2411 draft adopted in r52
-test("ui.driver.state: which Drive view: the welcome, the console for a helper, another addon; helpers never pause", function()
-	local W, w = T.contract("UI.Driver.State", "tests/ui/driver/state_test.lua", {})
+test("ui.driver.state: which Drive view: the setup, the console for a helper, another addon; helpers never pause", function()
+	local W, w = T.contract("UI.Driver.State", "tests/v3_slots_console/, tests/ui/driver/state_test.lua", {})
 	local D, DR = W.Driver, W.Drive
-	eq(D.Role(), nil, "a Mage rider") eq(D.Mode(), "welcome", "any class sees the welcome first") -- State.lua:262
+	eq(D.Role(), nil, "a Mage rider") eq(D.Mode(), "setup", "any class sees the setup first") -- State.lua:262
 	eq(D.CanPause(), true)
 	-- in someone's crew: the console, no pause
 	DR.char().captain = ANA
@@ -101,19 +101,19 @@ test("ui.driver.state: which Drive view: the welcome, the console for a helper, 
 	eq(D.Mode(), "provider") -- State.lua:257
 	eq(D.SetOnline(true), false, "never opens while another addon drives") -- State.lua:325
 	W.provider = nil
-	eq(D.Mode(), "welcome")
+	eq(D.Mode(), "setup")
 	T.clean(w)
 end)
 
 -- guard: coverage, fable-2411 draft adopted in r52
-test("ui.driver.state: a Warlock who never set up driving sees the welcome; set up, the console", function()
+test("ui.driver.state: a Warlock who never set up driving sees the setup; set up, the console", function()
 	local w = H.NewWorld({})
 	local a = w:addClient(ANA, { spot = "Undercity", class = "WARLOCK" })
 	w:advance(3)
 	local D = a.W.Driver
 	eq(D.Role(), "driver")
 	eq(a.W.Char().wizard, false, "a new Warlock")
-	eq(D.Mode(), "welcome", "Advanced, no wizard, closed, nobody queued, no crew") -- State.lua:265
+	eq(D.Mode(), "setup", "Advanced, no wizard, closed, nobody queued, no crew") -- State.lua:265
 	a.W.Char().wizard = true
 	eq(D.Mode(), "console")
 	T.clean(w)
@@ -129,7 +129,7 @@ test("ui.driver.state: Close with a rider listed asks first: Cancel stays open, 
 	eq(D.SetOnline(false), false, "the close waits for the answer") -- State.lua:311-317
 	ok(a.env.StaticPopup_FindVisible(CLOSE_ASK), "the question is on screen")
 	local dlg = a.env.StaticPopupDialogs[CLOSE_ASK]
-	eq(dlg.text, "1 rider is still with you. Close anyway?")
+	eq(dlg.text, "1 rider is still with you. Stop anyway?")
 	eq(dlg.button1, "Last ride") eq(dlg.button2, "Cancel") eq(dlg.button3, "Yes")
 	eq(DR.IsOpen(), true, "still open while asked")
 	-- Cancel

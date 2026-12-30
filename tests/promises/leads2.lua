@@ -107,7 +107,7 @@ return function(Hunt)
 	Hunt.promise{
 		id = "leads.c075_light_has_fullscreen",
 		area = "Effects",
-		text = "With Effects set to Light there are no full-screen effects (Settings says: Light: no full-screen effects, still badges).",
+		text = "With Effects set to Calm there are no full-screen effects (Settings says: Calm: no full-screen effects, still badges).",
 		source = "Google lead C058/C075: Settings/Panel.lua:371,374 vs FX/Effects.lua:1024-1119 (FX.Fullscreen plays in light mode)",
 		kind = "scenario",
 		needs = { fx = "light", combat = "no" },
@@ -222,9 +222,9 @@ return function(Hunt)
 			local Sc = ctx:mod("UI.Driver.Screens")
 			local scr = Sc and Sc.st and Sc.st.screens and Sc.st.screens.messages
 			local mine = "Thanks for riding with us, see you again soon"
+			if scr and scr.edit then pcall(scr.edit, "thanks") end -- (3.0.0: the editor is made when the first message opens)
 			if scr and scr.edit and scr.editor and scr.editor.field and scr.editor.save then
 				-- a player opens the Thanks message, types it and taps Save; the toast says only 'Saved'
-				pcall(scr.edit, "thanks")
 				scr.editor.field:SetText(mine)
 				local before = #ctx.me.chatLines
 				local okc, saveErr = pcall(ctx.me.click, ctx.me, scr.editor.save)

@@ -53,10 +53,10 @@ end
 test("long session: held ask toasts do not pile up: only the newest waits, and not past 10 minutes", function()
 	local w, c = driver()
 	local UI = c.W.UI
-	-- a card of ours stays up (here the news card), so a background toast waits for it
-	local card = c.env.CreateFrame("Frame", "WuberNewsCard", c.env.UIParent)
+	-- a card of ours stays up (here the login tip card), so a background toast waits for it
+	local card = c.env.CreateFrame("Frame", "WuberTipCard", c.env.UIParent)
 	card:Show()
-	eq(UI.MayOpen("toast"), false, "setup: a toast waits while the news card is up")
+	eq(UI.MayOpen("toast"), false, "setup: a toast waits while the login tip card is up")
 	local before = timersFrom(w, c, "Toasts.lua")
 	for i = 1, 6 do
 		UI.Toast(("Rider%s asked for a summon to Undercity"):format(string.char(64 + i)), "ask")

@@ -4,8 +4,14 @@
 --   Run.config({ w, h, ui, scale[, drive] }, { screens = { "trips", "side:driver" }, scenes = true })
 --     -> { hits, errors, broken, notes, words, shots, secs }   (words: { shot, n, budget, kind } per tour shot: the word rule)
 --   errors: Lua errors in the fake game; broken: the run itself went wrong (the checker threw, the tour did not
---   finish, a screen errored or a wanted screen got no shot); notes: the rest (a page that doesn't unfold here)
---   Run.shotList() -> { { id, side, title, views } }
+--   finish, a screen errored or a wanted screen got no shot); notes: the rest (a page that doesn't unfold here); unused: exceptions of
+--   declared screens that matched nothing (opts.judgeUnused: only a run at the gate's own size and width of words can tell)
+--     opts.declared = false: the tour and the scenes only, without the declared screens
+--     opts.themes / opts.looks (lists of ids): the whole run once per look and theme (a hit says which: h.theme, h.look)
+--     opts.pictures = "<folder>": a drawing list of every shot (tests/gallery/scene.lua), res.pictures = { { shot, file, theme, look } }
+--   Run.shotList() -> { { id, side, title, views } } (the tour and the scenes)      Run.declaredList(): the declared screens
+-- The declared screens (tests/gallery/screens/<id>.lua, one file a screen) are shots too, "<screen>.<state>", each opened alone in a fake
+-- game of its own (tests/gallery/stage.lua): the same check, the same sizes and languages as the tour's shots.
 local H, E, root = ...
 local S = H.state
 local Run = {}
@@ -13,6 +19,12 @@ local ALLOW = dofile(root .. "/tests/layout/allow.lua")
 local WORDS = dofile(root .. "/tests/layout/words.lua")
 local TYPE = dofile(root .. "/tests/layout/type.lua")
 local TOFU = dofile(root .. "/tests/layout/tofu.lua")
+assert(loadfile(root .. "/tests/layout/inside.lua"))(H, E).wrap(E) -- the "outside" kind
+local Wear = dofile(root .. "/tests/gallery/wear.lua")
+local Words = assert(loadfile(root .. "/tests/gallery/words.lua"))(E)
+local Scene = assert(loadfile(root .. "/tests/gallery/scene.lua"))(H, E)
+local Declared = assert(loadfile(root .. "/tests/gallery/declared.lua"))(H, root)
+Run.Declared = Declared
 
 local TL = dofile(root .. "/tools/preview/textlayout.lua")
 -- (speed) the same words are measured again and again while the tour lays its screens out: remember each answer
@@ -52,9 +64,10 @@ local function newClient(cfg, name, opts)
 	TL.SNAP, TL.SIZE_SNAP = "round", "round"
 	TL.resetCache()
 	local w = H.NewWorld({})
+	w.oneKeyboard = true -- (tests/gallery/scene.lua)
 	if opts and opts.fontLate then w.fontReadyAt = (w.time or 0) + 25 end
 	if not (opts and opts.alone) then w:addClient("Mia Runner", { spot = "Undercity", class = "WARLOCK", locale = Run.locale, languageOn = Run.locale ~= nil }) end
-	local c = w:addClient(name or "Anita Lift", { spot = (opts and opts.spot) or "Undercity", class = "WARLOCK", money = 100000, locale = Run.locale, languageOn = Run.locale ~= nil,
+	local c = w:addClient(name or "Anita Lift", { spot = (opts and opts.spot) or "Undercity", class = (opts and opts.class) or "WARLOCK", money = 100000, locale = Run.locale, languageOn = Run.locale ~= nil,
 		addons = (opts and opts.addons) or { "Wuber", "WuberLab" }, screenW = unitW, screenH = unitH, physW = cfg.w, physH = cfg.h })
 	-- (the Daylight sweep) WUBER_LAYOUT_DAYLIGHT=1: the player always has Daylight UI on: its flight-map skin, its flight bar and its party frames
 	if os.getenv("WUBER_LAYOUT_DAYLIGHT") then
@@ -86,13 +99,15 @@ local function sizes(c, cfg)
 		if type(W.Fire) == "function" then pcall(W.Fire, "SETTINGS", "miniScale") end
 	end
 	if W.UI and type(W.UI.ApplyScale) == "function" then pcall(W.UI.ApplyScale) end
+	Wear.put(W, Run.wearing) -- the gallery's look and theme for this run, when it asks for one
 end
 Run.sizes = sizes
 
--- does a selector list take this screen? (an id, an id prefix, side:<side>)
+-- does a selector list take this screen? (an id, an id prefix, =<id> for that one only, side:<side>)
 local function wanted(sel, s)
 	if not sel then return true end
 	for _, x in ipairs(sel) do
+		if x:sub(1, 1) == "=" and s.id == x:sub(2) then return true end
 		local side = x:match("^side:(.*)$")
 		if side then
 			if s.side == side then return true end
@@ -102,7 +117,26 @@ local function wanted(sel, s)
 end
 Run.wanted = wanted
 
-local function allowed(shot, h)
+local function listed(list, x) return x ~= nil and (", " .. list:gsub("[,%s]+", ", ") .. ","):find(", " .. x .. ",", 1, true) ~= nil end
+-- every text of this problem (two, when two texts overlap) is one of the words the entry names
+local function wordsFit(a, h, W)
+	if not a.words then return true end
+	local function named(text)
+		for _, want in ipairs(a.words) do if Words.is(W, want, text) then return true end end
+		return false
+	end
+	return h.text ~= nil and named(h.text) and (h.other == nil or named(h.other))
+end
+
+-- own: the shot's own declaration, { decl, W }, whose allow list (each entry with its reason) counts for its own shots only
+local function allowed(shot, h, own)
+	for _, a in ipairs(own and own.decl.allow or {}) do
+		if a.kind == h.kind and listed(a.state, shot:match("%.([^./]+)/")) and (not a.key or h.key:find(a.key)) and (not a.detail or h.detail:find(a.detail))
+			and (not a.locale or listed(a.locale, Run.locale or "enUS")) and wordsFit(a, h, own.W) then -- (a run with no language named is English)
+			a.used = true
+			return a.reason or a.known, a.known ~= nil
+		end
+	end
 	for _, a in ipairs(ALLOW) do
 		-- (language simulation) locale = "ruRU" (or a list "ruRU,deDE"): the entry is for that client language only; none: every run
 		if (not a.locale or (Run.locale and (", " .. a.locale:gsub("[,%s]+", ", ") .. ","):find(", " .. Run.locale .. ",", 1, true)))
@@ -124,8 +158,9 @@ end
 Run.allowed = allowed
 
 -- the word rule: one "words" hit when the shot shows more words than its kind's budget; res.words gets a line per shot
-function Run.wordHit(shot, n)
+function Run.wordHit(shot, n, words)
 	local kind, budget = WORDS.budget(shot)
+	if words then kind, budget = "declared", words[shot:match("/(.*)$")] or budget end -- (a declared screen's own: words = { folded = n, unfolded = n })
 	local hit
 	if n > budget then
 		hit = { kind = "words", what = shot, detail = ("%d words, budget %d (%s)"):format(n, budget, kind), key = "words" }
@@ -133,11 +168,12 @@ function Run.wordHit(shot, n)
 	return hit, kind, budget
 end
 
-local function record(res, shot, hits, nwords, typeHits)
+local function record(res, shot, hits, nwords, typeHits, own, words)
 	local seen = {}
+	local worn = Run.wearing or {}
 	for _, h in ipairs(typeHits or {}) do hits[#hits + 1] = h end
 	if nwords then
-		local hit, kind, budget = Run.wordHit(shot, nwords)
+		local hit, kind, budget = Run.wordHit(shot, nwords, words)
 		res.words[#res.words + 1] = { shot = shot, n = nwords, budget = budget, kind = kind }
 		if hit then hits[#hits + 1] = hit end
 	end
@@ -145,11 +181,21 @@ local function record(res, shot, hits, nwords, typeHits)
 		local k = h.kind .. "|" .. h.key
 		if not seen[k] then
 			seen[k] = true
-			h.shot = shot
-			h.allowed, h.known = allowed(shot, h)
+			h.shot, h.theme, h.look = shot, worn.theme, worn.look
+			h.allowed, h.known = allowed(shot, h, own)
 			res.hits[#res.hits + 1] = h
 		end
 	end
+end
+
+-- the drawing list of the screen E.check has just looked at (Run.config sets Run.lastScene when pictures are asked for)
+local function picture(res, shot, scene)
+	if not (res.pictures and scene) then return end
+	local worn = Run.wearing or {}
+	res.pictureN = (res.pictureN or 0) + 1
+	local file = ("%s-%04d.json"):format(res.pictureTag, res.pictureN)
+	Scene.write(res.pictureDir .. "/" .. file, scene)
+	res.pictures[#res.pictures + 1] = { shot = shot, file = file, theme = worn.theme, look = worn.look }
 end
 
 local function errorsFrom(res, w, from)
@@ -159,11 +205,40 @@ local function errorsFrom(res, w, from)
 	end
 	return #w.errors
 end
+-- Wuber catches its own errors (W.Error): the game's list never hears of them
+local function caughtBy(res, name, W)
+	for _, e in ipairs(W and W.errorLog or {}) do res.errors[#res.errors + 1] = ("%s: Wuber caught an error in %s: %s"):format(name, e.where, e.text:match("^[^\n]*")) end
+end
 
 -- The Lab's own tour shots for two Settings rows this tree removed for good ("Who summons" and "Report a bug"). The
 -- Lab's shot list stays as it is for older branches, so the tour skips them here ("no setting called ..."): they are
 -- neither a broken run nor asked for. Nothing else is ever listed here.
 local GONE_SHOTS = { settings_summoner = true, settings_bug = true }
+
+-- What a shot leaves open stands beside every later page, is counted with its words and holds back the notes other shots are about.
+-- Before every shot of the tour, and at its end, every card of UI.Float is off the screen: the shot's own clean-up comes first, and a card
+-- it forgot is closed here and named in a note, so that nobody takes it for the next page's. (A shot that shows a card opens it itself.)
+function Run.clearCards(L, c, res)
+	local reset, last = L.PhotoReset, "the start"
+	for _, s in ipairs(L.PHOTO_SCREENS) do
+		local run = s.run
+		if type(run) == "function" then s.run = function(...) last = s.id return run(...) end end
+	end
+	L.PhotoReset = function(...)
+		if type(reset) == "function" then reset(...) end
+		local left = {}
+		for name, f in pairs(c.env) do
+			if type(name) == "string" and name:find("^Wuber") and type(f) == "table" and rawget(f, "hold") and rawget(f, "column") and rawget(f, "open") == true
+				and type(f.Close) == "function" then left[#left + 1] = name end
+		end
+		table.sort(left)
+		for _, name in ipairs(left) do
+			c.env[name]:Close(true)
+			c.env[name]:Hide()
+			res.notes[#res.notes + 1] = last .. " left " .. name .. " open: closed before the next shot"
+		end
+	end
+end
 
 -- the tour at this size: E.check at each Screenshot()
 local function tour(cfg, res, sel)
@@ -174,11 +249,10 @@ local function tour(cfg, res, sel)
 	W.db.favs["real driver"] = true
 	W.db.tipPct = 10
 	W.db.fx = W.db.fx or "full"
-	-- (2.8.2) the realm type question (UI.Bird): this world names no realm type, so it would come once the window opens 60 s
-	-- after login and stay over every later screen: asked once and closed, as a player who said Not now (this world has
-	-- no server id, so only the session's "asked" holds it back)
-	local Bd = W.Mod("UI.Bird")
-	if type(Bd) == "table" and type(Bd.TryRealmAsk) == "function" and Bd.TryRealmAsk(true) then Bd.HideRealmAsk(true) end
+	-- (2.8.2) the realm type question (UI.InFlight): this world names no realm type, so its row would stand on Ride home from 60 s after
+	-- login on, in every shot of it. Not now, as a player says it; its own pictures are the gallery's (home_realm)
+	local Kept = W.Mod("UI.InFlight")
+	if type(Kept) == "table" and type(Kept.Acts) == "table" and type(Kept.Acts.later) == "function" then Kept.Acts.later() end
 	sizes(c, cfg)
 	local L = c.ns.WuberLab
 	if not (L and L.TourStart and L.PHOTO_SCREENS) then error("Wuber Lab has no photo tour (L.TourStart)") end
@@ -211,6 +285,7 @@ local function tour(cfg, res, sel)
 			end
 		end
 	end
+	Run.clearCards(L, c, res)
 	-- the game's flight map, open at a flight master's: the lab's gated "bird" shot (Wuber's "Skip the
 	-- bird" card, UI.Bird, beside the map) is taken in every sweep. The harness can't time flights: Wuber's own
 	-- lookups are answered like tests/ui/bird_test.lua does. (Mia, the demo driver, summons to Thunder Bluff.)
@@ -231,19 +306,19 @@ local function tour(cfg, res, sel)
 		end
 	end
 	local ids
-	local hasBird, hasCantFly = false, false
+	local hasBird, needsMap = false, false
 	if res.screens then
 		ids = {}
 		for _, s in ipairs(L.PhotoScreens and L.PhotoScreens() or L.PHOTO_SCREENS) do
 			if wanted(res.screens, s) and not GONE_SHOTS[s.id] and (s.id == "bird" or not s.need) then
 				ids[#ids + 1] = s.id
 				if s.id == "bird" then hasBird = true
-				elseif s.id == "cant_fly_card" then hasCantFly = true end
+				elseif s.id == "cant_fly_card" then needsMap = true end -- (it reads the points of a map opened earlier)
 			end
 		end
 		if #ids == 0 then return 0 end
 	end
-	if not ids or hasBird or hasCantFly then
+	if not ids or hasBird or needsMap then
 		w:openTaxiMap(c, { { name = "Orgrimmar, Durotar", type = "CURRENT", cost = 0, x = 0.6, y = 0.3 },
 			{ name = "Crossroads, The Barrens", type = "REACHABLE", cost = 300, x = 0.5, y = 0.5 },
 			{ name = "Thunder Bluff, Mulgore", type = "REACHABLE", cost = 500, x = 0.4, y = 0.6 } }) -- (rec: TaxiFrame, the frame the real client shows, at its measured size)
@@ -253,7 +328,7 @@ local function tour(cfg, res, sel)
 			c.W.Fire("TAXIMAP_CLOSED")
 		end
 	end
-	local n, byShot, wordsOf, typeOf = 0, {}, {}, {}
+	local n, byShot, wordsOf, typeOf, sceneOf = 0, {}, {}, {}, {}
 	c.env.Screenshot = function()
 		n = n + 1
 		local ok, hits, _, nwords, fonts = pcall(E.check, c, { TL = TL, collect = Run.collectFn })
@@ -264,6 +339,7 @@ local function tour(cfg, res, sel)
 		end
 		byShot[n] = hits
 		wordsOf[n] = nwords
+		sceneOf[n] = Run.lastScene
 		-- (debugging) WUBER_LAYOUT_DUMP="<lua pattern>|<file>": append the box, ink and font of every shown text matching the pattern
 		local dumpEnv = os.getenv("WUBER_LAYOUT_DUMP")
 		if dumpEnv and ok then
@@ -319,6 +395,7 @@ local function tour(cfg, res, sel)
 		local r = (pt.shots or {})[k] or {}
 		if r.id then got[r.id] = true end
 		record(res, tostring(r.id or ("shot" .. k)) .. "/" .. tostring(r.view or "?"), byShot[k] or {}, wordsOf[k], typeOf[k])
+		picture(res, tostring(r.id or ("shot" .. k)) .. "/" .. tostring(r.view or "?"), sceneOf[k])
 	end
 	-- a page that doesn't unfold at this size is the tour's rule (a note); any other skip is a broken run
 	local fine = {}
@@ -338,6 +415,7 @@ local function tour(cfg, res, sel)
 		if not got[id] and not fine[id] then res.broken[#res.broken + 1] = "no shot of " .. id .. " (asked for)" end
 	end
 	errorsFrom(res, w, errs)
+	caughtBy(res, "the tour", W)
 	return n
 end
 
@@ -467,7 +545,6 @@ SCENES[#SCENES + 1] = { id = "drive_wuberhour_card", side = "driver", run = func
 	W.Char().wuberHourAuto = false
 	W.Char().wuberHourJoinDay = 0
 	W.Char().wuberHourSkipDay = 0
-	W.Char().wuberHourPopDay = 0
 	c.env.GetGameTime = function() return 16, 15 end
 	c.env.GetServerTime = function() return 1797783300 end
 	W.UI.Toggle(true)
@@ -475,33 +552,6 @@ SCENES[#SCENES + 1] = { id = "drive_wuberhour_card", side = "driver", run = func
 	if not W.UI.SelectTab then return "no W.UI.SelectTab" end
 	W.UI.SelectTab("Drive")
 	if W.Driver and W.Driver.Refresh then W.Driver.Refresh(true) end
-	w:advance(1)
-	return E.check(c, { TL = TL, collect = Run.collectFn }), w
-end }
--- (2.9.1) WUBER HOUR: 4:15 standalone pop-up card shown even when the Wuber window is closed
-SCENES[#SCENES + 1] = { id = "wuberhour_popup", side = "driver", run = function(cfg, res)
-	local w, c = newClient(cfg, "Anita Lift", { alone = true, addons = { "Wuber" }, spot = "Undercity" })
-	w:advance(15)
-	sizes(c, cfg)
-	local W = c.W
-	W.db.coach = true
-	if W.Char then W.Char().frontDoor = true end
-	W.Char().wizard = true
-	W.Char().wuberHourAuto = false
-	W.Char().wuberHourJoinDay = 0
-	W.Char().wuberHourSkipDay = 0
-	W.Char().wuberHourPopDay = 0
-	c.env.GetGameTime = function() return 16, 15 end
-	c.env.GetServerTime = function() return 1797783300 end
-	if W.UI.Toggle then pcall(W.UI.Toggle, false) end
-	local win = type(W.UI.state) == "table" and W.UI.state.win
-	if type(win) == "table" and win.Hide then pcall(win.Hide, win) end
-	local okc, Cast = pcall(W.Mod, "Drive.Cast")
-	local b = okc and type(Cast) == "table" and type(Cast.btnDB) == "function" and Cast.btnDB() or nil
-	if type(b) == "table" then b.shown = false end
-	if W.Drive and W.Drive.button and W.Drive.button.Hide then pcall(W.Drive.button.Hide, W.Drive.button) end
-	local D = W.Driver
-	if D and D.ShowWuberHourPop then D.ShowWuberHourPop(true) end
 	w:advance(1)
 	return E.check(c, { TL = TL, collect = Run.collectFn }), w
 end }
@@ -562,8 +612,9 @@ local function miniSkipGiftScene(cfg, o)
 			return "Skip and Gift icon buttons did not show with a rider"
 		end
 	else
-		if (m.skip and m.skip:IsShown()) or (m.gift and m.gift:IsShown()) then
-			return "Skip or Gift icon button showed with an empty queue"
+		-- (3.0.0: with nobody in the queue the two stay where they are, off, each with its reason: a picture to judge like the others)
+		for _, b in ipairs({ m.skip or false, m.gift or false }) do
+			if b and b:IsShown() and not b.inactive then error("Skip or Gift can be used with an empty queue") end
 		end
 	end
 	return E.check(c, { TL = TL, collect = Run.collectFn }), w
@@ -588,10 +639,102 @@ SCENES[#SCENES + 1] = { id = "mini_sg_rider_daylight", side = "driver", run = fu
 	return miniSkipGiftScene(cfg, { withRider = true, driveSize = "large", theme = "daylight", daylightAddon = true })
 end }
 
+---------------------------------------------------------------------------
+-- The declared screens (tests/gallery/screens): each state and width in a fake game of its own
+---------------------------------------------------------------------------
+
+local Stage = assert(loadfile(root .. "/tests/gallery/stage.lua"))(H, E, { root = root, newClient = newClient, sizes = sizes, wear = function(c, wear) return Wear.put(c.W, wear) end })
+Run.Stage = Stage
+
+-- wears: every look and theme asked for; the screen is opened once and changes its clothes, as in Settings
+-- over(): called when a shot's game is no longer needed
+local function declaredShots(cfg, res, sel, wears, plain, over)
+	-- WUBER_LAYOUT_NAMES=cyrillic (latin, hangul, han, simplified, mixed): every other player on these screens has a name in those letters
+	if os.getenv("WUBER_LAYOUT_NAMES") then
+		local Names = dofile(root .. "/tests/v3_names/names.lua")
+		cfg.names = function(W) Names.put(W, os.getenv("WUBER_LAYOUT_NAMES")) end
+	end
+	local ran = {} -- shot -> how many of its widths
+	for _, shot in ipairs(Declared.shots()) do
+		if wanted(sel, shot) then
+			for _, view in ipairs(shot.views) do
+				local name = shot.id .. "/" .. view
+				Run.wearing = nil
+				local W
+				local ok, w, note = pcall(Stage.run, shot, view, cfg, wears, function(c, wear, frame, judge)
+					Run.wearing, W = wear, c.W
+					local hits, _, nwords, fonts = E.check(c, { TL = TL, collect = Run.collectFn, within = shot.decl.parent ~= "screen" and frame or nil })
+					local more = TYPE.judge(fonts, TYPE.allowed(c)) or {}
+					for _, h in ipairs(TOFU.judge(fonts, root)) do more[#more + 1] = h end
+					local problems, named = judge(fonts)
+					for _, h in ipairs(problems) do more[#more + 1] = h end
+					-- the picture says whether the words the state must show can be read (tools/gallery.py)
+					if Run.lastScene then for obj, words in pairs(named) do Run.lastScene.of[obj].must = words end end
+					record(res, name, hits, nwords, more, { decl = shot.decl, W = W }, shot.state.words or shot.decl.words)
+					picture(res, name, Run.lastScene)
+					res.shots = res.shots + 1
+				end)
+				if not ok then res.broken[#res.broken + 1] = name .. ": " .. tostring(w)
+				else
+					if note then res.notes[#res.notes + 1] = name .. ": " .. note end
+					if w then
+						errorsFrom(res, w, 0)
+						caughtBy(res, name, W)
+						ran[shot.id] = (ran[shot.id] or 0) + 1
+					end
+				end
+				Run.wearing = nil
+				over()
+			end
+		end
+	end
+	-- an exception that matched nothing, though each of its states ran in both widths: it hides nothing any more and should go
+	if plain then
+		local all = {}
+		for _, shot in ipairs(Declared.shots()) do all[shot.id] = ran[shot.id] == #shot.views end
+		for _, d in ipairs(Declared.list()) do
+			for i, a in ipairs(d.allow or {}) do
+				local judged = not a.used and (not a.locale or listed(a.locale, Run.locale))
+				for s in a.state:gmatch("[^,%s]+") do judged = judged and all[d.id .. "." .. s] end
+				if judged then
+					res.unused[#res.unused + 1] = ("%s.lua: allow[%d] (%s: %s) matches nothing%s: take it out"):format(d.id, i, a.kind, a.reason or a.known, a.locale and " in " .. Run.locale or "")
+				end
+			end
+		end
+	end
+	for _, p in ipairs(Declared.problems) do res.broken[#res.broken + 1] = "declared screen " .. p end
+end
+
+-- every look and theme asked for, as { { theme, look }, ... }; none asked for: one plain entry, whatever Wuber opens with
+local function wearsOf(opts)
+	local out = {}
+	for _, look in ipairs(opts.looks or { false }) do
+		for _, theme in ipairs(opts.themes or { false }) do out[#out + 1] = { theme = theme or nil, look = look or nil } end
+	end
+	return out
+end
+
+-- a selector with a dot ("trips.", "trips.empty") names declared screens only: the tour need not start for those
+local function toursToo(sel)
+	if not sel then return true end
+	for _, x in ipairs(sel) do if not x:find(".", 1, true) then return true end end
+	return false
+end
+
 function Run.config(cfg, opts)
 	opts = opts or {}
 	local t0 = os.clock()
-	local res = { hits = {}, errors = {}, broken = {}, notes = {}, words = {}, shots = 0, screens = opts.screens }
+	local res = { hits = {}, errors = {}, broken = {}, notes = {}, unused = {}, words = {}, shots = 0, screens = opts.screens }
+	if opts.pictures then res.pictures, res.pictureDir, res.pictureTag = {}, opts.pictures, opts.pictureTag or "shot" end
+	local plainCheck = E.check
+	if opts.pictures then
+		-- the picture is of the moment the check looks at: the same frames, places and words
+		E.check = function(c, o)
+			local a, b, n, f = plainCheck(c, o)
+			Run.lastScene = Scene.take(c)
+			return a, b, n, f
+		end
+	end
 	TL.STRETCH = opts.stretch and (1 + opts.stretch / 100) or 1 -- (tools/layout-check.lua --stretch N)
 	Run.locale = opts.locale -- (tools/layout-check.lua --locale xxYY) the clients' language
 	Run.sizeLang = opts.sizeLang and true or nil -- (2.9.0, any size) a language at another window size: allowed() above
@@ -624,21 +767,38 @@ function Run.config(cfg, opts)
 		H.measuredCut, H.measuredCutSeen = PL.cutFn(fx, seen), seen
 		res.probe = { fx = fx, seen = seen }
 	end
-	res.shots = tour(cfg, res, opts.screens)
-	if opts.scenes ~= false then
-		for _, sc in ipairs(SCENES) do
+	local wears = wearsOf(opts)
+	-- (3.0.0) opts.release (tools/layout-check.lua's own runs): a game that has been looked at is given back at once. The fake game keeps
+	-- every one until H.release, and each declared screen opens one of its own: some 15 MB a shot, 3 to 5 GB a run. A test keeps its games:
+	-- what they did wrong is read after it (tests/run.lua). One that looks at very many gives release = T.letGo, which reads that first.
+	local function over()
+		if not opts.release then return end
+		Run.lastScene = nil
+		if type(opts.release) == "function" then opts.release() else H.release() end
+	end
+	for _, wear in ipairs(toursToo(opts.screens) and wears or {}) do
+		Run.wearing = wear
+		res.shots = res.shots + tour(cfg, res, opts.screens)
+		over()
+		for _, sc in ipairs(opts.scenes ~= false and SCENES or {}) do
 			if wanted(opts.screens, sc) then
+				Run.lastScene = nil
 				local ok, hits, w = pcall(sc.run, cfg, res)
 				if not ok then res.broken[#res.broken + 1] = sc.id .. ": " .. tostring(hits)
 				elseif type(hits) == "string" then res.notes[#res.notes + 1] = sc.id .. " skipped: " .. hits
 				else
 					record(res, sc.id .. "/folded", hits)
+					picture(res, sc.id .. "/folded", Run.lastScene)
 					res.shots = res.shots + 1
 					if w then errorsFrom(res, w, 0) end
 				end
+				over()
 			end
 		end
 	end
+	Run.wearing = nil
+	if opts.scenes ~= false and opts.declared ~= false then declaredShots(cfg, res, opts.screens, wears, opts.judgeUnused, over) end
+	E.check, Run.lastScene = plainCheck, nil
 	res.secs = os.clock() - t0
 	if res.probe then -- the learner's count: how many of the strings the sweep drew were never measured
 		local PL = dofile(root .. "/tests/lib/probe_learn.lua")
@@ -659,6 +819,12 @@ function Run.shotList()
 		out[#out + 1] = { id = s.id, side = s.side or "?", title = s.title or "", views = (s.only == "unfolded" and "unfolded") or (s.unfold and "folded+unfolded") or "folded" }
 	end
 	for _, s in ipairs(SCENES) do out[#out + 1] = { id = s.id, side = s.side, title = "(scene) the font arrives after login", views = "folded" } end
+	return out, { themes = Wear.themes(c.W), looks = Wear.looks(c.W) }
+end
+-- the declared screens, in the same form (apart: they are no screens of the Lab's tour, which must know every one of shotList's)
+function Run.declaredList()
+	local out = {}
+	for _, s in ipairs(Declared.shots()) do out[#out + 1] = { id = s.id, side = s.side, title = s.title, views = table.concat(s.views, "+") } end
 	return out
 end
 Run.SCENES = SCENES

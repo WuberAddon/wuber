@@ -4,19 +4,20 @@
 --   the game's own "you can only be in N channels" line once seen) less the channels that are not Wuber's own: Wuber's
 --   never count against the player. Reads the game's channel list and that one system line only: nothing is joined,
 --   left or sent. The tip waits for the login to settle (the game's channels and Wuber's own come in late), never
---   shows in a fight, shows at most once per character (the saved flag `slotTipShown`) and not at all with tips off.
+--   shows in a fight, shows at most once per character (the saved flag `slotTipShown`). (3.0.0) It is a line in chat, no
+--   card: it also comes to a player whose saved data say "tips off" (2.9.10 wrote that for everyone; there is no switch any more).
 --   (2.8) W.ChannelNote: the one calm line the window shows while Wuber cannot get on its own channel (the chat list is
---   full, or it is kept off longer than the normal wait). Worked out when a screen asks: nothing joined or left.
---   (2.9.28) "refused": every name it may try refused the player (Net.ChannelSlots shutOut). Only a full log out clears them, so
---   the line says that, and it is said once in chat too: a driver may have only the big button on the screen.
+--   full, or it is kept off longer than the normal wait). (3.0) A clock follows it, asking changes nothing; nothing is joined or left.
+--   (3.0.0) "refused": every name it may try refused the player (Net.ChannelSlots shutOut). Only a full log out clears them, so the
+--   line says that, and the clock says it once in chat too: a driver may have only the big button on the screen.
 -- API: W.FreeChannelSlots, W.ChannelNote
--- Internals: SLOTS (the constants), Mod.refused (Net.Base: the game refused a join of ours)
+-- Internals: SLOTS (the constants)
 -- Uses: Core.Base, Core.Runtime
--- Later: Net.Base (isOurChannel), Net.Channels (mayJoin), Net.ChannelSlots (on, inUse, tester, shutOut): read only, when a screen asks
+-- Later: Net.Base (isOurChannel), Net.Channels (mayJoin), Net.ChannelSlots (on, inUse, tester, shutOut): read only, on the clock
 -- Events: listens CHAT_MSG_SYSTEM (the game's own channel limit line, by the client's own string), PLAYER_ENTERING_WORLD
 --   (a login or /reload starts the quiet time again); W.OnLogin, W.AfterCombat
 -- Standalone: no
--- Test: tests/net/slot_words_265_test.lua, tests/net/channel_note_test.lua
+-- Test: tests/net/slot_words_265_test.lua, tests/net/channel_note_test.lua, tests/net/channel_stuck_300_test.lua
 -- From: new in Wuber 2.6.5
 --
 local _, W = ...
@@ -29,6 +30,7 @@ local SLOTS = {
 	ENGLISH_LINE = "^You can only be in (%d+) channels at a time%.$", -- for a client without the global
 	WANTED = 3,  -- free slots Wuber works best with
 	SETTLE = 90, -- s after login: past the 60 s the channel join waits for the game's own channels
+	LOOK = 5,    -- s between two looks while Wuber is on its channel
 	FULL_FOR = 10, -- s the chat list has to stay full before the window says so (a join or a leave is on its way)
 }
 Mod.SLOTS = SLOTS
@@ -86,7 +88,6 @@ W.On("CHAT_MSG_SYSTEM", function(text)
 end)
 
 local function tip()
-	if W.db and W.db.tipsOn == false then return end
 	if W.InCombat() then
 		W.AfterCombat(tip)
 		return
@@ -108,10 +109,12 @@ W.OnLogin(function() W.After(SLOTS.SETTLE, tip) end)
 
 local quietFrom              -- the login or /reload the quiet time counts from
 local offSince, fullSince    -- since when Wuber wants its channel and is not on it; since when the list is full as well
-local noteShown = false      -- the line is up: a fight that starts now does not take it away and bring it back
+local note                   -- what the window says now: "full", "refused", "kept" or nil (the clock below)
+local toldRefused = false    -- "refused" was said in chat since the login or /reload
+local lookedAt               -- when the clock last looked
 
 W.On("PLAYER_ENTERING_WORLD", function(isInitialLogin, isReloadingUi)
-	if isInitialLogin or isReloadingUi then quietFrom, offSince, fullSince, noteShown = GetTime(), nil, nil, false end
+	if isInitialLogin or isReloadingUi then quietFrom, offSince, fullSince, note = GetTime(), nil, nil, nil end
 end)
 
 -- Whether Wuber is where it wants to be: on the channel it speaks on, or (a rider) on any of Wuber's own names.
@@ -127,8 +130,8 @@ local function onChannel(CS)
 	return false
 end
 
--- "full" (no room in the chat list for Wuber's channel), "refused" (every name it may try refused the player), "kept" (off it for longer than the normal wait) or nil. Quiet for
--- SETTLE s after a login or /reload, and it never comes up in a fight.
+-- "full" (no room in the chat list for Wuber's channel), "refused" (every name it may try refused the player), "kept" (off it for
+-- longer than the normal wait) or nil. Quiet for SETTLE s after a login or /reload, and it never comes up in a fight.
 local function trouble()
 	local t, CS = GetTime(), netMod("Net.ChannelSlots")
 	quietFrom = quietFrom or t
@@ -136,7 +139,7 @@ local function trouble()
 	-- (no channel list, no faction yet, or Wuber not in use: no channel is wanted, so none is missing)
 	local wanted = type(GetChannelList) == "function" and (W.Faction() or "") ~= ""
 		and not (walk and CS.on and CS.on() and not CS.inUse())
-	local shut = wanted and CS.shutOut and CS.shutOut() -- (before onChannel: a rider's list holds the names that refused her too)
+	local shut = wanted and CS.shutOut and CS.shutOut() -- (before onChannel: a rider's list holds the names that refused them too)
 	if not wanted or not shut and onChannel(CS) then
 		offSince, fullSince = nil, nil
 		return nil
@@ -159,32 +162,27 @@ local function refusedLine()
 	return W.L["The game won't let you into Wuber's channels. Log out to the character screen and back in."]
 end
 
--- "refused" once in chat for a login: looked at a little after a refusal, and again while it may still become one.
-local told, looking = false, false
-local function look()
-	looking = false
-	local CS = netMod("Net.ChannelSlots")
-	if told or not (CS.shutOut and CS.shutOut()) then return end
-	if W.InCombat() then W.AfterCombat(Mod.refused) return end
-	if trouble() == "refused" then
-		told = true
-		W.Print(refusedLine())
-	else Mod.refused() end
-end
-function Mod.refused()
-	if told or looking then return end
-	looking = true
-	W.After(SLOTS.FULL_FOR + 1, look)
-end
-W.OnLogin(function() W.After(SLOTS.SETTLE, Mod.refused) end) -- (names that refused her before a /reload stand there still)
-
--- The line, in the player's language, or nil (nearly always). Every screen that shows it asks here.
-function W.ChannelNote()
+-- The clock: every second while something is amiss, every LOOK s while all is well. The line never comes up in a fight, and a
+-- fight that starts while it is up does not take it away and bring it back.
+local function follow()
+	local t = GetTime()
+	if not offSince and lookedAt and t - lookedAt < SLOTS.LOOK then return end
+	lookedAt = t
 	local why = trouble()
-	if why and not noteShown and W.InCombat() then return nil end
-	noteShown = why ~= nil
-	if why == "full" then return W.L["Too many chat channels for Wuber. Leave one: type /leave and its number."], why end
-	if why == "refused" then return refusedLine(), why end
-	if why == "kept" then return W.L["Wuber isn't on its channel. It keeps trying; whispers still work."], why end
+	if why and not note and W.InCombat() then return end
+	note = why
+	if why == "refused" and not toldRefused then
+		toldRefused = true
+		W.Print(refusedLine())
+	end
+end
+
+W.OnLogin(function() W.Every(1, follow) end)
+
+-- The line, in the player's language, or nil (nearly always). Every screen that shows it asks here; asking changes nothing.
+function W.ChannelNote()
+	if note == "full" then return W.L["Too many chat channels for Wuber. Leave one: type /leave and its number."], note end
+	if note == "refused" then return refusedLine(), note end
+	if note == "kept" then return W.L["Wuber isn't on its channel. It keeps trying; whispers still work."], note end
 	return nil
 end

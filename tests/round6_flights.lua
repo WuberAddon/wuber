@@ -474,8 +474,8 @@ test("r6 flights: table: each side's own flight points only; junk nodes are not 
 	local L = W.TAXI.legs
 	for i = 1, #L - 2, 3 do
 		ok(W.TAXI.nodes[L[i]] and W.TAXI.nodes[L[i + 1]], "a leg between kept nodes: " .. L[i] .. ">" .. L[i + 1])
-	end -- (but Valanaar: it is on no flight table)
-	-- every summon town and city has a flight point of its own (dungeons use the nearest)
+	end
+	-- every summon town and city has a flight point of its own (dungeons use the nearest); Valanaar (2.9.9) is on no flight table
 	local missing = {}
 	for _, p in ipairs(W.PLACES) do
 		if (p.kind == "town" or p.kind == "city") and not W.FLY.TaxiData().at[W.NormPlace(p.name)] then missing[#missing + 1] = p.name end

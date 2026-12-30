@@ -45,24 +45,24 @@ end
 
 test("r32 e: AUD-29 8 whisper riders all hear the driver's price change (control)", function()
 	local w, d, names = setup(8)
-	d.W.Char().price = 7000
+	d.W.Char().price = 17000
 	w:advance(20)
-	eq(told(w, d, "D", "~7000~"), 0, "nobody is pushed the new price")
+	eq(told(w, d, "D", "~17000~"), 0, "nobody is pushed the new price")
 	askAgain(w, d, names)
 	w:advance(20)
-	eq(told(w, d, "D", "~7000~"), 8, "riders told the new price")
+	eq(told(w, d, "D", "~17000~"), 8, "riders told the new price")
 	T.clean(w)
 end)
 
 test("r32 e: AUD-29 25 whisper riders all hear the driver's price change, none dropped", function()
 	local w, d, names = setup(25)
 	local dropped = d.W.net.dropped
-	d.W.Char().price = 7000
+	d.W.Char().price = 17000
 	w:advance(40)
-	eq(told(w, d, "D", "~7000~"), 0, "nobody is pushed the new price")
+	eq(told(w, d, "D", "~17000~"), 0, "nobody is pushed the new price")
 	askAgain(w, d, names)
 	w:advance(40)
-	eq(told(w, d, "D", "~7000~"), 25, "riders told the new price")
+	eq(told(w, d, "D", "~17000~"), 25, "riders told the new price")
 	eq(d.W.net.dropped, dropped, "messages the outbox dropped")
 	T.clean(w)
 end)

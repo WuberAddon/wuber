@@ -154,7 +154,7 @@ return function(Hunt)
 		{ "drive_messages", "Drive tab, the Messages screen (the settings 'Edit' button opens it; Settings > Driving shows for Warlocks only: never a rider)", function(ctx) drive("messages")(ctx) end, nil, nil, { role = { "rider" } } },
 		{ "drive_customers", "Drive tab, the Customers screen (a rider never gets it: the screen is for drivers)", function(ctx) drive("customers")(ctx) end, nil, nil, { role = { "rider" } } },
 		{ "drive_crew", "Drive tab, the Crew screen (opens from the console's crew chips: never a rider)", function(ctx) drive("crew")(ctx) end, nil, nil, { role = { "rider" } } },
-		-- (drive_wizard stays for a rider: the Drive tab's welcome page has "Set up driving", which opens the wizard)
+		-- (drive_wizard stays for a rider: the Drive tab is that page for whoever has no crew)
 		{ "drive_wizard", "Drive tab, the crew set-up wizard", function(ctx) drive("wizard")(ctx) end },
 		{ "drive_sheet", "Drive tab, the price and place sheet open over the console (a rider has no console)", function(ctx)
 			drive("console")(ctx)
@@ -377,7 +377,7 @@ return function(Hunt)
 			{ id = "bottom_right", about = "saved at the bottom right", pre = pos("BOTTOMRIGHT", "BOTTOMRIGHT", -20, 20), excludes = NOT_FIRST },
 			-- (removed: value "offscreen", saved far off the screen. The real game pulls such a window back on screen, because
 			-- the window is SetClampedToScreen; the fake game cannot: tests/harness.lua:1692 stores SetClampedToScreen and never applies it.
-			-- Anything placed BEFORE the dial moved WuberFrame (toasts, the rain check sheet, the Drive button) stayed thousands of pixels
+			-- Anything placed BEFORE the dial moved WuberFrame (toasts, a sheet, the Drive button) stayed thousands of pixels
 			-- off screen and was reported: 20 findings in the second sweep, all a fake-game gap. Listed in the fake-game gap list.)
 		},
 	}

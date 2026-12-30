@@ -7,91 +7,66 @@ local T = ...
 -- Probe bodies keyed by setting key (coverage list is in tests/buttons/effects.lua E.settings).
 local PROBES = {
 	-- Riding (Simple)
-	{ key = "tips", sec = "riding", adv = false, kind = "toggle",
-		get = function(W) return W.db.tipsOn ~= false end },
-	{ key = "showDriverNotes", sec = "riding", adv = false, kind = "toggle",
+	{ key = "showDriverNotes", sec = "riding", adv = true, kind = "toggle",
 		get = function(W) return W.db.showDriverNotes ~= false end },
-	{ key = "heardSellers", sec = "riding", adv = false, kind = "toggle",
+	{ key = "heardSellers", sec = "riding", adv = true, kind = "toggle",
 		get = function(W) return W.db.heardSellers == true end },
-	{ key = "thankSellers", sec = "riding", adv = false, kind = "toggle", -- on by default
+	{ key = "thankSellers", sec = "riding", adv = true, kind = "toggle", -- on by default
 		get = function(W) return W.db.thankSellers ~= false end },
-	{ key = "acceptSeller", sec = "riding", adv = false, kind = "toggle", -- OFF by default
+	{ key = "acceptSeller", sec = "riding", adv = true, kind = "toggle", -- OFF by default
 		get = function(W) return W.db.acceptSeller == true end },
 	{ key = "eatsOff", sec = "riding", adv = false, kind = "toggle", -- (2.6.0) Wuber Eats: on/off, on by default
 		get = function(W) return W.db.eatsOff ~= true end },
-	{ key = "eatsOffers", sec = "riding", adv = false, kind = "toggle", -- (2.7.7) Food and water offers, on by default (not for Mages)
-		get = function(W) return W.db.eatsOffers ~= false end },
-	{ key = "eatsMark", sec = "riding", adv = false, kind = "toggle", -- (2.7.7) Show when Mages are delivering, on by default (not for Mages)
+	{ key = "eatsMark", sec = "riding", adv = false, kind = "toggle", onlyChanged = true, -- (2.7.7) Show when Mages are delivering, on by default (not for Mages)
+		prep = function(W) W.db.eatsMark = false end,
 		get = function(W) return W.db.eatsMark ~= false end },
 	-- (2.7.0) Stowaways (on by default), its Open button, and Easy pickups
 	{ key = "stowOff", sec = "riding", adv = false, kind = "toggle",
 		get = function(W) return W.db.stowOff ~= true end },
 	{ key = "stowOpen", sec = "riding", adv = false,
 		skip = "action button: opens the Stowaways shelf, no saved setting (clicked in tests/probes2/b20_settings_probes_test.lua)" },
-	{ key = "stowEasy", sec = "riding", adv = false, kind = "toggle",
+	{ key = "stowEasy", sec = "riding", adv = true, kind = "toggle",
 		get = function(W) return W.db.stowEasy == true end },
 	{ key = "flightOffers", sec = "riding", adv = false, kind = "toggle",
 		get = function(W) return W.db.birdTip ~= false and W.db.flightOffers ~= false end },
 	-- (2.6.0) the favourite driver online toast
-	{ key = "flightMapCard", sec = "riding", adv = false, kind = "toggle",
+	{ key = "flightMapCard", sec = "riding", adv = true, kind = "toggle",
 		get = function(W) return W.db.flightMapCard ~= false end },
 	{ key = "favOnline", sec = "riding", adv = false, kind = "toggle",
 		get = function(W) return W.db.favOnline ~= false end },
-	-- (2.6.0) the weekly recap pop-up (tests/look260/weekly_recap_test.lua clicks it too)
-	{ key = "weeklyRecap", sec = "riding", adv = false, kind = "toggle",
-		get = function(W) return W.db.weeklyRecap ~= false end },
 	-- (2.8.0) the small update card after an update (tests/v24/f3_j_timecard_test.lua clicks it too)
-	{ key = "newsCard", sec = "riding", adv = false, kind = "toggle",
-		get = function(W) return W.db.newsCard == true end },
 	-- (2.6.3 05a) "For you" suggestions on Ride home
-	{ key = "suggestions", sec = "riding", adv = false, kind = "toggle",
+	{ key = "suggestions", sec = "riding", adv = true, kind = "toggle",
 		get = function(W) return W.db.suggestions ~= false end },
-	-- (2.9.5) "Only when I open it" (off by default)
+	-- "No pop-ups" (off by default; "Only when I open it" until 3.0)
 	{ key = "onlyWhenOpened", sec = "riding", adv = false, kind = "toggle",
 		get = function(W) return W.db.onlyWhenOpened == true end },
-	-- the "Next stop" card's own switch
-	{ key = "nextStop", sec = "riding", adv = false, kind = "toggle",
-		get = function(W) return W.db.nextStop ~= false end },
 	-- (2.8.1) the Sort and Open now chips over Ride home's driver list (off by default)
-	{ key = "listButtons", sec = "riding", adv = false, kind = "toggle",
+	{ key = "listButtons", sec = "riding", adv = true, kind = "toggle",
 		get = function(W) return W.db.listButtons == true end },
-	{ key = "coach", sec = "riding", adv = false,
-		skip = "action button: starts coach tip replay, no saved setting" },
 	{ key = "hidden", sec = "riding", adv = false,
 		skip = "action button: clears hidden drivers list; only active when drivers are hidden" },
 
 	-- Riding (Advanced)
 	{ key = "groupShare", sec = "riding", adv = true, kind = "toggle",
 		get = function(W) return W.db.groupShare ~= false end },
-	{ key = "clickersBoard", sec = "riding", adv = true, kind = "toggle",
-		get = function(W) return W.db.clickersBoard ~= false end },
 	{ key = "autoAccept", sec = "riding", adv = true, kind = "toggle",
 		get = function(W) return W.db.autoAccept ~= false end },
 	{ key = "autoLeave", sec = "riding", adv = true, kind = "toggle",
 		get = function(W) return W.db.autoLeave ~= false end },
-	{ key = "thankWhisper", sec = "riding", adv = true, kind = "toggle",
-		get = function(W) return W.db.thankWhisper ~= false end },
 	{ key = "thankText", sec = "riding", adv = true, kind = "field", alt = "Cheers, {driver}!",
 		get = function(W) return W.db.thankText or "" end },
 	{ key = "thankReset", sec = "riding", adv = true, kind = "button",
 		skip = "action button: resets thank-you message to default" },
-	{ key = "timeValue", sec = "riding", adv = true, kind = "slider", alt = 250000,
-		get = function(W) return W.db.timeValue or 100000 end,
-		shown = function(ctl) return ctl.value end,
-		label = function(ctl) return ctl.label:GetText() end },
-	{ key = "bookMaxGold", sec = "riding", adv = false, kind = "slider", alt = 15,
-		get = function(W) return W.db.bookMaxGold or 10 end,
-		shown = function(ctl) return ctl.value end,
-		label = function(ctl) return ctl.label:GetText() end },
 
 	-- Driving (Simple)
 	{ key = "drive.autoInvite", sec = "driving", adv = false, kind = "toggle",
 		get = function(W) return W.Drive.opts().autoInvite == true end },
 	{ key = "advertOnline", sec = "driving", adv = false, kind = "toggle",
 		get = function(W) return W.db.advertOnline ~= false end },
-	{ key = "badges", sec = "driving", adv = false, kind = "badges",
+	{ key = "badges", sec = "driving", adv = true, kind = "badges",
 		get = function(W) local ch = W.Char(); return ch and ch.badge or "" end },
-	{ key = "drive.guildHouse", sec = "driving", adv = false, kind = "toggle", -- (2.8.2) off by default
+	{ key = "drive.guildHouse", sec = "driving", adv = true, kind = "toggle", -- (2.8.2) off by default
 		get = function(W) return W.Drive.opts().guildHouse == true end },
 	{ key = "drive.resetEarnings", sec = "driving", adv = false, kind = "button",
 		skip = "action button: opens confirm step and zeroes earnings totals on Reset (tested in tests/drive/reset_earnings_test.lua)" },
@@ -100,7 +75,7 @@ local PROBES = {
 	{ key = "ridersWaiting", sec = "driving", adv = false, kind = "toggle",
 		get = function(W) return W.db.ridersWaiting ~= false end },
 	-- (2.8.2) Alerts in battlegrounds, off by default
-	{ key = "bgAlerts", sec = "driving", adv = false, kind = "toggle",
+	{ key = "bgAlerts", sec = "driving", adv = true, kind = "toggle",
 		get = function(W) return W.db.bgAlerts == true end },
 
 	-- Driving (Advanced)
@@ -117,15 +92,15 @@ local PROBES = {
 	{ key = "drive.maxGroup", sec = "driving", adv = true, kind = "slider", alt = 10,
 		get = function(W)
 			local o = W.Drive.opts()
-			if o.oneAtATime == true then return 1 end
 			local v = tonumber(o.maxGroup) or 0
 			return v < 3 and 2 or math.min(40, math.floor(v))
 		end,
 		shown = function(ctl) return ctl.value end,
 		label = function(ctl) return ctl.label:GetText() end },
-	{ key = "drive.takeNextRider", sec = "driving", adv = true, kind = "toggle",
-		get = function(W) return W.Drive.Opt("takeNextRider") == true end },
+	{ key = "drive.chooseCaster", sec = "driving", adv = true, kind = "toggle", -- (3.0.0) off: every Warlock of the crew summons
+		get = function(W) return W.Drive.ChoosesCaster() == true end },
 	{ key = "drive.takeTurns", sec = "driving", adv = true, kind = "toggle",
+		prep = function(W) W.Drive.SetOpt("chooseCaster", true) end, -- (the row is there only while the captain chooses who summons)
 		get = function(W) return W.Drive.Opt("takeTurns") == true end },
 	{ key = "drive.wuberHourAuto", sec = "driving", adv = true, kind = "toggle",
 		get = function(W) local ch = W.Char(); return (ch and ch.wuberHourAuto == true) or W.Drive.WuberHourOptedIn() == true end },
@@ -133,22 +108,20 @@ local PROBES = {
 		get = function(W) return W.Drive.opts().autoReply == true end },
 	{ key = "drive.answerPortals", sec = "driving", adv = true, kind = "toggle",
 		get = function(W) return W.Drive.opts().answerPortals ~= false end },
-	{ key = "drive.skipLowOffers", sec = "driving", adv = true, kind = "toggle",
-		get = function(W) return W.Drive.opts().skipLowOffers ~= false end },
-	-- (accept lower price) usable only with the skip switch off, so the probe turns it off first
-	{ key = "drive.lowestPrice", sec = "driving", adv = true, kind = "field", alt = "70s",
+	{ key = "drive.skipLowOffers", sec = "driving", adv = true, kind = "toggle", onlyChanged = true,
 		prep = function(W) W.Drive.SetOpt("skipLowOffers", false) end,
+		get = function(W) return W.Drive.opts().skipLowOffers ~= false end },
+	-- (3.0.0: a price typed here takes lower offers by itself; emptied, they are skipped again)
+	{ key = "drive.lowestPrice", sec = "driving", adv = true, kind = "field", alt = "1g 70s",
 		get = function(W)
 			local v = tonumber(W.Char().lowestPrice)
+			T.eq(W.Drive.opts().skipLowOffers ~= false, not (v and v > 0), "lower offers are skipped as long as no price stands here")
 			return (v and v > 0) and W.Money(v) or ""
 		end },
-	{ key = "drive.regularsAfter", sec = "driving", adv = true, kind = "field", alt = "7",
-		get = function(W) local r = W.Char().regulars; return r and r.after and tostring(r.after) or "" end },
-	{ key = "drive.regularsOff", sec = "driving", adv = true, kind = "field", alt = "15",
-		get = function(W) local r = W.Char().regulars; return r and r.off and tostring(r.off) or "" end },
 	{ key = "drive.autoPause", sec = "driving", adv = true, kind = "toggle",
 		get = function(W) return W.Drive.opts().autoPause ~= false end },
-	{ key = "drive.clickersOffline", sec = "driving", adv = true, kind = "toggle",
+	{ key = "drive.clickersOffline", sec = "driving", adv = true, kind = "toggle", onlyChanged = true,
+		prep = function(W) W.Drive.SetOpt("clickersOffline", true) end,
 		get = function(W) return W.Drive.Opt("clickersOffline") == true end },
 	{ key = "drive.crewOnCall", sec = "driving", adv = true, kind = "toggle",
 		prep = function(W)
@@ -252,9 +225,11 @@ local PROBES = {
 		get = function(W) return W.Drive.Opt("autoAccept") == true end },
 	{ key = "drive.autoTrade", sec = "driving", adv = true, kind = "toggle",
 		get = function(W) return W.Drive.Opt("autoTrade") == true end },
-	{ key = "drive.remindPay", sec = "driving", adv = true, kind = "toggle",
+	{ key = "drive.remindPay", sec = "driving", adv = true, kind = "toggle", onlyChanged = true,
+		prep = function(W) W.Drive.SetOpt("remindPay", false) end,
 		get = function(W) return W.Drive.Opt("remindPay") == true end },
-	{ key = "drive.needShards", sec = "driving", adv = true, kind = "toggle",
+	{ key = "drive.needShards", sec = "driving", adv = true, kind = "toggle", onlyChanged = true,
+		prep = function(W) W.Drive.SetOpt("needShards", false) end,
 		get = function(W) return W.Drive.Opt("needShards") == true end },
 	{ key = "drive.raidsum", sec = "driving", adv = true, kind = "toggle",
 		get = function(W) return W.Drive.Opt("raidsum") == true end },
@@ -291,14 +266,17 @@ local PROBES = {
 	{ key = "plates", sec = "sound", adv = false, kind = "toggle",
 		get = function(W) return W.db.plates ~= false and W.db.emblems ~= false end },
 	{ key = "xmasHat", sec = "sound", adv = false, kind = "toggle",
+		everyLoad = function(W) W.XmasPreview = function() return true end end, -- (its row is there in December)
 		get = function(W) return W.db.xmasHat ~= false end },
-	{ key = "ballerShades", sec = "riding", adv = false, kind = "toggle",
+	{ key = "ballerShades", sec = "riding", adv = true, kind = "toggle",
 		get = function(W) return W.db.ballerShades ~= false end },
-	{ key = "ballerOthers", sec = "riding", adv = false, kind = "toggle",
+	{ key = "ballerOthers", sec = "riding", adv = true, kind = "toggle", onlyChanged = true,
+		prep = function(W) W.db.ballerOthers = false end,
 		get = function(W) return W.db.ballerOthers ~= false end },
-	{ key = "glowMine", sec = "riding", adv = false, kind = "toggle", -- (2.9.0) GLOW UP
+	{ key = "glowMine", sec = "riding", adv = true, kind = "toggle", -- (2.9.0) GLOW UP
 		get = function(W) return W.db.glowMine ~= false end },
-	{ key = "glowOthers", sec = "riding", adv = false, kind = "toggle",
+	{ key = "glowOthers", sec = "riding", adv = true, kind = "toggle", onlyChanged = true,
+		prep = function(W) W.db.glowOthers = false end,
 		get = function(W) return W.db.glowOthers ~= false end },
 	{ key = "nameplates", sec = "sound", adv = false,
 		skip = "game CVar button: turns on WoW friendly nameplates CVar, not a Wuber saved setting" },
@@ -310,20 +288,14 @@ local PROBES = {
 	{ key = "streamHide", sec = "window", adv = false, kind = "toggle",
 		get = function(W) return W.db.streamHide == true end },
 	-- (2.7.2) Streaming: login cover marker, off by default
-	{ key = "streamMark", sec = "window", adv = false, kind = "toggle",
+	{ key = "streamMark", sec = "window", adv = true, kind = "toggle",
 		get = function(W) return W.db.streamMark == true end },
-	{ key = "fxWindow", sec = "window", adv = false, kind = "segmented", alt = "light",
-		get = function(W) return W.db.fx or "full" end },
-	{ key = "scale", sec = "window", adv = false, kind = "slider", alt = 1.25, tol = 0.01,
-		get = function(W) return W.db.scale or 1 end,
-		shown = function(ctl) return ctl.value end,
-		label = function(ctl) return ctl.label:GetText() end },
 	-- (2.9.0) the window's size by name (Small is a size every screen has room for)
 	{ key = "sizeChoice", sec = "window", adv = false, kind = "segmented", alt = "small",
 		get = function(W) return W.UI.SizeChoice() end },
 	{ key = "resetPos", sec = "window", adv = false,
 		skip = "action button: resets window position and size" },
-	{ key = "winHeight", sec = "window", adv = false, kind = "segmented", alt = "tall",
+	{ key = "winHeight", sec = "window", adv = true, kind = "segmented", alt = "tall",
 		get = function(W) return W.db.winHeight == "tall" and "tall" or "normal" end },
 	{ key = "theme", sec = "window", adv = false, kind = "segmented", alt = "daylight",
 		get = function(W) return W.db.theme or "classic" end },
@@ -331,7 +303,8 @@ local PROBES = {
 	{ key = "colorblind", sec = "window", adv = false, kind = "toggle",
 		get = function(W) return W.db.colorblind == true end },
 	-- (made the first time its row shows, so it is there once the page has been seen)
-	{ key = "particleIntensity", sec = "window", adv = false, kind = "segmented", alt = "low", optional = true,
+	{ key = "particleIntensity", sec = "window", adv = false, kind = "segmented", alt = "medium", optional = true, onlyChanged = true,
+		prep = function(W) W.db.particleIntensity = "low" end,
 		get = function(W) return W.db.particleIntensity or "medium" end },
 	-- (2.9.1) Glass slider: shown only under a living skin, 0 to 40 percent
 	{ key = "glass", sec = "window", adv = false, kind = "slider", alt = 30, tol = 0.01,
@@ -339,8 +312,6 @@ local PROBES = {
 		get = function(W) return W.Theme and W.Theme.GlassSetting and W.Theme.GlassSetting() or 20 end,
 		shown = function(ctl) return ctl.value end,
 		label = function(ctl) return ctl.label:GetText() end },
-	{ key = "themeTestBtn", sec = "window", adv = false,
-		skip = "action button: plays the 20 second effects showcase, no saved setting (clicked in tests/probes2/b20_settings_probes_test.lua)" },
 	{ key = "realmTypeBtn", sec = "window", adv = false,
 		skip = "opens realm type picker when unknown or player-chosen (probed in b20_settings_probes_test.lua)" },
 	{ key = "check", sec = "window", adv = false,
@@ -393,6 +364,13 @@ local function closeTo(a, b, tol)
 	return a == b
 end
 
+-- (3.0.0) a row that stands only while it is changed: put back, it is gone the next time Settings opens
+local function gone(p, ctl)
+	if not p.onlyChanged then return false end
+	ok(not (ctl and ctl:IsVisible()), p.key .. ": (d) back at what Wuber does by itself, its row is gone")
+	return true
+end
+
 local function probeOne(p)
 	local ctx = Lib.newWorld()
 	if p.everyLoad then p.everyLoad(ctx.W) end -- (called again after the /reload)
@@ -432,6 +410,7 @@ local function probeOne(p)
 		st = openSection(ctx, p.sec, advArg)
 		ctl = getCtl(st)
 		eq(p.get(W), saved1, p.key .. ": (c) saved value kept after reload")
+		if gone(p, ctl) then return eq(#w.errors, 0, p.key .. ": no Lua errors") end
 		eq(ctl.on, saved1, p.key .. ": (c) shown state kept after reload")
 
 		c:scrollIntoView(ctl)
@@ -508,7 +487,8 @@ local function probeOne(p)
 		w:advance(0.3)
 		eq(p.get(W), p.alt, p.key .. ": (a) saved value changed")
 		eq(ctl.value, p.alt, p.key .. ": (b) segmented shows new value")
-		ok(altBtn.chosen and altBtn.chosen.parts and altBtn.chosen.parts[1]:IsShown(), p.key .. ": (b) new segment is lit")
+		local lit = altBtn.chosen or altBtn.ring -- (3.0.0) a picture has a ring round it
+		ok(lit and lit.parts and (lit.parts[1] or lit.parts.TL):IsShown(), p.key .. ": (b) new segment is lit")
 
 		c = w:reload(c)
 		ctx.c, ctx.W = c, c.W
@@ -516,6 +496,7 @@ local function probeOne(p)
 		st = openSection(ctx, p.sec, p.adv)
 		ctl = getCtl(st)
 		eq(p.get(W), p.alt, p.key .. ": (c) saved value kept after reload")
+		if gone(p, ctl) then return eq(#w.errors, 0, p.key .. ": no Lua errors") end
 		eq(ctl.value, p.alt, p.key .. ": (c) segmented value kept after reload")
 
 		local restoreBtn

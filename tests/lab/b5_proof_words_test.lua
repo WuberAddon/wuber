@@ -87,7 +87,7 @@ end)
 local MUTANTS = {
 	{
 		id = "a_proof_words_openmap",
-		file = "UI/Settings/Panel.lua",
+		file = "UI/Settings/Rows.lua",
 		find = "Best with OpenMap; works without it.",
 		repl = "Needs the free OpenMap addon; glides the map.",
 	},
@@ -111,9 +111,10 @@ local MUTANTS = {
 	},
 	{
 		id = "a_proof_words_crew_own",
-		file = "UI/Driver/Customers.lua",
-		find = 'm.app ~= false and S(m.key) ~= nil',
-		repl = 'm.app ~= false and S(m.key) ~= nil and dr("BookShareOn") ~= false',
+		file = "UI/Driver/Crew.lua",
+		find = 'm.app ~= false and m.key then',
+		repl = 'm.app ~= false and m.key and DR.BookShareOn() then',
+
 	},
 }
 

@@ -17,6 +17,7 @@
 -- The Whisper pill under the pointer (else the first one) is the secure overlay's target (UI.HeardBlock.Target).
 -- Over the limit (three whispers in a minute) every Whisper pill is inactive, its tooltip says about how long, and the block is
 -- drawn again when the minute is over.
+-- (3.0.0) A pill the list's edge cuts takes a click on the part that is seen; a click that comes too early says "One moment - click again".
 -- After the click the row says "Whispered. Watch your chat for the answer."; that is all Wuber does: it never follows the ride.
 local _, W = ...
 local Mod = W.Module("UI.Rider.HeardRows", { "UI.Kit" })
@@ -38,12 +39,13 @@ local MAX_ROWS = 8
 local DOT = " \194\183 "
 local WORDS = W.LWords(function() return {
 	heading = W.L["Heard in chat"],
-	note = W.L["Not Wuber drivers. Wuber only read what they wrote in public chat and can't check it."],
+	note = W.L["Not Wuber drivers. Wuber can't check what they wrote in public chat."],
 	button = W.L["Whisper"],
 	noPrice = W.L["no price given"],
 	whispered = W.L["Whispered. Watch your chat for the answer."],
 	combat = W.L["Not in combat."],
 	later = W.L["Try again a little later."],
+	again = W.L["One moment - click again"],
 } end)
 HB.WORDS = WORDS
 
@@ -87,6 +89,7 @@ local function wakeAfterCap()
 	end)
 end
 
+-- (3.0.0) The secure button comes to the pill under the mouse, also to one that the list's edge cuts: for the part that is seen (HB.Target)
 local function onEnterRow(row)
 	if hoverKey ~= row.heardKey then
 		hoverKey = row.heardKey
@@ -107,14 +110,22 @@ local function buildBlock(s)
 		local row = g:Row({ title = "", sub = "", right = "button", value = WORDS.button, tip = tip,
 			onClick = function(r)
 				-- the real click is the secure overlay's (UI.Secure); this one runs only when it is not over the pill
-				if inCombat() then UI.Toast(WORDS.combat, "warn") end
+				if inCombat() then return UI.Toast(WORDS.combat, "warn") end
+				if r.off or r.button.inactive then return end
+				hoverKey = r.heardKey
+				if type(UI.SyncSecure) == "function" then UI.SyncSecure() end
+				HB.Scrolled()
+				UI.Toast(WORDS.again, "info")
 			end })
 		row.heardTip = tip
 		row.off = true
 		row:Hide()
 		if row.button then
 			row.button:HookScript("OnEnter", function() onEnterRow(row) end)
-			T.Tip(row.button, function() return tip.title end, function() return capWords(row) end)
+			T.Tip(row.button, function() return tip.title end, function()
+				local later = capWords(row)
+				return later ~= "" and later or tip.body
+			end)
 		end
 		s.heardPool[i] = row
 	end
@@ -129,7 +140,8 @@ local function fillRow(row, r)
 	if whispered then
 		row:SetSub(WORDS.whispered)
 	else
-		row:SetSub(W.Lf("Summon to %s", W.PlaceLabel(r.place)) .. DOT .. price .. DOT .. ageText(now() - r.at))
+		-- (the place on a line of its own: together they broke in the middle of "2 min ago")
+		row:SetSub(W.Lf("Summon to %s", r.place) .. "\n" .. price .. DOT .. ageText(now() - r.at))
 	end
 	if row.button then row.button:SetActive(not whispered and not W.Heard.CapLeft()) end
 	-- (text fit) the secure Heard overlay lies on this pill: its size is decided once, the first time its row is filled out
@@ -149,14 +161,14 @@ local function fillRow(row, r)
 end
 
 local function hasOpenDriver()
-	if type(UI.Drivers) ~= "function" then return false end
-	for _, d in ipairs(UI.Drivers()) do
-		if d.state == "open" then return true end
+	if type(UI.Driver) ~= "function" or type(W.DriversSorted) ~= "function" then return false end
+	for _, d in ipairs(W.DriversSorted()) do -- (a yes or a no, asked at every paint: no view of all forty is made for it)
+		if W.Plain(d.state) == "open" and UI.Driver(d.key) then return true end
 	end
 	return false
 end
 
--- The card's height under the drivers (0: nothing shows). Called by UI.LayoutCards.
+-- The card's height under the drivers (0: nothing shows). Called by the block "heard" of Ride home.
 function HB.Layout(s)
 	local on = type(W.Heard) == "table" and W.Heard.On()
 	local blocked = not on or hasOpenDriver()
@@ -185,14 +197,24 @@ function HB.Layout(s)
 	return h
 end
 
--- The row whose Whisper pill the secure overlay would sit on: the one under the pointer, else the first (nil: none).
-local function pickRow()
+-- Whether a Whisper pill overlaps the list's clip (not scrolled completely out of sight).
+local function inClip(btn, clip)
+	if not clip then return true end
+	local top, bottom = N(clip:GetTop()), N(clip:GetBottom())
+	local c, b = N(btn:GetTop()), N(btn:GetBottom())
+	if top and bottom and c and b and (b > top - 1 or c < bottom + 1) then return false end
+	return true
+end
+
+-- The row whose Whisper pill the secure overlay would sit on: the one under the pointer, else the first in view (nil: none). all: else the
+-- first of the list, in view or not.
+local function pickRow(all)
 	local s = ui.screens and ui.screens.home
 	local g = s and s.heardRows
 	if not (g and g:IsShown()) then return nil end
 	local first, pick
 	for _, row in ipairs(s.heardPool) do
-		if not row.off and row.button and row.button:IsVisible() and not row.button.inactive then
+		if not row.off and row.button and row.button:IsVisible() and not row.button.inactive and (all or inClip(row.button, s.clip)) then
 			first = first or row
 			if row.heardKey == hoverKey then pick = row end
 		end
@@ -204,13 +226,14 @@ end
 function HB.Target()
 	local pick, s = pickRow()
 	if not pick then return nil end
-	-- inside the list's clip (a row scrolled out of sight gets no overlay)
+	-- inside the list's clip (a row scrolled out of sight gets no overlay). (3.0.0) One that the edge cuts gets it for the part that is
+	-- seen (UI/Secure.lua seenEdges): it was a dead pill, by one pixel in Russian
 	local clip = s.clip
 	if clip then
 		local top, bottom = N(clip:GetTop()), N(clip:GetBottom())
 		local c = N(pick.button:GetTop())
 		local b = N(pick.button:GetBottom())
-		if top and bottom and c and b and (c > top + 0.5 or b < bottom - 0.5) then return nil end
+		if top and bottom and c and b and (b > top - 1 or c < bottom + 1) then return nil end
 	end
 	return pick.button, pick.heardKey
 end
@@ -225,7 +248,7 @@ end
 -- settled, the list then scrolls the little more that brings that pill wholly in (only a pill the edge cuts, never one
 -- out of sight). True: it scrolls.
 local function settlePill()
-	local pick, s = pickRow()
+	local pick, s = pickRow(true) -- (not the first in view: at the end of the list the upper edge cuts that one, and the page would jump back up for ever)
 	local clip = s and s.clip
 	if not (pick and clip) then return false end
 	local top, bottom = N(clip:GetTop()), N(clip:GetBottom())

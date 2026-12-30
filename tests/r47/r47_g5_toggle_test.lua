@@ -14,6 +14,8 @@ test("r47 g5: AUD-234 a refused tick on Pick summoners leaves the knob on the ON
 	DR.RaidWarlocks = function()
 		return { { key = W.Key(FARRA), name = FARRA, shards = 9, app = true }, { key = W.Key(HAYLEY), name = HAYLEY, shards = 9, app = true } }
 	end
+	DR.SetOpt("chooseCaster", true) -- (3.0.0: ticks count only where the captain chooses who summons)
+	DR.SetSummoners({}) -- (nobody ticked yet)
 	T.openDrive(a)
 	W.UI.ShowDrive("console")
 	w:advance(2)

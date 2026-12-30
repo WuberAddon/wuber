@@ -1,6 +1,6 @@
 -- The crew of one real player, played with the buttons that player uses: four accounts in one group. Ana (Warlock, the crew leader) and
 -- Bea (Warlock) summon, Cal is a level 1 Warlock who only clicks, Dot is a level 1 clicker on a trial account (the game refuses every
--- addon message it sends, so its Yes never arrives and it is added with "Add anyway"). With the two riders the party of four becomes
+-- addon message it sends, so its Yes never arrives; "Start" takes it along all the same). With the two riders the party of four becomes
 -- a raid group on the way. While Ana casts, what does Bea's big button read?
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
@@ -36,12 +36,11 @@ local function world(o)
 	return w, cl
 end
 
-local function wizard(w, ana)
-	ana.W.UI.Toggle(true)
-	w:advance(2.5)
+local function wizard(w, ana, step)
+	if not ana.W.UI.IsShown() then ana.W.UI.Toggle(true) w:advance(2.5) end
 	ana:clickText("Drive")
 	w:advance(1)
-	ana.W.Driver.ShowScreen("wizard")
+	ana.W.Driver.ShowScreen("wizard", step)
 	w:advance(1)
 	return ana.W.Mod("UI.Driver.Screens").st.wizard
 end
@@ -53,18 +52,8 @@ local function done(w, ana, wz)
 	w:advance(1)
 end
 
--- Step 2: Send offers; Bea, Cal and Dot tap Yes; Dot's never arrives: "Add anyway".
-local function offers(w, cl, wz)
-	local ana = cl[ANA]
-	ana:clickOn(wz.send)
-	w:advance(3)
-	for _, n in ipairs({ BEA, CAL, DOT }) do cl[n]:clickText("Yes") w:advance(2) end
-	w:advance(24)
-	ana:clickText("Add anyway")
-	w:advance(2)
-end
-
--- Step 3: the ticks as wanted (a list of names; nil: as the page shows them) and "Whoever clicks first".
+-- "Who summons?" (3.0.0: only with "Choose who summons" on), the ticks as wanted (a list of names; nil: as the page shows them) and
+-- "Whoever clicks first".
 local function ticks(w, ana, wz, want, whoever)
 	local shown = {}
 	if want then
@@ -89,28 +78,33 @@ local function ticks(w, ana, wz, want, whoever)
 		end
 	end
 	for _, k in ipairs(wz.order) do shown[#shown + 1] = k end
-	if whoever and wz.any:IsShown() then ana:scrollIntoView(wz.any) ana:clickOn(wz.any) w:advance(1) end
+	if wz.any:IsShown() and wz.data.anyone.on ~= (whoever == true) then ana:scrollIntoView(wz.any) ana:clickOn(wz.any) w:advance(1) end
 	return table.concat(shown, ",")
 end
 
--- The whole setup with everybody there.
+-- The whole setup with everybody there: Start, and one Yes each (Dot's never arrives). want or whoever: this driver also chooses.
 local function setup(w, cl, want, whoever)
 	local ana = cl[ANA]
 	local wz = wizard(w, ana)
-	ana:clickText("My other characters")
-	w:advance(1)
 	ana:clickOn(wz.next)
-	w:advance(1)
-	offers(w, cl, wz)
-	ana:clickOn(wz.next)
-	w:advance(1)
+	w:advance(3)
+	eq(ana.W.Drive.IsOpen(), true, "Start opens")
+	for _, n in ipairs({ BEA, CAL, DOT }) do cl[n]:clickText("Yes") w:advance(2) end
+	w:advance(24)
+	for _, n in ipairs({ BEA, CAL, DOT }) do ok(ana.W.Drive.CrewEntry(key(n)), n .. " is in the crew") end
+	eq(ana.W.Char().wizard, true, "the setup is done")
+	if not want and whoever == nil then
+		ana.W.UI.Toggle(false)
+		w:advance(1)
+		return
+	end
+	ana.W.Drive.SetOpt("chooseCaster", true)
+	wz = wizard(w, ana, 3)
 	ticks(w, ana, wz, want, whoever)
 	done(w, ana, wz)
-	eq(ana.W.Char().wizard, true, "the setup is done")
 end
 
-local function on(w, cl)
-	for _, n in ipairs({ ANA, BEA }) do cl[n].W.Drive.SetOpt("takeNextRider", true) end
+local function on(w)
 	w:advance(2)
 end
 
@@ -152,7 +146,8 @@ for _, c in ipairs(CHOICES) do
 			eq(saved(cl[ANA]), ANA)
 		else
 			eq(p.title, "Summon Eve", p.sub)
-			eq(saved(cl[ANA]), ANA .. "," .. BEA, "Cal cannot summon: never on the list")
+			eq(saved(cl[ANA]), c[2] and ANA .. "," .. BEA or "", c[2] and "Cal cannot summon: never on the list" or "nothing was chosen")
+			for _, n in ipairs({ ANA, BEA }) do eq(order(cl[n]), key(ANA) .. "," .. key(BEA), n .. "'s window") end
 		end
 		for _, n in ipairs({ CAL, DOT }) do eq(title(cl[n]), "CLICK THE PORTAL", n) end
 		eq(cl[CAL].W.Drive.Plan().sub, "right-click the portal (Ana is casting)", "no reason for one who cannot summon at all")
@@ -161,15 +156,19 @@ for _, c in ipairs(CHOICES) do
 end
 
 -- The crew as the player had it: the setup was done first, the others said Yes after it. (On 2.7.5 Bea then only ever clicked, and
--- "Run the setup again" with both ticked was the cure.)
-local function setupAlone(w, cl)
+-- "Run the setup again" with both ticked was the cure.) choose: "Choose who summons" is on (off: there is nothing to save)
+local function setupAlone(w, cl, choose)
 	local ana = cl[ANA]
-	local wz = wizard(w, ana)
-	ana:clickText("Just me")
-	for _ = 1, 2 do w:advance(1) ana:clickOn(wz.next) end
-	w:advance(1)
-	done(w, ana, wz)
-	eq(saved(ana), ANA, "the driver alone")
+	if choose then ana.W.Drive.SetOpt("chooseCaster", true) end
+	local wz = wizard(w, ana, 3)
+	if choose then
+		done(w, ana, wz)
+		eq(saved(ana), ANA, "the driver alone")
+	else
+		eq(wz.step, 1, "no page to choose on")
+		ana.W.UI.Toggle(false)
+		w:advance(1)
+	end
 end
 
 local function joinLate(w, cl)
@@ -184,27 +183,40 @@ local function joinLate(w, cl)
 end
 
 test("crew like the player: the setup first, the second Warlock after it: she summons, Cal does not", function()
-	local w, cl = world()
-	setupAlone(w, cl)
-	joinLate(w, cl)
-	eq(saved(cl[ANA]), ANA .. "," .. BEA)
-	on(w, cl)
-	cast(w, cl)
-	eq(title(cl[BEA]), "Summon Eve")
-	T.clean(w)
+	for _, choose in ipairs({ false, true }) do
+		local w, cl = world()
+		setupAlone(w, cl, choose)
+		joinLate(w, cl)
+		eq(saved(cl[ANA]), choose and ANA .. "," .. BEA or "")
+		on(w, cl)
+		cast(w, cl)
+		eq(title(cl[BEA]), "Summon Eve")
+		eq(title(cl[CAL]), "CLICK THE PORTAL")
+		T.clean(w)
+	end
 end)
 
--- A crew 2.7.5 saved with the driver alone on the list looks exactly like one where the driver left Bea out on purpose: it stays.
-local function savedBy275(w, cl)
-	setupAlone(w, cl)
+-- A crew 2.7.5 saved with the driver alone on the list looks exactly like one where the driver left Bea out on purpose. (3.0.0) An old
+-- list rules no more: everybody summons. A driver who chooses, and left her out, is obeyed.
+local function savedBy275(w, cl, choose)
+	setupAlone(w, cl, choose)
 	joinLate(w, cl)
 	cl[ANA].W.Drive.SetSummoners({ key(ANA) }) -- (as 2.7.5 left it)
 	on(w, cl)
 end
 
-test("crew like the player: a crew 2.7.5 saved without her stays as it was saved: a clicker, told why", function()
+test("crew like the player: a crew 2.7.5 saved without her: she summons after the update to 3.0", function()
 	local w, cl = world()
-	savedBy275(w, cl)
+	savedBy275(w, cl, false)
+	eq(saved(cl[ANA]), ANA, "control: the old list is still there")
+	cast(w, cl)
+	eq(title(cl[BEA]), "Summon Eve")
+	T.clean(w)
+end)
+
+test("crew like the player: with \"Choose who summons\" on, a crew saved without her stays as it was saved: a clicker, told why", function()
+	local w, cl = world()
+	savedBy275(w, cl, true)
 	cast(w, cl)
 	eq(title(cl[BEA]), "CLICK THE PORTAL")
 	local sub = cl[BEA].W.Drive.Plan().sub
@@ -212,12 +224,11 @@ test("crew like the player: a crew 2.7.5 saved without her stays as it was saved
 	T.clean(w)
 end)
 
-test("crew like the player: the setup run again with both ticked cures it (on 2.7.5 too)", function()
+test("crew like the player: \"Who summons?\" opened again with both ticked cures it", function()
 	local w, cl = world()
-	savedBy275(w, cl)
+	savedBy275(w, cl, true)
 	local ana = cl[ANA]
-	local wz = wizard(w, ana)
-	for _ = 1, 2 do ana:clickOn(wz.next:IsShown() and wz.next or wz.skip) w:advance(1) end
+	local wz = wizard(w, ana, 3)
 	eq(ticks(w, ana, wz, nil), key(ANA), "the page shows what was saved")
 	ticks(w, ana, wz, { ANA, BEA })
 	done(w, ana, wz)
@@ -226,23 +237,18 @@ test("crew like the player: the setup run again with both ticked cures it (on 2.
 	T.clean(w)
 end)
 
-test("crew like the player: a Warlock who says Yes while the last page is open is ticked too; one the driver unticks stays off", function()
+test("crew like the player: a Warlock who says Yes while \"Who summons?\" is open is ticked too; one the driver unticks stays off", function()
 	local w, cl = world()
 	local ana = cl[ANA]
-	local wz = wizard(w, ana)
-	ana:clickText("My other characters")
-	w:advance(1)
-	ana:clickOn(wz.next)
-	w:advance(1)
-	ana:clickOn(wz.send)
-	w:advance(3)
-	ana:clickOn(wz.next)
-	w:advance(1)
+	ana.W.Drive.SetOpt("chooseCaster", true)
+	for _, n in ipairs({ BEA, CAL }) do ok(ana.W.Drive.OfferCrew(n)) w:advance(2) end
+	local wz = wizard(w, ana, 3)
 	eq(table.concat(wz.order, ","), key(ANA), "nobody has answered yet")
 	cl[BEA]:clickText("Yes")
 	w:advance(3)
 	eq(table.concat(wz.order, ","), key(ANA) .. "," .. key(BEA))
 	ticks(w, ana, wz, { ANA })
+	eq(table.concat(wz.order, ","), key(ANA), "unticked")
 	cl[CAL]:clickText("Yes")
 	w:advance(3)
 	eq(table.concat(wz.order, ","), key(ANA), "the driver's tick counts from now on")

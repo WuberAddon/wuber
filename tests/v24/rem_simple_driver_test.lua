@@ -167,20 +167,21 @@ test("v24 simple driver: 5 Your business lists Earnings, Blocked only with someo
 			end
 		end
 	end
-	eq(shown(), "places advert earnings", "Simple, alone, nobody blocked: Places, My advert line and Earnings")
+	eq(shown(), "places messages earnings", "Simple, alone, nobody blocked: Places, Messages and Earnings")
 	noGaps("Simple")
-	eq(count(a, "Messages"), 0, "Simple: no Messages word")
+	eq(count(a, "Messages"), 1, "Simple: Messages once")
+	eq(count(a, "My advert line"), 0, "Simple: no second row for the advert")
 	eq(count(a, "Customers"), 0, "Simple: no Customers word")
 	-- someone blocked: Blocked joins
 	DR.Blacklist(DAN, "owes gold")
 	again(w, W)
-	eq(shown(), "places advert blocked earnings", "Simple, one player blocked: Places, My advert line, Blocked and Earnings")
+	eq(shown(), "places messages blocked earnings", "Simple, one player blocked: Places, Messages, Blocked and Earnings")
 	noGaps("Simple blocked")
 	-- in a crew: Crew joins
 	local crewCount = D.CrewCount
 	D.CrewCount = function() return 2 end
 	again(w, W)
-	eq(shown(), "places crew advert blocked earnings", "Simple, in a crew: Places, Crew, My advert line, Blocked, Earnings")
+	eq(shown(), "places crew messages blocked earnings", "Simple, in a crew: Places, Crew, Messages, Blocked, Earnings")
 	noGaps("Simple crew")
 	-- Advanced: all five
 	switch(w, a, true)
@@ -188,7 +189,7 @@ test("v24 simple driver: 5 Your business lists Earnings, Blocked only with someo
 	noGaps("Advanced")
 	D.CrewCount = crewCount
 	switch(w, a, false)
-	eq(shown(), "places advert blocked earnings", "Simple again: the crew is gone, Places and Blocked stay")
+	eq(shown(), "places messages blocked earnings", "Simple again: the crew is gone, Places and Blocked stay")
 	T.clean(w)
 end)
 
@@ -208,7 +209,7 @@ end)
 -- Rider rows and their menu
 ---------------------------------------------------------------------------
 
-test("v24 simple driver: 6 the row chips '2 rides with you' and 'Invite to Wuber' are not drawn in Simple", function()
+test("v24 simple driver: 6 the row chip '2 rides with you' is not drawn in Simple, 'Invite to Wuber' in neither", function()
 	local dan = rider(DAN)
 	local w, a, W = console({ queue = { dan } })
 	local D = W.Driver
@@ -225,7 +226,7 @@ test("v24 simple driver: 6 the row chips '2 rides with you' and 'Invite to Wuber
 	r = rowOf(D, dan)
 	ok(vis(r.again), "Advanced: the 'ride with you' chip shows")
 	ok(count(a, "2 rides with you") > 0, "Advanced: a lead reads '2 rides with you' (the rides so far) on the page")
-	ok(r.getapp and vis(r.getapp), "Advanced: the Invite to Wuber chip shows")
+	ok(not (r.getapp and vis(r.getapp)), "(3.0.0) no Invite to Wuber chip in Advanced either: Options has it")
 	switch(w, a, false)
 	r = rowOf(D, dan)
 	ok(not vis(r.again) and not (r.getapp and vis(r.getapp)), "Simple again: both gone")
@@ -262,10 +263,12 @@ test("v24 simple driver: 7 the row menu lists at most five items in Simple, with
 	local lead = rider(EVE, { state = "lead" })
 	local w, a, W, DR = console({ queue = { dan, lead } })
 	local D = W.Driver
+	DR.SyncRoster = function() end -- (nobody is in this group: the queue would drop them)
+	DR.customers = { [dan.key] = dan, [lead.key] = lead }
 	ok(D.OpenMenu(dan), "the menu opens in Simple")
 	w:advance(1)
 	local list, joined = menuTitles(D)
-	for _, bad in ipairs({ "Mark as paid", "Not a rider (a clicker)", "Note...", "Edit note", "Gifted", "Give raincheck" }) do
+	for _, bad in ipairs({ "Mark as paid", "Not a rider (a clicker)", "Note...", "Edit note", "Gifted", "Gift ride" }) do
 		ok(not has(list, bad), "Simple: no '" .. bad .. "' in " .. joined)
 	end
 	for _, t in ipairs(list) do
@@ -294,7 +297,7 @@ test("v24 simple driver: 7 the row menu lists at most five items in Simple, with
 	ok(has(listA, "Mark as paid"), "Advanced: Mark as paid is listed: " .. joinedA)
 	ok(has(listA, "Not a rider (a clicker)"), "Advanced: Not a rider (a clicker) is listed: " .. joinedA)
 	ok(has(listA, "Note..."), "Advanced: Note... is listed: " .. joinedA)
-	ok(has(listA, "Gifted"), "Advanced: Gifted is listed: " .. joinedA)
+	ok(has(listA, "Gift ride"), "Advanced: Gift ride is listed (their ride can be a gift): " .. joinedA)
 	ok(has(listA, "Send \"Get Wuber\""), "Advanced: Get Wuber is listed: " .. joinedA)
 	ok(menu.frame.sheetH > hSimple, "Advanced: the sheet is taller (" .. tostring(hSimple) .. " / " .. tostring(menu.frame.sheetH) .. ")")
 	ok(plain(menu.items.drop.sub:GetText()):find("right-click", 1, true), "Advanced: the shortcut words are back")
@@ -354,13 +357,12 @@ local function earnings(o)
 	w:advance(15)
 	local W, DR = a.W, a.W.Drive
 	local D = W.Driver
-	-- a crew to see Me / Crew, hours to chart, a window to try, a split and rainchecks to show
+	-- a crew to see Me / Crew, hours to chart, a window to try, a split to show
 	DR.Crew = function() return { { me = true, name = T.ANITA, key = W.myKey }, { name = "Vex Shade", key = "vex shade" } } end
 	DR.TryHours = function() return { { wday = 2, hour = 19 } } end
 	D.CutRows = function()
 		return { { key = W.myKey, name = T.ANITA, casts = 5, clicks = 0, share = 21000 }, { key = "vex shade", name = "Vex Shade", casts = 0, clicks = 6, share = 9000 } }
 	end
-	D.RaincheckCounts = function() return 2, 1 end
 	if W.UI.WindowWide then W.UI.WindowWide(false) end
 	T.openDrive(a)
 	W.UI.ShowDrive("earnings")
@@ -373,17 +375,17 @@ test("v24 simple driver: 9 Simple Earnings shows the period choice, total, rides
 	s.update()
 	w:advance(0.5)
 	local function parts()
-		return { who = vis(s.who), chart = vis(s.chart.chartBox), heat = vis(s.heat), top = vis(s.top), try = vis(s.try),
-			cut = vis(s.cut), iou = vis(s.iou), reset = vis(s.reset) }
+		return { who = vis(s.who), chart = vis(s.chart), heat = vis(s.heat), top = vis(s.top), try = vis(s.try),
+			cut = vis(s.cut), reset = vis(s.reset) }
 	end
 	local p = parts()
-	for _, k in ipairs({ "who", "chart", "heat", "top", "try", "cut", "iou", "reset" }) do ok(not p[k], "Simple: " .. k .. " is not drawn") end
+	for _, k in ipairs({ "who", "chart", "heat", "top", "try", "cut", "reset" }) do ok(not p[k], "Simple: " .. k .. " is not drawn") end
 	eq(count(a, "Reset stats"), 0, "Simple: no 'Reset stats' word")
 	eq(count(a, "Top window"), 0, "Simple: no 'Top window' word")
 	eq(count(a, "Gold per open hour"), 0, "Simple: no chart legend")
 	ok(count(a, "Today") > 0 and count(a, "7 days") > 0 and count(a, "30 days") > 0, "Simple: the period choice shows")
-	ok(vis(s.stats) and plain(s.stats:GetText()):find("ride", 1, true), "Simple: the rides line shows: " .. plain(s.stats:GetText()))
-	ok(vis(s.total) or count(a, "g") > 0, "Simple: the total shows")
+	ok(vis(s.numbers) and plain(s.numbers.cells.rides.words:GetText()):find("ride", 1, true), "Simple: the rides show: " .. plain(s.numbers.cells.rides.words:GetText()))
+	ok(vis(s.numbers.cells.gold.words), "Simple: the total shows")
 	local simpleH = s.scroll.content:GetHeight()
 	switch(w, a, true)
 	-- (the Try chip needs a period with some activity: an hour open)
@@ -397,14 +399,13 @@ test("v24 simple driver: 9 Simple Earnings shows the period choice, total, rides
 	ok(p.heat, "Advanced: the heatmap shows")
 	ok(p.try, "Advanced: the 'Try' chip shows")
 	ok(p.cut, "Advanced: the fair split block shows")
-	ok(p.iou, "Advanced: the rainchecks block shows")
 	ok(p.reset, "Advanced: Reset stats shows")
 	ok(count(a, "Reset stats") > 0, "Advanced: 'Reset stats' is on the page")
 	ok(s.scroll.content:GetHeight() > simpleH, "Advanced: the page is longer (" .. tostring(simpleH) .. " / " .. tostring(s.scroll.content:GetHeight()) .. ")")
 	a.W.Drive.LogTotals = origTotals
 	switch(w, a, false)
 	p = parts()
-	for _, k in ipairs({ "who", "chart", "heat", "try", "cut", "iou", "reset" }) do ok(not p[k], "Simple again: " .. k .. " gone") end
+	for _, k in ipairs({ "who", "chart", "heat", "try", "cut", "reset" }) do ok(not p[k], "Simple again: " .. k .. " gone") end
 	eq(s.scroll.content:GetHeight(), simpleH, "Simple again: the same length")
 	T.clean(w)
 end)
@@ -433,7 +434,7 @@ test("v24 simple driver: 10 My target per hour is a row on Earnings in Advanced 
 	eq(DR.opts().target, 250000, "moving the slider writes the same option Settings wrote (opts.target)")
 	eq(plain(s.target.label:GetText()), "25g / hour", "the same format")
 	-- the chart's target line follows at once
-	ok(s.chart.targetText ~= nil, "the chart has its target text")
+	eq(s.chart.target:GetText(), "target 25g", "the chart says the new target")
 	switch(w, a, false)
 	ok(not vis(s.targetRow), "Simple again: the row is gone")
 	eq(DR.opts().target, 250000, "the saved target is untouched by the switch")
@@ -487,7 +488,7 @@ end)
 -- Straight to the console
 ---------------------------------------------------------------------------
 
-test("v24 simple driver: 12 a lone Warlock in Simple sees the welcome page and What you need", function()
+test("v24 simple driver: 12 a lone Warlock in Simple sees the setup, which says what is needed", function()
 	local w = T.newWorld()
 	local a = T.driver(w, T.ANITA, { spot = "Undercity", simple = true })
 	T.settle(w)
@@ -497,31 +498,31 @@ test("v24 simple driver: 12 a lone Warlock in Simple sees the welcome page and W
 	ok(W.Char().welcomed ~= true, "no welcomed flag")
 	local wiz0, wel0 = W.Char().wizard, W.Char().welcomed
 	eq(D.CrewCount(), 0, "alone")
-	eq(D.Mode(), "welcome", "Simple: Mode answers welcome")
+	eq(D.Mode(), "setup", "Simple: Mode answers setup")
 	W.UI.Toggle(true)
 	w:advance(2.5)
 	a:clickText("Drive")
 	w:advance(1)
-	ok(count(a, "Set up driving") > 0, "Simple: Set up driving shows on welcome")
-	ok(count(a, "What you need") > 0, "Simple: What you need shows on welcome")
+	ok(count(a, "Invite a friend") > 0, "Simple: its one button")
+	ok(count(a, "You need 2 clickers") > 0, "Simple: what is needed")
 	eq(W.Char().wizard, wiz0, "nothing written: the wizard flag")
 	eq(W.Char().welcomed, wel0, "nothing written: the welcomed flag")
 	switch(w, a, true)
-	eq(D.Mode(), "welcome", "Advanced: the welcome page, as before")
+	eq(D.Mode(), "setup", "Advanced: the same page")
 	T.clean(w)
 end)
 
-test("v24 simple driver: 12b a Warlock in a crew and a player who is not a Warlock still get the welcome page in Simple", function()
+test("v24 simple driver: 12b a Warlock in a crew and a player who is not a Warlock in Simple: the setup without a crew, the console with one", function()
 	local w = T.newWorld()
 	local a = T.driver(w, T.ANITA, { spot = "Undercity", simple = true })
 	local m = T.rider(w, T.TESTCHAR, { simple = true })
 	T.settle(w)
 	-- not a Warlock, set up as a driver: no short cut
 	m.W.Drive.Role = function() return "driver" end
-	eq(m.W.Driver.Mode(), "welcome", "Simple, a Mage who runs a service: the welcome page")
+	eq(m.W.Driver.Mode(), "setup", "Simple, a Mage who runs a service: the setup")
 	-- a Warlock with a crew falls back to the old rule: the saved flags decide
 	a.W.Driver.CrewCount = function() return 1 end
-	ok(a.W.Driver.Mode() == "console" or a.W.Driver.Mode() == "welcome", "a Warlock with a crew gets the old rule")
+	eq(a.W.Driver.Mode(), "console", "a Warlock with a crew: the console")
 	T.clean(w)
 end)
 
@@ -549,37 +550,39 @@ test("v24 simple driver: 13 the Crew page has the Fair split rows in Advanced on
 	local w, a, W, DR, s = crewPage()
 	s.update()
 	w:advance(0.5)
-	ok(not vis(s.splitHead) and not vis(s.cutRuleRow) and not vis(s.cutCasterRow), "Simple: no Fair split rows")
+	ok(not vis(s.splitHead.title) and not vis(s.split) and not vis((s.split.slider or {}).holder), "Simple: no Fair split rows")
 	eq(count(a, "Fair split"), 0, "Simple: no 'Fair split' word")
-	eq(count(a, "Casters' part"), 0, "Simple: no Casters' part")
+	eq(count(a, "Warlocks' part"), 0, "Simple: no Warlocks' part")
 	local simpleH = s.scroll.content:GetHeight()
 	switch(w, a, true)
 	s.update()
 	w:advance(0.5)
-	ok(vis(s.splitHead), "Advanced: the heading shows")
+	ok(vis(s.splitHead.title), "Advanced: the heading shows")
 	ok(count(a, "Fair split") > 0, "Advanced: 'Fair split' is on the page")
 	ok(count(a, "How the shift's gold is split") > 0, "Advanced: the rule row")
-	ok(vis(s.cutRuleRow), "Advanced: the rule row frame shows")
-	ok(vis(s.cutCasterRow) and count(a, "Casters' part") > 0, "Advanced: Casters' part shows while By clicks")
-	ok(s.cutRuleRow:GetTop() < s.splitHead:GetBottom() + 1, "the rule row is under the heading")
-	ok(s.cutCasterRow:GetTop() <= s.cutRuleRow:GetBottom() + 0.5, "Casters' part is under the rule")
-	ok(s.wizard:GetTop() <= s.cutCasterRow:GetBottom() + 0.5, "Run the setup again is under both rows")
+	ok(vis(s.split), "Advanced: the rule row frame shows")
+	ok(vis((s.split.slider or {}).holder) and count(a, "Warlocks' part") > 0, "Advanced: Warlocks' part shows while By clicks")
+	ok(s.split:GetTop() < s.splitHead.title:GetBottom() + 1, "the rule row is under the heading")
+	ok((s.split.slider or {}).holder:GetTop() <= s.split.seg:GetBottom() + 0.5, "Warlocks' part is under the rule")
+	ok(s.wizard:GetTop() <= (s.split.slider or {}).holder:GetBottom() + 0.5, "Run the setup again is under both rows")
 	ok(s.scroll.content:GetHeight() > simpleH, "the page scrolls further")
 	-- the choice and the slider write the options Settings wrote
 	eq(DR.opts().cutRule or "clicks", "clicks", "default By clicks")
-	a:clickOn(s.cutSeg.buttons[2])
+	a:scrollIntoView(s.split.seg)
+	a:clickOn(s.split.seg.buttons[2])
 	w:advance(1)
 	eq(DR.opts().cutRule, "equal", "Equal writes opts.cutRule")
-	ok(not vis(s.cutCasterRow), "Equal: Casters' part is hidden")
-	a:clickOn(s.cutSeg.buttons[1])
+	ok(not vis((s.split.slider or {}).holder), "Equal: Warlocks' part is hidden")
+	a:scrollIntoView(s.split.seg)
+	a:clickOn(s.split.seg.buttons[1])
 	w:advance(1)
 	eq(DR.opts().cutRule, "clicks", "By clicks writes opts.cutRule")
-	ok(vis(s.cutCasterRow), "By clicks: Casters' part shows again")
-	s.cutCaster:SetValue(65)
+	ok(vis((s.split.slider or {}).holder), "By clicks: Warlocks' part shows again")
+	s.split.slider:SetValue(65)
 	w:advance(1)
 	eq(DR.opts().cutCaster, 65, "the slider writes opts.cutCaster")
 	switch(w, a, false)
-	ok(not vis(s.splitHead) and not vis(s.cutRuleRow) and not vis(s.cutCasterRow), "Simple again: gone")
+	ok(not vis(s.splitHead.title) and not vis(s.split) and not vis((s.split.slider or {}).holder), "Simple again: gone")
 	eq(DR.opts().cutCaster, 65, "the saved part is untouched by the switch")
 	T.clean(w)
 end)
@@ -589,6 +592,6 @@ test("v24 simple driver: 13b a helper who follows a captain gets no Fair split r
 	switch(w, a, true)
 	s.update()
 	w:advance(0.5)
-	ok(not vis(s.splitHead) and not vis(s.cutRuleRow) and not vis(s.cutCasterRow), "Advanced, helper: no Fair split rows")
+	ok(not vis(s.splitHead.title) and not vis(s.split) and not vis((s.split.slider or {}).holder), "Advanced, helper: no Fair split rows")
 	T.clean(w)
 end)

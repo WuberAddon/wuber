@@ -83,7 +83,7 @@ end)
 -- Promise: no pin ring or tag meets ANY shown Wuber frame (the drive mini card, the drive button, the news card...),
 -- not only the window; at 1 s and 5 s steps, when it appears, moves and goes.
 test("r49 d: pins step aside from the drive mini card and every other shown Wuber frame, at 1 s and 5 s steps", function()
-	for _, name in ipairs({ "WuberDriveMini", "WuberDriveButton", "WuberNewsCard", "WuberInFlight" }) do
+	for _, name in ipairs({ "WuberDriveMini", "WuberDriveButton", "WuberCrewOffer" }) do
 		for _, step in ipairs({ 1, 5 }) do
 			local w, r, Mod = setup()
 			local mr = H.rect(Mod.Pins()[1].marker)

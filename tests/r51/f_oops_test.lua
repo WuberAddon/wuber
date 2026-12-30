@@ -83,7 +83,7 @@ test("r51 F R50-03 guard: a rider who books in the app still queues after an Oop
 	eq(DR.Oops(DR.customers[key("Kay Pine")]), true, "Oops works")
 	w:advance(1)
 	w:addBot("Gil Moss", { spot = "Durotar" })
-	w:inject("Gil Moss", "R~1~gilrid~Orgrimmar~5000", "WHISPER", a)
+	w:inject("Gil Moss", "R~1~gilrid~Orgrimmar~10000", "WHISPER", a)
 	w:advance(3)
 	eq(invitesTo(w, "Gil Moss"), 1, "a Wuber ride for Orgrimmar: invited")
 	T.clean(w)

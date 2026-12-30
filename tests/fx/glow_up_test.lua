@@ -114,11 +114,17 @@ test("glow up: the screens' atlas (256 x 64) loads and FX.GlowBadge / FX.GlowSig
 		n = n + 1
 		local fw, fh = readTga("Wuber/" .. W.GLOW.ART:gsub("^Interface\\AddOns\\Wuber\\", ""):gsub("\\", "/") .. sh.file .. ".tga")
 		ok(fw and fw > 0 and fh > 0, "sheet " .. name .. " (" .. sh.file .. ") ships")
-		ok(sh.n <= sh.cols * sh.rows and #sh.c == sh.n, "sheet " .. name .. ": its grid holds its frames")
+		ok(sh.n <= sh.cols * sh.rows, "sheet " .. name .. ": its grid holds its frames")
 		ok(sh.still >= 0 and sh.still < sh.n, "sheet " .. name .. ": its still frame exists")
-		for i, c in ipairs(sh.c) do
+		local drawn = {}
+		for i = 0, sh.n - 1 do
+			local c = { GL.cell(sh, i) }
 			ok(c[1] >= 0 and c[2] <= 1 and c[3] >= 0 and c[4] <= 1 and c[1] < c[2] and c[3] < c[4], "sheet " .. name .. " frame " .. i .. " inside 0..1")
+			local at = table.concat(c, " ")
+			ok(not drawn[at], "sheet " .. name .. " frame " .. i .. " has a place of its own")
+			drawn[at] = true
 		end
+		eq(table.concat({ GL.cell(sh, sh.n) }, " "), table.concat({ GL.cell(sh, 0) }, " "), "a frame it does not have: the first")
 	end
 	ok(n >= 11, "the sheets are listed (11 since SUPERNOVA became one flipbook)")
 	eq(next(w.missingFiles), nil, "no missing file")
@@ -252,8 +258,8 @@ test("glow up: the stack: glow above shades above mark, small stars with both, t
 	eq(h:GetWidth() .. "x" .. h:GetHeight(), bigW .. "x" .. bigH, "the big stars' holder with nothing under it")
 	eq(GL.starPx(false), 18, "the big star: 14 px boosted 1.25 times")
 	eq(GL.starPx(true), 13, "the small star: 10 px boosted 1.25 times")
-	-- a VIG crown under it, then the shades: crown < shades < glow, small size with both
-	W.IsVig = function(k) return k == key end -- stub: W.IsVig reads the shipped VIG list; the test driver is on no list
+	-- the crown under it, then the shades: crown < shades < glow, small size with both
+	W.IsCreator = function(k) return k == key end -- stub: the test driver is no founder
 	P.Sweep()
 	W.BallerMark(BOB, "2")
 	P.GlowSweep()
@@ -494,7 +500,7 @@ test("glow up: the paying rider sees the driver's head go up at once from RIDE_G
 	T.clean(w)
 end)
 
-test("glow up: the moment: rider kicker, line and sound; same tier a toast only; driver kicker and gold toast", function()
+test("glow up: the moment: rider kicker, line and sound; same tier a toast only; the driver's own is one gold toast", function()
 	local w = T.newWorld()
 	local obs, W = observer(w)
 	local FX, M = W.FX, W.Mod("FX.Moments")
@@ -526,11 +532,15 @@ test("glow up: the moment: rider kicker, line and sound; same tier a toast only;
 	eq(obs.sounds[#obs.sounds], "Interface\\AddOns\\Wuber\\Media\\sound\\glow_up_gold.ogg", "SUPERNOVA's sound")
 	w:advance(2.1)
 	-- the driver's own tier-up from DRIVE_GLOW
-	W.Fire("DRIVE_GLOW", 1, 0, "tip")
-	ok(M.GlowRun() and M.GlowRun().info.side == "driver", "the driver's moment")
-	eq(card.line:GetText(), "You're LIT", "You're LIT")
-	eq(obs.sounds[#obs.sounds], "Interface\\AddOns\\Wuber\\Media\\sound\\glow_up_bronze.ogg", "LIT's sound")
-	w:advance(2.1)
+	W.Fire("DRIVE_GLOW", 1, 0, "tip", "Bob Stone", 12000)
+	eq(M.GlowRun(), nil, "(3.0.0) no card for the driver")
+	eq(M.GlowPending(), nil, "and none waits")
+	local toasts = W.UI.ToastFrames()
+	eq(#toasts, 1, "one toast")
+	eq(toasts[1].message, "GLOW UP: you're LIT\n+1g 20s from Bob", "with the sum in it")
+	w:advance(M.GLOW_MOMENT.PAID_HOLD + 0.1)
+	eq(obs.sounds[#obs.sounds], "Interface\\AddOns\\Wuber\\Media\\sound\\glow_up_bronze.ogg", "LIT's sound, after the coin's")
+	w:advance(0.5)
 	-- the same tier on the driver's side: nothing from the moment
 	M.StopGlow()
 	n = #obs.sounds
@@ -566,14 +576,16 @@ test("glow up: the moment waits behind the paid flash, never plays in combat, ca
 	w:advance(1)
 	ok(M.GlowRun(), "after the fight")
 	w:advance(2.1)
-	-- Reduce motion: one 0.6 s fade
+	-- Reduce motion: a still card for 3 s (0.6 s before 3.0.0: too short to read)
 	W.db.reduceMotion = true
 	FX.OnGlow({ side = "rider", tier = 1, up = true }, "Bob")
 	local run = M.GlowRun()
 	ok(run and run.calm, "calm")
-	eq(M.GlowCard().calm:GetDuration(), 0.6, "0.6 s")
-	w:advance(0.65)
-	ok(not M.GlowCard():IsShown(), "gone after 0.6 s")
+	eq(M.GlowCard().calm:GetDuration(), 3, "3 s")
+	w:advance(2.6)
+	ok(M.GlowCard():IsShown(), "still there to be read")
+	w:advance(0.45)
+	ok(not M.GlowCard():IsShown(), "gone after 3 s")
 	-- sound off: no sound
 	W.db.sound = false
 	n = #obs.sounds
@@ -855,6 +867,8 @@ test("glow up: readable: the stars never leave the holder, the halo never reache
 			if h.halo:IsShown() then
 				seen = seen + 1
 				ok(over(h.halo, h.plate) >= GL.GAP - 1e-6, "tier " .. h.tier .. " t+" .. dt .. ": the halo's bottom " .. over(h.halo, h.plate) .. " over the plate's top >= " .. GL.GAP)
+				-- (what the plate's top cuts off is the empty edge of the picture, never its light: that was a straight line through the glow)
+				ok((h.halo.frac or 1) >= (1 + GL.HALO_LIT) / 2 - 0.02, "tier " .. h.tier .. " t+" .. dt .. ": the halo's light is whole (" .. tostring(h.halo.frac) .. ")")
 			end
 			for _, name in ipairs(BODY) do
 				ok(h[name] == nil or not h[name]:IsShown(), "other player: no " .. name)
@@ -1581,6 +1595,7 @@ end)
 test("glow up: other driver stops glowing on unlist (X) and beacon timeout, even with an active RIDE_GLOW forecast", function()
 	local w = T.newWorld()
 	local obs, W, P, GL = observer(w)
+	local forecast = W.Mod("Drive.Glow").forecast -- (the engine's own: the drawing keeps none)
 	local names = bots(w, obs, 2, "Closebot")
 	local k1, k2 = W.Key(names[1]), W.Key(names[2])
 	local u1, u2 = "nameplate" .. obs:plateIndexOf(names[1]), "nameplate" .. obs:plateIndexOf(names[2])
@@ -1589,27 +1604,27 @@ test("glow up: other driver stops glowing on unlist (X) and beacon timeout, even
 	eq((W.GlowOf(k1)), 1, "bot 1 lit")
 	ok(P.GlowHolder(u1) ~= nil, "bot 1 holder shown")
 	W.Fire("RIDE_GLOW", { id = "rg1", driver = names[1], driverKey = k1, glow = { tier = 2, up = true } })
-	ok(GL.forecast[k1] ~= nil, "bot 1 forecast active")
+	ok(forecast[k1] ~= nil, "bot 1 forecast active")
 	eq(P.GlowHolder(u1).tier, 2, "bot 1 forecast raised holder to GLOWING")
 	obs:fire("CHAT_MSG_ADDON", W.PREFIX, "X~" .. tostring(W.PROTO), "CHANNEL", names[1], "", 0, W.ChannelIndex(), W.CHANNEL)
 	eq(W.drivers[k1], nil, "X unlisted bot 1")
 	eq((W.GlowOf(k1)), 0, "X: W.GlowOf 0")
-	eq(GL.forecast[k1], nil, "X: forecast cleared")
+	eq(forecast[k1], nil, "X: forecast cleared")
 	eq(P.GlowHolder(u1), nil, "X: holder dropped immediately")
 	-- RIDE_GLOW for an unlisted driver must not create a forecast
 	W.Fire("RIDE_GLOW", { id = "rg1b", driver = names[1], driverKey = k1, glow = { tier = 3, up = true } })
-	eq(GL.forecast[k1], nil, "no forecast for an unlisted driver")
+	eq(forecast[k1], nil, "no forecast for an unlisted driver")
 	eq(GL.tierOf(k1), 0, "tierOf 0 for an unlisted driver")
 	-- (2) beacon timeout while a RIDE_GLOW forecast is active
 	hearD(obs, names[2], "2")
 	W.Fire("RIDE_GLOW", { id = "rg2", driver = names[2], driverKey = k2, glow = { tier = 2, up = true } })
-	ok(GL.forecast[k2] ~= nil and P.GlowHolder(u2) ~= nil, "bot 2 lit with forecast")
+	ok(forecast[k2] ~= nil and P.GlowHolder(u2) ~= nil, "bot 2 lit with forecast")
 	W.drivers[k2].heard = W.Now() - (W.Mod("Net.Base").NETK.DRIVER_TTL + 5)
 	W.drivers[k2].whisperAt = nil
 	ok(W.ExpireDrivers(), "bot 2 expired")
 	eq(W.drivers[k2], nil, "timeout removed bot 2")
 	eq((W.GlowOf(k2)), 0, "timeout: W.GlowOf 0")
-	eq(GL.forecast[k2], nil, "timeout: forecast cleared")
+	eq(forecast[k2], nil, "timeout: forecast cleared")
 	eq(P.GlowHolder(u2), nil, "timeout: holder dropped")
 	eq(P.GlowCount(), 0, "no glow holders left")
 	noErrors(w)

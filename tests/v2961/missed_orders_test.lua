@@ -75,10 +75,10 @@ end)
 
 test("2961 missed orders: two orders that stood their time are two missed ones", function()
 	local c = setup()
-	for i = 1, 2 do
-		ok(c.b.W.Eats.PlaceOrder(c.key, ROWS), "setup: order " .. i)
-		c.w:advance(48)
-	end
+	ok(c.b.W.Eats.PlaceOrder(c.key, ROWS), "setup: a buyer's order")
+	c.w:advance(48)
+	c.order("Dorna") -- (3.0.0: of somebody else: the first one is not offered this Mage again so soon)
+	c.w:advance(48)
 	eq(c.m.W.Eats.Delivering(), false, "Delivering is off")
 	T.clean(c.w)
 end)

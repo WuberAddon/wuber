@@ -124,6 +124,8 @@ Python 3 with Pillow.
 - Wuber/Media/eats_head.tga, 64 x 64: the painted head in a gold ring (Eats.Mark above 24 px).
 - Wuber/Media/eats_head_flat.tga, 32 x 32: the same head drawn in plain shapes (Eats.Mark up to 24 px: the "Wuber Eats"
   row, the minimap mark). The painted head does not read at 16 px.
+- Wuber/Media/eats_sign.tga, 256 x 128: the painted "Wuber Eats" sign of site/assets/img/eats-banner-1280.webp, cut out along
+  its frame (the Eats tab).
 - 32-bit TGA, powers of two, as tools/make_media.py writes. A new media file needs a full game restart.
 
 ## Wuber Eats: the 2.8.0 card pictures (make_280_art.py)

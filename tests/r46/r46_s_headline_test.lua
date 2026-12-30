@@ -1,5 +1,5 @@
--- Round 46 group S: REV-r46-1, the booking card's headline for the longest place is never cut: it shrinks, then wraps
--- to a second line, and what sits under it moves down; a short place keeps one line at the old size and place.
+-- Round 46 group S: REV-r46-1, the booking card's headline for the longest place is never cut: it wraps
+-- to a second line, and what sits under it moves down; a short place keeps one line. (3.0.0: the page's big words)
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 
@@ -26,28 +26,23 @@ local function card(dest, opts)
 	return w, r, W, W.UI.state.screens.confirm
 end
 
-test("r46 s: REV-r46-1: the longest place's headline is whole (two lines), and the driver row is under it", function()
+test("r46 s: REV-r46-1: the longest place's headline is whole, and what stands under it is clear of it", function()
 	local w, r, W, s = card("Feathermoon Stronghold")
-	local fs = s.card.headline
+	local fs = s.title
 	eq(fs:GetText(), "Summon to Feathermoon Stronghold", "the words are whole")
-	ok(fs.wuberWrapped, "it wraps instead of being cut")
 	ok(fs:IsTruncated() ~= true, "not truncated")
-	local hb = H.rect(fs)
-	local rb = H.rect(s.card.row)
-	ok(rb.b + rb.h <= hb.b + 0.5, "the driver row starts under the headline: row top " .. (rb.b + rb.h) .. " headline bottom " .. hb.b)
+	local hb, line, row = H.rect(fs), H.rect(s.sub), H.rect(s.card)
+	ok(line.b + line.h <= hb.b + 0.5, "the grey line starts under the headline: " .. (line.b + line.h) .. " headline bottom " .. hb.b)
+	ok(row.b + row.h <= line.b + 0.5, "and the driver's card under both")
 	T.clean(w)
 end)
 
-test("r46 s: REV-r46-1: control, a short place keeps one line at the old size and place", function()
+test("r46 s: REV-r46-1: control, a short place keeps one line at the big size", function()
 	local w, r, W, s = card("Undercity")
-	local fs = s.card.headline
+	local fs = s.title
 	eq(fs:GetText(), "Summon to Undercity")
 	ok(not fs.wuberWrapped, "one line")
-	local _, y = (function() local p, _, _, x, y = fs:GetPoint(1) return x, y end)()
-	eq(y, -28, "the headline's old place")
-	local _, _, _, _, ry = s.card.row:GetPoint(1)
 	local w2, r2, W2, s2 = card("Feathermoon Stronghold")
-	local _, _, _, _, ry2 = s2.card.row:GetPoint(1)
-	ok(ry2 < ry, "the long place's row is lower (" .. tostring(ry2) .. " vs " .. tostring(ry) .. ")")
+	ok(H.rect(s2.title).h >= H.rect(fs).h - 0.5, "the long place has no less room")
 	T.clean(w); T.clean(w2)
 end)

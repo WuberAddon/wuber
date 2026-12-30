@@ -20,6 +20,7 @@ local function run(leaves, hold)
 	local L, W, env = c.ns.WuberLab, c.W, c.env
 	if hold then L.AUTO_HOLD = hold end
 	env.Screenshot = function() env.C_Timer.After(0.2, function() c:fire("SCREENSHOT_SUCCEEDED") end) end
+	W.Char().frontDoor = true -- (the one-time card a new Warlock gets lies over the Settings cog: a covered control is no clash)
 	W.UI.Toggle(true)
 	w:advance(2)
 	local big

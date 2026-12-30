@@ -1,4 +1,5 @@
--- Round 37 b2: the Skip the bird card waits the driver's own average summon (UI.SummonWait), the same number the Fly or summon card uses for that driver.
+-- Round 37 b2: UI.SummonWait and the Skip the bird card. (3.0.0) Both count the same wait for every driver (W.SUMMON_SECS), whatever
+-- average the driver sends.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
@@ -13,44 +14,47 @@ local function setup(avg)
 	return w, r, W
 end
 
-test("r37 b2: UI.SummonWait gives the average in 10..900 floored, else the default", function()
+test("r37 b2: UI.SummonWait gives the shared wait, whatever is sent", function()
 	local w, r, W = setup(nil)
 	local UI = W.UI
 	ok(type(UI.SummonWait) == "function", "UI.SummonWait is there")
 	local def = W.SUMMON_SECS or 30
 	eq(UI.SummonWait({}), def, "nil")
 	eq(UI.SummonWait({ avgSummon = 9 }), def, "9")
-	eq(UI.SummonWait({ avgSummon = 10 }), 10, "10")
-	eq(UI.SummonWait({ avgSummon = 45.7 }), 45, "45.7")
-	eq(UI.SummonWait({ avgSummon = 900 }), 900, "900")
+	eq(UI.SummonWait({ avgSummon = 10 }), def, "10")
+	eq(UI.SummonWait({ avgSummon = 45.7 }), def, "45.7")
+	eq(UI.SummonWait({ avgSummon = 900 }), def, "900")
 	eq(UI.SummonWait({ avgSummon = 901 }), def, "901")
 	eq(UI.SummonWait({ avgSummon = "abc" }), def, "a string")
 	eq(UI.SummonWait(), def, "no table")
 	T.clean(w)
 end)
 
-test("r37 b2: a driver averaging 300 s with a 200 s flight is not picked; the why-text says shorter than a summon's wait", function()
+test("r37 b2: a driver averaging 300 s with a 200 s flight is picked like any other; the why-text speaks of the shared wait", function()
 	local w, r, W = setup(300)
 	local Mod = W.Mod("UI.Bird")
 	local real = W.FlightTime
 	W.FlightTime = function() return 200, "est" end
-	eq(Mod.Pick(), nil, "not picked")
+	local d, info = Mod.Pick()
+	eq(d and d.key, "anita lift", "picked")
+	eq(info.back, 200 - W.SUMMON_SECS, "back")
+	W.FlightTime = function() return 25, "est" end
+	eq(Mod.Pick(), nil, "a flight as quick as a summon: nobody")
 	w:openTaxiMap(r, { { name = "Thunder Bluff, Mulgore", type = "CURRENT" }, { name = "Orgrimmar, Durotar", type = "REACHABLE", cost = 50 } })
 	w:advance(0.5)
-	W.FlightTime = function() return 250, "est" end
 	ok(Mod.Why() and Mod.Why():find("shorter than a summon's wait", 1, true), "why: " .. tostring(Mod.Why()))
 	W.FlightTime = real
 	T.clean(w)
 end)
 
-test("r37 b2: a driver averaging 45 s with a 150 s flight is picked, back 105; no average is flight less 30", function()
+test("r37 b2: a driver averaging 45 s with a 150 s flight is picked, back is the flight less 30, as without an average", function()
 	local w, r, W = setup(45)
 	local Mod = W.Mod("UI.Bird")
 	local real = W.FlightTime
 	W.FlightTime = function() return 150, "est" end
 	local d, info = Mod.Pick()
 	ok(d, "picked")
-	eq(info.back, 105, "back")
+	eq(info.back, 150 - (W.SUMMON_SECS or 30), "back")
 	W.drivers["anita lift"].avgSummon = nil
 	local _, info2 = Mod.Pick()
 	eq(info2.back, 150 - (W.SUMMON_SECS or 30), "no average: as before")
@@ -58,8 +62,8 @@ test("r37 b2: a driver averaging 45 s with a 150 s flight is picked, back 105; n
 	T.clean(w)
 end)
 
-test("r37 b2: for one driver the card's back and the booking card's time saved are the same number", function()
-	local w, r, W = setup(45)
+test("r37 b2: for a driver who says no average the card's back and the booking card's time saved are the same number", function()
+	local w, r, W = setup(nil)
 	local f1, f2 = W.FlightTime, W.TravelSaved
 	W.FlightTime = function() return 150, "est" end
 	W.TravelSaved = function() return 150, "est" end
@@ -67,7 +71,7 @@ test("r37 b2: for one driver the card's back and the booking card's time saved a
 	ok(info, "picked")
 	local di = W.Mod("UI.Rider.Booking").DialInfo(W.UI.Drivers()[1], 5000)
 	eq(di.timeSaved, info.back, "same number")
-	eq(info.back, 105, "150 less 45")
+	eq(info.back, 120, "150 less 30")
 	W.FlightTime, W.TravelSaved = f1, f2
 	T.clean(w)
 end)

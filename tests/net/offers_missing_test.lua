@@ -1,6 +1,7 @@
 -- Tests of 2.7.6 "offers where they were missing": W.PlaceAt knows the 2.7.0 towns, the three crossings the dock card lacked,
 -- RestedXP's travel steps, and a far place in the player's own zone. Real arrows' events and the real cards throughout.
 local T = ...
+local said = assert(loadfile(T.dir .. "/v3_bird/said.lua"))() -- (3.0.0) all the words of the card, top to bottom, the fare last
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
 -- Bounds of the new towns' zone maps in the WoW Forever client (UiMapAssignment, build 1.60.1):
@@ -17,15 +18,6 @@ local ZONE = {
 	[1447] = { 1, 1960.417, 5341.667, -8347.917, -3277.083 }, [1448] = { 1, 3300, 7133.333, -4108.333, 1641.667 },
 	[2482] = { 1, 3989.583, 6304.167, -4395.833, -922.917 }, [2548] = { 0, -9700, -6466.667, -6741.667, -1891.667 },
 }
-
--- the fake game has no map for some zones: lend it these for one test, and take them back whatever happens
-local function withMaps(maps, fn)
-	local was = {}
-	for id, m in pairs(maps) do was[id] = H.MAPS[id] or false H.MAPS[id] = m end
-	local good, err = pcall(fn)
-	for id in pairs(maps) do H.MAPS[id] = was[id] or nil end
-	if not good then error(err, 0) end
-end
 
 local function stand(r, mapID, x, y, subzone, zone)
 	local p = r.player
@@ -95,7 +87,7 @@ test("offers_missing: W.PlaceAt finds a new town by the old distance, its own si
 		for _, p in ipairs(W.PLACES) do
 			if not p.since and p.mapID and p.kind ~= "zone" then eq(W.PlaceAt(p.mapID, p.x, p.y), p, p.name .. " is still itself") end
 		end
-		eq(W.ValidDest("nonsense", 1440, 0.345, 0.480), "Unknown", "a heard beacon is named as before")
+		eq(W.ValidDest("nonsense", 1440, 0.345, 0.480), "Ashenvale", "a heard beacon with no known name is its zone, not the town and not Unknown (3.0.0)")
 		T.clean(w)
 	end
 end)
@@ -116,52 +108,31 @@ test("offers_missing: Tidegear Coast is known by its flight master's world posit
 end)
 
 ---------------------------------------------------------------------------
--- The docks
----------------------------------------------------------------------------
-
-local DARKSHORE = { [1439] = { "Darkshore", 3, 1414, { 3500, 1100, 1000, 1400 } } }
-local DOCKS = {
-	{ "H", 1420, 0.6178, 0.5918, "Grom'gol", "Skip the zeppelin? Mia summons to Grom'gol · 50s." },
-	{ "H", 1434, 0.3154, 0.2936, "Undercity", "Skip the zeppelin? Mia summons to Undercity · 50s." },
-	{ "A", 1439, 0.3331, 0.3982, "Rut'theran Village", "Skip the boat? Mia summons to Rut'theran Village · 50s." },
-	{ "A", 1438, 0.5479, 0.9717, "Auberdine", "Skip the boat? Mia summons to Auberdine · 50s." },
-	{ "A", 1444, 0.4313, 0.4276, "Feathermoon Stronghold", "Skip the boat? Mia summons to Feathermoon Stronghold · 50s." },
-}
-
-local function dockCard(side, d, state, dx)
-	local w = T.newWorld()
-	local r = T.rider(w, T.TESTCHAR, { spot = side == "H" and "Orgrimmar" or "Stormwind", faction = side == "H" and "Horde" or "Alliance", screenW = 1365, screenH = 768 })
-	T.settle(w)
-	openDriver(r, d[5], state)
-	stand(r, d[2], d[3] + (dx or 0), d[4], "Dock", "Zone")
-	r:fire("ZONE_CHANGED")
-	w:advance(0.5)
-	local c = r.W.Mod("UI.Bird").Card()
-	local text = c and H.visible(c) and c.text.wuberText or nil
-	T.clean(w)
-	return text
-end
-
-test("offers_missing: the dock card comes at the new docks, for the side whose boat it is, with an open driver only", function()
-	withMaps(DARKSHORE, function()
-		for _, d in ipairs(DOCKS) do
-			eq(dockCard(d[1], d), d[6], d[5] .. ": the card")
-			eq(dockCard(d[1] == "H" and "A" or "H", d), nil, d[5] .. ": not the other side")
-			eq(dockCard(d[1], d, "closed"), nil, d[5] .. ": not a closed driver")
-			eq(dockCard(d[1], d, "open", 0.1), nil, d[5] .. ": not away from the dock")
-		end
-		-- Feathermoon's own dock: nobody can drive to the Forgotten Coast, and a driver at Feathermoon is where the player stands
-		eq(dockCard("A", { "A", 1444, 0.3101, 0.3951, "Feathermoon Stronghold" }), nil, "never a ride to where the player stands")
-	end)
-end)
-
----------------------------------------------------------------------------
 -- RestedXP's travel steps
 ---------------------------------------------------------------------------
 
 local ORG = { zone = 1454, x = 45, y = 64 } -- Orgrimmar's flight master: where a travel step's arrow points
 
--- A rider in Orgrimmar with RestedXP's arrow; returns step(elements, arrow, secs) -> the Next stop card's text or nil
+-- What the suggestion on Ride home says (3.0.0: no card comes up beside the game for a guide's step, the page offers it), with the driver and
+-- the fare behind it; nil: there is none
+local function homeRow(w, r)
+	local W = r.W
+	W.UI.Toggle(true)
+	w:advance(3)
+	local row = dofile(T.dir .. "/v3_home/named.lua")(W).forYou
+	local one = row and H.visible(row) and row.chips[1] or nil
+	local text
+	if one and H.visible(one) then
+		local d = one.item.driver
+		text = ("%s: %s, %s"):format(one.title:GetText(), d.name:match("^%S+"), W.Money(d.price))
+	end
+	eq(#w.whispers, 0, "a suggestion writes to nobody")
+	eq(W.ride, nil, "and asks for no ride")
+	W.UI.Toggle(false)
+	return text
+end
+
+-- A rider in Orgrimmar with RestedXP's arrow; returns step(elements, arrow, secs) -> the suggestion on Ride home or nil
 local function rxp(opts)
 	opts = opts or {}
 	local arrow = { shown = false }
@@ -190,8 +161,7 @@ local function rxp(opts)
 		arrow.shown = true
 		r.env.RXPG_ARROW.element = { arrow = true, zone = at.zone, x = at.x, y = at.y, step = { active = true, elements = elements } }
 		hear(30)
-		local c = r.W.Mod("UI.Bird").NextStopCard()
-		return c and H.visible(c) and c.text.wuberText or nil
+		return homeRow(w, r)
 	end, w, r
 end
 
@@ -202,12 +172,12 @@ local function once(opts, elements, at, want, why)
 	T.clean(w)
 end
 
-local EVERLOOK = "Next stop Everlook? Mia · 50s · ~30s"
+local EVERLOOK = "Summon me to Everlook: Mia, 50s"
 
 test("offers_missing: a RestedXP zone step offers the zone's one town, never where its arrow points", function()
 	once({ dest = "Everlook" }, { { tag = "zone", map = 1452 } }, nil, EVERLOOK, "travel to Winterspring")
-	once({ dest = "Bloodvenom Post" }, { { tag = "zone", map = 1448 } }, nil, "Next stop Bloodvenom Post? Mia · 50s · ~30s", "a 2.7.0 town")
-	once({ dest = "Undercity" }, { { tag = "zone", map = 1458 } }, nil, "Next stop Undercity? Mia · 50s · ~30s", "a city's own map")
+	once({ dest = "Bloodvenom Post" }, { { tag = "zone", map = 1448 } }, nil, "Summon me to Bloodvenom Post: Mia, 50s", "a 2.7.0 town")
+	once({ dest = "Undercity" }, { { tag = "zone", map = 1458 } }, nil, "Summon me to Undercity: Mia, 50s", "a city's own map")
 	once({ dest = "Crossroads" }, { { tag = "zone", map = 1413 } }, nil, nil, "the Barrens have several Horde towns: the goal is not known")
 	once({ dest = "Talonbranch Glade" }, { { tag = "zone", map = 1448 } }, nil, nil, "the other side's town")
 	once({ dest = "Everlook", state = "closed" }, { { tag = "zone", map = 1452 } }, nil, nil, "a closed driver")
@@ -247,7 +217,7 @@ end)
 -- A far place in the player's own zone
 ---------------------------------------------------------------------------
 
--- a guide's step (Polestar) at x, y in the player's own zone (2.9.5: the player's own pin brings no card, a guide's step does)
+-- a guide's step (Polestar) at x, y in the player's own zone (2.9.5: the player's own pin brings nothing, a guide's step does)
 local function stepCard(x, y, dest, px, py, state)
 	local target, changed
 	local w = T.newWorld()
@@ -265,18 +235,17 @@ local function stepCard(x, y, dest, px, py, state)
 	openDriver(r, dest, state)
 	local saved = r.W.TravelSaved(dest)
 	target = { map = 1413, x = x, y = y, kind = "quest", next = {} }
-	changed()
 	w:advance(6)
-	local c = r.W.Mod("UI.Bird").NextStopCard()
-	local text = c and H.visible(c) and c.text.wuberText or nil
+	local text = homeRow(w, r)
+	ok(changed ~= nil, "(3.0.0) the page that shows it listens for the guide's next step")
 	T.clean(w)
 	return text, saved
 end
 
-test("offers_missing: a guide's step in the player's own zone gives the card when the summon saves two minutes, else nothing", function()
+test("offers_missing: a guide's step in the player's own zone gives the suggestion when the summon saves two minutes, else nothing", function()
 	local text, saved = stepCard(0.490, 0.940, "Razorfen Downs", 0.517, 0.300)
 	ok(saved and saved >= 120, "far: " .. tostring(saved))
-	eq(text, "Next stop Razorfen Downs? Mia · 50s · ~30s", "the far end of the Barrens")
+	eq(text, "Summon me to Razorfen Downs: Mia, 50s", "the far end of the Barrens")
 	eq(stepCard(0.490, 0.940, "Razorfen Downs", 0.517, 0.300, "closed"), nil, "a closed driver")
 	text, saved = stepCard(0.490, 0.940, "Razorfen Downs", 0.490, 0.850)
 	ok(not saved or saved < 120, "near: " .. tostring(saved))

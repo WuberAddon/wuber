@@ -66,13 +66,13 @@ test("login lazy: seenBlock, custom tip picker, and driver queue rows stay unbui
 	UI.EndCoach()
 	w:advance(1)
 	UI.RefreshNow()
-	local homeEmpty = UI.state.screens.home.empty
-	ok(homeEmpty.seenBlock.built == true and #homeEmpty.seenBlock.rows == 3 and H.visible(homeEmpty.seenBlock), "seenBlock builds on demand when shown")
-	local rows = homeEmpty.seenBlock.rows
+	local seen = UI.state.screens.home.parts.seen
+	ok(seen.built == true and #seen.rows == 3 and H.visible(seen), "seenBlock builds on demand when shown")
+	local rows = seen.rows
 	UI.RefreshNow()
-	ok(homeEmpty.seenBlock.rows == rows, "seenBlock is built only once")
+	ok(seen.rows == rows, "seenBlock is built only once")
 
-	-- Custom tip picker builds on demand when an arrived ride shows on Found
+	-- Custom tip picker builds on demand: on the first click on Custom (3.0.0; it was when an arrived ride shows)
 	ok(rawget(UI.state.screens, "found") == nil, "found screen stays unbuilt while browsing Home")
 	r.W.SetAdvanced(true)
 	r.W.ride = { id = 1, state = "arrived", driver = "Anita Lift", driverKey = "anita lift", dest = "Orgrimmar", price = 5000 }
@@ -80,10 +80,10 @@ test("login lazy: seenBlock, custom tip picker, and driver queue rows stay unbui
 	UI.Show("found")
 	w:advance(2)
 	local found = UI.state.screens.found
-	ok(found.pick.built == true and #found.pick.keys == #UI.TIP_STOPS, "custom tip picker builds on demand for an arrived ride")
+	eq(#found.tipStops, 0, "an arrived ride alone builds no picker")
 	r:clickOn(found.tipKeys[4])
 	w:advance(1)
-	ok(H.visible(found.pick), "custom tip picker shows when Custom is clicked")
+	ok(H.visible(found.pick) and #found.tipStops == #UI.TIP_STOPS, "custom tip picker builds and shows when Custom is clicked")
 
 	-- Driver queue rows build on demand when a rider enters the queue
 	local w2 = T.newWorld()
@@ -118,8 +118,8 @@ test("login lazy: first build of seenBlock, custom tip picker, and driver queue 
 	UI.EndCoach()
 	w:advance(1)
 	UI.RefreshNow()
-	local homeEmpty = UI.state.screens.home.empty
-	ok(homeEmpty.seenBlock.built == true and #homeEmpty.seenBlock.rows == 3 and H.visible(homeEmpty.seenBlock), "seenBlock builds and shows cleanly in combat")
+	local seen = UI.state.screens.home.parts.seen
+	ok(seen.built == true and #seen.rows == 3 and H.visible(seen), "seenBlock builds and shows cleanly in combat")
 
 	-- 2. First build of Custom tip picker during combat
 	ok(rawget(UI.state.screens, "found") == nil, "found still unbuilt before arrived ride in combat")
@@ -129,10 +129,9 @@ test("login lazy: first build of seenBlock, custom tip picker, and driver queue 
 	UI.Show("found")
 	w:advance(2)
 	local found = UI.state.screens.found
-	ok(found.pick.built == true and #found.pick.keys == #UI.TIP_STOPS, "custom tip picker builds cleanly in combat")
 	r:clickOn(found.tipKeys[4])
 	w:advance(1)
-	ok(H.visible(found.pick), "custom tip picker shows cleanly in combat")
+	ok(H.visible(found.pick) and #found.tipStops == #UI.TIP_STOPS, "custom tip picker builds and shows cleanly in combat")
 
 	eq(#w.violations, 0, "zero protected-frame violations on rider in combat: " .. T.list(w.violations))
 	eq(#w.blocked, 0, "zero blocked actions on rider in combat")

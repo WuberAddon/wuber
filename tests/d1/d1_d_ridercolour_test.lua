@@ -41,14 +41,26 @@ local function colourIs(c, fs, name)
 	return same(r, R) and same(g, G) and same(b, B)
 end
 
-test("d1 d: the Your usual caption is grey, not gold", function()
+-- (3.0.0) no caption any more: "Your usual" is the page's one gold button, and its words are the button's dark ink
+test("d1 d: Your usual is the page's one gold button, with ink words, and no gold caption beside it", function()
 	local w, c = world()
-	local fs = texts(c, "Your usual")
-	ok(#fs > 0, "the caption exists")
-	for _, f in ipairs(fs) do
-		ok(colourIs(c, f, "muted"), "caption is muted")
-		ok(not colourIs(c, f, "gold"), "caption is not gold")
-	end
+	local W, UI = c.W, c.W.UI
+	local list = { { name = "Mia", key = "mia", short = "Mia", dest = "Thunder Bluff", price = 12000, state = "open", team = 3, service = "Mia's Rides",
+		heard = c.env.GetTime(), queue = 0 } }
+	UI.Drivers = function() return list end
+	UI.Driver = function(key) return key == "mia" and list[1] or nil end
+	W.Usual = function() return { dest = "Thunder Bluff", driverKey = "mia" } end
+	W.AlreadyAt = function() return nil end
+	W.SetAdvanced(true)
+	UI.Show("home")
+	UI.Refresh(true)
+	w:advance(1)
+	local main = UI.state.screens.home.main
+	ok(main:IsVisible() and main.mode == "usual", "the button is there")
+	eq(main.style, "primary", "it is the gold one")
+	ok((main.label:GetText() or ""):find("Ride again", 1, true), "its words: " .. tostring(main.label:GetText()))
+	ok(colourIs(c, main.label, "ink"), "they are ink")
+	for _, f in ipairs(texts(c, "Your usual")) do ok(not colourIs(c, f, "gold"), "no caption is gold") end
 	T.clean(w)
 end)
 
@@ -59,48 +71,42 @@ local function isTex(c, tex, name)
 	return same(r, R) and same(g, G) and same(b, B)
 end
 
-test("d1 d: the Done screen's stars are violet, never gold", function()
+-- (3.0.0) the Done page asks for no stars; the ones that were given show in Trips
+test("d1 d: the stars of a ride in Trips: a given one is gold, the others are not", function()
 	local w, c = world()
-	local Done = c.W.Mod("UI.Rider.Done")
-	local found = 0
-	local starC = c.W.Theme.ATLAS.star
+	c.W.AddTrip({ id = "star-ride", at = c.env.time() - 60, driver = "Mia Runner", driverKey = "mia runner", dest = "Orgrimmar", price = 5000, stars = 3 })
+	c.W.UI.SelectTab("Trips")
+	w:advance(2)
+	local rows = 0
 	walk(c.env.UIParent, function(r)
-		if r.GetTextureFilePath and r.GetVertexColor then
-			local ok2, tx = pcall(r.GetTextureFilePath, r)
-			if ok2 and type(tx) == "string" and r:GetWidth() == 34 then
-				local isStar = (tx:find("star") and not tx:find("outline"))
-				if not isStar and tx:find("icons", 1, true) and r.GetTexCoord then
-					local l, rr, t, b = r:GetTexCoord()
-					isStar = math.abs(l - starC[1]) < 1e-4 and math.abs(rr - starC[2]) < 1e-4 and math.abs(t - starC[3]) < 1e-4 and math.abs(b - starC[4]) < 1e-4
-				end
-				if isStar then
-					found = found + 1
-					ok(isTex(c, r, "glow"), "a rating star is violet")
-					ok(not isTex(c, r, "gold"), "a rating star is not gold")
-				end
+		if type(r.stars) == "table" and r.trip and T.H.visible(r) then
+			rows = rows + 1
+			for i = 1, 5 do
+				ok(T.H.visible(r.stars[i]), "star " .. i .. " shows")
+				eq(isTex(c, r.stars[i], "gold"), i <= 3, "gold when it was given: " .. i)
 			end
 		end
 	end)
-	ok(found >= 5, "five rating stars found: " .. found)
+	eq(rows, 1, "the ride's row")
 	T.clean(w)
 end)
 
-test("d1 d: a tip key chosen is violet with ink words; the others stay panel with white words", function()
+-- (3.0.0) the look paints a chosen key: the "picked" ground with its violet line. Its words stay white, as on every picked thing.
+test("d1 d: a tip key chosen is on the picked ground; the others are plain; the words are white on both", function()
 	local w, c = world()
 	local keys = {}
 	walk(c.env.UIParent, function(r)
-		if r.Paint and r.bg and r.top then keys[#keys + 1] = r end
+		if r.SetOn and r.surface and r.top and r.foot then keys[#keys + 1] = r end
 	end)
 	ok(#keys >= 4, "tip keys found: " .. #keys)
 	local k = keys[1]
-	k:Paint("10%", "about 1s", true)
-	ok(colourIs(c, k.top, "ink"), "chosen words are ink")
-	ok(colourIs(c, k.bottom, "ink"), "chosen second line is ink")
-	local R, G, B = c.W.Theme.RGB("glow")
-	eq(k.bg.colour, "glow", "chosen key fill is the violet token")
-	eq(k.edge.colour, "glow", "chosen key edge is violet")
-	k:Paint("10%", "about 1s", false)
-	eq(k.bg.colour, "panel", "unchosen key fill is panel")
+	k:Offer({ words = "10%", foot = "+1s", act = "tip" })
+	k:SetOn(true)
+	eq(k.surface.kind, "picked", "a chosen key is picked")
+	ok(colourIs(c, k.top, "white"), "chosen words are white")
+	ok(colourIs(c, k.foot, "quiet"), "the gold under them is quiet")
+	k:SetOn(false)
+	eq(k.surface.kind, "plain", "an unchosen key is plain")
 	ok(colourIs(c, k.top, "white"), "unchosen words are white")
 	T.clean(w)
 end)

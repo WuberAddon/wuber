@@ -1,0 +1,15 @@
+# Old tests of the Trips page and the trophy shelf that went with their drawing code. tools/v3/README.md says how a line looks.
+tests/bugsnext/trips_milestones_test.lua  v3_trips/players_test: every medal can be seen whole and no heading stands without what it heads
+tests/bugsnext/trips_subline_test.lua  v3_trips/players_test: no word on the page is cut short, with the longest driver's name too
+tests/h24/proof_e_test.lua  v3_trips/players_test: at every scroll step the line at the foot covers nothing
+tests/o2747/a_trips_milestones_test.lua  v3_trips/players_test: the medals stand right under their heading at any scroll
+tests/p242/r2b_trips_scroll_test.lua  the page scrolls by the shared column now; players_test: the last trip is whole at the end
+tests/r31/r31_f_cueheading_test.lua  v3_trips/players_test: the line at the foot has a strip of its own, no heading can lie under it
+tests/r32/r32_c2_unpaid_trips_test.lua  v3_trips/players_test: an unpaid ride is neither listed nor counted, and stays saved
+tests/r47/r47_g_trips_test.lua  v3_trips/players_test: the habits keep their words when these grow; every medal can be seen whole
+tests/r50/b_trips_test.lua  v3_trips/players_test: every scroll step, no trip to forty, both widths
+tests/ui/rider/trips_test.lua  v3_trips/players_test and screen_test: the same promises on the rebuilt page
+fewer tests/h24/bk_e_test.lua  the six cases about the old page's own layout (places, clip and height fields) went; Home's stays
+fewer tests/h24/bk_v_test.lua  the two Trips sweeps are v3_trips/players_test, which has more trips, more steps and the recap; the rest stays
+fewer tests/h24/proof_h_test.lua  the Trips case is v3_trips/players_test (no medal under the line at the foot); the bug sheet's stays
+fewer tests/r49/r49_a_trips_cue_test.lua  the numbers of made-up habit words above the card went, no words can be put there any more; each promise stays

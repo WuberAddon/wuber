@@ -73,7 +73,7 @@ local function plusClick(w, dru)
 	w:advance(1)
 	local row = R.nh[1]
 	ok(row and H.visible(row), "the first Not here row shows")
-	local who = row.who
+	local who = row.add.wuberOffer.arg.name -- (3.0.0: whom the + is about stands in its own act)
 	local alpha = row.add:GetAlpha()
 	dru:scrollIntoView(row.add) -- (a player scrolls the list to the row: with a longer strip the first row can sit at the window's foot)
 	dru:click(row.add)

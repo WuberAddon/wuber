@@ -6,14 +6,32 @@ return function(Hunt)
 	local WAY = { role = "rider", net = "one", ride = "requested", phone = "home", combat = "no", session = { "login", "reload" } }
 
 	local function found(ctx) local ui = ctx:mod("UI.Kit").ui return ui.screens and ui.screens.found end
-	local function card(ctx) local s = found(ctx) return s and s.kitchen end
-	local function line(ctx) local k = card(ctx) return (k and k:IsVisible()) and X.strip(k.text:GetText()) or nil end
-	local function lit(ctx) local n = 0 for _, p in ipairs(card(ctx).pips) do if p:IsVisible() and p:GetAlpha() > 0.5 then n = n + 1 end end return n end
+	-- (3.0.0) the tracker is no card of its own: its words are the page's own line, the queue's row or the foot, and its lights stand in the clickers' row
+	local function card(ctx) local s = found(ctx) return s and s.taps end
+	local function line(ctx)
+		local s = found(ctx)
+		if not (s and s.frame:IsVisible()) then return nil end
+		local live = ctx.W.UI.RitualText(ctx:mod("UI.Kit").rideView())
+		for _, fs in ipairs({ s.sub, s.action.label }) do
+			if live and fs:IsVisible() and X.strip(fs:GetText()) == live then return live end
+		end
+		if live and live:find("^In the queue") and s.queueText:IsVisible() then return X.strip(s.queueText:GetText()) end
+		return s.taps:IsVisible() and X.strip(s.taps.label:GetText()) .. " " .. X.strip(s.taps.count:GetText()) or nil
+	end
+	local function lit(ctx)
+		local n = 0
+		if card(ctx):IsVisible() then
+			for _, dot in ipairs(found(ctx).portal.dotRow) do if dot.on:IsVisible() and dot.on:GetAlpha() > 0.5 then n = n + 1 end end
+		end
+		return n
+	end
 	-- the driver's window says how the summon goes (one G); false when it would not send
 	local function news(ctx, phase, tapped, need, caster)
 		local d, id = ctx.peers.driver, ctx.facts.rideId
 		if not (d and id and ctx.W.ride and ctx.W.ride.id == id) then ctx:na("no ride with a driver window") end
 		ctx.W.SetAdvanced(true)
+		-- (the summon needs the rider in the driver's group)
+		ctx.w:group({ d.player.name, ctx.name })
 		ctx:advance(2)
 		local ok = d.W.SendRitual(id, ctx.name, phase, tapped or 0, need or 2, caster or d.player.name, 0)
 		if not ok then ctx:cannot("the driver's window would not send G " .. phase) end
@@ -40,14 +58,14 @@ return function(Hunt)
 		text = "When your driver's Wuber says the caster is getting ready, the tracker names the caster.",
 		check = function(ctx) want(ctx, "t", 0, 2, short(ctx) .. " is getting ready", 0) end }
 	P{ id = "w4track.clickers_counted", needs = WAY,
-		text = "When one of two clickers has tapped the portal, the tracker says 1/2 clickers tapped and lights one of its two lights.",
-		check = function(ctx) want(ctx, "h", 1, 2, "Opening rift... 1/2 clickers tapped", 1) end }
+		text = "When one of two clickers has tapped the portal, the tracker says that 1 of 2 have tapped and lights one of its two lights.",
+		check = function(ctx) want(ctx, "h", 1, 2, "Clickers 1 of 2 have clicked", 1) end }
 	P{ id = "w4track.summon_sent", needs = WAY,
 		text = "When the summon is sent, the tracker says to accept it and lights both lights.",
 		check = function(ctx) want(ctx, "s", 0, 2, "Summon sent - accept it!", 2) end }
 	P{ id = "w4track.rift_closed", needs = WAY,
 		text = "When the summon fails, the tracker says the rift closed and that the driver tries again, with no light lit.",
-		check = function(ctx) want(ctx, "f", 0, 2, "The rift closed - trying again", 0) end }
+		check = function(ctx) want(ctx, "f", 0, 2, "The portal closed - trying again", 0) end }
 	P{ id = "w4track.pill_agrees_when_sent", needs = { role = "rider", net = "one", ride = "summoning", phone = "home", combat = "no" }, source = "Wuber/UI/Phone.lua pillWords; Ride.lua UI.RitualText",
 		text = "When the tracker says the summon was sent, the status pill at the top does not say the portal is still opening.",
 		check = function(ctx)
@@ -97,6 +115,7 @@ return function(Hunt)
 		check = function(ctx)
 			news(ctx, "q", 0, 2)
 			local got = line(ctx)
-			if not (got and got:find("^In the queue")) then ctx:fail("Your driver's Wuber says you are in the queue and the tracker says " .. tostring(got) .. ".") end
+			-- ("You're next" and "You're 2nd in line" when the driver's Wuber said the place too)
+			if not (got and (got:find("^In the queue") or got:find("^You're %d*%a+"))) then ctx:fail("Your driver's Wuber says you are in the queue and the tracker says " .. tostring(got) .. ".") end
 		end }
 end

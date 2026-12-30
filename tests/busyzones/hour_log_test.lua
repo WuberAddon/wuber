@@ -84,10 +84,10 @@ test("hourlog: opening Home with no open driver marks empty; opening with an ope
 	local W = r.W
 	local hk = hourKeyAt(r.env.time())
 
-	-- Open Home with no open drivers
+	-- Open Home with no open drivers (3.0.0: Home says "Searching..." until Wuber has listened long enough, W.NotListenedYet; only then is it empty)
 	r.W.UI.Show("home")
-	w:advance(0.2)
-	local b = W.db.hourLog[hk]
+	w:advance(95)
+	local b = (W.db.hourLog or {})[hk]
 	ok(type(b) == "table" and b.empty >= 1, "Home empty marked when no open driver")
 	local before = b.empty
 

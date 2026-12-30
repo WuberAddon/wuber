@@ -170,7 +170,7 @@ test("auto huh: a watched button that did something is fine (screen, ride line, 
 	}
 	for i, ef in ipairs(effects) do
 		local r = rig()
-		r.e:feed("trail", '10:00:00 click "Request summon" on Ride @ Ride/confirm', 100)
+		r.e:feed("trail", '10:00:00 click "Summon me" on Ride @ Ride/confirm', 100)
 		r.e:feed(ef[1], ef[2], 101)
 		r.e:tick(110)
 		eq(codes(r), "", "effect " .. i .. " " .. ef[1])

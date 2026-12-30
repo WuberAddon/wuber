@@ -24,7 +24,7 @@ test("r32 k4: waiting for the driver to accept, in another group: the screen say
 	r.W.UI.Toggle(true)
 	w:advance(2)
 	r.W.UI.RefreshNow()
-	local all = table.concat(r:visibleTexts(), " | ")
+	local all = table.concat(r:visibleTexts(), " | "):gsub("\n", " ")
 	ok(all:find("Waiting for", 1, true), "the waiting screen: " .. all)
 	ok(all:find("You're in a group. Leave it so", 1, true), "the group line: " .. all)
 	T.clean(w)

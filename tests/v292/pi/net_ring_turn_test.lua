@@ -24,9 +24,10 @@ test("pitrickle recheck for just-asked driver is not dropped", function()
 	-- Mark k1 as both the last driver asked and needing a recheck
 	for k in pairs(TT.recheck) do TT.recheck[k] = nil end
 	TT.last = k1
-	TT.recheck[k1] = base.now()
+	local since = base.now()
+	TT.recheck[k1] = since
 	-- (just asked: else the client asks them by itself in these two seconds, and their answer rightly ends the recheck)
-	base.fb.qAt[k1] = base.now()
+	base.fb.qAt[k1] = since
 	TT.turns = 0
 	TT.confirmDue = nil
 	TT.nextAt = base.now() + 1
@@ -34,7 +35,9 @@ test("pitrickle recheck for just-asked driver is not dropped", function()
 	-- One poll runs with except == k1; another driver is polled instead
 	w:advance(2)
 	ok(TT.last ~= k1, "turn polled a different driver than k1")
-	ok(TT.recheck[k1] ~= nil, "pending recheck for k1 should be kept for the next turn")
+	-- (2.9.6: she may also be asked by a plain question at once; when she has answered it, nothing is pending any more)
+	local spoke = (r.W.drivers[k1].heard or 0) > since
+	ok(TT.recheck[k1] ~= nil or spoke, "pending recheck for k1 should be kept until she has spoken")
 
 	T.clean(w)
 end)

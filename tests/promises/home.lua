@@ -152,7 +152,7 @@ return function(Hunt)
 		if ui.screen ~= "home" then ctx:na("Home is not reachable from this screen (" .. tostring(ui.screen) .. ")") end
 		dismissTip(ctx)
 		ctx:advance(1.5)
-		-- 2.4: the What's new card (Got it) and the Skip the bird card can sit over Home on the first tap: the player closes them
+		-- 2.4: a card with Got it and the Skip the bird card can sit over Home on the first tap: the player closes them
 		for _ = 1, 3 do
 			-- (job 2680) 2.4.1: the pop-up is [See what's new] and [Not now]; [Got it] only after See what's new
 			local b = ctx.me:button("Got it")
@@ -161,7 +161,7 @@ return function(Hunt)
 			if b and ctx:visible(b) then
 				ctx.me:clickOn(b)
 				ctx:advance(0.6)
-				ctx:note("close the What's new card (Got it / Not now)")
+				ctx:note("close the card in the way")
 			else
 				break
 			end
@@ -463,7 +463,7 @@ return function(Hunt)
 		id = "home.search_nobody_says_so",
 		area = "Home",
 		text = "Searching for a town nobody summons to says that nobody does, instead of an empty list.",
-		source = "Home: Nobody summons to X right now (CHANGELOG 2.3.0 bounties)",
+		source = "Home: Ask for a summon, and X (before 3.0.0: Nobody summons to X right now) (CHANGELOG 2.3.0 bounties)",
 		kind = "scenario",
 		when = function(sit) return riderish(sit) and is(sit, "net", { none = true, one = true, many = true }) end,
 		check = function(ctx)
@@ -471,7 +471,7 @@ return function(Hunt)
 			openHome(ctx)
 			search(ctx, town)
 			local t = joined(ctx)
-			if not (t:find("Nobody summons to", 1, true) or t:find("No drivers to", 1, true) or t:find("Drivers to " .. town, 1, true)) then
+			if not (t:find("Ask for a summon \194\183 " .. town, 1, true) or t:find("Nobody summons to", 1, true) or t:find("No drivers to", 1, true) or t:find("Drivers to " .. town, 1, true)) then
 				ctx:fail("You search for " .. town .. ", where no driver goes, and Home says nothing about it.", t)
 			end
 			for _, d in ipairs(ctx.facts.drivers or {}) do
@@ -537,8 +537,7 @@ return function(Hunt)
 			-- (a town this character's side can use, and one tests/hunt/dials/net.lua puts no driver in)
 			local town = ctx.W.Faction() == "A" and "Ironforge" or "Orgrimmar"
 			search(ctx, town)
-			local btn = (s.bell and ctx:visible(s.bell)) and s.bell
-				or (s.empty and s.empty.watch and ctx:visible(s.empty.watch) and s.empty.watch) or nil
+			local btn = s.main and s.main.mode == "tell" and ctx:visible(s.main) and s.main or nil -- (3.0.0: the page's one gold button is the bell)
 			if not btn then ctx:fail("You search for a place nobody goes to and there is no Tell me button.", joined(ctx)) end
 			ctx.me:clickOn(btn)
 			ctx:advance(0.5)
@@ -564,12 +563,12 @@ return function(Hunt)
 			local town = ownTown(ctx)
 			local s = openHome(ctx)
 			search(ctx, town)
-			if s.bell and ctx:visible(s.bell) then
-				ctx.me:clickOn(s.bell)
+			if s.main and s.main.mode == "tell" and ctx:visible(s.main) then
+				ctx.me:clickOn(s.main)
 			else
 				-- 2.4: nobody listed, so the empty state's own Tell me button is the bell
 				local tm = ctx.me:findText("^Tell me$", false, false)
-				if #tm == 0 and has(ctx, "Pin a bounty so drivers see you want it") and ctx.W.Advanced() then
+				if #tm == 0 and has(ctx, "Nobody goes there yet. Drivers see what you'd like to pay") and ctx.W.Advanced() then
 					-- Home.lua (empty state): in Advanced mode a place nobody serves shows the bounty card instead of Tell me;
 					-- the player types /wuber advanced to go back to Simple mode, where Tell me is on the page
 					ctx.me:slash("/wuber advanced")
@@ -662,8 +661,8 @@ return function(Hunt)
 	Hunt.promise{
 		id = "home.hide_driver",
 		area = "Home",
-		text = "Right-click a driver and Hide this driver: they are gone from your list, you are told how to bring them back, and Show all in Settings brings them back.",
-		source = "card menu tooltip: You won't see this driver anywhere in Wuber. Settings can show them again; toast: Show them again in Settings",
+		text = "Right-click a driver and Block driver: they are gone from your list, Undo is there, and Unblock all in Settings brings them back.",
+		source = "card menu tooltip: You won't see this driver anywhere in Wuber. Undo it here, or later in Settings; toast: Undo",
 		kind = "scenario",
 		when = function(sit) return riderish(sit) and is(sit, "net", { one = true, many = true, late = true }) and is(sit, "role", "rider") end,
 		check = function(ctx)
@@ -675,14 +674,14 @@ return function(Hunt)
 			ctx.me:clickOn(list[1].card, "RightButton")
 			ctx:advance(0.6)
 			ctx:note("right-click " .. name)
-			if not has(ctx, "Hide this driver") then ctx:fail("You right-click a driver card and no menu with Hide this driver shows.", joined(ctx)) end
-			ctx.me:clickText("Hide this driver")
+			if not has(ctx, "Block driver") then ctx:fail("You right-click a driver card and no menu with Block driver shows.", joined(ctx)) end
+			ctx.me:clickText("Block driver")
 			ctx:advance(1.2)
-			ctx:note("Hide this driver")
-			if has(ctx, name) and not (has(ctx, "is hidden")) then
+			ctx:note("Block driver")
+			if has(ctx, name) and not (has(ctx, "is blocked")) then
 				ctx:fail(("You hide %s and they are still on Home."):format(name), joined(ctx))
 			end
-			local toast = has(ctx, "hidden")
+			local toast = has(ctx, "is blocked") and has(ctx, "Undo")
 			if not toast then ctx:fail(("You hide %s and Wuber does not tell you how to bring them back."):format(name), joined(ctx)) end
 			-- the driver is still open: his next beacon must not bring him back
 			ctx:advance(70)
@@ -697,14 +696,14 @@ return function(Hunt)
 			if not (btn and ctx:visible(btn)) then ctx:cannot("the Show all button is not on screen (Settings > Riding)") end
 			ctx.me:clickOn(btn)
 			ctx:advance(0.8)
-			ctx:note("tap Show all in Settings")
+			ctx:note("tap Unblock all in Settings")
 			pcall(UI.CloseSettings, true)
 			ctx:advance(15)
 			local UIt = ctx.W.UI
 			if not ctx.W.drivers[k] then ctx:na("the driver's beacon has not come back yet") end
 			openHome(ctx)
 			if not has(ctx, name) then
-				ctx:fail(("You hide %s, tap Show all in Settings, and they are not on Home again."):format(name), joined(ctx))
+				ctx:fail(("You hide %s, tap Unblock all in Settings, and they are not on Home again."):format(name), joined(ctx))
 			end
 		end,
 	}
@@ -724,7 +723,7 @@ return function(Hunt)
 	Hunt.promise{
 		id = "home.usual_card",
 		area = "Home",
-		text = "When the driver you ride with most is open and going where you usually go, Home shows a Your usual card, and tapping it takes you to booking them.",
+		text = "When the driver you ride with most is open and going where you usually go, Home offers to ride with them again, and tapping it takes you to booking them.",
 		source = "Home: Your usual card (CHANGELOG 2.3.0); Ride again",
 		kind = "scenario",
 		needs = { saved = "fresh", net = "one", role = "rider" },
@@ -744,13 +743,11 @@ return function(Hunt)
 				if not (u and u.online) then ctx:na("the saved rides do not make Ana Smith the usual here") end
 			end
 			local t = joined(ctx)
-			if not t:lower():find("your usual", 1, true) then
-				ctx:fail("You have ridden with Ana Smith to Ratchet three times, she is open going to Ratchet, and Home has no Your usual card.", t)
-			end
 			local k = kit(ctx)
-			-- 2.4: Home's main button reads "Ride again · <place> · <price>"
+			-- 2.4: Home's main button reads "Ride again · <place> · <price>" (3.0.0: it says it alone, no card over the drivers says it too)
 			local ra = ctx.me:findText("^Ride again", false, false)
-			if #ra == 0 then ctx:fail("Home shows your usual card but no Ride again button to tap.", t) end
+			if #ra == 0 then ctx:fail("You have ridden with Ana Smith to Ratchet three times, they are open going to Ratchet, and Home does not offer to ride with them again.", t) end
+			if not ctx.H.visible(ra[1]) or not t:find("Ride again · Ratchet · ", 1, true) then ctx:fail("The Ride again button does not name Ratchet and the price.", t) end
 			-- the fake game lets a row scrolled out of its list's clip take a click aimed at the button under it; a player would
 			-- simply press the Ride again button, so when what is "drawn" at its centre lies outside its own clip, press the button
 			local rb = ra[1]
@@ -783,7 +780,7 @@ return function(Hunt)
 			ctx:advance(1)
 			ctx:note("tap Ride again")
 			if kit(ctx).screen ~= "confirm" then
-				ctx:fail("You tap the Your usual card and you do not land on booking Ana Smith.", joined(ctx))
+				ctx:fail("You tap Ride again and you do not land on booking Ana Smith.", joined(ctx))
 			end
 		end,
 	}
@@ -825,15 +822,15 @@ return function(Hunt)
 			ctx:advance(8)
 			search(ctx, town)
 			local pin = nil
-			for _, t in ipairs(ctx:texts()) do if t:match("^Pin %d") then pin = t end end
+			for _, t in ipairs(ctx:texts()) do if t:match("^Ask for a summon") then pin = t end end
 			if not pin then ctx:fail("You search for " .. town .. ", where nobody goes, and Home offers no way to pin a bounty.", joined(ctx)) end
 			ctx.me:clickText(pin)
 			ctx:advance(1)
 			ctx:note("tap " .. pin)
 			search(ctx, "")
-			local t = hasPat(ctx, "^Your bounty: .- for " .. town)
+			local t = hasPat(ctx, "^You asked for " .. town)
 			if not t then ctx:fail("You pin a bounty for " .. town .. " and Home shows no bounty chip.", joined(ctx)) end
-			-- 2.4: the title is "Your bounty: 50s for Ironforge"; the minutes are in the sub-line under it
+			-- 2.4: the title is "You asked for Ironforge \194\183 50s"; the minutes are in the sub-line under it
 			local mins
 			do
 				local texts = ctx:texts()
@@ -850,16 +847,17 @@ return function(Hunt)
 			ctx:reload()
 			ctx:advance(4)
 			openHome(ctx)
-			if not hasPat(ctx, "^Your bounty: .- for " .. town) then
+			if not hasPat(ctx, "^You asked for " .. town) then
 				ctx:fail("You pin a bounty for " .. town .. ", /reload, and the bounty chip is gone.", joined(ctx))
 			end
 			local s = homeScr(ctx)
-			local close = s.bountyChip and s.bountyChip.close
+			local row = s.parts.bounty
+			local close = row and row.controls[1].frame
 			if not (close and ctx:visible(close)) then ctx:cannot("no close button on the bounty chip") end
 			ctx.me:clickOn(close)
 			ctx:advance(1)
 			ctx:note("take the bounty down")
-			if hasPat(ctx, "^Your bounty: .- for " .. town) then ctx:fail("You take your bounty down and the chip is still there.", joined(ctx)) end
+			if hasPat(ctx, "^You asked for " .. town) then ctx:fail("You take your bounty down and the chip is still there.", joined(ctx)) end
 		end,
 	}
 
@@ -876,7 +874,7 @@ return function(Hunt)
 			if not (d and ctx.W.drivers[key(d.name)]) then ctx:na("the driver was not heard") end
 			search(ctx, d.dest)
 			for _, t in ipairs(ctx:texts()) do
-				if t:match("^Pin %d") or t == "Want a summon? Pin a bounty" then
+				if t:match("^Ask for a summon") or t == "Want a summon? Ask for a summon" then
 					ctx:fail(("%s summons to %s and Home still offers you a bounty for %s."):format(d.name, d.dest, d.dest), joined(ctx))
 				end
 			end
@@ -911,28 +909,17 @@ return function(Hunt)
 	Hunt.promise{
 		id = "home.openmap_hint_gone_for_good",
 		area = "Home",
-		text = "Close the Get OpenMap hint and Wuber does not show it again, not even after a /reload.",
-		source = "hint tooltip: Hide this tip. Wuber won't show it again",
+		text = "The Ride page never asks a player to get another addon, not after a /reload either.",
+		source = "UI/Rider/Home.lua (3.0.0: the Get OpenMap line went out)",
 		kind = "scenario",
 		when = function(sit) return riderish(sit) end,
 		check = function(ctx)
-			local s = openHome(ctx)
-			local h = s.mapHint
-			if not (h and ctx:visible(h)) then ctx:na("the hint is not showing (OpenMap is there, or it was closed before)") end
-			if not (h.close and ctx:visible(h.close)) then ctx:cannot("no close button on the hint") end
-			-- the hint is the last row of the list: a player scrolls it into view, then taps its x
-			if not ctx.me:onScreen(h.close) then ctx.me:scrollIntoView(h.close) ctx:advance(0.5) end
-			if not ctx.me:onScreen(h.close) then ctx:cannot("the hint's x cannot be scrolled into view") end
-			ctx.me:clickOn(h.close)
-			ctx:advance(1)
-			ctx:note("close the OpenMap hint")
-			if has(ctx, "Get OpenMap") then ctx:fail("You close the Get OpenMap hint and it is still there.", joined(ctx)) end
+			openHome(ctx)
+			if has(ctx, "Get OpenMap") then ctx:fail("The Ride page shows the Get OpenMap line.", joined(ctx)) end
 			ctx:reload()
 			ctx:advance(1)
 			openHome(ctx)
-			if has(ctx, "Get OpenMap") then
-				ctx:fail("You close the Get OpenMap hint, /reload, and it is back although Wuber said it would not show it again.", joined(ctx))
-			end
+			if has(ctx, "Get OpenMap") then ctx:fail("After a /reload the Ride page shows the Get OpenMap line.", joined(ctx)) end
 		end,
 	}
 end

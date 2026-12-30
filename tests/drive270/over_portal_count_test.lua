@@ -1,6 +1,5 @@
 -- /wuber debug, "Cast over my own open portal: N, that rider got it: N": the proof whether one Warlock may start the next summon once
--- both clickers have clicked, before the Soul Shard is gone. The driver casts from the spellbook (the button never does it), with
--- "Take the next rider while one is on the way" on. Every order of the game's events must count, and only the first portal's own
+-- both clickers have clicked, before the Soul Shard is gone. The driver casts from the spellbook (the button never does it). Every order of the game's events must count, and only the first portal's own
 -- summon counts as "got it", never a second summon of the same rider. Loaded by tests/run.lua with its helper table T.
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
@@ -11,7 +10,7 @@ local SPOT, FAR = "Undercity", "Orgrimmar"
 
 local function key(name) return (name:lower():gsub("[%s%-]+", " ")) end
 
-local function setup(on)
+local function setup()
 	local w = H.NewWorld({})
 	w.helperEvents = false -- (recorded in the game: a click on a portal sends no spell event to anybody)
 	local ana = w:addClient(ANA, { spot = SPOT, class = "WARLOCK", shards = 10, saved = { Wuber = { chars = { [key(ANA)] = {
@@ -21,7 +20,6 @@ local function setup(on)
 	w:group({ ANA, BOB, CAM, DAN, EVE })
 	w:advance(1)
 	ana.W.Drive.SetOpen(true)
-	ana.W.Drive.SetOpt("takeNextRider", on ~= false)
 	w:advance(3)
 	for _, n in ipairs({ DAN, EVE }) do ana.W.Drive.Do("ADD", n) w:advance(0.5) end
 	w:advance(1)
@@ -110,8 +108,9 @@ test("cast over my own portal: a summon that was done, then the next cast at onc
 	T.clean(w)
 end)
 
-test("cast over my own portal: the setting off: nothing is counted", function()
-	local w, ana, DR = setup(false)
+test("cast over my own portal: a crew whose driver has an older Wuber with the setting off: nothing is counted", function()
+	local w, ana, DR = setup()
+	DR.TakesNext = function() return false end -- stub: that driver's word
 	castOver(w, ana, {})
 	w:advance(3)
 	eq(next(DR.PortalFacts()), nil)

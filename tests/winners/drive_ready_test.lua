@@ -67,12 +67,13 @@ test("breakit Drive.Ready: a ready main caster is listed as fine, not a problem"
   end
   w:group(names)
   w:advance(1)
+  ana.W.Drive.SetOpt("chooseCaster", true) -- (3.0.0: a main caster only with the switch on)
   ana:slash("/wuber drive caster " .. T.ANA)
   w:advance(2)
   ana:slash("/wuber drive status")
   local line
   for _, text in ipairs(ana.chatLines) do
-    if string.find(text, "Main caster:", 1, true) then line = text end
+    if string.find(text, "summons first.", 1, true) then line = text end
   end
   ok(line ~= nil and not string.find(line, "!!", 1, true), "the ready main caster is not flagged: " .. tostring(line))
   T.clean(w)
@@ -94,6 +95,7 @@ test("breakit Drive.Ready: a covering caster is listed as fine, not a problem", 
   end
   w:group(names)
   w:advance(1)
+  ana.W.Drive.SetOpt("chooseCaster", true) -- (3.0.0: a main caster only with the switch on)
   ana:slash("/wuber drive caster " .. T.ANA)
   w:advance(2)
   w:player(T.ANA).shards = 0
@@ -218,6 +220,7 @@ test("breakit Drive.Ready: a runner with chosen summoners sees who they are", fu
   w:group({ T.BOB, T.BEA })
   T.settle(w)
   local D = d.W.Drive
+  D.SetOpt("chooseCaster", true) -- (3.0.0: a chosen list only with the switch on)
   D.peers = D.peers or {}
   D.peers[d.W.Key(T.BEA)] = { name = T.BEA, shards = 3, app = true, role = "lock" }
   d.W.UI.OpenSettings("window")
@@ -259,6 +262,7 @@ test("breakit Drive.Ready: a chosen summoner's own line shows their Soul Shard c
   w:group({ T.BOB, T.BEA })
   T.settle(w)
   local D = d.W.Drive
+  D.SetOpt("chooseCaster", true) -- (3.0.0: a chosen list only with the switch on)
   D.Shards = function() return 7 end
   D.SummonerHasApp = function() return true end
   D.peers = D.peers or {}
@@ -286,6 +290,7 @@ test("breakit Drive.Ready: another chosen summoner's Soul Shard count is shown",
   w:group({ T.BOB, T.BEA })
   T.settle(w)
   local D = d.W.Drive
+  D.SetOpt("chooseCaster", true) -- (3.0.0: a chosen list only with the switch on)
   D.SummonerHasApp = function() return true end
   D.peers = D.peers or {}
   D.peers[d.W.Key(T.BEA)] = { name = T.BEA, shards = 3, app = true, role = "lock" }
@@ -433,7 +438,7 @@ test("breakit Drive.Ready: a crew whose Wuber is heard reads as all heard", func
   w:advance(0.2)
   ok(ana:said("in your group"), "the crew readiness is listed")
   ok(ana:said("Hearing Wuber from all of them"), "a crew member whose Wuber is heard is reported as heard")
-  eq(ana:said("is it on there"), false, "no false complaint that the crew member's Wuber is missing")
+  eq(ana:said("have Wuber on"), false, "no false complaint that the crew member's Wuber is missing")
   T.clean(w)
 end)
 
@@ -443,6 +448,7 @@ test("breakit Drive.Ready: a Warlock who picked themselves as summoner sees the 
   local saved = { Wuber = { chars = { [T.TESTCHAR:lower()] = { summoners = { T.TESTCHAR:lower() } } } } }
   local d = T.rider(w, T.TESTCHAR, { spot = "Ratchet", class = "WARLOCK", saved = saved })
   T.settle(w)
+  d.W.Drive.SetOpt("chooseCaster", true) -- (3.0.0: a chosen list only with the switch on)
   d:slash("/wuber drive status")
   w:advance(0.2)
   ok(d:said("Summoners:"), "the chosen summoners are listed")
@@ -654,23 +660,27 @@ test("breakit Drive.Ready: the Make leader button hands the group lead over", fu
 end)
 
 -- gap drop:160:32:1, written by an automated writer
-test("breakit Drive.Ready: the Choose button opens the summoner wizard", function()
-  local w = T.newWorld()
-  local saved = { Wuber = { chars = { [T.TESTCHAR:lower()] = { captain = "", runner = true, summoners = {}, crew = {} } } } }
-  local r = T.rider(w, T.TESTCHAR, { saved = saved })
-  T.settle(w)
-  local lines = r.W.Drive.Readiness()
-  local fix
-  for _, l in ipairs(lines) do
-    if l.fix and l.fix[1] == "Choose" then fix = l.fix end
-  end
-  ok(fix ~= nil, "the readiness list offers a Choose button")
-  local before = #r:visibleTexts()
-  fix[2]()
-  w:advance(0.1)
-  ok(#r:visibleTexts() > before, "the summoner wizard is shown")
-  T.clean(w)
-end)
+for _, choose in ipairs({ true, false }) do
+	test("breakit Drive.Ready: the " .. (choose and "Choose button opens the summoner wizard" or "Add button of a driver without a Warlock opens the setup"), function()
+		local w = T.newWorld()
+		local saved = { Wuber = { chars = { [T.TESTCHAR:lower()] = { captain = "", runner = true, summoners = {}, crew = {} } } } }
+		local r = T.rider(w, T.TESTCHAR, { saved = saved })
+		T.settle(w)
+		r.W.Drive.SetOpt("chooseCaster", choose)
+		local lines = r.W.Drive.Readiness()
+		local fix
+		for _, l in ipairs(lines) do
+			if l.fix and l.fix[1] == (choose and "Choose" or "Add") then fix = l.fix end
+		end
+		ok(fix ~= nil, "the readiness list offers the button")
+		local before = #r:visibleTexts()
+		fix[2]()
+		w:advance(0.1)
+		ok(#r:visibleTexts() > before, "a page is shown")
+		eq(r.W.Driver.ui.subs.wizard.step, choose and 3 or 1, choose and "Who summons?" or "the setup")
+		T.clean(w)
+	end)
+end
 
 -- gap drop:183:3:1, written by an automated writer
 test("breakit Drive.Ready: the status list has a Summoners line for a runner who chose a summoner", function()

@@ -96,15 +96,15 @@ test("phone: saved window sizes stay (2.9.0: 1.0 is the Medium a player picked, 
 	ok(near(winScale(a), 1, 0.001), "a at 1.0: " .. winScale(a))
 	ok(near(winScale(b), 0.8, 0.001), "b at 0.8: " .. winScale(b))
 	ok(near(winScale(c), 1, 0.001), "c at 1.0: " .. winScale(c))
-	-- the slider shows 115% and Reset brings back the default
+	-- the row Size says so, and follows a size set elsewhere
 	a.W.UI.Show("settings")
 	w:advance(1)
 	local st = a.W.UI.settings
-	ok(st and st.controls.scale and near(st.controls.scale.value, 1.0, 0.01), "slider at 100%")
+	eq(st and st.controls.sizeChoice and st.controls.sizeChoice.value, "medium", "Medium at 100%")
 	a.W.db.scale = 0.9
 	a.W.Fire("SETTINGS", "scale")
 	w:advance(0.5)
-	ok(near(winScale(a), 0.9, 0.001), "slider value applies: " .. winScale(a))
+	ok(near(winScale(a), 0.9, 0.001), "the size applies: " .. winScale(a))
 	clean(w)
 end)
 
@@ -167,11 +167,11 @@ test("phone: the status bar follows the game clock and the network (signal bars)
 	local t0 = ph.clock:GetText()
 	w:advance(61)
 	ok(ph.clock:GetText() ~= t0, "the clock ticks: " .. t0 .. " -> " .. ph.clock:GetText())
-	-- the island's live light shows while a ride is under way
-	ok(not H.visible(ph.island.live), "no live light without a ride")
+	-- the island speaks while a ride is under way (3.0.0: its little portal is always there)
+	ok(not H.visible(ph.island.words), "no words without a ride")
 	r.W.RequestRide("anita lift")
 	w:advance(1.5)
-	ok(H.visible(ph.island.live), "live light during the ride")
+	ok(H.visible(ph.island.live) and H.visible(ph.island.words), "live light and words during the ride")
 	-- the signal tooltip says what the bars mean
 	local gt = r.env.GameTooltip
 	S[gt].tipLines = {}

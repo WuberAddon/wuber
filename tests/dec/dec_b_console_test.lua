@@ -23,7 +23,7 @@ local function popup(d)
 	return dlg, shown
 end
 
-test("dec b: Close with a rider listed asks '1 rider is still with you. Close anyway?'; Cancel keeps it open, Yes closes", function()
+test("dec b: Close with a rider listed asks '1 rider is still with you. Stop anyway?'; Cancel keeps it open, Yes closes", function()
 	local w = T.newWorld()
 	local d = ridden(w)
 	local D = d.W.Driver
@@ -31,7 +31,7 @@ test("dec b: Close with a rider listed asks '1 rider is still with you. Close an
 	w:advance(1)
 	local dlg, shown = popup(d)
 	ok(dlg and shown, "a question is on screen")
-	eq(dlg and dlg.text, "1 rider is still with you. Close anyway?")
+	eq(dlg and dlg.text, "1 rider is still with you. Stop anyway?")
 	eq(dlg and dlg.button1, "Last ride")
 	eq(dlg and dlg.button2, "Cancel")
 	eq(dlg and dlg.button3, "Yes")
@@ -57,12 +57,12 @@ test("dec b: the question says '2 riders are' with two riders, and a grey lead r
 	DR.customers["fake lead"] = { name = "Fake Lead", key = "fake lead", state = "lead", order = 98 }
 	d.W.Driver.SetOnline(false)
 	local dlg = popup(d)
-	eq(dlg and dlg.text, "1 rider is still with you. Close anyway?", "the lead row is not counted")
+	eq(dlg and dlg.text, "1 rider is still with you. Stop anyway?", "the lead row is not counted")
 	d.env.StaticPopup_Hide("WUBER_CLOSE_RIDERS")
 	DR.customers["fake two"] = { name = "Fake Two", key = "fake two", state = "queued", order = 99 }
 	d.W.Driver.SetOnline(false)
 	dlg = popup(d)
-	eq(dlg and dlg.text, "2 riders are still with you. Close anyway?")
+	eq(dlg and dlg.text, "2 riders are still with you. Stop anyway?")
 	d.env.StaticPopup_Hide("WUBER_CLOSE_RIDERS")
 	T.clean(w)
 end)

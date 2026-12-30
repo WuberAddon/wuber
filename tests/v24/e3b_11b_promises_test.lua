@@ -1,4 +1,4 @@
--- Event 3b-11b: verify the updated Q3 outdated promises (F015-F018, F025, F026, N1) pass on 2.4 code
+-- Event 3b-11b: verify the updated Q3 outdated promises (F015-F018, F025, N1; F026 was the login tip, gone in 3.0.0) pass on 2.4 code
 -- where the old promises failed on 0f5177e1, and still fail if the 2.4 behaviour breaks.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
@@ -30,50 +30,8 @@ test("e3b_11b: F025 queue.row_menu repro passes on 2.4 and checks row tap invite
 	eq(rc, 0, "queue.row_menu repro passes on 2.4")
 end)
 
--- guard: the first-open tips were already right on the base (HR-1); the old promise was outdated, not the addon
-test("e3b_11b: F026 tips.first_open (drive_direct) repro passes on 2.4 and fails if HR-1 breaks", function()
-	local Hunt = dofile("tests/hunt/lib.lua")
-	local rc = Hunt.repro({
-		addon = "Wuber",
-		id = "tips.first_open--phone-drive_direct--session-reload",
-		promise = "tips.first_open",
-		seed = 1400721139,
-		seen = "You log in and /reload, open Wuber for the first time (it opens on the Drive tab) and no tip card shows.",
-		situation = { phone = "drive_direct", session = "reload" },
-		text = "The first time you open Wuber after logging in, you see one tip card, whatever tab the phone opens on — except when opened directly on Drive (/wuber drive or minimap Drive click), where it stays on Drive and shows the tip at the next open (HR-1).",
-	})
-	eq(rc, 0, "tips.first_open drive_direct repro passes on 2.4")
-
-	-- negative check: if HR-1 breaks (tab flips away from Drive), the updated promise fails
-	local p = loadPromise("tests/promises/tips.lua", "tips.first_open")
-	local failed = false
-	local fakeCtx = {
-		sit = { phone = "drive_direct" },
-		facts = {},
-		me = { player = { combat = false } },
-		W = {
-			db = { coach = true, tipsOn = true },
-			UI = { IsShown = function() return true end },
-		},
-		mod = function(_, name)
-			if name == "UI.Tips" then
-				return { Card = function() return nil end, Next = function() return "t1" end }
-			elseif name == "UI.Kit" then
-				return { ui = { tab = "Ride", screen = "home" }, rideActive = function() return false end }
-			end
-		end,
-		advance = function() end,
-		texts = function() return {} end,
-		fail = function(_, msg) failed = true; error(msg, 0) end,
-		na = function(_, msg) error("na: " .. tostring(msg), 0) end,
-		cannot = function(_, msg) error("cannot: " .. tostring(msg), 0) end,
-	}
-	pcall(p.check, fakeCtx)
-	ok(failed, "tips.first_open fails if drive_direct flips off Drive")
-end)
-
--- guard: the FAB-02 Close anyway question is addon code already on the base; the repros were outdated, not the addon
-test("e3b_11b: F015-F018 FAB-02 Close anyway? repros pass on 2.4", function()
+-- guard: the FAB-02 Stop anyway question is addon code already on the base; the repros were outdated, not the addon
+test("e3b_11b: F015-F018 FAB-02 Stop anyway? repros pass on 2.4", function()
 	local Hunt = dofile("tests/hunt/lib.lua")
 	local cases = {
 		{

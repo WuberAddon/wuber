@@ -73,12 +73,12 @@ local build = Hunt.build
 -- the real fault: the big button never offers Remove
 Hunt.build = function(...)
 	local ctx = build(...)
-	if ctx.W.Drive.trade then ctx.me.env.CloseTrade() end -- (2.9.27: Wuber asks for the trade a second after landing; an open one holds the offer back)
+	if ctx.W.Drive.trade then ctx.me.env.CloseTrade() end -- (Wuber asks for the trade a second after landing; an open one holds the offer back)
 	ctx.W.Drive.Plan = function() return { title = "Open - waiting for riders" } end
 	return ctx
 end
 local r = S.runChain({ id = "x", sit = { role = "warlock", ride = "arrived" }, steps = { "take_off_list" } }, 1)
-print("RESULT " .. tostring(r.status) .. " " .. tostring(r.failure))
+print("RESULT " .. tostring(r.status) .. " " .. tostring(r.failure or r.detail))
 ]])
 	local status, why = out:match("RESULT (%S+) ([^\r\n]*)")
 	ok(status == "fail" and tostring(why):find("item6", 1, true), "item 6 is still reported (" .. tostring(status) .. " " .. tostring(why) .. "): " .. out:sub(-400))
@@ -131,7 +131,7 @@ test("reply.one_driver_answers still fails when nobody answers a buyer (#101)", 
 end)
 
 test("trips.chips_only_with_data still fails when Trips shows no chips (#101)", function()
-	local addon = scratch("UI/Rider/Trips.lua", "(local out = {}%s*local favN, fav)", "local out = {} if true then return out end local favN, fav")
+	local addon = scratch("UI/Rider/Trips.lua", "(function UI%.TripsChips%(raw%)[^\n]*\n[^\n]*\n%s*local out = {})", "%1 if true then return out end")
 	local verdict, out = sweep("phone=trips_direct,saved=acct3_rider", "trips.chips_only_with_data", addon)
 	ok(verdict == "fail", "the promise fails (it said: " .. tostring(verdict) .. "): " .. out:sub(-600))
 	ok(out:find("no go-to chip", 1, true), "it says the go-to chip is missing")

@@ -363,6 +363,18 @@ test("reach facts: the /join text names the live faction name, Horde and Allianc
 	end
 end)
 
+test("reach facts: what came back on WuberNet before the update is no answer of today's (3.0.0: nobody speaks there)", function()
+	local w, a, W, D = driver()
+	W.Drive.IsOpen = function() return true end
+	W.Drive.NetBeacon = function() return { state = "open", seats = 3, price = 10000 } end
+	W.Faction = function() return "H" end
+	W.Mod("Net.Channels").aliveFor = function(name) return tostring(name):lower() == "wubernet" end
+	eq(D.ReachFacts(a.env.GetTime()).echoOn, nil, "not said to come back")
+	W.CHANNEL_OLD_ON = true
+	eq(D.ReachFacts(a.env.GetTime()).echoOn, "WuberNet", "while Wuber still speaks there it is")
+	T.clean(w)
+end)
+
 test("reach facts: the 17 Dec case read from the game (list wiped, WuberNet only, others on WuberNet, seats 0)", function()
 	local w, a, W, D = driver()
 	local DR = W.Drive

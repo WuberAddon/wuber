@@ -219,7 +219,7 @@ test("lab buttons: the click pass presses only its allow list (every Button and 
 	local B = L.AutoButtons
 	local allowed = {}
 	for _, s in ipairs(B.CLICK_LIST) do for _, e in ipairs(s.labels) do allowed[e[1]] = true end end
-	for _, bad in ipairs({ "Ping drivers", "Reset stats", "Report a bug", "Drive", "Add", "Run the setup again" }) do
+	for _, bad in ipairs({ "Ping drivers", "Reset stats", "Bug report", "Drive", "Add", "Run the setup again" }) do
 		ok(not allowed[bad], bad .. " is not on the allow list")
 	end
 	-- every Button and CheckButton, the window's now and any created while the pass runs, notes its presses

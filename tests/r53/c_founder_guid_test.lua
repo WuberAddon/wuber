@@ -25,7 +25,7 @@ test("r53 c: no realm named, GUID on a founders' server (6947): EU-PvE, founders
 	T.settle(w)
 	eq(r.W.Ruleset(), "EU-PvE", "ruleset from the GUID")
 	eq(r.W.OnFounderRuleset(), true, "on the founders' ruleset")
-	eq(r.W.IsCreator(T.ANITA), true, "the other founder is crowned")
+	eq(r.W.IsFounder(T.ANITA), true, "the other founder is crowned")
 	eq(r.W.db.chars[r.W.myKey].ruleset, "EU-PvE", "remembered")
 	T.clean(w)
 end)
@@ -67,7 +67,7 @@ test("r53 c: unknown server id: no ruleset, no founder crown on the other founde
 	local r = client(w, T.TESTCHAR, { realm = false, server = 7001 })
 	T.settle(w)
 	eq(r.W.Ruleset(), nil, "nothing assumed")
-	eq(r.W.IsCreator(T.ANITA), false, "not crowned")
+	eq(r.W.IsFounder(T.ANITA), false, "not crowned")
 	T.clean(w)
 end)
 
@@ -89,6 +89,6 @@ test("r53 c: end to end, the driver card shows the Founder badge for Anita Lift 
 	ok(dr, "the driver is listed")
 	eq(dr and dr.creator, true, "d.creator")
 	local card = UI.state.cards[T.ANITA:lower()]
-	ok(card and card.royal and card.royal.chip:IsShown(), "the Founder badge shows on the card")
+	ok(card and card.tag and card.tag:IsShown() and card.tag:GetText() == "Founder", "the Founder badge shows on the card")
 	T.clean(w)
 end)

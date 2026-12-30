@@ -5,12 +5,8 @@
 --      ("Drivers wanted: Everlook (2), Kargath (1). Nobody is open there.", then "and %d more"; count-only fallback
 --      "Drivers wanted: 2 riders asked, nobody is open." when no place is named).
 --   2. Drive tab shows a small gold mark.
---   3. Quiet toast naming up to 3 busiest places (then "and %d more"; count-only fallback
---      "2 riders are looking for a ride. Nobody is open.") with [Open up] (runs Open button's D.SetOnline(true) for a
---      set-up driver) or [See how] (opens Drive tab welcome card for a Warlock who never drove) and [Not now].
---      Caps saved with time() across /reload: at most once in 2 hours, twice a day; two "Not now" in a row silence the
---      toast for 7 days; never within 10 minutes of 05a's crew wish note (05a wins).
---   4. Settings > Driving switch "Tell me when riders are waiting" (on by default for Warlocks).
+--   3. Settings > Driving switch "Tell me when riders are waiting" (on by default for Warlocks).
+-- (3.0.0) No notice comes with it any more: a closed driver sees the dot, the mark and the line on the Drive tab, and nothing else.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
@@ -24,23 +20,19 @@ local function key(name)
 	return (name:lower():gsub("[%s%-]+", " "))
 end
 
-local function installToastCapture(client)
-	local looking, crew = {}, {}
+-- every notice that speaks of riders who wait: none may come by itself
+local function noticesOf(client)
+	local seen = {}
 	local origToast = client.W.UI.Toast
-	client.W.UI.Toast = function(text, kind, onClick, direct, button)
-		local t = origToast(text, kind, onClick, direct, button)
-		if t then
-			local a1 = t.actions and t.actions[1] and t.actions[1]:IsShown() and t.actions[1].label:GetText() or nil
-			local a2 = t.actions and t.actions[2] and t.actions[2]:IsShown() and t.actions[2].label:GetText() or nil
-			if a1 == "Open my shift" then
-				crew[#crew + 1] = { text = text, kind = kind, frame = t, a1 = a1 }
-			elseif a1 == "Open up" or a1 == "See how" then
-				looking[#looking + 1] = { text = text, kind = kind, frame = t, a1 = a1, a2 = a2 }
-			end
+	client.W.UI.Toast = function(text, kind, ...)
+		local t = origToast(text, kind, ...)
+		local say = tostring(text)
+		if t and (kind == "ask" or say:find("Drivers wanted", 1, true) or say:find("looking for a ride", 1, true) or say:find("riders want", 1, true)) then
+			seen[#seen + 1] = say
 		end
 		return t
 	end
-	return looking, crew
+	return seen
 end
 
 local function makeWorld(opts)
@@ -80,8 +72,7 @@ local function makeWorld(opts)
 		w:group({ LOCK, C1, C2 })
 	end
 	w:advance(2)
-	local looking, crew = installToastCapture(d)
-	return w, d, looking, crew
+	return w, d, noticesOf(d)
 end
 
 local function jumpClock(w, secs)
@@ -143,8 +134,8 @@ local function driveTabButton(d)
 	return nil
 end
 
-test("riders looking: 1 ask gives none; 2 Q asks give gold dot, hover line, Drive tab mark and 1 toast; 2h cap and 2/day cap hold toast while dot stays", function()
-	local w, d, looking = makeWorld()
+test("riders looking: 1 ask gives none; 2 Q asks give gold dot, hover line, Drive tab mark, and never a notice", function()
+	local w, d, notices = makeWorld()
 	local mm = d.env.WuberMinimapButton
 	d.W.db.coach = true
 	d.W.Char().frontDoor = true
@@ -160,55 +151,36 @@ test("riders looking: 1 ask gives none; 2 Q asks give gold dot, hover line, Driv
 	ok(not (mm.wantedDot and mm.wantedDot:IsShown()), "1 ask: no minimap gold dot")
 	eq(findHoverWanted(d), nil, "1 ask: no Drivers wanted hover line")
 	ok(not (dtab.mark and dtab.mark:IsShown()), "1 ask: no Drive tab mark")
-	eq(#looking, 0, "1 ask: no toast")
 
-	-- 2nd ask within 10 minutes, nobody open: gold dot, hover line, tab mark, and 1 toast
+	-- 2nd ask within 10 minutes, nobody open: gold dot, hover line and tab mark
 	askQ(w, R2)
 	w:advance(1)
 	ok(mm.wantedDot and mm.wantedDot:IsShown(), "2 asks: minimap gold dot shows")
 	eq(findHoverWanted(d), "Drivers wanted: 2 riders asked, nobody is open.", "2 Q asks: count-only hover line")
 	ok(dtab.mark and dtab.mark:IsShown(), "2 asks: Drive tab mark shows")
-	eq(#looking, 1, "2 asks: one quiet toast")
-	eq(looking[1].text, "2 riders are looking for a ride. Nobody is open.", "2 Q asks: count-only toast text")
-	eq(looking[1].a1, "Open up", "set-up Warlock gets [Open up]")
-	eq(looking[1].a2, "Not now", "second pill is [Not now]")
-
-	-- Again within 2 hours (30 min later): no new toast, but dot, hover and tab mark stay
+	-- 30 minutes later, two others ask: dot, hover and tab mark stay
 	jumpClock(w, 1800)
 	askQ(w, R3)
 	askQ(w, R4)
 	w:advance(1)
-	eq(#looking, 1, "within 2 hours: no second toast")
-	ok(mm.wantedDot and mm.wantedDot:IsShown(), "within 2 hours: minimap gold dot stays")
-	eq(findHoverWanted(d), "Drivers wanted: 2 riders asked, nobody is open.", "within 2 hours: hover line stays")
-	ok(dtab.mark and dtab.mark:IsShown(), "within 2 hours: Drive tab mark stays")
+	ok(mm.wantedDot and mm.wantedDot:IsShown(), "half an hour later: minimap gold dot stays")
+	eq(findHoverWanted(d), "Drivers wanted: 2 riders asked, nobody is open.", "half an hour later: hover line stays")
+	ok(dtab.mark and dtab.mark:IsShown(), "half an hour later: Drive tab mark stays")
 
-	-- Past 2 hours (another 5500s -> 7300s > 7200s): 2nd toast of the day allowed
-	jumpClock(w, 5500)
-	askQ(w, R1)
-	askQ(w, R2)
-	w:advance(1)
-	eq(#looking, 2, "after 2 hours: second toast of the day fires")
-
-	-- Past another 2 hours (still within 24h: 7300 + 7300 = 14600s < 86400s): capped at twice a day
-	jumpClock(w, 7300)
-	askQ(w, R3)
-	askQ(w, R4)
-	w:advance(1)
-	eq(#looking, 2, "third time in a day: capped at twice a day")
-	ok(mm.wantedDot and mm.wantedDot:IsShown(), "capped for toast: minimap dot still shows")
-
-	-- Past 24 hours from the first toast: allowed again
-	jumpClock(w, 72000)
-	askQ(w, R5)
-	askQ(w, R6)
-	w:advance(1)
-	eq(#looking, 3, "after 24 hours: toast allowed again")
+	-- Hours and a day later: still no notice
+	for _, secs in ipairs({ 5500, 7300, 72000 }) do
+		jumpClock(w, secs)
+		askQ(w, R5)
+		askQ(w, R6)
+		w:advance(1)
+		ok(mm.wantedDot and mm.wantedDot:IsShown(), "later: minimap dot shows")
+	end
+	eq(#notices, 0, "no notice came: " .. tostring(notices[1]))
 	T.clean(w)
 end)
 
-test("riders looking (12 Dec places): BusyZones + Bounty merged busiest first, deduplicated per rider, open driver's place left out, and N more at 5 hover / 3 toast", function()
-	local w, d, looking = makeWorld()
+test("riders looking (12 Dec places): BusyZones + Bounty merged busiest first, deduplicated per rider, open driver's place left out, and N more at 5 in the hover", function()
+	local w, d, notices = makeWorld()
 	local mm = d.env.WuberMinimapButton
 	local oldMetrics = H.textMetrics
 	H.textMetrics = dofile("tools/preview/textlayout.lua")
@@ -224,14 +196,14 @@ test("riders looking (12 Dec places): BusyZones + Bounty merged busiest first, d
 	end)
 	H.textMetrics = oldMetrics
 	if not okM then error(errM, 0) end
-	for i = #looking, 1, -1 do looking[i] = nil end
+	eq(#notices, 1, "the notice shown by hand is seen by the count")
+	notices[1] = nil
 
 	-- Single rider R1 both sends Q and pins a wish for Everlook -> still 1 rider, no nudge!
 	askQ(w, R1)
 	pinWish(w, R1, "Everlook")
 	w:advance(1)
 	ok(not (mm.wantedDot and mm.wantedDot:IsShown()), "same single rider in BusyZones + Bounty counts once: no nudge")
-	eq(#looking, 0, "same single rider: no toast")
 
 	-- R2 also pins Everlook while switch is temporarily off, then R3 asks for Kargath (Everlook = 2, Kargath = 1) -> busiest first!
 	d.W.db.ridersWaiting = false
@@ -243,8 +215,7 @@ test("riders looking (12 Dec places): BusyZones + Bounty merged busiest first, d
 	w:advance(1)
 	ok(mm.wantedDot and mm.wantedDot:IsShown(), "Everlook (2) + Kargath (1): gold dot shows")
 	eq(findHoverWanted(d), "Drivers wanted: Everlook (2), Kargath (1). Nobody is open there.", "hover lists busiest first with counts")
-	eq(#looking, 1, "named-places toast fires")
-	eq(looking[1].text, "Drivers wanted: Everlook (2), Kargath (1). Nobody is open there.", "toast lists busiest first with counts")
+	eq(#notices, 0, "no notice of it")
 
 	-- An open driver opens at Everlook -> Everlook (2) is left out; only Kargath (1) remains (< 2) -> nudge hides!
 	injectOpenDriver(w, DRV2, "Everlook", "open")
@@ -263,7 +234,7 @@ test("riders looking (12 Dec places): BusyZones + Bounty merged busiest first, d
 	w:advance(1)
 	eq(findHoverWanted(d), "Drivers wanted: Everlook (2), Kargath (2). Nobody is open there.", "closed driver restores Everlook")
 
-	-- Overflow cut: 6 unserved places -> hover shows top 5 + "and 1 more", toast (after 2h) shows top 3 + "and 3 more"
+	-- Overflow cut: 6 unserved places -> hover shows top 5 + "and 1 more"
 	jumpClock(w, 7300)
 	d.W.BusyZones.Clear()
 	d.W.bounties = {}
@@ -287,147 +258,12 @@ test("riders looking (12 Dec places): BusyZones + Bounty merged busiest first, d
 	eq(findHoverWanted(d),
 		"Drivers wanted: Feathermoon Stronghold (6), Light's Hope Chapel (5), Brackenwall Village (4), Splintertree Post (3), Blackrock Mountain (2) and 1 more. Nobody is open there.",
 		"hover shows top 5 places and 'and 1 more'")
-	eq(#looking, 2, "overflow toast fires after 2h")
-	eq(looking[2].text,
-		"Drivers wanted: Feathermoon Stronghold (6), Light's Hope Chapel (5), Brackenwall Village (4) and 3 more. Nobody is open there.",
-		"toast shows top 3 places and 'and 3 more'")
+	eq(#notices, 0, "no notice of it")
 	T.clean(w)
 end)
 
-test("riders looking: two 'Not now' clicks in a row silence toast for 7 days across /reload; [Open up] in between resets the streak", function()
-	local w, d, looking = makeWorld({ grouped = true })
-
-	-- 1st toast (via Q asks so 05a doesn't claim BOUNTY) -> click [Not now] (1 in a row)
-	askQ(w, R1)
-	askQ(w, R2)
-	w:advance(1)
-	eq(#looking, 1, "1st toast shown")
-	ok(looking[1].frame.actions and looking[1].frame.actions[2]:IsShown(), "[Not now] button visible")
-	d:clickOn(looking[1].frame.actions[2])
-	w:advance(1)
-
-	-- 2h+ later: 2nd toast -> click [Open up] (breaks the "in a row" streak!), then close shift again
-	jumpClock(w, 7300)
-	askQ(w, R3)
-	askQ(w, R4)
-	w:advance(1)
-	eq(#looking, 2, "2nd toast shown")
-	d:clickOn(looking[2].frame.actions[1])
-	w:advance(1)
-	eq(d.W.Drive.IsOpen(), true, "[Open up] opened the shift")
-	d.W.Driver.SetOnline(false, nil, true)
-	eq(d.W.Drive.IsOpen(), false, "closed shift again")
-
-	-- Next day (25h later): 3rd toast -> click [Not now] (only 1 in a row because [Open up] reset it!)
-	jumpClock(w, 90000)
-	askQ(w, R1)
-	askQ(w, R2)
-	w:advance(1)
-	eq(#looking, 3, "3rd toast shown next day")
-	d:clickOn(looking[3].frame.actions[2])
-	w:advance(1)
-
-	-- 2h+ later: 4th toast MUST still show (proves streak was reset!), and clicking [Not now] makes 2 in a row -> 7-day silence!
-	jumpClock(w, 7300)
-	askQ(w, R3)
-	askQ(w, R4)
-	w:advance(1)
-	eq(#looking, 4, "4th toast shown (single Not now did not silence)")
-	d:clickOn(looking[4].frame.actions[2])
-	w:advance(1)
-
-	-- Advance 2 days + /reload: still within 7-day silence -> NO toast, though dot still shows!
-	jumpClock(w, 2 * 86400)
-	d = w:reload(d)
-	d.crewRule = true
-	w:advance(2)
-	local lookingAfter, _ = installToastCapture(d)
-	askQ(w, R1)
-	askQ(w, R2)
-	w:advance(1)
-	eq(#lookingAfter, 0, "two Not now in a row: silent after 2 days and /reload")
-	ok(d.env.WuberMinimapButton.wantedDot and d.env.WuberMinimapButton.wantedDot:IsShown(), "dot still shows during 7-day toast silence")
-
-	-- Advance past 7 days total (+5 days + 100s) -> silence lifts!
-	jumpClock(w, 5 * 86400 + 100)
-	askQ(w, R3)
-	askQ(w, R4)
-	w:advance(1)
-	eq(#lookingAfter, 1, "after 7 days: toast silence lifts")
-	T.clean(w)
-end)
-
-test("riders looking: [Open up] calls D.SetOnline(true) like Open button (respecting combat); [See how] opens Drive welcome card for a Warlock who never drove", function()
-	-- Part A: Set-up Warlock -> [Open up] calls D.SetOnline(true)
-	local w, d, looking = makeWorld({ grouped = true })
-	local D, DR = d.W.Driver, d.W.Drive
-	if d.W.UI.WindowWide then d.W.UI.WindowWide(false) end
-	T.openDrive(d)
-	d.W.UI.ShowDrive("console")
-	w:advance(2)
-	D.RefreshNow()
-
-	local openCalls = {}
-	local realSetOnline = D.SetOnline
-	D.SetOnline = function(on, ...)
-		openCalls[#openCalls + 1] = on
-		return realSetOnline(on, ...)
-	end
-	local openBtn = D.ui and D.ui.console and D.ui.console.open
-	ok(openBtn and openBtn:IsShown(), "console Open button is visible")
-	d:clickOn(openBtn)
-	eq(#openCalls, 1, "console Open button called D.SetOnline once")
-	eq(openCalls[1], true, "console Open button passed true")
-	realSetOnline(false, nil, true)
-	d.W.UI.Toggle(false)
-	w:advance(5) -- (the "Shift closed" note has its time: news does not push it off)
-
-	askQ(w, R1)
-	askQ(w, R2)
-	w:advance(1)
-	eq(#looking, 1, "set-up Warlock gets toast")
-	eq(looking[1].a1, "Open up", "button label is Open up")
-	d:clickOn(looking[1].frame.actions[1])
-	w:advance(1)
-	eq(#openCalls, 2, "[Open up] called D.SetOnline(true) just like the Open button")
-	eq(openCalls[2], true, "[Open up] passed true to D.SetOnline")
-	eq(DR.IsOpen(), true, "shift is open")
-
-	-- Combat guard on [Open up]
-	realSetOnline(false, nil, true)
-	jumpClock(w, 7300)
-	askQ(w, R3)
-	askQ(w, R4)
-	w:advance(1)
-	eq(#looking, 2, "second toast out of combat")
-	w:enterCombat(d)
-	d:clickOn(looking[2].frame.actions[1])
-	w:advance(1)
-	eq(#openCalls, 2, "clicking [Open up] in combat does not call D.SetOnline")
-	eq(DR.IsOpen(), false, "stays closed in combat")
-	w:leaveCombat(d)
-	T.clean(w)
-
-	-- Part B: Warlock who never drove -> [See how] opens Drive tab welcome card
-	local w2, d2, looking2 = makeWorld({ neverDrove = true, simple = true })
-	eq(d2.W.UI.IsShown(), false, "window starts shut")
-	askQ(w2, R1)
-	askQ(w2, R2)
-	w2:advance(1)
-	eq(#looking2, 1, "never-drove Warlock gets toast")
-	eq(looking2[1].a1, "See how", "never-drove Warlock gets [See how]")
-	eq(looking2[1].a2, "Not now", "second button is [Not now]")
-	d2:clickOn(looking2[1].frame.actions[1])
-	w2:advance(1)
-	eq(d2.W.UI.IsShown(), true, "[See how] opens Wuber window")
-	eq(d2.W.UI.state.tab, "Drive", "[See how] selects Drive tab")
-	eq(d2.W.Driver.Mode(), "welcome", "Drive tab is in welcome mode")
-	ok(d2.W.Driver.ui and d2.W.Driver.ui.welcome and d2.W.Driver.ui.welcome:IsShown(), "[See how] shows the Drive welcome card")
-	T.clean(w2)
-end)
-
-test("riders looking: Settings switch 'Tell me when riders are waiting' (default on) and all guards (open, combat, instance, non-Warlock, follower, pooled tip) tested both ways", function()
-	local w, d, looking = makeWorld()
+test("riders looking: Settings switch 'Tell me when riders are waiting' (default on) and all guards (open, combat, instance, non-Warlock, follower) tested both ways", function()
+	local w, d, notices = makeWorld()
 	local W, DR, D = d.W, d.W.Drive, d.W.Driver
 	local mm = d.env.WuberMinimapButton
 
@@ -446,7 +282,7 @@ test("riders looking: Settings switch 'Tell me when riders are waiting' (default
 	eq(ctl.on, true, "Tell me when riders are waiting is on by default")
 	eq(ctl.row.label:GetText(), "Tell me when riders are waiting", "exact Settings label")
 
-	-- Click the real switch OFF -> no dot, no hover line, no tab mark, no toast
+	-- Click the real switch OFF -> no dot, no hover line, no tab mark
 	local function isUnder(child, ancestor)
 		local p = child
 		while p do
@@ -480,9 +316,8 @@ test("riders looking: Settings switch 'Tell me when riders are waiting' (default
 	ok(not (mm.wantedDot and mm.wantedDot:IsShown()), "switch off: no minimap gold dot")
 	eq(findHoverWanted(d), nil, "switch off: no hover line")
 	ok(not (driveTabButton(d).mark and driveTabButton(d).mark:IsShown()), "switch off: no Drive tab mark")
-	eq(#looking, 0, "switch off: no toast")
 
-	-- Click the switch back ON -> dot, hover line, tab mark, and toast appear!
+	-- Click the switch back ON -> dot, hover line and tab mark appear!
 	W.UI.OpenSettings("driving")
 	w:advance(0.5)
 	d:scrollIntoView(ctl)
@@ -496,18 +331,7 @@ test("riders looking: Settings switch 'Tell me when riders are waiting' (default
 	ok(mm.wantedDot and mm.wantedDot:IsShown(), "switch on: minimap gold dot shows")
 	eq(findHoverWanted(d), "Drivers wanted: 2 riders asked, nobody is open.", "switch on: hover line shows")
 	ok(driveTabButton(d).mark and driveTabButton(d).mark:IsShown(), "switch on: Drive tab mark shows")
-	eq(#looking, 1, "switch on: toast fires")
-
-	-- Pooled toast dynamic tooltip check
-	local t1 = looking[1].frame
-	H.state[t1].scripts.OnEnter(t1)
-	eq(d.env.WuberTip.lines[1].words, "Click to open your driver console.", "riders looking toast tip")
-	H.state[t1].scripts.OnLeave(t1)
-	w:advance(7)
-	local tReuse = W.UI.Toast("Mia is online", "favonline", function() end)
-	H.state[tReuse].scripts.OnEnter(tReuse)
-	eq(d.env.WuberTip.lines[1].words, "Click to see this driver and book a ride.", "pooled toast keeps dynamic tooltip")
-	H.state[tReuse].scripts.OnLeave(tReuse)
+	eq(#notices, 0, "switch on: and no notice")
 
 	-- Combat hides nudge; leaving combat restores it
 	w:enterCombat(d)
@@ -540,82 +364,27 @@ test("riders looking: Settings switch 'Tell me when riders are waiting' (default
 	T.clean(w)
 
 	-- Non-Warlock (Mage) and follower Warlock tested both ways
-	local wMage, dMage, lookMage = makeWorld({ class = "MAGE" })
+	local wMage, dMage = makeWorld({ class = "MAGE" })
 	askQ(wMage, R1)
 	askQ(wMage, R2)
 	wMage:advance(1)
 	ok(not (dMage.env.WuberMinimapButton.wantedDot and dMage.env.WuberMinimapButton.wantedDot:IsShown()), "non-Warlock: no dot")
-	eq(#lookMage, 0, "non-Warlock: no toast")
 	T.clean(wMage)
 
-	local wFol, dFol, lookFol = makeWorld({ captain = "Zed Driver" })
+	local wFol, dFol = makeWorld({ captain = "Zed Driver" })
 	askQ(wFol, R1)
 	askQ(wFol, R2)
 	wFol:advance(1)
 	ok(not (dFol.env.WuberMinimapButton.wantedDot and dFol.env.WuberMinimapButton.wantedDot:IsShown()), "follower Warlock: no dot")
-	eq(#lookFol, 0, "follower Warlock: no toast")
 	dFol.W.Drive.char().captain = ""
 	askQ(wFol, R3)
 	wFol:advance(1)
 	ok(dFol.env.WuberMinimapButton.wantedDot and dFol.env.WuberMinimapButton.wantedDot:IsShown(), "promoted to captain: dot shows")
-	eq(#lookFol, 1, "promoted to captain: toast fires")
 	T.clean(wFol)
 end)
 
-test("riders looking: 05a crew wish note and 05b toast never fire within 10 minutes of each other, and 05a wins when both match", function()
-	-- Direction 1: Full-crew Warlock gets 2 Bounty wishes -> 05a crew note wins; 05b stays quiet for 10 min, then can fire
-	local w, d, looking, crew = makeWorld({ grouped = true })
-	pinWish(w, R1, "Gadgetzan")
-	pinWish(w, R2, "Gadgetzan")
-	w:advance(1)
-	eq(#crew, 1, "05a crew wish note wins when full crew is grouped")
-	eq(#looking, 0, "05b toast does not fire alongside 05a")
-
-	-- 5 minutes later (< 10 min): Q asks arrive -> 05b still suppressed by 10-min gap
-	jumpClock(w, 300)
-	askQ(w, R3)
-	askQ(w, R4)
-	w:advance(1)
-	eq(#looking, 0, "5 minutes after 05a: 05b toast suppressed (< 10 min)")
-
-	-- Past 10 minutes (> 600s): new Q ask -> 05b now allowed
-	jumpClock(w, 310)
-	askQ(w, R5)
-	w:advance(1)
-	eq(#looking, 1, "10+ minutes after 05a: 05b toast allowed")
-	T.clean(w)
-
-	-- Direction 2: Ungrouped Warlock gets 05b toast first; 5 min later crew groups and 2 wishes arrive -> 05a still fires on its own rule (05a wins!), and then suppresses 05b for 10 min
-	local w2, d2, looking2, crew2 = makeWorld({ grouped = false })
-	askQ(w2, R1)
-	askQ(w2, R2)
-	w2:advance(1)
-	eq(#looking2, 1, "ungrouped Warlock gets 05b toast first")
-	eq(#crew2, 0, "no 05a note while ungrouped")
-
-	jumpClock(w2, 300)
-	w2:group({ LOCK, C1, C2 })
-	w2:advance(2)
-	pinWish(w2, R3, "Everlook")
-	pinWish(w2, R4, "Everlook")
-	w2:advance(1)
-	eq(#crew2, 1, "05a still fires on its own rule (the crew note wins)")
-	-- Clear 05b's 2h cap so only 05a's 10-min gap holds 05b back, and verify 5 min vs 10+ min
-	d2.W.db.drive.lookingToast.at = {}
-	jumpClock(w2, 300)
-	askQ(w2, R5)
-	askQ(w2, R6)
-	w2:advance(1)
-	eq(#looking2, 1, "within 10 min of 05a: 05b suppressed")
-	jumpClock(w2, 310)
-	askQ(w2, R7)
-	w2:advance(1)
-	eq(#looking2, 2, "after 10 min from 05a: 05b allowed again")
-	T.clean(w2)
-end)
-
 test("riders looking: turning off drive.watchBounty excludes already-received Bounty wishes while keeping BusyZones asks", function()
-	local w, d, looking = makeWorld({ grouped = false })
+	local w, d, notices = makeWorld({ grouped = false })
 	local W = d.W
 	local mm = d.env.WuberMinimapButton
 	W.db.coach = true
@@ -630,11 +399,9 @@ test("riders looking: turning off drive.watchBounty excludes already-received Bo
 	ok(mm.wantedDot and mm.wantedDot:IsShown(), "watchBounty on: Bounty wishes light minimap gold dot")
 	eq(findHoverWanted(d), "Drivers wanted: Gadgetzan (2). Nobody is open there.", "watchBounty on: hover names Gadgetzan (2)")
 	ok(driveTabButton(d).mark and driveTabButton(d).mark:IsShown(), "watchBounty on: Drive tab mark shows")
-	eq(#looking, 1, "watchBounty on: toast fires")
 
 	-- Turn off Show what riders want: Net.Bounty.Demand() still holds the received wishes for 30 min,
 	-- so ridersLooking() must ignore W.Bounty.Demand() when opts().watchBounty == false.
-	W.db.drive.lookingToast.at = {}
 	W.db.drive.opts.watchBounty = false
 	W.Fire("SETTINGS", "drive.watchBounty")
 	w:advance(0.5)
@@ -644,7 +411,7 @@ test("riders looking: turning off drive.watchBounty excludes already-received Bo
 
 	pinWish(w, R3, "Gadgetzan")
 	w:advance(1)
-	eq(#looking, 1, "watchBounty off: new Bounty wish does not fire 05b toast")
+	ok(not (mm.wantedDot and mm.wantedDot:IsShown()), "watchBounty off: a new wish lights no dot")
 
 	-- BusyZones asks still count while watchBounty is off (and do not merge the suppressed Gadgetzan wishes)
 	askPlace(d, R4, "Everlook")
@@ -652,7 +419,6 @@ test("riders looking: turning off drive.watchBounty excludes already-received Bo
 	w:advance(1)
 	ok(mm.wantedDot and mm.wantedDot:IsShown(), "watchBounty off: BusyZones asks still light dot")
 	eq(findHoverWanted(d), "Drivers wanted: Everlook (2). Nobody is open there.", "watchBounty off: hover names only BusyZones asks")
-	eq(#looking, 2, "watchBounty off: BusyZones asks still fire toast")
 
 	-- Clear BusyZones and turn watchBounty back on: Bounty wishes count again
 	W.BusyZones.Clear()
@@ -664,6 +430,7 @@ test("riders looking: turning off drive.watchBounty excludes already-received Bo
 	w:advance(0.5)
 	ok(mm.wantedDot and mm.wantedDot:IsShown(), "watchBounty back on: Bounty wishes light dot again")
 	eq(findHoverWanted(d), "Drivers wanted: Gadgetzan (2). Nobody is open there.", "watchBounty back on: earlier Gadgetzan (2) wishes restored")
+	eq(#notices, 0, "no notice of any of it")
 	T.clean(w)
 end)
 
@@ -681,7 +448,8 @@ test("riders looking: recycled multi-button toast clears explicit t.text width f
 
 	local t1 = W.UI.Toast("2 riders want Gadgetzan", "ask", nil, true, { label = "Open my shift", fn = function() end })
 	eq(t1, t2, "1-button toast recycles pooled toast frame")
-	eq(H.state[t1.text].w, 0, "1-button recycled toast resets explicit text width to 0")
+	local words, button = H.rect(t1.text), H.rect(t1.action)
+	ok(words.l + words.w <= button.l and H.state[t1.text].w < (t1.w or 320) - 69, "1-button recycled toast: the words' width ends at the button")
 	w:advance(10)
 
 	local t2b = W.UI.Toast("Drivers wanted: Kargath (2). Nobody is open there.", "offer", nil, true, {
@@ -694,12 +462,12 @@ test("riders looking: recycled multi-button toast clears explicit t.text width f
 
 	local t0 = W.UI.Toast("Mia is online", "favonline", nil, true)
 	eq(t0, t2b, "0-button toast recycles pooled toast frame")
-	eq(H.state[t0.text].w, 0, "0-button recycled toast resets explicit text width to 0")
+	eq(H.state[t0.text].w, (t0.w or 320) - 69, "0-button recycled toast: the words have the whole width again")
 	T.clean(w)
 end)
 
 test("riders looking: Simple-mode Warlock sees and toggles Tell me when riders are waiting with its own tooltip", function()
-	local w, d, looking = makeWorld({ simple = true, neverDrove = true })
+	local w, d, notices = makeWorld({ simple = true, neverDrove = true })
 	local W = d.W
 	local mm = d.env.WuberMinimapButton
 	eq(W.Advanced(), false, "Warlock is in Simple mode")
@@ -713,7 +481,7 @@ test("riders looking: Simple-mode Warlock sees and toggles Tell me when riders a
 	local ctl = st and st.controls and st.controls.ridersWaiting
 	ok(ctl ~= nil and H.visible(ctl), "ridersWaiting switch is visible in Simple mode Settings > Driving")
 	local tipText = tostring(ctl and ctl.wuberTip and ctl.wuberTip.text or "")
-	ok(tipText:find("minimap button", 1, true) ~= nil and tipText:find("Off: no dot or note.", 1, true) ~= nil,
+	ok(tipText:find("minimap button", 1, true) ~= nil and tipText:find("Off: no dot.", 1, true) ~= nil,
 		"tooltip describes the riders-waiting nudge: " .. tipText)
 	ok(tipText:find("Wuber does not know where riders stand", 1, true) == nil,
 		"tooltip does not reuse BusyZones explanation")
@@ -731,7 +499,6 @@ test("riders looking: Simple-mode Warlock sees and toggles Tell me when riders a
 	askQ(w, R2)
 	w:advance(1)
 	ok(not (mm.wantedDot and mm.wantedDot:IsShown()), "Simple switch off: no gold dot")
-	eq(#looking, 0, "Simple switch off: no See how toast")
 
 	W.UI.OpenSettings("driving")
 	w:advance(0.5)
@@ -743,7 +510,6 @@ test("riders looking: Simple-mode Warlock sees and toggles Tell me when riders a
 	W.UI.CloseSettings(true)
 	w:advance(0.5)
 	ok(mm.wantedDot and mm.wantedDot:IsShown(), "Simple switch back on: gold dot shows")
-	eq(#looking, 1, "Simple switch back on: See how toast fires")
-	eq(looking[1].a1, "See how", "never-drove Simple Warlock gets See how button")
+	eq(#notices, 0, "and no notice")
 	T.clean(w)
 end)

@@ -2,7 +2,7 @@
 -- Merged from the 13 tests/r56/cut_*.lua files so each screen/size config is rendered once instead of once per file.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
-local H, test, eq = T.H, T.test, T.eq
+local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 local Fit = dofile(T.dir .. "/lib/fit.lua")
 
 local CUTS = {
@@ -58,7 +58,7 @@ local CUTS = {
 	{
 		label = "#266: Settings' \"Always narrow\" is not cut",
 		screens = { "settings_undo" },
-		patterns = { "Rows%.lua:%d+.-\"Always narrow\"" },
+		patterns = { "\"Always narrow\"" }, -- (by its words alone: the row moved to another file)
 		kind = "cut",
 		fmt = "what",
 	},
@@ -72,7 +72,7 @@ local CUTS = {
 	{
 		label = "#268: the bounty card's Custom pick is not cut",
 		screens = { "home_bounty", "inflight" },
-		patterns = { "Home%.lua:%d+.-\"Custom\"" },
+		patterns = { "Confirm%.lua:%d+.-\"Custom\"" },
 		kind = "cut",
 		fmt = "what",
 	},
@@ -120,29 +120,6 @@ for _, cfg in ipairs(CONFIGS) do
 	cfg.id = ("%dx%d@%s,ui%s"):format(cfg.w, cfg.h, tostring(cfg.scale), tostring(cfg.ui))
 end
 
-local cachedRuns, RunRef = nil, nil
-local function getRuns()
-	if cachedRuns then return cachedRuns, RunRef end
-	local lab = H.root .. "/lab/WuberLab"
-	local oldLab = H.ADDONS.WuberLab
-	H.ADDONS.WuberLab = lab
-	local E = assert(loadfile(H.root .. "/tests/layout/engine.lua"))(H)
-	local Run = assert(loadfile(H.root .. "/tests/layout/run.lua"))(H, E, H.root)
-	cachedRuns, RunRef = {}, Run
-	for _, cfg in ipairs(CONFIGS) do
-		local okRun, res = pcall(Run.config, cfg, { screens = ALL_SCREENS, scenes = true })
-		H.measuredCut = nil
-		if not okRun then
-			H.ADDONS.WuberLab = oldLab
-			cachedRuns = nil
-			error(res, 0)
-		end
-		cachedRuns[cfg.id] = res.hits
-	end
-	H.ADDONS.WuberLab = oldLab
-	return cachedRuns, RunRef
-end
-
 local function shotMatches(shot, screens)
 	local id = tostring(shot or ""):match("^([^/]+)") or tostring(shot or "")
 	for _, x in ipairs(screens) do
@@ -151,12 +128,57 @@ local function shotMatches(shot, screens)
 	return false
 end
 
+-- (speed, 3.0.0) What the 13 tests look at has two parts, and a process that got one of them drew both parts for all 13:
+--   * the Lab's tour is one walk through one game: a screen is seen as the screens before it left the game, so the walk stays whole.
+--     It is walked once per process and size;
+--   * each declared screen (tests/gallery/screens) opens in a fresh game of its own: which others are drawn makes no difference to it,
+--     so a test draws only those that it looks at, each once per process.
+-- Every game is given back once it has been looked at (T.letGo judges it first, as at a test's end): all kept, they came to 9 GB.
+local Run
+local seen = {} -- [cfg.id] = { hits = { ... }, shots = { ... }, drawn = { [declared screen's id] = true } }
+local function draw(cfg, opts)
+	local into = seen[cfg.id] or { hits = {}, shots = {}, drawn = {} }
+	opts.scenes, opts.release = true, T.letGo
+	local res = Run.config(cfg, opts)
+	for _, h in ipairs(res.hits) do into.hits[#into.hits + 1] = h end
+	for _, s in ipairs(res.words) do into.shots[#into.shots + 1] = s.shot end -- (a line for every shot that was taken)
+	seen[cfg.id] = into
+end
+local function look(screens)
+	local oldLab = H.ADDONS.WuberLab
+	H.ADDONS.WuberLab = H.root .. "/lab/WuberLab"
+	local good, err = pcall(function()
+		if not Run then
+			local E = assert(loadfile(H.root .. "/tests/layout/engine.lua"))(H)
+			Run = assert(loadfile(H.root .. "/tests/layout/run.lua"))(H, E, H.root)
+		end
+		for _, cfg in ipairs(CONFIGS) do
+			if not seen[cfg.id] then draw(cfg, { screens = ALL_SCREENS, declared = false }) end
+			local drawn, new = seen[cfg.id].drawn, {}
+			for _, s in ipairs(Run.declaredList()) do
+				if shotMatches(s.id, screens) and not drawn[s.id] then new[#new + 1] = "=" .. s.id end
+			end
+			if new[1] then draw(cfg, { screens = new }) end
+			for _, id in ipairs(new) do drawn[id:sub(2)] = true end
+		end
+	end)
+	H.measuredCut = nil
+	H.ADDONS.WuberLab = oldLab
+	if not good then error(err, 0) end
+	return seen
+end
+
 for _, entry in ipairs(CUTS) do
 	test(entry.label, function()
-		local runs = getRuns()
+		local runs = look(entry.screens)
 		for _, cfg in ipairs(CONFIGS) do
+			for _, screen in ipairs(entry.screens) do
+				local n = 0
+				for _, shot in ipairs(runs[cfg.id].shots) do if shotMatches(shot, { screen }) then n = n + 1 end end
+				ok(n > 0, cfg.id .. ": " .. screen .. " was on screen")
+			end
 			local hits = {}
-			for _, h in ipairs(runs[cfg.id] or {}) do
+			for _, h in ipairs(runs[cfg.id].hits) do
 				if (not entry.kind or h.kind == entry.kind) and shotMatches(h.shot, entry.screens) then
 					for _, p in ipairs(entry.patterns) do
 						if tostring(h.key):find(p) or tostring(h.what):find(p) then

@@ -200,7 +200,7 @@ test("breakit Drive.Log: the log report shows the driver's chosen destination (2
 	    local r = T.rider(w, T.TESTCHAR)
 	    T.settle(w)
 	    r.W.Drive.Dest = function() return C[1] end
-	    r.W.DestHere = nil
+	    r.W.DestHere = function() end -- (3.0.0: the report opens in the window, whose page asks for the place too)
 	    r:slash("/wuber drive log")
 	    w:advance(0.1)
 	    ok(r:said(C[2]), C[3])

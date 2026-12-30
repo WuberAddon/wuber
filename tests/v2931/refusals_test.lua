@@ -2,7 +2,7 @@
 -- in a fight or inside an instance; an answer at once that it can't be comes only when something changed since the driver was last heard, or
 -- when it lies with the rider (the invite turned away, away from the group twice), and the page says which.
 local T = ...
-local P = dofile(T.dir .. "/v2929/lib.lua")(T)
+local P = dofile(T.dir .. "/oldnew/lib.lua")(T)
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
 local function scene(before)

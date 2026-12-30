@@ -11,6 +11,8 @@ test("r27 AUD-10: after Show me the gold ring stays on screen when the player le
 	local w = T.newWorld()
 	local c, W, Mod = login(w)
 	open(w, W)
+	Mod.ShowNow() -- (3.0.0: a tip comes only when it is asked for)
+	w:advance(1)
 	local card = Mod.Card()
 	ok(H.visible(card), "the tip card shows")
 	local target = W.Mod("UI.TipTexts").Target(Mod.state.current.id)

@@ -80,9 +80,9 @@ test("dec k: a blocked action is kept with the first Wuber file:line (the last f
 	eq(list[5].func, "Func7()")
 	eq(list[5].where, "Drive/Invite.lua:212", "the first frame in Wuber's own code, not the dispatch in Runtime.lua")
 	local text = r.W.UI.Bug.Report("x")
-	ok(text:find("Blocked actions (last 5", 1, true), "the report has the heading")
-	ok(text:find("Func7() from Drive/Invite.lua:212", 1, true), "and the line")
-	ok(not text:find("Func1()", 1, true), "the oldest is gone")
+	ok(text:find("\nStopped by the game: ", 1, true), "the report has the line")
+	ok(text:find("Func7() from Drive/Invite.lua:212", 1, true), "and the call")
+	ok(not text:match("Stopped by the game: [^\n]*"):find("Func1()", 1, true), "the oldest is gone from it (the log below has it)")
 	ok(not text:find("Thing.lua", 1, true), "no other addon's frame")
 end)
 

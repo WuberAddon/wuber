@@ -1,7 +1,6 @@
 -- Layout scenes for the weekly recap card (UI.Weekly, 2.6.0). Installed by tests/layout/extra_screens.lua at its end
 -- (X.install calls this file's install), so it works alone (--screen weekly) and inside a whole sweep.
---   weekly       the pop-up as it comes at login (its title, [See my week], [Not now]): the Wuber window closed
---   weekly_list  the pop-up opened by [See my week]: every line a rider and a driver can have (demo numbers, never saved)
+--   weekly_list  the card of last week: every line a rider and a driver can have (demo numbers, never saved)
 --   weekly_empty the Show my week card for a week with nothing in it yet
 -- The tour's reset between screens (L.PhotoReset) is wrapped once so the card never stays up into the next screen.
 -- Returns install(L, W): adds the screens, returns the ids it added.
@@ -14,8 +13,7 @@ local DEMO = {
 }
 
 -- in a whole sweep the scenes before these (the floating button's, the mid-flight card's) leave their windows up: the driver's
--- big button is held away (its saved "shown" choice, given back by restoreStage) and its mini list shut, as the What's new
--- card's scenes do (tests/layout/f3_j_screens.lua)
+-- big button is held away (its saved "shown" choice, given back by restoreStage) and its mini list shut
 local shownWas, stageGame
 local function holdButton(w)
 	stageGame = w
@@ -43,7 +41,7 @@ local function restoreStage()
 	shownWas = nil
 end
 
--- the card alone, as at login: the Wuber window, the What's new card, the mid-flight card and the big button put away first
+-- the card alone, as at login: the Wuber window, the mid-flight card and the big button put away first
 local function stage(w)
 	w.db.coach = true
 	local okc, Coach = pcall(w.Mod, "UI.Coach") -- the first-open marks may be up already: stop them (as the tip card's scene does)
@@ -52,7 +50,7 @@ local function stage(w)
 	-- the window may still be zooming shut (an unfolded scene before this one): gone at once, so the card stands alone
 	local win = type(w.UI.state) == "table" and w.UI.state.win
 	if type(win) == "table" and win.IsShown and win:IsShown() then pcall(win.Hide, win) end
-	for _, name in ipairs({ "UI.WhatsNew", "UI.InFlight" }) do
+	for _, name in ipairs({ "UI.InFlight" }) do
 		local okm, M = pcall(w.Mod, name)
 		if okm and type(M) == "table" and type(M.Hide) == "function" then pcall(M.Hide) end
 	end
@@ -66,7 +64,7 @@ local function inTheWay(w)
 	local okd, text = pcall(function()
 	local UIP = rawget(G, "UIParent") or G.UIParent
 	local out = { ("screen %.0fx%.0f"):format(UIP:GetWidth() or 0, UIP:GetHeight() or 0) }
-	for _, name in ipairs({ "WuberFrame", "WuberDriveButton", "WuberDriveMini", "WuberInFlight", "WuberWeeklyCard" }) do
+	for _, name in ipairs({ "WuberFrame", "WuberDriveButton", "WuberDriveMini", "WuberWeeklyCard" }) do
 		local f = rawget(G, name)
 		if type(f) == "table" and f.IsShown and f:IsShown() then
 			out[#out + 1] = ("%s %.0f-%.0f x %.0f-%.0f"):format(name, f:GetLeft() or -1, f:GetRight() or -1, f:GetBottom() or -1, f:GetTop() or -1)
@@ -105,20 +103,11 @@ function X.install(L, W)
 		d.week.medals = medals
 		return d
 	end
-	L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "weekly", side = "rider",
-		title = "Weekly recap pop-up at login: its title, See my week, Not now",
+	L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "weekly_list", side = "rider",
+		title = "Weekly recap: last week, every rider and driver line",
 		run = function(w)
 			stage(w)
 			if not M.Show("last", demo()) then return "the weekly recap card did not show" .. inTheWay(w) end
-			return true
-		end,
-		hide = function() M.Hide() restoreStage() end }
-	added[#added + 1] = "weekly"
-	L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "weekly_list", side = "rider",
-		title = "Weekly recap opened by See my week: last week, every rider and driver line",
-		run = function(w)
-			stage(w)
-			if not M.Show("last", demo(), true) then return "the weekly recap card did not show" .. inTheWay(w) end
 			return true
 		end,
 		hide = function() M.Hide() restoreStage() end }

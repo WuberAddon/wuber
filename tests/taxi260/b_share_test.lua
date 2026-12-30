@@ -95,7 +95,7 @@ test("taxi B share: no band while the captain has a ride of their own to pay (th
 	w:advance(1)
 	ana.W.ride = { id = "r9", driver = "Mia Runner", driverKey = "mia runner", price = 5000, state = "arrived", at = ana.env.GetTime() }
 	trade(w, ana, bea)
-	eq(ana.W.UI.ClickersBoard.ShareLine(), nil, "a ride to pay: no share line")
+	eq(ana.W.UI.ClickerNotes.ShareLine(), nil, "a ride to pay: no share line")
 	ok(not has(ana, "suggested share"), "no band")
 	ana.W.ride = nil
 	T.clean(w)
@@ -112,7 +112,7 @@ test("taxi B share: no line for a trade with someone outside the crew, nor befor
 	w:advance(1)
 	trade(w, ana, "Sly Fox")
 	ok(not has(ana, "suggested share"), "a stranger: no line")
-	eq(ana.W.UI.ClickersBoard.ShareLine(), nil, "no words for a stranger")
+	eq(ana.W.UI.ClickerNotes.ShareLine(), nil, "no words for a stranger")
 	w:tradeCancel(w:player("Sly Fox"))
 	w:advance(1)
 	-- two members trading each other: neither is the captain, so no line

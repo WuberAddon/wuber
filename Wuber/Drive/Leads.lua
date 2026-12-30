@@ -1,6 +1,6 @@
 -- Module: Drive.Leads
 -- Purpose: Lead whisper-back notes, reason codes, and relayed public-request reply (Wuber 2.6.3).
--- API: W.Drive, DR.REPLY_CODES, DR.HEARD_GAP, DR.LEAD_TTL_WHISPER, DR.LEAD_TTL_BUSY, DR.LEAD_AGAIN, DR.LEAD_SOUND_GAP, DR.RELAY_RING_HOLD, DR.ReplyNote, DR.ReplyStatus, DR.ReplyTip, DR.RelayReply, DR.ManualReplyState, DR.Forward, DR.Heard, DR.LeadLife, DR.LeadAgain
+-- API: W.Drive, DR.REPLY_CODES, DR.HEARD_GAP, DR.LEAD_TTL_WHISPER, DR.LEAD_TTL_BUSY, DR.LEAD_AGAIN, DR.LEAD_SOUND_GAP, DR.RELAY_RING_HOLD, DR.ReplyNote, DR.ReplyStatus, DR.ReplyTip, DR.RelayReply, DR.ManualReplyState, DR.Forward, DR.Heard, DR.LeadLife, DR.LeadAgain, DR.WhisperRing, DR.AskHeard (3.0.0)
 -- Internals: RaidJoinSound
 -- Uses: Drive.AutoReply, Drive.Queue (DR.TryReply, DR.Find, DR.AgreedPrice, DR.IsLeader, DR.Role, DR.apps at run time)
 -- Events: listens Listen DRIVE_STATE
@@ -36,9 +36,8 @@ DR.REPLY_CODES = {
 	["wuber tag"] = "N2",
 	-- N3: mid-ride
 	["a ride is in progress"] = "N3",
-	-- N4: combat, raid or instance
+	-- N4: combat or instance
 	["in combat"] = "N4",
-	["in a raid"] = "N4",
 	["in an instance"] = "N4",
 	-- N5: paused, away, between places or last ride
 	["not open"] = "N5",
@@ -132,6 +131,8 @@ end
 function DR.ReplyNote(nameOrKey, sent, why, how)
 	local key = noteKey(nameOrKey)
 	if not key then return nil end
+	-- (its reasons are fixed words; a hidden check on who asks says nothing here)
+	W.Log(sent and "whisperback.sent" or "whisperback.not", (tostring(why or how or "auto"):gsub("[^%w]+", "-"):lower()), key, how)
 	local now = nowMono()
 	local ttl = DR.REPLY_EVERY or 3600
 	local count = 0
@@ -205,9 +206,7 @@ function DR.ManualReplyState(c)
 	if not DR.CanManualReply then return nil end
 	local can, placeOrWhy = DR.CanManualReply(c)
 	if can then
-		local dealPrice = DR.AgreedPrice and DR.AgreedPrice(c) or nil
-		local line = (dealPrice and DR.DealText and DR.DealText(placeOrWhy, dealPrice))
-			or (DR.ReplyText and DR.ReplyText(placeOrWhy)) or ""
+		local line = DR.ReplyLine and DR.ReplyLine(placeOrWhy, DR.AgreedPrice and DR.AgreedPrice(c) or nil, c) or ""
 		local head = W.L["Whispers them Wuber's reply, once."]
 		local tip = line ~= "" and (head .. "\n" .. line) or head
 		return "live", tip, placeOrWhy
@@ -386,6 +385,18 @@ local function ringLead()
 	return true
 end
 
+-- (3.0.0) [key] = when that player was last heard asking, in public chat, by whisper or by the request sound: memory only,
+-- rows older than DR.LEAD_AGAIN go when the next one is written
+local askedAt = {}
+function DR.AskHeard(c)
+	if type(c) ~= "table" or not c.key then return end
+	local now = GetTime()
+	for key, at in pairs(askedAt) do
+		if now - at >= DR.LEAD_AGAIN then askedAt[key] = nil end
+	end
+	askedAt[c.key] = now
+end
+
 local function holdRelayRing(c)
 	if type(c) ~= "table" or c.busy then return end
 	local key = c.key
@@ -417,7 +428,8 @@ function DR.LeadAgain(c, source)
 	else
 		c.busy = nil
 		c.busyTold = nil
-		if source ~= "whisper" then
+		if source ~= "whisper" then -- (a whisper: DR.WhisperRing, which knows what it says)
+			DR.AskHeard(c)
 			ringLead()
 		end
 	end
@@ -428,11 +440,30 @@ end
 W.Listen("DRIVE_STATE", function(c, was)
 	if was ~= nil or type(c) ~= "table" or c.state ~= "lead" then return end
 	if c.source == "public" then
+		DR.AskHeard(c)
 		ringLead()
 	elseif c.source == "relay" then
+		DR.AskHeard(c)
 		holdRelayRing(c)
 	end
 end)
+
+-- (3.0.0) A whisper that asks for a summon, or what one costs, rings like a line in public chat, whether they now wait for a click
+-- or Wuber invites them by itself. Drive.Queue calls it once it has dealt with the whisper: was is the row's state before it (nil:
+-- a new row). Once per request: a rider on the list who chats on is silent, and so is everyone else's whisper.
+local AFTER_RIDE = 300 -- seconds after a ride in which their words count as chat, unless they clearly ask (as in Drive.Queue)
+function DR.WhisperRing(c, was, text)
+	if was ~= nil and was ~= "lead" and was ~= "done" or c.state == "done" then return false end
+	if c.msg ~= text or not DR.Selling() then return false end -- (a whisper that was not taken leaves the row as it was)
+	local asks, clear = DR.WhisperAsks(text)
+	if not asks or c.state == "lead" and DR.PlaceIsChat(text, c.name, c) then return false end
+	local now = GetTime()
+	local done = DR.finished[c.key]
+	if done and not clear and now - done < AFTER_RIDE then return false end
+	if askedAt[c.key] and now - askedAt[c.key] < DR.LEAD_AGAIN then return false end
+	DR.AskHeard(c)
+	return ringLead()
+end
 
 local inviteRoster
 local lastJoinSoundAt = -100

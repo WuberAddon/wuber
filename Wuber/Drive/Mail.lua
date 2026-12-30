@@ -4,9 +4,9 @@
 --   Anita Lift by mail, subject Wuber."; on his own Done screen after "Still owe the fare?"); at an open
 --   mailbox the driver's Wuber READS the inbox headers and notes a mail with money from a rider who still
 --   owes ("Mail seen: 5g from Dan, 21 Nov."). A mail never makes a ride paid: the driver still clicks Mark
---   as paid (DR.MarkPaid, by hand, so no raincheck).
+--   as paid (DR.MarkPaid, by hand).
 -- API: DR.MAIL, DR.MailLine, DR.MailOwes, DR.MailRecord, DR.MailList, DR.MailNote, DR.MailScan, DR.MailOwed,
---   DR.MailSent;
+--   DR.MailSent, DR.MailForgive (3.0.0);
 --   Mod.Line (the sentence, for the rider's Done screen), Mod.RiderLine (the sentence for a ride that ended
 --   unpaid after arriving, or nil), Mod.Offers (the whispers this window still owes, for tests)
 -- Internals: owed (W.db.drive.mailOwed, made the first time something is written), offers (this session's
@@ -161,13 +161,35 @@ function DR.MailOwes(c, due)
 	if due < 1 or not key or not list then return nil end
 	local to = payeeName(c)
 	local was = type(list[key]) == "table" and list[key] or nil
-	list[key] = { name = c.name, due = due, at = stamp(), payto = to, seen = was and was.seen or nil }
+	-- (3.0.0) an earlier ride they still owe for counts with it: not this same ride told twice, nor one whose mail was seen
+	local before = was and not was.row and N(was.due) or 0
+	local seen = was and was.seen or nil
+	if type(seen) == "table" and before > 0 and (N(seen.copper) or 0) >= before and not N(c.mailDue) then seen = nil end -- (that mail paid the ride before)
+	if before > 0 and (type(was.seen) == "table" and N(was.seen.copper) or 0) < before then before = math.max(0, before - (N(c.mailDue) or 0)) else before = 0 end
+	c.mailDue = due
+	due = before + due
+	list[key] = { name = c.name, due = due, at = stamp(), payto = to, seen = seen }
 	local offer = { name = c.name, key = key, price = due, paid = 0, payto = to, at = now() }
 	-- (2.8.2 sweep) what tells Drive.Book's DR.HasWuber that this rider runs Wuber goes with the offer ("Wuber users only")
 	for _, f in ipairs(WUBER_SIGNS) do offer[f] = c[f] end
 	offers[key] = offer
 	call("Changed")
 	return list[key]
+end
+
+-- (Drive.Ready's DR.OwesNothing) the ride cost nothing after all: off the list, and no whisper about it. due (3.0.0): what that ride had
+-- put on the list; an earlier ride they still owe for stays
+function DR.MailForgive(key, due)
+	local list = owed(false)
+	local rec, offer = list and list[key], offers[key]
+	local rest = type(rec) == "table" and N(due) and (N(rec.due) or 0) - due or 0
+	if rest > 0 then
+		rec.due = rest
+		if offer then offer.price = rest end
+		return
+	end
+	if list then list[key] = nil end
+	offers[key] = nil
 end
 
 -- the whole list ([rider key] = record), for the customer book; never nil
@@ -291,9 +313,9 @@ W.Listen("DRIVE_PAID", function(name, copper, _, _, _, how)
 	if how == "m" or left < 1 then
 		list[key] = nil
 		offers[key] = nil
-		-- (2.9.30) all of it in gold, also long after they left: blocked for not paying is no longer true. A block by the driver's own hand stays
+		-- (3.0.0) all of it in gold, also long after they left: blocked for not paying is no longer true. A block by the driver's own hand stays
 		local e = how ~= "m" and call("BlockEntry", key)
-		if type(e) == "table" and not e.hand and tostring(e.reason):find(DR.NONPAY_REASON, 1, true) then call("Unblacklist", key) end
+		if e and not e.hand and e.reason:find(DR.NONPAY_REASON, 1, true) then call("Unblacklist", key) end
 	else
 		rec.due = left
 		if offers[key] then offers[key].price = left end

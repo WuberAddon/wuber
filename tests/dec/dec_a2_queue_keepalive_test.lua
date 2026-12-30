@@ -2,10 +2,11 @@
 -- off the hidden channel) hears only his queue place P. The driver's Wuber sends that place again when the last P to him
 -- is older than 60 s, so he keeps waiting; at most one P per rider per 60 s. Loaded by tests/run.lua with its helper table T.
 local T = ...
+local Old = dofile(T.dir .. "/lib/old_ways.lua")
 local test, eq, ok = T.test, T.eq, T.ok
 local function key(name) return (name:lower():gsub("[%s%-]+", " ")) end
 
--- Anita drives one rider at a time, Wuber is in her group, Bob is queued behind him; then Bob's Wuber is cut off the
+-- Anita's group is full with one rider, Wuber; Bob is queued behind him; then Bob's Wuber is cut off the
 -- channel (another copy of it: channel messages no longer reach him, whispers do).
 local function queuedDeaf()
 	local w = T.newWorld()
@@ -14,7 +15,7 @@ local function queuedDeaf()
 	local bob = T.rider(w, T.BOB)
 	T.settle(w)
 	T.goOnline(d)
-	d.W.Drive.SetOpt("oneAtATime", true)
+	Old.oneRide(d)
 	w:advance(2)
 	T.requestVia(testchar, "anita lift")
 	w:advance(8)

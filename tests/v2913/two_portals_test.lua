@@ -24,7 +24,6 @@ local function setup(bots)
 	w:group(names)
 	w:advance(1)
 	cs[1].W.Drive.SetOpen(true)
-	cs[1].W.Drive.SetOpt("takeNextRider", true)
 	w:advance(3)
 	for _, n in ipairs({ DAN, EVE }) do cs[1].W.Drive.Do("ADD", n) w:advance(0.5) end
 	w:advance(10)

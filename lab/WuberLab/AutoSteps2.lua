@@ -159,8 +159,9 @@ screen({ id = "a_bug_report", side = "settings",
 		if type(B) ~= "table" or not (fn(B, "Open") and fn(B, "Shown") and fn(B, "Report")) then return true end
 		local b = {}
 		local f = B.frame
-		local note = type(f) == "table" and type(f.note) == "table" and f.note.edit
-		-- Escape with the keyboard in "What happened?": once is enough
+		local box = type(f) == "table" and (f.note or f.copy)
+		local note = type(box) == "table" and box.edit
+		-- Escape with the keyboard in its box: once is enough
 		local esc = script(note, "OnEscapePressed")
 		if esc then
 			pcall(esc, note)
@@ -186,8 +187,16 @@ screen({ id = "a_bug_report", side = "settings",
 				B.Open()
 			end
 		end
-		local okN, textN = pcall(B.Report, BUG_NAME)
-		local okW, textW = pcall(B.Report, BUG_WORD)
+		-- (3.0.0: the report has no words of the player's own: they stand in an error, which goes again)
+		local log = type(W.errorLog) == "table" and W.errorLog or {}
+		local function with(words)
+			log[#log + 1] = { at = 0, where = "Lab", text = words, n = 1 }
+			local ok, text = pcall(B.Report, words)
+			log[#log] = nil
+			return ok, text
+		end
+		local okN, textN = with(BUG_NAME)
+		local okW, textW = with(BUG_WORD)
 		b.name = okN and str(textN) or nil
 		b.word = okW and str(textW) or nil
 		d.bug = b
@@ -198,15 +207,15 @@ screen({ id = "a_bug_report", side = "settings",
 		if not b then return "skip", "this Wuber has no UI.Bug.Open / Shown / Report" end
 		local out = {}
 		local function add(name, status, detail, steps) out[#out + 1] = { name = name, status = status, detail = detail, steps = steps } end
-		if b.escBox == nil then add("Escape in What happened?", "skip", "no What happened? box found", { "HUNT-56", "HUNT-57" })
-		else add("Escape in What happened?", b.escBox and "pass" or "look", b.escBox and "one Escape closes the report" or "the report is still open after Escape in the box", { "HUNT-56", "HUNT-57" }) end
+		if b.escBox == nil then add("Escape in its box", "skip", "no box found", { "HUNT-56", "HUNT-57" })
+		else add("Escape in its box", b.escBox and "pass" or "look", b.escBox and "one Escape closes the report" or "the report is still open after Escape in the box", { "HUNT-56", "HUNT-57" }) end
 		if b.listed == nil then add("Escape with the keyboard free", "skip", "the report's frame has no name", { "HUNT-40" })
 		elseif not b.listed then add("Escape with the keyboard free", "look", "the report is not among the windows the game closes with Escape", { "HUNT-40" })
 		else add("Escape with the keyboard free", b.escGame and "pass" or "look", b.escGame and "the game's Escape closes the report" or "hidden by the game's Escape, Wuber still counts the report as open", { "HUNT-40" }) end
 		if not b.name then add("a player's name", "look", "the report could not be made", { "AUD-217" })
 		elseif b.name:find("Quinn", 1, true) or b.name:find("Argent", 1, true) then add("a player's name", "look", '"' .. BUG_NAME .. '" is in the report with the name', { "AUD-217" })
-		elseif not b.name:find("player 1 hurt me", 1, true) then add("a player's name", "look", 'the report has no "player 1 hurt me" for "' .. BUG_NAME .. '"', { "AUD-217" })
-		else add("a player's name", "pass", '"' .. BUG_NAME .. '" reads "player 1 hurt me", no realm', { "AUD-217" }) end
+		elseif not b.name:find("player ?%d+ hurt me") then add("a player's name", "look", 'the report has no "player1 hurt me" for "' .. BUG_NAME .. '"', { "AUD-217" })
+		else add("a player's name", "pass", '"' .. BUG_NAME .. '" reads "player1 hurt me", no realm', { "AUD-217" }) end
 		if not b.word then add("the word unknown", "look", "the report could not be made", { "AUD-218" })
 		else add("the word unknown", b.word:find(BUG_WORD, 1, true) and "pass" or "look",
 			b.word:find(BUG_WORD, 1, true) and "kept as typed" or ('"' .. BUG_WORD .. '" is not in the report as typed'), { "AUD-218" }) end
@@ -284,7 +293,7 @@ screen({ id = "a_bug_driver_overlap", side = "driver",
 -- does not stand in for the old step; it only says the button did not flip here.
 screen({ id = "a_pause_closed", side = "driver", title = "Drive while closed: the dimmed Pause, clicked, still says Pause",
 	run = function(W)
-		return P.console(W, { open = false, queue = {}, plan = function(W) return { color = "off", title = P.say(W, "Closed"), sub = "tap Open to take riders" } end })
+		return P.console(W, { open = false, queue = {}, plan = function(W) return { color = "off", title = P.say(W, "Closed"), sub = P.say(W, "Click here to start taking riders") } end })
 	end,
 	post = function(W)
 		local d = data()
@@ -321,6 +330,7 @@ screen({ id = "a_msg_toolong", side = "driver", unfold = true,
 		d.msg = nil
 		local sc = driveScreens(W)
 		local ms = sc and sc.messages
+		if type(ms) == "table" and type(ms.edit) == "function" and ms.editor == nil then pcall(ms.edit, "greet") end -- (3.0.0: made when first asked for)
 		local e = type(ms) == "table" and ms.editor
 		if not (type(e) == "table" and type(e.field) == "table" and fn(e.field, "SetText") and type(e.save) == "table"
 			and type(ms.edit) == "function" and type(ms.preview) == "function") then return true end
@@ -336,6 +346,12 @@ screen({ id = "a_msg_toolong", side = "driver", unfold = true,
 		if type(e.meter) == "table" and fn(e.meter, "GetTextColor") then
 			local r, g, b = e.meter:GetTextColor()
 			m.meter, m.r, m.g, m.b = textOf(e.meter), num(r), num(g), num(b)
+			-- (3.0.0: the colour of a warning is the look's own)
+			local T3 = W.Theme
+			if type(T3) == "table" and fn(T3, "RGB") then
+				local okC, wr, wg, wb = pcall(T3.RGB, "warn")
+				if okC then m.warn = { num(wr), num(wg), num(wb) } end
+			end
 		end
 		m.saved, m.saveWhy = X.press(e.save)
 		m.why = shown(e.why) and textOf(e.why) or nil
@@ -354,6 +370,8 @@ screen({ id = "a_msg_toolong", side = "driver", unfold = true,
 		if not m.r then add("the counter", "skip", "no counter found", { "HUNT-74" })
 		else
 			local red = m.r > 0.7 and m.g < 0.55 and m.b < 0.6
+			local c = m.warn
+			if c and c[1] and c[2] and c[3] and math.abs(m.r - c[1]) + math.abs(m.g - c[2]) + math.abs(m.b - c[3]) < 0.06 then red = true end
 			add("the counter", red and "pass" or "look", ('"%s" is %s over the limit'):format(tostring(m.meter), red and "red" or "not red"), { "HUNT-74" })
 		end
 		if not m.saved then add("Save, too long", "look", "Save: " .. tostring(m.saveWhy), { "AUD-167" })
@@ -441,6 +459,19 @@ screen({ id = "a_home_rings", side = "rider", title = "Home with nobody online: 
 		local hs = type(st) == "table" and type(st.screens) == "table" and st.screens.home
 		local e = type(hs) == "table" and hs.empty
 		local p = type(e) == "table" and e.pulse
+		-- (3.0.0: the empty Home has a still portal in its place, UI.Rider.Home parts.empty; the list is drawn from the data, so typing
+		-- must not build it again)
+		local part = type(hs) == "table" and type(hs.parts) == "table" and hs.parts.empty
+		if not p and type(part) == "table" and type(part.portal) == "table" and fn(W.UI, "SetSearch") then
+			local first = part.portal
+			local okT, errT = pcall(function()
+				for i = 1, #RING_WORD do W.UI.SetSearch(RING_WORD:sub(1, i)) end
+				W.UI.SetSearch("")
+				P.refresh(W)
+			end)
+			d.rings = { v3 = true, err = not okT and tostring(errT) or nil, same = hs.parts.empty == part and part.portal == first, there = shown(first) }
+			return true
+		end
 		if not (type(p) == "table" and fn(p, "Start") and fn(W.UI, "SetSearch")) then return true end
 		local r = { starts = 0, per = {}, discBefore = shown(e.disc), runBefore = p.running == true }
 		local real = p.Start
@@ -475,6 +506,11 @@ screen({ id = "a_home_rings", side = "rider", title = "Home with nobody online: 
 		local r = data().rings
 		if not r then return "skip", "this Wuber's Home has no ring pulse the check knows" end
 		if r.err then return "look", "typing in the search broke: " .. r.err end
+		if r.v3 then
+			if not r.there then return "look", "the portal on the empty Home did not come back after the search was cleared" end
+			if not r.same then return "look", "typing in the search built the empty Home's portal again" end
+			return "pass", "version 3's portal is back after a search, and typing did not build it again"
+		end
 		local out = {}
 		local per = table.concat(r.per, " ")
 		if not r.discBefore then
@@ -837,10 +873,12 @@ end
 ---------------------------------------------------------------------------
 
 local PORTAL_SECS = 8
+-- the picture that turns, and how long it takes for one turn (3.0.0: s.portal says its own speed; 2.9 and older: s.hero.art, 8 s)
 local function portalArt(W)
 	local s = foundScreen(W)
-	local h = s and s.hero
-	return type(h) == "table" and type(h.art) == "table" and h.art or nil
+	local h, p = s and s.hero, s and s.portal
+	if type(p) == "table" and type(p.swirl) == "table" then return p.swirl, TWO_PI / math.max(0.01, num(p.swirlSpeed) or 0) end
+	return type(h) == "table" and type(h.art) == "table" and h.art or nil, PORTAL_SECS
 end
 -- the setting put back, always (also when the screen ran out of time)
 local function portalPut(W, p)
@@ -854,8 +892,9 @@ local function portalReady(W)
 	local p = data().portal
 	if not p or p.phase == 4 then return true end
 	local t = clock()
-	local art = portalArt(W)
+	local art, secs = portalArt(W)
 	if p.phase == 0 then
+		p.secs = secs
 		if not art or not fn(art, "GetRotation") then
 			p.noArt, p.phase = not art, 4
 			p.noRot = art ~= nil
@@ -887,7 +926,7 @@ local function portalReady(W)
 end
 
 screen({ id = "a_portal", side = "rider", maxWait = 10,
-	title = "Ride page: the portal is the still picture, turned anticlockwise by the game, one turn in 8 s; Reduce motion stops it",
+	title = "Ride page: the portal's picture is turned anticlockwise by the game, evenly; Reduce motion stops it",
 	run = function(W, view)
 		data().portal = { phase = 0 }
 		return runOf("portal")(W, view)
@@ -899,16 +938,17 @@ screen({ id = "a_portal", side = "rider", maxWait = 10,
 		if not p then return "skip", "the portal screen did not set up" end
 		if p.phase ~= 4 then portalPut(W, p) end
 		local art = portalArt(W)
-		if not art then return "skip", "this Wuber's Ride page has no portal picture (s.hero.art)" end
+		local secs = p.secs or PORTAL_SECS
+		if not art then return "skip", "this Wuber's Ride page has no portal picture (s.portal, s.hero.art)" end
 		local path = str(art.GetTextureFilePath and art:GetTextureFilePath() or art.GetTexture and art:GetTexture())
 		local fileId = num(art.GetTextureFilePath and art:GetTextureFilePath() or art.GetTexture and art:GetTexture())
-		if path and path:find("portal_still", 1, true) then
+		if path and (path:find("portal_still", 1, true) or path:lower():find("swirl", 1, true)) then
 			out[#out + 1] = { name = "portal file", status = "pass", detail = "the portal's picture is " .. path }
 		elseif fileId and fileId ~= 0 then
 			-- the game gives a file id number, not the path: any non-zero id is a picture that is set
 			out[#out + 1] = { name = "portal file", status = "pass", detail = "the portal's picture is file id " .. fileId }
 		else
-			out[#out + 1] = { name = "portal file", status = "look", detail = "fail: the portal's picture is " .. tostring(path) .. ", not portal_still" }
+			out[#out + 1] = { name = "portal file", status = "look", detail = "fail: the portal's picture is " .. tostring(path) .. ", not the portal's" }
 		end
 		local st, why = textureLoaded(art)
 		local w, h = edge(art, "GetWidth"), edge(art, "GetHeight")
@@ -924,10 +964,10 @@ screen({ id = "a_portal", side = "rider", maxWait = 10,
 			out[#out + 1] = { name = "portal turn", status = "skip", detail = "Reduce motion was already on, so the turn cannot be measured; run it again with Reduce motion off" }
 		else
 			local dt = (p.t1 or 0) - (p.t0 or 0)
-			local want = TWO_PI / PORTAL_SECS
+			local want = TWO_PI / secs
 			local fwd, back = ((p.a1 - p.a0) % TWO_PI) / dt, ((p.a0 - p.a1) % TWO_PI) / dt
 			local words = ("%.3f rad in %.2f s (angles %.3f, %.3f), wanted %.3f rad per second plus or minus 30%% (one turn in %d s, anticlockwise)"):format(
-				(p.a1 - p.a0) % TWO_PI, dt, p.a0, p.a1, want, PORTAL_SECS)
+				(p.a1 - p.a0) % TWO_PI, dt, p.a0, p.a1, want, secs)
 			if dt > 0 and math.abs(fwd - want) <= 0.3 * want then
 				out[#out + 1] = { name = "portal turn", status = "pass", detail = ("turned %.3f rad per second anticlockwise: %s"):format(fwd, words) }
 			elseif dt > 0 and math.abs(back - want) <= 0.3 * want then

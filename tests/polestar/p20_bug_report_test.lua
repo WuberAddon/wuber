@@ -35,19 +35,19 @@ test("polestar p20: the report lists only the changed settings and nothing perso
 	c.crew = { { name = "Farra Way", role = "lock" } }
 	W.db.lastDest = "Farra Way"
 	local text = r.W.UI.Bug.Report("x")
-	ok(text:find("Changed settings:", 1, true), "has the section")
-	ok(text:find("fx = off", 1, true), "a changed setting is listed")
-	ok(text:find("price = 7000", 1, true), "a changed driver setting is listed")
-	ok(not text:find("sound =", 1, true), "an unchanged setting is not listed")
+	ok(text:find("\nSettings that differ: ", 1, true), "has the section")
+	ok(text:find("fx=off", 1, true), "a changed setting is listed")
+	ok(text:find("price=70s", 1, true), "a changed driver setting is listed")
+	ok(not text:find("sound=", 1, true), "an unchanged setting is not listed")
 	ok(not text:find("Farra", 1, true), "no name leaks into the report")
-	ok(not text:find("crew =", 1, true), "tables are skipped")
+	ok(not text:find("crew=", 1, true), "tables are skipped")
 end)
 
 test("polestar p20: nothing changed says none", function()
 	local w, r = world()
 	r.W.db.advanced = nil
 	local text = r.W.UI.Bug.Report("x")
-	local sec = text:match("Changed settings:\n([^\n]*)")
+	local sec = text:match("Settings that differ: ([^\n]*)")
 	ok(sec, "has the section")
 	ok(sec:find("none", 1, true), "none when nothing differs, got: " .. tostring(sec))
 end)
@@ -73,18 +73,18 @@ test("polestar p20: no addon list says unknown, not 0", function()
 	ok(not text:find("Other addons: 0", 1, true), "never a false 0")
 end)
 
-test("polestar p20: the report has the class file and level, no name, right after Role", function()
+test("polestar p20: the report has the class file and level, no name", function()
 	local w, r = world()
 	local text = r.W.UI.Bug.Report("x")
-	local role, ch = text:match("\n(Role:[^\n]*)\n([^\n]*)")
-	ok(role and ch and ch:find("^Character: %u+ level %d+$"), "a Character line follows Role, got: " .. tostring(ch))
+	local ch = text:match("\n(Me: [^\n]*)")
+	ok(ch and ch:find("^Me: %u+ level %d+, "), "class and level, got: " .. tostring(ch))
 	ok(not ch:find(T.TESTCHAR:match("^%a+"), 1, true), "no name on the line")
 end)
 
 test("polestar p20: class and level unknown when the game gives none", function()
 	local w, r = world()
-	r.env.UnitClass = nil
+	r.env.UnitClass = function() error("boom") end
 	r.env.UnitLevel = function() error("boom") end
 	local text = r.W.UI.Bug.Report("x")
-	ok(text:find("\nCharacter: unknown\n", 1, true), "unknown, no error")
+	ok(text:find("\nMe: unknown level ?, ", 1, true), "unknown, no error: " .. text)
 end)

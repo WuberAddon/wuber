@@ -35,7 +35,7 @@ local CASES = {
 		{ { "home.bell_tells_me", 940514896, {} } } },
 	{ "F024 unpaid end says no level progress", "tests/promises/payment.lua", "pay.unpaid_end", { "Not paid, so no level progress" }, { "does not count toward" },
 		{ { "pay.unpaid_end--ride-arrived", 889628646, { ride = "arrived" } } } },
-	{ "F026 first tip, HR-1", "tests/promises/tips.lua", "tips.first_open", { "HR%-1", "directly on Drive" }, {},
+	{ "F026 no tip by itself (3.0.0), HR-1", "tests/promises/tips.lua", "tips.first_open", { "HR%-1", "directly on Drive", "no tip card" }, { "you see one tip card" },
 		{ { "tips.first_open--phone-drive_direct--session-reload", 1400721139, { phone = "drive_direct", session = "reload" } } } },
 	{ "F029 Wrapped driver slide", "tests/promises/rider2.lua", "wrapped.driver_slide_when_you_drove", { "Behind the portal slide" }, { "Behind the Portal slide" },
 		{ { "wrapped.driver_slide_when_you_drove--day-next_month", 1454237270, { day = "next_month" } } } },
@@ -44,17 +44,19 @@ local CASES = {
 for _, c in ipairs(CASES) do
 	local name, file, pid, must, mustNot, runs = c[1], c[2], c[3], c[4], c[5], c[6]
 	-- guard: the promise was brought up to date in the Event 3b round; this pins its 2.4 wording
-	test("r49_e: " .. name .. ": the promise says what 2.4 does", function()
+	test("r49_e: " .. name .. ": the promise says what Wuber does", function()
 		local p = loadPromise(file, pid)
 		for _, w in ipairs(must) do ok(p.text:find(w), pid .. " text must carry " .. w .. ": " .. p.text) end
 		for _, w in ipairs(mustNot) do ok(not p.text:find(w), pid .. " text still carries the old words " .. w .. ": " .. p.text) end
 	end)
 	-- guard: the hunt's own repro passes on this code (the bug is gone, the old promise was what was wrong)
 	test("r49_e: " .. name .. ": the hunt repro passes in the situation it was found in", function()
+		local folder = T.H.ADDONS.Wuber
 		for _, r in ipairs(runs) do
 			local Hunt = dofile("tests/hunt/lib.lua")
 			local rc = Hunt.repro({ addon = "Wuber", id = r[1], promise = pid, seed = r[2], seen = name, situation = r[3], text = loadPromise(file, pid).text })
 			eq(rc, 0, name .. " repro " .. r[1])
+			eq(T.H.ADDONS.Wuber, folder, "and the tests after it play the folder they had")
 		end
 	end)
 end

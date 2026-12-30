@@ -41,7 +41,7 @@ local function home1(loc)
 		local key = n .. "-Test"
 		W.drivers[key] = { name = n, key = key, dest = "Undercity", price = 5000, state = "open", team = 3, service = n .. "'s Rides", heard = c.env.GetTime() }
 	end
-	W.Usual = function() return { dest = "Undercity", driverKey = "Mia Runner-Test" } end
+	W.Usual = function() return { dest = "Undercity", driverKey = "Mia Runner-Test", count = 3 } end
 	UI.Toggle(true)
 	w:advance(3)
 	W.db.fold = { v = 1, pages = {}, narrow = true }
@@ -52,9 +52,9 @@ local function home1(loc)
 	UI.Refresh(true)
 	w:advance(1)
 	untag()
-	local s = UI.state.screens.home
-	local out = { c = c, w = w, s = s, wrapped = s.header.wuberWrapped or false, usual = s.usual:IsShown(), line = s.listFoot.line,
-		listTop = s.listTop, clipBottom = s.clip:GetBottom(), barBottom = s.listBar:GetBottom() }
+	local s = dofile(T.dir .. "/v3_home/named.lua")(W) -- (the list's parts, before and after the new driver list is joined)
+	local out = { c = c, w = w, s = s, cut = H.truncation(s.header), usual = s.main:IsVisible() and s.main.mode == "usual", line = s.listFoot.line,
+		clipBottom = s.clip:GetBottom(), barBottom = s.listBar:GetBottom() } -- (3.0.0: the usual is the gold button under the list)
 	out.problems = {}
 	for _, p in ipairs(E.check(c) or {}) do
 		local key = tostring(p.key or "") .. " " .. tostring(p.what or "") .. " " .. tostring(p.detail or "")
@@ -71,8 +71,8 @@ end
 
 test("es home hint: the list hint line lies fully inside the list's view on the folded Spanish Home", function()
 	local es = home("esES")
-	ok(es.wrapped, "Spanish: the heading wraps (as the language-rounds fix wants)")
-	ok(es.usual, "Spanish: Your usual stands in the list")
+	eq(es.cut, nil, "Spanish: the heading is whole")
+	ok(es.usual, "Spanish: Your usual is there")
 	ok(es.line and es.line:IsShown(), "Spanish: the list note shows in the list foot")
 	ok(es.barBottom >= es.clipBottom - 0.5, ("the list bar ends %.1f px below the bottom of its view"):format(es.clipBottom - es.barBottom))
 	eq(#es.problems, 0, "clipped list bar: " .. table.concat(es.problems, " | "))
@@ -81,24 +81,22 @@ end)
 
 test("es home hint: the heading stays clear of the list (the language-rounds fix keeps its room)", function()
 	local es = home("esES")
-	local sheetTop = es.s.sheet:GetTop()
-	local px, W = es.s.header.wuberPx or 17, es.c.W
-	local headBottom = (W.Mod("UI.Kit").LIST_TOP - 14) + 2 * W.Theme.DrawnSize(px) -- (the heading: 114, 100 from 2.8.1) + W.Theme.Spacing(px)
-	local first
+	local top = es.s.header:GetTop()
+	local headBottom, first = top - es.s.head:GetBottom() -- (the head: the heading, its line, the search and its chips)
+	ok(es.s.header:GetBottom() >= es.s.search:GetTop() + 4, "Spanish: the search starts under the heading")
 	for _, ch in ipairs({ es.s.content:GetChildren() }) do
 		if ch:IsShown() and ch:GetTop() then
-			local y = sheetTop - ch:GetTop()
+			local y = top - ch:GetTop()
 			if not first or y < first then first = y end
 		end
 	end
-	ok(first >= headBottom + 4, "Spanish: the list (" .. tostring(first) .. ") starts under the heading's second line (" .. headBottom .. ")")
+	ok(first >= headBottom + 4, "Spanish: the list (" .. tostring(first) .. ") starts under the head (" .. headBottom .. ")")
 	T.clean(es.w)
 end)
 
-test("es home hint: English Home is as before (one-line heading, the list stack as before)", function()
+test("es home hint: English Home is as before (one-line heading, no clipped hint line)", function()
 	local en = home(nil)
-	eq(en.wrapped, false, "English: the heading stays on one line")
-	eq(en.listTop, 100, "English: the list stack ends at 100 (compact usual + bar without note)")
+	ok(en.s.header:GetStringHeight() < 1.6 * en.c.W.Theme.TextHeight(en.s.header, 1), "English: the heading stays on one line")
 	eq(#en.problems, 0, "English: no clipped hint line")
 	T.clean(en.w)
 end)

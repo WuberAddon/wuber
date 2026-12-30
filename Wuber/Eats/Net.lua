@@ -17,11 +17,13 @@
 --   E~<proto>~e1~<on 1|0>~<faction H|A>~<water>~<food>~<fee copper>~<zone map id>~<title rank 0-6>     (< 40 bytes)
 --   water / food: a count from the bags (0-999), or "r" (ready, set by hand: no conjured id found, design U1).
 --   on 0: the Mage stopped Delivering (the buyer drops the row at once).
--- (2.8.3) Kind E, the buyer's ask ("any Mages?"), over the channel only:
+-- (2.8.3) Kind E, the buyer's ask ("any Mages?"), over the channel:
 --   E~<proto>~e1~a~<faction H|A>                                                                          (< 20 bytes)
---   sent when a buyer opens Wuber Eats, at most once in EATS.ASK_EVERY s; a Delivering Mage of that faction answers it
---   with her normal beacon over the channel (at most once in EATS.ASK_ANSWER_GAP s). 2.8.2 and older read field 2 as the
+--   sent when a buyer comes to the Eats tab or presses something of Wuber Eats, or their window opens on that tab with no Mage listed, at most once in EATS.ASK_EVERY s; a Delivering Mage of that faction answers it
+--   with her normal beacon, over the channel or by whisper to the asker (EATS.ASK_TOP, ASK_ANSWER_GAP, ASK_CALM, ASK_HUSH). 2.8.2 and older read field 2 as the
 --   beacon's "on" (only 1 or 0), so their decoder drops it silently.
+--   The same ask also goes by whisper to the Mages this client knows and, once in EATS.MATES_EVERY s, to the guild and the
+--   group (Eats.Mage, the direct ask); it is answered with the normal beacon by whisper. 2.9.5 and older drop it silently.
 -- Kind O, order traffic (whisper only; refused over the channel by Net.Inbox):
 --   O~<proto>~<sub>~e1~<fields>                                                                          (< 80 bytes)
 --   o order    id, zone map id, rows ("5350x2,1113x1": item id or w/f when no id is known, x stacks; 6 stacks at most),
@@ -37,7 +39,8 @@
 --   t rating   id, stars 1-5, tag id (0-99, empty: none)
 --   g the buyer's "I got it"   id
 -- An unknown sub-letter, a protocol other than e1 or a malformed field: dropped silently. Extra fields at the end are
--- ignored (a later version may add some). A handler gets (msg, sender): sender = { key, name, addr } as the game reported
+-- ignored (a later version may add some). A handler gets (msg, sender): sender = { key, name, addr } (E: viaComm too, true when
+-- it came over the community's channel) as the game reported
 -- it; no Eats message carries a player name. Nothing is heard or sent while Eats.IsOn() is false.
 local _, W = ...
 local Eats = W.Mod("Eats.Core")
@@ -48,8 +51,9 @@ if not Eats.ENABLED then return end
 local EATS = {
 	BEACON_EVERY = 60,          -- the courier beacon goes out every this many seconds while Delivering is on (as NETK.BEACON_EVERY)
 	ANSWER_WAIT = 45,           -- a Mage has this long to answer an order; no answer counts as busy
-	CANCEL_WAIT = 30,           -- after a cancel the buyer waits this long before the next order
+	CANCEL_WAIT = 30,           -- after a cancel the buyer waits this long before the next order (one she had not answered: only to the same Mage)
 	ORDERS_PER_10MIN = 4,       -- a buyer sends at most this many orders in any 10 minutes
+	PASS_ON = 5,                -- (3.0.0) an order whose Mage is not there ("No player named") goes on to the next one at most this many times
 	WAITING_PER_MAGE = 3,       -- at most this many orders wait on one Mage
 	LIVE_ORDERS_PER_BUYER = 1,  -- a buyer has at most this many live orders
 	POSITION_EVERY = 15,        -- after the accept, a position goes to the order's other party at most once per this many seconds
@@ -58,14 +62,31 @@ local EATS = {
 	PIN_HIDE = 180,             -- and is hidden after this many
 	SILENT_MAGES = 3,           -- orders to this many different Mages with no answer: "Orders aren't getting through"
 	COURIER_TTL = 150,          -- a courier is dropped this long after its last beacon (as NETK.DRIVER_TTL)
+	HEARD_LATELY = 90,          -- (3.0.0) ... this long while nobody is asking the Mages: a list that opens has those heard just now (one beacon may get lost)
 	MAX_COURIERS = 50,          -- couriers a buyer's client keeps
 	MAX_BYTES = 80,             -- every Eats message is under this many bytes
 	MAX_STACKS = 6,             -- an order holds at most this many stacks (a trade's six slots)
 	MAX_COUNT = 999,            -- a stock count on the beacon is at most this
 	MAX_FEE = 99999999,         -- a fee is at most this many copper (as NETK.MAX_PRICE)
 	ASK_EVERY = 60,             -- (2.8.3) a buyer's "any Mages?" ask goes on the channel at most once in this many seconds
-	ASK_TRY = 20,               -- (2.8.3) ... tried this long after Wuber Eats opened while the channel name is still being joined
-	ASK_ANSWER_GAP = 15,        -- (2.8.3) a Mage answers asks with her beacon at most once in this many seconds
+	ASK_TRY = 20,               -- (2.8.3) ... tried this long after the first try while the channel name is still being joined
+	ASK_TOP = 3,                -- (3.0.0) so many Mages answer an ask, those who have been silent on the channel longest ...
+	ASK_ANSWER_GAP = 15,        -- (2.8.3) ... the first of them over the channel when her last word there is this old (and a player is whispered to at most once in it) ...
+	ASK_CALM = 45,              -- (3.0.0) ... the others when theirs is this old; else each whispers to the asker alone
+	ASK_HUSH = 3,               -- (3.0.0) ... and so does everybody while another Mage's word went over the channel this lately
+	ASK_TIE = 2,                -- (3.0.0) words this close together count as one moment: then the name decides who comes first
+	-- the direct ask (Eats.Mage): the Mages a buyer knows, by whisper, and her guild and group, beside the channel
+	DIRECT_AFTER = 8,           -- ... starts this long after the first ask of this opening of the window, a press or the Ride page's own (the channel's answer comes first)
+	DIRECT_EVERY = 60,          -- ... one round of whispers in this many seconds, only while the window stays open
+	DIRECT_MAX = 5,             -- ... to at most this many known Mages a round
+	MATES_EVERY = 300,          -- ... one ask to the guild, to the group, and to a known Mage who did not answer, in this many seconds
+	MAGES_KEPT = 10,            -- known Mages kept (saved)
+	MISSED_AFTER = 75,          -- a Mage listed but not heard for this long (she missed a beacon), or who let the last ask on the channel pass, is asked in that round too
+	SILENT_AFTER = 15,          -- ... and leaves the list when she has not answered that whisper by then (a name that bounces: at once)
+	UNANSWERED_KEEP = 300,      -- a Mage who let an order run out is not listed again for this long, unless she stops and starts, or answers after all
+	ASKER_KEEP = 330,           -- a Mage tells a player who asked her directly when she starts and stops, this long (as NETK.RIDER_KEEP)
+	ASKERS_MAX = 10,            -- ... at most this many players
+	ANSWERS_PER_MIN = 20,       -- ... and whispers her beacon at most this often in any 60 seconds (3.0.0; 12 before: the answers to the channel's asks count too)
 }
 Eats.EATS, Mod.EATS = EATS, EATS
 
@@ -237,8 +258,8 @@ local function beaconFields(t)
 	if f11 ~= "" then out[9], out[10], out[11] = f9, f10, f11
 	elseif f10 ~= "" then out[9], out[10] = f9, f10
 	elseif f9 ~= "" then out[9] = f9 end
-	-- (2.9.24) field 12: her realm type and server (W.RealmClaimTag), for the channel carries other realm types too
-	if type(t.claim) == "string" and t.claim:match("^%u%d+$") and #t.claim <= 9 then
+	-- (2.9.24) field 12: her realm type and server (W.RealmClaimTag), for the channel carries other realm types too; "-": she does not know hers
+	if t.claim == "-" or type(t.claim) == "string" and t.claim:match("^%u%d+$") and #t.claim <= 9 then
 		for i = 9, 11 do out[i] = out[i] or "" end
 		out[12] = t.claim
 	end
@@ -273,7 +294,7 @@ function Eats.DecodeBeacon(f)
 	if type(r11) ~= "string" then r11 = "" end
 	local readyFood = r11 ~= "" and int(r11, 0, 127) or nil
 	local claim = W.Plain(f[12])
-	claim = type(claim) == "string" and #claim <= 9 and claim:match("^%u%d+$") or nil
+	claim = type(claim) == "string" and #claim <= 9 and (claim == "-" and claim or claim:match("^%u%d+$")) or nil
 	return { claim = claim, on = on == "1", faction = fac, water = water, food = food, fee = fee, map = map > 0 and map or nil, rank = rank,
 		maxWater = maxWater, maxFood = maxFood, readyWater = readyWater, readyFood = readyFood }
 end
@@ -316,12 +337,15 @@ function Eats.DecodeAsk(f)
 	return { faction = fac }
 end
 
--- Eats.SendAsk(faction) -> true when the ask went to the outbox, over the channel (never by whisper). Only while Eats is on.
--- The limits (once a minute, only when Wuber Eats opens) are Eats.AskMages'; the channel's own side budget still applies.
-function Eats.SendAsk(fac)
+-- Eats.SendAsk(faction[, target[, route]]) -> true when the ask went to the outbox: over the channel, by addon whisper to
+-- target (a Mage this client knows), or on route ("GUILD", "PARTY", "RAID"). Only while Eats is on. The limits are
+-- Eats.Mage's (AskMages, askDirect); the channel's own side budget still applies.
+function Eats.SendAsk(fac, target, route)
 	if not Eats.IsOn() then return false end
 	local out = askFields(fac)
 	if not out then return false end
+	if target then return W.SendTo(target, "E", unpack(out)) == true end
+	if route then return W.SendRoute(route, "E", unpack(out)) == true end
 	return W.SendChannel("E", unpack(out)) == true
 end
 
@@ -348,12 +372,13 @@ end
 
 local function heardE(addr, name, key, f, chan, viaComm)
 	if not Eats.IsOn() then return end
-	-- (2.8.3) the buyer's ask counts only over the channel (a whispered one is dropped: Mages answer in public, never one buyer)
+	-- (the buyer's ask: over the channel it is answered there; by whisper, guild or group by whisper, Eats.Mage)
 	local ask = Eats.DecodeAsk(f)
 	if ask then
-		if chan ~= "WHISPER" then dispatch("ask", ask, { key = key, name = name, addr = addr }) end
+		dispatch("ask", ask, { key = key, name = name, addr = addr, chan = chan, viaComm = viaComm })
 		return
 	end
+	if chan ~= "CHANNEL" and chan ~= "WHISPER" then return end -- (a beacon never counts from the guild or the group)
 	local b = Eats.DecodeBeacon(f)
 	if not b then return end
 	b.chan = chan
@@ -361,7 +386,7 @@ local function heardE(addr, name, key, f, chan, viaComm)
 end
 Mod.heardO, Mod.heardE = heardO, heardE
 
--- (at login, as Net.Clickers: an E or O heard before login is dropped)
+-- (at login: an E or O heard before login is dropped)
 W.OnLogin(function()
 	W.NetKind("E", { channel = true, whisperToo = true }, function(...) Eats.Safe("heardE", heardE, ...) end)
 	W.NetKind("O", {}, function(...) Eats.Safe("heardO", heardO, ...) end)

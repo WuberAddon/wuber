@@ -34,12 +34,13 @@ test("rider walkthrough: auto-booking shows sorry screen when last remaining dri
 	eq(r.W.UI.state.screen, "sorry", "rider should see sorry screen instead of snapping back to home")
 
 	local btn = r.W.UI.state.screens.sorry and r.W.UI.state.screens.sorry.again
-	ok(btn and btn:IsShown(), "Try another driver button is visible")
-	r:clickOn(btn, "LeftButton")
+	ok(btn and btn:IsShown(), "the page's button is visible")
+	eq(btn.label:GetText(), "Tell me when a driver opens", "nobody is there to try")
+	r:clickText("Ask again")
 	w:advance(2)
-	eq(r.W.UI.state.screen, "home", "clicking Try another driver returns to home (2s)")
+	eq(r.W.UI.state.screen, "home", "clicking Ask again returns to home (2s)")
 	w:advance(30)
-	eq(r.W.UI.state.screen, "home", "clicking Try another driver stays on home (30s)")
+	eq(r.W.UI.state.screen, "home", "clicking Ask again stays on home (30s)")
 end)
 
 test("rider walkthrough: after sorry screen, close/reopen and book another city does not return old result",
@@ -65,8 +66,8 @@ test("rider walkthrough: after sorry screen, close/reopen and book another city 
 	w:advance(5)
 	eq(r.W.UI.state.screen, "sorry", "first booking ends on sorry screen")
 
-	-- Close and reopen without clicking Try another driver, or after dismissing
-	r:clickOn(r.W.UI.state.screens.sorry.again, "LeftButton")
+	-- Close and reopen after dismissing
+	r:clickText("Ask again")
 	w:advance(0.5)
 	eq(r.W.UI.state.screen, "home", "dismissed to home")
 	r.W.UI.Toggle(false)
@@ -169,12 +170,12 @@ test("rider walkthrough: auto-accepting invite with autoAccept on shows Joining 
 	ok(shown:find("Wuber accepted", 1, true), "autoAccepted invite shows Wuber accepted tip: " .. shown)
 end)
 
-test("rider walkthrough: Simple mode Where-to count matches bookable-under-cap tiles",
+test("rider walkthrough: Simple mode Where-to count matches the tiles that can be booked, a dear driver included",
 	function()
 	local w = T.newWorld()
 	local a = T.driver(w, T.ANITA, { spot = "Ratchet", price = 150000 }) -- 15g
 	local r = T.rider(w, T.ANA, { spot = "Orgrimmar", simple = true })
-	r.W.db.bookMaxGold = 10
+	r.W.db.bookMaxGold = 10 -- (saved by an older Wuber, and read no more)
 	T.goOnline(a, { price = 150000 })
 	T.settle(w, 2)
 	r.W.UI.Toggle(true)
@@ -182,8 +183,9 @@ test("rider walkthrough: Simple mode Where-to count matches bookable-under-cap t
 
 	local shown = T.list(r:visibleTexts())
 	ok(shown:find("Ratchet", 1, true), "Ratchet tile shown: " .. shown)
-	ok(not shown:find("1 driver open", 1, true),
-		"header count should not count over-cap driver as open: " .. shown)
+	-- (3.0.0: no price limit any more: the tile says the fare, the count and the button agree with it)
+	ok(shown:find("1 driver open", 1, true) and shown:find("from 15g", 1, true) and not shown:find("limit", 1, true),
+		"a driver for 15g is an open driver: " .. shown)
 end)
 
 test("rider walkthrough: Advanced mode header count reflects Open now filter",
@@ -294,15 +296,13 @@ test("rider walkthrough: opening a driver card, search, or Home from sorry scree
 	T.clean(w3)
 end)
 
-test("rider walkthrough: login tip on Trips tab does not dismiss paid ride Done page",
+test("rider walkthrough: the window opened again on Trips after a paid ride stays there, and the Ride tab still has the Done page",
 	function()
 	local w = T.newWorld()
 	local a = T.driver(w, T.ANITA, { spot = "Ratchet", price = 5000 })
 	local r = T.rider(w, T.ANA, { spot = "Orgrimmar", money = 500000 })
 	r.W.freshInstall = false
 	r.W.db.coach = true
-	r.W.db.tipsOn = true
-	local Tips = r.W.Mod("UI.Tips")
 	T.goOnline(a)
 	T.settle(w, 2)
 	w:advance(15)
@@ -335,7 +335,7 @@ test("rider walkthrough: login tip on Trips tab does not dismiss paid ride Done 
 	DR.Do("ARRIVED", T.ANA)
 	w:advance(2)
 	ok(r.player.trade or w:openTrade(r, a), "trade opened")
-	w:typeTradeMoney(r.player, 0, 50, 0)
+	w:typeTradeMoney(r.player, 1, 0, 0)
 	w:tradeAccept(r.player)
 	w:advance(0.3)
 	w:tradeAccept(a.player)
@@ -347,19 +347,20 @@ test("rider walkthrough: login tip on Trips tab does not dismiss paid ride Done 
 	r.W.UI.SelectTab("Trips")
 	eq(r.W.UI.state.tab, "Trips", "control: tab is Trips before reopen")
 	r.W.UI.Toggle(false)
-	w:advance(0.5)
+	w:advance(20)
+	eq(r.W.UI.IsShown(), false, "(3.0.0) once the fare is paid Wuber does not open by itself")
 
-	-- Arm login tip, reopen window on Trips without clicking anything
-	Tips.state.armed = true
+	-- Reopen the window on Trips without clicking anything: nothing moves the rider
 	r.W.UI.Toggle(true)
 	w:advance(3.5)
-
-	eq(r.W.UI.state.tab, "Ride", "login tip moved to Ride tab")
-	eq(r.W.UI.state.screen, "done", "login tip did not dismiss paid ride Done page")
+	eq(r.W.UI.state.tab, "Trips", "it stays on Trips")
+	r.W.UI.SelectTab("Ride")
+	w:advance(0.5)
+	eq(r.W.UI.state.screen, "done", "the paid ride's Done page is still there")
 	T.clean(w)
 end)
 
-test("rider walkthrough: login tip on Trips tab does not dismiss Sorry screen, explicit Home click still leaves it",
+test("rider walkthrough: the window opened again on Trips after Sorry stays there, the Ride tab still has Sorry, and an explicit Home click leaves it",
 	function()
 	local w = T.newWorld()
 	local a = T.driver(w, T.ANITA, { spot = "Ratchet", price = 5000, lockEngine = true })
@@ -367,8 +368,6 @@ test("rider walkthrough: login tip on Trips tab does not dismiss Sorry screen, e
 	local r = T.rider(w, T.ANA, { spot = "Orgrimmar" })
 	r.W.freshInstall = false
 	r.W.db.coach = true
-	r.W.db.tipsOn = true
-	local Tips = r.W.Mod("UI.Tips")
 	T.goOnline(a)
 	T.settle(w, 2)
 	w:advance(15)
@@ -388,12 +387,12 @@ test("rider walkthrough: login tip on Trips tab does not dismiss Sorry screen, e
 	r.W.UI.Toggle(false)
 	w:advance(0.5)
 
-	Tips.state.armed = true
 	r.W.UI.Toggle(true)
 	w:advance(3.5)
-
-	eq(r.W.UI.state.tab, "Ride", "login tip moved to Ride tab (why=" .. tostring(Tips.Why()) .. ", armed=" .. tostring(Tips.state.armed) .. ")")
-	eq(r.W.UI.state.screen, "sorry", "login tip did not dismiss Sorry screen")
+	eq(r.W.UI.state.tab, "Trips", "it stays on Trips")
+	r.W.UI.SelectTab("Ride")
+	w:advance(0.5)
+	eq(r.W.UI.state.screen, "sorry", "the Sorry screen is still there")
 
 	-- Explicit rider click to Home still leaves Sorry
 	r.W.UI.Show("home")
@@ -402,7 +401,7 @@ test("rider walkthrough: login tip on Trips tab does not dismiss Sorry screen, e
 	T.clean(w)
 end)
 
-test("rider walkthrough: second booking from Next stop card while Sorry is up shows its own Sorry screen",
+test("rider walkthrough: second booking from another place's page while Sorry is up shows its own Sorry screen",
 	function()
 	local w = T.newWorld()
 	local a = T.driver(w, T.ANITA, { spot = "Ratchet", price = 5000, lockEngine = true })
@@ -414,25 +413,7 @@ test("rider walkthrough: second booking from Next stop card while Sorry is up sh
 	T.netOnly(c)
 	T.netOnly(d)
 
-	local targetState = { target = { map = 1446, x = 0.515, y = 0.285, next = {} } }
-	local onStepFn
-	local r = T.rider(w, T.ANA, {
-		spot = "Orgrimmar",
-		prepare = function(env)
-			local origLoaded = env.C_AddOns.IsAddOnLoaded
-			local wrapped = function(n)
-				if n == "Polestar" then return true, true end
-				return origLoaded(n)
-			end
-			env.C_AddOns.IsAddOnLoaded = wrapped
-			env.IsAddOnLoaded = wrapped
-			env.Polestar = {
-				API = { version = 1 },
-				Nav = { API = { version = 1, minor = 1, Target = function() return targetState.target end } },
-				On = function(ev, fn) if ev == "STEP_CHANGED" then onStepFn = fn end end,
-			}
-		end,
-	})
+	local r = T.rider(w, T.ANA, { spot = "Orgrimmar" })
 	r.W.freshInstall = false
 	r.W.db.coach = true
 
@@ -463,32 +444,18 @@ test("rider walkthrough: second booking from Next stop card while Sorry is up sh
 	r.W.UI.Toggle(false)
 	w:advance(3)
 
-	-- Show Next stop card for Gadgetzan and click Summon me
-	r.env.C_Map.GetBestMapForUnit = function(u) return u == "player" and 1413 or nil end
-	r.env.C_Map.GetPlayerMapPosition = function(m, u)
-		if u == "player" and m == 1413 then return { GetXY = function() return 0.5, 0.5 end } end
-		return nil
-	end
-	if onStepFn then onStepFn() end
-	local Bd = r.W.Mod("UI.Bird")
-	local card = Bd.NextStopCard and Bd.NextStopCard()
-	if not (card and T.H.visible(card)) and Bd.TryNextStop then
-		Bd.TryNextStop(true)
-		w:advance(0.1)
-		card = Bd.NextStopCard()
-	end
-	ok(card and T.H.visible(card), "Next stop card is visible for Gadgetzan (why=" .. tostring(Bd.Why and Bd.Why()) .. ")")
-	ok(card.summon and T.H.visible(card.summon), "Summon me button is visible")
-	r:clickOn(card.summon, "LeftButton")
+	-- Another place's page from outside the window (as a click on a town on the flight map opens it)
+	r.W.Mod("UI.Rider.Cards").OpenPlace("Gadgetzan")
 	w:advance(0.2)
 
-	eq(r.W.UI.IsShown(), true, "Summon me opens Wuber window")
-	eq(r.W.UI.state.screen, "confirm", "Summon me opens normal booking screen")
+	eq(r.W.UI.IsShown(), true, "it opens the Wuber window")
+	eq(r.W.UI.state.screen, "confirm", "on the normal booking screen")
 	eq(r.W.UI.state.placeName, "Gadgetzan", "booking screen targets Gadgetzan")
-	eq(r.W.Booking.State().active, false, "Summon me does not auto-book")
+	eq(r.W.Booking.State().active, false, "and books nothing by itself")
 
 	local reqBtn = r.env.WuberRequestButton
 	ok(reqBtn and T.H.visible(reqBtn), "real WuberRequestButton is visible on booking screen")
+	w:advance(0.4) -- (3.0.0: Request takes no click in its first 0.4 s on the screen)
 	r:clickOn(reqBtn, "LeftButton")
 	w:advance(0.2)
 
@@ -509,6 +476,6 @@ test("rider walkthrough: second booking from Next stop card while Sorry is up sh
 	eq(r.W.UI.state.dismissedBooking == bsAfter.list, false, "running second booking was not marked as dismissed")
 	r.W.ClearRide()
 	r.W.UI.RefreshNow()
-	eq(r.W.UI.state.screen, "sorry", "second booking from Next stop card shows its own Sorry screen")
+	eq(r.W.UI.state.screen, "sorry", "the second booking shows its own Sorry screen")
 	T.clean(w)
 end)

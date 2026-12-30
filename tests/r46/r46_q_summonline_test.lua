@@ -35,7 +35,15 @@ end
 -- the takings card: the parent of its "Today's takings" heading
 local function today(a)
 	local f = a:findText("Today's takings", false, true)[1]
-	return f and f:GetParent()
+	while f and not f.avgHit do f = f:GetParent() end -- (3.0.0: its words stand in the card's column)
+	return f
+end
+
+-- (3.0.0) the card grows by the line and the air over it, no more
+local function oneLine(W, c, grew)
+	local line = c.avgHit:GetHeight()
+	ok(line >= 12 and line <= 24, "one line, not two: " .. line)
+	ok(math.abs(grew - line - W.Theme.Look("gap.usual")) < 1, "the card grew by one line: " .. grew .. " for " .. line)
 end
 
 test("r46 q: three counted summons show 'Your summons: about 45 sec' and the card grows by one line", function()
@@ -47,7 +55,7 @@ test("r46 q: three counted summons show 'Your summons: about 45 sec' and the car
 	local c = today(a)
 	ok(c, "the takings card")
 	local h = c:GetHeight()
-	ok(h > baseH and h <= baseH + 24, "card grew by one line (" .. h .. " vs " .. baseH .. ")")
+	oneLine(W, c, h - baseH)
 	local tip = c.avgHit and c.avgHit.wuberTip
 	ok(tip, "the line has its own tooltip")
 	eq(tip.title, "Your summons")
@@ -83,7 +91,7 @@ test("r46 q: the line follows the card's refresh", function()
 	-- (2.6.0) the usual time is the median of 40, 45 and 100 (45), no longer their mean (62)
 	ok(has(a, "Your summons: about 45 sec"), "shows after the third ride")
 	local grownH = today(a):GetHeight()
-	ok(grownH > baseH and grownH <= baseH + 24, "grew by one line (" .. grownH .. " vs " .. baseH .. ")")
+	oneLine(W, today(a), grownH - baseH)
 	W.db.drive.summons[3] = nil
 	W.Driver.RefreshNow()
 	w:advance(1)

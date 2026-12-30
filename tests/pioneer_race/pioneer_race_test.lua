@@ -15,7 +15,7 @@ local function setupDriver(w, name, opts)
 	opts = opts or {}
 	local d = T.driver(w, name or T.BOB)
 	T.settle(w)
-	d.W.PIONEER_PLACES = opts.places or 100
+	d.W.PIONEER_PLACES = opts.places or 1000
 	d.W.PIONEER_LEFT = opts.left ~= nil and opts.left or 82
 	if opts.listed then
 		local rs = d.W.Ruleset() or "EU-PvE"
@@ -37,9 +37,9 @@ test("pioneer_race: constants and race line at 317 of 420 with 82 left, plus sin
 	local w = T.newWorld()
 	local d = T.driver(w, T.BOB, { simple = true })
 	T.settle(w)
-	eq(d.W.PIONEER_PLACES, 100, "W.PIONEER_PLACES is 100")
+	eq(d.W.PIONEER_PLACES, 1000, "W.PIONEER_PLACES is 1000")
 	eq(type(d.W.PIONEER_LEFT), "number", "W.PIONEER_LEFT is a number")
-	ok(d.W.PIONEER_LEFT >= 0 and d.W.PIONEER_LEFT <= d.W.PIONEER_PLACES, "W.PIONEER_LEFT in 0..100")
+	ok(d.W.PIONEER_LEFT >= 0 and d.W.PIONEER_LEFT <= d.W.PIONEER_PLACES, "W.PIONEER_LEFT in 0..1000")
 
 	d.W.PIONEER_LEFT = 82
 	d.W.db.drive.stats.rides = 1
@@ -51,7 +51,7 @@ test("pioneer_race: constants and race line at 317 of 420 with 82 left, plus sin
 	ok(box ~= nil and box:IsVisible(), "pioneerRace box visible in Simple mode")
 	eq(plain(box.text:GetText()), "Pioneer Driver: 317 of 420 confirmed summons.",
 		"shows confirmed summons line in Simple mode at 317/420")
-	eq(plain(box.sub:GetText()), "82 of 100 places were left when this version came out.",
+	eq(plain(box.sub:GetText()), "82 of 1000 places were left when this version came out.",
 		"shows places left line in Simple mode with 82 left")
 
 	-- Advanced mode also shows it
@@ -59,13 +59,13 @@ test("pioneer_race: constants and race line at 317 of 420 with 82 left, plus sin
 	d.W.Driver.RefreshNow()
 	eq(plain(box.text:GetText()), "Pioneer Driver: 317 of 420 confirmed summons.",
 		"shows confirmed summons line in Advanced mode")
-	eq(plain(box.sub:GetText()), "82 of 100 places were left when this version came out.",
+	eq(plain(box.sub:GetText()), "82 of 1000 places were left when this version came out.",
 		"shows places left line in Advanced mode")
 
 	-- Singular when 1 place left
 	d.W.PIONEER_LEFT = 1
 	d.W.Driver.RefreshNow()
-	eq(plain(box.sub:GetText()), "1 of 100 place was left when this version came out.",
+	eq(plain(box.sub:GetText()), "1 of 1000 place was left when this version came out.",
 		"1 place left reads in the singular")
 	T.clean(w)
 end)

@@ -819,7 +819,7 @@ class Words(unittest.TestCase):
         self.assertIsNotNone(box)
         self.assertLess(box.start(), page.index('id="step-mic"'))                 # near the top, not folded away
         self.assertNotIn("<details", box.group(1))
-        for words in ("What this kit has been tested with", "OBS 30.2 or newer", "Mac and Linux", "test recording", "discord.gg/FH6d3977nS"):
+        for words in ("What this kit has been tested with", "OBS 30.2 or newer", "Mac and Linux", "test recording", "https://wuber.io/bug"):
             self.assertIn(words, box.group(1))
         self.assertIn("## What this kit has been tested with", self.text("README.md"))
 
@@ -830,7 +830,7 @@ class Words(unittest.TestCase):
             self.assertTrue(all(re.match(r'fetch\("\.\./api/((state|mic|masks|tracks)"|track/" \+ n|" \+ path)', c) for c in re.findall(r"fetch\([^,)]*", js)), name)
             self.assertLessEqual(set(re.findall(r'\bpost\("([^"]+)"', js)), {"open-music", "licence"}, name)
         links = set(re.findall(r'href="(https?://[^"]+)"', self.text("setup", "start-here.html")))
-        self.assertEqual(links, {"https://www.curseforge.com/wow/addons/wuber", "https://wuber.io/", "https://discord.gg/FH6d3977nS", "https://streambeats.com"})
+        self.assertEqual(links, {"https://www.curseforge.com/wow/addons/wuber", "https://wuber.io/", "https://wuber.io/bug", "https://streambeats.com"})
         self.assertIn("Use the Wuber logo however you like", self.text("setup", "start-here.html"))
 
     def test_launcher(self):

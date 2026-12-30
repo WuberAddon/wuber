@@ -42,9 +42,9 @@ test("driver sounds: traded fare plays coin and rising note; tip plays brighter;
 	w:advance(1)
 
 	eq(W.db.driverSounds, "all", "default driverSounds is all")
-	ok(type(W.SOUND.coin) == "number", "W.SOUND.coin is defined")
-	ok(type(W.SOUND.tip) == "number", "W.SOUND.tip is defined")
-	ok(W.SOUND.tip ~= W.SOUND.coin, "tip sound differs from coin sound")
+	ok(W.SOUND.coin:find("paid.ogg", 1, true), "a fare has Wuber's own sound (3.0.0)")
+	eq(W.SOUND.tip, W.SOUND.coin, "with a tip it is the same one")
+	ok(W.SOUND_ELSE.tip[1] ~= W.SOUND_ELSE.coin[1], "of the game's own sounds the tip has the brighter one")
 	ok(type(W.SOUND.fare1) == "number" and type(W.SOUND.fare8) == "number", "fare ladder sounds defined")
 
 	local n0 = #c.sounds
@@ -63,8 +63,8 @@ test("driver sounds: traded fare plays coin and rising note; tip plays brighter;
 	w:advance(6)
 	local n2 = #c.sounds
 	W.Fire("DRIVE_PAID", "Eve Stone", 8000, 2000, nil, true, "t", 8000)
-	ok(#c.sounds >= n2 + 2, "tip fare plays brighter sound and next step")
-	eq(c.sounds[n2 + 1], W.SOUND.tip, "tip uses brighter sound")
+	ok(#c.sounds >= n2 + 2, "a fare with a tip plays its sound and the next step")
+	eq(c.sounds[n2 + 1], W.SOUND.tip, "the sound of a tip")
 
 	-- master Sounds off: no sound
 	w:advance(6)
@@ -287,9 +287,9 @@ test("driver sounds: off mode suppresses both driver sounds and FX.Fullscreen fl
 
 	local foundToast = false
 	for _, txt in ipairs(toastTexts(c)) do
-		if txt:find("Dan", 1, true) and txt:find("Tonight:", 1, true) then foundToast = true break end
+		if txt:find("+80s from Dan", 1, true) then foundToast = true break end -- (3.0.0: this tip lifts the driver a tier, so GLOW UP's toast tells it)
 	end
-	ok(foundToast, "off: fare toast still shows")
+	ok(foundToast, "off: a toast still tells the fare")
 
 	T.clean(w)
 end)

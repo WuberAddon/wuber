@@ -1,0 +1,3 @@
+# Old cases of the console's cards that went with their drawing code. tools/v3/README.md says how a line looks.
+tests/first_shift/redraw_test.lua  the list of a new driver's first shift is no longer on the page (first_shift/ticks_test: neither the list nor its lines)
+fewer tests/first_shift/ticks_test.lua  the case about where the list stands went with the list

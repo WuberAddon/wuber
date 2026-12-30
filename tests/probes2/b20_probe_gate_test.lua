@@ -60,7 +60,7 @@ local function loadCoverage()
 	-- Live dynamic controls already probed in tests/buttons/b12_screen_probes_test.lua
 	cov.tourProbed["float_open"] = cov.tourProbed["float_open"] or {}
 	cov.tourProbed["float_open"]["Pause <Button> @Mini.lua"] = true
-	cov.tourProbed["float_open"]["Close <Button> @Mini.lua"] = true
+	cov.tourProbed["float_open"]["Stop driving <Button> @Mini.lua"] = true
 
 	-- 2. Single Settings registry in tests/buttons/effects.lua (E.settings)
 	for _, row in ipairs(Eff.settings or {}) do
@@ -170,6 +170,12 @@ local function scanLiveSettings(ctx)
 	W.SetAdvanced(true)
 	W.UI.Toggle(true)
 	W.UI.EndSplash()
+	W.db.hidden["Somebody Hidden"] = true -- (3.0.0: the row Blocked drivers is made while somebody is hidden)
+	W.Drive.SetOpt("chooseCaster", true) -- (3.0.0: Take turns and the list are there while the driver chooses who summons)
+	-- (3.0.0: a row that only says what Wuber does anyway is made for whoever changed it)
+	for _, key in ipairs({ "ballerOthers", "glowOthers", "eatsMark" }) do W.db[key] = false end
+	ctx.c.env.date = function(f, t) return f == "%m" and "12" or os.date(f, t) end -- (the hat has its row in December)
+	for key, on in pairs({ clickersOffline = true, needShards = false, remindPay = false, skipLowOffers = false }) do W.Drive.SetOpt(key, on) end
 	W.UI.OpenSettings("riding")
 	w:advance(0.6)
 

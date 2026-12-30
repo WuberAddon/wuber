@@ -83,6 +83,7 @@ end
 local function clickAndCount(w, d)
 	local b = d.env.WuberDriveButton
 	ok(T.H.visible(b), "the big button is on screen")
+	d.W.Drive.Button.Refresh() -- (its words first: a click does only what they say)
 	d:clickOn(b)
 	w:advance(1)
 	return busyTold(w)
@@ -265,7 +266,7 @@ local function tracking(DR)
 	ok(DR.BlockEntry("dan miller"), "blocked as before")
 	local rec = DR.MailRecord(DAN)
 	ok(rec, "on the mail list")
-	eq(rec.due, 5000, "what he owes")
+	eq(rec.due, 10000, "what he owes")
 	eq(rec.payto, ANA, "who he was summoned by")
 	ok(DR.MailList()[key(DAN)], "in the whole list")
 	ok(DR.owing and true, "owing is still there")
@@ -349,7 +350,9 @@ test("whisper wuber only: in German the scroll-abuser switch name and the shard 
 	local sl = st.controls["drive.lowShards"]
 	ok(sl and sl.label, "the shard slider")
 	ok(not sl.label:IsTruncated(), "slider value cut: " .. tostring(sl.label:GetText()))
-	ok(sw:GetParent() ~= sw.row, "German: the switch stands under the words (in the row's strip below them)")
+	-- (3.0.0) the row says itself where the switch stands: beside the words when they fit there, else under them. Never over them.
+	local t, s = T.H.rect(sw.row.title), T.H.rect(sw)
+	ok(sw.row.under and s.b + s.h <= t.b + 0.5 or not sw.row.under and s.l >= t.l + t.w - 0.5, "German: the switch stands clear of the words")
 	T.clean(w)
 	-- English: the name fits beside the switch, so the row is as it always was
 	w = T.newWorld()

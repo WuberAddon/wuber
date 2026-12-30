@@ -1,6 +1,19 @@
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
+-- (3.0.0) the zone map stands beside the drivers in the wide window: no strip over them any more
+local function widen(w, r)
+	r.wide = true
+	r.W.UI.Fold.Apply()
+	if not r.W.UI.Fold.IsUnfolded() then r.W.UI.Fold.Toggle() end
+	w:advance(1)
+	r.W.Mod("UI.Rider.WorldMap").Show("here")
+	w:advance(1)
+	r.W.UI.RefreshNow()
+	w:advance(0.5)
+	return r.W.UI.state.screens.home.map
+end
+
 -- C24r-1: on Home's folded map the route line is drawn from y * 252 (frame height) but the fractions were made
 -- with 212 (m.mapH), so it starts below the rider's dot.
 test("r47 o: AUD-165 peeking at Home during a ride, the route line starts at the rider's dot", function()
@@ -27,10 +40,7 @@ test("r47 o: AUD-165 peeking at Home during a ride, the route line starts at the
 	W.UI.RefreshNow()
 	W.UI.Show("home") -- a peek at Home during the ride
 	w:advance(1)
-	W.UI.RefreshNow()
-	w:advance(0.5)
-	local s = W.Mod("UI.Window").screens.home
-	local m = s and s.map
+	local m = widen(w, r)
 	ok(m, "home map")
 	ok(H.visible(m.me), "control: the rider's dot shows on Home's map")
 	ok(ends.from, "control: a route is drawn on Home's map")
@@ -44,12 +54,20 @@ test("r47 o: AUD-165 peeking at Home during a ride, the route line starts at the
 end)
 
 
--- C24r-2: Home's hero picture (shown when the place has no map art) is cropped once for the folded 360x252 panel;
--- on the unfolded ride page the same panel is docked as a 360x512 side pane and the picture is stretched.
-local function stretch(hero, w, h)
-	local l, r, t, b = hero:GetTexCoord()
-	local srcAspect = ((r - l) * 1024) / ((b - t) * 512) -- the header picture is 1024x512
-	return srcAspect / (w / h) -- 1 = true to shape; 2 = stretched 2x tall
+-- C24r-2: Home's hero picture (shown when the place has no map art) was cropped once for the folded 360x252 panel; docked as a tall
+-- side pane the picture was stretched. (3.0.0: the pane is the only place it stands.)
+-- (3.0.0: the picture is laid in pieces, so that its edges melt: each piece must keep the shape)
+local function stretch(hero)
+	local worst = 1
+	for _, piece in ipairs(hero.pieces) do
+		if piece:IsShown() then
+			local l, r, t, b = piece:GetTexCoord()
+			local srcAspect = ((r - l) * 1024) / ((b - t) * 512) -- the header picture is 1024x512
+			local f = srcAspect / (piece:GetWidth() / piece:GetHeight()) -- 1 = true to shape; 2 = stretched 2x tall
+			if math.abs(f - 1) > math.abs(worst - 1) then worst = f end
+		end
+	end
+	return worst
 end
 
 test("r47 o: AUD-170 in a dungeon with the ride page unfolded, the side-pane backdrop is not stretched tall", function()
@@ -70,30 +88,17 @@ test("r47 o: AUD-170 in a dungeon with the ride page unfolded, the side-pane bac
 	w:advance(3)
 	W.UI.RefreshNow()
 	w:advance(0.5)
-	local s = W.Mod("UI.Window").screens.home
-	local m = s and s.map
+	W.UI.Show("home") -- a peek at Home
+	w:advance(1)
+	local m = widen(w, r) -- (an instance has no art: the backdrop)
 	ok(m and m.hero, "home map hero")
-	W.UI.Show("home") -- a peek at Home folded
-	w:advance(1)
-	W.UI.RefreshNow()
-	ok(H.visible(m.hero), "control: the no-art backdrop shows when folded")
-	local f = stretch(m.hero, m:GetWidth(), m:GetHeight())
-	ok(math.abs(f - 1) < 0.05, "control: folded, the backdrop keeps its shape (stretch " .. f .. ")")
-	r.wide = true
-	local tg = W.UI.Fold.Toggle()
-	w:advance(1)
-	W.UI.RefreshNow()
-	w:advance(0.5)
-	ok(W.UI.Fold.IsUnfolded(), "control: unfolded (page " .. tostring(W.UI.Fold.Page()) .. ", toggle " .. tostring(tg) .. ")")
-	W.Mod("UI.Rider.WorldMap").Show("here") -- the pane's Here tab: the zone map (an instance has no art: the backdrop)
-	w:advance(1)
-	W.UI.RefreshNow()
-	w:advance(0.5)
+	ok(W.UI.Fold.IsUnfolded(), "control: unfolded (page " .. tostring(W.UI.Fold.Page()) .. ")")
 	ok(m.docked, "control: the map is docked in the side pane")
 	do local p, chain = m, ""
 		while p do chain = chain .. (p:GetName() or "?") .. ":" .. tostring(p:IsShown()) .. "/" .. tostring(p.GetAlpha and p:GetAlpha()) .. " " p = p:GetParent() end
+		ok(m.hero.pieces[1], "control: the picture has pieces")
 		ok(H.visible(m.hero), "control: the backdrop shows in the side pane; hero shown " .. tostring(m.hero:IsShown()) .. " chain " .. chain) end
-	local g = stretch(m.hero, m:GetWidth(), m:GetHeight())
+	local g = stretch(m.hero)
 	ok(math.abs(g - 1) < 0.05, string.format("unfolded, the %dx%d side-pane backdrop is stretched %.1fx taller than its picture", m:GetWidth(), m:GetHeight(), g))
 	T.clean(w)
 end)

@@ -115,3 +115,53 @@ test("mini main button: in a fight nothing opens and a short refusal shows", fun
 	W.InCombat = function() return false end
 	eq(#ctx.w.errors, ctx.errors0, "no Lua errors")
 end)
+
+-- (3.0.0) A driver clicked it with the big window open on a page of the Drive tab, and nothing happened: Drive was the lit tab already.
+-- From every page and every sheet the tab has, from Settings, the other tabs and a shut window it ends on the tab's main page.
+test("mini main button: from every page and sheet it ends on the main page of the Drive tab", function()
+	local SHEETS = { sheet = true, reach = true, gflist = true, raidpick = true, shift = true, helpershift = true, retire = true, menu = true, demand = true, note = true }
+	local ARG = { menu = { name = "Dan Rider", key = "dan rider", state = "joined", price = 10000, paid = 0 }, note = { name = "Dan Rider" } }
+	local NEVER = { canclick = "only for who clicks, never for an open driver", retire = "opens only when a Warlock has to go" }
+	local ctx, mini = world()
+	local W = ctx.W
+	local D, UI = W.Driver, W.UI
+	local cases = {}
+	for name in pairs(D.screens) do
+		cases[#cases + 1] = { name, function() if SHEETS[name] then D.ShowSheet(name, ARG[name]) else D.ShowScreen(name, ARG[name]) end end }
+	end
+	table.sort(cases, function(a, b) return a[1] < b[1] end)
+	for _, c in ipairs({
+		{ "Settings", function() UI.OpenSettings() end },
+		{ "Settings over a page", function() UI.ShowDrive("earnings") ctx.w:advance(1) UI.OpenSettings() end },
+		{ "Ride home", function() UI.Show("home") end },
+		{ "Ride home, a page left open", function() UI.ShowDrive("earnings") ctx.w:advance(1) UI.Show("home") end },
+		{ "Trips", function() UI.SelectTab("Trips") end },
+		{ "a shut window", function() UI.Toggle(false) end },
+		{ "a shut window, a page left open", function() UI.ShowDrive("earnings") ctx.w:advance(1) UI.Toggle(false) end },
+	}) do cases[#cases + 1] = c end
+	local bad, clicked = {}, 0
+	UI.ShowDrive("console")
+	ctx.w:advance(2) -- (the first opening has its splash)
+	for _, c in ipairs(cases) do
+		UI.ShowDrive("console")
+		ctx.w:advance(1)
+		ok(D.Slot() ~= nil and not mini:IsShown(), c[1] .. ": setup: the main page, no small window")
+		c[2]()
+		ctx.w:advance(1)
+		if not mini:IsShown() then
+			ok(NEVER[c[1]], c[1] .. ": the small window is up")
+		else
+			clicked = clicked + 1
+			ctx.c:clickOn(mini.main)
+			ctx.w:advance(1)
+			if not (UI.IsShown() and UI.state.tab == "Drive" and not UI.state.settingsOpen and D.CurrentScreen() == "console" and not D.SheetOpen()
+				and D.Slot() ~= nil and not mini:IsShown()) then
+				bad[#bad + 1] = c[1]
+				if D.SheetOpen() then for _, s in pairs(D.ui.sheets) do if s.frame.open then s.frame:Close(true) end end end
+			end
+		end
+	end
+	eq(table.concat(bad, ", "), "", "still not the main page after the click, from")
+	ok(clicked >= 22, "clicked from " .. clicked .. " places")
+	eq(#ctx.w.errors, ctx.errors0, "no Lua errors")
+end)

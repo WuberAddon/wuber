@@ -159,16 +159,16 @@ return function(Hunt)
 			local c = ctx.W.Char()
 			local oldPrice = c.price
 			local n = #(ctx.me.chatLines or {})
-			ctx.me:slash("/wuber price 75s")
-			ctx:note("/wuber price 75s")
+			ctx.me:slash("/wuber price 1g 75s")
+			ctx:note("/wuber price 1g 75s")
 			ctx:advance(0.2)
 			local newPrice = c.price
 			c.price = oldPrice
-			if newPrice ~= 7500 then
-				ctx:fail("Typing /wuber price 75s did not update W.Char().price to 7500.", "got=" .. tostring(newPrice))
+			if newPrice ~= 17500 then
+				ctx:fail("Typing /wuber price 1g 75s did not update W.Char().price to 17500.", "got=" .. tostring(newPrice))
 			end
 			if not chatHas(ctx, n, "Your price is now ") then
-				ctx:fail("Typing /wuber price 75s did not print the new price confirmation.", lastChat(ctx))
+				ctx:fail("Typing /wuber price 1g 75s did not print the new price confirmation.", lastChat(ctx))
 			end
 		end,
 	}
@@ -356,56 +356,9 @@ return function(Hunt)
 		end,
 	}
 
-	Hunt.promise{
-		id = "b14home.zone_pill_hides_while_raincheck_offer_shown",
-		area = "HomeMap",
-		text = "HomeMap.updateMap hides the zone pill while a raincheck offer sheet is shown.",
-		source = "Wuber/UI/Rider/HomeMap.lua:426-431",
-		kind = "scenario",
-		check = function(ctx)
-			local HM = ctx:mod("UI.Rider.HomeMap")
-			local K = ctx:mod("UI.Kit")
-			if not (HM and HM.buildMapPanel and HM.updateMap and K and K.ui) then ctx:cannot("no HomeMap or UI.Kit") end
-			local parent = makePanel(ctx, 360, 400)
-			local m = HM.buildMapPanel(parent)
-			local prevOffer = K.ui.rcOffer
-			local fakeOffer = makePanel(ctx, 200, 100)
-			fakeOffer:Show()
-			K.ui.rcOffer = fakeOffer
-			HM.updateMap(m, {})
-			local shownDuring = m.zone:IsShown()
-			fakeOffer:Hide()
-			HM.updateMap(m, {})
-			local shownAfter = m.zone:IsShown()
-			K.ui.rcOffer = prevOffer
-			if shownDuring then
-				ctx:fail("HomeMap.updateMap left the zone pill shown while rcOffer was visible.", "")
-			end
-			if not shownAfter then
-				ctx:fail("HomeMap.updateMap did not show the zone pill again after rcOffer hid.", "")
-			end
-		end,
-	}
-
 	---------------------------------------------------------------------------
 	-- Settings Pages (b14pages.)
 	---------------------------------------------------------------------------
-
-	Hunt.promise{
-		id = "b14pages.time_format_rounds_copper_to_gold_per_hour",
-		area = "SettingsPages",
-		text = "Settings.Pages timeFormat rounds copper per hour to the nearest whole gold per hour.",
-		source = "Wuber/UI/Settings/Pages.lua:31-33",
-		kind = "scenario",
-		check = function(ctx)
-			local P = ctx:mod("UI.Settings.Pages")
-			if not (P and P.timeFormat) then ctx:cannot("no UI.Settings.Pages.timeFormat") end
-			if P.timeFormat(0) ~= "0g / hour" or P.timeFormat(15000) ~= "2g / hour" or P.timeFormat(123000) ~= "12g / hour" then
-				ctx:fail("Settings.Pages.timeFormat did not round copper to whole gold per hour.",
-					tostring(P.timeFormat(15000)))
-			end
-		end,
-	}
 
 	Hunt.promise{
 		id = "b14pages.section_ranges_orders_visible_sections",

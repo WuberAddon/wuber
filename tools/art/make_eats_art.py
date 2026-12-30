@@ -1,4 +1,4 @@
-"""Wuber Eats (2.8.0): the gnome courier's three textures in Wuber/Media, from the approved painting.
+"""Wuber Eats (2.8.0): the gnome courier's textures in Wuber/Media, from the approved painting.
     python tools/art/make_eats_art.py           writes the three TGAs and checks each one (tools/make_media.py's check)
     python tools/art/make_eats_art.py --sheet out.png   also a look sheet: every size, real pixels, on dark and light
 
@@ -97,7 +97,41 @@ def flat_head(size):
     return im.resize((size, size), Image.LANCZOS)
 
 
-TEXTURES = [("eats_gnome", lambda src: card_picture(128, src)),
+SIGN_SOURCE = os.path.join(ROOT, "site", "assets", "img", "eats-banner-1280.webp")
+SIGN_AT = (580, 120)             # where SIGN's corner points are counted from
+RAILS = [((112, 80, 178, 107), (174, 80, 334, 107)), ((490, 80, 530, 107), (326, 80, 494, 107)),
+         ((204, 338, 226, 368), (222, 338, 340, 368)), ((444, 338, 464, 368), (332, 338, 448, 368))]
+SIGN = [(88, 83), (110, 87), (200, 90), (300, 91), (470, 91), (548, 89), (576, 84), (587, 103), (612, 123), (612, 150),
+        (617, 172), (624, 173), (657, 200), (624, 230), (617, 232), (613, 250), (613, 279), (594, 288), (578, 319), (560, 312),
+        (492, 307), (483, 325), (470, 361), (330, 361), (198, 361), (185, 325), (175, 307), (110, 311), (89, 319), (75, 293),
+        (51, 280), (51, 250), (46, 231), (42, 230), (9, 200), (42, 172), (48, 172), (52, 150), (60, 128), (46, 116), (70, 116), (78, 102)]
+
+
+def sign():
+    """The painted "Wuber Eats" sign of the website's banner, cut out along its frame: 240 wide in the middle of 256 x 128."""
+    im = Image.open(SIGN_SOURCE).convert("RGBA").crop((SIGN_AT[0], SIGN_AT[1], SIGN_AT[0] + 670, SIGN_AT[1] + 430))
+    # the scrolls and jewels over and under the frame stand outside the cut: their stumps, sliced off flat, looked like torn bits.
+    # A clean stretch of the same rail goes over them, top and bottom (from, to: left, top, right, bottom)
+    for a, b in RAILS:
+        bit = im.crop(a).resize((b[2] - b[0], b[3] - b[1]), Image.LANCZOS)
+        soft = Image.new("L", bit.size, 255)
+        for i in range(5):
+            shade = 255 * (i + 1) // 6
+            d = ImageDraw.Draw(soft)
+            d.line((i, 0, i, bit.height), fill=shade)
+            d.line((bit.width - 1 - i, 0, bit.width - 1 - i, bit.height), fill=shade)
+        im.paste(bit, b[:2], soft)
+    mask = Image.new("L", (im.width * 8, im.height * 8), 0)
+    ImageDraw.Draw(mask).polygon([(x * 8, y * 8) for x, y in SIGN], fill=255)
+    im.putalpha(mask.resize(im.size, Image.LANCZOS))
+    im = im.crop((9, 83, 657, 362)).resize((240, 104), Image.LANCZOS)
+    out = Image.new("RGBA", (256, 128), (0, 0, 0, 0))
+    out.paste(im, (8, 12))
+    return out
+
+
+TEXTURES = [("eats_sign", lambda src: sign()),
+            ("eats_gnome", lambda src: card_picture(128, src)),
             ("eats_head", lambda src: painted_head(64, src)),
             ("eats_head_flat", lambda src: flat_head(32))]
 

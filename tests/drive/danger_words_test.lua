@@ -1,5 +1,6 @@
 local T = ...
 local test, eq, ok, H, clean = T.test, T.eq, T.ok, T.H, T.clean
+local P = dofile(T.dir .. "/lib/player.lua")(T) -- what the player sees and presses
 
 -- 2.7.2: the danger shield says what it means. The word "PvP" (also a realm type) is on no part of it: the driver
 -- card and its tooltip, the booking sheet's danger card, the ride alert or the driver's own chip. The card shows the
@@ -19,6 +20,17 @@ local function setup()
 	r.W.UI.Toggle(true)
 	w:advance(3)
 	return w, r, r.W.drivers["mia runner"]
+end
+
+-- (words wrap as the game draws them: the shipped fonts' own widths)
+local TL = dofile(T.dir .. "/../tools/preview/textlayout.lua")
+local function wrapping(fn)
+	return function()
+		H.textMetrics = TL
+		local ran, err = pcall(fn)
+		H.textMetrics = nil
+		if not ran then error(err, 0) end
+	end
 end
 
 local function noPvP(text, what)
@@ -46,11 +58,9 @@ test("danger words: the driver card says Danger beside the shield, amber then re
 		w:advance(1)
 		local c = r.W.UI.state.cards["mia runner"]
 		ok(c and c.shield and H.visible(c.shield), "the shield shows at level " .. case[1])
-		ok(c.shield.word and H.visible(c.shield.word), "with its word")
-		eq(c.shield.word.wuberText, "Danger", "the word")
-		ok(colourOf(r, c.shield.word, case[2]), "level " .. case[1] .. " is " .. case[2])
-		ok(c.shield:GetWidth() >= 18 + c.shield.word:GetStringWidth(), "the shield's frame holds the word")
-		ok(c.blockW >= c.shield:GetWidth() + c.price:GetWidth(), "the card keeps room for both")
+		ok(c.subText:find("Danger", 1, true), "with its word: " .. c.subText)
+		local code = r.W.Theme.Code(case[2] == "red" and "danger2" or "danger1")
+		ok(c.sub:GetText():find(code .. "Danger", 1, true), "level " .. case[1] .. " is " .. case[2])
 		local tip = c.shield.wuberTip
 		eq(tip.title, HEAD, "the tooltip's head")
 		noPvP(tip.title, "the tooltip's head")
@@ -68,18 +78,17 @@ test("danger words: the booking sheet's danger card is amber for enemies seen, r
 	d.danger, d.dangerSecs = 1, 30
 	r.W.UI.Show("confirm", "mia runner")
 	w:advance(1.5)
-	local s = r.W.UI.state.screens.confirm
-	ok(H.visible(s.pvp), "the danger card")
-	eq(s.pvp.head.wuberText, HEAD, "head")
-	eq(s.pvp.wuberTip.title, HEAD, "its tooltip's head")
-	noPvP(s.pvp.wuberTip.title, "the card's tooltip")
-	ok(colourOf(r, s.pvp.head, "amber") and colourOf(r, s.pvp.mark, "amber"), "amber at level 1")
+	-- the warning's head, wherever the driver's page draws it
+	local function head()
+		return P.says(r, HEAD) or error("the page doesn't say \"" .. HEAD .. "\": " .. P.words(r))
+	end
+	ok(colourOf(r, head(), "amber"), "amber at level 1")
+	noPvP(P.words(r), "the page")
 	d.danger, d.dangerSecs = 2, 120
 	r.W.UI.Refresh(true)
 	w:advance(1)
-	ok(colourOf(r, s.pvp.head, "red") and colourOf(r, s.pvp.mark, "red"), "red at level 2")
-	noPvP(s.pvp.head.wuberText, "head")
-	noPvP(s.pvp.body.wuberText, "body")
+	ok(colourOf(r, head(), "red"), "red at level 2")
+	noPvP(P.words(r), "the page in a fight")
 	clean(w)
 end)
 
@@ -89,7 +98,7 @@ test("danger words: the ride alert and the driver's chip say danger, not PvP", f
 		noPvP(r.W.L[key], key)
 	end
 	for _, path in ipairs({ "Wuber/UI/Rider/Cards.lua", "Wuber/UI/Rider/Confirm.lua", "Wuber/UI/Rider/Ride.lua",
-		"Wuber/UI/Driver/Draw.lua" }) do
+		"Wuber/UI/Driver/State.lua", "Wuber/UI/Driver/Build.lua", "Wuber/UI/Driver/Draw.lua", "Wuber/UI/Driver/Console.lua" }) do
 		local f = assert(io.open(T.dir .. "/../" .. path, "rb"))
 		local src = f:read("*a")
 		f:close()
@@ -99,7 +108,7 @@ test("danger words: the ride alert and the driver's chip say danger, not PvP", f
 	clean(w)
 end)
 
-test("danger words: on a card with a long name the shield and its word overlap neither the name nor the price", function()
+test("danger words: on a card with a long name the shield and its word overlap neither the name nor the price", wrapping(function()
 	local w, r, d = setup()
 	d.danger, d.dangerSecs = 2, 60
 	d.service = "Thunderstrikes Extraordinary Summoning Service"
@@ -115,6 +124,8 @@ test("danger words: on a card with a long name the shield and its word overlap n
 	ok(box.l >= whole.l - 0.5 and box.l + box.w <= whole.l + whole.w + 0.5, "inside the card")
 	ok(apart(c.shield, c.price), "clear of the price")
 	ok(apart(c.shield, c.heart), "clear of the heart")
-	ok(apart(c.shield, c.title), "clear of the name")
+	-- (the name's box is as wide as its longest line may be; the shield stands behind its first line as drawn)
+	local name = c.title:GetLeft() + c.title:GetStringWidth()
+	ok(apart(c.shield, c.title) or c.shield:GetLeft() >= name - 0.5, "clear of the name")
 	clean(w)
-end)
+end))

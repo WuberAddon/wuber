@@ -68,10 +68,10 @@ test("r33 c5 AUD-134 follow-up: the card for an online driver after a gone one s
 	W.UI.Show("confirm", "bea jones")
 	w:advance(3)
 	local card = s.card
-	ok(card.row:IsShown(), "the driver row is shown")
-	ok(s.dial:IsShown() or s.saved:IsShown(), "the dial or the savings pill is shown")
+	ok(card:IsShown(), "the driver row is shown")
+	ok(s.dial:IsShown(), "the dial is shown")
 	ok(s.route:IsShown(), "the route is shown")
-	ok(s.pay and s.pay:IsShown() or s.rc:IsShown(), "the pay row (or raincheck row) is shown")
+	ok(s.pay and s.pay:IsShown(), "the pay row is shown")
 	ok(#r:findText("60s") > 0, "the price is shown. Visible: " .. T.list(r:visibleTexts()):sub(1, 300))
 	T.clean(w)
 end)

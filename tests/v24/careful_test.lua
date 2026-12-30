@@ -128,7 +128,7 @@ test("v24 careful: end to end", function()
 	eq(made and made.autoMsg, nil, "clicked lead has no autoMsg")
 
 	-- Wuber app whisper line: invited, NOT marked auto
-	w:botWhisper("Fay Wood", a, "WTB summon to Orgrimmar for 50s")
+	w:botWhisper("Fay Wood", a, "WTB summon to Orgrimmar for 1g")
 	w:advance(3)
 	eq(invitesTo(w, "Fay Wood"), 1, "Wuber app line invited")
 	local fay = DR.customers[key("Fay Wood")]

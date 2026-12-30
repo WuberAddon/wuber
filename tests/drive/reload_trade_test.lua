@@ -121,6 +121,55 @@ test("drive.trade: rider enters gold and accepts before driver /reload, driver a
 	T.clean(w)
 end)
 
+test("drive.trade: the rider accepted before the driver's /reload and no event follows: the trade is found, the fare counts once", function()
+	local w, d, r = setupArrivedTrade()
+	w:typeTradeMoney(r.player, 5, 0, 0)
+	w:tradeAccept(r.player)
+	w:advance(0.3)
+	local d2 = w:reload(d)
+	local DR = d2.W.Drive
+	local paidEvents = 0
+	d2.W.Listen("DRIVE_PAID", function() paidEvents = paidEvents + 1 end)
+	w:advance(3)
+	local t = DR.trade
+	ok(t ~= nil, "the open trade is found without an event")
+	eq(t.key .. "|" .. t.money .. "|" .. t.mine .. "|" .. t.theirs .. "|" .. tostring(t.ready), RIDER_KEY .. "|50000|0|1|true", "with its rider, the gold in it and who has accepted")
+	w:advance(20)
+	eq(d2.player.trade ~= nil and paidEvents, 0, "nothing accepts it or counts it by itself")
+	w:tradeAccept(d2.player)
+	w:advance(3)
+	eq(paidEvents, 1, "one payment")
+	eq(DR.Stats().copper, 50000, "of the gold that was in the trade")
+	eq(DR.trade, nil, "and no trade is left open")
+	T.clean(w)
+end)
+
+test("drive.trade: a trade the server closed during the driver's /reload is not found again, nor is anybody else's window", function()
+	for _, case in ipairs({ "closed", "vendor", "stranger" }) do
+		local w, d, r = setupArrivedTrade()
+		w:typeTradeMoney(r.player, 5, 0, 0)
+		w:tradeAccept(r.player)
+		w:advance(0.3)
+		if case == "closed" then
+			d.W.On("PLAYER_LOGOUT", function() d.player.trade, r.player.trade = nil, nil end) -- (saved as open; the close is never heard)
+		end
+		local d2 = w:reload(d)
+		local name, isPlayer = d2.env.UnitName, d2.env.UnitIsPlayer
+		if case == "vendor" then d2.env.UnitIsPlayer = function(u) if u == "NPC" then return false end return isPlayer(u) end end
+		if case == "stranger" then d2.env.UnitName = function(u) if u == "NPC" then return "Somebody" end return name(u) end end
+		if case == "closed" then
+			eq(d2.player.trade, nil, "control: the trade is gone")
+			d2.env.UnitName = function(u) if u == "NPC" then return TESTCHAR end return name(u) end
+			d2.env.UnitIsPlayer = function(u) if u == "NPC" then return true end return isPlayer(u) end
+			d2.W.Drive.opts().autoTrade = false
+		end
+		w:advance(15)
+		eq(d2.W.Drive.trade, nil, case .. ": no trade is noted")
+		eq(d2.W.Drive.Stats().copper, 0, case .. ": and no fare")
+		T.clean(w)
+	end
+end)
+
 test("drive.trade: late pick-up preserves pre-reload accept state and TRADE_CLOSED prefers savedTrade over NPC", function()
 	-- 1. Driver accepts first before reload, rider enters gold after reload -> openTradeRecord(true) keeps mine == 1
 	local w, d, r = setupArrivedTrade()
@@ -247,8 +296,7 @@ test("#792 gifted summon before arrival skips trade, reminder, and nonpayment; f
 	c.tradeAt = nil
 	tradesOpened = 0
 	DR.SetState(c, "summoning")
-	local okG = DR.SetGifted(c.name)
-	ok(okG == true, "DR.SetGifted stamps customer")
+	ok(DR.GiftRide(c, true) == true, "the driver gives the ride")
 	eq(c.gifted, true, "current ride is marked gifted")
 	eq(DR.Due(c), 0, "due is 0 for a gifted summon")
 

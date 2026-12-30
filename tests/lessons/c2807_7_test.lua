@@ -1,7 +1,8 @@
--- c2807 #7: the empty Ride screen shows the quiet "Get OpenMap to see drivers on your world map" line under "Why can't I see
--- anyone?" (Simple and Advanced, no x), only for players without OpenMap, and only when it fits: the round icon gives way first.
+-- c2807 #7: the empty Ride screen had a quiet "Get OpenMap to see drivers on your world map" line under "Why can't I see anyone?". (3.0.0:
+-- it is gone from the Ride page: with nobody online the player wants a ride, no other addon; the Map page of Settings names it.)
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
+local parts = assert(loadfile(H.root .. "/tests/v3_home/parts.lua"))(H) -- (3.0.0: Home's parts by their old names)
 
 local LINE = "Get OpenMap to see drivers on your world map"
 
@@ -23,7 +24,8 @@ local function setup(opts)
 	w:advance(2)
 	UI.Refresh(true)
 	w:advance(1)
-	return w, c, UI, UI.state.screens.home.empty
+	local s = UI.state.screens.home
+	return w, c, UI, parts(c.env)(s), s
 end
 
 local function lineShown(c)
@@ -31,18 +33,16 @@ local function lineShown(c)
 end
 
 for _, mode in ipairs({ "Simple", "Advanced" }) do
-	test("c2807 #7 empty Ride screen without OpenMap shows the OpenMap line under Why (" .. mode .. ")", function()
-		local w, c, UI, e = setup({ simple = (mode == "Simple") })
+	test("c2807 #7 empty Ride screen without OpenMap names no other addon (" .. mode .. ")", function()
+		local w, c, UI, e, s = setup({ simple = (mode == "Simple") })
 		c.W.SetAdvanced(mode == "Advanced")
 		w:advance(1)
 		UI.Refresh(true)
 		w:advance(1)
-		ok(H.visible(e), "the empty Ride screen shows")
+		ok(H.visible(e.page), "the empty Ride screen shows")
 		ok(H.visible(e.more), "More link shows")
-		ok(lineShown(c), "the OpenMap line shows")
-		ok(e.mapHint:IsVisible(), "the quiet line frame is visible")
-		ok(e.mapHint:GetTop() < e.more:GetBottom() + 0.5, "it sits under More")
-		eq(e.mapHint.close, nil, "it has no x")
+		ok(not lineShown(c), "no OpenMap line")
+		eq(s.parts.openmap, nil)
 		T.clean(w)
 	end)
 
@@ -52,20 +52,25 @@ for _, mode in ipairs({ "Simple", "Advanced" }) do
 		w:advance(1)
 		UI.Refresh(true)
 		w:advance(1)
-		ok(H.visible(e), "the empty Ride screen shows")
+		ok(H.visible(e.page), "the empty Ride screen shows")
 		ok(not lineShown(c), "no OpenMap line")
 		T.clean(w)
 	end)
 end
 
-test("c2807 #7 on a small window the round icon hides first and the OpenMap line stays", function()
-	local seenBoth = false
-	for _, sh in ipairs({ 1080, 900, 768, 700, 640, 600, 560, 520, 480 }) do
-		local w, c, UI, e = setup({ sw = 1365, sh = sh })
-		if lineShown(c) and not e.disc:IsVisible() then seenBoth = true end
-		-- the icon never gives way after the line: where the icon shows, the line shows too
-		if e.disc:IsVisible() then ok(lineShown(c), "icon shown at height " .. sh .. " so the line shows") end
+test("c2807 #7 when the page needs the room the portal gives way first", function()
+	for _, sh in ipairs({ 1080, 768, 600, 480 }) do
+		local w, c, UI, e, s = setup({ sw = 1365, sh = sh })
+		local at = " at height " .. sh
+		local spot, portal = s.parts.empty.spot, s.parts.empty.portal
+		ok(H.visible(portal), "the portal stands over the words while there is room" .. at)
+		local before = spot:GetHeight()
+		s.empty.moreOpen = true -- (three more rows)
+		UI.Refresh(true)
+		w:advance(1)
+		ok(H.visible(s.parts.more.list), "More is open" .. at)
+		ok(spot:GetHeight() < before - 20, ("the portal's room gives way: %.0f, it was %.0f"):format(spot:GetHeight(), before) .. at)
+		ok(H.visible(e.more), "and More stays" .. at)
 		T.clean(w)
 	end
-	ok(seenBoth, "somewhere the icon is hidden while the line stays")
 end)

@@ -8,18 +8,19 @@ local function npc(c, on) c.env.DUIQuestFrame = { IsShown = function() return on
 
 test("mayopen l: cards that open by themselves wait for the NPC window, then come", function()
 	local w, c = L.settled()
-	L.noNews(w, c)
+	w:advance(1)
 	local UI = c.W.UI
+	UI.Toggle(true)
+	w:advance(3)
 	npc(c, true)
-	for _, what in ipairs({ "bird", "inflight", "tip", "coach", "frontDoor", "crew", "raincheck", "milestone", "rank", "news", "toast",
-		"weekly", "wuberHour", "helperNudge", "getHelper", "mageTip", "eatsOffer", "realmAsk", "size" }) do
+	for _, what in ipairs({ "bird", "tip", "coach", "crew", "milestone", "rank", "toast", "a name nobody listed" }) do
 		local may, why, who = UI.MayOpen(what)
 		eq(may, false, what .. " waits") eq(why, "other", what .. ": the reason") eq(who, "npc", what .. ": for the NPC window")
 	end
 	c.W.Fire("MILESTONE", "first", { "first" })
 	UI.Toast("Mia is online", "fav")
 	w:advance(3)
-	ok(not L.pop(c), "no milestone card behind the NPC window")
+	ok(not L.pop(c), "no milestone line behind the NPC window")
 	eq(UI.ToastShowing(), false, "no favourite note either")
 	npc(c, false)
 	w:advance(30)
@@ -28,19 +29,21 @@ test("mayopen l: cards that open by themselves wait for the NPC window, then com
 	T.clean(w)
 end)
 
-test("mayopen l: a held milestone card and a held favourite note come back after a talk of any length", function()
+test("mayopen l: a held milestone line and a held favourite note come back after a talk of any length", function()
 	local w, c = L.settled()
-	L.noNews(w, c)
+	w:advance(1)
+	c.W.UI.Toggle(true)
+	w:advance(3)
 	npc(c, true)
 	c.W.Fire("MILESTONE", "first", { "first" })
 	w:advance(200)
 	ok(not L.pop(c), "held")
 	npc(c, false)
 	w:advance(5)
-	ok(L.pop(c), "the milestone card shows")
+	ok(L.pop(c), "the milestone line shows")
 	T.clean(w)
 	local w2, c2 = L.settled()
-	L.noNews(w2, c2)
+	w2:advance(1)
 	npc(c2, true)
 	c2.W.UI.Toast("Mia is online", "fav")
 	w2:advance(200)
@@ -53,7 +56,7 @@ end)
 
 test("mayopen l: the time spent with an NPC does not use up a waiting card's patience", function()
 	local w, c = L.settled()
-	L.noNews(w, c)
+	w:advance(1)
 	local ran = 0
 	npc(c, true)
 	c.W.UI.WhenMayOpen("size", function() ran = ran + 1 end, { every = 1, max = 10 })
@@ -67,10 +70,10 @@ end)
 
 test("mayopen l: the GLOW UP moment waits for the NPC window instead of giving up", function()
 	local w, c = L.settled()
-	L.noNews(w, c)
+	w:advance(1)
 	local M = c.W.Mod("FX.Moments")
 	npc(c, true)
-	c.W.Fire("DRIVE_GLOW", 3, 2, "baller")
+	c.W.FX.OnGlow({ side = "rider", tier = 3, wasTier = 2, up = true, baller = true }, "Mia")
 	w:advance(60)
 	ok(M.GlowPending(), "still waiting after a minute")
 	eq(M.GlowRun(), nil, "nothing plays behind the NPC window")
@@ -82,7 +85,7 @@ end)
 
 test("mayopen l: a paying rider, a summon, the pay window and a click never wait for the NPC window", function()
 	local w, c = L.settled()
-	L.noNews(w, c)
+	w:advance(1)
 	local UI = c.W.UI
 	npc(c, true)
 	for _, what in ipairs({ "toastnow", "pay", "mini" }) do eq(UI.MayOpen(what), true, what .. " goes through") end
@@ -94,7 +97,7 @@ end)
 
 test("mayopen l: without Dialogue UI, or when its window changes shape, nothing is held", function()
 	local w, c = L.settled()
-	L.noNews(w, c)
+	w:advance(1)
 	local UI = c.W.UI
 	for _, f in ipairs({ false, "x", 5, {}, { IsShown = 1 }, { IsShown = function() error("boom") end }, { IsShown = function() end } }) do
 		c.env.DUIQuestFrame = f or nil

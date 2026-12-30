@@ -27,6 +27,7 @@ test("e1-04: blank GetSummonConfirmSummoner during active ride shows summoner/dr
 
 	r.env.C_SummonInfo.GetSummonConfirmSummoner = function() return nil end
 	r.env.GetSummonConfirmSummoner = function() return nil end
+	r.env.C_SummonInfo.GetSummonConfirmTimeLeft = function() return 100 end -- (a summon that is up has time left)
 
 	r.W.ride.summoner = "Farra Way"
 	r:fire("CONFIRM_SUMMON")

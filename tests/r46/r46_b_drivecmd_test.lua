@@ -18,7 +18,7 @@ local function scene(assist)
 end
 
 
-local SAME = "Your captain starts and stops the raid summons."
+local SAME = "Your driver starts and stops the raid summons."
 
 test("r46 B AUD-126: /wuber drive on refused prints the Start button's sentence", function()
 	local w, a, DR = scene(false)

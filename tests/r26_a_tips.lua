@@ -1,7 +1,6 @@
--- Round 26 item 1 (group A): the login tip card survives a /reload before the first open, shows on the
--- first open whichever tab the phone opens on (it moves to Home for it), comes back on the next open when
--- tips are turned on again, Show me rings the thing the tip is about, and ShowAgain (the Help row,
--- /wuber tips) brings the tip back in the same session. Uses the real tip texts (UI.TipTexts).
+-- Round 26 item 1 (group A): since 3.0.0 no tip comes at a login, after a /reload or with the window, whatever an older Wuber saved. A tip
+-- that is asked for comes on Ride's Home from every tab, Show me rings the thing it is about, and ShowAgain (the Help row, /wuber tips)
+-- brings the same tip back in the same session. Uses the real tip texts (UI.TipTexts).
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
@@ -49,33 +48,35 @@ local function onHome(W)
 	return ui.tab == "Ride" and ui.screen == "home"
 end
 
-test("r26 A: a Warlock reloads before the first open, the phone opens on Drive: the tip shows, on Home", function()
+test("r26 A: a tip an older Wuber had saved as due comes neither at the login nor after a /reload, and the window stays on its tab", function()
 	local w = T.newWorld()
-	local c, W = login(w, nil, { class = "WARLOCK" })
-	eq(W.db.tipsPending, true, "a real login saves a tip as pending")
-	local saved = w:logout(c) -- the /reload (60 s after the login, before Wuber was opened)
-	local c2, W2, Mod2 = login(w, saved, { class = "WARLOCK", prepare = asReload })
-	eq(Mod2.state.armed, true, "the reload keeps the pending tip")
-	open(w, W2, "Drive")
-	local card = cardUp(Mod2)
-	ok(card, "the card shows on the first open")
-	ok(onHome(W2), "the first open moved to the Ride tab's Home")
-	eq(card.text:GetText(), W2.Mod("UI.TipTexts").list[1].text, "the first tip")
-	eq(count(W2.db.tipsSeen), 1, "exactly one tip seen")
-	eq(W2.db.tipsPending, nil, "showing it clears the pending flag")
-	-- a reload after it showed: no second tip
-	saved = w:logout(c2)
-	local _, W3, Mod3 = login(w, saved, { class = "WARLOCK", prepare = asReload })
-	open(w, W3)
-	ok(not cardUp(Mod3), "a reload after the tip showed: none")
+	local c, W, Mod = login(w, { Wuber = { coach = true, tipsPending = true } }, { class = "WARLOCK" })
+	open(w, W, "Drive")
+	ok(not cardUp(Mod), "none at the login")
+	eq(W.Mod("UI.Kit").ui.tab, "Drive", "and nothing moves the window to Ride")
+	shut(w, W)
+	local saved = w:logout(c)
+	local _, W2, Mod2 = login(w, saved, { class = "WARLOCK", prepare = asReload })
+	for _, tab in ipairs({ "Drive", "Trips", "Ride" }) do
+		open(w, W2, tab)
+		ok(not cardUp(Mod2), "none after the /reload, on " .. tab)
+		eq(W2.Mod("UI.Kit").ui.tab, tab, "the window stays on its tab")
+		shut(w, W2)
+	end
+	eq(count(W2.db.tipsSeen), 0, "none counts as seen")
 	T.clean(w)
 end)
 
-test("r26 A: a second open in the same session shows nothing new, on Home or Drive", function()
+test("r26 A: asked for from Drive the tip comes on Ride's Home, once; another open brings nothing", function()
 	local w = T.newWorld()
 	local _, W, Mod = login(w, nil, { class = "WARLOCK" })
-	open(w, W)
-	ok(cardUp(Mod), "first open: the tip")
+	open(w, W, "Drive")
+	ok(Mod.ShowNow(), "asked for")
+	w:advance(2)
+	local card = cardUp(Mod)
+	ok(card, "the tip")
+	ok(onHome(W), "on the Ride tab's Home")
+	eq(card.text:GetText() .. " " .. card.line:GetText(), W.Mod("UI.TipTexts").list[1].text, "the first tip") -- (3.0.0: its first sentence is the card's title)
 	eq(count(W.db.tipsSeen), 1, "one seen")
 	shut(w, W)
 	open(w, W, "Drive")
@@ -88,30 +89,12 @@ test("r26 A: a second open in the same session shows nothing new, on Home or Dri
 	T.clean(w)
 end)
 
-test("r26 A: tips off then on: the next open shows a tip (on Home and from Drive)", function()
-	for _, tab in ipairs({ false, "Drive" }) do
-		local w = T.newWorld()
-		local _, W, Mod = login(w, { Wuber = { coach = true, tipsOn = false } }, { class = "WARLOCK" })
-		open(w, W)
-		ok(not cardUp(Mod), "tips off: none")
-		Mod.SetOn(false)
-		Mod.SetOn(true)
-		eq(Mod.IsOn(), true, "on")
-		w:advance(2)
-		ok(not cardUp(Mod), "not on the open the switch was flipped in")
-		shut(w, W)
-		open(w, W, tab or nil)
-		local card = cardUp(Mod)
-		ok(card, "the next open shows a tip" .. (tab and " (opened on Drive)" or ""))
-		ok(onHome(W), "on Home")
-		T.clean(w)
-	end
-end)
-
 test("r26 A: Show me rings the tip's target for about 3 s; ShowAgain brings the same tip back", function()
 	local w = T.newWorld()
 	local c, W, Mod = login(w)
 	open(w, W)
+	ok(Mod.ShowNow(), "asked for")
+	w:advance(1)
 	local card = cardUp(Mod)
 	ok(card, "card")
 	local id = Mod.state.current.id
@@ -133,7 +116,7 @@ test("r26 A: Show me rings the tip's target for about 3 s; ShowAgain brings the 
 	card = cardUp(Mod)
 	ok(card, "the card is back")
 	eq(Mod.state.current.id, id, "the same tip again")
-	-- /wuber tips (tips on) brings it back too
+	-- /wuber tips brings it back too
 	card.close:Click()
 	w:advance(1)
 	ok(not cardUp(Mod), "closed")

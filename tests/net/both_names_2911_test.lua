@@ -319,23 +319,31 @@ end)
 -- Room, size, reading
 ---------------------------------------------------------------------------
 test("both names 2911: a copy waits while the second name's own drivers would have to: a crowd there is never slowed by us", function()
-	local w, near = split(1)
-	local two = chan(near).Name(2):lower()
-	local K = scale(near).K
-	local function crowd(drivers, msgs)
-		local f = {} f[27] = "2"
-		for i = 1, math.max(drivers, msgs) do scale(near).noteThere(two, "D", "crowd " .. (i % drivers + 1), f) end
+	-- (3.0.0: three seeds. Each try to go has a chance, and each one that fails doubles the wait, up to K.THERE_MAX s: of twelve seeds
+	-- eleven go after 58 to 126 s and one, seed 1, after 223)
+	local soon = 0
+	for seed = 1, 3 do
+		local w, near = split(seed)
+		local two = chan(near).Name(2):lower()
+		local K = scale(near).K
+		local function crowd(drivers, msgs)
+			local f = {} f[27] = "2"
+			for i = 1, math.max(drivers, msgs) do scale(near).noteThere(two, "D", "crowd " .. (i % drivers + 1), f) end
+		end
+		w:advance(61)
+		local before = chan(near).status().copies
+		crowd(30, 14)
+		near.price = 17700
+		w:advance(20)
+		eq(chan(near).status().copies, before, "30 drivers and 30 messages in the last minute there: no copy")
+		ok((K.T - 30) * K.SHARE / 30 < 1, "(their own rule would hold them)")
+		eq(sentOn(w, chan(near).Name(1), w.time - 20, near) >= 1, true, "on the first name the change went at once")
+		local took = til(w, 300, function() return chan(near).status().copies > before end)
+		ok(took, "seed " .. seed .. ": it goes once there is room again")
+		if took <= 180 then soon = soon + 1 end
+		T.clean(w)
 	end
-	w:advance(61)
-	local before = chan(near).status().copies
-	crowd(30, 14)
-	near.price = 17700
-	w:advance(20)
-	eq(chan(near).status().copies, before, "30 drivers and 30 messages in the last minute there: no copy")
-	ok((K.T - 30) * K.SHARE / 30 < 1, "(their own rule would hold them)")
-	eq(sentOn(w, chan(near).Name(1), w.time - 20, near) >= 1, true, "on the first name the change went at once")
-	ok(til(w, 180, function() return chan(near).status().copies > before end), "it goes once there is room again")
-	T.clean(w)
+	ok(soon >= 2, "within three minutes in most worlds: " .. soon .. " of 3")
 end)
 
 test("both names 2911: a D with passed-on drivers stays within 250 bytes, keeps every other field, and an odd field 35 reads as nobody", function()
@@ -525,6 +533,7 @@ test("both names 2911: a second name where the driver's copies come back counts 
 		for _, p in ipairs(ps) do p.W.SetDriving(true) end
 		w:advance(200)
 		local two = chan(d).Name(2):lower()
+		d.W.Mod("Net.ChannelSpread").on = function() return false end -- (3.0.0: on a stop the rider would find the driver, and the tick be true)
 		if not back then -- (the second name gives and takes nothing here either)
 			local join = w.joinChannel
 			function w.joinChannel(self, client, name)

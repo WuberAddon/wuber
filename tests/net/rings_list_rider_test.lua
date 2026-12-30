@@ -276,7 +276,7 @@ test("rings list rider: a told row's crew is unknown: no helpers line on her row
 	end
 	walk(r.env.UIParent)
 	ok(#subs > 0, "control: her row is on screen")
-	for _, s in ipairs(subs) do ok(not s:find("helper", 1, true), "her row says nothing of helpers: " .. s) end
+	for _, s in ipairs(subs) do ok(not s:find("helper", 1, true), "her row says nothing of clickers: " .. s) end
 	-- her own D (crew of 1): the real crew
 	dFrom(w, r, "Bea Told", 6000, "open", SPOT, nil, 4)
 	w:advance(1)
@@ -649,7 +649,7 @@ local function bookScene(told)
 	w:advance(3)
 	states[#states + 1] = r.W.ride and r.W.ride.state
 	if w:openTrade(r, x) then
-		w:tradeMoney(r, 5000)
+		w:tradeMoney(r, 10000)
 		w:tradeAccept(r)
 		w:tradeAccept(x)
 	end
@@ -680,8 +680,9 @@ test("rings list rider: nothing new on screen: the window with told rows shows n
 		for _, t in ipairs(H.drawnTexts(client)) do
 			-- (the clock differs between two worlds; a told row does not know the crew, so the crew words a first-hand row
 			-- adds, " · Bring 2 clickers" and the like, are taken out of both: told text must still be first-hand text)
-			local s = t.text:gsub(" · Bring %d+ clickers?", ""):gsub(" · No clickers needed", "")
-			if not s:match("^%d+:%d+$") then set[s] = true end
+			-- (3.0.0: each piece of a row's words has its own colour, and the crew words may stand on a line of their own)
+			local s = t.text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub(" · Bring %d+ clickers?", "")
+			if not s:match("^%d+:%d+$") and not s:match("^Bring %d+ clickers?$") then set[s] = true end
 		end
 		return set
 	end
@@ -699,6 +700,13 @@ test("rings list rider: nothing new on screen: the window with told rows shows n
 		dFrom(w2, c, e[1], e[2], e[3], SPOT, nil, e[4])
 	end
 	w2:advance(3)
+	-- (3.0.0: the row about a Stowaway where she stands is there only while the page has room for it, and the crew words make the
+	-- first-hand rows a line taller: it is no driver's text, so it is taken out of both)
+	for world, client in pairs({ [w] = r, [w2] = c }) do
+		client.W.UI.FlightMap.State = function() return nil end
+		client.W.UI.Refresh()
+		world:advance(1)
+	end
 	local told, first = texts(r), texts(c)
 	local n = 0
 	for s in pairs(first) do n = n + 1 end

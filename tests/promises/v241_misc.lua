@@ -244,7 +244,7 @@ return function(Hunt)
 		pcall(me.click, me, b)
 		ctx:note("click the big button")
 		ctx:advance(1)
-		-- a card over the button (What's new, Wrapped) can take the tap: then no summon began and there is no channel to help with
+		-- a card over the button (Wrapped) can take the tap: then no summon began and there is no channel to help with
 		if not (ctx.W.Drive.Busy and ctx.W.Drive.Busy()) then ctx:na("the tap did not start a summon here") end
 		local tok = {}
 		for i = 1, 4 do

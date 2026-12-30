@@ -16,7 +16,7 @@ local function root()
 	return r == "" and "." or r
 end
 
-test("r32 g3: the map row says Best with OpenMap, not Needs, when OpenMap is missing", function()
+test("r32 g3: the map row's tip says Best with OpenMap, not Needs, when OpenMap is missing", function()
 	local w = T.newWorld()
 	local r = T.rider(w)
 	w:advance(3)
@@ -24,18 +24,21 @@ test("r32 g3: the map row says Best with OpenMap, not Needs, when OpenMap is mis
 	r.W.UI.OpenSettings("map")
 	w:advance(1)
 	eq(#r:findText("^Needs the OpenMap addon$"), 0, "no longer claims OpenMap is needed")
-	ok(#r:findText("^Best with OpenMap: not installed$") > 0, "the map row says best with")
+	local st, tip = r.W.UI.settings, nil
+	tip = st.controls.mapPins.row.wuberTip.text
+	if type(tip) == "function" then tip = tip(st.controls.mapPins.row) end
+	ok(tip:find("Best with OpenMap: not installed", 1, true), "the map row's tip says best with (3.0.0: no longer the row itself)")
 end)
 
-test("r32 g3: no text promises a glide on a card click; Settings, Help and Home name the game's own world map", function()
+test("r32 g3: no text promises a glide on a card click; Settings and Help say OpenMap is a bonus, Home does not name it", function()
 	local base = root()
-	local panel = slurp(base .. "/Wuber/UI/Settings/Panel.lua")
+	local panel = slurp(base .. "/Wuber/UI/Settings/Panel.lua") .. slurp(base .. "/Wuber/UI/Settings/Rows.lua") -- (the Map row is in Rows.lua)
 	local home = slurp(base .. "/Wuber/UI/Rider/Home.lua")
 	ok(not panel:find("glides the map", 1, true), "no glide promise in Settings")
 	ok(not panel:find("Needs the free OpenMap", 1, true), "Settings tooltip does not say needs")
 	ok(panel:find("Best with OpenMap; works without it.", 1, true), "Settings says OpenMap is a bonus, never a need (the 20 rewrites, W-1: it no longer names the game's own world map)")
 	-- (word rule) Help's card 7 is "World map: best with the free OpenMap addon.": it no longer names the game's own
 	-- world map; it still says OpenMap is a bonus, never a need
-	ok(slurp(base .. "/Wuber/UI/Settings/Pages.lua"):find("World map: best with the free OpenMap addon.", 1, true), "Help's map card says best with, not needs")
-	ok(home:find("game's own world map", 1, true), "the Home tip names it")
+	ok(slurp(base .. "/Wuber/UI/Settings/Panel.lua"):find("World map: best with the free OpenMap addon.", 1, true), "Help's map card says best with, not needs")
+	ok(not home:find("OpenMap", 1, true), "(3.0.0) the page about rides says nothing about a map addon: the Map page of Settings does")
 end)

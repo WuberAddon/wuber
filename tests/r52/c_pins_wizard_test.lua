@@ -1,6 +1,6 @@
 -- r52 C: audit #3 (FlightPins ipairs nil hole) and #5 (Wizard step 2 fixed 56 px row step).
 -- Promise 3: a marker is placed against the first map area that exists: the route map, else the map art (InsetBg).
--- Promise 5: Wizard step 2 rows never overlap each other or the "Add by name" box, whatever the row height.
+-- Promise 5: the setup's rows never overlap each other or its button, whatever the row height; nor the Crew page's its "Add by name" box.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
@@ -76,37 +76,44 @@ test("r52 c: with the route map there but hidden (the real client always has it)
 	T.clean(w)
 end)
 
-test("r52 c: the wizard's step 2 rows never overlap, even when a row grows tall", function()
-	local w = T.newWorld()
-	local d = T.driver(w, T.ANITA, { spot = "Ratchet" })
-	w:addBot("Wanda Lock", { spot = "Ratchet", class = "WARLOCK" })
-	w:addBot("Wim Mage", { spot = "Ratchet", class = "MAGE" })
-	w:group({ T.ANITA, "Wanda Lock", "Wim Mage" })
-	T.settle(w)
-	T.openDrive(d)
-	d.W.Driver.ShowScreen("wizard") w:advance(1)
-	d:clickText("My friends help") w:advance(0.5)
-	d:clickText("^Next$", { pattern = true }) w:advance(1)
-	local ui = d.W.Driver.ui.subs.wizard
-	-- a tall row: three wrapped lines (as a long status gives), applied on every paint
-	for _, row in ipairs(ui.people.list) do
-		local set = row.SetHeight
-		row.SetHeight = function(self, h) return set(self, math.max(h, 90)) end
-	end
-	d.W.Driver.Refresh(true) w:advance(1)
-	ok(#d:findText("Pick your crew") > 0, "control: still on step 2")
-	local rows = {}
-	for _, row in ipairs(ui.people.list) do
-		if H.visible(row) then rows[#rows + 1] = row end
-	end
-	ok(#rows >= 2, "control: at least two person rows show (" .. #rows .. ")")
-	for i = 2, #rows do
-		local up, lo = H.rect(rows[i - 1]), H.rect(rows[i])
-		ok(lo.b + lo.h <= up.b + 0.5, "row " .. i .. " starts below row " .. (i - 1) .. " (it was drawn over it)")
-	end
-	local last = H.rect(rows[#rows])
-	ok(ui.adder and H.visible(ui.adder), "control: the Add by name box shows")
-	local ad = H.rect(ui.adder)
-	ok(ad.b + ad.h <= last.b + 0.5, "the Add by name box starts below the last row")
-	T.clean(w)
-end)
+for _, page in ipairs({ "wizard", "crew" }) do
+	test("r52 c: the rows of people never overlap, even when a row grows tall: " .. page, function()
+		local w = T.newWorld()
+		local d = T.driver(w, T.ANITA, { spot = "Ratchet" })
+		w:addBot("Wanda Lock", { spot = "Ratchet", class = "WARLOCK" })
+		w:addBot("Wim Mage", { spot = "Ratchet", class = "MAGE" })
+		w:group({ T.ANITA, "Wanda Lock", "Wim Mage" })
+		T.settle(w)
+		T.openDrive(d)
+		d.W.Driver.ShowScreen(page) w:advance(1)
+		local ui = d.W.Driver.ui.subs[page]
+		local list = page == "crew" and ui.others or ui.people
+		-- a tall row: three wrapped lines (as a long status gives), applied on every paint
+		for _, row in ipairs(list.list) do
+			local set = row.SetHeight
+			row.SetHeight = function(self, h) return set(self, math.max(h, 90)) end
+		end
+		d.W.Driver.Refresh(true) w:advance(1)
+		local rows = {}
+		for _, row in ipairs(list.list) do
+			if row:IsShown() then rows[#rows + 1] = row end
+		end
+		ok(#rows >= 2, "control: at least two person rows show (" .. #rows .. ")")
+		for i = 2, #rows do
+			local up, lo = H.rect(rows[i - 1]), H.rect(rows[i])
+			ok(lo.b + lo.h <= up.b + 0.5, "row " .. i .. " starts below row " .. (i - 1) .. " (it was drawn over it)")
+		end
+		local last, foot = H.rect(rows[#rows]), nil
+		if page == "crew" then
+			ui.column:Reveal(ui.adder) w:advance(1)
+			last, foot = H.rect(rows[#rows]), H.rect(ui.adder)
+			ok(ui.adder and H.visible(ui.adder), "control: the Add by name box shows")
+		else
+			ui.column:Reveal(rows[#rows]) w:advance(1)
+			last, foot = H.rect(rows[#rows]), H.rect(ui.main)
+			ok(H.visible(ui.main), "control: the big button shows")
+		end
+		ok(foot.b + foot.h <= last.b + 0.5, "what comes under them starts below the last row")
+		T.clean(w)
+	end)
+end

@@ -99,8 +99,9 @@ function X.install(L, W)
 		local ds = w.drivers
 		if type(ds) ~= "table" or type(ds["mia runner"]) ~= "table" then return end
 		ds["mia runner"].rank = 99999
+		ds["mia runner"].price = 10000 -- (3.0.0: a fare under 1g is drawn quietly, a high rank or not)
 		if type(ds["bob stone"]) == "table" then ds["bob stone"].rank = 10000 end
-		if type(ds["ivy moss"]) == "table" then ds["ivy moss"].rank = 4000 end
+		if type(ds["ivy moss"]) == "table" then ds["ivy moss"].rank, ds["ivy moss"].price = 4000, 12000 end
 	end
 	local function postHome(w)
 		local cards = w.UI.state and w.UI.state.cards or {}
@@ -108,11 +109,9 @@ function X.install(L, W)
 		if not (c and c:IsVisible()) then return "mia runner row does not show" end
 		if c.title.wuberColor ~= "gold" then return "top-rank driver name is not gold" end
 		if not (c.medal and c.medal:IsVisible() and c.medal.titleId == "owns_fleet") then return "owns_fleet badge does not show on row" end
-		if not (c.rankChip and c.rankChip:IsVisible() and c.rankTone == "gold") then return "gold rank chip does not show on row" end
 		local ivy = cards["ivy moss"]
 		if ivy and ivy:IsVisible() then
 			if ivy.title.wuberColor ~= "white" then return "rung 8 (4,000) driver name should stay white, not gold" end
-			if ivy.rankTone ~= "muted" then return "rung 8 (4,000) rank chip should stay muted, not gold" end
 		end
 		return true
 	end
@@ -125,9 +124,19 @@ function X.install(L, W)
 	local function postConfirm(w)
 		local s = screens(w).confirm
 		local card = s and s.card
-		if not (card and card.service and card.service.wuberColor == "gold") then return "Confirm driver name is not gold" end
-		if not (card.medal and card.medal:IsVisible() and card.medal.titleId == "owns_fleet") then return "Confirm top-tier badge does not show" end
-		if not (card.rankChip and card.rankChip:IsVisible() and card.rankChipTone == "gold") then return "Confirm gold rank chip does not show" end
+		local r, g, b = 0, 0, 0
+		if card and card.name then r, g, b = card.name:GetTextColor() end
+		local gr, gg, gb = w.Theme.RGB("fare")
+		if math.abs(r - gr) + math.abs(g - gg) + math.abs(b - gb) > 0.02 then return "Confirm driver name is not gold" end
+		local m = s.medal and s.medal.art
+		-- (3.0.0: where the rank, its medal and Block driver have no room beside each other the medal steps aside: the page's own answer. It is
+		-- this rank's medal all the same, in English there is room, and the rank's title stands there in every language)
+		if not (m and m.titleId == "owns_fleet") then return "Confirm has another medal than the top tier's" end
+		if (s.medal:IsShown() or not w.Locale.Active()) and not m:IsVisible() then return "Confirm top-tier badge does not show" end
+		if not (s.rank and s.rank:IsVisible() and s.rank.colour == "fare") then return "Confirm gold rank chip does not show" end
+		local _, words = w.RankOf(99999)
+		local said = s.rank.label and s.rank.label:GetText() or ""
+		if not (words and said:find(w.L[words], 1, true)) then return "Confirm rank does not say its title: " .. said end
 		return true
 	end
 
@@ -153,6 +162,7 @@ function X.install(L, W)
 				local plate = env.CreateFrame("Frame", nil, env.UIParent)
 				plate:SetSize(110, 22)
 				plate:SetPoint("CENTER", env.UIParent, "CENTER", 0, 40)
+				plate:SetFrameStrata("BACKGROUND") -- a plate stands in the world, behind every window, and what is parented to it goes along
 				plate.IsForbidden = function() return false end
 				plate:Show()
 				local prevBob = type(w.drivers) == "table" and w.drivers["bob stone"] or nil
@@ -176,7 +186,8 @@ function X.install(L, W)
 			post = function(w)
 				local h = w.Plates.TopRankHolder("nameplate1")
 				if not (h and h:IsVisible()) then return "top-rank nameplate holder does not show" end
-				if not (h.name and h.name.wuberColor == "gold") then return "nameplate driver name is not gold" end
+				local r, g, b = h.name:GetTextColor()
+				if not (r > 0.9 and g > 0.7 and b < 0.3) then return "nameplate driver name is not gold" end
 				if not (h.emblem and h.emblem:IsVisible()) then return "nameplate top-tier badge does not show" end
 				return true
 			end,

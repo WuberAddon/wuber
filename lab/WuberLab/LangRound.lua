@@ -8,12 +8,12 @@
 -- questions are verdicts on the tour's own screens, not screens of their own (one new screen, a_lang_row, shows a row no tour
 -- screen shows).
 -- The language round's questions (round L2: 32 questions in up to eight languages), each a result with its hidden step id:
---   home_search     LNG-1 the list bar ("Sort: Price") in the client's language and whole; LNG-2 the "Tell me when ..." line
---                   in the language and whole; LNG-3 W.PlaceLabel gives the client's own name of a zone (The Barrens -> Brachland)
+--   home_search     LNG-1 the list bar ("Sort: Price") in the client's language and whole; LNG-3 W.PlaceLabel gives the client's own name of a zone (The Barrens -> Brachland)
+--   home_empty      LNG-2 the "Tell me when ..." button in the language and whole (3.0.0: a searched place with an open driver has none)
 --   console_open    LNG-4 the two Drive tabs whole with a gap between their words; LNG-6 the hero card's Skip pill: its word
 --                   whole and inside the pill, the pill inside the card
 --   crew            LNG-12 "Run the setup again" whole and inside its button (wrapped is fine); LNG-13 the title "Your crew"
---   wizard_notlock  LNG-5 the setup's first step offers "Just me" in the language, whole
+--   wizard_notlock  LNG-5 the setup says "You need a Warlock" in the language, whole
 --   messages        LNG-7 "Greeting" in the language, whole
 --   messages_edit   LNG-8 the editor's "Reset to default" whole and inside its button
 --   a_lang_row      LNG-9 Settings, This window: the "Show Wuber in English" row whole, inside its row (wrapped is fine)
@@ -26,7 +26,7 @@
 -- half-way (the saved choice stays as it is; /wuber language on|off sets it).
 -- (job 4579, the maintainer 3 Dec 22:33: "I have to do this 9 times") THE LANGUAGE RUN: on a client whose language Wuber shows,
 -- the Lab bar's Auto round button (or /lab round lang) walks only L.LANG_RUN: the screens with translated words (the LNG
--- questions' own screens, the main window, What's new, Settings, Help, the long-text screens), adds "Wuber loaded in this
+-- questions' own screens, the main window, Settings, Help, the long-text screens), adds "Wuber loaded in this
 -- language without errors" (LNG-0), then the English switch and back as before. Everything else (button presses, keys, speed,
 -- combat/trade/passive checks, maps and screens whose words are the same in every language) is left out. /lab round full is the
 -- whole round (release rounds; the English client's default). The keep/skip list with timings: lab/README.md "Language run".
@@ -193,20 +193,19 @@ local function ask(id, steps, f)
 	end
 end
 
--- the rider's home looking for Undercity: the list bar, the "tell me" line, and the client's own zone names
-ask("home_search", { "LNG-1", "LNG-2", "LNG-3" }, function(W)
-	local e = englishClient(W, { "LNG-1", "LNG-2", "LNG-3" })
+-- the rider's home looking for Undercity: the list bar, and the client's own zone names
+ask("home_search", { "LNG-1", "LNG-3" }, function(W)
+	local e = englishClient(W, { "LNG-1", "LNG-3" })
 	if e then return e end
 	local S = X.scan(W)
 	local out = {}
-	out[#out + 1] = (wholeText(W, S, "Sort: Price", "LNG-1", "the list bar"))
-	local tell
-	for _, key in ipairs({ "Tell me when a driver comes online", "Tell me when one opens", "Tell me" }) do
-		local r, t = wholeText(W, S, key, "LNG-2", "the tell-me line")
-		if t then tell = r break end
-		tell = tell or r
+	local sort -- (the order the player has: "Best" until they pick another)
+	for _, key in ipairs({ "Sort: Best", "Sort: Price", "Sort: Ready now" }) do
+		local r, t = wholeText(W, S, key, "LNG-1", "the list bar")
+		sort = t and r or sort or r
+		if t then break end
 	end
-	out[#out + 1] = tell
+	out[#out + 1] = sort
 	-- the client's own map names (W.PlaceLabel: C_Map.GetMapInfo of the zone's map), for up to four zones
 	local named, same = {}, {}
 	for _, p in ipairs(type(W.PLACES) == "table" and W.PLACES or {}) do
@@ -221,6 +220,13 @@ ask("home_search", { "LNG-1", "LNG-2", "LNG-3" }, function(W)
 		detail = (#named > 0 and table.concat(named, "; ") or "no zone has a name of the client's own")
 			.. (#same > 0 and ("; still English: " .. table.concat(same, ", ")) or "") }
 	return out
+end)
+
+-- the rider's home with nobody online: the big button that tells of a driver
+ask("home_empty", { "LNG-2" }, function(W)
+	local e = englishClient(W, { "LNG-2" })
+	if e then return e end
+	return { (wholeText(W, X.scan(W), "Tell me when a driver opens", "LNG-2", "the tell-me button")) }
 end)
 
 -- the Drive console: the two tabs with a gap between their words, and the hero card's Skip pill
@@ -283,11 +289,11 @@ ask("crew", { "LNG-12", "LNG-13" }, function(W)
 	return { title, again }
 end)
 
--- the setup's first step (the tour's own wizard shot): "Just me" in the language
+-- the setup of somebody who is no Warlock (the tour's own wizard shot): "You need a Warlock" in the language
 ask("wizard_notlock", { "LNG-5" }, function(W)
 	local e = englishClient(W, { "LNG-5" })
 	if e then return e end
-	return { (wholeText(W, X.scan(W), "Just me", "LNG-5", "the first step's Just me")) }
+	return { (wholeText(W, X.scan(W), "You need a Warlock", "LNG-5", "the setup's You need a Warlock")) }
 end)
 
 ask("messages", { "LNG-7" }, function(W)
@@ -331,7 +337,7 @@ screen({ id = "a_lang_row", side = "settings", unfold = true, wait = 0.15, maxWa
 		return { (wholeText(W, X.scan(W), "Show Wuber in English", "LNG-9", "the row Show Wuber in English", holder)) }
 	end })
 
-L.LANG_SCREENS = { "home_search", "console_open", "crew", "wizard_notlock", "messages", "messages_edit", "a_lang_row" }
+L.LANG_SCREENS = { "home_search", "home_empty", "console_open", "crew", "wizard_notlock", "messages", "messages_edit", "a_lang_row" }
 
 -- (job 4579) the language run's screens, in walk order: the LNG screens plus every other screen whose words come from the
 -- language files and can run long (the keep list in lab/README.md "Language run"; a screen id here that the Lab does not know
@@ -345,9 +351,9 @@ L.LANG_RUN = {
 	"a_set_driving", "a_set_map", "a_set_sound", "a_set_window", "a_minimap_tip", "a_home_long", "a_welcome",
 	"a_crew_justyou", "a_bird_card", "a_settings_adv", "a_coach_2", "tipcard", "confirm_usual_long",
 	"finding_grouped", "blocked_off", "blocked_full", "settings_check_long", "confirm_dial_zeppelin",
-	"wizard_noanswer_long", "crew_noanswer_long", "home_busy_long", "home_search_long", "inflight",
+	"wizard_noanswer_long", "crew_noanswer_long", "home_busy_long", "home_search_long",
 	"console_summon_long", "done_unpaid_mail", "customers_serve", "d4c_ride_pay", "sheet_home_online",
-	"gf_console_still", "sheet_gf_list", "whatsnew", "whatsnew_list", "settings_sending", "settings_undo_news",
+	"gf_console_still", "sheet_gf_list", "settings_sending", "settings_undo_card",
 	"toast_long", "messages_line_greet", "messages_line_pay", "messages_line_next", "simple_home",
 	"simple_confirm", "simple_pay", "simple_settings", "simple_console_open", "rank_card", "settings_merged",
 	"settings_merged_big", "tip_long", "home_gf", "home_gf_empty_tall", "home_heard_few", "pay_part", "a_lang_row",

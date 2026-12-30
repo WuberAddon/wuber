@@ -413,31 +413,9 @@ both("299 fit guard: a ride asked for or under way goes on; the driver is left o
 	T.clean(w)
 end)
 
-both("299 fit guard: a raincheck they gave me can still be used", function()
-	local w, r = rider()
-	local W, key = r.W, r.W.Key(ANA)
-	W.db.rainchecks = { Abcd1234 = { driverKey = key, driver = ANA, service = "Svc", cover = 5000, expires = r.env.time() + 86400, state = "active", at = r.env.time() } }
-	eq(W.Raincheck.ForDriver(key), "Abcd1234", "setup")
-	eq(many(w, r, ANA, 5, 40), true, "listed while it is open")
-	W.db.rainchecks.Abcd1234.state = "used"
-	w:advance(2)
-	eq(listed(r, ANA), false, "used")
-	T.clean(w)
-end)
-
 both("299 fit guard: when something in it throws, the driver is listed", function()
 	local w, r = rider()
-	local W, key = r.W, r.W.Key(ANA)
-	-- looking for a raincheck fails
-	out(w, r, ANA)
-	local R = W.Raincheck.ForDriver
-	W.Raincheck.ForDriver = function() error("boom") end
-	eq(W.IsHidden(key), false)
-	w:advance(3)
-	eq(listed(r, ANA), true)
-	W.Raincheck.ForDriver = R
-	w:advance(3)
-	eq(listed(r, ANA), false)
+	local W = r.W
 	-- reading the message fails half way (no sender to look at): what was held against them is dropped, and the D is read as ever
 	local Vig = W.Mod("Net.Vig")
 	local fit, threw = Vig.fit, 0
@@ -524,7 +502,6 @@ test("299 fit: a usual summon under 20 seconds is read as not sent, everywhere; 
 	local r = T.rider(w, SPY)
 	T.settle(w)
 	local W, key = r.W, r.W.Key(ANA)
-	local usual = W.Mod("UI.Rider.Cards").usualSummon
 	-- what a rider can see or be offered of it: the row, the card's words, the estimate, the place in every order
 	local function seen(avg)
 		hear(w, r, BEA, { ver = "2.9.7", avg = 45 })
@@ -534,14 +511,14 @@ test("299 fit: a usual summon under 20 seconds is read as not sent, everywhere; 
 		for _, o in ipairs({ "price", "ready", "best" }) do
 			for i, d in ipairs(W.DriverList.Sorted(o)) do if d.key == key then places[#places + 1] = o .. i end end
 		end
-		return tostring(W.drivers[key].avgSummon) .. " " .. tostring(view.avgSummon) .. " " .. tostring(usual(view)) .. " " .. W.UI.SummonWait(view) .. " "
-			.. tostring(W.Mod("UI.Rider.Booking").DialInfo({ dest = "Ratchet", price = 5000, queue = 0, avgSummon = view.avgSummon }, 5000)) .. " " .. table.concat(places, " ")
+		return tostring(W.drivers[key].avgSummon) .. " " .. W.UI.SummonWait(view) .. " "
+			.. tostring(W.Mod("UI.Rider.Booking").DialInfo({ dest = "Ratchet", price = 5000, queue = 0, avgSummon = W.drivers[key].avgSummon }, 5000)) .. " " .. table.concat(places, " ")
 	end
 	local none = seen(""):gsub("table: %S+", "info")
-	ok(none:find("^nil nil nil 30 "), "none sent: " .. none)
+	ok(none:find("^nil 30 "), "none sent: " .. none)
 	for _, short in ipairs({ 10, 13, 17, 19 }) do eq((seen(short):gsub("table: %S+", "info")), none, short .. " s") end
 	eq(listed(r, ANA), true, "and listed as ever")
-	ok(seen(20):find("^20 20 about 20 sec 20 "), "20 s is believed")
+	eq((seen(20):gsub("table: %S+", "info")), (none:gsub("^nil", "20")), "20 s is read, and changes nothing else")
 	eq(seen(13):sub(1, 3), "nil", "a later one that is too short clears it")
 	T.clean(w)
 end)

@@ -67,19 +67,19 @@ local function deepEqual(a, b, path, skipTop)
 	return true
 end
 
-test("v24 diet: Warlock in Simple sees the four always Driving rows, then Advanced rows after SetAdvanced(true) with no reopen", function()
+test("v24 diet: Warlock in Simple sees the three always Driving rows, then Advanced rows after SetAdvanced(true) with no reopen", function()
 	local w = T.newWorld()
 	local d = T.driver(w, T.BOB, { simple = true })
 	T.settle(w)
 	openSettings(d, w, "driving")
-	for _, lbl in ipairs({ "Invite riders who whisper me", "Post an advert when I go online", "Your badge", "Key for the big button" }) do
+	for _, lbl in ipairs({ "Invite riders who whisper me", "Post an advert when I go online", "Key for the big button" }) do
 		ok(hasText(d, lbl), "always visible in Driving: " .. lbl)
 	end
-	for _, lbl in ipairs({ "Request words", "Group size", "Alert character" }) do
+	for _, lbl in ipairs({ "Request words", "Group size", "Alert character", "Your badge" }) do
 		eq(#d:findText(lbl, false, true), 0, "hidden in Simple: " .. lbl)
 	end
 	d.W.SetAdvanced(true)
-	for _, lbl in ipairs({ "Request words", "Group size", "Alert character" }) do
+	for _, lbl in ipairs({ "Request words", "Group size", "Alert character", "Your badge" }) do
 		ok(hasText(d, lbl), "visible in Advanced without reopening: " .. lbl)
 	end
 	T.clean(w)
@@ -90,9 +90,10 @@ test("v24 diet: non-Warlock rider in Simple sees Riding always rows, not My time
 	local r = T.rider(w, T.TESTCHAR, { simple = true })
 	T.settle(w)
 	openSettings(r, w, "riding")
-	ok(hasText(r, "Login tips"), "Login tips visible")
+	ok(hasText(r, "No pop-ups"), "No pop-ups visible (3.0.0: the login tips and their row are gone)")
+	eq(#r:findText("Login tips", false, true), 0, "no Login tips row")
 	ok(hasText(r, "Flight offers"), "Flight offers visible")
-	eq(#r:findText("My time is worth", false, true), 0, "My time is worth hidden in Simple")
+	eq(#r:findText("My time is worth", false, true), 0, "My time is worth is gone")
 	for _, lbl in ipairs({ "Invite riders who whisper me", "Post an advert when I go online", "Your badge", "Key for the big button", "Request words" }) do
 		eq(#r:findText(lbl, false, true), 0, "no Driving row for a non-Warlock: " .. lbl)
 	end
@@ -109,6 +110,7 @@ test("v24 diet: Advanced mode quick switch on folded home toggles W.Advanced() a
 	r.W.db.fold = { v = 1, pages = {}, narrow = true }
 	local st = openSettings(r, w)
 	eq(r.W.Advanced(), false, "starts in Simple")
+	st.find.home:ScrollTo(math.huge, true) -- (3.0.0: it is the last thing there)
 	ok(st.find.advQuick and H.visible(st.find.advQuick), "Advanced mode quick switch is shown on home")
 	ok(hasText(r, "Advanced mode"), "Advanced mode label visible")
 	eq(#r:findText("Auto-accept my driver's invite", false, true), 0, "autoAccept quick switch hidden in Simple")
@@ -221,11 +223,11 @@ test("v24 diet: Hidden drivers row hides when empty and shows after hiding a dri
 	local r = T.rider(w, T.TESTCHAR, { simple = true })
 	T.settle(w)
 	openSettings(r, w, "riding")
-	eq(#r:findText("Hidden drivers", false, true), 0, "Hidden drivers not shown when nobody is hidden")
+	eq(#r:findText("Blocked drivers", false, true), 0, "Blocked drivers not shown when nobody is hidden")
 	r.env.WuberDB.hidden = r.env.WuberDB.hidden or {}
 	r.env.WuberDB.hidden["bob-realm"] = true
 	r.W.UI.UpdateSettings()
-	ok(hasText(r, "Hidden drivers"), "Hidden drivers shown after hiding a driver")
+	ok(hasText(r, "Blocked drivers"), "Blocked drivers shown after hiding a driver")
 	T.clean(w)
 end)
 

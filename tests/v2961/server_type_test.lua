@@ -7,6 +7,7 @@
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local newWorld, settle, clean = T.newWorld, T.settle, T.clean
+local Row = assert(loadfile(T.dir .. "/ruleset/realm_row.lua"))()(T)
 
 -- a new rider on server id `server`, past the first minute, the window still shut
 local function add(w, name, server, db, seeds)
@@ -29,18 +30,9 @@ end
 local function open(w, c)
 	c.W.UI.Toggle(true)
 	w:advance(2)
-	local card = c.W.Mod("UI.Bird").RealmAskCard()
-	ok(card and card:IsShown(), "the question shows")
-	return card
+	return Row.unfold(w, c) -- (3.0.0) a row on Ride home; a click brings the choices
 end
-
--- the region lit on the card (nil: none) and the types marked, as "EU" and "PvP"
-local function lit(card)
-	local marked = {}
-	for id, b in pairs(card.types) do if b.markColour == "accent" then marked[#marked + 1] = id end end
-	table.sort(marked)
-	return card.region.value, table.concat(marked, " ")
-end
+local lit = Row.lit
 
 local function starters(c)
 	local n = 0
@@ -56,7 +48,7 @@ for _, who in ipairs({ { "nobody" }, { "one player", "Dorna Vale" }, { "two play
 		local region, types = lit(open(w, c))
 		eq(region, nil, "no region is lit")
 		eq(types, "", "no type is marked")
-		ok(c:clickText("PvE"), "the type first")
+		c:clickOn(c.W.Mod("UI.Bird").RealmAskCard().types.PvE) -- the type first
 		w:advance(0.5)
 		eq(c.W.RulesetKnown(), nil, "nothing is set by half an answer")
 		eq(select(2, lit(c.W.Mod("UI.Bird").RealmAskCard())), "PvE", "the type tapped is marked")
@@ -70,7 +62,7 @@ for _, who in ipairs({ { "nobody" }, { "one player", "Dorna Vale" }, { "two play
 		ok(u:clickText("US"), "the region first")
 		w:advance(0.5)
 		eq(u.W.RulesetKnown(), nil, "nothing is set by half an answer")
-		ok(u:clickText("RP"), "then the type")
+		u:clickOn(u.W.Mod("UI.Bird").RealmAskCard().types.RP) -- then the type
 		w:advance(1)
 		eq(u.W.RulesetKnown(), "US-RP", "set as the player said")
 		clean(w)
@@ -84,7 +76,7 @@ test("2961 server type: three players who say the same are a suggestion, and one
 	local region, types = lit(open(w, c))
 	eq(region, "US", "their region is lit")
 	eq(types, "PvP", "their type is marked")
-	ok(c:clickText("PvP"), "one tap")
+	c:clickOn(c.W.Mod("UI.Bird").RealmAskCard().types.PvP) -- one tap
 	w:advance(1)
 	eq(c.W.RulesetKnown(), "US-PvP", "answered")
 	clean(w)
@@ -98,7 +90,7 @@ test("2961 server type: the player answers something else than three players sai
 	ok(c:clickText("EU"), "another region")
 	w:advance(0.5)
 	eq(c.W.RulesetKnown(), nil, "a region alone is no answer")
-	ok(c:clickText("PvE"), "another type")
+	c:clickOn(c.W.Mod("UI.Bird").RealmAskCard().types.PvE) -- another type
 	w:advance(1)
 	eq(c.W.RulesetKnown(), "EU-PvE", "the player's own word")
 	clean(w)
@@ -143,7 +135,6 @@ test("2961 server type: with a driver listed the guess is enough and nobody is a
 	eq(#c.W.DriversSorted(), 1, "setup: a driver is listed")
 	c.W.UI.Toggle(true)
 	w:advance(2)
-	local card = c.W.Mod("UI.Bird").RealmAskCard()
-	ok(not (card and card:IsShown()), "no question")
+	eq(Row.shows(c), false, "no question")
 	clean(w)
 end)

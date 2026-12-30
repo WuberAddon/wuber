@@ -22,6 +22,7 @@ return {
 	["C_ChatInfo.RegisterAddonMessagePrefix"] = { args = { "WuberChk" } }, -- docs: a RegisterAddonMessagePrefixResult number; the fake gives true
 	["C_ChatInfo.SendAddonMessage"] = { args = { "WuberChk", "x", "PARTY" } },
 	["C_Map.GetBestMapForUnit"] = { args = { "player" } },
+	["C_Map.GetAreaInfo"] = { args = { 2279 }, empty = { NO } },
 	["C_Map.GetMapInfo"] = { args = { 1454 }, empty = { NO } },
 	["C_Map.GetMapChildrenInfo"] = { args = { 1454 }, empty = { NO } },
 	["C_Map.GetMapArtLayers"] = { args = { 1454 }, empty = { NO } },

@@ -1,5 +1,5 @@
--- bs2: Daylight UI (a skin that resizes TaxiFrame, a "Flying to" bar at the top) against the flight price tags
--- (UI.FlightPins, run 1 item 3) and the mid-flight card (UI.InFlight, run 1 item 4). The fake is tests/lib/fakes_daylight.lua.
+-- bs2: Daylight UI (a skin that resizes TaxiFrame) against the flight price tags (UI.FlightPins, run 1 item 3). The fake is
+-- tests/lib/fakes_daylight.lua. (Run 1 item 4, the card in the air beside Daylight's "Flying to" bar, went with that card in 3.0.0.)
 local T = ...
 local H, test, eq, ok, newWorld, rider, settle, clean = T.H, T.test, T.eq, T.ok, T.newWorld, T.rider, T.settle, T.clean
 local Daylight = dofile(T.dir .. "/lib/fakes_daylight.lua")
@@ -8,10 +8,6 @@ local function rectOf(f)
 	local l, r, t, b = f:GetLeft(), f:GetRight(), f:GetTop(), f:GetBottom()
 	if not (l and r and t and b) then return nil end
 	return { l = l, r = r, t = t, b = b }
-end
-
-local function overlaps(a, b)
-	return a.l < b.r and b.l < a.r and a.b < b.t and b.b < a.t
 end
 
 local function addDriver(r, key, name, dest, price)
@@ -26,11 +22,6 @@ local function addDriver(r, key, name, dest, price)
 		service = name .. "'s Rides",
 		heard = r.env.GetTime(),
 	}
-end
-
-local function setTime(r, secs)
-	r.W.db.flights = r.W.db.flights or {}
-	r.W.db.flights["H|undercity|tarren mill"] = { t = secs, tat = r.env.time(), tsrc = "own" }
 end
 
 local UC_TM = {
@@ -106,81 +97,3 @@ test("bs2 item03: flight price tag appears when TaxiFrame opens without TAXIMAP_
 	ok(pins[1].tag and H.visible(pins[1].tag), "price tag is visible")
 	clean(w)
 end)
-
--- Item 4a: WuberInFlight must not overlap DaylightUIFlightTimer.
-test("bs2 item04: WuberInFlight is clear of DaylightUIFlightTimer bar", function()
-	local w = newWorld()
-	local r = rider(w, T.TESTCHAR, { spot = "Undercity", screenW = 1365, screenH = 768 })
-	settle(w)
-	setTime(r, 240)
-	addDriver(r, "mia runner", "Mia Runner", "Tarren Mill", 5000)
-
-	Daylight.attach(H, w, r, { flightTimer = true, unitFrames = true })
-
-	w:openTaxiMap(r, UC_TM)
-	w:fly(r, 2, 240, "Tarren Mill")
-	w:advance(3)
-	local flew, why = Daylight.flightStarted(r)
-	ok(flew, "the flight started (the map stayed open for TakeTaxiNode): " .. why)
-
-	local c = r.env.WuberInFlight
-	local ft = r.env.DaylightUIFlightTimer
-	ok(c and H.visible(c), "WuberInFlight is visible")
-	ok(ft and H.visible(ft), "DaylightUIFlightTimer is visible")
-
-	local cr = rectOf(c)
-	local fr = rectOf(ft)
-	ok(not overlaps(cr, fr),
-		("WuberInFlight (%d..%d, %d..%d) overlaps DaylightUIFlightTimer (%d..%d, %d..%d)"):format(
-			cr.l, cr.r, cr.b, cr.t, fr.l, fr.r, fr.b, fr.t))
-	w:advance(245)
-	clean(w)
-end)
-
--- Item 4b: WuberInFlight must be movable/draggable and remember its position.
-test("bs2 item04: WuberInFlight is movable and saves dragged position", function()
-	local w = newWorld()
-	local r = rider(w, T.TESTCHAR, { spot = "Undercity", screenW = 1365, screenH = 768 })
-	settle(w)
-	setTime(r, 240)
-	addDriver(r, "mia runner", "Mia Runner", "Tarren Mill", 5000)
-
-	Daylight.attach(H, w, r, { flightTimer = true })
-
-	w:openTaxiMap(r, UC_TM)
-	w:fly(r, 2, 240, "Tarren Mill")
-	w:advance(3)
-	local flew, why = Daylight.flightStarted(r)
-	ok(flew, "the flight started (the map stayed open for TakeTaxiNode): " .. why)
-
-	local c = r.env.WuberInFlight
-	ok(c and H.visible(c), "WuberInFlight is visible")
-	eq(c:IsMovable(), true, "WuberInFlight is movable")
-	eq(c:IsMouseEnabled(), true, "WuberInFlight is mouse-enabled")
-	local onDragStart = c:GetScript("OnDragStart")
-	local onDragStop = c:GetScript("OnDragStop")
-	ok(type(onDragStart) == "function", "OnDragStart is wired")
-	ok(type(onDragStop) == "function", "OnDragStop is wired")
-
-	onDragStart(c)
-	c:ClearAllPoints()
-	c:SetPoint("TOPLEFT", r.env.UIParent, "TOPLEFT", 120, -260)
-	onDragStop(c)
-	ok(r.W.db.flightCardPos ~= nil, "flightCardPos saved after drag")
-
-	w:advance(245)
-	-- Second flight (from Undercity again, as the flight map says) restores the dragged position
-	w:placePlayer(r.player, "Undercity")
-	w:advance(1)
-	addDriver(r, "mia runner", "Mia Runner", "Tarren Mill", 5000) -- (the first advert has gone stale by now)
-	w:openTaxiMap(r, UC_TM)
-	w:fly(r, 2, 240, "Tarren Mill")
-	w:advance(3)
-	local flew, why = Daylight.flightStarted(r)
-	ok(flew, "the flight started (the map stayed open for TakeTaxiNode): " .. why)
-	ok(H.visible(c), "WuberInFlight visible on second flight: " .. tostring(r.W.Mod("UI.InFlight").Why()))
-	eq(math.floor(c:GetLeft() + 0.5), 120, "restored dragged x")
-	w:advance(245)
-	clean(w)
-end)
-

@@ -111,14 +111,17 @@ test("glow driver chip: Settings, Riding has the two rows under the BALLER shade
 		W.UI.EndSplash()
 		w:advance(0.5)
 	end
+	ok(W.db.glowMine ~= false and W.db.glowOthers ~= false, "both on by default")
+	W.db.glowOthers = false -- (3.0.0) its row stands for who switched it off
 	W.UI.OpenSettings("riding")
 	w:advance(0.6)
 	local st = W.UI.settings
-	local mine, others, shades = st.controls.glowMine, st.controls.glowOthers, st.controls.ballerOthers
+	W.db.glowOthers = true
+	W.UI.UpdateSettings()
+	local mine, others, shades = st.controls.glowMine, st.controls.glowOthers, st.controls.ballerShades
 	ok(mine and others and shades, "the rows")
-	ok(mine.row:GetTop() < shades.row:GetTop(), "Show my GLOW UP under Show shades on other players")
+	ok(mine.row:GetTop() < shades.row:GetTop(), "Show my GLOW UP under Show my BALLER shades")
 	ok(others.row:GetTop() < mine.row:GetTop(), "Show GLOW UP on other players under Show my GLOW UP")
-	ok(W.db.glowMine ~= false and W.db.glowOthers ~= false, "both on by default")
 	local fired = {}
 	W.Listen("SETTINGS", function(k) fired[#fired + 1] = k end)
 	for _, k in ipairs({ "glowMine", "glowOthers" }) do

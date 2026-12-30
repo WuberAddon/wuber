@@ -7,18 +7,23 @@
 --   CX.autoEnd, CX.driverHeard, W.CheckRide, W.GroupKeys, W.AutoLeave, W.tradeOpen, W.FareSteps, W.PayFare,
 --   W.RideTrader, W.TradePartnerOK, W.OutsideRideGroup, W.SummonerMapOK, W.FareLeft, W.THANK_GAP, W.THANK_PER_HOUR, W.BALLER_TIP_WINDOW,
 --   W.ValidateThankText, W.ThankDriver, W.Booking, W.Booking.ON, W.Booking.Plan, W.Booking.Start,
---   W.Booking.Cancel, W.Booking.State, W.LetDown (2.9.6), W.SeenWaiting (2.9.11), W.GlowForecast, W.GlowDriverRow, W.GlowForecastFor (2.9.0 GLOW UP)
+--   W.Booking.Cancel, W.Booking.State, W.LetDown (2.9.6), W.SeenWaiting (2.9.11), W.RidePlace (3.0.0), W.GlowForecast, W.GlowDriverRow, W.GlowForecastFor (2.9.0 GLOW UP)
 -- Internals: heardAccept, heardDecline, heardQueue, heardStage, restoreRide, requestArgs, noteLetDown, weighRide, moreToAsk,
---   rideWent, Mod.lookRow, Mod.SEEN (2.9.11), noteTime, rideTimes (2.3.0: rideId -> { paidAt, endedAt }), Mod.rideGlow (2.9.0: r.glow when the tip counts)
+--   rideWent, Mod.lookRow, Mod.SEEN (2.9.11), Mod.rideGlow (2.9.0: r.glow when the tip counts),
+--   Mod.trade, Mod.lookAtTrade, Mod.othersTrade, Mod.othersGold (3.0.0: whose window the open trade is),
+--   goesOn, leaveSoon, leaveLook, Mod.leaveCancelled, Mod.cancelled, Mod.leaving (3.0.0: a cancelled ride: said again, and out of the group),
+--   Mod.backAgain (3.0.0: a ride taken up again after a login), Mod.driverOnline, decline (the one place where Wuber turns an invite down)
+-- Marks on W.ride for the screens: r.otherDeclined (3.0.0: the last invite for the ride was turned down in the moment it came, and not by
+--   the player nor by Wuber); r.inviteOver (3.0.0, saved: the ride's own invite was answered or taken back, or somebody else's came after it)
 -- Uses: Net.Base, Net.Community, Net.Transport
--- Later: Net.Raincheck (W.Raincheck.ForDriver/Using/Used), Net.Bounty (W.Bounty.Mine/Cancel),
+-- Later: Net.Bounty (W.Bounty.Mine/Cancel),
 --   Drive.Queue (DR.Classify), Net.Beacons (W.GlowTier), FX.Moments (FX.OnGlow, at run time)
 -- Events: listens On CHAT_MSG_SYSTEM, On PARTY_INVITE_REQUEST, On GROUP_ROSTER_UPDATE, On
---   CONFIRM_SUMMON, On CANCEL_SUMMON, On ZONE_CHANGED_NEW_AREA, On PLAYER_REGEN_ENABLED,
+--   CONFIRM_SUMMON, On CANCEL_SUMMON, On GROUP_LEFT, On GROUP_JOINED, On ZONE_CHANGED_NEW_AREA, On PLAYER_REGEN_ENABLED,
 --   On PLAYER_ENTERING_WORLD, On ZONE_CHANGED, On ZONE_CHANGED_INDOORS, On TRADE_SHOW, On
 --   TRADE_CLOSED, On TRADE_REQUEST_CANCEL, On TRADE_SHOW, On TRADE_ACCEPT_UPDATE, On
---   UI_INFO_MESSAGE, On UI_ERROR_MESSAGE, On TRADE_CLOSED, On PLAYER_MONEY; fires
---   DRIVERS, RAINCHECK, RIDE, RIDE_GLOW, TRADE_STRANGER
+--   UI_INFO_MESSAGE, On UI_ERROR_MESSAGE, On TRADE_CLOSED, On PLAYER_TRADE_MONEY, On PLAYER_MONEY; fires
+--   DRIVERS, RIDE, RIDE_GLOW, RIDE_GOLD (r, copper, to whom: gold of a trade counts for this ride now), TRADE_STRANGER; listens RIDE (who may take the fare can change under an open trade)
 -- Standalone: no
 -- Test: tests/net/rides_test.lua
 -- From: Net.lua 2132-2942 (Wuber 2.2.1)
@@ -68,24 +73,11 @@ end
 
 local SAVED = { "id", "driver", "addr", "driverKey", "service", "dest", "price", "state", "stage",
 	"eta", "rated", "stars", "paid", "from", "reason", "summonAccepted", "inviter",
-	"destWire", "destOk", "saved", "savedHow", "fromZone", "position", "tier", "rides",
+	"destWire", "destOk", "saved", "savedHow", "fromZone", "position", "line", "tier", "rides",
 	"origGroup", "mates", "mateGap", "wasGrouped", "waitingOut", "autoAccepted", "payClicked", "noAddon",
 	"startedAt", "arrivedAt", "arrivedZone", "driverMap", "driverX", "driverY", "wasFar", "unpaid", "removed", "endedBy", "flightCost", "flightExact", "paidSoFar",
 	"payee", "payto", "summoner", "summonedBy", "crew", "gifted", "finishing", "summonFailed", "crewRide",
-	"voucher", "voucherCover", "voucherTaken", "voucherRefused", "fare", "raincheck", "paidAt", "endedAt", "showPass", "arrivalSent", "thankSent", "moneyBefore", "tradeComplete", "tradeCompleteAt", "baller", "glow", "guildRide", "ballerPaid", "ballerTipUntil", "wuberHour" } -- (2.3.0: raincheck; round 9: showPass; 2.4: arrivalSent; 2.6.2: thankSent; 2.8.1: baller; 2.8.2: the BALLER tip window; 2.9.0: glow; 2.9.1: wuberHour)
-
--- 2.3.0 (W.Raincheck.CanAsk): rideId -> { paidAt (in full, by trade), endedAt } (time(); session, <= 20); also r.paidAt/endedAt (saved)
-local rideTimes, rideTimesOrder = {}, {}
-local function noteTime(r, field, at)
-	local id = r and r.id
-	if not id then return end
-	if not rideTimes[id] then
-		rideTimesOrder[#rideTimesOrder + 1] = id
-		if #rideTimesOrder > 20 then rideTimes[table.remove(rideTimesOrder, 1)] = nil end
-		rideTimes[id] = {}
-	end
-	rideTimes[id][field], r[field] = at or clock(), at or clock()
-end
+	"paidAt", "endedAt", "showPass", "arrivalSent", "thankSent", "moneyBefore", "tradeComplete", "tradeCompleteAt", "baller", "glow", "guildRide", "ballerPaid", "ballerTipUntil", "wuberHour", "refused", "outOf", "handed", "fareToCome", "inviteOver" } -- (round 9: showPass; 2.4: arrivalSent; 2.6.2: thankSent; 2.8.1: baller; 2.8.2: the BALLER tip window; 2.9.0: glow; 2.9.1: wuberHour)
 
 -- Keeps the ride in W.db.ride (picked up again after a /reload).
 local function persist(r)
@@ -119,6 +111,25 @@ local function saveTrip(r)
 		savedHow = r.saved and (r.savedHow == "own" or r.savedHow == "shared") and r.savedHow or nil } -- (2.3.0: none = about)
 	W.AddTrip(r.trip)
 	W.Safe("milestones", W.CheckMilestones)
+end
+
+-- The trip a finished ride was kept as; after a /reload it is found by its id.
+local function tripOf(r)
+	local list = W.db and W.db.rides or {}
+	for i = r.trip and 0 or #list, 1, -1 do
+		if list[i].id == r.id then return list[i] end
+	end
+	return r.trip
+end
+
+-- (3.0.0) A ride that ended unpaid (End ride pressed too soon, or it ended by itself) can still be paid for this long: the driver often
+-- trades a moment later. Not one the rider was thrown out of the group for, and no crew ride. The trip knows whether it is paid.
+local LATE_FARE = 600
+local function lateFare(r)
+	if type(r) ~= "table" or r.state ~= "done" or not r.unpaid or r.removed or r.crewRide then return false end
+	local trip = tripOf(r)
+	local age = trip and trip.unpaid and clock() - (num(trip.at) or 0)
+	return age and age >= 0 and age < LATE_FARE or false
 end
 
 -- (2.6.5 review item 10) Whether key is someone the ride's driver named for it: the payee, the summoner or the crew
@@ -187,7 +198,7 @@ end
 -- A ride that is about to end as `state`, or that a booking moves on from: does it count?
 local function weighRide(r, state, reason)
 	if state == "timeout" then return noteLetDown(r) end
-	if state == "declined" then return reason ~= "group" and noteLetDown(r, true) or nil end
+	if state == "declined" then return reason ~= "group" and reason ~= "left" and noteLetDown(r, true) or nil end
 	if not (state == "failed" or state == "cancelled") or not r.acceptedAt or (RANK[r.state] or 0) >= RANK.ingroup or reallyInvited(r) then return end
 	if r.otherInvite then return end -- (somebody else's open invite kept theirs out: Mod.noteOther)
 	local d = W.HeardDriver(r.driverKey)
@@ -207,7 +218,8 @@ end
 -- A driver's row says how many riders wait (D field 13) and how many are ahead (field 28). While a driver holds my ride I am one
 -- of them, and every release says so in each D: busy, a rider in the queue, or a rider ahead. A row that says less than I know
 -- counts for me with the riders I know of, for KEEP seconds: one in their group is one, one in line is their own place. It changes
--- only the order in which drivers are asked and who counts as free (Net.DriverList), for this player, on this PC, this session;
+-- only the order in which drivers are asked and listed (3.0.0: the list goes by who can summon now too, unless the player sorts by
+-- price) and who counts as free (Net.DriverList), for this player, on this PC, this session;
 -- nothing is said, sent or saved. How long a ride takes is never judged: clickers are away, a rider is slow.
 -- In doubt the row counts as it is (Mod.lookRow says when it is looked at), and it takes three things in this order: their word
 -- that they took my ride, LATE seconds later a new D of theirs that says less, and then their next step with this same ride.
@@ -262,6 +274,7 @@ local function advance(r, state)
 	if r ~= W.ride or ENDED[r.state] then return false end
 	if (RANK[state] or 0) <= (RANK[r.state] or 0) then return false end
 	if booking.active and r.id == booking.rideId then bookingAccept() end
+	W.Log("myride." .. state, "was-" .. r.state, r.driverKey, state == "done" and (r.endedBy or r.doneByTimeout and "timeout" or r.unpaid and "unpaid" or "ok") or state == "arrived" and r.price or nil)
 	r.state, r.changed = state, now()
 	rideWent(r, state)
 	if (RANK[state] or 0) >= RANK.accepted then r.acceptedAt = r.acceptedAt or now() end
@@ -380,10 +393,11 @@ local function finish(r, state, reason)
 	if r ~= W.ride or ENDED[r.state] then return false end
 	if r.baller and not r.paid then clearBaller(r) end
 	weighRide(r, state, reason)
+	W.Log("myride." .. state, r.unreached and "no-player-of-that-name" or reason or state == "cancelled" and "by-me" or "no-reason-given", r.driverKey, "was-" .. r.state)
 	r.state, r.reason, r.changed = state, reason, now()
 	r.endedInGroup = rideGroup(r) or nil
 	r.summonUp, r.summonNoName = false, nil
-	if r.paid then noteTime(r, "endedAt") end -- (2.3.0: a paid ride that failed may ask for a raincheck)
+	if r.paid then r.endedAt = clock() end -- (Net.Notes: when a paid ride failed, also after a /reload)
 	if not booking.active then booking.movedOn = {} end
 	fireRide(r)
 	return true
@@ -398,8 +412,24 @@ W.On("CHAT_MSG_SYSTEM", function(text)
 	if not (W.RideActive() and r.state == "portal" and r.summonUp) then return end
 	r.removed = true
 	r.unpaid = not r.paid or nil
+	if not r.paid then clearBaller(r) end
 	r.endedBy = "removed"
 	advance(r, "done")
+end)
+
+-- (3.0.0) How the player came out of the ride's group before the summon, by the game's own line. The driver only answers that the ride is
+-- over ("busy"), so the page says this instead: heardDecline. In their group again it is forgotten: GROUP_ROSTER_UPDATE.
+local OUT = { left = "ERR_LEFT_GROUP_YOU", removed = "ERR_UNINVITE_YOU", disbanded = "ERR_GROUP_DISBANDED" }
+W.On("CHAT_MSG_SYSTEM", function(text)
+	local r = W.ride
+	text = W.Str(text)
+	if not text or not W.RideActive() or not r.grouped or (RANK[r.state] or 0) >= RANK.arrived then return end
+	for why, line in pairs(OUT) do
+		if text == rawget(_G, line) then
+			r.outOf = why
+			W.Log("myride.out-of-group", why, r.driverKey)
+		end
+	end
 end)
 
 -- A driver who logged off without saying so: the game answers our whisper with "No player
@@ -409,6 +439,7 @@ W.On("CHAT_MSG_SYSTEM", function(text)
 	if not key then return end
 	if W.RINGS_ON then W.Mod("Net.Rings").bounced(key, whisperedRecently(key)) end -- rings
 	if whisperedRecently(key) then
+		W.Log("msg.bounced", W.drivers[key] and "driver-on-the-list" or W.ride and W.ride.driverKey == key and "driver-of-my-ride" or "somebody-else", key)
 		if not W.net.telling then W.NetCount("b") end
 		-- our whisper fallback asked someone offline: not again for 5 min (rider), and no
 		-- more of our changes to a rider who left (driver). A name that bounces again is left alone longer each time
@@ -421,7 +452,7 @@ W.On("CHAT_MSG_SYSTEM", function(text)
 			fb.bounced[key] = row
 		end
 		row.n, row.at = row.n + 1, now()
-		local seed = W.IsSeed(key) and not W.IsCreator(key) -- (2.6.5: the founders' names are on the seed list but back off like anyone)
+		local seed = W.IsSeed(key) and not W.IsFounder(key) -- (2.6.5: the founders' names are on the seed list but back off like anyone)
 		local step = row.n + ((seed or BaseMod.longGone(key)) and 1 or 0) -- built-in names, drivers not heard for a day: often not on
 		row.till = now() + (step <= 1 and NETK.OFFLINE_FOR or step == 2 and NETK.OFFLINE_FOUNDER or NETK.OFFLINE_AGAIN)
 		fb.offlineUntil[key] = now() + (seed and NETK.OFFLINE_FOUNDER or NETK.OFFLINE_FOR)
@@ -444,11 +475,16 @@ W.On("CHAT_MSG_SYSTEM", function(text)
 		removed = true
 	end
 	if removed then
+		W.Log("driver.off", "game-says-no-player-of-that-name", key)
 		if fb.rejected then fb.rejected[key] = now() end
 		W.Fire("DRIVERS")
 	end
 	local r = W.ride
 	if r and r.driverKey == key and (r.state == "requesting" or r.state == "accepted") then
+		if r.state == "requesting" and r.askedOver then -- (3.0.0) they lost the connection too: waiting as before, until they are heard
+			r.state, r.changed, r.loginAt, r.awayAt = "accepted", now(), now(), now()
+			return fireRide(r)
+		end
 		r.unreached = true -- (2.9.14: the driver never got it and closed nothing; the screen says so)
 		if booking.active and r.id == booking.rideId then
 			bookingAdvanceOrEnd(r, "declined", "closed")
@@ -462,10 +498,11 @@ end)
 -- when we are in that driver's group within 120 s; never a paid, cancelled, rider-ended,
 -- already-grouped, or ended-in-group ride.
 local function revive(r)
-	if not r or not ENDED[r.state] or r.paid or r.endedBy or r.wasGrouped or r.endedInGroup then return false end
+	if not r or not ENDED[r.state] or r.paid or r.endedBy or r.wasGrouped or r.endedInGroup or r.fareToCome then return false end
+	if W.HiddenByMe(r.driverKey) then return false end -- (3.0.0: a driver the rider has blocked since brings nothing back)
 	if not (r.state == "timeout" or r.state == "failed" or (r.state == "declined" and r.reason == "closed")) then return false end
 	if now() - (r.changed or 0) > 120 or not rideGroup(r) then return false end
-	r.state, r.reason, r.changed, r.heldAt = "ingroup", nil, now(), nil
+	r.state, r.reason, r.unreached, r.changed, r.heldAt = "ingroup", nil, nil, now(), nil
 	r.acceptedAt, r.askedRow = r.acceptedAt or now(), nil
 	letDown[r.driverKey] = nil
 	return true
@@ -474,19 +511,20 @@ end
 local function reviveRide(key, id, state)
 	local r = W.ride
 	if not r or not id or r.id ~= id or r.driverKey ~= key or booking.active or r.paid or r.endedBy or r.wasGrouped or r.endedInGroup then return nil end
+	if W.HiddenByMe(key) then return nil end -- (as in revive)
 	if not (r.state == "timeout" or r.state == "failed" or (r.state == "declined" and r.reason == "closed")) then return nil end
 	local limit = r.state == "declined" and 120 or 600
 	if r.changed and now() - r.changed > limit then return nil end
 	r.state = r.acceptedAt and "accepted" or state or "requesting"
 	if r.state == "accepted" then r.acceptedAt = r.acceptedAt or now() end
-	r.reason, r.heldAt, r.changed, r.askedRow = nil, nil, now(), nil
+	r.reason, r.unreached, r.heldAt, r.changed, r.askedRow = nil, nil, nil, now(), nil
 	lateAnswer(key)
 	return r
 end
 
 -- The place's name when the rider already stands in dest (the same place by name, or the
 -- city of dest on the rider's own map), else nil: no ride is booked there.
--- (2.9.31) d: the driver it is about (a row of W.drivers), or true for any open driver there. A driver out in a zone says only the zone,
+-- (3.0.0) d: the driver it is about (a row of W.drivers), or true for any open driver there. A driver out in a zone says only the zone,
 -- and that is miles wide: a rider of the same zone who is far from that driver (W.FarFrom) is not there yet. Not known how far: as
 -- before. Without d the name alone counts (what Wuber suggests by itself: nobody is offered the zone they stand in).
 local function farDriver(d)
@@ -522,33 +560,34 @@ end
 -- Asks a driver for a ride: sets up W.ride (state "requesting") and sends R (with our
 -- level and ride count). Works in combat and inside an instance (addon messages aren't
 -- protected; the UI skips the chat whisper in combat): inside, r.waitingOut is true and the
--- R's fields: rideId, dest, price, tier, rides; (2.3.0) field 6 this client's version and 7 the
--- raincheck id, sent only from 2.3.0 on or with a raincheck (an older Wuber's R is unchanged).
+-- R's fields: rideId, dest, price, tier, rides, (2.3.0) field 6 this client's version; 7 (up to 2.9 a raincheck's id) stays empty.
 local function requestArgs(r)
-	local v = r.voucher
-	if v then return r.id, r.destWire or r.dest, r.fare or r.price, r.tier or 0, r.rides, W.WireVersion(), v end
-	if W.VerAtLeast(W.VERSION, "2.3.0") then return r.id, r.destWire or r.dest, r.price, r.tier or 0, r.rides, W.WireVersion() end
-	return r.id, r.destWire or r.dest, r.price, r.tier or 0, r.rides
+	return r.id, r.destWire or r.dest, r.askedOver or r.price, r.tier or 0, r.rides, W.WireVersion()
 end
 
 -- accepted / invited timeouts wait until we are out (and out of combat). The flying time saved is worked out now, from where we stand:
 -- r.saved (seconds or nil), r.savedHow (2.3.0: "own" | "shared" measured, else an estimate), r.fromZone. The chat whisper is the UI's secure
 -- button (W.RequestWhisper). Returns the ride, or nil and why:
 -- "gone" (no such driver), "self", "active" (another ride is under way), "paused",
--- "group" (we are in a group without that driver: "Leave your group first").
+-- "group" (we are in a group without that driver: "Leave your group first"),
+-- "purse" (less gold than the fare that would be due: W.DriverList.Lacks).
 -- Asking the same driver again while still requesting returns the same ride.
-function W.RequestRide(driverKey)
+-- most (3.0.0): the most the rider has read, when that is less than this driver's usual fare (0: "On the house"). It is r.fareToCome until
+-- the driver's yes at or under it, or their word that the ride is a gift. Nothing else takes such a ride: no step, no place in the queue, no group.
+function W.RequestRide(driverKey, most)
 	local d = W.drivers[driverKey] or W.drivers[W.Key(driverKey) or ""]
-	if not d then return nil, "gone" end
+	if not d then W.Log("myride.not-asked", "driver-gone-from-the-list", driverKey) return nil, "gone" end
 	if d.key == myKey() then return nil, "self" end
 	if W.RideActive() then
 		if W.ride.state == "requesting" and W.ride.driverKey == d.key then return W.ride end
+		W.Log("myride.not-asked", "another-ride-is-under-way", d.key)
 		return nil, "active"
 	end
-	if d.state == "paused" then return nil, "paused" end
+	if d.state == "paused" then W.Log("myride.not-asked", "driver-paused", d.key) return nil, "paused" end
 	local here = W.AlreadyAt(d.dest, d)
-	if here then return nil, "here", here end
-	if W.InGroup() and not W.InGroupWith(d.key) then return nil, "group" end
+	if here then W.Log("myride.not-asked", "i-am-there-already", d.key) return nil, "here", here end
+	if W.InGroup() and not W.InGroupWith(d.key) then W.Log("myride.not-asked", "i-am-in-another-group", d.key) return nil, "group" end
+	if W.DriverList and W.DriverList.Lacks(d) then W.Log("myride.not-asked", "not-enough-gold", d.key, d.price) return nil, "purse" end -- (3.0.0) nobody is asked for a ride that can't be paid
 	local okT, saved, how, measured = pcall(W.TravelSaved, d.dest)
 	if not okT then saved, how, measured = nil, nil, nil end
 	-- (round 13, I14) by zeppelin or boat: Confirm compared against that (free), so the pay card does too
@@ -568,17 +607,14 @@ function W.RequestRide(driverKey)
 		tier = W.Tier(stats.rides), rides = clamp(stats.rides, 0, 9999),
 		origGroup = W.GroupKeys(d.key), wasGrouped = W.InGroup() or nil, waitingOut = W.InInstance() or nil,
 		-- this account can't send addon messages: the request goes only as the chat whisper
-		noAddon = W.net.cantSend or nil,
+		noAddon = W.net.cantSend or W.ListenOnly() or nil,
+		fareToCome = num(most) and (num(d.price) or 0) > most and most or nil,
 		showPass = d.showPass == true or nil, -- round 9 (C10): the driver's passphrase flag, cached (Net.Beacons refreshes it)
 		askedRow = not d.told and { realm = d.realm, ver = d.ver, service = d.service, rank = d.rank } or nil, -- (2.9.11 Mod.lookRow)
 	}
-	-- 2.3.0: a raincheck the rider holds for this driver (Confirm's "Use raincheck", on by default)
-	local RC = W.Raincheck
-	if type(RC) == "table" and type(RC.ForDriver) == "function" and (type(RC.Using) ~= "function" or RC.Using(d.key)) then
-		local okV, vid, cover = pcall(RC.ForDriver, d)
-		if okV and vid then r.voucher, r.voucherCover, r.raincheck = vid, localInt(cover) or 0, { id = vid, cover = localInt(cover) or 0 } end
-	end
 	W.ride = r
+	W.Log("myride.asked", d.told and "told-of-by-others" or "heard-myself", d.key, r.price)
+	W.Log("myride.place", r.noAddon and "by-chat-only" or "by-wuber", d.key, W.LogPlace(d.dest))
 	if Mod.noteOther then Mod.noteOther(r) end -- (somebody's group invite was open already)
 	W.SendTo(r.addr, "R", requestArgs(r))
 	if W.VigShow then W.Safe("vig", W.VigShow, d) end
@@ -599,23 +635,23 @@ function W.CancelRide()
 	local r = W.ride
 	if not W.RideActive() or (RANK[r.state] or 0) >= RANK.arrived then return false end
 	if r.baller and not r.paid then clearBaller(r) end
-	W.SendTo(r.addr, "C", r.id)
-	local begun = (RANK[r.state] or 0) >= RANK.summoning
-	local ended = finish(r, "cancelled")
 	Mod.cancelled = { id = r.id, key = r.driverKey, addr = r.addr, at = now(), told = 1 }
-	Mod.leaveCancelled(r, begun)
-	return ended
+	Mod.leaveCancelled(r, (RANK[r.state] or 0) >= RANK.summoning)
+	W.SendTo(r.addr, "C", r.id)
+	return finish(r, "cancelled")
 end
 
--- (2.9.31) The driver goes on with a ride that was cancelled here (S or P for it): the C never reached them, so it is said again, a few
+-- (3.0.0) The driver goes on with a ride that was cancelled here (S or P for it): the C never reached them, so it is said again, a few
 -- times at most. One who has it already drops a second one.
 local OFF = { KEEP = 600, GAP = 5, TIMES = 4 }
 local function goesOn(key, id, stage)
 	local x, t = Mod.cancelled, now()
 	if not x or x.id ~= id or x.key ~= key or t - x.at > OFF.KEEP then return end
-	if x.leave then x.leave.begun = stage == "summoning" or stage == "portal" end
-	if stage == "failed" or x.told >= OFF.TIMES or t - (x.toldAt or x.at) < OFF.GAP then return end
+	if x.leave then x.leave.begun = (stage == "summoning" or stage == "portal") and t or nil end
+	if stage and stage ~= "invited" and stage ~= "summoning" and stage ~= "portal" then return end -- (failed; or they took it and landed)
+	if x.told >= OFF.TIMES or t - (x.toldAt or x.at) < OFF.GAP then return end
 	x.told, x.toldAt = x.told + 1, t
+	W.Log("myride.cancelled", "said-again-the-driver-goes-on", key)
 	W.SendTo(x.addr, "C", id)
 end
 
@@ -749,7 +785,7 @@ function Mod.heardBaller(addr, name, key, fields)
 	local mark, untilAt = flag, nil
 	if flag == "2" or flag == "4" then
 		if not secs and flag == "4" then return false end
-		secs = secs or (W.Plates and W.Plates.BALLER_OLD_SECS) or 600
+		secs = secs or W.BALLER_OLD_SECS or 600
 		if secs <= 0 then mark = "3" end
 	elseif flag == "1" then
 		if secs and secs <= 0 then mark, secs = "3", nil else secs = nil end
@@ -799,6 +835,7 @@ end
 
 -- (2.8.2) A finished BALLER ride whose tip window is still open when the rider forgets it (Done, or another screen):
 -- the +5g tip may still come in a second trade with the driver or the crew until the window ends (payRide below).
+-- (3.0.0) So may the whole fare of a ride that ended unpaid (lateFare), also after a /reload.
 local tipRide
 
 -- Forgets the ride (after "Done" or "Try another driver"), cancelling it first if it is
@@ -808,7 +845,7 @@ function W.ClearRide()
 	elseif booking.active then bookingStop("cancelled") end
 	booking.movedOn = {}
 	local r = W.ride
-	if type(r) == "table" and r.baller == true and not r.ballerPaid and r.ballerTipUntil then tipRide = r end
+	if type(r) == "table" and r.baller == true and not r.ballerPaid and r.ballerTipUntil or lateFare(r) then tipRide = r end
 	W.ride = nil
 	persist(nil)
 end
@@ -816,6 +853,7 @@ end
 -- The chat line the Request button whispers, and the name to whisper (with a hyphen):
 -- "WTB summon to Ratchet for 50s", "Anita-Lift". The dest is the driver's beaconed text when
 -- it passed the whitelist, else the name riders are shown. nil if the driver is unknown.
+-- (3.0.0) A guild ride on the house: "for 0g". With a number, because every Wuber knows the line by it (DR.WuberLine).
 function W.RequestWhisper(driverKey)
 	local key = W.Key(driverKey)
 	local d = W.drivers[driverKey] or (key and W.drivers[key])
@@ -825,7 +863,7 @@ function W.RequestWhisper(driverKey)
 	end
 	if not d then return nil end
 	local dest = (d.destOk and d.destWire) or d.dest
-	return "WTB summon to " .. tostring(dest) .. " for " .. W.Money(d.price), W.MacroName(d.name)
+	return "WTB summon to " .. tostring(dest) .. " for " .. (W.GuildRideWith(d) and "0g" or W.Money(d.price)), W.MacroName(d.name)
 end
 
 -- The Request button's whole macro: "/w Anita-Lift WTB summon to Ratchet for 50s", or nil.
@@ -861,15 +899,12 @@ end
 
 -- Arrival: at the dest (and paid, or free) -> arrived / done.
 local function arrive(r)
-	if r.voucherTaken and type(W.Raincheck) == "table" and type(W.Raincheck.Used) == "function" then
-		W.Safe("raincheck", W.Raincheck.Used, r.voucher) -- (2.3.0: the rider's copy; the driver's book decides)
-	end
 	local moved = advance(r, "arrived")
 	if r.paid or ((r.price or 0) <= 0 and not guildWait(r)) then moved = advance(r, "done") or moved end
 	return moved
 end
 
--- (2.9.31) The rider is where the ride goes, by the place's name (W.HereIs). Has the summon brought them there?
+-- (3.0.0) The rider is where the ride goes, by the place's name (W.HereIs). Has the summon brought them there?
 -- When the driver is out in a zone, or the ride began in that same zone (or in a dungeon of it), the name says little: a zone is miles
 -- wide, and coming out of Dire Maul one is soon near enough to Camp Mojache for its name. There the yards to the driver count: who is
 -- far from the driver and has taken no summon has not landed. One taken in that zone gets a few seconds for the landing: another
@@ -903,16 +938,19 @@ end
 -- The player said yes to a summon box, Wuber's button or the game's own (Net.Heard's hook on ConfirmSummon).
 function Mod.tookBox()
 	local r = W.ride
-	if W.RideActive() and r.summonUp then r.tookBox = true end
-	local x = Mod.leaving -- (2.9.31) cancelled, and taken all the same: they stay, to pay, and the driver hears of the yes
-	if x and x.cancelled and not x.stop then
-		x.stop = true
-		W.SendTo(x.r.addr, "Y", x.r.id)
+	-- (after a /reload the game shows the same box again without an event, so nothing says that it is up but the ride itself)
+	if W.RideActive() and (r.summonUp or r.restored and r.state == "portal") then r.tookBox = true end
+	-- (3.0.0) cancelled, and taken all the same: they stay, to pay. The driver hears of the yes once the game takes the click
+	local x = Mod.leaving
+	if x and x.cancelled and (not x.stop or x.noYes) then
+		x.stop, x.noYes = true, not TransportMod.canTake() or nil
+		if not x.noYes then W.SendTo(x.r.addr, "Y", x.r.id) end
 	end
 end
 
 -- Checks whether the rider stands at the ride's destination now.
 function W.CheckArrival()
+	Mod.closeTaken()
 	local r = W.ride
 	if not W.RideActive() then return end
 	local rank = RANK[r.state] or 0
@@ -939,12 +977,16 @@ function CX.driverHeard(r)
 	return at
 end
 
--- A: rideId, price, eta
+-- A: rideId, price, eta. GIFT_WAIT: s in which the word that it is a guild ride may still follow a yes at a fare (their game gets the
+-- guild list only as it is asked for), before the next driver is asked
+local GIFT_WAIT = 2
 local function heardAccept(addr, key, f)
 	local id = rideId(f[1])
 	if not id then return end
-	local r = rideFrom(key, id) or reviveRide(key, id)
 	local w = W.ride
+	-- (3.0.0) a ride that is over comes back only with a yes that can be taken
+	local dear = w and w.fareToCome and (W.Int(f[2]) or localInt(w.price) or 0) > w.fareToCome
+	local r = rideFrom(key, id) or not dear and reviveRide(key, id) or nil
 	if not r and w and w.noAddon and w.state == "requesting" and w.driverKey == key then
 		-- our request went by chat only: the driver's ride id is the one to use
 		w.id = id
@@ -952,41 +994,61 @@ local function heardAccept(addr, key, f)
 	end
 	if not r then
 		lateAnswer(key)
+		W.Log("myride.late", "yes-for-a-ride-i-do-not-wait-for", key)
 		if junkReply(key) then W.SendTo(addr, "C", id) end -- not a ride we are waiting for: let the driver drop it
 		return
 	end
 	local price = W.Int(f[2])
-	if booking.active and r.id == booking.rideId and price and booking.maxCopper and price > booking.maxCopper then
+	local most = not (r.gifted or r.crewRide) and (r.fareToCome or booking.active and r.id == booking.rideId and booking.maxCopper) or nil
+	if most and (price or localInt(r.price) or 0) > most then
+		if W.GuildRideWith(W.drivers[key]) then
+			if most == 0 then return end -- (their game may still get the guild list: asked again after 8 s, over after 20)
+			if r.fareToCome and not r.giftWait then
+				r.giftWait = true
+				W.After(GIFT_WAIT, function()
+					if W.ride == r and r.state == "requesting" and r.fareToCome then heardAccept(addr, key, f) end
+				end)
+				return
+			end
+		end
+		W.Log("myride.no", most == 0 and "yes-but-not-on-the-house-any-more" or "yes-but-dearer-than-i-asked-for", key, price)
 		W.SendTo(addr, "C", id)
-		bookingAdvanceOrEnd(r, "declined", "price")
+		if booking.active and r.id == booking.rideId and not rideGroup(r) then
+			bookingAdvanceOrEnd(r, "declined", "price")
+		else -- (in their group already, by the player's own click: nobody else can invite now, so the page says why and offers to leave)
+			if booking.active and r.id == booking.rideId then bookingStop("cancelled") end
+			Mod.turnDown(key)
+			finish(r, "declined", "price")
+		end
 		return
 	end
+	r.fareToCome = nil
 	-- the fare may come down (the driver cut the price), never up past what the rider asked
-	-- at, and never under the network's lowest fare. After the first A a later one (an answer to a request sent again, or
-	-- the driver's own) may only lower what is due: a raincheck taken, a ride without a fare and the WUBER HOUR lock stay
+	-- at. Less than the lowest fare is what is left of one paid in part before. After the first A a later one (an answer to a request sent again, or
+	-- the driver's own) may only lower what is due: a ride without a fare and the WUBER HOUR lock stay
 	local again = r.acceptedAt ~= nil
-	local due, had, hour = localInt(r.price), again and r.voucherTaken == true, again and r.wuberHour == true
+	local due, hour = localInt(r.price), again and r.wuberHour == true
+	local gave = again and localInt(r.paidSoFar) or 0
 	if r.gifted or r.crewRide then r.price = 0 -- (2.7.0) a gifted or crew ride stays without a fare
-	elseif r.voucher then
-		-- 2.3.0: we named a raincheck; field 4 "1" = the book took it: the fare less its cover is due
-		r.fare = r.fare or localInt(r.price) or W.MIN_PRICE
-		local fare = price and clamp(price, W.MIN_PRICE, math.max(W.MIN_PRICE, r.fare)) or r.fare
-		r.fare = fare
-		r.voucherTaken = f[4] == "1" or had or nil
-		r.voucherRefused = not r.voucherTaken or nil
-		if type(r.raincheck) == "table" then r.raincheck.taken = r.voucherTaken == true end -- (UI.RaincheckCover)
-		r.price = r.voucherTaken and math.max(0, fare - (r.voucherCover or 0)) or fare
-		W.Fire("RAINCHECK", r.voucherTaken and "taken" or "refused", r.voucher)
-	elseif price == 0 then r.price = 0 -- a ride the driver covers (a coupon): nothing to pay
-	elseif price then r.price = clamp(price, W.MIN_PRICE, math.max(W.MIN_PRICE, localInt(r.price) or W.MIN_PRICE)) end
+	elseif price and due and gave > 0 and price <= due - gave and (price > 0 or r.paid) then
+		-- (3.0.0) asked again after a lost connection: their yes names the rest, less the gold this ride has had. r.paidSoFar counts that gold
+		-- here, so the fare stays whole (a row they still had names the whole fare)
+		r.price = price + gave
+	elseif price == 0 then r.price = 0 -- a ride the driver covers: nothing to pay
+	elseif price then r.price = clamp(price, 1, math.max(W.MIN_PRICE_HEARD, localInt(r.price) or W.MIN_PRICE_HEARD)) end
 	if again and due and (localInt(r.price) or 0) > due then r.price = due end
 	-- 2.9.1: A field 5 "1" = locked to WUBER HOUR at accept time (never read live clock or W.drivers during trade/pay)
 	r.wuberHour = (not r.crewRide and (f[5] == "1" or hour)) or nil
 	r.eta = netInt(f[3], 0, 3600, 0)
 	r.etaAt = now() + r.eta
 	r.heardAt = now()
-	r.tookAt = now()
+	r.tookAt, r.askedOver = now(), nil
 	if again then r.saidLess, r.saidNone = nil, nil end -- (they took it anew: what their row said before may have been right)
+	Mod.tookIt(r)
+end
+
+-- The driver has taken the ride: their yes, or their word that it is a gift.
+function Mod.tookIt(r)
 	if not r.acceptedAt then tellBooked() end
 	r.acceptedAt = r.acceptedAt or now()
 	if booking.active and r.id == booking.rideId then bookingAccept() end
@@ -1003,11 +1065,13 @@ local function heardDecline(key, f)
 	if not r then lateAnswer(key) end
 	if not r or (RANK[r.state] or 0) >= RANK.summoning then return end
 	local reason = f[2]
+	W.Log("myride.no", REASONS[reason] and reason or "other", key)
 	-- a driver who closes or pauses keeps the riders it has already invited or has in its group (closing tells only the
 	-- queue): "closed" or "paused" for a ride that far on is a late answer to a request, never the ride's end
 	if (reason == "closed" or reason == "paused") and ((RANK[r.state] or 0) >= RANK.invited or rideGroup(r)) then return end
 	-- one this version does not know: the plain words, never another reason's
-	if not (reason and REASONS[reason]) then reason = "other" end
+	-- (3.0.0) nor "their price has just changed" to a ride asked again: its own fare was an old one, a rest, or none
+	if not (reason and REASONS[reason]) or reason == "price" and r.askedOver then reason = "other" end
 	-- (2.7.0) a driver before 2.7.0 answers "blocked" to a helper in their group too
 	if reason == "blocked" and W.InGroupWith(r.driverKey) then
 		local d = W.drivers[r.driverKey]
@@ -1015,7 +1079,8 @@ local function heardDecline(key, f)
 	end
 	-- told busy (or words we don't know) while we are in a group without the driver: no invite can reach us, so that is
 	-- what the rider reads (an older driver says busy when the game told it we are in a group)
-	if (reason == "busy" or reason == "other") and W.InGroup() and not rideGroup(r) then reason = "group" end
+	if (reason == "busy" or reason == "other") and r.outOf and not rideGroup(r) then reason = r.outOf
+	elseif (reason == "busy" or reason == "other") and W.InGroup() and not rideGroup(r) then reason = "group" end
 	if booking.active and r.id == booking.rideId then
 		bookingAdvanceOrEnd(r, "declined", reason)
 		return
@@ -1042,15 +1107,20 @@ local function heardGift(key, id, note)
 		r.guildRide = true
 		return fireRide(r)
 	end
-	if r.gifted or r.paid or r.state == "cancelled" or r.state == "declined" or r.state == "failed" then return end
+	if r.gifted or r.paid or r.removed or r.state == "cancelled" or r.state == "declined" or r.state == "failed" then return end
 	r.heardAt = now()
-	r.gifted, r.price, r.unpaid, r.moneyBefore = true, 0, nil, nil
+	local waited = r.fareToCome and r.state == "requesting"
+	r.gifted, r.price, r.unpaid, r.moneyBefore, r.fareToCome = true, 0, nil, nil, nil
 	r.guildRide = note == "g" or nil
+	if not r.guildRide then clearBaller(r) end -- (3.0.0: no trade is to come, as W.SetBaller has it)
 	local trip = r.trip
 	for i = not trip and W.db and W.db.rides and #W.db.rides or 0, 1, -1 do -- after a /reload: find it by id
 		if W.db.rides[i].id == r.id then trip = W.db.rides[i] break end
 	end
-	if trip then trip.price, trip.gift, trip.unpaid, trip.guild = 0, true, nil, r.guildRide end
+	if trip then
+		trip.price, trip.gift, trip.guild = 0, true, r.guildRide
+		if W.CountLateTrip(trip) then W.Safe("milestones", W.CheckMilestones) end -- (3.0.0: it was kept as unpaid)
+	end
 	if tradeShown() then
 		local partner = W.Key(W.UnitName("npc"))
 		if (partner and W.RideTrader(r, partner)) or (not partner and rideGroup(r)) then
@@ -1060,6 +1130,7 @@ local function heardGift(key, id, note)
 	if (RANK[r.state] or 0) >= RANK.arrived and not (landed(r) and guildWait(r)) then advance(r, "done") end
 	W.Fire("GIFTED", r)
 	fireRide(r)
+	if waited then Mod.tookIt(r) end -- (3.0.0: their yes named a fare, as their game had no guild list yet, or was lost: this is it)
 end
 
 -- (2.7.0) A summon note with no summon box: after NETK.OFFER_WAIT the driver is told once per note that nothing
@@ -1071,6 +1142,7 @@ local function watchOffer(r, stage)
 	W.After(NETK.OFFER_WAIT, function()
 		if W.ride ~= r or r.offerWatch ~= watch or r.summonUp or r.summonAccepted or r.stage ~= stage or r.state ~= "summoning" then return end
 		r.toldNoSummon = stage
+		W.Log("myride.summon", "said-to-come-but-no-box", r.driverKey, stage)
 		W.SendTo(r.addr, "V", "nosummon", r.id) -- (a V word, not a new kind: an older Wuber drops it)
 		fireRide(r)
 	end)
@@ -1083,9 +1155,12 @@ local function heardCrew(key, id)
 	if not (r and id and r.id == id and r.driverKey == key) or r.crewRide then return end
 	if r.paid or r.state == "cancelled" or r.state == "declined" or r.state == "failed" then return end
 	r.heardAt = now()
-	r.crewRide, r.price, r.unpaid, r.moneyBefore = true, 0, nil, nil
+	local waited = r.fareToCome and r.state == "requesting"
+	r.crewRide, r.price, r.unpaid, r.moneyBefore, r.fareToCome = true, 0, nil, nil, nil
+	clearBaller(r)
 	if (RANK[r.state] or 0) >= RANK.arrived then advance(r, "done") end
 	fireRide(r)
+	if waited then Mod.tookIt(r) end -- (3.0.0: as in heardGift)
 end
 
 local function heardStage(key, f)
@@ -1095,11 +1170,12 @@ local function heardStage(key, f)
 	local stage = f[2] and (STAGE_ALIAS[f[2]] or f[2])
 	if not (id and stage and STAGES[stage]) then return end
 	local r = rideFrom(key, id)
-	if not r and stage ~= "done" and stage ~= "paid" and not (stage == "invited" and W.ride and W.ride.state == "declined") then
+	if not r and stage ~= "done" and stage ~= "paid" and not (W.ride and (W.ride.fareToCome or stage == "invited" and W.ride.state == "declined")) then
 		r = reviveRide(key, id)
 		if r then r.acceptedAt = r.acceptedAt or now() end
 	end
-	if not r then return goesOn(key, id, stage) end
+	if not r then goesOn(key, id, stage) end
+	if not r or r.fareToCome then return end
 	r.heardAt = now()
 	if stage == "failed" then
 		-- the summon did not go through: back to waiting in the group. A summon box the game has put up stands.
@@ -1107,6 +1183,7 @@ local function heardStage(key, f)
 		r.stage, r.stageSeen = "invited", STAGE_ORDER.invited
 		r.finishing, r.toldNoSummon, r.offerWatch = nil, nil, (r.offerWatch or 0) + 1
 		r.summonFailed = true
+		W.Log("myride.summon", "driver-says-it-failed", key)
 		if r.ritual and r.ritual.phase == "s" then r.ritual = nil end -- (no "summon sent" card for it any more)
 		if r.state == "summoning" or r.state == "portal" then
 			r.state, r.changed = (W.InGroup() and "ingroup" or "accepted"), now()
@@ -1120,7 +1197,8 @@ local function heardStage(key, f)
 	r.stage = stage
 	-- 2.1: whom to pay (the summoner who casts), shown as "Pay Bea"
 	local payee = f[3] and W.SaidName(f[3])
-	if payee and payee ~= "" and W.Key(payee) then r.payee, r.payto = payee, W.Short(payee) end
+	-- (3.0.0) a step that names nobody means the driver: another Warlock named before broke their cast off
+	if payee and payee ~= "" and W.Key(payee) then r.payee, r.payto = payee, W.Short(payee) else r.payee, r.payto = nil, nil end
 	-- 2.2: the rest of the driver's crew (fields 4 on), the only others a fare may go to
 	if f[4] then
 		local crew = {}
@@ -1134,7 +1212,7 @@ local function heardStage(key, f)
 		if not arrive(r) then fireRide(r) end
 		return
 	end
-	-- 2.3.0: paid by trade before the summon: the driver's "paid" isn't arriving (a failure may ask for a raincheck)
+	-- 2.3.0: paid by trade before the summon: the driver's "paid" isn't arriving
 	if stage == "paid" and r.paid and (RANK[r.state] or 0) < RANK.arrived then return fireRide(r) end
 	local state = STAGE_STATE[stage]
 	if stage == "summoning" or stage == "portal" then
@@ -1148,7 +1226,18 @@ local function heardStage(key, f)
 	Mod.takeBox(r) -- (the crew it names may have invited us a moment ago)
 end
 
--- P: rideId, position, eta (only from our ride's driver). Sets r.position (1 = next), r.heardAt,
+-- (3.0.0) The rider's place in the whole line (1 = next), or nil: nothing to say. r.position is the place among those who wait outside
+-- the group, r.line the one with the riders inside it too, who are summoned first. Once this rider is invited as well, a line that was told
+-- outside is old: the driver tells the place among those inside when it is a lower one, and until then none is shown.
+function W.RidePlace(r)
+	if type(r) ~= "table" then return nil end
+	local place, line = num(r.position), num(r.line)
+	if not place or not line or line <= place then return place end
+	if (RANK[r.state] or 0) >= RANK.invited or r.stage == "invited" or W.InGroupWith(r.driverKey) then return nil end
+	return line
+end
+
+-- P: rideId, position, eta (only from our ride's driver). Sets r.position (1 = next), r.line, r.heardAt,
 -- r.eta and r.etaAt (GetTime() when the eta runs out: the UI counts down). The driver sends the same place again
 -- every 60 s as a keep-alive: a repeat of the place the ride already has leaves a running countdown alone
 -- (r.heardAt still renews). Fires "RIDE".
@@ -1156,19 +1245,21 @@ local function heardQueue(key, f)
 	local id = rideId(f[1])
 	local position = W.Int(f[2])
 	if not id or not position or position < 1 then return end
-	local r = rideFrom(key, id) or reviveRide(key, id, "accepted")
+	local r = rideFrom(key, id) or not (W.ride and W.ride.fareToCome) and reviveRide(key, id, "accepted")
 	if not r then return goesOn(key, id) end
 	local place = clamp(position, 1, 40)
-	local same = r.position == place and r.etaAt
+	local eta = netInt(f[3], 0, 3600, 0)
+	local line = math.max(place, math.min(40, math.floor(eta / 60) + 1)) -- (a minute for each summon before mine)
+	local same = r.position == place and (r.line or place) == line and r.etaAt
 	if r.position and r.position ~= place then -- (2.9.11: another place, so what a row said beside the old one is no word on this one)
 		r.saidLess = nil
 		if place > r.position then r.tookAt = now() end -- (their next row may still be the one from before)
 	end
-	r.position = place
+	r.position, r.line = place, line
 	rideWent(r, nil, place)
 	if place == 1 then r.nextAt = r.nextAt or now() end
 	if not same then
-		r.eta = netInt(f[3], 0, 3600, 0)
+		r.eta = eta
 		r.etaAt = now() + r.eta
 	end
 	r.heardAt = now()
@@ -1210,8 +1301,12 @@ function W.CheckRide()
 	if not W.RideActive() then return end
 	if not r.mates or r.mateGap == "open" then Mod.noteGroup() end
 	local t = now()
-	if r.state == "requesting" and not r.resent and t - (r.at or t) >= NETK.RESEND_AFTER then
+	-- (3.0.0) also behind an invite that was quicker than the answer: the request may be lost and the driver know them by their whisper only
+	local unheard = r.state == "requesting"
+		or (r.state == "invited" or r.state == "ingroup") and not (r.heardAt or r.noAddon or r.summonAccepted)
+	if unheard and not r.resent and t - (r.at or t) >= NETK.RESEND_AFTER then
 		r.resent = true
+		W.Log("myride.asked", "no-answer-yet-once-more", r.driverKey)
 		W.SendTo(r.addr, "R", requestArgs(r))
 	end
 	-- in combat or in an instance the accepted / invited clocks stand still
@@ -1222,6 +1317,7 @@ function W.CheckRide()
 	end
 	local held = (r.state == "accepted" or r.state == "invited") and (inside or W.InCombat())
 	if held then
+		if not r.heldAt then W.Log("myride.clock", inside and "stands-still-in-an-instance" or "stands-still-in-a-fight", r.driverKey) end
 		r.heldAt = r.heldAt or t
 	elseif r.heldAt then
 		r.changed = (r.changed or t) + (t - r.heldAt)
@@ -1235,7 +1331,7 @@ function W.CheckRide()
 	-- when nothing was heard from that driver for NETK.QUEUE_SILENCE
 	local since = r.changed or r.at or t
 	if r.state == "accepted" and r.position then limit, since = { NETK.QUEUE_SILENCE, "failed" }, CX.driverHeard(r) end
-	-- (2.9.29) in the group: a clicker who is late is no driver who has gone. It counts from when the driver was last heard, or last seen
+	-- (3.0.0) in the group: a clicker who is late is no driver who has gone. It counts from when the driver was last heard, or last seen
 	-- online in the group (one who has closed sends no row)
 	if r.state == "ingroup" then
 		if W.InGroupWith(r.driverKey) and Mod.driverOnline(r) then r.withAt = t end
@@ -1244,20 +1340,25 @@ function W.CheckRide()
 	if limit and not held and t - since >= limit[1] - 0.01 then
 		if limit[2] == "done" then
 			r.doneByTimeout = true
-			if not r.paid then r.unpaid = true end -- as W.EndRide: no paid trip, no milestone, no rating
+			if not r.paid then -- as W.EndRide: no paid trip, no milestone, no rating
+				r.unpaid = not (r.guildRide or r.gifted or r.crewRide) or nil -- (3.0.0: a ride without a fare owed nothing)
+				clearBaller(r)
+			end
 			advance(r, "done")
 		else
-			W.SendTo(r.addr, "C", r.id, "t") -- the driver's card goes too (2.9.31: "t", out of time, nobody called it off; older ones read the id alone)
+			W.SendTo(r.addr, "C", r.id, "t") -- the driver's card goes too ("t", 2.9.31: out of time, nobody called it off; older ones read the id alone)
 			finish(r, limit[2])
 		end
 		return
 	end
 	if (RANK[r.state] or 0) >= RANK.accepted and (RANK[r.state] or 0) < RANK.ingroup and rideGroup(r) then
 		advance(r, "ingroup")
-	elseif r.state == "requesting" and r.restored and not r.wasGrouped and rideGroup(r) then
+	elseif r.state == "requesting" and r.restored and (r.noAddon or not r.fareToCome) and not r.wasGrouped and rideGroup(r) then
 		advance(r, "ingroup")
 	end
 	Mod.watchGroup(r, t)
+	if r.state == "portal" then Mod.noteBox(r, true) end -- (a box from before a /reload)
+	Mod.backAgain(r, t)
 	W.CheckArrival()
 	W.Safe("row", Mod.lookRow, r, t)
 end
@@ -1268,8 +1369,12 @@ end
 -- this build and the UI's "Accept invite" button is used instead, without a message.
 -- Returns whether it accepted.
 local function acceptInvite(r)
-	if W.IsBlocked("accept") or W.InGroup() then return false end
+	if W.IsBlocked("accept") or W.InGroup() then
+		W.Log("group.not-accepted", W.InGroup() and "i-am-in-a-group" or "switched-off-after-a-refusal", r.driverKey)
+		return false
+	end
 	if not W.Try("accept", AcceptGroup) then return false end
+	W.Log("group.accepted", "by-itself", r.driverKey)
 	r.autoAccepted = true
 	hideInvitePopup()
 	-- (2.6.5 review item 11) the late hides are for this invite's box only: a newer invite's box is left alone
@@ -1281,7 +1386,10 @@ end
 
 -- The booked driver's invite (W.db.autoAccept, "Auto-accept my driver's invite").
 local function autoAcceptInvite(r)
-	if not (W.db and W.db.autoAccept) then return false end
+	if not (W.db and W.db.autoAccept) then
+		W.Log("group.not-accepted", "accepting-by-itself-is-off", r.driverKey)
+		return false
+	end
 	return acceptInvite(r)
 end
 
@@ -1293,21 +1401,46 @@ function Mod.acceptInvite() return acceptInvite({}) end
 -- the driver's own invite is accepted for us automatically (a stranger could time an invite
 -- to the same moment); a teammate's leaves the "Accept invite" button to the rider.
 -- (2.9.6) It is the ride's only from the driver or from somebody the driver named (rideTeam). Any other invite is the
--- rider's own business: it moves nothing, Wuber's button never answers it, and Wuber never declines it by itself. But the game
+-- rider's own business: it moves nothing, Wuber's button never answers it, and Wuber never declines it by itself (but for the
+-- Mage of the rider's own food order, whose Wuber invites by itself: below). But the game
 -- turns the driver's invite away while another one is open, so the rider is told whose it is, and once it is gone the driver
 -- hears the request again (a 2.9.6 driver then invites again at once).
-local BOX = { KEPT = 120, NAMED = 3, NO = 2, AGAIN = 4, TIMES = 8 }
-local box -- the game's invite box: { key, name, at, taken }
+local BOX = { KEPT = 120, OLD = 60, NAMED = 3, NO = 2, AGAIN = 4, TIMES = 8 }
+local box -- the game's invite box: { key, name, at, taken, old }
+-- (3.0.0) old: the driver's invite was open when the player typed /reload. The game opens its box on PARTY_INVITE_REQUEST only and asks for no
+-- waiting invite after a /reload, as it does for a summon (71037: Blizzard_Game/Classic/EventRouting.lua:19, Vanilla/EventImplementation.lua:123),
+-- and nothing says whether one waits. A player has one invite open at a time, and a new one or one taken back has its event: so it is
+-- still the driver's, for as long as the game's box would stand (StaticPopupTimeoutSec, 60 s), for this ride alone and for one click.
 
 Mod.rideTeam = rideTeam
 local function ofRide(r, key) return key ~= nil and (key == r.driverKey or rideTeam(r, key)) end
 
+-- Turns the open invite down: the one place where Wuber does. Returns whether the game took it.
+local noByWuber = false
+local function decline()
+	local fn = rawget(_G, "DeclineGroup")
+	if W.IsBlocked("decline") or type(fn) ~= "function" then return false end
+	noByWuber = true
+	local took = W.Try("decline", fn)
+	noByWuber = false
+	return took == true
+end
+
+-- (3.0.0) An invite for the ride turned down in the very moment it came, and not by Wuber: no player is that quick, so another addon (or the
+-- game) did it, and it will do so again. r.otherDeclined says so, for the page that tells why the ride ended. Their part may run before
+-- ours or after it, so the two moments are compared (GetTime stands still within a frame).
+local quick = {} -- { ride, at: the last invite for it, no: the last no that was not Wuber's }
+local function sameMoment()
+	local r = quick.ride
+	if r and r == W.ride and quick.at == quick.no and not r.otherDeclined then r.otherDeclined = true fireRide(r) end
+end
+
 local function openBox()
 	if not box then return nil end
 	local age = now() - box.at
-	if age > BOX.KEPT or W.InGroup() then
+	if age > (box.old and BOX.OLD or BOX.KEPT) or W.InGroup() or box.old and box.taken ~= W.ride then
 		box = nil
-	elseif age > 1 and type(StaticPopup_FindVisible) == "function" then
+	elseif age > 1 and not box.old and type(StaticPopup_FindVisible) == "function" then
 		local okF, shown = pcall(StaticPopup_FindVisible, "PARTY_INVITE")
 		if okF and not shown then box = nil end
 	end
@@ -1315,12 +1448,18 @@ local function openBox()
 end
 
 -- Whose invite box is open: "ride" (the driver's or a named teammate's) or "other", and the name; nil when none is open or
--- the game did not say whose it is.
+-- the game did not say whose it is. Third: true for the driver's invite from before a /reload, which has no box on the screen.
 function W.InviteBox(r)
 	local b = openBox()
 	r = r or W.ride
 	if not (b and b.key and type(r) == "table") then return nil end
-	return ofRide(r, b.key) and "ride" or "other", b.name
+	return ofRide(r, b.key) and "ride" or "other", b.name, b.old
+end
+
+-- The driver's invite that was open before the /reload (restoreRide).
+function Mod.oldInvite(r)
+	if r.state ~= "invited" or r.inviter ~= r.driverKey or r.autoAccepted or r.inviteOver then return end
+	box = { key = r.driverKey, name = r.driver, at = now(), taken = r, old = true }
 end
 
 local function waits(r) return r ~= nil and r == W.ride and W.RideActive() and (RANK[r.state] or 0) < RANK.ingroup and not W.InGroup() end
@@ -1330,13 +1469,19 @@ function Mod.takeBox(r)
 	local b = openBox()
 	if not (b and waits(r) and ofRide(r, b.key)) then return false end
 	local fromDriver = b.key == r.driverKey
-	if b.taken == r or not fromDriver and not r.noAddon and (RANK[r.state] or 0) < RANK.accepted then return true end
-	b.taken, r.inviter, r.otherInvite = r, b.key, nil
+	-- (3.0.0) fareToCome: their usual fare, which the rider has not read, falls away only with their yes: it is waited for, as before a crew's
+	if b.taken == r or (not fromDriver or r.fareToCome) and not r.noAddon and (RANK[r.state] or 0) < RANK.accepted then return true end
+	b.taken, r.inviter, r.otherInvite, r.inviteOver = r, b.key, nil, nil
 	-- accepted first, so the "invited" toast already knows Wuber joined the rider (no "Accept the invite.")
 	local accepted = fromDriver and autoAcceptInvite(r)
 	if accepted then box = nil else r.autoAccepted = false end
 	if not advance(r, "invited") or accepted then fireRide(r) end
 	return true
+end
+
+-- (3.0.0) Turns down the open invite of a driver whose yes was not taken (heardAccept), as the handler below does for one who comes late.
+function Mod.turnDown(key)
+	if box and box.key == key and decline() then hideInvitePopup() end
 end
 
 -- Somebody else's box while the ride waits: r.otherInvite, for the screens. Returns whether that is new. (Not for a request
@@ -1345,6 +1490,7 @@ function Mod.noteOther(r)
 	local whose, name = W.InviteBox(r)
 	if whose ~= "other" or r.noAddon or r.otherInvite == name then return false end
 	r.otherInvite = name
+	W.Log("group.other-invite", "stands-in-the-way-of-my-driver", W.Key(name))
 	if not r.inviter then r.autoAccepted = false end
 	return true
 end
@@ -1359,10 +1505,25 @@ local function askAgain(r)
 	end)
 end
 
+-- The ride's own invite is no longer open: a /reload from now on finds none.
+local function inviteOver(r)
+	if r and not r.inviteOver and r.inviter and waits(r) then
+		r.inviteOver = true
+		persist(r)
+	end
+end
+
+-- The rider said yes with Wuber's button. An invite from before a /reload has that one click: if no group comes of it, the page waits again.
+function Mod.tookInvite()
+	inviteOver(W.ride)
+	if box and box.old then box = nil end
+end
+
 -- Somebody else's box is gone (answered, taken back or run out): the driver's invite can come now.
 local function boxGone(no)
 	local b, r = box, W.ride
 	box = nil
+	if b and r and ofRide(r, b.key) then inviteOver(r) end
 	if not b or not waits(r) or not b.key or ofRide(r, b.key) then return end
 	if no then r.saidNo, r.saidNoAt = b.key, now() end
 	if (RANK[r.state] or 0) >= RANK.accepted and not r.noAddon then askAgain(r) end
@@ -1395,14 +1556,18 @@ function Mod.watchGroup(r, t)
 	end
 	r.otherGroupAt = r.otherGroupAt or t
 	if t - r.otherGroupAt < GROUPED.SURE then return end
-	if not r.otherGroup then r.otherGroup = true fireRide(r) end
+	if not r.otherGroup then
+		r.otherGroup = true
+		W.Log("group.other-group", "nobody-can-invite-me", r.driverKey)
+		fireRide(r)
+	end
 	-- (in line there is no invite yet to stop)
 	if r.stage ~= "invited" and r.position or (r.groupTimes or 0) >= GROUPED.TIMES or t - (r.groupTold or -100) < GROUPED.AGAIN then return end
 	local d = W.drivers[r.driverKey]
 	if d and d.ver and not W.VerAtLeast(d.ver, "2.9.6") then return end -- (an older driver goes by the game's words alone)
 	r.groupTimes, r.groupTold = (r.groupTimes or 0) + 1, t
-	local id, dest, price, tier, rides, ver, voucher = requestArgs(r)
-	W.SendTo(r.addr, "R", id, dest, price, tier, rides, ver or "", voucher or "", "", "g")
+	local id, dest, price, tier, rides, ver = requestArgs(r)
+	W.SendTo(r.addr, "R", id, dest, price, tier, rides, ver, "", "", "g")
 end
 W.On("PARTY_INVITE_CANCEL", function()
 	local r = W.ride
@@ -1411,7 +1576,13 @@ W.On("PARTY_INVITE_CANCEL", function()
 end)
 if type(hooksecurefunc) == "function" and type(rawget(_G, "DeclineGroup")) == "function" then
 	-- (the box's own Decline, and its time running out: 60 s)
-	pcall(hooksecurefunc, "DeclineGroup", function() W.Safe("invite declined", boxGone, box ~= nil and now() - box.at < 55) end)
+	pcall(hooksecurefunc, "DeclineGroup", function()
+		if not noByWuber then
+			quick.no = now()
+			W.Safe("invite declined at once", sameMoment)
+		end
+		W.Safe("invite declined", boxGone, box ~= nil and now() - box.at < 55)
+	end)
 end
 
 W.On("PARTY_INVITE_REQUEST", function(inviter)
@@ -1420,16 +1591,17 @@ W.On("PARTY_INVITE_REQUEST", function(inviter)
 	local key = W.Key(W.CleanName(inviter))
 	box = { key = key, name = W.CleanName(inviter), at = now() }
 	local movedAt = key and booking.movedOn and booking.movedOn[key]
+	W.Log("group.invite", not W.RideActive() and "no-ride-waits" or key == W.ride.driverKey and "from-my-driver" or ofRide(W.ride, key) and "from-their-crew" or "from-somebody-else", key)
+	local function turnDown()
+		if not decline() then return false end
+		W.Log("group.declined", "by-itself", key)
+		hideInvitePopup()
+		W.After(0.2, function() if inviteSeq == seq then hideInvitePopup() end end)
+		W.After(1, function() if inviteSeq == seq then hideInvitePopup() end end)
+		return true
+	end
 	if movedAt and now() - movedAt <= 120 and (not W.ride or W.ride.driverKey ~= key) then
-		local declineFn = rawget(_G, "DeclineGroup")
-		local declined = not W.IsBlocked("decline") and type(declineFn) == "function" and W.Try("decline", declineFn)
-		if declined then
-			hideInvitePopup()
-			W.After(0.2, function() if inviteSeq == seq then hideInvitePopup() end end)
-			W.After(1, function() if inviteSeq == seq then hideInvitePopup() end end)
-		else
-			booking.lateInvite = true
-		end
+		if not turnDown() then booking.lateInvite = true end
 		return
 	elseif movedAt and now() - movedAt > 120 then
 		booking.movedOn[key] = nil
@@ -1438,15 +1610,24 @@ W.On("PARTY_INVITE_REQUEST", function(inviter)
 	if not W.RideActive() then
 		r = key and r and r.state ~= "declined" and reviveRide(key, r.id) or nil
 	end
-	if not r or (RANK[r.state] or 0) >= RANK.ingroup or Mod.takeBox(r) or not key then return end
+	if not r or (RANK[r.state] or 0) >= RANK.ingroup then return end
+	if not ofRide(r, key) then inviteOver(r) end -- (one invite at a time: the driver's is gone)
+	if ofRide(r, key) then
+		quick.ride, quick.at, r.otherDeclined = r, now(), nil
+		sameMoment()
+	end
+	-- the Mage of the player's food order invites by itself (Eats.Track): never this ride's invite, and turned down, or the driver's
+	-- own could not come through (one open group invite at a time). Where the game does not let us, the rider is told whose it is
+	local Ea = W.Eats
+	if not ofRide(r, key) and type(Ea) == "table" and type(Ea.IsOrderMage) == "function" and Ea.IsOrderMage(key) then
+		if W.InGroup() or turnDown() then return end
+	end
+	if Mod.takeBox(r) or not key then return end
 	-- the player has just declined this player: the next one, faster than a person can click, is that no once more
-	if r.saidNo == key and now() - (r.saidNoAt or -100) <= BOX.NO and not W.IsBlocked("decline") then
-		local declineFn = rawget(_G, "DeclineGroup")
-		if type(declineFn) == "function" and W.Try("decline", declineFn) then
-			hideInvitePopup()
-			W.After(0.2, function() if inviteSeq == seq then hideInvitePopup() end end)
-			return
-		end
+	if r.saidNo == key and now() - (r.saidNoAt or -100) <= BOX.NO and decline() then
+		hideInvitePopup()
+		W.After(0.2, function() if inviteSeq == seq then hideInvitePopup() end end)
+		return
 	end
 	-- a crew's own invite can come a moment before the driver's S names who sent it
 	W.After(BOX.NAMED, function()
@@ -1466,9 +1647,10 @@ W.On("GROUP_ROSTER_UPDATE", function()
 		W.SendTo(r.addr, "Y", r.id)
 	end
 	local rank = RANK[r.state] or 0
+	if rideGroup(r) then r.grouped, r.outOf = true, nil end
 	if rank >= RANK.accepted and rank < RANK.ingroup and rideGroup(r) then
 		advance(r, "ingroup")
-	elseif r.state == "requesting" and (r.restored or r.noAddon) and not r.wasGrouped and rideGroup(r) then
+	elseif r.state == "requesting" and (r.restored and not r.fareToCome or r.noAddon) and not r.wasGrouped and rideGroup(r) then
 		advance(r, "ingroup") -- (a request by chat only: no A, and the invite may have been a teammate's)
 	end
 	-- the way back: "in the group" with no group (the summon ran out in the group and the rider left later) is waiting for the invite again
@@ -1502,6 +1684,7 @@ local function summonShown(r, seq, looks)
 	-- (the game may not have filled the name yet: askSummoner looks again each second for about 5 s)
 	local k = askSummoner()
 	if (RANK[r.state] or 0) < RANK.ingroup and not forRide(r, k) then
+		if looks == 0 then W.Log("myride.summon", "box-is-not-of-my-ride", k) end
 		if not k and looks < 5 then
 			W.After(1, function()
 				if W.ride == r and summonSeq == seq and W.RideActive() then summonShown(r, seq, looks + 1) end
@@ -1509,6 +1692,7 @@ local function summonShown(r, seq, looks)
 		end
 		return
 	end
+	if not r.summonUp then W.Log("myride.summon", k and "box-is-up" or "box-is-up-no-name-yet", k) end
 	r.summonUp = true
 	r.finishing, r.summonFailed = nil, nil
 	if k and forRide(r, k) then
@@ -1544,14 +1728,102 @@ W.On("CONFIRM_SUMMON", function()
 	end
 	if not r or (RANK[r.state] or 0) < RANK.accepted then return end
 	summonShown(r, summonSeq, 0)
+	Mod.noteBox(r)
 end)
+
+-- (3.0.0) A no to the summon (the box's own Decline) ends the ride on both sides at once, and nothing is owed. The game calls the same
+-- function when the box runs out by itself and when a newer summon takes the box over: neither is a no, and the ride goes on waiting.
+-- A ride that is paid already does not end either: its driver hears that no summon came through and summons again.
+-- LOCKED: the box takes no click for its first half second; ENDS: this close to its end it ran out; WAIT: a newer box shows itself by then;
+-- TELL: the driver's game has stopped showing the box as open.
+local NO = { LOCKED = 0.4, ENDS = 2, WAIT = 0.1, TELL = 2.5, LASTS = 120 }
+local asked -- the summon box of my ride: { ride, at, ends }
+function Mod.noteBox(r, up)
+	if r ~= W.ride or not r.summonUp and r.state ~= "portal" then return end
+	local left = TransportMod.summonLeft() or 0
+	if up and (asked or left <= 0) then return end -- (looked at later: known already, or no box is up)
+	asked = { ride = r, at = now() - (up and NO.LOCKED or 0), ends = now() + (left > 0 and left or NO.LASTS) }
+end
+
+local function saidNo(r)
+	if W.ride ~= r or ENDED[r.state] or (RANK[r.state] or 0) >= RANK.arrived or r.summonAccepted then return end
+	if r.paid or (num(r.paidSoFar) or 0) > 0 then
+		if r.summonUp or r.state == "portal" then
+			r.summonUp, r.summonNoName = false, nil
+			r.stage, r.stageSeen = "invited", STAGE_ORDER.invited
+			r.state, r.changed = (W.InGroup() and "ingroup" or "accepted"), now()
+		end
+		W.After(NO.TELL, function()
+			if W.ride == r and not r.summonUp and r.state == "ingroup" then W.SendTo(r.addr, "V", "nosummon", r.id) end
+		end)
+		return fireRide(r)
+	end
+	r.refused = true
+	W.SendTo(r.addr, "C", r.id, "n") -- ("n", from 3.0.0: said no to the summon; an older driver reads a cancel)
+	finish(r, "cancelled", "refused")
+end
+
+-- (3.0.0) A summon taken with Wuber's button leaves the game's own box open: nothing closes it but its two buttons and the summon's
+-- end, and after a loading screen the game shows it again while time is left (71037: Blizzard_Game/Vanilla/EventImplementation.lua:123).
+-- It is closed when the rider stands at the place, not at the click: a summon that did not take still has the box as the way in.
+-- StaticPopup_Hide runs neither of its buttons. seq: a newer summon has a box of its own, and that one stays. away: they stood somewhere
+-- else at the click, so being there now is the summon's work.
+local taken
+function Mod.tookSummon(r)
+	local here = W.HereIs(r.dest)
+	taken = { seq = summonSeq, dest = r.dest, away = not here, map = r.driverMap, x = r.driverX, y = r.driverY }
+	taken.far = here and W.FarFrom(taken.map, taken.x, taken.y) -- (in the zone already, but far from the driver)
+end
+function Mod.closeTaken()
+	local b = taken
+	if not b then return end
+	if b.seq ~= summonSeq then taken = nil return end
+	b.landed = b.landed or (b.away or b.far and not W.FarFrom(b.map, b.x, b.y)) and W.HereIs(b.dest)
+	if not b.landed then return end
+	if W.InCombat() then
+		if not b.held then
+			b.held = true
+			W.AfterCombat(function() b.held = nil Mod.closeTaken() end)
+		end
+		return
+	end
+	W.LogState("myride.summon", "box-closed-i-am-there", nil, nil, "taken" .. summonSeq)
+	if type(StaticPopup_Hide) == "function" then pcall(StaticPopup_Hide, "CONFIRM_SUMMON") end
+end
+
+local function boxAnswered()
+	local b, t = asked, now()
+	local x = Mod.leaving -- (3.0.0) of a ride that is cancelled already (not a newer box that takes this one over)
+	if x and t - (x.boxAt or 0) >= NO.LOCKED then x.answered = true end
+	if not b or t - b.at < NO.LOCKED then return end
+	asked = nil
+	if b.goneAt and b.goneAt < t then return end -- (the game took it away earlier: nobody answered it)
+	if t > b.ends - NO.ENDS then return end
+	W.After(NO.WAIT, function()
+		if not asked then W.Safe("summon declined", saidNo, b.ride) end
+	end)
+end
+if type(hooksecurefunc) == "function" and type(rawget(_G, "C_SummonInfo")) == "table" and type(C_SummonInfo.CancelSummon) == "function" then
+	pcall(hooksecurefunc, C_SummonInfo, "CancelSummon", function() W.Safe("summon answered", boxAnswered) end)
+end
+
+-- (3.0.0) Accept in the game's own box is as good as Wuber's button: the driver hears it. Only for the box of this ride while it is open,
+-- and only where the game takes the click.
+local function boxAccepted()
+	local r, b = W.ride, asked
+	if TransportMod.taking or not b or b.ride ~= r or not W.RideActive() or not r.summonUp or (RANK[r.state] or 0) >= RANK.arrived then return end
+	if b.goneAt or now() > b.ends or not TransportMod.canTake() then return end
+	TransportMod.summonTaken(r)
+	fireRide(r)
+end
+if type(hooksecurefunc) == "function" and type(rawget(_G, "C_SummonInfo")) == "table" and type(C_SummonInfo.ConfirmSummon) == "function" then
+	pcall(hooksecurefunc, C_SummonInfo, "ConfirmSummon", function() W.Safe("summon accepted", boxAccepted) end)
+end
 
 -- The summon ran out or was cancelled: back to waiting in the group. Every group exit fires it
 -- too: out of the group there is nothing to wait in, so back to waiting for the invite.
-W.On("CANCEL_SUMMON", function()
-	summonSeq = summonSeq + 1
-	local r = W.ride
-	if not W.RideActive() or r.state ~= "portal" then return end
+local function boxWentAway(r)
+	W.Log("myride.summon", "box-went-away", r.driverKey)
 	r.summonUp, r.summonNoName, r.tookBox, r.tookSeen = false, nil, nil, nil
 	r.stage, r.stageSeen = "invited", STAGE_ORDER.invited
 	r.offerWatch = (r.offerWatch or 0) + 1
@@ -1568,11 +1840,69 @@ W.On("CANCEL_SUMMON", function()
 			end
 		end)
 	end
+end
+W.On("CANCEL_SUMMON", function()
+	summonSeq = summonSeq + 1
+	if asked then asked.goneAt = asked.goneAt or now() end
+	if W.RideActive() and W.ride.state == "portal" then boxWentAway(W.ride) end
 end)
+
+-- (3.0.0) A ride taken up again (restoreRide), looked at once BACK seconds later, when the game knows the group and the summon again.
+--   oldBox   the box was up when the game closed. A real 0 of the game says that it ran out while nobody was there to hear it: as for
+--            CANCEL_SUMMON, and the driver hears that no summon came through.
+--   loginAt  a login, not a /reload: the driver saw the rider gone, and may have taken them off the list or out of the group. That word went
+--            to nobody, so the same request goes out once more. A driver who still has the row only says yes again; one who has been heard
+--            since has it, and nothing is asked. Outside the group it has the clock of a first request. In their group the ride stands as it
+--            is, and it waits until no summon box is up and the driver is online
+--   awayAt   that request found no player of that name: it goes out again when the driver is heard
+local BACK, KNOWN = 4, 20
+function Mod.backAgain(r, t)
+	if not (r.oldBox or r.loginAt) or t - (r.loginAt or r.at or t) < BACK then return end
+	local box, login = r.oldBox, r.loginAt
+	r.oldBox = nil
+	if box and r.state == "portal" and not r.summonUp and not r.summonAccepted and not r.tookBox and (TransportMod.summonLeft() or 1) <= 0 then
+		W.CheckArrival()
+		if r.state ~= "portal" then return end
+		boxWentAway(r)
+		if rideGroup(r) then W.SendTo(r.addr, "V", "nosummon", r.id) end
+	end
+	if not login then return end
+	local rank, group = RANK[r.state] or 0, rideGroup(r)
+	if r.noAddon or r.summonAccepted or rank < RANK.accepted or rank >= RANK.arrived or (r.heardAt or -1) >= login
+		or not group and (W.InGroup() or W.InviteBox(r) == "ride") then
+		r.loginAt, r.awayAt = nil, nil
+		return
+	end
+	if group and (r.state == "portal" or not Mod.driverOnline(r)) or r.awayAt and CX.driverHeard(r) <= r.awayAt then return end
+	-- a guild ride of a driver who still gives them is asked for at the usual fare, as the first time (none at all is refused), and is free
+	-- again by their yes. KNOWN: so long it waits to hear that driver
+	local d, fare = W.HeardDriver(r.driverKey), nil
+	if r.guildRide and (r.price or 0) <= 0 then
+		if d and d.told then d = nil end -- (hearsay)
+		if not d and t - login < KNOWN then return end
+		fare = d and d.guildHouse and d.price or nil
+	end
+	r.loginAt, r.awayAt, r.askedOver = nil, nil, fare or r.price or 0 -- (until their yes: the fare it asks for)
+	W.Log("myride.asked", "no-answer-yet-once-more", r.driverKey)
+	if not group then
+		r.state, r.at, r.changed, r.resent = "requesting", t, t, false
+		r.stage, r.stageSeen, r.inviter, r.heldAt = nil, nil, nil, nil -- (of the row they may have lost)
+	end
+	W.SendTo(r.addr, "R", requestArgs(r))
+	fireRide(r)
+end
 
 W.On("ZONE_CHANGED_NEW_AREA", function() W.CheckArrival() end)
 W.On("PLAYER_REGEN_ENABLED", function() W.CheckRide() end) -- held clocks run again
-W.On("PLAYER_ENTERING_WORLD", function() if W.loggedIn then W.CheckRide() end end)
+W.On("PLAYER_ENTERING_WORLD", function(isInitialLogin)
+	if not W.loggedIn then return end
+	if W.ride and W.ride.restored and plain(isInitialLogin) == true then
+		W.ride.loginAt = now()
+		if box and box.old then box = nil end -- (a login, not a /reload: no invite outlives it)
+	end
+	W.CheckRide()
+end)
+W.On("PLAYER_ENTERING_WORLD", function() if taken then W.After(1, Mod.closeTaken) end end) -- (the game's own look comes first)
 W.On("ZONE_CHANGED", function() W.CheckArrival() end)
 W.On("ZONE_CHANGED_INDOORS", function() W.CheckArrival() end)
 
@@ -1719,6 +2049,7 @@ local function driverOnline(r)
 	end
 	return true
 end
+Mod.driverOnline = driverOnline
 
 -- (2.9.11) A new D of my ride's driver, looked at once (every second, W.CheckRide), against what I know of their waiting riders:
 -- in line at the place they gave me, or in their group before they began my summon. Not looked at, because their Wuber may not
@@ -1758,7 +2089,6 @@ function Mod.lookRow(r, t)
 		r.saidWell = true
 	end
 end
-Mod.driverOnline = driverOnline
 
 local function inRaidNow()
 	return type(IsInRaid) == "function" and W.Plain(IsInRaid()) == true
@@ -1824,33 +2154,29 @@ function W.ThankDriver(r)
 	return true
 end
 
--- (2.9.31) Out of the driver's group, looked at every LEAVE.EVERY seconds until the game says we are out (GROUP_LEFT) or LEAVE.PAID /
+-- (3.0.0) Out of the driver's group, looked at every LEAVE.EVERY seconds until the game says we are out (GROUP_LEFT) or LEAVE.PAID /
 -- LEAVE.CANCELLED seconds are over: in a loading screen the game has no names for the group, or lets the call go by. Never in combat, never
 -- with a new ride under way, never with somebody of the group we were in before.
 -- After a cancel only while no summon is about: with the box up the player answers it first (who takes it stays, to pay), and one
 -- that had begun gets LEAVE.RITUAL seconds to bring its box.
+-- Mod.leaving: { r, at, till, cancelled, begun = when a summon was last known to be under way, box, boxAt, answered, summoned, stop, noYes }
 local LEAVE = { EVERY = 3, PAID = 60, CANCELLED = 600, RITUAL = 60 }
-local function leaveNow(r)
+local function leaveNow(x)
+	local r = x.r
 	local fn = type(C_PartyInfo) == "table" and C_PartyInfo.LeaveParty or nil
 	if type(fn) ~= "function" then fn = LeaveParty end
 	if not W.Try("leave", fn) then return false end
 	if not r.autoLeft then
 		r.autoLeft = true
+		W.Log("group.left", x.cancelled and "by-itself-after-the-cancel" or "by-itself-after-the-ride", r.driverKey)
 		if r == W.ride then fireRide(r) end
 	end
 	return true
 end
-local function boxTime()
-	local SI = rawget(_G, "C_SummonInfo")
-	local fn = type(SI) == "table" and SI.GetSummonConfirmTimeLeft or rawget(_G, "GetSummonConfirmTimeLeft")
-	local good, left = false, nil
-	if type(fn) == "function" then good, left = pcall(fn) end
-	return good and num(left) or 0
-end
 -- Whether every window that may have cast for this ride is one that knows a declined summon (2.9.31). An older one lists a rider who goes
 -- soon after the box as gone without paying.
 local function knowsNo(r)
-	local DR, d = W.Drive, W.drivers[r.driverKey] or r.askedRow
+	local DR, d = W.Drive, W.HeardDriver(r.driverKey) or r.askedRow
 	local apps = type(DR) == "table" and DR.apps or {}
 	local function new(k) return apps[k] ~= nil and W.VerAtLeast(apps[k].version, "2.9.31") end
 	if not (d and not d.told and d.ver and W.VerAtLeast(d.ver, "2.9.31") or new(r.driverKey)) then return false end
@@ -1873,20 +2199,24 @@ function leaveLook(x)
 	if Mod.leaving ~= x or x.stop or now() > x.till or booking.active or W.RideActive() and W.ride ~= x.r then return end
 	leaveNext(x)
 	if x.cancelled then
-		x.summoned = x.summoned or x.begun or x.box
+		x.summoned = x.summoned or x.begun ~= nil or x.box
 		if W.InInstance() then return end
-		if boxTime() > 0 and not x.answered then x.box = true return end
+		if (TransportMod.summonLeft() or 0) > 0 and not x.answered then x.box = true return end
 		if x.box then x.box, x.begun = nil, nil return end -- (just gone: the driver's window sees the answer first)
-		if x.begun and now() - x.at < LEAVE.RITUAL then return end
+		if x.begun and now() - x.begun < LEAVE.RITUAL then return end
 	end
 	if not W.InGroup() or not rideGroup(x.r) then return end
 	if x.summoned and not knowsNo(x.r) then return end
 	if type(x.r.origGroup) == "table" then
 		for k in pairs(W.GroupKeys()) do
-			if x.r.origGroup[k] then x.stop = true return end
+			if x.r.origGroup[k] then
+				x.stop = true
+				W.Log("group.stay", "a-friend-from-before-is-here", x.r.driverKey)
+				return
+			end
 		end
 	end
-	if not leaveNow(x.r) then x.stop = true end
+	if not leaveNow(x) then x.stop = true end
 end
 local function leaveSoon(x)
 	x.at = now()
@@ -1896,23 +2226,23 @@ local function leaveSoon(x)
 	return x
 end
 W.On("GROUP_LEFT", function(category)
-	if Mod.leaving and num(category) ~= 2 then Mod.leaving.stop = true end -- (2: a battleground's own group)
+	if num(category) ~= 2 then Mod.leaving = nil end -- (2: a battleground's own group)
 end)
 W.On("GROUP_JOINED", function(category)
 	-- (the invite taken as the ride was cancelled counts; a group joined later is the player's own wish)
 	local x = Mod.leaving
-	if x and num(category) ~= 2 and now() - x.at > LEAVE.EVERY then x.stop = true end
+	if x and num(category) ~= 2 and now() - x.at > LEAVE.EVERY then Mod.leaving = nil end
 end)
-W.On("CONFIRM_SUMMON", function() if Mod.leaving then Mod.leaving.box, Mod.leaving.answered = true, nil end end)
-W.OnLogin(function() -- (the box's own Decline)
-	local SI = rawget(_G, "C_SummonInfo")
-	if type(hooksecurefunc) ~= "function" or type(SI) ~= "table" or type(SI.CancelSummon) ~= "function" then return end
-	pcall(hooksecurefunc, SI, "CancelSummon", function() if Mod.leaving then Mod.leaving.answered = true end end)
+W.On("CONFIRM_SUMMON", function()
+	local x = Mod.leaving
+	if x then x.box, x.boxAt, x.answered = true, now(), nil end
 end)
 function Mod.leaveCancelled(r, begun)
-	if not (W.db and W.db.autoLeave) or r.crewRide or r.wasGrouped or r.paid or (r.paidSoFar or 0) > 0 or r.tookBox or r.summonAccepted then return end
-	if not W.InGroup() and not r.inviter then return end
-	Mod.cancelled.leave = leaveSoon({ r = r, cancelled = true, begun = begun, box = boxTime() > 0 or nil })
+	if not (W.db and W.db.autoLeave) or r.crewRide or r.wasGrouped or r.paid or (num(r.paidSoFar) or 0) > 0 or r.tookBox or r.summonAccepted then return end
+	if not W.InGroup() then
+		if not r.inviter then return end
+	elseif not rideGroup(r) and not (r.grouped and W.InInstance()) then return end -- (a group of the player's own)
+	Mod.cancelled.leave = leaveSoon({ r = r, cancelled = true, begun = begun and now() or nil, box = (TransportMod.summonLeft() or 0) > 0 or nil })
 end
 
 -- Leaves the driver's group 3 s after a paid ride (W.db.autoLeave), never in combat (it
@@ -1920,7 +2250,7 @@ end
 function W.AutoLeave(r)
 	if not (W.db and W.db.autoLeave) or not r or r.crewRide or r.doneByTimeout or r.endedBy or r.leaveQueued then return false end -- (crew stay: they click)
 	-- already in a group (even the driver's own) when booking: that group is the rider's to keep
-	if r.wasGrouped then return false end
+	if r.wasGrouped then W.Log("group.stay", "was-in-a-group-before-the-ride", r.driverKey) return false end
 	r.leaveQueued = true
 	if W.InGroup() then leaveSoon({ r = r }) end
 	return true
@@ -2062,11 +2392,17 @@ local function openTipWindow(r)
 end
 
 -- The ride a trade may pay: the active ride, or (2.8.2) a finished one whose BALLER tip window is open, also when
--- the rider has already pressed Done (tipRide: forgotten, never saved or shown again, only its tip still counts).
+-- the rider has already pressed Done (tipRide: forgotten, never saved or shown again, only its tip still counts), or (3.0.0) one
+-- that ended unpaid a moment ago, or one the driver called paid while its trade was open here or its gold not gone yet (goldToCome: a few
+-- seconds). A ride under way always comes first.
+local function goldToCome(r)
+	return type(r) == "table" and r.state == "done" and not r.paid and not r.unpaid and r.moneyBefore ~= nil
+end
 local function payRide()
 	local r = W.ride
-	if W.RideActive() or tipOpen(r) then return r end
-	if tipOpen(tipRide) then return tipRide end
+	if W.RideActive() or tipOpen(r) or lateFare(r) then return r end
+	if goldToCome(r) then return r end
+	if tipOpen(tipRide) or lateFare(tipRide) then return tipRide end
 	tipRide = nil
 	return nil
 end
@@ -2081,29 +2417,149 @@ end
 -- purse changes a moment later. So a close keeps the purse it saw for 5 s: "Trade complete."
 -- in that time counts it (now, or the purse change within 3 s); a failure line, a new trade
 -- or 5 s without the line forget it.
+local function tradeCompleted(r)
+	local t = now()
+	return (r.tradeBothAt and t - r.tradeBothAt <= 2) or (r.tradeDoneAt and t - r.tradeDoneAt <= 2)
+end
+
+-- (3.0.0) A trade of this ride went through, another is open already and the gold of the first is still on its way (3 s at most).
+function W.PayOnItsWay(r)
+	return type(r) == "table" and r.moneyBefore ~= nil and r.moneyUntil ~= nil and now() <= r.moneyUntil
+end
+
+-- (3.0.0) A trade went through: its gold may still go for 3 s. None went by then (it was a trade without gold) and no other is open: the purse
+-- it saw is forgotten, so that a /reload takes nothing bought later for the fare.
+local function waitForGold(r)
+	local untilAt = now() + 3
+	r.moneyUntil = untilAt
+	W.After(3.1, function()
+		if r.moneyUntil ~= untilAt then return end
+		if tradeShown() then -- (the open one counts for itself from here on: what is bought after it is no second payment)
+			if r.nextTrade == "ours" then r.nextTrade = nil end
+			if r == W.ride then persist(r) end
+			return
+		end
+		r.moneyBefore, r.moneyUntil, r.tradeComplete, r.tradeCompleteAt, r.nextTrade = nil, nil, nil, nil, nil
+		if r == W.ride then persist(r) end
+	end)
+end
+
+-- (3.0.0) The trade that is open: Mod.trade = { r = the ride it may pay, ours = true, false or nil (the game has not said who it is with), at,
+-- over = it went through or was shut }. Who may take the fare can change while it stands open: the driver's message names another of the
+-- crew, or the game says only now whose window it is. The purse is seen at that moment, before any gold of this trade can have gone. It
+-- counts for the driver's side from then on, and a trade that is over stays what it was, whoever is named afterwards. (Not saved: after a
+-- /reload no gold given to somebody unnamed can turn into a fare.)
+function Mod.lookAtTrade()
+	local t = Mod.trade
+	if not t or t.over or t.ours then return end
+	local r, who = t.r, W.UnitName("npc")
+	if r ~= payRide() or not W.Key(who) then return end
+	local ours = W.RideTrader(r, who)
+	t.who = who
+	if ours == t.ours then return end
+	t.ours = ours
+	if ours then
+		r.stranger = nil
+		if r.nextTrade == "other" and W.PayOnItsWay(r) then
+			r.nextTrade = "ours" -- (the trade before is still waiting for its gold: this one counts from there on)
+		elseif r.nextTrade == "other" or not r.moneyBefore then
+			r.moneyBefore, r.moneyUntil, r.nextTrade = money(), nil, nil
+		end
+		if (RANK[r.state] or 0) >= RANK.arrived and advance(r, "paying") then return end
+	else
+		if r.nextTrade == "ours" and W.PayOnItsWay(r) then r.nextTrade = "other" else r.moneyBefore, r.moneyUntil, r.nextTrade = nil, nil, nil end
+		if W.RideActive() then
+			r.stranger = who
+			W.Fire("TRADE_STRANGER", who, r)
+		end
+	end
+	if r == W.ride then persist(r) end
+end
+W.Listen("RIDE", function() Mod.lookAtTrade() end)
+
+-- (3.0.0) The open trade is with nobody of this ride, and it went through: nothing of it is a fare. What an earlier trade of the ride may
+-- still have to bring came long ago (a third of a second), so after a second what goes now is this one's. True: it is such a trade.
+function Mod.othersTrade(r)
+	local t = Mod.trade
+	if not t or t.r ~= r or t.ours ~= false then return false end
+	t.over, Mod.othersGold = true, now() + 3
+	if r.nextTrade == "other" and now() - t.at >= 1 then
+		r.moneyBefore, r.moneyUntil, r.nextTrade = nil, nil, nil
+		if r == W.ride then persist(r) end
+	end
+	return true
+end
+
+-- (3.0.0) The most gold of this rider's that the game has shown in the open trade: Mod.trade.put (nil: it told nothing). over: the trade went
+-- through. r.noGold: none was shown in it, nor in one before it whose gold is awaited, so what goes next is no part of the fare (countPaid).
+function Mod.lookAtGold(r, over)
+	local t, fn = Mod.trade, rawget(_G, "GetPlayerTradeMoney")
+	if not t or t.r ~= r or t.ours == false then return end
+	if not t.over and type(fn) == "function" then
+		local good, m = pcall(fn)
+		m = good and num(m) or nil
+		if m then t.put = math.max(t.put or 0, m) end
+		-- what each side has in it now, for a fare handed back (Mod.wentThrough; every change of it asks both for a new yes, so the last yes
+		-- has seen it); as it goes through the game may read 0 already
+		if not (over and t.got) then
+			local theirs, fine, g = rawget(_G, "GetTargetTradeMoney"), nil, nil
+			if type(theirs) == "function" then fine, g = pcall(theirs) end
+			t.mine, t.got = m or 0, fine and num(g) or 0
+		end
+	end
+	if over then r.noGold = t.put == 0 and (not r.nextTrade or r.noGold) or nil end
+end
+-- (3.0.0) the open trade is one of this ride's and it went through: whom its gold went to
+function Mod.wentThrough()
+	local t = Mod.trade
+	if not t then return end
+	t.over, Mod.goldTo = true, str(t.who)
+	-- r.handed: what the crew gave the rider in it, by the trade's own sums, until that gold is in the purse (countPaid)
+	local back = (t.got or 0) - (t.mine or 0)
+	if t.ours and not t.back and back > 0 then t.back, t.r.handed = back, (t.r.handed or 0) + back end
+end
+W.On("PLAYER_TRADE_MONEY", function() if Mod.trade then Mod.lookAtGold(Mod.trade.r) end end)
+
 W.On("TRADE_SHOW", function()
+	Mod.trade = nil
 	local r = payRide()
 	if not r then return end
+	-- (3.0.0) the trade before went through and its gold is still on the way (another Warlock of the crew opens a trade at once): that
+	-- purse stays, so the gold counts when it goes, and nothing is asked in between (UI.Rider.Pay). So it is whoever trades next
+	-- (r.nextTrade: "ours", or "other": nothing of that trade is this ride's), also while that gold is still awaited in a third
+	local kept = (tradeCompleted(r) or r.nextTrade and W.PayOnItsWay(r)) and r.moneyBefore or nil
 	local rank = RANK[r.state] or 0
 	if W.RideActive() and (rank < RANK.ingroup or rank >= RANK.done) then return end
 	r.tradeBothAt, r.tradeDoneAt, r.moneyUntil, r.tradeClosedAt, r.tradeComplete, r.tradeCompleteAt = nil, nil, nil, nil, nil, nil
+	r.nextTrade = nil
+	if not kept then r.noGold, r.handed = nil, nil end
+	local who = W.UnitName("npc")
+	local t = { r = r, at = now(), who = who }
+	if W.Key(who) then t.ours = W.RideTrader(r, who) end
+	Mod.trade = t
 	if not W.RideActive() then
-		-- (2.8.2) the BALLER tip's own trade, after the ride: only with the driver or the driver's crew, never anyone else
+		-- (2.8.2) the BALLER tip's own trade, after the ride (3.0.0: or a late fare's): only with the driver or the driver's crew, never anyone else
 		-- (nor a trade the game does not say who it is with)
-		r.moneyBefore = W.RideTrader(r, W.UnitName("npc")) and money() or nil
+		r.moneyBefore = t.ours and money() or nil
+		if kept then
+			r.nextTrade, r.moneyBefore = r.moneyBefore and "ours" or "other", kept
+			waitForGold(r)
+		end
 		if r == W.ride then persist(r) end -- (a ride the rider already forgot is never saved again)
 		return
 	end
-	if W.TradePartnerOK() == false then
-		local who = W.UnitName("npc")
-		r.moneyBefore = nil
+	if t.ours == false then
+		W.Log("mypay.trade", "with-nobody-of-my-ride", W.Key(who))
+		r.moneyBefore, r.nextTrade = kept, kept and "other" or nil
+		if kept then waitForGold(r) end
 		r.stranger = who
 		persist(r)
 		W.Fire("TRADE_STRANGER", who, r)
 		return
 	end
 	r.stranger = nil
-	r.moneyBefore = money()
+	r.moneyBefore, r.nextTrade = kept or money(), kept and "ours" or nil
+	if kept then waitForGold(r) end
 	if rank >= RANK.arrived and rank < RANK.paying then
 		advance(r, "paying")
 	else
@@ -2112,20 +2568,20 @@ W.On("TRADE_SHOW", function()
 end)
 
 W.On("TRADE_ACCEPT_UPDATE", function(mine, theirs)
+	Mod.lookAtTrade()
 	local r = payRide()
 	if not r then return end
-	if num(mine) == 1 and num(theirs) == 1 then
+	local both = num(mine) == 1 and num(theirs) == 1
+	Mod.lookAtGold(r, both and r.nextTrade ~= "other")
+	if both and Mod.othersTrade(r) or r.nextTrade == "other" then return end
+	if both then
+		Mod.wentThrough()
 		r.tradeBothAt = now()
 		r.tradeComplete = true
 		r.tradeCompleteAt = clock()
 		if r == W.ride then persist(r) end
 	end
 end)
-
-local function tradeCompleted(r)
-	local t = now()
-	return (r.tradeBothAt and t - r.tradeBothAt <= 2) or (r.tradeDoneAt and t - r.tradeDoneAt <= 2)
-end
 
 -- 2.9.0 GLOW UP, the rider's side. W.GlowForecast(bars, fare, tip) -> nil when the tip does not count (under W.GLOW.MIN_PCT
 -- of the fare, rounded up to a copper, and at least 1 copper), else the driver's tier after it, up (true: a higher tier
@@ -2184,6 +2640,33 @@ function Mod.rideGlow(r, fare)
 	end
 end
 
+-- The gold of a trade is in, or gone: the purse it saw is forgotten.
+local function goldDone(r, m)
+	local nextOurs = r.nextTrade == "ours"
+	r.moneyBefore, r.moneyUntil, r.tradeClosedAt, r.tradeComplete, r.tradeCompleteAt = nil, nil, nil, nil, nil
+	r.nextTrade = nil
+	if nextOurs then -- (3.0.0) the trade that opened meanwhile counts from here on
+		r.moneyBefore = m
+		if tradeCompleted(r) then waitForGold(r) end
+	else
+		r.handed = nil
+	end
+end
+
+-- (3.0.0) The crew handed gold back before the summon (r.handed), and it is in the purse: that much less is paid, as in the crew's windows
+-- (Drive.Queue, BACK). Once they have landed, or with nothing paid, it is no part of the fare.
+local function handedBack(r, m, fare)
+	local back, had = r.handed, r.paidSoFar or 0
+	r.handed = nil
+	if had <= 0 or ENDED[r.state] or (RANK[r.state] or 0) >= RANK.arrived then return false end
+	r.paidSoFar = math.max(0, had - back)
+	if r.paidSoFar >= fare then r.paid = r.paidSoFar else r.paid, r.paidAt = nil, nil end
+	W.Log("mypay.back", r.paid and "the-fare-stays-paid" or "the-fare-is-open-again", r.driverKey, back)
+	goldDone(r, m)
+	fireRide(r)
+	return true
+end
+
 -- The purse against the one seen when the trade opened: what went counts toward the fare.
 -- Returns whether a payment was counted.
 local function countPaid(r)
@@ -2191,13 +2674,31 @@ local function countPaid(r)
 	local fare = num(r.price) or 0
 	if not r.moneyBefore or not m or (fare <= 0 and not (r.guildRide and r.baller)) then return false end -- (2.8.2: a guild ride's tip)
 	local spent = r.moneyBefore - m
+	if r.handed and -spent >= r.handed then return handedBack(r, m, fare) end
 	if spent <= 0 then return false end
-	r.moneyBefore, r.moneyUntil, r.tradeClosedAt, r.tradeComplete, r.tradeCompleteAt = nil, nil, nil, nil, nil
+	-- (3.0.0) No gold was in that trade: this was spent on something else. Never when it is all that is open (the fare, then the BALLER
+	-- tip): gold for that counts, whatever the game showed. Nor while a trade stands open with gold in it.
+	local open = fare - (r.paidSoFar or 0)
+	if open <= 0 and r.baller and not r.ballerPaid then open = open + W.BallerTipFor(r) end
+	if r.noGold and spent < open and not (Mod.trade and (Mod.trade.put or 0) > 0) then
+		r.moneyBefore = m
+		return false
+	end
+	r.noGold = nil
+	W.Log("mypay.went", (r.paidSoFar or 0) + spent >= fare and "whole-fare" or "part-of-the-fare", r.driverKey, spent)
+	-- (3.0.0) UI.Overpay looks whether that was far too much, with the ride as it stood before. Never more than the game showed in the trade: the
+	-- purse may have paid for something else as well (unknown: after a /reload, or with a second trade open already)
+	local put = not r.nextTrade and Mod.trade and Mod.trade.r == r and Mod.trade.put or spent
+	W.Fire("RIDE_GOLD", r, math.min(spent, put), Mod.goldTo)
+	Mod.goldTo = nil
 	r.paidSoFar = (r.paidSoFar or 0) + spent
+	goldDone(r, m)
 	if r.paidSoFar >= fare then
-		local tipTrade = ENDED[r.state] and true or false -- (2.8.2) a second trade after the fare: the tip's own
+		local late = lateFare(r) -- (3.0.0) the ride was over and not paid: now it is, and its trip counts
+		local called = fare > 0 and r.state == "done" and not r.paid and not late -- (3.0.0) the driver called it paid before its gold was gone: this is the fare's trade
+		local tipTrade = ENDED[r.state] and not late and not called -- (2.8.2) a second trade after the fare: the tip's own
 		r.paid = r.paidSoFar -- (r.paid: paid in full)
-		if not tipTrade then noteTime(r, "paidAt") end -- (2.3.0: by a completed trade; a raincheck needs it)
+		if not tipTrade then r.paidAt = clock() end -- (in full, by a completed trade: restoreRide)
 		if r.baller and not r.ballerPaid then
 			if r.paidSoFar >= fare + W.BallerTipFor(r) then
 				ballerAward(r)
@@ -2206,10 +2707,18 @@ local function countPaid(r)
 			end
 		end
 		W.Safe("glow forecast", Mod.rideGlow, r, fare) -- (2.9.0) GLOW UP: before the ride is saved below
-		if tipTrade then
-			if r == W.ride then fireRide(r) end -- (a forgotten ride stays forgotten: no "RIDE" for it)
+		if late then
+			r.unpaid = nil
+			W.CountLateTrip(tripOf(r))
+			W.Safe("milestones", W.CheckMilestones)
+		end
+		if tipTrade or late then
+			if r == W.ride then fireRide(r) end -- (a forgotten ride stays forgotten: no "RIDE" for it, here and for a part of its fare)
+		elseif called then
+			if W.ThankDriver then W.ThankDriver(r) end -- (at "done" no gold had been seen yet)
+			if r == W.ride then fireRide(r) end
 		elseif (RANK[r.state] or 0) >= RANK.arrived then advance(r, "done") else fireRide(r) end
-	else
+	elseif r == W.ride then
 		fireRide(r) -- part paid: the pay strip shows what is left
 	end
 	return true
@@ -2228,13 +2737,18 @@ local function riderTradeLine(a, b)
 	if not message then return end
 	local done = rawget(_G, "ERR_TRADE_COMPLETE")
 	if (done and message == done) or message == "Trade complete." then
+		-- (3.0.0: said after the window has shut, so under a trade that still stands open it is the last word on the one before)
+		if Mod.trade and not Mod.trade.over and now() <= (Mod.othersGold or 0) then return end
+		if Mod.othersTrade(r) or r.nextTrade == "other" then return end
+		Mod.lookAtGold(r, true)
+		Mod.wentThrough()
 		r.tradeDoneAt = now()
 		r.tradeComplete = true
 		r.tradeCompleteAt = clock()
 		if r == W.ride then persist(r) end
 		if r.moneyBefore and r.tradeClosedAt and now() - r.tradeClosedAt <= 5 then
 			-- the window closed first: count it now, or when the purse changes (3 s)
-			if not countPaid(r) then r.moneyUntil = now() + 3 end
+			if not countPaid(r) then waitForGold(r) end
 		end
 		return
 	end
@@ -2242,7 +2756,14 @@ local function riderTradeLine(a, b)
 		local v = rawget(_G, k)
 		if type(v) == "string" and v ~= "" and message == v then
 			r.tradeBothAt, r.tradeDoneAt, r.tradeComplete, r.tradeCompleteAt = nil, nil, nil, nil
-			if r.tradeClosedAt or not tradeShown() then r.moneyBefore, r.moneyUntil, r.tradeClosedAt = nil, nil, nil end
+			local t = Mod.trade
+			if t and t.back then -- (nothing was handed back in this one after all)
+				r.handed = (r.handed or 0) > t.back and r.handed - t.back or nil
+				t.back, t.got = nil, nil
+			end
+			if r.nextTrade and W.PayOnItsWay(r) then
+				r.nextTrade = "other" -- (3.0.0) this one did not go through, the one before did: its gold is still awaited
+			elseif r.tradeClosedAt or not tradeShown() then r.moneyBefore, r.moneyUntil, r.tradeClosedAt = nil, nil, nil end
 			if r == W.ride then persist(r) end
 			return
 		end
@@ -2252,10 +2773,15 @@ W.On("UI_INFO_MESSAGE", riderTradeLine)
 W.On("UI_ERROR_MESSAGE", riderTradeLine)
 
 W.On("TRADE_CLOSED", function()
+	local t = Mod.trade
+	if t then
+		t.over = true
+		if t.ours == false then Mod.othersGold = now() + 3 end -- (whether it went through is said only after this)
+	end
 	local r = payRide()
-	if not r or not r.moneyBefore then return end
+	if not r or not r.moneyBefore or r.nextTrade == "other" then return end
 	if tradeCompleted(r) then
-		r.moneyUntil = now() + 3 -- the purse may change just after the window closes
+		waitForGold(r) -- the purse may change just after the window closes
 		countPaid(r)
 		return
 	end
@@ -2265,6 +2791,7 @@ W.On("TRADE_CLOSED", function()
 	W.After(5, function()
 		-- no "Trade complete." in 5 s: it didn't go through
 		if r.tradeClosedAt == closedAt and not tradeCompleted(r) and not (r.moneyUntil and now() <= r.moneyUntil) then
+			W.Log("mypay.trade", "closed-and-not-completed", r.driverKey)
 			r.moneyBefore, r.moneyUntil, r.tradeClosedAt, r.tradeComplete, r.tradeCompleteAt = nil, nil, nil, nil, nil
 			if r == W.ride then persist(r) end
 		end
@@ -2274,7 +2801,15 @@ end)
 W.On("PLAYER_MONEY", function()
 	local r = payRide()
 	if not r or not r.moneyBefore then return end
-	if not (tradeCompleted(r) or (r.moneyUntil and now() <= r.moneyUntil)) then return end
+	if not (tradeCompleted(r) or (r.moneyUntil and now() <= r.moneyUntil)) then
+		-- (3.0.0) the trade before this one was with nobody of the ride, and its gold goes only now: this trade counts from here on
+		local t, m = Mod.trade, money()
+		if m and t and not t.over and now() <= (Mod.othersGold or 0) and m < r.moneyBefore then
+			r.moneyBefore = m
+			if r == W.ride then persist(r) end
+		end
+		return
+	end
 	countPaid(r)
 end)
 
@@ -2335,7 +2870,7 @@ function W.FareLeft()
 	return math.max(0, fare - paid), paid
 end
 
--- After a /reload: the ride saved in W.db.ride, if under way and under 10 min old (2.3.0: or paid, failed, within 30 min of paying).
+-- After a /reload: the ride saved in W.db.ride, if under way and under 10 min old (or paid, failed, within 30 min of paying).
 -- A request nobody has accepted yet only within NETK.ASK_MAX_AGE: a later login asks for nothing by itself.
 local function restoreRide()
 	local s = W.db and W.db.ride
@@ -2348,28 +2883,34 @@ local function restoreRide()
 		W.db.ride = nil -- a ride left open for over 2 hours: gone, silently
 		return
 	end
-	local since = clock() - (num(s.paidAt) or -1e9) -- (2.3.0: a paid ride that failed may ask for a raincheck for 30 min)
+	local since = clock() - (num(s.paidAt) or -1e9) -- (a paid ride that failed is remembered for 30 min: the gold was given)
 	local keep = state ~= nil and rideId(s.id) and str(s.driverKey) and ((ENDED[state] and state ~= "done" and s.paid and since >= 0 and since < 1800)
 		or (age >= 0 and age < (state == "requesting" and NETK.ASK_MAX_AGE or NETK.RESTORE_MAX_AGE) and ((RANK[state] ~= nil and state ~= "done") or (state == "done" and not s.rated and not s.unpaid))))
-	if not keep then
+	-- (3.0.0) over and unpaid: the rider is done with it and sees nothing of it, but its fare may still come
+	local late = not keep and lateFare(s)
+	if not keep and not late then
 		W.db.ride = nil
 		return
 	end
 	local r = {}
 	for _, k in ipairs(SAVED) do r[k] = s[k] end
+	if late then
+		tipRide = r
+		return
+	end
 	r.at, r.changed, r.resent, r.addr = now(), now(), r.state ~= "requesting", r.addr or r.driver
-	r.restored = true
+	r.restored, r.oldBox = true, r.state == "portal" or nil
 	if type(r.mates) ~= "table" or r.mateGap then r.mateGap = true end -- (2.9.23: nobody can say any more who was in the group)
 	if (RANK[r.state] or 0) >= RANK.accepted then r.acceptedAt = now() end -- (acceptedAt is not saved: the driver's live G is believed again after a reload)
-	for _, f in ipairs({ "paidAt", "endedAt" }) do if num(r[f]) then noteTime(r, f, num(r[f])) end end -- (2.3.0)
 	W.ride = r
 	if r.inviter and r.inviter ~= r.driverKey and not Mod.rideTeam(r, r.inviter) then r.inviter = nil end -- (2.9.6: saved by an older Wuber)
+	Mod.oldInvite(r)
 	if r.guildRide and landed(r) then guildWait(r) end -- (2.8.2) the guild ride's wait on the pay card starts again
 	if r.baller and not r.ballerPaid and num(r.ballerTipUntil) then armTipWindow(r, num(r.ballerTipUntil)) end -- (2.8.2) and the BALLER tip's
-	if r.moneyBefore and r.tradeComplete and not r.paid then
+	if r.moneyBefore and r.tradeComplete and (not r.paid or r.handed) then
 		local completeAge = clock() - (num(r.tradeCompleteAt) or 0)
 		if completeAge >= 0 and completeAge <= 120 then
-			if not countPaid(r) then r.moneyUntil = now() + 3 end
+			if not countPaid(r) then waitForGold(r) end
 		end
 	end
 	fireRide(r)
@@ -2391,20 +2932,34 @@ do
 	-- new riders; a paused one is skipped), for the booked place, at or under the rider's cap (the plan was made up to a
 	-- minute ago; a later driver may have moved or raised the price since)
 	-- (the one reader of the driver table here: Net.DriverList's open list, which already leaves out a told row)
-	local function openFor(place, cap, busyToo)
-		local all = W.DriverList and W.DriverList.OpenFor and W.DriverList.OpenFor(place, cap, busyToo) or {}
-		if not all[1] or not W.AlreadyAt(place) then return all end
-		local far = {} -- (2.9.31) a rider in that zone already: the drivers who are not beside them
-		for _, d in ipairs(all) do if not W.AlreadyAt(d.dest, d) then far[#far + 1] = d end end
-		return far[1] and far or all
+	-- (3.0.0) and only whom the rider can pay; second the least that one of the others costs
+	local function openFor(place, cap, busyToo, houseMax)
+		if not (W.DriverList and W.DriverList.OpenFor) then return {} end
+		local all, far = W.DriverList.OpenFor(place, cap, busyToo, houseMax), {}
+		if all[1] and W.AlreadyAt(place) then -- (3.0.0) a rider in that zone already: the drivers who are not beside them
+			for _, d in ipairs(all) do if not W.AlreadyAt(d.dest, d) then far[#far + 1] = d end end
+		end
+		return W.DriverList.WithinPurse(far[1] and far or all)
+	end
+
+	-- the same for the booking under way. (3.0.0) One that began with a click on "On the house" (booking.house) asks only the drivers who give
+	-- this rider a guild ride at that moment: what anybody else asks for, the rider has not read.
+	local function openNow(busyToo)
+		local all = openFor(booking.place, booking.maxCopper, busyToo, booking.houseMax)
+		if not booking.house then return all end
+		local out = {}
+		for _, d in ipairs(all) do if W.GuildRideWith(d) then out[#out + 1] = d end end
+		return out
 	end
 
 	local function pickOf(d)
-		return { key = d.key, name = d.name, price = d.price, addr = d.addr or d.name, fav = (W.IsFav and W.IsFav(d.key)) == true, driver = d }
+		return { key = d.key, name = d.name, price = d.price, addr = d.addr or d.name, fav = (W.IsFav and W.IsFav(d.key)) == true,
+			quiet = (W.DriverList and W.DriverList.Quiet and W.DriverList.Quiet(d)) or nil, -- (3.0.0) a very low fare: in no headline
+			driver = d }
 	end
 
 	local function stillOffered(key)
-		for _, d in ipairs(openFor(booking.place, booking.maxCopper, true)) do
+		for _, d in ipairs(openNow(true)) do
 			if d.key == key then return true end
 		end
 		return false
@@ -2418,7 +2973,7 @@ do
 		if W.net.heard <= (booking.heardCount or 0) then return false end
 		local asked = {}
 		for _, e in ipairs(booking.list) do asked[e.key] = true end
-		for _, d in ipairs(openFor(booking.place, booking.maxCopper)) do
+		for _, d in ipairs(openNow()) do
 			if booking.more >= NETK.BOOK_MAX then break end
 			if not asked[d.key] then
 				booking.list[#booking.list + 1] = pickOf(d)
@@ -2435,7 +2990,7 @@ do
 			local entry = booking.list[booking.index]
 			booking.asking = entry
 			W.ride = nil
-			local r = stillOffered(entry.key) and W.RequestRide(entry.key) or nil
+			local r = stillOffered(entry.key) and W.RequestRide(entry.key, booking.house and 0 or booking.maxCopper) or nil
 			if r then
 				booking.rideId = r.id
 				local myToken, myId = token, r.id
@@ -2457,6 +3012,7 @@ do
 	bookingAdvanceOrEnd = function(r, endState, reason)
 		if r and r.driverKey then
 			booking.movedOn[r.driverKey] = now()
+			Mod.turnDown(r.driverKey)
 			if endState == "declined" then
 				booking.declined[#booking.declined + 1] = { key = r.driverKey, name = r.driver, reason = reason }
 				booking.declinedKeys[r.driverKey] = reason
@@ -2472,26 +3028,40 @@ do
 		finish(r, endState, reason)
 	end
 
-	function W.Booking.Plan(place, maxCopper)
+	-- houseMax (3.0.0): the limit for the usual fare of who gives this rider the ride on the house (DL.OpenFor); nobody pays it. A yes
+	-- of theirs at a fare over maxCopper is not taken either (heardAccept).
+	function W.Booking.Plan(place, maxCopper, houseMax)
 		local cap = maxCopper ~= nil and num(maxCopper) or nil
-		local all = openFor(place, cap)
+		local all, need = openFor(place, cap, nil, houseMax)
 		local picks = {}
 		local limit = math.min(#all, NETK.BOOK_MAX)
 		for i = 1, limit do
 			picks[i] = pickOf(all[i])
 		end
-		return { place = place, maxCopper = cap, drivers = picks, count = #all }
+		return { place = place, maxCopper = cap, drivers = picks, count = #all, need = need }
 	end
 
-	function W.Booking.Start(place, maxCopper)
-		if W.net and W.net.cantSend then return nil, "nonet" end
+	-- (3.0.0) the drivers of a booking on the house: the one the button named (by whom the click's whisper went), then the others there
+	local function houseList(first)
+		local list = {}
+		for _, d in ipairs(openNow(true)) do if d.key == first then list[1] = pickOf(d) end end
+		for _, d in ipairs(openNow()) do
+			if d.key ~= first and #list < NETK.BOOK_MAX then list[#list + 1] = pickOf(d) end
+		end
+		return list
+	end
+
+	-- house (3.0.0): the driver whom a button "On the house" named; then no fare and no limit counts (openNow)
+	function W.Booking.Start(place, maxCopper, house, houseMax)
+		if W.net and W.net.cantSend or W.ListenOnly() then return nil, "nonet" end
 		if W.RideActive() or booking.active then return nil, "active" end
 		local here = W.AlreadyAt(place, true)
 		if here then return nil, "here", here end
-		local plan = W.Booking.Plan(place, maxCopper)
-		booking.place = place
+		local plan = W.Booking.Plan(place, maxCopper, houseMax)
+		booking.place, booking.houseMax = place, houseMax
 		booking.maxCopper = plan.maxCopper
-		booking.list = plan.drivers
+		booking.house = house ~= nil
+		booking.list = house and houseList(house) or plan.drivers
 		booking.index, booking.more, booking.heardCount = 0, 0, W.net.heard
 		booking.asking = nil
 		booking.declined = {}
@@ -2500,9 +3070,9 @@ do
 		booking.accepted = nil
 		booking.lateInvite = false
 		booking.rideId = nil
-		if #plan.drivers == 0 then
+		if #booking.list == 0 then
 			bookingStop("nobody")
-			return nil, "nobody"
+			return nil, plan.need and not booking.house and "purse" or "nobody"
 		end
 		booking.active = true
 		booking.status = "asking"
@@ -2534,5 +3104,4 @@ do
 	end
 end
 
-Mod.rideTimes = rideTimes
 Mod.heardAccept, Mod.heardDecline, Mod.heardQueue, Mod.heardStage, Mod.restoreRide = heardAccept, heardDecline, heardQueue, heardStage, restoreRide

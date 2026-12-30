@@ -123,7 +123,8 @@ test("living default: a player who never opens the skin setting sees exactly wha
 		eq(Th.activeTheme, case.theme, case.name .. ": active look after 60 s")
 		eq(W.db.theme, case.theme, case.name .. ": saved look")
 		for k, v in pairs(Th.THEMES[case.theme].c) do
-			same(Th.C[k], v, case.name .. ": T.C." .. tostring(k))
+			-- (3.0.0) on the glass the grey words are lighter, so that they read there (tests/v3_foundation/glass_table_test.lua)
+			if k ~= "muted" or not Th.GlassWindow() then same(Th.C[k], v, case.name .. ": T.C." .. tostring(k)) end
 		end
 		local M, P = W.FX.Motion.Stats(), W.FX.Particles.Stats()
 		eq(M.registered, 0, case.name .. ": no motion registered")
@@ -139,6 +140,7 @@ end)
 test("living default: every legacy theme paints the same T.C as its table says", function()
 	local w = T.newWorld()
 	local c = client(w)
+	c.W.db.firstOpen = nil -- (the window opens by itself at a new player's first login: tests/v3_first_open/; here it stays shut)
 	T.settle(w)
 	local Th = c.W.Theme
 	for _, id in ipairs(LEGACY) do

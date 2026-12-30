@@ -118,11 +118,11 @@ test("stay_card: waiting room shows immediately with live BusyZones count and hi
 	ok(hasText(d, "It can take a while. That is normal."), "waiting room shown immediately when open and empty")
 	ok(not hasText(d, "Waiting for riders"), "Waiting for riders replaced by waiting room")
 
-	-- Live BusyZones asks appear immediately (via BusyZones line, not duplicated in StayLine)
+	-- Live BusyZones asks appear immediately (in the header, not said again in the waiting room)
 	d.W.BusyZones.Summary = function() return { riders = 3, asking = 3, checking = 0, zones = {} } end
 	d.W.Driver.RefreshNow()
 	w:advance(0.1)
-	ok(hasText(d, "3 riders asked for a summon in the last 10 minutes"), "live count line shown")
+	ok(hasText(d, "3 riders asked for a ride in the last 10 minutes"), "live count line shown")
 	ok(not hasText(d, "looked in the last"), "not duplicated in StayLine")
 
 	-- A rider arrives, hiding the waiting room; then rider leaves, waiting room returns
@@ -134,7 +134,7 @@ test("stay_card: waiting room shows immediately with live BusyZones count and hi
 	d.W.Driver.RefreshNow()
 	w:advance(0.1)
 	ok(hasText(d, "It can take a while. That is normal."), "waiting room returns when queue empties")
-	ok(hasText(d, "3 riders asked for a summon in the last 10 minutes"), "live count line still shown")
+	ok(hasText(d, "3 riders asked for a ride in the last 10 minutes"), "live count line still shown")
 
 	T.clean(w)
 end)
@@ -174,8 +174,8 @@ test("stay_card: Close shows busy hour line, closes on 1 click, Just 10 more min
 	d.W.Driver.RefreshNow()
 	w:advance(0.1)
 	ok(hasText(d, "Nobody this time. Thanks for staying."), "0-rider summary shown")
-	local closeBtn = findBtn(d, "Close")
-	ok(closeBtn and closeBtn:IsShown(), "Close button shown on summary")
+	local closeBtn = findBtn(d, "Stop driving")
+	ok(closeBtn and closeBtn:IsShown(), "Stop driving button shown on summary")
 
 	-- Click Another ten, log 2 rides for 1g 60s, advance 10 min -> 2-rider summary
 	local anotherBtn = findBtn(d, "Another ten")

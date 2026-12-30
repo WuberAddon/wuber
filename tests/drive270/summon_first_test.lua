@@ -1,6 +1,6 @@
--- One Warlock and two clickers with "Take the next rider while one is on the way" on: a summon that can go right now goes before the
--- trade of the rider who just landed and before a long thank-you, so the queue does not stand still. The money stays in sight and
--- keeps its turn. Loaded by tests/run.lua with its helper table T.
+-- One Warlock and two clickers: a summon that can go right now goes before the trade of a rider who landed and before any whisper that
+-- does not fit beside it, so the queue does not stand still, whatever an older Wuber saved about the next rider (3.0.0). The
+-- money stays in sight and has its turn while the portal is up. Loaded by tests/run.lua with its helper table T.
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 
@@ -10,8 +10,8 @@ local SPOT, FAR = "Undercity", "Orgrimmar"
 
 local function key(name) return (name:lower():gsub("[%s%-]+", " ")) end
 
--- Ana drives alone with two clickers; Dan and Eve are in the group and far away. on: her switch (default true).
-local function setup(on)
+-- Ana drives alone with two clickers; Dan and Eve are in the group and far away. saved: what an older Wuber saved about the next rider.
+local function setup(saved)
 	local w = H.NewWorld({})
 	w.helperEvents = false -- (recorded in the game: a click on a portal sends no spell event to anybody)
 	local ana = w:addClient(ANA, { spot = SPOT, class = "WARLOCK", shards = 10, saved = { Wuber = { chars = { [key(ANA)] = {
@@ -21,7 +21,7 @@ local function setup(on)
 	w:group({ ANA, BOB, CAM, DAN, EVE })
 	w:advance(1)
 	ana.W.Drive.SetOpen(true)
-	ana.W.Drive.SetOpt("takeNextRider", on ~= false)
+	ana.W.Drive.opts().takeNextRider = saved
 	w:advance(3)
 	for _, n in ipairs({ DAN, EVE }) do ana.W.Drive.Do("ADD", n) w:advance(0.5) end
 	w:advance(1)
@@ -56,7 +56,7 @@ local function danPays(w, ana, DR, accept)
 	local dan = w:player(DAN)
 	for _ = 1, 40 do if dan.trade then break end w:advance(0.25) end
 	ok(dan.trade, "Wuber opened the trade")
-	w:typeTradeMoney(dan, 0, 50, 0)
+	w:typeTradeMoney(dan, 1, 0, 0)
 	if accept then w:tradeAccept(dan) end
 	w:advance(0.1)
 	ok(DR.trade and DR.trade.ready, "the fare is in the window")
@@ -69,18 +69,18 @@ test("summon first: a rider landed and has the fare in the window Wuber opened: 
 	local p = DR.Plan()
 	eq(p.title, "Summon Eve", "the queue goes on")
 	eq(p.type, "macro") ok(p.macrotext:find("/cast ", 1, true), p.macrotext)
-	ok(p.sub:find("Dan offers 50s", 1, true), "the money stays in sight: " .. p.sub)
+	ok(p.sub:find("Dan offers 1g", 1, true), "the money stays in sight: " .. p.sub)
 	eq(p.acceptTrade, DR.trade, "the sound of a right amount still plays")
 	local Rows = ana.W.Driver
-	eq(select(2, Rows.Describe(c)), "owes 50s", "the row says what is owed")
+	eq(select(2, Rows.Describe(c)), "owes 1g", "the row says what is owed")
 	press(ana)
 	w:advance(0.3)
 	eq(w.casts, 2, "Eve's summon runs")
 	p = DR.Plan()
-	eq(p.title, "Accept 50s from Dan", "the trade is next, while the portal opens") eq(p.type, "click")
+	eq(p.title, "Accept 1g from Dan", "the trade is next, while the portal opens") eq(p.type, "click")
 	press(ana)
 	w:advance(1)
-	eq(c.state, "paid") eq(c.paid, 5000, "paid once, the whole fare")
+	eq(c.state, "paid") eq(c.paid, 10000, "paid once, the whole fare")
 	ok(w:player(DAN).group, "Wuber took nobody out of the group")
 	w:advance(1)
 	clicks(w)
@@ -89,40 +89,45 @@ test("summon first: a rider landed and has the fare in the window Wuber opened: 
 	T.clean(w)
 end)
 
--- (DR.turnLine: "Bea summons Eve" on this button; Bea's window is asked about it when no cast comes)
-test("summon first: a line about somebody else's turn does not outlive the summon that goes first here", function()
+test("summon first: a button that summons says of no other Warlock that they do: that line is forgotten, nobody is asked about it", function()
 	local w, ana, DR = setup()
 	landDan(w, ana, DR)
-	danPays(w, ana, DR, true)
-	DR.turnLine = { c = DR.customers[key(EVE)], who = key(BOB), at = w.time, wait = 10 } -- (what the button said a moment ago)
+	danPays(w, ana, DR)
+	DR.turnLine = { c = DR.customers[key(EVE)], who = "bea jones", at = 0, wait = 10 }
 	eq(DR.Plan().title, "Summon Eve")
-	eq(DR.turnLine, nil, "nobody is asked for a summon this button offers itself")
+	eq(DR.turnLine, nil, "forgotten")
 	T.clean(w)
 end)
 
-test("summon first: the setting off: the trade is accepted first, as before", function()
+test("summon first: an old saved off: the summon first all the same; with nobody else to summon the button waits for the trade", function()
 	local w, ana, DR = setup(false)
 	landDan(w, ana, DR)
 	danPays(w, ana, DR)
-	eq(DR.Plan().title, "Accept 50s from Dan")
+	eq(DR.Plan().title, "Summon Eve")
+	DR.Do("REMOVE", EVE)
+	w:player(EVE).online = false
+	w:rosterChanged(w:player(EVE).group)
+	w:advance(0.5)
+	eq(DR.Plan().title, "Accept 1g from Dan")
 	press(ana)
 	eq(DR.Plan().title, "Waiting for Dan to accept", "and the button waits for him")
 	T.clean(w)
 end)
 
-test("summon first: a rider who opens the trade window themselves is served at once", function()
+test("summon first: a rider who opens the trade window themselves is served while the next one's portal is up", function()
 	local w, ana, DR = setup()
 	DR.SetOpt("autoTrade", false)
 	landDan(w, ana, DR)
 	ok(w:openTrade(w:player(DAN), w:player(ANA)), "Dan opens it")
-	w:typeTradeMoney(w:player(DAN), 0, 50, 0)
+	w:typeTradeMoney(w:player(DAN), 1, 0, 0)
 	w:advance(0.1)
-	eq(DR.Plan().title, "Accept 50s from Dan")
-	-- Ana has accepted, the rest is Dan's: the button does not wait for him
-	press(ana)
+	local p = DR.Plan()
+	eq(p.title, "Summon Eve") ok(p.sub:find("Dan offers 1g", 1, true), p.sub)
+	-- Ana accepts by hand: the rest is Dan's
+	w:tradeAccept(w:player(ANA))
 	w:advance(0.1)
 	eq(DR.trade.mine, 1)
-	local p = DR.Plan()
+	p = DR.Plan()
 	eq(p.title, "Summon Eve") ok(p.sub:find("Waiting for Dan to accept", 1, true), p.sub)
 	press(ana)
 	w:advance(0.3)
@@ -134,7 +139,7 @@ test("summon first: a rider who opens the trade window themselves is served at o
 	T.clean(w)
 end)
 
-test("summon first: who landed 30 seconds ago goes first again", function()
+test("summon first: who landed 30 seconds ago still waits for the cast, and is served while it runs", function()
 	local w, ana, DR = setup()
 	local c = landDan(w, ana, DR)
 	danPays(w, ana, DR)
@@ -142,7 +147,10 @@ test("summon first: who landed 30 seconds ago goes first again", function()
 	w:advance(29 - (ana.W.Now() - c.arrivedAt))
 	eq(DR.Plan().title, "Summon Eve", "29 s")
 	w:advance(1.5)
-	eq(DR.Plan().title, "Accept 50s from Dan", "30 s: Dan has waited long enough")
+	eq(DR.Plan().title, "Summon Eve", "30 s")
+	press(ana)
+	w:advance(0.3)
+	eq(DR.Plan().title, "Accept 1g from Dan")
 	T.clean(w)
 end)
 
@@ -154,21 +162,21 @@ test("summon first: no summon can go right now: the trade is offered at once", f
 	local real = { SummonTrouble = DR.SummonTrouble, Shards = DR.Shards, CrewHold = DR.CrewHold }
 	for _, kind in ipairs({ "cooldown", "mana", "clickers", "moving" }) do
 		DR.SummonTrouble = function() return kind, 1 end -- stub: what the game says stands in the way
-		eq(DR.Plan().title, "Accept 50s from Dan", kind)
+		eq(DR.Plan().title, "Accept 1g from Dan", kind)
 	end
 	DR.SummonTrouble = function() return "mounted" end -- stub: (the same click gets off the mount)
 	eq(DR.Plan().title, "Summon Eve", "on a mount")
 	DR.SummonTrouble = real.SummonTrouble
 	DR.Shards = function() return 0 end -- stub: no Soul Shard left
-	eq(DR.Plan().title, "Accept 50s from Dan", "no Soul Shard")
+	eq(DR.Plan().title, "Accept 1g from Dan", "no Soul Shard")
 	DR.Shards = real.Shards
 	DR.CrewHold = function() return true end -- stub: the clickers are not there
-	eq(DR.Plan().title, "Accept 50s from Dan", "no clickers")
+	eq(DR.Plan().title, "Accept 1g from Dan", "no clickers")
 	DR.CrewHold = real.CrewHold
 	w:player(EVE).online = false
 	w:rosterChanged(w:player(EVE).group)
 	w:advance(0.5)
-	eq(DR.Plan().title, "Accept 50s from Dan", "the next rider is offline")
+	eq(DR.Plan().title, "Accept 1g from Dan", "the next rider is offline")
 	T.clean(w)
 end)
 
@@ -180,36 +188,37 @@ test("summon first: a thank-you too long to share the click waits for the portal
 		DR.Text = function(kind, c) if kind == "thanks" then return long end return text(kind, c) end -- stub: the driver's own long words
 		DR.SetOpt("autoTrade", false)
 		landDan(w, ana, DR)
-		DR.Do("PAID", DAN, 5000)
+		DR.Do("PAID", DAN, 10000)
 		w:advance(0.2)
 		eq(DR.customers[key(DAN)].state, "paid")
-		if on then
-			eq(DR.Plan().title, "Summon Eve")
-			ok(not DR.Plan().macrotext:find(long, 1, true), "no room for both")
-			press(ana)
-			w:advance(0.3)
-			eq(w.casts, 2)
-			local p = DR.Plan()
-			eq(p.title, "Summoning Eve") ok(p.sub:find("also Thank Dan", 1, true), p.sub)
-			ok(p.macrotext:find(long, 1, true), "the thank-you is this click's")
-			press(ana)
-			w:advance(0.3)
-			eq(DR.customers[key(DAN)].thanked or DR.customers[key(DAN)].state == "done", true, "Dan was thanked")
-		else
-			eq(DR.Plan().title, "Thank Dan", "off: as before")
-		end
+		eq(DR.Plan().title, "Summon Eve")
+		ok(not DR.Plan().macrotext:find(long, 1, true), "no room for both")
+		press(ana)
+		w:advance(0.3)
+		eq(w.casts, 2)
+		local p = DR.Plan()
+		eq(p.title, "Summoning Eve") ok(p.sub:find("also Thank Dan", 1, true), p.sub)
+		ok(p.macrotext:find(long, 1, true), "the thank-you is this click's")
+		press(ana)
+		w:advance(0.3)
+		eq(DR.customers[key(DAN)].thanked or DR.customers[key(DAN)].state == "done", true, "Dan was thanked")
 		T.clean(w)
 	end
 end)
 
-test("summon first: a whisper somebody far away waits for keeps its place before the summon", function()
+test("summon first: a whisper somebody far away waits for has its click while the portal opens", function()
 	for _, kind in ipairs({ "offer", "where" }) do
-		local w, _, DR = setup()
+		local w, ana, DR = setup()
 		local fay = { name = "Fay Reed", key = key("Fay Reed"), state = "invited" }
 		DR.Pending = function() return { { c = fay, kind = kind } } end -- stub: one whisper is due, long enough to fill the macro
 		DR.Text = function(k) return k == kind and ("words "):rep(35) or k end -- stub: its words
 		local p = DR.Plan()
-		eq(p.summon, nil, kind) ok(p.macrotext:find("/w Fay%-Reed words"), p.macrotext)
+		eq(p.title, "Summon Dan", kind) ok(not p.macrotext:find("/w Fay%-Reed words"), p.macrotext)
+		press(ana)
+		w:advance(0.3)
+		eq(w.casts, 1)
+		p = DR.Plan()
+		ok(p.macrotext:find("/w Fay%-Reed words"), p.macrotext)
 		T.clean(w)
 	end
 end)
@@ -218,9 +227,9 @@ test("summon first: with a landed rider's trade open the summon is cast on the n
 	local w, ana, DR = setup()
 	local c = landDan(w, ana, DR)
 	-- a customer price of their own: the fare is this ride's, not the driver's price of the moment
-	eq(DR.Due(c), 5000)
+	eq(DR.Due(c), 10000)
 	danPays(w, ana, DR)
-	ana.W.Drive.SetPrice(9900)
+	ana.W.Drive.SetPrice(19900)
 	w:advance(0.2)
 	local p = DR.Plan()
 	eq(p.title, "Summon Eve")
@@ -233,12 +242,12 @@ test("summon first: with a landed rider's trade open the summon is cast on the n
 	eq(DR.customers[key(EVE)].state, "summoning") eq(c.state, "arrived")
 	ok(w:player(DAN).trade, "Dan's trade is still open")
 	p = DR.Plan()
-	eq(p.title, "Accept 50s from Dan") eq(p.clickbutton, ana.env.TradeFrameTradeButton) eq(p.acceptMin, 5000)
+	eq(p.title, "Accept 1g from Dan") eq(p.clickbutton, ana.env.TradeFrameTradeButton) eq(p.acceptMin, 10000)
 	local had = w:player(ANA).money
 	press(ana)
 	w:tradeAccept(w:player(DAN))
 	w:advance(1.5)
-	eq(w:player(ANA).money - had, 5000, "the gold came") eq(c.paid, 5000) eq(c.state, "paid")
+	eq(w:player(ANA).money - had, 10000, "the gold came") eq(c.paid, 10000) eq(c.state, "paid")
 	eq(DR.Due(c), 0)
 	T.clean(w)
 end)
@@ -255,9 +264,9 @@ test("summon first: too little gold is never offered for accepting, before or af
 	w:advance(0.3)
 	eq(w.rituals[ANA].target.name, EVE)
 	local p = DR.Plan()
-	eq(p.acceptTrade, nil) ok(p.type ~= "click", "no click takes 20s for 50s")
-	w:typeTradeMoney(dan, 0, 50, 0)
+	eq(p.acceptTrade, nil) ok(p.type ~= "click", "no click takes 20s for 1g")
+	w:typeTradeMoney(dan, 1, 0, 0)
 	w:advance(0.1)
-	eq(DR.Plan().title, "Accept 50s from Dan", "the whole fare: now")
+	eq(DR.Plan().title, "Accept 1g from Dan", "the whole fare: now")
 	T.clean(w)
 end)

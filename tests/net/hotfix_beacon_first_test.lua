@@ -248,15 +248,14 @@ test("hotfix 01 (b): driver who goes busy, mid-summon, or back to open stays lis
 	ok(r.W.drivers[key] ~= nil, "driver listed")
 	eq(r.W.drivers[key].state, "open", "initial state is open")
 
-	d.W.Drive.SetOpt("takeNextRider", false) -- (off, one ride makes a driver busy)
-	local origBusy = d.W.Drive.Busy
-	d.W.Drive.Busy = function() return true end
+	local seats = d.W.Drive.FreeSeats
+	d.W.Drive.FreeSeats = function() return 0 end -- stub: the group is full
 	d.W.SendBeacon()
 	w:advance(6)
 	ok(r.W.drivers[key] ~= nil, "driver still listed while busy")
 	eq(r.W.drivers[key].state, "busy", "state updated to busy")
 
-	d.W.Drive.Busy = origBusy
+	d.W.Drive.FreeSeats = seats
 	d.W.SendBeacon()
 	w:advance(6)
 	ok(r.W.drivers[key] ~= nil, "driver still listed when back to open")

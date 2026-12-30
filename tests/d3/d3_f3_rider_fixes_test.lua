@@ -30,11 +30,11 @@ test("d3 f3: done: the time-saved line is whole on two lines and its strip grows
 	w:advance(3)
 	local s = r.W.UI.state.screens.done
 	local fs = s.saved
-	eq(fs.wuberText, "You saved about 14 min of flying · saved to your trips", "the words, all of them")
-	ok(fs.wuberWrapped == true, "it wraps instead of being cut")
+	eq(s.savedPill.words, "You saved about 14 min of flying · saved to your trips", "the words, all of them")
+	eq(fs.wuberText, (s.savedPill.words:gsub(" · ", "\n")), "too long for one line: its two halves stand under each other")
 	ok(H.truncation(fs, true) == nil, "nothing cut")
 	local p = R(s.savedPill)
-	eq(s.savedPill:GetHeight(), 48, "the strip is a line taller")
+	ok(s.savedPill:GetHeight() >= 2 * r.W.Theme.DrawnSize("sub") + 14, "the strip holds two lines: " .. s.savedPill:GetHeight())
 	local t = R(fs)
 	ok(t.l >= p.l - 0.5 and t.l + t.w <= p.l + p.w + 0.5 and t.b >= p.b - 0.5 and t.b + t.h <= p.b + p.h + 0.5, "the words stay inside the strip")
 	local f = R(s.flightPill)
@@ -44,22 +44,63 @@ test("d3 f3: done: the time-saved line is whole on two lines and its strip grows
 	T.clean(w)
 end)
 
-test("d3 f3: pay: the long line under the title wraps short of the rider dot, which stays (fix round)", function()
+test("d3 f3: pay: the line under the title is whole, long or short, and the page closes up under a short one", function()
 	local w, r = riderWithRide("arrived", {})
 	r.W.UI.Toggle(true)
 	w:advance(2)
 	r.W.UI.Show("found")
 	w:advance(3)
 	local s = r.W.UI.state.screens.found
-	eq(s.mode, "pay", "the pay look")
-	ok(s.sub:IsShown() and s.sub.wuberText:find("Welcome to Undercity", 1, true), "the line: " .. tostring(s.sub.wuberText))
-	eq(s.map.me:GetAlpha(), 1, "the dot stays: the line wraps instead")
-	-- the same look with a short line (a place with a short name) keeps the dot
-	r.W.ride.dest = "Rut"
+	ok(s.data.pay ~= nil, "the pay look")
+	r.W.ride.dest, r.W.ride.summoner = "Feathermoon Stronghold", "Bartholomewx Strongarm"
+	r.W.UI.Refresh(true)
+	w:advance(1)
+	ok(s.sub:IsShown() and s.sub.wuberText:find("Welcome to Feathermoon Stronghold", 1, true), "the line: " .. tostring(s.sub.wuberText))
+	ok(not s.sub:IsTruncated(), "whole")
+	local long = s.sub:GetHeight()
+	ok(s.card:GetTop() <= s.sub:GetBottom(), "the driver stands under it")
+	r.W.ride.dest, r.W.ride.summoner = "Rut", nil
 	r.W.UI.Refresh(true)
 	w:advance(1)
 	ok(s.sub.wuberText:find("Welcome to Rut", 1, true), "the short line: " .. tostring(s.sub.wuberText))
-	eq(s.map.me:GetAlpha(), 1, "the dot stays under a short line")
+	ok(not s.sub:IsTruncated() and s.sub:GetHeight() <= long, "whole, and no taller")
+	ok(s.sub:GetBottom() - s.card:GetTop() < 60, "and the driver came up with it")
+	T.clean(w)
+end)
+
+test("d3 f3: pay: two sentences under the title that do not fit side by side get a line each", function()
+	local w, r = riderWithRide("arrived", {})
+	r.W.UI.Toggle(true)
+	w:advance(2)
+	r.W.UI.Show("found")
+	w:advance(3)
+	local s = r.W.UI.state.screens.found
+	local function say(dest, by)
+		r.W.ride.dest, r.W.ride.summoner = dest, by
+		r.W.UI.Refresh(true)
+		w:advance(1)
+		ok(not s.sub:IsTruncated(), "whole: " .. tostring(s.sub.wuberText))
+		return s.sub.wuberText
+	end
+	local long = say("Feathermoon Stronghold", "Bob")
+	ok(long:find("Stronghold.\nSummoned by Bob", 1, true), "the second sentence starts its own line: " .. long)
+	local fits, room = r.W.Theme.FitWidth, s.sub:GetWidth()
+	local function under(text) -- every line it was given fits: no name stands alone on a line the game broke by itself
+		for part in text:gmatch("[^\n]+") do ok(fits(s.sub, part) <= room, "this line would break: " .. part) end
+	end
+	under(long)
+	-- (3.0.0: no "Step 5 of 5" in front, the five marks under the line say it)
+	local whole = "Welcome to Rut. Summoned by Bo."
+	eq(say("Rut", "Bo"), whole, "both fit: one line")
+	under(s.sub.wuberText)
+	eq(say("Undercity", nil), "Welcome to Undercity.", "one sentence, one line")
+	under(s.sub.wuberText)
+	-- a page a little too narrow for both: the second goes under the first
+	local own = s.sub.GetWidth
+	s.sub.GetWidth = function() return fits(s.sub, whole) - 1 end
+	local narrow = say("Rut", "Bo")
+	s.sub.GetWidth = own
+	eq(narrow, "Welcome to Rut.\nSummoned by Bo.", "they do not fit side by side: a line each")
 	T.clean(w)
 end)
 
@@ -81,7 +122,7 @@ test("d3 f3: trips: the Wrapped chip's right end stands on the cards' edge", fun
 	local tr = W.UI.trips
 	local chip = tr.wrapChip
 	ok(chip, "the chip exists")
-	local c = R(chip:GetParent())
+	local c = R(tr.body)
 	local k = R(chip)
 	local scale = k.w / chip:GetWidth() -- the shot's units per layout unit
 	local gap = (c.l + c.w - (k.l + k.w)) / scale	ok(math.abs(gap - W.Mod("UI.Kit").PAD) < 0.5, "the chip ends one page margin from the page's right edge, as the cards do: " .. tostring(gap))
@@ -104,7 +145,7 @@ test("d3 f3: settings > driving: the row title 'Group size' stays on one line; i
 	while row and row.titleText ~= "Group size" do row = row.GetParent and row:GetParent() or nil end
 	ok(row, "its row")
 	eq(row.title.paraLines, 1, "the title is one line")
-	eq(row.subText, "auto: 5, or 10 with a crew of 3+", "the caption is whole")
+	eq(row.subText, "Auto: 5, or 10 with a crew of 3+", "the caption is whole")
 	ok(row.sub and row.sub:IsShown(), "the caption is the row's second line")
 	T.clean(w)
 end)

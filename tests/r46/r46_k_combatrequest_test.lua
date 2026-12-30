@@ -1,5 +1,5 @@
 -- Round 46 k (HUNT-34): the Request button in a fight. In combat the card's Request pill reads
--- "Request summon · 50s (in combat: no whisper)" and its tooltip "Sends your request now...". A card opened during the
+-- "Summon me · 50s (in combat: no whisper)" and its tooltip "Sends your request now...". A card opened during the
 -- fight has no secure overlay over it, so the pill itself books (R goes, no whisper). A card that was already open when
 -- the fight began keeps the secure overlay over the pill (it cannot be hidden or moved in combat) with an empty macro:
 -- its click only said "Can't request in combat" and sent nothing. Now that click books too, with the same toast, once

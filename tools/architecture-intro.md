@@ -22,7 +22,7 @@ cannot prove). To change a screen, find its module in the map, read the module's
 | Layer | Folder | Job |
 |---|---|---|
 | Core | `Core/` | module registry, identity and constants, saved settings, event bus and helpers, stats, words, places, flight prices, times and paths, the monthly Wrapped recap numbers |
-| Net | `Net/` | the network: transport and budgets, beacons, requests, rides (rider side), raincheck, bounty, portal, favourites, discovery and gossip, community channels, outreach, inbox, the newer-version notice, `WuberAPI` and its provider hook |
+| Net | `Net/` | the network: transport and budgets, beacons, requests, rides (rider side), bounty, portal, favourites, discovery and gossip, community channels, outreach, inbox, the newer-version notice, `WuberAPI` and its provider hook |
 | Theme / FX | `Theme/`, `FX/` | palette, fonts, animation, widgets and forms; effects, celebratory moments (FX.Nameplates and FX.Emblem, the Pioneers' emblem, load last) |
 | UI | `UI/` (Kit, Toasts, Secure, Window, Moments, Coach, Phone, Minimap), `UI/Rider/`, `UI/Settings/`, `UI/Map/` | the rider's app: window and tabs, every rider screen, settings, the world-map pins |
 | Drive | `Drive/` | the driver engine (`W.Drive`, "DR"): queue, team, chat parsing, trade and payment, service, raid mode, log, the secure summon button, bell, commands. No screens |

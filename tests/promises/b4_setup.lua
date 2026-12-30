@@ -1,4 +1,4 @@
--- Promises about first-run setup (welcome + crew wizard) and the driver screen switcher.
+-- Promises about first-run setup (3.0.0: the crew setup, one page, is the Drive tab until there is a crew) and the driver screen switcher.
 -- Covers Wuber/UI/Driver/Wizard.lua, Build.lua, Screens.lua, State.lua (and Console.lua switcher).
 return function(Hunt)
 	local function DR(ctx) return ctx.W.Drive end
@@ -84,10 +84,7 @@ return function(Hunt)
 		openDrive(ctx)
 		ensureBase(ctx)
 		local drv = D(ctx)
-		local wel = drv.ui and drv.ui.welcome
-		if wel and wel:IsShown() and wel.go and ctx:visible(wel.go) then
-			clickObj(ctx, wel.go, "Set up driving")
-		else
+		if drv.Mode() ~= "setup" then
 			drv.ShowScreen("wizard")
 			ctx:note("open wizard screen")
 			ctx:advance(0.6)
@@ -99,47 +96,73 @@ return function(Hunt)
 		return w
 	end
 
+	-- "Who summons?" is there only while the captain chooses it (Settings, Advanced)
+	local function chooseCaster(ctx)
+		DR(ctx).SetOpt("chooseCaster", true)
+		ctx:note("Settings: Choose who summons, on")
+	end
+
+	-- the name box is on the Crew page
+	local function openCrew(ctx)
+		openDrive(ctx)
+		ensureBase(ctx)
+		D(ctx).ShowScreen("crew")
+		ctx:note("open the Crew page")
+		ctx:advance(0.8)
+		local c = D(ctx).ui and D(ctx).ui.subs and D(ctx).ui.subs.crew
+		if not (c and c.frame and c.frame:IsShown() and c.adder) then ctx:cannot("the Crew page did not open") end
+		return c
+	end
+	local function addByName(ctx, c, name, label)
+		if c.column and c.column.Reveal then c.column:Reveal(c.adder) ctx:advance(0.5) end
+		c.adder.field:SetText(name)
+		clickObj(ctx, c.adder.add, label)
+	end
+
 	local function freshCanWelcome(sit)
 		return sit.saved == nil or sit.saved == "fresh"
 	end
 
-	-- 1. Non-Warlock first-run welcome
+	-- 1. Non-Warlock first run
 	Hunt.promise{
-		id = "b4setup.welcome_non_warlock",
+		id = "b4setup.first_page_non_warlock",
 		area = "DriverSetup",
-		text = "A non-Warlock who is not set up sees the summoning-service welcome, and clicking 'Just help a friend's summons' keeps them there with a tip toast.",
-		source = "Wuber/UI/Driver/State.lua:288-291; Wuber/UI/Driver/Build.lua:759-763,795-798,812-829",
+		text = "A non-Warlock who is not set up sees one page: with nobody there it says that a Warlock is needed, its button fills in /invite, and the page is still there afterwards.",
+		source = "Wuber/UI/Driver/State.lua (D.Mode); Wuber/UI/Driver/Wizard.lua (the setup, one page)",
 		kind = "scenario",
-		needs = { role = "rider" },
+		needs = { role = "rider", group = "solo" },
 		when = freshCanWelcome,
 		check = function(ctx)
 			noCombat(ctx)
+			if ctx.me.player.class == "WARLOCK" then ctx:na("a Warlock") end
 			openDrive(ctx)
 			ensureBase(ctx)
 			local drv = D(ctx)
-			if drv.Mode() ~= "welcome" then
-				ctx:fail("A non-Warlock without a driver setup did not land on the welcome view.", "mode=" .. tostring(drv.Mode()))
+			if drv.Mode() ~= "setup" then
+				ctx:fail("A non-Warlock without a driver setup did not land on the setup.", "mode=" .. tostring(drv.Mode()))
 			end
-			local wel = drv.ui.welcome
-			if not (wel and wel:IsShown()) then
-				ctx:fail("The welcome frame is not shown on the Drive tab.")
+			if not (drv.ui.setup and drv.ui.setup:IsShown()) then
+				ctx:fail("The setup is not shown on the Drive tab.")
 			end
-			if not hasText(ctx, "Run a summoning service") then
-				ctx:fail("The non-Warlock welcome does not say 'Run a summoning service'.")
+			if not hasText(ctx, "You need a Warlock") then
+				ctx:fail("The setup does not tell a non-Warlock that a Warlock is needed.")
 			end
-			clickObj(ctx, wel.skip, "Just help a friend's summons")
-			if drv.Mode() ~= "welcome" or not wel:IsShown() then
-				ctx:fail("Clicking 'Just help a friend's summons' left the welcome view.")
+			clickObj(ctx, drv.ui.subs.wizard.main, "Invite a friend")
+			if UI(ctx).state.tab ~= "Drive" then
+				ctx:fail("'Invite a friend' left the Drive tab.", "tab=" .. tostring(UI(ctx).state.tab))
+			end
+			if drv.Mode() ~= "setup" or not drv.ui.setup:IsShown() then
+				ctx:fail("After 'Invite a friend' the setup is gone.")
 			end
 		end,
 	}
 
-	-- 2. Warlock first-run welcome in Advanced mode + skip
+	-- 2. Warlock first run in Advanced mode: the way back to the console
 	Hunt.promise{
-		id = "b4setup.welcome_warlock_skip",
+		id = "b4setup.first_page_warlock_back",
 		area = "DriverSetup",
-		text = "A fresh Warlock in Advanced mode sees 'Sell summons with Wuber', and clicking 'Just open the console' marks welcomed and opens the console.",
-		source = "Wuber/UI/Driver/State.lua:289-292; Wuber/UI/Driver/Build.lua:754-758,795-803",
+		text = "A fresh Warlock in Advanced mode sees 'You need 2 clickers', and clicking Back marks welcomed and opens the console.",
+		source = "Wuber/UI/Driver/State.lua (D.Mode); Wuber/UI/Driver/Wizard.lua (Back)",
 		kind = "scenario",
 		needs = { role = "warlock", saved = "fresh", group = "solo", ride = "none" },
 		check = function(ctx)
@@ -156,149 +179,121 @@ return function(Hunt)
 			openDrive(ctx)
 			ensureBase(ctx)
 			local drv = D(ctx)
-			if drv.Mode() ~= "welcome" then
-				ctx:fail("A fresh Warlock in Advanced mode did not see the welcome view.", "mode=" .. tostring(drv.Mode()))
+			if drv.Mode() ~= "setup" then
+				ctx:fail("A fresh Warlock in Advanced mode did not see the setup.", "mode=" .. tostring(drv.Mode()))
 			end
-			if not hasText(ctx, "Sell summons with Wuber") then
-				ctx:fail("The Warlock welcome does not say 'Sell summons with Wuber'.")
+			if not hasText(ctx, "You need 2 clickers") then
+				ctx:fail("The setup does not tell a Warlock on their own that two clickers are needed.")
 			end
-			clickObj(ctx, drv.ui.welcome.skip, "Just open the console")
+			clickObj(ctx, drv.ui.subs.wizard.back, "Back")
 			if c.welcomed ~= true then
-				ctx:fail("Clicking 'Just open the console' did not mark the character as welcomed.")
+				ctx:fail("Clicking Back did not mark the character as welcomed.")
 			end
 			if drv.Mode() ~= "console" or not (drv.ui.console and drv.ui.console:IsShown()) then
-				ctx:fail("Clicking 'Just open the console' did not switch to the Drive console.")
+				ctx:fail("Clicking Back did not switch to the Drive console.")
 			end
 		end,
 	}
 
-	-- 3. Wizard Step 1: non-Warlock has "Just me" disabled
+	-- 3. Nobody without a Warlock can start
 	Hunt.promise{
-		id = "b4setup.wizard_step1_non_warlock_solo_disabled",
+		id = "b4setup.non_warlock_never_starts_alone",
 		area = "DriverSetup",
-		text = "On Wizard Step 1 as a non-Warlock, the heading asks 'Who casts?', 'Just me' is disabled, and clicking it keeps Next inactive.",
-		source = "Wuber/UI/Driver/Wizard.lua:50-58,261-268,278-300,850",
+		text = "On the setup a non-Warlock with nobody there has no Start, and its button does not open the driver.",
+		source = "Wuber/UI/Driver/Wizard.lua (the one button)",
 		kind = "scenario",
-		needs = { role = "rider" },
+		needs = { role = "rider", group = "solo" },
 		when = freshCanWelcome,
 		check = function(ctx)
 			noCombat(ctx)
+			if ctx.me.player.class == "WARLOCK" then ctx:na("a Warlock") end
 			local w = openWizard(ctx)
-			if w.step ~= 1 then ctx:fail("Wizard did not open on Step 1.", "step=" .. tostring(w.step)) end
-			if not hasText(ctx, "Who casts%?") then
-				ctx:fail("Non-Warlock Wizard Step 1 does not ask 'Who casts?'.")
+			if hasText(ctx, "^Start$") then
+				ctx:fail("A non-Warlock without a Warlock sees Start.")
 			end
-			local solo = w.choices and w.choices[1]
-			if not (solo and solo.off == true) then
-				ctx:fail("'Just me' is not marked disabled for a non-Warlock.")
-			end
-			clickObj(ctx, solo, "Just me (disabled)")
-			if w.choice == "solo" then
-				ctx:fail("Clicking disabled 'Just me' selected solo for a non-Warlock.")
-			end
-			if w.next and w.next.inactive ~= true then
-				ctx:fail("Next is active even though no valid Step 1 choice is selected.")
+			clickObj(ctx, w.main, "the setup's button")
+			if DR(ctx).IsOpen() then
+				ctx:fail("The setup's button opened a driver who has nobody who can summon.")
 			end
 		end,
 	}
 
-	-- 4. Wizard Step 1: Warlock "Just me" skips Step 2 and Back from Step 3 returns to Step 1
+	-- 4. A Warlock alone: one button, and it does not open them without helpers
 	Hunt.promise{
-		id = "b4setup.wizard_solo_skips_step2",
+		id = "b4setup.warlock_alone_finds_helpers",
 		area = "DriverSetup",
-		text = "As a Warlock, picking 'Just me' on Step 1 skips Step 2 to Step 3, and clicking Back on Step 3 returns to Step 1.",
-		source = "Wuber/UI/Driver/Wizard.lua:777-789",
+		text = "On the setup a Warlock on their own has one button, 'Invite a friend', and nothing to choose: it fills in /invite and opens nobody.",
+		source = "Wuber/UI/Driver/Wizard.lua (the one button)",
+		kind = "scenario",
+		needs = { role = "warlock", saved = "fresh", group = "solo", ride = "none" },
+		check = function(ctx)
+			noCombat(ctx)
+			local w = openWizard(ctx)
+			if hasText(ctx, "Who summons") then
+				ctx:fail("The setup asks a Warlock who summons.")
+			end
+			if not hasText(ctx, "^Invite a friend$") then
+				ctx:fail("The setup of a Warlock on their own has no 'Invite a friend'.")
+			end
+			clickObj(ctx, w.main, "Invite a friend")
+			if UI(ctx).state.tab ~= "Drive" or DR(ctx).IsOpen() then
+				ctx:fail("'Invite a friend' left the setup or opened the driver.", "tab=" .. tostring(UI(ctx).state.tab))
+			end
+		end,
+	}
+
+	-- 5. Back from the setup opened again
+	Hunt.promise{
+		id = "b4setup.wizard_back_leaves",
+		area = "DriverSetup",
+		text = "Run the setup again: it is one page, and Back leaves it for the console.",
+		source = "Wuber/UI/Driver/Wizard.lua (Back)",
 		kind = "scenario",
 		needs = { role = "warlock" },
 		check = function(ctx)
 			noCombat(ctx)
+			if ctx.W.SetAdvanced then ctx.W.SetAdvanced(true) end
 			local w = openWizard(ctx)
-			clickObj(ctx, w.choices[1], "Just me")
-			if w.choice ~= "solo" then
-				ctx:fail("Clicking 'Just me' did not select solo.")
-			end
-			clickObj(ctx, w.next, "Next")
-			if w.step ~= 3 then
-				ctx:fail("Picking 'Just me' and clicking Next did not jump to Step 3.", "step=" .. tostring(w.step))
-			end
-			if not hasText(ctx, "Who summons%?") then
-				ctx:fail("Wizard Step 3 does not show 'Who summons?'.")
+			if w.step ~= 1 then
+				ctx:fail("The setup did not open on its one page.", "step=" .. tostring(w.step))
 			end
 			clickObj(ctx, w.back, "Back")
-			if w.step ~= 1 then
-				ctx:fail("Clicking Back from Step 3 after 'Just me' did not return to Step 1.", "step=" .. tostring(w.step))
+			if D(ctx).CurrentScreen() ~= "console" or D(ctx).Mode() ~= "console" then
+				ctx:fail("Clicking Back did not leave the setup.", "screen=" .. tostring(D(ctx).CurrentScreen()))
 			end
 		end,
 	}
 
-	-- 5. Wizard Step 2 -> Back -> Step 1 -> Back -> base view
+	-- 6. Crew page: Add by name refuses an empty or invalid name
 	Hunt.promise{
-		id = "b4setup.wizard_step2_back_to_step1",
+		id = "b4setup.bad_name_refused",
 		area = "DriverSetup",
-		text = "Picking friends on Step 1 goes to Step 2 ('Pick your crew'), Back returns to Step 1, and Back on Step 1 leaves the wizard.",
-		source = "Wuber/UI/Driver/Wizard.lua:777-790",
+		text = "On the Crew page, submitting an empty or invalid name in Add by name does not send an offer or list the name.",
+		source = "Wuber/UI/Driver/Wizard.lua (AddTyped); Wuber/UI/Driver/Crew.lua",
 		kind = "scenario",
 		needs = { role = "warlock" },
 		check = function(ctx)
 			noCombat(ctx)
-			local w = openWizard(ctx)
-			clickObj(ctx, w.choices[2], "My friends help")
-			clickObj(ctx, w.next, "Next")
-			if w.step ~= 2 then
-				ctx:fail("Clicking Next after 'My friends help' did not go to Step 2.", "step=" .. tostring(w.step))
+			local c = openCrew(ctx)
+			local function count() local n = 0 for _ in pairs(DR(ctx).offers or {}) do n = n + 1 end return n end
+			local before = count()
+			addByName(ctx, c, "", "Add (empty)")
+			if count() ~= before then
+				ctx:fail("Submitting an empty name sent a crew offer.")
 			end
-			if not hasText(ctx, "Pick your crew") then
-				ctx:fail("Wizard Step 2 does not show 'Pick your crew'.")
-			end
-			clickObj(ctx, w.back, "Back from Step 2")
-			if w.step ~= 1 then
-				ctx:fail("Clicking Back on Step 2 did not return to Step 1.", "step=" .. tostring(w.step))
-			end
-			clickObj(ctx, w.back, "Back from Step 1")
-			if D(ctx).CurrentScreen() ~= "console" then
-				ctx:fail("Clicking Back on Step 1 did not leave the wizard.", "screen=" .. tostring(D(ctx).CurrentScreen()))
-			end
-		end,
-	}
-
-	-- 6. Wizard Step 2: Add by name refuses empty or invalid name
-	Hunt.promise{
-		id = "b4setup.wizard_step2_bad_name_refused",
-		area = "DriverSetup",
-		text = "On Wizard Step 2, submitting an empty or invalid name in Add by name does not send an offer or list the name.",
-		source = "Wuber/UI/Driver/Wizard.lua:195-207,317-324",
-		kind = "scenario",
-		needs = { role = "warlock" },
-		check = function(ctx)
-			noCombat(ctx)
-			local w = openWizard(ctx)
-			clickObj(ctx, w.choices[2], "My friends help")
-			clickObj(ctx, w.next, "Next")
-			if w.step ~= 2 then ctx:cannot("did not reach Step 2") end
-			if w.scroll and w.scroll.ScrollTo then w.scroll:ScrollTo(9999, true) ctx:advance(0.2) end
-			w.adder.field:SetText("")
-			clickObj(ctx, w.adder.add, "Add (empty)")
-			if w.sent then
-				ctx:fail("Submitting an empty name marked Step 2 offers as sent.")
-			end
-			if w.scroll and w.scroll.ScrollTo then w.scroll:ScrollTo(9999, true) ctx:advance(0.2) end
-			w.adder.field:SetText("123")
-			clickObj(ctx, w.adder.add, "Add (invalid '123')")
-			if w.sent then
-				ctx:fail("Submitting an invalid name ('123') marked Step 2 offers as sent.")
-			end
-			if DR(ctx).offers and DR(ctx).offers["123"] then
+			addByName(ctx, c, "123", "Add (invalid '123')")
+			if count() ~= before or DR(ctx).offers and DR(ctx).offers["123"] then
 				ctx:fail("An invalid name ('123') created a crew offer.")
 			end
 		end,
 	}
 
-	-- 7. Wizard Step 2: Add by name with valid player sends offer and switches buttons
+	-- 7. Crew page: Add by name with a valid player sends an offer
 	Hunt.promise{
-		id = "b4setup.wizard_step2_add_by_name_sends_offer",
+		id = "b4setup.add_by_name_sends_offer",
 		area = "DriverSetup",
-		text = "On Wizard Step 2, adding a valid player name sends a crew offer, shows 'Waiting for ... to tap Yes', and reveals Next.",
-		source = "Wuber/UI/Driver/Wizard.lua:218-231,317-324,816-837",
+		text = "On the Crew page, adding a valid player name sends a crew offer and shows 'Waiting' under the name.",
+		source = "Wuber/UI/Driver/Wizard.lua (AddTyped, Person); Wuber/UI/Driver/Crew.lua",
 		kind = "scenario",
 		needs = { role = "warlock" },
 		check = function(ctx)
@@ -307,89 +302,81 @@ return function(Hunt)
 			if not ctx.w:player(targetName) then
 				ctx.w:addBot(targetName, { class = "MAGE", online = true })
 			end
-			local w = openWizard(ctx)
-			clickObj(ctx, w.choices[2], "My friends help")
-			clickObj(ctx, w.next, "Next")
-			if w.step ~= 2 then ctx:cannot("did not reach Step 2") end
-			if w.scroll and w.scroll.ScrollTo then w.scroll:ScrollTo(9999, true) ctx:advance(0.2) end
-			w.adder.field:SetText(targetName)
-			clickObj(ctx, w.adder.add, "Add " .. targetName)
+			local c = openCrew(ctx)
+			addByName(ctx, c, targetName, "Add " .. targetName)
 			local key = ctx.W.Key(targetName)
 			if not (DR(ctx).offers and DR(ctx).offers[key]) then
 				ctx:fail("Adding a valid player name did not record a crew offer.")
 			end
-			if not hasText(ctx, "Waiting for Bea to tap Yes") then
-				ctx:fail("Step 2 does not show 'Waiting for Bea to tap Yes' after adding Bea Jones.")
-			end
-			if not (w.next and w.next:IsShown()) then
-				ctx:fail("Next button did not appear after sending a crew offer on Step 2.")
+			if not hasText(ctx, "^Waiting$") then
+				ctx:fail("The Crew page does not say 'Waiting' after adding Bea Jones.")
 			end
 		end,
 	}
 
-	-- 8. Wizard Step 2: Send offers with nobody picked stays on Step 2; Skip for now advances to Step 3
+	-- 8. The setup takes nobody and opens nobody while helpers are missing
 	Hunt.promise{
-		id = "b4setup.wizard_step2_skip_and_empty_send",
+		id = "b4setup.no_start_with_nobody",
 		area = "DriverSetup",
-		text = "On Wizard Step 2 with nobody in the group, clicking 'Send offers' stays on Step 2, and clicking 'Skip for now' advances to Step 3.",
-		source = "Wuber/UI/Driver/Wizard.lua:328-348,740-744,784",
+		text = "On the setup with nobody in the group there is no Start, and its button takes nobody into the crew: riders see nothing until the helpers are there.",
+		source = "Wuber/UI/Driver/Wizard.lua (the one button)",
 		kind = "scenario",
 		needs = { role = "warlock", saved = "fresh", group = "solo", ride = "none" },
 		check = function(ctx)
 			noCombat(ctx)
 			local w = openWizard(ctx)
-			clickObj(ctx, w.choices[2], "My friends help")
-			clickObj(ctx, w.next, "Next")
-			if w.step ~= 2 then ctx:cannot("did not reach Step 2") end
-			if not (w.send and w.send:IsShown()) then
-				ctx:fail("'Send offers' button is not shown on Step 2 before offers are sent.")
+			if hasText(ctx, "^Start$") then
+				ctx:fail("A Warlock with nobody in the group sees Start.")
 			end
-			clickObj(ctx, w.send, "Send offers (empty)")
-			if w.step ~= 2 or w.sent then
-				ctx:fail("Clicking 'Send offers' with nobody picked advanced or marked sent.")
+			local before = #DR(ctx).Crew()
+			clickObj(ctx, w.main, "the setup's button")
+			if #DR(ctx).Crew() ~= before then
+				ctx:fail("The setup's button took somebody into the crew with nobody in the group.")
 			end
-			if not (w.skip and w.skip:IsShown()) then
-				ctx:fail("'Skip for now' is not shown on Step 2.")
-			end
-			clickObj(ctx, w.skip, "Skip for now")
-			if w.step ~= 3 then
-				ctx:fail("Clicking 'Skip for now' on Step 2 did not advance to Step 3.", "step=" .. tostring(w.step))
+			-- (a test build may drive alone: W.LabPrivate)
+			if DR(ctx).IsOpen() and not DR(ctx).CrewStops() and not ctx.W.LabPrivate() then
+				ctx:fail("The setup's button opened a driver without helpers for riders.")
 			end
 		end,
 	}
 
-	-- 9. Wizard Step 3: Done marks wizard complete, returns to console, and persists across reload
+	-- 9. Start marks the setup complete, opens the console, and persists across reload
 	Hunt.promise{
-		id = "b4setup.wizard_step3_done_saves_and_persists",
+		id = "b4setup.start_saves_and_persists",
 		area = "DriverSetup",
-		text = "Clicking Done on Step 3 marks setup complete, saves you as summoner, returns to the console, and stays out of welcome after /reload.",
-		source = "Wuber/UI/Driver/Wizard.lua:791-801; Wuber/UI/Driver/State.lua:290-292",
+		text = "Clicking Start with two friends in the group marks the setup complete, the player can summon, the console is there, and it is still there after /reload.",
+		source = "Wuber/UI/Driver/Wizard.lua (Start); Wuber/UI/Driver/State.lua (D.Mode)",
 		kind = "scenario",
-		needs = { role = "warlock", saved = "fresh" },
+		needs = { role = "warlock", saved = "fresh", group = "solo", ride = "none" },
 		check = function(ctx)
 			noCombat(ctx)
-			if ctx.W.SetAdvanced then ctx.W.SetAdvanced(true) end
+			local names = { "Wiz Friend", "Wiz Mate" }
+			for _, n in ipairs(names) do
+				if not ctx.w:player(n) then ctx.w:addBot(n, { spot = ctx.me.player.spot, class = "MAGE" }) end
+			end
+			ctx.w:group({ ctx.name, names[1], names[2] })
+			ctx:advance(2)
+			if DR(ctx).IsOpen() then DR(ctx).SetOpen(false) ctx:advance(1) end
 			local w = openWizard(ctx)
-			clickObj(ctx, w.choices[1], "Just me")
-			clickObj(ctx, w.next, "Next")
-			if w.step ~= 3 then ctx:cannot("did not reach Step 3") end
-			clickObj(ctx, w.next, "Done")
+			if not hasText(ctx, "^Start$") then ctx:cannot("no Start with two friends in the group") end
+			clickObj(ctx, w.main, "Start")
+			ctx:advance(1)
 			local c = ctx.W.Char and ctx.W.Char()
 			if not (c and c.wizard == true) then
-				ctx:fail("Clicking Done on Step 3 did not save wizard = true.")
+				ctx:fail("Clicking Start did not save wizard = true.")
 			end
-			if D(ctx).CurrentScreen() ~= "console" then
-				ctx:fail("Clicking Done on Step 3 did not return to the Drive console.", "screen=" .. tostring(D(ctx).CurrentScreen()))
+			if D(ctx).CurrentScreen() ~= "console" or D(ctx).Mode() ~= "console" then
+				ctx:fail("Clicking Start did not lead to the Drive console.", "screen=" .. tostring(D(ctx).CurrentScreen()))
 			end
-			local sum = DR(ctx).Summoners and DR(ctx).Summoners()
-			if type(sum) ~= "table" or #sum == 0 then
-				ctx:fail("Clicking Done as a Warlock did not save any summoner in DR.Summoners().")
+			local can, why = DR(ctx).CanCast(ctx.W.myKey)
+			if ctx.me.player.shards and ctx.me.player.shards > 0 and not can then
+				ctx:fail("After Start the Warlock can't summon.", tostring(why))
 			end
 			ctx:reload()
 			ctx:advance(2)
 			openDrive(ctx)
 			if D(ctx).Mode() ~= "console" then
-				ctx:fail("After /reload, a driver who finished the wizard was sent back to welcome.", "mode=" .. tostring(D(ctx).Mode()))
+				ctx:fail("After /reload, a driver who pressed Start was sent back to the setup.", "mode=" .. tostring(D(ctx).Mode()))
 			end
 		end,
 	}
@@ -398,7 +385,7 @@ return function(Hunt)
 	Hunt.promise{
 		id = "b4setup.wizard_step3_reorder_and_whoever_first",
 		area = "DriverSetup",
-		text = "On Step 3 with two Warlocks in the crew, the up/down arrows reorder main caster and 'Whoever clicks first' toggles caster mode.",
+		text = "With 'Choose who summons' on, on Step 3 with two Warlocks in the crew, the up/down arrows reorder main caster and 'Whoever clicks first' toggles caster mode.",
 		source = "Wuber/UI/Driver/Wizard.lua:548-576,638-685",
 		kind = "scenario",
 		needs = { role = "warlock", saved = "fresh" },
@@ -410,6 +397,7 @@ return function(Hunt)
 			end
 			local allyKey = ctx.W.Key(allyName)
 			DR(ctx).AddPlainHelper(allyName, "lock")
+			chooseCaster(ctx)
 			ctx:advance(0.5)
 			local w = openWizard(ctx)
 			D(ctx).ShowScreen("wizard", 3)
@@ -445,14 +433,13 @@ return function(Hunt)
 			if not (w.any and w.any:IsShown()) then
 				ctx:fail("'Whoever clicks first' is hidden when two Warlocks are ticked.")
 			end
-			clickObj(ctx, w.any, "Whoever clicks first (on)")
+			-- (it is on to begin with: nothing changes until the driver chooses)
 			local c = ctx.W.Char and ctx.W.Char()
-			if not (c and c.caster == "-") then
-				ctx:fail("Clicking 'Whoever clicks first' did not set caster to '-'.")
-			end
-			clickObj(ctx, w.any, "Whoever clicks first (off)")
-			if c and c.caster == "-" then
-				ctx:fail("Clicking 'Whoever clicks first' a second time did not restore ordered caster.")
+			for _, want in ipairs(c.caster == "-" and { false, true, false } or { true, false }) do
+				clickObj(ctx, w.any, "Whoever clicks first (" .. (want and "on" or "off") .. ")")
+				if (c.caster == "-") ~= want then
+					ctx:fail("Clicking 'Whoever clicks first' did not switch it " .. (want and "on." or "off."), "caster=" .. tostring(c.caster))
+				end
 			end
 		end,
 	}
@@ -461,7 +448,7 @@ return function(Hunt)
 	Hunt.promise{
 		id = "b4setup.wizard_enter_step3_direct",
 		area = "DriverSetup",
-		text = "Opening the wizard with step 3 lands directly on Step 3 ('Who summons?') with CurrentScreen() == 'wizard'.",
+		text = "With 'Choose who summons' on, opening the wizard with step 3 lands directly on Step 3 ('Who summons?') with CurrentScreen() == 'wizard'.",
 		source = "Wuber/UI/Driver/Wizard.lua:863-878",
 		kind = "scenario",
 		needs = { role = "warlock" },
@@ -469,6 +456,7 @@ return function(Hunt)
 			noCombat(ctx)
 			openDrive(ctx)
 			ensureBase(ctx)
+			chooseCaster(ctx)
 			D(ctx).ShowScreen("wizard", 3)
 			ctx:advance(0.6)
 			if D(ctx).CurrentScreen() ~= "wizard" then
@@ -505,12 +493,7 @@ return function(Hunt)
 				{ key = "earnings", screen = "earnings" },
 				{ key = "customers", screen = "customers" },
 			}
-			-- Messages row is "messages" in Advanced or "advert" in Simple
-			if con.links.messages and con.links.messages:IsShown() then
-				checks[#checks + 1] = { key = "messages", screen = "messages" }
-			elseif con.links.advert and con.links.advert:IsShown() then
-				checks[#checks + 1] = { key = "advert", screen = "messages" }
-			end
+			checks[#checks + 1] = { key = "messages", screen = "messages" }
 			for _, item in ipairs(checks) do
 				if con.scroll and con.scroll.ScrollTo then
 					con.scroll:ScrollTo(9999, true)

@@ -112,14 +112,14 @@ end
 -- 1. The way of a proof
 ---------------------------------------------------------------------------
 
-test("vig proof: a driver's proof reaches a rider, who then shows the gold and lists them first; every message is under 250 bytes", function()
+test("vig proof: a driver's proof reaches a rider, who then shows the gold and lists them by the price; every message is under 250 bytes", function()
 	local w, d, r, key = scene({ mark = "real" })
 	eq(d.W.VigFlag(), "1")
 	hear(w, r, "Cheap Lock", { price = 5000 })
 	r.W.drivers[key].price = 9000
 	w:advance(100)
 	eq(r.W.IsVig(key), true, "gold")
-	eq(r.W.DriversSorted()[1].key, key, "first in the list")
+	eq(r.W.DriversSorted()[2].key, key, "the dearer one is second in the list, gold or not (3.0.0)")
 	eq(d.W.IsVig(d.W.myKey), true)
 	ok(sent(w, "VG", GOLD) >= 1, "a proof went out")
 	for _, m in ipairs(w:messages()) do ok(#m.text <= 250, m.text:sub(1, 2) .. " " .. #m.text .. " bytes") end

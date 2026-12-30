@@ -163,7 +163,7 @@ test("riders_helped: hides at 0 rides, omits +tonight when closed, clamps tonigh
 		pct = 40,
 	}
 	s.update()
-	ok(s.compact == true, "tight room compacts shift card")
+	ok(s.stats.small == true, "tight room compacts shift card")
 	ok(s.rank:IsShown(), "rank stays shown when helped is dropped first")
 	ok(not s.helped:IsShown(), "helped drops before rank when compacting")
 

@@ -54,7 +54,7 @@ test("locale driver: the setup wizard and the crew screen (Wizard, Crew, Screens
 	T.openDrive(d)
 	d.W.Driver.ShowScreen("wizard")
 	w:advance(1)
-	expect(d, { "Next" }, "wizard")
+	expect(d, { "Your crew", "Invite friends or your own characters to your group." }, "wizard")
 	d.W.Driver.ShowScreen("crew")
 	w:advance(1)
 	expect(d, { "Your crew" }, "crew")
@@ -156,7 +156,8 @@ test("locale driver: C3 a German driver paused for the crew gets the Advertise t
 	local v = a.W.Driver.ui.console
 	eq(v.advert.inactive, true, "Advertise is greyed while paused for the crew")
 	local tip = v.advert.wuberTip and v.advert.wuberTip.text
-	if type(tip) == "function" then tip = tip() end
+	if type(tip) == "function" then tip = tip(v.advert) end
+	if type(tip) == "table" then tip = type(tip[1]) == "table" and tip[1][1] or tip[1] end -- (3.0.0: why it is off is the first line)
 	local german = a.W.L[TIP]
 	ok(german ~= TIP, "the sentence has a German translation")
 	eq(tip, german, "the Advertise tip says why, in German")

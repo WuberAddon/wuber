@@ -205,7 +205,7 @@ test("driver fixes 265 (#753): clicker attribution stays on the row after invite
 	-- Once the ride ends ("done"), row says "done" without "heard by", and a subsequent new ride clears old heardVia
 	c.state = "done"
 	D.PaintRow(row, c, 1000)
-	eq(row.what:GetText(), " · done", "done state drops clicker attribution")
+	eq(row.what:GetText(), "done", "done state drops clicker attribution")
 	ok(not (row.heard and row.heard:IsShown()), "done state hides heard chip")
 	LDR.Request("Dan Rider", "whisper", "summon to org pls")
 	eq(c.heardVia, nil, "new ride after done clears previous ride's heardVia")
@@ -237,103 +237,11 @@ test("driver fixes 265 (#752): forwarded lead rows keep clicker attribution acro
 		r:Hide()
 	end
 
-	-- Control: non-forwarded public lead at width 340 still prefers the full quote over "asked for Loch Modan"
+	-- Control: a lead nobody passed on says where to
 	local rPlain = D.Row(parent, 340)
 	rPlain:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
 	D.PaintRow(rPlain, { name = "Zep Ashrender", state = "lead", source = "public", msg = msg, at = 955 }, 1000)
-	eq(rPlain.what:GetText(), ' · "Any summons to loch modan?"', "non-forwarded lead at 340 still shows full quote")
-
-	T.clean(w)
-end)
-
-test("driver fixes 265 (#751): Shift-click in Clickers opens the name copy box without sending an offer; plain click sends the offer", function()
-	local ANA, BEA, CAL, DAN, EVE = "Ana Smith", "Bea Jones", "Cal Brown", "Dan Clicker", "Eve Offer"
-	local crew = { { name = BEA, role = "helper", app = false }, { name = CAL, role = "helper", app = false } }
-	local w = T.newWorld()
-	local chars = { [key(ANA)] = { captain = "", wizard = true, crew = crew } }
-	local a = w:addClient(ANA, { spot = "Undercity", class = "WARLOCK", saved = { Wuber = { chars = chars } } })
-	a.crewRule = true
-	local d = w:addClient(DAN, { spot = "Orgrimmar", class = "MAGE" })
-	local e = w:addClient(EVE, { spot = "Undercity", class = "MAGE" })
-	for _, n in ipairs({ BEA, CAL }) do w:addBot(n, { spot = "Undercity", class = "MAGE" }) end
-	T.settle(w)
-	w:group({ ANA, BEA })
-	w:advance(2)
-
-	-- DAN marks "I can click"; ANA asks for clickers; EVE sends an "Offer to click"
-	d.W.UI.Toggle(true)
-	ok(d.W.UI.SelectTab("Clickers"), "DAN opens Clickers tab")
-	w:advance(1)
-	d:clickOn(d.W.UI.ClickersBoard.Board().can.btn)
-	w:advance(2)
-
-	a.W.Clickers.Ask(true)
-	w:advance(2)
-
-	e.W.UI.Toggle(true)
-	ok(e.W.UI.SelectTab("Clickers"), "EVE opens Clickers tab")
-	w:advance(1)
-	local eb = e.W.UI.ClickersBoard.Board()
-	ok(eb and eb.rows[1] and eb.rows[1].button:IsVisible(), "EVE sees ANA on Clickers wanted")
-
-	-- 1. EVE Shift-clicks "Offer to click" -> copies ANA's name, sends NO offer
-	local origShiftE = e.env.IsShiftKeyDown
-	e.env.IsShiftKeyDown = function() return true end
-	e:clickOn(eb.rows[1].button)
-	e.env.IsShiftKeyDown = origShiftE
-	w:advance(1)
-	eq(#a.W.Clickers.Offers(), 0, "Shift-click on Offer to click sent no offer")
-	local copyE = e.env.WuberCopyName
-	ok(copyE and copyE:IsShown() and copyE.copyText == ANA, "Shift-click on Offer to click opened copy box with ANA")
-	copyE:Hide()
-
-	-- Plain click by EVE -> sends the offer
-	e:clickOn(eb.rows[1].button)
-	w:advance(2)
-	eq(#a.W.Clickers.Offers(), 1, "plain click on Offer to click sent the offer")
-
-	-- 2. ANA opens Clickers tab: sees EVE under "Offers to click" and DAN under "Clickers available"
-	a.W.UI.Toggle(true)
-	ok(a.W.UI.SelectTab("Clickers"), "ANA opens Clickers tab")
-	w:advance(1)
-	local ab = a.W.UI.ClickersBoard.Board()
-	local availRow = ab and ab.avail and ab.avail.rows[1]
-	ok(availRow and availRow.button and availRow.button:IsVisible(), "DAN shows in Clickers available")
-	local offerCardRow = ab and ab.need and ab.need.rows[1]
-	ok(offerCardRow and offerCardRow.btn and offerCardRow.btn:IsVisible(), "EVE shows in Offers to click")
-
-	-- ANA Shift-clicks "Add to crew" on Clickers available (DAN) -> copies DAN, sends NO crew offer
-	local origShiftA = a.env.IsShiftKeyDown
-	a.env.IsShiftKeyDown = function() return true end
-	a:clickOn(availRow.button)
-	w:advance(1)
-	eq(a.W.Drive.offers[key(DAN)], nil, "Shift-click on Clickers available sent no crew offer")
-	local copyA = a.env.WuberCopyName
-	ok(copyA and copyA:IsShown() and copyA.copyText == DAN, "Shift-click on Clickers available opened copy box with DAN")
-	copyA:Hide()
-
-	-- ANA Shift-clicks "Add to crew" on Offers to click (EVE) -> copies EVE, sends NO crew offer, keeps offer
-	a:clickOn(offerCardRow.btn)
-	a.env.IsShiftKeyDown = origShiftA
-	w:advance(1)
-	eq(a.W.Drive.offers[key(EVE)], nil, "Shift-click on Offers to click sent no crew offer")
-	eq(#a.W.Clickers.Offers(), 1, "Shift-click on Offers to click kept EVE's offer")
-	ok(copyA and copyA:IsShown() and copyA.copyText == EVE, "Shift-click on Offers to click opened copy box with EVE")
-	copyA:Hide()
-
-	-- Plain click by ANA on Clickers available (DAN) -> sends crew offer as usual (button becomes Offered / inactive)
-	a:clickOn(availRow.button)
-	w:advance(1)
-	ok(a.W.Drive.offers[key(DAN)] ~= nil, "plain click on Clickers available sent crew offer to DAN")
-	ok(not copyA:IsShown(), "plain click did not open copy box")
-	eq(availRow.button.inactive, true, "button is now Offered (inactive)")
-
-	-- Shift-clicking the inactive Offered button still opens the copy box
-	a.env.IsShiftKeyDown = function() return true end
-	a:clickOn(availRow.button)
-	a.env.IsShiftKeyDown = origShiftA
-	ok(copyA:IsShown() and copyA.copyText == DAN, "Shift-click on inactive Offered button still opens copy box")
-	copyA:Hide()
+	eq(rPlain.what:GetText(), "asked for Loch Modan", "a lead nobody passed on")
 
 	T.clean(w)
 end)

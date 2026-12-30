@@ -9,7 +9,10 @@ local function info()
 		wait = 30, waitKnown = true, timeSaved = 1470 }
 end
 
-test("r47 h: unfolding the Fly or summon card makes room for a two-line verdict (AUD-155)", function()
+-- (the words wrap as in the game)
+local function inRealWords(fn) return function() dofile(T.dir .. "/v3_riderparts/realwords.lua")(T, fn) end end
+
+test("r47 h: unfolding the Fly or summon card makes room for a two-line verdict (AUD-155)", inRealWords(function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar" })
 	T.settle(w)
@@ -35,16 +38,22 @@ test("r47 h: unfolding the Fly or summon card makes room for a two-line verdict 
 	d:Set(info())
 	d.line:SetText("about 1 min back")
 	d.line:Show()
-	ok((d.extra or 0) > 0, "folded: the second line is counted too (extra " .. tostring(d.extra) .. ")")
+	-- (3.0.0) folded, the short form holds two lines in the height the page keeps; before it could not
+	local _, _, _, _, top = d.verdict:GetPoint(1)
+	ok(-top + d.verdict.wuberMeasure.height <= 88 + d.extra + 0.5, "folded: both lines are counted too (" .. -top .. " + " .. d.verdict.wuberMeasure.height .. ", extra " .. d.extra .. ")")
+	local fresh = dial(88)
+	fresh:Set(info())
+	ok(fresh.verdict.wuberMeasure.height > fresh.verdict.wuberPx * 2, "control: a card opened folded wraps the verdict too")
 	d:SetSize(324, 96)
 	eq(d.verdict.wuberPx, 14, "unfolded: the verdict is still the body size")
-	ok(d.verdict.wuberWrapped == true, "unfolded: the verdict wraps")
+	ok(d.verdict.wuberMeasure.height > d.verdict.wuberPx * 2, "unfolded: the verdict wraps")
 	eq(d.extra, wide.extra, "the same room as a card opened unfolded")
 	-- the second line ends above the small line (the verdict is centred, so its box is as tall as its lines)
 	local vb, lt = H.rect(d.verdict), H.rect(d.line)
 	ok(vb and lt and vb.b + 0.5 >= lt.b + lt.h, "the verdict's lines end above the small line (verdict bottom " .. tostring(vb and vb.b) .. ", line top " .. tostring(lt and lt.b + lt.h) .. ")")
 	-- folding again keeps the room: the words are the same two lines
 	d:SetSize(324, 88)
-	eq(d.extra, wide.extra, "folded again: still two lines")
+	eq(d.extra, fresh.extra, "folded again: the same room as a card opened folded")
+	ok(d.verdict.wuberMeasure.height > d.verdict.wuberPx * 2, "and still two lines")
 	T.clean(w)
-end)
+end))

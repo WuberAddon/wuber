@@ -34,8 +34,10 @@ end
 local function tipText(b)
 	local tip = b and b.wuberTip
 	if not tip then return nil end
-	if type(tip.text) == "function" then return tip.text(b) end
-	return tip.text
+	local text = tip.text
+	if type(text) == "function" then text = text(b) end
+	if type(text) == "table" then text = type(text[1]) == "table" and text[1][1] or text[1] end -- (3.0.0: why it is off is the first line)
+	return text
 end
 
 -- guards Wuber/Drive/Service.lua:105, Wuber/Drive/Service.lua:114, Wuber/Drive/Service.lua:120, Wuber/Drive/Service.lua:121
@@ -170,8 +172,7 @@ test("guards2 b20 crew 5: Plan shows CREW_LINE when closed or crew-paused and ke
 	local pClosed = DR.Plan()
 	eq(pClosed.title, "Closed", "closed title")
 	eq(pClosed.sub, CREW_LINE, "closed sub shows CREW_LINE")
-	eq(pClosed.here, CREW_LINE, "closed here shows CREW_LINE")
-	eq(pClosed.below, CREW_LINE, "closed below shows CREW_LINE")
+	eq(pClosed.here or pClosed.below, nil, "the same docked and floating")
 
 	w:join(w:player(ANA), w:player(CAL))
 	w:advance(1.5)
@@ -226,7 +227,8 @@ test("guards2 b20 crew 6: Readiness excludes offline crew and offers Crew action
 	w:advance(0.5)
 	openItem.fixes[2].run()
 	w:advance(0.5)
-	eq(a.W.UI.state.tab, "Clickers", "Find clickers navigates to Clickers tab")
+	eq(a.W.UI.state.tab, "Drive", "Crew stays on the Drive tab")
+	eq(a.W.Driver.CurrentScreen(), "crew", "and opens the Crew page")
 	T.clean(w)
 end)
 
@@ -256,8 +258,8 @@ end)
 -- Wuber/UI/Driver/Draw.lua:297, Wuber/UI/Driver/Draw.lua:312,
 -- Wuber/UI/Driver/Mini.lua:259, Wuber/UI/Driver/Mini.lua:466, Wuber/UI/Driver/Mini.lua:468,
 -- Wuber/UI/Driver/Wizard.lua:39, Wuber/UI/Driver/Wizard.lua:40
-test("guards2 b20 crew 8: console Open, Advertise, Mini Open, Welcome and Wizard follow the crew rule", function()
-	-- 1. Unwelcomed Warlock sees updated Welcome point and Skip tooltip, plus Wizard Just me card
+test("guards2 b20 crew 8: console Open, Advertise, Mini Open and the setup follow the crew rule", function()
+	-- 1. A Warlock with nobody there: the setup says how many are missing, and never promises driving alone (3.0.0: one page)
 	local w0 = T.newWorld()
 	local u = T.driver(w0, ANA, { spot = SPOT })
 	u.crewRule = true
@@ -266,22 +268,13 @@ test("guards2 b20 crew 8: console Open, Advertise, Mini Open, Welcome and Wizard
 	w0:advance(1)
 	u.W.UI.SelectTab("Drive")
 	w0:advance(2)
-	local wel = u.W.Driver.ui.welcome
-	ok(wel and wel:IsShown(), "welcome screen shown")
-	ok(#u:findText("Drive with friends or multibox") > 0, "welcome point says Drive with friends or multibox")
-	eq(tipText(wel.skip), "Skip the setup. Open needs two others in your group: set up your crew any time from Crew.", "welcome skip tooltip")
-
-	u.W.UI.ShowDrive("wizard")
-	w0:advance(1)
-	local soloCard
-	for _, fr in ipairs(u.frames or {}) do
-		local tip = type(fr) == "table" and rawget(fr, "wuberTip")
-		local title = tip and (type(tip.title) == "function" and tip.title(fr) or tip.title)
-		if title == "Just me" then soloCard = fr break end
-	end
-	ok(soloCard ~= nil, "wizard Just me choice exists")
-	ok(#u:findText("You need two others in your group to click.") > 0, "wizard solo card text")
-	eq(tipText(soloCard), "You need two others in your group to click the portal before you can open.", "wizard solo card tip")
+	local v0 = u.W.Mod("UI.Driver.Wizard").view
+	ok(v0 and v0.main:IsVisible(), "the setup is on the Drive tab")
+	ok(#u:findText("You need 2 clickers") > 0, "it says two are missing")
+	eq(v0.main.label:GetText(), "Invite a friend", "its button is not Start")
+	ok(#u:findText("Invite friends or your own characters to your group.") > 0, "and what to do about it")
+	eq(#u:findText("Just me"), 0, "no choice to drive alone")
+	eq(u.W.Drive.SetOpen(true), false, "and opening is refused")
 	T.clean(w0)
 
 	-- 2. Console Open/Advertise, AdvertTarget("open"), Raid Start active, and Mini Open
@@ -303,8 +296,8 @@ test("guards2 b20 crew 8: console Open, Advertise, Mini Open, Welcome and Wizard
 
 	D.UpdateMini()
 	local m = a.W.UI.drive.mini
-	eq(m.close.inactive, true, "mini Open is inactive when CrewShort")
-	eq(tipText(m.close), CREW_LINE, "mini Open tip is CREW_LINE")
+	eq(m.close.label:GetText(), "Invite my crew", "the mini has the button that brings the crew in place of Open")
+	eq(tipText(m.close), CREW_LINE, "its tip is CREW_LINE")
 
 	-- Raid mode makes console Start active even without crew
 	ok(DR.SetMode("raid"), "switch to raid mode")
@@ -319,7 +312,8 @@ test("guards2 b20 crew 8: console Open, Advertise, Mini Open, Welcome and Wizard
 	D.UpdateMini()
 	eq(v.open.inactive, false, "console Open active with full crew")
 	eq(D.AdvertTarget("go"), v.open, "AdvertTarget('go') targets v.open once crew is complete")
-	eq(m.close.inactive, false, "mini Open active again with full crew")
+	eq(m.close.label:GetText(), "Open", "mini Open is there again with full crew")
+	ok(not m.close.inactive, "and active")
 	ok(DR.SetOpen(true), "open")
 	w:leave(CAL)
 	w:advance(1.5)

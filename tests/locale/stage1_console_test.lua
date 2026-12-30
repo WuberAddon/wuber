@@ -1,4 +1,4 @@
--- Localisation stage 1: the Drive console's side pane (UI/Driver/Console.lua) reads the client's language: the Crew
+-- Localisation stage 1: the Drive console's side pane (UI/Driver/Draw.lua) reads the client's language: the Crew
 -- heading, the takings card and its tips, the title card's tip, the side chips' tips. The checks compare with W.L / W.Lf
 -- (the shipped translation, whatever its words), so a native speaker's correction never breaks them; an English client
 -- reads exactly the English it read before.
@@ -28,7 +28,8 @@ end
 
 local function card(a, W)
 	local f = a:findText(W.Lf("Today's takings · %s", ""), false, true)[1]
-	return f and f:GetParent()
+	while f and not rawget(f, "avgHit") do f = f:GetParent() end
+	return f
 end
 
 test("locale stage 1: a German driver's console side pane reads German (Crew, takings card, its tips)", function()

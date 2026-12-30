@@ -20,7 +20,14 @@ test("d3 r2: typing 'ea' shows every match whole, in order, wrapping onto a seco
 	local want = {}
 	for i, p in ipairs(a.W.SearchPlaces("ea", 3)) do want[i] = type(p) == "table" and p.name or p end
 	ok(#want >= 2, "control: the search finds several places")
-	local h0 = s.frame.card:GetHeight()
+	-- (3.0.0) before anything is typed the pills are the places around here
+	local function shown()
+		local names = {}
+		for _, h in ipairs(s.hits) do if h:IsShown() then names[#names + 1] = h.place end end
+		return table.concat(names, "|")
+	end
+	local h0, around = s.frame.card:GetHeight(), shown()
+	ok(around ~= "", "control: there are places around here")
 	a:type(s.search.edit, "ea", false)
 	local got, tops, card = {}, {}, H.rect(s.frame.card)
 	local Th = a.W.Theme
@@ -36,9 +43,13 @@ test("d3 r2: typing 'ea' shows every match whole, in order, wrapping onto a seco
 	eq(table.concat(got, "|"), table.concat(want, "|"), "the pills are the matches, in the same order")
 	local rows = 0 for _ in pairs(tops) do rows = rows + 1 end
 	ok(rows >= 2, "control: the long names need a second row (" .. rows .. ")")
-	ok(s.frame.card:GetHeight() > h0, "the sheet grew by the second row")
+	local view = H.rect(s.frame.column.scroll)
+	for _, h in ipairs(s.hits) do
+		if h:IsShown() then ok(H.rect(h).b >= view.b - 0.5, h.place .. " is in sight without scrolling") end
+	end
 	-- the field under the pills stays clear of them
 	a:type(s.search.edit, "", false)
-	eq(s.hitRows, 0, "no matches: the extra row is given back")
+	eq(shown(), around, "no matches: only the places around here again, the extra rows are given back")
+	ok(s.frame.card:GetHeight() < h0 + 1, "and the sheet is as low as before")
 	T.clean(w)
 end)

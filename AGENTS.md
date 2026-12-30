@@ -28,7 +28,7 @@ Wuber is a World of Warcraft addon for WoW Forever (Interface 16001, Lua 5.1) th
 - **No one-click payment claims.** Never word or design anything as if one click pays: the trade needs the players' own steps, and Wuber only says what to type.
 - **Only `[Wuber]` drivers appear as drivers** in the rider's list. A line tagged `[Wuber]` is another driver's advert, never a buyer. Sellers heard in public chat may be shown only in the separate "Heard in chat" block (off unless the player turns it on), never as drivers: never in `W.drivers`, on a map, in a count or in a ride record.
 - **Founder status is locked** to EU-PvE and `W.CREATOR` (`Core/Base.lua`: `W.FOUNDER_RULESET`, `W.IsCreator`). Do not loosen it or add another way to become a founder.
-- **Mages get only Wuber Eats deliveries:** no Mage portals and no coupons for anything Mage; ride coupons are for Warlock summons only. The Scroll of Liminal Passage (item 213548, spell 434752) is allowed only as (a) driver protection, on by default, and (b) an opt-in Wuber-to-Wuber hop route behind `W.SCROLL_HOP_ON` (off); neither lets a Mage sell portals.
+- **Mages get only Wuber Eats deliveries:** no Mage portals. The Scroll of Liminal Passage (item 213548, spell 434752) is allowed only as (a) driver protection, on by default, and (b) an opt-in Wuber-to-Wuber hop route behind `W.SCROLL_HOP_ON` (off); neither lets a Mage sell portals.
 - **Public names never change** (`W.*`, `UI.*`, `DR.*`, `D.*`, `T.*`, `FX.*`, `W.Map.*`, `WuberAPI.*`): they keep name and behaviour even if you move the code.
 - **New files need a full game restart** (a `/reload` does not find them); say so in the pull request. The other steps for a new file: `CODE-RULES.md`, "Add a new module".
 - **Generated files** (`ARCHITECTURE.md`, the seed and flight blocks) are regenerated only by the maintainer or lead after the last merge, never on a feature branch.
@@ -38,13 +38,14 @@ Wuber is a World of Warcraft addon for WoW Forever (Interface 16001, Lua 5.1) th
 |---|---|
 | The addon | `Wuber/{Core,Net,Theme,FX,UI,Drive}/` (`Wuber/Wuber.toc` is the load order) |
 | Module map (generated) | `ARCHITECTURE.md`; hand-written intro `tools/architecture-intro.md` |
+| Adding a feature (one folder, `Wuber/Features/<Name>/`) | `docs/FEATURES.md` |
 | Tests and fake game | `tests/`, `tests/run.lua`, `tests/harness.lua`; the fake game: `tests/README.md` (when to run what: only "Testing gate" below) |
 | Every limit on what Wuber sends to other players (checked by a test) | `docs/POLITE-SENDING.md` |
-| Rules for languages and names of places: read before adding a place, map, flight master or language (checked by a test) | `docs/localisation/PLACE-NAMES.md` |
 | Every helper script and its options | `tools/README.md` |
 | In-game test addon (Wuber never mentions it) | `lab/` |
 | Release steps | `docs/RELEASING.md` |
 | Lines no test protects (mutation run) | `tools/audit/README.md` |
+| Version 3 (branches `claude/300-...`): who owns which file, new and old tests, joining | `tools/v3/README.md` |
 
 To find code: search `ARCHITECTURE.md` for the screen, event or `W.`/`UI.`/`DR.`/`D.` name, then read only that module's file and its test (its `Test:` line).
 
@@ -69,6 +70,8 @@ The heavy work runs on GitHub, not on your PC. This holds for every contributor 
 - **One local gate at a time** on one PC.
 - **Never run the full suite (`--suite`, `--wide`, `tools/suite-par.sh`), the whole layout check or the languages pass locally unless the maintainer asks.**
 - **The hosted checks are the proof** and are required to merge (`all-checks`): the full suite, the layout check at three screen sizes and the nine languages, as far as the change needs them. When one fails, fix it and run only the failing test or screen locally. A red main is fixed first, before anything else is merged.
+- **A long branch** collects pull requests before main (`tools/long-branches.txt`, now `claude/300-base`). A branch made from it is compared with it and its pull request goes into it; the tools find that out themselves. The hosted checks then run the test files the change can touch and always the safety tests (`tools/affected/README.md`).
+- **Never take a line out of `tests/safety-tests.txt`** or lower its number to make a check pass: `tools/safety-list-check.py` fails for it, here and hosted, unless the maintainer put the label `fewer-safety-tests` on the pull request.
 - **Paste the summary line** into the pull request description, as a line of its own: `pr-checks: mode=light ... => PASS ...` or `pr-checks: PASS (small change: scrub only)`. Never open a pull request with a `FAIL` line or blame `main` in it: fix it or wait.
 - `tools/pr-gate-check.py` (hosted) reads that line and recomputes the scope; a false `small change` claim fails. A release pull request carries the `release-gate:` line that `tools/release.sh` writes. A pull request of docs or release text only can carry the label `no-gate`; Dependabot is skipped.
 

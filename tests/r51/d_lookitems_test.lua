@@ -92,7 +92,7 @@ end)
 
 -- guard: run1 a_tip_words, the tooltip carries the corrected words of r46 (HUNT-43), which no longer hold "Advert channels"; the Lab probe AutoSteps.lua:313 still looks for the old words
 test("r51 d: a_tip_words HUNT-43 the go-online advert tooltip says what it does", function()
-	local w, d, c = open(true, "driving")
+	local w, d, c = open(true, "drive")
 	local f, t = c.advertOnline, nil
 	while f and not t do t = f.wuberTip f = (not t) and f.GetParent and f:GetParent() or nil end
 	ok(t, "the row has a tooltip")

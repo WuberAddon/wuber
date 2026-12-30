@@ -1,4 +1,4 @@
--- Layout scenes for 2.6.4 step 04b: Pioneer Drivers claim card at the 420th confirmed summon.
+-- Layout scenes for the Pioneer Driver claim at the 420th confirmed summon (3.0.0): its button on the Drive page, and its sheet.
 -- Installed by tests/layout/extra_screens.lua.
 local X = {}
 
@@ -38,23 +38,24 @@ function X.install(L, W)
 					pcall(w.SetAdvanced, false)
 				end
 				shotStub(w.Drive, "RankInfo", function() return { n = 420 } end)
-				if mode == "unknown" then
-					shotStub(w, "Ruleset", function() return nil end)
-				elseif mode == "details" then
-					shotStub(w, "Ruleset", function() return "EU-PvE" end)
-				end
+				if type(w.Drive.RankCount) == "function" then shotStub(w.Drive, "RankCount", function() return 420 end) end -- (3.0.0: the engine counts)
+				shotStub(w, "RulesetSure", function() return "EU-PvE" end)
 				local ch = type(w.Char) == "function" and w.Char()
 				if type(ch) == "table" then
 					shotStub(ch, "pioneerClaimSeen", ch.pioneerClaimSeen)
 					ch.pioneerClaimSeen = nil
+					shotStub(ch, "pioneerClaimed", nil)
+				end
+				if mode == "button" then
+					local d = w.Driver
+					if type(d.RefreshNow) == "function" then d.RefreshNow() end
+					local card = d.ui.console and d.ui.console.pioneerRace
+					if not (card and card.claim and card.claim:IsShown()) then return "no Claim button on the Drive page" end
+					return true
 				end
 				local f = w.UI.PioneerClaimCard()
-				if not (f and f.IsShown and f:IsShown()) then return "the Pioneer claim card did not show" end
+				if not (f and f.IsShown and f:IsShown()) then return "the Pioneer claim did not show" end
 				activeCard = f
-				if mode ~= "prompt" then
-					if type(f.showDetails) ~= "function" then return "the Pioneer claim card has no showDetails" end
-					f:showDetails()
-				end
 				return true
 			end
 		end
@@ -82,30 +83,21 @@ function X.install(L, W)
 			end
 		end
 		addAfter("console_closed", {
+			id = "pioneer_claim_button",
+			side = "driver",
+			simple = true,
+			unfold = false,
+			title = "Drive page: the Claim button of a Pioneer Driver place",
+			run = makeRun("button"),
+			hide = hideCard,
+		})
+		addAfter("pioneer_claim_button", {
 			id = "pioneer_claim_card",
 			side = "driver",
 			simple = true,
 			unfold = false,
-			title = "Pioneer Driver claim card at 420 confirmed summons",
-			run = makeRun("prompt"),
-			hide = hideCard,
-		})
-		addAfter("pioneer_claim_card", {
-			id = "pioneer_claim_details",
-			side = "driver",
-			simple = true,
-			unfold = false,
-			title = "Pioneer Driver claim card details (known realm type)",
-			run = makeRun("details"),
-			hide = hideCard,
-		})
-		addAfter("pioneer_claim_details", {
-			id = "pioneer_claim_unknown",
-			side = "driver",
-			simple = true,
-			unfold = false,
-			title = "Pioneer Driver claim card details (unknown realm type)",
-			run = makeRun("unknown"),
+			title = "The Pioneer Driver claim: two steps, the text to copy, Done",
+			run = makeRun("sheet"),
 			hide = hideCard,
 		})
 	end

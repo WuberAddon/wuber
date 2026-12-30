@@ -2,7 +2,9 @@
 -- Open opens the captain's window too (the group invites riders, and the captain may be the one to summon), at the captain's own
 -- price and words; their Close ends only what they opened; after the driver's own Close only the driver opens again
 -- (DR.LeadOpen, DR.OpenedBy). A member who only clicks opens and closes nothing and takes nobody off the driver's list.
--- When they close and the driver stays open, riders see nobody: the driver's window says so (DR.LeadClosed). Loaded by tests/run.lua.
+-- When they close and the driver stays open, riders see nobody: the driver's window says so (DR.LeadClosed).
+-- (3.0.0) Between two windows of 3.0.0 in one crew the newest click counts instead (tests/crew/one_sign_300_test.lua): these are the
+-- rules beside an older Wuber (o.older: Bea's window is one) and beside another captain. Loaded by tests/run.lua.
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 
@@ -34,6 +36,14 @@ local function crew(o)
 	if o.lead == ANA then all[1], all[2] = ANA, BEA elseif o.lead == CAL then all[1], all[3] = CAL, BEA end
 	w:group(all)
 	local s = { w = w, a = a, b = b, c = c, A = a.W.Drive, B = b.W.Drive, C = c.W.Drive, said = {} }
+	if o.older then -- (a Wuber before 3.0.0 says 17 fields and reads no more)
+		local send = s.B.Send
+		s.B.Send = function(kind, ...)
+			if kind ~= "CFG" then return send(kind, ...) end
+			return send(kind, unpack({ ... }, 1, 17))
+		end
+		s.B.HeardSign = function() end
+	end
 	function s.listen()
 		local print = s.a.W.Print
 		s.a.W.Print = function(text, ...) s.said[#s.said + 1] = tostring(text) return print(text, ...) end
@@ -43,7 +53,7 @@ local function crew(o)
 		for _, t in ipairs(s.said) do if t:find(what, 1, true) then n = n + 1 end end
 		return n
 	end
-	function s.marks() return s.lines("is not marked as your own window") end
+	function s.marks() return s.lines("can't change your settings") end
 	function s.opened() return s.lines("pressed Open") end
 	function s.wait(t) w:advance(t or 3) end
 	-- Bea's CFG with these fields changed
@@ -210,7 +220,7 @@ test("open sign 296: one click closes and it stays closed, also after a reload, 
 end)
 
 test("open sign 296: when the driver has closed, the member's window that opens hears it, so nobody is invited for a closed driver", function()
-	local s = crew()
+	local s = crew({ older = true })
 	s.B.SetOpen(true)
 	s.wait()
 	s.A.SetOpen(false)
@@ -263,7 +273,7 @@ test("open sign 296: a Warlock who does not lead, and a runner who is no Warlock
 	s.wait()
 	eq(s.A.IsOpen(), false, "only the leader's Open counts")
 	T.clean(s.w)
-	s = crew({ runner = true })
+	s = crew({ runner = true, older = true })
 	s.B.SetOpen(true)
 	s.wait()
 	eq(s.A.IsOpen(), false, "a runner opens alone")
@@ -276,7 +286,7 @@ test("open sign 296: a Warlock who does not lead, and a runner who is no Warlock
 end)
 
 test("open sign 296: settings that say nothing new are no reason for a word", function()
-	local s = crew()
+	local s = crew({ older = true })
 	s.B.SetOpen(true)
 	s.wait()
 	for _ = 1, 2 do
@@ -299,7 +309,8 @@ test("open sign 296: the Close button's tip says who opened", function()
 	local D = s.a.W.Driver
 	s.a.W.UI.Show("drive")
 	s.wait(2)
-	local tip = D.ui.console.open.wuberTip
+	local button = D.ui.console.open
+	local tip = { text = function() return button.wuberTip.text(button) end } -- (version 3's tips are told which button they are for)
 	s.B.SetOpen(true)
 	s.wait()
 	ok(tip.text():find("Bea Jones pressed Open, so you are open too.", 1, true), "named: " .. tostring(tip.text()))
@@ -375,9 +386,9 @@ local function unseen(s, tag, yes, title)
 end
 
 test("open sign 296: the driver opened, the Warlock who leads closes: the driver's window says that riders can't see them", function()
-	for _, o in ipairs({ {}, { captain = true }, { reload = true } }) do
+	for _, o in ipairs({ { older = true }, { captain = true }, { reload = true, older = true } }) do
 		local tag = o.captain and "two captains: " or o.reload and "after a reload: " or "one crew: "
-		local s = crew({ captain = o.captain })
+		local s = crew({ captain = o.captain, older = o.older })
 		local sees = rider(s)
 		if o.reload then
 			ok(s.B.SetOpen(true), "setup: Bea opens")
@@ -431,7 +442,7 @@ test("open sign 296: another captain leads and is closed when the driver presses
 end)
 
 test("open sign 296: a runner's Warlock who leads closes: riders see the runner as paused, and the runner's window says so", function()
-	local s = crew({ runner = true })
+	local s = crew({ runner = true, older = true })
 	ok(s.A.SetOpen(true), "setup: the runner opens")
 	s.wait()
 	eq(s.B.IsOpen(), true, "setup: their Warlock follows")
@@ -447,7 +458,7 @@ test("open sign 296: a runner's Warlock who leads closes: riders see the runner 
 end)
 
 test("open sign 296: a member's window that follows the driver's word again counts as open", function()
-	local s = crew()
+	local s = crew({ older = true })
 	s.A.SetOpen(true)
 	s.wait(5)
 	s.B.SetOpen(false)
@@ -472,7 +483,7 @@ test("open sign 296: the words fit the Drive tab in every language, and the stat
 	H.textMetrics = dofile("tools/preview/textlayout.lua") -- (the shipped fonts' widths)
 	local good, why = pcall(function()
 		for _, locale in ipairs({ "enUS", "deDE", "esES", "esMX", "frFR", "koKR", "ptBR", "ruRU", "zhCN", "zhTW" }) do
-			local s = crew({ locale = locale })
+			local s = crew({ locale = locale, older = true })
 			s.A.SetOpen(true)
 			s.wait(4)
 			s.B.SetOpen(false)

@@ -6,7 +6,17 @@ local H = T.H
 local function key(name) return (name:lower():gsub("[%s%-]+", " ")) end
 
 -- the promise: every Blocked row is as tall as its reason needs, and rows never overlap
-test("r50 M: a long auto-block reason wraps and the row grows, the next row sits below it", function()
+-- with the letters' real widths, so the words wrap as in the game
+local function realWidths(fn)
+	local TL = dofile("tools/preview/textlayout.lua")
+	local was = T.H.textMetrics
+	T.H.textMetrics = TL
+	local good, err = pcall(fn)
+	T.H.textMetrics = was
+	if not good then error(err, 0) end
+end
+
+test("r50 M: a long auto-block reason wraps and the row grows, the next row sits below it", function() realWidths(function()
 	local w = T.newWorld()
 	local a = w:addClient(T.ANITA, { spot = "Undercity", class = "WARLOCK", allowMissing = true })
 	local DR, D = a.W.Drive, a.W.Driver
@@ -26,14 +36,17 @@ test("r50 M: a long auto-block reason wraps and the row grows, the next row sits
 	end
 	ok(longRow, "setup: the owing rider's row is listed")
 	ok(H.truncation(longRow.why) == nil, "reason cut: " .. tostring(longRow.why:GetText()))
-	ok(longRow:GetHeight() > 50, "long row is taller: " .. longRow:GetHeight())
-	ok(longRow:GetHeight() >= 27 + longRow.why.paraH + 5, "row holds the text")
+	ok(longRow.why:GetBottom() >= longRow:GetBottom() + 2 and longRow.why:GetHeight() >= longRow.why:GetStringHeight() - 0.5, "row holds the text")
 	if shortRow then
-		-- guard: a one-line reason keeps the old 50 px row
-		eq(shortRow:GetHeight(), 50, "short row height")
+		-- guard: a one-line reason keeps the usual row
+		eq(shortRow:GetHeight(), a.W.Theme.ROW.two, "short row height")
+		ok(longRow:GetHeight() > shortRow:GetHeight(), "long row is taller: " .. longRow:GetHeight())
+		local up, low = longRow, shortRow
+		if low:GetTop() > up:GetTop() then up, low = low, up end
+		ok(low:GetTop() <= up:GetBottom(), "the next row sits below it")
 	end
 	T.clean(w)
-end)
+end) end)
 
 -- guard: a rider who is still with the driver (joined) still makes Close ask; paid is finished even before leaving
 test("r50 M: Close still asks about a rider in the group, and does not ask about one who already paid", function()

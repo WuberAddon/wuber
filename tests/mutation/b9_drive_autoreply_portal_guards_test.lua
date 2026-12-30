@@ -135,7 +135,7 @@ test("mutation b9 drive.autoreply.portal: TryReply handles relayPlace and only w
 	eq(okRelay, true, "relayPlace portal reply succeeds: " .. tostring(whyRelay))
 	local wh = whispersFor(w, "RelayAsk")
 	eq(#wh, 1, "exactly one whisper sent")
-	eq(wh[1].text or wh[1].msg, DR.ReplyText("Orgrimmar"), "the normal whisper text is used")
+	eq(wh[1].text or wh[1].msg, DR.ReplyText("Orgrimmar", DR.EffectivePrice()), "the normal whisper text is used")
 
 	w:advance(DR.REPLY_GAP + 1)
 	local okDup, whyDup = DR.TryReply("RelayAsk-Realm", nil, "portal", true, false, "Orgrimmar")

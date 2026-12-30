@@ -304,7 +304,7 @@ test("breakit Drive.Queue: an overlong chat request is not taken as a buyer and 
 	table.insert(DR.requestFilters, function(name, source, msg)
 		if not DR.Wanted(msg) then return true end
 	end)
-	w:botWhisper("Dan Miller", d, "WTB summon to Ratchet for 50s " .. string.rep("x", 100))
+	w:botWhisper("Dan Miller", d, "WTB summon to Ratchet for 1g " .. string.rep("x", 100))
 	w:advance(4)
 	eq(bot.group, nil, "the overlong line is not a buyer: Dan is not invited")
 	T.clean(w)
@@ -373,14 +373,13 @@ test("breakit Drive.Queue: a helper's whisper does not put them back on the list
 end)
 
 -- gap bool:549:9:1, written by an automated writer
-test('breakit Drive.Queue: an idle one-at-a-time driver invites a waiting rider', function()
+test('breakit Drive.Queue: an idle driver invites a waiting rider', function()
     local w = T.newWorld()
     local d = T.driver(w, T.ANITA, { spot = 'Orgrimmar' })
     T.settle(w)
     local DR = d.W.Drive
     local opts = DR.opts()
     opts.autoInvite = true
-    opts.oneAtATime = true
     opts.inviteCap = 8
     DR.opts = function() return opts end
     DR.SetOpen(true)
@@ -400,6 +399,7 @@ test("breakit Drive.Queue: the lead hand-over step gives the lead to the driver 
 	T.settle(w)
 	b.W.Drive.char().crew = { T.ANA }
 	b.W.Drive.char().captain = T.ANA
+	a.W.Drive.char().crew = { { name = T.BEA, role = "helper", app = true } } -- (3.0.0: a captain who does not know a member tells them so)
 	w:group({ T.BEA, T.ANA })
 	w:advance(2)
 	ok(a.W.Drive.SetOpen(true), "the driver is open")
@@ -538,6 +538,7 @@ test("breakit Drive.Queue: a crew mate saves the driver's own advert wording fro
   local a = T.driver(w, T.ANITA, { spot = "Ratchet" })
   local b = T.driver(w, T.BEA, { spot = "Ratchet" })
   T.settle(w)
+  a.W.Char().crew = { { name = T.BEA, role = "lock", app = true } } -- (3.0.0: a captain who does not know a member tells them so)
   b.W.Char().captain = T.ANITA
   w:group({ T.ANITA, T.BEA })
   w:advance(2)
@@ -556,6 +557,7 @@ test("breakit Drive.Queue: a crew mate saves the driver's own greeting wording f
   local a = T.driver(w, T.ANITA, { spot = "Ratchet" })
   local b = T.driver(w, T.BEA, { spot = "Ratchet" })
   T.settle(w)
+  a.W.Char().crew = { { name = T.BEA, role = "lock", app = true } } -- (3.0.0: a captain who does not know a member tells them so)
   b.W.Char().captain = T.ANITA
   w:group({ T.ANITA, T.BEA })
   w:advance(2)
@@ -574,6 +576,7 @@ test("breakit Drive.Queue: a crew mate saves the driver's own price wording from
   local a = T.driver(w, T.ANITA, { spot = "Ratchet" })
   local b = T.driver(w, T.BEA, { spot = "Ratchet" })
   T.settle(w)
+  a.W.Char().crew = { { name = T.BEA, role = "lock", app = true } } -- (3.0.0: a captain who does not know a member tells them so)
   b.W.Char().captain = T.ANITA
   w:group({ T.ANITA, T.BEA })
   w:advance(2)
@@ -592,6 +595,7 @@ test("breakit Drive.Queue: a crew mate saves the driver's own offer wording from
   local a = T.driver(w, T.ANITA, { spot = "Ratchet" })
   local b = T.driver(w, T.BEA, { spot = "Ratchet" })
   T.settle(w)
+  a.W.Char().crew = { { name = T.BEA, role = "lock", app = true } } -- (3.0.0: a captain who does not know a member tells them so)
   b.W.Char().captain = T.ANITA
   w:group({ T.ANITA, T.BEA })
   w:advance(2)
@@ -1130,6 +1134,7 @@ test("breakit Drive.Queue: the driver can still tell a dropped rider at the end 
   m.at = 0
   DR.PlaceSweep()
   ok(DR.moved[key] ~= nil, "at the very end of the wait the news is still owed")
+  d.W.Drive.Button.Refresh() -- (its words first: a click does only what they say)
   d:click(d.env.WuberDriveButton)
   w:advance(0.5)
   local n = 0

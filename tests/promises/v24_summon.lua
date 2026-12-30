@@ -11,7 +11,7 @@ return function(Hunt)
 	-- (the driver's own switches that keep a rider from joining or the button from showing are left out: other jobs hunt those)
 	local function warlockOnly(sit)
 		return sit.role == "warlock" and (sit.group == nil or sit.group == "solo") and sit.button_shown ~= "off" and sit.button_keepClosed ~= "on"
-			and sit.opt_autoInvite ~= "off" and sit.opt_whisperMode ~= "off" and sit.opt_oneAtATime ~= "on" and sit.combat ~= "before" and sit.combat ~= "after"
+			and sit.opt_autoInvite ~= "off" and sit.opt_whisperMode ~= "off" and sit.combat ~= "before" and sit.combat ~= "after"
 	end
 	local function game(ctx) ctx.worldOpts.incomingSummon = true end -- the fake game gives clients C_IncomingSummon
 

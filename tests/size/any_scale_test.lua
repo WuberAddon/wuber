@@ -82,26 +82,29 @@ local function setupProbeOn(w, d, scale, step, wide)
 	local okT, isT = pcall(wz.title.IsTruncated, wz.title)
 	local tr = H.truncation(wz.title)
 	if (tr and tr.stale) or (okT and isT and not rawget(wz.title, "wuberEllipsis")) then out.hits[#out.hits + 1] = "the title is cut" end
-	local frame = box(wz.frame)
-	for i, dot in ipairs(wz.dots) do
-		local dr = box(dot)
-		for name, b in pairs({ x = ui.close, cog = ui.gear, fold = ui.phone and ui.phone.fold, back = wz.back }) do
-			if b and H.visible(b) and not apart(dr, box(b)) then out.hits[#out.hits + 1] = ("dot %d under the %s"):format(i, name) end
+	-- (3.0.0: one page, so no step dots: what stands beside the title is the way back and the window's own buttons)
+	local frame, beside = box(wz.frame), 0
+	for name, b in pairs({ x = ui.close, cog = ui.gear, fold = ui.phone and ui.phone.fold, back = wz.back }) do
+		if b and H.visible(b) then
+			beside = beside + 1
+			local r = box(b)
+			if not apart(r, words) then out.hits[#out.hits + 1] = ("the title is under the %s (the words %.1f to %.1f, the button %.1f to %.1f)"):format(name, words.l, words.r, r.l, r.r) end
 		end
-		if not apart(dr, words) then out.hits[#out.hits + 1] = ("dot %d over the title (the words end at %.1f, the dot starts at %.1f)"):format(i, words.r, dr.l) end
-		if dr.l < frame.l or dr.r > frame.r then out.hits[#out.hits + 1] = ("dot %d outside the page"):format(i) end
 	end
+	ok(beside >= 2, "control: buttons stand beside the title")
+	if words.l < frame.l or words.r > frame.r then out.hits[#out.hits + 1] = "the title is outside the page" end
 	return out
 end
 
 for _, loc in ipairs({ false, "deDE", "frFR", "esES", "esMX", "ptBR", "ruRU", "koKR", "zhCN", "zhTW" }) do
-	test("any size: the setup page's title ends before its step dots at every window size, folded and unfolded: " .. (loc or "enUS"), function()
+	test("any size: the titles of the setup and of Who summons? end before the buttons beside them at every window size, folded and unfolded: " .. (loc or "enUS"), function()
 		local undo = pixels(1080 / 1082, loc or nil)
 		local bad = {}
 		local okRun, err = pcall(function()
 			-- Share one world and client per locale across all (scale, wide) combinations (8x fewer world setups).
 			local w = T.newWorld()
-			local d = client(w, "Vexy", "MAGE", loc or nil, SIZES[1])
+			local d = client(w, "Vexy", "WARLOCK", loc or nil, SIZES[1])
+			d.W.Drive.SetOpt("chooseCaster", true)
 			d.W.UI.Toggle(true)
 			w:advance(3)
 			d.W.UI.SelectTab("Drive")
@@ -109,9 +112,12 @@ for _, loc in ipairs({ false, "deDE", "frFR", "esES", "esMX", "ptBR", "ruRU", "k
 			for _, scale in ipairs(SIZES) do
 				-- (unfolded at the two ends and at the default: the dots stand 16 from the pane's edge there, at every size alike)
 				for _, wide in ipairs((scale == 0.6 or scale == 1.0 or scale == 1.6) and { false, true } or { false }) do
-					local r = setupProbeOn(w, d, scale, 1, wide)
-					ok(math.abs(r.winScale - scale) < 0.001, "the window is drawn at " .. scale .. ": " .. tostring(r.winScale))
-					for _, h in ipairs(r.hits) do bad[#bad + 1] = ("%s at %s: '%s': %s"):format(wide and "unfolded" or "folded", scale, r.text, h) end
+					for _, step in ipairs({ 1, 3 }) do
+						local r = setupProbeOn(w, d, scale, step, wide)
+						ok(math.abs(r.winScale - scale) < 0.001, "the window is drawn at " .. scale .. ": " .. tostring(r.winScale))
+						ok(r.text ~= "", "control: page " .. step .. " has a title")
+						for _, h in ipairs(r.hits) do bad[#bad + 1] = ("%s at %s: '%s': %s"):format(wide and "unfolded" or "folded", scale, r.text, h) end
+					end
 				end
 			end
 			T.clean(w)
@@ -312,6 +318,7 @@ end
 test("any size: at the smallest window size the console's status strip shows its words whole (English: gold, today's rides, Last ride)", function()
 	local res = shoot(nil, 0.6, { "console_open", "console_last_ride", "customers_mail" })
 	eq(faults(res, { cut = true, overlap = true }, "Build%.lua:%d+"), "", "the strip's words at 0.6")
+	eq(faults(res, { cut = true, overlap = true }, "State%.lua:%d+"), "", "the strip's words at 0.6 (UI/Driver/State.lua draws the strip since 3.0)")
 	eq(faults(res, { cut = true }, "Customers%.lua:%d+"), "", "a customer's line at 0.6")
 end)
 
@@ -331,17 +338,17 @@ test("any size: the long 'You need two others' line is whole in French and Russi
 	end
 end)
 
--- (2.9.15) "No answer? Press Add anyway." on the setup's Step 2 and on the Crew page. The row was measured before it had
--- its place, so the line stayed on one line, cut, in the languages the game's own font draws. (The known list has a line for this label
--- in three languages, for another sentence: this looks at this sentence itself, known or not.)
+-- (2.9.15, 3.0.0) "No answer? Press Add anyway.": in the setup, on the Crew page, and on the row of a member with Remove beside it
 test("any size: a clicker who does not answer: the whole line in every language, with the languages pass's margin", function()
 	local start = { enUS = "No answer", deDE = "Keine Antwort", frFR = "Pas de r", esES = "Sin respuesta", esMX = "Sin respuesta", ptBR = "Sem resposta",
-		ruRU = "Нет ответа", koKR = "응답 없음", zhCN = "没有回应", zhTW = "沒有回應" }
+		ruRU = "Нет ответа", koKR = "응답이 없나요", zhCN = "没有回应", zhTW = "沒有回應" }
 	for _, case in ipairs({ { "enUS" }, { "deDE", 8 }, { "frFR", 8 }, { "esES", 8 }, { "esMX", 8 }, { "ptBR", 8 }, { "ruRU", 15 }, { "koKR", 15 }, { "zhCN", 15 }, { "zhTW", 15 } }) do
-		local res = shoot(case[1] ~= "enUS" and case[1] or nil, 1.0, { "crew_noanswer_long", "wizard_noanswer_long" }, case[2])
+		local res = shoot(case[1] ~= "enUS" and case[1] or nil, 1.0, { "crew_noanswer_long", "wizard_noanswer_long", "crew_silent" }, case[2])
 		local bad = {}
 		for _, h in ipairs(res.hits) do
-			if tostring(h.what):find(start[case[1]], 1, true) then bad[#bad + 1] = h.shot .. " " .. h.kind .. ": " .. tostring(h.what) .. " " .. tostring(h.detail) end
+			-- (a row at the lower edge of the scrolled page is whole once scrolled)
+			local edge = h.kind == "clipped" and tostring(h.detail):find("scroll (bottom", 1, true)
+			if not edge and tostring(h.what):find(start[case[1]], 1, true) then bad[#bad + 1] = h.shot .. " " .. h.kind .. ": " .. tostring(h.what) .. " " .. tostring(h.detail) end
 		end
 		eq(table.concat(bad, "\n  "), "", case[1])
 	end

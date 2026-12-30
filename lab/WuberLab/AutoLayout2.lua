@@ -1,6 +1,6 @@
 -- Wuber Lab (developer only, never ship): AutoLayout2.lua, the second half of the Auto check's rows for the layout check's
 -- screens (see AutoLayout.lua for what they are and how they differ from the layout check's copies): the scenes of
--- tests/layout/sheet_states.lua, gf_b1_screens.lua, f3_j_screens.lua, weekly_screens.lua, eats_screens.lua, clickers_offline_screens.lua, rider_wait_screens.lua, clickers_tab_screens.lua, dec_n_screens.lua, left_early_screens.lua, toast_fit_screens.lua, dec_r_screens.lua, rem_screens.lua, d4_d_screens.lua, gf_b2/gf_d_screens.lua, stow_screens.lua, hide_names_screens.lua, baller_screens.lua, the GLOW UP ones (glow_up_rider_screens.lua, glow_up_screens.lua) and size_screens.lua,
+-- tests/layout/sheet_states.lua, gf_b1_screens.lua, weekly_screens.lua, eats_screens.lua, clickers_offline_screens.lua, rider_wait_screens.lua, dec_n_screens.lua, left_early_screens.lua, toast_fit_screens.lua, dec_r_screens.lua, rem_screens.lua, d4_d_screens.lua, gf_b2/gf_d_screens.lua, stow_screens.lua, hide_names_screens.lua, baller_screens.lua, the GLOW UP ones (glow_up_rider_screens.lua, glow_up_screens.lua) and size_screens.lua,
 -- then pay_part (extra_screens.lua's; LAST on purpose: it leaves a ride under way, and a row after it that needs none, the tip
 -- card, would be skipped). lab/AUTO-COVERAGE.md has the table of ids.
 --
@@ -200,351 +200,8 @@ do
 end
 
 ---------------------------------------------------------------------------
--- tests/layout/f3_j_screens.lua: the What's new card (whatsnew, whatsnew_list)
----------------------------------------------------------------------------
-
-do
-	-- in a whole run the scenes before this one (the floating button's, the mid-flight card's) leave their windows up: the stage is
-	-- cleared of Wuber's other windows first, so the card is judged against the phone alone
-	local shownWas
-	local function bigButtonDB(w)
-		local Cast = mod(w, "Drive.Cast")
-		return Cast and type(Cast.btnDB) == "function" and Cast.btnDB() or nil
-	end
-	local function clearStage(w)
-		-- the driver's big button is held away (its saved "shown" choice) while the shot is up, then given back
-		local b = bigButtonDB(w)
-		if type(b) == "table" then
-			if shownWas == nil then shownWas = (b.shown == nil) and "nil" or b.shown end
-			b.shown = false
-		end
-		local DR, D = w.Drive, w.Driver
-		if type(DR) == "table" and type(DR.Button) == "table" and type(DR.Button.Refresh) == "function" then pcall(DR.Button.Refresh) end
-		if type(D) == "table" then
-			if type(D.SyncMini) == "function" then pcall(D.SyncMini) end
-			if type(D.UpdateMini) == "function" then pcall(D.UpdateMini) end
-		end
-		local IF = mod(w, "UI.InFlight")
-		if IF and type(IF.Hide) == "function" then pcall(IF.Hide) end
-		-- (the big button may be a secure frame: never hidden here, only by Wuber's own refresh above)
-		local btn = type(DR) == "table" and DR.button
-		if type(btn) == "table" and type(btn.Hide) == "function" and not (type(btn.IsProtected) == "function" and btn:IsProtected()) then pcall(btn.Hide, btn) end
-	end
-	local function restoreStage(w)
-		if shownWas == nil then return end
-		local b = bigButtonDB(w)
-		if type(b) == "table" then
-			if shownWas == "nil" then b.shown = nil else b.shown = shownWas end
-		end
-		shownWas = nil
-	end
-	local function haveNews(W)
-		local M = mod(W, "UI.WhatsNew")
-		return M and type(M.Show) == "function" and type(M.Longest) == "function"
-	end
-	for _, v in ipairs({
-		{ "whatsnew", false, "What's new card: the small update card (title, time saved, news line, Read more), over the phone" },
-		{ "whatsnew_list", true, "What's new card opened by [See what's new]: the longest entry (three long lines), over the phone" },
-	}) do
-		screen({ id = v[1], side = "rider", unfold = true, title = v[3],
-			need = gate("What's new card (UI.WhatsNew)", haveNews),
-			run = function(w)
-				local M = mod(w, "UI.WhatsNew")
-				w.db.coach = true
-				local Coach = mod(w, "UI.Coach") -- the first-open marks may be up already: stop them (as the tip card's scene does)
-				if Coach and type(Coach.stopCoachForNow) == "function" then Coach.stopCoachForNow() end
-				w.UI.Show("home")
-				-- the tour applies the fold after this run (the phone widens when unfolded): do it now, so the card is placed beside the final phone
-				local F = w.UI.Fold
-				if type(F) == "table" and type(F.Apply) == "function" then pcall(F.Apply, true) end
-				undo(function(W) pcall(M.Hide) restoreStage(W) end)
-				clearStage(w)
-				local e = M.Longest()
-				if not e then return "UI.WhatsNew has no entry" end
-				if not (v[2] and M.Show(e, true) or (not v[2] and M.Show(e))) then return "the What's new card did not show" end
-				return true
-			end,
-			hide = function()
-				local W = L.W()
-				local M = mod(W, "UI.WhatsNew")
-				if M then pcall(M.Hide) end
-				restoreStage(W)
-			end })
-	end
-	-- (2.5.1) the card for 2.5.1 opened: its three lines
-	screen({ id = "whatsnew_list_251", side = "rider", unfold = true,
-		title = "What's new card for 2.5.1 opened by [See what's new], over the phone",
-		need = gate("What's new card for 2.5.1 (UI.WhatsNew.NOTES)", function(W)
-			local M = mod(W, "UI.WhatsNew")
-			return haveNews(W) and type(M.NOTES) == "table" and M.NOTES["2.5.1"] ~= nil
-		end),
-		run = function(w)
-			local M = mod(w, "UI.WhatsNew")
-			w.db.coach = true
-			local Coach = mod(w, "UI.Coach")
-			if Coach and type(Coach.stopCoachForNow) == "function" then Coach.stopCoachForNow() end
-			w.UI.Show("home")
-			local F = w.UI.Fold
-			if type(F) == "table" and type(F.Apply) == "function" then pcall(F.Apply, true) end
-			undo(function(W) pcall(M.Hide) restoreStage(W) end)
-			clearStage(w)
-			if not M.Show("2.5.1", true) then return "the What's new card did not show" end
-			return true
-		end,
-		hide = function()
-			local W = L.W()
-			local M = mod(W, "UI.WhatsNew")
-			if M then pcall(M.Hide) end
-			restoreStage(W)
-		end })
-	-- (2.5.2) the card for 2.5.2 opened: its two lines
-	screen({ id = "whatsnew_list_252", side = "rider", unfold = true,
-		title = "What's new card for 2.5.2 opened by [See what's new], over the phone",
-		need = gate("What's new card for 2.5.2 (UI.WhatsNew.NOTES)", function(W)
-			local M = mod(W, "UI.WhatsNew")
-			return haveNews(W) and type(M.NOTES) == "table" and M.NOTES["2.5.2"] ~= nil
-		end),
-		run = function(w)
-			local M = mod(w, "UI.WhatsNew")
-			w.db.coach = true
-			local Coach = mod(w, "UI.Coach")
-			if Coach and type(Coach.stopCoachForNow) == "function" then Coach.stopCoachForNow() end
-			w.UI.Show("home")
-			local F = w.UI.Fold
-			if type(F) == "table" and type(F.Apply) == "function" then pcall(F.Apply, true) end
-			undo(function(W) pcall(M.Hide) restoreStage(W) end)
-			clearStage(w)
-			if not M.Show("2.5.2", true) then return "the What's new card did not show" end
-			return true
-		end,
-		hide = function()
-			local W = L.W()
-			local M = mod(W, "UI.WhatsNew")
-			if M then pcall(M.Hide) end
-			restoreStage(W)
-		end })
-	-- (2.5.3) the card for 2.5.3 opened: its three lines
-	screen({ id = "whatsnew_list_253", side = "rider", unfold = true,
-		title = "What's new card for 2.5.3 opened by [See what's new], over the phone",
-		need = gate("What's new card for 2.5.3 (UI.WhatsNew.NOTES)", function(W)
-			local M = mod(W, "UI.WhatsNew")
-			return haveNews(W) and type(M.NOTES) == "table" and M.NOTES["2.5.3"] ~= nil
-		end),
-		run = function(w)
-			local M = mod(w, "UI.WhatsNew")
-			w.db.coach = true
-			local Coach = mod(w, "UI.Coach")
-			if Coach and type(Coach.stopCoachForNow) == "function" then Coach.stopCoachForNow() end
-			w.UI.Show("home")
-			local F = w.UI.Fold
-			if type(F) == "table" and type(F.Apply) == "function" then pcall(F.Apply, true) end
-			undo(function(W) pcall(M.Hide) restoreStage(W) end)
-			clearStage(w)
-			if not M.Show("2.5.3", true) then return "the What's new card did not show" end
-			return true
-		end,
-		hide = function()
-			local W = L.W()
-			local M = mod(W, "UI.WhatsNew")
-			if M then pcall(M.Hide) end
-			restoreStage(W)
-		end })
-	-- (2.6.0) the card for 2.6.0 opened: its three lines
-	screen({ id = "whatsnew_list_260", side = "rider", unfold = true,
-		title = "What's new card for 2.6.0 opened by [See what's new], over the phone",
-		need = gate("What's new card for 2.6.0 (UI.WhatsNew.NOTES)", function(W)
-			local M = mod(W, "UI.WhatsNew")
-			return haveNews(W) and type(M.NOTES) == "table" and M.NOTES["2.6.0"] ~= nil
-		end),
-		run = function(w)
-			local M = mod(w, "UI.WhatsNew")
-			w.db.coach = true
-			local Coach = mod(w, "UI.Coach")
-			if Coach and type(Coach.stopCoachForNow) == "function" then Coach.stopCoachForNow() end
-			w.UI.Show("home")
-			local F = w.UI.Fold
-			if type(F) == "table" and type(F.Apply) == "function" then pcall(F.Apply, true) end
-			undo(function(W) pcall(M.Hide) restoreStage(W) end)
-			clearStage(w)
-			if not M.Show("2.6.0", true) then return "the What's new card did not show" end
-			return true
-		end,
-		hide = function()
-			local W = L.W()
-			local M = mod(W, "UI.WhatsNew")
-			if M then pcall(M.Hide) end
-			restoreStage(W)
-		end })
-	-- (2.6.4) the card for 2.6.4 opened: its three lines
-	screen({ id = "whatsnew_list_264", side = "rider", unfold = true,
-		title = "What's new card for 2.6.4 opened by [See what's new], over the phone",
-		need = gate("What's new card for 2.6.4 (UI.WhatsNew.NOTES)", function(W)
-			local M = mod(W, "UI.WhatsNew")
-			return haveNews(W) and type(M.NOTES) == "table" and M.NOTES["2.6.4"] ~= nil
-		end),
-		run = function(w)
-			local M = mod(w, "UI.WhatsNew")
-			w.db.coach = true
-			local Coach = mod(w, "UI.Coach")
-			if Coach and type(Coach.stopCoachForNow) == "function" then Coach.stopCoachForNow() end
-			w.UI.Show("home")
-			local F = w.UI.Fold
-			if type(F) == "table" and type(F.Apply) == "function" then pcall(F.Apply, true) end
-			undo(function(W) pcall(M.Hide) restoreStage(W) end)
-			clearStage(w)
-			if not M.Show("2.6.4", true) then return "the What's new card did not show" end
-			return true
-		end,
-		hide = function()
-			local W = L.W()
-			local M = mod(W, "UI.WhatsNew")
-			if M then pcall(M.Hide) end
-			restoreStage(W)
-		end })
-	-- (2.6.5) the card for 2.6.5 opened: its three lines
-	screen({ id = "whatsnew_list_265", side = "rider", unfold = true,
-		title = "What's new card for 2.6.5 opened by [See what's new], over the phone",
-		need = gate("What's new card for 2.6.5 (UI.WhatsNew.NOTES)", function(W)
-			local M = mod(W, "UI.WhatsNew")
-			return haveNews(W) and type(M.NOTES) == "table" and M.NOTES["2.6.5"] ~= nil
-		end),
-		run = function(w)
-			local M = mod(w, "UI.WhatsNew")
-			w.db.coach = true
-			local Coach = mod(w, "UI.Coach")
-			if Coach and type(Coach.stopCoachForNow) == "function" then Coach.stopCoachForNow() end
-			w.UI.Show("home")
-			local F = w.UI.Fold
-			if type(F) == "table" and type(F.Apply) == "function" then pcall(F.Apply, true) end
-			undo(function(W) pcall(M.Hide) restoreStage(W) end)
-			clearStage(w)
-			if not M.Show("2.6.5", true) then return "the What's new card did not show" end
-			return true
-		end,
-		hide = function()
-			local W = L.W()
-			local M = mod(W, "UI.WhatsNew")
-			if M then pcall(M.Hide) end
-			restoreStage(W)
-		end })
-	-- (2.7.0) the card for 2.7.0 opened: its three lines
-	screen({ id = "whatsnew_list_270", side = "rider", unfold = true,
-		title = "What's new card for 2.7.0 opened by [See what's new], over the phone",
-		need = gate("What's new card for 2.7.0 (UI.WhatsNew.NOTES)", function(W)
-			local M = mod(W, "UI.WhatsNew")
-			return haveNews(W) and type(M.NOTES) == "table" and M.NOTES["2.7.0"] ~= nil
-		end),
-		run = function(w)
-			local M = mod(w, "UI.WhatsNew")
-			w.db.coach = true
-			local Coach = mod(w, "UI.Coach")
-			if Coach and type(Coach.stopCoachForNow) == "function" then Coach.stopCoachForNow() end
-			w.UI.Show("home")
-			local F = w.UI.Fold
-			if type(F) == "table" and type(F.Apply) == "function" then pcall(F.Apply, true) end
-			undo(function(W) pcall(M.Hide) restoreStage(W) end)
-			clearStage(w)
-			if not M.Show("2.7.0", true) then return "the What's new card did not show" end
-			return true
-		end,
-		hide = function()
-			local W = L.W()
-			local M = mod(W, "UI.WhatsNew")
-			if M then pcall(M.Hide) end
-			restoreStage(W)
-		end })
-	-- (2.7.5) the card for 2.7.5 opened: its three lines
-	screen({ id = "whatsnew_list_275", side = "rider", unfold = true,
-		title = "What's new card for 2.7.5 opened by [See what's new], over the phone",
-		need = gate("What's new card for 2.7.5 (UI.WhatsNew.NOTES)", function(W)
-			local M = mod(W, "UI.WhatsNew")
-			return haveNews(W) and type(M.NOTES) == "table" and M.NOTES["2.7.5"] ~= nil
-		end),
-		run = function(w)
-			local M = mod(w, "UI.WhatsNew")
-			w.db.coach = true
-			local Coach = mod(w, "UI.Coach")
-			if Coach and type(Coach.stopCoachForNow) == "function" then Coach.stopCoachForNow() end
-			w.UI.Show("home")
-			local F = w.UI.Fold
-			if type(F) == "table" and type(F.Apply) == "function" then pcall(F.Apply, true) end
-			undo(function(W) pcall(M.Hide) restoreStage(W) end)
-			clearStage(w)
-			if not M.Show("2.7.5", true) then return "the What's new card did not show" end
-			return true
-		end,
-		hide = function()
-			local W = L.W()
-			local M = mod(W, "UI.WhatsNew")
-			if M then pcall(M.Hide) end
-			restoreStage(W)
-		end })
-	-- (2.9.2) the card for 2.9.2 opened: its three lines
-	screen({ id = "whatsnew_list_292", side = "rider", unfold = true,
-		title = "What's new card for 2.9.2 opened by [See what's new], over the phone",
-		need = gate("What's new card for 2.9.2 (UI.WhatsNew.NOTES)", function(W)
-			local M = mod(W, "UI.WhatsNew")
-			return haveNews(W) and type(M.NOTES) == "table" and M.NOTES["2.9.2"] ~= nil
-		end),
-		run = function(w)
-			local M = mod(w, "UI.WhatsNew")
-			w.db.coach = true
-			local Coach = mod(w, "UI.Coach")
-			if Coach and type(Coach.stopCoachForNow) == "function" then Coach.stopCoachForNow() end
-			w.UI.Show("home")
-			local F = w.UI.Fold
-			if type(F) == "table" and type(F.Apply) == "function" then pcall(F.Apply, true) end
-			undo(function(W) pcall(M.Hide) restoreStage(W) end)
-			clearStage(w)
-			if not M.Show("2.9.2", true) then return "the What's new card did not show" end
-			return true
-		end,
-		hide = function()
-			local W = L.W()
-			local M = mod(W, "UI.WhatsNew")
-			if M then pcall(M.Hide) end
-			restoreStage(W)
-		end })
-	-- (2.8.0) the three word sets of the 2.8.0 card (A plain, B fun, C short), each opened: the maintainer picks one, so all
-	-- three are looked at; the shown set is put back on hide (UI.WhatsNew.SETS280, NOTES["2.8.0"]; nothing in WuberDB)
-	for _, set in ipairs({ "A", "B", "C" }) do
-		local saved280
-		local function put280(M)
-			if saved280 then M.NOTES["2.8.0"] = saved280[1]; saved280 = nil end
-		end
-		screen({ id = "whatsnew_list_280" .. set:lower(), side = "rider", unfold = true,
-			title = "What's new card for 2.8.0, word set " .. set .. ", opened by [See what's new], over the phone",
-			need = gate("What's new card for 2.8.0, word set " .. set .. " (UI.WhatsNew.SETS280)", function(W)
-				local M = mod(W, "UI.WhatsNew")
-				return haveNews(W) and type(M.NOTES) == "table" and type(M.SETS280) == "table" and M.SETS280[set] ~= nil
-			end),
-			run = function(w)
-				local M = mod(w, "UI.WhatsNew")
-				w.db.coach = true
-				local Coach = mod(w, "UI.Coach")
-				if Coach and type(Coach.stopCoachForNow) == "function" then Coach.stopCoachForNow() end
-				w.UI.Show("home")
-				local F = w.UI.Fold
-				if type(F) == "table" and type(F.Apply) == "function" then pcall(F.Apply, true) end
-				undo(function(W) pcall(M.Hide) put280(M) restoreStage(W) end)
-				clearStage(w)
-				saved280 = saved280 or { M.NOTES["2.8.0"] }
-				M.NOTES["2.8.0"] = M.SETS280[set]
-				if not M.Show("2.8.0", true) then return "the What's new card did not show" end
-				return true
-			end,
-			hide = function()
-				local W = L.W()
-				local M = mod(W, "UI.WhatsNew")
-				if M then pcall(M.Hide) put280(M) end
-				restoreStage(W)
-			end })
-	end
-end
-
----------------------------------------------------------------------------
 -- tests/layout/weekly_screens.lua: the weekly recap card (2.6.0: weekly, weekly_list, weekly_empty), folded only, demo
--- numbers that are never saved; the Wuber window shut and the driver's big button held away, as the What's new rows do
+-- numbers that are never saved; the Wuber window shut and the driver's big button held away
 ---------------------------------------------------------------------------
 
 do
@@ -562,10 +219,6 @@ do
 		local Coach = mod(w, "UI.Coach")
 		if Coach and type(Coach.stopCoachForNow) == "function" then Coach.stopCoachForNow() end
 		if type(w.UI.Toggle) == "function" then pcall(w.UI.Toggle, false) end
-		for _, name in ipairs({ "UI.WhatsNew", "UI.InFlight" }) do
-			local M = mod(w, name)
-			if M and type(M.Hide) == "function" then pcall(M.Hide) end
-		end
 		local b = bigButtonDB(w)
 		if type(b) == "table" then
 			if shownWas == nil then shownWas = (b.shown == nil) and "nil" or b.shown end
@@ -608,8 +261,7 @@ do
 		return M and type(M.Show) == "function" and type(M.Hide) == "function"
 	end
 	for _, v in ipairs({
-		{ "weekly", "Weekly recap pop-up at login: its title, See my week, Not now", function(M, w) return M.Show("last", demo(w)) end },
-		{ "weekly_list", "Weekly recap opened by See my week: last week, every rider and driver line", function(M, w) return M.Show("last", demo(w), true) end },
+		{ "weekly_list", "Weekly recap: last week, every rider and driver line", function(M, w) return M.Show("last", demo(w)) end },
 		{ "weekly_empty", "Weekly recap card from Show my week, nothing yet this week", function(M)
 			return M.Show("this", { week = { rides = 0, saved = 0, medals = {}, summons = 0, riders = 0, empty = true } })
 		end },
@@ -656,7 +308,7 @@ do
 		local Coach = mod(w, "UI.Coach")
 		if Coach and type(Coach.stopCoachForNow) == "function" then Coach.stopCoachForNow() end
 		if type(w.UI.Toggle) == "function" then pcall(w.UI.Toggle, false) end
-		for _, name in ipairs({ "UI.WhatsNew", "UI.InFlight", "UI.Weekly" }) do
+		for _, name in ipairs({ "UI.Weekly" }) do
 			local M = mod(w, name)
 			if M and type(M.Hide) == "function" then pcall(M.Hide) end
 		end
@@ -851,10 +503,10 @@ do
 			hide = function() putAway(L.W()) end })
 	end
 	for _, v in ipairs({
-		{ "home_eats_off", "Rider home, nobody online: Wuber Eats card off", { state = "off" } },
-		{ "home_eats_unavail", "Rider home, nobody online: Wuber Eats card unavailable (longest reason)", { state = "unavailable", reason = "addon" } },
-		{ "home_eats_mage", "Rider home, nobody online: Wuber Eats card on (Mage)", { state = "on", mage = true, mages = { MAGES[1] } } },
-		{ "home_eats_on", "Rider home, nobody online: Wuber Eats card on (not Mage)", { state = "on", mage = false, mages = { MAGES[1] } } },
+		{ "home_eats_off", "Rider home, nobody online, Wuber Eats off: nothing of it here", { state = "off" } },
+		{ "home_eats_unavail", "Rider home, nobody online, Wuber Eats unavailable: nothing of it here", { state = "unavailable", reason = "addon" } },
+		{ "home_eats_mage", "Rider home, nobody online, a Mage delivering: nothing of it here", { state = "on", mage = true, mages = { MAGES[1] } } },
+		{ "home_eats_on", "Rider home, nobody online, a Mage heard: nothing of it here", { state = "on", mage = false, mages = { MAGES[1] } } },
 	}) do
 		local id, o = v[1], v[3]
 		screen({ id = id, side = "rider", unfold = true, declares = KIT.NO_UNFOLD, title = v[2],
@@ -887,8 +539,8 @@ do
 	-- (Eats.OpenOrder: the screen only, nothing is sent; no row presses Order). The gold Order button must stand whole inside
 	-- Ride home's list, also at the normal size (it was below the list's edge)
 	local homeHide = hookIf("home", "hide")
-	screen({ id = "home_eats_order", side = "rider", unfold = true,
-		title = "Rider home, drivers open: the Wuber Eats order screen opened from Order water",
+	screen({ id = "home_eats_order", side = "rider", -- (3.0.0: the Eats tab is one pane wide)
+		title = "The Eats tab, drivers open: the order screen",
 		need = gate("Wuber Eats order screen (W.Eats.OpenOrder, the tour's home)", function(W)
 			return haveEats(W) and type(W.Eats.OpenOrder) == "function" and haveTour("home")
 		end),
@@ -909,9 +561,9 @@ do
 			if r ~= true then return r end
 			if not Eats.OpenOrder({ water = true }) then return "the order screen did not open" end
 			if w.UI.RefreshNow then w.UI.RefreshNow() end
-			local home = type(w.UI.state) == "table" and type(w.UI.state.screens) == "table" and w.UI.state.screens.home
-			local card = home and home.content and home.content.wuberEatsCard
-			if not (card and card.shop and card.shop.st.mode == "sheet") then return "the Wuber Eats order screen is not on Ride home" end
+			local page = w.Mod("UI.Eats.Card").page -- (3.0.0: the Eats tab)
+			local card = page and page:IsOpen() and page.frame
+			if not (card and card.shop and card.shop.st.mode == "sheet") then return "the Wuber Eats order screen is not on its page" end
 			shown = card
 			return true
 		end,
@@ -938,7 +590,7 @@ do
 		local dr = w.Drive
 		if shotStub(dr, "IsOpen", function() return true end) == false then return "no shot stub (L.PhotoKit)" end
 		shotStub(dr, "IsPaused", function() return false end)
-		shotStub(dr, "Plan", function() return { marks = {}, color = "wait", title = w.L["Open - waiting for riders"], sub = sub } end)
+		shotStub(dr, "Plan", function() return { marks = {}, color = "wait", title = w.L["Open · waiting for riders"], sub = sub } end)
 		local db = w.db and w.db.drive
 		if keep then
 			if not (type(db) == "table" and type(db.button) == "table") then return "no saved big button settings" end
@@ -1002,9 +654,11 @@ do
 			if type(s) == "table" and type(s.queueTick) == "function" then s.queueTick() end
 			-- the row checks itself: the line is up with the right words
 			local sub = type(s) == "table" and s.sub
-			local want = w.Lf("%s is relogging a clicker, so there is a short wait. Your summon starts when they're ready.", "Mia")
+			local want = w.Lf("%s needs a moment. Your summon starts when they're ready.", "Mia")
 			if not (sub and sub:IsShown()) then return "the ride screen shows no line under the title" end
-			if sub:GetText() ~= want then return "the line under the title reads: " .. tostring(sub:GetText()) end
+			-- (3.0.0: a long line is broken between its two sentences; the words are the same)
+			local got = tostring(sub:GetText())
+			if got:gsub("%s", "") ~= want:gsub("%s", "") then return "the line under the title reads: " .. got end
 			return true
 		end,
 		hide = function()
@@ -1046,13 +700,12 @@ do
 		local prevPlan = w.Booking.Plan
 		local prevState = w.Booking.State
 		local prevRide = w.ride
-		local prevMax = w.db and w.db.bookMaxGold
 		local prevAdv = w.db and w.db.advanced
 		local prevRM = w.db and w.db.reduceMotion
 		w._placeRestore = function()
 			w.ride = prevRide
 			w._tourBookState = nil
-			if w.db and prevMax ~= nil then w.db.bookMaxGold = prevMax end
+			if w._openForWas then w.DriverList.OpenFor, w._openForWas = w._openForWas, nil end
 			if w.db and prevAdv ~= nil then w.db.advanced = prevAdv end
 			if w.Booking then
 				w.Booking.Plan = prevPlan
@@ -1093,11 +746,10 @@ do
 		return err
 	end
 	screen({ id = "confirm_place", side = "rider",
-		title = "Place page with open drivers under the price limit (2.6.3 03a)",
+		title = "Place page with open drivers (2.6.3 03a)",
 		need = gate("place page (W.Booking, UI.ArmPlaceRequest)", function(W) return type(W.Booking) == "table" and type(W.UI.ArmPlaceRequest) == "function" end),
 		run = function(w)
 			return withPlaceBooking(w, function()
-				w.db.bookMaxGold = 10
 				w.UI.Show("place", "Orgrimmar")
 				if w.UI.state and w.UI.state.splashing and w.UI.EndSplash then w.UI.EndSplash() end
 				refreshUI(w)
@@ -1107,11 +759,10 @@ do
 			end)
 		end })
 	screen({ id = "confirm_place_one", side = "rider",
-		title = "Place page with one open driver under the price limit (2.6.3 03a)",
+		title = "Place page with one open driver at a usual fare (2.6.3 03a)",
 		need = gate("place page single driver (W.Booking, UI.ArmPlaceRequest)", function(W) return type(W.Booking) == "table" and type(W.UI.ArmPlaceRequest) == "function" end),
 		run = function(w)
 			return withPlaceBooking(w, function(drivers)
-				w.db.bookMaxGold = 1
 				drivers[2].price = 120000
 				w.UI.Show("place", "Orgrimmar")
 				if w.UI.state and w.UI.state.splashing and w.UI.EndSplash then w.UI.EndSplash() end
@@ -1122,17 +773,22 @@ do
 			end)
 		end })
 	screen({ id = "confirm_place_nobody", side = "rider",
-		title = "Place page when no open driver is under the price limit (2.6.3 03a)",
+		title = "Place page where every open driver asks more than 10g (2.6.3 03a)",
 		need = gate("place page under-limit notice (W.Booking)", function(W) return type(W.Booking) == "table" and type(W.UI.ArmPlaceRequest) == "function" end),
 		run = function(w)
 			return withPlaceBooking(w, function(drivers)
-				w.db.bookMaxGold = 1
 				drivers[1].price, drivers[2].price = 120000, 150000
+				-- (the cheapest open fare there is the most the button may come to)
+				local openFor = w.DriverList.OpenFor
+				w.DriverList.OpenFor = function(place) return place == "Orgrimmar" and drivers or {} end
+				w._openForWas = openFor
+				if shotStub(w.UI, "Drivers", function() return drivers end) == false then return "no shot stub (L.PhotoKit)" end
 				w.UI.Show("place", "Orgrimmar")
 				if w.UI.state and w.UI.state.splashing and w.UI.EndSplash then w.UI.EndSplash() end
 				refreshUI(w)
 				local s = w.UI.state and w.UI.state.screens and w.UI.state.screens.confirm
-				if not (s and s.limitLink and s.limitLink:IsShown()) then return "limit link not shown" end
+				if not (s and s.request and s.request:IsShown()) then return "place page request button not shown" end
+				if not (s.request.label:GetText() or ""):find("12g", 1, true) then return "the button does not say the cheapest fare" end
 				return true
 			end)
 		end })
@@ -1283,72 +939,7 @@ do
 end
 
 ---------------------------------------------------------------------------
--- tests/layout/clickers_tab_screens.lua: the 2.5.3 Clickers tab cards (clickers_tab_need, _asking, _crew, _can, _can_on)
----------------------------------------------------------------------------
-
-do
-	local function const(v) return function() return v end end
-	local AVAIL = { { key = "mia", name = "Mia", place = "Orgrimmar", mapID = 1454, age = 40, here = true },
-		{ key = "dan", name = "Dan", place = "Thunder Bluff", mapID = 1456, age = 200, here = false } }
-	-- s: { warlock, captain, asking, avail, canOn }: the tab's answers are the row's own stubs, nothing is clicked or sent
-	local function dress(w, s)
-		local cl, dr = w.Clickers, w.Drive
-		if shotStub(cl, "Asking", const(s.asking == true)) == false then return "no shot stub (L.PhotoKit)" end
-		shotStub(cl, "CanAsk", const(s.warlock and s.captain ~= false and not s.asking))
-		shotStub(cl, "List", const({}))
-		shotStub(cl, "Offers", const(s.asking and { { key = "dan", name = "Dan", age = 30 } } or {}))
-		shotStub(cl, "AvailList", const(s.avail and AVAIL or {}))
-		shotStub(cl, "IsAvailable", const(s.canOn == true))
-		shotStub(cl, "CanAvail", const(not s.warlock))
-		shotStub(dr, "IsWarlock", const(s.warlock == true))
-		shotStub(dr, "IsCaptain", const(s.captain ~= false))
-		shotStub(dr, "Lock", const(nil))
-		if w.UI.SelectTab("Clickers") == false then return "no Clickers tab" end
-		w.UI.ClickersBoard.Update()
-		local b = w.UI.ClickersBoard.Board()
-		if type(b) ~= "table" then return "the Clickers tab built no board" end
-		-- the row checks itself: the card it is about shows
-		if s.warlock then
-			if not (b.need and b.need:IsShown()) then return "no Need clickers card" end
-			if s.asking and not b.need.toggle:IsShown() then return "asking: no switch" end
-			if s.captain == false and not b.need.why:IsShown() then return "in a crew: no reason line" end
-			if s.captain ~= false and not s.asking and not b.need.ask:IsShown() then return "no I need clickers button" end
-		elseif not (b.can and b.can:IsShown()) then
-			return "no I can click card"
-		end
-		if s.avail and not (b.avail and b.avail.group:IsShown()) then return "no Clickers available list" end
-		return true
-	end
-	for _, sc in ipairs({
-		{ "clickers_tab_need", "driver", "Clickers tab: a Warlock whose crew is short (I need clickers), two clickers available, the empty board",
-			{ warlock = true, avail = true } },
-		{ "clickers_tab_asking", "driver", "Clickers tab: the Warlock asking (the switch on, the line, an offer to click), one clicker available",
-			{ warlock = true, asking = true, avail = true } },
-		{ "clickers_tab_crew", "driver", "Clickers tab: a Warlock in someone's crew sees the plain reason, no button",
-			{ warlock = true, captain = false } },
-		{ "clickers_tab_can", "rider", "Clickers tab: a player who is no Warlock: Happy to click for Warlocks? and I can click",
-			{ warlock = false } },
-		{ "clickers_tab_can_on", "rider", "Clickers tab: the same player listed as a clicker (the switch on)",
-			{ warlock = false, canOn = true } } }) do
-		screen({ id = sc[1], side = sc[2], title = sc[3],
-			need = gate("the 2.5.3 Clickers tab cards (UI.ClickersBoard.Board, the tour's trips)", function(W)
-				return type(W.UI) == "table" and type(W.UI.ClickersBoard) == "table" and type(W.UI.ClickersBoard.Board) == "function"
-					and type(W.Clickers) == "table" and type(W.Clickers.AvailList) == "function" and haveTour("trips")
-			end),
-			run = function(w)
-				local r = runOf("trips")(w)
-				if r ~= true then return r end
-				return dress(w, sc[4])
-			end,
-			hide = function()
-				local b = tourScreen("trips")
-				if b and type(b.hide) == "function" then pcall(b.hide) end
-			end })
-	end
-end
-
----------------------------------------------------------------------------
--- tests/layout/realm_type_screens.lua: Settings > This window, Realm type row (2.6.4 step 07)
+-- tests/layout/realm_type_screens.lua: Settings > Look and size, Server type row (2.6.4 step 07)
 ---------------------------------------------------------------------------
 do
 	local savedState
@@ -1405,13 +996,11 @@ do
 	local function scrollToRealmRow(w)
 		local st = w.UI and w.UI.settings
 		if not st then return end
-		-- (2.7.1) the Streaming and Effects rows sit above the Realm type row: their heights move the realm row down by as much
+		-- (2.7.1) the Streaming row sits above the Server type row: their heights move the realm row down by as much
 		local streamRow = st.controls and st.controls.streamHide and st.controls.streamHide.row
-		local fxRow = st.controls and st.controls.fxWindow and st.controls.fxWindow.row
 		local markRow = st.controls and st.controls.streamMark and st.controls.streamMark.row -- (2.7.2) the login cover marker row too
 		local sizeRow = st.controls and st.controls.sizeChoice and st.controls.sizeChoice.row -- (2.9.0) the Size row, first on the page
 		local extra = ((streamRow and type(streamRow.GetHeight) == "function" and tonumber(streamRow:GetHeight())) or 0)
-			+ ((fxRow and type(fxRow.GetHeight) == "function" and tonumber(fxRow:GetHeight())) or 0)
 			+ ((markRow and type(markRow.GetHeight) == "function" and tonumber(markRow:GetHeight())) or 0)
 			+ ((sizeRow and type(sizeRow.GetHeight) == "function" and tonumber(sizeRow:GetHeight())) or 0)
 		local target = math.max(st.scrollMin or 0, math.min(st.scrollMax or 0, 150 + extra))
@@ -1423,7 +1012,7 @@ do
 		end
 	end
 	screen({ id = "settings_realm_type_unknown", side = "settings",
-		title = "Settings: This window, Realm type Not known with picker open",
+		title = "Settings: Look and size, Server type Not known with picker open",
 		need = gate("SetRuleset (2.6.4 step 07)", function(W) return type(W.SetRuleset) == "function" end),
 		run = function(w)
 			saveAndSetUnknown(w)
@@ -1438,7 +1027,7 @@ do
 		end,
 		afterShot = restoreState })
 	screen({ id = "settings_realm_type_chosen", side = "settings",
-		title = "Settings: This window, Realm type set by player (US RP-PvP)",
+		title = "Settings: Look and size, Server type set by player (US RP-PvP)",
 		need = gate("SetRuleset (2.6.4 step 07)", function(W) return type(W.SetRuleset) == "function" end),
 		run = function(w)
 			saveAndSetUnknown(w)
@@ -1459,14 +1048,17 @@ end
 ---------------------------------------------------------------------------
 
 do
-	local function newsOf(w)
-		local M = mod(w, "UI.WhatsNew")
+	-- a made-up week for the card of settings_undo_card (shown only, never saved)
+	local WEEK = { week = { rides = 12, saved = 5400, spent = 20000, topDriver = "Mia", topCount = 3, medals = { "5 Rides" }, summons = 0, riders = 0,
+		earned = 0, about = true }, rank = {} }
+	local function weeklyOf(w)
+		local M = mod(w, "UI.Weekly")
 		if M and type(M.Hide) == "function" then return M end
 		return nil
 	end
-	-- the stage as the existing Settings scenes find it: no What's new card, the Drive tab under Settings
+	-- the stage as the existing Settings scenes find it: no weekly card, the Drive tab under Settings
 	local function stage(w)
-		local M = newsOf(w)
+		local M = weeklyOf(w)
 		if M then pcall(M.Hide) end
 		local UI = w.UI
 		if type(UI.SelectTab) == "function" and type(UI.state) == "table" and UI.state.tab ~= "Drive" then
@@ -1521,7 +1113,7 @@ do
 	end
 	local function haveUndo(W) return haveRows(W) and type(W.UI.UndoToast) == "function" end
 	screen({ id = "settings_undo", side = "settings", unfold = true,
-		title = "Settings: This window, a reset's toast \"12 settings reset.\" with its Undo button",
+		title = "Settings: Look and size, a reset's toast \"12 settings reset.\" with its Undo button",
 		need = gate("the Undo toast (UI.UndoToast)", haveUndo),
 		run = function(w)
 			stage(w)
@@ -1533,11 +1125,11 @@ do
 			return true
 		end,
 		afterShot = function() dropToast() end })
-	screen({ id = "settings_undo_news", side = "settings", unfold = true,
-		title = "Settings: a reset's Undo toast with the What's new card up beside the phone",
-		need = gate("the Undo toast and the What's new card (UI.UndoToast, UI.WhatsNew)", function(W)
-			local M = newsOf(W)
-			return haveUndo(W) and M and type(M.Show) == "function" and type(M.Longest) == "function"
+	screen({ id = "settings_undo_card", side = "settings", unfold = true,
+		title = "Settings: a reset's Undo toast with the weekly recap card up beside the phone",
+		need = gate("the Undo toast and the weekly recap card (UI.UndoToast, UI.Weekly)", function(W)
+			local M = weeklyOf(W)
+			return haveUndo(W) and M and type(M.Show) == "function"
 		end),
 		run = function(w)
 			stage(w)
@@ -1547,18 +1139,16 @@ do
 			-- the tour applies the fold after this run: now, so the card is placed beside the phone as it will stand
 			local F = w.UI.Fold
 			if type(F) == "table" and type(F.Apply) == "function" then pcall(F.Apply, true) end
-			local M = newsOf(w)
-			local e = M.Longest()
-			if not e then return "UI.WhatsNew has no entry" end
+			local M = weeklyOf(w)
 			undo(function() dropToast() pcall(M.Hide) end)
 			-- (with no room beside Wuber's windows the card rightly waits: the shot is then the toast alone)
-			M.Show(e)
+			M.Show("last", WEEK)
 			if not undoToast(w) then return "the Undo toast did not show" end
 			return true
 		end,
 		afterShot = function()
 			dropToast()
-			local M = newsOf(L.W())
+			local M = weeklyOf(L.W())
 			if M then pcall(M.Hide) end
 		end })
 end
@@ -1660,14 +1250,12 @@ end
 
 ---------------------------------------------------------------------------
 -- tests/layout/living_themes_screens.lua: 2.9.0/2.9.1 Living Themes, the Quick Setup card, the effects showcase,
--- Settings > This window at Living skins and the Glass slider (living_quick_setup, living_showcase,
+-- Settings > Look and size at Living skins and the Glass slider (living_quick_setup and its three further steps, living_showcase,
 -- settings_living_skins, settings_living_glass)
 ---------------------------------------------------------------------------
 
 do
 	local function homeAlone(w)
-		local News = mod(w, "UI.WhatsNew")
-		if News and type(News.Hide) == "function" then pcall(News.Hide) end
 		if type(w.UI.CloseHelp) == "function" then pcall(w.UI.CloseHelp, true) end
 		if type(w.UI.CloseSettings) == "function" then pcall(w.UI.CloseSettings, true) end
 	end
@@ -1680,21 +1268,24 @@ do
 		local TP = type(w) == "table" and type(w.UI) == "table" and w.UI.ThemePicker
 		if type(TP) == "table" and type(TP.StopTest) == "function" then pcall(TP.StopTest) end
 	end
-	screen({ id = "living_quick_setup", side = "rider", unfold = true,
-		title = "Rider home with the Quick Setup card: skins, motion level and colourblind-safe palette",
-		need = gate("UI.QuickSetup.Open and the tour's home", function(W)
-			return type(W.UI) == "table" and type(W.UI.QuickSetup) == "table" and type(W.UI.QuickSetup.Open) == "function" and haveTour("home")
-		end),
-		run = function(w)
-			local r = runOf("home")(w)
-			if r ~= true then return r end
-			homeAlone(w)
-			undo(closeSetup)
-			w.UI.QuickSetup.Open()
-			if not w.UI.QuickSetup.IsShown() then return "the Quick Setup card did not open" end
-			return true
-		end,
-		afterShot = function() closeSetup(L.W()) end })
+	-- (3.0.0) the card has four short steps: a row for each
+	for _, one in ipairs({ { "", "looks", "the look" }, { "_theme", "theme", "the theme" }, { "_skins", "skins", "a living skin" }, { "_motion", "motion", "motion level and colourblind-safe palette" } }) do
+		screen({ id = "living_quick_setup" .. one[1], side = "rider", unfold = true,
+			title = "Rider home with the Quick Setup card: " .. one[3],
+			need = gate("UI.QuickSetup.Open and the tour's home", function(W)
+				return type(W.UI) == "table" and type(W.UI.QuickSetup) == "table" and type(W.UI.QuickSetup.Open) == "function" and haveTour("home")
+			end),
+			run = function(w)
+				local r = runOf("home")(w)
+				if r ~= true then return r end
+				homeAlone(w)
+				undo(closeSetup)
+				w.UI.QuickSetup.Open(one[2])
+				if not w.UI.QuickSetup.IsShown() then return "the Quick Setup card did not open" end
+				return true
+			end,
+			afterShot = function() closeSetup(L.W()) end })
+	end
 	screen({ id = "living_showcase", side = "rider", unfold = true,
 		title = "Rider home with the 20 second theme effects showcase running",
 		need = gate("UI.ThemePicker.RunTest and the tour's home", function(W)
@@ -1712,15 +1303,13 @@ do
 		end,
 		afterShot = function() stopShowcase(L.W()) end })
 	screen({ id = "settings_living_skins", side = "settings",
-		title = "Settings: This window at Living skins: the skin previews, particle intensity, colourblind-safe palette and the showcase button",
+		title = "Settings: Look and size at Living skins: the skin previews, particle intensity and colourblind-safe palette",
 		need = gate("UI.ThemePicker.PreviewHost and the tour's settings", function(W)
 			return type(W.UI) == "table" and type(W.UI.ThemePicker) == "table" and type(W.UI.ThemePicker.PreviewHost) == "function" and haveTour("settings")
 		end),
 		run = function(w)
 			local r = runOf("settings")(w)
 			if r ~= true then return r end
-			local News = mod(w, "UI.WhatsNew")
-			if News and type(News.Hide) == "function" then pcall(News.Hide) end
 			w.UI.OpenSettings("window")
 			local st = w.UI.settings
 			local host = w.UI.ThemePicker.PreviewHost()
@@ -1735,6 +1324,27 @@ do
 			st.content:SetPoint("TOPLEFT", st.clip, "TOPLEFT", 0, st.scroll)
 			return true
 		end })
+	-- (3.0.0) the page is longer: the themes, and Size, are rows of their own
+	for _, one in ipairs({ { "settings_window_themes", "theme", "the themes" }, { "settings_window_effects", "sizeChoice", "the size" } }) do
+		screen({ id = one[1], side = "settings", title = "Settings: Look and size at " .. one[3],
+			need = gate("UI.ThemePicker.PreviewHost and the tour's settings", function(W)
+				return type(W.UI) == "table" and type(W.UI.ThemePicker) == "table" and type(W.UI.ThemePicker.PreviewHost) == "function" and haveTour("settings")
+			end),
+			run = function(w)
+				local r = runOf("settings")(w)
+				if r ~= true then return r end
+				w.UI.OpenSettings("window")
+				local st = w.UI.settings
+				local row = st and st.controls and st.controls[one[2]] and st.controls[one[2]].row
+				local cTop, rTop = st and st.content and tonumber(st.content:GetTop()), row and tonumber(row:GetTop())
+				if not (cTop and rTop and st.clip) then return "no such row in Settings: " .. one[2] end
+				st.scrollTarget = math.max(st.scrollMin or 0, math.min(st.scrollMax or 0, cTop - rTop - 8))
+				st.scroll = st.scrollTarget
+				st.content:ClearAllPoints()
+				st.content:SetPoint("TOPLEFT", st.clip, "TOPLEFT", 0, st.scroll)
+				return true
+			end })
+	end
 	local savedTheme, savedGlass
 	local function restoreGlass(w)
 		if savedTheme ~= nil and type(w) == "table" and type(w.Theme) == "table" then
@@ -1744,15 +1354,13 @@ do
 		end
 	end
 	screen({ id = "settings_living_glass", side = "settings",
-		title = "Settings: This window under a living skin, at the Glass slider (0 to 40 percent)",
+		title = "Settings: Look and size under a living skin, at the Glass slider (0 to 40 percent)",
 		need = gate("UI.ThemePicker, Theme.SetTheme and the tour's settings", function(W)
 			return type(W.UI) == "table" and type(W.UI.ThemePicker) == "table" and type(W.Theme) == "table" and type(W.Theme.SetTheme) == "function" and haveTour("settings")
 		end),
 		run = function(w)
 			local r = runOf("settings")(w)
 			if r ~= true then return r end
-			local News = mod(w, "UI.WhatsNew")
-			if News and type(News.Hide) == "function" then pcall(News.Hide) end
 			if savedTheme == nil then
 				savedTheme = type(w.Theme.ThemeId) == "function" and w.Theme.ThemeId() or "classic"
 				savedGlass = type(w.Theme.GlassSetting) == "function" and w.Theme.GlassSetting() or 20
@@ -1797,8 +1405,8 @@ do
 		local real = realOf(w.UI, "Toast") or sunk
 		w.UI.Toast = real
 		local okT, t
-		if stayPrompt and w.UI.ClickersBoard and type(w.UI.ClickersBoard.ShowStayPrompt) == "function" then
-			okT, t = pcall(w.UI.ClickersBoard.ShowStayPrompt)
+		if stayPrompt then -- (3.0.0: nobody is asked this any more; it is the toast with two buttons)
+			okT, t = pcall(real, "Stay a minute for the next portal?", kind, nil, true, { { label = "Stay", fn = function() end }, { label = "Leave", fn = function() end } })
 		else
 			okT, t = pcall(real, text, kind, function() end)
 			if okT and t and withUndo and type(w.UI.UndoToast) == "function" then
@@ -1818,7 +1426,7 @@ do
 			"No place called " .. ("x"):rep(44) .. "~", "warn" },
 		{ "toast_long_stack", "Rider home: a long toast with an Undo toast stacked under it",
 			"No place called " .. ("Stormwind Harbour Crossing "):rep(1) .. "Inn", "portal", true },
-		{ "toast_stay_prompt", "Clickers: Stay a minute for the next portal toast",
+		{ "toast_stay_prompt", "A clicker: Stay a minute for the next portal toast",
 			nil, "stay", false, true },
 	}) do
 		screen({ id = v[1], side = "rider", unfold = true, title = v[2],
@@ -1853,6 +1461,10 @@ do
 		local m = editorOf(w)
 		if not m then return "no message editor" end
 		if not (type(w.Drive) == "table" and type(w.Drive.SetLineOn) == "function" and type(w.Drive.LineOn) == "function") then return "no DR.SetLineOn" end
+		if type(w.Advanced) == "function" and w.Advanced() ~= true and type(w.SetAdvanced) == "function" then -- (3.0.0: Simple's editor has a switch only while it is on)
+			undo(function(W) if type(W.SetAdvanced) == "function" then pcall(W.SetAdvanced, false) end end)
+			pcall(w.SetAdvanced, true)
+		end
 		if was[kind] == nil then
 			was[kind] = w.Drive.LineOn(kind) == true
 			undo(function(W)
@@ -1938,12 +1550,9 @@ do
 			putBack(w)
 		end
 	end
-	-- earlier scenes leave their cards up (the What's new card is never hidden by the tour) and the driver shots before them leave
-	-- the big button and its mini list on the screen: the stage is cleared first. A rider scene is judged against the phone alone:
+	-- the driver shots before them leave the big button and its mini list on the screen: the stage is cleared first. A rider scene is judged against the phone alone:
 	-- the big button is held away (its saved "shown" choice, put back by putBack) while the shot is up.
 	local function clearStage(w, rider)
-		local WN = mod(w, "UI.WhatsNew")
-		if WN and type(WN.Hide) == "function" then pcall(WN.Hide) end
 		if not rider then return end
 		local Cast = mod(w, "Drive.Cast")
 		local b = Cast and type(Cast.btnDB) == "function" and Cast.btnDB() or nil
@@ -2094,7 +1703,7 @@ do
 			local cards = type(w.UI.state) == "table" and w.UI.state.cards
 			for _, key in ipairs({ "mia runner", "zebediah wolfeschlegelsteinhausen" }) do
 				local c = type(cards) == "table" and cards[key]
-				if not (c and c.rankChip and c.rankChip.IsShown and c.rankChip:IsShown()) then return "no rank chip on the row of " .. key end
+				if not (c and c.medal and c.medal.IsShown and c.medal:IsShown()) then return "no title medal on the row of " .. key end
 			end
 			return true
 		end })
@@ -2109,17 +1718,17 @@ do
 		declares = "is in no guild",
 		after = function(w)
 			if not setSaved(w, { n = 10, seen = {} }) then return "no saved character" end
-			-- the card's frame is the result of UI.RankCard (Wuber keeps it private): taken as the DRIVE_RANK listener asks for it
+			-- (3.0.0) a new title is a line in the window; the card comes from a click on it. The line goes with the scene
 			local UI = w.UI
 			if type(UI.RankCard) ~= "function" then return "no UI.RankCard" end
-			local ask = UI.RankCard
-			shotStub(UI, "RankCard", function(...)
-				local f = ask(...)
-				if type(f) == "table" then state.rankFrame = f end
-				return f
-			end)
 			w.Fire("DRIVE_RANK", 10, 2, "Cabbie", true)
-			local f = state.rankFrame
+			undo(function()
+				local M = w.Mod("UI.Moments")
+				if type(M) == "table" and type(M.Acts) == "table" and type(M.Acts.dismiss) == "function" then M.Acts.dismiss({}) end
+			end)
+			w.Mod("UI.Moments").Acts.news()
+			local f = UI.state.rankCard
+			if type(f) == "table" then state.rankFrame = f end
 			if not (f and f.IsShown and f:IsShown()) then return "the New title card did not show" end
 			if not (f.pill and f.pill.IsShown and f.pill:IsShown()) then return "the card has no Tell the guild pill (guild answer not seen)" end
 			return true
@@ -2183,6 +1792,19 @@ do
 		end
 		return out
 	end
+	-- what a tip says now, as one text: it is a text, lines of it, or a function of its control (3.0.0: a button that takes an offer)
+	local function said(v, f)
+		if type(v) == "function" then
+			local ok, got = pcall(v, f)
+			v = ok and got or nil
+		end
+		if type(v) == "table" then
+			local all = {}
+			for i, line in ipairs(v) do all[i] = tostring(type(line) == "table" and line[1] or line) end
+			v = table.concat(all, "\n")
+		end
+		return type(v) == "string" and v or nil
+	end
 	-- the visible controls of the window that have a tip, each with its box in the window's own units
 	local function tipped(w)
 		local win = rawget(_G, "WuberFrame")
@@ -2190,8 +1812,8 @@ do
 		if type(win) ~= "table" then return list end
 		for _, f in ipairs(children(win, {})) do
 			-- (a control: the window's thin drag edges have a tip too and are no place to show one)
-			if type(f.wuberTip) == "table" and type(f.wuberTip.title) == "string" and f:IsVisible() and f:GetRight() and f:GetLeft()
-				and (f:GetWidth() or 0) >= 16 and (f:GetHeight() or 0) >= 16 and f.wuberTip.title ~= "Wuber" then
+			if type(f.wuberTip) == "table" and f:IsVisible() and f:GetRight() and f:GetLeft()
+				and (f:GetWidth() or 0) >= 16 and (f:GetHeight() or 0) >= 16 and (said(f.wuberTip.title, f) or "Wuber") ~= "Wuber" then
 				list[#list + 1] = f
 			end
 		end
@@ -2266,6 +1888,21 @@ do
 				end
 				return "the long name did not reach a row: " .. table.concat(seen, ",")
 			end
+			-- (3.0.0) a row gives a long name a second line, so no name is cut there: held to one line for this picture, as a label is
+			-- that has room for no more
+			local name = row.name
+			local was = { wuberWrapOn = name.wuberWrapOn, wuberWrapped = name.wuberWrapped, wuberLines = name.wuberLines, wuberMaxLines = name.wuberMaxLines }
+			local wide = name:GetWidth()
+			for k in pairs(was) do name[k] = nil end
+			name:SetWordWrap(false)
+			name:SetMaxLines(1)
+			name:SetWidth(140)
+			undo(function()
+				name:SetWordWrap(true)
+				name:SetMaxLines(0)
+				name:SetWidth(wide)
+				for k, v in pairs(was) do name[k] = v end
+			end)
 			w.Theme.WholeOnHover(row.name) -- (T.Fit sets it a moment after layout; a scene does not wait)
 			local owner = row.name.wuberWhole
 			if not owner then return "the long name got no hover" end
@@ -2279,13 +1916,13 @@ do
 		need = gate("Wuber's own tooltip (Theme.TipShow, the tour's messages_edit)", function(W) return haveTip(W) and haveTour("messages_edit") end),
 		run = function(w) return runOf("messages_edit")(w) end,
 		post = function(w)
+			-- the chip tip's last words in the client's own language (English: ".\nClick to put it where the cursor is.")
+			local pre, post = w.Lf("%s.\nClick to put it where the cursor is.", "\1"):match("^(.-)\1(.*)$")
+			local mark = (post and #post >= #(pre or "")) and post or pre
 			local pick
 			for _, f in ipairs(tipped(w)) do
-				local text = f.wuberTip.text
-				if type(text) == "function" then
-					local ok, got = pcall(text, f)
-					if ok and type(got) == "string" and got:find("Tap to put it", 1, true) then pick = pick or f end
-				end
+				local got = said(f.wuberTip.text, f)
+				if got and mark and mark ~= "" and got:find(mark, 1, true) then pick = pick or f end
 			end
 			return show(w, pick)
 		end })
@@ -2303,7 +1940,7 @@ do
 		{ "home_gf", "home", "Rider home: Group Finder card lines, 999 more listings, no category", { zone = "Eastern Plaguelands", count = 999, nocat = true } },
 		{ "home_gf_busy", "home", "Rider home: Group Finder search pending (Searching...)", { zone = "Eastern Plaguelands", count = 999, pending = true } },
 		{ "home_gf_empty", "home_empty", "Rider home, nobody online: Group Finder search row above the empty state", { count = 1 } },
-		{ "home_gf_empty_tall", "home_empty", "Rider home, nobody online, usual place: the tallest Group Finder card goes under the stack, Pin a bounty stays in the page",
+		{ "home_gf_empty_tall", "home_empty", "Rider home, nobody online, usual place: the tallest Group Finder card goes under the stack, Ask for a summon stays in the page",
 			{ count = 999, pending = true, usual = "Ironforge" } },
 	}) do
 		local id, base, o = v[1], v[2], v[4]
@@ -2572,137 +2209,6 @@ screen({ id = "cant_fly_card", side = "rider", noWin = true,
 		if tf and tf.Hide then tf:Hide() end
 	end })
 
----------------------------------------------------------------------------
--- tests/layout/cant_fly_screens.lua: 2.6.3 step 06b (skip_boat_card, skip_boat_card_boat)
----------------------------------------------------------------------------
-
-screen({ id = "skip_boat_card", side = "rider", noWin = true,
-	title = "Skip the boat/zeppelin Bird card on a dock or tower (12-word budget)",
-	need = gate("UI.Bird", function(W)
-		return type(W.Mod("UI.Bird")) == "table" and type(W.Mod("UI.Bird").ShowDock) == "function"
-	end),
-	run = function(w)
-		local Bd = w.Mod("UI.Bird")
-		local FP = w.Mod("UI.FlightPins")
-		local now = type(GetTime) == "function" and GetTime() or 0
-		shotStub(w.UI, "Drivers", function()
-			return { {
-				key = "mia runner", name = "Mia Runner", short = "Wolfgangbert",
-				dest = "Undercity", price = 10000, state = "open", team = 3, heard = now,
-			} }
-		end)
-		shotStub(w, "Faction", function() return "H" end)
-		shotStub(w, "MyPosition", function() return 1411, 0.5082, 0.1354 end)
-		if FP and FP.Hide then FP.Hide() end
-		if Bd and Bd.Hide then Bd.Hide() end
-		local tf = _G["TaxiFrame"]
-		if tf and tf.Hide then tf:Hide() end
-		if not (Bd and Bd.ShowDock and Bd.ShowDock(true)) then return "UI.Bird.ShowDock() returned false" end
-		return true
-	end,
-	hide = function(w)
-		local Bd = w and w.Mod("UI.Bird")
-		if Bd and Bd.Hide then Bd.Hide() end
-	end })
-
-screen({ id = "skip_boat_card_boat", side = "rider", noWin = true,
-	title = "Skip the boat Bird card on a boat dock (12-word budget)",
-	need = gate("UI.Bird", function(W)
-		return type(W.Mod("UI.Bird")) == "table" and type(W.Mod("UI.Bird").ShowDock) == "function"
-	end),
-	run = function(w)
-		local Bd = w.Mod("UI.Bird")
-		local FP = w.Mod("UI.FlightPins")
-		local now = type(GetTime) == "function" and GetTime() or 0
-		shotStub(w.UI, "Drivers", function()
-			return { {
-				key = "mia runner", name = "Mia Runner", short = "Wolfgangbert",
-				dest = "Ratchet", price = 10000, state = "open", team = 3, heard = now,
-			} }
-		end)
-		shotStub(w, "Faction", function() return "A" end)
-		shotStub(w, "MyPosition", function() return 1434, 0.2567, 0.7308 end)
-		if FP and FP.Hide then FP.Hide() end
-		local prev = Bd and Bd.Card and Bd.Card()
-		if prev and prev.Hide then prev:Hide() end
-		if Bd and Bd.Hide then Bd.Hide() end
-		local tf = _G["TaxiFrame"]
-		if tf and tf.Hide then tf:Hide() end
-		if not (Bd and Bd.ShowDock and Bd.ShowDock(true)) then return "UI.Bird.ShowDock() returned false" end
-		return true
-	end,
-	hide = function(w)
-		local Bd = w and w.Mod("UI.Bird")
-		if Bd and Bd.Hide then Bd.Hide() end
-	end })
-
----------------------------------------------------------------------------
--- tests/layout/cant_fly_screens.lua: 2.6.3 step 05d (next_stop_card)
----------------------------------------------------------------------------
-
-screen({ id = "next_stop_card", side = "rider", noWin = true,
-	title = "Next stop self-appearing card (12-word budget)",
-	need = gate("UI.Bird", function(W)
-		return type(W.Mod("UI.Bird")) == "table" and type(W.Mod("UI.Bird").TryNextStop) == "function"
-	end),
-	run = function(w)
-		local Bd = w.Mod("UI.Bird")
-		local FP = w.Mod("UI.FlightPins")
-		local now = type(GetTime) == "function" and GetTime() or 0
-		if w.Booking then
-			shotStub(w.Booking, "ON", true)
-			shotStub(w.Booking, "State", function() return { active = false } end)
-			shotStub(w.Booking, "Plan", function(place, cap)
-				return {
-					place = place,
-					maxCopper = cap,
-					count = 1,
-					drivers = { {
-						key = "mia runner",
-						name = "Mia Runner",
-						price = 10000,
-						addr = "Mia Runner",
-						driver = {
-							key = "mia runner",
-							name = "Mia Runner",
-							short = "Wolfgangbert",
-							dest = place,
-							price = 10000,
-							state = "open",
-							team = 3,
-							heard = now,
-						},
-					} },
-				}
-			end)
-		end
-		if w.net then shotStub(w.net, "cantSend", false) end
-		shotStub(w, "ride", nil)
-		if w.db then
-			shotStub(w.db, "nextStop", true)
-			-- an older Wuber without the card's own switch
-			shotStub(w.db, "suggestions", true)
-			shotStub(w.db, "birdTip", true)
-		end
-		if w.Heading then
-			shotStub(w.Heading, "Best", function()
-				return { source = "polestar", place = "Gadgetzan", handin = false, mark = false, since = now }
-			end)
-		end
-		if w.UI and w.UI.state and w.UI.state.win and w.UI.state.win.Hide then w.UI.state.win:Hide() end
-		if FP and FP.Hide then FP.Hide() end
-		local prev = Bd and Bd.Card and Bd.Card()
-		if prev and prev.Hide then prev:Hide() end
-		if Bd and Bd.Hide then Bd.Hide() end
-		if Bd and Bd.HideNextStop then Bd.HideNextStop(true) end
-		if not (Bd and Bd.TryNextStop and Bd.TryNextStop(true)) then return "UI.Bird.TryNextStop() returned false" end
-		return true
-	end,
-	hide = function(w)
-		local Bd = w and w.Mod("UI.Bird")
-		if Bd and Bd.HideNextStop then Bd.HideNextStop(true) end
-	end })
-
 -- tests/layout/nobody_screens.lua: 2.6.3 step 03c (sorry_nobody_asked, sorry_nobody_open)
 do
 	local function showNobody(w, opts)
@@ -2786,9 +2292,19 @@ do
 			run = function(w) return showWhy(w, reason) end })
 	end
 
+	-- (nobody drives here: the big button and the small window of a driver's scene before this one would stand beside the page)
+	local function noDriver(w)
+		local DR = w.Drive
+		if type(DR) ~= "table" or type(DR.Active) ~= "function" then return end
+		shotStub(DR, "Active", function() return false end)
+		if type(DR.Button) == "table" and type(DR.Button.Refresh) == "function" then DR.Button.Refresh() end
+		if type(w.Driver) == "table" and type(w.Driver.RefreshNow) == "function" then w.Driver.RefreshNow() end
+	end
+
 	-- (2.7.0) a summon that is finishing with no box yet, and one that did not go through
 	local function showSummonNote(w, extra)
 		if shotStub(w, "Booking", { ON = false }) == false then return "no shot stub (L.PhotoKit)" end
+		noDriver(w)
 		local ride = { id = "shot-note", driver = "Morgrim Ashvale", driverKey = "morgrim ashvale", short = "Morgrim",
 			dest = "Booty Bay", price = 0, at = 1, grouped = true }
 		for k, v in pairs(extra) do ride[k] = v end
@@ -2812,6 +2328,7 @@ do
 	-- (2.7.0) a crew ride: the ride card and the end screen say so, with no fare and no rating
 	local function showCrew(w, state, page)
 		if shotStub(w, "Booking", { ON = false }) == false then return "no shot stub (L.PhotoKit)" end
+		noDriver(w)
 		shotStub(w, "ride", {
 			id = "shot-crew-" .. state, driver = "Morgrim Ashvale", driverKey = "morgrim ashvale", short = "Morgrim",
 			dest = "Booty Bay", price = 0, state = state, crewRide = true, at = 1,
@@ -3064,23 +2581,26 @@ do
 			run = function(w)
 				local r = runOf("float_open")(w)
 				if r ~= true then return r end
-				local dr, d = w.Drive, w.Driver
+				local dr = w.Drive
 				local opts = dr.opts and dr.opts() or {}
 				if shotStub(w.db, "advanced", true) == false then return "no shot stub (L.PhotoKit)" end
 				shotStub(opts, "autoReply", on)
 				shotStub(opts, "autoInvite", true)
 				shotStub(opts, "watchPublic", not blocked)
 				shotStub(opts, "whisperMode", "auto")
-				local scr = w.Mod and w.Mod("UI.Driver.Screens")
-				local m = scr and scr.st and scr.st.mini
-				if m then m.dirty = true end
-				if type(d.UpdateMini) == "function" then d.UpdateMini() end
-				if not (m and m.reply and m.reply:IsShown()) then
-					return "mini reply chip not shown"
-				end
 				return true
 			end,
-			post = hookIf("float_open", "post"),
+			post = function(w)
+				local r = hookOf("float_open", "post")(w)
+				if r ~= true and r ~= nil then return r end
+				-- (looked at where the big button floats: while the window has only just gone it still stands beside it, where a large size
+				-- can leave no room for this line)
+				w.Drive.Button.Place()
+				local m = w.Mod("UI.Driver.Screens").st.mini
+				if m then m.dirty = true end
+				w.Driver.UpdateMini()
+				return m and m.reply and m.reply:IsShown() and true or "mini reply chip not shown"
+			end,
 			hide = function()
 				local b = tourScreen("float_open")
 				if b and type(b.hide) == "function" then pcall(b.hide) end
@@ -3089,6 +2609,47 @@ do
 	floatReply("float_reply_blocked", "Floating console: Whisper back: off (blocked by setting)", true, true)
 	floatReply("float_reply_off", "Floating console: Whisper back: off", false, false)
 	floatReply("float_reply_on", "Floating console: Whisper back: on", true, false)
+end
+
+---------------------------------------------------------------------------
+-- tests/layout/float_names_screens.lua: 3.0.0, the names behind Skip and Gift ride, when there are several riders
+---------------------------------------------------------------------------
+
+do
+	local wait, maxWait = timing("float_summon")
+	local function shut()
+		local f = _G.WuberNames
+		if type(f) == "table" then f:Hide() end
+	end
+	local function floatNames(id, kind, title)
+		screen({ id = id, side = "driver", title = title, wait = wait, maxWait = maxWait,
+			need = gate("the names behind Skip and Gift ride (W.Driver.ShowNames, the tour's float_summon)", function(W)
+				return type(W.Driver) == "table" and type(W.Driver.ShowNames) == "function" and haveTour("float_summon")
+			end),
+			ready = hookIf("float_summon", "ready"),
+			run = function(w)
+				shut()
+				return runOf("float_summon")(w)
+			end,
+			post = function(w)
+				local r = hookOf("float_summon", "post")(w)
+				if r ~= true and r ~= nil then return r end
+				shut()
+				w.Drive.Button.Place() -- (the window has only just gone: the big button takes its own place first, as it has long done when a driver clicks)
+				w.Driver.UpdateMini()
+				w.Driver.ShowNames(kind, "mini")
+				local f = _G.WuberNames
+				return type(f) == "table" and f:IsShown() and true or "the list of names is not open"
+			end,
+			afterShot = shut,
+			hide = function()
+				shut()
+				local b = tourScreen("float_summon")
+				if b and type(b.hide) == "function" then pcall(b.hide) end
+			end })
+	end
+	floatNames("float_names_gift", "gift", "Floating console: the names behind Gift ride")
+	floatNames("float_names_skip", "skip", "Floating console: the names behind Skip")
 end
 
 -- (2.6.3 step 05a) For you suggestions row on Ride home + Simple Where to? tiles
@@ -3126,7 +2687,6 @@ do
 				end)
 				shotStub(w, "Usual", function() return opts.usual end)
 				if w.UI and w.UI.state then
-					shotStub(w.UI.state, "frontDoorTried", true)
 					w.UI.state.homeList = false; w.UI.state.wherePlace = nil; w.UI.state.filter = nil
 				end
 				w.UI.Show("home")
@@ -3188,13 +2748,12 @@ do
 			shotStub(w, "Sound", function() end)
 			if w.UI and w.UI.state and w.UI.state.win and w.UI.state.win.Hide then w.UI.state.win:Hide() end
 			if w.UI and w.UI.Toggle and w.UI.state and w.UI.state.win and w.UI.state.win:IsShown() then w.UI.Toggle(false) end
-			if w.UI and w.UI.state and w.UI.state.phone and w.UI.state.phone.Hide then w.UI.state.phone:Hide() end
 			local mm = w.UI and w.UI.state and w.UI.state.minimap
 			if mm and mm:IsShown() then
 				mm:Hide()
 				w._vigRestoreMinimap = mm
 			end
-			for _, name in ipairs({ "WuberDriveButton", "WuberDriveMini", "WuberDriveFrame", "WuberInFlight", "WuberNewsCard", "WuberCrewOffer", "WuberBell" }) do
+			for _, name in ipairs({ "WuberDriveButton", "WuberDriveMini", "WuberDriveFrame", "WuberInFlight", "WuberCrewOffer", "WuberBell" }) do
 				local f = _G[name]
 				if type(f) == "table" and type(f.Hide) == "function" then f:Hide() end
 			end
@@ -3245,7 +2804,6 @@ do
 			shotStub(w, "IsVig", function(k) return k == "bob stone" end)
 			shotStub(w, "Usual", function() return nil end)
 			if w.UI and w.UI.state then
-				shotStub(w.UI.state, "frontDoorTried", true)
 				w.UI.state.homeList = false; w.UI.state.wherePlace = nil; w.UI.state.filter = nil
 			end
 			w.UI.Show("home")
@@ -3317,7 +2875,6 @@ do
 			if type(w.Theme.SetGlass) == "function" then w.Theme.SetGlass(20) end
 		end
 		if w.UI and w.UI.state then
-			shotStub(w.UI.state, "frontDoorTried", true)
 			w.UI.state.homeList = false; w.UI.state.wherePlace = nil; w.UI.state.filter = nil
 		end
 		if openConfirm then
@@ -3366,7 +2923,7 @@ do
 		return up and (up + size) or nil, up
 	end
 	screen({ id = "baller_stack", side = "rider", noWin = true, wait = 0.6,
-		title = "Over your own head: the VIG gold crown, your Pioneer emblem and the BALLER Gold Aviator Shades, stacked, none covering another",
+		title = "Over your own head: your Pioneer emblem and the BALLER Gold Aviator Shades, stacked, neither covering the other, and no crown for a VIG",
 		need = gate("BALLER shades over your head (W.Plates.BallerEnsureSelf, W.BallerMark)", function(W)
 			return type(W.Plates) == "table" and type(W.Plates.BallerEnsureSelf) == "function" and type(W.Plates.SelfCrown) == "function"
 				and type(W.Plates.BallerSelf) == "function" and type(W.BallerMark) == "function" and type(W.BallerShadesLine) == "function"
@@ -3399,14 +2956,12 @@ do
 			local crown = w.Plates.SelfCrown()
 			local e = type(w.Emblem) == "table" and type(w.Emblem.SelfHolder) == "function" and w.Emblem.SelfHolder() or nil
 			local shades = w.Plates.BallerSelf()
-			if not (crown and crown:IsShown()) then return "the crown does not show" end
+			if crown and crown:IsShown() then return "a VIG has no crown over the head (3.0.0)" end
+			if not (e and e:IsShown()) then return "the emblem does not show" end
 			if not (shades and shades:IsShown()) then return "the shades do not show" end
-			local crownTop = top(crown, 46)
-			local eTop, eUp = top(e, e and tonumber(e.stackSize) or 0)
+			local eTop = top(e, e and tonumber(e.stackSize) or 0)
 			local _, sUp = top(shades, 44)
-			if not (crownTop and sUp) then return "the crown or the shades have no place over your head" end
-			if eUp and eUp < crownTop then return ("the emblem (%s) overlaps the crown (top %s)"):format(eUp, crownTop) end
-			if sUp < crownTop then return ("the shades (%s) overlap the crown (top %s)"):format(sUp, crownTop) end
+			if not sUp then return "the shades have no place over your head" end
 			if eTop and sUp < eTop then return ("the shades (%s) overlap the emblem (top %s)"):format(sUp, eTop) end
 			return true
 		end })
@@ -3562,7 +3117,7 @@ do
 		lit(w, w.drivers and w.drivers["mia runner"], "7")
 	end, function(w)
 		local s = screensOf(w).confirm
-		local g = s and s.card and s.card.glow
+		local g = s and s.glow
 		if not (g and g:IsVisible()) then return "the badge does not show on the request card" end
 		return true
 	end)
@@ -3574,6 +3129,7 @@ do
 			return type(W.GlowTier) == "function" and haveTour("settings")
 		end),
 		run = function(w, view)
+			shotStub(w.db, "glowOthers", false) -- (3.0.0) its row stands for who switched it off
 			local r = runOf("settings")(w, view)
 			if r ~= true then return r end
 			w.UI.OpenSettings("riding")
@@ -3598,9 +3154,9 @@ do
 			local st = w.UI.settings
 			local mine, others = st.controls.glowMine, st.controls.glowOthers
 			if not (mine.row:IsVisible() and others.row:IsVisible()) then return "the GLOW UP rows are not in view" end
-			local b = st.controls.ballerOthers and st.controls.ballerOthers.row
+			local b = st.controls.ballerShades and st.controls.ballerShades.row
 			if b and not ((tonumber(b:GetTop()) or 0) > (tonumber(mine.row:GetTop()) or 0)) then
-				return "Show my GLOW UP is not under Show shades on other players"
+				return "Show my GLOW UP is not under Show my BALLER shades"
 			end
 			return true
 		end })
@@ -3746,38 +3302,6 @@ screen({ id = "settings_helper_outdated", side = "settings", only = "unfolded", 
 	end,
 	hide = function()
 		local b = tourScreen("settings_driving")
-		if b and type(b.hide) == "function" then pcall(b.hide) end
-	end })
-
----------------------------------------------------------------------------
--- tests/layout/first_shift_screens.lua: Your first shift (five ticks)
----------------------------------------------------------------------------
-
-screen({ id = "console_first_shift", side = "driver",
-	title = "Driver console: Your first shift (five ticks)",
-	need = gate("first shift ticks (Drive.FirstShiftTicks, the tour's console_closed)", function(W)
-		return type(W.Drive) == "table" and type(W.Driver) == "table"
-			and type(W.Drive.FirstShiftTicks) == "function" and haveTour("console_closed")
-	end),
-	run = function(w)
-		local r = runOf("console_closed")(w)
-		if r ~= true then return r end
-		local dr = w.Drive
-		if shotStub(dr, "Readiness", function() return {} end) == false then return "no shot stub (L.PhotoKit)" end
-		shotStub(dr, "FirstShiftTicks", function()
-			return {
-				{ id = "crew",       label = w.L["Crew"],            done = true },
-				{ id = "pricePlace", label = w.L["Price and place"], done = true },
-				{ id = "open",       label = w.L["Open"],            done = true },
-				{ id = "firstRider", label = w.L["First rider"],     done = false },
-				{ id = "firstFare",  label = w.L["First fare"],      done = false },
-			}
-		end)
-		refreshUI(w)
-		return true
-	end,
-	hide = function()
-		local b = tourScreen("console_closed")
 		if b and type(b.hide) == "function" then pcall(b.hide) end
 	end })
 
@@ -3969,41 +3493,6 @@ screen({ id = "earnings_thanks", side = "driver",
 		local b = tourScreen("earnings")
 		if b and type(b.hide) == "function" then pcall(b.hide) end
 	end })
--- tests/layout/clicker_toast_screens.lua: 2.6.4 step 05d (clicker_toast)
----------------------------------------------------------------------------
-
-do
-	local up = {}
-	local function drop()
-		local list = up
-		up = {}
-		for _, t in ipairs(list) do
-			local click = t.GetScript and t:GetScript("OnClick")
-			if click and t:IsShown() then pcall(click, t, "LeftButton", false) end
-		end
-	end
-	screen({ id = "clicker_toast", side = "rider", unfold = true,
-		title = "Rider home: Mia needs a clicker toast with Click to help button",
-		need = gate("the toast (UI.Toast, the tour's home)", function(W)
-			return type(W.UI) == "table" and type(W.UI.Toast) == "function" and haveTour("home")
-		end),
-		run = function(w)
-			undo(drop)
-			return runOf("home")(w)
-		end,
-		post = function(w)
-			local sunk = w.UI.Toast
-			local real = realOf(w.UI, "Toast") or sunk
-			w.UI.Toast = real
-			local okT, t = pcall(real, w.Lf("%s needs a clicker.", "Mia"), "ask", function() end, nil,
-				{ label = w.L["Click to help"], fn = function() end })
-			w.UI.Toast = sunk
-			if not okT or type(t) ~= "table" then return "the clicker toast did not show" end
-			up[#up + 1] = t
-			return true
-		end,
-		afterShot = drop })
-end
 
 screen({ id = "helper_shift", side = "driver",
 	title = "Helper's end-of-shift card",
@@ -4036,7 +3525,7 @@ local function makePioneerRaceRun(left)
 		if shotStub(dr, "IsOpen", function() return true end) == false then return "no shot stub (L.PhotoKit)" end
 		shotStub(dr, "IsPaused", function() return false end)
 		shotStub(w, "Advanced", function() return false end)
-		shotStub(w, "PIONEER_PLACES", 100)
+		shotStub(w, "PIONEER_PLACES", 1000)
 		shotStub(w, "PIONEER_LEFT", left)
 		shotStub(w, "IsPioneer", function() return false end)
 		shotStub(dr, "Stats", function() return { rides = 1, copper = 5000, tips = 0 }, { rides = 0, copper = 0, tips = 0 } end)
@@ -4055,16 +3544,16 @@ local function pioneerRaceNeed(W)
 end
 
 screen({ id = "console_pioneer_race", side = "driver",
-	title = "Driver console: Pioneer Driver race line (82 of 100 places left)",
+	title = "Driver console: Pioneer Driver race line (982 of 1000 places left)",
 	need = gate("Pioneer Driver race line (W.PIONEER_LEFT, the tour's console_open)", pioneerRaceNeed),
-	run = makePioneerRaceRun(82),
+	run = makePioneerRaceRun(982),
 	hide = function()
 		local b = tourScreen("console_open")
 		if b and type(b.hide) == "function" then pcall(b.hide) end
 	end })
 
 screen({ id = "console_pioneer_race_one", side = "driver",
-	title = "Driver console: Pioneer Driver race line (1 of 100 place left)",
+	title = "Driver console: Pioneer Driver race line (1 of 1000 place left)",
 	need = gate("Pioneer Driver race line singular (W.PIONEER_LEFT, the tour's console_open)", pioneerRaceNeed),
 	run = makePioneerRaceRun(1),
 	hide = function()
@@ -4072,12 +3561,12 @@ screen({ id = "console_pioneer_race_one", side = "driver",
 		if b and type(b.hide) == "function" then pcall(b.hide) end
 	end })
 
--- tests/layout/own_service_nudge_screens.lua: 25-click Warlock nudge on the Drive welcome card
-screen({ id = "welcome_own_service_nudge", side = "driver",
-	title = "Drive welcome card: 25-click Warlock nudge (You know the job. Start your own service?)",
-	need = gate("25-click Warlock nudge (W.ClickTotal, the tour's console_closed)", function(W)
+-- tests/layout/start_page_screens.lua: the Drive tab of a Warlock without a crew
+screen({ id = "start_page", side = "driver",
+	title = "Drive tab, a Warlock without a crew: the start page and its one button",
+	need = gate("Start page (W.Driver, the tour's console_closed)", function(W)
 		return type(W.Drive) == "table" and type(W.Driver) == "table"
-			and type(W.ClickTotal) == "function" and haveTour("console_closed")
+			and haveTour("console_closed")
 	end),
 	run = function(W)
 		local b = tourScreen("console_closed")
@@ -4087,7 +3576,6 @@ screen({ id = "welcome_own_service_nudge", side = "driver",
 		local dr, d = W.Drive, W.Driver
 		P.shotStub(W, "IsWarlock", function() return true end)
 		P.shotStub(W, "Advanced", function() return false end)
-		P.shotStub(W, "ClickTotal", function() return 25 end)
 		P.shotStub(dr, "IsOpen", function() return false end)
 		P.shotStub(dr, "Crew", function() return {} end)
 		if type(d.CrewCount) == "function" then P.shotStub(d, "CrewCount", function() return 0 end) end
@@ -4099,7 +3587,6 @@ screen({ id = "welcome_own_service_nudge", side = "driver",
 			P.shotStub(ch, "welcomed", false)
 			P.shotStub(ch, "drive", false)
 			P.shotStub(ch, "rank", nil)
-			P.shotStub(ch, "ownServiceNudged", false)
 		end
 		P.driveRefresh(W)
 		return true
@@ -4109,9 +3596,9 @@ screen({ id = "welcome_own_service_nudge", side = "driver",
 		if b and type(b.hide) == "function" then pcall(b.hide) end
 	end })
 
--- tests/layout/welcome_notlock_screens.lua: Drive welcome for a character who is not a Warlock
+-- tests/layout/welcome_notlock_screens.lua: the Drive tab of a character who is not a Warlock
 screen({ id = "welcome_notlock", side = "driver",
-	title = "Drive welcome, not a Warlock: Run a summoning service, its line and points",
+	title = "Drive tab, not a Warlock: You need a Warlock, and the button that finds one",
 	need = gate("Drive welcome for a non-Warlock (W.Driver, the tour's console_closed)", function(W)
 		return type(W.Drive) == "table" and type(W.Driver) == "table" and haveTour("console_closed")
 	end),
@@ -4144,8 +3631,47 @@ screen({ id = "welcome_notlock", side = "driver",
 		if b and type(b.hide) == "function" then pcall(b.hide) end
 	end })
 
+-- (3.0.0) tests/v3_find_clickers/tour.lua: "I can click". Nothing is sent: Net.Clickers only says what these rows are about.
+do
+	local function row(id, title, on, names, first) screen({ id = id, side = "driver", title = title,
+		need = gate("the tour's wizard_notlock, and I can click (Net.Clickers)", function(W)
+			return haveTour("wizard_notlock") and type(W.Clickers) == "table" and type(W.Clickers.AvailLeft) == "function"
+		end),
+		run = function(w)
+			local r = runOf("wizard_notlock")(w)
+			if r ~= true then return r end
+			local cl, ch = w.Clickers, w.Char()
+			local now, told = on, { wolfgangbert = true }
+			if shotStub(cl, "IsAvailable", function() return now end) == false then return "no shot stub (L.PhotoKit)" end
+			shotStub(cl, "CanAvail", function() return true end)
+			shotStub(cl, "AvailLeft", function() return now and 25 or nil end)
+			shotStub(cl, "Available", function(yes) now = yes return true end)
+			shotStub(cl, "Offer", function(key) told[key] = true return true end)
+			shotStub(cl, "List", function()
+				local out = {}
+				for i, n in ipairs(names) do
+					out[i] = { key = n:lower(), name = n, place = w.PlaceLabel("Undercity"), mapID = 0, need = 1, age = i, offered = told[n:lower()] == true }
+				end
+				return out
+			end)
+			for _, k in ipairs({ "wizard", "welcomed", "drive" }) do shotStub(ch, k, false) end
+			shotStub(w, "Advanced", function() return false end)
+			if not w.UI.ShowDrive(first and "console" or "canclick") then return "no page" end
+			w.Driver.RefreshNow()
+			if first then
+				local v = w.Mod("UI.Driver.Wizard").view
+				return v and v.can:IsVisible() and true or "the button did not show"
+			end
+			local v = w.Mod("UI.Driver.ICanClick").view
+			return v and v.data and #v.data.rows == #names or "the page did not show its rows"
+		end }) end
+	row("wizard_canclick_first", "The Drive tab of who drives for nobody: I can click, under the big button", false, {}, true)
+	row("wizard_canclick_off", "I can click: not on the list, nobody is looking", false, {})
+	row("wizard_canclick", "I can click: on the list, two drivers are looking", true, { "Bea Jones", "Wolfgangbert" })
+end
+
 ---------------------------------------------------------------------------
--- tests/layout/pioneer_claim_screens.lua: Pioneer Driver claim card at 420
+-- tests/layout/pioneer_claim_screens.lua: the Pioneer Driver claim at 420: its button and its sheet
 ---------------------------------------------------------------------------
 
 do
@@ -4168,31 +3694,30 @@ do
 				pcall(w.SetAdvanced, false)
 			end
 			shotStub(w.Drive, "RankInfo", function() return { n = 420 } end)
-			if mode == "unknown" then
-				shotStub(w, "Ruleset", function() return nil end)
-			elseif mode == "details" then
-				shotStub(w, "Ruleset", function() return "EU-PvE" end)
-			end
+			if type(w.Drive.RankCount) == "function" then shotStub(w.Drive, "RankCount", function() return 420 end) end -- (3.0.0: the engine counts)
+			shotStub(w, "RulesetSure", function() return "EU-PvE" end)
 			local ch = type(w.Char) == "function" and w.Char()
 			if type(ch) == "table" then
-				local wasSeen = ch.pioneerClaimSeen
-				undo(function() ch.pioneerClaimSeen = wasSeen end)
-				ch.pioneerClaimSeen = nil
+				local wasSeen, wasMade = ch.pioneerClaimSeen, ch.pioneerClaimed
+				undo(function() ch.pioneerClaimSeen, ch.pioneerClaimed = wasSeen, wasMade end)
+				ch.pioneerClaimSeen, ch.pioneerClaimed = nil, nil
+			end
+			if mode == "button" then
+				refreshUI(w)
+				local card = w.Driver.ui.console and w.Driver.ui.console.pioneerRace
+				if not (card and card.claim and card.claim:IsShown()) then return "no Claim button on the Drive page" end
+				return true
 			end
 			if type(w.UI.MayOpen) == "function" then
 				shotStub(w.UI, "MayOpen", function() return true end)
 			end
 			local f = w.UI.PioneerClaimCard()
-			if not (f and f.IsShown and f:IsShown()) then return "the Pioneer claim card did not show" end
+			if not (f and f.IsShown and f:IsShown()) then return "the Pioneer claim did not show" end
 			activeClaimCard = f
 			undo(function()
 				if activeClaimCard and type(activeClaimCard.Close) == "function" then pcall(activeClaimCard.Close, activeClaimCard, true) end
 				activeClaimCard = nil
 			end)
-			if mode ~= "prompt" then
-				if type(f.showDetails) ~= "function" then return "the Pioneer claim card has no showDetails" end
-				f:showDetails()
-			end
 			return true
 		end
 	end
@@ -4202,20 +3727,15 @@ do
 		local b = tourScreen("console_closed")
 		if b and type(b.hide) == "function" then pcall(b.hide) end
 	end
+	screen({ id = "pioneer_claim_button", side = "driver", simple = true, unfold = false,
+		title = "Drive page: the Claim button of a Pioneer Driver place",
+		need = gate("Pioneer claim button (DR.ClaimDue, the tour's console_closed)", pioneerClaimNeed),
+		run = makePioneerClaimRun("button"),
+		hide = hidePioneerClaim })
 	screen({ id = "pioneer_claim_card", side = "driver", simple = true, unfold = false,
-		title = "Pioneer Driver claim card at 420 confirmed summons",
-		need = gate("Pioneer claim card (UI.PioneerClaimCard, the tour's console_closed)", pioneerClaimNeed),
-		run = makePioneerClaimRun("prompt"),
-		hide = hidePioneerClaim })
-	screen({ id = "pioneer_claim_details", side = "driver", simple = true, unfold = false,
-		title = "Pioneer Driver claim card details (known realm type)",
-		need = gate("Pioneer claim card details (UI.PioneerClaimCard, the tour's console_closed)", pioneerClaimNeed),
-		run = makePioneerClaimRun("details"),
-		hide = hidePioneerClaim })
-	screen({ id = "pioneer_claim_unknown", side = "driver", simple = true, unfold = false,
-		title = "Pioneer Driver claim card details (unknown realm type)",
-		need = gate("Pioneer claim card unknown realm type (UI.PioneerClaimCard, the tour's console_closed)", pioneerClaimNeed),
-		run = makePioneerClaimRun("unknown"),
+		title = "The Pioneer Driver claim: two steps, the text to copy, Done",
+		need = gate("Pioneer claim (UI.PioneerClaimCard, the tour's console_closed)", pioneerClaimNeed),
+		run = makePioneerClaimRun("sheet"),
 		hide = hidePioneerClaim })
 end
 
@@ -4500,9 +4020,8 @@ do
 		if w.UI and w.UI.Toggle and w.UI.IsShown and w.UI.IsShown() then w.UI.Toggle(false) end
 		if w.UI and w.UI.state then
 			if w.UI.state.win and w.UI.state.win.Hide then w.UI.state.win:Hide() end
-			if w.UI.state.phone and w.UI.state.phone.Hide then w.UI.state.phone:Hide() end
 		end
-		for _, name in ipairs({ "WuberDriveButton", "WuberDriveMini", "WuberDriveFrame", "WuberInFlight", "WuberNewsCard", "WuberCrewOffer", "WuberBell" }) do
+		for _, name in ipairs({ "WuberDriveButton", "WuberDriveMini", "WuberDriveFrame", "WuberInFlight", "WuberCrewOffer", "WuberBell" }) do
 			local f = rawget(_G, name)
 			if type(f) == "table" and type(f.Hide) == "function" then f:Hide() end
 		end
@@ -4636,110 +4155,7 @@ do
 end
 
 ---------------------------------------------------------------------------
--- tests/layout/coupon_screens.lua: 2.6.5 step 09h-a (#766 Ride coupons)
----------------------------------------------------------------------------
-
-do
-	local function haveCoupons(W)
-		return type(W.Drive) == "table" and type(W.Drive.IssueCoupon) == "function"
-			and haveTour("console_closed") and haveTour("note")
-	end
-	local function saveCoupons(w)
-		local had = type(w.db) == "table" and w.db.coupons ~= nil
-		local prev = had and w.db.coupons or nil
-		undo(function(W)
-			if type(W.db) == "table" then
-				if had then W.db.coupons = prev else W.db.coupons = nil end
-			end
-		end)
-	end
-
-	screen({ id = "coupon_console", side = "driver", unfold = false,
-		title = "Driver console: queue row with Coupon redeemed chip",
-		need = gate("Ride coupons (Drive.IssueCoupon, console_closed)", haveCoupons),
-		run = function(w)
-			local r = runOf("console_closed")(w)
-			if r ~= true then return r end
-			saveCoupons(w)
-			w.Drive.IssueCoupon("Dan")
-			local c = { name = "Dan", key = "dan", state = "invited", source = "wuber", price = 0, paid = 0, coupon = "redeemed", at = 0 }
-			if shotStub(w.Drive, "IsOpen", function() return true end) == false then return "no shot stub (L.PhotoKit)" end
-			shotStub(w.Drive, "Selling", function() return true end)
-			shotStub(w.Drive, "IsPaused", function() return false end)
-			shotStub(w.Drive, "Plan", function() return { color = "go", title = "Open", sub = "" } end)
-			shotStub(w.Drive, "customers", { dan = c })
-			shotStub(w.Drive, "Sorted", function() return { c } end)
-			refreshUI(w)
-			return true
-		end })
-
-	screen({ id = "coupon_customers", side = "driver", unfold = true,
-		title = "Customers: new-name Issue coupon card and active coupon pane",
-		need = gate("Ride coupons (Drive.IssueCoupon, console_closed)", haveCoupons),
-		run = function(w)
-			local r = runOf("console_closed")(w)
-			if r ~= true then return r end
-			saveCoupons(w)
-			w.Drive.IssueCoupon("Dan")
-			local nowT = type(time) == "function" and time() or 1765520000
-			if shotStub(w.Drive, "Customers", function()
-				return {
-					{ key = "dan", name = "Dan", rides = 2, last = nowT - 86400, place = "Undercity", coupon = "available" },
-				}
-			end) == false then return "no shot stub (L.PhotoKit)" end
-			if w.UI and type(w.UI.ShowDrive) == "function" then w.UI.ShowDrive("customers") end
-			local s = w.UI and w.UI.drive and w.UI.drive.screens and w.UI.drive.screens.customers
-			if s and s.search then
-				s.picked = "Dan"
-				s.search:SetText("Mira")
-				if s.update then s.update() end
-			end
-			return true
-		end })
-
-	screen({ id = "sheet_coupon_note", side = "driver", unfold = false,
-		title = "Customer Note sheet: Coupon available, Redeem coupon and Cancel",
-		need = gate("Ride coupons (Drive.IssueCoupon, note)", haveCoupons),
-		run = function(w)
-			local r = runOf("note")(w)
-			if r ~= true then return r end
-			saveCoupons(w)
-			w.Drive.IssueCoupon("Dan Rider")
-			if w.Driver and type(w.Driver.ShowSheet) == "function" then w.Driver.ShowSheet("note", { name = "Dan Rider" }) end
-			return true
-		end })
-
-	screen({ id = "sheet_coupon_redeemed", side = "driver", unfold = false,
-		title = "Customer Note sheet: Coupon redeemed and Issue coupon",
-		need = gate("Ride coupons (Drive.IssueCoupon, note)", haveCoupons),
-		run = function(w)
-			local r = runOf("note")(w)
-			if r ~= true then return r end
-			saveCoupons(w)
-			w.Drive.IssueCoupon("Dan Rider")
-			w.Drive.RedeemCoupon("Dan Rider", "manual")
-			if w.Driver and type(w.Driver.ShowSheet) == "function" then w.Driver.ShowSheet("note", { name = "Dan Rider" }) end
-			return true
-		end })
-
-	screen({ id = "sheet_coupon_menu", side = "driver",
-		title = "Row Options menu: Redeem coupon when rider holds an available coupon",
-		need = gate("Ride coupons (Drive.IssueCoupon, console_closed)", haveCoupons),
-		run = function(w)
-			local r = runOf("console_closed")(w)
-			if r ~= true then return r end
-			saveCoupons(w)
-			w.Drive.IssueCoupon("Dan Rider")
-			local c = { name = "Dan Rider", key = "dan rider", state = "invited", source = "wuber", price = 0, paid = 0, coupon = "available", at = 0 }
-			if shotStub(w.Drive, "RaidMode", function() return false end) == false then return "no shot stub (L.PhotoKit)" end
-			shotStub(w.Drive, "customers", { ["dan rider"] = c })
-			if w.Driver and type(w.Driver.OpenMenu) == "function" then w.Driver.OpenMenu(c) end
-			return true
-		end })
-end
-
----------------------------------------------------------------------------
--- tests/layout/flightmap_screens.lua (2.7.0): the flight map's page, row and card. The character's saved flight
+-- tests/layout/flightmap_screens.lua (2.7.0): the flight map's page and row. The character's saved flight
 -- paths, the hints and the guide mark are put back by KIT.undo; nothing is sent.
 ---------------------------------------------------------------------------
 
@@ -4749,7 +4165,6 @@ do
 		local fly, explore, hints, coach = char.fly, db.explore, db.hints, db.coach
 		undo(function()
 			char.fly, db.explore, db.hints, db.coach = fly, explore, hints, coach
-			w.UI.FlightMap.HideCard()
 		end)
 		local side = w.Faction() == "A" and "A" or "H"
 		local known = side == "H" and { [22] = true, [23] = true, [25] = true } or { [2] = true, [6] = true }
@@ -4789,20 +4204,11 @@ do
 		refreshUI(w)
 		return true
 	end)
-	add("flightmap_card", "The card beside the flight map", function(w)
-		counted(w, false)
-		w.db.coach, w.db.hints = true, nil
-		w.UI.Toggle(false)
-		local map = w.UI.FlightMap.StandIn()
-		undo(function() map:Hide() end)
-		if not w.UI.FlightMap.TryCard(map) then return "the card did not show" end
-		return true
-	end)
 end
 
 ---------------------------------------------------------------------------
--- tests/layout/timegold_screens.lua (2.7.0 "time is gold"): the place page and the booking screen with a flight
---- path the character lacks. W.OwnWay is a shot stub, put back at the next reset; nothing is sent.
+-- tests/layout/timegold_screens.lua (2.7.0 "time is gold"): the place page with a flight path the character lacks
+--- (the booking screen has no such card since 3.0.0). W.OwnWay is a shot stub, put back at the next reset; nothing is sent.
 ---------------------------------------------------------------------------
 
 do
@@ -4812,18 +4218,14 @@ do
 	local function row(id)
 		for _, s in ipairs(L.AUTO_SCREENS) do if s.id == id then return s end end
 	end
-	local function add(id, base, title, own, show)
-		screen({ id = id, side = "rider", title = title, unfold = show ~= nil,
+	local function add(id, base, title, own)
+		screen({ id = id, side = "rider", title = title,
 			need = gate("time is gold (W.OwnWay) and the place page", function(W) return type(W.OwnWay) == "function" and (row(base) ~= nil or haveTour(base)) end),
 			run = function(w)
 				if shotStub(w, "OwnWay", function() return own end) == false then return "no shot stub (L.PhotoKit)" end
 				local under = row(base)
 				local r = (under and under.run or runOf(base))(w)
 				if r ~= true then return r end
-				if show then
-					w.UI.Show("confirm", show)
-					refreshUI(w)
-				end
 				local s = w.UI.state and w.UI.state.screens and w.UI.state.screens.confirm
 				if not (s and s.gold and s.gold:IsShown()) then return "the time is gold card is not shown" end
 				return true
@@ -4831,9 +4233,6 @@ do
 	end
 	add("gold_place", "confirm_place", "Place page: fly to the nearest path you have, then ride", walk)
 	add("gold_unread", "confirm_place", "Place page before the flight map was read", { state = "unchecked" })
-	add("gold_costs", "confirm", "Booking: a small saving, so the fare is more than the time it saves",
-		{ state = "walk", from = "Thunder Bluff", flight = 60, ride = 120, total = 180, about = false }, "mia runner")
-	add("gold_dial", "confirm", "Booking: the dial and verdict for a flight path the character lacks", walk, "mia runner")
 end
 
 ---------------------------------------------------------------------------
@@ -4897,9 +4296,9 @@ do
 			local s = screenOf(w, "confirm")
 			local price = type(s) == "table" and s.card and s.card.price
 			if not price then return "no confirm card" end
-			if (price:GetText() or "") ~= "" then return "the card's price reads: " .. tostring(price:GetText()) end
-			if not (s.note and s.note:GetText() == w.L["On the house (guild): nothing to pay, no trade."]) then
-				return "the pay line reads: " .. tostring(s.note and s.note:GetText())
+			if price:GetText() ~= w.L["On the house"] then return "the card's price reads: " .. tostring(price:GetText()) end -- (3.0.0: said where the fare stands)
+			if not (s.pay and s.pay:IsVisible() and s.pay.text:GetText() == w.L["On the house (guild): nothing to pay, no trade."]) then
+				return "the pay line reads: " .. tostring(s.pay and s.pay.text:GetText())
 			end
 			return true
 		end })
@@ -4914,7 +4313,7 @@ do
 			if r ~= true then return r end
 			local s = screenOf(w, "found")
 			local price = type(s) == "table" and s.card and s.card.price
-			if price and (price:GetText() or "") ~= "" then return "the driver row's fare reads: " .. tostring(price:GetText()) end
+			if price and (price:GetText() or ""):find("%d") then return "the driver row's fare reads: " .. tostring(price:GetText()) end
 			return true
 		end })
 
@@ -4957,26 +4356,14 @@ do
 		end })
 
 	-- Settings, Driving: "What riders see about you" with guild rides on the house on; its guild line is drawn as the
-	-- block's last sentence (the row joins its sentences), so the check looks for it as part of a longer text
-	local function drawnPart(text)
-		local root = rawget(_G, "UIParent")
-		if type(root) ~= "table" or type(root.GetChildren) ~= "function" then return nil end
-		local seen = {}
-		local function walk(f, depth)
-			if depth > 30 or seen[f] then return false end
-			seen[f] = true
-			if type(f.GetRegions) == "function" then
-				for _, r in ipairs({ f:GetRegions() }) do
-					local t = type(r.GetText) == "function" and r:GetText()
-					if type(t) == "string" and t:find(text, 1, true) and (type(r.IsVisible) ~= "function" or r:IsVisible()) then return true end
-				end
-			end
-			if type(f.GetChildren) == "function" then
-				for _, ch in ipairs({ f:GetChildren() }) do if walk(ch, depth + 1) then return true end end
-			end
-			return false
+	-- a text in the tooltip of the row "What riders see about you" (3.0.0: the row says it in short, its tooltip in full)
+	local function saidInTip(w, text)
+		local st = w.UI.settings
+		for _, r in ipairs(type(st) == "table" and type(st.rows) == "table" and st.rows or {}) do
+			local tip = type(r.wuberTip) == "table" and r.wuberTip.text
+			if type(tip) == "string" and tip:find(text, 1, true) then return true end
 		end
-		return walk(root, 0)
+		return false
 	end
 	screen({ id = "settings_guild_seen", side = "settings", unfold = true,
 		title = "Settings: Driving, what riders see about you with guild rides on the house on (2.8.2)",
@@ -4992,8 +4379,8 @@ do
 			if type(L.PhotoOpenSetting) ~= "function" then return "no L.PhotoOpenSetting" end
 			r = L.PhotoOpenSetting(w.UI, mod(w, "UI.Settings.Panel"), w.L["What riders see about you"])
 			if r ~= true then return r end
-			local line = w.L["While you are open with \"Guild rides on the house\" on, every Wuber user on your realm and faction can also see that rides with you are on the house for your guild."]
-			if drawnPart(line) == false then return "the guild line is not in the privacy block" end
+			local line = w.L["While you are open with \"Guild rides on the house\" on, every Wuber user on your realm and faction can also see that guildies who book you with Wuber ride free."]
+			if not saidInTip(w, line) then return "the guild line is not in the row's tooltip" end
 			return true
 		end })
 
@@ -5010,16 +4397,18 @@ do
 				if r ~= true then return r end
 				local s = screenOf(w, "found")
 				if type(s) ~= "table" then return "no ride screen" end
-				if not (s.pay and s.pay:IsShown()) then return "the pay card is not up" end
+				if not (s.data and s.data.pay) then return "the pay page is not up" end
 				if not (s.ballerBtn and s.ballerBtn:IsShown()) then return "BALLER MODE is not offered" end
 				for _, b in ipairs(s.tipKeys or {}) do
 					if b:IsShown() then return "a tip key shows on a ride with no fare" end
 				end
-				local sub = s.pay.sub and s.pay.sub:GetText() or ""
-				if not sub:find(w.L["On the house (guild)"], 1, true) then return "the pay card's line reads: " .. sub end
-				local big = s.pay.big and s.pay.big:GetText()
+				local sub = s.payLine and s.payLine:GetText() or ""
+				if not v[3] then sub = s.card.note:IsShown() and s.card.note:GetText() or "" end -- (3.0.0: with no tip the words stand under the sum)
+				if not sub:find(w.L["On the house (guild)"], 1, true) then return "the pay page's line reads: " .. sub end
+				local sum = v[3] and s.card.big or s.card.price
+				local big = sum:IsShown() and sum:GetText()
 				local wantBig = v[3] and w.Money(w.BALLER_TIP or 50000) or w.L["Nothing to pay"]
-				if big ~= wantBig then return "the pay card's amount reads: " .. tostring(big) end
+				if big ~= wantBig then return "the pay page's amount reads: " .. tostring(big) end
 				return true
 			end })
 	end
@@ -5071,7 +4460,7 @@ do
 				local S = w.Stow
 				undo(function(W) putAway(W) end)
 				w.db.coach = true
-				for _, name in ipairs({ "UI.WhatsNew", "UI.InFlight", "UI.Weekly" }) do
+				for _, name in ipairs({ "UI.Weekly" }) do
 					local M = mod(w, name)
 					if M and type(M.Hide) == "function" then pcall(M.Hide) end
 				end
@@ -5185,22 +4574,12 @@ do
 end
 
 ---------------------------------------------------------------------------
--- tests/layout/you_decide_screens.lua: every page of "You Drive, You Decide" (UI.Driver.Decide), shown as it is
+-- tests/layout/you_decide_screens.lua: the page of "You Drive, You Decide" (UI.Driver.Decide), shown as it is
 ---------------------------------------------------------------------------
 
 for _, p in ipairs({
-	{ "yd_first", 0, "You Drive, You Decide: the first page (Start, Skip)" },
-	{ "yd_reply", "reply", "You Drive, You Decide: whisper back to public requests" },
-	{ "yd_portals", "portals", "You Drive, You Decide: also answer Mage portal requests" },
-	{ "yd_invite", "invite", "You Drive, You Decide: invite riders who whisper" },
-	{ "yd_price", "price", "You Drive, You Decide: offers below my price" },
-	{ "yd_leavers", "leavers", "You Drive, You Decide: riders who leave without paying" },
-	{ "yd_clickers_what", "clickers-what", "You Drive, You Decide: what a summon needs (two clickers)" },
-	{ "yd_clickers_where", "clickers-where", "You Drive, You Decide: where clickers come from" },
-	{ "yd_clickers_none", "clickers-none", "You Drive, You Decide: keep driving with clickers offline" },
-	{ "yd_window", "window", "You Drive, You Decide: the driver window and its grip" },
-	{ "yd_ready", "ready", "You Drive, You Decide: the last page (what was chosen, Done)" },
-	{ "yd_ready_open", "ready", "You Drive, You Decide: the last page while an Open waits (Start driving)", true },
+	{ "yd_first", 0, "You Drive, You Decide: the page (five rows, Done)" },
+	{ "yd_open", 0, "You Drive, You Decide: the page while an Open waits (Start driving)", true },
 }) do
 	screen({ id = p[1], side = "driver", title = p[3],
 		need = gate("the drivers' first-time setup (UI.Driver.Decide's tourShow)", function(W)
@@ -5242,8 +4621,8 @@ screen({ id = "yd_grip", side = "driver", title = "The floating driver window wi
 		if m then pcall(m.Hide, m) end
 	end })
 
--- (2.8.0 fix) the first page over the open Drive tab, as the Open click shows it (the card once drew under the docked big button)
-screen({ id = "console_yd_first", side = "driver", title = "You Drive, You Decide: the first page over the open Drive tab (window and docked button behind it)",
+-- (2.8.0 fix) the page over the open Drive tab (the card once drew under the docked big button)
+screen({ id = "console_yd_first", side = "driver", title = "You Drive, You Decide: the page over the open Drive tab (window and docked button behind it)",
 	need = gate("the drivers' first-time setup over the Drive tab (UI.Driver.Decide's tourShow, the tour's console_closed)", function(W)
 		local okm, M = pcall(W.Mod, "UI.Driver.Decide")
 		return okm and type(M) == "table" and type(M.tourShow) == "function" and haveTour("console_closed")
@@ -5336,25 +4715,10 @@ for _, sc in ipairs({
 end
 
 ---------------------------------------------------------------------------
--- tests/layout/size_screens.lua: 2.9.0, the size card beside the window (rider, Warlock) and the two size rows in Settings
--- (the tour sinks UI.MaybeSize: these call UI.Coach's own show, with the saved "asked" mark W.db.sizeAsked stubbed off for the shot)
+-- tests/layout/size_screens.lua: 2.9.0, the two size rows in Settings
 ---------------------------------------------------------------------------
 
 do
-	local function coachOf(W)
-		local C = mod(W, "UI.Coach")
-		if type(C) == "table" and type(C.maybeSize) == "function" and type(C.hideSize) == "function" then return C end
-		return nil
-	end
-	local function hideNews(w)
-		local M = mod(w, "UI.WhatsNew")
-		if M and type(M.Hide) == "function" then pcall(M.Hide) end
-	end
-	-- the card away (not "done": the saved mark stays as it was)
-	local function hideCard(w)
-		local C = coachOf(w)
-		if C then pcall(C.hideSize, false) end
-	end
 	-- the sizes the player has now, put back by the undo if a shot changed them (it should not: nothing is clicked)
 	local function keepSizes(w)
 		local UI = w.UI
@@ -5366,50 +4730,6 @@ do
 			if drive and type(U.DriveSizeChoice) == "function" and U.DriveSizeChoice() ~= drive and type(U.SetDriveSize) == "function" then pcall(U.SetDriveSize, drive) end
 		end)
 	end
-	local function showCard(w)
-		hideNews(w)
-		local C = coachOf(w)
-		if not C then return "no UI.Coach size card" end
-		undo(hideCard)
-		keepSizes(w)
-		if shotStub(w.db, "sizeAsked", nil) == false then return "no shot stub (L.PhotoKit)" end
-		if type(w.UI.state) == "table" then shotStub(w.UI.state, "coaching", false) end
-		-- one card at a time: the server-type question (UI.Bird, once a session) waits off the shot and comes back after it
-		-- (the layout check answers it before its first scene)
-		local Bd = mod(w, "UI.Bird")
-		local ask = Bd and type(Bd.RealmAskCard) == "function" and Bd.RealmAskCard()
-		if ask and ask:IsShown() and type(Bd.HideRealmAsk) == "function" then
-			pcall(Bd.HideRealmAsk, true)
-			undo(function() if not ask:IsShown() then ask:Show() end end)
-		end
-		C.maybeSize()
-		local c = type(w.UI.SizeCard) == "function" and w.UI.SizeCard()
-		if not (c and c:IsShown()) then return "the size card did not show" end
-		return true
-	end
-	local function haveCard(W)
-		return coachOf(W) and type(W.UI.SetSize) == "function" and type(W.UI.SizeCard) == "function" and haveTour("home")
-	end
-	for _, sc in ipairs({
-		{ "size_card", false, "Size card beside the window: Small / Medium / Large / Fit my screen" },
-		{ "size_card_drive", true, "Size card for a Warlock: the driving window's sizes too" },
-	}) do
-		screen({ id = sc[1], side = "rider", unfold = false, title = sc[3],
-			need = gate("the size card (UI.Coach maybeSize, UI.SetSize, the tour's home)", haveCard),
-			run = function(w)
-				local r = runOf("home")(w)
-				if r ~= true then return r end
-				shotStub(w, "IsWarlock", function() return sc[2] end)
-				return showCard(w)
-			end,
-			afterShot = function() hideCard(L.W()) end,
-			hide = function()
-				hideCard(L.W())
-				local b = tourScreen("home")
-				if b and type(b.hide) == "function" then pcall(b.hide) end
-			end })
-	end
-
 	-- a Settings row found by the search and opened, as the "What Wuber sends" row is
 	local function openRow(w, label)
 		local Find, Panel = mod(w, "UI.Settings.Find"), mod(w, "UI.Settings.Panel")
@@ -5424,11 +4744,9 @@ do
 		return mod(W, "UI.Settings.Find") and mod(W, "UI.Settings.Panel") and type(W.UI.SetSize) == "function" and haveTour("settings")
 	end
 	screen({ id = "settings_size", side = "settings", unfold = true,
-		title = "Settings: This window, the row \"Size\" over the Window size slider",
+		title = "Settings: Look and size, the row \"Size\"",
 		need = gate("the Size row (UI.SetSize, UI.Settings.Find, the tour's settings)", haveRows),
 		run = function(w)
-			hideNews(w)
-			hideCard(w)
 			keepSizes(w)
 			local r = runOf("settings")(w)
 			if r ~= true then return r end
@@ -5444,8 +4762,6 @@ do
 			return haveRows(W) and type(W.UI.SetDriveSize) == "function"
 		end),
 		run = function(w)
-			hideNews(w)
-			hideCard(w)
 			keepSizes(w)
 			if shotStub(w, "IsWarlock", function() return true end) == false then return "no shot stub (L.PhotoKit)" end
 			local r = runOf("settings")(w)
@@ -5502,7 +4818,6 @@ do
 					if type(st.resetEarningsOpen) ~= "function" then return "missing resetEarningsOpen" end
 					st.resetEarningsOpen()
 					undo(closeResetConfirm)
-					scrollToResetRow(w)
 					if not (st.resetEarningsConfirm and st.resetEarningsConfirm:IsShown()) then
 						return "confirm step did not open"
 					end
@@ -5719,106 +5034,35 @@ screen({ id = "console_choose_elsewhere", side = "driver", unfold = true,
 	end })
 
 ---------------------------------------------------------------------------
--- tests/layout/get_helper_card_screens.lua: Get Wuber Helper card (hands-off Auto check step)
+-- tests/layout/crew_link_screens.lua: a crew row that is not linked yet, and the question of a captain as a card and as a row (3.0.0)
 ---------------------------------------------------------------------------
-do
-	local shownWas
-	local function restoreStage(w)
-		if shownWas == nil or type(w) ~= "table" then return end
-		local Cast = mod(w, "Drive.Cast")
-		local b = Cast and type(Cast.btnDB) == "function" and Cast.btnDB() or nil
-		if type(b) == "table" then
-			if shownWas == "nil" then b.shown = nil else b.shown = shownWas end
-		end
-		shownWas = nil
-	end
-	local function clearStage(w)
-		local coachWas = w.db.coach
-		w.db.coach = true
-		undo(function(W) if type(W) == "table" and type(W.db) == "table" then W.db.coach = coachWas end end)
-		local Coach = mod(w, "UI.Coach")
-		if Coach and type(Coach.stopCoachForNow) == "function" then Coach.stopCoachForNow() end
-		if type(w.UI.Toggle) == "function" then pcall(w.UI.Toggle, false) end
-		local win = type(w.UI.state) == "table" and w.UI.state.win
-		if type(win) == "table" and win.IsShown and win:IsShown() then pcall(win.Hide, win) end
-		for _, name in ipairs({ "UI.WhatsNew", "UI.InFlight", "UI.Weekly", "UI.Tips" }) do
-			local M = mod(w, name)
-			if M and type(M.Hide) == "function" then pcall(M.Hide) end
-		end
-		local B = mod(w, "UI.Bird")
-		if B then
-			if type(B.HideHelperNudge) == "function" then pcall(B.HideHelperNudge) end
-			if type(B.HideNextStop) == "function" then pcall(B.HideNextStop, true) end
-			if type(B.HideMageTip) == "function" then pcall(B.HideMageTip, true) end
-			if type(B.HideRealmAsk) == "function" then pcall(B.HideRealmAsk, true) end
-		end
-		if type(w.UI.HideHelperCopy) == "function" then pcall(w.UI.HideHelperCopy) end
-		local Cast = mod(w, "Drive.Cast")
-		local b = Cast and type(Cast.btnDB) == "function" and Cast.btnDB() or nil
-		if type(b) == "table" then
-			if shownWas == nil then shownWas = (b.shown == nil) and "nil" or b.shown end
-			b.shown = false
-		end
-		local DR, D = w.Drive, w.Driver
-		if type(DR) == "table" and type(DR.Button) == "table" and type(DR.Button.Refresh) == "function" then pcall(DR.Button.Refresh) end
-		if type(D) == "table" then
-			if type(D.SyncMini) == "function" then pcall(D.SyncMini) end
-			if type(D.UpdateMini) == "function" then pcall(D.UpdateMini) end
-		end
-		local btn = type(DR) == "table" and DR.button
-		if type(btn) == "table" and type(btn.Hide) == "function" and not (type(btn.IsProtected) == "function" and btn:IsProtected()) then pcall(btn.Hide, btn) end
-	end
-	local function verifyCard(w)
-		local B = mod(w, "UI.Bird")
-		local c = B and type(B.GetHelperCard) == "function" and B.GetHelperCard() or nil
-		if not (c and c:IsShown()) then return "Get Wuber Helper card did not show" end
-		if c.title:GetText() ~= w.L["Find drivers even when channels are busy"] then return "title mismatch" end
-		if c.body:GetText() ~= w.L["Wuber Helper is a free Windows app that keeps the driver list fresh on every layer."] then return "body mismatch" end
-		if c.link.label:GetText() ~= w.L["Get it at wuber.io/helper"] then return "link mismatch" end
-		if c.notNow.label:GetText() ~= w.L["Not now"] then return "Not now button mismatch" end
-		if c.never.label:GetText() ~= w.L["Don't show again"] then return "Don't show again button mismatch" end
-		return true
-	end
-	screen({ id = "get_helper_card", side = "rider", unfold = false,
-		title = "Get Wuber Helper card: title, body, URL line, Not now and Don't show again",
-		need = gate("Get Wuber Helper card (UI.Bird.ShowGetHelper)", function(W)
-			local B = mod(W, "UI.Bird")
-			return B and type(B.ShowGetHelper) == "function" and type(B.HideGetHelper) == "function"
-		end),
-		run = function(w)
-			undo(function(W)
-				local B = mod(W, "UI.Bird")
-				if B and type(B.HideGetHelper) == "function" then pcall(B.HideGetHelper, true) end
-				restoreStage(W)
-			end)
-			clearStage(w)
-			if shotStub(w, "HelperStatus", function() return "none" end) == false then return "no shot stub (L.PhotoKit)" end
-			local B = mod(w, "UI.Bird")
-			if not B.ShowGetHelper(nil, true) then
-				return "Get Wuber Helper card did not show: " .. tostring(B.GetHelperWhy and B.GetHelperWhy(nil, true))
-			end
-			return verifyCard(w)
-		end,
-		post = function(w)
-			return verifyCard(w)
-		end,
-		hide = function()
-			local W = L.W()
-			local B = mod(W, "UI.Bird")
-			if B and type(B.HideGetHelper) == "function" then pcall(B.HideGetHelper, true) end
-			restoreStage(W)
-		end })
-end
 
----------------------------------------------------------------------------
--- tests/layout/crew_link_screens.lua: a Warlock on the Crew page who is not linked yet, and the crew offer of a blocked name (2.9.15)
----------------------------------------------------------------------------
 do
-	screen({ id = "crew_notlinked", side = "driver", title = "Your crew: a Warlock whose own window has not said yes",
-		need = gate("not linked yet (Drive.NotLinked, the tour's crew)", function(W)
-			return type(W.Drive) == "table" and type(W.Drive.NotLinked) == "function" and haveTour("crew")
-		end),
-		run = runOf("crew"),
+	local LONG = "Wilhelmina Thunderstrike"
+	-- a page of the tour, or one of the rows above
+	local function pageOf(id)
+		local s = tourScreen(id)
+		if s then return s end
+		for _, r in ipairs(L.AUTO_SCREENS) do if r.id == id then return r end end
+		return nil
+	end
+	local function needs(id)
+		return gate("the crew that is not linked yet (Drive.NotLinked, " .. id .. ")", function(W)
+			return type(W.Drive) == "table" and type(W.Drive.NotLinked) == "function" and type(W.Driver) == "table" and pageOf(id) ~= nil
+		end)
+	end
+	local function hideOf(id)
+		return function(...)
+			local s = pageOf(id)
+			if s and type(s.hide) == "function" then pcall(s.hide, ...) end
+		end
+	end
+
+	local function now() return type(GetTime) == "function" and GetTime() or 0 end -- (an old question is taken away by the engine's tick)
+	-- one on the list who is not linked, asked half a minute ago: the row's words and the word of its button beside Remove
+	local function member(id, title, state, words, button) screen({ id = id, side = "driver", title = title,
+		need = needs("crew"),
+		run = function(w) return pageOf("crew").run(w) end,
 		post = function(w)
 			if not w.UI.ShowDrive("crew") then return "no crew screen" end
 			local s = w.Driver.ui and w.Driver.ui.subs and w.Driver.ui.subs.crew
@@ -5828,53 +5072,104 @@ do
 				if not m.me and m.app ~= false and m.here ~= false and not who then who = m.key end
 			end
 			if not who then return "nobody in the crew has Wuber" end
-			if shotStub(w.Drive, "NotLinked", function(k) return k == who end) == false then return "no shot stub (L.PhotoKit)" end
+			if shotStub(w.Drive, "Unlinked", function(k) return k == who end) == false then return "no shot stub (L.PhotoKit)" end
 			shotStub(w.Drive, "IsCaptain", function() return true end)
+			shotStub(w.Drive, "NoWord", function(k) return k == who and state == "noapp" end)
+			shotStub(w.Drive, "NotLinked", function(k) return k == who end) -- (nothing is known of their shards)
+			shotStub(w.Drive, "offers", { [who] = { name = LONG, at = now() - 30, state = state, late = true } })
 			w.Driver.RefreshNow()
 			for _, row in ipairs(s.members and s.members.list or {}) do
 				if row:IsShown() and row.person and row.person.key == who then
-					if not tostring(row.sub:GetText()):find(w.L["not linked yet"], 1, true) then return "the row says: " .. tostring(row.sub:GetText()) end
-					if row.btn.label and row.btn.label:GetText() ~= w.L["Ask again"] then return "the button says: " .. tostring(row.btn.label:GetText()) end
-					return true
+					if not tostring(row.sub:GetText()):find(words(w), 1, true) then return "the row says: " .. tostring(row.sub:GetText()) end
+					if not (row.again and row.again:IsShown()) then return "the row lacks its button" end
+					return row.again.label:GetText() == w.L[button] and true or "the button says: " .. tostring(row.again.label:GetText())
 				end
 			end
 			return "no row for them"
-		end })
+		end,
+		hide = hideOf("crew") }) end
+	member("crew_notlinked", "Your crew: a Warlock whose own window has not said yes", "waiting", function(w) return w.L["not linked yet"] end, "Ask again")
+	member("crew_silent", "Your crew: one on the list who gives no answer, with Add anyway and Remove", "noapp", function(w)
+		return w.Lf("No answer? Press %s.", w.L["Add anyway"])
+	end, "Add anyway")
 
-	-- the card's own answers are never pressed: it is only shown, and taken away with no answer given
 	local function hideOffer()
-		local f = _G.WuberCrewOffer
+		local f = rawget(_G, "WuberCrewOffer")
 		if type(f) == "table" and type(f.Hide) == "function" then f.from = nil f:Hide() end
 	end
-	-- the card alone: no window and no big button beside it (a protected frame is left as it is)
-	local function clear(w)
+	local function clear(w) -- the card alone: no window, no big button under it
 		if w.UI.IsShown and w.UI.IsShown() then w.UI.Toggle(false) end
 		for _, f in ipairs({ w.UI.state.win or false, w.UI.state.phone or false }) do if f then f:Hide() end end
 		for _, name in ipairs({ "WuberDriveButton", "WuberDriveMini", "WuberDriveFrame", "WuberInFlight", "WuberNewsCard", "WuberBell" }) do
-			local f = _G[name]
-			if type(f) == "table" and type(f.Hide) == "function" and not (type(f.IsProtected) == "function" and f:IsProtected()) then f:Hide() end
+			local f = rawget(_G, name)
+			if type(f) == "table" and type(f.Hide) == "function" then f:Hide() end
 		end
 	end
 	screen({ id = "crew_offer_blocked", side = "driver", noWin = true, wait = 0.5,
 		title = "The crew offer of somebody on the player's own blocked list",
-		need = gate("crew offer of a blocked name (UI.CrewOffer, Drive.BlockEntry)", function(W)
-			return type(W.UI) == "table" and type(W.UI.CrewOffer) == "function" and type(W.Drive) == "table" and type(W.Drive.BlockEntry) == "function"
-		end),
+		need = needs("crew"),
 		run = function(w)
 			if shotStub(w.Drive, "BlockEntry", function() return { reason = "you left without paying last time", at = "1" } end) == false then
 				return "no shot stub (L.PhotoKit)"
 			end
 			if w.db and w.db.drive and w.db.drive.button then shotStub(w.db.drive.button, "shown", false) end
-			undo(hideOffer)
 			clear(w)
 			return true
 		end,
 		post = function(w)
 			clear(w)
-			if not w.UI.CrewOffer("Wilhelmina Thunderstrike", "") then return "no offer card" end
+			if not w.UI.CrewOffer(LONG, "") then return "no offer card" end
 			return true
 		end,
 		afterShot = hideOffer, hide = hideOffer })
+
+	local function row(id, of, side, unfold, title, find)
+		screen({ id = id, side = side, unfold = unfold, title = title, need = needs(of),
+			run = function(w)
+				local r = pageOf(of).run(w)
+				if r ~= true then return r end
+				if shotStub(w.Drive, "pendingOffers", { [w.Key(LONG)] = { name = LONG, service = "", at = now() } }) == false then
+					return "no shot stub (L.PhotoKit)"
+				end
+				if w.Driver.RefreshNow then w.Driver.RefreshNow() end
+				w.UI.Refresh(true)
+				return true
+			end,
+			post = function(w)
+				local s = pageOf(of)
+				local r = s.post and s.post(w)
+				if type(r) == "string" then return r end
+				local f = find(w)
+				if not (f and f:IsVisible()) then return "no row with the question" end
+				return true
+			end,
+			hide = hideOf(of) })
+	end
+	local function onHome(w)
+		local h = w.UI.state.screens.home
+		return h.parts.crewask and h.parts.crewask:IsVisible() and h.parts.crewask or h.shelf and h.shelf.crewask
+	end
+	row("home_crew_ask", "home", "rider", true, "Rider home: a captain asks this player into their crew", onHome)
+	row("where_crew_ask", "where_to_foryou", "rider", nil, "Where to?: a captain asks this player into their crew", onHome)
+	row("wizard_crew_ask", "wizard_notlock", "driver", nil, "The setup: another captain asks this player into their crew", function(w)
+		local v = w.Driver.ui.subs.wizard
+		return v and v.ask
+	end)
+	row("console_crew_ask", "console_closed", "driver", true, "Driver console: another captain asks this player into their crew", function(w)
+		return w.Driver.ui.console.crewAsk
+	end)
+	screen({ id = "console_crew_old", side = "driver", title = "Driver console: in an old crew whose captain is not here",
+		need = needs("console_closed"),
+		run = function(w)
+			local r = pageOf("console_closed").run(w)
+			if r ~= true then return r end
+			if shotStub(w.Drive, "Readiness", function()
+				return { { ok = false, text = w.Lf("You're in %s's crew", LONG), fix = { label = w.L["Leave this crew"], run = function() end } } }
+			end) == false then return "no shot stub (L.PhotoKit)" end
+			w.Driver.RefreshNow()
+			return true
+		end,
+		hide = hideOf("console_closed") })
 end
 
 ---------------------------------------------------------------------------

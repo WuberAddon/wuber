@@ -1,7 +1,7 @@
 -- Proof tests for Item 7 (Effects easy to turn down):
 --   1. /wuber fx off | light | on | full sets the same W.db.fx setting, persists across /reload,
 --      and stops/blocks full-screen FX.OnRide and FX.OnPaid moments.
---   2. Settings > This window has its own Effects row (st.controls.fxWindow) backed by the same
+--   2. Settings > Sound and effects has the Effects row (st.controls.fx) backed by the same
 --      W.db.fx setting as Sound and effects (st.controls.fx), both staying in sync with each other
 --      and with /wuber fx.
 -- Loaded by tests/run.lua with its helper table T.
@@ -93,45 +93,36 @@ test("fx easy off: /wuber fx light stops running fullscreen and allows in-window
 	T.clean(w)
 end)
 
-test("fx easy off: Settings > This window has its own Effects row backed by the same W.db.fx setting", function()
+test("fx easy off: Settings > Sound and effects has the one Effects row, and /wuber fx moves it", function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR)
 	local W = r.W
 	T.settle(w)
 
-	W.UI.OpenSettings("window")
+	W.UI.OpenSettings("sound")
 	w:advance(0.5)
 	local st = W.UI.settings
-	local fxWin = st and st.controls and st.controls.fxWindow
-	local fxSound = st and st.controls and st.controls.fx
-	ok(fxWin ~= nil, "This window has an Effects control (st.controls.fxWindow)")
-	ok(fxSound ~= nil, "Sound and effects still has its Effects control (st.controls.fx)")
-	eq(fxWin.value, "full", "fxWindow starts on full")
-	eq(fxSound.value, "full", "fxSound starts on full")
+	local fx = st and st.controls and st.controls.fx
+	ok(fx ~= nil, "the Effects control (st.controls.fx)")
+	eq(st.controls.fxWindow, nil, "(3.0.0) no second one on the page Look and size")
+	eq(fx.value, "full", "starts on full")
 
-	-- click Off in This window
-	r:scrollIntoView(fxWin.buttons[3])
-	r:clickOn(fxWin.buttons[3])
+	r:scrollIntoView(fx.buttons[3])
+	r:clickOn(fx.buttons[3])
 	w:advance(0.2)
-	eq(W.db.fx, "off", "clicking Off in This window writes W.db.fx = off")
-	eq(fxWin.value, "off", "fxWindow shows off")
-	eq(fxSound.value, "off", "Sound and effects control syncs to off")
+	eq(W.db.fx, "off", "clicking Off writes W.db.fx = off")
+	eq(fx.value, "off", "and shows it")
 
-	-- /wuber fx light updates both Settings rows
 	r:slash("/wuber fx light")
 	w:advance(0.2)
 	eq(W.db.fx, "light", "/wuber fx light updates W.db.fx")
-	eq(fxWin.value, "light", "fxWindow syncs to light after /wuber fx light")
-	eq(fxSound.value, "light", "fxSound syncs to light after /wuber fx light")
+	eq(fx.value, "light", "the row follows /wuber fx light")
 
-	-- click Full in Sound and effects updates This window too
-	W.UI.OpenSettings("sound")
-	w:advance(0.5)
-	r:scrollIntoView(fxSound.buttons[1])
-	r:clickOn(fxSound.buttons[1])
+	r:scrollIntoView(fx.buttons[1])
+	r:clickOn(fx.buttons[1])
 	w:advance(0.2)
-	eq(W.db.fx, "full", "clicking Full in Sound and effects writes W.db.fx = full")
-	eq(fxWin.value, "full", "fxWindow syncs to full")
+	eq(W.db.fx, "full", "clicking Full writes W.db.fx = full")
+	eq(fx.value, "full", "and shows it")
 	eq(#w.errors, 0, "no Lua errors: " .. table.concat(w.errors, "; "))
 	T.clean(w)
 end)

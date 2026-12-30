@@ -147,6 +147,14 @@ test("part-time clock: 30-minute shift switches Last ride on with riders waiting
 	DR.customers[key].state = "done"
 	W.Fire("DRIVE_STATE")
 	w:advance(1)
+	if w:player(T.TESTCHAR).group then -- (3.0.0) still in the group: the big button's click takes them out first
+		ok(DR.IsOpen(), "open until the rider is out of the group")
+		D.RefreshNow()
+		DR.Button.Refresh()
+		a:clickOn(a.env.WuberDriveButton)
+		w:advance(1)
+		eq(w:player(T.TESTCHAR).group, nil, "one click took them out")
+	end
 	ok(not DR.IsOpen(), "closed automatically once waiting rider finished")
 	T.clean(w)
 end)

@@ -5,7 +5,7 @@
 -- same person twice"), the Customers page ("Riders who pay you show here, the latest first").
 return function(Hunt)
 
--- helpers shared by this crew's files (each file has its own copy: a file owner edits only its own)
+-- clickers shared by this crew's files (each file has its own copy: a file owner edits only its own)
 local function key(n) return (tostring(n):lower():gsub("[%s%-]+", " ")) end
 local function strip(t) return (tostring(t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h(.-)|h", "%1")) end
 -- money written with the game's coin icons or as 1g 2s 3c: every amount in a text, in copper
@@ -151,8 +151,8 @@ end
 	Hunt.promise{
 		id = "customers.gifted_once",
 		area = "Customers",
-		text = "Gifted stamps today's date on a customer once; a second click only tells you when they were gifted, and the date never changes.",
-		source = "tooltip (Gifted: it stamps today's date, so you never gift the same person twice)",
+		text = "The Customers page offers Gift ride only for a rider who has a ride to give away; for a paid ride there is no button, and the date of the last gift is among their facts.",
+		source = "the Customers page (Gift ride; Gifted <day>)",
 		kind = "scenario",
 		needs = { phone = "drive_customers", ride = "paid" },
 		when = onlyPaid,
@@ -160,25 +160,18 @@ end
 			local name = riderName(ctx)
 			customersUp(ctx)
 			pick(ctx, name)
-			local function gift()
-				local ok = pcall(ctx.me.clickText, ctx.me, "^Gifted", { pattern = true })
-				if not ok then ctx:cannot("no Gifted button on screen") end
-				ctx:advance(0.3)
-				ctx:note("click Gifted")
+			local sheets, page = ctx.me.W.Driver.ui.sheets, ctx.me.W.Mod("UI.Driver.Customers").side
+			for _, of in ipairs({ sheets and sheets.note or false, page or false }) do -- (the small console has a Gift ride of its own, for who is next)
+				if of and of.gift and of.gift:IsVisible() then ctx:fail("Their ride is paid, and the page still offers to give it away.") end
 			end
-			gift()
-			local rec = dr(ctx).BookEntry(name)
-			local first = rec and rec.gift
-			if not first then say(ctx, "You click Gifted on %s and no stamp is kept.", name) end
-			if not find(ctx, "stamped gifted") then ctx:fail("You click Gifted and no message says the customer was stamped.") end
-			ctx:advance(120)
-			gift()
-			local again = dr(ctx).BookEntry(name)
-			if not find(ctx, "already gifted") then ctx:fail("You click Gifted a second time and nothing says they were already gifted.") end
-			if not again or again.gift ~= first then ctx:fail("You click Gifted twice and the stamp's date changed.") end
+			local fine, first = dr(ctx).SetGifted(name)
+			if not fine then ctx:cannot("no date for a gift") end
+			ctx.me.W.Driver.RefreshNow()
+			ctx:advance(1)
+			if not find(ctx, "Gifted ") then ctx:fail("You gave a customer a ride and their page does not say when.") end
 			ctx:reload()
 			local kept = dr(ctx).BookEntry(name)
-			if not kept or kept.gift ~= first then ctx:fail("You stamped a customer Gifted, then /reload, and the stamp is gone.") end
+			if not kept or kept.gift ~= first then ctx:fail("You gave a customer a ride, then /reload, and the date is gone.") end
 		end,
 	}
 

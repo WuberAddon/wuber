@@ -107,6 +107,7 @@ test("never worse 265 C: a lone driver answers a cold rider within 10 s", functi
 	r.W.UI.Toggle(true)
 	local found = firstListed(w, r, 10)
 	ok(found ~= nil, "the lone driver listed within 10 s (" .. tostring(found) .. ")")
+	w:advance(4) -- (3.0.0: her word on the channel is there first, her list by whisper a moment later)
 	eq(coldAnswers(ds), 1, "her one answer")
 	T.clean(w)
 end)

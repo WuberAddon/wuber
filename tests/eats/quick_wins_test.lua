@@ -146,15 +146,12 @@ test("eats quick C6: Deliver as a Mage row in Settings Riding for Mage only, nev
 	if mCtl then m:clickOn(mCtl) end
 	w:advance(0.5)
 	ok(not (m.W.UI.state and m.W.UI.state.settingsOpen), "clicking Deliver as a Mage closes Settings")
-	local homeCard
-	for _, f in ipairs(m.frames) do
-		if type(f.wuberEatsCard) == "table" and f.wuberEatsCard.onHome then homeCard = f.wuberEatsCard break end
-	end
-	ok(homeCard and H.visible(homeCard), "Eats card shows on Ride home for Mage with empty bags")
-	ok(homeCard and homeCard.mageOpen == true, "Mage console is open on the card")
+	local homeCard = E.home(m) -- (3.0.0: the page of Wuber Eats)
+	ok(homeCard and H.visible(homeCard), "the page of Wuber Eats shows for Mage with empty bags")
+	ok(homeCard and homeCard.mageOpen == true, "Mage console is open on it")
 	ok(homeCard and homeCard.conHolder and H.visible(homeCard.conHolder), "Mage console holder is visible")
 	-- (2.8.0, the V4 design) the console is the card's screen once open: no Deliver as a Mage toggle on the card
-	ok(homeCard and not H.visible(homeCard.mageBtn), "no Deliver as a Mage toggle on the card")
+	ok(homeCard and not (homeCard.mageBtn and H.visible(homeCard.mageBtn)), "no Deliver as a Mage toggle on the card")
 	eq(homeCard and homeCard.mageOpen, true, "the console stays open")
 	-- when Eats is off, OpenMage refuses and Settings stays open
 	m.W.Eats.SetOn(false)

@@ -21,8 +21,8 @@ local function has(f, text)
 	return false
 end
 
-local ON = "Shift-right-click a rider to block them. Riders who leave without paying are blocked by themselves."
-local OFF = "Shift-right-click a rider to block them. Riders who leave without paying are not blocked by themselves: that switch is off in Settings."
+local ON = "Type a name above and click Block. Riders who leave without paying are blocked by themselves."
+local OFF = "Type a name above and click Block. Riders who leave without paying are not blocked by themselves: that switch is off in Settings."
 
 test("r46 c: HUNT-76: the empty Blocked screen follows the autoBlock switch each time it shows", function()
 	local w = T.newWorld()
@@ -30,6 +30,7 @@ test("r46 c: HUNT-76: the empty Blocked screen follows the autoBlock switch each
 	T.settle(w)
 	local W, D = d.W, d.W.Driver
 	W.Drive.SetOpt("autoBlock", true)
+	T.openDrive(d)
 	D.ShowScreen("blocked") w:advance(1)
 	local s = W.UI.drive.screens.blocked
 	ok(has(s.frame, ON), "switch on: today's sentence")
@@ -37,7 +38,7 @@ test("r46 c: HUNT-76: the empty Blocked screen follows the autoBlock switch each
 	D.ShowScreen("console") w:advance(1)
 	D.ShowScreen("blocked") w:advance(1)
 	ok(has(s.frame, OFF), "switch off: both sentences")
-	ok(s.empty:GetHeight() >= 92 + (s.emptyNote.paraH or 0), "switch off: the card is tall enough for the text")
+	ok(s.empty.text:GetBottom() >= s.empty:GetBottom() + 8 and s.empty.text:GetStringHeight() <= s.empty.text:GetHeight() + 0.5, "switch off: the card is tall enough for the text")
 	ok(not has(s.frame, "are blocked by themselves"), "switch off: the old claim is gone")
 	W.Drive.SetOpt("autoBlock", true)
 	D.ShowScreen("console") w:advance(1)

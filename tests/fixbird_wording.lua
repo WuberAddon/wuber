@@ -21,20 +21,27 @@ test("fixbird: message starts Skip the bird, names the driver and place; longest
 	w:openTaxiMap(r, { { name = "Orgrimmar, Durotar", type = "CURRENT", cost = 0, x = 0.42, y = 0.31 } })
 	w:advance(0.5)
 	local c = Mod.Card()
-	ok(c and c.text:GetText():find("^Summon .* Fly ") ~= nil, "card text")
+	ok(c and c.text:GetText():find("^Summon ") and c.against:GetText():find("^Fly "), "card text")
 	ok(c.sub:GetText():find("Wolfgangbert", 1, true) and c.sub:GetText():find("Thunder Bluff", 1, true), "the second line names the driver and place")
-	ok(c.tipBody:find("Skip the bird: Wolfgangbert summons to Thunder Bluff for ", 1, true), "the full wording is the tooltip's second paragraph")
-	local _, h = c:GetSize()
-	ok(h >= 74, "card at least its base height: " .. tostring(h))
-	-- (word rule) the card's two lines may wrap to four: with the shipped fonts' real metrics the long second line
-	-- makes the card taller than its 74 base, and the words are not cut
+	ok(c.wuberShown.tip:find("Skip the bird: Wolfgangbert summons to Thunder Bluff for ", 1, true), "the full wording is the tooltip's second paragraph")
+	-- (word rule) the card's lines may wrap: with the shipped fonts' real metrics the long second line
+	-- makes the card taller than a short one does, and the words are not cut
 	local TL = dofile("tools/preview/textlayout.lua")
 	local old = T.H.textMetrics
 	T.H.textMetrics = TL
 	local good, err = pcall(function()
-		c.sub:SetText(c.sub:GetText()) -- measured again with real metrics
-		local _, h2 = W.Mod("UI.Bird").Layout(c)
-		ok(h2 > 74, "the long second line grows the card: " .. tostring(h2))
+		local function again(name) -- opened again, so every word is measured with the real metrics
+			w:closeTaxiMap(r)
+			w:advance(0.5)
+			W.drivers["mia runner"].name, W.drivers["mia runner"].price = name, 5000
+			w:openTaxiMap(r, { { name = "Orgrimmar, Durotar", type = "CURRENT", cost = 0, x = 0.42, y = 0.31 } })
+			w:advance(0.5)
+			ok(c.sub:GetText():find("^" .. name:match("%S+")), "the card of " .. name)
+			return select(2, Mod.Layout(c))
+		end
+		local short = again("Mia Runner")
+		local h2 = again("Wolfgangbert Runner")
+		ok(h2 > short, "the long second line grows the card: " .. h2 .. " against " .. short)
 		ok(not T.H.truncation or not T.H.truncation(c.sub), "the second line is not cut")
 	end)
 	T.H.textMetrics = old

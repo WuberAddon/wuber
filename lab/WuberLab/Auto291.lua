@@ -6,7 +6,7 @@
 --   the advert line exactly as Advertise builds it and the 15-minute gap, the beacon and CFG, the rider's side (a SAMPLE
 --   driver at the top of the Ride list with the chip, the Confirm banner, the BALLER button's 5g struck through and 2g 50s),
 --   and 18:00 (all of it gone); Glass on each living skin at 0, 20 and 40 percent; the driver's own GLOW UP after 1, 3 and
---   SUPERNOVA; the What's new 2.9.1 card's words; and a last row that proves everything was put back.
+--   SUPERNOVA; and a last row that proves everything was put back.
 -- Each row writes its pass / look lines into the Auto check's report and takes its own screenshot (s.alwaysShot).
 --
 -- How the clock is faked: Wuber reads the realm clock for WUBER HOUR only in W.RealmClock (GetGameTime); the row wraps that
@@ -116,7 +116,6 @@ end
 local function motionMod(W)
 	return (type(W) == "table" and type(W.FX) == "table" and type(W.FX.Motion) == "table" and W.FX.Motion) or mod(W, "FX.Living.Motion")
 end
-local function news(W) return mod(W, "UI.WhatsNew") end
 local function money(W, c) return fn(W, "Money") and W.Money(c) or tostring(c) end
 local function call(f, ...)
 	if type(f) ~= "function" then return nil end
@@ -152,7 +151,7 @@ end
 local function collect(f, out, depth)
 	out = out or {}
 	depth = depth or 0
-	if type(f) ~= "table" or depth > 14 then return out end
+	if type(f) ~= "table" or depth > 40 then return out end
 	local okT, kind = pcall(function() return f:GetObjectType() end)
 	if okT and kind == "FontString" then
 		if shown(f) then out[#out + 1] = { fs = f, text = str(call(f.GetText, f)) or "" } end
@@ -189,11 +188,11 @@ local function winOf(W)
 end
 
 -- shown buttons (a click handler) under root whose own label (T.Pill's .label, or .text / .Text) shows with no words: the
--- blank-label bug of the What's new card's Read more (job 5815). A button that has no label of its own (an icon) is not judged.
+-- blank-label bug (job 5815). A button that has no label of its own (an icon) is not judged.
 local function blankButtons(root)
 	local bad = {}
 	local function walk(f, depth)
-		if depth > 14 or not shown(f) then return end
+		if depth > 40 or not shown(f) then return end
 		local okC, click = pcall(function() return f:GetScript("OnClick") end)
 		if okC and type(click) == "function" then
 			local lab = f.label or f.text or f.Text
@@ -239,69 +238,6 @@ local function showPreviewToast(W, text, kind)
 	return nil
 end
 
--- Unified standalone 4:15 WUBER HOUR pop-up adapter: supports both UI.WhatsNew.Hour* and W.Driver.*WuberHourPop*.
-local function popupApi(W)
-	local N = news(W)
-	if N and fn(N, "HourShow") and fn(N, "HourWanted") and fn(N, "HourShown") and fn(N, "HourCard") then
-		return {
-			kind = "UI.WhatsNew",
-			card = N.HourCard,
-			shown = N.HourShown,
-			wanted = N.HourWanted,
-			block = N.HourBlock,
-			tick = N.HourTick,
-			show = N.HourShow,
-			hide = N.HourHide,
-			mute = function()
-				shotStub(N, "HourWanted", function() return false, "lab" end)
-				if fn(N, "HourHide") then pcall(N.HourHide) end
-			end,
-			parts = function(c)
-				return {
-					title = c and c.title,
-					line = c and (c.line or c.text),
-					["Join today"] = c and (c.join or c.joinBtn),
-					["Not today"] = c and (c.skip or c.skipBtn),
-					["Every day"] = c and (c.every or c.everyDayBtn),
-				}
-			end,
-		}
-	end
-	local D = Dof(W)
-	if D and fn(D, "ShowWuberHourPop") and fn(D, "WuberHourPopCard") and fn(D, "WuberHourPopShown") then
-		return {
-			kind = "W.Driver",
-			card = D.WuberHourPopCard,
-			shown = D.WuberHourPopShown,
-			wanted = function()
-				if fn(D, "CanShowWuberHourPop") then
-					local okW = D.CanShowWuberHourPop() == true
-					return okW, okW and nil or "ineligible"
-				end
-				return true, nil
-			end,
-			block = D.WuberHourPopBlock,
-			tick = D.CheckWuberHourPop,
-			show = function() return D.ShowWuberHourPop(true) end,
-			hide = D.HideWuberHourPop,
-			mute = function()
-				if fn(D, "CanShowWuberHourPop") then shotStub(D, "CanShowWuberHourPop", function() return false end) end
-				if fn(D, "HideWuberHourPop") then pcall(D.HideWuberHourPop) end
-			end,
-			parts = function(c)
-				return {
-					title = c and c.title,
-					line = c and (c.line or c.text),
-					["Join today"] = c and (c.join or c.joinBtn),
-					["Not today"] = c and (c.skip or c.skipBtn),
-					["Every day"] = c and (c.every or c.everyDayBtn or c.autoBtn),
-				}
-			end,
-		}
-	end
-	return nil
-end
-
 -- the player's own WUBER HOUR answers for today wiped for the row (Join today: joined): shot stubs, put back after it
 local WH_KEYS = { "wuberHourAuto", "wuberHourJoinDay", "wuberHourSkipDay", "wuberHourPopDay", "wuberHourAdvertDay" }
 local function freshDay(W, joined)
@@ -336,12 +272,6 @@ local function selling(W)
 	local ch = char(W)
 	if ch and (num(ch.price) or 0) <= WH_PRICE then shotStub(ch, "price", 10000) end
 	return true
-end
-
--- the 4:15 pop-up kept out of a row that is not about it (its own check would show it over the picture)
-local function noPopup(W)
-	local pop = popupApi(W)
-	if pop and type(pop.mute) == "function" then pop.mute() end
 end
 
 -- what this row changed in the player's real state, taken before the first row (the last row compares)
@@ -380,69 +310,7 @@ local function verdicts()
 end
 
 ---------------------------------------------------------------------------
--- 1. 16:16, every day off, not answered: the WUBER HOUR pop-up (Join today / Not today / Every day); never with the card
----------------------------------------------------------------------------
-
-do
-	local st = {}
-	add({ id = "a291_hour_popup", side = "rider",
-		title = "WUBER HOUR at 4:15 (realm clock 16:16, every day off, not answered today): the pop-up with Join today, Not today and Every day",
-		need = gate("WUBER HOUR pop-up (UI.WhatsNew.HourShow or Driver.ShowWuberHourPop) and the tour's home", function(W)
-			return popupApi(W) ~= nil and haveTour("home")
-		end),
-		run = function(W, view)
-			snapshotStart(W)
-			local r = runOf("home")(W, view)
-			if r ~= true then return r end
-			st = {}
-			if not fakeClock(16, 16) then return "no shot stub (L.PhotoKit)" end
-			if not freshDay(W) then return "no character data (W.Char)" end
-			if fn(W, "IsWarlock") and not W.IsWarlock() then
-				st.notLock = true
-				shotStub(W, "IsWarlock", function() return true end) -- (the pop-up is for Warlocks: this row plays one)
-			end
-			local pop = popupApi(W)
-			st.pop = pop
-			undo(function() if pop and fn(pop, "hide") then pcall(pop.hide) end end)
-			if fn(pop, "tick") then call(pop.tick) end
-			st.byTick = pop.shown() == true
-			if not st.byTick then
-				st.wanted, st.why = call(pop.wanted)
-				st.block = fn(pop, "block") and call(pop.block) or nil
-				call(pop.show)
-			end
-			return true
-		end,
-		ready = function(W) local pop = st.pop or popupApi(W) return pop and pop.shown() == true end,
-		verify = function(W)
-			local out, v = verdicts()
-			local pop, D = st.pop or popupApi(W), Dof(W)
-			local c = pop and pop.card() or nil
-			v("hour popup shows", pop and pop.shown() == true, st.byTick and ("shown by its own check at 16:16 (" .. tostring(pop.kind) .. ")")
-				or ("shown by the Lab (" .. tostring(pop and pop.kind) .. "; its own check held it back: wanted " .. tostring(st.wanted)
-				.. " " .. tostring(st.why or "") .. ", held by " .. tostring(st.block or "nothing") .. ")"))
-			local parts = pop and pop.parts(c) or {}
-			local empty, said = {}, {}
-			for _, k in ipairs({ "title", "line", "Join today", "Not today", "Every day" }) do
-				local t = textOf(parts[k])
-				if t == "" then empty[#empty + 1] = k else said[#said + 1] = k .. " = \"" .. short(t, 40) .. "\"" end
-			end
-			v("hour popup labels", #empty == 0, #empty == 0 and table.concat(said, "; ") or ("empty: " .. table.concat(empty, ", ")))
-			local blank = c and blankButtons(c) or {}
-			v("hour popup buttons", #blank == 0, #blank == 0 and "every button has words" or ("buttons with no words: " .. table.concat(blank, ", ")))
-			if D and fn(D, "ShowWuberHourCard") then
-				local card = D.ShowWuberHourCard()
-				v("hour popup never both", card == false, card == false and "the Drive tab's card says no while the pop-up shows"
-					or "the Drive tab's card would show beside the pop-up")
-			end
-			if st.notLock then v("hour popup class", true, "this character is no Warlock: the row played one", "info") end
-			return out
-		end,
-		afterShot = function(W) local pop = popupApi(W or L.W()) if pop and fn(pop, "hide") then pcall(pop.hide) end end })
-end
-
----------------------------------------------------------------------------
--- 1b. the same minute on the Drive tab: the console's own card, and the pop-up holds back (never both)
+-- 1. 16:16, every day off, not answered: the question on the Drive tab (Join today / Not today / Every day)
 ---------------------------------------------------------------------------
 
 local function cardOf(W)
@@ -451,15 +319,12 @@ local function cardOf(W)
 	return (v and v.wuberHourCard) or (D and D.wuberHourCardFrame) or nil
 end
 
-local function consoleAt(W, view, h, m, joined, sell, quiet, dayShift)
+local function consoleAt(W, view, h, m, joined, sell, dayShift)
 	local r = runOf("console_open")(W, view)
 	if r ~= true then return r end
 	if not fakeClock(h, m, dayShift) then return "no shot stub (L.PhotoKit)" end
 	if not freshDay(W, joined) then return "no character data (W.Char)" end
 	if sell and not selling(W) then return "no Drive module" end
-	if quiet then noPopup(W) end
-	local pop = popupApi(W)
-	if pop and fn(pop, "hide") then pcall(pop.hide) undo(function() pcall(pop.hide) end) end
 	refresh(W)
 	local v = console(W)
 	local cs = v and v.scroll
@@ -468,7 +333,7 @@ local function consoleAt(W, view, h, m, joined, sell, quiet, dayShift)
 end
 
 add({ id = "a291_hour_console", side = "driver",
-	title = "WUBER HOUR at 4:15 on the Drive tab (16:16): the console's Join today / Not today card, and no pop-up beside it",
+	title = "WUBER HOUR at 4:15 on the Drive tab (16:16): the console's row with Join today, Not today and Every day",
 	need = gate("WUBER HOUR card (Driver.ShowWuberHourCard) and the tour's console_open", function(W)
 		return fn(Dof(W), "ShowWuberHourCard") and haveTour("console_open")
 	end),
@@ -482,20 +347,10 @@ add({ id = "a291_hour_console", side = "driver",
 		local card = cardOf(W)
 		v("hour card shows", shown(card), shown(card) and "the card is on the Drive tab" or "no WUBER HOUR card on the Drive tab")
 		if card then
-			local t, j, s = textOf(card.text), textOf(card.joinBtn), textOf(card.skipBtn)
+			local t, j, s, e = textOf(card.text), textOf(card.joinBtn), textOf(card.skipBtn), textOf(card.everyBtn)
 			local blank = blankButtons(card)
-			v("hour card labels", t ~= "" and j ~= "" and s ~= "" and #blank == 0,
-				("text \"%s\", Join \"%s\", Not today \"%s\", blank buttons %d"):format(short(t, 40), j, s, #blank))
-		end
-		local pop = popupApi(W)
-		if pop and fn(pop, "tick") then
-			call(pop.tick)
-			local both = pop.shown() == true
-			v("hour card never both", not both, both and "the pop-up showed beside the Drive tab's card"
-				or ("the pop-up holds back (" .. tostring((fn(pop, "block") and call(pop.block)) or "not wanted") .. ")"))
-			if both and fn(pop, "hide") then pcall(pop.hide) end
-		else
-			v("hour card never both", true, "this Wuber has no pop-up yet: only the card", "skip")
+			v("hour card labels", t ~= "" and j ~= "" and s ~= "" and e ~= "" and #blank == 0,
+				("text \"%s\", Join \"%s\", Not today \"%s\", Every day \"%s\", blank buttons %d"):format(short(t, 40), j, s, e, #blank))
 		end
 		return out
 	end })
@@ -531,11 +386,6 @@ do
 			v("hour join opted in", DRof(W).WuberHourOptedIn() == true, "Drive.WuberHourOptedIn() = " .. tostring(DRof(W).WuberHourOptedIn()))
 			local card = cardOf(W)
 			v("hour join card gone", not shown(card), shown(card) and "the card is still on the Drive tab" or "the card is gone")
-			local pop = popupApi(W)
-			if pop and fn(pop, "wanted") then
-				local want, why = pop.wanted()
-				v("hour join no popup", want == false, "the pop-up: wanted " .. tostring(want) .. " (" .. tostring(why) .. ")")
-			end
 			return out
 		end })
 end
@@ -563,7 +413,7 @@ do
 			snapshotStart(W)
 			nudgeSalt = nudgeSalt + 1
 			st = { alerts = {}, t0 = L.Now(), flipped = false }
-			local r = consoleAt(W, view, 16, 19, true, true, true, 30 + nudgeSalt)
+			local r = consoleAt(W, view, 16, 19, true, true, 30 + nudgeSalt)
 			if r ~= true then return r end
 			if type(W.db) == "table" then
 				local wasRM = W.db.reduceMotion
@@ -646,7 +496,7 @@ do
 		run = function(W, view)
 			snapshotStart(W)
 			st = {}
-			local r = consoleAt(W, view, 16, 21, true, true, true)
+			local r = consoleAt(W, view, 16, 21, true, true)
 			if r ~= true then return r end
 			local DR, D = DRof(W), Dof(W)
 			-- the gap as it is (a real advert in the last 15 minutes holds this one too): taken away for the first press
@@ -715,7 +565,7 @@ do
 		run = function(W, view)
 			snapshotStart(W)
 			st = { beacons = 0, cfgs = 0, sent = {} }
-			local r = consoleAt(W, view, 16, 21, false, true, true)
+			local r = consoleAt(W, view, 16, 21, false, true)
 			if r ~= true then return r end
 			local DR = DRof(W)
 			local realCfg = realOf(DR, "SendConfig")
@@ -801,7 +651,6 @@ do
 			local r = runOf("home")(W, view)
 			if r ~= true then return r end
 			if not fakeClock(16, 21) then return "no shot stub (L.PhotoKit)" end
-			noPopup(W)
 			if not addSample(W) then return "no driver list (W.drivers)" end
 			if type(W.UI) == "table" and fn(W.UI, "Show") then pcall(W.UI.Show, "home") end
 			refresh(W)
@@ -828,23 +677,27 @@ do
 end
 
 add({ id = "a291_hour_confirm", side = "rider",
-	title = "WUBER HOUR on the booking card (16:21): the sample driver's Confirm card with the WUBER HOUR banner",
+	title = "WUBER HOUR on the booking card (16:21): the sample driver's Confirm card with the WUBER HOUR row",
 	need = gate("WUBER HOUR booking banner and the tour's confirm (P.rider)", function(W) return fn(P, "rider") and haveTour("confirm") end),
 	run = function(W, view)
 		snapshotStart(W)
 		local r = runOf("confirm")(W, view)
 		if r ~= true then return r end
 		if not fakeClock(16, 21) then return "no shot stub (L.PhotoKit)" end
-		noPopup(W)
 		if not addSample(W) then return "no driver list (W.drivers)" end
 		return P.rider(W, "confirm", SAMPLE_KEY)
 	end,
 	verify = function(W)
 		local out, v = verdicts()
-		local banner = findText(winOf(W), wlabel(W, "67s cap · 2g 50s BALLER"))
+		-- (3.0.0: the banner is a row of the page that says WUBER HOUR; the cap and the half-price BALLER MODE stand in its tooltip)
 		local badge = findText(winOf(W), wlabel(W, "WUBER HOUR"))
-		v("hour confirm banner", banner ~= nil and badge ~= nil, banner and ("banner \"" .. tostring(call(banner.GetText, banner)) .. "\" with the chip")
-			or "no WUBER HOUR banner on the Confirm card")
+		local row = badge
+		while type(row) == "table" and type(row.wuberTip) ~= "table" do row = call(row.GetParent, row) end
+		local tip = type(row) == "table" and row.wuberTip.text or nil
+		if type(tip) == "function" then tip = call(tip, row) end
+		local terms = wlabel(W, "67s cap and half-price BALLER MODE (2g 50s) locked in when your ride is accepted.")
+		v("hour confirm banner", badge ~= nil and tip == terms, not badge and "no WUBER HOUR row on the Confirm card"
+			or tip == terms and "the WUBER HOUR row, with the cap and the BALLER price in its tooltip" or ("the WUBER HOUR row's tooltip says: " .. tostring(tip)))
 		local blank = blankButtons(winOf(W))
 		v("hour confirm buttons", #blank == 0, #blank == 0 and "every button on Confirm has words" or ("buttons with no words: " .. table.concat(blank, ", ")))
 		return out
@@ -866,7 +719,6 @@ do
 			local r = runOf("pay")(W, view)
 			if r ~= true then return r end
 			if not fakeClock(16, 21) then return "no shot stub (L.PhotoKit)" end
-			noPopup(W)
 			if type(W.ride) ~= "table" then return "the tour's pay has no ride" end
 			if type(W.db) == "table" then
 				local wasRM = W.db.reduceMotion
@@ -915,7 +767,7 @@ add({ id = "a291_hour_after", side = "driver",
 	need = gate("WUBER HOUR (Drive.WuberHourActive) and the tour's console_open", function(W) return fn(DRof(W), "WuberHourActive") and haveTour("console_open") end),
 	run = function(W, view)
 		snapshotStart(W)
-		return consoleAt(W, view, 18, 0, true, true, false)
+		return consoleAt(W, view, 18, 0, true, true)
 	end,
 	verify = function(W)
 		local out, v = verdicts()
@@ -930,11 +782,6 @@ add({ id = "a291_hour_after", side = "driver",
 		v("hour after flash", not shown(b and b.whFlash) and not playing(b and b.whFlashAg),
 			("Advertise gold layer: %s, pulsing: %s"):format(tostring(shown(b and b.whFlash)), tostring(playing(b and b.whFlashAg))))
 		v("hour after card", not shown(cardOf(W)), "the Drive tab's card: " .. tostring(shown(cardOf(W))))
-		local pop = popupApi(W)
-		if pop and fn(pop, "wanted") then
-			local want, why = pop.wanted()
-			v("hour after popup", want == false and not pop.shown(), "the pop-up: wanted " .. tostring(want) .. " (" .. tostring(why) .. "), shown " .. tostring(pop.shown()))
-		end
 		local beacon = call(W.BeaconFor, nil)
 		v("hour after beacon", type(beacon) ~= "table" or (beacon.wuberHour ~= true and num(beacon.price) == base),
 			"beacon wuberHour: " .. tostring(type(beacon) == "table" and beacon.wuberHour) .. ", price: " .. tostring(type(beacon) == "table" and beacon.price))
@@ -1038,7 +885,28 @@ do
 						if shown(lt) then on = on + 1 end
 						if lt.wuberWrap == "REPEAT" then rep = rep + 1 end
 					end
-					if pct == 0 then
+					-- (version 3: the window itself is glass, and the moving layers are its own: Wuber's M.LivingGlass)
+					local lg = fn(T, "GlassWindow") and T.GlassWindow() == true and win and win.wuberLivingGlass or nil
+					if lg then
+						local seen = 0
+						for _, ps in ipairs(type(lg.pieces) == "table" and lg.pieces or {}) do
+							local lt = ps[1]
+							layers = layers + 1
+							if shown(lt) and (num(call(lt.GetAlpha, lt)) or 0) > 0 then seen = seen + 1 end
+						end
+						v("glass backdrop", lg.on == true and layers > 0 and seen == layers and not (type(hd) == "table" and hd.glassOn),
+							("%d%%: %d of %d moving layers shown in the glass window, the older backdrop %s"):format(pct, seen, layers,
+								tostring(type(hd) == "table" and hd.glassOn)))
+						local ui = type(W.UI) == "table" and type(W.UI.state) == "table" and W.UI.state or nil
+						local card = (ui and type(ui.screens) == "table" and ui.screens.home) or (ui and ui.pages) or nil
+						local under, over = num(call(win.GetFrameLevel, win)) or 0, card and num(call(card.GetFrameLevel, card)) or nil
+						local range = fn(T, "LookRange") and T.LookRange("glass") or nil
+						local want = range and math.max(range.from, math.min(range.to, pct)) or pct
+						local gp = fn(T, "GlassPercent") and T.GlassPercent(id) or pct
+						v("glass behind cards", (over == nil or under < over) and math.abs(gp - want) <= (range and range.step or 1)
+							and math.abs((num(T.glassK) or 1) - (1 - gp / 100)) < 0.005,
+							("asked %d%%, is %s%%, k=%.2f, the window's level %d, the cards' %s"):format(pct, tostring(gp), num(T.glassK) or -1, under, tostring(over)))
+					elseif pct == 0 then
 						v("glass backdrop", not (type(hd) == "table" and hd.glassOn) and not (type(hd) == "table" and shown(hd.glassFrame)),
 							"0%: the moving layers are off (" .. on .. " of " .. layers .. " shown)")
 					else
@@ -1178,67 +1046,6 @@ do
 end
 
 ---------------------------------------------------------------------------
--- 10. What's new 2.9.1: every label with words (job 5815's blank Read more)
----------------------------------------------------------------------------
-
-for _, v0 in ipairs({ { "a291_whatsnew_card", false, "What's new 2.9.1: the small update card, every label with words (Read more)" },
-	{ "a291_whatsnew_list", true, "What's new 2.9.1 opened: the lines and Got it, every label with words" } }) do
-	local id, expanded, title = v0[1], v0[2], v0[3]
-	add({ id = id, side = "rider", title = title,
-		need = gate("the What's new card for 2.9.1 (UI.WhatsNew.NOTES)", function(W)
-			local N = news(W)
-			return N and fn(N, "Show") and type(N.NOTES) == "table" and N.NOTES["2.9.1"] ~= nil and haveTour("home")
-		end),
-		run = function(W, view)
-			snapshotStart(W)
-			local r = runOf("home")(W, view)
-			if r ~= true then return r end
-			local N = news(W)
-			if type(W.db) == "table" then
-				shotStub(W.db, "newsSeen", W.db.newsSeen)
-				shotStub(W.db, "newsCard", W.db.newsCard)
-			end
-			local Coach = mod(W, "UI.Coach")
-			if Coach and fn(Coach, "stopCoachForNow") then pcall(Coach.stopCoachForNow) end
-			undo(function() pcall(N.Hide) end)
-			if not N.Show("2.9.1", expanded) then return "the What's new card did not show (no room beside the window)" end
-			return true
-		end,
-		ready = function() return shown(rawget(_G, "WuberNewsCard")) end,
-		verify = function(W)
-			local out, v = verdicts()
-			local N = news(W)
-			local note = N and type(N.NOTES) == "table" and N.NOTES["2.9.1"]
-			local noteOk = type(note) == "table" and (str(note.title) or ""):gsub("%s", "") ~= "" and #note >= 1
-			if noteOk then
-				for _, ln in ipairs(note) do
-					if (str(ln) or ""):gsub("%s", "") == "" then noteOk = false break end
-				end
-			end
-			local c = rawget(_G, "WuberNewsCard")
-			if not shown(c) then
-				v("whatsnew shows", false, "the card is not on screen")
-				return out
-			end
-			local list = collect(c)
-			local words = {}
-			for _, e in ipairs(list) do if e.text ~= "" then words[#words + 1] = short(e.text, 40) end end
-			local blank = blankButtons(c)
-			v("whatsnew buttons", #blank == 0, #blank == 0 and "every button has words" or ("buttons with no words: " .. table.concat(blank, ", ")))
-			local want = 3 -- (the title, the words, the button: Read more, or Got it when opened)
-			local extraOk = true
-			if expanded then
-				local all = textOf(c)
-				extraOk = noteOk and all:find("2.9.1", 1, true) ~= nil and (all:find("WUBER HOUR", 1, true) ~= nil or all:find(wlabel(W, "WUBER HOUR"), 1, true) ~= nil)
-			end
-			v("whatsnew words", #words >= want and extraOk,
-				#words .. " labels with words (noteOk=" .. tostring(noteOk) .. "): " .. table.concat(words, " | "))
-			return out
-		end,
-		afterShot = function(W) local N = news(W or L.W()) if N then pcall(N.Hide) end end })
-end
-
----------------------------------------------------------------------------
 -- 10b. (2.9.3) Request overlay stays on top after WuberFrame:Raise() in FULLSCREEN_DIALOG
 ---------------------------------------------------------------------------
 
@@ -1262,7 +1069,6 @@ do
 			st = { toasts = {} }
 			local r = runOf("confirm")(W, view)
 			if r ~= true then return r end
-			noPopup(W)
 			if not addSample(W) then return "no driver list (W.drivers)" end
 			local rc = P.rider(W, "confirm", SAMPLE_KEY)
 			if rc ~= true then return rc end
@@ -1283,11 +1089,9 @@ do
 			end)
 			shotStub(W, "RequestRide", function() st.rideCalled = true return nil end)
 			shotStub(W, "RequestMacro", function() return nil end)
-			local wm = rawget(_G, "WorldMapFrame")
+			-- "map open": Wuber lifts its window for the map and for the game's Options alike (UI.Raise). The map itself is the game's
+			-- frame: nothing is ever written on it, so the Options' mark of Wuber's own stands in for it.
 			local function checkPhase(label, mapOpen)
-				if wm and type(wm.IsShown) == "function" then
-					shotStub(wm, "IsShown", function() return mapOpen end)
-				end
 				ui.overOptions = mapOpen and true or nil
 				call(W.UI.Raise)
 				if fn(win, "Raise") then pcall(win.Raise, win) end
@@ -1299,15 +1103,9 @@ do
 				local pAbovePill = above(b, pill)
 				local pAboveWin = above(b, win)
 				if not pAbovePill and pill and X and X.press then
-					X.press(pill) -- reproduces "One moment - click Request again" if covered
-				elseif b then
-					-- Hands-off overlay click path (no real macrotext / whisper, zero taint)
-					local pre = call(b.GetScript, b, "PreClick")
-					local post = call(b.GetScript, b, "PostClick")
-					if type(pre) == "function" then pcall(pre, b, "LeftButton", false) end
-					pcall(b.SetAttribute, b, "macrotext", "")
-					if type(post) == "function" then pcall(post, b, "LeftButton", false) end
+					X.press(pill) -- reproduces "One moment - click again" if covered
 				end
+				-- (the button itself is one of the game's protected ones: only the player clicks it. The row looks, it never presses)
 				return {
 					label = label,
 					state = pState,
@@ -1333,7 +1131,7 @@ do
 		end,
 		verify = function(W)
 			local out, v = verdicts()
-			local again = wlabel(W, "One moment - click Request again")
+			local again = wlabel(W, "One moment - click again")
 			local sawAgain = false
 			for _, t in ipairs(st.toasts or {}) do
 				if t == again then sawAgain = true end

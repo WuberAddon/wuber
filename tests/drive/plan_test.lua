@@ -70,7 +70,7 @@ test("drive.plan: I13 the queue row follows the big button (Summon / Summoning /
 	-- the caster's window has the trade open ("Dan is trading"); a crew window waits for the fare
 	local pa, pb = ana.W.Drive.Plan(), bea.W.Drive.Plan()
 	eq(pa.title, "Dan is trading", "the caster: the trade is open")
-	eq(pb.title, "Waiting for Dan's 50s", "a crew window: waiting for the fare")
+	eq(pb.title, "Waiting for Dan's 1g", "a crew window: waiting for the fare")
 	for _, p in ipairs({ pa, pb }) do
 		local words = " " .. p.title .. " " .. tostring(p.sub) .. " "
 		for _, g in ipairs({ " she ", " he ", " her ", " his ", " him " }) do ok(not words:lower():find(g, 1, true), "neutral words: " .. words) end
@@ -79,7 +79,7 @@ test("drive.plan: I13 the queue row follows the big button (Summon / Summoning /
 	T.clean(w)
 end)
 
-test("#792 drive.plan: a Gifted stamp reaches the crew windows (before and after the rider joins)", function()
+test("#792 drive.plan: a gift reaches the crew windows (before and after the rider joins)", function()
 	for _, early in ipairs({ false, true }) do
 		local w = H.NewWorld({ restricted = true })
 		local names = { ANA, BEA, CAL }
@@ -96,11 +96,11 @@ test("#792 drive.plan: a Gifted stamp reaches the crew windows (before and after
 		local c = ana.W.Drive.customers[key("Dan Miller")]
 		ok(c, "Dan is on the list")
 		if early then ok(ana.W.Drive.Rank(c.state) < ana.W.Drive.Rank("joined"), "control: not joined yet: " .. c.state) end
-		ok(ana.W.Drive.SetGifted("Dan Miller"), "stamped")
+		ok(ana.W.Drive.GiftRide(c), "given")
 		w:advance(8)
 		local other = bea.W.Drive.customers[key("Dan Miller")]
 		ok(other, "the other window lists Dan")
-		eq(other.gifted, true, (early and "stamped before joining" or "stamped in the group") .. ": the crew window knows")
+		eq(other.gifted, true, (early and "given before joining" or "given in the group") .. ": the crew window knows")
 		eq(bea.W.Drive.Due(other), 0, "and asks nothing")
 		T.clean(w)
 	end
@@ -144,7 +144,7 @@ test("drive.plan BRIEF20 B5: No Soul Shards on the button, 0 on the shard gauge"
 	DR.MayCast = function() return true end
 	DR.NextSummon = function() return { name = "Dan Miller", key = "dan miller", state = "joined" } end
 	local p = DR.Plan()
-	eq(p.title, "No Soul Shards on this Warlock", "the button")
+	eq(p.title, "You need a Soul Shard", "the button")
 	local n = D.FuelInfo()
 	eq(n, 0, "the gauge counts the same shards")
 	for k, v in pairs(real) do DR[k] = v end

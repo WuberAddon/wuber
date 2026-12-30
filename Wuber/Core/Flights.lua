@@ -390,6 +390,7 @@ local function linked(id, s)
 	end
 	return false
 end
+FLY.Linked = linked
 
 -- The nearest flight point this side can use on a continent, to world x, y.
 local function nearestNode(cont, wx, wy, s)

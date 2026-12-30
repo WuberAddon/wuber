@@ -5,19 +5,19 @@
 -- Internals: (none)
 -- Uses: (none)
 -- Later: (none)
--- Events: listens Listen DRIVE_RITUAL, Listen DRIVE_PAID, Listen DRIVE_STATE, Listen DRIVE_REMOVED; fires DRIVE_CUT
+-- Events: listens Listen DRIVE_RITUAL, Listen DRIVE_PAID, Listen DRIVE_BACK, Listen DRIVE_STATE, Listen DRIVE_REMOVED; fires DRIVE_CUT
 -- Standalone: no
 -- Test: tests/drive/cut_test.lua
 -- From: new in Wuber 2.3.0
 --
--- The tallies are also saved in W.db.drive.log.shift.cut (tagged with the shift's start), so a /reload keeps them.
+-- The tallies are also saved in W.db.drive.log.shift.cut (tagged with the shift's start), so a /reload keeps them, also after closing.
 -- The ledger follows the shift Drive.Log keeps (W.db.drive.log.shift: open to close). Every crew
 -- window hears the same facts, so every window's tallies agree:
 --   casts   DRIVE_RITUAL "s" (END ok): one for the caster, once per ride (a rider summoned a second time for the same
 --           ride adds none, whoever casts)
 --   clicks  DRIVE_RITUAL "h" (a HELP believed during that rider's summon): one per helper per summon
 --           (a helper without Wuber counts when the caster's window names them, HELP field 2)
---   gold    DRIVE_PAID during the shift: the crew's takings, tips included
+--   gold    DRIVE_PAID during the shift: the crew's takings, tips included (3.0.0: and what comes in the quarter of an hour after closing)
 --   held    DRIVE_PAID's cashier: the part of the gold each member's window says it took. It comes off that member's own
 --           suggested share (they have it already), never under 0, and never off the runner's, who pays the others
 -- The split (Settings > Driving, DR.Opt "cutRule"): "clicks" (default) = casters share cutCaster %
@@ -43,6 +43,12 @@ local TEXT_MAX = 240
 -- this shift's tallies (saved with the shift, see saveTally) (keyed by crew key) and names
 local cut = { since = nil, stop = nil, casts = {}, clicks = {}, names = {}, held = {}, gold = 0, logged = false }
 DR.cut = cut
+
+local LATE_GOLD = 900 -- seconds after closing in which gold still belongs to the shift
+
+-- [rider key] = { copper, by }: gold marked paid by hand that the rider may still trade (3.0.0: then it is the same gold, and it is
+-- with whoever took the trade)
+local marked = {}
 
 -- [rider key] = { ride, at, over }: the ride whose cast is counted (this session only)
 local RIDE_KEPT = 900 -- seconds after which a summon for the same rider is another ride, whatever this window heard
@@ -116,10 +122,25 @@ end
 local function saveTally()
 	local l = logDB()
 	local sh = l and l.shift
-	if type(sh) ~= "table" or not cut.since or sh.start ~= cut.since or sh.stop then return end
+	if type(sh) ~= "table" or not cut.since or sh.start ~= cut.since or sh.stop ~= cut.stop then return end
 	sh.cut = { since = cut.since, gold = cut.gold, casts = copyTally(cut.casts), clicks = copyTally(cut.clicks), names = copyTally(nil) }
 	for k, n in pairs(cut.names) do if type(n) == "string" then sh.cut.names[k] = n end end
 	if next(cut.held) ~= nil then sh.cut.held = copyTally(cut.held) end
+end
+
+local function restore(sv)
+	cut.gold = math.max(0, tonumber(sv.gold) or 0)
+	cut.casts, cut.clicks, cut.held, cut.names = copyTally(sv.casts), copyTally(sv.clicks), copyTally(sv.held), {}
+	if type(sv.names) == "table" then
+		for k, n in pairs(sv.names) do if type(k) == "string" and type(n) == "string" then cut.names[k] = n end end
+	end
+end
+
+-- the entry of the shift that ended then, or nil
+local function entryAt(stop)
+	local l = logDB()
+	local e = l and type(l.cut) == "table" and l.cut[#l.cut]
+	return type(e) == "table" and e.at == stop and e or nil
 end
 
 -- Follows Drive.Log's shift: a new shift clears the tallies, a closed one is logged once.
@@ -136,32 +157,31 @@ local function sync()
 			-- one saved with the old shift
 			local sv0 = sh.cut
 			if not cut.since and type(sv0) == "table" and tonumber(sv0.since) and sv0.since ~= sh.start then
-				cut.since, cut.stop, cut.logged, cut.gold = sv0.since, nil, false, math.max(0, tonumber(sv0.gold) or 0)
-				cut.casts, cut.clicks, cut.names = copyTally(sv0.casts), copyTally(sv0.clicks), {}
-				if type(sv0.names) == "table" then
-					for k, n in pairs(sv0.names) do if type(k) == "string" and type(n) == "string" then cut.names[k] = n end end
-				end
+				cut.since, cut.stop, cut.logged = sv0.since, nil, false
+				restore(sv0)
 			end
 			if cut.since and not cut.logged then writeLog() end
 			-- the old shift's saved tally is logged now: dropped, so a /reload before the new shift's first cast,
 			-- click or payment does not log it a second time
 			if type(sv0) == "table" and sv0.since ~= sh.start then sh.cut = nil end
-			cut.since, cut.stop, cut.logged, cut.gold = sh.start, nil, false, 0
+			cut.since, cut.stop, cut.logged, cut.back, cut.gold = sh.start, nil, false, nil, 0
 			cut.casts, cut.clicks, cut.names, cut.held = {}, {}, {}, {}
 			for k in pairs(rides) do rides[k] = nil end
+			for k in pairs(marked) do marked[k] = nil end
 			local sv = sh.cut
-			if type(sv) == "table" and sv.since == sh.start then
-				cut.gold = math.max(0, tonumber(sv.gold) or 0)
-				cut.casts, cut.clicks, cut.held = copyTally(sv.casts), copyTally(sv.clicks), copyTally(sv.held)
-				if type(sv.names) == "table" then
-					for k, n in pairs(sv.names) do if type(k) == "string" and type(n) == "string" then cut.names[k] = n end end
-				end
-			end
+			if type(sv) == "table" and sv.since == sh.start then restore(sv) end
 			changed()
 		end
 		return true
 	end
-	if cut.since and sh.start == cut.since and sh.stop and not cut.logged then
+	-- (3.0.0) a /reload after closing: the shift that ended is still the one whose clickers are to be paid. One that was never written
+	-- down (the game was shut while open) is, as before, when the next one starts
+	if not cut.since and sh.start and sh.stop and type(sh.cut) == "table" and sh.cut.since == sh.start then
+		cut.since, cut.stop, cut.logged, cut.back = sh.start, sh.stop, entryAt(sh.stop) ~= nil, true
+		restore(sh.cut)
+		changed()
+	end
+	if cut.since and sh.start == cut.since and sh.stop and not cut.logged and not cut.back then
 		cut.stop = sh.stop
 		writeLog()
 		changed()
@@ -170,6 +190,21 @@ local function sync()
 end
 
 function DR.CutTick() sync() end
+
+-- (3.0.0) Closed already, and a last rider lands or pays: that belongs to the shift that just ended, also in what is written down of it.
+local function afterClosing() return cut.stop ~= nil and time() - cut.stop < LATE_GOLD end
+local function writeLate(what, who)
+	local e = entryAt(cut.stop)
+	if not e then
+		cut.logged = false -- (nothing had happened in it when it was closed)
+		return writeLog()
+	end
+	e.gold = cut.gold
+	if what then
+		if type(e[what]) ~= "table" then e[what] = {} end
+		e[what][nameOf(who)] = cut[what][who]
+	end
+end
 
 -- Whether this summon is the first counted for the rider's ride. The ride: its id when both summons have one, else the
 -- rider's row until it is paid or done and starts again (below).
@@ -186,12 +221,14 @@ end
 
 -- A row that was paid or done and is asked for again is a new ride; so is a rider who left and comes back.
 W.Listen("DRIVE_STATE", function(c)
+	if type(c) == "table" and c.key and marked[c.key] and DR.Rank and DR.Rank(c.state) < DR.Rank("paid") then marked[c.key] = nil end
 	local e = type(c) == "table" and c.key and rides[c.key]
 	if not e then return end
 	if c.state == "paid" or c.state == "done" then e.over = true
 	elseif e.over then rides[c.key] = nil end
 end)
 W.Listen("DRIVE_REMOVED", function(c, why)
+	if type(c) == "table" and c.key then marked[c.key] = nil end
 	local e = type(c) == "table" and c.key and rides[c.key]
 	if e and (e.over or why ~= "drop") then rides[c.key] = nil end
 end)
@@ -200,7 +237,8 @@ end)
 -- only for a helper new to that summon)
 W.Listen("DRIVE_RITUAL", function(name, phase, data)
 	if (phase ~= "s" and phase ~= "h") or type(data) ~= "table" then return end
-	if not sync() then return end
+	local late = not sync()
+	if late and not afterClosing() then return end -- (3.0.0: the last summon may still run as the driver closes)
 	if phase == "s" then
 		local k = data.caster
 		if not k or not newRide(data.key, data.ride) then return end
@@ -211,16 +249,42 @@ W.Listen("DRIVE_RITUAL", function(name, phase, data)
 		if data.helperName then cut.names[k] = data.helperName end
 		cut.clicks[k] = (cut.clicks[k] or 0) + 1
 	end
+	if late then writeLate(phase == "s" and "casts" or "clicks", phase == "s" and data.caster or data.helper) end
 	saveTally()
 	changed()
 end)
 
 -- DRIVE_PAID: name, copper, tip, cashierKey, mine, how, price
-W.Listen("DRIVE_PAID", function(name, copper, _, cashier)
+W.Listen("DRIVE_PAID", function(name, copper, _, cashier, _, how)
 	copper = tonumber(copper) or 0
-	if copper <= 0 or not sync() then return end
+	if copper <= 0 then return end
+	-- (3.0.0) closed already: the last riders still pay, and that is the gold of the shift that just ended
+	local late = not sync()
+	if late and not afterClosing() then return end
+	local key = W.Key(name)
+	local m = key and marked[key]
+	if how == "m" and key then
+		marked[key] = { copper = (m and m.copper or 0) + math.floor(copper), by = cashier }
+	elseif m then
+		local same = math.min(m.copper, math.floor(copper))
+		m.copper, cut.gold = m.copper - same, math.max(0, cut.gold - same)
+		if m.by and cut.held[m.by] then cut.held[m.by] = math.max(0, cut.held[m.by] - same) end
+		if m.copper <= 0 then marked[key] = nil end
+	end
 	cut.gold = cut.gold + math.floor(copper)
 	if type(cashier) == "string" then cut.held[cashier] = (cut.held[cashier] or 0) + math.floor(copper) end
+	if late then writeLate() end
+	saveTally()
+	changed()
+end)
+
+-- (3.0.0) gold that went back to a rider before their ride is not shared out
+W.Listen("DRIVE_BACK", function(_, copper, by)
+	local late = not sync()
+	if late and not afterClosing() then return end -- (as with what they pay after closing)
+	cut.gold = math.max(0, cut.gold - copper)
+	if cut.held[by] then cut.held[by] = math.max(0, cut.held[by] - copper) end
+	if late then writeLate() end
 	saveTally()
 	changed()
 end)
@@ -285,6 +349,7 @@ function DR.Cut()
 	for k in pairs(cut.casts) do add(k) end
 	for k in pairs(cut.clicks) do add(k) end
 	for k, v in pairs(shares) do if v > 0 then add(k) end end
+	for k, v in pairs(cut.held) do if v > 0 then add(k) end end -- (3.0.0) who has some of the gold is on the list, also with no cast or click
 	table.sort(rows, function(a, b)
 		if a.share ~= b.share then return a.share > b.share end
 		return tostring(a.name) < tostring(b.name)
@@ -318,6 +383,7 @@ end
 -- (2.9.2) Reset only money totals for shift splits: keeps casts, clicks, names, shift bounds and log entries.
 function DR.ResetCutGold()
 	cut.gold, cut.held = 0, {}
+	for k in pairs(marked) do marked[k] = nil end
 	local l = logDB()
 	if l then
 		if type(l.shift) == "table" and type(l.shift.cut) == "table" then

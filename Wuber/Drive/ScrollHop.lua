@@ -4,7 +4,7 @@
 --   behind W.SCROLL_HOP_ON.
 -- API: W.Drive, DR.SCROLL_ITEM_ID, DR.SCROLL_SPELL_ID, DR.SCROLL_HOP_DEFAULT_FEE,
 --   DR.SCROLL_ABUSE_REASON, DR.scrollAbuse, DR.hops, DR.Unblock, DR.OnPartySpellcast,
---   DR.OnArrivalWithoutSummon, DR.CanScrollHop, DR.BookScrollHop, DR.ScrollHopTick,
+--   DR.OnArrivalWithoutSummon, DR.ScrollKicked, DR.ScrollBlock, DR.ScrollDismiss (what the driver answers to a warning), DR.CanScrollHop, DR.BookScrollHop, DR.ScrollHopTick,
 --   W.SCROLL_HOP_GAP, W.scrollHop, W.RequestScrollHop, W.ClearScrollHop
 -- Internals: Mod.heard (kind J, called by Net.Base's W.NetKind handler), isMyEatsMage
 -- Uses: (none)
@@ -194,7 +194,7 @@ end
 
 local function isActiveUnpaidSummon(c)
 	if type(c) ~= "table" then return false end
-	if c.scrollHop or c.prepaid or c.voucher or c.cameWith or (tonumber(c.paid) or 0) > 0 then return false end
+	if c.scrollHop or c.prepaid or c.guildHouse or c.gifted or c.crewRide or c.cameWith or (tonumber(c.paid) or 0) > 0 then return false end
 	return ACTIVE_UNPAID_STATES[c.state] == true
 end
 
@@ -242,6 +242,9 @@ function DR.OnPartySpellcast(event, unit, _, spellID)
 	local custName = (c and c.name) or (existing and existing.name) or name
 	local fee = tonumber(opt("scrollHopFee", DR.SCROLL_HOP_DEFAULT_FEE)) or DR.SCROLL_HOP_DEFAULT_FEE
 
+	-- (3.0.0) a member of the captain's guild while guild rides are on the house: the warning is there, the driver decides about a block
+	local spared = c and c.spared == true or not c and existing ~= nil and existing.spared == true
+
 	if event == "UNIT_SPELLCAST_START" then
 		if c then
 			c.scrollCastSeen = true
@@ -252,11 +255,12 @@ function DR.OnPartySpellcast(event, unit, _, spellID)
 			key = key,
 			name = custName,
 			status = "casting scroll",
+			spared = spared or nil, -- (they may be off the list when the cast ends)
 			kickPending = true,
 			hopFeeDue = fee,
 			at = now(),
 		}
-		call("Blacklist", custName, abuseReason(), false, nil, false)
+		if not spared then call("Blacklist", custName, abuseReason(), false, nil, false) end
 		W.Fire("DRIVE_SCROLL_ABUSE", custName, "start", fee)
 		return true
 	elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
@@ -278,7 +282,7 @@ function DR.OnPartySpellcast(event, unit, _, spellID)
 			c.hopFeeDue = fee
 			c.scrollKickPending = kickPending
 		end
-		if not (DR.BlockEntry and DR.BlockEntry(key)) then
+		if not spared and not (DR.BlockEntry and DR.BlockEntry(key)) then
 			call("Blacklist", custName, abuseReason(), false, nil, false)
 		else
 			call("Changed")
@@ -293,7 +297,7 @@ end
 -- Sets internal state + DRIVE_SCROLL_WARN payload (no UI screen renders arrivedWarn yet; locales follow with UI).
 function DR.OnArrivalWithoutSummon(c)
 	if opt("scrollProtection", true) == false then return false end
-	if type(c) ~= "table" or c.scrollHop or c.scrollCastSeen then return false end
+	if type(c) ~= "table" or c.scrollHop or c.scrollCastSeen or c.guildHouse then return false end -- (a free guild ride: nothing is owed)
 	if customerClass(c) ~= "MAGE" then return false end
 	local key = c.key or (c.name and W.Key and W.Key(c.name))
 	if isMyEatsMage(key) then return false end
@@ -303,6 +307,39 @@ function DR.OnArrivalWithoutSummon(c)
 		c.arrivedWarnSent = true
 		W.Fire("DRIVE_SCROLL_WARN", c.name, c.arrivedWarn)
 		call("Changed")
+	end
+	return true
+end
+
+-- What the driver answers to a warning on the Drive tab. Only these write the answer down: the screen draws DR.scrollAbuse and a
+-- rider's arrivedWithoutSummon and never changes them. Each: true, or false and why ("gone": no such warning any more).
+
+-- "Dismiss": the warnings about this player are read.
+function DR.ScrollDismiss(key)
+	local a, c = key and DR.scrollAbuse[key], key and DR.customers and DR.customers[key]
+	if a then a.dismissed = true end
+	if type(c) == "table" then c.arrivedWarnDismissed = true end
+	if a or c then return true end
+	return false, "gone"
+end
+
+-- "Block": on the driver's blocklist, and the warning is read.
+function DR.ScrollBlock(key, name)
+	if not name then return false, "gone" end
+	call("Blacklist", name, abuseReason(), false, nil, false)
+	DR.ScrollDismiss(key)
+	return true
+end
+
+-- "Kick & Block": the driver's own click has taken this player out of the group. The kick is done, and they are blocked.
+function DR.ScrollKicked(name)
+	local key = W.Key and W.Key(name)
+	if not key then return false, "gone" end
+	local a, c = DR.scrollAbuse[key], DR.customers and DR.customers[key]
+	if a then a.kickPending = false end
+	if type(c) == "table" then c.scrollKickPending = false end
+	if not (DR.BlockEntry and DR.BlockEntry(key)) then
+		call("Blacklist", name, abuseReason(), false, nil, false)
 	end
 	return true
 end
@@ -333,7 +370,7 @@ function DR.BookScrollHop(name, fee, rideId)
 	if (DR.NeverRider and DR.NeverRider(key)) or (DR.IsCrewKey and DR.IsCrewKey(key)) then
 		return nil, "crew"
 	end
-	local minFee = math.max(W.MIN_PRICE or 5000, tonumber(opt("scrollHopFee", DR.SCROLL_HOP_DEFAULT_FEE)) or DR.SCROLL_HOP_DEFAULT_FEE)
+	local minFee = math.max(W.MIN_PRICE_HEARD or 5000, tonumber(opt("scrollHopFee", DR.SCROLL_HOP_DEFAULT_FEE)) or DR.SCROLL_HOP_DEFAULT_FEE)
 	fee = validFee(fee) or minFee
 	if fee < minFee then fee = minFee end
 
@@ -343,7 +380,6 @@ function DR.BookScrollHop(name, fee, rideId)
 		if type(DR.ResetRide) == "function" then DR.ResetRide(c) end
 		c.agreed, c.agreedFor, c.agreedAt = nil, nil, nil
 		c.wuberRide, c.wuberBuyer, c.wuberPrice, c.wuberLabel, c.wuberVer = nil, nil, nil, nil, nil
-		c.voucher, c.cover, c.fullFare = nil, nil, nil
 		c.source = "wuber"
 		if type(DR.SetState) == "function" then
 			DR.SetState(c, "queued")
@@ -459,7 +495,7 @@ function Mod.heard(addr, name, key, f, chan)
 			sendDecline(addr, key, id, "class")
 			return false
 		end
-		local minFee = math.max(W.MIN_PRICE or 5000, tonumber(opt("scrollHopFee", DR.SCROLL_HOP_DEFAULT_FEE)) or DR.SCROLL_HOP_DEFAULT_FEE)
+		local minFee = math.max(W.MIN_PRICE_HEARD or 5000, tonumber(opt("scrollHopFee", DR.SCROLL_HOP_DEFAULT_FEE)) or DR.SCROLL_HOP_DEFAULT_FEE)
 		local offered = validFee(f[3])
 		if not offered or offered < minFee then
 			sendDecline(addr, key, id, "price")

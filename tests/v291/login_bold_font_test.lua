@@ -1,15 +1,16 @@
--- (2.9.1 RC, the maintainer's login) The What's new card showed its gold main button with no words. Each Inter weight
+-- (2.9.1 RC, the maintainer's login) A card at login showed its gold main button with no words. Each Inter weight
 -- is its own file and the game loads each by itself; text set before its file has arrived keeps a wrong layout until it
--- is set again (Theme/Tokens.lua, T.WatchFont). 2.9.1 builds the window on its first open, so the card's "Read more"
+-- is set again (Theme/Tokens.lua, T.WatchFont). 2.9.1 builds the window on its first open, so that card's main button
 -- became the first Bold words at login, set while Bold was still loading, and only Regular was watched: nothing set it
 -- again. Here Bold arrives after Regular (world.fontLoadOnUse, tests/harness.lua) and, for every living skin and the
--- default look, the card's main button ("Read more", then "Got it" on the open card) and every other shown Wuber string
--- (the login tip, the weekly card, Helper messages) have words, a font, alpha and a fresh layout once every file is there.
+-- default look, the main button of the first card (3.0.0: the weekly recap, which a click opens) and every other shown Wuber string have words, a font, alpha and a fresh layout once every file is there.
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 
 local THEMES = { "wuber", "arcane_plasma", "fel_fire", "liquid_gold", "molten", "frost", "shadow", "daylight_deluxe",
 	"midnight_neon", "colorblind_safe" }
+-- a made-up week for the card
+local WEEK = { week = { rides = 12, saved = 5400, spent = 20000, topDriver = "Anita Lift", topCount = 3, medals = { "first" }, summons = 0, riders = 0, earned = 0, about = true }, rank = {} }
 local LATE_BOLD = { ["inter-bold.ttf"] = 8, default = 2 }
 
 local function lum(r, g, b)
@@ -51,18 +52,20 @@ local function login(theme)
 	local w = T.newWorld()
 	w.fontLoadOnUse = LATE_BOLD
 	local t0 = w.time
-	local saved = { coach = true, newsSeen = "2.3.4", quickSetupDone = true, glass = 1 }
+	local saved = { coach = true, quickSetupDone = true, glass = 1 }
 	if theme ~= "wuber" then saved.theme = theme end
 	local c = T.rider(w, T.TESTCHAR, { saved = { Wuber = saved } })
-	w:advance(t0 + 12 - w.time) -- the card came at login + 3 s, Bold at + 8 s
+	w:advance(t0 + 3 - w.time)
+	ok(c.W.Mod("UI.Weekly").Show("last", WEEK, false), "the weekly recap card opens")
+	w:advance(t0 + 12 - w.time) -- the card is opened at login + 3 s, Bold at + 8 s
 	return w, c
 end
 
 for _, theme in ipairs(THEMES) do
-	test("2.9.1 login, Bold after Regular (" .. theme .. "): What's new main button and every shown string can be read", function()
+	test("2.9.1 login, Bold after Regular (" .. theme .. "): the weekly card's main button and every shown string can be read", function()
 		local w, c = login(theme)
-		local card = c.W.Mod("UI.WhatsNew").Card()
-		ok(card and H.visible(card), "the What's new card shows at login")
+		local card = c.W.Mod("UI.Weekly").Card()
+		ok(card and H.visible(card), "the weekly recap card shows")
 		if card and H.visible(card) then
 			readable(card.got.label, "the main button's label", fillColour(card.got))
 			local shown = 0
@@ -74,11 +77,6 @@ for _, theme in ipairs(THEMES) do
 				end
 			end
 			ok(shown > 0, "some Wuber strings are shown")
-			-- (2.8.0, by design) no "Not now" on either card: the cross closes it (tests/v24/f3_j_whatsnew_test.lua)
-			ok(not H.visible(card.notNow), "no Not now link (the cross closes the card)")
-			c:clickOn(card.got)
-			w:advance(1)
-			readable(card.got.label, "the open card's main button", fillColour(card.got))
 		end
 		T.clean(w)
 	end)

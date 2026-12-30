@@ -28,16 +28,11 @@ local function paint(cellData)
 	local seen = {}
 	for _, b in ipairs(hm.cells) do
 		if b.wday == 2 and b.hour == 19 then
-			local orig = b.fill.SetColorTexture
-			b.fill.SetColorTexture = function(self, r, g, bl, al)
-				seen.c = { r, g, bl, al }
-				orig(self, r, g, bl, al)
-			end
+			seen.c = { b.fill:GetVertexColor() }
 		end
 	end
-	a.W.Driver.PaintHeatmap(hm, 7, "me")
 	local C = a.W.Theme
-	return w, seen.c, { C.RGB("accent") }, { C.RGB("raised") }, { C.RampRGB(1) }
+	return w, seen.c, { C.RGB("accent") }, { C.RGB("white") }, { C.RampRGB(1) }
 end
 
 local function same(c, ref) return c and math.abs(c[1] - ref[1]) < 1e-6 and math.abs(c[2] - ref[2]) < 1e-6 and math.abs(c[3] - ref[3]) < 1e-6 end
@@ -46,7 +41,7 @@ test("r32 j2: heatmap - an hour open with a buyer asking and no gold is not viol
 	local w, c, accent, raised = paint({ copper = 0, rides = 0, open = 60, asks = 1 })
 	ok(c, "painted")
 	ok(not same(c, accent), "open hour is not the violet 'asked while closed' colour")
-	ok(same(c, raised), "open hour with no gold is the plain open colour")
+	ok(same(c, raised) and c[4] > 0.1 and c[4] < 0.2, "open hour with no gold is the plain open colour (3.0.0: the text's own, faint)")
 	T.clean(w)
 end)
 
@@ -54,6 +49,6 @@ test("r32 j2: heatmap - an hour closed with a buyer asking is an outlined square
 	local w, c, accent, raised, faint = paint({ copper = 0, rides = 0, open = 0, asks = 2 })
 	local ok0 = c and not same(c, faint) and not same(c, accent)
 	ok(ok0, "neither a ramp step nor filled violet")
-	eq(c[4], 1, "opaque")
+	ok(c[4] < 0.1, "fainter than an open one (3.0.0: a breath of the text's colour on the glass)")
 	T.clean(w)
 end)

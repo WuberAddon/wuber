@@ -1,0 +1,34 @@
+# Tests that went with the Clickers tab and its board (3.0.0: nobody looks for clickers over the network any more; Wuber Eats has the tab).
+# (28 Dec: the board itself came back without a tab: tests/v3_find_clickers/ has its tests again, core_test.lua and net_test.lua.)
+# tools/v3/README.md says how a line looks.
+tests/clickers/a_core_test.lua  the board itself: asks, the list, offers; v3_find_clickers/core_test.lua has them again
+tests/clickers/b_isolation_test.lua  v3_find_clickers/isolation_test.lua has it again
+tests/clickers/c_gate_test.lua  v3_find_clickers/gate_test.lua has it again
+tests/clickers/e_tabs_test.lua  the tab, its rows and the Crew page's switch
+tests/clickers/f_old_client_test.lua  an old client that hears the message: v3_eats_tab/no_h_test.lua looks at it from both sides
+tests/clickers/g_tab_ask_test.lua  the button "I need clickers"
+tests/clickers/h_available_test.lua  the switch "I can click" and its list
+tests/clickers/i_toast_test.lua  the toast "Click to help"
+tests/guards3/clickers_net_test.lua  v3_find_clickers/net_test.lua has them again
+tests/guards3/clickers_ui_test.lua  the board's rows and the Crew page's switch
+tests/taxi260/b_split_test.lua  the crew's split written into an ask; what the crew itself hears of its split is in taxi260/ still
+tests/v3_clickers/data_test.lua  the tab's data
+tests/v3_clickers/page_test.lua  the tab's page
+tests/v3_clickers/setup.lua  the shared part of those two
+tests/layout/clickers_tab_screens.lua  the tab's layout scenes; tests/gallery/screens/eats.lua shows the tab that came
+tests/layout/clicker_toast_screens.lua  the toast's layout scene
+tests/gallery/screens/clickers.lua  the tab's gallery screen
+tests/gallery/screens/clickers_findlock.lua  the tab's gallery screen for somebody without a Warlock
+fewer tests/buttons/fake_b7_213_settings_effect2_test.lua  one case: the switch "Show the Clickers board"
+fewer tests/clickers/i_click_count_test.lua  one case: the count on the Clickers page; the counting itself is tested still, now for every portal click
+fewer tests/crew/driver_fixes_265_test.lua  one case: shift and a click on a row of the board
+fewer tests/oldnew/i_byhand_test.lua  one case: the board side by side in two versions; oldnew/m_mixed_test.lua has the same steps with an old Warlock beside a version 3 rider
+fewer tests/front/console_words_test.lua  one case: the button names on the Clickers page
+fewer tests/front/find_two_clickers_test.lua  four cases: the list of who can click, and Ask my guild, which stood on the Clickers tab
+fewer tests/probes2/b20_button_probes_test.lua  one case: the toast "Click to help"
+fewer tests/bugsnext/said_names_296_test.lua  two cases: names of places on the board, and its order
+fewer tests/v3_crew/double_test.lua  two cases: double clicks on the board's offers; the one about the setup's button is there in its new shape
+fewer tests/v3_crew/draw_test.lua  one case: the offers' names beside their button
+fewer tests/v3_crew/pages_test.lua  one case: where Ask my guild stands
+fewer tests/v3_home/screen_test.lua  one case: four about the Wuber Eats card on Ride home became three about the row of an order; ordering is tested on the tab
+fewer tests/v3_home/summons_first_test.lua  two cases: finding the Wuber Eats card on Ride home; it is the Eats tab now, one press away (v3_eats_tab/tabs_test.lua)

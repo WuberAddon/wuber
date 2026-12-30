@@ -7,10 +7,10 @@ test("pitrickle Net.Requests: declining a new request as full keeps the rider's 
 	local d = T.driver(w, T.ANITA, { spot = "Ratchet" })
 	w:addBot(T.TESTCHAR, { spot = "Orgrimmar" })
 	T.settle(w)
-	T.goOnline(d, { price = 5000 })
+	T.goOnline(d, { price = 10000 })
 	w:advance(3)
 
-	w:inject(T.TESTCHAR, "R~1~oldrid~Ratchet~5000", "WHISPER", d)
+	w:inject(T.TESTCHAR, "R~1~oldrid~Ratchet~10000", "WHISPER", d)
 	w:advance(0.5)
 	ok(d.W.AcceptRequest("oldrid", 5, T.TESTCHAR), "existing request accepted")
 
@@ -22,13 +22,13 @@ test("pitrickle Net.Requests: declining a new request as full keeps the rider's 
 			buyerKey = "other" .. i,
 			name = "Other" .. i,
 			dest = "Ratchet",
-			price = 5000,
+			price = 10000,
 			state = "new",
 			at = 0,
 		}
 	end
 
-	w:inject(T.TESTCHAR, "R~1~newrid~Ratchet~5000", "WHISPER", d)
+	w:inject(T.TESTCHAR, "R~1~newrid~Ratchet~10000", "WHISPER", d)
 	w:advance(0.5)
 
 	local keptOld, addedNew = false, false

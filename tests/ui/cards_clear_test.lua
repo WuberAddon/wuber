@@ -1,6 +1,6 @@
--- The offer cards keep clear of what lies over them (UI.Bird): the "Next stop" card moves clear of the driver's big round
--- button (WuberDriveButton) and its console (WuberDriveMini) wherever the driver dragged them, as the dock card does; and a
--- Wuber toast (UI.Toast, FULLSCREEN_DIALOG, it takes clicks) never lies over a card's x or buttons: the card is drawn above it.
+-- The offer card beside the flight map (UI.Bird) keeps clear of what lies over it: it moves clear of the driver's big round button
+-- (WuberDriveButton) and its console (WuberDriveMini) wherever the driver dragged them, and a Wuber toast (UI.Toast, FULLSCREEN_DIALOG, it
+-- takes clicks) never lies over its x or button: the card is drawn above it.
 -- Loaded by tests/run.lua with its helper table T; lua tests/run.lua "cards clear"
 local T = ...
 local test, ok, H = T.test, T.ok, T.H
@@ -45,15 +45,17 @@ local function dragButton(d, x, down)
 	d.env.IsShiftKeyDown = shift
 end
 
--- the Next stop card, forced up for Tarren Mill
-local function nextStop(W)
-	W.Booking = W.Booking or {}
-	W.Booking.ON = true
-	W.Booking.Plan = function() return { drivers = { { driver = W.drivers["mia"] } } } end -- stub: one open driver for the place
-	W.Heading = W.Heading or {}
-	W.Heading.Best = function() return { place = "Tarren Mill", since = GetTime and GetTime() or 0 } end -- stub: the player heads for Tarren Mill
-	local Bd = W.Mod("UI.Bird")
-	return Bd.TryNextStop(true), Bd.NextStopCard()
+-- the card beside the open flight map (at: where the map stands, else where the game puts it)
+local function offer(w, d, W, at)
+	W.FlightCost = function() return 2300, 1 end -- stub: a known flight price, so the summon beats flying
+	W.FlightTime = function() return 540, "est" end -- stub: a known flight time (9 min)
+	w:openTaxiMap(d, NODES)
+	if at then
+		d.env.TaxiFrame:ClearAllPoints()
+		d.env.TaxiFrame:SetPoint("TOPLEFT", d.env.UIParent, "TOPLEFT", at[1], -at[2])
+	end
+	w:advance(0.5)
+	return W.Mod("UI.Bird").Card()
 end
 
 local function clearOfBig(d, c, sw, what)
@@ -69,24 +71,28 @@ local function clearOfBig(d, c, sw, what)
 	ok(onScreen(cr, sw, 768), what .. ": the card is on screen")
 end
 
-test("cards clear: the Next stop card is clear of the big button dragged to the top middle (Google's case)", function()
+test("cards clear: the offer card is clear of the big button that stands where it would go", function()
 	local w, d, W = driver(1366, 10)
-	dragButton(d, 0, 140)
+	local c = offer(w, d, W)
+	ok(c and H.visible(c), "the offer card shows")
+	local cr = H.rect(c)
+	w:closeTaxiMap(d)
+	w:advance(1)
+	ok(not H.visible(c), "it went with the map")
+	dragButton(d, cr.l + cr.w / 2 - 683, 768 - (cr.b + cr.h) + 10)
 	w:advance(0.5)
-	local shown, c = nextStop(W)
-	ok(shown and c and H.visible(c), "the Next stop card shows")
-	clearOfBig(d, c, 1366, "button at the top middle")
+	c = offer(w, d, W)
+	ok(c and H.visible(c), "the offer card shows again")
+	clearOfBig(d, c, 1366, "button where the card stood")
 	T.clean(w)
 end)
 
-test("cards clear: the big button dragged onto a Next stop card that shows: the card moves clear within a second or so", function()
+test("cards clear: the big button dragged onto the offer card that shows: the card moves clear within a second or so", function()
 	local w, d, W = driver(1366, 10)
-	dragButton(d, -500, 500)
-	w:advance(0.5)
-	local shown, c = nextStop(W)
-	ok(shown and c and H.visible(c), "the Next stop card shows")
+	local c = offer(w, d, W)
+	ok(c and H.visible(c), "the offer card shows")
 	local cr = H.rect(c)
-	dragButton(d, 0, 768 - (cr.b + cr.h) + 10)
+	dragButton(d, cr.l + cr.w / 2 - 683, 768 - (cr.b + cr.h) + 10)
 	w:advance(1.5)
 	ok(H.visible(c), "the card still shows")
 	clearOfBig(d, c, 1366, "button dragged onto the card")
@@ -95,11 +101,7 @@ end)
 
 test("cards clear: the offer card's x closes it while the going-online toast is still up (Google's case)", function()
 	local w, d, W = driver(1365, 2)
-	W.FlightCost = function() return 2300, 1 end -- stub: a known flight price, so the summon beats flying
-	W.FlightTime = function() return 540, "est" end -- stub: a known flight time (9 min)
-	w:openTaxiMap(d, NODES)
-	w:advance(0.5)
-	local c = W.Mod("UI.Bird").Card()
+	local c = offer(w, d, W)
 	ok(c and H.visible(c), "the offer card shows")
 	local hit = d:clickOn(c.x)
 	w:advance(0.5)
@@ -108,27 +110,34 @@ test("cards clear: the offer card's x closes it while the going-online toast is 
 	T.clean(w)
 end)
 
-test("cards clear: a tall toast over the Next stop card: its Not now button still takes the click", function()
-	local w, d, W = driver(1366, 10)
-	local shown, c = nextStop(W)
-	ok(shown and c and H.visible(c), "the Next stop card shows")
-	-- one toast at a time shows; a long one grows tall enough to reach down over the card
-	W.UI.Toast(string.rep("A long warning that wraps. ", 24), "warn")
-	w:advance(1.5)
-	local cr, under, seen = H.rect(c), false, {}
-	for _, t in ipairs(W.UI.ToastFrames()) do
-		local tr = H.rect(t)
-		seen[#seen + 1] = string.format("(%.0f,%.0f %.0fx%.0f)", tr.l, tr.b, tr.w, tr.h)
-		local nr = H.rect(c.notNow)
-		local x, y = nr.l + nr.w / 2, nr.b + nr.h / 2
-		if H.visible(t) and x >= tr.l and x <= tr.l + tr.w and y >= tr.b and y <= tr.b + tr.h then under = true end
-	end
-	ok(under, string.format("a toast lies over the Not now button (the case is real): card (%.0f,%.0f %.0fx%.0f), toasts %s", cr.l, cr.b, cr.w, cr.h,
-		table.concat(seen, " ")))
-	-- (a toast that takes the click opens the Wuber window, which hides the card too: so the frame hit is what counts)
-	local hit = d:clickOn(c.notNow)
-	w:advance(0.5)
-	ok(hit == c.notNow, "the click reached Not now, not the toast over it")
-	ok(not H.visible(c), "Not now closed the card")
-	T.clean(w)
-end)
+for _, name in ipairs({ "x", "book" }) do
+	test("cards clear: a tall toast over the offer card: its " .. (name == "x" and "x" or "Book button") .. " still takes the click", function()
+		local w, d, W = driver(1366, 10)
+		local c = offer(w, d, W)
+		ok(c and H.visible(c), "the offer card shows")
+		-- one toast at a time shows; a long one grows tall enough to reach down over the card (3.0.0: a toast steps aside for Wuber's cards,
+		-- so for this case it is not told of any, and it does not reach as far as the big button: what a card does under a toast that found no other place)
+		W.UI.SELF_CARDS = {}
+		W.UI.Toast(string.rep("A long warning that wraps. ", 8), "warn")
+		w:advance(1.5)
+		local toast
+		for _, t in ipairs(W.UI.ToastFrames()) do if H.visible(t) then toast = t end end
+		local tr, cr = toast and H.rect(toast), H.rect(c)
+		ok(toast and overlaps(tr, cr), "the toast lies over the card (the case is real): " .. (tr and string.format("card (%.0f,%.0f %.0fx%.0f), toast (%.0f,%.0f %.0fx%.0f)",
+			cr.l, cr.b, cr.w, cr.h, tr.l, tr.b, tr.w, tr.h) or "no toast"))
+		-- (the card is moved along, as it is drawn now, until this part lies under the middle of the toast)
+		local part = c[name]
+		local pr, scale = H.rect(part), c:GetEffectiveScale() / d.env.UIParent:GetEffectiveScale()
+		c:ClearAllPoints()
+		c:SetPoint("BOTTOMLEFT", d.env.UIParent, "BOTTOMLEFT", (cr.l + tr.l + tr.w / 2 - pr.l - pr.w / 2) / scale, (cr.b + tr.b + tr.h / 2 - pr.b - pr.h / 2) / scale)
+		pr = H.rect(part)
+		local x, y = pr.l + pr.w / 2, pr.b + pr.h / 2
+		ok(x > tr.l and x < tr.l + tr.w and y > tr.b and y < tr.b + tr.h, string.format("%s (%.0f,%.0f) lies under the toast (%.0f,%.0f %.0fx%.0f)", name, x, y, tr.l, tr.b, tr.w, tr.h))
+		-- (a toast that takes the click opens the Wuber window, which hides the card too: so the frame hit is what counts)
+		local hit = d:clickOn(part)
+		w:advance(0.5)
+		ok(hit == part, "the click reached " .. name .. ", not the toast over it")
+		ok(not H.visible(c), name .. " closed the card")
+		T.clean(w)
+	end)
+end

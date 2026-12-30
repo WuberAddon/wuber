@@ -5,7 +5,7 @@ The layout check (tools/layout-check.lua) looks at every screen it knows. Every 
 The layout check knows three kinds of screen:
 
 1. The photo tour's own screens (`L.PHOTO_SCREENS`, PhotoShots.lua). The Auto check runs all of them.
-2. The extra screens that tests/layout/extra_screens.lua adds at tour time (and the files it chains: f3_e, dec_q, d4_h, d4_c, sheet_states, f3_j, dec_n, dec_r, rem, d4_d _screens.lua). The Auto check has its own copy of each in AutoLayout.lua and AutoLayout2.lua, with the same id, side, title, views and set-up.
+2. The extra screens that tests/layout/extra_screens.lua adds at tour time (and the files it chains: f3_e, dec_q, d4_h, d4_c, sheet_states, dec_n, dec_r, rem, d4_d _screens.lua). The Auto check has its own copy of each in AutoLayout.lua and AutoLayout2.lua, with the same id, side, title, views and set-up.
 3. The late-font scenes in tests/layout/run.lua (`Run.SCENES`). These cannot run in the real game and are in `L.AUTO_MANUAL`.
 
 Two screens, settings_summoner and settings_bug, are skipped on purpose by the layout check (Settings rows the 2.4 diet removed), so they are not listed.
@@ -30,7 +30,6 @@ To run only the ported rows: `/lab auto <id> <id> ...` (an id or its start), or 
 | stranger | PhotoShots.lua (the photo tour) | folded |
 | done_paid | PhotoShots.lua (the photo tour) | folded |
 | done_unpaid | PhotoShots.lua (the photo tour) | folded |
-| raincheck | PhotoShots.lua (the photo tour) | folded |
 | trips | PhotoShots.lua (the photo tour) | folded+unfolded |
 | wrapped | PhotoShots.lua (the photo tour) | folded+unfolded |
 | wrapped_summary | PhotoShots.lua (the photo tour) | folded+unfolded |
@@ -108,7 +107,6 @@ To run only the ported rows: `/lab auto <id> <id> ...` (an id or its start), or 
 | confirm_usual_long | AutoLayout.lua | folded+unfolded |
 | confirm_usual_summoner | AutoLayout.lua | folded+unfolded |
 | confirm_dial | AutoLayout.lua | folded+unfolded |
-| confirm_dial_low | AutoLayout.lua | folded+unfolded |
 | finding_grouped | AutoLayout.lua | folded+unfolded |
 | blocked_off | AutoLayout.lua | folded+unfolded |
 | blocked_full | AutoLayout.lua | folded+unfolded |
@@ -118,6 +116,12 @@ To run only the ported rows: `/lab auto <id> <id> ...` (an id or its start), or 
 | confirm_dial_zeppelin | AutoLayout.lua | folded+unfolded |
 | sheet_places | AutoLayout2.lua | folded+unfolded |
 | wizard_noanswer_long | AutoLayout.lua | folded |
+| crew_find | AutoLayout.lua | folded |
+| wizard_find_clickers | AutoLayout.lua | folded |
+| find_clickers | AutoLayout.lua | folded |
+| wizard_canclick_first | AutoLayout2.lua | folded |
+| wizard_canclick_off | AutoLayout2.lua | folded |
+| wizard_canclick | AutoLayout2.lua | folded |
 | crew_noanswer_long | AutoLayout.lua | folded |
 | home_busy_long | AutoLayout.lua | folded+unfolded |
 | home_search_long | AutoLayout.lua | folded+unfolded |
@@ -142,20 +146,6 @@ To run only the ported rows: `/lab auto <id> <id> ...` (an id or its start), or 
 | sheet_fm_unknown | AutoLayout2.lua | folded+unfolded |
 | sheet_done | AutoLayout2.lua | folded |
 | sheet_home_online | AutoLayout2.lua | folded+unfolded |
-| whatsnew | AutoLayout2.lua | folded+unfolded |
-| whatsnew_list | AutoLayout2.lua | folded+unfolded |
-| whatsnew_list_251 | AutoLayout2.lua | folded+unfolded |
-| whatsnew_list_252 | AutoLayout2.lua | folded+unfolded |
-| whatsnew_list_253 | AutoLayout2.lua | folded+unfolded |
-| whatsnew_list_260 | AutoLayout2.lua | folded+unfolded |
-| whatsnew_list_264 | AutoLayout2.lua | folded+unfolded |
-| whatsnew_list_265 | AutoLayout2.lua | folded+unfolded |
-| whatsnew_list_270 | AutoLayout2.lua | folded+unfolded |
-| whatsnew_list_275 | AutoLayout2.lua | folded+unfolded |
-| whatsnew_list_292 | AutoLayout2.lua | folded+unfolded |
-| whatsnew_list_280a | AutoLayout2.lua | folded+unfolded |
-| whatsnew_list_280b | AutoLayout2.lua | folded+unfolded |
-| whatsnew_list_280c | AutoLayout2.lua | folded+unfolded |
 | console_close_keep | AutoLayout2.lua | folded+unfolded |
 | console_close_line | AutoLayout2.lua | folded+unfolded |
 | console_last_ride_one | AutoLayout2.lua | folded+unfolded |
@@ -171,14 +161,9 @@ To run only the ported rows: `/lab auto <id> <id> ...` (an id or its start), or 
 | where_to_one | AutoLayout2.lua | folded |
 | where_to_three | AutoLayout2.lua | folded |
 | where_to_long | AutoLayout2.lua | folded |
-| clickers_tab_need | AutoLayout2.lua | folded |
-| clickers_tab_asking | AutoLayout2.lua | folded |
-| clickers_tab_crew | AutoLayout2.lua | folded |
-| clickers_tab_can | AutoLayout2.lua | folded |
-| clickers_tab_can_on | AutoLayout2.lua | folded |
 | settings_sending | AutoLayout2.lua | folded+unfolded |
 | settings_undo | AutoLayout2.lua | folded+unfolded |
-| settings_undo_news | AutoLayout2.lua | folded+unfolded |
+| settings_undo_card | AutoLayout2.lua | folded+unfolded |
 | messages_line_greet | AutoLayout2.lua | folded+unfolded |
 | messages_line_pay | AutoLayout2.lua | folded+unfolded |
 | messages_line_next | AutoLayout2.lua | folded+unfolded |
@@ -292,8 +277,6 @@ To run only the ported rows: `/lab auto <id> <id> ...` (an id or its start), or 
 | plate_top_ranks | AutoLayout2.lua | folded |
 | console_choose_elsewhere | AutoLayout2.lua | folded+unfolded |
 | get_helper_card | AutoLayout2.lua | folded |
-| crew_notlinked | AutoLayout2.lua | folded |
-| crew_offer_blocked | AutoLayout2.lua | folded |
 | pay_part | AutoLayout2.lua | folded+unfolded |
 | sorry_why_helper | AutoLayout2.lua | folded |
 | sorry_why_crew | AutoLayout2.lua | folded |
@@ -305,6 +288,14 @@ To run only the ported rows: `/lab auto <id> <id> ...` (an id or its start), or 
 | ride_summon_failed | AutoLayout2.lua | folded |
 | crew_ride | AutoLayout2.lua | folded |
 | crew_ride_done | AutoLayout2.lua | folded |
+| crew_notlinked | AutoLayout2.lua | folded |
+| crew_silent | AutoLayout2.lua | folded |
+| crew_offer_blocked | AutoLayout2.lua | folded |
+| home_crew_ask | AutoLayout2.lua | folded+unfolded |
+| where_crew_ask | AutoLayout2.lua | folded |
+| wizard_crew_ask | AutoLayout2.lua | folded |
+| console_crew_ask | AutoLayout2.lua | folded+unfolded |
+| console_crew_old | AutoLayout2.lua | folded |
 | login_paused | none: stays a hand step (see below) | folded |
 | login_drive | none: stays a hand step (see below) | folded |
 
@@ -391,12 +382,11 @@ Four rows in AutoHand.lua do what the tester did by hand in the in-game step lis
 | Row | Step | The hand step it replaces | What it proves in the real game |
 |---|---|---|---|
 | a_hand_tall | HAND-TALL | Settings, Window height: Normal to Tall, lists show more rows, back to Normal | The Ride list's view grows by at least one row at Tall and is exactly as before at Normal. Skipped in a fight, and when the game window has no room for Tall (Wuber's own toast case). |
-| a_hand_bounty | HAND-BOUNTY | Ride, More: "Pin a bounty" lines up with the two buttons under it | With the real client's font: the coin and words are one group within 3 of the pill's centre, the coin 4 to 12 from the words, both inside the pill, and the pill's edges line up with Ping drivers and Why can't I see anyone? |
-| a_hand_coupon | HAND-COUPON | Drive, Customers: issue a ride coupon to an alt, check it, remove it | A coupon issued to a made-up name shows on that name's Customers row with "Coupon available", and is gone once removed. Nothing is sent to the name. |
+| a_hand_bounty | HAND-BOUNTY | Ride, More: "Ask for a summon" lines up with the two buttons under it | With the real client's font: the coin and words are one group within 3 of the pill's centre, the coin 4 to 12 from the words, both inside the pill, and the pill's edges line up with Ping drivers and Why can't I see anyone? |
 | a_hand_slots | HAND-SLOTS | "Your General and Trade keep /1 and /2" (2.6.0, 2.6.5) | General is /1, Trade (when joined) is /2, Wuber's hidden channel is neither. English client only (skip elsewhere). |
 | a_hand_free | HAND-FREE-SLOTS | "How many chat channel slots are free?" (2.6.5) | Wuber counts the free slots from the real channel list; the row shows the number. Skipped when the game gives no list. |
 
-tests/lab/auto_hand_test.lua runs the rows in the fake game: every step passes on the current Wuber with nothing sent and WuberDB put back; on a Wuber copy with the fix undone (Tall height rule, the bounty coin's place, a coupon holder on Customers) the step says look and says why; a game with Wuber's channel at /1 says look; a German client skips the slot row.
+tests/lab/auto_hand_test.lua runs the rows in the fake game: every step passes on the current Wuber with nothing sent and WuberDB put back; on a Wuber copy with the fix undone (Tall height rule, the bounty coin's place) the step says look and says why; a game with Wuber's channel at /1 says look; a German client skips the slot row.
 
 ## 2.9.1 rows (Auto291.lua)
 
@@ -404,7 +394,7 @@ The Lab bar's **Auto test** runs these by themselves when the Steps note lists t
 
 | Row | Realm time | What it proves in the real game |
 |---|---|---|
-| a291_hour_popup | 16:16 | The WUBER HOUR pop-up shows (every day off, not answered today) with words on its title, line, Join today, Not today and Every day; the Drive tab's card says no while it shows. Supports both `UI.WhatsNew.Hour*` and `W.Driver.*WuberHourPop*`. A non-Warlock character plays a Warlock for this row (said as info). |
+| a291_hour_popup | 16:16 | The WUBER HOUR pop-up shows (every day off, not answered today) with words on its title, line, Join today, Not today and Every day; the Drive tab's card says no while it shows. It uses `W.Driver.*WuberHourPop*`. A non-Warlock character plays a Warlock for this row (said as info). |
 | a291_hour_console | 16:16 | The Drive tab's Join today / Not today card shows with words, and the pop-up holds back beside it (never both). |
 | a291_hour_join | 16:16 | Join today pressed (its own click): today's day saved, opted in, the card gone, the pop-up not wanted. |
 | a291_hour_open | 16:19 to 16:21 | While selling (the Lab's Selling stub), the Drive status turns to 67s and WUBER HOUR by itself with the window left open (up to 75 s), the effective price is 67s while the saved base price stays untouched, Advertise flashes gold and shows a still highlight under Reduce motion, and the 4:20 toast says WUBER HOUR and 67s (repeatable via a shifted realm day on `W.RealmClock` without consuming today's real nudge). |
@@ -416,7 +406,23 @@ The Lab bar's **Auto test** runs these by themselves when the Steps note lists t
 | a291_hour_after | 18:00 | Joined and selling: not active, no tag, the saved price back, no flash, no card, no pop-up, no WUBER HOUR in the beacon. |
 | a291_glass_<skin>_<0, 20, 40> | (any) | Each living skin at Glass 0, 20, 40: off at 0; at 20 and 40 the backdrop's moving layers show behind the Ride tab's cards (verifying sheet glass beds or translucent-card layering); every button label has words. Made at login from Wuber's skin list. |
 | a291_glow_1, a291_glow_3, a291_glow_supernova | (any) | Selling, 1, 3 and 10 tipped rides (DRIVE_PAID from sample names, not your own trade): LIT 1 bar, GLOWING 3 bars, SUPERNOVA; your own glow over your head (info when the game hides it). Your saved GLOW UP and customers are put back and swept clean after DR.Selling is restored. |
-| a291_whatsnew_card, a291_whatsnew_list | (any) | The What's new 2.9.1 card, small and opened: every button label has words (Read more, Got it), the 2.9.1 lines are there. |
 | a291_zz_put_back | (real) | Last: the realm clock, GetGameTime, GetServerTime, Drive.Selling, the theme, Glass, fx, Reduce motion, the advert clock, GLOW UP and the WUBER HOUR answers are your own again. |
 
 tests/lab/auto291_test.lua runs the rows in the fake game: the check ends by itself, every row is shot (or skipped for "this Wuber has no ..."), nothing is sent, WuberDB is put back exactly, GetGameTime and GetServerTime are never replaced, W.RealmClock is Wuber's own again, deDE still produces the exact English advert line, repeat runs keep shooting and firing the toast, and release packaging excludes lab/.
+
+## The four looks (3.0.0, AutoLooks.lua)
+
+`/lab auto look_` runs only these, about a minute. Each row puts one of the four looks on (Theme.SetLook), shows a page the tour already knows, narrow and wide, and the check judges it as every other page. The player's own look is put back before the next page and at the end, also when the check is stopped. The ids stand in `L.AUTO_LOOKS`.
+
+| Row | Page |
+|---|---|
+| look_mix_home, look_phone_home, look_glass_home, look_slab_home | Ride home with drivers |
+| look_mix_confirm, look_phone_confirm, look_glass_confirm, look_slab_confirm | a driver's page |
+| look_mix_console_open, look_phone_console_open, look_glass_console_open, look_slab_console_open | the driver's console, open |
+| look_mix_settings, look_phone_settings, look_glass_settings, look_slab_settings | Settings |
+
+tests/lab/auto_looks_test.lua runs them in the fake game for a Warlock and for another class.
+
+## What a tour never does (3.0.0)
+
+Everything the tour and the Auto check start finds Wuber's senders shut, also what the game runs up to 90 seconds after the end (`L.PHOTO_LATE`), and no channel is joined because the check has Wuber's window open. A new way to another player in Wuber's code belongs in `W_SINKS` or `DR_SINKS` in Photo.lua. The server type question waits until the tour is over. Test: tests/lab/tour_late_sends_test.lua.

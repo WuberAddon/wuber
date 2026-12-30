@@ -4,7 +4,7 @@ do
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
-test("crew refusal buttons: returns Invite my crew and Find clickers entries", function()
+test("crew refusal buttons: returns Invite my crew and Crew entries", function()
 	local w = T.newWorld()
 	local a = w:addClient("Anita Lift", { spot = "Orgrimmar", class = "WARLOCK" })
 	local btns = a.W.Drive.CrewRefusalButtons()
@@ -16,8 +16,8 @@ test("crew refusal buttons: returns Invite my crew and Find clickers entries", f
 	eq(type(btns[1][2]), "function", "first button positional callback is a function")
 	eq(btns[1].run, btns[1][2], "first button run matches positional callback")
 
-	eq(btns[2][1], a.W.L["Find clickers"], "second button positional label matches locale")
-	eq(btns[2].label, a.W.L["Find clickers"], "second button named label matches locale")
+	eq(btns[2][1], a.W.L["Crew"], "second button positional label matches locale")
+	eq(btns[2].label, a.W.L["Crew"], "second button named label matches locale")
 	eq(type(btns[2][2]), "function", "second button positional callback is a function")
 	eq(btns[2].run, btns[2][2], "second button run matches positional callback")
 
@@ -42,26 +42,26 @@ test("crew refusal buttons: Invite my crew action calls InviteMissingCrew", func
 	T.clean(w)
 end)
 
-test("crew refusal buttons: Find clickers selects Clickers tab and tolerates missing UI", function()
+test("crew refusal buttons: Crew opens the Crew page and tolerates missing UI", function()
 	local w = T.newWorld()
 	local a = w:addClient("Anita Lift", { spot = "Orgrimmar", class = "WARLOCK" })
 	local origUI = a.W.UI
 	local selected
 	a.W.UI = {
-		SelectTab = function(tab)
-			selected = tab
+		ShowDrive = function(screen)
+			selected = screen
 		end,
 	}
 
 	local btns = a.W.Drive.CrewRefusalButtons()
 	btns[2].run()
-	eq(selected, "Clickers", "Find clickers selects the Clickers tab")
+	eq(selected, "crew", "Crew opens the Crew page")
 
-	a.W.UI = { SelectTab = nil }
+	a.W.UI = { ShowDrive = nil }
 	btns[2][2]()
 	a.W.UI = nil
 	btns[2].run()
-	ok(true, "Find clickers does not error when UI or SelectTab is nil")
+	ok(true, "Crew does not error when UI or ShowDrive is nil")
 
 	a.W.UI = origUI
 	T.clean(w)
@@ -233,7 +233,7 @@ end
 
 local function queueBot(w, a, name)
 	w:addBot(name, { spot = "Undercity" })
-	a:chatEvent("CHAT_MSG_WHISPER", "u summoning?", name) -- (they wait for the click; "summon" alone is invited)
+	a:chatEvent("CHAT_MSG_WHISPER", "summon", name)
 	w:advance(1)
 	local c = a.W.Drive.customers[name:lower()]
 	ok(c, name .. " is in the queue")
@@ -272,17 +272,17 @@ test("SettleShort: handles empty queue and skips zero-paid, prepaid, and paid", 
 
 	local unpaid = queueBot(w, a, "Anita Lift")
 	unpaid.paid = 0
-	local unpaidState = unpaid.state
 
 	local prepaid = queueBot(w, a, "Testchar")
 	prepaid.paid = 100
 	prepaid.prepaid = true
-	local prepaidState = prepaid.state
 
 	local alreadyPaid = queueBot(w, a, "Bob Rider")
 	alreadyPaid.paid = 100
 	alreadyPaid.state = "paid"
 
+	-- (read now: a whispered "summon" invites, so the rows move on while the others whisper)
+	local unpaidState, prepaidState = unpaid.state, prepaid.state
 	DR.SettleShort()
 	eq(unpaid.state, unpaidState, "zero-paid customer is not settled")
 	eq(prepaid.state, prepaidState, "prepaid customer is not settled")

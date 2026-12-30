@@ -32,7 +32,7 @@ function X.install(L, W)
 				if shotStub(dr, "IsOpen", function() return true end) == false then return "no shot stub (L.PhotoKit)" end
 				shotStub(dr, "IsPaused", function() return false end)
 				shotStub(w, "Advanced", function() return false end)
-				shotStub(w, "PIONEER_PLACES", 100)
+				shotStub(w, "PIONEER_PLACES", 1000)
 				shotStub(w, "PIONEER_LEFT", left)
 				shotStub(w, "IsPioneer", function() return false end)
 				shotStub(dr, "Stats", function() return { rides = 1, copper = 5000, tips = 0 }, { rides = 0, copper = 0, tips = 0 } end)
@@ -46,13 +46,13 @@ function X.install(L, W)
 		addAfter("console_open", {
 			id = "console_pioneer_race",
 			side = "driver",
-			title = "Driver console: Pioneer Driver race line (82 of 100 places left)",
-			run = makeRun(82),
+			title = "Driver console: Pioneer Driver race line (982 of 1000 places left)",
+			run = makeRun(982),
 		})
 		addAfter("console_pioneer_race", {
 			id = "console_pioneer_race_one",
 			side = "driver",
-			title = "Driver console: Pioneer Driver race line (1 of 100 place left)",
+			title = "Driver console: Pioneer Driver race line (1 of 1000 place left)",
 			run = makeRun(1),
 		})
 	end

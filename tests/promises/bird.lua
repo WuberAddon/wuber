@@ -122,7 +122,7 @@ return function(Hunt)
 		if c and ctx:visible(c) then return c end
 		return nil
 	end
-	-- First tap as a player makes it: tap away the cards that can sit on top (the What's new card's Got it, the first-run
+	-- First tap as a player makes it: tap away the cards that can sit on top (a card's Got it, the first-run
 	-- tip sheet's x) before reaching for the Skip the bird card.
 	local function clearCards(ctx)
 		for _ = 1, 4 do
@@ -187,9 +187,10 @@ return function(Hunt)
 			openMap(ctx)
 			local c = cardUp(ctx, Bird)
 			if not c then ctx:na("no card showed (bird.skip_card says so)") end
-			local line1 = plain(c.text:GetText())
-			local line2 = plain(c.sub and c.sub:GetText() or "")
-			local d = c.key and ctx.W.UI.Driver(c.key) or nil
+			-- (3.0.0) the two times are two lines, and the fare stands at the right of the driver and the place
+			local line1 = plain(c.text:GetText()) .. " " .. plain(c.against:IsShown() and c.against:GetText() or "")
+			local line2 = plain(c.sub:GetText()) .. " · " .. plain(c.fare:GetText())
+			local d = c.wuberShown.key and ctx.W.UI.Driver(c.wuberShown.key) or nil
 			if not d then ctx:cannot("the card names no driver") end
 			if not line1:find("Summon ", 1, true) or not line1:find("Fly ", 1, true) then
 				ctx:fail("The Skip the bird card does not show the summon and flight times.", "line1: " .. line1)
@@ -262,7 +263,7 @@ return function(Hunt)
 		id = "bird.short_flight_no_card",
 		area = "Bird",
 		text = "When the flight does not beat the driver's summon wait by at least a minute, there is no Skip the bird card.",
-		source = "UI.Bird.Pick (secs - UI.SummonWait(d) >= 60; W.SUMMON_SECS = 30 or driver's average)",
+		source = "UI.Bird.Pick (secs - W.SUMMON_SECS >= 60; 30 s for every driver)",
 		kind = "scenario",
 		when = tipOnNoRide,
 		check = function(ctx)
@@ -431,7 +432,7 @@ return function(Hunt)
 			openMap(ctx)
 			local c = cardUp(ctx, Bird)
 			if not c then ctx:na("no card showed") end
-			local text = plain(c.text:GetText())
+			local text = plain(c.text:GetText()) .. " " .. plain(c.sub:GetText()) .. " " .. plain(c.wuberShown.tip)
 			if text:find("saves[%w%s]-free") or text:find("saves[%w%s]- 0[gsc]") then
 				ctx:fail("The summon costs the same as flying and the Skip the bird card says the summon saves 'free' of gold.", "card: " .. text)
 			end

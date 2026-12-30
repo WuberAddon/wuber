@@ -72,7 +72,7 @@ local function says(r) return r and (tostring(r.status) .. ": " .. tostring(r.de
 test("lab 2.6.5 leftovers: the 2.6.4 local checks pass on the current Wuber (Realm type row, Driving Trophy shelf)", function()
 	local w, c = world()
 	local last = auto(w, c, { "a_264_checks" })
-	for _, kind in ipairs({ "2.6.4 Realm type", "2.6.4 Pioneer wiring", "2.6.4 Clickers tab", "2.6.4 Driving Trophy shelf" }) do
+	for _, kind in ipairs({ "2.6.4 Realm type", "2.6.4 Pioneer wiring", "3.0.0 Eats tab", "2.6.4 Driving Trophy shelf" }) do
 		local r = row(last, kind)
 		eq(r and r.status, "pass", kind .. ": " .. says(r))
 	end
@@ -82,11 +82,11 @@ test("lab 2.6.5 leftovers: the 2.6.4 local checks pass on the current Wuber (Rea
 	clean(w)
 end)
 
-test("lab 2.6.5 leftovers: guard, a Wuber whose Settings lost the Realm type row says look for 264-07", function()
-	local w, c = world(undo("UI/Settings/Pages.lua", "st.realmTypeRow = r", "st.realmTypeRowGone = r"))
+test("lab 2.6.5 leftovers: guard, a Wuber whose Settings lost the Server type row says look for 264-07", function()
+	local w, c = world(undo("UI/Settings/ThemePicker.lua", "st.realmTypeRow = r", "st.realmTypeRowGone = r"))
 	local r = row(auto(w, c, { "a_264_checks" }), "2.6.4 Realm type")
 	eq(r and r.status, "look", says(r))
-	ok(r and tostring(r.detail):find("Realm type row", 1, true), "and names the row: " .. says(r))
+	ok(r and tostring(r.detail):find("Server type row", 1, true), "and names the row: " .. says(r))
 	clean(w)
 end)
 
@@ -115,8 +115,7 @@ test("lab 2.6.5 leftovers: Earnings' 30 days click passes in Simple mode too (no
 end)
 
 test("lab 2.6.5 leftovers: guard, a dead 30 days tab still fails the click pass in Simple mode", function()
-	local w, c = world(undo("UI/Driver/Earnings.lua", '}, "today", function(v) s.range = v s.update() end, segW, 26, { byLabel = true })',
-		'}, "today", function(v) end, segW, 26, { byLabel = true })'))
+	local w, c = world(undo("UI/Driver/Earnings.lua", 'return choose("range", v)', 'return true'))
 	c.W.SetAdvanced(false)
 	w:advance(1)
 	local r = row(auto(w, c, { "a_click_earnings" }), "click earnings > 30 days")

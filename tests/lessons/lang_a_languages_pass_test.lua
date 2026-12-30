@@ -32,22 +32,22 @@ test("languages pass: a full run includes the nine languages, summary field lang
 	ok(src:find("languagesN = languagesN + 1", 1, true), "language problems are counted")
 end)
 
-test("tofu kind: a letter cut in two, and a syllable outside KS X 1001, are hits; whole text is not", function()
+test("tofu kind: a letter cut in two, and a Chinese character in the Korean font, are hits; whole text is not", function()
 	local inter, ariaLn, kr = LF.INTER.medium, "Fonts\\ARIALN.TTF", "Fonts\\2002.TTF"
 	local cut = ("\208\191\209\128"):sub(1, 1) .. "x"
 	local hits = Tofu.judge({ { text = cut .. "ривет", path = ariaLn, size = 14 }, { text = "Wuber", path = inter, size = 14 },
-		{ text = "|cff33e0ccWuber|r " .. LF.chr(0xD55C), path = kr, size = 14 }, { text = "ok " .. LF.chr(0xBDC1), path = kr, size = 14 },
+		{ text = "|cff33e0ccWuber|r " .. LF.chr(0xD55C), path = kr, size = 14 }, { text = "ok " .. LF.chr(0x56FD), path = kr, size = 14 },
 		{ text = "plain", path = nil, size = 14 } }, root)
 	eq(#hits, 2, "two hits")
 	eq(hits[1].kind, "tofu", "kind")
 	ok(hits[1].detail:find("invalid UTF%-8"), "the cut letter: " .. hits[1].detail)
-	ok(hits[2].detail:find("U%+BDC1"), "the syllable KS X 1001 lacks: " .. hits[2].detail)
+	ok(hits[2].detail:find("U%+56FD"), "the character the Korean font lacks: " .. hits[2].detail)
 	eq(#Tofu.judge({ { text = "Привет", path = ariaLn, size = 14 } }, root), 0, "whole Cyrillic in ARIALN")
 end)
 
 -- the known findings: { locales, screens, a text of the report line }
 local KNOWN = {
-	{ "zhCN", "earnings_heatmap", "tofu: U+2013", "tofu: U+2013", "an en dash is not in the model of ARKai_T (GB2312): a guess about the real font" },
+	{ "ruRU", "settings_driving", "words: ", "budget 70", "the two quiet lines of what Wuber won't do stand on the driving page" },
 }
 
 local function runCheck(locales, screens)

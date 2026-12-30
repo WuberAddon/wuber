@@ -1,6 +1,6 @@
 -- Text fit for the hand-built buttons (the text-fit design, group 2): seven controls built with CreateFrame or sized by
 -- hand, each now bound to its box with T.Box(label, button, { min = <its English width>, pad = ... }):
---   the console's Skip (UI/Driver/Build.lua), the guide card's Skip tips (UI/Coach.lua), the Trips page's "Scroll for
+--   the console's Skip (UI/Driver/Console.lua), the guide card's Skip tips (UI/Coach.lua), the Trips page's "Scroll for
 --   your trips" cue (UI/Rider/Trips.lua), the pay card's tip keys (UI/Rider/Ride.lua), Home's "Why?" (UI/Rider/Home.lua),
 --   the bird card's Book pill (UI/Bird.lua) and the crew offer's "Hide them" (UI/Driver/Mini.lua).
 -- In each of the nine other languages every one of them shows its whole words: the label is not cut (the fake game's
@@ -80,7 +80,7 @@ end
 local PROBES = {}
 
 -- the console's Skip: (2.9.1, the compact card) at the status line's right end, in the place of today's take while it
--- shows (UI/Driver/Build.lua buildSlot, placeStatus); it was in the hero card's top band, 12 inside its right edge
+-- shows (UI/Driver/Console.lua buildSlot, UI/Driver/State.lua placeStatus); it was in the hero card's top band, 12 inside its right edge
 PROBES[#PROBES + 1] = { name = "console Skip", english = { 58 }, run = function(loc)
 	local w = T.newWorld()
 	local d = client(w, "Lockale", "WARLOCK", loc, nil, true)
@@ -108,8 +108,8 @@ PROBES[#PROBES + 1] = { name = "console Skip", english = { 58 }, run = function(
 	return out
 end }
 
--- the guide card, at every tip: Skip tips
-PROBES[#PROBES + 1] = { name = "guide Skip tips", english = { 90 }, run = function(loc)
+-- the guide card, at every tip: Skip tips (3.0.0: the last tip has only Got it)
+PROBES[#PROBES + 1] = { name = "guide Skip tips", english = { 109 }, run = function(loc)
 	local w = T.newWorld()
 	local r = client(w, T.TESTCHAR, "MAGE", loc, nil, true)
 	local W = r.W
@@ -122,7 +122,7 @@ PROBES[#PROBES + 1] = { name = "guide Skip tips", english = { 90 }, run = functi
 	for i = 1, b and #W.UI.COACH or 0 do
 		W.UI.CoachStep(i)
 		w:advance(0.5)
-		if b:IsShown() then
+		if b:IsShown() and H.visible(b.skip) then
 			local o = read("Skip tips (tip " .. i .. ")", b.skip, b.skip.label, b)
 			if over(H.rect(b.skip), H.rect(b.next)) then o.under = "Next" end
 			out[#out + 1] = o
@@ -148,22 +148,15 @@ PROBES[#PROBES + 1] = { name = "Trips cue", run = function(loc)
 	w:advance(2.5)
 	W.UI.SelectTab("Trips")
 	w:advance(2)
-	-- the cue: the frame whose label says "Scroll for your trips" (or "Scroll for more")
+	-- the cue: the line at the foot of the page that says "Scroll for your trips" (or "Scroll for more")
 	local words = { [W.L["Scroll for your trips"]] = true, [W.L["Scroll for more"]] = true }
-	local cue
-	local function find(f, depth)
-		if cue or depth > 8 or not f then return end
-		if f.label and f.fill and words[f.label:GetText() or ""] and f:IsShown() then cue = f return end
-		for _, c in ipairs({ f:GetChildren() }) do find(c, depth + 1) end
-	end
-	find(W.UI.state.win, 0)
-	local out = {}
-	if cue then out[1] = read("Scroll cue", cue, cue.label, cue:GetParent()) end
+	local out, tr = {}, W.UI.trips
+	if words[tr.cue:GetText() or ""] and tr.cue:IsShown() then out[1] = read("Scroll cue", tr.body, tr.cue, tr.body) end
 	T.clean(w)
 	return out
 end }
 
--- the pay card, arrived: the four tip keys
+-- the page, arrived: the four tip keys
 PROBES[#PROBES + 1] = { name = "tip keys", run = function(loc)
 	local w = T.newWorld()
 	local r = client(w, T.TESTCHAR, "MAGE", loc)
@@ -180,14 +173,14 @@ PROBES[#PROBES + 1] = { name = "tip keys", run = function(loc)
 	local s = W.UI.state.screens.found
 	local out = {}
 	for i, b in ipairs(s.tipKeys) do
-		if b:IsShown() then out[#out + 1] = read("tip key " .. i, b, b.top, s.pay) end
+		if b:IsShown() then out[#out + 1] = read("tip key " .. i, b, b.top, s.column.body) end
 	end
 	T.clean(w)
 	return out
 end }
 
--- Home, nobody online: Why can't I see anyone? (324 px pill inside More)
-PROBES[#PROBES + 1] = { name = "Home Why?", english = { 324 }, run = function(loc)
+-- Home, nobody online: Why can't I see anyone? (3.0.0: a row in the list More opens, as wide as the page: no typed English width)
+PROBES[#PROBES + 1] = { name = "Home Why?", run = function(loc)
 	local w = T.newWorld()
 	local r = client(w, T.TESTCHAR, "MAGE", loc)
 	local W = r.W
@@ -195,13 +188,12 @@ PROBES[#PROBES + 1] = { name = "Home Why?", english = { 324 }, run = function(lo
 	w:advance(3)
 	W.UI.Show("home")
 	w:advance(2)
+	local s = W.UI.state.screens.home
+	s.parts.more.link:Click() -- direct-click: a new player's cards may lie over the page; the case is about the row's words
+	w:advance(1)
+	local row = s.parts.more.list:Row("why")
 	local out = {}
-	local function find(f, depth)
-		if depth > 6 or not f then return end
-		if f.why and f.why.label then out[#out + 1] = read("Why?", f.why, f.why.label, nil) return end
-		for _, c in ipairs({ f:GetChildren() }) do find(c, depth + 1) end
-	end
-	find(W.UI.state.win, 0)
+	if row and H.visible(row) then out[1] = read("Why?", row, row.title, s.parts.more) end
 	T.clean(w)
 	return out
 end }
@@ -221,8 +213,8 @@ PROBES[#PROBES + 1] = { name = "bird Book", run = function(loc)
 	local c = W.Mod("UI.Bird").Card()
 	local out = {}
 	if c and H.visible(c) then
-		local o = read("Book", c.open, c.open.label, c)
-		local pr, xr = H.rect(c.open), H.rect(c.x)
+		local o = read("Book", c.book, c.book.label, c)
+		local pr, xr = H.rect(c.book), H.rect(c.x)
 		if over(pr, xr) then o.under = "the x" end
 		out[1] = o
 	end
@@ -257,12 +249,8 @@ end }
 
 -- Red today for a reason outside these controls, by language and control: the test passes while each still fails and FAILS
 -- once it fits ("now fits: take it off the list"), so the list only shrinks.
--- frFR tip key 1: "Sans pourboire" at the kit's smallest step (11 px) in the key's 60 px room breaks "pourboire" in two and takes
--- three lines where the key holds two. The same before this change (French ran the kit's fit already); the layout check's pay
--- shots draw it whole. The four keys fill their row, so a wider key is that row's layout.
-local EXPECTED_RED = {
-	["frFR tip key 1"] = true,
-}
+-- (Empty since 3.0.0: a tip key is as high as its words need, so the French "Sans pourboire" is whole.)
+local EXPECTED_RED = {}
 local NOW_FITS = "now fits: take it off the list (EXPECTED_RED)"
 
 local function problems(loc, list, red)
@@ -393,8 +381,8 @@ test("fit handbuilt: in every language the crew offer that names a blocked playe
 			local w = T.newWorld()
 			local d = client(w, "Lockale", "WARLOCK", loc)
 			w:advance(2)
-			local before = d.W.L["%s is on your blocked list. Yes takes them off it."]
-			ok(loc == nil or before ~= "%s is on your blocked list. Yes takes them off it.", tostring(loc) .. ": translated")
+			local before = d.W.L["You blocked %s. Yes unblocks them."]
+			ok(loc == nil or before ~= "You blocked %s. Yes unblocks them.", tostring(loc) .. ": translated")
 			d.W.Drive.db.blocklist["wilhelmina thunderstrike"] = { reason = "you left without paying last time", at = "1" }
 			d.W.UI.CrewOffer("Wilhelmina Thunderstrike", "")
 			w:advance(0.5)

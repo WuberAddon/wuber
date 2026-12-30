@@ -1,0 +1,2 @@
+# Old tests of the sheets behind the typed commands. tools/v3/README.md says how a line looks.
+tests/layout/improve_screens.lua  two layout scenes, the lists of /wuber improve and /wuber netreport over Help: both commands open the one Bug report sheet now, which sheet_states.lua lays over three pages; tests/gallery/screens/commands_sheets.lua shows it in every state

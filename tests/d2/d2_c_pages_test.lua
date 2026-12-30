@@ -159,11 +159,10 @@ test("d2 c: the Drive console's words keep clear of the header's buttons; the st
 	T.clean(w)
 end)
 
-test("d2 c: the login tip card sits above the tab bar", function()
+test("d2 c: the tip card never lies on the tab bar", function()
 	local w, r, ui, UI = openRider()
 	local Tips = r.W.Mod("UI.Tips")
 	UI.Show("home") w:advance(1)
-	r.W.db.tipsOn = true
 	r.W.db.tipsSeen = {}
 	local t = Tips.Longest()
 	local shown, why = Tips.ShowNow(t and t.id)
@@ -173,6 +172,7 @@ test("d2 c: the login tip card sits above the tab bar", function()
 	ok(card, "the tip card exists")
 	ok(H.visible(card), "and is on screen")
 	local cr, br = H.rect(card), H.rect(ui.tabbar)
-	ok(cr.b >= br.b + br.h - 0.5, "its bottom is above the tab bar: " .. cr.b .. " vs " .. (br.b + br.h))
+	ok(cr.b >= br.b + br.h - 0.5 or cr.l >= br.l + br.w - 0.5 or cr.l + cr.w <= br.l + 0.5, "it stands beside the window or above the tab bar: "
+		.. cr.l .. ".." .. (cr.l + cr.w) .. " by " .. br.l .. ".." .. (br.l + br.w))
 	T.clean(w)
 end)

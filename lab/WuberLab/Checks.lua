@@ -127,7 +127,7 @@ function J.textShown(part)
 	local found, visited
 	visited = 0
 	local function walk(f, depth)
-		if found or depth > 14 or visited > 4000 then return end
+		if found or depth > 40 or visited > 8000 then return end
 		visited = visited + 1
 		if call(f.IsVisible, f) ~= true then return end
 		local ok, regions = pcall(function() return { f:GetRegions() } end)
@@ -266,7 +266,7 @@ L.AddCheck({ id = "ride_confirm", title = "Confirm screen", scene = "ride", who 
 	end })
 
 L.AddCheck({ id = "ride_request", title = "Request", scene = "ride", who = "rider", secs = 12, timeout = 60,
-	click = "press Request summon", watch = { "CHAT_MSG_WHISPER_INFORM" },
+	click = "click Summon me", watch = { "CHAT_MSG_WHISPER_INFORM" },
 	test = function(ctx, _, text)
 		if type(text) == "string" and text:lower():find("wtb summon", 1, true) then ctx.data.whisper = text end
 	end,
@@ -485,10 +485,10 @@ function L.RaidAwayVerdict(ctx)
 end
 
 L.AddCheck({ id = "raid_tap", title = "Request from the app", scene = "raid", who = "rider", judge = "driver", secs = 20, timeout = 60,
-	click = "type /wuber and tap Request a summon",
+	click = "type /wuber and click Summon me",
 	poll = function(ctx)
 		local rows = ctx.DR and ctx.DR.raidRows
-		if type(rows) == "table" and rows[J.key("rider")] then return "pass", "queued from the app (Request a summon)" end
+		if type(rows) == "table" and rows[J.key("rider")] then return "pass", "queued from the app (Summon me)" end
 	end })
 
 L.AddCheck({ id = "raid_nvm", title = "nvm drops", scene = "raid", who = "rider", judge = "driver", secs = 15, timeout = 30,
@@ -609,7 +609,7 @@ L.AddCheck({ id = "raid_stop", title = "Stop", scene = "raid", who = "driver", s
 L.AddScene({ id = "end", title = "Photo tour", prio = 99, last = true, always = true })
 
 L.AddCheck({ id = "photo_tour", title = "Photo tour", scene = "end", who = "driver", secs = 90, timeout = 420,
-	click = "press Close on the Drive tab if open, then click Start photo tour (below): hands off for about 2 minutes",
+	click = "press Stop driving on the Drive tab if open, then click Start photo tour (below): hands off for about 2 minutes",
 	button = { label = "Start photo tour", run = function(ctx)
 		local ok, why = L.TourStart and L.TourStart()
 		if not ok then return "fail", "the tour didn't start: " .. tostring(why) end

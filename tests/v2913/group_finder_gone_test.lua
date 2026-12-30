@@ -155,7 +155,8 @@ for _, advanced in ipairs({ false, true }) do
 		eq(seen.made, 0, "no text of it was even made")
 		eq(seen.search, 0, "the settings search finds nothing")
 		eq(seen.row, false, "no row in Settings")
-		eq(r.W.UI.state.screens.home.gfRows, nil, "no card on Home")
+		local home = r.W.UI.state.screens.home
+		ok(not (home.parts and home.parts.group and H.visible(home.parts.group)), "no row on Home")
 		eq(seen.callNames, "", "C_LFGList calls")
 		ok(w.lfg.listings[d.player.name], "the listing is left as it was")
 		eq(d.W.db.groupFinder, true, "the saved choice is left as it was")
@@ -178,7 +179,7 @@ test("2.9.13 Group Finder gone: the same walk with the switch on finds the row, 
 	end
 	ok(seen.search > 0, "the settings search finds the row")
 	eq(seen.row, true, "the row in Settings")
-	ok(r.W.UI.state.screens.home.gfRows, "the card on Home")
+	ok(r.W.UI.state.screens.home.parts.group, "the row on Home")
 	ok(seen.calls > 0, "C_LFGList is called")
 	T.clean(w)
 end)
@@ -200,7 +201,7 @@ test("2.9.13 Group Finder gone: Settings keeps every other row, and the rows und
 			at[tostring(rec.label)] = rec.frame
 			if rec.label ~= "Group Finder (preview)" then labels[#labels + 1] = tostring(rec.label) end
 		end
-		local a, b = H.rect(at["List me in Wuber's starter list"]), H.rect(at["Group size"])
+		local a, b = H.rect(at["List me in Wuber's starter list"]), H.rect(at["Show ride passphrase"]) -- (3.0.0: the row that stood under it)
 		T.clean(w)
 		return table.concat(labels, "|"), a.b - (b.b + b.h)
 	end

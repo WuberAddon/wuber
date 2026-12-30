@@ -1,0 +1,122 @@
+-- (3.0.0) A /reload of the rider's window while the driver's group invite is open, with "Auto-accept my driver's invite" off. The game opens
+-- its box on PARTY_INVITE_REQUEST only (Blizzard_Game/Classic/EventRouting.lua:19) and asks for no waiting invite after a /reload: Wuber's own
+-- button is the way in then, for the driver's invite alone, for 60 s and for one click. Loaded by tests/run.lua with its helper table T.
+local T = ...
+local test, eq, ok = T.test, T.eq, T.ok
+local P = dofile(T.dir .. "/oldnew/lib.lua")(T)
+
+-- before(w, d, r): what happens between the invite and the /reload
+local function inviteThenReload(before)
+	local w = T.newWorld()
+	local add = w.addClient
+	w.addClient = function(self, name, o) o.version = "3.0.0" return add(self, name, o) end
+	local d, r = P.driver(w), P.rider(w)
+	r.W.db.autoAccept = false
+	T.settle(w)
+	P.open(w, d)
+	P.knows(w, r, P.DRIVER)
+	P.request(w, r, P.DRIVER)
+	P.wait(w, 20, "the invite box", function() return r.popups.PARTY_INVITE end)
+	w:advance(2)
+	eq(P.state(r), "invited", "control: invited")
+	if before then before(w, d, r) end
+	r = w:reload(r)
+	w:advance(1)
+	P.window(w, r)
+	return w, d, r
+end
+local function button(r) return P.sees(r, "Accept invite") ~= nil end
+
+test("v3 invite reload: Accept invite is there without the game's box, and its click joins the driver's group", function()
+	local w, d, r = inviteThenReload()
+	eq(r.popups.PARTY_INVITE, nil, "control: the game shows no box")
+	ok(button(r), "the button: " .. T.list(r:visibleTexts()))
+	eq(r.player.group, nil, "nothing is accepted by itself")
+	P.clickWords(r, "Accept invite")
+	P.reach(w, r, "ingroup", 5)
+	eq(r.player.group, d.player.group, "the driver's group")
+	T.clean(w)
+end)
+
+test("v3 invite reload: an invite the game no longer takes costs one click: the button goes and the page waits for the next invite", function()
+	local w, d, r = inviteThenReload()
+	r.player.pendingInvite = nil -- (gone without a word)
+	P.clickWords(r, "Accept invite")
+	w:advance(1)
+	ok(not button(r), "no button that does nothing")
+	ok(P.sees(r, "Waiting for the invite"), "the page waits: " .. T.list(r:visibleTexts()))
+	eq(P.state(r), "invited")
+	r = w:reload(r)
+	w:advance(1)
+	P.window(w, r)
+	ok(not button(r), "nor after another /reload")
+	w:invite(d, P.RIDER)
+	w:advance(1)
+	ok(button(r), "a new invite has its button")
+	P.clickWords(r, "Accept invite")
+	P.reach(w, r, "ingroup", 5)
+	T.clean(w)
+end)
+
+test("v3 invite reload: after 60 s, when the game's own box would be gone, the button is gone too", function()
+	local w, _, r = inviteThenReload()
+	w:advance(50)
+	ok(button(r), "still there")
+	w:advance(12)
+	ok(not button(r), "gone")
+	T.clean(w)
+end)
+
+test("v3 invite reload: taken back after the /reload: the button goes with it", function()
+	local w, d, r = inviteThenReload()
+	ok(w:withdrawInvite(d.player, r.player), "control: it was open")
+	w:advance(1)
+	ok(not button(r), "no button")
+	T.clean(w)
+end)
+
+test("v3 invite reload: taken back before the /reload: no button", function()
+	local w, _, r = inviteThenReload(function(w, d, r) ok(w:withdrawInvite(d.player, r.player), "control: it was open") end)
+	ok(not button(r), "no button")
+	T.clean(w)
+end)
+
+test("v3 invite reload: somebody else's invite that came before the /reload is never offered", function()
+	local w, _, r = inviteThenReload(function(w, d, r)
+		w:withdrawInvite(d.player, r.player)
+		w:addBot("Zed Stranger", {})
+		r.player.pendingInvite = w:player("Zed Stranger")
+		ok(w:showInvite(r.player), "control: the stranger's box")
+		w:advance(1)
+	end)
+	ok(not button(r), "no button")
+	w:advance(5)
+	eq(r.player.group, nil, "in nobody's group")
+	T.clean(w)
+end)
+
+test("v3 invite reload: somebody else's invite after the /reload takes the button away, and a click cannot take it", function()
+	local w, d, r = inviteThenReload()
+	ok(button(r), "control: the button")
+	w:withdrawInvite(d.player, r.player)
+	w:addBot("Zed Stranger", {})
+	r.player.pendingInvite = w:player("Zed Stranger")
+	ok(w:showInvite(r.player), "control: the stranger's box")
+	eq(r.W.AcceptInvite(), false, "a click under way")
+	w:advance(1)
+	ok(not button(r), "no button")
+	eq(r.player.group, nil, "in nobody's group")
+	T.clean(w)
+end)
+
+test("v3 invite reload: out of the game and in again: no invite outlives that, so no button", function()
+	local w, _, r = inviteThenReload()
+	local saved = w:logout(r)
+	r.player.pendingInvite = nil
+	w:advance(5)
+	r = w:addClient(P.RIDER, { saved = saved, spot = r.player.spot, class = r.player.class })
+	w:advance(1)
+	P.window(w, r)
+	ok(not button(r), "no button")
+	T.clean(w)
+end)

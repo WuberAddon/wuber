@@ -17,11 +17,12 @@ end
 for _, wide in ipairs({ false, true }) do
   test("r47 o3: the Alert character link opens Settings at the Alert character row (" .. (wide and "unfolded" or "folded") .. ")", function()
     local w = T.newWorld()
-    local c = w:addClient(T.TESTCHAR, { spot = "Ratchet", class = "WARLOCK", wide = wide })
+    local c = w:addClient(T.TESTCHAR, { spot = "Ratchet", class = "WARLOCK" })
     T.settle(w)
     local W = c.W
     W.UI.Toggle(true) w:advance(2.5)
     eq(W.UI.Fold.IsUnfolded(), false, "start folded")
+    c.wide = wide -- (3.0.0: no guide holds the first open narrow any more, so the room comes after it)
     -- the driver wizard's "I have a second account to alert" button calls exactly this
     W.UI.OpenSettings("bell") w:advance(3)
     eq(W.UI.Fold.IsUnfolded() == true, wide, "window width as set up")

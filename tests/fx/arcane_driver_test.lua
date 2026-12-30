@@ -48,7 +48,7 @@ local function setMode(W, how)
 	W.FX.Refresh()
 end
 
-test("fx.arcane driver: the row circle, the landing flourish and the title emblem hold still with effects off or Reduce motion on", function()
+test("fx.arcane driver: the row's portal, the landing flourish and the title emblem hold still with effects off or Reduce motion on", function()
 	local w, a, W = driver()
 	local D, FX = W.Driver, W.FX
 	local parent = a.env.CreateFrame("Frame", nil, a.env.UIParent)
@@ -62,16 +62,14 @@ test("fx.arcane driver: the row circle, the landing flourish and the title emble
 		r:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
 		local c = { name = "Dan Rider", key = "dan rider" .. i, state = "summoning", caster = W.myKey, at = 1 }
 		D.PaintRow(r, c, 10)
-		ok(r.arcCircle and r.arcCircle:IsShown(), how .. ": the summoning circle is on the summoning row")
-		eq(r.arcCircle and r.arcCircle.name, "summon_loop", how .. ": it shows its resting seal, no build-up")
-		local p0 = r.arcCircle and r.arcCircle.pos
+		ok(r.portal and r.portal:IsShown(), how .. ": the portal is on the summoning row")
 		w:advance(0.6)
-		eq(r.arcCircle and r.arcCircle.pos, p0, how .. ": the circle holds still")
+		eq(FX.Stats().live, 0, how .. ": the portal holds still")
 		-- the rider takes the summon and lands: no rift, no key
 		c.state = "arrived"
 		W.Fire("DRIVE_STATE", c, "summoning")
 		D.PaintRow(r, c, 11)
-		ok(not r.arcCircle:IsShown(), how .. ": the circle goes once the rider landed")
+		ok(not r.portal:IsShown(), how .. ": the portal goes once the rider landed")
 		eq(r.arcKey, nil, how .. ": no portal key flourish")
 		local host = FX.TitleEmblem(parent, 30, 52)
 		host:SetPoint("CENTER")
@@ -84,16 +82,16 @@ test("fx.arcane driver: the row circle, the landing flourish and the title emble
 		host:Hide()
 		r:Hide()
 	end
-	-- Full: the circle draws itself, the landing plays the rift and shows the key, the emblem turns
+	-- Full: the portal turns, the landing plays the rift and shows the key, the emblem turns
 	setMode(W, "full")
 	eq(FX.Mode(), "full", "full")
 	local r = D.Row(parent, 340)
 	r:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
 	local c = { name = "Eve Night", key = "eve night", state = "summoning", caster = W.myKey, at = 1 }
 	D.PaintRow(r, c, 10)
-	eq(r.arcCircle and r.arcCircle.name, "summon_build", "full: the circle starts with its build-up")
 	w:advance(0.3)
-	ok((r.arcCircle and r.arcCircle.pos or 0) > 0, "full: the circle moves")
+	ok(r.portal and r.portal:IsShown(), "full: the portal")
+	ok(FX.Stats().live > 0, "full: it moves")
 	c.state = "arrived"
 	W.Fire("DRIVE_STATE", c, "waiting")
 	D.PaintRow(r, c, 11)
@@ -176,7 +174,7 @@ test("fx.arcane driver: placement - the shard, the wisps, the row accents and th
 	ok(mg.crystal and mg.crystal:IsShown(), "mini: the picture beside its count")
 	inside(mg.crystal, mg, "mini: the picture in the gauge")
 	inside(mg, panel, "mini: the gauge in the panel")
-	-- a rider's row: the circle and the portal key in a box that clips them to the row
+	-- a rider's row: the portal in the row, the portal key in a box that clips it to the row
 	local parent = a.env.CreateFrame("Frame", nil, a.env.UIParent)
 	parent:SetSize(400, 200)
 	parent:SetPoint("CENTER")
@@ -186,13 +184,12 @@ test("fx.arcane driver: placement - the shard, the wisps, the row accents and th
 	r:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
 	local c = { name = "Dan Rider", key = "dan rider", state = "summoning", caster = W.myKey, at = 1 }
 	D.PaintRow(r, c, 10)
-	ok(r.arcClip and r.arcClip:DoesClipChildren(), "the row's clip box")
-	inside(r.arcClip, r, "the row's clip box in the row")
-	eq(r.arcCircle:GetParent(), r.arcClip, "the circle in the clip box")
-	inside(r.arcCircle, r, "the circle in the row")
+	inside(r.portal, r, "the portal in the row")
 	c.state = "arrived"
 	W.Fire("DRIVE_STATE", c, "summoning")
 	D.PaintRow(r, c, 11)
+	ok(r.arcClip and r.arcClip:DoesClipChildren(), "the row's clip box")
+	inside(r.arcClip, r, "the row's clip box in the row")
 	ok(r.arcKey and r.arcKey:GetParent() == r.arcClip, "the portal key in the clip box")
 	inside(r.arcKey, r, "the portal key in the row")
 	ok(r.arcHost and r.arcHost:GetParent() == r.arcClip, "the rift's host in the clip box")

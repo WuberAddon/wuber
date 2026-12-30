@@ -26,12 +26,7 @@ local function newMage(opts)
 	return w, m, b, chat
 end
 
-local function homeCard(c)
-	for _, f in ipairs(c.frames) do
-		if type(f.wuberEatsCard) == "table" and f.wuberEatsCard.onHome then return f.wuberEatsCard end
-	end
-	return nil
-end
+local homeCard = E.home
 
 test("eats start delivering: new Mage with conjured water sees Start delivering; one click signs up, turns Delivering on and opens console", function()
 	if not T.HAVE_UI then return end
@@ -140,7 +135,7 @@ test("eats start delivering: Settings Show opens console and does NOT switch Del
 	eq(card.mageOpen, true, "console opened by Show")
 	eq(Em.SignedUp(), false, "Show does not sign up")
 	eq(Em.Delivering(), false, "Show does not start Delivering")
-	ok(not H.visible(card.mageBtn), "no card button while the console is open (2.8.0, the V4 design: the console is the screen once open; no 'Deliver as a Mage' button on the card)")
+	ok(not (card.mageBtn and H.visible(card.mageBtn)), "no card button while the console is open (2.8.0, the V4 design: the console is the screen once open; no 'Deliver as a Mage' button on the card)")
 	local con = card.conHolder and card.conHolder.wuberEatsConsole
 	ok(con and con.signup and H.visible(con.signup), "Start delivering button waiting inside console")
 	eq(E.text(con.signup.label), L["Start delivering"], "console button reads Start delivering")
@@ -160,7 +155,7 @@ test("eats start delivering: in combat, neither signed up nor delivering and Aft
 	eq(Em.SignedUp(), false, "in combat: not signed up")
 	eq(Em.Delivering(), false, "in combat: not delivering")
 	ok(not card.mageOpen, "in combat: console stays closed")
-	eq(E.text(card.noteLine), L["After combat"], "in combat: card shows After combat")
+	eq(E.text(card.mageBtn.label), L["After combat"], "in combat: the button says After combat")
 	w:leaveCombat(m)
 	w:advance(0.5)
 	-- Also test in-combat click on console's Start delivering button
@@ -175,7 +170,7 @@ test("eats start delivering: in combat, neither signed up nor delivering and Aft
 	w:advance(0.5)
 	eq(Em.SignedUp(), false, "console in combat: not signed up")
 	eq(Em.Delivering(), false, "console in combat: not delivering")
-	eq(E.text(con.status), L["After combat"], "console in combat: shows After combat")
+	eq(E.text(con.note), L["After combat"], "console in combat: shows After combat")
 	eq(chat.n, 0, "nothing posted in chat")
 	T.clean(w)
 end)

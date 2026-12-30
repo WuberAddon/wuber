@@ -1,12 +1,12 @@
 -- Module: Eats.Titles
--- Purpose: Wuber Eats (2.6.0): the Mage's lowly delivery titles (the maintainer's ladder, Q7 B) and their promotion
---   toasts. The count is VERIFIED deliveries (EATS "delivered" on the Mage's side: E4's delivery proof or the buyer's
+-- Purpose: Wuber Eats (2.6.0): the Mage's lowly delivery titles (the maintainer's ladder, Q7 B) and what is said
+--   at a promotion. The count is VERIFIED deliveries (EATS "delivered" on the Mage's side: E4's delivery proof or the buyer's
 --   "I got it"), in Drive.Rank's verified-count pattern with its own counter, and the crew rule's twin: a delivery
 --   counts only for a buyer who ordered through Wuber (an order this client accepted), once per order, once per buyer
 --   per day, never for the Mage's own group (a buyer invited by Wuber for this order still counts), guild or known alts (DR.IsCrewKey / DR.BookOwn, as Net.Outreach's ownKey;
 --   the characters of the Mage's own saved data). The beacon carries only the rank number (Eats.Mage reads
---   Eats.TitleRank); each client shows the title in its own language (Eats.TitleName). A promotion shows its toast once
---   (UI.Toast), ever. Titles are labels: they wrap. "Counted by the Mage's own Wuber." (Eats.TitleTip) says the rank is
+--   Eats.TitleRank); each client shows the title in its own language (Eats.TitleName). A promotion is said once,
+--   ever: a line at the top of Wuber's window the next time it is open (UI.Moments, on EATS "title"; a toast until 3.0). Titles are labels: they wrap. "Counted by the Mage's own Wuber." (Eats.TitleTip) says the rank is
 --   self-reported.
 -- API: Eats.TITLE_STEPS, Eats.TitleCount, Eats.TitleRank, Eats.TitleName, Eats.TitleToast, Eats.TitleTip
 -- Internals: NAMES, TOASTS, counted, store, today, rosterHas, ownCharacter, notCounted, delivered
@@ -19,7 +19,7 @@
 -- From: new in Wuber 2.6.0
 --
 -- Saved (this character, W.Char()): eatsTitle = { n (verified deliveries), seen (buyer key -> the day it last counted),
--- toasted (the highest rank whose toast showed) }. Never a position, never an order.
+-- toasted (the highest rank that was said) }. Never a position, never an order.
 local _, W = ...
 local Eats = W.Mod("Eats.Core")
 local Mod = W.Module("Eats.Titles", { "Eats.Core", "Eats.Switch", "Eats.Order" })
@@ -38,12 +38,12 @@ local NAMES = W.LWords(function() return {
 	r6 = W.L["Employee of the Month (Unpaid)"], -- a label: drawn by a T.Para line (wraps)
 } end)
 local TOASTS = W.LWords(function() return {
-	r1 = W.L["Promoted to Water Boy. No raise."], -- drawn by a toast (UI.Toast wraps)
-	r2 = W.L["Crumb Courier. Your bag smells of bread now."], -- drawn by a toast (UI.Toast wraps)
-	r3 = W.L["Muffin Mule. Carry on."], -- drawn by a toast (UI.Toast wraps)
-	r4 = W.L["Senior Water Boy. Same job, longer name."], -- drawn by a toast (UI.Toast wraps)
-	r5 = W.L["Assistant to the Regional Baker. Not 'Assistant Regional Baker'."], -- drawn by a toast (UI.Toast wraps)
-	r6 = W.L["Employee of the Month. The plaque is conjured; it vanishes in 15 minutes."], -- drawn by a toast (UI.Toast wraps)
+	r1 = W.L["Promoted to Water Boy. No raise."], -- the line at the top of the window (it grows)
+	r2 = W.L["Crumb Courier. Your bag smells of bread now."], -- the line at the top of the window (it grows)
+	r3 = W.L["Muffin Mule. Carry on."], -- the line at the top of the window (it grows)
+	r4 = W.L["Senior Water Boy. Same job, longer name."], -- the line at the top of the window (it grows)
+	r5 = W.L["Assistant to the Regional Baker. Not 'Assistant Regional Baker'."], -- the line at the top of the window (it grows)
+	r6 = W.L["Employee of the Month. The plaque is conjured; it vanishes in 15 minutes."], -- the line at the top of the window (it grows)
 	tip = W.L["Counted by the Mage's own Wuber."], -- drawn in a tip card (T.Tip wraps)
 } end)
 
@@ -100,7 +100,7 @@ function Eats.TitleName(rank)
 	return NAMES["r" .. rank]
 end
 
--- Eats.TitleToast(rank) -> the promotion toast for ranks 1-6, else nil
+-- Eats.TitleToast(rank) -> what is said at the promotion to ranks 1-6, else nil
 function Eats.TitleToast(rank)
 	rank = tonumber(W.Plain(rank))
 	if not rank or rank < 1 or rank ~= math.floor(rank) then return nil end
@@ -148,7 +148,7 @@ local function notCounted(o)
 		local ok, yes = pcall(W.InGroupWith, key)
 		if ok and yes then return "group" end
 	end
-	if rosterHas(key) then return "guild" end
+	if W.InMyGuild(key) or rosterHas(key) then return "guild" end -- (the first also knows a group member while the game has no list yet)
 	if ownCharacter(key) then return "alt" end
 	return nil
 end
@@ -174,8 +174,6 @@ local function delivered(id)
 	local rank = Eats.TitleRank(s.n)
 	if rank > was and rank > (tonumber(s.toasted) or 0) then
 		s.toasted = rank
-		local UI = W.UI
-		if type(UI) == "table" and type(UI.Toast) == "function" then pcall(UI.Toast, Eats.TitleToast(rank), "news") end
 		W.Fire("EATS", "title", rank)
 	end
 end
@@ -183,4 +181,11 @@ Mod.delivered = delivered
 
 W.Listen("EATS", function(what, id)
 	if what == "delivered" then Eats.Safe("title", delivered, id) end
+	-- (the game has no guild list until it is asked for one: asked now, it is there when the food is handed over)
+	if what == "accepted" then
+		Eats.Safe("title", function()
+			local o = Eats.Order(id)
+			if o and o.role == "mage" then W.InMyGuild(o.buyer) end
+		end)
+	end
 end)

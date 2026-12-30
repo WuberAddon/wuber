@@ -70,7 +70,7 @@ test("ui.settings.find: folded home - search box and a card per section with its
 	eq(st.view, "home", "the home")
 	ok(H.visible(st.find.box) and H.visible(st.find.home), "the search box and the list")
 	ok(not H.visible(st.clip), "no long scroll of every row")
-	for _, label in ipairs({ "Riding", "Driving", "Map", "Sound and effects", "This window", "Help: how Wuber finds drivers" }) do
+	for _, label in ipairs({ "Riding", "Driving", "Map", "Sound and effects", "Look and size", "Help: how Wuber finds drivers" }) do
 		ok(has(c, label), "card " .. label .. ": " .. texts(c))
 	end
 	-- each card: an icon and a line of what it is set to, and a tooltip
@@ -146,7 +146,8 @@ test("ui.settings.find: search finds by label, tooltip and hidden word; matches 
 	ok(found(st, "Sounds"), "volume finds Sounds: " .. T.list(shown(st), ", "))
 	c:type(box.edit, "price", false)
 	w:advance(0.5)
-	ok(found(st, "My time is worth"), "price finds the time value: " .. T.list(shown(st), ", "))
+	ok(found(st, "WUBER HOUR"), "price finds WUBER HOUR: " .. T.list(shown(st), ", "))
+	ok(not found(st, "My time is worth"), "(3.0.0) no price for the player's own time")
 	ok(not found(st, "Your message templates"), "the templates row left Settings: " .. T.list(shown(st), ", "))
 	-- by the tooltip only ("shift-drag" is only in Lock the big button's tooltip)
 	c:type(box.edit, "shift-drag", false)
@@ -292,7 +293,7 @@ test("ui.settings.find: I30 - a match says why it matched (grey 'matches: price'
 		local box = st.find.box
 		c:type(box.edit, "price", false)
 		w:advance(0.5)
-		local b = found(st, "My time is worth")
+		local b = found(st, "WUBER HOUR")
 		ok(b, "found: " .. T.list(shown(st), ", "))
 		ok(H.visible(b.why), "the why line shows")
 		eq(b.why:GetText(), "matches: price", "the word it matched")
@@ -352,5 +353,27 @@ test("ui.settings.find 2.3.2 S2: folded, a match is scrolled to at once, not aft
 	c:click(b)
 	eq(st.scroll, st.scrollTarget, "scroll snapped to its target")
 	ok(st.scroll > st.scrollMin + 100, "below the section top: " .. tostring(st.scroll))
+	T.clean(w)
+end)
+
+test("settings list: it reaches down to the foot like the pages do, and a match's words stand in the middle of its row", function()
+	local w = T.newWorld()
+	local c = T.rider(w)
+	T.settle(w)
+	c.W.db.coach = true
+	c.W.UI.Toggle(true) w:advance(2)
+	c.W.UI.OpenSettings() w:advance(1)
+	local st, Th = c.W.UI.settings, c.W.Theme
+	local home = st.find.home
+	local low = st.panel:GetBottom()
+	ok(home.edgeFade.view:GetBottom() - low < 12, "nothing is left empty under the list: " .. home.edgeFade.view:GetBottom() - low)
+	local first = st.find.top:GetTop()
+	c:type(st.find.box.edit, "sound", true) w:advance(1)
+	local b = st.find.items[1]
+	ok(H.visible(b), "a match")
+	ok(math.abs(st.find.sheet:GetTop() - first) < 0.6, "the matches begin where the list began")
+	local over, under = b:GetTop() - b.label:GetTop(), b.where:GetTop() - Th.DrawnSize("caption") - b:GetBottom()
+	eq(b.label:GetLeft() - b:GetLeft(), 4 + Th.ROW.pad, "its words begin where those of a page's row do")
+	ok(math.abs(over - under) <= 5, ("%.1f over the name, %.1f under its line"):format(over, under))
 	T.clean(w)
 end)

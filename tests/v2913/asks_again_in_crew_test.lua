@@ -7,7 +7,7 @@ local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 local ANA, BEA, DAN = "Ana Smith", "Bea Jones", "Dan Miller"
 local BOB, CAM = "Bob Helper", "Cam Helper"
 local STONE, TOWN = "Ratchet", "Orgrimmar"
-local LINE = "Bea Jones summons Dan"
+local LINE -- what the leader's button says meanwhile; a Warlock's own (3.0.0) that it is her turn
 
 local function key(name) return (name:lower():gsub("[%s%-]+", " ")) end
 local function row(c) return c.W.Drive.customers[key(DAN)] end
@@ -18,12 +18,13 @@ local function untilTrue(w, secs, what, fn)
 	ok(fn(), what)
 end
 
--- Ana leads, invites and takes the gold; Bea alone summons. Both are Warlocks (mage: Ana is a Mage) and stand at the stone
+-- Ana leads, invites and takes the gold; Bea alone summons (3.0.0: with "Choose who summons" on). Both are Warlocks (mage: Ana is a Mage) and stand at the stone
 local function setup(mage)
+	LINE = mage and "Bea Jones summons Dan" or "Bea Jones's turn: Dan"
 	local w = H.NewWorld()
 	local bob, cam = { name = BOB, role = "helper", app = false }, { name = CAM, role = "helper", app = false }
-	local ana = w:addClient(ANA, { spot = STONE, class = mage and "MAGE" or "WARLOCK", shards = not mage and 20 or nil, saved = { Wuber = { chars = {
-		[key(ANA)] = { captain = "", wizard = true, price = 10000, summoners = { key(BEA) }, crew = { { name = BEA, role = "lock", app = true }, bob, cam } } } } } })
+	local ana = w:addClient(ANA, { spot = STONE, class = mage and "MAGE" or "WARLOCK", shards = not mage and 20 or nil, saved = { Wuber = {
+		drive = { opts = { chooseCaster = true } }, chars = { [key(ANA)] = { captain = "", wizard = true, price = 10000, summoners = { key(BEA) }, crew = { { name = BEA, role = "lock", app = true }, bob, cam } } } } } })
 	local bea = w:addClient(BEA, { spot = STONE, class = "WARLOCK", shards = 20, saved = { Wuber = { chars = { [key(BEA)] = { captain = ANA,
 		wizard = true, price = 10000, crew = { { name = ANA, role = mage and "helper" or "lock", app = true }, bob, cam } } } } } })
 	w:addBot(BOB, { spot = STONE, class = "WARRIOR" })

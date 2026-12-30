@@ -32,6 +32,15 @@ local function motion(w, c)
 	return table.concat(moving, ","), table.concat(drawn, ",")
 end
 
+-- (3.0.0) the ride page has one portal in place of the summoning circle and the key: which of its two pictures turn over half a second
+local function portalMotion(w, c)
+	local p = c.W.UI.state.screens.found.portal
+	ok(p:IsVisible() and p.runes ~= nil and p.swirl ~= nil, "setup: the ride page has its portal")
+	local swirl, runes = p.swirl:GetRotation(), p.runes:GetRotation()
+	w:advance(0.55)
+	return (p.swirl:GetRotation() ~= swirl and "swirl" or "") .. (p.runes:GetRotation() ~= runes and " runes" or "")
+end
+
 -- the Settings row's own path (UI.Settings.Rows set): the saved value, then SETTINGS with its key
 local function setting(c, key, value)
 	c.W.db[key] = value
@@ -91,15 +100,14 @@ test("fx reduce motion live: the ride page's summoning circle and portal key sto
 		w:advance(1)
 	end
 	w:advance(2)
-	local moving = motion(w, c)
-	ok(moving:find("portal_key", 1, true), "setup: on Full the portal key turns (" .. moving .. ")")
+	eq(portalMotion(w, c), "swirl runes", "setup: on Full the portal and its ring turn")
 	setting(c, "reduceMotion", true)
-	moving = motion(w, c)
-	eq(moving, "", "with Reduce motion switched on nothing turns on the ride page")
+	eq(portalMotion(w, c), "", "with Reduce motion switched on the portal stands still")
+	local moving = motion(w, c)
+	eq(moving, "", "and nothing else turns on the ride page")
 	eq(c.W.FX.Stats().live, 0, "no flipbook left live")
 	setting(c, "reduceMotion", false)
-	moving = motion(w, c)
-	ok(moving:find("portal_key", 1, true), "switched off again, the key turns again (" .. moving .. ")")
+	eq(portalMotion(w, c), "swirl runes", "switched off again, it turns again")
 	eq(#w.errors, 0, "no Lua error")
 	T.clean(w)
 end)

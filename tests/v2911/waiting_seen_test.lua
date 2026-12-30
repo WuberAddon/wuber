@@ -2,10 +2,12 @@
 -- ahead (field 28). While a driver holds this player's ride, the player is one of them, so every release says busy, a rider in
 -- the queue or a rider ahead in each of its D's then. A row that says less counts, for this player alone, with the riders they know
 -- of (Net/Rides.lua W.SeenWaiting; Net/DriverList.lua: FreeOnly, "best", "offer", "ready").
---   nobody is told, nothing is sent, the words on the screens and the lists' cheapest-first order stay ("Open now" shows who is free)
+--   nobody is told, nothing is sent, the words on the screens and the order by price stay ("Open now" shows who is free; 3.0.0: the
+--   list's own order, who can summon now first, goes by it too, as it goes by the riders a row names)
 --   in doubt the row counts as it is: every honest course below leaves everything as it was
 -- WUBER_WAIT_SAY=1 prints what was heard. Loaded by tests/run.lua with its helper table T; lua tests/run.lua "2911 waiting"
 local T = ...
+local Old = dofile(T.dir .. "/lib/old_ways.lua")
 local test, eq, ok = T.test, T.eq, T.ok
 local ANA, DEE = "Ana Smith", "Dee Ward"
 local RIDERS = { "Bea Jones", "Cal Stone", "Dan Reed", "Eve Moss" }
@@ -20,7 +22,8 @@ local function until_(w, seconds, fn)
 end
 
 -- Ana drives at SPOT with two clickers; Dee drives there too, a little dearer, and nobody rides with her. o.row(b, a): what Ana's
--- D says instead of what she counts. o.auto: Ana invites by herself (else riders wait in her queue).
+-- D says instead of what she counts. o.auto: Ana invites by herself (else riders wait in her queue). o.next false: she has a
+-- Wuber older than 3.0.0 that takes one rider after the other.
 local function scene(o)
 	o = o or {}
 	local w = T.newWorld({ seed = o.seed or 1 })
@@ -35,7 +38,8 @@ local function scene(o)
 	for i = 1, o.riders or 1 do s.r[i] = T.rider(w, RIDERS[i], { spot = FAR, money = 9000000 }) end
 	w:advance(15)
 	local DR = a.W.Drive
-	for k, v in pairs({ autoInvite = o.auto ~= false, autoTrade = false, maxGroup = 10, takeNextRider = o.next ~= false }) do DR.SetOpt(k, v) end
+	for k, v in pairs({ autoInvite = o.auto ~= false, autoTrade = false, maxGroup = 10 }) do DR.SetOpt(k, v) end
+	if o.next == false then Old.switch(a, false) end
 	DR.SetPrice(20000)
 	if o.row then
 		local real = DR.NetBeacon
@@ -125,7 +129,8 @@ test("2911 waiting: a row says nobody waits while the rider waits in the driver'
 	eq(r.W.DriverList.FreeOnly(d), false, "not one of the free drivers")
 	eq(order(r, "best"), DEE .. "," .. ANA, "a free driver who asks a little more is before them")
 	eq(order(r, "ready"), DEE .. "," .. ANA, "also among those ready now")
-	eq(r.W.UI.Drivers()[1].name, ANA, "the list stays cheapest first")
+	eq(r.W.UI.Drivers(nil, "price")[1].name, ANA, "the list by price stays cheapest first")
+	eq(r.W.UI.Drivers()[1].name, DEE, "the list by who can summon now has the free one first (3.0.0)")
 	eq(#r.W.UI.Drivers(), 2, "and nobody is gone from it")
 	T.clean(s.w)
 end)
@@ -491,11 +496,10 @@ end)
 ---------------------------------------------------------------------------
 
 -- Honest drivers at their own prices, and riders who ask Wuber for the best driver again and again: every request, every ride and
--- every message is the same with 2.9.10 (or, without it in this clone, with the look at the rows switched off).
+-- every message is the same with the look at the rows switched off. (2.9.11 held this against 2.9.10 too; version 3 has a lowest fare of
+-- 1g and other lists, so its messages are not that one's: tests/oldnew/ compares the two.)
 -- WUBER_WAIT_LONG=1: 40 minutes, with one more driver and rider.
 test("2911 waiting: side by side, every honest driver gets the same riders as before", function()
-	local release = dofile(T.dir .. "/lib/release_dir.lua")(T)
-	local old = release("v2.9.10") or release("release/2.9.10")
 	local LONG = os.getenv("WUBER_WAIT_LONG") == "1"
 	local RIDE = { R = true, C = true, A = true, N = true, S = true, P = true, B = true, L = true, G = true, T = true }
 	local DRIVERS = { { ANA, 20000 }, { DEE, 20500 }, { "Fay Hill", 21000 }, { "Gil Hart", 24000 } }
@@ -503,20 +507,20 @@ test("2911 waiting: side by side, every honest driver gets the same riders as be
 	if not LONG then DRIVERS[4], GO[5] = nil, nil end
 	local function run(before, seed, old) -- (before: the look switched off, or with old that release's code)
 		local w = T.newWorld({ seed = seed })
-		local dirs = before and old and { Wuber = old } or nil
 		local d, r, log, rides, looked = {}, {}, {}, 0, 0
 		for i, x in ipairs(DRIVERS) do
-			d[i] = T.driver(w, x[1], { spot = SPOT, shards = 28, addonDirs = dirs })
+			d[i] = T.driver(w, x[1], { spot = SPOT, shards = 28 })
 			for k = 1, 2 do
 				local n = ("Click %s%s"):format(({ "A", "B", "C", "D" })[i], ({ "a", "b" })[k])
 				w:addBot(n, { spot = SPOT })
 				w:invite(d[i], n)
 			end
 		end
-		for i, n in ipairs(GO) do r[i] = T.rider(w, n, { spot = FAR, money = 90000000, addonDirs = dirs }) end
+		for i, n in ipairs(GO) do r[i] = T.rider(w, n, { spot = FAR, money = 90000000 }) end
 		w:advance(15)
 		for i, c in ipairs(d) do
-			for k, v in pairs({ autoInvite = true, autoTrade = false, maxGroup = 10, takeNextRider = i ~= 2 }) do c.W.Drive.SetOpt(k, v) end
+			for k, v in pairs({ autoInvite = true, autoTrade = false, maxGroup = 10 }) do c.W.Drive.SetOpt(k, v) end
+			if i == 2 then Old.switch(c, false) end
 			c.W.Drive.SetPrice(DRIVERS[i][2])
 			c.W.Drive.SetOpen(true)
 		end

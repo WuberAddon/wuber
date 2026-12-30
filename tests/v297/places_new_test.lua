@@ -78,7 +78,9 @@ case("every new place is found by its name and by what players type, after the 1
 		eq(W.SearchPlaces(z)[1], p, z .. " in the search box")
 	end
 	eq(W.ExactPlace("Valanaar").kind, "town", "Valanaar")
-	eq(#W.PLACES - 106, n + 1, "nothing else is new")
+	local since = 0
+	for i = 107, #W.PLACES do if W.PLACES[i].since == NEW then since = since + 1 end end
+	eq(since, n + 1, "nothing else is new")
 	eq(W.FindPlace("Blackwing Lair").name, "Blackrock Mountain", "Blackwing Lair")
 	eq(W.FindPlace("Ruins of Ahn'Qiraj").name, "Ahn'Qiraj", "the 20-player raid")
 	eq(W.FindPlace("Temple of Ahn'Qiraj").name, "Ahn'Qiraj", "the 40-player raid")
@@ -88,11 +90,13 @@ end)
 case("a short name that meant an older place still means it", function()
 	local w, r = rider("Alliance")
 	local W = r.W
-	for text, name in pairs({ dm = "Dire Maul", temple = "Sunken Temple", storm = "Stormwind", stormwind = "Stormwind", sw = "Stormwind", darn = "Darnassus",
+	for text, name in pairs({ temple = "Sunken Temple", storm = "Stormwind", stormwind = "Stormwind", sw = "Stormwind", darn = "Darnassus",
 		brm = "Blackrock Mountain", bwl = "Blackrock Mountain", aq = "Ahn'Qiraj", darkshire = "Darkshire", thelsamar = "Thelsamar" }) do
 		eq(wordsGive(W, text), name, text)
 		eq(W.SearchPlaces(text)[1].name, name, text .. " in the search box")
 	end
+	local _, both = W.PlaceFromWords("dm") -- (3.0.0: players write it for either)
+	eq(#both, 2, "dm") ok(both[1].name == "Dire Maul" or both[2].name == "Dire Maul", "Dire Maul is one of them") ok(both[1].name == "The Deadmines" or both[2].name == "The Deadmines", "and the Deadmines the other")
 	local taken = {}
 	for i, p in ipairs(W.PLACES) do
 		for _, a in ipairs(p.names) do

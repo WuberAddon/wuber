@@ -7,6 +7,7 @@ local test, eq, ok = T.test, T.eq, T.ok
 local Swarm = dofile(T.dir .. "/lib/swarm.lua")(T.H)
 local V = dofile(T.dir .. "/lib/vig.lua")
 local R = dofile(T.dir .. "/lib/rings.lua")(T)
+local Old = dofile(T.dir .. "/lib/oldwuber.lua")(T.H)
 
 local GOLD, ME, OTHER = "Vig Lock", "Gold Rider", "Pop Lock"
 local TWIN = "Vig Lock-CAMWOW EU4 Realm 7"
@@ -146,11 +147,12 @@ test("marks reach: forty riders who open together all see the gold within a minu
 	local key = rs[1].W.Key(GOLD)
 	for _, c in ipairs(rs) do
 		eq(c.W.IsVig(key), true, c.player.name .. ": gold")
-	end
-	w:advance(15) -- (with other random numbers the last rider's list of drivers fills at 44 to 61 s)
-	for _, c in ipairs(rs) do
-		eq(c.W.DriversSorted()[1].key, key, c.player.name .. ": the list")
 		eq(c.W.IsHidden(key), false, c.player.name)
+	end
+	w:advance(15) -- (their own answer, a D, reaches the last of forty about a minute after they opened, with this mend and without it)
+	for _, c in ipairs(rs) do
+		local top = c.W.DriversSorted()[1]
+		eq(top and top.key, key, c.player.name .. ": their list has filled")
 	end
 	w:advance(225)
 	local ch, wh = sent(w, "VG", GOLD, "CHANNEL", from), sent(w, "VG", GOLD, "WHISPER", from)
@@ -334,7 +336,7 @@ for _, how in ipairs({ "reload", "login" }) do
 		ok(gold and gold <= 10, "gold after " .. tostring(gold))
 		eq(hidden, false)
 		eq(asks(w, ME), 0, "nobody was asked")
-		eq(r.W.DriversSorted()[1].key, r.W.Key(GOLD), "the list")
+		eq(r.W.DriversSorted()[1].key, r.W.Key(GOLD), "first")
 		T.clean(w)
 	end)
 end
@@ -347,21 +349,22 @@ local function tableFrom(w, r, from, names)
 	w:inject(from, r.W.Encode("Z", unpack(fields)), "WHISPER", r)
 end
 
-test("marks kept: a driver known from a table only, whose proof is saved, is asked first and at once: gold within ten seconds, nothing on the table's word", function()
-	for seed = 1, 3 do
+-- (3.0.0: until then such a driver was asked first and at once)
+test("marks kept: a driver known from a table only, whose proof is saved, is asked in the same turn as without it; gold only on their own word, and at once then", function()
+	local function scene(seed, held)
 		local w = T.newWorld({ seed = seed })
 		local r = R.rider(w, ME, { rewrite = R.onLists, packed = true, turn = true })
 		V.use(r.W)
 		w:splitChannel(r, "lonely")
 		r.W.Mod("Net.Rings").K.MIN_VER = r.W.VERSION
-		r.W.db.vigKept = { [r.W.RulesetKnown()] = { [r.W.Key(GOLD)] = { p = (V.proof(GOLD)), by = GOLD, at = r.env.time() } } }
+		if held then r.W.db.vigKept = { [r.W.RulesetKnown()] = { [r.W.Key(GOLD)] = { p = (V.proof(GOLD)), by = GOLD, at = r.env.time() } } } end
 		T.settle(w)
 		local names, TELLER = { "Ann Told", "Bea Told", "Cyd Told", "Dot Told", GOLD, "Eve Told", "Fay Told" }, "Pop Teller"
 		for _, n in ipairs(names) do w:addBot(n, { spot = "Ratchet" }) end
 		w:addBot(TELLER, { spot = "Ratchet" })
 		V.hear(w, r, TELLER, { ver = r.W.VERSION, chat = "WHISPER" })
 		r.W.UI.Toggle(true)
-		local told, asked, others, gold = nil, nil, 0, nil
+		local told, asked, order, gold = nil, nil, {}, nil
 		local seen = #T.msgs(w, "Q", ME, "WHISPER")
 		for t = 1, 90 do
 			w:advance(1)
@@ -370,31 +373,141 @@ test("marks kept: a driver known from a table only, whose proof is saved, is ask
 				told = told or t
 				eq(r.W.IsVig(GOLD), false, "no gold on the table's word")
 			end
-			if told and not gold and r.W.IsVig(GOLD) then gold = t end
+			if asked and not gold and r.W.IsVig(GOLD) then gold = t end
 			local qs = T.msgs(w, "Q", ME, "WHISPER")
 			for i = seen + 1, #qs do
 				if qs[i].target == TELLER and not told then
 					tableFrom(w, r, TELLER, names)
-				elseif qs[i].target == GOLD then
-					asked = asked or t
-					V.hear(w, r, GOLD, { flag = "1", held = "1", chat = "WHISPER", ver = r.W.VERSION })
-				elseif told and not asked and qs[i].target ~= TELLER then
-					others = others + 1
+				elseif not asked then
+					order[#order + 1] = t .. " " .. qs[i].target
+					if qs[i].target == GOLD then
+						asked = t
+						if held then V.hear(w, r, GOLD, { flag = "1", held = "1", chat = "WHISPER", ver = r.W.VERSION }) end
+					end
 				end
 			end
 			seen = #qs
 			if gold then break end
 		end
-		local tag = "seed " .. seed .. ": "
-		ok(told, tag .. "setup: listed from the table")
-		ok(asked and asked - told <= 4, tag .. "asked " .. tostring(asked and asked - told) .. " s after the table")
-		eq(others, 0, tag .. "other told drivers asked before")
-		ok(gold and gold - told <= 10, tag .. "gold " .. tostring(gold and gold - told) .. " s after the table")
 		T.clean(w)
+		return told, asked, table.concat(order, ", "), gold
+	end
+	for seed = 1, 3 do
+		local tag = "seed " .. seed .. ": "
+		local _, _, plain = scene(seed, false)
+		local told, asked, order, gold = scene(seed, true)
+		ok(told and asked, tag .. "setup: listed from the table and asked")
+		eq(order, plain, tag .. "whom the rider asks until then, and when")
+		ok(gold and gold - asked <= 10, tag .. "gold " .. tostring(gold and gold - asked) .. " s after their own word")
 	end
 end)
 
-test("marks kept: while the window is open a driver with the mark, and a favourite, are asked before their channel row lapses, and stay listed by their own answer", function()
+-- A rider alone on their channel name, turns on; the proofs of `held` are saved. A teller's table names `names` once the opening's questions
+-- have used up the room of the minute. gate: they are listed only once a whisper got there (else at once). Returns when each was asked after that (seconds), up to `secs`
+local function busyOpening(held, names, secs, gate)
+	local w = T.newWorld({ seed = 1 })
+	local r = R.rider(w, ME, { rewrite = R.onLists, packed = true, turn = true })
+	V.use(r.W)
+	w:splitChannel(r, "lonely")
+	r.W.Mod("Net.Rings").K.MIN_VER = r.W.VERSION
+	local of = {}
+	for _, n in ipairs(held) do of[r.W.Key(n)] = { p = (V.proof(GOLD)), by = n, at = r.env.time() } end -- (whose it is shows only once they answer)
+	r.W.db.vigKept = { [r.W.RulesetKnown()] = of }
+	T.settle(w)
+	local TELLER = "Pop Teller"
+	for _, n in ipairs(names) do w:addBot(n, { spot = "Ratchet" }) end
+	w:addBot(TELLER, { spot = "Ratchet" })
+	V.hear(w, r, TELLER, { ver = r.W.VERSION, chat = "WHISPER" })
+	r.W.UI.Toggle(true)
+	w:advance(3)
+	local sentQ, NETK = r.W.fallback.qSent, K(r)
+	NETK.REACH_GATE = gate
+	while #sentQ < NETK.REACH_OPEN do sentQ[#sentQ + 1] = r.env.GetTime() end -- (an opening's own room as well)
+	local from, at = #T.msgs(w, "Q", ME, "WHISPER"), {}
+	tableFrom(w, r, TELLER, names)
+	for t = 1, secs do
+		w:advance(1)
+		local qs = T.msgs(w, "Q", ME, "WHISPER")
+		for i = from + 1, #qs do at[qs[i].target] = at[qs[i].target] or t end
+		from = #qs
+	end
+	if not gate or secs > NETK.REACH_HOLD then for _, n in ipairs(names) do ok(r.W.drivers[r.W.Key(n)] and r.W.drivers[r.W.Key(n)].told, "setup: " .. n .. " is listed from the table") end end
+	T.clean(w)
+	return at
+end
+
+-- (3.0.0: until then they had a room of their own, three questions in 70 s)
+local function same(a, b, names, what)
+	for _, n in ipairs(names) do eq(a[n], b[n], what .. n .. " is asked at") end
+end
+test("marks kept: a driver whose proof is saved waits like the others when the opening's questions have used up the minute", function()
+	local names = { "Ann Told", "Bea Told", GOLD, "Dot Told", "Eve Told" }
+	for _, gate in ipairs({ true, false }) do
+		local how = gate and "not listed yet: " or "listed: "
+		same(busyOpening({ GOLD }, names, 45, gate), busyOpening({}, names, 45, gate), names, how)
+	end
+end)
+
+test("marks kept: there is no room of its own for drivers whose proof is saved, however many are saved", function()
+	local held = { "Ann Told", "Bea Told", "Cyd Told", "Dot Told", "Eve Told", "Fay Told" }
+	for _, gate in ipairs({ true, false }) do
+		local with, without = busyOpening(held, held, 8, gate), busyOpening({}, held, 8, gate)
+		same(with, without, held, gate and "not listed yet: " or "listed: ")
+		if gate then eq(next(with), nil, "the minute is used up: nobody is asked at once") end
+	end
+end)
+
+-- Whom `turns` table questions of a rider's go to who has heard `others` more drivers. told: the marked one is known from a table. plain: they
+-- have no mark.
+local function tablesAsked(others, turns, told, plain)
+	local w = T.newWorld({ seed = 3 })
+	local r = R.rider(w, ME, { rewrite = R.onLists, packed = true, turn = true })
+	w:splitChannel(r, "lonely")
+	r.W.Mod("Net.Rings").K.MIN_VER = r.W.VERSION
+	T.settle(w)
+	V.hear(w, r, GOLD, { ver = r.W.VERSION, chat = "WHISPER", flag = plain and "" or "1", held = plain and "" or "1" })
+	for i = 1, others do V.hear(w, r, "Near " .. string.char(64 + i) .. "a", { ver = r.W.VERSION, chat = "WHISPER" }) end
+	local TT, key, fb = r.W.Mod("Net.RingTurn").TT, r.W.Key(GOLD), r.W.Mod("Net.Base").fb
+	ok(r.W.drivers[key] and (marks(r)[key] ~= nil and marks(r)[key].held or false) == not plain, "setup: whether they say that they have a mark")
+	if told then r.W.drivers[key] = nil end
+	r.W.UI.Toggle(true)
+	w:advance(1)
+	if told then
+		tableFrom(w, r, T.msgs(w, "Q", ME, "WHISPER")[1].target, { GOLD })
+		w:advance(1)
+		ok(r.W.drivers[key] and r.W.drivers[key].told, "setup: listed from a table")
+	end
+	local n, gold = 0, 0
+	for turn = 0, turns do -- (0: the opening's own)
+		if turn > 0 then
+			TT.asked, TT.last, TT.recheck, TT.turns, TT.nextAt = {}, nil, {}, 0, r.env.GetTime()
+			fb.qSent, fb.qAt, TT.tableQ = {}, {}, {}
+		end
+		local from = turn == 0 and 0 or #T.msgs(w, "Q", ME, "WHISPER")
+		w:advance(2)
+		local qs = T.msgs(w, "Q", ME, "WHISPER")
+		for i = from + 1, #qs do
+			if qs[i].text:find("^Q~%d+~[^~]*~[^~]*~[^~]*~[^~]*~l~") then
+				n = n + 1
+				if qs[i].target == GOLD then gold = gold + 1 end
+			end
+		end
+	end
+	T.clean(w)
+	return n, gold
+end
+
+test("marks reach: a driver with a mark is asked for a table as often as the same driver without one", function()
+	for _, c in ipairs({ { 4, 40 }, { 0, 3 }, { 4, 40, true } }) do
+		local n, gold = V.apart(1, tablesAsked, c[1], c[2], c[3])
+		local n2, gold2 = V.apart(1, tablesAsked, c[1], c[2], c[3], true)
+		local tag = c[1] .. " others" .. (c[3] and ", known from a table" or "") .. ": "
+		ok(n >= 3 and gold >= 1, tag .. "setup: table questions went, some to them: " .. gold .. " of " .. n)
+		eq(gold .. " of " .. n, gold2 .. " of " .. n2, tag .. "with a mark and without")
+	end
+end)
+
+test("marks kept: while the window is open a favourite is asked before their channel row lapses, and stays listed by their own answer; one with the mark lapses like the others", function()
 	for seed = 1, 3 do
 		local w = T.newWorld({ seed = seed })
 		local r = client(w, ME)
@@ -407,7 +520,8 @@ test("marks kept: while the window is open a driver with the mark, and a favouri
 		r.W.db.favs[r.W.Key(FAV)] = true
 		local function say(name, chat) V.hear(w, r, name, { flag = name == GOLD and "1" or "", held = name == GOLD and "1" or "", chat = chat, ver = r.W.VERSION }) end
 		for _, n in ipairs(all) do say(n) end
-		r.W.WhisperRound = function() end -- (the window's own rounds are off here: only the question before the end counts)
+		r.W.WhisperRound = function() end -- (the window's own rounds and table questions are off here: only the question before the end counts)
+		r.W.Mod("Net.Discovery").mapMay = function() return false end
 		local seen, n, off = #T.msgs(w, "Q", ME, "WHISPER"), {}, {}
 		for t = 1, 400 do
 			w:advance(1)
@@ -424,7 +538,8 @@ test("marks kept: while the window is open a driver with the mark, and a favouri
 			end
 		end
 		local tag = "seed " .. seed .. ": "
-		eq(off[GOLD], nil, tag .. "the one with the mark is gone after")
+		ok(off[GOLD] ~= nil, tag .. "the one with the mark goes like everybody (3.0.0)")
+		eq(n[GOLD], nil, tag .. "and is not asked for it")
 		eq(off[FAV], nil, tag .. "the favourite is gone after")
 		ok((n[GOLD] or 0) <= 5 and (n[FAV] or 0) <= 5, tag .. "questions: " .. tostring(n[GOLD]) .. ", " .. tostring(n[FAV]))
 		T.clean(w)
@@ -615,7 +730,7 @@ test("marks asks: a question they answered while their proof could not go out is
 	w:advance(900)
 	eq(r.W.IsHidden(GOLD), false, "never left out meanwhile")
 	local before = asks(w, ME)
-	ok(before >= 2 and before <= 4, "questions in a quarter of an hour: " .. before)
+	ok(before >= 2 and before <= 5, "questions in a quarter of an hour: " .. before) -- (3.0.0: after 65 s and 180 s, NETK.VIG_AGAIN, then further apart)
 	K(d).VIG_PER_MIN = cap
 	local gold
 	for s = 1, 600 do
@@ -637,7 +752,7 @@ local function deaf(r)
 end
 
 -- (the proof for all who wait goes on the driver's own channel name; not every rider hears that one)
-test("marks asks: a rider who did not hear the proof for all who waited asks once more and has it by whisper", function()
+test("marks asks: a rider who did not hear the proof for all who waited asks once more within a minute and has it by whisper", function()
 	local w = T.newWorld()
 	local d = driver(w)
 	local r = client(w, ME)
@@ -649,7 +764,7 @@ test("marks asks: a rider who did not hear the proof for all who waited asks onc
 	Swarm.setWindow(r, true)
 	local others = names(40, 43)
 	local asked, gold
-	for s = 1, 100 do
+	for s = 1, 90 do
 		if not asked and asks(w, ME) >= 1 then
 			asked = s
 			for _, n in ipairs(others) do question(w, d, n) end -- (others ask in the same seconds)
@@ -659,8 +774,7 @@ test("marks asks: a rider who did not hear the proof for all who waited asks onc
 	end
 	ok(asked, "setup: the rider asked")
 	ok(#sent(w, "VG", GOLD, "CHANNEL", from) >= 1, "setup: one proof on the channel for all who waited")
-	-- (2.9.20: was 75; the second question waits until her 60 s for one player are over)
-	ok(gold and gold - asked <= 80, "gold within 80 s of the first question: " .. tostring(gold and gold - asked))
+	ok(gold and gold - asked <= 75, "gold within 75 s of the first question: " .. tostring(gold and gold - asked))
 	eq(asks(w, ME), 2, "one question more, no others")
 	eq(#sent(w, "VG", GOLD, "WHISPER", from), 1, "and one whispered proof: the others had theirs")
 	w:advance(600)
@@ -766,105 +880,37 @@ test("marks releases: riders of 2.9.18 and 2.9.6 beside a new driver, a new ride
 	end
 end)
 
----------------------------------------------------------------------------
--- 6. A game that was started with a Wuber older than 2.9.6 (2.9.21)
----------------------------------------------------------------------------
--- After an update and /reload alone it has not loaded the files that are new since: nobody has a mark there, and all else goes on.
-
-local LATER = { ["Core/Proof.lua"] = true, ["Net/Counts.lua"] = true, ["Net/Vig.lua"] = true, ["Net/ChannelSpread.lua"] = true } -- (2.9.6 to 2.9.9)
-local function halfNew(addon, file, text)
-	if addon == "Wuber" and LATER[(file:gsub("\\", "/"))] then return "" end
-	return text
-end
--- (the clock of the questions keeps its errors to itself: they are counted there, not shown)
-local function noErrors(c, what)
-	local list = c.W.Mod("Net.RingRider").listStats()
-	eq(list.errors, 0, what .. ": errors in the table questions")
-	eq(c.W.Mod("Net.RingList").stats().errors, 0, what .. ": errors in the lists")
-	eq(c.W.Mod("Net.Rings").stats().errors, 0, what .. ": errors in the rings")
-end
-
-test("marks reload: a game started before 2.9.6, updated with /reload alone, goes on asking for tables with an unanswered name of a table in the list", function()
-	for _, whole in ipairs({ true, false }) do
-		local w, how = T.newWorld({ seed = 1 }), whole and "every file: " or "without the new files: "
-		local r = R.rider(w, ME, { rewrite = whole and R.onLists or halfNew, packed = true, turn = true, reach = true })
+-- (3.0.0) Net/Vig.lua came with 2.9.6. After an update from an older one with /reload alone the game has not loaded it: nobody has a mark
+-- there, and everything else goes on.
+test("marks reach: after an update from 2.9.5 with /reload alone, without Net/Vig.lua, the opening, the names of a table and the next turns are asked as ever", function()
+	local names = { "Ann Told", "Bea Told" }
+	for _, gate in ipairs({ true, false }) do
+		local w, how = T.newWorld({ seed = 1 }), gate and "not listed yet: " or "listed: "
+		local r = R.rider(w, ME, { rewrite = R.onLists, packed = true, turn = true, knownFiles = { Wuber = Old.get("2.9.5").known } })
 		w:splitChannel(r, "lonely")
-		r.W.Mod("Net.Rings").K.MIN_VER = r.W.VERSION
+		r.W.Mod("Net.Rings").K.MIN_VER, K(r).REACH_GATE = r.W.VERSION, gate
 		T.settle(w)
-		eq(next(r.W.Mod("Net.Vig")) ~= nil, whole, "setup: Net/Vig.lua")
-		w:addBot(OTHER, { spot = "Ratchet" })
-		w:addBot("Ann Told", { spot = "Ratchet" })
-		V.hear(w, r, OTHER, { ver = r.W.VERSION, chat = "WHISPER" })
-		r.W.UI.Toggle(true)
-		w:advance(3)
-		local stood, asked, before = 0, 0, nil
-		for t = 1, 240 do
-			if t % 30 == 1 then
-				V.hear(w, r, OTHER, { ver = r.W.VERSION, chat = "WHISPER" })
-				tableFrom(w, r, OTHER, { "Ann Told" })
-			end
-			w:advance(1)
-			local d, n = r.W.drivers[r.W.Key("Ann Told")], #T.msgs(w, "Q", ME, "WHISPER")
-			if d and d.told then stood = stood + 1 end
-			if t > 60 then asked = asked + n - (before or n) end
-			before = n
+		eq(next(r.W.Mod("Net.Vig")), nil, "setup: Net/Vig.lua is not loaded")
+		for _, n in ipairs({ GOLD, "Near Aa", "Near Ba" }) do
+			w:addBot(n, { spot = "Ratchet" })
+			V.hear(w, r, n, { ver = r.W.VERSION, chat = "WHISPER", flag = "1", held = "1" })
 		end
-		ok(stood >= 120, how .. "setup: the name stands in the list for " .. stood .. " s")
-		noErrors(r, how)
-		ok(asked >= 4, how .. asked .. " questions in the last three minutes")
-		T.clean(w)
-	end
-end)
-
-local function press(d) d.W.Drive.Button.Refresh() return d:clickOn(d.env.WuberDriveButton) end -- (the big button, where it is drawn)
-
-test("marks reload: a ride asked for, summoned and paid by a rider, then with a driver, whose game was started before 2.9.6", function()
-	for _, side in ipairs({ "rider", "driver" }) do
-		local w = T.newWorld({ seed = 3 })
-		local function files(who) return { rewrite = who == side and halfNew or R.onLists, packed = true, turn = true, reach = true } end
-		local d, r = R.driver(w, T.ANITA, files("driver")), R.rider(w, T.TESTCHAR, files("rider"))
-		for _, n in ipairs({ T.BEA, T.CAL, "Ann Told" }) do w:addBot(n, { spot = "Ratchet" }) end
-		w:group({ T.ANITA, T.BEA, T.CAL })
-		T.settle(w)
-		eq(next((side == "rider" and r or d).W.Mod("Net.Vig")), nil, "setup: Net/Vig.lua is not loaded")
-		r.W.Mod("Net.Rings").K.MIN_VER = r.W.VERSION
-		T.goOnline(d)
+		for _, n in ipairs(names) do w:addBot(n, { spot = "Ratchet" }) end
 		r.W.UI.Toggle(true)
-		w:advance(3)
-		for _ = 1, 3 do tableFrom(w, r, T.ANITA, { "Ann Told" }) w:advance(30) end
-		ok(r.W.drivers[r.W.Key("Ann Told")], side .. ": the name of the table is listed")
-		T.requestVia(r, T.ANITA:lower())
-		for _ = 1, 15 do
-			w:advance(2)
-			if r.W.ride and r.W.ride.state == "portal" then break end
-			local p = d.W.Drive.Plan()
-			if p and p.title and p.title:find("^Summon") then press(d) end
-			if w.ritual and w.ritual.stage == "channel" then w:clickPortal(T.BEA) w:clickPortal(T.CAL) end
+		w:advance(2)
+		local TT, asked = r.W.Mod("Net.RingTurn").TT, T.msgs(w, "Q", ME, "WHISPER")
+		ok(#asked >= 1, how .. "the opening asks")
+		tableFrom(w, r, asked[1].target, names)
+		w:advance(40)
+		for _, n in ipairs(names) do
+			ok(r.W.drivers[r.W.Key(n)], how .. n .. " is listed")
+			ok(#T.msgs(w, "Q", ME, "WHISPER", n) >= 1, how .. n .. " is asked")
 		end
-		eq(r.W.ride and r.W.ride.state, "portal", side .. ": the summon is up")
-		r.W.UI.Toggle(true)
+		local before = #T.msgs(w, "Q", ME, "WHISPER")
+		TT.asked, TT.last, TT.recheck, TT.turns, TT.nextAt = {}, nil, {}, 0, r.env.GetTime()
+		r.W.fallback.qSent, r.W.fallback.qAt, TT.tableQ = {}, {}, {}
 		w:advance(3)
-		r:clickText("Accept summon")
-		w:advance(8)
-		eq(r.W.ride.state, "paying", side .. ": arrived")
-		local fare = r.W.ride.price
-		ok(fare > 0, "setup: a fare")
-		if not r.player.trade then press(d) w:advance(1) end
-		ok(r.player.trade, side .. ": the big button opens the trade")
-		w:typeTradeMoney(r.player, 0, 0, fare)
-		w:advance(0.5)
-		w:tradeAccept(r.player)
-		w:advance(0.5)
-		press(d)
-		w:advance(0.5)
-		if d.player.trade then w:tradeAccept(d) end
-		w:advance(5)
-		eq(r.W.ride.state, "done", side .. ": paid")
-		eq(d.W.Drive.session.rides, 1, side .. ": one ride")
-		eq(d.W.Drive.session.copper, fare, side .. ": the fare once")
-		w:advance(60)
-		noErrors(r, side .. ", the rider")
-		noErrors(d, side .. ", the driver")
+		ok(#T.msgs(w, "Q", ME, "WHISPER") > before, how .. "the next turn asks")
 		T.clean(w)
 	end
 end)

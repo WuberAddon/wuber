@@ -3,7 +3,7 @@
 -- The test READS the locale files (no list of strings): a new or changed string is checked the next run. It fails naming the locale
 -- and the KEY, and why (a character the font lacks, or a letter cut in two that is no valid UTF-8). The failures that exist today are
 -- in tests/localisation/glyph_known_failures.lua: they pass while they fail and go red once fixed (take the line off then).
--- What this cannot prove: the game's own fonts are not on disk, so every coverage set but Inter's is a GUESS (said in the model).
+-- Which letters each font has was read from the font files, the game's own out of the installed client (tools/fonts/game-fonts.py).
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 local root = H.root
@@ -41,19 +41,20 @@ for _, loc in ipairs({ "deDE", "frFR", "esES", "esMX", "ptBR", "ruRU", "koKR", "
 end
 
 -- Planted bad strings: the check must catch each of these (a checker that passes everything would pass the real files too).
-test("glyph coverage: a Hangul syllable outside KS X 1001 is caught on koKR (and one inside is not)", function()
-	local outside = LF.chr(0xBDC1) -- a syllable KS X 1001 leaves out
+test("glyph coverage: a Chinese character is caught on koKR (and every Hangul syllable draws)", function()
+	local outside = LF.chr(0x56FD)
 	local why = LF.problem(FONT.koKR, "\236\149\136\235\133\149 " .. outside)
-	ok(why and why:find("U%+BDC1"), "got " .. tostring(why))
-	eq(LF.problem(FONT.koKR, LF.chr(0xD55C) .. LF.chr(0xAE00)), nil, "the common syllables of KS X 1001 draw")
+	ok(why and why:find("U%+56FD"), "got " .. tostring(why))
+	for cp = 0xAC00, 0xD7A3 do if LF.problem(FONT.koKR, LF.chr(cp)) then error(("U+%04X"):format(cp)) end end
 end)
 
-test("glyph coverage: a traditional-only character is caught on zhCN, a simplified-only one on zhTW", function()
-	local why = LF.problem(FONT.zhCN, "Wuber " .. LF.chr(0x5B78)) -- U+5B78, the traditional form of U+5B66
-	ok(why and why:find("U%+5B78"), "got " .. tostring(why))
+test("glyph coverage: a Hangul syllable is caught on zhCN, a simplified-only character on zhTW", function()
+	local why = LF.problem(FONT.zhCN, "Wuber " .. LF.chr(0xD55C))
+	ok(why and why:find("U%+D55C"), "got " .. tostring(why))
+	eq(LF.problem(FONT.zhCN, LF.chr(0x5B78)), nil, "the traditional form draws on zhCN too (its font has all of GBK)")
 	eq(LF.problem(FONT.zhCN, LF.chr(0x5B66)), nil, "the simplified form draws on zhCN")
 	eq(LF.problem(FONT.zhTW, LF.chr(0x5B78)), nil, "the traditional form draws on zhTW")
-	ok(LF.problem(FONT.zhTW, LF.chr(0x5B66)), "the simplified form is not in the Big5 set")
+	ok(LF.problem(FONT.zhTW, LF.chr(0x5B66)), "the simplified form is not in the font")
 end)
 
 test("glyph coverage: a letter cut in two (not valid UTF-8) is caught, whole or in the middle of a string", function()
@@ -71,8 +72,8 @@ end)
 test("glyph coverage: the real files are checked against the font their locale gets, and a letter outside it is named by locale and key", function()
 	-- the failure message names locale and key: plant a string in a copy of the rows and judge it as the test above does
 	local rows = LF.pack(root, "koKR")
-	rows[#rows + 1] = { "A key added later", "text " .. LF.chr(0xBDC1) }
+	rows[#rows + 1] = { "A key added later", "text " .. LF.chr(0x56FD) }
 	local font, found = LF.wuberFont("koKR", "regular"), nil
 	for _, r in ipairs(rows) do if LF.problem(font, r[2]) and r[1] == "A key added later" then found = r end end
-	ok(found, "a new string with a missing syllable is found by its key")
+	ok(found, "a new string with a missing character is found by its key")
 end)

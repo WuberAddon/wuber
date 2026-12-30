@@ -1,6 +1,7 @@
 -- ChatGPT's 2.6.5 review, the booking items (1, 2, 3, 10, 11): each test is the player's case, run on 2.6.5 and on 2.6.4.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
+local Old = dofile(T.dir .. "/lib/old_ways.lua")
 local test, eq, ok = T.test, T.eq, T.ok
 
 local ANA, BEA = T.ANA, T.BEA
@@ -66,7 +67,7 @@ test("2.6.5 sweep M7: a booking for Ratchet does not ask the other driver who pa
 	T.clean(w)
 end)
 
--- Anita drives one rider at a time; Bob waits in her queue (tests/dec/dec_a_queue_wait_test.lua's set-up).
+-- Anita's group is full with one rider; Bob waits in her queue (tests/dec/dec_a_queue_wait_test.lua's set-up).
 local function queued()
 	local w = T.newWorld()
 	local d = T.driver(w, T.ANITA)
@@ -74,7 +75,7 @@ local function queued()
 	local bob = T.rider(w, T.BOB)
 	T.settle(w)
 	T.goOnline(d)
-	d.W.Drive.SetOpt("oneAtATime", true)
+	Old.oneRide(d)
 	w:advance(2)
 	T.requestVia(testchar, "anita lift")
 	w:advance(8)

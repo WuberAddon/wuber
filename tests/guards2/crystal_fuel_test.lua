@@ -30,7 +30,7 @@ local function label(g, a, what)
 	eq(g.num.wuberText, n ~= nil and tostring(n) or "", what .. ": the number alone, no word")
 end
 
--- guards Wuber/UI/Driver/Draw.lua PaintFuel
+-- guards Wuber/UI/Driver/Build.lua PaintFuel
 test("guards2 b20 crystal 1: PaintFuel shows the shard picture and the number in every state: closed, open, paused (by hand, flight, instance, away, crew), combat, any role; nothing for an unknown count", function()
 	local w = T.newWorld()
 	local chars = {

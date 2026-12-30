@@ -1,11 +1,9 @@
--- Layout scenes for the 2.6.0 taxi ideas (A: the "Sort: Best" chip; B: a Clickers tab row with the Warlock's suggested
--- split; C: the Price and place sheet with what open drivers ask now). Installed by tests/layout/extra_screens.lua at its
+-- Layout scenes for the 2.6.0 taxi ideas (A: the "Sort: Best" chip; C: the Price and place sheet with what open drivers ask now). Installed by tests/layout/extra_screens.lua at its
 -- end (X.install calls this file's install) ONLY while WUBER_LAYOUT_TAXI260=1 is set (the Lab's Auto check and the
 -- button probe gate list every extra scene, so these stay out of the standing sweep, like driverlist_b_screens.lua):
---   WUBER_LAYOUT_TAXI260=1 lua5.1 tools/layout-check.lua --screen home_list_best,clickers_split,sheet_market --locales all
--- (the ids follow the word budget kinds of tests/layout/words.lua: sheet_ and clickers_ are Reading, home_ Working)
+--   WUBER_LAYOUT_TAXI260=1 lua5.1 tools/layout-check.lua --screen home_list_best,sheet_market --locales all
+-- (the ids follow the word budget kinds of tests/layout/words.lua: sheet_ is Reading, home_ Working)
 --   home_list_best        Home's driver list sorted Best: the chip reads "Sort: Best"
---   clickers_split   the Clickers tab: two Warlocks with the longest place, one by clicks, one equal shares
 --   sheet_market     the Price and place sheet: "Open drivers now: lowest, middle, highest" with the widest sums
 --   sheet_market_one the same with one open driver ("One open driver asks ... now")
 -- Returns install(L, W): adds the screens, returns the ids it added.
@@ -46,23 +44,6 @@ function X.install(L, W)
 		if w.UI.RefreshNow then w.UI.RefreshNow() else w.UI.Refresh(true) end
 		return true
 	end)
-
-	if type(W.Clickers) == "table" and W.Clickers.Built and W.Clickers.Built() then
-		local ROWS = {
-			{ key = "wolfgangbert", name = "Wolfgangbert", place = "Feathermoon Stronghold", mapID = 0, need = 2, age = 540,
-				offered = false, split = { rule = "clicks", caster = 40 } },
-			{ key = "annabellette", name = "Annabellette", place = "Feathermoon Stronghold", mapID = 0, need = 1, age = 30,
-				offered = false, split = { rule = "equal" } },
-		}
-		scene("clickers_split", "home", "Clickers tab: two Warlocks asking, each with a suggested split", function(w)
-			shotStub(w.Clickers, "List", function() return ROWS end)
-			if not (w.UI.SelectTab and w.UI.SelectTab("Clickers")) then return "the Clickers tab did not open" end
-			local UB = w.UI.ClickersBoard
-			if not (UB and UB.Board and UB.Board()) then return "no Clickers board" end
-			UB.Update()
-			return true
-		end)
-	end
 
 	local function sheet(lo, mid, hi, n)
 		return function(w)

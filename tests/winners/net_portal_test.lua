@@ -26,15 +26,10 @@ test("breakit Net.Portal: foreign-realm founder in the group stays violet", func
 	w:advance(0.5)
 	r.W.UI.Toggle(true)
 	w:advance(3)
-	-- (design round 4, A) the portal is one still picture (hero.art), tinted gold only for a real founder
-	local hero = r.W.UI.state and r.W.UI.state.screens and r.W.UI.state.screens.found and r.W.UI.state.screens.found.hero
-	ok(hero and hero.art, "Found screen portal picture")
-	eq(T.H.visible(hero.art), true, "foreign-realm founder shows the portal picture on Found screen")
-	eq(hero.gold, false, "foreign-realm founder is not marked gold on Found screen")
-	eq(hero.art:IsDesaturated(), false, "foreign-realm founder's portal is not desaturated (not the gold look)")
-	local wr, _, wb = r.W.Theme.RGB("white")
-	local vr, _, vb = hero.art:GetVertexColor()
-	ok(math.abs(vr - wr) < 0.01 and math.abs(vb - wb) < 0.01, "foreign-realm founder's portal keeps the picture's own (violet) colours, not the gold token")
+	-- (3.0.0) the portal has one colour for all its parts: the theme's own, or gold for a real founder
+	local s = r.W.UI.state and r.W.UI.state.screens and r.W.UI.state.screens.found
+	ok(s and s.portal and T.H.visible(s.portal), "foreign-realm founder shows the portal on Found screen")
+	eq(s.portal.role, "accent", "foreign-realm founder's portal has the theme's colour, not gold")
 	eq(r.texturePaths["Interface\\AddOns\\Wuber\\Media\\fx\\portal_open_gold"], nil, "foreign-realm founder plays no gold portal effect")
 	T.clean(w)
 end)

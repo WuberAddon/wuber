@@ -13,7 +13,7 @@ local KEYS = {
 	-- Home (the empty list), Cards (a driver's card), Confirm (the booking card), Booking (the fly-or-summon dial)
 	"No drivers online", "Tell me when a driver opens", "More", "Ping drivers", "Why can't I see anyone?", "Fly", "Summon", "Favourite",
 	-- ListBar (its words sit in a table the file fills as it loads)
-	"Sort: Price", "Drivers set their own price and note. Wuber can't check them.",
+	"Sort: Best", "Drivers set their own price and note.",
 	-- Confirm's waiting screen, Done (a cancelled ride)
 	"Finding your driver", "Cancel request", "Ride cancelled",
 	-- Trips
@@ -45,7 +45,9 @@ local function germanRider(w, name)
 end
 
 local function shows(r, text)
-	return #r:findText(text, false, true) > 0
+	if #r:findText(text, false, true) > 0 then return true end
+	for _, t in ipairs(r:visibleTexts()) do if t:gsub("\n", " "):find(text, 1, true) then return true end end -- (words on two lines)
+	return false
 end
 
 local function seen(r)
@@ -64,9 +66,9 @@ test("locale rider: Home's empty list reads the client's language (title, Tell m
 	ok(shows(r, "[de] No drivers online"), "the empty title is translated (" .. seen(r) .. ")")
 	ok(shows(r, "[de] Tell me when a driver opens"), "the main button is translated")
 	ok(shows(r, "[de] More"), "the More link is translated")
-	r:scrollIntoView(r.W.UI.state.screens.home.empty.more)
+	r:scrollIntoView(r.W.UI.state.screens.home.parts.more.link)
 	w:advance(0.5)
-	r:clickOn(r.W.UI.state.screens.home.empty.more)
+	r:clickOn(r.W.UI.state.screens.home.parts.more.link)
 	w:advance(0.5)
 	ok(shows(r, "[de] Ping drivers"), "the Ping drivers button is translated")
 	ok(shows(r, "[de] Why can't I see anyone?"), "the Why button is translated")
@@ -85,8 +87,8 @@ test("locale rider: the list bar, the booking card and its dial read the client'
 	w:advance(3)
 	r.W.UI.Show("home")
 	w:advance(2)
-	ok(shows(r, "[de] Sort: Price"), "the list bar's sort pill is translated (" .. seen(r) .. ")")
-	ok(shows(r, "[de] Drivers set their own price and note. Wuber can't check them."), "the list bar's line is translated")
+	ok(shows(r, "[de] Sort: Best"), "the list bar's sort pill is translated (" .. seen(r) .. ")")
+	ok(shows(r, "[de] Drivers set their own price and note."), "the list bar's line is translated")
 	T.openConfirm(r, "anita lift")
 	ok(shows(r, "[de] Favourite"), "the heart's word is translated (" .. seen(r) .. ")")
 	ok(shows(r, "[de] Fly") and shows(r, "[de] Summon"), "the dial's two ends are translated")

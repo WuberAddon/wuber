@@ -100,10 +100,10 @@ test("f6 english 3: no per-site cure is left in Wuber/: no wuberSpare, no UI.Fit
 	eq(#bad, 0, table.concat(bad, "\n  "))
 end)
 
-test("f6 english 4: the text fit known list only shrinks: 93 lines at most, its header says so, and its lines are 2.6.1 work", function()
+test("f6 english 4: the text fit known list only shrinks: 32 lines at most, its header says so, and its lines are 2.6.1 work", function()
 	-- (2.6.0) the list held 1101 lines before text fit group 6; this is the most it may ever hold again. Never raise it: a fix that
 	-- empties lines lowers it in the same pull request.
-	local MOST = 93
+	local MOST = 32
 	local K = dofile(H.root .. "/tests/locale/fit_known.lua")
 	local n = 0
 	for _, part in ipairs({ "sweep", "slots" }) do
@@ -143,93 +143,5 @@ test("f6 english 5: tools/check.lua's text fit ratchets hold today's counts and 
 	eq(h2 + t2, 0, "comments count nothing")
 end)
 
--- (review of the pull request) the fare's own row under the strip (Build.lua layStatus) is planned once a paint from the words'
--- widths alone (planStatus; tests/look260/f6_status_plan_test.lua has the plan's own tests): at the width where it moves and a
--- pixel each side, in English and German, a pass returns, moves the row at most once, and a second pass leaves the row where
--- the first put it. A fresh strip here is one with no plan from a paint before (v.statusPlan).
-local function ownRow(v) return v.statusPlan ~= nil and v.statusPlan.fareRow == true end
-local function statusClient(locale)
-	local w = T.newWorld()
-	local opts = { spot = "Ratchet", class = "WARLOCK", shards = 20 }
-	if locale then opts.locale, opts.languageOn = locale, true end
-	local c = w:addClient("Anita", opts)
-	T.openDrive(c)
-	c.W.UI.ShowDrive("console")
-	w:advance(2)
-	return w, c, c.W.Driver.ui.console
-end
-
-for _, locale in ipairs({ false, "deDE" }) do
-	local name = locale or "enUS"
-	test("f6 english 6: the strip's fare row is decided once a pass and does not flip at the boundary width or a pixel each side (" .. name .. ")", function()
-		local w, c, v = statusClient(locale)
-		local W = c.W
-		local layStatus = W.Mod("UI.Driver.Build").layStatus
-		eq(type(layStatus), "function", "Build.layStatus is shared")
-		ok(v and v.status and v.status.fuel and v.fare and v.fare.text, "the strip, its shard count and its fare are built")
-		if type(layStatus) ~= "function" or not (v and v.status and v.status.fuel and v.fare) then T.clean(w) return end
-		local fuel, fare = v.status.fuel, v.fare
-		-- (2.9.1) the Part-time clock is on this line now; this test is about the fare's row alone, at the room it was sized
-		-- for, so the clock is put away (drive_status_compact_291_test has the clock's own place on the line)
-		if v.clock then v.clock:Hide() end
-		-- no refresh between looks: the fare's words are the long ones set here, the room is the shard count's width (1 px a step)
-		local place = "Feathermoon Stronghold"
-		fare.text:SetText(W.Lf("%s to %s", "50s", place))
-		local moves = 0
-		local orig = fare.ClearAllPoints
-		fare.ClearAllPoints = function(self, ...) moves = moves + 1 return orig(self, ...) end
-		local function look(fuelW)
-			fuel.w = fuelW
-			moves = 0
-			local done, err = pcall(layStatus, v)
-			local first, firstMoves = ownRow(v), moves
-			moves = 0
-			local done2, err2 = pcall(layStatus, v)
-			return done and done2, tostring(err or err2 or ""), first, ownRow(v), firstMoves, moves
-		end
-		local function check(fuelW, where)
-			local done, err, first, second, m1, m2 = look(fuelW)
-			ok(done, where .. " fuel " .. fuelW .. ": the layout returned (" .. err .. ")")
-			eq(second, first, where .. " fuel " .. fuelW .. ": the fare row after the second pass is the one after the first")
-			ok(m1 <= 1, where .. " fuel " .. fuelW .. ": the first pass placed the fare " .. m1 .. " times")
-			ok(m2 <= 1, where .. " fuel " .. fuelW .. ": the second pass placed the fare " .. m2 .. " times")
-			return first
-		end
-		-- the width at which a fresh strip first sends the fare to its own row
-		local boundary
-		for width = 0, 320 do
-			v.statusPlan = nil
-			local done, _, first = look(width)
-			if done and first then boundary = width break end
-		end
-		ok(boundary ~= nil, name .. ": setup: the long fare needs a row of its own at some shard width")
-		if boundary then
-			-- a pixel each side, from a fresh strip and walking along (up, down, up) without resetting it
-			for _, width in ipairs({ boundary - 1, boundary, boundary + 1 }) do
-				v.statusPlan = nil
-				check(width, name .. " fresh")
-			end
-			-- the row is a matter of the width alone: walking back and forth, each width has the row it had fresh
-			local want = { [boundary - 1] = false, [boundary] = true, [boundary + 1] = true }
-			for _, width in ipairs({ boundary - 1, boundary, boundary + 1, boundary, boundary - 1, boundary, boundary + 1 }) do
-				eq(check(width, name .. " walking"), want[width], name .. " walking, fuel " .. width .. ": the row a fresh strip has at this width, whichever way it was reached")
-			end
-			-- a sweep over every width, up and then down, never changes the row more than once each way
-			v.statusPlan = nil
-			local function sweep(from, to, step)
-				local last, changes = ownRow(v), 0
-				for width = from, to, step do
-					local row = check(width, name .. " sweep")
-					if row ~= last then changes = changes + 1 last = row end
-				end
-				return changes
-			end
-			local up = sweep(0, boundary + 40, 1)
-			local down = sweep(boundary + 40, 0, -1)
-			ok(up <= 1, name .. ": widening the row's load changed the fare row " .. up .. " times")
-			ok(down <= 1, name .. ": narrowing it changed the fare row " .. down .. " times")
-		end
-		fare.ClearAllPoints = orig
-		T.clean(w)
-	end)
-end
+-- (3.0.0) "f6 english 6", the fare's own row under the strip, went with that row: the line stays one line at every width
+-- (tests/v3_slots_console/line_test.lua: the ladder at each boundary, and the same line whatever stood before).

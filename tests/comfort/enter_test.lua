@@ -24,6 +24,10 @@ local function sheetWorld()
 	w:advance(1)
 	ok(W.Driver.ShowSheet("sheet"), "control: the price sheet opens")
 	w:advance(1)
+	-- (3.0.0: the boxes for a place are made when the driver first chooses one)
+	local where = W.UI.drive.screens.sheet.where
+	a:clickOn(where.buttons[2])
+	w:advance(1)
 	return w, a, W
 end
 
@@ -41,7 +45,7 @@ end)
 test("comfort.enter: Enter in the Also called box saves the sheet like Save", function()
 	local w, a, W = sheetWorld()
 	local D = W.Driver
-	local box = boxByHint(a, "uc, under city")
+	local box = boxByHint(a, "Other names for this place")
 	ok(box, "control: the box exists")
 	a:type(box, "rat, ratchet", true)
 	w:advance(1)

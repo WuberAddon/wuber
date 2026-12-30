@@ -68,6 +68,7 @@ The zip holds the folder `Wuber/` only. These stay in the repository and never g
    A dry run for any release: Actions, `addon-hosts`, "Run workflow", the tag, "Dry run" ticked: every check and version look-up, nothing sent. Unticked, it uploads that release to the sites chosen in "Sites" (for example only `wago` after setting Wago up), so never untick it for a site that already has the release.
 3. Paste `release/curseforge-page.html` on CurseForge if the page changed (the page text is not uploaded by the workflow).
 4. Check the CurseForge page (https://www.curseforge.com/wow/addons/wuber) links to this repository and that the download installs. Every release's player text (the GitHub release body, the changelog box text and the warm draft) ends with a link to that page; `tools/release-body.py` and `tools/release-warm.py` add it and `tools/release.sh` stops if it is missing.
+5. If the release added or removed a code file, add its pack to the /reload proof in the next pull request: `python tools/reload-pack.py --add <x.y.z>` and the steps in `docs/RELOAD-PROOF.md`, "Adding a release". Until then the hosted checks name the missing pack, and the next release branch fails on it.
 
 ## Placeholders to fill before publishing
 - `docs/curseforge-page.md`, the block marked SOURCE-LINK-PLACEHOLDER: replace it with the link to the new public repository (source code and bug reports) once the maintainer has made it. The old repository is private, so no link to it goes on the page. Do not publish the page while the marked line is still there.

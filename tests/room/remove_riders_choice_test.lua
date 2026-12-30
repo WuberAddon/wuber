@@ -126,14 +126,14 @@ test("17e: Off never uninvites in step 3 even when kickNow is true or group is f
 	T.clean(w)
 end)
 
-test("17e: saved kickAfter = true with no kickNow shows When full in Settings", function()
+test("17e: saved kickAfter = true with no kickNow shows At once in Settings (3.0.0)", function()
 	local w, a, DR = makeDriver({
 		saved = { Wuber = { drive = { opts = { kickAfter = true } } } }
 	})
 	local st = openDriving(w, a)
 	local seg = st.controls["drive.kickAfter"]
 	ok(seg and seg.buttons and #seg.buttons == 3, "drive.kickAfter is a 3-way segmented control")
-	eq(seg.value, "full", "saved kickAfter=true without kickNow selects When full")
+	eq(seg.value, "now", "saved kickAfter=true without kickNow selects the default, At once")
 	eq(seg.buttons[1].label:GetText(), "At once", "first segment is At once")
 	eq(seg.buttons[2].label:GetText(), "When full", "second segment is When full")
 	eq(seg.buttons[3].label:GetText(), "Off", "third segment is Off")
@@ -145,7 +145,11 @@ test("17e: clicking the three real segments sets, saves, and sends one CFG per c
 	local st = openDriving(w, a)
 	local seg = st.controls["drive.kickAfter"]
 	ok(seg and seg.buttons and #seg.buttons == 3, "3-way segmented control exists")
-	eq(seg.value, "full", "starts on When full")
+	eq(seg.value, "now", "starts on At once (3.0.0)")
+	a:scrollIntoView(seg)
+	a:clickOn(seg.buttons[2])
+	w:advance(0.5)
+	eq(seg.value, "full", "control: on When full before the clicks are counted")
 
 	local cfgCount = 0
 	local origSend = DR.SendConfig

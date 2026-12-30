@@ -1,6 +1,8 @@
 -- 2.9.6: two Warlocks in one group who are each the captain of their own crew. One window has the "Summon" button: the one of the
 -- Warlock who leads, who said so (DR.LeadCasts in Drive.Service). The other window's settings stay its own. When the leader's window
 -- can't summon, is closed, offline or somewhere else, or in any doubt, the other one keeps its button: two are better than none.
+-- (3.0.0) That holds while both choose who summons (Settings, Advanced: "Choose who summons"), which these cases switch on. Off, as it
+-- is by default, both have the button and whoever presses it casts: the last cases (o.everyone).
 -- Loaded by tests/run.lua with its helper table T; lua tests/run.lua "296 two captains"
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
@@ -19,6 +21,7 @@ local function no295(what)
 end
 
 -- Ana leads the group, Bea is in it, Cal and Bob click (no Wuber). o.a, o.b: "old" is Wuber 2.9.5; o.riders: who is in the group too.
+-- o.everyone: "Choose who summons" stays off.
 local function two(o)
 	o = o or {}
 	local w, c = H.NewWorld({}), {}
@@ -36,7 +39,12 @@ local function two(o)
 	w:advance(3)
 	for _, n in ipairs({ ANA, BEA }) do
 		ok(c[n].W.Drive.SetOpen(true), "setup: " .. n .. " opens")
-		c[n].W.Drive.SetOpt("takeNextRider", true)
+		c[n].W.Drive.SetOpt("takeNextRider", true) -- (2.9.5 has a setting for it; version 3 always does)
+		if not o.everyone and c[n].W.Drive.ChoosesCaster then
+			c[n].W.Drive.SetOpt("chooseCaster", true)
+			c[n].W.Char().summoners = {}
+			c[n].W.Drive.SetCaster("") -- (the driver themselves, as in 2.9)
+		end
 	end
 	w:advance(15)
 	for _, n in ipairs(o.riders or { DAN }) do
@@ -67,7 +75,7 @@ end
 test("296 two captains: the leader's window has the button, the other one names them; its settings stay its own", function()
 	local w, c, A, B = two()
 	eq(has(c, DAN), "Ana", "one window" .. seen(c))
-	eq(B.Plan().title, "Ana Smith summons Dan", "Bea's")
+	eq(B.Plan().title, "Ana Smith's turn: Dan", "Bea's")
 	eq(B.Payee(DAN), key(ANA), "and who is paid is the same in both")
 	eq(A.Payee(DAN), key(ANA))
 	eq(B.char().caster or "", "", "Bea's own choice of a summoner")
@@ -185,5 +193,42 @@ test("296 two captains: Bea chose \"whoever clicks\" herself: her own choice sta
 	B.SetCaster("")
 	w:advance(1)
 	eq(has(c, DAN), "Ana", "and back to the default" .. seen(c))
+	T.clean(w)
+end)
+
+test("296 two captains: 3.0.0, nobody chooses: both have the button, also beside 2.9.5, whoever leads and when one of them stops", function()
+	local pairsOf = { {} }
+	if not no295("3.0.0 beside it") then pairsOf = { {}, { a = "old" }, { b = "old" } } end
+	for _, p in ipairs(pairsOf) do
+		local tag = p.a and "Ana on 2.9.5, " or p.b and "Bea on 2.9.5, " or ""
+		p.everyone = true
+		local w, c = two(p)
+		-- (a 2.9.5 window that does not lead goes by its own rule: it may name the leader)
+		local function both() local h = has(c, DAN) return h == "Ana+Bea" or p.a and h == "Bea" or p.b and h == "Ana" end
+		ok(both(), tag .. "both" .. seen(c))
+		for _, step in ipairs({ { ANA, BEA }, { BEA, ANA } }) do
+			lead(w, c, step[1], step[2])
+			for i = 1, 20 do ok(has(c, DAN) ~= "", tag .. step[2] .. " leads, +" .. i * 0.5 .. " s: somebody has it" .. seen(c)) w:advance(0.5) end
+			ok(both(), tag .. step[2] .. " leads" .. seen(c))
+		end
+		w:logout(c[ANA])
+		w:advance(3)
+		eq(has(c, DAN), "Bea", tag .. "Ana logs off" .. seen(c))
+		T.clean(w)
+	end
+end)
+
+test("296 two captains: 3.0.0, nobody chooses: one casts, the other goes on with the next rider, never the same", function()
+	local w, c, A, B = two({ riders = { DAN, EVE }, everyone = true })
+	A.Do("ADD", EVE)
+	w:advance(1)
+	eq(has(c, DAN), "Ana+Bea", "setup: Dan is next in both" .. seen(c))
+	B.Button.Refresh()
+	c[BEA]:clickOn(c[BEA].env.WuberDriveButton)
+	w:advance(2)
+	eq(B.customers[key(DAN)].state, "summoning", "Bea casts, and she does not lead")
+	eq(A.customers[key(DAN)].caster, key(BEA), "Ana's window knows")
+	eq(has(c, DAN), "", "nobody is offered Dan any more" .. seen(c))
+	eq(has(c, EVE), "Ana", "Ana takes Eve" .. seen(c))
 	T.clean(w)
 end)

@@ -14,8 +14,6 @@ function X.install(L, W)
 	local QS, TP = W.UI.QuickSetup, W.UI.ThemePicker
 	-- the scenes before these in a sweep may leave Help or Settings over Home (the Send feedback sheet does): Home alone
 	local function homeAlone(w)
-		local okN, News = pcall(w.Mod, "UI.WhatsNew") -- (and the What's new card an earlier screen put up, as realm_type_screens' stage)
-		if okN and type(News) == "table" and type(News.Hide) == "function" then pcall(News.Hide) end
 		if type(w.UI.CloseHelp) == "function" then pcall(w.UI.CloseHelp, true) end
 		if type(w.UI.CloseSettings) == "function" then pcall(w.UI.CloseSettings, true) end
 	end
@@ -26,17 +24,20 @@ function X.install(L, W)
 		if type(reset) == "function" then return reset(w, ...) end
 	end
 	if type(QS) == "table" and type(QS.Open) == "function" then
-		L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "living_quick_setup", side = "rider", unfold = true,
-			title = "Rider home with the Quick Setup card: skins, motion level and colourblind-safe palette",
-			run = function(w)
-				local r = base.run(w)
-				if r ~= true then return r end
-				homeAlone(w)
-				w.UI.QuickSetup.Open()
-				if not w.UI.QuickSetup.IsShown() then return "the Quick Setup card did not open" end
-				return true
-			end }
-		added[#added + 1] = "living_quick_setup"
+		-- (3.0.0) the card has four short steps: a scene for each
+		for _, one in ipairs({ { "", "looks", "the look" }, { "_theme", "theme", "the theme" }, { "_skins", "skins", "a living skin" }, { "_motion", "motion", "motion level and colourblind-safe palette" } }) do
+			L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "living_quick_setup" .. one[1], side = "rider", unfold = true,
+				title = "Rider home with the Quick Setup card: " .. one[3],
+				run = function(w)
+					local r = base.run(w)
+					if r ~= true then return r end
+					homeAlone(w)
+					w.UI.QuickSetup.Open(one[2])
+					if not w.UI.QuickSetup.IsShown() then return "the Quick Setup card did not open" end
+					return true
+				end }
+			added[#added + 1] = "living_quick_setup" .. one[1]
+		end
 	end
 	if type(TP) == "table" and type(TP.RunTest) == "function" then
 		L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "living_showcase", side = "rider", unfold = true,
@@ -58,17 +59,14 @@ function X.install(L, W)
 	for _, s in ipairs(L.PHOTO_SCREENS) do if s.id == "settings" then setBase = s end end
 	if setBase and type(setBase.run) == "function" and type(TP) == "table" and type(TP.PreviewHost) == "function" then
 		L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "settings_living_skins", side = "settings",
-			title = "Settings: This window at Living skins: the skin previews, particle intensity, colourblind-safe palette and the showcase button",
+			title = "Settings: Look and size at Living skins: the skin previews, particle intensity and colourblind-safe palette",
 			run = function(w)
 				local r = setBase.run(w)
 				if r ~= true then return r end
-				local okN, News = pcall(w.Mod, "UI.WhatsNew")
-				if okN and type(News) == "table" and type(News.Hide) == "function" then pcall(News.Hide) end
 				w.UI.OpenSettings("window")
 				local st = w.UI.settings
 				local host = w.UI.ThemePicker.PreviewHost()
-				-- from the Theme row down: Theme, Effects and the Living skins previews under them
-				local row = (st and st.themeRow) or (host and host:GetParent())
+				local row = host and st and st.controls.skins and st.controls.skins.row
 				if not (st and st.content and st.clip and row and host) then return "no Living skins row in Settings" end
 				local cTop, rTop = tonumber(st.content:GetTop()), tonumber(row:GetTop())
 				if not (cTop and rTop) then return "the Living skins row has no place yet" end
@@ -79,6 +77,25 @@ function X.install(L, W)
 				return true
 			end }
 		added[#added + 1] = "settings_living_skins"
+		-- (3.0.0) the page is longer: the themes, and Size, are screens of their own
+		for _, one in ipairs({ { "settings_window_themes", "theme", "the themes" }, { "settings_window_effects", "sizeChoice", "the size" } }) do
+			L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = one[1], side = "settings", title = "Settings: Look and size at " .. one[3],
+				run = function(w)
+					local r = setBase.run(w)
+					if r ~= true then return r end
+					w.UI.OpenSettings("window")
+					local st = w.UI.settings
+					local row = st and st.controls and st.controls[one[2]] and st.controls[one[2]].row
+					local cTop, rTop = st and tonumber(st.content:GetTop()), row and tonumber(row:GetTop())
+					if not (cTop and rTop) then return "no such row in Settings: " .. one[2] end
+					st.scrollTarget = math.max(st.scrollMin or 0, math.min(st.scrollMax or 0, cTop - rTop - 8))
+					st.scroll = st.scrollTarget
+					st.content:ClearAllPoints()
+					st.content:SetPoint("TOPLEFT", st.clip, "TOPLEFT", 0, st.scroll)
+					return true
+				end }
+			added[#added + 1] = one[1]
+		end
 	end
 	-- (2.9.1) Settings > This window under a living skin (Arcane Plasma), scrolled to the Glass slider: its name and the
 	-- slider only (no line of explaining text), between Particle intensity and the colourblind-safe switch. The look is
@@ -96,12 +113,10 @@ function X.install(L, W)
 			if type(reset2) == "function" then return reset2(w, ...) end
 		end
 		L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "settings_living_glass", side = "settings",
-			title = "Settings: This window under a living skin, at the Glass slider (0 to 40 percent)",
+			title = "Settings: Look and size under a living skin, at the Glass slider (0 to 40 percent)",
 			run = function(w)
 				local r = setBase.run(w)
 				if r ~= true then return r end
-				local okN, News = pcall(w.Mod, "UI.WhatsNew")
-				if okN and type(News) == "table" and type(News.Hide) == "function" then pcall(News.Hide) end
 				if savedTheme == nil then
 					savedTheme = type(w.Theme.ThemeId) == "function" and w.Theme.ThemeId() or "classic"
 					savedGlass = type(w.Theme.GlassSetting) == "function" and w.Theme.GlassSetting() or 20

@@ -1,6 +1,6 @@
--- Round 25 follow-up (group A), changed in Design 2: the login tip is a sheet over Home's page, folded and unfolded, at
--- UI scales 0.64, 1 and 1.4, with drivers listed and with none. Home no longer gives way to it (the page behind
--- dims and the sheet takes the clicks), so the old "clear of every row and button" check became: Home is whole behind it.
+-- Round 25 follow-up (group A), changed in 3.0.0: the login tip is a card beside the window, folded and unfolded, at
+-- UI scales 0.64, 1 and 1.4, with drivers listed and with none. Home does not give way to it and is not dimmed; where the card lies over
+-- the window (one the player asked for, no room beside it) it takes the clicks itself and lies over no button that asks.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
@@ -40,12 +40,8 @@ local function others(c, W, card)
 		if f and f.IsShown and H.visible(f) then out[#out + 1] = { f = f, what = what } end
 	end
 	for k, r in pairs(W.Mod("UI.Kit").ui.cards or {}) do add(r, "row " .. tostring(k)) end
-	local e = home.empty
-	if e then
-		for _, k in ipairs({ "ping", "watch", "bountyGo", "why", "own", "title", "sub" }) do add(e[k], "empty " .. k) end
-	end
-	add(home.usualNote, "usual note")
-	add(home.usual, "usual card")
+	for id, part in pairs(home.parts or {}) do add(part, "part " .. id) end
+	add(home.main, "main button")
 	for name, f in pairs(c.env) do
 		if type(name) == "string" and name:find("^Wuber") and type(f) == "table" and f ~= card and f.GetObjectType
 			and (name:find("Button") or name:find("Secure") or name:find("Go") or name:find("Book")) then
@@ -55,7 +51,7 @@ local function others(c, W, card)
 	return out
 end
 
-test("r25 T1 follow-up: the tip sheet covers Home's page, which stays whole and dimmed behind it", function()
+test("r25 T1 follow-up: Home stays whole while the tip is up, and the tip lies over no button that asks", function()
 	for _, withDriver in ipairs({ false, true }) do
 		for _, sc in ipairs({ 0.64, 1, 1.4 }) do
 			for _, wide in ipairs({ false, true }) do
@@ -71,11 +67,14 @@ test("r25 T1 follow-up: the tip sheet covers Home's page, which stays whole and 
 				local rows = 0
 				for _, r in pairs(W.Mod("UI.Kit").ui.cards or {}) do if H.visible(r) then rows = rows + 1 end end
 				ok((rows > 0) == withDriver, "rows listed only when a driver is online (" .. rows .. ")" .. tag)
-				ok(card.sheet.dim and card.sheet.dim:GetAlpha() > 0, "the page behind is dimmed" .. tag)
-				ok(card.sheet:IsMouseEnabled(), "the sheet takes the clicks" .. tag)
-				local e = W.Mod("UI.Window").screens.home.empty
-				if not withDriver and e and e.watch then
-					ok(H.visible(e.watch), "Home's empty state stays where it was (no give-way)" .. tag)
+				eq(W.Mod("UI.Coach").StandsOn(card, true), nil, "over no button that asks, pays or summons" .. tag)
+				ok(card:IsMouseEnabled(), "the card takes the clicks" .. tag)
+				if not wide then
+					for _, o in ipairs(others(c, W, card)) do ok(not overlaps(H.rect(card), H.rect(o.f)), "clear of " .. o.what .. tag) end
+				end
+				local home = W.Mod("UI.Window").screens.home
+				if not withDriver then
+					ok(H.visible(home.parts.empty) and H.visible(home.main), "Home's empty state stays where it was (no give-way)" .. tag)
 				end
 				Mod.Hide()
 				w:advance(1)

@@ -158,31 +158,6 @@ return function(Hunt)
 		end,
 	}
 
-	-- 4. Rows: GiveRaincheck on ineligible row warns and returns false
-	promise{
-		id = "b5rows.row_give_raincheck_ineligible",
-		area = "Rows",
-		text = "Offering a raincheck for a ride that is not an eligible failed paid ride warns the driver and returns false.",
-		source = "Wuber/UI/Driver/Rows.lua:237-260",
-		kind = "scenario",
-		when = function(sit) return isDriverRole(sit) and sit.ride ~= "summoning" end,
-		check = function(ctx)
-			local D = ctx.W.Driver
-			if not D or not D.GiveRaincheck then ctx:cannot("no D.GiveRaincheck") end
-			if ctx.W.UI.ToastShowing and ctx.W.UI.ToastShowing() then ctx:advance(9.0) end
-			local ok = D.GiveRaincheck({ name = "Bob-TestRealm", state = "joined" })
-			ctx:advance(0.3)
-			local warned = hasText(ctx, "No raincheck for this ride", true)
-			ctx:advance(4.5)
-			if ok then
-				ctx:fail("D.GiveRaincheck returned true for an ineligible row.", tostring(ok))
-			end
-			if not warned then
-				ctx:fail("D.GiveRaincheck on an ineligible row did not show the warning toast.", seen(ctx))
-			end
-		end,
-	}
-
 	-- 5. Rows: ToggleGetApp queues and cancels Get Wuber for a live chat rider
 	promise{
 		id = "b5rows.row_toggle_get_app",
@@ -270,11 +245,11 @@ return function(Hunt)
 		end,
 	}
 
-	-- 8. Crew: Fair split segmented control toggles Equal and hides Casters' part
+	-- 8. Crew: Fair split segmented control toggles Equal and hides Warlocks' part
 	promise{
 		id = "b5rows.crew_split_rule_and_slider",
 		area = "Crew",
-		text = "In Advanced mode on the Crew screen, switching Fair split to 'Equal' hides the 'Casters' part' slider, and 'By clicks' shows it.",
+		text = "In Advanced mode on the Crew screen, switching Fair split to 'Equal' hides the 'Warlocks' part' slider, and 'By clicks' shows it.",
 		source = "Wuber/UI/Driver/Crew.lua:220-247,346-366",
 		kind = "scenario",
 		needs = { advanced = "on" },
@@ -285,7 +260,7 @@ return function(Hunt)
 			end
 			openCrew(ctx)
 			local s = ctx.W.Driver.ui and ctx.W.Driver.ui.screens and ctx.W.Driver.ui.screens.crew
-			if not s or not s.cutSeg or not s.cutCasterRow then ctx:cannot("no split controls on Crew screen") end
+			if not s or not s.split.seg or not s.split.slider then ctx:cannot("no split controls on Crew screen") end
 			local oldRule = ctx.W.Drive and ctx.W.Drive.opts and ctx.W.Drive.opts().cutRule
 			local eqBtn = ctx.me:button("Equal")
 			local bcBtn = ctx.me:button("By clicks")
@@ -294,19 +269,19 @@ return function(Hunt)
 			end
 			ctx.me:clickOn(eqBtn)
 			ctx:advance(0.4)
-			local hiddenOnEqual = not ctx:visible(s.cutCasterRow)
+			local hiddenOnEqual = not ctx:visible(s.split.slider.holder)
 			ctx.me:clickOn(bcBtn)
 			ctx:advance(0.4)
-			local shownOnClicks = ctx:visible(s.cutCasterRow)
+			local shownOnClicks = ctx:visible(s.split.slider.holder)
 			if oldRule and ctx.W.Drive and ctx.W.Drive.SetOpt then
 				ctx.W.Drive.SetOpt("cutRule", oldRule)
 				s.update()
 			end
 			if not hiddenOnEqual then
-				ctx:fail("Switching Fair split to 'Equal' did not hide the 'Casters' part' slider.", seen(ctx))
+				ctx:fail("Switching Fair split to 'Equal' did not hide the 'Warlocks' part' slider.", seen(ctx))
 			end
 			if not shownOnClicks then
-				ctx:fail("Switching Fair split to 'By clicks' did not show the 'Casters' part' slider.", seen(ctx))
+				ctx:fail("Switching Fair split to 'By clicks' did not show the 'Warlocks' part' slider.", seen(ctx))
 			end
 		end,
 	}
@@ -352,7 +327,7 @@ return function(Hunt)
 			local s = ctx.W.Driver.ui and ctx.W.Driver.ui.screens and ctx.W.Driver.ui.screens.crew
 			if not s or not s.leave or not ctx:visible(s.leave) then ctx:na("Leave this crew button not visible") end
 			ctx.me:clickOn(s.leave)
-			ctx:advance(0.3)
+			ctx:advance(0.5) -- (sooner it would be a double click)
 			local label1 = s.leave.label and s.leave.label:GetText()
 			local stillMember = DR.IsCaptain and DR.IsCaptain() == false and ctx.W.Driver.ui.screen == "crew"
 			if label1 ~= "Click again to leave" or not stillMember then

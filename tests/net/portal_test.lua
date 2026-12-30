@@ -109,11 +109,11 @@ test("net.portal: no G to an old rider (no R field 6) or a 2.2 one; the R of a 2
 		eq(#gs(w), 0, "no G sent")
 	end
 	-- a rider saying 2.2.9 in field 6
-	w:inject(BOB, "R~1~AbCdEf~Ratchet~5000~0~1~2.2.9", "WHISPER", d)
+	w:inject(BOB, "R~1~AbCdEf~Ratchet~10000~0~1~2.2.9", "WHISPER", d)
 	w:advance(1)
 	eq(d.W.SendRitual("AbCdEf", BOB, "c", 0, 2, ANITA, 0), false, "2.2.9: no G")
 	-- a 2.3.1 rider: yes
-	w:inject(T.CAL, "R~1~XyZxyZ~Ratchet~5000~0~1~2.3.1", "WHISPER", d)
+	w:inject(T.CAL, "R~1~XyZxyZ~Ratchet~10000~0~1~2.3.1", "WHISPER", d)
 	w:advance(1)
 	eq(d.W.SendRitual("XyZxyZ", T.CAL, "c", 0, 2, ANITA, 0), true, "2.3.1: G")
 	eq(d.W.SendRitual("XyZxyZ", BOB, "c", 0, 2, ANITA, 0), false, "never to another rider under that ride id")

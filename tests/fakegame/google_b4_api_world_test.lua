@@ -12,7 +12,7 @@ local VALID_EVIDENCE = {
 
 test("b4 api world: ledger schema, honest evidence, and fake-game conformance", function()
 	local rows = assert(dofile(LEDGER_PATH))
-	ok(type(rows) == "table" and #rows == 114, "ledger has 114 rows")
+	ok(type(rows) == "table" and #rows == 123, "ledger has 123 rows") -- (3.0.0: +C_FriendList.IsIgnored; +6 for the ordered goods into the trade: two of C_Container, the cursor's three, ClickTradeButton; +C_SummonInfo.CancelSummon, +GetInstanceInfo, +C_Map.GetAreaInfo; 3.0.0: SetMouseMotionEnabled is not called any more; 2.9.9: IsIndoors is)
 
 	local seen = {}
 	for i, row in ipairs(rows) do
@@ -171,7 +171,7 @@ test("b4 api world: ledger schema, honest evidence, and fake-game conformance", 
 
 	eq(type(e.C_SummonInfo.ConfirmSummon), "function", "C_SummonInfo.ConfirmSummon exists")
 	eq(type(e.C_SummonInfo.CancelSummon), "function", "C_SummonInfo.CancelSummon exists")
-	eq(e.C_SummonInfo.CancelSummon(), nil, "C_SummonInfo.CancelSummon returns nil")
+	eq(rawget(e, "C_FriendList"), nil, "C_FriendList is not modelled, as its three rows say (GetFriendInfoByIndex, GetNumFriends, IsIgnored)")
 	eq(type(e.C_SummonInfo.GetSummonConfirmSummoner), "function", "C_SummonInfo.GetSummonConfirmSummoner exists")
 	eq(e.C_SummonInfo.GetSummonConfirmSummoner(), nil, "C_SummonInfo.GetSummonConfirmSummoner returns nil when no summon")
 

@@ -551,7 +551,7 @@ def render(meta, cfg, tpl, root=None):
         "addon_cards": addon_cards(cfg, root), "addon_footer": addon_footer(cfg),
         "wago": esc(cfg["wago"]), "wowup": esc(cfg["wowup"]), "github_releases": esc(cfg["github_releases"]),
         "downloads_count": esc(dl_count), "download_portal": dl_portal,
-        "discord": esc(cfg["discord"]), "github": esc(cfg["github"]), "live": esc(cfg["live"]), "kofi": esc(cfg["kofi"]), "year": str(date.today().year),
+        "github": esc(cfg["github"]), "live": esc(cfg["live"]), "kofi": esc(cfg["kofi"]), "year": str(date.today().year),
         "eats_video": esc(cfg.get("eats_video", "")),
         "robots": esc(meta.get("robots", "index,follow")), "body_class": esc(meta.get("body_class", "page")),
         "frame_src": "https://www.youtube-nocookie.com" if video_of(meta, cfg) else "'none'",
@@ -731,7 +731,7 @@ def main(argv):
         "  <url><loc>%s</loc><lastmod>%s</lastmod><priority>%s</priority></url>" % (html.escape(u), d, pr) for u, d, pr in sitemap))
     write(os.path.join(out, "robots.txt"), "User-agent: *\nAllow: /\n\nSitemap: %ssitemap.xml\n" % base)
     llms = fill(read(os.path.join(SITE, "templates", "llms.txt")), {"base": base, "version": cfg["version"], "curseforge": cfg["curseforge"],
-                                                                      "discord": cfg["discord"], "github": cfg["github"], "live": cfg["live"]})
+                                                                      "github": cfg["github"], "live": cfg["live"]})
     write(os.path.join(out, "llms.txt"), llms)
     write(os.path.join(out, ".nojekyll"), "")
     print("build-site: %d pages, version %s, base %s -> %s" % (len(sitemap) + 1, cfg["version"], base, out))

@@ -144,7 +144,7 @@ test("rings list rider: a told row is tracked or dead: hide the driver, the home
 	T.clean(w)
 end)
 
-test("rings list rider: a rider who opens as a driver drops every told row at once, sends none of them in an M or a K and whispers none of them", function()
+test("rings list rider: a rider who opens as a driver keeps the told rows for their own time, sends none of them in an M or a K and whispers none of them", function()
 	local w = T.newWorld({ seed = 52 })
 	local c = lhDriver(w, "Opn Driver")
 	c.W.db.seenDrivers[c.W.Key(LH)] = { name = LH, addr = LH, at = c.env.time() - 10, place = SPOT }
@@ -160,9 +160,11 @@ test("rings list rider: a rider who opens as a driver drops every told row at on
 	eq(#Mod.told(), 2, "two told rows while she is only a rider")
 	local mark = #w.addonLog
 	T.goOnline(c)
+	c.W.UI.Toggle(false) -- (3.0.0: a driver who looks at the list asks as a rider does: tests/v300/driver_sees_list_test.lua)
 	w:advance(3)
-	eq(#Mod.told(), 0, "open: no told row")
-	eq(listed(c, "Bea Told"), nil, "not in her driver list") eq(Mod.home(), nil, "no home")
+	eq(#Mod.told(), 2, "open: both are still on her list (3.0.0: nobody vanishes at the press of Open)")
+	eq(Mod.home(), nil, "no home")
+	mFrom(w, c, LH, "f", { row("Bea Told", 6000), row("Dee Told", 6500) })
 	local q0 = Mod.stats().lists.questions.l
 	-- a rider asks her for a list and for a second opinion; she is a driver now
 	local asker = "Ask Rider"
@@ -178,6 +180,9 @@ test("rings list rider: a rider who opens as a driver drops every told row at on
 		ok(not tostring(m.to):find("Told", 1, true), "a whisper to a told driver: " .. tostring(m.to))
 	end
 	eq(Mod.stats().lists.questions.l, q0, "no list question once she is a driver")
+	eq(#Mod.told(), 2, "a minute and a half later too") eq(listed(c, "Dee Told"), nil, "and no list adds one while she drives")
+	w:advance(70)
+	eq(#Mod.told(), 0, "nobody has said them again: gone after K.TOLD_KEEP") eq(listed(c, "Bea Told"), nil)
 	T.clean(w)
 end)
 

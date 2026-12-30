@@ -3,12 +3,12 @@
 --   the founders' directory and driver announces (sets Net.Beacons.noteDirectory).
 -- API: W.NameFromKey, W.CommunitySeeds, W.KnownDrivers, W.IsKeptKnown, W.Contacts, W.WhisperRound,
 --   W.AmFounder, W.PruneDirectory, W.DirectoryNames, W.TickAnnounce, W.HelperListInfo, W.HelperStatus, W.HelperElsewhere, W.HelperOutdated, W.HELPER_LATEST,
---   NETK.{KEEP_ASK,KEEP_LOOK,OFFLINE_AGAIN,BOUNCE_KEEP,CHANNEL_FRESH,ROUND_MAX,ROUND_STEP,OPEN_EVERY,OPEN_BURST_GAP,OPEN_MAX,CLOSED_EVERY,CLOSED_OTHERS,SILENT_AFTER,REJOIN_GAP,Q_GAP,Q_CAP,OFFLINE_FOR,OFFLINE_FOUNDER,KNOWN_MAX,SEEDS_KNOWN,SEEDS_PER_ROUND,OWN_WAIT,SEED_SILENT,SEEDS_OWN,PEERS_MAX,GOSSIP_NAMES,GOSSIP_FRESH,GOSSIP_PEER_GAP,GOSSIP_CAP,GOSSIP_LIVE_MIN,GOSSIP_SEEN,GOSSIP_TOLD_KEEP,GOSSIP_AGED_ASK,UNCONFIRMED_MAX,UNCONFIRMED_FOUNDER,UNCONFIRMED_TRIES,K_SEEN_FRESH,ADVERT_FRESH,MENTION_GAP,MENTION_CAP,MENTION_STEP,MENTION_QUEUE,MENTION_QUIET,DIRECTORY_KEEP,DIRECTORY_MAX,DIRECTORY_FRESH,ANNOUNCE_EVERY,ANNOUNCE_MAX,HELPER_SAME_AGE}
--- Internals: capLeft, directoryGone, goodName, gossipNames, heardGossip, keepAlive, maybeGossip, rememberPeer, round, sendMentionQ, tickWhisper,
+--   NETK.{KEEP_ASK,KEEP_LOOK,OFFLINE_AGAIN,BOUNCE_KEEP,CHANNEL_FRESH,ROUND_MAX,ROUND_STEP,OPEN_EVERY,OPEN_BURST_GAP,OPEN_MAX,CLOSED_EVERY,CLOSED_OTHERS,SILENT_AFTER,REJOIN_GAP,Q_GAP,Q_CAP,OFFLINE_FOR,OFFLINE_FOUNDER,KNOWN_MAX,RODE_FOR,RODE_MAX,RODE_ASK,RODE_GAP,SEEDS_KNOWN,SEEDS_PER_ROUND,OWN_WAIT,SEED_SILENT,SEEDS_OWN,PEERS_MAX,GOSSIP_NAMES,GOSSIP_FRESH,GOSSIP_PEER_GAP,GOSSIP_CAP,GOSSIP_LIVE_MIN,GOSSIP_SEEN,GOSSIP_TOLD_KEEP,GOSSIP_AGED_ASK,UNCONFIRMED_MAX,UNCONFIRMED_FOUNDER,UNCONFIRMED_TRIES,K_SEEN_FRESH,ADVERT_FRESH,MENTION_GAP,MENTION_CAP,MENTION_STEP,MENTION_QUEUE,MENTION_QUIET,DIRECTORY_KEEP,DIRECTORY_MAX,DIRECTORY_FRESH,ANNOUNCE_EVERY,ANNOUNCE_MAX,HELPER_SAME_AGE}
+-- Internals: capLeft, directoryGone, goodName, gossipNames, heardGossip, keepAlive, maybeGossip, rememberPeer, riderPlaces, round, sendMentionQ, tickWhisper, mapStep, mapBegun, mapLooks, mapHolds, mapOnly, mapAsks, mapListens, mapMay, mapLookAt, placePicked (3.0.0),
 --   held / newsFor (the names a peer holds already, from our Ks to her and hers to us: a K with nothing else is not sent; sets
 --   Net.Transport.namesLeft)
 -- Uses: Net.Base, Net.Community, Net.Transport, Net.Beacons, Net.Favourites
--- Later: FX.Emblem (W.EmblemFlag: the whispered Q's field 2)
+-- Later: UI.Map.Map (W.Map.OpenFor: is the map open), FX.Emblem (W.EmblemFlag: the whispered Q's field 2), UI.Kit (UI.RiderPlaces; its state table only when that gives no answer)
 -- Events: listens On PLAYER_LOGIN, SETTINGS (ruleset); fires (none); sets Net.Beacons.noteDirectory
 -- Standalone: no
 -- Test: tests/net/discovery_test.lua
@@ -57,6 +57,10 @@ NETK.OFFLINE_FOUNDER = 1800 -- ... 30 min for a built-in name (not a founder's),
 NETK.OFFLINE_AGAIN = 3600  -- ... an hour from the third bounce in a row on (a built-in name: from the second). A whisper from them ends the row.
 NETK.BOUNCE_KEEP = 14400   -- a row of bounces (fb.bounced) is forgotten this long after its last one
 NETK.KNOWN_MAX = 40        -- known drivers (confirmed) asked at most
+NETK.RODE_FOR = 86400      -- s: who took us somewhere this lately is asked first, as a favourite is: they may speak on a channel that we ...
+NETK.RODE_MAX = 6          -- ... do not hear, and in a crowd everybody heard on ours is a fresher name (the latest so many of them)
+NETK.RODE_ASK = 3          -- ... and so many of them once more when the rider picks a place, each at most once in NETK.RODE_GAP s
+NETK.RODE_GAP = 60
 NETK.SEEDS_KNOWN = 8       -- starter-list seeds kept at most in KnownDrivers
 NETK.SEEDS_PER_ROUND = 2   -- starter-list seeds asked at most in one whisper round
 NETK.OWN_WAIT = 12         -- (pre-mortem T1) a question to a driver of our own this fresh: starter names wait (the fail-over time)
@@ -95,7 +99,7 @@ NETK.ADVERT_FRESH = 120    -- a "[Wuber]" line's sender is asked (Q) in the next
 function W.NameFromKey(key)
 	key = str(key)
 	if not key then return nil end
-	return (key:gsub("(%a)([^%s%-]*)", function(a, b) return a:upper() .. b end))
+	return (key:gsub("([^%s%-])([^%s%-]*)", function(a, b) return a:upper() .. b end))
 end
 
 -- A character name fit to whisper: "First Surname" (letters, ' and - in each part), at most
@@ -435,7 +439,7 @@ local function loadHelperList(keepLogin)
 	helperState = { valid = true, outdated = outdated, count = count, driversCount = #drivers, made = made, checked = checked, loginAt = loginAt, drivers = drivers, asked = {}, askSeq = 0, loadedAt = now() }
 	if W.db and W.db.helperListMade ~= made then
 		W.db.helperListMade = made
-		W.Print(W.Lf("Wuber Helper connected: %d drivers to check on your realm type and faction.", #drivers))
+		W.Print(W.Lf("Wuber Helper connected: %d drivers to check on your server type and faction.", #drivers))
 	end
 end
 
@@ -571,12 +575,16 @@ function W.KnownDrivers()
 		local e = W.SeenHere(s) and entry(key, true)
 		if e then e.seen = s.at end
 	end
-	local rides = db().rides
+	local rides, rode = db().rides, 0
 	for i = #rides, 1, -1 do
 		local t = rides[i]
 		if type(t) == "table" and W.SeenHere(t) then
 			local e = entry(t.driverKey or t.driver, true)
-			if e then e.trip = true end
+			if e then
+				e.trip = true
+				local at = num(t.at)
+				if at and not e.rode and rode < NETK.RODE_MAX and clock() - at < NETK.RODE_FOR then e.rode, rode = true, rode + 1 end
+			end
 		end
 	end
 	-- names and addresses: as last heard, then as saved, then from the key
@@ -590,7 +598,7 @@ function W.KnownDrivers()
 	end
 	local function rank(e)
 		if e.founder then return 1 end
-		if e.fav or e.club then return 2 end
+		if e.fav or e.club or e.rode then return 2 end
 		if not isPureSeed(e) and not isPureHelper(e) then return 3 end
 		return 4
 	end
@@ -1026,7 +1034,7 @@ end
 -- rotation handed every asker eight of them whatever their age (a real founder's held 53, 45 of them last heard over a day
 -- before), and each of those names cost the asker a whisper that came back "No player named".
 
-function W.AmFounder() return W.IsCreator(myKey()) end
+function W.AmFounder() return W.IsFounder(myKey()) end
 local amFounder = W.AmFounder
 do
 NETK.DIRECTORY_KEEP = 30 * 86400
@@ -1231,7 +1239,7 @@ local function heardGossip(key, f, allowSelf, source)
 	local rs, seen = W.RulesetSure(), seenList() -- (2.9.6: never a guess: a name is left out only on what I know)
 	if rs == "" then rs = nil end
 	noteNames(held.heard, key, f, t) -- (she holds these: our K need not tell her)
-	local cap = W.IsCreator(me) and NETK.UNCONFIRMED_FOUNDER or NETK.UNCONFIRMED_MAX
+	local cap = W.IsFounder(me) and NETK.UNCONFIRMED_FOUNDER or NETK.UNCONFIRMED_MAX
 	local n, theirs = 0, 0
 	for _, u in pairs(fb.unconfirmed) do
 		n = n + 1
@@ -1291,6 +1299,217 @@ local function uiShown()
 	return ok and shown == true
 end
 
+---------------------------------------------------------------------------
+-- The map look (3.0.0)
+---------------------------------------------------------------------------
+-- The pins on the world map are the driver list, but only an open Wuber window looked for drivers: who opened the map alone waited for the
+-- next small round (NETK.CLOSED_EVERY), and the rows ran out (NETK.DRIVER_TTL) while the map was open. Now a map with the pins on that has
+-- been open for NETK.MAP_OPEN s, over a list that is empty or old, looks for NETK.MAP_LOOK s at most, or until NETK.MAP_READ s after the
+-- first table came. Far more players open the map than the window, and a driver can only say so much in a minute, so it takes much less:
+--   the channel name, to listen: for NETK.MAP_HEAR s before anything is asked, or NETK.MAP_LISTEN s when nobody at all is heard (then it
+--   asks on the name as well). When another rider is heard asking there, before or after that, it only listens: drivers can answer
+--   only so many, and those answers are for the riders with a window open. Joining costs nobody anything, asking does (measured, 26 Dec
+--   2026); what the drivers say on the name fills the map, more slowly. Every NETK.MAP_AGAIN s it looks for a quiet moment to ask one
+--   driver (nor does a question that brought no table wait longer for the next, NETK.MAP_TRIES times);
+--   else NETK.MAP_ASK table questions, the first to a driver known or just heard;
+--   of the drivers a table names, only as many asked themselves as show that whispers get there (Net.Beacons NETK.REACH_MAP);
+--   a whisper round only when nobody is listed after NETK.MAP_ALONE s.
+-- Once for each opening of the map, and once in NETK.MAP_GAP s, the window's looks counted too. After it the map only keeps the channel
+-- name, and every NETK.MAP_KEEP s one table question goes to one driver, so that the rows passed on by others don't run out.
+-- People open the map all the time, in a fight and in a dungeon too: nothing starts there, on a ride, or for an open driver.
+NETK.MAP_OPEN = 1    -- s
+NETK.MAP_LOOK = 25   -- s
+NETK.MAP_READ = 3    -- s
+NETK.MAP_HEAR = 10   -- s (5 s missed one crowd in four, and the riders paid for it)
+NETK.MAP_CROWD = 30  -- s without a question from another rider before the map asks
+NETK.MAP_AGAIN = 15  -- s
+NETK.MAP_TRIES = 3   -- questions without a table before the next waits NETK.MAP_KEEP s
+NETK.MAP_LISTEN = 5  -- s
+NETK.MAP_ASK = 3
+NETK.MAP_ALONE = 9   -- s
+NETK.MAP_GAP = 60    -- s
+NETK.MAP_KEEP = 110  -- s (a passed-on row lives 150 s: ROW_LIFE of the rider's ring part)
+NETK.MAP_KEEP_FOR = 8 -- s such a question has for its answer
+NETK.MAP_FRESH = 3   -- so many open drivers heard within NETK.MAP_GAP s: the list is fresh
+local map = { windowAt = -1000, lookAt = -1000, untilAt = nil, keepAt = nil, keepTill = nil, looked = false, left = 0, tries = 0, ready = false, crowd = false }
+
+-- For how many seconds the world map has been open with Wuber's pins on, or nil. Nil too without the file that asks on the channel
+-- (updated from a very old Wuber, and only /reload typed so far): then the map looks for nobody, as before.
+local function mapOpenFor()
+	local M = W.Map
+	if type(M) ~= "table" or type(M.OpenFor) ~= "function" or not W.Mod("Net.ChannelSlots").ridersAsk then return nil end
+	local fine, s = pcall(M.OpenFor)
+	return fine and type(s) == "number" and s or nil
+end
+
+-- (hidden drivers have no pin)
+local function listOld(t)
+	local fresh, any = 0, false
+	for key, d in pairs(W.drivers) do
+		if d.state == "open" and not W.IsHidden(key) then
+			any = true
+			if t - (d.heard or 0) < NETK.MAP_GAP then fresh = fresh + 1 end
+		end
+	end
+	if not any then return true end
+	return W.Mod("Net.ChannelSlots").role() == nil and fresh < NETK.MAP_FRESH
+end
+
+local function crowd(t) return W.Mod("Net.ChannelSlots").ridersAsk(t - NETK.MAP_CROWD) end
+
+-- When a driver's list last came, or nil.
+local function tableAt()
+	if W.RINGS_ON and W.Mod("Net.RingTurn").TT then return W.Mod("Net.RingTurn").TT.gotAt end -- rings
+end
+
+-- No table came since `from`: the next question goes soon.
+local function mapNoTable(t, from)
+	if (tableAt() or -1) >= from then map.tries = 0 return end
+	map.tries = map.tries + 1
+	if map.tries < NETK.MAP_TRIES then map.keepAt = t + NETK.MAP_AGAIN else map.tries = 0 end
+end
+
+-- Every second, before anything asks Mod.mapLooks or Mod.mapHolds.
+local function mapStep(t)
+	local open = mapOpenFor()
+	if uiShown() then map.windowAt = t end
+	if not open or beaconFor(nil) or W.net.cantSend or W.RideActive and W.RideActive() then
+		map.untilAt, map.keepAt, map.keepTill, map.looked = nil, nil, nil, map.looked and open ~= nil
+		return
+	end
+	if map.untilAt then
+		local got = tableAt()
+		if t >= map.untilAt or got and got >= map.lookAt and t - got >= NETK.MAP_READ then
+			map.untilAt = nil
+			if map.ready then mapNoTable(t, map.lookAt) end
+		end
+	end
+	if map.untilAt and not map.ready and not map.crowd and t - map.lookAt >= (next(W.drivers) == nil and NETK.MAP_LISTEN or NETK.MAP_HEAR) then
+		map.crowd = crowd(t)
+		map.ready = not map.crowd
+		if map.crowd then map.keepAt = t + NETK.MAP_AGAIN end
+	elseif map.looked and not map.crowd and (map.ready or not map.untilAt) and crowd(t) then
+		map.crowd, map.left = true, 0 -- (another rider asks now)
+	end
+	if map.keepTill and t >= map.keepTill then
+		mapNoTable(t, map.keepTill - NETK.MAP_KEEP_FOR)
+		map.keepTill = nil
+	end
+	if uiShown() then -- (the window looks: that is this opening's look as well)
+		map.looked, map.untilAt, map.keepTill, map.keepAt = true, nil, nil, t + NETK.MAP_KEEP
+		return
+	end
+	if map.untilAt or open < NETK.MAP_OPEN or W.InCombat() or W.InInstance() then return end
+	if not map.looked then
+		if t - math.max(map.lookAt, map.windowAt) < NETK.MAP_GAP or not listOld(t) then return end
+		map.ready, map.crowd, map.tries = false, false, 0
+		map.looked, map.lookAt, map.untilAt, map.keepAt, map.left = true, t, t + NETK.MAP_LOOK, t + NETK.MAP_KEEP, NETK.MAP_ASK
+	elseif map.keepAt and t >= map.keepAt and crowd(t) then
+		map.keepAt = t + NETK.MAP_AGAIN
+	elseif map.keepAt and t >= map.keepAt then
+		map.keepAt, map.keepTill, map.left, map.crowd = t + NETK.MAP_KEEP, t + NETK.MAP_KEEP_FOR, 1, false
+	end
+end
+
+-- (nobody listed yet: no channel took the player in, or nobody there answered)
+local function mapAlone(t)
+	if not map.untilAt or map.crowd or map.rounded == map.lookAt or t - map.lookAt < NETK.MAP_ALONE or next(W.drivers) ~= nil then return false end
+	map.rounded = map.lookAt
+	return true
+end
+
+-- Whether the map has begun a look (the channel name is taken at once).
+function Mod.mapBegun() return map.untilAt ~= nil end
+-- Whether it asks drivers now, as an open window does; second: it only asks the one question that keeps its rows.
+function Mod.mapLooks()
+	if map.untilAt then return map.ready, false end
+	return map.keepTill ~= nil, map.keepTill ~= nil
+end
+-- Whether the open map keeps the channel name (after its look).
+function Mod.mapHolds() return map.looked and mapOpenFor() ~= nil and beaconFor(nil) == nil end
+-- Whether what this player looked at last is the map, not the window: then fewer questions go out (Net.Beacons Reach.askTold, the cold
+-- ask's whispers in Net.ChannelSlots).
+function Mod.mapOnly() return map.lookAt > map.windowAt and not uiShown() end
+-- Whether it only listens, as others were heard asking.
+function Mod.mapListens() return map.crowd or map.untilAt ~= nil and not map.ready end
+-- Whether the map may ask on the channel now (Net.ChannelSlots, the cold ask), and may ask one more driver for a table; spent: it did.
+function Mod.mapAsks()
+	return map.untilAt ~= nil and map.ready and not map.crowd and now() - map.lookAt >= NETK.MAP_LISTEN and next(W.drivers) == nil and not W.AskingDrivers()
+end
+function Mod.mapMay(spent)
+	if not Mod.mapOnly() then return true end
+	if spent then map.left = map.left - 1 end
+	return map.left > 0
+end
+-- When the map last looked (a window opened right after it goes on with the same look: the ring part that opens it asks this).
+function Mod.mapLookAt() return map.lookAt end
+
+-- Which places the rider looks at is the screens' to say, through one call: UI.RiderPlaces() (UI.Kit) -> { picked = the place
+-- her list is narrowed to, or nil; tiles = the places of "Where to?" { { place, served } }, open = the open drivers it counted;
+-- both nil when it is not up }. Ring discovery used to read this out of the screens in a silent pcall: had a screen moved, riders
+-- would just have found fewer drivers. So an answer that is missing, or in a shape the engine can't read, is an error that is seen
+-- (once a session for each reason), and the old way goes on.
+local placesSaid = {}
+local function sayPlaces(why)
+	why = tostring(why)
+	if placesSaid[why] then return end
+	placesSaid[why] = true
+	W.Error("ring discovery", why)
+end
+
+-- The old way: the state table of UI.Kit (read only). One table, filled again each time (asked every second).
+local OLD = {}
+local function oldPlaces()
+	OLD.picked, OLD.tiles, OLD.open = nil, nil, nil
+	local ui = W.Mod("UI.Kit").ui
+	if type(ui) ~= "table" then return end
+	OLD.picked = type(ui.filter) == "table" and ui.filter.place or nil
+	-- "Where to?" is up: no filter, not the driver list, not Advanced, its places kept and its view visible
+	if ui.filter or ui.homeList or type(ui.whereTiles) ~= "table" or (W.Advanced and W.Advanced()) then return end
+	local home = W.UI.state.screens.home
+	local view = home and home.where
+	local shown = view and (view.IsVisible or view.IsShown)
+	if not shown then
+		sayPlaces("\"Where to?\" showed its places, but its view is not where the old way looks for it")
+	elseif shown(view) then
+		OLD.tiles, OLD.open = ui.whereTiles, ui.whereOpen
+	end
+end
+
+-- Why an answer can't be used, or nil when it can. The tiles are a page's own list, handed on as it is, so each one is looked at: an
+-- empty list is fine, a gap in it or a tile without its place is not (that place would never be asked for, and nobody would know).
+local function placesWrong(p)
+	if type(p) ~= "table" then return "UI.RiderPlaces gave no answer" end
+	if p.picked ~= nil and type(p.picked) ~= "string" then return "UI.RiderPlaces: picked is not the name of a place" end
+	if p.tiles == nil then return nil end
+	if type(p.tiles) ~= "table" then return "UI.RiderPlaces: tiles is not a list" end
+	local n = 0
+	for _ in pairs(p.tiles) do n = n + 1 end
+	for i = 1, n do
+		local tile = p.tiles[i]
+		if type(tile) ~= "table" or type(tile.place) ~= "string" or tile.place == "" then
+			return "UI.RiderPlaces: a tile without the name of its place, or a gap between the tiles"
+		end
+	end
+	return nil
+end
+
+local function riderPlaces()
+	local ask = type(W.UI) == "table" and W.UI.RiderPlaces or nil
+	if ask then
+		local ok, p = pcall(ask)
+		local why = p
+		if ok then why = placesWrong(p) end
+		if ok and not why then return p end
+		sayPlaces(why)
+	elseif W.modules["UI.Kit"] then -- (a client without any screens has nobody who looks)
+		sayPlaces("UI.RiderPlaces is missing")
+	end
+	local ok, err = pcall(oldPlaces)
+	if not ok then sayPlaces(err) end
+	return OLD
+end
+
 -- W.net.byWhisper, W.net.whisperOnly (see W.net).
 local function health(t)
 	local n = 0
@@ -1345,6 +1564,8 @@ local function pruneFallback(t)
 	end
 	older(fb.chanHeard, 600)
 	older(fb.whispered, 60)
+	older(fb.proofOut, 60)
+	older(fb.proofWas, 60)
 	older(fb.qAt, 1800)
 	older(fb.answeredAt, 1800)
 	older(fb.lastBeacon, 330)
@@ -1372,9 +1593,6 @@ local function pruneFallback(t)
 	for k, until_ in pairs(fb.offlineUntil) do
 		if t >= until_ then fb.offlineUntil[k] = nil end
 	end
-	for k, until_ in pairs(fb.wasOff) do
-		if t >= until_ then fb.wasOff[k] = nil end
-	end
 	for k, u in pairs(fb.unconfirmed) do
 		local q = fb.qAt[k]
 		if (u.tries or 0) >= NETK.UNCONFIRMED_TRIES and q and t - q > 20 then -- no D within 20 s
@@ -1394,6 +1612,7 @@ local keepAlive -- (below: it sends with sendMentionQ)
 local function tickWhisper()
 	local t = now()
 	round.loginAt = round.loginAt or t
+	W.Safe("map look", mapStep, t)
 	local shown = uiShown()
 	local wasLoginDone = round.loginDone
 	if not round.loginDone then
@@ -1408,12 +1627,15 @@ local function tickWhisper()
 		else
 			W.WhisperRound("full")
 		end
+	elseif not shown and mapAlone(t) then
+		W.WhisperRound("full")
 	elseif not shown and t - round.lastCore >= NETK.CLOSED_EVERY then
 		W.WhisperRound("core")
 	elseif round.confirmAt and t >= round.confirmAt then
 		round.confirmAt = nil
-		W.WhisperRound("confirm")
+		if shown or not Mod.mapHolds() or next(W.drivers) == nil then W.WhisperRound("confirm") end -- (3.0.0: the map has its pins: no more questions)
 	end
+	W.Safe("place picked", Mod.placePicked, t, shown)
 	-- (2.6.5: no forced whisper round 75 s after a channel ping nobody answered: a rider with the window open asks open
 	-- drivers in turn, and the rounds of the window and the login go on as before)
 	if wasLoginDone then round.shown = shown end
@@ -1496,7 +1718,7 @@ end
 -- is open, she is a favourite or at a watched place, or this is a founder's client. An open driver answers with her D and
 -- stays; a closed one does not answer, and her row lapses when it always did: no row lives longer than before unless the
 -- driver herself said she is open. A ring member (her row is the ring's) and a row told by another driver are not asked.
--- (2.9.20) While the window is open, a favourite or a driver with a mark who was heard on the channel is asked in the same way, before
+-- (2.9.20) While the window is open, a favourite who was heard on the channel is asked in the same way, before
 -- the row lapses: a channel left behind, or a D that did not come, else left them to what other drivers' tables say.
 NETK.KEEP_ASK = 90
 NETK.KEEP_LOOK = 5 -- seconds between two looks for such rows
@@ -1511,7 +1733,7 @@ keepAlive = function(t)
 			and t - (d.heard or 0) >= ttl - NETK.KEEP_ASK then
 			local q = fb.qAt[key]
 			if not (q and q >= at) and not BaseMod.away(key, t) then due[#due + 1] = d end
-		elseif lapsed and not d.told and d.via ~= "WHISPER" and d.heard and (W.IsVig(key) or W.IsFav(key)) and lapsed(d, t + NETK.KEEP_ASK) then
+		elseif lapsed and not d.told and d.via ~= "WHISPER" and d.heard and W.IsFav(key) and lapsed(d, t + NETK.KEEP_ASK) then
 			local q = fb.qAt[key]
 			if not (q and q >= d.heard) and not BaseMod.away(key, t) then due[#due + 1] = d end
 		end
@@ -1538,9 +1760,29 @@ keepAlive = function(t)
 	end
 end
 
+-- (3.0.0) The rider picks a place: who took them somewhere today and is not heard on a channel of ours is asked once more. They may have
+-- opened, or changed their price, since the last question, and nobody else might say so for minutes.
+function Mod.placePicked(t, shown)
+	local p = shown and riderPlaces() or nil
+	local place = p and (p.picked or p.chosen) or nil
+	if place == round.place then return end
+	round.place = place
+	if not place or W.net.cantSend or (W.RideActive and W.RideActive()) then return end
+	local sent = 0
+	for _, e in ipairs(W.KnownDrivers()) do
+		if sent >= NETK.RODE_ASK then break end
+		local d, q = W.drivers[e.key], fb.qAt[e.key]
+		if e.rode and e.addr and not (d and not d.told and d.via ~= "WHISPER") and not (q and t - q < NETK.RODE_GAP) and not BaseMod.away(e.key, t) then
+			if not sendMentionQ(e.key, e.addr) then break end
+			sent = sent + 1
+		end
+	end
+end
+
 -- for the Net modules that load after this one (REFACTOR-MAP section 2)
 Mod.capLeft, Mod.goodName, Mod.heardGossip, Mod.maybeGossip, Mod.rememberPeer, Mod.round = capLeft, goodName, heardGossip, maybeGossip, rememberPeer, round
 Mod.keepAlive = keepAlive
+Mod.riderPlaces = riderPlaces -- (ring discovery: which places the rider looks at)
 Mod.sendMentionQ = sendMentionQ
 Mod.gossipNames = gossipNames -- (Net.GroupRoute: the names of its K)
 Mod.tickWhisper = tickWhisper

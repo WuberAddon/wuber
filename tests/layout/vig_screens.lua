@@ -44,13 +44,12 @@ function X.install(L, W)
 			shotStub(w, "Sound", function() end)
 			if w.UI and w.UI.state and w.UI.state.win and w.UI.state.win.Hide then w.UI.state.win:Hide() end
 			if w.UI and w.UI.Toggle and w.UI.state and w.UI.state.win and w.UI.state.win:IsShown() then w.UI.Toggle(false) end
-			if w.UI and w.UI.state and w.UI.state.phone and w.UI.state.phone.Hide then w.UI.state.phone:Hide() end
 			local mm = w.UI and w.UI.state and w.UI.state.minimap
 			if mm and mm:IsShown() then
 				mm:Hide()
 				w._vigRestoreMinimap = mm
 			end
-			for _, name in ipairs({ "WuberDriveButton", "WuberDriveMini", "WuberDriveFrame", "WuberInFlight", "WuberNewsCard", "WuberCrewOffer", "WuberBell" }) do
+			for _, name in ipairs({ "WuberDriveButton", "WuberDriveMini", "WuberDriveFrame", "WuberCrewOffer", "WuberBell" }) do
 				local f = env[name]
 				if type(f) == "table" and type(f.Hide) == "function" then f:Hide() end
 			end

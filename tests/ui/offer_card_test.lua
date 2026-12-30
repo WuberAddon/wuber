@@ -119,14 +119,15 @@ test("offer card: the Book pill stands alone, inside the card, clear of the word
 		w:advance(0.5)
 		local c = Mod.Card()
 		ok(c and H.visible(c), "shown at scale " .. sc)
-		local cr, pr, xr = H.rect(c), H.rect(c.open), H.rect(c.x)
+		local cr, pr, xr = H.rect(c), H.rect(c.book), H.rect(c.x)
 		ok(inside(pr, cr), "the pill is inside the card at " .. sc)
 		ok(inside(xr, cr), "the x is inside the card at " .. sc)
 		ok(not overlaps(pr, xr), "pill and x apart at " .. sc)
 		ok(not overlaps(pr, H.rect(c.text)) and not overlaps(pr, H.rect(c.sub)), "the words end above the pill at " .. sc)
 		ok(not overlaps(xr, H.rect(c.text)), "the words end before the x at " .. sc)
-		ok(math.abs(cr.w / cr.h - cr.w / cr.h) < 1 and select(1, Mod.Layout(c)) == 220, "the plain width, nothing reserved for a link")
+		eq(math.floor(select(1, Mod.Layout(c)) + 0.5), 258, "the plain width, nothing reserved for a link")
 		eq(select(3, Mod.Layout(c)), nil, "no stacked row any more")
+		ok(pr.b - cr.b < 20 and cr.w - pr.w < 40, "Book has the last row to itself")
 		T.clean(w)
 	end
 end)
@@ -141,10 +142,11 @@ for _, loc in ipairs(NINE) do
 		local c = Mod.Card()
 		ok(c and H.visible(c), "the card shows")
 		eq(c.never, nil, "no link")
-		local cr, pr, xr = H.rect(c), H.rect(c.open), H.rect(c.x)
+		local cr, pr, xr = H.rect(c), H.rect(c.book), H.rect(c.x)
 		ok(inside(pr, cr) and inside(xr, cr), "pill and x inside the card")
 		ok(not overlaps(pr, H.rect(c.text)) and not overlaps(pr, H.rect(c.sub)), "the words end above the pill")
-		ok(cr.h < 74 + 20, "no second row: the card is " .. cr.h .. " high")
+		ok(cr.h < 143 + 20, "no second row: the card is " .. cr.h .. " high") -- (143: its usual height in English)
+		ok(pr.b - cr.b < 20 and cr.w - pr.w < 40, "no second row: Book is the last thing on the card, and as wide as it")
 		local st = H.state[c.x]
 		st.scripts.OnEnter(c.x)
 		local tip = W.L[X_TIP]
@@ -256,61 +258,6 @@ test("offer card: the x is never under the big button (the maintainer's game: 22
 	w:advance(1.5)
 	local xr2 = H.rect(c.x)
 	ok(not overlaps(xr2, H.rect(btn)), "no part of the x is under the big button")
-	ok(not overlaps(H.rect(c.open), H.rect(btn)), "nor the pill")
-	T.clean(w)
-end)
-
--- the boat and zeppelin card, at the dock
-local function dockSetup()
-	local w = T.newWorld()
-	local r = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar", faction = "Horde", screenW = 1365, screenH = 768 })
-	T.settle(w)
-	local W = r.W
-	W.drivers = W.drivers or {}
-	W.drivers["mia runner"] = { name = "Mia Runner", key = "mia runner", dest = "Undercity", price = 10000, state = "open", team = 3,
-		service = "Mia", heard = r.env.GetTime() }
-	r.player.mapID, r.player.x, r.player.y, r.player.subzone, r.player.zone = 1411, 0.5082, 0.1354, "Zeppelin Tower", "Durotar"
-	return w, r, W, W.Mod("UI.Bird")
-end
-
-test("offer card: the zeppelin card has no Don't show again link, its x closes it, the offers stay on", function()
-	local w, r, W, Mod = dockSetup()
-	r:fire("ZONE_CHANGED")
-	w:advance(0.5)
-	local c = Mod.Card()
-	ok(c and H.visible(c), "the zeppelin card shows")
-	eq(c.never, nil, "no link")
-	eq(countText(c, "Don't show again"), 0, "no such words on it")
-	r:clickOn(c.x)
-	w:advance(0.5)
-	ok(not H.visible(c), "the x closes it")
-	ok(W.db.birdTip ~= false, "the offers stay on")
-	T.clean(w)
-end)
-
-test("offer card: the big button over the zeppelin card moves the card clear of it", function()
-	local w, r, W, Mod = dockSetup()
-	local btn = bigButton(r)
-	local c
-	-- before it shows: the button right where the card goes (top middle)
-	putAt(btn, 1365 / 2 - 132, 768 - 140 - 60)
-	r:fire("ZONE_CHANGED")
-	w:advance(0.5)
-	c = Mod.Card()
-	ok(c and H.visible(c), "the card shows")
-	noBigButtonOver(c, { btn }, "button where the card goes")
-	-- dragged over it while it is up, from each side
-	for _, side in ipairs({ "right", "left", "above", "below" }) do
-		local cr = H.rect(c)
-		local l, b
-		if side == "right" then l, b = cr.l + cr.w - 7, cr.b
-		elseif side == "left" then l, b = cr.l - 264 + 7, cr.b
-		elseif side == "above" then l, b = cr.l, cr.b + cr.h - 7
-		else l, b = cr.l, cr.b - 60 + 7 end
-		putAt(btn, math.max(0, math.min(l, 1365 - 264)), math.max(0, math.min(b, 768 - 60)))
-		w:advance(1.5)
-		ok(H.visible(c), side .. ": still up")
-		noBigButtonOver(c, { btn }, "dragged " .. side)
-	end
+	ok(not overlaps(H.rect(c.book), H.rect(btn)), "nor the pill")
 	T.clean(w)
 end)

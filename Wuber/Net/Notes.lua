@@ -232,6 +232,9 @@ end
 local top = setmetatable({}, { __mode = "k" }) -- ride table -> the furthest state rank it reached (memory only)
 local seen = setmetatable({}, { __mode = "k" }) -- ride tables already looked at when ended
 
+-- (3.0.0) a ride that ended because the rider was in another group, left the driver's, or is one of the driver's own crew: nobody's fault
+local RIDERS_OWN = { group = true, left = true, helper = true, crew = true }
+
 -- paid in full and never arrived -> "paidnoarrive"; accepted, not cancelled by the rider, never arrived -> "unfinished".
 -- When Wuber cannot tell, it writes nothing: a missing fact is better than a wrong one.
 local function endedFact(r)
@@ -248,7 +251,7 @@ local function endedFact(r)
 	local at = num(r.endedAt) or clock()
 	if r.paid and price > 0 and paid >= price then
 		Mod.AddFact(key, r.driver, "paidnoarrive", price, at, r.id)
-	elseif (top[r] or 0) >= RANK.accepted then
+	elseif (top[r] or 0) >= RANK.accepted and not (r.state == "declined" and RIDERS_OWN[r.reason]) then
 		Mod.AddFact(key, r.driver, "unfinished", 0, at, r.id)
 	end
 end

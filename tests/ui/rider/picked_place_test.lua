@@ -1,7 +1,7 @@
 -- "Where to?" on Ride home: the big button asks for the place the player tapped, or the one it has named, and for no other. That
 -- place stays: its tile stays where it was, "no driver yet" once its last driver has gone, and the button then offers what it
--- offers for any place without a driver (the bell). A tapped place stays until another is tapped, one that nobody tapped until
--- the window is opened anew.
+-- offers for any place without a driver (the bell). A tapped place stays until another is tapped, one that nobody tapped (since 3.0.0 only
+-- the player's usual place, or the only one with a driver: tests/v3_home/pick_a_place_test.lua) until the window is opened anew.
 -- The mouse is a player's: it moves to a point, goes down and comes up there, and the frame on top takes the click (outside of a
 -- fight that is the invisible WuberRequestButton of UI/Secure.lua).
 -- Loaded by tests/run.lua with its helper table T; lua5.1 tests/run.lua "picked place"
@@ -14,6 +14,7 @@ local SPOTS = {
 	[OTHER] = { mapID = 1444, x = 0.590, y = 0.450, zone = "Feralas", sub = "Dire Maul" },
 }
 local BELL, GO = "Tell me when a driver opens", "Summon me"
+local BELL_ON = "We'll tell you when one's online" -- (the same button once it was pressed)
 local FEW = { { ANA, PICK }, { BEA, OTHER }, { CAL, OTHER } }
 
 -- a rider on "Where to?"; drivers: { { name, place }, ... }, all at 3g, all open. before(c): done before the window opens
@@ -175,18 +176,21 @@ for _, fight in ipairs({ { "Wuber hears of it first", function(c) c.w:enterComba
 	end)
 end
 
--- Nobody tapped a tile: the button names the first one's place by itself, and stays with it for as long as the window is open.
-local LIT = { { ANA, PICK }, { CAL, PICK }, { BEA, OTHER } } -- (two drivers: the first tile)
+-- Nobody tapped a tile: the button names the player's usual place by itself (3.0.0; until then the first tile's), and stays with it for as
+-- long as the window is open.
+local LIT = { { ANA, PICK }, { CAL, PICK }, { BEA, OTHER } }
+local function usual(place) return function(c) c.W.Usual = function() return { dest = place, driverKey = "old friend" } end end end
 
 test("picked place: a place the button named without a tap stays too when its drivers go; the window opened anew names one with a driver", function()
-	local c = setup(LIT)
-	ok(c.says():find(GO .. " to " .. PICK, 1, true), "setup: the first tile's place: " .. c.says())
+	local c = setup(LIT, usual(PICK))
+	ok(c.says():find(GO .. " to " .. PICK, 1, true), "setup: the usual place: " .. c.says())
 	c.w:advance(3)
 	c.set(ANA, "gone") c.set(CAL, "gone")
 	for _, wait in ipairs({ 0.4, 3 }) do -- (at once, and long after a new price would count)
+		local bell = wait == 3 and BELL_ON or BELL
 		c.w:advance(wait)
 		eq(c.where.go.place, PICK, wait .. " s: the button is for the same place")
-		eq(c.says(), BELL, wait .. " s: and offers the bell")
+		eq(c.says(), bell, wait .. " s: and offers the bell")
 		c.press()
 		c.w:advance(0.3)
 		c.nobody(wait .. " s")
@@ -204,7 +208,7 @@ end)
 
 test("picked place: the drivers go between the mouse down and the mouse up, in a fight and out of one", function()
 	for _, fight in ipairs({ false, true }) do
-		local c = setup(LIT)
+		local c = setup(LIT, usual(PICK))
 		c.w:advance(3)
 		local v = #c.w.violations
 		if fight then c.w:enterCombat(c.r) c.w:advance(0.5) end
@@ -217,7 +221,8 @@ test("picked place: the drivers go between the mouse down and the mouse up, in a
 	end
 end)
 
--- The bell becomes a request by itself: a click that was meant for the bell does nothing for 0.6 seconds, without a word.
+-- The bell becomes a request by itself: a click that was meant for the bell asks nobody, and says that the button has changed.
+local LOOK = "That has just changed. Look again."
 local function wakes(c, place, why)
 	eq(c.says(), BELL, why .. ": setup: the bell")
 	c.set(place == PICK and ANA or BEA, "open")
@@ -226,7 +231,7 @@ local function wakes(c, place, why)
 	c.press()
 	c.w:advance(0.05)
 	c.nobody(why)
-	eq(#c.toasts, 0, why .. ": and nothing is said: " .. table.concat(c.toasts, " | "))
+	for _, words in ipairs(c.toasts) do eq(words, LOOK, why .. ": what is said") end
 	c.w:advance(0.7)
 	eq(c.press() == c.r.env.WuberRequestButton, not c.r.player.combat, why .. ": the press lands on the secure button, but in a fight")
 	c.w:advance(0.5)
@@ -260,7 +265,7 @@ end)
 test("picked place: a window opened, a tile tapped, or other drivers' news: the first press books, by the secure button and its whisper", function()
 	for _, how in ipairs({ "opened", "tapped", "news", "bell, then a tap", "bell, then opened again" }) do
 		local want = (how == "tapped" or how == "bell, then opened again") and PICK or OTHER
-		local c = setup(FEW)
+		local c = setup(FEW, usual(OTHER))
 		if want == PICK or how == "bell, then a tap" then c.tap(PICK) c.w:advance(0.4) end
 		if how == "news" then c.set(CAL, "busy") c.w:advance(0.3) end
 		if how:find("^bell") then c.set(ANA, "gone") c.w:advance(3) eq(c.says(), BELL, how .. ": setup: the bell") end
@@ -277,9 +282,9 @@ test("picked place: a window opened, a tile tapped, or other drivers' news: the 
 end)
 
 -- The tiles change places as drivers come and go: a tap picks the place the player saw there.
-local FAR = "Booty Bay"
+local FAR = "Gadgetzan" -- (not the town the player stands in: drivers to there are none for them)
 local MANY = { { "Far One", FAR }, { "Far Two", FAR }, { "Far Three", FAR }, { ANA, PICK }, { CAL, PICK }, { BEA, OTHER } }
-SPOTS[FAR] = "Booty Bay"
+SPOTS[FAR] = "Gadgetzan"
 local function swapped(when)
 	local c = setup(MANY)
 	c.w:advance(3)

@@ -8,6 +8,9 @@ local Hunt = dofile(here .. "/../hunt/lib.lua")
 Hunt.init({})
 local S = Hunt.H.state
 local which = arg[1]
+-- every button of the screen is clicked, not a seeded ten of them: Close Wuber is among them whatever else stands there
+local getenv = os.getenv
+os.getenv = function(name) if name == "HUNT_BTN_MAX" then return "99" end return getenv(name) end
 
 local function run(promise, sit, seed)
 	local res = Hunt.runPromise(promise, sit, seed, { always = false })
@@ -32,14 +35,10 @@ elseif which == "dead_close_window" then
 	run("universal.button_does_something", { phone = "trips", sound = "off" }, 733197548)
 elseif which == "reload_in_combat" then
 	run("universal.reload_same", { combat = "before", group = "raid", phone = "home", role = "warlock" }, 523840075)
-elseif which == "reload_news_card" then
-	run("universal.reload_same", { phone = "trips", ride = "ended" }, 809515039)
 elseif which == "changed_reload" then
 	-- after the /reload one of the texts on the window reads differently: out of combat that must still be found
 	afterBuild(function(ctx)
 		local reloaded = false
-		-- (the What's new card has nothing to do with this case: it is already seen)
-		pcall(function() ctx.W.db.newsSeen = ctx.W.UI.WhatsNew.Version() end)
 		local reload, advance = ctx.reload, ctx.advance
 		ctx.reload = function(self, ...) reloaded = true return reload(self, ...) end
 		ctx.advance = function(self, ...)
@@ -61,7 +60,6 @@ elseif which == "changed_reload_combat" then
 	-- in combat: a text away from the big button (the "Where to?" heading) is gone after the /reload: still reported
 	afterBuild(function(ctx)
 		local reloaded = false
-		pcall(function() ctx.W.db.newsSeen = ctx.W.UI.WhatsNew.Version() end)
 		local reload, advance = ctx.reload, ctx.advance
 		ctx.reload = function(self, ...) reloaded = true return reload(self, ...) end
 		ctx.advance = function(self, ...)

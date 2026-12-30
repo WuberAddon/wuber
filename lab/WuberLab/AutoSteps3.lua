@@ -100,6 +100,9 @@ screen({ id = "a_portal_smooth", side = "rider", maxWait = 8,
 		if not d or d.phase == 2 then return true end
 		local h = foundScreen(W)
 		local art = type(h) == "table" and type(h.hero) == "table" and type(h.hero.art) == "table" and h.hero.art or nil
+		if type(h) == "table" and type(h.portal) == "table" and type(h.portal.swirl) == "table" then -- (3.0.0: it says its own speed)
+			art, d.want = h.portal.swirl, tonumber(h.portal.swirlSpeed)
+		end
 		local t = clock()
 		if d.phase == 0 then
 			if not art or not fn(art, "GetRotation") then
@@ -122,7 +125,7 @@ screen({ id = "a_portal_smooth", side = "rider", maxWait = 8,
 		if not d then return "skip", "the portal screen did not set up" end
 		if d.noRot then return one("portal smooth", "skip", "this game gave no portal picture or no Texture:GetRotation: the turn cannot be read", "GL-03") end
 		if d.reduced then return one("portal smooth", "skip", "Reduce motion is on, so the portal stands still: run it again with Reduce motion off", "GL-03") end
-		local want = TWO_PI / PORTAL_SECS
+		local want = d.want and d.want > 0 and d.want or TWO_PI / PORTAL_SECS
 		local n, bad, worst, worstRate, back = 0, 0, nil, nil, 0
 		-- a reading is the turn over a stretch of at least 0.3 s (one frame of timing slack is then under 10%); a reading
 		-- that goes backwards at all (more than half a turn forward in one step) is counted on its own
@@ -145,7 +148,7 @@ screen({ id = "a_portal_smooth", side = "rider", maxWait = 8,
 		bad = bad + back
 		if n < 6 then return one("portal smooth", "skip", ("only %d readings in %d s: too few to judge the turn"):format(n, SMOOTH_SECS), "GL-03") end
 		local words = ("%d readings of 0.3 s or more: worst %.3f rad per second (%.0f%% off), %d backwards, wanted %.3f anticlockwise (one turn in %d s) plus or minus %.0f%%"):format(
-			n, worstRate, worst * 100, back, want, PORTAL_SECS, SMOOTH_TOL * 100)
+			n, worstRate, worst * 100, back, want, TWO_PI / want, SMOOTH_TOL * 100)
 		if bad == 0 then return one("portal smooth", "pass", "even, anticlockwise: " .. words, "GL-03") end
 		return one("portal smooth", "look", ("fail: %d of %d readings jump, stall or run backwards: %s"):format(bad, n, words), "GL-03")
 	end })

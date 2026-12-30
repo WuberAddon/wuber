@@ -21,7 +21,7 @@ test("r51 J: the Ask a summoner message previews in the editor with a name befor
 	a.W.Driver.ShowScreen("messages") w:advance(1)
 	local s = a.W.UI.drive.screens.messages
 	local row
-	for _, r in ipairs(s.rows) do if r.kind == "callsum" then row = r end end
+	for _, r in ipairs(s.rows) do if r.id == "callsum" then row = r end end
 	ok(row and row.title:GetText() == "Ask a summoner", "no Ask a summoner row")
 	eq(#a:findText("please summon"), 0, "the list now shows a preview (the probe would then find it)")
 	s.edit("callsum") w:advance(0.5)
@@ -64,21 +64,27 @@ end)
 -- a picked card is "glow" (violet), not "hover"/"gold", and b.edge is a no-op glow (Widgets.lua:238, T.EdgeGlow) whose
 -- every field reads as a function, which is the "function value" the probe printed
 -- guard: run1 a_wizard_friends, Wuber is right, the Lab probe is stale (see above)
-test("r51 J: the picked Step 1 card keeps its picked background after the mouse leaves, the others stay plain", function()
+-- (3.0.0: Step 1 is gone; the wide window's list of messages has such a card)
+test("r51 J: the picked message keeps its picked background after the mouse leaves, the others stay plain", function()
 	local w, a = console()
-	a.W.Driver.ShowScreen("wizard") w:advance(1)
-	local sc = a.W.Driver.ui.subs.wizard
-	a:clickText("My friends help") w:advance(0.5)
-	local b, other
-	for _, c in ipairs(sc.choices) do if c.id == "friends" then b = c elseif not other then other = c end end
-	ok(b and sc.choice == "friends", "card not picked")
+	a.wide, a.W.db.fold = true, nil -- (the wide window: list and editor side by side)
+	a.W.UI.Fold.Apply() w:advance(1)
+	a.W.Driver.ShowScreen("messages") w:advance(1)
+	local rows = a.W.Driver.ui.subs.messages.rows
+	local b, other = rows[2], rows[3]
+	local function fill(row) return row.wuberSurface and row.wuberSurface.fill.parts.TL:IsShown() and row.wuberSurface.kind or "none" end
+	a:clickOn(b) w:advance(0.5)
+	ok(b.picked, "card not picked")
 	b:GetScript("OnEnter")(b)
 	b:GetScript("OnLeave")(b)
-	eq(b.bg.colour, "glow", "picked card after leave")
-	ok(b.tick:IsShown(), "tick gone")
-	eq(other.bg.colour, "card", "unpicked card")
+	eq(fill(b), "picked", "picked card after leave: drawn as the look's picked card, its colour and its edge")
+	eq(fill(other), "none", "unpicked card")
 	other:GetScript("OnEnter")(other)
 	other:GetScript("OnLeave")(other)
-	eq(other.bg.colour, "card", "unpicked card after leave")
+	eq(fill(other), "none", "unpicked card after leave")
+	a:clickOn(other) w:advance(0.5)
+	local picked = {}
+	for _, c in ipairs(rows) do if fill(c) == "picked" then picked[#picked + 1] = c.id end end
+	eq(table.concat(picked, ","), other.id, "the mark goes with the pick, and one card has it")
 	T.clean(w)
 end)

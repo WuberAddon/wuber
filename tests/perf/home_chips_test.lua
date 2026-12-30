@@ -1,4 +1,4 @@
--- Home's destination chips (Wuber/UI/Rider/Home.lua, UI.FillPlaceChips): filled again for the same drivers and filter,
+-- Home's destination chips (Wuber/UI/Rider/ListBar.lua, the block "search"): filled again for the same drivers and filter,
 -- the chips are left alone, with fewer game calls. What must not change: a chip row filled through many lists (few
 -- places, many places that no longer fit the roomy look, a searched place, none) looks exactly like a fresh row filled
 -- once with the last of them. Daylight UI is on.
@@ -23,11 +23,14 @@ local function newRow(r)
 	local sheet = r.env.CreateFrame("Frame", nil, r.env.UIParent)
 	sheet:SetSize(400, 200)
 	sheet:SetPoint("CENTER", r.env.UIParent, "CENTER", 0, 0)
-	local row = r.env.CreateFrame("Frame", nil, sheet)
-	row:SetSize(r.W.Mod("UI.Kit").INNER, 30)
-	row:SetPoint("TOPLEFT", sheet, "TOPLEFT", 16, -74)
-	row.list = {}
-	return { chips = row }, sheet
+	local s = { sheet = sheet, wide = r.W.Mod("UI.Kit").INNER }
+	function s.fill()
+		local part = r.W.UI.BlockPart("home", "search", sheet)
+		if not s.part then part:SetPoint("TOPLEFT", sheet, "TOPLEFT", 16, -74) end
+		s.part, s.chips = part, part.chips
+		part:Fit(s.wide) -- (as the page's column does)
+	end
+	return s
 end
 
 local function drivers(n, paused)
@@ -50,8 +53,10 @@ local STEPS = {
 }
 
 local function fill(r, s, step)
-	r.W.UI.state.filter = step.filter
-	r.W.UI.FillPlaceChips(s, drivers(step.n, step.paused))
+	local list = drivers(step.n, step.paused)
+	r.W.DriversSorted = function() return list end
+	r.W.UI.BlockArg("home", step.filter or {})
+	s.fill()
 end
 
 test("perf chips: a chip row filled through many lists looks like a fresh row filled once with the last", function()
@@ -67,7 +72,6 @@ test("perf chips: a chip row filled through many lists looks like a fresh row fi
 			twin.chips:Hide()
 		end
 	end
-	r.W.UI.state.filter = nil
 	T.clean(w)
 end)
 

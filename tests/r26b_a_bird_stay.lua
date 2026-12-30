@@ -25,7 +25,10 @@ test("r26b bird: still shown 11 s, 60 s and 10 minutes after the map opened", fu
 	local c = Mod.Card()
 	ok(c and H.visible(c), "shown")
 	for _, t in ipairs({ 10.5, 49, 540 }) do
-		w:advance(t)
+		for _ = 1, t do
+			w:advance(1)
+			W.drivers["anita lift"].heard = r.env.GetTime() -- (3.0.0: an open driver goes on saying so; the card of one who is gone goes)
+		end
 		ok(H.visible(c), "still shown after " .. t .. " more s")
 	end
 	T.clean(w)

@@ -75,7 +75,7 @@ test("player outcomes: ring-told driver appears under Open now without Group ful
 	local ListBar = r.W.Mod("UI.Rider.ListBar")
 	r.W.db.listButtons = true r.W.UI.Refresh(true) w:advance(0.2) -- (2.8.1) the Sort and Open now chips are off by default
 	ok(r:clickText("Open now"), "player clicks Open now chip")
-	w:advance(0.5)
+	w:advance(1) -- (3.0.0: a click in the half second after a row moved opens the page with Request held for a moment, UI.Rider.Cards)
 	ok(ListBar.FreeOnly(), "Open now filter is active")
 
 	local ui = r.W.UI
@@ -86,7 +86,7 @@ test("player outcomes: ring-told driver appears under Open now without Group ful
 
 	-- Click Bea Told's row to open Confirm and check the Request button is active
 	ok(r:clickText("Bea Told"), "player clicks Bea Told row")
-	w:advance(0.5)
+	w:advance(1) -- (3.0.0: Request takes no click in its first 0.4 s on the screen)
 	local confirm = ui.state and ui.state.screens and ui.state.screens.confirm
 	ok(confirm and H.visible(confirm.frame), "Confirm screen opened for Bea Told")
 	ok(confirm.request and confirm.request:IsShown(), "Request button is shown")
@@ -240,9 +240,12 @@ test("player outcomes: paid ride survives driver /reload and remains visible in 
 
 	local v = d2.W.Driver.ui and d2.W.Driver.ui.console
 	ok(v and v.statusBox and H.visible(v.statusBox), "driver status strip is visible after /reload")
-	local ridesText = v.statusBox.rides and (v.statusBox.rides.wuberText or v.statusBox.rides:GetText()) or ""
+	-- (3.0.0) the rider is still in the group, so "Gift ride" stands where the take is: the strip has its words ready for when they leave
+	local take = d2.W.Mod("UI.Driver.State").Data({ view = "take" }, {})
+	ok(v.skip:IsShown() ~= v.statusBox.rides:IsShown(), "the day's take, or Skip / Gift ride in its place")
+	local ridesText = take.full
 	ok(ridesText:find("1", 1, true) ~= nil, "status strip ride count shows 1 after /reload: " .. tostring(ridesText))
-	local goldText = v.statusBox.gold and (v.statusBox.gold.wuberText or v.statusBox.gold:GetText()) or ""
+	local goldText = take.gold
 	ok(goldText ~= "" and not goldText:find("^0"), "status strip gold shows earnings after /reload: " .. tostring(goldText))
 
 	-- Open Earnings screen and verify rendered text reflects the paid ride
@@ -279,8 +282,8 @@ test("player outcomes: gifted summon shows Gift state to rider and demands no go
 		return r.player.group ~= nil and r.player.group == d.player.group
 	end, 25), "rider joins driver group")
 
-	-- Driver stamps the ride gifted
-	ok(d.W.Drive.SetGifted(TESTCHAR), "driver stamps ride gifted")
+	-- the driver clicks the gift; the rider hears it when Undo is over
+	ok(d.W.Drive.GiftRide(d.W.Drive.customers[d.W.Key(TESTCHAR)], true), "the driver gives the ride")
 	ok(waitFor(w, function() return r.W.ride and r.W.ride.gifted == true end, 8), "rider receives gifted state")
 
 	-- Rider opens Ride screen ("found") and sees Gift state with 0 due

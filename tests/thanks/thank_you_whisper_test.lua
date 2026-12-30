@@ -260,7 +260,7 @@ test("thank-you 5: sanitization, 255-byte limit, and driver-side request word gu
 	T.clean(w)
 end)
 
-test("thank-you 6: Settings UI switch, box, validation, Reset, and What Wuber sends", function()
+test("thank-you 6: Settings UI box (empty: none is sent), validation, Reset, and What Wuber sends", function()
 	local w = T.newWorld()
 	local r = T.rider(w, "Rita Rider")
 	r.W.db.advanced = true
@@ -269,7 +269,7 @@ test("thank-you 6: Settings UI switch, box, validation, Reset, and What Wuber se
 	r.W.UI.OpenSettings("riding")
 	w:advance(0.5)
 	local st = r.W.UI.settings
-	ok(st.controls.thankWhisper ~= nil, "thankWhisper switch exists")
+	eq(st.controls.thankWhisper, nil, "no switch beside it (3.0.0)")
 	ok(st.controls.thankText ~= nil, "thankText box exists")
 	ok(st.controls.thankReset ~= nil, "thankReset button exists")
 
@@ -287,6 +287,13 @@ test("thank-you 6: Settings UI switch, box, validation, Reset, and What Wuber se
 	-- Valid text in box is saved
 	typeAndCommit(st.controls.thankText, "Cheers, {driver}!")
 	eq(r.W.db.thankText, "Cheers, {driver}!", "valid text saved")
+
+	-- (3.0.0) the box emptied is the switch: no thank-you; words in it switch it on again
+	typeAndCommit(st.controls.thankText, "")
+	eq(r.W.db.thankText, "", "emptied: nothing is sent")
+	r.W.db.thankWhisper = false -- (switched off in an older Wuber)
+	typeAndCommit(st.controls.thankText, "Cheers, {driver}!")
+	ok(r.W.db.thankWhisper ~= false, "words: on")
 
 	-- Reset puts default back
 	r:scrollIntoView(st.controls.thankReset)

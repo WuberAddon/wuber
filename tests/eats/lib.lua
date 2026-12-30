@@ -18,7 +18,7 @@ return function(T)
 		opts = opts or {}
 		local o = { spot = opts.spot or "Orgrimmar", class = "MAGE", money = 100000, allowMissing = not T.HAVE_UI,
 			level = opts.level, spells = opts.spells, spellbookLate = opts.spellbookLate,
-			saved = opts.saved, prepare = opts.prepare, rewrite = opts.rewrite, locale = opts.locale,
+			saved = opts.saved, prepare = opts.prepare, rewrite = opts.rewrite, locale = opts.locale, languageOn = opts.languageOn,
 			screenW = opts.screenW, screenH = opts.screenH, physW = opts.physW, physH = opts.physH,
 			channels = opts.channels }
 		return w:addClient(name or T.TESTCHAR, o)
@@ -39,7 +39,28 @@ return function(T)
 		return card
 	end
 
+	-- (3.0.0) where a player sees Wuber Eats in the window: its tab when that is chosen (the order screen, the Mage's console), else the
+	-- row on Ride home, or nil
+	function E.home(c)
+		local page = c.W.Mod("UI.Eats.Card").page
+		if page and page.frame:IsVisible() then return page.frame end
+		for _, f in ipairs(c.frames) do
+			if type(rawget(f, "wuberEatsCard")) == "table" and f.wuberEatsCard.onHome then return f.wuberEatsCard end
+		end
+		return nil
+	end
+
+	-- the button of the Eats tab in the window's bottom row
+	function E.tab(c)
+		for _, tab in ipairs(c.W.UI.state.tabs) do if tab.name == "Eats" then return tab.button end end
+	end
+
 	-- the words of a font string ("" when none), colour codes taken out
+	-- all that a Mage's row in the list says: the name, where they are and what they bring, the fee
+	function E.row(r)
+		local d = r.wuberShown or {}
+		return (table.concat({ tostring(d.title), tostring(d.sub), tostring(d.price) }, " \194\183 "):gsub("\n", " \194\183 "))
+	end
 	function E.text(fs)
 		if type(fs) ~= "table" or type(fs.GetText) ~= "function" then return "" end
 		return (tostring(fs:GetText() or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
@@ -87,7 +108,7 @@ return function(T)
 	function E.accepted(opts)
 		opts = opts or {}
 		local w = T.newWorld(opts.world or { tradeOrder = "real" })
-		local m = E.mage(w, opts.mage or T.ANA)
+		local m = E.mage(w, opts.mage or T.ANA, opts.mageOpts)
 		local b = T.rider(w, opts.buyer or T.BEA, { class = "WARRIOR" })
 		T.settle(w)
 		m:setBag(5350, 40)

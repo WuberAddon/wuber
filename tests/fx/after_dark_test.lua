@@ -1,5 +1,5 @@
 -- Tests of the 2.6.5 "after dark" moments (Wuber/FX/Effects.lua AFTER_DARK, Wuber/FX/Moments.lua): ChatGPT's round-2
--- art as one variation a moment on the existing triggers, the thanks after a ride, and the warlock's portal on my
+-- art as one variation a moment on the existing triggers, no card after a ride any more (3.0.0), and the warlock's portal on my
 -- driver's nameplate (Wuber/FX/Nameplates.lua). Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
@@ -8,7 +8,7 @@ local V = dofile(T.dir .. "/lib/vig.lua")
 
 -- the maintainer's pick: exactly one variation per moment
 local SLOTS = {
-	summon = "c", booking = "c", found = "a", arrival = "a", thanks = "a", thanks_coupon = "a", complete = "d",
+	summon = "c", booking = "c", found = "a", arrival = "a", complete = "d",
 	bigfare = "d", fivestar = "b", goal = "b", milestone = "c", plate = "a",
 }
 
@@ -68,6 +68,10 @@ test("fx.after_dark: one variation per moment, 32 frames at 18 fps on a 1024 x 5
 		for x in ("abcde"):gmatch("%a") do
 			if x ~= letter then eq(tgaSize("Wuber/Media/fx/ad_" .. slot .. "_" .. x .. ".tga"), nil, slot .. " " .. x .. " is not shipped") end
 		end
+	end
+	for _, slot in ipairs({ "thanks", "thanks_coupon" }) do -- (3.0.0: the card after a ride is gone, and its pictures with it)
+		eq(FX.Variants(slot), nil, slot .. " is no moment")
+		eq(tgaSize("Wuber/Media/fx/ad_" .. slot .. "_a.tga"), nil, slot .. " is not shipped")
 	end
 	for _, old in ipairs({ "portal_open", "portal_open_gold", "arrival", "arrival_gold", "milestone", "milestone_gold", "paid" }) do
 		eq(tgaSize("Wuber/Media/fx/" .. old .. ".tga"), nil, old .. ".tga is no longer shipped")
@@ -142,7 +146,7 @@ local function drawn(c, FX, part)
 	return out
 end
 
--- a whole ride for a rider grouped with the driver: the tints of the portal, the arrival and the thanks
+-- a whole ride for a rider grouped with the driver: the tints of the portal, the arrival and the thanks (3.0.0: none, it has no picture any more)
 local function rideTints(driverVig, riderVig)
 	local w = T.newWorld()
 	local d = T.driver(w, "Vig Lock")
@@ -167,8 +171,6 @@ local function rideTints(driverVig, riderVig)
 	FX.OnRide(W.ride)
 	w:leave(r.player.name)
 	w:advance(1)
-	local run = W.Mod("FX.Moments").ThanksRun()
-	ok(run, "the thanks plays once out of the group")
 	local thanks = drawn(r, FX, "fx\\ad_thanks_")
 	W.ride = nil
 	T.clean(w)
@@ -177,12 +179,12 @@ local function rideTints(driverVig, riderVig)
 end
 
 test("fx.after_dark gold: a VIG driver gives gold, an ordinary driver violet", function()
-	eq(rideTints(true, false), "gold gold gold", "portal, arrival, thanks")
-	eq(rideTints(false, false), "violet violet violet", "an ordinary rider with an ordinary driver: violet everywhere")
+	eq(rideTints(true, false), "gold gold none", "portal, arrival, and no thanks")
+	eq(rideTints(false, false), "violet violet none", "an ordinary rider with an ordinary driver: violet everywhere")
 end)
 
-test("fx.after_dark gold: a VIG rider with an ordinary driver: gold arrival and thanks, violet portal", function()
-	eq(rideTints(false, true), "violet gold gold", "portal follows the driver")
+test("fx.after_dark gold: a VIG rider with an ordinary driver: gold arrival, violet portal", function()
+	eq(rideTints(false, true), "violet gold none", "portal follows the driver")
 end)
 
 test("fx.after_dark gold: the warlock's portal follows the driver, not the rider", function()
@@ -209,25 +211,26 @@ test("fx.after_dark gold: the warlock's portal follows the driver, not the rider
 	end
 end)
 
-test("fx.after_dark gold: a ride milestone is gold for a VIG or founder rider", function()
+test("fx.after_dark gold: a ride milestone is gold for a VIG rider", function()
 	local w, r = rider()
 	local W, UI = r.W, r.W.UI
-	local played, orig = {}, W.FX.Play
-	W.FX.Play = function(name, ...) played[#played + 1] = name return orig(name, ...) end
-	local function pop()
+	-- (3.0.0) said in the open window, with a small medal: gold, or as every milestone's
+	UI.Toggle(true)
+	w:advance(3)
+	local function gold()
 		UI.Celebrate("first_ride")
-		w:advance(0.5)
-		if UI.state.pop then UI.state.pop:Hide() end
-		return played[#played]
+		w:advance(1)
+		local line = UI.state.pop
+		ok(line and line:IsShown(), "it is said")
+		local g = line.data.gold
+		r:clickOn(line.x)
+		w:advance(1)
+		return g == true
 	end
-	eq(pop(), "milestone", "ordinary rider: violet")
+	eq(gold(), false, "ordinary rider")
 	V.give(W)
 	W.db.vigSeen = true
-	eq(pop(), "milestone_gold", "VIG rider: gold")
-	V.take(W)
-	W.IsCreator = function() return true end
-	eq(pop(), "milestone_gold", "founder rider: gold")
-	W.FX.Play = orig
+	eq(gold(), true, "VIG rider: gold")
 	T.clean(w)
 end)
 
@@ -254,96 +257,46 @@ test("fx.after_dark: moments on their triggers: driver found, booking, five star
 end)
 
 ---------------------------------------------------------------------------
--- Thanks for riding
+-- (3.0.0) After a ride no card comes over the game any more: the Done page says that it is over
 ---------------------------------------------------------------------------
 
-local function doneRide(W, price, id)
-	W.ride = { id = id or "TH1", state = "done", arrivedAt = 1000, driver = CAL, driverKey = W.Key(CAL), price = price }
-	return W.ride
+local up = assert(loadfile(T.dir .. "/lib/by_itself.lua"))(T)
+
+-- a ride that has just ended, for a rider whose Wuber is shut -> what of Wuber's came over the game in the ten seconds after ("" = nothing)
+local function cameAfter(price, before, after)
+	local stop = up.begin()
+	local w, r = rider()
+	local W = r.W
+	if before then before(w, r) end
+	W.ride = { id = "TH1", state = "arrived", arrivedAt = 1000, driver = CAL, driverKey = W.Key(CAL), price = price, paid = true }
+	W.Fire("RIDE", W.ride)
+	w:advance(8) -- (the landing's own effect and note)
+	local seen = up.watch(r)
+	W.ride.state = "done"
+	W.Fire("RIDE", W.ride)
+	seen.advance(w, 2)
+	if after then after(w, r) end
+	seen.advance(w, 8)
+	eq(#r:findText("Thanks for riding"), 0, "no words of thanks")
+	W.ride = nil
+	T.clean(w)
+	stop()
+	return seen.new()
 end
 
-test("fx.after_dark thanks: after the ride, once, with the words and the driver's name", function()
-	local w, r = rider()
-	local W = r.W
-	local M = W.Mod("FX.Moments")
-	W.Fire("RIDE", doneRide(W, 5000))
-	local run = M.ThanksRun()
-	ok(run, "the thanks plays when the ride is over and the rider is out of the driver's group")
-	eq(run.book, "ad_thanks_a", "the full-size art")
-	eq(run.coupon, false, "a paid ride")
-	local card = r.W.Mod("FX.Moments") and run and true
-	ok(card, "a card")
-	ok(#r:findText("Thanks for riding with Wuber") > 0, "the words show")
-	ok(#r:findText(W.Short(CAL)) > 0, "the driver's name shows")
-	w:advance(0.5)
-	ok(run.frame and run.frame > 0, "it moves")
-	w:advance(3)
-	eq(M.ThanksRun(), nil, "gone after a few seconds")
-	W.Fire("RIDE", W.ride)
-	eq(M.ThanksRun(), nil, "never twice for one ride")
-	-- a ride that never arrived (cancelled, removed) gets none
-	W.ride = { id = "TH2", state = "done", driver = CAL, driverKey = W.Key(CAL), price = 5000 }
-	W.Fire("RIDE", W.ride)
-	eq(M.ThanksRun(), nil, "no arrival: no thanks")
-	W.ride = nil
-	T.clean(w)
+test("fx.after_dark thanks: nothing comes over the game after a ride, paid or free", function()
+	eq(cameAfter(5000), "", "a paid ride")
+	eq(cameAfter(0), "", "a ride at no charge")
 end)
 
-test("fx.after_dark thanks: never in combat (it waits for the fight to end), and a fight hides it", function()
-	local w, r = rider()
-	local W = r.W
-	local M = W.Mod("FX.Moments")
-	w:enterCombat(r)
-	W.Fire("RIDE", doneRide(W, 5000, "TH3"))
-	eq(M.ThanksRun(), nil, "nothing in combat")
-	w:advance(2)
-	eq(M.ThanksRun(), nil, "still nothing while the fight lasts")
-	w:leaveCombat(r)
-	w:advance(1)
-	ok(M.ThanksRun(), "after the fight it plays")
-	w:enterCombat(r)
-	eq(M.ThanksRun(), nil, "a new fight takes it away at once")
-	w:leaveCombat(r)
-	W.ride = nil
-	T.clean(w)
+test("fx.after_dark thanks: nothing after a fight either", function()
+	eq(cameAfter(5000, function(w, r) w:enterCombat(r) end, function(w, r) w:leaveCombat(r) end), "", "the ride ended in a fight")
 end)
 
-test("fx.after_dark thanks: a free coupon ride uses the smaller version", function()
-	local w, r = rider()
-	local W = r.W
-	local M = W.Mod("FX.Moments")
-	W.Fire("RIDE", doneRide(W, 0, "TH4"))
-	local run = M.ThanksRun()
-	ok(run, "plays")
-	eq(run.coupon, true, "free: the coupon version")
-	eq(run.book, "ad_thanks_coupon_a", "the smaller art")
-	W.ride = nil
-	T.clean(w)
-end)
-
-test("fx.after_dark thanks: Reduce motion shows the still frame; effects off shows nothing", function()
-	local w, r = rider()
-	local W, FX = r.W, r.W.FX
-	local M = W.Mod("FX.Moments")
-	W.db.reduceMotion = true
-	W.Fire("RIDE", doneRide(W, 5000, "TH5"))
-	local run = M.ThanksRun()
-	ok(run, "the thanks still shows")
-	eq(run.still, true, "as a still")
-	local info = FX.BookInfo(run.book)
-	local f0 = run.frame
-	w:advance(0.6)
-	eq(run.frame, f0, "the still never moves")
-	ok(#r:findText("Thanks for riding with Wuber") > 0, "the words show")
-	ok(info.still and info.still > 0, "the moment's still frame is a middle one")
-	M.thanksStop()
-	W.db.reduceMotion = false
-	W.db.fx = "off"
-	W.Fire("RIDE", doneRide(W, 5000, "TH6"))
-	eq(M.ThanksRun(), nil, "effects off: nothing")
-	W.db.fx = "full"
-	W.ride = nil
-	T.clean(w)
+test("fx.after_dark thanks: nothing with Reduce motion, in Calm or for a VIG rider", function()
+	eq(cameAfter(5000, function(_, r) r.W.db.reduceMotion = true end), "", "Reduce motion")
+	eq(cameAfter(5000, function(_, r) r.W.db.fx = "light" end), "", "Calm")
+	eq(cameAfter(5000, function(_, r) V.give(r.W) r.W.db.vigSeen = true end), "", "a VIG")
 end)
 
 ---------------------------------------------------------------------------

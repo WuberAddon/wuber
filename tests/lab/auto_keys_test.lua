@@ -65,7 +65,7 @@ test("lab keys: KEYS-SETTINGS says look when a press outside the box no longer l
 	local hit = false
 	local function rewrite(addon, f, text)
 		if addon ~= "Wuber" or not f:gsub("\\", "/"):find("UI/Settings/Find.lua", 1, true) then return text end
-		local find = "if eb:HasFocus() and not pressedInside() then release() end"
+		local find = "if event == \"PLAYER_REGEN_DISABLED\" or eb:HasFocus() and not pressedInside() then release() end"
 		local s, e = text:find(find, 1, true)
 		if not s then error("the broken copy's text is not in Find.lua") end
 		hit = true

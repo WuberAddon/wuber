@@ -1,13 +1,14 @@
 -- Adopted from the fable-2411 draft in r52 (job 2706).
 -- Final home: tests/ui/driver/wizard_test.lua; add it to the per-module list in tests/run.lua.
--- Pins: step 1 words for a Warlock and for any other class ("Who casts?", "Just me" is greyed and refused with its tip, a stale solo pick is cleared).
--- Pins: which choice is preselected when the wizard opens (solo / friends / none), Next with no choice, Just me skipping the crew step, the back route.
--- Pins: Done saves wizard = true, the summoners and a plain caster, leaves for the console; a non-Warlock may finish with nobody ticked and is warned.
--- Pins: step 2 rows (role line, ticked by default), Send offers goes only to ticked people, nobody ticked toasts, Add-by-name rejects empty and bad names.
--- Pins: step 3 order (ticks, arrows, saved at once, main caster / casts second words), Whoever clicks first, D.SaveSummoners copies its list.
--- Pins: a person row's words and button by offer state (waiting, no answer, said no, joined) and mode (add, member).
--- Why it matters to a player: this is the first thing a new driver does. If it broke they could not get past "Who summons with you?", offers would go to
--- people they unticked, the wrong Warlock would cast first, or the setup would never be marked done and the welcome would keep coming back.
+-- (3.0.0) The setup is one page: these tests ask the same of it. Who summons with you, "Just me", "My friends help" and the ticks beside
+-- each friend are gone: the page shows who stands here, and one big button takes them along, or finds more.
+-- Pins: the page's words for a Warlock and for any other class (a Warlock is missing: Start waits and says why), for every number of friends.
+-- Pins: the way back, the double click, Start saves wizard = true and opens; a Warlock alone is who casts, with no named caster.
+-- Pins: only who is on the button is taken; Add by name (the Crew page) rejects empty and bad names.
+-- Pins: "Who summons?" (ticks, arrows, saved at once, main caster / casts second words), Whoever clicks first, D.SaveSummoners copies its list.
+-- Pins: a person row's words and button by offer state (waiting, no answer, said no, joined) and mode (add, mine, member).
+-- Why it matters to a player: this is the first thing a new driver does. If it broke they could not get open, or people they did not mean would
+-- be in their crew, or the wrong Warlock would cast first.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
@@ -53,11 +54,11 @@ end
 
 -- guard: coverage, fable-2411 draft adopted in r52
 test("ui.driver.wizard: contract; classRole, ROLE_TEXT and indexOf", function()
-	local W, w, r, Mod = T.contract("UI.Driver.Wizard", "tests/ui/driver/wizard_test.lua", {
+	local W, w, r, Mod = T.contract("UI.Driver.Wizard", "tests/v300/start_page_test.lua, tests/v3_crew/wizard_data_test.lua, tests/v3_crew/acts_test.lua", {
 		["D.SaveSummoners"] = "function", ["D.screens.wizard"] = "function",
-		["Mod.classRole"] = "function", ["Mod.indexOf"] = "function", ["Mod.saveOrder"] = "function", ["Mod.offer"] = "function",
-		["Mod.rosterNotCrew"] = "function", ["Mod.paintPerson"] = "function", ["Mod.personRow"] = "function",
-		["Mod.addByName"] = "function", ["Mod.isWarlock"] = "function", ["Mod.ROLE_TEXT"] = "table",
+		["Mod.classRole"] = "function", ["Mod.indexOf"] = "function", ["Mod.saveOrder"] = "function",
+		["Mod.rosterNotCrew"] = "function", ["Mod.Person"] = "function", ["Mod.People"] = "function",
+		["Mod.AddTyped"] = "function", ["Mod.isWarlock"] = "function", ["Mod.ROLE_TEXT"] = "table",
 	})
 	eq(Mod.classRole("WARLOCK"), "lock", "a Warlock summons and clicks") -- Wizard.lua:63
 	eq(Mod.classRole("MAGE"), "helper", "any other class clicks")
@@ -71,139 +72,130 @@ test("ui.driver.wizard: contract; classRole, ROLE_TEXT and indexOf", function()
 end)
 
 -- guard: coverage, fable-2411 draft adopted in r52
-test("ui.driver.wizard: step 1 asks who summons, in three cards", function()
-	local w, d = setup()
-	local wz = wiz(w, d)
-	eq(wz.step, 1, "opens on step one") -- Wizard.lua:860
-	ok(has(d, "Who summons with you?"), "the Warlock's question: " .. T.list(d:visibleTexts()):sub(1, 300))
-	for _, t in ipairs({ "Just me", "My friends help", "My other characters" }) do ok(has(d, t), t .. " card") end
-	T.clean(w)
+test("ui.driver.wizard: the page says what is missing or that all is ready, with one big button for it", function()
+	for n, want in pairs({ [0] = { "You need 2 clickers", "Invite a friend" }, { "You need 1 clicker", "Invite a friend" }, { "You're ready to drive!", "Start" } }) do
+		local w, d = setup({ bots = ({ [0] = {}, { { "Mia Mage", "MAGE" } }, { { "Mia Mage", "MAGE" }, { "Wanda Lock", "WARLOCK" } } })[n] })
+		local wz = wiz(w, d)
+		eq(wz.step, 1, "opens on the page")
+		for _, t in ipairs(want) do ok(has(d, t), n .. " friends: " .. t .. ": " .. T.list(d:visibleTexts()):sub(1, 300)) end
+		ok(not wz.second:IsShown(), "and no second button")
+		T.clean(w)
+	end
 end)
 
 -- guard: coverage, fable-2411 draft adopted in r52
-test("ui.driver.wizard: the card ticked when it opens: Just me for a set-up Warlock alone, My friends help with a crew, none when never set up", function()
+test("ui.driver.wizard: who is on it when it opens: nobody for a Warlock alone, set up or not; the crew once there is one", function()
 	local w, d, W, D, DR = setup()
 	local wz = wiz(w, d)
-	eq(wz.choice, "solo", "set up and alone: Just me") -- Wizard.lua:867
+	eq(#wz.people.list, 0, "set up and alone: nobody")
 	D.ShowScreen("console") w:advance(1.5)
 	W.Char().wizard = nil
 	wz = wiz(w, d)
-	eq(wz.choice, nil, "never set up: nothing is ticked, Next waits")
+	eq(#wz.people.list, 0, "never set up: nobody either")
 	D.ShowScreen("console") w:advance(1.5)
 	ok(DR.AddPlainHelper("Mia Mage", nil), "control: a helper joined the crew")
 	wz = wiz(w, d)
-	eq(wz.choice, "friends", "someone in the crew: My friends help") -- Wizard.lua:867 (n > 0)
+	local mia = rowIn(wz.people.list, "Mia")
+	ok(mia, "someone in the crew: on the page")
+	eq(plain(mia.sub:GetText()), "Joined")
 	T.clean(w)
 end)
 
 -- guard: coverage, fable-2411 draft adopted in r52
-test("ui.driver.wizard: Next with nothing picked asks to pick; Just me opens Find two clickers then step 3; back goes step by step", function()
-	local w, d, W = setup({ fresh = true })
-	local wz = wiz(w, d)
-	eq(wz.choice, nil, "control: nothing picked")
-	wz.next:GetScript("OnClick")(wz.next) w:advance(0.5)
-	eq(wz.step, 1, "still on step one") -- Wizard.lua:783
-	ok(has(d, "Pick one of the three first"), "the toast tells why: " .. T.list(d:visibleTexts()):sub(-200))
-	d:clickText("Just me") w:advance(0.5)
-	eq(wz.choice, "solo", "Just me picked")
-	d:clickText("^Next$", { pattern = true }) w:advance(1)
-	eq(wz.step, 2, "alone: opens Find two clickers on step 2")
-	d:clickText("^Next$", { pattern = true }) w:advance(1)
-	eq(wz.step, 3, "step 3: who summons")
-	eq(wz.order[1], W.myKey, "a Warlock alone is the caster") -- Wizard.lua:745
-	eq(wz.onBack(), true, "the chevron goes back")
-	eq(wz.step, 2, "back from step 3 lands on step 2")
+test("ui.driver.wizard: a double click on what opened it presses nothing; the big button with nobody there fills in /invite; back leaves it", function()
+	local w, d, W, _, DR = setup({ fresh = true })
+	d.W.Driver.ShowScreen("wizard")
+	local wz = d.W.Driver.ui.subs.wizard
+	d:clickOn(wz.next)
+	eq(DR.IsOpen(), false, "too soon to be meant")
 	w:advance(1)
-	eq(wz.onBack(), true, "the chevron goes back to step 1")
-	eq(wz.step, 1, "back from step 2 lands on step 1")
-	w:advance(1)
-	eq(wz.onBack(), false, "nothing before step one: the chevron leaves the wizard") -- Wizard.lua:778
+	eq((DR.MayCast()), true, "a Warlock alone is the caster")
+	eq(wz.onBack(), true, "the chevron goes back") w:advance(1.5)
+	eq(d.W.Driver.CurrentScreen(), "console", "to the console")
+	wz = wiz(w, d)
+	d:clickText("^Invite a friend$", { pattern = true }) w:advance(1)
+	eq(W.UI.state.tab, "Drive", "the page stays")
+	eq(d.chatBox, "/invite ", "the name is typed by the player")
 	T.clean(w)
 end)
 
 -- guard: coverage, fable-2411 draft adopted in r52
-test("ui.driver.wizard: Done marks the wizard done, saves me as the summoner with no named caster, and goes back to the console", function()
-	local w, d, W, D, DR = setup({ fresh = true })
-	local wz = wiz(w, d)
-	d:clickText("Just me") w:advance(0.5)
-	d:clickText("^Next$", { pattern = true }) w:advance(1)
-	d:clickText("^Next$", { pattern = true }) w:advance(1)
-	ok(has(d, "Who summons?"), "step 3 asks who summons")
-	W.Char().wizard = nil
-	d:clickText("^Done$", { pattern = true }) w:advance(1)
-	eq(W.Char().wizard, true, "set up is saved") -- Wizard.lua:789
-	eq(D.CurrentScreen(), "console", "back on the console") -- Wizard.lua:796
-	ok(has(d, "You're set up. Press Open when you're ready."), "the toast says so")
-	eq(W.Char().caster, "", "Just me: no named caster") -- Wizard.lua:790 dr("SetCaster", "")
-	eq(DR.Summoners()[1], W.myKey, "I am the summoner")
+test("ui.driver.wizard: Start marks the wizard done, opens with no named caster, and goes to the console", function()
+	local w, d, W, D, DR = setup({ fresh = true, bots = { { "Mia Mage", "MAGE" }, { "Wanda Lock", "WARLOCK" } } })
+	wiz(w, d)
+	d:clickText("^Start$", { pattern = true }) w:advance(1.5)
+	eq(W.Char().wizard, true, "set up is saved")
+	eq(D.CurrentScreen(), "console", "on the console")
+	eq(DR.IsOpen(), true, "and open: nothing more to press")
+	eq(DR.MainCaster(), nil, "no named caster")
+	eq((DR.MayCast()), true, "I can summon")
+	ok(DR.CrewEntry("mia mage") and DR.CrewEntry("wanda lock"), "both friends are crew")
 	T.clean(w)
 end)
 
 -- guard: coverage, fable-2411 draft adopted in r52
-test("ui.driver.wizard: a non-Warlock is asked who casts; Just me is refused with its reason; a stale solo pick is cleared", function()
+test("ui.driver.wizard: a non-Warlock needs a Warlock: Start waits and says so, and works once one is there", function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR) -- a Mage
 	w:advance(15)
 	T.openDrive(r)
-	local D = r.W.Driver
+	local D, DR = r.W.Driver, r.W.Drive
 	D.ShowScreen("wizard") w:advance(1)
 	local wz = D.ui.subs.wizard
-	ok(has(r, "Who casts?"), "the question for a class that cannot summon") -- Wizard.lua:276
-	ok(has(r, "A Warlock friend") and has(r, "My other account"), "the cards name a Warlock")
-	r:clickText("Just me") w:advance(0.5)
-	eq(wz.choice, nil, "Just me is not an answer without a Warlock") -- Wizard.lua:259
-	ok(has(r, "You need a Warlock to cast: pick one in the next step."), "its reason is shown")
-	eq(wz.step, 1, "still on step one")
-	wz.choice = "solo"
-	wz.paint()
-	eq(wz.choice, nil, "a solo choice left from before is dropped") -- Wizard.lua:296
+	ok(has(r, "You need a Warlock"), "what a class that cannot summon is missing: " .. T.list(r:visibleTexts()):sub(1, 300))
+	ok(has(r, "Invite a Warlock to your group."), "and what to do")
+	r:clickOn(wz.next) w:advance(1)
+	eq(DR.IsOpen(), false, "without a Warlock the button never opens")
+	eq(r.chatBox, "/invite ", "it fills in /invite")
+	eq(D.Mode(), "setup", "and the page waits on the Drive tab")
+	w:addBot("Wanda Lock", { spot = "Orgrimmar", class = "WARLOCK" })
+	w:addBot("Mia Mage", { spot = "Orgrimmar", class = "MAGE" })
+	w:group({ T.TESTCHAR, "Wanda Lock", "Mia Mage" }) w:advance(2)
+	r:clickText("Drive") w:advance(1)
+	ok(has(r, "You're ready to drive!"), "a Warlock came: ready")
+	r:clickOn(wz.next) w:advance(1.5)
+	eq(DR.IsOpen(), true, "and Start opens")
 	T.clean(w)
 end)
 
 -- guard: coverage, fable-2411 draft adopted in r52
-test("ui.driver.wizard: step 2 lists the group with their roles, ticked; Send offers goes only to the ticked", function()
+test("ui.driver.wizard: it lists the group with their roles; Start asks exactly them", function()
 	local w, d, W, D, DR = setup({ bots = { { "Mia Mage", "MAGE" }, { "Wanda Lock", "WARLOCK" } } })
+	w:addBot("Zoe Mage", { spot = "Ratchet", class = "MAGE" }) -- (stands here, in no group of mine)
 	local wz = wiz(w, d)
-	d:clickText("My friends help") w:advance(0.5)
-	d:clickText("^Next$", { pattern = true }) w:advance(1)
-	eq(wz.step, 2, "the crew step")
 	local mia, wanda = rowIn(wz.people.list, "Mia"), rowIn(wz.people.list, "Wanda")
 	ok(mia and wanda, "both group members are listed: " .. T.list(d:visibleTexts()):sub(1, 300))
-	eq(plain(wanda.sub:GetText()), "Summons and clicks", "a Warlock's line") -- Wizard.lua:67,159
+	eq(#wz.people.list, 2, "and nobody else")
+	eq(plain(wanda.sub:GetText()), "Summons and clicks", "a Warlock's line")
 	eq(plain(mia.sub:GetText()), "Clicks the portal", "any other class")
-	ok(wanda.toggle:IsShown() and wanda.picked == true and mia.picked == true, "everyone is ticked to start with") -- Wizard.lua:177
-	d:clickOn(mia.toggle) w:advance(0.3)
-	eq(mia.picked, false, "Mia unticked")
-	d:clickText("^Send offers$", { pattern = true }) w:advance(1)
-	ok(DR.offers[wanda.person.key], "Wanda got an offer") -- Wizard.lua:326-332
-	eq(DR.offers[mia.person.key], nil, "Mia did not")
-	ok(has(d, "Crew offer sent to Wanda"), "the toast names her")
-	ok(has(d, "Send offers again"), "the button now offers to send again") -- Wizard.lua:419
+	ok(not (wanda.btn and wanda.btn:IsShown()) and not (mia.btn and mia.btn:IsShown()), "nothing to press beside them: the big button takes both")
+	d:clickText("^Start$", { pattern = true }) w:advance(1)
+	eq(DR.CrewEntry(wanda.person.key).role, "lock", "Wanda is in, as a Warlock")
+	eq(DR.CrewEntry(mia.person.key).role, "helper", "Mia too, as a helper")
+	eq(#DR.char().crew, 2, "and nobody else")
 	T.clean(w)
 end)
 
 -- guard: coverage, fable-2411 draft adopted in r52
-test("ui.driver.wizard: Send offers with nobody ticked says so and sends nothing", function()
-	local w, d, W, D, DR = setup({ bots = { { "Mia Mage", "MAGE" } } })
+test("ui.driver.wizard: a big button drawn for others than who is here now takes nobody", function()
+	local w, d, W, D, DR = setup({ bots = { { "Mia Mage", "MAGE" }, { "Wanda Lock", "WARLOCK" } } })
 	local wz = wiz(w, d)
-	d:clickText("My friends help") w:advance(0.5)
-	d:clickText("^Next$", { pattern = true }) w:advance(1)
-	local mia = rowIn(wz.people.list, "Mia")
-	ok(mia, "Mia is listed")
-	d:clickOn(mia.toggle) w:advance(0.3)
-	d:clickText("^Send offers$", { pattern = true }) w:advance(0.5)
-	ok(has(d, "Pick someone first, or add a name"), "the toast tells what to do") -- Wizard.lua:342
-	eq(DR.offers[mia.person.key], nil, "no offer went out")
-	ok(not wz.sent, "the step still says Send offers, not 'again'")
+	local arg = wz.data.main.arg
+	eq(#arg, 2, "control: made for two")
+	w:addBot("Zoe Mage", { spot = "Ratchet", class = "MAGE" })
+	w:group({ T.ANITA, "Mia Mage", "Zoe Mage" }) w:advance(2)
+	eq((W.UI.Act(W.Mod("UI.Driver.Wizard"), "start", { "mia mage", "wanda lock" })), false, "Wanda is gone, Zoe came")
+	eq(#DR.char().crew, 0, "nobody was taken")
+	eq(DR.IsOpen(), false, "and I am not open")
 	T.clean(w)
 end)
 
 -- guard: coverage, fable-2411 draft adopted in r52
-test("ui.driver.wizard: Add by name refuses an empty field and a name that is not a player's", function()
+test("ui.driver.wizard: Add by name (the Crew page) refuses an empty field and a name that is not a player's", function()
 	local w, d, W, D, DR = setup()
-	local wz = wiz(w, d)
-	d:clickText("My friends help") w:advance(0.5)
-	d:clickText("^Next$", { pattern = true }) w:advance(1)
+	D.ShowScreen("crew") w:advance(1)
+	local wz = D.ui.subs.crew
+	wz.column:Reveal(wz.adder) w:advance(1)
 	d:clickOn(wz.adder.add) w:advance(0.3)
 	ok(has(d, "Type a name first"), "empty: asks for a name") -- Wizard.lua:201
 	d:type(wz.adder.field.edit, "x", false)
@@ -216,6 +208,8 @@ end)
 -- guard: coverage, fable-2411 draft adopted in r52
 test("ui.driver.wizard: step 3 order: ticks and arrows reorder the summoners, saved at once, with the main caster named", function()
 	local w, d, W, D, DR = setup()
+	DR.SetOpt("chooseCaster", true)
+	W.Char().caster = ""
 	ok(DR.AddPlainHelper("Zed Lock", "lock"), "control: a Warlock without Wuber joined the crew")
 	local zk = W.Key("Zed Lock")
 	D.SaveSummoners({ W.myKey, zk })
@@ -227,15 +221,15 @@ test("ui.driver.wizard: step 3 order: ticks and arrows reorder the summoners, sa
 	eq(wz.order[2], zk, "both ticked")
 	local me, zed = summonerRow(wz, W.myKey), summonerRow(wz, zk)
 	ok(me and zed, "both Warlocks are rows")
-	ok(plain(me.sub:GetText()):find("main caster", 1, true), "I am the main caster: " .. plain(me.sub:GetText())) -- Wizard.lua:640
-	eq(plain(zed.sub:GetText()), "casts second · no Wuber", "Zed casts second, and nobody sees his shards") -- Wizard.lua:640-644
-	ok(not me.up:IsShown() and me.down:IsShown(), "the first has only Down") -- Wizard.lua:649-650
-	ok(zed.up:IsShown() and not zed.down:IsShown(), "the last has only Up")
+	ok(plain(me.sub:GetText()):find("summons first", 1, true), "I am the main caster: " .. plain(me.sub:GetText())) -- Wizard.lua:640
+	eq(plain(zed.sub:GetText()), "summons second · no Wuber", "Zed casts second, and nobody sees his shards") -- Wizard.lua:640-644
+	ok(not (me.up and me.up:IsShown()) and me.down:IsShown(), "the first has only Down") -- Wizard.lua:649-650
+	ok(zed.up:IsShown() and not (zed.down and zed.down:IsShown()), "the last has only Up")
 	d:clickOn(zed.up) w:advance(0.5)
 	eq(DR.Summoners()[1], zk, "Up: Zed is saved as the main caster at once") -- Wizard.lua:547-548
 	eq(DR.Summoners()[2], W.myKey, "and I am second")
 	zed = summonerRow(wz, zk)
-	ok(plain(zed.sub:GetText()):find("main caster", 1, true), "his row says so")
+	ok(plain(zed.sub:GetText()):find("summons first", 1, true), "his row says so")
 	d:clickOn(zed.toggle) w:advance(0.5)
 	eq(#DR.Summoners(), 1, "unticked: only one summoner left") -- Wizard.lua:540
 	eq(DR.Summoners()[1], W.myKey, "me")
@@ -245,6 +239,8 @@ end)
 -- guard: coverage, fable-2411 draft adopted in r52
 test("ui.driver.wizard: 'Whoever clicks first' shows with two ticked Warlocks and toggles the caster", function()
 	local w, d, W, D, DR = setup()
+	DR.SetOpt("chooseCaster", true)
+	W.Char().caster = ""
 	ok(DR.AddPlainHelper("Zed Lock", "lock"), "control: a second Warlock")
 	D.SaveSummoners({ W.myKey, W.Key("Zed Lock") })
 	local wz = wiz(w, d, 3)
@@ -260,20 +256,19 @@ test("ui.driver.wizard: 'Whoever clicks first' shows with two ticked Warlocks an
 end)
 
 -- guard: coverage, fable-2411 draft adopted in r52
-test("ui.driver.wizard: a non-Warlock with no Warlock in the crew is warned on step 3 and may still finish", function()
+test("ui.driver.wizard: a non-Warlock with no Warlock in the crew is warned on Who summons? and may still leave it", function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR)
 	w:advance(15)
 	r.W.db.sizeAsked = true -- (2.9.0) the size card is answered: it has a Done of its own
 	T.openDrive(r)
 	local W, D = r.W, r.W.Driver
-	W.Char().wizard = nil
+	W.Drive.SetOpt("chooseCaster", true)
 	D.ShowScreen("wizard", 3) w:advance(1)
 	local wz = D.ui.subs.wizard
 	eq(wz.step, 3, "straight to who summons")
 	ok(has(r, "No Warlock in your crew yet. Go Back and add your Warlock friend (or your own Warlock), then tick them here."), "the warning: " .. T.list(r:visibleTexts()):sub(1, 300)) -- Wizard.lua:662
 	r:clickText("^Done$", { pattern = true }) w:advance(1)
-	eq(W.Char().wizard, true, "Done still saves") -- Wizard.lua:789
 	eq(#W.Drive.Summoners(), 0, "with nobody to summon")
 	eq(D.CurrentScreen(), "console", "and leaves")
 	T.clean(w)
@@ -282,6 +277,7 @@ end)
 -- guard: coverage, fable-2411 draft adopted in r52
 test("ui.driver.wizard: SaveSummoners keeps a copy of the list it is given", function()
 	local w, d, W, D, DR = setup()
+	DR.SetOpt("chooseCaster", true)
 	local order = { W.myKey }
 	D.SaveSummoners(order)
 	order[1] = "someone else"
@@ -298,17 +294,25 @@ test("ui.driver.wizard: a person row says what the offer is doing and offers the
 	w:advance(15)
 	local W = r.W
 	local Mod, DR = W.Mod("UI.Driver.Wizard"), W.Drive
-	local row = Mod.personRow(r.env.UIParent)
+	local modes = {}
+	for _, mode in ipairs({ "add", "mine", "member" }) do modes[mode] = Mod.People(r.env.UIParent, Mod, { "button", "switch" }) end
+	local row
 	local key = W.Key("Wanda Lock")
 	local p = { name = "Wanda Lock", key = key, role = "lock" }
-	local function paint(mode) Mod.paintPerson(row, p, mode, {}) return plain(row.sub:GetText()), plain(row.btn.label:GetText()) end
+	local function paint(mode)
+		local it = Mod.Person({ id = key }, p, mode, {})
+		if mode == "member" then it.offer = Mod.Button(nil, "Remove", "remove") end -- (as the crew page has it)
+		modes[mode]:Set({ it })
+		row = modes[mode].list[1]
+		return plain(row.sub:GetText()), row.btn and plain(row.btn.label:GetText())
+	end
 	DR.offers[key] = nil
 	local sub, btn = paint("add")
 	eq(sub, "Summons and clicks", "no offer: the role line") -- Wizard.lua:159
 	eq(btn, "Add", "and Add") -- Wizard.lua:182
 	DR.offers[key] = { name = "Wanda Lock", at = r.env.GetTime(), state = "waiting" }
 	sub, btn = paint("add")
-	eq(sub, "Waiting for Wanda Lock to tap Yes", "waiting") -- Wizard.lua:108
+	eq(sub, "Waiting", "waiting") -- Wizard.lua:108
 	eq(btn, "Ask again", "Ask again")
 	DR.offers[key].state = "noapp"
 	sub, btn = paint("add")
@@ -316,19 +320,19 @@ test("ui.driver.wizard: a person row says what the offer is doing and offers the
 	eq(btn, "Add anyway", "Add anyway")
 	DR.offers[key].state = "no"
 	sub = paint("add")
-	eq(sub, "Wanda Lock said no", "said no") -- Wizard.lua:105
+	eq(sub, "Said no", "said no") -- Wizard.lua:105
 	DR.offers[key].state = "yes"
 	sub = paint("add")
-	eq(sub, "Wanda Lock joined", "joined") -- Wizard.lua:107
+	eq(sub, "Joined", "joined") -- Wizard.lua:107
 	DR.offers[key] = nil
 	sub, btn = paint("member")
 	eq(btn, "Remove", "a crew member's row offers Remove") -- Wizard.lua:185
-	paint("pick")
-	ok(row.toggle:IsShown() and not row.btn:IsShown(), "a pick row has the tick, not a button") -- Wizard.lua:176-179
-	eq(row.picked, true, "ticked by default")
-	DR.offers[key] = { name = "Wanda Lock", at = r.env.GetTime(), state = "waiting" }
-	paint("pick")
-	ok(not row.toggle:IsShown() and not row.btn:IsShown(), "while waiting there is neither a tick nor a button") -- Wizard.lua:170-174
+	-- whom the page's big button takes along: words, and never a button or a tick beside them
+	for _, state in ipairs({ "none", "waiting", "no", "noapp" }) do
+		DR.offers[key] = state ~= "none" and { name = "Wanda Lock", at = r.env.GetTime(), state = state } or nil
+		paint("mine")
+		ok(not (row.toggle and row.toggle:IsShown()) and not (row.btn and row.btn:IsShown()), state .. ": neither a tick nor a button")
+	end
 	DR.offers[key] = nil
 	T.clean(w)
 end)

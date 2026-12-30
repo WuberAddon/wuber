@@ -157,12 +157,13 @@ test("ui.secure: a click in combat books without a whisper, once; a second click
 	w:advance(0.5)
 	eq(#w:whispersTo(ANITA, "macro"), before, "no whisper in combat")
 	ok(r.W.ride, "the request went") -- combatRequest: Secure.lua:216
-	-- a second click: the screen went home after the first (Secure.lua:235), so the stale overlay is not over the Request pill any more
-	-- and combatRequest refuses it (Secure.lua:222-225); the "ride under way" line is not reachable from here
+	-- a second click half a second later: Cancel of the next page is drawn where Request was. Nothing is asked and nothing cancelled,
+	-- and (3.0.0) the words are true: until then they were "Can't request in combat", right after the request had gone out
 	local ride = r.W.ride
 	r:click(b)
-	ok(#r:findText("Can't request in combat", false, true) > 0, "a second click is refused")
+	ok(#r:findText("Request sent. Click again to cancel.", false, true) > 0, "a second click is refused")
 	eq(r.W.ride, ride, "the same single ride")
+	eq(r.W.RideActive(), true, "and it goes on")
 	w:advance(0.5)
 	eq(#w:whispersTo(ANITA, "macro"), before, "the second click whispers nothing either")
 	T.clean(w)

@@ -3,7 +3,7 @@
 --   10 minutes (a Q, by whisper or over the channel, and a request R), each rider counted once, grouped by the zone
 --   of the place an ask named. Read by the Drive page's line (UI.Driver.Demand's drawBusy).
 -- API: W.BusyZones (Heard, Summary, HourByPlace, BucketRev, ZoneOf, Clear, WINDOW, WINDOW_LONG, BUCKET_SECS, BUCKET_MAX_PLACES, MAX)
--- Internals: rows, count, head, tail, droppedAt, unlink, append, zoneOf, destOf, ignored, prune, pruneBuckets, recordBucket
+-- Internals: rows, count, head, tail, droppedAt, unlink, append, zoneOf, destOf, ignored, prune, pruneBuckets, recordBucket, oldestBucket, tick
 -- Uses: Net.Base
 -- Later: Net.Inbox (Heard on a Q), Net.Requests (Heard on an R), UI.Driver.Demand (Summary), Net.DriverList (HourByPlace)
 -- Events: listens OnLogin; fires BUSYZONES
@@ -17,7 +17,8 @@
 -- guessed and nothing new is sent: this file only reads messages Wuber already hears. It keeps one row per rider
 -- (the event's sender, never a payload name), in memory only (gone at a /reload), at most MAX rows, each for WINDOW
 -- seconds after that rider's last ask. Known drivers, hidden and blocked players and the driver's own crew are left
--- out when the summary is read, so a later block or a rider who starts driving drops out at once.
+-- out when the summary is read, so a later block or a rider who starts driving drops out at once. The reads (Summary,
+-- HourByPlace, BucketRev) leave out what is too old and change nothing: the clock (every CLOCK s) drops it.
 
 local _, W = ...
 local Mod = W.Module("Net.BusyZones", { "Net.Base" })
@@ -31,6 +32,7 @@ local BZ = {
 	BUCKET_SECS = 600,     -- width of one rolling bucket (10 minutes)
 	BUCKET_MAX_PLACES = 80, -- max canonical places kept across the 60-min ring
 	MAX = 2000,            -- riders kept
+	CLOCK = 10,            -- seconds between two looks at what is too old
 }
 W.BusyZones = BZ
 
@@ -66,7 +68,8 @@ local function append(r)
 end
 
 -- The zone of a known place: a city or a zone is its own, a town or spot the zone it stands in; nil for anything else.
-local zoneCache = {}
+local CACHE_MAX = 256
+local zoneCache, zoneCacheN = {}, 0
 local function zoneOf(place)
 	place = str(place)
 	if not place or place == "" then return nil end
@@ -74,9 +77,9 @@ local function zoneOf(place)
 	if hit ~= nil then return hit or nil end
 	local zone = false
 	local d = type(W.CleanDest) == "function" and W.CleanDest(place) or place
-	local name, ok
-	if type(W.ValidDest) == "function" and d ~= "" then name, ok = W.ValidDest(d) end
-	if ok and type(W.PLACES) == "table" then
+	local name
+	if type(W.ValidDest) == "function" and d ~= "" then name = W.ValidDest(d) end -- (3.0.0: also among other words, in any language)
+	if name and type(W.PLACES) == "table" then
 		for _, p in ipairs(W.PLACES) do
 			if p.name == name then
 				if p.kind == "city" or p.kind == "zone" or not p.zone then zone = p.name else zone = p.zone end
@@ -84,12 +87,13 @@ local function zoneOf(place)
 			end
 		end
 	end
-	zoneCache[place] = zone
+	if zoneCacheN >= CACHE_MAX then zoneCache, zoneCacheN = {}, 0 end
+	zoneCache[place], zoneCacheN = zone, zoneCacheN + 1
 	return zone or nil
 end
 BZ.ZoneOf = zoneOf
 
-local destCache = {}
+local destCache, destCacheN = {}, 0
 local function destOf(place)
 	place = str(place)
 	if not place or place == "" then return nil end
@@ -97,14 +101,15 @@ local function destOf(place)
 	if hit ~= nil then return hit or nil end
 	local dest = false
 	local d = type(W.CleanDest) == "function" and W.CleanDest(place) or place
-	local name, ok
-	if type(W.ValidDest) == "function" and d ~= "" then name, ok = W.ValidDest(d) end
-	if ok and type(W.PLACES) == "table" then
+	local name
+	if type(W.ValidDest) == "function" and d ~= "" then name = W.ValidDest(d) end -- (3.0.0: also among other words, in any language)
+	if name and type(W.PLACES) == "table" then
 		for _, p in ipairs(W.PLACES) do
 			if p.name == name then dest = p.name break end
 		end
 	end
-	destCache[place] = dest
+	if destCacheN >= CACHE_MAX then destCache, destCacheN = {}, 0 end
+	destCache[place], destCacheN = dest, destCacheN + 1
 	return dest or nil
 end
 
@@ -195,7 +200,6 @@ end
 -- against the lists at all, and on a busy evening they are hundreds.
 local function summary(only)
 	local t = now()
-	prune(t)
 	if only == "asking" then
 		local a = 0
 		for key, r in pairs(rows) do
@@ -206,7 +210,7 @@ local function summary(only)
 	end
 	local asking, checking, by, byKey, ageByKey = 0, 0, {}, {}, {}
 	for key, r in pairs(rows) do
-		if not ignored(key) then
+		if t - r.at <= BZ.WINDOW and not ignored(key) then
 			local dest = (r.dest and r.destAt and t - r.destAt <= BZ.WINDOW) and r.dest or nil
 			if r.place and r.placeAt and t - r.placeAt <= BZ.WINDOW then
 				asking = asking + 1
@@ -273,9 +277,12 @@ local function capBucketPlaces(buckets)
 	return true
 end
 
+-- the oldest bucket of the last hour while cur is the one being filled
+local function oldestBucket(cur) return cur - math.floor(BZ.WINDOW_LONG / BZ.BUCKET_SECS) + 1 end
+
 local function pruneBuckets(epoch)
 	local cur = bucketId(epoch)
-	local oldest = cur - math.floor(BZ.WINDOW_LONG / BZ.BUCKET_SECS) + 1
+	local oldest = oldestBucket(cur)
 	for bId in pairs(bucketSeen) do
 		if type(bId) ~= "number" or bId < oldest or bId > cur + 1 then bucketSeen[bId] = nil end
 	end
@@ -337,17 +344,16 @@ end
 Mod._recordBucket = recordBucket
 
 -- Rolling 60-minute counts-only ask totals per canonical place: { [place] = count }. Zero player names/keys.
-local cachedHourRev, cachedHourOut = -1, nil
+local cachedHourRev, cachedHourCur, cachedHourOut = -1, nil, nil
 function BZ.HourByPlace()
-	local epoch = wallTime()
-	if lastPruneBucket ~= bucketId(epoch) then pruneBuckets(epoch) end
-	if cachedHourRev == bucketRev and cachedHourOut then return cachedHourOut end
-	local out = {}
+	local cur = bucketId(wallTime())
+	if cachedHourRev == bucketRev and cachedHourCur == cur and cachedHourOut then return cachedHourOut end
+	local out, oldest = {}, oldestBucket(cur)
 	local db = W.db
 	local buckets = type(db) == "table" and type(db.bzBuckets) == "table" and db.bzBuckets or nil
-	if not buckets then cachedHourRev, cachedHourOut = bucketRev, out; return out end
-	for _, tbl in pairs(buckets) do
-		if type(tbl) == "table" then
+	if not buckets then cachedHourRev, cachedHourCur, cachedHourOut = bucketRev, cur, out; return out end
+	for bId, tbl in pairs(buckets) do
+		if type(tbl) == "table" and type(bId) == "number" and bId >= oldest and bId <= cur + 1 then
 			for p, c in pairs(tbl) do
 				if type(p) == "string" and type(c) == "number" and c > 0 then
 					out[p] = (out[p] or 0) + c
@@ -355,20 +361,25 @@ function BZ.HourByPlace()
 			end
 		end
 	end
-	cachedHourRev, cachedHourOut = bucketRev, out
+	cachedHourRev, cachedHourCur, cachedHourOut = bucketRev, cur, out
 	return out
 end
 
--- Monotonic revision of the 60-min counts-only buckets (checks rollover with 0 allocations for memoization).
-function BZ.BucketRev()
-	local cur = bucketId(wallTime())
-	if lastPruneBucket ~= cur then pruneBuckets(wallTime()) end
-	return bucketRev
+-- Monotonic revision of the 60-min counts-only buckets (0 allocations, for memoization). The clock below follows a
+-- rollover.
+function BZ.BucketRev() return bucketRev end
+
+-- The clock: what is too old goes, from memory and from the saved counts.
+local function tick()
+	prune(now())
+	local epoch = wallTime()
+	if lastPruneBucket ~= bucketId(epoch) then pruneBuckets(epoch) end
 end
 
 -- Forgets every ask (tests; nothing calls it in play).
 function BZ.Clear()
 	rows, count, head, tail, droppedAt = {}, 0, nil, nil, nil
+	zoneCache, zoneCacheN, destCache, destCacheN = {}, 0, {}, 0
 	bucketSeen, lastPruneBucket = {}, nil
 	if type(W.db) == "table" then W.db.bzBuckets = nil end
 	bucketRev = bucketRev + 1
@@ -376,6 +387,7 @@ end
 
 W.OnLogin(function()
 	pruneBuckets(wallTime())
+	W.Every(BZ.CLOCK, tick)
 end)
 
 Mod.rows = function() return rows end

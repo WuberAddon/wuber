@@ -268,6 +268,7 @@ test("eats handover: ranked ticks need the ordered item; wrong item or too-high 
 	w:advance(1)
 	ok(Em.AcceptOrder(id), "accepted")
 	w:advance(1)
+	m:probeFail("C_Container.PickupContainerItem", "missing") -- (all by hand here: Wuber cannot take anything out of the bags)
 	w:openTrade(m, b)
 	w:advance(0.2)
 	-- Mage puts in Conjured Crystal Water (level 55+, wrong item for level 37 buyer who ordered Mineral Water)

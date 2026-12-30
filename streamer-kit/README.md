@@ -13,7 +13,7 @@ Everything a player needs to stream World of Warcraft: Forever with Wuber, witho
 - **OBS versions:** the login cover needs OBS 30.2 or newer; with an older OBS your game stays covered. Versions before 33 have not been tried.
 - **Not supported:** Mac and Linux.
 
-**Always:** Do a short test recording before your first stream and watch it back. Found a problem? Tell us on the Wuber Discord: https://discord.gg/FH6d3977nS
+**Always:** Do a short test recording before your first stream and watch it back. Found a problem? Tell us at https://wuber.io/bug
 
 ## Start here
 
@@ -121,7 +121,7 @@ Viewers' chat is for your own screen only. The kit's scenes capture the game and
 
 ## Where to get help
 
-The Wuber website: https://wuber.io/. The Wuber Discord: https://discord.gg/FH6d3977nS
+The Wuber website: https://wuber.io/. Found a problem? Tell us at https://wuber.io/bug
 
 ## Licence
 

@@ -2,7 +2,7 @@
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 
-local LINE = "Crossroads · Bring 2 friends · Busy · about 2 min"
+local LINE = "Bring 2 clickers · Busy · about 2 min" -- (3.0.0: the place is in the title over it)
 
 local function find(f, text)
 	for _, rg in ipairs({ f:GetRegions() }) do
@@ -27,30 +27,31 @@ local function card(state, team)
 	return w, r, W
 end
 
-test("r33 h: HUNT-118: a busy driver's long grey line wraps to a second line, whole, and the card grows", function()
-	local w0, r0 = card("open", 3)
-	local fs0 = find(r0.env.UIParent, "Crossroads · Crew ready · Open")
-	ok(fs0, "setup: short line present")
-	local shortH = fs0:GetParent():GetHeight()
-	T.clean(w0)
-	local w, r = card("busy", 1)
-	local fs = find(r.env.UIParent, LINE)
-	ok(fs, "the grey line is there, in full")
-	ok(fs.wuberWrapped, "it wraps instead of being cut")
-	ok(fs:IsTruncated() ~= true, "not truncated")
-	local row = fs:GetParent()
-	local busyH = row:GetHeight()
-	ok(busyH > shortH and busyH <= shortH + 24, "the driver card grew by a line (" .. busyH .. " vs " .. shortH .. ")")
-	T.clean(w)
-end)
+-- (the words wrap as in the game)
+local function inRealWords(fn) return function() dofile(T.dir .. "/v3_riderparts/realwords.lua")(T, fn) end end
+test("r33 h: HUNT-118: a busy driver's long grey line is whole, on as many lines as it needs, and the driver begins under it", inRealWords(function()
+	for _, narrow in ipairs({ false, true }) do
+		local w, r = card("busy", 1)
+		local fs = find(r.env.UIParent, LINE)
+		ok(fs, "the grey line is there, in full")
+		local s = r.W.UI.state.screens.confirm
+		if narrow then -- (as in a language with longer words)
+			fs:SetText(LINE .. " · " .. LINE)
+			s.Lay()
+			ok(fs:GetStringHeight() > r.W.Theme.TextHeight(fs, 1) * 1.5, "control: it needs a second line: " .. fs:GetStringHeight() .. " of " .. fs:GetWidth() .. " " .. tostring(fs:GetText()))
+		end
+		ok(fs:IsTruncated() ~= true, "not truncated")
+		local line, driver = H.rect(fs), H.rect(s.card)
+		ok(line.b >= driver.b + driver.h - 0.5, "the driver begins under its last line: " .. line.b .. " over " .. driver.b + driver.h)
+		T.clean(w)
+	end
+end))
 
 test("r33 h: HUNT-118: control, a short grey line stays on one line and is not truncated", function()
 	local w, r = card("open", 3)
-	local fs = find(r.env.UIParent, "Crossroads · Crew ready · Open")
+	local fs = find(r.env.UIParent, "Ready to summon")
 	ok(fs, "the short line is there")
-	ok(not fs.wuberWrapped, "one line")
+	ok(fs:GetStringHeight() < r.W.Theme.TextHeight(fs, 1) * 1.5, "one line")
 	ok(fs:IsTruncated() ~= true, "not truncated")
-	local row = fs:GetParent()
-	ok(row:GetHeight() >= (fs:GetStringHeight() or 0), "row holds its text")
 	T.clean(w)
 end)

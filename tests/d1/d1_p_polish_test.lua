@@ -29,6 +29,15 @@ local function show(w, r, screen, key)
 	return r.W.UI.state.screens[screen]
 end
 
+-- (3.0.0) a side's time and its price are two labels now: read together, "9 min · costing 23s"
+local function said(time, cost) return cost:IsShown() and time.wuberText .. " · " .. cost.wuberText or time.wuberText end
+-- (3.0.0) the whole price is written in the fare's colour (it was only its number, by a colour code)
+local function inFare(W, fs)
+	local r, g, b = W.Theme.RGB("fare")
+	local x, y, z = fs:GetTextColor()
+	return math.abs(r - x) + math.abs(g - y) + math.abs(b - z) < 0.01
+end
+
 test("d1 p: the Confirm pill puts the amount in gold: same words with the codes taken out", function()
 	local w, r = riderWorld(100, 2300)
 	local s = show(w, r, "confirm", "mia runner")
@@ -39,16 +48,17 @@ test("d1 p: the Confirm pill puts the amount in gold: same words with the codes 
 	local w2, r2 = riderWorld(600, nil)
 	local s2 = show(w2, r2, "confirm", "mia runner")
 	local l2 = s2.dial.line.wuberText
-	ok(l2:find("worth about " .. GOLD .. "[^|]+|r of your time"), "worth in gold: " .. l2)
+	ok(not (l2 or ""):find("worth", 1, true) and not (l2 or ""):find("your time", 1, true), "(3.0.0) nothing about what time is worth: " .. tostring(l2))
 end)
 
 test("d1 p: the booking sides carry their amounts in gold", function()
 	local w, r = riderWorld(100, 2300)
 	local s = show(w, r, "confirm", "mia runner")
 	local d = s.dial
-	ok(d.summonText.wuberText:find("^30 sec · costing " .. GOLD .. "55s|r"), "summon side: " .. d.summonText.wuberText)
-	ok(d.flyText.wuberText:find("· costing " .. GOLD .. "23s|r$"), "fly side: " .. d.flyText.wuberText)
-	eq(plain(d.summonText.wuberText), "30 sec · costing 55s", "the words")
+	ok(inFare(r.W, d.sumCost), "summon side: " .. d.sumCost.wuberText)
+	ok(inFare(r.W, d.flyCost), "fly side: " .. d.flyCost.wuberText)
+	eq(said(d.summonText, d.sumCost), "30 sec · costing 55s", "the words")
+	ok(said(d.flyText, d.flyCost):find(" · costing 23s$"), "and the other side's: " .. said(d.flyText, d.flyCost))
 end)
 
 test("d1 p: UI.FlightLine writes gold amounts only when its coins flag is set", function()
@@ -74,19 +84,21 @@ test("d1 p: Help's text starts at the card margin, takes the room to the right m
 	c.W.UI.OpenHelp("settings")
 	w:advance(1)
 	local help = c.W.UI.settings.help
-	local n = 0
+	local n, cards = 0, { help.urlCard } -- (3.0.0: the address stands on a card of its own, with a heading over it and a note under it)
+	for _, card in ipairs(help.cards) do cards[#cards + 1] = card end
 	for _, t in ipairs(help.texts) do
 		local par = t.fs:GetParent()
-		for i, card in ipairs(help.cards) do
+		for i, card in ipairs(cards) do
 			if par == card then
 				n = n + 1
 				local _, _, _, x, y = t.fs:GetPoint(1)
-				eq(x, 14, "text at the margin")
-				ok(card:GetWidth() - 14 - t.fs:GetWidth() <= 14.01, "room up to the right margin: " .. t.fs:GetWidth())
+				eq(x, 16, "text at the margin")
+				ok(card:GetWidth() - 16 - t.fs:GetWidth() <= 16.01, "room up to the right margin: " .. t.fs:GetWidth())
 				ok(-y + t.h <= card:GetHeight() + 0.01, "card " .. i .. " holds its text")
 			end
 		end
 	end
+	eq(n, #c.W.UI.HELP + 2, "every sentence of Help and the two of the address were checked")
 	ok(n >= 8, "the cards' paragraphs were checked: " .. n)
 	local last = help.cards[#help.cards]
 	local _, _, _, _, ly = last:GetPoint(1)
@@ -96,10 +108,7 @@ end)
 test("d1 p: the Confirm driver avatar's glyph is ink on the violet disc", function()
 	local w, r = riderWorld(100, 2300)
 	local s = show(w, r, "confirm", "mia runner")
-	local g
-	for _, v in pairs(s) do
-		if type(v) == "table" and v.glyph and v.avatar then g = v.glyph end
-	end
+	local g = s.card.glyph
 	ok(g, "found the glyph")
 	local ink = r.W.Theme.C.ink
 	local cr, cg, cb = g:GetVertexColor()

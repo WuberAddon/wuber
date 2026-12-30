@@ -5,6 +5,7 @@
 -- inside the real list (three drivers open, normal size, English and German): opening the order screen brings the whole
 -- Order button inside the list's visible area by itself, More's extras (Stronger / Weaker, Change Mage) go under More so
 -- they never push Order down, and a player who scrolls away afterwards is not pulled back.
+-- (3.0.0) The order screen is a page of its own in the Eats tab, and Order is pinned at its foot: the same promises, asked of that page.
 -- Loaded by tests/run.lua with its helper table T; lua5.1 tests/run.lua "eats order fold"
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
@@ -29,13 +30,8 @@ local function button(f, text)
 	return found
 end
 
--- the Ride home Eats card of a client (inside the window)
-local function homeCard(c)
-	for _, fr in ipairs(c.frames) do
-		if type(fr.wuberEatsCard) == "table" and fr.wuberEatsCard.onHome then return fr.wuberEatsCard end
-	end
-	return nil
-end
+-- the page of Wuber Eats of a client (inside the window)
+local homeCard = E.home
 
 -- a buyer (level 60 Priest) at Ride home, normal size, three drivers open in the list, and a level 60 Mage delivering
 -- water and food made to order
@@ -72,13 +68,11 @@ local function world(opts)
 	return w, m, b, UI.state.screens.home
 end
 
--- true when f stands wholly inside the list's visible area (clip) and clear of its bottom edge fade (24 high: the promise
--- and More are under Order, so the list fades there), with the numbers for the message
-local FADE = 24
+-- true when f stands wholly on the page, at its foot where nothing scrolls or fades, with the numbers for the message
 local function inside(f, clip)
 	local ft, fb, ct, cb = f:GetTop(), f:GetBottom(), clip:GetTop(), clip:GetBottom()
 	if not (ft and fb and ct and cb) then return false, "no position" end
-	return fb >= cb + FADE - 0.5 and ft <= ct + 0.5, ("button %.1f..%.1f, list %.1f..%.1f, fade to %.1f"):format(fb, ft, cb, ct, cb + FADE)
+	return fb >= cb and ft <= ct + 0.5, ("button %.1f..%.1f, page %.1f..%.1f"):format(fb, ft, cb, ct)
 end
 
 local function orderWaterOpens(locale, screen)
@@ -86,34 +80,32 @@ local function orderWaterOpens(locale, screen)
 	for k, v in pairs(screen or {}) do o[k] = v end
 	local w, m, b, home = world(o)
 	local L = b.W.L
-	local card = homeCard(b)
-	ok(card ~= nil and H.visible(card), (locale or "enUS") .. ": the Eats card is on Ride home")
-	if not card then T.clean(w) return end
+	b:clickOn(E.tab(b)) -- (24 Dec: the way to Wuber Eats is its tab; before it was a card with Order water in the list)
+	w:advance(1)
 	ok(not home.wide, "normal size")
-	local ow = button(card, L["Order water"])
-	ok(ow ~= nil, "Order water on the gnome card")
-	if not ow then T.clean(w) return end
-	b:clickOn(ow)
-	w:advance(2) -- (the list scrolls smoothly)
+	b:clickText("Ana Smith")
+	w:advance(2)
+	local card
+	card = homeCard(b)
+	ok(card and card.page and H.visible(card), "the page of Wuber Eats is open")
 	local sh = card.shop
-	eq(sh and sh.st.mode, "sheet", "the first press opened the order screen")
+	eq(sh and sh.st.mode, "sheet", "a press on the Mage opened the order screen")
 	local order = sh and sh.order and H.visible(sh.order) and sh.order or nil
 	ok(order ~= nil, "Order is drawn")
 	if order then
 		eq(E.text(order.label), L["Order"] .. " \194\183 " .. b.W.Money(5000), "the price shows on the gold button with Order (the Mage's fee)")
 	end
 	if not order then T.clean(w) return end
-	local yes, why = inside(order, home.clip)
-	ok(yes, (locale or "enUS") .. ": the whole Order button is inside the list's visible area, clear of its edge fade (" .. why .. ")")
-	-- the Mage's name, zone and fee line is in view too when the card's top and Order fit the list together
-	local ct, ob, lt, lb = card:GetTop(), order:GetBottom(), home.clip:GetTop(), home.clip:GetBottom()
-	if ct and ob and lt and lb and (ct - ob) <= (lt - lb) - 1 then
-		ok(ct <= lt + 0.5, "the card's top (Wuber Eats, Back, the Mage and the fee) is in view as well")
-	end
+	local yes, why = inside(order, card)
+	ok(yes, (locale or "enUS") .. ": the whole Order button is on the page (" .. why .. ")")
+	ok(b:topAt(order) == order, "and takes the mouse")
+	-- the way back and the Mage's name, zone and fee line are in view too
+	ok(b:topAt(card.back) == card.back, "the way back is in view")
+	ok(H.visible(sh.head) and sh.head:GetBottom() > order:GetTop() and sh.head:GetTop() <= card:GetTop(), "so is the line of the Mage")
 	return w, b, card, home, order
 end
 
-test("eats order fold: Order water on the gnome card opens the order screen with Order in view (three drivers open, normal size)", function()
+test("eats order fold: the Mage in the Eats tab opens the order screen with Order in view (three drivers open, normal size)", function()
 	if not T.HAVE_UI then return end
 	local w = orderWaterOpens(nil)
 	if w then eq(#w.errors, 0, "no Lua errors") T.clean(w) end
@@ -146,7 +138,9 @@ test("eats order fold: More opens under Order, never pushing it out of view", fu
 		local stronger = button(card, L["Stronger"])
 		ok(stronger ~= nil, "More shows Stronger / Weaker")
 		ok(math.abs(((card:GetTop() or 0) - (order:GetTop() or 0)) - orderAt) < 0.5, "Order kept its place in the card")
-		ok(stronger and stronger:GetTop() <= more:GetBottom() + 0.5, "Stronger / Weaker are under More, so under Order")
+		ok(stronger and stronger:GetTop() <= more:GetBottom() + 0.5, "Stronger / Weaker are under More")
+		if stronger then b:scrollIntoView(stronger) w:advance(1) end
+		ok(stronger and stronger:GetBottom() >= order:GetTop(), "and come into view over Order, not behind it")
 	end
 	eq(#w.errors, 0, "no Lua errors")
 	T.clean(w)
@@ -154,16 +148,20 @@ end)
 
 test("eats order fold: once in view, a player who scrolls back up is not pulled down again", function()
 	if not T.HAVE_UI then return end
-	local w, b, card, home = orderWaterOpens(nil)
+	local w, b, card = orderWaterOpens(nil)
 	if not w then return end
-	local ui = b.W.UI.state
-	if (ui.scrollTarget or 0) > 0 then
-		ui.scrollTarget = 0
+	local more = button(card, b.W.L["More"])
+	b:scrollIntoView(more)
+	b:clickOn(more)
+	w:advance(1)
+	for _, way in ipairs({ -1, 1 }) do
+		for _ = 1, 3 do b:wheelOn(card.shop.more, way) end
 		w:advance(1)
+		local at = card.column.scroll.offset
 		b.W.UI.Refresh(true)
 		b.W.Eats.RefreshCard()
 		w:advance(2)
-		eq(ui.scrollTarget, 0, "the list stays where the player put it")
+		eq(card.column.scroll.offset, at, "the page stays where the player put it")
 	end
 	eq(#w.errors, 0, "no Lua errors")
 	T.clean(w)

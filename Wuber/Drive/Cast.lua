@@ -5,15 +5,18 @@
 --   DR.RaidAssign, DR.cast, DR.RitualBusy, DR.NextSummon, DR.CastFinish, DR.watching, DR.CastWatch,
 --   DR.CasterBusy, DR.PortalClickers, DR.PortalSpare, DR.TurnHold (two Warlocks in one crew: who is in the middle
 --   of a summon, who clicks their portal, and whether this Warlock may take the next rider meanwhile; all of it only
---   while DR.TakesNext, "Take the next rider while one is on the way", is on), DR.PortalWhy (why this Warlock clicks all
+--   while DR.TakesNext: not in the crew of a captain with an older Wuber who has it off), DR.PortalWhy (why this Warlock clicks all
 --   the same: an id, a name, the crew clickers counted here; the words are DR.PortalWhyLine, Drive.Plan),
+--   DR.SummonGone (3.0.0: a summon of mine that a /reload cut short is over and brought nothing),
 --   DR.SummonLook, DR.SummonSeen (2.4: the game's own word on a group member's summon,
 --   C_IncomingSummon; looked at once a second from DR.CastWatch, never from painting),
---   DR.SummonUnderWay (2.9.13: a rider another Warlock of the group is seen to summon, in the crew or not, is not offered
---   until they land; every sign and how long it holds: UNDER_WAY),
+--   DR.CallOff, DR.CallOffBack, DR.SummonTaken, DR.TAKEN_WITHIN (a rider who called off and took a summon all the same),
+--   DR.SaidNo, DR.SaidNoSave, DR.SaidNoLoad, DR.JustRefused, DR.NO_SHOWN, DR.NO_KEPT (3.0.0: a rider who said no to the summon),
 --   DR.SummonTrouble (#394: why a cast now would fail, for the button's words),
 --   DR.SummonPending, DR.SummonHeld (2.4, the double-summon guard: DR.NextSummon never gives a rider
 --   the game says has a summon waiting; the button's PreClick looks once more first),
+--   DR.SummonUnderWay (2.9.13: the same for a rider another Warlock of the group is seen to summon, in the crew or not,
+--   until they land; every sign and how long it holds: UNDER_WAY),
 --   DR.SummonCalloutLine, DR.MarkSummonCallout (optional party/raid callout on summon start, 20 s per rider, off in instances)
 -- Internals: CALL_AGAIN, CALLOUT_COOLDOWN, COLORS, HEIGHT, SAY, VERB, WIDTH, btnDB, call, calloutAt, calls, due, isLeader, mode,
 --   money, myStation, now, opts, raidTold, ritualName, settled, short, sorted, state, str1, units,
@@ -24,7 +27,7 @@
 --   and gone when it ends proves the summon went out, where no helper was heard), over (a crew caster's
 --   channel this window saw end), ritualsHere, needsClick
 -- Uses: (none)
--- Later: (none)
+-- Later: UI.Driver.State (short: the name as the queue says it)
 -- Events: listens On UNIT_SPELLCAST_SENT, On UNIT_SPELLCAST_START, On UNIT_SPELLCAST_CHANNEL_START, On
 --   UNIT_SPELLCAST_SUCCEEDED, On UNIT_SPELLCAST_CHANNEL_STOP, On UNIT_SPELLCAST_FAILED, On
 --   UNIT_SPELLCAST_INTERRUPTED, On BAG_UPDATE_DELAYED; fires DRIVE_RITUAL (2.3.0: phase "t" when this window targets a rider
@@ -116,7 +119,12 @@ local function btnDB()
 	return d.button
 end
 
-local function short(name) return W.ShowName(name, "rider") end -- (2.7.1) drawn by Drive.Plan: W.ShowName ("Streaming: hide names")
+-- (2.7.1) drawn by Drive.Plan: W.ShowName ("Streaming: hide names"). (3.0.0) Two riders with one first name by their whole names, as in the
+-- queue. Words only: whom a click takes is the plan's own row, never this.
+local function short(name)
+	local queue = W.modules["UI.Driver.State"] and W.Mod("UI.Driver.State").short
+	return queue and queue(name) or W.ShowName(name, "rider")
+end
 local function money(c) return W.Money(c) end
 local function sorted()
 	local l = call("Sorted")
@@ -525,15 +533,20 @@ local function wayClosed(key)
 	return nil
 end
 
--- The game's status of this rider was `was` (nil: not known) since `since`, and is `st` now.
+-- The game's status of this rider was `was` (nil: not known) since `since`, and is `st` now. True when it answers the cast or
+-- portal of another Warlock (seen[key].theirs, for wentOut below).
 local function wayAnswer(key, was, since, st, t)
 	if not was or st == nil or st == was or st == "none" and was ~= "waiting" then return end
 	local kind = st == "accepted" and "accepted" or st == "none" and t - since < BOX and "gone" or nil
-	local list = ways(kind ~= nil)
+	local list, other = ways(kind ~= nil), nil
 	for k, x in pairs(list or {}) do
-		if x.rider == key and (not x.by or x.kind == "closed") then list[k] = nil end
+		if x.rider == key then
+			other = other or x.by ~= nil
+			if not x.by or x.kind == "closed" then list[k] = nil end
+		end
 	end
 	if kind and list then list[">" .. key] = { rider = key, kind = kind, at = t, look = t } end
+	return other
 end
 
 local function summonLook(key, unit, t)
@@ -544,15 +557,16 @@ local function summonLook(key, unit, t)
 		seen[key] = e
 	end
 	e.look = t
-	-- (2.9.31) when the box now up, or just answered, came: since the last look, unless that look saw it already
+	-- (3.0.0) when the box now up, or just answered, came: since the last look, unless that look saw it already
 	if e.st ~= nil and st ~= e.st and (st == "waiting" or st == "declined" and e.st ~= "waiting") then e.box = t end
 	local store = waitStore(false)
 	local kept = store and store[key]
 	-- (2.9.13) known from before the first look: the box a /reload interrupted, or the portal it came from
 	local box = e.st == nil and waitFresh(kept, t) and kept.at or nil
-	if box and (st == "waiting" or st == "declined") then e.box = box end -- (2.9.31: also the answer to a box from before the /reload)
+	if box and (st == "waiting" or st == "declined") then e.box = box end -- (3.0.0: also the answer to a box from before the /reload)
 	local from = box or e.st == nil and wayClosed(key) or nil
-	wayAnswer(key, e.st or (box or from and st == "accepted") and "waiting", e.at or from, st, t)
+	local other = wayAnswer(key, e.st or (box or from and st == "accepted") and "waiting", e.at or from, st, t)
+	if other or st ~= "accepted" and st ~= e.st then e.theirs = other end
 	if st == nil then
 		e.st, e.at, e.first = nil, nil, nil
 	elseif e.st == nil and st == "waiting" and from then
@@ -601,7 +615,7 @@ function DR.SummonLook(t)
 			if u[key] and (s == "joined" or s == "summoning" or s == "waiting") then
 				live[key] = true
 				summonLook(key, u[key], t)
-				-- (2.9.31) their answer to the summon last cast for this row: a no stands until the next cast or the next box
+				-- (3.0.0) their answer to the summon last cast for this row: a no stands until the next cast or the next box
 				local e = seen[key]
 				if e.st == "waiting" or e.st == "accepted" then
 					c.saidNo = nil
@@ -660,7 +674,7 @@ function DR.SummonPending(c)
 	return t - (e.look or -1e9) <= SUMMON.STALE and t - e.at <= SUMMON.HOLD_MAX
 end
 
--- (2.9.31) The game answers for this rider, and shows no summon box of theirs that is up or was taken since the last cast.
+-- (3.0.0) The game answers for this rider, and shows no summon box of theirs that is up or was taken since the last cast.
 function DR.NoSummonBox(c)
 	local key = riderKey(c)
 	local e = key and seen[key]
@@ -758,6 +772,10 @@ function DR.RitualBusy(station)
 				if type(c) == "table" and c.state == "summoning" and atStation(c, station) then return c.name, c.caster end
 			end
 		end
+		-- (3.0.0) the game shows a crew Warlock at one of our riders and their message is late or lost: that portal comes
+		-- before any word about the next rider
+		local name, caster = DR.PortalSeen(station)
+		if name then return name, caster end
 	end
 	if mode() == "raid" then
 		for _, r in ipairs(raidRows()) do
@@ -775,12 +793,24 @@ end
 --   misses         casts refused in a row while another portal was up
 --   closed         my last portal whose end was seen (castUnder)
 --   watch          summons whose box is looked for, for the counts of /wuber debug (DR.PortalFacts; no names are saved)
-local two = { up = {}, starting = {}, misses = 0, watch = {} }
+local two = { up = {}, starting = {}, misses = 0, watch = {}, lost = {} }
 local CUT, STARTING = 1.5, 6
 
 local function startingNow(key)
 	local s = two.starting[key]
+	-- (3.0.0) their cast was the one too many (DR.SameRider): the game may show it a moment after their message
+	if s and two.lost[key] and math.abs(s.at - two.lost[key]) < 1.5 then return nil end
 	if s and now() - s.at < (s.channel and 330 or STARTING) then return s end
+	return nil
+end
+
+-- (3.0.0) The rider a crew Warlock is casting on as the game shows it, without their CAST yet: name, the Warlock's key; or nil.
+function DR.PortalSeen(station)
+	for k in pairs(two.starting) do
+		local s = k ~= W.myKey and startingNow(k)
+		local c = s and s.rider and (DR.customers or {})[s.rider]
+		if c and c.state == "joined" and atStation(c, station) then return c.name, k end
+	end
 	return nil
 end
 
@@ -881,7 +911,9 @@ function DR.PortalClickers(key, raw, skip)
 	if two.one and not raw then return 0 end
 	local casters = {}
 	if call("MainCaster") == nil then
-		for _, k in ipairs(call("CastOrder") or {}) do casters[k] = true end
+		-- (3.0.0) nobody chose: one without Wuber summons only when asked in chat, so they are here to click
+		local listed = mode() == "raid" or call("ChoosesCaster") == true
+		for _, k in ipairs(call("CastOrder") or {}) do casters[k] = listed or call("IsPlainSummoner", k) ~= true end
 	end
 	local n = (key ~= W.myKey and not casters[W.myKey] and not DR.CasterBusy(W.myKey)) and 1 or 0
 	for k, unit in pairs(units()) do
@@ -899,7 +931,7 @@ function DR.PortalSpare(station)
 	if call("TakesNext") ~= true or DR.cast or mode() == "raid" or not W.IsWarlock() or call("CanCast", W.myKey) ~= true then return nil end
 	local up = false
 	for _, c in ipairs(ritualsHere(station)) do up = up or not portalOver(c) end
-	if not up then return "over" end
+	if not up and not DR.PortalSeen(station) then return "over" end
 	if two.one then return DR.PortalClickers(W.myKey, true) >= (DR.CLICKERS or 2) and "wait" or nil end
 	if call("MayCast") ~= true or DR.PortalClickers(W.myKey) < (DR.CLICKERS or 2) then return nil end
 	if call("MainCaster") == nil then
@@ -912,25 +944,22 @@ function DR.PortalSpare(station)
 	return "free"
 end
 
--- Why this Warlock clicks the portal of `caster` (a crew key) instead of taking the next rider, though "Take the next rider
--- while one is on the way" is on here: for the crew, or only in this window's own settings. What the driver can change
+-- Why this Warlock clicks the portal of `caster` (a crew key) instead of taking the next rider. What the driver can change
 -- first comes first. Returns an id (its words: DR.PortalWhyLine), the crew leader's key for "old", and how many crew
--- clickers are counted here (always). "off", "unheard" and "turn" have no words on the button.
-local WHY_VERSION = "2.7.5" -- the first Wuber that sends the setting to its crew (CFG field 15)
+-- clickers are counted here (always). "old", "leader" and "unheard" (a crew leader with an older Wuber: DR.TakesNext) and
+-- "turn" have no words on the button, only in /wuber debug: nobody can change them here.
+local WHY_VERSION = "2.7.5" -- the first Wuber that tells its crew about the next rider (CFG field 15)
 function DR.PortalWhy(caster)
 	local n = DR.PortalClickers(W.myKey, true, caster)
 	if mode() == "raid" or not W.IsWarlock() or call("CantSummon", W.myKey) == true then return nil, nil, n end -- (clicks, like any other class)
-	local on = call("TakesNext") == true
-	-- (only who switched it on themselves asks why: the default says nothing about what they expect)
-	if not on and opts().takeNextRider ~= true then return "off", nil, n end
-	if n < (DR.CLICKERS or 2) then return n == 0 and "nobody" or "clicker", nil, n end
-	if not on then
+	if call("TakesNext") ~= true then
 		local cap = call("CaptainKey")
 		local peer = cap and DR.peers and DR.peers[cap]
 		local ver = peer and str(peer.version)
 		if ver and ver:find("^%d") and not W.VerAtLeast(ver, WHY_VERSION) then return "old", cap, n end
 		return call("TakeNextKnown") == true and "leader" or "unheard", nil, n
 	end
+	if n < (DR.CLICKERS or 2) then return n == 0 and "nobody" or "clicker", nil, n end
 	local chosen, mine = call("Summoners") or {}, false
 	for _, k in ipairs(chosen) do mine = mine or k == W.myKey end
 	if #chosen > 0 and not mine then return "ticked", nil, n end
@@ -986,14 +1015,15 @@ end
 -- (run 1 item 8) The second value says which check failed, for DR.NextSummon's debug note.
 local function summonable(c, unit, station)
 	if c.state ~= "joined" then return false, "state " .. tostring(c.state) end
-	if c.calledOff then return false, "cancelled" end
+	if c.cancelled == "app" then return false, "cancelled" end
 	if not unit then return false, "not found in the group" end
 	if call("Online", unit) == false then return false, "offline" end
-	if call("Here", unit) then return false, "already here" end
+	if call("HereFor", c, unit) then return false, "already here" end
 	if call("Dead", unit) == true then return false, "dead" end -- (#394) they would never see the summon window
 	if not atStation(c, station) then return false, "another station" end
 	-- never a rider for a place we left (DR.PlaceStale: not summoned, not paying)
 	if call("PlaceStale", c) == true then return false, "place changed" end
+	if call("WantsElsewhere", c) then return false, "wants another place" end
 	return true
 end
 
@@ -1013,11 +1043,13 @@ function DR.NextSummon(station)
 		if can and call("SummonUnderWay", c) then can, reason = false, "a summon is under way" end
 		if can and call("SummonStarting", c) == true then can, reason = false, "another Warlock casts" end
 		if can then
+			W.LogState("summon.not-now", false, nil, nil, c)
 			if c.priority then return c end
 			best = best or c
 		else
 			local wk = riderKey(c) -- a listed rider can lack .key (only a name): never index by nil
 			if wk then why[wk] = reason end
+			if c.state == "joined" then W.LogState("summon.not-now", (tostring(reason):gsub(" ", "-")), wk, nil, c) end
 			text[#text + 1] = tostring(c.name) .. ": " .. tostring(reason)
 		end
 	end
@@ -1045,8 +1077,8 @@ local function ritualName()
 	return "Ritual of Summoning"
 end
 
--- (#394) Why a summon cast now would fail, as far as the game really says: "cooldown", "mana", "moving" or "clickers"
--- (and how many of the two are near), else nil; "mounted" when the click must dismount first. Only words on the button:
+-- (#394) Why a summon cast now would fail, as far as the game really says: "dead" or "flight" (3.0.0: the driver), "cooldown", "mana",
+-- "moving" or "clickers" (and how many of the two are near), else nil; "mounted" when the click must dismount first. Only words on the button:
 -- the click still casts. A call that is missing, raises or answers with a secret is never a problem.
 local function sure(fn, ...)
 	if type(fn) ~= "function" then return nil end
@@ -1068,6 +1100,8 @@ end
 
 function DR.SummonTrouble(riderKey)
 	if DR.SimHooks then return nil end -- (the test addon's test mode: no real cast)
+	if DR.Dead("player") then return "dead" end
+	if sure(rawget(_G, "UnitOnTaxi"), "player") == true then return "flight" end
 	if DR.RitualCooldown and DR.RitualCooldown() > 0 then return "cooldown" end
 	local _, noMana = sure(C_Spell and C_Spell.IsSpellUsable, ritualName())
 	if noMana == true then return "mana" end
@@ -1134,6 +1168,187 @@ local function shardProof(cast)
 	return n ~= nil and n < b
 end
 
+---------------------------------------------------------------------------
+-- A rider who calls the ride off while in the group has no row any more, and may be summoned all the same (a cast that is not
+-- the big button's). They owe nothing for calling off, for a summon they refuse, or when they come another way. Only when they
+-- took a summon cast at them after that is their row back, with the fare it had, once (DR.CastWatch looks, once a second). Who
+-- then leaves with the fare open is a row for the driver, never blocked by itself (c.calledOff, DR.OwingTick).
+---------------------------------------------------------------------------
+
+local off = {} -- [rider key] = { c = their row, by, castAt, sentAt = the summon went out, st = the game's last word on it, new, asked = it showed
+-- the box as open or refused, yes = they took it, no = when they said no to it }
+DR.TAKEN_WITHIN = 140 -- seconds from the end of the cast to the landing (the box stays about two minutes)
+
+-- The row is about to go because its rider called the ride off. A summon already cast on it still counts. (summoned: said no to one, so
+-- they are in the group, also while the game does not tell their name)
+function DR.CallOff(c, summoned)
+	if type(c) ~= "table" or not units()[c.key] and not summoned or c.crewRide or due(c) <= 0 and (c.paid or 0) <= 0 then return end -- (3.0.0: also who has paid: that gold is for the summon they take)
+	-- (3.0.0) asked again and called off once more before anything was cast for it: the summon that is on its way to them is still looked after
+	local up = off[c.key]
+	if up and up.castAt and (num(c.tries) or 0) == 0 then up.c = c return end
+	local e = seen[c.key] or {}
+	local refused = c.cancelled == "app" and c.saidNo -- (called off during the cast, and declined: that summon brings nobody any more)
+	off[c.key] = { c = c, by = c.caster, castAt = (c.tries or 0) > 0 and not refused and c.castAt or nil, sentAt = c.endAt,
+		st = e.st, asked = (e.st == "waiting" or e.st == "declined" and not e.first) or nil }
+end
+
+-- (3.0.0) They said no to the summon (their own Wuber says so): the ride is over, in every window of the crew. Here a line says so for
+-- DR.NO_SHOWN seconds, or until they ask again: it owes nothing and is not summoned. But a no is only their word, and the game's own
+-- answer wins: when it shows after that that they took a summon, or they land in the time of that one and it never showed the box as open
+-- or refused, the row is back with its fare, as after calling off. So it is for a summon cast at them by hand later.
+DR.NO_SHOWN = 120
+DR.NO_KEPT = 30 -- seconds nobody is taken out of the group for a no: asking again is one click for them
+function DR.SaidNo(c)
+	DR.CallOff(c, (num(c.tries) or 0) > 0)
+	local e = off[c.key]
+	if e and e.c == c and e.castAt then
+		local s, cast = seen[c.key], DR.cast
+		e.no, e.sentAt = now(), e.sentAt or now() -- (who says no to a summon was sent one)
+		e.yes = s and s.st == "accepted" and not s.first or nil
+		if cast and cast.name and W.Key(cast.name) == c.key then cast.off = e end -- (cast at them once more just now: that one counts too)
+	end
+	call("Do", "DROP", c.name)
+	c.wuberRide, c.wuberBuyer, c.wuberPrice = nil, nil, nil
+	if units()[c.key] and not DR.customers[c.key] then
+		local row = call("Create", c.name, "done", c.source)
+		if type(row) == "table" then
+			row.refused, row.price, row.doneAt, row.tries = true, 0, now(), 0
+			call("Changed")
+		end
+	end
+	call("CancelAlert", c.key, W.Lf("%s said no to the summon. Nothing is owed.", W.ShowName(c.name, "rider"))) -- (and once more at a cast on them)
+end
+
+-- The ride a no was about, for the saved list (Drive.Core): a /reload does not end the summon that is up. copy(row) -> what is saved of a row
+function DR.SaidNoSave(key, copy)
+	local e, t = off[key], now()
+	if not (e and e.no and e.castAt) then return nil end
+	return { row = copy(e.c), by = e.by, st = e.st, asked = e.asked, yes = e.yes,
+		castAge = t - e.castAt, sentAge = e.sentAt and t - e.sentAt or nil, noAge = t - e.no }
+end
+
+-- away: seconds since it was saved
+function DR.SaidNoLoad(key, s, away)
+	if type(s) ~= "table" or type(s.row) ~= "table" or not num(s.castAge) or not num(s.noAge) then return end
+	local t, sent = now() - away, num(s.sentAge)
+	s.row.key = key
+	off[key] = { c = s.row, by = s.by, st = s.st, asked = s.asked, yes = s.yes,
+		castAt = t - s.castAge, sentAt = sent and t - sent or nil, no = t - s.noAge }
+end
+
+-- Whether this row's rider said no a moment ago: they stay in the group for now.
+function DR.JustRefused(c) return c.refused == true and now() - (num(c.doneAt) or 0) < DR.NO_KEPT end
+
+-- The ritual is cast at this player: one who called off, and who is not standing here?
+local function offCast(name, by)
+	local key = name and W.Key(name)
+	local e = key and off[key]
+	local unit = e and units()[key]
+	if not unit or by == nil or mode() == "raid" or call("ArrivedAt", e.c, unit) == true then return nil end
+	e.by, e.castAt, e.sentAt, e.st, e.new, e.asked, e.yes, e.no = by, now(), nil, summonRead(unit), nil, nil, nil, nil
+	return e
+end
+
+-- The game's own word that this rider took the summon we look after.
+function DR.SummonTaken(key)
+	local e = seen[key]
+	return e ~= nil and e.st == "accepted" and not e.first
+end
+
+-- (3.0.0) Gold went back to them after they called off: that much less is paid on the row that may come back.
+function DR.CallOffBack(key, copper)
+	local c = off[key] and off[key].c
+	if not c or (c.paid or 0) <= 0 then return end
+	c.paid = math.max(0, c.paid - copper)
+	if due(c) > 0 then c.prepaid = nil end
+end
+
+-- Their row, with the summon they took on it.
+local function tookIt(e, t)
+	local c = e.c
+	c.wuberRide, c.wuberBuyer, c.wuberPrice = nil, nil, nil -- (that ride is over at the rider's)
+	c.walked, c.cancelled, c.priority, c.summonFailed, c.saidNo, c.openHere, c.calledOff = nil, nil, nil, nil, nil, nil, true
+	c.caster, c.castAt, c.endAt, c.arrivedAt, c.tries = e.by, e.castAt, e.sentAt, t, math.max(c.tries or 0, 1)
+	return c
+end
+
+-- (3.0.0) They are out of the group (or their name reads "Unknown" for some seconds). The game said they took the summon, and nobody has
+-- seen them land: a row for the driver, as when they leave after landing. Gold that comes in these seconds is their fare.
+local OFF_GONE = 15
+local function offGone(key, e, t, row)
+	e.goneAt = e.goneAt or t
+	if e.yes and e.castAt and not e.left and W.InGroup() then
+		local c = tookIt(e, t)
+		e.left = due(c) > 0 and "owes" or "paid"
+		if e.left == "owes" and not DR.owing[key] then DR.owing[key] = { c = c, at = t, grace = OFF_GONE } end
+	end
+	if t - e.goneAt <= OFF_GONE and not (row and row.state ~= "lead" and not row.refused) then return end -- (a row: they ask anew already)
+	off[key] = nil
+	if e.left and (e.c.paid or 0) > 0 then call("GaveBack", key, e.c.paid) end -- (noted as they called off: it was for this summon)
+end
+-- They are in the group again.
+local function offBack(key, e)
+	local o, left = DR.owing[key], e.left
+	e.goneAt, e.left = nil, nil
+	if o and o.c == e.c then DR.owing[key] = nil
+	elseif left == "owes" and due(e.c) <= 0 then off[key] = nil end -- (paid meanwhile)
+end
+
+local function backOnList(key, e, t)
+	local c, lead = e.c, DR.customers[key]
+	off[key] = nil
+	if lead then call("Remove", lead, "rebook") end
+	DR.ignored[key] = nil
+	if (c.paid or 0) > 0 then call("GaveBack", key, c.paid) end -- (3.0.0: noted as they called off, and on this row as before)
+	tookIt(e, t)
+	DR.customers[key] = c
+	call("SetState", c, "arrived")
+	if c.prepaid and due(c) <= 0 then c.prepaid = nil call("Settle", c) end -- (3.0.0) paid before they called off
+	call("SendState", c) -- (the crew's windows)
+end
+
+-- What the game says of the summon that went out to them. -> did they take it?
+local function offLook(e, unit, out)
+	local st = summonRead(unit)
+	if st ~= e.st then e.st, e.new = st, true end
+	if st == "waiting" or e.no and e.new and st == "declined" then e.asked = true
+	elseif st == "accepted" and e.new and (out or not e.no) then e.yes = true end
+	local here = call("ArrivedAt", e.c, unit) == true
+	-- where the game shows the box, only its own "accepted" counts; else the summon that went out a moment ago
+	return here and st ~= "waiting" and (e.yes or not e.asked and out) and true or false, here
+end
+
+local function offWatch(t)
+	for key, e in pairs(off) do
+		local unit, row = units()[key], DR.customers[key]
+		if unit and e.goneAt then offBack(key, e) end
+		local out = e.yes or e.sentAt and t - e.sentAt <= DR.TAKEN_WITHIN -- a summon went out to them
+		if DR.cast and DR.cast.off == e then -- (still being cast)
+		elseif not unit then offGone(key, e, t, row)
+		elseif off[key] ~= e then -- (over)
+		elseif row and row.state ~= "lead" and not row.refused then
+			-- they ride anew: a summon on its way to them is this ride's. (After a no only when they take that one all the same: until
+			-- then the driver may summon them at once.)
+			local free = e.castAt and out and unit and row.state == "joined" and (row.tries or 0) == 0
+			local wait = free and e.no and not offLook(e, unit, out) and not e.yes
+			if not wait then off[key] = nil end
+			if free and not wait then
+				call("TakeEarly", row) -- (3.0.0: before this summon is counted; what they had paid is for it)
+				row.caster, row.castAt, row.endAt, row.tries = e.by, e.castAt, e.sentAt or t, 1
+				call("SetState", row, "waiting")
+				call("SendState", row)
+			end
+		elseif unit and e.castAt then
+			local took, here = offLook(e, unit, out)
+			if e.new and e.st == "declined" and not e.no or here and not took then
+				e.castAt = nil -- refused, or here while the box is still open: they came another way
+			elseif took then
+				backOnList(key, e, t)
+			end
+		end
+	end
+end
+
 local function begin(guid, channel)
 	local t = now()
 	local cast = DR.cast
@@ -1142,8 +1357,11 @@ local function begin(guid, channel)
 		return
 	end
 	local name = castTarget()
+	local lead = name and findName(name)
+	if lead and (lead.state == "lead" or lead.refused) and off[lead.key] then name = nil end -- (they only wrote a line since they called off)
 	local sentTo = DR.castSent
 	call("CancelAlert", sentTo and t - sentTo.at < 6 and W.Key(sentTo.name) or W.Key(name or W.UnitName("target"))) -- (they cancelled a moment ago)
+	two.stray = nil
 	DR.cast = { name = name, at = t, guid = plain(guid), channel = channel and t or nil, shards = shardCount(name) }
 	-- 2.4: my own latest cast on this rider: an "accepted" or "declined" the game said before now is stale
 	local rk = name and W.Key(name)
@@ -1165,6 +1383,11 @@ local function begin(guid, channel)
 	end
 	local last = two.last
 	two.last = nil
+	if not name then
+		local sent = DR.castSent
+		W.Log("summon.cast", "at-nobody-on-my-list", sent and t - sent.at < 6 and sent.name or W.UnitName("target"))
+		DR.cast.off = offCast(sent and t - sent.at < 6 and sent.name or W.UnitName("target"), W.myKey)
+	end
 	if last and t - last.at <= 3 and crewed() then
 		fact("next")
 		two.watch[#two.watch + 1] = { kind = "nextGot", at = last.at, riders = { last.rider } }
@@ -1242,22 +1465,34 @@ local function nameHelpers(rider, by, from)
 	for key, unit in pairs(units()) do if key ~= W.myKey then look(key, unit) end end
 	if by ~= W.myKey then look(W.myKey, "player") end
 	table.sort(spot)
+	local heard = false -- (does another window of the crew listen? else the names stay here)
+	for k in pairs(DR.peers or {}) do heard = heard or units()[k] ~= nil end
 	for _, key in ipairs(spot) do
 		local row = DR.customers[key]
 		local rider = row and ((row.tries or 0) > 0 or (row.paid or 0) > 0) -- (anybody in the group can have a row: a friend who only clicks too)
 		if (call("IsCrewKey", key) == true or #spot == 2 and not rider) and not (c.helps and c.helps[key]) then
-			call("Do", "HELP", c.name, key == W.myKey and (W.myName or W.Me()) or W.UnitName(units()[key]))
+			local name = key == W.myKey and (W.myName or W.Me()) or W.UnitName(units()[key])
+			if heard then call("Do", "HELP", c.name, name) else call("Apply", "HELP", W.myKey, c.name, name) end
 		end
 	end
 end
 
-local function finish(ok)
+-- why (for the log): what the verdict rests on
+local function finish(ok, why)
 	local cast = DR.cast
 	if not cast then return end
+	W.Log(ok and "summon.went-out" or "summon.brought-nothing", why, cast.name)
 	if ok and cast.holds then heldHelpers(cast, now(), true) end
 	DR.cast, DR.castIntent, DR.castIdle = nil, nil, nil
 	two.closed = cast.stopAt and cast or nil
 	DR.castOver = cast.stopAt or now()
+	if cast.off then
+		-- the Soul Shard where it can be counted, else the verdict
+		local had, mid = num(cast.shards), num(cast.shardsMid)
+		local went = ok
+		if had and mid and mid >= had then went = shardProof(cast) end
+		cast.off.sentAt = went and now() or cast.off.no and cast.off.sentAt or nil
+	end
 	if cast.name then call("Do", "END", cast.name, ok and 1 or 0) end
 	if ok then nameHelpers(cast.name, W.myKey, cast.channel) end -- (after the END: that one is waited for)
 	if cast.name and crewed() then
@@ -1341,16 +1576,85 @@ local function partyLock(unit)
 	return key
 end
 
--- true: this CAST is not followed, the rider is being summoned by the other Warlock already.
+-- Two Warlocks pressed in the same moment and mine is the cast too many: it is nobody's portal now, and my button goes on (to the
+-- other one's portal, or to the next rider). The game still runs it until this window clicks that portal or lets go of it
+-- (DR.StrayCast).
+local TIE = 6 -- casts begun within this many seconds of each other are one moment
+local function giveUp(t)
+	W.Log("summon.gave-way", "another-warlock-pressed-in-the-same-moment", DR.cast and DR.cast.name)
+	DR.cast, two.yielded, two.stray = nil, t, t
+end
+
+-- Another Warlock's cast was the one too many: they are free again, and first or later in line for the next rider (DR.TurnHold).
+function DR.CastLost(key) two.lost[key], two.starting[key] = now(), nil end
+
+-- true: this CAST is not followed, the rider is being summoned by the other Warlock already. The first by name keeps the rider, in
+-- every window alike. (3.0.0: also with "Take the next rider" off, for every Warlock's button casts)
 function DR.SameRider(c, from, mine, t)
-	if c.state ~= "summoning" or not c.caster or c.caster == from or not crewed() or t - (num(c.castAt) or 0) >= 6 or portalOver(c) then return false end
+	if c.state ~= "summoning" or not c.caster or c.caster == from or mode() == "raid" or t - (num(c.castAt) or 0) >= TIE or portalOver(c) then return false end
 	if from > c.caster then
-		if mine then DR.cast, two.yielded = nil, t end -- (begin() has just set it) mine is the one too many: my button goes on
+		if mine then giveUp(t) else DR.CastLost(from) end -- (mine: begin() has just set it)
 		return true
 	end
+	if c.caster ~= W.myKey then DR.CastLost(c.caster) end
 	local cast = DR.cast
-	if c.caster == W.myKey and cast and cast.name and W.Key(cast.name) == c.key then DR.cast, two.yielded = nil, t end
+	if c.caster == W.myKey and cast and cast.name and W.Key(cast.name) == c.key then giveUp(t) end
 	return false
+end
+
+-- (3.0.0) The same moment, but each of them for another rider, and too few are left to click both portals (or only one is taken at a
+-- time): each would wait for the other. The first by name keeps theirs; mine gives way, also to an older Wuber, which never does.
+-- My rider is next again, in every window (END with "y": nothing went wrong, so nobody is told so).
+local GIVES_WAY = "3.0.0"
+local function givesWay(key)
+	local peer = DR.peers and DR.peers[key]
+	local v = peer and str(peer.version)
+	if v and v:find("^%d") and v ~= W.VERSION and not W.VerAtLeast(v, GIVES_WAY) then return true end
+	return W.myKey > key
+end
+
+local function clickersLeft(caster)
+	local at = {}
+	for _, c in pairs(DR.customers or {}) do
+		if type(c) == "table" and c.state == "summoning" and c.caster and not portalOver(c) then at[c.caster] = true end
+	end
+	local n = 0
+	for k, unit in pairs(units()) do
+		if k ~= W.myKey and k ~= caster and not at[k] and (call("IsCrewKey", k) == true or call("TrustKey", k) == true)
+			and not (DR.customers and DR.customers[k]) and call("Online", unit) ~= false and call("Here", unit) == true then n = n + 1 end
+	end
+	return n
+end
+
+-- mine: found out while my own CAST is worked out (DR.Do), which the others have not heard yet: DR.SayGaveWay tells them after it.
+function DR.GiveWay(t, mine)
+	local cast = DR.cast
+	if mode() == "raid" or not (cast and cast.name) or t - cast.at >= TIE then return false end
+	local own = findName(cast.name)
+	if not own or own.caster ~= W.myKey then return false end
+	for _, c in pairs(DR.customers or {}) do
+		if type(c) == "table" and c ~= own and c.state == "summoning" and c.caster and c.caster ~= W.myKey and not portalOver(c)
+			and math.abs((num(c.castAt) or 0) - cast.at) < TIE and atStation(c, stationOf(own)) and givesWay(c.caster)
+			and (call("TakesNext") ~= true or two.one or clickersLeft(c.caster) < (DR.CLICKERS or 2)) then
+			giveUp(t)
+			if mine then
+				two.gaveWay = own.name
+				call("Apply", "END", W.myKey, own.name, "0", nil, "y")
+			else call("Do", "END", own.name, 0, "", "y") end
+			return true
+		end
+	end
+	return false
+end
+function DR.SayGaveWay()
+	local name = two.gaveWay
+	two.gaveWay = nil
+	if name then call("Send", "END", name, 0, "", "y") end
+end
+
+-- My cast too many still runs: the button lets go of it (Drive.Plan), so that it takes no Soul Shard if the game allows that.
+function DR.StrayCast()
+	return two.stray ~= nil and not DR.cast and now() - two.stray < 12
 end
 
 function DR.CastOther(key, c)
@@ -1379,7 +1683,7 @@ end
 -- A member of the group begins the ritual.
 local function theyCast(unit)
 	wayStart(unit)
-	local lock = crewed() and partyLock(unit)
+	local lock = mode() ~= "raid" and partyLock(unit)
 	if not lock then return end
 	local target = W.UnitName(plain(unit) .. "target")
 	over[lock] = nil -- (a new cast: what ended before it is not this one, whichever word came first)
@@ -1502,6 +1806,9 @@ W.On("UNIT_SPELLCAST_CHANNEL_START", function(unit, guid, spellID)
 		local cast = wayCasts(unit) and (num(spellID) == nil or num(spellID) == DR.RITUAL_ID)
 		local ritual = cast or num(spellID) == DR.RITUAL_ID
 		if cast then wayPortal(unit) end
+		if ritual and type(plain(unit)) == "string" and next(off) then
+			offCast(W.UnitName(plain(unit) .. "target"), W.Key(W.UnitName(plain(unit)))) -- (another Warlock of the group)
+		end
 		local lock = ritual and partyLock(unit)
 		if lock then
 			local rider
@@ -1553,7 +1860,7 @@ W.On("UNIT_SPELLCAST_SUCCEEDED", function(unit, guid, spellID)
 	local cast = DR.cast
 	-- a ritual that is one cast and no channel is over now
 	W.After(1.5, function()
-		if DR.cast == cast and cast and not cast.channel then finish(true) end
+		if DR.cast == cast and cast and not cast.channel then finish(true, "one-cast-no-channel") end
 	end)
 end)
 
@@ -1572,12 +1879,13 @@ W.On("UNIT_SPELLCAST_CHANNEL_STOP", function(unit, _, spellID)
 		plainStop(unit)
 		return
 	end
+	two.stray = nil
 	local cast = DR.cast
 	if not (cast and cast.channel) or cast.stopped then return end
 	cast.stopAt = now()
 	-- (2.7.0) the game said the ritual was interrupted: nothing was summoned, whoever had clicked
 	if cast.broken then
-		finish(false)
+		finish(false, "game-says-interrupted")
 		return
 	end
 	if cast.holds then heldHelpers(cast, now()) end
@@ -1592,17 +1900,17 @@ W.On("UNIT_SPELLCAST_CHANNEL_STOP", function(unit, _, spellID)
 	local known = crewed() and had and mid and mid >= had
 	local maybe = crewed() and othersCast(cast.stopAt) or known and helpers(cast.name) < (DR.CLICKERS or 2)
 	if maybe and shardProof(cast) or not maybe and helpers(cast.name) >= 1 then
-		finish(true)
+		finish(true, maybe and "soul-shard-gone" or "a-click-was-heard")
 		return
 	end
 	local held = now() - cast.channel
 	cast.stopped = true
-	-- "Take the next rider while one is on the way": the Soul Shard is already gone, or goes with the bag event that
-	-- follows in the same moment (recorded in the game): proven, so the next rider need not wait for the second below
-	if call("TakesNext") == true and mode() ~= "raid" then
+	-- The Soul Shard is already gone, or goes with the bag event that follows in the same moment (recorded in the game):
+	-- proven, so the next rider need not wait for the second below
+	if mode() ~= "raid" then
 		cast.quick = true
 		if shardProof(cast) then
-			finish(true)
+			finish(true, "soul-shard-gone")
 			return
 		end
 	end
@@ -1611,26 +1919,26 @@ W.On("UNIT_SPELLCAST_CHANNEL_STOP", function(unit, _, spellID)
 		if known or crewed() and cutBy(W.myKey, cast.stopAt) then
 			-- no shard went: nothing was summoned (another portal ended mine, say), and this rider is next again. The count is
 			-- hidden, or the shard went with the cast: the clicks decide.
-			finish(shardProof(cast) or not known and helpers(cast.name) >= (DR.CLICKERS or 2))
+			finish(shardProof(cast) or not known and helpers(cast.name) >= (DR.CLICKERS or 2), "by-soul-shard-or-two-clicks")
 		elseif helpers(cast.name) >= 1 then
-			finish(true)
+			finish(true, "a-click-was-heard")
 		elseif shardProof(cast) then
 			-- 2.4: no helper was heard (two without Wuber who clicked within a moment of each other are never
 			-- heard: a hold counts from 2 s), but the Soul Shard went while the channel ran: the summon went out
-			finish(true)
+			finish(true, "soul-shard-gone")
 		elseif helpSeen() and mode() ~= "raid" then -- raid HELPs never reach helpers(): fall back to held time
 			-- this client does tell when a helper clicks, and none did: nothing was summoned
-			finish(false)
+			finish(false, "nobody-clicked-the-portal")
 		else
 			-- never told: held for a while means the helpers clicked, dropped at once cancelled
-			finish(held >= 2)
+			finish(held >= 2, "by-how-long-it-was-held")
 		end
 	end)
 end)
 
 W.On("BAG_UPDATE_DELAYED", function()
 	local cast = DR.cast
-	if cast and cast.quick and call("TakesNext") == true and shardProof(cast) then finish(true) end
+	if cast and cast.quick and shardProof(cast) then finish(true, "soul-shard-gone") end
 end)
 
 local function failed(unit, guid, spellID)
@@ -1640,7 +1948,7 @@ local function failed(unit, guid, spellID)
 	guid = plain(guid)
 	if cast.guid and guid and cast.guid ~= guid then return end -- another press during the cast
 	if not isRitual(spellID) then return end
-	finish(false)
+	finish(false, "game-refused-or-interrupted-the-cast")
 end
 
 -- My summon refused while another Warlock's portal is up: twice in a row and it is one at a time from here on. (Once can be
@@ -1654,6 +1962,7 @@ local function refused(unit, guid, spellID)
 	if not othersCast() then return end
 	if intent then intent.counted = true end
 	two.misses = two.misses + 1
+	W.Log("summon.failed", "game-refused-while-another-portal-is-up")
 	fact("refused")
 	if two.misses >= 2 then DR.BackToOne() end
 end
@@ -1670,6 +1979,7 @@ W.On("UNIT_SPELLCAST_INTERRUPTED", function(unit, guid, spellID)
 		if key and two.starting[key] then two.starting[key] = nil call("Changed") end
 	end
 	local cast = DR.cast
+	if mine(unit) and not cast then two.stray = nil end
 	if mine(unit) and cast and cast.channel then
 		-- only this very cast's own id counts (another press during the channel carries another)
 		if cast.guid and plain(guid) == cast.guid and isRitual(spellID) then cast.broken = true end
@@ -1687,6 +1997,36 @@ local function busyWith(fn)
 		if not okS or hidden == true then return true end -- a hidden answer still counts as busy
 	end
 	return name ~= nil
+end
+
+local function ownCastRuns() return busyWith(UnitCastingInfo) or busyWith(UnitChannelInfo) end
+
+-- (3.0.0) After a /reload in the middle of my summon: may it still bring this rider? The game shows a cast or channel of
+-- mine, or a summon at the rider.
+local function mayStillCome(unit)
+	if ownCastRuns() then return true end
+	local st = summonRead(unit)
+	return st == "waiting" or st == "accepted"
+end
+
+-- true when that summon went out: this window saw my cast on them (c.castAt; after a /reload two.ranFrom: seen running), and since
+-- then the box at the rider appear. The game does not say whose box it is: one that was there at the first look, or that comes
+-- when my cast was not seen any more, may be another Warlock's or an older one and counts for nothing. (Nor does one while another
+-- Warlock of the group is seen to summon that rider too, or was since my cast: it may be theirs.)
+local function wentOut(c)
+	local from, e = num(c.castAt) or two.ranFrom, seen[c.key]
+	if not from or ownCastRuns() or not e or e.first or e.theirs then return false end
+	for _, x in pairs(ways(false) or {}) do
+		if x.by and x.rider == c.key and (x.kind ~= "closed" or x.at >= from) then return false end
+	end
+	return (e.st == "waiting" or e.st == "accepted") and e.at >= from
+end
+
+-- true when that summon is gone and brought nothing: the rider is not here, and no other Warlock takes them.
+function DR.SummonGone(c)
+	local unit = units()[c.key]
+	if not unit or c.state ~= "joined" or c.summonAccepted or DR.cast or mayStillCome(unit) then return false end
+	return call("SummonStarting", c) ~= true and call("ArrivedAt", c, unit) ~= true
 end
 
 -- Did this rider get a summon since `at`: the game showed the box (or its answer), or they are here.
@@ -1718,7 +2058,7 @@ end
 -- /wuber debug: the crew clickers counted here, and why this Warlock would click the other one's portal and not be offered the
 -- next rider (the button's own reason; with no portal up, as if the other Warlock's were).
 -- (people paste it: no name in it)
-local WHY_DEBUG = { off = "the setting is off here", unheard = "the crew leader's settings were not heard yet",
+local WHY_DEBUG = { leader = "the crew leader has an older Wuber that takes one rider after the other", unheard = "the crew leader's settings were not heard yet",
 	old = "the crew leader's Wuber is older than " .. WHY_VERSION }
 local function whyLine()
 	local _, caster = DR.RitualBusy(myStation())
@@ -1733,7 +2073,6 @@ local function whyLine()
 	if not W.IsWarlock() then why = "not a Warlock"
 	elseif call("CantSummon", W.myKey) == true then why = "this Warlock does not know the summoning spell"
 	elseif mode() == "raid" then why = "raid summons"
-	elseif id == "off" then why = WHY_DEBUG.off
 	elseif not caster then why = "no other Warlock in your crew"
 	elseif id == "turn" and two.one then why = "this game takes one portal at a time"
 	elseif id == "turn" then why = DR.PortalSpare(myStation()) and "nothing stands in the way" or "it is another Warlock's turn"
@@ -1750,7 +2089,7 @@ function DR.PortalFactLines()
 		("Two portals open at once: %d, both riders got a summon: %d. First one ended by the second: %d."):format(n("two"), n("twoGot"), n("ended")),
 		("Cast within 3 s of my last portal: %d, the rider before got it: %d. Cast over my own open portal: %d, that rider got it: %d."):format(n("next"), n("nextGot"), n("over"), n("overGot")),
 		("Summon box shown before my portal closed: %d of %d."):format(n("early"), n("sum")),
-		("Now: %s. Next rider setting: %s."):format(two.one and "one portal at a time" or "two portals allowed", call("TakesNext") == true and "on" or "off"),
+		("Now: %s. The next rider meanwhile: %s."):format(two.one and "one portal at a time" or "two portals allowed", call("TakesNext") == true and "on" or "off"),
 		whyLine(),
 	}
 end
@@ -1760,6 +2099,7 @@ function DR.CastWatch(t)
 	t = t or now()
 	call("SummonLook", t) -- 2.4: the game's word on each waiting rider's summon, once a second
 	if two.watch[1] then watchSummons(t) end
+	if next(off) then offWatch(t) end
 	for key, wt in pairs(watching) do
 		-- a friend's ritual whose end we never saw (out of range): over after 330 s
 		if t - wt.channel > 330 then
@@ -1772,27 +2112,35 @@ function DR.CastWatch(t)
 	if cast and cast.channel and not cast.stopped and cast.shardsMid == nil and t - cast.channel >= 1 then
 		cast.shardsMid = shardCount(cast.name) or false
 	end
-	-- The crew says I am summoning somebody and I am not: a /reload ended my channel. They are next again.
-	if not cast and crewed() then
-		for _, c in pairs(DR.customers or {}) do
-			if type(c) == "table" and c.state == "summoning" and c.caster == W.myKey then
-				if two.ghost ~= c.key then two.ghost, two.ghostAt = c.key, t
-				elseif t - two.ghostAt >= 2 then
-					two.ghost = nil
-					call("Do", "END", c.name, 0)
-				end
-				break
+	-- The crew says I am summoning somebody and I am not: a /reload ended my channel. They are next again. (3.0.0: when its
+	-- summon went out they wait for it, as after any summon, and the next rider is next. Neither while the game still shows my
+	-- cast, or a summon at the rider that may be another one.)
+	if not cast then
+		-- (3.0.0: a raider of mine too, and with the switch of an older captain off)
+		local raid, c = mode() == "raid", nil
+		for _, x in pairs(raid and DR.raidRows or DR.customers or {}) do
+			if type(x) == "table" and x.state == "summoning" and (raid and x.claimedBy or not raid and x.caster) == W.myKey then c = x break end
+		end
+		if c then
+			if two.ghost ~= c.key then two.ghostFrom, two.ranFrom = t, nil end
+			if ownCastRuns() then two.ranFrom = two.ranFrom or t end
+			local out = wentOut(c)
+			if two.ghost ~= c.key then two.ghost, two.ghostAt = c.key, t
+			elseif not out and t - two.ghostFrom < DR.WAIT_TTL and mayStillCome(units()[c.key]) then two.ghostAt = t -- (never longer: an old answer)
+			elseif t - two.ghostAt >= 2 then
+				two.ghost = nil
+				call("Do", "END", c.name, out and 1 or 0)
 			end
 		end
 	end
 	-- My portal is up and its rider has left the group: it can bring nobody, and the next rider need not wait for it.
 	if cast and cast.channel and not cast.stopped and cast.name and crewed() and not DR.units[W.Key(cast.name) or ""] then
 		cast.goneAt = cast.goneAt or t
-		if t - cast.goneAt >= 2 then finish(false) return end
+		if t - cast.goneAt >= 2 then finish(false, "rider-left-the-group") return end
 	end
 	if not cast or t - cast.at < 3 then return end
 	if t - cast.at > 330 then
-		finish(false)
+		finish(false, "no-end-seen-in-5-minutes")
 		return
 	end
 	if cast.stopped then return end -- its verdict is on the way
@@ -1801,7 +2149,7 @@ function DR.CastWatch(t)
 		return
 	end
 	DR.castIdle = (DR.castIdle or 0) + 1
-	if DR.castIdle >= 2 then finish(cast.channel ~= nil and t - cast.channel >= 2) end
+	if DR.castIdle >= 2 then finish(cast.channel ~= nil and t - cast.channel >= 2, "no-cast-runs-any-more") end
 end
 
 -- for other modules (REFACTOR-MAP section 2): set at the end, when every local holds its final value

@@ -90,7 +90,7 @@ test("o25 pill: caches Wuber only pill size and short-circuits WindowCoversPillH
 	local pill = c.W.Map.OnlyPill()
 	local sc = c.env.WorldMapFrame.ScrollContainer
 	ok(type(pill.w) == "number" and pill.w > 0, "pill.w cached")
-	eq(pill.h, 26, "pill.h cached at 26")
+	eq(pill.h, 30, "pill.h cached at 30")
 	local win = c.env.WuberFrame
 	win:ClearAllPoints()
 	win:SetPoint("TOPLEFT", c.env.UIParent, "TOPLEFT", 10, -10)

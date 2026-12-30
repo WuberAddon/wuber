@@ -16,6 +16,9 @@ test("r32 k2: Ride here on the map opens that place's drivers when the last ride
 	w:advance(2)
 	local shown = r.env.WuberFrame and r.env.WuberFrame:IsShown()
 	ok(shown, "the window is open")
-	ok(#r:findText("Where to?") > 0, "Home (Where to?) shows, not the old Done screen")
+	-- (3.0.0) the place stands in the search box, so its hint "Where to?" is not to be seen: the page's title names the place
+	eq(r.W.UI.state.screen, "home", "Home shows, not the old Done screen")
+	ok(#r:findText("Drivers to Orgrimmar") > 0, "with the drivers of that place")
+	ok(#r:findText("Back to the drivers", true) == 0, "and nothing of the Done screen")
 	T.clean(w)
 end)

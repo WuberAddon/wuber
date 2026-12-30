@@ -20,7 +20,6 @@ return {
 	["fare"] = { source = "wuber", deDE = "Fahrpreis", esES = "tarifa", esMX = "tarifa", frFR = "tarif", koKR = "요금", ptBR = "tarifa", ruRU = "тариф", zhCN = "车费", zhTW = "車資" },
 	["tip"] = { source = "wuber", deDE = "Trinkgeld", esES = "propina", esMX = "propina", frFR = "pourboire", koKR = "팁", ptBR = "gorjeta", ruRU = "чаев", zhCN = "小费", zhTW = "小費" },
 	["ride"] = { source = "wuber", deDE = "Fahrt", esES = "viaje", esMX = "viaje", frFR = "course", koKR = "탑승", ptBR = "corrida", ruRU = "поездк", zhCN = "行程", zhTW = "行程" },
-	["rain check"] = { source = "wuber", deDE = "Gutschein", esES = "vale", esMX = "vale", frFR = "bon", koKR = "보상권", ptBR = "vale", ruRU = "купон", zhCN = "补偿券", zhTW = "補償券" },
 	["bounty"] = { source = "wuber", deDE = "Kopfgeld", esES = "recompensa", esMX = "recompensa", frFR = "prime", koKR = "현상금", ptBR = "recompensa", ruRU = "награда", zhCN = "悬赏", zhTW = "懸賞" },
 	["station"] = { source = "wuber", deDE = "Station", esES = "parada", esMX = "parada", frFR = "station", koKR = "정류장", ptBR = "ponto", ruRU = "станци", zhCN = "站点", zhTW = "站點" },
 	-- From Polestar's data/i18n/glossary/<locale>.json (GPL-3.0, The Polestar authors): the game client's words.

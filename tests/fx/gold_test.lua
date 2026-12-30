@@ -304,11 +304,8 @@ local function goldRide(opts)
 	r.W.UI.Toggle(true)
 	w:advance(3)
 	local found = r.W.UI.state and r.W.UI.state.screens and r.W.UI.state.screens.found
-	out.ringGold = found and found.hero and found.hero.gold
-	-- (design 4, A) the live portal is one still: gold = desaturated, the same file
-	out.bookGold = found and found.hero and found.hero.art and found.hero.art:IsDesaturated()
-	out.bookViolet = found and found.hero and found.hero.art and not found.hero.art:IsDesaturated()
-	out.ringTex = found and found.hero and found.hero.runes and tostring(found.hero.runes:GetTextureFilePath())
+	-- (3.0.0) the page's portal has one colour for its ring, its runes and its swirl: a founder's gold or the theme's own
+	out.ringGold = found and found.portal and H.visible(found.portal) and found.portal.role == "founder"
 	r:clickText("Accept summon")
 	w:advance(5)
 	ok(r.W.RIDE_RANK[r.W.ride.state] >= r.W.RIDE_RANK.arrived, "Tester arrived")
@@ -331,13 +328,10 @@ test("gold end to end: a founder's summon is gold on both windows (portal, ring,
 	ok(has(o.rlog, "portal_open(gold)+"), "Tester: gold portal (" .. table.concat(o.rlog, " ") .. ")")
 	ok(has(o.rlog, "arrival(gold)+"), "Tester: gold arrival")
 	ok(not has(o.rlog, "portal_open+") and not has(o.rlog, "arrival+"), "Tester: no violet portal or arrival")
-	eq(o.ringGold, true, "Tester's Found screen: the gold ring")
-	eq(o.bookGold, true, "the live portal still is desaturated and gold for a founder")
-	eq(o.bookViolet, false, "the still is not the plain violet one for a founder")
-	ok(o.ringTex and o.ringTex:find("runes_gold", 1, true), "the gold rune sheet: " .. tostring(o.ringTex))
+	eq(o.ringGold, true, "Tester's Found screen: the gold portal, ring and runes")
 	-- (the portal's sheet turns into its loop sheet once it is open)
 	ok(textures(r, "portal_open_gold") + textures(r, "portal_loop_gold") > 0, "the gold portal drawn on Tester's window")
-	for _, part in ipairs({ "arrival_gold", "runes_gold" }) do ok(textures(r, part) > 0, part .. " drawn on Tester's window") end
+	ok(textures(r, "arrival_gold") > 0, "arrival_gold drawn on Tester's window")
 	T.clean(w)
 end)
 

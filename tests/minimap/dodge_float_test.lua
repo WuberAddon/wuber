@@ -1,5 +1,5 @@
 -- The minimap icon dodges the floating big button (WuberDriveButton) the moment the button is placed. The icon sits
--- above the button (DIALOG, so a window dragged over the minimap never takes its click), so where the two meet the
+-- in the same layer as the button and may be drawn over it, so where the two meet the
 -- icon covers part of the button's face: at size 2.2 on a 1920x1080 game window the floating button reaches the
 -- minimap's rim. The icon looked for a clear place only on the DRIVE and FOLD events and 0.6 s after them, so for a
 -- moment after the window shut (the button floating to its saved place at the top right) it lay on the button.

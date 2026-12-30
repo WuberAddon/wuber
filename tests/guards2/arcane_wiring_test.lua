@@ -34,8 +34,9 @@ test("guards2 b20 fx 1: Console rank card reserves RANK_EMBLEM_ROOM, shows found
 	local rankF = findRankCard(f)
 	ok(rankF and rankF.emblem and rankF.emblem:IsShown(), "founder rank card emblem shown")
 	eq(rankF.emblem.name, "title_founder", "founder rank card uses title_founder")
-	eq(rankF.text:GetWidth(), rankF:GetWidth() - 28 - 40, "rank text reserves 40px RANK_EMBLEM_ROOM")
-	eq(rankF.bar:GetWidth(), rankF:GetWidth() - 28 - 40, "rank bar reserves 40px RANK_EMBLEM_ROOM")
+	ok(rankF.text:GetLeft() >= rankF.emblem:GetRight(), "the title's words stand clear of the emblem")
+	ok(rankF.sub:GetLeft() >= rankF.emblem:GetRight(), "and the count's")
+	ok(rankF.bar:GetTop() <= rankF.emblem:GetBottom(), "the bar lies under the emblem, not on it")
 	T.clean(wf)
 
 	-- 2. Non-founder switches rung and hides when RankInfo has nil rung
@@ -109,7 +110,7 @@ end)
 
 -- guards Wuber/UI/Driver/Rows.lua:747, Wuber/UI/Driver/Rows.lua:806, Wuber/UI/Driver/Rows.lua:814,
 -- Wuber/UI/Driver/Rows.lua:835, Wuber/UI/Driver/Rows.lua:847, Wuber/UI/Driver/Rows.lua:867
-test("guards2 b20 fx 3: RowArcane clears on raid rows, uses summon_loop on Light, skips walked/combat/stale landings and hides key after 2.6s", function()
+test("guards2 b20 fx 3: RowArcane clears on raid rows, shows the portal on Light, skips walked/combat/stale landings and hides key after 2.6s", function()
 	local w = T.newWorld()
 	local a = T.driver(w, ANITA, { spot = "Undercity" })
 	w:advance(5)
@@ -121,17 +122,17 @@ test("guards2 b20 fx 3: RowArcane clears on raid rows, uses summon_loop on Light
 	local r = D.Row(parent, 340)
 	r:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
 
-	-- Light mode: summoning row shows summon_loop instead of summon_build
+	-- Light mode: a rider with the summon window has the portal
 	W.db.fx, W.db.reduceMotion = "light", false
 	FX.Refresh()
 	local c1 = { name = BOB, key = key(BOB), state = "waiting", caster = W.myKey, at = 1 }
 	D.PaintRow(r, c1, 10)
-	ok(r.arcCircle and r.arcCircle:IsShown(), "waiting row shows arcCircle")
-	eq(r.arcCircle.name, "summon_loop", "Light mode uses summon_loop without build-up")
+	ok(r.portal and r.portal:IsShown(), "waiting row shows the portal")
+	ok(not r.initial:IsShown(), "in the initial's place")
 
-	-- Reusing row for a raid row hides arcCircle
+	-- Reusing row for a raid row hides the portal
 	D.PaintRaidRow(r, { name = BEA, key = key(BEA), state = "queued", at = 1 }, 10)
-	ok(not r.arcCircle:IsShown(), "PaintRaidRow clears arcCircle")
+	ok(not r.portal:IsShown() and r.initial:IsShown(), "a raider who only asked has their initial")
 
 	-- Full mode landing gates: walked=true does not show portal_key
 	W.db.fx = "full"
@@ -171,7 +172,7 @@ end)
 -- Wuber/UI/Rider/Ride.lua:317, Wuber/UI/Rider/Ride.lua:318, Wuber/UI/Rider/Ride.lua:344, Wuber/UI/Rider/Ride.lua:355,
 -- Wuber/UI/Rider/Ride.lua:364, Wuber/UI/Rider/Ride.lua:367, Wuber/UI/Rider/Ride.lua:370, Wuber/UI/Rider/Ride.lua:383,
 -- Wuber/UI/Rider/Ride.lua:392, Wuber/UI/Rider/Ride.lua:403, Wuber/UI/Rider/Ride.lua:414
-test("guards2 b20 fx 4: Confirm shard/wisps and Ride circle, combat-gated rift, glass and key (no tether since 2.6.0)", function()
+test("guards2 b20 fx 4: Confirm shard", function()
 	local w = T.newWorld()
 	local d = T.driver(w, ANITA, { spot = "Undercity" })
 	local c = T.rider(w, TESTCHAR, { spot = "Orgrimmar", screenW = 1920, screenH = 1080 })
@@ -181,64 +182,14 @@ test("guards2 b20 fx 4: Confirm shard/wisps and Ride circle, combat-gated rift, 
 	c.W.db.fx, c.W.db.reduceMotion = "full", false
 	c.W.FX.Refresh()
 
-	-- Open Confirm screen: the still soul shard picture replaces the glyph on the driver card; Finding screen builds wisp_swarm behind centre
+	-- Open Confirm screen: (3.0.0) the driver has the wheel on a disc, as on the riding page; the one thing that turns is the portal
 	T.openConfirm(c, key(ANITA))
 	w:advance(1)
 	local conf = c.W.UI.state.screens.confirm
-	ok(conf and conf.card and conf.card.shard ~= nil, "Confirm card has the soul shard picture")
-	eq(conf.card.shard:GetObjectType(), "Texture", "the Confirm card's shard is a plain texture, not a flipbook")
-	ok(rawget(conf.card.shard, "wuberFX") == nil, "and nothing turns it")
-	ok(not conf.card.glyph:IsShown(), "Confirm card hides static summon glyph when shard is present")
-	local finding = c.W.UI.state.screens.finding
-	ok(finding and finding.wisps ~= nil, "Finding screen has wisp_swarm flipbook")
-	ok(finding.wisps:GetFrameLevel() < finding.centre:GetFrameLevel(), "Finding wisps sit behind portal centre")
-
-	local function setRide(id, st, fxMode)
-		if fxMode then
-			c.W.db.fx = fxMode
-			c.W.FX.Refresh()
-		end
-		c.W.ride = { id = id, driver = BEA, driverKey = key(BEA), dest = "Undercity", price = 5000, state = st, at = c.env.GetTime(), service = "Rides" }
-		c.W.Fire("RIDE")
-		c.W.UI.RefreshNow()
-		w:advance(0.5)
-	end
-
-	-- Ride screen moods & pieces across states
-	setRide("r1", "ingroup", "full")
-	local found = c.W.UI.state.screens.found
-	ok(found.glass and found.glass:IsShown(), "ingroup: hourglass shown")
-	ok(not (found.circle and found.circle:IsShown()), "ingroup: summoning circle hidden")
-	ok(not (found.key and found.key:IsShown()), "ingroup: portal key hidden")
-	eq(found.tether, nil, "ingroup: no tether (removed in 2.6.0)")
-
-	-- Summoning on Light mode: circle uses summon_loop
-	setRide("r1", "summoning", "light")
-	ok(found.circle and found.circle:IsShown(), "summoning: circle shown")
-	eq(found.circle.name, "summon_loop", "summoning on Light uses summon_loop")
-	ok(not found.glass:IsShown(), "summoning: hourglass hidden")
-
-	-- Portal in combat on Full: riftFor set, but dimensional_rift does NOT play in combat; key shown
-	c.W.db.fx = "full"
-	c.W.FX.Refresh()
-	local origCombat = c.W.InCombat
-	c.W.InCombat = function() return true end
-	local pBefore = c.W.FX.Stats().playing
-	setRide("r1", "portal", "full")
-	eq(found.W or c.W.FX.Stats().playing, pBefore, "portal in combat does not play dimensional_rift")
-	c.W.InCombat = origCombat
-	ok(found.key and found.key:IsShown(), "portal: portal_key shown")
-
-	-- Done state on found.update() hides key and circle
-	c.W.ride.state = "done"
-	found.update()
-	ok(not found.key:IsShown(), "done: portal_key hidden")
-	ok(not found.circle:IsShown(), "done: circle hidden")
-
-	-- New ride r2 transitioning ingroup -> portal out of combat plays dimensional_rift once, not twice
-	setRide("r2", "ingroup", "full")
-	local p0 = c.W.FX.Stats().playing
-	setRide("r2", "portal", "full")
-	ok(c.W.FX.Stats().playing > p0, "portal out of combat plays dimensional_rift")
+	ok(conf and conf.card and conf.card.disc and conf.card.glyph, "the driver's disc and its picture are there")
+	eq(conf.card.glyph:GetObjectType(), "Texture", "the picture is a plain texture, not a flipbook")
+	ok(rawget(conf.card.glyph, "wuberFX") == nil, "and nothing turns it")
+	ok(conf.card.glyph:IsShown(), "it shows")
+	ok(conf.portal, "the page has the portal")
 	T.clean(w)
 end)

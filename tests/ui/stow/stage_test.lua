@@ -137,7 +137,7 @@ test("stow stage: leaving the page stops it, and going back to the shelf drops t
 	L.click(c, s.frame.back)
 	w:advance(1)
 	eq(s.game, nil, "dropped")
-	ok(L.sees(c, "STOWAWAYS"), "the shelf")
+	ok(L.sees(c, "Stowaways"), "the shelf")
 	eq(S.Entry("s1"), nil, "nothing picked up")
 	T.clean(w)
 end)

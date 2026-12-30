@@ -3,7 +3,7 @@ local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
 local HEADING = "Heard in chat"
-local NOTE = "Not Wuber drivers. Wuber only read what they wrote in public chat and can't check it."
+local NOTE = "Not Wuber drivers. Wuber can't check what they wrote in public chat."
 local SWITCH = "Show sellers heard in chat"
 
 local function world(on, withDriver)
@@ -11,6 +11,7 @@ local function world(on, withDriver)
 	local d = T.driver(w, T.ANITA)
 	local r = T.rider(w, T.TESTCHAR)
 	T.settle(w)
+	r.W.db.coach = true -- (the first-open guide was read: its card lies over the Whisper buttons, and since 3.0.0 a click on it whispers nobody)
 	if withDriver then T.goOnline(d) end
 	if on == true then r.W.db.heardSellers = true elseif on == false then r.W.db.heardSellers = false end
 	return w, d, r
@@ -29,6 +30,12 @@ local function open(w, r)
 end
 
 local function say(w, who, text) w:chatFrom(who, text, "CHANNEL", "Trade") end
+
+-- the mouse goes to what the list shows of a button
+local function pointAt(r, b)
+	local pill, view = T.H.rect(b), T.H.rect(r.W.UI.state.screens.home.clip)
+	r:moveMouse(pill.l + pill.w / 2, (math.max(pill.b, view.b) + math.min(pill.b + pill.h, view.b + view.h)) / 2)
+end
 
 local function count(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n end
 
@@ -56,7 +63,7 @@ test("heard ui: with the switch on the block shows when no Wuber driver is open 
 			ok(has(r, HEADING), "the heading when no driver is open")
 			ok(has(r, NOTE), "the line that says they are not Wuber drivers")
 			ok(has(r, "Dan Seller"), "the seller's name")
-			ok(has(r, "Summon to Undercity \194\183 2g \194\183 just now") or has(r, "Summon to Undercity"), "place and price (" .. table.concat(r:visibleTexts(), " | ") .. ")")
+			ok(has(r, "Summon to Undercity\n2g \194\183 just now"), "the place, and under it the price and the time (" .. table.concat(r:visibleTexts(), " | ") .. ")")
 			ok(has(r, "no price given"), "no price given")
 			eq(count(r.W.UI.state.cards), 0, "a heard row is no driver card")
 		end
@@ -120,6 +127,8 @@ test("heard ui: after three whispers in a minute the next Whisper button is off,
 	local function press(row)
 		ok(r:scrollIntoView(row.button), "scrolled to the row")
 		w:advance(1.5)
+		pointAt(r, row.button)
+		w:advance(1)
 		r:clickOn(row.button)
 		w:advance(1)
 	end
@@ -148,6 +157,35 @@ test("heard ui: after three whispers in a minute the next Whisper button is off,
 	T.clean(w)
 end)
 
+test("heard ui: a pill the list's edge cuts, before anybody has scrolled: a click on what is seen of it whispers, at once and after a moment", function()
+	for _, early in ipairs({ false, true }) do
+		local w, d, r = world(true, false)
+		local names = { "Dan Seller", "Bea Seller", "Cal Seller", "Eve Seller" }
+		for _, n in ipairs(names) do w:addBot(n, { class = "WARLOCK" }) end
+		r.env.IsInGuild = function() return true end -- ("Tell a Warlock" stands under the list then, and the list ends higher)
+		open(w, r)
+		for _, n in ipairs(names) do say(w, n, "WTS summons to Undercity 2g") w:advance(0.5) end
+		w:advance(3)
+		local s = r.W.UI.state.screens.home
+		local view, cut = T.H.rect(s.clip), nil
+		for _, row in ipairs(s.heardPool) do
+			local p = row:IsShown() and T.H.rect(row.button)
+			if p and p.b < view.b and p.b + p.h > view.b + 8 then cut = row end
+		end
+		ok(cut, "control: the edge cuts a pill as the page comes up")
+		eq(r.W.UI.state.scroll, 0, "control: nobody has scrolled")
+		pointAt(r, cut.button)
+		-- (the join of 2.9.8's side: the part that is seen has its button from the first moment, so nothing has to move under the mouse first)
+		if not early then w:advance(1.2) end
+		eq(r:frameAt(r.mouseAt.x, r.mouseAt.y), r.env.WuberHeardButton, "its button is under the mouse")
+		r:clickAt(r.mouseAt.x, r.mouseAt.y)
+		w:advance(1)
+		eq(#w.whispers, 1, "one whisper")
+		eq(r.W.Key(w.whispers[1].to), cut.heardKey, "to that seller")
+		T.clean(w)
+	end
+end)
+
 test("heard ui: the limit ends in a fight: no protected change, and the button works after it", function()
 	local w, d, r = world(true, false)
 	local names = { "Dan Seller", "Bea Seller", "Cal Seller", "Eve Seller" }
@@ -159,6 +197,8 @@ test("heard ui: the limit ends in a fight: no protected change, and the button w
 	for i = 1, 3 do
 		r:scrollIntoView(pool[i].button)
 		w:advance(1.5)
+		pointAt(r, pool[i].button)
+		w:advance(1)
 		r:clickOn(pool[i].button)
 		w:advance(1)
 	end

@@ -144,11 +144,11 @@ test("channel back 2911: a test message that waited in the outbox has its whole 
 	local real = d.W.ChannelTestD
 	d.W.ChannelTestD = function(n) d.W.After(9, function() real(n) end) return true end
 	local lost = false
-	w.echoDelay = function(c)
-		if c ~= d then return nil end
+	ownCopy(w, d, function(name)
+		if name:find("^wuberstop") then return nil end -- (3.0.0: a driver asks on her stops too, that is no message on her name)
 		if not lost then lost = true return math.huge end
 		return 2.5
-	end
+	end)
 	ok(til(w, 400, function() return chan(d).status().inDoubt > 0 end) ~= nil, "the lost echo puts the name in doubt")
 	local took = til(w, 60, function() return chan(d).status().inDoubt == 0 end)
 	ok(took ~= nil, "one test clears it (" .. tostring(took) .. " s)")

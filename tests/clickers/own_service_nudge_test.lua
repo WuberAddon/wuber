@@ -1,4 +1,6 @@
--- Tests for 2.6.4 step 05e: "You know the job. Start your own service?" nudge for Warlocks with 25+ clicks who never drove.
+-- (2.6.4) "You know the job. Start your own service?" was a nudge on the Drive tab's welcome page for Warlocks who had clicked 25
+-- portals for others and never drove. (3.0.0) That page is gone, and with it the nudge: whoever never drove, of every class and
+-- however often they clicked for others, has the crew setup on the Drive tab at once, with one button that starts their own service.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
@@ -11,137 +13,99 @@ local function hasText(c, needle)
 	return false
 end
 
-local function setupWarlock(w, name, opts)
+local function open(w, name, opts)
 	opts = opts or {}
-	local c = w:addClient(name or T.BOB, {
-		spot = "Orgrimmar",
-		class = opts.class or "WARLOCK",
-		simple = opts.simple ~= false,
-	})
+	local c = w:addClient(name or T.BOB, { spot = "Orgrimmar", class = opts.class or "WARLOCK", simple = opts.simple ~= false })
 	T.settle(w)
-	if opts.advanced ~= nil then
-		c.W.SetAdvanced(opts.advanced)
-	end
-	if opts.clicksAll ~= nil or opts.clicksBoard ~= nil then
-		c.W.db.clicker = {
-			n = opts.clicksBoard or 0,
-			all = opts.clicksAll,
-			via = {},
-		}
-	end
+	if opts.advanced ~= nil then c.W.SetAdvanced(opts.advanced) end
+	c.W.db.clicker = { n = opts.clicksBoard or 0, all = opts.clicksAll, via = {} }
 	local ch = c.W.Char()
-	ch.wizard = opts.wizard == true
-	ch.welcomed = opts.welcomed == true
-	if opts.drive ~= nil then ch.drive = opts.drive end
+	ch.wizard, ch.welcomed = opts.wizard == true, opts.welcomed == true
 	if opts.rankN ~= nil then ch.rank = { n = opts.rankN, seen = {} } end
 	if opts.paidRides ~= nil then c.W.db.drive.stats.rides = opts.paidRides end
 	c.W.UI.Toggle(true)
-	w:advance(2.5)
+	w:advance(3)
 	c:clickText(c.W.L["Drive"])
 	w:advance(1)
-	return c
+	return c, c.W.Mod("UI.Driver.Wizard").view
 end
+local NUDGE = "You know the job. Start your own service?"
 
-test("own_service_nudge: shown at 25 total clicks (board and off-board) for Warlock who never drove, hidden at 24", function()
-	-- 24 clicks -> hidden
-	local w1 = T.newWorld()
-	local c1 = setupWarlock(w1, T.BOB, { simple = true, clicksBoard = 10, clicksAll = 24 })
-	eq(c1.W.Advanced(), false, "starts in Simple mode")
-	eq(c1.W.ClickTotal(), 24, "total clicks is 24")
-	ok(not hasText(c1, "You know the job. Start your own service?"), "no nudge at 24 clicks")
-	T.clean(w1)
-
-	-- 25 clicks (mostly off-board: n = 2, all = 25) in Simple mode -> shown on welcome card
-	local w2 = T.newWorld()
-	local c2 = setupWarlock(w2, T.BOB, { simple = true, clicksBoard = 2, clicksAll = 25 })
-	eq(c2.W.ClickTotal(), 25, "total clicks is 25")
-	local v2 = c2.W.Driver.ui.welcome
-	ok(v2 ~= nil and v2:IsVisible(), "welcome card is visible in Simple mode")
-	ok(v2.nudge ~= nil and v2.nudge:IsVisible(), "nudge is visible at 25 clicks in Simple mode")
-	ok(hasText(c2, "You know the job. Start your own service?"), "nudge text visible in Simple mode")
-	ok(v2.nudge.showMe ~= nil and v2.nudge.showMe:IsVisible(), "Show me button is visible")
-	eq(plain(v2.nudge.showMe.label:GetText()), "Show me", "Show me button label")
-
-	-- Advanced mode (not yet welcomed/wizard) -> shown
-	c2.W.SetAdvanced(true)
-	c2.W.Driver.RefreshNow()
-	ok(v2.nudge:IsVisible(), "nudge also visible in Advanced mode before setup")
-	T.clean(w2)
+test("own_service_nudge: a Warlock who never drove has the start of their own service at once, after 0, 24 and 25 clicks for others, in both modes", function()
+	for _, o in ipairs({ { clicksAll = 0 }, { clicksBoard = 10, clicksAll = 24 }, { clicksBoard = 2, clicksAll = 25 }, { clicksBoard = 2, clicksAll = 25, advanced = true } }) do
+		local w = T.newWorld()
+		local c, v = open(w, T.BOB, o)
+		eq(c.W.ClickTotal(), o.clicksAll, "total clicks")
+		eq(c.W.Driver.Mode(), "setup") ok(v.main:IsVisible(), "the button is there")
+		eq(plain(v.main.label:GetText()), "Invite a friend", "and it is the first step")
+		ok(not hasText(c, NUDGE), "no nudge beside it")
+		T.clean(w)
+	end
 end)
 
-test("own_service_nudge: hidden for non-Warlock and for Warlock who drove", function()
-	-- Non-Warlock with 25 clicks -> hidden
+test("own_service_nudge: no other class is sent away, and a Warlock who drove is not nudged", function()
 	local w1 = T.newWorld()
-	local c1 = setupWarlock(w1, T.ALICE, { class = "MAGE", advanced = true, clicksAll = 30 })
-	ok(not hasText(c1, "You know the job. Start your own service?"), "no nudge for non-Warlock")
+	local c1, v1 = open(w1, T.ALICE, { class = "MAGE", advanced = true, clicksAll = 30 })
+	ok(not hasText(c1, NUDGE), "no nudge for a Mage")
+	eq(plain(v1.main.label:GetText()), "Invite a friend", "the same page, with what a Mage needs")
 	T.clean(w1)
-
-	-- Warlock who finished wizard -> hidden
-	local w2 = T.newWorld()
-	local c2 = setupWarlock(w2, T.BOB, { simple = true, clicksAll = 30, wizard = true })
-	ok(not hasText(c2, "You know the job. Start your own service?"), "no nudge when wizard completed")
-	T.clean(w2)
-
-	-- Warlock with confirmed summons (rank.n > 0) -> hidden
-	local w3 = T.newWorld()
-	local c3 = setupWarlock(w3, T.BOB, { simple = true, clicksAll = 30, rankN = 1 })
-	ok(not hasText(c3, "You know the job. Start your own service?"), "no nudge when rank.n > 0")
-	T.clean(w3)
-
-	-- Warlock with paid rides in drive stats -> hidden
-	local w4 = T.newWorld()
-	local c4 = setupWarlock(w4, T.BOB, { simple = true, clicksAll = 30, paidRides = 1 })
-	ok(not hasText(c4, "You know the job. Start your own service?"), "no nudge when drive stats has paid rides")
-	T.clean(w4)
+	for what, o in pairs({ ["setup done"] = { wizard = true }, ["confirmed summons"] = { rankN = 1 }, ["paid rides"] = { paidRides = 1 } }) do
+		local w = T.newWorld()
+		o.clicksAll = 30
+		local c = open(w, T.BOB, o)
+		ok(not hasText(c, NUDGE), "no nudge: " .. what)
+		T.clean(w)
+	end
 end)
 
-test("own_service_nudge: Show me and Close hide the nudge permanently per character", function()
-	-- Clicking Show me
-	local w1 = T.newWorld()
-	local c1 = setupWarlock(w1, T.BOB, { simple = true, clicksAll = 25 })
-	local v1 = c1.W.Driver.ui.welcome
-	ok(v1.nudge ~= nil and v1.nudge:IsVisible(), "nudge visible before clicking Show me")
-	c1:clickOn(v1.nudge.showMe)
-	eq(c1.W.Char().ownServiceNudged, true, "ownServiceNudged saved after Show me")
-	ok(not v1.nudge:IsVisible(), "nudge hidden after Show me")
-	ok(v1:IsVisible(), "welcome card remains visible after Show me")
-	c1.W.Driver.RefreshNow()
-	ok(not v1.nudge:IsVisible(), "nudge stays hidden after RefreshNow")
-	T.clean(w1)
-
-	-- Clicking Close, and a second character still sees it once
-	local w2 = T.newWorld()
-	local c2 = setupWarlock(w2, T.BOB, { simple = true, clicksAll = 25 })
-	local v2 = c2.W.Driver.ui.welcome
-	ok(v2.nudge ~= nil and v2.nudge.close ~= nil and v2.nudge.close:IsVisible(), "close button visible")
-	c2:clickOn(v2.nudge.close)
-	eq(c2.W.Char().ownServiceNudged, true, "ownServiceNudged saved after Close")
-	ok(not v2.nudge:IsVisible(), "nudge hidden after Close")
-	c2.W.Driver.RefreshNow()
-	ok(not v2.nudge:IsVisible(), "nudge stays hidden after RefreshNow")
-
-	local c3 = setupWarlock(w2, T.CAL, { simple = true, clicksAll = 25 })
-	eq(c3.W.Char().ownServiceNudged, false, "second character starts with ownServiceNudged = false")
-	ok(hasText(c3, "You know the job. Start your own service?"), "second character sees nudge once")
-	T.clean(w2)
+test("own_service_nudge: the page is there again after its button, a redraw and on a second character, until they drive", function()
+	local w = T.newWorld()
+	local c, v = open(w, T.BOB, { clicksAll = 25 })
+	c:clickOn(v.main)
+	w:advance(1)
+	c:clickText(c.W.L["Drive"])
+	w:advance(1)
+	ok(v.main:IsVisible(), "back on the tab: the page is still there")
+	c.W.Driver.RefreshNow()
+	ok(v.main:IsVisible(), "also after a redraw")
+	local _, v2 = open(w, T.CAL, { clicksAll = 25 })
+	ok(v2.main:IsVisible(), "a second character has it too")
+	T.clean(w)
 end)
 
-test("own_service_nudge: non-nudge welcome places points below wrapped deDE title and sub", function()
+test("own_service_nudge: whoever goes on without the setup is not shown it again on this character, and a second one still sees it", function()
+	local w = T.newWorld()
+	local c, v = open(w, T.BOB, { advanced = true, clicksAll = 25 })
+	c:clickOn(v.back)
+	w:advance(1)
+	eq(c.W.Char().welcomed, true, "saved for this character")
+	ok(not v.main:IsVisible(), "gone")
+	c.W.Driver.RefreshNow()
+	c:clickText("Ride")
+	w:advance(1)
+	c:clickText("Drive")
+	w:advance(1)
+	ok(not v.main:IsVisible(), "and it stays gone")
+	local other, v2 = open(w, T.CAL, { advanced = true, clicksAll = 25 })
+	ok(not other.W.Char().welcomed, "not saved for the second one")
+	ok(v2.main:IsVisible(), "who sees it")
+	T.clean(w)
+end)
+
+test("own_service_nudge: a headline of two lines pushes what stands under it down", function()
+	local old = T.H.textMetrics
+	T.H.textMetrics = dofile("tools/preview/textlayout.lua") -- (the shipped fonts' widths: the words wrap as in the game)
 	local w = T.newWorld()
 	w:setLocale("deDE")
-	local c = setupWarlock(w, T.BOB, { simple = true, clicksAll = 0 })
-	local v = c.W.Driver.ui.welcome
-	ok(v ~= nil and v:IsVisible(), "welcome card visible")
-	ok(not v.nudge:IsVisible(), "nudge hidden")
-	-- Simulate a 2-line wrapped German title (th = 48 > 26)
-	v.title:SetHeight(48)
-	v.title.GetStringHeight = function() return 48 end
-	v.paintedFor = nil
+	local c = open(w, T.BOB, { clicksAll = 0 })
+	local v = c.W.Mod("UI.Driver.Wizard").view
+	ok(v.head:IsVisible() and v.text:IsVisible(), "headline and line are there")
+	local one = v.head:GetStringHeight()
+	c.W.L["You need %d clickers"] = "Du brauchst noch %d Klicker, die für dich auf das Portal klicken" -- (a longer translation)
 	c.W.Driver.RefreshNow()
-	local th = v.title:GetStringHeight() or 0
-	ok(th > 26, "wrapped deDE title height > 26, got " .. tostring(th))
-	local subBottom = v.sub:GetBottom() or 0
-	local p1Top = v.points[1].text:GetTop() or 0
-	ok(subBottom > p1Top, ("points[1] (%s) must sit below sub (%s) when title wraps (th=%s)"):format(tostring(p1Top), tostring(subBottom), tostring(th)))
+	w:advance(0.5)
+	ok(v.head:GetStringHeight() > one * 1.5, "control: the headline has two lines: " .. tostring(v.head:GetText()))
+	ok(v.head:GetTop() - v.head:GetStringHeight() >= v.text:GetTop() - 0.5, ("the line (%s) sits under the headline (%s, %s high)"):format(tostring(v.text:GetTop()), tostring(v.head:GetTop()), tostring(v.head:GetStringHeight())))
 	T.clean(w)
+	T.H.textMetrics = old
 end)

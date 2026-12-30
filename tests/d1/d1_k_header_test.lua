@@ -90,7 +90,7 @@ test("d1 k: the Ride screen has a button 'Tell me when one opens' and no bell-on
 	local r = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar" })
 	T.settle(w)
 	T.goOnline(d) w:advance(5)
-	for _, dv in pairs(r.W.drivers) do dv.dest = "Camp Mojache" end -- (a place this Horde rider can use)
+	for _, dv in pairs(r.W.drivers) do dv.dest, dv.state = "Camp Mojache", "busy" end -- (a place this Horde rider can use; 24 Dec: the button is there while nobody is open)
 	r.W.UI.Toggle(true) w:advance(2.5)
 	r.W.UI.Show("home") w:advance(1)
 	r.W.UI.SetSearch("Camp Mojache") w:advance(1)
@@ -103,10 +103,10 @@ test("d1 k: the Ride screen has a button 'Tell me when one opens' and no bell-on
 	eq(r:findText("^%d+ open · %d+ online$", true)[1] ~= nil, true, "the count line keeps its text")
 	local home = r.W.UI.state
 	ok(not (home.homeSheet and home.homeSheet.bell and home.homeSheet.bell.glyph), "no bell-only round button")
-	local before = btn.watching
+	eq(btn.signIs, "bell", "off: the bell")
 	btn:Click() w:advance(0.5)
 	r.W.UI.RefreshNow() w:advance(0.3)
-	ok(btn.watching ~= before, "a click flips it")
-	ok(btn.tick:IsShown() ~= btn.icon:IsShown(), "on shows a tick instead of the bell: not colour alone")
+	eq(r.W.UI.state.screens.home.data.bell.on, true, "a click flips it")
+	ok(btn.signIs == "check" and btn.sign:IsShown(), "on shows a tick instead of the bell: not colour alone")
 	T.clean(w)
 end)

@@ -21,6 +21,20 @@ local function children(f, out)
 	return out
 end
 
+-- what a tip says now, as one text: it is a text, lines of it, or a function of its control (3.0.0: a button that takes an offer)
+local function said(v, f)
+	if type(v) == "function" then
+		local ok, got = pcall(v, f)
+		v = ok and got or nil
+	end
+	if type(v) == "table" then
+		local all = {}
+		for i, line in ipairs(v) do all[i] = tostring(type(line) == "table" and line[1] or line) end
+		v = table.concat(all, "\n")
+	end
+	return type(v) == "string" and v or nil
+end
+
 -- the visible controls of the window that have a tip, each with its box in the window's own units
 local function tipped(w)
 	local env = type(getfenv) == "function" and type(w.Theme.Tip) == "function" and getfenv(w.Theme.Tip)
@@ -29,8 +43,8 @@ local function tipped(w)
 	if type(win) ~= "table" then return list end
 	for _, f in ipairs(children(win, {})) do
 		-- (a control: the window's thin drag edges have a tip too and are no place to show one)
-		if type(f.wuberTip) == "table" and type(f.wuberTip.title) == "string" and f:IsVisible() and f:GetRight() and f:GetLeft()
-			and (f:GetWidth() or 0) >= 16 and (f:GetHeight() or 0) >= 16 and f.wuberTip.title ~= "Wuber" then
+		if type(f.wuberTip) == "table" and f:IsVisible() and f:GetRight() and f:GetLeft()
+			and (f:GetWidth() or 0) >= 16 and (f:GetHeight() or 0) >= 16 and (said(f.wuberTip.title, f) or "Wuber") ~= "Wuber" then
 			list[#list + 1] = f
 		end
 	end
@@ -116,6 +130,23 @@ function X.install(L, W)
 				for _, f in ipairs(children(win, {})) do if type(f.name) == "table" and type(f.name.GetText) == "function" and f:IsVisible() then seen[#seen + 1] = tostring(f.name:GetText()) end end
 				return "the long name did not reach a row: " .. table.concat(seen, ",")
 			end
+			-- (3.0.0) a row gives a long name a second line, so no name is cut there: held to one line for this picture, as a label is
+			-- that has room for no more
+			local name = row.name
+			local was = { wuberWrapOn = name.wuberWrapOn, wuberWrapped = name.wuberWrapped, wuberLines = name.wuberLines, wuberMaxLines = name.wuberMaxLines }
+			local wide = name:GetWidth()
+			for k in pairs(was) do name[k] = nil end
+			name:SetWordWrap(false)
+			name:SetMaxLines(1)
+			name:SetWidth(140)
+			local put = X.undo
+			X.undo = function()
+				name:SetWordWrap(true)
+				name:SetMaxLines(0)
+				name:SetWidth(wide)
+				for k, v in pairs(was) do name[k] = v end
+				put()
+			end
 			w.Theme.WholeOnHover(row.name) -- (T.Fit sets it a moment after layout; a scene does not wait)
 			local owner = row.name.wuberWhole
 			if not owner then return "the long name got no hover" end
@@ -132,16 +163,13 @@ function X.install(L, W)
 			run = function(w) return edit.run(w) end,
 			post = function(w)
 				local list = tipped(w)
-				-- the chip tip's last words in the client's own language (English: ".\nTap to put it where the cursor is.")
-				local pre, post = w.Lf("%s.\nTap to put it where the cursor is.", "\1"):match("^(.-)\1(.*)$")
+				-- the chip tip's last words in the client's own language (English: ".\nClick to put it where the cursor is.")
+				local pre, post = w.Lf("%s.\nClick to put it where the cursor is.", "\1"):match("^(.-)\1(.*)$")
 				local mark = (post and #post >= #(pre or "")) and post or pre
 				local pick
 				for _, f in ipairs(list) do
-					local text = f.wuberTip.text
-					if type(text) == "function" then
-						local ok, got = pcall(text, f)
-						if ok and type(got) == "string" and mark and mark ~= "" and got:find(mark, 1, true) then pick = pick or f end
-					end
+					local got = said(f.wuberTip.text, f)
+					if got and mark and mark ~= "" and got:find(mark, 1, true) then pick = pick or f end
 				end
 				return show(w, pick)
 			end }

@@ -77,7 +77,8 @@ test("p242 A AU24-04: a crew window that reloads mid-raid lists the runner's rai
 	w:advance(1)
 	ok(D.RaidTop("Raider Rc"), "Rc moved to the top")
 	w:advance(1)
-	-- Bea claims Rb (her button's cast: the CAST fact)
+	-- Bea claims Rb (her button's cast: the CAST fact, said by hand; one with no real cast would be taken back: v300/reload_in_raid_test)
+	bea.W.Drive.CastWatch = function() end
 	bea.W.Drive.Do("CAST", "Raider Rb")
 	w:advance(3)
 	local before = queueOf(dru)
@@ -114,6 +115,7 @@ test("p242 A AU24-05: the runner reloads mid-raid: its window gets the raiders b
 	w:advance(1)
 	ok(D.RaidAdd("Raider Rb"), "Rb queued")
 	w:advance(1)
+	cal.W.Drive.CastWatch = function() end -- (said by hand, as above)
 	cal.W.Drive.Do("CAST", "Raider Ra")
 	w:advance(3)
 	local before = queueOf(cal)
@@ -141,7 +143,7 @@ for _, step in ipairs({ 1, 5 }) do
 		ok(not C.RaidOn(), "the runner left and Lea (no Wuber) leads: Cal's window no longer says raid summons run")
 		ok(next(C.raidRows) == nil, "Cal's window lists nobody: no window keeps that queue")
 		local told = 0
-		for _, t in ipairs(said) do if t:find("Raid summons stopped: the crew captain left", 1, true) then told = told + 1 end end
+		for _, t in ipairs(said) do if t:find("Raid summons stopped: the driver left", 1, true) then told = told + 1 end end
 		eq(told, 1, "Cal is told once that raid summons stopped")
 		w:botWhisper("Raider Rb", cal, "123")
 		w:advance(5)

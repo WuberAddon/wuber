@@ -1,6 +1,7 @@
 -- 2.9.9: a repeated request (Net/Requests.lua ASKS). The same request again gets a few answers and then one every 8 s; new rides
 -- asked for one after the other get a few and then one every 15 s, and the ride the rider has stays. A rider whose answer was lost
 -- still gets the next one, also over a /reload, and the driver's sign and the answers to other riders go out as always.
+-- (3.0.0: the lowest fare is 1g, so the fares here are twice those of 2.9.7.)
 -- Loaded by tests/run.lua with its helper table T; lua tests/run.lua "2961 requests"
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
@@ -11,11 +12,11 @@ local function open(o)
 	local d = T.driver(w, ANITA, { spot = "Ratchet", shards = 20 })
 	w:addBot(RIDER, { spot = "Orgrimmar", acceptsInvites = o and o.joins or false })
 	T.settle(w)
-	T.goOnline(d, { price = 5000 })
+	T.goOnline(d, { price = 10000 })
 	w:advance(20)
 	return w, d
 end
-local function R(id, ver) return "R~1~" .. id .. "~Ratchet~5000~0~0" .. (ver == "" and "" or "~" .. (ver or "2.9.6")) end
+local function R(id, ver) return "R~1~" .. id .. "~Ratchet~10000~0~0" .. (ver == "" and "" or "~" .. (ver or "2.9.6")) end
 -- what the driver whispered to one player, by kind (and the ride id, if given)
 local function told(w, who, kind, id)
 	local out = {}
@@ -40,6 +41,7 @@ local function minutes(w, d, secs, say)
 		end
 		w:advance(1)
 	end
+	w:advance(3) -- (the last of them asked in the last second: their answer may still be on its way)
 	local answered = 0
 	for _, who in ipairs(askers) do if #told(w, who, "D") > 0 then answered = answered + 1 end end
 	return #w:messages("D", ANITA, "CHANNEL") - d0, answered, #askers
@@ -129,7 +131,7 @@ local function pair()
 	local d = T.driver(w, ANITA, { spot = "Ratchet", shards = 20 })
 	local r = T.rider(w, T.TESTCHAR)
 	T.settle(w)
-	T.goOnline(d, { price = 5000 })
+	T.goOnline(d, { price = 10000 })
 	w:advance(10)
 	r.W.db.autoAccept = false
 	return w, d, r

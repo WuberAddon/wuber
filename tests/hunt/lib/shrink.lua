@@ -211,7 +211,7 @@ return function(Hunt)
 		return o
 	end
 
-	function Hunt.repro(spec)
+	local function repro(spec)
 		local o = flagArgs()
 		local ok, err = pcall(Hunt.init, { addon = o.addon or spec.addon })
 		if not ok then print("CANNOT TELL: the hunt did not load: " .. tostring(err)) return 2 end
@@ -238,6 +238,13 @@ return function(Hunt)
 		end
 		print("CANNOT TELL (" .. r.status .. ") " .. spec.promise .. ": " .. oneLine(r.detail, 600))
 		return 2
+	end
+	-- The addon folder it plays is its own: afterwards the harness has the one it had. (Inside the test runner the same harness plays the
+	-- tests that follow. With "Wuber" left there, every release's folder of that name passed for this tree's code: tests/lib/maptaint.lua.)
+	function Hunt.repro(spec)
+		local code = repro(spec)
+		if Hunt.H then Hunt.H.ADDONS.Wuber, Hunt.addonDir = Hunt.defaultAddon, Hunt.defaultAddon end
+		return code
 	end
 
 	-- the HUNT ids that the shared bug list cites for each repro file: { ["<repro id>"] = "HUNT-26" or "HUNT-01, HUNT-02" }.

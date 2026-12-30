@@ -1,0 +1,2 @@
+# Old cases of the Drive tab's sheets that went with their part. tools/v3/README.md says how a line looks.
+fewer tests/v3_sheets/easy_test.lua  the big button's key is set in Settings, Driving alone (v3_setdriving/data_test, v24/f3_h_keybindings_test)

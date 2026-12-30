@@ -556,6 +556,7 @@ test("breakit Drive.Raid: turning a picked summoner off clears them from the sav
     ch.captain = ""
     ch.summoners = {}
     ch.crew = {}
+    d.W.Drive.SetMode("raid") -- (3.0.0: the list rules in raid summons, and with "Choose who summons" on)
     ok(d.W.Drive.RaidPick(T.BOB, true), "Bob is picked as a summoner")
     eq(#ch.summoners, 1, "the picked summoner is saved in the summoner list")
     d.W.Drive.RaidPick(T.BOB, false)

@@ -43,7 +43,14 @@ test("ui.driver.scroll_blocked: shows automatic block reason + date and one-clic
 
 	ok(hasText(d, "Abuser"), "blocked player name shown")
 	ok(hasText(d, "abused Scroll of Liminal Passage"), "automatic block reason shown")
-	ok(hasText(d, " · "), "reason and date separator shown")
+	-- (3.0.0: the row puts the date on a line of its own where the two do not fit beside each other)
+	local day
+	for _, t in ipairs(d:visibleTexts()) do
+		t = plain(t):gsub("\n", " · ")
+		day = day or t:match("abused Scroll of Liminal Passage · (.*%S)")
+	end
+	eq(day, plain(d.W.Mod("UI.Driver.Messages").Data({ view = "blocked", query = "" }).rows[1].sub):match(" · (.*)$"), "and the date, apart from the reason")
+	ok(day and day ~= "", "a date is there")
 
 	local unblockBtn = findBtn(d, "Unblock")
 	ok(unblockBtn and unblockBtn:IsShown(), "Unblock button shown")

@@ -1,24 +1,19 @@
--- GLOW UP (2.9.0): the driver's gold toast is never lost. While the realm-type question card holds the screen
--- (UI.Bird, rank 3: UI.MayOpen("milestone") says no), the tier-up moment waits and gives up after its 30 s
--- (FX.Moments GM.WAIT); the driver's gold toast ("GLOW UP: you're <tier>" and the progress line) is sent at once,
--- outside the moment, so it shows anyway, and exactly once. Loaded by tests/run.lua with its helper table T;
--- lua tests/run.lua "glow toast"
+-- GLOW UP (2.9.0): the driver's gold toast is never lost. While a card of a higher rank holds the screen (UI.MayOpen("milestone") says
+-- no), the driver's gold toast ("GLOW UP: you're <tier>", the payment and the progress line) is sent at once and exactly once. (3.0.0: it
+-- is all the driver gets on the screen: the card that waited behind such a card and gave up after 30 s is the paying rider's alone.) (Until 3.0 the card here was the realm-type
+-- question; that is a row on Ride home now, so it is the guide a player replays from Help.) lua tests/run.lua "glow toast"
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
--- a client on a server whose realm type nobody knows (the game names no realm), its window open after the first minute:
--- the realm-type question card shows
+-- a client with the guide open, as Help > Replay opens it
 local function asked(w)
-	local c = w:addClient("Glowask Driver", { spot = "Orgrimmar", class = "WARLOCK", money = 100000, realm = "", allowMissing = true })
-	local old = c.env.UnitGUID
-	c.env.UnitGUID = function(unit)
-		if unit == "player" then return "Player-" .. 7411 .. "-0A1B2C3D" end -- (as zero_setup_282_test.lua builds it)
-		return old(unit)
-	end
+	local c = w:addClient("Glowask Driver", { spot = "Orgrimmar", class = "WARLOCK", money = 100000 })
 	T.settle(w)
-	c.W.db.coach = true -- (the first-open tips were read)
+	w:advance(30)
 	c.W.UI.Toggle(true)
-	w:advance(65)
+	w:advance(3)
+	c.W.UI.ReplayCoach()
+	w:advance(2)
 	return c
 end
 
@@ -40,43 +35,42 @@ local function golds(seen)
 	return n, last
 end
 
-test("glow toast: the realm-type question is open: the moment gives up after 30 s, the driver's gold toast still shows", function()
+test("glow toast: the guide is open: the driver's gold toast shows at once, and no card waits behind it", function()
 	local w = T.newWorld({ realm = "" })
 	local c = asked(w)
 	local W, M = c.W, c.W.Mod("FX.Moments")
-	local card = W.Mod("UI.Bird").RealmAskCard()
-	ok(card and card:IsShown(), "control: the realm-type question shows")
-	eq(W.UI.MayOpen("milestone"), false, "control: the question holds the screen (no milestone card over it)")
+	local card = rawget(c.env, "WuberGuideCard")
+	ok(card and card:IsShown(), "control: the guide shows")
+	eq(W.UI.MayOpen("milestone"), false, "control: the guide holds the screen")
 	local seen = toasts(W)
 	W.Fire("DRIVE_GLOW", 2, 1, "tip")
 	local n, last = golds(seen)
-	eq(n, 1, "the gold toast shows at once, while the moment waits")
+	eq(n, 1, "the gold toast shows at once")
 	ok(last and last.text:find(W.L["GLOWING"], 1, true), "it names the new tier: " .. tostring(last and last.text))
 	eq(last and last.kind, "paid", "the gold toast's kind")
-	ok(M.GlowPending(), "the moment waits behind the question")
-	eq(M.GlowRun(), nil, "nothing plays over the question")
+	eq(M.GlowPending(), nil, "no card waits behind the guide")
+	eq(M.GlowRun(), nil, "and none plays over it")
 	w:advance(31)
-	ok(card:IsShown(), "control: the question is still open")
-	eq(M.GlowPending(), nil, "the moment gave up after 30 s")
-	eq(M.GlowRun(), nil, "and never played")
-	eq((golds(seen)), 1, "the gold toast was not lost with it, and not sent twice")
+	ok(card:IsShown(), "control: the guide is still open")
+	eq(M.GlowRun(), nil, "nor later")
+	eq((golds(seen)), 1, "the gold toast is not sent twice")
 	eq(#w.errors, 0, "no Lua errors: " .. table.concat(w.errors, "; "))
 	T.clean(w)
 end)
 
-test("glow toast: with nothing in the way the moment plays and the gold toast shows exactly once", function()
+test("glow toast: with nothing in the way the gold toast shows exactly once, and no card", function()
 	local w = T.newWorld()
 	local d = T.driver(w, T.ANITA, { spot = "Undercity" })
 	w:advance(30) -- past the login wait (UI.MayOpen)
 	local W, M = d.W, d.W.Mod("FX.Moments")
 	local seen = toasts(W)
 	W.Fire("DRIVE_GLOW", 3, 2, "baller")
-	ok(M.GlowRun() and M.GlowRun().info.side == "driver", "the driver's moment plays")
+	eq(M.GlowRun(), nil, "no card for the driver")
 	w:advance(3)
 	local n, last = golds(seen)
 	eq(n, 1, "one gold toast")
 	ok(last and last.text:find(W.L["BLAZING"], 1, true), "it names BLAZING: " .. tostring(last and last.text))
-	-- a kept tier: no moment, no gold toast
+	-- a kept tier: no gold toast
 	W.Fire("DRIVE_GLOW", 3, 3, "tip")
 	w:advance(1)
 	eq((golds(seen)), 1, "a kept tier sends no gold toast")

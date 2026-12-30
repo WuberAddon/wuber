@@ -384,15 +384,15 @@ test("one_place_a2: Crew card shows away separately from manual off and keeps to
 	ok(DR.StationsWire():find("Undercity:1", 1, true) ~= nil, "StationsWire keeps Undercity:1 when away: " .. DR.StationsWire())
 
 	ana.W.UI.ShowDrive("crew")
-	local card = ana.W.UI.drive and ana.W.UI.drive.screens and ana.W.UI.drive.screens.crew and ana.W.UI.drive.screens.crew.stCard
+	local card = ana.W.UI.drive and ana.W.UI.drive.screens and ana.W.UI.drive.screens.crew and ana.W.UI.drive.screens.crew.stations
 	ok(card ~= nil, "Crew card built")
 	local row
-	for _, r in ipairs(card.rows and card.rows.list or {}) do
-		if r.placeName == "Undercity" then row = r break end
+	for _, r in ipairs(card.list or {}) do
+		if r.person and r.person.key == "Undercity" then row = r break end
 	end
 	ok(row ~= nil, "Undercity row exists on Crew card")
-	ok(row and row.who and row.who:GetText():find(" · away", 1, true) ~= nil, "Crew card shows away: " .. tostring(row and row.who and row.who:GetText()))
-	eq(row and row.who and row.who:GetText():find(" · off", 1, true), nil, "Crew card does not show off when away")
+	ok(row and row.sub and row.sub:GetText():find(" · away", 1, true) ~= nil, "Crew card shows away: " .. tostring(row and row.sub and row.sub:GetText()))
+	eq(row and row.sub and row.sub:GetText():find(" · off", 1, true), nil, "Crew card does not show off when away")
 
 	-- Reconnect, then manually switch off: StationsWire sends :0 and Crew card shows · off
 	bea.W.Drive.Send = origSend
@@ -404,9 +404,9 @@ test("one_place_a2: Crew card shows away separately from manual off and keeps to
 	ok(uc and uc.open == false and not uc.away, "manually closed station is off, not away")
 	ok(DR.StationsWire():find("Undercity:0", 1, true) ~= nil, "StationsWire sends Undercity:0 when manually off")
 	ana.W.UI.ShowDrive("crew")
-	for _, r in ipairs(card.rows and card.rows.list or {}) do
-		if r.placeName == "Undercity" then row = r break end
+	for _, r in ipairs(card.list or {}) do
+		if r.person and r.person.key == "Undercity" then row = r break end
 	end
-	ok(row and row.who and row.who:GetText():find(" · off", 1, true) ~= nil, "Crew card shows off when manually closed")
+	ok(row and row.sub and row.sub:GetText():find(" · off", 1, true) ~= nil, "Crew card shows off when manually closed")
 	T.clean(w)
 end)

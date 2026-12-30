@@ -11,7 +11,8 @@ test("r47 l2: a dimmed Pause pill, clicked while closed pauses the driver", func
   w:advance(2)
   local v = W.Driver.ui.console
   ok(not W.Drive.IsOpen(), "setup: closed")
-  eq(v.pause:GetAlpha(), 0.5, "setup: the Pause pill is dimmed while closed")
+  -- (3.0.0) a greyed button of the shared kind: in the look's grey, not half see-through
+  eq(v.pause.inactive, true, "setup: the Pause pill is greyed while closed")
   eq(v.pause.label:GetText(), "Pause", "control: it reads Pause")
   ok(not W.Char().paused, "control: not paused before the click")
   a:click(v.pause)

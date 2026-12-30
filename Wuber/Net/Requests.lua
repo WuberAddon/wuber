@@ -5,13 +5,13 @@
 --   W.SendQueue
 -- Internals: heardCancel, heardRating, heardRequest, tickIncoming, lastR, verByRide (2.3.0:
 --   rideId -> { key, ver } from R field 6, or W.RestoreIncoming's ver after a /reload), acceptArgs,
---   noteVersion, cleanVer, mayAsk
+--   noteVersion, cleanVer, mayAsk, heard (kind V)
 -- Uses: Net.Base, Net.Beacons
--- Later: Net.BusyZones (W.BusyZones.Heard: an R's place, run time)
--- Events: listens (none); fires RATING, REQUESTS
+-- Later: Net.BusyZones (W.BusyZones.Heard: an R's place, run time), Drive.Queue (unheard: "no summon here", run time)
+-- Events: listens (none); fires RATING, REQUESTS, RIDER_ASKED
 -- Standalone: no
--- R's fields (read in heardRequest): rideId, dest, price, tier, rides, version, raincheck id, and (offers in the
---   app) field 8 = the rider's own offer in copper, kept as ride.offer; nothing sends it yet.
+-- R's fields (read in heardRequest): rideId, dest, price, tier, rides, version, field 7 (up to 2.9 a raincheck's id: not read, such a
+--   ride has the usual fare), and (offers in the app) field 8 = the rider's own offer in copper, kept as ride.offer; nothing sends it yet.
 -- Test: tests/net/requests_test.lua
 -- From: Net.lua 1830-2131 (Wuber 2.2.1)
 --
@@ -116,7 +116,7 @@ end
 -- A Wuber ride the driver's engine still has after a /reload:
 -- back in W.incoming as accepted, so the rider's cancel and rating still count. ver (2.3.2,
 -- optional): the rider's version the engine kept (c.wuberVer), so Net.Portal's G still goes.
-function W.RestoreIncoming(id, buyer, dest, price, stage, ver, voucher, gross)
+function W.RestoreIncoming(id, buyer, dest, price, stage, ver, noCharge, wuberHour)
 	id = rideId(id)
 	local addr = address(buyer)
 	local key = addr and W.Key(addr)
@@ -131,13 +131,8 @@ function W.RestoreIncoming(id, buyer, dest, price, stage, ver, voucher, gross)
 		id = id, buyer = addr, name = W.CleanName(addr) or addr, buyerKey = key,
 		dest = W.CleanDest(dest or ""), price = localInt(price) or 0, at = now(), acceptedAt = now(),
 		state = "accepted", stage = str(stage), eta = 5, restored = true, riderVer = ver ~= "" and ver or nil,
+		noCharge = noCharge and true or nil, wuberHour = wuberHour and true or nil,
 	}
-	-- a raincheck the book took (voucher, gross fare: the row's own): a repeated A says what the first said,
-	-- the whole fare and "taken", so the rider subtracts the cover once
-	local vid = str(voucher)
-	if vid and vid:match("^%w%w%w%w%w%w%w%w$") and localInt(gross) and localInt(gross) > 0 then
-		entry.voucher, entry.voucherTaken, entry.price = vid, true, localInt(gross)
-	end
 	W.incoming[#W.incoming + 1] = entry
 	W.Fire("REQUESTS", W.incoming)
 	return true
@@ -163,23 +158,19 @@ local function sayClosed(addr, key, id)
 	local t = closedReply[key]
 	if t and now() - t < 10 then return end
 	closedReply[key] = now()
+	W.Log("ask.refused", "i-am-closed", key, "wuber")
 	W.SendTo(addr, "N", id, "closed")
 end
 
--- A's fields: rideId, price, eta, (2.3.0) "1" / "0" when the R named a raincheck: taken
--- or not, and (2.9.1) field 5 "1" when the ride is locked to WUBER HOUR (old riders ignore it).
+-- A's fields: rideId, price, eta, field 4 (up to 2.9 whether a raincheck was taken: none ever is), and (2.9.1) field 5 "1" when the ride is locked to WUBER HOUR (old riders ignore it).
 local function acceptArgs(id, price, eta, r)
-	if r and r.noCharge and not r.voucher then price = 0 end -- (a fare the driver covers: every A, also a repeated one, names 0)
-	local v = (r and r.voucher) and (r.voucherTaken and "1" or "0") or nil
-	local wh = (r and r.wuberHour == true) and "1" or nil
-	if wh then return id, price, eta, v or "", wh end
-	if v then return id, price, eta, v end
+	if r and r.noCharge then price = 0 end -- (a fare the driver covers: every A, also a repeated one, names 0)
+	if r and r.wuberHour == true then return id, price, eta, "", "1" end
 	return id, price, eta
 end
 
 -- R: rideId, dest, price, tier, rides (the last two self-reported, clamped: 0..3, 0..9999;
--- missing from round-one riders: tier 0, rides nil), (2.3.0) rider version, raincheck id
--- (8 letters or digits; the driver's book decides whether it counts, never this message), the rider's own price (offers),
+-- missing from round-one riders: tier 0, rides nil), (2.3.0) rider version, field 7 (not read), the rider's own price (offers),
 -- (2.9.6) "g" when an accepted request is sent once more because the rider sits in another group
 local lastR = {} -- buyer key -> when their last R came
 local lastN = {} -- id, reason: the last N this window sent (W.DeclineRequest)
@@ -214,6 +205,7 @@ local function heardRequest(addr, name, key, f, byChat)
 	-- 2.6.0: a rider asking (Net.BusyZones: the place the R names, never where the rider stands)
 	if W.BusyZones then W.Safe("busy zones", W.BusyZones.Heard, key, f[2]) end
 	if not byChat and lastR then lastR[key] = now() end
+	W.Fire("RIDER_ASKED", key) -- (3.0.0 Drive.Service: never taken for a helper)
 	if not byChat and W.HeardVersion then W.Safe("version", W.HeardVersion, key, f[6]) end -- round 11 (Net.Update)
 	-- the same request again (the rider resends after 8 s): answer A again if accepted
 	for _, r in ipairs(W.incoming) do
@@ -232,17 +224,18 @@ local function heardRequest(addr, name, key, f, byChat)
 	if not b or (not impl() and b.state == "paused") then
 		-- a rider I already invited or have in my group (taken from their chat line before this request came) stays:
 		-- closing or pausing keeps them, so no "closed" that would end their ride on their screen
-		if servedHere(key) then return end
+		if servedHere(key) then W.Log("ask.kept", "invited-before-i-closed", key) return end
 		sayClosed(addr, key, id)
 		return
 	end
 	local price = netInt(f[3], 0, NETK.MAX_PRICE, 0)
-	if price < W.MIN_PRICE or (not impl() and not W.PriceOk(price, b.price)) then
+	if price < W.MIN_PRICE_HEARD or (not impl() and not W.PriceOk(price, b.price)) then
+		W.Log("ask.refused", "offers-less-than-my-price", key, price)
 		if junkReply(key) then W.SendTo(addr, "N", id, "price") end
 		return
 	end
 	-- one request per rider: a new one replaces the old. With a driver engine (impl) the old one
-	-- goes only once the engine has not declined the new one: a ride it holds (a raincheck, a
+	-- goes only once the engine has not declined the new one: a ride it holds (a
 	-- summon under way) answers the new id N busy and keeps the old ride, so its cancel, paid/done
 	-- and rating still count (AUD-30)
 	local others = 0
@@ -250,12 +243,14 @@ local function heardRequest(addr, name, key, f, byChat)
 		if r.buyerKey ~= key then others = others + 1 end
 	end
 	if others >= NETK.MAX_INCOMING then
+		W.Log("ask.refused", "too-many-requests-at-once", key, others)
 		if junkReply(key) then W.SendTo(addr, "N", id, "full") end
 		return
 	end
 	-- (2.9.9) too many new rides in a row: the ride this rider has stays, and they are told to try again a little later (a rider
 	-- before 2.7.0 does not know that word: busy). A request by chat has its own limit (Net.Inbox)
 	if not byChat and not mayAsk("ride", key) then
+		W.Log("ask.refused", "asked-too-often", key)
 		if mayAsk("again", key) then W.SendTo(addr, "N", id, W.VerAtLeast(cleanVer(f[6]), "2.7.0") and "hold" or "busy") end
 		return
 	end
@@ -264,7 +259,6 @@ local function heardRequest(addr, name, key, f, byChat)
 	local tier = netInt(f[4], 0, 3, 0)
 	local rides = netInt(f[5], 0, 9999, nil)
 	local ver = cleanVer(f[6]) -- "2.3.3-rc1": 2.3.3
-	local voucher = (f[7] or ""):match("^%w%w%w%w%w%w%w%w$")
 	local offer = netInt(f[8], 0, NETK.MAX_PRICE, nil) -- (offers in the app) the rider's own price; nil when absent or not a number
 	if ver ~= "" then noteVersion(id, key, ver) end
 	if ver ~= "" and W.FlyNet then W.FlyNet.heardVer(key, ver) end
@@ -275,7 +269,7 @@ local function heardRequest(addr, name, key, f, byChat)
 		price = price, at = now(), state = "new",
 		tier = tier, rides = rides, label = W.RiderLabel(tier, rides),
 		chat = byChat or nil, -- asked by chat only (the rider can't send addon messages)
-		riderVer = ver ~= "" and ver or nil, voucher = voucher, -- (2.3.0)
+		riderVer = ver ~= "" and ver or nil, -- (2.3.0)
 		offer = offer,
 	}
 	W.incoming[#W.incoming + 1] = ride
@@ -307,11 +301,9 @@ end
 -- this client no longer lists. price (optional, copper): the fare the driver will really
 -- charge, when it differs from the request's (e.g. after a price change); it replaces the
 -- ride's price. The invite is up to the caller (W.Invite). Returns whether A was sent.
--- taken (2.3.0, optional): the driver's raincheck book took the raincheck the R named (A's
--- last field "1"; the price is then the fare it covers part of, as locked).
--- noCharge (optional): the driver covers the whole fare (a coupon); A then names 0, which a rider
+-- noCharge (optional): the driver covers the whole fare (a gift, a guild or crew ride); A then names 0, which a rider
 -- of this version shows as a free ride (an older rider keeps the lowest fare it clamps to).
-function W.AcceptRequest(id, eta, buyer, price, taken, noCharge, wuberHour)
+function W.AcceptRequest(id, eta, buyer, price, noCharge, wuberHour)
 	id = rideId(id)
 	if not id then return false end
 	local r = findIncoming(id, W.Key(buyer))
@@ -326,7 +318,8 @@ function W.AcceptRequest(id, eta, buyer, price, taken, noCharge, wuberHour)
 	if charged and noCharge and charged == 0 then
 		-- (the request keeps its asked price)
 	elseif charged then
-		charged = clamp(charged, W.MIN_PRICE, NETK.MAX_PRICE)
+		-- (3.0.0) under the lowest fare: what is left of one paid in part before
+		charged = clamp(charged, charged > 0 and 1 or W.MIN_PRICE_HEARD, NETK.MAX_PRICE)
 		if r then r.price = charged end
 	end
 	price = charged or (r and r.price)
@@ -334,7 +327,6 @@ function W.AcceptRequest(id, eta, buyer, price, taken, noCharge, wuberHour)
 		local b = W.DriverBeacon()
 		price = b and b.price or 0
 	end
-	if r and r.voucher then r.voucherTaken = taken and true or nil end
 	local sendRec = r or (wuberHour and { wuberHour = true, noCharge = (noCharge and charged == 0) or nil } or nil)
 	if not W.SendTo(to, "A", acceptArgs(id, price, eta, sendRec)) then return false end
 	local bk = (r and r.buyerKey) or W.Key(to)
@@ -434,14 +426,18 @@ function W.SendQueue(id, position, eta, buyer)
 	return sent
 end
 
--- C: rideId, (2.9.31) "t" when it only ran out of time (only from that ride's buyer)
+-- C: rideId, why (only from that ride's buyer; why "n", from 3.0.0: they said no to the summon itself; "t", from 2.9.31: only out of time)
+-- (3.0.0) A ride this window never heard the request of (it was lost, their chat line came): the engine looks whether that line's row is it.
 local function heardCancel(key, f)
 	local id = rideId(f[1])
 	local r = id and findIncoming(id, key)
-	if not r then return end
+	if not r then
+		if id and key and impl() then providerCall("onCancel", id, key, f[2] == "n" or nil, f[2] == "t" or nil, true) end
+		return
+	end
 	removeIncoming(r)
 	W.Fire("REQUESTS", W.incoming)
-	if impl() then providerCall("onCancel", id, r.buyer, f[2] == "t" or nil) end
+	if impl() then providerCall("onCancel", id, r.buyer, f[2] == "n" or nil, f[2] == "t" or nil) end
 end
 
 -- T: rideId, stars (only from that ride's buyer, once)
@@ -468,6 +464,25 @@ local function heardRating(addr, name, key, f)
 	end
 	W.Fire("RATING", id, name, stars)
 	W.Print(W.Lf("%s rated your ride %s out of 5.", W.ShowName(name, "rider"), stars))
+end
+
+-- V nosummon, rideId (2.7.0): "no summon here", once per summon note, from the rider's own Wuber (Drive.Queue's unheard decides). The
+-- other words of V were the raincheck's (ask, give, ok, no, void; up to 2.9): not read.
+local NO_SUMMON = { MAX = 3, KEEP = 400, n = 0, by = {} } -- taken for one ride at most; senders and rides remembered, then it starts afresh
+Mod.NO_SUMMON = NO_SUMMON
+function Mod.heard(addr, name, key, f, chan)
+	if chan ~= "WHISPER" or f[1] ~= "nosummon" then return end
+	local id, m = rideId(f[2]), W.Mod("Drive.Queue")
+	if not (id and key and m and type(m.unheard) == "function") then return end
+	local what = key .. "|" .. id
+	if not NO_SUMMON.by[what] then
+		if NO_SUMMON.n >= NO_SUMMON.KEEP then NO_SUMMON.by, NO_SUMMON.n = {}, 0 end
+		NO_SUMMON.n = NO_SUMMON.n + 1
+	end
+	local times = (NO_SUMMON.by[what] or 0) + 1
+	if times > NO_SUMMON.MAX then return end
+	NO_SUMMON.by[what] = times
+	m.unheard(addr, name, key, { id })
 end
 
 local function tickIncoming()

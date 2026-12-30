@@ -6,11 +6,11 @@
 
 **Never type "WTB summon" again.**
 
-WoW Forever · Command: `/wuber` · Click-gated: every cast and trade is yours · [Open source on GitHub](https://github.com/WuberAddon/wuber) · [Website and guides](https://wuber.io/) · [Discord](https://discord.gg/FH6d3977nS) · [Watch live](https://www.youtube.com/@WuberAddon/live) · [Support on Ko-fi](https://ko-fi.com/wuber)
+WoW Forever · Command: `/wuber` · Click-gated: every cast and trade is yours · [Open source on GitHub](https://github.com/WuberAddon/wuber) · [Website and guides](https://wuber.io/) · [Watch live](https://www.youtube.com/@WuberAddon/live) · [Support on Ko-fi](https://ko-fi.com/wuber)
 
 Wuber is a summoning service for WoW Forever: book a Warlock's summon like a ride, earn gold by selling summons, or deliver food & water to other players as a Mage.
 
-- **Riders:** see every open Warlock in one window: where to, how much and how fast they usually are.
+- **Riders:** see every open Warlock in one window: where to and how much.
 - **Riders:** compare the flight (boats and zeppelins included) with a summon, book in one click, and pay in the trade window.
 - **Warlocks:** one big button walks you through every summon and always says what the next click does.
 - **Warlocks:** earn gold, and see your gold per open hour and your best hours to sell.
@@ -27,20 +27,20 @@ Wuber is a summoning service for WoW Forever: book a Warlock's summon like a rid
 
 ## Wuber Eats: a Mage brings you food and water
 
-[Open source on GitHub](https://github.com/WuberAddon/wuber) · [Website and guides](https://wuber.io/) · [Discord](https://discord.gg/FH6d3977nS) · [Watch live](https://www.youtube.com/@WuberAddon/live) · [Support on Ko-fi](https://ko-fi.com/wuber)
+[Open source on GitHub](https://github.com/WuberAddon/wuber) · [Website and guides](https://wuber.io/) · [Watch live](https://www.youtube.com/@WuberAddon/live) · [Support on Ko-fi](https://ko-fi.com/wuber)
 
 Hungry or thirsty, and no Mage nearby? Open Wuber, press **Order water** or **Order food**, and a Mage comes to you with it. Our gnome courier is the face of Wuber Eats.
 
 - **Riders:** press Order water or Order food on the Ride screen. Wuber picks a Mage for you and chooses a stack. Check it, press Order, and wait where you are: the Mage opens a trade, and you type the fee yourself. Want another rank or another Mage? Press More.
 - **Mages:** press Start delivering once. Set your own fee, see your stock at a glance and accept orders as they come in. The hand-over is a normal trade.
-- **Quiet by design:** a small card may offer food or water when you sit down to eat or after a hard fight. At most one an hour, never in a fight or a dungeon, and Not now quiets them. Wuber Eats can be switched off in Settings or with `/wuber eats off`.
+- **Quiet by design:** Wuber Eats never opens a card by itself to offer you food or water. A small mark by the minimap button shows when Mages are delivering. Wuber Eats can be switched off in Settings or with `/wuber eats off`.
 - **Your gold stays yours:** Wuber never puts gold in a trade for you.
 
 [How Wuber Eats works](https://wuber.io/guides/wuber-eats/)
 
 ## Want a summon?
 
-- **See every open Warlock:** where to, how much, and, once they've done a few, how fast they usually are.
+- **See every open Warlock:** where to and how much.
 - **Beat the flight path:** Wuber shows what flying would cost and how long it takes, boats and zeppelins included.
 - **Hit the yellow button.** Wuber accepts your driver's invite for you (you can switch that off) and tells you when to click the portal. You pay in the trade window and type the amount yourself.
 
@@ -77,7 +77,6 @@ Wuber never casts, trades or touches your gold: every cast and trade is your own
 - **Order water or Order food:** On Ride home, press Order water or Order food, check the order and press Order. Wuber picks the best Mage and one stack for you; More lets you choose stronger or weaker food and water, or Change Mage.
 - **A Mage can bring you food:** When a Mage is delivering, a small card while you sit down to eat or drink, or after a hard fight, can offer food or water. At most one card an hour, Not now quiets them for the session, and two switches under Riding in Settings turn them off.
 - **Out of your way while you ride:** Wuber Eats steps aside while you are booking or riding, and comes back afterwards.
-- **How much time Wuber saved you:** After an update, a small card shows how much travel time Wuber has saved you. You can turn it off in Settings, Riding: Update card. Its title no longer gets cut off in some languages, it keeps clear of Daylight UI's party frames, and it hides while you fly.
 
 **For Mages**
 
@@ -179,7 +178,7 @@ The Wuber Eats guide and the Mage food and water guide on [wuber.io](https://wub
 
 - **New effects:** twelve moments of a ride have their own effect: a booking taken, a driver found, the summon opening a new portal, a portal turning on your driver's nameplate while their Warlock casts, a column of light that lifts you away when your summon arrives, your arrival, the thanks after a ride, a paid fare, a big tip, five stars, tonight's goal and milestones. **Reduce motion** shows still pictures instead, and effects never play in combat.
 - **Finding drivers:** an empty list asks once and a couple of drivers answer straight away, one driver's answer fills your list while the window is open, and drivers are found soon after you log in even when the game is slow to let Wuber into its channel. On busy realms one message carries up to twelve drivers, names are sent once, drivers share one network up to 64 open drivers and busy drivers answer riders sooner.
-- **Chat channels:** Wuber uses your faction's own channel first, with WuberNet as a backup while players on older versions are around. Without the channel you can still find drivers and book rides by hidden whispers, and if a channel stops working Wuber moves on by itself. You are in the hidden channel only while the window is open or your shift is running, and for two minutes after (a Wuber Eats Mage who is delivering stays in it too). For the fastest updates, keep 3 chat channel slots free: **Check my game** shows how many you have.
+- **Chat channels:** Wuber uses your faction's own hidden channel. Without the channel you can still find drivers and book rides by hidden whispers, and if a channel stops working Wuber moves on by itself. You are in the hidden channel only while the window is open or your shift is running, and for two minutes after (a Wuber Eats Mage who is delivering stays in it too). For the fastest updates, keep 3 chat channel slots free: **Check my game** shows how many you have.
 - **Tonight's goal & ride coupons:** Set a gold goal for tonight on **Earnings**, watch it on a thin bar on your Drive console and see progress on **Shift complete**. It stays on your computer. Give any player a free summon from **Customers** or a queue row's Options menu: the ride is marked paid on arrival.
 - **Riders waiting & pinned wishes:** Warlocks who are online and not driving see when two or more riders are waiting at places where no driver is open (a gold dot and place list on the minimap button, a mark on the **Drive** tab, and a quiet note with **Open up** or **See how**, switchable in **Settings** under **Driving**). Warlocks who are online with their crew in the group and not driving also get a quiet note with **Open my shift** when two or more riders pin a wish for the same place.
 - **Customers, Blocked, sound, Tall window & `/wuber improve`:** Block or unblock a player directly from **Customers**, search **Blocked** by name with newest entries first, hear a sound when a customer's payment is ready to accept on the big button, pick **Normal** or **Tall** window height in **Settings** > **Window**, and type `/wuber improve` to copy chat lines Wuber was unsure about, with player names removed (Wuber sends nothing; `/wuber improve clear` empties the list).
@@ -192,8 +191,8 @@ Upgrading from 2.6.4 or earlier: replace the folder, then exit the game complete
 Five-step first shift for new drivers, Pioneer Driver race and claim card, ten driving medals, clicker shift summary and Stay prompt, faster driver finds, and remembered realm type.
 
 - **First shift & waiting room:** New drivers see five steps until their first paid fare, plus honest waiting-room lines and how many riders looked in the last 10 minutes.
-- **Pioneer Drivers & medals:** Track your progress toward 420 confirmed summons (first 100 drivers; places left when this version came out), see a claim card at 420, view your Pioneer number, earn ten new driving medals, and check riders helped and your last five thank-yous.
-- **Clickers:** See your portal click count, get an end-of-shift summary card with suggested share, receive quiet clicker-request toasts, and choose to **Stay** a minute for the next portal.
+- **Pioneer Drivers & medals:** Track your progress toward 420 confirmed summons (first 1,000 drivers; places left when this version came out), see a claim card at 420, view your Pioneer number, earn ten new driving medals, and check riders helped and your last five thank-yous.
+- **Clickers:** See your portal click count, get an end-of-shift summary card with suggested share, and choose to **Stay** a minute for the next portal.
 - **Faster finds & realm type:** Riders see open drivers sooner while drivers' clients pass the list around less often and drop false lists within about half a minute, Wuber remembers your realm type per server (and lets you choose it in Settings), recovers mid-ride across `/reload` or logout, and adds cross-continent dock offers, one-button **Start delivering** in Wuber Eats, in-game **Send feedback**, and an outdated Wuber Helper note.
 
 Upgrading from 2.6.3: exit the game completely and start it again once; this update adds new files.

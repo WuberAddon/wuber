@@ -1,18 +1,19 @@
 -- Module: Drive.Team
 -- Purpose: Crew windows on the WUBERT prefix (was Drive_Team.lua).
 -- API: W.Drive, DR.TPREFIX, DR.TPROTO, DR.comm, DR.offers, DR.pendingOffers, DR.FlushComm,
+--   DR.WantedBy (3.0.0: the driver in my group whose clicker I am, though I have not said Yes yet),
 --   DR.CommBacklog, DR.Send, DR.Whisper, DR.Do, DR.Hello, DR.SyncStates, DR.StationsWire,
 --   DR.SendConfig, DR.SendService, DR.SendBlocklist, DR.SendCrew, DR.CrewList, DR.SyncAnswerer,
 --   DR.SyncOut, DR.SyncNow, DR.OfferCrew, DR.AnswerOffer, DR.RemoveCrew, DR.LeaveCrew, DR.OnTeamAddon,
---   DR.GroupChannel, DR.OfferTick, DR.OFFERS, DR.KnownOffline, DR.KnownFriend, DR.CrewWhisper, DR.StartTeam, DR.SendState, DR.SendBulk, DR.CaptainToo, DR.KeepOwnConfig, DR.RestoreOwnConfig (a crew member's
+--   DR.GroupChannel, DR.OfferTick, DR.OFFERS, DR.KnownOffline, DR.KnownFriend (3.0.0), DR.Bounced (3.0.0), DR.CrewWhisper, DR.StartTeam, DR.SendState, DR.SendBulk, DR.CaptainToo, DR.KeepOwnConfig, DR.RestoreOwnConfig (a crew member's
 --   own price, typed place, largest group, kick and whisper mode: kept aside in W.Char().crewOwn while the captain's
 --   CFG rules, put back once on every way out of the crew)
 -- Internals: (none)
 -- Uses: (none)
--- Later: Drive.AutoReply (DR.ReplyHeard for RPL: an asker a crew window whispered), Drive.Leads (DR.Heard for HRD: a chat line a clicker on my own window heard), Drive.Danger (DR.DangerWire for HI field 11, DR.DangerHeard), Drive.Raincheck (DR.RaincheckSync
---   when a window joins), Drive.Raid (DR.RaidSync: the raid rows to a window that joins or reloads, and back to
+-- Later: Drive.AutoReply (DR.ReplyHeard for RPL: an asker a crew window whispered), Drive.Leads (DR.Heard for HRD: a chat line a clicker on my own window heard), Drive.Danger (DR.DangerWire for HI field 11, DR.DangerHeard),
+--   Drive.Raid (DR.RaidSync: the raid rows to a window that joins or reloads, and back to
 --   an order keeper that reloads)
--- Events: listens On CHAT_MSG_ADDON, login; fires DRIVE_CREW, DRIVE_OFFER, DRIVE_RAID, DRIVE_REMOVED,
+-- Events: listens On CHAT_MSG_ADDON, On GROUP_LEFT, login; fires DRIVE_CREW, DRIVE_OFFER, DRIVE_RAID, DRIVE_REMOVED,
 --   DRIVE_STATIONS
 -- Standalone: no
 -- Test: tests/drive/team_test.lua
@@ -26,13 +27,16 @@
 --   HI  version, shards (-1), leader 0/1, needSync 0/1, ritual cooldown s, role L/H, class
 --   CFG open, price, maxGroup, kick, whisperMode, dest    PAU 0/1
 --       also: stations, mode, raid running, raidsum, raidclick, passphrase, clickers offline / crew on call, last ride,
---       take the next rider "1" (2.7.5, field 15), take turns "1" (2.9.1, field 16); a window that does not know a field ignores it, a missing one is off
+--       take the next rider "1" (2.7.5, field 15), take turns "1" (2.9.1, field 16), WUBER HOUR (field 17),
+--       a captain's window "1", when Open or Close was last clicked, when the price was last typed (3.0.0, fields 18 to 20:
+--       DR.HeardSign); a window that does not know a field ignores it, a missing one is off
 --   SVC service, keywords, caster|-     TPL kind, text
 --   ASK ADD DROP GR THX HELP CAST name   END name, ok   PAID name, copper, m
+--   BACK name, copper, t|- (3.0.0: gold paid before a summon that never came was handed back, t: by a trade just now; an older window skips it)
 --   ST name, state, caster, paid, cashier, flags, station, price, rideId (2.3.0)
---   TURN name, the Warlock whose turn it is, seconds the rider has waited, station (2.9.13: "you summon them, do you know?")
+--   TURN name, the Warlock whose turn it is, seconds the rider has waited, station (3.0.0: "you summon them, do you know?")
 --   BLK key, reason, date   UBL key
---   IOU op i|a|u|v, id, riderKey, cover, expires, rideId (2.3.0, the raincheck book)
+--   IOU (2.3.0 to 2.9: a raincheck; not read any more)
 --   HRD name, kind i|l|p, text (2.6.3, what a clicker on my own window heard in chat; bulk lane, info only)
 --   CU name (a caster's portal is up, said every 5 s in a crew of two Warlocks: mends a lost CAST)   END also: d "r", said again
 --   STAY seconds (2.6.4, clicker asks to stay up to 120 s or 0 to cancel/leave)
@@ -45,8 +49,9 @@
 -- Who is believed: who is speaking is always the event's sender, resolved against the group
 -- roster (never a name in the payload). Group facts count only from a sender in my group AND
 -- in my crew; CFG/PAU/SVC/TPL only from the group leader or the captain, and at the captain's own window only from a crew
--- window marked as their own (DR.SteerKey; so are BLK and UBL; an ASK counts from every crew window; what a ride costs, IOU, a PAID by
--- hand and DROP: DR.GoldKey; of a CFG the open sign also from the crew's Warlock who leads: DR.LeadOpen); HI from any group
+-- window marked as their own (DR.SteerKey; so are BLK and UBL; an ASK counts from every crew window; what a ride costs, a PAID by
+-- hand and DROP: DR.GoldKey; of a CFG the open sign also from any Warlock of the crew, the newest click: DR.HeardSign; an older Wuber's
+-- only while it leads: DR.LeadOpen); HI from any group
 -- member (to learn they run Wuber). Own token bucket: burst 8, +1/s, retry on 3; an answer of 11
 -- (the game's chat lock, a boss fight) holds both lanes for 2 s and tries again, as Net.Transport does.
 -- Two lanes: everything goes out before the bulk of a sync (the blocklist and the messages,
@@ -64,7 +69,7 @@ DR.TPREFIX = "WUBERT"
 DR.TPROTO = 1
 DR.comm = DR.comm or { sent = 0, failed = 0, heard = 0 }
 DR.offers = DR.offers or {}          -- captain side: [key] = { name, at, state }
-DR.pendingOffers = DR.pendingOffers or {} -- member side: [key] = { name, service, at }
+DR.pendingOffers = DR.pendingOffers or {} -- member side: [key] = { name, service, at, joined (they are in my crew since) }
 
 local outbox = {} -- facts, config and whispers: in order, never dropped
 local bulk = {}   -- a sync's blocklist and messages: after the outbox, capped
@@ -83,6 +88,9 @@ local function groupChannel()
 end
 DR.GroupChannel = groupChannel -- (Net.GroupRoute asks Team's own pick: RAID in a raid, else PARTY, else nil)
 
+-- (3.0.0, for the log) a message's kind: CFG, TO...
+local function kindOf(item) return item.text:match("^%u+") end
+
 -- (2.9.15) A crew offer, a yes, a no or "you are out" the game did not take (answer 9 around a loading screen, a refusal) is tried
 -- again, AGAIN seconds later. After the last try the captain hears that the offer did not go: it never "waits" for nothing.
 local AGAIN = { 3, 10 }
@@ -100,7 +108,7 @@ local function again(item)
 	if not ASKS[kind] then return end
 	item.tried = (item.tried or 0) + 1
 	local wait = AGAIN[item.tried]
-	if not wait then return unsent(item) end
+	if not wait then W.Log("crew.unsent", "given-up-after-3-tries", item.target, kindOf(item)) return unsent(item) end
 	W.After(wait, function()
 		local k = W.Key(item.target)
 		local o = DR.offers[k]
@@ -112,12 +120,14 @@ end
 
 -- the game refuses the crew's messages just now: true when this one is given up, false when it waits
 local function refused(item)
-	local _, left = W.IsBlocked("comm")
+	local on, left = W.IsBlocked("comm")
 	if left and left < HOLD_MAX then
 		holdUntil = GetTime() + 2
+		W.Log("crew.wait", "the-refusal-rests")
 		return false
 	end
 	DR.comm.failed = DR.comm.failed + 1
+	W.Log("crew.unsent", on and "the-game-refuses-crew-messages" or "call-failed", item.target, kindOf(item))
 	unsent(item)
 	return true
 end
@@ -128,7 +138,7 @@ local function transmit(item)
 	if W.LabPrivate() and (ch ~= "WHISPER" or W.LabStranger(target)) then return true end -- (test builds only)
 	if ch ~= "WHISPER" then
 		ch = groupChannel()
-		if not ch then return true end
+		if not ch then W.Log("crew.unsent", "no-group", nil, kindOf(item)) return true end
 	end
 	local send = C_ChatInfo and C_ChatInfo.SendAddonMessage
 	if type(send) ~= "function" then return true end
@@ -139,13 +149,16 @@ local function transmit(item)
 	DR.comm.last = result
 	if result == CHAT_LOCKED then
 		holdUntil = GetTime() + 2
+		W.Log("crew.wait", "game-chat-lock")
 		return false
 	end
-	if result == 3 then return false end
+	if result == 3 then W.Log("crew.wait", "game-throttle") return false end
 	if result == nil or result == 0 or result == true then
 		DR.comm.sent = DR.comm.sent + 1
+		if target then W.Log("crew.sent", kindOf(item), target) end
 	else
 		DR.comm.failed = DR.comm.failed + 1
+		W.Log("crew.unsent", "game-code-" .. tostring(W.Num(result) or "other"), target, kindOf(item))
 		if ch == "WHISPER" then again(item) end
 	end
 	return true
@@ -170,6 +183,9 @@ function DR.FlushComm()
 		if item.onSent then item.onSent(item) end
 	end
 end
+
+-- How many messages could leave right now (what waits already taken off)
+local function room() return math.min(8, tokens + math.floor(GetTime() - lastFill)) - #outbox end
 
 -- (tests) how many items wait in each lane
 function DR.CommBacklog() return #outbox, #bulk end
@@ -238,7 +254,7 @@ local function queue(item)
 		local at = 1
 		for i, old in ipairs(outbox) do
 			local k, name = old.text:match("^(%u+)~%d+~?([^~]*)")
-			if old.ch ~= "WHISPER" and (URGENT[k] or (name == who and (k == "ADD" or k == "DROP" or k == "PAID"))) then at = i + 1 end
+			if old.ch ~= "WHISPER" and (URGENT[k] or (name == who and (k == "ADD" or k == "DROP" or k == "PAID" or k == "GR"))) then at = i + 1 end
 		end
 		table.insert(outbox, at, item)
 		DR.FlushComm()
@@ -254,8 +270,9 @@ local function queueBulk(item)
 		if old.text == item.text then return end
 	end
 	if #bulk >= BULK_MAX then
+		W.Log("crew.unsent", "sync-queue-full")
 		-- (r52 #6) the blocklist (BLK) and the messages (TPL) are never the ones dropped: the oldest of the
-		-- rest (IOUs, raids, states: the next sync sends them again) goes; a lane of nothing else drops
+		-- rest (raids, states: the next sync sends them again) goes; a lane of nothing else drops
 		-- the newcomer, unless that is a BLK or TPL (then the oldest BLK or TPL goes; the lane never passes BULK_MAX)
 		local function keep(it) local k = it.text:sub(1, 4) return k == "BLK~" or k == "TPL~" end
 		local at
@@ -281,14 +298,14 @@ local function sendBulk(kind, ...)
 	queueBulk({ text = pack(kind, ...) })
 end
 
--- A group fact on the low-priority bulk lane (a sync, e.g. the raincheck book to a window that joins).
+-- A group fact on the low-priority bulk lane (a sync, e.g. the raid queue to a window that joins).
 function DR.SendBulk(kind, ...) sendBulk(kind, ...) end
 
 local meta -- set while a crew whisper is queued (crewWhisper): what to note when it leaves
 
 -- One WUBERT addon whisper (crew offers, the alert character).
 function DR.Whisper(target, kind, ...)
-	if DR.Lock and DR.Lock() == "rr" then return false end
+	if DR.Lock and DR.Lock() == "rr" then W.Log("crew.unsent", "other-addon-drives", target, kind) return false end
 	target = str(target)
 	if not target then return false end
 	local m = meta
@@ -307,22 +324,36 @@ function DR.Do(kind, a, b, c, d, e, f, g)
 	a, b, c, d, e, f, g = field(a), field(b), field(c), field(d), field(e), field(f), field(g)
 	if DR.Apply then DR.Apply(kind, W.myKey, a, b, c, d, e, f, g) end
 	DR.Send(kind, a, b, c, d, e, f, g)
+	if kind == "CAST" and DR.SayGaveWay then DR.SayGaveWay() end
 end
 
 ---------------------------------------------------------------------------
 -- Who is here
 ---------------------------------------------------------------------------
 
--- (2.9.9) A crew window older than 2.9.9 (2.9.9 itself is without the new places) would take the name of a new place for
+-- (2.9.9) A crew window older than 2.9.9 would take the name of a new place for
 -- another station than its own: while one is here, a HI names the place as that copy reads it (W.PlaceWire), and a mate's word for where I stand is my place.
-local PLACES_VER = "2.9.9"
-local function olderCopyHere()
+-- (3.0.0) So would one older than 3.0.0 on a client that is not in English, or at a second way into a dungeon (W.PlaceBefore).
+local PLACES_VER, NAMES_VER = "2.9.9", "3.0.0"
+local function olderCopyHere(ver)
 	for _, peer in pairs(DR.peers) do
-		if not W.VerAtLeast(peer.version, PLACES_VER) then return true end
+		if not W.VerAtLeast(peer.version, ver or PLACES_VER) then return true end
 	end
 	return false
 end
 
+-- My HI once more, 2 s from now, unless one goes out until then. It can wait: it leaves room for two others, so that no rider's row
+-- comes a second later because of it (the game takes one message a second).
+local function answerSoon()
+	local at = DR.lastHi
+	local function look()
+		if DR.lastHi ~= at or not W.InGroup() then return end
+		if room() >= 3 then DR.Hello() else W.After(1, look) end
+	end
+	W.After(2, look)
+end
+
+local ringSays -- (below the offers) my window's word when my captain follows me
 function DR.Hello(needSync)
 	DR.lastHi = GetTime()
 	local lock = DR.IsWarlock and DR.IsWarlock()
@@ -332,8 +363,8 @@ function DR.Hello(needSync)
 	DR.lastHiShards = shards
 	-- 2.1: where I stand (stations) and "R" (the runner) / "r" (a summoner) while raid summons run
 	local place, map
-	if DR.PlaceOf then place, map = DR.PlaceOf("player") end
-	if place and olderCopyHere() then place = W.PlaceWire(place, true) end
+	if DR.PlaceOf then place, map = DR.PlaceOf("player", "") end -- (as the game reads it: each window puts the chosen place in itself)
+	if place and olderCopyHere(NAMES_VER) then place = W.PlaceBefore(olderCopyHere()) end
 	local mode = ""
 	-- (review 2.2 #9: paused raid summons don't advertise themselves)
 	if DR.RaidOn and DR.RaidOn() and not (DR.IsPaused and DR.IsPaused()) then mode = DR.char().captain == "" and "R" or "r" end
@@ -343,10 +374,12 @@ function DR.Hello(needSync)
 		ritual = knows and "1" or (doubt and "" or "0")
 	end
 	-- 2.3.0: field 11, my PvP danger "level:seconds:zone" (only when there is some)
-	-- 2.9.15: field 13, whose crew I am in ("-": nobody's)
+	-- 3.0.0: field 13, the captain I follow: "-": nobody. Who no longer has me in their crew tells me so (heardFollows)
+	-- 3.0.0: field 14, only while that captain follows me: "1": one of us may become the captain by itself now, "0": not now (settle)
+	local captain = DR.char().captain
 	DR.Send("HI", W.WireVersion(), shards or -1, DR.IsLeader() and 1 or 0, needSync and 1 or 0, math.ceil(cd),
 		lock and "L" or "H", (DR.Class and DR.Class()) or "", place or "", map or "", mode,
-		DR.DangerWire and DR.DangerWire() or "", ritual, DR.char().captain ~= "" and DR.char().captain or "-")
+		DR.DangerWire and DR.DangerWire() or "", ritual, captain ~= "" and captain or "-", ringSays())
 end
 
 -- Where every rider in the group stands.
@@ -359,24 +392,29 @@ function DR.SyncStates()
 	end
 end
 
--- One rider's ST. 2.3.0: field 9 the Wuber ride id; flag v = the fare a raincheck
--- lowered (any amount, even under the minimum); flag n = a 2.3.0 app rider (paid before arriving:
--- still summoned, see DR.Apply's PAID); flag G = this ride is a gift (#792: no window asks them for gold); flag x = cancelled as its summon was on the way (2.9.31). Field 9 and flag n only for a 2.3.0 rider (or a raincheck):
+-- One rider's ST. 2.3.0: field 9 the Wuber ride id; flag v (up to 2.9) = a fare a raincheck
+-- or a coupon lowered (any amount, even under the minimum); flag n = a 2.3.0 app rider (paid before arriving:
+-- still summoned, see DR.Apply's PAID); flag G = this ride is a gift (#792: no window asks them for gold), with h (3.0.0) by the guild rule, so that the
+-- window that took the booking tells the rider so; flag m (3.0.0, the captain's
+-- window) = no window blocks them by itself for leaving unpaid (DR.GuildHouseLook). Field 9 and flag n only for a 2.3.0 rider:
 -- for older riders the ST is the 2.2 one, byte for byte.
 function DR.SendState(c, flags)
 	flags = flags or ((c.greeted and "g" or "") .. (c.thanked and "t" or "") .. (c.reminded and "r" or "") .. ((c.tries or 0) > 0 and "s" or ""))
-	if c.voucher then flags = flags .. "v" end
-	if c.gifted then flags = flags .. "G" end
+	if c.gifted and not c.giftHeld then flags = flags .. "G" .. ((c.guildHouse or c.guildGift) and "h" or "") end -- (3.0.0: not while the driver can take it back)
 	if c.crewRide then flags = flags .. "C" end
-	if c.calledOff then flags = flags .. "x" end
+	local spared = c.spared and not c.gifted and DR.IsCaptain()
+	if spared then flags = flags .. "m" end
+	if c.cancelled == "app" then flags = flags .. "x" end -- (2.9.31) called off as the summon was on its way
 	local new = W.VerAtLeast and W.VerAtLeast(c.wuberVer, "2.3.0")
 	if new then flags = flags .. "n" end
-	if new or c.voucher then
+	-- (3.0.0) field 10, only when they named another place on the way here ("-": ours again)
+	local wants = not c.crewRide and (c.wants or c.wantsTold and "-") or nil
+	if new then
 		DR.Send("ST", c.name, c.state, c.caster or "", c.paid or 0, c.cashier or "", flags, c.station or "", c.price or "",
-			c.wuberRide or c.rideId or "")
+			c.wuberRide or c.rideId or "", wants)
 	else
-		-- a rider before 2.3.0: the 2.2 ST, exactly (no passphrase, no raincheck for them)
-		DR.Send("ST", c.name, c.state, c.caster or "", c.paid or 0, c.cashier or "", flags, c.station or "", c.price or "")
+		-- a rider before 2.3.0: the 2.2 ST, exactly (no passphrase for them), but for field 10
+		DR.Send("ST", c.name, c.state, c.caster or "", c.paid or 0, c.cashier or "", flags, c.station or "", c.price or "", wants and "" or nil, wants)
 	end
 end
 
@@ -400,8 +438,10 @@ end
 
 -- (#792) a rider stamped Gifted before they joined: the crew windows can hear it now
 W.Listen("DRIVE_STATE", function(c, was)
-	if type(c) == "table" and c.gifted and c.state == "joined" and was ~= "joined" then DR.SendState(c) end
-	-- (2.9.13) a lower fare agreed here (a regular's, too) for a rider the crew did not hear of: every window asks for the same.
+	if type(c) == "table" and c.state == "joined" then DR.WantsLook(c) end
+	if type(c) == "table" and (c.gifted or c.wants) and c.state == "joined" and was ~= "joined" then DR.SendState(c) end
+	if type(c) == "table" and c.spared and not c.gifted and c.state ~= was and (c.state == "joined" or c.state == "summoning") and W.InGroup() and DR.IsCaptain() then DR.SendState(c) end
+	-- (2.9.13) a lower fare agreed here for a rider the crew did not hear of: every window asks for the same.
 	-- Again at the cast: at the join another window may not see them in the group yet
 	if type(c) == "table" and c.agreed and c.state ~= was and (c.state == "joined" or c.state == "summoning") and W.InGroup() and DR.IsLeader() then
 		DR.SendState(c)
@@ -414,6 +454,18 @@ end)
 -- 2.7.5: field 15 "1" = "Take the next rider while one is on the way" (DR.TakeNextWire; "" when off, as before)
 -- 2.9.1: field 16 "1" = "Take turns" (DR.TakeTurnsWire; "" when off, as before; an older Wuber reads no further than 15)
 -- 2.9.1: field 17 "1" = WUBER HOUR active (DR.WuberHourWire; "" when off; never writes 6700 into field 2)
+-- 3.0.0: field 18 "1" = this window is a captain's; 19 and 20 = when Open or Close was last clicked, and the price last typed, in any
+-- window of the crew (server time, 0 = never: DR.HeardSign). Only in a crew with another Warlock's window, and not in raid summons:
+-- everybody else's CFG is as before.
+local function sharedSign()
+	local ch = DR.char()
+	if DR.Mode() ~= "sell" then return false end
+	if ch.captain ~= "" then return true end
+	for _, m in ipairs(ch.crew) do
+		if m.app ~= false and (m.role == "lock" or DR.UnitClassKey(W.Key(m.name)) == "WARLOCK") then return true end
+	end
+	return false
+end
 function DR.SendConfig()
 	local ch, o = DR.char(), DR.opts()
 	-- a helper who leads after the captain left answers with the crew's copy (DR.Selling/Mode/RaidOn follow the CFG)
@@ -425,9 +477,11 @@ function DR.SendConfig()
 	local f = { selling and 1 or 0, ch.price, DR.MaxGroup(), o.kickAfter and (o.kickNow and 2 or 1) or 0, o.whisperMode, ch.dest or "",
 		DR.StationsWire(), raid and "raid" or "sell", DR.RaidOn() and 1 or 0,
 		o.raidsum == false and 0 or 1, o.raidclick == false and 0 or 1, DR.PassWire and DR.PassWire() or "",
-		DR.ClickersOfflineWire and DR.ClickersOfflineWire() or "", DR.LastRideWire and DR.LastRideWire() or "", takeNext, turns, wh }
-	local nFields = wh ~= "" and 17 or 16
-	if takeNext ~= "" or turns ~= "" or wh ~= "" then
+		DR.ClickersOfflineWire and DR.ClickersOfflineWire() or "", DR.LastRideWire and DR.LastRideWire() or "", takeNext, turns, wh,
+		DR.IsCaptain() and "1" or "", DR.OpenClickAt(), DR.PriceClickAt() }
+	local shared = sharedSign()
+	local nFields = shared and 20 or wh ~= "" and 17 or 16
+	if takeNext ~= "" or turns ~= "" or wh ~= "" or shared then
 		-- too long for one message (many stations): the open ones stay out (a window reads only the closed ones), so the
 		-- last fields are not cut off. Still too long: they are cut, and what is not heard is off.
 		local len = 5 -- "CFG~1"
@@ -447,8 +501,9 @@ end
 -- SVC: service, keywords, caster or -; 2.1: the summoners in cast order (full names)
 function DR.SendService()
 	local ch, o = DR.char(), DR.opts()
-	local caster = ch.caster or ""
-	local chosen = DR.Summoners and DR.Summoners() or {}
+	-- (3.0.0) nobody chose: "-" and no names, so a crew window before 3.0.0 lets whoever clicks cast too
+	local caster, chosen = "-", {}
+	if DR.Mode() == "raid" or DR.ChoosesCaster() then caster, chosen = ch.caster or "", DR.Summoners() end
 	if caster == "" then
 		if chosen[1] then caster = DR.NameOf(chosen[1]) or "-"
 		else caster = DR.IsWarlock() and (W.myName or "-") or "-" end
@@ -456,12 +511,13 @@ function DR.SendService()
 	local names = {}
 	for _, k in ipairs(chosen) do names[#names + 1] = (DR.NameOf(k) or k):gsub(",", "") end
 	local list = table.concat(names, ",")
+	local rules = DR.ChoosesCaster() and "1" or ""
 	-- (one message holds MAX_BYTES and is cut at its end, where the names are) too many request words: the last ones stay
 	-- out, never a summoner, who could not cast without a name on this list
 	local words = table.concat(o.keywords or {}, " ")
-	local room = MAX_BYTES - #table.concat({ "SVC", tostring(DR.TPROTO), ch.service or "", "", caster, list }, "~")
+	local room = MAX_BYTES - #table.concat({ "SVC", tostring(DR.TPROTO), ch.service or "", "", caster, list, rules }, "~")
 	while #words > math.max(0, room) do words = words:match("^(.*) %S+$") or "" end
-	DR.Send("SVC", ch.service or "", words, caster, list)
+	DR.Send("SVC", ch.service or "", words, caster, list, rules)
 end
 
 -- The whole blocked list, as bulk (after every fact, never ahead of one): 40 names per batch, one BLK
@@ -586,7 +642,6 @@ function DR.SyncNow()
 		if type(text) == "string" and text ~= "" then sendBulk("TPL", kind, text, DR.TemplateTime(kind)) end
 	end
 	DR.SyncStates()
-	if DR.RaincheckSync then DR.RaincheckSync() end
 	-- (AU24-04) the raid queue, from the window that keeps its order
 	if DR.RaidSync then DR.RaidSync() end
 end
@@ -595,9 +650,12 @@ end
 -- mirrored queue when that runner's CFG says raid summons stopped (a pause keeps the queue)
 local raidRunner = nil
 local askPlain -- (2.9.5, below the offers) one offer to an "Add anyway" member whose Wuber speaks up after all
+local lateYes -- (below the offers) tells a window that it is not in my crew
+local settleSoon -- (below the offers) two windows that follow each other
 
 -- (2.9.15) Whose crew a window says it is in: [key] = that captain's key, false (nobody's); nil: an older Wuber, or not heard yet.
 DR.follows = DR.follows or {}
+local joinedAt = {} -- [key] = when they said yes to me
 
 -- Somebody on my crew list whose own window says it is not in my crew: they said no yes, or left while I was away. They stay on
 -- the list and count as a clicker; the Crew page says so and asks them again.
@@ -614,6 +672,107 @@ function DR.HearsMe(k)
 	return set ~= nil and set[W.myKey] == true
 end
 
+-- (3.0.0) A crew member with Wuber counts as linked once their own window has said so in this session. Until then: here in my group, on my
+-- list, and either not a word from them yet or a word that they follow somebody else or nobody. What they are asked for meanwhile is what
+-- any clicker is asked for. (An older Wuber that is heard says nothing about it: that one is taken at its word.)
+function DR.Unlinked(k)
+	local m = DR.IsCaptain() and k and DR.units[k] and DR.CrewEntry(k)
+	if not m or m.app == false then return false end
+	return DR.NotLinked(k) or DR.follows[k] == nil and DR.peers[k] == nil
+end
+
+-- (3.0.0) Asked, and after 20 s not a word: nothing their Wuber says gets here (a trial account can send nothing), or they have none.
+-- Asking again helps nobody, "Add anyway" takes them in. Not while their Wuber is heard, and not while they are offline.
+-- One whose ask came back (DR.Bounced) counts at once, also while their Wuber is heard in the group: the ask cannot reach them.
+function DR.NoWord(k)
+	local o = DR.offers[k]
+	return o ~= nil and o.state == "noapp" and not o.quiet and (o.bounced or not DR.apps[k]) and not DR.CrewOffline(k)
+end
+
+-- (3.0.0) The game found nobody of that name for my ask, and they stand in my group, online.
+function DR.Bounced(k)
+	local o = k and DR.offers[k]
+	return o ~= nil and o.state == "noapp" and o.bounced == true
+end
+
+-- Who of my crew here is to be asked (again): not linked, and no ask of mine still on its way to them or without an answer. says -> how
+-- many were asked
+function DR.MayAsk(k)
+	local o = DR.offers[k]
+	return DR.Unlinked(k) and not DR.NoWord(k) and not (o and o.state == "waiting" and not o.late and not o.quiet)
+end
+function DR.AskUnlinked()
+	local n = 0
+	for _, m in ipairs(DR.char().crew) do
+		if DR.MayAsk(W.Key(m.name)) and DR.OfferCrew(m.name) then n = n + 1 end
+	end
+	return n
+end
+
+-- (3.0.0) The captains in this group whose crew list names me: W.Char().listedBy[key] = the last settings heard from them ("": none yet), or
+-- false: this player said No to them, or left them. Saved, because a window whose game sends nothing can't ask for it again after a /reload.
+local function listNamesMe(cap, list)
+	local ch, me = DR.char(), false
+	for name in tostring(list or ""):gmatch("([^,:]+):%u") do me = me or W.Key(name) == W.myKey end
+	local by = type(ch.listedBy) == "table" and ch.listedBy or {}
+	local was = by[cap]
+	if not me then by[cap] = nil elseif was == nil then by[cap] = "" end
+	ch.listedBy = next(by) ~= nil and by or nil
+	if by[cap] ~= was then DR.Changed() end
+end
+local function saidNo(cap)
+	local ch = DR.char()
+	if not cap or not W.InGroup() then return end
+	if type(ch.listedBy) ~= "table" then ch.listedBy = {} end
+	ch.listedBy[cap] = false
+end
+local function keepSettings(cap, text)
+	local by = DR.char().listedBy
+	if type(by) == "table" and by[cap] then by[cap] = text end
+end
+-- My captain's settings as they were last heard, for who only clicks: said before the Yes, or before a /reload.
+local function lastSettings(joined)
+	local by, cap = DR.char().listedBy, DR.CaptainKey()
+	local text = type(by) == "table" and cap and by[cap]
+	if type(text) == "string" and text ~= "" and DR.units[cap] and (joined or DR.Role() == "helper" and DR.crewOpen == nil) then
+		DR.OnTeamAddon(DR.TPREFIX, text, "PARTY", W.UnitName(DR.units[cap]) or cap)
+	end
+end
+W.OnLogin(function() W.After(1, lastSettings) end) -- (a Warlock's window saves whether it is open)
+W.On("GROUP_LEFT", function() if not W.InGroup() then DR.char().listedBy = nil end end)
+W.On("PLAYER_ENTERING_WORLD", function(isInitialLogin)
+	if W.Plain(isInitialLogin) == true then DR.char().listedBy = nil end
+end)
+
+-- The driver in my group whose clicker I am, though I have not said Yes: their question waits here, or (for who can't drive by themselves:
+-- a Warlock of old standing is on many an old list) their list names me. Their key and name; nil: none, or this player said No, hid or
+-- blocked them, is open, or has a crew of their own here.
+function DR.WantedBy()
+	local ch = DR.char()
+	local by = type(ch.listedBy) == "table" and ch.listedBy or nil
+	if ch.captain ~= "" or not by and next(DR.pendingOffers) == nil then return nil end
+	if not DR.on or not W.InGroup() or DR.Mode() ~= "sell" or ch.drive == true then return nil end
+	local function may(k)
+		return DR.units[k] ~= nil and DR.Online(DR.units[k]) ~= false and (not DR.BlockEntry(k) or DR.BlockedMayAsk(k))
+			and not (W.HiddenByMe and W.HiddenByMe(k))
+	end
+	local cap, asked
+	for k, p in pairs(DR.pendingOffers) do -- (whoever asked first)
+		if p.service ~= "raid" and may(k) and (not asked or p.at < asked.at or p.at == asked.at and k < cap) then cap, asked = k, p end
+	end
+	-- (who cannot summon drives nobody with that driver, nor with people taken by a click who never said Yes)
+	local clicks = DR.CantSummon(W.myKey)
+	if not cap and (clicks or DR.Role() ~= "driver") then
+		for k, said in pairs(by or {}) do if said and may(k) and (not cap or k < cap) then cap = k end end
+	end
+	if not cap then return nil end
+	for _, m in ipairs(ch.crew) do
+		local k = W.Key(m.name)
+		if k and DR.units[k] and not (clicks and (k == cap or m.app == false)) then return nil end
+	end
+	return cap, asked and asked.name or W.UnitName(DR.units[cap]) or cap
+end
+
 local heardFollows -- (below the offers) what a window's word about its crew means for mine
 
 -- (2.9.9) The version a hello names: digits and dots, and a test build's word ("2.9.6", "2.9.6-dev"). Anything else is no version.
@@ -626,7 +785,12 @@ local function heardHello(key, name, p)
 	p[3] = helloVersion(p[3])
 	local was = DR.apps[key]
 	local map = W.Int(p[11])
+	if p[10] and p[10] ~= "" then -- (3.0.0) an older window says a zone in its own language: the place by its one name
+		local place = W.ValidDest(p[10], map)
+		if place ~= "Unknown" then p[10] = place end
+	end
 	if p[10] and p[10] ~= "" and (olderCopyHere() or not W.VerAtLeast(p[3], PLACES_VER)) then p[10] = W.PlaceFromWire(p[10], (W.DestHere())) end
+	if p[12] == "R" and not DR.MayRun(key) then p[12] = nil end
 	DR.apps[key] = { name = name, version = p[3] or "?", role = p[8], class = p[9], at = GetTime(),
 		place = (p[10] and p[10] ~= "") and W.Clean(p[10], 32) or nil, map = (map and map > 0) and map or nil,
 		mode = (p[12] == "R" or p[12] == "r") and p[12] or nil, shards = W.Int(p[4]) }
@@ -634,11 +798,22 @@ local function heardHello(key, name, p)
 	if DR.apps[key].mode == "R" then raidRunner = key end
 	if p[15] and p[15] ~= "" then heardFollows(key, name, p) end
 	if p[6] == "1" and DR.askedAgain then DR.askedAgain(key) end
-	if not DR.TrustKey(key) then askPlain(key) return end
+	if not DR.TrustKey(key) then
+		W.LogState("crew.link", "hello-but-not-in-my-crew", key, p[3], "hi" .. key)
+		-- (just joined my crew: their hello is here before my captain's list with their name. By the time I answer they are on it)
+		if p[6] == "1" and p[15] and DR.CaptainKey() and W.Key(p[15]) == DR.CaptainKey() then answerSoon() end
+		askPlain(key)
+		return
+	end
 	local known = DR.peers[key] ~= nil
+	if not known then
+		W.Log("crew.link", "linked", key, p[3])
+		DR.ClearStay(key) -- (3.0.0: in the group again: how long they would stay the last time is over)
+	end
 	local wantsSync = p[6] == "1"
 	local shards = W.Int(p[4])
 	if p[4] == "-1" then shards = -1 end
+	if p[8] == "L" and shards and shards >= 0 then W.LogState("shards.now", shards == 0 and "none" or "some", key, nil, "shards" .. key) end
 	local cd = W.Int(p[7]) or 0
 	local oldPeer = DR.peers[key]
 	local role = (p[8] == "L" or p[8] == "H") and p[8] or nil
@@ -661,19 +836,6 @@ local function heardHello(key, name, p)
 	local roleWas = m and m.role
 	if m and role == "L" and m.role ~= "lock" then m.role = "lock" end
 	if m and role == "H" and m.role ~= "helper" then m.role = "helper" end
-	-- (2.9.25) A crew Warlock too low for the summoning spell could not be ticked under "Who summons?". The mark is saved with the
-	-- member, so on the day they know the spell they go to the end of a list that is in use, also after a relog. A Warlock the
-	-- driver left unticked has no mark and stays off it.
-	if m and role == "L" and DR.IsCaptain() then
-		if cant then
-			m.cant = true
-		elseif m.cant and p[14] == "1" and not DR.NotLinked(key) then
-			m.cant = nil
-			if #DR.char().summoners > 0 and DR.AddSummoner then DR.AddSummoner(m.name) end
-		elseif DR.FillTurns then
-			DR.FillTurns(key)
-		end
-	end
 	-- (a member's role learned late - an offer taken out of the group -
 	-- reaches the other windows at once)
 	if m and m.role ~= roleWas and DR.IsCaptain() then DR.SendCrew() end
@@ -685,7 +847,11 @@ local function heardHello(key, name, p)
 	end
 	if (not known or wantsSync) and GetTime() - (DR.lastHi or -100) >= 2 then
 		DR.Hello()
-	elseif not known and olderCopyHere() and W.PlaceWire((W.DestHere()), true) ~= (W.DestHere()) then
+	elseif wantsSync and GetTime() - DR.lastHi > 0.25 then
+		-- (they came back a moment after my last HI and did not hear it: without this I am "not linked yet" there for 20 s. When the two
+		-- crossed, as all windows logged in together, they were there to hear it)
+		answerSoon()
+	elseif not known and olderCopyHere(NAMES_VER) and W.PlaceBefore(olderCopyHere()) ~= (W.DestHere()) then
 		W.After(2, DR.Hello) -- (2.9.9: my HI crossed an older window's and named the new place)
 	end
 	-- (a test install's "-dev" after the number is the same version)
@@ -698,7 +864,7 @@ local function heardHello(key, name, p)
 	if wantsSync then
 		if DR.SyncAnswerer() then
 			DR.SyncOut()
-		elseif p[5] == "1" then
+		elseif p[5] == "1" or key == DR.CaptainKey() then -- (3.0.0: my captain is back, though another player leads the group now)
 			DR.SyncStates()
 		end
 		-- (AU24-05) the raid queue's order keeper reloaded: the rows this window holds go back to it
@@ -717,6 +883,8 @@ end
 local OFFER_TTL = 300 -- a TY counts only for an offer made in the last 5 minutes
 local OFFER_SHOWN = 60 -- one offer card per sender per minute
 local NOAPP_AFTER = 20
+local REJOIN_AFTER = 1 -- my own captain asks: my yes goes out this many seconds later (a "removed" of the same moment may come after the ask)
+local LATE_EVERY = 10 -- a yes I can't use is answered at most once in this many seconds for each player
 
 -- (2.9.15) An offer lives for OFFER_TTL on both sides, also over a /reload: kept with the character at logout. Its time by the
 -- server's clock (wall) is read when it is made; nothing is asked of the game at logout.
@@ -737,7 +905,7 @@ local function keepOffers()
 	for k, o in pairs(DR.offers) do
 		if o.state == "waiting" or o.state == "noapp" then
 			asked = asked or {}
-			asked[k] = { name = o.name, kind = o.kind, quiet = o.quiet, at = o.wall }
+			asked[k] = { name = o.name, kind = o.kind, quiet = o.quiet, at = o.wall, bounced = o.bounced }
 		end
 	end
 	ch.offersIn, ch.offersOut = asks, asked
@@ -759,7 +927,10 @@ end
 W.OnLogin(function()
 	local ch = DR.char()
 	readOffers(ch.offersOut, function(k, name, at, e)
-		if DR.IsCaptain() then DR.offers[k] = { name = name, at = at, wall = e.at, state = "waiting", kind = e.kind == "raid" and "raid" or nil, quiet = e.quiet == true or nil } end
+		if not DR.IsCaptain() then return end
+		local bounced = e.bounced == true or nil
+		DR.offers[k] = { name = name, at = at, wall = e.at, state = bounced and "noapp" or "waiting", bounced = bounced,
+			kind = e.kind == "raid" and "raid" or nil, quiet = e.quiet == true or nil }
 	end)
 	readOffers(ch.offersIn, function(k, name, at, e)
 		DR.pendingOffers[k] = { name = name, service = e.service == "raid" and "raid" or "", at = at, wall = e.at }
@@ -939,7 +1110,7 @@ local function friendOffline(k)
 	return nil
 end
 
--- (2.9.13) Whether this character is on the player's friends list (the game's list, read now and not kept).
+-- (3.0.0) Whether this character is on the player's friends list (the game's list, read now and not kept).
 function DR.KnownFriend(name)
 	local k = W.Key(name)
 	return k ~= nil and friendOffline(k) ~= nil
@@ -968,8 +1139,8 @@ function DR.OfferCrew(name, kind, quiet)
 	name = W.Clean(name, 48)
 	local k = W.Key(name)
 	if not k or k == W.myKey then return false, "name" end
-	if not DR.ValidName(name, true) then return false, "badname" end
-	if not DR.IsCaptain() then return false, "member" end
+	if not DR.ValidName(name, true) then W.Log("offer.unsent", "not-a-name") return false, "badname" end
+	if not DR.IsCaptain() then W.Log("offer.unsent", "i-am-not-captain", k) return false, "member" end
 	-- a raid pick of a Warlock already in my crew: his window drops a card from its own captain
 	-- (heardWhisper TO), so he joins the summoners at once
 	local m = kind == "raid" and DR.HearsMe(k) and DR.CrewEntry(k)
@@ -980,10 +1151,11 @@ function DR.OfferCrew(name, kind, quiet)
 	local ch = DR.char()
 	local service = (ch.service ~= "" and ch.service) or W.myName or ""
 	if kind == "raid" then service = "raid" end
-	if DR.Lock and DR.Lock() == "rr" then return false, "offline" end
+	if DR.Lock and DR.Lock() == "rr" then W.Log("offer.unsent", "other-addon-drives", k) return false, "offline" end
 	local b = not quiet and asked(k) or nil
 	if DR.KnownOffline(name) then
 		DR.offers[k] = nil
+		W.Log("offer.unsent", "known-offline", k)
 		if b then notOnline(b, k, name) end
 		W.Fire("DRIVE_CREW")
 		DR.Changed()
@@ -991,6 +1163,7 @@ function DR.OfferCrew(name, kind, quiet)
 	end
 	if not quiet then W.Rested("comm") end -- (the player's click: tried now, whatever was refused before)
 	DR.offers[k] = { name = name, at = clock(), wall = wall(), state = "waiting", kind = kind == "raid" and "raid" or nil, quiet = quiet and true or nil }
+	W.Log("offer.made", quiet and "by-itself" or "click", k, kind)
 	if b then b.unsent = b.unsent + 1 end
 	offerWait[#offerWait + 1] = { target = name, click = b, service = service }
 	pumpOffers()
@@ -1036,13 +1209,22 @@ local function inOtherCrew(k)
 	return false
 end
 
-function askPlain(k)
+-- taken: they were just taken as a helper with a click. Then they are asked though their Wuber was not heard: a trial account hears
+-- everything and can say nothing. (Who has no Wuber notices nothing of it.) Also when they are in another crew, or have one of their own:
+-- one click on the setup is all it takes, and their own Yes decides. The click asks again whatever was asked before: who was taken out of
+-- the crew, or was in another one meanwhile, gets no call to the portal without it.
+-- silent (silentLook): on my list from another evening, with Wuber or without, and not a word from them: asked once, and not after any other ask.
+function askPlain(k, taken, silent)
 	local m = DR.CrewEntry(k)
 	local app = DR.apps[k]
-	if not m or m.app ~= false or not app or not DR.units[k] or not DR.IsCaptain() then return end
-	if app.mode or DR.Mode() == "raid" or (DR.Lock and DR.Lock() == "rr") or inOtherCrew(k) then return end
+	if not m or not DR.units[k] or not DR.IsCaptain() then return end
+	if silent then
+		if app or DR.peers[k] or DR.follows[k] ~= nil or DR.offers[k] then return end
+	elseif m.app ~= false or not (app or taken) then return end
+	if not taken and DR.BlockEntry(k) and not DR.BlockedMayAsk(k) then return end -- (3.0.0) blocked by the player: not asked by itself
+	if app and app.mode or DR.Mode() == "raid" or (DR.Lock and DR.Lock() == "rr") or not taken and inOtherCrew(k) then return end
 	local ch = DR.char()
-	if type(ch.crewAsked) == "table" and ch.crewAsked[k] then return end
+	if not taken and type(ch.crewAsked) == "table" and ch.crewAsked[k] then W.LogState("offer.unsent", "asked-once-this-session", k, nil, "asked" .. k) return end
 	local o = DR.offers[k]
 	local wait = o and OFFER_SHOWN + 1 - (clock() - o.at) or 0
 	if wait > 0 then
@@ -1050,7 +1232,7 @@ function askPlain(k)
 		askDue[k] = true
 		W.After(wait, function()
 			askDue[k] = nil
-			askPlain(k)
+			askPlain(k, taken)
 		end)
 		return
 	end
@@ -1059,6 +1241,59 @@ function askPlain(k)
 		ch.crewAsked[k] = true
 	end
 end
+DR.AskPlain = askPlain -- Drive.Service: somebody just taken as a helper
+
+-- (3.0.0) Crew members who stand here and whose window has said nothing: it may be one whose game sends nothing (it hears everything). The group
+-- hears my crew list once for each of them (and that I am open), so their window knows whose clicker they are, and while I am open they get
+-- the ordinary question once by itself. Nothing on this window says so, and they count as before.
+-- One message at a time, and only while there is room for a ride's own (room): those never wait for these.
+local LOOK_AFTER = 5 -- s: a window that can speak has said hello by then
+local LOOK_STEP, LOOK_ROOM = 1, 6 -- s between two of these messages; so many must be able to leave at once
+local listTold, tellOpen, lookDue = {}, false, false
+local lookSoon
+-- One step: true when it said something (there may be more). The list and the settings first, so that a Yes finds them there
+local function lookStep()
+	local news, ask, open = false, nil, DR.Role() == "driver" and DR.Selling()
+	for _, m in ipairs(DR.char().crew) do
+		local k = W.Key(m.name)
+		if k and (not DR.units[k] or DR.Online(DR.units[k]) == false) then
+			listTold[k] = nil
+		elseif k and not DR.apps[k] and not DR.peers[k] and DR.follows[k] == nil then -- (who speaks asks for it: heardOtherCrew, the hellos)
+			ask = ask or {}
+			ask[#ask + 1] = k
+			if not listTold[k] then listTold[k], news = true, true end
+		end
+	end
+	if news then
+		DR.SendCrew()
+		tellOpen = open
+		return true
+	end
+	if tellOpen then
+		tellOpen = false
+		if open then DR.SendConfig() return true end
+	end
+	for _, k in ipairs(open and ask or {}) do
+		if not DR.offers[k] then
+			askPlain(k, nil, true)
+			if DR.offers[k] then return true end
+		end
+	end
+end
+local function silentLook()
+	lookDue = false
+	if not DR.on or not W.InGroup() or not DR.IsCaptain() or DR.Mode() ~= "sell" or DR.Lock and DR.Lock() or DR.WantedBy() then return end
+	if room() < LOOK_ROOM or lookStep() then lookSoon(LOOK_STEP) end
+end
+function lookSoon(after)
+	if lookDue or not DR.on or not W.InGroup() or not DR.IsCaptain() or #DR.char().crew == 0 then return end
+	lookDue = true
+	W.After(after == LOOK_STEP and after or LOOK_AFTER, silentLook)
+end
+W.On("GROUP_ROSTER_UPDATE", lookSoon)
+W.Listen("DRIVE_CREW", lookSoon)
+W.Listen("SETTINGS", function(what) if what == "drive" then lookSoon() end end) -- (I opened)
+W.OnLogin(function() W.After(1, lookSoon) end)
 
 W.On("PLAYER_ENTERING_WORLD", function(isInitialLogin)
 	if W.Plain(isInitialLogin) == true then DR.char().crewAsked = nil end -- (a new session; a /reload is not one)
@@ -1068,6 +1303,7 @@ end)
 -- window can ask me (a window in no crew says nothing in the group by itself).
 local saidHere = {} -- [captain's key] = true
 local function heardOtherCrew(cap, list)
+	listNamesMe(cap, list)
 	local set, n, plainMe = {}, 0, false
 	for pair in tostring(list or ""):gmatch("[^,]+") do
 		local name, role = pair:match("^%s*(.-)%s*:%s*([LHPS])%s*$")
@@ -1086,9 +1322,16 @@ local function heardOtherCrew(cap, list)
 	end
 end
 
+-- (3.0.0) The other crews are those of this group: a captain met in the last one may follow somebody by now, or nobody.
+W.On("GROUP_LEFT", function()
+	if W.InGroup() then return end -- (a battleground's group ended, my own goes on)
+	for cap in pairs(otherCrews) do otherCrews[cap] = nil end
+	for cap in pairs(saidHere) do saidHere[cap] = nil end
+end)
+
 -- Forget what the old captain's crew said (open, mode, run, stations, summoners).
 local function forgetCrewState()
-	DR.crewOpen, DR.crewMode, DR.crewRaidRun, DR.crewStations, DR.crewSummoners, DR.openedBy = nil, nil, nil, nil, nil, nil
+	DR.crewOpen, DR.crewMode, DR.crewRaidRun, DR.crewStations, DR.crewSummoners, DR.crewChooses, DR.openedBy = nil, nil, nil, nil, nil, nil, nil
 	if DR.ClearStay then DR.ClearStay() end
 	if DR.ClearLastRideFrom then DR.ClearLastRideFrom() end
 	if DR.ClearTakeNext then DR.ClearTakeNext() end
@@ -1104,7 +1347,9 @@ function DR.KeepOwnConfig()
 	if ch.captain == "" or type(ch.crewOwn) == "table" then return false end
 	local opts = DR.opts()
 	ch.crewOwn = { price = ch.price, dest = ch.dest, maxGroup = opts.maxGroup, kickAfter = opts.kickAfter, kickNow = opts.kickNow,
-		whisperMode = opts.whisperMode, service = ch.service, paused = ch.paused == true, caster = ch.caster }
+		whisperMode = opts.whisperMode, service = ch.service, paused = ch.paused == true, caster = ch.caster,
+		raidsum = opts.raidsum, raidclick = opts.raidclick }
+	W.Log("settings.own", "kept-aside", nil, ch.price)
 	if type(opts.keywords) == "table" then
 		ch.crewOwn.keywords = {}
 		for i, w in ipairs(opts.keywords) do ch.crewOwn.keywords[i] = w end
@@ -1119,6 +1364,7 @@ function DR.RestoreOwnConfig()
 	ch.crewOwn = nil
 	if type(own) ~= "table" then return false end
 	local opts = DR.opts()
+	W.Log("settings.own", "put-back", nil, own.price)
 	local price = tonumber(own.price)
 	if price and price == price then ch.price = math.max(W.MIN_PRICE or 5000, math.min(99999999, math.floor(price))) end
 	ch.dest = type(own.dest) == "string" and W.Clean(own.dest, 32) or ""
@@ -1137,12 +1383,16 @@ function DR.RestoreOwnConfig()
 		for i, w in ipairs(own.keywords) do kw[i] = w end
 		opts.keywords = kw
 	end
+	-- (3.0.0) the two raid messages (a copy before 3.0.0 kept none of theirs: then they stay)
+	for _, k in ipairs({ "raidsum", "raidclick" }) do if type(own[k]) == "boolean" then opts[k] = own[k] end end
 	if own.paused ~= nil then ch.paused = own.paused == true end
 	if type(own.caster) == "string" then ch.caster = own.caster end
 	W.Fire("SETTINGS", "drive")
 	return true
 end
 
+-- TY says what this window is, L or H, so a Warlock invited out of the group is a Warlock in the crew list at once; one who
+-- cannot summon only clicks: H
 local function sayYes(name)
 	DR.Whisper(name, "TY", (DR.IsWarlock and DR.IsWarlock() and not DR.CantSummon(W.myKey)) and "L" or "H")
 end
@@ -1152,16 +1402,32 @@ function DR.AnswerOffer(fromName, yes)
 	local k = W.Key(fromName)
 	if not k then return false end
 	local p = DR.pendingOffers[k]
+	if yes and not p and DR.WantedBy() ~= k then -- (3.0.0) answered or over already: nobody leaves another crew, or their own, for it. (Without one the captain answers)
+		local ch = DR.char()
+		if ch.captain ~= "" and W.Key(ch.captain) ~= k or #ch.crew > 0 then return false end
+	end
 	local name = (p and p.name) or fromName
 	DR.pendingOffers[k] = nil
+	W.Log("offer.answer", yes and "i-say-yes" or "i-say-no", k)
 	W.Rested("comm")
-	-- (TY says what this window is, L or H, so a Warlock invited out of the group
-	-- is a Warlock in the crew list at once; one who cannot summon only clicks: H)
-	if yes then sayYes(name) else DR.Whisper(name, "TN") DR.BlockedSaidNo(k) end
+	if not yes then
+		DR.Whisper(name, "TN")
+		DR.BlockedSaidNo(k)
+		saidNo(k)
+	end
 	if yes then
 		local ch = DR.char()
+		-- (3.0.0) one of my own crew asked me: they leave my crew first, or each of us would be in the other's. Only one who joined me
+		-- after they asked: who asks is a captain, whatever my list still says, and a copy before 3.0.0 forgets its ask at this TL
+		local mine = ch.captain == "" and p and p.joined and DR.CrewEntry(k)
+		if mine and mine.app ~= false then DR.Whisper(name, "TL") end
+		sayYes(name)
+		-- (3.0.0) whoever followed me is told below that they are free: what they say from now on counts, and not what they said before
+		for f, whom in pairs(DR.follows) do if whom == W.myKey then DR.follows[f], joinedAt[f] = nil, nil end end
 		if DR.BlockEntry(k) then DR.Unblacklist(name) end -- (2.9.15) the card said they are blocked (DR.BlockedMayAsk)
 		DR.WasCrew(k, "seen")
+		-- (3.0.0) the minute without a second card is for a player who gave no yes: taken out again and asked again, they get one
+		if DR.offerShownAt then DR.offerShownAt[k] = nil end
 		-- leaving an earlier crew: the old captain (or, if I was a captain, my crew) is told with TL
 		-- (the same message LeaveCrew sends; an old window treats it as that member leaving)
 		if ch.captain ~= "" then
@@ -1178,14 +1444,17 @@ function DR.AnswerOffer(fromName, yes)
 		for _, m in ipairs(ch.crew) do
 			if W.Key(m.name) ~= k then DR.peers[W.Key(m.name) or "?"] = nil end
 		end
+		DR.StopFollowing()
 		ch.crew = {}
 		ch.captain = W.Clean(name, 48)
+		ch.openAt, ch.priceAt = 0, 0 -- (what I clicked before is no word in this crew)
 		ch.wizard = true
 		DR.KeepOwnConfig() -- (before any CFG, SVC or PAU of the new captain can overwrite my own)
 		forgetCrewState()
 		-- (the captain's crew list replaces mine once its CRW comes)
 		DR.on = DR.on or (DR.Lock and DR.Lock() ~= "rr")
 		if W.InGroup() then DR.Hello(true) end
+		lastSettings(true)
 	end
 	-- (2.9.15) somebody else asked too: told no when I joined this crew, their card comes when I did not
 	for k2, p2 in pairs(DR.pendingOffers) do
@@ -1210,6 +1479,7 @@ function DR.RemoveCrew(name)
 	if not k then return false end
 	local m = DR.CrewEntry(k)
 	local who = m and m.name or name
+	W.Log("crew.out", DR.IsCaptain() and "i-removed-them" or "i-took-them-off-my-copy", k)
 	if DR.IsCaptain() then
 		DR.WasCrew(k, "out")
 		DR.DropCrewMember(k)
@@ -1225,9 +1495,12 @@ end
 -- Leave the crew I am in (a member), or break up mine (a captain).
 function DR.LeaveCrew()
 	local ch = DR.char()
+	W.Log("crew.out", ch.captain ~= "" and "i-left" or "i-ended-my-crew", ch.captain ~= "" and ch.captain or nil)
 	if ch.captain ~= "" then
 		DR.Whisper(ch.captain, "TL")
 		DR.peers[W.Key(ch.captain) or "?"] = nil
+		DR.StopFollowing()
+		saidNo(W.Key(ch.captain))
 		ch.captain = ""
 		DR.RestoreOwnConfig()
 	else
@@ -1260,6 +1533,7 @@ local function applyCrew(list)
 		end
 	end
 	ch.crew = crew
+	W.LogState("crew.list", "from-captain", ch.captain, #crew)
 	for k in pairs(seen) do DR.WasCrew(k, "seen") end
 	-- a Warlock the captain removed who stays in the party is no longer a crew peer (her shards, her line)
 	local capKey = ch.captain ~= "" and W.Key(ch.captain) or nil
@@ -1278,15 +1552,69 @@ local function applyCrew(list)
 	DR.Changed()
 end
 
--- (2.9.15) A yes I can't use: my offer ran out or was taken back, or I am no captain any more. That window believes it is in my
--- crew, so it is told that it is not (the TL a removed member gets), at most once in LATE_EVERY seconds.
-local LATE_EVERY = 10
-local lateTold, joinedAt = {}, {}
-local function lateYes(key, sender)
+-- The card for an offer. (2.9.15) Asked again while it waits: the same one, five minutes more. After a No: a new one, but one card a
+-- minute for each captain; it comes by itself when the minute is over.
+local function showOffer(key, sender, raid)
+	local now = GetTime()
+	-- (2.9.9) the card shows Wuber's own words only: "raid" picks the raid card, any other text is not shown
+	local service = raid and "raid" or ""
+	local waits = DR.pendingOffers[key]
+	DR.pendingOffers[key] = { name = sender, service = service, at = now, wall = wall(), joined = waits and waits.joined or nil }
+	if waits and waits.service == service then W.Log("offer.heard", "card-stands-already", key) DR.Changed() return end
+	DR.offerShownAt = DR.offerShownAt or {}
+	local shownAt = DR.offerShownAt[key]
+	local rest = shownAt and math.max(0, OFFER_SHOWN - (now - shownAt)) or 0
+	DR.offerShownAt[key] = now + rest
+	W.Log("offer.heard", rest > 0 and "card-when-the-minute-is-over" or "card", key, raid and "raid" or nil)
+	if rest <= 0 then
+		W.Fire("DRIVE_OFFER", sender, service)
+	else
+		W.After(rest, function()
+			local o = DR.pendingOffers[key]
+			if o then W.Fire("DRIVE_OFFER", o.name, o.service) end
+		end)
+	end
+	DR.Changed()
+end
+
+local function inCrewOf(key) return DR.CaptainKey() == key and not DR.IsCaptain() end
+
+-- (3.0.0) My own captain asks me: their list lost me while my window was closed (a "removed" reaches nobody who is logged out).
+-- I said yes to this captain before and never left, so the yes goes back by itself. The settings my window keeps for the crew
+-- stay: the captain may only be asking twice.
+local function rejoin(key, sender, raid)
+	W.Log("offer.heard", "my-own-captain", key)
+	W.After(REJOIN_AFTER, function()
+		if not inCrewOf(key) then showOffer(key, sender, raid) return end
+		sayYes(sender)
+		if W.InGroup() then DR.Hello(true) end
+	end)
+end
+
+-- (3.0.0) A yes I can't use: my offer ran out, was taken back or was forgotten by a /reload, or I am no captain any more. That
+-- window believes it is in my crew, so it is told that it is not (the TL a removed member gets).
+local lateTold = {}
+function lateYes(key, sender)
 	local now = GetTime()
 	if lateTold[key] and now - lateTold[key] < LATE_EVERY then return end
+	local m = DR.IsCaptain() and DR.CrewEntry(key)
+	if m and m.app ~= false then return end -- (they are in it)
 	lateTold[key] = now
-	DR.CrewWhisper(sender, "TL")
+	W.Log("offer.answer", DR.IsCaptain() and "yes-without-an-open-offer" or "yes-but-i-am-no-captain", key)
+	crewWhisper(sender, nil, "TL")
+end
+
+-- (3.0.0) A captain who is no Warlock runs the service as soon as one who can summon is in the crew (as DR.AddPlainHelper has it)
+local function runsNow()
+	local ch = DR.char()
+	local choose = DR.ChoosesCaster()
+	if DR.IsWarlock() or not DR.IsCaptain() or DR.Mode() == "raid" or choose and #ch.summoners > 0 then return end
+	for _, m in ipairs(ch.crew) do
+		if m.role == "lock" and not DR.CantSummon(W.Key(m.name)) then
+			if not choose then ch.runner = true return end
+			DR.AddSummoner(m.name) -- (the driver chooses who summons: nobody is on that list yet)
+		end
+	end
 end
 
 -- They said yes. says: "L" or "H", what their window is; o: my offer
@@ -1297,24 +1625,30 @@ local function joined(key, sender, says, o)
 	if DR.NoWarlock(key) then role = "helper" end -- (2.9.6) the class the game gives counts
 	local fresh = DR.CrewEntry(key) == nil
 	if not DR.SetCrewMember(o.name or sender, role, true) then
-		-- the crew is full (8 beside the captain): she is not in the list, so tell her
+		-- the crew is full (8 beside the captain): she is not in the list, so tell her, and the captain
 		o.state = "no"
+		W.Log("offer.answer", "crew-full", key)
 		DR.Whisper(sender, "TL")
+		DR.Alert(W.Lf("Crew is full (%d players)", DR.CREW_MAX), "warn")
 		W.Fire("DRIVE_CREW")
 		DR.Changed()
 		return
 	end
 	o.state, otherCrews[key] = "yes", nil -- (no captain of their own any more)
+	W.Log("crew.link", "joined-me", key, role)
+	local card = DR.pendingOffers[key] -- (they had asked me as well: DR.AnswerOffer)
+	if card then card.joined = true end
 	DR.follows[key], joinedAt[key] = W.myKey, GetTime()
 	if DR.BlockEntry(key) then DR.Unblacklist(o.name or sender) end -- (2.9.15) I asked them into my crew
 	-- a raid pick summons; so does a Warlock who joins a runner that is no Warlock, and one who joins after the setup
 	-- wrote down who summons (with nobody there yet: the driver alone): last in the order. One already in the crew
-	-- stays as the driver ticked them. One who cannot summon is never put on it.
+	-- stays as the driver ticked them. One who cannot summon is never put on it. (3.0.0) Nobody chooses: there is no list.
 	local chosen = DR.char().summoners
-	if role == "lock" and says ~= "H" and not DR.CantSummon(key) and DR.AddSummoner and (o.kind == "raid" or (DR.Role() == "driver" and not DR.IsWarlock())
+	if (o.kind == "raid" or DR.Mode() == "raid" or DR.ChoosesCaster()) and role == "lock" and says ~= "H" and not DR.CantSummon(key) and DR.AddSummoner and (o.kind == "raid" or (DR.Role() == "driver" and not DR.IsWarlock())
 		or (fresh and type(chosen) == "table" and #chosen > 0)) then
 		DR.AddSummoner(o.name or sender)
 	end
+	if o.kind ~= "raid" then runsNow() end
 	local list = DR.CrewList()
 	DR.Send("CRW", list)
 	for _, m in ipairs(DR.char().crew) do
@@ -1327,22 +1661,29 @@ local function joined(key, sender, says, o)
 end
 
 -- (2.9.15) Their hello says whose crew they are in. Mine, though I have no yes from them: the yes got lost, and this one counts
--- while my offer waits, or they stood on my list and I did not take them off it (the list was lost). Mine, and neither is so: it is
--- only their word, so they are no crew here; nobody puts them out either.
+-- while my offer waits, or they stood on my list, I did not take them off it and they did not leave (the list was lost); never of
+-- somebody on the block list. (3.0.0) I took them off while
+-- their window was closed, or left them for another captain's crew: they are told, or no other crew could have them. Mine, and nothing
+-- is known here: it is only their word, so they are no crew here; nobody puts them out either. My own captain: settle, below.
+local ringWord = {} -- [key] = the word of their last hello on that (ringSays): "1", "0", nil (none)
 function heardFollows(key, name, p)
 	local cap = p[15] ~= "-" and W.Key(p[15]) or false
 	if cap ~= W.myKey and joinedAt[key] and GetTime() - joinedAt[key] < 5 then return end -- (sent before their yes, come behind it)
 	local was = DR.follows[key]
-	DR.follows[key] = cap
+	DR.follows[key], ringWord[key] = cap, p[16]
 	if cap == W.myKey then
 		local m, o = nil, nil
 		if DR.IsCaptain() then m, o = DR.CrewEntry(key), DR.offers[key] end
 		if o and GetTime() - o.at > OFFER_TTL then o = nil end
 		if m and m.app ~= false then
 			if o and o.state == "waiting" then o.state = "yes" end
-		elseif m or o and (o.state == "waiting" or o.state == "noapp") or DR.IsCaptain() and DR.WasCrew(key) == "mine" then
+		elseif o and (o.state == "waiting" or o.state == "noapp") or (m or DR.IsCaptain() and DR.WasMine(key)) and not DR.BlockEntry(key) then
 			joined(key, name, p[8], o or {})
 			return
+		elseif DR.WasCrew(key) == "out" or not DR.IsCaptain() and DR.CaptainKey() ~= key then
+			lateYes(key, name)
+		elseif not DR.IsCaptain() then
+			settleSoon()
 		end
 	end
 	if was ~= cap then
@@ -1351,50 +1692,162 @@ function heardFollows(key, name, p)
 	end
 end
 
+-- (3.0.0) Two windows that follow each other: both asked and both said yes, and an older Wuber saves them like that. No window is the
+-- captain, so one of the two becomes it by itself and keeps the list, the price and the settings: whoever leads the group, else the first
+-- by name. The other window stays as it is: it follows that one already.
+-- Only when their own window says that it follows me (2.9.15 and later; an older one says nothing about it, and nobody guesses), and only
+-- when both windows say that they may ("1" in the hello): no rider on the list, nobody blocked or hidden, no own ride, and no second time
+-- within ten minutes. While one of them may not, all stays as it is. A window before 3.0.0 can't say it, nor become the captain: then I do,
+-- once it has answered my hello without that word, and only while nobody else is in the group but my crew list: anybody else may be a rider
+-- in its car that my window does not know of, and my settings would close that car.
+-- Nothing makes a captain follow somebody by itself, so this can never go to and fro. Everybody else who follows somebody of this crew (a
+-- chain, a ring of three) is told that they are in no crew, and the captain's window has the button that asks them.
+local SETTLE_AFTER, OLDER_WAIT, NO_SECOND = 1, 6, 600
+local ringWith, ringAt, tookAt = nil, nil, nil -- who I am in a ring with, since when; when I last became the captain by myself
+local bothSaid = {} -- [key] = what their window is, "L" or "H": their yes to me, just after mine to them
+local tied = {} -- [key] = when we both said yes and I became the captain
+
+local function here(k) return k ~= nil and DR.units[k] ~= nil end
+local function nameOf(k) return DR.apps[k] and DR.apps[k].name or DR.units[k] and W.UnitName(DR.units[k]) end
+local function barred(k) return DR.IsRider(k) == "rider" or DR.BlockEntry(k) ~= nil or W.HiddenByMe ~= nil and W.HiddenByMe(k) end
+
+-- My captain, when they follow me and are here
+local function ring()
+	local k = not DR.IsCaptain() and DR.CaptainKey() or nil
+	return k and DR.follows[k] == W.myKey and here(k) and DR.apps[k] and DR.WasCrew(k) ~= "out" and k or nil
+end
+
+local function maySettle(k)
+	if barred(k) or W.RideActive() or tookAt and GetTime() - tookAt < NO_SECOND then return false end
+	for _, c in pairs(DR.customers) do if not c.crewRide and c.state ~= "done" then return false end end
+	return true
+end
+
+-- An older window (no word in its hello), and somebody in the group who is neither of us nor on my list
+local function mayHaveRider(k)
+	if W.VerAtLeast(DR.apps[k] and DR.apps[k].version, NAMES_VER) or ringWord[k] then return false end
+	for _, p in ipairs(DR.Roster()) do
+		if p.key ~= k and p.key ~= W.myKey and not DR.CrewEntry(p.key) then return true end
+	end
+	return false
+end
+
+function ringSays()
+	local k = ring()
+	return k and (maySettle(k) and "1" or "0") or nil
+end
+
+-- I am the captain from now on. k: who follows me (nil: their yes comes next)
+local function takeOver(k)
+	local ch = DR.char()
+	local open, crew, name, app = DR.Selling(), ch.crew, k and nameOf(k), DR.apps[k or ""]
+	ch.crewOwn = nil -- (there was no captain: what this window shows is what the two drove with)
+	ch.captain, ch.crew, ch.drive, ch.followsOpen = "", {}, open, nil
+	forgetCrewState()
+	for _, m in ipairs(crew) do
+		local e = W.Key(m.name)
+		if e and not barred(e) then DR.SetCrewMember(m.name, m.role, m.app) end
+	end
+	if name then
+		tookAt, bothSaid[k] = GetTime(), nil
+		DR.SetCrewMember(name, app and app.role == "L" and not DR.NoWarlock(k) and "lock" or "helper", true)
+	end
+	runsNow()
+	DR.Hello()
+	DR.SyncOut()
+	W.Fire("DRIVE_CREW")
+	DR.Changed()
+end
+
+local function settle()
+	local k = ring()
+	if k ~= ringWith then
+		ringWith, ringAt = k, GetTime()
+		if k then DR.Hello(true) end -- (my word for it; they answer)
+	end
+	if not k or not maySettle(k) or ringWord[k] == "0" then return end -- (their next hello looks again)
+	if ringWord[k] == "1" then
+		local mine, theirs = DR.IsLeader(), DR.IsLeaderKey(k)
+		if mine and not theirs or mine == theirs and W.myKey < k then takeOver(k) end
+	elseif (bothSaid[k] or DR.apps[k].at - ringAt > 1) and not W.VerAtLeast(DR.apps[k].version, NAMES_VER) then
+		local wait = ringAt + OLDER_WAIT - GetTime()
+		if wait > 0 then settleSoon(wait)
+		elseif not mayHaveRider(k) then takeOver(k)
+		elseif bothSaid[k] then -- (no saved pair but a Yes of just now: as with any Yes that comes too late)
+			bothSaid[k], DR.follows[k] = nil, nil
+			lateYes(k, nameOf(k))
+		end
+	end
+end
+
+-- (one look is due at a time, the earliest)
+local lookAt = nil
+function settleSoon(s)
+	local at = GetTime() + (s or SETTLE_AFTER)
+	if lookAt and lookAt <= at then return end
+	lookAt = at
+	W.After(s or SETTLE_AFTER, function()
+		if lookAt ~= at then return end
+		lookAt = nil
+		if DR.on and W.InGroup() then settle() end
+	end)
+end
+
+-- Both of us asked and both clicked Yes just now. In a group the hellos settle it, as above. In none, the first by name becomes the captain
+-- at once, with the other's yes in hand, and the list goes to them. An older Wuber can't do that: when it is the first one, I do it after
+-- OLDER_WAIT. It may also tell me that I am not in its crew (TL), and stays in mine: then I do it right then. A window with a rider on its
+-- list does not, nor one beside an older window that may have one: it tells the other one so (TL).
+local function bothYes(key, name)
+	local says = bothSaid[key]
+	if not says or DR.follows[key] ~= W.myKey then return end
+	bothSaid[key] = nil
+	if here(key) and mayHaveRider(key) then DR.follows[key] = nil lateYes(key, name) return end
+	if DR.CaptainKey() == key then takeOver() end
+	tied[key] = GetTime()
+	if DR.IsCaptain() and not DR.CrewEntry(key) then joined(key, name, says, {}) end
+end
+local function bothSaidYes(key, name, says)
+	tookAt = nil -- (the players' own clicks)
+	if not here(key) and not maySettle(key) then lateYes(key, name) return end
+	DR.follows[key], bothSaid[key] = W.myKey, says or "H"
+	if here(key) then settleSoon() return end
+	W.After(W.myKey < key and 0 or OLDER_WAIT, function() -- (no leader counts here: whoever is alone leads themselves)
+		if not here(key) then bothYes(key, name) end
+	end)
+end
+
+-- My captain's list. (3.0.0) Who sends one is a captain and follows nobody, whatever I heard before
+local function heardList(key, list)
+	listNamesMe(key, list)
+	if DR.follows[key] == W.myKey then DR.follows[key], bothSaid[key] = nil, nil end
+	applyCrew(list)
+end
+
 local function heardWhisper(kind, key, sender, p)
 	-- round 9: the customer book (BKH, BKQ, BKR: Drive.Book checks it is my own crew)
 	if DR.BookHeard and DR.BookHeard(kind, key, sender, p) then return end
 	local now = GetTime()
 	if kind == "TO" then
-		if W.HiddenByMe and W.HiddenByMe(key) then return end
-		if DR.BlockEntry(key) and not DR.BlockedMayAsk(key) then return end
-		if DR.CaptainKey() == key and not DR.IsCaptain() then
-			-- (2.9.15) already in that crew, and their window does not know it (my yes got lost, or their list did): said again
-			W.After(1, function()
-				if DR.CaptainKey() ~= key or DR.IsCaptain() then return end
-				sayYes(sender)
-				if W.InGroup() then DR.Hello(true) end
-			end)
-			return
-		end
-		-- (2.9.9) the card shows Wuber's own words only: "raid" picks the raid card, any other text is not shown
-		local service = p[3] == "raid" and "raid" or ""
-		-- (2.9.15) asked again while the card waits: the same card, five minutes more. After a No: a new one, but one card a minute
-		local wait = DR.pendingOffers[key]
-		DR.pendingOffers[key] = { name = sender, service = service, at = now, wall = wall() }
-		if wait and wait.service == service then return end
-		DR.offerShownAt = DR.offerShownAt or {}
-		local shownAt = DR.offerShownAt[key]
-		local rest = shownAt and OFFER_SHOWN - (now - shownAt) or 0
-		DR.offerShownAt[key] = now + math.max(0, rest)
-		if rest <= 0 then
-			W.Fire("DRIVE_OFFER", sender, service)
-		else
-			W.After(rest, function()
-				local o = DR.pendingOffers[key]
-				if o then W.Fire("DRIVE_OFFER", o.name, o.service) end
-			end)
-		end
+		if W.HiddenByMe and W.HiddenByMe(key) then W.Log("offer.heard", "on-my-hidden-list", key) return end
+		if DR.BlockEntry(key) and not DR.BlockedMayAsk(key) then W.Log("offer.heard", "on-my-blocked-list", key) return end
+		if inCrewOf(key) then rejoin(key, sender, p[3] == "raid") else showOffer(key, sender, p[3] == "raid") end
 		return
 	end
 	if kind == "TY" or kind == "TN" then
 		local o = DR.offers[key]
 		if not o or now - o.at > OFFER_TTL or not DR.IsCaptain() then
+			W.Log("offer.answer", not DR.IsCaptain() and "i-am-no-captain" or o and "offer-too-old" or "no-open-offer", key, kind)
 			if kind == "TN" then return end
 			local m = DR.IsCaptain() and DR.CrewEntry(key)
-			if not m then lateYes(key, sender) elseif m.app == false then joined(key, sender, p[3], {}) end
+			-- (3.0.0) blocked or hidden, and never asked: no answer goes out
+			if (DR.BlockEntry(key) or W.HiddenByMe and W.HiddenByMe(key)) and not o and not DR.WasCrew(key) then return end
+			if m and m.app == false and not DR.BlockEntry(key) then joined(key, sender, p[3], {})
+			elseif inCrewOf(key) then -- (3.0.0) both asked and both said yes: we follow each other now
+				bothSaidYes(key, sender, p[3])
+			else lateYes(key, sender) end
 			return
 		end
+		W.Log("offer.answer", kind == "TY" and "they-say-yes" or "they-say-no", key, o.state)
 		if o.state == "yes" or o.state == "no" then return end -- (2.9.9) one offer, one answer: the same one again changes nothing
 		if kind == "TN" then
 			o.state = "no"
@@ -1410,15 +1863,23 @@ local function heardWhisper(kind, key, sender, p)
 		local ch = DR.char()
 		if ch.captain ~= "" and W.Key(ch.captain) == key then
 			-- my captain removed me
+			W.Log("crew.out", "captain-removed-me", key)
+			DR.StopFollowing()
+			listNamesMe(key, "")
 			ch.captain, ch.crew = "", {}
 			DR.RestoreOwnConfig()
 			forgetCrewState()
 			DR.peers = DR.peers or {}
 			for k in pairs(DR.peers) do DR.peers[k] = nil end
 			W.Print(W.Lf("you are no longer in %s's crew.", W.ShowName(sender, "driver", "full")))
+			bothYes(key, sender)
+		elseif tied[key] and now - tied[key] < 3 then return -- (an older Wuber's answer to my yes, come behind their own yes: bothYes)
 		elseif DR.IsCaptain() and DR.CrewEntry(key) then
+			W.Log("crew.out", "member-left", key)
 			DR.DropCrewMember(key)
-			DR.offers[key] = nil
+			DR.WasCrew(key, "left") -- (back by an ask and a yes, not by their hello)
+			-- (3.0.0) an ask that still waits stays: their yes may come right behind this
+			if DR.offers[key] and DR.offers[key].state ~= "waiting" then DR.offers[key] = nil end
 			DR.follows[key] = nil
 			DR.SendCrew()
 		end
@@ -1428,7 +1889,7 @@ local function heardWhisper(kind, key, sender, p)
 	end
 	if kind == "CRW" then
 		local ch = DR.char()
-		if ch.captain ~= "" and W.Key(ch.captain) == key then applyCrew(p[3]) end
+		if ch.captain ~= "" and W.Key(ch.captain) == key then heardList(key, p[3]) else W.Log("crew.list", "not-from-my-captain", key) end
 		return
 	end
 	if kind == "STAY" then
@@ -1445,11 +1906,9 @@ end
 ---------------------------------------------------------------------------
 
 local GROUP_KINDS = { CFG = true, PAU = true, SVC = true, TPL = true, ASK = true, ADD = true, TURN = true, DROP = true, GR = true, FAIL = true,
-	THX = true, HELP = true, CAST = true, ["END"] = true, PAID = true, ST = true, BLK = true, UBL = true,
+	THX = true, HELP = true, CAST = true, ["END"] = true, PAID = true, BACK = true, ST = true, BLK = true, UBL = true,
 	-- 2.1 raid summons: queue add, drop, move to top, channel started
 	RA = true, RD = true, RT = true, CH = true,
-	-- 2.3.0 raincheck book facts
-	IOU = true,
 	-- (#72) a crew window whispered an asker (Drive.AutoReply): the one hour holds on every own window
 	RPL = true,
 	-- (2.6.3 14c) what a clicker on my own window heard in public chat (Drive.Leads): info only
@@ -1457,6 +1916,7 @@ local GROUP_KINDS = { CFG = true, PAU = true, SVC = true, TPL = true, ASK = true
 	-- two Warlocks: "my portal is up for <name>", every few seconds while it is (an older Wuber skips it)
 	CU = true }
 local LEAD_KINDS = { CFG = true, PAU = true, SVC = true, TPL = true }
+local CREW_WORDS = { TO = true, TY = true, TN = true, TL = true, CRW = true, STAY = true, BKH = true, BKQ = true, BKR = true } -- (for the log)
 
 -- (2.9.6) Settings that do not count here (a leading crew window that is not marked as my own): only the open sign of a CFG
 -- does (DR.LeadOpen). The player hears why when something would have changed: a leader's window says the crew's settings again
@@ -1477,27 +1937,28 @@ end
 local function onAddon(prefix, text, ch, sender)
 	prefix, text, ch, sender = plain(prefix), plain(text), plain(ch), plain(sender)
 	if prefix ~= DR.TPREFIX or type(text) ~= "string" or type(sender) ~= "string" then return end
-	if DR.Lock and DR.Lock() == "rr" then return end
-	if #text > 255 then return end
+	if DR.Lock and DR.Lock() == "rr" then W.LogState("crew.drop", "other-addon-drives") return end
+	if #text > 255 then W.Log("crew.drop", "too-long", sender) return end
 	local p = W.Split(text)
 	local kind = p[1]
 	local v = W.Int(p[2])
-	if not kind or not v or v > DR.TPROTO then return end
+	if not kind or not v or v > DR.TPROTO then W.Log("crew.drop", "not-this-protocol", sender, v) return end
 	for i = 3, #p do p[i] = W.Clean(p[i], MAX_BYTES) end
 	if ch == "WHISPER" then
 		local key = W.Key(sender)
 		if not key or key == W.myKey then return end
 		DR.comm.heard = DR.comm.heard + 1
+		W.Log("crew.got", CREW_WORDS[kind] and kind or "other", key)
 		heardWhisper(kind, key, sender, p)
 		return
 	end
 	if ch ~= "PARTY" and ch ~= "RAID" then return end
-	if not DR.on then return end
+	if not DR.on then W.LogState("crew.drop", "driving-is-off") return end
 	local key = DR.ResolveKey and DR.ResolveKey(sender) or W.Key(sender)
 	if not key or key == W.myKey then return end
 	if not DR.units[key] then
 		if DR.SyncRoster then DR.SyncRoster() end
-		if not DR.units[key] then return end -- not in my group
+		if not DR.units[key] then W.Log("crew.drop", "not-in-my-group", key) return end -- not in my group
 	end
 	DR.comm.heard = DR.comm.heard + 1
 	local name = W.UnitName(DR.units[key]) or sender
@@ -1509,16 +1970,19 @@ local function onAddon(prefix, text, ch, sender)
 	end
 	if kind == "CRW" then
 		local chr = DR.char()
-		if chr.captain ~= "" and W.Key(chr.captain) == key then applyCrew(p[3]) else heardOtherCrew(key, p[3]) end
+		if chr.captain ~= "" and W.Key(chr.captain) == key then heardList(key, p[3]) else heardOtherCrew(key, p[3]) end
 		return
 	end
+	if kind == "CFG" then keepSettings(key, text) end
 	if kind == "RQ" or kind == "RN" then
-		-- a raider's own "Request a summon" (or cancel): only ever about the sender
+		-- a raider's own "Summon me" (or cancel): only ever about the sender
 		if DR.RaidHeard then DR.RaidHeard(kind, key, name) end
 		return
 	end
-	if not GROUP_KINDS[kind] then return end
+	if kind == "IOU" then return end -- (3.0.0) an older Wuber's raincheck
+	if not GROUP_KINDS[kind] then W.Log("crew.drop", "unknown-kind", key) return end
 	if not DR.TrustKey(key) then
+		W.LogState("crew.drop", "not-in-my-crew", key, nil, "drop" .. key)
 		-- a raider's own window follows the raid queue of the raid's runner (display only)
 		if DR.RaidMirror then DR.RaidMirror(kind, key, p[3], p[4], p[5]) end
 		if kind == "CFG" and key == raidRunner and not (p[10] == "raid" and p[11] == "1") then
@@ -1536,15 +2000,17 @@ local function onAddon(prefix, text, ch, sender)
 		-- Ritual Rides); a helper can't pause, and nobody else changes price or messages
 		local m = DR.CrewEntry(key)
 		local pauses = kind == "PAU" and m ~= nil and m.role == "lock" and m.app ~= false
+		if kind == "CFG" then DR.HeardSign(key, p) end -- (3.0.0)
 		if kind == "CFG" then DR.LeadSign(key, p[3] == "1", p[10] ~= "raid" and p[18] ~= "1") end
 		if kind == "SVC" then DR.LeadCasts(key, p[5]) end
-		if not (DR.IsLeaderKey(key) or DR.CaptainKey() == key) and not pauses then return end
+		if not (DR.IsLeaderKey(key) or DR.CaptainKey() == key) and not pauses then W.Log("settings.refused", "not-captain-or-leader", key, kind) return end
 		-- (2.9.6) my own crew: settings come only from my own windows. A crew Warlock's Pause still stops the invites (one
 		-- click resumes), and their Resume ends only the pause they made.
 		if DR.IsCaptain() and not DR.SteerKey(key) then
 			local paused = DR.char().paused == true
 			if kind == "PAU" and (p[3] == "1") == paused then return end -- (nothing would change)
 			if not (pauses and (p[3] == "1" or DR.pausedBy == key)) then
+				W.Log("settings.refused", "not-marked-as-my-own-window", key, kind)
 				settingsLeft(kind, key, p)
 				return
 			end
@@ -1570,19 +2036,39 @@ local function onAddon(prefix, text, ch, sender)
 	if kind == "CFG" and DR.TakeTurnsHeard then DR.TakeTurnsHeard(key, p[18]) end
 	-- 2.9.1: the captain's WUBER HOUR active state (CFG field 17)
 	if kind == "CFG" and DR.WuberHourHeard then DR.WuberHourHeard(key, p[19]) end
+	local was = DR.char().drive == true
 	if DR.Apply then DR.Apply(kind, key, p[3], p[4], p[5], p[6], p[7], p[8], p[9], p[10], p[11], p[12], p[13]) end
+	if kind == "CFG" and (DR.char().drive == true) ~= was then DR.FollowOpen(not was) end -- (3.0.0: an older captain's window)
 end
 
 W.On("CHAT_MSG_ADDON", onAddon)
 
--- The game says nobody of that name is playing: a crew offer still waiting for that name is dropped.
+-- In my group and online, by the group as the game has it now (the first seconds after a /reload too).
+local function standsHere(k)
+	for _, p in ipairs(DR.Roster()) do
+		if p.key == k then return DR.Online(p.unit) ~= false end
+	end
+	return false
+end
+
+-- The game says nobody of that name is playing: a crew offer still waiting for that name is dropped. (3.0.0) Not when they stand in
+-- my group, online: the offer stays, their row has "Add anyway" at once, and nothing says that they are offline.
 W.On("CHAT_MSG_SYSTEM", function(text)
 	local who = type(W.NotFoundName) == "function" and W.NotFoundName(text)
 	local k = who and W.NotFoundKey(text)
 	local o = k and DR.offers[k]
 	if not o or o.state ~= "waiting" then return end
-	DR.offers[k] = nil
 	local b = asks[k]
+	if not o.quiet and standsHere(k) then
+		W.Log("offer.unsent", "bounced-but-in-my-group", k)
+		o.state, o.bounced = "noapp", true
+		if b and not b.done then b.n, b.last = b.n - 1, clock() end -- (neither reached nor offline: not in the click's count)
+		W.Fire("DRIVE_CREW")
+		DR.Changed()
+		return
+	end
+	W.Log("offer.unsent", "bounced-no-player-of-that-name", k)
+	DR.offers[k] = nil
 	if o.quiet then -- (2.9.5) nobody clicked for this one: nothing is said
 	elseif b and not b.done then
 		notOnline(b, k, o.name or who)
@@ -1615,15 +2101,27 @@ DR.OnTeamAddon = onAddon -- tests
 function DR.OfferTick()
 	local now = GetTime()
 	for k, p in pairs(DR.pendingOffers) do -- (2.9.15) the card goes too (UI.Driver.Mini)
-		if now - p.at > OFFER_TTL then DR.pendingOffers[k] = nil end
+		if now - p.at > OFFER_TTL then
+			DR.pendingOffers[k] = nil
+			W.Log("offer.card", "offer-over", k)
+			W.Fire("DRIVE_CREW")
+			DR.Changed()
+		end
 	end
 	for k, o in pairs(DR.offers) do
+		if not o.late and not o.quiet and (o.state == "waiting" or o.state == "noapp") and now - o.at > NOAPP_AFTER then -- (the Crew page says what to look at)
+			o.late = true
+			W.Fire("DRIVE_CREW")
+			DR.Changed()
+		end
 		if o.state == "waiting" and now - o.at > NOAPP_AFTER and not isContact(k) and not DR.apps[k] then
 			o.state = "noapp"
+			W.Log("offer.answer", "none-in-20-seconds", k)
 			W.Fire("DRIVE_CREW")
 			DR.Changed()
 		elseif o.state == "waiting" and now - o.at > OFFER_TTL then
 			-- a Yes would now be ignored (see OFFER_TTL): stop saying "Waiting for X to tap Yes"
+			W.Log("offer.answer", "none-in-5-minutes", k)
 			DR.offers[k] = nil
 			W.Fire("DRIVE_CREW")
 			DR.Changed()

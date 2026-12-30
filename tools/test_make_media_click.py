@@ -1,4 +1,4 @@
-"""tools/make_media.py rebuilds Wuber/Media/click.tga (the Clickers tab glyph) byte for byte.
+"""tools/make_media.py rebuilds Wuber/Media/click.tga (the glyph of a portal click) byte for byte.
   python tools/test_make_media_click.py   (needs Pillow)"""
 import importlib.util
 import os

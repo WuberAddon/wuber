@@ -1,9 +1,15 @@
--- 2.6.3 step 11b: Simple-mode Warlock with no crew always lands on the front door welcome card,
--- and Open without a crew leads to the welcome card instead of only a toast.
+-- 2.6.3 step 11b: Simple-mode Warlock with no crew always lands on the page that says what is missing (3.0.0: the setup itself),
+-- and Open without a crew leads there instead of only a toast.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
-test("warlock simple door: Simple-mode Warlock with no crew sees welcome on second open even after welcomed or wizard", function()
+-- the setup with its one big button is on the Drive tab
+local function setupUp(W)
+	local v = W.Mod("UI.Driver.Wizard").view
+	return v ~= nil and v.main:IsVisible() and W.Driver.CurrentScreen() == "console"
+end
+
+test("warlock simple door: Simple-mode Warlock with no crew sees the setup on second open even after welcomed or wizard", function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.ANITA, { class = "WARLOCK", simple = true })
 	T.settle(w)
@@ -11,7 +17,7 @@ test("warlock simple door: Simple-mode Warlock with no crew sees welcome on seco
 	local D = W.Driver
 	if W.SetAdvanced then W.SetAdvanced(false) end
 
-	-- First open: welcome
+	-- First open: the setup
 	local c = W.Char()
 	c.frontDoor = true
 	c.welcomed = true
@@ -19,8 +25,8 @@ test("warlock simple door: Simple-mode Warlock with no crew sees welcome on seco
 	w:advance(0.2)
 	W.UI.SelectTab("Drive")
 	w:advance(0.2)
-	eq(D.Mode(), "welcome", "Simple-mode Warlock with no crew and welcomed=true still sees welcome")
-	ok(D.ui.welcome and D.ui.welcome:IsShown(), "welcome card is visible on second open")
+	eq(D.Mode(), "setup", "Simple-mode Warlock with no crew and welcomed=true still sees the setup")
+	ok(setupUp(W), "it is on the screen on second open")
 
 	-- Close Wuber, mark wizard=true (still no crew), reopen Drive tab
 	W.UI.Toggle(false)
@@ -30,8 +36,8 @@ test("warlock simple door: Simple-mode Warlock with no crew sees welcome on seco
 	w:advance(0.2)
 	W.UI.SelectTab("Drive")
 	w:advance(0.2)
-	eq(D.Mode(), "welcome", "Simple-mode Warlock with no crew and wizard=true still sees welcome")
-	ok(D.ui.welcome and D.ui.welcome:IsShown(), "welcome card is visible after closing and reopening")
+	eq(D.Mode(), "setup", "Simple-mode Warlock with no crew and wizard=true still sees it")
+	ok(setupUp(W), "it is on the screen after closing and reopening")
 	T.clean(w)
 end)
 
@@ -74,7 +80,7 @@ test("warlock simple door: Simple-mode Warlock with a crew sees console; Advance
 	c2.wizard = false
 	c2.welcomed = false
 	eq(D2.CrewCount(), 0, "no crew in Advanced test")
-	eq(D2.Mode(), "welcome", "Advanced-mode Warlock with no crew and not welcomed/wizard sees welcome")
+	eq(D2.Mode(), "setup", "Advanced-mode Warlock with no crew and not welcomed/wizard sees the setup")
 	c2.welcomed = true
 	eq(D2.Mode(), "console", "Advanced-mode Warlock with no crew and welcomed=true sees console")
 	c2.welcomed = false
@@ -85,7 +91,7 @@ test("warlock simple door: Simple-mode Warlock with a crew sees console; Advance
 	T.clean(w2)
 end)
 
-test("warlock simple door: SetOnline(true) with no crew in Simple mode leads to the welcome card", function()
+test("warlock simple door: SetOnline(true) with no crew in Simple mode leads to the setup", function()
 	local w = T.newWorld()
 	local d = T.driver(w, T.ANITA, { spot = "Orgrimmar", class = "WARLOCK", simple = true })
 	d.crewRule = true
@@ -105,11 +111,11 @@ test("warlock simple door: SetOnline(true) with no crew in Simple mode leads to 
 	w:advance(0.2)
 	eq(W.UI.IsShown(), true, "Wuber window opens")
 	eq(W.UI.state.tab, "Drive", "switches to Drive tab")
-	ok(D.ui and D.ui.welcome and D.ui.welcome:IsShown(), "leads to the welcome card instead of only a toast")
+	ok(setupUp(W), "leads to the setup instead of only a toast")
 	T.clean(w)
 end)
 
-test("warlock simple door: welcome card hides dead Just open the console button in Simple mode for Warlocks, shows it in Advanced and for non-Warlocks", function()
+test("warlock simple door: the setup has no way back in Simple mode, where nothing is behind it; one in Advanced; another class none", function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.ANITA, { class = "WARLOCK", simple = true })
 	T.settle(w)
@@ -121,38 +127,38 @@ test("warlock simple door: welcome card hides dead Just open the console button 
 	w:advance(0.2)
 	W.UI.SelectTab("Drive")
 	w:advance(0.2)
-	local wel = D.ui and D.ui.welcome
-	ok(wel and wel:IsShown(), "welcome card is visible for Simple-mode Warlock")
-	eq(wel.skip:IsShown(), false, "Simple-mode Warlock welcome hides dead Just open the console button")
+	ok(setupUp(W), "the setup is up for a Simple-mode Warlock")
+	local v = W.Mod("UI.Driver.Wizard").view
+	eq(v.back:IsShown(), false, "Simple: no dead way back")
 
-	-- Turning Advanced on shows Just open the console and clicking it opens the console
+	-- Turning Advanced on shows it
 	W.SetAdvanced(true)
 	w:advance(0.2)
 	D.RefreshNow()
-	eq(wel.skip:IsShown(), true, "Advanced-mode Warlock welcome shows Just open the console button")
+	eq(v.back:IsShown(), true, "Advanced: back to the console")
 
 	-- Turning Simple back on hides it again
 	W.SetAdvanced(false)
 	w:advance(0.2)
 	D.RefreshNow()
-	eq(wel.skip:IsShown(), false, "returning to Simple hides Just open the console again")
+	eq(v.back:IsShown(), false, "returning to Simple hides it again")
 
-	-- Clicking it in Advanced actually leaves welcome for console
+	-- Clicking it in Advanced actually leaves for the console
 	W.SetAdvanced(true)
-	w:advance(0.2)
+	w:advance(3)
 	D.RefreshNow()
-	r:clickOn(wel.skip)
+	r:clickOn(v.back)
 	w:advance(0.2)
-	eq(W.Char().welcomed, true, "Advanced click marks welcomed")
-	eq(D.Mode(), "console", "Advanced click opens console")
+	eq(W.Char().welcomed, true, "remembered")
+	eq(D.Mode(), "console", "the console is there")
+	ok(not setupUp(W), "and the setup is not")
 	T.clean(w)
 
-	-- Non-Warlock in Simple mode still sees Just help a friend's summons
+	-- Another class in Simple mode: the same page with a button of its own, no way back
 	local w2 = T.newWorld()
 	local m = T.rider(w2, T.BEA, { class = "MAGE", simple = true })
 	T.settle(w2)
 	local W2 = m.W
-	local D2 = W2.Driver
 	if W2.SetAdvanced then W2.SetAdvanced(false) end
 	W2.Char().frontDoor = true
 	W2.Char().driveTab = true
@@ -160,13 +166,14 @@ test("warlock simple door: welcome card hides dead Just open the console button 
 	w2:advance(0.2)
 	W2.UI.SelectTab("Drive")
 	w2:advance(0.2)
-	local wel2 = D2.ui and D2.ui.welcome
-	ok(wel2 and wel2:IsShown(), "welcome card is visible for Simple-mode non-Warlock")
-	eq(wel2.skip:IsShown(), true, "Simple-mode non-Warlock still sees Just help a friend's summons")
+	ok(setupUp(W2), "the setup is up for a Simple-mode Mage")
+	local v2 = W2.Mod("UI.Driver.Wizard").view
+	eq(v2.main.label:GetText(), "Invite a friend", "with what a Mage needs")
+	eq(v2.back:IsShown(), false)
 	T.clean(w2)
 end)
 
-test("warlock simple door: Simple-mode Warlock in raid mode with no crew reaches the raid console instead of welcome", function()
+test("warlock simple door: Simple-mode Warlock in raid mode with no crew reaches the raid console instead of the setup", function()
 	local w = T.newWorld()
 	local d = T.driver(w, T.ANITA, { spot = "Orgrimmar", class = "WARLOCK", simple = true })
 	T.settle(w)
@@ -178,9 +185,9 @@ test("warlock simple door: Simple-mode Warlock in raid mode with no crew reaches
 	W.Char().welcomed = true
 	eq(D.CrewCount(), 0, "no crew")
 
-	-- Sell mode, closed, no crew -> welcome
+	-- Sell mode, closed, no crew -> the setup
 	ok(DR.SetMode("sell") ~= false, "sell mode")
-	eq(D.Mode(), "welcome", "Simple-mode Warlock in sell mode with no crew sees welcome")
+	eq(D.Mode(), "setup", "Simple-mode Warlock in sell mode with no crew sees the setup")
 
 	-- Raid mode, closed, no crew -> console (both with welcomed=true and welcomed=false)
 	ok(DR.SetMode("raid") ~= false, "raid mode")
@@ -195,10 +202,10 @@ test("warlock simple door: Simple-mode Warlock in raid mode with no crew reaches
 	-- Also when welcomed and wizard are false in raid mode
 	W.Char().welcomed = false
 	W.Char().wizard = false
-	eq(D.Mode(), "console", "fresh Simple-mode Warlock in raid mode is not trapped on Sell summons welcome")
+	eq(D.Mode(), "console", "fresh Simple-mode Warlock in raid mode is not trapped on the setup")
 
-	-- Switching back to sell mode returns to welcome
+	-- Switching back to sell mode returns to the setup
 	ok(DR.SetMode("sell") ~= false, "back to sell mode")
-	eq(D.Mode(), "welcome", "returning to sell mode with no crew returns to welcome")
+	eq(D.Mode(), "setup", "returning to sell mode with no crew returns to the setup")
 	T.clean(w)
 end)

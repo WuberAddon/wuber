@@ -396,8 +396,8 @@ return function(Hunt)
 
 			local mini = ctx.me.env and ctx.me.env.WuberDriveMini
 			if mini and mini.IsShown and mini:IsShown() and mini.close and ctx:visible(mini.close) then
-				if mini.close.inactive ~= true then
-					ctx:fail("You are closed with an incomplete crew and the floating mini console's Open button is not disabled.")
+				if mini.close.act == "open" then
+					ctx:fail("You are closed with an incomplete crew and the floating mini console offers Open, not what brings the crew.")
 				end
 			end
 		end,
@@ -708,7 +708,6 @@ return function(Hunt)
 			crew_event = "whisper_booked",
 			ride = "none",
 			opt_autoInvite = { "default", "on" },
-			opt_oneAtATime = "off",
 			combat = "no",
 		},
 		check = function(ctx)
@@ -751,7 +750,6 @@ return function(Hunt)
 			crew_event = "app_asked",
 			ride = "none",
 			opt_autoInvite = { "default", "on" },
-			opt_oneAtATime = "off",
 			combat = "no",
 		},
 		check = function(ctx)
@@ -793,7 +791,6 @@ return function(Hunt)
 			crew_event = "none",
 			ride = "none",
 			opt_autoInvite = { "default", "on" },
-			opt_oneAtATime = "off",
 			combat = "no",
 		},
 		check = function(ctx)
@@ -833,7 +830,6 @@ return function(Hunt)
 			crew_event = "whisper_booked",
 			ride = "none",
 			opt_autoInvite = { "default", "on" },
-			opt_oneAtATime = "off",
 			combat = "no",
 		},
 		check = function(ctx)
@@ -925,7 +921,6 @@ return function(Hunt)
 			crew_flow = { "paused_manual", "member_left", "member_offline", "paused_afk" },
 			crew_event = "whisper_booked",
 			opt_autoInvite = { "default", "on" },
-			opt_oneAtATime = "off",
 			ride = "none",
 			combat = "no",
 		},
@@ -1028,7 +1023,6 @@ return function(Hunt)
 			crew_flow = "paused_manual",
 			crew_event = { "reload_mid", "whisper_then_reload" },
 			opt_autoInvite = { "default", "on" },
-			opt_oneAtATime = "off",
 			ride = "none",
 			combat = "no",
 		},
@@ -1069,7 +1063,6 @@ return function(Hunt)
 			crew_flow = { "member_left", "member_offline" },
 			crew_event = { "reload_mid", "whisper_then_reload" },
 			opt_autoInvite = { "default", "on" },
-			opt_oneAtATime = "off",
 			ride = "none",
 			combat = "no",
 		},
@@ -1226,7 +1219,6 @@ return function(Hunt)
 			crew_event = "whisper_then_reload",
 			ride = "none",
 			opt_autoInvite = { "default", "on" },
-			opt_oneAtATime = "off",
 			combat = "no",
 		},
 		check = function(ctx)

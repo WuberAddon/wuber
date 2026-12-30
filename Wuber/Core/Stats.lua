@@ -1,8 +1,8 @@
 -- Module: Core.Stats
 -- Purpose: trips, lifetime totals, W.Stats, rider tiers and milestones (data only).
 -- API: W.DayInfo, W.PlaceKey, W.RebuildTotals, W.AddTrip, W.Stats, W.TIERS, W.Tier, W.TierName,
---   W.TierProgress, W.RiderLabel, W.RANKS, W.RankOf, W.TOP_RANK_RUNG, W.IsTopRank, W.MILESTONES, W.MilestoneInfo, W.CheckMilestones,
---   W.PlaceFamily, W.AddClick, W.ClickTotal, W.CLICK_VIA_DAYS, W.RodeWith
+--   W.TierProgress, W.RiderLabel, W.RANKS, W.RankOf, W.TOP_RANK_RUNG, W.IsTopRank, W.MILESTONES, W.ListMedals, W.MilestoneInfo, W.CheckMilestones,
+--   W.PlaceFamily, W.AddClick, W.ClickTotal, W.RodeWith
 -- Internals: (none)
 -- Uses: (none)
 -- Later: (none)
@@ -22,8 +22,7 @@ local Mod = W.Module("Core.Stats", {})
 --   { rides, spent, saved, savedValue, places = { [placeKey] = true }, placeCount,
 --     drivers = { [driverKey] = { name, n } }, firstAt, lastAt, lastDay, streak,
 --     nightOwl, weekend, satDay, bestStreak (2.6.0: the longest run of days in a row) }
--- (2.6.0) W.db.clicker = { n = board portal clicks counted, all = every portal click made, via = { [warlockKey] = time() } }:
--- a missing table reads as 0 clicks; old saved data without `all` starts `all` at `n`.
+-- W.db.clicker = { all = every portal click made }: a missing table reads as 0 clicks; saved data of 2.6.0 without `all` starts at its `n`.
 
 -- A local calendar day number, the hour and the weekday (1 Sunday .. 7 Saturday) of a
 -- time() value. Without date(): UTC days, no hour or weekday.
@@ -193,6 +192,16 @@ function W.AddTrip(trip)
 	countTrip(t, trip)
 end
 
+-- (3.0.0) A trip kept as unpaid is paid after all: it counts from now on, once. Whether it did.
+function W.CountLateTrip(trip)
+	if type(trip) ~= "table" or not trip.unpaid then return false end
+	local t = totals() -- (built, if need be, while this trip still counts for nothing)
+	if t.bestStreak == nil then t.bestStreak = math.max(tonumber(t.streak) or 0, bestFromTrips()) end -- (as W.AddTrip)
+	trip.unpaid, runMemo.n = nil, -1
+	countTrip(t, trip)
+	return true
+end
+
 -- The rider's stats: { rides, places (distinct destinations), spent (copper), saved
 -- (seconds), savedValue (copper), favouriteDriver (name), favouriteKey, favouriteCount,
 -- firstAt, lastAt, streakDays (days in a row with a ride, up to today or yesterday),
@@ -211,27 +220,19 @@ function W.Stats()
 	end
 	local best = math.max(tonumber(t.bestStreak) or 0, tonumber(t.streak) or 0)
 	if not t.bestStreak then best = math.max(best, bestFromTrips()) end
-	local clicker = W.db and W.db.clicker
 	local fams = familiesOf(t)
-	local dm = W.loggedIn and type(W.Drive) == "table" and type(W.Drive.MedalStats) == "function" and W.Drive.MedalStats() or nil
 	return {
 		rides = t.rides, places = t.placeCount, spent = t.spent, saved = t.saved,
 		savedValue = t.savedValue, favouriteDriver = fav and fav.name or nil, favouriteKey = favKey,
 		favouriteCount = fav and fav.n or 0, firstAt = t.firstAt, lastAt = t.lastAt,
 		streakDays = streak, nightOwl = t.nightOwl == true, weekend = t.weekend == true,
 		flightSaved = t.flightSaved or 0, flightRides = t.flightRides or 0, flightAbout = false,
-		-- (2.6.0) the longest run of days in a row, the place families ridden to, portal clicks for Warlocks found on
-		-- the Clickers board
+		-- (2.6.0) the longest run of days in a row, the place families ridden to, portal clicks
 		bestStreak = best, city = fams.city == true, town = fams.town == true, dungeon = fams.dungeon == true,
-		clicks = type(clicker) == "table" and math.max(0, math.floor(tonumber(clicker.n) or 0)) or 0,
+		clicks = W.ClickTotal(),
 		wuberHour = t.wuberHour == true,
-		drive = dm,
 	}
 end
-
--- (2.6.0) How long an offer on the Clickers board counts: a click on that Warlock's portal within these days is
--- one of the board's clicks.
-W.CLICK_VIA_DAYS = 7
 
 local function clickNum(v)
 	return math.max(0, math.floor(tonumber(v) or 0))
@@ -246,21 +247,14 @@ function W.ClickTotal()
 	return math.max(n, clickNum(c.all))
 end
 
--- (2.6.0) One portal click this character really made (its own HELP during a summon: Drive.Queue's DRIVE_RITUAL
--- "h" with this character as the helper). `onBoard ~= false` also raises the Clickers-board count `n` and checks
--- milestones; `onBoard == false` raises only the total `all`. Net.Clickers calls it; nothing else does.
-function W.AddClick(onBoard)
+-- One more portal click this character really made (UI.Clickers), and the medals for them.
+function W.AddClick()
 	local db = W.db or W.InitDB()
-	if type(db.clicker) ~= "table" then db.clicker = { n = 0, via = {} } end
-	local n = clickNum(db.clicker.n)
-	local all = db.clicker.all ~= nil and math.max(n, clickNum(db.clicker.all)) or n
-	db.clicker.all = all + 1
-	if onBoard ~= false then
-		db.clicker.n = n + 1
-		if W.CheckMilestones then W.Safe("milestones", W.CheckMilestones) end
-		return db.clicker.n
-	end
-	return db.clicker.all
+	local all = W.ClickTotal() + 1
+	if type(db.clicker) ~= "table" then db.clicker = {} end
+	db.clicker.all = all
+	if W.CheckMilestones then W.Safe("milestones", W.CheckMilestones) end
+	return all
 end
 
 -- Rider levels: Bronze from 3 rides, Silver from 10, Gold from 25.
@@ -414,7 +408,7 @@ end
 local function M(id, name, desc, icon, test, group, quiet)
 	return { id = id, name = name, desc = desc, icon = icon, test = test, group = group, quiet = quiet }
 end
-W.MILESTONES = W.LWords(function() return {
+local MEDALS = W.LWords(function() return {
 	M("first", W.L["First Ride"], W.L["Take your first ride."], "ms_car", function(s) return s.rides >= 1 end, "rides"),
 	M("rides5", W.L["5 Rides"], W.L["Take 5 rides."], "ms_5", function(s) return s.rides >= 5 end, "rides"),
 	M("rides10", W.L["10 Rides"], W.L["Take 10 rides."], "ms_10", function(s) return s.rides >= 10 end, "rides"),
@@ -430,15 +424,15 @@ W.MILESTONES = W.LWords(function() return {
 	M("nightowl", W.L["Night Owl"], W.L["Take a ride between midnight and 5 am."], "ms_moon", function(s) return s.nightOwl end, "extras"),
 	M("weekend", W.L["Weekend Warrior"], W.L["Ride on a Saturday and the Sunday after it."], "ms_calendar", function(s) return s.weekend end, "extras"),
 	-- (2.6.0) ride streaks (local days, the longest run so far), the first ride to each family of place, and portal
-	-- clicks for Warlocks found on the Clickers board (W.AddClick)
+	-- clicks (W.AddClick; 3.0.0: every one of them counts)
 	M("streak3", W.L["Three in a Row"], W.L["Ride on 3 days in a row."], "ms_flame", function(s) return (s.bestStreak or 0) >= 3 end, "extras"),
 	M("streak7", W.L["Week Streak"], W.L["Ride on 7 days in a row."], "ms_flame", function(s) return (s.bestStreak or 0) >= 7 end, "extras"),
 	M("city", W.L["First City"], W.L["Take your first ride to a capital city."], "ms_pin", function(s) return s.city == true end, "places"),
 	M("town", W.L["First Town"], W.L["Take your first ride to a town."], "ms_pin", function(s) return s.town == true end, "places"),
 	M("dungeon", W.L["First Dungeon"], W.L["Take your first ride to a dungeon or raid."], "ms_pin", function(s) return s.dungeon == true end, "places"),
-	M("click1", W.L["First Click"], W.L["Click the portal for a Warlock you found on the Clickers board."], "ms_portal", function(s) return (s.clicks or 0) >= 1 end, "extras"),
-	M("click10", W.L["10 Clicks"], W.L["Click 10 portals for Warlocks you found on the Clickers board."], "ms_portal", function(s) return (s.clicks or 0) >= 10 end, "extras"),
-	M("click50", W.L["50 Clicks"], W.L["Click 50 portals for Warlocks you found on the Clickers board."], "ms_portal", function(s) return (s.clicks or 0) >= 50 end, "extras"),
+	M("click1", W.L["First Click"], W.L["Click a summoning portal."], "ms_portal", function(s) return (s.clicks or 0) >= 1 end, "extras"),
+	M("click10", W.L["10 Clicks"], W.L["Click 10 summoning portals."], "ms_portal", function(s) return (s.clicks or 0) >= 10 end, "extras"),
+	M("click50", W.L["50 Clicks"], W.L["Click 50 summoning portals."], "ms_portal", function(s) return (s.clicks or 0) >= 50 end, "extras"),
 	M("firstfare", W.L["First Fare"], W.L["Complete your first paid summon."], "coin", function(s) return s.drive and s.drive.paidRides >= 1 end, "driving", true),
 	M("firstshift", W.L["First Shift"], W.L["Finish a paid summon during a shift."], "summon", function(s) return s.drive and s.drive.hasShift end, "driving"),
 	M("fiveshift", W.L["Five in a Shift"], W.L["Complete 5 paid summons in one shift."], "ms_5", function(s) return s.drive and s.drive.maxShift >= 5 end, "driving"),
@@ -456,10 +450,22 @@ W.MILESTONES = W.LWords(function() return {
 	M("wuberhour_rider", W.L["WUBER HOUR Rider"], W.L["Take a ride during WUBER HOUR."], "ms_wuberhour_ride", function(s) return s.wuberHour == true end, "extras"), -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
 	M("wuberhour_driver", W.L["WUBER HOUR Driver"], W.L["Complete a summon during WUBER HOUR while opted in."], "ms_wuberhour_drive", function(s) return s.drive and s.drive.wuberHour == true end, "driving"), -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
 } end)
+-- The medals this player sees in the lists and counts. (3.0.0) A rider's Wuber asks for no stars any more, so the medal for them is
+-- shown only to who has it. The stars of a rider with an older Wuber still earn it.
+local function listMedals(list)
+	local had = type(W.db) == "table" and type(W.db.milestones) == "table" and W.db.milestones.fivestars
+	for i = #list, 1, -1 do list[i] = nil end
+	for _, m in ipairs(MEDALS) do
+		if m.id ~= "fivestars" or had then list[#list + 1] = m end
+	end
+	return list
+end
+W.MILESTONES = W.LWords(listMedals)
+function W.ListMedals() listMedals(W.MILESTONES) end -- (W.InitDB: now it is known what this player has)
 
 -- Name, how to earn and icon for any milestone id, including level-ups "tier1".."tier3".
 function W.MilestoneInfo(id)
-	for _, m in ipairs(W.MILESTONES) do
+	for _, m in ipairs(MEDALS) do
 		if m.id == id then return m end
 	end
 	local n = type(id) == "string" and tonumber(id:match("^tier(%d)$"))
@@ -468,6 +474,19 @@ function W.MilestoneInfo(id)
 			desc = W.Lf("Take %s rides.", W.TIERS[n].at) }
 	end
 	return nil
+end
+
+-- (3.0.0) What the driving medals ask (Drive.Log, DR.MedalStats). The rides of the log are read only while one of the medals that ask them is
+-- still to be earned: it is up to 10,000 lines, at every payment.
+local NOT_IN_RIDES = { fivestars = true, firstlight = true, supernova = true, wuberhour_driver = true }
+local function driveFacts(db)
+	local DR = W.Drive
+	if not W.loggedIn or type(DR) ~= "table" or type(DR.MedalStats) ~= "function" then return nil end
+	local all = true
+	for _, m in ipairs(MEDALS) do
+		if m.group == "driving" and not NOT_IN_RIDES[m.id] and not db.milestones[m.id] then all = false break end
+	end
+	return DR.MedalStats(all)
 end
 
 -- Marks newly earned milestones (W.db.milestones[id] = time()) and a new level
@@ -481,7 +500,7 @@ function W.CheckMilestones(silent)
 		local okM, dm = pcall(W.Drive.MedalStats)
 		if okM and type(dm) == "table" then
 			local ds = { drive = dm }
-			for _, m in ipairs(W.MILESTONES) do
+			for _, m in ipairs(MEDALS) do
 				if m.group == "driving" and not db.milestones[m.id] then
 					local ok, earned = pcall(m.test, ds)
 					if ok and earned then db.milestones[m.id] = 0 end
@@ -499,13 +518,14 @@ function W.CheckMilestones(silent)
 		if top >= #W.GLOW.TIERS and not db.milestones.supernova then db.milestones.supernova = 0 end
 	end
 	local s = W.Stats()
+	s.drive = driveFacts(db)
 	local stamp = 0
 	if not silent and type(time) == "function" then
 		local ok, v = pcall(time)
 		if ok and type(v) == "number" then stamp = v end
 	end
 	local new, announce, main = {}, {}, nil
-	for _, m in ipairs(W.MILESTONES) do
+	for _, m in ipairs(MEDALS) do
 		if not db.milestones[m.id] then
 			local ok, earned = pcall(m.test, s)
 			if ok and earned then
@@ -515,6 +535,7 @@ function W.CheckMilestones(silent)
 			end
 		end
 	end
+	if #new > 0 then W.ListMedals() end
 	local tier, seen = W.Tier(s.rides), tonumber(db.tierSeen) or 0
 	if tier > seen then
 		for n = seen + 1, tier do

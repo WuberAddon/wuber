@@ -4,6 +4,7 @@
 --   DR.units, DR.peers, DR.apps, DR.session, DR.ignored, DR.helpers, DR.comm, DR.KEYWORDS,
 --   DR.OPT_DEFAULTS, DR.OPT_LATE, DR.Opt, DR.CHAR_KEYS, DR.CleanOpt, DR.InitDB, DR.opts, DR.char, DR.CharOnce, DR.Changed, DR.Alert,
 --   DR.PUBLIC_POPUP, DR.PUBLIC_WARNING, DR.SetAutoPublic, DR.PlacePublicWarning, DR.RestorePublicWarning,
+--   DR.QuestionFront, DR.QuestionBack (a question in the game's pop-up, in front of Wuber's window),
 --   DR.Lock, DR.Class, DR.IsWarlock, DR.InCrew, DR.Role, DR.Active, DR.SetRunner, DR.IsRunner,
 --   DR.CaptainKey, DR.Captain, DR.IsCaptain, DR.CrewEntry, DR.IsCrewKey, DR.IsCrew, DR.TrustKey,
 --   DR.SteerKey (whose word changes settings and the block list: my own windows and my captain), DR.SteerRefused,
@@ -16,9 +17,9 @@
 --   DR.RestoreQueue, DR.on
 -- Internals: (none)
 -- Uses: (none)
--- Later: Drive.Raincheck (DR.RecentPaidSave/Load with the queue snapshot), Drive.Service (DR.SetOpt, DR.WhoShown), Drive.Book (DR.BookOwn)
+-- Later: UI.Kit (StrataRank), Drive.Service (DR.SetOpt, DR.WhoShown, DR.RecentPaidSave/Load with the queue snapshot), Drive.Book (DR.BookOwn)
 -- Saves: W.Char().queue = { at, list, paid, with }; list holds joined+ riders and (AU24-36) riders still "queued",
---   restored as queued with a fresh time (state "queued" in a list row is the new field value; old data has none).
+--   restored as queued, as old as their request is (askAge; old data has none: from the logout on).
 -- Events: listens On PLAYER_LOGOUT, SPELLS_CHANGED, login; fires DRIVE, DRIVE_ALERT, DRIVE_CREW, DRIVE_REMOVED
 -- Standalone: no
 -- Test: tests/drive/core_test.lua
@@ -65,7 +66,7 @@ DR.comm = DR.comm or { sent = 0, failed = 0, heard = 0 }
 DR.KEYWORDS = { "summon", "summons", "summ", "sum", "inv", "invite", "ride", "taxi" }
 
 DR.OPT_DEFAULTS = {
-	autoInvite = true, oneAtATime = false, maxGroup = 0, autoAccept = true,
+	autoInvite = true, maxGroup = 0, autoAccept = true,
 	-- autoPublic: off from 2.3.2; turned on only through the warning (DR.SetAutoPublic)
 	watchPublic = true, autoPublic = false,
 	-- (2.4, the author's yes of 21 Nov 2026) one whisper back to a clear public request for your place
@@ -80,10 +81,10 @@ DR.OPT_DEFAULTS = {
 	autoPause = true,
 	watchChannels = "services, trade, lookingforgroup, world, general",
 	keywords = DR.KEYWORDS,
-	whisperMode = "auto", autoTrade = true, acceptUnder = false, remindPay = true, kickAfter = true, kickNow = false,
+	whisperMode = "auto", autoTrade = true, acceptUnder = false, remindPay = true, kickAfter = true, kickNow = true,
 	autoBlock = true, tellBlocked = false, needShards = true, lowShards = 3,
 	adEvery = 15, adChannels = "services, trade, lookingforgroup", awayGuard = true,
-	target = 100000, ritual = "", inviteCap = 8, inviteTimeout = 90, helpSeen = "",
+	target = 100000, ritual = "", inviteCap = 12, inviteTimeout = 90, helpSeen = "",
 	raidsum = true, raidclick = true, -- 2.1 raid summons: whisper the raider, raid line "click the portal"
 }
 
@@ -97,14 +98,15 @@ DR.OPT_DEFAULTS = {
 -- (2.6.2) crewOnCall: "Open with my crew on call" (Drive.Service's DR.CrewParked; off by default)
 -- (2.8.2) guildHouse: "Guild rides on the house" (Drive.Book's DR.GuildHouseRide; off by default, never shared with the crew)
 -- (2.9.1) takeTurns: "Take turns" (Drive.Service's DR.TakesTurns: the Warlock with the most Soul Shards summons next;
--- off by default, shared with the crew in CFG field 16)
--- takeNextRider: "Take the next rider while one is on the way" (Drive.Service's DR.TakesNext; on by default since 21 Dec 2026: a
--- saved false can only be the player's own choice, so it stays; never touched and "One at a time" chosen: off)
+-- off by default, shared with the crew in CFG field 16; 3.0.0: only while the driver chooses who summons)
+-- (3.0.0) chooseCaster: "Choose who summons" (Drive.Service's DR.ChoosesCaster; off by default: every Warlock of the crew summons)
+-- (3.0.0) takeNextRider, "Take the next rider while one is on the way", is no choice any more: always so (Drive.Service's DR.TakesNext;
+-- riders book ahead: Drive.Net). A value saved by an older Wuber stays unread. Nor is oneAtATime, "One at a time" (DR.InitDB).
 -- summonCallout: "Call out summons in group chat" (Drive.Cast's DR.SummonCalloutLine; off by default, never in instances/BGs)
 -- (2.9.12) summonMarker, "Mark the player being summoned", is gone: the client restricts raid markers. A value saved by 2.9.5 to 2.9.11 stays unread.
 DR.OPT_LATE = { cutRule = "clicks", cutCaster = 40, watchBounty = true, showPass = false, shareNotes = true, writeEnglish = false,
 	clickersOffline = false, crewOnCall = false, scrollProtection = true, allowScrollHop = false, scrollHopFee = 5000,
-	takeNextRider = true, guildHouse = false, takeTurns = false, summonCallout = false,
+	guildHouse = false, takeTurns = false, chooseCaster = false, summonCallout = false,
 	-- (2.8.2) who gets the "Already in a group" whisper and the "You can still pay by mail" whisper:
 	-- "all" (every rider, as before), "wuber" (only a rider Wuber knows runs Wuber: DR.HasWuber) or "none".
 	-- Only the whisper is filtered (Drive.Chat's DR.WhisperAllowed); the ride, the payment and the mail list are not.
@@ -113,10 +115,7 @@ DR.OPT_LATE = { cutRule = "clicks", cutCaster = 40, watchBounty = true, showPass
 function DR.Opt(key)
 	local o = DR.opts()
 	local v = o[key]
-	if v == nil then
-		if key == "takeNextRider" and o.oneAtATime == true then return false end
-		return DR.OPT_LATE[key]
-	end
+	if v == nil then return DR.OPT_LATE[key] end
 	return v
 end
 
@@ -149,7 +148,7 @@ function DR.CleanOpt(key, v)
 	if def == nil then return nil end
 	if key == "cutRule" then return (v == "equal") and "equal" or "clicks"
 	elseif key == "cutCaster" then return math.floor(clampInt(v, 0, 100, def) / 5 + 0.5) * 5
-	elseif key == "scrollHopFee" then return clampInt(v, W.MIN_PRICE or 5000, 5000000, def)
+	elseif key == "scrollHopFee" then return clampInt(v, W.MIN_PRICE_HEARD or 5000, 5000000, def) -- (a fee for a scroll, no fare: from 50s)
 	elseif key == "keywords" then
 		local list = {}
 		if type(v) == "string" then
@@ -212,6 +211,9 @@ function DR.InitDB()
 	for _, k in ipairs({ "opts", "templates", "blocklist", "log", "stats", "bell", "button" }) do
 		if type(d[k]) ~= "table" then d[k] = fresh[k] end
 	end
+	-- (3.0.0) the group size "One at a time", chosen in an older Wuber, is Auto
+	if d.opts.oneAtATime == true then d.opts.oneAtATime, d.opts.maxGroup = false, 0 end
+	if d.opts.inviteCap == 8 then d.opts.inviteCap = nil end -- (3.0.0) the old default, not a choice: the new one
 	for k in pairs(DR.OPT_DEFAULTS) do
 		local v = d.opts[k]
 		if v == nil then
@@ -248,6 +250,23 @@ function DR.InitDB()
 		if d.publicChosen ~= true then d.opts.autoPublic = false end
 		d.publicV = 1
 	end
+	-- (3.0.0) A thanked rider leaves with the same click ("At once"). The old default, "When full", was stored for every player like a
+	-- choice, so it moves over once; "Off" stays, and so does what a player picks from now on. While this character is in somebody's
+	-- crew the choice in use is the captain's and stays: their own one, kept aside, moves.
+	if d.removeV ~= 1 then
+		local chars = type(db.chars) == "table" and db.chars or {}
+		local cur = W.myKey and chars[W.myKey]
+		local captains = type(cur) == "table" and (cur.captain or "") ~= "" and type(cur.crewOwn) == "table"
+		if d.opts.kickAfter ~= false and not captains then d.opts.kickNow = true end
+		for _, ch in pairs(chars) do
+			local own = type(ch) == "table" and ch.crewOwn
+			if type(own) == "table" and own.kickAfter ~= false then own.kickNow = true end
+		end
+		d.removeV = 1
+	end
+	-- (3.0.0) rainchecks and coupons are gone, a gift ride does it: what an older Wuber kept of them goes
+	d.iou, d.iouDay, d.floorAt = nil, nil, nil
+	db.rainchecks, db.rcFailed, db.coupons = nil, nil, nil
 	DR.db = d
 	return d
 end
@@ -275,8 +294,33 @@ local function bodySize()
 	return sz or 13
 end
 
+-- (3.0.0) The open world map lifts the window over the layer the game gives its pop-ups (DIALOG), and the question was asked behind
+-- it. OnShow puts the pop-up in front of the window, OnHide puts it back. What it had is kept here: nothing is written on the game's frame.
+local lifted = setmetatable({}, { __mode = "k" })
+function DR.QuestionBack(pop)
+	local o = lifted[pop]
+	if not o then return false end
+	lifted[pop] = nil
+	pop:SetFrameStrata(o.strata)
+	pop:SetFrameLevel(o.level)
+	return true
+end
+
+function DR.QuestionFront(pop)
+	local win, rank = rawget(_G, "WuberFrame"), W.Mod("UI.Kit").StrataRank
+	if type(pop) ~= "table" or type(win) ~= "table" or not win:IsShown() or not (rank and pop.GetFrameStrata) then return false end
+	local strata, level = W.Str(pop:GetFrameStrata()), W.Num(pop:GetFrameLevel())
+	local over = W.Str(win:GetFrameStrata())
+	if not (strata and level and over) or rank(strata) > rank(over) then return false end
+	lifted[pop] = lifted[pop] or { strata = strata, level = level }
+	pop:SetFrameStrata(over)
+	pop:SetFrameLevel(math.min(10000, (W.Num(win:GetFrameLevel()) or 0) + 800)) -- (over the buttons that lie on the window too)
+	return true
+end
+
 function DR.RestorePublicWarning(pop)
 	if type(pop) ~= "table" then return false end
+	DR.QuestionBack(pop)
 	local o = pop.wuberPublicOrig
 	if type(o) ~= "table" then return false end
 	pop.wuberPublicOrig = nil
@@ -318,6 +362,7 @@ function DR.PlacePublicWarning(pop)
 		pop.wuberBack = back
 	end
 	if pop.wuberBack then pop.wuberBack:Show() end
+	DR.QuestionFront(pop)
 	pop:ClearAllPoints()
 	pop:SetPoint("CENTER", phone, "CENTER", 0, 0)
 	pop:SetWidth(w)
@@ -416,8 +461,11 @@ function DR.char()
 		end
 		c.crew = clean
 	end
+	-- (3.0.0) a crew member's price is what the captain asks (CFG), who may have an older Wuber: as heard, or this window would
+	-- bill its riders more than they were told. Everybody else's is their own setting.
+	local least = c.captain ~= "" and W.MIN_PRICE_HEARD or W.MIN_PRICE
 	local price = tonumber(c.price)
-	if not price or price ~= price or price < (W.MIN_PRICE or 5000) then c.price = W.MIN_PRICE or 5000 end
+	if not price or price ~= price or price < least then c.price = least end
 	if c.mode ~= "sell" and c.mode ~= "raid" then c.mode = "sell" end
 	-- the chosen summoners (full names, cast order) and the stations switched off
 	if type(c.summoners) ~= "table" then c.summoners = {} end
@@ -453,8 +501,7 @@ function DR.Changed()
 	end)
 end
 
--- data (optional, 2.3.0): what the alert is about, for the toast's click (kind "raincheck":
--- { rideId, name })
+-- data (optional, 2.3.0): what the alert is about, for the toast's click
 function DR.Alert(text, kind, data)
 	if data ~= nil then
 		W.Fire("DRIVE_ALERT", text, kind or "info", data)
@@ -586,7 +633,7 @@ function DR.TrustKey(k)
 	return not m or m.app ~= false
 end
 
--- (2.9.6) Whose word changes something here: settings, message texts, the block list, fares, rainchecks. Only the captain of the crew I am in, and a crew window marked "My own window" on the Crew page (DR.BookOwn).
+-- (2.9.6) Whose word changes something here: settings, message texts, the block list, fares. Only the captain of the crew I am in, and a crew window marked "My own window" on the Crew page (DR.BookOwn).
 -- (2.9.8) A rider any crew window hears is no such word: invited by my own switches and limits, Drive.Queue DR.CREW_ASKS.
 -- Everybody else in the crew (DR.TrustKey) is seen, summons and clicks as before.
 function DR.SteerKey(k)
@@ -602,7 +649,7 @@ local steerTold = {}
 function DR.SteerRefused(k)
 	if not k or steerTold[k] or not DR.TrustKey(k) or DR.CaptainToo(k) then return false end
 	steerTold[k] = true
-	W.Print(W.Lf("%s is not marked as your own window, so it can't change your settings. If it is yours, switch on My own window on the Crew page.",
+	W.Print(W.Lf("%s can't change your settings. If it is yours, open Crew and switch on \"This is my own character\".",
 		DR.WhoShown(k)))
 	return true
 end
@@ -738,10 +785,14 @@ function DR.AddPlainHelper(name, role)
 	if not W.Key(name) then return nil end
 	local lock = role == "L" or role == "lock"
 	local m = DR.SetCrewMember(name, lock and "lock" or "helper", false)
-	if m and lock and DR.AddSummoner and not DR.CantSummon(W.Key(name)) then DR.AddSummoner(name) end
+	if m and lock and not DR.CantSummon(W.Key(name)) then
+		-- (3.0.0) on the list only while there is one to choose from; a driver who is no Warlock runs the service from now on
+		if DR.Mode() == "raid" or DR.ChoosesCaster() then DR.AddSummoner(name)
+		elseif DR.IsCaptain() and not DR.IsWarlock() then DR.char().runner = true end
+	end
 	if m and DR.offers then
 		local o = DR.offers[W.Key(name)]
-		if o then o.state = "yes" end
+		if o and o.state ~= "waiting" then o.state = "yes" end -- (their card is up: their own Yes still makes them more than a plain helper)
 	end
 	-- the member windows learn it too (CRW carries plain helpers as P, plain summoners as S:
 	-- never riders there)
@@ -879,7 +930,7 @@ function DR.NoWarlock(k)
 	return class ~= nil and class ~= "" and class ~= "WARLOCK"
 end
 
--- (2.9.6) Whose word counts about what a ride costs (its fare, a gift, a raincheck, "paid by hand"): my own windows and my
+-- (2.9.6) Whose word counts about what a ride costs (its fare, a gift, "paid by hand"): my own windows and my
 -- captain (DR.SteerKey), and the crew's Warlocks. A payment by trade counts from every crew window, as before.
 function DR.GoldKey(k)
 	return DR.TrustKey(k) and (DR.SteerKey(k) or not DR.NoWarlock(k))
@@ -942,15 +993,12 @@ function DR.Ritual()
 		byId = ok and str(n) or nil
 	end
 	local o = DR.opts()
-	local names = { type(o.ritual) == "string" and o.ritual or "", DR.RITUAL_NAME, byId or "" }
-	for _, n in ipairs(names) do
-		if knownSpell(n) then return n, true end
-	end
-	local doubt = bookDoubt() or nil
-	for _, n in ipairs(names) do
-		if n ~= "" then return n, false, doubt end
-	end
-	return DR.RITUAL_NAME, false, doubt
+	-- (asked many times a minute: no table for the three names)
+	local own = type(o.ritual) == "string" and o.ritual or ""
+	if knownSpell(own) then return own, true end
+	if knownSpell(DR.RITUAL_NAME) then return DR.RITUAL_NAME, true end
+	if knownSpell(byId) then return byId, true end
+	return own ~= "" and own or DR.RITUAL_NAME, false, bookDoubt() or nil
 end
 
 -- A Warlock (me, or one in my group) who cannot summon at all: the ritual is not learned. They click the portal like any other
@@ -962,7 +1010,10 @@ function DR.CantSummon(key)
 	if key == me() then
 		if not DR.IsWarlock() then return false end
 		local _, known, doubt = DR.Ritual()
-		return not known and not doubt
+		if known or not doubt then return not known end
+		-- (just logged in, the book not read yet: who is too low for the spell cannot know it)
+		local level = type(UnitLevel) == "function" and num(UnitLevel("player")) or 0
+		return level >= 1 and level < DR.RITUAL_LEVEL
 	end
 	local peer = DR.peers[key]
 	if peer and peer.ritual ~= nil then return peer.ritual == false end
@@ -1011,13 +1062,14 @@ end
 -- The destination
 ---------------------------------------------------------------------------
 
--- The driver's set place, else where the driver stands.
+-- The driver's set place, else where the driver stands. (3.0.0) A captain away from the one station: that station's place, as
+-- the network says it (Drive.Net destHere).
 function DR.Dest()
 	local d = DR.char().dest
 	if type(d) == "string" and d ~= "" then return d end
 	local ok, name = pcall(W.DestHere)
 	name = ok and str(name) or nil
-	return name or "our spot"
+	return name and DR.AwayStation() or name or "our spot"
 end
 
 -- The default max group: a party for a small crew, a raid of 10 once me + crew >= 3, 20
@@ -1037,7 +1089,7 @@ function DR.FinishedInGroup()
 	local t = GetTime()
 	for _, c in pairs(DR.customers or {}) do
 		local finished = c.state == "done" or c.state == "paid" or (c.state == "arrived" and c.gifted and not c.walked)
-		if finished and DR.units[c.key] ~= nil and not DR.IsCrewKey(c.key) and not c.crewRide
+		if finished and not c.giftHeld and not DR.JustRefused(c) and DR.units[c.key] ~= nil and not DR.IsCrewKey(c.key) and not c.crewRide
 			and (c.kicks or 0) < 3 and t - (c.kickedAt or -100) >= 8 then
 			out[#out + 1] = c
 		end
@@ -1119,7 +1171,7 @@ end
 -- (2.3.2: not autoPublic: Ritual Rides' "on" was its default too; inviting public chat
 -- buyers is turned on only through Wuber's warning)
 local IMPORT_OPTS = {
-	"keywords", "autoInvite", "oneAtATime", "autoAccept", "maxGroup", "inviteCap", "inviteTimeout", "autoTrade",
+	"keywords", "autoInvite", "autoAccept", "maxGroup", "inviteCap", "inviteTimeout", "autoTrade",
 	"acceptUnder", "kickAfter", "watchPublic", "remindPay", "needShards", "lowShards", "adEvery",
 	"adChannels", "watchChannels", "autoBlock", "tellBlocked", "ritual", "helpSeen", "whisperMode",
 }
@@ -1201,6 +1253,7 @@ local function importAccount(rr, d)
 			if ok and clean ~= nil then o[k] = clean end
 		end
 	end
+	if rr.oneAtATime == true then o.maxGroup = 0 end -- (as in DR.InitDB)
 	if type(rr.templates) == "table" then
 		for kind, text in pairs(rr.templates) do
 			if TEMPLATE_KINDS[kind] and type(text) == "string" and text ~= "" then
@@ -1453,10 +1506,11 @@ end
 
 local SNAP = { "key", "name", "state", "source", "order", "paid", "price", "tries", "caster", "cashier",
 	"greeted", "thanked", "reminded", "walked", "wuberRide", "wuberBuyer", "wuberLabel", "wuberPrice", "dest", "station", "wuberVer", "prepaid",
-	"voucher", "cover", "fullFare", "paidAt", "gifted", -- (round 9) a redeemed raincheck: paid on arrival after a /reload
+	"paidAt", "gifted", "guildGift",
 	"crewRide", -- (2.7.0) one of the crew being summoned
+	"crewOnly", -- (3.0.0) only the crew heard them: after those who asked here
+	"booked", "mate", "spared", -- (3.0.0) booked through Wuber; what the game said of the rider's guild (Drive.Book)
 	"guildHouse", "guildLine", "guildCounted", -- (2.8.2) a guild ride on the house, its 0g log line, counted once
-	"coupon", "couponReqId", "couponNotified", "couponPaid", -- (#766) ride coupon state across /reload
 	-- (2.4 fix round, HUNT-120) an automatic invite stays one (Oops is still offered, an Oops clicked is still owed);
 	-- (HUNT-126) "gone": a paid rider who has left the group (his row stays for the thanks). Old saved data has none of them.
 	"auto", "autoMsg", "oops", "gone",
@@ -1465,11 +1519,28 @@ local SNAP = { "key", "name", "state", "source", "order", "paid", "price", "trie
 	"forPlace",
 	-- (accept lower price) the price agreed in public chat and its place; old saved data has neither (the normal price)
 	"agreed", "agreedFor",
-	"calledOff", "saidNo", -- (2.9.31) cancelled as the summon was on its way; the summon box declined
+	-- (3.0.0) what a lead offered while the ride costs more: they are told the price before any invite
+	"lowOffer",
 	-- (2.9.1) WUBER HOUR ride lock across /reload
 	"wuberHour", "agreedPrice", "baller", "ballerTip",
 	-- (2.9.6) a crew window says this ride is settled and the driver decides; old saved data has none
-	"crewSays" }
+	"crewSays",
+	-- (2.9.12) they called the ride off: before the summon and took one all the same (calledOff), or during it (cancelled)
+	"cancelled", "calledOff",
+	"saidNo", -- (3.0.0) the game says they declined the summon box
+	-- (3.0.0) the place they have named since, where the driver does not go (DR.WantsElsewhere)
+	"wants",
+	-- (3.0.0) they said no to the summon
+	"refused" }
+
+local function saved(c)
+	local s = {}
+	for _, k in ipairs(SNAP) do
+		local v = c[k]
+		if type(v) == "string" or type(v) == "number" or type(v) == "boolean" then s[k] = v end
+	end
+	return s
+end
 
 local function snapshot()
 	if not DR.on then return end
@@ -1477,13 +1548,14 @@ local function snapshot()
 	for _, c in pairs(DR.customers) do
 		-- (AU24-36) a rider still waiting in the queue (not invited yet) is saved too
 		if DR.Rank and (DR.Rank(c.state) >= DR.Rank("joined") or c.state == "queued" or c.state == "invited") then
-			local s = {}
-			for _, k in ipairs(SNAP) do
-				local v = c[k]
-				if type(v) == "string" or type(v) == "number" or type(v) == "boolean" then s[k] = v end
-			end
+			local s = saved(c)
+			if c.refused and DR.SaidNoSave then s.no = DR.SaidNoSave(c.key, saved) end -- (3.0.0) the ride they said no to
 			-- an invited rider: how long the invite has been out, so its deadline carries over
 			if c.state == "invited" then s.inviteAge = math.max(0, clock - (c.invitedAt or c.at or clock)) end
+			-- (3.0.0) a waiting one: how long ago they asked, so nobody is invited long after it (DR.QUEUE_TTL)
+			if c.state == "queued" then s.askAge = math.max(0, clock - (c.at or clock)) end
+			-- (3.0.0) a summon on the rider's screen: how long already (DR.WAIT_TTL)
+			if c.state == "waiting" then s.waitAge = math.max(0, clock - (c.endAt or c.at or clock)) end
 			list[#list + 1] = s
 		end
 	end
@@ -1496,10 +1568,18 @@ local function snapshot()
 		end
 	end
 	table.sort(with, function(x, y) return (tonumber(x.order) or 0) < (tonumber(y.order) or 0) end)
-	-- 2.3.0: the rides paid by trade (a raincheck may still be asked for)
+	-- 2.3.0: the rides paid by trade (DR.IsRider)
 	local paid = DR.RecentPaidSave and DR.RecentPaidSave() or nil
-	DR.char().queue = (#list > 0 or paid) and { at = (type(time) == "function" and time()) or 0, list = list, paid = paid,
-		with = #with > 0 and with or nil } or nil
+	-- (3.0.0) who is in the group and off the list (called off, taken off by hand), and who is a friend that helps: read from the roster they
+	-- would be riders to summon again. Not one who only lost the connection.
+	local off
+	for k in pairs(DR.units) do
+		local v = DR.helpers[k] and "helper" or DR.ignored[k]
+		if v == true or v == "helper" then off = off or {} off[k] = v end
+	end
+	DR.char().queue = (#list > 0 or paid or off) and { at = (type(time) == "function" and time()) or 0, list = list, paid = paid,
+		with = #with > 0 and with or nil, off = off } or nil
+	DR.char().raidList = DR.RaidSave and DR.RaidSave() or nil -- (3.0.0) the list of raid summons
 end
 DR.Snapshot = snapshot
 
@@ -1514,8 +1594,14 @@ local function restore()
 	-- (r28 AUD-49) the saved riders are back on the list before the roster is read: read
 	-- first, the second of them looked like a friend who "came with" the first (DROP to the crew)
 	local units = {}
-	for _, m in ipairs(DR.Roster()) do units[m.key] = m.unit end
+	local roster = DR.Roster()
+	-- (3.0.0) the game does not name everybody yet: who is missing may still be here, and DR.SyncRoster looks again
+	local short = W.InGroup() and #roster < DR.GroupSize() - 1
+	for _, m in ipairs(roster) do units[m.key] = m.unit end
 	DR.units = units
+	for k, v in pairs(type(q.off) == "table" and q.off or {}) do -- (who is not in the group any more goes as the roster is read, DR.SyncRoster)
+		if type(k) == "string" then DR.ignored[k], DR.helpers[k] = true, v == "helper" or nil end
+	end
 	local list = {} -- in the order they came (the saved list is in no order)
 	for _, s in ipairs(q.list) do if type(s) == "table" then list[#list + 1] = s end end
 	table.sort(list, function(x, y) return (tonumber(x.order) or 0) < (tonumber(y.order) or 0) end)
@@ -1524,11 +1610,14 @@ local function restore()
 		local k = type(s) == "table" and W.Key(s.key)
 		-- (HUNT-126) a paid rider who had already left the group when the queue was saved comes back as the live
 		-- list kept him (DR.SyncRoster leaves a "gone" row alone); anybody else must still be in the group
-		local waiting = s.state == "queued" -- (AU24-36) not invited yet: not in the group, back as queued with a fresh time
+		local waiting = s.state == "queued" -- (AU24-36) not invited yet: not in the group, back as queued, as old as it is
+		local asked = waiting and (tonumber(s.askAge) or 0) + (t - q.at) or 0
 		-- an invited rider who has not joined: still invited (no second invite goes out); one who joined meanwhile is joined
 		local invited = s.state == "invited" and not DR.units[k or ""]
-		local here = k and (waiting or invited or DR.units[k] or (s.state == "paid" and s.gone == true))
-		if here and (not DR.IsCrewKey(k) or s.crewRide) and DR.Rank and (waiting or s.state == "invited" or DR.Rank(s.state) >= DR.Rank("joined")) and not (waiting and DR.units[k]) then
+		-- (3.0.0) paid, and out of the group while there was no window: "gone" from now on, for the thanks, while a live row would be kept
+		local went = k and s.state == "paid" and not (s.gone or s.thanked or short or DR.units[k]) and t - q.at <= 120
+		local here = k and (waiting or invited or short or DR.units[k] or went or (s.state == "paid" and s.gone == true))
+		if here and asked <= (DR.QUEUE_TTL or 900) and (not DR.IsCrewKey(k) or s.crewRide) and DR.Rank and (waiting or s.state == "invited" or DR.Rank(s.state) >= DR.Rank("joined")) and not (waiting and DR.units[k]) then
 			local cust = DR.customers[k]
 			if not cust and DR.Create then cust = DR.Create(s.name or k, waiting and "queued" or invited and "invited" or "joined", s.source or "group") end
 			if cust then
@@ -1540,12 +1629,26 @@ local function restore()
 				elseif DR.Rank(cust.state) < DR.Rank("joined") then cust.state = "joined" end
 				if cust.state == "summoning" and (not cust.caster or cust.caster == "" or W.Key(cust.caster) == me()) then
 					cust.state, cust.caster, cust.castAt, cust.endAt = "joined", nil, nil, nil
+					cust.castCut = cust.wuberRide ~= nil or nil -- (Drive.Net looks a moment later whether the summon is gone)
 				end
+				if cust.state == "summoning" then cust.heldOver = clock end -- (3.0.0: another Warlock's; it may have ended meanwhile, Drive.Queue)
 				cust.cameWith, cust.helperOf = nil, nil
-				cust.at = clock
+				cust.at = clock - asked
 				cust.inviteAge = nil
 				if invited then cust.invitedAt = clock - (tonumber(s.inviteAge) or 0) end
+				if went then cust.gone, cust.goneAt = true, clock end
 				if cust.state == "arrived" then cust.arrivedAt = clock end
+				-- (3.0.0) it goes on from there; one that is over by now has ten seconds left, to see whether it has brought them
+				if cust.state == "waiting" and tonumber(s.waitAge) then
+					cust.endAt = clock - math.min(math.max(0, tonumber(s.waitAge)) + (t - q.at), (DR.WAIT_TTL or 130) - 10)
+				end
+				if cust.guildHouse then cust.price = 0 end
+				-- (3.0.0) saved by an older Wuber, with a coupon or a raincheck that covered it: they were told that nothing is owed
+				if (s.coupon or s.voucher) and (tonumber(s.price) or 0) <= 0 and DR.Rank(cust.state) < DR.Rank("paid") then cust.gifted = true end
+				if cust.refused then
+					if DR.SaidNoLoad then DR.SaidNoLoad(k, s.no, t - q.at) end
+					cust.doneAt = clock - (type(s.no) == "table" and tonumber(s.no.noAge) or 0) - (t - q.at) -- (DR.JustRefused)
+				end
 			end
 		end
 	end
@@ -1574,7 +1677,12 @@ local function restore()
 end
 DR.RestoreQueue = restore
 
-W.On("PLAYER_LOGOUT", function() snapshot() end)
+W.On("PLAYER_LOGOUT", function()
+	for _, c in pairs(DR.customers or {}) do
+		if c.giftHeld and DR.GiftSettle then W.Safe("gift", DR.GiftSettle, c) end -- (3.0.0) nobody can take it back after this
+	end
+	snapshot()
+end)
 
 ---------------------------------------------------------------------------
 -- Start
@@ -1595,6 +1703,7 @@ W.OnLogin(function()
 	if DR.StartTeam then DR.StartTeam() end
 	restore() -- (r28 AUD-49) before the roster is read, so the saved riders are riders again
 	if DR.SyncRoster then DR.SyncRoster() end
+	if DR.RaidRestore then DR.RaidRestore() end
 	if W.InGroup() and DR.Hello then DR.Hello(true) end
 	W.Every(1, function() if DR.Tick then DR.Tick() end end)
 	DR.Changed()

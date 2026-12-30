@@ -1,6 +1,7 @@
 -- Wuber 2.4, the word rule on three rider screens: nobody online, waiting for the portal, ride ended unpaid. Loaded by tests/run.lua with its helper table T.
 local T = ...
-local test, eq, ok = T.test, T.eq, T.ok
+local test, eq, ok, H = T.test, T.eq, T.ok, T.H
+local parts = assert(loadfile(H.root .. "/tests/v3_home/parts.lua"))(H) -- (3.0.0: Home's parts by their old names)
 
 -- a real ride with the driver, run as far as "in the group" (the same helper as tests/v24/rem_simple_rider_test.lua)
 local function rideToGroup(w, d, r)
@@ -37,6 +38,12 @@ local function any(r, text)
 	return #r:findText(text, false, true) > 0
 end
 
+-- (3.0.0) "Searching..." until Wuber has listened for a while; only then is it said that nobody is there
+local function untilListened(w, r)
+	for _ = 1, 60 do if not r.W.NotListenedYet() then return end w:advance(1) end
+	error("still searching after a minute")
+end
+
 test("v24 words b: 1 nobody online reads No drivers online, Usually here <hours>, Tell me when a driver opens and More", function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar" })
@@ -44,17 +51,19 @@ test("v24 words b: 1 nobody online reads No drivers online, Usually here <hours>
 	seedRides(r, T.ANITA, "Ratchet", 6)
 	r.W.UI.Toggle(true)
 	w:advance(1)
+	untilListened(w, r)
 	r.W.UI.Refresh(true)
 	w:advance(1)
-	local e = r.W.UI.state.screens.home.empty
-	eq(e.title.wuberText, "No drivers online", "the title")
+	local s = r.W.UI.state.screens.home
+	local e = parts(r.env)(s)
+	eq(e.title:GetText(), "No drivers online", "the title")
 	ok(not any(r, "No drivers online right now"), "the old title is gone")
-	local hours = tostring(e.sub.wuberText):match("^Usually here (.+)$")
-	ok(hours and hours:find("%d"), "the sub line is Usually here <hours>: " .. tostring(e.sub.wuberText))
+	local hours = tostring(e.line:GetText()):match("^Usually here (.+)$")
+	ok(hours and hours:find("%d"), "the sub line is Usually here <hours>: " .. tostring(e.line:GetText()))
 	ok(any(r, "Usually here " .. hours), "and it shows")
 	ok(not any(r, "You've mostly seen drivers around"), "the long sentence is not on the screen")
-	ok(T.H.visible(e.subHit), "a frame over the line takes the mouse")
-	local title, body = tipOf(e.subHit)
+	ok(H.visible(s.parts.empty.words), "a frame over the line takes the mouse")
+	local title, body = tipOf(s.parts.empty.words)
 	eq(title, "Usually here " .. hours, "its tooltip title is the short line")
 	eq(body, "You've mostly seen drivers around " .. hours .. " (local time). They appear here as soon as they open.", "its tooltip body is the old sentence")
 	ok(#r:findText("Tell me when a driver opens", false, true) > 0 and e.watch.label:GetText() == "Tell me when a driver opens", "the watch button reads Tell me when a driver opens")
@@ -77,6 +86,7 @@ test("v24 words b: 2 the usual-place note is not shown with nobody online, and s
 	seedRides(r, T.ANITA, "Undercity", 6)
 	r.W.UI.Toggle(true)
 	w:advance(1)
+	untilListened(w, r)
 	r.W.UI.Refresh(true)
 	w:advance(1)
 	ok(any(r, "No drivers online"), "control: the empty state is up")
@@ -90,7 +100,7 @@ test("v24 words b: 2 the usual-place note is not shown with nobody online, and s
 	T.clean(w)
 end)
 
-test("v24 words b: 3 Advanced, nobody online, a usual place nobody serves: the button reads Pin a bounty, its tooltip names the place", function()
+test("v24 words b: 3 Advanced, nobody online, a usual place nobody serves: the button reads Ask for a summon, its tooltip names the place", function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR, { advanced = true, spot = "Orgrimmar" })
 	T.settle(w)
@@ -100,20 +110,20 @@ test("v24 words b: 3 Advanced, nobody online, a usual place nobody serves: the b
 	w:advance(1)
 	r.W.UI.Refresh(true)
 	w:advance(1)
-	local e = r.W.UI.state.screens.home.empty
+	local s = r.W.UI.state.screens.home
+	local e = parts(r.env)(s)
 	r:clickOn(e.more)
 	w:advance(0.5)
-	eq(e.bountyGo.label:GetText(), "Pin a bounty", "the label")
-	ok(#r:findText("Pin a bounty", false, true) > 0, "it shows under More")
-	ok(not any(r, "Want a summon?") and not any(r, "Pin a bounty for"), "no older label")
+	eq(e.bountyGo.title:GetText(), "Ask for a summon", "the label")
+	ok(#r:findText("Ask for a summon", false, true) > 0, "it shows under More")
+	ok(not any(r, "Want a summon?") and not any(r, "Ask for a summon for"), "no older label")
 	local title, body = tipOf(e.bountyGo)
-	eq(title, "Pin a bounty", "tooltip title")
-	ok(body and body:find("Pin a bounty for Ratchet", 1, true) == 1, "the tooltip begins with the place: " .. tostring(body))
-	ok(body:find("drivers nearby see it for 30 minutes", 1, true), "and keeps today's words: " .. tostring(body))
+	eq(title, "Ask for a summon to Ratchet", "the tooltip begins with the place")
+	ok(body and body:find("drivers nearby see it for 30 minutes", 1, true), "and keeps today's words: " .. tostring(body))
 	T.clean(w)
 end)
 
-test("v24 words b: 4 waiting for the portal: no sub line, one short step text, nothing overlapping", function()
+test("v24 words b: 4 waiting for the portal: one short line that says what to do, nothing overlapping", function()
 	local w = T.newWorld()
 	local d = T.driver(w, T.ANITA)
 	local r = T.rider(w, T.TESTCHAR, { simple = true })
@@ -126,25 +136,22 @@ test("v24 words b: 4 waiting for the portal: no sub line, one short step text, n
 	r.W.UI.Toggle(true)
 	w:advance(2)
 	ok(any(r, "You're in the group"), "the title: " .. T.list(r:visibleTexts()):sub(1, 400))
-	ok(any(r, "Stay put"), "the step title: " .. T.list(r:visibleTexts()):sub(1, 900))
-	ok(any(r, "Accept the portal when it pops up."), "the step text")
+	ok(any(r, "Click Accept when the summon comes."), "what to do next, in the line under it")
 	ok(any(r, "Waiting for the portal"), "the button")
 	ok(not any(r, "is getting the portal ready"), "no sub sentence")
 	ok(not any(r, "The Warlocks start the summon soon"), "no old step text")
 	local title = r:findText("You're in the group", false, true)[1]
-	local step = r:findText("Accept the portal when it pops up.", false, true)[1]
-	local card = step:GetParent()
-	local fs = r:findText("Stay put", false, true)[1]
-	ok(fs:GetTop() < title:GetBottom(), "the step title is under the title: " .. tostring(fs:GetTop()) .. " vs " .. tostring(title:GetBottom()))
-	ok(card:GetTop() < title:GetBottom() + 0.5, "the step card's top is below the title's bottom")
+	local step = r:findText("Click Accept when the summon comes.", false, true)[1]
+	ok(step:GetTop() <= title:GetBottom() + 0.5, "it is under the title: " .. tostring(step:GetTop()) .. " vs " .. tostring(title:GetBottom()))
 	T.clean(w)
 end)
 
-test("v24 words b: 5 the passphrase line is short and its tooltip carries the rest", function()
+test("v24 words b: 5 the passphrase, and under it on the page what it is for (3.0.0: no tooltip any more)", function()
 	local w = dofile(T.dir .. "/lib/rings_off.lua")(T)(T.newWorld())
 	local d = T.driver(w, T.ANITA)
 	local r = T.rider(w, T.TESTCHAR, { simple = true })
 	T.settle(w)
+	d.W.Drive.SetOpt("showPass", true) -- (the driver shows it: what their next beacon says is what the rider's page goes by)
 	T.goOnline(d, { price = 5000 })
 	w:advance(2)
 	r.W.UI.Toggle(true)
@@ -159,13 +166,10 @@ test("v24 words b: 5 the passphrase line is short and its tooltip carries the re
 	local hits = r:findText("Passphrase: ", false, true)
 	ok(#hits > 0, "the line shows: " .. T.list(r:visibleTexts()):sub(1, 400))
 	local line = hits[1].wuberText
-	eq((line:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")), "Passphrase: Violet Otter", "the words, and nothing after them")
+	eq((line:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")), "Passphrase: Violet Otter\nYour driver sees the same words.", "the words, and what they are for")
 	ok(not line:find(" - your driver sees", 1, true) and not any(r, "your driver sees"), "no long tail")
-	local passHit = r.W.UI.state.screens.found.passHit
-	ok(T.H.visible(passHit), "a frame over the line takes the mouse")
-	local title, body = tipOf(passHit)
-	eq(title, "Passphrase", "tooltip title")
-	eq(body, "Your driver sees the same words.", "tooltip body")
+	local pass = r.W.UI.state.screens.found.pass
+	ok(T.H.visible(pass) and not pass.text:IsTruncated(), "both lines are whole")
 	T.clean(w)
 end)
 

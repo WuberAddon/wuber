@@ -1,6 +1,6 @@
 -- Wuber 2.3.0 round eight, agent D (driver UI): the fuel gauge (5.4),
 -- the cut UI (5.5), the demand line and sheet (5.3), the passphrase on queue rows (5.7), the PvP
--- chip (5.6), the raincheck menu item, alert and counts (5.8), and the driver pages' unfolded
+-- chip (5.6), and the driver pages' unfolded
 -- layouts (2.8). Loaded by run.lua with the round-six helpers. Test names start "r8 driver:".
 -- The engine and the network are stubbed (DR.* / W.* replaced at run time): these tests pin
 -- what the driver's screens show for given answers, nil-safe while those owners' modules are
@@ -95,26 +95,6 @@ test("r8 driver: fuel - the gauge's number and colour at 25 / 6 / 3 / unknown (l
 	clean(w)
 end)
 
-test("r8 driver: fuel - the tip names me and the crew's Warlocks (unknown counts are not added up)", function()
-	local crew = {
-		{ name = T.ANITA, key = key(T.ANITA), role = "lock", me = true },
-		{ name = FARRA, key = key(FARRA), role = "lock", shards = 9 },
-		{ name = HAYLEY, key = key(HAYLEY), role = "lock", shards = 10 },
-		{ name = "Pat Helper", key = "pat helper", role = "helper" },
-	}
-	local w, a, W, DR = console({ shards = 12, crew = crew })
-	local _, _, tip = W.Driver.FuelInfo()
-	eq(tip, "Soul Shards: you 12 · crew 19 (Farra Lock 9, Hayley Lock 10). Each summon uses one.", "the tip")
-	ok(tipOf(a, W.Driver.ui.console.status.fuel):find("you 12 · crew 19", 1, true), "the gauge's own tooltip")
-	crew[3].shards = nil
-	_, _, tip = W.Driver.FuelInfo()
-	eq(tip, "Soul Shards: you 12 · crew 9 (Farra Lock 9, Hayley Lock ?). Each summon uses one.", "an unknown count shows ? and adds nothing")
-	DR.Shards = function() return nil end
-	_, _, tip = W.Driver.FuelInfo()
-	eq(tip, "Soul Shards: not known yet. Each summon uses one.", "unknown")
-	clean(w)
-end)
-
 test("r8 driver: fuel - a runner who isn't a Warlock, and raid summons, show the summoners' total", function()
 	local w, a, W, DR = console({ shards = 4 })
 	local D = W.Driver
@@ -188,15 +168,15 @@ test("r8 driver: cut - the crew chips' tips and Earnings' Crew view show this sh
 		DR2.Cut = function() return CUT, "clicks" end
 	end })
 	local D = W.Driver
-	eq(D.CutWords(5, 0), "5 casts", "casts only")
-	eq(D.CutWords(1, 9), "1 cast · 9 clicks", "both")
+	eq(D.CutWords(5, 0), "5 summons", "casts only")
+	eq(D.CutWords(1, 9), "1 summon · 9 clicks", "both")
 	eq(D.CutWords(0, 0), "no clicks yet", "nothing")
 	local casts, clicks = D.CutFor(key(FARRA))
 	eq(casts, 0)
 	eq(clicks, 9)
 	-- the console's crew chip: the tip says it
 	local chip
-	for _, b in ipairs(D.ui.console.chips) do if b:IsShown() and b.m and b.m.key == key(FARRA) then chip = b end end
+	for _, b in ipairs(D.ui.console.chips) do if b:IsShown() and b.wuberShown and b.wuberShown.id == key(FARRA) then chip = b end end
 	ok(chip, "Farra's chip")
 	local tip = tipOf(a, chip)
 	ok(tip:find("This shift: 9 clicks.", 1, true), tip)
@@ -217,34 +197,18 @@ test("r8 driver: cut - the crew chips' tips and Earnings' Crew view show this sh
 		return h
 	end
 	s.update()
-	local tr, br = T.H.rect(s.dash.targetText), T.H.rect(s.dash.bars[20])
+	local tr, br = T.H.rect(s.chart.target), T.H.rect(s.chart.bars[20].fill)
+	ok(br.h > 60, "control: the bar is tall")
 	ok(tr.l + tr.w <= br.l + 0.5 or tr.l >= br.l + br.w - 0.5, "the target label is clear of the tall bar")
-	s.who:SetValue("crew")
-	s.scope = "crew"
-	s.update()
-	ok(s.cut and T.H.visible(s.cut), "the This shift card")
-	eq(s.cut.lines[1].name.wuberText, "You", "me first")
-	eq(s.cut.lines[1].what.wuberText:match("^5 casts"), "5 casts", "my casts (then the share)")
-	eq(s.cut.lines[2].name.wuberText, "Farra Lock", "Farra")
-	eq(s.cut.lines[2].what.wuberText:match("^9 clicks"), "9 clicks", "her clicks (then the share)")
-	clean(w)
-end)
-
-test("r8 driver: earnings - (2.3.2, S4) the headline gold-per-hour figure is never cut and stays clear of Me | Crew", function()
-	local w, a, W, DR = console({ shards = 12, crew = crewOf() })
-	local D = W.Driver
-	D.ShowScreen("earnings")
+	a:clickOn(s.who.buttons[2])
 	w:advance(1)
-	local s = W.UI.drive.screens.earnings
-	for _, per in ipairs({ 9999, 99999, 12340000, 123450000 }) do
-		DR.LogTotals = function() return { copper = per, tips = 0, rides = 3, asks = 0, match = 0, open = 60, wreq = 0, wdec = 0, rivals = 0 } end
-		s.update()
-		local what = s.per.wuberText .. " (" .. per .. "c/h)"
-		ok(not T.H.truncation(s.per), what .. " is not cut short")
-		local need = W.Theme.MeasureText(s.per.wuberText, s.per.wuberPx or 40, "bold")
-		ok(need <= s.per:GetWidth(), what .. " needs " .. need .. ", the label has " .. s.per:GetWidth())
-		ok(s.per:GetLeft() + s.per:GetWidth() <= s.who:GetLeft(), what .. " runs under Me | Crew")
-	end
+	ok(s.cut and T.H.visible(s.cut), "the This shift card")
+	local me, her = s.cut.list:Row(key(T.ANITA)), s.cut.list:Row(key(FARRA))
+	eq(me.name:GetText(), "You", "me")
+	ok(me:GetTop() > her:GetTop(), "first")
+	eq(me.words:GetText():match("^5 summons"), "5 summons", "my casts")
+	eq(her.name:GetText(), "Farra Lock", "Farra")
+	eq(her.words:GetText():match("^9 clicks"), "9 clicks", "her clicks")
 	clean(w)
 end)
 
@@ -254,9 +218,9 @@ test("r8 driver: cut - the shift card's fair split, the rule, 'never moves gold'
 		DR2.Cut = function() return CUT, { rule = "clicks", pct = 40 } end
 		DR2.CutText = function() return CUT_TEXT end
 		W2.InGroup = function() return true end
-		W2.UI.Share.State = function() return nil end
 	end })
-	W.UI.Share.Register = function(pill, fn, opts) registered[#registered + 1] = { pill = pill, fn = fn, opts = opts } end
+	local register = W.UI.Share.Register
+	W.UI.Share.Register = function(pill, fn, opts) registered[#registered + 1] = { pill = pill, fn = fn, opts = opts } return register(pill, fn, opts) end
 	local D = W.Driver
 	D.ShiftEnded({ rides = 3, copper = 48000, crewRides = 2, crewCopper = 20000 })
 	w:advance(1)
@@ -264,10 +228,10 @@ test("r8 driver: cut - the shift card's fair split, the rule, 'never moves gold'
 	ok(s and s.frame.open, "the shift card opened")
 	local p = s.split
 	ok(p and T.H.visible(p.head), "Fair split")
-	eq(p.lines[1].name.wuberText:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""), "You · 5 casts", "my row")
+	eq(p.lines[1].name.wuberText:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""), "You · 5 summons", "my row")
 	eq(p.lines[1].what.wuberText, "2g 10s", "my share")
 	eq(p.lines[2].what.wuberText, "1g 40s", "Farra's share")
-	ok(p.rule.wuberText:find("Casters 40%, clickers 60%.", 1, true), p.rule.wuberText)
+	ok(p.rule.wuberText:find("Warlocks 40%, clickers 60%.", 1, true), p.rule.wuberText)
 	eq(p.note.wuberText, "Pay your clickers by trade.", "the note")
 	ok(T.H.visible(p.post), "Post to party shows in a group")
 	eq(p.post.label.wuberText, "Post to party", "its words")
@@ -277,11 +241,15 @@ test("r8 driver: cut - the shift card's fair split, the rule, 'never moves gold'
 	local line = registered[1].fn()
 	eq(line, CUT_TEXT, "the line")
 	ok(#line <= 240, "<= 240")
-	-- shared once: the pill says Posted and has nothing more to share
+	-- shared once: it has nothing more to share, so UI.Share takes the pill away
 	eq(registered[1].opts.label, "Post to party", "the pill's words for UI.Share")
 	registered[1].opts.onShared(line)
 	eq(registered[1].fn(), nil, "once per card")
-	eq(p.post.label.wuberText, "Posted", "Posted")
+	W.UI.Share.Sync()
+	ok(not p.post:IsShown(), "and the pill is gone")
+	s.sharedAt = nil -- (the pill again, for what follows)
+	s.update()
+	ok(p.post:IsShown(), "control: back")
 	-- the card fits the window body
 	Fit.expect(T, a, a.W.UI.state.phone, { kinds = { "inside" } })
 	-- not grouped: no pill, Nice widens to full width
@@ -321,86 +289,6 @@ test("r8 driver: cut - closing takes the split before the engine clears it; no c
 end)
 
 ---------------------------------------------------------------------------
--- 5.8 iou: the row menu's Give raincheck, the alert, Earnings' counts
----------------------------------------------------------------------------
-
-test("r8 driver: iou - Give raincheck in the row menu only for an eligible ride; the click asks the book", function()
-	local t0 = 0
-	local dan = { name = DAN, key = key(DAN), state = "done", at = t0, source = "wuber", wuberRide = "r123", wuberBuyer = DAN, paid = 5000 }
-	local eve = { name = EVE, key = key(EVE), state = "queued", at = t0, source = "whisper" }
-	local given = {}
-	local w, a, W, DR = console({ queue = { dan, eve }, prepare = function(_, W2, DR2)
-		DR2.RaincheckEligible = function(id) if id == "r123" then return true end return false, "not paid by trade" end
-		DR2.GiveRaincheck = function(id) given[#given + 1] = id return true end
-	end })
-	local D = W.Driver
-	D.OpenMenu(dan)
-	w:advance(1)
-	local m = W.UI.drive.menu
-	ok(m.items.raincheck and T.H.visible(m.items.raincheck), "Give raincheck shows")
-	a:clickOn(m.items.raincheck)
-	w:advance(1)
-	eq(given[1], "r123", "the book was asked for that ride")
-	ok(texts(a):find("Raincheck offered to Dan", 1, true), texts(a))
-	-- a whisper rider (no ride id): no raincheck
-	D.OpenMenu(eve)
-	w:advance(1)
-	ok(not m.items.raincheck:IsShown(), "not for a ride without an id")
-	-- not eligible: not offered
-	DR.RaincheckEligible = function() return false, "arrived" end
-	D.OpenMenu(dan)
-	w:advance(1)
-	ok(not m.items.raincheck:IsShown(), "not when the book says no")
-	clean(w)
-end)
-
-test("r8 driver: iou - the raincheck alert (DRIVE_ALERT kind raincheck) opens Give raincheck for that ride", function()
-	local given = {}
-	local w, a, W, DR = console({ prepare = function(_, W2, DR2)
-		DR2.RaincheckEligible = function(id) return id == "r9" end
-		DR2.GiveRaincheck = function(id) given[#given + 1] = id return true end
-	end })
-	local D = W.Driver
-	W.Fire("DRIVE_ALERT", "Dan asks for a raincheck: his paid ride failed.", "raincheck", { rideId = "r9", name = DAN })
-	w:advance(0.5)
-	ok(texts(a):find("Dan asks for a raincheck", 1, true), "the alert shows: " .. texts(a))
-	a:clickText("Dan asks for a raincheck", { pattern = true })
-	w:advance(1)
-	local m = W.UI.drive.menu
-	ok(m and m.frame.open, "the menu opened")
-	ok(T.H.visible(m.items.raincheck), "with Give raincheck")
-	for id, r in pairs(m.items) do if id ~= "raincheck" then ok(not r:IsShown(), id .. " hidden") end end
-	a:clickOn(m.items.raincheck)
-	w:advance(1)
-	eq(given[1], "r9", "given for that ride")
-	clean(w)
-end)
-
-test("r8 driver: iou - Earnings counts the rainchecks given and used", function()
-	local w, a, W, DR = console({ prepare = function(a2, W2, DR2)
-		local t = a2.env.time()
-		DR2.Rainchecks = function()
-			return {
-				{ id = "a", state = "active", issued = t - 60 }, { id = "b", state = "used", issued = t - 120 },
-				{ id = "c", state = "offered", issued = t - 30 },
-			}
-		end
-	end })
-	local D = W.Driver
-	eq(select(1, D.RaincheckCounts()), 2, "given (an offer still waiting is not)")
-	eq(select(2, D.RaincheckCounts()), 1, "used")
-	D.ShowScreen("earnings")
-	w:advance(1)
-	local s = W.UI.drive.screens.earnings
-	ok(s.iou and T.H.visible(s.iou), "the line")
-	eq(s.iou.text.wuberText, "Rainchecks: given 2 · used 1", "its words")
-	DR.Rainchecks = function() return {} end
-	s.update()
-	ok(not s.iou:IsShown(), "none given: no line")
-	clean(w)
-end)
-
----------------------------------------------------------------------------
 -- 5.7 pass: the passphrase on an app rider's row, its tip and the menu's header
 ---------------------------------------------------------------------------
 
@@ -415,7 +303,7 @@ test("r8 driver: pass - an app rider's row shows '· Violet Otter' on its second
 	local D = W.Driver
 	local r1, r2 = D.ui.console.rows[1], D.ui.console.rows[2]
 	ok(r1.pass and T.H.visible(r1.pass), "the passphrase shows")
-	eq(r1.pass.wuberText, "· Violet Otter", "its words")
+	ok(r1.pass.label.wuberText:find("Violet Otter", 1, true), "its words: " .. r1.pass.label.wuberText)
 	eq(asked[1], "ride42|dan rider", "asked with the ride id and the rider's key")
 	ok(r1.pass:GetTop() < r1.name:GetBottom() + 1, "on the second line")
 	ok(not (r2.pass and r2.pass:IsShown()), "not for a whisper rider")
@@ -427,30 +315,6 @@ test("r8 driver: pass - an app rider's row shows '· Violet Otter' on its second
 	W.Passphrase = function() return nil end
 	D.RefreshNow()
 	ok(not r1.pass:IsShown(), "no words, no line")
-	clean(w)
-end)
-
----------------------------------------------------------------------------
--- 5.6 pvp: the console's chip
----------------------------------------------------------------------------
-
-test("r8 driver: pvp - 'Danger nearby · riders are warned' on the console at level 1 (amber) and 2 (red)", function()
-	local level = 2
-	local w, a, W, DR = console({ prepare = function(_, W2, DR2)
-		DR2.DangerLevel = function() return level, 120 end
-	end })
-	local D = W.Driver
-	local v = D.ui.console
-	ok(v.pvp and T.H.visible(v.pvp), "the chip shows")
-	ok(tipOf(a, v.pvp):find("fought enemy players 2 min ago", 1, true), "the tip says when")
-	eq(v.pvp.label.wuberText, "Danger nearby · riders are warned", "its words")
-	eq(v.pvp.colour, "red", "red at level 2")
-	level = 1
-	D.RefreshNow()
-	eq(v.pvp.colour, "amber", "amber at level 1")
-	level = 0
-	D.RefreshNow()
-	ok(not v.pvp:IsShown(), "gone at level 0")
 	clean(w)
 end)
 
@@ -473,12 +337,6 @@ local function shownRows(rows)
 	return n
 end
 
-local function pages(W)
-	local list = {}
-	W.Listen("PAGE", function() list[#list + 1] = tostring(W.UI.Fold.Page()) end)
-	return list
-end
-
 test("r8 driver: fold - the unfolded console: no rows left (round 13, I4); the full queue, crew chips and Wanted nearby right", function()
 	local w, a, W, DR = console({ wide = true, queue = queueOf(5), crew = crewOf(), shards = 12, prepare = function(_, W2, DR2)
 		DR2.Cut = function() return CUT, "clicks" end
@@ -492,7 +350,9 @@ test("r8 driver: fold - the unfolded console: no rows left (round 13, I4); the f
 	local v = D.ui.console
 	-- (r18, the author 00:33) the riders are on the left under the buttons, once; the right has crew, takings, best hours
 	eq(shownRows(v.rows), 5, "the left lists the five riders")
-	ok(not v.crewHead:IsShown(), "no crew chips left")
+	eq(shownRows(v.chips), 0, "no crew chips left")
+	local head, side = v.crewHead, v.scroll:GetRight()
+	ok(not (head:IsVisible() and head:GetLeft() and head:GetLeft() < side), "and no heading over them")
 	ok(not (v.demand and v.demand:IsShown()), "no demand line left")
 	local all = texts(a)
 	ok(not all:find("Queue (5)", 1, true), "no second queue on the right: " .. all)
@@ -509,129 +369,8 @@ test("r8 driver: fold - the unfolded console: no rows left (round 13, I4); the f
 	eq(v.slot:GetLeft(), l0, "the slot's left")
 	eq(v.slot:GetTop(), t0, "the slot's top")
 	ok(shownRows(v.rows) >= 5, "folded: every row on the console")
-	ok(v.crewHead:IsShown(), "folded: the crew chips are back")
+	ok(v.crewHead:IsVisible() and shownRows(v.chips) == 3, "folded: the crew chips are back")
 	ok(not texts(a):find("Today's takings", 1, true), "the side pane is gone")
-	clean(w)
-end)
-
-test("r8 driver: fold - raid summons unfold to the raid page (side: the raiders, Summoners)", function()
-	local w, a, W, DR = console({ wide = true })
-	local D, UI = W.Driver, W.UI
-	local seen = pages(W)
-	DR.SetMode("raid")
-	w:advance(1)
-	eq(seen[#seen], "raid", "DRIVE_MODE fired PAGE, now raid")
-	eq(UI.Fold.Page(), "raid", "the raid page")
-	ok(UI.Fold.IsUnfolded(), "unfolded")
-	ok(D.Wide("raid"), "drawn wide")
-	D.RefreshNow()
-	ok(texts(a):find("Summoners", 1, true), "the summoner strip on the right: " .. texts(a))
-	DR.SetMode("sell")
-	w:advance(1)
-	eq(seen[#seen], "console", "and back to the console")
-	ok(not D.Wide("raid"), "the raid page is not wide any more")
-	clean(w)
-end)
-
-test("r8 driver: fold - Earnings unfolded: numbers left, the heatmap and the shift's split right", function()
-	local w, a, W, DR = console({ wide = true, crew = crewOf(), prepare = function(_, W2, DR2)
-		DR2.Cut = function() return CUT, "clicks" end
-	end })
-	local D, UI = W.Driver, W.UI
-	D.ShowScreen("earnings")
-	w:advance(1)
-	eq(UI.Fold.Page(), "earnings", "the earnings page")
-	ok(UI.Fold.IsUnfolded(), "unfolded")
-	local s = W.UI.drive.screens.earnings
-	ok(s.side, "its side pane")
-	ok(s.heatW and T.H.visible(s.heatW) and s.heatW:GetParent() == s.side.content, "the heatmap is on the right")
-	ok(not s.heat:IsShown(), "not under the numbers")
-	eq(s.heatW:GetWidth(), 324, "324 wide (18 px padding)")
-	local pane = UI.Fold.Pane()
-	eq(math.floor(s.heatW:GetLeft() - pane:GetLeft() + 0.5), 18, "18 from the pane's left")
-	ok(s.cutW and T.H.visible(s.cutW) and s.cutW:GetParent() == s.side.content, "the shift's split on the right (any view)")
-	ok(math.abs(pane:GetRight() - s.cutW:GetRight() - 18) < 0.5, "18 from the pane's right")
-	ok(s.frame.bgMid:IsShown(), "the screen's background has no right edge (no divider)")
-	UI.Fold.Toggle()
-	w:advance(1)
-	s.update()
-	ok(T.H.visible(s.heat) and s.heat:GetParent() == s.content, "folded: the heatmap is back under the numbers")
-	-- (2.3.2, S4) folded, the Me view shows the fair split too (in the one column, not the side pane)
-	ok(s.cut and s.cut:IsShown() and not s.cutW:IsShown(), "folded, Me view: the fair split card, in the column")
-	ok(not s.frame.bgMid:IsShown(), "folded: the one background as before")
-	clean(w)
-end)
-
-test("r8 driver: fold - Messages unfolded: the list left, the editor right; the draft survives a fold", function()
-	local w, a, W, DR = console({ wide = true })
-	local D, UI = W.Driver, W.UI
-	D.ShowScreen("messages")
-	w:advance(1)
-	eq(UI.Fold.Page(), "messages", "the messages page")
-	ok(UI.Fold.IsUnfolded(), "unfolded")
-	local s = W.UI.drive.screens.messages
-	local e = s.editor
-	eq(shownRows(s.rows), #s.rows, "every message listed")
-	ok(T.H.visible(e), "the editor shows")
-	ok(e ~= s.foldEd and e:GetParent() ~= s.content, "in the side pane")
-	ok(e:GetLeft() >= s.rows[1]:GetRight(), "right of the list")
-	local pane = UI.Fold.Pane()
-	eq(math.floor(e.field:GetLeft() - pane:GetLeft() + 0.5), 18, "the field 18 from the pane's left")
-	ok(math.abs(pane:GetRight() - e.field:GetRight() - 18) < 0.5, "and 18 from its right")
-	ok(not s.foldEd:IsShown(), "the folded editor is hidden")
-	eq(s.kind, "greet", "the first one is chosen")
-	eq(e.when.wuberText, "Greeting · sent when you start their summon.", "the editor says which")
-	eq(s.title.wuberText, "Messages", "the title stays")
-	-- pick another: the editor follows, the list stays
-	a:clickOn(s.rows[2])
-	w:advance(0.5)
-	eq(s.kind, "price", "Price chosen")
-	eq(shownRows(s.rows), #s.rows, "the list stays")
-	ok(e.when.wuberText:find("^Price"), e.when.wuberText)
-	e.field:SetText("{price}, ask away")
-	s.preview()
-	-- fold: the editor comes back over the list with the draft
-	UI.Fold.Toggle()
-	w:advance(1)
-	ok(not UI.Fold.IsUnfolded(), "folded")
-	e = s.editor
-	eq(e, s.foldEd, "the folded editor")
-	ok(T.H.visible(e), "shows")
-	eq(shownRows(s.rows), 0, "folded editor: no list")
-	eq(s.title.wuberText, "Price", "titled")
-	eq(e.field:Text(), "{price}, ask away", "the draft kept")
-	-- Back folded: the list
-	a:clickOn(s.back)
-	w:advance(0.5)
-	eq(s.kind, nil, "back to the list")
-	eq(shownRows(s.rows), #s.rows, "the list")
-	ok(not e:IsShown(), "no editor")
-	clean(w)
-end)
-
-test("r8 driver: fold - PAGE from D.ShowScreen, D.ShowSheet (open and close) and DRIVE_MODE", function()
-	local w, a, W, DR = console({ wide = true })
-	local D, UI = W.Driver, W.UI
-	local seen = pages(W)
-	D.ShowScreen("earnings")
-	eq(seen[#seen], "earnings", "ShowScreen")
-	D.ShowScreen("console")
-	eq(seen[#seen], "console", "back to the console")
-	local n = #seen
-	D.ShowSheet("sheet")
-	eq(#seen, n + 1, "the sheet's open fired PAGE")
-	eq(seen[#seen], "nil", "a sheet has no page")
-	w:advance(1)
-	ok(not UI.Fold.IsUnfolded(), "folded under the sheet")
-	n = #seen
-	W.UI.drive.screens.sheet.frame:Close(true)
-	eq(#seen, n + 1, "its close fired PAGE")
-	eq(seen[#seen], "console", "the console again")
-	w:advance(1)
-	ok(UI.Fold.IsUnfolded(), "unfolded again")
-	n = #seen
-	W.Fire("DRIVE_MODE", "sell")
-	eq(#seen, n + 1, "DRIVE_MODE fired PAGE")
 	clean(w)
 end)
 
@@ -660,39 +399,6 @@ test("r8 driver: fold - each driver page's layout(true) then layout(false) twice
 	twice("raid")
 	clean(w)
 end)
-
----------------------------------------------------------------------------
--- SPEC7 8.2: two-client scenarios over the real wire (the driver's screens only)
----------------------------------------------------------------------------
-
-local ANA, BEA, CAL = "Ana Smith", "Bea Jones", "Cal Brown"
-local SPOT = "Undercity"
-
-local function crewSaved(me, names, captain)
-	local crew = {}
-	for _, n in ipairs(names) do
-		if n ~= me then crew[#crew + 1] = { name = n, role = "lock", app = true } end
-	end
-	return { chars = { [key(me)] = { crew = crew, captain = (me == captain) and "" or captain, wizard = true } } }
-end
-
--- a three-window crew (open, Ana captain) with their own Soul Shards, and a 2.3.0 rider at Orgrimmar
-local function crewWorld(shards)
-	local w = H.NewWorld({})
-	local names = { ANA, BEA, CAL }
-	local cs = {}
-	for i, name in ipairs(names) do
-		cs[i] = w:addClient(name, { spot = SPOT, class = "WARLOCK", shards = shards[i],
-			saved = { Wuber = crewSaved(name, names, ANA) } })
-	end
-	local r = w:addClient(T.TESTCHAR, { spot = "Orgrimmar", class = "MAGE", money = 1000000 })
-	r.W.VERSION = "2.3.0"
-	w:group(names)
-	w:advance(15)
-	cs[1].W.Drive.SetOpen(true)
-	w:advance(8)
-	return w, cs[1], cs[2], cs[3], r
-end
 
 -- the Drive tab open on this window, folded unless wide
 local function openConsole(c, wide)
@@ -737,87 +443,4 @@ test("r8 driver e2e: a rider's bounty reaches the console: the line folded, Want
 	ok(s and s.frame.open, "the sheet opened")
 	ok(texts(d):find("Gadgetzan", 1, true), "it names the place")
 	clean(w)
-end)
-
-test("r8 driver e2e: Cal fights an enemy player; Ana's console shows the PvP chip", function()
-	local w, ana, bea, cal, r = crewWorld({ 12, 9, 7 })
-	openConsole(ana)
-	local v = ana.W.Driver.ui.console
-	ok(not (v.pvp and v.pvp:IsShown()), "calm: no chip")
-	w:addBot("Ally Foe", { faction = "Alliance", spot = SPOT })
-	w:advance(1)
-	w:pvpFight(cal, "Ally Foe")
-	w:advance(8)
-	ana.W.Driver.RefreshNow()
-	ok(v.pvp and H.visible(v.pvp), "the chip shows on Ana's console: " .. texts(ana))
-	eq(v.pvp.label.wuberText, "Danger nearby · riders are warned", "its words")
-	eq(v.pvp.colour, "red", "a hot drop: red")
-	T.clean(w)
-end)
-
-test("r8 driver e2e: fuel - Ana's gauge is her own shards; its tip names Bea's and Cal's from their windows", function()
-	local w, ana, bea, cal, r = crewWorld({ 12, 9, 2 })
-	openConsole(ana)
-	local D = ana.W.Driver
-	local g = D.ui.console.status.fuel
-	ok(g and H.visible(g), "the gauge shows")
-	eq(g.num.wuberText, "12", "Ana's own 12")
-	eq(g.shardText, "12 shards", "Ana's own 12, in words for the tooltip")
-	local tip = tipOf(ana, g)
-	ok(tip:find("Bea", 1, true) and tip:find("9", 1, true), "Bea's 9 in the tip: " .. tip)
-	ok(tip:find("Cal", 1, true) and tip:find("2", 1, true), "Cal's 2 in the tip: " .. tip)
-	T.clean(w)
-end)
-
-test("r8 driver e2e: raincheck - Wuber's paid ride fails; Ana's alert opens Give raincheck; Wuber accepts; Earnings counts it", function()
-	local w, ana, bea, cal, r = crewWorld({ 12, 9, 7 })
-	local TESTCHAR = T.TESTCHAR
-	openConsole(ana)
-	local DR, D = ana.W.Drive, ana.W.Driver
-	-- Wuber books Ana and pays by trade (Ana steps over to Orgrimmar for it, then back)
-	ok(r.W.RequestRide(key(ANA)), "Wuber asks Ana")
-	w:advance(9)
-	local c = DR.customers[key(TESTCHAR)]
-	ok(c and c.wuberRide, "Ana took the Wuber ride")
-	local ride = c and c.wuberRide
-	w:move(ANA, "Orgrimmar")
-	w:advance(1)
-	ok(w:openTrade(w:player(ANA), w:player(TESTCHAR)), "a trade")
-	w:tradeMoney(w:player(TESTCHAR), tonumber(c.price) or 5000)
-	w:tradeAccept(w:player(ANA))
-	w:tradeAccept(w:player(TESTCHAR))
-	w:advance(1)
-	ok(r.W.ride and r.W.ride.paid, "Wuber paid by trade")
-	w:move(ANA, SPOT)
-	w:advance(1)
-	-- the summon never comes: Wuber gives up; Ana's window has the paid ride, ended
-	ok(r.W.CancelRide(), "Wuber cancels")
-	w:advance(3)
-	local okE, why = DR.RaincheckEligible(ride)
-	ok(okE, "the book: eligible (" .. tostring(why) .. ")")
-	-- Wuber asks (the real V ask); Ana's alert
-	ok(r.W.Raincheck.Ask(r.W.ride.id), "Wuber asks for a raincheck")
-	w:advance(2)
-	ok(texts(ana):find("asks for a raincheck", 1, true), "Ana's alert: " .. texts(ana))
-	ana:clickText("asks for a raincheck", { pattern = true })
-	w:advance(1)
-	local m = ana.W.UI.drive.menu
-	ok(m and m.frame.open and H.visible(m.items.raincheck), "Give raincheck for that ride")
-	ana:clickOn(m.items.raincheck)
-	w:advance(2)
-	ok(texts(ana):find("Raincheck offered to Wuber", 1, true), "Ana's note: " .. texts(ana))
-	local id, mine
-	for k, v in pairs(r.W.db.rainchecks or {}) do id, mine = k, v end
-	ok(mine and mine.state == "offered", "Wuber's copy: offered")
-	-- Wuber accepts: active in Ana's book, counted on her Earnings
-	ok(r.W.Raincheck.Accept(id), "Wuber accepts")
-	w:advance(2)
-	eq(ana.W.db.drive.iou[id] and ana.W.db.drive.iou[id].state, "active", "Ana's book: active")
-	D.ShowScreen("earnings")
-	w:advance(1)
-	local s = ana.W.UI.drive.screens.earnings
-	s.update()
-	ok(s.iou and H.visible(s.iou), "the rainchecks line shows")
-	eq(s.iou.text.wuberText, "Rainchecks: given 1 · used 0", "given 1")
-	T.clean(w)
 end)

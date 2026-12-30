@@ -4,8 +4,8 @@
 --   Wuber/Locales/<locale>.lua (one per language, listed in Wuber.toc before this file); each adds a function to
 --   W.LocalePacks, and this file runs the client's one at load, before any file that reads W.L at load.
 -- API: W.L, W.LC, W.Lf, W.Format, W.Plural, W.LWords, W.Locale (Code, Client, LANGUAGES, CHOICES, ON, Offered, Wanted,
---   Active, Decimal, ShortDate, Saved, Command, fallbacks, PluralForm, Font, font, ScriptFont, CanDraw, Use, Packs, Building)
--- Internals: L, packs, SHORT_MONTHS, apply, fillWords, builders, rebuild, english, pluralRule, FONTS, fellBack
+--   Active, Decimal, ShortDate, Saved, Command, fallbacks, PluralForm, Font, font, look, ScriptFont, OneFont, FontGone, Drawable, Use, Packs, Building, Add)
+-- Internals: L, packs, SHORT_MONTHS, apply, fillWords, builders, rebuild, english, pluralRule, FONTS, COVER, BIG5, LOOK, fellBack
 -- Uses: (none)
 -- Later: (none)
 -- Events: (none)
@@ -112,7 +112,6 @@ Locale.CHOICES = { "enUS", "deDE", "esES", "esMX", "frFR", "koKR", "ptBR", "ruRU
 -- A language that reads another one's lines where its own file has none: Latin American Spanish takes the
 -- Spanish of Spain before English.
 local FALLBACK = { esMX = "esES" }
-Locale.FALLBACK = FALLBACK -- (Core/PlaceNames.lua: the names of places fall back the same way)
 
 local function english(loc) return loc == nil or loc == "enUS" or loc == "enGB" end
 
@@ -254,6 +253,17 @@ function Locale.ShortDate(at)
 	return okF and text or nil
 end
 
+-- The words features bring in their own folder (W.Feature's `words`: language -> { English = translation }). A text the shared
+-- language files already hold keeps their translation, so a feature can never change another screen's words.
+local featureWords = {}
+local function addWords(words)
+	for _, loc in ipairs({ shown, FALLBACK[shown] }) do
+		for key, text in pairs(words[loc] or {}) do
+			if rawget(L, key) == nil then L[key] = text end
+		end
+	end
+end
+
 local function fillWords(loc)
 	for k in pairs(L) do L[k] = nil end
 	shown = english(loc) and "enUS" or loc
@@ -261,9 +271,18 @@ local function fillWords(loc)
 	local base = FALLBACK[shown]
 	if base and packs[base] then pcall(packs[base], L) end
 	local fn = packs[shown]
-	if type(fn) ~= "function" then return false end
-	local ok = pcall(fn, L)
+	local ok = type(fn) == "function" and pcall(fn, L)
+	for i = 1, #featureWords do addWords(featureWords[i]) end
 	return ok
+end
+
+-- A feature's words, handed over while its declaration loads: only the languages this client can show are kept.
+function Locale.Add(words)
+	local own = { [client] = words[client] }
+	if FALLBACK[client] then own[FALLBACK[client]] = words[FALLBACK[client]] end
+	if next(own) == nil then return end
+	featureWords[#featureWords + 1] = own
+	addWords(own)
 end
 
 local function apply(loc)
@@ -299,21 +318,109 @@ function Locale.Font()
 	return f
 end
 
--- Text with Hangul, kana or Chinese characters drawn in a Latin font comes out as boxes: such text takes the
--- client's font for that script (Polestar's Theme.ScriptFont), unless the shown language already uses one.
--- UTF-8 lead bytes E3-E9: U+3000-U+9FFF (CJK punctuation, kana, Chinese); EA-ED: U+A000-U+DFFF (Hangul).
-local SCRIPT_FONTS = { hangul = "Fonts\\2002.TTF", han = "Fonts\\ARKai_T.ttf" }
-function Locale.ScriptFont(text)
-	if type(text) ~= "string" or (FONTS[shown] and shown ~= "ruRU") then return nil end
-	local at = text:find("[\227-\237]")
-	if not at then return nil end
-	return SCRIPT_FONTS[text:byte(at) >= 234 and "hangul" or "han"]
+-- (3.0.0) Letters the font of Wuber's text lacks come out as empty boxes: another player's name can be Cyrillic, Korean or Chinese on any
+-- client. Such text is drawn in a font of the game's own that has all its letters (Theme/Tokens.lua, T.FaceFor: the one place).
+-- Which letters a font has was read from the game's own font files (client 1.60.1; tools/fonts/locale-glyphs.py --game), as code points from,
+-- to, from, to. Every client has these files, whatever its language. Symbols and punctuation (U+2000 to U+3040) are not judged.
+local COVER = {
+	inter = { 0xA0, 0xAC, 0xAE, 0x148, 0x14A, 0x17F, 0x218, 0x21B },
+	arial = { 0xA0, 0x17F, 0x386, 0x38A, 0x38C, 0x38C, 0x38E, 0x3A1, 0x3A3, 0x3CE, 0x401, 0x40C, 0x40E, 0x44F, 0x451, 0x45C, 0x45E, 0x45F, 0x490, 0x491 },
+	korean = { 0xAC00, 0xD7A3, 0x410, 0x44F, 0x401, 0x401, 0x451, 0x451, 0xA0, 0xFF, 0x111, 0x111, 0x126, 0x127, 0x131, 0x133, 0x138, 0x138, 0x13F, 0x142, 0x149, 0x14B,
+		0x152, 0x153, 0x160, 0x161, 0x166, 0x167, 0x178, 0x178, 0x17D, 0x17E, 0x3041, 0x3093, 0x30A1, 0x30F6, 0x3131, 0x318E, 0xFF01, 0xFF5E },
+	han = { 0x4E00, 0x9FA5, 0x410, 0x44F, 0x401, 0x401, 0x451, 0x451, 0xA1, 0xA4, 0xA7, 0xA8, 0xAA, 0xAA, 0xAD, 0xAD, 0xAF, 0xB4, 0xB6, 0xBA, 0xBC, 0x17E,
+		0x1EA0, 0x1EB3, 0x1EB6, 0x1EF9, 0x3041, 0x3094, 0x30A1, 0x30FE, 0x3131, 0x318E, 0xF900, 0xFA2D, 0xFF01, 0xFF5E },
+	-- (Traditional Chinese: its Chinese characters are BIG5's, below)
+	big5 = { 0x410, 0x44F, 0xA2, 0xA3, 0xA7, 0xA7, 0xAF, 0xB1, 0xB7, 0xB7, 0xD7, 0xD7, 0xF7, 0xF7, 0x3041, 0x3093, 0x30A1, 0x30F6, 0xFF01, 0xFF5E },
+}
+-- the Chinese characters of the Traditional Chinese client's fonts, U+4E00 to U+9FA5: six to a letter, lowest bit first, plus 48
+local BIG5 = [==[;noL334J?\1[Ycdl08020cENnX\MiQT1Oo2lg[c0oSj=_oc840KFm[lloooWNWooo_jmm10`\kh_^_mo30]n55^nnomko^:4[o_ZlockmCB[hIgO<0oo]KocjcBng_fjmoa_ENWIonknk@[o^^WhA4XYn6D=D<\L`eGTa=00[MbbGm<LbLdk=X]Oda_1nCK_OnSb;VTO0PeSR`njLYh^M3fkWKk3T>YlkNSWD]4d_^954Cmm`235:P`;@SXOooB6Joo1k7oO[_gk5310oWiomOMNWE`io_Loo?<@0MoK>f[nOO910CooK]GkW3]O40>nOn_?gjOO^PHoooW_n?8afOelmS;PFggkWM5R7egoO?lo`Wj=Pg7o`mf?Jbn\<5XQNn3GMg`mIPdXnO00Fmjohd0VhnN?01f]>SM=@n[Loocmo5QNkNoo[2`onn6?Y:Wo_ol6a_ff:`_i3kgkL^94fS4ldKA]n;HDaNl^ELXKO_o?TglHo7\On]NoOegNgi?o;HYjKWRHX?egglNoeKCPmR1gmb?iBoooGo3hoofOhoZ[KV]KkGO5aWJNkg;?JmJ[j^=[O`OLi=hmlme`oomI5XioWA8=E\hgcWoLcdkmJh5@on3Xoooj10lgMo<0e=mZ3S_e^go@oOk[NMR@\^YQfOm9lJoQgOK==[ZMQONBO:>GD9o[o\2fQ]3oh^kcoggNEn;hLdOOo?TmOioo_?]c4KKSlf:gS]N4Im=dS@[_K?oiOLlfSm?ij_R\g?f>][K[1hoonMool:`obdckloO10^oMecK31Looko_>oN50oomN_gG_8^=e8?oole^kMm_E=hgG\JiooE]ko0D`iofio_iMgih_^e5i?of7Om7hOkofGkO00loNkCmoOo10hooo?^oN00`_Lmgoo?o1P^nimlkmG_o_o?0HmoOko^kko90@ngOgogOnR_0JO\ohkgo[TnIkggWN?P__^Gm3M]kWm_]li_cOncljZMXncaOUloiW@L_ngfMckj7n=c^Ico3?moo?`NOjnIP[FJPofEmeO5m?c?j1?OkKAo9AoUeNM?m>_fKZ?gW>o3nn[KO0dnooj[g_g20`mo`OooaolkooE200LGkH_kc?o]o6000jf_okNn=^Ono?00mNoGofOoo?`go_002Qm^k=Okmo]mol?`4Hkkeno__nNiO62@ONNWomWZoj[70=o?mjcmne_24`k:goLoGlHo2kh^PoSfm2OdaS?Od:ajmo^ogLJo?94_LGg;obmcNkdVo_MgDgIfhno]kN_^OgIUlClG[nSojG]moomm30h]mooKkonmjn_8`VoOlkUnoooO000Llog7oomog_100glfOmonooomoonT200hkoiogokkVOmoobN>00Sgmnoclgfoooo510hKon_O>?Go^o_om20oKkOkOcmGoNm3doooe]Oo?<iomnGbmln;o_Ooh_Oog5VgnO?<E=lATO7:QnkF4h]kiMG0HfoFUO9jmK1O41N[GGgooE5Tbm6FYocNi;coocemimaMan^CC6^cl=Qm^eObdk?JMgk?gN_gVoG73YoieeG^e3HooPMjlN\;boLgSM7nniOgNooo4oPNg>l_Mkm`mOYn6Le_o?0abOoo7QGan]NcYi_8oj?DKe[oji]o2S`ooOC1?jMVkoeJfo?NNPI3Q_laI`S7=WcL2_<dfogbo]_o=Xooo2o^Woo?j?e`l4=Oi=fMbnFo<Kn15kad>OWa1ojKo_OYk3_hJ[SjoO`c?MNono08o_k;Zo_fcolBYminE[coh?\9o7Pnnoo60:gE0Lelo0J__djOl_od1Gjlo<\oj]Lj_=BmYNjo[8WOoWoco^_dQ]6dNoMLMOOon8[KFlIk7`=dC?onMA9?X^Ag7dMNhNcmllOFo`=l]o5?;32<HNX3\[cMl3_eGooT@loOE0k;fo1@Koc_c4`:k@Ck5<ooo3O^nkn?Pl_oCRkWj=IjInNcbYcLSm1kJPnh?8MM_l5FmeYmooooo1KofooClOIklk?hkNak5l?Ko]oO_G4nnbGo]38looloSkooooCloe?lJooML_jo1000000000000000000000000@WSC_cTojoe^oXoWMlMo\_oo[nO;f_mo_k_?ng_]DGT_h8GhAe19T_?>mNff?^h^=5`kmcogNPncOWE0H[k[^1H6flo3Fg[lg7fl_PnOcKm[omKkY_onMLnm]oL7nWd9ogF[b_o]FkKKli`n7_oknkoG30h_fkgkO>mo<0[EmojoWonoG0000hg_bogoKmoL0Pnogb_o_OogoJko38PP^ooKojM]k[_OnWA4hCnoUOOeWgkog80hgOkOaokomkoo0X]oIj_foo9nGoooLoomQkONo[Ojmnmka_?_72nmofigg9WGOJkkkKj1hl]oMnNhnooo6Ko?Go0nCooW3OmoMofmC`ooooo?n?hkXOg?7lgoommQWkoO_LkmKo\_^ommkk_AO\kRS_N_l?\Wk?KI76Og1nGoo2VmgoI^GoO\knoNNFYicooUoNi]K9RNnNA?aV700likOklMgMFmkYc:=CimLeOoB?]goNj?^^Mdn=Ddom_ZokOMjogmm]ooOmgmjnMncoOKjm6ikee5OG3000000000000000000000000Xn^oOldJg__obMfnkMonIoooKU^Jooe]cOeOJn:00000000000@_Og[<SmoYiZmc_eVWojonmgO@OoVnooo[dNcOkOikoofbE7fogoU_g74@B1njInS_]lOonKogONFcobm_no_o100000000V85n50BWJn3`O]5OooQklno1hf5_U^ocN=^NoooO[c^lk4nGhZf4lonc_ohoo[OmoOooO?_oo]Gh?Gck1okj3noJooJgkj_k=LoW^Sn_]gK5nPmmiQmog<]?\5mOkmYo?oo1oJloo_>nd7?hgG]OO_ookh=1`nOoGkBchNe`mfo^oGo;0MFomgkMDPoObnog01leko6oWW2F7_oOl?0000000000000000000000000000000000000000bCCkoAfj\ghnWn?oam?00000000@mAm7hK7l_AnN`koaUoKn^UUG]aVoo7ookbQWoJm[odlmoM9Wcm24eeAGeMood>TgmGO8[XnjWolZ0bB_oOm?Wgd[Fj2jMoSkg[SO00000000<_CmOU60P8[^BUM]Nao=;ko_@_ZKmof200000000?WjioS;>Zookb[MCo_o^;WOmjgmWogmmkLm?000000000@ZK^maTnGT:S_cnYGOWOL_;k:gne_M?>MTccGi1l2Cge>HS^m1hkemM4H8P_6W`Xc>N[oDoEo`=7V^700000000000000000^9nkKn3Dkj]=nbYo2WNokPOnkZgoAeoom]no][monon]Oo_o_Zoj60000000000000PHKcoiY_c:FlHe@lkeOlYg__3KLKOecooWfcoConkcmm?108g4A5]==]
+local KIND = { ["arialn.ttf"] = "arial", ["2002.ttf"] = "korean", ["2002b.ttf"] = "korean", ["arkai_t.ttf"] = "han", ["arkai_c.ttf"] = "han", ["arhei.ttf"] = "han",
+	["blei00d.ttf"] = "big5", ["bkai00m.ttf"] = "big5", ["bhei00m.ttf"] = "big5", ["bhei01b.ttf"] = "big5" }
+local USUAL = { ruRU = "arial", koKR = "korean", zhCN = "han", zhTW = "big5" }
+-- The first bytes of the letters each font may lack: text without one of them is looked at no further.
+local LOOK = { inter = "[\198-\225\227-\244]", arial = "[\198-\207\210-\225\227-\244]", korean = "[\196-\225\227-\233\238-\244]",
+	han = "[\198-\225\234-\244]", big5 = "[\195-\225\228-\244]" }
+local FACES = { "Fonts\\ARIALN.TTF", "Fonts\\2002.TTF", "Fonts\\ARKai_T.ttf" }
+local FACE_KIND = { "arial", "korean", "han" }
+
+-- (a no-break space and three quotation marks some of the fonts lack: drawn as the plain ones, Locale.Drawable)
+local MARKS = { [0xA0] = true, [0xAB] = true, [0xBB] = true }
+local PLAIN = { ["\194\160"] = " ", ["\226\128\175"] = " ", ["\194\171"] = '"', ["\194\187"] = '"', ["\226\128\158"] = '"' }
+
+local function kindOf(path)
+	if type(path) ~= "string" then return "inter" end
+	return KIND[path:lower():match("[^\\/]+$") or ""] or USUAL[client] or "arial"
+end
+local function has(kind, cp)
+	if cp >= 0x2000 and cp <= 0x3040 or MARKS[cp] then return true end
+	if kind == "big5" and cp >= 0x4E00 and cp <= 0x9FA5 then
+		local at = cp - 0x4E00
+		return math.floor((BIG5:byte(math.floor(at / 6) + 1) - 48) / 2 ^ (at % 6)) % 2 == 1
+	end
+	local list = COVER[kind]
+	for i = 1, #list, 2 do
+		if cp >= list[i] and cp <= list[i + 1] then return true end
+	end
+	return false
+end
+local function codeOf(ch)
+	local a, b, c, d = ch:byte(1, 4)
+	if a < 224 then return (a - 192) * 64 + (b or 128) - 128 end
+	if a < 240 then return (a - 224) * 4096 + ((b or 128) - 128) * 64 + (c or 128) - 128 end
+	return (a - 240) * 262144 + ((b or 128) - 128) * 4096 + ((c or 128) - 128) * 64 + (d or 128) - 128
+end
+local LETTER = "[\194-\244][\128-\191]*"
+local function lacking(kind, text)
+	local n = 0
+	for ch in text:gmatch(LETTER) do
+		if not has(kind, codeOf(ch)) then n = n + 1 end
+	end
+	return n
 end
 
--- (2.9.13) Whether the font of Wuber's text (Locale.font; nil: Inter) has the scripts of a text: by the first bytes of the letters it may lack
-local LACKS = { ruRU = "[\198-\207\210-\244]", koKR = "[\196-\207\210-\233\238-\244]", zhCN = "[\198-\207\210-\225\234-\244]", zhTW = "[\196-\207\210-\225\234-\244]" }
-function Locale.CanDraw(text)
-	return not text:find(Locale.font and LACKS[client] or "[\198-\244]")
+-- ScriptFont(text, base): the game's font to draw text in when the font of Wuber's text (base: a font file; nil: this client's) lacks some
+-- of its letters. -> path | nil (nil: the usual font has them all), and true when no single font has every letter (two scripts in one text: the path
+-- is the one that lacks the fewest). Cyrillic on a Korean or Chinese client is drawn in Arial Narrow: their own fonts draw it as wide as a
+-- Chinese character.
+local gone, known, knownN, knownKind = {}, {}, 0, nil
+function Locale.ScriptFont(text, base)
+	if type(text) ~= "string" then return nil end
+	local kind = kindOf(base or Locale.font)
+	if not text:find(LOOK[kind]) then return nil end
+	if kind ~= knownKind or knownN >= 200 then known, knownN, knownKind = {}, 0, kind end
+	local hit = known[text]
+	if not hit then
+		local least, face = lacking(kind, text), nil
+		if least > 0 or (kind ~= "arial" and text:find("[\208-\210]")) then
+			for i = 1, #FACES do
+				local n = not gone[FACES[i]] and lacking(FACE_KIND[i], text) or nil
+				if n and (n < least or (i == 1 and n == 0)) then least, face = n, FACES[i] end
+			end
+		end
+		hit = { face, least > 0 or nil }
+		known[text], knownN = hit, knownN + 1
+	end
+	return hit[1], hit[2]
+end
+-- whether one font of the game's own has every letter of a text (the same answer on every client: all have these files)
+function Locale.OneFont(text)
+	for i = 1, #FACES do if lacking(FACE_KIND[i], text) == 0 then return true end end
+	return false
+end
+-- a font the game would not set: never asked for again
+function Locale.FontGone(path)
+	gone[path] = true
+	knownN = 200
+end
+-- Drawable(text, path, lacks): text as path (ScriptFont's answer; nil: the usual font) can draw it: a name it has no letters for
+-- (lacks) as a neutral word. Display only: nobody sends or saves what comes out of here.
+function Locale.Drawable(text, path, lacks, base)
+	if path and path ~= FACES[1] then text = text:gsub("\194[\160\171\187]", PLAIN):gsub("\226[\128-\191][\128-\191]", PLAIN) end
+	if not lacks then return text end
+	local kind = kindOf(path or base or Locale.font)
+	return (text:gsub("[\194-\225\227-\244][\128-\225\227-\244]*", function(run)
+		if lacking(kind, run) > 0 then return W.L["Someone"] end
+	end))
 end
 
 -- the languages a client can still need: its own (and the one its own falls back to)
@@ -330,6 +437,7 @@ end
 apply(Locale.Wanted(nil))
 -- read by Theme/Tokens.lua while the files load (a field, not a call: tools/check.lua's load-time rule)
 Locale.font = Locale.Font()
+Locale.look = LOOK[kindOf(Locale.font)] -- (what makes a text worth a look: T.FaceFor)
 -- the other languages are not needed in the game: let them go (the client's own stays until the saved
 -- switch is read)
 keepOnly(client)

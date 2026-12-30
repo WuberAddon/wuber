@@ -215,6 +215,7 @@ local function evaluate(code)
 			short = function() return LONG_NAME end, money = function() return "199g 99s" end,
 			count = function() return 12 end, due = function() return 1999900 end, now = function() return 0 end,
 			CALL_AGAIN = 30, n = 12,
+			more = function() return " (+12)" end, -- (Plan.lua: as many again behind the one who is named)
 			-- the words go through W.L (localisation): the English key is the text, as on an English client
 			W = setmetatable({ L = setmetatable({}, { __index = function(_, k) return k end }), Lf = say, Plural = sayPlural }, { __index = function() if truthy then return stub end return nil end }),
 		}, { __index = function() if truthy then return stub end return nil end })
@@ -251,6 +252,10 @@ local function planTexts()
 	for t, s in src:gmatch('title = "([^"]+)", sub = "([^"]+)"') do add("title", t) add("sub", s) end
 	-- (localisation) the same plan with its words through W.L["..."]
 	for t, s in src:gmatch('title = W%.L%["([^"]+)"%], sub = W%.L%["([^"]+)"%]') do add("title", t) add("sub", s) end
+	-- (3.0.0) "Closed" and "Paused" open and resume at a click: their small words go in through turnsOn
+	f = assert(io.open("Wuber/Drive/Plan.lua", "r"))
+	for s in f:read("*a"):gmatch('turnsOn%(plan, "%a+", W%.L%["([^"]+)"%]%)') do add("sub", s) end
+	f:close()
 	return texts, bad
 end
 
@@ -270,7 +275,7 @@ test("Drive.Button BRIEF18 3a: every plan state's title and sub fit the big butt
 	ok(#texts.title >= 20 and #texts.sub >= 30, ("the states were found (%d titles, %d subs)"):format(#texts.title, #texts.sub))
 	local found = {}
 	for _, s in ipairs(texts.sub) do found[s] = true end
-	ok(found["nobody new is invited: tap Resume"], "Paused is among them")
+	ok(found["Click here to take riders again"], "Paused is among them")
 	local w, d, W, b = setup()
 	local DR = W.Drive
 	local was = H.TEXT_PIXELS
@@ -334,7 +339,7 @@ test("Drive.Button BRIEF18: words set at login before the font loaded are set ag
 	w:advance(1)
 	local b = env.WuberDriveButton
 	ok(b:IsShown() and W.Drive.Button.Floating(), "the button floats")
-	eq(b.sub:GetText(), "nobody new is invited: tap Resume", "Paused")
+	eq(b.sub:GetText(), "Click here to take riders again", "Paused")
 	local before = H.truncation(b.sub)
 	ok(before and before.stale, "set before the font: laid out with the wrong widths (the fake game models it)")
 	w:advance(w.fontReadyAt - w.time + 3)
@@ -350,57 +355,9 @@ test("Drive.Button BRIEF18: words set at login before the font loaded are set ag
 	T.clean(w)
 end)
 
-test("Drive.Button BRIEF18: the Drive tab's pills never cut their words ('Advertis...'), steady and when the font arrives late", function()
-	-- the window opened on the Drive tab while the game is still loading the addon font (its own first-open
-	-- refreshes run too early), then the font arrives
-	local w = T.newWorld()
-	w.fontReadyAt = (w.time or 0) + 25
-	local d = T.driver(w, T.ANITA, { spot = "Orgrimmar" })
-	T.settle(w)
-	local W, env = d.W, d.env
-	W.db.coach = true
-	W.Char().wizard = true
-	W.UI.Toggle(true)
-	w:advance(2)
-	W.UI.SelectTab("Drive")
-	w:advance(2)
-	ok(w.time < w.fontReadyAt, "the window opened before the font arrived")
-	local v = W.Driver.ui.console
-	ok(v and v.advert and v.advert:IsVisible(), "the Advertise pill shows")
-	w:advance(w.fontReadyAt - w.time + 3)
-	local bad = {}
-	for fs in pairs(W.Theme.allText) do
-		local p = cut(fs, "'" .. tostring(fs:GetText()) .. "'", nil)
-		if p and #bad < 12 then bad[#bad + 1] = p end
-	end
-	eq(#bad, 0, "the font arrived: nothing in the window is cut:\n  " .. table.concat(bad, "\n  "))
-	-- steady: every word each of the three pills can take, drawn on whole pixels at three screens (2.6.0: each pill is
-	-- as wide as its own words, Build.lua buildControls, so each is checked with its own; Warlocks stands in Advertise's place)
-	local was = H.TEXT_PIXELS
-	local own = {
-		[v.open] = { "Open", "Close", "Start", "Stop" },
-		[v.pause] = { "Pause", "Resume" },
-		[v.advert] = { "Advertise", "Advertise!", "Advert 15m", "In combat", "No channel", "Warlocks" },
-	}
-	for _, px in ipairs({ 0.6, 0.75, 1, 1.5 }) do
-		H.TEXT_PIXELS = { px = px, snap = "round", track = 0 }
-		for _, pill in ipairs({ v.open, v.pause, v.advert }) do
-			for _, word in ipairs(own[pill]) do
-				pill:SetLabel(word)
-				local p = cut(pill.label, ("pill '%s' at %.2f px/unit"):format(word, px), 2)
-				if p and #bad < 12 then bad[#bad + 1] = p end
-			end
-		end
-	end
-	H.TEXT_PIXELS = was
-	eq(#bad, 0, "every pill word fits:\n  " .. table.concat(bad, "\n  "))
-	T.clean(w)
-end)
-
-
 ---------------------------------------------------------------------------
 -- closed or stopped, the floating button's words point at the Open /
--- Start pill of its console right under it ("tap Open below"), not at Wuber's Drive tab; alone (no
+-- Start pill of its console right under it ("click Open below"), not at Wuber's Drive tab; alone (no
 -- room for its console beside the open phone, B.Solo) they still say where Open is: the Drive tab.
 ---------------------------------------------------------------------------
 
@@ -436,31 +393,31 @@ test("Drive.Button BRIEF20 B5: closed, the floating button says tap Open below (
 	ok(m and m:IsVisible(), "its console shows under it")
 	eq(m.close.label:GetText(), "Open", "the console's Open pill")
 	eq(b.title:GetText(), "Closed", "title")
-	eq(b.sub:GetText(), "click Open below", "the words point at the Open pill right below")
+	eq(b.sub:GetText(), "Click here to start taking riders", "the button itself opens")
 	-- docked in the Drive tab: the hero card's own words
 	W.UI.Toggle(true)
 	w:advance(2)
 	W.UI.SelectTab("Drive")
 	w:advance(2)
 	ok(DR.Button.Docked(), "docked")
-	eq(b.sub:GetText(), "Click Open below to start taking riders", "docked words")
+	eq(b.sub:GetText(), "Click here to start taking riders", "docked words")
 	-- and floating again
 	W.UI.Toggle(false)
 	w:advance(2)
 	ok(DR.Button.Floating(), "floats again")
-	eq(b.sub:GetText(), "click Open below", "floating words again")
+	eq(b.sub:GetText(), "Click here to start taking riders", "floating words again")
 	-- raid summons stopped: Start
 	local realMode = DR.Mode
 	DR.Mode = function() return "raid" end
 	DR.Button.Refresh()
 	w:advance(1)
 	eq(b.title:GetText(), "Raid summons stopped", "raid title")
-	eq(b.sub:GetText(), "click Start below", "raid: the Start pill below")
+	eq(b.sub:GetText(), select(2, DR.CanRunRaid()), "raid, alone: why it can't start")
 	DR.Mode = realMode
 	T.clean(w)
 end)
 
-test("Drive.Button BRIEF20 B5: the button alone (no room for its console beside the unfolded phone) says Open is in Wuber's Drive tab", function()
+test("Drive.Button BRIEF20 B5: the button alone (no room for its console beside the unfolded phone) opens too", function()
 	local w, d, W = sizedDriver(SQUARE)
 	local DR, env = W.Drive, d.env
 	local b = env.WuberDriveButton
@@ -479,7 +436,7 @@ test("Drive.Button BRIEF20 B5: the button alone (no room for its console beside 
 	ok(DR.Button.Floating(), "the button floats")
 	ok(DR.Button.Solo(), "alone: no room for its console")
 	ok(not (env.WuberDriveMini and env.WuberDriveMini:IsVisible()), "no console under it")
-	eq(b.sub:GetText(), "click Open in Wuber's Drive tab", "no Open pill below: the Drive tab")
+	eq(b.sub:GetText(), "Click here to start taking riders", "no Open pill is needed")
 	T.clean(w)
 end)
 
@@ -656,7 +613,7 @@ test("Drive.Button #1238: docked slim button lies exactly over console.slot, sta
 
 	local b = ana.env.WuberDriveButton
 	local win = ana.env.WuberFrame
-	local slot = W.Driver.ui and W.Driver.ui.console and W.Driver.ui.console.slot
+	local slot = W.Driver.Slot()
 	ok(b and win and slot, "button, window, and console slot exist")
 	ok(W.Drive.Button.Docked(), "button is docked in the Drive tab")
 	ok(b:IsShown() and H.visible(b), "WuberDriveButton is shown and visible")

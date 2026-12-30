@@ -58,9 +58,9 @@ return function(Hunt)
 			if not (m and type(m.view) == "function") then ctx:cannot("no UI.Rider.Trips.view") end
 			local live, unpaid = 0, 0
 			for _, r in ipairs(m.view().rows or {}) do
-				if r.live and r.trip then
+				if r.trip then
 					live = live + 1
-					if r.trip.unpaid then unpaid = unpaid + 1 end
+					if r.trip.at == last.at then unpaid = unpaid + 1 end
 				end
 			end
 			if unpaid > 0 then
@@ -85,7 +85,7 @@ return function(Hunt)
 			if not (open and ctx:visible(open)) then ctx:na("the Open button is not on screen (console not showing Open)") end
 			local f = TT.Target("drive_open")
 			local function labelOf() return open.label and open.label.GetText and open.label:GetText() or "?" end
-			if labelOf() == "Close" then
+			if labelOf() == "Stop driving" then
 				ctx.me:clickOn(open)
 				ctx:advance(1.5)
 				local env = ctx.me and ctx.me.env

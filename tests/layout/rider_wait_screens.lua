@@ -3,7 +3,7 @@
 -- file's install), so the scene works alone (--screen found_crew_wait) and inside a whole sweep; its words are then
 -- drawn in the sweep (tests/locale/fit_coverage.txt).
 --   found_crew_wait  the rider's ride screen in the driver's group, first in line, the summon held: under the title
---                    "<driver> is relogging a clicker, so there is a short wait. Your summon starts when they're ready."
+--                    "<driver> needs a moment. Your summon starts when they're ready."
 --   found_other_invite  (2.9.6) the ride accepted, somebody else's group invite open: the red card "Bob isn't your driver"
 -- It builds on the lab's tracker screen (a demo ride from Mia); the ride is the tour's own stub (W.ride), which the tour
 -- puts back before the next screen.
@@ -35,9 +35,9 @@ function X.install(L, W)
 			if type(s) == "table" and type(s.queueTick) == "function" then s.queueTick() end
 			-- the scene checks itself: the line is up with the right words (a shot without it would prove nothing)
 			local sub = type(s) == "table" and s.sub
-			local want = w.Lf("%s is relogging a clicker, so there is a short wait. Your summon starts when they're ready.", "Mia")
+			local want = w.Lf("%s needs a moment. Your summon starts when they're ready.", "Mia")
 			if not (sub and sub:IsShown()) then return "the ride screen shows no line under the title" end
-			if sub:GetText() ~= want then return "the line under the title reads: " .. tostring(sub:GetText()) end
+			if (sub:GetText() or ""):gsub("%s", "") ~= want:gsub("%s", "") then return "the line under the title reads: " .. tostring(sub:GetText()) end
 			return true
 		end })
 	added[#added + 1] = "found_crew_wait"
@@ -67,7 +67,7 @@ function X.install(L, W)
 		end })
 	added[#added + 1] = "found_other_invite"
 
-	-- 2.6.3 03a: Place page (under limit, nobody under limit) and multi-driver Finding screen
+	-- 2.6.3 03a: Place page (drivers at a usual fare, all of them dear) and multi-driver Finding screen
 	local haveScene = {}
 	for _, s in ipairs(L.PHOTO_SCREENS or {}) do haveScene[s.id] = true end
 	if haveScene.confirm_place and haveScene.confirm_place_one and haveScene.confirm_place_nobody and haveScene.finding_booking then
@@ -88,6 +88,8 @@ function X.install(L, W)
 			w.Booking.State = s.state
 			w.Booking.ON = s.on
 		end
+		if s.drivers then w.UI.Drivers = s.drivers end
+		if s.openFor then w.DriverList.OpenFor = s.openFor end
 		if w.UI and w.UI.state and (w.UI.state.screen == "confirm" or w.UI.state.screen == "finding") and type(w.UI.Show) == "function" then
 			pcall(w.UI.Show, "home")
 		end
@@ -144,7 +146,7 @@ function X.install(L, W)
 	end
 
 	table.insert(L.PHOTO_SCREENS, { id = "confirm_place", side = "rider",
-		title = "Place page with open drivers under the price limit (2.6.3 03a)",
+		title = "Place page with open drivers (2.6.3 03a)",
 		run = function(w)
 			return startPlaceBooking(w, function()
 				w.db.bookMaxGold = 10
@@ -161,7 +163,7 @@ function X.install(L, W)
 	added[#added + 1] = "confirm_place"
 
 	table.insert(L.PHOTO_SCREENS, { id = "confirm_place_one", side = "rider",
-		title = "Place page with one open driver under the price limit (2.6.3 03a)",
+		title = "Place page with one open driver at a usual fare (2.6.3 03a)",
 		run = function(w)
 			return startPlaceBooking(w, function(drivers)
 				w.db.bookMaxGold = 1
@@ -179,16 +181,21 @@ function X.install(L, W)
 	added[#added + 1] = "confirm_place_one"
 
 	table.insert(L.PHOTO_SCREENS, { id = "confirm_place_nobody", side = "rider",
-		title = "Place page when no open driver is under the price limit (2.6.3 03a)",
+		title = "Place page where every open driver asks more than 10g (2.6.3 03a)",
 		run = function(w)
 			return startPlaceBooking(w, function(drivers)
 				w.db.bookMaxGold = 1
 				drivers[1].price, drivers[2].price = 120000, 150000
+				savedBook.drivers = w.UI.Drivers
+				w.UI.Drivers = function() return drivers end
+				savedBook.openFor = w.DriverList.OpenFor -- (the cheapest open fare there is the most the button may come to)
+				w.DriverList.OpenFor = function(place) return place == "Orgrimmar" and drivers or {} end
 				w.UI.Show("place", "Orgrimmar")
 				if w.UI.state and w.UI.state.splashing and w.UI.EndSplash then w.UI.EndSplash() end
 				if type(w.UI.RefreshNow) == "function" then w.UI.RefreshNow() end
 				local s = w.UI.state and w.UI.state.screens and w.UI.state.screens.confirm
-				if not (s and s.limitLink and s.limitLink:IsShown()) then return "limit link not shown" end
+				if not (s and s.request and s.request:IsShown()) then return "place page request button not shown" end
+				if not s.request.label:GetText():find("12g", 1, true) then return "the button does not say the cheapest fare" end
 				return true
 			end)
 		end,
@@ -302,9 +309,9 @@ function X.install(L, W)
 				{ key = "cal", name = "Cal", dest = "Ratchet", price = 15000, state = "open", team = 3 },
 			}
 		end
-		w.Usual = function() return { dest = "Orgrimmar", driverKey = "vex" } end
+		w.Usual = function() return { dest = "Orgrimmar", driverKey = "vex", count = 3 } end
 	end)
-	-- (2.7.0) the Stowaways chip beside "Where to?": the day's spots, what is picked up and where the rider stands are stubbed
+	-- (2.7.0) the Stowaways on "Where to?" (3.0.0: at the bottom, no chip beside the name): the day's spots, what is picked up and where the rider stands are stubbed
 	-- for the shot (the walk shows a screen without the tour's own stubs, so these are put back by the scene's own restore,
 	-- and by the next Where to? screen when no restore ran): the three things the chip says besides one out
 	local function chipScene(id, title, slots, here)
@@ -345,7 +352,7 @@ function X.install(L, W)
 				{ key = "lux", name = "Lux", dest = "Booty Bay", price = 20000, state = "open", team = 3 },
 			}
 		end
-		w.Usual = function() return { dest = "Feathermoon Stronghold", driverKey = "vex" } end
+		w.Usual = function() return { dest = "Feathermoon Stronghold", driverKey = "vex", count = 3 } end
 	end)
 
 	return added

@@ -85,7 +85,7 @@ end)
 test("locale k uimisc: slash command lines (UI/Commands.lua) are whole sentences in the client's language", function()
 	local w = T.newWorld()
 	local W = germanClient(w).W
-	local out = said(W, "price 50s")
+	local out = said(W, "price 1g")
 	ok(out:find("[de] Your price is now ", 1, true), "German price line: " .. out)
 	out = said(W, "updates on")
 	ok(out:find("[de] Update notes: on.", 1, true), "German update notes line: " .. out)
@@ -97,7 +97,7 @@ test("locale k uimisc: slash command lines (UI/Commands.lua) are whole sentences
 	T.clean(w)
 	local w2 = T.newWorld()
 	local e = englishClient(w2).W
-	out = said(e, "price 50s")
+	out = said(e, "price 1g")
 	ok(out:find("Your price is now ", 1, true) and not out:find("[de]", 1, true), "English price line: " .. out)
 	eq(said(e, "updates on"), "Update notes: on.", "English update notes")
 	eq(said(e, "updates off"), "Update notes: off.", "English update notes off")

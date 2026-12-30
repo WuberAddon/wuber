@@ -217,7 +217,7 @@ end
 function B.arrows(W)
 	local out, win = {}, winOf(W)
 	local function walk(f, depth)
-		if depth > 12 then return end
+		if depth > 40 then return end
 		for _, c in ipairs(many(f, "GetChildren")) do
 			-- (the flag T.RoundButton sets; the real client's GetTexture() is a file id, so the path is the fallback)
 			local g = type(c) == "table" and rawget(c, "glyph") or nil
@@ -526,6 +526,8 @@ function B.clickScreen(W, screenId, entries)
 				local win = winOf(W)
 				local ctx = { width0 = num(m(win, "GetWidth")) }
 				local okClick, err = pcall(f.Click, f)
+				-- (3.0.0) a driver page draws what a click changed in the next frame: drawn now, then read
+				if type(W.Driver) == "table" and fn(W.Driver, "RefreshNow") then pcall(W.Driver.RefreshNow) end
 				ctx.texts = plainTexts(W)
 				local got = type(entry.expect) == "function" and entry.expect(W, ctx) or "the allow list has no expectation for it"
 				if entry.undo then pcall(f.Click, f) end

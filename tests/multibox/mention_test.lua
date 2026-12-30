@@ -16,6 +16,11 @@ end
 
 local function qTotal(w) return #w:messages("Q", nil, "WHISPER") end
 
+-- (3.0.0) without the question whether another window of the crew is listed (Drive.Net, crewmates): it goes to the own windows only
+local function qStrangers(w)
+	return qTotal(w) - qTo(w, ANITA) - qTo(w, ANA) - qTo(w, BEA)
+end
+
 local function say(w, who, text)
 	if not w:player(who) then w:addBot(who, { spot = "Ratchet", acceptsInvites = false, faction = "Horde" }) end
 	w:chatFrom(who, text or "does anyone use wuber?", "CHANNEL", "Trade", "Horde")
@@ -75,13 +80,15 @@ end)
 
 test("multibox mention: an own character or a crew member who says wuber is never pinged", function()
 	local w, cs = crewWindows({ ANITA, ANA, BEA })
-	local before = qTotal(w)
+	w:group({ ANITA, ANA, BEA }) -- (3.0.0: a crew's Warlock without a group asks the crew who of it is listed)
+	w:advance(30)
+	local before, own = qTotal(w), qTo(w, ANA) + qTo(w, BEA) + qTo(w, ANITA)
 	say(w, ANA)
 	say(w, BEA)
 	say(w, ANITA)
 	w:advance(60)
 	eq(qTotal(w), before, "no Q to any own window")
-	eq(qTo(w, ANA) + qTo(w, BEA) + qTo(w, ANITA), 0, "none addressed to an own name")
+	eq(qTo(w, ANA) + qTo(w, BEA) + qTo(w, ANITA), own, "none addressed to an own name")
 	T.clean(w)
 end)
 
@@ -96,13 +103,14 @@ end)
 
 test("multibox mention: the hourly cap holds across three crew windows together", function()
 	local w = crewWindows({ ANITA, ANA, BEA })
-	local before = qTotal(w)
+	local before, own = qStrangers(w), qTotal(w) - qStrangers(w)
 	for i = 1, 40 do
 		say(w, "Stranger" .. string.char(64 + (i % 26) + 1) .. " Name" .. string.char(97 + (i % 26)) .. i)
 		w:advance(11)
 	end
 	w:advance(60)
-	local sent = qTotal(w) - before
+	local sent = qStrangers(w) - before
+	ok(qTotal(w) - qStrangers(w) - own <= 14, "and few to the own windows (" .. qTotal(w) - qStrangers(w) - own .. ")")
 	ok(sent <= 12, "at most 12 mention Qs an hour across all own windows (" .. sent .. ")")
 	T.clean(w)
 end)

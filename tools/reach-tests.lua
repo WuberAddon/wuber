@@ -41,7 +41,10 @@ for w in (runText:match("NOT_AUTO = (%b{})") or ""):gmatch("([%w_]+) = true") do
 local tests = {}
 for _, p in ipairs(tree) do
 	local part = p:match("^tests/([%w_/]+)%.lua$")
-	if part then
+	local feature, name = p:match("^Wuber/Features/([%w_]+)/tests/([%w_]+_test)%.lua$") -- (a feature's own tests: docs/FEATURES.md)
+	if feature then
+		tests[#tests + 1] = { part = "features/" .. feature .. "/" .. name, text = slurp(p) or "" }
+	elseif part then
 		local folder = part:match("^([%w_]+)/[%w_]+_test$")
 		if (folder and not notAuto[folder]) or runText:find('"' .. part .. '"', 1, true) then
 			tests[#tests + 1] = { part = part, text = slurp(p) or "" }
@@ -98,7 +101,7 @@ local function reach(name, level, text)
 end
 local code, blocks = {}, {} -- every Lua file of the addon and the Lab
 for _, p in ipairs(tree) do
-	if (p:match("^Wuber/.*%.lua$") and not p:match("^Wuber/Locales/")) or p:match("^lab/.*%.lua$") then
+	if (p:match("^Wuber/.*%.lua$") and not p:match("^Wuber/Locales/") and not p:match("^Wuber/Features/[^/]+/tests/")) or p:match("^lab/.*%.lua$") then
 		code[p] = slurp(p) or ""
 		blocks[p] = blocksOf(code[p])
 	end

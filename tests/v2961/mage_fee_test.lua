@@ -1,6 +1,6 @@
 -- 2.9.9, Wuber Eats: an order asks at most the fee the buyer could read. A fee that has only just risen under the player's hand
--- orders nothing: the sheet says so and shows the new one, and the next press orders at it. "Order again" says no fee, so it
--- stands for the one just paid; a dearer one is told first, and is then on the button.
+-- orders nothing: the sheet says so and shows the new one, and the next press orders at it. "Order again" begins with the fee
+-- just paid; a dearer one is told first. (3.0.0: its button always says the fee of now, so a dearer one that has stood there counts.)
 -- Loaded by tests/run.lua with its helper table T; lua tests/run.lua "2961 mage fee"
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
@@ -93,10 +93,11 @@ test("2961 mage fee: another Mage the buyer picks, dearer than the first, takes 
 	sh.goBack()
 	c.W.Eats.RefreshCard()
 	local row
-	for i, m in ipairs(sh.shownMages) do if m.key == c.W.Key(OTHER) then row = sh.rows[i] end end
+	for i, m in ipairs(sh.shownMages) do if m.id == c.W.Key(OTHER) then row = sh.rows[i] end end
 	c.b:clickOn(row)
 	if sh.total() == 0 then c.b:clickOn(sh.addWater) end
 	ok(c.label():find("90s", 1, true), "setup: the other Mage's sheet: " .. c.label())
+	c.w:advance(0.5) -- (3.0.0: sooner it is the second press of a double-click on the name)
 	c.press()
 	eq(c.live(), 9000, "ordered")
 	T.clean(c.w)
@@ -124,10 +125,11 @@ local function served()
 	m:setBag(5349, 20)
 	function c.fee(copper)
 		m.W.Eats.SetFee(copper)
-		w:advance(35)
-		b.W.Eats.RefreshCard()
-		for _, x in ipairs(b.W.Eats.Couriers()) do if x.key == b.W.Key(MAGE) then return eq(x.fee, copper, "setup: her fee is heard") end end
-		error("setup: the Mage is not listed")
+		for _ = 1, 700 do -- (3.0.0: up to the moment it is heard; the button says it from then on)
+			for _, x in ipairs(b.W.Eats.Couriers()) do if x.key == b.W.Key(MAGE) and x.fee == copper then return b.W.Eats.RefreshCard() end end
+			w:advance(0.05)
+		end
+		error("setup: her fee is not heard")
 	end
 	function c.press() b:clickOn(c.again) w:advance(0.05) end
 	function c.live()
@@ -157,6 +159,15 @@ test("2961 mage fee: Order again when her fee has gone up: told first, then on t
 	c.w:advance(0.7)
 	c.press()
 	eq(c.live(), c.paid + 90000, "the next press orders")
+	T.clean(c.w)
+end)
+
+test("2961 mage fee: Order again when the dearer fee has been on the button long enough to be read orders at the first press (3.0.0)", function()
+	local c = served()
+	c.fee(c.paid + 90000)
+	c.w:advance(READ)
+	c.press()
+	eq(c.live(), c.paid + 90000, "ordered")
 	T.clean(c.w)
 end)
 

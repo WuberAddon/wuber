@@ -137,6 +137,11 @@ a.card:hover::after{background-position:-20% 0}
 .duo{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:start}
 .duo-shots{display:flex;gap:16px;justify-content:center;margin-top:26px}
 .duo-shots .shot{width:min(220px,46%)}
+.looks{margin:0 0 34px}
+.looks picture,.looks img{display:block}
+.looks picture img{width:100%;height:auto}
+.looks .duo-shots{margin-top:34px;gap:40px}
+.looks .duo-shots .shot{width:min(260px,44%)}
 /* dispatch preview */
 .dispatch-row{display:grid;grid-template-columns:minmax(0,1fr) 240px;gap:32px;align-items:start}
 .dispatch{display:grid;grid-template-columns:1.15fr .85fr;gap:24px;align-items:start}
@@ -299,8 +304,8 @@ details.faq>div{padding:0 18px 6px;color:#d6d3e4}
 @keyframes portal-turn{to{transform:rotate(1turn)}}
 @keyframes portal-pulse{0%,100%{opacity:.5;transform:scale(.95)}50%{opacity:1;transform:scale(1.05)}}
 @keyframes crest-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
-/* Download and Discord: a portal ripple opens round the button on hover and focus */
-a.btn[href*="curseforge"]:hover,a.btn[href*="curseforge"]:focus-visible,a.btn[href*="discord"]:hover,a.btn[href*="discord"]:focus-visible{animation:btn-portal .7s var(--ease)}
+/* Download: a portal ripple opens round the button on hover and focus */
+a.btn[href*="curseforge"]:hover,a.btn[href*="curseforge"]:focus-visible{animation:btn-portal .7s var(--ease)}
 @keyframes btn-portal{0%{box-shadow:0 0 0 0 rgba(205,125,245,.75),0 0 0 0 rgba(136,63,218,0)}55%{box-shadow:0 0 0 5px rgba(136,63,218,.4),0 0 20px 4px rgba(205,125,245,.35)}100%{box-shadow:0 0 0 11px rgba(136,63,218,0),0 0 26px 6px rgba(164,232,92,0)}}
 @media (max-width:900px){
   .duo,.dispatch,.dispatch-row,.dispatch-row .dispatch,.grid-2,.plan,.rows,.prose .split{grid-template-columns:1fr}

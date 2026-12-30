@@ -170,7 +170,7 @@ return function(Hunt)
 			local s = SR.Split({ { cont = 1, to = 2, kind = "boat", pts = { 20, 40, 100, 40 } } }, 1)
 			local drawn = SR.Draw(parent, SR.Arrow(s, 80))
 			SR.Hide(drawn)
-			if (drawn.home and drawn.home:IsShown()) or (drawn.line and drawn.line:IsShown()) or (drawn.label and drawn.label:IsShown()) then
+			if (drawn.home and drawn.home:IsVisible()) or (drawn.line and drawn.line:IsVisible()) or (drawn.label and drawn.label:IsVisible()) then
 				ctx:fail("SeaRoute.Hide left pieces of the arrow shown.", "")
 			end
 		end,

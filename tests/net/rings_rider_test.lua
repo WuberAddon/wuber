@@ -385,18 +385,24 @@ end)
 -- W.GlowDriverRow reads it for the pay card's GLOW UP forecast; FX/Nameplates.lua GL.anyLit (two lines: is anybody lit, to run the
 -- sweep at all), GL.try and the sweep (a driver who just rose: the tier-up burst, and its glowRoseAt mark cleared). A told row may
 -- light the picture: shown only, never a toast, save, send, count, auto-pick, booking or payment change.)
-local READERS = { ["UI/Driver/Demand.lua"] = 1, ["UI/Driver/Reach.lua"] = 1, ["UI/Moments.lua"] = 1, ["UI/Stow/Card.lua"] = 2, ["Drive/AutoLines.lua"] = 1, ["Drive/AutoReply.lua"] = 2, ["Drive/Book.lua"] = 1, ["Drive/Leads.lua"] = 1, ["Drive/Log.lua"] = 1, ["Drive/Queue.lua"] = 1, ["FX/Nameplates.lua"] = 6, ["Net/Base.lua"] = 3, ["Net/Beacons.lua"] = 17, ["Net/Bounty.lua"] = 1, ["Net/BusyZones.lua"] = 1, ["Net/Clickers.lua"] = 1, ["Net/Discovery.lua"] = 14, ["Net/DriverList.lua"] = 8, ["Net/Explore.lua"] = 2, ["Net/Favourites.lua"] = 8, ["Net/Flights.lua"] = 8, ["Net/ForYou.lua"] = 4, ["Net/GroupFinder.lua"] = 1, ["Net/ChannelSlots.lua"] = 2, ["Net/Heard.lua"] = 3, ["Net/Inbox.lua"] = 4, ["Net/Outreach.lua"] = 7, ["Net/Provider.lua"] = 1, ["Net/Rides.lua"] = 8, ["UI/Bug.lua"] = 2, ["UI/Commands.lua"] = 1, ["UI/Driver/Sheets.lua"] = 1, ["UI/Kit.lua"] = 7, ["UI/Map/Base.lua"] = 6, ["UI/Minimap.lua"] = 1, ["UI/Rider/Home.lua"] = 2, ["UI/Rider/ListBar.lua"] = 3, ["UI/Rider/ScrollHop.lua"] = 5, ["UI/Secure.lua"] = 3, ["UI/Settings/Rows.lua"] = 1, ["UI/Window.lua"] = 1 }
-
--- (2.9.0, UI/Bird.lua the realm type question: W.DriversSorted only asks whether anybody is listed, to leave the question
--- for later; a told row counts, as it only means no card: never a toast, save, send, count, auto-pick or booking. Its own
--- line, so two changes that each add a reader do not meet on the one long line above.)
-READERS["UI/Bird.lua"] = 1
-
+-- (2.9.0, UI/InFlight.lua the realm type question: W.DriversSorted only asks whether anybody is listed, to leave the question
+-- for later; a told row counts, as it only means no card: never a toast, save, send, count, auto-pick or booking.)
+-- (UI/Rider/Confirm.lua updateWhere: Ride home's "Where to?" was in Home.lua; it leaves told rows out)
 -- (2.9.2, Places right now: Net/DriverList.lua quickSignature + PlaceSummary and UI/Driver/Demand.lua W.DriverList read W.drivers
 -- for the calm read-only view only: never a toast, save, send, count, auto-pick or booking.)
 -- (2.9.5: PlaceSummary asks whether my OWN key is in the table, so my own beacon is not counted twice; no other row is used)
-READERS["Net/DriverList.lua"] = 11
-READERS["UI/Driver/Demand.lua"] = 2
+-- The list itself is tests/net/driver-readers.txt, one reader a line, so that two changes that each add a reader do not clash
+-- (tools/v3/merge_lists.py). A new reader says there, in a few words, what it does with a told row.
+local READERS, UNSAID = {}, {}
+for line in (assert(R.readFile(T.dir .. "/net/driver-readers.txt")) .. "\n"):gmatch("([^\n]*)\n") do
+	local rel, n, why = line:match("^([^#\t]+)\t(%d+)\t?([^\t]*)$")
+	if rel then
+		READERS[rel] = tonumber(n)
+		if not why:find("%S+%s+%S+") then UNSAID[#UNSAID + 1] = rel end
+	end
+end
+
+-- (the cut for 3.0: the driver's own note rows, which take W.DriverList.CleanNote and no row of the table, went from Rows.lua to Pages.lua)
 
 -- (2.9.6, Net/Vig.lua: the question for a VIG proof is a send: it skips told rows. Its other line only moves a row between the
 -- listed and the hidden ones, where W.IsHidden says. Net/Beacons.lua W.HeardDriver, one line for what five files asked by
@@ -407,6 +413,10 @@ READERS["UI/Driver/Demand.lua"] = 2
 -- (Net/Beacons.lua hourLook: takes the WUBER HOUR mark off every row when the hour is over; a told row never has one: nothing is
 -- sent, saved, counted, picked or booked.)
 READERS["Net/Vig.lua"] = 3
+-- (2.9.15, Net/Vig.lua TransportMod.proofWanted, one line: whether a question that goes to this driver anyway also asks for their VIG
+-- proof. A told row is left out: only somebody with the driver's own word is told so in field 11. The question goes either
+-- way; nothing is saved, picked or booked.)
+READERS["Net/Vig.lua"] = READERS["Net/Vig.lua"] + 1
 -- (Net/Beacons.lua, SETTINGS "ruleset": the player picked the realm type, and the rows whose driver said another one with their own
 -- word go; a told row has no such word and stays until its driver is heard: nothing is saved, sent or counted from it)
 -- (the same place, a wrong pick put right: a row with no word of its own gets the new type, a told row too, whose type is always
@@ -455,31 +465,17 @@ READERS["Net/Beacons.lua"] = READERS["Net/Beacons.lua"] + 1
 -- a told row never counts.
 READERS["Net/ChannelScale.lua"] = 7
 
--- (2.9.14, whom my whispers get to. Net/Beacons.lua, two lines: the rows whose question is still to go, and the rows to ask after a
--- heard driver bounced: a told row is left out of both, it is asked at a turn as before. Net/Rides.lua, one line: the row a bounce
--- takes off the list: a told one is remembered as not reached and says nothing about the others. No toast, save, count, auto-pick or booking.)
-READERS["Net/Beacons.lua"] = READERS["Net/Beacons.lua"] + 2
-READERS["Net/Rides.lua"] = READERS["Net/Rides.lua"] + 1
-
--- (2.9.15, the one way onto the list, Mod.list. Net/Beacons.lua, one line: whether the list is empty when a told driver starts to
--- wait for a question, so that the screen says so. Net/Favourites.lua, one line less: a driver shown again goes that way too.)
-READERS["Net/Beacons.lua"] = READERS["Net/Beacons.lua"] + 1
-READERS["Net/Favourites.lua"] = READERS["Net/Favourites.lua"] - 1
-
 -- (2.9.21, the order of the questions that wait in the outbox, Mod.toldFirst. Net/Beacons.lua, one line: a question to somebody who is
 -- listed keeps its place, a told row like any other. It sends, saves and counts nothing.)
 READERS["Net/Beacons.lua"] = READERS["Net/Beacons.lua"] + 1
 
--- (2.9.23, Net/Beacons.lua Mod.namesake: whether a beacon of a listed name is another server's player: it passes over a told row, whose
+-- (3.0.0, Net/Beacons.lua Mod.namesake: whether a beacon of a listed name is another server's player: it passes over a told row, whose
 -- driver said nothing yet, and reads the one row it was given: nothing is sent, saved, counted, picked or booked by it.)
 READERS["Net/Beacons.lua"] = READERS["Net/Beacons.lua"] + 1
 
--- (2.9.31, how far a driver is for a rider of the same zone. Net/Rides.lua, two lines: whether an open driver at a place is far from me: told
--- rows are passed over; and the spot of the driver of my own ride. It only says whether I am there already: nothing is sent, counted or picked.)
-READERS["Net/Rides.lua"] = READERS["Net/Rides.lua"] + 2
--- (2.9.31, whether the driver of my own cancelled ride has a Wuber that knows a declined summon. Net/Rides.lua, one line: a told row is no
--- answer, the rider stays in the group as before. Nothing is saved, sent, counted or picked from it.)
-READERS["Net/Rides.lua"] = READERS["Net/Rides.lua"] + 1
+-- (3.0.0, Net/Discovery.lua Mod.placePicked: whom to ask once more at a place picked. A told row's driver is asked too, one plain question
+-- inside the usual cap, as nobody heard them say so themselves; nothing is taken from the row, saved, counted, picked or booked.)
+READERS["Net/Discovery.lua"] = READERS["Net/Discovery.lua"] + 1
 
 test("rings rider: the readers of the driver table are the ones decided on: a new reader must be judged against a told row", function()
 	local files, root = R.wuberFiles()
@@ -507,8 +503,9 @@ test("rings rider: the readers of the driver table are the ones decided on: a ne
 	for rel, n in pairs(READERS) do
 		if not found[rel] then problems[#problems + 1] = rel .. ": decided " .. n .. ", found none" end
 	end
+	for _, rel in ipairs(UNSAID) do problems[#problems + 1] = rel .. ": tests/net/driver-readers.txt does not say what it does with a told row (third column)" end
 	table.sort(problems)
-	eq(table.concat(problems, "\n"), "", "a reader of the driver table appeared or went: decide whether it may act on a told row (a row from hearsay: no toast, save, send, count, auto-pick, booking), put it in the reader table of 06-rider-side.md, then update READERS here")
+	eq(table.concat(problems, "\n"), "", "a reader of the driver table appeared or went: decide whether it may act on a told row (a row from hearsay: no toast, save, send, count, auto-pick, booking), put it in the reader table of 06-rider-side.md, then update tests/net/driver-readers.txt")
 end)
 
 -- The expiry pass is one takeover line in W.ExpireDrivers (Net.Rings asks Net.RingRider for a told row's life first): a row nobody

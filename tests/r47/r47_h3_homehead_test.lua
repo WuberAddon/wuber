@@ -1,7 +1,8 @@
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
--- r47 H3 (REV-r47-1): the Home search heading "Drivers to <place>" and its count "N open · M online" share one line.
+-- r47 H3 (REV-r47-1): the Home search heading "Drivers to <place>" and its count "N open · M online" shared one line. From 3.0.0 the
+-- count has a line of its own under the heading: on one line they must not run into each other, on two the one ends before the other begins.
 test("r47 h3: the Home heading for the longest place stops short of its count", function()
 	local w = dofile(T.dir .. "/lib/rings_off.lua")(T)(T.newWorld())
 	local d = T.driver(w, T.ANITA, { spot = "Ratchet", faction = "Alliance" })
@@ -23,7 +24,9 @@ test("r47 h3: the Home heading for the longest place stops short of its count", 
 	ok(head:GetText() == "Drivers to Feathermoon Stronghold", "heading is [" .. tostring(head:GetText()) .. "]")
 	local headRight = hl + math.min(hw, head:GetWidth() > 0 and head:GetWidth() or hw)
 	local countLeft = cr - cw
-	ok(headRight <= countLeft + 0.5, string.format("the heading ends at %.0f but its count starts at %.0f (they overlap by %.0f px; heading width %.0f, text %.0f)",
+	local under = count:GetTop() <= head:GetBottom() + 0.5
+	eq(T.H.truncation(head), nil, "the heading is whole")
+	ok(under or headRight <= countLeft + 0.5, string.format("the heading ends at %.0f but its count starts at %.0f (they overlap by %.0f px; heading width %.0f, text %.0f)",
 		headRight, countLeft, headRight - countLeft, head:GetWidth(), hw))
 	T.clean(w)
 end)

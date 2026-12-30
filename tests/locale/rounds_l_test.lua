@@ -3,7 +3,7 @@
 -- pack, the saved test switch on) and checks the layout follows the text; an English client keeps its old numbers.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
-local test, eq, ok = T.test, T.eq, T.ok
+local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
 local function plain(t) return (tostring(t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 
@@ -29,7 +29,7 @@ local function offsetY(f) return (select(5, f:GetPoint(1))) end
 ---------------------------------------------------------------------------
 -- 1. Confirm: a headline wrapped to two lines pushes the sheet's blocks down by a whole line
 ---------------------------------------------------------------------------
-local function confirmProbe(loc)
+local function confirmProbe(loc, place)
 	local w = T.newWorld()
 	local c = client(w, T.TESTCHAR, "MAGE", loc)
 	local W = c.W
@@ -38,36 +38,34 @@ local function confirmProbe(loc)
 	w:advance(3)
 	local key = "Mia Runner-Test"
 	W.drivers = W.drivers or {}
-	W.drivers[key] = { name = "Mia Runner", key = key, dest = "Undercity", price = 5000, state = "open", team = 3, service = "Mia's Rides", heard = c.env.GetTime() }
+	W.drivers[key] = { name = "Mia Runner", key = key, dest = place or "Undercity", price = 5000, state = "open", team = 3, service = "Mia's Rides", heard = c.env.GetTime() }
 	UI.Show("confirm", key)
 	w:advance(1)
 	local s = K.ui.screens.confirm
-	local hl = s.card.headline
-	local top = -offsetY(s.card.row)
-	for _, f in ipairs({ s.dial, s.dialSimple, s.saved }) do
-		if f:IsShown() then top = math.min(top, -offsetY(f)) end
-	end
+	-- (3.0.0: the headline is the title in the page's column, and the first block under it is the driver)
+	local hl, H = s.title, T.H
 	local px = hl.wuberPx or 22
-	local out = { text = plain(hl:GetText()), wrapped = hl.wuberWrapped or false, px = px, blockTop = top,
-		bottom = 28 + (hl.wuberWrapped and (2 * W.Theme.DrawnSize(px) + W.Theme.Spacing(px)) or W.Theme.DrawnSize(px)) }
+	local lines = math.floor(hl:GetStringHeight() / W.Theme.DrawnSize(px) + 0.5)
+	local title, card = H.rect(hl), H.rect(s.card)
+	local out = { text = plain(hl:GetText()), wrapped = lines > 1, blockTop = card.b + card.h, bottom = title.b + title.h - hl:GetStringHeight(), whole = not hl:IsTruncated() }
 	T.clean(w)
 	return out
 end
 
-test("rounds l 1: the Confirm sheet's first block starts under a headline wrapped to two lines", function()
+test("rounds l 1: the Confirm sheet's first block starts under a headline wrapped to two lines", function() dofile(T.dir .. "/v3_riderparts/realwords.lua")(T, function() -- (the words wrap as in the game)
 	local en = confirmProbe(nil)
 	eq(en.text, "Summon to Undercity", "English: the headline")
 	eq(en.wrapped, false, "English: one line")
-	eq(en.blockTop, 54, "English: the first block (the dial) at 54, as before")
+	ok(en.blockTop <= en.bottom + 0.5, "English: the first block (the driver) starts under it")
 	for _, loc in ipairs({ "deDE", "frFR" }) do
-		local p = confirmProbe(loc)
+		local p = confirmProbe(loc, "Stranglethorn Vale") -- (Undercity fits on one line now)
 		eq(p.wrapped, true, loc .. ": the headline wraps (" .. p.text .. ")")
-		ok(p.blockTop >= p.bottom, loc .. ": the first block (" .. p.blockTop .. ") starts under the headline's second line (" .. p.bottom .. ")")
+		ok(p.whole and p.blockTop <= p.bottom + 0.5, loc .. ": the first block (" .. p.blockTop .. ") starts under the headline's second line (" .. p.bottom .. ")")
 	end
-end)
+end) end)
 
 ---------------------------------------------------------------------------
--- 2. the ride's step words keep a gap between them
+-- 2. the ride's five steps (3.0.0: short marks, their words are in the tooltip) and the big words over them
 ---------------------------------------------------------------------------
 local function stepsProbe(loc)
 	local w = T.newWorld()
@@ -78,27 +76,27 @@ local function stepsProbe(loc)
 	W.UI.Toggle(true)
 	w:advance(3)
 	local s = W.UI.state.screens.found
-	ok(s and s.nodes and #s.nodes == 5, "the five steps are built")
-	local out = {}
-	for i, n in ipairs(s.nodes) do
-		local nx = select(4, n:GetPoint(1))
-		local dx = select(4, n.label:GetPoint(1))
-		local wd = W.Theme.MeasureText(n.label:GetText(), "caption", "medium") * 1.06
-		out[i] = { dx = dx, l = nx + dx - wd / 2, r = nx + dx + wd / 2, text = plain(n.label:GetText()) }
+	ok(s and #s.steps == 5, "the five steps are built")
+	local out = { marks = {}, at = s.data.at, words = s.data.steps }
+	for i, m in ipairs(s.steps) do out.marks[i] = { l = m:GetLeft(), r = m:GetRight() } end
+	local win = W.UI.state.win
+	out.l, out.r = win:GetLeft(), win:GetRight()
+	for _, fs in ipairs({ s.title, s.sub }) do
+		ok(fs:GetLeft() >= out.l and fs:GetRight() <= out.r, tostring(loc) .. ": inside the window: " .. plain(fs:GetText()))
+		ok(not fs:IsTruncated(), tostring(loc) .. ": whole: " .. plain(fs:GetText()))
 	end
 	T.clean(w)
 	return out
 end
 
-test("rounds l 2: the ride's step words keep a gap between them and stay inside the window", function()
+test("rounds l 2: the ride's steps are five marks with a gap between them inside the window, and their words are in the player's language", function()
 	local en = stepsProbe(nil)
-	for i, p in ipairs(en) do eq(p.dx, 0, "English: step " .. i .. " (" .. p.text .. ") sits under its node, as before") end
-	for _, loc in ipairs({ "deDE", "ruRU" }) do
-		local p = stepsProbe(loc)
-		ok(p[1].l >= 3, loc .. ": the first word is inside the window")
-		for i = 2, #p do
-			ok(p[i].l - p[i - 1].r >= 8, loc .. ": " .. p[i - 1].text .. " and " .. p[i].text .. " keep a gap (" .. (p[i].l - p[i - 1].r) .. ")")
-		end
+	for _, loc in ipairs({ "enUS", "deDE", "ruRU" }) do
+		local p = loc == "enUS" and en or stepsProbe(loc)
+		eq(#p.words, 5, loc .. ": five words for the tooltip")
+		ok(p.marks[1].l >= p.l + 3 and p.marks[5].r <= p.r - 3, loc .. ": inside the window")
+		for n = 2, 5 do ok(p.marks[n].l - p.marks[n - 1].r >= 3, loc .. ": marks " .. (n - 1) .. " and " .. n .. " keep a gap") end
+		if loc ~= "enUS" then ok(p.words[p.at] ~= en.words[en.at], loc .. ": translated: " .. tostring(p.words[p.at])) end
 	end
 end)
 
@@ -116,14 +114,15 @@ local function medalsProbe(loc, narrow)
 	W.UI.SelectTab("Trips")
 	w:advance(1)
 	local tr = W.Mod("UI.Rider.Trips").view()
-	local out = { wide = tr.wide or false, cols = tr.cols, cells = {} }
+	local out = { wide = tr.wide or false, cols = 0, cells = {} }
 	for _, c in ipairs(tr.cells) do
-		if c.m then
+		if c.m and c:IsShown() then -- (3.0.0: two rows of them in the narrow page)
 			local words = 0
 			for word in plain(c.name:GetText()):gmatch("%S+") do
 				words = math.max(words, W.Theme.MeasureText(word, "caption", "medium") * 1.06)
 			end
-			out.cells[#out.cells + 1] = { text = plain(c.name:GetText()), word = words, room = c.name:GetWidth(), x = select(4, c:GetPoint(1)), w = c:GetWidth() }
+			out.cells[#out.cells + 1] = { text = plain(c.name:GetText()), word = words, room = c.name:GetWidth(), x = c:GetLeft() / H.effScale(c), w = c:GetWidth() }
+			if math.abs(c:GetTop() - tr.cells[1]:GetTop()) < 0.5 then out.cols = out.cols + 1 end
 		end
 	end
 	T.clean(w)
@@ -139,7 +138,7 @@ test("rounds l 3: a milestone's name is never cut in another language, folded an
 		ok((en.cols or 0) >= 2 and (en.cols or 0) <= (narrow and 4 or 3) + 1, "English " .. tag .. ": the columns (" .. tostring(en.cols) .. ")")
 		for _, c in ipairs(en.cells) do
 			ok(c.word <= c.room, "English " .. tag .. ": the longest word of " .. c.text .. " (" .. math.floor(c.word) .. ") fits its name's width (" .. c.room .. ")")
-			eq(c.room, c.w - 6, "English " .. tag .. ": a name's width is its cell less 6 (" .. c.text .. ")")
+			ok(c.room <= c.w + 0.5, "English " .. tag .. ": a name stays in its cell (" .. c.text .. ")")
 		end
 		for _, loc in ipairs({ "deDE", "esES", "ruRU" }) do
 			local p = medalsProbe(loc, narrow)
@@ -188,9 +187,9 @@ local function summaryProbe(loc)
 	local text = plain(head:GetText())
 	local px = head.wuberPx or 17
 	local right = head.wuberWrapped and head:GetRight() or (head:GetLeft() + W.Theme.MeasureText(text, px, "bold") * 1.06)
-	local lines = head.wuberWrapped and 2 or 1
-	local out = { text = text, width = head:GetWidth(), right = right, foldLeft = fold:GetLeft(), wrapped = head.wuberWrapped or false,
-		headBottom = 22 + lines * W.Theme.DrawnSize(px) + (lines - 1) * W.Theme.Spacing(px), rowTop = -select(5, sum.rows[1]:GetPoint(1)) }
+	-- (3.0.0) the heading stands in the list's own card, under the header row: measured on the screen
+	local out = { text = text, room = head:GetWidth(), right = right, cardRight = sum.card:GetRight(), wrapped = head.wuberWrapped or false,
+		foldBottom = fold:GetBottom(), headTop = head:GetTop(), headBottom = head:GetTop() - W.Theme.TextHeight(head), rowTop = sum.rows[1]:GetTop() }
 	T.clean(w)
 	return out
 end
@@ -198,17 +197,16 @@ end
 test("rounds l 4: the unfolded Wrapped list's heading stays clear of the fold button and its rows start under it", function()
 	local en = summaryProbe(nil)
 	eq(en.text, "Your November in short", "English: the heading")
-	eq(en.width, 324 - 44, "English: its width, as before")
 	eq(en.wrapped, false, "English: one line")
-	eq(en.rowTop, 60, "English: the rows start at 60, as before")
-	ok(en.right <= en.foldLeft - 4, "English: clear of the fold button")
-	local de = summaryProbe("deDE")
-	ok(de.right <= de.foldLeft - 4, "German: the heading (" .. de.text .. ", right " .. math.floor(de.right) .. ") ends before the fold button (" .. math.floor(de.foldLeft) .. ")")
-	ok(de.rowTop >= de.headBottom + 4, "German: the rows (" .. de.rowTop .. ") start under the heading (" .. de.headBottom .. ")")
+	for _, x in ipairs({ en, summaryProbe("deDE"), summaryProbe("ruRU") }) do
+		ok(x.headTop <= x.foldBottom - 4, x.text .. ": under the fold button (" .. x.headTop .. ", " .. x.foldBottom .. ")")
+		ok(x.right <= x.cardRight - 4, x.text .. ": ends inside its card (" .. x.right .. ", " .. x.cardRight .. ")")
+		ok(x.rowTop <= x.headBottom - 4, x.text .. ": the rows (" .. x.rowTop .. ") start under the heading (" .. x.headBottom .. ")")
+	end
 end)
 
 ---------------------------------------------------------------------------
--- 6. Home: a heading wrapped to two lines ("Conductores conectados") pushes the list down
+-- 6. Home: the list starts under its heading and the line under that, however long they are ("Conductores conectados")
 ---------------------------------------------------------------------------
 local function homeProbe(loc)
 	local w = T.newWorld()
@@ -229,30 +227,32 @@ local function homeProbe(loc)
 	w:advance(1)
 	local s = W.Mod("UI.Kit").ui.screens.home
 	local h = s.header
-	local lines = h.wuberWrapped and 2 or 1
-	local px = h.wuberPx or 17
-	-- the top of the highest thing shown in the list (the list bar, a card), in the sheet's px
+	-- the top of the highest thing shown in the list (the list bar, a card), and the foot of the page's heading, from the page's top
+	local top = s.frame:GetTop()
 	local first
 	for _, c in ipairs({ s.content:GetChildren() }) do
 		if c:IsShown() and c:GetTop() then
-			local y = s.sheet:GetTop() - c:GetTop()
+			local y = top - c:GetTop()
 			if not first or y < first then first = y end
 		end
 	end
-	local out = { text = plain(h:GetText()), count = plain(s.count:GetText()), wrapped = h.wuberWrapped or false, listTop = s.listTop,
-		headBottom = 110 + lines * W.Theme.DrawnSize(px) + (lines - 1) * W.Theme.Spacing(px), listStart = first }
+	local foot = 0
+	for _, words in ipairs({ h, s.count }) do if H.visible(words) then foot = math.max(foot, top - words:GetBottom()) end end
+	local out = { text = plain(h:GetText()), count = plain(s.count:GetText()), headBottom = foot, listStart = first,
+		whole = H.truncation(h) == nil and H.truncation(s.count) == nil }
 	T.clean(w)
 	return out
 end
 
-test("rounds l 6: the Home list starts under its heading when the heading wraps to two lines", function()
+test("rounds l 6: the Home list starts under its heading, and the heading says its words whole (English, Spanish)", function()
 	local en = homeProbe(nil)
 	eq(en.text, "Drivers online", "English: the heading")
-	eq(en.wrapped, false, "English: one line")
-	ok(en.listStart >= en.headBottom, "English: the list starts under the heading")
+	ok(en.whole, "English: whole")
+	ok(en.listStart >= en.headBottom, "English: the list (" .. en.listStart .. ") starts under the heading (" .. en.headBottom .. ")")
 	local es = homeProbe("esES")
-	eq(es.wrapped, true, "Spanish: the heading wraps beside the count (" .. es.text .. " / " .. es.count .. ")")
-	ok(es.listStart >= es.headBottom + 4, "Spanish: the list (" .. es.listStart .. ") starts under the heading's second line (" .. es.headBottom .. ")")
+	eq(es.text, "Conductores conectados", "Spanish: the heading")
+	ok(es.whole, "Spanish: whole (" .. es.text .. " / " .. es.count .. ")")
+	ok(es.listStart >= es.headBottom, "Spanish: the list (" .. es.listStart .. ") starts under the heading (" .. es.headBottom .. ")")
 end)
 
 ---------------------------------------------------------------------------
@@ -285,7 +285,7 @@ test("rounds l 7: the folded Help title takes the lines it needs and the cards s
 	local en = helpProbe(nil)
 	eq(en.text, "How Wuber finds drivers", "English: the title")
 	eq(en.max, 2, "English: two lines at most, as before")
-	eq(en.clipTop, 48, "English: the cards start at 48, as before")
+	eq(en.clipTop, 52, "English: the cards start at 52, 4 under a title of two lines") -- (48 before 3.0.0: they touched)
 	for _, loc in ipairs({ "esES", "frFR" }) do
 		local p = helpProbe(loc)
 		ok(p.need > 2, loc .. ": the title needs more than two lines in its room (" .. p.text .. ", " .. p.need .. ")")
@@ -314,9 +314,9 @@ local function checkProbe(loc)
 	local res = W.UI.settings.results
 	local head = res.head
 	local text = plain(head:GetText())
-	local n = W.Theme.ParaLines(text, "caption", "bold", head:GetWidth())
+	local n = W.Theme.ParaLines(text, "body", "bold", head:GetWidth())
 	local first = res.lines[1]
-	local out = { text = text, lines = n, headBottom = 14 + n * W.Theme.DrawnSize("caption") + (n - 1) * W.Theme.Spacing("caption"),
+	local out = { text = text, lines = n, headBottom = 14 + n * W.Theme.DrawnSize("body") + (n - 1) * W.Theme.Spacing("body"),
 		firstTop = -select(5, first:GetPoint(1)) }
 	T.clean(w)
 	return out
@@ -325,7 +325,8 @@ end
 test("rounds l 8: Check my game's lines start under a head that takes three lines", function()
 	local en = checkProbe(nil)
 	ok(en.text:find("driver line needs a look", 1, true), "English: the head names the driver line (" .. en.text .. ")")
-	eq(en.firstTop, 44, "English: the first line at 44, as before")
+	eq(en.lines, 2, "English: the head takes two lines (3.0.0: it is as large as a row's title)")
+	ok(en.firstTop >= en.headBottom + 4 and en.firstTop <= en.headBottom + 16, "English: the first line (" .. en.firstTop .. ") right under them (" .. en.headBottom .. ")")
 	for _, loc in ipairs({ "frFR", "esES" }) do
 		local p = checkProbe(loc)
 		ok(p.lines >= 3, loc .. ": the head takes three lines (" .. p.text .. ")")

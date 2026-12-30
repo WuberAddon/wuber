@@ -12,11 +12,14 @@ local SPOT, FAR = "Undercity", "Orgrimmar"
 
 local function key(name) return (name:lower():gsub("[%s%-]+", " ")) end
 
--- yesterday's crew, as both characters saved it: Ana the captain (open, "Take the next rider" on, both summon), Bea hers
+-- (3.0.0) Bob and Cam say nothing: the captain's window tells the group once for them whose clickers they are, and its settings
+-- (Drive/Team.lua, silentLook). That is one CFG more after each of the captain's logins, and none later.
+local QUIET = 1
+
+-- yesterday's crew, as both characters saved it: Ana the captain (open, both summon), Bea hers
 local function savedCrew(me)
 	local captain = me == ANA
 	return { Wuber = {
-		drive = captain and { opts = { takeNextRider = true } } or nil,
 		chars = { [key(me)] = {
 			crew = {
 				{ name = captain and BEA or ANA, role = "lock", app = true },
@@ -96,17 +99,17 @@ test("crew settings: they go once, not with every hello, and not in the first se
 	local w, ana, bea, heard = captainLate()
 	local from = w.time
 	w:advance(10)
-	eq(heard.CFG, 1, "one CFG")
+	eq(heard.CFG, 1 + QUIET, "one CFG, and the one for the quiet clickers")
 	eq(heard.SVC, 1, "one SVC")
 	ok(heard.first.CFG - from >= 5, "not in the first 5 seconds (" .. (heard.first.CFG - from) .. ")")
 	w:advance(120)
 	ok(heard.HI >= 8, "she said hello again and again (" .. tostring(heard.HI) .. ")")
-	eq(heard.CFG, 1, "still one CFG two minutes later")
+	eq(heard.CFG, 1 + QUIET, "still the same two minutes later")
 	eq(heard.SVC, 1, "still one SVC")
 	eq(heard.BLK or heard.TPL, nil, "and no whole sync")
 	w:join(bea.player, w:player(DAN)) -- (a roster change is no new meeting)
 	w:advance(40)
-	eq(heard.CFG, 1, "a rider joining sends nothing more")
+	eq(heard.CFG, 1 + QUIET, "a rider joining sends nothing more")
 	knows(bea, ana, "two minutes later")
 	T.clean(w)
 end)
@@ -122,9 +125,9 @@ test("crew settings: the captain disconnects and comes back; she has what the ca
 	w:advance(20)
 	knows(bea, ana, "back after a disconnect")
 	eq(bea.W.Drive.char().price, 70000, "the captain's price")
-	eq(heard.CFG, before + 1, "once for the return")
+	eq(heard.CFG, before + 1 + QUIET, "once for the return")
 	w:advance(60)
-	eq(heard.CFG, before + 1, "and not again")
+	eq(heard.CFG, before + 1 + QUIET, "and not again")
 	T.clean(w)
 end)
 
@@ -133,7 +136,7 @@ test("crew settings: the captain is kicked and back within two minutes: what cha
 	w:advance(20)
 	w:leave(ANA, "removed")
 	w:advance(5)
-	ana.W.Drive.SetOpt("takeNextRider", false) -- (alone: nobody hears it)
+	ana.W.Drive.TakesNext = function() return false end -- stub: her Wuber is older than 3.0.0 and she switched it off (alone: nobody hears it)
 	w:advance(60)
 	eq(bea.W.Drive.TakesNext(), true, "she cannot know yet")
 	local cfg, svc = heard.CFG, heard.SVC
@@ -157,7 +160,7 @@ test("crew settings: both come back at the same time: she has them, from one syn
 	w:advance(20)
 	knows(bea, ana, "both back at once")
 	w:advance(60)
-	eq(heard.CFG, 1, "one CFG (the sync she asked for), none on top")
+	eq(heard.CFG, 1 + QUIET, "one CFG (the sync she asked for), none on top")
 	eq(heard.SVC, 1, "one SVC")
 	T.clean(w)
 end)
@@ -172,7 +175,7 @@ test("crew settings: a crew window that joins its captain gets the sync it asks 
 	w:join(ana.player, bea.player)
 	w:advance(60)
 	knows(bea, ana, "she came last")
-	eq(heard.CFG, 1, "one CFG")
+	eq(heard.CFG, 1 + QUIET, "one CFG")
 	eq(heard.SVC, 1, "one SVC")
 	T.clean(w)
 end)

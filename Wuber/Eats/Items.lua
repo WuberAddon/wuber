@@ -4,7 +4,7 @@
 --   until then), the stock counted from the bags, and the by-hand fallback (design U1): when no conjured id is ever found
 --   in the bags this session the Mage sets Water ready / Food ready by hand and the menu says "Ready now", never a count.
 --   Nothing about stock is ever saved (conjured items vanish after about 15 minutes logged out).
--- API: Eats.ITEMS, Eats.IsConjured, Eats.ItemName, Eats.Stock, Eats.SetReady, Eats.Ready, Eats.StockText, Eats.StockField,
+-- API: Eats.ITEMS, Eats.IsConjured, Eats.ItemName, Eats.ItemIcon, Eats.Stock, Eats.SetReady, Eats.Ready, Eats.StockText, Eats.StockField,
 --   Eats.RankOf, Eats.MinLevel, Eats.MyLevel, Eats.CanMake, Eats.RankChoices, Eats.BestRank
 -- Internals: KIND, KINDS, RANK, MIN_LEVEL, LEARN_LEVEL, CONJURE_SPELLS, BOOK_WAIT, BOOK_PROBE, names, minLevels, pending,
 --   ready, seen, lastTotal, loginAt, bookSig, itemCall, count, isMage, bookReadable, askBookAgain, heardInfo, heardBags
@@ -85,6 +85,20 @@ local function count(id)
 	n = ok and W.Plain(n) or nil
 	if type(n) ~= "number" or n <= 0 then return 0 end
 	return math.floor(n)
+end
+
+-- Eats.ItemIcon(id) -> the game's own picture of a conjured id ("w", "f": the plainest of its kind), nil when the game does not say
+local icons = {}
+function Eats.ItemIcon(id)
+	id = id == "w" and Eats.ITEMS.water[1] or id == "f" and Eats.ITEMS.food[1] or tonumber(id)
+	if not (id and KIND[id]) then return nil end
+	if icons[id] then return icons[id] end
+	local f = itemCall("GetItemIconByID")
+	local ok, v = false, nil
+	if f then ok, v = pcall(f, id) end
+	v = ok and W.Plain(v) or nil
+	if type(v) == "number" and v > 0 or type(v) == "string" and v ~= "" then icons[id] = v end
+	return icons[id]
 end
 
 -- Eats.ItemName(id) -> the game's name for a conjured id, else "Conjured water" / "Conjured food" (and the name is asked
@@ -302,10 +316,12 @@ W.OnLogin(function()
 	end)
 end)
 
-local function heardInfo(id)
+-- (3.0.0) known: false when the game has no such item. Asked again at once it would say so again, for ever.
+local function heardInfo(id, known)
 	id = tonumber(W.Plain(id))
 	if not (id and pending[id]) then return end
 	pending[id] = nil
+	if W.Plain(known) == false then return end
 	if Eats.ItemName(id) and names[id] then W.Fire("EATS", "stock") end
 end
 
@@ -320,5 +336,5 @@ local function heardBags()
 	end
 end
 
-W.On("GET_ITEM_INFO_RECEIVED", function(id) Eats.Safe("names", heardInfo, id) end)
+W.On("GET_ITEM_INFO_RECEIVED", function(id, known) Eats.Safe("names", heardInfo, id, known) end)
 W.On("BAG_UPDATE_DELAYED", function() Eats.Safe("bags", heardBags) end)

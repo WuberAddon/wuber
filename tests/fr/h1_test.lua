@@ -1,4 +1,4 @@
--- Fix round 2.4, group h1: ING-09 (step rings clear of their words), pay look keeps the rider dot, HUNT-138 (flight line wraps)
+-- Fix round 2.4, group h1: ING-09 (the steps clear of the words), the long welcome line, HUNT-138 (flight line wraps)
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
@@ -19,32 +19,27 @@ local function payScreen(extra)
 	return w, r, r.W.UI.state.screens.found
 end
 
-test("fr h1: the step rings stand clear of the words under them (ING-09)", function()
-	local w, r, s = payScreen()
-	for i, n in ipairs(s.nodes) do
-		local cy = (n:GetTop() + n:GetBottom()) / 2
-		local ringBottom = cy - 17 -- the pulse ring is 34 across
-		ok(n.label:GetTop() <= ringBottom + 0.01, "step " .. i .. ": words start " .. (ringBottom - n.label:GetTop()) .. " under the ring")
+test("fr h1: the step marks stand clear of the words over and under them (ING-09)", function()
+	local w, r, s = payScreen({ state = "accepted" })
+	ok(H.visible(s.steps) and #s.steps == 5, "the five steps show")
+	for _, part in ipairs({ s.sub, s.card, s.title }) do
+		ok(H.visible(part), "control: the words show")
+		ok(part:GetBottom() >= s.steps:GetTop() + 2 or part:GetTop() <= s.steps:GetBottom() - 2, "clear of: " .. tostring(part.wuberText or "the driver"))
 	end
 	T.clean(w)
 end)
 
-test("fr h1: pay look: the long welcome line wraps and the rider dot stays", function()
-	local w, r, s = payScreen()
-	ok(s.sub.wuberText:find("Welcome to Undercity", 1, true), "the line")
-	eq(s.map.me:GetAlpha(), 1, "the dot stays")
-	local rs, rm = H.rect(s.sub), H.rect(s.map.me)
-	ok(rs.l + rs.w <= rm.l + 0.5 or rs.b >= rm.b + rm.h - 0.5 or rm.b >= rs.b + rs.h - 0.5, "the words stay clear of the dot")
+test("fr h1: pay look: the long welcome line wraps, whole, and nothing stands on it", function()
+	local w, r, s = payScreen({ dest = "Feathermoon Stronghold", summoner = "Bea Jones" })
+	ok(s.sub.wuberText:find("Welcome to Feathermoon Stronghold", 1, true), "the line")
 	ok(H.truncation(s.sub, true) == nil, "nothing cut")
+	ok(s.sub:GetBottom() >= s.card:GetTop() and s.sub:GetTop() <= s.title:GetBottom() + 0.5, "between the title and the driver")
 	T.clean(w)
 end)
 
 test("fr h1: pay card: the flight line is whole, wrapped not cut (HUNT-138)", function()
 	local w, r, s = payScreen()
-	local fl = s.payCard and s.payCard.flight
-	if not fl then
-		for _, v in pairs(s) do if type(v) == "table" and v.flight and v.flight.wuberText then fl = v.flight end end
-	end
+	local fl = s.flight
 	ok(fl and fl:IsShown(), "the flight line shows")
 	ok(H.truncation(fl, true) == nil, "nothing cut: " .. tostring(fl and fl.wuberText))
 	T.clean(w)

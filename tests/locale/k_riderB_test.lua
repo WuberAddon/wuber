@@ -51,7 +51,7 @@ test("locale k riderB: Booking's verdicts fill the places of the pack's sentence
 	T.clean(w)
 end)
 
-test("locale k riderB: Cards' hot-drop line, usual summon and busy chip fill the places", function()
+test("locale k riderB: Cards' hot-drop line and busy chip fill the places", function()
 	local w, r = newRider()
 	local W = r.W
 	local M = W.Mod("UI.Rider.Cards")
@@ -61,9 +61,6 @@ test("locale k riderB: Cards' hot-drop line, usual summon and busy chip fill the
 	en, de = bothWays(W, { "The crew fought enemy players recently. You may land in a fight." }, function() return select(2, W.UI.DangerLine(2, nil, nil)) end)
 	eq(en, "The crew fought enemy players recently. You may land in a fight.", "English: crew, recently")
 	eq(de, "[de] The crew fought enemy players recently. You may land in a fight.", "German: crew, recently")
-	en, de = bothWays(W, { "about %d sec" }, function() return M.usualSummon({ state = "open", queue = 0, avgSummon = 45 }) end)
-	eq(en, "about 45 sec", "English: usual summon")
-	eq(de, "[de] about 45 sec", "German: usual summon")
 	en, de = bothWays(W, { "Busy · %s waiting" }, function() return (M.chipFor({ state = "busy", queue = 3 })) end)
 	eq(en, "Busy · 3 waiting", "English: busy chip")
 	eq(de, "[de] Busy · 3 waiting", "German: busy chip")
@@ -78,8 +75,8 @@ test("locale k riderB: Cards' toasts name the driver through the pack's sentence
 	local W = r.W
 	local got
 	W.UI.Toast = function(msg) got = msg end
-	local en, de = bothWays(W, { "%s is hidden. Show them again in Settings." }, function() W.UI.HideDriver("mia runner", "Mia Runner") return got end)
-	ok(en and en:find(" is hidden. Show them again in Settings.", 1, true), "English: hidden toast (" .. tostring(en) .. ")")
+	local en, de = bothWays(W, { "%s is blocked" }, function() W.UI.HideDriver("mia runner", "Mia Runner") return got end)
+	ok(en and en:find(" is blocked", 1, true), "English: hidden toast (" .. tostring(en) .. ")")
 	eq(de, "[de] " .. tostring(en), "German: hidden toast")
 	T.clean(w)
 end)

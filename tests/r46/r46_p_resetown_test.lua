@@ -32,13 +32,13 @@ test("r46 p: HUNT-15 Reset stats says the totals here come from the hour-by-hour
 	local tip = tipOf(a, e.reset)
 	ok(tip:find("Sets the counters of /wuber drive stats and of this session back to zero (click twice). The totals here come from the hour-by-hour log, which stays.", 1, true), "the tooltip: " .. tip)
 	ok(not tip:find("ride and gold counters", 1, true), "the old words are gone")
-	local before = (e.tot or {}).copper
+	local before = e.numbers.cells.gold.words:GetText()
 	-- the player scrolls down to the foot of Earnings
 	ok(a:scrollIntoView(e.reset), "Reset stats scrolls into view")
-	a:click(e.reset)
+	a:click(e.reset) w:advance(0.5)
 	a:click(e.reset)
 	w:advance(1)
-	eq((e.tot or {}).copper, before, "the totals from the log stay after a reset")
+	eq(e.numbers.cells.gold.words:GetText(), before, "the totals from the log stay after a reset")
 	T.clean(w)
 end)
 

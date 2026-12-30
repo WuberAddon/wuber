@@ -125,9 +125,9 @@ test("r5 action: {payto} - riders are told to trade the summoner who casts them;
 	local w = T.newWorld()
 	local ana = w:addClient(ANA, { spot = SPOT, class = "WARLOCK" })
 	local DR = DRof(ana)
-	-- Ana casts: 2.0's words ("any of us") stay
+	-- Ana casts: trade her (3.0.0: the one who writes and casts is the one who is paid)
 	local mine = { name = "Dan Miller", key = "dan miller", price = 5000, caster = "ana smith" }
-	ok(DR.Text("greet", mine):find("just open trade with any of us when you land", 1, true), DR.Text("greet", mine))
+	ok(DR.Text("greet", mine):find("please open a trade with me when you land", 1, true), DR.Text("greet", mine))
 	ok(DR.Text("thanks", mine):find("^Thank you, Dan! Enjoy"), DR.Text("thanks", mine))
 	-- Bea casts: trade Bea
 	local beas = { name = "Dan Miller", key = "dan miller", price = 5000, paid = 5000, caster = "bea jones", cashier = "bea jones" }
@@ -270,6 +270,7 @@ test("r5 action: raid mode - a long raider's whisper waits for the next click; t
 	DR.cast = { name = long, at = w.time }
 	local q = plan(ana)
 	ok(q.macrotext and q.macrotext:find("^/w Maximilianus%-Wolfeschlegelsteinhausen Summon coming from Ana"), "whisper next: " .. tostring(q.macrotext))
+	w:advance(1) -- (3.0.0: a click does what the button says, so its new words stand on it first)
 	press(ana)
 	w:advance(0.5)
 	eq(plan(ana).type, nil, "told once")
@@ -430,21 +431,21 @@ test("r5 action: scenario 1 - Mage runner, Warlock summoner with Wuber, Priest h
 	eq(state(bea, "Dan Miller"), "arrived")
 	eq(w.tradeOpens, 1, "the Warlock (the payee) opens the trade")
 	ok(w:player("Dan Miller").trade, "with Dan")
-	pays(w, "Dan Miller", 5000)
-	eq(plan(bea).title, "Accept 50s from Dan", "the Warlock's trade is read")
+	pays(w, "Dan Miller", 10000)
+	eq(plan(bea).title, "Accept 1g from Dan", "the Warlock's trade is read")
 	press(bea)
 	w:advance(2)
 	eq(state(bea, "Dan Miller"), "paid")
 	eq(state(mia, "Dan Miller"), "paid", "every window knows")
-	local thanker = (plan(bea).title == "Thank Dan") and bea or mia
-	eq(plan(thanker).title, "Thank Dan")
-	press(thanker)
+	eq(plan(bea).title, "Thank Dan", "the one who got the gold says thank you (3.0.0)")
+	ok(plan(mia).title ~= "Thank Dan", "and nobody else")
+	press(bea)
 	w:advance(1)
-	ok(lastWhisper(w, "Dan Miller"):find("Bea Jones got your 50s", 1, true), "the thanks names the Warlock: " .. lastWhisper(w, "Dan Miller"))
+	eq(lastWhisper(w, "Dan Miller"), "Thank you, Dan! Enjoy Undercity - Bea Jones is here whenever you need a lift.", "the thanks names the Warlock")
 	-- the Mage's earnings: the ride in the Crew view, Bea's gold in Bea's log
 	eq(DRof(mia).LogTotals(0, "crew").rides, 1, "Mage's Crew view")
 	eq(DRof(mia).LogTotals(0).rides, 0, "not the Mage's own gold")
-	eq(DRof(bea).LogTotals(0).copper, 5000, "Bea's own log has the gold")
+	eq(DRof(bea).LogTotals(0).copper, 10000, "Bea's own log has the gold")
 	clean(w)
 end)
 
@@ -492,7 +493,7 @@ test("r5 action: scenario 2 - Mage runner, Warlock friend without Wuber: the cal
 	w:advance(30)
 	local r = plan(mia)
 	eq(r.title, "Remind Dan")
-	ok(r.macrotext:find("Please open a trade with Bea Jones and type 50s", 1, true), "the reminder names Bea: " .. r.macrotext)
+	ok(r.macrotext:find("Please open a trade with Bea Jones and type 1g", 1, true), "the reminder names Bea: " .. r.macrotext)
 	press(mia)
 	w:advance(1)
 	-- Bea says Dan paid: the runner marks it
@@ -501,9 +502,9 @@ test("r5 action: scenario 2 - Mage runner, Warlock friend without Wuber: the cal
 	eq(state(mia, "Dan Miller"), "paid")
 	press(mia)
 	w:advance(1)
-	ok(lastWhisper(w, "Dan Miller"):find("Bea Jones got your 50s", 1, true), "thanks name Bea: " .. lastWhisper(w, "Dan Miller"))
+	ok(lastWhisper(w, "Dan Miller"):find("Bea Jones got your 1g", 1, true), "thanks name Bea: " .. lastWhisper(w, "Dan Miller"))
 	local l = DR.Log()
-	ok((l.team[#l.team] or ""):find("^%d+,5000,Dan Miller,.*,bea jones,bea jones,1$"), "Bea's ride in the Mage's Crew log: " .. tostring(l.team[#l.team]))
+	ok((l.team[#l.team] or ""):find("^%d+,10000,Dan Miller,.*,bea jones,bea jones,1$"), "Bea's ride in the Mage's Crew log: " .. tostring(l.team[#l.team]))
 	-- a rider who leaves without a word is not auto-blocked: nobody could watch them pay Bea
 	w:addBot("Eve Long", { spot = "Orgrimmar" })
 	w:botWhisper("Eve Long", mia, "summon pls")
@@ -567,13 +568,8 @@ test("r5 action: scenario 4 - a raid with two stations: riders routed, each Warl
 	local invitedGus = false
 	for _, i in ipairs(w.invites) do invitedGus = invitedGus or key(i.to) == "gus hill" end
 	eq(invitedGus, false, "nobody invites Gus")
-	-- Ana's click answers Fay (Where to?) and Gus (where we summon to), and summons her own station's rider
+	-- Ana's click summons her own station's rider; the next one answers Fay (Where to?) and Gus (where we summon to)
 	local pa = plan(ana)
-	ok(pa.macrotext:find("/w Fay-Moon Ana Smith: we summon to ", 1, true), "Fay is asked: " .. pa.macrotext)
-	ok(pa.macrotext:find("/w Gus-Hill Ana Smith: we summon to ", 1, true), "Gus is told: " .. pa.macrotext)
-	press(ana)
-	w:advance(1)
-	pa = plan(ana)
 	eq(pa.title, "Summon Eve", "Undercity's Warlock summons Undercity's rider")
 	local pb = plan(bea)
 	eq(pb.title, "Summon Dan", "Orgrimmar's Warlock summons Orgrimmar's rider")
@@ -584,6 +580,11 @@ test("r5 action: scenario 4 - a raid with two stations: riders routed, each Warl
 	w:advance(3)
 	eq(state(ana, "Dan Miller"), "summoning")
 	eq(state(ana, "Eve Long"), "summoning")
+	pa = plan(ana)
+	ok(pa.macrotext:find("/w Fay-Moon Ana Smith: we summon to ", 1, true), "Fay is asked: " .. pa.macrotext)
+	ok(pa.macrotext:find("/w Gus-Hill Ana Smith: we summon to ", 1, true), "Gus is told: " .. pa.macrotext)
+	press(ana)
+	w:advance(0.5)
 	w:clickPortal(OG1)
 	w:clickPortal(OG2)
 	w:clickPortal(UC1)
@@ -692,6 +693,9 @@ test("r5 action: /wuber drive raid, sell, summoners, stations, raidsum/raidclick
 	w:group({ MIA, BEA })
 	w:advance(2)
 	local DR = DRof(mia)
+	mia:slash("/wuber drive summoners Bea Jones")
+	ok(table.concat(mia.chatLines or {}, "\n"):find("Whoever clicks first summons.", 1, true), "every Warlock of the crew summons (3.0.0)")
+	DR.SetOpt("chooseCaster", true) -- (the pick is a choice)
 	mia:slash("/wuber drive summoners Bea Jones")
 	eq(DR.Summoners()[1], "bea jones", "Bea summons")
 	local text = table.concat(mia.chatLines or {}, "\n")

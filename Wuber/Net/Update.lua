@@ -1,14 +1,15 @@
 -- Module: Net.Update
 -- Purpose: "A newer Wuber is out" (round 11). Learns other players' Wuber versions from
 --   messages that already arrive (driver beacons D field 11, ride requests R field 6, crew HI field
---   3: no new traffic), trusts a newer one when the founder says it (W.IsCreator on the message's
+--   3: no new traffic), trusts a newer one when the founder says it (W.IsFounder on the message's
 --   real sender key, never a name in a payload) or when a third of the players who said a newer one in the last 24 h (2 at
 --   least) said it or higher (2.9.6: that may lower a saved one too; never one more than U.AHEAD above ours in its first
 --   number; the founder's word goes before others'), keeps it in WuberDB.newer = { ver, at, sure, told }, and says so in one
 --   line in the player's own chat window once the player is idle (2.9.19: no toast): once per session, and at most once a day
 --   per account (told = { ver, at }, the last line; a still newer version may be told the same day). /wuber updates off
 --   (WuberDB.updateNotes, nil = on) turns the line off. A saved version not heard again for 14 days is forgotten.
--- API: W.ParseVersion, W.CompareVersions, W.HeardVersion, W.NewerVersion, W.UPDATE_URL, Mod.Why
+--   And the one line in the player's own chat window at Christmas (WuberDB.xmasSaid: when it was last said).
+-- API: W.ParseVersion, W.CompareVersions, W.HeardVersion, W.NewerVersion, W.UPDATE_URL, Mod.Why, Mod.Christmas
 --   Why(): nil, or the line /wuber why prints while a known newer version's notice is held back; read-only.
 -- Internals: U, parse, parseCompare, splitChunks, comparePre, mine, news, saved, trust, agreed, prune, forgetAbove, busy, noticeOn, toldToday, tryNotice, schedule; for
 --   tests: Mod.count, Mod.shown, Mod.tryNotice, Mod.U
@@ -285,7 +286,7 @@ function W.HeardVersion(key, ver)
 	if not (v and my) or n < my or not (n == my or news(n, my)) then return false end
 	key = W.Str(key)
 	if not key or key == "" or key == W.myKey then return false end
-	if W.IsCreator(key) and not W.IsTestBuild() then
+	if W.IsFounder(key) and not W.IsTestBuild() then
 		forgetAbove(n)
 		if n == my then -- (the founder has what I have: a newer one saved from others is none)
 			if saved() then W.db.newer = nil end
@@ -323,7 +324,19 @@ W.OnLogin(function()
 	local d = W.db
 	told = type(d) == "table" and type(d.newer) == "table" and d.newer.told or nil
 	if saved() then schedule(U.FIRST) end
+	W.After(8, function() W.Safe("christmas", Mod.Christmas) end)
 end)
+
+-- (2.9.10) one line in the player's own chat window on 24 or 25 December, once a year: no card, no sound, nothing is sent
+function Mod.Christmas()
+	local d, ok, t = W.db, pcall(GetServerTime) -- (the clock W.IsXmasDay goes by)
+	t = ok and W.Num(t)
+	if type(d) ~= "table" or not t or not W.IsXmasDay() then return end
+	local last = W.Num(d.xmasSaid)
+	if last and math.abs(t - last) < 30 * 86400 then return end
+	d.xmasSaid = t
+	W.Print(W.L["Happy Christmas from Wuber! Thank you for every ride."])
+end
 
 -- the setting turned back on: the line may still come this session
 W.Listen("SETTINGS", function(key)

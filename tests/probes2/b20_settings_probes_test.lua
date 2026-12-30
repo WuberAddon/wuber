@@ -3,67 +3,67 @@
 local META = {
 	settings = {
 		-- Post-2.4.5 Settings controls & rows
-		{ key = "showDriverNotes", label = "Show drivers' notes", sec = "riding", adv = false },
-		{ key = "listButtons", label = "Sort and Open now buttons", sec = "riding", adv = false }, -- (2.8.1) off by default
-		{ key = "heardSellers", label = "Show sellers heard in chat", sec = "riding", adv = false },
-		{ key = "thankSellers", label = "Say thanks to drivers without Wuber", sec = "riding", adv = false }, -- on by default
-		{ key = "acceptSeller", label = "Accept the invite of a seller I whispered", sec = "riding", adv = false }, -- off by default
-		{ key = "clickersBoard", label = "Show the Clickers board", sec = "riding", adv = true }, -- (2.5.0; 2.6.3 11c: moved to Advanced) on by default
+		{ key = "showDriverNotes", label = "Show drivers' notes", sec = "riding", adv = true },
+		{ key = "listButtons", label = "Sort and Open now buttons", sec = "riding", adv = true }, -- (2.8.1) off by default
+		{ key = "heardSellers", label = "Show sellers heard in chat", sec = "riding", adv = true },
+		{ key = "thankSellers", label = "Say thanks to drivers without Wuber", sec = "riding", adv = true }, -- on by default
+		{ key = "acceptSeller", label = "Accept the invite of a seller I whispered", sec = "riding", adv = true }, -- off by default
+		{ key = "clickersBoard", label = "Show the Clickers tab", sec = "riding", adv = true }, -- (2.5.0; 2.6.3 11c: moved to Advanced) on by default
 		{ key = "eatsOff", label = "Wuber Eats: on/off", sec = "riding", adv = false }, -- (2.6.0) on by default
-		{ key = "eatsOffers", label = "Food and water offers", sec = "riding", adv = false }, -- (2.7.7) on by default
 		{ key = "eatsMark", label = "Show when Mages are delivering", sec = "riding", adv = false }, -- (2.7.7) on by default
 		{ key = "favOnline", label = "Favourite drivers online", sec = "riding", adv = false }, -- (2.6.0) on by default
-		{ key = "suggestions", label = "Suggestions", sec = "riding", adv = false }, -- (2.6.3 05a) on by default
-		{ key = "onlyWhenOpened", label = "Only when I open it", sec = "riding", adv = false }, -- (2.9.5) off by default
-		{ key = "nextStop", label = "Next stop rides", sec = "riding", adv = false }, -- the "Next stop" card, on by default
-		{ key = "flightMapCard", label = "Flight map card", sec = "riding", adv = false }, -- (2.7.0) on by default
+		{ key = "suggestions", label = "Suggestions", sec = "riding", adv = true }, -- (2.6.3 05a) on by default
+		{ key = "onlyWhenOpened", label = "No pop-ups", sec = "riding", adv = false }, -- (2.9.5) off by default
+		{ key = "flightMapCard", label = "Explore", sec = "riding", adv = true }, -- (2.7.0) on by default
 		{ key = "stowOff", label = "Stowaways", sec = "riding", adv = false }, -- (2.7.0) on by default
 		{ key = "stowOpen", label = "Stowaways", sec = "riding", adv = false }, -- (2.7.0) opens the shelf
-		{ key = "stowEasy", label = "Easy pickups", sec = "riding", adv = false }, -- (2.7.0) off by default
+		{ key = "stowEasy", label = "Easy pickups", sec = "riding", adv = true }, -- (2.7.0) off by default
 		{ key = "driverNote", label = "Note for riders", sec = "driving", adv = true },
 		{ key = "_info:seen", label = "What riders see about you", sec = "driving", adv = true, infoOnly = true },
 		{ key = "drive.skipLowOffers", label = "Skip requests that offer less than my price", sec = "driving", adv = true },
 		{ key = "drive.lowestPrice", label = "Lowest price I accept", sec = "driving", adv = true },
-		{ key = "drive.regularsAfter", label = "Regulars: rides needed", sec = "driving", adv = true },
-		{ key = "drive.regularsOff", label = "Regulars: percent off", sec = "driving", adv = true },
 		{ key = "drive.autoPause", label = "Pause driving when I am away, in an instance or on a flight", sec = "driving", adv = true },
 		{ key = "drive.clickersOffline", label = "Keep driving with clickers offline", sec = "driving", adv = true }, -- (2.5.1) off by default
 		{ key = "drive.crewOnCall", label = "Open with my crew on call", sec = "driving", adv = true }, -- (2.6.2) off by default, needs 2 saved crew
 		{ key = "ridersWaiting", label = "Tell me when riders are waiting", sec = "driving", adv = false }, -- (2.6.5 05b) Simple Driving, on by default
-		{ key = "bgAlerts", label = "Alerts in battlegrounds", sec = "driving", adv = false }, -- (2.8.2) Simple Driving, off by default
+		{ key = "bgAlerts", label = "Alerts in battlegrounds", sec = "driving", adv = true }, -- (2.8.2) Simple Driving, off by default
 		{ key = "drive.lineTest", label = "What would this line do?", sec = "driving", adv = true },
 		{ key = "drive.lineTestSource", label = "What would this line do?", sec = "driving", adv = true },
 		{ key = "drive.answerPortals", label = "Also answer portal requests", sec = "driving", adv = true },
 		{ key = "drive.watchBounty", label = "Showing what riders want", sec = "driving", adv = true },
 		{ key = "drive.shareNotes", label = "Sharing notes with your own accounts", sec = "driving", adv = true },
-		{ key = "drive.takeNextRider", label = "Take the next rider while one is on the way", sec = "driving", adv = true },
 		-- Action buttons & info rows in Rows.lua / Panel.lua (previously skipped in reload-only gate)
-		{ key = "coach", label = "Login tips", sec = "riding", adv = false },
-		{ key = "hidden", label = "Hidden drivers", sec = "riding", adv = false },
-		{ key = "thankReset", label = "Thank-you message", sec = "riding", adv = true },
+		{ key = "hidden", label = "Blocked drivers", sec = "riding", adv = false },
+		{ key = "thankReset", label = "Whisper my driver a thank-you after I pay", sec = "riding", adv = true },
 		{ key = "_info:sending", label = "What Wuber sends", sec = "riding", adv = true, infoOnly = true },
 		{ key = "drive.youDecide", label = "You Drive, You Decide", sec = "driving", adv = false }, -- (2.8.0) Run the setup again: shows the setup card
 		{ key = "drive.resetEarnings", label = "Reset my earnings", sec = "driving", adv = false }, -- (2.9.2) confirm step and earnings reset
 		{ key = "drive.fit", label = "Big button size", sec = "driving", adv = true },
 		{ key = "drive.resetPos", label = "Lock the big button", sec = "driving", adv = true },
 		{ key = "drive.miniSizeReset", label = "Driving window size", sec = "driving", adv = true }, -- (2.9.0) back to Medium
-		{ key = "drive.bellForget", label = "Alert character", sec = "driving", adv = true },
+		{ key = "ownWindow", label = "My own window", sec = "driving", adv = true }, -- (3.0.0) opens the Crew page
+		{ key = "whoSummons", label = "Who summons?", sec = "driving", adv = true }, -- (3.0.0) opens the list; there while "Choose who summons" is on
+		{ key = "drive.bellForget", label = "This is my alert window", sec = "driving", adv = true },
 		{ key = "nameplates", label = "Turn on friendly nameplates", sec = "sound", adv = false },
-		{ key = "ballerShades", label = "Show my BALLER shades", sec = "riding", adv = false }, -- (2.8.1) on by default; 2.8.2: Riding
-		{ key = "ballerOthers", label = "Show shades on other players", sec = "riding", adv = false }, -- (2.8.2) on by default
-		{ key = "glowMine", label = "Show my GLOW UP", sec = "riding", adv = false }, -- (2.9.0) on by default
-		{ key = "glowOthers", label = "Show GLOW UP on other players", sec = "riding", adv = false }, -- (2.9.0) on by default
+		{ key = "ballerShades", label = "Show my BALLER shades", sec = "riding", adv = true }, -- (2.8.1) on by default; 2.8.2: Riding
+		{ key = "ballerOthers", label = "Show shades on other players", sec = "riding", adv = true }, -- (2.8.2) on by default
+		{ key = "glowMine", label = "Show my GLOW UP", sec = "riding", adv = true }, -- (2.9.0) on by default
+		{ key = "glowOthers", label = "Show GLOW UP on other players", sec = "riding", adv = true }, -- (2.9.0) on by default
 		{ key = "driverSounds", label = "Driver sounds", sec = "sound", adv = false },
 		{ key = "streamHide", label = "Streaming: hide names", sec = "window", adv = false }, -- (2.7.1) off by default
-		{ key = "streamMark", label = "Streaming: login cover marker", sec = "window", adv = false }, -- (2.7.2) off by default; clicked in google_b2_settings_probe_test.lua
-		{ key = "fxWindow", label = "Effects", sec = "window", adv = false }, -- (2.7.1) same W.db.fx setting as Sound and effects
-		{ key = "colorblind", label = "Colourblind-safe palette", sec = "window", adv = false }, -- living themes
+		{ key = "streamMark", label = "Streaming: login cover marker", sec = "window", adv = true }, -- (2.7.2) off by default; clicked in google_b2_settings_probe_test.lua
+		{ key = "colorblind", label = "Colourblind colours", sec = "window", adv = false }, -- living themes
 		{ key = "particleIntensity", label = "Particle intensity", sec = "window", adv = false }, -- living themes
-		{ key = "themeTestBtn", label = "Test living effects", sec = "window", adv = false }, -- living themes
-		{ key = "_info:livingSkins", label = "Living skins", sec = "window", adv = false, infoOnly = true }, -- living themes
-		{ key = "resetPos", label = "Window size", sec = "window", adv = false },
+		{ key = "skins", label = "Moving looks", sec = "window", adv = false }, -- living themes
+		-- (3.0.0) clicked, saved and put back in tests/v3_look/page_test.lua
+		{ key = "looks", label = "The Mix", sec = "window", adv = false },
+		{ key = "mix", label = "My look", sec = "window", adv = false },
+		{ key = "undo_looks", label = "Undo", sec = "window", adv = false },
+		{ key = "undo_theme", label = "Undo", sec = "window", adv = false },
+		{ key = "undo_skins", label = "Undo", sec = "window", adv = false },
+		{ key = "resetPos", label = "Size", sec = "window", adv = false },
 		{ key = "check", label = "Check my game", sec = "window", adv = false },
-		{ key = "realmTypeBtn", label = "Realm type", sec = "window", adv = false, optional = true },
+		{ key = "realmTypeBtn", label = "Server type", sec = "window", adv = false, optional = true },
 		{ key = "foldReset", label = "Wide pages", sec = "window", adv = true },
 		{ key = "myEmblem", label = "Show my Pioneer emblem", sec = "map", adv = true, optional = true },
 	},
@@ -84,6 +84,7 @@ local function injectBeacon(w, name, o)
 	f[3] = o.dest or f[3]
 	f[7] = tostring(o.price or 5000)
 	f[9] = o.state or "open"
+	f[10] = tostring(o.team or f[10])
 	f[11] = tostring(o.seats or 4)
 	f[15] = tostring(o.queue or 0)
 	f[18] = o.starter or "1"
@@ -164,7 +165,8 @@ test("probes2 b20 Settings Riding: showDriverNotes switch hides and restores dri
 	local ctx = Lib.newWorld()
 	local w, c, W = ctx.w, ctx.c, ctx.W
 	W.db.coach = true
-	injectBeacon(w, "Mia Runner", { dest = "Ratchet", price = 5000, note = "Guildies ride free" })
+	-- (3.0.0: a note stands on the row where it fits; with a whole crew no "Bring 2 clickers" takes its room)
+	injectBeacon(w, "Mia Runner", { dest = "Ratchet", price = 5000, team = 3, note = "Guildies ride free" })
 
 	W.UI.Toggle(true)
 	W.UI.EndSplash()
@@ -173,7 +175,7 @@ test("probes2 b20 Settings Riding: showDriverNotes switch hides and restores dri
 	w:advance(0.6)
 	ok(hasText(c, "Guildies ride free"), "driver note starts visible on Home")
 
-	local st = openSection(ctx, "riding", false)
+	local st = openSection(ctx, "riding", true)
 	local ctl = st.controls.showDriverNotes
 	c:scrollIntoView(ctl)
 	w:advance(0.2)
@@ -195,7 +197,7 @@ test("probes2 b20 Settings Riding: showDriverNotes switch hides and restores dri
 	w:advance(0.5)
 	ok(not hasText(c, "Guildies ride free"), "driver note hidden on Confirm when switch off")
 
-	st = openSection(ctx, "riding", false)
+	st = openSection(ctx, "riding", true)
 	ctl = st.controls.showDriverNotes
 	c:scrollIntoView(ctl)
 	w:advance(0.2)
@@ -217,7 +219,7 @@ test("probes2 b20 Settings Riding: heardSellers switch shows and clears Heard in
 	local w, c, W = ctx.w, ctx.c, ctx.W
 	W.db.coach = true
 
-	local st = openSection(ctx, "riding", false)
+	local st = openSection(ctx, "riding", true)
 	local ctl = st.controls.heardSellers
 	c:scrollIntoView(ctl)
 	w:advance(0.2)
@@ -239,7 +241,7 @@ test("probes2 b20 Settings Riding: heardSellers switch shows and clears Heard in
 	w:advance(1.5)
 	ok(not hasText(c, "Heard in chat"), "Heard in chat block hidden on Home when switch off")
 
-	st = openSection(ctx, "riding", false)
+	st = openSection(ctx, "riding", true)
 	ctl = st.controls.heardSellers
 	c:scrollIntoView(ctl)
 	w:advance(0.2)
@@ -280,7 +282,7 @@ test("probes2 b20 Settings Riding: thankSellers switch hides and restores the Sa
 		return hasText(c, "Good summon from Cal?")
 	end
 	local function press(want)
-		local ctl = openSection(ctx, "riding", false).controls.thankSellers
+		local ctl = openSection(ctx, "riding", true).controls.thankSellers
 		c:scrollIntoView(ctl)
 		w:advance(0.2)
 		assertTopmost(c, ctl, "Say thanks to drivers without Wuber switch")
@@ -302,7 +304,7 @@ test("probes2 b20 Settings Riding: acceptSeller switch starts off; on, the whisp
 	local w, c, W = ctx.w, ctx.c, ctx.W
 	w:addBot("Cal Seller", { class = "WARLOCK" })
 	local function press(want)
-		local ctl = openSection(ctx, "riding", false).controls.acceptSeller
+		local ctl = openSection(ctx, "riding", true).controls.acceptSeller
 		c:scrollIntoView(ctl)
 		w:advance(0.2)
 		assertTopmost(c, ctl, "Accept the invite of a seller I whispered switch")
@@ -373,83 +375,85 @@ end)
 -- 3. Driving (Advanced): drive.skipLowOffers + drive.lowestPrice
 ---------------------------------------------------------------------------
 
-test("probes2 b20 Settings Driving: skipLowOffers gates lowestPrice field and OfferDeal accepts or skips offers", function()
+test("probes2 b20 Settings Driving: one box for lower offers: empty skips them, a price takes them down to it, emptied skips them again", function()
 	local ctx = Lib.newWorld()
 	local w, c, W = ctx.w, ctx.c, ctx.W
-	W.Drive.SetPrice(10000) -- 1g
+	W.Drive.SetPrice(20000) -- 2g
 	W.Drive.SetOpen(true)
 	w:advance(0.5)
 
 	local st = openSection(ctx, "driving", true)
-	local skipCtl = st.controls["drive.skipLowOffers"]
 	local lowCtl = st.controls["drive.lowestPrice"]
-	ok(skipCtl and lowCtl, "skipLowOffers and lowestPrice controls exist")
+	ok(lowCtl, "the box exists")
+	eq(isVisible(st.controls["drive.skipLowOffers"]), false, "(3.0.0) no second row that has to be off first")
+	eq(lowCtl:Text(), "", "empty as Wuber comes") eq(lowCtl:GetAlpha(), 1, "and it can be used")
+	eq(W.Drive.WouldDo("wtb summon to Undercity 1g 80s", "public").action, "skip", "empty: 1g 80s skipped")
 
+	-- Set lowestPrice to 1g 70s via topmost click
+	commitEdit(c, w, lowCtl.edit, "1g 70s", "Lowest price I accept EditBox")
+	eq(W.Char().lowestPrice, 17000, "saved lowestPrice = 17000 copper")
+	eq(W.Drive.opts().skipLowOffers, false, "lower offers are no longer skipped")
+	eq(lowCtl:Text(), "1g 70s", "field displays formatted 1g 70s")
+	eq(isVisible(st.controls["drive.skipLowOffers"]), false, "still one row")
+
+	local deal80 = W.Drive.WouldDo("wtb summon to Undercity 1g 80s", "whisper")
+	eq(deal80.action, "invite", "1g 80s whisper accepted when >= 1g 70s floor")
+	ok(tostring(deal80.note or ""):find("1g 80s", 1, true) ~= nil, "note records deal at 1g 80s")
+	eq(W.Drive.WouldDo("wtb summon to Undercity 1g 50s", "whisper").action, "skip", "1g 50s whisper skipped below 1g 70s floor")
+
+	commitEdit(c, w, lowCtl.edit, "", "Lowest price I accept EditBox")
+	eq(W.Drive.opts().skipLowOffers, true, "emptied: lower offers are skipped again")
+	eq(W.Drive.WouldDo("wtb summon to Undercity 1g 80s", "whisper").action, "skip", "1g 80s too")
+	eq(#w.errors, ctx.errors0, "no Lua errors")
+end)
+
+test("probes2 b20 Settings Driving: a price saved while lower offers are skipped is not shown; telling them my price (the setup's other answer) has its switch", function()
+	local ctx = Lib.newWorld()
+	local w, c, W = ctx.w, ctx.c, ctx.W
+	W.Char().lowestPrice = 17000
+	local st = openSection(ctx, "driving", true)
+	local lowCtl = st.controls["drive.lowestPrice"]
+	eq(lowCtl:Text(), "", "it does nothing, so it does not stand there")
+	W.Char().lowestPrice = nil
+	W.Drive.SetOpt("skipLowOffers", false)
+	w:advance(0.4)
+	local skipCtl = st.controls["drive.skipLowOffers"] -- (made now)
+	ok(isVisible(skipCtl), "asked their price instead: the switch says so")
+	eq(skipCtl.on, false)
 	c:scrollIntoView(skipCtl)
 	w:advance(0.2)
 	assertTopmost(c, skipCtl, "Skip requests that offer less than my price switch")
-	eq(skipCtl.on, true, "skipLowOffers starts on")
-	eq(lowCtl.disabled, true, "lowestPrice starts disabled while skipLowOffers is on")
-	ok((lowCtl:GetParent():GetAlpha() or 1) < 0.5, "lowestPrice row starts dimmed")
-
-	-- With skipLowOffers on, 80s offer is skipped
-	eq(W.Drive.WouldDo("wtb summon to Undercity 80s", "public").action, "skip", "80s skipped when skipLowOffers is on")
-
-	-- Click skipLowOffers off -> enables lowestPrice
 	c:clickOn(skipCtl)
 	w:advance(0.4)
-	eq(skipCtl.on, false, "skipLowOffers toggled off")
-	eq(lowCtl.disabled, false, "lowestPrice enabled when skipLowOffers is off")
-	eq(lowCtl:GetParent():GetAlpha(), 1, "lowestPrice row alpha restored to 1")
-
-	-- Set lowestPrice to 70s via topmost click
-	commitEdit(c, w, lowCtl.edit, "70s", "Lowest price I accept EditBox")
-	eq(W.Char().lowestPrice, 7000, "saved lowestPrice = 7000 copper")
-	eq(lowCtl:Text(), "70s", "field displays formatted 70s")
-
-	local deal80 = W.Drive.WouldDo("wtb summon to Undercity 80s", "whisper")
-	eq(deal80.action, "invite", "80s whisper accepted when >= 70s floor")
-	ok(tostring(deal80.note or ""):find("80s", 1, true) ~= nil, "note records deal at 80s")
-	eq(W.Drive.WouldDo("wtb summon to Undercity 50s", "whisper").action, "skip", "50s whisper skipped below 70s floor")
-
-	-- Click skipLowOffers back on -> dims lowestPrice again
-	c:scrollIntoView(skipCtl)
-	w:advance(0.2)
-	c:clickOn(skipCtl)
-	w:advance(0.4)
-	eq(skipCtl.on, true, "skipLowOffers restored on")
-	eq(lowCtl.disabled, true, "lowestPrice disabled again")
+	eq(W.Drive.opts().skipLowOffers, true, "a click skips them again")
+	ok(skipCtl:IsVisible(), "and the switch does not go from under the mouse")
+	W.UI.CloseSettings()
+	w:advance(0.5)
+	st = openSection(ctx, "driving", true)
+	eq(skipCtl:IsVisible(), false, "the next time it is gone")
 	eq(#w.errors, ctx.errors0, "no Lua errors")
 end)
 
 ---------------------------------------------------------------------------
--- 4. Driving (Advanced): drive.regularsAfter + drive.regularsOff
+-- 4. Driving (Advanced): the discount for regulars is gone (3.0.0)
 ---------------------------------------------------------------------------
 
-test("probes2 b20 Settings Driving: regularsAfter and regularsOff require both fields and discount returning riders", function()
+test("probes2 b20 Settings Driving: a rule for regulars saved by 2.9.x has no boxes and gives nobody a discount", function()
 	local ctx = Lib.newWorld()
 	local w, c, W = ctx.w, ctx.c, ctx.W
 	W.Drive.SetPrice(10000) -- 1g
+	W.Char().regulars = { after = 2, off = 20 }
 	local log = W.Drive.Log and W.Drive.Log()
 	ok(type(log) == "table" and type(log.rides) == "table", "drive log rides table exists")
 	log.rides[#log.rides + 1] = "1700000100,10000,Bob Rider,Undercity,,10000"
 	log.rides[#log.rides + 1] = "1700010000,10000,Bob Rider,Undercity,,10000"
 
 	local st = openSection(ctx, "driving", true)
-	local afterCtl = st.controls["drive.regularsAfter"]
-	local offCtl = st.controls["drive.regularsOff"]
-	ok(afterCtl and offCtl, "regularsAfter and regularsOff controls exist")
-
-	-- Setting only rides needed keeps discount inactive
-	commitEdit(c, w, afterCtl.edit, "2", "Regulars: rides needed EditBox")
-	eq(afterCtl:Text(), "2", "regularsAfter shows 2")
-	eq(W.Drive.RegularPrice("Bob Rider", "Undercity"), nil, "with only one number set, regular discount stays off")
-
-	-- Setting percent off activates 20% discount for Bob Rider (2 rides), leaving new riders un-discounted
-	commitEdit(c, w, offCtl.edit, "20", "Regulars: percent off EditBox")
-	eq(offCtl:Text(), "20", "regularsOff shows 20")
-	eq(W.Drive.RegularPrice("Bob Rider", "Undercity"), 8000, "returning rider with 2 rides gets 20% off (80s)")
-	eq(W.Drive.RegularPrice("Cal Newcomer", "Undercity"), nil, "new rider gets no regular discount")
+	ok(st.controls["drive.lowestPrice"], "control: the page is there")
+	eq(st.controls["drive.regularsAfter"], nil, "no box for the rides")
+	eq(st.controls["drive.regularsOff"], nil, "no box for the percent")
+	eq(W.Drive.FareFor("Bob Rider", "Undercity"), 10000, "a rider with 2 rides: the driver's price")
+	eq(W.Drive.FareFor("Cal Newcomer", "Undercity"), 10000, "a new rider: the same")
 	eq(#w.errors, ctx.errors0, "no Lua errors")
 end)
 
@@ -508,6 +512,11 @@ end)
 test("probes2 b20 Settings Driving: drive.clickersOffline is off by default and a click turns it on and off", function()
 	local ctx = Lib.newWorld()
 	local w, c, W = ctx.w, ctx.c, ctx.W
+	eq(W.Drive.Opt("clickersOffline"), false, "off by default")
+	eq(isVisible(openSection(ctx, "driving", true).controls["drive.clickersOffline"]), false, "and then it has no row")
+	W.UI.CloseSettings()
+	w:advance(0.5)
+	W.Drive.SetOpt("clickersOffline", true) -- (3.0.0: its row stands for who has it on)
 	local st = openSection(ctx, "driving", true)
 	local ctl = st.controls["drive.clickersOffline"]
 	ok(ctl ~= nil, "Keep driving with clickers offline: its switch")
@@ -515,8 +524,12 @@ test("probes2 b20 Settings Driving: drive.clickersOffline is off by default and 
 	c:scrollIntoView(ctl)
 	w:advance(0.2)
 	assertTopmost(c, ctl, "Keep driving with clickers offline switch")
-	eq(ctl.on, false, "drive.clickersOffline starts off")
-	eq(W.Drive.Opt("clickersOffline"), false, "the setting starts off")
+	eq(ctl.on, true, "drive.clickersOffline stands on")
+	c:clickOn(ctl)
+	w:advance(0.5)
+	eq(ctl.on, false, "a click turns it off")
+	eq(W.Drive.Opt("clickersOffline"), false, "the setting is off")
+	ok(ctl:IsVisible(), "and the switch is still there")
 
 	c:clickOn(ctl)
 	w:advance(0.5)
@@ -541,11 +554,11 @@ test("probes2 b20 Settings Driving: drive.crewOnCall is disabled without crew an
 	local ctl = st.controls["drive.crewOnCall"]
 	ok(ctl ~= nil, "Open with my crew on call: its switch")
 	if not ctl then return end
-	eq(ctl.disabled, true, "disabled without two saved crew")
+	eq(ctl.inactive, true, "disabled without two saved crew")
 	local ch = W.Drive.char()
 	ch.crew = { { name = "Bea", role = "lock", app = false }, { name = "Cal", role = "lock", app = false } }
 	W.Fire("DRIVE_CREW")
-	eq(ctl.disabled, false, "enabled with two saved crew")
+	eq(ctl.inactive, false, "enabled with two saved crew")
 	c:scrollIntoView(ctl)
 	w:advance(0.2)
 	assertTopmost(c, ctl, "Open with my crew on call switch")
@@ -603,7 +616,7 @@ test("probes2 b20 Settings Driving: bgAlerts is off by default and a click turns
 	local ctx = Lib.newWorld()
 	local w, c, W = ctx.w, ctx.c, ctx.W
 	W.db.coach = true
-	local st = openSection(ctx, "driving", false)
+	local st = openSection(ctx, "driving", true)
 	local ctl = st.controls.bgAlerts
 	ok(ctl ~= nil, "Alerts in battlegrounds: its switch")
 	if not ctl then return end
@@ -671,8 +684,8 @@ test("probes2 b20 Settings Riding: listButtons (Sort and Open now buttons) is of
 	W.UI.state.homeList = true
 	W.UI.Show("home")
 	w:advance(0.6)
-	ok(not hasText(c, "Sort: Price"), "no Sort chip on Home by default")
-	local st = openSection(ctx, "riding", false)
+	ok(not hasText(c, "Sort: Best"), "no Sort chip on Home by default")
+	local st = openSection(ctx, "riding", true)
 	local ctl = st.controls.listButtons
 	ok(ctl ~= nil, "Sort and Open now buttons: its switch")
 	if not ctl then return end
@@ -690,8 +703,8 @@ test("probes2 b20 Settings Riding: listButtons (Sort and Open now buttons) is of
 	W.UI.Show("home")
 	W.UI.Refresh(true)
 	w:advance(0.5)
-	ok(hasText(c, "Sort: Price"), "on: the Sort chip shows on Home")
-	st = openSection(ctx, "riding", false)
+	ok(hasText(c, "Sort: Best"), "on: the Sort chip shows on Home")
+	st = openSection(ctx, "riding", true)
 	ctl = st.controls.listButtons
 	c:scrollIntoView(ctl)
 	w:advance(0.2)
@@ -704,7 +717,7 @@ test("probes2 b20 Settings Riding: listButtons (Sort and Open now buttons) is of
 	W.UI.Show("home")
 	W.UI.Refresh(true)
 	w:advance(0.5)
-	ok(not hasText(c, "Sort: Price"), "off: the Sort chip is gone")
+	ok(not hasText(c, "Sort: Best"), "off: the Sort chip is gone")
 	eq(#w.errors, ctx.errors0, "no Lua errors")
 end)
 
@@ -716,7 +729,7 @@ test("probes2 b20 Settings Riding: suggestions is on by default and a click turn
 	local ctx = Lib.newWorld()
 	local w, c, W = ctx.w, ctx.c, ctx.W
 	W.db.coach = true
-	local st = openSection(ctx, "riding", false)
+	local st = openSection(ctx, "riding", true)
 	local ctl = st.controls.suggestions
 	ok(ctl ~= nil, "Suggestions: its switch")
 	if not ctl then return end
@@ -739,49 +752,48 @@ test("probes2 b20 Settings Riding: suggestions is on by default and a click turn
 end)
 
 ---------------------------------------------------------------------------
--- 5e. Riding (Simple): nextStop ("Next stop rides", the self-appearing card's own switch, on by default)
+-- 5e. Riding (Advanced): suggestions (3.0.0: the one switch; "Next stop rides" beside it is gone)
 ---------------------------------------------------------------------------
 
-test("probes2 b20 Settings Riding: nextStop (Next stop rides) is on by default and a click turns it off and on", function()
+test("probes2 b20 Settings Riding: suggestions (Suggestions) is on by default and a click turns it off and on", function()
 	local ctx = Lib.newWorld()
 	local w, c, W = ctx.w, ctx.c, ctx.W
 	W.db.coach = true
-	local st = openSection(ctx, "riding", false)
-	local ctl = st.controls.nextStop
-	ok(ctl ~= nil, "Next stop rides: its switch")
+	local st = openSection(ctx, "riding", true)
+	eq(st.controls.nextStop, nil, "no second switch for them")
+	local ctl = st.controls.suggestions
+	ok(ctl ~= nil, "Suggestions: its switch")
 	if not ctl then return end
 	c:scrollIntoView(ctl)
 	w:advance(0.2)
-	assertTopmost(c, ctl, "Next stop rides switch")
-	eq(ctl.on, true, "nextStop starts on")
-	ok(W.db.nextStop ~= false, "the setting starts on")
-	local under = st.controls.suggestions
-	ok(ctl:GetTop() < under:GetBottom(), "it sits below Suggestions")
+	assertTopmost(c, ctl, "Suggestions switch")
+	eq(ctl.on, true, "suggestions starts on")
+	ok(W.db.suggestions ~= false, "the setting starts on")
 
 	c:clickOn(ctl)
 	w:advance(0.5)
-	eq(ctl.on, false, "nextStop toggled off")
-	eq(W.db.nextStop, false, "the click turned the setting off (saved)")
+	eq(ctl.on, false, "suggestions toggled off")
+	eq(W.db.suggestions, false, "the click turned the setting off (saved)")
 
 	c:clickOn(ctl)
 	w:advance(0.5)
-	eq(ctl.on, true, "nextStop toggled back on")
-	eq(W.db.nextStop, true, "a second click turned it on")
+	eq(ctl.on, true, "suggestions toggled back on")
+	eq(W.db.suggestions, true, "a second click turned it on")
 	eq(#w.errors, ctx.errors0, "no Lua errors")
 end)
 
--- 5f. (2.9.5) Riding (Simple): onlyWhenOpened ("Only when I open it", off by default)
-test("probes2 b20 Settings Riding: onlyWhenOpened (Only when I open it) is off by default and a click turns it on and off", function()
+-- 5f. (2.9.5) Riding (Simple): onlyWhenOpened ("No pop-ups", off by default)
+test("probes2 b20 Settings Riding: onlyWhenOpened (No pop-ups) is off by default and a click turns it on and off", function()
 	local ctx = Lib.newWorld()
 	local w, c, W = ctx.w, ctx.c, ctx.W
 	W.db.coach = true
 	local st = openSection(ctx, "riding", false)
 	local ctl = st.controls.onlyWhenOpened
-	ok(ctl ~= nil, "Only when I open it: its switch")
+	ok(ctl ~= nil, "No pop-ups: its switch")
 	if not ctl then return end
 	c:scrollIntoView(ctl)
 	w:advance(0.2)
-	assertTopmost(c, ctl, "Only when I open it switch")
+	assertTopmost(c, ctl, "No pop-ups switch")
 	eq(ctl.on, false, "starts off")
 	c:clickOn(ctl)
 	w:advance(0.5)
@@ -870,13 +882,13 @@ test("probes2 b20 Settings Driving: answerPortals dims when autoReply off and wh
 	w:advance(0.2)
 	c:clickOn(replyCtl)
 	w:advance(0.4)
-	eq(portalCtl.disabled, true, "answerPortals disabled while autoReply is off")
-	ok((portalCtl:GetParent():GetAlpha() or 1) < 0.5, "answerPortals row dimmed while autoReply is off")
+	eq(portalCtl.inactive, true, "answerPortals disabled while autoReply is off")
+	ok(portalCtl.wuberTip ~= nil and portalCtl:IsMouseEnabled(), "and it still says why under the mouse")
 
 	-- Restore autoReply on, then toggle answerPortals off
 	c:clickOn(replyCtl)
 	w:advance(0.4)
-	eq(portalCtl.disabled, false, "answerPortals re-enabled when autoReply is on")
+	eq(portalCtl.inactive, false, "answerPortals re-enabled when autoReply is on")
 	c:scrollIntoView(portalCtl)
 	w:advance(0.2)
 	assertTopmost(c, portalCtl, "Also answer portal requests switch")
@@ -910,24 +922,25 @@ test("probes2 b20 Settings Actions: Simple and Advanced action buttons and unfol
 	local ctx = Lib.newWorld()
 	local w, c, W = ctx.w, ctx.c, ctx.W
 
-	-- Hide one driver so Hidden drivers -> Show all row is visible on Riding (Simple)
+	-- Hide one driver so Blocked drivers -> Unblock all row is visible on Riding (Simple)
 	W.HideDriver("bob stone", true)
 	local st = openSection(ctx, "riding", false)
 	local hiddenBtn = st.controls.hidden
 	c:scrollIntoView(hiddenBtn)
 	w:advance(0.2)
-	assertTopmost(c, hiddenBtn, "Hidden drivers Show all button")
+	assertTopmost(c, hiddenBtn, "Blocked drivers Unblock all button")
 	c:clickOn(hiddenBtn)
 	w:advance(0.4)
-	eq(W.IsHidden("bob stone"), false, "clicking Show all unhid bob stone")
+	eq(W.IsHidden("bob stone"), false, "clicking Unblock all unhid bob stone")
 
-	-- Coach Replay button on Riding (Simple)
-	local coachBtn = st.controls.coach
+	-- The guide's Replay button in Help (3.0.0: it stood on the Riding page)
 	W.UI.MayOpen = function() return true end
+	W.UI.OpenHelp("settings")
+	w:advance(0.5)
+	local coachBtn = st.help.coach
 	c:scrollIntoView(coachBtn)
 	w:advance(0.2)
-	clearOfTop(c, w, st, coachBtn) -- (2.6.0 with 2.5.3: the Riding page is two rows longer)
-	assertTopmost(c, coachBtn, "Login tips Replay button")
+	assertTopmost(c, coachBtn, "Help's Replay button")
 	c:clickOn(coachBtn)
 	w:advance(0.5)
 	ok(W.UI.state.coaching == true or W.db.coach == false, "clicking Replay triggered coach replay")
@@ -1015,6 +1028,7 @@ test("probes2 b20 Settings Actions: Simple and Advanced action buttons and unfol
 		local b = st.controls[item.key]
 		c:scrollIntoView(b)
 		w:advance(0.2)
+		clearOfTop(c, w, st, b)
 		assertTopmost(c, b, item.label)
 		c:clickOn(b)
 		w:advance(0.3)
@@ -1090,7 +1104,7 @@ test("probes2 b20 Settings Riding: Stowaways switch, its Open button and Easy pi
 	local ctx = Lib.newWorld()
 	local w, c, W = ctx.w, ctx.c, ctx.W
 	W.db.coach = true
-	local st = openSection(ctx, "riding", false)
+	local st = openSection(ctx, "riding", true)
 	local function click(key, label)
 		local ctl = st.controls[key]
 		ok(ctl, label .. " exists")
@@ -1114,7 +1128,7 @@ test("probes2 b20 Settings Riding: Stowaways switch, its Open button and Easy pi
 	eq(W.db.stowEasy, nil, "back off")
 	click("stowOpen", "Stowaways Open button")
 	w:advance(0.6)
-	ok(hasText(c, "STOWAWAYS"), "the shelf opened")
+	ok(c.W.UI.state.screen == "stow" and hasText(c, "Stowaways"), "the shelf opened")
 	eq(#w.errors, ctx.errors0, "no Lua errors")
 end)
 
@@ -1182,63 +1196,6 @@ test("b20 probe: Settings Realm type row Choose and Change picker", function()
 	eq(#w.errors, ctx.errors0, "no Lua errors")
 end)
 
-test("probes2 b20 Settings Window: Effects Full/Light/Off buttons work via clickOn in realm-unknown and realm-chosen states", function()
-	local ctx = Lib.newWorld()
-	local c, w, W = ctx.c, ctx.w, ctx.W
-	c.realm = ""
-	c.env.GetRealmName = function() return "" end
-	c.env.GetNormalizedRealmName = function() return "" end
-	c.env.UnitFullName = function() return c.name, "" end
-	c.env.UnitGUID = function() return "Player-" .. "9777-00000001" end
-	if W.db and W.db.chars and W.myKey and W.db.chars[W.myKey] then
-		W.db.chars[W.myKey].ruleset = nil
-		W.db.chars[W.myKey].rulesetChosen = nil
-	end
-	W.db.serverRuleset = {}
-	W.db.serverRulesetChosen = {}
-
-	local st = openSection(ctx, "window", false)
-	local fxWin = st.controls.fxWindow
-	local fxSound = st.controls.fx
-	ok(fxWin and fxWin.buttons and #fxWin.buttons == 3, "This window Effects segmented control has Full/Light/Off buttons")
-	ok(fxSound ~= nil, "Sound and effects Effects control exists")
-
-	local Pages = type(W.Mod) == "function" and W.Mod("UI.Settings.Pages") or nil
-	ok(Pages and type(Pages.SetRealmTypePickerOpen) == "function", "Pages.SetRealmTypePickerOpen exists")
-
-	local function clickFx(idx, want, tag)
-		local b = fxWin.buttons[idx]
-		ok(b ~= nil, tag .. " button exists")
-		c:scrollIntoView(b)
-		w:advance(0.2)
-		clearOfTop(c, w, st, b)
-		assertTopmost(c, b, tag)
-		c:clickOn(b)
-		w:advance(0.2)
-		eq(W.db.fx, want, tag .. " sets W.db.fx = " .. want)
-		eq(fxWin.value, want, tag .. " updates fxWindow.value")
-		eq(fxSound.value, want, tag .. " syncs Sound and effects control")
-	end
-
-	-- State 1: settings_realm_type_unknown (realm unknown, picker open)
-	Pages.SetRealmTypePickerOpen(true)
-	w:advance(0.2)
-	clickFx(3, "off", "fxWindow Off (realm unknown)")
-	clickFx(2, "light", "fxWindow Light (realm unknown)")
-	clickFx(1, "full", "fxWindow Full (realm unknown)")
-
-	-- State 2: settings_realm_type_chosen (realm chosen, picker closed)
-	Pages.SetRealmTypePickerOpen(false)
-	if type(W.SetRuleset) == "function" then W.SetRuleset("US-RPPvP") end
-	if type(W.UI.UpdateSettings) == "function" then W.UI.UpdateSettings() end
-	w:advance(0.2)
-	clickFx(2, "light", "fxWindow Light (realm chosen)")
-	clickFx(3, "off", "fxWindow Off (realm chosen)")
-	clickFx(1, "full", "fxWindow Full (realm chosen)")
-
-	eq(#w.errors, ctx.errors0, "no Lua errors")
-end)
-
 test("probes2 b20 Settings Driving: all DR.COMMAND_TOGGLES driver switches toggle on click", function()
 	local ctx = Lib.newWorld()
 	local c, w, W = ctx.c, ctx.w, ctx.W
@@ -1249,8 +1206,21 @@ test("probes2 b20 Settings Driving: all DR.COMMAND_TOGGLES driver switches toggl
 		"needShards", "raidsum", "raidclick", "watchBounty", "shareNotes",
 	}
 	for _, key in ipairs(keys) do
+		-- (3.0.0) these two stand only for who switched them off (/wuber drive ...)
+		local waits = key == "remindPay" or key == "needShards"
+		if waits then
+			eq(isVisible(st.controls["drive." .. key]), false, "drive." .. key .. ": on, so there is nothing to choose")
+			W.Drive.SetOpt(key, false)
+			w:advance(0.4)
+		end
 		local ctl = st.controls["drive." .. key]
 		ok(ctl ~= nil, "drive." .. key .. ": switch exists")
+		if ctl and waits then
+			c:scrollIntoView(ctl)
+			w:advance(0.2)
+			c:clickOn(ctl)
+			w:advance(0.4)
+		end
 		if ctl then
 			c:scrollIntoView(ctl)
 			w:advance(0.2)
@@ -1273,68 +1243,26 @@ test("probes2 b20 Settings Driving: all DR.COMMAND_TOGGLES driver switches toggl
 	eq(#w.errors, ctx.errors0, "no Lua errors")
 end)
 
-test("probes2 b20 Settings Driving: takeNextRider toggle updates drive option", function()
+test("probes2 b20 Settings Driving: no row for the next rider, and no One at a time beside Auto and the sizes (3.0.0)", function()
 	local ctx = Lib.newWorld()
 	local w, c, W = ctx.w, ctx.c, ctx.W
 	W.Drive.SetOpen(true)
 	w:advance(0.5)
 
 	local st = openSection(ctx, "driving", true)
-	local ctl = st.controls["drive.takeNextRider"]
-	ok(ctl ~= nil, "drive.takeNextRider control exists")
-	eq(ctl.on, true, "takeNextRider starts on")
-	eq(W.Drive.Opt("takeNextRider"), true, "W.Drive.Opt('takeNextRider') starts true")
-
+	eq(st.controls["drive.takeNextRider"], nil, "no such row")
+	eq(#c:findText("Take the next rider while one is on the way", true, true), 0, "nor its words")
+	local ctl = st.controls["drive.maxGroup"]
 	c:scrollIntoView(ctl)
 	w:advance(0.2)
 	clearOfTop(c, w, st, ctl)
-	assertTopmost(c, ctl, "Take the next rider while one is on the way switch")
-	c:clickOn(ctl)
-	w:advance(0.4)
-	eq(ctl.on, false, "takeNextRider toggled off")
-	eq(W.Drive.Opt("takeNextRider"), false, "W.Drive.Opt('takeNextRider') is false")
-	eq(W.Drive.opts().takeNextRider, false, "and saved as the player's own choice")
-
-	c:clickOn(ctl)
-	w:advance(0.4)
-	eq(ctl.on, true, "takeNextRider toggled back on")
-	eq(W.Drive.Opt("takeNextRider"), true, "W.Drive.Opt('takeNextRider') is true again")
-	eq(#w.errors, ctx.errors0, "no Lua errors")
-end)
-
-test("probes2 b20 Settings Window: living themes controls (colorblind, particleIntensity, themeTestBtn)", function()
-	local ctx = Lib.newWorld()
-	local w, c, W = ctx.w, ctx.c, ctx.W
-	local st = openSection(ctx, "window", false)
-	local cb = st.controls.colorblind
-	local pi = st.controls.particleIntensity
-	local tb = st.controls.themeTestBtn
-	ok(cb ~= nil, "colorblind control exists")
-	ok(pi ~= nil, "particleIntensity control exists")
-	ok(tb ~= nil, "themeTestBtn control exists")
-
-	c:scrollIntoView(cb)
-	w:advance(0.2)
-	clearOfTop(c, w, st, cb)
-	assertTopmost(c, cb, "Colourblind-safe palette switch")
-	c:clickOn(cb)
-	w:advance(0.3)
-	eq(W.db.colorblind, true, "colorblind toggled on")
-	c:clickOn(cb)
-	w:advance(0.3)
-	eq(W.db.colorblind, false, "colorblind toggled back off")
-
-	if tb and W.UI and W.UI.ThemePicker then
-		c:scrollIntoView(tb)
-		w:advance(0.2)
-		clearOfTop(c, w, st, tb)
-		assertTopmost(c, tb, "Test living effects button")
-		c:clickOn(tb)
-		w:advance(0.3)
-		eq(W.UI.ThemePicker.IsTesting(), true, "themeTestBtn started 20s showcase")
-		W.UI.ThemePicker.StopTest()
-		eq(W.UI.ThemePicker.IsTesting(), false, "showcase stopped cleanly")
-	end
+	assertTopmost(c, ctl, "Group size slider")
+	eq(ctl.label:GetText(), "Auto", "a new driver")
+	eq((ctl:GetMinMaxValues()), 2, "Auto is the first stop")
+	ctl:SetValue(1)
+	w:advance(1)
+	eq(ctl.label:GetText(), "Auto", "nothing before it")
+	eq(W.Drive.opts().maxGroup, 0)
 	eq(#w.errors, ctx.errors0, "no Lua errors")
 end)
 

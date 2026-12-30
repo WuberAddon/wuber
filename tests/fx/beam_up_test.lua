@@ -1,7 +1,6 @@
--- Tests of the 2.6.5 moment 12, "Beamed up" (Wuber/FX/Moments.lua FX.PlayBeam on the rider's screen, Wuber/FX/Nameplates.lua
--- P.BeamOn on the rider's nameplate in the driver's crew windows, Wuber/FX/Effects.lua BOOKS.beam): the maintainer's pick
--- 12-c, once on the summoning stage, never in combat, Reduce motion a still, gold for a VIG or founder rider or a gold
--- summon. Loaded by tests/run.lua with its helper table T.
+-- Tests of the 2.6.5 moment 12, "Beamed up" (Wuber/FX/Nameplates.lua P.BeamOn on the rider's nameplate in the driver's crew windows,
+-- Wuber/FX/Effects.lua BOOKS.beam): the maintainer's pick 12-c, once a ride, never in combat, gold for a VIG or founder rider. (3.0.0) The
+-- rider's own screen has no beam any more: their summon keeps its toast and its portal. Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local TESTCHAR, BOB, CAL = T.TESTCHAR, T.BOB, T.CAL
@@ -54,119 +53,68 @@ test("fx.beam_up: one sheet (the pick, 12-c), 32 tall frames at 18 fps, on disk 
 	T.clean(w)
 end)
 
-test("fx.beam_up: plays once on the summoning stage, a column from the screen's top to the feet, then goes", function()
-	local w, r = rider()
-	local W, FX = r.W, r.W.FX
-	local M = W.Mod("FX.Moments")
-	W.Fire("RIDE", summoned(W, "BU1"))
-	local run = M.BeamRun()
-	ok(run, "the beam plays when the summon arrives")
-	local card = run.card
-	local p, rel, rp, x = card:GetPoint(1)
-	local h = rel:GetHeight()
-	ok(math.abs(card:GetHeight() - math.floor(h * M.BEAM_H + 0.5)) <= 1, "BEAM_H of the screen high")
-	ok(math.abs(card:GetWidth() * 2 - card:GetHeight()) <= 1, "half as wide: the art's shape")
-	eq(p, "TOP", "pinned by its top")
-	eq(rp, "TOP", "to the screen's top")
-	eq(x, 0, "centred across the screen")
-	local foot = M.BEAM_H * FX.BEAM_FOOT
-	ok(foot > 0.54 and foot < 0.6, "the feet land just below the middle (" .. foot .. ")")
-	eq(card:IsMouseEnabled(), false, "click-through")
-	w:advance(0.5)
-	ok(run.frame and run.frame > 0, "it moves")
-	ok(card:GetAlpha() > 0.5, "it shows")
-	w:advance(1.5)
-	eq(M.BeamRun(), nil, "gone after its 1.8 s")
-	eq(card:IsShown(), false, "the card is hidden")
-	W.Fire("RIDE", W.ride)
-	W.ride.state = "ingroup"
-	W.Fire("RIDE", W.ride)
-	W.ride.state = "portal"
-	W.Fire("RIDE", W.ride)
-	eq(M.BeamRun(), nil, "at most once per ride (a second summon box: no second beam)")
-	W.Fire("RIDE", summoned(W, "BU2"))
-	ok(M.BeamRun(), "the next ride beams again")
-	M.beamStop()
+-- how many pictures of this name the player sees now
+local function pictures(c, part)
+	local n = 0
+	for _, o in ipairs(c.widgets) do
+		local s = T.S[o]
+		if s.otype == "Texture" and type(s.texture) == "string" and s.texture:lower():find(part, 1, true) and T.H.visible(o) then n = n + 1 end
+	end
+	return n
+end
+-- the summon comes up: the toast that asks for the click, the portal's own effect, and no beam, now or in the three seconds after
+local function noBeam(w, r, id, portal, why)
+	local W, said = r.W, nil
+	local toast = W.UI.Toast
+	W.UI.Toast = function(text, ...) said = text return toast(text, ...) end
+	W.Fire("RIDE", summoned(W, id))
+	W.UI.Toast = toast
+	ok(said and said:find("Accept the summon", 1, true), why .. ": the toast asks for the click")
+	w:advance(0.1)
+	eq(pictures(r, "fx\\ad_summon_") > 0, portal, why .. ": the portal's effect")
+	for _ = 1, 6 do
+		eq(pictures(r, "fx\\ad_beam_"), 0, why .. ": no beam")
+		w:advance(0.5)
+	end
+	W.FX.StopAll(true)
 	W.ride = nil
+end
+
+test("fx.beam_up: no beam on the rider's own screen: the portal keeps its toast and its effect", function()
+	local w, r = rider()
+	noBeam(w, r, "BU1", true, "the first ride")
+	noBeam(w, r, "BU2", true, "the next one")
 	T.clean(w)
 end)
 
-test("fx.beam_up: never in combat, and a fight takes it away at once", function()
+test("fx.beam_up: none in a fight nor after it, and the toast still asks for the click", function()
 	local w, r = rider()
-	local W = r.W
-	local M = W.Mod("FX.Moments")
 	w:enterCombat(r)
-	W.Fire("RIDE", summoned(W, "BU3"))
-	eq(M.BeamRun(), nil, "nothing in combat")
+	noBeam(w, r, "BU3", false, "in a fight")
 	w:leaveCombat(r)
 	w:advance(1)
-	eq(M.BeamRun(), nil, "and not later: the moment has passed")
-	W.Fire("RIDE", summoned(W, "BU4"))
-	local run = M.BeamRun()
-	ok(run, "plays out of combat")
-	w:enterCombat(r)
-	eq(M.BeamRun(), nil, "a fight stops it")
-	eq(run.card:IsShown(), false, "hidden at once")
-	w:leaveCombat(r)
-	W.ride = nil
+	eq(pictures(r, "fx\\ad_beam_"), 0, "nor after it")
 	T.clean(w)
 end)
 
-test("fx.beam_up: Reduce motion shows the still frame; effects off shows nothing", function()
+test("fx.beam_up: none with Reduce motion or with the effects off", function()
 	local w, r = rider()
-	local W, FX = r.W, r.W.FX
-	local M = W.Mod("FX.Moments")
-	W.db.reduceMotion = true
-	W.Fire("RIDE", summoned(W, "BU5"))
-	local run = M.BeamRun()
-	ok(run, "the beam still shows")
-	eq(run.still, true, "as a still")
-	local info = FX.BookInfo("beam")
-	local l, _, t = FX.FrameCoords(info.sheet, info.still)
-	local cl, _, ct = run.card.art:GetTexCoord()
-	ok(math.abs(cl - l) < 1e-6 and math.abs(ct - t) < 1e-6, "the still frame")
-	w:advance(0.6)
-	eq(run.frame, nil, "the still never moves")
-	ok(run.card:GetAlpha() > 0.5, "fully there, no fade animation")
-	w:advance(2)
-	eq(M.BeamRun(), nil, "and goes after the moment")
-	W.db.reduceMotion = false
-	W.db.fx = "off"
-	W.Fire("RIDE", summoned(W, "BU6"))
-	eq(M.BeamRun(), nil, "effects off: nothing")
-	W.db.fx = "full"
-	W.ride = nil
+	r.W.db.reduceMotion = true
+	noBeam(w, r, "BU5", false, "Reduce motion")
+	r.W.db.reduceMotion = false
+	r.W.db.fx = "off"
+	noBeam(w, r, "BU6", false, "effects off")
 	T.clean(w)
 end)
 
-test("fx.beam_up: gold for a VIG rider with an ordinary driver; violet for an ordinary rider and driver", function()
+test("fx.beam_up: none for a VIG rider or a gold summon either", function()
 	local w, r = rider()
-	local W = r.W
-	local M = W.Mod("FX.Moments")
-	W.Fire("RIDE", summoned(W, "BU7"))
-	local run = M.BeamRun()
-	eq(run.gold, false, "ordinary rider, ordinary driver: violet")
-	local cr, cg, cb = run.card.art:GetVertexColor()
-	ok(math.abs(cr - W.FX.AD_VIOLET[1]) < 0.01 and math.abs(cb - W.FX.AD_VIOLET[3]) < 0.01, "tinted violet")
-	M.beamStop()
-	V.give(W)
-	ok(W.IsVig(W.myKey), "the rider is a VIG")
-	ok(not W.GoldSummon(summoned(W, "BU8")), "the driver is ordinary (no gold summon)")
-	W.Fire("RIDE", W.ride)
-	run = M.BeamRun()
-	eq(run.gold, true, "a VIG rider: gold")
-	cr, cg, cb = run.card.art:GetVertexColor()
-	ok(cr > 0.9 and cg > 0.7 and cb < 0.4, "in gold")
-	M.beamStop()
-	V.take(W)
-	-- a gold summon (the driver is a founder or VIG): gold for an ordinary rider too
-	local orig = W.GoldSummon
-	W.GoldSummon = function() return true end
-	W.Fire("RIDE", summoned(W, "BU9"))
-	eq(M.BeamRun().gold, true, "a gold summon: gold")
-	W.GoldSummon = orig
-	M.beamStop()
-	W.ride = nil
+	V.give(r.W)
+	r.W.db.vigSeen = true
+	noBeam(w, r, "BU8", true, "a VIG rider")
+	V.take(r.W)
+	r.W.GoldSummon = function() return true end
+	noBeam(w, r, "BU9", true, "a gold summon")
 	T.clean(w)
 end)
 
@@ -207,6 +155,7 @@ test("fx.beam_up plate: the crew's summon sent beams on that rider's plate only,
 	ok(not onPlate(r, CAL, h), "not on anyone else's")
 	eq(h:GetNumPoints(), 1, "one anchor")
 	eq(run.gold, false, "an ordinary rider: violet")
+	ok(h.fade and h.fade:GetTop() == h:GetTop() and h.fade:GetHeight() < h:GetHeight() / 2, "its top fades out, it is not cut off in a straight line")
 	w:advance(0.5)
 	ok(run.frame and run.frame > 0, "it moves")
 	w:advance(1.5)

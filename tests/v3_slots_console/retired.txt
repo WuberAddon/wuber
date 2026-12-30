@@ -1,0 +1,4 @@
+# Old tests of the driver's line, buttons and warnings that went with their drawing code. tools/v3/README.md says how a line looks.
+tests/look260/f6_status_plan_test.lua  the fare no longer moves to a row of its own: v3_slots_console/line_test asks the same of the one line (each boundary width, the same words the same line, a fight, no fare, nothing under it moves)
+fewer tests/front/console_words_test.lua  "console words 4", which words the line gives up first: v3_slots_console/line_test, "what gives way when room is short"
+fewer tests/look260/f6_english_fit_test.lua  "f6 english 6", the fare's own row does not flip: v3_slots_console/line_test, "drawn again, the same line" and "whatever stood before"

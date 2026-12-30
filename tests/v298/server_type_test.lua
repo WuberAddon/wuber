@@ -217,7 +217,8 @@ test("298 server type: in doubt it is asked once more with their type marked, an
 	end
 	local c = join()
 	local W, Bird = c.W, c.W.Mod("UI.Bird")
-	local function card() local f = Bird.RealmAskCard() return f ~= nil and f:IsShown() == true, f end
+	local Row = assert(loadfile(T.dir .. "/ruleset/realm_row.lua"))()(T) -- (3.0.0) a row on Ride home
+	local function card() return (Row.shows(c)) end
 	ok(W.SetRuleset(WRONG), "the wrong tap")
 	eq(Bird.RealmAskWhy(true), "known")
 	w:advance(61)
@@ -228,17 +229,17 @@ test("298 server type: in doubt it is asked once more with their type marked, an
 	eq(D.ReachFacts(w.time).saidType, nil)
 	for _, k in ipairs({ "pve one", "pve two", "pve three" }) do W.HeardRealmClaim(k, "F7401") end
 	w:advance(3)
-	local shown, f = card()
-	ok(shown, "asked again")
-	eq(f.words.title, "Which server type are you on?", "the same question")
-	eq(f.types.PvE.markColour, "accent", "the type the others say is marked")
-	eq(f.types.PvP.markColour, "raised")
+	ok(card(), "asked again")
+	eq(#c:findText("Which server type are you on?", false, true), 1, "the same question")
+	local region, types = Row.lit(Row.unfold(w, c))
+	eq(region, "US", "the region the others say is lit")
+	eq(types, "PvE", "only the type the others say is marked")
 	-- the same tap again stands and is not asked about a third time
-	ok(Bird.RealmAskPick("PvP"))
+	Row.tap(w, c, "PvP")
 	w:advance(3)
 	eq(card(), false)
 	ok(Bird.RealmAskWhy(true) ~= nil, "nor asked again")
-	eq(W.Char().realmDoubt, RIGHT, "remembered for the next session")
+	eq(W.Char().realmRow, RIGHT, "remembered for the next session")
 	eq(W.Ruleset(), WRONG)
 	-- the check page: the last of its lines, as riders do see the driver
 	local base = { open = true, listed = true, bstate = "open", seats = 7, price = 15000, age = 300, live = "WuberRideA", joinedLive = true,
@@ -248,8 +249,8 @@ test("298 server type: in doubt it is asked once more with their type marked, an
 	local s = D.ReachState(0, base)
 	eq(s.key, "type")
 	eq(s.level, "warn")
-	eq(s.line, "Realm type: US PvP")
-	eq(s.todo, "Other players here say US PvE. If that's right, change Realm type in Settings.")
+	eq(s.line, "Server type: US PvP")
+	eq(s.todo, "Other players here say US PvE. If that's right, change Server type in Settings.")
 	base.seats = 0
 	eq(D.ReachState(0, base).key, "full", "anything that keeps riders away goes first")
 	ok(W.SetRuleset(RIGHT))

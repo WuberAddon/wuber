@@ -1,5 +1,5 @@
--- From the efficiency search (2.8.2): the driver console's refresh (Wuber/UI/Driver/Rows.lua PaintRow, Draw.lua drawStatus and
--- drawQueue, Console.lua DrawConsoleSide) writes again only what changed: a row that was not touched says its height to the list,
+-- From the efficiency search (2.8.2): the driver console's refresh (Wuber/UI/Driver/Rows.lua PaintRow, State.lua drawStatus, Draw.lua
+-- drawQueue and DrawConsoleSide) writes again only what changed: a row that was not touched says its height to the list,
 -- the Riders heading, the status strip's words and colours, the "more" and tip lines, and the side pane's cards keep what they were
 -- given. What must not change: after any change of the list, the window width, open / paused / closed, raid mode, the rank,
 -- record and summons lines, the console looks exactly as it does when every cache is dropped (the font refresh drops them all)
@@ -48,7 +48,7 @@ local function open(wide)
 	return w, a, W, DR, D, list, fill, flags
 end
 
--- every frame and region of the console, its rows and the side pane (the side pane's parts are in Console.lua's "sides")
+-- every frame and region of the console, its rows and the side pane (the side pane's parts are in Draw.lua's "sides")
 local function parts(D)
 	local v = D.ui.console
 	local objs, seen = { path = {} }, {}
@@ -95,13 +95,15 @@ local function settle(D)
 end
 
 -- the lines that differ between two looks (a failure names them, not the whole page)
--- (the status strip's boxes are sized by Build.lua's layStatus from measures a font refresh changes by itself, with the code before this
+-- (the status strip's boxes are sized by State.lua's layStatus from measures a font refresh changes by itself, with the code before this
 -- change too: for its lines the sizes are left out and the words, colours, places and shown state are compared)
 -- (and the hourglass after the count: made when a rider is first waiting, and left shown by raid mode, which never draws the queue; a
 -- console that was never in the queue state has none to compare)
 local function strip(text)
 	return (text:gsub("[^\n]+", function(line)
 		if line:find("qglass", 1, true) then return "" end
+		-- (3.0: the portal over an empty list breathes while the driver is open, and stands still where the breath was when they close)
+		if line:find("^consoleroot%.empty%.portal") then return (line:gsub(" a%d+%.%d+", "")) end
 		if line:find("^consoleroot%.status") or line:find("^consoleroot%.fare") or line:find("^consoleroot%.today") then
 			return (line:gsub(" %d+%.%d+x%d+%.%d+", ""))
 		end
@@ -115,6 +117,10 @@ local function same(a, b, what, noSide)
 	end
 	a, b = strip(a):gsub("\n+", "\n"):gsub("^\n", ""), strip(b):gsub("\n+", "\n"):gsub("^\n", "")
 	a, b = a:gsub("\n$", ""), b:gsub("\n$", "")
+	-- (3.0.0: a small button that has come to mean something else rests for 0.6 s under a frame of its own, and so does the part of the page
+	-- that has just moved (still); a console painted once has neither)
+	local function calm(s) return (("\n" .. s .. "\n"):gsub("\n[^\n]*%.wuberRest [^\n]*", ""):gsub("\nconsoleroot%.still Frame [^\n]*", "")) end
+	a, b = calm(a), calm(b)
 	if a == b then return end
 	local inA, inB, out = {}, {}, {}
 	for line in a:gmatch("[^\n]+") do inA[line] = true end
@@ -186,10 +192,14 @@ test("perf console refresh: after many changes the console looks as a console pa
 			if wide == false and s.wide == nil then s.wide = false end
 			if wide == false and step[1] == "the window wide again" then s.wide = false end
 			used.put(s)
+			settle(used.D)
+			used.w:advance(0.05) -- (the empty page's portal comes a frame after its words)
 			local got = settle(used.D)
 			-- the same state in a new world, painted once (a few refreshes only for the strip to settle)
 			local fresh = world(s.wide ~= false)
 			fresh.put(s)
+			settle(fresh.D)
+			fresh.w:advance(0.05)
 			same(settle(fresh.D), got, ("step %d (%s), %s"):format(i, step[1], wide and "wide" or "narrow"), i >= 14)
 			fresh.w:advance(0) -- (the other world is dropped here)
 			T.clean(fresh.w)
@@ -217,10 +227,10 @@ test("perf console refresh: a row the paint leaves alone gives its height to the
 			eq(r.paintH, r:GetHeight(), "an unchanged row says its height, row " .. i)
 		end
 	end
-	-- a new look for one row: it is repainted, so it says nothing and the list reads the height itself
+	-- a new look for one row: it is repainted and says its new height (3.0.0: it said nothing and the list read it)
 	list[2].state = "arrived"
 	D.PaintRow(v.rows[2], list[2], D.ui.at)
-	eq(v.rows[2].paintH, nil, "a repainted row leaves no height")
+	eq(v.rows[2].paintH, v.rows[2]:GetHeight(), "a repainted row says its new height")
 	T.clean(w)
 end)
 

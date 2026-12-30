@@ -32,11 +32,56 @@ test("r52 B2 guard: strata unchanged, buttons return to the window's", function(
 	assert(btn:GetFrameStrata() == was and was == win:GetFrameStrata(), "back to " .. was .. ", is " .. btn:GetFrameStrata())
 	T.clean(w)
 end)
--- 2.9.20: every sheet over the whole window (T.Sheet opts.head), shut the ways a player shuts it. Each click raises Wuber (clickRaises); the
+-- 3.0.0: a player's click raises the window over another addon's while a sheet is up; the sheet's end laid the x, the cog and the fold button
+-- under the window's page, all three gone until the next /reload
+test("r52 B2: the header's buttons can be clicked while a sheet is up and after it, whatever raised or lowered the window meanwhile", function()
+	for _, how in ipairs({ "click", "map", "high", "top" }) do
+		local w = T.newWorld()
+		local c = T.rider(w, T.TESTCHAR, { screenW = 1920, screenH = 1080 })
+		w:advance(15)
+		local W, UI = c.W, c.W.UI
+		UI.Toggle(true) w:advance(3)
+		local ui = W.Mod("UI.Kit").ui
+		local win, map = ui.win, c.env.WorldMapFrame
+		local other = c.env.CreateFrame("Frame", nil, c.env.UIParent)
+		other:SetSize(50, 50) other:SetPoint("TOPLEFT")
+		local function over(strata, level) other:SetFrameStrata(strata) other:SetFrameLevel(level) end
+		local function free(when)
+			for name, b in pairs({ x = ui.close, cog = ui.gear, fold = ui.phone.fold }) do
+				assert(b:IsVisible() and c:topAt(b) == b, how .. ", " .. when .. ": the " .. name .. " lies under something: level " .. b:GetFrameLevel() .. ", window " .. win:GetFrameLevel())
+			end
+		end
+		free("control")
+		if how == "map" then -- the world map is open, and the window high in its layer
+			map:Show() UI.RefreshNow()
+			over("FULLSCREEN_DIALOG", 900) win:Raise() w:advance(1)
+			assert(win:GetFrameStrata() == "FULLSCREEN_DIALOG" and win:GetFrameLevel() > 900, "control: up there")
+		end
+		UI.Bug.Open() w:advance(1)
+		assert(UI.Bug.Shown(), "control: a sheet is up")
+		free("a sheet is up")
+		if how == "click" then
+			over("HIGH", 500)
+			c:clickOn(UI.Bug.frame.title) w:advance(0.5)
+			assert(win:GetFrameLevel() > 500 and UI.Bug.Shown(), "control: the click raised the window")
+		elseif how == "map" then map:Hide() UI.RefreshNow()
+		else over("HIGH", how == "high" and 9000 or 9995) win:Raise() end
+		w:advance(0.5)
+		free("raised")
+		UI.Bug.Close() w:advance(1.5)
+		assert(not UI.Bug.Shown() and ui.close:GetFrameStrata() == win:GetFrameStrata(), "control: the sheet is gone")
+		free("the sheet is gone")
+		-- the other addon's window goes, and Wuber's own is lowered: the buttons still lie as high over it as ever
+		other:Hide() win:SetFrameLevel(10) UI.RefreshNow()
+		assert(ui.close:GetFrameLevel() == 74 and ui.gear:GetFrameLevel() == 74 and ui.phone.fold:GetFrameLevel() == 74, how .. ": lowered: " .. ui.close:GetFrameLevel())
+		T.clean(w)
+	end
+end)
+-- 3.0.0: every sheet over the whole window (T.Sheet opts.head), shut the ways a player shuts it. Each click raises Wuber (clickRaises); the
 -- header's buttons went back to the level they once had and lay under the page, gone until the next /reload
-test("r52 B2: after a report, the feedback or a raincheck the header's buttons and the page's back arrow are all there", function()
-	for _, from in ipairs({ "open", "shut", "settings", "feedback", "raincheck" }) do for _, how in ipairs({ "x", "text, x", "escape" }) do
-		if not (from == "raincheck" and how == "text, x") then -- (nothing to copy there)
+test("r52 B2: after a report or the feedback the header's buttons and the page's back arrow are all there", function()
+	for _, from in ipairs({ "open", "shut", "settings", "feedback" }) do for _, how in ipairs({ "x", "text, x", "escape" }) do
+		do
 			local w = T.newWorld({ clickRaises = true })
 			local c = T.rider(w, T.TESTCHAR, { screenW = 1920, screenH = 1080 })
 			w:advance(15)
@@ -47,9 +92,6 @@ test("r52 B2: after a report, the feedback or a raincheck the header's buttons a
 			if from == "shut" then UI.Toggle(false) w:advance(1) end
 			if from == "settings" then UI.OpenSettings() w:advance(1) UI.Bug.Open()
 			elseif from == "feedback" then UI.Bug.OpenFeedback() f = UI.Bug.feedbackFrame
-			elseif from == "raincheck" then
-				W.Raincheck.Mine = function() return { { id = "rc1", state = "offered", driver = "Anita Lift", cover = 5000, expires = W.Now() + 86400 } } end
-				f = UI.RaincheckOffer()
 			else c:slash("/wuber netreport") end
 			f = f or UI.Bug.frame
 			w:advance(1)
@@ -63,7 +105,7 @@ test("r52 B2: after a report, the feedback or a raincheck the header's buttons a
 			w:advance(2)
 			assert(ui.win:GetFrameLevel() > level, what .. ": control: the click raised Wuber")
 			assert(not f:IsShown() and ui.win:IsShown(), what .. ": control: the sheet is shut, Wuber is up")
-			local list = { x = ui.close, ["fold button"] = not ui.coaching and ui.phone.fold or nil } -- (the first steps are read folded: no such button)
+			local list = { x = ui.close, ["fold button"] = ui.phone.fold }
 			if from == "settings" then list["back arrow"] = W.Mod("UI.Settings.Rows").st.back else list.cog = ui.gear end
 			for name, b in pairs(list) do
 				assert(b:IsVisible() and c:topAt(b) == b, what .. ": the " .. name .. " is gone: level " .. b:GetFrameLevel() .. ", window " .. ui.win:GetFrameLevel())
@@ -85,14 +127,14 @@ test("r52 B2 guard: the sheets over the whole window are the ones that are looke
 			fh:close()
 		end
 	end
-	assert(table.concat(found, " ") == "Moments.lua Bug.lua Bug.lua", "sheets with opts.head: " .. table.concat(found, " "))
+	assert(table.concat(found, " ") == "Bug.lua", "sheets with opts.head: " .. table.concat(found, " "))
 end)
 -- promise #4: every close X keeps its pressed fill (the cards called T.Press(x) with no opts and wiped it)
-test("r52 B4: the What's New card's close X shows its pressed fill", function()
+test("r52 B4: the weekly recap card's close X shows its pressed fill", function()
 	local w = T.newWorld()
 	local c = T.rider(w, T.TESTCHAR, { screenW = 1920, screenH = 1080 })
 	w:advance(15)
-	local x = c.W.Mod("UI.WhatsNew").Card().close
+	local x = c.W.Mod("UI.Weekly").Card().close
 	assert(x, "control: it has a close X")
 	assert(x.wuberPress and x.wuberPress.fill, "the close X lost its pressed fill")
 	T.clean(w)

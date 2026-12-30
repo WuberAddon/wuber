@@ -3,7 +3,7 @@
 -- player was told: the CurseForge page ("Hit Request. Wuber accepts the group invite for you", "what flying there would
 -- cost, boats and zeppelins included"), the 2.3.2 changelog (bounties end when you book, the Done screen), tooltips (the
 -- bounty chip: "It ends when you book a ride"; the stars: "Only you see your ratings, in Trips") and the screens' own words.
--- The checks reach things the way a player does: /wuber, a click on a driver card, a click on Request summon (a real
+-- The checks reach things the way a player does: /wuber, a click on a driver card, a click on Summon me (a real
 -- click on the secure button), Cancel, Try another driver, other players' windows. An unanswered request is made the way a
 -- player can make one: the click is made in combat (no chat whisper goes) and the request message is lost on the way.
 return function(Hunt)
@@ -169,13 +169,13 @@ return function(Hunt)
 		if ui.screen ~= "home" then ctx:na("Home is not reachable from this screen (" .. tostring(ui.screen) .. ")") end
 		dismissTip(ctx)
 		ctx:advance(1.5)
-		-- 2.4: the What's new card (Got it) and the Skip the bird card can sit over Home on the first tap: the player closes them
+		-- 2.4: a card with Got it and the Skip the bird card can sit over Home on the first tap: the player closes them
 		for _ = 1, 3 do
 			local b = ctx.me:button("Got it")
 			if b and ctx:visible(b) then
 				ctx.me:clickOn(b)
 				ctx:advance(0.6)
-				ctx:note("close the What's new card (Got it)")
+				ctx:note("close the card in the way")
 			else
 				break
 			end
@@ -240,10 +240,10 @@ return function(Hunt)
 	end
 
 	local function requestClick(ctx)
-		local ok, err = pcall(ctx.me.clickText, ctx.me, "^Request summon", { pattern = true })
-		if not ok then ctx:fail("You are on the booking screen and there is no Request summon button to click.", joined(ctx)) end
+		local ok, err = pcall(ctx.me.clickText, ctx.me, "^Summon me", { pattern = true })
+		if not ok then ctx:fail("You are on the booking screen and there is no Summon me button to click.", joined(ctx)) end
 		ctx:advance(1)
-		ctx:note("click Request summon")
+		ctx:note("click Summon me")
 	end
 
 	-- the driver the net dial set up first; its fare is what a driver can really charge (the net dial's cheapest 20s and 30s
@@ -277,7 +277,7 @@ return function(Hunt)
 		id = "booking.confirm_shows_booking",
 		area = "Booking",
 		text = "Tap a driver on Home and the booking screen shows where you go, who takes you, the fare you were shown, and a Request button with that fare.",
-		source = "CurseForge page: see the price, and book; Confirm screen (destination headline, fare, driver card, Request summon)",
+		source = "CurseForge page: see the price, and book; Confirm screen (destination headline, fare, driver card, Summon me)",
 		kind = "scenario",
 		when = function(sit) return riderOnly(sit) and LIST_NETS[sit.net or "one"] and is(sit, "group", "solo") end,
 		check = function(ctx)
@@ -287,7 +287,7 @@ return function(Hunt)
 			local t = joined(ctx)
 			if not has(ctx, "Summon to " .. d.dest) then ctx:fail(("You tap %s, who goes to %s, and the booking screen does not say Summon to %s."):format(d.name, d.dest, d.dest), t) end
 			if not has(ctx, d.name) then ctx:fail(("You tap %s and the booking screen does not show them."):format(d.name), t) end
-			if not has(ctx, "Request summon \194\183 " .. gold(d.price)) then
+			if not has(ctx, "Summon me \194\183 " .. gold(d.price)) then
 				ctx:fail(("You tap %s, who charges %s, and the Request button does not say %s."):format(d.name, gold(d.price), gold(d.price)), t)
 			end
 		end,
@@ -376,7 +376,7 @@ return function(Hunt)
 			if not has(ctx, "already") then
 				ctx:fail(("You stand in %s, tap %s who goes to %s, and the booking screen does not say you are already there."):format(d.dest, d.name, d.dest), joined(ctx))
 			end
-			local ok = pcall(ctx.me.clickText, ctx.me, "^Request summon", { pattern = true })
+			local ok = pcall(ctx.me.clickText, ctx.me, "^Summon me", { pattern = true })
 			ctx:advance(1)
 			if ctx.W.ride and not ({ done = true, declined = true, cancelled = true, timeout = true, failed = true })[ctx.W.ride.state] then
 				ctx:fail(("You stand in %s and a ride to %s was requested anyway."):format(d.dest, d.dest), joined(ctx))
@@ -433,7 +433,7 @@ return function(Hunt)
 	Hunt.promise{
 		id = "booking.request_reaches_driver",
 		area = "Booking",
-		text = "Click Request summon and your request is with the driver, and the phone moves on to your ride with the fare and the driver's name.",
+		text = "Click Summon me and your request is with the driver, and the phone moves on to your ride with the fare and the driver's name.",
 		source = "CurseForge page: Hit Request. Wuber accepts the group invite for you",
 		kind = "scenario",
 		when = function(sit) return riderOnly(sit) and LIST_NETS[sit.net or "one"] and is(sit, "group", "solo") end,
@@ -446,17 +446,17 @@ return function(Hunt)
 			local peer = ctx.w:clientOf(d.name)
 			local c = peer and peer.W.Drive and peer.W.Drive.customers and peer.W.Drive.customers[key(ctx.name)]
 			if not c then
-				ctx:fail(("You click Request summon on %s and six seconds later %s has no request from you."):format(d.name, d.name), joined(ctx))
+				ctx:fail(("You click Summon me on %s and six seconds later %s has no request from you."):format(d.name, d.name), joined(ctx))
 			end
 			local scr = kit(ctx).screen
 			if scr == "confirm" or scr == "home" then
-				ctx:fail(("You click Request summon and the phone stays on %s instead of showing your ride."):format(scr), joined(ctx))
+				ctx:fail(("You click Summon me and the phone stays on %s instead of showing your ride."):format(scr), joined(ctx))
 			end
 			if not has(ctx, gold(d.price)) then
-				ctx:fail(("You click Request summon on a %s fare and your ride screen does not show that fare."):format(gold(d.price)), joined(ctx))
+				ctx:fail(("You click Summon me on a %s fare and your ride screen does not show that fare."):format(gold(d.price)), joined(ctx))
 			end
 			if not has(ctx, d.name:match("^(%S+)")) then
-				ctx:fail("You click Request summon and your ride screen does not say who your driver is.", joined(ctx))
+				ctx:fail("You click Summon me and your ride screen does not say who your driver is.", joined(ctx))
 			end
 		end,
 	}
@@ -527,7 +527,7 @@ return function(Hunt)
 	Hunt.promise{
 		id = "booking.driver_declines",
 		area = "Booking",
-		text = "If the driver says no, you get a Sorry screen with the reason and Try another driver, and that button takes you back to the list.",
+		text = "If the driver says no, you get a Sorry screen with the reason and Try another driver, and that button takes you to the next best driver it shows, or back to the list.",
 		source = "Sorry screen (Done.lua): Try another driver",
 		kind = "scenario",
 		when = function(sit) return riderOnly(sit) and LIST_NETS[sit.net or "one"] and is(sit, "group", "solo") end,
@@ -546,11 +546,12 @@ return function(Hunt)
 				ctx:fail(("%s turns your request down and the phone shows %s instead of a Sorry screen."):format(d.name, tostring(kit(ctx).screen)), joined(ctx))
 			end
 			if not has(ctx, "Try another driver") then ctx:fail("The Sorry screen has no Try another driver button.", joined(ctx)) end
+			local want = has(ctx, "Next best to the same place") and "confirm" or "home"
 			ctx.me:clickText("Try another driver")
 			ctx:advance(1.5)
 			ctx:note("tap Try another driver")
-			if kit(ctx).screen ~= "home" then
-				ctx:fail("You tap Try another driver and you are not back on the driver list.", joined(ctx))
+			if kit(ctx).screen ~= want then
+				ctx:fail("You tap Try another driver and you are not on the page of the driver it named, or back on the driver list.", joined(ctx))
 			end
 			if ctx.W.RideActive and ctx.W.RideActive() then ctx:fail("You tap Try another driver and Wuber still counts the declined ride as under way.", joined(ctx)) end
 		end,
@@ -560,7 +561,7 @@ return function(Hunt)
 		id = "booking.sorry_next_best",
 		area = "Booking",
 		text = "After a no, if another driver goes to the same place the Sorry screen offers them as the next best, and tapping the offer starts booking them.",
-		source = "Sorry screen (Done.lua): NEXT BEST TO THE SAME PLACE; tooltip: The cheapest other driver going to the same place",
+		source = "Sorry screen (Done.lua): NEXT BEST TO THE SAME PLACE; tooltip: Another driver going to the same place",
 		kind = "scenario",
 		when = function(sit) return riderOnly(sit) and LIST_NETS[sit.net or "one"] and is(sit, "group", "solo") end,
 		check = function(ctx)
@@ -621,9 +622,11 @@ return function(Hunt)
 			if kit(ctx).screen ~= "sorry" then
 				ctx:fail(("You wait over a minute for a driver who never answers and the phone still shows %s instead of Sorry."):format(tostring(kit(ctx).screen)), joined(ctx))
 			end
-			ctx.me:clickText("Try another driver")
+			-- (another driver to the same place: their page. Nobody else: "Ask again", back to the list)
+			local other = has(ctx, "Next best to the same place")
+			ctx.me:clickText(other and "Try another driver" or "Ask again")
 			ctx:advance(1.5)
-			if kit(ctx).screen ~= "home" then ctx:fail("After the time-out you tap Try another driver and you are not back on the list.", joined(ctx)) end
+			if kit(ctx).screen ~= (other and "confirm" or "home") then ctx:fail("After the time-out you tap the button and you are not on the next driver's page, or back on the list.", joined(ctx)) end
 		end,
 	}
 
@@ -650,7 +653,7 @@ return function(Hunt)
 			ctx.me:type(s.search.edit, town)
 			ctx:advance(1.2)
 			local pin
-			for _, t in ipairs(ctx:texts()) do if t:match("^Pin %d") then pin = t end end
+			for _, t in ipairs(ctx:texts()) do if t:match("^Ask for a summon") then pin = t end end
 			if not pin then ctx:na("no bounty offer for " .. town .. " here") end
 			ctx.me:clickText(pin)
 			ctx:advance(1)
@@ -781,27 +784,4 @@ return function(Hunt)
 		end,
 	}
 
-	Hunt.promise{
-		id = "booking.raincheck_offered_on_rebooking",
-		area = "Booking",
-		text = "When you hold a rain check from a driver, booking that driver offers to use it and says what it covers.",
-		source = "CHANGELOG 2.3.0 rain checks; Confirm: Use raincheck (covers 50s)",
-		kind = "scenario",
-		needs = { ride = "raincheck", role = "rider" },
-		when = function(sit) return is(sit, "combat", "no") and is(sit, "net", { one = true, many = true, late = true }) end,
-		check = function(ctx)
-			openHome(ctx)
-			local d = firstDriver(ctx)
-			-- the driver's offer card may be waiting for an answer: the player takes the rain check
-			if has(ctx, "No thanks") and has(ctx, "offers a raincheck") then
-				ctx.me:clickText("Accept")
-				ctx:advance(1.5)
-				ctx:note("accept the raincheck offer")
-			end
-			tapDriver(ctx, d)
-			local t = joined(ctx)
-			if not has(ctx, "aincheck") then ctx:fail(("You hold a rain check from %s and the booking screen does not mention it."):format(d.name), t) end
-			if not has(ctx, "covers") then ctx:fail("The booking screen offers a rain check but does not say what it covers.", t) end
-		end,
-	}
 end

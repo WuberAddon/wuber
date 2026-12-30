@@ -22,12 +22,15 @@ test("r34 o: the shift card's share pill is worded and lit again when the card i
 	-- the fight ends while the card is closed: no refresh has run yet
 	w:leaveCombat(d)
 	eq(W.UI.Share.State(pill), "ok", "state is ok")
-	local function stub() local f = {} setmetatable(f, { __index = function() return function() end end }) return f end
-	local s = { split = { head = stub(), rule = stub(), note = stub(), post = pill, lines = { { name = stub(), what = stub() } } }, done = stub(), tiles = {}, sharedAt = nil }
-	local sh = { body = pill:GetParent(), SetSheetHeight = function() end }
-	D.lastShift = { at = 1, cut = { rows = { { name = "Fay", amount = 5 } }, rule = "x", pct = 10 } }
-	local okp, err = xpcall(function() D.PaintSplit(s, sh) end, debug.traceback)
-	ok(okp, tostring(err))
+	D.lastShift = { at = 1, rides = 2, copper = 10000, tips = 0, open = 3600, crewRides = 1, crewCopper = 5000,
+		cut = { rows = { { key = "fay", name = "Fay", casts = 1, clicks = 0, share = 500 } }, rule = "clicks", pct = 10 } }
+	W.UI.SelectTab("Drive")
+	W.UI.ShowDrive("console")
+	D.ShowSheet("shift")
+	eq(W.UI.drive.screens.shift.post.label:GetText(), "Post to party", "the card's own pill is worded too")
+	ok(W.UI.drive.screens.shift.post:GetAlpha() > 0.95, "and lit")
+	-- (D.PaintSplit: the open card again)
+	D.PaintSplit(W.UI.drive.screens.shift)
 	eq(pill.label:GetText(), "Post to party", "plain words back")
 	T.clean(w)
 end)

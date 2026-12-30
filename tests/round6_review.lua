@@ -238,6 +238,7 @@ test("r6 review #5: an END from a summoner who lost the claim leaves the claimer
 	DC.Alert = function(text, kind, ...) alerts[#alerts + 1] = tostring(text) return alert(text, kind, ...) end
 	DC.cast = { name = "Raider Ra", at = cal.env.GetTime() } -- Cal's own ritual on Ra
 	DC.Do("CAST", "Raider Ra")
+	DRof(bea).CastWatch = function() end -- (said by hand: a claim with no real cast would be taken back, tests/v300/reload_in_raid_test.lua)
 	DRof(bea).Do("CAST", "Raider Ra")
 	w:advance(1)
 	for _, c in ipairs({ dru, cal, bea }) do
@@ -370,7 +371,7 @@ test("r6 review #9: paused raid summons say so in HI and hear no requests; leavi
 	ok(DR.RaidHere(), "Ray's window sees raid summons")
 	ok(DD.SetPaused(true))
 	w:advance(3)
-	eq(DR.RaidHere(), nil, "paused: no 'Request a summon' card")
+	eq(DR.RaidHere(), nil, "paused: no 'Summon me' card")
 	w:groupSay("Raider Ra", "123")
 	w:advance(2)
 	eq(DD.raidRows[key("Raider Ra")], nil, "no request queued while paused")
@@ -486,9 +487,9 @@ test("r6 review #12: 'Anita Lift' on a US realm gets no crown or top glow from o
 		local r = w:addClient(TESTCHAR, { spot = "Ratchet", class = "MAGE", realm = case.realm })
 		local a = w:addClient(ANITA, { spot = "Ratchet", class = "WARLOCK", realm = case.realm })
 		settle(w)
-		eq(r.W.IsCreator(ANITA), case.want, case.realm .. ": another player named Anita Lift")
-		eq(r.W.IsCreator("anita lift"), case.want, case.realm .. ": by key")
-		eq(a.W.IsCreator(ANITA), true, case.realm .. ": my own character")
+		eq(r.W.IsFounder(ANITA), case.want, case.realm .. ": another player named Anita Lift")
+		eq(r.W.IsFounder("anita lift"), case.want, case.realm .. ": by key")
+		eq(a.W.IsFounder(ANITA), true, case.realm .. ": my own character")
 		eq(a.W.AmFounder(), true)
 		local glow, crowned = r.W.Prominence({ key = "anita lift", name = ANITA, state = "busy" })
 		eq(crowned == true, case.want, case.realm .. ": top placement")

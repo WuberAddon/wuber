@@ -1,5 +1,5 @@
 -- Tests of UI.Driver.Customers (round 9: FIXROUND-2.3.0 items 1 and 3; owner D). Loaded by tests/run.lua
--- with its helper table T. The row menu's Get Wuber / Note... / Gifted, the row marks and tooltip lines,
+-- with its helper table T. The row menu's Get Wuber / Note... / Gift ride, the row marks and tooltip lines,
 -- the Note sheet and the Customers screen (the footer link). The engine's queue is stubbed.
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
@@ -36,6 +36,9 @@ local function console(o)
 	return w, a, W, DR
 end
 
+-- (3.0.0: the tick is the shared button's sign before its words)
+local function tick(b) return b.signIs == "check" and b.sign ~= nil and H.visible(b.sign) end
+
 local function texts(c) return table.concat(c:visibleTexts(), " | ") end
 
 local function tipOf(c, f)
@@ -58,7 +61,7 @@ end
 
 test("ui.driver.customers: contract (registered, deps, header, public names); idle rows make no marks", function()
 	local W, w, r, Mod = T.contract("UI.Driver.Customers", "tests/ui/driver/customers_test.lua", {
-		["D.CustomerMenu"] = "function", ["D.CustomerPick"] = "function", ["D.CustomerTip"] = "function",
+		["D.CustomerTip"] = "function",
 		["D.PaintMarks"] = "function", ["D.CustomerFacts"] = "function", ["D.screens.note"] = "function",
 		["D.screens.customers"] = "function", ["Mod.dayText"] = "function", ["Mod.factsText"] = "function",
 	})
@@ -72,16 +75,19 @@ test("ui.driver.customers: contract (registered, deps, header, public names); id
 	T.clean(w2)
 end)
 
-test("ui.driver.customers: row menu - Get Wuber (chat rider only), Note..., Gifted; the stamp marks the row", function()
+test("ui.driver.customers: row menu - Get Wuber (chat rider only), Note..., Gift ride; the last gift marks the row", function()
 	local dan, eve = rider(DAN), rider(EVE, { source = "wuber", wuberRide = "abcdef", state = "joined" })
 	local w, a, W, DR = console({ queue = { dan, eve } })
+	DR.SyncRoster = function() end -- (nobody is in this group: the queue would drop them)
+	DR.customers[dan.key], DR.customers[eve.key] = dan, eve
 	local D = W.Driver
 	ok(D.OpenMenu(dan), "menu")
 	w:advance(1)
 	local t = texts(a)
 	ok(t:find("Send \"Get Wuber\"", 1, true), "Get Wuber for a chat rider: " .. t)
-	ok(t:find("Note...", 1, true), "Note...") ok(t:find("Gifted", 1, true), "Gifted")
+	ok(t:find("Note...", 1, true), "Note...")
 	local menu = D.ui.sheets.menu
+	ok(not H.visible(menu.items.custnote.gift), "nothing to give away yet: he only asked")
 	ok(menu.items.getapp and H.visible(menu.items.getapp), "the item shows")
 	ok(tipOf(a, menu.items.getapp):find("once a day", 1, true), "its tooltip")
 	a:click(menu.items.getapp)
@@ -93,13 +99,16 @@ test("ui.driver.customers: row menu - Get Wuber (chat rider only), Note..., Gift
 	D.OpenMenu(eve)
 	w:advance(1)
 	ok(not H.visible(menu.items.getapp), "no Get Wuber for an app rider")
-	ok(H.visible(menu.items.custnote), "Note and Gifted for everyone")
-	-- Gifted
+	ok(H.visible(menu.items.custnote), "Note for everyone")
+	ok(H.visible(menu.items.custnote.gift), "Eve's ride can be given away")
+	-- the gift
+	dan.state = "joined"
 	D.OpenMenu(dan)
 	w:advance(1)
 	a:click(menu.items.custnote.gift)
-	w:advance(1)
-	ok(DR.BookEntry(DAN) and DR.BookEntry(DAN).gift, "stamped")
+	w:advance(7)
+	ok(DR.BookEntry(DAN) and DR.BookEntry(DAN).gift, "in the book")
+	dan.gifted = nil -- (their next ride)
 	D.RefreshNow()
 	w:advance(1)
 	local row
@@ -158,8 +167,9 @@ test("ui.driver.customers: the Customers screen - from the footer, newest ride f
 	ok(texts(a):find("2 customers", 1, true), "the count")
 	s.search:SetText("da")
 	s.update()
-	ok(s.pool.list[1].e.name == DAN and not H.visible(s.pool.list[2]), "search")
+	ok(s.pool.list[1].e.name == DAN and not (s.pool.list[2] and H.visible(s.pool.list[2])), "search")
 	ok(a:scrollIntoView(s.pool.list[1]), "the row scrolls into view")
+	w:advance(0.6) -- (3.0.0: a list that has just changed under the mouse is read first)
 	a:click(s.pool.list[1])
 	w:advance(1)
 	ok(D.ui.sheets.note and D.ui.sheets.note.frame.open, "a click opens the note")
@@ -310,7 +320,9 @@ test("ui.driver.customers: (review, 2.4 fix round 3) a long note on the Customer
 	local r = D.ui.subs.customers.pool.list[1]
 	local text = r.sub:GetText()
 	ok(text:find("last ", 1, true) and text:find("Orgrimmar", 1, true), "the facts stay: " .. text)
-	ok(text:find("Thursday night\"", 1, true) and not text:find("...", 1, true), "the whole note, never cut with ...: " .. text)
+	-- (3.0.0: the note stands on lines of its own under them)
+	text = r.words:GetText()
+	ok(H.visible(r.words) and text:find("Thursday night\"", 1, true) and not text:find("...", 1, true), "the whole note, never cut with ...: " .. text)
 	ok(r:GetHeight() > 48, "the row grew for the second line: " .. r:GetHeight())
 	T.clean(w)
 end)
@@ -407,7 +419,7 @@ test("ui.driver.customers: (round 12) Save says Saved with a tick, the note surv
 	w:advance(0.3)
 	eq(DR.BookEntry(DAN).note, "Tips well, always Org", "saved")
 	eq(sh.save.label:GetText(), "Saved", "the button says so")
-	ok(sh.save.tick and H.visible(sh.save.tick), "with a tick")
+	ok(tick(sh.save), "with a tick")
 	ok(sh.frame.open, "the sheet stays a moment so it can be seen")
 	w:advance(3)
 	ok(not sh.frame.open, "then it closes by itself")
@@ -421,7 +433,7 @@ test("ui.driver.customers: (round 12) Save says Saved with a tick, the note surv
 	ok(sh.frame.open, "the sheet again")
 	eq(sh.field:Text(), "Tips well, always Org", "the note is still there")
 	eq(sh.save.label:GetText(), "Save", "Save again")
-	ok(not (sh.save.tick and H.visible(sh.save.tick)), "no tick")
+	ok(not (tick(sh.save)), "no tick")
 	-- and after a reload
 	w:reload(a)
 	w:advance(5)
@@ -445,11 +457,11 @@ test("ui.driver.customers: (round 12) Save says Saved with a tick, the note surv
 	w2:advance(0.3)
 	eq(DR2.BookEntry(DAN).note, "Likes the zeppelin", "saved")
 	eq(save.label:GetText(), "Saved", "the button says so")
-	ok(save.tick and H.visible(save.tick), "with a tick")
+	ok(tick(save), "with a tick")
 	eq(side:GetText(), "Likes the zeppelin", "the box shows what was kept")
 	w2:advance(3)
 	eq(save.label:GetText(), "Save", "Save again after a moment")
-	ok(not H.visible(save.tick), "the tick goes")
+	ok(not tick(save), "the tick goes")
 	-- away and back: still there
 	D2.ShowScreen("console")
 	w2:advance(1)
@@ -518,29 +530,39 @@ local function giftTip(a, pill)
 	return tipOf(a, pill)
 end
 
-test("ui.driver.customers: I27 Gifted - a tick once stamped, a tooltip that says 'You gave them a free ride'", function()
-	local dan = rider(DAN)
+test("ui.driver.customers: I27 Gift ride - there while they have a ride to give away, a tooltip that says what it does, and the day afterwards", function()
+	local dan = rider(DAN, { state = "joined" })
 	local w, a, W, DR = console({ queue = { dan } })
+	DR.SyncRoster = function() end -- (nobody is in this group: the queue would drop them)
+	DR.customers[dan.key] = dan
 	local D = W.Driver
 	D.ShowSheet("note", dan)
 	w:advance(1)
 	local sh = D.ui.sheets.note
-	ok(not (sh.gift.gtick and sh.gift.gtick:IsShown()), "not stamped: no tick")
-	ok(giftTip(a, sh.gift):find("ride as a gift", 1, true), "the tooltip says what Gifted is for")
+	eq(sh.gift.label.wuberText, "Gift ride")
+	ok(giftTip(a, sh.gift):find("no fare, no reminder, nobody is blocked", 1, true), "the tooltip says what it does: " .. giftTip(a, sh.gift))
 	a:click(sh.gift)
 	w:advance(1)
-	ok(DR.BookEntry(DAN) and DR.BookEntry(DAN).gift, "stamped")
-	ok(sh.gift.gtick and H.visible(sh.gift.gtick), "a tick on the stamped pill")
-	ok(sh.gift.label.wuberText:find("^Gifted "), "Gifted and the day: " .. tostring(sh.gift.label.wuberText))
-	ok(giftTip(a, sh.gift):find("You gave them a ride as a gift on ", 1, true), "stamped tooltip: " .. giftTip(a, sh.gift))
+	ok(dan.gifted, "given")
+	ok(not H.visible(sh.gift), "nothing left to click")
+	w:advance(6)
+	ok(DR.BookEntry(DAN) and DR.BookEntry(DAN).gift, "the date, when Undo is over")
+	D.RefreshNow()
+	w:advance(1)
+	ok(texts(a):find("Gifted %d"), "and the day is among the facts")
 	ok(D.RowTip(dan):find("ride as a gift", 1, true), "the queue row's tooltip says it too")
 	T.clean(w)
 end)
 
-test("ui.driver.customers: I27 the Note sheet and the unfolded Customers pane: note, privacy line, then Save | Gifted", function()
-	local dan = rider(DAN)
+test("ui.driver.customers: I27 the Note sheet and the unfolded Customers pane: note, privacy line, then Save | Gift ride", function()
+	local dan = rider(DAN, { state = "joined" })
+	local function kept(DR) -- (nobody is in this group: the queue would drop them)
+		DR.SyncRoster = function() end
+		DR.customers[dan.key] = dan
+	end
 	-- the Note sheet (folded)
-	local w, a, W = console({ queue = { dan } })
+	local w, a, W, DR = console({ queue = { dan } })
+	kept(DR)
 	local D = W.Driver
 	D.ShowSheet("note", dan)
 	w:advance(1)
@@ -555,21 +577,24 @@ test("ui.driver.customers: I27 the Note sheet and the unfolded Customers pane: n
 	local t0 = a2.env.time()
 	DR2.Log().rides[1] = table.concat({ t0 - 600, 5000, DAN, "Orgrimmar", "t", 5000 }, ",")
 	DR2.SetNote(DAN, "words")
+	kept(DR2)
 	W2.Driver.ShowScreen("customers")
 	w2:advance(2)
 	local function visibleOne(text)
 		for _, fs in ipairs(a2:findText(text, true, true)) do if H.visible(fs) and fs:GetParent() then return fs end end
 	end
-	local privacy = visibleOne("Only you and your own windows see notes. Never the rider.")
+	local privacy = W2.Mod("UI.Driver.Customers").side.privacy
+	eq((privacy:GetText():gsub("\n", " ")), "Only you and your own windows see notes. Never the rider.") -- (it may break between the sentences)
+	privacy = H.visible(privacy) and privacy
 	local save = visibleOne("Save")
-	local gift = visibleOne("Gifted")
+	local gift = visibleOne("Gift ride")
 	local box
 	for _, f in ipairs(a2.frames) do
 		local st = H.state[f]
 		if st and st.otype == "EditBox" and H.visible(f) and f ~= W2.Driver.ui.subs.customers.search.edit then box = f end
 	end
 	ok(privacy and save and gift and box, "the pane's parts")
-	local fl2, pv2, sv2, gf2 = H.rect(box), H.rect(privacy), H.rect(save:GetParent()), H.rect(gift:GetParent())
+	local fl2, pv2, sv2, gf2 = H.rect(box), H.rect(privacy), H.rect(save:GetParent()), H.rect(W2.Mod("UI.Driver.Customers").side.gift)
 	ok(pv2.b + pv2.h <= fl2.b + 0.5, "pane: the privacy line under the note box")
 	ok(sv2.b + sv2.h <= pv2.b + 0.5 and gf2.b + gf2.h <= pv2.b + 0.5, "pane: Save and Gifted under the privacy line (as the sheet)")
 	T.clean(w2)
@@ -600,22 +625,19 @@ local function rowOf(D, c)
 	for _, r in ipairs(D.ui.console.rows) do if r.c == c and r:IsShown() then return r end end
 end
 
-test("ui.driver.customers: (BRIEF17 B2) a chat rider's row has Invite to Wuber: one tap queues it, again cancels", function()
+test("ui.driver.customers: (BRIEF17 B2) (3.0.0) a chat rider's row has no Invite to Wuber (Options has it); once asked for, the row says so and a click cancels", function()
 	local dan, eve = rider(DAN), rider(EVE, { source = "wuber", wuberRide = "abcdef", state = "joined" })
 	local w, a, W, DR = console({ queue = { dan, eve } })
 	local D = W.Driver
 	local seen = catchToasts(a)
 	local r = rowOf(D, dan)
 	ok(r, "Dan's row")
-	ok(r.getapp and H.visible(r.getapp), "the pill on a chat rider's row")
-	eq(r.getapp.label:GetText(), "Invite to Wuber")
-	ok(tipOf(a, r.getapp):find("big-button click", 1, true), "its tooltip says the big button sends it")
+	ok(not (r.getapp and H.visible(r.getapp)), "no pill on a chat rider's row")
 	local er = rowOf(D, eve)
 	ok(er and not (er.getapp and H.visible(er.getapp)), "none on an app rider's row")
-	a:scrollIntoView(r.getapp)
-	a:click(r.getapp)
+	W.UI.Act(W.Mod("UI.Driver.Rows"), "invite", dan.key) -- (what Options does)
 	w:advance(1)
-	ok(dan.getapp, "one tap: queued")
+	ok(dan.getapp, "asked for: queued")
 	eq(DR.GetAppState(dan), "queued")
 	ok(said(seen, "Your next big-button click tells Dan"), "the toast: " .. table.concat(seen, " / "))
 	eq(dan.state, "lead", "the tap did nothing else (no invite)")
@@ -634,7 +656,7 @@ test("ui.driver.customers: (BRIEF17 B2) a chat rider's row has Invite to Wuber: 
 	ok(said(seen, "won't be sent"), "the toast says so")
 	D.RefreshNow()
 	w:advance(1)
-	eq(rowOf(D, dan).getapp.label:GetText(), "Invite to Wuber", "back to the offer")
+	ok(not H.visible(rowOf(D, dan).getapp), "and the row is as before")
 	-- sent today: no pill
 	DR.GetAppSent(dan)
 	D.RefreshNow()
@@ -656,6 +678,8 @@ end)
 test("ui.driver.customers: (BRIEF17 B3) the row menu and Customers say why Get Wuber isn't offered", function()
 	local dan, eve = rider(DAN), rider(EVE, { source = "wuber", wuberRide = "abcdef", state = "joined" })
 	local w, a, W, DR = console({ queue = { dan, eve } })
+	DR.SyncRoster = function() end -- (nobody is in this group: the queue would drop them)
+	DR.customers[dan.key], DR.customers[eve.key] = dan, eve
 	local D = W.Driver
 	D.OpenMenu(eve)
 	w:advance(1)
@@ -708,6 +732,24 @@ test("ui.driver.customers: (BRIEF17 B3) the row menu and Customers say why Get W
 	T.clean(w2)
 end)
 
+local function cueShown(s) return H.visible(s.cue) and (s.cue:GetText() or "") ~= "" end
+-- how many rows of the list are out of its view and take no click, and how many are whole in it; one cut by an edge fails
+local function hiddenRows(a, s)
+	local v, hidden, drawn = H.rect(s.pool.list[1]:GetParent():GetParent()), 0, 0 -- (the list's window on its rows)
+	for i, row in ipairs(s.pool.list) do
+		local r = H.rect(row)
+		if r.b >= v.b - 0.5 and r.b + r.h <= v.b + v.h + 0.5 then
+			drawn = drawn + 1
+			ok(row:IsMouseEnabled() and a:topAt(row) == row, "a drawn row takes the mouse (row " .. i .. ")")
+		else
+			hidden = hidden + 1
+			ok(r.b + r.h <= v.b + 1 or r.b >= v.b + v.h - 1, "no row is sliced (row " .. i .. ")")
+			ok(not a:onScreen(row), "a hidden row takes no click (row " .. i .. ")")
+		end
+	end
+	return hidden, drawn
+end
+
 test("ui.driver.customers: (BRIEF17 S6) a long Customers list says it scrolls, and how many more", function()
 	local w, a, W, DR = console({})
 	local D = W.Driver
@@ -719,30 +761,22 @@ test("ui.driver.customers: (BRIEF17 S6) a long Customers list says it scrolls, a
 	D.ShowScreen("customers")
 	w:advance(1)
 	local s = D.ui.subs.customers
-	ok(s.cue and H.visible(s.cue), "a scroll cue under the list")
-	local text = s.cue.label:GetText() or ""
+	ok(s.cue and cueShown(s), "a scroll cue under the list")
+	local text = s.cue:GetText() or ""
 	ok(text:find("^Scroll for %d+ more$"), "it says how many more: " .. text)
 	local n = tonumber(text:match("(%d+)"))
 	ok(n and n >= 1 and n < 22, "a count of the rows below: " .. tostring(n))
-	ok(not s.cue:IsMouseEnabled(), "it never takes the mouse (the wheel and clicks reach the list)")
-	local cutN, drawnN = 0, 0
-	for i = 1, s.rowsShown or 0 do
-		local row = s.pool.list[i]
-		if row.cutAlpha == 0 then
-			cutN = cutN + 1
-			ok(not row:IsMouseEnabled(), "a row hidden under the cue takes no mouse (row " .. i .. ")")
-		else
-			drawnN = drawnN + 1
-			ok(row:IsMouseEnabled(), "a drawn row takes the mouse (row " .. i .. ")")
-		end
-	end
+	eq(s.cue:GetObjectType(), "FontString", "it never takes the mouse (the wheel and clicks reach the list)")
+	-- (3.0.0: the list rests on whole rows, and its words stand on a line of their own under it)
+	local cutN, drawnN = hiddenRows(a, s)
 	ok(cutN > 0 and drawnN > 0, "both kinds seen")
-	s.scroll:ScrollTo(s.scroll.max, true)
+	local view = s.list.scroll
+	view:ScrollTo(view.max, true)
 	w:advance(1)
-	ok(not H.visible(s.cue), "gone at the bottom")
-	s.scroll:ScrollTo(0, true)
+	ok(not cueShown(s), "gone at the bottom")
+	view:ScrollTo(0, true)
 	w:advance(1)
-	ok(H.visible(s.cue), "back at the top")
+	ok(cueShown(s), "back at the top")
 	T.clean(w)
 	-- a short list: no cue
 	local w2, a2, W2, DR2 = console({})
@@ -781,7 +815,7 @@ test("ui.driver.customers: (BRIEF17 B1) Save tells the truth: nothing to save, n
 	D.ShowSheet("note", dan)
 	w:advance(1)
 	for i = #seen, 1, -1 do seen[i] = nil end
-	a:click(sh.save)
+	a:clickOn(sh.save)
 	w:advance(0.3)
 	ok(said(seen, "No changes to save"), "unchanged: " .. table.concat(seen, " / "))
 	ok(not said(seen, "Note saved"), "not 'saved'")
@@ -803,6 +837,7 @@ test("ui.driver.customers: (BRIEF17 B1) Save tells the truth: nothing to save, n
 	eq(DR.BookEntry(DAN).note, "Tips well", "still kept")
 	eq(sh.save.label:GetText(), "Remove note?")
 	-- typed again while it asks: a normal save
+	w:advance(0.4) -- (3.0.0: a click counts once the changed words have stood there for half a second)
 	sh.field:SetText("Pays in gold")
 	a:click(sh.save)
 	w:advance(0.3)
@@ -813,7 +848,7 @@ test("ui.driver.customers: (BRIEF17 B1) Save tells the truth: nothing to save, n
 	w:advance(1)
 	sh.field:SetText("")
 	a:click(sh.save)
-	w:advance(0.3)
+	w:advance(0.7)
 	a:click(sh.save)
 	w:advance(0.3)
 	local rec = DR.BookEntry(DAN)
@@ -840,6 +875,7 @@ test("ui.driver.customers: (BRIEF17 B1) Save tells the truth: nothing to save, n
 	w2:advance(0.3)
 	eq(DR2.BookEntry(DAN).note, "old words", "the pane asks before removing too")
 	eq(save.label:GetText(), "Remove note?")
+	w2:advance(0.4)
 	a2:click(save)
 	w2:advance(0.3)
 	ok(not DR2.BookEntry(DAN).note, "then removes")
@@ -916,13 +952,13 @@ test("ui.driver.customers: (BRIEF19 F4) a row that would peek under the Scroll p
 	w:advance(1)
 	local s = D.ui.subs.customers
 	ok(H.visible(s.cue), "the cue shows")
-	local hidden = 0
-	for i = 1, 22 do local r = s.pool.list[i]; if r and r:GetAlpha() == 0 then hidden = hidden + 1 end end
-	eq(hidden, tonumber(s.cue.label:GetText():match("(%d+)")) , "the cue counts exactly the hidden rows")
+	local hidden = hiddenRows(a, s)
+	eq(hidden, tonumber(s.cue:GetText():match("(%d+)")) , "the cue counts exactly the hidden rows")
 	ok(hidden > 0, "some rows are hidden")
-	s.scroll:ScrollTo(s.scroll.max, true)
+	s.list.scroll:ScrollTo(s.list.scroll.max, true)
 	w:advance(1)
-	for i = 1, 22 do local r = s.pool.list[i]; if r then eq(r:GetAlpha(), 1, "row " .. i .. " back at the bottom") end end
+	ok(a:onScreen(s.pool.list[22]), "the last row is there at the bottom")
+	hiddenRows(a, s)
 	T.clean(w)
 end)
 
@@ -954,16 +990,20 @@ local function drawn(btn)
 	for _, r in ipairs({ btn:GetRegions() }) do
 		if r:GetObjectType() == "Texture" and r:IsVisible() then
 			local cr, cg, cb, al = r:GetVertexColor()
+			-- (3.0.0: a shape with a gradient has its strength in there; the plain colour under it stays white at 1)
+			local g = T.H.state[r].gradient
+			if g then al = (al or 1) * math.max(g[2].a or 1, g[3].a or 1) end
 			if cr > 0.9 and cg < 0.5 and cb < 0.6 and (al or 1) > 0.05 then return "pink" end
 			if (al or 1) > 0.9 then look = "solid" end
 		end
 	end
 	return look
 end
--- (Design 1) a destructive ask has red words and no fill (was a pink pill): nothing solid is drawn, the words are red
+-- (Design 1) a destructive ask has red words and no solid fill (was a pink pill): nothing solid is drawn, the words are red
+-- (3.0.0: the shared red button, with a thin red line round it)
 local function asks(btn)
 	local r, g, b = btn.label:GetTextColor()
-	return drawn(btn) == "pale" and r > 0.9 and g < 0.5 and b < 0.6
+	return btn.style == "danger" and drawn(btn) ~= "solid" and r > 0.9 and g < 0.6 and b < 0.7
 end
 
 test("ui.driver.customers: (BRIEF20 B1) Remove note? and back to Save draw right in the game (shut while asking, another note)", function()
@@ -1000,11 +1040,27 @@ test("ui.driver.customers: (BRIEF20 B1) Remove note? and back to Save draw right
 	sh.save:GetScript("OnEnter")(sh.save)
 	ok(asks(sh.save), "hovered while asking: still the ask")
 	sh.save:GetScript("OnLeave")(sh.save)
+	w:advance(0.4)
 	sh.field:SetText("Pays in gold")
 	a:click(sh.save)
 	w:advance(0.3)
 	eq(drawn(sh.save), "solid", "saved: solid again")
-	eq(#changed, 0, "no alpha change on a drawn texture: " .. table.concat(changed, ", "))
+	-- (3.0.0: the ask is the shared red button, of a lighter fill, so the fill does change while it is drawn. What that must never do
+	-- is asked above and here: a fill that changed while the sheet was shut comes back whole.)
+	sh.frame:Close()
+	w:advance(6)
+	D.ShowSheet("note", eve)
+	w:advance(1)
+	sh.field:SetText("")
+	a:click(sh.save)
+	w:advance(0.3)
+	ok(asks(sh.save), "asking once more")
+	sh.frame:Close(true)
+	w:advance(6)
+	D.ShowSheet("note", dan)
+	w:advance(1)
+	eq(drawn(sh.save), "solid", "shut at once while asking: solid for the next rider")
+	ok(#changed > 0, "(the test does see the fill change)")
 	T.clean(w)
 end)
 
@@ -1370,15 +1426,17 @@ test("ui.driver.customers: (#757) text fit and no overlap on Customers and Note 
 		ok(sh.blocked and H.visible(sh.blocked) and sh.block and H.visible(sh.block), tag .. ": Note blocked controls visible")
 		checkCut(sh.blocked.label, tag .. " Note Blocked badge")
 		checkCut(sh.block.label, tag .. " Note Unblock button")
-		ok(not over(H.rect(sh.frame.title), H.rect(sh.blocked)), tag .. ": Note title and Blocked badge do not overlap")
+		local title = H.rect(sh.frame.title)
+		title.w = math.min(title.w, sh.frame.title:GetStringWidth() * H.effScale(sh.frame.title)) -- (the words themselves: their frame goes on under the badge)
+		ok(not over(title, H.rect(sh.blocked)), tag .. ": Note title and Blocked badge do not overlap")
 		ok(not over(H.rect(sh.blocked), H.rect(sh.frame.close)), tag .. ": Note Blocked badge and close button do not overlap")
-		ok(not over(H.rect(sh.block), H.rect(sh.gift)), tag .. ": Note Unblock and Gifted do not overlap")
+		ok(not H.visible(sh.gift), tag .. ": no ride, no Gift ride beside Unblock")
 		ok(not over(H.rect(sh.block), H.rect(sh.save)), tag .. ": Note Unblock and Save do not overlap")
 
 		D.ShowSheet("note", { name = EVE })
 		w:advance(1)
 		checkCut(sh.block.label, tag .. " Note Block button")
-		ok(not over(H.rect(sh.block), H.rect(sh.gift)), tag .. ": Note Block and Gifted do not overlap")
+		ok(not H.visible(sh.gift), tag .. ": nor beside Block")
 
 		T.clean(w)
 		H.textMetrics, TL.PX, TL.SNAP, TL.SIZE_SNAP, TL.STRETCH = was[1], was[2], was[3], was[4], was[5]
@@ -1386,6 +1444,8 @@ test("ui.driver.customers: (#757) text fit and no overlap on Customers and Note 
 	end
 end)
 
+-- (3.0.0: "Blocked" stands beside the name, or on a line under it when the name needs the room: clear of it either way)
+local function clear(a, b, sc) return a.l + a.w <= b.l - 4 * sc or a.b >= b.b + b.h or b.b >= a.b + a.h end
 test("ui.driver.customers: (#757, review 2) high ride counts in wide locales never overlap long customer names on unblocked or blocked rows", function()
 	local TL = dofile(H.root .. "/tools/preview/textlayout.lua")
 	local FitKnown = assert(loadfile(H.root .. "/tools/layout-check.lua"))("--fit-lib")
@@ -1426,9 +1486,9 @@ test("ui.driver.customers: (#757, review 2) high ride counts in wide locales nev
 		ok(drawnNameRight <= drawnRidesLeft - 4 * sc,
 			"deDE(" .. nRides .. ") late-font: unblocked drawn name right (" .. tostring(drawnNameRight) .. ") stays clear of drawn rides left (" .. tostring(drawnRidesLeft) .. ")")
 		local bnr, bbr, brr = H.rect(rB.name), H.rect(rB.blocked), H.rect(rB.rides)
-		ok(bnr.l + bnr.w <= bbr.l - 4 * sc,
+		ok(clear(bnr, bbr, sc),
 			"deDE(" .. nRides .. ") late-font: blocked r.name right (" .. tostring(bnr.l + bnr.w) .. ") stays clear of Blocked badge left (" .. tostring(bbr.l) .. ")")
-		ok(bbr.l + bbr.w <= brr.l - 4 * sc,
+		ok(clear(bbr, brr, sc),
 			"deDE(" .. nRides .. ") late-font: blocked badge right (" .. tostring(bbr.l + bbr.w) .. ") stays clear of r.rides left (" .. tostring(brr.l) .. ")")
 		DR.Customers = realCust
 		T.clean(w)
@@ -1490,9 +1550,9 @@ test("ui.driver.customers: (#757, review 2) high ride counts in wide locales nev
 			tag .. ": unblocked drawn name right (" .. tostring(drawnNameRight) .. ") stays clear of drawn rides left (" .. tostring(drawnRidesLeft) .. ")")
 
 		local bnr, bbr, brr = H.rect(rBlocked.name), H.rect(rBlocked.blocked), H.rect(rBlocked.rides)
-		ok(bnr.l + bnr.w <= bbr.l - 4 * sc,
+		ok(clear(bnr, bbr, sc),
 			tag .. ": blocked r.name right edge (" .. tostring(bnr.l + bnr.w) .. ") stays clear of Blocked badge left edge (" .. tostring(bbr.l) .. ")")
-		ok(bbr.l + bbr.w <= brr.l - 4 * sc,
+		ok(clear(bbr, brr, sc),
 			tag .. ": blocked badge right edge (" .. tostring(bbr.l + bbr.w) .. ") stays clear of r.rides left edge (" .. tostring(brr.l) .. ")")
 
 		DR.Customers = realCustomers

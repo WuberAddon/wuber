@@ -1,5 +1,5 @@
 -- #317 run 5 (2.4.3): on Ride home, a searched place nobody summons to, your bounty pinned, the window FOLDED: the
--- "Your bounty" card covered "Nobody summons to <place> right now" and the price picks (the real game, Auto check,
+-- "Already asked" card covered "Nobody summons to <place> right now" and the price picks (the real game, Auto check,
 -- UI scale 0.71, folded window 360 x 600 at scale 1.15). Run 4's fix measured the card; this was not a measuring fault.
 -- Why folded and not unfolded: with the Group Finder setting on, its card stands on top of an empty list, under your
 -- bounty. The folded list is 238 high (unfolded 392), too short for the bounty stack under both cards, so Home moved the
@@ -9,6 +9,8 @@
 -- Each case plays the Lab's order (home_empty folded and unfolded, then home_bounty), with the real client's late
 -- layouts: the cards' layout held to the end of a text refresh, the card's measured height wrong (deferred), the window
 -- hidden while the page is drawn and shown after, and the list 0 wide and 0 high at the first layout.
+-- 3.0.0: the page is one column, and every part gives its own height each time the column is laid out. A height that is measured
+-- wrong (its font is not loaded yet) is put right by the next redraw: that is what "deferred" asks now.
 local T = ...
 local test, ok, H = T.test, T.ok, T.H
 local gfOn = dofile(T.dir .. "/lib/group_finder_on.lua")
@@ -49,7 +51,6 @@ local function run(o)
 	fold(o.folded)
 	UI.SetSearch("Gadgetzan")
 	UI.Show("home")
-	local bc = s.bountyChip
 	local undo = {}
 	if o.zero then
 		-- the list 0 wide and 0 high at the first layout (its anchors not resolved yet)
@@ -59,14 +60,18 @@ local function run(o)
 		end
 	end
 	if o.deferred then
-		-- the card's height as the page measures it is never its real height (a font or a wrap the measure misses): it
-		-- stays wrong for every redraw of this case
-		local real = bc.LayoutNow
-		bc.LayoutNow = function(self)
-			local y = real(self)
-			self.height = 0
-			return 0
+		UI.RefreshNow() -- (the card is made)
+		local bc = s.parts.bounty
+		local real = bc.Fit
+		bc.Fit = function(self, wide)
+			real(self, wide)
+			self:SetHeight(1)
+			return 1
 		end
+		UI.Refresh(true)
+		UI.RefreshNow()
+		bc.Fit = real
+		UI.Refresh(true)
 	end
 	if o.held then
 		W.Theme.LayoutsHeld(UI.RefreshNow)
@@ -75,15 +80,16 @@ local function run(o)
 	end
 	for i = #undo, 1, -1 do undo[i][1][undo[i][2]] = undo[i][3] end
 	if o.hidden then UI.Toggle(true) end
+	local bc = s.parts.bounty
 	local function clear(when)
 		ok(H.visible(bc), when .. ": Your bounty card shows")
 		local cr = rect(bc)
 		ok(cr.h > 0, when .. ": control: the card has a height")
-		local e = s.empty
-		local parts = { { "the title", e.title }, { "the sub", e.sub } }
-		for i, p in ipairs(e.bounty.picks) do parts[#parts + 1] = { "pick " .. i, p } end
+		local e = s.parts.empty
+		local parts = { { "the title", e.title }, { "the sub", e.line } }
+		for i, p in ipairs(s.bounty and s.bounty.picks or {}) do parts[#parts + 1] = { "pick " .. i, p } end
 		local covers = { { "Your bounty card", bc } }
-		if s.gfRows and H.visible(s.gfRows) then covers[#covers + 1] = { "the Group Finder card", s.gfRows } end
+		if s.parts.group and H.visible(s.parts.group) then covers[#covers + 1] = { "the Group Finder card", s.parts.group } end
 		for _, cv in ipairs(covers) do
 			local r = rect(cv[2])
 			for _, p in ipairs(parts) do
@@ -100,7 +106,7 @@ local function run(o)
 	UI.Refresh(true)
 	w:advance(1)
 	clear("after a redraw")
-	ok(s.empty.title:GetText() == "Nobody summons to Gadgetzan right now", "the title keeps its words")
+	ok(s.parts.empty.title:GetText() == "Nobody summons to Gadgetzan right now", "the title keeps its words")
 	H.textMetrics = nil
 	T.clean(w)
 end

@@ -4,7 +4,7 @@ Most people only need the START HERE page: double-click **START HERE** in the ki
 
 ## What the kit has and has not been tested with
 
-The scenes are built by script and checked by script (every link between scenes and sources resolves, no Display Capture and no browser anywhere, the masks follow the canvas). START HERE was run against OBS 33.0.3: the scenes load with every scene and source, the masks land on the game picture, and a test recording shows them. Capturing the game itself has **not** been tried by the authors, so treat your first recording as a test. If something looks wrong, tell us on the Wuber Discord (see the README).
+The scenes are built by script and checked by script (every link between scenes and sources resolves, no Display Capture and no browser anywhere, the masks follow the canvas). START HERE was run against OBS 33.0.3: the scenes load with every scene and source, the masks land on the game picture, and a test recording shows them. Capturing the game itself has **not** been tried by the authors, so treat your first recording as a test. If something looks wrong, tell us at https://wuber.io/bug.
 
 ## 1. Get OBS
 

@@ -1,20 +1,20 @@
 -- Module: Drive.Chat
 -- Purpose: What riders are told and how it leaves (was Drive_Chat.lua).
--- API: W.Drive, DR.TEXT_MAX, DR.ADVERT_MAX, DR.MACRO_MAX, DR.TEMPLATES, DR.PAYTO_TEMPLATES,
+-- API: W.Drive, DR.TEXT_MAX, DR.ADVERT_MAX, DR.MACRO_MAX, DR.TEMPLATES, DR.PAYTO_TEMPLATES, DR.FREE_TEMPLATES,
 --   DR.TEMPLATE_ORDER, DR.PLACEHOLDERS, DR.RAID_TEMPLATES, DR.chat, DR.attempts, DR.Keyword,
---   DR.ServiceName, DR.Guild, DR.Template, DR.PayeeKey, DR.GreetRow, DR.GreetAgain, DR.KeyHasApp, DR.IsPlainSummoner,
+--   DR.ServiceName, DR.Guild, DR.Template, DR.PayeeKey, DR.GreetAgain, DR.KeyHasApp, DR.IsPlainSummoner,
 --   DR.PayeeBlind, DR.PayeeHasApp, DR.ShortOf, DR.PlacesText, DR.Text, DR.TemplateSpam, DR.SetTemplate,
 --   DR.ChatMode, DR.Speaks, DR.RunnerWindow, DR.ModeNow, DR.WhisperChoice, DR.WhisperAllowed, DR.Pending, DR.MarkSent, DR.PriceAsked,
 --   DR.PumpChat, DR.WatchEcho, DR.ResetChat, DR.ChatBox, DR.OpenBox, DR.WritesEnglish, DR.SaidLf
 --   (localisation: the language other players are written to, and a sentence in it)
 -- Internals: (none)
 -- Uses: (none)
--- Later: Drive.Net (DR.TakesFare) (Drive.Book's DR.GetAppOwed / DR.GetAppSent and Drive.Mail's DR.MailOwed / DR.MailSent are
+-- Later: Drive.Net (DR.TakesFare), Drive.Trade (DR.JustTraded) (Drive.Book's DR.GetAppOwed / DR.GetAppSent and Drive.Mail's DR.MailOwed / DR.MailSent are
 --   reached through DR at run time, from DR.Pending and DR.MarkSent)
 -- Events: listens On CHAT_MSG_WHISPER_INFORM, CHAT_MSG_WHISPER, CHAT_MSG_PARTY, CHAT_MSG_PARTY_LEADER,
 --   CHAT_MSG_RAID, CHAT_MSG_RAID_LEADER; fires DRIVE_ALERT
 -- Standalone: no
--- Test: tests/drive/chat_test.lua
+-- Test: tests/winners/drive_chat_test.lua
 -- From: Drive_Chat.lua 1-563 (Wuber 2.2.1)
 --
 -- Wuber Drive: what riders are told, and how it leaves this client (agent B).
@@ -231,8 +231,8 @@ end
 -- line, and when the translation is missing or does not keep the English's {places}.
 local function spoken(kind, template)
 	if kind == "advert" or DR.WritesEnglish() then return nil end
-	if template ~= DR.TEMPLATES[kind] and template ~= DR.PAYTO_TEMPLATES[kind] then return nil end
-	-- (not a literal: the key is the default's English, written out in DR.TEMPLATES / DR.PAYTO_TEMPLATES above, which
+	if template ~= DR.TEMPLATES[kind] and template ~= DR.PAYTO_TEMPLATES[kind] and template ~= DR.FREE_TEMPLATES[kind] then return nil end
+	-- (not a literal: the key is the default's English, written out in the tables of defaults in this file, which
 	-- stay the identity that is saved, compared and shared with the crew)
 	local own = W.L[template]
 	if type(own) ~= "string" or own == "" or own == template then return nil end
@@ -255,15 +255,21 @@ end
 
 local function str1(v) return type(v) == "string" and v ~= "" and v or nil end
 
+-- Said before anybody casts the rider: who gets the gold may still be open then.
+local BEFORE = { price = true, offer = true, next = true }
+local function landed(c) return c.state == "arrived" or c.state == "paid" or c.state == "done" end
+
 -- The key of the crew member a rider pays: the one who cast them (c.caster), else the engine's
 -- DR.Payee / DR.NextCaster (the one the queue expects to cast them). nil when nobody is known.
--- (2.9.13) kind: the message it is for. One that goes before the cast names nobody while whoever clicks first summons
--- (DR.FareOpen). c.payee: a row that says it itself (DR.GreetRow); false = nobody.
-local BEFORE = { price = true, offer = true, next = true }
+-- (3.0.0) While every Warlock may summon, nobody is known before the cast (DR.FareOpen). kind: the message it is for; the greeting
+-- goes with the cast itself, so its window names who casts. A rider who landed and nobody saw who cast them: the captain.
 function DR.PayeeKey(c, kind)
-	if type(c) ~= "table" or c.payee == false then return nil end
-	if BEFORE[kind] and not str1(c.payee) and call("FareOpen", c) == true then return nil end
-	local k = str1(c.payee) or str1(c.caster) or str1(call("Payee", c.name))
+	if type(c) ~= "table" then return nil end
+	local k = str1(c.payee) or str1(call("CastBy", c))
+	if not k and kind ~= "greet" and call("FareOpen", c) == true then
+		return not BEFORE[kind] and landed(c) and str1(call("CaptainKey")) or nil
+	end
+	k = k or str1(call("Payee", c.name))
 	if not k then k = str1(call("NextCaster", c.name)) end
 	return k and (W.Key(k) or k) or nil
 end
@@ -300,6 +306,11 @@ end
 
 -- The rider pays somebody whose trades no Wuber window can see.
 function DR.PayeeBlind(c)
+	if type(c) == "table" and not c.payee and landed(c) then
+		-- (nobody saw who cast them: it may have been the one without Wuber)
+		local open, order = call("FareOpen", c)
+		for _, k in ipairs(open and order or {}) do if not DR.KeyHasApp(k) then return true end end
+	end
 	local k = DR.PayeeKey(c)
 	return k ~= nil and k ~= W.myKey and not DR.KeyHasApp(k)
 end
@@ -352,13 +363,11 @@ local function fareKey(c, kind)
 	return call("CaptainKey") or W.myKey
 end
 
--- (2.9.13) The rider's row as this window's greeting reads it. The greeting goes in the click that casts, so I am the one who is
--- paid, whoever stands first in the list. alone: too long for that click, the cast is the next one: while whoever clicks first
--- summons, another Warlock may be quicker, so it names nobody (but me where somebody only clicks: "any of us" is wrong there).
-function DR.GreetRow(c, alone)
-	local open = alone and call("FareOpen", c) == true and not someOnlyClick()
-	return setmetatable({ payee = not open and W.myKey, caster = not open and W.myKey or nil }, { __index = c }) -- (caster: {caster} in own words)
-end
+-- (3.0.0) The default for a rider who owes nothing (a gift; a guild ride has its own, below): no word about a trade.
+DR.FREE_TEMPLATES = {
+	greet = "{service}: summoning you to {dest} now - please accept the summon! The ride is free.",
+}
+local function isFree(c) return type(c) == "table" and (c.gifted or (call("HeldForPrice", c) or tonumber(c.price) or 1) <= 0) and true or false end
 
 -- The language the words for a rider are in now, and "me" in it. Spanish and Russian say "with me" in one word of its own
 -- ("conmigo"), which "a trade with {payto}" cannot make: there it is the speaker's name.
@@ -412,13 +421,11 @@ local function payto(c, kind, preview)
 	if thanks then k = thankedKey(c) else k = DR.PayeeKey(c, kind) end
 	if not k then return out().L["any of us"], false end
 	if k == W.myKey then
-		-- 2.0 crews keep "any of us"; a 2.1 service (summoners chosen) names the summoner, even
-		-- when the summoner speaks ("trade me", "Bea got your 50s")
+		-- the speaker ("trade me"); the thanks names them only in a service whose summoners are chosen ("Bea got your 50s")
+		if not thanks then return paidWord(k), true end
 		local list = call("Summoners")
-		local chosen = type(list) == "table" and #list > 0
-		if not chosen then return out().LC("pay to", "me"), false end
-		if thanks then return DR.ShortOf(k) or out().LC("pay to", "me"), true end
-		return out().LC("pay to", "me"), true
+		if type(list) == "table" and #list > 0 then return DR.ShortOf(k) or out().LC("pay to", "me"), true end
+		return paidWord(k), false
 	end
 	return DR.ShortOf(k) or out().L["any of us"], true
 end
@@ -438,16 +445,30 @@ function DR.PlacesText()
 	return (DR.SaidLf("%s and %s", table.concat(names, ", ", 1, #names - 1), names[#names]))
 end
 
+-- Wuber's own words of a message for this rider: without the trade when nothing is to be paid, else the ones that name who is paid, when that
+-- is known. other: payto's second result.
+local function ownTemplate(kind, other, c)
+	return DR.FREE_TEMPLATES[kind] and isFree(c) and DR.FREE_TEMPLATES[kind] or other and DR.PAYTO_TEMPLATES[kind] or DR.TEMPLATES[kind]
+end
+function DR.OwnTemplate(kind, c)
+	local _, other = payto(c, kind)
+	return ownTemplate(kind, other, c)
+end
+
+-- (3.0.0) A guild ride on the house. Only a booking through Wuber is one: who has asked in any other way is named the fare.
+local function onHouse(c) return type(c) == "table" and c.guildHouse == true end
+
 -- The message filled in, not yet cut: Wuber's own wording in the driver's language comes back cleaned with true when
 -- it fits limit bytes, and as nil when it does not (DR.Text then makes the whole line in English).
 local function filledAs(service, kind, c, draft, limit)
 	local template = DR.Template(kind)
 	local to, other, paidKey = payto(c, kind, type(draft) == "string" and draft ~= "")
-	if other and DR.PAYTO_TEMPLATES[kind] and template == DR.TEMPLATES[kind] then template = DR.PAYTO_TEMPLATES[kind] end
+	local house = onHouse(c) -- (its greeting is made below, out of the usual one)
+	if template == DR.TEMPLATES[kind] then template = ownTemplate(kind, other and not house, not house and c or nil) end
 	if type(draft) == "string" and draft ~= "" then template = draft end
 	local written = template
 	if paidKey then template = namePaid(written, paidKey, to) end
-	local price = (c and tonumber(c.price)) or tonumber(W.Char().price) or W.MIN_PRICE
+	local price = house and 0 or (c and (call("HeldForPrice", c) or tonumber(c.price))) or tonumber(W.Char().price) or W.MIN_PRICE
 	local paid = (c and tonumber(c.paid)) or 0
 	-- marked paid by hand (no amount seen): the thanks says the fare
 	if paid <= 0 and (kind == "thanks" or kind == "tip") then paid = price end
@@ -457,6 +478,8 @@ local function filledAs(service, kind, c, draft, limit)
 		if not str1(v) then return "" end
 		return DR.ShortOf(W.Key(v) or v) or W.Short(v)
 	end
+	-- (3.0.0: a greeting goes with the cast, so {caster} is who casts now, not the one whose summon broke off before)
+	local by = c and (kind == "greet" and DR.PayeeKey(c, kind) or c.caster)
 	local vars = {
 		service = service,
 		guild = guildName(),
@@ -472,12 +495,24 @@ local function filledAs(service, kind, c, draft, limit)
 		payto = to,
 		places = DR.PlacesText(),
 		summoner = who(c and c.summoner),
-		caster = who(c and c.caster) ~= "" and who(c and c.caster) or W.Full(W.Me()),
+		caster = who(by) ~= "" and who(by) or W.Full(W.Me()),
 	}
+	if house and kind == "greet" and written == DR.TEMPLATES.greet then
+		-- Wuber's own greeting asks for a trade: here two sentences that say there is none. A greeting the driver wrote stays as it is.
+		local L = out().L
+		local line = W.Clean(L["On the house (guild): nothing to pay, no trade."] .. " " .. fill(L[DR.TEMPLATES.raidsum], vars), 4000)
+		if #line <= limit or DR.WritesEnglish() then return line, true end
+		return nil
+	end
 	local own = spoken(kind, template)
 	if own then
 		-- measured as it is sent: in bytes, names and prices filled in
 		local line = W.Clean(fill(own, vars), 4000)
+		if #line > limit and to == paidWord(W.myKey) and to ~= W.Short(to) then
+			-- the speaker's whole name where a language has no "me" for it: the first name, before the line turns English
+			vars.payto = W.Short(to)
+			line = W.Clean(fill(own, vars), 4000)
+		end
 		if #line <= limit then return line, true end
 		return nil
 	end
@@ -490,13 +525,13 @@ local function filledAs(service, kind, c, draft, limit)
 	return text
 end
 
--- (2.9.13) Their own name stands whole for the service. Other letters take two or three bytes each: where a line has no
--- room for it, the first name, then what stood there until 2.9.12, so that no line is cut that was not.
+-- (3.0.0) Other letters take two or three bytes each: where a line has no room for it, a character's name gives
+-- way to the first name, then to what stood there before 3.0.0, a typed one to its first 24 bytes, so that no line is cut that was not.
 local function filled(kind, c, draft, limit)
 	local service = DR.ServiceName()
 	local text, own = filledAs(service, kind, c, draft, limit)
-	if service ~= W.Me() or not service:find("[\128-\255]") then return text, own end
-	for _, short in ipairs({ W.Short(service), W.PlainName(service) }) do
+	if not service:find("[\128-\255]") then return text, own end
+	for _, short in ipairs(service == W.Me() and { W.Short(service), W.PlainName(service) } or { (W.Clean(service, 24):gsub(" $", "")) }) do
 		if own or text and #W.Clean(text, 4000) <= limit then break end
 		text, own = filledAs(short, kind, c, draft, limit)
 	end
@@ -526,15 +561,12 @@ function DR.Text(kind, c, draft)
 	return W.Clean(text, max)
 end
 
--- (2.9.13) Another Warlock's greeting told this rider to pay them, their summon broke off, and now I cast: my greeting goes with my
+-- (3.0.0) Another Warlock's greeting told this rider to pay them, their summon broke off, and now I cast: my greeting goes with my
 -- cast, so the last word the rider reads names the one who gets the gold. Not for one who owes nothing, nor for words that name nobody.
 function DR.GreetAgain(c)
 	local by = type(c) == "table" and c.greeted and str1(c.greetBy)
 	if not by or by == W.myKey or (tonumber(call("Due", c)) or 0) <= 0 then return false end
-	local mine = DR.GreetRow(c)
-	local _, named = payto(mine, "greet")
-	if not named and not DR.Template("greet"):find("{payto}", 1, true) then return false end
-	return DR.Text("greet", mine) ~= DR.Text("greet", setmetatable({ payee = by }, { __index = c }))
+	return DR.Text("greet", c) ~= DR.Text("greet", setmetatable({ payee = by }, { __index = c }))
 end
 
 -- Why a message text is refused, or nil: the anti-spam filter on the words the driver wrote
@@ -555,10 +587,10 @@ local SPAM_WHY = W.LWords(function() return {
 	link = W.L["it has a web address in it"],
 } end)
 
--- (2.9.30) Whose words a message holds. templateAt[kind]: when this player last wrote it in this window (server seconds; also when they
+-- (3.0.0) Whose words a message holds. templateAt[kind]: when this player last wrote it in this window (server seconds; also when they
 -- went back to Wuber's words). templateHeard[kind]: the words came from a crew window. TakeTemplate (a crew window's TPL): the
 -- player's own words stay, whatever a crew mate's window says when somebody reloads; only a window marked as their own replaces
--- them, and only with words written later. A text saved before 2.9.30 has neither mark: it counts as the player's own until the same
+-- them, and only with words written later. A text saved before 3.0.0 has neither mark: it counts as the player's own until the same
 -- words are heard from the crew. Returns true when the words are taken.
 function DR.TemplateTime(kind)
 	local at = DR.db and type(DR.db.templateAt) == "table" and tonumber(DR.db.templateAt[kind]) or 0
@@ -749,6 +781,8 @@ function DR.Pending()
 			kind = "where"
 		elseif c.state == "paid" then
 			if not c.thanked and DR.Speaks(c.cashier) then kind = (c.paid or 0) > (c.price or 0) and "tip" or "thanks" end
+		elseif c.state == "arrived" and call("JustTraded", c.key) then
+			kind = nil -- (they may just have paid: nothing is asked of them until that is known)
 		elseif c.state == "arrived" then
 			local chase = o.remindPay ~= false -- off: the driver is never asked to tell a rider they owe the rest
 			if c.wantsPrice and not c.priceTold and not c.walked and due(c) > 0 then
@@ -759,7 +793,7 @@ function DR.Pending()
 				end
 			elseif c.short and not c.shortTold and not c.gifted then
 				if chase and DR.Speaks(c.cashier) then kind = "short" end
-			elseif chase and (c.tries or 0) > 0 and not c.reminded and not c.crewSays and due(c) > 0
+			elseif chase and (c.tries or 0) > 0 and not c.reminded and not c.shortTold and not c.crewSays and due(c) > 0
 				and not c.walked and t - (c.arrivedAt or t) >= 25 and DR.Speaks(c.caster) then
 				kind = "pay"
 			end
@@ -805,9 +839,11 @@ end
 -- The whisper went out (or was handed to you to send).
 function DR.MarkSent(c, kind)
 	if type(c) ~= "table" then return end
+	W.Log("whisper.out", kind, c.key, DR.ChatMode())
 	if kind == "thanks" or kind == "tip" then
 		call("Do", "THX", c.name)
 	elseif kind == "greet" then
+		call("GiftSettle", c) -- (it said that the ride is free)
 		call("Do", "GR", c.name)
 	elseif kind == "pay" then
 		c.reminded = true
@@ -815,6 +851,7 @@ function DR.MarkSent(c, kind)
 		c.priceAskAt = now()
 	elseif kind == "price" then
 		c.priceTold = true
+		call("FareHeard", c) -- (3.0.0) a lead who offered less knows the price now
 	elseif kind == "offer" then
 		c.offerTold = true
 	elseif kind == "refuse" or kind == "moved" then
@@ -863,9 +900,11 @@ function DR.WatchEcho(list)
 		if entry.confirmed then return end
 		local chat = DR.chat
 		chat.misses = chat.misses + 1
+		for _, c in ipairs(list) do if type(c) == "table" and c.key then W.Log("whisper.failed", "own-line-never-showed-up", c.key) end end
 		local mode = opts().whisperMode
 		if chat.confirms == 0 and chat.misses >= 3 and not chat.failed and (mode == nil or mode == "auto") then
 			chat.failed = true
+			W.Log("whisper.failed", "from-now-on-through-the-chat-box")
 			W.Fire("DRIVE_ALERT", W.L["No whisper sent by the button showed up in your chat. From now on a whisper goes into the chat box and your Enter sends it."], "info")
 			changed()
 		end
@@ -890,6 +929,11 @@ W.On("CHAT_MSG_WHISPER_INFORM", function(text, target)
 	if not target then return end
 	local key = resolve(target)
 	if not key then return end
+	-- (3.0.0) the driver told them the price in their own words
+	local lead = call("Find", target)
+	local costs = lead and call("HeldForPrice", lead)
+	local named = costs and call("OfferedPrice", str(text))
+	if named and named >= costs then call("FareHeard", lead) end
 	local entry = DR.attempts[key]
 	if entry and now() - entry.at < 10 and not entry.confirmed then
 		entry.confirmed = true
@@ -945,8 +989,8 @@ function DR.ChatBox(text)
 	return true
 end
 
--- The whisper `kind` for customer c, into the chat box (twice at most, then given up). mine: it goes with my own cast (DR.GreetRow).
-function DR.OpenBox(c, kind, mine)
+-- The whisper `kind` for customer c, into the chat box (twice at most, then given up).
+function DR.OpenBox(c, kind)
 	if type(c) ~= "table" then return false end
 	c.boxed = c.boxed or {}
 	if (c.boxed[kind] or 0) >= 2 then
@@ -956,7 +1000,7 @@ function DR.OpenBox(c, kind, mine)
 		return false
 	end
 	c.boxed[kind] = (c.boxed[kind] or 0) + 1
-	local line = DR.Text(kind, mine and DR.GreetRow(c) or c)
+	local line = DR.Text(kind, c)
 	DR.boxed = { c = c, kind = kind, key = c.key or W.Key(c.name), at = now(), text = str(line) }
 	return DR.ChatBox("/w " .. W.Tell(c.name) .. " " .. line)
 end

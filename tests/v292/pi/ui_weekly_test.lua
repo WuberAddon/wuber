@@ -1,7 +1,7 @@
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
-test("v292 pi weekly pop-up still appears after closing Show my week opened before it fired", function()
+test("v292 pi weekly: Show my week closed, no card of last week comes after it (3.0.0)", function()
 	local w = T.newWorld()
 	local rideTime = os.time({ year = 2026, month = 11, day = 10, hour = 20 })
 	local r = T.rider(w, T.TESTCHAR, {
@@ -15,7 +15,7 @@ test("v292 pi weekly pop-up still appears after closing Show my week opened befo
 	})
 	local M = r.W.Mod("UI.Weekly")
 	w:advance(1)
-	ok(M.Show("this"), "Show my week opens before the pop-up timer fires")
+	ok(M.Show("this"), "Show my week opens")
 	eq(M.Card().which, "this", "card is showing this week")
 	w:advance(20)
 	local got = M.Card().got
@@ -23,7 +23,8 @@ test("v292 pi weekly pop-up still appears after closing Show my week opened befo
 	w:advance(1)
 	ok(not M.Shown(), "this-week card closed")
 	w:advance(60)
-	ok(M.Shown(), "pending weekly recap pop-up appears after this-week card is closed")
-	eq(M.Card().which, "last", "pop-up shows last week")
+	ok(not M.Shown(), "nothing comes by itself")
+	ok(M.Show("last"), "last week can still be shown")
+	eq(M.Card().which, "last", "and it is last week")
 	T.clean(w)
 end)

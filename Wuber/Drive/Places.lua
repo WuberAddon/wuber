@@ -3,9 +3,9 @@
 -- API: W.Drive, DR.Norm, DR.PLACES, DR.Distance, DR.Near, DR.Summonish, DR.PlaceEntry, DR.DestNames,
 --   DR.PlaceIn, DR.Mentions, DR.HasGameLink, DR.PublicWant, DR.AskedPlaces, DR.MapOf, DR.PlaceOf, DR.Stations, DR.WorkStations,
 --   DR.MultiStation, DR.StationList, DR.SetStation, DR.StationOf, DR.MyStation, DR.ForMyStation,
---   DR.DestIn, DR.Route, DR.ArrivedAt
--- Internals: SELL, SELLISH, ADVERT_PHRASES, NearWord, Arrows
--- Uses: (none)
+--   DR.DestIn, DR.WishIn (3.0.0: the same with several places open), DR.Route, DR.ArrivedAt, DR.AwayStation, DR.HereFor
+-- Internals: SELL, SELLISH, ADVERT_PHRASES, NearWord, Arrows, nickAt (W.NICKS in a line)
+-- Uses: Core.Places (W.NICKS, Mod.nickList)
 -- Later: Drive.Careful (IsWhisperIf at run time)
 -- Events: listens Listen DRIVE_STATIONS; fires DRIVE_STATIONS
 -- Standalone: no
@@ -87,8 +87,8 @@ local RR_PLACES = {
 	{ "Stonetalon Mountains", "stonetalon mountains", "stonetalon", "stm" },
 	{ "Ashenvale", "ashenvale" },
 	{ "The Barrens", "the barrens", "barrens" },
-	{ "Durotar", "durotar" },
-	{ "Mulgore", "mulgore" },
+	{ "Durotar", "durotar", "razor hill", "razorhill" },
+	{ "Mulgore", "mulgore", "bloodhoof village", "bloodhoof" },
 	{ "Searing Gorge", "searing gorge", "searing", "sg" },
 	{ "Burning Steppes", "burning steppes", "burning steps", "steppes", "bs" },
 	{ "Badlands", "badlands", "bad lands" },
@@ -117,15 +117,13 @@ local RR_PLACES = {
 	{ "Wetlands", "wetlands", "the wetlands", "menethil harbor", "menethil" },
 	{ "Darkshore", "darkshore", "dark shore", "auberdine" },
 	{ "Teldrassil", "teldrassil", "teldrasil", "dolanaar" },
-	{ "Silvermoon City", "silvermoon city", "silvermoon", "smc" },
+	{ "Silvermoon City", "silvermoon city", "silvermoon" },
 	{ "The Exodar", "the exodar", "exodar" },
 	{ "Shattrath City", "shattrath city", "shattrath", "shatt" },
 	{ "Dalaran", "dalaran" },
 	{ "Southshore", "southshore", "south shore" },
 	{ "Astranaar", "astranaar", "astranar" },
 	{ "Camp Taurajo", "camp taurajo", "taurajo" },
-	{ "Bloodhoof Village", "bloodhoof village", "bloodhoof" },
-	{ "Razor Hill", "razor hill", "razorhill" },
 	{ "The Sepulcher", "the sepulcher", "sepulcher" },
 	{ "Ragefire Chasm", "ragefire chasm", "ragefire", "rfc" },
 	{ "The Deadmines", "the deadmines", "deadmines", "deadmine" },
@@ -223,19 +221,30 @@ local allowed = W.TyposAllowed
 -- (2.9.9) words of their own one letter from a new place's name ("stocks", "Blackmaw"): no misspelt place
 local OWN_WORD = { stock = true, stack = true, stacks = true, socks = true, sticks = true, shocks = true, smocks = true, stocky = true,
 	stockt = true, blackmail = true, blackman = true, blackmage = true, blackcap = true }
+-- (perf audit) a name's word count, typo allowance and joined spelling do not change: worked out once a name
+local NAME_INFO = {}
+local function infoOf(n)
+	local count = 1
+	for _ in n:gmatch(" ") do count = count + 1 end
+	local spelt = n:gsub(" ", "")
+	local info = { count, allowed(#n), spelt }
+	NAME_INFO[n] = info
+	return info
+end
 local function near(norm, phrase, words)
 	if has(norm, phrase) then return true end
-	local limit = allowed(#phrase)
+	local info = NAME_INFO[phrase] or infoOf(phrase)
+	local n, limit, joined = info[1], info[2], info[3]
 	if limit == 0 then return false end
 	words = words or {}
 	if #words == 0 then for w in norm:gmatch("%S+") do words[#words + 1] = w end end
-	local n = 1
-	for _ in phrase:gmatch(" ") do n = n + 1 end
-	local joined = phrase:gsub(" ", "")
+	local long = #phrase
 	for i = 1, #words do
 		if i + n - 1 <= #words then
-			local chunk = table.concat(words, " ", i, i + n - 1)
-			if not OWN_WORD[chunk] and distance(chunk, phrase, limit) <= limit then return true end
+			local chunk = n == 1 and words[i] or table.concat(words, " ", i, i + n - 1)
+			-- (a length further off than the allowance is never near: most words end here)
+			local off = #chunk - long
+			if off <= limit and -off <= limit and not OWN_WORD[chunk] and distance(chunk, phrase, limit) <= limit then return true end
 		end
 		if n > 1 and distance(words[i], joined, limit) <= limit then return true end
 	end
@@ -269,8 +278,8 @@ end
 
 -- Every place name and alias in one table (a lookup, not a scan of
 -- ~350 names): BYNAME[name or alias] = entry (the first entry that has it, in PLACES order);
--- ALIAS[alias] = { entry, order } for the exact search in a line; MAXW = the most words in one.
-local BYNAME, ALIAS, MAXW = {}, {}, 1
+-- ALIAS[alias] = entry and ORDER[alias] = its number for the exact search in a line; MAXW = the most words in one.
+local BYNAME, ALIAS, ORDER, MAXW = {}, {}, {}, 1
 do
 	local order = 0
 	for _, entry in ipairs(PLACES) do
@@ -280,42 +289,48 @@ do
 			local n = entry[i]
 			order = order + 1
 			if not BYNAME[n] then BYNAME[n] = entry end
-			if not ALIAS[n] then ALIAS[n] = { entry, order } end
+			if not ALIAS[n] then ALIAS[n], ORDER[n] = entry, order end
 			local nw = 1
 			for _ in n:gmatch(" ") do nw = nw + 1 end
 			if nw > MAXW then MAXW = nw end
 		end
 	end
+	for _, e in ipairs(W.Mod("Core.Places").nickList) do -- (3.0.0: W.NICKS, the ones that are a place wherever they stand)
+		local entry = e.nick == "any" and not BYNAME[e[1]] and BYNAME[bare(e[2].name)]
+		if entry then
+			order = order + 1
+			BYNAME[e[1]], ALIAS[e[1]], ORDER[e[1]] = entry, entry, order
+		end
+	end
 end
 
--- The names in other languages (p.others: whatever language a line is in, its place is the one place). FOREIGN[name] = entry,
--- FOREIGN_WORDS[first word] = the most words of a name that starts with it. Looked up whole, never as a typo: a chat line is
--- mostly words of its own, and one of them is soon a letter or two from a foreign name ("entrance" and Entranas).
-local FOREIGN, FOREIGN_WORDS = {}, {}
-for _, entry in ipairs(PLACES) do
-	for _, name in ipairs(entry.place and entry.place.others or {}) do
-		local n = bare(name)
-		if n ~= "" and not STOP[n] and not ALIAS[n] then
-			local first, nw = n:match("^%S+"), 1
-			for _ in n:gmatch(" ") do nw = nw + 1 end
-			ALIAS[n], FOREIGN[n] = { entry, #PLACES * 100 }, entry
-			if not BYNAME[n] then BYNAME[n] = entry end
-			FOREIGN_WORDS[first] = math.max(FOREIGN_WORDS[first] or 0, nw)
-			if nw > MAXW then MAXW = nw end
-		end
-	end
+-- (3.0.0) The other words players have for a place (W.NICKS), as a line has them: the entry named at words[i], by which words, and
+-- how they are read. alone: the line names no other place. Exactly spelled only: many are one letter from an everyday word.
+local rideWord -- (below: "summon", "portal", "tp" and their misspellings)
+local NICK_TWO = {} -- the first words of the ones of two words
+for word in pairs(W.NICKS) do
+	local first = word:match("^(%S+) %S+$")
+	if first then NICK_TWO[first] = true end
 end
--- Every such name in a line's words: found(place in the line, name, entry), the longest at each word.
-local function eachForeign(words, found)
-	for i = 1, #words do
-		for k = math.min(FOREIGN_WORDS[words[i]] or 0, #words - i + 1), 1, -1 do
-			local n = table.concat(words, " ", i, i + k - 1)
-			if FOREIGN[n] then
-				found(i, n, FOREIGN[n])
-				break
-			end
+local NOT_ASK = { me = true, e = true, w = true, n = true, east = true, west = true, north = true, tribute = true, tribut = true } -- ("dm me", and Dire Maul's wings)
+local ASKS_TO = { me = true, us = true, pls = true, plz = true, please = true, lock = true, warlock = true, mage = true }
+local TO = { to = true, ["2"] = true, too = true, into = true, towards = true, toward = true, til = true, till = true, nach = true }
+local function nickAt(words, i, alone)
+	local e, n = NICK_TWO[words[i]] and words[i + 1] and W.NICKS[words[i] .. " " .. words[i + 1]], 2
+	if not e then e, n = W.NICKS[words[i]], 1 end
+	if not e or e.nick == "box" or e.nick == "ask" and NOT_ASK[words[i + 1] or ""] then return nil end
+	if e.nick == "near" or e.nick == "to" then
+		local b = i - 1
+		if words[b] == "the" then b = b - 1 end
+		local before, after = words[b], words[i + n]
+		if TO[before or ""] then
+			local x = words[b - 1]
+			if not (x and (ASKS_TO[x] or rideWord(x) or BYNAME[x])) then return nil end -- ("I have to dc")
+		elseif not (e.nick == "near" and alone and (before and rideWord(before) or after and rideWord(after))) then
+			return nil
 		end
 	end
+	return BYNAME[bare(e[2].name)], e[1], e.nick
 end
 
 -- The matching entry of a place name ({ name, aliases... }), or nil.
@@ -328,9 +343,10 @@ end
 -- Every name the destination goes by: its own, its place's names, and "Also called" words.
 -- The last answer is kept: it follows from the destination and the "Also called" words alone (the place names are
 -- built once, at load), and every chat line asks. Callers only read the list.
+-- dest: the destination, from a caller who has it already (working it out asks the game where the driver stands).
 local destList, destFor, destWordsFor
-function DR.DestNames()
-	local dest = DR.Dest and DR.Dest() or ""
+function DR.DestNames(dest)
+	dest = dest or DR.Dest and DR.Dest() or ""
 	local words = tostring(DR.char and DR.char().destWords or "")
 	if destList and dest == destFor and words == destWordsFor then return destList end
 	local out, seen = {}, {}
@@ -342,7 +358,8 @@ function DR.DestNames()
 		end
 	end
 	add(dest)
-	local entry = DR.PlaceEntry(dest)
+	local known = W.PlaceNamed(dest) -- (3.0.0: typed in another language, or with more words around it)
+	local entry = DR.PlaceEntry(dest) or known and DR.PlaceEntry(known.name)
 	if entry then
 		for i = 2, #entry do add(entry[i]) end
 	end
@@ -352,6 +369,8 @@ function DR.DestNames()
 	if around then
 		for i = 2, #around do add(around[i]) end
 	end
+	local main = at and at.main and DR.PlaceEntry(at.main) -- (3.0.0: another door of that raid)
+	for i = 2, main and #main or 0 do add(main[i]) end
 	for w in words:gmatch("[^,]+") do add(w) end
 	destList, destFor, destWordsFor = out, dest, words
 	return out
@@ -366,16 +385,21 @@ function DR.PlaceIn(norm)
 	for i = 1, #words do
 		for k = 1, MAXW do
 			if i + k - 1 > #words then break end
-			local a = ALIAS[table.concat(words, " ", i, i + k - 1)]
-			if a then
-				local n = #table.concat(words, " ", i, i + k - 1)
-				if not bestLen or n > bestLen or (n == bestLen and a[2] < bestOrder) then
-					best, bestLen, bestOrder = a[1], n, a[2]
+			local run = table.concat(words, " ", i, i + k - 1)
+			local entry = ALIAS[run]
+			if entry then
+				local n, order = #run, ORDER[run]
+				if not bestLen or n > bestLen or (n == bestLen and order < bestOrder) then
+					best, bestLen, bestOrder = entry, n, order
 				end
 			end
 		end
 	end
 	if best then return best end
+	for i = 1, #words do
+		local entry = nickAt(words, i, true)
+		if entry then return entry end
+	end
 	for _, entry in ipairs(PLACES) do
 		for i = 2, #entry do
 			if near(norm, entry[i], words) then return entry end
@@ -384,7 +408,6 @@ function DR.PlaceIn(norm)
 	return nil
 end
 
-local TO = { to = true, ["2"] = true, too = true, into = true, towards = true, toward = true, til = true, till = true, nach = true }
 -- (AUD-57) the word before a place, stepping over "the": "I'm in the badlands" is "in", not "the"
 local function wordBefore(words, at)
 	local b = words[at - 1]
@@ -488,7 +511,6 @@ local function covered(lists)
 end
 
 -- Every place a line names: `mine` (names of my destination) and `others`.
-local NAME_INFO = {}
 -- (perf audit) What a word of a chat line is near, remembered. Chat says the same few thousand words all day, and
 -- holding each new word against every place name costs about as much as the rest of reading the line. So the first
 -- time a word is seen it is held against every one-word place name once (SINGLES: the names of the place list), and
@@ -547,15 +569,7 @@ local function scan(names, from, into, skipEntry)
 	local words, nears, reach, singles = SCAN_WORDS, NEARS, REACH, SINGLES
 	for idx = from, #names do
 		local n = names[idx]
-		-- (perf audit) a name's word count, typo allowance and joined spelling do not change: worked out once
-		local info = NAME_INFO[n]
-		if not info then
-			local count = 1
-			for _ in n:gmatch(" ") do count = count + 1 end
-			local spelt = n:gsub(" ", "")
-			info = { count, allowed(#n), spelt }
-			NAME_INFO[n] = info
-		end
+		local info = NAME_INFO[n] or infoOf(n)
 		local nw, limit, joined = info[1], info[2], info[3]
 		if nw == 1 then
 			-- (perf audit) the common case, a one-word name: a word is far from it unless its length is within the allowance
@@ -621,31 +635,27 @@ local function mentions(words, dest)
 	-- REACH[i]: the letters of words 1..i written with a space after each (a run of words' length without writing it)
 	for i = 1, #words do REACH[i] = REACH[i - 1] + #words[i] + 1 end
 	SCAN_WORDS = words
-	scan(DR.DestNames(), 1, mine)
+	scan(DR.DestNames(dest), 1, mine)
 	local found = {}
-	local function addOther(m)
-		local taken = false
-		-- one word names one place: "darkshore" is Darkshore, not Duskwood's "darkshire"
-		-- one letter off; the nearest spelling wins, and the first place at a tie
-		for j, x in ipairs(others) do
-			if x.at == m.at then
-				taken = true
-				if (m.dist or 0) < (x.dist or 0) then others[j] = m end
-			end
-		end
-		if not taken then others[#others + 1] = m end
-	end
 	for _, entry in ipairs(PLACES) do
 		if entry ~= destEntry then
 			scan(entry, 2, found, entry)
-			for _, m in ipairs(found) do addOther(m) end
+			for _, m in ipairs(found) do
+				local taken = false
+				-- one word names one place: "darkshore" is Darkshore, not Duskwood's "darkshire"
+				-- one letter off; the nearest spelling wins, and the first place at a tie
+				for j, x in ipairs(others) do
+					if x.at == m.at then
+						taken = true
+						local d, e = m.dist or 0, x.dist or 0
+						if d < e or d == 0 and e == 0 and #m.name > #x.name then others[j] = m end -- (3.0.0: "hyjal summit" is not "hyjal")
+					end
+				end
+				if not taken then others[#others + 1] = m end
+			end
 			for i = #found, 1, -1 do found[i] = nil end
 		end
 	end
-	eachForeign(words, function(at, name, entry)
-		if entry == destEntry then mine[#mine + 1] = { at = at, name = name, dist = 0 }
-		else addOther({ at = at, name = name, entry = entry, dist = 0 }) end
-	end)
 	-- the driver's own place against the others, word by word: the nearer spelling wins,
 	-- the driver's own place at a tie ("summon to darkshore" in Duskwood is Darkshore, "darkshire" is ours)
 	local keptOthers = {}
@@ -658,6 +668,28 @@ local function mentions(words, dest)
 			keptOthers[#keptOthers + 1] = m
 			if best then
 				for i = #mine, 1, -1 do if mine[i].at == m.at then table.remove(mine, i) end end
+			end
+		end
+	end
+	-- (3.0.0) the words of W.NICKS: first those that need nothing else, then the ones that count only beside the word summon
+	for pass = 1, 2 do
+		local alone = #mine == 0 and #keptOthers == 0
+		for i = 1, #words do
+			local entry, name, how = nickAt(words, i, alone)
+			local sure = how == "any" or how == "ask"
+			if entry and sure == (pass == 1) then
+				local own, taken = entry == destEntry, how == "ask" and entry ~= destEntry
+				for _, list in ipairs({ mine, keptOthers }) do
+					for j = #list, 1, -1 do
+						if list[j].at == i and how ~= "ask" then
+							if (list[j].dist or 0) == 0 then taken = true else table.remove(list, j) end
+						end
+					end
+				end
+				if not taken then
+					local into = own and mine or keptOthers
+					into[#into + 1] = { at = i, name = name, entry = entry, dist = 0 }
+				end
 			end
 		end
 	end
@@ -674,7 +706,7 @@ local function copy(list)
 	for i = 1, #list do out[i] = list[i] end
 	return out
 end
-function DR.Mentions(words)
+local function mentionsKept(words)
 	local dest = DR.Dest and DR.Dest() or ""
 	local alsoCalled = tostring(DR.char and DR.char().destWords or "")
 	singlesNow()
@@ -688,6 +720,7 @@ function DR.Mentions(words)
 	last.mine, last.others = mine, others
 	return copy(mine), copy(others)
 end
+function DR.Mentions(words) return DR.CharOnce(mentionsKept, words) end -- (it only reads the settings)
 
 local TOPIC = {
 	summon = true, summons = true, summoning = true, summoner = true, summonz = true, summonnig = true,
@@ -758,6 +791,7 @@ local LOCKS = { lock = true, locks = true, warlock = true, warlocks = true }
 local READY = { ready = true, rdy = true }
 local SELF_BEFORE = { im = true, am = true, as = true }
 local SELF_AFTER = { here = true, waiting = true, lfg = true }
+function rideWord(w) return SUMMON_WORDS[w] or TRAIN_PORTAL[w] or w == "tp" or summonish(w) end
 local ASK_REACH = 4   -- how many other words (places, dungeons) may stand between the asking word and what it asks for
 
 local function isTrainingAsk(words)
@@ -1032,7 +1066,7 @@ end
 -- The places a request (a whisper, a Wuber app line) asks to go to: { {name, to} },
 -- to = written after "to". A place after "in"/"at"/"from" is where the rider stands, never where
 -- they go ("summon pls, I'm in Ironforge"), so it is left out. Empty: no place named.
-function DR.AskedPlaces(text)
+local function askedPlaces(text)
 	if type(text) ~= "string" or text == "" or #text > 200 then return {} end
 	local norm = DR.Norm(arrows(text))
 	local words = {}
@@ -1048,8 +1082,9 @@ function DR.AskedPlaces(text)
 	end
 	for _, m in ipairs(mine) do add(m, ownPlace(m, dest)) end
 	for _, m in ipairs(others) do
-		local e = m.entry
-		add(m, e and ((e.place and e.place.name) or e[1]) or m.name)
+		local e, ours = m.entry, false
+		for _, x in ipairs(mine) do ours = ours or x.at == m.at end -- (3.0.0: "dm" said to a driver at the Deadmines is the Deadmines)
+		if not ours then add(m, e and ((e.place and e.place.name) or e[1]) or m.name) end
 	end
 	-- a place nobody knows after "to" ("summon to astranaar"): asked for, as written
 	local hasTo = false
@@ -1061,6 +1096,7 @@ function DR.AskedPlaces(text)
 	end
 	return out
 end
+function DR.AskedPlaces(text) return DR.CharOnce(askedPlaces, text) end -- (it only reads the settings)
 
 ---------------------------------------------------------------------------
 -- Stations: several crew Warlocks summoning from different places, one service
@@ -1072,6 +1108,8 @@ end
 local function placeOfMap(map)
 	local CM = rawget(_G, "C_Map")
 	if not map or type(CM) ~= "table" or type(CM.GetMapInfo) ~= "function" then return nil end
+	local zone = W.PlaceOfMap(map) -- (3.0.0) by its number: the map's name is in this client's language
+	if zone then return zone end
 	local ok, info = pcall(CM.GetMapInfo, map)
 	info = ok and W.Plain(info)
 	local name = type(info) == "table" and W.Str(info.name) or nil
@@ -1120,19 +1158,30 @@ local function townOf(unit, map)
 end
 
 -- (2.9.9) A new entrance has an edge: two of a crew a few steps apart may read Ragefire Chasm and Orgrimmar there. A mate I
--- can see stands where I stand, so they stay one station.
+-- can see stands where I stand, so they stay one station. (3.0.0) So does one whose older Wuber has another name for the spot.
 local function besideMe(place, unit)
 	if not (place and unit and W.DestHere) then return nil end
 	local mine = W.DestHere()
 	if mine == place then return nil end
 	local a, b = W.ExactPlace(mine), W.ExactPlace(place)
-	return ((a and a.r) or (b and b.r)) and DR.Here(unit) and mine or nil
+	return ((a and a.r) or (b and b.r) or W.SamePlace(place, W.PlaceBefore())) and DR.Here(unit) and mine or nil
+end
+
+-- (3.0.0) The place the driver chose, when `place` is only the zone it lies in: the game says "Feralas" at Dire Maul's gates, and
+-- two of a crew there may read one name each. The chosen one is told to riders, and all of them are one station.
+local function chosenIn(place, d)
+	d = place and (d or W.Str(DR.char().dest))
+	if not d or d == "" or DR.Mode() == "raid" then return place end
+	local p = W.PlaceNamed(d)
+	if p and p.kind ~= "zone" and p.zone and p.name ~= place and W.SamePlace(place, p.zone) then return p.name end
+	return place
 end
 
 -- Where a crew member (key) or a unit stands: place name, map id. Me: the place for my
 -- subzone, else my zone (W.DestHere); others: their HI, else the town at their map position,
 -- else their map's name.
-function DR.PlaceOf(who)
+-- chosen: the place to count as the driver's chosen one (nil: the saved one; "": none, what the game reads).
+function DR.PlaceOf(who, chosen)
 	if who == nil then return nil end
 	if who == "player" or who == W.myKey then
 		local ok, name, place = pcall(W.DestHere)
@@ -1142,12 +1191,12 @@ function DR.PlaceOf(who)
 		-- (r54 FAB-11) the first moments after a login (or a loading screen) the game puts the player on the
 		-- continent's or the world's map with no zone text yet: "Kalimdor" is no place we stand at, not known yet
 		if name and not (ok and place) and onWideMap(map) then name = nil end
-		return name, map
+		return chosenIn(name, chosen), map
 	end
 	local unit, key = nil, who
 	if DR.units[who] then
 		unit = DR.units[who]
-	elseif type(who) == "string" and who:match("^%a+%d*$") and not who:find(" ") and rawget(_G, "UnitExists") then
+	elseif type(who) == "string" and (who:find("^party%d+$") or who:find("^raid%d+$")) and rawget(_G, "UnitExists") then -- (a name may be one word)
 		unit = who
 		key = W.Key(W.UnitName(who))
 	end
@@ -1159,7 +1208,9 @@ function DR.PlaceOf(who)
 		if not map then return nil end
 		place = townOf(unit, map) or placeOfMap(map)
 	end
-	return besideMe(place, unit) or place, map
+	place = besideMe(place, unit) or place
+	if key and DR.IsCrewKey(key) then place = chosenIn(place, chosen) end -- (a rider elsewhere in that zone is only in the zone)
+	return place, map
 end
 
 local function stationOff(place)
@@ -1184,8 +1235,7 @@ function DR.Stations()
 		local cant = DR.CantSummon(W.myKey) == true
 		local off = place and (stationOff(place) == true) or false
 		local ch = DR.char()
-		local sumN = (ch.captain == "" and type(ch.summoners) == "table" and #ch.summoners)
-			or (ch.captain ~= "" and type(DR.crewSummoners) == "table" and #DR.crewSummoners) or 0
+		local sumN = #DR.Summoners()
 		if cache.solo and cache.out and cache.place == place and cache.map == map
 			and cache.cant == cant and cache.off == off and cache.sumN == sumN then
 			cache.at = now
@@ -1393,7 +1443,7 @@ end
 
 -- The runner switches a station off (or on again). Synced in CFG.
 function DR.SetStation(place, on)
-	place = W.Clean(W.PlaceTyped(place) or "", 32)
+	place = W.Clean(place or "", 32)
 	if place == "" or DR.char().captain ~= "" then return false end
 	local list = DR.char().stations
 	for p in pairs(list) do
@@ -1458,12 +1508,27 @@ function DR.DestIn(text)
 	return longest
 end
 
+-- (3.0.0) The same with several places open, where the words choose the Warlock: "summon pls, im in org" says where they stand, not
+-- where they go (nil: they are asked).
+local STANDS = { " im ", " i am ", " we are " }
+function DR.WishIn(text)
+	local dest = DR.DestIn(text)
+	if not dest or #DR.AskedPlaces(text) > 0 then return dest end
+	local norm = DR.Norm(text)
+	if norm:find(" to ", 1, true) then return dest end
+	for _, p in ipairs(STANDS) do
+		local _, e = norm:find(p, 1, true)
+		if e and (norm:find(" in ", e, true) or norm:find(" at ", e, true)) then return nil end
+	end
+	return dest
+end
+
 -- Routes a rider: "ok" (c.station set, or one station), "ask" (no place named:
 -- the station they have if it is still open, else the runner's, and "Where to?" once: c.askWhere), "elsewhere" (a place no open
 -- station summons to: not queued, c.elsewhere).
 function DR.Route(c, text)
 	if not c then return "ok" end
-	local dest = DR.DestIn(text)
+	local dest = (DR.MultiStation() and DR.WishIn or DR.DestIn)(text)
 	if dest then c.dest = dest end
 	if DR.relayStation then
 		c.station, c.askWhere = DR.relayStation, nil
@@ -1499,7 +1564,32 @@ function DR.Route(c, text)
 	return "ask"
 end
 
--- (2.9.31) A station out in a zone is called by the zone's name, and a rider somewhere in that zone is not at it yet. True while unit is
+-- (3.0.0) The one station while I stand somewhere else and see none of its Warlocks (a captain in Orgrimmar, the crew in
+-- Ratchet): its place, its map (nil: not known), the station (nil: its Warlock has left the group, so the place this rider
+-- was to go to). nil: beside the crew, several stations, a raid, or my own place not known; all of that is as it was.
+function DR.AwayStation(c)
+	if (DR.Mode and DR.Mode() == "raid") or DR.MultiStation() then return nil end
+	if not c and next(DR.units) == nil then return nil end -- (in no group: the one Warlock is me; every chat line a driver hears asks)
+	local mine = DR.PlaceOf("player")
+	if not mine then return nil end
+	-- (whoever summons them, ticked or not, is me or stands with me: they land beside me)
+	local by, want, one = c and c.caster, c and c.station or nil, nil
+	if by and (by == W.myKey or DR.Visible(DR.units[by])) then return nil end
+	for _, st in ipairs(DR.Stations()) do
+		if not (st.off and #openStations() > 0) then -- (a place I closed, while another is open: nobody is summoned here)
+			if W.SamePlace(st.place, mine) then return nil end
+			for _, k in ipairs(st.summoners) do
+				if DR.Visible(DR.units[k]) then return nil end
+			end
+		end
+		if st.open or not one and want and W.SamePlace(st.place, want) then one = st end
+	end
+	if one then return one.place, one.map, one end
+	if want and not W.SamePlace(want, mine) then return want end
+	return nil
+end
+
+-- (3.0.0) A station out in a zone is called by the zone's name, and a rider somewhere in that zone is not at it yet. True while unit is
 -- known to be more than W.TOWN_YARDS from every one of these Warlocks (keys); not known: false. With the summon up they may also have
 -- landed where a Warlock stood who has gone on since: then they are far from where they waited (c.farX, c.farY).
 local function spotOf(unit, map)
@@ -1523,9 +1613,66 @@ local function stillFar(c, locks, unit, map)
 	c.farX, c.farY = x, y
 	return true
 end
+-- the Warlocks who stand at a place now
+local function locksAt(place)
+	local out = {}
+	for _, k in ipairs(DR.Summoners() or {}) do
+		if W.SamePlace(DR.PlaceOf(k) or "", place) then out[#out + 1] = k end
+	end
+	return out
+end
 
--- Arrived: with one station, or at the station I stand at, here (DR.Here: I can see
--- them). (r32 AUD-50) At another window's station: on its map and, for a town station, at that
+-- (3.0.0) Whether this rider is where the crew summons them to: beside me (DR.Here), or at the station I am away from. Its
+-- Warlock may go on while the summon is still up: landed where the ride was booked to counts as well, and the town the rider was
+-- in when the cast began (c.castFrom) is no landing, should the Warlock go there.
+local function standsAt(c, unit, place, map)
+	local m = mapOf(unit)
+	if not m or map and m ~= map then return false end
+	local zone = placeOfMap(m)
+	if zone and W.SamePlace(zone, place) then return not stillFar(c, locksAt(place), unit, m) end
+	local town = townOf(unit, m)
+	if town == nil then return map ~= nil end
+	return town ~= false and W.SamePlace(town, place)
+end
+function DR.HereFor(c, unit)
+	local place, map = DR.AwayStation(c)
+	if not place then return DR.Here(unit) end
+	if standsAt(c, unit, place, map) then
+		return not (c and c.castFrom and (c.state == "summoning" or c.state == "waiting") and W.SamePlace(c.castFrom, place))
+	end
+	local booked = c and c.station
+	if not booked or W.SamePlace(booked, place) then return false end
+	if W.SamePlace(booked, DR.PlaceOf("player")) then return DR.Here(unit) end
+	return standsAt(c, unit, booked)
+end
+
+-- (2.9.26) A rider still waiting (never summoned) for another Warlock's station, open or quiet just now (their window silent, a
+-- loading screen): beside me is not there. (3.0.0: a station I am away from is DR.HereFor's to say, a Warlock without Wuber may have
+-- summoned them there unseen.)
+local function waitsElsewhere(c)
+	if not (c and c.station) or c.state ~= "joined" or (c.tries or 0) > 0 or (DR.Mode and DR.Mode() == "raid") then return false end
+	local mine = DR.MyStation()
+	if not mine or W.SamePlace(mine, c.station) then return false end
+	for _, st in ipairs(DR.Stations()) do
+		if W.SamePlace(st.place, c.station) then return DR.AwayStation(c) == nil end
+	end
+	return false
+end
+
+-- (3.0.0) The other Warlock's station a rider was summoned to, while only mine counts as open (theirs is quiet, or gone; raid summons
+-- run by now): beside me is not there. Returns its place and map.
+local function sentElsewhere(c)
+	if not (c and c.station and c.caster) or (c.tries or 0) == 0 or c.caster == W.myKey or DR.Visible(DR.units[c.caster]) then return nil end
+	local mine = DR.MyStation()
+	if mine and W.SamePlace(mine, c.station) or DR.AwayStation(c) then return nil end
+	for _, st in ipairs(DR.Stations()) do
+		if W.SamePlace(st.place, c.station) then return c.station, st.map end
+	end
+	return c.station
+end
+
+-- Arrived: with one station, or at the station I stand at, here (DR.HereFor). (r32 AUD-50) At another
+-- window's station: on its map and, for a town station, at that
 -- town by their map position (only the map when the position is unknown).
 function DR.ArrivedAt(c, unit)
 	local sim = DR.SimHooks -- the test addon's shard-free test mode: see DR.Here
@@ -1550,5 +1697,8 @@ function DR.ArrivedAt(c, unit)
 			end
 		end
 	end
-	return DR.Here(unit)
+	if waitsElsewhere(c) then return false end
+	local place, map = sentElsewhere(c)
+	if place then return standsAt(c, unit, place, map) end
+	return DR.HereFor(c, unit)
 end

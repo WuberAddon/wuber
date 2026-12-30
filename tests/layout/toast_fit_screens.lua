@@ -19,8 +19,8 @@ function X.install(L, W)
 		local sunk = w.UI.Toast
 		w.UI.Toast = realToast
 		local t
-		if stayPrompt and w.UI.ClickersBoard and type(w.UI.ClickersBoard.ShowStayPrompt) == "function" then
-			t = w.UI.ClickersBoard.ShowStayPrompt()
+		if stayPrompt then -- (3.0.0: nobody is asked this any more; it is the toast with two buttons)
+			t = realToast("Stay a minute for the next portal?", kind, nil, true, { { label = "Stay", fn = function() end }, { label = "Leave", fn = function() end } })
 		else
 			t = realToast(text, kind, function() end)
 			if t and undo and type(realUndo) == "function" then up[#up + 1] = realUndo("3 settings reset.", function() end) end
@@ -54,7 +54,7 @@ function X.install(L, W)
 		"No place called " .. ("x"):rep(44) .. "~", "warn")
 	scene("toast_long_stack", "Rider home: a long toast with an Undo toast stacked under it",
 		"No place called " .. ("Stormwind Harbour Crossing "):rep(1) .. "Inn", "portal", true)
-	scene("toast_stay_prompt", "Clickers: Stay a minute for the next portal toast",
+	scene("toast_stay_prompt", "A clicker: Stay a minute for the next portal toast",
 		nil, "stay", false, true)
 	return added
 end

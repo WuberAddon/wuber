@@ -653,6 +653,7 @@ function Mod.passField(l, room)
 		if e.gone then list[#list + 1] = { key = key, name = e.gone.name, state = "g", price = 0, place = e.gone.place, age = t - e.at, at = 1e9 + e.at } end
 	end
 	table.sort(list, function(a, b) if a.at ~= b.at then return a.at > b.at end return a.key < b.key end)
+	room = math.min(room, 60) -- (W.Encode cuts a text field there: who does not fit is named in the next one)
 	local RL, out, size = nil, {}, 0
 	if W.RINGS_ON then RL = W.Mod("Net.RingList") end -- rings
 	if not (RL and RL.packRow and RL.placeWire) then return nil end

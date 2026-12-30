@@ -117,7 +117,7 @@ function X.install(L, W)
 		lit(w, w.drivers and w.drivers["mia runner"], "7")
 	end, function(w)
 		local s = screens(w).confirm
-		local g = s and s.card and s.card.glow
+		local g = s and s.glow
 		if not (g and g:IsVisible()) then return "the badge does not show on the request card" end
 		return true
 	end)

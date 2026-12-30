@@ -2,14 +2,14 @@
 -- centre takes it), must land on that arrow and return to the exact screen before; the screen after must still take a click.
 local T = ...
 local Lib = assert(loadfile(T.dir .. "/buttons/lib.lua"))(T)
-local ARROW_FILES = { ["Panel.lua"] = true, ["Confirm.lua"] = true, ["Ride.lua"] = true, ["Screens.lua"] = true }
+local ARROW_FILES = { ["Panel.lua"] = true, ["Confirm.lua"] = true, ["Ride.lua"] = true }
 local PAGES = { { "settings", "home" }, { "confirm", "home" }, { "customers", "console_open" } }
 
 local function arrows(ctx)
 	local out = {}
 	for _, ctl in ipairs(Lib.controls(ctx)) do
 		local file = ctl.id:match("@(%S+)$")
-		if ctl.id:find("^%[circle%]") and ARROW_FILES[file or ""] then out[#out + 1] = ctl end
+		if ctl.id:find("^%[back%]") or ctl.id:find("^%[circle%]") and ARROW_FILES[file or ""] then out[#out + 1] = ctl end
 	end
 	return out
 end
@@ -22,6 +22,12 @@ for _, p in ipairs(PAGES) do
 		for _, s in ipairs(Lib.screens(ctx)) do byId[s.id] = s end
 		T.ok(byId[from] and byId[page], "no tour screen " .. page)
 		T.ok(Lib.show(ctx, byId[from]), from .. " can't be shown")
+		-- (3.0.0) Ride home says "Searching..." for the first seconds on the channel and then "No drivers online": that is the clock, not the arrow
+		local waited = 0
+		while ctx.W.NotListenedYet() and waited < 30 do ctx.w:advance(1) waited = waited + 1 end
+		T.ok(not ctx.W.NotListenedYet(), "control: Wuber has listened long enough")
+		ctx.w:advance(2)
+		if from == "home" then T.ok(#ctx.c:findText("No drivers online", false, true) == 1, "control: Ride home says that nobody is online") end
 		local before = Lib.signature(ctx)
 		if page == "settings" then -- the route the player takes: a real click on the cog (never W.UI.OpenSettings)
 			local cog = ctx.W.UI.state.gear

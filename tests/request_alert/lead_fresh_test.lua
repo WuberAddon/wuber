@@ -66,6 +66,7 @@ local function makeRow(a)
 	local parent = a.env.CreateFrame("Frame", nil, a.env.UIParent)
 	parent:SetSize(340, 120)
 	parent:SetPoint("CENTER")
+	parent:SetFrameStrata("DIALOG") -- (over the window, whose own rows stand here too)
 	parent:Show()
 	local r = D.Row(parent, 340)
 	r:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
@@ -110,19 +111,19 @@ test("drive.lead_fresh: sound plays on new public lead in driver window, respect
 	eq(leadSoundCount(a), s0 + 2, "no sound when driverSounds is off")
 	a.W.db.driverSounds = "all"
 
-	-- 6) Whisper lead -> no Wuber lead sound
+	-- 6) (3.0.0) Whisper lead that asks -> the same sound (request_alert/whisper_sound_test.lua)
 	w:advance(4)
 	w:addBot("Jay Whisper", { spot = "Ratchet", acceptsInvites = false, faction = faction })
 	w:chatFrom("Jay Whisper", "how much for summon?", "WHISPER", T.ANITA, faction)
 	w:advance(0.5)
 	ok(DR.customers[key("Jay Whisper")] ~= nil and DR.customers[key("Jay Whisper")].state == "lead", "whisper lead created")
-	eq(leadSoundCount(a), s0 + 2, "no lead sound for whisper lead")
+	eq(leadSoundCount(a), s0 + 3, "one lead sound for a whisper that asks")
 
-	-- 7) Queued rider -> no lead sound
+	-- 7) Queued by other code than the whisper itself -> no lead sound
 	w:advance(4)
 	DR.Request("Kay Queued", "whisper", "summon Orgrimmar")
 	w:advance(0.5)
-	eq(leadSoundCount(a), s0 + 2, "no lead sound for queued rider")
+	eq(leadSoundCount(a), s0 + 3, "no lead sound for queued rider")
 
 	T.clean(w)
 
@@ -138,7 +139,7 @@ test("drive.lead_fresh: sound plays on new public lead in driver window, respect
 	T.clean(w2)
 end)
 
-test("drive.lead_fresh: re-ask at 45s refreshes age, words, sound without second whisper; 10s ignored; whisper silent; relay refreshes", function()
+test("drive.lead_fresh: re-ask at 45s refreshes age, words, sound without second whisper; 10s ignored; whisper rings too; relay refreshes", function()
 	local w, a, DR, faction = openDriver()
 	local D = a.W.Driver
 	local s0 = leadSoundCount(a)
@@ -168,7 +169,7 @@ test("drive.lead_fresh: re-ask at 45s refreshes age, words, sound without second
 	eq(leadSoundCount(a), s0 + 2, "at 45s: one more lead sound")
 	eq(#w:whispersTo("Dan Miller", "reply"), 1, "at 45s: NO second whisper back")
 
-	-- Whisper re-ask at 45s: age resets to 0, no Wuber lead sound
+	-- (3.0.0) Whisper re-ask at 45s: age resets to 0, one more sound
 	w:addBot("Whisp Person", { spot = "Ratchet", acceptsInvites = false, faction = faction })
 	w:chatFrom("Whisp Person", "hello summon?", "WHISPER", T.ANITA, faction)
 	w:advance(0.5)
@@ -180,7 +181,7 @@ test("drive.lead_fresh: re-ask at 45s refreshes age, words, sound without second
 	w:chatFrom("Whisp Person", "still summoning?", "WHISPER", T.ANITA, faction)
 	w:advance(0.5)
 	ok(cw.at > tw0 and a.env.GetTime() - cw.at <= 1, "whisper re-ask at 45s resets age to ~0")
-	eq(leadSoundCount(a), sw0, "whisper re-ask plays no Wuber lead sound")
+	eq(leadSoundCount(a), sw0 + 1, "whisper re-ask plays the lead sound")
 
 	T.clean(w)
 
@@ -307,6 +308,7 @@ test("drive.lead_fresh: sniped lead dimmed to alpha 0.5, no sound, right-click r
 
 	-- Right-click through real row removes sniped lead
 	D.PaintRow(r, cs, a.env.GetTime())
+	r.newAt = nil -- (3.0.0: a row takes no click for half a second after another rider came into it; this one has been read)
 	a:clickOn(r, "RightButton")
 	eq(DR.customers[key("Sniped One")], nil, "right-click on real row removes sniped lead")
 

@@ -109,8 +109,8 @@ local function above(env, root, b)
 	local out = {}
 	local function walk(f)
 		if not f:IsVisible() then return end
-		local fr = rectOf(env, f)
-		if fr.l < br.r - 1 and fr.r > br.l + 1 and fr.b < br.t - 1 and fr.t > br.b + 1 and z(f) > z(b) then
+		local fr = f:GetLeft() and rectOf(env, f) -- (none: nothing holds it to a place yet, so the game draws nothing of it)
+		if fr and fr.l < br.r - 1 and fr.r > br.l + 1 and fr.b < br.t - 1 and fr.t > br.b + 1 and z(f) > z(b) then
 			out[#out + 1] = tostring(f) .. " " .. f:GetFrameStrata() .. " " .. f:GetFrameLevel()
 		end
 		for _, c in ipairs({ f:GetChildren() }) do walk(c) end

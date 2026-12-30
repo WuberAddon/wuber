@@ -1,7 +1,7 @@
 -- r49 C: every test the tournament sides added that passes on the addon base carries a "-- guard: <reason>" line
 -- directly above its test( line (tools/failing-first.py judges those lines). Promise: tools/failing-first.py against
 -- the tournament base f8bc501 reports passed_on_base=0. The proof run is that tool itself; this test only keeps the
--- 16 comment lines from being lost in a later edit.
+-- comment lines from being lost in a later edit. (3.0.0: F026 was the login tip, which is gone, and its test with it.)
 local T = ...
 local test, ok = T.test, T.ok
 
@@ -12,14 +12,12 @@ local LIST = {
 	{ "r48/r48_e3b12_determinism_test.lua", "e3b-12: Hunt.init does not leak H.textMetrics and Hunt.runPromise applies/restores it on every run" },
 	{ "r48/e3b_h_earnings_title_test.lua", "e3b-h: guard: the Earnings page keeps its scroll top under the title when it sets the scroll area again" },
 	{ "r48/e3b_h_earnings_title_test.lua", "e3b-h: guard: the other driver screens keep the small title in the header bar" },
-	{ "r48/e3b_k4_close_test.lua", "e3b-k4: danger.closed_no_warning answers 'Close anyway?' and passes on the 2.4 code" },
-	{ "v24/e3b_11b_promises_test.lua", "e3b_11b: F015-F018 FAB-02 Close anyway? repros pass on 2.4" },
+	{ "r48/e3b_k4_close_test.lua", "e3b-k4: danger.closed_no_warning answers 'Stop anyway?' and passes on the 2.4 code" },
+	{ "v24/e3b_11b_promises_test.lua", "e3b_11b: F015-F018 FAB-02 Stop anyway? repros pass on 2.4" },
 	{ "v24/e3b_11b_promises_test.lua", "e3b_11b: F025 queue.row_menu repro passes on 2.4 and checks row tap invites + Options menu" },
-	{ "v24/e3b_11b_promises_test.lua", "e3b_11b: F026 tips.first_open (drive_direct) repro passes on 2.4 and fails if HR-1 breaks" },
 	{ "v24/e3b_11b_promises_test.lua", "e3b_11b: N1 nowayout.driver_can_remove_rider passes with kickAfter off and fails if Plan text breaks" },
 	{ "tools/transcript_test.lua", "transcript: H.textMetrics isolation (step 1: set without restoring)" },
 	{ "tools/transcript_test.lua", "transcript: H.textMetrics isolation (step 2: next test sees nil)" },
-	{ "ui/rider/trips_test.lua", "ui.rider.trips: E3b-02 cue stays visible while content lies below without overlapping Wrapped card" },
 }
 
 local function lines(path)

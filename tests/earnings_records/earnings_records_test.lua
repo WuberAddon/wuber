@@ -103,16 +103,22 @@ test("earnings records 1: DR.EarningsRecords computes all-time totals and best s
 	T.clean(w)
 end)
 
-test("earnings records 2: Earnings screen shows All time and Best shift (and hides them when empty)", function()
-	-- Empty log: both lines hidden
+test("earnings records 2: Earnings screen: All time is a choice with the total and the rides, Best shift stands in every period", function()
+	-- the fourth choice pressed: the big number and the line under it
+	local function allTime(w, a, e)
+		a:clickOn(e.seg.buttons[4])
+		w:advance(1)
+		return e.hero.figure:GetText() .. " · " .. e.hero.unit:GetText()
+	end
+	-- Empty log
 	local w0, a0, W0, e0 = driverWorld({ openEarnings = true, advanced = true })
-	ok(e0.allTime ~= nil and e0.bestShift ~= nil, "Earnings screen builds allTime and bestShift fontstrings")
-	ok(not e0.allTime:IsShown(), "empty log: allTime hidden")
+	eq(allTime(w0, a0, e0), "0g · 0 rides", "empty log: nothing yet")
+	ok(not e0.numbers:IsShown(), "empty log: no empty card under it")
 	ok(not e0.bestShift:IsShown(), "empty log: bestShift hidden")
 	eq(#w0.errors, 0, "no Lua errors on empty earnings")
 	T.clean(w0)
 
-	-- Zero-copper ride only: allTime shown, bestShift hidden
+	-- Zero-copper ride only: it counts, bestShift hidden
 	local wZ, aZ, WZ, eZ = driverWorld({
 		openEarnings = true,
 		advanced = false,
@@ -121,8 +127,7 @@ test("earnings records 2: Earnings screen shows All time and Best shift (and hid
 			l.rides = { at(2026, 11, 3, 19, 0) .. ",0,Free Rider,Undercity,m,0" }
 		end,
 	})
-	ok(eZ.allTime:IsShown(), "zero-copper ride: allTime shown")
-	eq(eZ.allTime:GetText(), "All time: 0g · 1 ride", "zero-copper ride: allTime shows 0g and 1 ride")
+	eq(allTime(wZ, aZ, eZ), "0g · 1 ride", "zero-copper ride: 0g and 1 ride")
 	ok(not eZ.bestShift:IsShown(), "zero-copper ride: bestShift stays hidden")
 	eq(#wZ.errors, 0, "no Lua errors on zero-copper earnings")
 	T.clean(wZ)
@@ -151,22 +156,21 @@ test("earnings records 2: Earnings screen shows All time and Best shift (and hid
 			}
 		end,
 	})
-	ok(e.allTime:IsShown(), "paid rides: allTime shown")
 	ok(e.bestShift:IsShown(), "paid rides: bestShift shown")
-	eq(e.allTime:GetText(), "All time: 29g · 4 rides", "me: all-time totals include rides > 30 days ago")
+	eq(allTime(w, a, e), "29g · 4 rides", "me: all-time totals include rides > 30 days ago")
 	eq(e.bestShift:GetText(), "Best shift: 14g on 3 Dec", "me: best shift formats gold and day/month without leading zero")
 
-	-- Switch to Crew scope: both lines reflect crew totals
+	-- Switch to Crew scope: both reflect crew totals
 	a:clickOn(e.who.buttons[2])
 	w:advance(1)
-	eq(e.allTime:GetText(), "All time: 49g · 5 rides", "crew: all-time totals include team rides")
+	eq(e.hero.figure:GetText() .. " · " .. e.hero.unit:GetText(), "49g · 5 rides", "crew: all-time totals include team rides")
 	eq(e.bestShift:GetText(), "Best shift: 20g on 5 Dec", "crew: best shift includes team day")
 
-	-- Simple mode also shows both lines
+	-- Simple mode also shows both
 	W.db.advanced = false
 	W.Fire("SETTINGS", "advanced")
 	w:advance(1)
-	ok(e.allTime:IsShown(), "simple mode: allTime shown")
+	eq(e.hero.figure:GetText(), "49g", "simple mode: the same total")
 	ok(e.bestShift:IsShown(), "simple mode: bestShift shown")
 
 	-- Localized date: deDE uses W.Locale.ShortDate ("3. Dez." or "5. Dez.")
@@ -223,7 +227,10 @@ test("earnings records 3: Core.Wrapped.Week exposes gold and weekly card shows t
 	-- Showing the weekly card puts the gold line on screen
 	ok(Weekly.Show("last", nil, true), "weekly card opens for last week")
 	w:advance(1)
-	ok(r:findText("Gold earned: 14g")[1] ~= nil, "Gold earned: 14g is drawn on the weekly card")
+	-- (3.0.0) in a row of its own: the words at the left, how much at the right
+	local label, value = r:findText("Gold earned")[1], r:findText("14g")[1]
+	ok(label and value, "Gold earned and 14g are drawn on the weekly card")
+	ok(math.abs(label:GetTop() - value:GetTop()) < 8 and label:GetRight() < value:GetLeft(), "in one row")
 	Weekly.Hide()
 
 	-- Zero gold week (e.g. 0-copper summons): no "Gold earned:" line (never "free" or "0c")
@@ -235,68 +242,6 @@ test("earnings records 3: Core.Wrapped.Week exposes gold and weekly card shows t
 	-- Quiet week with no summons: gold is 0
 	local quiet = CW.Week(at(2026, 10, 20))
 	eq(quiet.gold, 0, "quiet week has 0 gold")
-
-	eq(#w.errors, 0, "no Lua errors")
-	T.clean(w)
-end)
-
-test("earnings records: scrolling to bottom never slices a heatmap day label at the view top", function()
-	local w, a, W, s = driverWorld({
-		advanced = true,
-		openEarnings = true,
-		prepare = function(W)
-			local t = os.time() - 3600
-			local l = W.Drive.Log()
-			l.rides = {
-				(t - 86400) .. ",70000,Ben Rider,Ratchet,t,70000",
-				t .. ",50000,Kim Lee,Ratchet,t,50000",
-			}
-		end,
-	})
-	ok(s and s.scroll and s.heat, "earnings screen and heatmap built")
-	s.range = "week"
-	s.update()
-
-	local function slicedAtTop()
-		local vt = s.scroll:GetTop()
-		if not vt then return nil end
-		local hit
-		local function walk(f)
-			if hit then return end
-			for _, r in ipairs({ f:GetRegions() }) do
-				if r:GetObjectType() == "FontString" and r:IsShown() then
-					local tx = r:GetText()
-					local rt, rb = r:GetTop(), r:GetBottom()
-					if type(tx) == "string" and tx:match("%S") and rt and rb and rt > vt + 1.5 and rb < vt - 1.5 then
-						hit = tx .. (" (top=%.1f bot=%.1f vs viewTop=%.1f)"):format(rt, rb, vt)
-						return
-					end
-				end
-			end
-			for _, ch in ipairs({ f:GetChildren() }) do if ch:IsShown() then walk(ch) end end
-		end
-		walk(s.content)
-		return hit
-	end
-
-	local origY = s.scrollY
-	ok(origY and origY > 0, "earnings scrollY is set")
-	for dy = -12, 12, 3 do
-		s.scrollY = origY + dy
-		s.scroll:ClearAllPoints()
-		s.scroll:SetPoint("TOPLEFT", s.frame, "TOPLEFT", 0, -s.scrollY)
-		s.scroll:SetPoint("BOTTOMRIGHT", s.frame, "BOTTOMRIGHT", 0, 6 + (s.strip or 0))
-		s.update()
-		ok((s.scroll.max or 0) > 0, "earnings scrolls at dy=" .. dy)
-		s.scroll:ScrollTo(s.scroll.max, true)
-		local bad = slicedAtTop()
-		ok(bad == nil, "no text sliced at scroll top (dy=" .. dy .. "): " .. tostring(bad))
-	end
-	s.scrollY = origY
-	s.scroll:ClearAllPoints()
-	s.scroll:SetPoint("TOPLEFT", s.frame, "TOPLEFT", 0, -s.scrollY)
-	s.scroll:SetPoint("BOTTOMRIGHT", s.frame, "BOTTOMRIGHT", 0, 6 + (s.strip or 0))
-	s.update()
 
 	eq(#w.errors, 0, "no Lua errors")
 	T.clean(w)

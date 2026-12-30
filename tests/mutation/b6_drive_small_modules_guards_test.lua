@@ -110,7 +110,7 @@ test("mutation b6 drive: ArrivedAt checks remote zone and town stations by map a
 	eq(DR.ArrivedAt(cust, unit), true, "arrived on remote town map when position is unknown")
 	c1.env.C_Map.GetPlayerMapPosition = origPos
 
-	-- Remote zone station: The Barrens on map 1413. (2.9.31) Far from its Warlock -> false; where they stand not known -> true; beside the Warlock -> true
+	-- Remote zone station: The Barrens on map 1413. (3.0.0) Far from its Warlock -> false; where they stand not known -> true; beside the Warlock -> true
 	T.clean(w)
 	local w2, c1b, c2b, _, DR2 = setupTwoStations("Orgrimmar", { mapID = 1413, x = 0.2, y = 0.2, zone = "The Barrens", sub = "" })
 	w2:addBot("Dan Miller", { spot = "Crossroads", class = "WARRIOR", faction = "Horde" })

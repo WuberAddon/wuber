@@ -10,6 +10,9 @@ local function open()
 	local w = T.newWorld()
 	local d = T.driver(w, T.ANITA, { spot = "Ratchet" })
 	local r = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar", screenW = 1024, screenH = 768 })
+	-- the 2.9 handset (a /reload straight after the update): the fill is only there, on the glass a page travels over the glass
+	-- itself (d2 n, tests/v3_shell)
+	r.W.Theme.PICTURES, d.W.Theme.PICTURES = nil, nil
 	T.settle(w)
 	T.goOnline(d)
 	w:advance(5)
@@ -103,7 +106,7 @@ test("d2 ta: a Settings section, and a driver's page over the console, travel al
 	T.openDrive(d)
 	w:advance(2)
 	local D = d.W.Driver
-	local base = D.ui.console:IsShown() and D.ui.console or (D.ui.welcome:IsShown() and D.ui.welcome or D.ui.provider)
+	local base = D.ui.console:IsShown() and D.ui.console or (D.ui.setup and D.ui.setup:IsShown() and D.ui.setup or D.ui.provider)
 	D.ShowScreen("crew")
 	lies(d, D.ui.parent, base, "driver's page")
 	w:advance(0.6)
@@ -116,6 +119,7 @@ test("d2 ta: Settings over the tab keeps the push with the cover: the panel trav
 	UI.OpenSettings()
 	w:advance(0.1)
 	local st = UI.settings
+	ok(st.panel.slices and st.panel.slices.mid, "the panel's own wall, cut in three: this handset has no glass")
 	local c = st.pages
 	ok(c.wuberPageCover and c.wuberPageCover:IsShown(), "the cover dims the tab")
 	ok(not (c.wuberPageBacking and c.wuberPageBacking:IsShown()), "no fill: the panel has its own")

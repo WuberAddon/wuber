@@ -7,6 +7,7 @@ local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local V = dofile(T.dir .. "/lib/vig.lua")
 local release = dofile(T.dir .. "/lib/release_dir.lua")(T)
+local P = dofile(T.dir .. "/oldnew/lib.lua")(T)
 local GOLD, OTHER = "Vig Lock", "Pop Lock"
 local DAY = 86400
 
@@ -106,8 +107,10 @@ end)
 -- One Warlock and two riders, all with the mark, the driver with a count: both ask, the second waits in the queue; the first is
 -- summoned, pays and rates, then the second. dDir, rDir: the released folder on that side (nil: this version). Returns what
 -- was whispered about the rides, in order, with the ids left out, and what each side has at the end.
+-- cast: the driver presses the big button and two clickers click the portal. Without it the game's box opens at the rider and the
+-- driver's window has no cast of its own, as after a /reload in the middle of the summon.
 local OWN = { D = true, X = true, Q = true, K = true, F = true, VG = true, U = true, M = true, B = true }
-local function rides(dDir, rDir)
+local function rides(dDir, rDir, cast)
 	local w = world()
 	local function client(make, name, dir, o)
 		o.addonDirs = dir and { Wuber = dir } or nil
@@ -126,7 +129,13 @@ local function rides(dDir, rDir)
 	local r2 = client(T.rider, T.BOB, rDir, {})
 	T.settle(w)
 	d.W.Char().rank = { n = 2345, seen = {} }
-	T.goOnline(d)
+	if cast then
+		-- (not on the crew list: since 2.9.6 a rider is not told the names of those who only click, 2.9.5 told them)
+		for _, n in ipairs({ P.CLICK1, P.CLICK2 }) do w:addBot(n, { spot = "Ratchet", class = "MAGE" }) end
+		w:group({ d.player.name, P.CLICK1, P.CLICK2 })
+		w:advance(1)
+	end
+	T.goOnline(d, { price = 10000 }) -- (a fare that every version allows: version 3's lowest is 1g)
 	w:advance(40)
 	local key, out = "anita lift", {}
 	for _, r in ipairs({ r1, r2 }) do
@@ -149,7 +158,12 @@ local function rides(dDir, rDir)
 		w:advance(2.5)
 		if #r:findText("^Accept invite") > 0 then r:clickText("Accept invite") end
 		w:advance(2)
-		w:summon(d, name)
+		if cast then
+			P.cast(w, d, name)
+			P.portal(w, P.CLICK1, P.CLICK2)
+		else
+			w:summon(d, name)
+		end
 		w:advance(1)
 		r:clickText("Accept summon")
 		w:advance(4)
@@ -166,7 +180,8 @@ local function rides(dDir, rDir)
 	local ids, n = {}, 0
 	for _, e in ipairs(w.addonLog) do
 		local kind = e.text:match("^([^~]*)")
-		if e.prefix == "WUBER" and e.chatType == "WHISPER" and e.result == 0 and not OWN[kind] then
+		-- (3.0.0: a rider in the group hears their place among those to be summoned; it carries no money and no step)
+		if e.prefix == "WUBER" and e.chatType == "WHISPER" and e.result == 0 and not OWN[kind] and kind ~= "P" then
 			local f = {}
 			for v in (e.text .. "~"):gmatch("(.-)~") do f[#f + 1] = v end
 			if f[3] and #f[3] >= 4 then
@@ -185,15 +200,56 @@ local function rides(dDir, rDir)
 	return table.concat(out, "\n")
 end
 
-test("296 one message: whole rides with a queue between this version, 2.9.5 and 2.8.2: the same messages, prices and payments as before", function()
+local function versions()
 	local v295, why = release("v2.9.5")
 	local v282 = release("v2.8.2")
-	if not (v295 and v282) then print("SKIP 296 one message, the released versions: " .. tostring(why)) return end
+	if not (v295 and v282) then print("SKIP 296 one message, the released versions: " .. tostring(why)) return nil end
+	return v295, v282
+end
+
+test("296 one message: whole rides with a queue between this version, 2.9.5 and 2.8.2: the same messages, prices and payments as before", function()
+	local v295, v282 = versions()
+	if not v295 then return end
+	local plain = rides(v295, v295, true)
+	ok(plain:find("Bob Stone done", 1, true) and plain:find("count 2347", 1, true), "both rides ended, paid and counted:\n" .. plain)
+	local _, sent = plain:gsub("G~1~ride%d~s~", "")
+	eq(sent, 2, "both summons were cast and went through")
+	eq(rides(nil, nil, true), plain, "this version on both sides")
+	eq(rides(nil, v295, true), plain, "this driver, 2.9.5 riders")
+	eq(rides(v295, nil, true), plain, "a 2.9.5 driver, these riders")
+	eq(rides(nil, v282, true), rides(v295, v282, true), "this driver, 2.8.2 riders: as a 2.9.5 driver")
+	eq(rides(v282, nil, true), rides(v282, v295, true), "a 2.8.2 driver, these riders: as 2.9.5 riders")
+end)
+
+-- (3.0.0) The driver's window knows of no cast of its own, and the rider has just accepted the summon. A driver before 3.0.0 told
+-- them that the rift had closed; now they are told what a real cast tells: the portal was done, the summon went out.
+-- (A summon that is really gone: tests/v300/reload_mid_summon_test.lua and summon_went_out_test.lua.)
+local function wentOut(text)
+	local out, n, last = {}, 0, ""
+	for line in (text .. "\n"):gmatch("(.-)\n") do
+		local to, ride = line:match("^Anita Lift > (.-): G~1~(ride%d)~f~0~2~Anita~0$")
+		if to and last == to .. " > Anita Lift: Y~1~" .. ride then
+			n = n + 1
+			out[#out + 1] = ("Anita Lift > %s: S~1~%s~portal"):format(to, ride)
+			out[#out + 1] = ("Anita Lift > %s: G~1~%s~s~0~2~Anita~0"):format(to, ride)
+		else
+			out[#out + 1] = line
+		end
+		last = line
+	end
+	eq(n, 2, "a driver before 3.0.0 says it to both, right after their yes")
+	return table.concat(out, "\n")
+end
+
+test("296 one message: the same rides when the driver's window knows of no cast: a rider who has accepted reads that the summon went out, not that the rift closed", function()
+	local v295, v282 = versions()
+	if not v295 then return end
 	local plain = rides(v295, v295)
 	ok(plain:find("Bob Stone done", 1, true) and plain:find("count 2347", 1, true), "both rides ended, paid and counted:\n" .. plain)
-	eq(rides(nil, nil), plain, "this version on both sides")
-	eq(rides(nil, v295), plain, "this driver, 2.9.5 riders")
+	local now = wentOut(plain)
+	eq(rides(nil, nil), now, "this version on both sides")
+	eq(rides(nil, v295), now, "this driver, 2.9.5 riders")
 	eq(rides(v295, nil), plain, "a 2.9.5 driver, these riders")
-	eq(rides(nil, v282), rides(v295, v282), "this driver, 2.8.2 riders: as a 2.9.5 driver")
+	eq(rides(nil, v282), wentOut(rides(v295, v282)), "this driver, 2.8.2 riders: as a 2.9.5 driver")
 	eq(rides(v282, nil), rides(v282, v295), "a 2.8.2 driver, these riders: as 2.9.5 riders")
 end)

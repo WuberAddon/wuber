@@ -20,12 +20,13 @@ end
 local function client(w, opts)
 	opts = opts or {}
 	local o = { spot = "Orgrimmar", class = "MAGE", money = 100000, allowMissing = not T.HAVE_UI }
-	if opts.german then
+	local loc = opts.german and "deDE" or opts.locale
+	if loc then
 		local extra = opts.pack and packSource(opts.pack) or ""
-		w:setLocale("deDE")
-		o.locale = "deDE"
+		w:setLocale(loc)
+		o.locale = loc
 		o.languageOn = true
-		o.prepare = function(env) env.GetLocale = function() return "deDE" end end
+		o.prepare = function(env) env.GetLocale = function() return loc end end
 		o.rewrite = function(addon, file, text)
 			if addon == "Wuber" and file:gsub("\\", "/") == "Locales/deDE.lua" then return text .. extra end
 			return nil
@@ -38,34 +39,44 @@ end
 
 local function seen(r) return table.concat(r:visibleTexts(), " | ") end
 
--- the bell pill of Home's list: as wide as its words; the English client keeps 214
-test("locale k4 rider: Home's bell pill is as wide as its longer German words, 214 in English", function()
-	local LONG = "Sag mir bitte sofort Bescheid, sobald ein Fahrer dorthin seine Fahrten \195\182ffnet"
-	local function width(german)
+-- the bell pill of Home's list. (3.0.0) It is as wide as the page in every language, so the words of all nine have room in it
+test("locale k4 rider: Home's bell pill is as wide as the page, and its words fit in German, French, Russian and the others", function()
+	-- loc: nil for English. The button's words, how wide they are at their full size, how wide the button and the page are
+	local function bell(loc)
 		local w = T.newWorld()
 		local d = T.driver(w, nil, { spot = "Barrens" })
 		T.settle(w)
 		T.goOnline(d, { price = 5000 })
-		local r = client(w, { german = german, pack = { ["Tell me when one opens"] = LONG } })
+		local r = client(w, { locale = loc })
 		r.W.UI.Toggle(true)
 		w:advance(3)
 		r.W.UI.Show("home")
 		w:advance(2)
-		local place = german and "Brachland" or "The Barrens" -- (the chip shows the client's name of the zone)
-		local chip = r:findText(place)
-		if #chip == 0 then error("no place chip: " .. seen(r)) end
+		local place = r.W.PlaceLabel("The Barrens") -- (3.0.0: the chips say a place as the player's own game names it)
+		if #r:findText("^" .. place .. "$") == 0 then error("no place chip " .. place .. ": " .. seen(r)) end
 		r:clickText(place)
-		w:advance(2)
-		local hit = r:findText(german and LONG or "Tell me when one opens", false, true)
+		w:advance(1)
+		for _, x in pairs(r.W.drivers) do x.state = "busy" end -- (3.0.0: the bell is offered while no driver to the place is open)
+		r.W.UI.Refresh(true)
+		w:advance(1)
+		local word = r.W.L["Tell me when one opens"]
+		local hit = r:findText(word, false, true)
 		if #hit == 0 then error("no bell: " .. seen(r)) end
-		local b = r:clickable(hit[1])
-		local wd = b:GetWidth()
+		local b, lab = r:clickable(hit[1]), hit[1]
+		local need = r.W.Theme.MeasureText(word, lab.wuberBase, lab.wuberWeight)
+		local wd, page = b:GetWidth(), r.W.UI.state.screens.home.content:GetWidth() - 36 -- (18 of air on both sides)
 		T.clean(w)
-		return wd
+		return wd, page, need, word
 	end
-	eq(width(false), 214, "English: the old width")
-	local de = width(true)
-	ok(de > 214 and de <= 324, "German: wider than 214, inside the list (" .. tostring(de) .. ")")
+	local ICON = 40 -- (the bell and the air at both ends)
+	local own = {}
+	for _, loc in ipairs({ "enUS", "deDE", "frFR", "ruRU", "esES", "esMX", "ptBR", "koKR", "zhCN", "zhTW" }) do
+		local wd, page, need, word = bell(loc ~= "enUS" and loc or nil)
+		ok(math.abs(wd - page) < 0.5, loc .. ": as wide as the page (" .. wd .. " of " .. page .. ")")
+		ok(need and need > 20 and need + ICON <= wd, ("%s: '%s' needs %s, the button is %s wide"):format(loc, word, tostring(need), tostring(wd)))
+		own[word] = true
+	end
+	ok(own["Tell me when one opens"] and own["Sag mir Bescheid, wenn einer \195\182ffnet"] and next(own, next(own)), "each language says its own words")
 end)
 
 test("locale k4 rider: the booking card names a zone in the client's language; the ride keeps the English name", function()
@@ -81,7 +92,7 @@ test("locale k4 rider: the booking card names a zone in the client's language; t
 		local card = seen(r)
 		local shown = r.W.PlaceLabel("The Barrens")
 		-- the request goes out: what the ride keeps, and what the driver is sent, is the English name
-		r:clickText(german and "^Beschw\195\182rung anfragen" or "^Request", { pattern = true })
+		r:clickText(german and "^Beschw\195\182re mich" or "^Summon me", { pattern = true })
 		w:advance(2)
 		local rv = r.W.Mod("UI.Kit").rideView()
 		local dest = rv and rv.dest

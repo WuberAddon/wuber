@@ -113,9 +113,19 @@ function X.install(L, W)
 	end
 
 
+	-- (nobody drives here: the big button and the small window of a driver's scene before this one would stand beside the page)
+	local function noDriver(w)
+		local DR = w.Drive
+		if type(DR) ~= "table" or type(DR.Active) ~= "function" then return end
+		shotStub(DR, "Active", function() return false end)
+		if type(DR.Button) == "table" and type(DR.Button.Refresh) == "function" then DR.Button.Refresh() end
+		if type(w.Driver) == "table" and type(w.Driver.RefreshNow) == "function" then w.Driver.RefreshNow() end
+	end
+
 	-- (2.7.0) a summon that is finishing with no box yet, and one that did not go through
 	local function showSummonNote(w, extra)
 		shotStub(w, "Booking", { ON = false })
+		noDriver(w)
 		local ride = { id = "shot-note", driver = "Morgrim Ashvale", driverKey = "morgrim ashvale", short = "Morgrim",
 			dest = "Booty Bay", price = 0, at = 1, grouped = true }
 		for k, v in pairs(extra) do ride[k] = v end
@@ -142,6 +152,7 @@ function X.install(L, W)
 	-- (2.7.0) a crew ride: the ride card and the end screen say "Crew ride" instead of a fare and a rating
 	local function showCrew(w, state, screen)
 		shotStub(w, "Booking", { ON = false })
+		noDriver(w)
 		shotStub(w, "ride", {
 			id = "shot-crew-" .. state, driver = "Morgrim Ashvale", driverKey = "morgrim ashvale", short = "Morgrim",
 			dest = "Booty Bay", price = 0, state = state, crewRide = true, at = 1,

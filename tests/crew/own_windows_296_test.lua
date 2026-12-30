@@ -31,7 +31,7 @@ local function crew(o)
 	a.W.Print = function(text, ...) said[#said + 1] = tostring(text) return print(text, ...) end
 	local function lines()
 		local n = 0
-		for _, t in ipairs(said) do if t:find("is not marked as your own window", 1, true) then n = n + 1 end end
+		for _, t in ipairs(said) do if t:find("can't change your settings", 1, true) then n = n + 1 end end
 		return n
 	end
 	A.SetPrice(PRICE)
@@ -52,7 +52,7 @@ local function whispered(w, who)
 	return n
 end
 
-local CFG = { 1, 6000, 9, 0, "off", "Orgrimmar", "", "sell", 0, 0, 0 }
+local CFG = { 1, 60000, 9, 0, "off", "Orgrimmar", "", "sell", 0, 0, 0 }
 
 test("own windows 296: a crew member's group invite waits for a click, one from my own window is accepted", function()
 	local w, a, b, _, _, lines = crew()
@@ -89,7 +89,7 @@ test("own windows 296: settings and message texts come only from the player's ow
 		B.Send("TPL", "thanks", "Thank you and see you soon")
 		w:advance(8)
 		if own then
-			eq(ch.price, 6000, "marked: the price follows")
+			eq(ch.price, 60000, "marked: the price follows")
 			eq(ch.service, "Moonlit Rides", "marked: the service name follows")
 			eq(A.db.templates.thanks, "Thank you and see you soon", "marked: the text follows")
 			eq(lines(), 0, "marked: nothing to say")
@@ -326,19 +326,6 @@ test("own windows 296: the crew's Warlocks and my own windows give a row back af
 		eq(c and c.price, 90000, tag .. "the fare")
 		eq(c and c.paid, 20000, tag .. "what they paid")
 		eq(c and c.state, "arrived", tag .. "where they are")
-		T.clean(w)
-	end
-end)
-
-test("own windows 296: a raincheck is kept from my own windows and the crew's Warlocks", function()
-	for _, o in ipairs(GOLD) do
-		local w, a, b, A, B, lines = crew({ class = o.class, own = o.own, lead = { ANA, BEA } })
-		local till = string.format("%d", a.env.time() + 6 * 86400)
-		B.Send("IOU", "i", "abcd1234", key(DAN), 5000, till, "ridean")
-		B.Send("IOU", "a", "abcd1234", key(DAN), 5000, till, "ridean")
-		w:advance(4)
-		eq((A.db.iou or {}).abcd1234 ~= nil, o.counts, o.class .. ", in the book, marked " .. tostring(o.own))
-		eq(lines(), o.counts and 0 or 1, "said once at most")
 		T.clean(w)
 	end
 end)

@@ -74,6 +74,7 @@ test("the big button's tooltip for the 'where to?' whisper reads as a sentence",
 	for _, p in ipairs(pend) do kinds[#kinds + 1] = p.kind .. ":" .. p.c.name end
 	ok(#pend >= 1 and pend[1].kind == "where", "setup: the first whisper owed is 'where': " .. table.concat(kinds, ","))
 	local p = DA.Plan()
+	eq(p.up and p.up.name, "Fay Moon", "Fay is next") eq(p.summon, nil, "she is asked before her own summon, not while it runs")
 	local say = p.say or ""
 	ok(say:find("Fay", 1, true), "control: the tooltip names the rider: " .. say)
 	ok(not say:find("whispers Fay where", 1, true),

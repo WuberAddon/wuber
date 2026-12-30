@@ -2,8 +2,9 @@
 -- The tests of tests/r53/a_confirm_back_test.lua called the arrow's OnClick script directly and passed while the drag strip
 -- (UI/Window.lua before UI.HeadHit, PR #62) lay over the arrow and took every real click. Three proofs:
 --   (1) tools/click-ratchet.lua flags that old file's direct calls, and a new direct click or a rise fails its check;
---   (2) the same back-arrow check through Client:clickOn FAILS on the old Window.lua (tests/fixtures/old/Window_pre36.lua = the file
---       as of b6afe54^, before any #36 fix) and PASSES on the current one;
+--   (2) the same back-arrow check through Client:clickOn FAILS on a Window.lua whose strip leaves nothing free, as the old one's did
+--       (tests/fixtures/old/Window_pre36.lua = the file as of b6afe54^, before any #36 fix), and PASSES on the current one. (3.0.0: the
+--       old file can not open the new pages any more, so it is today's file with that one repair taken out);
 --   (3) the old direct-call check PASSES on the old Window.lua: the blind spot the ratchet closes.
 -- Which harness rule catches it: the hit test of Client:topAt as it is now (run 3: a frame in a clipping body ranks at the body's
 -- level, and the equal-level header strip wins). The harness before that rule is not rebuilt here; see NOTES in the job folder.
@@ -56,10 +57,16 @@ end)
 
 -- (2) and (3) the proof on the old Window.lua ------------------------------------------------------------------------
 local OLD = "tests/fixtures/old/Window_pre36.lua"
+local function withoutRepair()
+	ok(not slurp(OLD):find("HeadHit", 1, true), "control: the old file had no such repair")
+	local text, n = slurp("Wuber/UI/Window.lua"):gsub("(local function headHit%([^\n]-%))", "%1 do return 0 end", 1)
+	eq(n, 1, "control: the repair stands in today's file")
+	return text
+end
 local function openConfirm(old)
 	local w = T.newWorld()
 	local prepare = old and function(_, c)
-		local text = slurp(OLD)
+		local text = withoutRepair()
 		c.rewrite = function(addon, file) if addon == "Wuber" and file:gsub("\\", "/") == "UI/Window.lua" then return text end end
 	end or nil
 	local c = T.rider(w, T.TESTCHAR, { screenW = 1920, screenH = 1080, prepare = prepare })
@@ -72,7 +79,8 @@ local function openConfirm(old)
 	c.W.drivers[key] = { name = "Mia Runner", key = key, dest = "Undercity", price = 5000, state = "open", team = 3, service = "Mia's Rides", heard = c.env.GetTime() }
 	UI.Show("confirm", key) w:advance(1)
 	eq(K.ui.screen, "confirm", "control: on confirm")
-	if old then eq(UI.HeadHit, nil, "control: this Window.lua is the old one (no UI.HeadHit)") else ok(UI.HeadHit, "control: the current Window.lua has UI.HeadHit") end
+	local left = K.ui.top and K.ui.top.wuberHitLeft or 0
+	if old then eq(left, 0, "control: the strip of this Window.lua leaves nothing free") else ok(left > 20, "control: today's strip leaves the arrow free") end
 	local back = K.ui.screens and K.ui.screens.confirm and K.ui.screens.confirm.back
 	ok(back, "control: the chevron exists")
 	return w, c, K, back

@@ -12,8 +12,8 @@ local function key(name) return (name:lower():gsub("[%s%-]+", " ")) end
 local function scene(opts)
 	opts = opts or {}
 	local w = H.NewWorld({})
-	local d = w:addClient(DRIVER, { spot = "Undercity", class = "WARLOCK", shards = 10 })
-	local r = w:addClient(RIDER, { spot = "Orgrimmar", class = "MAGE", money = 1000000 })
+	local d = w:addClient(DRIVER, { spot = "Undercity", class = "WARLOCK", shards = 10, version = "3.0.0" }) -- (riders are promised it from 3.0.0 on)
+	local r = w:addClient(RIDER, { spot = "Orgrimmar", class = "MAGE", money = 1000000, version = "3.0.0" })
 	w:player(DRIVER).guild = opts.driverGuild
 	w:player(RIDER).guild = opts.riderGuild
 	w:advance(15)
@@ -337,27 +337,20 @@ test("guild house: a reload on the pay card keeps the guild ride's wait", functi
 	T.clean(w)
 end)
 
--- (review of PR 1155) a guild ride never redeems a raincheck (the driver's book skips it), so the card offers none
-test("guild house: the request card hides Use raincheck on a guild ride", function()
+test("guild house: the request card of a guild ride says On the house where a fare would stand", function()
 	local s = scene({ on = true, driverGuild = "Night Shift", riderGuild = "Night Shift" })
 	local r = s.r
-	local R = r.W.Raincheck
-	ok(type(R) == "table", "the rider's raincheck book")
-	-- stub: a held raincheck for this driver (the book's own path to one is a failed paid ride, far from this test)
-	R.ForDriver = function() return "rc-1", 5000 end
-	local function rcShown()
+	local function price()
 		r.W.UI.Show("confirm", key(DRIVER))
 		local sc = r.W.UI.state.screens.confirm
 		if type(sc.update) == "function" then sc.update() end
 		if type(r.W.UI.RefreshNow) == "function" then r.W.UI.RefreshNow() end
-		return sc.rc and sc.rc:IsShown() and true or false
+		return sc.card.price:GetText()
 	end
-	eq(rcShown(), false, "no raincheck toggle on a guild ride")
-	local sc = r.W.UI.state.screens.confirm
-	eq(sc.card and sc.card.price and sc.card.price:GetText(), "", "the card shows no fare (no stub: the real guild check)")
+	eq(price(), "On the house", "the card shows no fare (no stub: the real guild check)")
 	-- control: the same card for a driver whose rides are not on the house shows it
 	r.W.GuildRideWith = function() return false end -- stub: not a guild ride
-	eq(rcShown(), true, "the toggle shows on a paid ride")
+	ok(price() ~= "On the house", "a paid ride shows its fare")
 	T.clean(s.w)
 end)
 

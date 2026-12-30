@@ -87,6 +87,39 @@ test("forbidden list (sandbox): an addon that swallows the error still fails its
 	eq(sandbox(function() return T.runOne(function() probeWorld() end) end), true, "nothing forbidden: passes")
 end)
 
+-- guard: the runner's own (tests/run.lua), so the addon cannot fail it: a game that a test gives back early is judged like a kept one
+test("a game given back before its test ends (T.letGo) still fails the test for what it did wrong", function()
+	local kept
+	local passed, why = sandbox(function()
+		return T.runOne(function()
+			local _, c = probeWorld()
+			c.env.ForbidProbeGo()
+			T.letGo()
+			kept = #H.made
+			probeWorld() -- (and a clean one after it)
+			T.letGo()
+		end)
+	end)
+	eq(kept, 0, "the game is given back")
+	eq(passed, false, "the swallowed hits fail the test")
+	ok(tostring(why):find("COMBAT_LOG_EVENT_UNFILTERED", 1, true), tostring(why))
+
+	passed, why = T.runOne(function()
+		local w = T.newWorld()
+		local c = w:addClient("Anita Lift", { spot = "Undercity" })
+		c.W.Locale.fallbacks[1] = "a text nobody could fill"
+		T.letGo()
+	end)
+	eq(passed, false, "and so does a text that fell back")
+	ok(tostring(why):find("a text nobody could fill", 1, true), tostring(why))
+
+	passed, why = T.runOne(function()
+		T.newWorld():addClient("Anita Lift", { spot = "Undercity" })
+		T.letGo()
+	end)
+	eq(passed, true, "a clean game given back passes: " .. tostring(why))
+end)
+
 test("forbidden list (sandbox): a new restriction is one line in tools/forbidden.lua (event, api, method), for the harness and check.lua", function()
 	local longer = {}
 	for _, f in ipairs(SHIPPED) do longer[#longer + 1] = f end

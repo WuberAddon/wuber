@@ -148,6 +148,7 @@ test("ui.rider.scroll_hop_card: Home scroll re-syncs WuberScrollHopButton and hi
 		m.W.drivers["drv" .. i] = { key = "drv" .. i, name = "Drv" .. i, dest = "Orgrimmar", price = 5000, state = "open", heard = w.now }
 	end
 	m.W.scrollHop = { driver = "Bob", driverKey = "bob", fee = 5000, state = "accepted", rideId = "hopAAA" }
+	m.W.db.coach = true -- (the first-open guide was read: its card lies over this button, and since 3.0.0 no invisible one lies under it)
 	m.W.UI.Show("home")
 	if type(m.W.UI.EndSplash) == "function" then m.W.UI.EndSplash() end
 	w:advance(1.5)
@@ -173,4 +174,15 @@ test("ui.rider.scroll_hop_card: Home scroll re-syncs WuberScrollHopButton and hi
 	m.W.UI.state.scrollTarget = 0
 	w:advance(0.6)
 	ok(sec:IsShown(), "WuberScrollHopButton shown again when scrolled back into view")
+
+	-- (3.0.0) the hop this player asked for stands over the drivers; one that was declined does not push them down
+	local function place(id)
+		local first
+		for i, b in ipairs(m.W.UI.state.screens.home.data.order) do if b == id then first = first or i end end
+		return first or 0
+	end
+	ok(place("hop") > 0 and place("hop") < place("rows"), "accepted: over the drivers")
+	m.W.scrollHop.state = "declined"
+	m.W.UI.Refresh(true) w:advance(0.6)
+	ok(place("hop") > place("rows"), "declined: under them")
 end)

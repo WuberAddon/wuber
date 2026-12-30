@@ -55,9 +55,9 @@ return function(Hunt)
 		when = function(sit) return sit.combat ~= "before" end,
 		check = function(ctx)
 			local s = showRideScreen(ctx, "done", paidRide(ctx))
-			local title = s.title:GetText() or ""
-			if not title:find("Undercity", 1, true) or not title:find("Paid", 1, true) then
-				ctx:fail("Done title does not show destination and Paid amount.", "title=" .. title)
+			local title, paid = s.title:GetText() or "", s.paid:IsVisible() and s.paid:GetText() or ""
+			if not title:find("Undercity", 1, true) or not paid:find("Paid 60s", 1, true) then
+				ctx:fail("Done page does not show the place and what was paid.", "title=" .. title .. " paid=" .. paid)
 			end
 			for i = 1, 5 do
 				if not (s.stars[i] and s.stars[i]:IsShown()) then
@@ -159,21 +159,6 @@ return function(Hunt)
 	}
 
 	Hunt.promise{
-		id = "b10done.raincheck_askable_false_after_arrived",
-		area = "RiderDone",
-		text = "UI.RaincheckAskable returns false once the rider has arrived.",
-		source = "Wuber/UI/Rider/Done.lua:43-55",
-		kind = "scenario",
-		check = function(ctx)
-			local r = paidRide(ctx, { state = "done", arrived = true })
-			local rv = { id = r.id, price = r.price, state = r.state, raw = r }
-			if ctx.W.UI.RaincheckAskable(rv) then
-				ctx:fail("UI.RaincheckAskable returned true for an arrived ride.", "")
-			end
-		end,
-	}
-
-	Hunt.promise{
 		id = "b10done.sorry_timeout_shows_no_answer_copy",
 		area = "RiderDone",
 		text = "A timed-out ride on the Sorry screen says 'No answer from <driver>'.",
@@ -260,25 +245,4 @@ return function(Hunt)
 		end,
 	}
 
-	Hunt.promise{
-		id = "b10done.sorry_raincheck_button_shown_when_paid_failed",
-		area = "RiderDone",
-		text = "When a paid ride fails before arrival, the Sorry screen shows 'Ask for a raincheck'.",
-		source = "Wuber/UI/Rider/Done.lua:43-55,482-483",
-		kind = "scenario",
-		needs = { phone = "closed" },
-		when = function(sit) return sit.combat ~= "before" end,
-		check = function(ctx)
-			local nowT = (ctx.W.Now and ctx.W.Now()) or time()
-			local r = paidRide(ctx, { state = "failed", paid = 6000, paidAt = nowT, arrived = false })
-			local R = ctx.W.Raincheck
-			if type(R) == "table" and type(R.CanAsk) == "function" and not R.CanAsk(r.id) then
-				ctx:na("Raincheck.CanAsk is false for synthetic ride")
-			end
-			local s = showRideScreen(ctx, "sorry", r)
-			if not (s.ask and s.ask:IsShown()) then
-				ctx:fail("Sorry screen hid 'Ask for a raincheck' for a freshly paid failed ride.", onScreen(ctx))
-			end
-		end,
-	}
 end

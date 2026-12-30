@@ -1,7 +1,7 @@
--- Tests of /wuber netreport (2.6.5): this session's network figures in a copy box. Loaded by tests/run.lua with its
--- helper table T.
+-- Tests of /wuber netreport (2.6.5): this session's network figures; since 3.0.0 they stand in the one bug report, whose sheet the
+-- command opens. Loaded by tests/run.lua with its helper table T.
 --   The command opens the sheet and nothing is sent; NO NAME from the session's tables ever shows; the figures a
---   minute; nothing yet; the report fits one Discord message; tools/netreport-read.lua reads it back; Help lists it.
+--   minute; nothing yet; the figures fit one Discord message; tools/netreport-read.lua reads them out of the whole report.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
@@ -51,24 +51,33 @@ local function noNames(text, words)
 	end
 	return n
 end
+-- the whole bug report: "wuber" is its own word there, so each name is looked for as a word, and that one is left out
+local function noNamesInAll(text, words)
+	local low = " " .. text:lower():gsub("[^%w\128-\255]+", " ") .. " "
+	for word in pairs(words) do
+		if word ~= "wuber" then ok(not low:find(" " .. word .. " ", 1, true), "a name is in the bug report: " .. word .. "\n" .. text) end
+	end
+end
 
-test("ui.netreport: /wuber netreport opens the figures to copy; nothing is sent", function()
+test("ui.netreport: /wuber netreport opens the one report, the figures in it; nothing is sent", function()
 	local w, r = session()
 	local W, UI = r.W, r.W.UI
 	local before = sent(w)
 	W.SlashCommand("netreport")
-	ok(UI.Bug.NetReportShown() and not UI.Bug.Shown() and not UI.Bug.ImproveShown(), "the network report opens")
+	ok(UI.Bug.Shown() and UI.Bug.NetReportShown(), "the bug report opens")
 	eq(sent(w), before, "nothing sent")
 	w:advance(3)
 	local f = UI.Bug.frame
 	ok(f and H.visible(f), "the window shows")
-	ok(has(f.copy:Text(), "WNR1 v=" .. W.VERSION), "the copy box holds the report: " .. f.copy:Text())
+	local text = f.copy:Text()
+	ok(has(text, "\nNetwork figures:\nWNR1 v=" .. W.VERSION), "the copy box holds the figures: " .. text)
+	local t, why = reader.parse(text)
+	ok(t, "tools/netreport-read.lua reads them out of the whole report: " .. tostring(why))
+	eq(t.version, W.VERSION)
 	ok(f.copy.edit:HasFocus(), "selected, ready for Ctrl+C")
-	ok(#r:findText("Press Ctrl+C to copy.", true, true) > 0, "the hint under the box")
-	ok(#r:findText("Wuber never sends this anywhere", true, true) > 0, "the words above the box")
 	r:type(f.copy.edit, "rubbish", false)
 	ok(not has(f.copy:Text(), "rubbish"), "read-only")
-	for _, c in ipairs({ f.copy.edit, f.select, f.close }) do
+	for _, c in ipairs({ f.copy.edit, f.close }) do
 		ok(c.wuberTip and c.wuberTip.title, "every control has a tooltip")
 	end
 	r:pressEscape()
@@ -87,6 +96,7 @@ test("ui.netreport: no name from the session's tables is ever in the report", fu
 		local text = c.W.UI.Bug.NetReport()
 		ok(text, "a report")
 		ok(noNames(text, words) >= 4, "names were checked")
+		noNamesInAll(c.W.UI.Bug.Report(), words)
 	end
 	-- names where only a word, a number or a letter belongs
 	local net = r.W.net
@@ -97,6 +107,7 @@ test("ui.netreport: no name from the session's tables is ever in the report", fu
 	r.W.NetCount("s", "Anita Lift")
 	r.W.NetCount("r", "Anita Lift")
 	noNames(r.W.UI.Bug.NetReport(), words)
+	noNamesInAll(r.W.UI.Bug.Report(), words)
 	T.clean(w)
 end)
 
@@ -213,7 +224,7 @@ test("ui.netreport: nothing yet says so; a full report fits one Discord message"
 	net.minutes, net.seen, net.droppedBy, net.results, net.chanNotice, net.routeRefused = {}, {}, {}, {}, nil, 0
 	eq(W.UI.Bug.NetReport(), nil, "nothing to report")
 	W.UI.Bug.OpenNetReport()
-	eq(W.UI.Bug.frame.copy:Text(), "Nothing to report yet. Play a little longer, then try again.")
+	ok(has(W.UI.Bug.frame.copy:Text(), "\nNetwork figures:\nnone yet"), "the report says so")
 	W.UI.Bug.CloseNetReport(true)
 	-- every kind there could be, big figures, many versions and codes
 	for i = 0, 25 do
@@ -232,11 +243,12 @@ test("ui.netreport: nothing yet says so; a full report fits one Discord message"
 	T.clean(w)
 end)
 
-test("ui.netreport: Help lists the command", function()
+test("ui.netreport: Help no longer lists the command (3.0.0: one way in, the first row of Settings)", function()
 	local w, r = session()
 	r.W.UI.Show("settings")
 	r.W.UI.OpenHelp("settings")
 	w:advance(2)
-	ok(#r:findText("/wuber netreport: a network report", true, true) > 0, "the line on Help")
+	ok(#r:findText(r.W.UI.HELP_TITLE, true, true) > 0, "control: Help is up")
+	eq(#r:findText("netreport", true, true), 0, "no line for it")
 	T.clean(w)
 end)

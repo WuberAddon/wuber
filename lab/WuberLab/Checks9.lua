@@ -112,8 +112,8 @@ local CLICK_SLACK = 3
 
 L.AddScene({ id = "fix9home", title = "2.3.0 fix round: empty Home", linked = false, prio = 0 })
 
-local EMPTY_TITLES = { "No drivers online", "No drivers to ", "Nobody summons to ", "No drivers match that" } -- "No drivers online" also matches the older "No drivers online right now" (2.4 shortened the title)
-local EMPTY_SUBS = { "usually around", "last saw a driver", "show up here", "Pin a bounty", "Your bounty is up", "Wuber can't send messages" }
+local EMPTY_TITLES = { "No drivers online", "No drivers to ", "Nobody summons to ", "Ask for a summon ", "No drivers match that" } -- "No drivers online" also matches the older "No drivers online right now" (2.4 shortened the title)
+local EMPTY_SUBS = { "usually around", "last saw a driver", "show up here", "Ask for a summon", "Nobody goes there yet", "Drivers see you want it", "Wuber can't send messages" }
 
 local function shownAny(list)
 	for _, part in ipairs(list) do
@@ -124,7 +124,7 @@ local function shownAny(list)
 end
 
 L.AddCheck({ id = "f9_home_empty", title = "Empty Home wording", scene = "fix9home", who = "rider", secs = 30, timeout = 180,
-	click = "Anita: Close (Drive tab) if open. Wuber Rocks: /wuber, Home with no driver open: read it, then answer",
+	click = "Anita: Stop driving (Drive tab) if open. Wuber Rocks: /wuber, Home with no driver open: read it, then answer",
 	poll = function(ctx)
 		if not J.appOpen() then ctx.data.waitWhy = "Wuber's window isn't open on Wuber Rocks" return end
 		local title = shownAny(EMPTY_TITLES)
@@ -267,16 +267,16 @@ L.AddCheck({ id = "f9_note_reach", title = "The note reaches Farra", scene = "fi
 	poll = function(ctx) return noteHere(ctx, 600) end })
 
 L.AddCheck({ id = "f9_gift", title = "Gifted", scene = "fix9book", who = "driver", secs = 15, timeout = 90,
-	click = "Wuber Rocks' row menu: Gifted",
+	click = "the gift on Wuber Rocks' row, left of Options",
 	poll = function(ctx)
 		local rec = entry(riderName())
 		local at = rec and num(rec.gift)
 		if at then
 			local day = date and date("%d %b", math.floor(at)) or tostring(at)
-			if at >= L.Epoch() - ctx.t - 2 then return "pass", "stamped gifted " .. day end
-			return "pass", "stamped gifted on " .. day .. " (before; a stamp is never removed)"
+			if at >= L.Epoch() - ctx.t - 2 then return "pass", "gifted " .. day end
+			return "pass", "gifted on " .. day .. " (before)"
 		end
-		ctx.data.waitWhy = "Wuber Rocks isn't stamped gifted"
+		ctx.data.waitWhy = "Wuber Rocks has no gift yet (the date comes when Undo is over)"
 	end })
 
 -- the queue row showing customer c (Wuber's row frames keep it as .c), visible
@@ -285,7 +285,7 @@ local function rowOf(c)
 	if type(win) ~= "table" or call(win.IsVisible, win) ~= true then return nil end
 	local found, n = nil, 0
 	local function walk(f, depth)
-		if found or depth > 12 or n > 3000 then return end
+		if found or depth > 40 or n > 8000 then return end
 		n = n + 1
 		if call(f.IsVisible, f) ~= true then return end
 		if f.c == c then found = f return end
@@ -362,7 +362,7 @@ L.AddCheck({ id = "f9_customers", title = "Customers folded and unfolded", scene
 	end })
 
 L.AddCheck({ id = "f9_raid_ready", title = "Raid summons outside a raid", scene = "fix9drv", who = "driver", secs = 40, timeout = 150,
-	click = "leave the group; Drive tab: Close if open, choose Raid summons and press Start (afterwards: Stop, Sell summons)",
+	click = "leave the group; Drive tab: Stop driving if open, choose Raid summons and press Start (afterwards: Stop, Sell summons)",
 	poll = function(ctx)
 		if J.inGroup() then ctx.data.waitWhy = "Anita is in a group: leave it first" return end
 		if J.call(ctx.DR, "Mode") ~= "raid" then ctx.data.waitWhy = "not on Raid summons" return end

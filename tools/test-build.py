@@ -103,7 +103,8 @@ def install(worktree, addons, check_only):
         sys.exit("STOPPED: Wow.exe is running")
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     build = os.path.join(os.environ.get("TEMP", "."), "test-build-" + stamp)
-    shutil.copytree(src, os.path.join(build, "Wuber"))
+    # (a feature's tests live in its own folder, Wuber/Features/<Name>/tests: never installed, as tools/make_release_zip.py keeps them out of the zip)
+    shutil.copytree(src, os.path.join(build, "Wuber"), ignore=shutil.ignore_patterns("tests"))
     mark(os.path.join(build, "Wuber"))
     dest = os.path.join(addons, "Wuber")
     if not check_only:

@@ -154,15 +154,15 @@ test("1131: a crew-relayed line marked a false lead is not listed again; other w
 	T.clean(w)
 end)
 
-test("1131: the bug report lists false leads without names", function()
+test("1131: the bug report counts false leads, and has neither their words nor a name", function()
 	local w, a, DR = setup()
 	say(w, a, "Mira Frost summon to UC?")
 	local c = row(DR, MAGE)
 	eq(c and c.state, "lead", "control: a lead")
 	eq(DR.MarkFalseLead(c), true, "marked")
 	local text = a.W.UI.Bug.Report("x")
-	ok(text:find("False leads (last 10):", 1, true), "the report has the false leads")
-	ok(text:find("summon to UC?", 1, true), "with the words")
+	ok(text:find("(words of the chat): 1 false leads", 1, true), "the report counts them")
+	ok(not text:find("summon to UC?", 1, true), "(3.0.0) no words of the chat in it")
 	ok(not text:find("Mira", 1, true), "and no player name")
 	T.clean(w)
 end)
@@ -183,7 +183,7 @@ test("1131: the row menu offers Oops, false lead on a lead, and the choice dismi
 	local items = D.ui.sheets.menu.items
 	ok(items.falselead:IsShown(), "Oops, false lead is offered")
 	eq(items.falselead.label:GetText(), "Oops, false lead", "in these words")
-	ok(not items.oops:IsShown(), "the wrong-invite Oops is not")
+	ok(not (items.oops and items.oops:IsShown()), "the wrong-invite Oops is not")
 	a:clickOn(items.falselead)
 	w:advance(1.5)
 	eq(row(DR, MAGE), nil, "the lead is gone")
@@ -213,6 +213,8 @@ test("1131: with nothing marked, DR.FalseLead does no string work (no garbage pe
 end)
 
 test("1131: on a German client the Oops, false lead line is never cut: its row grows and the rows under it move down", function()
+	local plainText = H.textMetrics
+	H.textMetrics = dofile("tools/preview/textlayout.lua") -- (the fake game wraps words and says how high they are)
 	local w = H.NewWorld({})
 	local a = w:addClient(ANA, { spot = "Undercity", class = "WARLOCK", shards = 10, locale = "deDE", languageOn = true })
 	w:addBot(MAGE, { spot = "Orgrimmar", class = "MAGE", acceptsInvites = false })
@@ -235,8 +237,10 @@ test("1131: on a German client the Oops, false lead line is never cut: its row g
 	eq(sub:IsTruncated() and true or false, false, "the German line is not cut short")
 	local need = a.W.Theme.ParaLines(sub:GetText(), "caption", "regular", sub:GetWidth())
 	ok(need >= 3, "the German line needs three lines or more here: " .. need)
-	ok(sub:GetHeight() >= a.W.Theme.TextHeight(sub, need) - 1, "the line has the height of its lines: " .. sub:GetHeight())
+	local top, foot = sub:GetTop(), fl:GetBottom()
+	ok(top - foot >= a.W.Theme.TextHeight(sub, need) - 1, "the row has room for its lines: " .. (top - foot))
 	ok(fl:GetHeight() > 62, "the row is taller than a two-line row: " .. fl:GetHeight())
 	ok(drop:GetTop() <= fl:GetBottom(), "the next row starts under it")
 	T.clean(w)
+	H.textMetrics = plainText
 end)

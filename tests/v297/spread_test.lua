@@ -1,5 +1,6 @@
 -- 2.9.9, the stops (Net.ChannelSpread): hundreds of names more on which riders and drivers meet while the first channel names cannot
--- be used. A day with no trouble is the same as before, message for message. The player's own channels, the ordinary channel name,
+-- be used. Every open driver holds three of them (3.0.0); apart from those a day with no trouble is the same as without them, message
+-- for message. The player's own channels, the ordinary channel name,
 -- fights, instances and loading screens come first.
 -- Loaded by tests/run.lua with its helper table T; lua tests/run.lua "297 spread"
 local T = ...
@@ -89,18 +90,23 @@ test("297 spread: the names: hundreds a day, other ones each day, none that an o
 	T.clean(w)
 end)
 
-test("297 spread: a day with no trouble: the same messages and the same joins as without it, to the second", function()
+test("297 spread: a day with no trouble: a driver holds three stops, the rider joins none, and all the rest is the same as without them, to the second", function()
 	local function run(on)
 		local w = world(11)
 		local log = {}
 		local real = w.joinChannel
-		w.joinChannel = function(self, c, name) log[#log + 1] = ("%.1f join %s %s"):format(self.time, c.player.name, name) return real(self, c, name) end
+		local stops, onStops = {}, 0
+		w.joinChannel = function(self, c, name)
+			if spread(c).isName(name) then stops[name:lower()] = (stops[name:lower()] or 0) + 1
+			else log[#log + 1] = ("%.1f join %s %s"):format(self.time, c.player.name, name) end
+			return real(self, c, name)
+		end
 		local all = {}
 		local function add(c) all[#all + 1] = c if not on then spread(c).on = function() return false end end return c end
 		local ds = {}
 		for i = 1, 4 do
 			ds[i] = add(T.driver(w, "Dri" .. string.char(96 + i) .. " Ashvale"))
-			T.goOnline(ds[i], { price = 20000 + i * 100, wait = 2 })
+			T.goOnline(ds[i], { price = 20000 + i * 100, wait = 2 + i * 0.7 }) -- (a stop is drawn by the clock: not all at one beat)
 		end
 		w:advance(240)
 		local r = add(T.rider(w, RIDER))
@@ -113,11 +119,18 @@ test("297 spread: a day with no trouble: the same messages and the same joins as
 		w:advance(20)
 		ok(r.W.RequestRide(r.W.Key(ds[1].player.name)), "requested")
 		w:advance(300)
-		for _, m in ipairs(w.addonLog) do log[#log + 1] = ("%.1f %s %s %s %s"):format(m.at, m.from, m.chatType, tostring(m.target), m.text) end
-		for _, c in ipairs(all) do
-			eq(stats(c).joins, 0, c.player.name .. " joined no stop")
-			eq(mine(c), 0, c.player.name .. " is in none")
+		for _, m in ipairs(w.addonLog) do
+			if m.channel and spread(r).isName(m.channel) then onStops = onStops + 1
+			else log[#log + 1] = ("%.1f %s %s %s %s"):format(m.at, m.from, m.chatType, tostring(m.channel or m.target), m.text) end
 		end
+		for _, c in ipairs(all) do
+			local posts = on and c ~= r and spread(c).K.POSTS_OPEN or 0
+			eq(stats(c).joins, posts, c.player.name .. "'s joins of stops")
+			eq(mine(c), posts, c.player.name .. "'s stops")
+			eq(stats(c).leaves, 0, c.player.name .. " left none")
+		end
+		for name, n in pairs(stops) do eq(n, 1, "setup: no two drivers on one stop (they would answer each other): " .. name) end
+		if on then ok(onStops >= 12 and onStops <= 4 * 25, "questions on the stops in ten minutes, all four drivers: " .. onStops) else eq(onStops, 0, "and nothing was said on one") end
 		T.clean(w)
 		return log
 	end
@@ -150,14 +163,13 @@ test("297 spread: eighteen first names cannot be used: a new rider lists every d
 	end
 end)
 
-test("297 spread: her name works for her and not for new players: after twenty minutes without a ride she waits on three stops; a ride ends that", function()
+test("297 spread: her name works for her and not for new players: she waits on three stops from the start of the shift, a ride changes nothing, closing ends it", function()
 	local w = world(5)
 	local ds = drivers(w, 1)
 	local d = ds[1]
-	w:advance(spread(d).K.IDLE_AFTER - 60)
-	eq(mine(d), 0, "not before")
-	w:advance(120)
-	eq(mine(d), spread(d).K.POSTS_IDLE, "three")
+	ok(until_(w, 60, function() return mine(d) == spread(d).K.POSTS_OPEN end), "three within a minute, not " .. mine(d))
+	w:advance(1260)
+	eq(mine(d), spread(d).K.POSTS_OPEN, "and three after twenty minutes")
 	eq(d.W.CHANNEL, chan(d).Name(1), "and she still speaks on the first name")
 	for i = 1, 18 do w.channels[chan(d).Name(i):lower()] = w.channels[chan(d).Name(i):lower()] or { name = chan(d).Name(i), members = {} } end
 	for i = 1, 18 do w.channels[chan(d).Name(i):lower()].password = "x" end
@@ -165,8 +177,11 @@ test("297 spread: her name works for her and not for new players: after twenty m
 	r.W.UI.Show("home")
 	ok(until_(w, 900, function() return lists(r, ds) == 1 end), "a new rider who cannot get in finds her")
 	d.W.Fire("DRIVE_PAID")
-	w:advance(5)
-	eq(mine(d), 0, "a paid ride: she leaves them")
+	d.W.Fire("DRIVE_RAID_DONE")
+	w:advance(60)
+	eq(mine(d), spread(d).K.POSTS_OPEN, "a paid ride: she keeps them")
+	T.goOffline(d)
+	ok(until_(w, 60, function() return mine(d) == 0 end), "closed: she leaves them, not " .. mine(d) .. " held")
 	T.clean(w)
 end)
 
@@ -348,7 +363,7 @@ test("297 spread: the trouble is over: every driver is back on the first name wi
 	end)
 	ok(s, "all three on the first name within 70 minutes")
 	w:advance(1500)
-	for i, d in ipairs(ds) do ok(mine(d) <= spread(d).K.POSTS_IDLE, "driver " .. i .. " holds only what a driver without a ride holds, not " .. mine(d)) end
+	for i, d in ipairs(ds) do ok(mine(d) <= spread(d).K.POSTS_OPEN, "driver " .. i .. " holds only what a driver in no trouble holds, not " .. mine(d)) end
 	T.clean(w)
 end)
 

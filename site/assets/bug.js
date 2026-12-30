@@ -19,8 +19,8 @@
   var NOT_REPORT = "This is not a Wuber bug report, but you can still send it. To get a report: type /wuber bug in the game.";
   var EMPTY = "Paste your bug report first, or write what went wrong.";
   var WAIT = "You sent a lot in a short time. Please wait one minute, then press Send again.";
-  var TOMORROW = "You sent a lot today. Please send this one tomorrow, or ask in #help on our Discord.";
-  var DOWN = "We can't take your report right now. Your text is still here. Try again later, or paste it in #help on our Discord.";
+  var TOMORROW = "You sent a lot today. Please send this one tomorrow, or open an issue on GitHub.";
+  var DOWN = "We can't take your report right now. Your text is still here. Try again later, or open an issue on GitHub.";
 
   var isReport = function (text) { return KNOWN.test(text.slice(0, 2000)); };
   var say = function (el, text) { if (el.textContent !== text) el.textContent = text; };

@@ -19,12 +19,12 @@ local function isShown(f)
 end
 
 return {
-	-- (2.6.0) the Trophy shelf's button on the Milestones card of Trips (the Wrapped screens draw over the same page: TODO.lua)
+	-- (2.6.0) the Trophy shelf's button beside the Milestones heading of Trips (the Wrapped screens draw over the same page: TODO.lua)
 	{
 		id = "[circle] <Button> @Trips.lua",
-		srcName = "Trips.lua trophy shelf", srcMatch = S.src("Wuber/UI/Rider/Trips.lua", 'tr.shelfBtn = T.RoundButton(tr.tray, "trophy"'),
+		srcName = "Trips.lua trophy shelf", srcMatch = S.src("Wuber/UI/Rider/Trips.lua", 'p.shelf = T.RoundButton(main.body, "trophy"'),
 		on = "trips",
-		does = "The trophy button on the Milestones card opens the Trophy shelf.",
+		does = "The trophy button beside the Milestones heading opens the Trophy shelf.",
 		before = function(ctx)
 			return { open = ctx.W.UI.ShelfShown() }
 		end,
@@ -170,15 +170,15 @@ return {
 		end,
 	},
 	{
-		id = "Clickers <Button> @Window.lua",
+		id = "Eats <Button> @Window.lua",
 		on = "home",
-		does = "Clickers tab (2.5.0, on by default) switches the active tab to the Clickers board.",
+		does = "Eats tab (3.0.0) switches the active tab to Wuber Eats.",
 		before = function(ctx)
 			return { tab = ctx.W.UI.state and ctx.W.UI.state.tab }
 		end,
 		check = function(ctx, before)
-			assert(before.tab == "Ride", "tab should be Ride before clicking Clickers")
-			assert(ctx.W.UI.state and ctx.W.UI.state.tab == "Clickers", "Clickers tab did not switch tab to Clickers")
+			assert(before.tab == "Ride", "tab should be Ride before clicking Eats")
+			assert(ctx.W.UI.state and ctx.W.UI.state.tab == "Eats", "Eats tab did not switch tab to Eats")
 		end,
 	},
 	{
@@ -196,7 +196,7 @@ return {
 
 	-- Earnings screens (earnings, earnings_heatmap, earnings_tips, earnings_empty)
 	{
-		id = "[circle] <Button> @Screens.lua",
+		id = "[back] <Button> @Window.lua",
 		on = "earnings",
 		does = "Back button leaves Earnings and returns to the driver console.",
 		before = function(ctx)
@@ -268,37 +268,59 @@ return {
 		end,
 	},
 	{
-		id = "[color] <Button> @Earnings.lua",
-		on = "earnings_heatmap",
-		does = "Heatmap cell selects that hour cell on the earnings heatmap.",
-		before = function(ctx, ctl)
+		id = "All time <Button> @Earnings.lua",
+		on = "earnings",
+		does = "All time button switches the earnings range to all.",
+		before = function(ctx, _ctl, Lib)
 			local es = ctx.W.UI.drive and ctx.W.UI.drive.screens and ctx.W.UI.drive.screens.earnings
-			if es and es.heat then
-				es.heat.picked = nil
-				if not es.heat.grid then
-					es.heat.grid = { [ctl.f.wday] = { [ctl.f.hour] = { rides = 1, copper = 5000, open = 60, asks = 0 } } }
-				end
+			if es and es.range == "all" then
+				local td = findControl(Lib, ctx, "Today <Button> @Earnings.lua")
+				assert(td, "Today button should exist")
+				ctx.c:clickOn(td.f)
+				ctx.w:advance(0.3)
 			end
-			return { picked = nil }
+			return { range = es and es.range }
+		end,
+		check = function(ctx, before)
+			local es = ctx.W.UI.drive and ctx.W.UI.drive.screens and ctx.W.UI.drive.screens.earnings
+			assert(before.range ~= "all", "range should not be all before clicking All time")
+			assert(es and es.range == "all", "All time button did not set range to all")
+		end,
+	},
+	{
+		id = "[rounded] <Button> @Earnings.lua",
+		on = "earnings_heatmap",
+		does = "A tap on a square of the map picks that hour: its frame stands on it and its numbers under the map.",
+		before = function(ctx, ctl)
+			local D, b = ctx.W.Driver, ctl.f
+			-- (nothing is logged in this walk: one ride in that very hour)
+			D.HeatGrid = function()
+				local g = {}
+				for w = 0, 6 do g[w] = {} end
+				g[b.wday][b.hour] = { rides = 1, copper = 5000, open = 60, asks = 0 }
+				return g
+			end
+			local es = ctx.W.UI.drive.screens.earnings
+			es.update()
+			return { picked = es.heat.picked }
 		end,
 		check = function(ctx, before, ctl)
-			local es = ctx.W.UI.drive and ctx.W.UI.drive.screens and ctx.W.UI.drive.screens.earnings
-			assert(es and es.heat and es.heat.picked == ctl.f and es.heat.picked ~= before.picked,
-				"clicking heatmap cell did not select it")
+			local es = ctx.W.UI.drive.screens.earnings
+			assert(before.picked == nil, "no square is picked before the tap")
+			assert(es.heat.picked == ctl.f, "the tap did not pick the square")
+			assert(tostring(es.heat.info:GetText()):find("1 ride", 1, true), "its numbers: " .. tostring(es.heat.info:GetText()))
 		end,
 	},
 	{
 		id = "Reset stats <Button> @Earnings.lua",
 		on = "earnings_heatmap",
-		does = "Reset stats button arms the confirmation prompt on first click.",
-		before = function(ctx)
-			local es = ctx.W.UI.drive and ctx.W.UI.drive.screens and ctx.W.UI.drive.screens.earnings
-			return { sure = es and es.sure }
+		does = "Reset stats asks once more: its words change, and nothing is reset yet.",
+		before = function(ctx, ctl)
+			return { words = ctl.f.label:GetText(), goal = ctx.W.Driver.GoalCopper() }
 		end,
-		check = function(ctx, before)
-			local es = ctx.W.UI.drive and ctx.W.UI.drive.screens and ctx.W.UI.drive.screens.earnings
-			assert(not before.sure, "sure should be nil before clicking Reset stats")
-			assert(es and es.sure == true, "Reset stats did not arm confirmation")
+		check = function(ctx, before, ctl)
+			assert(before.words == "Reset stats", "words before the click: " .. tostring(before.words))
+			assert(ctl.f.label:GetText() == "Click again to reset", "words after it: " .. tostring(ctl.f.label:GetText()))
 		end,
 	},
 	{
@@ -355,7 +377,7 @@ return {
 	-- Help and Help Bug screens (help, help_bug)
 	{
 		id = "[circle] <Button> @Panel.lua",
-		srcName = "Panel.lua Help back", srcMatch = S.src("Wuber/UI/Settings/Panel.lua", 'local back = T.RoundButton(p, "back", 32, "card")', "local function buildHelp(win)"),
+		srcName = "Panel.lua Help back", srcMatch = S.src("Wuber/UI/Settings/Panel.lua", 'local back = T.RoundButton(p, "back", 32, "card")', "local function newPage("),
 		on = "help",
 		does = "Help back button closes the Help panel.",
 		before = function(ctx)
@@ -367,105 +389,15 @@ return {
 		end,
 	},
 	{
-		id = "[circle] <Button> @Panel.lua",
-		srcName = "Panel.lua Settings back", srcMatch = S.src("Wuber/UI/Settings/Panel.lua", 'local back = T.RoundButton(p, "back", 32, "card")', "st.builtKey = W.myKey"),
-		on = "help",
-		skip = "covered by help.panel (Settings back button underneath Help)",
-	},
-	{
-		id = "Ask or search: how do I mute sounds? <Frame> @Find.lua",
-		on = "help",
-		skip = "covered by help.panel (Settings search box underneath Help)",
-	},
-	{
-		id = "(no label) Find.lua <EditBox> @Find.lua",
-		on = "help",
-		skip = "covered by help.panel (Settings search EditBox underneath Help)",
-	},
-	{
-		id = "[pill] <Button> @Find.lua",
-		on = "help",
-		skip = "covered by help.panel (Settings quick switch underneath Help)",
-	},
-	{
-		id = "Riding <Button> @Find.lua",
-		on = "help",
-		skip = "covered by help.panel (Settings section row underneath Help)",
-	},
-	{
-		id = "Driving <Button> @Find.lua",
-		on = "help",
-		skip = "covered by help.panel (Settings section row underneath Help)",
-	},
-	{
-		id = "Map <Button> @Find.lua",
-		on = "help",
-		skip = "covered by help.panel (Settings section row underneath Help)",
-	},
-	{
-		id = "Sound and effects <Button> @Find.lua",
-		on = "help",
-		skip = "covered by help.panel (Settings section row underneath Help)",
-	},
-	{
-		id = "curseforge.com/wow/addons/wuber <Frame> @Panel.lua",
-		on = "help_bug",
-		does = "URL box wrapper focuses and highlights the CurseForge URL EditBox.",
-		before = function(_ctx, ctl)
-			local ueb = ctl.f.edit
-			assert(ueb, "urlBox.edit should exist")
-			local state = { highlighted = false }
-			local orig = ueb.HighlightText
-			ueb.HighlightText = function(self, ...)
-				state.highlighted = true
-				return orig(self, ...)
-			end
-			return state
-		end,
-		check = function(_ctx, before)
-			assert(before.highlighted == true, "clicking URL box did not call HighlightText")
-		end,
-	},
-	{
-		id = "curseforge.com/wow/addons/wuber <EditBox> @Panel.lua",
-		on = "help_bug",
-		does = "URL EditBox highlights the CurseForge URL text for copying.",
-		before = function(ctx, ctl)
-			local state = { highlighted = false }
-			local orig = ctl.f.HighlightText
-			ctl.f.HighlightText = function(self, ...)
-				state.highlighted = true
-				return orig(self, ...)
-			end
-			return state
-		end,
-		check = function(_ctx, before)
-			assert(before.highlighted == true, "clicking URL EditBox did not call HighlightText")
-		end,
-	},
-	{
-		id = "Show a tip <Button> @Panel.lua",
-		on = "help_bug",
-		does = "Show a tip closes Help and switches to the Ride tab.",
-		before = function(ctx)
-			return { helpShown = ctx.W.UI.HelpShown and ctx.W.UI.HelpShown() == true }
-		end,
-		check = function(ctx, before)
-			assert(before.helpShown == true, "Help should be shown before clicking Show a tip")
-			assert(not (ctx.W.UI.HelpShown and ctx.W.UI.HelpShown()), "Show a tip did not close Help")
-			assert(ctx.W.UI.state and ctx.W.UI.state.tab == "Ride", "Show a tip did not switch to Ride tab")
-		end,
-	},
-	{
-		id = "Report a bug <Button> @Panel.lua",
-		on = "help_bug",
-		does = "Report a bug opens the WuberBug report window.",
+		id = "Bug report <Button> @Find.lua",
+		on = "settings",
+		does = "Bug report opens the WuberBug report window.",
 		before = function(ctx)
 			return { shown = isShown(ctx.c.env.WuberBug) }
 		end,
 		check = function(ctx, before)
-			assert(not before.shown, "WuberBug should be hidden before clicking Report a bug")
-			assert(isShown(ctx.c.env.WuberBug), "Report a bug did not open WuberBug")
+			assert(not before.shown, "WuberBug should be hidden before clicking Bug report")
+			assert(isShown(ctx.c.env.WuberBug), "Bug report did not open WuberBug")
 		end,
 	},
 	{

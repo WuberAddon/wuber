@@ -10,7 +10,7 @@
 -- Internals: MAX, channelLabel
 -- Uses: Eats.Core, Eats.Switch, Eats.Mage
 -- Later: UI.Secure (WuberEatsAdvertButton), UI.Eats.Console (console.advert: the pill and Eats.AdvertTarget)
--- Events: listens (none); fires EATS ("advert": the line went out)
+-- Events: listens (none); fires EATS ("advert": the Mage clicked Advertise)
 -- Standalone: no
 -- Test: tests/eats/advert_test.lua
 -- From: new in Wuber 2.6.0
@@ -30,11 +30,16 @@ function Eats.AdvertText()
 end
 
 -- Eats.AdvertPlan() -> what a click would post now: { macro = "/2 [Wuber Eats] ...", text, channel, index, base }, or
--- nil and why: "off" (Eats is not on), "signup", "combat", "test" (the test addon's test mode), "wait" (and the
+-- nil and why: "off" (Eats is not on), "signup", "resting" (not delivering), "paused" (delivering, but away or in an instance), "spell"
+-- (neither a conjure spell nor conjured goods: nobody can be served), "combat", "test" (the test addon's test mode), "wait" (and the
 -- seconds left: one wait for the driver and the Eats advert), "channel" (none joined), "text"
 function Eats.AdvertPlan()
 	if not Eats.IsOn() then return nil, "off" end
 	if not Eats.SignedUp() then return nil, "signup" end
+	-- ("I come to you" is posted only by a Mage who does)
+	if not Eats.Delivering() then return nil, "resting" end
+	if Eats.PauseReason() then return nil, "paused" end
+	if not Eats.CanDeliver() then return nil, "spell" end
 	if W.InCombat() then return nil, "combat" end
 	if type(W.DriverBeacon) == "function" then
 		local ok, own = pcall(W.DriverBeacon)
@@ -65,7 +70,6 @@ function Eats.AdvertClicked(a, b)
 		if type(UI) == "table" and type(UI.Toast) == "function" then
 			pcall(UI.Toast, W.Lf("Advert posted in %s", channelLabel(plan)), "info")
 		end
-		W.Fire("EATS", "advert")
 	end
-	if type(Eats.RefreshConsole) == "function" then Eats.RefreshConsole() end
+	W.Fire("EATS", "advert")
 end

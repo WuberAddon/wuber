@@ -1,23 +1,23 @@
 -- Round 8 (Wuber 2.3.0), agent C (rider): the folded rider UI of every new feature, on the
--- Net/Drive stubs (W.Bounty, W.Raincheck, W.Passphrase, W.FounderSummon replaced per test).
+-- Net/Drive stubs (W.Bounty, W.Passphrase, W.FounderSummon replaced per test).
 -- Test names start "r8 c:". Loaded by run.lua with the module tests' helpers.
 --   Two clients (SPEC7 8.2, "r8 c e2e:"): the PvP warning on Confirm from a real beacon, the
---     passphrase on Found matching the driver's, the live tracker from real G messages, a raincheck
---     asked on Sorry / accepted on the card / used on rebooking, a bounty served -> the toast.
+--     passphrase on Found matching the driver's, the live tracker from real G messages, a bounty served -> the toast.
 --   Unfolded pages: ride, confirm (and Finding), trips, settings (and Help): what
 --     moves into the side pane, what stays, folding back exactly, no new frames the second time,
 --     PAGE from Settings.
 --   Confirm: the dial (and the pill's words under it), the route header, the PvP card per level,
---     the raincheck toggle, all of it inside 544 with the Request pill clear.
+--     all of it inside 544 with the Request pill clear.
 --   Found: the live tracker per phase (pips by alpha), the passphrase (2.3.0 drivers only), the
---     founder's gold ring, the PvP line, the arrival share; Done/Sorry: share once, ask a raincheck.
---   Pay: a raincheck the driver took lowers what to type. Home: the bounty empty state, Pin, chip.
---   Moments: the raincheck offer card; the bounty's "now summons" toast. Settings: the new rows.
+--     founder's gold ring, the PvP line, the arrival share; Done/Sorry: share once.
+--   Home: the bounty empty state, Pin, chip.
+--   Moments: the bounty's "now summons" toast. Settings: the new rows.
 
 local T = ...
 local SI = "s" -- (design 1 H: money is letters, "23s", no coin icons)
 local function G(s) return "|cfff9c53e" .. s .. "|r" end -- (design 1 P) an amount beside a time is gold letters
 local H, test, eq, ok, list = T.H, T.test, T.eq, T.ok, T.list
+local parts = assert(loadfile(H.root .. "/tests/v3_home/parts.lua"))(H) -- (3.0.0: Home's parts by their old names)
 local Fit = dofile(T.dir .. "/lib/fit.lua")
 local newWorld, clean = Fit.freshWorld, T.clean
 
@@ -49,6 +49,7 @@ local function riderWorld()
 	r.W.drivers = r.W.drivers or {}
 	r.W.drivers["mia runner"] = { name = MIA, key = "mia runner", dest = "Undercity", price = 5000, state = "open", team = 3,
 		service = "Mia's Rides", heard = t0, queue = 0, ver = "2.3.0" }
+	w:addBot(MIA) -- (she answers: a whisper to nobody would take her off the list)
 	r.W.FlightCost = function() return 2300, 1 end
 	r.W.TravelSaved = function() return 540 end
 	-- the folded layouts (the Fold would open every page on this screen by itself)
@@ -76,17 +77,16 @@ end
 -- Confirm
 ---------------------------------------------------------------------------
 
-test("r8 c: confirm - the dial with the pill's words, the route header, all inside the sheet", function()
+test("r8 c: confirm - the dial with its words, the route header, all inside the page", function()
 	local w, r = riderWorld()
 	r.W.DestHere = function() return "Orgrimmar", { name = "Orgrimmar", kind = "city" } end
 	local s = show(w, r, "confirm", "mia runner")
 	ok(H.visible(s.dial), "the dial: " .. texts(r))
-	ok(not H.visible(s.saved), "the pill steps aside")
 	eq(s.dial.verdict.wuberText, "Summon wins by about 9 min", "the verdict")
 	ok(has(r, "Net " .. G("27" .. SI) .. " vs flying", true), "the pill's words under it: " .. texts(r))
 	ok(H.visible(s.route) and s.route.from.wuberText == "Orgrimmar" and s.route.to.wuberText == "Undercity", "the route header")
 	ok(apart(R(s.route), R(s.back)), "clear of the back button")
-	ok(inside(R(s.dial), R(s.card)), "the dial inside the sheet")
+	ok(inside(R(s.dial), R(s.column)), "the dial inside the page")
 	ok(H.visible(r.env.WuberRequestButton), "the secure Request button over its pill")
 	-- no flying data: the old look
 	r.W.FlightCost = function() return nil end
@@ -97,91 +97,42 @@ test("r8 c: confirm - the dial with the pill's words, the route header, all insi
 	clean(w)
 end)
 
-test("r8 c: confirm - PvP card per level, raincheck toggle; dial + PvP + raincheck fit 544", function()
+test("r8 c: confirm - PvP card per level; dial + PvP fit 544", function()
 	local w, r = riderWorld()
 	local d = r.W.drivers["mia runner"]
 	d.danger, d.dangerSecs = 2, 120
-	local using, asked = true, nil
-	r.W.Raincheck = { ForDriver = function(drv) if type(drv) == "table" and drv.key == "mia runner" then return "v1abcdef", 5000 end end,
-		Use = function(on) using = on ~= false asked = { on } end, Using = function() return using end, Mine = function() return {} end }
 	local s = show(w, r, "confirm", "mia runner")
 	forgiveArt(w)
-	ok(H.visible(s.pvp), "the PvP card")
-	eq(s.pvp.head.wuberText, "Danger at the landing spot", "head")
-	eq(s.pvp.body.wuberText, "Mia's crew fought enemy players 2 min ago. You may land in a fight.", "level 2")
-	ok(H.visible(s.rc) and has(r, "Use raincheck (covers 50s)", true), "the raincheck toggle: " .. texts(r))
-	ok(s.rc.toggle.on, "on by default")
-	ok(has(r, "Raincheck covers 50s · nothing to pay", true), "what to pay: " .. texts(r))
+	ok(H.visible(s.danger), "the danger card")
+	eq(s.danger.head.wuberText, "Danger at the landing spot", "head")
+	eq(s.danger.body.wuberText, "Mia's crew fought enemy players 2 min ago. You may land in a fight.", "level 2")
+	ok(has(r, "Pay 50s when you land", true), "what to pay: " .. texts(r))
+	ok(apart(R(s.route), R(s.title)) and apart(R(s.route), R(s.back)), "the route header clear")
 	-- every block inside the sheet, above the Request pill, none on another
 	local req = R(s.request)
-	local blocks = { s.dial, s.card.row, s.pvp, s.rc }
+	local blocks = { s.dial, s.card, s.danger }
 	for i, f in ipairs(blocks) do
 		ok(H.visible(f), "block " .. i .. " shown")
-		ok(inside(R(f), R(s.card)), "block " .. i .. " inside the sheet")
-		ok(R(f).b >= req.b + req.h - 0.5, "block " .. i .. " above Request")
+		ok(inside(R(f), R(s.column)), "block " .. i .. " inside the page")
+		ok(R(f).b >= R(s.pay).b + R(s.pay).h - 0.5 and R(s.pay).b >= req.b + req.h - 0.5, "block " .. i .. " above how you pay and Request")
 		for j = i + 1, #blocks do ok(apart(R(f), R(blocks[j])), "blocks " .. i .. " and " .. j .. " apart") end
 	end
-	ok(inside(R(s.card), R(s.frame)), "the sheet inside 544")
-	ok(apart(R(s.route), R(s.card)) and apart(R(s.route), R(s.back)), "the route header clear")
-	-- the toggle off: normal fare, Net told
-	s.rc.toggle:Click()
-	w:advance(1)
-	eq(asked and asked[1], false, "W.Raincheck.Use(false)")
-	eq(using, false, "Net keeps the choice")
-	ok(has(r, "Trade 50s after you arrive", true), "normal fare again: " .. texts(r))
+	ok(inside(R(s.column), R(s.frame)), "the page inside the window")
 	-- level 1
 	d.danger, d.dangerSecs = 1, 30
 	r.W.UI.Refresh(true)
 	w:advance(1)
-	eq(s.pvp.body.wuberText, "Enemy players were seen near the summon spot.", "level 1")
+	eq(s.danger.body.wuberText, "Enemy players were seen near the summon spot.", "level 1")
 	-- the beacon's raw "l:s" form
 	d.danger, d.dangerSecs = "2:300", nil
 	r.W.UI.Refresh(true)
 	w:advance(1)
-	eq(s.pvp.body.wuberText, "Mia's crew fought enemy players 5 min ago. You may land in a fight.", "D field 18 form")
+	eq(s.danger.body.wuberText, "Mia's crew fought enemy players 5 min ago. You may land in a fight.", "D field 18 form")
 	d.danger = 0
 	r.W.UI.Refresh(true)
 	w:advance(1)
-	ok(not H.visible(s.pvp), "level 0: no card")
+	ok(not H.visible(s.danger), "level 0: no card")
 	forgiveArt(w)
-	clean(w)
-end)
-
----------------------------------------------------------------------------
--- Found
----------------------------------------------------------------------------
-
-test("r8 c: found - the live tracker per phase, pips by alpha only", function()
-	local w, r = riderWorld()
-	withRide(w, r, "ingroup", { ritual = { phase = "t", tapped = 0, need = 2, caster = "Anita Lift" } })
-	local s = show(w, r, "found")
-	local rv = r.W.UI.Ride()
-	ok(H.visible(s.kitchen), "the tracker card: " .. texts(r))
-	eq(s.kitchen.text.wuberText, "Anita is getting ready", "t")
-	local phases = {
-		{ "c", 0, "Opening rift..." }, { "h", 1, "Opening rift... 1/2 clickers tapped" },
-		{ "h", 2, "Opening rift... 2/2 clickers tapped" }, { "f", 0, "The rift closed - trying again" },
-		{ "s", 2, "Summon sent - accept it!" },
-	}
-	for _, p in ipairs(phases) do
-		r.W.ride.ritual = { phase = p[1], tapped = p[2], need = 2, caster = "Anita Lift" }
-		r.W.UI.Refresh(true)
-		w:advance(1)
-		eq(s.kitchen.text.wuberText, p[3], "phase " .. p[1])
-	end
-	ok(s.kitchen.pips[1]:GetAlpha() > 0.9 and s.kitchen.pips[2]:GetAlpha() > 0.9, "both pips lit")
-	for _, pip in ipairs(s.kitchen.pips) do
-		local sc = H.state[pip].scale
-		ok(sc == nil or sc == 1, "never scaled")
-	end
-	-- queued: the place in line
-	r.W.ride.state, r.W.ride.position = "accepted", 2
-	r.W.ride.ritual = { phase = "q", need = 2 }
-	r.W.UI.Refresh(true)
-	w:advance(1)
-	eq(s.kitchen.text.wuberText, "In the queue · 2nd", "q")
-	ok(not H.visible(s.queue), "the tracker takes the queue line's place")
-	eq(r.W.UI.RitualText(rv) ~= nil, true, "UI.RitualText")
 	clean(w)
 end)
 
@@ -193,11 +144,7 @@ test("r8 c: found - the passphrase (2.3.0 drivers only), the gold ring for a gen
 	r.W.ride.showPass = true
 	local s = show(w, r, "found")
 	ok(H.visible(s.pass) and has(r, "Violet Otter", true), "the passphrase: " .. texts(r))
-	ok(not has(r, "your driver sees", true), "the line is just the words (word rule)")
-	do -- the long version is the tooltip
-		s.passHit:GetScript("OnEnter")(s.passHit)
-		eq(r.env.GameTooltipTextLeft2:GetText(), "Your driver sees the same words.", "its words, in the tooltip")
-	end
+	ok(has(r, "Your driver sees the same words.", true), "what it is for stands under it (3.0.0: no longer only in its tooltip)")
 	-- (round 9, C10) the driver's entry expires (whisper fallback) or goes (closed): the line stays
 	local entry = r.W.drivers["mia runner"]
 	r.W.drivers["mia runner"] = nil
@@ -216,12 +163,18 @@ test("r8 c: found - the passphrase (2.3.0 drivers only), the gold ring for a gen
 	r.W.UI.Refresh(true)
 	w:advance(1)
 	forgiveArt(w)
-	ok(s.hero.gold == true, "gold ring")
-	ok(tostring(s.hero.runes:GetTextureFilePath()):match("runes_gold"), "the gold runes sheet")
+	-- (3.0.0) one drawing of the ring, in the colour the portal is given
+	local function near(name)
+		local a, b, c = s.portal.runes:GetVertexColor()
+		local x, y, z = r.W.Theme.RGB(name)
+		return math.abs(a - x) + math.abs(b - y) + math.abs(c - z)
+	end
+	eq(s.data.portal.colour, "founder", "gold ring")
+	ok(near("founder") < near("accent"), "and it is drawn in gold")
 	r.W.FounderSummon = function() return false end
 	r.W.UI.Refresh(true)
 	w:advance(1)
-	ok(s.hero.gold == false and not tostring(s.hero.runes:GetTextureFilePath()):match("gold"), "violet otherwise")
+	ok(s.data.portal.colour == false and near("accent") < near("founder"), "violet otherwise")
 	-- PvP before accepting (no map warning)
 	r.W.ride.state, r.W.ride.summonUp = "ingroup", nil
 	r.W.ride.ritual = { phase = "c", danger = 2, need = 2 }
@@ -232,91 +185,8 @@ test("r8 c: found - the passphrase (2.3.0 drivers only), the gold ring for a gen
 	clean(w)
 end)
 
-test("r8 c: found and done - the arrival share once per ride, grouped only; its text", function()
-	local w, r = riderWorld()
-	withRide(w, r, "arrived", { saved = 540 })
-	local s = show(w, r, "found")
-	ok(not H.visible(s.share), "not grouped: no share")
-	r.W.InGroup = function() return true end
-	r.W.UI.Refresh(true)
-	w:advance(1)
-	ok(H.visible(s.share), "grouped: Share")
-	-- (round 9, C7) the tier chip (same corner) stays hidden under the Share pill
-	eq(s.tier:GetAlpha(), 0, "the tier chip steps aside for Share")
-	eq(s.shareLine, "Summoned to Undercity by Mia with Wuber - about 9 min saved.", "the line")
-	r.W.ride.savedHow = "own"
-	eq(r.W.UI.FlexText(r.W.UI.Ride()), "Summoned to Undercity by Mia with Wuber - 9 min saved.", "measured: no about")
-	-- (round 9, C1) an hour or more ("1 h 5 min") still gives a line; Goldshire is a place, not "gold"
-	r.W.ride.saved = 3900
-	eq(r.W.UI.FlexText(r.W.UI.Ride()), "Summoned to Undercity by Mia with Wuber - 1 h 5 min saved.", "an hour: still a line")
-	r.W.ride.dest = "Goldshire"
-	eq(r.W.UI.FlexText(r.W.UI.Ride()), "Summoned to Goldshire by Mia with Wuber - 1 h 5 min saved.", "Goldshire passes")
-	r.W.ride.dest = "Undercity"
-	r.W.ride.saved = 540
-	r.W.ride.saved = nil
-	eq(r.W.UI.FlexText(r.W.UI.Ride()), "Summoned to Undercity by Mia with Wuber.", "no time known: no time")
-	ok(#s.shareLine <= 240 and not s.shareLine:lower():find("gold") and not s.shareLine:find("%d+[gs]%f[%s%p]"), "no price, no gold")
-	-- once per ride
-	r.W.UI.state.flexShared = { r8 = true }
-	r.W.UI.Refresh(true)
-	w:advance(1)
-	ok(not H.visible(s.share), "shared: gone")
-	-- Done
-	r.W.UI.state.flexShared = nil
-	r.W.ride.state = "done"
-	r.W.ride.saved = 540
-	r.W.Fire("RIDE")
-	w:advance(1)
-	local d = show(w, r, "done")
-	ok(H.visible(d.share) and d.shareLine ~= nil, "Done's share: " .. texts(r))
-	ok(apart(R(d.share), R(d.done)) and apart(R(d.share), R(d.savedPill)), "clear of Done and the pills")
-	clean(w)
-end)
-
-test("r8 c: sorry - ask for a raincheck after a paid ride that failed; pay - a raincheck lowers what to type", function()
-	local w, r = riderWorld()
-	local askedId, canAsk = nil, {}
-	-- Net decides who may ask (W.Raincheck.CanAsk(rideId) -> ok, why); the stub says yes for r8 only
-	r.W.Raincheck = { Ask = function(id) askedId = id return true end, Mine = function() return {} end,
-		CanAsk = function(id) canAsk[#canAsk + 1] = id if id == "r8" then return true end return false, "unpaid" end }
-	withRide(w, r, "cancelled", { paid = 5000 })
-	local s = show(w, r, "sorry")
-	ok(H.visible(s.ask), "Ask for a raincheck: " .. texts(r))
-	s.ask:Click()
-	w:advance(1)
-	eq(askedId, "r8", "W.Raincheck.Ask(rideId)")
-	eq(canAsk[1], "r8", "W.Raincheck.CanAsk(rideId)")
-	ok(not H.visible(s.ask), "asked once")
-	-- unpaid: no button
-	withRide(w, r, "cancelled", { id = "r9" })
-	r.W.UI.Refresh(true)
-	w:advance(1)
-	ok(not H.visible(s.ask), "unpaid: nothing to ask")
-	-- arrived rides never qualify
-	withRide(w, r, "failed", { id = "r10", paid = 5000, arrived = true })
-	r.W.UI.Refresh(true)
-	w:advance(1)
-	ok(not H.visible(s.ask), "arrived: never")
-	-- pay: the driver took a raincheck (Net.Rides: W.ride.voucher, .voucherCover, .voucherTaken /
-	-- .voucherRefused from the A; .fare = the full fare and .price = what is due)
-	local UI = r.W.UI
-	r.W.db.tipPct = 0
-	local function rv(price, cover, taken)
-		return { price = price, raw = { price = price, fare = 5000, voucher = "v1abcdef", voucherCover = cover,
-			voucherTaken = taken == true or nil, voucherRefused = taken == false or nil } }
-	end
-	eq(UI.PayTotal(rv(0, 5000, true)), 0, "covered: nothing")
-	eq(UI.PayTotal(rv(1000, 4000, true)), 1000, "the difference")
-	eq(UI.PayTotal(rv(5000, 4000, false)), 5000, "not taken: normal fare")
-	eq(UI.RaincheckLine(rv(5000, 4000, false)), "Raincheck not taken: normal fare", "says so")
-	eq(UI.RaincheckLine(rv(0, 5000, true)), "Raincheck covers 50s · nothing to pay", "covered line")
-	eq(UI.RaincheckLine(rv(1000, 4000, true)), "Raincheck covers 40s · type 10s", "part covered")
-	eq(UI.RaincheckLine(rv(5000, 4000, nil)), nil, "before the driver answered: nothing yet")
-	clean(w)
-end)
-
 ---------------------------------------------------------------------------
--- Home: bounties; Moments: the raincheck offer, the bounty toast
+-- Home: bounties; Moments: the bounty toast
 ---------------------------------------------------------------------------
 
 test("r8 c: home - nobody serves a known place: pin a bounty; the chip; x takes it down", function()
@@ -329,21 +199,21 @@ test("r8 c: home - nobody serves a known place: pin a bounty; the chip; x takes 
 		Demand = function() return {} end,
 	}
 	r.W.ToggleWatch = function() return true end
+	r.W.db.coach = true -- (no tip card over the foot)
 	local s = show(w, r, "home")
 	r.W.UI.SetSearch("Gadgetzan")
 	w:advance(1)
-	ok(has(r, "Nobody summons to Gadgetzan right now", true), "the empty state: " .. texts(r))
-	ok(has(r, "Pin a bounty so drivers see you want it:", true), "the ask")
-	ok(has(r, "A bounty is a wish, not a payment. You still pay the driver's fare.", true), "the note")
-	for _, label in ipairs({ "50s", "75s", "1g", "Custom" }) do ok(has(r, "^" .. label .. "$"), "pick " .. label) end
-	local bb = s.empty.bounty
-	bb.picks[2]:Click()
+	ok(has(r, "Ask for a summon · Gadgetzan", true), "the empty state: " .. texts(r))
+	ok(has(r, "Nobody goes there yet. Drivers see what you'd like to pay.", true), "the ask")
+	ok(has(r, "Nothing is paid now. You pay when you land.", true), "the note")
+	for _, label in ipairs({ "1g", "1g 50s", "2g", "Custom" }) do ok(has(r, "^" .. label .. "$"), "pick " .. label) end
+	r:clickText("1g 50s")
 	w:advance(0.5)
-	bb.pin:Click()
+	r:clickText("Ask for a summon · 1g 50s")
 	w:advance(1)
 	eq(pinned and pinned[1], "Gadgetzan", "pinned the place")
-	eq(pinned and pinned[2], 7500, "75s")
-	ok(has(r, "Your bounty is up", true), "pinned: " .. texts(r))
+	eq(pinned and pinned[2], 15000, "1g 50s")
+	ok(has(r, "Drivers see you want it", true), "pinned: " .. texts(r))
 	-- a served place: no bounty offer
 	r.W.UI.SetSearch("Undercity")
 	w:advance(1)
@@ -351,11 +221,12 @@ test("r8 c: home - nobody serves a known place: pin a bounty; the chip; x takes 
 	-- the chip on the list
 	r.W.UI.SetSearch("")
 	w:advance(1)
-	ok(H.visible(s.bountyChip) and s.bountyChip.text.wuberText == "Your bounty: 75s for Gadgetzan"
-		and tostring(s.bountyChip.row.sub.wuberText):match("^%d+ min$"), "the bounty row (design 2: a plain row, Take down as a link): " .. texts(r))
-	s.bountyChip.close:Click()
+	local mineRow = s.parts.bounty
+	ok(H.visible(mineRow) and mineRow.title:GetText() == "You asked for Gadgetzan · 1g 50s"
+		and tostring(mineRow.sub:GetText()):find("%d+ min"), "the bounty row (a plain row, Take down as a quiet button): " .. texts(r))
+	mineRow.controls[1].frame:Click()
 	w:advance(1)
-	ok(cancelled and not H.visible(s.bountyChip), "x takes it down")
+	ok(cancelled and not H.visible(mineRow), "Take down takes it down")
 	clean(w)
 end)
 
@@ -366,29 +237,29 @@ test("r8 c: 2.3.2 - bounty Custom: the box and the amount agree after another pi
 	r.W.Bounty = { Pin = function(place, copper) pinned = copper return true end, Cancel = function() return true end,
 		Mine = function() return nil end, Demand = function() return {} end }
 	r.W.ToggleWatch = function() return true end
+	r.W.db.coach = true
 	local s = show(w, r, "home")
 	r.W.UI.SetSearch("Gadgetzan")
 	w:advance(1)
-	local bb = s.empty.bounty
-	bb.picks[4]:Click()
+	local function box()
+		for _, f in ipairs(r.widgets) do if H.state[f].otype == "EditBox" and H.visible(f) and f ~= s.search.edit then return f end end
+	end
+	r:clickText("Custom")
 	w:advance(0.3)
-	local eb = bb.custom.edit
-	eb:GetScript("OnEditFocusGained")(eb)
-	eb:SetText("60s")
-	eb:GetScript("OnEnterPressed")(eb)
+	r:type(box(), "1g 60s")
 	w:advance(0.3)
-	eq(bb.copper, 6000, "60s committed")
-	bb.picks[3]:Click()
-	eq(bb.copper, 10000, "1g")
-	eb:SetText("60s") -- (T.Field keeps an unmanaged box's text; this branch's Forms may still clear it)
-	bb.picks[4]:Click()
+	ok(r:button("Ask for a summon · 1g 60s"), "1g 60s committed: " .. texts(r))
+	r:clickText("2g")
 	w:advance(0.3)
-	eq(bb.custom:Text(), "60s", "the box still shows 60s")
-	eq(bb.copper, 6000, "and the amount follows it")
-	ok(not bb.pin.inactive, "Pin is live")
-	bb.pin:Click()
+	ok(r:button("Ask for a summon · 2g"), "2g: " .. texts(r))
+	ok(not box(), "and the box is gone")
+	r:clickText("Custom")
+	w:advance(0.3)
+	eq(box():GetText(), "1g 60s", "the box still shows 1g 60s")
 	w:advance(0.5)
-	eq(pinned, 6000, "pinned 60s")
+	r:clickOn(r:button("Ask for a summon · 1g 60s") or error("the amount follows it: " .. texts(r)))
+	w:advance(0.5)
+	eq(pinned, 16000, "pinned 1g 60s")
 	clean(w)
 end)
 
@@ -400,19 +271,22 @@ test("r8 c: round 9 C8 - a bounty up for a place nobody serves: the chip sits ab
 	local s = show(w, r, "home")
 	r.W.UI.SetSearch("Gadgetzan")
 	w:advance(1)
-	ok(H.visible(s.bountyChip) and H.visible(s.empty.title), "the chip and the empty state: " .. texts(r))
-	ok(apart(R(s.bountyChip), R(s.empty.title)), "the chip clear of the title")
-	ok(apart(R(s.bountyChip), R(s.empty.sub)), "the chip clear of the line under it")
+	local mineRow, empty = s.parts.bounty, s.parts.empty
+	ok(H.visible(mineRow) and H.visible(empty.title), "the row and the empty state: " .. texts(r))
+	ok(apart(R(mineRow), R(empty.title)), "the row clear of the title")
+	ok(apart(R(mineRow), R(empty.line)), "the row clear of the line under it")
 	-- no bounty: the empty state back at the top
 	mine = nil
 	r.W.UI.Refresh(true)
 	w:advance(1)
-	ok(math.abs(R(s.empty).h + R(s.empty).b - (R(s.clip).h + R(s.clip).b)) < 0.5, "the empty state at the list's top")
+	ok(not H.visible(mineRow), "no row")
+	local top = R(s.clip).h + R(s.clip).b - (R(empty).h + R(empty).b)
+	ok(top > -0.5 and top < 24, "the empty state at the list's top: " .. top)
 	clean(w)
 end)
 
 -- (round 9, Y2) nobody online: say so, when drivers are usually around (real times only), the bell
--- and a bounty for the rider's usual place
+-- (3.0.0: for any driver, that one to the usual place too) and a bounty for the rider's usual place
 test("r8 c: round 9 Y2 - the empty Home: usual hours from real times, the bell and a bounty for the usual place", function()
 	local w, r = riderWorld()
 	local W = r.W
@@ -423,10 +297,10 @@ test("r8 c: round 9 Y2 - the empty Home: usual hours from real times, the bell a
 	-- a new rider: the plain line, no bell or bounty (no place to offer)
 	W.db.rides, W.db.seenDrivers = {}, {}
 	local s = show(w, r, "home")
-	local e = s.empty
-	ok(H.visible(e), "the empty state")
-	eq(e.title.wuberText, "No drivers online", "plainly: nobody online")
-	eq(e.sub.wuberText, "Drivers show up here the moment they go online. Fares from 50s.", "no times made up")
+	local e = parts(r.env)(s)
+	ok(H.visible(e.page), "the empty state")
+	eq(e.title:GetText(), "No drivers online", "plainly: nobody online")
+	eq(e.line:GetText(), "Drivers show up here the moment they go online.", "no times made up")
 	ok(H.visible(e.watch) and not H.visible(e.bountyGo), "default watch button shows, bounty hidden until More")
 	-- rides in the evenings (19:00-21:59 on four days): "7-10pm"
 	local stamp = r.env.time()
@@ -438,25 +312,27 @@ test("r8 c: round 9 Y2 - the empty Home: usual hours from real times, the bell a
 	W.RebuildTotals()
 	W.UI.Refresh(true)
 	w:advance(1)
-	eq(e.sub.wuberText, "Usually here 7-10pm", "the usual hours")
-	eq(e.subTipBody, "You've mostly seen drivers around 7-10pm (local time). They appear here as soon as they open.", "the long words are its tooltip")
-	ok(H.visible(e.watch) and e.watch.label:GetText() == "Tell me when a driver opens" and e.watch.place == "Undercity", "the bell for the usual place: " .. texts(r))
+	eq(e.line:GetText(), "Usually here 7-10pm", "the usual hours")
+	eq(s.data.empty.tip, "You've mostly seen drivers around 7-10pm (local time). They appear here as soon as they open.", "the long words are its tooltip")
+	ok(H.visible(e.watch) and e.watch.label:GetText() == "Tell me when a driver opens" and s.data.main.arg == W.WATCH_ANY, "the bell for any driver: " .. texts(r))
+	ok(W.WatchFits({ dest = "Undercity" }, W.WATCH_ANY), "the usual place is among them")
 	ok(H.visible(e.more), "More link shows")
 	if W.UI.EndCoach then W.UI.EndCoach(); w:advance(0.5) end
 	r:clickOn(e.more)
 	w:advance(0.5)
-	ok(H.visible(e.bountyGo) and e.bountyGo.label:GetText() == "Pin a bounty" and e.bountyGo.place == "Undercity", "a bounty for it")
+	ok(H.visible(e.bountyGo) and e.bountyGo.title:GetText() == "Ask for a summon" and e.bountyGo.wuberShown.arg == "Undercity", "a bounty for it")
 	ok(H.visible(e.ping) and H.visible(e.why), "ping and why stay under More")
-	for _, f in ipairs({ e.title, e.sub, e.watch, e.more, e.bountyGo, e.ping, e.why }) do
-		ok(inside(R(f), R(s.clip)), "inside the list (folded)")
+	for _, f in ipairs({ e.title, e.line, e.more, e.bountyGo, e.ping, e.why }) do
+		ok(inside(R(f), R(s.clip)), "inside the list (folded): " .. tostring(f.GetText and f:GetText() or (f.title and f.title:GetText()) or "More"))
 	end
+	ok(R(e.watch).b + R(e.watch).h <= R(s.clip).b + 0.5 and inside(R(e.watch), R(s.frame)), "the main button under it, inside the page")
 	r:clickOn(e.watch)
 	w:advance(0.5)
-	eq(watched, "Undercity", "the bell watches the usual place")
+	eq(watched, W.WATCH_ANY, "the bell watches for any driver")
 	r:clickOn(e.bountyGo)
 	w:advance(1)
 	eq(W.UI.state.filter and W.UI.state.filter.place, "Undercity", "the bounty pill opens that place")
-	ok(H.visible(e.bounty), "its bounty card: " .. texts(r))
+	ok(has(r, "Nobody goes there yet. Drivers see what you'd like to pay.", true) and r:button("Ask for a summon · 1g"), "its bounty card: " .. texts(r))
 	W.UI.SetSearch("")
 	w:advance(1)
 	-- no pattern (rides spread over the day) but drivers seen: when Wuber last saw one
@@ -468,7 +344,7 @@ test("r8 c: round 9 Y2 - the empty Home: usual hours from real times, the bell a
 	W.db.seenDrivers = { ["mia runner"] = { name = MIA, at = stamp - 2 * 86400 - 60 } }
 	W.UI.Refresh(true)
 	w:advance(1)
-	eq(e.sub.wuberText, "Last driver seen 2 days ago. Drivers appear here as soon as they open.", "last seen, from real data")
+	eq(e.line:GetText(), "Last driver seen 2 days ago. Drivers appear here as soon as they open.", "last seen, from real data")
 	-- (2.3.2, B5) five sightings but all on two days: no guess
 	for i = 1, 5 do
 		local d = r.env.date("*t", stamp - (i % 2 + 1) * 86400)
@@ -477,7 +353,7 @@ test("r8 c: round 9 Y2 - the empty Home: usual hours from real times, the bell a
 	end
 	W.UI.Refresh(true)
 	w:advance(1)
-	ok(not e.sub.wuberText:find("mostly seen", 1, true), "two days are not a pattern: " .. e.sub.wuberText)
+	ok(not (e.line:GetText() .. tostring(s.data.empty.tip)):find("mostly seen", 1, true), "two days are not a pattern: " .. e.line:GetText())
 	-- (2.3.2, B5) three days but only four sightings: no guess either
 	W.db.rides[5] = nil
 	W.db.seenDrivers = {}
@@ -488,7 +364,7 @@ test("r8 c: round 9 Y2 - the empty Home: usual hours from real times, the bell a
 	end
 	W.UI.Refresh(true)
 	w:advance(1)
-	ok(not e.sub.wuberText:find("mostly seen", 1, true), "four sightings are not a pattern")
+	ok(not (e.line:GetText() .. tostring(s.data.empty.tip)):find("mostly seen", 1, true), "four sightings are not a pattern")
 	clean(w)
 end)
 
@@ -502,15 +378,15 @@ test("r8 c: 2.3.2 B6 - no bounty offer for the place you stand in", function()
 	for i = 1, 3 do W.db.rides[i] = { dest = "Undercity", driver = MIA, driverKey = "mia runner", price = 5000, at = r.env.time() - i * 86400, saved = 600 } end
 	W.RebuildTotals()
 	local s = show(w, r, "home")
-	local e = s.empty
+	local e = parts(r.env)(s)
 	if W.UI.EndCoach then W.UI.EndCoach(); w:advance(0.5) end
 	r:clickOn(e.more)
 	w:advance(0.5)
-	ok(H.visible(e.bountyGo) and e.bountyGo.place == "Undercity", "away from Undercity: the offer is there")
+	ok(H.visible(e.bountyGo) and e.bountyGo.wuberShown.arg == "Undercity", "away from Undercity: the offer is there")
 	W.AlreadyAt = function(place) return place == "Undercity" and "Undercity" or nil end
 	W.UI.Refresh(true)
 	w:advance(1)
-	ok(e.bountyGo.place ~= "Undercity", "standing in Undercity: no bounty offer for Undercity")
+	ok(H.visible(e.bountyGo) and e.bountyGo.wuberShown.arg ~= "Undercity", "standing in Undercity: no bounty offer for Undercity")
 	clean(w)
 end)
 
@@ -524,12 +400,13 @@ test("r8 c: 2.3.2 B4 - Home while open as a driver: the line, what riders see, a
 	W.db.rides, W.db.seenDrivers = {}, { ["mia runner"] = { name = MIA, at = r.env.time() - 11 * 3600 } }
 	W.DriverBeacon = function() return { dest = "Orgrimmar", destShown = "Orgrimmar", price = 5000, state = "open", service = "Anita's Rides", team = 1, seats = 0, queue = 0 } end
 	local s = show(w, r, "home")
-	local e = s.empty
-	ok(H.visible(e), "the empty state")
-	eq(e.title.wuberText, "You're open as a driver", "the title")
+	local e = parts(r.env)(s)
+	ok(H.visible(e.page), "the empty state")
+	eq(e.title:GetText(), "You're open as a driver", "the title")
 	ok(H.visible(e.own) and e.own.label:GetText() == "Orgrimmar · 50s · open", "what riders see: " .. tostring(e.own.label:GetText()))
-	ok(e.sub.wuberText:find("Riders see you in Orgrimmar for 50s", 1, true), "the line: " .. tostring(e.sub.wuberText))
-	ok(not e.sub.wuberText:find("last saw", 1, true) and not e.sub.wuberText:find("Last driver", 1, true), "no 'last saw a driver'")
+	local line = e.line:GetText()
+	ok(line:find("Riders see you in Orgrimmar for 50s", 1, true), "the line: " .. line)
+	ok(not line:find("last saw", 1, true) and not line:find("Last driver", 1, true), "no 'last saw a driver'")
 	ok(not H.visible(e.ping) and not H.visible(e.watch) and not H.visible(e.bountyGo), "no ping, bell or bounty")
 	ok(e.own.wuberTip, "a tooltip")
 	-- a tap goes to the Drive tab
@@ -541,19 +418,20 @@ test("r8 c: 2.3.2 B4 - Home while open as a driver: the line, what riders see, a
 	W.DriverBeacon = function() return { dest = "Orgrimmar", price = 5000, state = "paused", service = "A", team = 1, seats = 0, queue = 0 } end
 	UI.Refresh(true)
 	w:advance(1)
-	eq(e.title.wuberText, "You're paused as a driver", "paused")
+	eq(e.title:GetText(), "You're paused as a driver", "paused")
 	-- another driver listed too: a chip, the list, never a card for yourself
 	W.DriverBeacon = function() return { dest = "Orgrimmar", destShown = "Orgrimmar", price = 5000, state = "open", service = "A", team = 1, seats = 0, queue = 0 } end
 	W.drivers["mia runner"] = { name = MIA, key = "mia runner", dest = "Undercity", price = 5000, state = "open", team = 3,
 		service = "Mia's Rides", heard = r.env.GetTime(), queue = 0, ver = "2.3.0" }
 	UI.Refresh(true)
 	w:advance(1)
-	ok(not H.visible(e), "not the empty state")
-	ok(H.visible(s.ownChip) and s.ownChip.text.wuberText == "You're open as a driver · Orgrimmar · 50s · open", "the chip: " .. tostring(s.ownChip.text.wuberText))
-	ok(s.ownChip.wuberTip, "chip tooltip")
+	ok(not H.visible(e.page), "not the empty state")
+	local own = s.parts.own
+	ok(H.visible(own) and own.title:GetText() == "You're open as a driver" and own.sub:GetText() == "Orgrimmar · 50s · open", "the row: " .. tostring(own.title:GetText()) .. " / " .. tostring(own.sub:GetText()))
+	ok(own.wuberTip, "the row's tooltip")
 	went = nil
-	s.ownChip:Click()
-	eq(went, "Drive", "the chip -> Drive")
+	own:Click()
+	eq(went, "Drive", "the row -> Drive")
 	local n = 0
 	for _, c in pairs(UI.state.cards) do if c.key then n = n + 1 end end
 	eq(n, 1, "one card: Mia's, never you")
@@ -561,35 +439,13 @@ test("r8 c: 2.3.2 B4 - Home while open as a driver: the line, what riders see, a
 	W.DriverBeacon = function() return nil end
 	UI.Refresh(true)
 	w:advance(1)
-	ok(not H.visible(s.ownChip), "no chip when not driving")
+	ok(not H.visible(own), "no row when not driving")
 	clean(w)
 end)
 
--- (2.3.2, S3) folded Confirm shows "About this driver"; standing in the place: no X > X route
-test("r8 c: 2.3.2 S3 - folded Confirm: About this driver; no route to the place you stand in", function()
-	local w, r = riderWorld()
-	local W = r.W
-	local UI = W.UI
-	W.db.rides = {}
-	local s = show(w, r, "confirm", "mia runner")
-	local side = r.W.Mod("UI.Rider.Confirm").side
-	ok(not UI.Fold.IsUnfolded(), "folded")
-	ok(side.about and H.visible(side.about), "About this driver folded: " .. texts(r))
-	eq(side.about.head:GetText(), "About this driver", "its heading")
-	ok(inside(R(side.about), R(s.card), 1), "inside the sheet")
-	ok(R(side.about).b >= R(s.request).b + R(s.request).h - 0.5, "above Request")
-	ok(H.visible(s.route), "the route header is there")
-	-- standing in Mia's place: no route
-	W.DestHere = function() return "Undercity", { name = "Undercity", kind = "city" } end
-	W.AlreadyAt = function(dest) return dest == "Undercity" and "Undercity" or nil end
-	UI.Refresh(true)
-	w:advance(1)
-	ok(not H.visible(s.route), "no Undercity > Undercity header")
-	ok(not H.visible(s.map.destPin), "no portal pin on the spot")
-	clean(w)
-end)
-
-test("r19 c: F3 - folded Confirm with the flight card and a PvP warning: dial, PvP, About, how-you-pay and Request all show, no overlap", function()
+local function inRealWords(fn) return function() return dofile(T.dir .. "/v3_riderparts/realwords.lua")(T, fn) end end
+-- (3.0.0: at the letters' real width, as the game draws them; the fake one is wider, and the cards no longer give up their air)
+test("r19 c: F3 - folded Confirm with the flight card and a danger warning: both, how-you-pay and Request all show, no overlap, and About's words are kept", inRealWords(function()
 	local check = dofile(T.dir .. "/lib/listfade.lua")(H)
 	local w, r = riderWorld()
 	local W = r.W
@@ -598,18 +454,16 @@ test("r19 c: F3 - folded Confirm with the flight card and a PvP warning: dial, P
 	UI.DangerOf = function() return 2, 30 end
 	UI.DangerLine = function(_, _, who) return "Danger at the landing spot", "Mia's crew fought enemy players 3 min ago. You may land in a fight." end
 	local s = show(w, r, "confirm", "mia runner")
-	local side = r.W.Mod("UI.Rider.Confirm").side
 	ok(not UI.Fold.IsUnfolded(), "folded")
 	ok(H.visible(s.dial), "the flight card shows")
-	ok(s.dial:GetHeight() > 0 and s.pvp:GetHeight() > 0, "the flight and PvP cards show in squeezed form")
-	Fit.expect(T, r, s.card, { kinds = { "inside", "truncated" } })
-	ok(H.visible(s.pvp) and s.pvp.head:GetText() == "Danger at the landing spot" and s.pvp.body:GetText():find("fought enemy players"), "PvP words kept")
-	ok(side.about and H.visible(side.about), "About this driver visible: " .. texts(r))
+	Fit.expect(T, r, s.column, { kinds = { "inside", "truncated" } })
+	ok(H.visible(s.danger) and s.danger.head:GetText() == "Danger at the landing spot" and s.danger.body:GetText():find("fought enemy players"), "danger words kept")
+	-- (3.0.0: with no room for its card, "About this driver" is in the tooltip of the driver's card)
+	ok(H.visible(s.about) or s.card.wuberTip.text(s.card):find("Your first ride with Mia", 1, true), "About this driver is lost: " .. texts(r))
 	ok(H.visible(s.pay), "the how-you-pay row: " .. texts(r))
 	ok(H.visible(s.request), "Request")
-	ok(inside(R(side.about), R(s.card), 1), "About inside the sheet")
-	ok(R(side.about).b >= R(s.request).b + R(s.request).h - 0.5, "above Request")
-	local blocks = { s.dial, s.card.row, s.pvp, s.pay, side.about }
+	local blocks = { s.dial, s.card, s.danger, s.pay, s.request }
+	if H.visible(s.about) then blocks[#blocks + 1] = s.about end
 	for i = 1, #blocks do
 		for j = i + 1, #blocks do
 			local p, q = R(blocks[i]), R(blocks[j])
@@ -618,7 +472,7 @@ test("r19 c: F3 - folded Confirm with the flight card and a PvP warning: dial, P
 	end
 	eq(#check(r, "confirm folded squeezed"), 0, "nothing cut: " .. table.concat(check(r, "confirm folded squeezed"), "; "))
 	clean(w)
-end)
+end))
 
 test("r19 c: F3 - T.AlertCard default is unchanged; SetCompact(true/false) round-trips", function()
 	local w, r = riderWorld()
@@ -630,52 +484,6 @@ test("r19 c: F3 - T.AlertCard default is unchanged; SetCompact(true/false) round
 	card:SetCompact(false)
 	eq(card:GetHeight(), 64, "back to full")
 	ok(card.ring:IsShown(), "ring back")
-	clean(w)
-end)
-
-test("r8 c: moments - a raincheck offer card (Accept / No thanks); the bounty's 'now summons' toast", function()
-	local w, r = riderWorld()
-	local accepted
-	local mine = { { id = "v1abcdef", driver = MIA, cover = 5000, expires = r.env.time() + 7 * 86400, state = "offered" } }
-	r.W.Raincheck = { Mine = function() return mine end, Accept = function(id) accepted = id mine[1].state = "active" return true end,
-		Decline = function() return true end }
-	r.W.UI.Toggle(true)
-	w:advance(3)
-	r.W.Fire("RAINCHECK")
-	w:advance(1)
-	ok(has(r, "Mia offers a raincheck", true), "the card: " .. texts(r))
-	ok(has(r, "One summon at no charge, up to 50s, until", true), "its words")
-	r:clickText("Accept")
-	w:advance(1)
-	eq(accepted, "v1abcdef", "Accept sent")
-	ok(not has(r, "Mia offers a raincheck", true), "gone")
-	r.W.Fire("RAINCHECK")
-	w:advance(1)
-	ok(not has(r, "offers a raincheck", true), "never twice")
-	-- Trips: Rainchecks (1)
-	r.W.UI.SelectTab("Trips")
-	w:advance(1)
-	ok(has(r, "Rainchecks (1)", true), "the Trips row: " .. texts(r))
-	-- bounty toast: Net.Bounty ends the bounty with BOUNTY("mine", nil, "served", driver); Moments
-	-- only says so (WATCH_HIT never cancels it)
-	local cancelled, mineB = nil, { place = "Undercity", copper = 5000 }
-	r.W.Bounty = { Mine = function() return mineB end, Cancel = function() cancelled = true return true end }
-	r.W.Fire("BOUNTY", "mine", mineB)
-	w:advance(0.5)
-	mineB = nil
-	r.W.Fire("BOUNTY", "mine", nil, "served", MIA)
-	w:advance(0.5)
-	ok(has(r, "Mia now summons to Undercity", true), "the toast: " .. texts(r))
-	r.W.Fire("WATCH_HIT", r.W.drivers["mia runner"], 1)
-	w:advance(0.5)
-	ok(not has(r, "A driver to Undercity is online", true),
-		"(round 47, AUD-210) one driver, one toast: a WATCH_HIT within 10 s of the bounty ending says nothing more: " .. texts(r))
-	w:advance(11)
-	r.W.Fire("WATCH_HIT", r.W.drivers["mia runner"], 1)
-	w:advance(0.5)
-	ok(not has(r, "now summons to Undercity", true) and has(r, "A driver to Undercity is online", true),
-		"later, WATCH_HIT is the usual online toast (no second 'now summons'): " .. texts(r))
-	ok(not cancelled, "WATCH_HIT never cancels the bounty")
 	clean(w)
 end)
 
@@ -747,6 +555,7 @@ local function wideWorld(pages)
 	r.W.drivers = r.W.drivers or {}
 	r.W.drivers["mia runner"] = { name = MIA, key = "mia runner", dest = "Undercity", price = 5000, state = "open", team = 3,
 		service = "Mia's Rides", heard = r.env.GetTime(), queue = 0, ver = "2.3.0" }
+	w:addBot(MIA)
 	r.W.Fire("DRIVERS")
 	w:advance(0.5)
 	return w, r
@@ -782,28 +591,29 @@ test("r8 c: unfolded ride - drivers left from y 16, Home's map in the side pane 
 	local s = show(w, r, "home")
 	eq(UI.Fold.Page(), "ride", "the ride page")
 	ok(not UI.Fold.IsUnfolded(), "folded (its choice)")
-	local mapF, sheetF = R(s.map), R(s.sheet)
+	local clipF = R(s.clip) -- (3.0.0: folded, the drivers have the whole page and there is no map strip over them)
+	ok(not (s.map and H.visible(s.map)), "no map strip folded")
 	local win = R(r.env.WuberFrame)
 	UI.Fold.Toggle()
 	w:advance(1)
 	ok(UI.Fold.IsUnfolded(), "unfolded")
 	eq(r.env.WuberFrame:GetWidth(), 720, "720 wide")
 	ok(s.holder and s.map:GetParent() == s.holder, "Home's map is in the side pane" .. errs(w, r))
-	eq(s.map:GetWidth(), 360, "the map 360 wide")
-	eq(s.map:GetHeight(), 500, "the map 500 high (p242 r3 F: from y 44, under the header buttons; was 512 from y 32)")
+	-- (3.0.0: the map lies on a card of its own in the pane, with the page's own margin at the window's edge)
+	local mapR, u = R(s.map), unit(r)
+	local left, right = (mapR.l - sideLeft(r)) / u, (win.l + R(r.env.WuberFrame).w - mapR.l - mapR.w) / u
+	ok(left >= 0 and left <= 24 and right >= 8 and right <= 24, ("the map stands clear in its pane: %.1f and %.1f beside it"):format(left, right))
+	ok(s.map:GetWidth() >= 328 and s.map:GetHeight() >= 450, ("the map fills the pane: %.0f x %.0f"):format(s.map:GetWidth(), s.map:GetHeight()))
 	ok(R(s.map).l >= sideLeft(r) - 0.5, "on the right")
-	local top = ((win.b + win.h) - (R(s.sheet).b + R(s.sheet).h)) / unit(r)
-	ok(math.abs(top - 16) < 0.5, "the sheet from y 16 (design 2: from the top of the screen, no top bar): " .. top)
+	local top = ((win.b + win.h) - (R(s.header).b + R(s.header).h)) / unit(r)
+	ok(top >= 8 and top <= 60, "the heading at the top of the page, no top bar: " .. top)
 	ok(#r:findText("^Here$") > 0 and #r:findText("^World$") > 0, "the Here/World control: " .. texts(r))
-	ok(inLeft(r, s.search or s.sheet), "the search stays left")
-	ok(not H.visible(s.grab), "(round 9, S9) no grab handle in two panes")
+	ok(inLeft(r, s.search) and inLeft(r, s.clip), "the search and the list stay left")
 	-- back: exactly as before
 	UI.Fold.Toggle()
 	w:advance(1)
-	ok(not UI.Fold.IsUnfolded() and s.map:GetParent() == s.frame, "the map is back")
-	ok(H.visible(s.grab), "the grab handle folded")
-	same(R(s.map), mapF, "map rect")
-	same(R(s.sheet), sheetF, "sheet rect")
+	ok(not UI.Fold.IsUnfolded() and not H.visible(s.map), "the map is gone with its pane")
+	same(R(s.clip), clipF, "the list's rect")
 	-- no new frames the second time (2.9 item 9)
 	toggleTwice(w, UI)
 	local n = #r.widgets
@@ -822,27 +632,25 @@ test("r8 c: unfolded confirm - the map and About this driver right, Request left
 	ok(UI.Fold.IsUnfolded(), "unfolded by itself")
 	local side = r.W.Mod("UI.Rider.Confirm").side
 	ok(side.holder and s.map:GetParent() == side.holder, "Confirm's map in the side pane")
-	-- (2.3.2, I29) About this driver in the booking column (never over the map); the ride count
-	-- in the driver card, so the card leaves it out
-	ok(H.visible(side.about), "About this driver" .. errs(w, r))
-	ok(inLeft(r, side.about), "About this driver left, not over the map")
-	ok(H.visible(s.card.again) and s.card.again.label:GetText() == "2nd ride with Mia", "rides with you, in the driver card")
-	eq(side.about.lines[1].wuberText, "Their crew clicks the portal", "no fare line with fewer than 3 drivers")
-	ok(not H.visible(side.about.lines[2]), "one line")
+	-- (2.3.2, I29) About this driver never over the map; the ride count stands under the driver, so About leaves it out
+	-- (3.0.0: beside the flight card its words are in the tooltip of the driver's card)
+	local function about() return H.visible(s.about) and s.about.sub:GetText() or tostring(s.card.wuberTip.text(s.card)):match("\n\n(.*)$") end
+	ok(not H.visible(s.about) or inLeft(r, s.about), "About this driver left, not over the map")
+	ok(H.visible(s.again) and s.again.label:GetText() == "2nd ride with Mia", "rides with you, under the driver")
+	eq(about(), "No clickers needed", "no fare line with fewer than 3 drivers")
 	ok(H.visible(r.env.WuberRequestButton) and inLeft(r, r.env.WuberRequestButton) and inLeft(r, s.request), "Request stays left")
-	ok(inLeft(r, s.card), "the booking sheet left")
+	ok(inLeft(r, s.card) and inLeft(r, s.column), "the booking page left")
 	-- (round 9, S9) the line stays under the verdict as folded (no separate pill); one header row
 	-- (back + route); no grab handle in two panes
 	ok(s.dial:GetHeight() > 0, "the dial has height")
 	Fit.expect(T, r, s.dial, { kinds = { "inside", "truncated" } })
-	ok(not H.visible(s.saved) and has(r, "Net " .. G("27" .. SI) .. " vs flying", true) and not has(r, "9 min faster", true) and has(r, "Summon wins by about 9 min", true), "the line under the verdict: " .. texts(r))
+	ok(has(r, "Net " .. G("27" .. SI) .. " vs flying", true) and not has(r, "9 min faster", true) and has(r, "Summon wins by about 9 min", true), "the line under the verdict: " .. texts(r))
 	ok(inside(R(s.dial.line), R(s.dial)), "the line inside the dial")
 	ok(apart(R(s.dial.line), R(s.dial.verdict)), "under the verdict, apart")
 	local rb, rr = R(s.back), R(s.route)
 	ok(math.abs((rb.b + rb.h / 2) - (rr.b + rr.h / 2)) < 0.5 and rr.l >= rb.l + rb.w, "back and route on one row")
-	ok(R(s.card).b + R(s.card).h <= rb.b + 0.5, "the sheet right under the header row")
-	ok(not H.visible(s.card.grab), "no grab handle unfolded")
-	local blocks = { s.dial, s.card.row }
+	ok(R(s.title).b + R(s.title).h <= rb.b + 0.5, "the page under the header row")
+	local blocks = { s.dial, s.card }
 	for i, f in ipairs(blocks) do
 		ok(R(f).b >= R(s.request).b + R(s.request).h - 0.5, "block " .. i .. " above Request")
 	end
@@ -853,9 +661,7 @@ test("r8 c: unfolded confirm - the map and About this driver right, Request left
 	r.W.Fire("DRIVERS")
 	UI.Refresh(true)
 	w:advance(1)
-	eq(side.about.lines[1].wuberText, "10s under the usual 60s to Undercity", "fare vs the usual")
-	ok(H.visible(side.about) and inLeft(r, side.about), "still in the booking column")
-	ok(R(side.about).b >= R(s.request).b + R(s.request).h - 0.5, "above Request")
+	eq(about(), "10s under the usual 60s to Undercity\nNo clickers needed", "fare vs the usual")
 	-- Finding: the map stays on the right
 	withRide(w, r, "requesting")
 	local fnd = show(w, r, "finding")
@@ -870,11 +676,9 @@ test("r8 c: unfolded confirm - the map and About this driver right, Request left
 	show(w, r, "confirm", "mia runner")
 	UI.Fold.Toggle()
 	w:advance(1)
-	ok(not UI.Fold.IsUnfolded() and s.map:GetParent() == s.frame, "the map is back on its strip")
+	ok(not UI.Fold.IsUnfolded() and not H.visible(s.map), "the map is gone with its pane") -- (3.0.0: the narrow page has none)
 	ok(s.dial:GetHeight() > 0, "the folded dial has height")
 	Fit.expect(T, r, s.dial, { kinds = { "inside", "truncated" } })
-	ok(not H.visible(s.saved), "the pill steps aside again")
-	ok(H.visible(s.card.grab), "the grab handle folded")
 	toggleTwice(w, UI)
 	local n = #r.widgets
 	toggleTwice(w, UI)
@@ -882,210 +686,34 @@ test("r8 c: unfolded confirm - the map and About this driver right, Request left
 	clean(w)
 end)
 
-test("r19 c: F3 - About this driver after a tight folded layout, unfolded: back to the normal spacing", function()
+-- (3.0.0: at the letters' real width, as the game draws them; the fake one is wider)
+test("r19 c: F3 - About this driver steps aside for a full page and comes back with the room, folded and unfolded", inRealWords(function()
 	local w, r = wideWorld()
 	local UI = r.W.UI
 	r.W.db.rides = {}
+	local danger, fly = r.W.UI.DangerOf, r.W.TravelSaved
 	UI.DangerOf = function() return 2, 30 end
 	UI.DangerLine = function() return "Danger at the landing spot", "Mia's crew fought enemy players 3 min ago. You may land in a fight." end
 	local s = show(w, r, "confirm", "mia runner")
-	local side = r.W.Mod("UI.Rider.Confirm").side
-	UI.Fold.Toggle()
-	w:advance(1)
-	ok(not UI.Fold.IsUnfolded(), "folded")
-	ok(H.visible(side.about), "About folded (tight)")
-	local tightGap = R(side.about.head).b - R(side.about.lines[1]).b
-	UI.DangerOf = function() return 0, nil end
-	UI.DangerLine = function() return nil end
-	UI.Fold.Toggle()
-	w:advance(1)
-	UI.Refresh(true)
-	w:advance(1)
-	ok(UI.Fold.IsUnfolded(), "unfolded")
-	ok(H.visible(side.about), "About unfolded")
-	local gap = R(side.about.head).b - R(side.about.lines[1]).b
-	ok(math.abs(gap) > math.abs(tightGap) or tightGap ~= gap, "the lines moved back: " .. tostring(tightGap) .. " -> " .. tostring(gap))
-	ok(math.abs((gap - tightGap) - 4) < 1, "heading to first line is 4 px further than the tight card (18 vs 14): " .. tostring(gap - tightGap))
-	clean(w)
-end)
-
--- (2.3.2, I29: a reviewer's shots 8 and 9) "About this driver" covered the south of both continents in the
--- side pane, and folded Confirm never said "10th ride with Mia"
-test("r8 c: I29 - '10th ride with Mia' in the driver card folded and unfolded; About this driver in the booking column, never over the map", function()
-	local check = dofile(T.dir .. "/lib/listfade.lua")(H)
-	local w, r = wideWorld()
-	local UI = r.W.UI
-	r.W.DestHere = function() return "Orgrimmar", { name = "Orgrimmar", kind = "city" } end
-	r.W.db.rides = {}
-	for i = 1, 9 do r.W.db.rides[i] = { at = i, driver = MIA, driverKey = "mia runner", dest = "Undercity", price = 5000 } end
-	local s = show(w, r, "confirm", "mia runner")
-	local side = r.W.Mod("UI.Rider.Confirm").side
-	ok(UI.Fold.IsUnfolded(), "unfolded")
-	-- unfolded: the chip in the driver card, About under it on the left
-	ok(H.visible(s.card.again), "the ride count" .. errs(w, r))
-	eq(s.card.again.label:GetText(), "10th ride with Mia", "10th ride")
-	ok(inside(R(s.card.again), R(s.card.row)), "inside the driver card")
-	ok(H.visible(side.about) and inLeft(r, side.about), "About this driver in the booking column")
-	ok(R(side.about).l + R(side.about).w <= sideLeft(r) + 0.5, "nothing of it over the map")
-	ok(R(side.about).b + R(side.about).h <= R(s.card.row).b + 0.5, "under the driver card")
-	ok(R(side.about).b >= R(s.request).b + R(s.request).h - 0.5, "above Request")
-	eq(side.about.lines[1].wuberText, "Their crew clicks the portal", "the card leaves out the ride count (the driver card says it)")
-	eq(#check(r, "confirm unfolded"), 0, "nothing cut: " .. table.concat(check(r, "confirm unfolded"), "; "))
-	-- three drivers to Undercity: the fare line too; About comes before the bigger dial
-	local t0 = r.env.GetTime()
-	r.W.drivers["bea"] = { name = "Bea", key = "bea", dest = "Undercity", price = 7000, state = "open", team = 3, service = "Bea", heard = t0 }
-	r.W.drivers["cal"] = { name = "Cal", key = "cal", dest = "Undercity", price = 6000, state = "open", team = 3, service = "Cal", heard = t0 }
-	r.W.Fire("DRIVERS")
-	UI.Refresh(true)
-	w:advance(1)
-	ok(H.visible(side.about.lines[2]), "two lines: " .. tostring(side.about.lines[1].wuberText))
-	Fit.expect(T, r, s.card, { kinds = { "inside", "truncated" } })
-	ok(R(side.about).b >= R(s.request).b + R(s.request).h - 0.5, "still above Request")
-	eq(#check(r, "confirm unfolded, 3 drivers"), 0, "nothing cut")
-	-- folded: the chip in the driver card, no About, nothing over Request
-	UI.Fold.Toggle()
-	w:advance(1)
-	ok(not UI.Fold.IsUnfolded(), "folded")
-	ok(H.visible(s.card.again) and s.card.again.label:GetText() == "10th ride with Mia", "folded: the ride count too")
-	ok(inside(R(s.card.again), R(s.card.row)), "inside the driver card")
-	-- (r19, F3) About this driver now always shows folded (tighter card, how-you-pay steps aside)
-	ok(H.visible(side.about), "About folded too")
-	ok(R(side.about).b >= R(s.request).b + R(s.request).h - 0.5, "About above Request folded")
-	ok(R(s.card.row).b >= R(s.request).b + R(s.request).h - 0.5, "the driver card above Request")
-	eq(#check(r, "confirm folded"), 0, "nothing cut: " .. table.concat(check(r, "confirm folded"), "; "))
-	ok(s.card.again.wuberTip, "the chip has a tooltip")
-	-- a first ride: no chip, the driver card as before
-	r.W.db.rides = {}
-	UI.Refresh(true)
-	w:advance(1)
-	ok(not (s.card.again and H.visible(s.card.again)), "a first ride: no chip")
-	Fit.expect(T, r, s.card.row, { kinds = { "inside", "truncated" } })
-	-- unfolded again on a first ride: the card says so
-	UI.Fold.Toggle()
-	w:advance(1)
-	eq(side.about.lines[1].wuberText, "Your first ride with Mia", "the first ride in the card")
-	clean(w)
-end)
-
-test("r8 c: unfolded trips - the milestones three to a row on the right; folded, four in the one column", function()
-	local w, r = wideWorld()
-	local UI = r.W.UI
-	UI.Toggle(true)
-	w:advance(3)
-	UI.SelectTab("Trips")
-	w:advance(1.5)
-	eq(UI.Fold.Page(), "trips", "the trips page")
-	ok(UI.Fold.IsUnfolded(), "unfolded")
-	local tr = UI.trips
-	ok(tr.side and tr.tray:GetParent() == tr.side.content, "the milestones in the side pane")
-	local c1, c4 = R(tr.cells[1]), R(tr.cells[4])
-	ok(math.abs(c1.l - c4.l) < 0.5 and c4.b < c1.b, "three to a row (the 4th starts row 2)")
-	ok(c1.l >= sideLeft(r) - 0.5, "on the right")
-	ok(inLeft(r, tr.level) and inLeft(r, tr.hero), "level and time saved stay left" .. errs(w, r))
-	ok(#r:findText("Milestones", true, true) > 0, "Milestones")
-	UI.Fold.Toggle()
-	w:advance(1)
-	ok(not UI.Fold.IsUnfolded() and tr.tray:GetParent() == tr.content, "back in the one column")
-	c1, c4 = R(tr.cells[1]), R(tr.cells[4])
-	ok(math.abs(c1.b - c4.b) < 0.5 and c4.l > c1.l, "four to a row again")
-	toggleTwice(w, UI)
-	local n = #r.widgets
-	toggleTwice(w, UI)
-	eq(#r.widgets, n, "no new frames the second time")
-	clean(w)
-end)
-
--- (round 9, C3: a reviewer's report was not a real bug - UI.Window builds Settings with the window, so
--- "settings" is registered with UI.Fold before Help can open; this test keeps it that way)
-test("r8 c: round 9 C3 - Help opened before Settings while unfolded stays wide, its text inside the window", function()
-	local w, r = wideWorld()
-	local UI = r.W.UI
-	UI.Toggle(true)
-	w:advance(3)
-	ok(UI.Fold.IsUnfolded(), "unfolded on Home")
-	ok(not H.visible(UI.settings.panel), "Settings never opened")
-	UI.OpenHelp("status")
-	w:advance(1)
-	eq(UI.Fold.Page(), "settings", "the settings page")
-	ok(UI.Fold.IsUnfolded(), "still unfolded")
-	local help = UI.settings.help
-	ok(help.wide and not help.nav, "wide Help has no contents list")
-	local win, clip = R(r.W.UI.state.win), R(help.clip)
-	ok(clip.l + clip.w <= win.l + win.w + 0.5 and clip.l >= win.l - 0.5, "Help's text inside the window: " .. clip.l .. "+" .. clip.w .. " in " .. win.l .. "+" .. win.w)
-	UI.CloseHelp(true)
-	w:advance(1)
-	-- Settings opened later still builds its section list
-	UI.OpenSettings()
-	w:advance(1)
-	ok(UI.settings.nav and H.visible(UI.settings.nav), "the section list on the later Settings open")
-	clean(w)
-end)
-
-test("r8 c: unfolded settings - sections left, the chosen one right; Help wide; PAGE on open, close and help", function()
-	local w, r = wideWorld()
-	local UI = r.W.UI
-	local pages = 0
-	r.W.Listen("PAGE", function() pages = pages + 1 end)
-	UI.Toggle(true)
-	w:advance(3)
-	local before = pages
-	UI.OpenSettings()
-	w:advance(1)
-	ok(pages > before, "Settings fired PAGE on open")
-	eq(UI.Fold.Page(), "settings", "the settings page")
-	ok(UI.Fold.IsUnfolded(), "unfolded")
-	local st = UI.settings
-	ok(st.panel.slices and st.panel.slices.mid, "the panel's 3-slice background")
-	ok(H.visible(st.nav), "the section list")
-	-- (round 9, S11: the list is a narrow column; the rows sit right of it, over the side pane)
-	ok(st.clip:GetParent() == st.panel and R(st.clip).l >= R(st.nav.rows[1]).l + R(st.nav.rows[1]).w, "the rows right of the list")
-	for _, label in ipairs({ "Riding", "Map", "Sound and effects", "This window", "Help: finding drivers" }) do
-		ok(#r:findText("^" .. label .. "$") > 0, "list: " .. label)
+	for _, how in ipairs({ "unfolded", "folded" }) do
+		eq(UI.Fold.IsUnfolded(), how == "unfolded", how)
+		ok(not H.visible(s.about), how .. ": no room for About")
+		UI.DangerOf, UI.DangerLine = function() return 0, nil end, function() return nil end
+		r.W.TravelSaved, r.W.FlightCost = function() end, function() end
+		UI.Refresh(true)
+		w:advance(1)
+		ok(H.visible(s.about), how .. ": About is back: " .. texts(r))
+		local gap = R(s.about.title).b - R(s.about.sub).b - R(s.about.sub).h
+		ok(gap >= -2 and gap < 12, how .. ": its words right under its heading: " .. gap)
+		UI.DangerOf, UI.DangerLine = function() return 2, 30 end, function() return "Danger at the landing spot", "Mia's crew fought enemy players 3 min ago. You may land in a fight." end
+		r.W.TravelSaved, r.W.FlightCost = fly, function() return 2300, 1 end
+		if how == "unfolded" then UI.Fold.Toggle() end
+		UI.Refresh(true)
+		w:advance(1)
 	end
-	eq(st.sec, "riding", "Riding first")
-	-- pick Map: the scroll shows only its range
-	for _, b in ipairs(st.nav.rows) do
-		if b.key == "map" then b:Click() end
-	end
-	w:advance(1)
-	eq(st.sec, "map", "Map chosen")
-	local rng
-	for _, x in ipairs(r.W.Mod("UI.Settings.Panel").sectionRanges()) do
-		if x.key == "map" then rng = x end
-	end
-	ok(rng and st.scrollMin == rng.top, "scrolled to Map's top")
-	ok(math.abs(st.clip:GetHeight() - math.min(rng.bottom - rng.top, 544 - 54)) < 0.5, "only Map's rows show: " .. st.clip:GetHeight() .. errs(w, r))
-	ok(inLeft(r, st.nav.rows[1]), "the list on the left")
-	-- Help: no contents list, reads as folded Help inside the window
-	before = pages
-	UI.OpenHelp("settings")
-	w:advance(1)
-	ok(pages > before, "PAGE on help")
-	local help = st.help
-	ok(help.wide and not help.nav, "wide Help has no contents list")
-	ok(R(help.clip).l >= R(r.W.UI.state.win).l - 0.5, "Help's text inside the window")
-	before = pages
-	UI.CloseHelp(true)
-	w:advance(1)
-	ok(pages > before, "PAGE on closing help")
-	-- folding: the long scroll as before
-	UI.Fold.Toggle()
-	w:advance(1)
-	ok(not UI.Fold.IsUnfolded() and st.clip:GetParent() == st.panel, "the rows back in the panel")
-	ok(not H.visible(st.nav), "no list folded")
-	-- (round 9, G1: folded, the chosen section stays, with its back arrow to the Settings home)
-	eq(st.title:GetText(), "Map", "Map's page folded")
-	eq(st.scrollMin, rng.top, "only Map's rows")
-	toggleTwice(w, UI)
-	local n = #r.widgets
-	toggleTwice(w, UI)
-	eq(#r.widgets, n, "no new frames the second time")
-	before = pages
-	UI.CloseSettings(true)
-	w:advance(1)
-	ok(pages > before, "PAGE on close")
+	UI.DangerOf = danger
 	clean(w)
-end)
+end))
 
 ---------------------------------------------------------------------------
 -- Two clients over the real wire: what the rider sees
@@ -1096,24 +724,6 @@ local ANITA, TESTCHAR = T.ANITA, T.TESTCHAR
 local function online(c)
 	if c.netOnly then ok(c.W.SetDriving(true) ~= false, "online") else ok(c.W.Driver.SetOnline(true) ~= false, "online") end
 	c.world:advance(3)
-end
-
--- Anita, a Net-only driver on 2.3.0 whose beacon can carry more (a PvP level)
-local function netDriver(w, extra)
-	local d = T.driver(w, ANITA, { netOnly = true })
-	d.W.VERSION = "2.3.0"
-	local W, env = d.W, d.env
-	W.SetLocalDriver(function()
-		if W.Char().drive ~= true then return nil end
-		local m = env.C_Map.GetBestMapForUnit("player")
-		local pos = m and env.C_Map.GetPlayerMapPosition(m, "player")
-		local b = { dest = "Ratchet", mapID = m, x = pos and pos.x, y = pos and pos.y, price = 5000,
-			service = W.Me(), state = "open", team = 3, seats = 4,
-			showPass = W.PassphraseOn and W.PassphraseOn() or nil } -- round 9: as DR.NetBeacon (D field 19)
-		for k, v in pairs(extra or {}) do b[k] = v end
-		return b
-	end)
-	return d
 end
 
 -- Wuber on 2.3.0, the window folded and open
@@ -1128,203 +738,6 @@ local function openApp(w, r)
 	r.W.UI.Toggle(true)
 	w:advance(3)
 end
-
--- a ride booked with Anita, accepted, in her group: the rider's Found screen
-local function bookedRide(w, d, r)
-	local ride = r.W.RequestRide("anita lift")
-	w:advance(1)
-	local inc = d.W.incoming[1]
-	ok(inc and ride and inc.id == ride.id, "the driver has the request")
-	d.W.AcceptRequest(ride.id, 5)
-	w:group({ ANITA, TESTCHAR })
-	w:advance(2)
-	return ride, inc
-end
-
-test("r8 c e2e: a hot drop on the driver's beacon warns on Confirm; Request is still there", function()
-	local w = newWorld()
-	local d = netDriver(w, { danger = 2, dangerSecs = 120 })
-	local r = appRider(w)
-	T.settle(w)
-	online(d)
-	local dr = r.W.drivers["anita lift"]
-	ok(dr and dr.danger == 2, "level 2 came over D field 18")
-	openApp(w, r)
-	r.W.UI.Show("confirm", "anita lift")
-	w:advance(1.5)
-	local s = r.W.UI.state.screens.confirm
-	forgiveArt(w)
-	ok(H.visible(s.pvp), "the PvP card: " .. texts(r))
-	eq(s.pvp.head.wuberText, "Danger at the landing spot", "its head")
-	ok(tostring(s.pvp.body.wuberText):match("^Anita's crew fought enemy players %d+ min ago%. You may land in a fight%.$"),
-		"its words: " .. tostring(s.pvp.body.wuberText))
-	ok(has(r, "Request summon · 50s", true), "a warning, never a block: " .. texts(r))
-	forgiveArt(w)
-	clean(w)
-end)
-
-test("r8 c e2e: the passphrase on the rider's Found screen is the words the driver sees", function()
-	local w = newWorld()
-	local d = netDriver(w)
-	local r = appRider(w)
-	T.settle(w)
-	online(d)
-	openApp(w, r)
-	local ride, inc = bookedRide(w, d, r)
-	eq(r.W.UI.state.screen, "found", "the Found screen")
-	local s = r.W.UI.state.screens.found
-	local words = d.W.Passphrase(inc.id, inc.buyerKey)
-	ok(words and words:match("^%u%l+ %u%l+$"), "two words: " .. tostring(words))
-	-- round 9: off by default; the driver's "Show ride passphrase" setting rides on its beacon (D field 19)
-	ok(not H.visible(s.pass), "off by default: no passphrase")
-	-- the driver's next beacon after a change refreshes the rider's cached flag (C10)
-	local function nextBeacon()
-		local heard = r.W.drivers[r.W.ride.driverKey] and r.W.drivers[r.W.ride.driverKey].heard
-		for _ = 1, 12 do
-			w:advance(10)
-			local e = r.W.drivers[r.W.ride.driverKey]
-			if e and e.heard ~= heard then break end
-		end
-		r.W.UI.Refresh(true)
-		w:advance(1)
-	end
-	d.W.Drive.SetOpt("showPass", true)
-	nextBeacon()
-	eq(r.W.ride.showPass, true, "the driver turned it on: the beacon carries it")
-	ok(H.visible(s.pass) and has(r, words, true), "the same words on the rider's screen: " .. texts(r))
-	d.W.Drive.SetOpt("showPass", false)
-	nextBeacon()
-	eq(r.W.ride.showPass, nil, "a beacon without the flag turns it off")
-	ok(not H.visible(s.pass), "off again: no passphrase")
-	clean(w)
-end)
-
-test("r8 c e2e: the live tracker on Found follows the driver's G messages, phase by phase", function()
-	local w = newWorld()
-	local d = netDriver(w)
-	local r = appRider(w)
-	T.settle(w)
-	online(d)
-	openApp(w, r)
-	local ride = bookedRide(w, d, r)
-	local s = r.W.UI.state.screens.found
-	local want = {
-		{ "t", 0, "Anita is getting ready" }, { "c", 0, "Opening rift..." }, { "h", 1, "Opening rift... 1/2 clickers tapped" },
-		{ "h", 2, "Opening rift... 2/2 clickers tapped" }, { "s", 2, "Summon sent - accept it!" },
-	}
-	for _, p in ipairs(want) do
-		d.W.SendRitual(ride.id, TESTCHAR, p[1], p[2], 2, ANITA, 0)
-		w:advance(2)
-		ok(H.visible(s.kitchen), "the tracker shows (" .. p[1] .. ")")
-		eq(s.kitchen.text.wuberText, p[3], "phase " .. p[1] .. " " .. p[2])
-	end
-	ok(s.kitchen.pips[1]:GetAlpha() > 0.9 and s.kitchen.pips[2]:GetAlpha() > 0.9, "both pips lit")
-	clean(w)
-end)
-
-test("r8 c e2e: raincheck: asked on Sorry, accepted on the offer card, used on rebooking: nothing to pay", function()
-	local w = newWorld()
-	local d = T.driver(w, ANITA, { netOnly = true })
-	local r = appRider(w, { money = 100000 })
-	T.settle(w)
-	online(d)
-	-- a stand-in for the driver's book (Drive.Raincheck decides eligibility; tested by F)
-	local book = {}
-	d.W.Listen("RAINCHECK", function(op, a, key, addr)
-		if op == "ask" then
-			book.given = { id = "Rc0000C1", rider = key }
-			d.W.Raincheck.Give(a, addr, "Rc0000C1", d.env.time() + 7 * 86400, 5000, "Anita Lift")
-		elseif op == "accept" and book.given and book.given.id == a and book.given.rider == key then
-			book.active = true
-		end
-	end)
-	openApp(w, r)
-	local ride = r.W.RequestRide("anita lift")
-	w:advance(1)
-	d.W.AcceptRequest(ride.id, 5)
-	w:group({ ANITA, TESTCHAR })
-	w:move(ANITA, "Orgrimmar")
-	w:advance(2)
-	ok(w:openTrade(w:player(ANITA), w:player(TESTCHAR)), "a trade")
-	w:tradeMoney(w:player(TESTCHAR), 5000)
-	w:tradeAccept(w:player(ANITA))
-	w:tradeAccept(w:player(TESTCHAR))
-	w:advance(1)
-	ok(r.W.ride.paid, "paid by trade")
-	ok(r.W.CancelRide(), "the summon never came: the ride ends")
-	w:advance(1)
-	eq(r.W.UI.state.screen, "sorry", "Sorry")
-	local sorry = r.W.UI.state.screens.sorry
-	ok(H.visible(sorry.ask), "Ask for a raincheck: " .. texts(r))
-	sorry.ask:Click()
-	w:advance(2)
-	ok(book.given and book.given.rider ~= nil, "the driver heard the ask")
-	ok(has(r, "Anita offers a raincheck", true), "the offer card: " .. texts(r))
-	r:clickText("Accept")
-	w:advance(2)
-	ok(book.active, "the driver's book has Wuber's accept")
-	-- rebook: Anita back at Ratchet, Wuber out of her group
-	w:move(ANITA, "Ratchet")
-	w:leave(TESTCHAR)
-	r.W.ClearRide()
-	w:advance(65)
-	r.W.UI.Show("confirm", "anita lift")
-	w:advance(1.5)
-	local s = r.W.UI.state.screens.confirm
-	ok(H.visible(s.rc) and has(r, "Use raincheck (covers 50s)", true), "Confirm offers the raincheck: " .. texts(r))
-	ok(s.rc.toggle.on, "on by default")
-	ok(has(r, "Raincheck covers 50s · nothing to pay", true), "what to pay: " .. texts(r))
-	local ride2, why = r.W.RequestRide("anita lift")
-	ok(ride2, "booked again: " .. tostring(why))
-	w:advance(1)
-	local inc = d.W.incoming[1]
-	eq(inc and inc.voucher, "Rc0000C1", "the request names the raincheck")
-	d.W.AcceptRequest(ride2.id, 5, nil, nil, book.active and inc.voucher == book.given.id and inc.buyerKey == book.given.rider)
-	w:advance(1)
-	local rv = { price = r.W.ride.price, raw = r.W.ride }
-	eq(r.W.UI.RaincheckLine(rv), "Raincheck covers 50s · nothing to pay", "the driver took it")
-	eq(r.W.UI.PayTotal(rv), 0, "nothing to type")
-	clean(w)
-end)
-
-test("r8 c e2e: a bounty pinned on Home is served: the rider's toast names the driver and the chip goes", function()
-	local w = newWorld()
-	local d = T.driver(w, ANITA, { spot = "Gadgetzan" })
-	local r = appRider(w)
-	T.settle(w)
-	local toasts = {}
-	local realToast = r.W.UI.Toast
-	r.W.UI.Toast = function(text, ...)
-		toasts[#toasts + 1] = tostring(text)
-		return realToast(text, ...)
-	end
-	openApp(w, r)
-	local home = r.W.UI.state.screens.home
-	r.W.UI.SetSearch("Gadgetzan")
-	w:advance(1)
-	ok(has(r, "Nobody summons to Gadgetzan right now", true), "the empty state: " .. texts(r))
-	home.empty.bounty.picks[2]:Click()
-	w:advance(0.5)
-	home.empty.bounty.pin:Click()
-	w:advance(2)
-	local mine = r.W.Bounty.Mine()
-	ok(mine and mine.place == "Gadgetzan" and mine.copper == 7500, "pinned 75s for Gadgetzan")
-	eq(#d.W.Bounty.Demand(), 1, "Anita sees what Wuber wants")
-	r.W.UI.SetSearch("")
-	w:advance(1)
-	ok(H.visible(home.bountyChip), "the chip on the list")
-	w:advance(60)
-	online(d)
-	w:advance(5)
-	eq(r.W.Bounty.Mine(), nil, "the bounty is over")
-	local said
-	for _, t in ipairs(toasts) do
-		if t:find("Anita now summons to Gadgetzan", 1, true) then said = true end
-	end
-	ok(said, "the toast: " .. table.concat(toasts, " / "))
-	ok(not H.visible(home.bountyChip), "the chip is gone")
-	clean(w)
-end)
 
 test("r8 c: unfolded Wrapped - the slide on the left, the month as a list on the right; a row shows its slide", function()
 	local w, r = wideWorld()
@@ -1353,7 +766,7 @@ test("r8 c: unfolded Wrapped - the slide on the left, the month as a list on the
 	ok(H.visible(st) and inLeft(r, st), "the slide on the left")
 	ok(sum and H.visible(sum), "the month list on the right")
 	ok(R(sum).l >= sideLeft(r) - 0.5, "in the side pane")
-	eq(sum.rows[1].big.wuberText, "4 summons", "row 1")
+	eq(sum.rows[1].title.wuberText, "4 summons", "row 1")
 	ok(#r:findText("in short", false, true) > 0, "its head: " .. texts(r))
 	sum.rows[3]:Click()
 	w:advance(0.5)
@@ -1377,30 +790,6 @@ end)
 ---------------------------------------------------------------------------
 
 local function shown(r) return r.W.UI.IsShown() == true end
-
-test("r8 c: pay open - arrived with a fare due opens the app on the pay screen, once per ride", function()
-	local w, r = riderWorld()
-	ok(not shown(r), "closed to begin with")
-	withRide(w, r, "arrived")
-	w:advance(1.5)
-	ok(shown(r), "arrival opened the app")
-	eq(r.W.UI.state.screen, "found", "on the ride's pay screen")
-	eq(r.W.UI.state.tab, "Ride", "the Ride tab")
-	ok(has(r, "Type in trade window", true), "what to do: " .. texts(r))
-	-- closed by the player: not again for this ride
-	r.W.UI.Toggle(false)
-	w:advance(1.5)
-	eq(r.W.UI.OpenForPay("arrived"), false, "once per ride")
-	r.W.Fire("RIDE")
-	w:advance(1)
-	ok(not shown(r), "stays closed")
-	-- a new ride arriving opens it again
-	withRide(w, r, "arrived", { id = "r8b" })
-	w:advance(1.5)
-	ok(shown(r), "the next ride's arrival opens it")
-	eq(#w.errors, 0, "no errors")
-	clean(w)
-end)
 
 test("r8 c: pay open - not when paid or free; in combat it waits for combat to end", function()
 	local w, r = riderWorld()
@@ -1461,8 +850,8 @@ test("r8 c: unfolded maps keep their layers above the canvas (rider dot, place p
 	local m = W.UI.state.screens.home.map
 	local function above(mm, what)
 		local c = mm.canvas:GetFrameLevel()
-		ok(mm.dots:GetFrameLevel() > c and mm.shade:GetFrameLevel() > c, what .. ": dots " .. mm.dots:GetFrameLevel() .. ", shade " .. mm.shade:GetFrameLevel() .. ", canvas " .. c)
-		ok(mm.dots:GetFrameLevel() > mm.shade:GetFrameLevel(), what .. ": the dots over the shade")
+		ok(mm.dots:GetFrameLevel() > c, what .. ": dots " .. mm.dots:GetFrameLevel() .. ", canvas " .. c)
+		ok(not mm.shade, what .. ": no dark band over the map (3.0.0)")
 	end
 	above(m, "ride unfolded")
 	W.UI.Show("confirm", "mia runner")

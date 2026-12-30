@@ -13,7 +13,8 @@ local SPOT, FAR = "Undercity", "Orgrimmar"
 
 local function key(name) return (name:lower():gsub("[%s%-]+", " ")) end
 
--- Ana (captain, 5 shards) drives with Bea (crew Warlock, 12 shards); opts: turns (Ana's switch), anaShards, beaShards
+-- Ana (captain, 5 shards) drives with Bea (crew Warlock, 12 shards); opts: turns (Ana's switch), anaShards, beaShards, choose (false:
+-- "Choose who summons" stays off)
 local function setup(opts)
 	opts = opts or {}
 	local w = H.NewWorld({})
@@ -34,6 +35,7 @@ local function setup(opts)
 	w:group(all)
 	w:advance(1)
 	ana.W.Drive.SetOpen(true)
+	ana.W.Drive.SetOpt("chooseCaster", opts.choose ~= false) -- (3.0.0: turns are a choice, and count only with "Choose who summons" on)
 	if opts.turns ~= nil then ana.W.Drive.SetOpt("takeTurns", opts.turns) end
 	w:advance(3)
 	ana.W.Drive.Do("ADD", DAN)
@@ -60,6 +62,15 @@ local function lastCfg(w, name)
 			return e.text, f
 		end
 	end
+end
+
+-- (3.0.0) the same without what a crew of two Warlocks says after it (fields 18 to 20: tests/crew/one_sign_300_test.lua)
+local function olderCfg(w, name)
+	local text = lastCfg(w, name)
+	local f = {}
+	text = text:gsub("~*1?~%d+~%d+$", "")
+	for v in (text .. "~"):gmatch("([^~]*)~") do f[#f + 1] = v end
+	return text, f
 end
 
 test("2.9.1 take turns: off by default; a crew member's own switch decides nothing in someone's crew", function()
@@ -116,20 +127,20 @@ end)
 
 test("2.9.1 take turns: the crew settings on the wire: off as before byte for byte; on: field 16", function()
 	local w, ana = setup({})
-	ana.W.Drive.SetOpt("takeNextRider", false) -- (field 15 is on by default)
+	ana.W.Drive.TakesNext = function() return false end -- stub: no field 15 (from 3.0.0 on a driver always sends it)
 	ana.W.Drive.SendConfig()
 	w:advance(2)
-	local before, f = lastCfg(w, ANA)
+	local before, f = olderCfg(w, ANA)
 	ok(#f <= 13, "nothing after raidclick: " .. before)
 	ana.W.Drive.SetOpt("takeTurns", true)
 	w:advance(2)
-	local on, g = lastCfg(w, ANA)
+	local on, g = olderCfg(w, ANA)
 	eq(#g, 18) eq(g[18], "1") eq(g[17], "", "take the next rider stays off")
 	eq(on:sub(1, #before), before, "the fields before it are as they were")
 	ok(#on <= 250, #on .. " bytes")
 	ana.W.Drive.SetOpt("takeTurns", false)
 	w:advance(2)
-	eq((lastCfg(w, ANA)), before, "off again: as before")
+	eq((olderCfg(w, ANA)), before, "off again: as before")
 	T.clean(w)
 end)
 
@@ -200,6 +211,7 @@ test("2.9.1 take turns: chosen list + non-Wuber Warlock (-1 sorts after >0 and b
 	w:group({ ANA, BEA, CAL, BOB, CAM, DAN })
 	w:advance(1)
 	ana.W.Drive.SetOpen(true)
+	ana.W.Drive.SetOpt("chooseCaster", true)
 	w:advance(3)
 	ana.W.Drive.Do("ADD", DAN)
 	w:advance(1.5)
@@ -248,6 +260,7 @@ test("2.9.1 take turns: 3-Warlock crew with one 2.9.0 peer falls back to captain
 	w:group({ ANA, BEA, CAL, BOB, CAM, DAN })
 	w:advance(1)
 	ana.W.Drive.SetOpen(true)
+	ana.W.Drive.SetOpt("chooseCaster", true)
 	ana.W.Drive.SetOpt("takeTurns", true)
 	w:advance(3)
 	ana.W.Drive.Do("ADD", DAN)
@@ -281,5 +294,16 @@ test("2.9.1 take turns: knownShards(myKey) uses last HI shard count so windows n
 	w:advance(2)
 	eq(next_(ana), key(BEA), "after HI, Ana flips to Bea (7 > 6)")
 	eq(next_(bea), key(BEA), "after HI, Bea flips to Bea (7 > 6)")
+	T.clean(w)
+end)
+
+test("3.0.0 take turns: a switch left on from 2.9 rules nothing while \"Choose who summons\" is off: either window may cast", function()
+	local w, ana, bea = setup({ turns = true, choose = false })
+	eq(ana.W.Drive.Opt("takeTurns"), true, "control: the saved switch is still on")
+	eq(ana.W.Drive.TakesTurns(), false) eq(bea.W.Drive.TakesTurns(), false)
+	eq(next_(ana), key(ANA), "each window: the one who presses") eq(next_(bea), key(BEA))
+	eq((ana.W.Drive.MayCast()), true) eq((bea.W.Drive.MayCast()), true)
+	local _, f = lastCfg(w, ANA)
+	eq(f[18] or "", "", "and an older window hears of no turns")
 	T.clean(w)
 end)

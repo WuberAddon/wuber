@@ -124,9 +124,12 @@ test("06c: thank-yous kept: Earnings shows Thank-yous card in Simple and Advance
 	e.update()
 	ok(e.thanks and e.thanks:IsShown(), "shown in Simple mode when thank-yous exist")
 	eq(e.thanks.title:GetText(), "Thank-yous", "card title")
-	eq(e.thanks.rows[1]:GetText(), "Bea: fast summon!", "newest thank-you first")
-	eq(e.thanks.rows[2]:GetText(), "Dan: thanks, you saved my raid.", "second thank-you")
-	eq(e.thanks.rows[3]:IsShown(), false, "unused row hidden")
+	local rows = e.data.thanks.rows
+	local function row(i) return e.thanks.list:Row(rows[i].id) end
+	eq(row(1):GetText(), "Bea: fast summon!", "newest thank-you first")
+	eq(row(2):GetText(), "Dan: thanks, you saved my raid.", "second thank-you")
+	eq(#rows, 2, "and no third row")
+	ok(row(1):GetTop() > row(2):GetTop(), "the newest stands over the other")
 
 	-- Advanced mode (narrow and wide)
 	W.db.advanced = true
@@ -179,15 +182,17 @@ test("06c: thank-yous kept: Simple mode applies More-below strip when 5 wrapped 
 	end
 	e.update()
 	eq(W.Advanced(), false, "in Simple mode")
-	ok((e.strip or 0) > 0, "Simple mode reserves bottom strip when 5 wrapped thank-yous overflow")
-	ok(e.cue and e.cue:IsShown(), "Simple mode shows More below cue when overflowing")
+	w:advance(1)
+	ok((e.scroll.max or 0) > 0, "Simple mode scrolls when 5 wrapped thank-yous overflow")
+	ok(e.column.cueLabel and e.column.cueLabel:IsVisible(), "Simple mode shows More below cue when overflowing")
 
 	-- Clearing thank-yous resets strip back to 0
 	DR.Log().thanks = {}
 	D.OwnCutRows = origOwnCut
 	e.update()
-	eq(e.strip or 0, 0, "strip resets to 0 when thank-yous are cleared")
-	eq(e.cue and e.cue:IsShown() or false, false, "More below cue hides when content fits")
+	w:advance(1)
+	eq(e.scroll.max or 0, 0, "nothing to scroll when thank-yous are cleared")
+	eq(e.column.cueLabel:IsVisible(), false, "More below cue hides when content fits")
 
 	T.clean(w)
 end)

@@ -2,6 +2,7 @@ local T = ...
 -- Round 31 group G (HUNT-91): Home with nobody listed and a saved usual place: "Why can't I see
 -- anyone?" must not sit on the "Your usual: ..." line, and that line must not be cut off.
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
+local parts = assert(loadfile(H.root .. "/tests/v3_home/parts.lua"))(H) -- (3.0.0: the parts by their old names)
 
 local function homeNobody()
 	local w = T.newWorld()
@@ -29,15 +30,16 @@ end
 
 test("r31 G HUNT-91: the usual line and 'Why can't I see anyone?' do not overlap, and the line is whole", function()
 	local w, r, W, s = homeNobody()
-	local note = s.usualNote
+	local e = parts(r.env)(s)
 	-- (word rule) the usual line no longer shows while nobody is listed: the empty screen's own controls carry the usual place
-	ok(not H.visible(note), "no usual line while nobody is listed")
-	ok(H.visible(s.empty.watch), "the bell for the usual place shows")
-	ok(H.visible(s.empty.more), "the More link shows under the main button")
-	ok(s.empty.watch:GetBottom() >= s.empty.more:GetTop(), "the main button sits above the More link")
+	eq(#r:findText("Your usual"), 0, "no usual line while nobody is listed")
+	ok(H.visible(e.watch), "the bell for the usual place shows")
+	ok(H.visible(e.more), "the More link shows under the main button")
+	ok(e.more:GetBottom() >= e.watch:GetTop(), "the main button sits at the page's foot, under the More link (3.0.0)")
+	ok(e.line:GetBottom() >= e.more:GetTop(), "and the line over it does not reach the link")
 	if W.UI.EndCoach then W.UI.EndCoach(); w:advance(0.5) end
-	r:clickOn(s.empty.more)
+	r:clickOn(e.more)
 	w:advance(0.5)
-	ok(H.visible(s.empty.why), "Why can't I see anyone? shows under More")
+	ok(H.visible(e.why), "Why can't I see anyone? shows under More")
 	T.clean(w)
 end)

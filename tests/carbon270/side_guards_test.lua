@@ -103,7 +103,7 @@ test("side guards: an other-side town typed whole shows nothing, never a zone th
 end)
 
 -- A wish saved by 2.6.5 for the other side's town (any town was allowed then): at login it must cause no error and no stuck
--- row: it shows like any wish, comes down with "Take down" and ends by time; and the pin button's refusal is a toast, never silent.
+-- row: it shows like any wish, comes down with "Remove" and ends by time; and the pin button's refusal is a toast, never silent.
 test("side guards: a wish saved for the other side's town by an older version ends cleanly", function()
 	local w, r = rider("Horde")
 	local W, UI = r.W, r.W.UI
@@ -115,7 +115,7 @@ test("side guards: a wish saved for the other side's town by an older version en
 	eq(#w.errors, 0, "login with the old wish: " .. table.concat(w.errors, "; "))
 	local mine = UI.BountyMine()
 	ok(mine and mine.place == "Ironforge", "the old wish shows as her wish")
-	-- "Take down" works (no stuck row)
+	-- "Remove" works (no stuck row)
 	eq(UI.CancelBounty(), true, "the old wish comes down")
 	w:advance(1)
 	eq(UI.BountyMine(), nil, "no wish left")

@@ -1,4 +1,4 @@
--- (2.9.3) GOOGLE-REQUEST-COVERED: "One moment - click Request again" on the first click, with /wuber status saying:
+-- (2.9.3) GOOGLE-REQUEST-COVERED: "One moment - click again" on the first click, with /wuber status saying:
 --   "Request button: ready. Last missed click: covered WuberFrame > Button."
 -- Root causes proved here before fixing Wuber/UI/Secure.lua and Wuber/UI/Window.lua:
 --   1. WuberFrame:SetToplevel(true) raises WuberFrame (and its subtree, including the Request pill) on Raise / Show /
@@ -9,18 +9,27 @@
 --      hardcoded "FULLSCREEN_DIALOG" without checking pill's / top-level ancestor's strata and level, and clamped at
 --      10000 where a tie loses to the raised pill.
 --   3. Missing re-sync hooks on window raise (win:Raise, OnShow, OnMouseDown, GLOBAL_MOUSE_DOWN), SETTINGS (theme /
---      Glass / scale / height), popup close (Weekly, WhatsNew, HourCard, ThemeTestFrame, Decide, Raincheck), floating
+--      Glass / scale / height), popup close (Weekly, HourCard, ThemeTestFrame, Decide, Send feedback), floating
 --      bar / second window shown (WuberDriveMini, WuberCrewOffer), and Request pill OnEnter (out of combat).
 --   4. UI.RequestButtonState only checked win:GetFrameStrata() == b:GetFrameStrata() instead of comparing strata rank
 --      against pill and pill's top-level ancestor (so a higher strata missed "covered").
 local T = ...
 local H, test, ok, eq = T.H, T.test, T.ok, T.eq
+local P = dofile(T.dir .. "/lib/player.lua")(T) -- what the player sees and presses
 local AKEY = "anita lift"
-local AGAIN = "One moment - click Request again"
+local AGAIN = "One moment - click again"
 
 local function offsetUIParent(c, ox, oy)
 	local s = H.state[c.env.UIParent]
 	s.ox, s.oy = ox, oy or 0
+end
+
+-- a click on a bare part of the window, at its left edge (3.0.0: in the middle of a driver's page stands "Block driver")
+local function clickBare(r, win)
+	local at = H.rect(win)
+	local f = r:clickAt(at.l + 4, at.b + at.h / 2)
+	ok(f and not (f.IsObjectType and f:IsObjectType("Button")), "the click lands on the window, on no button")
+	ok(not r.W.HiddenByMe(AKEY), "and the driver is not blocked by it")
 end
 
 local function setup(prep)
@@ -48,7 +57,7 @@ end
 
 local function assertFirstClickBooks(w, r, toasts, label)
 	local b = r.env.WuberRequestButton
-	local pill = r.W.UI.state.screens.confirm.request
+	local pill = P.request(r)
 	ok(b and b:IsShown(), label .. ": WuberRequestButton is shown")
 	eq(b:GetParent(), r.env.UIParent, label .. ": overlay stays parented to UIParent")
 	local st0, why0 = r.W.UI.RequestButtonState()
@@ -124,7 +133,7 @@ test("request_covered 2.9.3 proof: WuberFrame clamped at level 10000 in FULLSCRE
 	ui.strata = "FULLSCREEN_DIALOG"
 	r.W.UI.SyncSecure()
 	local b = r.env.WuberRequestButton
-	local pill = ui.screens.confirm.request
+	local pill = P.request(r)
 	ok(H.STRATA_RANK(b:GetFrameStrata()) > H.STRATA_RANK(pill:GetFrameStrata()),
 		"overlay escalates above FULLSCREEN_DIALOG when window is at 10000 (" .. b:GetFrameStrata() .. " vs " .. pill:GetFrameStrata() .. ")")
 	assertFirstClickBooks(w, r, toasts, "win at FULLSCREEN_DIALOG/10000")
@@ -193,7 +202,7 @@ test("request_covered 2.9.3 trigger 1a: clicking WuberFrame (SetToplevel) with W
 	local ui = r.W.UI.state
 	eq(ui.win:GetFrameStrata(), "FULLSCREEN_DIALOG", "window lifted over WorldMapFrame")
 	-- Click WuberFrame background (triggers SetToplevel) and also click a child frame
-	r:clickOn(ui.win)
+	clickBare(r, ui.win)
 	assertFirstClickBooks(w, r, toasts, "after clicking WuberFrame with WorldMapFrame open")
 	T.clean(w)
 end)
@@ -207,7 +216,7 @@ test("request_covered 2.9.3 trigger 1b: clicking WuberFrame with overOptions and
 	w:advance(0.2)
 	eq(ui.win:GetFrameStrata(), "FULLSCREEN_DIALOG", "window in FULLSCREEN_DIALOG")
 	ui.win:Raise()
-	r:clickOn(ui.win)
+	clickBare(r, ui.win)
 	assertFirstClickBooks(w, r, toasts, "overOptions + overPaused + click + Raise")
 	T.clean(w)
 end)
@@ -237,7 +246,7 @@ test("request_covered 2.9.3 trigger 3: switching tabs (Ride -> Trips -> Ride) ke
 	r.W.UI.SelectTab("Trips")
 	w:advance(0.3)
 	r.W.UI.SelectTab("Ride")
-	w:advance(0.3)
+	w:advance(0.5) -- (3.0.0: Request takes no click in its first 0.4 s on the screen)
 	r.W.UI.state.win:Raise()
 	assertFirstClickBooks(w, r, toasts, "after switching Ride -> Trips -> Ride")
 	T.clean(w)
@@ -260,7 +269,7 @@ test("request_covered 2.9.3 trigger 4: changing size, scale, theme, and Glass ke
 	T.clean(w)
 end)
 
--- (5) A popup closed (Bug sheet hides overlays while open, restores on close; Weekly/News/Hour/ThemeTest/Decide/Raincheck)
+-- (5) A popup closed (Bug sheet hides overlays while open, restores on close; Weekly/Hour/ThemeTest/Decide/Send feedback)
 test("request_covered 2.9.3 trigger 5: closing Bug sheet and standalone popups keeps Request on top", function()
 	local w, r, _, toasts = setup()
 	local ui = r.W.UI.state
@@ -274,19 +283,10 @@ test("request_covered 2.9.3 trigger 5: closing Bug sheet and standalone popups k
 	-- Also cycle optional popups if constructed
 	for _, fn in ipairs({
 		function()
-			local news = r.W.Mod("UI.WhatsNew")
-			if news and news.Card then
-				local c = news.Card()
-				c:Show()
-				c:Hide()
-			end
-		end,
-		function()
 			local wk = r.W.Mod("UI.Weekly")
-			if wk and wk.Card then
-				local c = wk.Card()
-				c:Show()
-				c:Hide()
+			if wk and wk.Show then
+				ok(wk.Show("this"), "the week's card opened")
+				wk.Hide()
 			end
 		end,
 	}) do
@@ -297,19 +297,17 @@ test("request_covered 2.9.3 trigger 5: closing Bug sheet and standalone popups k
 	T.clean(w)
 end)
 
-test("request_covered 2.9.3 trigger 5b: Raincheck modal sheet hides overlays while open and restores on close", function()
+test("request_covered 2.9.3 trigger 5b: Send feedback modal sheet hides overlays while open and restores on close", function()
 	local w, r, _, toasts = setup()
-	r.W.Raincheck.Mine = function()
-		return { { id = "rc293", state = "offered", driver = "Anita Lift", cover = 5000, expires = os.time() + 6 * 86400 } }
-	end
 	raiseWinFullscreen(r, w)
-	local f = r.W.UI.RaincheckOffer()
+	r.W.UI.Bug.OpenFeedback()
+	local f = r.W.UI.Bug.feedbackFrame
 	w:advance(0.3)
-	ok(f and H.visible(f), "raincheck sheet shown")
-	ok(not r.env.WuberRequestButton:IsShown(), "overlay hidden while Raincheck modal sheet is up")
+	ok(f and H.visible(f), "feedback sheet shown")
+	ok(not r.env.WuberRequestButton:IsShown(), "overlay hidden while the feedback sheet is up")
 	f:Close()
 	w:advance(0.5)
-	assertFirstClickBooks(w, r, toasts, "after Raincheck modal sheet closed")
+	assertFirstClickBooks(w, r, toasts, "after the feedback sheet closed")
 	T.clean(w)
 end)
 
@@ -394,11 +392,9 @@ test("request_covered 2.9.3 overlays: Home Where to? (Book a place) stays on top
 	w:advance(2.5)
 	if r.W.UI.state.splashing and r.W.UI.EndSplash then r.W.UI.EndSplash() end
 	r.W.UI.RefreshNow()
-	local hs = r.W.UI.state.screens.home
-	local go = hs and hs.where and hs.where.go
-	ok(go and H.visible(go), ("Where to? Summon me button visible (screen=%s adv=%s book=%s where=%s go=%s vis=%s)"):format(
-		tostring(r.W.UI.state.screen), tostring(r.W.Advanced()), tostring(r.W.Booking.ON),
-		tostring(hs and hs.where and hs.where:IsShown()), tostring(go ~= nil), tostring(go and go:IsVisible())))
+	local go = P.request(r)
+	ok(H.visible(go), ("Where to? Summon me button visible (screen=%s adv=%s book=%s)"):format(
+		tostring(r.W.UI.state.screen), tostring(r.W.Advanced()), tostring(r.W.Booking.ON)))
 	raiseWinFullscreen(r, w)
 	assertOverlayAbove(r, "WuberRequestButton", go, "Home Where to?")
 	r:clickOn(go)
@@ -420,7 +416,7 @@ test("request_covered 2.9.3 overlays: Confirm place booking card and standalone 
 	w:advance(2.5)
 	if r.W.UI.state.splashing and r.W.UI.EndSplash then r.W.UI.EndSplash() end
 	r.W.UI.RefreshNow()
-	local pill = r.W.UI.state.screens.confirm.request
+	local pill = P.request(r)
 	raiseWinFullscreen(r, w)
 	assertOverlayAbove(r, "WuberRequestButton", pill, "Confirm place mode")
 	r:clickOn(pill)
@@ -457,7 +453,7 @@ test("request_covered 2.9.3 overlays: standalone ArmPlaceRequest card lifted to 
 	summon:SetPoint("CENTER", card, "CENTER", 0, 0)
 	summon:Show()
 	r.W.UI.ArmPlaceRequest(summon, "Ratchet")
-	w:advance(0.2)
+	w:advance(0.5) -- (3.0.0: Request takes no click in its first 0.4 s on the screen)
 	assertOverlayAbove(r, "WuberRequestButton", summon, "standalone TOOLTIP ArmPlaceRequest card")
 	r:clickOn(summon)
 	local bs2 = r.W.Booking.State()
@@ -474,9 +470,8 @@ test("request_covered 2.9.3 overlays: Cancel button stays on top after FULLSCREE
 	T.requestVia(r, AKEY)
 	w:advance(1.5)
 	r.W.UI.RefreshNow()
-	local scr = r.W.UI.state.screens[r.W.UI.state.screen]
-	local cancel = scr and scr.cancel
-	ok(cancel and H.visible(cancel), "Cancel pill visible on " .. tostring(r.W.UI.state.screen) .. " screen")
+	local cancel = P.cancel(r)
+	ok(H.visible(cancel), "Cancel pill visible on " .. tostring(r.W.UI.state.screen) .. " screen")
 	raiseWinFullscreen(r, w)
 	assertOverlayAbove(r, "WuberCancelButton", cancel, "Cancel on finding")
 	r:clickOn(cancel)
@@ -497,16 +492,15 @@ test("request_covered 2.9.3 overlays: Go and Advert buttons stay on top after FU
 	w:advance(1)
 	W.UI.SelectTab("Drive")
 	w:advance(1.5)
-	local v = W.Driver.ui and W.Driver.ui.console
-	ok(v and v.open and H.visible(v.open), "Drive Go/Open pill visible")
+	ok(H.visible(P.go(d)), "Drive Go/Open pill visible")
 	raiseWinFullscreen(d, w)
-	assertOverlayAbove(d, "WuberGoButton", v.open, "Drive Go button")
+	assertOverlayAbove(d, "WuberGoButton", P.go(d), "Drive Go button")
 	-- Now go online and verify Advert overlay
 	W.Driver.SetOnline(true)
 	w:advance(1.5)
-	ok(v.advert and H.visible(v.advert), "Drive Advert pill visible")
+	ok(H.visible(P.advert(d)), "Drive Advert pill visible")
 	d.W.UI.state.win:Raise()
-	assertOverlayAbove(d, "WuberAdvertButton", v.advert, "Drive Advert button")
+	assertOverlayAbove(d, "WuberAdvertButton", P.advert(d), "Drive Advert button")
 	T.clean(w)
 end)
 
@@ -533,6 +527,7 @@ end)
 test("request_covered 2.9.3 overlays: Heard button stays on top after FULLSCREEN_DIALOG raise", function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR)
+	r.W.db.coach = true -- (the first-open guide was read: its card lies over this button, and since 3.0.0 no invisible one lies under it)
 	T.settle(w)
 	r.W.UI.Show("home")
 	w:advance(2.5)
@@ -598,6 +593,7 @@ end)
 test("request_covered 2.9.3 overlays: EatsAdvert and EatsTarget stay on top after FULLSCREEN_DIALOG raise", function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR)
+	r.W.db.coach = true -- (the first-open guide was read: its card lies over these buttons, and since 3.0.0 none of theirs lies under it)
 	T.settle(w)
 	r.W.UI.Show("home")
 	w:advance(2.5)
@@ -693,7 +689,7 @@ test("request_covered 2.9.3 ellesmere: FULLSCREEN_DIALOG level 200+ SetToplevel 
 	setEllesmereScale(r, 0.7111111111)
 	raiseWinFullscreen(r, w)
 	r:clickOn(bags)
-	r:clickOn(r.W.UI.state.win)
+	clickBare(r, r.W.UI.state.win)
 	assertFirstClickBooks(w, r, toasts, "after EUI_Bags/Bank + WuberFrame SetToplevel raise + SetScale")
 	bags:Hide()
 	bank:Hide()
@@ -721,7 +717,7 @@ end)
 test("request_covered 2.9.3 lifted (b-hhigh): RequestButtonState catches top-right size drift as off", function()
 	local w, r = setup()
 	local b = r.env.WuberRequestButton
-	local pill = r.W.UI.state.screens.confirm.request
+	local pill = P.request(r)
 	b:SetSize((pill:GetWidth() or 100) + 20, pill:GetHeight() or 30)
 	local state, why = r.W.UI.RequestButtonState()
 	eq(state, "off", "RequestButtonState reports off when right edge drifts by 20px")
@@ -751,7 +747,7 @@ end)
 test("request_covered 2.9.3 lifted (b-hhigh): hookPillEnter resyncs on exposed pill hover without firing during overlay forwarding", function()
 	local w, r = setup()
 	local b = r.env.WuberRequestButton
-	local pill = r.W.UI.state.screens.confirm.request
+	local pill = P.request(r)
 	-- Lower overlay so pill is exposed, then trigger pill OnEnter directly
 	b:SetFrameStrata("LOW")
 	b:SetFrameLevel(1)
@@ -801,7 +797,7 @@ test("request_covered 2.9.3 worldmap: WorldMapFrame open (DIALOG/FULLSCREEN/HIGH
 		r.env.UIParent:SetScale(0.5333333333)
 		w:advance(0.1)
 		local win = r.W.UI.state.win
-		r:clickOn(win) -- SetToplevel raise with map open + EllesmereUI scale
+		clickBare(r, win) -- SetToplevel raise with map open + EllesmereUI scale
 		w:advance(0.05)
 		assertFirstClickBooks(w, r, toasts, "WorldMapFrame open (" .. strata .. ") + EllesmereUI scale")
 		T.clean(w)
@@ -816,7 +812,7 @@ test("request_covered 2.9.3 worldmap: WorldMapFrame closed + EllesmereUI scale +
 	r.env.UIParent:SetScale(0.5333333333)
 	w:advance(0.1)
 	local win = r.W.UI.state.win
-	r:clickOn(win)
+	clickBare(r, win)
 	w:advance(0.05)
 	assertFirstClickBooks(w, r, toasts, "WorldMapFrame closed + EllesmereUI scale")
 	T.clean(w)

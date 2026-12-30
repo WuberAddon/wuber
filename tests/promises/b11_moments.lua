@@ -187,38 +187,6 @@ return function(Hunt)
 	}
 
 	Hunt.promise{
-		id = "b11moments.raincheck_offer_waits_for_combat",
-		area = "Moments",
-		text = "UI.RaincheckOffer holds while in combat and opens once combat ends.",
-		source = "Wuber/UI/Moments.lua:450-580",
-		kind = "scenario",
-		needs = { phone = "closed" },
-		when = function(sit) return sit.combat ~= "before" end,
-		check = function(ctx)
-			local R = ctx.W.Raincheck
-			if not (R and type(R.Pending) == "function") then ctx:na("no W.Raincheck.Pending") end
-			ctx:advance(16)
-			if not ctx.W.UI.MayOpen("raincheck") then ctx:na("MayOpen blocked before combat") end
-			local origPending = R.Pending
-			R.Pending = function() return { { id = "rc-test-1", driver = "Mia-Realm", cover = 5000, expires = 9999999999 } } end
-			ctx.me.player.combat = true
-			local shownInCombat = ctx.W.UI.RaincheckOffer()
-			if shownInCombat then
-				R.Pending = origPending
-				ctx:fail("Raincheck offer card showed during combat.", "")
-			end
-			ctx.me.player.combat = false
-			ctx.me:fire("PLAYER_REGEN_ENABLED")
-			ctx:advance(1.5)
-			R.Pending = origPending
-			local rc = ctx.W.UI.state.rcOffer
-			if not (rc and rc:IsShown()) then
-				ctx:fail("Raincheck offer card did not show after combat.", "")
-			end
-		end,
-	}
-
-	Hunt.promise{
 		id = "b11moments.ride_accepted_shows_toast",
 		area = "Moments",
 		text = "Moving a ride to accepted shows a toast with the driver and destination.",

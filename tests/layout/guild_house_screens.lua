@@ -4,7 +4,8 @@
 --   pay_guild         landed on a guild ride: the pay card says nothing is owed, no tip keys, BALLER MODE still there
 --   pay_guild_baller  the same with BALLER MODE on: +5g is all there is to type
 --   tracker_guild     the ride screen on a guild ride before landing: no fare in the driver row's slot
---   console_guild     the driver console with a landed guild rider: "Guildie: on the house"
+--   console_guild     the driver console with a landed guild rider: "Guildie: on the house", and (3.0.0) one who did not book: the
+--                     note "Guildie: free with Wuber"
 --   trips_guild       Trips with the newest trip a guild ride: "On the house"
 --   settings_guild_seen  Settings, Driving: "What riders see about you" with its guild line, the setting on
 -- Installed by tests/layout/extra_screens.lua, so each works alone (--screen pay_guild) and in a sweep; its words are
@@ -41,9 +42,11 @@ function X.install(L, W)
 			local s = screen(w, "confirm")
 			local price = type(s) == "table" and s.card and s.card.price
 			if not price then return "no confirm card" end
-			if (price:GetText() or "") ~= "" then return "the card's price reads: " .. tostring(price:GetText()) end
-			if not (s.note and s.note:GetText() == w.L["On the house (guild): nothing to pay, no trade."]) then
-				return "the pay line reads: " .. tostring(s.note and s.note:GetText())
+			if price:GetText() ~= w.L["On the house"] then -- (3.0.0: said where the fare stands)
+				return "the card's price reads: " .. tostring(price:GetText())
+			end
+			if not (s.pay and s.pay:IsVisible() and s.pay.text:GetText() == w.L["On the house (guild): nothing to pay, no trade."]) then
+				return "the pay line reads: " .. tostring(s.pay and s.pay.text:GetText())
 			end
 			return true
 		end })
@@ -64,7 +67,7 @@ function X.install(L, W)
 				if type(w.UI.Refresh) == "function" then w.UI.Refresh(true) end
 				local s = screen(w, "found")
 				local price = type(s) == "table" and s.card and s.card.price
-				if price and (price:GetText() or "") ~= "" then
+				if price and (price:GetText() or ""):find("%d") then
 					return "the driver row's fare reads: " .. tostring(price:GetText())
 				end
 				return true
@@ -107,9 +110,15 @@ function X.install(L, W)
 				if type(c) ~= "table" then return "no landed demo rider" end
 				shotStub(c, "gifted", true)
 				shotStub(c, "guildHouse", true)
+				local note = w.L["Guildie: free with Wuber"]
+				local other
+				for _, o in pairs(cs) do if o ~= c and o.state == "joined" and not o.crewRide and (not other or o.key < other.key) then other = o end end
+				if not other then return "no demo rider who is ready to summon" end
+				shotStub(w.Drive, "GuildHouseHint", function(x) return x == other and note or nil end)
 				local D = w.Driver
 				if type(D) == "table" and type(D.RefreshNow) == "function" then D.RefreshNow() elseif type(D) == "table" and type(D.Refresh) == "function" then D.Refresh(true) end
 				if drawn(w.L["Guildie: on the house"]) == false then return "no \"Guildie: on the house\" on the console" end
+				if drawn(note) == false then return "no \"Guildie: free with Wuber\" on the console" end
 				return true
 			end })
 		added[#added + 1] = "console_guild"
@@ -139,26 +148,14 @@ function X.install(L, W)
 		for i, s in ipairs(L.PHOTO_SCREENS) do at[s.id] = i end
 	end
 
-	-- a text drawn anywhere under the screen as part of a longer one (a row's description joins its sentences)
-	local function drawnPart(text)
-		local root = rawget(_G, "UIParent")
-		if type(root) ~= "table" or type(root.GetChildren) ~= "function" then return nil end
-		local seen = {}
-		local function walk(f, depth)
-			if depth > 30 or seen[f] then return false end
-			seen[f] = true
-			if type(f.GetRegions) == "function" then
-				for _, r in ipairs({ f:GetRegions() }) do
-					local t = type(r.GetText) == "function" and r:GetText()
-					if type(t) == "string" and t:find(text, 1, true) and (type(r.IsVisible) ~= "function" or r:IsVisible()) then return true end
-				end
-			end
-			if type(f.GetChildren) == "function" then
-				for _, ch in ipairs({ f:GetChildren() }) do if walk(ch, depth + 1) then return true end end
-			end
-			return false
+	-- a text in the tooltip of the row "What riders see about you" (3.0.0: the row says it in short, its tooltip in full)
+	local function saidInTip(w, text)
+		local st = w.UI.settings
+		for _, r in ipairs(type(st) == "table" and type(st.rows) == "table" and st.rows or {}) do
+			local tip = type(r.wuberTip) == "table" and r.wuberTip.text
+			if type(tip) == "string" and tip:find(text, 1, true) then return true end
 		end
-		return walk(root, 0)
+		return false
 	end
 	-- Settings, Driving: the privacy block "What riders see about you" with the setting on; its guild line (the beacon's
 	-- guild flag, D field 31) is drawn as the block's last sentence, so the text fit pass measures it in every language
@@ -177,8 +174,8 @@ function X.install(L, W)
 				if not okp then P = nil end
 				r = L.PhotoOpenSetting(w.UI, P, w.L["What riders see about you"])
 				if r ~= true then return r end
-				local line = w.L["While you are open with \"Guild rides on the house\" on, every Wuber user on your realm and faction can also see that rides with you are on the house for your guild."]
-				if drawnPart(line) == false then return "the guild line is not in the privacy block" end
+				local line = w.L["While you are open with \"Guild rides on the house\" on, every Wuber user on your realm and faction can also see that guildies who book you with Wuber ride free."]
+				if not saidInTip(w, line) then return "the guild line is not in the row's tooltip" end
 				return true
 			end }
 		if at.settings_invite then
@@ -201,16 +198,18 @@ function X.install(L, W)
 			if type(w.UI.Refresh) == "function" then w.UI.Refresh(true) end
 			local s = screen(w, "found")
 			if type(s) ~= "table" then return "no ride screen" end
-			if not (s.pay and s.pay:IsShown()) then return "the pay card is not up" end
+			if not (s.data and s.data.pay) then return "the pay page is not up" end
 			if not (s.ballerBtn and s.ballerBtn:IsShown()) then return "BALLER MODE is not offered" end
 			for _, b in ipairs(s.tipKeys or {}) do
 				if b:IsShown() then return "a tip key shows on a ride with no fare" end
 			end
-			local sub = s.pay.sub and s.pay.sub:GetText() or ""
-			if not sub:find(w.L["On the house (guild)"], 1, true) then return "the pay card's line reads: " .. sub end
-			local big = s.pay.big and s.pay.big:GetText()
+			local sub = s.payLine and s.payLine:GetText() or ""
+			if not baller then sub = s.card.note:IsShown() and s.card.note:GetText() or "" end -- (with no tip the words stand under the sum)
+			if not sub:find(w.L["On the house (guild)"], 1, true) then return "the pay page's line reads: " .. sub end
+			local sum = baller and s.card.big or s.card.price
+			local big = sum:IsShown() and sum:GetText()
 			local wantBig = baller and w.Money(w.BALLER_TIP or 50000) or w.L["Nothing to pay"]
-			if big ~= wantBig then return "the pay card's amount reads: " .. tostring(big) end
+			if big ~= wantBig then return "the pay page's amount reads: " .. tostring(big) end
 			return true
 		end }
 	end

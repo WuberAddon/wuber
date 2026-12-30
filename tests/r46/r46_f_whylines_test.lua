@@ -1,33 +1,6 @@
--- Round 46 f: REV-r28-3 and REV-r28-4, the /wuber why lines for the login tip after a /reload and for "Your usual".
+-- Round 46 f: REV-r28-4, the /wuber why lines for "Your usual". (REV-r28-3, the lines for the login tip, went with that tip in 3.0.0.)
 local T = ...
-local test, eq, ok, H = T.test, T.eq, T.ok, T.H
-
-test("r46 f: /wuber why after a /reload with no tip shown says a tip shows at login, not after a /reload", function()
-	local w = T.newWorld()
-	local c = T.rider(w, T.TESTCHAR, { saved = { Wuber = { coach = true } } })
-	w:advance(2)
-	c.W.UI.Toggle(true) w:advance(5)
-	local Tips = c.W.Mod("UI.Tips")
-	ok(Tips.state.current ~= nil, "control: a tip showed in the first session")
-	Tips.Card().close:Click() w:advance(1)
-	local c2 = w:reload(c)
-	w:advance(2)
-	local Tips2 = c2.W.Mod("UI.Tips")
-	eq(Tips2.Why(), "Login tip: one shows when you log in, not again after a /reload. /wuber tips shows one now.", "reload line")
-	T.clean(w)
-end)
-
-test("r46 f: /wuber why keeps 'already shown this login' when a tip really was shown this login", function()
-	local w = T.newWorld()
-	local c = T.rider(w, T.TESTCHAR, { saved = { Wuber = { coach = true } } })
-	w:advance(2)
-	c.W.UI.Toggle(true) w:advance(5)
-	local Tips = c.W.Mod("UI.Tips")
-	ok(Tips.state.current ~= nil, "a tip showed")
-	Tips.Card().close:Click() w:advance(1)
-	eq(Tips.Why(), "Login tip: already shown this login. /wuber tips shows it again.", "shown line")
-	T.clean(w)
-end)
+local test, eq = T.test, T.eq
 
 local function usualWorld(mutate)
 	local w = T.newWorld()

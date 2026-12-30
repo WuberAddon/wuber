@@ -161,11 +161,10 @@ test("r31 b console: on Earnings the floating button never covers the Me | Crew 
 		w:advance(1)
 		local before = pos and rectK(env, env.WuberDriveButton) or nil
 		local placed = pos and true or false
+		W.Drive.Crew = function() return { { name = "Anita Lift", key = W.myKey, me = true }, { name = "Bea Jones", key = "bea jones" } } end
 		openOn(w, W, "earnings")
 		local s = W.Mod("UI.Driver.Screens").st.screens.earnings
 		ok(s and s.who, "control: the Me | Crew switch")
-		-- the switch shows only with crew mates; its place is what counts here
-		s.who:Show()
 		local tag = "place " .. i .. ": "
 		local b = rectK(env, env.WuberDriveButton)
 		-- (round 244) where the button alone sits is no longer fixed to a screen corner: it goes where it covers no clickable control

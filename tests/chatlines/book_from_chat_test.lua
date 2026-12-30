@@ -109,13 +109,13 @@ test("book from chat: unconfirmed, heard seller, Wuber Eats, paused, hidden, sel
 	-- Other chat event kind (whisper, guild, party): filter not registered and direct call leaves untouched
 	eq(#(r.chatFilters.CHAT_MSG_WHISPER or {}), 0, "no whisper filter added")
 	local _, outWhisper = r.W.BookChatFilter(nil, "CHAT_MSG_WHISPER", line, T.ANITA)
-	eq(outWhisper, line, "whisper event left untouched")
+	eq(outWhisper, nil, "whisper event: nothing given back, the game keeps its line")
 	local _, outGuild = r.W.BookChatFilter(nil, "CHAT_MSG_GUILD", line, T.ANITA)
-	eq(outGuild, line, "guild event left untouched")
+	eq(outGuild, nil, "guild event: nothing given back, the game keeps its line")
 
 	-- Our own hidden Wuber channel
 	local _, outOwnChan = r.W.BookChatFilter(nil, "CHAT_MSG_CHANNEL", line, T.ANITA, "", "4. " .. r.W.CHANNEL, "", "", 0, 4, r.W.CHANNEL)
-	eq(outOwnChan, line, "our own Wuber channel left untouched")
+	eq(outOwnChan, nil, "our own Wuber channel: nothing given back, the game keeps its line")
 
 	-- Paused driver
 	r.W.drivers[key].state = "paused"
@@ -146,15 +146,15 @@ test("book from chat: secret values pass through untouched with no string calls 
 	-- Secret message text
 	local h1, t1, s1 = filterFn(nil, "CHAT_MSG_CHANNEL", H.SECRET, T.ANITA, "", "2. Trade - City", "", "", 0, 2, "Trade")
 	eq(h1, false, "secret text not hidden")
-	ok(rawequal(t1, H.SECRET), "secret text returned untouched")
-	eq(s1, T.ANITA, "sender preserved on secret text")
+	eq(t1, nil, "secret text: nothing given back, the game keeps its line")
+	eq(s1, nil, "... nor the sender")
 
 	-- Secret sender
 	local line = "[Wuber] Selling summons to Undercity, 50s."
 	local h2, t2, s2 = filterFn(nil, "CHAT_MSG_CHANNEL", line, H.SECRET, "", "2. Trade - City", "", "", 0, 2, "Trade")
 	eq(h2, false, "secret sender not hidden")
-	eq(t2, line, "line untouched when sender is secret")
-	ok(rawequal(s2, H.SECRET), "secret sender returned untouched")
+	eq(t2, nil, "secret sender: nothing given back, the game keeps its line")
+	eq(s2, nil, "... nor the sender")
 
 	-- Secret channel name/base with confirmed open driver
 	local h3, t3 = filterFn(nil, "CHAT_MSG_CHANNEL", line, T.ANITA, "", H.SECRET, "", "", 0, 2, H.SECRET)

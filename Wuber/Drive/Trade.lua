@@ -1,9 +1,9 @@
 -- Module: Drive.Trade
 -- Purpose: Reading payment in the trade window (was Drive_Trade.lua).
--- API: W.Drive, DR.trade, DR.TradeUpdate, DR.TradeDone, DR.PumpTrade, DR.Settle, DR.SettleShort
+-- API: W.Drive, DR.trade, DR.TradeUpdate, DR.TradeDone, DR.JustTraded, DR.TradeWith, DR.TradePaying, DR.GiftTrade (3.0.0), DR.FareTold (3.0.0), DR.PumpTrade, DR.Settle, DR.SettleShort
 -- Internals: (none)
 -- Uses: (none)
--- Later: (none)
+-- Later: Drive.Queue (DR.PaidRow, DR.LeftOwing), Drive.Net (DR.NetGiftAgain)
 -- Events: listens On PLAYER_LOGIN, On PLAYER_LOGOUT, On TRADE_SHOW, On TRADE_MONEY_CHANGED,
 --   On PLAYER_TRADE_MONEY, On TRADE_TARGET_ITEM_CHANGED, On TRADE_PLAYER_ITEM_CHANGED, On TRADE_UPDATE,
 --   On TRADE_ACCEPT_UPDATE, On TRADE_CLOSED, On TRADE_REQUEST_CANCEL, On UI_INFO_MESSAGE,
@@ -27,6 +27,7 @@ local DR = W.Drive
 
 local plain, num, str = W.Plain, W.Num, W.Str
 
+DR.TRADE_REST = 2 -- (3.0.0) s after a rider's trade window has closed: a click meant for the trade opens or resumes nothing (Drive.Plan)
 DR.trade = nil -- the open trade: { name, key, money, due, ready, giving, mine, theirs, start, at, ours (Wuber asked for it, DR.PumpTrade) }
 local savedTrade
 local asked -- { key, at, came }: the rider DR.PumpTrade opened a trade with a moment ago; came: its window did open
@@ -108,8 +109,17 @@ local function resolve(name)
 	return W.Key(name)
 end
 
--- Raid summons are free: no trade is read while a raid runs (DR.Mode "raid").
+-- Raid summons are free: no trade is read while a raid runs (DR.Mode "raid"), but for (3.0.0) a rider from before it whose ride
+-- is not over, or who left a moment ago and still owes: their gold is the fare.
 local function raidMode() return call("Mode") == "raid" end
+local function noFare(key)
+	if not raidMode() then return false end
+	local c = call("PaidRow", customer(key), key) or call("LeftOwing", key)
+	return not c or c.state == "lead" or c.walked or DR.Rank(c.state) < DR.Rank("joined") or DR.Rank(c.state) >= DR.Rank("paid")
+end
+
+local opening = false -- the trade window is just opening: nothing closes it before everybody has heard so
+local unread = false -- (3.0.0) the trade opened last is one that is not read (noFare): the game's lines about it are for no other trade
 
 -- "NPC" is the trade partner, and not somebody else's window ("NPC" is whoever the player deals with).
 local function withPlayer()
@@ -122,16 +132,18 @@ end
 -- Shared by TRADE_SHOW and late pick-up on the first trade event after a /reload mid-trade.
 local function openTradeRecord(late)
 	if not late then clearSavedTrade() end
-	if raidMode() then
-		if not late then DR.trade = nil end
+	-- (the game may say "closed" twice, the second a frame later, and an event of the trade that closed may still follow)
+	if late and not savedTrade and DR.lastTrade and now() - (DR.lastTrade.closedAt or -10) < 0.5 then return false end
+	local name = W.UnitName("NPC") -- the trade partner's unit token
+	if noFare(resolve(name)) then
+		if not late then DR.trade, unread = nil, true end
 		return false
 	end
-	local name = W.UnitName("NPC") -- the trade partner's unit token
 	if late and not (name and withPlayer()) then return false end
 	local key = resolve(name)
 	if asked and not late and (not key or key == asked.key) then asked.came = true end
 	local prev = late and savedTrade
-	savedTrade = nil
+	savedTrade, unread = nil, false
 	if prev and (not prev.key or not key or prev.key == key) then
 		DR.trade = {
 			name = name,
@@ -150,16 +162,25 @@ local function openTradeRecord(late)
 		DR.trade = { name = name, key = key, money = 0, due = 0, mine = 0, theirs = 0, start = purse(), at = now(), late = late or nil,
 			ours = (not late and asked and key and asked.key == key and now() - asked.at <= 3) or nil }
 	end
+	opening = true
+	-- (3.0.0) given a moment ago: their Wuber hears it before they put gold in, and this trade is closed. Given before: once more, they may
+	-- not have heard it
+	local c = customer(DR.trade.key)
+	if call("GiftSettle", c) ~= true then call("NetGiftAgain", c) end
+	opening = false
+	W.Log("trade.open", late and "seen-late" or DR.trade.ours and "wuber-asked" or "somebody-asked", DR.trade.key, tonumber(call("Due", customer(DR.trade.key))) or nil)
 	return true
 end
 
--- (2.9.29) The window opened before the game named the partner: asked again while it is open. A name that is there is never changed.
+-- (3.0.0) The window opened before the game named the partner: asked again while it is open. A name that is there is never changed.
 local function nameLate(t)
 	local name = W.UnitName("NPC")
 	local key = resolve(name)
 	if not key or not withPlayer() then return end
-	if raidMode() then DR.trade = nil return end
+	if noFare(key) then DR.trade, unread = nil, true return end
 	t.name, t.key = name, key
+	W.Log("trade.open", "named-late", key, tonumber(call("Due", customer(key))) or nil)
+	if call("GiftSettle", customer(key)) ~= true then call("NetGiftAgain", customer(key)) end -- (as when it opens named)
 end
 
 local function update()
@@ -170,6 +191,8 @@ local function update()
 	t.money = theirMoney() or 0
 	t.mine_money = myMoney()
 	t.giving = giving()
+	local Eats = W.Eats
+	if type(Eats) == "table" and type(Eats.IsOrderMage) == "function" and Eats.IsOrderMage(t.key) then t.food = true end
 	local c = customer(t.key)
 	if c then
 		t.due = tonumber(call("Due", c)) or 0
@@ -191,21 +214,31 @@ W.On("TRADE_TARGET_ITEM_CHANGED", update)
 W.On("TRADE_PLAYER_ITEM_CHANGED", update)
 W.On("TRADE_UPDATE", update)
 
+-- (3.0.0) The gold went to the Warlock whose summon this is, or to somebody at that Warlock's place: a trade is made side by side, so the
+-- rider has landed, though this window did not see it (a captain round the corner, or at another place of the crew).
+local function paidWhereTheyLand(c)
+	local by, lock = c.cashier, c.caster
+	if not (by and lock) or c.state ~= "summoning" and c.state ~= "waiting" then return false end
+	return by == lock or W.SamePlace(DR.PlaceOf(by), DR.PlaceOf(lock))
+end
+
 -- The fare counts as paid: nothing is short any more and the ride goes on to "paid".
 function DR.Settle(c, byHand)
 	c.short = nil
 	local rank = DR.Rank(c.state)
 	if rank >= DR.Rank("paid") then return end
 	-- 2.3.0: a 2.3.0 app rider in the group who paid by trade before arriving is
-	-- still summoned; "paid" once here (QueueTick), so a ride that fails first can earn a raincheck
-	-- 2.9.13: so is a rider without Wuber who pays the crew before their summon (a captain in the riders' town), also after one that failed
-	if not byHand and rank >= DR.Rank("joined") and rank < DR.Rank("arrived")
+	-- still summoned; "paid" once here (QueueTick)
+	-- 2.9.13: so is a rider without Wuber who pays the crew before they land (a captain in the riders' town), also (3.0.0) while the summon runs
+	if not byHand and rank >= DR.Rank("joined") and rank < DR.Rank("arrived") and not paidWhereTheyLand(c)
+		and not ((c.tries or 0) > 0 and DR.units[c.key] ~= nil and DR.ArrivedAt(c, DR.units[c.key])) -- (3.0.0: summoned, and here already)
 		and (W.VerAtLeast and W.VerAtLeast(c.wuberVer, "2.3.0")
-			or ((c.tries or 0) == 0 or c.state == "joined") and DR.units[c.key] ~= nil and not DR.ArrivedAt(c, DR.units[c.key])) then
+			or DR.units[c.key] ~= nil and not DR.ArrivedAt(c, DR.units[c.key])) then
 		c.prepaid, c.greeted = true, true -- (the greeting asks for the fare: they are not asked again)
 	else
 		if not c.guildCounted then DR.session.rides = DR.session.rides + 1 end -- (2.8.2) a guild ride counted when it landed
 		DR.SetState(c, "paid")
+		if c.thanked then c.doneAt = now() DR.SetState(c, "done") end -- (3.0.0) another window of the crew has thanked them already
 	end
 end
 
@@ -233,41 +266,124 @@ local function completed(t)
 	return t.complete == true or t.closedBoth == true
 end
 
-local function tradeDone(t)
-	if t.counted or not completed(t) then return end
+-- (3.0.0) DR.FareTold(): a toast with this payment in it stands on the screen (UI.Driver.Mini's, or GLOW UP's in FX.Moments), so the chat
+-- needs no line of its own. A toast that could not come (a cinematic, "Click the summoning portal" in its place) says nothing here: the
+-- line is printed then.
+local fareTold = false
+function DR.FareTold() fareTold = true end
+local function countPaid(name, amount)
+	fareTold = false
+	call("Do", "PAID", name, amount)
+	return fareTold
+end
+
+local tradeDone
+function tradeDone(t)
+	if t.counted or not completed(t) or t == DR.trade then return end -- (one that is still open is not paid yet)
 	local amount = (t.money or 0) - (t.mine_money or 0) -- change the driver gave back is not a payment
-	if amount <= 0 and (t.money or 0) <= 0 and t.start and t.closedAt and now() - t.closedAt <= FALLBACK_WINDOW then
-		-- the window closed before its last amount was read: what the purse gained
+	if amount <= 0 and (t.money or 0) <= 0 and t.start and t.closedAt and now() - t.closedAt <= FALLBACK_WINDOW and t == DR.lastTrade then
+		-- the window closed before its last amount was read: what the purse gained (once the next trade has closed too, that is its gold)
 		local m = purse()
 		if m and m > t.start then amount = m - t.start end
 	end
-	if amount <= 0 then return end -- (AUD-68) not counted yet: the 1 s timer or a later call may still read the purse
+	-- (3.0.0) gold went the other way: what they paid early may be handed back. The purse shows it a moment after the window has shut
+	-- (not the price of the food a Mage brought for my order)
+	if amount < 0 and t.key and not t.food and not call("IsCrewKey", t.key) then
+		local m = purse()
+		if m and t.start and m < t.start then
+			t.counted = true
+			call("GaveBack", t.key, -amount, true)
+		elseif not t.lookAgain then
+			t.lookAgain = true
+			W.After(1, function() tradeDone(t) end)
+		end
+		return
+	end
+	if amount <= 0 then -- (AUD-68) not counted yet: the 1 s timer or a later call may still read the purse
+		W.Log("pay.ignored", "no-gold-seen-in-the-trade", t.key)
+		if amount == 0 and not t.closedBoth and not t.lookAgain then -- (3.0.0) no such timer runs, and the purse is late now and then
+			t.lookAgain = true
+			W.After(0.7, function() tradeDone(t) end)
+		end
+		return
+	end
 	t.counted = true
-	if t.key and call("IsCrewKey", t.key) then return end -- gold moved inside the crew
+	if t.key and call("IsCrewKey", t.key) then W.Log("pay.ignored", "gold-inside-the-crew", t.key, amount) return end -- gold moved inside the crew
 	if t.key and call("IsBellKey", t.key) then return end -- or from the alert character
 	local c = customer(t.key)
-	if not c and t.key and type(DR.owing) == "table" and DR.owing[t.key] then
-		c = DR.owing[t.key].c -- (AUD-67) paid and left a moment ago: the fare still counts
-	end
+	-- (AUD-67) paid and left a moment ago: the fare still counts; with something of ours in the trade only for a ride that landed
+	if c or not t.giving then c = call("PaidRow", c, t.key) end
+	c = c or call("LeftOwing", t.key)
 	if c then
-		call("Do", "PAID", c.name, amount)
+		local gift = c.gifted and customer(c.key) == c and not c.guildHouse and not c.guildGift and not c.crewRide -- (then DR.GiftPaid has said it)
+		local told = countPaid(c.name, amount)
+		gift = gift and c.gifted
 		local payee = DR.PayeeKey and DR.PayeeKey(c)
 		if payee and payee ~= W.myKey and DR.ShortOf then
 			-- any crew member may take it; the rider was told to pay the payee
 			W.Print(W.Lf("%s paid you instead of %s: it counts.", W.ShowName(c.name, "rider", "as"), tostring(DR.ShortShown(payee))))
 		end
 		local left = tonumber(call("Due", c)) or 0
+		if gift then return end
 		if left > 0 and not opts().acceptUnder then
 			W.Print(W.Lf("%s paid %s: %s still due.", W.ShowName(c.name, "rider", "as"), W.Money(amount), W.Money(left)))
-		else
+		elseif not told then
 			W.Print(W.Lf("%s paid %s.", W.ShowName(c.name, "rider", "as"), W.Money(amount)))
 		end
 	elseif call("IsOpen") and not t.giving then -- a sale (we put something in) is no summon takings
-		call("Do", "PAID", t.name or "?", amount)
+		if countPaid(t.name or "?", amount) then return end
 		W.Print(W.Lf("%s gave you %s.", t.name and W.ShowName(t.name, "rider", "as") or W.L["Somebody"], W.Money(amount)))
-	end
+	else W.Log("pay.ignored", t.giving and "i-gave-something-too" or "i-am-closed", t.key, amount) end
 end
 DR.TradeDone = tradeDone
+
+-- Whether a trade with this player closed a moment ago and is not counted yet (tradeDone comes up to a second later).
+function DR.JustTraded(key)
+	local l = DR.lastTrade
+	return type(l) == "table" and l.key == key and not l.counted and not l.failed and now() - (l.closedAt or 0) < 3
+end
+
+---------------------------------------------------------------------------
+-- (3.0.0) A gift and the trade window: nobody pays for a ride that was just given to them
+---------------------------------------------------------------------------
+
+-- Whether the trade that is open now is with this player.
+function DR.TradeWith(key)
+	if not DR.trade then
+		local f = rawget(_G, "TradeFrame") -- (one that was open before a /reload is noted at its first event)
+		if type(f) == "table" and type(f.IsShown) == "function" and plain(f:IsShown()) == true then update() end
+	end
+	return key ~= nil and DR.trade ~= nil and DR.trade.key == key
+end
+
+-- Whether their gold is on its way: both sides have accepted, in the open window or in one that closed a moment ago.
+function DR.TradePaying(key)
+	local t = DR.trade
+	if t and t.key == key then return t.mine == 1 and t.theirs == 1 and (t.money or 0) > (t.mine_money or 0) end
+	t = DR.JustTraded(key) and DR.lastTrade
+	if not t or not completed(t) then return false end
+	return (t.money or 0) > (t.mine_money or 0) or (purse() or 0) > (t.start or math.huge)
+end
+
+-- The ride became a gift while a trade with its rider is open: this window closes that trade, also for a rider without Wuber. Tried again
+-- for a few seconds (a fight), and only this one: a trade they open later, to tip, is theirs. If it stays open and gold comes, DR.GiftPaid says so.
+local CLOSE_TRIES = 5
+function DR.GiftTrade(c)
+	if type(c) ~= "table" or not c.gifted or not DR.TradeWith(c.key) then return false end
+	local first, tries = DR.trade, 0
+	-- (the game's first money event comes before TRADE_SHOW, which notes the same trade anew)
+	local function same(t) return t ~= nil and (t == first or t.key == first.key and t.at - first.at < 0.5) end
+	local function close()
+		local t = DR.trade
+		if not same(t) or not c.gifted or t.mine == 1 and t.theirs == 1 then return end
+		tries = tries + 1
+		local done = not W.InCombat() and type(CloseTrade) == "function" and W.Try("trade-close", CloseTrade)
+		if tries == 1 then W.Log("trade.gift", done and "closing-it" or "could-not-close-it-yet", c.key) end
+		if same(DR.trade) and tries < CLOSE_TRIES then W.After(1, close) end
+	end
+	if opening then W.After(0, close) else close() end
+	return true
+end
 
 W.On("TRADE_ACCEPT_UPDATE", function(mine, theirs)
 	if not DR.trade then update() end
@@ -283,7 +399,7 @@ W.On("TRADE_CLOSED", function()
 		if savedTrade then
 			t = savedTrade
 			savedTrade = nil
-		elseif not (DR.lastTrade and DR.lastTrade.closedAt == now()) and openTradeRecord(true) then
+		elseif openTradeRecord(true) then
 			update()
 			t = DR.trade
 		end
@@ -291,12 +407,18 @@ W.On("TRADE_CLOSED", function()
 	if not t then return end
 	DR.trade = nil
 	t.closedAt = now()
+	W.Log("trade.closed", t.failed and "failed" or t.mine == 1 and t.theirs == 1 and "both-accepted" or t.theirs == 1 and "only-they-accepted" or t.mine == 1 and "only-i-accepted" or "nobody-accepted",
+		t.key, t.money or 0)
+	t.rider = customer(t.key) ~= nil
 	DR.lastTrade = t
+	if t.rider then W.After(DR.TRADE_REST + 0.05, function() call("Changed") end) end -- (the card may open or resume again)
 	if t.mine == 1 and t.theirs == 1 then
 		-- both sides had accepted: the trade happened unless the game says it failed (its
 		-- "Trade complete" line may not reach us)
 		t.closedBoth = true
 		W.After(1, function() tradeDone(t) end)
+	elseif t.complete then
+		W.After(0.3, function() tradeDone(t) end) -- (3.0.0) the game said so before the window closed
 	end
 	call("Changed")
 end)
@@ -336,6 +458,15 @@ W.On("PLAYER_LOGOUT", function()
 		closedAge = t.closedAt and math.max(0, now() - t.closedAt) or nil,
 	}
 end)
+
+-- (3.0.0) A trade that is still open after a /reload may send no event any more: when its rider had accepted before, nothing changes in it
+-- until this driver accepts. So a rider's gold that lies in it is looked for, a few times, after the saved riders are back. Only read here.
+local LOOK_EVERY, LOOKS = 2, 5
+local function lookAtSaved(left)
+	if DR.trade or not savedTrade then return end
+	if theirMoney() > 0 and customer(resolve(W.UnitName("NPC"))) then update() end
+	if not DR.trade and left > 1 then W.After(LOOK_EVERY, function() lookAtSaved(left - 1) end) end
+end
 
 W.On("PLAYER_LOGIN", function()
 	local d = W.db and W.db.drive
@@ -377,6 +508,7 @@ W.On("PLAYER_LOGIN", function()
 			at = now(),
 			late = true,
 		}
+		W.After(LOOK_EVERY, function() lookAtSaved(LOOKS) end)
 	end
 end)
 
@@ -389,7 +521,7 @@ local FAILS = { "ERR_TRADE_CANCELLED", "ERR_TRADE_BAG_FULL", "ERR_TRADE_TARGET_B
 local function isFail(message)
 	for _, k in ipairs(FAILS) do
 		local v = rawget(_G, k)
-		if type(v) == "string" and v ~= "" and message == v then return true end
+		if type(v) == "string" and v ~= "" and message == v then return k end
 	end
 	return false
 end
@@ -399,13 +531,19 @@ local function tradeLine(a, b)
 	local message = str(b)
 	if not message and type(a) == "string" then message = str(a) end
 	if not message then return end
-	local t = DR.trade or DR.lastTrade
+	local t, last = DR.trade or DR.lastTrade, DR.lastTrade
+	if unread or t ~= last and t.mine ~= 1 and t.theirs ~= 1 then
+		-- (3.0.0) another trade has opened since, and nobody has accepted that one: "complete" a moment after the close is for the one before
+		if message == ERR_TRADE_COMPLETE and last and not last.failed and (last.mine == 1 or last.theirs == 1) and now() - (last.closedAt or -10) <= 1 then t = last
+		elseif unread then return end
+	end
 	if not t or t.counted then return end
 	if t.closedAt and now() - t.closedAt > 5 then return end
 	if message == ERR_TRADE_COMPLETE then
 		t.complete, t.failed = true, nil
 		W.After(0.3, function() tradeDone(t) end)
 	elseif isFail(message) then
+		W.Log("trade.failed", isFail(message), t.key)
 		t.failed = true
 	end
 end
@@ -423,6 +561,20 @@ local function inTradeRange(unit)
 	return ok and plain(near) == true
 end
 
+-- (3.0.0, for the log) Why no trade opens by itself for a rider who landed and still has something to pay; said once a rider and reason.
+local function noTrade(o, t)
+	for _, c in pairs(DR.customers) do
+		if c.state == "arrived" and DR.units and DR.units[c.key] and not c.walked and not c.gifted and (tonumber(call("Due", c)) or 0) > 0 and t - (c.arrivedAt or t) >= 3 then
+			local why = o.autoTrade == false and "opening-by-itself-is-off" or W.IsBlocked("trade-open") and "switched-off-after-a-refusal"
+				or W.InCombat() and "i-am-in-a-fight" or not call("IsOpen") and "i-am-closed"
+				or DR.PayeeBlind and DR.PayeeBlind(c) and "the-one-they-pay-has-no-wuber" or (c.tries or 0) == 0 and "not-my-summon"
+				or not (DR.Speaks and DR.Speaks((DR.PayeeKey and DR.PayeeKey(c)) or c.caster)) and "another-window-of-the-crew-asks"
+				or (c.tradeTries or 0) >= 2 and "asked-twice-already" or not inTradeRange(DR.units[c.key]) and "too-far-away" or nil
+			if why then W.LogState("trade.wait", why, c.key, tonumber(call("Due", c)), c) end
+		end
+	end
+end
+
 -- Once a second. The one who cast the summon opens the trade (the leader when that one is
 -- gone): twice at most per rider, 20 s apart, 1 s after landing, never in combat, never
 -- over another trade. Asked, and no trade window came (the rider's screen was still loading): that one does not
@@ -432,6 +584,7 @@ end
 local TRADE_LANDED, TRADE_AGAIN, TRADE_MISSED, TRADE_MISSES = 1, 20, 2, 2
 function DR.PumpTrade()
 	local o, t = opts(), now()
+	if not DR.trade and not raidMode() then noTrade(o, t) end
 	if not call("IsOpen") or o.autoTrade == false or DR.trade or W.InCombat() or raidMode() then return end
 	if W.IsBlocked("trade-open") or type(InitiateTrade) ~= "function" then return end
 	local last = DR.lastTrade

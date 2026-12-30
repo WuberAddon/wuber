@@ -66,7 +66,7 @@ function W.AdvertText(dest, price, wuberHour)
 	local d = W.CleanDest(dest)
 	local p = W.ExactPlace and W.ExactPlace(d)
 	if p then d = p.name end
-	price = math.max(W.MIN_PRICE, localInt(price) or W.MIN_PRICE)
+	price = math.max(W.MIN_PRICE_HEARD, localInt(price) or W.MIN_PRICE) -- (the fare really asked: WUBER HOUR's 67s too)
 	if wuberHour then
 		local body
 		if d ~= "" and d ~= "Unknown" then
@@ -290,6 +290,7 @@ end
 -- channel, text).
 function W.AdvertPosted(plan)
 	if type(plan) ~= "table" then return false end
+	W.Log("advert.posted", "by-my-click")
 	db().advertAt = num(call(time))
 	W.net.advertNow = now()
 	W.net.advertsPosted = W.net.advertsPosted + 1
@@ -502,26 +503,27 @@ local function bookColor()
 	return "|cffa974f5"
 end
 
+-- (A line that stays as it is: false alone. Whatever is given back after it, the game takes as the line's new words.)
 local function bookChatFilter(_, event, text, sender, ...)
-	if not BOOK_CHAT_EVENTS[event] then return false, text, sender, ... end
+	if not BOOK_CHAT_EVENTS[event] then return false end
 	local s = str(text)
-	if not s then return false, text, sender, ... end
-	if s:find(BOOK_LINK_MARKER, 1, true) then return false, text, sender, ... end
+	if not s then return false end
+	if s:find(BOOK_LINK_MARKER, 1, true) then return false end
 	local low = s:lower()
-	if low:find("[wuber eats]", 1, true) then return false, text, sender, ... end
-	if not low:find("[wuber]", 1, true) then return false, text, sender, ... end
+	if low:find("[wuber eats]", 1, true) then return false end
+	if not low:find("[wuber]", 1, true) then return false end
 	if event == "CHAT_MSG_CHANNEL" then
 		local _, chanName, _, _, _, _, chanBase = ...
-		if isOurChannel(chanName) or isOurChannel(chanBase) then return false, text, sender, ... end
+		if isOurChannel(chanName) or isOurChannel(chanBase) then return false end
 	end
 	local rawSender = str(sender)
-	if not rawSender then return false, text, sender, ... end
+	if not rawSender then return false end
 	local name = goodName(W.CleanName(address(rawSender)))
 	local key = name and W.Key(name) or nil
-	if not key or key == myKey() or key == "?" then return false, text, sender, ... end
-	if W.IsHidden(key) then return false, text, sender, ... end
+	if not key or key == myKey() or key == "?" then return false end
+	if W.IsHidden(key) then return false end
 	local d = type(W.drivers) == "table" and W.drivers[key] or nil
-	if type(d) ~= "table" or d.state ~= "open" then return false, text, sender, ... end
+	if type(d) ~= "table" or d.state ~= "open" then return false end
 	local link = bookColor() .. "|H" .. BOOK_LINK_PREFIX .. key .. "|h[" .. W.L["Book"] .. "]|h|r"
 	return false, s .. " " .. link, sender, ...
 end

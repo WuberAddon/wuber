@@ -12,12 +12,19 @@ local function near(a, b, eps) return math.abs(a - b) <= (eps or 1e-6) end
 local function open(intensity)
 	local w = T.newWorld({ frameStep = 1 / 60 })
 	local c = T.rider(w, T.TESTCHAR, { screenW = 1920, screenH = 1080 })
+	c.W.Theme.PICTURES = nil -- the 2.9 handset (a /reload straight after the update); the glass: tests/v3_shell
 	T.settle(w)
 	local W = c.W
 	W.db.reduceMotion = false
 	W.db.particleIntensity = intensity or "medium"
 	W.UI.Toggle(true)
 	w:advance(2)
+	-- (3.0.0) Ride home has a light in its corner instead of a painted head, and the Drive tab's welcome keeps no room for one: the pockets
+	-- are looked at on a place of the test's own, as high as the head of Home was, asked for as Home did
+	local head = c.env.CreateFrame("Frame", nil, W.UI.state.win)
+	head:SetPoint("TOPLEFT", W.UI.state.win, "TOPLEFT", 0, 0)
+	head:SetSize(300, 200)
+	W.FX.Motion.ArtSpot("test_head", head, { height = 190, pockets = 2, pocketY = 26 })
 	return W, w, c
 end
 
@@ -70,7 +77,7 @@ test("living crossfade: the phone's painted pockets change picture at every game
 	pcall(W.UI.SelectTab, "Ride")
 	w:advance(1)
 	local list = pockets(M)
-	ok(#list >= 2, "the Home header shows its pockets (" .. #list .. ")")
+	ok(#list >= 2, "the head shows its pockets (" .. #list .. ")")
 	for _, e in ipairs(list) do
 		ok(e.q ~= nil and shown(e.q), "each shown pocket has its twin shown")
 	end

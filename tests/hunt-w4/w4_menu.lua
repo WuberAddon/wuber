@@ -179,11 +179,11 @@ return function(Hunt)
 			for id, f in pairs(it) do
 				if id ~= "custnote" and not X.tip(f) then ctx:fail(("The %s item in %s's row menu has no tooltip."):format(X.words(f), name)) end
 				if not X.inside(f, s.frame) then ctx:fail(("The %s item sticks out of %s's row menu."):format(X.words(f), name)) end
-				local r = Hunt.H.rect(f)
+				local r = id ~= "custnote" and Hunt.H.rect(f) or nil -- (custnote is the frame that holds Note and Gift ride, side by side)
 				for _, o in ipairs(boxes) do
-					if r and r.b < o.r.b + o.r.h - 1 and o.r.b < r.b + r.h - 1 then ctx:fail(("The %s and %s items overlap in the row menu."):format(id, o.id)) end
+					if r and r.b < o.r.b + o.r.h - 1 and o.r.b < r.b + r.h - 1 and r.l < o.r.l + o.r.w - 1 and o.r.l < r.l + r.w - 1 then ctx:fail(("The %s and %s items overlap in the row menu."):format(id, o.id)) end
 				end
-				boxes[#boxes + 1] = { id = id, r = r }
+				if r then boxes[#boxes + 1] = { id = id, r = r } end
 			end
 		end }
 end

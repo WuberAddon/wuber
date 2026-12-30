@@ -22,14 +22,14 @@ local function shadesOn(c, name)
 	for _, f in ipairs(c:onPlate(name)) do if f.art and f.sparkle then return f end end
 end
 
--- me, and Bob with a gold crown on his plate; mark(plate) runs on the plate before the event reaches Wuber
+-- me, and Bob with the crown on his plate; mark(plate) runs on the plate before the event reaches Wuber
 local function world(mark)
 	local w = T.newWorld()
 	local c = T.driver(w, TESTCHAR, { dest = "Undercity", price = 5000 })
 	w:addBot(BOB, { spot = "Orgrimmar" })
 	T.settle(w)
 	local key = c.W.Key(BOB)
-	c.W.IsVig = function(k) return k == key end
+	c.W.IsCreator = function(k) return k == key end
 	c:showPlate(BOB, { force = true })
 	local plate = c.env.C_NamePlate.GetNamePlateForUnit("nameplate1")
 	if mark then

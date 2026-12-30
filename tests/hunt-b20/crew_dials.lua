@@ -387,7 +387,7 @@ return function(Hunt)
 					ctx:note(mate .. " disconnects and reconnects")
 				end },
 			{ id = "closed_solo", about = "shop closed and both crew members out of the group (CrewHere=1)",
-				excludes = { ride = { "requested", "invited", "summoning", "arrived", "paid", "ended", "timedout", "raincheck" } },
+				excludes = { ride = { "requested", "invited", "summoning", "arrived", "paid", "ended", "timedout", "unserved" } },
 				apply = function(ctx)
 					local shop = shopClient(ctx)
 					closeShopCleanly(ctx, shop)
@@ -399,7 +399,7 @@ return function(Hunt)
 					ctx:note("close shop and leave crew ungrouped")
 				end },
 			{ id = "closed_one_here", about = "shop closed with only one of the two crew members in the group (CrewHere=2)",
-				excludes = { ride = { "requested", "invited", "summoning", "arrived", "paid", "ended", "timedout", "raincheck" } },
+				excludes = { ride = { "requested", "invited", "summoning", "arrived", "paid", "ended", "timedout", "unserved" } },
 				apply = function(ctx)
 					local shop = shopClient(ctx)
 					closeShopCleanly(ctx, shop)
@@ -411,7 +411,7 @@ return function(Hunt)
 					ctx:note("close shop with one crew mate missing")
 				end },
 			{ id = "closed_one_offline", about = "shop closed with both crew members in the group, one disconnected (CrewHere=2)",
-				excludes = { ride = { "requested", "invited", "summoning", "arrived", "paid", "ended", "timedout", "raincheck" } },
+				excludes = { ride = { "requested", "invited", "summoning", "arrived", "paid", "ended", "timedout", "unserved" } },
 				apply = function(ctx)
 					local shop = shopClient(ctx)
 					closeShopCleanly(ctx, shop)
@@ -425,7 +425,7 @@ return function(Hunt)
 					ctx:note("close shop with one crew mate offline")
 				end },
 			{ id = "group_full_party", about = "party capped at maxGroup=5 with 3 crew + 2 riders (5/5 full, 0 free seats)",
-				excludes = { ride = { "requested", "invited", "summoning", "arrived", "paid", "ended", "timedout", "raincheck" } },
+				excludes = { ride = { "requested", "invited", "summoning", "arrived", "paid", "ended", "timedout", "unserved" } },
 				apply = function(ctx)
 					local shop = shopClient(ctx)
 					shop.W.Drive.SetOpt("maxGroup", 5)
@@ -434,7 +434,7 @@ return function(Hunt)
 					ctx:note("party full at 5/5 (maxGroup=5)")
 				end },
 			{ id = "group_raid_edge", about = "party of 5 (3 crew + 2 riders) with default maxGroup=10: next invite converts to raid",
-				excludes = { ride = { "requested", "invited", "summoning", "arrived", "paid", "ended", "timedout", "raincheck" } },
+				excludes = { ride = { "requested", "invited", "summoning", "arrived", "paid", "ended", "timedout", "unserved" } },
 				apply = function(ctx)
 					local shop = shopClient(ctx)
 					shop.W.Drive.SetOpt("maxGroup", 10)

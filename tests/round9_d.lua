@@ -112,11 +112,13 @@ test("r9 driver: passphrase - crew windows follow the captain's setting (CFG fie
 	local w, cs = crew({ ANA, BEA, CAL })
 	local ana, bea, cal = cs[1], cs[2], cs[3]
 	eq(bea.W.PassphraseOn(), false, "off by default on a member")
-	ana.W.Drive.SetOpt("takeNextRider", false) -- (field 15, on by default, would bring the fields before it)
+	ana.W.Drive.TakesNext = function() return false end -- stub: (field 15 would bring the fields before it)
+	ana.W.Drive.SendConfig()
 	w:advance(2)
 	local cfg = last(w, "WUBERT", ANA, "^CFG~")
 	ok(cfg, "the captain's settings went out")
-	if cfg then eq(T.fields(cfg)[14], nil, "an off CFG is as before (no field 12)") end
+	-- (3.0.0: a crew's settings have fields after it now, tests/crew/one_sign_300_test.lua: it is there, and empty)
+	if cfg then eq(T.fields(cfg)[14] or "", "", "an off CFG says nothing in field 12") end
 	-- a member's own setting is not what counts
 	bea.W.Drive.SetOpt("showPass", true)
 	w:advance(2)
@@ -152,8 +154,8 @@ test("r9 driver: passphrase - a crew window's switch is greyed, says it follows 
 	local t = st.controls["drive.showPass"]
 	ok(t, "the switch")
 	eq(t.on, true, "shows the captain's setting")
-	ok(t:GetAlpha() < 0.5, "greyed")
-	ok(t.row.desc:GetText():find("captain", 1, true), "says it follows the captain: " .. tostring(t.row.desc:GetText()))
+	ok(t.inactive, "greyed") -- (3.0.0: a switch that can't be used is painted so, and says why)
+	ok(t.row.desc:GetText():find("Follows your driver's setting", 1, true), "says it follows the captain: " .. tostring(t.row.desc:GetText()))
 	-- the player scrolls the settings list to the switch first
 	ok(bea:scrollIntoView(t), "the switch scrolls into view")
 	bea:click(t)

@@ -171,7 +171,7 @@ test("together: the button says a rider is dead and the rider's row does not cal
 	T.clean(w)
 end)
 
--- two Warlocks, two clickers, two riders in the group; "Take the next rider while one is on the way" on
+-- two Warlocks, two clickers, two riders in the group
 test("together: the second Warlock's next summon is offered at once and cast with one click, whatever the checks say", function()
 	local BOB, CAM, DAN, EVE = "Bob Helper", "Cam Helper", "Dan Miller", "Eve Moss"
 	for what, trouble in pairs({
@@ -193,7 +193,6 @@ test("together: the second Warlock's next summon is offered at once and cast wit
 		w:group({ ANA, BEA, BOB, CAM, DAN, EVE })
 		w:advance(1)
 		ana.W.Drive.SetOpen(true)
-		ana.W.Drive.SetOpt("takeNextRider", true)
 		w:advance(3)
 		for _, n in ipairs({ DAN, EVE }) do ana.W.Drive.Do("ADD", n) w:advance(0.5) end
 		w:advance(1)
@@ -229,7 +228,7 @@ local L = assert(loadfile(T.dir .. "/mayopen/lib.lua"))(T)
 
 test("together: news held back from before the names were hidden for a stream is never shown on the stream", function()
 	local w, c = L.settled()
-	L.noNews(w, c)
+	w:advance(1)
 	w:advance(5)
 	c.player.instance = "party"
 	c.W.UI.Toast("Mia is online", "favonline")

@@ -58,8 +58,10 @@ local function raidWorld(second)
 	return w, dru, cal, ray, bea
 end
 
--- AU24-21: Add anyway on the Crew screen toasts "X added as a clicker" although the crew is full and X was not added.
-proof("AU24-21", "a full crew (8 beside the captain) never toasts that a ninth person was added as a clicker", function()
+-- AU24-21: Add anyway on the Crew screen toasts "X added as a clicker" although the crew is full and X was not added. (3.0.0: "Add" takes
+-- them, and one who is not here makes room; it is full only when nobody may go: the driver's own characters.)
+for _, own in ipairs({ false, true }) do
+proof("AU24-21", "a full crew (8 beside the captain) never toasts that a ninth person was added as a clicker" .. (own and ", all of them the driver's own characters" or ""), function()
 	local w = T.newWorld()
 	local a = T.driver(w, T.ANITA, { spot = "Undercity" })
 	local extra = "Ninth Guy"
@@ -73,6 +75,7 @@ proof("AU24-21", "a full crew (8 beside the captain) never toasts that a ninth p
 		ok(DR.AddPlainHelper("Helper " .. string.char(96 + i) .. "x", nil), "helper " .. i .. " fits")
 	end
 	eq(#DR.char().crew, DR.CREW_MAX, "the crew is full")
+	if own then for _, m in ipairs(DR.char().crew) do DR.SetBookOwn(W.Key(m.name), true) end end
 	local key = W.Key(extra)
 	DR.offers[key] = { name = extra, at = a.env.GetTime(), state = "noapp" }
 	local seen = {}
@@ -87,11 +90,11 @@ proof("AU24-21", "a full crew (8 beside the captain) never toasts that a ninth p
 	s.update()
 	local row
 	for i = 1, 12 do
-		local r = s.others.get(i)
+		local r = s.others.list[i]
 		if r and H.visible(r) and r.person and W.Key(r.person.name) == key then row = r break end
 	end
-	ok(row and row.anyway, "the ninth person shows with an Add anyway button")
-	ok(a:scrollIntoView(row.btn), "the player scrolls the Add anyway button into view")
+	ok(row and row.btn and row.btn.label:GetText() == "Add", "the ninth person shows with an Add button")
+	ok(a:scrollIntoView(row.btn), "the player scrolls the Add button into view")
 	a:clickOn(row.btn)
 	w:advance(1)
 	local inCrew = false
@@ -99,45 +102,39 @@ proof("AU24-21", "a full crew (8 beside the captain) never toasts that a ninth p
 	local said = false
 	for _, t in ipairs(seen) do if t:find("added as a clicker", 1, true) then said = t end end
 	ok(inCrew or not said, "toast said '" .. tostring(said) .. "' but the crew (" .. #DR.char().crew .. ") does not hold " .. extra)
+	eq(inCrew, not own, "taken when one of the eight may go")
+	eq(#DR.char().crew, DR.CREW_MAX, "never more than eight")
 	T.clean(w)
 end)
+end
 
--- AU24-21b: the same click in the set-up wizard's "Pick your crew" step (Wizard.lua).
-proof("AU24-21", "the wizard's Add anyway never toasts that a ninth person was added when the crew is full", function()
+-- AU24-21b: the same on the set-up page (Wizard.lua): its one button takes the ninth.
+proof("AU24-21", "the setup's button never says that a ninth person was added when the crew is full", function()
 	local w = T.newWorld()
 	local a = T.driver(w, T.ANITA, { spot = "Undercity" })
-	local extra = "Ninth Guy"
-	w:addBot(extra, { spot = "Undercity", class = "WARRIOR" })
-	w:group({ T.ANITA, extra })
+	local extra, more = "Ninth Guy", "Tenth Guy"
+	for _, n in ipairs({ extra, more }) do w:addBot(n, { spot = "Undercity", class = "WARRIOR" }) end
+	w:group({ T.ANITA, extra, more })
 	w:advance(15)
 	local W = a.W
 	local DR = W.Drive
 	T.openDrive(a)
-	for i = 1, DR.CREW_MAX do DR.AddPlainHelper("Helper " .. string.char(96 + i) .. "x", nil) end
+	for i = 1, DR.CREW_MAX do
+		DR.AddPlainHelper("Helper " .. string.char(96 + i) .. "x", nil)
+		DR.SetBookOwn(W.Key("Helper " .. string.char(96 + i) .. "x"), true)
+	end
 	local key = W.Key(extra)
-	DR.offers[key] = { name = extra, at = a.env.GetTime(), state = "noapp" }
-	local seen = {}
-	local orig = W.UI.Toast
-	W.UI.Toast = function(text, kind, onClick) seen[#seen + 1] = tostring(text) return orig(text, kind, onClick) end
 	W.Driver.ShowScreen("wizard")
 	w:advance(1)
 	local wz = W.Mod("UI.Driver.Screens").st.wizard
-	wz.choice = "friends"
-	wz.step = 2
-	wz.paint()
+	eq(wz.main.label:GetText(), "Start", "control: the button would take the ninth along")
+	local open, tab = DR.IsOpen(), W.UI.state.tab
+	a:clickOn(wz.main)
 	w:advance(1)
-	local row
-	for _, r in ipairs(wz.people.list) do
-		if H.visible(r) and r.person and W.Key(r.person.name) == key then row = r end
-	end
-	ok(row and row.anyway, "the ninth person shows with Add anyway")
-	row.btn:GetScript("OnClick")(row.btn)
-	w:advance(1)
-	local inCrew = false
-	for _, m in ipairs(DR.char().crew) do if W.Key(m.name) == key then inCrew = true end end
-	local said
-	for _, t in ipairs(seen) do if t:find("added as a clicker", 1, true) then said = t end end
-	ok(inCrew or not said, "toast said '" .. tostring(said) .. "' but the crew does not hold " .. extra)
+	eq(DR.CrewEntry(key), nil, "nobody was added")
+	ok(#a:findText("Crew is full (8 players)", false, true) > 0, "and it says why")
+	eq(#a:findText("added as a clicker", false, true), 0)
+	eq(DR.IsOpen(), open) eq(W.UI.state.tab, tab, "and goes nowhere")
 	T.clean(w)
 end)
 

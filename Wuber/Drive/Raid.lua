@@ -1,10 +1,11 @@
 -- Module: Drive.Raid
 -- Purpose: Raid summons engine: raid queue, claims, summoner picks, raid chat lines.
--- API: DR.raidRows, DR.CLAIM_TTL, DR.RAID_GIVE_UP, DR.RaidWords, DR.CanRunRaid, DR.SetMode,
+-- API: DR.raidRows, DR.CLAIM_TTL, DR.RAID_GIVE_UP, DR.RaidWords, DR.CanRunRaid, DR.MayRun, DR.SetMode,
 --   DR.SetRaidRun, DR.RaidSpot, DR.CLAIM_SILENT, DR.ClaimGone, DR.RaidQueue, DR.RaidOrderKey,
 --   DR.RaidApply, DR.RaidMirror, DR.RaidAdd, DR.RaidDrop, DR.RaidTop, DR.RaidNext, DR.RaidTick,
 --   DR.NotHere, DR.RaidWarlocks, DR.RaidPick, DR.RaidHeard, DR.RaidHere, DR.RaidAsk, DR.RaidCancel,
 --   DR.RaidSync (the raid rows on the bulk lane, for a window that reloaded: RA, CAST with a sync mark, END),
+--   DR.RaidSave, DR.RaidRestore (3.0.0: the list over a /reload of the window that keeps it),
 --   DR.RAID_KEEPER_GONE (a crew window stops raid summons this long after the runner left and no window keeps the queue)
 -- Internals: (none)
 -- Uses: Drive.Service
@@ -26,7 +27,7 @@ local plain, str, num = W.Plain, W.Str, W.Num
 ---------------------------------------------------------------------------
 -- Raid summons: free summons for the runner's own raid
 ---------------------------------------------------------------------------
--- A raid member asks (raid/party chat, a whisper, or their Wuber's "Request a summon": RQ),
+-- A raid member asks (raid/party chat, a whisper, or their Wuber's "Summon me": RQ),
 -- or the runner adds them by hand; the picked Warlocks' buttons take the next raider (the
 -- CAST fact is the claim). No price, trade, invites, kicks, adverts or beacon. Rows:
 -- DR.raidRows[key] = { key, name, asked, order, state = "queued"|"summoning"|"waiting",
@@ -81,18 +82,47 @@ function DR.CanRunRaid()
 		-- - 1 assist, 2 lead - is the classic way to read it)
 		local roster = rawget(_G, "GetRaidRosterInfo")
 		if type(roster) == "function" then
-			local me = W.myKey
+			-- (3.0.0: the whole name, or the game's word that it is me; the first name alone only when nobody else has it)
+			local me, isUnit = W.myKey, rawget(_G, "UnitIsUnit")
+			local mine, first, n = nil, nil, 0
 			for i = 1, 40 do
 				local ok, name, rank = pcall(roster, i)
-				name = ok and str(name) or nil
-				if name and W.Key(name) and me and (W.Key(name) == me or me:match("^(%S+)") == W.Key(name)) then
-					if (num(rank) or 0) >= 1 then return true end
-					break
+				local k = ok and str(name) and W.Key(name)
+				if k and me then
+					local okU, is = false, nil
+					if type(isUnit) == "function" then okU, is = pcall(isUnit, "raid" .. i, "player") end
+					if k == me or okU and plain(is) == true then mine = num(rank) or 0 break end
+					if me:match("^(%S+)") == k then first, n = num(rank) or 0, n + 1 end
 				end
 			end
+			if (mine or n == 1 and first or 0) >= 1 then return true end
 		end
 	end
 	return false, W.L["You need lead or assist"]
+end
+
+-- (3.0.0) Whether that raid member may run raid summons, as the game shows them: my crew, the leader, an assistant.
+-- Where the game does not tell who assists, and in a party, their word counts.
+function DR.MayRun(k)
+	if DR.TrustKey(k) or DR.IsLeaderKey(k) then return true end
+	local unit = DR.units[k]
+	if not unit or not DR.InRaid() then return true end
+	local told = false
+	for _, fname in ipairs({ "UnitIsGroupAssistant", "UnitIsRaidOfficer" }) do
+		local fn = rawget(_G, fname)
+		local ok, v = false, nil
+		if type(fn) == "function" then ok, v = pcall(fn, unit) end
+		v = ok and plain(v)
+		if v == true then return true end
+		if ok and v == false then told = true end
+	end
+	local roster, i = rawget(_G, "GetRaidRosterInfo"), tonumber(unit:match("^raid(%d+)$"))
+	if type(roster) == "function" and i then
+		local ok, _, rank = pcall(roster, i)
+		rank = ok and num(rank)
+		if rank then return rank >= 1 end
+	end
+	return not told
 end
 
 local function markRaidEnded(wasRunning)
@@ -122,6 +152,9 @@ function DR.SetMode(m)
 	ch.mode = m
 	for k in pairs(DR.raidRows) do DR.raidRows[k] = nil end
 	DR.SendConfig()
+	-- (3.0.0) the picked Warlocks count in raid summons, and with "Choose who summons" on. (Nobody in the crew: nobody to tell, and the
+	-- line would only hold up the ones that matter by a second.)
+	if #ch.crew > 0 then DR.SendService() end
 	if W.InGroup() then DR.Hello() end
 	W.Fire("DRIVE_MODE", m)
 	W.Fire("DRIVE_RAID")
@@ -137,12 +170,16 @@ function DR.SetRaidRun(on)
 	local wasRunning = ch.raidRun == true
 	if on then
 		local ok = DR.CanRunRaid()
-		if not ok then return false, "lead" end
+		if not ok then
+			W.Log("raid.run", "refused-i-need-lead-or-assist")
+			return false, "lead"
+		end
 		ch.paused = false
 		DR.raidLostTold = nil
 		DR.raidEnded = false
 	end
 	ch.raidRun = on and true or false
+	if on ~= wasRunning then W.Log("raid.run", on and "on" or "off") end
 	if not on then
 		for k in pairs(DR.raidRows) do DR.raidRows[k] = nil end
 		markRaidEnded(wasRunning)
@@ -186,7 +223,7 @@ end
 DR.CLAIM_SILENT = 45
 function DR.ClaimGone(k, now)
 	if type(k) ~= "string" or k == "" or k == myKey() then return false end
-	if not DR.units[k] then return true end
+	if not DR.units[k] and not DR.rosterShort then return true end -- (3.0.0: a name the game cannot read for a moment has not left)
 	local a, p = DR.apps[k], DR.peers[k]
 	local at = math.max(tonumber(a and a.at) or -1, tonumber(p and p.at) or -1)
 	return at >= 0 and (now or GetTime()) - at > DR.CLAIM_SILENT
@@ -235,7 +272,16 @@ local function applyRow(kind, from, a, b, now, mirror, c3)
 	local row = DR.raidRows[k]
 	if kind == "RA" then
 		if row then return end
-		if not mirror and (not DR.units[k] or DR.NeverRider(k)) then return end
+		-- (3.0.0) the queue is of this group, in a raider's window too. (While the game does not name the whole group yet: listed.)
+		if mirror and not DR.units[k] and k ~= myKey() then
+			DR.SyncRoster()
+			if not DR.units[k] and #DR.Roster() >= DR.GroupSize() - 1 then return end
+		end
+		if not mirror and (not DR.units[k] or DR.NeverRider(k)) then
+			W.Log("raid.asked", DR.units[k] and "is-crew-so-no-rider" or "not-in-the-group", k)
+			return
+		end
+		W.Log("raid.asked", "on-the-list", k)
 		RAID.order = RAID.order + 1
 		local unit = DR.units[k]
 		DR.raidRows[k] = { key = k, name = (unit and W.UnitName(unit)) or W.Clean(a, 48), asked = now, order = RAID.order,
@@ -244,6 +290,7 @@ local function applyRow(kind, from, a, b, now, mirror, c3)
 		return
 	elseif kind == "RD" then
 		DR.raidRows[k] = nil
+		W.Log("raid.off", W.Str(b) == "here" and "is-here" or W.Str(b) == "gaveup" and "too-many-tries" or "taken-off", k)
 		-- the order keeper saw the raider land before this window's own tick did: count it here too
 		-- (DR.LogRaid counts a raider once; a hand, cancel or gave-up drop never counts)
 		if b == "here" and not mirror and row.tries > 0 then W.Fire("DRIVE_RAID_DONE", row.name, row.claimedBy) end
@@ -271,14 +318,17 @@ local function applyRow(kind, from, a, b, now, mirror, c3)
 				DR.Alert(W.Lf("%s has %s: stop your summon.", DR.WhoShown and DR.WhoShown(winner) or winner, W.ShowName(row.name, "rider")), "raid")
 				stopTold = true
 			end
+			W.Log("raid.claim", "two-took-the-same-rider", k, "@" .. winner)
 			if winner ~= claimer then return end
 		else
 			row.tries = row.tries + 1
 		end
 		row.claimedBy, row.claimAt, row.channelAt, row.state, row.endAt = claimer, now, nil, "summoning", nil
+		W.Log("raid.cast", "try", k, "@" .. claimer)
 		local _, spotMap = DR.RaidSpot()
 		-- (round 17, C2) only the crew's windows: a raider's own window (a mirror) is never told
-		if not mirror and claimer ~= myKey() and not stopTold and (not spotMap or DR.MapOf("player") == spotMap) then
+		-- (3.0.0) nor for a sync's copy of a cast (c3 "s"): that portal was told of when it opened
+		if not mirror and c3 ~= "s" and claimer ~= myKey() and not stopTold and (not spotMap or DR.MapOf("player") == spotMap) then
 			DR.Alert(W.Lf("Click the summoning portal - %s is on the way!", W.ShowName(row.name, "rider")), "portal")
 		end
 	elseif kind == "END" then
@@ -287,10 +337,11 @@ local function applyRow(kind, from, a, b, now, mirror, c3)
 		local ender = summonerKey(c3) or from
 		if row.claimedBy and ender ~= row.claimedBy then return end
 		if b == "1" then
-			row.state, row.endAt = "waiting", now
+			row.state, row.endAt, row.channelAt = "waiting", now, nil -- (3.0.0: the channel is over, so the claim runs out as any does)
 		else
 			row.state, row.claimedBy, row.claimAt, row.channelAt = "queued", nil, nil, nil
 			row.fails = row.fails + 1
+			W.Log("raid.failed", "cast-stopped", k, row.fails)
 			if row.fails >= 2 then row.failedAt = now end
 		end
 	else
@@ -324,6 +375,10 @@ function DR.RaidApply(kind, from, mine, a, b, c3, now)
 		return true
 	end
 	if (kind == "CAST" or kind == "END") and DR.Mode() == "raid" then
+		-- (3.0.0) the end of a summon cast before the raid's: that rider is still under way (DR.QueueTick)
+		local k = kind == "END" and a and rowKey(a)
+		local c, row = k and DR.customers[k], k and DR.raidRows[k]
+		if c and c.state == "summoning" and not (row and row.state == "summoning") then return false end
 		applyRow(kind, from, a, b, now, nil, c3)
 		return true
 	end
@@ -351,8 +406,37 @@ function DR.RaidSync(keeper)
 	end
 end
 
+-- (3.0.0) The window that keeps the order saves the list over a /reload, names in order: a Warlock who runs it alone has no other
+-- window to get it from, and the raiders' own windows go on saying that they are on it. What another crew window knows of the
+-- summons themselves comes with DR.RaidSync. saved: { at = wall time, list = names }.
+local BACK_FOR, BACK_WAIT = 600, 15
+local listBack -- { list, till }: names the roster did not have yet
+function DR.RaidSave()
+	if not DR.RaidOn() or orderKey() ~= myKey() then return nil end
+	local list = {}
+	for _, row in ipairs(DR.RaidQueue()) do list[#list + 1] = row.name end
+	return list[1] and { at = type(time) == "function" and time() or 0, list = list } or nil
+end
+local function raidBack()
+	local left = {}
+	for _, name in ipairs(listBack.list) do
+		local k = str(name) and rowKey(name)
+		if k and DR.units[k] then applyRow("RA", myKey(), name, nil, GetTime()) else left[#left + 1] = name end
+	end
+	listBack.list = left
+	if #left == 0 or GetTime() > listBack.till then listBack = nil end
+end
+function DR.RaidRestore()
+	local saved = DR.char().raidList
+	DR.char().raidList = nil
+	local age = type(saved) == "table" and type(saved.list) == "table" and tonumber(saved.at) and (type(time) == "function" and time() or 0) - saved.at
+	if not age or age < 0 or age > BACK_FOR or not DR.RaidOn() or orderKey() ~= myKey() then return end
+	listBack = { list = saved.list, till = GetTime() + BACK_WAIT }
+	raidBack()
+end
+
 -- A raider's window (not crew): the queue of a raid running raid summons, for its own
--- "Request a summon" line. Only from a runner or summoner whose HI says raid summons run.
+-- "Summon me" line. Only from a runner or summoner whose HI says raid summons run.
 -- (SEC-M5) Any group member can say so in its own HI, so a crew window (a member, or a runner with raid
 -- summons on) never takes a mirrored row: its queue changes only through its crew's facts (DR.RaidApply).
 function DR.RaidMirror(kind, key, a, b, c3)
@@ -426,11 +510,12 @@ end
 
 -- Once a second on every crew window while raid summons run: arrivals, leavers, claims.
 function DR.RaidTick(now)
+	if listBack then raidBack() end
 	local _, spotMap = DR.RaidSpot()
 	local changed = false
 	for k, row in pairs(DR.raidRows) do
 		local unit = DR.units[k]
-		if not unit then
+		if not unit and not DR.rosterShort then -- (3.0.0: short, 15 s at most: perhaps only a name the game cannot read for a moment)
 			DR.raidRows[k], changed = nil, true
 		elseif atSpot(unit, spotMap) then
 			DR.raidRows[k], changed = nil, true
@@ -439,10 +524,12 @@ function DR.RaidTick(now)
 			if orderKey() == myKey() then DR.Send("RD", row.name, "here") end
 		elseif row.state == "summoning" and (not claimAlive(row, now) or now - (row.claimAt or now) > DR.CAST_TTL
 			or DR.ClaimGone(row.claimedBy, now)) then
+			W.Log("raid.failed", "summoner-went-quiet", k)
 			row.state, row.claimedBy, row.claimAt, row.channelAt, changed = "queued", nil, nil, nil, true
 		elseif row.state == "waiting" and now - (row.endAt or row.claimAt or now) > DR.WAIT_TTL then
-			row.state, row.claimedBy, changed = "queued", nil, true
+			row.state, row.claimedBy, row.claimAt, row.channelAt, changed = "queued", nil, nil, nil, true
 			row.fails = row.fails + 1
+			W.Log("raid.failed", "did-not-come", k, row.fails)
 			if row.fails >= 2 then row.failedAt = now end
 		end
 		if DR.raidRows[k] and row.state == "waiting" and not row.endAt and not row.claimAt then row.endAt = now end -- (REV-r32-1) no end time came with it: the wait starts now, so it ends
@@ -452,7 +539,7 @@ function DR.RaidTick(now)
 		end
 	end
 	-- (review 2.2 #9) the runner left the raid: raid summons stop (not just pause: raidRun is
-	-- saved, and the next party would see "Request a summon")
+	-- saved, and the next party would see "Summon me")
 	if DR.IsRunner() and not W.InGroup() and DR.char().captain == "" then
 		DR.SetRaidRun(false)
 		DR.Alert(W.L["Raid summons stopped: you left the raid."], "raid")
@@ -463,13 +550,14 @@ function DR.RaidTick(now)
 	if DR.char().captain ~= "" then
 		local cap, keeper = DR.CaptainKey(), orderKey()
 		local kept = keeper == myKey() or (keeper ~= nil and DR.units[keeper] ~= nil and DR.peers[keeper] ~= nil)
-		if cap and not DR.units[cap] and not kept then
+		if cap and not DR.units[cap] and not kept and not DR.rosterShort then
 			DR.raidKeeperGoneAt = DR.raidKeeperGoneAt or now
 			if now - DR.raidKeeperGoneAt >= DR.RAID_KEEPER_GONE then
+				W.Log("raid.run", "off-because-the-captain-left")
 				DR.raidKeeperGoneAt = nil
 				DR.crewRaidRun = false
 				for k in pairs(DR.raidRows) do DR.raidRows[k] = nil end
-				DR.Alert(W.L["Raid summons stopped: the crew captain left the group."], "raid")
+				DR.Alert(W.L["Raid summons stopped: the driver left the group."], "raid")
 				if W.InGroup() then DR.Hello() end
 				W.Fire("DRIVE_RAID")
 				W.Fire("SETTINGS", "drive")
@@ -482,7 +570,7 @@ function DR.RaidTick(now)
 	end
 	-- the runner lost lead or assist: raid summons pause (told once)
 	if DR.IsRunner() and not DR.IsPaused() and not DR.CanRunRaid() then
-		DR.SetPaused(true)
+		DR.SetPaused(true, "raid-summons-need-lead-or-assist")
 		if not DR.raidLostTold then
 			DR.raidLostTold = true
 			DR.Alert(W.L["Raid summons paused: you need lead or assist."], "raid")
@@ -597,15 +685,15 @@ function DR.RaidHere()
 	local mine = DR.raidRows[myKey()]
 	local position
 	if mine and mine.state == "queued" then
-		position = 1
+		position = 1 -- (who left the raid is not ahead any more)
 		for _, row in pairs(DR.raidRows) do
-			if row ~= mine and row.state == "queued" and row.order < mine.order then position = position + 1 end
+			if row ~= mine and row.state == "queued" and row.order < mine.order and (not row.key or DR.units[row.key]) then position = position + 1 end
 		end
 	end
 	return { runner = runner, summoners = summoners, queued = mine ~= nil, position = position, state = mine and mine.state or nil }
 end
 
--- "Request a summon" (the Ride tab in a raid running raid summons). ok, why.
+-- "Summon me" (the Ride tab in a raid running raid summons). ok, why.
 function DR.RaidAsk()
 	if not DR.RaidHere() then return false, W.L["Nobody runs raid summons in your group."] end
 	DR.Send("RQ")

@@ -923,7 +923,7 @@ function Invoke-Setup {
     }
     $col = New-Collection $CW $CH $mine.name $overlay $micKeep
     $bad = @(Test-Safety ((New-Serializer).DeserializeObject(($col | ConvertTo-Json -Depth 40))) $overlay)
-    if ($bad.Count -gt 0) { Say '  The new collection did not pass its own safety check. Please tell us on the Wuber Discord (https://discord.gg/FH6d3977nS):' Red; $bad | ForEach-Object { Say "    $_" Red }; return 5 }
+    if ($bad.Count -gt 0) { Say '  The new collection did not pass its own safety check. Please tell us at https://wuber.io/bug:' Red; $bad | ForEach-Object { Say "    $_" Red }; return 5 }
     Write-TextAtomic $mine.file ($col | ConvertTo-Json -Depth 40)
     Say ("  [ok] Added the login cover to ""$($mine.name)"". Your microphone choice was kept. (Copy of the old file: $kept)") Green
     $mine = Find-Mine $obs $kitFolder
@@ -941,7 +941,7 @@ function Invoke-Setup {
     $target = Join-Path $scenes $slot[1]
     Write-TextNew $target ($col | ConvertTo-Json -Depth 40)
     $bad = @(Test-Safety (Read-Json $target) $overlay)
-    if ($bad.Count -gt 0) { Say '  The new collection did not pass its own safety check. Please tell us on the Wuber Discord (https://discord.gg/FH6d3977nS):' Red; $bad | ForEach-Object { Say "    $_" Red }; return 5 }
+    if ($bad.Count -gt 0) { Say '  The new collection did not pass its own safety check. Please tell us at https://wuber.io/bug:' Red; $bad | ForEach-Object { Say "    $_" Red }; return 5 }
     Say ("  [ok] Added the scene collection ""$($slot[0])"" to OBS. Your other scene collections were not touched.") Green
     $mine = Find-Mine $obs $kitFolder
   }

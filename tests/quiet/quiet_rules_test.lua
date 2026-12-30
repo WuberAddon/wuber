@@ -23,7 +23,7 @@ end
 
 local function rider()
 	local w, c = L.settled()
-	L.noNews(w, c)
+	w:advance(1)
 	w:advance(5)
 	return w, c
 end
@@ -72,7 +72,7 @@ for _, q in ipairs(QUIET) do
 		c.W.UI.Toast("Accept the summon to Orgrimmar!", "summon")
 		w:advance(0.3)
 		ok(sees(c, "Accept the summon to Orgrimmar!"), "on screen at once")
-		eq(count(c.sounds, c.W.SOUND.alert, n), 1, "with its sound")
+		eq(count(c.sounds, c.W.SOUND.ready, n), 1, "with its sound")
 		T.clean(w)
 	end)
 end
@@ -158,7 +158,7 @@ test("quiet rules: an advert reminder waits for the fight to end and its alert m
 	local W = c.W
 	w:enterCombat(c)
 	local n = #c.sounds
-	W.Drive.Alert("Time to advertise: tap Advertise.", "advert")
+	W.Drive.Alert("Time to advertise: click Advertise.", "advert")
 	w:advance(0.5)
 	ok(not sees(c, "Time to advertise"), "not in the fight")
 	eq(#c.sounds, n, "and silent")
@@ -176,7 +176,7 @@ end)
 test("quiet rules: an advert reminder from minutes ago is old news and is dropped", function()
 	local w, c = driver()
 	w:enterCombat(c)
-	c.W.UI.Toast("Time to advertise: tap Advertise.", "advert")
+	c.W.UI.Toast("Time to advertise: click Advertise.", "advert")
 	w:advance(180)
 	w:leaveCombat(c)
 	w:advance(5)
@@ -208,7 +208,7 @@ test("quiet rules: a rider who asks a driver gets through a fight, with the soun
 	c.W.Drive.Request("Dan", "whisper", "summon pls")
 	w:advance(0.3)
 	ok(sees(c, "Dan asked for a summon"), "on screen in the fight")
-	eq(count(c.sounds, c.W.SOUND.found, n), 1, "with its sound")
+	eq(count(c.sounds, c.W.SOUND.request, n), 1, "with its sound")
 	T.clean(w)
 end)
 
@@ -223,7 +223,7 @@ test("quiet rules: the answer to your own click comes at once in a dungeon: a fa
 	w:advance(8)
 	c.W.UI.PinBounty("Ratchet", 5000)
 	w:advance(0.3)
-	ok(sees(c, "Bounty pinned"), "the bounty is confirmed")
+	ok(sees(c, "Drivers see you want"), "the bounty is confirmed")
 	T.clean(w)
 end)
 

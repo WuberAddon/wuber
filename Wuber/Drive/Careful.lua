@@ -1,10 +1,11 @@
 -- Module: Drive.Careful
 -- Purpose: Strict auto-invite gate DR.Careful(text, channel, sender) and oops learning for whispers and public chat.
 -- API: W.Drive, DR.Careful, DR.CanOops, DR.Oops, DR.CanFalseLead, DR.MarkFalseLead, DR.FalseLead, DR.FalseLeadLog, DR.FalseLeadNames, DR.OopsPortal, DR.OopsForget, DR.OopsLog, DR.RecordUnsure, DR.UnsureLog, DR.ClearUnsure,
---   DR.OfferedPrice, DR.PriceFor, DR.OfferBelowPrice, DR.LowestPrice, DR.SetLowestPrice, DR.OfferDeal, DR.OfferVerdict, DR.SellerLine
+--   DR.OfferedPrice, DR.AskAtFare (2.9.15), DR.PriceFor, DR.OfferBelowPrice, DR.LowestPrice, DR.SetLowestPrice, DR.OfferDeal, DR.OfferVerdict, DR.SellerLine, DR.WhisperAsks, DR.BareAsk, DR.PlaceIsChat, DR.OnlyTalk, DR.WantsNow (3.0.0)
 -- Internals: IsWhisperIf
 -- Uses: Drive.Places
--- Later: Drive.Queue, Drive.Log (DR.AskedFor, DR.Remove, DR.Changed, DR.CountWrong at run time), UI.Bug (UI.Bug.MakeNameScrubber, UI.Bug.ScrubNames at run time)
+-- Later: Drive.Queue, Drive.Log (DR.AskedFor, DR.Remove, DR.Changed, DR.CountWrong at run time), Drive.Chat (DR.Keyword),
+--   Drive.Team (DR.KnownFriend), Net.Beacons (W.InMyGuild)
 -- Events: (none)
 -- Standalone: no
 -- Test: tests/v24/careful_test.lua
@@ -276,6 +277,14 @@ local function checkWhisper(text, norm, allWords, isWhisper)
 			hasDest = true
 		end
 	end
+	if isWhisper then -- (3.0.0) "another summon", "one more summon": only right before the word that asks ("one more for summon" is a clicker)
+		for i, w in ipairs(words) do
+			if reqPos[i + 1] and (w == "another" or w == "more" and (words[i - 1] == "one" or words[i - 1] == "1")) then
+				placePos[i] = true
+				if w == "more" then placePos[i - 1] = true end
+			end
+		end
+	end
 	for i, w in ipairs(words) do
 		local understood = reqPos[i] or placePos[i] or FILLER[w] or isNumberOrPrice(words, i)
 			or (THANKS[w] and i == #words)
@@ -314,7 +323,7 @@ local function checkWhisper(text, norm, allWords, isWhisper)
 	if hasPrice(words) and not (hasPolite or hasBuyer or hasNeedWant or hasFirstAsk or hasMe) then
 		return false, "no asking word"
 	end
-	-- a bare request word ("inv", "summ") is not clear enough: the gauntlet marks it unclear, so it is a lead
+	-- a request word with nothing that asks or names a place is not clear enough (alone in a whisper it is: DR.BareAsk)
 	if not (hasPolite or hasBuyer or hasNeedWant or hasFirstAsk or hasCanYou or hasMe or hasDest) then
 		return false, "no asking word"
 	end
@@ -347,6 +356,12 @@ local function oopsDB(create)
 		if type(o.log) ~= "table" then o.log = {} end
 	end
 	return o
+end
+
+-- How a line's words are kept: DR.Norm, or (3.0.0) for a line without a Latin letter its own words. Nothing to keep: "".
+local function lineKey(text)
+	local norm = DR.Norm and DR.Norm(text) or ""
+	return norm:find("%S") and norm or W.PlaceWords(text)
 end
 
 local function putCapped(map, key, at, max)
@@ -382,8 +397,8 @@ local function oopsReason(text, sender, clear)
 	if key and type(o.players) == "table" and o.players[key] then
 		return "you marked this player's invite as wrong"
 	end
-	local norm = DR.Norm and DR.Norm(text) or nil
-	if type(norm) == "string" and norm:match("%S") and type(o.lines) == "table" and o.lines[norm]
+	local norm = lineKey(text)
+	if norm ~= "" and type(o.lines) == "table" and o.lines[norm]
 		and not (clear and DR.AskedFor and DR.AskedFor(text) == "match") then
 		return "you marked these words as a wrong invite"
 	end
@@ -413,7 +428,7 @@ local falseLeads, falseOrder, falseLog, falseNames = {}, {}, {}, {}
 
 local function falseKey(name, text)
 	local key = type(name) == "string" and name ~= "" and W.Key(name) or nil
-	local norm = (type(text) == "string" and DR.Norm) and DR.Norm(text) or nil
+	local norm = type(text) == "string" and lineKey(text) or nil
 	if type(key) ~= "string" or key == "" or type(norm) ~= "string" or not norm:match("%S") then return nil end
 	return key .. "|" .. norm
 end
@@ -491,8 +506,8 @@ function DR.Oops(c)
 			putCapped(o.players, key, at, OOPS_MAX)
 		end
 		local raw = type(c.autoMsg) == "string" and c.autoMsg or ""
-		local norm = (raw ~= "" and DR.Norm) and DR.Norm(raw) or ""
-		if type(norm) == "string" and norm:match("%S") then
+		local norm = lineKey(raw)
+		if norm ~= "" then
 			putCapped(o.lines, norm, at, OOPS_MAX)
 			o.log[#o.log + 1] = { text = raw, at = at }
 			while #o.log > OOPS_MAX do table.remove(o.log, 1) end
@@ -573,9 +588,7 @@ function DR.RecordUnsure(text, why, sender)
 	end
 	rememberSeenSender(sender)
 	local clean = cleanUnsureLine(text)
-	local bug = clean ~= "" and type(W.UI) == "table" and W.UI.Bug or nil
-	if type(bug) ~= "table" or type(bug.ScrubNames) ~= "function" then return false end
-	local scrubbed = cleanUnsureLine(bug.ScrubNames(clean, sender, unsureSeen))
+	local scrubbed = clean ~= "" and cleanUnsureLine(W.ScrubNames(clean, sender, unsureSeen)) or ""
 	local o = scrubbed ~= "" and oopsDB(true) or nil
 	if not o then return false end
 	if type(o.unsure) ~= "table" then o.unsure = {} end
@@ -595,21 +608,13 @@ function DR.UnsureLog()
 	end
 	if #rows == 0 then return out, true end
 	table.sort(rows, function(a, b) if a.at ~= b.at then return a.at < b.at end return a.text < b.text end)
-	local bug = type(W.UI) == "table" and W.UI.Bug or nil
-	local scrub = nil
-	if type(bug) == "table" then
-		if type(bug.MakeNameScrubber) == "function" then
-			scrub = bug.MakeNameScrubber(nil, unsureSeen)
-		elseif type(bug.ScrubNames) == "function" then
-			scrub = function(s) return bug.ScrubNames(s, nil, unsureSeen) end
-		end
-	end
+	local scrub = W.NameScrubber(nil, unsureSeen)
 	for _, r in ipairs(rows) do
-		local line = scrub and cleanUnsureLine(scrub(r.text)) or r.text
+		local line = cleanUnsureLine(scrub(r.text))
 		local low = line:lower()
 		if line ~= "" and not seen[low] then seen[low] = true out[#out + 1] = line end
 	end
-	return out, scrub ~= nil
+	return out, true -- (true: the names are out)
 end
 
 function DR.ClearUnsure()
@@ -667,29 +672,225 @@ function Mod.SellerPhrase(norm, buyer)
 	return false
 end
 
--- (2.9.13) A whisper to a driver that is nothing but one word that asks (these, or the driver's own whisper word) is a clear
--- request. Capitals, punctuation and the same word again make no difference. Returns that word, else nil. For whispers alone: in
--- public chat such a line says nothing about who is asked.
+-- (3.0.0) A whisper to a driver that is nothing but one word that asks (these, or the driver's own whisper word) or the place we
+-- summon to, by any of its names: a clear request. Capitals, punctuation and the same said twice make no difference. Returns that
+-- word or name, else nil; then true for a place; then true when they also said please ("uc pls", in every language of the game).
+-- For whispers alone: in public chat such a line says nothing about who is asked.
 local BARE_ASK = { inv = true, invite = true, summon = true, summ = true, sum = true }
 local INVITE_WORD = { inv = true, invite = true }
-function DR.BareAsk(text)
-	if type(text) ~= "string" or #text > 80 or text:find("[|\128-\255]") then return nil end
-	local said
-	for w in text:lower():gsub("[%p%c]", " "):gmatch("%S+") do
-		if said and w ~= said then return nil end
-		said = w
+local OTHER_SENSE = { gz = true, dm = true, bb = "please" } -- (alone: "congratulations", "message me", "bye bye": no request; "bb pls" is one)
+-- Asking nicely, in the languages of the game. The second list needs no space before or behind it.
+local NICELY = { "pls", "plz", "plss", "please", "pl0x", "bitte", "svp", "stp", "sil vous plait", "sil vous pla\195\174t", "sil te plait",
+	"sil te pla\195\174t", "por favor", "porfa", "porfavor", "plis", "pfv", "pf", "\208\191\208\182", "\208\191\208\182\208\187", -- (matched, never drawn)
+	"\208\191\208\182\208\187\209\129\209\130", "\208\191\208\187\208\183", "\208\191\208\187\208\184\208\183", -- (matched, never drawn)
+	"\208\191\208\190\208\182\208\176\208\187\209\131\208\185\209\129\209\130\208\176" } -- (matched, never drawn)
+local NICELY_JOINED = { "\235\182\128\237\131\129\237\149\169\235\139\136\235\139\164", "\235\182\128\237\131\129\235\147\156\235\160\164\236\154\148", -- (matched, never drawn)
+	"\235\182\128\237\131\129\237\149\180\236\154\148", "\235\182\128\237\131\129", "\236\163\188\236\132\184\236\154\148", "\236\162\128", "\236\154\148", -- (matched, never drawn)
+	"\233\186\187\231\131\166\228\186\134", "\233\186\187\231\131\166", "\233\186\187\231\133\169\228\186\134", "\233\186\187\231\133\169", -- (matched, never drawn)
+	"\230\139\156\230\137\152", "\230\139\156\232\168\151", "\232\175\183", "\232\171\139" } -- (matched, never drawn)
+-- "to", where a place's name follows
+local TOWARDS = { "to", "2", "nach", "\195\160", "a", "au", "para", "pra", "\208\178", "\208\178\208\190", "\208\189\208\176" } -- (matched, never drawn)
+local TOWARDS_JOINED = { "\229\136\176", "\229\142\187", "\229\190\128" } -- (matched, never drawn)
+-- (Korean writes it behind the name)
+local TOWARDS_BEHIND = { "\236\156\188\235\161\156", "\235\161\156" } -- (matched, never drawn)
+-- (the marks of the Chinese and Korean keyboards, and "...": no part of a word)
+local MARKS = { "\239\188\129", "\239\188\159", "\239\188\140", "\227\128\130", "\239\189\158", "\226\128\166", "\227\128\128" } -- (matched, never drawn)
+local function sayWords(text)
+	local s = W.PlaceWords(text)
+	if s:find("[\128-\255]") then
+		for _, m in ipairs(MARKS) do s = s:gsub(m, " ") end
+		s = s:gsub("^ +", ""):gsub(" +$", ""):gsub("  +", " ")
 	end
-	if said and (BARE_ASK[said] or DR.Keyword and said == tostring(DR.Keyword()):lower()) then return said end
+	return s
+end
+-- One of the words taken off the start, or (atEnd) the end of a line; nil: none stands there.
+local function without(s, list, joined, atEnd)
+	for pass = 1, 2 do
+		local gap = pass == 1 and " " or ""
+		for _, w in ipairs(pass == 1 and list or joined) do
+			local n = #w + #gap
+			if #s > n then
+				if not atEnd and s:sub(1, n) == w .. gap then return (s:sub(n + 1):gsub("^ +", "")) end
+				if atEnd and s:sub(-n) == gap .. w then return (s:sub(1, -n - 1):gsub(" +$", "")) end
+			end
+		end
+	end
+	return nil
+end
+-- The line without what only asks nicely, and whether there was any.
+local function nicely(s)
+	local nice = false
+	for _ = 1, 4 do
+		local less = without(s, NICELY, NICELY_JOINED, true) or without(s, NICELY, NICELY_JOINED)
+		if not less then break end
+		s, nice = less, true
+	end
+	return s, nice
+end
+-- The line without a "to", or nil when it has none.
+local function towards(s)
+	return without(s, TOWARDS, TOWARDS_JOINED) or without(s, {}, TOWARDS_BEHIND, true)
+end
+local function servedName(name, nice)
+	-- (a name that is a place only beside other words, "dc" or "live", is not one alone: W.NICKS)
+	local nick = W.NICKS[name]
+	if OTHER_SENSE[name] and not (nice and OTHER_SENSE[name] == "please") or nick and nick.nick ~= "any" then return false end
+	local exact, entry = W.ExactPlace(name), DR.PlaceEntry(name)
+	for _, p in ipairs(DR.ServedPlaces and DR.ServedPlaces() or {}) do
+		if W.PlaceWords(name) == W.PlaceWords(p) or exact and exact == W.ExactPlace(p) or entry and entry == DR.PlaceEntry(p) then return true end
+	end
+	if DR.MultiStation and DR.MultiStation() then return false end
+	for w in tostring(DR.char().destWords or ""):gmatch("[^,]+") do -- ("Also called")
+		if sayWords(w) == name then return true end
+	end
+	return false
+end
+local function bareAsk(text)
+	if type(text) ~= "string" or #text > 80 or text:find("|", 1, true) then return nil end
+	local line, words = sayWords(text), {}
+	local rest, nice = nicely(line) -- (first: a long name is known by its start, whatever stands behind it)
+	local to = nice and towards(rest)
+	if nice and servedName(rest, true) then return rest, true, true end
+	if to and servedName(to, true) then return to, true, true end
+	for w in line:gmatch("%S+") do words[#words + 1] = w end
+	local n = #words
+	for size = 1, n do -- the shortest run of words that, said again and again, is the whole line
+		local same = n % size == 0
+		for i = size + 1, n do same = same and words[i] == words[i - size] end
+		if same then
+			local said = table.concat(words, " ", 1, size)
+			if BARE_ASK[said] or DR.Keyword and said == sayWords(DR.Keyword()) then return said end
+			if servedName(said) then return said, true, false end
+			return nil
+		end
+	end
+	return nil
+end
+function DR.BareAsk(text) return DR.CharOnce(bareAsk, text) end -- (it only reads the settings, for each place we serve)
+
+-- (3.0.0) A place's name alone is no request from a friend, from somebody of our guild, or from somebody who has been talking
+-- about something else (c.chats, their row): they may only say where they are. It makes a quiet row. With a please it asks.
+local function knowsUs(name)
+	return name ~= nil and (DR.KnownFriend and DR.KnownFriend(name) or W.InMyGuild and W.InMyGuild(name)) and true or false
+end
+function DR.PlaceIsChat(text, name, c)
+	if not (c and c.chats or knowsUs(name)) then return false end
+	local _, place, nice = DR.BareAsk(text)
+	return place == true and not nice
+end
+
+-- (3.0.0) A rider on the list writes again: where do they want to go? "match" (a place we serve), or "elsewhere" and the place;
+-- nil when the words do not say. Stricter than DR.AskedFor, which reads a request: "just left org", "org bank" and "omw to org" tell
+-- where somebody is, so every word must be the place or one of these, unless it is a request with "to" before the place.
+local WISH = {}
+for w in ("to 2 go i id ill like want wanna need me us actually instead sorry sry no oh wait mean meant rather can could do for a the "
+	.. "then now ok okay k hey hi hello if possible thx ty thanks tyvm nah yes ye yeah it is its thats was my bad oops"):gmatch("%S+") do WISH[w] = true end
+local ON_THE_WAY = {}
+for w in ("way omw going heading headed flying fly running run walking riding back left leaving just from until till"):gmatch("%S+") do ON_THE_WAY[w] = true end
+function DR.WantsNow(text)
+	if type(text) ~= "string" or #text > 80 or text:find("|", 1, true) or text:lower():find("[wuber]", 1, true) then return nil end
+	-- the place alone, in any language
+	local rest, nice = nicely(sayWords(text))
+	local led = towards(rest)
+	for i = 1, 2 do
+		local name = i == 1 and rest or led
+		local p = name and W.ExactPlace(name)
+		if name and servedName(name, nice or i == 2) then return "match" end
+		if p then
+			local nick = W.NICKS[name]
+			local plain = not OTHER_SENSE[name] and not (nick and nick.nick ~= "any")
+			if plain or i == 2 or OTHER_SENSE[name] == "please" and nice then return "elsewhere", p.name end
+			return nil
+		end
+	end
+	local want, place = DR.AskedFor(text)
+	if want ~= "elsewhere" and want ~= "match" then return nil end
+	local words, isPlace, asksTo, you, can = {}, {}, false, false, false
+	for w in DR.Norm((text:gsub(">+", " to "))):gmatch("%S+") do words[#words + 1] = w end
+	local mine, others = DR.Mentions(words)
+	for _, list in ipairs({ mine, others }) do
+		for _, m in ipairs(list) do
+			local n = 1
+			for _ in m.name:gmatch(" ") do n = n + 1 end
+			if table.concat(words, " ", m.at, math.min(#words, m.at + n - 1)) ~= m.name then n = 1 end -- ("bootybay")
+			for i = m.at, m.at + n - 1 do isPlace[i] = true end
+			if OTHER_SENSE[m.name] and words[m.at - 1] ~= "to" then return nil end -- ("dm me")
+		end
+	end
+	if want == "match" then -- (3.0.0) ("just left uc", "not uc": they do not ask for ours. "summon to uc from org" does)
+		if DR.Classify(text) == "request" then return "match" end
+		for i, w in ipairs(words) do
+			if not isPlace[i] and (ON_THE_WAY[w] or w == "not") then return nil end
+		end
+		return "match"
+	end
+	if not DR.PlaceEntry(place) then return nil end -- (never a word of theirs that is no place)
+	for _, p in ipairs(DR.AskedPlaces(text)) do asksTo = asksTo or p.to end
+	local only = true
+	for i, w in ipairs(words) do
+		if not isPlace[i] then
+			if ON_THE_WAY[w] then return nil end
+			local ride = BARE_ASK[w] or DR.Summonish(w) or w == "port" or w == "portal"
+			you, can = you or w == "u" or w == "you", can or ride or w == "can" or w == "could" or w == "do"
+			only = only and (ride or w == "u" or w == "you" or WISH[w] or POLITE[w] or w:find("^%d+[gsc]?$")) and true or false
+		end
+	end
+	if only and (can or not you) or asksTo and DR.Classify(text) == "request" then return "elsewhere", place end
 	return nil
 end
 
-local function knowsUs(name)
-	return name ~= nil and (DR.KnownFriend and DR.KnownFriend(name) or W.InMyGuild and W.InMyGuild(name)) and true or false
+-- Whether a whisper that asks for nothing is talk about something else, not a greeting or a word about our service ("hey, you
+-- there?", "still open?", "port"): three words or more, none of these.
+local ABOUT_US = {}
+for w in ("open online on there around available free working busy port ports portal portals ride rides taxi tp tele help pls plz please "
+	.. "need lf wtb can could would drive driver driving wuber lock warlock"):gmatch("%S+") do ABOUT_US[w] = true end
+local GREETING = { hi = true, hey = true, hello = true, yo = true, sup = true, heya = true, hiya = true, hallo = true, hola = true, salut = true,
+	bonjour = true, ola = true, moin = true, bro = true, man = true, mate = true, dude = true }
+function DR.OnlyTalk(text)
+	local n = 0
+	for w in sayWords(text):gmatch("%S+") do
+		if ABOUT_US[w] then return false end
+		if not GREETING[w] then n = n + (w:find("^[\227-\237]") and math.ceil(#w / 6) or 1) end -- (Chinese writes no spaces)
+	end
+	return n >= 3
+end
+
+-- (3.0.0) What somebody who has just paid whispers to ride once more, in the addon's nine languages. A word of up to three letters of
+-- ours stands alone; a longer one may be the beginning of a word ("invoc").
+local ONE_MORE = { "another", "one more", "1 more", "noch ein", "otro", "otra", "encore un", "un autre", "outro", "outra", "mais um",
+	"еще", "ещё", "Еще", "Ещё", "한번 더", "한 번 더", "再来", "再來" } -- (matched, never drawn)
+local ONCE_MORE = { "again", "once more", "noch mal", "nochmal", "de nuevo", "encore", "de nouveau", "de novo", "снова", "Снова", "다시", "再" } -- (matched, never drawn)
+local RIDE_WORD = { "port", "tp", "beschw", "invoc", "invoqu", "convoc", "evoc", "сумм", "Сумм", "призыв", "призов", "портал", "소환", "召唤", "召喚", -- (matched, never drawn)
+	"拉我", "传送", "傳送" } -- (matched, never drawn)
+local PLEASE = { "pls", "plz", "please", "can u", "can you", "could you", "can i", "could i", "need", "wtb", "me", "bitte", "por favor", "svp",
+	"пж", "пожалуйста", "можно", "부탁", "주세요", "请", "請" } -- (matched, never drawn)
+local THANKED = { "ty", "thx", "tysm", "tyvm", "thank", "danke", "gracias", "merci", "obrigad", "valeu", "спасибо", "Спасибо", "спс", "감사", "고마", "谢", "謝" } -- (matched, never drawn)
+local REFUSED = { "no", "not", "dont", "nein", "kein", "non", "não", "не ", "Не ", "不" } -- (matched, never drawn)
+local function says(s, list)
+	for _, p in ipairs(list) do
+		local latin = p:find("^%a")
+		if s:find((latin and "%f[%w]" or "") .. p .. (latin and #p <= 3 and "%f[%W]" or "")) then return true end
+	end
+	return false
+end
+
+-- Somebody who has paid (or was just brought) asks for another summon: "invite" (a clear request), "lead" (a row for the driver to
+-- decide on) or nil (no request: "thanks again for the summon", "great summon, will use you again").
+function DR.AsksAgain(text, sender)
+	if type(text) ~= "string" or #text > 80 then return nil end
+	local kind = DR.Classify(text)
+	if kind == "request" and (DR.WuberLine(text) or not DR.BareAsk(text) and DR.Careful(text, "whisper", sender) == "invite") then return "invite" end
+	local s = text:lower():gsub("['`]", ""):gsub("%f[%w](t[hy]%a*)%s+again", "%1"):gsub("(thank%s+you)%s+again", "%1")
+	if not (kind == "request" or says(s, RIDE_WORD)) or says(s, REFUSED) then return nil end
+	local please = says(s, PLEASE)
+	if says(s, ONE_MORE) and (please or not says(s, THANKED)) or please and says(s, ONCE_MORE) then return "lead" end
+	return nil
 end
 
 -- Decides whether a chat line clearly asks for a summon for the sender.
 -- channel: "whisper" or "public". sender: optional player name. Returns verdict ("invite", "lead", "ignore") and a plain reason.
-function DR.Careful(text, channel, sender)
+-- bare: what DR.BareAsk says of this text (false: nothing), when the caller has asked it already.
+function DR.Careful(text, channel, sender, bare)
 	local isPublic = channel == "public"
 	if type(text) ~= "string" or text:match("^%s*$") then
 		return isPublic and "ignore" or "lead", "empty"
@@ -697,17 +898,20 @@ function DR.Careful(text, channel, sender)
 	local norm = DR.Norm((text:gsub(">+", " to ")))
 	local allWords = {}
 	for w in norm:gmatch("%S+") do allWords[#allWords + 1] = w end
-	if #allWords == 0 then
+	local place, nice
+	if not isPublic and bare == nil then bare, place, nice = DR.BareAsk(text) end
+	if #allWords == 0 and not bare then -- (a line in other letters holds no word the rules below know)
 		return isPublic and "ignore" or "lead", "empty"
 	end
 	if not isPublic then
-		local bare = DR.BareAsk(text)
 		if bare then
-			-- (words the driver marked as a wrong invite are held for everyone here)
+			-- (words the driver marked as a wrong invite are held for everyone here, a place's name too)
 			local oopsWhy = oopsReason(text, sender)
 			if oopsWhy then return "lead", oopsWhy end
-			-- a friend or guild member who says only "inv" may want the group, not a ride
-			if INVITE_WORD[bare] and knowsUs(sender) then return "lead", "no asking word" end
+			-- a friend or guild member who says only "inv" may want the group, not a ride, and only a place may say where they are
+			if (INVITE_WORD[bare] or place and not nice) and knowsUs(sender) then
+				return "lead", "no asking word"
+			end
 			return "invite", "clear request"
 		end
 		local okW, reason = checkWhisper(text, norm, allWords, true)
@@ -778,11 +982,8 @@ local function wordsBefore(s, i)
 	return a, b
 end
 
--- The price a public line offers, in copper: "70s", "70 silver", "1g", "1.5g", "1g50s", "50c", "free". A tip is extra money, so the word tip alone is no price.
--- nil when it names none (a bare number is no price), or names several and none stands next to a word like
--- pay / for / paying / offering.
-function DR.OfferedPrice(text)
-	if type(text) ~= "string" then return nil end
+-- The amounts a line names: { v = copper, mark, tip, from, to = where it stands in s }, and s, the line in lower case.
+local function amounts(text)
 	local s = (text:lower():gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
 	local found, i, n = {}, 1, #s
 	while i <= n do
@@ -816,7 +1017,7 @@ function DR.OfferedPrice(text)
 				local a, b = wordsBefore(s, i)
 				if not (TIME_MARK[b or ""] and total < 10000) then
 					found[#found + 1] = { v = math.floor(total + 0.5), mark = (PAY_MARK[a or ""] or PAY_MARK[b or ""]) and true or false,
-						tip = (TIP_MARK[a or ""] or TIP_MARK[b or ""]) and true or false }
+						tip = (TIP_MARK[a or ""] or TIP_MARK[b or ""]) and true or false, from = i, to = cur - 1 }
 				end
 			end
 			i = math.max(cur, i + #numStr)
@@ -824,6 +1025,15 @@ function DR.OfferedPrice(text)
 			i = i + 1
 		end
 	end
+	return found, s
+end
+
+-- The price a public line offers, in copper: "70s", "70 silver", "1g", "1.5g", "1g50s", "50c", "free". A tip is extra money, so the word tip alone is no price.
+-- nil when it names none (a bare number is no price), or names several and none stands next to a word like
+-- pay / for / paying / offering.
+function DR.OfferedPrice(text)
+	if type(text) ~= "string" then return nil end
+	local found, s = amounts(text)
 	if #found == 0 then
 		local words = {}
 		for w in s:gmatch("%a+") do words[#words + 1] = w end
@@ -850,10 +1060,30 @@ function DR.OfferedPrice(text)
 	return marked or nil
 end
 
+-- (2.9.15) The whisper back names the price, so many say it too: "summon UC 60s", "summon UC for 60s", "inv 60s". The gate above
+-- reads a price without an asking word as an advert, and from somebody we told no price it stays one ("summon 5g"). The answer of
+-- somebody we did tell (Drive.Queue, fareNamed) that names one amount, which covers what they pay (fare), is read without it:
+-- returns those words when they are a clear request (DR.Careful's own answer to them), else nil.
+function DR.AskAtFare(text, sender, fare)
+	if type(text) ~= "string" then return nil end
+	local found, s = amounts(text)
+	if #found ~= 1 or found[1].v <= 0 or found[1].v < (tonumber(fare) or 0) then return nil end
+	local plain = s:sub(1, found[1].from - 1):gsub("%f[%a]for%s*$", "") .. " " .. s:sub(found[1].to + 1)
+	if DR.Careful(plain, "whisper", sender) ~= "invite" or oopsReason(text, sender, true) then return nil end
+	return plain
+end
+
 -- What the driver asks for a ride to this place (copper). One price for every place today.
 function DR.PriceFor(place)
 	local ch = DR.char and DR.char()
 	return tonumber(ch and ch.price) or W.MIN_PRICE or 5000
+end
+
+-- What a rider pays here now, which is what an offer is held against: the driver's price, in WUBER HOUR the hour's.
+local function asks(place)
+	local mine = DR.PriceFor(place)
+	if DR.WuberHourActive and DR.WuberHourActive() then mine = math.min(mine, W.WUBER_HOUR_PRICE or 6700) end
+	return mine
 end
 
 -- true, offered, mine when the line names a price below the driver's own (and the switch is on).
@@ -861,7 +1091,7 @@ function DR.OfferBelowPrice(text, place)
 	if DR.opts and DR.opts().skipLowOffers == false then return false end
 	local offered = DR.OfferedPrice(text)
 	if offered == nil then return false end
-	local mine = DR.PriceFor(place)
+	local mine = asks(place)
 	if mine > 0 and offered < mine then return true, offered, mine end
 	return false
 end
@@ -871,16 +1101,14 @@ end
 -- off, a public line naming a price under the driver's own but at least this is taken at the asker's price.
 ---------------------------------------------------------------------------
 
--- The lowest price in force (copper), or nil when it does nothing: unset, the skip switch on, or not below the
--- driver's own price (then there is no lower deal to make). Never under Wuber's lowest fare.
+-- The lowest price in force (copper), or nil when it does nothing: unset, or the skip switch on. Never under Wuber's lowest
+-- fare; and never above what a rider pays here now: (3.0.0) with both at 1g every lower offer is skipped, none is taken at 1g.
 function DR.LowestPrice(place)
 	if not (DR.opts and DR.opts().skipLowOffers == false) then return nil end
 	local ch = DR.char and DR.char()
 	local low = tonumber(ch and ch.lowestPrice)
 	if not low or low ~= low or low <= 0 then return nil end
-	low = math.max(W.MIN_PRICE or 5000, math.floor(low))
-	if low >= DR.PriceFor(place) then return nil end
-	return low
+	return math.min(math.max(W.MIN_PRICE or 5000, math.floor(low)), asks(place))
 end
 
 -- Sets the lowest price (copper); nil or 0 switches it off. Kept on the character, next to the price.
@@ -892,30 +1120,30 @@ function DR.SetLowestPrice(copper)
 		ch.lowestPrice = nil
 	else
 		ch.lowestPrice = math.max(W.MIN_PRICE or 5000, math.min(99999999, math.floor(copper + 0.5)))
+		if copper < W.MIN_PRICE and DR.Alert then DR.Alert(W.Lf("The lowest fare on Wuber is %s. A driver's time is worth it.", W.Money(W.MIN_PRICE)), "info") end
 	end
 	if DR.Changed then DR.Changed() end
 	return ch.lowestPrice
 end
 
 -- What a public line's price means for the driver: "skip", offered, limit (below the price with the skip switch on,
--- or below the lowest price with it off); "deal", offered, mine (taken at the asker's price); or nil (no price, a
--- price that cannot be read, or at or above the driver's own: the normal price).
+-- or below the lowest price with it off); "deal", offered, mine (taken at the asker's price); "tell", offered, mine
+-- (3.0.0: below the price, the switch off and no lowest price: they hear the price before any invite); or nil (no price,
+-- a price that cannot be read, or at or above the driver's own: the normal price).
 function DR.OfferDeal(text, place)
 	return DR.OfferVerdict(DR.OfferedPrice(text), place)
 end
 
 -- The same rule on a number (copper) instead of a line of text: an offer made in the app. Gives what OfferDeal
--- gives: "skip", offered, limit / "deal", offered, mine / nil. nil also for no number.
+-- gives: "skip", offered, limit / "deal" or "tell", offered, mine / nil. nil also for no number.
 function DR.OfferVerdict(offered, place)
 	offered = tonumber(offered)
 	if offered == nil or offered ~= offered then return nil end
-	local mine = DR.PriceFor(place)
-	if not (DR.opts and DR.opts().skipLowOffers == false) and mine > 0 and offered < mine then
-		return "skip", offered, mine
-	end
-	local lowest = DR.LowestPrice(place)
-	if not lowest then return nil end
+	local mine = asks(place)
 	if offered >= mine then return nil end
+	if not (DR.opts and DR.opts().skipLowOffers == false) then return "skip", offered, mine end
+	local lowest = DR.LowestPrice(place)
+	if not lowest then return "tell", math.floor(offered), mine end
 	if offered < lowest then return "skip", offered, lowest end
 	return "deal", math.floor(offered), mine
 end
@@ -1086,3 +1314,36 @@ function DR.SellerLine(text)
 	if not entry then return nil end
 	return entry[1], DR.OfferedPrice(text)
 end
+
+-- (3.0.0) Does a whisper ask for a summon, or what one costs? For the driver's sound alone (Drive.Leads), so wider than DR.Careful's
+-- "invite": in doubt it does, since a missed asker is worse than one sound too many. Not a thank-you, "nvm", a seller, a guild's
+-- invite or Wuber's own advert. The second value is true for a clear request.
+local THANK_FIRST = { thank = true, thankyou = true, tyvm = true, tysm = true, cheers = true }
+local NO_MORE = { "nvm", "nevermind", "never mind", "no need", "dont need", "no longer", "already got", "already have", "got one", "found one" }
+local SELLS = { wts = true, sell = true, sells = true, selling = true, sellin = true, offering = true, offers = true }
+local YOU = { u = true, you = true, still = true }
+local GUILD = { guild = true, recruiting = true, lfm = true }
+local function whisperAsks(text)
+	local kind = DR.Classify(text)
+	if DR.WuberLine(text) then return true, true end
+	if DR.BareAsk(text) then return true, kind == "request" end -- (a place's name alone may be chat after a ride)
+	if kind ~= "request" and kind ~= "price" then return false end
+	local verdict, why = DR.Careful(text, "whisper", nil, false) -- (DR.BareAsk said nothing above)
+	if verdict == "invite" then return true, true end
+	if why == "thanks about the past" or why == "wuber advert" then return false end
+	local norm = DR.Norm(text)
+	if hasAnyPhrase(norm, NO_MORE) then return false end
+	local words, summon = {}, false
+	for w in norm:gmatch("%S+") do
+		words[#words + 1] = w
+		summon = summon or (DR.Summonish and DR.Summonish(w)) and true or false
+	end
+	if THANK_FIRST[words[1]] then return false end
+	local asks = text:find("%?%s*$") ~= nil or hasPhrase(norm, "how much")
+	for i, w in ipairs(words) do
+		if SELLS[w] and not asks and not YOU[words[i - 1]] then return false end
+		if GUILD[w] and not summon then return false end
+	end
+	return true, false
+end
+function DR.WhisperAsks(text) return DR.CharOnce(whisperAsks, text) end -- (it only reads the settings)

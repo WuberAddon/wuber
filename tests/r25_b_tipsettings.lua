@@ -1,4 +1,5 @@
--- Round 25 T2: the "Login tips" switch (Settings > Riding), its search words, /wuber tips and /wuber tips off.
+-- Round 25 T2: /wuber tips. Since 3.0.0 a tip comes only when it is asked for: "Login tips" is no switch any more, so the command only shows
+-- one, and Settings has no such row.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
@@ -9,43 +10,44 @@ local function setup()
 	local W = r.W
 	local calls = {}
 	local m = W.Mod("UI.Tips")
-	m.SetOn = function(on) calls[#calls + 1] = "on:" .. tostring(on); W.db.tipsOn = on end
-	m.ShowNow = function() calls[#calls + 1] = "show" end
-	m.IsOn = function() return W.db.tipsOn ~= false end
+	m.ShowAgain = function() calls[#calls + 1] = "again" return true end
+	m.ShowNow = function() calls[#calls + 1] = "now" return true end
 	return w, r, W, calls
 end
 
-test("r25 B: /wuber tips turns tips on and shows one; /wuber tips off turns them off", function()
-	local w, r, W, calls = setup()
+test("r25 B: /wuber tips shows one, whatever stands after it, and writes no switch", function()
+	local _, _, W, calls = setup()
+	local before = W.db.tipsOn
 	W.SlashCommand("tips")
-	eq(calls[1], "on:true"); eq(calls[2], "show")
+	eq(table.concat(calls, " "), "again")
 	W.SlashCommand("tips off")
-	eq(calls[3], "on:false"); eq(#calls, 3)
-	eq(W.db.tipsOn, false)
+	eq(table.concat(calls, " "), "again again")
+	eq(W.db.tipsOn, before, "nothing is turned off")
 end)
 
-test("r25 B: without UI.Tips the flag is set directly", function()
+test("r25 B: /wuber tips says why none comes, and without UI.Tips it does nothing", function()
 	local w, r, W = setup()
 	local m = W.Mod("UI.Tips")
-	m.SetOn = nil; m.ShowNow = nil; m.IsOn = nil
-	W.SlashCommand("tips off")
-	eq(W.db.tipsOn, false)
+	m.ShowAgain = function() return false, "combat" end
+	local said = #r.chatLines
 	W.SlashCommand("tips")
-	eq(W.db.tipsOn, true)
+	eq(#r.chatLines, said + 1, "one line")
+	ok(r.chatLines[#r.chatLines]:find("No tip now: try again out of combat.", 1, true), tostring(r.chatLines[#r.chatLines]))
+	m.ShowAgain, m.ShowNow = nil, nil
+	W.SlashCommand("tips")
+	w:advance(1)
+	eq(#r.chatLines, said + 1, "nothing")
 end)
 
-test("r25 B: Login tips switch is on the Riding page, searchable by tips, hints, help", function()
-	local w, r, W, calls = setup()
+test("r25 B: Settings has no Login tips switch, nor its search words; Help has Replay", function()
+	local w, r = setup()
 	r.env.SlashCmdList.WUBER("settings")
 	w:advance(1)
 	local st = r.W.UI.settings
-	local t = st.controls.tips
-	ok(t, "switch exists")
-	eq(t.get(), true)
-	local indexed = false
-	for _, e in ipairs(st.index or {}) do if e.label == "Login tips" then indexed = true end end
-	ok(indexed, "indexed")
-	local found = r.W.Mod("UI.Settings.Rows").KEYWORDS["Login tips"]
-	ok(found, "keywords")
-	for _, word in ipairs({ "tips", "hints", "help" }) do ok(found:find(word, 1, true), word) end
+	eq(st.controls.tips, nil, "no switch")
+	for _, e in ipairs(st.index or {}) do ok(e.label ~= "Login tips", "not in the search") end
+	eq(r.W.Mod("UI.Settings.Rows").KEYWORDS["Login tips"], nil, "no words for it")
+	r.W.UI.OpenHelp("settings")
+	w:advance(1)
+	ok(st.help.coach, "it is in Help")
 end)

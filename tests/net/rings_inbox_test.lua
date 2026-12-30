@@ -75,13 +75,18 @@ test("rings inbox: switch on, the flood is answered for what the limit lets in, 
 
 	-- no trace of a dropped message
 	local function snap()
-		return { heard = d.W.net.heard, db = R.digest(d.env.WuberDB), fb = R.digest(d.W.fallback), log = #w.addonLog, timers = #w.timers }
+		local db = {}
+		for k, v in pairs(d.env.WuberDB) do if k ~= "log" then db[k] = v end end -- (3.0.0: the log of the bug report counts it, see below)
+		return { heard = d.W.net.heard, db = R.digest(db), fb = R.digest(d.W.fallback), log = #w.addonLog, timers = #w.timers }
 	end
 	local before = snap()
 	w:inject(FLOODER, qText(d), "WHISPER", d)
 	local after = snap()
 	eq(after.heard, before.heard, "W.net.heard shows no trace")
 	eq(after.db, before.db, "saved data (contacts) show no trace")
+	for _, r in ipairs(d.W.Mod("Core.Log").rows()) do
+		if r.ev == "msg.dropped" then eq(tostring(r.why) .. " " .. (r.who or ""), "not-shown-here ", "the log says that one was left out, not whose and not why") end
+	end
 	eq(after.fb, before.fb, "the whisper-fallback state (riders, K sent, reply times) shows no trace")
 	eq(after.log, before.log, "nothing was sent")
 	eq(after.timers, before.timers, "no answer is waiting")
@@ -109,10 +114,10 @@ end)
 -- What one honest client can send to one receiver in a minute, from the code (the same figures as in Net/RingGuard.lua):
 local HONEST = {
 	-- (worked out from the constants in the code, not measured in the game)
-	WHISPER_PER_MIN = 23, -- D pushes 12 (BEACON_GAP 5 s), Q 2 (Q_GAP 45 s), F 1 (FLY_GAP 60 s), X 1, K 1, a bounty W 1
-	                      -- (Bounty SENDER_GAP 60 s), a Clickers offer H 1 (OFFER_GAP 60 s), Eats position O/E 4 (POSITION_EVERY 15 s)
-	CHANNEL_PER_MIN = 20, -- D 12 (BEACON_GAP 5 s), Q 3 (PING_GAP 20 s), X 1, bounty W 1 (Bounty GAP 60 s), Clickers H 2
-	                      -- (GAP 60 s, ask and verb), Eats courier beacon E 1 (BEACON_EVERY 60 s)
+	WHISPER_PER_MIN = 22, -- D pushes 12 (BEACON_GAP 5 s), Q 2 (Q_GAP 45 s), F 1 (FLY_GAP 60 s), X 1, K 1, a bounty W 1
+	                      -- (Bounty SENDER_GAP 60 s), Eats position O/E 4 (POSITION_EVERY 15 s)
+	CHANNEL_PER_MIN = 18, -- D 12 (BEACON_GAP 5 s), Q 3 (PING_GAP 20 s), X 1, bounty W 1 (Bounty GAP 60 s),
+	                      -- Eats courier beacon E 1 (BEACON_EVERY 60 s)
 	ROUTE_PER_MIN = 3,    -- Q and K to a guild and a group, each at most once per GROUP_SOON_GAP 120 s
 	RIDE_PER_MIN = 15,    -- R with its resends (RESEND_AFTER 8 s) and C, a driver's A, S stages and P
 	LIST_PER_MIN = 25,    -- one lighthouse to one rider: first answer 2, 9 more owed rows of 63 (rings of 64 since 2.6.5), a second answer 2, a push per 5 s 12
@@ -166,7 +171,7 @@ test("rings inbox: switch on, a rider asking as often as the code allows and a d
 	w:advance(2)
 	local pushed0 = #dTo(w, ANITA, TESTCHAR)
 	for i = 1, 12 do -- the fastest pace of the real code: one change every BEACON_GAP (5 s)
-		d.W.Char().price = 5000 + i * 100
+		d.W.Char().price = 15000 + i * 100
 		w:advance(5.2)
 		r.W.Ping() -- the rider's own pace: the code lets one Ping through every PING_GAP (20 s)
 		if i % 4 == 0 then w:inject(TESTCHAR, qText(r), "WHISPER", d) end -- and a whispered question, about as often
@@ -176,7 +181,7 @@ test("rings inbox: switch on, a rider asking as often as the code allows and a d
 	w:advance(5)
 	local answered = #dTo(w, ANITA, TESTCHAR) - pushed0
 	ok(answered >= 2 and answered <= 6, "her questions were answered, and nothing more was sent: " .. answered .. " D")
-	eq(r.W.drivers[r.W.Key(ANITA)].price, 6200, "the rider has the last price")
+	eq(r.W.drivers[r.W.Key(ANITA)].price, 16200, "the rider has the last price")
 	for _, c in ipairs({ d, r }) do
 		eq(guard(c).stats().dropped, 0, c.player.name .. ": nothing dropped")
 		ok(guard(c).stats().seen > 0, c.player.name .. ": the guard saw the messages")

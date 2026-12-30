@@ -25,14 +25,14 @@ for _, loc in ipairs(LF.LOCALES) do
 	end)
 end
 
-test("font model: zhTW's file name is marked a guess, and so is every coverage set but Inter's", function()
+test("font model: zhTW's file name and the CJK widths are marked guesses; which letters a font has is read from its file", function()
 	local has = {}
 	for _, g in ipairs(LF.locale.zhTW.guess) do has[g] = true end
-	ok(has.file and has.coverage and has.widths, "zhTW: file, coverage and widths are guesses")
+	ok(has.file and has.widths and not has.coverage, "zhTW: file and widths are guesses")
 	for _, loc in ipairs({ "ruRU", "koKR", "zhCN" }) do
 		local g = {}
 		for _, x in ipairs(LF.locale[loc].guess) do g[x] = true end
-		ok(g.coverage or g.standard, loc .. " says what is a guess")
+		ok((g.widths or g.standard) and not g.coverage, loc .. " says what is a guess")
 	end
 	ok(LF.faces["inter-regular.ttf"].real and not LF.faces["inter-regular.ttf"].guess, "Inter is the real font")
 end)

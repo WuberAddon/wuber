@@ -172,43 +172,6 @@ test("version two-digit: W.HeardVersion and W.NewerVersion trust newer two-digit
 	end
 end)
 
-test("version two-digit: UI.WhatsNew compares newsSeen numerically and handles prerelease newsSeen", function()
-	local cases = {
-		{ cur = "2.9.10", seen = "2.9.9", show = true },
-		{ cur = "2.10.0", seen = "2.9.12", show = true },
-		{ cur = "3.0.0", seen = "2.99.99", show = true },
-		{ cur = "2.9.10", seen = "2.9.10-rc1", show = true },
-		{ cur = "2.9.10-dev", seen = "2.9.9", show = true, expectVer = "2.9.10" },
-		{ cur = "2.9.9", seen = "2.9.10", show = false },
-		{ cur = "2.9.10", seen = "2.9.10", show = false },
-	}
-	local function findWhatsNewLogin(W)
-		local _, loginFns = debug.getupvalue(W.OnLogin, 1)
-		for _, fn in ipairs(loginFns or {}) do
-			local info = debug.getinfo(fn, "S")
-			if info and info.source and info.source:find("WhatsNew%.lua$") then
-				return fn
-			end
-		end
-		error("WhatsNew OnLogin callback not found")
-	end
-	for _, c in ipairs(cases) do
-		local w = T.newWorld()
-		local r = T.rider(w, TESTCHAR, { version = "2.9.1", saved = { Wuber = { coach = true, newsSeen = c.seen } } })
-		local Mod = r.W.Mod("UI.WhatsNew")
-		local normVer = c.expectVer or c.cur
-		eq(Mod.Version(), "2.9.1", "initial WhatsNew.Version")
-		Mod.NOTES[normVer] = { title = "Test " .. normVer, "Line" }
-		r.W.VERSION = c.cur
-		eq(Mod.Version(), normVer, "WhatsNew.Version(" .. c.cur .. ")")
-		r.W.db.newsSeen = c.seen
-		findWhatsNewLogin(r.W)()
-		eq(Mod.Pending(), c.show and normVer or nil,
-			"WhatsNew.Pending for " .. c.cur .. " vs seen " .. c.seen)
-		T.clean(w)
-	end
-end)
-
 test("version two-digit: Net.Outreach mention turn, Drive.AutoReply ReplyTurn, Drive.Leads, Drive.Service, Drive.Team", function()
 	-- Drive.AutoReply.ReplyTurn: driver on 2.9.9 yields to peer on 2.9.10 / 2.9.10-rc1 / 2.10.0 / 3.0.0
 	local function findAskerForPeer(DR, peerKey)
@@ -345,6 +308,7 @@ test("version two-digit: Net.Outreach mention turn, Drive.AutoReply ReplyTurn, D
 		w:group({ ANITA, BOB })
 		T.settle(w)
 		local DR = a.W.Drive
+		DR.SetOpt("chooseCaster", true) -- (3.0.0: turns count only while the captain chooses who summons)
 		DR.opts().takeTurns = true
 		for _, pv in ipairs({ "2.9.10", "2.10.0", "3.0.0", "2.9.10-rc1" }) do
 			DR.peers[key(BOB)] = { version = pv, role = "L", shards = 5 }

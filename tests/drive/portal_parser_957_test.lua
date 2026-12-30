@@ -56,25 +56,26 @@ local function setup(spot, price)
 end
 
 test("957: all 27 portal lines have exact DR.PortalAsk and DR.WouldDo verdicts (priced portal lines stay price-refused)", function()
-	local w, _, DR = setup("Undercity", 5000)
+	local w, _, DR = setup("Undercity", 10000)
+	DR.opts().skipLowOffers = false -- (3.0.0: a driver's price is 1g or more, so both offers are under it)
 	for i, line in ipairs(LINES_957) do
 		local isPriced = (i == 16 or i == 17)
 		local place, why = DR.PortalAsk(line)
 		if isPriced then
 			eq(place, nil, string.format("#%d PortalAsk priced nil: %s", i, line))
 			eq(why, "price", string.format("#%d PortalAsk reason price: %s", i, line))
-			eq(DR.WouldDo(line, "public").action, "lead", string.format("#%d WouldDo(50s) lead: %s", i, line))
+			eq(DR.WouldDo(line, "public").action, "lead", string.format("#%d WouldDo(1g) lead: %s", i, line))
 		else
 			eq(place, "Undercity", string.format("#%d PortalAsk: %s", i, line))
-			eq(DR.WouldDo(line, "public").action, "invite", string.format("#%d WouldDo(50s): %s", i, line))
+			eq(DR.WouldDo(line, "public").action, "invite", string.format("#%d WouldDo(1g): %s", i, line))
 		end
 	end
-	-- When driver price is 70s and skipLowOffers is on, the two low-price offers (60s, 50s) skip cleanly
-	DR.char().price = 7000
+	-- When driver price is 1g 70s and skipLowOffers is on, the two low-price offers (60s, 50s) skip cleanly
+	DR.char().price = 17000
 	DR.opts().skipLowOffers = true
 	for i, line in ipairs(LINES_957) do
 		local expected = (i == 16 or i == 17) and "skip" or "invite"
-		eq(DR.WouldDo(line, "public").action, expected, string.format("#%d WouldDo(70s): %s", i, line))
+		eq(DR.WouldDo(line, "public").action, expected, string.format("#%d WouldDo(1g 70s): %s", i, line))
 	end
 	T.clean(w)
 end)

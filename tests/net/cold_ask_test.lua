@@ -73,3 +73,39 @@ test("coldAsk: returns false when rider already lists a driver", function()
 	eq(r.W.Mod("Net.ChannelSlots").coldAsk(), false, "returns false when a driver is already listed")
 	T.clean(w)
 end)
+
+-- (2.9.17) A rider listens for a second before the first question, so that they hear another's. (3.0.0) The second counts from when
+-- they are in the channel, not from Wuber's first look at it: one who has been there for longer asks at the first look.
+test("coldAsk: the second a rider listens counts from when they are in the channel", function()
+	local function asksAfter(been)
+		local w = slotWorld(1)
+		local r = T.rider(w, TESTCHAR)
+		local CS = r.W.Mod("Net.ChannelSlots")
+		local hold = true
+		local real = r.W.SendChannel
+		r.W.SendChannel = function(kind, ...)
+			if hold and kind == "Q" then return false end
+			return real(kind, ...)
+		end
+		r.W.UI.Show("home")
+		ok(until_(w, 30, function() return r.W.OnNetwork() end) ~= nil, "setup: rider on network")
+		w:advance(5)
+		local S
+		for i = 1, 60 do local n, v = debug.getupvalue(CS.coldAsk, i) if n == "S" then S = v end end
+		local here = r.W.CHANNEL:lower()
+		eq(S.cold, nil, "setup: nothing asked yet")
+		S.hold, S.inSince[here] = nil, r.env.GetTime() - been -- (no look there yet)
+		hold = false
+		for i = 0, 30 do
+			CS.coldAsk()
+			if S.cold then T.clean(w) return i / 10 end
+			w:advance(0.1)
+		end
+		T.clean(w)
+	end
+	eq(asksAfter(10), 0, "in the channel for ten seconds: asked at the first look")
+	local new = asksAfter(0)
+	ok(new and new >= 0.9 and new <= 1.3, "just let in: a second later, got " .. tostring(new))
+	local half = asksAfter(0.5)
+	ok(half and half >= 0.4 and half <= 0.8, "let in half a second ago: the rest of the second, got " .. tostring(half))
+end)

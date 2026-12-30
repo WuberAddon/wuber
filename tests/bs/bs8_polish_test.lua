@@ -10,7 +10,7 @@ end
 
 -- Item 10 (updated E1-03): with the portal up the you dot is hidden and does not pulse, and the strip behind
 -- it is hidden altogether (alpha 0).
-test("bs8 polish 1 (item 10): portal page: the you dot is hidden and still, the map strip is hidden", function()
+test("bs8 polish 1 (item 10): portal page: only the portal turns, no dot pulses under the header and there is no map strip", function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR, { screenW = 1365, screenH = 768 })
 	w:advance(15)
@@ -22,11 +22,13 @@ test("bs8 polish 1 (item 10): portal page: the you dot is hidden and still, the 
 	r.W.UI.Show("found")
 	w:advance(3)
 	local s = r.W.UI.state.screens.found
-	ok(s and s.map and s.map.me and s.map.me.pulse, "found screen has the you dot and its pulse")
-	ok(s.hero.art:IsShown(), "setup: the portal picture is up")
-	eq(s.map.me:GetAlpha(), 0, "the you dot is hidden")
-	ok(not s.map.me.pulse.running, "the you dot is not pulsing under the header")
-	ok(s.map.canvas:GetAlpha() < 0.05, "the strip's map art is hidden, not just dimmed")
+	ok(s and s.portal and T.H.visible(s.portal), "setup: the portal is up")
+	ok(s.map == nil, "(3.0.0) the page has no strip of map, and so no dot")
+	local pulses = 0
+	for _, f in ipairs(r.widgets) do
+		if f.pulse and f.pulse.running and T.H.visible(f) then pulses = pulses + 1 end
+	end
+	eq(pulses, 0, "nothing pulses")
 	T.clean(w)
 end)
 

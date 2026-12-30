@@ -63,9 +63,12 @@ test("v24 chatrule: the fake game holds the auto-reply whisper to its limits", f
 	w:group({ T.ANITA, T.BOB })
 	T.settle(w, 1)
 	eq(rule(w, a, "WHISPER", (T.BOB:gsub(" ", "-")), SITE), "a whisper to someone in the group", "never to the group")
-	-- a raid
+	-- (2.9.15) a raid group outside an instance is a party with more seats
 	a.player.group.raid = true
-	eq(rule(w, a, "WHISPER", "Dan-Miller", SITE), "in a raid", "never in a raid")
+	eq(rule(w, a, "WHISPER", "Dan-Miller", SITE), nil, "allowed in a raid group in the open")
+	a.player.instance = "raid"
+	eq(rule(w, a, "WHISPER", "Dan-Miller", SITE), "in an instance", "never in a raid instance")
+	a.player.instance = nil
 	ok(b ~= nil, "the rider's window was there")
 	T.clean(w)
 end)

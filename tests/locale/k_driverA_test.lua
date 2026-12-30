@@ -8,10 +8,9 @@ local test, eq, ok = T.test, T.eq, T.ok
 local KEYS = {
 	"You can advertise again in %d min", "Driving: %s · %s · %s today", "%d rider", "%d riders", "%d shard", "%d shards",
 	"Soul Shards: you %s.", "Whisper word: %s · or the Wuber app", "owes %s", "paid %s", "summoning (%s)", "summon again (try %d)",
-	"%s left without paying: blocked. Click to undo.", "%s is unblocked", "Couldn't offer a raincheck to %s",
-	"No raincheck for this ride: only a ride paid by trade that failed before %s arrived",
+	"%s left without paying: blocked. Click to undo.", "%s is unblocked",
 	"Raiders (%d)", "Not here (%d)", "Summoned tonight: %s", "%d waiting", "Today's takings · %s", "Open", "Paused", "you",
-	"Nobody at %s right now", "Blocked (%d)", "Blocked", "It can take a while. That is normal.",
+	"click the portal when it opens", "Nobody at %s right now", "Blocked (%d)", "Blocked", "It can take a while. That is normal.",
 }
 
 local function germanPack(L) for _, k in ipairs(KEYS) do L[k] = "[de] " .. k end end
@@ -43,8 +42,6 @@ test("locale k driverA: words built from pieces read the client's language, plac
 	eq(right, "[de] owes 30s", "Rows: the owed words")
 	eq((D.Describe({ state = "summoning", caster = W.myKey })), "[de] summoning ([de] you)", "Rows: who summons")
 	eq((D.DescribeRaid({ state = "joined", tries = 1, key = "x y", name = "X Y" })), "[de] summon again (try 2)", "Rows: the raider's retry")
-	D.GiveRaincheck({ name = "Bea Jones" })
-	eq(toasts[#toasts], "[de] No raincheck for this ride: only a ride paid by trade that failed before Bea arrived", "Rows: the raincheck toast")
 	-- Mini: the minimap line, the blocked toast
 	eq(W.UI.DriveSummary(), "[de] Driving: [de] Open · [de] 0 riders · 0g today", "Mini: the summary")
 	W.Fire("DRIVE_BLOCKED", "Bea Jones", nil, true)
@@ -64,7 +61,7 @@ test("locale k driverA: words built from pieces read the client's language, plac
 	W.Drive.Role = function() return "helper" end
 	D.Refresh(true)
 	w:advance(1)
-	ok(shows(d, "[de] Whisper word: summon · or the Wuber app"), "Draw: the waiting line (" .. seen(d) .. ")")
+	ok(shows(d, "[de] click the portal when it opens"), "Draw: the waiting line of who clicks (" .. seen(d) .. ")")
 	W.Drive.Role = origRole
 	T.clean(w)
 end)
@@ -79,8 +76,6 @@ test("locale k driverA: the same words on an English client are the old English,
 	eq(right, "owes 30s", "Rows: the owed words")
 	eq((D.Describe({ state = "summoning", caster = W.myKey })), "summoning (you)", "Rows: who summons")
 	eq((D.DescribeRaid({ state = "joined", tries = 1, key = "x y", name = "X Y" })), "summon again (try 2)", "Rows: the raider's retry")
-	D.GiveRaincheck({ name = "Bea Jones" })
-	eq(toasts[#toasts], "No raincheck for this ride: only a ride paid by trade that failed before Bea arrived", "Rows: the raincheck toast")
 	eq(W.UI.DriveSummary(), "Driving: Open · 0 riders · 0g today", "Mini: the summary")
 	W.Fire("DRIVE_BLOCKED", "Bea Jones", nil, true)
 	eq(toasts[#toasts], "Bea left without paying: blocked. Click to undo.", "Mini: the blocked toast")
@@ -96,7 +91,7 @@ test("locale k driverA: the same words on an English client are the old English,
 	W.Drive.Role = function() return "helper" end
 	D.Refresh(true)
 	w:advance(1)
-	ok(shows(d, "Whisper word: summon · or the Wuber app"), "Draw: the waiting line (" .. seen(d) .. ")")
+	ok(shows(d, "click the portal when it opens"), "Draw: the waiting line of who clicks (" .. seen(d) .. ")")
 	W.Drive.Role = origRole
 	D.Refresh(true)
 	w:advance(1)

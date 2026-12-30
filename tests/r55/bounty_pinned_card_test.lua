@@ -1,4 +1,4 @@
--- #317 (run 4 of 2.4.3): on Ride home, a searched place nobody summons to, a bounty pinned: the "Your bounty" card
+-- #317 (run 4 of 2.4.3): on Ride home, a searched place nobody summons to, a bounty pinned: the "Already asked" card
 -- (with Take down) must stand clear of the "Nobody summons to <place> right now" line and the price picks, folded and
 -- unfolded, at the maintainer's UI scale (0.71) and at 1.0, with the shipped fonts' real widths.
 -- The card's own height is only known once its rows are laid out. The page measured it before that (a card laid out at the end of
@@ -40,9 +40,8 @@ local function run(folded, scale, held)
 	UI.Refresh(true)
 	w:advance(1)
 	local s = UI.state.screens.home
-	local bb = s.empty.bounty
-	ok(H.visible(bb), "the bounty card to pin shows")
-	local pin = bb.pin
+	local pin = c:button("Ask for a summon · 1g")
+	ok(pin, "the bounty card to pin shows")
 	pin:GetScript("OnClick")(pin) -- direct-click: the test is about where the card lands after the pin; Pin's own click is covered by the buttons suite
 	ok(UI.BountyMine(), "the bounty is pinned")
 	if held then
@@ -51,13 +50,13 @@ local function run(folded, scale, held)
 	else
 		UI.RefreshNow()
 	end
-	local chip = s.bountyChip
+	local chip = s.parts.bounty
 	local function clear(when)
 		ok(H.visible(chip), when .. ": Your bounty card shows")
 		local cr = rect(chip)
 		ok(cr.h > 0, when .. ": control: the card has a height")
-		local parts = { { "title", s.empty.title }, { "sub", s.empty.sub } }
-		for i, p in ipairs(bb.picks) do parts[#parts + 1] = { "pick " .. i, p } end
+		local parts = { { "title", s.parts.empty.title }, { "sub", s.parts.empty.line } }
+		for i, words in ipairs({ "1g", "1g 50s", "2g", "Custom" }) do parts[#parts + 1] = { "pick " .. i, c:button(words) or error("no pill " .. words) } end
 		for _, p in ipairs(parts) do
 			if H.visible(p[2]) then
 				ok(not inter(cr, rect(p[2])), when .. ": Your bounty card overlaps " .. p[1])
@@ -67,7 +66,7 @@ local function run(folded, scale, held)
 	clear("as soon as the page is drawn")
 	w:advance(2)
 	clear("settled")
-	eq(s.empty.title:GetText(), "Nobody summons to Gadgetzan right now", "the title keeps its words")
+	eq(s.parts.empty.title:GetText(), "Nobody summons to Gadgetzan right now", "the title keeps its words")
 	H.textMetrics = nil
 	T.clean(w)
 end

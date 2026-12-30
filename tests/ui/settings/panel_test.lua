@@ -115,6 +115,7 @@ test("ui.settings.panel: BRIEF22 T2 a founder sees 'Founder (automatic)' in Your
 	ok(f.wuberTip and tostring(f.wuberTip.title or f.wuberTip[1] or ""):find("Founder (automatic)", 1, true), "tooltip title says Founder (automatic)")
 	eq(st.badgeName:GetText(), "Star", "(r54 B) a founder with Star picked: the label names Star")
 	ok(not f.chosen, "a founder with Star picked: the crown tile is not ringed")
+	d:scrollIntoView(f)
 	d:click(f) -- (r54 B) the crown tile is a choice: it clears the pick
 	eq(d.W.Char().badge, "", "clicking it picks the automatic crown")
 	d.W.UI.UpdateSettings()
@@ -131,7 +132,7 @@ test("ui.settings.panel: BRIEF22 T2 a founder sees 'Founder (automatic)' in Your
 	T.clean(w2)
 end)
 
-test("ui.settings.panel: G1 - the most used rows first: Riding starts with Tips, Sound and effects with Sounds", function()
+test("ui.settings.panel: G1 - the most used rows first: Riding starts with No pop-ups, Sound and effects with Sounds", function()
 	local w = T.newWorld()
 	local r = T.rider(w)
 	T.settle(w)
@@ -143,7 +144,7 @@ test("ui.settings.panel: G1 - the most used rows first: Riding starts with Tips,
 		if y >= rid.top and y < rid.bottom and (not firstRiding or y < rowTop(st, firstRiding)) then firstRiding = row end
 		if y >= snd.top and y < snd.bottom and (not firstSound or y < rowTop(st, firstSound)) then firstSound = row end
 	end
-	eq(firstRiding.label:GetText(), "Login tips", "Riding's first row (the always-shown rows come before the Advanced ones)")
+	eq(firstRiding.label:GetText(), "No pop-ups", "Riding's first row (the always-shown rows come before the Advanced ones)")
 	eq(firstSound.label:GetText(), "Sounds", "Sound and effects' first row")
 	T.clean(w)
 end)
@@ -154,9 +155,11 @@ test("ui.settings.panel: round 9 - every text box shows its whole default text (
 	T.settle(w)
 	local st = open(d, w, "driving")
 	local Th = d.W.Theme
-	ok(#st.fields >= 4, "the Driving text boxes")
+	local fields = {} -- (3.0.0) the pages drawn from data keep their boxes with the other controls
+	for _, f in pairs(st.controls) do if f.edit and H.visible(f) then fields[#fields + 1] = f end end
+	ok(#fields >= 4, "the Driving text boxes")
 	local seen = 0
-	for _, f in ipairs(st.fields) do
+	for _, f in ipairs(fields) do
 		local text = f:Text()
 		if text ~= "" then
 			seen = seen + 1
@@ -192,8 +195,9 @@ test("ui.settings.panel: S11 unfolded - a narrow section list, the rows right of
 	eq(bars, 1, "one section chosen")
 	-- every slider's knob above its gold fill and the rows above the side pane, unfolded too (A's S8 knob
 	-- has its own level: the rows' scroll must not change level when the page unfolds)
-	local sliders = { st.controls.timeValue, st.controls.scale }
-	for _, sl in ipairs(st.sliders) do sliders[#sliders + 1] = sl end
+	local sliders = {}
+	for _, sl in pairs(st.controls) do if type(sl) == "table" and sl.holder and sl.top and sl.fill then sliders[#sliders + 1] = sl end end
+	ok(#sliders > 0, "there are sliders")
 	for _, sl in ipairs(sliders) do
 		ok(sl.top:GetFrameLevel() > sl.fill:GetFrameLevel(), "a knob above its fill: " .. sl.top:GetFrameLevel() .. " / " .. sl.fill:GetFrameLevel())
 	end
@@ -256,9 +260,9 @@ test("ui.settings.panel r13 I2: the badge picker's badges stand still face-on; o
 	T.clean(w)
 end)
 
--- (BRIEF20 B9, updated for E3b-06) the bug report is where a player looks: a card on Settings home,
--- a link in the unfolded list, and at the end of unfolded Help (which has no contents list)
-test("ui.settings.panel: B9 - Report a bug is a visible card on the home, a link unfolded, and at Help's end", function()
+-- (BRIEF20 B9; 3.0.0: one way in) the bug report is where a player looks: the first row of the Settings home, and the first
+-- link in the unfolded list
+test("ui.settings.panel: B9 - Bug report is the first row of the home, seen without a scroll, and the first link unfolded", function()
 	local w = T.newWorld()
 	local c = T.rider(w)
 	T.settle(w)
@@ -267,47 +271,51 @@ test("ui.settings.panel: B9 - Report a bug is a visible card on the home, a link
 	local st = open(c, w)
 	local bug
 	for _, b in ipairs(st.find.cards) do if b.key == "bug" then bug = b end end
-	ok(bug and H.visible(bug), "a Report a bug card on the home")
-	-- (design 2) the home is three groups of rows and scrolls: the bug row is its last, seen at the list's end
-	st.find.home:ScrollTo(st.find.home.max, true)
+	ok(bug and H.visible(bug), "Bug report on the home")
+	eq(st.find.home.offset, 0, "control: nobody scrolled")
 	local win = R(c.env.WuberFrame)
 	local r = R(bug)
 	ok(r.b >= win.b + 20, "inside the window: card bottom " .. r.b .. ", window bottom " .. win.b)
-	local v = R(st.find.ver)
-	ok(v.b + v.h <= r.b + 1, "the version line under it")
+	for _, b in ipairs(st.find.cards) do
+		if b ~= bug and H.visible(b) then ok(R(b).b + R(b).h <= r.b + 1, tostring(b.key) .. " stands under it") end
+	end
 	local opened = 0
 	local B = UI.Bug
 	local was = B.Open
 	B.Open = function() opened = opened + 1 end
-	c:click(bug)
+	c:clickOn(bug)
 	B.Open = was
-	eq(opened, 1, "the card opens the bug window")
-	-- unfolded: a link under Help in the list
+	eq(opened, 1, "the row opens the bug window")
+	-- unfolded: the first link in the list
 	UI.CloseSettings()
 	w:advance(1)
 	c.wide = true
 	c.W.db.fold = { v = 1, pages = {}, narrow = false }
 	st = open(c, w)
-	ok(st.nav.bug and H.visible(st.nav.bug), "a Report a bug link in the unfolded list")
-	local rb, rh = R(st.nav.bug), R(st.nav.help)
-	ok(rb.b + rb.h <= rh.b + 1, "under Help")
+	ok(st.nav.bug and H.visible(st.nav.bug), "a Bug report link in the unfolded list")
+	local rb = R(st.nav.bug)
+	for key, row in pairs(st.nav) do
+		if key ~= "bug" and type(row) == "table" and row.GetHeight and row.label and H.visible(row) then ok(R(row).b + R(row).h <= rb.b + 1, tostring(key) .. " stands under it") end
+	end
 	UI.CloseSettings()
 	w:advance(1)
-	-- Help unfolded: no contents list; scrolling to the end shows "Something not working?" and Report a bug
+	-- Help unfolded: no contents list, and no second way to the report
 	UI.OpenHelp("settings")
 	w:advance(1)
 	local help = UI.settings.help
 	eq(help.nav, nil, "no contents list in wide Help")
 	UI.ScrollHelp(-40)
 	w:advance(2)
-	ok(H.visible(help.bug), "the Report a bug pill shows at the page end")
+	eq(help.bug, nil, "none at the page end")
+	ok(H.visible(help.feedback), "Send feedback shows there")
 	T.clean(w)
 end)
 
--- (E3b-06) wide Help has no contents list; it reads as the folded page does, with Report a bug at the end
-test("ui.settings.panel: E3b-06 - wide Help has no contents list, reads like folded Help (whole pane wide), Something not working leads to Report a bug", function()
+-- (E3b-06) wide Help has no contents list; it reads as the folded page does, with Send feedback at the end
+test("ui.settings.panel: E3b-06 - wide Help has no contents list, reads like folded Help (whole pane wide), Got an idea leads to Send feedback", function()
 	local w = T.newWorld()
 	local c = T.rider(w)
+	c.env.WuberHelperData = {} -- (the row is there only where the Wuber Helper runs: it delivers the words)
 	T.settle(w)
 	local UI = c.W.UI
 	-- measure folded Help first
@@ -335,16 +343,64 @@ test("ui.settings.panel: E3b-06 - wide Help has no contents list, reads like fol
 	eq(math.floor(clip.w + 0.5), math.floor(foldedW * 2 + 0.5), "wide Help clip is the whole unfolded pane, twice the folded width")
 	ok(clip.l >= win.l - 0.5 and clip.l + clip.w <= win.l + win.w + 0.5, "wide Help clip is inside the window")
 	eq(#help.cards, #UI.HELP, "all Help cards are shown")
-	-- scroll to the end: "Something not working?" leads to Report a bug
+	-- scroll to the end: "Got an idea?" leads to Send feedback
 	UI.ScrollHelp(-40)
 	w:advance(2)
-	ok(H.visible(help.bugRow) and H.visible(help.bug), "Something not working? and Report a bug show at the end")
+	ok(H.visible(help.feedbackRow) and H.visible(help.feedback), "Got an idea? and Send feedback show at the end")
 	local opened = 0
 	local B = UI.Bug
-	local was = B.Open
-	B.Open = function() opened = opened + 1 end
-	c:click(help.bug)
-	B.Open = was
-	eq(opened, 1, "Report a bug opens the bug window")
+	local was = B.OpenFeedback
+	B.OpenFeedback = function() opened = opened + 1 end
+	c:click(help.feedback)
+	B.OpenFeedback = was
+	eq(opened, 1, "Send feedback opens its sheet")
+	T.clean(w)
+end)
+
+test("ui.settings.panel: Help offers no idea to send where nothing would send it", function()
+	local w = T.newWorld()
+	local c = T.rider(w)
+	T.settle(w)
+	local rows = c.W.Mod("UI.Settings.Panel").Data("help").rows
+	eq(#rows, 1, "the guide alone") eq(rows[1].id, "coach")
+	c.env.WuberHelperData = {}
+	rows = c.W.Mod("UI.Settings.Panel").Data("help").rows
+	eq(#rows, 2) eq(rows[2].id, "feedback")
+	T.clean(w)
+end)
+
+test("ui.settings.panel: Driving is made for who has it, its Advanced half when that is on or the search looks for a row of it", function()
+	local w = T.newWorld()
+	local c = T.rider(w, nil, { simple = true })
+	T.settle(w)
+	local UI = c.W.UI
+	local st = UI.settings
+	UI.Toggle(true) w:advance(3)
+	UI.OpenSettings() w:advance(1)
+	eq(st.drive, nil, "a rider who never drives: Driving is not made") eq(st.driveAdv, nil)
+	UI.OpenSettings("drive") w:advance(1)
+	ok(st.drive and st.drive:IsShown(), "asked for: it is there")
+	local function order()
+		local last = 0
+		for _, f in ipairs(st.chain) do
+			local at = c.W.Mod("UI.Settings.Panel").sectionAt(f.page)
+			ok(at >= last, "the pages in the order of the sections: " .. f.page) last = at
+		end
+	end
+	order()
+	eq(c.W.Advanced(), false)
+	eq(st.driveAdv, nil, "Simple mode: no Advanced half")
+	c:type(st.find.box.edit, "summoning gear", false) w:advance(0.5)
+	ok(st.driveAdv, "the search looks through it")
+	st.find.box.edit:ClearFocus()
+	UI.CloseSettings() w:advance(1)
+	c.W.db.advanced = true c.W.Fire("SETTINGS", "advanced") w:advance(1)
+	UI.CloseSettings() w:advance(1) UI.OpenSettings("drive") w:advance(1)
+	ok(st.driveAdv and st.driveAdv:IsShown(), "Advanced mode has it")
+	-- (a box made in a page that is on the screen takes the keyboard: the player could not walk)
+	for id, f in pairs(st.controls) do
+		if type(f) == "table" and f.edit then eq(f.edit:HasFocus(), false, id .. ": no cursor nobody asked for") end
+	end
+	order()
 	T.clean(w)
 end)

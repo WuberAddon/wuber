@@ -45,7 +45,8 @@ local function cardCount(r)
 	return n
 end
 
-local function row(r) return r.W.UI.state.screens.home.gfSearch end
+-- its row on Home (3.0.0: a row that can't be used is dim and gives its reason, and a click on it does nothing: "inactive")
+local function row(r) return r.W.UI.state.screens.home.parts.group end
 
 test("gf b2-1: setting off (default): no button, no card line, no count line, no C_LFGList call on Home", function()
 	local w, d, r = world(false)
@@ -99,16 +100,16 @@ test("gf b2-4: the button is disabled while the search is pending, enabled again
 	openHome(w, r)
 	local b = row(r)
 	ok(b, "Home holds the search row")
-	eq(b.disabled == true, false, "enabled before")
+	eq(b.inactive == true, false, "enabled before")
 	r:clickText(W_SEARCH)
 	w:advance(0.3)
-	eq(b.disabled, true, "disabled while pending")
+	eq(b.inactive, true, "disabled while pending")
 	ok(has(r, "Searching..."), "says why")
 	r:clickText(W_SEARCH)
 	eq(#w.lfg.searches, 1, "a click while pending searches nothing more")
 	w:advance(1.5)
-	eq(b.disabled == true, false, "enabled after the answer")
-	eq(has(r, "Searching..."), nil)
+	eq(b.inactive == true, false, "enabled after the answer")
+	eq(b.sub:GetText() or "", "", "and the row says it no more (3.0.0: the second click got the reason in a toast, which may still stand)")
 	T.clean(w)
 end)
 
@@ -118,9 +119,9 @@ test("gf b2-5: a search the game never answers frees the button after 15 s", fun
 	openHome(w, r)
 	r:clickText(W_SEARCH)
 	w:advance(1)
-	eq(row(r).disabled, true)
+	eq(row(r).inactive, true)
 	w:advance(16)
-	eq(row(r).disabled == true, false)
+	eq(row(r).inactive == true, false)
 	T.clean(w)
 end)
 
@@ -128,7 +129,7 @@ test("gf b2-6: no category: the button is disabled with its reason and a click m
 	local w, d, r = world(true)
 	w.lfg.available = {}
 	openHome(w, r)
-	eq(row(r).disabled, true)
+	eq(row(r).inactive, true)
 	ok(has(r, "No Group Finder category found"), "the reason (" .. table.concat(r:visibleTexts(), " | ") .. ")")
 	r:clickText(W_SEARCH)
 	w:advance(2)

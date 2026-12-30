@@ -43,15 +43,10 @@ function X.install(L, W)
 		if early then return true end
 		if ui.tabbar:IsShown() and (ui.tabbar:GetAlpha() or 1) > 0.01 and ui.barP ~= 1 then return "the tab bar still shows" end
 		if not (s.back and s.back:IsVisible()) then return "the ride page has no back chevron" end
-		-- (2.6.0 look) the pay look's status bar sits in the pay card under the tip row, not at the foot
-		if s.mode == "pay" then
-			if not (s.pay:IsVisible() and s.action:GetBottom() >= s.pay:GetBottom() and s.action:GetTop() <= s.pay:GetTop()) then
-				return "the status bar is not in the pay card"
-			end
-			return true
-		end
-		local foot = s.action:GetBottom() - ui.win:GetBottom()
-		if math.abs(foot - w.Theme.MAIN.foot) > 1 then return "the main button is not at the phone's foot: " .. tostring(foot) end
+		-- (3.0.0: in every state, the pay page too; after the landing BALLER MODE is the lowest; a stranger's trade hides it and keeps its place)
+		local low = s.ballerBtn and s.ballerBtn:IsVisible() and s.ballerBtn or s.under and s.under:IsVisible() and s.under or s.action
+		local foot = low:GetBottom() - ui.win:GetBottom()
+		if math.abs(foot - w.Theme.Look("pad.page")) > 1 then return "the main button is not at the phone's foot: " .. tostring(foot) end
 		return true
 	end
 	for _, v in ipairs({

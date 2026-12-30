@@ -159,15 +159,18 @@ return function(Hunt)
 	Hunt.promise{
 		id = "leads.c020_bug_note_names_left_out",
 		area = "Bug report",
-		text = "The bug report leaves out other players' names, including one you type in What happened?",
+		text = "The bug report leaves out other players' names, also one Wuber does not know.",
 		source = "Google lead C020: UI/Bug.lua:365,371 (Other players' names are left out) vs 288 (the note only goes through anonymise, not anonymiseRealms)",
 		kind = "scenario",
 		check = function(ctx)
 			local Bug = ctx.W.UI and ctx.W.UI.Bug
 			if not (Bug and type(Bug.Report) == "function") then ctx:cannot("no UI.Bug.Report") end
-			local text = Bug.Report("Quinn-Argent whispered me and then my request failed")
+			ctx.W.errorLog = ctx.W.errorLog or {}
+			table.insert(ctx.W.errorLog, { at = 0, where = "request", text = "Quinn-Argent whispered me and then my request failed", n = 1 })
+			local text = Bug.Report()
+			if not text:find("then my request failed", 1, true) then ctx:cannot("the error is not in the report") end
 			if text:find("Quinn%-Argent") then
-				ctx:fail("You type another player's Name-Realm in What happened? and the report you copy still has it (Quinn-Argent), though the window says other players' names are left out.")
+				ctx:fail("An error names another player as Name-Realm and the report you copy still has it (Quinn-Argent), though the window says other players' names are left out.")
 			end
 		end,
 	}

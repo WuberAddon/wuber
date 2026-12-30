@@ -1,62 +1,38 @@
+-- The card "Thanks for riding with Wuber" after a ride (2.6.5) is gone (3.0.0): nothing can play it any more, whatever the ride was and
+-- however the effects are set. That nothing comes over the game after a whole ride is asked in fx/after_dark_test.
 local T = ...
-local test, eq, ok = T.test, T.eq, T.ok
+local test, eq = T.test, T.eq
 
-test("PlayThanks returns nil for non-table input or when fx is off", function()
+-- the ride's end as FX hears it, with the effects set like this; answers how many words of thanks stand on the screen
+local function thanks(ride, fx, still)
 	local w = T.newWorld()
 	local c = w:addClient("Testchar", { spot = "Orgrimmar", class = "WARLOCK" })
 	w:advance(15)
-	c.W.db.fx = "full"
-	eq(c.W.FX.PlayThanks(nil), nil, "nil ride returns nil")
-	eq(c.W.FX.PlayThanks("not a table"), nil, "non-table ride returns nil")
-	c.W.db.fx = "off"
-	eq(c.W.FX.PlayThanks({ driver = "Anita Lift", price = 5000 }), nil, "fx off returns nil")
-	eq(#w.errors, 0, "no Lua error")
-	T.clean(w)
-end)
-
-test("PlayThanks distinguishes paid rides from coupon rides and animates cleanly", function()
-	local w = T.newWorld()
-	local c = w:addClient("Testchar", { spot = "Orgrimmar", class = "WARLOCK" })
-	w:advance(15)
-	c.W.db.fx, c.W.db.reduceMotion = "full", false
-
-	local paid = c.W.FX.PlayThanks({ driver = "Anita Lift", price = 5000 })
-	ok(type(paid) == "table", "paid ride returns a run table")
-	eq(paid.coupon, false, "positive price is not a coupon ride")
-	eq(paid.still, false, "full fx without reduceMotion is not still")
-	ok(paid.book ~= nil and type(paid.info) == "table", "paid ride resolves a book and info")
-	w:advance(0.5)
-
-	local free = c.W.FX.PlayThanks({ driver = "Anita Lift", price = 0 })
-	ok(type(free) == "table", "zero-price ride returns a run table")
-	eq(free.coupon, true, "zero price is a coupon ride")
-
-	local noPrice = c.W.FX.PlayThanks({ driver = "Anita Lift" })
-	ok(type(noPrice) == "table", "missing-price ride returns a run table")
-	eq(noPrice.coupon, true, "missing price defaults to a coupon ride")
-
-	w:advance(10)
-	eq(#w.errors, 0, "no Lua error while animating or finishing")
-	T.clean(w)
-end)
-
-test("PlayThanks respects still mode, byDriver gold, and missing driver", function()
-	local w = T.newWorld()
-	local c = w:addClient("Testchar", { spot = "Orgrimmar", class = "WARLOCK" })
-	w:advance(15)
-
-	c.W.db.fx, c.W.db.reduceMotion = "light", false
-	local lightRun = c.W.FX.PlayThanks({ driver = "Anita Lift", price = 5000 })
-	ok(type(lightRun) == "table", "light mode returns a run table")
-	eq(lightRun.still, true, "light mode plays still")
-
-	c.W.db.fx, c.W.db.reduceMotion = "full", true
-	local rmRun = c.W.FX.PlayThanks({ price = 5000 }, nil, true)
-	ok(type(rmRun) == "table", "reduceMotion with missing driver returns a run table")
-	eq(rmRun.still, true, "reduceMotion plays still")
-	eq(rmRun.gold, true, "byDriver true sets gold")
-
+	c.W.db.fx, c.W.db.reduceMotion = fx, still
+	eq(c.W.FX.PlayThanks, nil, "there is no such card")
+	ride.id, ride.state, ride.arrivedAt = "PT1", "done", 1
+	c.W.ride = ride
+	c.W.FX.OnRide(ride)
 	w:advance(1)
-	eq(#w.errors, 0, "no Lua error")
+	local n = #c:findText("Thanks for riding")
+	w:advance(10)
+	eq(#w.errors, 0, "no Lua error: " .. table.concat(w.errors, "; "))
+	c.W.ride = nil
 	T.clean(w)
+	return n
+end
+
+test("PlayThanks is gone: nothing after a ride with the effects on or off", function()
+	eq(thanks({ driver = "Anita Lift", price = 5000 }, "full", false), 0, "on")
+	eq(thanks({ driver = "Anita Lift", price = 5000 }, "off", false), 0, "off")
+end)
+
+test("PlayThanks is gone: nothing after a ride at no charge or one without a price", function()
+	eq(thanks({ driver = "Anita Lift", price = 0 }, "full", false), 0, "no charge")
+	eq(thanks({ driver = "Anita Lift" }, "full", false), 0, "no price")
+end)
+
+test("PlayThanks is gone: nothing in Calm, with Reduce motion or without a driver", function()
+	eq(thanks({ driver = "Anita Lift", price = 5000 }, "light", false), 0, "Calm")
+	eq(thanks({ price = 5000 }, "full", true), 0, "Reduce motion, no driver")
 end)

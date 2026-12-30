@@ -26,10 +26,14 @@ local TOP_STEPS = {
 
 local function texName(o) return tostring((o and S[o] and S[o].texture) or "") end
 
-local function textRegion(client, want)
+local function textRegion(client, want, top)
 	for _, o in ipairs(client.widgets) do
 		local s = S[o]
-		if s.otype == "FontString" and s.text == want and H.visible(o) then return o end
+		if s.otype == "FontString" and s.text == want and H.visible(o) then
+			local p = o
+			while top and p and p ~= top do p = p:GetParent() end
+			if p then return o end
+		end
 	end
 	return nil
 end
@@ -269,23 +273,20 @@ test("v292 top ranks: rider row and Confirm card gold boundary (4999 white/muted
 
 	-- Cal (4,999 -> Free Mints, rung 8): NOT gold! White name, muted chip, five_stars badge from title_emblems_top
 	eq(calRow.title.wuberColor, "white", "4999 (Free Mints) driver row name stays white")
-	eq(calRow.rankTone, "muted", "4999 (Free Mints) driver row chip stays muted")
-	eq(calRow.rankText, "Free Mints · 4999", "4999 row chip text")
+	ok(calRow.tip():find("Free Mints: 4999 verified summons", 1, true), "4999: the tooltip has the title and the count")
 	eq(calRow.medal and calRow.medal.titleId, "five_stars", "4999 row medal is five_stars")
 	ok(texName(calRow.medal.emblem.tex):lower():find("title_emblems_top", 1, true), "4999 medal draws from title_emblems_top")
 
 	-- Bob (5,000 -> Knows a Shortcut, rung 9): GOLD begins here! Gold name, gold chip, rift_captain badge
 	eq(bobRow.title.wuberColor, "gold", "5000 (Knows a Shortcut) driver row name is gold")
-	eq(bobRow.rankTone, "gold", "5000 (Knows a Shortcut) driver row chip is gold")
-	eq(bobRow.rankText, "Knows a Shortcut · 5000", "5000 row chip text")
+	ok(bobRow.tip():find("Knows a Shortcut: 5000 verified summons", 1, true), "5000: the tooltip has the title and the count")
 	ok(bobRow.medal and bobRow.medal:IsShown(), "5000 medal shows on row")
 	eq(bobRow.medal.titleId, "rift_captain", "row medal matches Knows a Shortcut")
 	ok(texName(bobRow.medal.emblem.tex):lower():find("title_emblems_top", 1, true), "row medal draws from title_emblems_top")
 
 	-- Dan (99,999 -> Literally Uber, rung 16): GOLD name, gold chip, owns_fleet badge
 	eq(danRow.title.wuberColor, "gold", "99999 (Literally Uber) driver row name is gold")
-	eq(danRow.rankTone, "gold", "99999 driver row chip is gold")
-	eq(danRow.rankText, "Literally Uber · 99999", "99999 row chip text")
+	ok(danRow.tip():find("Literally Uber: 99999 verified summons", 1, true), "99999: the tooltip has the title and the count")
 	eq(danRow.medal and danRow.medal.titleId, "owns_fleet", "row medal matches Literally Uber")
 
 	-- Founder (99,999): founder crest wins over owns_fleet medal
@@ -298,26 +299,32 @@ test("v292 top ranks: rider row and Confirm card gold boundary (4999 white/muted
 	local conf = W.UI.state.screens.confirm
 	local card = conf and conf.card
 	ok(card, "Confirm card built")
-	eq(card.service.wuberColor, "gold", "Confirm driver name is gold at 5,000")
-	ok(card.medal and card.medal:IsShown(), "Confirm shows top-tier medal at 5,000")
-	eq(card.medal.titleId, "rift_captain", "Confirm medal is rift_captain")
-	ok(card.rankChip and card.rankChip:IsShown(), "Confirm shows rank chip")
-	eq(card.rankChipTone, "gold", "Confirm rank chip is gold at 5,000")
-	eq(card.rankText, "Knows a Shortcut · 5000", "Confirm rank chip text")
+	-- (3.0.0: "fare" is the look's gold for words; the medal and the rank stand under the driver)
+	eq(card.name.wuberColor, "fare", "Confirm driver name is gold at 5,000")
+	-- (3.0.0: a rank as long as this one says it alone: its medal would push Block driver to a second line. The medal is set all the same, and shows
+	-- beside the shorter rank below)
+	ok(not H.visible(conf.medal) and H.visible(conf.block), "the long rank stands without its medal, Block driver beside it")
+	local rk, bl = H.rect(conf.rank), H.rect(conf.block)
+	ok(math.abs(rk.b + rk.h / 2 - bl.b - bl.h / 2) < 1, "on one line")
+	eq(conf.medal.art.titleId, "rift_captain", "Confirm medal is rift_captain")
+	ok(H.visible(conf.rank), "Confirm shows rank chip")
+	eq(conf.rank.colour, "fare", "Confirm rank chip is gold at 5,000")
+	eq(conf.rank.label:GetText(), "Knows a Shortcut · 5000", "Confirm rank chip text")
 
 	-- Switch Confirm to Cal (4,999, rung 8): resets name to white, chip to muted, medal to five_stars
 	W.UI.Show("confirm", "cal reed")
 	w:advance(1)
 	W.UI.Refresh(true)
-	eq(card.service.wuberColor, "white", "Confirm driver name resets to white at 4,999")
-	eq(card.rankChipTone, "muted", "Confirm rank chip resets to muted at 4,999")
-	eq(card.medal and card.medal.titleId, "five_stars", "Confirm medal switches to five_stars")
+	eq(card.name.wuberColor, "white", "Confirm driver name resets to white at 4,999")
+	eq(conf.rank.colour, "muted", "Confirm rank chip resets to muted at 4,999")
+	eq(conf.medal.art.titleId, "five_stars", "Confirm medal switches to five_stars")
+	ok(H.visible(conf.medal), "Confirm shows the medal beside a rank with room for it")
 
 	-- Switch Confirm to Founder (99,999): founder crest wins
 	W.UI.Show("confirm", W.Key(T.ANITA))
 	w:advance(1)
 	W.UI.Refresh(true)
-	eq(card.medal and card.medal.titleId, "founder", "Confirm founder crest wins even at 99,999")
+	eq(conf.medal.art.titleId, "founder", "Confirm founder crest wins even at 99,999")
 	T.clean(w)
 end)
 
@@ -346,7 +353,7 @@ test("v292 top ranks: over-head nameplate boundary 4999 vs 5000/99999, Reduce mo
 	-- Cal (VIG) selling with 99,999: VIG gold crown wins
 	W.drivers[cal] = { name = T.CAL, key = cal, dest = "Undercity", price = 5000, state = "open", team = 3, badge = "star", rank = 99999 }
 	local origVig = W.IsVig
-	W.IsVig = function(k) return k == cal or (origVig and origVig(k)) end -- stub: mark Cal as VIG to prove VIG crown precedence over top rank
+	W.IsVig = function(k) return k == cal or (origVig and origVig(k)) end -- stub: Cal is a VIG: (3.0.0) that changes nothing over the head
 
 	-- Boundary check: 4,999 gets plain driver badge, NOT toprank
 	local kindD, whatD = P.LookFor(dan)
@@ -363,7 +370,7 @@ test("v292 top ranks: over-head nameplate boundary 4999 vs 5000/99999, Reduce mo
 	eq(kindB, "toprank", "5000 selling driver gets toprank plate look")
 	eq(whatB, "rift_captain", "toprank title id matches Rift Captain at 5,000")
 	eq(P.LookFor(anita), "crown", "Founder crown wins over top-rank nameplate")
-	eq(P.LookFor(cal), "vig", "VIG crown wins over top-rank nameplate")
+	eq(P.LookFor(cal), "toprank", "a VIG's top rank shows over the head, no crown")
 
 	-- Tooltip line at 99,999 (Owns the Fleet) uses 1024:512 sheet coords, title, and gold colour
 	W.drivers[bob].rank = 99999
@@ -380,7 +387,11 @@ test("v292 top ranks: over-head nameplate boundary 4999 vs 5000/99999, Reduce mo
 	local holder = P.TopRankHolder(unit)
 	ok(holder and holder:IsShown(), "toprank holder shows over friendly nameplate")
 	ok(holder.emblem and texName(holder.emblem.tex):lower():find("title_emblems_top", 1, true), "holder emblem uses title_emblems_top")
-	ok(holder.name and holder.name.wuberColor == "gold", "holder driver name is gold")
+	-- (3.0: the gold of the look's dark plate; the theme's own is the brown of a price in a light theme)
+	local nr, ng, nb = holder.name:GetTextColor()
+	local gr, gg, gb = W.Theme.RGB(W.Theme.Look("island.tag"))
+	eq(("%.3f %.3f %.3f"):format(nr, ng, nb), ("%.3f %.3f %.3f"):format(gr, gg, gb), "holder driver name in the look's gold")
+	ok(nr > 0.9 and ng > 0.7 and nb < 0.3, "which is gold")
 	eq(holder:GetScale(), 1, "holder fixed at scale 1 (no Scale animation on text)")
 
 	-- Reduce motion: holder emblem stays still at frame 0
@@ -452,17 +463,17 @@ test("v292 top ranks: Map pin, Driver Console, Trophy Shelf, all 11 DRIVE_RANK p
 	r.W.drivers["bob stone"] = row
 	Pins.Paint(pin, row, false, 0.5, false)
 	eq(pin.topMedalId, nil, "4999 map pin has no gold top medal")
-	ok(pin.rimSet ~= MapBase.GOLD, "4999 map pin rim is NOT gold")
+	ok(pin.rimSet ~= "opengold", "4999 map pin rim is NOT gold")
 
 	row.rank = 5000
 	Pins.Paint(pin, row, false, 0.5, false)
-	eq(pin.rimSet, MapBase.GOLD, "5000 map pin rim is gold")
+	eq(pin.rimSet, "opengold", "5000 map pin rim is gold")
 	eq(pin.topMedalId, "rift_captain", "5000 map pin shows rift_captain top medal")
 	ok(pin.topMedals and pin.topMedals.rift_captain and pin.topMedals.rift_captain:IsShown(), "5000 map pin top medal shown")
 
 	row.rank = 99999
 	Pins.Paint(pin, row, false, 0.5, false)
-	eq(pin.rimSet, MapBase.GOLD, "99999 map pin rim is gold")
+	eq(pin.rimSet, "opengold", "99999 map pin rim is gold")
 	ok(pin.auraRing and pin.auraRing.gold == true, "map pin aura ring is gold")
 	eq(pin.topMedalId, "owns_fleet", "99999 map pin shows owns_fleet top medal")
 	ok(pin.topMedals and pin.topMedals.owns_fleet and pin.topMedals.owns_fleet:IsShown(), "99999 map pin top medal shown")
@@ -479,15 +490,22 @@ test("v292 top ranks: Map pin, Driver Console, Trophy Shelf, all 11 DRIVE_RANK p
 	d.W.UI.ShowDrive("console")
 	w:advance(1)
 	d.W.Driver.RefreshNow()
-	local rankFs4999 = textRegion(d, "Free Mints · 4999 summons · 1 to Knows a Shortcut")
+	-- (3.0.0: the title on a line of its own, the count under it in the same card; the look's gold is its token "fare")
+	local function titleOver(count, title)
+		local under = textRegion(d, (count:gsub(" · ", "\n"))) -- (the way to the next title on a line of its own)
+		for _, r in ipairs(under and { under:GetParent():GetRegions() } or {}) do
+			if r.GetText and r:GetText() == title and H.visible(r) then return r end
+		end
+	end
+	local rankFs4999 = titleOver("4999 summons · 1 to Knows a Shortcut", "Free Mints")
 	ok(rankFs4999, "Console displays Free Mints progress at 4,999")
 	if rankFs4999 then eq(rankFs4999.wuberColor, "white", "Console text at 4,999 stays white (not gold)") end
 
 	d.W.Char().rank = { n = 5000, seen = {} }
 	d.W.Driver.RefreshNow()
-	local rankFs5000 = textRegion(d, "Knows a Shortcut · 5000 summons · 5000 to Card Machine's Broken")
+	local rankFs5000 = titleOver("5000 summons · 5000 to Card Machine's Broken", "Knows a Shortcut")
 	ok(rankFs5000, "Console displays Knows a Shortcut progress at 5,000")
-	if rankFs5000 then eq(rankFs5000.wuberColor, "gold", "Console text at 5,000 turns gold") end
+	if rankFs5000 then eq(rankFs5000.wuberColor, "fare", "Console text at 5,000 turns gold") end
 
 	-- 5c. Trophy Shelf: all 16 driver titles listed, rungs 6..16 point to title_emblems_top; 8 earned white, 9 earned gold, 16 muted
 	r.W.Char().rank = { n = 5000, seen = {} }
@@ -502,9 +520,9 @@ test("v292 top ranks: Map pin, Driver Console, Trophy Shelf, all 11 DRIVE_RANK p
 	eq(byId.title8.earned, true, "Free Mints earned at 5,000")
 	eq(byId.title8.name.wuberColor, "white", "earned non-gold tier (rung 8) stays white on Trophy Shelf")
 	eq(byId.title9.earned, true, "Knows a Shortcut earned at 5,000")
-	eq(byId.title9.name.wuberColor, "gold", "earned gold tier (rung 9) is gold on Trophy Shelf")
+	eq(byId.title9.name.wuberColor, "fare", "earned gold tier (rung 9) is gold on Trophy Shelf")
 	eq(byId.title16.earned, false, "Literally Uber not earned at 5,000")
-	eq(byId.title16.name.wuberColor, "muted", "unearned top tier stays muted on Trophy Shelf")
+	eq(byId.title16.name.wuberColor, "quiet", "unearned top tier stays quiet on Trophy Shelf")
 	ok(texName(byId.title6.tile):lower():find("title_emblems_top", 1, true), "Shelf rung 6 uses title_emblems_top")
 	ok(texName(byId.title16.tile):lower():find("title_emblems_top", 1, true), "Shelf rung 16 uses title_emblems_top")
 
@@ -512,11 +530,22 @@ test("v292 top ranks: Map pin, Driver Console, Trophy Shelf, all 11 DRIVE_RANK p
 	w:player(T.BOB).guild = "Portal Guild"
 	d.W.UI.Toggle(false)
 	w:advance(1)
+	d.W.UI.Toggle(true)
+	w:advance(3)
+	local claim = d.W.UI.state.pop
+	ok(claim and H.visible(claim) and claim.arg.view == "claim", "the Pioneer claim is said first")
+	d:clickOn(claim.x)
+	w:advance(1)
 	for idx, step in ipairs(TOP_STEPS) do
 		d.W.Char().rank = { n = step.at, seen = {} }
 		d.W.Fire("DRIVE_RANK", step.at, step.rung, step.title, true)
 		w:advance(1)
-		local head = textRegion(d, step.title)
+		-- (3.0.0) the open window says it in a line; a click on the line brings the card
+		local line = d.W.UI.state.pop
+		ok(line and H.visible(line) and line.arg.view == "title", step.title .. ": the window says it")
+		d:clickOn(line)
+		w:advance(1)
+		local head = textRegion(d, step.title, d.W.UI.state.rankCard)
 		ok(head, "New title pop card shows " .. step.title)
 		if head then
 			eq(head.wuberColor, step.gold and "gold" or "white", step.title .. ": heading colour matches gold=" .. tostring(step.gold))

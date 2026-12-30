@@ -12,7 +12,7 @@ return {
 		skip = "covered by settings.panel (phone home indicator underneath Settings)",
 	},
 	{
-		id = "Clickers <Button> @Window.lua",
+		id = "Eats <Button> @Window.lua",
 		on = "settings_sound",
 		skip = "covered by settings.panel (tab bar underneath Settings)",
 	},

@@ -1,29 +1,21 @@
--- 2.6.2 step 10a1: front-door cards for Warlocks and other classes, Simple-mode welcome, "What you need", and minimap hover.
+-- 2.6.2 step 10a1: how a player finds out about driving: the welcome page with "What you need", the Drive tab that is there for
+-- every class (3.0.0), the minimap's hover line. (The front-door cards that came with the first open went in 3.0.0.)
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 
-local WARLOCK_TEXT = "Riders pay for summons. Wuber finds them for you: in the app, in whispers and in public chat. You press one big button."
-local OTHER_TEXT = "Have a Warlock friend? You can run the service together"
 local MINIMAP_LINE = "Right-click: sell summons with Wuber"
 
-local function openFresh(w, env, W, isWarlock)
+-- the window opened for the first time, for a while: no card comes with it
+local function openFresh(w, r)
+	local W = r.W
 	W.db.coach = true
 	if W.SetAdvanced then W.SetAdvanced(false) end
 	local c = W.Char()
-	c.frontDoor = nil
-	c.welcomed = nil
-	c.wizard = nil
-	c.driveTab = nil
+	c.frontDoor, c.welcomed, c.wizard, c.driveTab = nil, nil, nil, nil
 	W.UI.Toggle(true)
-	for _ = 1, 80 do
-		local card = env.WuberFrontDoorCard
-		if card and card:IsShown() then
-			w:advance(0.4)
-			return card
-		end
-		w:advance(0.1)
-	end
-	return env.WuberFrontDoorCard
+	w:advance(8)
+	eq(r.env.WuberFrontDoorCard, nil, "no card")
+	eq(W.UI.state.tab, "Ride", "on the Ride tab")
 end
 
 local function minimapLines(env)
@@ -54,155 +46,49 @@ local function hasLine(lines, target)
 	return false
 end
 
-test("front door: Simple-mode Warlock sees the Warlock card once, See what it takes opens welcome with What you need", function()
+test("front door: a Simple-mode Warlock's first open brings no card; the Drive tab is the setup, which says what is needed", function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.ANITA, { class = "WARLOCK", simple = true })
 	T.settle(w)
 	local W = r.W
-
-	local card = openFresh(w, r.env, W, true)
-	ok(card and card:IsShown(), "Warlock front-door card is shown on first open")
-	eq(card.text:GetText(), WARLOCK_TEXT, "Warlock card shows the approved text")
-	eq(card.go.label:GetText(), "See what it takes", "primary button is See what it takes")
-	eq(card.skip.label:GetText(), "Later", "secondary button is Later")
-
-	r:clickOn(card.go)
-	w:advance(0.2)
-	ok(not card:IsShown(), "Warlock card hides after See what it takes")
-	eq(W.UI.state.tab, "Drive", "See what it takes opens the Drive tab")
+	openFresh(w, r)
+	eq(W.Mod("UI.Window").tabShown("Drive"), true, "the Drive tab is there for a Warlock")
+	for _, tab in ipairs(W.UI.state.tabs) do if tab.name == "Drive" then r:clickOn(tab.button) end end
+	w:advance(0.5)
+	eq(W.UI.state.tab, "Drive", "on the Drive tab")
 	local D = W.Driver
-	eq(D.Mode(), "welcome", "Simple-mode Warlock with no crew sees welcome, not console")
-	ok(D.ui.welcome and D.ui.welcome:IsShown(), "welcome card is visible")
-	ok(D.ui.welcome.need and D.ui.welcome.need:IsShown(), "What you need box is shown on welcome")
-	eq(D.ui.welcome.need.title:GetText(), "What you need", "What you need box has title")
-
-	-- Second open does not show the card again
-	W.UI.Toggle(false)
-	w:advance(0.2)
-	W.UI.SelectTab("Ride")
-	W.UI.Toggle(true)
-	w:advance(0.5)
-	ok(not card:IsShown(), "second open does not show the Warlock card again")
+	eq(D.Mode(), "setup", "Simple-mode Warlock with no crew sees the setup, not the console")
+	local v = W.Mod("UI.Driver.Wizard").view
+	ok(v and v.main:IsVisible() and r:onScreen(v.main), "its one big button is on the screen")
+	eq(v.head:GetText(), "You need 2 clickers", "and it says what is needed")
+	eq(v.main.label:GetText(), "Invite a friend", "and does it")
 	T.clean(w)
 end)
 
-test("front door: Warlock clicking Later never asks again and keeps the Drive tab", function()
-	local w = T.newWorld()
-	local r = T.rider(w, T.ANITA, { class = "WARLOCK", simple = true })
-	T.settle(w)
-	local W = r.W
-
-	local card = openFresh(w, r.env, W, true)
-	ok(card and card:IsShown(), "Warlock front-door card is shown")
-	r:clickOn(card.skip)
-	w:advance(0.2)
-	ok(not card:IsShown(), "card hides on Later")
-	eq(W.Char().frontDoor, true, "frontDoor is saved on character")
-
-	local wm = W.Mod("UI.Window")
-	eq(wm.tabShown("Drive"), true, "Drive tab stays shown for Warlock")
-
-	W.UI.Toggle(false)
-	w:advance(0.2)
-	W.UI.Toggle(true)
-	w:advance(0.5)
-	ok(not card:IsShown(), "card does not return on second open")
-	T.clean(w)
-end)
-
-test("front door: Priest in Simple mode sees other-class card once, Show me enables and opens Drive tab", function()
+test("front door: a Priest in Simple mode gets no card; the Drive tab is there from the first open on, for good", function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR, { class = "PRIEST", simple = true })
 	T.settle(w)
 	local W = r.W
 	local wm = W.Mod("UI.Window")
-	if W.SetAdvanced then W.SetAdvanced(false) end
+	openFresh(w, r)
+	eq(wm.tabShown("Drive"), true, "the Drive tab is there for a Priest in Simple mode")
+	eq(W.Char().driveTab, nil, "without any mark of its own")
+	eq(hasLine(minimapLines(r.env), MINIMAP_LINE), true, "and the minimap's hover line says how to open it")
 
-	eq(wm.tabShown("Drive"), false, "Drive tab is hidden for Priest in Simple mode before Show me")
-	local beforeLines = minimapLines(r.env)
-	eq(hasLine(beforeLines, MINIMAP_LINE), false, "minimap hover has no Right-click line when right-click does nothing")
+	W.UI.HomeView("list")
+	w:advance(1)
+	eq(#r:findText("Drive with Wuber"), 0, "no button beside it that only opens the tab")
+	for _, tab in ipairs(W.UI.state.tabs) do if tab.name == "Drive" then r:clickOn(tab.button) end end
+	w:advance(0.5)
+	eq(W.UI.state.tab, "Drive", "a click opens it")
+	ok(W.Driver.ui.root:IsVisible(), "and there is a page on it")
 
-	local card = openFresh(w, r.env, W, false)
-	ok(card and card:IsShown(), "other-class front-door card is shown on first open")
-	eq(card.text:GetText(), OTHER_TEXT, "other-class card shows the approved text")
-	eq(card.go.label:GetText(), "Show me", "primary button is Show me")
-	eq(card.skip.label:GetText(), "No thanks", "secondary button is No thanks")
-
-	r:clickOn(card.go)
-	w:advance(0.2)
-	ok(not card:IsShown(), "other-class card hides after Show me")
-	eq(wm.tabShown("Drive"), true, "Drive tab is now shown in Simple mode for this character")
-	eq(W.UI.state.tab, "Drive", "Show me opens the Drive tab")
-
-	local afterLines = minimapLines(r.env)
-	eq(hasLine(afterLines, MINIMAP_LINE), true, "minimap hover gains Right-click line once Drive tab is available")
-
-	W.UI.Toggle(false)
-	w:advance(0.2)
 	W.UI.SelectTab("Ride")
-	W.UI.Toggle(true)
-	w:advance(0.5)
-	ok(not card:IsShown(), "second open does not show the other-class card again")
-	T.clean(w)
-end)
-
-test("front door: Priest clicking No thanks keeps Drive tab hidden in Simple mode", function()
-	local w = T.newWorld()
-	local r = T.rider(w, T.TESTCHAR, { class = "PRIEST", simple = true })
-	T.settle(w)
-	local W = r.W
-	local wm = W.Mod("UI.Window")
-
-	local card = openFresh(w, r.env, W, false)
-	ok(card and card:IsShown(), "other-class card is shown")
-	r:clickOn(card.skip)
-	w:advance(0.2)
-	ok(not card:IsShown(), "card hides on No thanks")
-	eq(W.Char().frontDoor, true, "frontDoor is saved on character")
-	eq(wm.tabShown("Drive"), false, "Drive tab remains hidden in Simple mode after No thanks")
-	T.clean(w)
-end)
-
-test("front door: hiding window closes frontDoor sheet and does not block rank >= 5 popups", function()
-	local w = T.newWorld()
-	local r = T.rider(w, T.ANITA, { class = "WARLOCK", simple = true })
-	T.settle(w)
-	local W = r.W
-
-	local card = openFresh(w, r.env, W, true)
-	ok(card and card:IsShown(), "front-door card is shown")
-	eq(card.sheet.open, true, "sheet is open while card is shown")
-
 	W.UI.Toggle(false)
 	w:advance(0.5)
-	eq(card.sheet.open, false, "hiding window closes frontDoor sheet")
-	ok(not card:IsShown(), "hiding window hides frontDoor card")
-	eq(W.UI.MayOpen("news"), true, "rank >= 5 popup (news) is not blocked after window hides")
-	T.clean(w)
-end)
-
-test("front door: MAYOPEN_CLOSED (combat/cinematic) closes frontDoor", function()
-	local w = T.newWorld()
-	local r = T.rider(w, T.ANITA, { class = "WARLOCK", simple = true })
-	T.settle(w)
-	local W = r.W
-
-	local card = openFresh(w, r.env, W, true)
-	ok(card and card:IsShown(), "front-door card is shown")
-	w:enterCombat(r)
-	w:advance(0.1)
-	ok(not card:IsShown(), "combat closes front-door card")
-	eq(card.sheet.open, false, "combat closes front-door sheet")
-	w:leaveCombat(r)
-	w:advance(1.5)
-	ok(card:IsShown(), "front-door card returns after combat")
-
-	-- Also test cinematic
-	r.env.InCinematic = function() return true end
-	W.UI.GameClosed("cinematic")
-	w:advance(0.1)
-	ok(not card:IsShown(), "cinematic closes front-door card")
-	eq(card.sheet.open, false, "cinematic closes front-door sheet")
-	r.env.InCinematic = function() return false end
+	W.UI.Toggle(true)
+	w:advance(1)
+	eq(wm.tabShown("Drive"), true, "it stays")
 	T.clean(w)
 end)

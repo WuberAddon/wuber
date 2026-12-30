@@ -4,7 +4,7 @@ local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
 local FILES = {
-	"Wuber/UI/Driver/Build.lua", "Wuber/UI/Driver/Sheets.lua", "Wuber/UI/Rider/Done.lua",
+	"Wuber/UI/Driver/State.lua", "Wuber/UI/Driver/Build.lua", "Wuber/UI/Driver/Sheets.lua", "Wuber/UI/Rider/Done.lua",
 	"Wuber/UI/Rider/Home.lua", "Wuber/UI/Rider/Ride.lua", "Wuber/UI/Rider/Trips.lua",
 }
 

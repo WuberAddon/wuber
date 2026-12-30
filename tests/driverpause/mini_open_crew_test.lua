@@ -1,6 +1,6 @@
--- (2.4.8 crew-ready rule) The floating mini console's Open pill follows the Drive screen's: while closed in sell
--- mode with fewer than 3 of the crew in the group, Open shows disabled and its tip says why and what to do (the
--- same line as the Drive screen's Open). Before, the mini console's Open looked live while every click was refused.
+-- (2.4.8 crew-ready rule) The floating mini console while closed in sell mode with fewer than 3 of the crew in the group: Open would be
+-- refused. Until 3.0.0 it showed disabled there; now the button that brings the crew stands in its place, and its tip says why (the same
+-- line as the Drive screen's Open).
 -- The console shows while closed when the driver keeps the floating button on screen while closed.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
@@ -46,16 +46,20 @@ local function tipText(b)
 	return tip.text
 end
 
-test("mini open crew 1: closed with the crew short, the mini console's Open is disabled and its tip says why", function()
+test("mini open crew 1: closed with the crew short, the mini console has the button that brings the crew in place of Open, and its tip says why", function()
 	local w, a, DR = setup(nil)
 	eq(DR.CrewShort(), true, "solo: the crew is short")
 	local m = mini(a)
 	ok(m and m:IsShown(), "the mini console shows")
-	eq(m.close.label:GetText(), "Open", "its pill says Open")
-	eq(m.close.inactive, true, "Open is disabled, as on the Drive screen")
+	eq(m.close.label:GetText(), "Invite my crew", "its pill brings the crew")
+	ok(not m.close.inactive, "and is live")
 	eq(tipText(m.close), LINE, "the tip says why and what to do")
-	-- a click still says why and changes nothing
+	local typed
+	DR.ChatBox = function(text) typed = text return true end
 	a:clickOn(m.close)
+	eq(#w.invites, 2, "a click invites the two who are missing")
+	ok(w.invites[1].to == BEA and w.invites[2].to == CAL, "Bea and Cal")
+	eq(typed, nil, "nothing to type")
 	w:advance(0.5)
 	eq(DR.IsOpen(), false, "still closed")
 	T.clean(w)
@@ -70,22 +74,22 @@ test("mini open crew 2: the crew in the group, raid mode, or open: the mini cons
 	ok(tipText(m.close) ~= LINE, "and its tip is the usual one")
 	ok(DR.SetOpen(true), "open")
 	w:advance(1)
-	-- a crew member leaves while open: Close stays live (closing always works)
+	-- a crew member leaves while open: Stop driving stays live (closing always works)
 	w:leave(CAL)
 	w:advance(1.5)
 	eq(DR.AutoPauseReason(), "crew", "paused for the crew")
 	m = mini(a)
-	eq(m.close.label:GetText(), "Close", "the pill says Close")
-	ok(not m.close.inactive, "Close is live while paused for the crew")
+	eq(m.close.label:GetText(), "Stop driving", "the pill says Stop driving")
+	ok(not m.close.inactive, "Stop driving is live while paused for the crew")
 	DR.SetOpen(false)
 	w:advance(0.5)
 	m = mini(a)
-	eq(m.close.label:GetText(), "Open", "closed again with the crew short: Open")
-	eq(m.close.inactive, true, "and disabled again")
+	eq(m.close.label:GetText(), "Invite my crew", "closed again with the crew short: the way to get them back")
 	w:join(w:player(ANA), w:player(CAL))
 	w:advance(1.5)
 	m = mini(a)
-	ok(not m.close.inactive, "the crew is back: Open is live again")
+	eq(m.close.label:GetText(), "Open", "the crew is back: Open")
+	ok(not m.close.inactive, "and live")
 	T.clean(w)
 end)
 

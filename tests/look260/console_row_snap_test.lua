@@ -34,8 +34,13 @@ local function console(locale, scale, wide, n, extra)
 	DR.IsOpen = function() return true end
 	DR.LeftEarlyList = function() return {} end
 	-- extra: "left" = two riders who left before the summon (their card, Block and Dismiss); "raid" = the raid page
+	-- a number: so many riders who left
 	if extra == "left" then
 		DR.LeftEarlyList = function() return { { key = "left one", name = "Left One", why = "left" }, { key = "left two", name = "Left Two", why = "declined" } } end
+	elseif type(extra) == "number" then
+		local gone = {}
+		for i = 1, extra do gone[i] = { key = NAMES[i]:lower(), name = NAMES[i], why = i % 2 == 0 and "declined" or "left" } end
+		DR.LeftEarlyList = function() return gone end
 	end
 	if extra == "raid" then DR.Mode = function() return "raid" end end
 	W.db.scale = scale
@@ -68,9 +73,15 @@ local function listRows(v)
 		if b and b.top - b.bottom > 1 then b.what = what b.frame = f out[#out + 1] = b end
 	end
 	local fullH = tonumber(v.scroll:GetHeight()) or 0
-	for _, f in ipairs({ c:GetChildren() }) do
-		if not skip[f] then
-			local b = f:IsShown() and box(f)
+	for _, part in ipairs({ c:GetChildren() }) do
+		if not skip[part] then
+			local f, b = part, part:IsShown() and box(part)
+			-- (a card laid out by T.Column holds the column, and that the frame with its rows in it)
+			for _ = 1, 2 do
+				local inner = {}
+				for _, ch in ipairs({ f:GetChildren() }) do if ch:IsShown() then inner[#inner + 1] = ch end end
+				if #inner == 1 then f = inner[1] end
+			end
 			local function stacked()
 				local n, floor = 0, nil
 				local spans = {}
@@ -91,7 +102,7 @@ local function listRows(v)
 					if r:GetObjectType() == "FontString" and tostring(r:GetText() or "") ~= "" then add(r, "words in a tall card " .. tostring(r:GetText())) end
 				end
 			else
-				add(f, "frame " .. tostring(rawget(f, "name") or f:GetObjectType()))
+				add(part, "frame " .. tostring(rawget(part, "name") or part:GetObjectType()))
 			end
 		end
 	end
@@ -198,6 +209,22 @@ for _, locale in ipairs(LOCALES) do
 			end
 		end
 	end
+end
+
+-- (3.0.0) A tall card that does not fit whole under the line above it once left the page all but empty: only its rows may go below the edge.
+for _, locale in ipairs(LOCALES) do
+	test("console row snap: " .. (locale or "enUS") .. ": riders who left before the summon, one to five of them: the page is never half empty", function()
+		for n = 1, 5 do
+			local w, c, W, v = console(locale, 1, false, 2, n)
+			ok(v.leftEarly ~= nil and v.leftEarly:IsShown(), n .. ": the card is up")
+			local vb, full = viewBox(v), tonumber(v.scroll:GetHeight()) or 0
+			ok((v.scroll.max or 0) > 1, n .. ": the page is longer than the view")
+			ok(vb.top - vb.bottom >= full * 0.5, ("%d riders who left: %.0f of %.0f of the view hold rows"):format(n, vb.top - vb.bottom, full))
+			eq(#cut(v), 0, n .. ": no row is cut")
+			eq(#w.errors, 0, table.concat(w.errors, "\n"))
+			T.clean(w)
+		end
+	end)
 end
 
 test("console row snap: English keeps its look: every row that was whole in the full view is still whole, only the spare at the bottom is empty", function()

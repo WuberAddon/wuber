@@ -32,6 +32,7 @@ function X.install(L, W)
 			unfold = true,
 			title = "Settings, Riding: Show my GLOW UP and Show GLOW UP on other players, under the BALLER shades rows",
 			run = function(w)
+				shotStub(w.db, "glowOthers", false) -- (3.0.0) its row stands for who switched it off
 				local r = settings.run(w)
 				if r ~= true then return r end
 				w.UI.OpenSettings("riding")
@@ -57,9 +58,9 @@ function X.install(L, W)
 				local st = w.UI.settings
 				local mine, others = st.controls.glowMine, st.controls.glowOthers
 				if not (mine.row:IsVisible() and others.row:IsVisible()) then return "the GLOW UP rows are not in view" end
-				local b = st.controls.ballerOthers and st.controls.ballerOthers.row
+				local b = st.controls.ballerShades and st.controls.ballerShades.row
 				if b and not ((tonumber(b:GetTop()) or 0) > (tonumber(mine.row:GetTop()) or 0)) then
-					return "Show my GLOW UP is not under Show shades on other players"
+					return "Show my GLOW UP is not under Show my BALLER shades"
 				end
 				return true
 			end,

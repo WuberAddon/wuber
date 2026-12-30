@@ -33,12 +33,12 @@
 <div class="callout"><p>A folder inside a folder (<code>AddOns\Wuber\Wuber</code>) is the most common reason an addon doesn't show up. Move the inner one up a level.</p></div>
 
 <h2 id="first-run">The first time</h2>
-<p>First open shows Wuber without tips (tips live in Help and Settings). Wuber starts in Simple mode: riders see the map, the drivers, <strong>For you</strong> suggestions and one main button; drivers see the big button and their queue (Simple mode Warlocks with no crew land on the setup card). Everything else, including <strong>Share drivers</strong> and <strong>Show the Clickers board</strong> under Riding, is one switch away in Settings, "Advanced mode", or with <code>/wuber advanced</code>.</p>
+<p>Wuber opens without tips; a short guide waits under Settings, Help. Wuber starts in Simple mode: riders see the drivers, <strong>For you</strong> suggestions and one main button; drivers see the big button and their queue (with no crew yet, the Drive tab says who is with you and who is missing). Everything else, including <strong>Share drivers</strong> under Riding, is one switch away in Settings, "Advanced mode", or with <code>/wuber advanced</code>.</p>
 <p>Not sure it's working? Settings has "Check my game", or type <code>/wuber test</code>.</p>
-<p>Want lists that show more rows? Set <strong>Window height</strong> to <strong>Tall</strong> under Settings, This window.</p>
+<p>Want lists that show more rows? Set <strong>Window height</strong> to <strong>Tall</strong> under Settings, Look and size.</p>
 
 <h2 id="update">Updating</h2>
-<p>Replace the <code>Wuber</code> folder with the new one, or let the CurseForge app do it. If the update adds new files, exit the game completely and start it again; a <code>/reload</code> doesn't find new files. The <a href="{{root}}changelog/">changelog</a> says which updates need the restart. <strong>2.7.6, 2.8.0 and 2.8.1 are three of them:</strong> exit the game completely and start it again once. After an update, Wuber also shows a small card with how much travel time it has saved you (Settings, Riding, "Update card" turns it off), and tells you once when a newer version is out (<code>/wuber updates off</code> turns that note off).</p>
+<p>Replace the <code>Wuber</code> folder with the new one, or let the CurseForge app do it. If the update adds new files, exit the game completely and start it again; a <code>/reload</code> doesn't find new files. The <a href="{{root}}changelog/">changelog</a> says which updates need the restart. <strong>3.0.0 is one of them:</strong> exit the game completely and start it again once. Wuber tells you once when a newer version is out (<code>/wuber updates off</code> turns that note off).</p>
 
 <h2 id="commands">Commands</h2>
 <div class="table-wrap"><table>
@@ -46,19 +46,17 @@
 <tbody>
 <tr><td><code>/wuber</code> or <code>/ride</code></td><td>Opens or closes Wuber</td><td><button class="copy" type="button" data-copy="/wuber">Copy</button></td></tr>
 <tr><td><code>/wuber advanced</code></td><td>Switches Advanced mode on or off</td><td><button class="copy" type="button" data-copy="/wuber advanced">Copy</button></td></tr>
-<tr><td><code>/wuber price 50s</code></td><td>Shows or sets your price as a driver</td><td><button class="copy" type="button" data-copy="/wuber price 50s">Copy</button></td></tr>
+<tr><td><code>/wuber price 1g</code></td><td>Shows or sets your price as a driver</td><td><button class="copy" type="button" data-copy="/wuber price 1g">Copy</button></td></tr>
 <tr><td><code>/wuber test</code></td><td>Runs Check my game</td><td><button class="copy" type="button" data-copy="/wuber test">Copy</button></td></tr>
 <tr><td><code>/wuber why</code></td><td>Says what Wuber is hiding right now and why</td><td><button class="copy" type="button" data-copy="/wuber why">Copy</button></td></tr>
-<tr><td><code>/wuber tips</code></td><td>Brings back a login tip</td><td><button class="copy" type="button" data-copy="/wuber tips">Copy</button></td></tr>
+<tr><td><code>/wuber tips</code></td><td>Shows a tip</td><td><button class="copy" type="button" data-copy="/wuber tips">Copy</button></td></tr>
 <tr><td><code>/wuber minimap</code></td><td>Shows or hides the minimap button</td><td><button class="copy" type="button" data-copy="/wuber minimap">Copy</button></td></tr>
 <tr><td><code>/wuber emblem off</code></td><td>Hides the badges over heads (<code>on</code> shows them)</td><td><button class="copy" type="button" data-copy="/wuber emblem off">Copy</button></td></tr>
 <tr><td><code>/wuber updates off</code></td><td>Turns the "newer version" note off (<code>on</code> turns it back on)</td><td><button class="copy" type="button" data-copy="/wuber updates off">Copy</button></td></tr>
 <tr><td><code>/wuber language off</code></td><td>Shows Wuber in English after a <code>/reload</code> (<code>on</code> goes back)</td><td><button class="copy" type="button" data-copy="/wuber language off">Copy</button></td></tr>
 <tr><td><code>/wuber findlog</code></td><td>Shows how and when Wuber found each driver (stays on your PC)</td><td><button class="copy" type="button" data-copy="/wuber findlog">Copy</button></td></tr>
 <tr><td><code>/wuber eats off</code></td><td>Turns Wuber Eats off (<code>on</code> brings it back)</td><td><button class="copy" type="button" data-copy="/wuber eats off">Copy</button></td></tr>
-<tr><td><code>/wuber improve</code></td><td>Copies chat lines Wuber was unsure about, names removed (<code>clear</code> empties the list; nothing is sent)</td><td><button class="copy" type="button" data-copy="/wuber improve">Copy</button></td></tr>
-<tr><td><code>/wuber netreport</code></td><td>Counts-only report of how Wuber's messages went this session, no player names (nothing is sent)</td><td><button class="copy" type="button" data-copy="/wuber netreport">Copy</button></td></tr>
-<tr><td><code>/wuber bug</code></td><td>Opens Report a bug</td><td><button class="copy" type="button" data-copy="/wuber bug">Copy</button></td></tr>
+<tr><td><code>/wuber bug</code></td><td>Opens Bug report</td><td><button class="copy" type="button" data-copy="/wuber bug">Copy</button></td></tr>
 </tbody></table></div>
 <p>Hover over the minimap button to see open drivers and the two best places for you; a number badge counts your usual or watched places, and the button pulses while your portal is up. Wuber also has a page in Options, AddOns ("Open Wuber settings") and two entries in Key Bindings under "Wuber": open or close Wuber, and a key for the big button.</p>
 

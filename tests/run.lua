@@ -22,6 +22,7 @@ local dir = (arg and arg[0] or "tests/run.lua"):gsub("\\", "/"):match("^(.*)/[^/
 package.path = dir .. "/?.lua;" .. package.path
 local H = require("harness")
 local S = H.state
+local FOUNDER_LOOK = dofile(dir .. "/lib/founder_look.lua")
 
 local filter, flags, split = nil, {}, {}
 do
@@ -32,6 +33,7 @@ do
 		if not name and (a == "--shard" or a == "--join") then name, val, ai = a:sub(3), argv[ai + 1], ai + 1 end
 		if name == "files" then split.files = val -- --files=a,b: only these test parts (tools/tests-for.lua)
 		elseif name == "names" then split.names = val -- --names=<file>: only the tests whose exact name is a line of that file (tools/quick-check.sh)
+		elseif name == "times" then split.times = val -- --times=<file>: the times --shard shares the tests out by (tools/ci-shard.sh)
 		elseif name == "shard" or name == "join" then split[name] = val
 		elseif a:match("^%-%-") then flags[a:sub(3)] = true elseif not filter then filter = a end
 		ai = ai + 1
@@ -53,7 +55,7 @@ if BASELINE == "" then BASELINE = nil end
 BASELINE = BASELINE or (dir .. "/transcripts/baseline.txt")
 -- split runs (tests/lib/shard.lua): a shard records its own part and compares nothing; the join
 -- records nothing and compares the joined file
-local SH = dofile(dir .. "/lib/shard.lua").new(dir, H, split.shard, split.join, filter)
+local SH = dofile(dir .. "/lib/shard.lua").new(dir, H, split.shard, split.join, filter, split.times)
 if SH and not SH.joining and TRANSCRIPT then TRANSCRIPT = SH.transcript end
 local TR = TRANSCRIPT and dofile(dir .. "/lib/transcript.lua")
 if TR and not (SH and SH.joining) then TR.start(H, TRANSCRIPT) end
@@ -73,18 +75,33 @@ if split.files then
 	if flags["update-transcript"] then error("--files with --update-transcript would make a partial baseline: refused") end
 	ONLY = {}
 	for part in split.files:gmatch("[^,]+") do ONLY[part:gsub("\\", "/"):gsub("%.lua$", "")] = true end
+end
+do
 	local realLoad = loadfile
 	loadfile = function(path, ...)
 		local part = tostring(path):gsub("\\", "/")
 		local rel = part:sub(1, #dir + 1) == dir .. "/" and part:sub(#dir + 2):gsub("%.lua$", "")
+		-- a feature's test lives in its own folder; its part is "features/<Name>/<x>_test" (docs/FEATURES.md)
+		if part:find("/Wuber/Features/[%w_]+/tests/") then rel = part:gsub("^.*/Wuber/Features/([%w_]+)/tests/(.+)%.lua$", "features/%1/%2") end
 		-- only the parts run.lua itself loads are stubbed; whatever a part, the harness or the old peer
 		-- (tests/round1) loads through loadfile is real
 		local from = debug.getinfo(2, "S")
 		local byRun = from and tostring(from.source):gsub("\\", "/"):find("tests/run%.lua$")
-		if byRun and rel and not ONLY[rel] and rel:find("^[%w_/]+$") and not rel:find("^lib/") then return function() end end
+		local isPart = byRun and rel and rel:find("^[%w_/]+$") and not rel:find("^lib/")
+		if ONLY and isPart and not ONLY[rel] then return function() end end
 		local chunk, err = realLoad(path, ...)
-		if not chunk or not rel or not ONLY[rel] then return chunk, err end
-		return function(...) inPart, CUR_PART = true, rel local ok2, e = pcall(chunk, ...) inPart, CUR_PART = false, "run" if not ok2 then error(e, 0) end return e end -- (a part that returns a value, like tools/check.lua's module, hands it on)
+		if ONLY then isPart = rel and ONLY[rel] end
+		if not chunk or not isPart then return chunk, err end
+		return function(...)
+			-- (a test may load a part itself, to look at its tests: the part that was loading goes on afterwards, or the rest of its tests
+			-- would be left out without a word)
+			local wasIn, was = inPart, CUR_PART
+			inPart, CUR_PART = true, rel
+			local ok2, e = pcall(chunk, ...)
+			inPart, CUR_PART = wasIn, was
+			if not ok2 then error(e, 0) end
+			return e -- (a part that returns a value, like tools/check.lua's module, hands it on)
+		end
 	end
 end
 -- --names=<file> (in-round runs, tools/quick-check.sh): every part loads, only the tests named, one exact name a line, run
@@ -98,11 +115,17 @@ if split.names then
 end
 local results = {}
 local pendings = {}
+-- the tests on tests/safety-tests.txt must check something and may not be skipped (tests/lib/safety.lua)
+local Safe = dofile(dir .. "/lib/safety.lua")(dir)
+local test
 
 -- A test whose behaviour SPEC3 (Wuber 2.0) dropped: listed, not run, with the round4 test
 -- that replaces it. (fn is kept so the old scenario can still be read.)
 local function pending(name, pointer, fn)
 	if filter and not name:lower():find(filter:lower(), 1, true) then skipped = skipped + 1 return end
+	if Safe.is(CUR_PART) and not LIST then
+		return test(name, function() error("a safety test is never pending (tests/safety-tests.txt): " .. tostring(pointer), 0) end)
+	end
 	pendings[#pendings + 1] = { name = name, pointer = pointer }
 	print("PEND  " .. name .. "\n      -> " .. pointer)
 end
@@ -131,13 +154,32 @@ local function localeFallbacks()
 	return out
 end
 
+-- T.letGo(): a test that looks at hundreds of games one after another gives each back once it has been looked at (H.release: a kept
+-- game is about 35 MB, and tests/r56/cuts_test.lua came to 9 GB). What the game did wrong is noted first and fails the test at its end,
+-- as if it had been kept. A transcript is written from the games at a test's end: while one is recorded they are all kept.
+-- Returns what was noted in this test so far: { left = { ... }, fell = { ... } }.
+local noted = { left = {}, fell = {} }
+local function letGo()
+	if TR then return noted end
+	for _, v in ipairs(H.forbiddenLeft()) do noted.left[#noted.left + 1] = v end
+	for _, v in ipairs(localeFallbacks()) do noted.fell[#noted.fell + 1] = v end
+	H.release()
+	return noted
+end
+
 local function runOne(fn)
+	local outer = noted
+	noted = { left = {}, fell = {} }
+	local mine = noted
 	local ok, err = xpcall(fn, function(e) return debug.traceback(tostring(e), 2) end)
-	local left = H.forbiddenLeft()
+	noted = outer
+	local left = mine.left
+	for _, v in ipairs(H.forbiddenLeft()) do left[#left + 1] = v end
 	if ok and #left > 0 then
 		ok, err = false, "forbidden in this client (tools/forbidden.lua), raised during the test:\n" .. table.concat(left, "\n")
 	end
-	local fell = localeFallbacks()
+	local fell = mine.fell
+	for _, v in ipairs(localeFallbacks()) do fell[#fell + 1] = v end
 	if ok and #fell > 0 then
 		ok, err = false, "W.Lf or W.Plural fell back (Core/Locale.lua: the text could not be filled):\n" .. table.concat(fell, "\n")
 	end
@@ -150,20 +192,23 @@ local noTranscript = {}
 local GC_EVERY = tonumber(os.getenv("WUBER_GC_EVERY") or "") or 4
 local gcTick = 0
 
-local function test(name, fn)
+function test(name, fn)
 	if filter and not name:lower():find(filter:lower(), 1, true) then skipped = skipped + 1 return end
 	if ONLY and not inPart and not ONLY.run then skipped = skipped + 1 return end
 	if NAMES and not NAMES[name] then skipped = skipped + 1 return end
 	if LIST then io.write("PART\t", CUR_PART, "\t", name, "\n") return end
 	if SH and SH.skip(name, TR) then return end -- another shard's test (the join runs none)
 	H.textMetrics, H.TEXT_PIXELS, H.ALPHA_HOLD = BASE_TEXT.metrics, BASE_TEXT.pixels, BASE_TEXT.hold
-	H.testName = name -- (the click audit names the test: tests/harness.lua Client:click)
+	H.huntWatch = nil -- (the bug hunt's watch on every world: on only in a test that asks for it, tests/hunt/lib/universal_util.lua)
+	H.testName, H.testPart = name, CUR_PART -- (the click audit names the test: tests/harness.lua Client:click)
 	if H.onTestStart then H.onTestStart(name) end -- tools/coverage-map.lua: which test is running
 	if MARK then
 		local mf = io.open(MARK, "wb")
 		if mf then mf:write(name, "\n") mf:close() end
 	end
-	local ok, err = runOne(fn)
+	Safe.start(CUR_PART)
+	H.founderLook = FOUNDER_LOOK[name] == true -- (3.0.0: tests/lib/founder_look.lua)
+	local ok, err = Safe.judge(runOne(fn))
 	H.textMetrics, H.TEXT_PIXELS, H.ALPHA_HOLD = BASE_TEXT.metrics, BASE_TEXT.pixels, BASE_TEXT.hold
 	local okr = false
 	if TR and noTranscript[name] then
@@ -200,12 +245,17 @@ local function testOutside(name, fn)
 end
 
 local function eq(got, want, what)
+	Safe.checks = Safe.checks + 1
 	if got ~= want then error((what or "value") .. ": expected " .. tostring(want) .. ", got " .. tostring(got), 2) end
 end
 
 local function ok(cond, what)
+	Safe.checks = Safe.checks + 1
 	if not cond then error(what or "condition is false", 2) end
 end
+
+-- a check a test makes in its own way (it raises its own error): it counts as one for tests/lib/safety.lua
+local function checked() Safe.checks = Safe.checks + 1 end
 
 local function count(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n end
 
@@ -361,7 +411,7 @@ end
 -- Clicks the Request pill where it is drawn. If its label is wrong (see the label test),
 -- clicks where the pill is anyway, so the rest of the flow is still tested.
 local function clickRequest(r)
-	if #r:findText("^Request") > 0 then return r:clickText("^Request", { pattern = true }) end
+	if #r:findText("^Summon me") > 0 then return r:clickText("^Summon me", { pattern = true }) end
 	r.requestLabelWrong = true
 	local b = r.env.WuberRequestButton
 	ok(b and H.visible(b), "no Request pill and no WuberRequestButton (" .. list(r:visibleTexts()) .. ")")
@@ -480,7 +530,7 @@ test("tests/lib/files.lua accounts for every Wuber TOC file", function()
 	end
 	local stray = {}
 	for _, f in ipairs(H.tocFiles("Wuber")) do
-		if not owner[f] and not added[f] then stray[#stray + 1] = f end
+		if not owner[f] and not added[f] and not f:find("^Features/") then stray[#stray + 1] = f end -- (tools/features.lua knows its own)
 	end
 	eq(#stray, 0, "TOC files tests/lib/files.lua does not know: " .. list(stray))
 	ok(F.has("Net") and F.has("UI") and F.has("Drive_Log"), "F.has")
@@ -879,7 +929,7 @@ test("a driver goes online (Driver.lua) and a rider sees the driver", function()
 	local x = r.W.drivers["anita lift"]
 	ok(x, "the rider knows Anita")
 	eq(x.dest, "Ratchet", "dest")
-	eq(x.price, 5000, "price")
+	eq(x.price, 10000, "price")
 	eq(x.state, "open", "state")
 	eq(x.mapID, 1413, "mapID")
 	ok(math.abs(x.x - 0.627) < 0.002 and math.abs(x.y - 0.370) < 0.002, "position")
@@ -897,7 +947,7 @@ test("a driver goes online (Driver.lua) and a rider sees the driver", function()
 	clean(w)
 end)
 
-test("rider's window shows the driver card (name, Ratchet, 50s)", function()
+test("rider's window shows the driver card (name, Ratchet, 1g)", function()
 	local w = newWorld()
 	local d = driver(w)
 	local r = rider(w)
@@ -909,7 +959,7 @@ test("rider's window shows the driver card (name, Ratchet, 50s)", function()
 	w:advance(2)
 	ok(#r:findText("Anita") > 0, "Anita on a card (" .. list(r:visibleTexts()) .. ")")
 	ok(#r:findText("Ratchet") > 0, "Ratchet on a card")
-	ok(#r:findText("50s", false, true) > 0, "50s on a card")
+	ok(#r:findText("1g", false, true) > 0, "1g on a card")
 	clean(w)
 end)
 
@@ -969,14 +1019,14 @@ test("beacons: once a minute or so, not on movement alone, at most one per 5 s",
 	-- five price changes in a second: at most two beacons in the next 6 s
 	local before = #msgs(w, "D", ANITA, "CHANNEL")
 	for i = 1, 5 do
-		d.W.Char().price = 5000 + i * 100
+		d.W.Char().price = 10000 + i * 100
 		d.env.WuberAPI.Beacon()
 		w:advance(0.2)
 	end
 	w:advance(6)
 	local after = #msgs(w, "D", ANITA, "CHANNEL")
 	ok(after - before >= 1 and after - before <= 2, "coalesced beacons: " .. (after - before))
-	eq(r.W.drivers["anita lift"].price, 5500, "the last price reached the rider")
+	eq(r.W.drivers["anita lift"].price, 10500, "the last price reached the rider")
 	clean(w)
 end)
 
@@ -1040,25 +1090,25 @@ local function checkSecure(c)
 	end
 end
 
-test("Request button: whispers exactly 'WTB summon to Ratchet for 50s' and sends R", function()
+test("Request button: whispers exactly 'WTB summon to Ratchet for 1g' and sends R", function()
 	local w = newWorld()
 	local d = driver(w)
 	local r = rider(w)
 	settle(w)
 	goOnline(d)
 	openConfirm(r, "anita lift")
-	ok(#r:findText("^Request") > 0, "the pill reads Request (" .. list(r:visibleTexts()) .. ")")
+	ok(#r:findText("^Summon me") > 0, "the pill reads Request (" .. list(r:visibleTexts()) .. ")")
 	clickRequest(r)
 	w:advance(1)
 	local ws = whispersTo(w, ANITA, "macro")
 	eq(#ws, 1, "one chat whisper to Anita")
-	eq(ws[1].text, "WTB summon to Ratchet for 50s", "the whisper")
+	eq(ws[1].text, "WTB summon to Ratchet for 1g", "the whisper")
 	eq(ws[1].from, TESTCHAR)
 	local R = msgs(w, "R", TESTCHAR, "WHISPER")
 	eq(#R, 1, "one R")
 	local f = fields(R[1])
 	ok(f[3]:match("^%a%a%a%a%a%a$"), "ride id: 6 letters")
-	eq(f[4], "Ratchet") eq(f[5], "5000")
+	eq(f[4], "Ratchet") eq(f[5], "10000")
 	eq(R[1].target:gsub("%-", " "), ANITA, "R goes to Anita")
 	-- (SPEC3 decision 2: the engine takes the ride at once, so it may be past "requesting")
 	ok(({ requesting = 1, accepted = 1, invited = 1, ingroup = 1 })[rideState(r) or ""], "the ride is on: " .. tostring(rideState(r)))
@@ -1402,7 +1452,7 @@ test("sender names with -Realm: the whole ride still works", function()
 	ok(r.W.drivers["anita lift"], "the key drops our realm (" .. list((function() local t = {} for k in pairs(r.W.drivers) do t[#t + 1] = k end return t end)()) .. ")")
 	eq(r.W.drivers["anita lift"].name, ANITA, "shown without the realm")
 	local m = r.W.RequestMacro("anita lift")
-	eq(m, "/w Anita-Lift WTB summon to Ratchet for 50s", "the macro")
+	eq(m, "/w Anita-Lift WTB summon to Ratchet for 1g", "the macro")
 	r.W.RequestRide("anita lift")
 	w:advance(1)
 	eq(#d.W.incoming, 1, "R arrived")
@@ -1678,7 +1728,7 @@ test("a pin click opens the Wuber window on Confirm for that driver", function()
 	eq(#p, 1)
 	r:click(p[1])
 	w:advance(1.5)
-	ok(#r:findText("Request") > 0, "Confirm screen with Request (" .. list(r:visibleTexts()) .. ")")
+	ok(#r:findText("Summon me") > 0, "Confirm screen with Summon me (" .. list(r:visibleTexts()) .. ")")
 	clean(w)
 end)
 
@@ -1717,10 +1767,11 @@ test("the window: empty state and Ping drivers", function()
 	w:advance(0.5)
 	ok(#r:findText("No drivers online") > 0, "empty state (" .. list(r:visibleTexts()) .. ")")
 	local q0 = #msgs(w, "Q", TESTCHAR)
-	local e = r.W.UI.state.screens.home.empty
-	eq(r:clickOn(e.more), e.more, "clicked More")
+	local more = r.W.UI.state.screens.home.parts.more
+	eq(r:clickOn(more.link), more.link, "clicked More")
 	w:advance(0.5)
-	eq(r:clickOn(e.ping), e.ping, "clicked Ping drivers")
+	local ping = more.list:Row("ping")
+	eq(r:clickOn(ping), ping, "clicked Ping drivers")
 	w:advance(1)
 	eq(#msgs(w, "Q", TESTCHAR), q0 + 1, "Q sent")
 	clean(w)
@@ -1865,15 +1916,15 @@ test("Drive tab: price typed in the box", function()
 	w:advance(1)
 	local price = d.W.UI.drive.screens.sheet.price.edit
 	ok(price and H.visible(price), "the sheet's price field")
-	ok((price:GetText() or ""):find("50s"), "the price box shows 50s (" .. tostring(price:GetText()) .. ")")
-	d:type(price, "1g")
+	ok((price:GetText() or ""):find("1g"), "the price box shows 1g (" .. tostring(price:GetText()) .. ")")
+	d:type(price, "2g")
 	w:advance(1)
-	eq(d.W.Char().price, 10000, "price saved")
+	eq(d.W.Char().price, 20000, "price saved")
 	eq(price:HasFocus(), false, "focus let go after Enter")
 	if H.visible(price) then d:pressEscape() w:advance(0.5) end
 	clickGo(d)
 	w:advance(6)
-	eq(r.W.drivers["anita lift"] and r.W.drivers["anita lift"].price, 10000, "riders see 1g")
+	eq(r.W.drivers["anita lift"] and r.W.drivers["anita lift"].price, 20000, "riders see 2g")
 	clean(w)
 end)
 
@@ -1912,7 +1963,7 @@ test("minimum fare 50s: a 1c cheater is invisible, a listed driver's fare never 
 	w:advance(1)
 	eq(r.W.drivers["cheap lock"], nil, "a 1c driver is not listed")
 	eq(r.W.drivers["free lock"], nil, "a free driver is not listed")
-	-- (2.9.23) no Wuber sends less, so a lower fare in a listed driver's name is not theirs: it is never shown. The driver stays with the
+	-- (3.0.0) no Wuber sends less, so a lower fare in a listed driver's name is not theirs: it is never shown. The driver stays with the
 	-- fare they said themselves, for as long as a driver who says nothing more (Net.Beacons Mod.namesake)
 	w:inject("Fair Lock", "D~1~Ratchet~1413~627~370~5000~Fair~open~1~1~H~1.0.0", "CHANNEL")
 	w:advance(1)
@@ -1931,10 +1982,10 @@ test("minimum fare 50s: a 1c cheater is invisible, a listed driver's fare never 
 		w:advance(2.5)
 		ok(#r:findText("Cheap") == 0 and #r:findText("Fair") == 0, "no card for them")
 	end
-	-- our own driver can't beacon under 50s
+	-- (3.0.0) our own driver can't beacon under 1g
 	goOnline(d)
 	d.W.Char().price = 100
-	eq(d.W.DriverBeacon().price, 5000, "own beacon clamped to 50s")
+	eq(d.W.DriverBeacon().price, 10000, "own beacon clamped to 1g")
 	-- a 1c request is refused with N price
 	w:addBot("Cheap Rider")
 	w:inject("Cheap Rider", "R~1~ABCDEF~Ratchet~1", "WHISPER", d)
@@ -1946,25 +1997,25 @@ test("minimum fare 50s: a 1c cheater is invisible, a listed driver's fare never 
 	clean(w)
 end)
 
-test("minimum fare 50s: /wuber price and the Drive price box refuse less", function()
+test("minimum fare 1g: /wuber price and the Drive price box refuse less", function()
 	local w = newWorld()
 	local d = driver(w)
 	settle(w)
 	d:slash("/wuber price 10s")
-	ok(d:said("lowest fare on Wuber is 50s"), "told")
-	eq(d.W.Char().price, 5000, "price unchanged")
-	d:slash("/wuber price 1g")
-	eq(d.W.Char().price, 10000, "1g taken")
+	ok(d:said("lowest fare on Wuber is 1g"), "told")
+	eq(d.W.Char().price, 10000, "price unchanged")
+	d:slash("/wuber price 2g")
+	eq(d.W.Char().price, 20000, "2g taken")
 	openDrive(d)
 	d:clickOn(d.W.Driver.ui.console.fare)
 	w:advance(1)
 	local price = d.W.UI.drive.screens.sheet.price.edit
-	ok(price and H.visible(price) and (price:GetText() or ""):find("1g"), "the price box")
+	ok(price and H.visible(price) and (price:GetText() or ""):find("2g"), "the price box")
 	d:type(price, "5c")
 	w:advance(1)
-	-- SPEC3 2.3: the field clamps to 50s and says so (1.x refused and kept 1g)
-	ok(d.W.Char().price == 10000 or d.W.Char().price == 5000, "5c refused: " .. tostring(d.W.Char().price))
-	ok(d.W.Char().price >= 5000, "never under 50s")
+	-- SPEC3 2.3: the field clamps to 1g and says so (1.x refused and kept 2g)
+	ok(d.W.Char().price == 20000 or d.W.Char().price == 10000, "5c refused: " .. tostring(d.W.Char().price))
+	ok(d.W.Char().price >= 10000, "never under 1g")
 	clean(w)
 end)
 
@@ -2035,7 +2086,7 @@ test("lost S messages: the rider still follows the ride from the game's own even
 	w:openTrade(d, r)
 	w:advance(0.5)
 	eq(rideState(r), "paying", "from TRADE_SHOW")
-	w:tradeMoney(r, 5000)
+	w:tradeMoney(r, 10000)
 	w:tradeAccept(d)
 	w:tradeAccept(r)
 	w:advance(1)
@@ -2071,7 +2122,7 @@ test("a trade from another of the driver's Warlocks still counts as paying", fun
 	r:clickText("Accept summon")
 	w:advance(3)
 	w:openTrade(helper, r)
-	w:tradeMoney(r, 5000)
+	w:tradeMoney(r, 10000)
 	w:tradeAccept(helper)
 	w:tradeAccept(r)
 	w:advance(1)
@@ -2107,7 +2158,7 @@ for _, size in ipairs({ { 1024, 520 }, { 1920, 1080, 1.5 }, { 1920, 1080, 0.6 } 
 		local scale = H.effScale(r.env.WuberFrame)
 		ok(math.abs(scale - 1) > 0.05, "the window is scaled: " .. scale)
 		-- move the window, as a player would, then ask again
-		local hits = r:findText("^Request")
+		local hits = r:findText("^Summon me")
 		ok(#hits == 1, "one Request pill (" .. list(r:visibleTexts()) .. ")")
 		local hit = r:clickOn(hits[1])
 		ok(S[hit].secure, ("the click on the pill lands on the secure button (window scale %.2f, hit %s)"):format(scale, tostring(hit)))
@@ -2141,7 +2192,7 @@ test("the Request overlay follows the window when it is dragged", function()
 	local moved = 200 * H.effScale(win) / H.effScale(r.env.UIParent)
 	ok(math.abs(H.rect(win).l - (before - moved)) < 1, "the window moved: " .. before .. " -> " .. H.rect(win).l)
 	w:advance(1.5)
-	local hits = r:findText("^Request")
+	local hits = r:findText("^Summon me")
 	local hit = r:clickOn(hits[1])
 	ok(S[hit].secure, "after a drag the click still lands on the secure button (hit " .. tostring(hit) .. ")")
 	clean(w)
@@ -2209,6 +2260,10 @@ do
 	})
 end
 
+-- An old test file a version 3 branch took away needs no edit in the lists below: it is named in that branch's own list,
+-- tests/v3_<part>/retired.txt (tests/lib/retired.lua, tools/v3/README.md). A new one needs none either: tests/v3_<part>/ is found.
+H.live = dofile(dir .. "/lib/retired.lua")(dir, H.listFiles)
+
 -- Round four (tests/round4.lua): Wuber 2.0, Ritual Rides moved into Wuber (SPEC3.md)
 do
 	local chunk = assert(loadfile(dir .. "/round4.lua"))
@@ -2230,7 +2285,7 @@ end
 
 -- Round five (SPEC4.md, Wuber 2.1: any class runs it, raid summons, stations): one file per
 -- agent (engine A, action B, UI C), each loaded with the same helpers as round four
-for _, part in ipairs({ "round5_engine", "round5_action", "round5_ui" }) do
+for _, part in ipairs(H.live({ "round5_engine", "round5_action", "round5_ui" })) do
 	local chunk = assert(loadfile(dir .. "/" .. part .. ".lua"))
 	chunk({
 		H = H, S = S, test = test, pending = pending, take = take, clickGo = clickGo, netOnly = netOnly, goOffline = goOffline, eq = eq, ok = ok, count = count, list = list,
@@ -2243,7 +2298,7 @@ end
 
 -- Round six (SPEC5.md, Wuber 2.2: the an outside review fixes, flight-cost savings): one file per
 -- agent (engine A, action B, UI C), loaded with the same helpers as round five
-for _, part in ipairs({ "round6_engine", "round6_action", "round6_ui", "round6_review", "round6_flights" }) do
+for _, part in ipairs(H.live({ "round6_engine", "round6_action", "round6_ui", "round6_review", "round6_flights" })) do
 	local chunk = assert(loadfile(dir .. "/" .. part .. ".lua"))
 	chunk({
 		H = H, S = S, test = test, pending = pending, take = take, clickGo = clickGo, netOnly = netOnly, goOffline = goOffline, eq = eq, ok = ok, count = count, list = list,
@@ -2275,10 +2330,11 @@ end
 -- (tests/lib/contract.lua: registered, deps = header Uses, public names and their types).
 local contract = dofile(dir .. "/lib/contract.lua")({ newWorld = newWorld, rider = rider, eq = eq, ok = ok, list = list,
 	readFile = readFile, dir = dir })
-for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_test", "core/proof_test", "core/runtime_cache_test", "core/places_dest_test", "core/place_words_test",
+for _, part in ipairs(H.live({ "core/registry_test", "core/base_test", "core/vig_codes_test", "core/proof_test", "core/runtime_cache_test", "core/places_dest_test", "core/place_words_test",
 	"net/many_clients_test",
 	"core/flightpaths_test", "core/flighttimes_test", "core/flightknown_test", "net/explore_test", "ui/rider/flightmap_test", "ui/rider/explore_join_test", "ui/rider/timegold_test", "core/wrapped_test", "core/flight_places_test",
 	"net/portal_test", "net/test_build_quiet_test", "net/raincheck_test", "net/offers_missing_test", "net/bounty_test", "net/vig_test", "net/marks_reach_test", "net/update_test", "net/counts_296_test", "net/own_word_first_296_test", "net/close_prices_test", "net/place_eyes_299_test", "net/version_two_digit_test", "net/grouproute_test", "net/scroll_hop_wire_test", "net/find_without_channel_test", "net/find_log_test", "net/booking_test", "net/for_you_test", "net/heading_layer_test", "net/heading_polestar_test", "net/heading_spf_test", "net/heading_rxp_test", "net/heading_tomtom_test", "net/heading_pin_test", "net/usual_hours_test", "net/hotfix_flight_spread_test", "net/hotfix_beacon_first_test", "net/hotfix_tell_askers_test", "net/hotfix_ask_when_looking_test", "net/hotfix_keep_seat_test", "net/channel_join_265_test", "net/channels_keep_general_trade_test", "net/faction_channel_reload_273_test", "net/helper_channels_265_test", "net/reload_rides_test", "net/paid_reload_scene_test", "net/baller_mode_test", "net/review_fixes_281_test",
+	"net/price_floor_test", "net/quiet_price_test", "net/price_offer_test", "net/call_test", "net/map_look_test", -- (3.0.0) prices: 1g to set, 50s still heard; very low fares are quiet
 	"net/rings_switch_test", -- rings build: the switch, the hook guard, off = unchanged
 	"net/rings_outbox_test", -- rings build: placeholder, filled by its part
 	"net/rings_inbox_test", -- rings build: placeholder, filled by its part
@@ -2335,13 +2391,12 @@ for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_
 	"net/rest_265_test", -- 2.6.5: the booked silences, cold start, the outbox points, place codes
 	"net/flight_places_wire_test", -- 2.7.0: the flight masters' new towns never reach a 2.6.5 copy by a name or code it lacks
 	"net/channel_refused_2917_test", -- 2.9.17: nothing sent before a join is answered; a refused name left at once and remembered
-	"net/channel_stuck_2928_test", -- 2.9.28: refused names in the list after a /reload, up to six of them; the name kept over a /reload
+"net/channel_stuck_300_test", -- 3.0.0: refused names in the list after a /reload, up to six of them; the name kept over a /reload
 	"net/crowd_2917_test", -- 2.9.17: many riders at once: one driver answers on the name for all of them
 	"net/fewer_whispers_2918_test", -- 2.9.18: no whispers for what the channel says already
-	"net/lists_2923_test", -- 2.9.23: a listed driver stays listed until the driver says otherwise
-	"drive/own_names_2925_test", "drive/back_again_2925_test", -- 2.9.25: the driver's own place name, a crew Warlock who learns to summon, EU RP servers
+	"net/lists_2923_test", -- 3.0.0: a listed driver stays listed until the driver says otherwise
+	"drive/own_names_2925_test", "drive/back_again_2925_test", "drive/back_again_crew_300_test",
 	"net/other_worlds_2924_test", -- 2.9.24: players of other realm types go from the lists by themselves
-	"ui/rider/other_trade_2923_test", -- 2.9.23: the warning under somebody else's trade stays until it closes
 	"net/order_ahead_2921_test", -- 2.9.21: an order number far ahead of the clock is ignored
 	"net/channel_back_2911_test", -- 2.9.11: the way back to the walk's first name, by the driver's own echo alone
 	"net/both_names_2911_test", -- 2.9.11: a driver is heard on both names of the walk, and passes on whom they hear on the other one
@@ -2361,16 +2416,16 @@ for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_
 	"net/rings_265_packed_test", "net/rings_265_codes_test", "net/reorder_265_test", -- rings: 2.6.5 the packed list (kind Z): codec, worst-case bytes, the version gate, trust parity; the code list (kind I)
 	"net/rings_fix_limits_test", -- rings build: fixes to the limits (guard list limit, queue-only pushes, trust check, older drivers on the channel)
 	"round8_e",
-	"ui/rider/worldmap_test", "ui/rider/booking_test", "ui/rider/place_page_test", "ui/rider/confirm_plain_test", "ui/rider/where_to_test", "ui/rider/picked_place_test", "ui/rider/for_you_row_test", "ui/rider/home_folded_fixes_test", "ui/rider/home_stow_row_test", "ui/rider/ride_home_room_test", "ui/fold_test", "ui/share_test", "ui/rider/wrapped_test", "ui/rider/trips_test", "ui/bird_test", "ui/offer_card_test", "ui/next_stop_card_test", "ui/cards_clear_test", "ui/stow/stage_test", "ui/stow/list_test", "ui/stow/card_test", "ui/commands_test", "ui/mem_command_test",
-	"ui/rider/card_place_test", -- 2.9.12: a driver's card books only the place it showed
+	"ui/rider/worldmap_test", "ui/rider/booking_test", "ui/rider/place_page_test", "ui/rider/confirm_plain_test", "ui/rider/where_to_test", "ui/rider/picked_place_test", "ui/rider/card_place_test", "ui/rider/for_you_row_test", "ui/rider/home_folded_fixes_test", "ui/rider/home_stow_row_test", "ui/rider/ride_home_room_test", "ui/fold_test", "ui/share_test", "ui/rider/wrapped_test", "ui/rider/trips_test", "ui/bird_test", "ui/offer_card_test", "ui/next_stop_card_test", "ui/cards_clear_test", "ui/stow/stage_test", "ui/stow/list_test", "ui/stow/card_test", "ui/commands_test", "ui/mem_command_test",
 	"ui/bug_test", "ui/status_truth_test", "ui/netreport_test", "ui/feedback_test", "ui/window_test", "ui/alpha_test",
 	"ui/settings/find_test", "ui/settings/pages_test", "ui/settings/panel_test", "ui/settings/rows_test", "ui/baller_shades_setting_test", "ui/stream_mark_test", "ui/settings/scroll_rows_test", "ui/phone_test", "ui/phone_shadow_test", "ui/moments_test", "ui/driver/messages_test", "ui/driver/scroll_blocked_test", "ui/driver/scroll_banners_test", "ui/rider/scroll_hop_card_test",
 	"drive/danger_test", "drive/danger_words_test", "drive/reach_test", "net/rider_ask_test", "drive/plan_test", "drive/summon_callout_test", "drive/summon_marker_test", "drive/last_ride_order_test", "drive/kitchen_test", "drive/cut_test", "drive/raincheck_test", "drive/earnings_try_test", "drive/book_test", "drive/raid_test", "drive/queue_test", "drive/oops_hold_test", "drive/portal_parser_957_test", "drive/pi_ideas_282_test", "drive/sweep_asks_282_test", "drive/fix337_tp_as_summon_test", "drive/public_mine_test", "drive/short_summon_reply_test", "drive/reload_trade_test", "drive/underpaid_setting_test",
 	"drive/whisper_wuber_only_test", -- 2.8.2: who gets the busy and the pay-by-mail whisper
 	"drive/reset_earnings_test", -- 2.9.2: Reset my earnings
-	"ui/driver/demand_test", "ui/driver/reach_row_test", "ui/driver/customers_test", "ui/driver/draw_test", "ui/driver/build_test", "ui/driver/rows_test", "ui/driver/sheets_test", "ui/accessibility_esc_test", "ui/accessibility_enter_test", "ui/driver/raid_test", "ui/driver/mini_test", "ui/driver/mini_main_button_test", "ui/driver/earnings_test", "fx/gold_test", "fx/emblem_test", "fx/badge_test", "fx/phone_emblems_test", "fx/flat_effects_test", "fx/portal_pin_spin_test", "fx/arcane_test", "fx/arcane_pack_test", "fx/arcane_final_test", "fx/arcane_wired_test", "fx/arcane_driver_test", "fx/emblem_rank_card_only_test", "fx/arcane_ride_layout_test", "fx/hearthstone_tip_test", "fx/after_dark_test", "fx/beam_up_test", "fx/fx_easy_off_test", "fx/glow_up_test", "fx/baller_stack_test", "fx/xmas_hat_test", "fx/custom_plates_test", "ui/openmap_card_test", "ui/bagmarks_test", "fx/living_fx_test", "fx/living_readability_test", "fx/living_still_test", "fx/living_crossfade_test", "fx/living_layers_test", "fx/living_glass_stack_test",
+	"drive/guild_rides_test", -- 2.9.6: "Guild rides on the house" for every way a guild member rides
+	"ui/driver/demand_test", "ui/driver/reach_row_test", "ui/driver/customers_test", "ui/driver/draw_test", "ui/driver/build_test", "ui/driver/rows_test", "ui/driver/sheets_test", "ui/accessibility_esc_test", "ui/accessibility_enter_test", "ui/driver/raid_test", "ui/driver/mini_test", "ui/driver/mini_main_button_test", "ui/driver/earnings_test", "fx/gold_test", "fx/emblem_test", "fx/badge_test", "fx/phone_emblems_test", "fx/flat_effects_test", "fx/portal_pin_spin_test", "fx/arcane_test", "fx/arcane_pack_test", "fx/arcane_final_test", "fx/arcane_wired_test", "fx/arcane_driver_test", "fx/emblem_rank_card_only_test", "fx/arcane_ride_layout_test", "fx/hearthstone_tip_test", "fx/after_dark_test", "fx/beam_up_test", "fx/fx_easy_off_test", "fx/glow_up_test", "fx/no_founder_look_test", "fx/baller_stack_test", "fx/xmas_hat_test", "fx/custom_plates_test", "ui/openmap_card_test", "fx/living_fx_test", "fx/living_readability_test", "fx/living_still_test", "fx/living_crossfade_test", "fx/living_layers_test", "fx/living_glass_stack_test",
 	"theme/tokens_test", "theme/living_themes_test", "theme/living_default_test", "theme/living_logo_test", "theme/living_phone_shape_test", "theme/living_contrast_test", "theme/widgets_test", "theme/noglow_test", "theme/segmented_test", "harness_draw", "theme/forms_test", "theme/fit_test", "theme/flow_test", "ui/lists_test", "drive/button_test",
-	"drive/button_seen_test", "ui/tiny_window_test", "drive/blocked_toast_test", "drive/scroll_hop_test", "drive/leads_test", "drive/lead_ping_race_test", "ui/chatclear_test", "ui/client_calls_270_test", "fakegame/fake_shapes_270_test", "fakegame/fake_taxi_270_test", "ui/crewoffer_clear_test", "run1_h_removal",
+	"drive/button_seen_test", "ui/tiny_window_test", "drive/blocked_toast_test", "drive/scroll_hop_test", "drive/leads_test", "drive/lead_ping_race_test", "ui/chatclear_test", "ui/client_calls_270_test", "fakegame/fake_shapes_270_test", "fakegame/fake_taxi_270_test", "ui/crewoffer_clear_test", "ui/crewoffer_weekly_test", "run1_h_removal",
 	"scenes/scenes_test",
 	"upgrade/upgrade_saved_vars", -- F2: saved data of older versions upgrades cleanly
 	"upgrade/upgrade_truncated_totals", -- saved totals cut short (no drivers or places table) are counted again
@@ -2383,8 +2438,7 @@ for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_
 	"round8_f",
 	"round8_review_adv",
 	"drive/missed_invites_296_test", "drive/new_ride_fare_296_test", -- 2.9.6: invites nobody answers; a new ride's fare after WUBER HOUR
-	"helper_nudge_test",
-	"helper_card_test" }) do
+	"helper_nudge_test" })) do
 	local chunk = assert(loadfile(dir .. "/" .. part .. ".lua"))
 	chunk({ contract = contract,
 		H = H, S = S, test = test, pending = pending, take = take, clickGo = clickGo, netOnly = netOnly, goOffline = goOffline, eq = eq, ok = ok, count = count, list = list,
@@ -2438,10 +2492,10 @@ do
 end
 
 -- Round 15 (agent E): the forbidden list, the taint.log reader and the release checklist (tests/tools/)
-for _, part in ipairs({ "tools/forbidden_test", "tools/taint_test", "tools/known_bugs_check_test", "tools/checklist_test", "tools/shard_test", "tools/known_test", "tools/sweep_known_test", "tools/sweep_own_repro_test", "tools/transcript_test", "tools/lint_test", "tools/perf_own_test", "tools/stub_report_test", "layout/engine_test", "layout/daylight_sweep_test", "r24_c_layout", "r25_b_tipsettings", "r25_g_layout", "r26_b_helptip", "r26_e_layout_world", "r13_d4c_scenes", "j2935_a_pay_trade" }) do
+for _, part in ipairs({ "tools/forbidden_test", "tools/taint_test", "tools/known_bugs_check_test", "tools/checklist_test", "tools/shard_test", "tools/known_test", "tools/sweep_known_test", "tools/sweep_own_repro_test", "tools/transcript_test", "tools/lint_test", "tools/perf_own_test", "tools/stub_report_test", "layout/engine_test", "layout/stray_test", "layout/places_test", "layout/daylight_sweep_test", "r24_c_layout", "r25_b_tipsettings", "r25_g_layout", "r26_b_helptip", "r26_e_layout_world", "r13_d4c_scenes", "j2935_a_pay_trade" }) do
 	local chunk = loadfile(dir .. "/" .. part .. ".lua")
 	if chunk then
-		chunk({ H = H, test = test, runOne = runOne, eq = eq, ok = ok, list = list, newWorld = newWorld, rider = rider,
+		chunk({ H = H, test = test, runOne = runOne, letGo = letGo, eq = eq, ok = ok, list = list, newWorld = newWorld, rider = rider,
 			clean = clean, readFile = readFile, CHECK = CHECK, dir = dir })
 	end
 end
@@ -2488,7 +2542,7 @@ end
 -- The flight recorder (tools/rec; its in-game addon is developer only, never shipped): every
 -- tests/rec/*_test.lua in name order, so a new test file there needs no line here
 do
-	local T = { H = H, S = S, test = test, testOutside = testOutside, pending = pending, runOne = runOne, eq = eq, ok = ok, count = count, list = list,
+	local T = { H = H, S = S, test = test, testOutside = testOutside, checked = checked, pending = pending, runOne = runOne, letGo = letGo, eq = eq, ok = ok, count = count, list = list,
 		newWorld = newWorld, driver = driver, rider = rider, settle = settle, goOnline = goOnline, clean = clean, msgs = msgs,
 		fields = fields, openDrive = openDrive, openConfirm = openConfirm, requestVia = requestVia, rideState = rideState,
 		readFile = readFile, CHECK = CHECK, HAVE_UI = HAVE_UI, HAVE_RR = HAVE_RR, ANITA = ANITA, TESTCHAR = TESTCHAR, BOB = BOB, ANA = ANA,
@@ -2502,7 +2556,7 @@ end
 -- file needs no line here (one file per group, no merge clashes). T is the table of helpers a proof test gets
 -- (the old tools/google-review/proof.lua, now in tools/_retired-google/), so a proof moves in unchanged.
 do
-	local T = { H = H, S = S, test = test, pending = pending, runOne = runOne, eq = eq, ok = ok, count = count, list = list,
+	local T = { H = H, S = S, test = test, checked = checked, pending = pending, runOne = runOne, letGo = letGo, eq = eq, ok = ok, count = count, list = list,
 		newWorld = newWorld, driver = driver, rider = rider, settle = settle, clean = clean, netOnly = netOnly,
 		goOnline = goOnline, goOffline = goOffline, msgs = msgs, fields = fields, needUI = needUI, secureShown = secureShown,
 		openConfirm = openConfirm, clickRequest = clickRequest, requestVia = requestVia, openDrive = openDrive, clickGo = clickGo,
@@ -2526,6 +2580,10 @@ do
 		for _, path in ipairs(H.listFiles(dir .. "/" .. folder, "lua")) do
 			if path:match("_test%.lua$") then assert(loadfile(path))(T) end
 		end
+	end
+	-- and every test in a feature's own folder, Wuber/Features/<Name>/tests/*_test.lua
+	for _, t in ipairs(assert(loadfile(dir .. "/../tools/features.lua"))("--lib").tests(dir .. "/..")) do
+		assert(loadfile(dir .. "/../" .. t.path))(T)
 	end
 end
 
@@ -2604,7 +2662,10 @@ if TR then
 	end
 end
 
-print(("\n%d passed, %d failed, %d pending%s"):format(passed, failed, #pendings, skipped > 0 and (", " .. skipped .. " skipped") or ""))
+local knownReds = 0 -- (tests/lib/known_red.lua, tests/lib/attacks.lua: they count as passed while their fault is there)
+for _, r in ipairs(SH and SH.names or results) do if tostring(type(r) == "table" and r.name or r):find("(known red)", 1, true) then knownReds = knownReds + 1 end end
+print(("\n%d passed, %d failed, %d pending%s%s"):format(passed, failed, #pendings, skipped > 0 and (", " .. skipped .. " skipped") or "",
+	knownReds > 0 and (", " .. knownReds .. " known reds among them") or ""))
 if #failures > 0 then print("failed: " .. table.concat(failures, "; ")) end
 
 local function sorted(t)

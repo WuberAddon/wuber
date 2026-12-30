@@ -11,7 +11,7 @@
 --      bytes Wuber keeps to; with every text field at its byte maximum the texts give way (the note first) and no flag,
 --      number, glow or claim is cut.
 -- The same file runs on a checkout that has only GLOW UP, only the realm claim, or both: it asks for what is there.
--- Part 2 needs the release tags in the clone: a shallow checkout without them prints SKIP.
+-- Part 2 needs the release tags in the clone: a shallow checkout without them fetches them.
 -- WUBER_BEACON290_INFO=1 prints the measured sizes.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
@@ -164,20 +164,14 @@ local OLD = { "2.8.2", "2.8.1", "2.8.0" }
 local function releases(RL)
 	local dirs = {}
 	for _, ver in ipairs(OLD) do
-		local dir, why = RL.release(T.dir .. "/..", "v" .. ver)
-		if not dir then return nil, why end
-		dirs[ver] = dir
+		dirs[ver] = RL.release(T.dir .. "/..", "v" .. ver, true)
 	end
 	return dirs
 end
 
 test("beacon 290 fields: riders on 2.8.2, 2.8.1 and 2.8.0 build the same row from a 2.9.0 D as from a 2.8.2 D", function()
 	local RL, Swarm = libs()
-	local dirs, why = releases(RL)
-	if not dirs then
-		print("SKIP beacon 290 fields (older riders): " .. tostring(why))
-		return
-	end
+	local dirs = releases(RL)
 	local w = T.newWorld({ realm = "" })
 	local new = driver(Swarm, w, "New Drivera", nil, { glow = "X" })
 	local old = driver(Swarm, w, "Old Driverb", dirs["2.8.2"])
@@ -218,11 +212,7 @@ end)
 
 test("beacon 290 fields: a 2.9.0 rider takes no glow and no claim from a 2.8.2, 2.8.1 or 2.8.0 D", function()
 	local RL, Swarm = libs()
-	local dirs, why = releases(RL)
-	if not dirs then
-		print("SKIP beacon 290 fields (older drivers): " .. tostring(why))
-		return
-	end
+	local dirs = releases(RL)
 	local w = T.newWorld({ realm = "" })
 	local r = rider(Swarm, w, "New Ridera")
 	local ds = {}
@@ -309,11 +299,7 @@ end)
 
 test("beacon 290 fields: a 2.8.2 driver answers a 2.9.0 question (field 9, the claim) as a plain question", function()
 	local RL, Swarm = libs()
-	local dirs, why = releases(RL)
-	if not dirs then
-		print("SKIP beacon 290 fields (the question): " .. tostring(why))
-		return
-	end
+	local dirs = releases(RL)
 	local w = T.newWorld({ realm = "" })
 	local old = driver(Swarm, w, "Asked Drivera", dirs["2.8.2"])
 	local r = rider(Swarm, w, "Asking Riderb")

@@ -23,8 +23,8 @@ local function driverWorld(spot)
 	return w, d
 end
 
--- 1. Home: the bell button and the list start the same way below the heading, however many lines it takes
-test("d1 m: Home's bell button sits the same gap under a two-line heading as under a one-line one", function()
+-- 1. Home: what lies below the heading starts the same way, however long it is
+test("d1 m: Home's page starts the same gap under a long heading as under a short one, and the bell button is under it", function()
 	withMetrics(1080, function()
 		local w = T.newWorld()
 		local d = T.driver(w, T.ANITA, { spot = "Ratchet", faction = "Alliance" })
@@ -34,7 +34,7 @@ test("d1 m: Home's bell button sits the same gap under a two-line heading as und
 		T.goOnline(d) w:advance(5)
 		r.W.UI.Toggle(true) w:advance(2.5)
 		local function gap(place, pattern)
-			for _, dv in pairs(r.W.drivers) do dv.dest = place end
+			for _, dv in pairs(r.W.drivers) do dv.dest, dv.state = place, "busy" end -- (24 Dec: the bell is there while nobody is open)
 			r.W.UI.Show("home") w:advance(1)
 			r.W.UI.SetSearch(place) w:advance(1)
 			r.W.UI.RefreshNow() w:advance(0.3)
@@ -42,14 +42,17 @@ test("d1 m: Home's bell button sits the same gap under a two-line heading as und
 			ok(hd, "control: the heading is drawn for " .. place)
 			local label = r:findText("^Tell me when one opens$", true)[1]
 			ok(label, "the bell button is up for " .. place)
-			return hd, hd:GetBottom() - label:GetParent():GetTop()
+			local s = r.W.UI.state.screens.home
+			ok(label:GetParent():GetTop() <= s.search:GetBottom(), "the bell button is under the heading and the search for " .. place)
+			return hd, s.count:GetBottom() - s.search:GetTop()
 		end
 		local h1, g1 = gap("Ratchet", "^Drivers to Ratchet")
-		ok(not h1.wuberWrapped, "control: a short place is one line")
+		local short = h1:GetStringHeight()
 		local h2, g2 = gap("Feathermoon Stronghold", "^Drivers to Feathermoon")
-		ok(h2.wuberWrapped, "control: the long place wraps to two lines")
-		ok(g2 >= 0, "the button is under the heading")
-		ok(math.abs(g2 - g1) <= 0.5, "the gap under a two-line heading (" .. g2 .. ") is the gap under a one-line one (" .. g1 .. ")")
+		ok(h2:GetStringHeight() ~= short, "control: the long place is drawn another way (3.0.0: smaller, on one line)")
+		eq(H.truncation(h2), nil, "and it is whole")
+		ok(g2 >= 0, "the search is under the heading")
+		ok(math.abs(g2 - g1) <= 0.5, "the gap under a long heading (" .. g2 .. ") is the gap under a short one (" .. g1 .. ")")
 		T.clean(w)
 	end)
 end)
@@ -105,10 +108,14 @@ test("d1 m: a person row with the two-line 'No answer' line is tall enough for i
 		local parent = d.env.CreateFrame("Frame", nil, d.env.UIParent)
 		parent:SetSize(400, 400)
 		parent:SetPoint("CENTER", d.env.UIParent, "CENTER", 0, 0)
-		local row = WM.personRow(parent)
-		row:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
-		WM.paintPerson(row, { name = "Wolfgangbertwolf", key = key, class = "WARLOCK" }, "pick", {})
-		ok(row.sub:GetText():find("No answer", 1, true), "control: the offer's line is up")
+		local people = WM.People(parent, WM, { "button", "switch" })
+		people:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
+		local it = WM.Person({ id = key }, { name = "Wolfgangbertwolf", key = key, class = "WARLOCK" }, "add")
+		eq(it.sub, "No answer? Press Add anyway.", "control: the offer's line is up")
+		it.sub = "No answer: Wolfgangbertwolf may not have Wuber" -- (a line of a length some language gives it)
+		people:Set({ it })
+		people:Fit(324)
+		local row = people.list[1]
 		-- (2.6.0, text fit group 6) the Add anyway button that is too wide to sit beside the line takes a line of its own under it, so the
 		-- line has the row's width; the row holds the line and the button, whichever way they lie
 		ok(row.btn:IsShown(), "control: the button shows")
@@ -208,8 +215,8 @@ test("d1 m: a Customers row with a long note holds its wrapped sub line", functi
 		d.W.Drive.Customers("tess")
 		d.W.UI.Toggle(true) w:advance(2.5)
 		d.W.UI.ShowDrive("customers") w:advance(1)
-		local fs = d:findText("^last ", true)[1]
-		ok(fs, "control: the customer's line is drawn")
+		local fs = d:findText("^\"Likes a quiet portal", true)[1] -- (3.0.0: the note is on lines of its own, under "last ...")
+		ok(fs, "control: the customer's note is drawn")
 		local n = fs:GetNumLines()
 		ok(n >= 4, "control: the note wraps to " .. n .. " lines")
 		ok(fs:GetHeight() >= wrapH(d.W.Theme, n, 10) - 0.01, "the line's box (" .. fs:GetHeight() .. ") holds " .. n .. " lines and their gaps (" .. wrapH(d.W.Theme, n, 10) .. ")")
@@ -221,11 +228,11 @@ test("d1 m: a Customers row with a long note holds its wrapped sub line", functi
 		d.W.UI.ShowDrive("customers") w:advance(1)
 		local base
 		for _, f in ipairs(d:findText("^last ", true)) do
-			if f:GetNumLines() == 1 then base = f:GetParent():GetHeight() else fs, row = f, f:GetParent() end
+			if f:GetParent().words:IsShown() then fs, row = f:GetParent().words, f:GetParent() else base = f:GetParent():GetHeight() end
 		end
 		n = fs:GetNumLines()
 		ok(base, "control: a one-line customer row is up too")
-		ok(row:GetHeight() >= base + wrapH(d.W.Theme, n, 10) - 13 - 0.01, "the row (" .. row:GetHeight() .. ") grew by the extra lines and their gaps over a one-line row (" .. base .. ", whose line box is 13)")
+		ok(row:GetHeight() >= base + wrapH(d.W.Theme, n, 10) - 0.01, "the row (" .. row:GetHeight() .. ") grew by the extra lines and their gaps over a row without a note (" .. base .. ")")
 		T.clean(w)
 	end)
 end)

@@ -1,5 +1,7 @@
 -- Design round 4, group A2: the live ride page draws the portal LARGE (the room the hidden tab bar left), never under the
--- dark header bar, the headline under it, everything below in the same order; as large as fits, from the room.
+-- header row, the headline under it, everything below in the same order; as large as fits, from the room.
+-- (3.0.0: the page is one column that ends over a pinned foot. The portal is 220 and gives its height to the words; at its least size
+-- the page scrolls instead.)
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
@@ -43,21 +45,11 @@ local function boxes(r, ui)
 		out[name].t = out[name].b + out[name].h
 		out[name].r = out[name].l + out[name].w
 	end
-	add("art", s.hero.art, s.hero.art:IsShown() and s.hero:IsShown())
-	add("title", s.title)
-	add("sub", s.sub)
-	add("prog", s.prog)
-	add("card", s.card)
-	add("queue", s.queue)
-	add("tip", s.tip)
-	add("kitchen", s.kitchen)
-	add("alert", s.alert)
-	add("pass", s.pass)
-	add("cancel", s.cancel)
-	add("action", s.action)
-	add("bar", s.bar)
-	if out.prog then out.prog.h = 42 out.prog.b = out.prog.t - 42 end -- its dots and labels; the frame's lower edge is slack
-	out.page = { t = pr.h / k }
+	add("art", s.portal)
+	for _, name in ipairs({ "title", "sub", "steps", "card", "queue", "taps", "alert", "pass", "cancel", "action" }) do add(name, s[name]) end
+	add("head", s.back)
+	add("route", s.route)
+	out.page = { t = pr.h / k, w = pr.w / k }
 	return out
 end
 
@@ -88,46 +80,43 @@ local STATES = {
 	{ "pvp card, queue line", { state = "accepted", position = 2, eta = 50, ritual = { danger = 3 }, crowded = true } },
 	{ "pvp card, queue line, pass phrase", { state = "ingroup", position = 2, eta = 50, showPass = true, ritual = { danger = 3 }, crowded = true } },
 }
-local NAMES = { "art", "title", "sub", "prog", "card", "queue", "tip", "kitchen", "alert", "pass", "cancel", "action" }
+local BODY, FOOT = { "head", "route", "art", "title", "sub", "steps", "alert", "card", "queue", "taps", "pass" }, { "cancel", "action" }
+local MOST, LEAST = 220, 104
 
 -- every check of one live state; label says where we are
 local function checkState(r, w, ui, label, spec)
 	local s = ui.screens.found
 	local b = boxes(r, ui)
-	local P = s.portalPx
-	ok(b.art, label .. ": the portal picture shows")
+	ok(b.art, label .. ": the portal shows")
 	if not b.art then return end
-	ok(math.abs(b.art.w - P) < 0.6 and math.abs(b.art.h - P) < 0.6, label .. ": the picture is a square of " .. P .. ", got " .. b.art.w .. " x " .. b.art.h)
-	ok(math.abs(b.art.l + b.art.w / 2 - (b.bar.l + b.bar.w / 2)) < 0.6, label .. ": centred")
-	ok(b.art.t <= b.bar.b - 7.4, label .. ": its top is 8 under the dark header bar (art " .. b.art.t .. ", bar " .. b.bar.b .. ")")
-	ok(b.title.t <= b.art.b - 7.4, label .. ": the headline is 8 under it (title " .. b.title.t .. ", art " .. b.art.b .. ")")
-	-- (lead) 104 and 56, not 120 and 72: the picture starts 16 lower so the rider's "you" dot shows above it (nothing is hidden)
-	ok(P >= (spec.crowded and 56 or 104), label .. ": the size " .. P .. " is at least " .. (spec.crowded and 56 or 104))
-	ok(P <= 200, label .. ": at most 200")
-	-- no box touches another
-	for i = 1, #NAMES do
-		for j = i + 1, #NAMES do
-			local x, y = b[NAMES[i]], b[NAMES[j]]
-			if x and y then
-				local apart = (NAMES[i] == "title" and NAMES[j] == "sub") -- the two line boxes meet by design (the lines never touch)
-					or x.b >= y.t - 0.3 or y.b >= x.t - 0.3 or x.l >= y.r - 0.3 or y.l >= x.r - 0.3
-				ok(apart, label .. ": " .. NAMES[i] .. " and " .. NAMES[j] .. " overlap (" .. dump({ [NAMES[i]] = x, [NAMES[j]] = y }) .. ")")
+	local P = b.art.w
+	ok(math.abs(b.art.h - P) < 0.6, label .. ": it is as high as it is wide, got " .. b.art.w .. " x " .. b.art.h)
+	ok(math.abs(b.art.l + b.art.w / 2 - b.page.w / 2) < 0.6, label .. ": centred")
+	ok(b.art.t <= b.head.b + 0.5 and (not b.route or b.art.t <= b.route.b + 0.5), label .. ": it stands under the header row")
+	ok(b.title.t <= b.art.b + 0.5, label .. ": the headline is under it (title " .. b.title.t .. ", portal " .. b.art.b .. ")")
+	ok(P >= LEAST and P <= MOST, label .. ": the size " .. P .. " is from " .. LEAST .. " to " .. MOST)
+	-- no box touches another (the foot is pinned: what scrolls is cut where it starts)
+	for _, names in ipairs({ BODY, FOOT }) do
+		for i = 1, #names do
+			for j = i + 1, #names do
+				local x, y = b[names[i]], b[names[j]]
+				if x and y then
+					local apart = (names[i] == "title" and names[j] == "sub") -- the two line boxes meet by design (the lines never touch)
+						or x.b >= y.t - 0.3 or y.b >= x.t - 0.3 or x.l >= y.r - 0.3 or y.l >= x.r - 0.3
+					ok(apart, label .. ": " .. names[i] .. " and " .. names[j] .. " overlap (" .. dump({ [names[i]] = x, [names[j]] = y }) .. ")")
+				end
 			end
 		end
 	end
-	-- everything stays above the link, and the picture is as large as the room allows
-	local low = math.huge
-	for _, nm in ipairs({ "card", "queue", "tip", "kitchen", "alert", "pass" }) do
-		if b[nm] then low = math.min(low, b[nm].b) end
-	end
-	ok(low >= b.cancel.t - 0.3 + 0, label .. ": the lowest card (" .. low .. ") is above the link (" .. b.cancel.t .. ")")
-	ok(P == 200 or low - b.cancel.t < 10, label .. ": as large as fits: " .. P .. ", the slack above the link is " .. (low - b.cancel.t))
+	-- the portal is as large as the room allows: smaller only for words, and the page scrolls only when it can give no more
+	local full, room = s.column.full, s.column:GetHeight()
+	ok(P > MOST - 1 or room - full < 3, label .. ": as large as fits: " .. P .. ", " .. (room - full) .. " are left over")
+	ok(P < LEAST + 1 or full <= room + 1, label .. ": it scrolls only when the portal is at its least (" .. P .. ")")
 	return P
 end
 
-local function run(label, opts, fold)
+local function run(label, opts)
 	local w, r, ui = setup(opts)
-	if fold then ui.screens.found.frame:GetWidth() end
 	local sizes = {}
 	for _, st in ipairs(STATES) do
 		ride(r, w, st[2])
@@ -140,9 +129,8 @@ end
 
 test("d4 a2: the live ride page draws the portal large, clear of the header, the headline under it, nothing touching (every state)", function()
 	local sizes = run("violet")
-	ok(sizes["portal"] >= 180, "with the room the portal is drawn at 180 or more: " .. tostring(sizes["portal"]))
-	-- (lead) 134, not 150: the picture starts 16 lower, under the rider's "you" dot
-	ok(sizes["tracker"] >= 134 and sizes["accepted, queue line"] >= 134, "with a line and the driver card: 134 or more: " .. tostring(sizes["tracker"]) .. ", " .. tostring(sizes["accepted, queue line"]))
+	eq(sizes["portal"], MOST, "with the room the portal is drawn at its full size")
+	ok(sizes["tracker"] >= 134 and sizes["accepted, queue line"] >= 134, "with a line and the driver: 134 or more: " .. tostring(sizes["tracker"]) .. ", " .. tostring(sizes["accepted, queue line"]))
 end)
 
 test("d4 a2: the same for a founder's gold summon", function()
@@ -157,12 +145,12 @@ test("d4 a2: the size follows the room: a fuller page gets a smaller picture, ne
 	local w, r, ui = setup()
 	local s = ui.screens.found
 	ride(r, w, { state = "portal" })
-	local roomy = s.portalPx
+	local roomy = s.spot:GetHeight()
 	ride(r, w, { state = "accepted", position = 2, eta = 50, ritual = { danger = 3 } })
-	local full = s.portalPx
+	local full = s.spot:GetHeight()
 	ok(roomy > full + 40, "portal " .. roomy .. " against the warning with a queue line " .. full)
 	ride(r, w, { state = "portal" })
-	eq(s.portalPx, roomy, "and back to the same size when the page empties again")
+	eq(s.spot:GetHeight(), roomy, "and back to the same size when the page empties again")
 	T.clean(w)
 end)
 
@@ -179,12 +167,20 @@ test("d4 a2: the unfolded window's ride page keeps the same rule", function()
 	T.clean(w)
 end)
 
-test("d4 a2: the turn is group A's: still the same 8 s anticlockwise spin on the larger picture", function()
+test("d4 a2: a smaller portal turns too, and as fast", function()
 	local w, r, ui = setup()
-	ride(r, w, { state = "portal" })
-	local art = ui.screens.found.hero.art
-	local a0 = art:GetRotation() or 0
-	w:advance(2)
-	ok(math.abs(((art:GetRotation() or 0) - a0 - math.pi / 2 + math.pi) % (2 * math.pi) - math.pi) < 0.1, "a quarter turn in 2 s")
+	local s = ui.screens.found
+	local function speed(st)
+		ride(r, w, st)
+		local a0 = s.portal.swirl:GetRotation() or 0
+		w:advance(0.5)
+		return ((s.portal.swirl:GetRotation() or 0) - a0) % (2 * math.pi)
+	end
+	local roomy = speed({ state = "ingroup" })
+	local high = s.spot:GetHeight()
+	local full = speed({ state = "ingroup", position = 2, eta = 50, showPass = true, ritual = { danger = 3 } })
+	ok(s.spot:GetHeight() < high - 20, "control: it is smaller")
+	ok(roomy > 0.01, "it turns")
+	ok(math.abs(full - roomy) < 0.05, "the small one as well: " .. full .. " against " .. roomy)
 	T.clean(w)
 end)

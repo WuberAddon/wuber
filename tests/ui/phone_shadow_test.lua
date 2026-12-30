@@ -14,6 +14,7 @@ end
 test("ui.phone G62: the drop shadow reaches as far below the handset as above it, folded and unfolded", function()
 	local w = T.newWorld()
 	local c = T.rider(w, T.TESTCHAR, { screenW = 1920, screenH = 1080 })
+	c.W.Theme.PICTURES = nil -- the 2.9 handset (a /reload straight after the update); the glass: tests/v3_shell
 	w:advance(15)
 	local W = c.W
 	local UI = W.UI

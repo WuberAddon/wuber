@@ -1,5 +1,4 @@
--- r50 group K: AU24-06 (only the ritual channel is a portal click), AU24-12 (the What's new card still shows when a
--- long hold ends), AU24-13 (a bounty cancel survives a /reload).
+-- r50 group K: AU24-06 (only the ritual channel is a portal click), AU24-13 (a bounty cancel survives a /reload).
 local T = ...
 local test = T.test
 local H, ok = T.H, T.ok
@@ -55,26 +54,6 @@ test("r50 K: a group member channelling another spell is not a helper (AU24-06)"
 	ok(#helped == 0, "credited: " .. table.concat(helped, ","))
 	T.clean(w)
 end)
-
-local function up(Mod)
-	local c = Mod.Card()
-	return c and H.visible(c) and c or nil
-end
-for _, step in ipairs({ 1, 5 }) do
-	test("r50 K: the What's new card shows when a hold longer than 10 minutes ends (AU24-12, step " .. step .. " s)", function()
-		local w = T.newWorld()
-		local c = T.rider(w, T.TESTCHAR, { saved = { Wuber = { coach = true, newsSeen = "2.3.4" } } })
-		local Mod = c.W.Mod("UI.WhatsNew")
-		w:advance(1)
-		c.W.ride = { id = "r1", driver = "Anita Lift", state = "summoning", dest = "Undercity" }
-		for _ = 1, math.floor(25 * 60 / step) do w:advance(step) end
-		ok(not up(Mod), "held back during the ride")
-		c.W.ride = nil
-		for _ = 1, math.floor(60 / step) do w:advance(step) end
-		ok(up(Mod), "card not shown after the hold ended")
-		T.clean(w)
-	end)
-end
 
 local function copperOf(w, from)
 	local out = {}

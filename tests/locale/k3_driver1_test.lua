@@ -17,9 +17,9 @@ local DAY = 86400
 local KEYS = {
 	"Greeting", "when you start their summon", "Thanks", "Send the greeting by itself",
 	"Typing your own adverts in Trade? Put Wuber in them: other Wuber players' addons hear it and add you, so riders find you.",
-	"Just me", "You need two others in your group to click.", "My friends help", "Summons and clicks", "Clicks the portal",
+	"Your crew", "Invite friends or your own characters to your group.", "Summons and clicks", "Clicks the portal",
 	"Today", "7 days", "30 days", "Mon", "Tue", "Sun",
-	"Don't serve again until ", "Don't serve again until %s", "%s stamped gifted %s", "%s was already gifted on %s",
+	"Don't serve again until ", "Don't serve again until %s", "%s's ride is a gift", "Gift ride",
 	"Already uses Wuber", "No need to tell them about it",
 	"Rides", "Best hour", "Nice",
 	"gold received: Tips", "hours open: Open", "gratuity: %s tips", "caster toggle: Summons",
@@ -70,11 +70,11 @@ test("locale k3 driver1: words kept from load time are German after the saved sw
 	ok(shows(d, MARK .. "Greeting"), "Messages: the name of a message (" .. seen(d) .. ")")
 	ok(shows(d, MARK .. "Thanks"), "Messages: another message name (" .. seen(d) .. ")")
 	ok(W.UI.ADVERT_TIP:find(MARK, 1, true) == 1, "Messages: the advert tip is German")
-	-- Wizard: the three cards of step 1 (CHOICES)
+	-- Wizard: the setup's one page
 	W.Driver.ShowScreen("wizard")
 	w:advance(1)
-	ok(shows(d, MARK .. "Just me"), "Wizard: a card title (" .. seen(d) .. ")")
-	ok(shows(d, MARK .. "My friends help"), "Wizard: another card title (" .. seen(d) .. ")")
+	ok(shows(d, MARK .. "Your crew"), "Wizard: its title (" .. seen(d) .. ")")
+	ok(shows(d, MARK .. "Invite friends or your own characters to your group."), "Wizard: what to do (" .. seen(d) .. ")")
 	eq(W.Mod("UI.Driver.Wizard").ROLE_TEXT.lock, MARK .. "Summons and clicks", "Wizard: a role line (ROLE_TEXT)")
 	-- Earnings: the range tabs (RANGES)
 	W.Driver.ShowScreen("earnings")
@@ -98,7 +98,7 @@ test("locale k3 driver1: control, a client that never leaves English shows the o
 	ok(shows(d, "Greeting") and shows(d, "Thanks"), "Messages (" .. seen(d) .. ")")
 	d.W.Driver.ShowScreen("wizard")
 	w:advance(1)
-	ok(shows(d, "Just me") and shows(d, "My friends help"), "Wizard (" .. seen(d) .. ")")
+	ok(shows(d, "Your crew") and shows(d, "Invite friends or your own characters to your group."), "Wizard (" .. seen(d) .. ")")
 	d.W.Driver.ShowScreen("earnings")
 	w:advance(1)
 	ok(shows(d, "7 days"), "Earnings (" .. seen(d) .. ")")
@@ -134,18 +134,21 @@ local function noteSheet(W, who)
 end
 
 -- English first (the old words, byte for byte), then German with the places filled in
-test("locale k3 driver1: the gifted toasts and the serve pill are whole sentences", function()
+test("locale k3 driver1: the gift toast and the serve pill are whole sentences", function()
 	local w, a, W, DR, cs, toasts = console()
 	local dayOf = W.Mod("UI.Driver.Customers").dayText
 	local s = noteSheet(W, cs[1])
 	w:advance(3)
 	local until30 = a.env.time() + DR.BOOK.HOLD_DAYS * DAY
 	eq(s.serve.label:GetText(), "Don't serve again until " .. dayOf(until30), "English: the pill's label")
+	DR.SyncRoster = function() end -- (nobody is in this group: the queue would drop them)
+	cs[1].state = "joined"
+	DR.customers[cs[1].key] = cs[1]
+	s.update()
+	w:advance(1)
 	a:clickOn(s.gift)
-	local at = select(2, DR.SetGifted("Dan Rider"))
-	eq(toasts[#toasts], "Dan stamped gifted " .. (dayOf(at) or "today"), "English: the first gift toast")
-	a:clickOn(s.gift)
-	eq(toasts[#toasts], "Dan was already gifted on " .. (dayOf(at) or "today"), "English: the second gift toast")
+	eq(toasts[#toasts], "Dan's ride is a gift", "English: the gift toast")
+	cs[1].gifted, cs[1].giftHeld = nil, nil
 	-- German
 	W.Locale.Use("deDE", pack)
 	local s2 = noteSheet(W, cs[1])
@@ -153,7 +156,7 @@ test("locale k3 driver1: the gifted toasts and the serve pill are whole sentence
 	s2.update()
 	eq(s2.serve.label:GetText(), MARK .. "Don't serve again until " .. dayOf(until30), "German: the pill's label, date filled in")
 	a:clickOn(s2.gift)
-	eq(toasts[#toasts], MARK .. "Dan was already gifted on " .. (dayOf(at) or "today"), "German: the gift toast")
+	eq(toasts[#toasts], MARK .. "Dan's ride is a gift", "German: the gift toast")
 	T.clean(w)
 end)
 

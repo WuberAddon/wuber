@@ -11,7 +11,7 @@ Before writing anything every frame is checked: the source must be white (no col
 outer two pixels clear (no light bleeding into the next frame when the game filters). A failing page is reported
 and skipped (exit 1).
 
-    python tools/make_fx_after_dark.py <round2 folder> [--cell 96] [--cells summon=128,...] [--only summon,thanks] [--manifest out.json]
+    python tools/make_fx_after_dark.py <round2 folder> [--cell 96] [--cells summon=128,...] [--only summon,found] [--manifest out.json]
 
 The source art is data only: nothing in the folder but the PNG sheets is read.
 """
@@ -40,8 +40,6 @@ PICKS = {
     "booking": "c",
     "found": "a",
     "arrival": "a",
-    "thanks": "a",
-    "thanks_coupon": "a",
     "complete": "d",
     "bigfare": "d",
     "fivestar": "b",
@@ -56,7 +54,6 @@ MOMENTS = [
     ("02-booking-accepted", "booking"),
     ("03-driver-found", "found"),
     ("04-arrival", "arrival"),
-    ("05-thanks-for-riding", "thanks"),
     ("06-ride-complete", "complete"),
     ("07-big-fare", "bigfare"),
     ("08-five-stars", "fivestar"),
@@ -147,12 +144,12 @@ def main(argv):
     ap = argparse.ArgumentParser()
     ap.add_argument("folder")
     ap.add_argument("--cell", type=int, default=96)
-    ap.add_argument("--cells", default="", help="per moment, e.g. thanks_coupon=96,plate=64")
+    ap.add_argument("--cells", default="", help="per moment, e.g. found=96,plate=64")
     ap.add_argument("--only", default="")
     ap.add_argument("--out", default=OUT)
     ap.add_argument("--manifest", default="")
     args = ap.parse_args(argv)
-    per = dict({"summon": 128, "thanks": 128, "plate": 64})
+    per = dict({"summon": 128, "plate": 64})
     per.update((k, int(v)) for k, v in (kv.split("=") for kv in args.cells.split(",") if kv))
     only = set(x for x in args.only.split(",") if x)
     packer = rle()

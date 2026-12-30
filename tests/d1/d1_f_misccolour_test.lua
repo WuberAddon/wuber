@@ -15,7 +15,7 @@ local function walk(f, fn, seen)
 end
 
 -- section labels are sentence case now, so they are found by name
-local LABELS = { ["Driving: most used"] = true, ["Driving: your card"] = true, ["Riding"] = true, ["Map"] = true,
+local LABELS = { ["Driving: most used"] = true, ["Alerts"] = true, ["Your badge"] = true, ["Public chat"] = true, ["Driving: your card"] = true, ["Riding"] = true, ["Map"] = true,
 	["Sound"] = true, ["Effects"] = true, ["This window"] = true }
 test("d1 f: Settings section labels are not gold or violet", function()
 	local w = T.newWorld()
@@ -25,7 +25,7 @@ test("d1 f: Settings section labels are not gold or violet", function()
 	W.UI.Toggle(true)
 	w:advance(3)
 	W.UI.OpenSettings("drive")
-	w:advance(1)
+	w:advance(4) -- (one card after the other)
 	local TH = W.Mod("Theme.Tokens") and nil
 	local ui = W.UI.settings
 	ok(ui, "settings open")

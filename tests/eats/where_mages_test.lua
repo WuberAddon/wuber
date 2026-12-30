@@ -1,9 +1,10 @@
 -- Wuber Eats in Simple mode, where every player starts (a player's report on 2.9.5: "my mage did not appear in list"):
 -- "Where to?", the page the window opens on, said nothing of Wuber Eats. The buyer's Wuber heard the Mage and the player
--- saw no Mage, no count and no Order. Now a row there says how many Mages deliver and opens the list of them, by name
--- (Eats.WhereSlot in UI/Eats/Card.lua). Loaded by tests/run.lua with its helper table T; lua tests/run.lua "eats where to"
+-- saw no Mage, no count and no Order. In 2.9.6 a row there said how many Mages deliver and opened the list of them, by name; version 3
+-- has the Eats tab for it, in the bottom row of every page (24 Dec): one press, and every Mage is there by name. "Where to?" itself is
+-- about summons only, but for an order on its way. Loaded by tests/run.lua with its helper table T; lua tests/run.lua "eats where to"
 local T = ...
-local test, eq, ok = T.test, T.eq, T.ok
+local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 local E = dofile(T.dir .. "/eats/lib.lua")(T)
 local MAGE, BUYER = T.ANA, T.BEA
 
@@ -47,71 +48,95 @@ local function simplePair(o)
 	return w, m, b
 end
 
+local MAGE2 = T.CAL
+local function hears(w, b, n) return until_(w, 90, function() return b.W.Eats.OpenCourierCount() == n end) ~= nil end
+
+local function eatsTab(w, b)
+	b:clickOn(E.tab(b))
+	w:advance(1)
+	ok(b.W.Mod("UI.Eats.Card").page.frame:IsVisible(), "one press on the tab: the page of Wuber Eats")
+end
+
 for _, driver in ipairs({ false, true }) do
-	test("eats where to: Simple mode says how many Mages deliver, and a click lists them by name (" .. (driver and "a driver open" or "no driver") .. ")", function()
+	test("eats where to: Simple mode: the Eats tab names the Mage who delivers, one press from Where to? (" .. (driver and "a driver open" or "no driver") .. ")", function()
 		local w, m, b = simplePair({ driver = driver })
 		local where = b.W.UI.state.screens.home.where
 		ok(where and where:IsVisible(), "setup: the buyer is on Where to?")
-		ok(not shows(b, "Mage delivering"), "nothing about Mages while none delivers")
 		m.W.Eats.SignUp()
 		m.W.Eats.SetDelivering(true)
-		ok(until_(w, 90, function() return b.W.Eats.OpenCourierCount() == 1 end) ~= nil, "setup: the buyer's Wuber heard the Mage")
+		ok(hears(w, b, 1), "setup: the buyer's Wuber heard the Mage")
 		w:advance(2)
 		ok(where:IsVisible(), "still on Where to?")
-		ok(shows(b, "1 Mage delivering"), "the page says so: " .. table.concat(whereWords(b), " / "))
-		ok(shows(b, "Wuber Eats"), "and names Wuber Eats")
-		ok(shows(b, "See all drivers"), "See all drivers is still there")
-		b:clickText("1 Mage delivering")
-		w:advance(2)
-		ok(shows(b, MAGE), "the Mage's name is on screen after the click: " .. table.concat(whereWords(b), " / "))
+		ok(not shows(b, "Ana Smith") and not shows(b, "Order water"), "which is about summons: " .. table.concat(whereWords(b), " / "))
+		ok(shows(b, "See all drivers"), "See all drivers is there")
+		eatsTab(w, b)
+		ok(shows(b, "Ana Smith"), "with the Mage on it: " .. table.concat(whereWords(b), " / "))
+		b:clickText("Ana Smith")
+		w:advance(1)
+		ok(shows(b, "Order \194\183"), "a press on the name: the order screen: " .. table.concat(whereWords(b), " / "))
 		m.W.Eats.SetDelivering(false)
 		w:advance(3)
 		T.clean(w)
 	end)
 end
 
-test("eats where to: the Mages' button leaves Where to? when the last Mage stops, and with the Eats card hidden", function()
+test("eats where to: two Mages: the tab lists both by name", function()
 	local w, m, b = simplePair()
-	m.W.Eats.SignUp()
-	m.W.Eats.SetDelivering(true)
-	until_(w, 90, function() return b.W.Eats.OpenCourierCount() == 1 end)
-	w:advance(2)
-	ok(shows(b, "1 Mage delivering"), "setup: on the page")
-	m.W.Eats.SetDelivering(false)
-	w:advance(3)
-	ok(not shows(b, "Mage delivering"), "gone with the last Mage")
-	m.W.Eats.SetDelivering(true)
-	w:advance(3)
-	ok(shows(b, "1 Mage delivering"), "and back")
-	b.W.db.eatsCard = false
-	b.W.Fire("SETTINGS", "eatsCard")
-	b.W.UI.RefreshNow()
-	w:advance(1)
-	ok(not shows(b, "Mage delivering"), "not with the Eats card hidden")
+	local m2 = E.mage(w, MAGE2, { level = 60 })
+	T.settle(w, 10)
+	m2:setBag(5350, 40)
+	for _, c in ipairs({ m, m2 }) do
+		c.W.Eats.SignUp()
+		c.W.Eats.SetDelivering(true)
+	end
+	ok(hears(w, b, 2), "setup: the buyer's Wuber heard both")
+	eatsTab(w, b)
+	ok(shows(b, "Ana Smith") and shows(b, "Cal Brown"), "both names: " .. table.concat(whereWords(b), " / "))
 	T.clean(w)
 end)
 
--- the button stands clear of the words above it and of "See all drivers", with the gold Summon me and its two lines too
+test("eats where to: the Mage leaves the list when they stop; the tab goes with Wuber Eats switched off", function()
+	local w, m, b = simplePair()
+	m.W.Eats.SignUp()
+	m.W.Eats.SetDelivering(true)
+	hears(w, b, 1)
+	eatsTab(w, b)
+	ok(shows(b, "Ana Smith"), "setup: on the page")
+	m.W.Eats.SetDelivering(false)
+	w:advance(3)
+	ok(not shows(b, "Ana Smith") and not shows(b, "Order \194\183"), "gone with the last Mage")
+	m.W.Eats.SetDelivering(true)
+	w:advance(3)
+	ok(shows(b, "Ana Smith"), "and back")
+	b.W.Eats.SetOn(false)
+	b.W.UI.RefreshNow()
+	w:advance(1)
+	ok(not E.tab(b):IsVisible(), "no tab with Wuber Eats off")
+	eq(b.W.UI.state.tab, "Ride", "and the window stands on Ride")
+	ok(not shows(b, "Ana Smith"), "without the Mage")
+	T.clean(w)
+end)
+
+-- the row of an order on its way stands clear of the words around it, with the gold Summon me and its two lines too
 for _, loc in ipairs({ "enUS", "deDE", "ruRU", "koKR" }) do
-	test("eats where to: the Mages' button covers nothing on Where to? (" .. loc .. ", a price on the gold button)", function()
+	test("eats where to: the row of an order covers nothing on Where to? (" .. loc .. ", a price on the gold button)", function()
 		local w, m, b = simplePair({ driver = true, locale = loc })
 		m.W.Eats.SignUp()
 		m.W.Eats.SetDelivering(true)
-		until_(w, 90, function() return b.W.Eats.OpenCourierCount() == 1 end)
+		hears(w, b, 1)
+		ok(b.W.Eats.PlaceOrder(b.W.Key(m.player.name), { { item = "w", stacks = 1 } }), "setup: an order is on its way")
+		w:advance(1)
 		local home = b.W.UI.state.screens.home
 		local wh = home.where
 		for _, t in ipairs(wh.tiles) do if t:IsShown() and t.place == "Booty Bay" then b:clickOn(t) end end
 		w:advance(2)
 		ok(wh.pay2:IsShown(), "setup: the gold button names its price")
-		local btn
-		for _, f in ipairs({ wh:GetChildren() }) do
-			if f ~= wh.allBtn and f:IsShown() and f.label and (f.label:GetText() or "") == b.W.Plural(1, "%d Mage delivering", "%d Mages delivering") then btn = f end
-		end
-		ok(btn ~= nil, "the button is on the page (room between the last line and See all drivers: "
-			.. tostring(math.floor((wh.pay2:GetBottom() or 0) - (wh.allBtn:GetTop() or 0))) .. ")")
-		ok(btn:GetTop() <= wh.pay2:GetBottom(), "under the last line")
-		ok(btn:GetBottom() >= wh.allBtn:GetTop(), "above See all drivers")
-		ok(btn:GetLeft() >= wh:GetLeft() and btn:GetRight() <= wh:GetRight(), "inside the page")
+		local card = home.content.wuberEatsCard
+		ok(card and H.visible(card) and H.visible(card.live) and shows(b, "Ana Smith"), "the row is on the page: " .. table.concat(whereWords(b), " / "))
+		ok(card:GetTop() <= wh.pay2:GetBottom(), "under the last line")
+		ok(card:GetBottom() >= wh:GetBottom(), "and over the page's end")
+		ok(card:GetBottom() >= wh.allBtn:GetTop() or card:GetTop() <= wh.allBtn:GetBottom(), "clear of See all drivers")
+		ok(card:GetLeft() >= wh:GetLeft() and card:GetRight() <= wh:GetRight(), "inside the page")
 		T.clean(w)
 	end)
 end

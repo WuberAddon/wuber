@@ -108,29 +108,29 @@ local function joined(texts) return table.concat(texts, " | ") end
 -- what each shot must show (a plain substring, any case); folded, and a few unfolded ones
 local EXPECT = {
 	home = "Mia", home_empty = "No drivers online", home_bounty = "Gadgetzan", confirm = "Mia", portal = "Accept summon",
-	portal_founder = "Nia", tracker = "clickers tapped", pay = "20%", stranger = "isn't your driver", done_paid = "Share",
-	done_unpaid = "Not paid", raincheck = "offers a raincheck", trips = "Your trips", wrapped = "Azeroth", wrapped_summary = "That's a wrap",
+	portal_founder = "Nia", tracker = "Clickers | 1 of 2 have clicked", pay = "20%", stranger = "isn't your driver", done_paid = "Share",
+	done_unpaid = "Not paid", trips = "Your trips", wrapped = "Azeroth", wrapped_summary = " in short",
 	console_open = "Summon Dan", button_summoning = "Summoning Dan", button_portal = "CLICK THE PORTAL",
 	button_waiting = "Waiting for Eve", console_closed = "Closed", menu_chat = "Get Wuber", note = "Never the rider",
-	row_marks = "Dan Rider", customers = "Fay Storm", crew = "my window", demand = "want Gadgetzan", pvp = "Danger nearby",
+	row_marks = "Dan Rider", customers = "Fay Storm", crew = "This is my own character", demand = "want Gadgetzan", pvp = "Danger nearby",
 	raid = "Gus", earnings = "Earnings", earnings_heatmap = "Earnings", earnings_empty = "Earnings", shift = "Fair split",
-	messages = "Messages", messages_edit = "Tap to add", settings = "Settings", settings_driving = "Driving",
+	messages = "Messages", messages_edit = "Click to add", settings = "Settings", settings_driving = "Driving",
 	settings_search = "price", settings_nomatch = "No settings match", settings_opened = "passphrase",
 	help = "How Wuber finds drivers",
 	-- the bug report, the Driving switch that asks first, wide Customers with a queued rider
 	settings_bug = "Report a bug", settings_invite = "Invite public chat riders", settings_invite_warning = "Invite public chat riders",
-	help_bug = "Something not working?", bug_window = "Select all", customers_queued = "Fay Storm",
+	help_bug = "Got an idea?", bug_window = "1. Press Ctrl+C", customers_queued = "Fay Storm",
 }
 -- (round 18, 3c) the floating button + console in every plan state: its title is on screen at the shot
-for id, want in pairs({ open = "Open - waiting", paused = "Resume", paused_queue = "Paused - 3 waiting", summon_sent = "Summon sent to Dan",
+for id, want in pairs({ open = "Open · waiting", paused = "Click here to take riders again", paused_queue = "Paused · 3 waiting", summon_sent = "Summon sent to Dan",
 	invited = "Invited Dan", arrived = "Waiting for Eve", queued = "Dan is in the queue", queued_member = "group leader invites",
 	summon = "Summon Dan", trade_accept = "Accept 50s from Eve", trade_accept_hand = "click Trade in the trade window",
 	trade_waiting = "Waiting for Eve to accept", trade_offer = "Eve offers 30s", portal_click = "CLICK THE PORTAL",
 	crew_summons = "Vex Ember summons Dan", crew_clicks = "your crew clicks the portal", no_shards = "No Soul Shards",
-	lead = "Give lead to Vex Ember", cantpause = "Warlocks pause", combat = "Paused during combat", closed = "tap Open below",
-	raid_summon = "calls the clickers", raid_paused = "tap Resume", raid_wants = "3 raiders want", raid_idle = "Raid summons - nobody",
-	raid_stopped = "tap Start below" }) do EXPECT["float_" .. id] = want end
-local EXPECT_UNFOLDED = { worldmap = "Bounty", demand = "Places right now", earnings = "This shift" }
+	lead = "Give lead to Vex Ember", cantpause = "Stop helping", combat = "Paused during combat", closed = "Click here to start taking riders",
+	raid_summon = "calls the clickers", raid_paused = "Click here to summon again", raid_wants = "3 raiders want", raid_idle = "Raid summons - nobody",
+	raid_stopped = "Click here to start raid summons" }) do EXPECT["float_" .. id] = want end
+local EXPECT_UNFOLDED = { worldmap = "Wanted", demand = "Places right now", earnings = "This shift" }
 
 local function has(text, want) return text:lower():find(want:lower(), 1, true) ~= nil end
 
@@ -207,6 +207,7 @@ test("lab photo: the tour shoots every screen, folded and unfolded (720 wide), n
 	local w = newWorld()
 	w:addClient("Mia Runner", { spot = "Undercity", class = "WARLOCK" }) -- someone listening on the network
 	local c = photoClient(w, "Anita Lift", "WARLOCK")
+	c.env.WuberHelperData = {} -- (the Wuber Helper runs: Help has its row "Got an idea?")
 	local L, W = labOf(c), c.W
 	local shots = cameraOn(c)
 	c:slash("/lab")
@@ -356,6 +357,7 @@ for part = 1, PHOTO_PARTS do
 		local L = labOf(c)
 		local shots = cameraOn(c)
 		c.W.Drive.Active = function() return false end -- (no minute of the driving log ticks between two tours)
+		c.W.Log = function() end -- (nor a row of the bug report's log, once the tour has put it back: what Wuber shows after it is news to it)
 		local errs = #w.errors
 		local all = L.PHOTO_SCREENS
 		for i = math.floor((part - 1) * #all / PHOTO_PARTS) + 1, math.floor(part * #all / PHOTO_PARTS) do
@@ -592,10 +594,19 @@ local function probeOn(c)
 		end
 		local e = W.UI.drive and W.UI.drive.screens and W.UI.drive.screens.earnings
 		if e then
-			p.range, p.tot, p.hours = e.range, e.tot, e.hours
-			local hm = (e.heatW and e.heatW:IsShown()) and e.heatW or e.heat
-			p.grid, p.picked = hm and hm.grid, hm and hm.picked
-			p.info = hm and hm.info and hm.info:GetText()
+			-- (3.0.0) what the page was drawn from: its bars, its squares and the words of its top card (copied: it fills these tables again)
+			local d = e.data or {}
+			local function nums(x) return { copper = x.copper, rides = x.rides, open = x.open, asks = x.asks } end
+			p.range, p.top = e.range, {}
+			for k, v in pairs(d.top or {}) do p.top[k] = v end
+			for _, b in ipairs(d.chart and d.chart.bars or {}) do p.hours = p.hours or {} p.hours[b.id] = nums(b) end
+			for _, x in ipairs(d.heat and d.heat.has and d.heat.cells or {}) do
+				p.grid = p.grid or {}
+				p.grid[x.wday] = p.grid[x.wday] or {}
+				p.grid[x.wday][x.hour] = nums(x)
+			end
+			p.picked = d.heat and d.heat.picked
+			p.info = e.heat and e.heat.info and e.heat.info:GetText()
 		end
 		p.customers = {}
 		for _, x in ipairs(DR.Customers() or {}) do p.customers[x.key] = x.rides end
@@ -658,7 +669,7 @@ test("lab photo: the tour's demo data adds up (shift split = takings, casts = ri
 				check((p.customers[k] or 0) == n, tag .. k .. ": " .. tostring(p.customers[k]) .. " rides in Customers, " .. n .. " before this ride in the queue")
 			end
 		elseif e.s.id == "earnings" or e.s.id == "earnings_heatmap" then
-			local hrs, grid, tot = p.hours or {}, p.grid, p.tot or {}
+			local hrs, grid, top = p.hours or {}, p.grid, p.top or {}
 			check(grid ~= nil, tag .. "a heatmap")
 			for h = 0, 23 do
 				local col = { copper = 0, rides = 0, open = 0, asks = 0 }
@@ -672,13 +683,17 @@ test("lab photo: the tour's demo data adds up (shift split = takings, casts = ri
 					check((b[k] or 0) == v, tag .. ("hour %02d: the bar's %s %s, the heatmap's %s"):format(h, k, tostring(b[k]), tostring(v)))
 				end
 			end
-			for _, k in ipairs({ "copper", "rides", "open", "asks" }) do
-				check(sum(hrs, k) == (tot[k] or -1), tag .. "summary " .. k .. " " .. tostring(tot[k]) .. ", the bars add up to " .. sum(hrs, k))
+			-- the top card's words are those of the bars' sums
+			local rides, asks, h = sum(hrs, "rides"), sum(hrs, "asks"), sum(hrs, "open") / 60
+			local open = h < 1 and ("%d min open"):format(math.floor(h * 60 + 0.5)) or ("%s h open"):format(h >= 10 and tostring(math.floor(h + 0.5)) or (("%.1f"):format(h):gsub("%.0$", "")))
+			for k, want in pairs({ rides = rides .. (rides == 1 and " ride" or " rides"), gold = W.Money(sum(hrs, "copper")), open = open }) do
+				check(top[k] == want, tag .. "summary " .. k .. " '" .. tostring(top[k]) .. "', the bars add up to '" .. want .. "'")
 			end
-			check((tot.rides or 0) > 0, tag .. "rides logged")
+			check(has(tostring(top.statsTip), asks .. (asks == 1 and " rider asked" or " riders asked")), tag .. "summary '" .. tostring(top.statsTip) .. "', the bars' askers are " .. asks)
+			check(rides > 0, tag .. "rides logged")
 			if e.s.id == "earnings_heatmap" then
 				check(p.picked ~= nil, tag .. "no square tapped")
-				check(p.info and not has(p.info, "Tap a square") and has(p.info, "riders asked"), tag .. "the tapped square's numbers: " .. tostring(p.info))
+				check(p.info and not has(p.info, "Click a square") and has(p.info, "riders asked"), tag .. "the tapped square's numbers: " .. tostring(p.info))
 			end
 		elseif e.s.id == "shift" then
 			local ls = p.lastShift or {}
@@ -718,7 +733,7 @@ test("lab photo: the tapped heatmap hour shows folded and unfolded", function()
 	for i, view in ipairs({ "folded", "unfolded" }) do
 		local p = probes[i] or {}
 		ok(p.picked ~= nil, view .. ": a square tapped")
-		ok(p.info and not has(p.info, "Tap a square") and has(p.info, "ride"), view .. ": its numbers: " .. tostring(p.info))
+		ok(p.info and not has(p.info, "Click a square") and has(p.info, "ride"), view .. ": its numbers: " .. tostring(p.info))
 		ok(has(joined(p.texts or {}), tostring(p.info)), view .. ": the numbers on screen")
 	end
 	clean(w)
@@ -803,7 +818,7 @@ test("lab photo: the queue rows follow the big button, the waiting line is neutr
 			if not has(text, want) then bad[#bad + 1] = tag .. "Dan's row doesn't say he is being summoned" end
 			if has(text, "ready to summon") then bad[#bad + 1] = tag .. "a row still 'ready to summon'" end
 		elseif e.s.id == "button_waiting" then
-			if not has(text, "Eve is here · waiting for the trade") then bad[#bad + 1] = tag .. "no neutral waiting line" end
+			if not has(text, "they open a trade with any of you and type the gold") then bad[#bad + 1] = tag .. "no neutral waiting line" end
 			if has(text, "pays in a trade") then bad[#bad + 1] = tag .. "'pays in a trade'" end
 		end
 	end
@@ -849,6 +864,7 @@ test("lab photo: B9 - empty Earnings is empty, the tips shot has sparse hours, a
 	local shots = cameraOn(c)
 	c.W.UI.Toggle(true)
 	w:advance(2)
+	c.env.WuberHelperData = {} -- (the Wuber Helper runs: Help has its row "Got an idea?")
 	-- (2.4) no settings_bug here: its Settings row is gone (REMOVED_ROWS); the card on the home page and Help stay
 	local ids = { "earnings", "earnings_empty", "earnings_tips", "settings_invite", "settings_invite_warning",
 		"help_bug", "bug_window", "customers", "customers_queued", "settings" }
@@ -889,17 +905,17 @@ test("lab photo: B9 - empty Earnings is empty, the tips shot has sparse hours, a
 		ok(not by["settings_invite/" .. view].popup, "not in the shot before it")
 		ok(not by["help_bug/" .. view].popup, "nor elsewhere")
 		ok(by["settings_invite/" .. view].texts and text("settings_invite", view):find("Invite public chat riders", 1, true), "the row is on screen")
-		ok(text("help_bug", view):find("Something not working?", 1, true), "Something not working? on screen in Help (" .. view .. ")")
+		ok(text("help_bug", view):find("Got an idea?", 1, true), "Got an idea? on screen in Help (" .. view .. ")")
 		ok(by["help_bug/" .. view].helpShown, "Help is open (" .. view .. ")")
 		ok((by["help_bug/" .. view].helpMax or 0) > 0 and by["help_bug/" .. view].helpScroll >= by["help_bug/" .. view].helpMax - 1,
 			"Help is scrolled to its end (" .. view .. "): " .. tostring(by["help_bug/" .. view].helpScroll) .. " of " .. tostring(by["help_bug/" .. view].helpMax))
 	end
 	ok(by["bug_window/folded"].bug and not by["settings/folded"].bug, "the bug window is in its own shot only")
-	ok(text("bug_window", "folded"):find("Select all", 1, true), "its Select all and report")
+	ok(text("bug_window", "folded"):find("2. Paste it at ", 1, true), "its two steps")
 	-- Settings folded: the scrolled shots are scrolled (the row isn't at the top of the page)
 	ok((by["settings_invite/folded"].scroll or 0) > 100, "Invite public chat riders scrolled to: " .. tostring(by["settings_invite/folded"].scroll))
-	-- the home has a visible Report a bug card
-	ok(text("settings", "folded"):find("Report a bug", 1, true), "Settings home offers Report a bug")
+	-- the home has a visible Bug report row
+	ok(text("settings", "folded"):find("Bug report", 1, true), "Settings home offers Bug report")
 	-- wide Customers with a queued rider picked: one more Invite to Wuber (the right pane's), only in that shot
 	local a = count(text("customers", "unfolded"), "Invite to Wuber")
 	local b = count(text("customers_queued", "unfolded"), "Invite to Wuber")
@@ -929,7 +945,7 @@ test("lab photo: the phone stands at Wuber's default place for every shot (no sa
 end)
 
 -- the floating-button shots agree with their own titles (they were demo contradictions, not Wuber's)
-test("lab photo: B5 - the floating button shots match their titles (who casts, shards, helper, empty raid, tap Open below)", function()
+test("lab photo: B5 - the floating button shots match their titles (who casts, shards, helper, empty raid, a click opens)", function()
 	local w = newWorld()
 	local c = photoClient(w, "Anita Lift", "WARLOCK")
 	local L = labOf(c)
@@ -946,15 +962,22 @@ test("lab photo: B5 - the floating button shots match their titles (who casts, s
 		end
 	end
 	local function has2(id, s) return by[id] and by[id]:find(s, 1, true) ~= nil end
+	-- the shards' number: the only words that are nothing but a number (3.0.0: it is written after the riders' rows)
+	local function gauge(id)
+		local all = {}
+		for t in ((by[id] or "") .. " | "):gmatch("(.-) | ") do if t:match("^%d+$") then all[#all + 1] = t end end
+		return table.concat(all, ",")
+	end
 	ok(has2("float_portal_click", "summoning (Vex)") and not has2("float_portal_click", "(you)"), "the portal click: Dan's row is Vex's cast, not yours")
 	ok(has2("button_portal", "Vex Ember is casting"), "the big button names who casts")
-	ok(has2("float_no_shards", "Main window | 0 |") and not has2("float_no_shards", "Main window | 12 |"), "no shards: the gauge says 0: " .. tostring(by.float_no_shards):sub(-120))
-	ok(has2("float_cantpause", "Warlocks pause") and has2("float_cantpause", "Main window | 23 |") and not has2("float_cantpause", "Main window | 12 |"),
-		"a crew helper: the Warlocks' shards (23), not shards of its own")
+	eq(gauge("float_no_shards"), "0", "no shards: the gauge says 0")
+	ok(has2("float_cantpause", "Stop helping | Main window") and not has2("float_cantpause", "Pause") and not has2("float_cantpause", "Stop driving"), "a crew helper can only stop helping (3.0.0)")
+	eq(gauge("float_cantpause"), "", "a crew helper: no shards of its own")
 	ok(not has2("float_raid_idle", "Dan") and not has2("float_raid_idle", "Eve") and not has2("float_raid_idle", "Gus"), "raid idle: nobody listed")
-	ok(has2("float_closed", "tap Open below") and not has2("float_closed", "Pause"), "closed: tap Open below, no Pause")
-	ok(has2("float_raid_stopped", "tap Start below") and not has2("float_raid_stopped", "Pause"), "raid stopped: tap Start below")
-	ok(has2("float_open", "Close | Main window | 12"), "an open Warlock still shows its own 12 (the stubs don't leak)")
+	ok(has2("float_closed", "Click here to start taking riders") and not has2("float_closed", "Pause"), "closed: a click opens, no Pause")
+	ok(has2("float_raid_stopped", "Click here to start raid summons") and not has2("float_raid_stopped", "Pause"), "raid stopped: a click starts")
+	ok(has2("float_open", "Stop driving | Main window"), "an open Warlock can stop driving")
+	eq(gauge("float_open"), "12", "an open Warlock still shows its own 12 (the stubs don't leak)")
 	clean(w)
 end)
 

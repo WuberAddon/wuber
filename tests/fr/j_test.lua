@@ -88,11 +88,11 @@ test("fx j: the Earnings pill is not drawn over a page opened over Earnings, nor
 	W.UI.ShowDrive("earnings")
 	w:advance(1)
 	local e = W.UI.drive.screens.earnings
-	ok(e.cue:IsVisible(), "control: the pill shows")
+	ok(e.column.cueLabel:IsVisible(), "control: the pill shows")
 	ok(not W.Driver.PageOver("earnings"), "nothing over Earnings yet")
 	W.UI.OpenSettings()
 	w:advance(1)
 	ok(W.Driver.PageOver("earnings"), "Settings counts as over it")
-	ok(not e.cue:IsVisible(), "no pill over Settings")
+	ok(not e.column.cueLabel:IsVisible(), "no pill over Settings")
 	T.clean(w)
 end)

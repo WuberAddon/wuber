@@ -83,7 +83,7 @@ test("ui.map.map: the Ride here tag says 'no drivers yet' for a place nobody dri
 	local n, price = M.DriversTo({ name = "Everlook" })
 	eq(n, 0, "no drivers")
 	eq(price, nil, "no fare")
-	eq(M.TagText({ name = "Everlook" }), "|cffcd7df5Ride here|r" .. DOT .. "Everlook" .. DOT .. "no drivers yet") -- Map.lua TagText
+	eq(M.TagText({ name = "Everlook" }), r.W.Theme.Code("link") .. "Ride here|r" .. DOT .. "Everlook" .. DOT .. "no drivers yet") -- Map.lua TagText
 	T.clean(w)
 end)
 
@@ -98,7 +98,7 @@ test("ui.map.map: the tag counts one driver to the place and shows the cheapest 
 	eq(n, 1, "one driver to Bob's destination")
 	eq(price, r.W.Num(bob.price), "his fare (Bob is open, so it is the cheapest open fare)")
 	local text = M.TagText(place)
-	ok(text:find(DOT .. "1 driver" .. DOT .. "from |cfff9c53e" .. r.W.Money(price) .. "|r", 1, true), text) -- singular "driver", gold fare
+	ok(text:find(DOT .. "1 driver" .. DOT .. "from " .. r.W.Theme.Code("fare") .. r.W.Money(price) .. "|r", 1, true), text) -- singular "driver", gold fare
 	ok(not text:find("1 drivers", 1, true), "never '1 drivers'")
 	local n2 = M.DriversTo({ name = "Everlook" })
 	eq(n2, 0, "nobody drives to Everlook")

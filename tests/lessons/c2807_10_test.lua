@@ -24,9 +24,9 @@ test("c2807 #10 wide Help shows no contents list and the cards use the freed wid
 		local s = tostring(t):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
 		ok(not s:find("^%d$"), "no index row on screen: " .. s)
 	end
-	eq(#help.cards, 8, "the eight cards still show")
+	eq(#help.cards, #UI.HELP, "every card shows")
 	local clipW = help.clip:GetWidth()
-	for i = 1, 8 do
+	for i = 1, #UI.HELP do
 		ok(help.cards[i]:GetWidth() > clipW - 40, "card " .. i .. " spans the pane, not a narrow column")
 	end
 	T.clean(w)

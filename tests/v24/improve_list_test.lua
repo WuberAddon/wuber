@@ -209,12 +209,14 @@ test("improve list: strict privacy — no sender, realm, or channel saved; all p
 		ok(not has(rawUnsure, secret), "raw SavedVariables oops.unsure holds no " .. secret .. ": " .. rawUnsure)
 	end
 
-	local report = W.UI.Bug.ImproveReport()
+	local report = W.UI.Bug.Report()
+	for _, word in ipairs({ "wtb summon", "can i get", "needs a lift", "already waiting" }) do ok(not has(report, word), "(3.0.0) no word of the chat is in the bug report: " .. word) end
+	ok(has(report, "Kept on this PC, not in here (words of the chat): 4 unsure requests"), "it says how many there are:\n" .. report)
 	for _, secret in ipairs({ "Anita", "Lift", "Bob", "Stone", "Cal", "Brown", "Pia", "Quin", "Rory", "Sora", "Zed",
-		"Moonrunner", "Shadowalt", "Forever", "Trade", "General", "LookingForGroup", "Services", "player 1" }) do
-		ok(not has(report, secret), "ImproveReport holds no " .. secret .. ":\n" .. report)
+		"Moonrunner", "Shadowalt", "Forever", "Trade", "General", "LookingForGroup", "Services" }) do
+		ok(not has(report, secret), "the report holds no " .. secret .. ":\n" .. report)
 	end
-	eq(sent(w), beforeReportSent, "UnsureLog and ImproveReport send nothing")
+	eq(sent(w), beforeReportSent, "UnsureLog and the report send nothing")
 
 	T.clean(w)
 end)
@@ -262,7 +264,7 @@ test("improve list: duplicates kept once, OOPS_MAX 200 drops oldest first, and s
 	T.clean(w)
 end)
 
-test("improve list: /wuber improve opens copy box (empty and populated, read-only, tooltips, MayOpen, sheet switching) and /wuber improve clear empties only unsure lines", function()
+test("improve list: /wuber improve opens the one bug report (read-only, tooltips, MayOpen, sheet switching) with no line of the list in it, and /wuber improve clear empties only unsure lines", function()
 	local w, d, DR = openOrgDriver()
 	local W, UI = d.W, d.W.UI
 
@@ -271,36 +273,32 @@ test("improve list: /wuber improve opens copy box (empty and populated, read-onl
 	eq(DR.Oops(wrongRow), true, "learned one Oops entry")
 	eq(#DR.OopsLog(10), 1, "OopsLog has 1 entry")
 
-	-- 1. Empty state: /wuber improve opens window + copy sheet with empty-state line, sends nothing
+	-- 1. Nothing kept: /wuber improve opens the window and the sheet, sends nothing
 	UI.Toggle(false)
 	ok(not UI.IsShown(), "window starts closed")
 	local beforeSent = sent(w)
 	d:slash("/wuber improve")
 	w:advance(3)
 	ok(UI.IsShown(), "/wuber improve opens the Wuber window when closed")
-	ok(UI.Bug.ImproveShown(), "/wuber improve opens the improve sheet")
-	eq(UI.Bug.Shown(), false, "Bug.Shown() is false while improve mode is up")
+	ok(UI.Bug.ImproveShown() and UI.Bug.Shown(), "/wuber improve opens the bug report")
 	local f = UI.Bug.frame
-	ok(f and H.visible(f), "improve sheet frame is visible")
+	ok(f and H.visible(f), "its frame is visible")
 	ok(f.copy.edit:HasFocus(), "copy box has focus on open")
-	local emptyText = f.copy:Text()
-	ok(has(emptyText, "Requests Wuber was unsure about"), "copy text has heading")
-	ok(has(emptyText, "Nothing is sent by Wuber; player names are replaced by <name>."), "copy text has privacy note")
-	ok(has(emptyText, "Type /wuber improve clear to empty this list."), "copy text has clear instruction")
-	ok(has(emptyText, "No unsure requests recorded yet."), "copy text shows empty state when no unsure lines exist")
-	eq(sent(w), beforeSent, "opening empty /wuber improve sends nothing")
+	ok(has(f.copy:Text(), "Wuber bug report"), "it is the one report")
+	ok(not has(f.copy:Text(), "unsure requests"), "nothing kept: no word of it")
+	eq(sent(w), beforeSent, "opening it sends nothing")
 
-	-- UI.MayOpen blocks background popups while /wuber improve is open
+	-- UI.MayOpen blocks background popups while it is open
 	local mayOk, mayWhy, mayWho = UI.MayOpen("tip")
-	eq(mayOk, false, "UI.MayOpen blocked while improve sheet is open")
+	eq(mayOk, false, "UI.MayOpen blocked while the sheet is open")
 	eq(mayWhy, "other", "UI.MayOpen reason is other")
 	eq(mayWho, "bug", "UI.MayOpen reports bug holder up")
 
 	-- Escape closes it
 	d:pressEscape()
-	eq(UI.Bug.ImproveShown(), false, "Escape closes improve sheet")
+	eq(UI.Bug.ImproveShown(), false, "Escape closes it")
 
-	-- 2. Populated state
+	-- 2. Two lines kept
 	local p1 = "wtb summon to orgrimmar, need a lift"
 	local p2 = "hey Anita Lift, can i get a summon to orgrimmar?"
 	eq((DR.Careful(p1, "public")), "lead", "control lead p1")
@@ -309,23 +307,25 @@ test("improve list: /wuber improve opens copy box (empty and populated, read-onl
 	w:chatFrom("Nora Vale", p2, "CHANNEL", "LookingForGroup")
 	w:advance(1)
 	beforeSent = sent(w)
+	local function questions() -- (3.0) the window's own "any Mages?", once for each opening and never while a sheet is up
+		local n = 0
+		for _, m in ipairs(w.addonLog or {}) do if tostring(m.text):find("^E~") then n = n + 1 end end
+		return n
+	end
+	local asked = questions()
 	d:slash("/wuber improve")
 	w:advance(3)
-	ok(UI.Bug.ImproveShown(), "/wuber improve reopens with recorded lines")
+	ok(UI.Bug.ImproveShown(), "/wuber improve opens again")
 	local popText = f.copy:Text()
-	ok(has(popText, "wtb summon to orgrimmar, need a lift"), "first unsure line in copy box")
-	ok(has(popText, "hey <name>, can i get a summon to orgrimmar?"), "second unsure line scrubbed in copy box")
-	ok(not has(popText, "Anita"), "no player name in copy box")
-	ok(not has(popText, "No unsure requests recorded yet."), "empty state hidden when lines exist")
+	ok(has(popText, "Kept on this PC, not in here (words of the chat): 1 wrong invites, 2 unsure requests"), "it counts what is kept:\n" .. popText)
+	for _, part in ipairs({ "need a lift", "can i get", "summon me pls", "Anita", "Milo", "Nora" }) do ok(not has(popText, part), "none of its words: " .. part) end
 
 	-- Read-only: typing into copy box restores report text
 	d:type(f.copy.edit, "rubbish", false)
-	ok(has(f.copy:Text(), "wtb summon to orgrimmar, need a lift") and not has(f.copy:Text(), "rubbish"), "copy box is read-only")
+	ok(has(f.copy:Text(), "2 unsure requests") and not has(f.copy:Text(), "rubbish"), "copy box is read-only")
 
-	-- Select all button (topmost hit-test click) and tooltips on every visible control
-	d:clickOn(f.select)
-	ok(UI.Bug.ImproveShown() and f.copy.edit:HasFocus(), "Select all keeps sheet open and focuses copy box")
-	for _, ctrl in ipairs({ f.copy.edit, f.select, f.close }) do
+	-- tooltips on every visible control
+	for _, ctrl in ipairs({ f.copy.edit, f.close }) do
 		ok(ctrl.wuberTip and ctrl.wuberTip.title, "visible control has tooltip")
 	end
 	eq(sent(w), beforeSent, "still nothing sent")
@@ -333,19 +333,17 @@ test("improve list: /wuber improve opens copy box (empty and populated, read-onl
 	-- Switching between /wuber bug, Send feedback, and /wuber improve
 	d:slash("/wuber bug")
 	w:advance(3)
-	eq(UI.Bug.Shown(), true, "/wuber bug switches sheet to bug report")
-	eq(UI.Bug.ImproveShown(), false, "ImproveShown is false during /wuber bug")
-	ok(not has(f.copy:Text(), "wtb summon to orgrimmar, need a lift"), "/wuber bug report never leaks public chat unsure lines")
+	eq(UI.Bug.Shown(), true, "/wuber bug: the same sheet")
 	UI.Bug.OpenFeedback()
 	w:advance(3)
 	eq(UI.Bug.FeedbackShown(), true, "OpenFeedback opens feedback sheet")
 	eq(UI.Bug.Shown(), false, "bug report closed")
 	d:slash("/wuber improve")
 	w:advance(3)
-	eq(UI.Bug.ImproveShown(), true, "/wuber improve closes feedback sheet and opens improve sheet")
+	eq(UI.Bug.ImproveShown(), true, "/wuber improve closes the feedback sheet and opens the report")
 	eq(UI.Bug.FeedbackShown(), false, "feedback sheet closed")
 
-	-- 3. /wuber improve clear empties unsure list, refreshes open sheet, prints confirmation, keeps Oops log intact
+	-- 3. /wuber improve clear empties unsure list, prints confirmation, keeps Oops log intact
 	local printedBefore = #d.chatLines
 	d:slash("/wuber improve clear")
 	eq(#DR.UnsureLog(), 0, "/wuber improve clear empties UnsureLog")
@@ -357,18 +355,22 @@ test("improve list: /wuber improve opens copy box (empty and populated, read-onl
 		end
 	end
 	ok(clearMsgFound, "/wuber improve clear prints confirmation")
-	ok(has(f.copy:Text(), "No unsure requests recorded yet."), "open improve sheet refreshes immediately on clear")
+	d:slash("/wuber improve")
+	ok(has(f.copy:Text(), "1 wrong invites") and not has(f.copy:Text(), "unsure requests"), "the next report counts them no more")
+	w:advance(3)
 
 	-- Close button (topmost hit-test click) closes sheet
 	d:clickOn(f.close)
 	w:advance(2)
-	eq(UI.Bug.ImproveShown(), false, "Close button closes improve sheet")
-	eq(sent(w), beforeSent, "zero network/chat messages sent throughout")
+	eq(UI.Bug.ImproveShown(), false, "Close button closes the sheet")
+	asked = questions() - asked
+	ok(asked <= 1, "the window's own question at most once, not " .. asked .. " times")
+	eq(sent(w), beforeSent + asked, "zero network/chat messages sent throughout")
 
 	T.clean(w)
 end)
 
-test("improve list: UnsureLog and ImproveReport build the name-scrubber context once per call (no O(N) rebuilds or double-scrubbing)", function()
+test("improve list: UnsureLog builds the name-scrubber context once per call (no O(N) rebuilds or double-scrubbing)", function()
 	local w, d, DR = openOrgDriver()
 	local W, Bug = d.W, d.W.UI.Bug
 
@@ -400,12 +402,12 @@ test("improve list: UnsureLog and ImproveReport build the name-scrubber context 
 		return origMe(...)
 	end
 
-	-- 1. Full 200-line ImproveReport builds the scrubber context once total (not 200 in UnsureLog + 200 in ImproveReport)
-	local report = Bug.ImproveReport()
-	eq(meCalls, 1, "ImproveReport on 200 lines builds scrubber context once")
-	ok(has(report, "wtb summon to orgrimmar, ask <name> soon?"), "retroactive customer name scrubbed in single pass")
-	ok(not has(report:lower(), "zara"), "no unscrubbed retroactive customer name in report")
-	ok(has(report, "wtb summon to orgrimmar, bag 200 full?"), "all 200 lines included in report")
+	-- 1. The full list of 200 lines builds the scrubber context once
+	local lines = table.concat((DR.UnsureLog()), "\n")
+	eq(meCalls, 1, "UnsureLog on 200 lines builds scrubber context once")
+	ok(has(lines, "wtb summon to orgrimmar, ask <name> soon?"), "retroactive customer name scrubbed in single pass")
+	ok(not has(lines:lower(), "zara"), "no unscrubbed retroactive customer name in the list")
+	ok(has(lines, "wtb summon to orgrimmar, bag 200 full?"), "all 200 lines included")
 
 	-- 2. Direct MakeNameScrubber reuses one context across a batch of lines
 	ok(type(Bug.MakeNameScrubber) == "function", "UI.Bug.MakeNameScrubber exists")
@@ -420,21 +422,8 @@ test("improve list: UnsureLog and ImproveReport build the name-scrubber context 
 	-- 3. Empty list builds zero scrubber contexts (both sides tested)
 	DR.ClearUnsure()
 	meCalls = 0
-	local emptyReport = Bug.ImproveReport()
-	eq(meCalls, 0, "empty ImproveReport builds zero scrubber contexts")
-	ok(has(emptyReport, "No unsure requests recorded yet."), "empty state shown")
-
-	-- 4. Fallback: if UnsureLog is stubbed without the already-scrubbed flag, ImproveReport still batch-scrubs once
-	local origUnsureLog = DR.UnsureLog
-	DR.UnsureLog = function()
-		return { "hey Anita Lift summon?", "ask TravelerAl for shards?" }
-	end
-	meCalls = 0
-	local fallbackReport = Bug.ImproveReport()
-	eq(meCalls, 1, "unflagged UnsureLog fallback builds one batch scrubber")
-	ok(has(fallbackReport, "hey <name> summon?") and has(fallbackReport, "ask <name> for shards?"),
-		"unflagged UnsureLog fallback scrubs all names")
-	DR.UnsureLog = origUnsureLog
+	eq(#DR.UnsureLog(), 0, "empty")
+	eq(meCalls, 0, "an empty list builds zero scrubber contexts")
 
 	W.Me = origMe
 	T.clean(w)

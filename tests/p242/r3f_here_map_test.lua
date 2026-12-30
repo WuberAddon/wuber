@@ -40,7 +40,7 @@ test("p242 r3f: the Here map never lies half under a header button (sizes x view
 				local hits = chromeHits(c)
 				eq(#hits, 0, label .. " chrome:\n  " .. table.concat(hits, "\n  "))
 				local m = c.W.UI.state.screens.home.map
-				if m.docked then
+				if m and m.docked then -- (3.0.0: the narrow window makes no map)
 					docked = docked + 1
 					local ch = E.chromeOf(c)
 					local lowest = math.huge
@@ -56,11 +56,14 @@ test("p242 r3f: the Here map never lies half under a header button (sizes x view
 	ok(docked > 0, "control: at least one size unfolds and docks the map")
 end)
 
--- guard: unchanged neighbour, the folded (narrow) Home still has its map full-bleed at the window's top, buttons on it
+-- guard: the neighbour, the folded (narrow) Home. Until 3.0.0 its map lay at the window's top with the buttons on it; now its page has no
+-- map at all, and its title starts there, beside the buttons (the name says map, as the baseline keys it)
 test("p242 r3f guard: the folded Home map still starts at the top of its page", function()
 	local w, c = scene(1920, 1080, "here", true)
 	local s = c.W.UI.state.screens.home
-	ok(not s.map.docked, "folded: not docked")
-	eq(math.floor(s.frame:GetTop() - s.map:GetTop() + 0.5), 0, "the map starts at the page top")
+	ok(not (s.map and s.map:IsVisible()), "folded: no map")
+	local down = s.frame:GetTop() - s.header:GetTop()
+	ok(down >= 0 and down < 32, "the title starts at the page top: " .. down)
+	ok(s.header:GetLeft() + s.header:GetStringWidth() <= s.frame:GetRight() - c.W.UI.HeadRoom() + 0.5, "beside the buttons")
 	T.clean(w)
 end)

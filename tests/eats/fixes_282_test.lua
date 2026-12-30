@@ -36,6 +36,13 @@ local function pair(opts)
 	return w, m, b
 end
 
+-- a second buyer, who hears the Mage
+local function another(w)
+	local b = T.rider(w, T.BOB, { class = "PRIEST" })
+	until_(w, 70, function() return b.W.Eats.OpenCourierCount() >= 1 end)
+	return b
+end
+
 local function away(m, on)
 	m.player.afk = on and true or nil
 	m:fire("PLAYER_FLAGS_CHANGED", "player")
@@ -87,6 +94,7 @@ test("eats fixes 282: a Mage who lets 2 orders in a row run out has Delivering s
 	w:advance(48)
 	eq((m.W.Eats.Order(id1) or {}).state, "noanswer", "the first offer ran out")
 	eq(m.W.Eats.Delivering(), true, "one missed order: still delivering")
+	b = another(w) -- (3.0.0: the first buyer is not offered this Mage again so soon)
 	local id2 = b.W.Eats.PlaceOrder(b.W.Key(MAGE), { { item = "w", stacks = 1 } })
 	ok(id2 ~= nil, "setup: second order")
 	w:advance(48)
@@ -103,6 +111,7 @@ test("eats fixes 282: an answer in between starts the count again", function()
 	local id1 = b.W.Eats.PlaceOrder(b.W.Key(MAGE), { { item = "w", stacks = 1 } })
 	w:advance(48)
 	eq((m.W.Eats.Order(id1) or {}).state, "noanswer", "setup: one missed")
+	b = another(w)
 	local id2 = b.W.Eats.PlaceOrder(b.W.Key(MAGE), { { item = "w", stacks = 1 } })
 	w:advance(2)
 	ok(m.W.Eats.DeclineOrder(id2), "the Mage answers the next one (decline)")
@@ -157,7 +166,7 @@ test("eats fixes 282: a Mage with no Conjure spell cannot press Start delivering
 	eq((Em.CanDeliver()), false, "Eats.CanDeliver says no")
 	local card = E.card(m, 320)
 	ok(card and card.mageBtn and H.visible(card.mageBtn), "Start delivering shows")
-	eq(card.mageBtn.disabled, true, "the button is off")
+	eq(card.mageBtn.inactive, true, "the button is off")
 	eq(E.text(card.noteLine), L["Learn Conjure Water or Conjure Food to deliver."], "the reason is under it")
 	m:clickOn(card.mageBtn)
 	w:advance(0.5)
@@ -165,7 +174,7 @@ test("eats fixes 282: a Mage with no Conjure spell cannot press Start delivering
 	m:setBag(5350, 20) -- (conjured water in the bags: she can deliver it)
 	Em.RefreshCard()
 	w:advance(0.5)
-	eq(card.mageBtn.disabled, nil, "with water to deliver the button is on")
+	eq(card.mageBtn.inactive, false, "with water to deliver the button is on")
 	m:clickOn(card.mageBtn)
 	w:advance(0.5)
 	eq(Em.Delivering(), true, "and starts delivering")
@@ -180,7 +189,7 @@ test("eats fixes 282: the console's Start delivering is off too for a Mage with 
 	local Em, L = m.W.Eats, m.W.L
 	local con = E.console(m, 320)
 	ok(con and con.signup and H.visible(con.signup), "Start delivering shows in the console")
-	eq(con.signup.disabled, true, "the button is off")
+	eq(con.signup.inactive, true, "the button is off")
 	eq(E.text(con.status), L["Learn Conjure Water or Conjure Food to deliver."], "the reason is on the console")
 	con.signup:GetScript("OnClick")(con.signup) -- direct-click: the console is not placed in a window here; its click script runs as a press would
 	w:advance(0.5)
@@ -200,8 +209,7 @@ test("eats fixes 282: the console's Delivering: off pill looks off for a Mage wi
 	eq((Em.CanDeliver()), false, "setup: Eats.CanDeliver says no")
 	local con = E.console(m, 320)
 	ok(con and con.deliver and H.visible(con.deliver), "Delivering: off shows in the console")
-	eq(con.deliver.style, "off", "it is drawn off, as Start delivering is (its click does nothing)")
-	eq(con.deliver.disabled, true, "the pill is off")
+	eq(con.deliver.inactive, true, "the pill is off")
 	m:setBag(5350, 20) -- (conjured water in the bags: she can deliver it)
 	Em.RefreshConsole()
 	w:advance(0.5)
@@ -223,16 +231,17 @@ test("eats fixes 282: a Mage who knows Conjure Water can start with empty bags",
 end)
 
 ---------------------------------------------------------------------------
--- Bug 7: the first-session cards
+-- Bug 7: the guide
 ---------------------------------------------------------------------------
 
-test("eats fixes 282: the first-open guide waits while a Mage has an Eats offer, and steps away when one arrives", function()
+test("eats fixes 282: the guide waits while a Mage has an Eats offer, and steps away when one arrives", function()
 	if not T.HAVE_UI then return end
 	local w, m, b = pair()
 	local kit = m.W.Mod("UI.Kit")
-	m.W.db.coach = nil
 	m.W.UI.Show("home")
-	ok(until_(w, 10, function() return kit.ui.coaching == true end) ~= nil, "setup: the guide shows on a first open")
+	w:advance(1)
+	m.W.UI.ReplayCoach() -- (3.0.0: from Help > Replay)
+	ok(until_(w, 10, function() return kit.ui.coaching == true end) ~= nil, "setup: the guide shows")
 	local id = b.W.Eats.PlaceOrder(b.W.Key(MAGE), { { item = "w", stacks = 1 } })
 	ok(until_(w, 5, function() return #m.W.Eats.Offers() == 1 end) ~= nil, "setup: the offer arrived")
 	w:advance(1)
@@ -243,24 +252,5 @@ test("eats fixes 282: the first-open guide waits while a Mage has an Eats offer,
 	ok(not kit.ui.coaching, "still away while the order is accepted")
 	ok(m.W.Eats.CancelOrder(id), "the order ends")
 	ok(until_(w, 10, function() return kit.ui.coaching == true end) ~= nil, "the guide comes back once nothing is live")
-	T.clean(w)
-end)
-
-test("eats fixes 282: the Have a Warlock friend card waits while the buyer's order is live", function()
-	if not T.HAVE_UI then return end
-	local w, m, b = pair()
-	b.W.db.coach, b.W.db.helperNudgeOff = true, true -- (the first-open guide is done: the front-door card is next)
-	b.W.Char().frontDoor = nil -- (the fake game marks it seen for its characters)
-	local id = b.W.Eats.PlaceOrder(b.W.Key(MAGE), { { item = "w", stacks = 1 } })
-	w:advance(1)
-	ok(m.W.Eats.AcceptOrder(id), "setup: accepted")
-	w:advance(1)
-	b.W.UI.Show("home")
-	w:advance(5)
-	local card = b.env.WuberFrontDoorCard
-	ok(not (card and H.visible(card)), "no front-door card over the live order")
-	eq((b.W.UI.MayOpen("frontDoor")), false, "it waits while the order is live")
-	ok(m.W.Eats.CancelOrder(id), "the order ends")
-	ok(until_(w, 10, function() local c = b.env.WuberFrontDoorCard return c ~= nil and H.visible(c) end) ~= nil, "the card comes once nothing is live")
 	T.clean(w)
 end)

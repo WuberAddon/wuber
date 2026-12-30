@@ -107,8 +107,7 @@ W.OnLogin(function()
 		Eats.Safe("probe", function()
 			local was = Eats.IsOn()
 			Eats.probe = Eats.probeRun()
-			if was and not Eats.IsOn() then W.Fire("EATS", "off") end
-			if type(Eats.RefreshCard) == "function" then Eats.RefreshCard() end
+			if was and not Eats.IsOn() then W.Fire("EATS", "off") end -- (nothing else a screen shows changes with the look)
 		end)
 	end)
 end)

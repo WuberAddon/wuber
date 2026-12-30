@@ -202,7 +202,7 @@ end
 -- The shift
 ---------------------------------------------------------------------------
 
--- o: seed, game ("both", "refused", "ends"), soon, locks (1 or 2), clickers (2 to 4), riders (6), next (takeNextRider), faults (late and
+-- o: seed, game ("both", "refused", "ends"), soon, locks (1 or 2), clickers (2 to 4), riders (6), next (false: the driver has an older Wuber without the next rider), faults (late and
 -- lost crew messages, people who leave...), heard (a click on a portal shows as a spell event; the recordings say it does not),
 -- caster ("-": whoever clicks; nil: the main caster is the captain), limit (seconds, 1500), steady (a fixed time: no early end),
 -- dry / reload / press: one named trouble at a fixed place in the shift, whatever the seed
@@ -253,7 +253,8 @@ function Shift.run(o)
 		w:advance(1)
 		local ana = humans[1]
 		ana.c.W.Drive.SetPrice(PRICE)
-		ana.c.W.Drive.SetOpt("takeNextRider", o.next == true)
+		-- stub: a driver with a Wuber older than 3.0.0 who has it off (a newer one always goes on)
+		if o.next ~= true then ana.c.W.Drive.TakesNext = function() return false end end
 		ana.c.W.Drive.SetOpt("maxGroup", 10)
 		ana.c.W.Drive.SetOpen(true)
 		w:advance(6)

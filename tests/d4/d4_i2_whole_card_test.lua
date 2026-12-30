@@ -91,7 +91,7 @@ test("d4 i2 whole: the Messages chips ask no side for their tip (the card's own 
 	ok(fh, "Messages.lua reads")
 	local src = fh:read("*a")
 	fh:close()
-	ok(not src:find("Tap to put it where the cursor is.\"\n\t\tend, \"ANCHOR_BOTTOM\"", 1, true), "the chip's T.Tip has no ANCHOR_BOTTOM")
+	ok(not src:find("Click to put it where the cursor is.\"\n\t\tend, \"ANCHOR_BOTTOM\"", 1, true), "the chip's T.Tip has no ANCHOR_BOTTOM")
 end)
 
 -- the tour: how many labels end up with a hover-only frame (a parent chain with no mouse-taking control)

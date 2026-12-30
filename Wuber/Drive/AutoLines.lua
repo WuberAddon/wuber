@@ -196,12 +196,26 @@ local function firstInLine()
 	return nil
 end
 
+-- Why no line goes by itself to this rider, whatever the moment, or nil.
+local function never(c, key)
+	if W.HeardDriver and W.HeardDriver(key) then return "another driver" end
+	if type(DR.IsCrewKey) == "function" and DR.IsCrewKey(key) then return "a crew member" end
+	if type(DR.NeverRider) ~= "function" or c.crewRide or DR.NeverRider(key) then return "never a rider" end
+	if type(DR.ServeHold) == "function" and DR.ServeHold(key) then return "not served again yet" end
+	local db = DR.db
+	if type(db) ~= "table" or type(db.blocklist) ~= "table" or db.blocklist[key] then return "blocked" end
+	return nil
+end
+
 -- Does the big button leave the line `kind` for customer c to this file? Only the greeting, with its switch on,
 -- for a rider who asked this window: it then goes when their summon starts, or not at all on that ride (Drive.Plan).
 function DR.LineTakes(kind, c)
 	if kind ~= "greet" or type(c) ~= "table" or not DR.LineOn(kind) then return false end
 	if W.IsBlocked and W.IsBlocked("chat") then return false end -- the game refuses addon chat: the click greets
-	return notAsked(c) == nil
+	if DR.InRaid and DR.InRaid() or W.InInstance and W.InInstance() then return false end -- (nor does it go by itself there: DR.CanLine)
+	if DR.Role and DR.Role() ~= "driver" then return false end -- (3.0.0) nor from a window that drives nobody, nor to these riders:
+	local key = W.Str(c.name) and W.Key(c.name)
+	return key ~= nil and notAsked(c) == nil and never(c, key) == nil
 end
 
 -- May the line `kind` go by itself to customer c now? true, or false and why (plain words, for tests).
@@ -240,12 +254,8 @@ function DR.CanLine(kind, c)
 	elseif not (type(DR.units) == "table" and DR.units[key] ~= nil) then
 		return false, "not in your group"
 	end
-	if W.HeardDriver and W.HeardDriver(key) then return false, "another driver" end
-	if type(DR.IsCrewKey) == "function" and DR.IsCrewKey(key) then return false, "a crew member" end
-	if type(DR.NeverRider) ~= "function" or c.crewRide or DR.NeverRider(key) then return false, "never a rider" end
-	if type(DR.ServeHold) == "function" and DR.ServeHold(key) then return false, "not served again yet" end
-	local db = DR.db
-	if type(db) ~= "table" or type(db.blocklist) ~= "table" or db.blocklist[key] then return false, "blocked" end
+	local no = never(c, key)
+	if no then return false, no end
 	if kind == "pay" then
 		if type(DR.opts) == "function" and DR.opts().remindPay == false then return false, "pay reminders are off" end
 		if c.state ~= "arrived" then return false, "not landed yet" end

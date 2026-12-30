@@ -748,10 +748,13 @@ do
 				end
 			end
 			if isTravel and not hasNext then return nil end
+			-- (3.0.0: a number missing or hidden for a moment is no stop just now; handed on, it would switch this reader off until a /reload)
+			local map, x, y = plain(t.map), plain(t.x), plain(t.y)
+			if map == nil or x == nil or y == nil then return nil end
 			return {
-				map = t.map,
-				x = t.x,
-				y = t.y,
+				map = map,
+				x = x,
+				y = y,
 				handin = (kind == "turnin") or nil,
 				far = hasNext or nil,
 			}
@@ -826,8 +829,9 @@ do
 		if plain(j.guided) ~= true then return nil end
 		local goal = j.goal
 		if type(goal) ~= "table" then return nil end
-		local gm, gx, gy = goal.map, goal.x, goal.y
-		if type(plain(gm)) ~= "number" or type(plain(gx)) ~= "number" or type(plain(gy)) ~= "number" then
+		local gm, gx, gy = plain(goal.map), plain(goal.x), plain(goal.y)
+		if gm == nil or gx == nil or gy == nil then return nil end -- (3.0.0: as above)
+		if type(gm) ~= "number" or type(gx) ~= "number" or type(gy) ~= "number" then
 			stopWatch()
 			return { map = gm, x = gx, y = gy }
 		end
@@ -1014,16 +1018,10 @@ do
 				return { map = goal.at[1], x = goal.at[2], y = goal.at[3] }
 			end
 
-			local x, y = plain(el.x), plain(el.y)
-			if type(x) == "number" and type(y) == "number" then
-				x = x / 100
-				y = y / 100
-			else
-				x = el.x
-				y = el.y
-			end
-
-			return { map = el.zone, x = x, y = y, handin = handin }
+			local map, x, y = plain(el.zone), plain(el.x), plain(el.y)
+			if map == nil or x == nil or y == nil then return nil end -- (3.0.0: as above)
+			if type(x) == "number" and type(y) == "number" then x, y = x / 100, y / 100 end
+			return { map = map, x = x, y = y, handin = handin }
 		end,
 	})
 end
@@ -1118,10 +1116,12 @@ do
 				keptOld = false
 				return nil
 			end
+			local map, x, y = plain(kept[1]), plain(kept[2]), plain(kept[3])
+			if map == nil or x == nil or y == nil then return nil end -- (3.0.0: as above)
 			return {
-				map = kept[1],
-				x = kept[2],
-				y = kept[3],
+				map = map,
+				x = x,
+				y = y,
 				mark = true,
 				old = keptOld,
 			}

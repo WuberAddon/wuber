@@ -239,7 +239,7 @@ return function(Hunt)
 			if not (DR.Selling and DR.Selling()) then ctx:na("not open") end
 			if me.player.combat then ctx:na("in combat") end
 			DR.opts().autoInvite = true
-			DR.opts().oneAtATime = true
+			dofile("tests/lib/old_ways.lua").oneRide(me) -- (the group is full with one rider)
 			for _, n in ipairs({ "Kim Ford", "Lou Grey" }) do
 				w:addBot(n, { spot = "Orgrimmar" })
 				w:botWhisper(n, me, reqText(ctx))
@@ -383,10 +383,10 @@ return function(Hunt)
 	---------------------------------------------------------------------------
 	promise{
 		id = "dec.close_asks_with_riders",
-		text = "Closing your shop with riders still listed asks first ('N rider(s) is/are still with you. Close anyway?'); Cancel keeps it open; with nobody listed it closes at once.",
+		text = "Closing your shop with riders still listed asks first ('N rider(s) is/are still with you. Stop anyway?'); Cancel keeps it open; with nobody listed it closes at once.",
 		source = "CHANGELOG 2.4.0 (The Drive page, Close: with riders still listed, Close asks first)",
 		needs = { role = "warlock" },
-		when = function(sit) return sit.ride ~= "paid" and sit.ride ~= "ended" and sit.ride ~= "timedout" and sit.ride ~= "raincheck" end,
+		when = function(sit) return sit.ride ~= "paid" and sit.ride ~= "ended" and sit.ride ~= "timedout" and sit.ride ~= "unserved" end,
 		check = function(ctx)
 			local DR, W = DRof(ctx), ctx.W
 			if not (DR.IsOpen and DR.IsOpen()) then ctx:na("not open") end
@@ -399,26 +399,26 @@ return function(Hunt)
 			local env = ctx.me.env
 			local shown = env.StaticPopup_FindVisible and env.StaticPopup_FindVisible("WUBER_CLOSE_RIDERS")
 			if n == 0 then
-				if shown then ctx:fail("You close your shop with nobody listed and Wuber asks 'Close anyway?'.") end
+				if shown then ctx:fail("You close your shop with nobody listed and Wuber asks 'Stop anyway?'.") end
 				if DR.IsOpen() then ctx:fail("You close your shop with nobody listed and it stays open.") end
 				return
 			end
 			local dlg = env.StaticPopupDialogs and env.StaticPopupDialogs.WUBER_CLOSE_RIDERS
 			if not (shown and dlg) then ctx:fail("You close your shop with " .. n .. " rider(s) listed and Wuber does not ask first.") end
-			local want = (n == 1) and "1 rider is still with you. Close anyway?" or (n .. " riders are still with you. Close anyway?")
+			local want = (n == 1) and "1 rider is still with you. Stop anyway?" or (n .. " riders are still with you. Stop anyway?")
 			if dlg.text ~= want then ctx:fail("The question about closing with riders listed does not give the real count.", tostring(dlg.text) .. " (wanted: " .. want .. ")") end
 			if not DR.IsOpen() then ctx:fail("Your shop closed before you answered the question.") end
 			env.StaticPopup_Hide("WUBER_CLOSE_RIDERS")
 			if dlg.OnCancel then dlg.OnCancel() end
 			ctx:advance(1)
-			if not DR.IsOpen() then ctx:fail("You pressed Cancel on 'Close anyway?' and your shop closed.") end
+			if not DR.IsOpen() then ctx:fail("You pressed Cancel on 'Stop anyway?' and your shop closed.") end
 			-- a second time, then Yes
 			W.Driver.SetOnline(false)
 			ctx:advance(1)
 			env.StaticPopup_Hide("WUBER_CLOSE_RIDERS")
 			;(dlg.OnAlt or dlg.OnAccept)()
 			ctx:advance(1)
-			if DR.IsOpen() then ctx:fail("You pressed Yes on 'Close anyway?' and your shop stayed open.") end
+			if DR.IsOpen() then ctx:fail("You pressed Yes on 'Stop anyway?' and your shop stayed open.") end
 		end,
 	}
 

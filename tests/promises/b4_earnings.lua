@@ -14,13 +14,6 @@ return function(Hunt)
 		return e
 	end
 
-	local function dismissWhatsNew(ctx)
-		if find(ctx, "What's new in Wuber") then
-			pcall(function() ctx.me:clickText("Got it") end)
-			ctx:advance(0.5)
-		end
-	end
-
 	local function setAdvanced(ctx, want)
 		local isAdv = type(ctx.W.Advanced) == "function" and ctx.W.Advanced() == true
 		if isAdv ~= want then
@@ -96,7 +89,6 @@ return function(Hunt)
 		when = function(sit) return isDriver(sit) end,
 		check = function(ctx)
 			local e = earningsScreen(ctx)
-			dismissWhatsNew(ctx)
 			setAdvanced(ctx, false)
 			if not find(ctx, "^%d+ rides? ") then
 				ctx:fail("In Simple mode, Earnings does not show the totals line.")
@@ -129,7 +121,6 @@ return function(Hunt)
 		when = function(sit) return isDriver(sit) end,
 		check = function(ctx)
 			local e = earningsScreen(ctx)
-			dismissWhatsNew(ctx)
 			setAdvanced(ctx, true)
 			if not find(ctx, "Gold an hour, by time of day") then
 				ctx:fail("In Advanced mode, Earnings does not show the 24-hour chart.")
@@ -157,7 +148,6 @@ return function(Hunt)
 		when = function(sit) return sit.role == "warlock" end,
 		check = function(ctx)
 			local e = earningsScreen(ctx)
-			dismissWhatsNew(ctx)
 			setAdvanced(ctx, true)
 			for _, step in ipairs({ { 3, "30 days", "Best hours, last 30 days" }, { 2, "7 days", "Best hours, last 7 days" }, { 1, "Today", "Best hours, last 7 days" } }) do
 				ctx.me:clickOn(e.seg.buttons[step[1]])
@@ -173,14 +163,13 @@ return function(Hunt)
 	Hunt.promise{
 		id = "b4earnings.heatmap_empty_note",
 		area = "Earnings",
-		text = "In Advanced mode with no open hours or buyer asks logged, the Best hours grid shows 'Open for a few hours and your best times light up here.' and hides 'Tap a square for its numbers.'.",
+		text = "In Advanced mode with no open hours or buyer asks logged, the Best hours grid shows 'Open for a few hours and your best times light up here.' and hides 'Click a square for its numbers.'.",
 		source = "Wuber/UI/Driver/Earnings.lua:1137,1157",
 		kind = "scenario",
 		needs = { phone = "drive_earnings" },
 		when = function(sit) return sit.role == "warlock" end,
 		check = function(ctx)
 			local e = earningsScreen(ctx)
-			dismissWhatsNew(ctx)
 			setAdvanced(ctx, true)
 			local heat = activeHeat(ctx, e)
 			if not heat then ctx:cannot("no Best hours heatmap visible") end
@@ -188,8 +177,8 @@ return function(Hunt)
 			if not find(ctx, "Open for a few hours and your best times light up here%.") then
 				ctx:fail("With no hours logged, the Best hours grid does not show its empty-state note.")
 			end
-			if find(ctx, "Tap a square for its numbers%.") then
-				ctx:fail("With no hours logged, the Best hours grid still shows 'Tap a square for its numbers.'.")
+			if find(ctx, "Click a square for its numbers%.") then
+				ctx:fail("With no hours logged, the Best hours grid still shows 'Click a square for its numbers.'.")
 			end
 		end,
 	}
@@ -204,7 +193,6 @@ return function(Hunt)
 		when = function(sit) return sit.role == "warlock" end,
 		check = function(ctx)
 			local e = earningsScreen(ctx)
-			dismissWhatsNew(ctx)
 			setAdvanced(ctx, true)
 			local l = logOf(ctx)
 			if not l then ctx:cannot("no earnings log") end
@@ -258,7 +246,6 @@ return function(Hunt)
 		when = function(sit) return sit.role == "warlock" and sit.fold ~= "narrow" end,
 		check = function(ctx)
 			local e = earningsScreen(ctx)
-			dismissWhatsNew(ctx)
 			setAdvanced(ctx, true)
 			local Fold = ctx.W.UI and ctx.W.UI.Fold
 			if not (Fold and Fold.Fits and Fold.Toggle) then ctx:cannot("UI.Fold not available") end
@@ -298,7 +285,6 @@ return function(Hunt)
 		when = function(sit) return sit.role == "warlock" end,
 		check = function(ctx)
 			local e = earningsScreen(ctx)
-			dismissWhatsNew(ctx)
 			setAdvanced(ctx, true)
 			local l = logOf(ctx)
 			if not l then ctx:cannot("no earnings log") end
@@ -325,7 +311,6 @@ return function(Hunt)
 		when = function(sit) return sit.role == "warlock" end,
 		check = function(ctx)
 			local e = earningsScreen(ctx)
-			dismissWhatsNew(ctx)
 			setAdvanced(ctx, true)
 			local l = logOf(ctx)
 			if not l then ctx:cannot("no earnings log") end
@@ -353,7 +338,6 @@ return function(Hunt)
 		when = function(sit) return sit.role == "warlock" end,
 		check = function(ctx)
 			local e = earningsScreen(ctx)
-			dismissWhatsNew(ctx)
 			setAdvanced(ctx, true)
 			local l = logOf(ctx)
 			if not l then ctx:cannot("no earnings log") end
@@ -399,7 +383,6 @@ return function(Hunt)
 		when = function(sit) return sit.role == "warlock" end,
 		check = function(ctx)
 			local e = earningsScreen(ctx)
-			dismissWhatsNew(ctx)
 			setAdvanced(ctx, true)
 			local function sessionStats()
 				local before = #ctx.me.chatLines
@@ -443,7 +426,6 @@ return function(Hunt)
 		when = function(sit) return sit.role == "friend" or sit.role == "crew" end,
 		check = function(ctx)
 			local e = earningsScreen(ctx)
-			dismissWhatsNew(ctx)
 			setAdvanced(ctx, true)
 			local crew = ctx.W.Drive.Crew() or {}
 			if #crew < 2 then ctx:na("need at least 2 crew members for Fair split") end

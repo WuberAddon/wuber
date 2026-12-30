@@ -5,7 +5,7 @@ local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 
 local ANA, BEA, DAN = "Ana Smith", "Bea Jones", "Dan Miller"
 local WORDS = { "", "-5", "12a", "nan", "-nan", "NaN", "inf", "-inf", "1e999", "-1e999" } -- (no digits, or not only digits)
-local ID, RIDE = "abcd1234", "ridean"
+local RIDE = "ridean"
 
 local function key(name) return (name:lower():gsub("[%s%-]+", " ")) end
 
@@ -52,45 +52,6 @@ local function crew()
 	return w, a, b
 end
 
-test("297 saved numbers: a raincheck's end and cover are digits, or it is not in the book", function()
-	local w, a, b = crew()
-	local A, B = a.W.Drive, b.W.Drive
-	for _, word in ipairs(WORDS) do
-		B.Send("IOU", "i", ID, key(DAN), 5000, word, RIDE)
-		B.Send("IOU", "a", ID, key(DAN), 5000, word, RIDE)
-		w:advance(3)
-		eq((A.db.iou or {})[ID], nil, "ends " .. word)
-	end
-	local till = string.format("%d", a.env.time() + 6 * 86400)
-	B.Send("IOU", "i", ID, key(DAN), "nan", till, RIDE)
-	w:advance(3)
-	eq(A.db.iou[ID] and A.db.iou[ID].cover, 0, "a cover that is no number covers nothing")
-	A.db.iou[ID] = nil
-	B.Send("IOU", "i", ID, key(DAN), 5000, till, RIDE)
-	B.Send("IOU", "a", ID, key(DAN), 5000, till, RIDE)
-	w:advance(4)
-	local v = A.db.iou[ID]
-	eq(v and v.state, "active", "an honest one is kept")
-	eq(v.expires, tonumber(till), "with its end")
-	eq(v.cover, 5000, "and its cover")
-	T.clean(w)
-end)
-
-test("297 saved numbers: a raincheck this window gives is in both books as before", function()
-	local w, a, b = crew()
-	local A, B = a.W.Drive, b.W.Drive
-	local till = a.env.time() + 7 * 86400
-	A.char().price = 5000
-	A.Do("IOU", "i", ID, key(DAN), 5000, till, RIDE)
-	B.RaincheckFact(key(ANA), false, "i", ID, key(DAN), "5000", string.format("%d", till), RIDE)
-	w:advance(1)
-	for _, DR in ipairs({ A, B }) do
-		eq(DR.db.iou[ID] and DR.db.iou[ID].expires, till, "its end")
-		eq(DR.db.iou[ID].cover, 5000, "its cover")
-	end
-	T.clean(w)
-end)
-
 test("297 saved numbers: the shared notes keep a count of digits", function()
 	local w, a = crew()
 	local DR, k = a.W.Drive, key(BEA)
@@ -122,7 +83,7 @@ test("297 saved numbers: no field of any crew message brings one into the saved 
 		{ "ASK", "Eve Moss", "", "Undercity", "6000", "Undercity" }, { "ADD", DAN, "Undercity" },
 		{ "ST", DAN, "arrived", "", "100", "", "s", "Undercity", "6000", RIDE },
 		{ "CAST", DAN }, { "HELP", DAN }, { "END", DAN, "1" }, { "CU", DAN }, { "PAID", DAN, "100", "t" },
-		{ "IOU", "i", ID, dan, "5000", till, RIDE }, { "BLK", "eve moss", "rude", "1795000000" }, { "RPL", "eve moss" },
+		{ "IOU", "i", "abcd1234", dan, "5000", till, RIDE }, { "BLK", "eve moss", "rude", "1795000000" }, { "RPL", "eve moss" },
 		{ "HRD", "Eve Moss", "public", "Undercity" }, { "CRW", "Bea Jones:L" },
 	}
 	local n = 0

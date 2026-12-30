@@ -72,6 +72,7 @@ end)
 proof("AU24-31", "a member who leaves a crew has his own 'who casts' choice back, not the old captain's pick", function()
 	local w, cap, cal = crewWorld()
 	-- r50: Cal follows the captain's pick as soon as he joins, so his own choice is read in tests/r50/l_leavecrew_test.lua
+	cap.W.Drive.SetOpt("chooseCaster", true) -- (3.0.0: who casts is a choice, off by default)
 	cap.W.Drive.SetCaster(BEA)
 	w:advance(5)
 	eq(cal.W.Drive.char().caster, "Bea Jones", "in the crew Cal's window names Bea as main caster")

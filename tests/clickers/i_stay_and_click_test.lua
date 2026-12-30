@@ -67,7 +67,7 @@ local function setupCrew()
 	return w, a, b, c, c1, c2
 end
 
-test("05b stay: clicker sees prompt out of combat, Stay sends STAY~1~120 and starts 2m timer", function()
+test("05b stay: (3.0.0) a clicker is not asked to stay, and is still there two minutes later", function()
 	local w, a, b, _, c1 = setupCrew()
 	local DRa = a.W.Drive
 	local DRb = b.W.Drive
@@ -86,29 +86,14 @@ test("05b stay: clicker sees prompt out of combat, Stay sends STAY~1~120 and sta
 	w:advance(0.2)
 
 	local toast = findStayToast(b)
-	ok(toast ~= nil, "Stay toast is shown to clicker")
-	ok(toast.actions and #toast.actions >= 2, "Stay toast has Stay and Leave buttons")
-	eq(toast.actions[1].label:GetText(), "Stay", "first button is Stay")
-	eq(toast.actions[2].label:GetText(), "Leave", "second button is Leave")
-
-	-- Click Stay via real button click
-	b:clickOn(toast.actions[1])
-	w:advance(1)
-
-	local stays = wubertMsgs(w, "STAY", BEA)
-	ok(#stays >= 1, "STAY message sent")
-	local f = T.fields(stays[#stays])
-	eq(f[3], "120", "STAY payload is 120 seconds")
-	ok(DRa.IsStaying and DRa.IsStaying(key(BEA)), "driver records Bea as staying")
-
-	-- After 2 minutes, Bea's local timer leaves party
+	ok(toast == nil, "(3.0.0) the clicker is not asked")
 	w:advance(121)
-	ok(not b.W.InGroup(), "clicker left party after 2m timer expired")
-	ok(DRb.IsCaptain() and DRb.char().captain == "", "clicker left crew after 2m timer expired")
+	ok(b.W.InGroup(), "two minutes later: still in the group")
+	eq(DRb.char().captain, ANA, "and in the crew")
 	T.clean(w)
 end)
 
-test("05b stay: combat suppresses prompt, Leave button leaves party and crew immediately", function()
+test("05b stay: (3.0.0) no prompt in combat, nor after it", function()
 	local w, a, b = setupCrew()
 	local DRa = a.W.Drive
 	local DRb = b.W.Drive
@@ -125,14 +110,9 @@ test("05b stay: combat suppresses prompt, Leave button leaves party and crew imm
 	b.W.Fire("DRIVE_RITUAL", R1, "s", { key = key(R1), rider = R1, caster = key(ANA) })
 	w:advance(0.2)
 	local toast = findStayToast(b)
-	ok(toast ~= nil, "Stay prompt shown out of combat")
-	b:clickOn(toast.actions[2])
-	w:advance(1)
-
-	local stays = wubertMsgs(w, "STAY", BEA)
-	ok(#stays >= 1 and T.fields(stays[#stays])[3] == "0", "Leave sends STAY~1~0")
-	ok(not b.W.InGroup(), "Leave leaves party")
-	ok(DRb.IsCaptain() and DRb.char().captain == "", "Leave leaves crew")
+	ok(toast == nil, "(3.0.0) nor out of combat")
+	eq(#wubertMsgs(w, "STAY", BEA), 0, "nothing is sent")
+	ok(b.W.InGroup() and DRb.char().captain == ANA, "in the group and the crew")
 	T.clean(w)
 end)
 
@@ -154,9 +134,15 @@ test("05b stay: driver At once, When full, Off, and LastRide settings", function
 	local plan2 = DRa.Plan()
 	local hasKick2 = false
 	for _, m in ipairs(plan2.marks or {}) do if m.kind == "kick" and m.c and m.c.key == key(BEA) then hasKick2 = true end end
-	ok(hasKick2, "At once: Bea is queued for /uninvite after stay expires")
+	ok(not hasKick2, "At once (3.0.0): Bea still clicks the portals while there is a free seat")
+	DRa.SetOpt("maxGroup", 3) -- Ana, Bea, Cal = 3 (full!)
+	DRa.Create("Fay Rider", "queued", "whisper")
+	hasKick2 = false
+	for _, m in ipairs(DRa.Plan().marks or {}) do if m.kind == "kick" and m.c and m.c.key == key(BEA) then hasKick2 = true end end
+	ok(hasKick2, "At once: Bea is queued for /uninvite once her stay is over and her seat is needed")
 	local btn = a.env.WuberDriveButton
 	ok(btn ~= nil, "WuberDriveButton exists")
+	DRa.Button.Refresh() -- (its words first: a click does only what they say)
 	a:clickOn(btn)
 	w:advance(1)
 	ok(not DRa.IsCrewKey(key(BEA)), "At once: clicking WuberDriveButton removes Bea from crew")
@@ -217,19 +203,15 @@ test("05b stay: driver At once, When full, Off, and LastRide settings", function
 end)
 
 test("05b stay: mixed versions and whisper STAY resolution", function()
-	-- 2.6.4 clicker + older driver (driver does not know STAY, clicker's 2m timer still leaves)
 	local w, a, b = setupCrew()
 	local DRa = a.W.Drive
-	-- Simulate older driver ignoring STAY by checking STAY~1~120 is ignored if not in GROUP_KINDS,
-	-- and clicker local timer still fires
 	b.W.Fire("DRIVE_RITUAL", R1, "h", { key = key(R1), rider = R1, caster = key(ANA), helper = key(BEA), tapped = 1 })
 	b.W.Fire("DRIVE_RITUAL", R1, "s", { key = key(R1), rider = R1, caster = key(ANA) })
 	w:advance(0.2)
 	local toast = findStayToast(b)
-	ok(toast ~= nil, "mixed: clicker gets prompt")
-	b:clickOn(toast.actions[1])
+	ok(toast == nil, "mixed: (3.0.0) no prompt")
 	w:advance(122)
-	ok(not b.W.InGroup(), "mixed: clicker local timer leaves party")
+	ok(b.W.InGroup(), "mixed: the clicker stays in the party")
 
 	-- Older clicker (never sends STAY) + 2.6.4 driver: not staying, not auto-kicked
 	ok(not DRa.IsStaying(key(CAL)), "older clicker is not marked staying")
@@ -242,7 +224,7 @@ test("05b stay: mixed versions and whisper STAY resolution", function()
 	T.clean(w)
 end)
 
-test("05b stay: portal toast from CAST does not drop Stay prompt on END", function()
+test("05b stay: (3.0.0) the portal toast is followed by no Stay prompt", function()
 	local w, a, b = setupCrew()
 	local pt = b.W.UI.Toast("Click the summoning portal - Dan Rider is on the way!", "portal", nil, true)
 	ok(pt ~= nil, "portal toast is shown before END")
@@ -250,11 +232,11 @@ test("05b stay: portal toast from CAST does not drop Stay prompt on END", functi
 	b.W.Fire("DRIVE_RITUAL", R1, "h", { key = key(R1), rider = R1, caster = key(ANA), helper = key(BEA), tapped = 1 })
 	b.W.Fire("DRIVE_RITUAL", R1, "s", { key = key(R1), rider = R1, caster = key(ANA) })
 	w:advance(0.2)
-	ok(findStayToast(b) ~= nil, "Stay toast replaces sticky portal toast within 8s")
+	ok(findStayToast(b) == nil, "(3.0.0) no Stay toast")
 	T.clean(w)
 end)
 
-test("05b stay: next rider joined or invited shows Stay prompt, no waiting rider does not", function()
+test("05b stay: (3.0.0) no Stay prompt, whether a rider waits or not", function()
 	local w, a, b, _, _, c2 = setupCrew()
 	local DRa = a.W.Drive
 	local DRb = b.W.Drive
@@ -266,7 +248,7 @@ test("05b stay: next rider joined or invited shows Stay prompt, no waiting rider
 	b.W.Fire("DRIVE_RITUAL", R1, "h", { key = key(R1), rider = R1, caster = key(ANA), helper = key(BEA), tapped = 1 })
 	b.W.Fire("DRIVE_RITUAL", R1, "s", { key = key(R1), rider = R1, caster = key(ANA) })
 	w:advance(0.2)
-	ok(findStayToast(b) ~= nil, "Stay prompt shown when next rider is joined")
+	ok(findStayToast(b) == nil, "(3.0.0) no Stay prompt when next rider is joined")
 	T.clean(w)
 
 	-- R2 is invited
@@ -280,7 +262,7 @@ test("05b stay: next rider joined or invited shows Stay prompt, no waiting rider
 	b2.W.Fire("DRIVE_RITUAL", R1, "h", { key = key(R1), rider = R1, caster = key(ANA), helper = key(BEA), tapped = 1 })
 	b2.W.Fire("DRIVE_RITUAL", R1, "s", { key = key(R1), rider = R1, caster = key(ANA) })
 	w2:advance(0.2)
-	ok(findStayToast(b2) ~= nil, "Stay prompt shown when next rider is invited")
+	ok(findStayToast(b2) == nil, "(3.0.0) no Stay prompt when next rider is invited")
 	T.clean(w2)
 
 	-- No next rider (R2 done, R1 summoning/done)
@@ -325,9 +307,7 @@ test("05b stay: 120s Stay timer is cancelled when leaving for a new crew", funct
 	b.W.Fire("DRIVE_RITUAL", R1, "s", { key = key(R1), rider = R1, caster = key(ANA) })
 	w:advance(0.2)
 	local toast = findStayToast(b)
-	ok(toast ~= nil, "Stay toast shown")
-	b:clickOn(toast.actions[1])
-	w:advance(1)
+	ok(toast == nil, "(3.0.0) no Stay toast")
 
 	-- Bea leaves Ana's crew and joins Zed's crew
 	DRb.LeaveCrew()

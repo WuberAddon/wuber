@@ -39,8 +39,7 @@ function X.install(L, W)
 				local st = w.UI.settings
 				if openConfirm then
 					if type(st.resetEarningsOpen) ~= "function" then return "missing resetEarningsOpen" end
-					st.resetEarningsOpen()
-					scrollToRow(w)
+					st.resetEarningsOpen() -- (the page itself brings the whole question into the view)
 					if not (st.resetEarningsConfirm and st.resetEarningsConfirm:IsShown()) then
 						return "confirm step did not open"
 					end

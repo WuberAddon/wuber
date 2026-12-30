@@ -1,12 +1,11 @@
 -- Module: UI.Commands
 -- Purpose: /wuber and /ride (was Commands.lua): open or close the app; older words still work; W.SelfTest
 --   for Settings' "Check my game".
--- API: W.SelfTest, W.SlashCommand, W.MissingParts, SLASH_WUBER1, SLASH_WUBER2, BINDING_HEADER_WUBER, BINDING_NAME_WUBER_TOGGLE
+-- API: W.SelfTest, W.SlashCommand, W.MissingParts, W.RestartWords, SLASH_WUBER1, SLASH_WUBER2, BINDING_HEADER_WUBER, BINDING_NAME_WUBER_TOGGLE
 -- Internals: (none)
 -- Uses: (none: Core via W)
--- Later: Core.Perf (W.Perf.Command: /wuber perf), FX.Emblem (W.Emblem.Command: /wuber emblem), UI.Bug (UI.Bug.Open: /wuber bug; UI.Bug.OpenImprove: /wuber improve; UI.Bug.OpenNetReport: /wuber netreport), Drive.Careful (DR.ClearUnsure: /wuber improve clear), UI.Tips (IsOn, SetOn, ShowNow, ShowAgain: /wuber tips),
---   /wuber why: UI.Tips (Why), UI.Bird (Why), UI.FlightPins (Why), UI.InFlight (Why), UI.Driver.Customers (WhyInvite), UI.Rider.Home (WhyUsual, WhyBounty),
---   UI.Coach (Why), Net.Update (Why), UI.Moments (WhyMilestone), UI.WhatsNew (Why)
+-- Later: Core.Perf (W.Perf.Command: /wuber perf), FX.Emblem (W.Emblem.Command: /wuber emblem), UI.Bug (UI.Bug.Open: /wuber bug, improve, netreport), Drive.Careful (DR.ClearUnsure: /wuber improve clear), UI.Tips (ShowAgain: /wuber tips),
+--   /wuber why: UI.Bird (Why), UI.FlightPins (Why), UI.Driver.Customers (WhyInvite), UI.Rider.Home (WhyUsual, WhyBounty), Net.Update (Why)
 -- Events: listens login; fires SETTINGS
 -- Standalone: no
 -- Test: tests/ui/commands_test.lua
@@ -15,19 +14,19 @@
 -- Commands: /wuber (and /ride) open or close the app; everything else lives in the app's
 -- Settings screen. "/wuber help" opens Settings. Any other words are read as a place ("/wuber tanaris",
 -- "/ride take me to booty bay": W.PlaceFromWords), and open its page, or "Where to?" with the words in it.
--- "/wuber netreport" opens this session's network report to copy (UI.Bug: counts only, no names; a line on Help says so).
--- "/wuber bug" opens the bug report to copy (UI.Bug; also "Report a bug" in Settings and Help).
+-- "/wuber bug" opens the bug report to copy (UI.Bug; also "Bug report", the first row of Settings). So do the commands that made a report of
+-- their own before 3.0.0: "/wuber netreport", "/wuber improve", "/wuber drive log".
 --
--- "/wuber tips" turns the login tips on and shows one now (already on: the last tip again); "/wuber tips off" turns them off (also Settings > Riding > Tips).
+-- "/wuber tips" shows a short tip: none comes by itself.
 -- "/wuber advanced" switches Advanced mode on or off (W.SetAdvanced; also the switch at the top of Settings).
 -- "/wuber updates [on|off]" turns the newer-version note on or off (WuberDB.updateNotes); alone, says which it is.
 -- "/wuber fx [off|light|on]" sets the effects level (WuberDB.fx: "off", "light", or "full"); alone, says which it is.
 -- "/wuber theme [id|list|test|setup|cb on|off|particles off|low|medium|high]" switches Living Themes and effects.
 -- "/wuber eats off" / "/wuber eats on" switches Wuber Eats off or on at once (WuberDB.eatsOff; also Settings > Riding).
--- "/wuber why" lists what is hidden right now (the tip card, Skip the bird, ...) and the first rule that hides each, one line each.
+-- "/wuber why" lists what is hidden right now (Skip the bird, an invite, ...) and the first rule that hides each, one line each.
 --
 -- Older words still work, quietly, and are not advertised anywhere:
---   drive [on|off], price 50s, ping, map, minimap, status, mem, test (the self-test's summary), findlog [clear], improve [clear]
+--   drive [on|off], price 1g, ping, map, minimap, status, mem, test (the self-test's summary), findlog [clear], improve [clear]
 --   emblem [1|2|3|preview|stop|on|off|mine on|off] (the Pioneers' emblem: FX.Emblem)
 --
 -- W.SelfTest() -> { { name, ok, detail }, ... }: what this game client supports, for
@@ -76,7 +75,8 @@ local function help()
 	end
 end
 
--- /wuber bug: the bug report window (UI.Bug); nothing is sent.
+-- /wuber bug, and the commands that made a report of their own before 3.0.0 (improve, netreport, drive log): the one bug
+-- report (UI.Bug), the first row of Settings; nothing is sent.
 local function bug()
 	local ui = W.UI
 	local b = type(ui) == "table" and ui.Bug or nil
@@ -87,42 +87,15 @@ local function bug()
 	end
 end
 
--- /wuber improve [clear]: the copyable list of unsure public requests (UI.Bug / Drive.Careful); nothing is sent.
-local function improve(rest)
-	local arg = (str(rest) or ""):gsub("^%s+", ""):gsub("%s+$", ""):lower()
-	if arg == "clear" then
-		local DR = W.Drive
-		if type(DR) == "table" and type(DR.ClearUnsure) == "function" then
-			W.Safe("improve clear", DR.ClearUnsure)
-		elseif type(W.db) == "table" and type(W.db.drive) == "table" and type(W.db.drive.oops) == "table" then
-			W.db.drive.oops.unsure = nil
-		end
-		local ui = W.UI
-		local b = type(ui) == "table" and ui.Bug or nil
-		if type(b) == "table" and type(b.ImproveShown) == "function" and b.ImproveShown() and type(b.OpenImprove) == "function" then
-			W.Safe("improve", b.OpenImprove)
-		end
-		W.Print(W.L["Cleared the unsure-requests list."])
-		return
+-- /wuber improve clear: the public requests Wuber was unsure about are forgotten
+local function clearUnsure()
+	local DR = W.Drive
+	if type(DR) == "table" and type(DR.ClearUnsure) == "function" then
+		W.Safe("improve clear", DR.ClearUnsure)
+	elseif type(W.db) == "table" and type(W.db.drive) == "table" and type(W.db.drive.oops) == "table" then
+		W.db.drive.oops.unsure = nil
 	end
-	local ui = W.UI
-	local b = type(ui) == "table" and ui.Bug or nil
-	if type(b) == "table" and type(b.OpenImprove) == "function" then
-		W.Safe("improve", b.OpenImprove)
-	else
-		say(W.L["The bug report isn't loaded. Restart the game to finish updating Wuber."])
-	end
-end
-
--- /wuber netreport: this session's network figures to copy, counts only (UI.Bug); nothing is sent.
-local function netReport()
-	local ui = W.UI
-	local b = type(ui) == "table" and ui.Bug or nil
-	if type(b) == "table" and type(b.OpenNetReport) == "function" then
-		W.Safe("netreport", b.OpenNetReport)
-	else
-		say(W.L["The bug report isn't loaded. Restart the game to finish updating Wuber."])
-	end
+	W.Print(W.L["Cleared the unsure-requests list."])
 end
 
 local function drive(arg)
@@ -199,12 +172,12 @@ local function price(arg)
 	end
 	local c = W.Char()
 	if not arg or arg == "" then
-		say(W.Lf("Your price is %s. Change it with %s.", W.Money(c.price), Y .. "/wuber price 50s" .. R))
+		say(W.Lf("Your price is %s. Change it with %s.", W.Money(c.price), Y .. "/wuber price 2g" .. R))
 		return
 	end
 	local copper = W.ParseMoney(arg)
 	if not copper then
-		say(W.Lf("That isn't a price. Try %s or %s.", Y .. "/wuber price 50s" .. R, Y .. "/wuber price 1g" .. R))
+		say(W.Lf("That isn't a price. Try %s or %s.", Y .. "/wuber price 1g" .. R, Y .. "/wuber price 1g 50s" .. R))
 		return
 	end
 	if copper < W.MIN_PRICE then
@@ -216,7 +189,10 @@ local function price(arg)
 		return
 	end
 	local DR = W.Drive
-	if engineOn() and type(DR.SetPrice) == "function" then W.Safe("price", DR.SetPrice, copper) end
+	if engineOn() and type(DR.SetPrice) == "function" then
+		if DR.PriceFrom() then say(DR.PriceFromLine()) return end -- (3.0.0) a crew member's: the captain's counts
+		W.Safe("price", DR.SetPrice, copper)
+	end
 	c.price = copper
 	W.Fire("SETTINGS", "price")
 	W.SendBeacon()
@@ -235,31 +211,12 @@ local function ping()
 	end
 end
 
--- /wuber tips [off]: UI.Tips owns the switch; without it the saved flag is set directly.
-local function tips(rest)
+-- /wuber tips: this session's last tip again, or the next one. (Tips come only when asked for, so there is nothing to turn off.)
+local function tips()
 	local m = W.Mod("UI.Tips")
-	local has = type(m) == "table" and type(m.SetOn) == "function"
-	local off = (rest or ""):lower() == "off"
-	-- already on: bring back this session's tip (Show me or Close hid it)
-	local again = has and not off and type(m.IsOn) == "function" and m.IsOn() == true and type(m.ShowAgain) == "function"
-	if has then
-		W.Safe("tips", m.SetOn, not off)
-	else
-		(W.db or W.InitDB()).tipsOn = not off
-	end
-	if off then
-		say(W.L["Tips are off. Turn Login tips back on in Settings > Riding, or type /wuber tips."])
-		return
-	end
-	-- ShowNow says false (combat, a ride, the coach marks, nothing left) when it cannot show one now
-	if has and type(m.ShowNow) == "function" then
-		local ok, shown = pcall(again and m.ShowAgain or m.ShowNow)
-		if ok and shown == false then
-			say(W.L["Tips are on. The next one shows when you open Wuber."])
-			return
-		end
-	end
-	say(W.L["Tips are on."])
+	if type(m) ~= "table" or type(m.ShowAgain) ~= "function" then return end
+	local ok, shown, why = pcall(m.ShowAgain)
+	if ok and shown == false then say(m.NoTip(why)) end
 end
 
 -- /wuber updates [on|off]: WuberDB.updateNotes (false = off; anything else = on).
@@ -351,7 +308,7 @@ local function themeCommand(rest)
 			end
 			W.Fire("SETTINGS", "colorblind")
 		end
-		say(nextOn and W.L["Colourblind-safe palette: on."] or W.L["Colourblind-safe palette: off."])
+		say(nextOn and W.L["Colourblind colours: on."] or W.L["Colourblind colours: off."])
 		return
 	elseif sub == "particles" then
 		local P = type(W.FX) == "table" and W.FX.Particles or nil
@@ -388,10 +345,9 @@ end
 -- the first rule that hides it; looked up at run time, a missing module or function is skipped, one
 -- that throws is skipped and the rest still print.
 local WHY = {
-	{ "UI.Tips", "Why" }, { "UI.Bird", "Why" }, { "UI.FlightPins", "Why" }, { "UI.InFlight", "Why" },
+	{ "UI.Bird", "Why" }, { "UI.FlightPins", "Why" },
 	{ "UI.Driver.Customers", "WhyInvite" }, { "UI.Rider.Home", "WhyUsual" },
-	{ "UI.Rider.Home", "WhyBounty" }, { "UI.Coach", "Why" }, { "Net.Update", "Why" }, { "UI.Moments", "WhyMilestone" },
-	{ "UI.WhatsNew", "Why" },
+	{ "UI.Rider.Home", "WhyBounty" }, { "Net.Update", "Why" },
 }
 local function why()
 	local lines = {}
@@ -748,7 +704,7 @@ function W.SelfTest()
 		{ "GetSubZoneText", has(GetSubZoneText) },
 	})
 	local secure = { { "InCombatLockdown", has(InCombatLockdown) } }
-	-- the hidden request button was made once at PLAYER_LOGIN (secure frames are made at login only); never touched here
+	-- the hidden request button was made once at PLAYER_LOGIN, or right after the fight the login was in; never touched here
 	secure[#secure + 1] = { "SecureActionButtonTemplate", testSecure ~= nil }
 	group(W.L["Request buttons"], secure)
 	-- the automatic help (only whether the calls exist: none is made here)
@@ -789,14 +745,15 @@ local function goTo(line)
 		help()
 		return
 	end
-	local place, _, words = W.PlaceFromWords(line)
+	local place, choices, words = W.PlaceFromWords(line)
 	if words == "settings" or words == "options" or words == "help" then
 		help()
 	elseif place and place.kind ~= "zone" then
+		W.Safe("place", W.Mod("UI.Rider.Confirm").Typed, place.name) -- (3.0.0: Back from its page keeps the place)
 		W.Safe("place", ui.Show, "place", place.name)
 	else
 		W.Safe("where to", ui.Show, "book")
-		W.Safe("where to", ui.SetSearch, place and place.name or words, not place)
+		W.Safe("where to", ui.SetSearch, place and place.name or words, not place and not choices.whole) -- (3.0.0: "dm" lists both)
 	end
 end
 
@@ -848,12 +805,10 @@ local function run(msg)
 		fxCommand(rest)
 	elseif cmd == "theme" then
 		themeCommand(rest)
-	elseif cmd == "bug" then
+	elseif cmd == "improve" and rest:lower() == "clear" then
+		clearUnsure()
+	elseif cmd == "bug" or cmd == "improve" or cmd == "netreport" then
 		bug()
-	elseif cmd == "improve" then
-		improve(rest)
-	elseif cmd == "netreport" then
-		netReport()
 	elseif cmd == "findlog" then
 		if type(W.FindLog) == "table" then
 			if rest:lower() == "clear" and type(W.FindLog.Clear) == "function" then
@@ -872,8 +827,15 @@ local function run(msg)
 		W.Safe("language", W.Locale.Command, rest)
 	elseif cmd == "eats" and type(W.Eats) == "table" and type(W.Eats.Command) == "function" then
 		W.Safe("eats", W.Eats.Command, rest) -- (2.6.0) /wuber eats on | off: Wuber Eats' saved switch (Eats/Switch.lua)
+	elseif cmd == "feature" and type(W.FeatureCommand) == "function" and W.FeatureCommand(rest) then
+		return -- (a word that names no feature goes on as a place, below)
 	elseif cmd == "vig" then
-		if type(W.UnlockVig) == "function" then W.Safe("vig", W.UnlockVig, rest) end
+		local _, taken = W.Safe("vig", W.UnlockVig, rest)
+		-- (3.0.0) while the game and the player have not said what kind of server this is, no code can be checked
+		if not taken and (rest or ""):find("%S") and W.RulesetKnown() == nil then
+			local function open() return W.UI.OpenSettings("realm") end
+			W.UI.Toast(W.L["Pick your server type first"], "info", open, true, { label = W.L["Settings"], tip = W.L["Server type"], fn = open })
+		end
 	elseif cmd == "xmas" then
 		xmasCommand(rest)
 	elseif cmd == "help" or cmd == "settings" or cmd == "options" or cmd == "perf" or cmd == "emblem"
@@ -892,12 +854,30 @@ local DRIVE_PARTS = {
 	{ "Drive_Chat", "Text" }, { "Drive_Trade", "PumpTrade" }, { "Drive_Service", "IsOpen" }, { "Drive_Log", "LogTick" },
 	{ "Drive_Button", "BuildButton" }, { "Drive_Net", "NetBeacon" }, { "Drive_Bell", "Ring" }, { "Drive_Commands", "Command" },
 	{ "Drive_Ready", "Readiness" }, { "Drive_Raid", "RaidTick" }, { "Drive_Cast", "CastWatch" }, { "Drive_Danger", "DangerTick" },
-	{ "Drive_Kitchen", "KitchenSend" }, { "Drive_Cut", "CutTick" }, { "Drive_Raincheck", "RaincheckTick" }, { "Drive_Book", "BookTick" },
+	{ "Drive_Kitchen", "KitchenSend" }, { "Drive_Cut", "CutTick" }, { "Drive_Book", "BookTick" },
 	{ "Drive_ScrollHop", "ScrollHopTick" }, { "Drive_Leads", "ReplyStatus" }, { "Drive_Glow", "GlowWire" },
 }
 -- Rider-side parts that load late: a table of that name under W.UI (UI.Bug, UI.Fold, UI.Share, UI.Bird, UI.Tips).
 local UI_PARTS = { "Bug", "Fold", "Share" }
-local MOD_PARTS = { { "UI.Bird", "Show" }, { "UI.Tips", "ShowNow" }, { "UI.Rider.ScrollHop", "HomeSlot" }, { "Net.ChannelSlots", "tick" }, { "Net.ChannelScale", "hold" }, { "UI.StreamMark", "Show" }, { "UI.Driver.Reach", "DrawReach" }, { "UI.BagMarks", "Setup" }, { "Net.Vig", "tick" }, { "Net.ChannelSpread", "tick" } } -- modules without a UI.* table: a function on the module
+local MOD_PARTS = { { "UI.Bird", "Show" }, { "UI.Tips", "ShowNow" }, { "UI.Rider.ScrollHop", "HomeSlot" }, { "Net.ChannelSlots", "tick" }, { "Net.ChannelScale", "hold" }, { "UI.StreamMark", "Show" }, { "UI.Driver.Reach", "DrawReach" }, { "Net.Vig", "tick" }, { "Net.ChannelSpread", "tick" }, { "UI.Driver.FindClickers", "Offer" }, { "UI.Driver.ICanClick", "Offer" } } -- modules without a UI.* table: a function on the module
+-- (3.0.0) An update that brings only new pictures: after a /reload the game does not know them, and says so: a texture that was given
+-- such a file has no file number, one with a file the game knows has (seen in game 27 Dec 2026, docs/RELOAD-PROOF.md; SetTexture answers
+-- true for both). NEWEST_PICTURE: the picture that came last, one name is enough. A release with a new picture names it here. Only a clear
+-- nil counts, and only from a game that has a number for a picture every Wuber brings: a player with all files is never asked to restart.
+local NEWEST_PICTURE, OLD_PICTURE = "eats_sign", "icon"
+local function fileNumber(name)
+	testTexture:SetTexture("Interface\\AddOns\\Wuber\\Media\\" .. name)
+	local id = testTexture:GetTextureFileID()
+	testTexture:SetTexture(nil)
+	return id
+end
+local function pictureMissing()
+	if not makeTest() or not testTexture then return false end
+	local good, id = pcall(fileNumber, OLD_PICTURE)
+	if not good or type(id) ~= "number" or id == 0 then return false end
+	good, id = pcall(fileNumber, NEWEST_PICTURE)
+	return good and id == nil
+end
 function W.MissingParts()
 	local DR = W.Drive
 	local out = {}
@@ -909,10 +889,11 @@ function W.MissingParts()
 		if type(W.UI) ~= "table" or type(W.UI[name]) ~= "table" then out[#out + 1] = "UI_" .. name end
 	end
 	if type(W.Words) ~= "table" then out[#out + 1] = "Core_Words" end -- Core/Words.lua (2.4.2): the spam check reads it
-	if type(W.PlaceNames) ~= "table" then out[#out + 1] = "Core_PlaceNames" end -- (places keep their English names without it)
 	if type(W.CountBelieved) ~= "function" then out[#out + 1] = "Net_Counts" end
 	if type(W.ProofCheck) ~= "function" then out[#out + 1] = "Core_Proof" end -- (2.9.6: without it nobody has a mark and nobody is left out)
 	if type(W.FindLog) ~= "table" then out[#out + 1] = "Net_FindLog" end
+	if not W.modules["Core.Log"] then out[#out + 1] = "Core_Log" end
+	if not W.modules["UI.BugText"] then out[#out + 1] = "UI_BugText" end
 	if type(W.ForYou) ~= "function" then out[#out + 1] = "Net_ForYou" end
 	if type(W.HelperChannelHint) ~= "function" then out[#out + 1] = "Net_HelperChannels" end
 	if type(W.Heading) ~= "table" then out[#out + 1] = "Net_Heading" end
@@ -921,11 +902,19 @@ function W.MissingParts()
 	-- (2.7.0: the flight map's files; without the first the flight paths are not remembered)
 	if type(W.FlightKnown) ~= "table" then out[#out + 1] = "Core_FlightKnown" end
 	if not W.modules["Net.Explore"] then out[#out + 1] = "Net_Explore" end
+	if not W.modules["Net.Call"] then out[#out + 1] = "Net_Call" end
 	if not W.modules["UI.Rider.FlightMap"] then out[#out + 1] = "UI_Rider_FlightMap" end
+	if type(W.PIONEER_LIST) ~= "table" then out[#out + 1] = "Core_PioneerList" end -- (3.0.0: without it nobody has a Pioneer Driver's badge)
+	if not W.modules["UI.Overpay"] then out[#out + 1] = "UI_Overpay" end
+	if not W.modules["UI.Gift"] then out[#out + 1] = "UI_Gift" end -- (3.0.0: without it a gift is told in a toast, as before)
 	-- Theme/Flow.lua (2.6.0): rows that flow; the screens fall back to their old widths without it
 	if type(W.Theme) ~= "table" or type(W.Theme.FlowPlan) ~= "function" then out[#out + 1] = "Theme_Flow" end
 	-- Theme/Stack.lua (2.6.0): titles by their real heights; the screens fall back to their old offsets without it
 	if type(W.Theme) ~= "table" or type(W.Theme.Stack) ~= "function" then out[#out + 1] = "Theme_Stack" end
+	-- (3.0.0) the new pictures (Media/v3): the game finds them only when it starts, and Theme/Pictures.lua with them. Until then
+	-- T.HasArt() says no and everything is drawn with the older ones
+	if type(W.Theme) ~= "table" or type(W.Theme.HasArt) ~= "function" or not W.Theme.HasArt() then out[#out + 1] = "Theme_Pictures" end
+	if pictureMissing() then out[#out + 1] = "Media_" .. NEWEST_PICTURE end
 	-- Living Themes (skins, motion, particles, picker, quick setup): nil-safe on /reload with old file list
 	if type(W.Theme) ~= "table" or type(W.Theme.Skins) ~= "table" then out[#out + 1] = "Theme_Skins_Registry" end
 	for _, n in ipairs({ "ArcanePlasma", "FelFire", "LiquidGold", "Molten", "Frost", "Shadow", "DaylightDeluxe", "MidnightNeon", "ColorblindSafe" }) do
@@ -948,33 +937,48 @@ function W.MissingParts()
 		if W.modules[p[1]] then ok, mod = pcall(W.Mod, p[1]) end -- (asking the registry for a module not loaded is a login error)
 		if not ok or type(mod) ~= "table" or type(mod[p[2]]) ~= "function" then out[#out + 1] = p[1]:gsub("%.", "_") end
 	end
+	-- features (docs/FEATURES.md): the list is written by tools/features.lua
+	for _, n in ipairs(W.FEATURE_PARTS or {}) do
+		if not W.modules[n] then out[#out + 1] = (n:gsub("%.", "_")) end
+	end
 	if W.RINGS_WAS_ON then for _, p in ipairs({ { "Rings", "tick" }, { "RingBudget", "arrange" }, { "RingGuard", "drop" }, { "RingRider", "tick" }, { "RingTurn", "step" }, { "RingList", "tick" }, { "RingTrust", "tick" } }) do if not (W.modules["Net." .. p[1]] and type(W.Mod("Net." .. p[1])[p[2]]) == "function") then out[#out + 1] = "Net_" .. p[1] end end end -- rings
 	return out
 end
 if W.RINGS_ON then W.RINGS_WAS_ON = true; for _, n in ipairs(W.MissingParts()) do if n:find("^Net_Ring") then W.RINGS_ON, W.RINGS_LISTS_ON = false, false end end end -- rings
 
+-- W.RestartWords() -> what a quiet row on Ride home and in Settings says for as long as parts of an update wait for the next start of
+-- the game (the note at login is easily missed), or nil. Looked at once, at login: only a new start brings the files.
+local restartDue = false
+function W.RestartWords() return restartDue and W.L["Restart the game to finish updating Wuber."] or nil end
+
+-- (a secure button is never made in a fight: after a /reload in one it comes when the fight is over)
+local function makeTestSecure()
+	if testSecure then return end
+	local ok, b = pcall(CreateFrame, "Button", nil, UIParent, "SecureActionButtonTemplate")
+	if ok and b then
+		testSecure = b
+		-- same click rule as every secure button: fires on the way up, once
+		pcall(b.RegisterForClicks, b, "LeftButtonUp")
+		pcall(b.SetAttribute, b, "useOnKeyDown", false)
+		pcall(b.Hide, b)
+	end
+end
+
 W.OnLogin(function()
 	if W.RINGS_ON then W.RINGS_WAS_ON = true; for _, n in ipairs(W.MissingParts()) do if n:find("^Net_Ring") then W.RINGS_ON, W.RINGS_LISTS_ON = false, false end end end -- rings
-	if not testSecure and not W.InCombat() then
-		local ok, b = pcall(CreateFrame, "Button", nil, UIParent, "SecureActionButtonTemplate")
-		if ok and b then
-			testSecure = b
-			-- same click rule as every secure button: fires on the way up, once
-			pcall(b.RegisterForClicks, b, "LeftButtonUp")
-			pcall(b.SetAttribute, b, "useOnKeyDown", false)
-			pcall(b.Hide, b)
-		end
-	end
+	W.AfterCombat(makeTestSecure)
 	local missing = W.MissingParts()
-	if #missing == 0 then return end
+	restartDue = #missing > 0
+	if not restartDue then return end
 	W.Debug("update", "not loaded: " .. table.concat(missing, ", "))
-	local text = W.L["Restart the game to finish updating Wuber."]
+	local text = W.RestartWords()
 	local ui = W.UI
 	-- (it does not wait for its first time: the ride's toasts can follow each other for long. But in a ride another toast can take its
 	-- place at once, "Trade Anita 1g": then it comes again when that one has gone, until it has been up long enough to read, or the
 	-- player has clicked it)
 	local again = 0
 	local function tell()
+		if again == 0 and #W.MissingParts() == 0 then restartDue = false return end -- (asked once more: nobody is told for a slow start)
 		if not (type(ui) == "table" and type(ui.Toast) == "function") then return say(text) end
 		again = again + 1
 		if again > 1 and again < 60 and type(ui.ToastMatters) == "function" and ui.ToastMatters() then return W.After(1, tell) end

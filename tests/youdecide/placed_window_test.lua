@@ -247,3 +247,75 @@ test("placed driver window: an unplaced driver window is placed as before (clear
 	ok(not meets(box(env, b), windowBoxOf(d, W)), "the automatic place keeps clear of the window")
 	T.clean(w)
 end)
+
+-- (3.0.0) the everyday way: the driver is still closed, so no driver window stands anywhere yet, opens Wuber, taps Open and
+-- reads the customers. The driver window then comes up at its own place: the main window has to have opened beside that place.
+local function readsCustomers(w, d, W, b)
+	local env = d.env
+	W.Driver.SetOnline(false)
+	w:advance(1)
+	W.UI.Toggle(false)
+	w:advance(2)
+	ok(not b:IsShown(), "closed: no driver window on the screen")
+	W.UI.Toggle(true)
+	w:advance(2)
+	local at = windowBoxOf(d, W)
+	W.UI.SelectTab("Drive")
+	w:advance(1)
+	W.Driver.SetOnline(true)
+	w:advance(1)
+	W.Driver.ShowScreen("customers")
+	w:advance(2)
+	ok(b:IsShown() and not W.Drive.Button.Docked(), "on the customers page the driver window floats")
+	ok(same(windowBoxOf(d, W), at), "the main window did not move while it was in use")
+	return env
+end
+test("placed driver window: closed when Wuber opens, open later: the customers page is not under it", function()
+	for _, daylight in ipairs({ true, false }) do
+		local w, d, W, b = placedMiddle({ daylight = daylight })
+		local before = box(d.env, b)
+		local env = readsCustomers(w, d, W, b)
+		ok(same(box(env, b), before), "it stands where the player put it (" .. str(box(env, b)) .. " vs " .. str(before) .. ")")
+		ok(not meets(windowBoxOf(d, W), box(env, b)), "the big button is beside the customers (window " .. str(windowBoxOf(d, W)) .. ", button " .. str(box(env, b)) .. ")")
+		local mini = env.WuberDriveMini
+		if mini and mini:IsVisible() then ok(not meets(windowBoxOf(d, W), box(env, mini)), "and so is its console (" .. str(box(env, mini)) .. ")") end
+		T.clean(w)
+	end
+end)
+test("placed driver window: switched off, nothing will come up there: the main window opens at its usual place", function()
+	local w, d, W, b = placedMiddle()
+	local before = box(d.env, b)
+	W.Driver.SetOnline(false)
+	W.db.drive.button.shown = false
+	w:advance(1)
+	W.UI.Toggle(true)
+	w:advance(2)
+	ok(not b:IsShown(), "no driver window")
+	ok(meets(windowBoxOf(d, W), before), "the window stands where it always does (" .. str(windowBoxOf(d, W)) .. ")")
+	T.clean(w)
+end)
+-- (3.0.0) shut on the Drive page, the window opens on it again and takes the button into its slot while it opens
+for _, driving in ipairs({ true, false }) do
+	test("placed driver window: Wuber opened again on the Drive page, " .. (driving and "driving" or "closed") .. ": the customers page is not under it", function()
+		local w, d, W, b = placedMiddle()
+		local env = d.env
+		local before = box(env, b)
+		if not driving then W.Driver.SetOnline(false) end
+		W.UI.Toggle(true)
+		W.UI.SelectTab("Drive")
+		w:advance(2)
+		W.UI.Toggle(false)
+		w:advance(3)
+		W.UI.Toggle(true)
+		w:advance(2)
+		eq(W.UI.state.tab, "Drive", "it opens on the Drive page again")
+		ok(W.Drive.Button.Docked(), "the button is in its slot there")
+		W.Driver.SetOnline(true)
+		w:advance(1)
+		W.Driver.ShowScreen("customers")
+		w:advance(2)
+		ok(b:IsShown() and same(box(env, b), before), "it stands where the player put it")
+		ok(not meets(windowBoxOf(d, W), before), "beside the customers (window " .. str(windowBoxOf(d, W)) .. ", button " .. str(before) .. ")")
+		T.clean(w)
+	end)
+end

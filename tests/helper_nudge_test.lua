@@ -1,4 +1,5 @@
--- Tests of 2.6.3 step 16: Helper nudge (signal bar colour + tip + copy box + one rate-limited toast).
+-- Tests of 2.6.3 step 16: the Wuber Helper on the signal bars (colour, tip) and the box with its web address.
+-- (3.0.0) No card about the Helper comes by itself any more ("Find drivers faster", "Get Wuber Helper"): not at login, not after rides.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
@@ -27,9 +28,6 @@ local function setup(opts)
 		r.env.WuberHelperData = opts.helperData
 		W.Mod("Net.Discovery").loadHelperList()
 	end
-	if opts.tipsOn ~= nil then W.db.tipsOn = opts.tipsOn end
-	if opts.nudgeAt ~= nil then W.db.helperNudgeAt = opts.nudgeAt end
-	if opts.nudgeOff ~= nil then W.db.helperNudgeOff = opts.nudgeOff end
 	return w, r, W
 end
 
@@ -141,154 +139,49 @@ test("helper nudge: HelperStatus and signal bar colour + tip for none, stale, ok
 	end
 end)
 
-test("helper nudge: toast timing, Get it copy box, stale How to fix, and suppression rules", function()
-	-- 1. Shows once for none after 60 s out of combat, Get it opens copy box
-	do
+test("helper nudge: nothing about the Helper comes by itself: not at login, whatever its status, nor after a driver's third summon or a rider's second ride", function()
+	for _, status in ipairs({ "none", "stale" }) do
 		local w, r, W = setup()
-		local Bird = W.Mod("UI.Bird")
-		w:advance(30)
-		local c = Bird.HelperCard and Bird.HelperCard()
-		ok(not (c and H.visible(c)), "not shown before 60 s")
-		w:advance(35)
-		c = Bird.HelperCard and Bird.HelperCard()
-		ok(c and H.visible(c), "shown after 60 s out of combat")
-		eq(c.title:GetText(), "Find drivers faster", "toast title")
-		eq(c.body:GetText(), "The Wuber Helper finds open drivers on every layer in seconds.", "none toast body")
-		eq(c.primary.label:GetText(), "Get it", "none primary button")
-		eq(c.notNow.label:GetText(), "Not now", "not now button")
-		eq(c.never.label:GetText(), "Don't show again", "never button")
-		r:clickOn(c.primary)
-		w:advance(0.3)
-		ok(not H.visible(c), "Get it hides toast")
-		local box = W.UI.HelperCopyBox and W.UI.HelperCopyBox()
-		ok(box and H.visible(box), "Get it opens copy box")
-		eq(box.edit:GetText(), "wuber.io/helper", "copy box has exact URL")
-		ok(type(W.db.helperNudgeAt) == "number" and W.db.helperNudgeAt > 0, "saves helperNudgeAt timestamp")
-		-- same session: never again even if timestamp cleared
-		W.db.helperNudgeAt = nil
-		eq(Bird.ShowHelperNudge(), false, "never more than once a session")
-		T.clean(w)
-	end
-
-	-- 2. Stale toast: line + How to fix + Not now
-	do
-		local w, r, W = setup()
-		local now = r.env.time()
-		r.env.WuberHelperData = mkHelperData(W, now, 10800, 3 * 3600 + 60)
-		W.Mod("Net.Discovery").loadHelperList()
-		local Bird = W.Mod("UI.Bird")
-		w:advance(65)
-		local c = Bird.HelperCard and Bird.HelperCard()
-		ok(c and H.visible(c), "stale toast shown after 60 s")
-		eq(c.body:GetText(), "Your Wuber Helper isn't updating. Is it running?", "stale toast body")
-		eq(c.primary.label:GetText(), "How to fix", "stale primary button")
-		r:clickOn(c.primary)
-		ok(c.body:GetText():find("Make sure it is running", 1, true), "How to fix shows stale tip text")
-		r:clickOn(c.notNow)
-		w:advance(0.3)
-		ok(not H.visible(c), "Not now hides toast")
-		T.clean(w)
-	end
-
-	-- 3. Blocked in combat, instance, raid, mid-ride
-	do
-		local w, r, W = setup()
-		local Bird = W.Mod("UI.Bird")
-		r.env.InCombatLockdown = function() return true end
-		w:advance(65)
-		eq(Bird.ShowHelperNudge(), false, "never in combat")
-		r.env.InCombatLockdown = function() return false end
-
-		r.env.IsInInstance = function() return true, "party" end
-		eq(Bird.ShowHelperNudge(), false, "never in instance")
-		r.env.IsInInstance = function() return false, "none" end
-
-		r.env.IsInRaid = function() return true end
-		eq(Bird.ShowHelperNudge(), false, "never in raid")
-		r.env.IsInRaid = function() return false end
-
-		W.ride = { status = "requested", driver = "anita", driverName = "Anita", dest = "Stormwind", price = 5000 }
-		eq(Bird.ShowHelperNudge(), false, "never mid-ride")
-		W.ride = nil
-		T.clean(w)
-	end
-
-	-- 4. Rate-limit (3 days), Don't show again, Mac, tipsOn off
-	do
-		local w, r, W = setup()
-		W.db.helperNudgeAt = r.env.time() - (2 * 86400)
-		w:advance(65)
-		local Bird = W.Mod("UI.Bird")
-		ok(not (Bird.HelperCard() and H.visible(Bird.HelperCard())), "not within 3 days")
-		T.clean(w)
-	end
-
-	do
-		local w, r, W = setup({ nudgeOff = true })
-		w:advance(65)
-		local Bird = W.Mod("UI.Bird")
-		ok(not (Bird.HelperCard() and H.visible(Bird.HelperCard())), "never after Don't show again")
-		T.clean(w)
-	end
-
-	do
-		local w, r, W = setup({ isMac = true })
-		w:advance(65)
-		local Bird = W.Mod("UI.Bird")
-		ok(not (Bird.HelperCard() and H.visible(Bird.HelperCard())), "never on Mac")
-		T.clean(w)
-	end
-
-	do
-		local w, r, W = setup({ tipsOn = false })
-		w:advance(65)
-		local Bird = W.Mod("UI.Bird")
-		ok(not (Bird.HelperCard() and H.visible(Bird.HelperCard())), "never when tipsOn switch is off")
+		if status == "stale" then
+			r.env.WuberHelperData = mkHelperData(W, r.env.time(), 10800, 3 * 3600 + 60)
+			W.Mod("Net.Discovery").loadHelperList()
+		end
+		eq(W.HelperStatus(), status, "the Helper: " .. status)
+		local function onScreen()
+			local n = 0
+			for _, kid in ipairs({ r.env.UIParent:GetChildren() }) do if H.visible(kid) then n = n + 1 end end
+			return n
+		end
+		local before = onScreen()
+		for _ = 1, 12 do
+			w:advance(10)
+			eq(onScreen(), before, status .. ": nothing comes up after login")
+		end
+		W.Char().helperSummons = 2
+		for i = 1, 4 do W.Fire("DRIVE_PAID", "Rider " .. i, 5000, 0, nil, true, "t", 5000) end
+		for i = 1, 3 do W.AddTrip({ id = "ride-" .. i, at = r.env.time() + i, driver = "Mia Runner", driverKey = "mia runner", dest = "Orgrimmar", price = 5000 }) end
+		w:advance(120)
+		for _, name in ipairs({ "WuberHelperNudgeCard", "WuberGetHelperCard", "WuberHelperCopyBox" }) do eq(r.env[name], nil, status .. ": " .. name .. " is not made") end
+		eq(#w.errors, 0, table.concat(w.errors, "\n"))
 		T.clean(w)
 	end
 end)
 
-test("helper nudge: retries after 60 s when blocked by raid or window, copy box closes on hide/page/MAYOPEN_CLOSED/Escape, and MayOpen gates other cards", function()
-	-- 1a. Retry loop when UI.MayOpen is true but IsInRaid blocks at 60 s
-	do
-		local w, r, W = setup()
-		local Bird = W.Mod("UI.Bird")
-		r.env.IsInRaid = function() return true end
-		w:advance(65)
-		ok(not (Bird.HelperCard() and H.visible(Bird.HelperCard())), "blocked at 65 s while in raid")
-		r.env.IsInRaid = function() return false end
-		w:advance(5)
-		local c = Bird.HelperCard and Bird.HelperCard()
-		ok(c and H.visible(c), "retries and opens after leaving raid within 600 s window")
-		T.clean(w)
-	end
-
-	-- 1b. Retry loop when Wuber window is open at 60 s + MayOpen gates lower-priority cards
-	do
-		local w, r, W = setup()
-		local Bird = W.Mod("UI.Bird")
-		W.UI.Toggle(true)
-		w:advance(65)
-		ok(not (Bird.HelperCard() and H.visible(Bird.HelperCard())), "blocked at 65 s while window is open")
-		W.UI.Toggle(false)
-		w:advance(5)
-		local c = Bird.HelperCard and Bird.HelperCard()
-		ok(c and H.visible(c), "retries and opens after window closes within 600 s window")
-		-- 2. MayOpen: weekly (rank 9) outranks helperNudge (rank 10), while unlisted/lower-priority cards wait for helperNudge
-		eq(W.UI.MayOpen("weekly"), true, "weekly outranks helperNudge and is not starved")
-		local may, why, who = W.UI.MayOpen("later_card")
-		eq(may, false, "lower-priority card waits while helper nudge card is visible")
-		eq(why, "other", "MayOpen reason is other")
-		eq(who, "helperNudge", "MayOpen identifies helperNudge")
-		T.clean(w)
-	end
-
-	-- 3. Copy box: registered in UISpecialFrames and closes on MAYOPEN_CLOSED, PAGE, and window hide
+test("helper nudge: the copy box closes on hide/page/MAYOPEN_CLOSED/Escape, and its parts say what they do", function()
+	-- registered in UISpecialFrames and closes on MAYOPEN_CLOSED, PAGE, and window hide
 	do
 		local w, r, W = setup()
 		W.UI.Toggle(true)
 		local box = W.UI.ShowHelperCopy()
 		ok(box and H.visible(box), "copy box shown")
+		for _, part in ipairs({ { box.x, "Close" }, { box.edit, "Get Wuber Helper", "Press Ctrl+C to copy, then paste in your browser." } }) do
+			part[1]:GetScript("OnEnter")(part[1])
+			eq(W.Theme.TipOwner(), part[1], "its tip shows")
+			local tip = part[1].wuberTip
+			local function words(x) return type(x) == "function" and x(part[1]) or x end
+			eq(words(tip.title), part[2], "its words") eq(words(tip.text), part[3], "and what it does")
+			part[1]:GetScript("OnLeave")(part[1])
+		end
 		local inSpecial = false
 		for _, name in ipairs(r.env.UISpecialFrames or {}) do
 			if name == "WuberHelperCopyBox" then inSpecial = true end

@@ -49,25 +49,22 @@ test("v24 veil: the aura's colours show on a light and on a dark map", function(
 	local r = T.rider(w, T.TESTCHAR)
 	T.settle(w)
 
-	local AURA = r.W.Mod("UI.Map.Pins").AURA
+	local OnMap = r.W.Mod("UI.Map.Base").OnMap
 	local parchment = { 0.85, 0.76, 0.60 }
 	local sea = { 0.07, 0.13, 0.22 }
-	local arcs = { AURA.violet, AURA.gold, AURA.teal }
-
-	local outlineVsParchment = contrastRatio(AURA.outline, parchment)
+	-- the dark line under the ring, at its strength over the parchment
+	local under = { 0.85 * 0.3, 0.76 * 0.3, 0.60 * 0.3 }
+	local outlineVsParchment = contrastRatio(under, parchment)
 	ok(outlineVsParchment >= 3, "outline vs parchment reaches 3:1 (" .. string.format("%.2f", outlineVsParchment) .. ")")
-
-	local lightHits = 0
-	for i = 1, #arcs do
-		if contrastRatio(arcs[i], AURA.outline) >= 3 then lightHits = lightHits + 1 end
+	-- the ring's line, in every colour the player can choose
+	for _, theme in ipairs(r.W.Theme.THEME_ORDER) do
+		r.W.Theme.ApplyTheme(theme, true)
+		for _, role in ipairs({ "accent", "gold" }) do
+			local line = { OnMap(role) }
+			ok(contrastRatio(line, { 0, 0, 0 }) >= 3, theme .. ", " .. role .. ": 3:1 against the dark line")
+			ok(contrastRatio(line, sea) >= 3, theme .. ", " .. role .. ": 3:1 against the dark sea")
+		end
 	end
-	ok(lightHits >= 2, "at least two arcs reach 3:1 against the outline (" .. lightHits .. ")")
-
-	local darkHits = 0
-	for i = 1, #arcs do
-		if contrastRatio(arcs[i], sea) >= 3 then darkHits = darkHits + 1 end
-	end
-	ok(darkHits >= 2, "at least two arcs reach 3:1 against the dark sea (" .. darkHits .. ")")
 
 	T.clean(w)
 end)
@@ -98,7 +95,8 @@ test("v24 veil: clicking 'Wuber only' shows the veil below the pin with mouse of
 
 	local veilBefore = r.W.Map.Veil()
 	ok(not (veilBefore and H.visible(veilBefore)), "veil is not shown before toggling on")
-	local offR, offG, offB = pill.parts[1]:GetVertexColor()
+	local offR, offG, offB = pill.text:GetTextColor()
+	eq(pill.style, "dark", "the quiet look")
 
 	r:clickOn(r.W.Map.OnlyPill())
 	eq(r.W.db.mapOnly, true, "W.db.mapOnly is saved true")
@@ -114,15 +112,15 @@ test("v24 veil: clicking 'Wuber only' shows the veil below the pin with mouse of
 	eq(#regs, 1, "veil holds one region")
 	eq(regs[1]:GetObjectType(), "Texture", "veil region is a texture")
 
-	local onR, onG, onB = pill.parts[1]:GetVertexColor()
-	ok(onR ~= offR or onG ~= offG or onB ~= offB, "pill changes to active look")
+	eq(pill.style, "violet", "pill changes to active look")
 
 	r:clickOn(r.W.Map.OnlyPill())
 	eq(r.W.db.mapOnly, nil, "clicking again saves nil")
 	eq(fired[#fired], "mapOnly", "SETTINGS fired with mapOnly on toggle off")
 	ok(not H.visible(veil), "clicking again hides the veil")
 
-	local backR, backG, backB = pill.parts[1]:GetVertexColor()
+	eq(pill.style, "dark", "and back")
+	local backR, backG, backB = pill.text:GetTextColor()
 	eq(backR, offR, "pill red returns to inactive look")
 	eq(backG, offG, "pill green returns to inactive look")
 	eq(backB, offB, "pill blue returns to inactive look")

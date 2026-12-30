@@ -1,4 +1,4 @@
--- Wuber 2.4, Simple and Advanced shell: window size, tabs, minimap tooltip, tips, guide and one-time note. Loaded by tests/run.lua with its helper table T.
+-- Wuber 2.4, Simple and Advanced shell: window size, tabs, minimap tooltip, tips and guide. Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
@@ -17,42 +17,32 @@ local function tabButtons(ui)
 	return out
 end
 
-test("v24 simple shell: Mage in Simple hides Drive, splits Ride and Trips evenly, and shows Drive in Advanced", function()
+test("v24 simple shell: a Mage has Ride, Trips and Drive in Simple as in Advanced (3.0.0), a third of the bar each", function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR, { simple = true })
 	T.settle(w)
 	local W = r.W
 	W.db.coach = true
-	-- (2.5.0) the Clickers tab (on by default) switched off: this checks the Drive rule on the bar of a build without it
-	W.db.clickersBoard = false
-	W.Fire("SETTINGS", "clickersBoard")
+	W.Eats.SetOn(false) -- (the Eats tab goes with it: this checks the Drive rule on a bar of three)
 	W.UI.Toggle(true)
 	w:advance(3)
 	local ui = W.UI.state
 	local btns = tabButtons(ui)
-	eq(#r:findText("^Drive$"), 0, "no visible Drive tab in Simple")
+	eq(W.Advanced(), false, "in Simple")
 	ok(btns.Ride:IsVisible() and btns.Trips:IsVisible(), "Ride and Trips visible")
-	ok(not btns.Drive:IsVisible(), "Drive button hidden")
-	ok(math.abs(btns.Ride:GetWidth() - 180) < 0.5, "Ride is half the bar wide")
-	ok(math.abs(btns.Trips:GetWidth() - 180) < 0.5, "Trips is half the bar wide")
-	eq(W.UI.Show("drive"), false, "UI.Show('drive') returns false when hidden")
-	eq(ui.tab, "Ride", "Ride tab stays")
-	eq(W.UI.SelectTab("Drive"), false, "UI.SelectTab('Drive') returns false when hidden")
-	eq(ui.tab, "Ride", "Ride tab still stays")
-
-	W.SetAdvanced(true)
-	w:advance(0.5)
-	ok(#r:findText("^Drive$") > 0 and btns.Drive:IsVisible(), "Drive tab shows in Advanced")
+	ok(#r:findText("^Drive$") > 0 and btns.Drive:IsVisible(), "and Drive")
 	ok(math.abs(btns.Ride:GetWidth() - 120) < 0.5, "Ride is a third wide")
 	ok(math.abs(btns.Trips:GetWidth() - 120) < 0.5, "Trips is a third wide")
 	ok(math.abs(btns.Drive:GetWidth() - 120) < 0.5, "Drive is a third wide")
 
-	eq(W.UI.Show("drive"), true, "UI.Show('drive') succeeds in Advanced")
+	eq(W.UI.Show("drive"), true, "UI.Show('drive') opens it in Simple")
 	eq(ui.tab, "Drive", "on Drive tab")
-	W.SetAdvanced(false)
-	w:advance(0.5)
-	eq(ui.tab, "Ride", "switching to Simple moves off hidden Drive tab to Ride")
-	ok(not btns.Drive:IsVisible(), "Drive tab hidden again")
+	for _, on in ipairs({ true, false }) do
+		W.SetAdvanced(on)
+		w:advance(0.5)
+		eq(ui.tab, "Drive", "switching the mode leaves the player on the tab")
+		ok(btns.Drive:IsVisible(), "and the tab in the bar")
+	end
 	T.clean(w)
 end)
 
@@ -69,7 +59,7 @@ test("v24 simple shell: Warlock in Simple sees the Drive tab", function()
 	T.clean(w)
 end)
 
-test("v24 simple shell: Mage in Simple gets the Drive tab when a crew offer waits", function()
+test("v24 simple shell: a crew offer that comes and goes leaves a Mage's Drive tab alone (3.0.0)", function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR, { simple = true })
 	T.settle(w)
@@ -77,7 +67,7 @@ test("v24 simple shell: Mage in Simple gets the Drive tab when a crew offer wait
 	W.db.coach = true
 	W.UI.Toggle(true)
 	w:advance(3)
-	eq(#r:findText("^Drive$"), 0, "Drive tab hidden before crew offer")
+	ok(#r:findText("^Drive$") > 0, "Drive tab there before the crew offer")
 
 	W.Drive.pendingOffers = W.Drive.pendingOffers or {}
 	local offer = {
@@ -91,15 +81,15 @@ test("v24 simple shell: Mage in Simple gets the Drive tab when a crew offer wait
 	W.Drive.pendingOffers["anita lift"] = offer
 	W.Fire("DRIVE_OFFER", "anita lift", offer)
 	w:advance(0.5)
-	ok(#r:findText("^Drive$") > 0, "Drive tab shows once a crew offer waits")
+	ok(#r:findText("^Drive$") > 0, "while it waits")
 	eq(W.UI.Show("drive"), true, "UI.Show('drive') works while offer waits")
 	eq(W.UI.state.tab, "Drive", "on Drive tab")
 
 	W.Drive.pendingOffers["anita lift"] = nil
 	W.Fire("DRIVE_OFFER", "anita lift")
 	w:advance(0.5)
-	eq(W.UI.state.tab, "Ride", "clearing the offer hides Drive and returns to Ride")
-	eq(#r:findText("^Drive$"), 0, "Drive tab hidden again")
+	eq(W.UI.state.tab, "Drive", "the offer is gone, the player stays on the tab")
+	ok(#r:findText("^Drive$") > 0, "and it stays in the bar")
 	T.clean(w)
 end)
 
@@ -142,14 +132,14 @@ test("v24 simple shell: Simple stays phone-sized without Wide button and preserv
 	T.clean(w)
 end)
 
-test("v24 simple shell: minimap tooltip hides Right-click in Simple and shows it in Advanced", function()
+test("v24 simple shell: the minimap tooltip says what a right-click does, in Simple too (3.0.0: the Drive tab is always there)", function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR, { simple = true })
 	T.settle(w)
 	local btn = r.W.UI.state.minimap
 	local simpleTip = tipOf(r, btn)
 	ok(simpleTip:find("Left-click: open or close. Drag: move.", 1, true) ~= nil, "Simple tooltip has open/close and drag")
-	eq(simpleTip:find("Right-click", 1, true), nil, "Simple tooltip has no Right-click")
+	ok(simpleTip:find("Right-click: sell summons with Wuber", 1, true) ~= nil, "Simple tooltip has Right-click")
 
 	r.W.SetAdvanced(true)
 	local advTip = tipOf(r, btn)
@@ -157,7 +147,7 @@ test("v24 simple shell: minimap tooltip hides Right-click in Simple and shows it
 	T.clean(w)
 end)
 
-test("v24 simple shell: login tips leave out advanced tips in Simple and restore them in Advanced", function()
+test("v24 simple shell: tips leave out advanced tips in Simple and restore them in Advanced", function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR, { simple = true })
 	T.settle(w)
@@ -178,61 +168,27 @@ test("v24 simple shell: login tips leave out advanced tips in Simple and restore
 	T.clean(w)
 end)
 
-test("v24 simple shell: first-open guide in Simple for a Mage says of 4 and never of 5", function()
+test("v24 simple shell: the guide in Simple for a Mage counts all 5 tips, the one at the Drive tab too (3.0.0)", function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR, { simple = true, saved = { Wuber = { coach = false } } })
 	T.settle(w)
 	r.W.UI.Toggle(true)
-	w:advance(5)
-	ok(#r:findText("Tip 1 of 4") > 0, "first guide step says Tip 1 of 4")
-	eq(#r:findText("of 5"), 0, "guide never says of 5")
+	w:advance(3)
+	r.W.UI.ReplayCoach() -- (Help > Replay: since 3.0.0 the guide comes only when it is asked for)
+	w:advance(3)
+	ok(#r:findText("Tip 1 of 5") > 0, "first guide step says Tip 1 of 5")
 	r:clickText("Next")
-	w:advance(0.2)
-	ok(#r:findText("Tip 2 of 4") > 0, "second step says Tip 2 of 4")
+	w:advance(0.3)
+	ok(#r:findText("Tip 2 of 5") > 0, "second step says Tip 2 of 5")
 	r:clickText("Next")
-	w:advance(0.2)
-	ok(#r:findText("Tip 3 of 4") > 0, "third step says Tip 3 of 4")
+	w:advance(0.3)
+	ok(#r:findText("Tip 3 of 5") > 0, "third step says Tip 3 of 5")
 	r:clickText("Next")
-	w:advance(0.2)
-	ok(#r:findText("Tip 4 of 4") > 0, "fourth step says Tip 4 of 4")
+	w:advance(0.3)
+	ok(#r:findText("Tip 4 of 5") > 0, "fourth step says Tip 4 of 5")
+	r:clickText("Next")
+	w:advance(0.3)
+	ok(#r:findText("Tip 5 of 5") > 0, "fifth step says Tip 5 of 5")
 	ok(#r:findText("Got it") > 0, "last step button says Got it")
-	eq(#r:findText("of 5"), 0, "still never says of 5")
 	T.clean(w)
-end)
-
-test("v24 simple shell: simpleNote toast shows once on first open for returning players only", function()
-	local note = "Wuber is simpler now. Everything else is in Settings: Advanced mode."
-	local w1 = T.newWorld()
-	local r1 = T.rider(w1, T.TESTCHAR, { simple = true, saved = { Wuber = { sound = false } } })
-	T.settle(w1)
-	eq(r1.env.WuberDB.simpleNote, true, "simpleNote waiting for returning player")
-	r1.W.UI.Toggle(true)
-	w1:advance(0.5)
-	ok(#r1:findText(note, nil, true) > 0, "returning player sees simpleNote toast on first open")
-	eq(r1.env.WuberDB.simpleNote, nil, "simpleNote cleared after showing")
-	w1:advance(6)
-	r1.W.UI.Toggle(false)
-	w1:advance(1)
-	r1.W.UI.Toggle(true)
-	w1:advance(0.5)
-	eq(#r1:findText(note, nil, true), 0, "no second toast on reopen")
-	T.clean(w1)
-
-	local w2 = T.newWorld()
-	local r2 = T.rider(w2, T.TESTCHAR, { simple = true })
-	T.settle(w2)
-	r2.W.UI.Toggle(true)
-	w2:advance(0.5)
-	eq(#r2:findText(note, nil, true), 0, "new player never sees simpleNote toast")
-	T.clean(w2)
-
-	local w3 = T.newWorld()
-	local r3 = T.rider(w3, T.TESTCHAR, { simple = true, saved = { Wuber = { sound = false } } })
-	T.settle(w3)
-	r3:slash("/wuber advanced")
-	eq(r3.env.WuberDB.simpleNote, nil, "simpleNote cleared when /wuber advanced runs before open")
-	r3.W.UI.Toggle(true)
-	w3:advance(0.5)
-	eq(#r3:findText(note, nil, true), 0, "no toast after /wuber advanced before opening")
-	T.clean(w3)
 end)

@@ -145,7 +145,7 @@ return function(Hunt)
 			if b and ctx:visible(b) then
 				ctx.me:clickOn(b)
 				ctx:advance(0.6)
-				ctx:note("close the What's new card (Got it / Not now)")
+				ctx:note("close the card in the way")
 			else
 				break
 			end
@@ -301,7 +301,7 @@ return function(Hunt)
 			local s = openHome(ctx)
 			ctx:advance(21)
 			s = openHome(ctx)
-			local ping = s.empty and s.empty.ping
+			local ping = s.parts.more and s.parts.more.list:Row("ping")
 			if not (ping and ctx:visible(ping)) then ctx:na("Ping drivers is not shown on the empty screen") end
 			ctx.me:clickOn(ping)
 			ctx:advance(0.6)
@@ -330,7 +330,7 @@ return function(Hunt)
 		when = function(sit) return riderish(sit) end,
 		check = function(ctx)
 			local s = openHome(ctx)
-			local why = s.empty and s.empty.why
+			local why = s.parts.more and s.parts.more.list:Row("why")
 			if not (why and ctx:visible(why)) then ctx:na("Why? link is not shown") end
 			ctx.me:clickOn(why)
 			ctx:advance(0.8)
@@ -354,7 +354,7 @@ return function(Hunt)
 		check = function(ctx)
 			local s = openHome(ctx)
 			if not (ctx.W.Drive and ctx.W.Drive.IsOpen()) then ctx:na("not open as a driver") end
-			local oc = s.ownChip
+			local oc = s.parts.own
 			if not (oc and ctx:visible(oc)) then
 				ctx:fail("You are open as a driver with another driver online and Home shows no status chip for you.", joined(ctx))
 			end
@@ -466,12 +466,12 @@ return function(Hunt)
 		end,
 	}
 
-	-- 9. Right-click card menu only in Advanced mode
+	-- 9. Right-click card menu, for everybody (3.0.0)
 	Hunt.promise{
 		id = "b4home.right_click_menu_advanced_only",
 		area = "Home",
-		text = "Right-clicking a driver's row opens the Favourite / Hide this driver menu in Advanced mode, and does not open it in Simple mode.",
-		source = "docs/PLAYER-GUIDE.md:34,75; Wuber/UI/Rider/Cards.lua:292 (Right-click to favourite or hide.)",
+		text = "Right-clicking a driver's row opens the Favourite / Block driver menu, in Simple mode too.",
+		source = "docs/PLAYER-GUIDE.md:34,75; Wuber/UI/Rider/Cards.lua:292 (Right-click to favourite or block.)",
 		kind = "scenario",
 		when = function(sit) return riderish(sit) and is(sit, "net", { one = true, many = true }) and is(sit, "role", "rider") end,
 		check = function(ctx)
@@ -483,9 +483,10 @@ return function(Hunt)
 			ctx.me:clickOn(list[1].card, "RightButton")
 			ctx:advance(0.6)
 			ctx:note("right-click driver row in Simple mode")
-			if has(ctx, "Hide this driver") then
-				ctx:fail("In Simple mode, right-clicking a driver row opens the Hide this driver menu.", joined(ctx))
+			if not has(ctx, "Block driver") then
+				ctx:fail("In Simple mode, right-clicking a driver row does not open the Favourite / Block driver menu.", joined(ctx))
 			end
+			ctx.me:clickOn(list[1].card, "RightButton")
 			setAdvanced(ctx, true)
 			list = cards(ctx)
 			if not list[1] then ctx:na("no driver row after switching to Advanced") end
@@ -493,8 +494,8 @@ return function(Hunt)
 			ctx.me:clickOn(list[1].card, "RightButton")
 			ctx:advance(0.6)
 			ctx:note("right-click driver row in Advanced mode")
-			if not has(ctx, "Hide this driver") then
-				ctx:fail("In Advanced mode, right-clicking a driver row does not open the Favourite / Hide this driver menu.", joined(ctx))
+			if not has(ctx, "Block driver") then
+				ctx:fail("In Advanced mode, right-clicking a driver row does not open the Favourite / Block driver menu.", joined(ctx))
 			end
 		end,
 	}
@@ -503,7 +504,7 @@ return function(Hunt)
 	Hunt.promise{
 		id = "b4home.raid_card_request_and_cancel",
 		area = "Home",
-		text = "When your raid runs raid summons, Home shows the raid card and Request a summon; clicking it puts you on the summon list and offers Cancel request, which removes you.",
+		text = "When your raid runs raid summons, Home shows the raid card and Summon me; clicking it puts you on the summon list and offers Cancel request, which removes you.",
 		source = "docs/PLAYER-GUIDE.md:36; Wuber/UI/Rider/Home.lua:245,944",
 		kind = "scenario",
 		needs = { group = "raid", role = "rider" },
@@ -531,17 +532,17 @@ return function(Hunt)
 			if not ok then ctx:cannot("raid Warlock could not start raid summons: " .. tostring(why)) end
 			ctx:advance(6)
 			local s = openHome(ctx)
-			if not (s.raidCard and ctx:visible(s.raidCard)) then
+			if not (s.parts.raid and ctx:visible(s.parts.raid)) then
 				ctx:fail("Your raid is running raid summons and Home shows no raid card.", joined(ctx))
 			end
-			if not (s.main and ctx:visible(s.main) and has(ctx, "Request a summon")) then
-				ctx:fail("Your raid is running raid summons and Home does not offer Request a summon.", joined(ctx))
+			if not (s.main and ctx:visible(s.main) and has(ctx, "Summon me")) then
+				ctx:fail("Your raid is running raid summons and Home does not offer Summon me.", joined(ctx))
 			end
 			ctx.me:clickOn(s.main)
 			ctx:advance(8)
-			ctx:note("click Request a summon")
+			ctx:note("click Summon me")
 			if not has(ctx, "Cancel request") then
-				ctx:fail("You click Request a summon and the raid card does not offer Cancel request.", joined(ctx))
+				ctx:fail("You click Summon me and the raid card does not offer Cancel request.", joined(ctx))
 			end
 			ctx.me:clickText("Cancel request")
 			ctx:advance(8)
@@ -557,7 +558,7 @@ return function(Hunt)
 		id = "b4home.bounty_custom_amount_pins",
 		area = "Home",
 		text = "In Advanced mode, searching a town nobody summons to lets you choose Custom, type an amount like 60s, and pin a bounty for 60s.",
-		source = "Wuber/UI/Rider/Home.lua:389 (Type an amount like 60s or 1g 20s, then press Enter.)",
+		source = "Wuber/UI/Rider/Home.lua:389 (Type an amount like 1g 20s or 3g, then press Enter.)",
 		kind = "scenario",
 		when = function(sit) return riderish(sit) and is(sit, "net", { none = true, one = true, many = true }) and is(sit, "role", "rider") end,
 		check = function(ctx)
@@ -573,21 +574,21 @@ return function(Hunt)
 			ctx.me:clickOn(customBtn)
 			ctx:advance(0.4)
 			ctx:note("click Custom")
-			local bb = s.empty and s.empty.bounty
+			local bb = s.bounty
 			if not (bb and bb.custom and bb.custom.edit and ctx:visible(bb.custom.edit)) then
 				ctx:fail("You click Custom on the bounty card and no amount input box appears.", joined(ctx))
 			end
 			ctx.me:type(bb.custom.edit, "60s")
 			ctx:advance(0.6)
 			ctx:note("type 60s in custom bounty box")
-			if not has(ctx, "Pin 60s") then
-				ctx:fail("You type 60s in Custom and the button does not update to Pin 60s.", joined(ctx))
+			if not has(ctx, "Ask for a summon \194\183 60s") then
+				ctx:fail("You type 60s in Custom and the button does not update to Ask for a summon \194\183 60s.", joined(ctx))
 			end
-			ctx.me:clickText("Pin 60s")
+			ctx.me:clickText("Ask for a summon \194\183 60s")
 			ctx:advance(1)
-			ctx:note("click Pin 60s")
-			if not hasPat(ctx, "Your bounty: 60s for " .. town) then
-				ctx:fail("You pin a 60s custom bounty for " .. town .. " and Home does not show Your bounty: 60s for " .. town .. ".", joined(ctx))
+			ctx:note("click Ask for a summon, 60s")
+			if not hasPat(ctx, "You asked for " .. town .. " \194\183 60s") then
+				ctx:fail("You pin a 60s custom bounty for " .. town .. " and Home does not show You asked for " .. town .. " \194\183 60s.", joined(ctx))
 			end
 		end,
 	}
@@ -606,7 +607,7 @@ return function(Hunt)
 			setAdvanced(ctx, false)
 			search(ctx, town)
 			for _, t in ipairs(ctx:texts()) do
-				if t:match("^Pin %d") or t == "Pin a bounty so drivers see you want it:" then
+				if t:match("^Ask for a summon") or t == "Nobody goes there yet. Drivers see what you'd like to pay." then
 					ctx:fail("In Simple mode, searching a town nobody summons to still shows the bounty pinning card.", joined(ctx))
 				end
 			end
@@ -667,10 +668,10 @@ return function(Hunt)
 			ctx.W.UI.Refresh(true)
 			ctx:advance(0.6)
 			ctx:note("set driver rank 10, busy queue 2, group full")
-			if not (c.rankChip and ctx:visible(c.rankChip)) then
+			if not (c.medal and ctx:visible(c.medal)) then
 				ctx:fail("A driver with 10 verified summons shows no rank badge on their row.", joined(ctx))
 			end
-			local tip = hoverTip(ctx, c.rankChip)
+			local tip = hoverTip(ctx, c)
 			if not tip:find("Cabbie", 1, true) then
 				ctx:fail(("A driver with 10 verified summons shows '%s' instead of Cabbie."):format(tip), joined(ctx))
 			end

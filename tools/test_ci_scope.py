@@ -37,7 +37,7 @@ class Docs(unittest.TestCase):
 class Layout(unittest.TestCase):
     def test_paths_that_always_need_it(self):
         for p in ("Wuber/UI/Rider/Trips.lua", "Wuber/Theme/Theme.lua", "Wuber/Locales/deDE.lua", "Wuber/Media/a.tga",
-                  "Wuber/FX/Effects.lua", "Wuber/Wuber.toc", "Wuber/Bindings.xml", "Wuber/Core/Words.lua",
+                  "Wuber/FX/Effects.lua", "Wuber/Features/TeaTime/Feature.lua", "Wuber/Features/TeaTime/Tea.lua", "Wuber/Wuber.toc", "Wuber/Bindings.xml", "Wuber/Core/Words.lua",
                   "lab/WuberLab/AutoLayout.lua", "lab/WuberLab/Photo.lua", "tests/layout/run.lua", "tests/lib/fakes8.lua",
                   "tests/harness.lua", "tests/fixtures/probe/game-a.lua", "tests/locale/fit_known.lua",
                   "tools/layout-check.lua", "tools/preview/fontmetrics.lua", "tools/ci-scope.py",
@@ -48,6 +48,11 @@ class Layout(unittest.TestCase):
         for p in ("tools/ci-shard.sh", "tools/release.sh", "tests/net/a_test.lua", "tests/fixtures/test-times.txt",
                   ".github/workflows/ci.yml", "README.md", "Wuber/Net/Rings.lua"):
             self.assertFalse(layout([p]), p)
+
+    def test_a_features_own_test_does_not(self):
+        p = "Wuber/Features/TeaTime/tests/tea_test.lua"
+        self.assertFalse(layout([p], before=None, after='f:SetPoint("TOP")', lines=['say("clickers offline")']))
+        self.assertTrue(layout([p, "Wuber/Features/TeaTime/Tea.lua"]))
 
     def test_addon_logic_files(self):
         p = ["Wuber/Drive/Rank.lua"]

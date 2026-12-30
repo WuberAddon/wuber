@@ -116,7 +116,6 @@ test("mutation queue: when a party must become a raid the driver is told once, i
 	T.settle(w)
 	a.env.CONVERT_TO_RAID = "Make this a raid group?"
 	ok(a.W.Drive.SetOpen(true), "driver opens")
-	a.W.Drive.opts().oneAtATime = false
 	a.W.Drive.opts().maxGroup = 10
 	w:advance(3)
 	for _, n in ipairs(names) do w:botWhisper(n, a, "summon pls") end
@@ -141,7 +140,6 @@ test("mutation queue: a game that gives the raid question no wording still gets 
 	w:advance(2)
 	a.env.CONVERT_TO_RAID = ""
 	ok(a.W.Drive.SetOpen(true), "driver opens")
-	a.W.Drive.opts().oneAtATime = false
 	a.W.Drive.opts().maxGroup = 10
 	w:advance(3)
 	w:botWhisper(DAN, a, "summon pls")
@@ -166,10 +164,11 @@ test("mutation queue: a helper who leads the group hands the lead to the captain
 	T.settle(w)
 	b.W.Drive.char().crew = { T.ANA, T.CAL }
 	b.W.Drive.char().captain = T.CAL
+	-- (3.0.0: a captain who does not know a member tells them so, so Cal has both before they meet)
+	c.W.Drive.char().crew = { { name = T.ANA, role = "lock", app = true }, { name = T.BEA, role = "helper", app = true } }
 	w:group({ T.BEA, T.ANA, T.CAL })
 	w:advance(2)
 	a.W.Drive.char().captain = T.CAL
-	c.W.Drive.char().crew = { { name = T.ANA, role = "lock", app = true }, { name = T.BEA, role = "helper", app = true } }
 	ok(c.W.Drive.SetOpen(true), "the captain's window is open")
 	ok(a.W.Drive.SetOpen(true), "so is the other Warlock's")
 	w:advance(4)

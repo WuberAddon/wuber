@@ -47,9 +47,10 @@ test("r28 REC-04: removed from the group with the summon box up, the ride does n
 	T.clean(w)
 end)
 
-test("r28 REC-04: declining the summon box while still in the group goes back to waiting in the group", function()
+test("r28 REC-04: the summon box runs out while still in the group: back to waiting in the group", function()
 	local w, d, r = boxUp()
-	r.env.C_SummonInfo.CancelSummon()
+	w:advance(119)
+	r.env.C_SummonInfo.CancelSummon() -- (the game's box does this itself at its end; a click on Decline: tests/nopay)
 	r:fire("CANCEL_SUMMON")
 	w:advance(1)
 	eq(T.rideState(r), "ingroup", "back to waiting in the group")

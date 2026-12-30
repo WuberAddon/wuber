@@ -22,30 +22,39 @@ test("quick words 1 (C5): network offline message tells player what to do", func
 	T.clean(w)
 end)
 
-test("quick words 2 (C7): wizard Skip for now tip says what skipping does", function()
+test("quick words 2 (C7): the setup's big button and its way back say what they do", function()
 	local w = T.newWorld()
 	local d = T.driver(w, T.ANITA, { spot = "Ratchet" })
+	for _, n in ipairs({ "Mia Mage", "Wim Mage" }) do w:addBot(n, { spot = "Ratchet", class = "MAGE" }) end
 	T.settle(w)
 	T.openDrive(d)
 	d.W.Driver.ShowScreen("wizard")
 	w:advance(1)
 	local wz = d.W.Driver.ui.subs.wizard
-	ok(wz and wz.skip, "wizard has skip button")
-	-- hover Skip for now
-	local onEnter = wz.skip:GetScript("OnEnter")
-	ok(type(onEnter) == "function", "skip has OnEnter tip hook")
-	if onEnter then onEnter(wz.skip) end
-	ok(hasVisible(d, "Skip this. You can set it up later on the Drive tab."), "Skip tip explains what skipping does")
-	eq(wz.next.wuberTip.text(), "The next step.", "Next button tip still says The next step.")
+	local function hover(b)
+		local onEnter = b:GetScript("OnEnter")
+		ok(type(onEnter) == "function", "it has an OnEnter tip hook")
+		onEnter(b)
+	end
+	hover(wz.main)
+	ok(hasVisible(d, "Fills in /invite: type their name and press Enter."), "Invite a friend: what it does")
+	w:group({ T.ANITA, "Mia Mage", "Wim Mage" })
+	w:advance(1)
+	hover(wz.main)
+	ok(hasVisible(d, "Everybody listed here is your clicker: they click the portal and never pay. Then you're open for riders."), "Start: who helps, and what comes then")
+	hover(wz.back)
+	ok(hasVisible(d, "Back to your driver console."), "the way back")
 	T.clean(w)
 end)
 
-test("quick words 3 (C8): first-ride Pay when you land tip says driver opens trade and fare goes in gold box", function()
+test("quick words 3 (C8): first-ride Pay when you land tip says driver opens trade and the gold goes in", function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR)
 	T.settle(w)
 	local UI = r.W.UI
 	UI.Toggle(true)
+	w:advance(3)
+	UI.ReplayCoach() -- (Help > Replay: since 3.0.0 the guide comes only when it is asked for)
 	for _ = 1, 400 do
 		if UI.state.coach and UI.state.coaching then break end
 		w:advance(0.05)
@@ -55,8 +64,8 @@ test("quick words 3 (C8): first-ride Pay when you land tip says driver opens tra
 	w:advance(0.5)
 	local b = UI.state.coach
 	ok(b and b:IsShown(), "coach step 3 is shown")
-	eq(b.title:GetText(), "Pay when you land", "step 3 title")
-	eq(b.text:GetText(), "Nothing up front. After the summon your driver opens a trade. Type the fare in the gold box and click Trade.", "step 3 body")
+	eq(b.text:GetText(), "Pay when you land", "step 3 title")
+	eq(b.line:GetText(), "Your driver opens a trade. Put the gold in. Click Trade.", "step 3 body")
 	T.clean(w)
 end)
 

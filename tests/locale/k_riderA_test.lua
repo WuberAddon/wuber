@@ -9,17 +9,16 @@ local KEYS = {
 	-- SeaRoute
 	"continues by zeppelin", "continues by boat",
 	-- Pay
-	"Raincheck covers %s · type %s", "Raincheck covers %s · nothing to pay",
 	-- Confirm
-	"Your first ride with %s", "Summon to %s", "Request summon · %s", "Trade %s after you arrive",
-	"Bring %d friends", "Waiting for %s to accept...", "%s ride with %s",
+	"Your first ride with %s", "Summon to %s", "Summon me · %s", "Pay %s when you land",
+	"Bring %d clickers", "Waiting for %s to accept...", "%s ride with %s",
 	-- Ride
 	"%s accepted", "A group invite is on its way shortly.", "Accept the invite when it comes. You'll be summoned to %s.",
 	"Click Accept invite below to join %s's group.", "%s invited you", "Your portal to %s is coming.", "Welcome to %s.",
 	"Put %s in the trade window and click Trade.", "Summoned by %s.", "Summoned by %s", "%d%% tip",
 	"Not %s - check before accepting", "Don't pay this trade: pay %s.", "You're %s in line", "about %d min",
 	"Wuber accepted %s's invite for you.", "%s fare", "Waiting for %s to trade", "Joining %s's group...", "Your first ride with %s",
-	"Summon is about %s faster", "Net %s vs flying", "Summon about %d min.", "Fly about %d min.", "%s summons you to %s.", "Bring %d friend to click the portal.",
+	"Summon is about %s faster", "Net %s vs flying", "Flying is %s cheaper, about %s slower", "Summon about %d min.", "Fly about %d min.", "%s summons you to %s.", "Bring %d friend to click the portal.",
 }
 
 local function packSource()
@@ -54,23 +53,17 @@ local function arrowLabel(r, kind)
 	return SR.Arrow(sp, 100).label
 end
 
-local RAIN = { voucher = "v1", voucherCover = 4000, voucherTaken = true, fare = 5000, price = 1000 }
-local RAIN0 = { voucher = "v1", voucherCover = 5000, voucherTaken = true, fare = 5000, price = 0 }
 
-test("locale k riderA: the sea arrow, the raincheck line and the trade strip words (SeaRoute, Pay)", function()
+test("locale k riderA: the sea arrow and the trade strip words (SeaRoute, Pay)", function()
 	local w = T.newWorld()
 	local en = client(w, false)
 	eq(arrowLabel(en, "zeppelin"), "continues by zeppelin", "English zeppelin arrow")
 	eq(arrowLabel(en, "boat"), "continues by boat", "English boat arrow")
-	eq(en.W.UI.RaincheckLine(RAIN), "Raincheck covers " .. en.W.Money(4000) .. " · type " .. en.W.Money(1000), "English raincheck line")
-	eq(en.W.UI.RaincheckLine(RAIN0), "Raincheck covers " .. en.W.Money(5000) .. " · nothing to pay", "English raincheck line, nothing to pay")
 	T.clean(w)
 	local w2 = T.newWorld()
 	local de = client(w2, true)
 	eq(arrowLabel(de, "zeppelin"), "[de] continues by zeppelin", "German zeppelin arrow")
 	eq(arrowLabel(de, "boat"), "[de] continues by boat", "German boat arrow")
-	eq(de.W.UI.RaincheckLine(RAIN), "[de] Raincheck covers " .. de.W.Money(4000) .. " · type " .. de.W.Money(1000), "German raincheck line")
-	eq(de.W.UI.RaincheckLine(RAIN0), "[de] Raincheck covers " .. de.W.Money(5000) .. " · nothing to pay", "German raincheck line, nothing to pay")
 	T.clean(w2)
 end)
 
@@ -111,9 +104,7 @@ test("locale k riderA: the Ride screen's sentences (accepted, invited, summoning
 	end
 	both("accepted", "Mia accepted")
 	both("accepted", "A group invite is on its way shortly.")
-	both("accepted", "Accept the invite when it comes. You'll be summoned to Undercity.")
 	both("invited", "Mia invited you")
-	both("invited", "Wuber accepted Mia's invite for you.")
 	both("invited", "Joining Mia's group...")
 	both("summoning", "Your portal to Undercity is coming.")
 	both("arrived", "Welcome to Undercity.")
@@ -124,14 +115,16 @@ local function confirmTexts(lang)
 	local w = T.newWorld()
 	local d = T.driver(w)
 	T.settle(w)
-	T.goOnline(d, { price = 5000 })
+	T.goOnline(d, { price = 10000 })
 	local r = client(w, lang)
 	r.W.UI.Toggle(true)
 	w:advance(3)
 	r.W.UI.Show("home")
 	w:advance(2)
 	T.openConfirm(r, "anita lift")
-	local text = seen(r)
+	local card = r.W.UI.state.screens.confirm.card
+	local tip = card.wuberTip and card.wuberTip.text -- (3.0.0: beside the flight "About this driver" has no room: its words are here)
+	local text = seen(r) .. " | " .. tostring(type(tip) == "function" and tip(card) or tip)
 	T.clean(w)
 	return text
 end
@@ -144,11 +137,10 @@ test("locale k riderA: the booking card (Confirm) reads the sentences in the cli
 		ok(de:find("[de] " .. (deText or text), 1, true), "German: " .. (deText or text) .. " (" .. de .. ")")
 	end
 	both("Summon to Ratchet")
-	both("Bring 2 friends")
-	both("Trade 50s after you arrive")
-	both("Request summon · 50s")
+	both("Bring 2 clickers")
+	both("Pay 1g when you land")
+	both("Summon me · 1g")
 	both("Your first ride with Anita")
-	both("Summon is about 3 min faster")
-	ok(en:find("Net |cfff9c53e47s 80c|r vs flying", 1, true), "English: the net line (" .. en .. ")")
-	ok(de:find("[de] Net |cfff9c53e47s 80c|r vs flying", 1, true), "German: the net line (" .. de .. ")")
+	both("Flying is ")
+	ok(en:find("Flying is |cfff9c53e97s 80c|r cheaper, about 3 min slower", 1, true) or en:find("Flying is 97s 80c cheaper, about 3 min slower", 1, true), "English: the verdict (" .. en .. ")")
 end)

@@ -263,8 +263,6 @@ return function(Hunt)
 				end
 			end
 			try("the badlands")
-			local one = DR.opts and DR.opts().oneAtATime
-			if one then ctx:na("one rider at a time is on: the first buyer was invited, a second buyer rightly waits in the queue behind them") end
 			try("the crossroads")
 			ctx:reload()
 			ctx:advance(6)

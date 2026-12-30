@@ -1,10 +1,9 @@
--- 2.9.25: three things a driver's own set-up got wrong.
+-- 2.9.25: two things a driver's own set-up got wrong.
 --  1. A place name of the driver's own with the real place under "Also called": every ride booked through Wuber was refused.
---  2. A crew Warlock who learned to summon after joining never came onto the list of who summons.
---  3. The EU's RP-PvP servers were not built in, and one server had a type its players do not agree on.
+--  2. The EU's RP-PvP servers were not built in, and one server had a type its players do not agree on.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
-local test, eq, ok, H = T.test, T.eq, T.ok, T.H
+local test, eq, ok = T.test, T.eq, T.ok
 local function key(n) return (n:lower():gsub("[%s%-]+", " ")) end
 local BEA, MIA, PIA, DAN = "Bea Jones", "Mia Stone", "Pia Rose", "Dan Miller"
 
@@ -84,73 +83,6 @@ test("own names 2925: away from the place in 'Also called', a request for it is 
 	T.clean(w)
 end)
 
--- Ana (captain) and Bea, a crew Warlock; Bea starts as opts.bea says
-local ANA = "Ana Smith"
-local function pair(opts)
-	local w = H.NewWorld({})
-	w.helperEvents = false
-	local function saved(me, other)
-		return { Wuber = { chars = { [key(me)] = { crew = { { name = other, role = "lock", app = true } }, captain = me == ANA and "" or ANA,
-			wizard = true, summoners = me == ANA and opts.chosen or nil } }, drive = me == ANA and opts.saved and { opts = { takeTurns = true } } or nil } }
-	end
-	local ana = w:addClient(ANA, { spot = "Undercity", class = "WARLOCK", shards = 5, saved = saved(ANA, BEA) })
-	local bea = w:addClient(BEA, { spot = "Undercity", class = "WARLOCK", shards = 12, level = opts.level, knowsRitual = opts.knows, saved = saved(BEA, ANA) })
-	w:group({ ANA, BEA })
-	w:advance(3)
-	ana.W.Drive.SetOpen(true)
-	if opts.turns ~= false then ana.W.Drive.SetOpt("takeTurns", true) end
-	w:advance(3)
-	return w, ana, bea
-end
-local function learns(w, bea)
-	w:player(BEA).level, w:player(BEA).knowsRitual = 20, true
-	bea:fire("SPELLS_CHANGED")
-	w:advance(6)
-	bea.W.Drive.Hello()
-	w:advance(3)
-end
-local function order(c) return table.concat(c.W.Drive.CastOrder(), ",") end
-
-test("own names 2925: a crew Warlock who learns to summon joins the list in use, and Take turns reaches them", function()
-	local w, ana, bea = pair({ chosen = { ANA }, level = 19, knows = false })
-	eq(order(ana), key(ANA), "too low: a clicker")
-	learns(w, bea)
-	eq(#ana.W.Char().summoners, 2)
-	eq(order(ana), key(BEA) .. "," .. key(ANA), "most Soul Shards first")
-	eq(order(bea), order(ana), "the same on both windows")
-	ana.W.Drive.RemoveSummoner(BEA)
-	learns(w, bea)
-	eq(#ana.W.Char().summoners, 1, "taken off by hand: stays off")
-	T.clean(w)
-end)
-
-test("own names 2925: with no list in use none is made, and a Warlock left unticked stays off it", function()
-	local w, ana, bea = pair({ level = 19, knows = false })
-	learns(w, bea)
-	eq(#ana.W.Char().summoners, 0, "no list")
-	eq(order(ana), key(BEA) .. "," .. key(ANA))
-	T.clean(w)
-	w, ana, bea = pair({ chosen = { ANA }, level = 60, knows = true, turns = false })
-	learns(w, bea)
-	eq(#ana.W.Char().summoners, 1, "the driver's choice")
-	T.clean(w)
-end)
-
-test("own names 2925: Take turns with only the captain on the list brings in the crew's other Warlock, at the click and after a login", function()
-	local w, ana, bea = pair({ chosen = { ANA }, level = 60, knows = true })
-	eq(order(ana), key(BEA) .. "," .. key(ANA), "at the click")
-	eq(order(bea), order(ana), "the same on both windows")
-	ana.W.Drive.RemoveSummoner(BEA)
-	bea.W.Drive.Hello()
-	w:advance(3)
-	eq(order(ana), key(ANA), "taken off by hand: stays off")
-	T.clean(w)
-	w, ana, bea = pair({ chosen = { ANA }, level = 60, knows = true, saved = true, turns = false })
-	eq(order(ana), key(BEA) .. "," .. key(ANA), "switched on before this login")
-	eq(order(bea), order(ana))
-	T.clean(w)
-end)
-
 -- a client on server `id` whose game names no realm; saved: its saved settings
 local function on(id, saved)
 	local w = T.newWorld({ seed = 1, realm = "" })
@@ -219,66 +151,6 @@ test("own names 2925: a zone no list knows by its name here is served as it is, 
 		dan.W.RequestRide(key(BEA))
 		w:advance(5)
 		eq(rowState(bea), "joined", "booked at " .. o[1])
-		T.clean(w)
-	end
-end)
-
-test("own names 2925: Take turns waits for nobody whose window is not in this crew", function()
-	local w = H.NewWorld({})
-	w.helperEvents = false
-	local ana = w:addClient(ANA, { spot = "Undercity", class = "WARLOCK", shards = 5, saved = { Wuber = { chars = { [key(ANA)] = { captain = "", wizard = true,
-		crew = { { name = BEA, role = "lock", app = true } }, summoners = { ANA } } }, drive = { opts = { takeTurns = true } } } } })
-	local bea = w:addClient(BEA, { spot = "Undercity", class = "WARLOCK", shards = 12, saved = { Wuber = { chars = { [key(BEA)] = { wizard = true } } } } })
-	w:addBot("Bob Reed", { spot = "Undercity", class = "MAGE" })
-	w:group({ "Bob Reed", ANA, BEA })
-	w:advance(5)
-	bea.W.Drive.Hello()
-	w:advance(15)
-	ana.W.Drive.SetOpt("takeTurns", false)
-	ana.W.Drive.SetOpt("takeTurns", true)
-	ok(ana.W.Drive.NotLinked(key(BEA)), "her window is in no crew of Ana's")
-	eq(#ana.W.Char().summoners, 1, "not on the list")
-	eq(order(ana), key(ANA))
-	T.clean(w)
-end)
-
-test("own names 2925: a Warlock taken off the list stays off it when they leave the group and come back", function()
-	local w, ana, bea = pair({ chosen = { ANA } })
-	eq(#ana.W.Char().summoners, 2, "added by Take turns")
-	ana.W.Drive.RemoveSummoner(BEA)
-	w:leave(BEA)
-	w:advance(5)
-	w:join(w:player(ANA), w:player(BEA))
-	w:advance(30)
-	bea.W.Drive.Hello()
-	w:advance(3)
-	eq(#ana.W.Char().summoners, 1, "stays off")
-	T.clean(w)
-end)
-
-test("own names 2925: a list picked by hand, or cleared, stays as it is when another crew Warlock comes", function()
-	local CEE = "Cee Hall"
-	for _, pick in ipairs({ {}, { BEA }, { ANA, BEA } }) do
-		local w = H.NewWorld({})
-		w.helperEvents = false
-		local function client(me, shards)
-			local crew = {}
-			for _, n in ipairs({ ANA, BEA, CEE }) do if n ~= me then crew[#crew + 1] = { name = n, role = "lock", app = true } end end
-			return w:addClient(me, { spot = "Undercity", class = "WARLOCK", shards = shards, saved = { Wuber = { chars = { [key(me)] = { crew = crew,
-				captain = me == ANA and "" or ANA, wizard = true, summoners = me == ANA and { ANA } or nil } }, drive = me == ANA and { opts = { takeTurns = true } } or nil } } })
-		end
-		local ana = client(ANA, 5)
-		client(BEA, 12)
-		w:group({ ANA, BEA })
-		w:advance(5)
-		eq(#ana.W.Char().summoners, 2, "Bea was added")
-		ana.W.Drive.SetSummoners(pick)
-		w:advance(1)
-		client(CEE, 9)
-		w:join(w:player(ANA), w:player(CEE))
-		w:advance(20)
-		ok(ana.W.Drive.peers[key(CEE)] ~= nil, "Cee is heard")
-		eq(#ana.W.Char().summoners, #pick, "as picked")
 		T.clean(w)
 	end
 end)

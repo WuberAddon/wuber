@@ -74,16 +74,21 @@ test("d3 p: a Help paragraph is as tall as its lines: n x drawn size + (n - 1) x
 	ok(multi >= 1, "at least one paragraph wraps, so the line gap is covered")
 end)
 
-test("d3 p: a Demand row's detail line is 4 under the place's line, not a gap of about 10", function()
+test("d3 p: a Demand row's lines follow each other closely, not with a gap of about 10", function()
 	local _, a, _, D, Th = world()
 	local card = D.DemandCard(a.env.UIParent, 320)
 	local t0 = os.time()
 	a.W.Bounty.Demand = function() return { { place = "Gadgetzan", riders = 3, low = 5000, high = 10000, newest = t0 - 120 } } end
 	card:Update()
 	local row = card.rows[1]
-	local _, _, _, _, py = row.place:GetPoint(1)
-	local _, _, _, _, sy = row.sub:GetPoint(1)
-	local gap = (py - sy) - Th.DrawnSize("body") - Th.Spacing("body")
-	ok(gap <= 4 + 4, "the second line starts " .. (py - sy) .. " under the first one's top: " .. gap .. " px of air beyond the line's own box")
+	local function under(fs, size, next, what)
+		local _, _, _, _, y = fs:GetPoint(1)
+		local _, _, _, _, below = next:GetPoint(1)
+		local gap = (y - below) - Th.DrawnSize(size) - Th.Spacing(size)
+		ok(gap <= 4 + 4, what .. " starts " .. (y - below) .. " under the top of the line over it: " .. gap .. " px of air beyond that line's own box")
+	end
+	under(row.place, "body", row.asks, "how many ask")
+	under(row.asks, "sub", row.rest, "the detail line")
+	local _, _, _, _, sy = row.rest:GetPoint(1)
 	ok(-sy + Th.DrawnSize("caption") + 4 <= row:GetHeight(), "and the row is tall enough for it")
 end)

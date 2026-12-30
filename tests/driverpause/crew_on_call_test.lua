@@ -1,7 +1,7 @@
 -- (2.6.2) "Open with my crew on call" (DR.Opt("crewOnCall"), off by default): a driver whose clickers are
 -- friends nearby can open without two clickers in the group. Riders see the driver as busy ("crew on call: a short
 -- extra wait"), never open; summons are held until two clickers are in the group; the Drive screen names whom to
--- invite; the Clickers board ask stays allowed; Last ride still wins; CFG field 13 carries "2" (or "3" with
+-- invite; Last ride still wins; CFG field 13 carries "2" (or "3" with
 -- clickersOffline) so 2.5.1-2.6.1 crew windows read it as off.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
@@ -38,6 +38,19 @@ end
 local function hasText(a, want)
 	for t in pairs(H.drawnTextSet(a)) do
 		if type(t) == "string" and t:find(want, 1, true) then return true end
+	end
+	return false
+end
+
+-- (3.0.0) a driver's row says "Busy" where the long words find no room, and its tooltip has them whole
+local function rowSays(a, want)
+	if hasText(a, want) then return true end
+	for _, f in ipairs(a.frames) do
+		local t = f.wuberTip
+		if type(t) == "table" and H.visible(f) and hasText(a, "Busy") then
+			local text = type(t.text) == "function" and t.text(f) or t.text
+			if type(text) == "string" and text:find(want, 1, true) then return true end
+		end
 	end
 	return false
 end
@@ -81,7 +94,7 @@ test("crew on call 1: off by default, requires two saved crew, and toggles when 
 	if sw then
 		local row = sw.row or sw:GetParent()
 		eq(row.label:GetText(), LABEL, "the row's words")
-		eq(sw.disabled, false, "enabled with two saved crew")
+		eq(sw.inactive or false, false, "enabled with two saved crew") -- (3.0.0: a switch that can't be used is inactive, and says why)
 		eq(DR.Opt("crewOnCall"), true, "the click turned it on")
 		eq(sw.on, true, "the switch shows on")
 		a:clickOn(sw)
@@ -97,7 +110,7 @@ test("crew on call 2: fewer than two saved crew: row is greyed with tip and Open
 	local sw = openSettingsRow(w, a)
 	ok(sw ~= nil, "the setting is in the Driving settings")
 	if sw then
-		eq(sw.disabled, true, "greyed with fewer than two saved crew")
+		eq(sw.inactive, true, "greyed with fewer than two saved crew")
 		local row = sw.row or sw:GetParent()
 		local tipText = type(row.wuberTip.text) == "function" and row.wuberTip.text(row) or row.wuberTip.text
 		eq(tipText, NEED_CREW_TIP, "the greyed tip says to save two crew members first")
@@ -131,7 +144,7 @@ test("crew on call 3: two saved crew not in group: Open works, busy beacon, ride
 	eq(d and d.onCall, true, "rider sees onCall")
 	r.W.UI.Toggle(true)
 	w:advance(1)
-	ok(hasText(r, CHIP_TEXT), "rider card chip says crew on call: a short extra wait")
+	ok(rowSays(r, CHIP_TEXT), "rider card chip says crew on call: a short extra wait")
 
 	local ride = r.W.RequestRide(key(ANA))
 	ok(ride ~= nil, "rider's request is accepted")
@@ -155,12 +168,12 @@ test("crew on call 3: two saved crew not in group: Open works, busy beacon, ride
 	T.clean(w)
 end)
 
-test("crew on call 4: Clickers board ask is allowed while on call", function()
+test("crew on call 4: Find clickers is allowed while on call", function()
 	local w, a, DR = setup()
 	clickSetting(w, a)
 	openByClick(w, a, DR)
 	local can, why = a.W.Clickers.CanAsk()
-	eq(can, true, "Clickers board ask allowed while on call: " .. tostring(why))
+	eq(can, true, "Find clickers allowed while on call: " .. tostring(why))
 	eq(#w.errors, 0, "no Lua errors")
 	T.clean(w)
 end)
@@ -241,17 +254,17 @@ test("crew on call 8: rider Cards and Confirm hide bring-helpers/friends when on
 	eq(d and d.onCall, true, "rider sees onCall")
 	ok(d and d.team < 3, "rider sees team < 3")
 
-	-- 1. onCall = true, team = 1: Cards and Confirm must NOT show Bring 2 clickers / Bring 2 friends
+	-- 1. onCall = true, team = 1: Cards and Confirm must NOT show Bring 2 clickers
 	r.W.UI.Toggle(true)
 	w:advance(1)
-	ok(hasText(r, CHIP_TEXT), "onCall card shows crew on call chip")
-	ok(not hasText(r, "Bring 2 clickers"), "onCall card does not show Bring 2 clickers")
+	ok(rowSays(r, CHIP_TEXT), "onCall card shows crew on call chip")
+	ok(not hasText(r, "Bring 2 clickers") and not hasText(r, "helper"), "onCall card does not show Bring 2 clickers")
 
 	r.W.UI.Show("confirm", key(ANA))
 	w:advance(1)
-	ok(not hasText(r, "Bring 2 friends"), "onCall Confirm does not show Bring 2 friends")
+	ok(not hasText(r, "Bring 2 clickers"), "onCall Confirm does not show Bring 2 clickers")
 	local confirm = r.W.UI.state and r.W.UI.state.screens and r.W.UI.state.screens.confirm
-	local row = confirm and confirm.card and confirm.card.row
+	local row = confirm and confirm.card -- (3.0.0: the driver's row itself)
 	ok(row ~= nil and row.wuberTip ~= nil, "Confirm driver row has tooltip")
 	if row and row.wuberTip then
 		local tip = type(row.wuberTip.text) == "function" and row.wuberTip.text(row) or row.wuberTip.text
@@ -259,7 +272,7 @@ test("crew on call 8: rider Cards and Confirm hide bring-helpers/friends when on
 			"onCall Confirm tooltip does not tell rider to bring friends")
 	end
 
-	-- 2. onCall = false/nil, team = 1: normal short-crew driver still shows Bring 2 clickers / Bring 2 friends
+	-- 2. onCall = false/nil, team = 1: normal short-crew driver still shows Bring 2 clickers
 	local shortKey = "zoe short"
 	r.W.drivers[shortKey] = {
 		key = shortKey,
@@ -279,7 +292,7 @@ test("crew on call 8: rider Cards and Confirm hide bring-helpers/friends when on
 
 	r.W.UI.Show("confirm", shortKey)
 	w:advance(1)
-	ok(hasText(r, "Bring 2 friends"), "normal short-crew Confirm still shows Bring 2 friends")
+	ok(hasText(r, "Bring 2 clickers"), "normal short-crew Confirm still shows Bring 2 clickers")
 	if row and row.wuberTip then
 		local tip = type(row.wuberTip.text) == "function" and row.wuberTip.text(row) or row.wuberTip.text
 		ok(type(tip) == "string" and tip:find("Bring 2 friends to click the portal.", 1, true) ~= nil,

@@ -35,7 +35,7 @@ for _, late in ipairs({ false, true }) do
       c.env.__hideName = false
       c:fire("PLAYER_ENTERING_WORLD") w:advance(1)
     end
-    ok(W.IsCreator(W.myKey) == true, "founder key " .. tostring(W.myKey))
+    ok(W.IsFounder(W.myKey) == true, "founder key " .. tostring(W.myKey))
     W.UI.OpenSettings() w:advance(2)
     ok(hasText(c, "Founder (automatic)"), "Founder (automatic) tile is offered")
     T.clean(w)

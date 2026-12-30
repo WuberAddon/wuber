@@ -1,4 +1,4 @@
--- Decisions round, group E: the fair split survives a /reload, What's new counts a driver's rides, the self-test's hidden
+-- Decisions round, group E: the fair split survives a /reload, the self-test's hidden
 -- secure button is made once at login. Loaded by tests/run.lua with its helper table T.
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
@@ -36,20 +36,6 @@ test("dec e: a /reload in the middle of a shift keeps the shift's casts and gold
 	w:advance(3)
 	local _, _, info3 = d2.W.Drive.Cut()
 	ok(info3.gold == 0 or info3.since ~= started, "a new shift does not inherit the old tallies (gold " .. tostring(info3.gold) .. ")")
-	T.clean(w)
-end)
-
-test("dec e: a driver with rides in the earnings log (guide never finished) gets the What's new card after updating", function()
-	local w = T.newWorld()
-	local saved = { Wuber = { drive = { v = 1, log = { v = 1, rides = { "900,5000,Dan Rider,Ratchet,t,5000" } } } } }
-	local d = T.driver(w, T.ANITA, { saved = saved })
-	local Mod = d.W.Mod("UI.WhatsNew")
-	w:advance(30)
-	eq(#d.W.db.drive.log.rides, 1, "control: the earnings log still holds the ride")
-	local card = Mod.Card()
-	ok(Mod.Pending() == "2.4.0" or (card and H.visible(card)),
-		"a driver who earned gold with an older Wuber is treated as a fresh install (pending "
-		.. tostring(Mod.Pending()) .. ", newsSeen saved as " .. tostring(d.W.db.newsSeen) .. ")")
 	T.clean(w)
 end)
 

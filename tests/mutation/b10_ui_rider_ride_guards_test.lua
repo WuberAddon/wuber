@@ -33,7 +33,7 @@ test("mutation b10 ui ride: RitualText formats all six ritual phases and returns
 	eq(t3, "Opening rift...", "phase c text")
 
 	local t4, tap4, need4 = UI.RitualText({ short = "Ana", raw = { ritual = { phase = "h", tapped = 1, need = 2 } } })
-	eq(t4, "Opening rift... 1/2 clickers tapped", "phase h text")
+	eq(t4, "Opening rift... 1/2 clickers clicked", "phase h text")
 	eq(tap4, 1, "phase h tapped 1")
 	eq(need4, 2, "phase h need 2")
 
@@ -43,7 +43,7 @@ test("mutation b10 ui ride: RitualText formats all six ritual phases and returns
 	eq(need5, 2, "phase s need 2")
 
 	local t6 = UI.RitualText({ short = "Ana", raw = { ritual = { phase = "f", need = 2 } } })
-	eq(t6, "The rift closed - trying again", "phase f text")
+	eq(t6, "The portal closed - trying again", "phase f text")
 
 	eq(UI.RitualText({ short = "Ana", raw = { ritual = { phase = "z" } } }), nil, "unknown phase returns nil")
 	T.clean(w)

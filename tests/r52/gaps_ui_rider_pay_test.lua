@@ -1,8 +1,7 @@
 -- Final home: tests/ui/rider/pay_test.lua; add it to the per-module list in tests/run.lua.
 -- Pins: the tip stops, only a stop can be saved, a bad saved tip reads as No tip, the tip is the fare's percent rounded UP to whole silver;
 -- Pins: what to type (PayTotal): fare + tip, only what is left after a part payment, nothing for a free or missing ride;
--- Pins: the raincheck on a ride (cover, taken / refused / not answered) and its line ("covers 30s . type 20s", "nothing to pay");
--- Pins: the strip under the trade window (who to pay, how much to type, raincheck words, redrawn when the tip changes, gone when the trade closes);
+-- Pins: the strip under the trade window (who to pay, how much to type, redrawn when the tip changes, gone when the trade closes);
 -- Pins: a trade opened by a stranger mid-ride gets a warning and no "Type 50 in silver" strip; no strip before the arrival;
 -- Pins: OpenForPay opens the window once per ride, never in combat (it waits for the end of the fight), and not for a free ride.
 -- Why it matters to a player: this tells the rider how much gold to type into the driver's trade. If it broke, a rider would
@@ -52,7 +51,7 @@ test("ui.rider.pay: contract (registered, deps, header, public names)", function
 	local W, w, r, Mod = T.contract("UI.Rider.Pay", "tests/ui/rider/pay_test.lua", {
 		["UI.TIP_STOPS"] = "table", ["UI.TIP_QUICK"] = "table", ["UI.SetTipPct"] = "function", ["UI.TipPct"] = "function",
 		["UI.TipFor"] = "function", ["UI.PayTotal"] = "function", ["UI.TradePartnerOK"] = "function",
-		["UI.RaincheckCover"] = "function", ["UI.RaincheckLine"] = "function", ["UI.OpenForPay"] = "function",
+		["UI.OpenForPay"] = "function",
 	})
 	ok(Mod, "W.Mod(\"UI.Rider.Pay\")")
 	T.clean(w)
@@ -148,50 +147,6 @@ test("ui.rider.pay: PayTotal is the fare plus the tip, only what is left after a
 end)
 
 -- guard: coverage, fable-2411 draft adopted in r52
-test("ui.rider.pay: RaincheckCover - cover, taken / refused / not answered, and what counts as none", function()
-	local w, r = setup()
-	local UI = r.W.UI
-	eq(UI.RaincheckCover(nil), nil, "no ride") -- Pay.lua:71
-	eq(UI.RaincheckCover("junk"), nil, "not a table")
-	eq(UI.RaincheckCover({}), nil, "no voucher")
-	eq(UI.RaincheckCover({ voucherCover = 3000 }), nil, "a cover without a voucher id")
-	eq(UI.RaincheckCover({ voucher = "rc1" }), nil, "a voucher without a cover")
-	eq(UI.RaincheckCover({ voucher = "rc1", voucherCover = 0 }), nil, "a cover of 0") -- Pay.lua:74
-	eq(UI.RaincheckCover({ voucher = "rc1", voucherCover = -5 }), nil, "a negative cover")
-	local c, taken, id = UI.RaincheckCover({ voucher = "rc1", voucherCover = 3000 })
-	eq(c, 3000, "the cover")
-	eq(taken, nil, "the driver has not answered")
-	eq(id, "rc1", "the id")
-	c, taken = UI.RaincheckCover({ raw = { voucher = "rc1", voucherCover = 3000, voucherTaken = true } })
-	eq(taken, true, "taken (read through the ride view's raw)") -- Pay.lua:71, 76
-	c, taken = UI.RaincheckCover({ voucher = "rc1", voucherCover = 3000, voucherRefused = true })
-	eq(taken, false, "refused")
-	c, taken = UI.RaincheckCover({ voucher = "rc1", voucherCover = 3000, voucherTaken = true, voucherRefused = true })
-	eq(taken, true, "both set: taken wins") -- Pay.lua:76
-	T.clean(w)
-end)
-
--- guard: coverage, fable-2411 draft adopted in r52
-test("ui.rider.pay: RaincheckLine says what it covers and what is left to type, and nothing before the driver answers", function()
-	local w, r = setup()
-	local UI, W = r.W.UI, r.W
-	W.db.tipPct = 0
-	eq(UI.RaincheckLine({ price = 5000 }), nil, "no raincheck: no line") -- Pay.lua:82-90
-	eq(UI.RaincheckLine({ price = 5000, voucher = "rc1", voucherCover = 3000 }), nil, "not answered yet: no line")
-	eq(UI.RaincheckLine({ price = 5000, voucher = "rc1", voucherCover = 3000, voucherRefused = true }), "Raincheck not taken: normal fare", "refused")
-	eq(UI.RaincheckLine({ price = 2000, fare = 5000, voucher = "rc1", voucherCover = 3000, voucherTaken = true }),
-		"Raincheck covers 30s " .. DOT .. " type 20s", "taken: 30s of the 50s fare covered, 20s due") -- Pay.lua:89
-	eq(UI.RaincheckLine({ price = 0, fare = 5000, voucher = "rc1", voucherCover = 8000, voucherTaken = true }),
-		"Raincheck covers 50s " .. DOT .. " nothing to pay", "a cover bigger than the fare is capped at the fare")
-	eq(UI.RaincheckLine({ price = 5000, voucher = "rc1", voucherCover = 3000, voucherTaken = true }),
-		"Raincheck covers 30s " .. DOT .. " type 50s", "no separate fare: the price is the fare") -- Pay.lua:87
-	W.db.tipPct = 10
-	eq(UI.RaincheckLine({ price = 2000, fare = 5000, voucher = "rc1", voucherCover = 3000, voucherTaken = true }),
-		"Raincheck covers 30s " .. DOT .. " type 22s", "the tip is on what is due: 20s + 2s")
-	T.clean(w)
-end)
-
--- guard: coverage, fable-2411 draft adopted in r52
 test("ui.rider.pay: TradePartnerOK - the driver, the payee and a crew name are right; a stranger is wrong; no trade says nothing", function()
 	local w, r = setup()
 	local UI = r.W.UI
@@ -231,22 +186,6 @@ test("ui.rider.pay: the driver's trade shows the strip: who to pay and what to t
 	w:advance(0.5)
 	ok(has(r, "Wuber: Pay Mia. Type 60 in silver, then click Trade."), "20% of 50s is 10s more: type 60") -- Pay.lua:49
 	ok(not has(r, "Type 50 in silver"), "the old amount is gone")
-	T.clean(w)
-end)
-
--- guard: coverage, fable-2411 draft adopted in r52
-test("ui.rider.pay: the strip carries the raincheck words; fully covered says nothing to pay", function()
-	local w, r = setup()
-	local W = r.W
-	W.db.tipPct = 0
-	ride(r, { price = 2000, fare = 5000, voucher = "rc1", voucherCover = 3000, voucherTaken = true })
-	openTradeWith(w, r, MIA)
-	ok(has(r, "Wuber: Pay Mia. Raincheck covers 30s " .. DOT .. " type 20s. Type 20 in silver, then click Trade."), "part covered (" .. T.list(r:visibleTexts()):sub(1, 400) .. ")") -- Pay.lua:166
-	w:tradeCancel(w:player(MIA))
-	w:advance(1)
-	ride(r, { price = 0, fare = 5000, voucher = "rc1", voucherCover = 5000, voucherTaken = true })
-	openTradeWith(w, r, MIA)
-	ok(has(r, "Wuber: Raincheck covers 50s " .. DOT .. " nothing to pay"), "all covered: no 'Type' line") -- Pay.lua:163-164
 	T.clean(w)
 end)
 

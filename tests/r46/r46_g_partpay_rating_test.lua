@@ -46,12 +46,3 @@ test("r46 g: part paid with no tip drops the tip part", function()
 	ok(s:find("left of 50") ~= nil and s:find("tip") == nil, "line: " .. s)
 	T.clean(w)
 end)
-
-test("r46 g: the star tooltip says the driver is told the stars", function()
-	local w, r = ride("done", { paid = 6000 })
-	r.W.UI.Toggle(true) w:advance(2)
-	r.W.UI.Show("done") w:advance(3)
-	local st = r.W.UI.state.screens.done.stars[2]
-	eq(st.wuberTip.text, "Rate your ride. Your driver is told the stars. You see your ratings in Trips.")
-	T.clean(w)
-end)

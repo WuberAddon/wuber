@@ -439,7 +439,7 @@ test("d4 d: check.lua rule 11 fails on GameTooltip in a Wuber file, except the u
 	local n2 = 0
 	for _ in pairs(T.CHECK.TIP_ALLOW) do n2 = n2 + 1 end
 	eq(n2, 2, "two files on the allow-list")
-	eq(T.CHECK.TIP_ALLOW["UI/Minimap.lua"], 1, "UI/Minimap.lua: once, to hide the tip of another addon's button (2.9.19)")
+	eq(T.CHECK.TIP_ALLOW["UI/Minimap.lua"], 1, "UI/Minimap.lua: once, to hide the tip of another addon's button (3.0.0)")
 	eq(scan("UI/Minimap.lua", old), 3, "and no tip of its own there")
 	ok(T.CHECK.TIP_ALLOW["FX/Nameplates.lua"], "FX/Nameplates.lua: the game's unit tooltip")
 	-- today's files pass, and Nameplates uses no more than its allowance

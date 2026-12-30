@@ -5,7 +5,7 @@
 --   is in the field. First-hand and told marks are internal fields only; nothing here is shown, printed or saved.
 --   Part of the rings build: all of it sits behind W.RINGS_ON (Core.Base, off) and does nothing at load but define
 --   functions and its constants table.
--- API: Mod.provisional, Mod.checked, Mod.goneSaid, Mod.malformed, Mod.listsOk, Mod.distrusted, Mod.audit, Mod.marked,
+-- API: Mod.provisional, Mod.checked, Mod.goneSaid, Mod.askedAt, Mod.malformed, Mod.listsOk, Mod.distrusted, Mod.audit, Mod.marked,
 --   Mod.toldRow, Mod.toldGone, Mod.stats, Mod.reset, Mod.K; for the list module's clock: Mod.tick
 -- Internals: K (the constants table), S (the state), entry, judge, distrust, credit, sendCheck, removeNow, close, resolve, count
 -- Uses: Core.Base (looked up when called: Net.Base, Net.Discovery, Net.Rings, Net.RingBudget, Net.RingGuard, Net.RingList)
@@ -292,6 +292,14 @@ local function sendCheck(s, t)
 	return true
 end
 
+-- When my last question to this driver left (3.0.0). The booking (fb.qAt) is made when the question is handed to the outbox, where it
+-- may wait: nil while my check of a report still does, and never earlier than the moment the check went.
+function Mod.askedAt(key)
+	local s, q = S.suspects[key], base().fb.qAt[key]
+	if s and s.sending then return nil end
+	return s and s.sentAt and math.max(s.sentAt, q or 0) or q
+end
+
 -- The check of a suspicion has an outcome: every voice's report was true (she is gone) or false (she answered).
 local function credit(s, wasTrue)
 	for from in pairs(s.voices) do
@@ -308,9 +316,10 @@ local markHome -- (the second opinion's part, below)
 local function resolve(s, t)
 	local row = rowOf(s.key)
 	if t - s.at > K.SUSPECT_KEEP then return close(s) end
+	if s.nVoices == 0 and not s.audit then return close(s) end -- (3.0.0: whoever said it is distrusted by now: nobody's report, no question for it)
 	if s.audit then
 		-- a row the second driver did not know, asked by my own whisper: her word after it (alive) or a bounce (dead)
-		if row and row.heard and row.heard > (s.sentAt or s.at) then
+		if row and not row.told and row.heard and row.heard > (s.sentAt or s.at) then
 			close(s)
 			return Mod.checked(s.audit, s.key, true)
 		end
@@ -328,8 +337,8 @@ local function resolve(s, t)
 		if not row then close(s) end
 		return
 	end
-	if row and row.heard and row.heard > (s.sentAt or s.at) then
-		-- her own word, after the check went (alive: the report was false) or after the report (it clears the suspicion)
+	if row and not row.told and row.heard and row.heard > (s.sentAt or s.at) then
+		-- her own word (a told row's is another driver's), after the check went (alive: the report was false) or after the report (it clears the suspicion)
 		if s.sentAt then credit(s, false) end
 		return close(s)
 	end

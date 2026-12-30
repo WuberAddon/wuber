@@ -54,7 +54,7 @@ test("d4 X4: ... and the rider's payment still ends in paid, with S paid sent", 
 	r:clickText("Accept summon")
 	w:advance(4)
 	w:openTrade(d, r)
-	w:tradeMoney(r, 5000)
+	w:tradeMoney(r, 10000)
 	w:tradeAccept(d)
 	w:tradeAccept(r)
 	w:advance(2)

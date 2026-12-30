@@ -160,39 +160,6 @@ return function(Hunt)
 		if not UI.IsShown() or kit(ctx).tab ~= "Trips" then ctx:na("Trips is not reachable") end
 	end
 
-	-- 1. Pay: raincheck covering the full fare shows "nothing to pay" in the trade strip
-	promise{
-		id = "b5pay.raincheck_full_cover_strip",
-		area = "Pay",
-		text = "When a taken raincheck covers your entire fare, the trade strip says 'nothing to pay' instead of telling you to type gold.",
-		source = "Wuber/UI/Rider/Pay.lua:82-90,161-167",
-		kind = "scenario",
-		needs = { ride = "arrived" },
-		when = function(sit) return asRider(sit) end,
-		check = function(ctx)
-			if inCombat(ctx) then ctx:na("in combat") end
-			local r = ctx.W.ride
-			if not r or (r.price or 0) <= 0 then ctx:na("no fare due") end
-			r.fare = r.price
-			r.price = 0
-			r.voucher = "rc-full"
-			r.voucherCover = r.fare
-			r.voucherTaken = true
-			r.voucherRefused = nil
-			local drvName = ctx.facts.payee or ctx.facts.driverName
-			local drv = drvName and ctx.w:player(drvName)
-			if not drv then ctx:cannot("no driver player") end
-			if ctx.me.player.trade then ctx.w:tradeCancel(ctx.me.player) ctx:advance(0.3) end
-			if not ctx.w:openTrade(drv, ctx.me.player) then ctx:cannot("could not open trade") end
-			tradeFrame(ctx, true)
-			ctx:advance(1.0)
-			local s = stripText(ctx)
-			if not s or not s:find("nothing to pay", 1, true) then
-				ctx:fail("A taken raincheck covered the whole fare, but the trade strip did not say 'nothing to pay'.", tostring(s))
-			end
-		end,
-	}
-
 	-- 2. Pay: tip percentage remembered across /reload
 	promise{
 		id = "b5pay.tip_remembered_reload",
@@ -265,37 +232,6 @@ return function(Hunt)
 		end,
 	}
 
-	-- 4. Pay: raincheck refused shows normal fare line
-	promise{
-		id = "b5pay.raincheck_not_taken_strip",
-		area = "Pay",
-		text = "When a raincheck on your ride is refused by the driver, the trade strip says the raincheck was not taken and shows the normal fare.",
-		source = "Wuber/UI/Rider/Pay.lua:80-90,161-167",
-		kind = "scenario",
-		needs = { ride = "arrived" },
-		when = function(sit) return asRider(sit) end,
-		check = function(ctx)
-			if inCombat(ctx) then ctx:na("in combat") end
-			local r = ctx.W.ride
-			if not r or (r.price or 0) <= 0 then ctx:na("no fare due") end
-			r.voucher = "rc-test"
-			r.voucherCover = r.price
-			r.voucherTaken = nil
-			r.voucherRefused = true
-			local drvName = ctx.facts.payee or ctx.facts.driverName
-			local drv = drvName and ctx.w:player(drvName)
-			if not drv then ctx:cannot("no driver player") end
-			if ctx.me.player.trade then ctx.w:tradeCancel(ctx.me.player) ctx:advance(0.3) end
-			if not ctx.w:openTrade(drv, ctx.me.player) then ctx:cannot("could not open trade") end
-			tradeFrame(ctx, true)
-			ctx:advance(1.0)
-			local s = stripText(ctx)
-			if not s or not s:find("Raincheck not taken: normal fare", 1, true) then
-				ctx:fail("Your raincheck was refused, but the trade strip did not say 'Raincheck not taken: normal fare'.", tostring(s))
-			end
-		end,
-	}
-
 	-- 5. Cards: heart button toggles favourite
 	promise{
 		id = "b5pay.card_fav_heart",
@@ -324,11 +260,11 @@ return function(Hunt)
 		end,
 	}
 
-	-- 6. Cards: right-click menu in Advanced vs Simple mode
+	-- 6. Cards: right-click menu, in Advanced and in Simple mode
 	promise{
 		id = "b5pay.card_right_click_menu",
 		area = "Cards",
-		text = "Right-clicking a driver card opens the Favourite / Hide menu in Advanced mode, and does not open it in Simple mode.",
+		text = "Right-clicking a driver card opens the Favourite / Block driver menu, in Simple mode too.",
 		source = "Wuber/UI/Rider/Cards.lua:117-169,265-270",
 		kind = "scenario",
 		when = function(sit) return isRider(sit) and sit.coach ~= "not_done" end,
@@ -337,28 +273,19 @@ return function(Hunt)
 			local list = visibleCards(ctx)
 			if #list == 0 then ctx:na("no drivers on Home") end
 			local c = list[1].card
-			local wasAdv = ctx.W.Advanced()
-			if wasAdv then
-				ctx.me:clickOn(c, "RightButton")
-				ctx:advance(0.6)
-				if not hasText(ctx, "Hide this driver", true) then
-					ctx:fail("In Advanced mode, right-clicking a driver card did not open the Favourite / Hide menu.", seen(ctx))
-				end
-			else
-				ctx.me:clickOn(c, "RightButton")
-				ctx:advance(0.6)
-				if hasText(ctx, "Hide this driver", true) then
-					ctx:fail("In Simple mode, right-clicking a driver card opened the Advanced Favourite / Hide menu.", seen(ctx))
-				end
+			ctx.me:clickOn(c, "RightButton")
+			ctx:advance(0.6)
+			if not hasText(ctx, "Block driver", true) then
+				ctx:fail("Right-clicking a driver card did not open the Favourite / Block driver menu.", seen(ctx))
 			end
 		end,
 	}
 
-	-- 7. Cards: Hide this driver removes them from Home
+	-- 7. Cards: Block driver removes them from Home
 	promise{
 		id = "b5pay.card_hide_driver",
 		area = "Cards",
-		text = "Clicking 'Hide this driver' in a driver card's menu removes that driver from the Home list and tells you Settings can show them again.",
+		text = "Clicking 'Block driver' in a driver card's menu removes that driver from the Home list and offers Undo.",
 		source = "Wuber/UI/Rider/Cards.lua:70-82,135-138",
 		kind = "scenario",
 		needs = { advanced = "on" },
@@ -370,17 +297,17 @@ return function(Hunt)
 			local targetKey = list[1].key
 			ctx.me:clickOn(list[1].card, "RightButton")
 			ctx:advance(0.6)
-			if not hasText(ctx, "Hide this driver", true) then
+			if not hasText(ctx, "Block driver", true) then
 				ctx:cannot("card menu did not open")
 			end
-			ctx.me:clickText("Hide this driver")
+			ctx.me:clickText("Block driver")
 			ctx:advance(0.8)
-			if not hasText(ctx, "Settings", true) then
-				ctx:fail("Hiding a driver did not tell you that Settings can show them again.", seen(ctx))
+			if not hasText(ctx, "Undo", true) then
+				ctx:fail("Blocking a driver did not offer Undo.", seen(ctx))
 			end
 			for _, item in ipairs(visibleCards(ctx)) do
 				if item.key == targetKey then
-					ctx:fail("After clicking 'Hide this driver', that driver still appeared in the Home list.", targetKey)
+					ctx:fail("After clicking 'Block driver', that driver still appeared in the Home list.", targetKey)
 				end
 			end
 		end,
@@ -463,15 +390,15 @@ return function(Hunt)
 			target.danger = 2
 			target.dangerSecs = 30
 			target.dangerAt = nil
-			ctx:mod("UI.Rider.Cards").fillCard(c, d, 0, false)
+			ctx:mod("UI.Rider.Cards").PaintRow(c, ctx:mod("UI.Rider.Cards").RowInto({ id = "x" }, d))
 			local shownHot = c.shield and ctx:visible(c.shield)
 			target.danger = 0
 			target.dangerSecs = nil
 			target.dangerAt = nil
-			ctx:mod("UI.Rider.Cards").fillCard(c, d, 0, false)
+			ctx:mod("UI.Rider.Cards").PaintRow(c, ctx:mod("UI.Rider.Cards").RowInto({ id = "x" }, d))
 			local shownSafe = c.shield and ctx:visible(c.shield)
 			target.danger, target.dangerSecs, target.dangerAt = oldD, oldS, oldA
-			ctx:mod("UI.Rider.Cards").fillCard(c, d, 0, false)
+			ctx:mod("UI.Rider.Cards").PaintRow(c, ctx:mod("UI.Rider.Cards").RowInto({ id = "x" }, d))
 			if not shownHot then
 				ctx:fail("A driver card with PvP danger level 2 did not show its shield icon.", c.key)
 			end

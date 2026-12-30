@@ -119,7 +119,6 @@ test("drive.scrollhop: guards OnPartySpellcast to active unpaid states only (nev
 		{ name = "Donemage", state = "done", prepaid = false },
 		{ name = "Leadmage", state = "lead", prepaid = false },
 		{ name = "Prepaidmage", state = "joined", prepaid = true },
-		{ name = "Vouchermage", state = "joined", voucher = true },
 		{ name = "Camewithmage", state = "joined", cameWith = "Buddy" },
 		{ name = "Partialpaidmage", state = "joined", paid = 5000 },
 	}
@@ -130,7 +129,6 @@ test("drive.scrollhop: guards OnPartySpellcast to active unpaid states only (nev
 		w:advance(1)
 		c.state = sc.state
 		c.prepaid = sc.prepaid
-		c.voucher = sc.voucher
 		c.cameWith = sc.cameWith
 		c.paid = sc.paid
 		local unit = DR.units[key(sc.name)] or "party1"
@@ -326,7 +324,6 @@ test("drive.scrollhop: BookScrollHop cleanly resets and transitions existing cus
 		c.caster = "keldorn"
 		c.dest = "Booty Bay"
 		c.wuberRide = "oldRide99"
-		c.voucher = true
 		c.arrivedWithoutSummon = true
 		c.scrollCastSeen = true
 		c.walked = true
@@ -345,7 +342,6 @@ test("drive.scrollhop: BookScrollHop cleanly resets and transitions existing cus
 		eq(booked.prepaid, nil, oldState .. ": stale prepaid cleared")
 		eq(booked.caster, nil, oldState .. ": stale caster cleared")
 		eq(booked.wuberRide, nil, oldState .. ": stale wuberRide cleared")
-		eq(booked.voucher, nil, oldState .. ": stale voucher cleared")
 		eq(booked.arrivedWithoutSummon, nil, oldState .. ": stale arrivedWithoutSummon cleared")
 		eq(booked.scrollCastSeen, nil, oldState .. ": stale scrollCastSeen cleared")
 		eq(booked.walked, nil, oldState .. ": stale walked cleared")

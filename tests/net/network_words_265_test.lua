@@ -12,7 +12,7 @@ local KEYS = {
 	"Wuber can't send messages right now, so riders may not see you. Your adverts in chat still work.",
 	"Wuber can't send messages right now.",
 	"Can't send right now",
-	"Bounty offers: Wuber can't send messages right now.",
+	"Ask for a summon: Wuber can't send messages right now.",
 	"Wuber channel (optional)",
 	"not joined: %s",
 }

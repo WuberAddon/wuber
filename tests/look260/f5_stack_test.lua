@@ -104,19 +104,21 @@ end)
 
 test("f5 stack 4: the six sites lay their titles out by real heights, no typed one-line numbers", function()
 	local done, confirm, home = src("UI/Rider/Done.lua"), src("UI/Rider/Confirm.lua"), src("UI/Rider/Home.lua")
-	local wrapped, trips, pages, msgs = src("UI/Rider/Wrapped.lua"), src("UI/Rider/Trips.lua"), src("UI/Settings/Pages.lua"), src("UI/Driver/Messages.lua")
+	local wrapped, trips, pages, msgs = src("UI/Rider/Wrapped.lua"), src("UI/Rider/Trips.lua"), src("UI/Settings/Panel.lua"), src("UI/Driver/Messages.lua")
 	ok(not done:find('rate.q:SetPoint("TOP", rate, "TOP", 0, -42)', 1, true), "Done: rate.q no longer at a typed -42 under the crest")
-	ok(done:find('T.Stack(av, { edge = "BOTTOM"', 1, true) ~= nil, "Done: rate.q hangs from the crest's bottom edge")
+	ok(done:find("T.FitPart(fs, room)", 1, true) ~= nil and not done:find("rate.q:SetPoint", 1, true), "Done: every line of words is as tall as the game draws it, and stands in the page's column")
 	ok(not confirm:find("math.max(14, T.DrawnSize(px)", 1, true), "Confirm: the headline's typed floor of 14 is gone")
-	ok(confirm:find("s.headExtra = math.ceil(T.LineExtra(card.headline))", 1, true) ~= nil, "Confirm: headExtra is the headline's real extra lines")
+	ok(confirm:find("Ride.buildPage(body, true)", 1, true) ~= nil and not confirm:find("s.title:SetPoint", 1, true), "Confirm: the headline stands in the page's column, as tall as it is drawn")
 	ok(not home:find("math.max(18, (lines - 1)", 1, true), "Home: the heading's typed floor of 18 is gone")
-	ok(home:find("T.TextHeight(s.header, lines)", 1, true) ~= nil, "Home: the heading's real height")
+	ok(home:find("T.FitPart(self.title, room)", 1, true) ~= nil, "Home: the heading's real height")
 	ok(home:find("W.Eats.HomeSlot", 1, true) == nil or home:find("s.listTop", 1, true) ~= nil, "Home: s.listTop (the Eats card's slot) is kept")
-	ok(wrapped:find("T.TextHeight(head)", 1, true) ~= nil, "Wrapped: the rows start under the head's real bottom")
-	ok(trips:find('T.Stack(c.disc, { edge = "BOTTOM"', 1, true) ~= nil and not trips:find('c.name:SetPoint("TOP", c, "TOP", 0, -60)', 1, true),
+	-- (3.0.0) the head and the rows are parts of one T.Column, which places each under the one before by its real height
+	ok(wrapped:find('f.head = c:Add(T.Text(c.body, "heading"', 1, true) ~= nil and wrapped:find("list.rows[i] = c:Add(row", 1, true) ~= nil and not wrapped:find("%f[%w]row:SetPoint"),
+		"Wrapped: the rows start under the head's real bottom")
+	ok(trips:find('cell.words:SetPoint("TOP", cell.medal, "BOTTOM"', 1, true) ~= nil and trips:find('cell.name:SetPoint("TOP", cell.words, "TOP"', 1, true) ~= nil and not trips:find('c.name:SetPoint("TOP", c, "TOP", 0, -60)', 1, true),
 		"Trips: a milestone's name hangs from its tile's bottom edge, not a typed -60")
-	ok(pages:find("T.TextHeight(title, shown)", 1, true) ~= nil, "Help: the cards start under the title's real bottom")
-	ok(msgs:find("e.shift = T.LineExtra(e.when)", 1, true) ~= nil and not msgs:find("paraH or 0) - 18", 1, true), "Messages: the edit header by its real lines")
+	ok(pages:find('T.TextHeight(title, math.max(lines, N(Try(title, "GetNumLines")) or 1))', 1, true) ~= nil, "Help: the cards start under the title's real bottom")
+	ok(msgs:find("local e = T.Column(body", 1, true) ~= nil and msgs:find("e:Add(e.when,", 1, true) ~= nil and not msgs:find("paraH or 0) - 18", 1, true), "Messages: the edit header by its real lines (3.0.0: a part of a column)")
 end)
 
 test("f5 stack 5: English on one line: T.LineExtra is 0 and T.TextHeight is the drawn size (nothing moves)", function()

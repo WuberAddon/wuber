@@ -1,6 +1,5 @@
--- Round 32 group F, wave 2 (f2): the login tip and the first-open guide wait their turn.
--- HUNT-13: a first open on a booking screen (a driver pin, a toast, Skip the bird) stays there; the tip waits
--- for the next time Home shows (the move from the Drive tab stays, round 26).
+-- Round 32 group F, wave 2 (f2). HUNT-13: a first open on a booking screen (a driver pin, a toast, Skip the bird) stays there. Since 3.0.0
+-- no tip comes with the window, so nothing moves the player off any page.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
@@ -21,31 +20,28 @@ local function cardUp(Mod)
 	return c and H.visible(c) and true or false
 end
 
-test("r32 f2: HUNT-13 a first open on a driver's booking screen stays there; the tip shows when Home does", function()
+test("r32 f2: HUNT-13 a first open on a driver's booking screen stays there, and no tip comes there or on Home after it", function()
 	local w = T.newWorld()
 	local _, W, Mod, ui = login(w)
-	eq(Mod.state.armed, true, "a login tip is due")
 	W.UI.Show("confirm", MIA) -- a driver pin on the world map, a toast, the Skip the bird card
 	w:advance(5)
 	eq(ui.tab, "Ride", "on the Ride tab")
 	eq(ui.screen, "confirm", "still on the booking screen: " .. tostring(ui.screen))
 	ok(not cardUp(Mod), "no tip card over the booking screen")
-	eq(Mod.state.armed, true, "the tip still waits")
 	W.UI.Show("home")
-	w:advance(2)
+	w:advance(5)
 	eq(ui.screen, "home", "back on Home")
-	ok(cardUp(Mod), "the tip shows the next time Home does")
+	ok(not cardUp(Mod), "nor on Home")
 	T.clean(w)
 end)
 
-test("r32 f2: HUNT-13 control: a first open on the Drive tab still moves to Home for the tip", function()
+test("r32 f2: HUNT-13 control: a first open on the Drive tab stays on Drive", function()
 	local w = T.newWorld()
 	local _, W, Mod, ui = login(w)
 	W.UI.Toggle(true)
 	W.UI.SelectTab("Drive")
 	w:advance(5)
-	ok(cardUp(Mod), "the tip shows")
-	eq(ui.tab, "Ride", "moved to the Ride tab")
-	eq(ui.screen, "home", "on Home")
+	eq(ui.tab, "Drive", "still on Drive")
+	ok(not cardUp(Mod), "no tip")
 	T.clean(w)
 end)

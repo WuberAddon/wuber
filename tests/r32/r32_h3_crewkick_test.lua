@@ -25,7 +25,7 @@ test("r32 h3: a crew member's Remove-riders switch follows the captain and keeps
 	DR.opts().kickNow = false
 	a.W.UI.UpdateSettings()
 	w:advance(1)
-	ok(t.row.desc:GetText():find("Follows your captain", 1, true), "row says it follows the captain: " .. tostring(t.row.desc:GetText()))
+	ok(t.row.desc:GetText():find("Follows your driver", 1, true), "row says it follows the captain: " .. tostring(t.row.desc:GetText()))
 	a:scrollIntoView(t)
 	a:clickOn(t.buttons[3])
 	w:advance(1)

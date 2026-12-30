@@ -44,15 +44,12 @@ test("breakit Net.Rides: rating is sent on a completed ride that is not unpaid e
 end)
 
 -- gap andor:384:22:1, written by an automated writer
-test("breakit Net.Rides: driver acceptance cannot charge a raincheck rider above the requested fare", function()
+test("breakit Net.Rides: driver acceptance cannot charge a rider above the requested fare", function()
 	local w = T.newWorld()
 	local bot = w:addBot(T.BOB, { spot = "Ratchet", class = "WARLOCK" })
 	local r = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar" })
 	T.settle(w)
 	w:inject(T.BOB, "D~1~Ratchet~1413~627~370~10000~Bob Stone~open~1~4~H~2.3.0", "CHANNEL")
-	local t = r.env.time()
-	r.W.db.rainchecks = { Rc000001 = { driverKey = "bob stone", driver = T.BOB, service = "Bob Stone",
-		cover = 2000, expires = t + 86400, state = "active", rideId = "QQQQQQ", at = t } }
 	local ride = r.W.RequestRide("bob stone")
 	ok(ride, "ride requested")
 	w:inject(T.BOB, "A~1~" .. ride.id .. "~20000~0~1", "WHISPER", r)
@@ -60,13 +57,13 @@ test("breakit Net.Rides: driver acceptance cannot charge a raincheck rider above
 	w:move(T.TESTCHAR, "Ratchet")
 	w:advance(0.5)
 	ok(w:openTrade(r, bot), "trade opens with driver")
-	w:tradeMoney(r, 8000)
+	w:tradeMoney(r, 10000)
 	w:tradeAccept(r)
 	w:tradeAccept(bot)
 	w:advance(1)
-	eq(r.env.WuberDB.ride.state, "done", "paying the capped 80s completes the ride")
+	eq(r.env.WuberDB.ride.state, "done", "paying the capped 1g completes the ride")
 	eq(#r.env.WuberDB.rides, 1, "completed ride is saved in trips")
-	eq(r.env.WuberDB.rides[1].price, 8000, "saved trip records 80s after raincheck cover")
+	eq(r.env.WuberDB.rides[1].price, 10000, "saved trip records 1g, not 2g")
 	T.clean(w)
 end)
 
@@ -91,31 +88,6 @@ test("breakit Net.Rides: completed trip records the copper value of flying time 
 	local rides = r.env.WuberDB and r.env.WuberDB.rides
 	ok(type(rides) == "table" and #rides >= 1, "completed trip is saved in WuberDB")
 	eq(rides[#rides].savedValue, 100000, "saved trip converts seconds saved into copper value")
-	T.clean(w)
-end)
-
--- gap bool:265:49:1, written by an automated writer
-test("breakit Net.Rides: clicking a star before arrival shows rating could not be sent", function()
-	local w = T.newWorld()
-	local r = T.rider(w, T.TESTCHAR)
-	r.W.ride = {
-		id = "AAAAAA",
-		driver = T.ANITA,
-		driverKey = "anita lift",
-		dest = "Ratchet",
-		price = 5000,
-		paid = 5000,
-		state = "done",
-	}
-	r.W.UI.Toggle(true)
-	T.settle(w)
-	w:addBot(T.ANITA)
-	w:inject(T.ANITA, "D~1~Ratchet~1413~500~500~5000~~open~1~0~~2.3.1", "CHANNEL")
-	w:advance(0.1)
-	ok(r.W.RequestRide("anita lift") ~= nil, "new ride starts in requesting state")
-	r:click(r.W.UI.state.screens.done.stars[5])
-	eq(#r:findText("Couldn't send your rating"), 1, "shows failure note when rating before arrival")
-	eq(#r:findText("Thanks! You gave 5 stars."), 0, "does not claim rating was sent")
 	T.clean(w)
 end)
 
@@ -219,15 +191,12 @@ test("breakit Net.Rides: rating a finished ride saves the star rating on the rec
 end)
 
 -- gap drop:385:3:1, written by an automated writer
-test("breakit Net.Rides: rider keeps a discounted raincheck fare if the driver sends a higher accept", function()
+test("breakit Net.Rides: rider keeps a lower fare if the driver sends a higher accept", function()
 	local w = T.newWorld()
 	local bot = w:addBot(T.BOB, { spot = "Ratchet", class = "WARLOCK" })
 	local r = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar" })
 	T.settle(w)
 	w:inject(T.BOB, "D~1~Ratchet~1413~627~370~20000~Bob Stone~open~1~4~H~2.3.0", "CHANNEL")
-	local t = r.env.time()
-	r.W.db.rainchecks = { Rc000001 = { driverKey = "bob stone", driver = T.BOB, service = "Bob Stone",
-		cover = 2000, expires = t + 86400, state = "active", rideId = "QQQQQQ", at = t } }
 	local ride = r.W.RequestRide("bob stone")
 	ok(ride, "ride requested")
 	w:inject(T.BOB, "A~1~" .. ride.id .. "~8000~0~1", "WHISPER", r)
@@ -237,13 +206,13 @@ test("breakit Net.Rides: rider keeps a discounted raincheck fare if the driver s
 	w:move(T.TESTCHAR, "Ratchet")
 	w:advance(0.5)
 	ok(w:openTrade(r, bot), "trade opens with driver")
-	w:tradeMoney(r, 6000)
+	w:tradeMoney(r, 8000)
 	w:tradeAccept(r)
 	w:tradeAccept(bot)
 	w:advance(1)
-	eq(r.env.WuberDB.ride.state, "done", "paying the discounted 60s fare completes the ride")
+	eq(r.env.WuberDB.ride.state, "done", "paying the lower 80s fare completes the ride")
 	eq(#r.env.WuberDB.rides, 1, "completed ride is saved in trips")
-	eq(r.env.WuberDB.rides[1].price, 6000, "saved trip records 60s after raincheck cover")
+	eq(r.env.WuberDB.rides[1].price, 8000, "saved trip records 80s")
 	T.clean(w)
 end)
 
@@ -367,7 +336,7 @@ test("breakit Net.Rides: rating a ride above five stars caps the rating sent at 
 end)
 
 -- gap num:389:70:1, written by an automated writer
-test("breakit Net.Rides: rider with a zero-cover raincheck pays the full fare", function()
+test("breakit Net.Rides: rider who pays 1c short has not paid the fare", function()
 	local w = T.newWorld()
 	local bot = w:addBot(T.BOB, { spot = "Ratchet", class = "WARLOCK" })
 	local r = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar" })
@@ -376,7 +345,7 @@ test("breakit Net.Rides: rider with a zero-cover raincheck pays the full fare", 
 	r.W.ride = {
 		id = "ABCDEF", driver = T.BOB, driverKey = "bob stone", addr = T.BOB,
 		dest = "Ratchet", from = "Orgrimmar", price = 5000, state = "requesting",
-		voucher = "Rc000001", at = t0, changed = t0,
+		at = t0, changed = t0,
 	}
 	w:inject(T.BOB, "A~1~ABCDEF~5000~0~1", "WHISPER", r)
 	w:group({ T.BOB, T.TESTCHAR })
@@ -387,7 +356,7 @@ test("breakit Net.Rides: rider with a zero-cover raincheck pays the full fare", 
 	w:tradeAccept(r)
 	w:tradeAccept(bot)
 	w:advance(1)
-	eq(r.env.WuberDB.ride.price, 5000, "full 50s fare remains due when raincheck has no cover")
+	eq(r.env.WuberDB.ride.price, 5000, "full 50s fare remains due")
 	eq(r.env.WuberDB.ride.state, "paying", "paying 1c short does not complete the ride")
 	eq(#r.env.WuberDB.rides, 0, "incomplete payment is not saved as a completed trip")
 	T.clean(w)

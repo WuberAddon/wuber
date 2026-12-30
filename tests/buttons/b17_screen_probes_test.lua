@@ -1,77 +1,13 @@
--- Real-click probes (via Client:clickOn) for WhatsNew, Minimap, Bug, Driver Build,
+-- Real-click probes (via Client:clickOn) for Minimap, Bug, Driver Build,
 -- Driver Mini (uncovered toast/reopen paths), and Driver Demand (unfolded Wanted nearby card).
 -- Note: Wuber/UI/Rider/SeaRoute.lua has no clickable controls of its own (lines and FontString only).
 local T = ...
 local H, test, ok, eq = T.H, T.test, T.ok, T.eq
 local Lib = assert(loadfile(T.dir .. "/buttons/lib.lua"))(T)
 
-local function isShown(f)
-	return f ~= nil and f.IsShown ~= nil and f:IsShown() == true
-end
-
 local function isVisible(f)
 	return f ~= nil and f.IsVisible ~= nil and f:IsVisible() == true
 end
-
----------------------------------------------------------------------------
--- 1. Wuber/UI/WhatsNew.lua
----------------------------------------------------------------------------
-
-test("buttons b17 WhatsNew: Read more expands card and Got it closes and marks seen", function()
-	local ctx = Lib.newWorld()
-	local W, w, c = ctx.W, ctx.w, ctx.c
-	local WN = W.Mod("UI.WhatsNew")
-	local ver = WN.Version() or "2.4.7"
-	W.db.newsSeen = nil
-	ok(WN.Show(ver, false), "WhatsNew card shown collapsed")
-	w:advance(0.4)
-	local card = WN.Card()
-	ok(isVisible(card) and isVisible(card.got), "Read more button is visible")
-	eq(card.expanded, false, "card starts collapsed")
-
-	c:clickOn(card.got)
-	w:advance(0.3)
-	eq(card.expanded, true, "clicking Read more expanded the card")
-	ok(isVisible(card.text), "notes text is visible after expanding")
-	ok(not isVisible(card.linkSlot), "Not now link is hidden after expanding")
-
-	c:clickOn(card.got)
-	w:advance(0.5)
-	ok(not isShown(card), "clicking Got it closed the card")
-	eq(W.db.newsSeen, ver, "Got it recorded newsSeen")
-	eq(WN.Pending(), nil, "Pending cleared after Got it")
-	eq(#w.errors, ctx.errors0, "no Lua errors")
-end)
-
-test("buttons b17 WhatsNew: the small card has no Not now; Close button closes it and marks seen", function()
-	local ctx = Lib.newWorld()
-	local W, w, c = ctx.W, ctx.w, ctx.c
-	local WN = W.Mod("UI.WhatsNew")
-	local ver = WN.Version() or "2.4.7"
-
-	-- (2.8.0) the small card: no Not now link; its x closes it
-	W.db.newsSeen = nil
-	ok(WN.Show(ver, false), "WhatsNew card shown collapsed")
-	w:advance(0.4)
-	local card = WN.Card()
-	ok(not isVisible(card.notNow), "no Not now link on the small card")
-	ok(isVisible(card.close), "the x is there")
-	c:clickOn(card.close)
-	w:advance(0.5)
-	ok(not isShown(card), "clicking the x closed the small card")
-	eq(W.db.newsSeen, ver, "the x recorded newsSeen")
-
-	-- Close (x) button
-	W.db.newsSeen = nil
-	ok(WN.Show(ver, true), "WhatsNew card shown expanded")
-	w:advance(0.4)
-	ok(isVisible(card.close), "Close button is visible")
-	c:clickOn(card.close)
-	w:advance(0.5)
-	ok(not isShown(card), "clicking Close closed the card")
-	eq(W.db.newsSeen, ver, "Close recorded newsSeen")
-	eq(#w.errors, ctx.errors0, "no Lua errors")
-end)
 
 ---------------------------------------------------------------------------
 -- 2. Wuber/UI/Minimap.lua
@@ -119,188 +55,34 @@ test("buttons b17 Minimap: left-click toggles window, right-click opens Drive, S
 	eq(#w.errors, ctx.errors0, "no Lua errors")
 end)
 
----------------------------------------------------------------------------
--- 3. Wuber/UI/Bug.lua
----------------------------------------------------------------------------
-
-test("buttons b17 Bug: Select all highlights report and Close button closes sheet", function()
-	local ctx = Lib.newWorld()
-	local W, w, c = ctx.W, ctx.w, ctx.c
-	W.UI.Toggle(true)
-	W.UI.EndSplash()
-	w:advance(0.4)
-	ok(W.UI.Bug.Open(), "Bug report sheet opened")
-	w:advance(0.4)
-	local f = W.UI.Bug.frame
-	ok(f and W.UI.Bug.Shown(), "Bug sheet is shown")
-	ok(isVisible(f.select), "Select all button is visible")
-	ok(isVisible(f.close), "Close button is visible")
-
-	-- Clear focus first, then click Select all
-	pcall(f.copy.edit.ClearFocus, f.copy.edit)
-	local highlighted = 0
-	local origHi = f.copy.edit.HighlightText
-	f.copy.edit.HighlightText = function(self, ...)
-		highlighted = highlighted + 1
-		if origHi then return origHi(self, ...) end
-	end
-	c:clickOn(f.select)
-	w:advance(0.2)
-	ok(highlighted >= 1, "clicking Select all highlighted report text")
-	f.copy.edit.HighlightText = origHi
-
-	-- Click Close (x) button
-	c:clickOn(f.close)
-	w:advance(0.5)
-	eq(W.UI.Bug.Shown(), false, "clicking Close closed Bug sheet")
-	eq(#w.errors, ctx.errors0, "no Lua errors")
-end)
-
----------------------------------------------------------------------------
--- 4. Wuber/UI/Driver/Build.lua
----------------------------------------------------------------------------
-
-local function openDriveConsole(ctx)
-	local W = ctx.W
-	W.Char().wizard = true
-	W.Char().welcomed = true
-	if W.UI.WindowWide then W.UI.WindowWide(false) end
-	W.UI.Toggle(true)
-	W.UI.EndSplash()
-	W.UI.SelectTab("Drive")
-	W.UI.ShowDrive("console")
-	ctx.w:advance(0.5)
-	if W.Driver and W.Driver.RefreshNow then W.Driver.RefreshNow() end
-	return W.Driver.ui.console
-end
-
-test("buttons b17 Driver Build: Open, Pause, Advertise (closed), Fare, and Today controls", function()
-	local ctx = Lib.newWorld()
-	local W, w, c = ctx.W, ctx.w, ctx.c
-	local v = openDriveConsole(ctx)
-	ok(v and isVisible(v.open) and isVisible(v.pause) and isVisible(v.advert), "console controls are visible")
-
-	-- Clicking Advertise while closed toasts
-	eq(W.Drive.IsOpen(), false, "driver starts closed")
-	c:clickOn(v.advert)
-	w:advance(0.3)
-	local vis = table.concat(c:visibleTexts(), " | ")
-	ok(vis:find("Open first, then advertise", 1, true) ~= nil, "clicking Advertise while closed toasts")
-
-	-- Clicking Open takes driver online
-	c:clickOn(v.open)
-	w:advance(0.4)
-	eq(W.Drive.IsOpen(), true, "clicking Open took driver online")
-
-	-- Clicking Pause toggles paused state
-	c:clickOn(v.pause)
-	w:advance(0.3)
-	eq(W.Drive.IsPaused(), true, "clicking Pause paused driver")
-	c:clickOn(v.pause)
-	w:advance(0.3)
-	eq(W.Drive.IsPaused(), false, "clicking Resume unpaused driver")
-
-	-- Clicking Open (now Close) takes driver offline
-	c:clickOn(v.open)
-	w:advance(0.4)
-	eq(W.Drive.IsOpen(), false, "clicking Close took driver offline")
-
-	-- Clicking Fare button opens price and place sheet
-	ok(isVisible(v.fare), "Fare button is visible")
-	c:clickOn(v.fare)
-	w:advance(0.4)
-	local ps = W.UI.drive and W.UI.drive.screens and W.UI.drive.screens.sheet
-	ok(ps and ps.frame and ps.frame.open == true, "clicking Fare opened price and place sheet")
-	if ps and ps.frame and ps.frame.close then c:clickOn(ps.frame.close) w:advance(0.4) end
-
-	-- Clicking Today frame opens Earnings screen
-	ok(isVisible(v.today), "Today frame is visible")
-	c:clickOn(v.today)
-	w:advance(0.4)
-	eq(W.Driver.CurrentScreen(), "earnings", "clicking Today opened Earnings screen")
-	eq(#w.errors, ctx.errors0, "no Lua errors")
-end)
-
-test("buttons b17 Driver Build: Mode bar switches Sell/Raid and Warlocks pill opens raidpick", function()
-	local ctx = Lib.newWorld()
-	local W, w, c = ctx.W, ctx.w, ctx.c
-	local v = openDriveConsole(ctx)
-	ok(v and isVisible(v.modeBar), "mode bar is visible")
-	local raidBtn = v.modeBar.buttons[2]
-	local sellBtn = v.modeBar.buttons[1]
-	ok(isVisible(raidBtn) and isVisible(sellBtn), "Sell and Raid mode buttons are visible")
-
-	c:clickOn(raidBtn)
-	w:advance(0.4)
-	eq(W.Drive.Mode(), "raid", "clicking Raid summons switched to raid mode")
-	ok(isVisible(v.pick), "Warlocks pill is visible in raid mode")
-
-	c:clickOn(v.pick)
-	w:advance(0.4)
-	local rp = W.UI.drive and W.UI.drive.screens and W.UI.drive.screens.raidpick
-	ok(rp and rp.frame and rp.frame.open == true, "clicking Warlocks pill opened raidpick sheet")
-	if rp and rp.frame and rp.frame.close then c:clickOn(rp.frame.close) w:advance(0.4) end
-
-	c:clickOn(sellBtn)
-	w:advance(0.4)
-	eq(W.Drive.Mode(), "sell", "clicking Sell summons switched back to sell mode")
-	eq(#w.errors, ctx.errors0, "no Lua errors")
-end)
-
-test("buttons b17 Driver Build: Your business rows open their screens", function()
-	local ctx = Lib.newWorld()
-	local W, w, c = ctx.W, ctx.w, ctx.c
-	W.db.advanced = true
-	local v = openDriveConsole(ctx)
-	v.scroll:ScrollTo(999, true)
-	w:advance(0.3)
-
-	local targets = {
-		{ key = "crew", screen = "crew" },
-		{ key = "messages", screen = "messages" },
-		{ key = "blocked", screen = "blocked" },
-		{ key = "earnings", screen = "earnings" },
-		{ key = "customers", screen = "customers" },
-	}
-	for _, t in ipairs(targets) do
-		v.scroll:ScrollTo(999, true)
-		w:advance(0.2)
-		local row = v.links and v.links[t.key]
-		ok(isVisible(row), "Your business row '" .. t.key .. "' is visible")
-		c:clickOn(row)
-		w:advance(0.3)
-		eq(W.Driver.CurrentScreen(), t.screen, "clicking '" .. t.key .. "' opened " .. t.screen)
-		W.Driver.ShowScreen("console")
-		w:advance(0.2)
-	end
-	eq(#w.errors, ctx.errors0, "no Lua errors")
-end)
-
-test("buttons b17 Driver Build: Welcome screen Set up driving and Just open the console", function()
+test("buttons b17 Driver Build: the Drive tab before a crew: its big button and the way back to the console", function()
 	local ctx = Lib.newWorld()
 	local W, w, c = ctx.W, ctx.w, ctx.c
 	W.Char().wizard = nil
 	W.Char().welcomed = nil
+	W.SetAdvanced(true) -- (Simple: there is nothing behind the page)
 	if W.UI.WindowWide then W.UI.WindowWide(false) end
 	W.UI.Toggle(true)
 	W.UI.EndSplash()
 	W.UI.SelectTab("Drive")
-	w:advance(0.5)
-	local wel = W.Driver.ui and W.Driver.ui.welcome
-	ok(wel and isVisible(wel) and isVisible(wel.go) and isVisible(wel.skip), "Welcome screen buttons are visible")
+	w:advance(1)
+	local v = W.Mod("UI.Driver.Wizard").view
+	ok(v and isVisible(v.main) and isVisible(v.back), "the page's buttons are visible")
 
-	-- Set up driving opens wizard
-	c:clickOn(wel.go)
+	-- the big button leads to the players who help
+	eq(v.main.label:GetText(), "Invite a friend", "control: nobody is there")
+	c:clickOn(v.main)
 	w:advance(0.4)
-	eq(W.Driver.CurrentScreen(), "wizard", "clicking Set up driving opened wizard")
+	eq(c.chatBox, "/invite ", "clicking it filled in /invite")
 
-	-- Return to Welcome and click Just open the console
-	W.Driver.ShowScreen("console")
-	w:advance(0.3)
-	ok(isVisible(wel.skip), "Just open the console pill is visible")
-	c:clickOn(wel.skip)
+	-- the way back
+	W.UI.SelectTab("Drive")
+	w:advance(1)
+	ok(isVisible(v.back), "the page is still there, with its way back")
+	c:clickOn(v.back)
 	w:advance(0.4)
-	eq(W.Char().welcomed, true, "clicking Just open the console set welcomed = true")
+	eq(W.Char().welcomed, true, "clicking it set welcomed = true")
+	eq(W.Driver.Mode(), "console", "and the console is there")
 	eq(#w.errors, ctx.errors0, "no Lua errors")
 end)
 

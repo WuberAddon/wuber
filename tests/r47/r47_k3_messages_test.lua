@@ -26,16 +26,25 @@ local function cardWords(a, r)
 	H.state[r].scripts.OnLeave(r)
 	return (all:match("Click to change it%.%s*(.*)$") or ""):gsub("^%s+", "")
 end
+-- (3.0.0: there is one editor, which moves) it stands in the side pane, not in the page
+local function inPane(s)
+	local at = s.editor
+	while at do
+		if at == s.frame then return false end
+		at = at:GetParent()
+	end
+	return s.editor ~= nil
+end
 test("r47 k3: the Ask a summoner message previews with the summoner's name", function()
 	local w, a, W = console(false)
 	W.Driver.ShowScreen("messages")
 	w:advance(1)
 	local s = W.UI.drive.screens.messages
 	local greet
-	for _, r in ipairs(s.rows) do if r.kind == "greet" then greet = r end end
+	for _, r in ipairs(s.rows) do if r.id == "greet" then greet = r end end
 	ok(greet and cardWords(a, greet) ~= "", "control: the Greeting card's tooltip has the words")
 	local row
-	for _, r in ipairs(s.rows) do if r.kind == "callsum" then row = r end end
+	for _, r in ipairs(s.rows) do if r.id == "callsum" then row = r end end
 	local t = cardWords(a, row)
 	ok(t ~= "", "control: the Ask a summoner card's tooltip has the words")
 	ok(not t:find("^%s*:"), "the Ask a summoner row reads '" .. t .. "': the Warlock's name is missing before the colon")
@@ -56,19 +65,15 @@ test("r47 k3: leaving the unfolded Messages screen does not flip it to the folde
 	w:advance(0.05)
 	local shown = 0
 	for _, r in ipairs(s.rows) do if r:IsShown() then shown = shown + 1 end end
-	ok(shown > 0 and not s.foldEd:IsShown(), "while the screen slides out the list rows are hidden (" .. shown .. " shown) and the folded editor appears (" .. tostring(s.foldEd:IsShown()) .. ")")
+	ok(shown > 0 and s.cards:IsShown() and inPane(s), "while the screen slides out the list rows are hidden (" .. shown .. " shown) or the editor comes over from the side pane")
 	T.clean(w)
 end)
-local function layoutOf(W, s)
-	local wideEd = s.wideEd and s.wideEd.frame and s.wideEd.frame:IsShown()
-	return { unfolded = W.UI.Fold.IsUnfolded(), isWide = s.isWide(), editor = s.editor, foldEd = s.foldEd, wideEd = s.wideEd }
-end
 test("r47 k3: unfolded Messages, Back, fold the window, open Messages again: the folded layout", function()
 	local w, a, W = console(true)
 	W.Driver.ShowScreen("messages")
 	w:advance(1)
 	local s = W.UI.drive.screens.messages
-	ok(s.isWide() and s.editor == s.wideEd, "control: unfolded Messages uses the side-pane editor")
+	ok(s.isWide() and inPane(s), "control: unfolded Messages uses the side-pane editor")
 	W.Driver.ShowScreen("console")
 	w:advance(1)
 	W.UI.WindowWide(false)
@@ -77,14 +82,14 @@ test("r47 k3: unfolded Messages, Back, fold the window, open Messages again: the
 	W.Driver.ShowScreen("messages")
 	w:advance(1)
 	ok(not s.isWide(), "Messages reads folded")
-	ok(s.editor == s.foldEd, "the folded editor is the one in use, not the side pane's")
-	ok(s.rows[1]:IsShown(), "the list and its rows show")
-	ok(not s.foldEd:IsShown(), "the folded editor is hidden while the list shows")
-	ok(not (s.wideEd and s.wideEd:IsShown()), "no side-pane editor shows")
+		ok(s.rows[1]:IsShown(), "the list and its rows show")
+	ok(H.visible(s.cards) and not H.visible(s.editor), "the editor is hidden while the list shows")
+	s.edit("greet") w:advance(0.5)
+	ok(H.visible(s.editor) and not inPane(s), "a message opens in the page, not in the side pane")
 	W.Driver.ShowScreen("console") w:advance(1)
 	W.UI.WindowWide(true) w:advance(1)
 	W.Driver.ShowScreen("messages") w:advance(1)
-	ok(s.isWide() and s.editor == s.wideEd, "control: unfolding again goes wide")
+	ok(s.isWide() and inPane(s), "control: unfolding again goes wide")
 	T.clean(w)
 end)
 test("r47 k3: folded Messages, Back, unfold the window on the console, open Messages: the unfolded layout", function()
@@ -92,7 +97,7 @@ test("r47 k3: folded Messages, Back, unfold the window on the console, open Mess
 	W.Driver.ShowScreen("messages")
 	w:advance(1)
 	local s = W.UI.drive.screens.messages
-	ok(not s.isWide() and s.editor == s.foldEd, "control: folded")
+	ok(not s.isWide() and H.visible(s.cards), "control: folded")
 	W.Driver.ShowScreen("console")
 	w:advance(1)
 	a.wide = true W.db.coach = true W.UI.WindowWide(true)
@@ -101,7 +106,7 @@ test("r47 k3: folded Messages, Back, unfold the window on the console, open Mess
 	W.Driver.ShowScreen("messages")
 	w:advance(1)
 	ok(s.isWide(), "Messages reads unfolded")
-	ok(s.editor == s.wideEd and s.wideEd ~= nil, "the side-pane editor is in use")
-	ok(s.placedWide == true, "the screen was laid out as the unfolded one")
+	ok(H.visible(s.editor) and inPane(s), "the side-pane editor is in use")
+	ok(H.visible(s.cards), "the screen was laid out as the unfolded one")
 	T.clean(w)
 end)

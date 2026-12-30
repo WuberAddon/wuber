@@ -44,7 +44,6 @@ test("mutation queue: the raid-conversion hint names the game's question even wh
 	T.settle(w)
 	a.env.CONVERT_TO_RAID = ""
 	ok(a.W.Drive.SetOpen(true), "driver opens")
-	a.W.Drive.opts().oneAtATime = false
 	a.W.Drive.opts().maxGroup = 10
 	w:advance(3)
 	for _, n in ipairs(names) do w:botWhisper(n, a, "summon pls") end
@@ -154,6 +153,7 @@ test("mutation queue: a helper hands the lead over at once, and does not ask aga
 	T.settle(w)
 	b.W.Drive.char().crew = { T.ANA }
 	b.W.Drive.char().captain = T.ANA
+	a.W.Drive.char().crew = { { name = T.BEA, role = "helper", app = true } } -- (3.0.0: a captain who does not know a member tells them so)
 	w:group({ T.BEA, T.ANA })
 	w:advance(2)
 	ok(a.W.Drive.SetOpen(true), "the driver is open")

@@ -24,6 +24,14 @@ function Type.allowed(c)
 		-- (language simulation) a client font is drawn 12% larger than Inter's size (Theme/Tokens.lua setFile: the seven sizes x 1.12, rounded)
 		for _, px in ipairs(type(T.SCALE) == "table" and T.SCALE or { 11, 12, 14, 17, 22, 28, 40 }) do out.sizes[math.floor(px * 1.12 + 0.5)] = true end
 	end
+	-- (3.0.0) a text whose letters that font lacks (another player's name) is drawn in the game's font that has them, at that font's sizes
+	if type(T.FaceSize) == "function" then
+		out.face = function(text, path, size)
+			if W.Locale.ScriptFont(text, T.poppins == false and T.FONT or nil) ~= path then return false end
+			for _, px in ipairs(T.SCALE) do if T.FaceSize(path, px) == size then return true end end
+			return false
+		end
+	end
 	return out
 end
 
@@ -38,6 +46,8 @@ function Type.judge(fonts, allowed)
 		local why
 		if f.size == nil or f.path == nil then
 			why = "no font set"
+		elseif allowed.face and allowed.face(tostring(f.text or ""), f.path, f.size) then
+			why = nil
 		elseif not allowed.sizes[f.size] then
 			why = ("drawn at size %s, not one of the seven"):format(tostring(f.size))
 		elseif not allowed.files[tostring(f.path):gsub("/", "\\"):lower()] then

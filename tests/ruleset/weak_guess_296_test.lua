@@ -1,12 +1,13 @@
 -- 2.9.6: the realm type of the Wuber Helper's one list is the weakest guess (the list may be for another character). The
--- question "Which server type are you on?" (UI.Bird) is asked then too: once per character and once a session, never in a
--- fight or a ride, never when the type comes from anything better. The answer counts at once, with no /reload: the VIG
+-- question "Which server type are you on?" (a row on Ride home, UI/InFlight.lua) is asked then too: until the character answers it or taps
+-- Not now, never while a ride runs, never when the type comes from anything better. The answer counts at once, with no /reload: the VIG
 -- proofs, the channel's memory, the Helper's list and the drivers listed.
 -- (V.hear: rs is the wire code, "A" EU-PvE, "B" EU-PvP.) Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local V = dofile(T.dir .. "/lib/vig.lua")
 local P = dofile(T.dir .. "/lib/vig_proofs.lua")
+local Row = assert(loadfile(T.dir .. "/ruleset/realm_row.lua"))()(T)
 
 -- A client on server id `server` whose game names no realm. helper: the Helper's file (true: one list, EU-PvP).
 local function add(w, name, server, helper, db)
@@ -28,10 +29,7 @@ local function add(w, name, server, helper, db)
 	c.W.db.coach = true -- (the first-open tips were read)
 	return c
 end
-local function card(c)
-	local f = c.W.Mod("UI.Bird").RealmAskCard()
-	return f ~= nil and f:IsShown() == true, f
-end
+local function card(c) return (Row.shows(c)) end
 local function why(c) return c.W.Mod("UI.Bird").RealmAskWhy(true) end
 local function reopen(w, c)
 	c.W.UI.Toggle(false)
@@ -50,9 +48,8 @@ test("weak guess 296: with only the Helper's one list to go by the question is a
 	w:advance(5)
 	eq(card(c), false, "not in the first minute")
 	w:advance(60)
-	local shown, f = card(c)
-	ok(shown, "asked once the first minute is over")
-	eq(f and f.words.title, "Which server type are you on?", "the same card")
+	ok(card(c), "asked once the first minute is over")
+	eq(#c:findText("Which server type are you on?", false, true), 1, "the same question")
 	T.clean(w)
 end)
 
@@ -79,18 +76,20 @@ test("weak guess 296: never asked when the type comes from anything better", fun
 	T.clean(w)
 end)
 
-test("weak guess 296: once a session and once per character; Not now ends it for that character", function()
+test("weak guess 296: it stands there until it is answered; Not now ends it for that character, not for another", function()
 	local w = T.newWorld({ realm = "", seed = 5 })
-	-- (the account was asked on this server before, when nothing said a type)
+	-- (the account was asked on this server before, by 2.9's card)
 	local c = add(w, "Once Rider", 7821, true, { realmAsked = { [7821] = true } })
 	w:advance(61)
 	c.W.UI.Toggle(true)
 	w:advance(2)
 	eq(card(c), true, "asked")
-	ok(c:clickText("Not now"), "Not now")
+	reopen(w, c)
+	eq(card(c), true, "not answered: still there when the window opens again")
+	Row.tap(w, c, "Not now")
 	w:advance(1)
 	eq(card(c), false, "put away")
-	eq(why(c), "this session", "not again this session")
+	eq(why(c), "asked here", "not again")
 	reopen(w, c)
 	eq(card(c), false, "nor when the window opens again")
 	local db = c.W.db
@@ -105,18 +104,18 @@ test("weak guess 296: once a session and once per character; Not now ends it for
 	w:advance(61)
 	other.W.UI.Toggle(true)
 	w:advance(2)
-	eq(card(other), true, "another character is asked once")
+	eq(card(other), true, "another character has the question too")
 	T.clean(w)
 end)
 
-test("weak guess 296: never in a fight or a ride; a ride that starts puts it away, and it comes back later", function()
+test("weak guess 296: never while a ride runs; a ride that starts takes it away, and it comes back later", function()
 	local w = T.newWorld({ realm = "", seed = 6 })
 	local c = add(w, "Riding Rider", 7831, true)
 	local W = c.W
 	w:advance(61)
 	local lock = c.env.InCombatLockdown
 	c.env.InCombatLockdown = function() return true end
-	eq(why(c), "combat", "a fight")
+	eq(why(c), nil, "a fight is no reason: it is a row in the window the player opened")
 	c.env.InCombatLockdown = lock
 	local active, busy = W.RideActive, W.Drive.Busy
 	W.RideActive = function() return true end
@@ -134,8 +133,9 @@ test("weak guess 296: never in a fight or a ride; a ride that starts puts it awa
 	reopen(w, c)
 	eq(card(c), true, "the ride is over: asked")
 	W.Drive.Busy = function() return true end
-	W.Fire("REQUESTS", W.incoming)
-	eq(card(c), false, "a ride starts: put away")
+	W.UI.Refresh(true)
+	w:advance(1)
+	eq(card(c), false, "a ride starts: gone")
 	W.Drive.Busy = busy
 	reopen(w, c)
 	eq(card(c), true, "it was not answered: asked again")
@@ -169,9 +169,9 @@ test("weak guess 296: the answer counts at once: VIG gold, the channel's memory,
 	eq(W.HelperStatus(), "ok", "the list is used")
 	eq(#W.DriversSorted(), 3, "everybody is listed")
 	-- one tap
-	ok(c:clickText("PvE"), "PvE")
+	Row.tap(w, c, "PvE")
 	eq(W.RulesetKnown(), "EU-PvE", "known")
-	eq(card(c), false, "the card is gone")
+	eq(card(c), false, "the row is gone")
 	eq(W.HelperStatus(), "elsewhere", "the list for another type is not used any more")
 	eq(W.HelperListInfo(), nil, "none of its names")
 	eq(C.world(), "EU-PvE|H", "the picked world")
@@ -180,7 +180,8 @@ test("weak guess 296: the answer counts at once: VIG gold, the channel's memory,
 	eq(W.drivers[W.Key("Far Driver")], nil)
 	w:advance(5)
 	eq(W.IsVig(W.Key("Vig Lock")), true, "the proof that came before is checked now")
-	eq(W.DriversSorted()[1] and W.DriversSorted()[1].name, "Vig Lock", "first in the list")
+	eq(#W.DriversSorted(), 2, "and the list is the same")
+	eq(W.DriversSorted()[1].name, "Plain Driver", "by the price, not by the mark")
 	w:advance(60)
 	local joined = false
 	for _, ch in ipairs(c.player.channels) do if ch.name:lower() == names[2]:lower() then joined = true end end

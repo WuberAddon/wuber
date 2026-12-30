@@ -574,6 +574,14 @@ local CHECKS = {
 		end,
 	},
 	{
+		id = "lab-account",
+		title = "What the game says of the account",
+		run = function()
+			local t, r = firstShape(gfn("IsTrialAccount")), firstShape(gfn("IsRestrictedAccount"))
+			return ("IsTrialAccount=%s IsRestrictedAccount=%s"):format(t, r), { trial = t, restricted = r }
+		end,
+	},
+	{
 		id = "lab-ui-panel",
 		title = "StaticPopup_FindVisible and ShowUIPanel",
 		run = function()
@@ -634,11 +642,6 @@ local CHECKS = {
 		id = "worldmap_open: open WorldMapFrame to a driver's map",
 		title = "WorldMapFrame:SetMapID",
 		run = function() return methodPresence(gfn("WorldMapFrame"), "SetMapID", "WorldMapFrame") end,
-	},
-	{
-		id = "nameplate_clickthrough: verify nameplate overlay passes motion through",
-		title = "Frame:SetMouseMotionEnabled",
-		run = function(ctx) return methodPresence(ctx.frame, "SetMouseMotionEnabled", "Frame") end,
 	},
 	{
 		id = "disable_old_addon: click disable RitualRides and /reload",
@@ -972,6 +975,25 @@ local CHECKS = {
 		run = function()
 			local s = firstShape(gfn("GetSubZoneText"))
 			return "GetSubZoneText=" .. s, { shape = s }
+		end,
+	},
+	{
+		id = "area_names: on a client that is not in English compare C_Map.GetAreaInfo(2279) with GetSubZoneText() at Stratholme",
+		title = "C_Map.GetAreaInfo",
+		run = function()
+			-- both as they are read: they are compared by eye, on a client that is not in English, standing there
+			local area, here = ask(tfn("C_Map", "GetAreaInfo"), 2279), ask(gfn("GetSubZoneText"))
+			local a, h = tostring(area and area[1]), tostring(here and here[1])
+			return ("GetAreaInfo(2279)=%s, GetSubZoneText=%s"):format(a, h), { area = a, here = h, same = a == h }
+		end,
+	},
+	{
+		id = "instance_id: inside Stratholme the 8th value is 329",
+		title = "GetInstanceInfo",
+		run = function()
+			local r = ask(gfn("GetInstanceInfo"))
+			local name, id = tostring(r and r[1]), tostring(r and r[8])
+			return ("GetInstanceInfo: %s, 8th value %s"):format(name, id), { name = name, id = id }
 		end,
 	},
 	{

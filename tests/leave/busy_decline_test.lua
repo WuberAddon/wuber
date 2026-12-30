@@ -35,7 +35,9 @@ end
 local function says(r, text)
 	r.W.UI.Toggle(true)
 	r.world:advance(2)
-	return #r:findText(text) > 0
+	-- (a long line stands on two, broken after a sentence or a comma)
+	for _, t in ipairs(r:visibleTexts()) do if t:gsub("\n", " "):find(text, 1, true) then return true end end
+	return false
 end
 
 local function shown(r) return table.concat(r:visibleTexts(), " | ") end

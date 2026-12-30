@@ -28,9 +28,7 @@ local function reloaded(w)
 	return r2.W, r2.W.Mod("UI.Tips")
 end
 
-local function why(Mod) return tostring(Mod.Why and Mod.Why()) end
-
--- a fake "Skip the bird" card that the common gate (UI.MayOpen) sees: the tip waits for it, then comes
+-- a fake "Skip the bird" card that the common gate (UI.MayOpen) sees
 local function fakeBird(W)
 	local up = { v = true }
 	local fb = { IsShown = function() return up.v end }
@@ -38,72 +36,23 @@ local function fakeBird(W)
 	return up
 end
 
--- Promise: a first open on Trips with the bird card up still gets its tip once the card is gone (the move to Home
--- is kept while the gate is shut). It has no job once the player picks a tab (guard at the end).
-local function tripsBirdThenTip(step)
-	local w = T.newWorld()
-	local W, Mod = reloaded(w)
-	local up = fakeBird(W)
-	W.UI.Show("trips")
-	w:advance(0.3)
-	for _ = 1, math.ceil(8 / step) do w:advance(step) end
-	ok(not cardUp(Mod), "the tip showed over the bird card")
-	up.v = false
-	for _ = 1, math.ceil(6 / step) do w:advance(step) end
-	ok(cardUp(Mod), "no tip after the bird card went; why: " .. why(Mod))
-	T.clean(w)
+-- (3.0.0) no tip comes with the window: whatever page it opens on after a login and a /reload, it stays there, also when a card goes away
+for _, page in ipairs({ { "trips", "Trips" }, { "drive", "Drive" }, { "home", "Ride" } }) do
+	test("r3a tips: a first open on " .. page[2] .. " after login + /reload stays there and brings no tip, with the bird card up and after it", function()
+		local w = T.newWorld()
+		local W, Mod = reloaded(w)
+		local up = fakeBird(W)
+		W.UI.Show(page[1])
+		w:advance(8)
+		ok(not cardUp(Mod), "no tip")
+		up.v = false
+		w:advance(6)
+		ok(not cardUp(Mod), "nor after the bird card went")
+		eq(W.UI.state.tab, page[2], "the window stays on its tab")
+		eq(next(W.db.tipsSeen), nil, "none counts as seen")
+		T.clean(w)
+	end)
 end
-
-test("r3a tips: first open on Trips while the bird card is up gets the tip when it goes (advance 1 s)", function() tripsBirdThenTip(1) end)
-test("r3a tips: first open on Trips while the bird card is up gets the tip when it goes (advance 5 s)", function() tripsBirdThenTip(5) end)
-
--- guard: no bird card in the way, a first open on Trips already worked on the base
-test("r3a tips guard: first open on Trips after login + /reload shows the tip", function()
-	local w = T.newWorld()
-	local W, Mod = reloaded(w)
-	W.UI.Show("trips")
-	w:advance(0.3)
-	for _ = 1, 8 do w:advance(1) end
-	ok(cardUp(Mod), "no tip card; why: " .. why(Mod))
-	T.clean(w)
-end)
-
--- guard: opened on Home, the first open still shows one tip
-test("r3a tips guard: first open on Home after login + /reload still shows one tip", function()
-	local w = T.newWorld()
-	local W, Mod = reloaded(w)
-	W.UI.Toggle(true)
-	w:advance(10)
-	ok(cardUp(Mod), "no tip card on Home; why: " .. why(Mod))
-	T.clean(w)
-end)
-
--- guard: opened directly on Drive (/wuber drive) the tip waits for the next open
-test("r3a tips guard: opened directly on Drive the first open shows no tip, the next open does", function()
-	local w = T.newWorld()
-	local W, Mod = reloaded(w)
-	W.UI.Show("drive")
-	w:advance(10)
-	ok(not cardUp(Mod), "a tip showed over a Drive open")
-	W.UI.Toggle(false) w:advance(1)
-	W.UI.Toggle(true) w:advance(10)
-	ok(cardUp(Mod), "the next open shows the tip; why: " .. why(Mod))
-	T.clean(w)
-end)
-
--- guard: the same wait on Home (always worked)
-test("r3a tips guard: first open on Home while the bird card is up gets the tip when it goes", function()
-	local w = T.newWorld()
-	local W, Mod = reloaded(w)
-	local up = fakeBird(W)
-	W.UI.Toggle(true)
-	w:advance(8)
-	ok(not cardUp(Mod), "the tip showed over the bird card")
-	up.v = false
-	w:advance(4)
-	ok(cardUp(Mod), "no tip after the bird card went; why: " .. why(Mod))
-	T.clean(w)
-end)
 
 -- guard: a tab the player picks while the gate is shut is kept (no jump back to Home)
 test("r3a tips guard: a tab picked while the bird card is up is not moved to Home afterwards", function()

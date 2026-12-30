@@ -629,6 +629,9 @@ local function findScrollbar(S, F)
 						local function meets(item, name)
 							local info = item.info or item
 							if item.hidden or isAnc(view, info) or isAnc(info, view) or not above(holder, info) then return end
+							-- (a sheet's own dim, which it keeps by that name, lies behind everything of the sheet: its list may reach a little past it)
+							local up = info.parent
+							if up and isAnc(up, view) and rawget(up.f, "dim") == info.f then return end
 							local c = inter(vis, item.vis)
 							if c and c.r - c.l > A.EDGE and c.t - c.b > A.COVER then
 								-- (a backdrop that holds the whole list is behind it, not under its bar)

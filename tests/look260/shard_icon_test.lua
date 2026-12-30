@@ -141,10 +141,10 @@ for _, locale in ipairs({ false, "deDE" }) do
 				end
 			end
 		end
-		-- the long fare took its own row (the picture did not leave to make room)
+		-- the long fare gave up its place's name (3.0.0: no row of its own under the strip); the picture did not leave to make room
 		put("Feathermoon Stronghold", 999999999, 9999, 999999999)
 		D.RefreshNow()
-		eq(tonumber(v.stripExtra) or 0, 30, name .. ": the long fare has the row under the strip")
+		ok(not v.fare.text:GetText():find("Feathermoon", 1, true), name .. ": the long fare is the price alone")
 		ok(pictureShown(g), name .. ": and the picture stays")
 		-- in a fight as well
 		w:enterCombat(c)

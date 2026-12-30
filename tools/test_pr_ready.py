@@ -17,6 +17,7 @@ with open(os.path.join(os.path.dirname(HERE), "scrub-check.py"), encoding="utf-8
 
 SHA = "0123456789abcdef0123456789abcdef01234567"
 PUB = "# test list\nemail\t[a-z0-9.]+@[a-z0-9]+\\.[a-z]+\n"
+LONG = "claude/300-base"
 ADDRESS = "someone" + "@" + "example.org"
 
 
@@ -24,7 +25,7 @@ class FakeRunner(pr.Runner):
     """Records every command that would do something; read-only git/gh answers come from the arguments."""
 
     def __init__(self, repo, dry_run=False, branch="claude/12", files=("Wuber/Core/Base.lua",), deleted=(),
-                 dirty="", main_checkout=False, fail=None, codes=None, open_pr="", gh_ok=True, tree=None, pub=PUB):
+                 dirty="", main_checkout=False, fail=None, codes=None, open_pr="", gh_ok=True, tree=None, pub=PUB, on_long=False):
         super().__init__(repo, dry_run, io.StringIO())
         self.branch, self.dirty, self.main_checkout = branch, dirty, main_checkout
         self.files = list(files) + list(deleted)
@@ -35,6 +36,8 @@ class FakeRunner(pr.Runner):
         self.fail, self.codes, self.open_pr, self.gh_ok, self.pub = fail, codes or {}, open_pr, gh_ok, pub
         self.tree = tree if tree is not None else {"Wuber/Core/Base.lua": "local x = 1\n", "README.md": "Wuber\n"}
         self.ran, self.queries, self.archived = [], [], []
+        self.on_long = on_long
+        self.base = "origin/" + LONG if on_long else "origin/main"
 
     def query(self, cmd):
         self.queries.append(list(cmd))
@@ -51,14 +54,16 @@ class FakeRunner(pr.Runner):
             return 0, SHA
         if j == "gh auth status":
             return (0, "") if self.gh_ok else (1, "not logged in")
+        if cmd[:3] == ["git", "merge-base", "--is-ancestor"]:
+            return (1 if self.on_long else 0), ""
         if cmd[:2] == ["git", "merge-base"]:
             return 0, "abc123"
         if "diff" in cmd:
             assert "--no-renames" in cmd and cmd[-1] == SHA
             return 0, "\n".join(self.files)
-        if j == "git show origin/main:scrub-check.py":
+        if j == "git show %s:scrub-check.py" % self.base:
             return 0, SCRUB_SRC
-        if j == "git show origin/main:scrub-patterns.public.txt":
+        if j == "git show %s:scrub-patterns.public.txt" % self.base:
             return 0, self.pub
         if cmd[:3] == ["gh", "pr", "list"]:
             assert "--state" in cmd and cmd[cmd.index("--state") + 1] == "open"
@@ -125,6 +130,43 @@ class T(unittest.TestCase):
 
     def assertNothingSent(self, r):
         self.assertFalse(any(k in SENT for k in r.kinds()), r.kinds())
+
+    def long_list(self, text="# collects pull requests\n" + LONG + "\n"):
+        os.makedirs(os.path.join(self.repo, "tools"), exist_ok=True)
+        with open(os.path.join(self.repo, "tools", "long-branches.txt"), "w") as f:
+            f.write(text)
+
+    def test_work_from_a_long_branch_goes_into_that_branch(self):
+        self.long_list()
+        code, r, out = self.go(on_long=True)
+        self.assertEqual(code, 0, out)
+        create = r.ran[-1][1]
+        self.assertEqual(create[create.index("--base") + 1], LONG)
+        self.assertIn(["git", "merge-base", "origin/" + LONG, SHA], r.queries)
+        self.assertIn("goes into " + LONG, out)
+
+    def test_other_work_still_goes_into_main_when_a_long_branch_exists(self):
+        self.long_list()
+        code, r, out = self.go()
+        self.assertEqual(code, 0, out)
+        create = r.ran[-1][1]
+        self.assertEqual(create[create.index("--base") + 1], "main")
+        self.assertIn(["git", "merge-base", "origin/main", SHA], r.queries)
+
+    def test_the_base_can_be_said_outright(self):
+        self.long_list()
+        code, r, out = self.go(["--base", "origin/" + LONG], on_long=True)
+        self.assertEqual(code, 0, out)
+        create = r.ran[-1][1]
+        self.assertEqual(create[create.index("--base") + 1], LONG)
+
+    def test_nothing_is_pushed_to_a_long_branch_and_no_line_can_name_main_or_a_release(self):
+        self.long_list()
+        code, r, out = self.go(branch=LONG)
+        self.assertEqual(code, 2, out)
+        self.assertNothingSent(r)
+        self.long_list("main\nrelease/3.0.0\n")
+        self.assertEqual(pr.long_branches(os.path.join(self.repo, "tools", "long-branches.txt")), [])
 
     def test_happy_path_runs_every_check_then_pushes_the_checked_commit_and_opens_the_pr(self):
         code, r, out = self.go(["--issue", "12"])

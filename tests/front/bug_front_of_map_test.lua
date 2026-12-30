@@ -45,7 +45,7 @@ local function runWith(strata, level, label)
 		local f = UI.Bug.frame
 		-- clicking through the topmost frame: the report box and the x are what the click reaches
 		local box = f.copy.edit
-		ok(r:onScreen(box), "the report box is on screen")
+		ok(r:scrollIntoView(box), "the report box is on screen") -- (3.0.0: it is as tall as its words, the middle can lie further down)
 		local hit = r:topAt(box)
 		ok(hit and (inside(hit, f.holder) or inside(hit, f)), "the frame on top at the report box belongs to the report, not the map or the page: "
 			.. tostring(hit and (hit:GetName() or hit:GetObjectType())))

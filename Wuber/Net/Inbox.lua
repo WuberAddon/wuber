@@ -7,7 +7,7 @@
 -- Later: Net.Transport (ORDER: the clock of the order numbers), Net.Bounty (tick), Net.GroupRoute (tick), FX.Moments (markRestored), FX.Emblem (W.EmblemHeard: the Q ping's
 --   field 2), Net.BusyZones (W.BusyZones.Heard: a Q from a rider), Net.Channels (heard: a message on one of our names;
 --   letIn, through Net.Base joinAnswered: the game's answer to a join; notice: a kick or a ban of this character, or a password set on a name she is in, is a lock), Net.ChannelSpread (heard, echo: a
---   message on one of its stops; asked: a new rider's question)
+--   message on one of its stops; asked: a new rider's question), Net.Vig (asked: a question that asks for my proof)
 -- Events: listens On CHAT_MSG_ADDON, On CHAT_MSG_WHISPER, On CHAT_MSG_CHANNEL_NOTICE, On
 --   CHAT_MSG_CHANNEL_NOTICE_USER (a password on the channel), On CHANNEL_UI_UPDATE, On ZONE_CHANGED_NEW_AREA, On (loop over several events), login; fires COMMUNITY, DRIVERS
 -- Standalone: no
@@ -113,6 +113,8 @@ local function pruneHeardOrder()
 	end
 end
 
+local function callMod() return W.Mod("Net.Call") end -- (empty after a /reload on top of an older file list)
+
 W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanName)
 	if str(prefix) ~= W.PREFIX then return end
 	local addr = address(sender)
@@ -127,7 +129,7 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 	-- over the Wuber community's channel rather than WuberNet (counted apart: WuberNet's
 	-- echo and "others heard" figures drive the whisper fallback's rejoin check)
 	local viaComm = chan == "CHANNEL" and W.IsCommunityChannel(localID, chanName)
-	if key == myKey() and chan == "CHANNEL" and not viaComm then -- (2.9.23: a namesake's on another server is no echo of ours)
+	if key == myKey() and chan == "CHANNEL" and not viaComm then -- (3.0.0: a namesake's on another server is no echo of ours)
 		local kind, _, f = W.Decode(text)
 		local O = W.Mod("Net.Transport").ORDER
 		if (kind == "D" or kind == "X") and O.foreign(W.Int(f[26]) or 0, O.clock() - O.DAY0 + ORDER_AHEAD) then
@@ -143,11 +145,12 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 		elseif chan == "CHANNEL" then
 			local C = W.Mod("Net.Channels")
 			-- (2.9.11: a copy's echo says nothing of the name I speak on; a reload on top of an old file list may lack the module)
-			if not (C.isCopy and C.isCopy(chanName)) then fb.echoAt = now() end
-			if W.CHANNEL_CYCLE_ON then C.echoed(chanName) end -- (her own came back: alive for me)
+			local what = W.Decode(text)
+			if not (C.isCopy and C.isCopy(chanName, what)) then fb.echoAt = now() end
+			if W.CHANNEL_CYCLE_ON then C.echoed(chanName, what) end -- (her own came back: alive for me)
 			local slots = W.Mod("Net.ChannelSlots") -- (2.6.5: the LIVE rate and the echo time)
 			-- (2.9.19: with its kind: her own VIG proof is no driver's row in the count that spaces her D)
-			if slots.echo then slots.echo(chanName, localID, (W.Decode(text))) end
+			if slots.echo then slots.echo(chanName, localID, what) end
 		end
 		local kind, _, f = W.Decode(text)
 		if kind == "D" and chan == "CHANNEL" and not viaComm then BeaconsMod.OwnEcho(f) end -- (2.9.9: what the others read of us now)
@@ -162,6 +165,8 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 	-- (W.LabStranger) a private test driver still hears others' beacons (her channels stay judged alive), nothing that
 	-- asks her for anything
 	if kind ~= "D" and kind ~= "X" and W.LabStranger(addr) then return end
+	local word = W.Mod("Net.Transport").WORDS[kind]
+	if word then W.Log("msg.heard", word, key, kind == "S" and (f[2] == "invited" or f[2] == "summoning" or f[2] == "portal" or f[2] == "arrived" or f[2] == "paid" or f[2] == "failed" or f[2] == "gift") and f[2] or nil) end
 	W.NetCount("r", kind)
 	do -- (2.6.5, faction first: a 2.6.4 client heard by any route keeps an open driver's bridge on WuberNet)
 		local slots = W.Mod("Net.ChannelSlots")
@@ -170,12 +175,19 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 	BaseMod.backOnline(key, chan ~= "WHISPER") -- over any route: she is on, whatever "No player named" said before (channel does not clear whisper-bounce rejection)
 	if chan == "WHISPER" then BeaconsMod.reached(key) end -- (2.9.14: whispers go both ways between us)
 	if chan == "GUILD" or chan == "PARTY" or chan == "RAID" then
-		-- the guild and group route (Net.GroupRoute): only a Q (answered by whisper, the asker never pushed to) and a K
-		-- (names to ask, never shown). Everything else here is dropped: no D or X counted, no contact, no K back, no
+		-- the guild and group route (Net.GroupRoute): only a Q (answered by whisper, the asker never pushed to), a K
+		-- (names to ask, never shown) and Wuber Eats' ask (E, Eats.Mage). Everything else here is dropped: no D or X counted, no contact, no K back, no
 		-- channel mark, nothing printed. Old Wuber drops both, as it drops anything over these chats.
-		if (kind == "Q" or kind == "K") and db().groupShare ~= false then
+		if (kind == "Q" or kind == "K" or kind == "E") and db().groupShare ~= false then
 			if W.RINGS_ON and W.Mod("Net.RingGuard").drop(key, kind, chan) then return end -- rings
-			if kind == "Q" then heardWhisperPing(addr, key, true) else heardGossip(key, f, true, chan == "GUILD" and "guild" or "group") end
+			if kind == "E" then -- (Wuber Eats' "any Mages?": a Delivering Mage answers it by whisper)
+				local h = netHandler(kind)
+				if h then h(addr, name, key, f, chan, viaComm, proto) end
+			elseif kind == "Q" then
+				heardWhisperPing(addr, key, true)
+			else
+				heardGossip(key, f, true, chan == "GUILD" and "guild" or "group")
+			end
 		end
 		return
 	end
@@ -185,13 +197,14 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 	elseif chan ~= "WHISPER" then
 		return
 	end
-	if W.RINGS_ON and W.Mod("Net.RingGuard").drop(key, kind, chan) then return end -- rings
+	if W.RINGS_ON and W.Mod("Net.RingGuard").drop(key, kind, chan) then W.Log("msg.dropped", "not-shown-here") return end -- rings
 	local spread = chan == "CHANNEL" and not viaComm and spreadMod() or nil
 	if spread and spread.heard(kind, addr, key, f, chanName, localID) then return end
 	if (kind == "D" or kind == "X") and W.VigOther and W.VigOther(key, addr) then return end -- (2.9.6 Net.Vig: a second sender under a proven name)
-	if chan == "CHANNEL" and kind == "D" and BeaconsMod.namesake(key, f) then return end -- (2.9.23: another server's player of that name)
+	if chan == "CHANNEL" and kind == "D" and BeaconsMod.namesake(key, f) then return end -- (3.0.0: another server's player of that name)
+	local before = heardOrder[key]
 	if (chan == "WHISPER" or (chan == "CHANNEL" and not viaComm)) and (kind == "D" or kind == "X")
-		and overtaken(key, str(text), f, kind) then return end
+		and overtaken(key, str(text), f, kind) then W.Log("msg.dropped", "older-than-what-i-heard-from-them", key, "kind-" .. kind) return end
 	-- (2.9.0) another player's realm claim (D field 32, Q field 9): never over the community channel, which crosses worlds.
 	-- Never D field 30, which is GLOW UP's; a list question's field 9 is a driver's name, which is no claim (letters only)
 	if (kind == "D" or kind == "Q") and not viaComm and W.HeardRealmClaim then
@@ -215,9 +228,12 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 	W.net.heard = W.net.heard + 1
 	if kind == "D" then
 		heardBeacon(addr, name, key, f, proto, chan, viaComm)
+		if not isHeld(key) then heardOrder[key] = before end -- (3.0.0: a D that was turned away puts no later one aside)
+		if chan == "WHISPER" and callMod().callsNow and callMod().callsNow() then callMod().offer(key) end -- (the caller of a test build)
 	elseif kind == "X" then
 		if W.drivers[key] then
 			W.drivers[key] = nil
+			W.Log("driver.off", "says-closed", key)
 			W.Fire("DRIVERS")
 		end
 		-- AUD-42: a hidden driver who signs off is gone too (Show all hidden drivers must not bring her back)
@@ -249,14 +265,23 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 			-- coldHeard); any other Q gets the old public answer
 			local slots = not viaComm and W.Mod("Net.ChannelSlots")
 			if spread then W.Safe("pass on", spread.asked, addr, key, f) end
-			if not (slots and slots.coldHeard and slots.coldHeard(addr, key, f, chanName, localID)) then heardPing(viaComm, chanName, localID) end
+			-- (3.0.0 Net.Call) a question that names a place: who can take them there answers by whisper, and nothing else does
+			local called, how = false, nil
+			if slots and f[5] == "w" and callMod().heard then called, how = callMod().heard(addr, key, f, slots.nameOf and slots.nameOf(chanName, localID) or (W.CHANNEL or ""):lower()) end
+			if called then
+				if how == "public" then heardPing(viaComm, chanName, localID) end
+			elseif not (slots and slots.coldHeard and slots.coldHeard(addr, key, f, chanName, localID)) then heardPing(viaComm, chanName, localID) end
 		else
 			if f[1] == "1" then fb.peerOnChanAt = now() end -- they hear others on the channel
+			if f[5] == "w" and callMod().heard and callMod().heard(addr, key, f) then return end -- (3.0.0 Net.Call: a call by whisper, or one passed on)
 			local turnF -- (2.6.5: a table question is owed my table, with my D only when she lacks it: Net.Beacons turnAnswer)
 			if W.RINGS_ON and W.Mod("Net.RingList").turnQ(f) then turnF = f end -- rings
-			heardWhisperPing(addr, key, nil, turnF)
 			local vig = W.Mod("Net.Vig")
-			if vig.asked then W.Safe("vig", vig.asked, addr, key, f) end
+			-- (2.9.15) A question for my VIG proof may name the row they hold of me. "same": it says what I say now, so the proof is the
+			-- whole answer; "old": it does not. Anything else is answered as ever.
+			local fine, row
+			if vig.asked then fine, row = W.Safe("vig", vig.asked, addr, key, f) end
+			if not (fine and row == "same") then heardWhisperPing(addr, key, nil, turnF, fine and row == "old" or nil) end
 			if W.RINGS_ON then W.Mod("Net.RingList").asked(addr, name, key, f) end -- rings
 		end
 	elseif kind == "K" then
@@ -282,6 +307,7 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 		fb.booked[key], fb.riders[key] = now(), nil
 		fb.ended = fb.ended or {}
 		fb.ended[key] = fb.booked[key]
+		W.Fire("RIDER_ASKED", key) -- (3.0.0 Drive.Service: never taken for a helper)
 	elseif kind == "F" then
 		CX.flyHeard(addr, key, f) -- shared flight prices (2.2.1)
 	else
@@ -332,9 +358,14 @@ end)
 -- own joins and leaves and the owner's roles say nothing about why a channel fails, so they do not replace it.
 local ROUTINE = { YOU_JOINED = true, YOU_CHANGED = true, YOU_LEFT = true, JOINED = true, LEFT = true,
 	OWNER_CHANGED = true, SET_MODERATOR = true, UNSET_MODERATOR = true, MODE_CHANGE = true }
-local function keepNotice(kind)
+local function keepNotice(kind, name)
 	local k = str(kind)
-	if k and not ROUTINE[k] then W.net.chanNotice = { name = k, at = now() } end
+	if k and not ROUTINE[k] then
+		W.Log("channel.notice", k, nil, BaseMod.ownName(name))
+		W.net.chanNotice = { name = k, at = now() }
+	elseif k == "YOU_CHANGED" or k == "YOU_JOINED" then
+		W.Log("channel.notice", "let-in", nil, BaseMod.ownName(name))
+	end
 end
 
 -- A password on the hidden channel (not proven in game; the notice names are the documented ones). The owner clears it;
@@ -343,7 +374,8 @@ end
 -- never answered, or clearing would answer itself for ever.
 W.On("CHAT_MSG_CHANNEL_NOTICE_USER", function(kind, target, _, chanString, who, _, _, _, chanBase)
 	if not (isOurChannel(chanString) or isOurChannel(chanBase)) then return end
-	keepNotice(kind)
+	keepNotice(kind, (str(chanBase) and chanBase ~= "") and chanBase or chanString)
+	if W.FindLog then W.FindLog.NameNotice(kind, (str(chanBase) and chanBase ~= "") and chanBase or chanString) end
 	-- (Net.Channels, B8 v3) a kick or a ban that names this character is a lock: the name is skipped 30 minutes (in game
 	-- 13 Dec 2026 the victim is never told: only the owner sees these; the missing echo is her only sign)
 	if W.CHANNEL_CYCLE_ON then
@@ -363,9 +395,11 @@ end)
 
 W.On("CHAT_MSG_CHANNEL_NOTICE", function(kind, _, _, chanString, _, _, _, chanIndex, chanBase)
 	if isOurChannel(chanString) or isOurChannel(chanBase) then
-		keepNotice(kind)
-		-- (2.9.17) the game's answer to a join of ours: it counts from now on (W.CheckChannel below), or it never does
 		local about = (str(chanBase) and chanBase ~= "") and chanBase or chanString
+		keepNotice(kind, about)
+		if W.FindLog then W.FindLog.NameNotice(kind, about) end
+		if W.FindLog and str(kind) == "YOU_CHANGED" and (W.Num(chanIndex) or 0) > 0 then W.FindLog.NameIn(about) end
+		-- (2.9.17) the game's answer to a join of ours: it counts from now on (W.CheckChannel below), or it never does
 		if str(kind) == "YOU_CHANGED" or str(kind) == "YOU_JOINED" then
 			if tonumber(W.Plain(chanIndex)) ~= 0 then BaseMod.joinAnswered(about) end -- (number 0: a join that did not take)
 		elseif str(kind) == "NOT_ALLOWED_IN_CHANNEL" or str(kind) == "BANNED" then
@@ -380,7 +414,7 @@ W.On("CHAT_MSG_CHANNEL_NOTICE", function(kind, _, _, chanString, _, _, _, chanIn
 		if str(kind) == "NOT_ALLOWED_IN_CHANNEL" or str(kind) == "BANNED" then
 			BaseMod.joinRefused((str(chanBase) and chanBase ~= "") and chanBase or chanString, str(kind))
 		end
-		hideChannel()
+		hideChannel((about:gsub("^%d+%.%s*", ""))) -- (3.0.0: the name it is about, not only the one I speak on)
 		if W.loggedIn then W.CheckChannel(false) end
 	end
 end)

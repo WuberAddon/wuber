@@ -1,19 +1,20 @@
 -- Module: FX.Nameplates
 -- Purpose: crowns and badges over heads, and the mouse-over tooltip line (was Nameplates.lua).
 -- API: W.Plates (2.6.5: P.CastPortalOn, P.CastPortalOff, P.CastPortalUpdate, P.CastPortal: the warlock's portal;
---   P.BeamOn, P.BeamOff, P.Beam: the rider beamed up; 2.8.1/2.8.2 BALLER MODE: W.BallerMark, W.BallerMarked,
---   W.BallerMarkLeft, P.BallerSweep, P.BallerEnsureSelf, P.BallerSelf, P.BallerSelfTicking, P.BallerRestore, P.MarkTop, P.StackBottom,
+--   P.BeamOn, P.BeamOff, P.Beam: the rider beamed up; 2.8.1/2.8.2 BALLER MODE:
+--   P.BallerSweep, P.BallerEnsureSelf, P.BallerSelf, P.BallerSelfTicking, P.BallerRestore, P.MarkTop, P.StackBottom,
 --   P.SelfShadesUp: the Gold Aviator Shades and the one over-head stack; 2.9.0 GLOW UP: P.GlowSweep, P.GlowSelf,
 --   P.GlowHolder, P.GlowCount, P.GlowReleaseAll, P.GLOW, and the stack's "glow" layer; 2.9.0 Christmas hat:
 --   P.XmasSweep, P.XmasReleaseAll, P.XmasHolder, P.XmasCount;
 --   2.9.2 top driver ranks: P.TopRankHolder; 2.9.5: P.PlateLift, how far everything over a head goes up on a plate another
---   nameplate addon draws)
+--   nameplate addon draws; 3.0.0: P.Shine, P.TINT, the theme's and the look's colours as they show in the game world)
 -- Internals: hook slot emblem (set by FX.Emblem: the Pioneers' emblems follow the same plates)
 -- Uses: Theme.Widgets
 --   (T.PioneerLook, T.PioneerBadge, T.PIONEER are read at run time)
--- Later: (none)
+-- Later: Drive.Glow (who wears the shades: W.BallerMarked, W.BallerAny, W.BallerRestore; a driver's tier: W.GlowSeen, W.GlowAhead,
+--   W.GlowRose)
 -- Events: listens On NAME_PLATE_UNIT_ADDED, On NAME_PLATE_UNIT_REMOVED, On PLAYER_ENTERING_WORLD, Listen
---   SETTINGS, Listen DRIVERS, Listen RITUAL, Listen RIDE, Listen DRIVE_RITUAL, Listen DRIVE_GLOW, Listen RIDE_GLOW, On PLAYER_REGEN_DISABLED, On
+--   SETTINGS, Listen DRIVERS, Listen RITUAL, Listen RIDE, Listen DRIVE_RITUAL, Listen DRIVE_GLOW, Listen RIDE_GLOW, Listen BALLER_MARK, On PLAYER_REGEN_DISABLED, On
 --   PLAYER_REGEN_ENABLED, login;
 --   fires (none)
 -- Standalone: no
@@ -43,6 +44,45 @@ local Mod = W.Module("FX.Nameplates", { "Theme.Widgets" })
 local P = {}
 W.Plates = P
 
+-- Who wears what is Drive.Glow's, a file of its own: a /reload without a restart after an update can run this one without it.
+local Worn = {
+	marked = function(key) return W.BallerMarked ~= nil and W.BallerMarked(key) end,
+	any = function(but) return W.BallerAny ~= nil and W.BallerAny(but) end,
+	seen = function(key) return W.GlowSeen and W.GlowSeen(key) or 0 end,
+	ahead = function() return W.GlowAhead ~= nil and W.GlowAhead() end,
+	rose = function(key) return W.GlowRose and W.GlowRose(key) or nil end,
+}
+
+-- (3.0.0) The colours, from the theme and the look in force. What is drawn over heads lies on the game world, never on a page of
+-- Wuber's: most of it is light, added to what is behind it, and the words stand on a dark plate of their own. A light theme's
+-- violet or amber is a dark ink made for paper and would be next to nothing there, so P.Shine makes it as bright as it takes.
+-- Written into the same tables again with every change of theme or look (Tint.paint, at the end of the file): nothing here is
+-- worked out while something moves.
+local Tint = {
+	gold = { 0.976, 0.773, 0.243 }, warm = { 1, 0.847, 0.4 }, amber = { 0.976, 0.635, 0.243 }, -- (Classic's, until the login)
+	word = { 0.778, 0.640, 0.974 }, -- (the theme's violet, paler: the driver line in the game's tooltip)
+	-- Wuber's own violet, the same in every theme: portal and beam, and SUPERNOVA (nova). In an orange theme they would read as paid gold.
+	violet = { 0.663, 0.455, 0.961 }, nova = { 0.784, 0.635, 1 },
+	black = { 0, 0, 0 },
+}
+P.TINT = Tint
+
+-- P.Shine(colour, out) -> out: a colour (as T.RGB takes it) as it shows in the world: itself where it reads on black, else its own hue
+-- as bright as it goes, and from there paler until it does
+function P.Shine(colour, out)
+	local T = W.Theme
+	out = out or {}
+	out[1], out[2], out[3] = T.RGB(colour)
+	local r, g, b = out[1], out[2], out[3]
+	local best = math.max(r, g, b, 0.01)
+	for i = 0, 20 do
+		if T.Contrast(out, Tint.black) >= 4.5 then break end
+		local k = i / 20
+		out[1], out[2], out[3] = r / best + (1 - r / best) * k, g / best + (1 - g / best) * k, b / best + (1 - b / best) * k
+	end
+	return out
+end
+
 local MAX_FRAMES = 10
 local CROWN_SIZE = 46        -- px: the crown frame (the crown fills about 80% of it)
 local BADGE_SIZE = 26
@@ -55,7 +95,7 @@ local FRIENDLY_CVARS = { "nameplateShowFriends", "nameplateShowFriendlyPlayers" 
 local SELF_REF_ZOOM = 12     -- camera distance (yards) at which your own crown is its base size
 
 local byUnit = {}            -- [unit token] = holder
-local free = { crown = {}, vig = {}, badge = {}, pioneer = {}, toprank = {} }
+local free = { crown = {}, badge = {}, pioneer = {}, toprank = {} }
 local count = 0
 
 -- FX.Emblem's hook slot (it loads later and fills it): plate events and the 2 s sweep reach it.
@@ -146,13 +186,12 @@ local function topRankLabel(key, d)
 	return raw
 end
 
--- "crown", "pioneer" (with "rider" / "driver"), "vig", "toprank" (with title id), "badge" (with the badge id) or nil
+-- "crown", "pioneer" (with "rider" / "driver"), "toprank" (with title id), "badge" (with the badge id) or nil
 local function lookFor(key)
 	if not key or xmasOn() then return nil end
 	if W.IsCreator(key) then return "crown" end
 	local pioneer = pioneerOf(key)
 	if pioneer then return "pioneer", pioneer end
-	if type(W.IsVig) == "function" and W.IsVig(key) == true then return "vig" end
 	local topId = topRankFor(key)
 	if topId then return "toprank", topId end
 	local d = driverFor(key)
@@ -206,8 +245,6 @@ local function newHolder(kind, badge)
 	local h
 	if kind == "crown" then
 		h = fx.Crown(UIParent, CROWN_SIZE, 0)
-	elseif kind == "vig" then
-		h = fx.Crown(UIParent, CROWN_SIZE, 0, "gold")
 	elseif kind == "pioneer" then
 		local T = W.Theme
 		h = T and type(T.PioneerBadge) == "function" and T.PioneerBadge(UIParent, badge, PIONEER_SIZE, false) or nil
@@ -224,7 +261,8 @@ local function newHolder(kind, badge)
 		call(pill, "EnableMouse", false)
 		pill:SetPoint("LEFT", emb, "RIGHT", 4, 0)
 		if T and type(T.Rounded) == "function" then
-			pill.bg = T.Rounded(pill, "black", 8, "BACKGROUND", 0)
+			-- (the island's colours: dark in every theme and look, with a gold that reads on it)
+			pill.bg = T.Rounded(pill, T.Look("island.fill"), 8, "BACKGROUND", 0)
 			if pill.bg and pill.bg.SetAlpha then pill.bg:SetAlpha(0.78) end
 		end
 		local fs = T and type(T.Text) == "function" and T.Text(pill, "sub", "gold", "LEFT", "bold") or pill:CreateFontString(nil, "OVERLAY")
@@ -233,6 +271,12 @@ local function newHolder(kind, badge)
 		end
 		fs:SetPoint("LEFT", pill, "LEFT", 6, 0)
 		frame.pill, frame.name = pill, fs
+		frame.Paint = function(self)
+			if not (T and T.Look) then return end
+			if self.pill.bg then self.pill.bg:SetColor(T.Look("island.fill"), 1) end
+			self.name:SetTextColor(T.RGB(T.Look("island.tag")))
+		end
+		frame:Paint()
 		frame.SetTopRank = function(self, tid, label)
 			label = W.Str(label) or ""
 			if tid and self.emblem and self.topTitleId ~= tid then
@@ -244,6 +288,7 @@ local function newHolder(kind, badge)
 			local nw = (T and type(T.MeasureText) == "function" and W.Num(T.MeasureText(label, "sub", "bold"))) or (#label * 7)
 			nw = math.max(24, math.ceil(nw * 1.06) + 2)
 			self.name:SetWidth(nw)
+			self.name:SetJustifyH("CENTER") -- (the spare room on both sides of the name)
 			local pw = nw + 12
 			self.pill:SetSize(pw, 20)
 			self.topW = BADGE_SIZE + 4 + pw
@@ -295,7 +340,7 @@ local function place(h, plate)
 	call(h, "SetScale", 1)
 	local up = plateLift(plate)
 	h.plateUp = up
-	if h.plateKind == "crown" or h.plateKind == "vig" then
+	if h.plateKind == "crown" then
 		h:SetSize(CROWN_SIZE, CROWN_SIZE)
 		h:SetPoint("BOTTOM", plate, "TOP", 0, CROWN_GAP + (mooHere() and MOO_LIFT or 0) + up)
 	elseif h.plateKind == "toprank" then
@@ -327,7 +372,7 @@ local function attach(unit, plate, kind, badge, key)
 		release(h)
 		return nil
 	end
-	if (kind == "crown" or kind == "vig") and h.SetSeed then h:SetSeed(key) end
+	if kind == "crown" and h.SetSeed then h:SetSeed(key) end
 	h.unit, h.plate, h.key, h.badgeId = unit, plate, key, badge
 	h:Show()
 	if h.Refresh then h:Refresh() end
@@ -407,7 +452,7 @@ function P.Sweep()
 				local key = playerKey(unit)
 				local kind, badge = lookFor(key)
 				keep = key == h.key and kind == h.plateKind
-					and (kind == "crown" or kind == "vig" or badge == h.badgeId)
+					and (kind == "crown" or badge == h.badgeId)
 					and not (kind == "toprank" and W.InInstance())
 					and getPlate(unit) == h.plate
 				if keep and kind == "toprank" and h.SetTopRank then
@@ -452,7 +497,7 @@ local function placeSelf()
 		h:SetAlpha(0) -- first person: nothing to crown
 		return
 	end
-	if not h.alphaHold then h:SetAlpha(1) end
+	h:SetAlpha(1)
 	local k = zoom and math.max(0.35, math.min(2.5, SELF_REF_ZOOM / zoom)) or 1
 	local up = 34
 	if api(IsMounted) == true then up = up + 22 end
@@ -469,7 +514,7 @@ end
 local function selfWanted()
 	if not wanted() then return false end -- (2.9.12: also at Christmas, your own head has no hat)
 	local me = W.myKey or W.Me()
-	return W.IsCreator(me) or (type(W.IsVig) == "function" and W.IsVig(me) == true)
+	return W.IsCreator(me) -- (3.0.0) a VIG has no crown over the head
 end
 
 function P.EnsureSelf()
@@ -482,32 +527,15 @@ function P.EnsureSelf()
 		return
 	end
 	local me = W.myKey or W.Me()
-	local isFounder = W.IsCreator(me)
-	local wantKind = isFounder and "founder" or "vig"
-	if selfCrown and selfCrown.selfKind ~= wantKind then
-		selfCrown:Hide()
-		selfCrown = nil
-	end
 	if not selfCrown then
-		selfCrown = W.FX and W.FX.Crown(UIParent, CROWN_SIZE, W.myKey or "me", isFounder and nil or "gold")
+		selfCrown = W.FX and W.FX.Crown(UIParent, CROWN_SIZE, W.myKey or "me")
 		if not selfCrown then return end
 		call(selfCrown, "SetFrameStrata", "BACKGROUND")
-		call(selfCrown, "EnableMouse", false)
 		selfCrown.isSelf = true
-		selfCrown.selfKind = wantKind
-		-- (decisions H) a tooltip that says what the floating crown is. It answers the mouse moving over it only,
-		-- and only where the client can turn clicks off for a frame: a click always goes through to the game world.
-		if type(selfCrown.SetMouseMotionEnabled) == "function" and type(selfCrown.SetMouseClickEnabled) == "function" then
-			call(selfCrown, "SetMouseMotionEnabled", true)
-			call(selfCrown, "SetMouseClickEnabled", false)
-		end
-		if W.Theme and W.Theme.Tip then
-			if isFounder then
-				W.Theme.Tip(selfCrown, W.L["Wuber founder"], W.L["Your founder's crown. It shows on your card, pin and over your head by itself; it can't be picked or given to anyone else."])
-			else
-				W.Theme.Tip(selfCrown, W.L["VIG"], W.L["Very Important Geezer"])
-			end
-		end
+		-- (3.0.0) no tooltip and no mouse at all: it hangs in the middle of the game world, where a player points and clicks. Switched
+		-- off last: in the game a frame that is given an OnEnter may take the mouse again.
+		call(selfCrown, "EnableMouse", false)
+		call(selfCrown, "EnableMouseWheel", false)
 	end
 	placeSelf()
 	selfCrown:Show()
@@ -637,21 +665,22 @@ local PIN_ICON = "|TInterface\\AddOns\\Wuber\\Media\\pin:14:14|t"
 
 local function lineFor(key)
 	local isVig = type(W.IsVig) == "function" and W.IsVig(key) == true
-	local vigSub = isVig and ("\n" .. W.Theme.Code("amber") .. CROWN_ICON_GOLD .. " " .. W.L["Very Important Geezer"] .. "|r") or ""
+	local vigSub = isVig and ("\n" .. W.Theme.Code(Tint.amber) .. CROWN_ICON_GOLD .. " " .. W.L["Very Important Geezer"] .. "|r") or ""
 	if W.IsCreator(key) then
-		return CROWN_ICON .. " " .. W.L["Wuber founder"] .. vigSub, 0.976, 0.773, 0.243
+		return CROWN_ICON .. " " .. W.L["Wuber founder"] .. vigSub, W.Theme.RGB(Tint.gold)
 	end
 	-- a Pioneer's line (under the driver's, when he drives)
 	local pioneer = pioneerOf(key)
 	local pio = pioneer and W.Theme.PIONEER[pioneer]
+	local pioTint = pio and P.Shine(pio.colour)
 	local d = driverFor(key)
 	if not d then
 		if pio then
-			local r, g, b = W.Theme.RGB(pio.colour)
+			local r, g, b = W.Theme.RGB(pioTint)
 			return PIN_ICON .. " " .. pio.tip .. vigSub, r, g, b
 		end
 		if isVig then
-			local r, g, b = W.Theme.RGB("amber")
+			local r, g, b = W.Theme.RGB(Tint.amber)
 			return CROWN_ICON_GOLD .. " " .. W.L["Very Important Geezer"], r, g, b
 		end
 		return nil
@@ -660,11 +689,11 @@ local function lineFor(key)
 	local price = W.Num(d.price)
 	local dest = W.Str(d.dest)
 	if price and dest then
-		text = text .. " · " .. W.Lf("%s to %s", W.Money(price), W.PlaceLabel(dest))
+		text = text .. " · " .. W.Lf("%s to %s", W.Money(price), dest)
 	elseif dest then
-		text = text .. " · " .. W.Lf("to %s", W.PlaceLabel(dest))
+		text = text .. " · " .. W.Lf("to %s", dest)
 	end
-	if pio then text = text .. "\n" .. W.Theme.Code(pio.colour) .. pio.tip .. "|r" end
+	if pio then text = text .. "\n" .. W.Theme.Code(pioTint) .. pio.tip .. "|r" end
 	if isVig then text = text .. vigSub end
 	local rode = W.RodeWith(key)
 	if rode == 1 then
@@ -675,8 +704,8 @@ local function lineFor(key)
 	local topId, _, topTitle = topRankFor(key)
 	local icon = topId and topTitleIcon(topId, key) or badgeIcon(W.Str(d.badge), key)
 	if topTitle then text = W.L[topTitle] .. " · " .. text end
-	if topId then return icon .. text, 0.976, 0.773, 0.243 end
-	return icon .. text, 0.804, 0.490, 0.961
+	local r, g, b = W.Theme.RGB(topId and Tint.gold or Tint.word)
+	return icon .. text, r, g, b
 end
 P.TooltipLine = lineFor
 
@@ -908,7 +937,8 @@ function P.CastPortalUpdate()
 			h.book:ClearAllPoints()
 			h.book:SetPoint("CENTER", h, "CENTER", 0, 0)
 		end
-		if cast.gold then h.book.tintOverride = { 0.976, 0.773, 0.243 } else h.book.tintOverride = nil end
+		-- (without gold only white art takes the theme's violet: the older portal is painted in its own)
+		h.book.tintOverride = cast.gold and Tint.gold or h.book.def and h.book.def.tint and Tint.violet or nil
 		h.book.texSet = false
 		cast.unit, cast.opened, cast.closing = unit, cast.opened or clock(), nil
 		h:SetScript("OnUpdate", castAnimate)
@@ -1027,6 +1057,16 @@ function P.BeamOn(riderKey, casterKey, gold)
 		call(h, "EnableMouse", false)
 		h.art = h:CreateTexture(nil, "ARTWORK")
 		h.art:SetAllPoints(h)
+		-- the column's top fades into the air: the picture goes on to its own upper edge and would end in a straight line there
+		if W.Theme.HasArt() then
+			local m = h:CreateMaskTexture()
+			m:SetTexture("Interface\\AddOns\\Wuber\\Media\\v3\\fade", "CLAMP", "CLAMP")
+			m:SetPoint("TOPLEFT", h, "TOPLEFT")
+			m:SetPoint("TOPRIGHT", h, "TOPRIGHT")
+			m:SetHeight(BEAM_H / 4)
+			h.art:AddMaskTexture(m)
+			h.fade = m
+		end
 		beamP.holder = h
 	end
 	if not pcall(h.SetParent, h, plate) then pcall(h.SetParent, h, UIParent) end
@@ -1037,7 +1077,7 @@ function P.BeamOn(riderKey, casterKey, gold)
 	local okT = pcall(h.art.SetTexture, h.art, "Interface\\AddOns\\Wuber\\Media\\fx\\" .. sheet.file)
 	if okT then pcall(h.art.SetBlendMode, h.art, "ADD") end
 	if gold == nil then gold = beamGoldFor(riderKey, W.Str(casterKey) and W.Key(W.Str(casterKey)) or nil) end
-	local c = gold and { 0.976, 0.773, 0.243 } or info.tint or fx.AD_VIOLET
+	local c = gold and Tint.gold or Tint.violet
 	h.art:SetVertexColor(c[1], c[2], c[3], 1)
 	h.art:SetTexCoord(fx.FrameCoords(info.sheet, info.first))
 	local run = { start = clock(), gold = gold == true, dur = info.count / info.fps }
@@ -1075,15 +1115,11 @@ end
 -- shades go above both. Over your own head (mid-screen, as your crown: no nameplate needed) the same order: the
 -- crown, your emblem, the shades, each above the top of the one under it, at one scale (the camera's zoom).
 -- Others' shades need "Show shades on other players" (W.db.ballerOthers) and friendly nameplates; yours need "Show my
--- BALLER shades" (W.db.ballerShades). The ends are time() values: a heard "2"/"4" is saved (W.db.ballerHeard) so a
--- /reload keeps showing them.
+-- BALLER shades" (W.db.ballerShades). Who wears them, and until when, is Drive.Glow's (W.BallerMark; BALLER_MARK says so).
 ---------------------------------------------------------------------------
 
 local BALLER_SIZE = 44
 local BALLER_MAX = 8
-local BALLER_RIDE_TTL = 1200 -- s: a BALLER ride under way ("1") shows at most this long without news
-local BALLER_OLD_SECS = 600  -- s: a 2.8.1 sender's "2" carries no time left: its own 10 minutes
-local BALLER_HEARD_MAX = 200 -- heard shades kept over a /reload, at most
 local STACK_GAP = 2          -- px between two layers of the stack
 local SELF_BASE = 34         -- your crown's own lift over the middle of the screen (placeSelf)
 local BALLER_COLS = 8
@@ -1092,7 +1128,6 @@ local BALLER_FRAMES = 32
 local BALLER_DU = 1 / BALLER_COLS
 local BALLER_DV = 1 / BALLER_ROWS
 local BALLER_SPIN_SECS = 2.4 -- full 360-deg 3D yaw turn (calm, matches crown rhythm)
-local ballerActive = {}      -- [key] = { untilAt = time() value, ride = bool }
 local ballerByUnit = {}      -- [unit] = holder
 local ballerFree = {}
 local ballerCount = 0
@@ -1113,19 +1148,16 @@ local function ballerSetFrame(h, idx)
 	h.art:SetTexCoord(u0, u0 + BALLER_DU, v0, v0 + BALLER_DV)
 end
 
--- the animation's clock (GetTime) and the ends' clock (time(): real time, the same after a /reload or a restart)
+-- the animation's clock (GetTime)
 local function ballerNow()
 	if type(W.Now) == "function" then return W.Now() end
 	return clock()
 end
-local function ballerWall()
-	local t = type(W.WallNow) == "function" and W.WallNow() or nil
-	return t or ballerNow()
-end
 
 local function myKeyNow() return W.myKey or (W.Me and W.Key(W.Me())) end
-local function ownWanted() return not (W.db and W.db.ballerShades == false) end
-local function othersWanted() return not (W.db and W.db.ballerOthers == false) end
+-- (with "Badges over heads" off nobody's shades are drawn, one's own neither)
+local function ownWanted() return wanted() and not (W.db and W.db.ballerShades == false) end
+local function othersWanted() return wanted() and not (W.db and W.db.ballerOthers == false) end
 
 ---------------------------------------------------------------------------
 -- The stack on a nameplate
@@ -1135,7 +1167,7 @@ local function othersWanted() return not (W.db and W.db.ballerOthers == false) e
 local function markTop(key)
 	if not key or not wanted() then return 0 end
 	local kind = lookFor(key)
-	if kind == "crown" or kind == "vig" then return CROWN_GAP + (mooHere() and MOO_LIFT or 0) + CROWN_SIZE end
+	if kind == "crown" then return CROWN_GAP + (mooHere() and MOO_LIFT or 0) + CROWN_SIZE end
 	if kind == "pioneer" then return BADGE_GAP + PIONEER_SIZE end
 	if kind == "toprank" then return BADGE_GAP + BADGE_SIZE end
 	if kind then return BADGE_GAP + BADGE_SIZE end
@@ -1152,7 +1184,7 @@ function P.StackBottom(key, layer)
 	local E = W.Emblem
 	local eTop = type(E) == "table" and type(E.PlateTop) == "function" and W.Num(E.PlateTop(key)) or nil
 	if eTop and eTop > top then top = eTop end
-	if layer == "glow" and othersWanted() and W.BallerMarked(key) == true then top = top + STACK_GAP + BALLER_SIZE end
+	if layer == "glow" and othersWanted() and Worn.marked(key) == true then top = top + STACK_GAP + BALLER_SIZE end
 	return top + STACK_GAP
 end
 
@@ -1217,7 +1249,7 @@ local function ballerNewHolder()
 	h.sparkle = h:CreateTexture(nil, "BACKGROUND")
 	h.sparkle:SetTexture("Interface\\AddOns\\Wuber\\Media\\glow")
 	call(h.sparkle, "SetBlendMode", "ADD")
-	h.sparkle:SetVertexColor(0.976, 0.773, 0.243, 0.35)
+	h.sparkle:SetVertexColor(Tint.gold[1], Tint.gold[2], Tint.gold[3], 0.35)
 	h.sparkle:SetSize(BALLER_SIZE * 1.4, BALLER_SIZE * 1.4)
 	h.sparkle:SetPoint("CENTER", h, "CENTER", 0, 0)
 	h.art = h:CreateTexture(nil, "ARTWORK")
@@ -1249,26 +1281,6 @@ local function ballerDrop(unit)
 	end
 end
 
-function W.BallerMarked(nameOrKey)
-	local key = W.Key(W.Str(nameOrKey))
-	if not key then return false end
-	local e = ballerActive[key]
-	if not e then return false end
-	if ballerWall() >= (e.untilAt or 0) then
-		ballerActive[key] = nil
-		return false
-	end
-	return true
-end
-
--- seconds left on a key's shades (any key), or nil
-function W.BallerMarkLeft(nameOrKey)
-	local key = W.Key(W.Str(nameOrKey))
-	local e = key and ballerActive[key]
-	if not e or not W.BallerMarked(key) then return nil end
-	return math.max(0, (e.untilAt or 0) - ballerWall())
-end
-
 -- (re)anchors a plate holder at its key's place in the stack; true when it moved
 local function ballerPlace(h, plate, key)
 	local lift = P.StackBottom(key, "shades") + (plateLift(plate))
@@ -1283,10 +1295,10 @@ end
 local function ballerTryUnit(unit)
 	if not unit or ballerByUnit[unit] or ballerCount >= BALLER_MAX then return false end
 	if not othersWanted() or W.InInstance() or W.InCombat() then return false end
-	if next(ballerActive) == nil then return false end
+	if not Worn.any() then return false end
 	if api(UnitIsUnit, unit, "player") == true then return false end -- yours is drawn mid-screen
 	local key = playerKey(unit)
-	if not key or not W.BallerMarked(key) then return false end
+	if not key or not Worn.marked(key) then return false end
 	local myK = myKeyNow()
 	if myK and key == myK and not ownWanted() then return false end
 	local plate = getPlate(unit)
@@ -1367,7 +1379,7 @@ end
 
 function P.BallerEnsureSelf()
 	local myK = myKeyNow()
-	if not myK or not ownWanted() or W.InCombat() or W.InInstance() or not W.BallerMarked(myK) then
+	if not myK or not ownWanted() or W.InCombat() or W.InInstance() or not Worn.marked(myK) then
 		if (ballerSelf and ballerSelf:IsShown()) or ballerSelfTicker then hideSelfShades() end
 		return false
 	end
@@ -1388,25 +1400,21 @@ P.BallerSelf = function() return (ballerSelf and ballerSelf:IsShown()) and balle
 P.BallerSelfTicking = function() return ballerSelfTicker ~= nil end -- (tests: the 0.2 s placer runs only while they show)
 
 ---------------------------------------------------------------------------
--- The sweep, the marks and the saved heard ones
+-- The sweep, and a mark that came or went
 ---------------------------------------------------------------------------
 
 function P.BallerSweep()
 	if W.InCombat() then return end
 	-- nobody BALLER and nothing held: nothing to look at (no plate, no unit read)
-	if ballerCount <= 0 and next(ballerActive) == nil then
+	if ballerCount <= 0 and not Worn.any() then
 		if (ballerSelf and ballerSelf:IsShown()) or ballerSelfTicker then hideSelfShades() end
 		return
-	end
-	local t = ballerWall()
-	for k, e in pairs(ballerActive) do
-		if t >= (e.untilAt or 0) then ballerActive[k] = nil end
 	end
 	P.BallerEnsureSelf()
 	local myK = myKeyNow()
 	local others = othersWanted() and not W.InInstance()
 	for unit, h in pairs(ballerByUnit) do
-		if not others or not W.BallerMarked(h.key) or playerKey(unit) ~= h.key
+		if not others or not Worn.marked(h.key) or playerKey(unit) ~= h.key
 			or (not ownWanted() and myK and h.key == myK) or getPlate(unit) ~= h.plate then
 			ballerDrop(unit)
 		else
@@ -1415,11 +1423,7 @@ function P.BallerSweep()
 	end
 	if not others then return end
 	-- only my own key is marked: no plate to look for (mine is mid-screen)
-	local any = false
-	for k in pairs(ballerActive) do
-		if k ~= myK then any = true break end
-	end
-	if not any then return end
+	if not Worn.any(myK) then return end
 	for i = 1, 40 do
 		local unit = "nameplate" .. i
 		if not ballerByUnit[unit] then ballerTryUnit(unit) end
@@ -1440,79 +1444,27 @@ function P.BallerCount()
 	return ballerCount
 end
 
--- the heard shades kept for a /reload: W.db.ballerHeard[key] = end (time()); never my own (Net.Rides keeps those)
-local function saveHeard(key, untilAt)
-	local db = W.db
-	if type(db) ~= "table" or not key or key == myKeyNow() then return end
-	if type(db.ballerHeard) ~= "table" then
-		if not untilAt then return end
-		db.ballerHeard = {}
+W.Listen("BALLER_MARK", function(key, on)
+	if on then
+		P.glowRestack = true
+		if not W.InCombat() then P.BallerSweep() end
+		return
 	end
-	local list = db.ballerHeard
-	if not untilAt then list[key] = nil return end
-	if list[key] == nil then
-		local n, t = 0, ballerWall()
-		for k, v in pairs(list) do
-			if (tonumber(v) or 0) <= t then list[k] = nil else n = n + 1 end
-		end
-		if n >= BALLER_HEARD_MAX then return end
+	for unit, h in pairs(ballerByUnit) do
+		if h.key == key then ballerDrop(unit) end
 	end
-	list[key] = untilAt
-end
+	if key == myKeyNow() then P.BallerEnsureSelf() end
+end)
 
--- Marks a key's shades. flag "1": a BALLER ride under way (at most BALLER_RIDE_TTL); "2" (paid) and "4" (still wearing
--- them): until expiresAt (a time() value; "2" without one: W.BALLER_SHADES_SECS from now); "0" (undone) and "3"
--- (hidden by their owner): gone.
-function W.BallerMark(nameOrKey, flag, expiresAt)
-	local key = W.Key(W.Str(nameOrKey))
-	if not key or key == "" then return false end
-	if flag == "0" or flag == "3" or flag == false or flag == nil then
-		ballerActive[key] = nil
-		saveHeard(key, nil)
-		for unit, h in pairs(ballerByUnit) do
-			if h.key == key then ballerDrop(unit) end
-		end
-		if key == myKeyNow() then P.BallerEnsureSelf() end
-		return true
-	end
-	local t = ballerWall()
-	expiresAt = W.Num(expiresAt)
-	if flag == "2" or flag == "4" then
-		local untilAt = expiresAt or (t + (W.BALLER_SHADES_SECS or 259200))
-		ballerActive[key] = { untilAt = untilAt, ride = false }
-		saveHeard(key, untilAt)
-	else
-		ballerActive[key] = { untilAt = expiresAt or (t + BALLER_RIDE_TTL), ride = true }
-	end
-	P.glowRestack = true
-	if not W.InCombat() then P.BallerSweep() end
-	return true
-end
-
--- after a /reload or a login: the heard shades that have not ended yet
-function P.BallerRestore()
-	local db = W.db
-	local list = type(db) == "table" and type(db.ballerHeard) == "table" and db.ballerHeard or nil
-	if not list then return 0 end
-	local t, n = ballerWall(), 0
-	for k, v in pairs(list) do
-		local untilAt = tonumber(v)
-		if type(k) ~= "string" or not untilAt or untilAt <= t or k == myKeyNow() then
-			list[k] = nil
-		elseif not ballerActive[k] then
-			ballerActive[k] = { untilAt = untilAt, ride = false }
-			n = n + 1
-		end
-	end
-	return n
-end
-P.BALLER_OLD_SECS = BALLER_OLD_SECS
+-- (public name kept: the marks are Drive.Glow's)
+function P.BallerRestore() return W.BallerRestore and W.BallerRestore() end
+P.BALLER_OLD_SECS = W.BALLER_OLD_SECS or 600
 
 
 ---------------------------------------------------------------------------
 -- (2.9.2) GLOW UP over heads: riders' tips light up their driver.
 -- On OTHER players (not h.isSelf): only a compact capped star crown above the nameplate and one head-anchored halo
--- cut cleanly at GL.GAP above the plate top (no body/floor parts: no aura, vortex, beam, snova, embers, flares, burst,
+-- that ends at GL.GAP above the plate top (no body/floor parts: no aura, vortex, beam, snova, embers, flares, burst,
 -- shock or flash). LIT (1), GLOWING (2), BLAZING (3) show five gold stars getting strictly brighter per tier
 -- (additive glow, halo alpha/size, colour GOLD/WARM/AMBER, shimmer speed). SUPERNOVA (4) collapses the five stars
 -- inward (~0.55 s when rising while moving, not calm) into one big bright gold mega star with a soft pulsing halo
@@ -1559,14 +1511,16 @@ P.BALLER_OLD_SECS = BALLER_OLD_SECS
 -- while you are on the road) only with "Show my GLOW UP" (DR.GlowTierNow reads 0 when it is off).
 -- The tier-up: on a rise against the tier this client held for that head (never on the first beacon heard: a new
 -- holder starts quiet; a stale row released the holder), your own from DRIVE_GLOW, the paying rider's at once from
--- RIDE_GLOW (a forecast, held GL.FORECAST s at most, until the beacon says it); bystanders on the beacon. A SUPERNOVA
+-- RIDE_GLOW (Drive.Glow's forecast, until the beacon says it: W.GlowSeen); bystanders on the beacon. A SUPERNOVA
 -- that burns out: the stars dim and come back gold. Reduce motion or effects Light/Off (FX.Mode): five still stars in a
 -- row and the tier's parts on the v4 pack's still frames (SUPERNOVA gold, not turning); a tier-up is one 0.6 s fade of
 -- the NEW parts only: what stays (the stars, the parts the old tier had too) never blinks out.
 ---------------------------------------------------------------------------
 
 local GL = {
-	byUnit = {}, free = {}, count = 0, self = nil, selfTicker = nil, forecast = {}, held = nil, dirty = true, lit = false,
+	byUnit = {}, free = {}, count = 0, self = nil, selfTicker = nil, held = nil,
+	played = {}, -- [key] = the rise (W.GlowRose) whose burst was played: once each, however often the head comes back
+	dirty = true, lit = false, -- GL.anyLit's answer, and whether it has to be worked out again
 	active = {}, driver = nil, acc = 0, FPS = 30,
 	STAR = 14, SMALL_STAR = 10, STAR_GAP = 2, BRIGHT = 0.25, PULSE = 0.15, PULSE_SECS = 1.6, ORBIT_K = 0.22,
 	ORBIT_SLOW = 9, ORBIT_FAST = 3.2, DEPTH = 0.1, STAR_STEP = 0.06, GAP = 2,
@@ -1625,15 +1579,16 @@ local GL = {
 		flash = { up = 0.52, s = 0.25 * 4.5 },      -- the core flash at its biggest (it grows 1x to 4.5x, then 0.2x)
 	},
 	HALO = 1.35,                -- the halo behind the stars: this x the stars' width
+	HALO_LIT = 0.75,            -- the share of its picture that has light in it, from the middle out
 	FLASH_MAX = 4.5, FLASH_END = 0.2, FLASH_IN = 0.2, FLASH_OUT = 0.45, -- the core flash: 1x to 4.5x to 0.2x in 0.65 s
 	NOVA_CYCLE = 6, HALO_PULSE = 2.4,
 	-- the tier-up's new parts: the first comes in once the core flash is over (0.65 s) while the burst and the shockwave
 	-- still burn (their 16 frames at 20 a second end at 0.8 s), the next ones as those end, IN_STEP apart: no empty moment
 	-- between the burst and the new tier, and never more than three layers (flash, burst, shock; burst, shock, first part)
-	IN_SECS = 0.25, IN_FIRST = 0.7, IN_AFTER = 0.8, IN_STEP = 0.1, BURST_DONE = 1.3, CALM = 0.6, FORECAST = 20,
+	IN_SECS = 0.25, IN_FIRST = 0.7, IN_AFTER = 0.8, IN_STEP = 0.1, BURST_DONE = 1.3, CALM = 0.6,
 	GLINT_MIN = 6, GLINT_MAX = 10,
-	GOLD = { 0.976, 0.773, 0.243 }, WARM = { 1, 0.847, 0.4 }, AMBER = { 0.976, 0.635, 0.243 }, NOVA = { 1, 0.95, 0.82 },
-	HOT = { 1, 0.984, 0.902 }, VIOLET = { 0.784, 0.635, 1 }, WHITE = { 1, 1, 1 },
+	-- (the theme's: Tint. White and white-hot are the heat of the light, the same in every theme)
+	GOLD = Tint.gold, WARM = Tint.warm, AMBER = Tint.amber, VIOLET = Tint.nova, HOT = { 1, 0.984, 0.902 }, WHITE = { 1, 1, 1 },
 	-- the painted sheets (W.GLOW.ART .. file): columns, rows, frames, frames a second, the frame a still shows (Reduce
 	-- motion and effects Light/Off: Google's still frames). The v4 sheets are white (tinted in code); the stars keep
 	-- their painted colours.
@@ -1671,12 +1626,12 @@ local GL = {
 	UNITS = {},
 }
 for i = 1, 40 do GL.UNITS[i] = "nameplate" .. i end
-for _, sh in pairs(GL.SHEETS) do -- each frame's texcoords: left, right, top, bottom
-	sh.c = {}
-	for i = 0, sh.n - 1 do
-		local col, row = i % sh.cols, math.floor(i / sh.cols)
-		sh.c[i + 1] = { col / sh.cols, (col + 1) / sh.cols, row / sh.rows, (row + 1) / sh.rows }
-	end
+-- a frame's place on its sheet: left, right, top, bottom (one that the sheet does not have: its first). Worked out when it is drawn:
+-- kept, the places of all the frames took 34 KB in every player's game, most of whom never see a glow
+function GL.cell(sh, i)
+	if not (i >= 0 and i < sh.n) then i = 0 end
+	local col, row = i % sh.cols, math.floor(i / sh.cols)
+	return col / sh.cols, (col + 1) / sh.cols, row / sh.rows, (row + 1) / sh.rows
 end
 P.glowRestack = true -- (set by whatever changes the stack under the stars; the glow sweep re-places then)
 P.GLOW = GL -- (the tests)
@@ -1689,25 +1644,12 @@ function GL.calm()
 end
 function GL.stars() return (W.GLOW and W.GLOW.STARS) or 5 end
 
--- the tier over this key's head now: the beacon's (W.GlowOf), or the paying rider's forecast while it is newer
-function GL.tierOf(key)
-	if not key or type(W.GlowOf) ~= "function" then return 0 end
-	if key ~= W.myKey and driverFor(key) == nil then
-		GL.forecast[key] = nil
-		return 0
-	end
-	local tier = tonumber((W.GlowOf(key))) or 0
-	local f = GL.forecast[key]
-	if f then
-		if ballerWall() >= f.untilAt or tier >= f.tier then GL.forecast[key] = nil
-		elseif f.tier > tier then tier = f.tier end
-	end
-	return tier
-end
+-- the tier over this key's head now: the beacon's, or the paying rider's forecast while it is newer
+function GL.tierOf(key) return key and Worn.seen(key) or 0 end
 
 -- is anybody lit (a heard row with field 30, or a forecast)? Worked out again only after DRIVERS.
 function GL.anyLit()
-	if next(GL.forecast) ~= nil then return true end
+	if Worn.ahead() then return true end
 	if not GL.dirty then return GL.lit end
 	GL.dirty, GL.lit = false, false
 	if type(W.drivers) == "table" then
@@ -1720,7 +1662,7 @@ function GL.anyLit()
 end
 
 -- shades drawn on this key's plate (the layer under the stars)
-function GL.shadesOn(key) return othersWanted() and W.BallerMarked(key) == true end
+function GL.shadesOn(key) return othersWanted() and Worn.marked(key) == true end
 
 -- a star's size in px (small: a mark AND shades under it), and the holder's size for it
 function GL.starPx(small)
@@ -1907,8 +1849,8 @@ end
 function GL.frame(t, i)
 	if t.fi == i then return end
 	t.fi = i
-	local c = t.sheet.c[i + 1] or t.sheet.c[1]
-	t:SetTexCoord(c[1], c[2], c[3], c[3] + (c[4] - c[3]) * (t.frac or 1))
+	local l, r, top, foot = GL.cell(t.sheet, i)
+	t:SetTexCoord(l, r, top, top + (foot - top) * (t.frac or 1))
 end
 
 -- a texture of the backdrop showing a sheet (hidden; GL.layout gives its place and size)
@@ -1926,7 +1868,7 @@ function GL.sheetTex(parent, layer, sub, name, a, blend)
 	return t
 end
 
--- a white sheet tinted (col: one of GL.GOLD, AMBER, NOVA, WHITE)
+-- a white sheet tinted (col: one of GL.GOLD, WARM, AMBER, VIOLET, WHITE)
 function GL.tint(t, col)
 	if t and col then t:SetVertexColor(col[1], col[2], col[3], 1) end
 end
@@ -2226,7 +2168,10 @@ function GL.layout(h, S)
 		GL.row(h)
 	end
 	local hs = GL.haloSize(h, rw, h.tier or 1)
-	GL.put(h, h.halo, 0, hs, hs) -- (behind the stars; on a plate, cut at its top: never behind the name)
+	-- (behind the stars. On a plate it ends over the name, and it is as flat as that takes: a round one was cut through its light by a
+	-- straight line. What GL.put cuts off now is the empty edge of the picture)
+	local tall = (h.isSelf or not h.coreY) and hs or math.min(hs, math.floor(2 * (h.coreY - GL.GAP) / GL.HALO_LIT))
+	GL.put(h, h.halo, 0, hs, tall)
 	if not h.isSelf then
 		if h.moving then GL.wake(h) end
 		return
@@ -2689,7 +2634,8 @@ function GL.place(h, plate, key)
 	GL.layout(h, S)
 end
 
-function GL.try(unit)
+-- (quiet: who asks plays the burst for it)
+function GL.try(unit, quiet)
 	if GL.byUnit[unit] or GL.count >= GL.max("MAX_PLATES") then return nil end
 	if api(UnitIsUnit, unit, "player") == true then return nil end -- yours is drawn mid-screen
 	local key = playerKey(unit)
@@ -2715,10 +2661,10 @@ function GL.try(unit)
 	GL.count = GL.count + 1
 	GL.rest(ballerByUnit[unit], tier >= 3)
 	-- a driver heard before at a lower tier who just rose (0 to LIT makes the holder): the burst, as for a held head
-	local d = W.drivers and W.drivers[key]
-	if type(d) == "table" and d.glowRoseAt and W.Now() - d.glowRoseAt < 5 then
-		d.glowRoseAt = nil
-		GL.burst(h, false)
+	local rose = Worn.rose(key)
+	if rose and W.Now() - rose < 5 and GL.played[key] ~= rose then
+		GL.played[key] = rose
+		if not quiet then GL.burst(h, false) end
 	end
 	return h
 end
@@ -2857,8 +2803,7 @@ function P.GlowSweep()
 					GL.rest(ballerByUnit[unit], tier >= 3)
 					if tier > was and was >= 1 then
 						GL.burst(h, false)
-						local d = W.drivers and W.drivers[key]
-						if type(d) == "table" then d.glowRoseAt = nil end
+						GL.played[key] = Worn.rose(key)
 					elseif was >= 4 and tier < was then
 						GL.cool(h) -- (SUPERNOVA burned out)
 					end
@@ -2893,7 +2838,6 @@ function GL.onRideGlow(r)
 	local key = W.Str(r.driverKey) or (W.Str(r.driver) and W.Key(W.Str(r.driver)))
 	local tier = tonumber(g.tier) or 0
 	if not key or tier < 1 or driverFor(key) == nil then return end
-	GL.forecast[key] = { tier = tier, untilAt = ballerWall() + GL.FORECAST }
 	for i = 1, 40 do
 		local unit = GL.UNITS[i]
 		if playerKey(unit) == key then
@@ -2902,7 +2846,7 @@ function GL.onRideGlow(r)
 				if (h.tier or 0) < tier then GL.setTier(h, tier) end
 				GL.place(h, h.plate, key)
 			else
-				h = GL.try(unit)
+				h = GL.try(unit, true)
 			end
 			GL.budget()
 			if h then GL.burst(h, g.baller == true) end
@@ -2917,8 +2861,8 @@ W.Listen("DRIVE_GLOW", function(tier, was, why)
 	W.Safe("glow self", GL.ensureSelf, tier > was and (why == "tip" or why == "baller"), why == "baller")
 end)
 W.Listen("DRIVERS", function()
-	for k in pairs(GL.forecast) do
-		if driverFor(k) == nil then GL.forecast[k] = nil end
+	for k in pairs(GL.played) do
+		if driverFor(k) == nil then GL.played[k] = nil end
 	end
 	GL.dirty, P.glowRestack = true, true
 	if GL.count > 0 or GL.anyLit() then W.Safe("glow sweep", P.GlowSweep) end
@@ -2960,7 +2904,7 @@ function XM.isWuber(key)
 	if pioneerOf(key) then return true end
 	if type(W.IsVig) == "function" and W.IsVig(key) == true then return true end
 	if driverFor(key) ~= nil then return true end
-	if W.BallerMarked(key) == true then return true end
+	if Worn.marked(key) == true then return true end
 	if W.modules and W.modules["Net.Base"] then
 		local nb = W.Mod("Net.Base")
 		if type(nb) == "table" and type(nb.fb) == "table" and type(nb.fb.chanHeard) == "table" and nb.fb.chanHeard[key] ~= nil then
@@ -3002,7 +2946,7 @@ function XM.drop(unit)
 end
 
 function XM.liftFor(key)
-	if othersWanted() and W.BallerMarked(key) == true then
+	if othersWanted() and Worn.marked(key) == true then
 		return P.StackBottom(key, "shades") + XM.SHADES_OFFSET
 	end
 	return CROWN_GAP + (mooHere() and MOO_LIFT or 0)
@@ -3090,12 +3034,17 @@ W.On("PLAYER_REGEN_ENABLED", function()
 	if beamP.holder and not beamP.run and beamP.unit then beamRelease() end
 	local myK = myKeyNow()
 	for _, h in pairs(ballerByUnit) do
-		if h.key and W.BallerMarked(h.key) and othersWanted() and not W.InInstance() and not (not ownWanted() and myK and h.key == myK) then h:Show() end
+		if h.key and Worn.marked(h.key) and othersWanted() and not W.InInstance() and not (not ownWanted() and myK and h.key == myK) then h:Show() end
 	end
 	W.Safe("baller sweep", P.BallerSweep)
 	W.Safe("baller self", P.BallerEnsureSelf)
 	if ballerAny() then ballerSparkleStart() end
-	for _, h in pairs(GL.byUnit) do h:Show() h.back:Show() end
+	for _, h in pairs(GL.byUnit) do
+		h:Show()
+		h.back:Show()
+		GL.motion(h, false) -- (the fight stopped them where they stood: the sweep sets them going again, the same as before)
+		GL.wake(h)
+	end
 	if GL.self then GL.self.tier = nil GL.hideSelf() end -- (the sweep shows it again, where it belongs now)
 	W.Safe("glow sweep", P.GlowSweep)
 	for _, h in pairs(XM.byUnit) do
@@ -3159,9 +3108,39 @@ W.Listen("DRIVERS", function()
 	if xmasOn() then P.XmasSweep() end
 end)
 
+-- the theme or the look changed: the colours again, and what is over heads now in them (what waits in a pool takes them when it is
+-- used, or here)
+function Tint.paint()
+	local T = W.Theme
+	for name, from in pairs({ gold = "primary.fill", warm = "primary.hover" }) do P.Shine(T.Look(from), Tint[name]) end
+	P.Shine("amber", Tint.amber)
+	P.Shine("accent", Tint.word)
+	for i = 1, 3 do Tint.word[i] = Tint.word[i] + (1 - Tint.word[i]) * 0.34 end
+	for _, list in ipairs({ byUnit, free.toprank }) do
+		for _, h in pairs(list) do if h.Paint then h:Paint() end end
+	end
+	local g = Tint.gold
+	local function sparkle(h) if h and h.sparkle then h.sparkle:SetVertexColor(g[1], g[2], g[3], 0.35) end end
+	for _, h in pairs(ballerByUnit) do sparkle(h) end
+	for _, h in ipairs(ballerFree) do sparkle(h) end
+	sparkle(ballerSelf)
+	for _, h in pairs(GL.byUnit) do GL.tints(h, h.tier or 1) end
+	if GL.self and GL.self.tier then GL.tints(GL.self, GL.self.tier) end
+	local book = cast.holder and cast.holder.book
+	if book then
+		book.texSet = false
+		if book.Refresh then book:Refresh() end
+	end
+	if beamP.run then
+		local c = beamP.run.gold and g or Tint.violet
+		beamP.holder.art:SetVertexColor(c[1], c[2], c[3], 1)
+	end
+	emblem("Paint")
+end
 W.OnLogin(function()
+	W.Theme.OnTheme(Tint, Tint.paint)
+	W.Safe("plates colours", Tint.paint)
 	hookTooltip()
-	W.Safe("baller restore", P.BallerRestore)
 	W.Every(2, function() P.Sweep() P.BallerSweep() P.GlowSweep() P.XmasSweep() end)
 	P.EnsureSelf()
 end)

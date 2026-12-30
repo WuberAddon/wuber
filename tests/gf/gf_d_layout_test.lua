@@ -1,8 +1,9 @@
 -- Group Finder (group D): folded Home, nobody online, the setting on: the search row at the top must not push the empty
--- state's "Pin a bounty" (the usual place's bounty) past the bottom of the page. The layout checker's engine reads the rects.
+-- state's "Ask for a summon" (the usual place's bounty) past the bottom of the page. The layout checker's engine reads the rects.
 -- Setting off: no Group Finder element on Home and no C_LFGList call.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
+local parts = assert(loadfile(H.root .. "/tests/v3_home/parts.lua"))(H) -- (3.0.0: the parts by their old names)
 local gfOn = dofile(T.dir .. "/lib/group_finder_on.lua")
 local E = assert(loadfile(H.root .. "/tests/layout/engine.lua"))(H)
 
@@ -42,32 +43,34 @@ end
 test("gf d-1: folded Home, nobody online, setting on, the tallest card: Tell me when a driver opens lies fully inside the visible page", function()
 	local w, c, W, UI = setup(true, true)
 	local s = UI.state.screens.home
-	ok(H.visible(s.gfSearch), "the search row shows")
-	local e = s.empty
+	ok(H.visible(s.parts.group), "the search row shows")
+	local e = parts(c.env)(s)
 	ok(H.visible(e.watch), "Tell me when a driver opens shows")
-	local b, clip = rect(e.watch), rect(s.clip)
-	ok(b.b >= clip.b - 0.5, ("Tell me when a driver opens ends %.1f below the page's bottom"):format(clip.b - b.b))
-	ok(b.t <= clip.t + 0.5, "Tell me when a driver opens starts inside the page")
-	local g = rect(s.gfRows)
+	local b, clip, page = rect(e.watch), rect(s.clip), rect(s.main:GetParent())
+	ok(b.b >= page.b - 0.5, ("Tell me when a driver opens ends %.1f below the page's bottom"):format(page.b - b.b))
+	ok(b.t <= clip.b + 0.5, "it stands under the list, which never covers it (3.0.0)")
+	local g = rect(s.parts.group)
 	ok(g.b >= clip.b - (tonumber(UI.state.scrollMax) or 0) - 0.5, "the Group Finder card is reachable by scrolling")
 	local bad = {}
 	for _, p in ipairs(E.check(c) or {}) do
 		local key = tostring(p.key or "") .. " " .. tostring(p.what or "") .. " " .. tostring(p.detail or "")
-		if key:find("Home.lua", 1, true) and not key:find("HomeMap.lua:%d+ canvas") then bad[#bad + 1] = tostring(p.kind) .. ": " .. key end
+		-- (the light in the page's corner lies behind everything: tests/layout/allow.lua says the same)
+		if key:find("Home.lua", 1, true) and not key:find("HomeMap.lua:%d+ canvas") and not key:find("(Effects.lua) light", 1, true) then bad[#bad + 1] = tostring(p.kind) .. ": " .. key end
 	end
 	eq(#bad, 0, "layout problems in Home: " .. table.concat(bad, " | "))
 	T.clean(w)
 end)
 
-test("gf d-2: setting off: no Group Finder element on Home, no C_LFGList call, Pin a bounty under More", function()
+test("gf d-2: setting off: no Group Finder element on Home, no C_LFGList call, Ask for a summon under More", function()
 	local w, c, W, UI = setup(false)
 	local s = UI.state.screens.home
-	eq(s.gfRows, nil, "no Group Finder frames built")
-	c:scrollIntoView(s.empty.more)
+	eq(s.parts.group, nil, "no Group Finder frames built")
+	local e = parts(c.env)(s)
+	c:scrollIntoView(e.more)
 	w:advance(0.5)
-	c:clickOn(s.empty.more)
+	c:clickOn(e.more)
 	w:advance(0.5)
-	ok(H.visible(s.empty.bountyGo), "Pin a bounty shows under More")
+	ok(H.visible(e.bountyGo), "Ask for a summon shows under More")
 	eq(#(w.lfg and w.lfg.calls or {}), 0, "C_LFGList calls")
 	T.clean(w)
 end)

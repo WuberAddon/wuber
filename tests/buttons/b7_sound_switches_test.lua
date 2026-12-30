@@ -40,7 +40,7 @@ test("sound switches: fresh Sound page shows Master channel off and Zensunim pin
 	eq(mCtl.row.title:GetText(), "Play Wuber sounds on the Master channel", "Master switch title matches approved words")
 	eq(mCtl.row.sub:GetText(), "Heard with the game's Sound Effects off.", "Master switch subline matches approved words")
 	eq(lCtl.row.title:GetText(), "Zensunim ping", "Zensunim ping title matches approved words")
-	eq(lCtl.row.sub:GetText(), "A sound when a new chat request arrives.", "Zensunim ping subline matches approved words")
+	eq(lCtl.row.sub:GetText(), "A sound for each new chat request.", "Zensunim ping subline matches approved words")
 
 	-- Row order on Sound page: sound -> soundMaster -> driverSounds -> leadSound -> fx
 	local sTop = sCtl.row:GetTop()
@@ -77,7 +77,7 @@ test("sound switches: clicking Master channel switch toggles W.db.soundMaster an
 	local n0 = #c.sounds
 	W.Sound("click")
 	eq(#c.sounds, n0 + 1, "initial click sound played")
-	eq(c.soundChannels and c.soundChannels[n0 + 1], nil, "soundMaster off: no channel passed")
+	eq(c.soundChannels and c.soundChannels[n0 + 1], "SFX", "soundMaster off: the sound effects channel")
 
 	-- Click ON
 	c:scrollIntoView(ctl)
@@ -101,7 +101,7 @@ test("sound switches: clicking Master channel switch toggles W.db.soundMaster an
 	local n2 = #c.sounds
 	W.Sound("click")
 	eq(#c.sounds, n2 + 1, "click sound played with Master off again")
-	eq(c.soundChannels and c.soundChannels[n2 + 1], nil, "soundMaster off again: no channel passed")
+	eq(c.soundChannels and c.soundChannels[n2 + 1], "SFX", "soundMaster off again: the sound effects channel")
 	eq(#w.errors, 0, "no Lua errors")
 end)
 

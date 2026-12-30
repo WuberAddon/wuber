@@ -16,15 +16,15 @@
 --   yards) in PinView and FindLines when the pin cannot be placed (see the section at the end).
 -- API: Eats.TrackOf, Eats.MyPos, Eats.TrackLine, Eats.Distance, Eats.EstimateText, Eats.PinView, Eats.PinTip,
 --   Eats.TrackJoke, Eats.CAPITALS, Eats.TRACK_WORDS, Eats.InviteOn, Eats.SetInviteOn, Eats.InviteBlock, Eats.InviteBuyer,
---   Eats.Invited, Eats.InvitedForOrder, Eats.Joined, Eats.FindLines
+--   Eats.Invited, Eats.InvitedForOrder, Eats.Joined, Eats.IsOrderMage, Eats.FindLines
 -- Internals: WORDS, PARTY_UNITS, tracks, early, clock, isRaidNow, myPos, partyPos, peerCoords, thousandths, worldOf,
---   yardsBetween, onMapRaw, onMyMap, zoneName, stageFor, currentScrollWire, start, sendNow, scrollChangedCheck, tick, heard, heardW, heardM, viewSig, invited,
+--   yardsBetween, onMapRaw, onMyMap, zoneName, stageFor, currentScrollWire, start, sendNow, scrollChangedCheck, tick, heard, heardW, heardM, viewSig, arrival, invited,
 --   preGrouped, joined, origGroups, dirText, plainCall, inInstanceOrBG, groupRoom, inviteOnAccept, liveOrderOf,
 --   noteOrigGroup, inviteHeard, leave, leaveLater, headingFor, findLinesFor, rosterChanged
 -- Uses: Eats.Core, Eats.Switch, Eats.Net, Eats.Order
 -- Later: UI.Eats.Tracker (the buyer's map panel, console.track)
 -- Events: listens Listen EATS, login, On PARTY_INVITE_REQUEST, On GROUP_ROSTER_UPDATE, On PLAYER_UPDATE_RESTING, On PLAYER_CONTROL_GAINED, On PLAYER_CONTROL_LOST; fires EATS ("track", id: a position arrived, the pin's view
---   changed, an invite went out or was accepted; "order": the invite setting changed)
+--   changed, an invite went out or was accepted; "order": the invite setting changed; "resting": this player went to an inn or left it)
 -- Standalone: no
 -- Test: tests/eats/track_test.lua
 -- From: new in Wuber 2.6.0
@@ -416,12 +416,24 @@ function Eats.TrackJoke(id, yd)
 	return nil
 end
 
--- the pin's view and joke as one string: a change fires EATS "track" so the screens redraw (the fade needs no message)
+-- the pin's view and joke as one string: a change fires EATS "track" so the screens redraw (the fade needs no message). So does a step of
+-- the player's own while the other one is on the map: their dot, and the way between the two, go with them.
 local function viewSig(id)
 	local v = Eats.PinView(id)
 	local yd = Eats.Distance(id)
 	local k = Eats.TrackJoke(id, yd)
-	return tostring(v.state) .. "|" .. tostring(v.line) .. "|" .. tostring(v.heading) .. "|" .. tostring(k) .. "|" .. tostring(Eats.TrackLine(id))
+	return tostring(v.state) .. "|" .. tostring(v.line) .. "|" .. tostring(v.heading) .. "|" .. tostring(k) .. "|" .. tostring(Eats.TrackLine(id)), k
+end
+
+-- the buyer: the Mage, who was further off, is near: one note in an order (one who is near from the start has just said yes)
+local function arrival(t, joke)
+	if joke ~= "nearby" then
+		t.arrives = t.arrives or "away"
+	elseif t.arrives == "away" then
+		t.arrives = "here"
+		local ui = W.UI
+		if type(ui) == "table" and type(ui.Toast) == "function" then ui.Toast(WORDS.nearby, "meal") end
+	end
 end
 
 -- once a second: each live order's position when it is due; an order that is no longer accepted is dropped
@@ -439,6 +451,7 @@ local function tick()
 			local faded = age ~= nil and age > EATS.PIN_FADE
 			local hidden = age ~= nil and age > EATS.PIN_HIDE and not p.cap
 			local m, mx, my = myPos()
+			if m then mx, my = thousandths(mx), thousandths(my) end
 			local pm, pxQ, pyQ, partyMoved = nil, nil, nil, false
 			if t.role == "mage" and p and p.map then
 				local lm, lx, ly = partyPos(t.otherKey)
@@ -455,10 +468,12 @@ local function tick()
 			end
 			if t.sig == nil or faded or p ~= t.sigPeer or hidden ~= t.sigHidden
 				or m ~= t.sigMap or mx ~= t.sigX or my ~= t.sigY or jokeKey ~= t.sigJoke or partyMoved then
+				local walked = p ~= nil and p.map ~= nil and t.sigMap ~= nil and (m ~= t.sigMap or mx ~= t.sigX or my ~= t.sigY)
 				t.sigPeer, t.sigHidden, t.sigMap, t.sigX, t.sigY, t.sigJoke = p, hidden, m, mx, my, jokeKey
 				t.sigPM, t.sigPX, t.sigPY = pm, pxQ, pyQ
-				local sig = viewSig(id)
-				if sig ~= t.sig or partyMoved then
+				local sig, joke = viewSig(id)
+				if t.role == "buyer" and p and p.map and not faded then arrival(t, joke) end
+				if sig ~= t.sig or partyMoved or walked and not hidden then
 					t.sig = sig
 					W.Fire("EATS", "track", id)
 				end
@@ -481,7 +496,7 @@ end)
 
 W.On("PLAYER_UPDATE_RESTING", function()
 	if not Eats.IsOn() then return end
-	if type(Eats.RefreshCard) == "function" then Eats.Safe("track-resting-card", Eats.RefreshCard) end
+	W.Fire("EATS", "resting")
 	for _, t in pairs(tracks) do
 		if t.role == "buyer" then Eats.Safe("track-resting-send", sendNow, t) end
 	end
@@ -519,7 +534,7 @@ W.OnLogin(function() W.Every(1, function() Eats.Safe("track", tick) end) end)
 -- no failure: the order goes on, and the buyer line below does the work. The Mage never calls UninviteUnit, so the buyer's
 -- Wuber leaves by itself after the order.
 -- The buyer's Wuber accepts that invite only from the Mage of its own live order (waiting or accepted), never while grouped,
--- in combat, in an instance or on a ride (W.db.autoAccept ~= false, "Auto-accept my driver's invite"; AcceptGroup through
+-- in combat, in an instance, on a ride or while open as a driver (W.db.autoAccept ~= false, "Auto-accept my driver's invite"; AcceptGroup through
 -- Net.Rides' acceptInvite, W.Try("accept")). Anyone else's invite leaves the game's popup. It leaves the group
 -- Eats.TUNE.leaveAfter s after the order ends (delivered, cancelled, timed out), never in combat (defers via W.AfterCombat),
 -- only when it joined for this order, no pre-existing groupmate is present, W.db.autoLeave ~= false, and no newer order of
@@ -576,13 +591,14 @@ local function groupRoom()
 end
 
 -- Eats.InviteBlock(id) -> nil when the Mage may invite this order's buyer now, else why: "order", "grouped", "combat",
--- "instance" (dungeon, raid, arena or BG), "blocked" (the game refused invites on this build), "group" (raid/full/not leader)
+-- "instance" (dungeon, raid, arena or BG), "ride" (3.0.0: the Mage waits for their own driver's group), "blocked" (the game refused invites on this build), "group" (raid/full/not leader)
 function Eats.InviteBlock(id)
 	local o = Eats.Order(id)
 	if not (o and o.role == "mage" and o.state == "accepted" and type(o.buyerName) == "string" and o.buyerName ~= "") then return "order" end
 	if W.InGroupWith(o.buyer) then return "grouped" end
 	if W.InCombat() then return "combat" end
 	if inInstanceOrBG() then return "instance" end
+	if W.RideActive() and (W.RIDE_RANK[W.ride.state] or 0) < W.RIDE_RANK.ingroup then return "ride" end -- (in a group of their own no driver could invite them)
 	if W.IsBlocked("invite") then return "blocked" end
 	if not groupRoom() then return "group" end
 	return nil
@@ -591,9 +607,13 @@ end
 -- Eats.InviteBuyer(id) -> true when the invite to this order's buyer went out (the Mage's Invite button; on Accept by itself)
 function Eats.InviteBuyer(id)
 	id = W.Plain(id) or ""
-	if Eats.InviteBlock(id) then return false end
-	local o = Eats.Order(id)
+	local o, no = Eats.Order(id), Eats.InviteBlock(id)
+	if no then
+		W.Log("eats.invite-not-sent", no, o and o.buyer)
+		return false
+	end
 	local ok, sent = W.Try("invite", W.Invite, o.buyerName)
+	W.Log(ok and sent and "eats.invite-sent" or "eats.invite-not-sent", ok and sent and "to-the-buyer" or "game-refused", o.buyer)
 	if not (ok and sent) then return false end
 	invited[id] = true
 	W.Fire("EATS", "track", id)
@@ -628,6 +648,9 @@ local function liveOrderOf(mageKey)
 	return nil
 end
 
+-- Eats.IsOrderMage(key) -> whether this player waits for food from this Mage now (Net.Rides asks: such a Mage's invite is not the ride's)
+function Eats.IsOrderMage(key) return Eats.IsOn() and type(key) == "string" and liveOrderOf(key) ~= nil end
+
 -- record the buyer's pre-existing groupmates once when a live buyer order appears
 local function noteOrigGroup()
 	local o = type(Eats.MyOrder) == "function" and Eats.MyOrder() or nil
@@ -642,7 +665,13 @@ local function inviteHeard(inviter)
 	local key = W.Key(W.CleanName(inviter))
 	local o = key and liveOrderOf(key)
 	if not o or joined[o.id] then return end
-	if W.InGroup() or W.InCombat() or inInstanceOrBG() or W.RideActive() then return end
+	-- (3.0.0) an open driver stays free to invite riders: the food comes without a group
+	local driving = type(W.Drive) == "table" and type(W.Drive.IsOpen) == "function" and W.Drive.IsOpen() == true
+	if W.InGroup() or W.InCombat() or inInstanceOrBG() or W.RideActive() or driving then
+		W.Log("eats.invite-not-taken", W.InGroup() and "i-am-in-a-group" or W.InCombat() and "in-a-fight" or W.RideActive() and "a-ride-is-on"
+			or driving and "i-am-driving" or "in-an-instance", key)
+		return
+	end
 	local Rides = W.Mod("Net.Rides")
 	if type(Rides) ~= "table" or type(Rides.acceptInvite) ~= "function" then error("Eats.Track requires Net.Rides.acceptInvite") end
 	if Rides.acceptInvite() then
@@ -666,7 +695,11 @@ local function leave(id, j)
 	origGroups[id] = nil
 	if not (type(W.db) == "table" and W.db.autoLeave ~= false) then return end
 	if not (W.InGroup() and W.InGroupWith(j.mage)) or W.RideActive() then return end
-	if liveOrderOf(j.mage) then return end -- (a new order of the same Mage: the group stays for it)
+	local nextO = liveOrderOf(j.mage)
+	if nextO then -- (a new order of the same Mage: the group stays for it)
+		if not joined[nextO.id] then joined[nextO.id] = { mage = j.mage, origGroup = j.origGroup } end
+		return
+	end
 	if type(j.origGroup) == "table" and type(W.GroupKeys) == "function" then
 		for k in pairs(W.GroupKeys()) do
 			if j.origGroup[k] then return end
@@ -675,6 +708,7 @@ local function leave(id, j)
 	local cp = rawget(_G, "C_PartyInfo")
 	local fn = type(cp) == "table" and cp.LeaveParty or nil
 	if type(fn) ~= "function" then fn = rawget(_G, "LeaveParty") end
+	W.Log("eats.group-left", "order-is-over", j.mage)
 	if type(fn) == "function" then W.Try("leave", fn) end
 end
 

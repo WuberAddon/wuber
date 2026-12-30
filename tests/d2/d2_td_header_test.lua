@@ -71,30 +71,30 @@ test("d2 td: Done's long headline keeps every word and ends before the header's 
 	UI.Show("done") w:advance(3)
 	local scr = ui.screens.done
 	ok(H.visible(ui.gear), "the cog is back on Done")
-	eq(scr.title:GetText(), "Undercity · Paid 60s to Mia", "the headline's words")
+	eq(scr.title:GetText(), "Undercity", "the headline's words")
+	eq(scr.paid:GetText(), "Paid 60s to Mia", "and what was paid")
 	ok(H.visible(scr.title), "it shows")
 	ok(not scr.title:IsTruncated(), "no word is cut")
 	ok(next(headButtons(ui)) ~= nil, "the header's buttons show")
 	clearOfButtons(ui, scr.title, "the headline")
-	clearOfButtons(ui, scr.badge, "the tick")
-	local wr, tr, br = H.rect(r.env.WuberFrame), H.rect(scr.title), H.rect(scr.badge)
-	ok(br.l >= wr.l + 15.5, "the tick is inside the side margin: " .. (br.l - wr.l))
-	ok(tr.b >= H.rect(scr.avatar).b + H.rect(scr.avatar).h - 0.5, "the headline ends above the driver's portal")
+	clearOfButtons(ui, scr.hero.portal, "the portal")
+	local wr, tr, pr = H.rect(r.env.WuberFrame), H.rect(scr.title.row), H.rect(scr.hero.portal)
+	ok(tr.b + tr.h <= pr.b + 0.5, "the headline stands under the portal")
 	-- a much longer one: still whole, still clear
 	withRide(r, w, "done", { dest = "Stranglethorn Vale", paid = 1236000, payto = "Wintergreen", saved = 840, savedHow = "own" })
 	UI.Show("done") w:advance(3)
-	ok(#scr.title:GetText() > 40, "a long headline: " .. scr.title:GetText())
+	ok(#scr.title:GetText() + #scr.paid:GetText() > 36, "a long headline: " .. scr.title:GetText() .. ", " .. scr.paid:GetText())
+	ok(not scr.paid:IsTruncated(), "nor of what was paid")
 	ok(not scr.title:IsTruncated(), "no word of the long one is cut")
 	clearOfButtons(ui, scr.title, "the long headline")
-	ok(H.rect(scr.title).b >= H.rect(scr.avatar).b + H.rect(scr.avatar).h - 0.5, "the long headline ends above the driver's portal")
+	clearOfButtons(ui, scr.hero.portal, "the portal over it")
 	-- an unpaid end ("Ride ended"): short, centred over the portal as before
 	withRide(r, w, "done", { paid = 0, unpaid = true })
 	UI.Show("done") w:advance(3)
 	eq(scr.title:GetText(), "Ride ended", "the short headline")
-	local b2, t2 = H.rect(scr.badge), H.rect(scr.title)
-	local need = r.W.Theme.MeasureText("Ride ended", 18, "bold")
+	local t2 = H.rect(scr.title)
 	local sc = wr.w / r.env.WuberFrame:GetWidth() -- H.rect is in screen units; the window has its own scale
-	local mid = (b2.l + t2.l + need * sc) / 2
+	local mid = t2.l + t2.w / 2
 	ok(math.abs(mid - (wr.l + 180 * sc)) < 1.5, "the short line is centred: " .. (mid - wr.l) / sc)
 	T.clean(w)
 end)
@@ -113,7 +113,7 @@ test("d2 td: the stranger warning on the pay look ends before the x, with its wo
 		withRide(r, w, "arrived", { arrived = true })
 		UI.Show("found") w:advance(3)
 		local scr = ui.screens.found
-		eq(scr.mode, "pay", "the pay look")
+		ok(scr.data.pay ~= nil, "the pay look")
 		local al = scr.alert
 		ok(H.visible(al), "the warning card shows for " .. who)
 		ok(al.head:GetText():find("isn't your driver", 1, true), "its head: " .. tostring(al.head:GetText()))
@@ -126,16 +126,24 @@ test("d2 td: the stranger warning on the pay look ends before the x, with its wo
 			local fr = H.rect(fs)
 			ok(fr.l >= ar.l - 0.5 and fr.l + fr.w <= ar.l + ar.w + 0.5 and fr.b >= ar.b - 0.5, "the words are inside the card (" .. who .. ")")
 		end
-		ok(ar.b >= H.rect(scr.pay).b + H.rect(scr.pay).h - 0.5, "the card ends above the pay card (" .. who .. ")")
+		ok(ar.b >= H.rect(scr.endRide).b + H.rect(scr.endRide).h - 0.5, "the card ends above End ride (" .. who .. ")")
 	end
 	T.clean(w)
 end)
 
-test("d2 td: every coach mark points at a thing that shows, and its bubble is inside the window, off the tab bar and off the header's buttons", function()
+-- (3.0.0) the cards of the first days stand beside the window: over no part of it, whole on the screen
+local function besideWindow(H, r, card)
+	local a, b, s = H.rect(card), H.rect(r.env.WuberFrame), H.rect(r.env.UIParent)
+	return (a.l >= b.l + b.w - 0.5 or a.l + a.w <= b.l + 0.5) and a.l >= s.l - 0.5 and a.l + a.w <= s.l + s.w + 0.5 and a.b >= s.b - 0.5 and a.b + a.h <= s.b + s.h + 0.5
+end
+
+test("d2 td: every coach mark points at a thing that shows, and its card stands beside the window, off the header's buttons", function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR, { screenW = 1024, screenH = 768 })
 	w:advance(15)
 	r.W.UI.Toggle(true)
+	w:advance(3)
+	r.W.UI.ReplayCoach() -- (Help > Replay: since 3.0.0 the guide comes only when it is asked for)
 	w:advance(3)
 	local UI, ui = r.W.UI, r.W.UI.state
 	local card = ui.coach
@@ -146,12 +154,8 @@ test("d2 td: every coach mark points at a thing that shows, and its bubble is in
 		UI.CoachStep(i) w:advance(1)
 		eq(ui.coachStep, i, "tip " .. i .. " shows")
 		local tag = " (tip " .. i .. ")"
-		local cr, wr, bar = H.rect(card), H.rect(r.env.WuberFrame), H.rect(ui.tabbar)
-		ok(cr.l >= wr.l - 0.5 and cr.l + cr.w <= wr.l + wr.w + 0.5, "inside the window, sideways" .. tag)
-		ok(cr.b + cr.h <= wr.b + wr.h + 0.5, "inside the window, at the top" .. tag)
-		-- (2.6.5) in the window's own units: on this short screen the whole phone is drawn smaller (about 0.91)
-		local gap = (cr.b - bar.b - bar.h) / H.effScale(card)
-		ok(gap >= 7.5, "8 above the tab bar: " .. gap .. tag)
+		local cr = H.rect(card)
+		ok(besideWindow(H, r, card), "beside the window, whole on the screen" .. tag)
 		clearOfButtons(ui, card, "the bubble" .. tag)
 		local target = UI.COACH[i].target()
 		ok(target and H.visible(target), "its target shows" .. tag)
@@ -222,7 +226,12 @@ test("d2 td: no soft edge or scroll bar of the page underneath draws across Sett
 			local fd = f.edgeFade
 			if fd and H.visible(fd.holder) and under(f, st.panel) and fd.bottom:IsShown() then
 				local fr = H.rect(fd.bottom)
-				ok(fr.b - pr.b <= 8, "a soft bottom edge only at the list's real end (" .. view .. "): " .. (fr.b - pr.b) .. " above the panel's foot")
+				-- (3.0.0) a list that stops on whole rows ends at its last whole one, less than a row above the foot
+				local up = f:GetParent()
+				local clip = f.clip or (up and up.clip == f and f) or nil
+				local foot = clip and H.rect(clip).b or pr.b
+				ok(foot - pr.b < 64, "the list ends less than a row above the panel's foot (" .. view .. "): " .. (foot - pr.b))
+				ok(fr.b - foot <= 8, "a soft bottom edge only at the list's real end (" .. view .. "): " .. (fr.b - foot) .. " above it")
 			end
 		end
 		UI.CloseSettings(true) w:advance(2)

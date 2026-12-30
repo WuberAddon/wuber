@@ -1,9 +1,10 @@
 -- The highest price a place's Request button said is the limit of the whole booking: a driver who asks more by the time
--- it is her turn is skipped, even when the price limit in Settings (10g) would allow her. Clicks through the topmost frame.
+-- it is her turn is skipped, even when the usual most (10g) would allow her. Clicks through the topmost frame.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local ANA, BEA, CAL, TESTCHAR = T.ANA, T.BEA, T.CAL, T.TESTCHAR
+local P = dofile(T.dir .. "/lib/player.lua")(T) -- what the player sees and presses
 local PLACE = "Booty Bay"
 local CHANGED = "Their price has just changed."
 
@@ -20,7 +21,7 @@ local function setup(home)
 	local w = T.newWorld()
 	local r = T.rider(w, TESTCHAR, { faction = "Horde" })
 	for i, who in ipairs({ ANA, BEA, CAL }) do
-		T.goOnline(T.driver(w, who, { spot = PLACE, netOnly = true }), { price = 4500 + 500 * i }) -- 50s, 55s, 60s
+		T.goOnline(T.driver(w, who, { spot = PLACE, netOnly = true }), { price = 9500 + 500 * i }) -- 1g, 1g 5s, 1g 10s
 	end
 	T.settle(w)
 	local W = r.W
@@ -38,15 +39,15 @@ end
 
 local function onPlace()
 	local w, r, toasts = setup()
-	local b = r.W.UI.state.screens.confirm.request
-	return w, r, toasts, b, function() return b.label:GetText() or "" end
+	local b = P.request(r)
+	return w, r, toasts, b, function() return P.words(r, b) end
 end
 
 local function onHome()
 	local w, r, toasts = setup(true)
-	local go = r.W.UI.state.screens.home.where.go
-	eq(go.place, PLACE, "setup: Where to? has the place picked")
-	return w, r, toasts, go, function() return go.sub:GetText() or "" end
+	local go = P.request(r)
+	ok(P.words(r, go):find(PLACE, 1, true) or P.sees(r, PLACE), "setup: Where to? has the place picked")
+	return w, r, toasts, go, function() return P.words(r, go) end
 end
 
 local function overlayUp(r, button)
@@ -77,7 +78,7 @@ for _, way in ipairs(WAYS) do
 
 	test("booking price cap: " .. name .. ": a later driver dearer than the button said is skipped", function()
 		local w, r, _, button, says = open()
-		ok(says():find("up to 60s", 1, true), "setup: the button says up to 60s: " .. says())
+		ok(says():find("up to 1g 10s", 1, true), "setup: the button says up to 1g 10s: " .. says())
 		ready(w, r, button)
 		r:clickOn(button)
 		eq(r.W.Booking.State().active, true, "the click starts the booking")
@@ -86,7 +87,7 @@ for _, way in ipairs(WAYS) do
 		heardAt(r, BEA, 20000)
 		w:advance(20)
 		eq(asked(w, BEA), 0, "the driver who now asks 2g is not asked")
-		eq(asked(w, CAL), 1, "the third driver, still 60s, is asked")
+		eq(asked(w, CAL), 1, "the third driver, still 1g 10s, is asked")
 		T.clean(w)
 	end)
 
@@ -94,12 +95,12 @@ for _, way in ipairs(WAYS) do
 		local w, r, _, button, says = open()
 		ready(w, r, button)
 		heardAt(r, ANA, 20000)
-		ok(says():find("up to 60s", 1, true), "the button still says up to 60s")
+		ok(says():find("up to 1g 10s", 1, true), "the button still says up to 1g 10s")
 		r:clickOn(button)
 		w:advance(1)
 		eq(asked(w, ANA), 0, "the driver who now asks 2g is not asked")
-		eq(asked(w, BEA), 1, "the next one, at 55s, is asked")
-		eq(r.W.ride and r.W.ride.price, 5500, "the ride is at her price")
+		eq(asked(w, BEA), 1, "the next one, at 1g 5s, is asked")
+		eq(r.W.ride and r.W.ride.price, 10500, "the ride is at her price")
 		T.clean(w)
 	end)
 
@@ -150,13 +151,14 @@ test("booking price cap: an armed button that says no price keeps the limit from
 	ext:SetSize(140, 36)
 	ext:SetPoint("CENTER", r.env.UIParent, "CENTER", 0, 0)
 	W.UI.ArmPlaceRequest(ext, PLACE)
+	w:advance(0.5) -- (3.0.0: Request takes no click in its first 0.4 s on the screen)
 	r:clickOn(ext)
 	eq(W.Booking.State().active, true, "booked")
 	eq(W.Booking.State().maxCopper, 100000, "up to 10g")
 	T.clean(w)
 end)
 
-test("booking price cap: a Settings limit lowered since the button was drawn still counts", function()
+test("booking price cap: a limit an older Wuber saved is not read: what the button said is what counts", function()
 	local w, r, toasts, button = onPlace()
 	for _, who in ipairs({ ANA, BEA, CAL }) do heardAt(r, who, 30000) end
 	r.W.UI.RefreshNow()
@@ -165,7 +167,7 @@ test("booking price cap: a Settings limit lowered since the button was drawn sti
 	heardAt(r, ANA, 15000)
 	r.W.db.bookMaxGold = 2
 	r:clickOn(button)
-	eq(r.W.Booking.State().maxCopper, 20000, "up to the 2g from Settings, not the 3g drawn")
+	eq(r.W.Booking.State().maxCopper, 30000, "up to the 3g drawn")
 	eq(#toasts, 0, "no warning")
 	T.clean(w)
 end)

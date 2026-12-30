@@ -32,6 +32,7 @@ local function openWorld(opts)
 	local w = T.newWorld({ frameStep = 1 / 60 })
 	local r = T.rider(w, T.TESTCHAR, { screenW = 1920, screenH = 1080 })
 	local W = r.W
+	W.Theme.PICTURES = nil -- the 2.9 handset (a /reload straight after the update); the glass: tests/v3_shell
 	T.settle(w)
 	W.db = W.db or {}
 	W.db.reduceMotion = false
@@ -39,6 +40,25 @@ local function openWorld(opts)
 	W.db.particleIntensity = "medium"
 	for k, v in pairs(opts or {}) do W.db[k] = v end
 	return W, w, r
+end
+
+-- 3.0.0: Ride home has no solid sheet any more. Such a sheet is a shared tool other pages still use: the cases below lay one on Home
+-- themselves, over the whole list.
+local function homeSheet(W, r)
+	local home = W.UI.state.screens.home
+	local sheet = W.Theme.Card(home.clip:GetParent())
+	sheet:SetAllPoints(home.clip)
+	sheet:SetFrameLevel(math.max(1, home.clip:GetFrameLevel() - 1))
+	W.FX.Motion.GlassBed("test_sheet", sheet)
+	return sheet
+end
+
+-- 3.0.0: Ride home's map has no painted picture of its own any more; the shared tool for one is asked on a place these cases name
+local function mapPlace(W, r)
+	local map = r.env.CreateFrame("Frame", nil, W.UI.state.screens.home.clip:GetParent())
+	map:SetPoint("TOPLEFT", W.UI.state.win, "TOPLEFT", 0, 0)
+	map:SetSize(360, 200)
+	return W.FX.Motion.ArtSpot("home_map", map, { band = "top", pockets = 2, gap = 14 })
 end
 
 test("LivingLayers: all 9 skins define 3 materialLayers with distinct speeds, scales, and blends", function()
@@ -159,12 +179,13 @@ test("LivingLayers: PanelMaterial keeps still frame on top and drifts 3 layers b
 end)
 
 test("LivingLayers: ArtSpot keeps still frame on top, 3 drifting layers behind, Daylight MOD, and pocket crossfade", function()
-	local W, w = openWorld()
+	local W, w, r = openWorld()
 	local M = W.FX.Motion
 	W.UI.Toggle(true)
 	w:advance(1)
 	pcall(W.UI.SelectTab, "Ride")
 	w:advance(0.5)
+	mapPlace(W, r)
 
 	-- Classic default: no artSpot layers shown
 	for _, sp in ipairs(M.artSpots or {}) do
@@ -254,6 +275,7 @@ test("LivingLayers: Reduce Motion, Effects Light, Effects Off, Intensity Off, Co
 		W.Theme.SetTheme("shadow")
 		W.UI.Toggle(true)
 		w:advance(1)
+		mapPlace(W, r)
 		local host = r.env.CreateFrame("Frame", nil, r.env.UIParent)
 		host:SetSize(240, 320)
 		host:SetPoint("CENTER")
@@ -359,8 +381,10 @@ test("LivingLayers.GlassStack: moving layers sit above screen fill and below car
 	local client = S[r.env.UIParent].client
 
 	-- Add an open driver so Ride Home shows Where to?, driver rows (s.rows), and the scroll area (s.clip)
-	T.driver(w, "Locko", { dest = "Orgrimmar", price = 5000, state = "open", team = 3 })
+	local locko = T.driver(w, "Locko", { dest = "Orgrimmar", price = 5000, state = "open", team = 3 })
 	T.settle(w)
+	T.goOnline(locko) -- (3.0.0: the rows are made with the first driver heard)
+	w:advance(5)
 
 	W.Theme.SetTheme("arcane_plasma")
 	W.UI.Toggle(true)
@@ -423,8 +447,10 @@ test("LivingLayers.GlassStack: moving layers sit above screen fill and below car
 	end
 
 	-- 2. Ride Home sheet: 3 drifting layers sit directly above sheet.bg and directly below Where to? and driver rows
-	ok(home and home.sheet and home.search and home.rows, "Ride Home sheet, Where to? search, and driver rows exist")
-	local sheet = home.sheet
+	dofile(T.dir .. "/v3_home/named.lua")(W) -- (home.rows, before and after the new list is joined)
+	ok(home and home.search and home.rows, "Where to? search and driver rows exist")
+	local sheet = homeSheet(W, r)
+	w:advance(0.3)
 	local sheetBgM = sheet.bg and sheet.bg.parts and sheet.bg.parts.M
 	local sheetBgSub = sheetBgM and sublevelOf(sheetBgM) or -4
 	local sheetGlass = sheet.wuberGlassBed
@@ -454,9 +480,21 @@ test("LivingLayers.GlassStack: moving layers sit above screen fill and below car
 	local searchTex = home.search.fill and (home.search.fill.rect and home.search.fill.rect.parts.M or home.search.fill.parts[2])
 	local searchA = searchTex and S[searchTex] and S[searchTex].vertex and S[searchTex].vertex[4] or 1
 	ok(math.abs(searchA - 0.80) < 0.02, "Where to? fill carries Glass 20% (got " .. tostring(searchA) .. ")")
-	local rowsM = home.rows.bg and home.rows.bg.parts and home.rows.bg.parts.M
-	local rowsA = rowsM and S[rowsM] and S[rowsM].vertex and S[rowsM].vertex[4] or 1
-	ok(math.abs(rowsA - 0.80) < 0.02, "driver rows fill carries Glass 20% (got " .. tostring(rowsA) .. ")")
+	-- (3.0.0) the drivers' rows stand on the sheet itself: no fill of their own that could cover the moving layers
+	W.drivers["mia runner"] = { name = "Mia Runner", key = "mia runner", dest = "Undercity", price = 10000, state = "open", team = 3,
+		service = "Mia's Rides", heard = r.env.GetTime(), queue = 0, ver = "2.9.1" }
+	W.Fire("DRIVERS")
+	w:advance(0.5)
+	local filled = {}
+	for _, obj in ipairs(client.widgets) do
+		local st = S[obj]
+		if st.otype == "Texture" and shown(obj) and (st.parent == home.rows or home.rows.rows and st.parent == home.rows.rows[1])
+			and (st.layer == "BACKGROUND" or st.layer == "BORDER") and (obj:GetHeight() or 0) > 4 and (st.vertex and st.vertex[4] or 1) > 0.82 then
+			filled[#filled + 1] = tostring(st.texture)
+		end
+	end
+	ok(home.rows.rows and home.rows.rows[1] and shown(home.rows.rows[1]), "a driver's row is on screen")
+	eq(table.concat(filled, " "), "", "nothing solid behind the drivers' rows")
 	eq(home.rows:GetAlpha(), 1, "driver rows frame alpha stays 1 (text never fades)")
 
 	-- Drift over 2s

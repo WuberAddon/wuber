@@ -1,7 +1,7 @@
 -- Layout scenes for 2.6.4 step 07 (Every character knows its realm type).
 -- Installed by tests/layout/extra_screens.lua.
---   settings_realm_type_unknown   Settings > This window with "Not known" and the picker open (EU/US, PvE/PvP/RP/RP-PvP/Hardcore)
---   settings_realm_type_chosen    Settings > This window with "US RP-PvP · Set by you." and [Change]
+--   settings_realm_type_unknown   Settings > Look and size with "Not known" and the picker open (EU/US, PvE/PvP/RP/RP-PvP/Hardcore)
+--   settings_realm_type_chosen    Settings > Look and size with "US RP-PvP · Set by you." and [Change]
 local X = {}
 
 local savedState
@@ -59,8 +59,11 @@ local function restoreState(w)
 end
 
 local function stage(w)
-	local ok, M = pcall(w.Mod, "UI.WhatsNew")
-	if ok and type(M) == "table" and type(M.Hide) == "function" then pcall(M.Hide) end
+	-- (3.0.0) a click of the walk before may have left its Undo note up (Reset of the window's size): undone, so that it cannot run
+	-- out in the middle of the next click and look like that click's work
+	if w.UI and type(w.UI.ToastFrames) == "function" then
+		for _, t in ipairs(w.UI.ToastFrames()) do if t.undoFn and type(t.onClick) == "function" then pcall(t.onClick) end end
+	end
 	local UI = w.UI
 	if type(UI.SelectTab) == "function" and type(UI.state) == "table" and UI.state.tab ~= "Drive" then
 		if type(UI.CloseSettings) == "function" then pcall(UI.CloseSettings, true) end
@@ -74,30 +77,14 @@ end
 local function scrollToRealmRow(w)
 	local st = w.UI and w.UI.settings
 	if not st then return end
-	-- (2.7.1) the Streaming and Effects rows sit above the Realm type row (2.7.2: the Streaming pair above Theme): their heights move the realm row down by as much
-	local streamRow = st.controls and st.controls.streamHide and st.controls.streamHide.row
-	local fxRow = st.controls and st.controls.fxWindow and st.controls.fxWindow.row
-	local markRow = st.controls and st.controls.streamMark and st.controls.streamMark.row -- (2.7.2) the login cover marker row too
-	local sizeRow = st.controls and st.controls.sizeChoice and st.controls.sizeChoice.row -- (2.9.0) the Size row, first on the page
-	local extra = ((streamRow and type(streamRow.GetHeight) == "function" and tonumber(streamRow:GetHeight())) or 0)
-		+ ((fxRow and type(fxRow.GetHeight) == "function" and tonumber(fxRow:GetHeight())) or 0)
-		+ ((markRow and type(markRow.GetHeight) == "function" and tonumber(markRow:GetHeight())) or 0)
-		+ ((sizeRow and type(sizeRow.GetHeight) == "function" and tonumber(sizeRow:GetHeight())) or 0)
-	local target = math.max(st.scrollMin or 0, math.min(st.scrollMax or 0, (st.scrollMin or 0) + 84 + extra))
-	-- (2.9.0) the Living skins rows (previews, particle intensity, colourblind, the showcase button) sit between Effects and
-	-- Realm type too: scroll by where the Realm type row really is, its bottom (the picker open under it) 8 above the
-	-- view's bottom edge, so the shot is the realm row and the rows above it, not the page's end below it
+	-- (3.0.0) by where the Server type row really is: at the view's top edge, so the shot is that row with its picker
+	-- and what stands below
 	local btn = st.controls and st.controls.realmTypeBtn
-	-- (the Check my game row right under it too: the shot is these two rows and what is above them)
-	local chk = st.controls and st.controls.check
-	if chk and type(chk.IsShown) == "function" and chk:IsShown() then btn = chk end
-	local row = btn and type(btn.GetParent) == "function" and btn:GetParent() or nil
-	local cTop = st.content and type(st.content.GetTop) == "function" and tonumber(st.content:GetTop()) or nil
-	local rBot = row and type(row.GetBottom) == "function" and tonumber(row:GetBottom()) or nil
-	local clipH = st.clip and type(st.clip.GetHeight) == "function" and tonumber(st.clip:GetHeight()) or nil
-	if cTop and rBot and clipH then
-		target = math.max(st.scrollMin or 0, math.min(st.scrollMax or 0, cTop - rBot - clipH + 8))
-	end
+	local row = btn and btn.row
+	local cTop = st.content and tonumber(st.content:GetTop())
+	local rTop = row and tonumber(row:GetTop())
+	if not (cTop and rTop) then return end
+	local target = math.max(st.scrollMin or 0, math.min(st.scrollMax or 0, cTop - rTop - 8))
 	st.scrollTarget = target
 	st.scroll = target
 	if st.content and st.clip then
@@ -115,7 +102,7 @@ function X.install(L, W)
 	L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = {
 		id = "settings_realm_type_unknown",
 		side = "settings",
-		title = "Settings: This window, Realm type Not known with picker open",
+		title = "Settings: Look and size, Server type Not known with picker open",
 		run = function(w)
 			stage(w)
 			local r = base.run(w)
@@ -137,7 +124,7 @@ function X.install(L, W)
 	L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = {
 		id = "settings_realm_type_chosen",
 		side = "settings",
-		title = "Settings: This window, Realm type set by player (US RP-PvP)",
+		title = "Settings: Look and size, Server type set by player (US RP-PvP)",
 		run = function(w)
 			stage(w)
 			local r = base.run(w)

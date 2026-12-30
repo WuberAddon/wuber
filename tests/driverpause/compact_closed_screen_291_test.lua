@@ -34,7 +34,7 @@ local function crewMissing(W)
 		return {
 			{ ok = false, text = W.Lf("Crew: %s of %s in your group - invite them.", 0, 2), fix = { W.L["Crew"], noop } },
 			{ ok = false, text = W.Plural(2, "%d clicker to go", "%d clickers to go"), fix = { W.L["Invite my crew"], noop },
-				fixes = { { W.L["Invite my crew"], noop }, { W.L["Find clickers"], noop } } },
+				fixes = { { W.L["Invite my crew"], noop }, { W.L["Crew"], noop } } },
 		}
 	end
 	DR.FirstShiftTicks = function() return nil end
@@ -52,6 +52,7 @@ local function console(size, state, skin)
 	local W = d.W
 	W.db.reduceMotion = true -- (still pictures: the layers keep still, not hidden)
 	if size then W.UI.SetSize(size) end
+	W.Char().welcomed = true -- (3.0.0: before the page shows, the setup stays up once it is there)
 	W.UI.Toggle(true)
 	w:advance(2)
 	if skin then

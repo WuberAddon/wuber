@@ -1,5 +1,5 @@
 -- Design round 4, group P1: two polish items from the merged pictures.
--- 1. the ride page's turning portal: nothing else of the hero shows under the dark header bar's lower edge.
+-- 1. the ride page's portal: nothing of the page crosses the edge under the header row (3.0.0: the page starts there; it was a dark bar).
 -- 2. Wuber's tip card (WuberTip) has a one-pixel outline in the line token's colour, so it reads on any card2 background.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
@@ -42,26 +42,26 @@ local function drawn(root, out)
 end
 
 local function crossing(s)
-	local bar = H.rect(s.bar)
-	local edge = bar.b -- the bar's lower edge (rects are { l, b, w, h }, b = bottom)
-	local bad = {}
-	for _, e in ipairs(drawn(s.frame)) do
-		local tile = e.rg.GetTextureFilePath and type(e.rg:GetTextureFilePath()) == "number" -- the map's own tiles lie behind the bar by design
-		if e.rg ~= s.hero.art and e.rg:GetObjectType() ~= "FontString" and not tile and seen(e.owner) then
+	local edge = H.rect(s.column).b + H.rect(s.column).h -- where the page starts, under the header row
+	local bad, n = {}, 0
+	for _, e in ipairs(drawn(s.column)) do
+		if seen(e.owner) then
+			n = n + 1
 			local r = H.rect(e.rg)
-			if r.w > 0 and r.h > 0 and r.b < edge - 0.5 and r.b + r.h > edge + 0.5 then
-				bad[#bad + 1] = tostring(e.rg.GetTextureFilePath and e.rg:GetTextureFilePath()) .. " " .. string.format("%.0fx%.0f at %.0f,%.0f", r.w, r.h, r.l, r.b)
+			if r and r.w > 0 and r.h > 0 and r.b + r.h > edge + 0.5 and e.rg:GetAlpha() > 0.01 and e.owner ~= s.portal and e.rg:GetObjectType() ~= "MaskTexture" then
+				bad[#bad + 1] = tostring(e.rg.GetTextureFilePath and e.rg:GetTextureFilePath() or e.rg:GetText()) .. " " .. string.format("%.0fx%.0f at %.0f,%.0f", r.w, r.h, r.l, r.b)
 			end
 		end
 	end
+	ok(n > 20, "control: what is drawn was looked at (" .. n .. ")")
 	return bad
 end
 
 for _, founder in ipairs({ false, true }) do
-	test("d4 p1: the ride page draws nothing but the map and the portal picture across the header bar's lower edge" .. (founder and " (founder)" or ""), function()
+	test("d4 p1: the ride page draws nothing but the portal's own light across the edge under the header row" .. (founder and " (founder)" or ""), function()
 		local w, r, s = stateOf(founder)
-		ok(s.hero.art:IsShown(), "control: the portal picture shows")
-		eq(table.concat(crossing(s), "; "), "", "regions crossing the bar's lower edge")
+		ok(H.visible(s.portal), "control: the portal shows")
+		eq(table.concat(crossing(s), "; "), "", "regions crossing the edge")
 		T.clean(w)
 	end)
 end

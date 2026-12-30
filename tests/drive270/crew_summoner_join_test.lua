@@ -27,20 +27,23 @@ local function world(names)
 	return w, cl
 end
 
--- The driver goes through the setup alone: Just me, Next, Next, Done.
-local function setupAlone(w, c)
+-- The driver goes through the setup alone. choose: "Choose who summons" is on, and "Who summons?" saves the driver alone (3.0.0: with the
+-- switch off there is no such page and nothing is saved).
+local function setupAlone(w, c, choose)
+	if choose then c.W.Drive.SetOpt("chooseCaster", true) end
 	c.W.UI.Toggle(true)
 	w:advance(2.5)
 	c:clickText("Drive")
 	w:advance(1)
-	c.W.Driver.ShowScreen("wizard")
+	c.W.Driver.ShowScreen("wizard", 3)
 	w:advance(1)
-	local wz = c.W.Mod("UI.Driver.Screens").st.wizard
-	c:clickText("Just me")
-	for _ = 1, 3 do w:advance(1) c:clickOn(wz.next) end
-	w:advance(1)
-	eq(c.W.Char().wizard, true, "the setup is done")
-	eq(table.concat(c.W.Char().summoners, ","), c.player.name, "the setup saved the driver alone")
+	if choose then
+		c:clickOn(c.W.Mod("UI.Driver.Screens").st.wizard.next)
+		w:advance(1)
+		eq(c.W.Char().wizard, true, "the setup is done")
+		c.W.Drive.SetCaster("")
+	end
+	eq(table.concat(c.W.Char().summoners, ","), choose and c.player.name or "", "what the setup saved")
 	c.W.UI.Toggle(false)
 	w:advance(1)
 end
@@ -68,16 +71,17 @@ local function press(c)
 	return c:clickOn(c.env.WuberDriveButton)
 end
 
-test("crew summoner: the setup done alone, then a Warlock joins: with the next rider setting on she takes the next rider", function()
+for _, choose in ipairs({ false, true }) do
+local how = choose and " (Choose who summons on)" or ""
+test("crew summoner: the setup done alone, then a Warlock joins: she takes the next rider" .. how, function()
 	local w, cl = world({ ANA, BEA, BOB, CAM })
 	local ana, bea = cl[ANA], cl[BEA]
-	setupAlone(w, ana)
-	ana.W.Drive.SetOpt("takeNextRider", true)
+	setupAlone(w, ana, choose)
 	for _, n in ipairs({ BEA, BOB, CAM }) do join(w, ana, cl[n]) end
 	serve(w, ana)
 	eq(order(ana), key(ANA) .. "," .. key(BEA), "she casts second")
 	eq(order(bea), order(ana), "and her own window knows it")
-	eq(title(ana), "Summon Dan", "the driver is still the main caster")
+	eq(title(ana), "Summon Dan", "the driver takes the first")
 	press(ana)
 	w:advance(2)
 	eq(title(ana), "Summoning Dan")
@@ -85,12 +89,11 @@ test("crew summoner: the setup done alone, then a Warlock joins: with the next r
 	T.clean(w)
 end)
 
-test("crew summoner: she joined by name, before the group: the same once she is in it", function()
+test("crew summoner: she joined by name, before the group: the same once she is in it" .. how, function()
 	local w, cl = world()
 	local ana, bea = cl[ANA], cl[BEA]
-	setupAlone(w, ana)
+	setupAlone(w, ana, choose)
 	for _, n in ipairs({ BEA, BOB, CAM }) do join(w, ana, cl[n]) end
-	ana.W.Drive.SetOpt("takeNextRider", true)
 	w:group({ ANA, BEA, BOB, CAM })
 	w:advance(3)
 	serve(w, ana)
@@ -99,11 +102,12 @@ test("crew summoner: she joined by name, before the group: the same once she is 
 	eq(title(bea), "Summon Eve")
 	T.clean(w)
 end)
+end
 
 test("crew summoner: a Warlock the driver took off the list stays off it; a clicker is never put on it", function()
 	local w, cl = world({ ANA, BEA, BOB, CAM })
 	local ana = cl[ANA]
-	setupAlone(w, ana)
+	setupAlone(w, ana, true)
 	for _, n in ipairs({ BEA, BOB, CAM }) do join(w, ana, cl[n]) end
 	eq(table.concat(ana.W.Char().summoners, ","), ANA .. "," .. BEA, "the clickers are not on it")
 	ana.W.Drive.RemoveSummoner(BEA)

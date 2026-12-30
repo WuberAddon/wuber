@@ -164,9 +164,11 @@ test("pioneer surfaces: claim number appears on Trips medal, rider Cards, HomeMa
 	rW.UI.Show("confirm", "bob stone")
 	w:advance(2)
 	local s = rW.UI.state.screens.confirm
-	rW.Mod("UI.Rider.HomeMap").updateMap(s.map, rW.UI.Drivers())
+	-- (3.0.0: Confirm's map is in the wide window's side pane only: a panel of the same kind here)
+	local panel = rW.Mod("UI.Rider.HomeMap").buildMapPanel(s.frame, 300, 200)
+	rW.Mod("UI.Rider.HomeMap").updateMap(panel, rW.UI.Drivers())
 	local hit
-	for _, pin in ipairs((s.map and s.map.pins) or {}) do if pin.key == "bob stone" then hit = pin end end
+	for _, pin in ipairs(panel.pins) do if pin.key == "bob stone" then hit = pin end end
 	ok(hit, "HomeMap pin exists")
 	local mapTip = tipOf(r, hit)
 	ok(mapTip:find("Pioneer Driver No. 7", 1, true), "HomeMap pin tooltip has Pioneer Driver No. 7: " .. mapTip)

@@ -3,7 +3,7 @@
 -- landedThere; another station of the crew: Drive/Places.lua, DR.ArrivedAt). Sight ends at 100 yards here, as the game's does.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
-local P = dofile(T.dir .. "/v2929/lib.lua")(T)
+local P = dofile(T.dir .. "/oldnew/lib.lua")(T)
 local L = dofile(T.dir .. "/lib/real_land.lua")
 local WORDS = "This driver summons to %s, where you are now. Go back and pick a driver going somewhere else."
 
@@ -52,6 +52,7 @@ local function whole(w, d, r, wuber)
 	take(w, d, r, wuber)
 	P.reach(w, r, "arrived", 5)
 	eq(P.rowState(d, P.RIDER), "arrived", "landed for the driver too")
+	eq(r.popups.CONFIRM_SUMMON, nil, "the game's box is gone")
 	eq(P.row(d, P.RIDER).walked, nil, "and by the summon")
 	P.pay(w, d, r, 10000)
 	eq(P.state(r), "done", "paid and over")
@@ -85,6 +86,17 @@ test("same zone 2931: the place's button books the driver who is far, and leaves
 	eq(r.W.ride.driverKey, P.key(P.DRIVER))
 	whole(w, d, r, true)
 	T.clean(w)
+end)
+
+test("same zone 2931: Where to? names the zone for a driver who is far, not for the one beside the rider", function()
+	for _, spot in ipairs({ LAKE, BESIDE }) do
+		local w, _, r = scene(MILL, spot)
+		local picks, open, reach = r.W.Mod("UI.Rider.Confirm").pickWhereTiles(r.W.UI.Drivers())
+		eq(#reach, spot == LAKE and 1 or 0, "places somebody goes to")
+		eq(open, #reach, "drivers to ride with")
+		eq(picks[1] and picks[1].place == STONE and picks[1].minPrice ~= nil, spot == LAKE, "a tile with a fare")
+		T.clean(w)
+	end
 end)
 
 for name, spot in pairs({ ["beside the driver"] = BESIDE, ["a short walk away"] = STEP }) do

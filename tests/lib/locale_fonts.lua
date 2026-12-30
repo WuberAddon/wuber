@@ -15,13 +15,14 @@
 --   LF.wide(cp)                        true when cp is a full-width character (Han, Hangul, kana, CJK punctuation, fullwidth forms)
 --   LF.lineMul(path)                   the line step of that font relative to Inter's (1.0 for every Latin font and for ARIALN)
 --   LF.widthModel(name)                for tools/preview/textlayout.lua: { adv, fallback, wide, asc, desc, lineMul } of the CJK faces
--- What is REAL, what is a STAND-IN and what is a GUESS (the game's own fonts are packed in its data, none is on disk):
+-- What is REAL, what is a STAND-IN and what is a GUESS. Which letters a font has is REAL for every font here: read from the font files, the
+-- game's own out of the installed client (tools/fonts/game-fonts.py, tools/fonts/locale-glyphs.py; client 1.60.1):
 --   Inter                     REAL: the shipped files, cmap from the files, widths tools/preview/fontmetrics.lua
---   ARIALN.TTF (ruRU)         widths: STAND-IN, Arial x 0.82 (tools/preview/fontmetrics.py), now with Cyrillic; coverage: GUESS
---   2002.TTF (koKR)           coverage GUESS (KS X 1001); widths STAND-IN (malgun.ttf)
---   ARKai_T.ttf (zhCN)        coverage GUESS (GB2312); widths STAND-IN (msyh.ttc)
+--   ARIALN.TTF (ruRU)         widths: STAND-IN, Arial x 0.82 (tools/preview/fontmetrics.py), now with Cyrillic
+--   2002.TTF (koKR)           widths STAND-IN (malgun.ttf); the file: every Hangul syllable 0.85 em, no Han
+--   ARKai_T.ttf (zhCN)        widths STAND-IN (msyh.ttc); the file: every character of GBK, 1 em
 --   bLEI00D.ttf (zhTW)        the FILE NAME is a GUESS (the zhTW client's STANDARD_TEXT_FONT; Core/Locale.lua falls back to
---                             ARKai_T when it has no STANDARD_TEXT_FONT); coverage GUESS (Big5); widths STAND-IN (msjh.ttc)
+--                             ARKai_T when it has no STANDARD_TEXT_FONT); widths STAND-IN (msjh.ttc); the file: Big5's characters, no accented letter
 -- Game-measured numbers (the Lab's ruler probe on a deDE client, English strings; the game measured NO translated string and NO Cyrillic,
 -- Hangul or Han string): line height = the font size (1.0) for Inter, Arial Narrow and Friz Quadrata; width game/raw median 1.024 for ARIALN
 -- at 13 (tools/preview/textlayout.lua TL.FONT_RATIOS) and 1.03 to 1.04 for Inter (TL.RATIOS). Everything for the CJK fonts below is the
@@ -61,16 +62,8 @@ local function setFromRanges(list) -- { {lo,hi}, ... } in order
 	return s
 end
 
-local COVER = {
-	inter = parse(DATA.cover.inter),       -- REAL (Inter's cmap)
-	gb2312 = parse(DATA.cover.gb2312),     -- GUESS: the model of ARKai_T.ttf
-	big5 = parse(DATA.cover.big5),         -- GUESS: the model of the zhTW client font
-	ksx1001 = parse(DATA.cover.ksx1001),   -- GUESS: the model of 2002.TTF
-	-- GUESS: Fonts\ARIALN.TTF on a Russian client = Latin-1 + Latin Extended-A + Cyrillic + General Punctuation (Arial Narrow's
-	-- own set is wider, with Greek and more symbols; this is the part Wuber relies on, plus the numero sign U+2116 of the Windows-1251 set
--- the Russian locale file uses; refine with in-game evidence)
-	arialn = setFromRanges({ { 0x20, 0x7E }, { 0xA0, 0x17F }, { 0x400, 0x4FF }, { 0x2000, 0x206F }, { 0x2116, 0x2116 } }),
-}
+local COVER = {} -- (REAL: each font's own list of characters)
+for name, list in pairs(DATA.cover) do COVER[name] = parse(list) end
 
 -- full-width characters (East Asian Wide / Fullwidth, as the CJK fonts draw them: one em)
 local WIDE = setFromRanges({ { 0x1100, 0x11FF }, { 0x2E80, 0x303F }, { 0x3040, 0x30FF }, { 0x3100, 0x318F }, { 0x31F0, 0x31FF },
@@ -93,12 +86,11 @@ LF.faces = {
 	["inter-regular.ttf"] = { cover = COVER.inter, coverName = "inter", real = true, lineMul = 1.0 },
 	["inter-medium.ttf"] = { cover = COVER.inter, coverName = "inter", real = true, lineMul = 1.0 },
 	["inter-bold.ttf"] = { cover = COVER.inter, coverName = "inter", real = true, lineMul = 1.0 },
-	["arialn.ttf"] = { cover = COVER.arialn, coverName = "arialn", lineMul = 1.0, guess = "coverage (Latin-1, Latin Ext-A, Cyrillic, General Punctuation); widths are Arial x 0.82" },
-	["arkai_t.ttf"] = cjk("msyh", "han", "gb2312", "coverage = the GB2312 set; widths from msyh.ttc"),
-	["blei00d.ttf"] = cjk("msjh", "hant", "big5", "the file name, coverage = the Big5 set; widths from msjh.ttc"),
-	["2002.ttf"] = cjk("malgun", "hangul", "ksx1001", "coverage = KS X 1001 (2350 Hangul syllables, no modern others); widths from malgun.ttf"),
+	["arialn.ttf"] = { cover = COVER.arialn, coverName = "arialn", lineMul = 1.0, guess = "widths are Arial x 0.82" },
+	["arkai_t.ttf"] = cjk("msyh", "han", "han", "widths from msyh.ttc"),
+	["blei00d.ttf"] = cjk("msjh", "hant", "big5", "the file name; widths from msjh.ttc"),
+	["2002.ttf"] = cjk("malgun", "hangul", "korean", "widths from malgun.ttf"),
 }
-LF.faces["2002.ttf"].guess = "coverage = KS X 1001 (2350 Hangul syllables; most modern syllables are missing); widths from malgun.ttf"
 
 LF.locale = {}
 for _, l in ipairs({ "enUS", "deDE", "frFR", "esES", "esMX", "ptBR" }) do
@@ -106,10 +98,10 @@ for _, l in ipairs({ "enUS", "deDE", "frFR", "esES", "esMX", "ptBR" }) do
 end
 -- (the Russian client's own standard font is believed to be FRIZQT___CYR.TTF; Wuber does not use it: it takes ARIALN.TTF)
 LF.locale.ruRU = { standard = "Fonts\\FRIZQT___CYR.TTF", wuber = "Fonts\\ARIALN.TTF", face = "arialn.ttf", guess = { "standard" } }
-LF.locale.koKR = { standard = "Fonts\\2002.TTF", wuber = "Fonts\\2002.TTF", face = "2002.ttf", guess = { "coverage", "widths" } }
-LF.locale.zhCN = { standard = "Fonts\\ARKai_T.ttf", wuber = "Fonts\\ARKai_T.ttf", face = "arkai_t.ttf", guess = { "coverage", "widths" } }
+LF.locale.koKR = { standard = "Fonts\\2002.TTF", wuber = "Fonts\\2002.TTF", face = "2002.ttf", guess = { "widths" } }
+LF.locale.zhCN = { standard = "Fonts\\ARKai_T.ttf", wuber = "Fonts\\ARKai_T.ttf", face = "arkai_t.ttf", guess = { "widths" } }
 -- GUESS: the zhTW client's STANDARD_TEXT_FONT is Fonts\bLEI00D.ttf (Core/Locale.lua falls back to ARKai_T when the global is missing)
-LF.locale.zhTW = { standard = "Fonts\\bLEI00D.ttf", wuber = "Fonts\\bLEI00D.ttf", face = "blei00d.ttf", guess = { "file", "coverage", "widths" } }
+LF.locale.zhTW = { standard = "Fonts\\bLEI00D.ttf", wuber = "Fonts\\bLEI00D.ttf", face = "blei00d.ttf", guess = { "file", "widths" } }
 
 local function base(path) return (tostring(path or ""):gsub("\\", "/"):match("([^/]+)$") or ""):lower() end
 LF.base = base

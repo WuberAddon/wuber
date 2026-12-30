@@ -1,0 +1,1 @@
+tests/v3_crew/today_test.lua  compared the data half with the old drawing, which is gone; words_test.lua compares every word of the data with what is on the page, in every state

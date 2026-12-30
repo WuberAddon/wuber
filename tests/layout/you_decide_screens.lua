@@ -1,29 +1,19 @@
--- Layout scenes for 2.8.0 "You Drive, You Decide" (UI.Driver.Decide): every page of the drivers' first-time setup, shown as
+-- Layout scenes for 2.8.0 "You Drive, You Decide" (UI.Driver.Decide): the one page of the drivers' setup, shown as
 -- it is (Mod.tourShow: no setting changed, nothing held, nothing saved) and alone (the window and cards put away), so the
 -- sweep and the languages pass judge its own words.
 -- Installed by tests/layout/extra_screens.lua so they work alone (--screen yd_) and in a sweep. The Lab's Auto check has the
 -- same rows (lab/WuberLab/AutoLayout2.lua).
---   yd_first    the first page (Start, Skip)
---   yd_reply    whisper back to public requests
---   yd_portals  also answer Mage portal requests
---   yd_invite   invite riders who whisper
---   yd_price    offers below the driver's price
---   yd_leavers  riders who leave without paying
---   yd_clickers_what   what a summon needs: two clickers (info)
---   yd_clickers_where  where clickers come from (info)
---   yd_clickers_none   keep driving with clickers offline
---   yd_window   the driver window and its grip
---   yd_ready    the last page: what was chosen (Done)
---   yd_ready_open the last page while an Open waits (Start driving)
+--   yd_first    the page (Done)
+--   yd_open     the page while an Open waits for it (Start driving)
 --   yd_grip     the floating driver window with its grip and the first-time "Drag to move"
---   console_yd_first  the first page over the open Drive tab: the window and its docked big button behind it, as the Open
+--   console_yd_first  the page over the open Drive tab: the window and its docked big button behind it, as the Open
 --               click shows it in the game (the 2.8.0 fix for the card drawn under the docked button, half on the phone); a
 --               console_ id, so the button gates walk it with the driver console's screens
 -- Returns install(L, W): adds the screens, returns the ids it added.
 local X = {}
 
 -- the setup alone (as the Wuber Eats scenes stage their card, tests/layout/eats_screens.lua): the coach, the Wuber window,
--- the What's new, mid-flight and weekly cards and the big button put away first; the button's saved "shown" choice is
+-- the mid-flight and weekly cards and the big button put away first; the button's saved "shown" choice is
 -- given back by restore
 local shownWas, stageGame
 local function stage(w)
@@ -35,7 +25,7 @@ local function stage(w)
 	if type(w.UI.Toggle) == "function" then pcall(w.UI.Toggle, false) end
 	local win = type(w.UI.state) == "table" and w.UI.state.win
 	if type(win) == "table" and win.IsShown and win:IsShown() then pcall(win.Hide, win) end
-	for _, name in ipairs({ "UI.WhatsNew", "UI.InFlight", "UI.Weekly" }) do
+	for _, name in ipairs({ "UI.InFlight", "UI.Weekly" }) do
 		local okm, M = pcall(w.Mod, name)
 		if okm and type(M) == "table" and type(M.Hide) == "function" then pcall(M.Hide) end
 	end
@@ -62,18 +52,8 @@ local function restore()
 end
 
 X.PAGES = {
-	{ id = "yd_first", page = 0, title = "You Drive, You Decide: the first page (Start, Skip)" },
-	{ id = "yd_reply", page = "reply", title = "You Drive, You Decide: whisper back to public requests" },
-	{ id = "yd_portals", page = "portals", title = "You Drive, You Decide: also answer Mage portal requests" },
-	{ id = "yd_invite", page = "invite", title = "You Drive, You Decide: invite riders who whisper" },
-	{ id = "yd_price", page = "price", title = "You Drive, You Decide: offers below my price" },
-	{ id = "yd_leavers", page = "leavers", title = "You Drive, You Decide: riders who leave without paying" },
-	{ id = "yd_clickers_what", page = "clickers-what", title = "You Drive, You Decide: what a summon needs (two clickers)" },
-	{ id = "yd_clickers_where", page = "clickers-where", title = "You Drive, You Decide: where clickers come from" },
-	{ id = "yd_clickers_none", page = "clickers-none", title = "You Drive, You Decide: keep driving with clickers offline" },
-	{ id = "yd_window", page = "window", title = "You Drive, You Decide: the driver window and its grip" },
-	{ id = "yd_ready", page = "ready", title = "You Drive, You Decide: the last page (what was chosen, Done)" },
-	{ id = "yd_ready_open", page = "ready", open = true, title = "You Drive, You Decide: the last page while an Open waits (Start driving)" },
+	{ id = "yd_first", page = 0, title = "You Drive, You Decide: the page (five rows, Done)" },
+	{ id = "yd_open", page = 0, open = true, title = "You Drive, You Decide: the page while an Open waits (Start driving)" },
 }
 
 -- the floating driver window with its grip and the first-time "Drag to move" (UI.Driver.Mini): the big button floats, the
@@ -149,7 +129,7 @@ function X.install(L, W)
 		end,
 	}
 	added[#added + 1] = "yd_grip"
-	-- (2.8.0 fix) the first page over the open Drive tab: the scenes above draw the card alone, so none of them saw the
+	-- (2.8.0 fix) the page over the open Drive tab: the scenes above draw the card alone, so none of them saw the
 	-- Drive tab's docked big button (FULLSCREEN_DIALOG) drawn over a card in DIALOG (tests/youdecide/over_drive_tab_test.lua)
 	-- (last of these: the button gates' walk never hides a screen, so a card shown mid-tour would stay over every screen after it)
 	local closedBase
@@ -158,7 +138,7 @@ function X.install(L, W)
 		L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = {
 			id = "console_yd_first",
 			side = "driver",
-			title = "You Drive, You Decide: the first page over the open Drive tab (window and docked button behind it)",
+			title = "You Drive, You Decide: the page over the open Drive tab (window and docked button behind it)",
 			run = function(w)
 				local M = w.Mod("UI.Driver.Decide")
 				if type(M) ~= "table" or type(M.tourShow) ~= "function" then return "UI.Driver.Decide has no tourShow" end

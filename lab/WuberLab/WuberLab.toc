@@ -60,6 +60,7 @@ ChanProbe.lua
 CallLog.lua
 SlideCheck.lua
 AutoLayout.lua
+AutoLooks.lua
 AutoLayout2.lua
 LangRound.lua
 Auto270.lua

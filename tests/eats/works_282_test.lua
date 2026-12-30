@@ -37,12 +37,7 @@ local function until_(w, limit, fn)
 end
 
 -- the Ride home Eats card of a client (inside the window), nil while Ride home has not placed one
-local function homeCard(c)
-	for _, fr in ipairs(c.frames) do
-		if type(fr.wuberEatsCard) == "table" and fr.wuberEatsCard.onHome then return fr.wuberEatsCard end
-	end
-	return nil
-end
+local homeCard = E.home
 
 -- the shown button under f whose label says text
 local function button(f, text)
@@ -72,18 +67,6 @@ local function firstRun(c)
 		c.world:advance(3)
 		if not did then break end
 	end
-end
-
--- the buyer's star buttons (UI.Eats.Handover's strip) under f
-local function stars(f)
-	local found
-	local function walk(x)
-		if found or type(x) ~= "table" or type(x.GetChildren) ~= "function" then return end
-		if type(x.stars) == "table" and type(x.stars[5]) == "table" then found = x.stars return end
-		for _, kid in ipairs({ x:GetChildren() }) do walk(kid) end
-	end
-	walk(f)
-	return found
 end
 
 -- the Mage's first waiting offer row on her Ride home console (Accept / Decline), or nil
@@ -195,7 +178,7 @@ test("eats works: with the 2.6.5 channel walk on, an order runs end to end with 
 	T.clean(w)
 end)
 
-test("eats works: the whole order by the buttons a player presses inside the Wuber window: Start delivering, Order water, Order, Accept, a star", function()
+test("eats works: the whole order by the buttons a player presses inside the Wuber window: the Eats tab, Start delivering, a Mage's name, Order, Accept; nobody is asked to rate, and a rating still counts", function()
 	if not T.HAVE_UI then return end
 	local w = realWorld(3)
 	local m = E.mage(w, MAGE)
@@ -204,29 +187,30 @@ test("eats works: the whole order by the buttons a player presses inside the Wub
 	m:setBag(5350, 60)
 	m.W.UI.Show("home")
 	ok(until_(w, 90, function() return m.W.OnNetwork() end) ~= nil, "setup: the Mage holds a channel name")
+	m:clickOn(E.tab(m))
 	w:advance(2)
 	local mc = homeCard(m)
-	ok(mc ~= nil and H.visible(mc), "a Mage sees the Eats card on Ride home")
+	ok(mc ~= nil and H.visible(mc), "a Mage sees their page in the Eats tab")
 	local start = mc and button(mc, m.W.L["Start delivering"])
 	ok(start ~= nil, "with Start delivering")
 	if not start then T.clean(w) return end
 	m:clickOn(start)
 	w:advance(2)
 	eq(m.W.Eats.Delivering(), true, "one press: signed up and delivering")
-	-- the buyer's window is open before any Mage is heard (a rider hears the Mages only with the window open): the card
-	-- has nothing to show at first and comes with the first beacon (before 2.8.2 it then had no place on the page)
+	-- the buyer stands on the Eats tab before any Mage is heard (a rider hears the Mages only with the window open): the list is empty
+	-- at first and has the name with the first beacon
 	b.W.UI.Show("home")
+	w:advance(2)
+	b:clickOn(E.tab(b))
 	ok(until_(w, 120, function() return #b.W.Eats.Couriers() >= 1 end) ~= nil, "the buyer hears her")
 	w:advance(2)
 	local bc = homeCard(b)
-	ok(bc ~= nil and H.visible(bc), "the buyer sees the Eats card on Ride home two seconds after the first beacon")
-	local ow = bc and button(bc, b.W.L["Order water"])
-	ok(ow ~= nil, "with Order water")
-	if not ow then T.clean(w) return end
+	ok(bc ~= nil and H.visible(bc) and bc.shop and H.visible(bc.shop.rows[1]), "the buyer reads the Mage's name two seconds after the first beacon")
 	firstRun(b)
 	firstRun(m)
-	b:clickOn(ow)
+	b:clickOn(bc.shop.rows[1])
 	w:advance(2)
+	bc = homeCard(b) -- (3.0.0: the page the button opened)
 	local order = bc.shop and bc.shop.order
 	ok(order ~= nil and H.visible(order), "the order screen with Order")
 	if not (order and H.visible(order)) then T.clean(w) return end
@@ -245,14 +229,12 @@ test("eats works: the whole order by the buttons a player presses inside the Wub
 	E.trade(w, m, b, { { 5350, 20 } })
 	w:advance(1)
 	eq(state(b, mine.id), "delivered", "the trade: delivered")
-	local st = stars(bc)
-	ok(st ~= nil and H.visible(st[5]), "the stars are up")
-	if st and H.visible(st[5]) then
-		b:clickOn(st[5])
-		w:advance(2)
-		eq(b.W.Eats.Rated(mine.id), 5, "a press on the fifth star rates")
-		eq(m.W.Eats.Tally().stars, 5, "and the Mage's client counts five stars")
-	end
+	ok(not E.says(bc, "Rate your delivery"), "no stars are asked for")
+	ok(E.says(bc, b.W.L["Delivered"]) and button(bc, b.W.L["Order again"] .. " \194\183 " .. b.W.Money(5000)) ~= nil, "it says Delivered and offers Order again")
+	eq(b.W.Eats.Rate(mine.id, 5), true, "a rating (an older version's page) goes through")
+	w:advance(2)
+	eq(b.W.Eats.Rated(mine.id), 5, "it is kept")
+	eq(m.W.Eats.Tally().stars, 5, "and the Mage's client counts five stars")
 	eq(#w.errors, 0, "no Lua error")
 	T.clean(w)
 end)
@@ -261,14 +243,14 @@ end)
 -- Simple mode, where every player starts (these failed before 2.8.2: no Eats card on Ride home at all)
 ---------------------------------------------------------------------------
 
-test("eats works: Simple mode buyer: asking for Wuber Eats (the minimap mark, a food or water card) opens Ride home on the Eats card, and Order sends the order", function()
+test("eats works: Simple mode buyer: asking for Wuber Eats (the minimap mark, a food or water card) opens the Eats tab, and Order sends the order", function()
 	if not T.HAVE_UI then return end
 	local w, m, b = pair(4, { simple = true })
 	eq(b.W.Advanced(), false, "setup: the buyer is in Simple mode")
 	eq(b.W.Eats.OpenOrder({ water = true }), true, "Eats.OpenOrder (what the mark and the cards call)")
 	w:advance(2)
 	local card = homeCard(b)
-	ok(card ~= nil and H.visible(card), "the Eats card is on Ride home")
+	ok(card ~= nil and H.visible(card), "the page of Wuber Eats is up")
 	if not (card and H.visible(card)) then T.clean(w) return end
 	local order = card.shop and card.shop.order
 	ok(order ~= nil and H.visible(order), "with the order screen and its Order button")
@@ -277,14 +259,13 @@ test("eats works: Simple mode buyer: asking for Wuber Eats (the minimap mark, a 
 	w:advance(2)
 	eq((b.W.Eats.MyOrder() or {}).state, "waiting", "Order sent the order")
 	eq(#m.W.Eats.Offers(), 1, "and it reached the Mage")
-	-- Back on the page leads to the tiles, as after See all drivers
-	local home = b.W.UI.state.screens.home
-	ok(home.back ~= nil and H.visible(home.back), "the page has its Back")
+	eq(b.W.UI.state.tab, "Eats", "the tab is lit: the way back is the row under it")
+	ok(H.visible(b.W.UI.state.tabs[1].button), "and it shows")
 	eq(#w.errors, 0, "no Lua error")
 	T.clean(w)
 end)
 
-test("eats works: Simple mode Mage: Deliver as a Mage (Settings, the Mage tip) opens the card with Start delivering; an order's toast opens Ride home on Accept", function()
+test("eats works: Simple mode Mage: Deliver as a Mage (Settings, the Mage tip) opens the Eats tab with Start delivering; an order's toast opens the Eats tab on Accept", function()
 	if not T.HAVE_UI then return end
 	local w = realWorld(5)
 	local m = T.rider(w, MAGE, { class = "MAGE", simple = true })
@@ -295,7 +276,7 @@ test("eats works: Simple mode Mage: Deliver as a Mage (Settings, the Mage tip) o
 	eq(m.W.Eats.OpenMage(), true, "Eats.OpenMage (Settings' Show and the Mage tip's Set it up)")
 	w:advance(3)
 	local card = homeCard(m)
-	ok(card ~= nil and H.visible(card), "the Eats card is on Ride home")
+	ok(card ~= nil and H.visible(card), "the page of Wuber Eats is up")
 	local start = card and button(card, m.W.L["Start delivering"])
 	ok(start ~= nil, "with Start delivering")
 	if not start then T.clean(w) return end
@@ -304,11 +285,9 @@ test("eats works: Simple mode Mage: Deliver as a Mage (Settings, the Mage tip) o
 	w:advance(2)
 	eq(m.W.Eats.Delivering(), true, "one press: delivering")
 	-- she goes back to the tiles and shuts the window; then an order comes
-	local home = m.W.UI.state.screens.home
-	ok(home.back ~= nil and H.visible(home.back), "setup: the page's Back")
-	if home.back and H.visible(home.back) then m:clickOn(home.back) end
+	m:clickOn(m.W.UI.state.tabs[1].button)
 	w:advance(2)
-	ok(not H.visible(card), "setup: Back leads to the tiles (no card there)")
+	ok(not H.visible(card), "setup: the Ride tab: the tiles")
 	m.W.UI.Toggle(false)
 	w:advance(2)
 	b.W.UI.Show("home")
@@ -321,6 +300,8 @@ test("eats works: Simple mode Mage: Deliver as a Mage (Settings, the Mage tip) o
 	m:clickOn(toast) -- ("... Open Wuber to answer.")
 	w:advance(2)
 	ok(m.W.UI.IsShown(), "a press on the toast opens Wuber")
+	-- (3.0.0) on the page with Accept at once: no row on Ride home to press first
+	ok(m.W.Mod("UI.Eats.Card").page:IsOpen(), "the page of Wuber Eats is open")
 	local row = offerRow(m)
 	ok(row ~= nil and H.visible(row.accept), "on the page with Accept")
 	if not (row and H.visible(row.accept)) then T.clean(w) return end
@@ -331,7 +312,7 @@ test("eats works: Simple mode Mage: Deliver as a Mage (Settings, the Mage tip) o
 	T.clean(w)
 end)
 
-test("eats works: Simple mode buyer back on the tiles: the Mage's accept brings Ride home to the card (the fee to type, I got it)", function()
+test("eats works: Simple mode buyer back on the tiles: the Mage's accept is on the row, which leads to the order (the fee to type, I got it)", function()
 	if not T.HAVE_UI then return end
 	local w, m, b = pair(6, { simple = true })
 	b.W.Eats.OpenOrder({ water = true })
@@ -344,12 +325,17 @@ test("eats works: Simple mode buyer back on the tiles: the Mage's accept brings 
 	w:advance(1)
 	local id = (b.W.Eats.MyOrder() or {}).id
 	local home = b.W.UI.state.screens.home
-	if home.back and H.visible(home.back) then b:clickOn(home.back) end
+	b:clickOn(b.W.UI.state.tabs[1].button)
 	w:advance(2)
-	ok(not H.visible(card), "setup: back on the tiles, no card")
+	-- (3.0.0: with an order open a row on the tiles leads back to it)
+	ok(H.visible(home.where) and not H.visible(order), "setup: back on the tiles, the order screen is not there")
 	eq(m.W.Eats.AcceptOrder(id), true, "the Mage accepts")
 	w:advance(2)
-	ok(H.visible(card), "the card is back on screen")
+	local way = homeCard(b)
+	ok(way and H.visible(way.live) and E.text(way.live.title):find("Ana", 1, true), "the row on the tiles says so")
+	b:clickOn(way.live)
+	w:advance(2)
+	ok(H.visible(card), "and leads to the order")
 	ok(E.says(card, b.W.Lf("Type %s", b.W.Money(5000))), "with the fee to type")
 	ok(button(card, b.W.L["I got it"]) ~= nil, "and I got it")
 	eq(#w.errors, 0, "no Lua error")
@@ -421,7 +407,7 @@ test("eats works: a Mage who reloads mid-order: the buyer's order ends within a 
 	local t = until_(w, 60, function() return state(b, id) ~= "accepted" end)
 	ok(t ~= nil, "the buyer's order ended within a minute of the Mage's reload")
 	eq(state(b, id), "mcancel", "Your Mage cancelled the order")
-	eq(m.W.Eats.Delivering(), false, "after a reload Delivering is off (it is never saved)")
+	eq(m.W.Eats.Delivering(), true, "(3.0.0) after a reload she goes on delivering by herself")
 	-- she opens Wuber and starts again (a fresh beacon reaches the buyer), then switches Eats off
 	local sentE = #T.msgs(w, "E", MAGE, "CHANNEL")
 	m.W.UI.Show("home")

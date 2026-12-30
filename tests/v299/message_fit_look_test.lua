@@ -13,7 +13,7 @@ local V = dofile(T.dir .. "/lib/vig.lua")
 local Swarm = dofile(T.dir .. "/lib/swarm.lua")(H)
 local release = dofile(T.dir .. "/lib/release_dir.lua")(T)
 local SPOT, ANA, BOB, RIDER = "Ratchet", "Ana Smith", "Bob Stone", "Gold Rider"
-local PRICE = 7000
+local PRICE = 17000 -- (3.0.0: from 1g on. A lower one is a very low fare, and a place never names that)
 
 -- every release that can still be met, oldest first, and the last D field each can fill (Net.Beacons beaconArgs of its tag)
 -- (field 27 needs the real channels: the test with every release at once has them)
@@ -232,7 +232,7 @@ test("299 fit look: every release at once at one place, " .. (walk and "with the
 	for _, e in ipairs(all) do e.c.W.SetDriving(true) w:advance(1) end
 	r.W.UI.Show("home")
 	w:advance(90)
-	-- (2.9.20) 2.6.4 speaks only on WuberNet, where nobody sits any more: on the real channels it is not looked for
+	-- (2.9.19) 2.6.4 speaks only on WuberNet, where nobody sits any more: on the real channels it is not looked for
 	local function gone(e) return walk and e.ver == "2.6.4" end
 	local missing, seen = {}, {}
 	for _ = 1, 120 do
@@ -382,7 +382,7 @@ test("299 fit look: another driver at the place stays as they are beside one who
 	local d = misfit(w, ANA)
 	local b = driver(w, BOB, "now")
 	T.settle(w)
-	T.goOnline(d, { price = 5000 })
+	T.goOnline(d, { price = 12000 })
 	T.goOnline(b, { price = PRICE })
 	r.W.UI.Show("home")
 	untilBeacons(w, ANA, 4)
@@ -763,25 +763,21 @@ local function reads(secs)
 	return s
 end
 
-test("299 fit look: a usual summon time under 20 seconds reads as none on every screen; 20 is believed", function()
+test("299 fit look: whatever usual summon time is sent, every screen reads as with none", function()
 	local none = reads("")
-	for _, secs in ipairs({ "0", "1", "9", "10", "13", "19", "019" }) do eq(reads(secs), none, secs .. " seconds reads as none") end
-	local twenty = reads("20")
-	ok(twenty:find("about 20 sec", 1, true), "20 is said: " .. twenty)
-	ok(twenty:find("WAIT 20 20", 1, true), "and counted with")
-	ok(reads("21"):find("about 21 sec", 1, true), "21 is said")
+	for _, secs in ipairs({ "0", "1", "9", "13", "19", "019", "20", "21", "900" }) do eq(reads(secs), none, secs .. " seconds reads as none") end
 end)
 
 test("299 fit look: a usual time that falls under 20 takes the old one away, and comes back at 20", function()
 	local w, r = plainWorld(42)
-	local function wait() return r.W.UI.SummonWait(r.W.UI.Driver(r.W.Key(ANA))) end
+	local function sent() return r.W.drivers[r.W.Key(ANA)].avgSummon end
 	say(w, r, ANA, { [11] = "2.9.8", [21] = "44" })
-	eq(wait(), 44)
+	eq(sent(), 44)
 	say(w, r, ANA, { [11] = "2.9.8", [21] = "19" })
-	eq(wait(), r.W.SUMMON_SECS, "as one who sent none")
+	eq(sent(), nil, "as one who sent none")
 	listed(r, ANA, "at 19")
 	say(w, r, ANA, { [11] = "2.9.8", [21] = "20" })
-	eq(wait(), 20)
+	eq(sent(), 20)
 	T.clean(w)
 end)
 

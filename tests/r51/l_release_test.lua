@@ -102,7 +102,7 @@ test("r51 L REL-1: with every file loaded nothing is missing and no notice shows
 end)
 
 -- guard: release path, a first install is the game's real start (Simple, no saved data, no realm)
-test("r51 L REL-2: a first install opens in Simple, books a heard driver, shows no error and no What's new card", function()
+test("r51 L REL-2: a first install opens in Simple, books a heard driver, shows no error and no weekly recap card", function()
 	local w = T.newWorld({ realm = "" })
 	local d = T.driver(w, T.ANITA, { netOnly = true })
 	local r = T.rider(w, T.TESTCHAR, { simple = true, realm = "", saved = {} })
@@ -110,14 +110,13 @@ test("r51 L REL-2: a first install opens in Simple, books a heard driver, shows 
 	T.goOnline(d)
 	w:advance(30)
 	ok(r.W.Advanced() == false, "Simple mode on a first install")
-	local news = r.W.Mod("UI.WhatsNew")
-	local c = news.Card()
-	ok(not (c and H.visible(c)), "no What's new card on a first install")
+	local c = rawget(r.env, "WuberWeeklyCard")
+	ok(not (c and H.visible(c)), "no weekly recap card on a first install")
 	local ride = r.W.RequestRide("anita lift")
 	ok(ride and ride.id, "a heard driver can be booked")
 	w:advance(3)
-	c = news.Card()
-	ok(not (c and H.visible(c)), "still no What's new card")
+	c = rawget(r.env, "WuberWeeklyCard")
+	ok(not (c and H.visible(c)), "still no weekly recap card")
 	T.clean(w)
 end)
 
@@ -171,25 +170,3 @@ for _, f in ipairs(FILES) do
 	end)
 end
 
--- guard: release path, a saved newsSeen of 2.3.2 shows the What's new card once
-test("r51 L REL-3: a newsSeen of 2.3.2 shows the What's new card once", function()
-	local w = T.newWorld()
-	local r = T.rider(w, T.TESTCHAR, { saved = { Wuber = { coach = true, newsSeen = "2.3.2" } } })
-	local news = r.W.Mod("UI.WhatsNew")
-	local seen = 0
-	for _ = 1, 40 do
-		w:advance(1)
-		local c = news.Card()
-		if c and H.visible(c) then seen = seen + 1 break end
-	end
-	eq(seen, 1, "the card showed")
-	news.Card().close:Click()
-	w:advance(30)
-	local c = news.Card()
-	ok(not (c and H.visible(c)), "not again after it was closed")
-	local r2 = w:reload(r)
-	w:advance(30)
-	local c2 = r2.W.Mod("UI.WhatsNew").Card()
-	ok(not (c2 and H.visible(c2)), "not again after a reload")
-	T.clean(w)
-end)

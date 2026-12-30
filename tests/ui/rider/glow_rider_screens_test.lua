@@ -51,7 +51,7 @@ test("glow rider: the pay card's sign is dark at 0 %, lit at 10 and 20 %, white-
 	arrivedRide(rider, BOB, 5000)
 	W.db.tipPct = 0
 	local s = payScreen(w, rider)
-	ok(s and s.pay and s.pay:IsShown(), "control: the pay card shows")
+	ok(s and s.data.pay and s.card.big:IsVisible(), "control: the page asks for the fare")
 	local sign = s.glowSign
 	ok(sign, "the pay card has a GLOW UP sign")
 	ok(sign:IsVisible(), "0 %: the sign shows (dark, no words)")
@@ -188,7 +188,7 @@ test("glow rider: badges on the driver rows and the request card; the list's ord
 		local shown = c.glow ~= nil and c.glow:IsShown()
 		eq(shown and c.glow.tier or nil, want[i], n .. ": the badge's tier")
 		if want[i] then
-			eq(math.floor(c.glow:GetWidth() + 0.5), 18, n .. ": an 18 px badge")
+			eq(math.floor(c.glow:GetWidth() + 0.5), 18, n .. ": an 18 px badge (its picture is made for 18 and more)")
 			ok(type(c.glow.line) == "string" and c.glow.line:find(W.GLOW.NAMES[want[i]], 1, true), n .. ": one tooltip line naming the tier")
 			-- the badge sits on the name's line, after the name (and its medal), inside the row
 			local tr, gr = H.rect(c.title), H.rect(c.glow)
@@ -207,15 +207,15 @@ test("glow rider: badges on the driver rows and the request card; the list's ord
 	fill(true) -- (the hand-made rows age out of the fake world's list meanwhile: heard again)
 	W.UI.RefreshNow()
 	w:advance(0.05)
-	local card = W.UI.state.screens.confirm.card
-	ok(card.glow and card.glow:IsVisible(), "the request card shows the badge")
-	eq(card.glow.tier, 3, "BLAZING on the request card")
-	eq(math.floor(card.glow:GetWidth() + 0.5), 18, "18 px")
-	local sr, gr2 = H.rect(card.service), H.rect(card.glow)
-	ok(gr2.l >= sr.l, "after the name")
+	local s = W.UI.state.screens.confirm
+	local badge = s.glow.art
+	ok(badge and badge:IsVisible(), "the request card shows the badge")
+	eq(badge.tier, 3, "BLAZING on the request card")
+	eq(math.floor(badge:GetWidth() + 0.5), 18, "18 px")
+	ok(H.rect(badge).b + 18 <= H.rect(s.card).b + 0.5, "in the row of signs under the driver")
 	W.drivers[k].ver = "2.8.2"
 	W.UI.RefreshNow()
 	w:advance(0.1)
-	eq(card.glow:IsShown(), false, "a 2.8.2 driver: no badge on the request card")
+	eq(badge:IsVisible(), false, "a 2.8.2 driver: no badge on the request card")
 	T.clean(w)
 end)

@@ -91,28 +91,31 @@ test("stow row: the room counted after a layout: whole, one line, or held to the
 end)
 
 test("stow row: a nearly full page keeps its list where it was: the row goes to the end of the page", function()
-	-- (2.8.1) Ride home has more room: two drivers no longer nearly fill the page. The sheet is held where 2.8.0's list
-	-- began (170 + 128) with the Sort and Open now chips on, as then (the handle's snap flag keeps Home's refresh from
-	-- placing it back)
-	local function hold(w1, W1)
-		local s1 = W1.UI.state.screens.home
-		W1.db.listButtons = true
-		if s1.grab then s1.grab.snapping = true end
-		s1.sheet:ClearAllPoints()
-		s1.sheet:SetPoint("TOPLEFT", s1.frame, "TOPLEFT", 0, -(298 - W1.Mod("UI.Kit").LIST_TOP))
-		s1.sheet:SetPoint("BOTTOMRIGHT", s1.frame, "BOTTOMRIGHT", 0, 0)
-		W1.UI.Refresh(true)
-		w1:advance(2)
+	-- (3.0.0) with up to four drivers there is room for the row over them and each of them is still in sight; with more it stands under
+	-- them, so it never pushes a full list
+	for _, n in ipairs({ 2, 4, 5, 9 }) do
+		local w0, r0, W0 = home(n, false)
+		W0.db.stowOff = true
+		W0.Fire("STOW", "off")
+		W0.UI.Refresh(true)
+		w0:advance(2)
+		local before = firstCardTop(W0)
+		T.clean(w0)
+		local w, r, W, s = home(n, true)
+		if n > 4 then eq(firstCardTop(W), before, n .. " drivers: the first driver's row did not move for the Stowaway")
+		else
+			ok(firstCardTop(W) <= before, n .. " drivers: the row is over them")
+			local view, seen = H.rect(s.clip), 0
+			for _, c in pairs(W.UI.state.cards) do
+				local rc = H.rect(c)
+				if H.visible(c) then seen = seen + 1 ok(rc.b >= view.b and rc.b + rc.h <= view.b + view.h, n .. " drivers: each of them is still wholly in sight") end
+			end
+			eq(seen, n, n .. " drivers: all of them")
+			ok(not s.clip.edgeFade:BarShown(), n .. " drivers: and nothing has to be scrolled")
+		end
+		eq(#w.errors, 0, table.concat(w.errors, "; "))
+		T.clean(w)
 	end
-	local w0, r0, W0 = home(2, false)
-	hold(w0, W0)
-	local before = firstCardTop(W0)
-	T.clean(w0)
-	local w, r, W, s = home(2, true)
-	hold(w, W)
-	eq(firstCardTop(W), before, "the first driver's row did not move for the Stowaway")
-	eq(#w.errors, 0, table.concat(w.errors, "; "))
-	T.clean(w)
 end)
 
 test("stow row: a long list gets the whole row above the drivers", function()

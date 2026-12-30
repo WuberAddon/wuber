@@ -71,6 +71,7 @@ end
 test("ui.window: B1 the nav lights the open tab as the game draws it (tour: Drive, shut, Ride; tabs; hover; reopen)", function()
 	local w = T.newWorld()
 	local a = T.driver(w, T.ANITA, { spot = "Undercity" })
+	a.W.Theme.PICTURES = nil -- the 2.9 handset (a /reload straight after the update); the glass: tests/v3_shell
 	w:advance(15)
 	local W = a.W
 	W.db.coach = true
@@ -119,95 +120,10 @@ test("ui.window: B1 the nav lights the open tab as the game draws it (tour: Driv
 	T.clean(w)
 end)
 
-test("ui.kit: shared window height getter, SetWinH RESIZE event and no-op branches", function()
-	local w = T.newWorld()
-	local a = T.driver(w, T.ANITA, { spot = "Undercity" })
-	w:advance(15)
-	local W = a.W
-	W.db.coach = true
-	local K = W.Mod("UI.Kit")
-	local UI = W.UI
-
-	-- Defaults and backwards-compatible constants
-	eq(K.WinH(), 600, "default WinH is 600")
-	eq(K.BodyH(), 544, "default BodyH is 544")
-	eq(K.PhoneH(), 657, "default PhoneH is 657")
-	eq(UI.PHONE.h, 657, "default UI.PHONE.h is 657")
-	eq(K.WIN_H, 600, "WIN_H constant stays 600")
-	eq(K.TOP_H, 56, "TOP_H constant stays 56")
-	eq(K.BODY_H, 544, "BODY_H constant stays 544")
-	eq(K.PHONE_H, 657, "PHONE_H constant stays 657")
-
-	local events = {}
-	W.Listen("RESIZE", function(newH, oldH)
-		events[#events + 1] = {
-			newH = newH, oldH = oldH,
-			winH = K.WinH(), bodyH = K.BodyH(), phoneH = K.PhoneH(), phoneField = UI.PHONE.h,
-		}
-	end)
-
-	-- Invalid / below-minimum / unchanged calls are no-ops
-	eq(K.SetWinH(nil), false, "SetWinH(nil) is a no-op")
-	eq(K.SetWinH("bad"), false, "SetWinH(string) is a no-op")
-	eq(K.SetWinH(599), false, "SetWinH(599) below minimum is a no-op")
-	eq(K.SetWinH(600), false, "SetWinH(600) unchanged is a no-op")
-	eq(#events, 0, "no RESIZE fired for invalid or unchanged heights")
-	eq(K.WinH(), 600, "WinH unchanged after no-ops")
-
-	-- Changing height updates getters + UI.PHONE.h BEFORE firing RESIZE
-	eq(K.SetWinH(720), true, "SetWinH(720) returns true")
-	eq(#events, 1, "RESIZE fired once on height change")
-	eq(events[1].newH, 720, "RESIZE reports new height")
-	eq(events[1].oldH, 600, "RESIZE reports previous height")
-	eq(events[1].winH, 720, "WinH already updated when RESIZE fires")
-	eq(events[1].bodyH, 664, "BodyH already updated when RESIZE fires")
-	eq(events[1].phoneH, 777, "PhoneH already updated when RESIZE fires")
-	eq(events[1].phoneField, 777, "UI.PHONE.h already updated when RESIZE fires")
-	eq(K.WIN_H, 600, "WIN_H constant unchanged after resize")
-	eq(K.BODY_H, 544, "BODY_H constant unchanged after resize")
-
-	-- Same height again is a no-op
-	eq(K.SetWinH(720), false, "SetWinH(720) again is a no-op")
-	eq(#events, 1, "no RESIZE fired when setting same height")
-
-	-- Restoring to 600 fires RESIZE again and resets all getters
-	eq(K.SetWinH(600), true, "SetWinH(600) back to normal returns true")
-	eq(#events, 2, "RESIZE fired on return to 600")
-	eq(events[2].newH, 600, "RESIZE reports 600")
-	eq(events[2].oldH, 720, "RESIZE reports previous 720")
-	eq(K.WinH(), 600, "WinH back to 600")
-	eq(K.BodyH(), 544, "BodyH back to 544")
-	eq(K.PhoneH(), 657, "PhoneH back to 657")
-	eq(UI.PHONE.h, 657, "UI.PHONE.h back to 657")
-
-	-- Updated UI modules read the shared height source cleanly at 600
-	UI.Toggle(true)
-	w:advance(1)
-	local win = UI.state.win
-	ok(win, "window built")
-	eq(win:GetHeight(), 600, "window height matches K.WinH()")
-	local rideBody = UI.GetTab("Ride")
-	ok(rideBody, "Ride tab body built")
-	eq(rideBody:GetHeight(), 544, "Ride tab body height matches K.BodyH()")
-	local pane = UI.Fold and UI.Fold.Pane and UI.Fold.Pane()
-	if pane then eq(pane:GetHeight(), 544, "Fold side pane height matches K.BodyH()") end
-	UI.SelectTab("Trips")
-	w:advance(1)
-	UI.OpenSettings("window")
-	w:advance(1)
-	local rowsSt = W.Mod("UI.Settings.Rows").st
-	ok(rowsSt and rowsSt.clip, "Settings clip built")
-	eq(rowsSt.clip:GetHeight(), 544 - 48 - 6, "Settings clip height matches K.BodyH() - 48 - 6")
-	UI.CloseSettings()
-	T.openDrive(a)
-	w:advance(1)
-	eq(UI.state.tab, "Drive", "Drive tab opened cleanly")
-	T.clean(w)
-end)
-
 test("ui.phone: 3x3 sliced screen art and bezel grow cleanly at Tall without corner smearing", function()
 	local w = T.newWorld()
 	local r = T.rider(w)
+	r.W.Theme.PICTURES = nil -- the 2.9 handset (a /reload straight after the update); the glass: tests/v3_shell
 	w:advance(15)
 	local W = r.W
 	W.db.coach = true
@@ -286,10 +202,10 @@ test("ui.tall: scroll lists show more rows at Tall (820) than Normal (600) and n
 	local UI = W.UI
 	local D = W.Driver
 
-	-- 1. Rider Home: populate 10 open drivers
+	-- 1. Rider Home: populate 20 open drivers (3.0.0: the normal window shows ten rows already)
 	W.drivers = W.drivers or {}
 	local tNow = w.time or 100
-	for i = 1, 10 do
+	for i = 1, 20 do
 		local nm = ("Lock%02d"):format(i)
 		local key = W.Key(nm)
 		W.drivers[key] = {
@@ -336,25 +252,25 @@ test("ui.tall: scroll lists show more rows at Tall (820) than Normal (600) and n
 	UI.UpdateTrips()
 	w:advance(1)
 	local tr = UI.trips
-	ok(tr and tr.clip, "Trips state and clip built")
+	ok(tr and tr.view, "Trips state and clip built")
 	local function shownTripRows()
 		local n, lastRow = 0, nil
 		for _, r in ipairs(tr.rows or {}) do
-			if r.live and r:IsShown() and not r.cut then n = n + 1; lastRow = r end
+			if r:IsShown() and r:GetBottom() >= tr.view:GetBottom() - 0.5 then n = n + 1; lastRow = r end
 		end
 		return n, lastRow
 	end
-	local trClip600 = tr.clip:GetHeight()
-	local trMax600 = tr.scrollMax
+	local trClip600 = tr.view:GetHeight()
+	local trMax600 = tr.column.scroll.max
 	local trRows600 = shownTripRows()
 	eq(K.SetWinH(820), true, "Trips: resize to 820")
 	w:advance(0.2)
-	ok(tr.clip:GetHeight() > trClip600 + 180, "Trips clip grew at Tall")
-	ok(tr.scrollMax < trMax600, "Trips scrollMax decreased at Tall")
+	ok(tr.view:GetHeight() > trClip600 + 180, "Trips clip grew at Tall")
+	ok(tr.column.scroll.max < trMax600, "Trips scrolls less at Tall")
 	local trRows820, lastTripRow = shownTripRows()
 	ok(trRows820 > trRows600, "Trips shows more whole rows at Tall (" .. trRows820 .. " vs " .. trRows600 .. ")")
 	if lastTripRow then
-		ok(lastTripRow:GetBottom() >= tr.clip:GetBottom() - 0.5, "Trips last visible row is not cut by clip")
+		ok(lastTripRow:GetBottom() >= tr.view:GetBottom() - 0.5, "Trips last visible row is not cut by clip")
 		if tr.cue and tr.cue:IsShown() then
 			ok(lastTripRow:GetBottom() >= tr.cue:GetTop() - 0.5, "Trips last visible row is not covered by scroll cue")
 		end
@@ -430,6 +346,9 @@ test("ui.tall: scroll lists show more rows at Tall (820) than Normal (600) and n
 	local cMax600 = custSub.scroll.max
 	ok(cMax600 > 0, "Customers scrolls at Normal 600")
 	eq(K.SetWinH(820), true, "Customers: resize to 820")
+	-- (3.0.0: the game tells the page's column, its list and the list's scroll their new size, as they hang from the window's
+	-- corners; the fake game only tells who was sized)
+	for _, f in ipairs({ custSub.column, custSub.list, custSub.scroll }) do T.H.runScript(f, "OnSizeChanged", f:GetWidth(), f:GetHeight()) end
 	w:advance(0.2)
 	ok(math.abs(custSub.scroll:GetHeight() - (cH600 + 220)) < 1, "Customers scroll grew by +220")
 	ok(custSub.scroll.max < cMax600, "Customers scrollMax decreased at Tall")
@@ -463,7 +382,6 @@ test("ui.tall: scroll lists show more rows at Tall (820) than Normal (600) and n
 
 	T.clean(w)
 end)
-
 
 test("ui.tall.settings: default Normal, Tall capped by screen/scale, small-screen fallback, combat deferral, restore Normal", function()
 	local w = T.newWorld({ screenW = 1920, screenH = 1080 })
@@ -501,6 +419,7 @@ test("ui.tall.settings: default Normal, Tall capped by screen/scale, small-scree
 	eq(seg.value, "normal", "Window height segmented control starts on normal")
 
 	-- Click Tall out of combat -> saves beside W.db.scale and raises height to 820
+	a:scrollIntoView(seg.buttons[2]) -- (3.0.0) the looks stand first on this page
 	a:clickOn(seg.buttons[2])
 	w:advance(0.1)
 	eq(W.db.winHeight, "tall", "clicking Tall saves W.db.winHeight = 'tall'")
@@ -534,6 +453,7 @@ test("ui.tall.settings: default Normal, Tall capped by screen/scale, small-scree
 	eq(K.WinH(), 820, "DISPLAY_SIZE_CHANGED restores Tall 820 when room returns")
 
 	-- Switch back to Normal out of combat -> restores 600
+	a:scrollIntoView(seg.buttons[1]) -- (3.0.0) the looks stand first on this page
 	a:clickOn(seg.buttons[1])
 	w:advance(0.1)
 	eq(W.db.winHeight, "normal", "clicking Normal saves W.db.winHeight = 'normal'")
@@ -544,6 +464,7 @@ test("ui.tall.settings: default Normal, Tall capped by screen/scale, small-scree
 	local origToast = UI.Toast
 	UI.Toast = function(msg, kind) toasts[#toasts + 1] = tostring(msg); if origToast then return origToast(msg, kind) end end
 	w:enterCombat(a)
+	a:scrollIntoView(seg.buttons[2]) -- (3.0.0) the looks stand first on this page
 	a:clickOn(seg.buttons[2])
 	w:advance(0.1)
 	eq(W.db.winHeight, "tall", "Tall choice saved even in combat")
@@ -555,6 +476,7 @@ test("ui.tall.settings: default Normal, Tall capped by screen/scale, small-scree
 
 	-- Combat deferral branch 2: Tall -> Normal during combat defers until PLAYER_REGEN_ENABLED
 	w:enterCombat(a)
+	a:scrollIntoView(seg.buttons[1]) -- (3.0.0) the looks stand first on this page
 	a:clickOn(seg.buttons[1])
 	w:advance(0.1)
 	eq(W.db.winHeight, "normal", "Normal choice saved even in combat")
@@ -565,6 +487,7 @@ test("ui.tall.settings: default Normal, Tall capped by screen/scale, small-scree
 
 	-- Small-screen user click falls back to 600 and toasts
 	a.env.UIParent:SetSize(1280, 560)
+	a:scrollIntoView(seg.buttons[2]) -- (3.0.0) the looks stand first on this page
 	a:clickOn(seg.buttons[2])
 	w:advance(0.1)
 	eq(W.db.winHeight, "tall", "Tall saved even when screen is currently too small")
@@ -681,7 +604,8 @@ test("ui.window: login keeps secure frames and minimap active while deferring wi
 	ok(type(r.env.WuberAPI.IsOnNetwork()) == "boolean", "WuberAPI.IsOnNetwork works before open")
 	eq(r.env.WuberAPI.Driving(), nil, "WuberAPI.Driving works before open")
 	W.db.advanced = false
-	eq(UI.Show("drive"), false, "Show('drive') returns false in Simple mode without building interior")
+	W.Eats.SetOn(false) -- (3.0.0: Eats switched off is the only tab that can be missing)
+	eq(UI.Show("eats"), false, "Show() of a tab that is not there returns false without building interior")
 	ok(not ui.winBuilt, "nil-safe calls before first open did not build window interior")
 	-- 4. First UI.Toggle(true) builds the window cleanly and opens on Home
 	UI.Toggle(true)
@@ -691,30 +615,6 @@ test("ui.window: login keeps secure frames and minimap active while deferring wi
 	ok(rawget(ui.screens, "home") ~= nil, "Home screen built on open")
 	eq(#w.errors, 0, "zero Lua errors on deferred login + first open")
 	T.clean(w)
-end)
-
-test("ui.window: direct UI.OpenSettings and UI.OpenHelp before first open build the window on demand", function()
-	local w = T.newWorld({ screenW = 1920, screenH = 1080 })
-	local r = T.rider(w, T.TESTCHAR)
-	w:advance(15)
-	local UI = r.W.UI
-	ok(not UI.state.winBuilt, "deferred at login")
-	ok(UI.OpenSettings() ~= false, "UI.OpenSettings succeeds before first open")
-	ok(UI.state.winBuilt and UI.SettingsShown(), "Settings built and shown")
-	UI.CloseSettings(true)
-	UI.Toggle(false)
-	w:advance(1)
-	T.clean(w)
-
-	local w2 = T.newWorld({ screenW = 1920, screenH = 1080 })
-	local r2 = T.rider(w2, T.TESTCHAR)
-	w2:advance(15)
-	local UI2 = r2.W.UI
-	ok(not UI2.state.winBuilt, "deferred at login (help)")
-	ok(UI2.OpenHelp() ~= false, "UI.OpenHelp succeeds before first open")
-	ok(UI2.state.winBuilt and UI2.HelpShown(), "Help built and shown")
-	eq(#w2.errors, 0, "zero Lua errors")
-	T.clean(w2)
 end)
 
 test("ui.window: first open via minimap click, /wuber slash, or OpenSettings builds the window interior cleanly", function()

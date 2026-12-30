@@ -1,8 +1,8 @@
 -- Tests of UI.Rider.Cards. Adopted in r52 from the fable-2411 draft (job 2694); loaded by tests/run.lua with its helper table T.
--- Pins: matches (place filter vs text filter, case, no filter), chipFor and usualSummon (every refusal and the sec / min rounding).
+-- Pins: matches (place filter vs text filter, case, no filter), chipFor.
 -- Pins: UI.DangerOf (clamp 0..2, "level:secs" strings, dangerAt wins) and UI.DangerLine words; updatedText.
 -- Pins: favourites and hiding (saved-variable fallback, odd answers, toasts) and the heart button; a driver row's words
--- Pins: (second line per team / summoner / state, price, Founder and rank chips, shield) and its tap (book, or "paused for now").
+-- Pins: (second line per team / summoner / state, price, Founder word and rank medal, shield) and its tap (book, or "paused for now").
 -- Pins: applySearch (trim, place vs text, lastDest only on a final search) and the search box's Enter toasts and Clear.
 -- Why it matters to a player: the driver list is what a rider books from. If these broke a paused driver could look bookable,
 -- a hot-drop warning could vanish, a search could keep a stale filter, or the favourite heart could lie.
@@ -36,6 +36,9 @@ local function world(make)
 	return w, c, UI.state.screens.home, list
 end
 
+-- a text as it stands on the screen, without its colour codes
+local function plainText(fs) return ((fs:GetText() or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+
 local function toasts(UI)
 	local got = {}
 	UI.Toast = function(msg, kind) got[#got + 1] = { msg, kind } end
@@ -44,12 +47,12 @@ end
 
 -- guard: coverage, fable-2411 draft adopted in r52
 test("ui.rider.cards: contract (registered, deps, header, public names)", function()
-	local W, w, r, Mod = T.contract("UI.Rider.Cards", "tests/ui/rider/cards_test.lua", {
+	local W, w, r, Mod = T.contract("UI.Rider.Cards", "tests/v3_drivers/data_test.lua", {
 		["UI.IsFav"] = "function", ["UI.ToggleFav"] = "function", ["UI.HideDriver"] = "function", ["UI.HeartButton"] = "function",
 		["UI.DangerOf"] = "function", ["UI.DangerLine"] = "function",
-		["Mod.applySearch"] = "function", ["Mod.buildCard"] = "function", ["Mod.buildSearch"] = "function", ["Mod.chipFor"] = "function",
-		["Mod.fillCard"] = "function", ["Mod.heartButton"] = "function", ["Mod.isFav"] = "function", ["Mod.matches"] = "function",
-		["Mod.updatedText"] = "function", ["Mod.usualSummon"] = "function",
+		["Mod.applySearch"] = "function", ["Mod.BuildRow"] = "function", ["Mod.PaintRow"] = "function", ["Mod.buildSearch"] = "function", ["Mod.chipFor"] = "function",
+		["Mod.RowInto"] = "function", ["Mod.heartButton"] = "function", ["Mod.isFav"] = "function", ["Mod.matches"] = "function",
+		["Mod.updatedText"] = "function",
 	})
 	T.clean(w)
 end)
@@ -71,7 +74,7 @@ test("ui.rider.cards: matches - no filter shows everyone, a place filter is exac
 end)
 
 -- guard: coverage, fable-2411 draft adopted in r52
-test("ui.rider.cards: chipFor and usualSummon word a driver's state and refuse every case where no average should be shown", function()
+test("ui.rider.cards: chipFor words a driver's state", function()
 	local w = T.newWorld()
 	local r = T.rider(w)
 	local W = r.W
@@ -85,20 +88,6 @@ test("ui.rider.cards: chipFor and usualSummon word a driver's state and refuse e
 	label, colour = M.chipFor({ state = "paused" })
 	eq(label, "Paused", "paused") eq(colour, "off", "paused colour")
 	eq((M.chipFor({ state = "mystery" })), "Paused", "anything else reads as paused")
-	local function us(extra) local d = { state = "open", queue = 0, avgSummon = 45 } for k, v in pairs(extra or {}) do d[k] = v end return M.usualSummon(d) end
-	eq(us(), "about 45 sec", "an open driver with nobody waiting") -- Cards.lua:482
-	eq(us({ avgSummon = 10 }), "about 10 sec", "10 is the least") -- Cards.lua:480
-	eq(us({ avgSummon = 59.9 }), "about 59 sec", "floored by SummonWait, under a minute in seconds")
-	eq(us({ avgSummon = 60 }), "about " .. W.UI.Duration(60), "a minute and over: Duration's words")
-	eq(us({ avgSummon = 900 }), "about " .. W.UI.Duration(900), "900 is the most")
-	eq(us({ avgSummon = 9 }), nil, "under 10: not believed")
-	eq(us({ avgSummon = 901 }), nil, "over 900: not believed")
-	eq(us({ avgSummon = false }), nil, "no average sent")
-	eq(us({ state = "busy" }), nil, "busy: no average")
-	eq(us({ queue = 1 }), nil, "somebody waiting: no average")
-	eq(us({ queue = false }), nil, "queue unknown: no average (Cards.lua:478)")
-	eq(M.usualSummon(nil), nil, "no driver")
-	eq(M.usualSummon("x"), nil, "not a driver")
 	T.clean(w)
 end)
 
@@ -152,7 +141,7 @@ test("ui.rider.cards: favourites and hiding use the saved variables when Net has
 	UI.Toggle(true)
 	w:advance(3)
 	local got = toasts(UI)
-	W.IsFav, W.ToggleFav, W.HideDriver = nil, nil, nil -- the plain saved-variable path
+	W.IsFav, W.ToggleFav = nil, nil -- the plain saved-variable path (3.0.0: hiding is always Net's, W.HideDriver)
 	local fired = {}
 	W.Listen("SETTINGS", function(key) fired[#fired + 1] = key end)
 	eq(UI.IsFav(nil), false, "no key") -- Cards.lua:45
@@ -166,11 +155,11 @@ test("ui.rider.cards: favourites and hiding use the saved variables when Net has
 	eq(got[2][1], "This driver is no longer a favourite", "no name given")
 	eq(got[2][2], "info", "kind")
 	ok(W.db.favs["mia-k"] == nil, "removed from the saved table, not set to false")
-	UI.HideDriver("bob-k", "Bob Stone")
-	eq(W.db.hidden["bob-k"], true, "hidden, saved") -- Cards.lua:76
-	eq(got[3][1], W.Short("Bob Stone") .. " is hidden. Show them again in Settings.", "toast")
-	UI.HideDriver("cal-k")
-	eq(got[4][1], "That driver is hidden. Show them again in Settings.", "no name given")
+	UI.HideDriver("bob stone", "Bob Stone")
+	eq(W.db.hidden["bob stone"], true, "hidden, saved") -- Cards.lua:76
+	eq(got[3][1], W.Short("Bob Stone") .. " is blocked", "toast")
+	UI.HideDriver("cal walker")
+	eq(got[4][1], "That driver is blocked", "no name given")
 	local n = #got
 	UI.HideDriver(nil, "Nobody")
 	eq(#got, n, "no key: no toast")
@@ -236,26 +225,49 @@ test("ui.rider.cards: a driver row's second line, price and state words follow t
 	local UI, W = c.W.UI, c.W
 	local Kit = W.Mod("UI.Kit")
 	local function row(key) return UI.state.cards[key] end
-	eq(row("ana").subText, "To Undercity · No clickers needed", "full team") -- Cards.lua:504
-	eq(row("bea").subText, "To Ratchet · Bring 1 clicker", "one short: singular") -- Cards.lua:462
-	eq(row("cal").subText, "To Booty Bay · Bring 2 clickers · Busy · 4 waiting", "two short, busy with a queue")
-	eq(row("dan").subText, "To Orgrimmar · Summoned by Warla · Paused", "a Warlock casts for them; paused")
+	-- everything the driver's row has to say, in its order (3.0.0: what matters most first; the row takes what fits), and what is drawn
+	-- on its lines, without the colours
+	local function all(key) return table.concat(row(key).says, " · ") end
+	local function drawn(key)
+		local f = row(key)
+		local out = plainText(f.sub)
+		if f.more and f.more:IsShown() then out = out .. (out ~= "" and " · " or "") .. plainText(f.more) end -- (all of it may stand under the fare)
+		return out
+	end
+	for _, key in ipairs({ "ana", "bea", "cal", "dan", "eve", "fay", "gus", "hal" }) do
+		eq(drawn(key), row(key).subText, key .. ": the row's words are the ones it draws")
+		for i = 1, row(key).must do
+			local short = i == row(key).briefAt and row(key).brief
+			ok(drawn(key):find(short or row(key).says[i], 1, true), key .. " draws what must be said: " .. row(key).says[i] .. ", in " .. drawn(key))
+		end
+	end
+	eq(all("ana"), "Undercity", "full team") -- Cards.lua:504
+	eq(drawn("ana"), "Undercity")
+	eq(all("bea"), "Ratchet · Bring 1 clicker", "one short: singular") -- Cards.lua:462
+	eq(drawn("bea"), "Ratchet · Bring 1 clicker")
+	eq(all("cal"), "Booty Bay · Busy · 4 waiting · Bring 2 clickers", "two short, busy with a queue")
+	eq(drawn("cal"), "Booty Bay · Busy · 4 waiting · Bring 2 clickers")
+	eq(all("dan"), "Orgrimmar · Paused · Summoned by Warla", "a Warlock casts for them; paused")
+	eq(drawn("dan"), "Orgrimmar · Paused · Summoned by Warla")
 	ok(row("dan").disabled, "a paused row is disabled")
-	eq(row("eve").subText, "To Gadgetzan · No clickers needed · Group full", "no seats") -- Cards.lua:498
-	eq(row("fay").subText, "To Ironforge · No clickers needed · Busy · about 2 min · Group full", "busy and full")
-	eq(row("gus").subText, "To Darnassus · No clickers needed · Usually about 45 sec", "the usual summon") -- Cards.lua:501
-	eq(row("hal").subText, "To Stormwind City · No clickers needed", "somebody waiting: no usual")
-	eq(row("ana").stateText, nil, "an open plain driver has no state words")
-	eq(row("cal").stateText, "Busy · 4 waiting", "the state words alone")
+	eq(all("eve"), "Gadgetzan · Group full", "no seats") -- Cards.lua:498
+	ok(drawn("eve"):find("Gadgetzan · Group full", 1, true), "drawn: " .. drawn("eve"))
+	eq(all("fay"), "Ironforge · Busy · about 2 min · Group full", "busy and full")
+	ok(drawn("fay"):find("Ironforge · Busy", 1, true) and drawn("fay"):find("Group full", 1, true), "drawn: " .. drawn("fay"))
+	eq(all("gus"), "Darnassus", "the time they send is not said")
+	ok(drawn("gus"):find("Darnassus", 1, true), "drawn: " .. drawn("gus"))
+	eq(all("hal"), "Stormwind City", "somebody waiting")
+	ok(not all("ana"):find("Open", 1, true), "an open plain driver has no state words")
+	ok(row("cal").subText:find("Booty Bay · Busy · 4 waiting", 1, true), "the state is on the row itself: " .. row("cal").subText)
 	eq(row("ana").titleText, "Ana's Rides", "the row's title is the service")
-	eq(row("bea").valueText, Kit.money(7500), "the price") -- Cards.lua:508
+	eq(row("bea").priceText, Kit.money(7500), "the price") -- Cards.lua:508
 	eq(row("bea").key, "bea", "key") eq(row("bea").short, "Bea", "short")
 	eq(row("bea").heart.key, "bea", "the heart knows the driver") -- Cards.lua:515
 	T.clean(w)
 end)
 
 -- guard: coverage, fable-2411 draft adopted in r52
-test("ui.rider.cards: Founder and rank chips, the PvP shield and the avatar initial come and go with the driver", function()
+test("ui.rider.cards: Founder word and rank medal, the PvP shield and the avatar initial come and go with the driver", function()
 	local w, c, home, list = world(function(env)
 		return { drv(env, "Ana", "Undercity", 5000, { creator = true, rank = 3 }), drv(env, "Bea", "Ratchet", 5000) }
 	end)
@@ -264,25 +276,24 @@ test("ui.rider.cards: Founder and rank chips, the PvP shield and the avatar init
 	UI.Refresh(true)
 	w:advance(1)
 	local a = UI.state.cards["ana"]
-	ok(a.royal and a.royal.chip:IsShown(), "the Founder badge shows") -- Cards.lua:206
-	eq(a.rankTitle, "Rookie", "rank title") -- Cards.lua:232
-	eq(a.rankTipBody, "3 verified summons. A summon is verified when a rider who asked through Wuber arrives by it.", "rank tip, plural")
-	ok(a.rankChip:IsShown(), "rank chip shown")
+	ok(a.tag:IsShown() and a.tag:GetText() == "Founder", "the Founder word shows") -- Cards.lua:206
+	ok(a.tip():find("Rookie: 3 verified summons. A summon is verified when a rider who asked through Wuber arrives by it.", 1, true), "rank tip, plural: " .. a.tip())
+	ok(a.medal:IsShown(), "rank medal shown")
 	list[1].creator, list[1].rank = false, 1
 	UI.Refresh(true)
 	w:advance(1)
-	ok(not a.royal.chip:IsShown(), "Founder badge hidden once not a founder")
-	eq(a.rankTipBody, "1 verified summon. A summon is verified when a rider who asked through Wuber arrives by it.", "singular")
+	ok(not a.tag:IsShown(), "Founder word hidden once not a founder")
+	ok(a.tip():find("Rookie: 1 verified summon. A summon is verified when a rider who asked through Wuber arrives by it.", 1, true), "singular")
 	list[1].rank = 0
 	UI.Refresh(true)
 	w:advance(1)
-	ok(not a.rankChip:IsShown(), "rank 0: no chip") -- Cards.lua:212
-	eq(a.rankTitle, nil, "and no title")
+	ok(not a.medal:IsShown(), "rank 0: no medal") -- Cards.lua:212
+	ok(not a.tip():find("Rookie", 1, true), "and no title")
 	list[1].rank = 3
 	W.RankOf = nil
 	UI.Refresh(true)
 	w:advance(1)
-	ok(not a.rankChip:IsShown(), "no W.RankOf in the game: no chip, no error")
+	ok(not a.medal:IsShown(), "no W.RankOf in the game: no medal, no error")
 	-- the picture's initial
 	eq(a.avatar.initial:GetText(), "A", "the initial of the name") -- Cards.lua:329
 	list[2].name = "élan"
@@ -295,7 +306,7 @@ test("ui.rider.cards: Founder and rank chips, the PvP shield and the avatar init
 	UI.Refresh(true)
 	w:advance(1)
 	local b = UI.state.cards["bea"]
-	eq(b.dangerLevel, 2, "level") ok(b.shield and b.shield:IsShown(), "the shield shows on a hot summon spot") -- Cards.lua:519
+	eq(b.level, 2, "level") ok(b.shield and b.shield:IsShown(), "the shield shows on a hot summon spot") -- Cards.lua:519
 	list[2].danger = 0
 	UI.Refresh(true)
 	w:advance(1)

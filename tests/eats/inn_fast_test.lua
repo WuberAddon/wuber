@@ -314,6 +314,7 @@ test("eats inn fast: Rule 2 & 3 Mage console lines, GROUP_ROSTER_UPDATE, Ask but
 	-- Can't reach sheet hides Ask button
 	m:clickOn(slot.reach)
 	ok(not H.visible(slot.askInn), "Ask button hidden when Can't reach sheet is open")
+	w:advance(0.6) -- (the second half of a double click presses none of its three choices)
 	m:clickOn(slot.again)
 	ok(H.visible(slot.askInn), "Ask button returns after Try again")
 

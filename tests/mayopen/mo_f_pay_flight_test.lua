@@ -72,19 +72,6 @@ local function flight()
 	return w, r
 end
 
-test("mayopen f: P13 a mid-flight offer a fight hid comes back on the same flight", function()
-	local w, r = flight()
-	local card = r.env.WuberInFlight
-	ok(card and L.up(card), "setup: the offer is up")
-	w:enterCombat(r)
-	w:advance(1)
-	ok(not L.up(card), "a fight hides it")
-	w:leaveCombat(r)
-	w:advance(4)
-	ok(L.up(r.env.WuberInFlight), "it comes back on the same flight")
-	T.clean(w)
-end)
-
 test("mayopen f: P15 a full-screen moment does not play in a cinematic", function()
 	local w, c = L.settled()
 	local FX = c.W.FX

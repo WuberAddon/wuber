@@ -1,0 +1,84 @@
+# Coupons and rainchecks are gone from version 3 (the gift ride takes their place), and so are the tests that looked at nothing else. tools/v3/README.md says how a line looks.
+tests/bugsnext/coupon_tooltip_helper_test.lua  coupons are gone (3.0.0), and it looked at nothing else
+tests/bugsnext/rt_d_raincheck_reload_test.lua  rainchecks are gone (3.0.0), and it looked at nothing else
+tests/drive/raincheck_test.lua  rainchecks are gone; its two cases about any ride (a new ride id never replaces a row whose summon is under way, a repeat rider's row starts clean) stand in tests/v300/row_of_a_ride_test.lua
+tests/gallery/screens/moments_offer.lua  the gallery's scene of the raincheck offer, which is gone
+tests/layout/coupon_screens.lua  the layout scenes of coupons, which are gone
+tests/mayopen/mo_c_raincheck_test.lua  rainchecks are gone (3.0.0), and it looked at nothing else
+tests/net/raincheck_test.lua  rainchecks are gone (3.0.0): what an older Wuber still sends about them is in tests/v300/no_coupons_old_players_test.lua
+tests/p242/c_raincheck_test.lua  rainchecks are gone (3.0.0), and it looked at nothing else
+tests/pi282/drive_raincheck_test.lua  rainchecks are gone (3.0.0), and it looked at nothing else
+tests/promises/raincheck.lua  the promises about rainchecks, which are gone
+tests/r32/r32_e2_lapsedsync_test.lua  rainchecks are gone (3.0.0), and it looked at nothing else
+tests/r32/r32_e2_oldgiven_test.lua  rainchecks are gone (3.0.0), and it looked at nothing else
+tests/r32/r32_e3_offer_count_test.lua  rainchecks are gone (3.0.0), and it looked at nothing else
+tests/r32/r32_n_raincheck_cancel_test.lua  rainchecks are gone (3.0.0), and it looked at nothing else
+tests/r33/r33_e2_askagain_test.lua  rainchecks are gone (3.0.0), and it looked at nothing else
+tests/r34/r34_b2_raincheckkept_test.lua  rainchecks are gone (3.0.0), and it looked at nothing else
+tests/r47/r47_f3_raincheck_test.lua  rainchecks are gone (3.0.0), and it looked at nothing else
+tests/r52/a_raincheck_test.lua  rainchecks are gone (3.0.0), and it looked at nothing else
+tests/ui/moments_test.lua  rainchecks are gone (3.0.0), and it looked at nothing else
+tests/v24/coupon_drive_test.lua  coupons are gone (3.0.0): what an old saved coupon leaves behind is in tests/v300/no_coupons_saved_test.lua
+tests/v292/pi/net_raincheck_test.lua  rainchecks are gone (3.0.0), and it looked at nothing else
+tests/v300/coupon_booked_ride_test.lua  coupons are gone (3.0.0), and it looked at nothing else
+tests/v300/coupon_crew_test.lua  coupons are gone (3.0.0), and it looked at nothing else
+tests/v300/covered_called_off_test.lua  rainchecks are gone (3.0.0), and it looked at nothing else
+tests/v300/gift_spends_nothing_test.lua  rainchecks are gone (3.0.0), and it looked at nothing else
+tests/v300/raincheck_crew_test.lua  rainchecks are gone (3.0.0), and it looked at nothing else
+tests/v300/raincheck_from_before_test.lua  rainchecks are gone (3.0.0): what one from before leaves behind is in tests/v300/no_coupons_saved_test.lua
+tests/v3_fin_shell/raincheck_words_test.lua  rainchecks are gone (3.0.0), and it looked at nothing else
+tests/v3_moments/old_r49_b_sheet_head_test.lua  only the raincheck offer's sheet; the same of the bug report's stands in tests/r49/r49_b_sheet_head_test.lua
+tests/v3_queue/old_round8_d_test.lua  rainchecks are gone (3.0.0), and it looked at nothing else
+tests/winners/drive_raincheck_test.lua  rainchecks are gone (3.0.0), and it looked at nothing else
+tests/winners/merged_drive_raincheck_test.lua  rainchecks are gone (3.0.0), and it looked at nothing else
+tests/winners/net_raincheck_test.lua  rainchecks are gone (3.0.0), and it looked at nothing else
+fewer tests/attacks/unread_test.lua  the cases about coupons and rainchecks, which are gone; every other check of the file stays
+fewer tests/au24/proof_c_test.lua  the cases about coupons and rainchecks, which are gone; every other check of the file stays
+fewer tests/comfort/escape_test.lua  the cases about coupons and rainchecks, which are gone; every other check of the file stays
+fewer tests/crew/own_windows_296_test.lua  the cases about coupons and rainchecks, which are gone; every other check of the file stays
+fewer tests/d2/d2_d_sheet_test.lua  the cases about coupons and rainchecks, which are gone; every other check of the file stays
+fewer tests/h24/bk_a_test.lua  the cases about coupons and rainchecks, which are gone; every other check of the file stays
+fewer tests/h24/bk_g_test.lua  the cases about coupons and rainchecks, which are gone; every other check of the file stays
+fewer tests/lab_run.lua  the scene of the raincheck in the Lab's run: rainchecks are gone
+fewer tests/money265/a_test.lua  the cases about coupons and rainchecks, which are gone; every other check of the file stays
+fewer tests/money265/b_test.lua  the cases about coupons and rainchecks, which are gone; every other check of the file stays
+fewer tests/mutation/b15_rider_ui_guards_test.lua  the cases about coupons and rainchecks, which are gone; every other check of the file stays
+fewer tests/mutation/b17_net_lines_guards_test.lua  the cases about coupons and rainchecks, which are gone; every other check of the file stays
+fewer tests/mutation/b5_drive_raincheck_ready_guards_test.lua  the cases about coupons and rainchecks, which are gone; every other check of the file stays
+fewer tests/mutation/b5_net_inbox_raincheck_guards_test.lua  the cases about coupons and rainchecks, which are gone; every other check of the file stays
+fewer tests/net/place_eyes_299_test.lua  the cases about coupons and rainchecks, which are gone; every other check of the file stays
+fewer tests/net/price_offer_test.lua  the cases about coupons and rainchecks, which are gone; every other check of the file stays
+fewer tests/r32/r32_f_rebookheld_test.lua  the cases about coupons and rainchecks, which are gone; every other check of the file stays
+fewer tests/r48/e3b_a_sheets_test.lua  the cases about coupons and rainchecks, which are gone; every other check of the file stays
+fewer tests/r52/gaps_ui_rider_confirm_test.lua  the cases about coupons and rainchecks, which are gone; every other check of the file stays
+fewer tests/r52/gaps_ui_rider_done_test.lua  the cases about coupons and rainchecks, which are gone; every other check of the file stays
+fewer tests/r52/gaps_ui_rider_pay_test.lua  the cases about coupons and rainchecks, which are gone; every other check of the file stays
+fewer tests/round8_c.lua  the cases about coupons and rainchecks, which are gone; every other check of the file stays
+fewer tests/round8_d.lua  the cases about coupons and rainchecks, which are gone; every other check of the file stays
+fewer tests/round8_e.lua  the cases about coupons and rainchecks, which are gone; every other check of the file stays
+fewer tests/round8_f.lua  the cases about coupons and rainchecks, which are gone; every other check of the file stays
+fewer tests/round8_review_adv.lua  the cases about coupons and rainchecks, which are gone; every other check of the file stays
+fewer tests/ui/share_test.lua  the cases about coupons and rainchecks, which are gone; every other check of the file stays
+fewer tests/v2915/whisper_price_test.lua  the cases about coupons and rainchecks, which are gone; every other check of the file stays
+fewer tests/v296/accept_again_test.lua  the cases about coupons and rainchecks, which are gone; every other check of the file stays
+fewer tests/v2961/saved_numbers_test.lua  the cases about coupons and rainchecks, which are gone; every other check of the file stays
+fewer tests/v299/not_listed_look_test.lua  the cases about coupons and rainchecks, which are gone; every other check of the file stays
+fewer tests/v299/one_place_test.lua  the cases about coupons and rainchecks, which are gone; every other check of the file stays
+fewer tests/v299/version_fit_test.lua  the cases about coupons and rainchecks, which are gone; every other check of the file stays
+fewer tests/v3_customers/acts_test.lua  the cases about coupons and rainchecks, which are gone; every other check of the file stays
+fewer tests/v3_customers/data_test.lua  the cases about coupons and rainchecks, which are gone; every other check of the file stays
+fewer tests/v3_earnings/old_round8_d_test.lua  the cases about coupons and rainchecks, which are gone; every other check of the file stays
+fewer tests/v3_fin_shell/toast_and_cards_test.lua  the cases about coupons and rainchecks, which are gone; every other check of the file stays
+fewer tests/v3_guild_rides/driver_test.lua  the cases about coupons and rainchecks, which are gone; every other check of the file stays
+fewer tests/v3_last_ride/mends_test.lua  the cases about coupons and rainchecks, which are gone; every other check of the file stays
+fewer tests/v3_moments/cards_test.lua  the cases about coupons and rainchecks, which are gone; every other check of the file stays
+fewer tests/v3_moments/data_test.lua  the cases about coupons and rainchecks, which are gone; every other check of the file stays
+fewer tests/v3_names/typed_name_test.lua  the cases about coupons and rainchecks, which are gone; every other check of the file stays
+fewer tests/v3_shell/log_reasons_test.lua  the cases about coupons and rainchecks, which are gone; every other check of the file stays
+fewer tests/v3_slots/old_gaps_ui_rider_confirm_test.lua  the cases about coupons and rainchecks, which are gone; every other check of the file stays
+fewer tests/v3_slots/old_round8_c_test.lua  the cases about coupons and rainchecks, which are gone; every other check of the file stays
+fewer tests/v3_slots/slots_test.lua  the cases about coupons and rainchecks, which are gone; every other check of the file stays
+fewer tests/v3_slots_request/purse_test.lua  the cases about coupons and rainchecks, which are gone; every other check of the file stays
+fewer tests/v3_slots_request/uncovered_test.lua  the cases about coupons and rainchecks, which are gone; every other check of the file stays
+fewer tests/v3_slots_riding/cancel_test.lua  the cases about coupons and rainchecks, which are gone; every other check of the file stays
+fewer tests/v3_trips/data_test.lua  the cases about coupons and rainchecks, which are gone; every other check of the file stays

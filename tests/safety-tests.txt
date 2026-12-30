@@ -1,0 +1,340 @@
+# The safety tests: summons, payments and messages between players. They run on EVERY pull request, whatever changed
+# (tools/affected/select.lua), and tests/affected/safety_list_test.lua fails when one of them is gone, skipped ("pending") or empty.
+# While they run, tests/run.lua fails a listed test that checks nothing, says SKIP or is pending: a skipped safety test is a failure.
+# One line each:  <test file under tests/, without .lua> <tests it has at least>    or    <folder>/* <tests in it at least>
+# Raise the number when tests are added. A line may not go and a number may not fall: tools/safety-list-check.py compares this list with
+# the one of the branch the work goes into (in tools/pr-checks.sh, and hosted on every pull request). When a maintainer agrees that one
+# may go, he puts the label "fewer-safety-tests" on the pull request.
+#
+# Left out on purpose:
+#   rec/conform, import, probe*, recorder, replay, safety   tests of the recorder and probe addons, which are not in this repository:
+#                                                           here they check nothing
+#   rec/real_realm_test                                     two of its tests wait (pending) for a recording nobody has made yet
+#   r51/n_oldnew_test                                       waits (pending) too; oldnew/* does its work
+#   net/real_load_test, net/speed_feel_test                 loads and speeds of the network, not whether a message is right; they need
+#                                                           released versions that a hosted check does not always have
+
+# Asking, accepting, summoning: the clicks and the secure buttons
+r56/* 81
+v3_live_mends/* 18
+leave/* 46
+mutants270/* 9
+rec/conform_a_test 25
+rec/conform_b_test 10
+rec/conform_c_test 2
+rec/data_test 2
+rec/real_api_test 2
+rec/real_build_test 2
+rec/real_chat_test 7
+rec/real_forbidden_test 3
+fakerules/restricted_test 4
+rec/real_group_test 5
+rec/real_invite_test 2
+rec/real_login_test 4
+rec/real_map_test 3
+rec/real_screen_test 2
+rec/real_summon_test 6
+rec/real_taxi_test 7
+rec/real_trade_test 5
+clickers/d_queue_test 1
+drive/book_test 29
+drive/queue_test 33
+drive/summon_callout_test 20
+drive/summon_marker_test 12
+drive/fix337_tp_as_summon_test 5
+drive/guild_rides_test 35
+v3_guild_rides/* 83
+v3_gift/* 54
+drive/short_summon_reply_test 4
+drive/reload_trade_test 6
+drive270/crew_summoner_join_test 4
+v3_mark_crew/* 6
+drive270/next_rider_default_test 7
+drive270/next_rider_switch_test 15
+drive270/offline_rider_drop_test 3
+drive270/summon_first_test 10
+drive270/take_next_rider_test 5
+drive270/turn_passes_test 7
+v300/next_first_test 36
+bugsnext/left_before_summon_test 4
+bugsnext/rt_d_multibox_ride_test 1
+dec/dec_a2_queue_keepalive_test 3
+dec/dec_a_queue_wait_test 3
+mayopen/mo_g_secure_test 1
+mayopen/mo_h_crew_test 6
+r28/r28_b_cancelsummon_test 3
+r28/r28_lead_cancelsummon_late_test 2
+r28/r28_m_queue_ttl_test 2
+r32/r32_c_summonedby_test 3
+r32/r32_f_rebookheld_test 1
+r33/r33_c2_rebookid_test 1
+r33/r33_n6_secondride_test 1
+r34/r34_e_bookreply_test 2
+r46/r46_k_combatrequest_test 4
+r46/r46_q_summonline_test 4
+r47/r47_f4_syncsecure_test 2
+r47/r47_o5_booking_test 5
+r52/gaps_rider_ride_test 18
+r52/gaps_secure_test 8
+r52/gaps_ui_rider_confirm_test 14
+r54/a_relog_rider_test 8
+v24/b8_left_after_summon_test 7
+v24/f3_c_summonname_test 4
+v24/f3_e_summonguard_reload_test 6
+v24/f3_e_summonguard_test 6
+v24/f3_e_summonseen_test 9
+winners/drive_queue_test 54
+winners/merged_drive_queue_test 5
+winners/drive_cast_test 30
+ui/rider/booking_test 9
+ui/rider/picked_place_test 16
+ui/rider/confirm_plain_test 2
+chatgpt265/booking_test 13
+quiet/other_addon_summon_test 11
+
+# Paying: what is owed, the trade window and tips
+money265/* 8
+v300/* 828
+crew/one_sign_300_test 17
+crew/trial_clicker_test 5
+crew/clicker_window_300_test 14
+crew/chosen_place_300_test 3
+nopay/* 59
+regulars/* 19
+v2913/* 37
+v2914/* 22
+v2915/* 90
+cancelfare/* 39
+v3_last_ride/* 14
+skipprice/* 37
+bugsnext/booking_price_cap_test 22
+bugsnext/rt_b_late_payer_ledger_test 1
+bugsnext/rt_b_late_payer_unblocked_test 1
+bugsnext/rt_b_offer_tip_price_test 3
+bugsnext/rt_b_tip_second_trade_test 2
+bugsnext/trade_nothing_due_words_test 3
+drive/underpaid_setting_test 12
+guards2/trade_and_crew_wrap_test 1
+j2935_a_pay_trade 1
+mayopen/mo_f_pay_flight_test 3
+p242/e_flight_pay_test 3
+r28/r28_j_trade_change_test 2
+r30/r30_n_paytip_test 1
+r32/r32_n_rebook_paid_test 1
+r33/r33_b4_payescape_test 2
+r33/r33_c4_strangertrade_test 2
+r33/r33_k2_pledgecancel_test 1
+r34/r34_n_payaftercombat_test 1
+r46/r46_g_partpay_rating_test 3
+r46/r46_lead_handpayee_test 1
+r47/r47_d4_hyphenpayer_test 1
+r47/r47_g2_paytoast_test 2
+r47/r47_i5_samepayer_test 2
+r52/gaps_ui_rider_pay_test 13
+r54/f_pay_settings_promise_test 1
+review281/baller_tip_second_trade_test 6
+taxi260/a_overpay_test 3
+v24/run1_j_paying_leave_test 2
+winners/drive_trade_test 1
+eats/mage_listed_test 16
+eats/advert_only_delivering_300_test 2
+eats/open_trade_test 6
+ledger/* 9
+
+# Messages between players: what is sent, read and refused, old versions and reloads
+guards2/mixed_versions_test 2
+net/booking_test 14
+net/bounce_265_test 14
+net/channel_refused_265_test 4
+net/cold_ask_test 3
+net/driver_outbox_265_test 4
+net/flight_places_old_peer_test 6
+net/may_leave_again_test 3
+net/never_worse_265_test 16
+net/never_worse_kick_265_test 2
+net/nothing_unasked_265_test 9
+net/offers_missing_test 8
+net/paid_reload_scene_test 2
+net/reload_rides_test 13
+net/reorder_265_test 21
+net/rider_ask_test 5
+net/rider_bridge_265_test 7
+net/rings_c_mixed_test 2
+net/rings_c_trust_test 6
+net/rings_fix_protocol_test 12
+net/rings_rider_test 11
+net/rings_trust_test 27
+net/unreachable_driver_test 2
+net/waiting_rider_270_test 7
+net/names_news_test 15
+net/version_two_digit_test 5
+net/network_means_whisper_265_test 6
+beacon290/fields_test 7
+eats/listen_ask_283_test 12
+offers/* 5
+winners/net_requests_test 3
+winners/net_rides_test 15
+winners/merged_net_requests_test 3
+winners/net_provider_test 3
+v3_engine/asked_first_test 11
+v3_engine/bounty_served_test 12
+v3_engine/has_wuber_mark_test 7
+v3_engine/pure_reads_test 3
+
+# Guards that fail when a line of the summon, pay or message code is taken out
+mutation/* 838
+
+# The safety net of version 3: attacks on the clicks, a reload at every step, old and new versions together, clicks through scrolled lists
+attacks/* 156
+clicks/* 114
+oldnew/* 102
+reload/* 184
+
+# What attackers broke without a test going red
+gaps300/* 17
+
+# The choice of the tests itself (tools/affected)
+affected/* 17
+
+# Version 3's own: presses that ask, pay, refuse or send, by the words a player sees; and the tools those tests stand on
+v3_safety/empty_home_presses_test 4
+v3_safety/page_presses_test 11
+v3_safety/player_lib_test 4
+v3_safety/run_files_test 2
+v3_safety/swarm_places_test 1
+v3_safety/tour_test 3
+v3_safety/marks_test 7
+
+# Moved out of the lines above to the part of version 3 whose screen they look at, word for word (claude/300-testsort)
+v3_bird/old_b16_window_look_guards_test 4
+v3_bird/old_b6_ui_bird_bug_coach_fold_phone_guards_test 3
+v3_cards/data_test 4
+v3_cards/draw_test 6
+v3_cards/old_b13_driver_sheets_messages_guards_test 4
+v3_cards/old_b15_rider_ui_guards_test 1
+v3_cards/old_b16_window_look_guards_test 3
+v3_cards/old_b6_ui_bird_bug_coach_fold_phone_guards_test 1
+v3_commands/old_b11_bug_and_themes_guards_test 4
+v3_commands/old_b17_ui_drive_guards_test 6
+v3_commands/old_b19_gap_guards_test 1
+v3_consolebody/old_b5_ui_driver_rows_draw_wizard_demand_guards_test 3
+v3_consolebody/old_b9_owing_card_guards_test 1
+v3_consolebody/old_google_b3_driver_build_guards_test 1
+v3_crew/old_b13_phone_homemap_wizard_guards_test 3
+v3_crew/old_b5_ui_driver_rows_draw_wizard_demand_guards_test 1
+v3_crew/old_b6_maps_crew_screens_state_guards_test 1
+v3_crew/old_trade_and_crew_wrap_test 1
+v3_customers/acts_test 19
+v3_customers/old_b13_driver_sheets_messages_guards_test 4
+v3_customers/old_mutants270_driver_customers_test 1
+v3_done/old_b15_rider_ui_guards_test 2
+v3_done/old_leave_after_paying_test 1
+v3_driveparts/old_google_b3_driver_build_guards_test 1
+v3_drivers/old_b5_ui_rider_confirm_cards_guards_test 6
+v3_earnings/old_b10_ui_driver_earnings_guards_test 3
+v3_earnings/old_mutants270_driver_earnings_test 1
+v3_earnings/old_ratings_test 3
+v3_eats/old_mutants270_eats_card_test 1
+v3_eats/old_mutants270_eats_tracker_test 1
+v3_home/old_b13_phone_homemap_wizard_guards_test 3
+v3_home/old_b5_ui_rider_home_guards_test 6
+v3_home/old_b6_maps_crew_screens_state_guards_test 2
+v3_home/old_bounty_centre_test 4
+v3_home/old_empty_home_one_button_test 9
+v3_home/old_empty_ride_block_test 6
+v3_home/old_home_faction_capitals_test 4
+v3_look/old_google_b3_settings_rows_guards_test 1
+v3_maps/old_b14_booking_map_guards_test 11
+v3_maps/old_b14_core_flight_guards_test 5
+v3_maps/old_b5_ui_map_guards_test 9
+v3_maps/old_b6_maps_crew_screens_state_guards_test 2
+v3_maps/old_b7_ui_map_pins_guards_test 6
+v3_maps/old_google_b3_map_guards_test 8
+v3_maps/under_the_mouse_test 20
+v3_messages/box_words_test 35
+v3_messages/easy_test 21
+v3_messages/old_b13_driver_sheets_messages_guards_test 3
+v3_mini/old_b10_minimap_mini_relay_guards_test 1
+v3_mini/old_b11_ui_cards_and_mini_guards_test 4
+v3_moments/old_b13_theme_moments_guards_test 4
+v3_places/old_b5_ui_driver_rows_draw_wizard_demand_guards_test 1
+v3_plates/old_b12_drive_log_fx_theme_guards_test 10
+v3_plates/old_b15_drive_theme_guards_test 2
+v3_plates/old_b16_window_look_guards_test 5
+v3_recap/old_b15_rider_ui_guards_test 3
+v3_riderparts/old_b14_booking_map_guards_test 6
+v3_riderparts/old_b5_ui_rider_confirm_cards_guards_test 1
+v3_riderparts/old_b5_ui_rider_home_guards_test 1
+v3_setdriving/faults_test 4
+v3_setdriving/old_b13_driver_sheets_messages_guards_test 1
+v3_setdriving/old_b5_ui_settings_rows_guards_test 5
+v3_setdriving/old_google_b3_settings_rows_guards_test 6
+v3_setrows/old_b5_ui_settings_rows_guards_test 2
+v3_setshell/old_b10_ui_settings_panel_guards_test 2
+v3_setshell/old_b13_driver_sheets_messages_guards_test 4
+v3_sheets/data_test 19
+v3_sheets/easy_test 16
+v3_sheets/old_b13_driver_sheets_messages_guards_test 5
+v3_sheets/old_b5_ui_driver_rows_draw_wizard_demand_guards_test 1
+v3_sheets/old_cut_273_title_countdown_test 2
+v3_sheets/old_trade_and_crew_wrap_test 1
+v3_slots/button_layers_test 33
+v3_slots/button_step_test 11
+v3_slots/button_walk_test 6
+v3_slots/button_words_test 9
+v3_slots/old_b5_ui_rider_confirm_cards_guards_test 3
+v3_slots/old_b5_ui_rider_home_guards_test 1
+v3_slots/old_gaps_ui_rider_confirm_test 8
+v3_slots/old_google_b3_driver_build_guards_test 2
+v3_slots/old_google_b4_ui_driver_raid_guards_test 19
+v3_slots/old_mutants270_eats_console_test 1
+v3_slots/old_mutants270_eats_handover_test 1
+v3_slots/old_mutants270_eats_shop_test 1
+v3_slots/old_pay_status_under_tips_test 5
+v3_slots/old_r30_f_queuesafety_test 1
+v3_slots/skip_gift_test 16
+v3_slots/uncovered_test 3
+v3_slots_console/button_test 10
+v3_slots_console/data_test 10
+v3_slots_console/moved_test 7
+v3_slots_console/open_close_test 17
+v3_slots_console/raid_plus_test 2
+v3_slots_console/raid_reload_test 2
+v3_slots_console/raid_test 12
+v3_slots_console/reload_test 3
+v3_slots_console/scroll_test 19
+v3_slots_console/skip_test 7
+v3_slots_console/two_riders_test 2
+v3_slots_eats/beside_ride_test 9
+v3_slots_eats/data_test 8
+v3_slots_eats/fill_test 13
+v3_slots_eats/leaves_test 8
+v3_slots_eats/live_test 6
+v3_slots_eats/looks_test 9
+v3_slots_eats/mage_test 11
+v3_slots_eats/moved_test 3
+v3_slots_eats/order_test 10
+v3_slots_eats/target_test 5
+v3_slots_eats/trade_test 5
+v3_slots_request/appears_test 22
+v3_slots_request/ask_test 11
+v3_slots_request/data_test 6
+v3_slots_request/pages_test 61
+v3_slots_request/pin_test 4
+v3_slots_request/place_test 12
+v3_slots_request/raid_test 9
+v3_slots_request/reload_test 7
+v3_slots_request/states_test 66
+v3_slots_request/toast_test 7
+v3_slots_request/uncovered_test 1
+v3_slots_request/words_test 8
+v3_slots_riding/cancel_test 14
+v3_slots_riding/data_test 15
+v3_slots_riding/journey_test 17
+v3_slots_riding/pay_test 21
+v3_slots_riding/stray_test 31
+v3_toasts/old_b10_minimap_mini_relay_guards_test 3
+v3_toasts/old_b15_rider_ui_guards_test 4
+v3_toasts/old_b17_ui_drive_guards_test 6
+v3_world/old_b14_booking_map_guards_test 3
+v3_world/old_b6_maps_crew_screens_state_guards_test 5

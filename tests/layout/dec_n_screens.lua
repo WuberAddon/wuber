@@ -4,25 +4,28 @@
 --                       whole line, wrapped, in its row)
 --   settings_undo       Settings > This window with the toast of a reset up: the longest line "12 settings reset." and
 --                       its Undo button (UI.UndoToast)
---   settings_undo_news  (N2) the same toast with the What's new card up beside the phone: the toast keeps clear of it
--- (N2) The tour never calls a scene's "hide": what a scene before these left up stays up. The What's new card's scene
--- runs just before them in a whole sweep, so each scene here closes that card first (the third then shows it itself,
--- placed against the phone as it stands), and takes its own toast and card away in afterShot, which the tour does call.
+--   settings_undo_card  (N2) the same toast with the weekly recap card up beside the phone: the toast keeps clear of it
+-- (N2) The tour never calls a scene's "hide": what a scene before these left up stays up. The weekly card
+-- is closed first by each scene here (the third then shows it itself, placed against the phone as it stands), which takes its own toast and card away in afterShot, which the tour does call.
 -- The existing Settings scenes run with the Drive tab's Messages screen under Settings (the tour's Messages scenes come
 -- just before them): these put it there too, so the Ride tab's page, which is not seen under Settings, is not
 -- measured against its rows (at size 2.2 the checker does not take that page's list as wholly covered).
 -- Returns install(L, W): adds the screens, returns the ids it added.
 local X = {}
 
-local function newsOf(w)
-	local ok, M = pcall(w.Mod, "UI.WhatsNew")
+-- a made-up week for the card of the third scene
+local WEEK = { week = { rides = 12, saved = 5400, spent = 20000, topDriver = "Anita Lift", topCount = 3, medals = { "5 Rides" }, summons = 0, riders = 0,
+	earned = 0, about = true }, rank = {} }
+
+local function weeklyOf(w)
+	local ok, M = pcall(w.Mod, "UI.Weekly")
 	if ok and type(M) == "table" and type(M.Hide) == "function" then return M end
 	return nil
 end
 
--- the stage as the existing Settings scenes find it: no What's new card, the Drive tab under Settings
+-- the stage as the existing Settings scenes find it: no weekly card, the Drive tab under Settings
 local function stage(w)
-	local M = newsOf(w)
+	local M = weeklyOf(w)
 	if M then pcall(M.Hide) end
 	local UI = w.UI
 	if type(UI.SelectTab) == "function" and type(UI.state) == "table" and UI.state.tab ~= "Drive" then
@@ -76,21 +79,30 @@ function X.install(L, W)
 			toast = nil
 		end
 		L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "settings_undo", side = "settings", unfold = true,
-			title = "Settings: This window, a reset's toast \"12 settings reset.\" with its Undo button",
+			title = "Settings: Look and size, a reset's toast \"12 settings reset.\" with its Undo button",
 			run = function(w)
 				stage(w)
 				local r = base.run(w)
 				if r ~= true then return r end
 				w.UI.OpenSettings("window")
+				-- (3.0.0) the looks and the themes stand over it: the page at Size and its Reset, which this toast answers
+				local st = w.UI.settings
+				local row = st and st.controls and st.controls.sizeChoice and st.controls.sizeChoice.row
+				local cTop, rTop = st and tonumber(st.content:GetTop()), row and tonumber(row:GetTop())
+				if not (cTop and rTop) then return "no Size row in Settings" end
+				st.scrollTarget = math.max(st.scrollMin or 0, math.min(st.scrollMax or 0, cTop - rTop - 200))
+				st.scroll = st.scrollTarget
+				st.content:ClearAllPoints()
+				st.content:SetPoint("TOPLEFT", st.clip, "TOPLEFT", 0, st.scroll)
 				if not undoToast(w) then return "the Undo toast did not show" end
 				return true
 			end,
 			afterShot = function() dropToast() end }
 		added[#added + 1] = "settings_undo"
-		local M = newsOf(W)
-		if M and type(M.Show) == "function" and type(M.Longest) == "function" then
-			L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "settings_undo_news", side = "settings", unfold = true,
-				title = "Settings: a reset's Undo toast with the What's new card up beside the phone",
+		local M = weeklyOf(W)
+		if M and type(M.Show) == "function" then
+			L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "settings_undo_card", side = "settings", unfold = true,
+				title = "Settings: a reset's Undo toast with the weekly recap card up beside the phone",
 				run = function(w)
 					stage(w)
 					local r = base.run(w)
@@ -99,10 +111,8 @@ function X.install(L, W)
 					-- the tour applies the fold after this run: now, so the card is placed beside the phone as it will stand
 					local F = w.UI.Fold
 					if type(F) == "table" and type(F.Apply) == "function" then pcall(F.Apply, true) end
-					local v = M.Longest()
-					if not v then return "UI.WhatsNew has no entry" end
 					-- (with no room beside Wuber's windows the card rightly waits: the shot is then the toast alone)
-					M.Show(v)
+					M.Show("last", WEEK, false)
 					if not undoToast(w) then return "the Undo toast did not show" end
 					return true
 				end,
@@ -110,7 +120,7 @@ function X.install(L, W)
 					dropToast()
 					pcall(M.Hide)
 				end }
-			added[#added + 1] = "settings_undo_news"
+			added[#added + 1] = "settings_undo_card"
 		end
 	end
 	return added

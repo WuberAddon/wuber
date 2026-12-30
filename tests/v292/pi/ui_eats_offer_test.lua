@@ -1,5 +1,5 @@
 local T = ...
-local test, ok, H = T.test, T.ok, T.H
+local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 local E = dofile(T.dir .. "/eats/lib.lua")(T)
 
 test("v292 pi drinking conjured water does not pop up a food offer card", function()
@@ -23,7 +23,9 @@ test("v292 pi drinking conjured water does not pop up a food offer card", functi
 	b:setBuffs({ { name = "Drink", spellId = 430 } })
 	w:advance(5)
 
-	local c = b.W.Mod("UI.Eats.Offer").Card()
+	-- (3.0.0) there is no such card at all: neither its frame nor a way to open it
+	eq(b.W.Mod("UI.Eats.Offer").Card, nil, "the food offer card is gone")
+	local c = b.env.WuberEatsOfferCard
 	ok(not (c and H.visible(c)), "drinking conjured water must not show a food offer card")
 	T.clean(w)
 end)

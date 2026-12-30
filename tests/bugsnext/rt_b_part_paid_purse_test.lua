@@ -1,6 +1,6 @@
 -- Red team (trade and money): after part of the fare is paid, the pay action must judge the purse against what is LEFT to pay,
--- not against the whole fare. A rider who paid 20s of a 50s fare and holds 35s has enough for the 30s left; Wuber must not tell
--- them "You need 50s."
+-- not against the whole fare. A rider who paid 70s of a 1g fare and holds 35s has enough for the 30s left; Wuber must not tell
+-- them "You need 1g."
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local ANITA, TESTCHAR = T.ANITA, T.TESTCHAR
@@ -22,8 +22,8 @@ test("rt b: part paid, the purse covers what is left: the pay action does not sa
 	w:summon(d, TESTCHAR) w:advance(1)
 	r:clickText("Accept summon") w:advance(3)
 	eq(r.W.ride.state, "arrived", "control: arrived")
-	w:openTrade(d, r) w:tradeMoney(r, 2000) w:tradeAccept(d) w:tradeAccept(r) w:advance(2)
-	eq(r.W.ride.paidSoFar, 2000, "control: 20s of the 50s are paid")
+	w:openTrade(d, r) w:tradeMoney(r, 7000) w:tradeAccept(d) w:tradeAccept(r) w:advance(2)
+	eq(r.W.ride.paidSoFar, 7000, "control: 70s of the 1g are paid")
 	r.player.money = 3500
 	w:advance(1)
 	eq(r.env.GetMoney(), 3500, "control: the purse holds 35s")

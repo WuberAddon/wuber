@@ -394,11 +394,11 @@ return function(Hunt)
 		end,
 	}
 
-	-- 12. Fair split Equal hides Casters' part slider
+	-- 12. Fair split Equal hides Warlocks' part slider
 	Hunt.promise{
 		id = "b4customers.fair_split_equal_hides_caster_slider",
 		area = "Crew",
-		text = "In Advanced mode on the Crew screen, switching Fair split to Equal hides the Casters' part slider, and switching back to By clicks shows it again.",
+		text = "In Advanced mode on the Crew screen, switching Fair split to Equal hides the Warlocks' part slider, and switching back to By clicks shows it again.",
 		source = "Wuber/UI/Driver/Crew.lua:224-247,346-370",
 		kind = "scenario",
 		needs = { phone = "drive_crew", ride = "none" },
@@ -410,14 +410,14 @@ return function(Hunt)
 			local okE = pcall(ctx.me.clickText, ctx.me, "^Equal$", { pattern = true })
 			if not okE then ctx:cannot("could not click Equal") end
 			ctx:advance(0.3)
-			if find(ctx, "^Casters' part$") then
-				ctx:fail("Switching Fair split to Equal still shows the Casters' part slider.")
+			if find(ctx, "^Warlocks' part$") then
+				ctx:fail("Switching Fair split to Equal still shows the Warlocks' part slider.")
 			end
 			local okC = pcall(ctx.me.clickText, ctx.me, "^By clicks$", { pattern = true })
 			if not okC then ctx:cannot("could not click By clicks") end
 			ctx:advance(0.3)
-			if not find(ctx, "^Casters' part$") then
-				ctx:fail("Switching Fair split back to By clicks does not show the Casters' part slider.")
+			if not find(ctx, "^Warlocks' part$") then
+				ctx:fail("Switching Fair split back to By clicks does not show the Warlocks' part slider.")
 			end
 		end,
 	}

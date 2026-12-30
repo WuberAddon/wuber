@@ -132,3 +132,113 @@ test("ui.alpha: the world map's dashed routes keep alpha 1 in their colour; a ro
 	end
 	T.clean(w)
 end)
+
+-- (3.0.0) While a page fades in, the game takes no change of a texture's strength. So a faint fill that is made full first and
+-- set to its strength afterwards stays full: a search match was a solid violet card.
+test("ui.alpha: a faint fill made while its page fades in is faint from its first colour on", function()
+	local w = T.newWorld()
+	local c = T.rider(w)
+	w:advance(2)
+	local Th, env = c.W.Theme, c.env
+	local page = env.CreateFrame("Frame", nil, env.UIParent)
+	page:SetSize(400, 400)
+	page:SetPoint("CENTER")
+	local group = page:CreateAnimationGroup()
+	local a = group:CreateAnimation("Alpha")
+	a:SetFromAlpha(0)
+	a:SetToAlpha(1)
+	a:SetDuration(5)
+	group:Play()
+	ok(H.underAlphaAnim(page), "the page fades")
+	local function drawn(slice)
+		local _, piece = next(slice.parts)
+		return select(4, piece:GetVertexColor())
+	end
+	local g = Th.RowGroup(page, 360)
+	local row = g:Row({ title = "Size" })
+	g:Layout()
+	row:Wash()
+	eq(drawn(row.wash.fill), 0.18, "the wash of a search match")
+	local item = Th.ItemRow(page, {})
+	item:SetSize(360, 60)
+	item:SetPoint("TOP", page, "TOP")
+	item:Set({ kind = "plain", title = "Bob Stone", chips = { { text = "Raid" } } })
+	eq(drawn(item.chips[1].fill), 0.30, "the bed of a chip")
+	eq(drawn(item.chips[1].line), 0.45, "the line of a chip")
+	local card = Th.Card(page, 100, 40, { border = { 1, 0.5, 0, 0.4 } })
+	eq(drawn(card.border), 0.4, "the line of a card")
+	Th.Badge(page, "NEW", "good"):SetPoint("TOP", page, "TOP")
+	eq(held(w), "", "lines whose strength the game would not take (a badge's edge was one)")
+	eq(#w.errors, 0, "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
+	T.clean(w)
+end)
+
+-- (3.0.0) The window itself fades in as it opens. A page that is built in that moment, because Wuber opens on it, asks for its
+-- strengths in vain: a disc of 18 percent was solid and hid its icon, a locked medal shone like one that was earned.
+test("ui.alpha: Trips and Drive, built while the window fades in, are as strong as asked once it stands", function()
+	local w = T.newWorld()
+	local d = T.driver(w, T.BOB)
+	local r = T.rider(w)
+	T.settle(w)
+	r.W.db.coach, d.W.db.coach = true, true
+	-- (a texture's own strength too, not only its colour's)
+	local function weak(c)
+		local out = { stale(c) }
+		for _, o in ipairs(c.widgets) do
+			local s = S[o]
+			if s and s.otype == "Texture" and H.visible(o) and math.abs(H.alphaAsked(o) - o:GetAlpha()) > 0.02 then
+				out[#out + 1] = ("%s %.2f (asked %.2f)"):format(tostring(s.texture), o:GetAlpha(), H.alphaAsked(o))
+			end
+		end
+		return table.concat(out, ", ")
+	end
+	for _, at in ipairs({ { r, "Trips" }, { d, "Drive" } }) do
+		local c, tab = at[1], at[2]
+		c.W.UI.Toggle(true)
+		c.W.UI.SelectTab(tab)
+		ok(H.underAlphaAnim(c.W.UI.GetTab(tab)), "control: " .. tab .. " is built while the window fades in")
+		w:advance(2)
+		eq(c.W.UI.state.tab, tab, "control: " .. tab .. " is up")
+		eq(weak(c), "", tab .. ": pictures not as strong as asked")
+	end
+	eq(#w.errors, 0, "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
+	T.clean(w)
+end)
+
+-- (3.0.0) A portal that is alive breathes: its lights take a new strength eight times a second. When its page faded in again (back
+-- to Home, the window shut and opened), each of them was asked for in vain.
+test("ui.alpha: a living portal keeps its strengths while its page fades in again, and breathes on after it", function()
+	local w = T.newWorld()
+	local c = T.rider(w)
+	c.W.db.fx = "full"
+	w:advance(2)
+	local Th, env = c.W.Theme, c.env
+	local page = env.CreateFrame("Frame", nil, env.UIParent)
+	page:SetSize(400, 400)
+	page:SetPoint("CENTER")
+	local inner = env.CreateFrame("Frame", nil, page)
+	inner:SetAllPoints(page)
+	local p = c.W.FX.Portal(inner, 220, { ring = true, dots = 2 })
+	p:SetPoint("CENTER", inner, "CENTER")
+	p:Show()
+	w:advance(2)
+	local function breaths(seconds)
+		local seen, last = 0, nil
+		for _ = 1, seconds * 20 do
+			w:advance(0.05)
+			if p.breath ~= last then seen, last = seen + 1, p.breath end
+		end
+		return seen
+	end
+	ok(p.turningAt and breaths(1) > 4, "control: the portal is alive and breathes")
+	for _ = 1, 2 do
+		Th.Animate.SlideIn(page, 20, 0.6)
+		ok(H.underAlphaAnim(page), "control: its page fades in again")
+		w:advance(2)
+		eq(held(w), "", "lines whose strength the game would not take")
+		eq(stale(c), "", "pictures not as strong as asked once the page stands")
+	end
+	ok(p.turningAt and breaths(1) > 4, "it breathes on")
+	eq(#w.errors, 0, "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
+	T.clean(w)
+end)

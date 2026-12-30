@@ -22,7 +22,7 @@ test("breakit Drive.Cast: a crew helper away from all stations sees the open but
 	w:group(names)
 	T.settle(w)
 	T.goOnline(ana)
-	ok(#cal:findText("Open · waiting for riders", false, true) > 0, "helper away from stations sees the open button")
+	ok(#cal:findText("Wait here", false, true) > 0, "helper away from stations is told to wait at the portal (3.0.0; it said Open · waiting for riders)")
 	eq(cal.W.lastError, nil, "no error refreshing helper button")
 	T.clean(w)
 end)
@@ -629,7 +629,7 @@ end)
 
 -- gap num:529:27:1, written by an automated writer
 test("breakit Drive.Cast: stopping a summon channel with one helper finishes the summon right away", function()
-	local w = T.newWorld()
+	local w = T.newWorld({ helperEvents = true }) -- (a client that tells of a click)
 	local function key(n) return (n:lower():gsub("[%s%-]+", " ")) end
 	local function savedFor(me, cap)
 		local crew = { { name = me == T.ANA and T.BEA or T.ANA, role = me == T.ANA and "helper" or "lock", app = true } }
@@ -641,7 +641,7 @@ test("breakit Drive.Cast: stopping a summon channel with one helper finishes the
 	w:group({ T.ANA, T.BEA })
 	T.settle(w)
 	T.goOnline(ana, { price = 5000 })
-	ana.W.Drive.SetOpt("takeNextRider", false) -- (on: one click alone never makes a summon, the Soul Shard decides a second later)
+	ana.W.Drive.TakesNext = function() return false end -- stub: a crew whose driver has an older Wuber with the next rider off (on: one click alone never makes a summon, the Soul Shard decides a second later)
 	w:botWhisper(T.TESTCHAR, ana, "summon pls")
 	w:advance(3.5)
 	ana:click(ana.env.WuberDriveButton)

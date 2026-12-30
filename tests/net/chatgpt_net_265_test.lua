@@ -163,7 +163,7 @@ test("chatgpt 265 #8: a bounty with no community and no recent driver still goes
 	T.clean(w)
 end)
 
-test("chatgpt 265 #8: other kinds still never go on a walk name, and H at most 4 a minute", function()
+test("chatgpt 265 #8: other kinds still never go on a walk name, and W at most 4 a minute", function()
 	local w = slotWorld(6)
 	local r = T.rider(w, TESTCHAR)
 	T.settle(w, 30)
@@ -173,10 +173,12 @@ test("chatgpt 265 #8: other kinds still never go on a walk name, and H at most 4
 	eq(S.maySend("Q"), false, "a rider's Q stays off the channel")
 	eq(S.maySend("D"), false, "a rider's D stays off the channel")
 	local n = 0
-	for _ = 1, 10 do if S.maySend("H") then n = n + 1 end end
-	eq(n, 4, "H: 4 in one minute, then held")
+	for _ = 1, 10 do if S.maySend("W") then n = n + 1 end end
+	eq(n, 4, "W: 4 in one minute, then held")
+	eq(S.maySend("H"), false, "(H shares them)")
 	w:advance(61)
-	eq(S.maySend("H"), true, "a minute later H goes again")
+	eq(S.maySend("W"), true, "a minute later W goes again")
+	eq(S.maySend("H"), true, "and H")
 	T.clean(w)
 end)
 

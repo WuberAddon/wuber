@@ -70,6 +70,7 @@ local K = {
 	TURN_ON = true,       -- false: a list question with a version is answered as a lighthouse, and a rider keeps one home (the tests of that design)
 	TURN_MIN_VER = "2.6.5", -- a list question whose field 7 says this version or a newer one asks for my table
 	TABLE_ROWS = 12,      -- rows in one table (one packed list; two M for an asker who reads no packed list)
+	TABLE_LONG = "3.0.0", -- (3.0.0) an asker of this version or newer reads one packed list more: with forty drivers three had room for about 32
 	TABLE_Z = 3,          -- packed lists in one table at most (14 Dec: 1 Z lost n=40 rows between 5-min "still here"s; riders read 3)
 	X_KEEP = 300,         -- (2.6.5) a driver's own X is kept this long: a table's older word of her builds no row
 	CLOSED_TELL = 300,    -- a driver I held first-hand who closed or left is told as gone in my tables this long
@@ -198,7 +199,7 @@ function Mod.encodeRow(row)
 	if letter ~= "g" then
 		price = tonumber(row.price)
 		local B = W.Mod("Net.Base")
-		if not price or price ~= price or math.floor(price) ~= price or price < W.MIN_PRICE or price > B.NETK.MAX_PRICE then
+		if not price or price ~= price or math.floor(price) ~= price or price < W.MIN_PRICE_HEARD or price > B.NETK.MAX_PRICE then
 			return nil, "price"
 		end
 	end
@@ -232,7 +233,7 @@ function Mod.decodeRow(text)
 	local price = tonumber(p)
 	if s == "g" then
 		if price ~= 0 then return nil, "price" end
-	elseif price < W.MIN_PRICE or price > W.Mod("Net.Base").NETK.MAX_PRICE then
+	elseif price < W.MIN_PRICE_HEARD or price > W.Mod("Net.Base").NETK.MAX_PRICE then
 		return nil, "price"
 	end
 	local key = W.Key(name)
@@ -459,7 +460,7 @@ function Mod.packRow(row, index, prev)
 	local digits, after = "", prev
 	if letter ~= "g" then
 		local price = tonumber(row.price)
-		if not price or price ~= price or math.floor(price) ~= price or price < W.MIN_PRICE or price > W.Mod("Net.Base").NETK.MAX_PRICE then
+		if not price or price ~= price or math.floor(price) ~= price or price < W.MIN_PRICE_HEARD or price > W.Mod("Net.Base").NETK.MAX_PRICE then
 			return nil, "price"
 		end
 		if price ~= prev then digits = P.to(price) end
@@ -488,7 +489,7 @@ function Mod.unpackRow(text, prev)
 			local digits = text:sub(5, 4 + n)
 			price = #digits == n and digits:sub(1, 1) ~= "0" and P.from(digits) or nil
 		end
-		if not price or price < W.MIN_PRICE or price > W.Mod("Net.Base").NETK.MAX_PRICE then return nil, "price", nil end
+		if not price or price < W.MIN_PRICE_HEARD or price > W.Mod("Net.Base").NETK.MAX_PRICE then return nil, "price", nil end
 		after = price
 	end
 	if index < 1 then return nil, "index", after end
@@ -658,7 +659,7 @@ function Mod.packCode(row, held, index)
 	if letter == "g" then return held.code .. P.to(6 + mark) end
 	if type(index) ~= "number" or index < 0 or index > 61 or math.floor(index) ~= index then return nil, "index" end
 	local price = tonumber(row.price)
-	if not price or price ~= price or math.floor(price) ~= price or price < W.MIN_PRICE or price > W.Mod("Net.Base").NETK.MAX_PRICE then
+	if not price or price ~= price or math.floor(price) ~= price or price < W.MIN_PRICE_HEARD or price > W.Mod("Net.Base").NETK.MAX_PRICE then
 		return nil, "price"
 	end
 	local digits = price ~= held.price and P.to(price) or ""
@@ -687,7 +688,7 @@ function Mod.unpackCode(text, at)
 	if n > 0 then
 		local digits = text:sub(at + 6, at + 5 + n)
 		price = digits:sub(1, 1) ~= "0" and P.from(digits) or nil
-		if not price or price < W.MIN_PRICE or price > W.Mod("Net.Base").NETK.MAX_PRICE then return nil, "price" end
+		if not price or price < W.MIN_PRICE_HEARD or price > W.Mod("Net.Base").NETK.MAX_PRICE then return nil, "price" end
 	end
 	return { code = code, state = s, mark = mark, index = index, age = math.min(age, K.AGE_MAX), price = price }, 6 + n
 end
@@ -810,7 +811,7 @@ function Mod.parseI(fields, tab)
 			local price = held and (s.state == "g" and 0 or s.price or held.price)
 			if not held then
 				m.unread = m.unread + 1
-			elseif p == nil or seen[key] or (s.state ~= "g" and price < W.MIN_PRICE) then -- (no price said, and none held: she left by name)
+			elseif p == nil or seen[key] or (s.state ~= "g" and price < W.MIN_PRICE_HEARD) then -- (no price said, and none held: she left by name)
 				m.bad = m.bad + 1
 			else
 				seen[key] = true
@@ -883,7 +884,7 @@ local function malformed(key)
 	local g = W.Mod("Net.RingGuard")
 	if g and type(g.malformed) == "function" then g.malformed(key, "M") end -- (the guard's own business: that one sender)
 	local a, rr = S.asked[key], W.Mod("Net.RingRider") -- (troll-proof: only an answer to my own question can pause my lists)
-	if (a and a.what == "d" and now() - a.at <= K.ASKED_KEEP) or (rr and type(rr.expects) == "function" and rr.expects(key)) then trustCall("malformed", key) end
+	if (a and a.what == "d" and now() - a.at <= K.ASKED_KEEP) or (rr and type(rr.expects) == "function" and rr.expects(key, true)) then trustCall("malformed", key) end
 end
 
 -- Stages one whisper through the budget (key gets a suffix so a list never replaces the ring upkeep's own message to the
@@ -1435,7 +1436,7 @@ local function tableRows(p, except, t, max)
 	local gone = {}
 	for key, e in pairs(S.closed) do
 		if key ~= except and not have[key] and t - e.at < K.CLOSED_TELL and not hidden(key) and (p == "" or same(e.place, p)) then
-			gone[#gone + 1] = { name = e.name, key = key, state = "g", price = 0, place = e.place, age = 0, mark = 1, at = e.at }
+			gone[#gone + 1] = { name = e.name, key = key, state = "g", price = 0, place = e.place, age = ageOf(t, e.at), mark = 1, at = e.at }
 		end
 	end
 	table.sort(gone, function(a, b)
@@ -1477,7 +1478,8 @@ function Mod.turnTable(key, fields, b, t)
 	if not (q and q.turn) or onRideWithMe(key) then return nil end
 	if S.gap[key] and t - S.gap[key] < K.LIST_GAP then return nil end
 	local packed = q.packed == true and K.PACKED_ON == true
-	local max = packed and K.TABLE_ROWS * K.TABLE_Z or K.TABLE_ROWS
+	local lists = K.TABLE_Z + (W.VerAtLeast(q.ver, K.TABLE_LONG) == true and 1 or 0)
+	local max = packed and K.TABLE_ROWS * lists or K.TABLE_ROWS
 	local rows, deck = tableRows(q.place, key, t, max)
 	local others = #rows
 	local me = W.CleanName(W.UnitName("player"))
@@ -1485,13 +1487,24 @@ function Mod.turnTable(key, fields, b, t)
 		table.insert(rows, 1, { name = me, key = myKey(), state = b.state, price = b.price, place = b.dest, age = 0, mark = 1 })
 		if #rows > max then table.remove(rows) others = others - 1 end
 	end
-	local out = {}
-	for _ = 1, packed and max / K.TABLE_ROWS or 2 do
-		local fields2, _, used = (packed and Mod.buildZ or Mod.buildM)("f", rows, nil, q.place, packed and fields.cold or nil) -- (a cold answer's id)
-		if not fields2 then break end
-		out[#out + 1] = { packed and "Z" or "M", unpack(fields2, 1, table.maxn(fields2)) }
-		for _ = 1, used do table.remove(rows, 1) end
-		if #rows == 0 or used == 0 then break end
+	local function build()
+		local out, at = {}, 0
+		for _ = 1, packed and max / K.TABLE_ROWS or 2 do
+			local fields2, _, used = (packed and Mod.buildZ or Mod.buildM)("f", { unpack(rows, at + 1) }, nil, q.place, packed and fields.cold or nil) -- (a cold answer's id)
+			if not fields2 then break end
+			out[#out + 1] = { packed and "Z" or "M", unpack(fields2, 1, table.maxn(fields2)) }
+			at = at + used
+			if at >= #rows or used == 0 then break end
+		end
+		return out, #rows - at
+	end
+	local out, over = build()
+	if over > 0 then
+		-- (3.0.0) Long names fill the messages before the rows are through. The rows stand by age, so it was the same driver, the one
+		-- who had been quiet longest, whom every table left out, and a new rider missed that driver for a minute and more. Chance
+		-- says who is left out: the next driver's table has them. (The first row is my own; who closed goes first.)
+		for _ = 1, over do if #rows > 1 then table.remove(rows, rows[#rows].state ~= "g" and math.random(2, #rows) or nil) end end
+		out = build()
 	end
 	if #out == 0 then return nil end
 	return out, others, function()
@@ -1684,7 +1697,7 @@ local function pull(from, m, t)
 			malformed(from) -- a driver passes on only what she heard herself
 		elseif r.key ~= me and r.key ~= from then
 			local held = W.drivers[r.key] or (W.hiddenDrivers and W.hiddenDrivers[r.key])
-			if held then
+			if held and not held.told then -- (3.0.0: a driver I was only told of is none of mine yet: taken on and asked like any other)
 				if r.state == "g" then trustCall("goneSaid", from, r.key) end
 			elseif r.state ~= "g" then
 				addProv(from, r, r.place or m.place, t)

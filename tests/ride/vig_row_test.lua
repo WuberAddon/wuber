@@ -364,101 +364,79 @@ local function setupHome()
 	return w, c, W, list
 end
 
-test("vig row: Ride tab list gives VIG row gold frame, gold-tinted fill, and gold name/place/time text; normal row stays neutral; fully still", function()
+-- (3.0.0) the drivers' list: the gold is the look's own card of the kind "vig" under the row
+-- the colours a texture is drawn in: its two ends when it goes from one colour to another
+local function drawnColours(t)
+	local g = H.state[t].gradient
+	if g then return { { g[2].r, g[2].g, g[2].b, g[2].a }, { g[3].r, g[3].g, g[3].b, g[3].a } } end
+	local r, gr, b, a = t:GetVertexColor()
+	return { { r, gr, b, a or 1 } }
+end
+-- (as drawn: every part of its line and of its fill shows, the line in a strong gold, the fill tinted with it)
+local function onVig(row, at)
+	at = at or tostring(row.short)
+	ok(row.card ~= nil and shown(row.card) and row.cardKind == "vig", at .. ": a VIG row lies on the gold card")
+	local s = row.card.wuberSurface
+	ok(sliceVisible(s.edge) and sliceVisible(s.fill), at .. ": its line and its fill are drawn")
+	for _, name in ipairs({ "T", "B", "L", "R" }) do
+		for _, c in ipairs(drawnColours(s.edge.parts[name])) do
+			ok(isWarmGold(c[1], c[2], c[3]) and c[4] >= 0.5, ("%s: the line is gold (%s: %.2f, %.2f, %.2f, a=%.2f)"):format(at, name, c[1], c[2], c[3], c[4]))
+		end
+	end
+	for _, c in ipairs(drawnColours(s.fill.parts.M)) do
+		ok(c[4] > 0.05 and c[1] > c[3], ("%s: the fill is tinted with gold (%.2f, %.2f, %.2f, a=%.2f)"):format(at, c[1], c[2], c[3], c[4]))
+	end
+	local card, words = H.rect(row.card), H.rect(row)
+	ok(card.w >= words.w and card.h >= words.h - 0.5, at .. ": it lies under the whole row")
+	return true
+end
+
+test("vig row: Ride tab list gives VIG row its gold card and gold name; normal row stays neutral; fully still", function()
 	local w, c, W, list = setupHome()
 	local vigRow = W.UI.state.cards["vig gold"]
 	local normRow = W.UI.state.cards["mia plain"]
 	ok(vigRow ~= nil and shown(vigRow), "VIG row is shown")
 	ok(normRow ~= nil and shown(normRow), "normal row is shown")
-
-	-- Gold frame around VIG row
-	ok(sliceVisible(vigRow.vigEdge), "VIG row has a visible gold frame (vigEdge)")
-	if vigRow.vigEdge and vigRow.vigEdge.parts and vigRow.vigEdge.parts.T then
-		local er, eg, eb, ea = vigRow.vigEdge.parts.T:GetVertexColor()
-		ok(isWarmGold(er, eg, eb) and (ea or 1) >= 0.7, ("VIG frame is warm gold (%.2f, %.2f, %.2f, a=%.2f)"):format(er, eg, eb, ea or 1))
-		ok(tostring(vigRow.vigEdge.parts.T:GetTextureFilePath()):find("rounded_edge") ~= nil, "VIG frame uses rounded_edge")
-	end
-
-	-- Subtle gold-tinted fill on VIG row
-	ok(sliceVisible(vigRow.vigFill), "VIG row has a visible gold-tinted fill (vigFill)")
-	if vigRow.vigFill and vigRow.vigFill.parts and vigRow.vigFill.parts.M then
-		local fr, fg, fb, fa = vigRow.vigFill.parts.M:GetVertexColor()
-		ok((fa or 1) > 0.05, "VIG fill is visible")
-		ok(vigRow.vigFill.glass == true, "VIG fill supports Glass transparency")
-		ok(fr > fb, ("VIG fill is warm gold-tinted (%.2f, %.2f, %.2f)"):format(fr, fg, fb))
-	end
-
-	-- Name and place/time block read in gold, distinct from normal row
+	ok(onVig(vigRow), "VIG row lies on the gold card")
+	ok(shown(vigRow.tag), "and has its word")
+	ok(not (normRow.card and shown(normRow.card)), "normal row has no card")
 	local vtr, vtg, vtb = vigRow.title:GetTextColor()
 	local ntr, ntg, ntb = normRow.title:GetTextColor()
-	local vsr, vsg, vsb = vigRow.sub:GetTextColor()
-	local nsr, nsg, nsb = normRow.sub:GetTextColor()
 	ok(isWarmGold(vtr, vtg, vtb), ("VIG title is warm gold (%.2f, %.2f, %.2f)"):format(vtr, vtg, vtb))
-	ok(isWarmGold(vsr, vsg, vsb), ("VIG place/time line is warm gold (%.2f, %.2f, %.2f)"):format(vsr, vsg, vsb))
 	ok(colorDist({ vtr, vtg, vtb }, { ntr, ntg, ntb }) > 0.25, "VIG title colour differs clearly from normal row title")
-	ok(colorDist({ vsr, vsg, vsb }, { nsr, nsg, nsb }) > 0.20, "VIG sub colour differs clearly from normal row sub")
-
-	-- Normal row has no VIG gold frame or fill
-	ok(not sliceVisible(normRow.vigEdge), "normal row has no gold frame")
-	ok(not sliceVisible(normRow.vigFill), "normal row has no gold fill")
-
-	-- Classy & still: no flashing/sparkles OnUpdate, and Reduce motion keeps it fully still
 	eq(vigRow:GetScript("OnUpdate"), nil, "VIG row has no OnUpdate flashing script")
 	W.db.reduceMotion = true
 	W.Fire("SETTINGS", "reduceMotion")
 	W.UI.Refresh(true)
 	w:advance(0.5)
-	ok(sliceVisible(vigRow.vigEdge), "VIG gold frame stays shown in Reduce motion")
-	ok(sliceVisible(vigRow.vigFill), "VIG gold fill stays shown in Reduce motion")
-	eq(vigRow:GetScript("OnUpdate"), nil, "VIG row has no OnUpdate in Reduce motion")
+	ok(onVig(vigRow), "the gold card stays in Reduce motion")
 
-	-- Recycling: turning a VIG row into a normal row removes gold frame, fill, and restores neutral text colours
+	-- a VIG row that becomes a normal driver's
 	local CM = W.Mod("UI.Rider.Cards")
-	CM.fillCard(vigRow, list[3])
-	ok(not sliceVisible(vigRow.vigEdge), "recycled row hides gold frame")
-	ok(not sliceVisible(vigRow.vigFill), "recycled row hides gold fill")
+	CM.PaintRow(vigRow, CM.RowInto({ id = "x" }, list[3]))
+	ok(not (vigRow.card and shown(vigRow.card)), "recycled row hides the gold card")
+	ok(not shown(vigRow.tag), "and the word")
 	local rtr, rtg, rtb = vigRow.title:GetTextColor()
-	local rsr, rsg, rsb = vigRow.sub:GetTextColor()
 	ok(colorDist({ rtr, rtg, rtb }, { ntr, ntg, ntb }) < 0.02, "recycled row restores normal title colour")
-	ok(colorDist({ rsr, rsg, rsb }, { nsr, nsg, nsb }) < 0.02, "recycled row restores normal sub colour")
-
 	eq(#w.errors, 0, "Lua errors: " .. table.concat(w.errors, "; "))
 	T.clean(w)
 end)
 
-test("vig row: search results keep gold frame, fill, and gold text; VIG + WUBER HOUR + Favourite coexist cleanly", function()
+test("vig row: search results keep the gold card; VIG + WUBER HOUR + Favourite coexist cleanly", function()
 	local w, c, W = setupHome()
 	local CM = W.Mod("UI.Rider.Cards")
-
-	-- Check VIG + WUBER HOUR + Favourite row on full list
-	local rushRow = W.UI.state.cards["vig rush"]
-	ok(rushRow ~= nil and shown(rushRow), "VIG + WUBER HOUR row is shown")
-	ok(sliceVisible(rushRow.vigEdge), "VIG + WUBER HOUR row shows gold frame")
-	ok(sliceVisible(rushRow.vigFill), "VIG + WUBER HOUR row shows gold fill")
-	ok(rushRow.vig and shown(rushRow.vig.chip), "VIG chip is shown alongside WUBER HOUR")
-	ok(rushRow.whChip and shown(rushRow.whChip), "WUBER HOUR chip is shown alongside VIG")
-	ok(rushRow.heart and shown(rushRow.heart.fill), "Favourite heart is shown on VIG + WUBER HOUR row")
-	ok(not boxesOverlap(H.rect(rushRow.vig.chip), H.rect(rushRow.whChip)), "VIG chip and WUBER HOUR chip do not overlap")
-	ok(not boxesOverlap(H.rect(rushRow.whChip), H.rect(rushRow.heart)), "WUBER HOUR chip and Favourite heart do not overlap")
-	ok(not boxesOverlap(H.rect(rushRow.vig.chip), H.rect(rushRow.heart)), "VIG chip and Favourite heart do not overlap")
-
-	-- Search results: filter for Booty Bay (matches vig rush)
-	CM.applySearch("Booty Bay", false)
-	if W.UI.RefreshNow then W.UI.RefreshNow() end
-	w:advance(0.5)
-	local hit = W.UI.state.cards["vig rush"]
-	ok(hit ~= nil and shown(hit), "VIG driver shown in search results")
-	ok(sliceVisible(hit.vigEdge), "search result VIG row keeps gold frame")
-	ok(sliceVisible(hit.vigFill), "search result VIG row keeps gold fill")
-	local tr, tg, tb = hit.title:GetTextColor()
-	local sr, sg, sb = hit.sub:GetTextColor()
-	ok(isWarmGold(tr, tg, tb), "search result VIG title is gold")
-	ok(isWarmGold(sr, sg, sb), "search result VIG place/time is gold")
-	ok(hit.whChip and shown(hit.whChip), "search result keeps WUBER HOUR chip")
-	ok(hit.vig and shown(hit.vig.chip), "search result keeps VIG chip")
-	ok(hit.heart and shown(hit.heart.fill), "search result keeps Favourite heart")
-
-	-- Clear search
+	for _, search in ipairs({ "", "Booty Bay" }) do
+		CM.applySearch(search, false)
+		if W.UI.RefreshNow then W.UI.RefreshNow() end
+		w:advance(0.5)
+		local row = W.UI.state.cards["vig rush"]
+		ok(row ~= nil and shown(row), "VIG + WUBER HOUR row is shown")
+		ok(onVig(row), "on the gold card")
+		ok(isWarmGold(row.title:GetTextColor()), "its name is gold")
+		ok(row.subText:find("WUBER HOUR", 1, true), "WUBER HOUR is said: " .. row.subText)
+		ok(shown(row.tag) and shown(row.heart.fill), "the VIG word and the heart")
+		ok(not boxesOverlap(H.rect(row.tag), H.rect(row.heart)), "VIG and the heart do not overlap")
+	end
 	CM.applySearch("", false)
 	eq(#w.errors, 0, "Lua errors: " .. table.concat(w.errors, "; "))
 	T.clean(w)
@@ -470,41 +448,39 @@ test("vig row: Confirm card header gets gold frame, fill, and gold text, coexist
 	if W.UI.RefreshNow then W.UI.RefreshNow() end
 	w:advance(0.6)
 
+	-- (3.0.0: the driver's row of the page of a ride, on the gold ground every VIG's row has)
 	local s = W.UI.state.screens.confirm
 	local card = s and s.card
-	local row = card and card.row
-	ok(row ~= nil and shown(row), "Confirm driver card header is shown")
-	ok(sliceVisible(row.vigEdge), "Confirm VIG header has visible gold frame")
-	ok(sliceVisible(row.vigFill), "Confirm VIG header has visible gold-tinted fill")
-	local sr, sg, sb = card.service:GetTextColor()
-	local dr, dg, db = card.driver:GetTextColor()
-	ok(isWarmGold(sr, sg, sb), ("Confirm VIG service name is gold (%.2f, %.2f, %.2f)"):format(sr, sg, sb))
-	ok(isWarmGold(dr, dg, db), ("Confirm VIG place/time line is gold (%.2f, %.2f, %.2f)"):format(dr, dg, db))
-	ok(s.whBanner and shown(s.whBanner), "Confirm WUBER HOUR banner is shown")
-	ok(not boxesOverlap(H.rect(s.whBanner), H.rect(row)), "WUBER HOUR banner does not overlap VIG Confirm header")
-	ok(card.heart and shown(card.heart.fill), "Favourite heart is shown on Confirm VIG header")
+	ok(card ~= nil and shown(card), "Confirm driver card header is shown")
+	local function onGold() return shown(card.ground) and card.ground.wuberSurface.kind == "vig" end
+	ok(onGold(), "Confirm VIG header lies on the VIG's gold ground")
+	local sr, sg, sb = card.name:GetTextColor()
+	local dr, dg, db = card.service:GetTextColor()
+	ok(isWarmGold(sr, sg, sb), ("Confirm VIG driver name is gold (%.2f, %.2f, %.2f)"):format(sr, sg, sb))
+	ok(isWarmGold(dr, dg, db), ("Confirm VIG service line is gold (%.2f, %.2f, %.2f)"):format(dr, dg, db))
+	ok(shown(s.hour), "Confirm WUBER HOUR banner is shown")
+	ok(not boxesOverlap(H.rect(s.hour), H.rect(card)), "WUBER HOUR banner does not overlap VIG Confirm header")
+	ok(shown(s.fav.heart.fill) and not boxesOverlap(H.rect(s.fav), H.rect(card)), "Favourite heart is shown, clear of the header")
 
-	-- Switch Confirm to normal driver: gold frame & fill go away, text returns to neutral
+	-- Switch Confirm to normal driver: the gold ground goes away, text returns to neutral
 	W.UI.Show("confirm", "mia plain")
 	if W.UI.RefreshNow then W.UI.RefreshNow() end
 	w:advance(0.6)
-	ok(not sliceVisible(row.vigEdge), "Confirm normal driver hides gold frame")
-	ok(not sliceVisible(row.vigFill), "Confirm normal driver hides gold fill")
-	local nr, ng, nb = card.service:GetTextColor()
+	ok(not shown(card.ground), "Confirm normal driver has no gold ground")
+	local nr, ng, nb = card.name:GetTextColor()
 	local nwr, nwg, nwb = W.Theme.RGB("white")
-	ok(colorDist({ nr, ng, nb }, { nwr, nwg, nwb }) < 0.02, "Confirm normal driver restores white service name")
+	ok(colorDist({ nr, ng, nb }, { nwr, nwg, nwb }) < 0.02, "Confirm normal driver restores the white name")
 
-	-- Switch Confirm from VIG driver to Place mode: vigCrown, gold frame, and gold fill all hide
+	-- Switch Confirm from VIG driver to Place mode: the whole header and its crown hide
 	W.UI.Show("confirm", "vig rush")
 	if W.UI.RefreshNow then W.UI.RefreshNow() end
 	w:advance(0.4)
-	ok(sliceVisible(row.vigEdge), "Confirm VIG header re-enabled before place mode")
+	ok(onGold(), "Confirm VIG header re-enabled before place mode")
 	W.UI.Show("confirm", { place = "Booty Bay" })
 	if W.UI.RefreshNow then W.UI.RefreshNow() end
 	w:advance(0.4)
-	ok(not sliceVisible(row.vigEdge), "Confirm place mode hides gold frame")
-	ok(not sliceVisible(row.vigFill), "Confirm place mode hides gold fill")
-	ok(not (card.vigCrown and shown(card.vigCrown)), "Confirm place mode hides vigCrown")
+	ok(not onGold(), "Confirm place mode hides the gold ground")
+	ok(not (card.crowns and card.crowns.vig and shown(card.crowns.vig)), "Confirm place mode hides the VIG's crown")
 
 	-- Founder who is also VIG: excluded from VIG gold row surface on Ride list, Confirm, and Ride status
 	local founderDrv = {
@@ -514,18 +490,14 @@ test("vig row: Confirm card header gets gold frame, fill, and gold text, coexist
 		badge = "star", vig = true, creator = true,
 	}
 	local CM = W.Mod("UI.Rider.Cards")
-	local vigRow = W.UI.state.cards["vig gold"]
-	CM.fillCard(vigRow, founderDrv)
-	ok(not sliceVisible(vigRow.vigEdge), "founder+VIG row on Ride list does not get VIG gold frame")
-	ok(not sliceVisible(vigRow.vigFill), "founder+VIG row on Ride list does not get VIG gold fill")
+	eq(CM.RowInto({ id = "x" }, founderDrv).kind, nil, "founder+VIG row on Ride list does not get the VIG card")
 
 	local origDriver = W.UI.Driver
 	W.UI.Driver = function(k) if k == "founder vig" then return founderDrv end return origDriver(k) end
 	W.UI.Show("confirm", "founder vig")
 	if W.UI.RefreshNow then W.UI.RefreshNow() end
 	w:advance(0.4)
-	ok(not sliceVisible(row.vigEdge), "Confirm founder+VIG header does not get VIG gold frame")
-	ok(not sliceVisible(row.vigFill), "Confirm founder+VIG header does not get VIG gold fill")
+	ok(shown(card.ground) and not onGold(), "Confirm founder+VIG header has the maker's ground, not the VIG's")
 	W.UI.Driver = origDriver
 
 	eq(#w.errors, 0, "Lua errors: " .. table.concat(w.errors, "; "))
@@ -545,9 +517,9 @@ test("vig row: Ride status (found) driver card gets gold frame/fill/text, resets
 	local rs = W.UI.state.screens.found
 	local rcard = rs and rs.card
 	ok(rcard ~= nil and shown(rcard), "Ride status driver card is shown")
-	ok(sliceVisible(rcard.vigEdge), "Ride status VIG card shows gold frame (vigEdge)")
-	ok(sliceVisible(rcard.vigEdgeIn), "Ride status VIG card shows inner gold bevel (vigEdgeIn)")
-	ok(sliceVisible(rcard.vigFill), "Ride status VIG card shows gold-tinted fill (vigFill)")
+	-- (3.0.0) the row lies on the gold ground every VIG's row has (T.Surface "vig"), instead of a frame and a fill of its own
+	local function onGold() return shown(rcard.ground) and rcard.ground.wuberSurface.kind == "vig" end
+	ok(onGold(), "Ride status VIG card lies on the VIG's gold ground")
 	local rnr, rng, rnb = rcard.name:GetTextColor()
 	local rsr, rsg, rsb = rcard.service:GetTextColor()
 	ok(isWarmGold(rnr, rng, rnb), ("Ride status VIG driver name is warm gold (%.2f, %.2f, %.2f)"):format(rnr, rng, rnb))
@@ -559,7 +531,7 @@ test("vig row: Ride status (found) driver card gets gold frame/fill/text, resets
 	W.Theme.SetTheme("daylight_deluxe")
 	w:advance(0.2)
 	ok(customFired >= 1, "dedicated vigThemeKey does not clobber T.OnTheme(frame, ...)")
-	ok(sliceVisible(rcard.vigEdge), "Ride status VIG gold frame stays visible after theme switch")
+	ok(onGold(), "Ride status VIG gold ground stays visible after theme switch")
 	W.Theme.SetTheme("classic")
 	w:advance(0.2)
 
@@ -569,12 +541,10 @@ test("vig row: Ride status (found) driver card gets gold frame/fill/text, resets
 	W.ride.service = "Mia's Rides"
 	if W.UI.RefreshNow then W.UI.RefreshNow() end
 	w:advance(0.4)
-	ok(not sliceVisible(rcard.vigEdge), "Ride status normal card hides gold frame")
-	ok(not sliceVisible(rcard.vigFill), "Ride status normal card hides gold fill")
+	ok(not shown(rcard.ground), "Ride status normal card has no gold ground")
 	eq(rcard.name.wuberColor, "white", "Ride status normal card restores white wuberColor on name")
-	eq(rcard.service.wuberColor, "muted", "Ride status normal card restores muted wuberColor on service")
-	eq(rcard.dest.wuberColor, "muted", "Ride status normal card restores muted wuberColor on dest")
-	eq(rcard.price.wuberColor, "gold", "Ride status normal card restores gold wuberColor on price")
+	eq(rcard.service.wuberColor, "quiet", "Ride status normal card restores the quiet wuberColor on service")
+	eq(rcard.price.wuberColor, "fare", "Ride status normal card restores the fare's wuberColor on price")
 
 	-- Switch theme while recycled to normal: restored wuberColor repaints cleanly to new theme's white
 	W.Theme.SetTheme("daylight_deluxe")
@@ -591,8 +561,7 @@ test("vig row: Ride status (found) driver card gets gold frame/fill/text, resets
 	W.ride.driver = "Founder Vig"
 	if W.UI.RefreshNow then W.UI.RefreshNow() end
 	w:advance(0.4)
-	ok(not sliceVisible(rcard.vigEdge), "Ride status founder+VIG card does not get VIG gold frame")
-	ok(not sliceVisible(rcard.vigFill), "Ride status founder+VIG card does not get VIG gold fill")
+	ok(shown(rcard.ground) and not onGold(), "Ride status founder+VIG card has the maker's ground, not the VIG's")
 	W.IsCreator, W.IsVig = origIsCreator, origIsVig
 
 	eq(#w.errors, 0, "Lua errors: " .. table.concat(w.errors, "; "))
@@ -619,10 +588,9 @@ test("vig row contrast: 4.5:1 across Classic, all 9 living skins (Glass 0/20/40)
 		if W.UI.RefreshNow then W.UI.RefreshNow() end
 		w:advance(0.4)
 		local confS = W.UI.state.screens.confirm
-		measureUnder(client, win, confS.card.row, tag .. "/Confirm", bad, counted)
-		if confS.whBanner and shown(confS.whBanner) then
-			measureUnder(client, win, confS.whBanner, tag .. "/ConfirmWH", bad, counted)
-		end
+		measureUnder(client, win, confS.card, tag .. "/Confirm", bad, counted)
+		measureUnder(client, win, confS.signs, tag .. "/ConfirmSigns", bad, counted)
+		measureUnder(client, win, confS.hour, tag .. "/ConfirmWH", bad, counted)
 
 		W.ride = {
 			id = "ride-vig-contrast", driver = "Vig Gold", driverKey = "vig gold", service = "Gold Express",

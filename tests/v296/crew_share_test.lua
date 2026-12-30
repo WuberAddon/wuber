@@ -130,7 +130,7 @@ test("296 crew share: gold a member's window reports makes their own share small
 		eq(rows[ANA].share, 10800, c.player.name .. ": the runner's stands")
 	end
 	w:openTrade(ana, bea) w:advance(0.5)
-	local line = ana.W.UI.ClickersBoard.ShareLine()
+	local line = ana.W.UI.ClickerNotes.ShareLine()
 	ok(tostring(line):find("68s", 1, true), "the line in the trade: " .. tostring(line))
 	w:tradeCancel(ana) w:advance(1)
 	bea.W.Drive.Do("PAID", EVE, 900000) w:advance(1)

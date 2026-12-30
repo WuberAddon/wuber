@@ -131,12 +131,11 @@ test("10d bell rule 6: no ring over price limit, for hidden driver, in combat, i
 	local d4 = T.driver(w, T.ANA, { spot = "Orgrimmar" })
 	local d5 = T.driver(w, T.BEA, { spot = "Undercity" })
 	T.settle(w)
-	r.W.db.bookMaxGold = 5
 	local hits = countHits(r)
 	r.W.ToggleWatch("Ratchet")
 	r.W.ToggleWatch("Booty Bay")
-	-- Over price limit (6g > 5g)
-	makeOnline(w, d1, 60000, "Ratchet")
+	-- Over 10 gold
+	makeOnline(w, d1, 110000, "Ratchet")
 	eq(hits(), 0, "no ring over price limit")
 	-- Hidden driver
 	r.W.HideDriver(T.BOB, true)
@@ -224,18 +223,17 @@ test("10d bell fix #1b: delayed stagger skips if driver went offline during dela
 	T.clean(w)
 end)
 
-test("10d bell fix #2: lowering price into bookMaxGold triggers the bell", function()
+test("10d bell fix #2: a price that comes down to 10 gold or less triggers the bell", function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR)
 	local d1 = T.driver(w, T.ANITA, { spot = "Ratchet" })
 	T.settle(w)
-	r.W.db.bookMaxGold = 5
 	local hits = countHits(r)
 	r.W.ToggleWatch("Ratchet")
-	-- Driver opens above budget (6g > 5g): no ring
-	makeOnline(w, d1, 60000, "Ratchet")
-	eq(hits(), 0, "no ring while driver is over bookMaxGold")
-	-- Same driver stays open and lowers price into budget (4g <= 5g): must ring
+	-- Driver opens above 10 gold: no ring
+	makeOnline(w, d1, 110000, "Ratchet")
+	eq(hits(), 0, "no ring while the driver asks more than 10 gold")
+	-- Same driver stays open and comes down to 4 gold: must ring
 	d1.W.Char().price = 40000
 	d1.W.SendBeacon()
 	w:advance(5)

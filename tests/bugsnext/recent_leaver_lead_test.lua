@@ -1,7 +1,7 @@
 -- Issue #767 (Wuber/Drive/Queue.lua): a customer who recently left the group (or declined an invite)
 -- before receiving their summon (DR.leftEarly, 30-minute window) is held as a lead requiring manual
 -- invitation on subsequent automatic requests, without clearing DR.leftEarly when creating a lead.
--- (2.9.30) Their own whisper is forgiven the first time in that window: it may have been a slip. The second time holds as before.
+-- (3.0.0) Their own whisper is forgiven the first time in that window: it may have been a slip. The second time holds as before.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
@@ -29,7 +29,6 @@ local function setupDriver(w)
 	DR.opts().watchPublic = true
 	DR.opts().autoPublic = true
 	DR.opts().answerPortals = true
-	DR.opts().oneAtATime = false
 	DR.SetOpen(true)
 	d.W.Driver.Toggle(true)
 	w:advance(2)
@@ -86,15 +85,15 @@ test("recent leaver: automatic portal and summon requests within 30 minutes are 
 	eq(DR.customers[k] and DR.customers[k].state, "lead", "Trade summon request held as lead")
 	ok(DR.leftEarly[k] ~= nil, "DR.leftEarly still intact")
 
-	-- (2.9.30) their own whisper is a rider again, once: leaving a second time holds the whispers too
-	w:botWhisper("Dan Moss", d, "WTB summon to Undercity for 50s")
+	-- (3.0.0) their own whisper is a rider again, once: leaving a second time holds the whispers too
+	w:botWhisper("Dan Moss", d, "WTB summon to Undercity for 1g")
 	w:advance(4)
 	eq(invitesTo(w, "Dan Moss"), 2, "their own whisper: invited again")
 	eq(DR.customers[k] and DR.customers[k].state, "joined", "a rider again")
 	w:leave("Dan Moss")
 	w:advance(2)
 	ok(DR.leftEarly[k] ~= nil, "recorded again")
-	w:botWhisper("Dan Moss", d, "WTB summon to Undercity for 50s")
+	w:botWhisper("Dan Moss", d, "WTB summon to Undercity for 1g")
 	w:advance(4)
 	eq(invitesTo(w, "Dan Moss"), 2, "not auto-reinvited from a whisper request after leaving twice within 30m")
 	eq(DR.customers[k] and DR.customers[k].state, "lead", "whisper request still held as lead")

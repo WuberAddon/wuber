@@ -6,6 +6,7 @@ local test, eq, ok = T.test, T.eq, T.ok
 
 local I18N = assert(loadfile(T.dir .. "/../tools/i18n/i18n.lua"))("--lib")
 local ROOT = T.dir .. "/.."
+local WAITING = assert(loadfile(T.dir .. "/locale/waiting_words.lua"))()
 
 local function client(locale, name)
 	local w = T.newWorld()
@@ -114,10 +115,44 @@ end)
 
 test("locale: every language file holds every key of the code, with the English's places and codes", function()
 	-- lenient: a text the code does not send through W.L yet may be missing (another pull request added it)
-	local fails, _, counts, n = I18N.check(ROOT, I18N.LOCALES, true)
+	local all, _, counts, n = I18N.check(ROOT, I18N.LOCALES, true)
 	ok(n > 1000, "the keys found: " .. n)
+	-- (3.0.0) the words that wait for their translation: tests/locale/waiting_words.lua says when that is allowed
+	local waiting, missing, fails = {}, {}, {}
+	for _, key in ipairs(WAITING) do waiting['"' .. key .. '"'] = true end
+	for _, f in ipairs(all) do
+		local key = f:match("^%a+: missing key (.*)$")
+		if key and waiting[key] then missing[key] = (missing[key] or 0) + 1 else fails[#fails + 1] = f end
+	end
+	for _, key in ipairs(WAITING) do
+		local many = missing['"' .. key .. '"']
+		ok(many, "waits for no translation any more, take it off tests/locale/waiting_words.lua: " .. key)
+		print(("locale: waits for its translation in %d of %d languages: %s"):format(many or 0, #I18N.LOCALES, key))
+	end
 	eq(#fails, 0, "the check's failures: " .. table.concat(fails, " | "):sub(1, 1500))
 	for _, loc in ipairs(I18N.LOCALES) do ok(counts[loc] ~= nil, loc .. " checked") end
+end)
+
+-- where a word may wait for its translation: before version 3.0.0, and not on the way to main or to a release branch
+local function mayWait(version, base)
+	local major = tonumber(tostring(version):match("^(%d+)"))
+	base = base or ""
+	return major ~= nil and major < 3 and base ~= "main" and not base:find("^release/")
+end
+
+test("locale: no word waits for its translation in version 3.0.0, on main or on a release branch", function()
+	eq(mayWait("2.9.5", "claude/300-base"), true, "the branch version 3 is built on")
+	eq(mayWait("2.9.5", nil), true, "a run on a PC")
+	eq(mayWait("2.9.5", "main"), false, "a pull request to main")
+	eq(mayWait("2.9.5", "release/3.0.0"), false, "a pull request to a release branch")
+	eq(mayWait("3.0.0", "claude/300-base"), false, "the release itself")
+	eq(mayWait("3.0.1", nil), false, "after it")
+	local toc = assert(io.open(ROOT .. "/Wuber/Wuber.toc", "rb"))
+	local version = toc:read("*a"):match("## Version: ([%d%.]+)")
+	toc:close()
+	ok(version, "the version of the TOC")
+	ok(#WAITING == 0 or mayWait(version, os.getenv("GITHUB_BASE_REF")),
+		#WAITING .. " words still wait for their translation (tests/locale/waiting_words.lua)")
 end)
 
 test("locale: the check fails a missing key, an extra key, a changed place, a lost colour code, a web address and width, and allows 'free'", function()
@@ -197,8 +232,8 @@ test("locale: Russian's middle plural form is a key for the many form only", fun
 	local _, byKey, few = I18N.allKeys(ROOT)
 	local set = {}
 	for _, k in ipairs(few) do set[k] = true end
-	ok(set["plural few: needs %d clickers"], "the many form of the Clickers board's count has its few key")
-	ok(not set["plural few: needs %d clicker"], "the one form has none")
+	ok(set["plural few: You need %d clickers"], "the many form of the setup's count has its few key")
+	ok(not set["plural few: You need %d clicker"], "the one form has none")
 	-- The console's summon count is wrapped by the driver-screen conversion (a later step); from then on it is held
 	-- to the same rule.
 	if byKey["%d summons"] then

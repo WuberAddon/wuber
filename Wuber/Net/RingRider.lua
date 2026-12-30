@@ -1,20 +1,20 @@
 -- Module: Net.RingRider
 -- Purpose: The rider side of the rings build: who is asked first, the lighthouse and her told rows, and (2.6.5) asking in
 --   turn; all behind W.RINGS_ON, nothing at load but functions and K. Sections A, B, C: docs/MODULE-GUIDE.md "Net.RingRider".
--- API: Mod.on, Mod.tier, Mod.hold, Mod.stats, Mod.reset; section C: Mod.turnOn, Mod.turnStats; section B: Mod.listsOn, Mod.want, Mod.home, Mod.told; for the
+-- API: Mod.on, Mod.tier, Mod.hold, Mod.stats, Mod.reset; section C: Mod.turnOn, Mod.turnStats; section B: Mod.listsOn, Mod.want, Mod.home, Mod.told, Mod.keepFacts, Mod.facts; for the
 --   hooks and Net.RingList: Mod.tick, Mod.skip, Mod.ttl, Mod.firstHand, Mod.heardM, Mod.expects (a list I asked for); the code list:
 --   Mod.syncField, Mod.syncTab, Mod.syncNote, Mod.syncHold and Mod.syncNext (an I that came early waits for the one before it);
 --   for Net.RingTurn (section C, its own file): Mod.L, Mod.inner
 -- Internals: K (the constants table), S (section A state), L (section B state), judge, track; section B: pickHome, ask,
 --   advanceHome, loseHome, failHome, addTold, applyRows, secondOpinion, expireTold, step
--- Uses: Core.Base; at call time Net.Base (fb, NETK, now), Net.Discovery (round), Net.Rings (qArgs, K.MIN_VER),
+-- Uses: Core.Base; at call time Net.Base (fb, NETK, now), Net.Discovery (round, riderPlaces), Net.Rings (qArgs, K.MIN_VER),
 --   Net.RingList (the codec), Net.RingBudget (offer), W.After; optional: Net.RingTrust (listsOk, toldRow, audit,
---   goneSaid), UI.Kit (the rider list's place filter, read only)
--- Later: (nothing)
+--   goneSaid)
+-- Later: Net.DriverList (W.DriverList.Quiet, run time)
 -- Events: none; section A starts one-shot timers only from the two hooks in Net.Discovery while the switch is on; section B
 --   runs on the one-second beacon clock (a hook in Net.Beacons) and has no timer of its own
 -- Standalone: no
--- Test: tests/net/rings_rider_test.lua
+-- Test: tests/net/rings_rider_test.lua, tests/v300/open_keeps_list_test.lua
 -- From: new in Wuber 2.6.4
 -- How it reaches the addon (its hooks, the wanted place, "Where to?", the wire): docs/MODULE-GUIDE.md, "Net.RingRider".
 
@@ -58,6 +58,9 @@ local K = {
 	TOLD_KEEP = 150,               -- rows told by a home or second driver who is gone live this long
 	TOLD_TTL = 86400,              -- what the time-to-live hook answers for a told row (this module decides, not the clock)
 	TOLD_MAX = 60,                 -- told rows held at most
+	FACTS_KEEP = 7200,             -- what a driver said themselves is shown on a passed-on row for this long after ...
+	CREW_KEEP = 900,               -- ... the size of the crew only this long: helpers come and go
+	FACTS_MAX = 150,               -- names it is kept for
 	TOLD_PER_TELLER = 12,          -- ... of them on one teller's word alone (a table question's answer; a row a second teller also gave does not count)
 	CONFIRM_WAIT = 2,              -- 2.6.5 (14 Dec): a table that left rows waiting for a second teller brings the next turn this close ...
 	CONFIRM_MAX = 2,               -- ... at most this many times in K.POLL s
@@ -108,12 +111,12 @@ local K = {
 	                               -- table names the others who speak where this rider is not, whose rows would go after K.ROW_LIFE
 	SAME_GAP = 60,                 -- a turn goes to the driver it asked last only this long after that question (a lone driver: once a minute)
 	TURN_KEEP = 60,                -- a table is read this long after the question it answers
-	DOUBT_WAIT = 12,               -- 2.9.23: turns: a driver a table called closed has this long to answer my own question (Net.RingTurn settleDoubts)
+	DOUBT_WAIT = 12,               -- 3.0.0: turns: a driver a table called closed has this long to answer my own question (Net.RingTurn settleDoubts)
 	ROW_LIFE = 150,                -- a table row lives this long after the last table that carried it, unless the driver speaks herself
 	SOLE_BAN = 600,                -- a row only one driver told, whose owner never answered herself within ROW_LIFE: not taken from that teller again this long
 	TABLE_ROWS = 12,               -- rows read from one question's answer in the list form (one Z holds as many)
-	TABLES = 3,                    -- packed tables (Z) read for one table question; a later version's driver may send more than one
-	ANSWER_ROWS = 36,              -- ... and different rows read from them in all (a row two tables carry counts once)
+	TABLES = 4,                    -- packed tables (Z) read for one table question; a later version's driver may send more than one
+	ANSWER_ROWS = 48,              -- ... and different rows read from them in all (a row two tables carry counts once)
 	HINT_FRESH = 600,              -- the name a table question carries: an open driver I heard myself this recently
 	AUDIT_AFTER = 10,              -- turns: the rider's own checks of a table's rows wait this long after the window opens ...
 	AUDIT_GAP = 4,                 -- ... and start one driver's checks per this many seconds (Net.RingTrust's own check pace)
@@ -142,6 +145,7 @@ local S = {
 local function base() return W.Mod("Net.Base") end
 
 local function uiShown()
+	if W.Mod("Net.Discovery").mapLooks() then return true end -- (3.0.0: the world map looks for a moment, as the window does)
 	local UI = W.UI
 	if type(UI) ~= "table" or type(UI.IsShown) ~= "function" then return false end
 	local ok, shown = pcall(UI.IsShown)
@@ -179,7 +183,7 @@ function Mod.tier(today, t)
 	return function(e)
 		if e.fav then return 1 end
 		if e.founder then return 8 end
-		if e.club then return 2 end
+		if e.club or e.rode then return 2 end
 		local a = fb.answeredAt[e.key]
 		if a and t - a < K.ANSWERED_FOR then return 2 end
 		local n = today(e)
@@ -289,7 +293,7 @@ function Mod.hold(scope, force, t, opening)
 	end
 	-- the window-opening burst (every known driver at once): with lists on it waits for a home (her last home is asked first);
 	-- only if none answers within K.BURST_WAIT does it go (step releases it)
-	if opening and not S.burstGo and Mod.listsOn() and uiShown() and not (W.BeaconFor and W.BeaconFor(nil)) and turnOn()
+	if opening and not S.burstGo and Mod.listsOn() and uiShown() and turnOn()
 		and #openCandidates(t, true) > 0 then
 		-- (2.6.5: the turn's opening asks the freshest drivers she knows: no burst to every known driver; one ordinary round
 		-- a moment later asks the names the turns do not cover (Mod.skip), within the usual cap)
@@ -298,7 +302,7 @@ function Mod.hold(scope, force, t, opening)
 		end)
 		return true
 	end
-	if opening and not S.burstGo and Mod.listsOn() and uiShown() and not (W.BeaconFor and W.BeaconFor(nil)) and Mod.burstWaits() then
+	if opening and not S.burstGo and Mod.listsOn() and uiShown() and Mod.burstWaits() then
 		S.burstAt = t
 		return true
 	end
@@ -357,7 +361,7 @@ local L = {
 	sync = {},        -- (2.6.5, the code list) key -> { tok, last, tab, at }: my token for a lighthouse, the number of her last I that I read, and the table
 	changed = false,
 	st = { l = 0, s = 0, failures = 0, rehomed = 0, homes = 0, ignored = 0, refused = 0, replaced = 0, toldTotal = 0,
-		lapsed = 0, lists = { f = 0, c = 0, s = 0 }, dropped = { g = 0, sole = 0, keep = 0, hidden = 0, open = 0, rehome = 0 }, errors = 0, notTaken = 0, whereQ = 0, farChecks = 0,
+		lapsed = 0, lists = { f = 0, c = 0, s = 0 }, dropped = { g = 0, sole = 0, keep = 0, hidden = 0, rehome = 0 }, errors = 0, notTaken = 0, whereQ = 0, farChecks = 0,
 		syncBreaks = 0, syncUnread = 0, syncRead = 0 },
 	lastError = nil,
 }
@@ -387,7 +391,7 @@ local function capable(d)
 	return type(d) == "table" and not d.told and d.ver ~= nil and W.VerAtLeast(d.ver, minVer())
 end
 
--- Is this client an open driver (a beacon of its own)? Then hearsay has no place here.
+-- Is this client an open driver (a beacon of its own)?
 local function amOpen()
 	return W.BeaconFor ~= nil and W.BeaconFor(nil) ~= nil
 end
@@ -406,48 +410,28 @@ local function amOpenIn(round)
 end
 
 local function active()
-	if not Mod.listsOn() or not uiShown() or amOpen() then return false end
+	if not Mod.listsOn() or not uiShown() then return false end -- (3.0.0: an open driver who looks asks as a rider does)
 	if W.RideActive and W.RideActive() then return false end
 	if W.net and W.net.cantSend then return false end
 	return true
 end
 
+Mod.looks = uiShown -- (Net.Beacons: is there a window or a map that shows drivers?)
+
 local function spread(seconds, fraction)
 	return seconds * (1 + (math.random() * 2 - 1) * fraction)
 end
 
--- The place the rider wants: what Mod.want set, else the place of the rider list's filter (read only), else "" (everything:
--- she has no place picked and looks at all drivers, or the simple "Where to?" screen shows several places at once; her home
--- is asked for every place, so a home narrowed to another place does not turn her away).
+-- The place the rider wants: what Mod.want set, else the place she picked, else "" (everything: she has no place picked and
+-- looks at all drivers, or the simple "Where to?" screen shows several places at once; her home is asked for every place, so a
+-- home narrowed to another place does not turn her away).
 local function wantedPlace()
 	if L.useExplicit then return L.explicit end
-	local ok, place = pcall(function()
-		local kit = W.Mod("UI.Kit")
-		local ui = kit and kit.ui
-		local f = type(ui) == "table" and ui.filter or nil
-		return type(f) == "table" and f.place or nil
-	end)
-	if ok and type(place) == "string" and place ~= "" then return place end
-	return ""
+	local place = W.Mod("Net.Discovery").riderPlaces().picked
+	return type(place) == "string" and place or ""
 end
 
--- The simple "Where to?" screen when it is up (no place filter, not the driver list, not Advanced, its frame visible): the
--- state table of UI.Kit (read only), where the screen keeps its tiles (whereTiles: { place, served }) and how many first-hand
--- open drivers it counted (whereOpen). nil when it is not up.
-local function whereScreen()
-	local out
-	pcall(function()
-		local ui = W.Mod("UI.Kit").ui
-		if type(ui) ~= "table" or ui.filter or ui.homeList or type(ui.whereTiles) ~= "table" or (W.Advanced and W.Advanced()) then return end
-		local home = W.UI.state.screens.home
-		local f = home and home.where
-		local shown = f and (f.IsVisible or f.IsShown)
-		if shown and shown(f) then out = ui end
-	end)
-	return out
-end
-
--- Sets the place this rider is looking for ("": everything; nil: go back to reading the rider list's filter).
+-- Sets the place this rider is looking for ("": everything; nil: go back to the place she picked on the screen).
 function Mod.want(place)
 	if place == nil then
 		L.explicit, L.useExplicit = nil, false
@@ -506,7 +490,7 @@ local function buildRow(r, place, from, t)
 	d.price = r.price
 	d.service, d.serviceRefused = W.CleanService("", r.name)
 	d.state = STATE[r.state]
-	d.team = nil -- (unknown: hearsay never says the crew; 1 would read as "Bring 2 helpers". Her own D fills it)
+	d.team = nil -- (unknown: hearsay never says the crew; 1 would read as "Bring 2 clickers". Her own D fills it)
 	d.seats = nil -- (unknown: hearsay never says the seats left; 0 would read as "Group full". Her own D fills it)
 	d.badge = W.ValidBadge("")
 	d.creator = W.IsCreator(r.key)
@@ -524,9 +508,11 @@ local function dropTold(key, why)
 	local d = W.drivers[key]
 	if d and d.told then
 		W.drivers[key] = nil
+		W.Log("driver.off", "nobody-tells-of-them-any-more", key)
 		L.changed = true
 	end
 	L.told[key] = nil
+	trust("toldGone", key) -- (3.0.0: it takes no place among the rows its teller may still tell)
 	if why then L.st.dropped[why] = L.st.dropped[why] + 1 end
 end
 
@@ -625,9 +611,61 @@ function Mod.firstHand(d)
 	end
 	if type(d) == "table" and L.told[d.key] then
 		L.told[d.key] = nil
+		trust("toldGone", d.key)
 		L.st.replaced = L.st.replaced + 1
 	end
 	return nil
+end
+
+-- What a driver said themselves (3.0.0), kept for the time their row is only passed on: the count of summons, the crew at the summon
+-- spot, the picture and the name of the service. For the row to show, nothing else: no order, pick, price or "open" asks for it, and
+-- a VIG's mark is never part of it (W.IsVig: a proof that holds now). This session only, K.FACTS_MAX names, the longest unheard goes
+-- first. A name is one player only on its own server, and a passed-on row names none: so what each server's driver of that name said
+-- is kept apart (D field 32), and nothing is shown while more than one of them has spoken.
+local facts, nFacts = {}, 0 -- key -> { [server as claimed, or ""] = { at, rank, crew, badge, service } }, two servers at most
+local function fresh(e, t, secs) return t - e.at < secs end
+-- d: the row as the driver's own message just set it (never over the community's channel: Net.Beacons)
+function Mod.keepFacts(d, server)
+	local t, row = base().now(), facts[d.key]
+	server = type(server) == "string" and #server <= 9 and server:match("^%u%d+$") or ""
+	if not row then
+		if nFacts >= K.FACTS_MAX then
+			local old, oldAt
+			for key, r in pairs(facts) do
+				local at = 0
+				for _, e in pairs(r) do at = math.max(at, e.at) end
+				if not oldAt or at < oldAt then old, oldAt = key, at end
+			end
+			facts[old], nFacts = nil, nFacts - 1
+		end
+		row, nFacts = {}, nFacts + 1
+		facts[d.key] = row
+	end
+	if not row[server] then
+		local other, n, last = nil, 0, nil
+		for s, e in pairs(row) do n = n + 1 if not last or e.at < last then other, last = s, e.at end end
+		if n >= 2 then row[other] = nil end
+	end
+	-- (somebody else casts, or the crew is on call: the row says that instead of whom to bring)
+	row[server] = { at = t, rank = d.rank, crew = not d.summoner and not d.onCall and d.team or nil, badge = d.badge, service = d.service }
+end
+-- For a row that is only passed on: the count, the crew (1 or 2: friends are needed; never "ready"), the picture, the service, or nothing.
+function Mod.facts(d)
+	local row = d.told == true and d.team == nil and facts[d.key] -- (a row that had a crew was heard first-hand: it has its own words)
+	if not row then return nil end
+	local t, e = base().now(), nil
+	for _, r in pairs(row) do
+		if fresh(r, t, K.FACTS_KEEP) then
+			if e then return nil end
+			e = r
+		end
+	end
+	if not e then return nil end
+	local crew = e.crew and e.crew < 3 and fresh(e, t, K.CREW_KEEP) and e.crew or nil
+	-- (a title that is by now the name of somebody else who counts is not shown: Net.Beacons posesAs)
+	local titled = W.Key(e.service)
+	local poses = titled and titled ~= d.key and (W.drivers[titled] ~= nil or W.IsFounder(titled) or W.IsVig(titled))
+	return e.rank, crew, e.badge, not poses and e.service or nil
 end
 
 -- The watch's "an open driver is already at this place" (hook in Net.Favourites hasOpenAt): the same test as today's loop, but
@@ -636,7 +674,7 @@ function Mod.hasOpenAt(wk, skipKey, cap)
 	local num = W.Num
 	for k, d in pairs(W.drivers) do
 		if k ~= skipKey and d and not d.told and d.state == "open" and not W.IsHidden(k)
-			and W.WatchKey(d.dest) == wk and (num(d.price) or 0) <= cap then
+			and W.WatchFits(d, wk) and (num(d.price) or 0) <= cap then
 			return true
 		end
 	end
@@ -1214,31 +1252,34 @@ local function auditSecond(t)
 	end
 end
 
--- Hearsay is for the rider's own list and nothing else: an open driver keeps none.
-local function dropAllTold()
-	for key in pairs(L.told) do dropTold(key, "open") end
-	for key, d in pairs(W.drivers) do
-		if d.told then W.drivers[key] = nil L.changed = true end
-	end
-	for key, d in pairs(W.hiddenDrivers or {}) do
-		if d.told then W.hiddenDrivers[key] = nil end
-	end
-end
-
 -- "Where to?" shows no told row: while one of its tiles has no driver (or it counts no open driver at all) and the home told her
 -- of open drivers there (anywhere, when none is open), the cheapest of them (favourites first) get a plain Q, as a round asks;
--- her own D makes her first-hand and bookable. At most K.WHERE_MAX every K.WHERE_EVERY s, each at most once in K.WHERE_GAP,
+-- her own D makes her first-hand and bookable. (3.0.0) A told driver at a place without a tile is asked too while a grey tile could
+-- become hers: every open driver heard first-hand has a tile already. Those one a place, at random among equals (many riders open
+-- the window; they must not all ask the same driver). At most K.WHERE_MAX every K.WHERE_EVERY s, each at most once in K.WHERE_GAP,
 -- and inside the whispered-Q cap of the minute. Nothing changes on screen until a driver answers herself.
 local function whereAsk(t)
 	if t - L.whereAt < K.WHERE_EVERY then return end
-	local ui = whereScreen()
-	if not ui then return end
-	local empty, anywhere = {}, (tonumber(ui.whereOpen) or 0) == 0
-	for _, tile in ipairs(ui.whereTiles) do
+	local places = W.Mod("Net.Discovery").riderPlaces()
+	if not places.tiles then return end -- ("Where to?" is not up)
+	local empty, anywhere = {}, (tonumber(places.open) or 0) == 0
+	for _, tile in ipairs(places.tiles) do
 		if type(tile) == "table" and not tile.served then empty[#empty + 1] = tile.place end
 	end
 	if #empty == 0 and not anywhere then return end
 	local fb, me, list = base().fb, W.Key(W.Me()), {}
+	-- whether a tile could show the place of d, and none does yet
+	local function noTile(d)
+		if not d.dest or d.dest == "" or d.dest == "Unknown" or W.PlaceUsable(d.dest) == false then return false end
+		for _, tile in ipairs(places.tiles) do
+			if type(tile) == "table" and W.SamePlace(d.dest, tile.place) then return false end
+		end
+		return true
+	end
+	local room = #empty > 0
+	for key, d in pairs(W.drivers) do
+		if room and type(d) == "table" and not d.told and d.state == "open" and key ~= me and not W.IsHidden(key) and noTile(d) then room = false end
+	end
 	for key, d in pairs(W.drivers) do
 		local at, off = L.whereAsked[key], fb.offlineUntil and fb.offlineUntil[key]
 		if type(d) == "table" and d.told and d.state == "open" and d.addr and key ~= me and not W.IsHidden(key)
@@ -1247,22 +1288,30 @@ local function whereAsk(t)
 			for _, p in ipairs(empty) do
 				if d.dest and W.SamePlace(d.dest, p) then shown = true break end
 			end
-			if shown or anywhere then list[#list + 1] = { d = d, shown = shown, fav = W.IsFav and W.IsFav(key) == true or false } end
+			local new = room and not anywhere and not shown and noTile(d)
+			if shown or anywhere or new then list[#list + 1] = { d = d, shown = shown, new = new, luck = new and math.random() or 0, fav = W.IsFav and W.IsFav(key) == true or false, low = W.DriverList.Quiet(d) } end
 		end
 	end
 	if #list == 0 then return end
 	table.sort(list, function(a, b)
 		if a.shown ~= b.shown then return a.shown end
 		if a.fav ~= b.fav then return a.fav end
+		if a.low ~= b.low then return b.low end -- (3.0.0: a very low fare is not asked first)
+		if a.luck ~= b.luck then return a.luck > b.luck end
 		local pa, pb = W.OrderPrice(a.d), W.OrderPrice(b.d)
 		if pa ~= pb then return pa < pb end
 		return a.d.key < b.d.key
 	end)
-	local Disc, sent = W.Mod("Net.Discovery"), 0
+	local Disc, sent, asked = W.Mod("Net.Discovery"), 0, {}
 	for _, e in ipairs(list) do
-		if sent >= K.WHERE_MAX or not Disc.sendMentionQ(e.d.key, e.d.addr) then break end -- (false: the whispered-Q cap is full)
-		L.whereAsked[e.d.key] = t
-		sent = sent + 1
+		local again = false
+		for _, p in ipairs(asked) do if e.new and W.SamePlace(e.d.dest, p) then again = true end end
+		if not again then
+			if sent >= K.WHERE_MAX or not Disc.sendMentionQ(e.d.key, e.d.addr) then break end -- (false: the whispered-Q cap is full)
+			L.whereAsked[e.d.key] = t
+			sent = sent + 1
+			if e.new then asked[#asked + 1] = e.d.dest end
+		end
 	end
 	if sent > 0 then L.whereAt, L.st.whereQ = t, L.st.whereQ + sent end
 end
@@ -1303,10 +1352,8 @@ local function step()
 			S.burstGo = false
 		end
 	end
-	if amOpen() then
-		if next(L.told) ~= nil then dropAllTold() end
-		if next(L.lost) ~= nil then L.lost = {} end
-	end
+	-- (3.0.0: an open driver whose window is shown asks for tables as a rider does, and gives no passed-on row on: heard
+	-- one by one, 70 drivers took them five minutes. Window closed: nobody is asked, the rows run out in their own time)
 	local on = active()
 	local place = on and wantedPlace() or nil -- "" is everything
 	local h = L.home
@@ -1390,17 +1437,18 @@ end
 ---------------------------------------------------------------------------
 
 -- (troll-proof, Net.RingList) Whether a list from key would answer a question of mine: one I asked her (the home's, the second
--- opinion's, or a table question in turn) lately, or my home's subscription. Anything else is dropped unread.
-function Mod.expects(key)
+-- opinion's, or a table question in turn) lately, or my home's subscription. Anything else is dropped unread. named: only a
+-- question I asked that driver by name, not one on the channel that anybody may answer.
+function Mod.expects(key, named)
 	local t, a = now(), L.asked[key]
 	if a and t - a.at <= K.ASKED_KEEP then return true end
 	if L.home and L.home.key == key then return true end
 	local ta = turnOn() and tt().asked[key]
-	return ta ~= nil and ta ~= false and not ta.probe and t - ta.at <= K.TURN_KEEP
+	return ta ~= nil and ta ~= false and not ta.probe and not (named and ta.why == "cold") and t - ta.at <= K.TURN_KEEP
 end
 
 function Mod.heardM(addr, name, key, m)
-	if not Mod.listsOn() or amOpen() or type(m) ~= "table" then L.st.ignored = L.st.ignored + 1 return false end
+	if not Mod.listsOn() or amOpen() and not uiShown() or type(m) ~= "table" then L.st.ignored = L.st.ignored + 1 return false end
 	local ok, err = pcall(function()
 		-- (2.6.5: a table from a driver I asked in turn; 2.6.6: not my home of old's list, or her second opinion's)
 		local mine = L.home and (L.home.key == key or (L.second ~= nil and L.second.key == key))
@@ -1454,7 +1502,13 @@ function Mod.heardM(addr, name, key, m)
 				if row.state == "g" then L.gone[g] = t
 				else late = L.gone[g] ~= nil and t - L.gone[g] < K.LATE end
 			end
-			if not late and applyRow(row, key, rp, t, me) and (not scoped or (row.mark == 1 and scoped.homeAt and rp and W.SamePlace(rp, scoped.homeAt))) then
+			local news = not late and applyRow(row, key, rp, t, me)
+			if m.what == "s" and not late and not news and row.state ~= "g" and W.Mod("Net.Beacons").waitsFor(row.key, key) then
+				-- (2.9.15: my home did not say this driver either, who waits for my question before the list has them: counted once)
+				L.second.waits = L.second.waits or {}
+				news, L.second.waits[row.key] = not L.second.waits[row.key], true
+			end
+			if news and (not scoped or (row.mark == 1 and scoped.homeAt and rp and W.SamePlace(rp, scoped.homeAt))) then
 				added = added + 1
 			end
 		end
@@ -1573,14 +1627,15 @@ function Mod.skip(e, scope, force, round)
 	-- (2.6.5) with turns on and the window open: a driver the turns cover is never asked by the rounds; an older driver at
 	-- most once per K.OLD_GAP; a K name at once; any other name waits for askUnknown, except in the opening round and while
 	-- an older driver is about (then at most once per K.OLD_GAP). A rider who knows nobody has the rounds as before.
-	if not force and Mod.listsOn() and turnOn() and (uiShown() or S.openRoundAt == base().now()) and not amOpen() and (turnActive(now()) or turnWaitsOn(now())) then
+	if not force and Mod.listsOn() and turnOn() and (uiShown() or S.openRoundAt == base().now() and not amOpen()) and (turnActive(now()) or turnWaitsOn(now())) then
 		if not oldDriver(e.key) then
 			-- (older drivers are about: a name of unknown version may be one, and no table names her: the round asks her too)
 			local d = W.drivers[e.key]
 			local known = type(d) == "table" and (d.told or (d.ver ~= nil and W.VerAtLeast(d.ver, turnMin()) == true)) -- (a table's row: the turn has her)
 			-- (the round as the window opens asks all such names, as before: older drivers answer no table)
 			local opening = not tt().on or S.burstGo or (tt().openAt ~= nil and now() - tt().openAt <= K.OPEN_THIRD)
-			if known then return true end
+			-- (3.0.0: but no turn asks a paused driver, and a rider in no channel never hears them open again: the round asks, at its own pace)
+			if known then return d.state ~= "paused" or W.OnNetwork() == true end
 			if scope == "confirm" then return false end -- (a name passed on in a K: asked at once, as before; no table has her)
 			-- (a starter name nobody has heard from: the round's own cap walks them, all while she lists nobody and 2 a round once
 			-- she lists anybody, so a driver only a starter name leads to is still found; pre-mortem T2)
@@ -1626,7 +1681,7 @@ function Mod.listStats()
 	local s = L.st
 	return { questions = { l = s.l, s = s.s }, failures = s.failures, fails = L.fails, nextAt = L.nextAt,
 		backingOff = L.nextAt > now(), homes = s.homes, rehomed = s.rehomed, told = toldCount(), toldTotal = s.toldTotal,
-		dropped = { g = s.dropped.g, sole = s.dropped.sole, keep = s.dropped.keep, hidden = s.dropped.hidden, open = s.dropped.open, rehome = s.dropped.rehome },
+		dropped = { g = s.dropped.g, sole = s.dropped.sole, keep = s.dropped.keep, hidden = s.dropped.hidden, rehome = s.dropped.rehome },
 		lists = { f = s.lists.f, c = s.lists.c, s = s.lists.s }, ignored = s.ignored, refused = s.refused,
 		replaced = s.replaced, errors = s.errors, notTaken = s.notTaken, lapsed = s.lapsed, whereQ = s.whereQ, farChecks = s.farChecks, seconds = s.lists.s, home = Mod.home(),
 		sync = { breaks = s.syncBreaks, unread = s.syncUnread, read = s.syncRead }, turn = Mod.turnStats() }

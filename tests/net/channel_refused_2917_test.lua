@@ -669,7 +669,7 @@ end)
 
 -- 2.9.20: a name that refused the player and that the game keeps in the list takes none of the two seats. That must have an end:
 -- the list has 20 places, and the player needs them for Trade in the next city or a guild's own channel.
--- (2.9.28: six, four before. With four names refused and none to be left, a driver was in no name at all until a full log out,
+-- (3.0.0: six, four up to 2.9. With four names refused and none to be left, a driver was in no name at all until a full log out,
 -- though the fifth would have taken them. The two names more only while three places stay free.)
 local function stuckWorld(who, others, refused)
 	local w = world(5)
@@ -709,8 +709,14 @@ test("channel refused 2920: one refused name that cannot be left costs no seat, 
 	for _, others in ipairs({ 5, 14 }) do
 		local w, d, C = stuckWorld("driver", others, 1)
 		w:advance(120)
-		local held = {}
-		for _, e in ipairs(d.player.channels) do if not e.deaf then held[e.name:lower()] = true end end
+		-- (3.0.0: a look at the refused name takes the standby name's seat for 15 s, every three minutes, and may fall on this moment: a
+		-- leave of it is waited for up to CHK.LEAVE_WAIT s, tests/v300/keep_seat_test.lua)
+		local held
+		til(w, 20, function()
+			held = {}
+			for _, e in ipairs(d.player.channels) do if not e.deaf then held[e.name:lower()] = true end end
+			return held[C.Name(2):lower()] and held[C.Name(3):lower()]
+		end)
 		ok(held[C.Name(2):lower()] and held[C.Name(3):lower()], others .. " other channels: the driver holds the next two names ("
 			.. table.concat(inNames(d), ",") .. ")")
 		eq(place(d), 2, others .. " other channels: and speaks on the second")
@@ -721,6 +727,40 @@ test("channel refused 2920: one refused name that cannot be left costs no seat, 
 		eq(r.env.GetChannelName(C2.Name(2)) > 0, true, others .. " other channels: and in it")
 		T.clean(w2)
 	end
+end)
+
+test("channel refused 300: a name whose leave did nothing counts again once it goes on giving something", function()
+	local w = world(5)
+	w.frameStep = 1
+	local d, o = T.driver(w, ANITA, { netOnly = true }), T.driver(w, T.BEA, { netOnly = true })
+	T.settle(w, 40)
+	d.W.SetDriving(true) o.W.SetDriving(true)
+	w:advance(60)
+	local C, real = chan(d), w.leaveChannel
+	local two = C.Name(2)
+	w.leaveChannel = function(self, client, name, ...)
+		if client == d and tostring(name):lower() == two:lower() then return end
+		return real(self, client, name, ...)
+	end
+	local S = d.W.Mod("Net.ChannelSlots")
+	S.noteLeft(two) -- (the leave went, and the game kept the name)
+	C.nextAfter = function() return C.Name(3) end -- (the driver wants the third name beside the first now)
+	local function has(name) for _, e in ipairs(d.player.channels) do if e.name:lower() == name:lower() then return true end end return false end
+	-- others are heard there all the time: the driver is in it, so no third name is joined
+	local third = 0
+	for i = 1, 20 do
+		w:inject("Passer By", "Q~1~~~~~~~3.0.0", "CHANNEL", nil, nil, two)
+		w:advance(5)
+		if has(C.Name(1)) and has(two) and has(C.Name(3)) then third = third + 1 end
+	end
+	eq(third, 0, "looks with three names of the walk")
+	-- nothing comes from it any more after a leave: it takes no seat, and the next name is joined
+	for _, e in ipairs(d.player.channels) do if e.name:lower() == two:lower() then e.deaf = true end end
+	w.channels[two:lower()].members[d] = nil
+	S.noteLeft(two)
+	w:advance(60)
+	ok(has(C.Name(3)), "the name after it is joined")
+	T.clean(w)
 end)
 
 -- (2.9.20) Drivers of 2.6.5 to 2.9.19 who heard a 2.6.4 client hold the first name and WuberNet, nothing else (here: this code with
@@ -875,7 +915,7 @@ test("channel refused 2920: with one updated driver open she visits WuberNet onc
 		local v = visitWorld(how, free, 1, 1, 1)
 		watchVisit(v, 300)
 		ok(v.first and v.first <= 25, how .. ", " .. free .. " free: first driver after " .. tostring(v.first))
-		-- (2.9.21: with one place too, few drivers count like none. 2.9.23: in a full first name she asks once although she lists
+		-- (2.9.21: with one place too, few drivers count like none. 3.0.0: in a full first name she asks once although she lists
 		-- somebody, so she finds out that it is silent)
 		eq(v.visits, 1, how .. ", " .. free .. " free: WuberNet joined")
 		eq(v.on, false, how .. ", " .. free .. " free: and left")
@@ -1072,7 +1112,7 @@ test("channel refused 2920: a join answered late is only slow: she stays there; 
 		v.watch(900) -- (nobody speaks on the third name here: after ten minutes there it is deaf by the older rule)
 		local tag = once and "25 s the first time: " or "25 s each time: "
 		ok(v.moves <= (once and 3 or 4), tag .. "changes of the name in 15 minutes: " .. v.moves)
-		eq(v.r.W.CHANNEL:lower(), once and v.three or v.two, tag .. "where she is in the end")
+		eq(v.r.W.CHANNEL:lower(), v.three, tag .. "where she is in the end") -- (3.0.0: also when every join takes that long: let in once, she keeps the place and asks for no other join)
 		ok(v.r.W.OnNetwork(), tag .. "and in it")
 		T.clean(v.w)
 	end
@@ -1232,7 +1272,28 @@ test("minute 2921: that visit never begins while a ride is asked for or on, ends
 	end
 end)
 
-test("lists 2923: a ride that began before the question on WuberNet had gone: it is asked soon after the ride, not five minutes later", function()
+-- (With an empty list a rider visits also in a ride; a visit begun for few drivers ends with the ride all the same.)
+test("300 one seat: a visit for more drivers ends when a ride is asked for, also when the list is empty then", function()
+	local v = visitWorld("refused", 1, 2, 2, 1)
+	local W, drv = v.r.W, nil
+	for d in pairs(v.new) do drv = d end
+	watchVisit(v, 17)
+	eq(v.on, true, "setup: on WuberNet when the ride is asked for")
+	W.RequestRide(drv.W.Key(drv.player.name))
+	ok(W.RideActive(), "setup: a ride is asked for")
+	for key in pairs(W.drivers) do W.drivers[key] = nil end
+	setmetatable(W.drivers, { __newindex = function() end }) -- (nobody is listed any more)
+	local inRide = 0
+	for i = 1, 18 do
+		watchVisit(v, 1)
+		if i > 8 and v.on and W.RideActive() then inRide = inRide + 1 end
+	end
+	eq(next(W.drivers), nil, "setup: the list stays empty")
+	eq(inRide, 0, "seconds on WuberNet in the ride, after the next look (K.TICK)")
+	T.clean(v.w)
+end)
+
+test("lists 300: a ride that began before the question on WuberNet had gone: it is asked soon after the ride, not five minutes later", function()
 	for seed = 1, 2 do
 		local v = visitWorld("refused", 1, seed, 2, 1)
 		local tag, drv = "seed " .. seed .. ": "
@@ -1421,7 +1482,7 @@ test("channel refused 2920: the first name refuses her and stays in the list, th
 		end
 		w:advance(5)
 		Swarm.setWindow(v.r, true)
-		local out, later, listed = 0, 0, 0
+		local out, later, listed, steps, on = 0, 0, 0, 0, nil
 		v.joins = {}
 		for s = 1, 900 do
 			if silent == 3 and s <= 60 then for _, d in ipairs(v.ds) do v.r.W.Mod("Net.ChannelSlots").noteNamed(d.W.Key(d.player.name), 3) end end
@@ -1429,12 +1490,16 @@ test("channel refused 2920: the first name refuses her and stays in the list, th
 			local is, really = v.r.W.CHANNEL:lower(), false
 			for _, e in ipairs(v.r.player.channels) do if e.name:lower() == is and not e.pending and not e.deaf then really = true end end
 			if not really then out, later = out + 1, later + (s > 60 and 1 or 0) end
+			if s > 60 and is ~= on then steps = steps + 1 end
+			on = is
 			if v.n > 0 then listed = listed + 1 end
 		end
 		local tag = ("seed %d, name %d never answers: "):format(seed, silent)
 		ok(out <= 60, tag .. "seconds in no channel, of 900: " .. out)
-		-- (a second where she moves on from a name on which nobody has spoken for long: it is left before the next one is joined)
-		ok(later <= 3, tag .. "of these after the first minute: " .. later)
+		-- (each step to another name costs a second or two: the one she is on is left before the next one is joined. Three steps at most: the
+		-- first look round, and ten minutes later the next one and the way back)
+		ok(steps <= 3, tag .. "steps to another name after the first minute: " .. steps)
+		ok(later <= steps + 1, tag .. "seconds in no channel after the first minute: " .. later .. ", steps: " .. steps)
 		ok(listed >= 850, tag .. "seconds with a driver listed: " .. listed)
 		local asked = 0
 		for _, l in ipairs(v.joins) do if l == v.one then asked = asked + 1 end end

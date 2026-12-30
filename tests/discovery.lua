@@ -64,7 +64,7 @@ test("advert: GO ONLINE is one click that also posts ONE line in Trade; then at 
 	eq(#p, 1, "one line posted")
 	-- SPEC3 1.1 adverts: the driver's own line (the "advert" message) with the [Wuber] tag first
 	ok(p[1].text:find("^%[Wuber%] "), "tagged: " .. p[1].text)
-	ok(p[1].text:find("Ratchet", 1, true) and p[1].text:find("50s", 1, true), "place and fare: " .. p[1].text)
+	ok(p[1].text:find("Ratchet", 1, true) and p[1].text:find("1g", 1, true), "place and fare: " .. p[1].text)
 	eq(p[1].channel, "Trade", "in Trade (Ratchet is not a capital)")
 	eq(p[1].how, "macro", "by the secure macro button")
 	ok(#p[1].text <= 200, "200 bytes at most")
@@ -209,7 +209,7 @@ test("tagged line: its sender is asked (Q) and listed once he answers with his o
 	local x = r.W.drivers["bob stone"]
 	ok(x, "listed after his own D")
 	eq(x.via, "WHISPER", "by whisper")
-	eq(x.price, 5000, "his price from his D, not from the line")
+	eq(x.price, 10000, "his price from his D, not from the line")
 	eq(fired(r, "ADVERT", "heard"), 1, "heard fired")
 	eq(fired(r, "ADVERT", "confirmed"), 1, "confirmed fired")
 	local lines = table.concat(r.W.NetStatusLines(), " ")
@@ -393,11 +393,11 @@ test("How Wuber finds drivers: opens from Settings, the empty state and the sign
 	w:advance(1)
 	ok(UI.HelpShown(), "opened from the empty state")
 	ok(#r:findText("How Wuber finds drivers") > 0, "the title")
-	for _, t in ipairs({ "radio network", "on your realm", "a few seconds late", "OpenMap", "ruleset", "Ping drivers" }) do
+	for _, t in ipairs({ "on your realm", "a few seconds late", "OpenMap", "server type", "Ping drivers", "Tell me when a driver opens" }) do
 		ok(#r:findText(t) > 0, "says " .. t)
 	end
 	eq(#measureOk(r), 0, "text cut off: " .. list(measureOk(r)))
-	ok(#helpTexts(r) >= 9, "every card's one text (no titles now), and the footer")
+	ok(#helpTexts(r) >= 7, "every card's one text (no titles now), and the footer")
 	ok(not visible(r.env.WuberRequestButton), "no secure button over the page")
 	-- scrolls
 	local h = UI.settings.help
@@ -417,7 +417,7 @@ test("How Wuber finds drivers: opens from Settings, the empty state and the sign
 	UI.UpdateStatusBar()
 	local sig = UI.state.phone.signal
 	local tip = sig.wuberTip.text
-	ok(tostring(type(tip) == "function" and tip(sig) or tip):find("Few drivers? Tap to see how Wuber finds them", 1, true), "the tip line")
+	ok(tostring(type(tip) == "function" and tip(sig) or tip):find("Few drivers? Click to see how Wuber finds them", 1, true), "the tip line")
 	r:clickOn(sig)
 	w:advance(1)
 	ok(UI.HelpShown(), "opened from the signal bars")
@@ -435,7 +435,7 @@ test("How Wuber finds drivers: opens from Settings, the empty state and the sign
 	clean(w)
 end)
 
-test("OpenMap: the hint shows once without OpenMap, never with it; the Settings row says it's needed", function()
+test("OpenMap: the hint shows once without OpenMap, never with it; the Settings row's tip says how it stands", function()
 	local w = newWorld()
 	local r = rider(w)
 	local o = rider(w, "Map Fan", { openMap = { stitched = true } })
@@ -448,26 +448,19 @@ test("OpenMap: the hint shows once without OpenMap, never with it; the Settings 
 		c.W.UI.Toggle(true)
 	end
 	w:advance(3)
-	ok(#r:findText("Get OpenMap to see drivers on your world map") > 0, "shown without OpenMap")
-	eq(#o:findText("Get OpenMap to see drivers on your world map"), 0, "never with OpenMap")
+	for _, c in ipairs({ r, o }) do eq(#c:findText("OpenMap", false, true), 0, "(3.0.0) no line about it on the Ride page") end
 	r.W.UI.OpenSettings("map") -- (round 9, G1: one section at a time)
 	o.W.UI.OpenSettings("map")
 	w:advance(1)
-	ok(#r:findText("^Best with OpenMap: not installed$") > 0, "the map row says so")
-	ok(#o:findText("^Best with OpenMap: installed$") > 0, "with OpenMap: the plain description")
+	local function tip(c) -- (3.0.0: said in the row's tip, no longer in the row)
+		local row = c.W.UI.settings.controls.mapPins.row
+		local text = row.wuberTip.text
+		return type(text) == "function" and text(row) or text
+	end
+	ok(tip(r):find("Best with OpenMap: not installed", 1, true), "the map row's tip says so")
+	ok(tip(o):find("Best with OpenMap: installed", 1, true), "with OpenMap: the other line")
 	r.W.UI.CloseSettings(true)
 	w:advance(1)
-	-- dismissed: gone, and after a reload never again
-	if r.W.UI.state.coaching then r:clickText("Skip tips") w:advance(1) end -- the first-open tips cover the lower list
-	r:scrollIntoView(r.W.UI.state.screens.home.mapHint.close) -- (driver list) the bar above the list puts the last row under the fold: the player scrolls
-	r:click(r.W.UI.state.screens.home.mapHint.close)
-	w:advance(1)
-	eq(#r:findText("Get OpenMap to see drivers on your world map"), 0, "dismissed")
-	local r2 = w:reload(r)
-	w:advance(15)
-	r2.W.UI.Toggle(true)
-	w:advance(3)
-	eq(#r2:findText("Get OpenMap to see drivers on your world map"), 0, "once only")
 	clean(w)
 end)
 

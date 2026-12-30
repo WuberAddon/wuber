@@ -1,8 +1,7 @@
--- #100 (four bad hunt promises in tests/promises/universal.lua, not addon bugs): each promise below said "fail" for a game that is fine.
+-- #100 (three bad hunt promises in tests/promises/universal.lua, not addon bugs): each promise below said "fail" for a game that is fine.
 --   1. universal.button_does_something: "Close Wuber" zooms the window out over 0.18 s; the check looked after 0.2 s and saw nothing.
 --   2. universal.reload_same: in combat the big button's words are out-of-combat only, so the words before and after a /reload differ.
---   3. universal.reload_same: the What's new card was still pending before the /reload and came up after it ("Not now").
---   4. universal.no_unclicked_send: messages a click queued in a boss fight are sent when it ends, over 60 s after the click.
+--   3. universal.no_unclicked_send: messages a click queued in a boss fight are sent when it ends, over 60 s after the click.
 -- Each fixed check must still catch the real fault it is for: a button that does nothing, a text that changes in a /reload, a
 -- send with no click at all. tests/r54/u100_probe.lua runs one case of the bug hunt per process and prints "<status>|<line>".
 local T = ...
@@ -33,11 +32,6 @@ end)
 test("universal.reload_same does not compare the big button's words read in combat (#100)", function()
 	local status, line, out = probe("reload_in_combat")
 	ok(status == "pass", "no difference reported for a /reload in combat (it said: " .. tostring(line or out:sub(-400)) .. ")")
-end)
-
-test("universal.reload_same does not blame a /reload for the What's new card coming up (#100)", function()
-	local status, line, out = probe("reload_news_card")
-	ok(status == "pass", "no difference reported for the pending card (it said: " .. tostring(line or out:sub(-400)) .. ")")
 end)
 
 test("universal.reload_same still finds a text that changes in a /reload out of combat (#100)", function()

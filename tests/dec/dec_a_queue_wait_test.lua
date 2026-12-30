@@ -2,10 +2,11 @@
 -- after NETK.QUEUE_SILENCE (150 s) with nothing heard from that driver (the queue place P, any ride message, a beacon).
 -- A rider who was told no place keeps the old limits. Loaded by tests/run.lua with its helper table T.
 local T = ...
+local Old = dofile(T.dir .. "/lib/old_ways.lua")
 local test, eq, ok = T.test, T.eq, T.ok
 local function key(name) return (name:lower():gsub("[%s%-]+", " ")) end
 
--- Anita drives one rider at a time, Wuber is in her group, Bob is queued behind him.
+-- Anita's group is full with one rider, Wuber; Bob is queued behind him.
 local function queued()
 	local w = T.newWorld()
 	local d = T.driver(w, T.ANITA)
@@ -13,7 +14,7 @@ local function queued()
 	local bob = T.rider(w, T.BOB)
 	T.settle(w)
 	T.goOnline(d)
-	d.W.Drive.SetOpt("oneAtATime", true)
+	Old.oneRide(d)
 	w:advance(2)
 	T.requestVia(testchar, "anita lift")
 	w:advance(8)

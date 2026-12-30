@@ -152,7 +152,7 @@ return function(Hunt)
 
 	local function closeShop(ctx)
 		if DR(ctx).IsOpen() then
-			press(ctx, "^Close$")
+			press(ctx, "^Stop driving$")
 			confirmClose(ctx)
 			-- closing after a ride shows the shift card: the player taps its Nice button
 			local D = ctx.W.Driver
@@ -168,7 +168,7 @@ return function(Hunt)
 	Hunt.promise{
 		id = "driver.open_button",
 		area = "Driver",
-		text = "Tap Open on the Drive tab and you are open: the button turns into Close, and with nobody on your list the console says it is waiting for riders.",
+		text = "Tap Open on the Drive tab and you are open: the button turns into Stop driving, and with nobody on your list the console says it is waiting for riders.",
 		source = "tooltip (Open: Start taking riders)",
 		kind = "scenario",
 		needs = { role = "warlock" },
@@ -177,14 +177,14 @@ return function(Hunt)
 			need(ctx)
 			openDrive(ctx)
 			closeShop(ctx)
-			if DR(ctx).IsOpen() then ctx:fail("You tap Close on the Drive tab and Wuber still thinks you are open.") end
+			if DR(ctx).IsOpen() then ctx:fail("You tap Stop driving on the Drive tab and Wuber still thinks you are open.") end
 			local ok = press(ctx, "^Open$")
 			if not ok then ctx:fail("You are closed on the Drive tab and there is no Open button to tap.", allText(ctx)) end
 			if not DR(ctx).IsOpen() then
 				ctx:fail("You tap Open on the Drive tab and you are still closed.", allText(ctx))
 			end
-			if not has(ctx, "^Close$") then
-				ctx:fail("You tap Open and the Open button never turns into Close.", allText(ctx))
+			if not has(ctx, "^Stop driving$") then
+				ctx:fail("You tap Open and the Open button never turns into Stop driving.", allText(ctx))
 			end
 			if #DR(ctx).Sorted() == 0 and not has(ctx, "waiting for riders") then
 				ctx:fail("You tap Open with nobody on your list and the console never says you are waiting for riders.", allText(ctx))
@@ -195,7 +195,7 @@ return function(Hunt)
 	Hunt.promise{
 		id = "driver.close_button",
 		area = "Driver",
-		text = "Tap Close and you are closed: the console says so and a stranger who whispers 'summon' is not put on your list.",
+		text = "Tap Stop driving and you are closed: the console says so and a stranger who whispers 'summon' is not put on your list.",
 		source = "tooltip (Close: Stop taking riders)",
 		kind = "scenario",
 		needs = { role = "warlock" },
@@ -204,11 +204,11 @@ return function(Hunt)
 			need(ctx)
 			openDrive(ctx)
 			if not DR(ctx).IsOpen() then ctx:na("not open to begin with") end
-			local ok = press(ctx, "^Close$")
-			if not ok then ctx:fail("You are open on the Drive tab and there is no Close button to tap.", allText(ctx)) end
+			local ok = press(ctx, "^Stop driving$")
+			if not ok then ctx:fail("You are open on the Drive tab and there is no Stop driving button to tap.", allText(ctx)) end
 			confirmClose(ctx)
-			if DR(ctx).IsOpen() then ctx:fail("You tap Close and the console still says you are open.", allText(ctx)) end
-			if not has(ctx, "^Closed$") then ctx:fail("You tap Close and the status line never says Closed.", allText(ctx)) end
+			if DR(ctx).IsOpen() then ctx:fail("You tap Stop driving and the console still says you are open.", allText(ctx)) end
+			if not has(ctx, "^Closed$") then ctx:fail("You tap Stop driving and the status line never says Closed.", allText(ctx)) end
 			strangerWhisper(ctx, "Zed Quick", "summon pls")
 			if DR(ctx).customers[key("Zed Quick")] then
 				ctx:fail("You are closed and a stranger who whispers 'summon pls' is put on your list anyway.", allText(ctx))
@@ -223,7 +223,7 @@ return function(Hunt)
 		source = "tooltip (Pause: A short break: no new invites; Resume: Start inviting new riders again)",
 		kind = "scenario",
 		needs = { role = "warlock" },
-		when = function(sit) return canDrive(sit) and (sit.opt_autoInvite ~= "off" and (sit.opt_oneAtATime or "default") ~= "on" and sit.group ~= "raid") end,
+		when = function(sit) return canDrive(sit) and (sit.opt_autoInvite ~= "off" and sit.group ~= "raid") end,
 		check = function(ctx)
 			need(ctx)
 			if ctx.w:player("Zed Quick") then ctx:na("the name is taken") end
@@ -344,10 +344,10 @@ return function(Hunt)
 	-- the Messages screen: every whisper previewed for a made-up rider called Dan
 	local function openMessages(ctx)
 		openDrive(ctx)
-		-- the What's new card (Got it) can sit over the page: the player closes it first
+		-- a card with Got it can sit over the page: the player closes it first
 		for _ = 1, 3 do
 			local g = ctx.me:button("Got it")
-			if g and ctx:visible(g) then ctx.me:clickOn(g) ctx:advance(0.6) ctx:note("close the What's new card (Got it)") else break end
+			if g and ctx:visible(g) then ctx.me:clickOn(g) ctx:advance(0.6) ctx:note("close the card in the way") else break end
 		end
 		-- since 2.4 Messages is a row in "Your business" at the END of the scrolling Drive page: the player scrolls down to it
 		local function messagesRow()

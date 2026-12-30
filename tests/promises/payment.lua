@@ -70,7 +70,7 @@ return function(Hunt)
 		if inCombat(ctx) then ctx:na("combat") end
 		showRide(ctx)
 		if not (riderState(ctx) == "arrived" or riderState(ctx) == "paying") then ctx:na("the ride is " .. tostring(riderState(ctx))) end
-		if not hasExact(ctx, "Type in trade window") then
+		if not hasExact(ctx, "to pay now") then
 			ctx:fail("You have arrived and owe the fare, and your ride screen does not show the pay card (TYPE IN TRADE WINDOW).", seen(ctx))
 		end
 	end
@@ -454,7 +454,7 @@ return function(Hunt)
 			if inCombat(ctx) then ctx:na("combat") end
 			ctx:advance(12)
 			showRide(ctx)
-			for _, pat in ipairs({ "Type in trade window", "^Trade ", "Time to pay", "Waiting for .* to trade", "Put .* in the trade window" }) do
+			for _, pat in ipairs({ "to pay now", "^Trade ", "Time to pay", "Waiting for .* to trade", "^Pay .* %d+[gsc]", "Go to .* to pay", "Put .* in the trade window" }) do
 				local t = has(ctx, pat)
 				if t then ctx:fail("You paid the fare in full and Wuber still says: " .. t, seen(ctx)) end
 			end
@@ -504,6 +504,8 @@ return function(Hunt)
 		check = function(ctx)
 			needPayCard(ctx)
 			click(ctx, "End ride")
+			ctx:advance(1)
+			if has(ctx, "End without paying", true) then click(ctx, "End without paying", true) end
 			ctx:advance(3)
 			if not has(ctx, "Ride ended", true) then
 				ctx:fail("You click End ride without paying and the next screen does not say Ride ended.", seen(ctx))

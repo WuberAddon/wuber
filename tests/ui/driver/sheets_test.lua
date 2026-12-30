@@ -43,7 +43,7 @@ test("ui.driver.sheets: I11 the shift card's headline is the crew's takings the 
 	eq(plain(s.tiles[1].sub.wuberText), "7 yours · 2 crew", "7 + 2")
 	-- design 2: the phone is shorter (tab bar), so the card may show two rows and lead the rule with "+1 more in Earnings."
 	local rule = plain(s.split and s.split.rule.wuberText):gsub("^%+%d+ more in Earnings%. ", "")
-	eq(rule, "Casters 40%, clickers 60%.", "the rule names both parts (short; the long sentence is the tooltip of Fair split)")
+	eq(rule, "Warlocks 40%, clickers 60%.", "the rule names both parts (short; the long sentence is the tooltip of Fair split)")
 	ok(not rule:find("the rest", 1, true), "no 'the rest' meaning two things")
 	ok(plain(s.goldSub.wuberText):find("^this shift"), "with a crew the line is just 'this shift': " .. plain(s.goldSub.wuberText))
 	-- alone: as before
@@ -70,15 +70,15 @@ test("ui.driver.sheets: review 13, the rule line says what the split did when no
 	w:advance(1)
 	local s = W.UI.drive.screens.shift
 	local rule = plain(s.split and s.split.rule.wuberText)
-	eq(rule, "Nobody clicked, so casters share it all by casts, in whole silver; any silver left goes to the runner.", "nobody clicked")
+	eq(rule, "Nobody clicked: the Warlocks share it all by summons. Silver left over goes to the driver.", "nobody clicked")
 	ok(not rule:find("60%", 1, true), "no clickers' 60%: " .. rule)
 	-- the words alone, for the other cases
 	local function r(casts, clicks) return { { key = me, casts = casts, clicks = clicks } } end
-	eq(D.CutRuleText("clicks", 40, r(0, 4)), "Nobody cast, so clickers share it all by clicks, in whole silver; any silver left goes to the runner.", "nobody cast")
-	eq(D.CutRuleText("clicks", 40, r(0, 0)), "Nobody cast or clicked, so it all goes to the runner.", "nothing at all")
-	eq(D.CutRuleText("equal", 40, r(0, 0)), "Nobody cast or clicked, so it all goes to the runner.", "equal, nothing at all")
-	eq(D.CutRuleText("clicks", 40, r(2, 3)), "Casters share 40% by casts, clickers 60% by clicks, in whole silver; any silver left goes to the runner.", "both: as before")
-	eq(D.CutRuleText("clicks", 40), "Casters share 40% by casts, clickers 60% by clicks, in whole silver; any silver left goes to the runner.", "no rows: the rule as set")
+	eq(D.CutRuleText("clicks", 40, r(0, 4)), "Nobody summoned: the clickers share it all by clicks. Silver left over goes to the driver.", "nobody cast")
+	eq(D.CutRuleText("clicks", 40, r(0, 0)), "Nobody summoned or clicked: it all goes to the driver.", "nothing at all")
+	eq(D.CutRuleText("equal", 40, r(0, 0)), "Nobody summoned or clicked: it all goes to the driver.", "equal, nothing at all")
+	eq(D.CutRuleText("clicks", 40, r(2, 3)), "Warlocks share 40% by summons, clickers 60% by clicks. Silver left over goes to the driver.", "both: as before")
+	eq(D.CutRuleText("clicks", 40), "Warlocks share 40% by summons, clickers 60% by clicks. Silver left over goes to the driver.", "no rows: the rule as set")
 	T.clean(w)
 end)
 

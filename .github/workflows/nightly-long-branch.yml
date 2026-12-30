@@ -1,0 +1,37 @@
+# The whole suite, every night, on the long branches (tools/long-branches.txt): their pull requests run only the test files a change
+# can touch (tools/affected/README.md), so once a night everything runs on the branch as it is. It only starts ci.yml there by hand
+# (every job, no selection), with a new map as the artifact "affected-map". A branch whose newest commit already passed such a run is
+# left alone. GitHub reads schedules from main only, so this file does nothing until it is on main; until then, and for any one commit:
+#   gh workflow run ci.yml --ref claude/300-base [-f sha=<commit>] [-f record=true]
+name: nightly-long-branch
+on:
+  schedule:
+    - cron: "41 1 * * *"
+  workflow_dispatch:
+permissions:
+  actions: write # to start ci.yml; nothing else is written
+  contents: read
+jobs:
+  start:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Start the whole suite on each long branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BRANCHES: claude/300-base # the names in tools/long-branches.txt (tools/test_ci_overflow.py compares them)
+        run: |
+          code=0
+          for b in $BRANCHES; do
+            tip=$(gh api "repos/$GH_REPO/branches/$b" --jq .commit.sha 2>/dev/null) || tip=""
+            if [ -z "$tip" ]; then echo "$b: no such branch, nothing to do"; continue; fi
+            # (GitHub files a run by hand under the branch's tip, whatever commit it was told to check: ci.yml names such a run after
+            # that commit, "checks of <commit>", and it counts only when that is the tip)
+            passed=$(gh run list --workflow ci.yml --branch "$b" --event workflow_dispatch --commit "$tip" --status success --limit 100 --json displayTitle \
+              --jq "[.[].displayTitle | select((startswith(\"checks of \") | not) or . == \"checks of $tip\")] | length") || passed=0
+            if [ "${passed:-0}" != 0 ]; then echo "$b: ${tip:0:7} already passed the whole suite"; continue; fi
+            if gh workflow run ci.yml --ref "$b" -f record=true; then echo "$b: started for ${tip:0:7}"
+            else echo "::error title=Nightly run::could not start the whole suite on $b"; code=1; fi
+          done
+          exit $code

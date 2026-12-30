@@ -7,6 +7,7 @@ test("core.flightpaths: contract (registered, deps, header, public names); data 
 	local W, w, r, Mod = T.contract("Core.FlightPaths", "tests/core/flightpaths_test.lua", {
 		["W.TAXI_BOUNDS"] = "table",
 		["W.TAXI_PATHS"] = "table",
+		["W.TaxiPath"] = "function",
 	})
 	ok(Mod, "W.Mod(\"Core.FlightPaths\")")
 	T.clean(w)
@@ -26,8 +27,11 @@ test("core.flightpaths: one shape per pair of the flight table's legs, even x/y 
 		end
 	end
 	local shapes, points = 0, 0
-	for k, p in pairs(W.TAXI_PATHS) do
+	for k, words in pairs(W.TAXI_PATHS) do
 		shapes = shapes + 1
+		local p = W.TaxiPath(k)
+		eq(table.concat(p, " "), words, k .. ": every number of the text, in its order")
+		ok(p ~= W.TaxiPath(k), "a table of its own for each who asks")
 		ok(pairs_[k], "a pair of the table: " .. k)
 		eq(#p % 2, 0, k .. " even")
 		ok(#p >= 4, k .. " two points at least")
@@ -43,6 +47,8 @@ test("core.flightpaths: one shape per pair of the flight table's legs, even x/y 
 		points = points + #p / 2
 	end
 	eq(shapes, n, "every pair has a shape")
+	eq(points, 2852, "none lost")
+	eq(W.TaxiPath("1:1"), nil, "a pair without one")
 	ok(points <= 3000, "points " .. points)
 	ok(W.TAXI_BOUNDS[0] and W.TAXI_BOUNDS[1], "both continents")
 	-- and the legs' lengths (Core.Flights' block): one per leg

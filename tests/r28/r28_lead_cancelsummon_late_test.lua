@@ -38,8 +38,9 @@ test("r28 REC-04: the group still counts at the instant of CANCEL_SUMMON: a mome
 	T.clean(w)
 end)
 
-test("r28 REC-04: the summon box declined in the group: the later look changes nothing", function()
+test("r28 REC-04: the summon box ran out in the group: the later look changes nothing", function()
 	local w, d, r = boxUp()
+	w:advance(119) -- (the game calls the same function then; a no by hand ends the ride: tests/nopay)
 	r.env.C_SummonInfo.CancelSummon()
 	r:fire("CANCEL_SUMMON")
 	w:advance(2)

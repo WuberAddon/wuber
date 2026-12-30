@@ -12,6 +12,7 @@ local function sameRGB(r, g, b, col)
 end
 
 local function texRGB(t)
+	if type(t.colour) == "table" then return t.colour[1], t.colour[2], t.colour[3] end -- (3.0.0) a drawn shape: the glass, a card, a button
 	local s = T.H and T.H.state and T.H.state[t]
 	if s and type(s.color) == "table" then
 		return s.color[1], s.color[2], s.color[3]
@@ -73,8 +74,9 @@ test("themeswitcher b6: every theme has distinct preview swatch colours in Setti
 		local cr, cg, cb = texRGB(btn.swatch.card)
 		local ar, ag, ab = texRGB(btn.swatch.accent)
 		local gr, gg, gb = texRGB(btn.swatch.gold)
-		ok(sameRGB(br, bg, bb, th.c.black), id .. ": swatch bg matches theme black")
-		ok(sameRGB(cr, cg, cb, th.c.card), id .. ": swatch card matches theme card")
+		local real = c.W.Mod("UI.Settings.ThemePicker").Sample(c.W.Theme.LookId(), id) -- (3.0.0) the look's own glass in that theme (held against the real one in tests/v3_look/page_test)
+		ok(sameRGB(br, bg, bb, real.top), id .. ": swatch bg matches the window's glass in that theme")
+		ok(sameRGB(cr, cg, cb, real.card), id .. ": swatch card matches a card in that theme")
 		ok(sameRGB(ar, ag, ab, th.c.accent), id .. ": swatch accent matches theme accent")
 		ok(sameRGB(gr, gg, gb, th.c.gold), id .. ": swatch gold matches theme gold")
 		ok(btn.label:IsTruncated() ~= true, id .. ": theme button label not truncated")
